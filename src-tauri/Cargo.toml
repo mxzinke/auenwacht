@@ -1,0 +1,15 @@
+[package]
+name = "auenwacht"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+auenwacht-engine = { path = "../crates/engine" }
+auenwacht-lan = { path = "../crates/lan" }

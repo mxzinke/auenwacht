@@ -1,0 +1,278 @@
+//! Shared metre grid for navigation, tactical cover, building checks and the
+//! render mesh. Each landscape is symmetric about [16, 2.5] for a fair duel.
+use crate::map::network;
+use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
+
+pub type Point = [f32; 2];
+pub const X0: i32 = -43;
+pub const Z0: i32 = -47;
+pub const W: usize = 119;
+pub const H: usize = 100;
+pub const N: usize = W * H;
+pub const WOODS: u8 = 1;
+pub const ROCK: u8 = 2;
+pub const ORE: u8 = 3;
+pub const WATER: u8 = 4;
+pub const FIELD: u8 = 5;
+pub const CLIFF: u8 = 6;
+pub const BRIDGE: u8 = 7;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Landscape {
+    #[default]
+    Aue,
+    Forst,
+}
+
+pub fn mirror(p: Point, side: usize) -> Point {
+    if side == 0 {
+        p
+    } else {
+        [32.0 - p[0], 5.0 - p[1]]
+    }
+}
+
+pub fn distance(a: Point, b: Point) -> f32 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt()
+}
+
+pub fn lerp(a: Point, b: Point, t: f32) -> Point {
+    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+}
+
+pub fn closest(p: Point, a: Point, b: Point) -> Point {
+    let v = [b[0] - a[0], b[1] - a[1]];
+    let l = v[0] * v[0] + v[1] * v[1];
+    let t = ((p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]) / l.max(0.001);
+    lerp(a, b, t.clamp(0., 1.))
+}
+pub fn segment_dist(p: Point, a: Point, b: Point) -> f32 {
+    distance(p, closest(p, a, b))
+}
+
+pub fn point(i: usize) -> Point {
+    [(X0 + (i % W) as i32) as f32, (Z0 + (i / W) as i32) as f32]
+}
+pub fn index(p: Point) -> Option<usize> {
+    if !p.iter().all(|n| n.is_finite() && n.abs() < 1000.) {
+        return None;
+    }
+    let x = p[0].round() as i32 - X0;
+    let z = p[1].round() as i32 - Z0;
+    if x < 0 || z < 0 || x >= W as i32 || z >= H as i32 {
+        None
+    } else {
+        Some(z as usize * W + x as usize)
+    }
+}
+pub fn castle(side: usize) -> Point {
+    mirror([-7.5, -10.9], side)
+}
+pub fn square(side: usize) -> Point {
+    mirror([-2., 1.8], side)
+}
+pub fn gate(side: usize) -> Point {
+    mirror([-6.6, -5.4], side)
+}
+
+fn smooth(x: f32) -> f32 {
+    let t = x.clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+fn hill(p: Point, c: Point, radius: f32) -> f32 {
+    smooth(1. - distance(p, c) / radius)
+}
+
+#[derive(Serialize)]
+pub struct Ground {
+    pub w: usize,
+    pub h: usize,
+    pub x0: i32,
+    pub z0: i32,
+    pub cm: Vec<i16>,
+    pub biome: Vec<u8>,
+    #[serde(skip)]
+    pub roads: Vec<bool>,
+}
+
+fn generate(p: Point, land: Landscape) -> (i16, u8) {
+    // All layout constraints are evaluated on a single bank and rotated to
+    // the other side. The noise, too, has half-turn symmetry.
+    let [wx, wz] = p;
+    let flip = wx > 16. || (wx == 16. && wz > 2.5);
+    let p = mirror(p, flip as usize);
+    let [x, z] = p;
+    let a = x - 16.;
+    let b = z - 2.5;
+    let noise = (x * 0.77 + z * 0.34).cos() * 0.16
+        + (z * 0.58 - x * 0.21).cos() * 0.13
+        + (x * 1.77 + z * 1.81).sin() * 0.05;
+    let ridge = (a * 0.21).cos() * (b * 0.15).cos() * 0.43 + (a * 0.24 + b * 0.27).cos() * 0.25;
+    let rough = if land == Landscape::Forst { 1.4 } else { 1. };
+    let mut height = 1.25
+        + ridge
+        + noise * 0.65
+        + hill(p, [-24., -16.], 14.) * 3.4
+        + hill(p, [1., -19.], 10.) * 2.7
+        + hill(p, [-15., 21.], 11.) * 1.8
+        + hill(p, [8., -13.], 10.) * 2.3 * rough
+        + hill(p, [11., 24.], 10.) * 2.7 * rough
+        + hill(p, [-30., 10.], 10.) * 2.3
+        + hill(p, [5., -31.], 12.) * 4.6
+        + hill(p, [-29., -31.], 16.) * 5.2;
+    let outskirts = ((b.abs() - 30.).max(a.abs() - 42.) / 17.).max(0.);
+    height += outskirts * outskirts * (7.5 + 2.8 * (x * 0.6).cos() + noise * 4.5);
+    for (c, h, r) in [
+        (castle(0), 3.7, 5.1),
+        ([-11.75, 5.1], 1.9, 2.1),
+        ([-17.35, 2.65], 1.35, 2.0),
+        ([-24.7, -12.5], 3.7, 2.4),
+        ([-20.4, -5.], 1.5, 2.1),
+    ] {
+        let w = smooth((r + 3.1 - distance(p, c)) / 3.1);
+        height = height * (1. - w) + h * w;
+    }
+
+    // The floodplain has land routes around both ends of a river reach.
+    // The woodland map instead has two small ponds away from the centre.
+    let stream = (a - (b * 0.19).sin() * 3.05 + b * 0.095).abs() - 3.2 - (b * 0.34).cos() * 0.27;
+    let mut shore = distance(p, [-22., 25.]) - 4.2;
+    if land == Landscape::Aue {
+        shore = shore
+            .min(stream.max(b.abs() - 23.))
+            .min(distance(p, [13., -18.5]) - 5.2)
+            .min(distance(p, [19., 23.5]) - 5.2);
+    } else {
+        shore = shore.min(distance(p, [-18., -24.]) - 4.6);
+    }
+    let d = if land == Landscape::Aue && b.abs() < 3. {
+        shore
+    } else {
+        shore + noise * 1.3
+    };
+    if d < 3.3 {
+        let base = (d * 0.47).clamp(-1.3, 1.3);
+        height = base + (height - base) * smooth(d / 3.3);
+    }
+    let mut zone = 0;
+    let groves = [
+        ([-22., -7.5], 6.1),
+        ([-29., -0.8], 6.),
+        ([-32., 9.2], 6.3),
+        ([-19., -13.], 4.3),
+        ([-21., -18.], 5.),
+        ([-11., -22.], 5.8),
+        ([2., -22.], 5.7),
+        ([8., -16.4], 3.6),
+        ([10.3, -4.8], 3.9),
+        ([7.4, 14.4], 4.0),
+        ([-8.5, 21.5], 4.7),
+        ([-24.9, 15.2], 4.7),
+        ([-24.4, 5.2], 3.5),
+        ([-15.9, -6.8], 3.2),
+        ([-5.8, -19.], 2.65),
+    ];
+    let forest = groves
+        .into_iter()
+        .any(|(c, r)| distance(p, c) < r + noise * 5.)
+        || (land == Landscape::Forst
+            && ([[12., 10.], [13., -7.], [5., -28.], [-10., 25.], [3., 19.]]
+                .into_iter()
+                .any(|c| distance(p, c) < 5.9 + noise * 4.)))
+        || (outskirts > 0. && (x * 0.35 + z * 0.25).cos() + noise > -0.5);
+    if forest {
+        zone = WOODS;
+    }
+    if distance(p, [-16.1, 7.3]) < 3.6
+        || distance(p, [-6.3, 13.8]) < 5.2
+        || distance(p, [1.6, 14.6]) < 3.8
+    {
+        zone = FIELD;
+    }
+    if [
+        [-26.7, -14.5],
+        [-14., -16.8],
+        [-1., -17.5],
+        [7.5, 22.4],
+        [-28., 10.3],
+    ]
+    .into_iter()
+    .any(|c| distance(p, c) < 2.9 + noise * 2.)
+    {
+        zone = ROCK;
+    }
+    if [[5.8, -11.8], [-19.8, -10.7], [-9., -26.8], [-13., 20.5]]
+        .into_iter()
+        .any(|c| distance(p, c) < 2.1 + noise)
+    {
+        zone = ORE;
+    }
+    if height > 6. || outskirts > 0.85 {
+        zone = CLIFF;
+    }
+    if height < 0.08 {
+        zone = if b.abs() < 1.1 && a.abs() <= 5. && land == Landscape::Aue {
+            BRIDGE
+        } else {
+            WATER
+        };
+    }
+    ((height * 100.).round() as i16, zone)
+}
+
+impl Ground {
+    fn new(land: Landscape) -> Self {
+        let net = network();
+        let mut g = Self {
+            w: W,
+            h: H,
+            x0: X0,
+            z0: Z0,
+            cm: vec![],
+            biome: vec![],
+            roads: vec![],
+        };
+        for i in 0..N {
+            let p = point(i);
+            let (y, mut kind) = generate(p, land);
+            let q = mirror(p, (p[0] > 16.) as usize);
+            let road = net
+                .lanes
+                .iter()
+                .any(|e| segment_dist(q, net.nodes[e.a], net.nodes[e.b]) < 0.85);
+            if road && !matches!(kind, BRIDGE | WATER) {
+                kind = 0;
+            }
+            g.cm.push(y);
+            g.biome.push(kind);
+            g.roads.push(road);
+        }
+        g
+    }
+
+    pub fn zone(&self, p: Point) -> u8 {
+        index(p).map_or(CLIFF, |i| self.biome[i])
+    }
+    pub fn level(&self, p: Point) -> i16 {
+        index(p).map_or(0, |i| self.cm[i])
+    }
+    pub fn near(&self, p: Point, kind: u8, r: i32) -> bool {
+        for x in -r..=r {
+            for z in -r..=r {
+                if x * x + z * z <= r * r && self.zone([p[0] + x as f32, p[1] + z as f32]) == kind {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+pub fn ground(land: Landscape) -> &'static Ground {
+    static AUE: OnceLock<Ground> = OnceLock::new();
+    static FORST: OnceLock<Ground> = OnceLock::new();
+    let cell = if land == Landscape::Aue { &AUE } else { &FORST };
+    cell.get_or_init(|| Ground::new(land))
+}

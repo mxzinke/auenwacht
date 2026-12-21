@@ -1,0 +1,12 @@
+/target/
+/dist/
+/node_modules/
+/src/wasm/
+/src-tauri/gen/
+/src-tauri/target/
+/.local/
+.DS_Store
+*.log
+.env*
+/test-results/
+/playwright-report/
