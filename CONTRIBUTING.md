@@ -10,7 +10,7 @@ Wer das erste Mal ins Tal kommt, findet im [Buch des Burgvogts](docs/BUCH.md) al
 
 ## Technische Entscheidung
 
-Eine eigene Engine lohnt sich hier dort, wo die Regeln besonders sind. Der Rust-Kern besitzt Zeit, Inventare, Bauprüfung, Pfadsuche, Kampf, Aufträge und Siegbedingungen. Im Browser bindet [wasm-bindgen](https://rustwasm.github.io/docs/wasm-bindgen/reference/deployment.html) ihn als WebAssembly ein. Unter macOS und Linux ruft die Oberfläche ihn über [Tauri](https://v2.tauri.app/develop/calling-rust/) direkt auf. Für GPU-Ansteuerung und Kameramathematik dient der [WebGL-2-Renderer von Three.js](https://threejs.org/docs/pages/WebGLRenderer.html). Das erspart zwei separate Grafikimplementierungen und macht es möglich, Material und Beleuchtung aus demselben Quelltext abzustimmen.
+Die eigene Engine umfasst die Spielregeln. Der Rust-Kern besitzt Zeit, Inventare, Bauprüfung, Pfadsuche, Kampf, Aufträge und Siegbedingungen. Im Browser bindet [wasm-bindgen](https://rustwasm.github.io/docs/wasm-bindgen/reference/deployment.html) ihn als WebAssembly ein. Unter macOS und Linux ruft die Oberfläche ihn über [Tauri](https://v2.tauri.app/develop/calling-rust/) direkt auf. Für GPU-Ansteuerung und Kameramathematik dient der [WebGL-2-Renderer von Three.js](https://threejs.org/docs/pages/WebGLRenderer.html). Das erspart zwei separate Grafikimplementierungen und macht es möglich, Material und Beleuchtung aus demselben Quelltext abzustimmen.
 
 Das Duell läuft auf einem der beiden Rechner. Der Gast sendet Befehle und bekommt den gemeinsamen Spielstand. Bei verlorenem Kontakt pausiert der Gastgeber. Eine öffentliche Vermittlung, Benutzerkonten und ein dauerhaft laufender Onlinedienst sind außerhalb des Umfangs. Der Netzbetrieb ist für ein vertrauenswürdiges lokales Netz gedacht. Die [Installation der PWA](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable) und der [Offline-Cache](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Caching) betreffen die HTTPS-Webfassung. Der Gast im lokalen HTTP-Netz benötigt die Verbindung zum Gastgeber während der Partie.
 
@@ -25,7 +25,7 @@ npm ci
 npm run dev
 ```
 
-Mit `npm run format` lässt sich die Schreibweise von Oberfläche und Prüfungen angleichen. Der erste Aufruf von `npm run dev` fertigt die WebAssembly-Ausgabe mit dem festgelegten wasm-pack. Änderungen in Rust brauchen einen erneuten Aufruf von `npm run wasm`. Zum Prüfen des vollständigen Pakets dienen die folgenden Befehle.
+Mit `npm run format` lässt sich die Schreibweise von Oberfläche und Prüfungen angleichen. Der Aufruf von `npm run dev` fertigt die WebAssembly-Ausgabe mit dem [Werkzeug dieses Projekts](crates/web). Es baut die Spielregeln und ruft die dazu passende Ausgabe von wasm-bindgen aus Cargo.lock auf. Die erste Einrichtung braucht daher kein gesondert geladenes Programm. Änderungen in Rust brauchen einen erneuten Aufruf von `npm run wasm`. Zum Prüfen des vollständigen Pakets dienen die folgenden Befehle.
 
 ```sh
 npm run build
@@ -79,7 +79,7 @@ Die Pakete liegen danach unter `target/release-archives/`. Die Signatur ist ad h
 ```sh
 npm run format:check
 cargo fmt --all -- --check
-cargo clippy --locked -p auenwacht-engine -p auenwacht-lan --all-targets -- -D warnings
+cargo clippy --locked -p auenwacht-engine -p auenwacht-lan -p auenwacht-web --all-targets -- -D warnings
 cargo test --locked -p auenwacht-engine -p auenwacht-lan
 cargo test --locked --release -p auenwacht-engine --test strategy -- --ignored
 npm run build

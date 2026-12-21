@@ -33,7 +33,7 @@ jobs:
       - run: npm run format:check
       - run: npm run build
       - run: cargo test --locked -p auenwacht-engine -p auenwacht-lan
-      - run: cargo clippy --locked -p auenwacht-engine -p auenwacht-lan --all-targets -- -D warnings
+      - run: cargo clippy --locked -p auenwacht-engine -p auenwacht-lan -p auenwacht-web --all-targets -- -D warnings
       - name: Partien mit zwei Seiten und ohne Internet prüfen
         run: |
           cargo build --locked --release -p auenwacht-lan
