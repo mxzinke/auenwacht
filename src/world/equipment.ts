@@ -1,5 +1,5 @@
 import { Kit } from './kit'
-import { Cream, Gold, Dark, Oak, Metal, Wood, tint } from './palette'
+import { Cream, Gold, Dark, Oak, Metal, Wood } from './palette'
 import { Skin } from './materials'
 
 export function fieldkit() {
@@ -8,8 +8,7 @@ export function fieldkit() {
     hammer = new Kit(),
     pick = new Kit(),
     sickle = new Kit(),
-    hood = new Kit(),
-    pouch = new Kit()
+    hood = new Kit()
   const steel = 0xceced2,
     hide = 0x6a3320
   quiver.beam([0.053, 0.286, -0.182], [-0.115, 0.686, -0.19], 0.131, hide)
@@ -37,20 +36,8 @@ export function fieldkit() {
   sickle.beam([0, 0.343, 0], [0, 0.444, 0.157], 0.04, steel)
   sickle.beam([0, 0.444, 0.157], [0, 0.417, 0.312], 0.033, steel)
   sickle.tri([0, 0.423, 0.291], [0, 0.414, 0.332], [0, 0.347, 0.389], steel)
-  const hue = 0x9b5632
-  pouch.box(0.137, 0.371, 0.073, 0.086, 0.093, 0.092, hue, Skin.Plain, 0.68)
-  pouch.box(0.138, 0.399, 0.082, 0.092, 0.049, 0.097, tint(hue, 1.28))
-  pouch.blob(0.141, 0.393, 0.132, 0.013, 0.012, 0.014, Gold)
-  hood.cylinder(0, 0.628, 0, 0.184, 0.076, 0.124, 0x523c2a, 9)
-  hood.blob(0, 0.759, -0.045, 0.159, 0.196, 0.146, 0x5d452f, 0.7, 0.038, Skin.Plain, true)
-  hood.box(0, 0.627, 0.171, 0.039, 0.037, 0.021, Gold)
-  return { quiver, axe, hammer, pick, sickle, hood, pouch }
-}
-export function boot() {
-  const k = new Kit()
-  k.cylinder(0, -0.14, 0, 0.051, 0.056, 0.158, Dark, 7)
-  k.cylinder(0, -0.056, 0, 0.061, 0.061, 0.028, Oak, 7)
-  k.blob(0, -0.148, 0.033, 0.071, 0.061, 0.122, 0x6c351d, 0.72, 0.01, Skin.Plain, true)
-  k.box(0, -0.181, 0.041, 0.108, 0.025, 0.17, 0x34211b)
-  return k
+  hood.cylinder(0, 0.689, 0, 0.174, 0.071, 0.074, 0x58402f, 12, Skin.Fabric)
+  hood.blob(0, 0.725, -0.066, 0.133, 0.079, 0.09, 0x634731, 0.74, 0.042, Skin.Plain, true)
+  hood.blob(0, 0.72, 0.126, 0.016, 0.018, 0.012, Gold)
+  return { quiver, axe, hammer, pick, sickle, hood }
 }

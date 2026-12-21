@@ -6,6 +6,7 @@ import { Kit, type Vec } from './kit'
 import { banner, Cream, Dark, Gold, Ink, Oak, tint } from './palette'
 import { Skin } from './materials'
 import { tau } from './random'
+import { garment, visage, neckHeight, tailor } from './figures'
 
 /** The rider's right fist in horse space. Emit the lance here. */
 export const LANCE_GRIP: [number, number, number] = [0.3, 1.245, 0.215]
@@ -13,7 +14,6 @@ export const LANCE_GRIP: [number, number, number] = [0.3, 1.245, 0.215]
 const steel = 0xc5cacf,
   leather = 0x4f2c1b,
   saddle = 0x6a3a22,
-  skin = 0xe6a16c,
   quilt = 0xc2a57a,
   hose = 0x5a4130,
   ring = 0x8a8c92
@@ -244,50 +244,20 @@ function neck(k: Kit, side: number) {
 function rider(k: Kit, side: number) {
   const c = banner(side)
   const deep = tint(c, 0.72)
-  // Torso and head in foot-soldier proportions (scale 1.088), seated on the saddle.
+  // The same harness and head proportions as on foot. Only the seated
+  // pose and the flaps that straddle the saddle are different.
   k.at(
     0,
-    0.755,
+    0.69,
     -0.03,
     0,
     () => {
-      k.cylinder(0, 0.307, 0, 0.156, 0.124, 0.166, tint(c, 0.86), 8, Skin.Plain, 0.64)
-      k.cylinder(0, 0.457, 0, 0.117, 0.161, 0.212, c, 8)
-      k.cylinder(0, 0.423, 0, 0.145, 0.131, 0.054, leather, 8)
-      k.box(0, 0.447, 0.142, 0.051, 0.056, 0.028, Gold)
-      k.box(0, 0.548, 0.128, 0.17, 0.2, 0.03, c)
-      k.box(0, 0.649, 0.128, 0.17, 0.016, 0.034, Gold)
-      charge(k, side, plane([0, 0.548, 0.148], [1, 0, 0], [0, 1, 0], [0, 0, 1], 0.115), c)
-      for (const s of [-1, 1]) k.blob(s * 0.15, 0.636, 0, 0.082, 0.078, 0.1, quilt, 0.72, 0.02)
-      // Padded coif under the helmet, then the face.
-      k.cylinder(0, 0.655, -0.008, 0.132, 0.141, 0.1, deep, 9)
-      k.blob(0, 0.791, 0.015, 0.135, 0.147, 0.122, skin, 0.72, 0.012, Skin.Plain, true)
-      k.blob(0, 0.732, 0.073, 0.094, 0.066, 0.074, tint(skin, 0.93), 0.81, 0.024, Skin.Plain, true)
-      for (const s of [-1, 1]) {
-        k.blob(s * 0.051, 0.795, 0.132, 0.013, 0.017, 0.012, 0x453222)
-        k.blob(s * 0.121, 0.775, 0.015, 0.022, 0.034, 0.028, skin)
-        k.box(s * 0.032, 0.738, 0.137, 0.05, 0.014, 0.012, 0x6b4630)
+      garment(k, 'guard', c, side * 3)
+      k.at(0, neckHeight, 0.005, 0, () => visage(k, 'guard', c, side * 3))
+      for (const d of [-1, 1]) {
+        k.blob(d * 0.154, 0.691, 0, 0.071, 0.071, 0.076, steel, 0.74, 0.01, Skin.Plain, true)
+        k.blob(d * 0.166, 0.677, 0.072, 0.017, 0.017, 0.012, Gold)
       }
-      k.box(0, 0.716, 0.142, 0.038, 0.009, 0.011, 0x9a533a)
-      k.blob(0, 0.768, 0.134, 0.037, 0.036, 0.027, skin)
-      // Pointed helmet with nasal and gilded circlet.
-      k.cylinder(0, 0.815, 0, 0.153, 0.147, 0.07, steel, 10)
-      k.cylinder(0, 0.884, 0, 0.147, 0.022, 0.15, steel, 10)
-      k.cylinder(0, 0.812, 0, 0.158, 0.157, 0.026, Gold, 12)
-      k.box(0, 0.795, 0.153, 0.027, 0.11, 0.022, steel)
-      // A small fan crest, striped in livery and cream, on a gold boss.
-      const o: Vec = [0, 1.0, -0.012]
-      for (let i = 0; i < 5; i++) {
-        const a = -1.25 + (2.5 * i) / 5,
-          b = -1.25 + (2.5 * (i + 1)) / 5
-        k.tri(
-          o,
-          [0, o[1] + 0.12 * Math.cos(a), o[2] + 0.12 * Math.sin(a)],
-          [0, o[1] + 0.12 * Math.cos(b), o[2] + 0.12 * Math.sin(b)],
-          i % 2 ? Cream : c
-        )
-      }
-      k.blob(o[0], o[1] - 0.004, o[2], 0.028, 0.028, 0.034, Gold)
     },
     1.088
   )
@@ -318,11 +288,11 @@ function rider(k: Kit, side: number) {
     const hip: Vec = [s * 0.085, 1.19, -0.01],
       knee: Vec = [s * 0.31, 1.035, 0.12],
       ankle: Vec = [s * 0.35, 0.82, 0.04]
-    k.beam(hip, knee, 0.13, hose, 0.13, Skin.Plain)
+    k.tube(hip, knee, 0.068, 0.059, hose, Skin.Plain)
     k.blob(knee[0], knee[1], knee[2], 0.062, 0.062, 0.062, hose)
-    k.beam(knee, lerp(knee, ankle, 0.45), 0.098, hose, 0.098, Skin.Plain)
-    k.beam(lerp(knee, ankle, 0.4), ankle, 0.112, Dark, 0.112, Skin.Plain)
-    k.beam(lerp(knee, ankle, 0.38), lerp(knee, ankle, 0.46), 0.122, Oak, 0.122, Skin.Plain)
+    k.tube(knee, lerp(knee, ankle, 0.45), 0.049, 0.055, hose, Skin.Plain)
+    k.tube(lerp(knee, ankle, 0.4), ankle, 0.057, 0.042, Dark, Skin.Plain)
+    k.tube(lerp(knee, ankle, 0.38), lerp(knee, ankle, 0.46), 0.065, 0.063, Oak, Skin.Plain)
     k.blob(s * 0.355, 0.795, 0.1, 0.052, 0.047, 0.098, 0x6c351d, 0.72, 0.01, Skin.Plain, true)
     k.box(s * 0.355, 0.758, 0.1, 0.09, 0.02, 0.17, 0x34211b)
     k.beam([s * 0.355, 0.8, 0.0], [s * 0.36, 0.79, -0.07], 0.012, Gold, 0.012, Skin.Plain)
@@ -330,11 +300,11 @@ function rider(k: Kit, side: number) {
   }
   // Right arm brings the lance fist forward, the left holds the reins.
   for (const [shoulder, elbow, hand] of arms) {
-    k.beam(shoulder, elbow, 0.108, quilt, 0.112, Skin.Plain)
+    k.tube(shoulder, elbow, 0.064, 0.043, quilt, Skin.Plain)
     k.blob(elbow[0], elbow[1], elbow[2], 0.052, 0.052, 0.052, quilt)
-    k.beam(elbow, lerp(elbow, hand, 0.78), 0.096, quilt, 0.1, Skin.Plain)
-    k.beam(lerp(elbow, hand, 0.62), lerp(elbow, hand, 0.84), 0.108, leather, 0.112, Skin.Plain)
-    k.blob(hand[0], hand[1], hand[2], 0.054, 0.058, 0.056, leather)
+    k.tube(elbow, lerp(elbow, hand, 0.86), 0.045, 0.036, quilt, Skin.Plain)
+    k.tube(lerp(elbow, hand, 0.44), lerp(elbow, hand, 0.872), 0.047, 0.042, leather, Skin.Plain)
+    k.blob(hand[0], hand[1], hand[2], 0.045, 0.048, 0.043, leather, 0.71, 0.01, Skin.Plain, true)
   }
   const [, , rein] = arms[1]
   for (const s of [-1, 1]) k.beam(rein, [s * 0.1, 1.15, 0.28], 0.016, leather, 0.016, Skin.Plain)
@@ -413,27 +383,30 @@ function shield(k: Kit, side: number) {
 
 /** Hauberk sleeves, coif shawl and chausses, worn over the rider's baseline. */
 function mail(k: Kit) {
-  k.at(
-    0,
-    0.755,
-    -0.03,
-    0,
-    () => {
-      k.cylinder(0, 0.578, 0, 0.214, 0.128, 0.13, ring, 9, Skin.Stone)
-      k.cylinder(0, 0.69, -0.008, 0.136, 0.146, 0.13, tint(ring, 0.92), 9, Skin.Stone)
-    },
-    1.088
+  k.at(0, 1.42, -0.03, 0, () =>
+    tailor(
+      k,
+      [
+        [-0.067, 0.153, 0.127],
+        [-0.026, 0.174, 0.123],
+        [0.036, 0.143, 0.11],
+        [0.107, 0.086, 0.084],
+      ],
+      ring,
+      14,
+      Skin.Stone
+    )
   )
   for (const [shoulder, elbow, hand] of arms) {
-    k.beam(shoulder, elbow, 0.126, ring, 0.13, Skin.Stone)
-    k.beam(elbow, lerp(elbow, hand, 0.64), 0.112, tint(ring, 0.92), 0.116, Skin.Stone)
+    k.tube(shoulder, elbow, 0.068, 0.057, ring, Skin.Stone)
+    k.tube(elbow, lerp(elbow, hand, 0.54), 0.056, 0.05, tint(ring, 0.92), Skin.Stone)
   }
   for (const s of [-1, 1]) {
     const hip: Vec = [s * 0.085, 1.19, -0.01],
       knee: Vec = [s * 0.31, 1.035, 0.12],
       ankle: Vec = [s * 0.35, 0.82, 0.04]
-    k.beam(lerp(hip, knee, 0.3), knee, 0.148, ring, 0.148, Skin.Stone)
-    k.beam(knee, lerp(knee, ankle, 0.42), 0.116, tint(ring, 0.92), 0.116, Skin.Stone)
+    k.tube(lerp(hip, knee, 0.3), knee, 0.071, 0.068, ring, Skin.Stone)
+    k.tube(knee, lerp(knee, ankle, 0.42), 0.059, 0.063, tint(ring, 0.92), Skin.Stone)
   }
 }
 

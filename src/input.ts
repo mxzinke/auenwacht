@@ -2,7 +2,7 @@ import type { App } from './app'
 import { sections } from './ui/hud'
 import { lineTool, snap } from './ui/field'
 import { built, dist, clamp, type Point, type Target } from './state'
-import type { Hit } from './world/world'
+import { nearestView, type Hit } from './world/world'
 
 type Drag = {
   at: Point
@@ -95,7 +95,7 @@ export class Input {
   zoom(factor: number, anchor?: Point) {
     const w = this.a.world,
       v = w.goal
-    const n = clamp(v.distance * factor, 8.5, 91)
+    const n = clamp(v.distance * factor, nearestView, 91)
     if (anchor) {
       const p = w.groundAt(...anchor)
       if (p) {

@@ -131,6 +131,43 @@ export class Kit {
     this.quad(start[3], start[2], start[1], start[0], tint(col, 0.9))
     this.quad(end[0], end[1], end[2], end[3], col)
   }
+  /** A smooth tapered shaft along an arbitrary segment. The two circles
+   * share their normals, but keep the cap edges sharp. */
+  tube(a: Vec, b: Vec, r: number, t: number, colour: number, skin = Skin.Plain, sides = 8, caps = true) {
+    const vector = delta(b, a)
+    const length = Math.hypot(...vector)
+    if (length < 0.00001) return
+    const axis = times(vector, 1 / length)
+    const u = unit(cross(axis, Math.abs(axis[1]) > 0.96 ? [0, 0, 1] : up)),
+      v = cross(axis, u)
+    const perp = (j: number) => plus(times(u, Math.cos((j * tau) / sides)), times(v, Math.sin((j * tau) / sides)))
+    const tilt = times(axis, (r - t) / length)
+    for (let i = 0; i < sides; i++) {
+      const n = perp(i),
+        m = perp(i + 1)
+      const l = plus(a, times(n, r)),
+        p = plus(a, times(m, r))
+      const q = plus(b, times(m, t)),
+        h = plus(b, times(n, t))
+      const nn = unit(plus(n, tilt)),
+        nm = unit(plus(m, tilt))
+      this.face(
+        [l, p, q, h],
+        colour,
+        skin,
+        [
+          [0, i / sides],
+          [0, (i + 1) / sides],
+          [1, (i + 1) / sides],
+          [1, i / sides],
+        ],
+        undefined,
+        [nn, nm, nm, nn]
+      )
+      if (caps && r > 0.0001) this.tri(a, p, l, colour)
+      if (caps && t > 0.0001) this.tri(b, h, q, colour)
+    }
+  }
   cylinder(
     x: number,
     y: number,

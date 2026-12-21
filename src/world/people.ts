@@ -15,44 +15,112 @@ import {
 } from '../state'
 import { Kit } from './kit'
 import { Land } from './land'
-import { Dark, Metal, Wood, Gold, Oak, Straw, Stone, Ink, Cream, tint, banner } from './palette'
+import { Dark, Metal, Wood, Gold, Oak, Straw, Stone, Ink, Cream, banner } from './palette'
 import { Skin } from './materials'
 import { tau } from './random'
 import { caravan } from './caravan'
 import { cavalry, LANCE_GRIP } from './cavalry'
-import { fieldkit, boot } from './equipment'
-import { robes, tourneySword } from './fair'
+import { fieldkit } from './equipment'
+import {
+  arm,
+  fist,
+  sleeve,
+  thigh,
+  gaiter,
+  shoe,
+  garment,
+  visage,
+  distantVillager,
+  hauberk,
+  pike,
+  shield,
+  longbow,
+  hipHeight,
+  neckHeight,
+  shoulderHeight,
+  strideLength,
+  humerus,
+  radiusBone,
+  type Role,
+  liveries,
+} from './figures'
+import { tourneySword } from './fair'
 import { smooth } from './random'
 import type { Pilgrims, Wagon } from '../realm'
 
-const leather = 0x5f3521,
-  skin = 0xe6a16c,
-  iron = 0xa7adb2,
-  white = 0xe4ddbb
-const coats = [0xa84c28, 0x437857, 0x367494, 0x99394a, 0x8e6931, 0x6c5a95]
+const iron = 0xa7adb2
 const off = new T.Object3D(),
   base = new T.Object3D(),
   matrix = new T.Matrix4()
 
 /** Articulated parts are re-used, one instanced draw per distinct part. */
+const down = new T.Vector3(0, -1, 0),
+  bone = new T.Vector3()
 class Part {
   mesh: T.InstancedMesh
-  constructor(parent: T.Group, geometry: T.BufferGeometry, material: T.Material, capacity = 150) {
+  constructor(parent: T.Group, geometry: T.BufferGeometry, material: T.Material, capacity = 40) {
     this.mesh = new T.InstancedMesh(geometry, material, capacity)
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    this.mesh.count = 0
     this.mesh.frustumCulled = false
     this.mesh.layers.set(1)
     this.mesh.receiveShadow = true
     this.mesh.castShadow = material instanceof T.MeshLambertMaterial
     parent.add(this.mesh)
   }
+  private put() {
+    const m = this.mesh
+    if (m.count === m.instanceMatrix.count) {
+      const array = new Float32Array(m.count * 32)
+      array.set(m.instanceMatrix.array)
+      m.dispose()
+      m.instanceMatrix = new T.InstancedBufferAttribute(array, 16).setUsage(T.DynamicDrawUsage)
+    }
+    off.updateMatrix()
+    m.setMatrixAt(m.count++, matrix.multiplyMatrices(base.matrix, off.matrix))
+  }
   emit(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1, sy = s, sz = s) {
-    if (this.mesh.count >= this.mesh.instanceMatrix.count) return
     off.position.set(x, y, z)
     off.rotation.set(rx, ry, rz)
     off.scale.set(s, sy, sz)
-    off.updateMatrix()
-    this.mesh.setMatrixAt(this.mesh.count++, matrix.multiplyMatrices(base.matrix, off.matrix))
+    this.put()
+  }
+  joint(x: number, y: number, z: number, endX: number, endY: number, endZ: number, length: number) {
+    off.position.set(x, y, z)
+    const v = bone.set(endX - x, endY - y, endZ - z)
+    const d = v.length()
+    if (d < 1e-5) return
+    off.scale.set(1, d / length, 1)
+    off.quaternion.setFromUnitVectors(down, v.multiplyScalar(1 / d))
+    this.put()
+  }
+}
+interface Wardrobe {
+  role: Role
+  body: Part
+  heads: Part[]
+  distant?: Part
+  skirt?: Part
+}
+type Make = (k: Kit, max?: number) => Part
+function tailor(make: Make, role: Role, c: number, n: number) {
+  const k = new Kit(),
+    heads: Part[] = []
+  const skirt = new Kit()
+  garment(k, role, c, n, skirt)
+  const capacity = role === 'guard' ? 40 : role === 'citizen' ? 18 : 1
+  const headCount = role === 'guard' ? 3 : 1
+  for (let i = 0; i < headCount; i++) {
+    const head = new Kit()
+    visage(head, role, c, n + i)
+    heads.push(make(head, Math.ceil(capacity / headCount)))
+  }
+  return {
+    body: make(k, capacity),
+    skirt: skirt.empty ? undefined : make(skirt, capacity),
+    heads,
+    role,
+    distant: role === 'citizen' ? make(distantVillager(c, n), 20) : undefined,
   }
 }
 
@@ -63,139 +131,12 @@ function frame(x: number, y: number, z: number, yaw: number, s = 1, tilt = 0) {
   base.updateMatrix()
 }
 
-function outfit(c: number, unit: boolean, robe = false, noble = false) {
-  const b = new Kit()
-  b.cylinder(0, 0.307, 0, robe ? 0.207 : 0.156, 0.112, 0.166, tint(c, 0.86), 8, Skin.Plain, 0.64)
-  b.cylinder(0, 0.457, 0, 0.117, 0.161, 0.212, c, 8)
-  b.cylinder(0, 0.423, 0, 0.145, 0.131, 0.054, leather, 8)
-  b.box(0, 0.447, 0.142, 0.051, 0.056, 0.028, Gold)
-  b.cylinder(0, 0.671, 0, 0.121, 0.067, 0.067, white, 8)
-  b.blob(0, 0.791, 0.015, 0.135, 0.147, 0.122, skin, 0.72, 0.012, Skin.Plain, true)
-  b.blob(0, 0.732, 0.073, 0.094, 0.066, 0.074, tint(skin, 0.93), 0.81, 0.024, Skin.Plain, true)
-  for (const s of [-1, 1]) {
-    b.blob(s * 0.051, 0.795, 0.132, 0.013, 0.017, 0.012, 0x453222)
-    b.box(s * 0.052, 0.824, 0.127, 0.046, 0.012, 0.016, 0x643e29)
-    b.blob(s * 0.121, 0.775, 0.015, 0.022, 0.034, 0.028, skin)
-  }
-  b.box(0, 0.731, 0.145, 0.041, 0.009, 0.011, 0x9a533a)
-  b.blob(0, 0.768, 0.134, 0.037, 0.036, 0.027, skin)
-  if (unit) {
-    b.cylinder(0, 0.424, 0, 0.153, 0.151, 0.021, Gold, 11)
-    b.quad(
-      [-0.116, 0.289, -0.179],
-      [0.124, 0.289, -0.179],
-      [0.145, 0.651, -0.089],
-      [-0.145, 0.651, -0.089],
-      tint(c, 0.73),
-      Skin.Fabric
-    )
-    b.cylinder(0, 0.817, 0, 0.153, 0.102, 0.116, iron, 9)
-    b.cylinder(0, 0.931, 0, 0.106, 0.019, 0.053, iron, 9)
-    b.cylinder(0, 0.818, 0, 0.177, 0.176, 0.027, Metal, 11)
-    b.cylinder(0, 0.834, 0, 0.152, 0.151, 0.013, Gold, 11)
-    for (const i of [-1, 1]) {
-      b.box(i * 0.118, 0.762, 0.066, 0.044, 0.126, 0.068, Metal)
-      b.blob(i * 0.139, 0.762, 0.072, 0.016, 0.018, 0.016, Gold)
-    }
-    b.box(0, 0.793, 0.147, 0.024, 0.094, 0.035, iron)
-    b.box(0, 0.994, -0.044, 0.034, 0.069, 0.136, c)
-    b.box(0, 0.57, 0.147, 0.071, 0.178, 0.012, Cream)
-    b.box(0, 0.559, 0.15, 0.142, 0.044, 0.014, Gold)
-    for (const i of [-1, 1]) b.blob(i * 0.146, 0.642, 0, 0.088, 0.082, 0.113, Metal)
-  } else if (robe) {
-    b.cylinder(0, 0.093, 0, 0.209, 0.154, 0.274, tint(c, 0.864), 10, Skin.Fabric, 0.74)
-    b.cylinder(0, 0.108, 0, 0.213, 0.209, 0.022, Cream, 10)
-    b.quad(
-      [-0.143, 0.125, 0.146],
-      [0.14, 0.125, 0.146],
-      [0.105, 0.438, 0.137],
-      [-0.105, 0.438, 0.137],
-      white,
-      Skin.Fabric
-    )
-    b.blob(0, 0.876, -0.019, 0.151, 0.104, 0.149, 0xffedde, 0.84, 0.022, Skin.Plain, true)
-    b.blob(0, 0.741, -0.092, 0.13, 0.128, 0.096, 0xdfd7bd)
-    b.box(0, 0.536, 0.139, 0.118, 0.181, 0.019, white)
-  } else {
-    b.blob(0, 0.827, -0.042, 0.149, 0.124, 0.119, Dark)
-    b.blob(0, 0.698, 0.079, 0.097, 0.072, 0.063, Oak, 0.7, 0.012, Skin.Plain, true)
-    if (noble) return b
-    b.cylinder(0, 0.875, 0, 0.206, 0.169, 0.041, Straw, 10)
-    b.cylinder(0, 0.904, 0, 0.126, 0.091, 0.077, 0xd19340, 11, Skin.Straw)
-    b.cylinder(0, 0.91, 0, 0.131, 0.118, 0.023, tint(c, 0.81), 11)
-  }
-  return b
-}
-function wayfarer(i: number) {
-  const wool = [0x815439, 0x446982, 0x6a764a][i]
-  const k = outfit(wool, false, false, true)
-  k.cylinder(0, 0.153, 0, 0.197, 0.153, 0.186, tint(wool, 0.78), 11, Skin.Fabric, 0.75)
-  k.cylinder(0, 0.153, 0, 0.194, 0.194, 0.02, Oak, 11, Skin.Fabric, 0.78)
-  k.cylinder(0, 0.548, 0, 0.234, 0.118, 0.145, tint(wool, 1.08), 12, Skin.Fabric, 0.741)
-  k.cylinder(0, 0.879, 0, 0.213, 0.194, 0.018, leather, 12)
-  k.cylinder(0, 0.89, 0, 0.14, 0.08, 0.113, wool, 10, Skin.Fabric)
-  k.cylinder(0, 0.898, 0, 0.145, 0.131, 0.035, Oak, 11)
-  k.blob(0.046, 0.939, 0.131, 0.028, 0.03, 0.013, Cream)
-  k.beam([-0.127, 0.417, 0.108], [0.075, 0.677, 0.125], 0.039, Dark, 0.03, Skin.Fabric)
-  k.box(-0.126, 0.39, 0.109, 0.137, 0.119, 0.06, leather, Skin.Fabric)
-  k.box(-0.126, 0.391, 0.144, 0.023, 0.023, 0.015, Gold)
-  k.box(0.093, 0.558, 0.168, 0.02, 0.093, 0.017, Cream)
-  k.box(0.093, 0.57, 0.17, 0.061, 0.018, 0.017, Cream)
-  k.blob(0, 0.548, -0.161, 0.161, 0.129, 0.117, 0xa27b48)
-  k.beam([-0.14, 0.64, -0.18], [0.14, 0.64, -0.18], 0.101, Cream, 0.113, Skin.Fabric)
-  return k
-}
 function staff() {
   const k = new Kit()
   k.cylinder(0, -0.485, 0, 0.017, 0.021, 1.142, Wood, 7, Skin.Wood)
   k.blob(0, 0.66, 0, 0.036, 0.038, 0.036, Oak)
   k.cylinder(0, 0.59, 0, 0.024, 0.021, 0.027, Gold, 7)
   k.cylinder(0, -0.49, 0, 0.02, 0.021, 0.074, Metal, 6)
-  return k
-}
-function limb(leg: boolean, armoured = false) {
-  const k = new Kit()
-  if (leg) {
-    k.cylinder(0, -0.217, 0, 0.049, 0.067, 0.219, 0x694831, 8)
-    k.blob(0, -0.208, 0.009, 0.055, 0.048, 0.061, 0x533629)
-  } else {
-    k.box(0, -0.103, 0, 0.103, 0.188, 0.113, armoured ? Metal : 0xe9c392)
-    k.box(0, -0.223, 0.022, 0.091, 0.131, 0.103, armoured ? 0x807d73 : skin)
-    k.blob(0, -0.283, 0.055, 0.06, 0.065, 0.057, armoured ? leather : skin)
-  }
-  return k
-}
-function spear() {
-  const k = new Kit()
-  k.cylinder(0, -0.483, 0, 0.019, 0.017, 1.51, Wood, 5)
-  k.cylinder(0, 1.02, 0, 0.056, 0.005, 0.241, iron, 5)
-  k.box(0, 0.939, 0, 0.137, 0.074, 0.022, 0xb35e23)
-  return k
-}
-function buckler(side: number) {
-  const k = new Kit()
-  const b = banner(side)
-  k.box(0, 0, 0, 0.334, 0.382, 0.061, Gold)
-  k.box(0, 0, 0.022, 0.297, 0.337, 0.061, b)
-  k.tri([-0.166, -0.19, 0.01], [0, -0.34, 0.01], [0.166, -0.19, 0.01], Gold)
-  k.tri([-0.144, -0.166, 0.021], [0, -0.301, 0.021], [0.144, -0.166, 0.021], b)
-  k.box(0, 0, 0.063, 0.042, 0.343, 0.013, Cream)
-  k.box(0, 0, 0.063, 0.31, 0.043, 0.013, Cream)
-  k.blob(0, 0, 0.075, 0.061, 0.061, 0.035, Gold)
-  return k
-}
-function bow() {
-  const m = new Kit()
-  m.beam([0, 0.469, 0], [0, 0.144, 0.139], 0.032, Oak)
-  m.beam([0, 0.144, 0.139], [0, -0.144, 0.139], 0.032, Oak)
-  m.beam([0, -0.144, 0.139], [0, -0.469, 0], 0.032, Oak)
-  m.beam([0, -0.467, 0], [0, 0.467, 0], 0.009, Cream)
-  return m
-}
-function mail() {
-  const k = new Kit()
-  k.cylinder(0, 0.464, 0, 0.124, 0.17, 0.185, 0x888a90, 8, Skin.Stone)
-  k.cylinder(0, 0.345, 0, 0.162, 0.144, 0.092, 0x747579, 8, Skin.Stone)
   return k
 }
 function ram() {
@@ -222,20 +163,83 @@ function ram() {
 }
 function cargo(kind: number) {
   const k = new Kit()
+  const leather = 0x66371f,
+    twine = 0xd4a265
+  if (kind !== 4)
+    for (const d of [-1, 1]) {
+      k.tube([d * 0.096, 0.536, 0.057], [d * 0.091, 0.718, 0.061], 0.013, 0.014, leather)
+      k.tube([d * 0.091, 0.718, 0.061], [d * 0.089, 0.753, -0.016], 0.014, 0.014, leather)
+      k.tube([d * 0.089, 0.753, -0.016], [d * 0.116, 0.691, -0.15], 0.014, 0.013, leather)
+      k.tube([d * 0.091, 0.576, 0.06], [d * 0.09, 0.597, 0.06], 0.018, 0.017, Gold)
+    }
   if (kind === 0) {
-    for (let i = 0; i < 3; i++) k.box(0, 0.574 + i * 0.084, -0.226, 0.645, 0.084, 0.093, i === 1 ? Oak : Wood)
+    for (let i = 0; i < 3; i++) {
+      const y = 0.473 + i * 0.084,
+        z = -0.147 - i * 0.011
+      k.box(0, y, z, 0.564 - i * 0.044, 0.08, 0.115, i === 1 ? Oak : Wood, Skin.Wood)
+      for (const d of [-1, 1])
+        k.tube([d * 0.137, y - 0.045, z - 0.061], [d * 0.137, y + 0.046, z - 0.061], 0.008, 0.009, twine)
+    }
+    for (const d of [-1, 1]) k.tube([d * 0.137, 0.683, -0.235], [d * 0.136, 0.683, -0.089], 0.01, 0.01, twine)
   } else if (kind === 1 || kind === 5) {
-    k.box(0, 0.493, -0.24, 0.39, 0.205, 0.28, Wood, Skin.Board)
-    k.blob(0.037, 0.646, -0.24, 0.143, 0.111, 0.134, kind === 5 ? iron : Stone)
+    for (const d of [-1, 1]) {
+      k.box(0.153 * d, 0.535, -0.195, 0.021, 0.185, 0.236, Oak, Skin.Wood)
+      k.box(d * 0.106, 0.534, -0.318, 0.023, 0.213, 0.023, Wood, Skin.Wood)
+    }
+    for (let i = 0; i < 3; i++) k.box(0, 0.466 + i * 0.07, -0.307, 0.303, 0.063, 0.021, Oak, Skin.Wood)
+    k.box(0, 0.443, -0.184, 0.321, 0.023, 0.244, Wood, Skin.Board)
+    for (let i = 0; i < 4; i++)
+      k.blob(
+        Math.sin(4.2 * i) * 0.082,
+        0.628 + 0.027 * Math.cos(i),
+        -0.178 - 0.041 * Math.sin(i),
+        0.068,
+        0.059,
+        0.069,
+        kind === 5 ? iron : Stone,
+        0.64,
+        0.117,
+        Skin.Rock
+      )
   } else if (kind === 2) {
-    k.cylinder(0, 0.453, -0.201, 0.103, 0.193, 0.483, Straw, 7, Skin.Straw)
-    k.box(0, 0.609, -0.231, 0.266, 0.052, 0.23, Wood)
+    for (let i = 0; i < 21; i++) {
+      const x = Math.sin(6.7 * i) * 0.107,
+        z = -0.153 - 0.061 * Math.cos(i * 3.4)
+      const end: [number, number, number] = [x * 1.234, 0.819 + 0.077 * Math.cos(i * 2.7), z - 0.04]
+      k.tube([x * 0.81, 0.416, z], end, 0.006, 0.003, Straw, Skin.Plain, 4)
+      k.blob(...end, 0.016, 0.047, 0.016, i % 3 ? Straw : Gold)
+    }
+    for (const h of [0.504, 0.675]) k.cylinder(0, h, -0.175, 0.118, 0.123, 0.032, leather, 12)
   } else if (kind === 4) {
-    k.box(0, 0.53, 0.285, 0.45, 0.16, 0.267, Oak, Skin.Board)
-    for (const s of [-1, 1]) k.blob(0.104 * s, 0.649, 0.308, 0.112, 0.082, 0.09, Gold)
+    // The flat wicker basket fits both palms. Long scoring marks catch
+    // the light on the loaves, separate from the woven rim.
+    for (let j = 0; j < 4; j++)
+      for (let i = 0; i < 14; i++) {
+        const p = (n: number): [number, number, number] => {
+          const a = (n * tau) / 14
+          return [Math.sin(a) * (0.157 + j * 0.011), 0.462 + 0.029 * j, 0.229 + Math.cos(a) * (0.103 + j * 0.007)]
+        }
+        k.tube(p(i), p(i + 1), 0.015, 0.015, (i + j) % 2 ? Oak : 0xa46531, Skin.Plain, 5, false)
+        if (j === 0) k.tube(p(i), [p(i)[0] * 1.2, 0.557, p(i)[2]], 0.006, 0.007, twine, Skin.Plain, 5, false)
+      }
+    k.box(0, 0.466, 0.229, 0.264, 0.021, 0.149, Wood, Skin.Board)
+    for (const d of [-1, 1]) {
+      k.blob(0.076 * d, 0.548, 0.224, 0.081, 0.063, 0.108, 0xe49948, 0.81, 0.01, Skin.Plain, true)
+      for (let i = 0; i < 3; i++)
+        k.tube(
+          [0.076 * d - 0.046, 0.594, 0.181 + i * 0.037],
+          [0.076 * d + 0.042, 0.595, 0.198 + i * 0.037],
+          0.006,
+          0.005,
+          Cream,
+          Skin.Plain,
+          4
+        )
+    }
   } else {
-    k.blob(0, 0.557, -0.186, 0.151, 0.22, 0.123, Cream)
-    k.blob(0, 0.779, -0.187, 0.08, 0.063, 0.073, Cream)
+    k.blob(0, 0.566, -0.154, 0.131, 0.163, 0.117, 0xf0cd91, 0.67, 0.085, Skin.Fabric, true)
+    k.cylinder(0, 0.695, -0.16, 0.057, 0.032, 0.029, leather, 8)
+    k.blob(0, 0.745, -0.171, 0.066, 0.049, 0.048, Cream)
   }
   return k
 }
@@ -301,12 +305,28 @@ export class People {
   group = new T.Group()
   readonly colours = new T.Group()
   private parts: Part[] = []
-  private bodies: Part[]
+  private bodies: Wardrobe[]
   private kit: Record<
-    'leg' | 'boot' | 'arm' | 'soldier' | 'spear' | 'bow' | 'ram' | 'mail' | 'arrow' | 'chicken' | 'bird' | 'spark',
+    | 'thigh'
+    | 'boot'
+    | 'shoe'
+    | 'bow'
+    | 'ram'
+    | 'mail'
+    | 'arrow'
+    | 'chicken'
+    | 'bird'
+    | 'spark'
+    | 'distantArm'
+    | 'distantLeg',
     Part
   >
-  private guards: Part[]
+  private guards: Wardrobe[]
+  private pikes: Part[]
+  private limbs: { sleeve: Part; arm: Part; fist: Part }[]
+  private readonly eye = new T.Vector3()
+  private range = 90
+  private finery = 31
   private obscured: T.InstancedMesh<T.BufferGeometry, T.MeshBasicMaterial>[]
   private wings: Part[]
   private shields: Part[]
@@ -317,9 +337,9 @@ export class People {
   private readonly mounts: Mounted[] = []
   private gear: Record<keyof ReturnType<typeof fieldkit>, Part>
   private readonly carriages = new Map<number, { at: Point; yaw: number; distance: number }>()
-  private ceremony?: { pair: Part[]; knights: Part[]; sword: Part; rose: Part }
+  private ceremony?: { pair: Wardrobe[]; knights: Wardrobe[]; sword: Part; rose: Part }
   private hitch?: Record<keyof ReturnType<typeof caravan>, Part>
-  private pilgrims?: { folk: Part[]; staff: Part }
+  private pilgrims?: { folk: Wardrobe[]; staff: Part }
   private party?: { at: Point; yaw: number; id: number }
   private wander: { path: Point[]; distance: number; speed: number; offset: number }[] = []
   private lastPaths = ''
@@ -347,39 +367,45 @@ export class People {
     this.gear = Object.fromEntries(
       Object.entries(fieldkit()).map(([k, part]) => [k, make(part, 250)])
     ) as typeof this.gear
-    this.bodies = coats.map((c, i) => make(outfit(c, false, i % 2 === 1), 48))
+    this.bodies = liveries.map((c, i) => tailor(make, 'citizen', c, i))
     if (land.march) {
-      const bride = outfit(0xf7ecc9, false, true),
-        groom = outfit(0x154783, false, false, true),
-        rose = new Kit()
-      robes(bride, groom)
+      const rose = new Kit()
       rose.tri([-0.048, 0, 0.01], [0.057, -0.039, 0.02], [0, 0.076, 0], 0xf76f75)
       rose.tri([-0.012, 0.067, 0], [0.073, 0.022, 0.051], [0.038, 0.009, 0], 0xffcac1)
       this.ceremony = {
-        pair: [make(bride, 1), make(groom, 1)],
-        knights: [make(outfit(0x6a367e, true), 1), make(outfit(0xe58423, true), 1)],
+        pair: [tailor(make, 'bride', 0xffedd0, 3), tailor(make, 'groom', 0x1d4b77, 0)],
+        knights: [tailor(make, 'champion', 0x703778, 0), tailor(make, 'champion', 0xc17b20, 2)],
         sword: make(tourneySword(), 2),
         rose: make(rose, 56),
       }
-      this.pilgrims = { folk: [0, 1, 2].map(n => make(wayfarer(n), 1)), staff: make(staff(), 3) }
+      this.pilgrims = {
+        folk: [0, 1, 2].map(n => tailor(make, 'pilgrim', [0x815439, 0x446982, 0x6a764a][n], n * 2)),
+        staff: make(staff(), 3),
+      }
       this.hitch = Object.fromEntries(
         Object.entries(caravan()).map(([k, part]) => [k, make(part, 12)])
       ) as NonNullable<typeof this.hitch>
     }
-    this.guards = [0, 1].map(s => make(outfit(banner(s), true), 42))
+    this.guards = [0, 1].map(s => tailor(make, 'guard', banner(s), s * 3))
+    this.pikes = [0, 1].map(s => make(pike(s)))
+    this.limbs = [false, true].map(type => ({
+      sleeve: make(sleeve(type), 128),
+      arm: make(arm(type), 128),
+      fist: make(fist(type), 128),
+    }))
     // Share each company's poses with a flat heraldic silhouette. The
     // reversed depth test only colours soldiers *behind* the landscape.
     // Draw this before people so it never shows through another soldier.
     this.group.add(this.colours)
     const shape = new Kit()
-    shape.cylinder(0, 0.35, 0, 0.196, 0.185, 0.326, Cream, 8)
-    shape.blob(0, 0.82, 0, 0.168, 0.184, 0.16, Cream)
+    shape.cylinder(0, 0.348, 0, 0.129, 0.135, 0.355, Cream, 8)
+    shape.blob(0, 0.87, 0, 0.093, 0.119, 0.1, Cream)
     for (const s of [-1, 1]) {
-      shape.box(s * 0.085, 0.196, 0, 0.126, 0.343, 0.142, Cream)
-      shape.box(s * 0.211, 0.536, 0, 0.087, 0.266, 0.114, Cream)
+      shape.cylinder(s * 0.061, 0.05, 0, 0.046, 0.054, 0.336, Cream, 7)
+      shape.cylinder(s * 0.151, 0.419, 0, 0.038, 0.049, 0.297, Cream, 7)
     }
     const form = shape.geometry()
-    this.obscured = this.guards.map(({ mesh }, side) => {
+    this.obscured = this.guards.map(({ body: { mesh } }, side) => {
       const ink = new T.MeshBasicMaterial({
         color: side ? 0xff7357 : 0x65ceff,
         transparent: true,
@@ -395,7 +421,7 @@ export class People {
       this.colours.add(mark)
       return mark
     })
-    this.shields = [0, 1].map(s => make(buckler(s), 42))
+    this.shields = [0, 1].map(s => make(shield(s), 42))
     this.loads = [0, 1, 2, 3, 4, 5].map(i => make(cargo(i), 75))
     const arrow = new Kit()
     arrow.box(0, 0, 0, 0.028, 0.028, 0.776, Dark)
@@ -413,20 +439,65 @@ export class People {
     })
     const spark = new Kit()
     spark.blob(0, 0, 0, 0.03, 0.063, 0.038, 0xffce61)
+    const longArm = new Kit(),
+      longLeg = new Kit()
+    longArm.cylinder(0, -0.337, 0, 0.034, 0.054, 0.352, 0xeccba1, 6)
+    longLeg.cylinder(0, -0.461, 0, 0.036, 0.048, 0.464, Dark, 6)
+    longLeg.blob(0, -0.425, 0.013, 0.047, 0.03, 0.076, Wood)
     this.kit = {
-      leg: make(limb(true), 620),
-      boot: make(boot(), 620),
-      arm: make(limb(false), 458),
-      soldier: make(limb(false, true), 134),
-      spear: make(spear()),
-      bow: make(bow()),
+      thigh: make(thigh(), 192),
+      boot: make(gaiter(), 192),
+      shoe: make(shoe(), 192),
+      distantArm: make(longArm, 144),
+      distantLeg: make(longLeg, 144),
+      bow: make(longbow()),
       ram: make(ram(), 20),
-      mail: make(mail()),
+      mail: make(hauberk()),
       arrow: make(arrow),
       chicken: make(chicken(), 144),
       bird: make(bird, 22),
       spark: make(spark, 180),
     }
+  }
+  // Solve the elbow from the shoulder and the actual grip. The preferred
+  // bend points out and back, then gets projected perpendicular to the arm.
+  // This keeps a hand on its shaft or basket even halfway through a blow.
+  private armouredLimb(armoured: boolean, d: number, x: number, y: number, z: number) {
+    const kit = this.limbs[armoured ? 1 : 0]
+    const sx = d * 0.139,
+      sy = shoulderHeight,
+      sz = 0
+    const dx = x - sx,
+      dy = y - sy,
+      dz = z - sz
+    const length = Math.max(0.001, Math.hypot(dx, dy, dz))
+    const elbow = 0.5 * (1 + (humerus * humerus - radiusBone * radiusBone) / (length * length))
+    const height = Math.sqrt(Math.max(0, humerus * humerus - length * length * elbow * elbow))
+    const dot = (dx * d * 0.66 - dy * 0.48 - dz * 0.94) / (length * length)
+    const vx = d * 0.66 - dx * dot,
+      vy = -0.48 - dy * dot,
+      vz = -0.94 - dz * dot
+    const h = height / Math.max(0.00001, Math.hypot(vx, vy, vz))
+    const ax = sx + dx * elbow + vx * h,
+      ay = sy + dy * elbow + vy * h,
+      az = sz + dz * elbow + vz * h
+    kit.sleeve.joint(sx, sy, sz, ax, ay, az, humerus)
+    kit.arm.joint(ax, ay, az, x, y, z, radiusBone)
+    kit.fist.emit(x, y, z, -0.11, -d * 0.53)
+  }
+  private plant(d: number, stride: number, lift: number, drop: number, slant: number, dress: boolean, pitch: number) {
+    const x = d * 0.061
+    const z = d * stride
+    const vertical = 0.047 + lift + drop + slant - hipHeight
+    const length = Math.hypot(vertical, z)
+    const bend = Math.sqrt(Math.max(0, strideLength ** 2 - length * length * 0.25))
+    // The knee is in front of the hip–ankle line. Lift the heel before
+    // take-off, lead with the toes through the swing and land on the heel.
+    const kneeY = hipHeight + vertical * 0.5 + (z * bend) / length
+    const kneeZ = z * 0.5 - (vertical * bend) / length
+    if (!dress) this.kit.thigh.joint(x, hipHeight, 0, x, kneeY, kneeZ, strideLength)
+    if (!dress) this.kit.boot.joint(x, kneeY, kneeZ, x, hipHeight + vertical, z, 0.199)
+    this.kit.shoe.emit(x, hipHeight + vertical, z, -z * lift * 21 + pitch, d * 0.117)
   }
   private draw(
     p: Point,
@@ -437,77 +508,160 @@ export class People {
     soldier?: Squad,
     load?: number,
     strike = 0,
-    costume?: Part,
+    costume?: Wardrobe,
     size = 1,
     gesture = 0,
-    tool?: 'axe' | 'pick' | 'hammer' | 'sickle' | 'staff'
+    tool?: 'axe' | 'pick' | 'hammer' | 'sickle' | 'staff',
+    travelled?: number
   ) {
-    const y = soldier?.entrance ? this.land.soldierY(soldier) : this.land.walk(...p),
-      arm = soldier ? this.kit.soldier : this.kit.arm
-    const scale = size * (soldier ? 1.088 : 0.926 + 0.038 * (n % 3))
-    const phase = t * 9.85 + n * 2.7
-    const stride = 0.578 * pace * Math.sin(phase)
+    const y = soldier?.entrance ? this.land.soldierY(soldier) : this.land.walk(...p)
+    const distance = (this.eye.x - p[0]) ** 2 + (this.eye.z - p[1]) ** 2 + (this.eye.y - y - 0.53) ** 2
+    if (distance > this.range) return
+    const scale = size * (soldier ? 1.071 + 0.021 * (n % 3) : 0.923 + 0.029 * (n % 4))
+    const clothes = costume ?? (soldier ? this.guards[soldier.side] : this.bodies[n % this.bodies.length])
+    const tourney = clothes.role === 'champion'
+    const guard = !!soldier || tourney
+    const breathing = Math.sin(t * 2.9 + n * 1.72)
+    const reach = clothes.skirt ? 0.142 : 0.174
+    const phase = (travelled === undefined ? t * 9.85 : (travelled * tau) / (4 * reach * scale)) + n * 2.7
+    const step = Math.sin(phase),
+      lift = Math.cos(phase)
+    const stride = reach * pace * (Math.asin(step) * 0.525 + step * 0.175)
+    const drop = 1.169 * stride * stride
     const swing = tool ? Math.max(0, Math.sin(t * 4.8 + n)) ** 0.45 : 0
+    const distant = distance > this.finery && clothes.distant
     frame(p[0], y + 0.034, p[1], yaw)
-    this.shadow.emit(0, 0, 0, 0, 0, 0, 0.773, 0.6, 0.596)
-    frame(p[0], y - 0.021 * pace * Math.abs(Math.sin(phase)), p[1], yaw, scale)
+    this.shadow.emit(0, 0, 0, 0, 0, 0, 0.607, 0.6, 0.495)
+    frame(p[0], y - drop * scale, p[1], yaw, scale)
+    if (distant) {
+      distant.emit()
+      for (const d of [1, -1]) {
+        this.kit.distantArm.emit(0.144 * d, shoulderHeight, 0, -0.139 - d * stride * 1.79)
+        this.kit.distantLeg.emit(0.063 * d, hipHeight, 0, -d * stride * (clothes.skirt ? 0.78 : 2.25))
+      }
+      if (load !== undefined) this.loads[load].emit()
+      return
+    }
+    const walking = Math.min(1, pace)
+    for (const d of [1, -1]) {
+      const up = 0.069 * walking * Math.max(0, d * lift) ** 1.39
+      let slant = 0,
+        pitch = 0
+      if (!soldier?.entrance && distance < 22 * 22) {
+        const x = p[0] + scale * d * (0.061 * Math.cos(yaw) + stride * Math.sin(yaw))
+        const z = p[1] + scale * d * (stride * Math.cos(yaw) - 0.061 * Math.sin(yaw))
+        const height = this.land.walk(x, z)
+        slant = clamp((height - y) / scale, -0.081, 0.086)
+        if (distance < 185) {
+          const tip = this.land.walk(x + 0.107 * Math.sin(yaw), z + 0.107 * Math.cos(yaw))
+          pitch = clamp(Math.atan2(height - tip, 0.107), -0.54, 0.54)
+        }
+      }
+      this.plant(d, stride, up, drop, slant, !!clothes.skirt, pitch)
+    }
+    // Swing the hem independently of the blouse. Keep the waistband
+    // level, let the leading foot draw cloth over its shin and toe.
+    if (clothes.skirt) {
+      const step = Math.abs(stride)
+      clothes.skirt.emit(0, drop, 0, -0.074 * step, -stride * 1.35, 0, 1, 1 - drop / 0.533, 1 + step * 1.12)
+    }
+    const lean =
+      load === undefined
+        ? strike * 0.124 + (tool && tool !== 'staff' ? 0.118 * (1 - swing) : 0.039 * walking)
+        : load === 4
+          ? 0.013
+          : 0.119
+    const sway = 0.036 * walking * step + 0.011 * breathing
+    const waist = 0.458
+    base.matrix.multiply(matrix.makeTranslation(0, waist, 0))
+    base.matrix.multiply(matrix.makeRotationX(lean))
+    base.matrix.multiply(matrix.makeRotationZ(sway))
+    base.matrix.multiply(matrix.makeTranslation(0, -waist, 0))
     if (soldier?.kind === 'bow') this.gear.quiver.emit()
-    if (!soldier && !costume) {
-      this.gear.pouch.emit()
-      if (this.land.season.value === 3) this.gear.hood.emit()
-    }
-    if (costume) costume.emit()
-    else if (soldier) this.guards[soldier.side].emit()
-    else this.bodies[n % this.bodies.length].emit()
-    for (const side of [1, -1]) {
-      const knee = 0.916 * pace * Math.max(0, -side * Math.cos(phase))
-      const hip = side * stride - knee * 0.56
-      this.kit.leg.emit(side * 0.069, 0.414, 0, hip)
-      this.kit.boot.emit(side * 0.069, 0.414 - 0.212 * Math.cos(hip), -0.212 * Math.sin(hip), hip + knee)
-      arm.emit(
-        side * 0.166,
-        0.631,
-        0.012,
-        tool === 'staff' && side === 1
-          ? -0.896 + stride * 0.27
-          : tool && side === 1
-            ? -0.623 - swing * 1.36
-            : gesture > 0
-              ? -gesture
-              : load === 4
-                ? -1
-                : side === 1 && soldier
-                  ? -0.697 - strike * 0.91
-                  : side === -1 && soldier
-                    ? 0.12
-                    : -side * stride * 0.74 - 0.092,
-        0,
-        gesture > 0 ? side * 0.385 : 0
-      )
-    }
-    if (tool === 'staff') {
-      const theta = 0.896 - stride * 0.27
-      this.pilgrims!.staff.emit(
-        0.166,
-        0.631 - 0.275 * Math.cos(theta) + 0.041 * Math.sin(theta),
-        0.012 + 0.275 * Math.sin(theta) + 0.042 * Math.cos(theta),
-        -0.12 + 0.44 * stride
-      )
-    } else if (tool) {
-      const theta = 0.623 + swing * 1.36
-      this.gear[tool].emit(
-        0.166,
-        0.631 - 0.275 * Math.cos(theta) + 0.041 * Math.sin(theta),
-        0.012 + 0.275 * Math.sin(theta) + 0.042 * Math.cos(theta),
-        2.44 - theta
-      )
-    }
+    if (!soldier && !costume && this.land.season.value === 3) this.gear.hood.emit()
+    clothes.body.emit(0, 0, 0, 0, 0, 0, 1, 1 + breathing * 0.0045, 1 + breathing * 0.006)
+    const look = 0.146 * Math.sin(t * 0.86 + n * 4.708) + 0.049 * Math.sin(t * 1.24 + n)
+    clothes.heads[n % clothes.heads.length].emit(
+      0,
+      neckHeight + 0.003 * breathing,
+      0.005,
+      0.041 * breathing - 0.74 * lean + (tool ? 0.126 : 0),
+      look * (guard ? 0.79 : 1),
+      -sway * 0.46
+    )
     if (load !== undefined) this.loads[load].emit()
-    if (soldier) {
-      if (soldier.shield) this.shields[soldier.side].emit(-0.216, 0.508, 0.147, 0, -0.28)
-      if (soldier.mail) this.kit.mail.emit()
-      if (soldier.kind === 'spear') this.kit.spear.emit(0.235, 0.531, 0.195, 0.184 + strike * 1.1)
-      if (soldier.kind === 'bow') this.kit.bow.emit(0.163, 0.578, 0.194, -0.225 + strike * 0.326, 0.14)
+    if (soldier?.mail) this.kit.mail.emit()
+    for (const d of [1, -1]) {
+      const advance = step * pace
+      let x = d * 0.173,
+        y = 0.388 + 0.024 * advance * advance,
+        z = 0.041 - d * 0.118 * advance
+      if (d === 1) {
+        if (tool === 'staff') {
+          x = 0.193
+          y = 0.548 + 0.025 * lift
+          z = 0.218 - stride * 0.31
+          this.pilgrims!.staff.emit(x, y, z, -0.112 + stride * 0.61, 0, 0, 0.91, 1.08, 0.91)
+        } else if (tool) {
+          x = 0.175
+          y = 0.487 + 0.327 * swing
+          z = 0.216 + 0.041 * swing
+          this.gear[tool].emit(x, y, z, 1.94 - swing * 2.33)
+        } else if (soldier?.kind === 'spear') {
+          x = 0.186
+          y = 0.563 + 0.051 * strike + 0.012 * breathing
+          z = 0.189 + 0.102 * strike - 0.024 * advance
+          this.pikes[soldier.side].emit(
+            x,
+            y,
+            z,
+            0.082 + strike * 1.282 + 0.038 * advance + 0.011 * breathing,
+            0,
+            -0.029
+          )
+        } else if (soldier?.kind === 'bow') {
+          x = 0.131
+          y = 0.593 + 0.114 * strike
+          z = 0.237 + 0.09 * strike
+          this.kit.bow.emit(x, y, z, -0.19 + 0.23 * strike, 0.216, -0.084)
+        } else if (tourney) {
+          const lunge = clamp((gesture - 0.52) / 0.89)
+          x = 0.182
+          y = 0.514 + 0.175 * lunge
+          z = 0.216 + 0.109 * lunge
+          this.ceremony!.sword.emit(x, y, z, 0.28 + lunge * 1.415, 0, 0.096)
+        }
+      } else if (soldier?.shield || tourney) {
+        x = -0.136
+        y = 0.565 + 0.019 * breathing + 0.061 * strike
+        z = 0.179 + 0.039 * strike
+        this.shields[soldier?.side ?? n % 2].emit(
+          x - 0.004,
+          y,
+          z + 0.043,
+          0.042 + strike * 0.138,
+          -0.264 + 0.066 * advance,
+          -0.063
+        )
+      } else if (soldier?.kind === 'bow') {
+        x = -0.029
+        y = 0.591 + 0.095 * strike
+        z = 0.086 + 0.101 * strike
+      }
+      if (gesture > 0 && !tourney) {
+        x = d * (0.191 + 0.081 * Math.sin(gesture))
+        z = (costume ? 0.28 : 0.242) * Math.sin(gesture)
+        y = 0.717 - 0.274 * Math.cos(gesture * 1.24)
+      } else if (load === 4) {
+        x = 0.184 * d
+        y = 0.471
+        z = 0.225
+      } else if (soldier?.kind === 'ram') {
+        x = 0.168 * d
+        y = 0.438
+        z = 0.187
+      }
+      this.armouredLimb(guard, d, x, y, z)
     }
   }
 
@@ -518,7 +672,7 @@ export class People {
     const lane = n % 2 === 0 ? 0.266 : 0.141
     p[0] += Math.cos(yaw) * lane
     p[1] -= Math.sin(yaw) * lane
-    this.draw(p, yaw, t, scale, n, undefined, load)
+    this.draw(p, yaw, t, scale, n, undefined, load, 0, undefined, 1, 0, undefined, (back ? 1 - d : d) * length(path))
   }
   private rider(
     u: Squad,
@@ -536,7 +690,7 @@ export class People {
         const part = new Part(
           this.group,
           k.geometry(),
-          this.kit.spear.mesh.material as T.Material,
+          this.kit.bow.mesh.material as T.Material,
           key === 'leg' || key === 'haunch' ? 144 : 36
         )
         part.mesh.count = 0
@@ -581,8 +735,8 @@ export class People {
     const size = u.kind === 'ram' ? Math.ceil(u.hp / 50) : Math.ceil(u.hp / 40)
     const lift = u.kind === 'ram'
     const mounted = u.kind === 'rider'
+    pose.walk += dist(previous, pose.at)
     if (mounted) {
-      pose.walk += dist(previous, pose.at)
       const thrust = u.last > 0 ? clamp(1 - (t * 10 - u.last - 2) / 6) : 0
       pose.couch += (Math.max(thrust, clamp((u.charge - 210) / 390)) - pose.couch) * (1 - Math.exp(-dt * 12.7))
     }
@@ -635,7 +789,21 @@ export class People {
         this.rider(u, p, pose.yaw, t, i * 1.741 + u.id, pose.walk, walking ? 1 : 0, pose.couch)
         continue
       }
-      this.draw(p, pose.yaw, t, walking ? 1 : 0.013, u.id * 3 + i, u, undefined, strike)
+      this.draw(
+        p,
+        pose.yaw,
+        t,
+        walking ? 1 : 0.013,
+        u.id * 3 + i,
+        u,
+        undefined,
+        strike,
+        undefined,
+        1,
+        0,
+        undefined,
+        pose.walk
+      )
     }
   }
   private refreshPaths(state: State) {
@@ -684,11 +852,11 @@ export class People {
       // the same clock as the feast and resume correctly after loading.
       for (let j = 0; j < 2; j++) {
         const d = j * 2 - 1
-        const x = d * (0.368 + 0.124 * spin) * Math.cos(turn)
+        const x = d * (0.342 - 0.067 * x0 + 0.207 * spin) * Math.cos(turn)
         const z = 2.3 - 3.1 * x0 + spin * 1.59 - d * 0.481 * Math.sin(turn)
         const yaw = Math.PI + d * 1.571 * smooth(clamp((age - 0.11) * 12)) + turn
         const pace = age < 0.16 ? 0.683 : spin * 0.52
-        this.draw(at(x, z), yaw, t, pace, j, undefined, undefined, 0, c.pair[j], r * 1.082, x0 * 0.91)
+        this.draw(at(x, z), yaw, t, pace, j, undefined, undefined, 0, c.pair[j], r * 1.082, x0 * 1.097)
       }
       for (let j = 0; j < 34; j++) {
         const q = (t * 0.47 + j * 0.2758) % 1
@@ -708,8 +876,6 @@ export class People {
         const p = at(x, z)
         const yaw = Math.atan2(-x, -z)
         this.draw(p, yaw, t, 0.19, j, undefined, undefined, 0, c.knights[j], r * 1.16, 0.52 + 0.89 * lunge)
-        c.sword.emit(0.241, 0.438 + 0.21 * lunge, 0.245, 0.35 + lunge * 1.43, 0, 0.096)
-        this.shields[j].emit(-0.246, 0.531, 0.199, 0, -0.185)
       }
     }
     for (let i = 0; i < 10; i++) {
@@ -805,7 +971,10 @@ export class People {
     gait(h, t, phase, stride, 'walk')
     this.draw(xy(-0.643, 1.693), yaw, t, stride, 4)
   }
-  update(state: State, tick: number, dt: number, eye: T.Vector3) {
+  update(state: State, tick: number, dt: number, eye: T.Vector3, far = 150, craft = 1) {
+    this.eye.copy(eye)
+    this.range = (far + 3) ** 2
+    this.finery = [17, 26, 38, 53][craft] ** 2
     for (const part of this.parts) part.mesh.count = 0
     const t = tick * 0.1
     this.refreshPaths(state)
@@ -931,7 +1100,8 @@ export class People {
       a.needsUpdate = true
     }
     this.obscured.forEach((mark, i) => {
-      mark.count = this.guards[i].mesh.count
+      mark.instanceMatrix = this.guards[i].body.mesh.instanceMatrix
+      mark.count = this.guards[i].body.mesh.count
       mark.visible = mark.count > 0
     })
   }

@@ -10,6 +10,7 @@ import {
   between,
   dist,
   mix,
+  radius,
 } from '../state'
 import { paintKit, heraldry } from './materials'
 import { castle, bridge, watchtower, fort, boundary } from './castle'
@@ -23,13 +24,14 @@ import { fittings } from './trades'
 import { FloraPaint } from './canopy'
 import { vegetation, Flora } from './nature'
 import { HouseKit } from './details'
-import { tau } from './random'
+import { tau, smooth } from './random'
 import { Composite } from './composite'
 import { People } from './people'
 import { Blueprint } from './blueprint'
 
 import { sunbeam } from './sunlight'
 import { resolution, type Detail } from './quality'
+export const nearestView = 4.25
 export type Hit =
   | { type: 'place'; side: 0; index: number }
   | { type: 'building'; side: number; index: number }
@@ -82,7 +84,35 @@ function release(obj: T.Object3D) {
 }
 const angles = [0.153, 0, 0.235, 0.44, 0.407, -0.281, 0.446, 1.065, -1.741, 0.16]
 
+/** When looking down an alley from inside another building, keep its
+ * foundations and the shadow of the complete house. The cut is local to
+ * that building, so neighbouring façades remain intact. */
+function cutaway(shared: T.MeshLambertMaterial) {
+  const plinth = shared.clone()
+  plinth.customProgramCacheKey = () => 'courtyard'
+  plinth.onBeforeCompile = (shader, renderer) => {
+    shared.onBeforeCompile(shader, renderer)
+    shader.vertexShader =
+      'varying float vHeight;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHeight=position.y;')
+    shader.fragmentShader =
+      'varying float vHeight;\n' +
+      shader.fragmentShader.replace(
+        '#include <clipping_planes_fragment>',
+        '#include <clipping_planes_fragment>\n if(vHeight>.24)discard;'
+      )
+  }
+  return plinth
+}
+const sight = new T.Ray(),
+  obstruction = new T.Vector3(),
+  outline = new T.Box3()
+
 class Structure extends T.Group {
+  baseRadius = 0
+  top = 0
+  lowered = false
+  readonly boundary = new T.Box3()
   readonly faces: T.Mesh[] = []
   readonly flags: { geo: T.PlaneGeometry; size: number }[] = []
   readonly smoke: T.Sprite[] = []
@@ -105,6 +135,7 @@ export class World {
   private readonly lamplight = { value: 0 }
   private readonly frost = { value: 0 }
   readonly material = paintKit(this.lamplight, this.frost)
+  private readonly plinth = cutaway(this.material)
   private readonly paints = new FloraPaint(this.material)
   private branchState = -1
   readonly puffs = plumeTexture()
@@ -282,6 +313,7 @@ export class World {
       side,
       index: i,
     })
+    group.baseRadius = b.kind === 'castle' && state.realm && b.rank < 2 ? 3.2 + b.rank * 0.8 : radius(b.kind)
     if (b.kind === 'castle' && (!state.realm || b.rank === 2)) group.scale.y = 0.902
     return group
   }
@@ -422,6 +454,13 @@ export class World {
         this.models.delete(id)
       }
     this.structures.updateMatrixWorld(true)
+    for (const group of this.models.values())
+      if (group.baseRadius && group.top === 0) {
+        const shape = group.faces[0].geometry
+        if (!shape.boundingBox) shape.computeBoundingBox()
+        group.top = shape.boundingBox!.max.y
+        group.boundary.copy(shape.boundingBox!).applyMatrix4(group.matrixWorld)
+      }
     this.landscape.lanterns(this.lights.map(s => s.getWorldPosition(new T.Vector3())))
     this.lastNight = -1
     this.shadowCenter = [999, 999]
@@ -550,6 +589,57 @@ export class World {
     const around = (land.y(x - span, z) + land.y(x + span, z) + land.y(x, z + span) + land.y(x, z - span)) * 0.25
     return mix(centre, Math.max(centre - 1.6, around), 0.71 * clamp((distance - 12) / 32))
   }
+  private focusHeight(x: number, z: number, zoom: number) {
+    let target = 0.54
+    if (zoom >= 14) return target
+    for (const model of this.models.values()) {
+      if (!model.baseRadius) continue
+      const dx = model.position.x - x,
+        dz = model.position.z - z
+      const d = (dx * dx + dz * dz) / (model.baseRadius * model.baseRadius)
+      if (d >= 0.87) continue
+      const h = model.top * model.scale.y
+      const rise = smooth(clamp((14 - zoom) / 8)) * smooth(clamp((0.87 - d) / 0.67))
+      target = Math.max(target, 0.54 + rise * Math.max(0.2, h * 0.404 - 0.54))
+    }
+    return target
+  }
+  private clearRoofs(following: boolean) {
+    const v = this.view,
+      eye = this.camera.position
+    const inspect = !this.entrance && v.distance < (following ? 31 : 16.5) && v.tilt < 1.17
+    sight.origin.copy(eye)
+    this.camera.getWorldDirection(sight.direction)
+    for (const b of this.models.values()) {
+      if (!b.baseRadius) continue
+      let cut = false
+      if (inspect) {
+        const x = b.position.x - v.x,
+          z = b.position.z - v.z
+        const d = x * Math.sin(v.yaw) + z * Math.cos(v.yaw)
+        if (
+          d > b.baseRadius * 0.62 &&
+          d < v.distance + b.baseRadius &&
+          Math.abs(z * Math.sin(v.yaw) - x * Math.cos(v.yaw)) < b.baseRadius * 1.1
+        ) {
+          const pad = b.lowered ? 0.21 : 0
+          outline.copy(b.boundary).expandByScalar(pad)
+          cut =
+            outline.containsPoint(eye) ||
+            (!!sight.intersectBox(outline, obstruction) &&
+              obstruction.distanceTo(eye) < Math.min(10.5, v.distance * 0.836))
+        }
+      }
+      if (b.lowered === cut) continue
+      b.lowered = cut
+      const body = b.faces[0]
+      body.material = cut ? this.plinth : this.material
+      // Hidden above ground in the colour pass only. Shadow casters and
+      // the ground underneath still define the line of the street.
+      for (const item of b.children) if (item !== body) item.layers.set(cut ? 3 : 1)
+      this.pass.invalidate()
+    }
+  }
   updateCamera(dt: number, snap = false) {
     const dest = this.goal,
       v = this.view
@@ -573,7 +663,7 @@ export class World {
     const { w, h, x0, z0 } = this.landscape.g
     dest.x = clamp(dest.x, x0 + 9, x0 + w - 10)
     dest.z = clamp(dest.z, z0 + 10, z0 + h - 11)
-    dest.distance = clamp(dest.distance, 8.5, 91)
+    dest.distance = clamp(dest.distance, nearestView, 91)
     dest.tilt = clamp(dest.tilt, 0.35, 1.34)
     // Reset towards north along the nearer arc, even after many laps.
     v.yaw += tau * Math.round((dest.yaw - v.yaw) / tau)
@@ -593,7 +683,7 @@ export class World {
       ? this.camera.aspect < 0.92
         ? 0.65 + this.seatRank * 0.24
         : [5.54, 6.04, 7.65][this.seatRank]
-      : this.groundFocus(x, z, distance) + 0.54
+      : this.groundFocus(x, z, distance) + this.focusHeight(x, z, distance)
     ahead.set(x, y, z)
     const r = distance * Math.cos(tilt)
     this.camera.position.set(x + Math.sin(yaw) * r, y + Math.sin(tilt) * distance, z + Math.cos(yaw) * r)
@@ -670,19 +760,38 @@ export class World {
     return ray
   }
   pick(x: number, y: number): Hit | undefined {
-    return this.pointRay(x, y).intersectObjects(this.pickables, false)[0]?.object.userData.hit
+    return this.pointRay(x, y)
+      .intersectObjects(this.pickables, false)
+      .find(h => !(h.object.parent as Structure)?.lowered)?.object.userData.hit
   }
   groundAt(x: number, y: number): Point | undefined {
     const r = this.pointRay(x, y).ray
     if (r.direction.y >= -0.025) return
-    let d = -r.origin.y / r.direction.y
-    for (let i = 0; i < 6; i++) {
+    // Bracket the *first* intersection. Iterating the height at the
+    // horizon can converge on the back of a hill at a shallow angle.
+    const delta = (d: number) => {
       r.at(d, clip)
-      const h = this.landscape.walk(clip.x, clip.z)
-      d = (h - r.origin.y) / r.direction.y
+      return clip.y - Math.max(0.05, this.landscape.walk(clip.x, clip.z))
     }
-    r.at(d, clip)
-    return [clip.x, clip.z]
+    let lo = this.camera.near,
+      h = delta(lo)
+    const stop = Math.min(this.camera.far, (r.origin.y + 0.45) / -r.direction.y)
+    while (lo < stop) {
+      const hi = Math.min(stop, lo + clamp(h * 0.238, 0.29, 5.5))
+      const q = delta(hi)
+      if (q <= 0) {
+        let end = hi
+        for (let i = 0; i < 11; i++) {
+          const mid = (lo + end) * 0.5
+          if (delta(mid) > 0) lo = mid
+          else end = mid
+        }
+        r.at(end, clip)
+        return [clip.x, clip.z]
+      }
+      lo = hi
+      h = q
+    }
   }
   facing(p: Point) {
     const c = this.camera
@@ -699,7 +808,7 @@ export class World {
   }
   actors(state: State, tick: number, dt: number, colours = true) {
     this.people.colours.visible = colours
-    this.people.update(state, tick, dt, this.camera.position)
+    this.people.update(state, tick, dt, this.camera.position, this.mist.far, this.detail.craft)
     state.banners?.posts.forEach((post, i) => {
       this.flagPaint[i + 2].map = this.cloth[post.owner ?? 2]
     })
@@ -709,6 +818,7 @@ export class World {
     const changes = (Object.keys(this.goal) as (keyof View)[]).some(k => this.view[k] !== this.goal[k])
     if (software && changes) this.movingUntil = performance.now() + 118
     this.updateCamera(dt, software)
+    this.clearRoofs(following)
     if (this.branchState !== this.paints.ready.value) {
       this.branchState = this.paints.ready.value
       this.pass.invalidate()
@@ -775,6 +885,7 @@ export class World {
     this.paints.dispose()
     release(this.scene)
     this.material.map?.dispose()
+    this.plinth.dispose()
     this.material.dispose()
     this.horizon.material.dispose()
     this.landscape.shore.dispose()

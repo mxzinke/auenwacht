@@ -214,7 +214,14 @@ export class Land {
       n = j * g.w + i
     const a = p - i,
       b = q - j
-    return mix(mix(f[n], f[n + 1], a), mix(f[n + g.w], f[n + g.w + 1], a), b)
+    // Sample the precise face the mesh uses, split along its b--d diagonal.
+    // On the smaller maps a grid square contains four bilinear sub-quads.
+    const blend = mix(mix(f[n], f[n + 1], a), mix(f[n + g.w], f[n + g.w + 1], a), b)
+    const size = this.march ? 1 : 0.5
+    const x0 = a % size,
+      z0 = b % size
+    const twist = f[n] - f[n + 1] - f[n + g.w] + f[n + g.w + 1]
+    return blend - twist * (x0 + z0 <= size ? x0 * z0 : (size - x0) * (size - z0))
   }
   walk(x: number, z: number) {
     const y = this.y(x, z)

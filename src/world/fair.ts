@@ -1,7 +1,7 @@
 import type { Land } from './land'
 import { dist, homes, radius, segment, type Point, type State } from '../state'
 import { arch, barrel, fence, HouseKit, lantern } from './details'
-import type { Kit, Vec } from './kit'
+import type { Vec } from './kit'
 import { banner, Cream, Dark, Gold, Leaf, Metal, Oak, tint, Wood } from './palette'
 import { Random, tau } from './random'
 import { Skin } from './materials'
@@ -197,38 +197,6 @@ export function feastHall(wedding: boolean, rich: boolean) {
   return m
 }
 
-// A wreath and a veil distinguish the pair from visitors in work clothes.
-export function robes(bride: Kit, groom: Kit) {
-  const silk = 0xffefcf
-  bride.cylinder(0, 0.039, 0, 0.266, 0.126, 0.408, silk, 14, Skin.Plain, 0.7)
-  bride.cylinder(0, 0.066, 0, 0.268, 0.256, 0.024, Gold, 14)
-  bride.cylinder(0, 0.422, 0, 0.148, 0.152, 0.036, Gold, 12)
-  bride.cylinder(0, 0.921, 0, 0.15, 0.148, 0.059, 0x598733, 11)
-  for (let i = 0; i < 13; i++) {
-    const a = (tau * i) / 13
-    bride.blob(
-      0.142 * Math.sin(a),
-      0.949,
-      0.142 * Math.cos(a),
-      0.043,
-      0.045,
-      0.045,
-      [scarlet, 0xe57678, 0xfffcde][i % 3]
-    )
-  }
-  bride.quad([-0.183, 0.272, -0.255], [0.188, 0.268, -0.271], [0.125, 0.924, -0.078], [-0.125, 0.924, -0.078], silk)
-  for (const s of [-1, 1]) {
-    groom.quad([s * 0.187, 0.661, 0.01], [s * 0.238, 0.212, -0.186], [0, 0.144, -0.269], [0, 0.632, -0.114], scarlet)
-    groom.blob(s * 0.136, 0.642, 0.041, 0.09, 0.063, 0.078, Gold)
-  }
-  groom.cylinder(0, 0.903, 0, 0.156, 0.154, 0.072, Gold, 12)
-  groom.cylinder(0, 0.919, 0, 0.14, 0.08, 0.102, scarlet, 12)
-  for (let j = 0; j < 7; j++) {
-    const a = (tau * j) / 7
-    groom.blob(Math.sin(a) * 0.143, 0.978, Math.cos(a) * 0.143, 0.025, 0.048, 0.025, Gold)
-  }
-  groom.box(0, 0.511, 0.147, 0.05, 0.22, 0.022, Gold)
-}
 export function tourneySword() {
   const m = new HouseKit()
   m.box(0, -0.076, 0, 0.039, 0.249, 0.042, Oak)
