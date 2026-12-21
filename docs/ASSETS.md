@@ -1,12 +1,13 @@
 # Grafik und Ton
 
-## Grafische Quellen
+## Aus der Werkstatt
 
 Alle Gebäude, Burgen, Brücken, Mauern, Bäume, Kornfelder, Handkarren, Menschen und Ausrüstungsstücke entstehen aus Geometrie im Verzeichnis [src/world](../src/world). Die Wappenzeichnung liegt als [SVG](../public/crest.svg) vor. Spielwelt und Figuren verwenden keine importierten Modelle, Texturen oder Daten aus kommerziellen Spielen.
 
 * [portraits.webp](../src/art/portraits.webp) ist ein Kontaktbogen der 3D-Modelle für das Baumenü. [Das Skript](../scripts/portraits.mjs) rendert ihn mit einer orthografischen Kamera.
 * [aue.webp](../src/art/aue.webp) und [forst.webp](../src/art/forst.webp) sind Vorschaubilder der beiden Spielkarten aus dem [Spielrenderer](../scripts/landscapes.mjs).
 * [atlas.png](../src/art/atlas.png) enthält 16 für Auenwacht mit OpenAI ImageGen erzeugte Symbole für Waren und Befehle. Die Ressource wird als Ganzes geladen. Die Schaltflächen wählen ihren Ausschnitt per CSS. Der genaue Auftrag folgt unten.
+* Die fünf Tafeln im [Buch des Burgvogts](BUCH.md) sind Aufnahmen aus der laufenden Partie. [Die Bildfolge](../scripts/chronicle.mjs) bedient die tatsächlichen Spielregeln und den freien Blick über das Tal.
 * Die [Klanglandschaft](../src/audio.ts) kombiniert gefiltertes Rauschen, synthetisierte Instrumente und kurze Signale. Vom Spiel werden keine Audiodateien heruntergeladen.
 
 Die ersten drei Befehle im folgenden Block bereiten die Umgebung vor. Mit den restlichen lassen sich Vorschaubilder und App-Symbole neu erzeugen.
@@ -18,9 +19,10 @@ npx playwright install chromium
 node scripts/portraits.mjs
 node scripts/landscapes.mjs
 node scripts/icons.mjs
+node scripts/chronicle.mjs
 ```
 
-Die lokalen Schriften Alegreya, Cinzel und Source Sans 3 stehen unter der SIL Open Font License. Siehe die [mitgelieferten Lizenztexte](../public/licenses) für die Schriften, Three.js und die Tauri-API. Der eigene Code steht unter der [MIT-Lizenz](../LICENSE). Die eigenen Grafiken dürfen im selben Umfang verwendet werden, soweit Rechte daran bestehen.
+Die lokalen Schriften Alegreya, Cinzel und Source Sans 3 stehen unter der SIL Open Font License. Siehe die [mitgelieferten Lizenztexte](../public/licenses) für die Schriften, Three.js, QRCodeGenerator, die Tauri-API und die Rust-Abhängigkeiten. Der eigene Code steht unter der [MIT-Lizenz](../LICENSE). Die eigenen Grafiken dürfen im selben Umfang verwendet werden, soweit Rechte daran bestehen.
 
 ## Auftrag für das Symbolblatt
 

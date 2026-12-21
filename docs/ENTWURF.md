@@ -1,64 +1,72 @@
-# Auenwacht
-
-## Worum es im Tal geht
+# Von den Vorbildern und vom Handwerk
 
 Vor dem Tor warten drei Speerträger. Auf der Straße aus dem Westen kommen die letzten Stämme an. Sie reichen für die Palisade vor dem Markt oder für den Anfang einer Schmiede. Während die Säge arbeitet, bewegt sich ein fremdes Banner am Waldrand. Der Weg zum Tor ist kurz. Der Weg zum Steinbruch ist es auch.
 
-Aus so einer Situation soll die Partie entstehen. Aus der Ferne erkennt man die Lücke in der Befestigung. Aus der Nähe sieht man, was der Träger bringt. Ein und dieselbe Straße ist im Frieden Produktionsmittel und im Gefecht ein möglicher Zugang zur Burg.
+Aus so einer Lage soll eine Partie **Auenwacht** entstehen. Aus der Ferne erkennt Ihr die Lücke in der Befestigung. Aus der Nähe seht Ihr, was der Träger bringt. Dieselbe Straße, die im Frieden die Backstube versorgt, kann im Gefecht den Weg zum Burgtor öffnen.
 
-## Was an der Referenz interessant ist
+## Was die alten Meister vormachten
 
-Die folgenden Beobachtungen beziehen sich auf *Die Siedler 7* von Blue Byte. Die Ideen für Auenwacht wurden eigenständig entwickelt. Die Maße, Schauplätze, Ökonomie und Regeln hier sind Entwurfsentscheidungen. Die Referenz liefert weder Modelle noch Texturen, Markenzeichen, Spielkarten, Musik oder Programmcode.
+### Die Siedler 7 und das Leben im Tal
 
-### Bild und Bewegung
+**Das Auge folgt der Arbeit.** In der [Vorschau der GameStar](https://www.gamestar.de/artikel/die-siedler-7-preview-modernisierter-klassiker%2C1959510%2Cseite3.html) und im [Test von ABC Good Game](https://www.abc.net.au/tv/goodgame/stories/s2876911.htm) fallen die kräftigen Farben, der beinahe märchenhafte Stil, die bewegten Figuren und der freie Blick auf die Siedlung auf. Die [Aufnahmen aus der damaligen Werkstatt](https://www.gamestar.de/artikel/die-siedler-7-moeglichkeiten-der-engine-im-video%2C2313542.html) zeigen weite Ausblicke, wechselnde Blattfarben, Wetter und die Wirkung des Lichts auf dem Wasser. [Benedikt Grindel erzählt bei Digital Production](https://digitalproduction.com/2023/02/15/das-gesetz-der-serie-retro-artikel/), wie das Team von Blue Byte die Welt schuf und verfeinerte.
 
-Die [GameStar-Vorschau](https://www.gamestar.de/artikel/die-siedler-7-preview-modernisierter-klassiker%2C1959510%2Cseite3.html) und der [Test von ABC Good Game](https://www.abc.net.au/tv/goodgame/stories/s2876911.htm) beschreiben eine farbige, märchenhafte Formensprache, ausdrucksstarke Animationen und eine frei geführte Kamera. Die technische Grundlage war ungewöhnlich. Produzent Benedikt Grindel benennt Komponenten aus Trinigys Vision Engine für Partikel und elastische Animation, während sein Team große Teile der Grafik selbst entwickelte. Der [zeitgenössische Bericht zum Techniktrailer](https://www.gamestar.de/artikel/die-siedler-7-moeglichkeiten-der-engine-im-video%2C2313542.html) hebt Sichtweite, Laubfarben, Licht im Wasser und Wetter hervor. Im [Produktionsinterview mit Blue Byte](https://digitalproduction.com/2023/02/15/das-gesetz-der-serie-retro-artikel/) schätzt Grindel, dass etwa drei Zehntel der Grafikarbeit auf den Feinschliff entfielen.
+**Wege gehören zur Wirtschaft.** Im [Test der GameStar vom Mai 2010, Seiten 82 bis 84](https://download.gamestar.de/public/49300/49355/05_2010_082.pdf) muss der Getreidebauer seine Ernte selbst zum Lager bringen, wenn die Träger fehlen. Währenddessen steht seine Arbeit still. Zu einem Hof gehören mehrere mögliche Anbauten. Auch das [Handbuch zur Kampagne von PC Games](https://www.pcgames.de/Die-Siedler-7-Spiel-21505/Tipps/Die-Siedler-7-Loesung-der-Kampagne-und-allgemeine-Tipps-zu-Handel-Krieg-und-Wirtschaft-743441/) beschreibt die Rolle der Lager, Träger und Wohnhäuser. Oft lohnt es sich mehr, einen Engpass zu beseitigen, als einen weiteren Hof zu bauen.
 
-**Folgerung für Auenwacht.** Realismus entsteht hier durch die Richtung des Lichts, das Gewicht der Materialien und die Folgen einer Handlung. Eine gedeckte Tafel aus Kalkstein, gebranntem Ton, Eiche und Schiefer verbindet die Häuser. Etwas zu große Dächer, gut erkennbare Arbeitsgeräte und kräftige Wappenfarben lassen sich in der Spielperspektive lesen. Das Rad der Mühle, gehisste Fahnen, ein ziehender Rauchfaden und die sichtbare Fracht helfen, den Blick zu lenken. Die rotierbare Kamera muss dieselben Informationen aus der Gegenrichtung vermitteln.
+**Die Ruhe hat ein Ende.** [Gamezone](https://www.gamezone.de/Die-Siedler-7-Spiel-21505/Tests/Die-Siedler-7-im-Gamezone-Test-992704/) und die [GameStar](https://download.gamestar.de/public/49300/49355/05_2010_082.pdf) schildern Landstriche mit unterschiedlichen Schätzen. Handel, Forschung und Heer wetteifern um dieselben Vorräte. Manche Siegpunkte wechseln den Besitzer. Wer die nötige Zahl erreicht, muss sie noch drei Minuten halten. Das erklärt den Reiz der letzten Minuten. Eben noch hat man dem Müller zugesehen, nun kann der Verlust eines einzigen Vorrechts alles wenden.
 
-### Arbeit, Wege und Engpässe
+### Stronghold und die Wahl des Baugrunds
 
-Der [Test in GameStar 05/2010, Seiten 82 bis 84](https://download.gamestar.de/public/49300/49355/05_2010_082.pdf) beschreibt den Zeitverlust, wenn der Getreidebauer selbst ins Lager läuft. [PC Games](https://www.pcgames.de/Die-Siedler-7-Spiel-21505/Tipps/Die-Siedler-7-Loesung-der-Kampagne-und-allgemeine-Tipps-zu-Handel-Krieg-und-Wirtschaft-743441/) erläutert Lagerradien, Träger, die Lage von Rohstoffbetrieben, Anbauten und den Zusammenhang von Wohnraum und Arbeitskräften. Im Ergebnis kann eine zusätzliche Produktionsstätte schlechter abschneiden als eine kürzere Strecke zwischen zwei vorhandenen Betrieben.
+Im [Handbuch von Firefly, Kapitel 4 und 8](https://shared.steamstatic.com/store_item_assets/steam/apps/2140020/manuals/Stronghold_Definitive_Edition_Manual_-_English_v1.01.pdf?t=1729169397#page=17) gehören Holzfäller, Stein, Torhäuser und die Zugänge zu den Wehrmauern zusammen. Wer eine Mauer zieht, muss auch daran denken, wie die Arbeiter wieder hinausgelangen und wie die Schützen ihren Turm erreichen. Gerade auf freiem Land kann der Spieler selbst bestimmen, wo der Engpass entsteht.
 
-**Folgerung für Auenwacht.** Für eine Fuhre zählt die Arbeitszeit plus Hin- und Rückweg. Der Markt ist das zentrale Lager. Ein neuer Betrieb erhält einen Anschluss. Lieferungen erhöhen den Bestand erst bei Ankunft. Die Lage an einem Vorkommen reduziert die Arbeitszeit des passenden Betriebs um ein Drittel. Pflaster senkt die rechnerische Laufzeit auf ausgebauten Teilstücken um ein Drittel. Andere Betriebe profitieren, wenn ihr Weg dasselbe Stück nutzt.
+**Ein Blick auf die wirklichen Burgen.** Der [Burgenführer von English Heritage](https://www.english-heritage.org.uk/siteassets/home/members-area/kids/kids-area---castles/castle-spotter-guide.pdf) erklärt Torhäuser und Schießscharten. Der [Bericht über Belagerungen](https://www.english-heritage.org.uk/learn/story-of-england/medieval/siege-warfare/) macht die Rolle der Vorräte deutlich. Die [Royal Armouries zeigen eine Pavese](https://royalarmouries.org/objects-and-stories/up-close-online-exhibition/pavise), einen großen Schutzschild. Für Auenwacht vereinfachen wir die Unterschiede der Waffen. Drei Mann stehen für einen Trupp, eine Bestellung stattet die ganze Schar aus, eine Schmiede entsteht in wenigen Augenblicken.
 
-Ein Rechenbeispiel für einen eingespielten Kornhof auf fruchtbarem Boden. Eine Fuhre mit drei Einheiten braucht rund 9,3 Sekunden Arbeit. Bei 16 Metern zum Markt kommen zweimal 10 Sekunden Laufzeit hinzu. Durchgehendes Pflaster spart pro Umlauf etwa 6,7 Sekunden. Wer den Hof näher an den Markt setzt, verliert womöglich den Bodenbonus. Das ist eine kleine Entscheidung, die ihre Wirkung viele Male wiederholt.
+## Was in Auenwacht daraus wurde
 
-### Strategie und Spielverhalten
+### Die beiden Karten
 
-[Gamezone](https://www.gamezone.de/Die-Siedler-7-Spiel-21505/Tests/Die-Siedler-7-im-Gamezone-Test-992704/) und der [GameStar-Test](https://download.gamestar.de/public/49300/49355/05_2010_082.pdf) beschreiben Sektoren mit unterschiedlichen Ressourcen und mehrere Wege zur Expansion. In der Referenz konkurrieren Militär, Handel und Forschung um dieselben wirtschaftlichen Grundlagen. Manche Punkte können den Besitzer wechseln. Wer die nötige Zahl erreicht, muss sie noch drei Minuten halten. Das erklärt den Wechsel zwischen ruhiger Planung und plötzlichem Entscheidungsdruck. Der [Test von PC Games](https://www.pcgames.de/Die-Siedler-7-Spiel-21505/Tests/Die-Siedler-7-im-Test-Edle-Grafik-trifft-clevere-Neuerungen-728608/) und die [spätere Ankündigung von Ubisoft](https://news.ubisoft.com/en-us/article/4URbd4lF5dYqgPiBzeaocE/the-settlers-history-collection-out-now) verdeutlichen auch den Wert einer unabhängig spielbaren lokalen Version.
+In der **Flussaue** stehen zwei Feldherren oft lange an der Brücke. Dann zieht einer durch einen der beiden Pässe. Im **Königsforst** lässt sich die Mitte weit umgehen. Auf einer Lichtung kommt ein Keil schnell voran. Zwischen Bäumen ist der Marsch beschwerlich, doch deutlich weniger Pfeile finden ihr Ziel. Ein Schütze auf der Höhe trifft weiter und härter. Ein Pflasterweg beschleunigt auch den Feind.
 
-**Folgerung für Auenwacht.** Drei Angriffe überstehen, die Gegenburg stürmen oder drei Lieferungen für einen Pakt finanzieren. Militär und Handel brauchen beide Brot, Holz und Eisen. Das freie Spiel erlaubt es, ohne Countdown zu bauen. Im LAN-Duell bestimmen zwei Menschen das Tempo und kämpfen um ihre Burgen. Die Anfangsbedingungen beider Parteien sind um eine halbe Drehung versetzt.
+Die Höfe und Rohstoffplätze beider Seiten liegen einander um eine halbe Drehung versetzt gegenüber. Baugrund, Wege und der erste Vorrat sollen beiden Seiten dieselben Chancen bieten. Wer nach dem ersten Zweikampf die Farben tauscht, lernt am ehesten, ob ein Sieg an der gewählten Taktik oder am Land lag.
 
-## Wo mehr Tiefe einen Unterschied macht
+### Ein Hof im rechten Abstand
 
-* **Gelände.** Die Aue bietet eine kurze Querung mit weithin sichtbaren Bewegungen und längere Wege um die Wasserflächen. Der Königsforst öffnet die Mitte für Flankenangriffe. Wald bremst den Marsch und schützt gegen Beschuss. Höhe wirkt auf Reichweite und Pfeilschaden. Trupps können getrennt marschieren und dasselbe Ziel angreifen.
-* **Ausrüstung.** Speere sichern den Zugang. Bögen wirken über Entfernung. Schilde fangen vor allem Pfeile ab. Ein Kettenhemd verbessert die Rüstung und bremst den Trupp. Ein Rammbock ist teuer, langsam und gegen Gebäude besonders wirksam. Wer ihn allein vorschickt, lässt ihn ungeschützt.
-* **Burg und Siedlung.** Ziehbare Abschnitte aus Holz oder Stein verändern die Wege. Eigene Leute können durch ein geschlossenes Tor, der Gegner muss es aufbrechen oder umgehen. Wer eine Produktion einschließt, braucht einen neuen Zugang. Türme sichern ausgewählte Flächen. Wehrgang und Lazarett lenken Material in unmittelbare Verteidigung oder in schnellere Rückkehr der Verwundeten.
-* **Historische Anregung.** Torhäuser kontrollierten den Zugang, Schießscharten schützten Verteidiger und Belagerungen konnten über Vorräte entschieden werden. Siehe die [Burgenkunde von English Heritage](https://www.english-heritage.org.uk/siteassets/home/members-area/kids/kids-area---castles/castle-spotter-guide.pdf), den [Überblick zu Belagerungen](https://www.english-heritage.org.uk/learn/story-of-england/medieval/siege-warfare/) und die [Pavese der Royal Armouries](https://royalarmouries.org/objects-and-stories/up-close-online-exhibition/pavise). Drei Personen pro Trupp, abstrahierte Entfernungen und Bauzeiten in Sekunden sind bewusste Vereinfachungen für die Demo.
+Der Markt ist der gemeinsame Speicher. Ein Träger braucht Zeit für beide Wege. Erst die abgegebene Fracht zählt. Steht ein Kornhof auf fruchtbarer Erde, sinkt die Arbeitszeit um ein Drittel. Pflaster spart ein Drittel der Gehzeit auf dem ausgebauten Stück. Ein Nachbar kann denselben Weg mitbenutzen.
 
-## Grafik mit wenig gespeicherten Inhalten
+Nehmt einen gut gelegenen Kornhof, sechzehn Schritt vom Markt. Drei Bündel brauchen rund neun Sekunden Arbeit, der Weg hin und zurück weitere zwanzig. Durchgehendes Pflaster spart bei jeder Fuhre beinahe sieben Sekunden. Ein näherer Hof auf magerem Boden kann sich also ebenfalls lohnen. Schaut vor dem ersten Spatenstich auf den Weg, den Euch der Baumeister zeigt.
 
-1. **Silhouetten zuerst.** Bergfried, Wehrturm, Mühle, Backstube und Erzstollen sind in der Draufsicht unterscheidbar. Fenster, Bogensteine, Balken und Fässer werden als Maße und Anordnungen beschrieben.
-2. **Oberflächen wiederverwenden.** Das Spiel zeichnet beim Laden einen gemeinsamen Texturatlas. Die Tönung der Geometrie macht aus derselben Dachfläche dunklen Schiefer oder roten Ton. Eine kleine Sammlung von Kronen und Zweigen wird als Instanzen über die Landschaft verteilt. [Three.js dokumentiert den Zweck der Instanzen](https://threejs.org/docs/pages/InstancedMesh.html).
-3. **Lokale Unterschiede aus dem Gelände ableiten.** Höhenfeld, Wasserlinie, Wegnetz und Nutzung bestimmen Boden, Geröll und Bewuchs. Gleiche Startwerte machen Bilder und Testläufe reproduzierbar. Frei verteilte Dekoration darf die Grenzen bebaubarer Flächen nicht willkürlich verändern.
-4. **Details an die Kamera binden.** Im Überblick zählen Schatten, Farben und Bewegung. Nahaufnahmen zeigen Dachziegel, Mauerfugen, Scharniere, Fensterläden, Körbe und Verkaufstische. Die Kosten der gesamten Szene werden auch auf Geräten ohne leistungsfähige Grafikkarte geprüft.
-5. **Ton mit wenigen Mitteln.** Wind, Wasser, Vögel, kurze Signale und optionale Zupfmusik entstehen mit Web Audio. Es gibt keine nachzuladenden Musik- oder Sprachdateien.
+### Ein Gegner mit eigenen Absichten
 
-## Technische Entscheidung
+* Bei der **Grenzwacht** habt Ihr die Wahl. Übersteht drei Angriffe, brecht das Tor der Gegenburg oder gewinnt die drei Siegel des Rates. Für das zweite Siegel braucht Ihr Eisen aus eigener Förderung. Für das dritte müssen zwei Backstuben arbeiten. Der Gesandte wartet, solange ein Angriff währt.
+* Bei der **Bannerwacht** muss sich der Vogt von Rotenfels an dieselben Preise und Befehle halten wie Ihr. Er baut, wirbt Truppen an und streitet um drei Plätze. Wer zwei hält, sammelt Zeit. Eine einzige umkämpfte Fahne kann das Blatt wenden.
+* Im **freien Spiel** ruft nur Euer Horn die Gegner. Probiert in aller Ruhe eine doppelte Toranlage oder eine Straße quer durch den Forst aus.
+* Im **Zweikampf** führt jeder von Euch eine Burg. Wählt den Streit um die Tore oder die Banner. Bei einem Burgfrieden bleibt Zeit für den Aufbau. Einer lädt den anderen zu sich ein. Die Partie braucht keinen fremden Schiedsrichter.
 
-Eine eigene Engine lohnt sich hier dort, wo die Regeln besonders sind. Der Rust-Kern besitzt Zeit, Inventare, Bauprüfung, Pfadsuche, Kampf, Aufträge und Siegbedingungen. Im Browser bindet [wasm-bindgen](https://rustwasm.github.io/docs/wasm-bindgen/reference/deployment.html) ihn als WebAssembly ein. Unter macOS und Linux ruft die Oberfläche ihn über [Tauri](https://v2.tauri.app/develop/calling-rust/) direkt auf. Für GPU-Ansteuerung und Kameramathematik dient der [WebGL-2-Renderer von Three.js](https://threejs.org/docs/pages/WebGLRenderer.html). Das erspart zwei separate Grafikimplementierungen und macht es möglich, Material und Beleuchtung aus demselben Quelltext abzustimmen.
+### Der Preis einer Belagerung
 
-Das Duell läuft auf einem der beiden Rechner. Der Gast sendet Befehle und bekommt den gemeinsamen Spielstand. Bei verlorenem Kontakt pausiert der Gastgeber. Eine öffentliche Vermittlung, Benutzerkonten und ein dauerhaft laufender Onlinedienst sind außerhalb des Umfangs. Der Netzbetrieb ist für ein vertrauenswürdiges lokales Netz gedacht. Die [Installation der PWA](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable) und der [Offline-Cache](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Caching) betreffen die HTTPS-Webfassung. Der Gast im lokalen HTTP-Netz benötigt die Verbindung zum Gastgeber während der Partie.
+Ein Rammbock bricht ein Tor rasch, ist aber gegen Speere schwach. Ein Eichenschild nützt besonders gegen Pfeile. Ein Kettenhemd schützt bei jedem Treffer und verlangsamt den Trupp. Ein leerer Brotkorb kostet das Heer Schlagkraft. Eine kleine Schar kann einen Betrieb überfallen, bis zu sechs Waren erbeuten und den Betrieb für 45 Sekunden zum Stillstand bringen.
 
-## Weitere Ausbauschritte nach den ersten Duellen
+Eine Palisade lässt sich Stück für Stück durch Stein ersetzen. Wer eine Straße eingeschlossen hat, kann ein Tor einsetzen und es später durch ein Fallgitter sichern. Eigene Leute kommen hindurch. Nur in einer Kampfpause können Handwerker Schäden ausbessern. Schützen auf dem ausgebauten Wehrgang oder im Wachturm stehen in Deckung. Sie fehlen dafür draußen bei den Bannern. Das Lazarett verkürzt die Zeit, bis Verwundete wieder marschieren können.
 
-| Beobachtung im Spieltest | Sinnvoller nächster Versuch | Worauf achten |
+## Wie aus wenigen Formen ein reiches Bild wird
+
+1. **Von Weitem zählt der Umriss.** Die Windmühle erkennt Ihr an ihren Flügeln, die Backstube am Ofen, den Bergfried am blauen Schieferdach. Überhöhte Dächer und kräftige Wappen helfen im Gedränge.
+2. **Aus der Nähe zählt der Werkstoff.** Für Häuser, Tore und Türme nimmt der Baumeister dieselben Balken, Fensterläden, Dachziegel und Bogensteine. Größe, Färbung und Anordnung wechseln. So reichen wenige Grundformen für eine ganze Siedlung.
+3. **Das Land gibt den Ton an.** Auf felsigem Grund liegen Steine, an der Uferkante steht Schilf. In den Radspuren der Straße wächst weniger Gras. Die Wiese bleibt als möglicher Bauplatz erkennbar. Tannen und Laubbäume bilden verschieden hohe Waldsäume.
+4. **Das Licht verbindet die Dinge.** Schatten folgen den Türmen. Am Abend fällt warmes Licht aus den Fenstern. Ferne Baumkronen verschwimmen im Dunst. Schiefer, Kalkstein, Ton und Eiche tragen die natürlichen Farben, die Banner setzen die kräftigen Akzente.
+5. **Bewegung erzählt, was geschieht.** Ein Träger bringt Ware, ein Schütze steigt zur Wacht auf, ein Gitter hebt sich. Mühlenflügel, Fahnen, Rauch, Vogelrufe und Wasser halten den Ort auch dann lebendig, wenn Ihr gerade keinen Befehl gebt.
+
+Alle Orte, Wappen, Figuren und Regeln dieser Fassung sind für Auenwacht entstanden. Aus anderen Spielen wurden keine Bilder, Karten, Klänge oder Baupläne übernommen.
+
+## Noch auf dem Zeichentisch
+
+| Wenn sich im Zweikampf zeigt … | Dann wäre der nächste Versuch … | Daran ließe er sich messen |
 | --- | --- | --- |
-| Beide Parteien verschanzen sich | Außenlager und angreifbare Versorgungskarren mit eigener Marschroute | Verursacht eine unterbrochene Route einen sichtbaren und behebbaren Mangel? |
-| Einheiten bilden immer denselben Block | Sichtkegel, Aufklärung und gezielte Flankenwirkung | Können Spieler vor der Niederlage erkennen, woher der Angriff kommt? |
-| Eisen ist immer im Überfluss vorhanden | Köhlerei, Schmelze und die Wahl zwischen Werkzeug- und Waffenstahl | Zählt die Lage des Waldes auch in der zweiten Spielhälfte? |
-| Die Burg wird nur einmal aufgewertet | Begehbare Wehrgänge, Munitionsvorräte und zugewiesene Schützen | Lohnt sich eine innere Verteidigungslinie nach dem ersten Durchbruch? |
-| Alle Angriffe nutzen dieselbe Route | Weitere Waldkarten, jahreszeitliche Furten, Brückenreparatur und Belagerungslager | Bleiben zwei gangbare Taktiken pro Karte erhalten? |
+| Beide Seiten verschanzen sich | Außenlager und Versorgungskarren mit eigenem Weg | Kann der Verteidiger eine unterbrochene Lieferung rechtzeitig umleiten? |
+| Ein einziger großer Trupp gewinnt immer | Kundschafter, verdeckte Märsche im Wald und Angriffe von der Seite | Hat die Form des Waldes Folgen für die Aufstellung? |
+| Eisen bleibt im Überfluss | Köhlerei und Schmelze, Werkzeuge oder Waffen aus derselben Esse | Wird der Waldrand auch spät im Spiel noch umkämpft? |
+| Die äußere Mauer entscheidet alles | Begehbare Mauerkronen, Leitern, Pfeilvorräte und ein zweiter Burghof | Lohnt sich der Rückzug auf die innere Linie? |
+| Alle Angriffe nehmen denselben Weg | Wechselnde Furten und das Ausbessern von Brücken | Bleiben zwei gangbare Wege zum Sieg? |
 
-Die letzte Tabelle beschreibt künftige Experimente. Ein vollwertiger Feldzug, Nebel des Krieges, frei begehbare Mauerkronen und persistente Online-Partien gehören noch nicht zu dieser ersten Fassung.
+Das sind Vorschläge für spätere Fassungen. Die erste Fassung zeigt beiden Parteien das ganze Land. Auf den Zinnen lassen sich Schützen dem Bergfried und den Wachtürmen zuweisen. Ein langer Feldzug mit aufeinanderfolgenden Kapiteln steht noch aus.
+
+[Zum Buch des Vogts](BUCH.md) · [Zur offenen Werkstatt](../CONTRIBUTING.md) · [Ins Tal](https://mxzinke.github.io/auenwacht/)

@@ -1,27 +1,29 @@
-# auenwacht-lan
+# Der Herold von Auenwacht
 
-Gastgeber für Auenwacht-Duelle im lokalen Netzwerk. Ein Rechner eröffnet die Partie, der zweite Spieler lädt das Spiel im Browser von dort. Es gibt keinen externen Server und keine Konten, und der Gastgeber schickt nichts ins Internet.
+Mit der [Ausgabe für daheim](https://github.com/mxzinke/auenwacht/releases/latest) genügt für den Gastgeber **Duell → Gast einladen**. Der Gast folgt der Anschrift im Brief und nennt die Losung. [Das Buch des Burgvogts](../../docs/BUCH.md#der-zweikampf-daheim) erklärt die Waffenruhe und die Rückkehr.
 
-## Zwei Browser ohne Desktop-App
+## Der Herold ohne Burghof
+
+Für zwei Spieler mit je einem Browser gibt es außerdem das eigenständige Programm `auenwacht-lan`. Es hält die Partie beim Gastgeber und liefert die ganze Webausgabe von dort. Die veröffentlichten Archive enthalten das Programm bereits. Für den Bau in der Werkstatt im Hauptverzeichnis ausführen.
 
 ```sh
+npm ci
+rustup target add wasm32-unknown-unknown
 npm run build
-cargo run -p auenwacht-lan --release
+cargo run --locked -p auenwacht-lan --release -- --karte forst --modus banner --ruhe 60
 ```
 
-Das Programm zeigt zwei Dinge an:
+Ohne Vorgaben beginnt ein Burgduell im Königsforst mit einer Minute Burgfrieden. Mögliche Werte sind `--karte aue|forst`, `--modus burg|banner` und `--ruhe 0…1800` in Sekunden.
 
-- den Link für den Gastgeber, `http://127.0.0.1:28470/#host=<hostKey>`. Er enthält den geheimen Schlüssel und bleibt auf diesem Rechner.
-- die Adressen und den sechsstelligen Code für den Mitspieler.
+* Der erste Link gehört ausschließlich dem Gastgeber. `http://127.0.0.1:28470/#host=<hostKey>` enthält dessen Schlüssel. Die Seite entfernt ihn aus der Adresszeile und merkt ihn sich für diesen Tab.
+* Der Gast bekommt eine der nachfolgenden Anschriften und die sechs Zeichen der Losung.
 
-Strg+C beendet die Partie. Ist Port 28470 belegt, wählt das System einen freien.
-
-`npm run build` muss zuerst laufen, weil Cargo den Inhalt von `dist/` in das Programm einbettet. Ohne `dist/` laufen Build und Tests trotzdem, im Browser erscheint dann ein Hinweis statt des Spiels.
+Strg+C beendet die Partie. Ist Port 28470 belegt, wählt das System einen freien. Das Programm bettet `dist/` beim Bau ein. Ohne fertige Webausgabe funktionieren die Rust-Tests, der Gast sieht dann nur einen Hinweis auf die fehlende Ausgabe.
 
 ## In der Desktop-App
 
 ```rust
-let host = auenwacht_lan::Host::start()?; // öffnet den Port, erst auf Wunsch des Spielers aufrufen
+let host = auenwacht_lan::Host::with_rules(land, seconds, banners)?; // erst auf Einladung
 let info = host.info();                   // {"urls":[...],"code":"...","hostKey":"...","hint":"..."}
 let reply = host.frame(&request)?;        // wie POST /api/frame, mit dem hostKey
 drop(host);                               // schließt Port, Verbindungen und Thread
@@ -35,7 +37,7 @@ drop(host);                               // schließt Port, Verbindungen und Th
 | --- | --- | --- |
 | `GET /api/room` | | `{"lan":true}` |
 | `POST /api/join` | `{"code":"ABC234"}` | `{"key":"...","side":1}` |
-| `POST /api/frame` | `{"key":"...","seq":0,"commands":[]}` | `{"state":{...},"side":1,"status":"playing","ack":0,"errors":[]}` |
+| `POST /api/frame` | `{"key":"...","seq":0,"commands":[]}` | `{"state":{...},"side":1,"status":"playing","ack":0,"claim_in":null,"errors":[]}` |
 
 POST-Anfragen brauchen `Content-Type: application/json`. Fehler haben die Form `{"error":"Meldung"}`:
 
@@ -57,12 +59,12 @@ Jeder Spieler nummeriert seine Pakete mit Befehlen ab 1. Anfragen ohne Befehle t
 - Bleibt eine Antwort aus, schickt der Client dasselbe Paket mit derselben Nummer noch einmal. Der Gastgeber führt es nur einmal aus und wiederholt die Antwort samt `errors`.
 - Ein Paket mit zu hoher Nummer führt er nicht aus. `ack` bleibt stehen, `errors` nennt die erwartete Nummer.
 - Lehnt die Engine einen Befehl ab, steht der Grund in `errors`. Die übrigen Befehle des Pakets gelten, und `ack` zählt weiter.
-- Bei `waiting` und `paused` verwirft der Gastgeber die Befehle mit einer Meldung in `errors`. `ack` zählt auch dann weiter. Das gilt auch für `surrender`.
+- Bei `waiting` lehnt der Gastgeber alle Befehle ab. Bei `paused` bleiben `{"type":"surrender"}` und bei abgelaufener Frist auch `{"type":"claim"}` möglich. `ack` zählt auch für abgelehnte Pakete weiter.
 - Ein Paket fasst höchstens 256 Befehle.
 
 ### Verbindung
 
-Die Partie rechnet mit 10 Ticks pro Sekunde, sobald beide Spieler den ersten Frame geholt haben. Meldet sich einer 5 Sekunden lang nicht, wechselt `status` auf `paused`. Mit seinem nächsten Frame geht es weiter.
+Die Partie rechnet mit 10 Ticks pro Sekunde, sobald beide Spieler den ersten Frame geholt haben. Meldet sich einer 5 Sekunden lang nicht, wechselt `status` auf `paused`. Mit seinem nächsten Frame geht es weiter. Bei ununterbrochener Anwesenheit darf die verbliebene Seite nach 120 Sekunden seit dem letzten Kontakt des Gegners den Sieg beanspruchen. Ist sie selbst zurückgekehrt, beginnt die Frist frühestens mit ihrer Rückkehr. `claim_in` ist während der Pause die Zahl der noch fehlenden Sekunden. Der Gastgeber prüft den Anspruch bei jedem Befehl.
 
 Der Gast sollte seinen `key` in `sessionStorage` ablegen. Nach einem Neuladen spielt er damit sofort weiter und liest `ack` aus dem ersten Frame. Ohne den Schlüssel kann er mit dem Code neu beitreten, sobald der Platz 5 Sekunden lang still war. Er bekommt dann einen neuen Schlüssel, der alte verfällt, und `ack` beginnt bei 0. Der Spielstand bleibt erhalten.
 
@@ -93,6 +95,6 @@ Findet der Gast die Adresse nicht, blockiert meist die Firewall des Gastgebers e
 | `src/network.rs` | lokale Adressen |
 | `src/main.rs` | Programm für zwei Browser |
 
-Für mehr als zwei Spieler ändern sich `SEATS` in `room.rs` und das `Game::duel()` in `lib.rs`. Beitritt, Pausen und Pakete zählen schon über alle Plätze.
+Die erste Fassung ist auf genau zwei Parteien beschränkt. `scripts/test-duel.sh` prüft unter Linux eine vollständige Bannerwacht mit zwei getrennten Netzwerk-Namensräumen und einer Unterbrechung der Leitung.
 
 `cargo test -p auenwacht-lan` prüft die Sitzungslogik mit künstlicher Zeit und den Gastgeber über echte HTTP-Verbindungen. Der Test für die Pause wartet dabei etwa 6 Sekunden.
