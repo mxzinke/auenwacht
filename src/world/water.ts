@@ -1,0 +1,306 @@
+import * as T from 'three'
+import type { Land } from './land'
+import { tau, Random } from './random'
+
+/** One seamless field of wave derivatives. Two rotated readings at distinct
+ * speeds give a changing normal without evaluating a noise stack per pixel. */
+function waves() {
+  const n = 256,
+    mask = n - 1
+  const waves = new Float32Array(n * n)
+  const r = new Random(9348)
+  for (let i = 0; i < 32; i++) {
+    const a = Math.round(r.n(1, 4 + i * 0.35)),
+      b = Math.round(r.n(-3, 4 + i * 0.69))
+    const offset = r.n(-3.14, 3.14)
+    for (let j = 0; j < n; j++)
+      for (let k = 0; k < n; k++)
+        waves[j * n + k] += Math.sin(((j * a + k * b) * tau) / n + offset) * Math.exp(-i * 0.043)
+  }
+  const bytes = new Uint8ClampedArray(n * n * 4)
+  for (let j = 0; j < n; j++)
+    for (let k = 0; k < n; k++) {
+      const p = j * n + k
+      const a = waves[j * n + ((k + 1) & mask)] - waves[j * n + ((k - 1) & mask)]
+      const b = waves[((j + 1) & mask) * n + k] - waves[((j - 1) & mask) * n + k]
+      bytes[p * 4] = 128 + a * 59
+      bytes[p * 4 + 1] = 128 + b * 69
+      bytes[p * 4 + 2] = 128 + waves[p] * 28
+      bytes[p * 4 + 3] = r.n(0, 255)
+    }
+  const t = new T.DataTexture(new Uint8Array(bytes.buffer), n, n)
+  t.wrapS = t.wrapT = T.RepeatWrapping
+  t.magFilter = T.LinearFilter
+  t.minFilter = T.LinearMipmapLinearFilter
+  t.generateMipmaps = true
+  t.needsUpdate = true
+  return t
+}
+
+export function water(land: Land) {
+  const { w, h, x0, z0 } = land.g
+  const factor = land.march ? 1 : 2
+  const geo = new T.PlaneGeometry(w - 1, h - 1, (w - 1) * factor, (h - 1) * factor)
+  geo.rotateX(-Math.PI / 2)
+  geo.translate(x0 + (w - 1) / 2, 0.05, z0 + (h - 1) / 2)
+  const p = geo.getAttribute('position'),
+    depth = new Float32Array(p.count)
+  for (let i = 0; i < p.count; i++) depth[i] = 0.05 - land.y(p.getX(i), p.getZ(i))
+  geo.setAttribute('depth', new T.BufferAttribute(depth, 1))
+  const indices: number[] = [],
+    idx = geo.index!.array
+  for (let i = 0; i < idx.length; i += 3) {
+    if (Math.max(depth[idx[i]], depth[idx[i + 1]], depth[idx[i + 2]]) > -0.18)
+      indices.push(idx[i], idx[i + 1], idx[i + 2])
+  }
+  geo.setIndex(indices)
+  const mat = new T.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uDetail: { value: 1 },
+      uLight: { value: 1 },
+      uWaves: { value: waves() },
+      uSun: { value: new T.Vector3() },
+      uTint: { value: new T.Color() },
+      uSky: { value: new T.Color() },
+      uGlass: { value: null },
+      uMirror: { value: new T.Matrix4() },
+      uReflect: { value: 0 },
+      uMist: { value: new T.Vector2() },
+      uBounds: { value: new T.Vector4(x0, z0, w - 1, h - 1) },
+      uGround: { value: land.terrain.material.map },
+      uCanopy: { value: land.shore },
+      uBridge: { value: land.river },
+    },
+    vertexShader: `
+    attribute float depth;
+    uniform float uTime,uDetail;
+    varying float vDepth;
+    varying vec3 vSurface;
+    void main(){
+      vSurface=position;
+      float breeze=sin(position.x*1.217+position.z*2.7-uTime*1.43)+.58*sin(position.z*4.77-uTime*1.7);
+      float y=.014*breeze*smoothstep(.03,.87,depth)*min(1.,uDetail*.53);
+      vSurface.y+=y;
+      vDepth=depth+y;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(vSurface,1.);
+    }`,
+    fragmentShader: `
+    uniform sampler2D uWaves, uGlass, uGround, uCanopy;
+    uniform mat4 uMirror;
+    uniform vec4 uBounds;
+    uniform vec3 uSun,uTint,uSky;
+    uniform vec2 uMist;
+    uniform float uLight,uTime,uDetail,uReflect;
+    uniform bool uBridge;
+    varying float vDepth;
+    varying vec3 vSurface;
+
+    // An alternate sky and canopy for the lighter settings and for the
+    // extreme outer edge of the mirror, where refraction can leave the frame.
+    vec3 grove(vec2 p, vec3 ray, vec3 sky, vec2 curl){
+      vec2 slope=ray.xz/max(.173,ray.y);
+      float shade=0.;
+      float samples=uDetail<.5?4.:8.;
+      for(int i=1;i<=8;i++){
+        if(float(i)>samples)break;
+        float h=7.6*float(i)/samples;
+        vec2 q=p+slope*h+curl*.38;
+        float z=texture2D(uCanopy,(q-uBounds.xy)/uBounds.zw).r*12.;
+        shade=max(shade,smoothstep(-.653,.782,z-h));
+      }
+      vec3 colour=mix(sky,vec3(.023,.077,.046)*uLight*(1.15+curl.x),shade*.814);
+      if(uBridge){
+        vec2 b=p-vec2(16.,2.5);
+        for(int i=1;i<=5;i++){
+          float h=float(i)*.426;
+          vec2 pos=b+slope*h;
+          float span=abs(mod(pos.x+1.645,3.29)-1.645);
+          float arch=sqrt(max(0.,1.-span*span*.44))*1.205-.215;
+          if(abs(pos.y)<1.17&&abs(pos.x)<5.2&&h<1.48+.53*cos(pos.x*.314)&&h>arch)
+            colour=vec3(.085,.108,.103)*uLight;
+        }
+      }
+      return colour;
+    }
+    void main(){
+      vec2 p=vSurface.xz;
+      vec3 eye=cameraPosition-vSurface;
+      float distanceToEye=length(eye);
+      eye=normalize(eye);
+      float t=uTime;
+      vec2 current=vec2(1.,.32);
+      float gust=.43+.57*smoothstep(-.77,.91,sin(dot(p,vec2(.254,.107))-2.35*t));
+      float relief=smoothstep(.01,.71,vDepth);
+      float clear=1.-smoothstep(27.,98.,distanceToEye);
+      vec4 a=texture2D(uWaves,mat2(.79,.613,-.613,.79)*(p*.065-current*.046*t));
+      vec4 b=texture2D(uWaves,mat2(.36,-.933,.933,.36)*p*vec2(.153,.089)-vec2(.037,-.048)*t);
+      vec2 ripples=(a.xy-.50)+.53*(b.yx-.50);
+      if(uDetail>1.5){
+        vec4 c=texture2D(uWaves,p*vec2(.274,.346)-vec2(.131,.072)*t+(a.xy-.5)*.032);
+        ripples+=(c.rg-.5)*.321*clear;
+      }
+      vec2 drift=ripples*(.068+.073*gust)*(.56+.44*relief);
+      vec3 normal=normalize(vec3(drift.x,1.,drift.y));
+      vec3 ray=reflect(-eye,normal);
+      float fresnel=pow(1.-clamp(dot(eye,normal),.0,1.),3.);
+      vec3 sky=mix(uSky*vec3(.683,.811,.908),vec3(.085,.249,.469)*uLight,smoothstep(.04,.71,ray.y));
+      sky*=.869+.177*a.b+.159*b.z;
+      vec3 reflection=sky;
+      if(uReflect>.5){
+        vec4 q=uMirror*vec4(vSurface,1.);
+        vec2 uv=.5+.5*q.xy/q.w;
+        uv+=drift*vec2(.126,.268)*(.46+.52*relief);
+        float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
+        vec3 image=texture2D(uGlass,uv).rgb;
+        float horizon=smoothstep(.008,.193,length(image-uSky));
+        reflection=mix(sky,image,smoothstep(-.002,.049,edge)*horizon);
+      }else reflection=grove(p,ray,sky,ripples);
+      float depth=max(.0,vDepth+.014*(a.z+b.z-.95));
+      // The visible bed is the sand and gravel of this actual beach.
+      // Refraction increases with the column of water above it.
+      vec2 bottom=(p-uBounds.xy+(drift*2.1-.22*eye.xz)*min(depth,1.))/uBounds.zw;
+      vec3 gravel=texture2D(uGround,bottom).rgb;
+      float keel=texture2D(uCanopy,bottom).g;
+      vec3 shoal=mix(gravel*vec3(.819,.934,.898),vec3(.044,.246,.209),smoothstep(.0,.617,depth));
+      vec3 deep=vec3(.006,.111,.166)*(.817+.217*a.z+.159*b.b);
+      vec3 body=mix(shoal,deep,smoothstep(.31,1.569,depth))*(1.-keel*.33);
+      if(uDetail>1.5){
+        float caustic=exp(-19.*abs(a.z+.193*b.z-.611));
+        float lace=exp(-16.*abs(b.y+.279*a.r-.644));
+        body+=vec3(.074,.141,.116)*caustic*(.53+lace)*smoothstep(.025,.19,depth)*(1.-smoothstep(.32,1.363,depth));
+      }
+      if(uBridge)body*=1.-.565*(1.-smoothstep(1.213,1.81,abs(p.y-2.27)))*(1.-smoothstep(5.1,5.63,abs(p.x-16.14)));
+      body*=uLight;
+      float mirror=(.167+.227*relief+.552*fresnel)*(.6+.4*smoothstep(.01,.316,depth));
+      vec3 colour=mix(body,reflection,min(.915,mirror));
+      // Sun glitter depends on the viewer and the real height of the sun.
+      float alignment=clamp(dot(uSun,ray),0.,1.);
+      float sparkles=pow(alignment,198.)*1.46+pow(alignment,27.)*.162;
+      float flashes=texture2D(uWaves,p*vec2(.309,.664)-current*t*.122).b;
+      float glint=smoothstep(.73,.975,flashes*.55+a.z*.224+b.z*.224+dot(ripples,vec2(.085,.175)));
+      colour+=uTint*(.288*glint*clear+.957*sparkles)*uLight;
+      float lip=abs(depth-.111-.046*sin(1.431*t+dot(p,vec2(1.293,2.1)))-.104*(b.z-.5));
+      float foam=(1.-smoothstep(.0,.041,lip))*smoothstep(.47,.857,a.z);
+      colour+=vec3(.214,.245,.201)*foam*uLight;
+      colour=mix(colour,uSky,smoothstep(uMist.x,uMist.y,distanceToEye));
+      gl_FragColor=vec4(colour,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  })
+  return new T.Mesh(geo, mat)
+}
+
+/** One shared horizontal plane covers all the lakes. Its oblique near
+ * clipping plane rejects the submerged bed. Only spend a mirror pass
+ * when a visible piece of water is in front of the current camera. */
+export class WaterMirror {
+  private readonly target = new T.WebGLRenderTarget(1, 1, { depthBuffer: true })
+  private readonly view = new T.PerspectiveCamera()
+  private readonly frame = new T.Frustum()
+  private readonly combined = new T.Matrix4()
+  private readonly normal = new T.Vector3(0, 1, 0)
+  private readonly point = new T.Vector3()
+  private readonly plane = new T.Plane()
+  private readonly wet: T.Box3[]
+  private readonly clip = new T.Vector4()
+  private readonly corner = new T.Vector4()
+  private readonly size = new T.Vector2()
+  private last = -10
+  private facing = ''
+  private repaint = false
+  constructor(private mesh: ReturnType<typeof water>) {
+    this.view.layers.set(0)
+    this.target.texture.colorSpace = T.SRGBColorSpace
+    const vertices = mesh.geometry.attributes.position
+    const areas = new Map<number, T.Box3>()
+    for (const i of mesh.geometry.index!.array) {
+      const x = vertices.getX(i),
+        z = vertices.getZ(i)
+      const key = Math.floor(x / 7) * 1024 + Math.floor(z / 7)
+      let box = areas.get(key)
+      if (!box) areas.set(key, (box = new T.Box3()))
+      box.expandByPoint(this.point.set(x, 0.05, z))
+    }
+    this.wet = Array.from(areas.values(), b => b.expandByScalar(0.81))
+  }
+  prepare(cam: T.PerspectiveCamera, sun: T.DirectionalLight, mist: T.Fog, t: number, software: boolean) {
+    const u = this.mesh.material.uniforms
+    u.uTime.value = t
+    u.uSun.value.copy(sun.position).sub(sun.target.position).normalize()
+    u.uTint.value.copy(sun.color)
+    u.uSky.value.copy(mist.color)
+    u.uMist.value.set(mist.near, mist.far)
+    u.uReflect.value = 0
+    this.repaint = false
+    const level = u.uDetail.value
+    if (level < 3 || cam.position.y < 0.11) {
+      if (this.target.width > 1) {
+        this.target.setSize(1, 1)
+        u.uGlass.value = null
+        this.facing = ''
+      }
+      return
+    }
+    this.frame.setFromProjectionMatrix(this.combined.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
+    if (!this.wet.some(box => box.distanceToPoint(cam.position) < mist.far && this.frame.intersectsBox(box))) return
+    const m = this.view
+    const signature = cam.matrixWorld.elements.join(',') + ':' + cam.fov + ':' + cam.aspect
+    this.repaint = this.facing !== signature || t < this.last || t - this.last > (software ? 0.59 : 0.041)
+    this.facing = signature
+    m.position.copy(cam.position)
+    m.position.y = 0.1 - m.position.y
+    m.up.setFromMatrixColumn(cam.matrixWorld, 1).reflect(this.normal)
+    m.lookAt(cam.getWorldDirection(this.point).reflect(this.normal).add(m.position))
+    m.near = cam.near
+    m.far = cam.far
+    m.updateMatrixWorld()
+    m.projectionMatrix.copy(cam.projectionMatrix)
+    const p = m.projectionMatrix.elements
+    const plane = this.plane.set(this.normal, -0.034).applyMatrix4(m.matrixWorldInverse)
+    const c = this.clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant)
+    const corner = this.corner.set(
+      (Math.sign(c.x) + p[8]) / p[0],
+      (Math.sign(c.y) + p[9]) / p[5],
+      -1,
+      (1 + p[10]) / p[14]
+    )
+    const length = c.dot(corner)
+    if (length < 0.00001) {
+      this.repaint = false
+      return
+    }
+    c.multiplyScalar(2 / length)
+    p[2] = c.x
+    p[6] = c.y
+    p[10] = c.z + 1
+    p[14] = c.w
+    m.projectionMatrixInverse.copy(m.projectionMatrix).invert()
+    const projection = u.uMirror.value.multiplyMatrices(m.projectionMatrix, m.matrixWorldInverse)
+    u.uReflect.value = 1
+    u.uGlass.value = this.target.texture
+    return this.frame.setFromProjectionMatrix(projection)
+  }
+  render(renderer: T.WebGLRenderer, scene: T.Scene, software: boolean) {
+    if (!this.repaint) return
+    this.repaint = false
+    renderer.getDrawingBufferSize(this.size)
+    const scale = Math.min(software ? 0.46 : 0.575, (software ? 696 : 1430) / Math.max(this.size.x, this.size.y))
+    this.target.setSize(Math.ceil(this.size.x * scale), Math.ceil(this.size.y * scale))
+    this.last = this.mesh.material.uniforms.uTime.value
+    // Include sails, pennants, people and lanterns, but never the water
+    // itself: there is no recursive reflection or texture feedback.
+    this.mesh.visible = false
+    this.view.layers.enable(1)
+    renderer.setRenderTarget(this.target)
+    renderer.clear()
+    renderer.render(scene, this.view)
+    renderer.setRenderTarget(null)
+    this.mesh.visible = true
+  }
+  dispose() {
+    this.target.dispose()
+    this.mesh.material.uniforms.uWaves.value.dispose()
+  }
+}

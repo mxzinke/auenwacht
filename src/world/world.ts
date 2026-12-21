@@ -16,7 +16,8 @@ import { castle, bridge, watchtower, fort, boundary } from './castle'
 import { seat } from './seat'
 import { landmark } from './landmarks'
 import { fairground, feastHall } from './fair'
-import { Land, water } from './land'
+import { Land } from './land'
+import { water, WaterMirror } from './water'
 import { house, construction, sails } from './houses'
 import { fittings } from './trades'
 import { FloraPaint } from './canopy'
@@ -99,6 +100,7 @@ export class World {
   private readonly sun = new T.DirectionalLight(0xffebca, 2.38)
   private readonly mist = new T.Fog(0xc3dce3, 44, 106)
   private readonly horizon: ReturnType<Land['horizon']>
+  private readonly glass: WaterMirror
   private readonly terrainWater: ReturnType<typeof water>
   private readonly lamplight = { value: 0 }
   private readonly frost = { value: 0 }
@@ -179,6 +181,7 @@ export class World {
     this.scene.add(this.people.group, this.blueprint.group)
     this.people.update(state, state.tick, 0.016, this.camera.position)
     this.terrainWater = water(this.landscape)
+    this.glass = new WaterMirror(this.terrainWater)
     this.applyDetail()
     this.terrainWater.layers.set(1)
     this.horizon = this.landscape.horizon()
@@ -718,10 +721,17 @@ export class World {
     }
     const navigating = software ? changes || performance.now() < this.movingUntil : changes
     this.sunshine(t, angle, night)
-    this.flora?.range(this.camera, this.sun, this.mist.far + 4, this.detail.flora, [this.view.x, this.view.z])
+    const reflected = this.glass.prepare(this.camera, this.sun, this.mist, t, software)
+    this.flora?.range(
+      this.camera,
+      this.sun,
+      this.mist.far + 4,
+      this.detail.flora,
+      [this.view.x, this.view.z],
+      reflected
+    )
     this.flora?.coarse(software && navigating && !following && this.detail.flora < 2)
     for (let i = 0; i < this.windmills.length; i++) this.windmills[i].rotation.z = 0.528 + t * 0.439 + i
-    this.terrainWater.material.uniforms.uTime.value = t
     for (let j = 0; j < this.flags.length; j++) {
       const { geo, size } = this.flags[j]
       const p = geo.attributes.position
@@ -752,6 +762,12 @@ export class World {
       s.scale.setScalar(0.371 + v * 1.02)
       s.material.opacity = 0.53 * (1 - v)
     })
+    if (reflected) {
+      const focus = this.paints.focus.value
+      this.paints.focus.value = 0
+      this.glass.render(this.renderer, this.scene, software)
+      this.paints.focus.value = focus
+    }
     this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating)
   }
   dispose() {
@@ -765,6 +781,7 @@ export class World {
     this.landscape.fine.dispose()
     this.landscape.terrain.material.emissiveMap?.dispose()
     this.landscape.terrain.material.map?.dispose()
+    this.glass.dispose()
     this.terrainWater.material.dispose()
     this.landscape.terrain.material.dispose()
     this.people.dispose()
