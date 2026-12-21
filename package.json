@@ -14,7 +14,9 @@
     "desktop": "tauri dev",
     "package": "tauri build",
     "test": "cargo test -p auenwacht-engine",
-    "test:web": "playwright test"
+    "test:web": "playwright test",
+    "format": "prettier --write 'src/**/*.ts' 'src/ui/*.css' 'tests/*.{ts,mjs}' 'scripts/*.mjs' '*.config.ts'",
+    "format:check": "prettier --check 'src/**/*.ts' 'src/ui/*.css' 'tests/*.{ts,mjs}' 'scripts/*.mjs' '*.config.ts'"
   },
   "dependencies": {
     "@fontsource-variable/source-sans-3": "5.3.2",
@@ -28,6 +30,7 @@
     "@playwright/test": "1.66.1",
     "@tauri-apps/cli": "2.13.1",
     "@types/three": "0.187.0",
+    "prettier": "3.10.3",
     "typescript": "~5.9.3",
     "vite": "8.4.5",
     "wasm-pack": "0.15.2"

@@ -25,7 +25,7 @@ npm ci
 npm run dev
 ```
 
-Der erste Aufruf fertigt die WebAssembly-Ausgabe mit dem festgelegten wasm-pack. Änderungen in Rust brauchen einen erneuten Aufruf von `npm run wasm`. Zum Prüfen des vollständigen Pakets dienen die folgenden Befehle.
+Mit `npm run format` lässt sich die Schreibweise von Oberfläche und Prüfungen angleichen. Der erste Aufruf von `npm run dev` fertigt die WebAssembly-Ausgabe mit dem festgelegten wasm-pack. Änderungen in Rust brauchen einen erneuten Aufruf von `npm run wasm`. Zum Prüfen des vollständigen Pakets dienen die folgenden Befehle.
 
 ```sh
 npm run build
@@ -77,6 +77,7 @@ Die Pakete liegen danach unter `target/release-archives/`. Die Signatur ist ad h
 ## Gemeinsame Proben
 
 ```sh
+npm run format:check
 cargo fmt --all -- --check
 cargo clippy --locked -p auenwacht-engine -p auenwacht-lan --all-targets -- -D warnings
 cargo test --locked -p auenwacht-engine -p auenwacht-lan

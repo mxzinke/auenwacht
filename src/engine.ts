@@ -1,103 +1,139 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import type { State, Catalog, Command, Land, Mode, Building, Goods } from './state'
 
-export const desktop=isTauri()
-export interface Host { code:string, urls:string[], hostKey:string, hint:string }
-export interface Frame { side:number, status:'waiting'|'playing'|'paused', state:State, claim_in:number|null, ack:number, errors:string[] }
+export const desktop = isTauri()
+export interface Host {
+  code: string
+  urls: string[]
+  hostKey: string
+  hint: string
+}
+export interface Frame {
+  side: number
+  status: 'waiting' | 'playing' | 'paused'
+  state: State
+  claim_in: number | null
+  ack: number
+  errors: string[]
+}
 
-export interface Estimate {slot:number|null,building:Building|null,price:Goods,blocked:number[]}
+export interface Estimate {
+  slot: number | null
+  building: Building | null
+  price: Goods
+  blocked: number[]
+}
 
 /** Authoritative construction checks on a private copy. In a duel every
  * cursor movement stays on the client. Only the confirmed order goes out. */
-export async function estimate(snapshot:State,side:number,command:Command):Promise<Estimate>{
-  const data=desktop?await invoke<string>('game_preview',{snapshot,side,command}):
-    (await import('./wasm/engine')).preview(JSON.stringify(snapshot),side,JSON.stringify(command))
+export async function estimate(snapshot: State, side: number, command: Command): Promise<Estimate> {
+  const data = desktop
+    ? await invoke<string>('game_preview', { snapshot, side, command })
+    : (await import('./wasm/engine')).preview(JSON.stringify(snapshot), side, JSON.stringify(command))
   return JSON.parse(data)
 }
 
 export class LocalGame {
-  private constructor(private wasm?:import('./wasm/engine').Engine) {}
-  private static init?:Promise<unknown>
-  static async create(mode:Mode,land:Land,save?:string) {
-    if(desktop) {
-      await invoke('new_game',{mode,land,save:save??null})
+  private constructor(private wasm?: import('./wasm/engine').Engine) {}
+  private static init?: Promise<unknown>
+  static async create(mode: Mode, land: Land, save?: string) {
+    if (desktop) {
+      await invoke('new_game', { mode, land, save: save ?? null })
       return new LocalGame()
     }
-    const module=await import('./wasm/engine')
-    await (this.init??=module.default())
-    return new LocalGame(new module.Engine(mode,land,save))
+    const module = await import('./wasm/engine')
+    await (this.init ??= module.default())
+    return new LocalGame(new module.Engine(mode, land, save))
   }
 
-  async catalog(land:Land):Promise<Catalog> {
-    return JSON.parse(this.wasm?this.wasm.catalog():await invoke<string>('game_catalog',{land}))
+  async catalog(land: Land): Promise<Catalog> {
+    return JSON.parse(this.wasm ? this.wasm.catalog() : await invoke<string>('game_catalog', { land }))
   }
-  async frame(ticks=0, command?:Command):Promise<State> {
-    if(this.wasm){
-      if(command)this.wasm.command(0,JSON.stringify(command))
-      if(ticks>0)this.wasm.advance(ticks)
+  async frame(ticks = 0, command?: Command): Promise<State> {
+    if (this.wasm) {
+      if (command) this.wasm.command(0, JSON.stringify(command))
+      if (ticks > 0) this.wasm.advance(ticks)
       return JSON.parse(this.wasm.snapshot())
     }
-    return JSON.parse(await invoke<string>('game_frame',{ticks,input:command?JSON.stringify(command):null}))
+    return JSON.parse(await invoke<string>('game_frame', { ticks, input: command ? JSON.stringify(command) : null }))
   }
-  dispose(){this.wasm?.free()}
+  dispose() {
+    this.wasm?.free()
+  }
 }
 
-async function post<T>(route:string,data:unknown):Promise<T>{
-  const controller=new AbortController()
-  const timer=setTimeout(()=>controller.abort(),3500)
+async function post<T>(route: string, data: unknown): Promise<T> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 3500)
   try {
-    const res=await fetch('./api/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal})
-    const parsed=await res.json()
-    if(!res.ok)throw Error(parsed.error || res.statusText)
+    const res = await fetch('./api/' + route, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+      signal: controller.signal,
+    })
+    const parsed = await res.json()
+    if (!res.ok) throw Error(parsed.error || res.statusText)
     return parsed
-  } finally {clearTimeout(timer)}
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 /** Only a local host responds here. Pages builds and solo PWAs need no API. */
-export async function inRoom(){
-  if(desktop||location.protocol!=='http:'||location.pathname!=='/')return false
+export async function inRoom() {
+  if (desktop || location.protocol !== 'http:' || location.pathname !== '/') return false
   try {
-    const r=await fetch('./api/room',{cache:'no-store'})
+    const r = await fetch('./api/room', { cache: 'no-store' })
     return r.ok && Boolean((await r.json()).lan)
-  } catch{return false}
+  } catch {
+    return false
+  }
 }
 
-type LanCommand=Command|{type:'claim'}
+type LanCommand = Command | { type: 'claim' }
 export class LanGame {
-  private seq=0
-  private pending?:{seq:number,commands:LanCommand[]}
-  private queue:LanCommand[]=[]
-  private constructor(private key:string,readonly host?:Host) {}
-  static async open(land:Land,seconds:number,banners:boolean) {
-    const info:Host=JSON.parse(await invoke<string>('host_start',{land,seconds,banners}))
-    return new LanGame(info.hostKey,info)
+  private seq = 0
+  private pending?: { seq: number; commands: LanCommand[] }
+  private queue: LanCommand[] = []
+  private constructor(
+    private key: string,
+    readonly host?: Host
+  ) {}
+  static async open(land: Land, seconds: number, banners: boolean) {
+    const info: Host = JSON.parse(await invoke<string>('host_start', { land, seconds, banners }))
+    return new LanGame(info.hostKey, info)
   }
-  static async join(code:string) {
-    const {key}=await post<{key:string}>('join',{code})
-    sessionStorage.setItem('auen.room',key)
+  static async join(code: string) {
+    const { key } = await post<{ key: string }>('join', { code })
+    sessionStorage.setItem('auen.room', key)
     return new LanGame(key)
   }
-  static resume(){
-    const secret=new URLSearchParams(location.hash.slice(1)).get('host')
-    if(secret){
-      sessionStorage.setItem('auen.room',secret)
-      history.replaceState(null,'',location.pathname)
+  static resume() {
+    const secret = new URLSearchParams(location.hash.slice(1)).get('host')
+    if (secret) {
+      sessionStorage.setItem('auen.room', secret)
+      history.replaceState(null, '', location.pathname)
     }
-    const key=sessionStorage.getItem('auen.room')
-    return key?new LanGame(key):null
+    const key = sessionStorage.getItem('auen.room')
+    return key ? new LanGame(key) : null
   }
-  send(c:LanCommand){if(this.queue.length<32)this.queue.push(c)}
-  async poll():Promise<Frame>{
-    if(!this.pending && this.queue.length)this.pending={seq:this.seq+1,commands:this.queue.splice(0,8)}
-    const request={key:this.key,...(this.pending??{seq:0,commands:[]})}
-    const frame:Frame=this.host?JSON.parse(await invoke<string>('host_frame',{request:JSON.stringify(request)})):await post<Frame>('frame',request)
-    this.seq=frame.ack
-    if(this.pending&&frame.ack>=this.pending.seq)this.pending=undefined
-    else if(!this.pending)frame.errors=[]
+  send(c: LanCommand) {
+    if (this.queue.length < 32) this.queue.push(c)
+  }
+  async poll(): Promise<Frame> {
+    if (!this.pending && this.queue.length) this.pending = { seq: this.seq + 1, commands: this.queue.splice(0, 8) }
+    const request = { key: this.key, ...(this.pending ?? { seq: 0, commands: [] }) }
+    const frame: Frame = this.host
+      ? JSON.parse(await invoke<string>('host_frame', { request: JSON.stringify(request) }))
+      : await post<Frame>('frame', request)
+    this.seq = frame.ack
+    if (this.pending && frame.ack >= this.pending.seq) this.pending = undefined
+    else if (!this.pending) frame.errors = []
     return frame
   }
-  async close(){
-    if(this.host)await invoke('host_close')
+  async close() {
+    if (this.host) await invoke('host_close')
     else sessionStorage.removeItem('auen.room')
   }
 }

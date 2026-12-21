@@ -1,210 +1,321 @@
 import * as T from 'three'
-import {type Catalog, type Point, type State, type Building, type Wall, built, clamp, between, dist, mix} from '../state'
-import {paintKit,heraldry} from './materials'
-import {castle,bridge,watchtower,fort,boundary} from './castle'
-import {Land,water} from './land'
-import {house,construction,sails} from './houses'
-import {vegetation,Flora,FloraPaint} from './nature'
-import {HouseKit} from './details'
-import {tau} from './random'
-import {Composite} from './composite'
-import {People} from './people'
-import {Blueprint} from './blueprint'
+import {
+  type Catalog,
+  type Point,
+  type State,
+  type Building,
+  type Wall,
+  built,
+  clamp,
+  between,
+  dist,
+  mix,
+} from '../state'
+import { paintKit, heraldry } from './materials'
+import { castle, bridge, watchtower, fort, boundary } from './castle'
+import { Land, water } from './land'
+import { house, construction, sails } from './houses'
+import { vegetation, Flora, FloraPaint } from './nature'
+import { HouseKit } from './details'
+import { tau } from './random'
+import { Composite } from './composite'
+import { People } from './people'
+import { Blueprint } from './blueprint'
 
-export type Quality='low'|'normal'|'high'
-export type Hit={type:'building',side:number,index:number}|{type:'wall',side:number,id:number}|{type:'squad',side:number,id:number}
-export interface View { x:number,z:number,yaw:number,tilt:number,distance:number }
-export const opening=(side=0):View=>({x:side?33.0:-1.0,z:side?12.4:-7.4,yaw:side?Math.PI+.145:.145,tilt:.655,distance:54.3})
-const ahead=new T.Vector3(),clip=new T.Vector3()
-const ndc=new T.Vector2()
-const ray=new T.Raycaster()
+export type Quality = 'low' | 'normal' | 'high'
+export type Hit =
+  | { type: 'building'; side: number; index: number }
+  | { type: 'wall'; side: number; id: number }
+  | { type: 'squad'; side: number; id: number }
+export interface View {
+  x: number
+  z: number
+  yaw: number
+  tilt: number
+  distance: number
+}
+export const opening = (side = 0): View => ({
+  x: side ? 33.0 : -1.0,
+  z: side ? 12.4 : -7.4,
+  yaw: side ? Math.PI + 0.145 : 0.145,
+  tilt: 0.655,
+  distance: 54.3,
+})
+const ahead = new T.Vector3(),
+  clip = new T.Vector3()
+const ndc = new T.Vector2()
+const ray = new T.Raycaster()
 
-function plumeTexture(){
-  const c=document.createElement('canvas');c.width=c.height=64
-  const p=c.getContext('2d')!
-  const a=p.createRadialGradient(32,32,1,32,32,32)
-  a.addColorStop(0,'rgba(255,255,255,1)');a.addColorStop(.493,'rgba(255,255,255,.55)');a.addColorStop(1,'rgba(255,255,255,0)')
-  p.fillStyle=a;p.fillRect(0,0,64,64)
+function plumeTexture() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 64
+  const p = c.getContext('2d')!
+  const a = p.createRadialGradient(32, 32, 1, 32, 32, 32)
+  a.addColorStop(0, 'rgba(255,255,255,1)')
+  a.addColorStop(0.493, 'rgba(255,255,255,.55)')
+  a.addColorStop(1, 'rgba(255,255,255,0)')
+  p.fillStyle = a
+  p.fillRect(0, 0, 64, 64)
   return new T.CanvasTexture(c)
 }
-function release(obj:T.Object3D) {
-  const unique=new Set<T.BufferGeometry>()
-  obj.traverse(node=>{
-    if(node instanceof T.Mesh)unique.add(node.geometry)
-    if(node instanceof T.InstancedMesh)node.dispose()
-    if(node instanceof T.Sprite)node.material.dispose()
+function release(obj: T.Object3D) {
+  const unique = new Set<T.BufferGeometry>()
+  obj.traverse(node => {
+    if (node instanceof T.Mesh) unique.add(node.geometry)
+    if (node instanceof T.InstancedMesh) node.dispose()
+    if (node instanceof T.Sprite) node.material.dispose()
   })
-  for(const g of unique)g.dispose()
+  for (const g of unique) g.dispose()
   obj.removeFromParent()
 }
-const angles=[.153,0,.235,.44,.407,-.281,.446,1.065,-1.741,.16]
+const angles = [0.153, 0, 0.235, 0.44, 0.407, -0.281, 0.446, 1.065, -1.741, 0.16]
 
 class Structure extends T.Group {
-  readonly faces:T.Mesh[]=[]
-  readonly flags:{geo:T.PlaneGeometry,size:number}[]=[]
-  readonly smoke:T.Sprite[]=[]
-  readonly lamps:T.Sprite[]=[]
-  readonly sails:T.Mesh[]=[]
+  readonly faces: T.Mesh[] = []
+  readonly flags: { geo: T.PlaneGeometry; size: number }[] = []
+  readonly smoke: T.Sprite[] = []
+  readonly lamps: T.Sprite[] = []
+  readonly sails: T.Mesh[] = []
 }
 
 export class World {
-  readonly scene=new T.Scene()
-  readonly camera=new T.PerspectiveCamera(36,1,.21,310)
-  readonly renderer:T.WebGLRenderer
-  readonly canvas:HTMLCanvasElement
-  readonly landscape:Land
-  private readonly sky=new T.HemisphereLight(0xe1ecff,0x939397,1.69)
-  private readonly sun=new T.DirectionalLight(0xffebca,2.38)
-  private readonly mist=new T.Fog(0xc3dce3,44,106)
-  private readonly horizon:ReturnType<Land["horizon"]>
-  private readonly terrainWater:ReturnType<typeof water>
-  private readonly lamplight={value:0}
-  readonly material=paintKit(this.lamplight)
-  private readonly paints=new FloraPaint(this.material)
-  readonly puffs=plumeTexture()
-  readonly pass:Composite
-  readonly blueprint:Blueprint
-  private readonly people:People
-  private readonly pickables:T.Mesh[]=[]
-  private readonly structures=new T.Group()
-  private readonly models=new Map<string,Structure>()
-  private landKey=''
-  private flora?:Flora
-  private geometryKey=''
-  private readonly flags:{geo:T.PlaneGeometry,size:number}[]=[]
-  private readonly chimneys:T.Sprite[]=[]
-  private readonly lights:T.Sprite[]=[]
-  private readonly windmills:T.Mesh[]=[]
-  private readonly cloth=[0,1,2].map(heraldry)
-  private readonly flagPaint=[0,1,2,2,2].map(i=>new T.MeshLambertMaterial({map:this.cloth[i],side:T.DoubleSide}))
-  private readonly posts:Point[]
-  private shadowCenter:Point=[999,999]
-  private day=0
-  private lastNight=-1
-  private width=0
-  private height=0
-  private pitchBias=0
-  private movingUntil=0
-  quality:Quality
-  view:View
-  goal:View
-  side=0
-  constructor(canvas:HTMLCanvasElement,catalog:Catalog,state:State,side:number,quality:Quality) {
-    this.canvas=canvas;this.quality=quality;this.side=side
-    this.posts=catalog.posts
-    this.renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'})
-    this.pass=new Composite(this.renderer)
-    this.renderer.shadowMap.enabled=true
-    this.renderer.shadowMap.type=this.pass.software?T.BasicShadowMap:T.PCFShadowMap
-    this.renderer.shadowMap.autoUpdate=false
-    this.sun.castShadow=true
-    this.sun.shadow.normalBias=.027
-    this.sun.shadow.bias=-.00019
-    this.sun.shadow.radius=1.42
-    this.sun.shadow.intensity=1
-    this.sun.shadow.camera.near=.1;this.sun.shadow.camera.far=185
-    this.scene.background=new T.Color(0xc3dce3);this.scene.fog=this.mist
-    this.sky.layers.enable(1);this.sun.layers.enable(1)
-    this.scene.add(this.sky,this.sun,this.sun.target)
-    this.view=opening(side);this.goal={...this.view}
-    this.landscape=new Land(catalog,state,this.pass.software)
-    if(this.pass.software){
-      this.material.map!.anisotropy=1
-      this.landscape.terrain.material.map!.anisotropy=1
+  readonly scene = new T.Scene()
+  readonly camera = new T.PerspectiveCamera(36, 1, 0.21, 310)
+  readonly renderer: T.WebGLRenderer
+  readonly canvas: HTMLCanvasElement
+  readonly landscape: Land
+  private readonly sky = new T.HemisphereLight(0xe1ecff, 0x939397, 1.69)
+  private readonly sun = new T.DirectionalLight(0xffebca, 2.38)
+  private readonly mist = new T.Fog(0xc3dce3, 44, 106)
+  private readonly horizon: ReturnType<Land['horizon']>
+  private readonly terrainWater: ReturnType<typeof water>
+  private readonly lamplight = { value: 0 }
+  readonly material = paintKit(this.lamplight)
+  private readonly paints = new FloraPaint(this.material)
+  readonly puffs = plumeTexture()
+  readonly pass: Composite
+  readonly blueprint: Blueprint
+  private readonly people: People
+  private readonly pickables: T.Mesh[] = []
+  private readonly structures = new T.Group()
+  private readonly models = new Map<string, Structure>()
+  private landKey = ''
+  private flora?: Flora
+  private geometryKey = ''
+  private readonly flags: { geo: T.PlaneGeometry; size: number }[] = []
+  private readonly chimneys: T.Sprite[] = []
+  private readonly lights: T.Sprite[] = []
+  private readonly windmills: T.Mesh[] = []
+  private readonly cloth = [0, 1, 2].map(heraldry)
+  private readonly flagPaint = [0, 1, 2, 2, 2].map(
+    i => new T.MeshLambertMaterial({ map: this.cloth[i], side: T.DoubleSide })
+  )
+  private readonly posts: Point[]
+  private shadowCenter: Point = [999, 999]
+  private day = 0
+  private lastNight = -1
+  private width = 0
+  private height = 0
+  private pitchBias = 0
+  private movingUntil = 0
+  quality: Quality
+  view: View
+  goal: View
+  side = 0
+  constructor(canvas: HTMLCanvasElement, catalog: Catalog, state: State, side: number, quality: Quality) {
+    this.canvas = canvas
+    this.quality = quality
+    this.side = side
+    this.posts = catalog.posts
+    this.renderer = new T.WebGLRenderer({
+      canvas,
+      antialias: false,
+      alpha: false,
+      powerPreference: 'high-performance',
+    })
+    this.pass = new Composite(this.renderer)
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = this.pass.software ? T.BasicShadowMap : T.PCFShadowMap
+    this.renderer.shadowMap.autoUpdate = false
+    this.sun.castShadow = true
+    this.sun.shadow.normalBias = 0.027
+    this.sun.shadow.bias = -0.00019
+    this.sun.shadow.radius = 1.42
+    this.sun.shadow.intensity = 1
+    this.sun.shadow.camera.near = 0.1
+    this.sun.shadow.camera.far = 185
+    this.scene.background = new T.Color(0xc3dce3)
+    this.scene.fog = this.mist
+    this.sky.layers.enable(1)
+    this.sun.layers.enable(1)
+    this.scene.add(this.sky, this.sun, this.sun.target)
+    this.view = opening(side)
+    this.goal = { ...this.view }
+    this.landscape = new Land(catalog, state, this.pass.software)
+    if (this.pass.software) {
+      this.material.map!.anisotropy = 1
+      this.landscape.terrain.material.map!.anisotropy = 1
     }
-    this.people=new People(this.landscape,this.material,this.puffs,catalog.envoyTicks)
-    this.blueprint=new Blueprint(this.material,this.landscape,side)
-    this.scene.add(this.people.group,this.blueprint.group)
-    this.people.update(state,state.tick,.016,this.camera.position)
-    this.terrainWater=water(this.landscape)
+    this.people = new People(this.landscape, this.material, this.puffs, catalog.envoyTicks)
+    this.blueprint = new Blueprint(this.material, this.landscape, side)
+    this.scene.add(this.people.group, this.blueprint.group)
+    this.people.update(state, state.tick, 0.016, this.camera.position)
+    this.terrainWater = water(this.landscape)
     this.terrainWater.layers.set(1)
-    this.horizon=this.landscape.horizon()
-    this.scene.add(this.landscape.terrain,this.horizon,this.terrainWater,this.structures)
+    this.horizon = this.landscape.horizon()
+    this.scene.add(this.landscape.terrain, this.horizon, this.terrainWater, this.structures)
     this.refresh(state)
     this.resize()
   }
-  private structure(m:HouseKit,at:Point,y:number,rotation:number,hit?:Hit){
-    const group=new Structure()
-    group.position.set(at[0],y,at[1]);group.rotation.y=rotation
-    const model=m.mesh(this.material)
-    if(hit){model.userData.hit=hit;group.faces.push(model)}
+  private structure(m: HouseKit, at: Point, y: number, rotation: number, hit?: Hit) {
+    const group = new Structure()
+    group.position.set(at[0], y, at[1])
+    group.rotation.y = rotation
+    const model = m.mesh(this.material)
+    if (hit) {
+      model.userData.hit = hit
+      group.faces.push(model)
+    }
     group.add(model)
-    if(m.sails){
-      const o=sails().mesh(this.material,false)
+    if (m.sails) {
+      const o = sails().mesh(this.material, false)
       o.position.set(...m.sails)
-      if(hit){o.userData.hit=hit;group.faces.push(o)}
-      o.layers.set(1);group.add(o);group.sails.push(o)
+      if (hit) {
+        o.userData.hit = hit
+        group.faces.push(o)
+      }
+      o.layers.set(1)
+      group.add(o)
+      group.sails.push(o)
     }
-    for(const f of m.flags) {
-      const geo=new T.PlaneGeometry(1.38*f.size,.711*f.size,12,2)
-      geo.translate(.69*f.size,-.356*f.size,0)
-      const cloth=new T.Mesh(geo,this.flagPaint[f.side])
+    for (const f of m.flags) {
+      const geo = new T.PlaneGeometry(1.38 * f.size, 0.711 * f.size, 12, 2)
+      geo.translate(0.69 * f.size, -0.356 * f.size, 0)
+      const cloth = new T.Mesh(geo, this.flagPaint[f.side])
       cloth.position.set(...f.p)
-      cloth.rotation.y=.183-rotation+f.yaw
-      cloth.layers.set(1);group.add(cloth);group.flags.push({geo,size:f.size})
+      cloth.rotation.y = 0.183 - rotation + f.yaw
+      cloth.layers.set(1)
+      group.add(cloth)
+      group.flags.push({ geo, size: f.size })
     }
-    for(const [x,py,z] of m.smoke){
-      for(let j=0;j<6;j++){
-        const s=new T.Sprite(new T.SpriteMaterial({map:this.puffs,color:0xfaf0d7,transparent:true,opacity:.26,depthWrite:false}))
-        s.position.set(x,py,z)
-        s.userData.base=[x,py,z,j]
-        s.layers.set(1);group.smoke.push(s)
+    for (const [x, py, z] of m.smoke) {
+      for (let j = 0; j < 6; j++) {
+        const s = new T.Sprite(
+          new T.SpriteMaterial({
+            map: this.puffs,
+            color: 0xfaf0d7,
+            transparent: true,
+            opacity: 0.26,
+            depthWrite: false,
+          })
+        )
+        s.position.set(x, py, z)
+        s.userData.base = [x, py, z, j]
+        s.layers.set(1)
+        group.smoke.push(s)
         group.add(s)
       }
     }
-    for(const p of m.lights){
-      const o=new T.Sprite(new T.SpriteMaterial({color:0xff9a32,blending:T.AdditiveBlending,map:this.puffs,depthWrite:false}))
-      o.position.set(...p);o.scale.setScalar(1.66);o.visible=false
-      o.layers.set(1);group.lamps.push(o);group.add(o)
+    for (const p of m.lights) {
+      const o = new T.Sprite(
+        new T.SpriteMaterial({ color: 0xff9a32, blending: T.AdditiveBlending, map: this.puffs, depthWrite: false })
+      )
+      o.position.set(...p)
+      o.scale.setScalar(1.66)
+      o.visible = false
+      o.layers.set(1)
+      group.lamps.push(o)
+      group.add(o)
     }
     this.structures.add(group)
     return group
   }
-  private building(b:Building,i:number,side:number,state:State,manned:boolean){
-    const [x,z]=b.at
-    const t=state.towns[side]
-    const m=!built(b)?construction():b.kind==='castle'?castle(side,t.keep,t.infirmary)
-      :b.kind==='tower'?watchtower(side,manned):house(b.kind,i,side)
-    let yaw=(angles[i]??.184)+side*Math.PI
-    if(i>9&&b.path.length>1){
-      const v=b.path[b.path.length-2]
-      yaw=Math.atan2(v[0]-x,v[1]-z)
-      if(b.kind==='mill')yaw=.194+side*Math.PI
+  private building(b: Building, i: number, side: number, state: State, manned: boolean) {
+    const [x, z] = b.at
+    const t = state.towns[side]
+    const m = !built(b)
+      ? construction()
+      : b.kind === 'castle'
+        ? castle(side, t.keep, t.infirmary)
+        : b.kind === 'tower'
+          ? watchtower(side, manned)
+          : house(b.kind, i, side)
+    let yaw = (angles[i] ?? 0.184) + side * Math.PI
+    if (i > 9 && b.path.length > 1) {
+      const v = b.path[b.path.length - 2]
+      yaw = Math.atan2(v[0] - x, v[1] - z)
+      if (b.kind === 'mill') yaw = 0.194 + side * Math.PI
     }
-    const group=this.structure(m,b.at,this.landscape.y(x,z)+.035,b.bearing??yaw,{type:'building',side,index:i})
-    if(b.kind==='castle')group.scale.y=.902
+    const group = this.structure(m, b.at, this.landscape.y(x, z) + 0.035, b.bearing ?? yaw, {
+      type: 'building',
+      side,
+      index: i,
+    })
+    if (b.kind === 'castle') group.scale.y = 0.902
     return group
   }
-  private wall(w:Wall,side:number){
-    const p=between(w.a,w.b,.5),yaw=Math.atan2(w.a[1]-w.b[1],w.b[0]-w.a[0])
-    return this.structure(fort(w,side),p,this.landscape.y(...p),yaw,{type:'wall',side,id:w.id})
+  private wall(w: Wall, side: number) {
+    const p = between(w.a, w.b, 0.5),
+      yaw = Math.atan2(w.a[1] - w.b[1], w.b[0] - w.a[0])
+    return this.structure(fort(w, side), p, this.landscape.y(...p), yaw, { type: 'wall', side, id: w.id })
   }
-  refresh(state:State){
-    const landKey=this.quality+state.towns.map(t=>JSON.stringify([t.paving,
-      t.buildings.map(b=>b&&[b.kind,b.at,b.path,b.bearing]),t.walls.map(w=>[w.a,w.b])])).join('#')
-    const watches=new Set(state.squads.filter(u=>u.entrance&&u.station!==0).map(u=>u.side+'-'+u.station))
-    const key=landKey+[...watches].join('/')+'#'+state.towns.map(t=>t.buildings.map(b=>b&&+built(b)).join('/')+'-'+t.keep+t.infirmary+t.walls.map(w=>[w.id,w.kind,w.open,w.iron].join(':')).join('|')).join('#')
-    if(key===this.geometryKey)return
+  refresh(state: State) {
+    const landKey =
+      this.quality +
+      state.towns
+        .map(t =>
+          JSON.stringify([
+            t.paving,
+            t.buildings.map(b => b && [b.kind, b.at, b.path, b.bearing]),
+            t.walls.map(w => [w.a, w.b]),
+          ])
+        )
+        .join('#')
+    const watches = new Set(
+      state.squads.filter(u => u.entrance && u.station !== 0).map(u => u.side + '-' + u.station)
+    )
+    const key =
+      landKey +
+      [...watches].join('/') +
+      '#' +
+      state.towns
+        .map(
+          t =>
+            t.buildings.map(b => b && +built(b)).join('/') +
+            '-' +
+            t.keep +
+            t.infirmary +
+            t.walls.map(w => [w.id, w.kind, w.open, w.iron].join(':')).join('|')
+        )
+        .join('#')
+    if (key === this.geometryKey) return
     this.pass.invalidate()
-    this.geometryKey=key
+    this.geometryKey = key
     // Gates, upgrades and newly completed buildings change only their own
     // model. Keep the surrounding forest, shadows on the ground and paths.
-    if(landKey!==this.landKey){
-      this.landKey=landKey
-      if(this.flora)release(this.flora)
+    if (landKey !== this.landKey) {
+      this.landKey = landKey
+      if (this.flora) release(this.flora)
       this.landscape.paint(state)
-      this.flora=vegetation(this.landscape,state,this.material,this.paints,this.quality==='low',this.pass.software)
+      this.flora = vegetation(
+        this.landscape,
+        state,
+        this.material,
+        this.paints,
+        this.quality === 'low',
+        this.pass.software
+      )
       this.landscape.finish()
       this.scene.add(this.flora)
     }
-    this.pickables.length=this.flags.length=this.chimneys.length=this.lights.length=this.windmills.length=0
-    const used=new Set<string>()
-    const add=(id:string,make:()=>Structure)=>{
+    this.pickables.length = this.flags.length = this.chimneys.length = this.lights.length = this.windmills.length = 0
+    const used = new Set<string>()
+    const add = (id: string, make: () => Structure) => {
       used.add(id)
-      let group=this.models.get(id)
-      if(!group){
-        group=make()
-        this.models.set(id,group)
+      let group = this.models.get(id)
+      if (!group) {
+        group = make()
+        this.models.set(id, group)
       }
       this.pickables.push(...group.faces)
       this.windmills.push(...group.sails)
@@ -212,184 +323,230 @@ export class World {
       this.chimneys.push(...group.smoke)
       this.lights.push(...group.lamps)
     }
-    state.towns.forEach((t,s)=>{
-      t.buildings.forEach((b,i)=>{
-        if(!b)return
-        const upgrade=b.kind==='castle'?[t.keep,t.infirmary]:null
-        const manned=watches.has(s+'-'+i)
-        const id=['b',s,i,manned,b.kind,b.at,built(b),b.bearing??b.path.at(-2),upgrade].join(':')
-        add(id,()=>this.building(b,i,s,state,manned))
+    state.towns.forEach((t, s) => {
+      t.buildings.forEach((b, i) => {
+        if (!b) return
+        const upgrade = b.kind === 'castle' ? [t.keep, t.infirmary] : null
+        const manned = watches.has(s + '-' + i)
+        const id = ['b', s, i, manned, b.kind, b.at, built(b), b.bearing ?? b.path.at(-2), upgrade].join(':')
+        add(id, () => this.building(b, i, s, state, manned))
       })
-      t.walls.forEach(w=>add(['w',s,w.id,w.kind,w.a,w.b,w.open,w.iron].join(':'),()=>this.wall(w,s)))
+      t.walls.forEach(w => add(['w', s, w.id, w.kind, w.a, w.b, w.open, w.iron].join(':'), () => this.wall(w, s)))
     })
-    if(this.landscape.river)add('bridge',()=>this.structure(bridge(),[16,2.5],0,0))
-    if(state.banners)this.posts.forEach(([x,z],i)=>{
-      const crossing=this.landscape.river&&i===1
-      const p:Point=[x,z+(crossing?-1.03:-.93)]
-      add('flag'+i,()=>this.structure(boundary(i,crossing),p,this.landscape.walk(...p),0))
-    })
-    for(const [id,model] of this.models)if(!used.has(id)){
-      release(model)
-      this.models.delete(id)
-    }
+    if (this.landscape.river) add('bridge', () => this.structure(bridge(), [16, 2.5], 0, 0))
+    if (state.banners)
+      this.posts.forEach(([x, z], i) => {
+        const crossing = this.landscape.river && i === 1
+        const p: Point = [x, z + (crossing ? -1.03 : -0.93)]
+        add('flag' + i, () => this.structure(boundary(i, crossing), p, this.landscape.walk(...p), 0))
+      })
+    for (const [id, model] of this.models)
+      if (!used.has(id)) {
+        release(model)
+        this.models.delete(id)
+      }
     this.structures.updateMatrixWorld(true)
-    this.landscape.lanterns(this.lights.map(s=>s.getWorldPosition(new T.Vector3())))
-    this.lastNight=-1
-    this.shadowCenter=[999,999]
+    this.landscape.lanterns(this.lights.map(s => s.getWorldPosition(new T.Vector3())))
+    this.lastNight = -1
+    this.shadowCenter = [999, 999]
   }
-  resize(force=false){
-    const w=this.canvas.clientWidth,h=this.canvas.clientHeight
-    if(!w||!h||!force&&(w===this.width&&h===this.height))return
-    this.width=w;this.height=h
-    const max=this.quality==='high'?2:this.quality==='normal'?1.45:.86
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,max))
-    this.renderer.setSize(w,h,false)
-    this.camera.aspect=w/h
-    this.camera.fov=36+clamp(1.37-w/h,0,.8)*14
+  resize(force = false) {
+    const w = this.canvas.clientWidth,
+      h = this.canvas.clientHeight
+    if (!w || !h || (!force && w === this.width && h === this.height)) return
+    this.width = w
+    this.height = h
+    const max = this.quality === 'high' ? 2 : this.quality === 'normal' ? 1.45 : 0.86
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, max))
+    this.renderer.setSize(w, h, false)
+    this.camera.aspect = w / h
+    this.camera.fov = 36 + clamp(1.37 - w / h, 0, 0.8) * 14
     this.camera.updateProjectionMatrix()
-    this.pitchBias=clamp(1.13-w/h)*.111
-    const size=this.quality==='low'?1024:this.quality==='high'?4096:this.pass.software?1536:2048
-    if(this.sun.shadow.mapSize.x!==size){
-      this.sun.shadow.mapSize.set(size,size)
-      this.sun.shadow.map?.dispose();this.sun.shadow.map=null
+    this.pitchBias = clamp(1.13 - w / h) * 0.111
+    const size = this.quality === 'low' ? 1024 : this.quality === 'high' ? 4096 : this.pass.software ? 1536 : 2048
+    if (this.sun.shadow.mapSize.x !== size) {
+      this.sun.shadow.mapSize.set(size, size)
+      this.sun.shadow.map?.dispose()
+      this.sun.shadow.map = null
     }
-    this.renderer.shadowMap.needsUpdate=true
+    this.renderer.shadowMap.needsUpdate = true
   }
-  setQuality(q:Quality,state:State){this.quality=q;this.refresh(state);this.resize(true)}
-  setNight(night:number){
-    this.day=clamp(night)
-    if(this.lastNight===this.day)return
+  setQuality(q: Quality, state: State) {
+    this.quality = q
+    this.refresh(state)
+    this.resize(true)
+  }
+  setNight(night: number) {
+    this.day = clamp(night)
+    if (this.lastNight === this.day) return
     this.pass.invalidate()
-    const n=this.day;this.lastNight=n
-    const sunset=Math.sin(Math.PI*n)
-    this.sun.color.setHex(0xffebca).lerp(new T.Color(0x9ac4ff),n).lerp(new T.Color(0xffad6a),sunset*.77)
-    this.sky.color.setHex(0xe1ecff).lerp(new T.Color(0x7493ca),n)
-    this.sky.groundColor.setHex(0x99928a).lerp(new T.Color(0x464863),n)
-    this.sky.intensity=mix(1.82,.88,n)
-    this.sun.intensity=mix(2.95,1.18,n)+sunset*.43
-    this.mist.color.setHex(0xc3dce3).lerp(new T.Color(0x1e3259),n).lerp(new T.Color(0xefa682),sunset*.54)
+    const n = this.day
+    this.lastNight = n
+    const sunset = Math.sin(Math.PI * n)
+    this.sun.color
+      .setHex(0xffebca)
+      .lerp(new T.Color(0x9ac4ff), n)
+      .lerp(new T.Color(0xffad6a), sunset * 0.77)
+    this.sky.color.setHex(0xe1ecff).lerp(new T.Color(0x7493ca), n)
+    this.sky.groundColor.setHex(0x99928a).lerp(new T.Color(0x464863), n)
+    this.sky.intensity = mix(1.82, 0.88, n)
+    this.sun.intensity = mix(2.95, 1.18, n) + sunset * 0.43
+    this.mist.color
+      .setHex(0xc3dce3)
+      .lerp(new T.Color(0x1e3259), n)
+      .lerp(new T.Color(0xefa682), sunset * 0.54)
     ;(this.scene.background as T.Color).copy(this.mist.color)
-    this.terrainWater.material.uniforms.uLight.value=mix(1,.32,n)
-    this.lamplight.value=clamp((n-.09)*1.38)
-    this.landscape.terrain.material.emissiveIntensity=this.lamplight.value*.32
-    for(const s of this.lights){s.visible=n>.12;s.material.opacity=this.lamplight.value*.32}
+    this.terrainWater.material.uniforms.uLight.value = mix(1, 0.32, n)
+    this.lamplight.value = clamp((n - 0.09) * 1.38)
+    this.landscape.terrain.material.emissiveIntensity = this.lamplight.value * 0.32
+    for (const s of this.lights) {
+      s.visible = n > 0.12
+      s.material.opacity = this.lamplight.value * 0.32
+    }
   }
-  updateCamera(dt:number,snap=false){
-    const dest=this.goal,v=this.view
-    dest.x=clamp(dest.x,-34,66);dest.z=clamp(dest.z,-37,42)
-    dest.distance=clamp(dest.distance,8.5,91);dest.tilt=clamp(dest.tilt,.35,1.34)
-    for(const k of ['x','z','yaw','tilt','distance'] as const) {
-      const d=dest[k]-v[k]
-      v[k]=snap||Math.abs(d)<.0008?dest[k]:mix(v[k],dest[k],1-Math.exp(-dt*12.7))
+  updateCamera(dt: number, snap = false) {
+    const dest = this.goal,
+      v = this.view
+    dest.x = clamp(dest.x, -34, 66)
+    dest.z = clamp(dest.z, -37, 42)
+    dest.distance = clamp(dest.distance, 8.5, 91)
+    dest.tilt = clamp(dest.tilt, 0.35, 1.34)
+    for (const k of ['x', 'z', 'yaw', 'tilt', 'distance'] as const) {
+      const d = dest[k] - v[k]
+      v[k] = snap || Math.abs(d) < 0.0008 ? dest[k] : mix(v[k], dest[k], 1 - Math.exp(-dt * 12.7))
     }
     this.resize()
-    const {x,z,yaw,distance}=v,tilt=v.tilt+this.pitchBias
-    const y=mix(this.landscape.walk(x,z),1.5,clamp((distance-12)/32))+.54
-    ahead.set(x,y,z)
-    const r=distance*Math.cos(tilt)
-    this.camera.position.set(x+Math.sin(yaw)*r,y+Math.sin(tilt)*distance,z+Math.cos(yaw)*r)
+    const { x, z, yaw, distance } = v,
+      tilt = v.tilt + this.pitchBias
+    const y = mix(this.landscape.walk(x, z), 1.5, clamp((distance - 12) / 32)) + 0.54
+    ahead.set(x, y, z)
+    const r = distance * Math.cos(tilt)
+    this.camera.position.set(x + Math.sin(yaw) * r, y + Math.sin(tilt) * distance, z + Math.cos(yaw) * r)
     this.camera.lookAt(ahead)
     this.camera.updateMatrixWorld()
-    this.mist.near=distance*.908
-    this.mist.far=distance+Math.min(68,31+distance*.276)
-    if(dist(this.shadowCenter,[x,z])>7){
-      this.shadowCenter=[x,z]
-      const extent=clamp(distance*.89,31,61)
-      const shadow=this.sun.shadow.camera
-      shadow.left=shadow.bottom=-extent
-      shadow.right=shadow.top=extent
+    this.mist.near = distance * 0.908
+    this.mist.far = distance + Math.min(68, 31 + distance * 0.276)
+    if (dist(this.shadowCenter, [x, z]) > 7) {
+      this.shadowCenter = [x, z]
+      const extent = clamp(distance * 0.89, 31, 61)
+      const shadow = this.sun.shadow.camera
+      shadow.left = shadow.bottom = -extent
+      shadow.right = shadow.top = extent
       shadow.updateProjectionMatrix()
-      this.sun.position.set(x-41,52,z+32);this.sun.target.position.set(x,0,z)
-      this.renderer.shadowMap.needsUpdate=true
+      this.sun.position.set(x - 41, 52, z + 32)
+      this.sun.target.position.set(x, 0, z)
+      this.renderer.shadowMap.needsUpdate = true
     }
   }
-  lookAt(p:Point,zoom?:number){
-    this.goal.x=p[0];this.goal.z=p[1]
-    if(zoom!==undefined)this.goal.distance=zoom
+  lookAt(p: Point, zoom?: number) {
+    this.goal.x = p[0]
+    this.goal.z = p[1]
+    if (zoom !== undefined) this.goal.distance = zoom
   }
-  reset(){this.goal=opening(this.side)}
-  pan(x:number,y:number) {
-    const yaw=this.goal.yaw
-    this.goal.x+=x*Math.cos(yaw)+y*Math.sin(yaw)
-    this.goal.z+=y*Math.cos(yaw)-x*Math.sin(yaw)
+  reset() {
+    this.goal = opening(this.side)
   }
-  private pointRay(x:number,y:number) {
-    ndc.set(x/this.width*2-1,1-y/this.height*2)
-    ray.setFromCamera(ndc,this.camera)
+  pan(x: number, y: number) {
+    const yaw = this.goal.yaw
+    this.goal.x += x * Math.cos(yaw) + y * Math.sin(yaw)
+    this.goal.z += y * Math.cos(yaw) - x * Math.sin(yaw)
+  }
+  private pointRay(x: number, y: number) {
+    ndc.set((x / this.width) * 2 - 1, 1 - (y / this.height) * 2)
+    ray.setFromCamera(ndc, this.camera)
     return ray
   }
-  pick(x:number,y:number):Hit|undefined{
-    return this.pointRay(x,y).intersectObjects(this.pickables,false)[0]?.object.userData.hit
+  pick(x: number, y: number): Hit | undefined {
+    return this.pointRay(x, y).intersectObjects(this.pickables, false)[0]?.object.userData.hit
   }
-  groundAt(x:number,y:number):Point|undefined{
-    const r=this.pointRay(x,y).ray
-    if(r.direction.y>=-.025)return
-    let d=-r.origin.y/r.direction.y
-    for(let i=0;i<6;i++){
-      r.at(d,clip)
-      const h=this.landscape.walk(clip.x,clip.z)
-      d=(h-r.origin.y)/r.direction.y
+  groundAt(x: number, y: number): Point | undefined {
+    const r = this.pointRay(x, y).ray
+    if (r.direction.y >= -0.025) return
+    let d = -r.origin.y / r.direction.y
+    for (let i = 0; i < 6; i++) {
+      r.at(d, clip)
+      const h = this.landscape.walk(clip.x, clip.z)
+      d = (h - r.origin.y) / r.direction.y
     }
-    r.at(d,clip)
-    return [clip.x,clip.z]
+    r.at(d, clip)
+    return [clip.x, clip.z]
   }
-  screen(at:Point,dy=0,level?:number):Point {
-    clip.set(at[0],(level??Math.max(.055,this.landscape.walk(...at)))+dy,at[1]).project(this.camera)
-    return [(clip.x+1)*this.width*.5,(1-clip.y)*this.height*.5]
+  screen(at: Point, dy = 0, level?: number): Point {
+    clip.set(at[0], (level ?? Math.max(0.055, this.landscape.walk(...at))) + dy, at[1]).project(this.camera)
+    return [(clip.x + 1) * this.width * 0.5, (1 - clip.y) * this.height * 0.5]
   }
-  actors(state:State,tick:number,dt:number,colours=true){
-    this.people.colours.visible=colours
-    this.people.update(state,tick,dt,this.camera.position)
-    state.banners?.posts.forEach((post,i)=>{this.flagPaint[i+2].map=this.cloth[post.owner??2]})
+  actors(state: State, tick: number, dt: number, colours = true) {
+    this.people.colours.visible = colours
+    this.people.update(state, tick, dt, this.camera.position)
+    state.banners?.posts.forEach((post, i) => {
+      this.flagPaint[i + 2].map = this.cloth[post.owner ?? 2]
+    })
   }
-  render(t:number,dt:number,night=0){
-    const software=this.pass.software
-    const changes=(Object.keys(this.goal) as (keyof View)[]).some(k=>this.view[k]!==this.goal[k])
-    if(software&&changes)this.movingUntil=performance.now()+118
-    this.updateCamera(dt,software)
-    const navigating=software?changes||performance.now()<this.movingUntil:changes
-    this.flora?.coarse(software&&navigating)
+  render(t: number, dt: number, night = 0) {
+    const software = this.pass.software
+    const changes = (Object.keys(this.goal) as (keyof View)[]).some(k => this.view[k] !== this.goal[k])
+    if (software && changes) this.movingUntil = performance.now() + 118
+    this.updateCamera(dt, software)
+    const navigating = software ? changes || performance.now() < this.movingUntil : changes
+    this.flora?.coarse(software && navigating)
     this.setNight(night)
-    for(let i=0;i<this.windmills.length;i++)this.windmills[i].rotation.z=.528+t*.439+i
-    this.terrainWater.material.uniforms.uTime.value=t
-    for(let j=0;j<this.flags.length;j++){
-      const {geo,size}=this.flags[j]
-      const p=geo.attributes.position
-      for(let i=0;i<p.count;i++){
-        const u=(i%13)/12,v=Math.floor(i/13)/2
-        const wave= Math.sin(-t*3.1+u*5.84+j*.7+v*.54)*.17+Math.sin(-t*6.37+u*12.6+j)*.045
-        const notch=1-.18*(1-Math.abs(2*v-1))*Math.pow(u,4)
-        p.setXYZ(i,u*1.26*size*notch,(-v*.69-u*u*.077+wave*u*.47)*size,wave*(.3+u)*size)
+    for (let i = 0; i < this.windmills.length; i++) this.windmills[i].rotation.z = 0.528 + t * 0.439 + i
+    this.terrainWater.material.uniforms.uTime.value = t
+    for (let j = 0; j < this.flags.length; j++) {
+      const { geo, size } = this.flags[j]
+      const p = geo.attributes.position
+      for (let i = 0; i < p.count; i++) {
+        const u = (i % 13) / 12,
+          v = Math.floor(i / 13) / 2
+        const wave =
+          Math.sin(-t * 3.1 + u * 5.84 + j * 0.7 + v * 0.54) * 0.17 + Math.sin(-t * 6.37 + u * 12.6 + j) * 0.045
+        const notch = 1 - 0.18 * (1 - Math.abs(2 * v - 1)) * Math.pow(u, 4)
+        p.setXYZ(
+          i,
+          u * 1.26 * size * notch,
+          (-v * 0.69 - u * u * 0.077 + wave * u * 0.47) * size,
+          wave * (0.3 + u) * size
+        )
       }
-      p.needsUpdate=true
+      p.needsUpdate = true
       geo.computeVertexNormals()
     }
-    this.chimneys.forEach((s,i)=>{
-      const [x,y,z,j]=s.userData.base as number[]
-      const v=(t*.219+j/6+(i-j)*.1687)%1
-      s.position.set(x+v*v*1.39+Math.sin(t*1.8+i)*v*.134,y+v*2.33,z+.2*Math.sin(i+v*tau))
-      s.scale.setScalar(.371+v*1.02)
-      s.material.opacity=.53*(1-v)
+    this.chimneys.forEach((s, i) => {
+      const [x, y, z, j] = s.userData.base as number[]
+      const v = (t * 0.219 + j / 6 + (i - j) * 0.1687) % 1
+      s.position.set(
+        x + v * v * 1.39 + Math.sin(t * 1.8 + i) * v * 0.134,
+        y + v * 2.33,
+        z + 0.2 * Math.sin(i + v * tau)
+      )
+      s.scale.setScalar(0.371 + v * 1.02)
+      s.material.opacity = 0.53 * (1 - v)
     })
-    this.pass.render(this.scene,this.camera,this.view.distance,this.quality,navigating)
+    this.pass.render(this.scene, this.camera, this.view.distance, this.quality, navigating)
   }
-  dispose(){
-    this.blueprint.dispose();this.paints.dispose()
+  dispose() {
+    this.blueprint.dispose()
+    this.paints.dispose()
     release(this.scene)
-    this.material.map?.dispose();this.material.dispose()
+    this.material.map?.dispose()
+    this.material.dispose()
     this.horizon.material.dispose()
     this.landscape.shore.dispose()
     this.landscape.terrain.material.emissiveMap?.dispose()
     this.landscape.terrain.material.map?.dispose()
-    this.terrainWater.material.dispose();this.landscape.terrain.material.dispose()
-    this.people.dispose();this.pass.dispose();this.sun.shadow.dispose();this.puffs.dispose()
-    for(const m of this.flagPaint)m.dispose()
-    for(const m of this.cloth)m.dispose()
+    this.terrainWater.material.dispose()
+    this.landscape.terrain.material.dispose()
+    this.people.dispose()
+    this.pass.dispose()
+    this.sun.shadow.dispose()
+    this.puffs.dispose()
+    for (const m of this.flagPaint) m.dispose()
+    for (const m of this.cloth) m.dispose()
     // A replacement world reuses the same WebGL context. A previous 2D
     // sprite upload may leave these flags set, which is invalid for 3D maps.
-    const gl=this.renderer.getContext()
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false)
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
+    const gl = this.renderer.getContext()
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
     this.renderer.resetState()
     this.renderer.dispose()
   }

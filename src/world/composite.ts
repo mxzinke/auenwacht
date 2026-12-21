@@ -1,7 +1,7 @@
 import * as T from 'three'
-import type {Quality} from './world'
+import type { Quality } from './world'
 
-const vertexShader=`
+const vertexShader = `
 varying vec2 vUV;
 void main(){
   vUV=uv;
@@ -10,7 +10,7 @@ void main(){
 
 // The landscape, architecture and trees keep their *depth* when the camera
 // stops. Moving people still pass behind towers and in front of trees.
-const finish=`
+const finish = `
 uniform sampler2D plate;
 uniform sampler2D zMap;
 uniform vec2 px;
@@ -54,7 +54,7 @@ void main() {
   c*=1.061-.39*dot(uv-.5,uv-.5);
   gl_FragColor=sRGBTransferOETF(vec4(max(c,vec3(0.)),1.));
 }`
-const blit=`
+const blit = `
 varying vec2 vUV;
 uniform sampler2D plate;
 uniform sampler2D zMap;
@@ -64,81 +64,105 @@ void main(){
 }`
 
 export class Composite {
-  private base:T.WebGLRenderTarget
-  private colour:T.WebGLRenderTarget
-  private quad:T.Mesh<T.PlaneGeometry,T.ShaderMaterial>
-  private readonly lens=new T.Camera()
-  private post:T.ShaderMaterial
-  private copy:T.ShaderMaterial
-  private readonly scene=new T.Scene()
-  private key=''
-  private readonly resolution=new T.Vector2()
-  readonly software:boolean
-  constructor(private r:T.WebGLRenderer){
-    const gl=r.getContext()
-    let device=gl.getParameter(gl.RENDERER) as string
-    if(/^(WebKit WebGL|WebGL)$/i.test(device)){
-      const extension=gl.getExtension('WEBGL_debug_renderer_info')
-      if(extension)device=gl.getParameter(extension.UNMASKED_RENDERER_WEBGL)
+  private base: T.WebGLRenderTarget
+  private colour: T.WebGLRenderTarget
+  private quad: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>
+  private readonly lens = new T.Camera()
+  private post: T.ShaderMaterial
+  private copy: T.ShaderMaterial
+  private readonly scene = new T.Scene()
+  private key = ''
+  private readonly resolution = new T.Vector2()
+  readonly software: boolean
+  constructor(private r: T.WebGLRenderer) {
+    const gl = r.getContext()
+    let device = gl.getParameter(gl.RENDERER) as string
+    if (/^(WebKit WebGL|WebGL)$/i.test(device)) {
+      const extension = gl.getExtension('WEBGL_debug_renderer_info')
+      if (extension) device = gl.getParameter(extension.UNMASKED_RENDERER_WEBGL)
     }
-    this.software=/swiftshader|llvmpipe|softpipe|software/i.test(device)
-    this.base=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
-    this.base.texture.colorSpace=T.SRGBColorSpace
-    this.colour=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
-    this.post=new T.ShaderMaterial({
-      vertexShader,fragmentShader:finish,depthTest:false,depthWrite:false,
-      uniforms:{plate:{value:this.base.texture},zMap:{value:this.base.depthTexture},px:{value:new T.Vector2()},
-        range:{value:new T.Vector2()},lens:{value:40},detail:{value:1}}
+    this.software = /swiftshader|llvmpipe|softpipe|software/i.test(device)
+    this.base = new T.WebGLRenderTarget(1, 1, { depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType) })
+    this.base.texture.colorSpace = T.SRGBColorSpace
+    this.colour = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
+    this.post = new T.ShaderMaterial({
+      vertexShader,
+      fragmentShader: finish,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        plate: { value: this.base.texture },
+        zMap: { value: this.base.depthTexture },
+        px: { value: new T.Vector2() },
+        range: { value: new T.Vector2() },
+        lens: { value: 40 },
+        detail: { value: 1 },
+      },
     })
-    this.copy=new T.ShaderMaterial({
-      vertexShader,fragmentShader:blit,depthWrite:true,depthTest:true,depthFunc:T.AlwaysDepth,
-      uniforms:{plate:{value:this.colour.texture},zMap:{value:this.base.depthTexture}}
+    this.copy = new T.ShaderMaterial({
+      vertexShader,
+      fragmentShader: blit,
+      depthWrite: true,
+      depthTest: true,
+      depthFunc: T.AlwaysDepth,
+      uniforms: { plate: { value: this.colour.texture }, zMap: { value: this.base.depthTexture } },
     })
-    this.quad=new T.Mesh(new T.PlaneGeometry(2,2),this.post)
-    this.quad.frustumCulled=false
+    this.quad = new T.Mesh(new T.PlaneGeometry(2, 2), this.post)
+    this.quad.frustumCulled = false
     this.scene.add(this.quad)
-    r.autoClear=false
+    r.autoClear = false
   }
-  invalidate(){this.key=''}
-  render(scene:T.Scene,camera:T.PerspectiveCamera,zoom:number,quality:Quality,moving:boolean){
-    const r=this.r
+  invalidate() {
+    this.key = ''
+  }
+  render(scene: T.Scene, camera: T.PerspectiveCamera, zoom: number, quality: Quality, moving: boolean) {
+    const r = this.r
     r.getDrawingBufferSize(this.resolution)
-    const factor=moving&&this.software?.49:1
-    const width=Math.round(this.resolution.x*factor),height=Math.round(this.resolution.y*factor)
-    const key=camera.matrixWorld.elements.join(',')+','+width+','+height+','+quality+','+camera.fov
-    if(this.key!==key){
-      this.key=key
-      const samples=quality==='low'||this.software&&quality!=='high'?0:Math.min(r.capabilities.maxSamples,4)
-      if(this.base.samples!==samples) {this.base.dispose();this.base.samples=samples}
-      this.base.setSize(width,height)
-      this.colour.setSize(width,height)
-      const u=this.post.uniforms
-      u.px.value.set(1/width,1/height)
-      u.range.value.set(camera.near,camera.far)
-      u.lens.value=zoom
-      u.detail.value=quality==='low'||this.software&&moving?0:1
+    const factor = moving && this.software ? 0.49 : 1
+    const width = Math.round(this.resolution.x * factor),
+      height = Math.round(this.resolution.y * factor)
+    const key = camera.matrixWorld.elements.join(',') + ',' + width + ',' + height + ',' + quality + ',' + camera.fov
+    if (this.key !== key) {
+      this.key = key
+      const samples =
+        quality === 'low' || (this.software && quality !== 'high') ? 0 : Math.min(r.capabilities.maxSamples, 4)
+      if (this.base.samples !== samples) {
+        this.base.dispose()
+        this.base.samples = samples
+      }
+      this.base.setSize(width, height)
+      this.colour.setSize(width, height)
+      const u = this.post.uniforms
+      u.px.value.set(1 / width, 1 / height)
+      u.range.value.set(camera.near, camera.far)
+      u.lens.value = zoom
+      u.detail.value = quality === 'low' || (this.software && moving) ? 0 : 1
       camera.layers.set(0)
       r.setRenderTarget(this.base)
       r.clear()
-      r.render(scene,camera)
-      this.quad.material=this.post
+      r.render(scene, camera)
+      this.quad.material = this.post
       r.setRenderTarget(this.colour)
-      r.render(this.scene,this.lens)
+      r.render(this.scene, this.lens)
       r.setRenderTarget(null)
     }
-    const sky=scene.background
-    scene.background=null
-    this.quad.material=this.copy
+    const sky = scene.background
+    scene.background = null
+    this.quad.material = this.copy
     r.clear()
-    r.render(this.scene,this.lens)
+    r.render(this.scene, this.lens)
     camera.layers.set(2)
-    r.render(scene,camera)
+    r.render(scene, camera)
     camera.layers.set(1)
-    r.render(scene,camera)
-    scene.background=sky
+    r.render(scene, camera)
+    scene.background = sky
     camera.layers.enableAll()
   }
-  dispose(){
-    this.quad.geometry.dispose();this.post.dispose();this.copy.dispose();this.base.dispose();this.colour.dispose()
+  dispose() {
+    this.quad.geometry.dispose()
+    this.post.dispose()
+    this.copy.dispose()
+    this.base.dispose()
+    this.colour.dispose()
   }
 }

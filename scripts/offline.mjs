@@ -2,20 +2,23 @@
  * Scope the namespace to the app path since several Pages apps share an origin.
  * A new worker activates once the last tab with the preceding build closes.
  */
-import {readdir,readFile,writeFile} from 'node:fs/promises'
-import {createHash} from 'node:crypto'
-const files=(await readdir('dist',{recursive:true,withFileTypes:true}))
-  .filter(e=>e.isFile()&&e.name!=='sw.js')
-  .map(e=>(e.parentPath+'/'+e.name).replaceAll('\\','/').replace(/^dist\//,'')).sort()
-const digest=createHash('sha256')
-let bytes=0
-for(const path of files) {
-  const contents=await readFile('dist/'+path)
+import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+const files = (await readdir('dist', { recursive: true, withFileTypes: true }))
+  .filter(e => e.isFile() && e.name !== 'sw.js')
+  .map(e => (e.parentPath + '/' + e.name).replaceAll('\\', '/').replace(/^dist\//, ''))
+  .sort()
+const digest = createHash('sha256')
+let bytes = 0
+for (const path of files) {
+  const contents = await readFile('dist/' + path)
   digest.update(path).update(contents)
-  bytes+=contents.byteLength
+  bytes += contents.byteLength
 }
-const version=digest.digest('hex').slice(0,20)
-await writeFile('dist/sw.js',`'use strict';
+const version = digest.digest('hex').slice(0, 20)
+await writeFile(
+  'dist/sw.js',
+  `'use strict';
 const base=self.registration.scope;
 const prefix='auenwacht:'+new URL(base).pathname+':';
 const key=prefix+'${version}';
@@ -36,5 +39,6 @@ self.addEventListener('fetch',e=>{
   if(!files.includes(path))return;
   e.respondWith(caches.open(key).then(c=>c.match(path)).then(hit=>hit||fetch(e.request)));
 });
-`)
-console.log('Offline cache',version,files.length,'files,',(bytes/1048576).toFixed(2),'MiB')
+`
+)
+console.log('Offline cache', version, files.length, 'files,', (bytes / 1048576).toFixed(2), 'MiB')

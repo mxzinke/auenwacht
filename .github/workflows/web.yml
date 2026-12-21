@@ -30,6 +30,7 @@ jobs:
           rustup component add clippy rustfmt
           cargo fmt --all -- --check
       - run: npm ci
+      - run: npm run format:check
       - run: npm run build
       - run: cargo test --locked -p auenwacht-engine -p auenwacht-lan
       - run: cargo clippy --locked -p auenwacht-engine -p auenwacht-lan --all-targets -- -D warnings
