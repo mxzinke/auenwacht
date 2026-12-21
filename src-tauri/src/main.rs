@@ -1,5 +1,6 @@
 //! The native build drives the same Rust engine as the WASM client. The
 //! private LAN listener exists only while a host explicitly has a room open.
+mod chronicle;
 mod updates;
 
 use auenwacht_engine::{
@@ -96,6 +97,7 @@ fn main() {
             room: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            chronicle::save_chronicle,
             new_game,
             game_catalog,
             game_frame,

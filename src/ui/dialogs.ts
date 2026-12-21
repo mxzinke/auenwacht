@@ -5,9 +5,9 @@ import qr from 'qrcode-generator'
 import type { App } from '../app'
 import { desktop } from '../engine'
 import { canExchange } from '../letters'
-import { time, type State, type Land } from '../state'
+import { time, type Land } from '../state'
 import { action, escape, iconBtn, rule, svg, symbol, type Sign } from './icons'
-import { AUTO, read, SAVE } from './settings'
+import { books, summary } from '../chronicle'
 
 const releases = 'https://github.com/mxzinke/auenwacht/releases/latest'
 const landNames = { march: 'Hirschmark', aue: 'Flussaue', forst: 'Königsforst' }
@@ -58,15 +58,54 @@ function mapChoice(a: App) {
     '</div>'
   )
 }
-function saved(key: string) {
-  const raw = read(key)
-  if (!raw) return ''
-  try {
-    const s: State = JSON.parse(raw)
-    return modeNames[s.mode] + ' · ' + landNames[s.land] + ' · ' + time(s.tick)
-  } catch {
-    return ''
+function library(a: App) {
+  const list = books()
+  const row = (i: number, caption: string) => {
+    const page = summary(list[i], modeNames, landNames)
+    if (!page) return ''
+    const name = caption + (caption === 'Burg' ? ' ' : ' · ') + page.name
+    return (
+      '<div class="volume">' +
+      action(
+        'load:' + i,
+        name,
+        symbol(i === 0 ? 15 : i === 1 ? 14 : 13) +
+          '<span><b>' +
+          escape(name) +
+          '</b><small>' +
+          escape(page.detail) +
+          '</small></span>' +
+          svg('right'),
+        'item',
+        false,
+        page.stamp ? 'Geschrieben am ' + page.stamp : ''
+      ) +
+      iconBtn('copy-book:' + i, 'Abschrift mitnehmen · ' + page.name, 'book', 'copy-item') +
+      '</div>'
+    )
   }
+  const previous = list
+    .slice(2)
+    .map((_, i) => row(i + 2, 'Burg'))
+    .join('')
+  const pages = row(1, 'Zuletzt') + row(0, 'Versiegelt') + (previous ? '<h3>Frühere Partien</h3>' + previous : '')
+  return (
+    title('Die Chronik', true) +
+    (pages
+      ? '<div class="scenarios library">' +
+        pages +
+        '</div><p class="fine">Wählt eine Partie zum Weiterspielen. Das Buch daneben gibt Euch eine Abschrift.</p>'
+      : writ(
+          'Das erste Blatt',
+          '<p>Hier bewahrt der Schreiber Eure Partien auf. Wollt Ihr ein Lehen von einem anderen Gerät übernehmen, bringt die Abschrift mit.</p>',
+          false
+        )) +
+    '<div class="row wide">' +
+    (a.intro ? '' : button('copy-book:-1', 'Jetzt mitnehmen', false, 'book')) +
+    button('read-book', 'Abschrift lesen', true, 'mark') +
+    '<input type="file" id="book-file" hidden></div>' +
+    '<p class="fine">Eine Abschrift hält den jetzigen Stand fest. Auf jedem Gerät schreibt Ihr danach für Euch weiter.</p>'
+  )
 }
 const offers = {
   mac: ['Für Euren Mac', 'Ausgabe für daheim laden'],
@@ -81,7 +120,7 @@ export function heraldBanner(a: App) {
   if (a.net || a.room || a.panel || a.tool || a.modal || a.state.raid) return ''
   const note = e.ready
     ? !e.later && ['Neue Ausgabe', 'Botschaft des Herolds']
-    : !e.hidden && e.suggest && offers[e.suggest]
+    : !e.hidden && (a.intro || a.state.tick < 260) && e.suggest && offers[e.suggest]
   if (!note) return ''
   const [name, text] = note
   return (
@@ -114,7 +153,7 @@ function installation(a: App) {
       ' Teilen</b>.</li>' +
       '<li>Wählt nötigenfalls <b>Mehr anzeigen</b>, dann <b>Zum Home-Bildschirm</b>.</li>' +
       '<li>Lasst <b>Als Web-App öffnen</b> eingeschaltet, sofern Ihr die Wahl habt, und tippt auf <b>Hinzufügen</b>.</li></ol>' +
-      '<p class="hint">Öffnet das Wappen einmal mit Zugang zum Netz. Beginnt dort Euren Feldzug, denn jede Ausgabe führt ihre eigene Chronik.</p>'
+      '<p class="hint">Öffnet das Wappen einmal mit Zugang zum Netz. Beginnt dort Euren Feldzug oder nehmt eine Abschrift aus der Chronik mit.</p>'
   } else if (e.place === 'tablet') {
     body =
       writ(
@@ -149,7 +188,7 @@ function installation(a: App) {
       '</div>' +
       '<p class="hint"><b>Mac ab macOS 13</b> · Für Intel und Apple Silicon. Die Ausgabe trägt kein Siegel von Apple. Euer Mac kann ihr deshalb den Zutritt verwehren.</p>' +
       '<p class="hint"><b>Linux</b> · Für Debian und verwandte Ausgaben auf Rechnern von Intel und AMD.</p>' +
-      '<p>Jede Ausgabe führt ihre eigene Chronik. Der Herold holt spätere Ausgaben selbst und wartet vor dem Einzug auf Euer Wort.</p>'
+      '<p>Übertragt Eure Partie mit einer Abschrift aus der Chronik. Der Herold holt spätere Ausgaben selbst und wartet vor dem Einzug auf Euer Wort.</p>'
   }
   return (
     title('Das Wappen von Auenwacht') +
@@ -271,7 +310,7 @@ function menu(a: App) {
     (!a.net
       ? '<h3>Die Chronik</h3><div class="row">' +
         (a.intro ? '' : button('save', 'Versiegeln', false, 'book')) +
-        button('dialog:restore', 'Aufschlagen', false, 'reset', !saved(AUTO) && !saved(SAVE)) +
+        button('dialog:restore', 'Aufschlagen', false, 'reset') +
         '</div>'
       : '') +
     '<h3>Unter freiem Himmel</h3><div class="row">' +
@@ -367,7 +406,7 @@ function fresh(a: App) {
       ''
     ) +
     '</div>' +
-    '<p class="fine">Nur die versiegelte Chronik bleibt Euch erhalten.</p>'
+    '<p class="fine">Der Schreiber bewahrt die drei letzten Partien und Eure versiegelte Chronik auf.</p>'
   )
 }
 
@@ -738,33 +777,7 @@ export function dialog(a: App) {
         '<button type="submit" class="choice primary">Namen besiegeln</button></div></form>'
       )
     case 'restore':
-      return (
-        title('Die Chronik', true) +
-        [SAVE, AUTO]
-          .map((k, i) => {
-            const name = i ? 'Letzte Niederschrift' : 'Versiegelte Chronik',
-              info = saved(k)
-            return (
-              '<div class="scenarios">' +
-              action(
-                'load:' + i,
-                name,
-                symbol(i ? 14 : 15) +
-                  '<span><b>' +
-                  name +
-                  '</b><small>' +
-                  escape(info || 'Noch unbeschrieben') +
-                  '</small></span>' +
-                  svg('right'),
-                'item',
-                !info,
-                ''
-              ) +
-              '</div>'
-            )
-          })
-          .join('')
-      )
+      return library(a)
     case 'answer':
     case 'exchange':
       return letters(a)

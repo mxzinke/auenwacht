@@ -1,9 +1,10 @@
+import { annotations, books, carry, newVolume, shelve } from './chronicle'
 import { Soundscape } from './audio'
 import { LocalGame, LanGame, inRoom, estimate, type Estimate, type Frame, type Match } from './engine'
 import { DirectGame, Letter } from './letters'
 import { Edition } from './edition'
 import { Input } from './input'
-import { World, type Hit } from './world/world'
+import { World, type Hit, type View } from './world/world'
 import { appearance, dials, type Dial, type Quality, type Level } from './world/quality'
 import {
   built,
@@ -65,7 +66,9 @@ export class App {
   room = false
   intro = false
   hasChronicle = false
-  hasSealed = Boolean(read(SAVE))
+  private volume = newVolume()
+  private returnView?: View
+  private saveWarning = false
   busy = true
   settings = preferences()
   readonly edition = new Edition()
@@ -165,8 +168,7 @@ export class App {
       } else await this.solo(this.room ? 'campaign' : 'realm')
       if (this.room) this.modal = 'join'
       else if (this.state.winner === null) {
-        this.intro = true
-        this.world.arrive(true)
+        this.arrival(this.hasChronicle)
       }
     }
     this.applySound()
@@ -190,6 +192,11 @@ export class App {
     window.setInterval(this.pump, 36)
     if (import.meta.env.DEV) Object.assign(window, { game: this })
   }
+  private arrival(resume: boolean) {
+    this.intro = true
+    this.hasChronicle = resume
+    this.world.arrive(true)
+  }
   private async solo(mode: Mode, save?: string) {
     const game = await LocalGame.create(mode, this.settings.startLand, save)
     const s = await game.frame()
@@ -198,7 +205,13 @@ export class App {
     if (save) {
       // Control groups belong to the local player. The simulation neither
       // needs nor publishes them to the opposing side in a duel.
-      const saved = JSON.parse(save).groups
+      const { id, view, groups: saved } = annotations(save)
+      this.volume = id ?? this.volume
+      this.returnView = view
+      if (view) {
+        this.world.goal = { ...view }
+        this.world.updateCamera(0, true)
+      }
       if (Array.isArray(saved))
         this.groups = companies.map((_, i) =>
           this.units.filter(u => Array.isArray(saved[i]) && saved[i].includes(u.id)).map(u => u.id)
@@ -220,6 +233,8 @@ export class App {
   private replace(local: LocalGame, c: Catalog, s: State, side: number, net?: Match) {
     this.intro = false
     this.generation++
+    this.volume = newVolume()
+    this.returnView = undefined
     this.placeIndex = this.family = 0
     this.leaf = 'guide'
     this.party = []
@@ -357,11 +372,56 @@ export class App {
     })
   }
   private pack() {
-    return JSON.stringify({ ...this.state, groups: this.groups })
+    return JSON.stringify({
+      ...this.state,
+      groups: this.groups,
+      volume: this.volume,
+      view: this.intro ? this.returnView : this.world.goal,
+      written: Date.now(),
+    })
+  }
+  private warnScribe() {
+    if (!this.saveWarning) {
+      this.hud.notify('Wenig Platz in der Chronik. Nehmt eine Abschrift mit, bevor Ihr das Land verlasst.', true)
+      this.saveWarning = true
+    }
   }
   private autosave() {
     if (!this.intro && !this.net && !this.room && !this.busy && this.state && this.state.winner === null) {
-      write(AUTO, this.pack())
+      if (!write(AUTO, this.pack())) this.warnScribe()
+    }
+  }
+
+  private async changeChapter(mode: Mode, save?: string) {
+    if (this.net || this.room) return
+    const previous = this.intro && !this.hasChronicle ? null : this.pack()
+    await this.transition(async () => {
+      await this.solo(mode, save)
+      // Only rotate after the engine has accepted the new chronicle.
+      // Keep local state intact on a failed or cancelled import.
+      if (previous && !shelve(previous, this.volume)) this.warnScribe()
+      if (!save && mode === 'realm') this.arrival(false)
+      if (!this.intro && !write(AUTO, this.pack())) this.warnScribe()
+    })
+  }
+  async openBook(file: File) {
+    if (this.busy || this.modal !== 'restore' || this.net || this.room) return
+    try {
+      if (!file.size || file.size > 2_000_000) throw Error()
+      const raw = await file.text()
+      if (this.modal === 'restore' && !this.busy) await this.changeChapter('realm', raw)
+    } catch {
+      this.fail('Der Schreiber kann diese Abschrift nicht lesen.')
+    }
+  }
+  private async copyBook(slot: number) {
+    if (this.net || this.room) return
+    const raw = slot < 0 ? this.pack() : books()[slot]
+    if (!raw) return
+    try {
+      this.hud.notify(await carry(raw))
+    } catch {
+      this.fail('Der Schreiber konnte die Abschrift nicht anfertigen.')
     }
   }
   private fail(e: unknown) {
@@ -792,6 +852,10 @@ export class App {
     this.intro = false
     this.modal = null
     this.world.arrive(false)
+    if (this.hasChronicle && this.returnView) {
+      this.world.goal = { ...this.returnView }
+      this.world.updateCamera(0, true)
+    }
     this.lastTime = this.lastFrame = performance.now()
     this.autosave()
   }
@@ -1095,7 +1159,7 @@ export class App {
           !ok
         )
         if (ok) {
-          this.hasSealed = true
+          this.autosave()
           this.dismiss()
         }
         break
@@ -1105,20 +1169,25 @@ export class App {
           await this.enter()
           break
         }
-        await this.transition(() => this.solo(v as Mode))
-        this.autosave()
+        await this.changeChapter(v as Mode)
         break
       case 'load': {
-        const raw = read(n ? AUTO : SAVE)
-        if (raw) await this.transition(() => this.solo('campaign', raw))
+        const raw = books()[n]
+        if (raw) await this.changeChapter('realm', raw)
         break
       }
+      case 'copy-book':
+        await this.copyBook(n)
+        break
+      case 'read-book':
+        document.getElementById('book-file')?.click()
+        break
       case 'edition':
         if (v === 'later') this.edition.hide()
         if (v === 'check') await this.edition.check()
         if (v === 'install') await this.edition.install()
         if (v === 'adopt' && this.modal === 'herald' && !this.net && !this.letter) {
-          if (!write(AUTO, this.pack())) {
+          if (!this.intro && !write(AUTO, this.pack())) {
             this.fail('Der Schreiber kann Eure Chronik nicht sichern. Die alte Ausgabe bleibt offen.')
             break
           }

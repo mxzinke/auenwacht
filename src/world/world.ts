@@ -126,6 +126,7 @@ export class World {
   private pitchBias = 0
   private movingUntil = 0
   private entrance = false
+  private seatRank = 0
   detail: Detail
   view: View
   goal: View
@@ -276,6 +277,7 @@ export class World {
     return this.structure(fort(w, side), p, this.landscape.y(...p), yaw, { type: 'wall', side, id: w.id })
   }
   refresh(state: State) {
+    this.seatRank = state.towns[0].buildings[0]?.rank ?? 0
     const month = state.realm ? Math.floor((state.tick * 4) / this.landscape.march!.year) % 4 : 0
     this.landscape.season.value = month
     this.frost.value = month === 3 ? 1 : 0
@@ -528,7 +530,7 @@ export class World {
       const aspect = this.camera.aspect,
         portrait = aspect < 0.92
       const yaw = -0.46,
-        distance = portrait ? 32 : 22.3
+        distance = portrait ? [32, 37, 48][this.seatRank] : [22.3, 25.8, 33][this.seatRank]
       const off = portrait
         ? 0
         : distance * Math.tan((this.camera.fov * Math.PI) / 360) * aspect * (aspect < 1.38 ? 0.435 : 0.37)
@@ -561,8 +563,8 @@ export class World {
       tilt = v.tilt + this.pitchBias
     const y = this.entrance
       ? this.camera.aspect < 0.92
-        ? 0.65
-        : 5.25
+        ? 0.65 + this.seatRank * 0.24
+        : [5.25, 5.75, 7.36][this.seatRank]
       : mix(this.landscape.walk(x, z), 1.5, clamp((distance - 12) / 32)) + 0.54
     ahead.set(x, y, z)
     const r = distance * Math.cos(tilt)

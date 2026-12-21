@@ -239,6 +239,10 @@ export class Hud {
     })
     this.root.addEventListener('change', e => {
       const src = e.target as HTMLInputElement
+      if (src.id === 'book-file' && src.files?.[0]) {
+        void a.openBook(src.files[0])
+        src.value = ''
+      }
       if (src.id === 'letter-file' && src.files?.[0]) {
         void a.openPaper(src.files[0])
         src.value = ''

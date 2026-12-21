@@ -34,7 +34,7 @@ export function arrival(a: App) {
         : aim
           ? 'Der Burgvogt hat Euren Platz am Feuer freigehalten. Als Nächstes steht der Bau „' + aim + '“ an.'
           : 'Die Kunde von Euren Taten reicht weit. Am Hof erwarten Euch neue Bitten und alte Freunde.'
-      : 'Die Chronik liegt aufgeschlagen. Eure Leute erwarten Euch dort, wo Ihr sie verlassen habt.'
+      : 'Das Tal erwartet Euch. Oder zieht in die Hirschmark und gründet ein eigenes Lehen. Eure bisherige Partie bleibt in der Chronik.'
     : 'Der Winter ist vorüber. Vom Erbe Eures Hauses blieben ein Turm und eine treue Wache. Gebt den ersten Familien ein Heim und findet heraus, wer jenseits der Wälder zu Euch hält.'
   return `<section class="prologue" aria-label="Willkommen in Auenwacht">
     <div class="blazon">${sprig}<img src="./crest.svg" alt="">${sprig}</div>
@@ -47,10 +47,11 @@ export function arrival(a: App) {
     </div>
     ${resume ? '' : nameField(a.homeName, true)}
     ${action('enter', resume ? 'Weiterspielen' : 'Das Lehen antreten', svg(resume ? 'play' : 'home') + '<span>' + (resume ? 'Weiterspielen' : 'Das Lehen antreten') + '</span>' + svg('right'), 'oath', false, '')}
+    ${resume && !s.realm ? action('start:realm', 'In die Hirschmark', svg('mark') + 'In die Hirschmark · neues Lehen', 'new-march', false, '') : ''}
     <div class="other-games">${action('dialog:new', 'Weitere Partien', svg('book') + 'Weitere Partien', '', false, '')}${action('dialog:lan', 'Zu zweit spielen', svg('people') + 'Zu zweit spielen', '', false, '')}</div>
     <div class="arrival-foot">
       ${action('dialog:menu', 'Hofrat', svg('crown') + 'Hofrat', '', false, '')}
-      ${action('dialog:restore', 'Chronik', svg('book') + 'Chronik', '', !resume && !a.hasSealed, '')}
+      ${action('dialog:restore', 'Chronik', svg('book') + 'Chronik', '', false, '')}
       ${iconBtn('sound', a.settings.sound ? 'Klänge dämpfen' : 'Klänge wecken', a.settings.sound ? 'sound' : 'mute')}
     </div></section>`
 }

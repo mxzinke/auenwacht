@@ -156,3 +156,73 @@ test('Das Gewand der Mark · vier Stufen und einzelne Wünsche behalten', async 
     await expect(button(page, 'detail:' + k + ':' + v)).toHaveClass(/lit/)
   expect(faults).toEqual([])
 })
+
+test('Chronik · mit einer Abschrift weiterspielen und das frühere Lehen wiederfinden', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(230000)
+  const faults: string[] = []
+  page.on('pageerror', err => faults.push(err.message))
+  await page.goto('./')
+  await shown(page)
+  await page.locator('#inheritance').fill('Schwanenblick')
+  await button(page, 'enter').click()
+  await button(page, 'pause').click()
+  await button(page, 'orbit:right').click()
+  await button(page, 'zoom:in').click()
+  const state = await saved(page)
+  await button(page, 'dialog:menu').click()
+  await button(page, 'dialog:restore').click()
+  const download = page.waitForEvent('download')
+  await button(page, 'copy-book:0').click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('Auenwacht-Schwanenblick.auen')
+  await button(page, 'dismiss').click()
+  await button(page, 'dialog:menu').click()
+  await button(page, 'dialog:new').click()
+  await button(page, 'start:free').click()
+  await expect(page.locator('#quest')).toContainText('Freies Spiel')
+  await page.reload()
+  await shown(page)
+  await expect(button(page, 'start:realm')).toBeVisible()
+  await button(page, 'start:realm').click()
+  await expect(page.locator('#inheritance')).toBeVisible({ timeout: 45000 })
+  await page.locator('#inheritance').fill('Silbersee')
+  await button(page, 'enter').click()
+  await button(page, 'dialog:menu').click()
+  await button(page, 'dialog:restore').click()
+  await expect(button(page, 'load:0')).toContainText('Schwanenblick')
+  await expect(button(page, 'load:1')).toContainText('Silbersee')
+  await expect(button(page, 'load:2')).toContainText('Freies Spiel')
+  await expect(button(page, 'load:3')).toContainText('Schwanenblick')
+  await button(page, 'load:3').click()
+  await expect(page.locator('#stronghold')).toHaveText('Schwanenblick', { timeout: 45000 })
+  const restored = await saved(page)
+  expect(restored.towns[0].buildings).toEqual(state.towns[0].buildings)
+  const other = await browser.newPage({ baseURL, viewport: { width: 820, height: 1180 }, hasTouch: true })
+  try {
+    other.on('pageerror', err => faults.push(err.message))
+    await other.goto('./')
+    await shown(other)
+    await button(other, 'dialog:restore').tap()
+    await other
+      .locator('#book-file')
+      .setInputFiles({ name: 'alt.auen', mimeType: 'application/octet-stream', buffer: Buffer.from('{}') })
+    await expect(other.locator('#toast')).toContainText('verblasst')
+    expect(await other.evaluate(() => localStorage.getItem('auenwacht.auto.1'))).toBeNull()
+    await other.locator('#book-file').setInputFiles(await file.path())
+    await expect(other.locator('#arrival')).toBeHidden({ timeout: 45000 })
+    await expect(other.locator('#stronghold')).toHaveText('Schwanenblick')
+    const copy = await saved(other)
+    expect(copy.towns[0].buildings).toEqual(state.towns[0].buildings)
+    expect(copy.realm?.tracks).toEqual(state.realm?.tracks)
+    const pose = (s: State) => (s as State & { view: { yaw: number; distance: number } }).view
+    expect(pose(copy).yaw).toBeCloseTo(pose(state).yaw, 3)
+    expect(pose(copy).distance).toBeCloseTo(pose(state).distance, 3)
+  } finally {
+    await other.close()
+  }
+  expect(faults).toEqual([])
+})
