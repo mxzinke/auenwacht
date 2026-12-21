@@ -372,11 +372,23 @@ fn land(p: Point) -> (i16, u8) {
         + 0.55 * ridge
         + rough * 0.42
         + north * (2.1 + ridge * 1.7)
-        + hill(p, [-26., -19.], 16.) * 4.5
-        + hill(p, [6., -24.], 11.) * 3.4
-        + hill(p, [-24., 14.], 14.) * 1.8
-        + hill(p, [-9., 24.], 11.) * 1.85
-        + hill(p, [31., -13.], 18.) * 2.7;
+        + hill(p, [-26., -19.], 15.) * 7.7
+        + hill(p, [6., -24.], 12.) * 6.95
+        + hill(p, [-24., 14.], 14.) * 3.73
+        + hill(p, [-9., 24.], 11.) * 3.39
+        + hill(p, [31., -13.], 18.) * 5.34;
+    // A long saddle runs behind the seat, a shorter spur ends at the
+    // eastern lake. The ground falls away rapidly on the leeward side.
+    let spur = |cx: f32, cz: f32, length: f32, breadth: f32, lean: f32| {
+        let v = z - cz - lean * (x - cx) + soft * 0.84;
+        let width = if v > 0. { breadth * 0.77 } else { breadth };
+        smooth(1. - ((x - cx) / length).hypot(v / width))
+    };
+    y += (spur(-10., -31., 27., 8.8, -0.24) * 7.39
+        + spur(14., -30., 16., 9.5, 0.44) * 5.48
+        + spur(32., 19., 20., 7.5, -0.22) * 3.68
+        + spur(-35., 7., 13., 7.2, 0.46) * 4.77)
+        * (1. + 0.26 * rough + 0.08 * ridge);
     // Open passes alternate with wooded foothills. Avoid a wall of
     // impassable terrain across the breadth of the map.
     for (peak, size, r) in [
@@ -401,6 +413,10 @@ fn land(p: Point) -> (i16, u8) {
         y += hill(p, peak, r) * size * (1. + rough * 0.61 + soft * 0.084);
     }
     y += edge * (11. + 5. * ridge + rough * 6.);
+    // Sedimentary ledges soften into the low meadows. They change the
+    // height shared by archers, ground geometry and building surveys.
+    let scree = smooth((y - 3.76) / 3.);
+    y += (rough * 1.17 - 0.187 * (y * 3.88 + soft * 0.63).sin()) * scree;
     // The shores are signed distances. Ports face the open water to the south.
     let lake =
         |cx: f32, cz: f32, wx: f32, wz: f32| ((x - cx).hypot((z - cz) * wx / wz) - wx) * wz / wx;
@@ -490,7 +506,7 @@ fn land(p: Point) -> (i16, u8) {
     }
     let distance = distance(p, castle(0));
     let seat = smooth((9.5 - distance) / 4.3);
-    y = y * (1. - seat) + seat * 2.78;
+    y = y * (1. - seat) + seat * 3.11;
     if distance < 5.55 {
         zone = 0
     }

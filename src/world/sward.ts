@@ -89,13 +89,24 @@ export const cover = `
   float annual=uSeason;
   vec3 colour=diffuseColor.rgb;
   if(annual>.5&&annual<1.5)colour*=mix(vec3(1.),vec3(.94,.976,.93),leaves);
-  if(annual>1.5&&annual<2.5)colour*=mix(vec3(1.),vec3(1.335,.899,.768),leaves);
+  if(annual>1.5&&annual<2.5){
+     float brown=leaves*clamp(.65+(gravel.r-.45)*.83+.18*vRelief.y,0.,1.);
+     colour*=mix(vec3(1.),vec3(1.262,.901,.72),brown);
+  }
   if(annual>2.5){
      float frost=clamp(.19+leaves*.63+(blade.a+gravel.r-1.)*.37+.061*vMeadow.y-.52*rock,.11,.95);
      colour=mix(colour*.74,vec3(.71,.81,.87)*(.88+.43*stroke),frost);
   }
+  // Grey limestone bedding breaks through on steep, exposed faces.
+  float bluff=smoothstep(.082,.42,1.-normalize(vUp).y+.15*(gravel.a-.43));
+  float seam=vMeadow.y*1.67+ground.x*.22+ground.y*.082+.44*gravel.a+.29*blade.b;
+  float split=abs(fract(seam)-.48);
+  float layered=.69+smoothstep(.0,.082,split)*.26+.16*cos(seam*3.141592);
+  vec3 shelf=vec3(.223,.217,.207)*layered*(.76+gravel.g*.51+stroke*.67);
+  colour=mix(colour,shelf,bluff);
+  colour*=1.+vRelief.y*vec3(.26,.178,.081)-vRelief.x*vec3(.38,.275,.154);
   // Old snow survives on the highest, upward-facing ridges.
-  float snow=smoothstep(7.7,10.6,vMeadow.y+(gravel.a-.5)*2.1)*(1.-rock*.76);
+  float snow=smoothstep(9.54,13.4,vMeadow.y+(gravel.a-.5)*2.1)*(1.-rock*.76);
   diffuseColor.rgb=mix(colour,vec3(.764,.808,.85)*(.9+.52*stroke),snow);
   diffuseColor.rgb*=1.-texture2D(uFoliage,vMapUv).g*vec3(.547,.478,.359);
 `

@@ -111,10 +111,30 @@ export class Land {
     geo.translate(g.x0 + (g.w - 1) * 0.5, 0, g.z0 + (g.h - 1) * 0.5)
     const p = geo.getAttribute('position'),
       uv = geo.getAttribute('uv')
+    const relief = new Float32Array(p.count * 2)
     for (let i = 0; i < p.count; i++) {
-      p.setY(i, this.y(p.getX(i), p.getZ(i)))
+      const x = p.getX(i),
+        z = p.getZ(i),
+        h = this.y(x, z)
+      p.setY(i, h)
+      // Integrate the horizon in eight directions, including distant hills.
+      // Shared vertices interpolate it, so it only runs once per land.
+      let shade = 0,
+        rising = 0
+      for (let j = 0; j < 8; j++) {
+        const dx = Math.cos((j * tau) / 8),
+          dz = Math.sin((j * tau) / 8)
+        const a = (this.y(x + dx * 2.7, z + dz * 2.7) - h) / 2.7
+        const b = (this.y(x + dx * 6.6, z + dz * 6.6) - h) / 6.6
+        const c = (this.y(x + dx * 14.5, z + dz * 14.5) - h) / 14.5
+        shade += Math.max(0, a, b, c)
+        rising += a + b
+      }
+      relief[i * 2] = clamp(shade * 0.255, 0, 1)
+      relief[i * 2 + 1] = clamp(-rising * 0.207, -1, 1)
       uv.setY(i, 1 - uv.getY(i))
     }
+    geo.setAttribute('relief', new T.BufferAttribute(relief, 2))
     geo.computeVertexNormals()
     this.shore.minFilter = this.shore.magFilter = T.LinearFilter
     this.glow.width = 1024
@@ -133,12 +153,13 @@ export class Land {
       shader.uniforms.uSward = { value: this.fine }
       shader.uniforms.uRich = this.detail
       shader.uniforms.uSeason = this.season
-      const varying = 'varying vec3 vMeadow; varying vec3 vUp;\n'
+      const varying = 'varying vec2 vRelief; varying vec3 vMeadow; varying vec3 vUp;\n'
       shader.vertexShader =
+        'attribute vec2 relief; \n' +
         varying +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nvMeadow=position;vUp=normal;'
+          '#include <begin_vertex>\nvMeadow=position;vUp=normal;vRelief=relief;'
         )
       shader.fragmentShader =
         varying +
@@ -241,11 +262,11 @@ export class Land {
           sprig = noise(x * 3.1, z * 3.2)
         const d = (q - 0.5) * 25 + (patch - 0.42) * 32 + (local - 0.5) * 19 + (sprig - 0.5) * 19 + r.n(-7, 7)
         const autumn = clamp((patch - 0.55) * 3.1 + 0.36 * q)
-        const mountain = clamp((steep - 0.32) * 2.56 + (y - 4.9) * 0.35 + local * 0.39)
+        const mountain = smooth(clamp((steep - 0.43) * 1.51 + clamp((y - 5.3) * 0.255) * 0.58 + local * 0.318))
         const gravel = clamp(0.24 + (steep - 0.26) * 2.62 + local * 0.43 + (zone === 2 || zone === 3 ? 0.34 : 0))
         const coast = 1 - smooth(clamp((y - 0.14 + 0.24 * (q - 0.5) + 0.2 * (local - 0.5)) / 0.52))
         const forest = zone === 1 ? 0.93 : 1
-        const gold = zone === 5 ? 6 : 0
+        const gold = zone === 5 ? 15 : 0
         const rr = mix(94 + autumn * 39 + gold, 143, gravel * 0.48)
         const gg = mix(153 + autumn * 14, 140, gravel * 0.48)
         const bb = mix(74 - autumn * 6, 80, gravel * 0.48)
@@ -483,9 +504,16 @@ export class Land {
       const d = Math.max(dx, dz)
       const n = noise(x * 0.071, z * 0.055),
         k = noise(x * 0.24, z * 0.193)
-      const h = d <= -1 ? -3 : mix(this.y(x, z) - 0.63, 3 + sq(n) * 26 + k * 5, clamp(d / 11))
+      const ridge = 1 - Math.abs(2 * noise(x * 0.026, z * 0.034) - 1)
+      const crest = 7.5 + sq(ridge) * 8.5 + sq(n) * 12.6 + k * 2.9
+      const far = smooth(clamp((d - 13) / 41))
+      const h =
+        d <= -1 ? -3 : mix(this.y(x, z) - 0.63, crest + far * (19 * ridge + 6 * k + 7.13), smooth(clamp(d / 14)))
       p.setY(i, h)
-      col.setHex(h > 16 ? 0x938f86 : 0x50723f).multiplyScalar(0.64 + 0.46 * k)
+      col
+        .setHex(h > 27 ? 0xcbd6d6 : h > 16 ? 0x8e9a98 : 0x507751)
+        .lerp(new T.Color(0x93abb9), 0.47 * far)
+        .multiplyScalar(0.69 + 0.376 * k)
       col.toArray(cols, i * 3)
     }
     geo.setAttribute('color', new T.BufferAttribute(cols, 3))

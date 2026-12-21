@@ -6,6 +6,7 @@ import { Bark, Wood, Straw, Gold, Stone, Leaf, tint } from './palette'
 import { dist, mirror, radius, segment, type State, type Point } from '../state'
 import { fence, cart } from './details'
 import { Land } from './land'
+import { crag } from './crag'
 import { bareTree } from './grove'
 import { leafy, fir } from './boughs'
 import { Skin } from './materials'
@@ -356,7 +357,9 @@ export function vegetation(
   )
   const clump = make(bush(113), !software),
     stones = make(rock(38, 0x928e7e)),
-    ore = make(rock(31, 0x746663))
+    ledge = make(crag(816, 'shelf')),
+    outcrop = make(crag(22, 'stone')),
+    ore = make(crag(31, 'lode'))
   const tuft = make(grass(48), false),
     daisy = make(grass(49, true), false),
     poppy = make(grass(50, true), false)
@@ -528,20 +531,29 @@ export function vegetation(
       if (rocky || rnd.chance(0.106) || y > 5.47 || (zone === 6 && rnd.chance(0.43))) {
         const size = rocky ? rnd.n(0.49, 1.21) : zone === 6 ? rnd.n(1.13, 3.11) : rnd.n(0.16, 0.494)
         if (clear(x, z, size * 0.5) && road > size * 0.6) {
-          const large = zone === 6 || y > 6
-          ;(zone === 3 ? ore : stones).add(
+          const high = zone === 6 || y > 5.47
+          const steep = Math.hypot(
+            land.y(x + 0.55, z) - land.y(x - 0.55, z),
+            land.y(x, z + 0.55) - land.y(x, z - 0.55)
+          )
+          const strip = high && steep > 0.51
+          const vein = zone === 3 ? ore : rocky ? outcrop : strip ? ledge : stones
+          const angle = rnd.next() * tau
+          const slope = strip
+            ? Math.atan2(land.y(x - 1, z) - land.y(x + 1, z), land.y(x, z - 1) - land.y(x, z + 1)) +
+              (angle - 3.14) * 0.047
+            : angle
+          const k = strip && zone !== 6 ? 1.94 : 1
+          vein.add(
             x,
-            y - 0.092,
+            y - (strip ? 0.29 : 0.103) * size,
             z,
-            rnd.next() * tau,
-            size,
-            size * rnd.n(0.64, large ? 1.83 : 1.19),
+            slope,
+            size * k,
+            size * rnd.n(0.64, strip ? 1.56 : 1.074) * k,
             rnd.pick([0xfff5e1, 0xe6e1d5, 0xf9f3ee])
           )
-          shadow(x, z, size * 1.68)
-          if (zone === 3)
-            for (let i = 0; i < 3; i++)
-              extras.blob(x + rnd.n(-0.4, 0.42), y + size * 0.625, z + 0.47, 0.232, 0.26, 0.23, 0xa96e47, 0.58)
+          shadow(x, z, size * 1.57 * k)
         }
         if (rocky) continue
       }
@@ -602,7 +614,7 @@ export function vegetation(
   }
   for (const b of bundles)
     if (b.items.length) {
-      const fixed = b === stones || b === ore || b === corn
+      const fixed = b === stones || b === ore || b === ledge || b === outcrop || b === corn
       b.finish(fixed ? group : group.detail)
     }
   if (silhouettes) for (const b of silhouettes) b.finish(group.distant)

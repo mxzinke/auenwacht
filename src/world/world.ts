@@ -525,6 +525,13 @@ export class World {
     if (!on) this.reset()
     this.updateCamera(0, on)
   }
+  private groundFocus(x: number, z: number, distance: number) {
+    const land = this.landscape
+    const centre = Math.max(0.12, land.walk(x, z))
+    const span = distance * 0.162
+    const around = (land.y(x - span, z) + land.y(x + span, z) + land.y(x, z + span) + land.y(x, z - span)) * 0.25
+    return mix(centre, Math.max(centre - 1.6, around), 0.71 * clamp((distance - 12) / 32))
+  }
   updateCamera(dt: number, snap = false) {
     const dest = this.goal,
       v = this.view
@@ -567,15 +574,24 @@ export class World {
     const y = this.entrance
       ? this.camera.aspect < 0.92
         ? 0.65 + this.seatRank * 0.24
-        : [5.25, 5.75, 7.36][this.seatRank]
-      : mix(this.landscape.walk(x, z), 1.5, clamp((distance - 12) / 32)) + 0.54
+        : [5.54, 6.04, 7.65][this.seatRank]
+      : this.groundFocus(x, z, distance) + 0.54
     ahead.set(x, y, z)
     const r = distance * Math.cos(tilt)
     this.camera.position.set(x + Math.sin(yaw) * r, y + Math.sin(tilt) * distance, z + Math.cos(yaw) * r)
+    const eye = this.camera.position
+    if (!this.entrance && tilt < 0.81) {
+      // Keep the camera above a ridge when orbiting on the downhill side.
+      for (let i = 2; i <= 10; i++) {
+        const f = i * 0.1
+        const floor = this.landscape.y(mix(x, eye.x, f), mix(z, eye.z, f))
+        eye.y = Math.max(eye.y, y + (floor + 0.42 + 0.61 * f - y) / f)
+      }
+    }
     this.camera.lookAt(ahead)
     this.camera.updateMatrixWorld()
-    this.mist.near = distance * [0.84, 0.908, 0.975, 1.04][this.detail.distance]
-    this.mist.far = distance + [19, 31, 44, 66][this.detail.distance] + distance * 0.276
+    this.mist.near = distance * [0.891, 1.036, 1.139, 1.253][this.detail.distance]
+    this.mist.far = distance + [22, 35, 53, 79][this.detail.distance] + distance * 0.276
     if (dist(this.shadowCenter, [x, z]) > 7) {
       this.shadowCenter = [x, z]
       const extent = clamp(distance * 0.89, 31, 61)
