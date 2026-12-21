@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { type Ground, type Catalog, type Point, type State, clamp, mix, mirror, dist, radius, segment, between } from '../state'
+import { gridIndex, type Ground, type Catalog, type Point, type State, clamp, mix, mirror, dist, radius, segment, between } from '../state'
 import {Random, noise, smooth, tau} from './random'
 import {bridgeY} from './castle'
 
@@ -7,16 +7,21 @@ export interface Road {a:Point,b:Point,width:number,paved:boolean,path:boolean}
 const sizeX=2048,sizeY=1720
 const sq=(a:number)=>a*a
 export class Land {
+  readonly posts:Point[]
   readonly g:Ground
   readonly roads:Road[]=[]
   readonly terrain:T.Mesh<T.PlaneGeometry,T.MeshLambertMaterial>
   private canvas=document.createElement('canvas')
+  private glow=document.createElement('canvas')
+  private canopy=document.createElement('canvas')
+  readonly shore=new T.CanvasTexture(this.canopy)
   private base=document.createElement('canvas')
   private readonly field:Float32Array
   readonly c:CanvasRenderingContext2D
   private readonly baseRoads:Road[]=[]
   readonly river:boolean
   constructor(cat:Catalog,state:State){
+    this.posts=cat.posts
     const g=this.g=cat.ground
     this.river=state.land==='aue'
     this.field=Float32Array.from(g.cm,h=>h*.01)
@@ -35,7 +40,7 @@ export class Land {
     for(let i=0;i<lanes.length;i++){
       const e=lanes[i]
       for(let s=0;s<2;s++){
-        if(s && state.mode!=='duel' && i>=8)continue
+        if(s && state.mode!=='duel' && state.mode!=='skirmish' && i>=8)continue
         const a=mirror(nodes[e.a],s),b=mirror(nodes[e.b],s)
         this.baseRoads.push({a,b,width:i<8?1.42:i<15||i>=23&&i<28?1.12:.84,paved:false,path:false})
       }
@@ -57,14 +62,47 @@ export class Land {
       uv.setY(i,1-uv.getY(i))
     }
     geo.computeVertexNormals()
-    const mat=new T.MeshLambertMaterial({map:texture})
+    this.canopy.width=512;this.canopy.height=430
+    this.shore.flipY=false
+    this.shore.generateMipmaps=false
+    this.shore.minFilter=T.LinearFilter
+    this.glow.width=1024;this.glow.height=860
+    const lights=new T.CanvasTexture(this.glow)
+    lights.flipY=false
+    const mat=new T.MeshLambertMaterial({map:texture,emissiveMap:lights,emissive:0xff9a47,emissiveIntensity:0})
+    mat.onBeforeCompile=shader=>{
+      // Lanterns reveal the underlying path, cobbles and grass.
+      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n totalEmissiveRadiance *= .095 + diffuseColor.rgb * 1.36;')
+    }
     this.terrain=new T.Mesh(geo,mat)
     this.terrain.receiveShadow=true
   }
+  // A single additive field gives the light from every lantern a pool on
+  // the uneven ground. There is no hardware light per window.
+  lanterns(lights:T.Vector3[]){
+    const g=this.g,c=this.glow.getContext('2d')!
+    c.resetTransform();c.globalCompositeOperation='source-over'
+    c.fillStyle='#000';c.fillRect(0,0,this.glow.width,this.glow.height)
+    c.scale(this.glow.width/(g.w-1),this.glow.height/(g.h-1))
+    c.translate(-g.x0,-g.z0)
+    c.globalCompositeOperation='lighter'
+    for(const light of lights){
+      const {x,y,z}=light,h=Math.max(.4,y-this.y(x,z))
+      if(h>4)continue
+      const r=2.02+h*.47
+      const grad=c.createRadialGradient(x,z,0,x,z,r)
+      const core=.81/(1+h*h*.22)
+      grad.addColorStop(0,'rgba(255,255,255,'+core+')')
+      grad.addColorStop(.51,'rgba(255,255,255,'+core*.39+')')
+      grad.addColorStop(1,'rgba(255,255,255,0)')
+      c.fillStyle=grad;c.fillRect(x-r,z-r,2*r,2*r)
+    }
+    this.terrain.material.emissiveMap!.needsUpdate=true
+  }
   zone(x:number,z:number){
     const g=this.g
-    const a=Math.round(x)-g.x0,b=Math.round(z)-g.z0
-    return a<0||b<0||a>=g.w||b>=g.h?6:g.biome[b*g.w+a]
+    return g.biome[gridIndex([x,z],g)]??6
   }
   y(x:number,z:number) {
     const g=this.g
@@ -173,8 +211,26 @@ export class Land {
       c.restore()
     }
   }
+  // The river sees the actual crowns on either bank, even after felling
+  // trees for buildings. A small height field avoids a second scene render.
+  crown(x:number,z:number,r:number,height:number){
+    const c=this.canopy.getContext('2d')!
+    const h=Math.round(Math.min(1,height/8)*255)
+    const grad=c.createRadialGradient(x,z,.07,x,z,r)
+    grad.addColorStop(0,'rgb('+h+',0,0)')
+    grad.addColorStop(.64,'rgb('+Math.round(.76*h)+',0,0)')
+    grad.addColorStop(1,'rgba(0,0,0,0)')
+    c.fillStyle=grad;c.fillRect(x-r,z-r,r*2,r*2)
+  }
   paint(state:State){
     const c=this.c,g=this.g
+    const leaves=this.canopy.getContext('2d')!
+    leaves.resetTransform()
+    leaves.clearRect(0,0,this.canopy.width,this.canopy.height)
+    leaves.globalCompositeOperation='lighten'
+    leaves.scale(this.canopy.width/(g.w-1),this.canopy.height/(g.h-1))
+    leaves.translate(-g.x0,-g.z0)
+    this.shore.needsUpdate=true
     c.resetTransform();c.drawImage(this.base,0,0)
     const sx=sizeX/(g.w-1),sz=sizeY/(g.h-1)
     c.setTransform(sx,0,0,sz,-g.x0*sx,-g.z0*sz)
@@ -257,7 +313,8 @@ export function water(land:Land) {
   }
   geo.setIndex(indices)
   const mat=new T.ShaderMaterial({
-    uniforms:{uTime:{value:0},uLight:{value:1}},
+    uniforms:{uTime:{value:0},uLight:{value:1},uCanopy:{value:land.shore},uBridge:{value:land.river},
+      uBounds:{value:new T.Vector4(land.g.x0,land.g.z0,land.g.w-1,land.g.h-1)}},
     vertexShader:`
     attribute float depth;
     varying float vDepth;
@@ -270,6 +327,9 @@ export function water(land:Land) {
     fragmentShader:`
     uniform float uTime;
     uniform float uLight;
+    uniform sampler2D uCanopy;
+    uniform vec4 uBounds;
+    uniform bool uBridge;
     varying float vDepth;
     varying vec3 worldPos;
     float hash(vec2 p){
@@ -287,16 +347,47 @@ export function water(land:Land) {
       vec3 eye=normalize(cameraPosition-worldPos);
       float rip=n(p*vec2(3.,16.)+vec2(t*.54,-t*1.8))*.57+n(p*vec2(4.,8.)-vec2(t*.37,t*1.13))*.43;
       float d=max(0.,vDepth+rip*.105-.065);
-      vec3 deep=vec3(.018,.144,.204),shoal=vec3(.069,.348,.361);
-      vec3 col=mix(vec3(.29,.43,.328),shoal,smoothstep(.0,.32,d));
+      vec3 deep=vec3(.014,.122,.163),shoal=vec3(.067,.277,.275);
+      vec3 col=mix(vec3(.21,.32,.227),shoal,smoothstep(.0,.32,d));
       col=mix(col,deep,smoothstep(.22,1.14,d));
-      float fresnel=pow(1.-eye.y,2.);
+      float fresnel=pow(max(0.,1.-eye.y),2.);
       float trail=n(p*vec2(1.13,4.91)-vec2(.5,.8)*t);
-      float shimmer=smoothstep(.787,.934,rip+.19*trail-.046);
-      col+=vec3(.1,.19,.218)*(rip-.37)+vec3(.3,.48,.665)*fresnel;
-      col+=vec3(.08,.176,.162)*smoothstep(.76,.87,trail);
-      col+=vec3(.28,.34,.38)*shimmer;
-      col+=vec3(.19,.24,.211)*(1.-smoothstep(.02,.075,abs(d-.078-.06*trail)));
+      float shimmer=smoothstep(.784,.934,rip+.19*trail-.046);
+      float trees=0.;
+      vec2 wave=(vec2(trail,rip)-.5)*vec2(.37,.84);
+      vec2 slope=-eye.xz/max(eye.y,.21);
+      for(int i=1;i<=6;i++){
+        float height=.82*float(i);
+        vec2 ray=p+(slope+wave*.53)*height;
+        float top=texture2D(uCanopy,(ray-uBounds.xy)/uBounds.zw).r*8.;
+        trees=max(trees,smoothstep(-.2,.22,top-height));
+      }
+      vec3 sky=vec3(.25,.414,.623);
+      vec3 shade=vec3(.018,.056,.046)*(rip+.5);
+      col+=vec3(.073,.124,.171)*(rip-.37);
+      col=mix(col,mix(sky,shade,trees),min(.91,.18+fresnel*.87));
+      col=mix(col,shade,trees*.34);
+      col+=vec3(.055,.105,.113)*smoothstep(.76,.87,trail);
+      col+=vec3(.36,.405,.42)*shimmer;
+      col+=vec3(.095,.143,.134)*(1.-smoothstep(.02,.068,abs(d-.078-.06*trail)));
+      if(uBridge){
+        vec2 pt=p-vec2(16.,2.5);
+        // Shade under the deck and a rippled reflection in front of each arch.
+        float obscured=(1.-smoothstep(1.14,1.62,abs(pt.y+.34)))*(1.-smoothstep(4.9,5.64,abs(pt.x-.42)));
+        float reflectBridge=0.;
+        for(int i=1;i<=5;i++){
+          float h=float(i)*.414;
+          vec2 b=pt+(slope+wave*.51)*h;
+          float span=abs(mod(b.x+1.645,3.29)-1.645);
+          float arch=sqrt(max(0.,1.-span*span*.44))*1.205-.215;
+          float roof=1.48+.53*cos(b.x*.314);
+          if(abs(b.y)<1.17&&abs(b.x)<5.2&&h<roof&&h>arch)reflectBridge=1.;
+        }
+        col=mix(col,vec3(.073,.096,.095)*(rip+.56),reflectBridge*(.38+.51*fresnel));
+        col*=1.-obscured*.59;
+        float crest=length(vec2(mod(pt.x+3.29,3.29)-1.645,abs(pt.y)-1.02));
+        if(abs(pt.x)<5.43)col+=vec3(.095,.149,.153)*(1.-smoothstep(.009,.051,abs(crest-.43-rip*.14)));
+      }
       col*=uLight;
       gl_FragColor=vec4(col,1.);
       #include <tonemapping_fragment>

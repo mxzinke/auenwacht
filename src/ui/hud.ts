@@ -51,25 +51,27 @@ function inventory(a:App) {
 
 function pacing(a:App){
   const s=a.state
-  return (a.net?action('dialog:match','Duell im LAN',svg('people')+'<b>1 : 1</b><time>'+time(s.tick)+'</time>','network'):
+  return (a.net?action('dialog:match','Zweikampf',svg('people')+'<b>1 : 1</b><time>'+time(s.tick)+'</time>','network'):
     '<div class="plate tempo">'+
-    iconBtn('pause',a.paused?'Weiterspielen · Leertaste':'Pause · Leertaste',a.paused?'play':'pause',a.paused?'active':'')+
-    iconBtn('speed:1','Einfache Geschwindigkeit','play',!a.paused&&a.speed===1?'active':'')+
-    iconBtn('speed:2','Doppelte Geschwindigkeit','faster',!a.paused&&a.speed===2?'active':'')+
-    iconBtn('speed:4','Vierfache Geschwindigkeit','fastest',!a.paused&&a.speed===4?'active':'')+
+    iconBtn('pause',a.paused?'Weiter · Leertaste':'Pause · Leertaste',a.paused?'play':'pause',a.paused?'active':'')+
+    iconBtn('speed:1','Schritt · einfache Zeit','play',!a.paused&&a.speed===1?'active':'')+
+    iconBtn('speed:2','Trab · doppelte Zeit','faster',!a.paused&&a.speed===2?'active':'')+
+    iconBtn('speed:4','Galopp · vierfache Zeit','fastest',!a.paused&&a.speed===4?'active':'')+
     '</div>')+
-    (a.net?'':action('dialog:lan','Duell im LAN',svg('people')+'<span>LAN</span>','plate lan'))+
-    iconBtn('dialog:menu','Spielmenü · Esc','gear','plate')
+    (a.net?'':action('dialog:lan','Zweikampf',svg('people')+'<span>Duell</span>','plate lan'))+
+    iconBtn('dialog:menu','Hofrat · Esc','gear','plate')
 }
 function quest(a:App){
   const [name,goal,act]=objective(a),s=a.state
   const counter=s.next_wave>0&&!s.raid&&s.mode==='campaign'?
     action('panel:goal','Zeit bis zum Angriff',svg('sword')+time(s.next_wave-s.tick),'countdown'+(s.next_wave-s.tick<300?' danger':'')): ''
-  if(!a.settings.tips)return iconBtn('panel:goal','Spielziel','mark','plate')+counter
+  const score=s.banners?'<div class="banner-score">'+s.banners.posts.map((p,i)=>
+    action('banner:'+i,['Nordbanner','Talbanner','Südbanner'][i],svg('mark')+['N','M','S'][i],'flag side-'+(p.contested?'both':p.owner??'none'))).join('')+'</div>':''
+  if(!a.settings.tips)return iconBtn('panel:goal','Auftrag','mark','plate')+counter+score
   return '<div class="plate mission '+(s.raid?'urgent':'')+'">'+
-    action('panel:goal','Spielziel',symbol(s.raid?11:13),'scroll')+
-    '<div>'+action('panel:goal','Spielziel · '+name,name,'mission-name',false,'')+
-    action(act,goal,'<span>'+goal+'</span>'+svg('right'),'task',false,'')+'</div></div>'+counter
+    action('panel:goal','Auftrag',symbol(s.raid?11:13),'scroll')+
+    '<div>'+action('panel:goal','Auftrag · '+name,name,'mission-name',false,'')+
+    action(act,goal,'<span>'+goal+'</span>'+svg('right'),'task',false,'')+'</div></div>'+counter+score
 }
 function bar(a:App){
   const active=a.tool?(a.tool==='road'?'paths':['timber','stone','gate'].includes(a.tool)?'castle':'build'):a.panel
@@ -80,10 +82,10 @@ function bar(a:App){
 }
 function status(a:App) {
   if(a.net&&a.status!=='playing'){
-    const text=a.status==='waiting'?'Warten auf Mitspieler':a.status==='paused'?'Partner getrennt · Pause':'Verbindung wird wiederhergestellt'
+    const text=a.status==='waiting'?'Warten auf den Gast':a.status==='paused'?a.claimIn===0?'Sieg beanspruchen':'Der Gegner fehlt · Waffenruhe':'Der Bote ist unterwegs'
     return action('dialog:match',text,svg('people')+'<b>'+text+'</b>'+svg('right'),'banner')
   }
-  if(a.paused&& !a.net)return action('pause','Weiterspielen',svg('play')+'<b>Pause</b>','banner')
+  if(a.paused&& !a.net)return action('pause','Weiter',svg('play')+'<b>Pause</b>','banner')
   return ''
 }
 
@@ -103,7 +105,7 @@ export class Hud {
     this.root.innerHTML=`
       <div class="haze"></div>
       <header id="head">
-        <button id="title" class="plate" data-do="dialog:menu" aria-label="Auenwacht · Menü" data-tip="Spielmenü · Esc">
+        <button id="title" class="plate" data-do="dialog:menu" aria-label="Auenwacht · Hofrat" data-tip="Hofrat · Esc">
           <img src="./crest.svg" alt=""><span><b>Auenwacht</b><small id="realm"></small></span>
         </button>
         <div id="inventory" class="plate"></div>
@@ -111,15 +113,15 @@ export class Hud {
       </header>
       <aside id="quest"></aside>
       <div id="status"></div>
-      <nav id="dock" class="plate" aria-label="Spielbereiche"></nav>
+      <nav id="dock" class="plate" aria-label="Ämter"></nav>
       <section id="panel" class="plate" aria-label="Auswahl"></section>
       <div id="tools" class="plate"></div>
       <div id="map-box">
         <div class="compass"><canvas id="mini" aria-label="Übersichtskarte"></canvas><i id="north">N</i></div>
-        <div class="map-keys">${iconBtn('zoom:in','Näher heran','plus')}${iconBtn('reset','Startansicht · Pos1','home')}${iconBtn('zoom:out','Weiter weg','minus')}</div>
+        <div class="map-keys">${iconBtn('zoom:in','Näher heran','plus')}${iconBtn('reset','Zum Burghof · Pos1','home')}${iconBtn('zoom:out','Weiter weg','minus')}</div>
       </div>
       <div id="aux"></div>
-      <div id="shade"><section id="dialog" class="plate" aria-label="Spielmenü" role="dialog" aria-modal="true"></section></div>`
+      <div id="shade"><section id="dialog" class="plate" aria-label="Hofrat" role="dialog" aria-modal="true"></section></div>`
     this.overlay=new Overlay(select<HTMLCanvasElement>('markers'),a)
     this.root.addEventListener('click',e=>{
       const el=(e.target as Element).closest<HTMLElement>('[data-do]')
@@ -178,8 +180,8 @@ export class Hud {
     patch(select('dock'),bar(a))
     patch(select('quest'),quest(a))
     patch(select('status'),status(a))
-    patch(select('aux'),iconBtn('dialog:help','Spielhilfe','help','plate')+iconBtn('sound',a.settings.sound?'Ton aus':'Ton an',a.settings.sound?'sound':'mute','plate')+
-      action('panel:journal','Chronik',svg(a.night>.7?'moon':'sun')+'<time>'+time(s.tick)+'</time>','plate clock'))
+    patch(select('aux'),iconBtn('dialog:help','Rat des Burgvogts','help','plate')+iconBtn('sound',a.settings.sound?'Klänge dämpfen':'Klänge wecken',a.settings.sound?'sound':'mute','plate')+
+      action('panel:journal','Meldungen',svg(a.night>.7?'moon':'sun')+'<time>'+time(s.tick)+'</time>','plate clock'))
     const p=select('panel'),key=a.panel||''
     p.className='plate p-'+key
     patch(p,panel(a))

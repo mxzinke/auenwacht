@@ -169,7 +169,7 @@ export class People {
   private wander:{path:Point[],distance:number,speed:number,offset:number}[]=[]
   private lastPaths=''
 
-  constructor(private land:Land,mat:T.Material,plume:T.Texture) {
+  constructor(private land:Land,mat:T.Material,plume:T.Texture,private envoyTicks:number) {
     const make=(k:Kit,max?:number)=>{
       const part=new Part(this.group,k.geometry(),mat,max)
       this.parts.push(part)
@@ -270,7 +270,7 @@ export class People {
     })
     state.towns.forEach((town,side)=>{
       town.buildings.forEach((b,i)=>{
-        if(!b||!b.travel||b.path.length<2)return
+        if(!b||b.disruption||!b.travel||b.path.length<2)return
         const n=i*31+side+6
         const d=clamp(1-(b.left+state.tick-tick)/b.duration)
         if(b.phase==='delivering')this.walk(b.path,1-d,t,n,true,freight[b.kind])
@@ -294,7 +294,7 @@ export class People {
       })
       if(town.envoy>0){
         const path:Point[]=[[-2,1.8],[5.3,1.95],[11,2.5],[21,2.5],[26.7,3.05],[34,3.2],[38.6,10.4]]
-        for(let i=0;i<3;i++)this.walk(path,clamp(1-town.envoy/300-i*.023),t,5+i,false,i)
+        for(let i=0;i<3;i++)this.walk(path,clamp(1-town.envoy/this.envoyTicks-i*.023),t,5+i,false,i)
       }
     })
     for(const id of this.poses.keys())if(!state.squads.some(q=>q.id===id&&q.hp))this.poses.delete(id)

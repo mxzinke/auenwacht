@@ -14,6 +14,7 @@ export interface Settings {
   tips:boolean
   startLand:Land
   truce:number
+  banners:boolean
   speed:number
 }
 export const SAVE='auenwacht.game.1'
@@ -26,7 +27,7 @@ export function write(key:string,data:string) {
   try{localStorage.setItem(key,data);return true}catch{return false}
 }
 export function preferences():Settings{
-  const fallback:Settings={quality:'normal',sound:false,music:false,light:'day',tips:true,startLand:'aue',truce:60,speed:1}
+  const fallback:Settings={quality:'normal',sound:false,music:false,light:'day',tips:true,startLand:'aue',truce:60,banners:true,speed:1}
   try{return {...fallback,...JSON.parse(read(PREFS)||'{}')}}catch{return fallback}
 }
 export function persist(s:Settings){write(PREFS,JSON.stringify(s))}

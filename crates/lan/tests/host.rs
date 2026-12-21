@@ -163,7 +163,7 @@ fn strangers_cannot_join_or_command() {
     let table = Table::open();
     let (status, reply) = table.post("/api/join", &json!({ "code": "0000" }));
     assert_eq!(status, 403);
-    assert!(reply["error"].as_str().unwrap().contains("Code"));
+    assert!(reply["error"].as_str().unwrap().contains("Losung"));
     assert_eq!(table.post("/api/join", &json!({})).0, 400);
     let forged = frame("falsch", 1, json!([{ "type": "surrender" }]));
     assert_eq!(table.post("/api/frame", &forged).0, 401);

@@ -1,39 +1,16 @@
 import type {App} from '../app'
 import type {Tool} from './settings'
-import {type Point, type Ground, clamp, dist, segment, mirror, radius, between, built, type Kind, type Fort} from '../state'
+import {type Point, type Ground, clamp, dist, mirror, radius, between, built, type Kind, type Fort} from '../state'
 import {hash,tau} from '../world/random'
-import {time} from '../state'
+import {time,bannerNames} from '../state'
 
 export const fortType=(t:Tool):t is Fort=>t==='timber'||t==='stone'||t==='gate'
 export const lineTool=(t:Tool)=>t==='road'||fortType(t)
 export const snap=(p:Point):Point=>[Math.round(p[0]*2)/2,Math.round(p[1]*2)/2]
 export const onGrid=([x,z]:Point,g:Ground)=>x>=g.x0&&x<g.x0+g.w&&z>=g.z0&&z<g.z0+g.h
-export function placement(a:App,p:Point,tool:Tool):string {
-  const land=a.world.landscape,r=lineTool(tool)?.12:radius(tool as Kind)
-  const g=a.catalog.ground
-  if(!onGrid(p,g)||mirror(p,a.side)[0]+r>15.9)return 'Außerhalb des eigenen Gebiets'
-  if([4,6,7].includes(land.zone(...p)))return 'Hier ist kein Baugrund'
-  if(!lineTool(tool)){
-    const h=land.y(...p)
-    let ore=false
-    for(let i=-7;i<=7;i++)for(let j=-7;j<=7;j++){
-      const d=Math.hypot(i,j),x=Math.round(p[0])+i,z=Math.round(p[1])+j
-      if(d<=7&&land.zone(x,z)===3)ore=true
-      if(Math.hypot(x-p[0],z-p[1])>r)continue
-      if([4,6,7].includes(land.zone(x,z))||Math.abs(land.y(x,z)-h)>1.05)return 'Zu steil oder zu nah am Ufer'
-    }
-    if(tool==='mine'&&!ore)return 'Eine Erzader muss höchstens 7 m entfernt sein'
-    if(land.roads.some(e=>!e.path&&segment(p,e.a,e.b)<r+.49))return 'Halte die Straße frei'
-  }
-  for(const t of a.state.towns) {
-    for(const b of t.buildings)if(b&&dist(b.at,p)<r+radius(b.kind))return 'Zu nah an einem Gebäude'
-    for(const w of t.walls)if(segment(p,w.a,w.b)<r+.2&&!lineTool(tool))return 'Hier steht schon eine Mauer'
-  }
-  if(a.from&&lineTool(tool)){
-    const d=dist(p,a.from)
-    if(d<(tool==='road'?1:1.4))return 'Abschnitt zu kurz'
-    if(d>(tool==='gate'?4.5:tool==='road'?32:24))return 'Abschnitt zu lang'
-  }
+export function anchorIssue(a:App,p:Point,tool:Tool):string{
+  if(!onGrid(p,a.catalog.ground)||mirror(p,a.side)[0]>(tool==='road'?16:15.9))return 'Jenseits Eurer Grenze'
+  if((tool==='road'?[4,6]:[4,6,7]).includes(a.world.landscape.zone(...p)))return 'Hier ist kein Baugrund'
   return ''
 }
 
@@ -110,6 +87,13 @@ export class Minimap {
       b.strokeStyle=col[i];b.lineWidth=3
       for(const w of town.walls){b.beginPath();b.moveTo(...this.xy(w.a));b.lineTo(...this.xy(w.b));b.stroke()}
     })
+    s.banners?.posts.forEach((post,i)=>{
+      const [x,y]=this.xy(a.catalog.posts[i])
+      b.save();b.translate(x,y);b.rotate(Math.PI/4)
+      b.fillStyle='#351c08';b.fillRect(-12,-12,24,24)
+      b.fillStyle=post.contested?'#ffc458':post.owner===null?'#fff5cd':col[post.owner]
+      b.fillRect(-9,-9,18,18);b.restore()
+    })
     for(const u of s.squads)if(u.hp){
       const [x,y]=this.xy(u.at);circle(b,x,y,6,'#3b241b');circle(b,x,y,4.2,col[u.side])
     }
@@ -146,12 +130,12 @@ export class Overlay {
     for(const p of path)c.lineTo(...this.a.world.screen(p,.08))
     c.stroke();c.setLineDash([])
   }
-  private ring(at:Point,r:number,color:string,fill:string,stroke=2){
+  private ring(at:Point,r:number,color:string,fill:string,stroke=2,level?:number){
     const c=this.ctx
     c.beginPath()
     for(let i=0;i<=40;i++) {
       const t=i*tau/40
-      c.lineTo(...this.a.world.screen([at[0]+Math.cos(t)*r,at[1]+Math.sin(t)*r],.068))
+      c.lineTo(...this.a.world.screen([at[0]+Math.cos(t)*r,at[1]+Math.sin(t)*r],.068,level))
     }
     c.closePath()
     c.strokeStyle=color;c.fillStyle=fill;c.lineWidth=stroke;c.fill();c.stroke()
@@ -213,30 +197,61 @@ export class Overlay {
       if(!built(b)){
         const seconds=time(b.left+(b.phase==='arriving'?(a.catalog.plans.find(p=>p.kind===b.kind)?.build||0):0))
         this.label(b.at,seconds,'#ebc668',2.4)
-      } else if(!b.travel)this.label(b.at,'Kein Weg','#ed8c69',3)
+      } else if(b.disruption)this.label(b.at,'Überfall · '+time(b.disruption),'#ff8760',3)
+      else if(!b.travel)this.label(b.at,'Kein Weg','#ed8c69',3)
     }
+    for(const town of s.towns)for(const b of town.buildings)if(b&&built(b)){
+      const hp=b.kind==='castle'?town.castle:b.hp
+      const max=b.kind==='castle'?a.catalog.castleHp+(town.keep?a.catalog.keepGain:0):120
+      if(hp<max&&hp>0&&(!b.disruption||b.kind==='castle')){
+        const [x,y]=a.world.screen(b.at,b.kind==='castle'?8.1:b.kind==='tower'?6.4:3.26)
+        c.fillStyle='#192124';c.fillRect(x-25,y-3,50,7)
+        c.fillStyle=hp<max*.3?'#ee663e':'#ffb65f';c.fillRect(x-24,y-2,48*hp/max,5)
+      }
+    }
+    s.banners?.posts.forEach((post,i)=>{
+      const at=a.catalog.posts[i],side=post.claimant??post.owner
+      const [x,y]=a.world.screen(at)
+      if(x<-250||y<-250||x>w+250||y>h+300)return
+      const color=post.contested?'#ffbf57':side===null?'#ffe9ae':side?'#ff946d':'#83d6ff'
+      const note=post.contested?' · Umkämpft':post.claimant!==null?' · '+time(a.catalog.claimTicks-post.progress):''
+      this.ring(at,a.catalog.postRadius,color+'a0',color+'13',1.8,a.world.landscape.walk(...at))
+      this.label(at,bannerNames[i]+note,color,5.25)
+      if(post.progress>0){
+        const [u,v]=a.world.screen(at,5.25)
+        c.fillStyle='#182328';c.fillRect(u-38,v+12,76,6)
+        c.fillStyle=color;c.fillRect(u-37,v+13,74*post.progress/a.catalog.claimTicks,4)
+      }
+    })
     const ids=a.ids
-    const showArmy=a.panel==='army'||a.panel==='squads'||s.raid||s.mode==='duel'
+    const showArmy=a.panel==='army'||a.panel==='squads'||s.raid||s.mode==='duel'||s.mode==='skirmish'
     for(const u of s.squads)if(u.hp){
       const selected=ids.includes(u.id)
-      const col=u.side===a.side?'#9bddff':'#ff875a'
+      const col=u.side===0?'#9bddff':'#ff875a'
       if(selected){
         this.ring(u.at,1.1,'#ffe076','#f8df7357')
         if(u.path.length)this.line([u.at,...u.path],'#ffe076',2,[6,6])
+        if(u.kind==='spear'&&!u.holding&&!u.target&&(!u.path.length||u.post))this.ring(u.post??u.at,6.5,'#b3edbe87','#91ed9110',1.2)
         if(u.kind==='bow')this.ring(u.at,8,'#fce5a499','#ffdc7f10',1.2)
       }
       if(showArmy||selected||u.side!==a.side){
         const [x,y]=a.world.screen(u.at,1.54)
         c.fillStyle='#11212c';c.fillRect(x-17,y-5,34,6)
         c.fillStyle=selected?'#ffe38b':col;c.fillRect(x-16,y-4,32*u.hp/(u.kind==='ram'?150:120),3.7)
+        if(u.reforming){c.fillStyle='#f8c070';c.fillRect(x-16,y+2,32*(1-u.reforming/18),2)}
         if(u.side!==a.side) {
           c.beginPath();c.moveTo(x-4,y-13);c.lineTo(x,y-7);c.lineTo(x+4,y-13);c.fill()
         }
       }
     }
     if(a.tool&&a.pointer) {
-      const p=snap(a.pointer),reason=placement(a,p,a.tool)
-      const color=reason?'#ff8b67':'#edffad'
+      const p=snap(a.pointer),reason=a.planIssue,plan=a.plan
+      const color=reason?'#ff8b67':plan?.blocked.length?'#ffc256':'#edffad'
+      if(plan?.building?.path.length)this.line(plan.building.path,'#fcebb4',2.4,[5,6])
+      for(const i of plan?.blocked??[]){
+        const b=a.town.buildings[i]
+        if(b)this.label(b.at,'Weg wird gesperrt','#ff9055',3.3)
+      }
       if(!lineTool(a.tool)){
         this.ring(p,radius(a.tool as Kind),color,reason?'#ff3e1a47':'#79e0684f')
       } else {
@@ -246,7 +261,7 @@ export class Overlay {
           this.line([a.from,p],color,2,[4,5])
         }
       }
-      this.label(p,reason||a.toolText(p),color,lineTool(a.tool)?1.21:3.34)
+      this.label(p,reason||a.toolText(p),color,lineTool(a.tool)?1.24:a.tool==='tower'||a.tool==='mill'?6.5:3.84)
     }
     if(a.box){
       const {x,y,u,v}=a.box

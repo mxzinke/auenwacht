@@ -60,7 +60,7 @@ pub fn with_room<T>(
     let mut room = room.lock().map_err(|_| {
         ApiError::new(
             StatusCode::INTERNAL_SERVER_ERROR,
-            "Die Partie ist wegen eines internen Fehlers beendet. Bitte eröffne sie neu.",
+            "Der Bote ist ausgeblieben. Ladet Euren Gast erneut ein.",
         )
     })?;
     action(&mut room)
@@ -81,7 +81,7 @@ async fn join(
     body: Result<String, StringRejection>,
 ) -> Result<Json<JoinReply>, ApiError> {
     let request: JoinRequest = serde_json::from_str(&body.map_err(unreadable)?)
-        .map_err(|_| ApiError::new(StatusCode::BAD_REQUEST, "Bitte gib einen Code ein."))?;
+        .map_err(|_| ApiError::new(StatusCode::BAD_REQUEST, "Nennt die Losung."))?;
     with_room(&room, |room| {
         room.join(&request.code, peer.ip(), Instant::now())
     })
@@ -100,15 +100,15 @@ async fn frame(
 fn unreadable(rejection: StringRejection) -> ApiError {
     let status = rejection.status();
     let message = if status == StatusCode::PAYLOAD_TOO_LARGE {
-        "Die Anfrage ist zu groß."
+        "Der Brief ist zu lang."
     } else {
-        "Die Anfrage war nicht lesbar."
+        "Der Brief war nicht lesbar."
     };
     ApiError::new(status, message)
 }
 
 async fn unknown_api() -> ApiError {
-    ApiError::new(StatusCode::NOT_FOUND, "Diese Schnittstelle gibt es nicht.")
+    ApiError::new(StatusCode::NOT_FOUND, "Dieser Weg ist unbekannt.")
 }
 
 async fn index() -> Response {
@@ -129,7 +129,7 @@ async fn file(Path(path): Path<String>) -> Response {
 /// also führt auch `..` nirgendwohin.
 fn serve(path: &str) -> Response {
     let Some(file) = Website::get(path) else {
-        return ApiError::new(StatusCode::NOT_FOUND, "Diese Datei gibt es nicht.").into_response();
+        return ApiError::new(StatusCode::NOT_FOUND, "Diese Schrift fehlt.").into_response();
     };
     // Vite schreibt einen Inhalts-Hash in die Namen unter `assets/`.
     let caching = if path.starts_with("assets/") {
@@ -176,23 +176,23 @@ async fn guard(
 fn check_request(peer: IpAddr, method: &Method, headers: &HeaderMap) -> Result<(), ApiError> {
     let forbidden = |message: &str| Err(ApiError::new(StatusCode::FORBIDDEN, message));
     if !matches!(peer, IpAddr::V4(ip) if network::is_local(ip)) {
-        return forbidden("Mitspielen geht nur aus dem lokalen Netzwerk.");
+        return forbidden("Der Zweikampf ist Gästen im eigenen Haus vorbehalten.");
     }
     // Eine fremde Domain, die auf diesen Rechner zeigt, wäre DNS-Rebinding.
     let host = text(headers, header::HOST).unwrap_or_default();
     if !is_ip_or_localhost(host) {
-        return forbidden("Bitte öffne das Spiel über die angezeigte IP-Adresse.");
+        return forbidden("Folgt der Anschrift im Brief.");
     }
     if headers.contains_key(header::ORIGIN)
         && text(headers, header::ORIGIN) != Some(&format!("http://{host}"))
     {
-        return forbidden("Anfragen von fremden Webseiten sind nicht erlaubt.");
+        return forbidden("Fremde Boten bleiben vor dem Tor.");
     }
     // JSON zwingt fremde Seiten zu einer CORS-Vorabfrage, die hier scheitert.
     if method == Method::POST && !is_json(headers) {
         return Err(ApiError::new(
             StatusCode::UNSUPPORTED_MEDIA_TYPE,
-            "Anfragen müssen JSON enthalten.",
+            "Diese Schrift versteht der Torwächter nicht.",
         ));
     }
     Ok(())

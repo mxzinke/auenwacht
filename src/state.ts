@@ -4,10 +4,10 @@ export type Kind = 'castle'|'market'|'woodcutter'|'quarry'|'farm'|'mill'|'bakery
 export type Job = 'spear'|'bow'|'ram'|'shield'|'mail'|'keep'|'infirmary'|'repair'
 export type Goods = number[]
 export type Fort = 'timber'|'stone'|'gate'
-export type Mode = 'campaign'|'free'|'duel'
+export type Mode = 'campaign'|'free'|'duel'|'skirmish'
 export type Land = 'aue'|'forst'
 export type Formation = 'line'|'shield'|'wedge'
-export type Target = {kind:'squad'|'wall',id:number}|{kind:'castle'}|{kind:'tower',site:number}
+export type Target = {kind:'squad'|'wall',id:number}|{kind:'castle'}|{kind:'tower'|'workshop',site:number}
 export type Command =
   | {type:'build',kind:Kind,at:Point}
   | {type:'demolish'|'toggle'|'pave',site:number}
@@ -18,7 +18,7 @@ export type Command =
   | {type:'wall',kind:Fort,a:Point,b:Point}
   | {type:'remove'|'open',id:number}
   | {type:'march',ids:number[],at:Point,target?:Target}
-  | {type:'hold',ids:number[]}
+  | {type:'hold'|'guard',ids:number[]}
   | {type:'form',ids:number[],formation:Formation}
   | {type:'envoy'|'horn'|'surrender'|'continue'}
 
@@ -34,6 +34,7 @@ export interface Building {
   hp:number
   on:boolean
   made:number
+  disruption:number
 }
 export interface Wall { id:number, kind:Fort, a:Point, b:Point, hp:number, open:boolean }
 export interface Town {
@@ -45,6 +46,7 @@ export interface Town {
   paving:Point[][]
   queue:{job:Job,left:number,duration:number}[]
   castle:number
+  under_fire:number
   keep:boolean
   infirmary:boolean
   homes:number
@@ -66,9 +68,17 @@ export interface Squad {
   target:Target|null
   cooldown:number
   wounded:number
+  garrison:boolean
+  post:Point|null
+  holding:boolean
+  reforming:number
   last:number
 }
+export interface Post {owner:number|null,claimant:number|null,progress:number,contested:boolean}
+export const bannerNames=['Nordbanner','Talbanner','Südbanner']
+export const houses=['Auenwacht','Rotenfels']
 export interface State {
+  banners:{posts:Post[],held:[number,number]}|null
   mode:Mode
   land:Land
   tick:number
@@ -83,11 +93,18 @@ export interface State {
   winner:number|null
   ending:string
 }
-export interface Ground { w:number,h:number,x0:number,z0:number,cm:number[],biome:number[] }
+export interface Ground { w:number,h:number,x0:number,z0:number,cm:number[],biome:number[],roads:boolean[] }
 export interface Plan {kind:Kind,price:Goods,name:string,work:number,input:number|null,output:number|null,batch:number,build:number}
 export interface Order {job:Job,price:Goods,name:string,duration:number,forge:boolean}
 export interface Catalog {
   hz:number
+  posts:Point[]
+  postRadius:number
+  claimTicks:number
+  holdTicks:number
+  castleHp:number
+  keepGain:number
+  envoyTicks:number
   net:{nodes:Point[],lanes:{a:number,b:number,length:number}[],routes:{nodes:number[],lanes:number[],length:number}[]}
   ground:Ground
   limit:number
@@ -102,6 +119,15 @@ export const built=(b:Building)=>b.phase!=='arriving' && b.phase!=='building'
 export const radius=(k:Kind)=>k==='castle'?5:k==='market'?2.1:k==='tower'?1.15:k==='mill'||k==='farm'?2.25:1.85
 export const homes:Point[]=[[-7.5,-10.9],[39.5,15.9]]
 export const mirror=([x,z]:Point,side:number):Point=>side?[32-x,5-z]:[x,z]
+// The Rust terrain uses local coordinates for half-metre ties on each bank.
+const round=(x:number)=>x<0?-Math.round(-x):Math.round(x)
+export function gridPoint([x,z]:Point):Point {
+  return x>16||x===16&&z>2.5?[32-round(32-x),5-round(5-z)]:[round(x),round(z)]
+}
+export function gridIndex(p:Point,g:Ground){
+  const [x,z]=gridPoint(p)
+  return x<g.x0||x>=g.x0+g.w||z<g.z0||z>=g.z0+g.h?-1:(z-g.z0)*g.w+x-g.x0
+}
 export const dist=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 export const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 export const between=(a:Point,b:Point,t:number):Point=>[mix(a[0],b[0],t),mix(a[1],b[1],t)]

@@ -1,9 +1,19 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
-import type { State, Catalog, Command, Land, Mode } from './state'
+import type { State, Catalog, Command, Land, Mode, Building, Goods } from './state'
 
 export const desktop=isTauri()
 export interface Host { code:string, urls:string[], hostKey:string, hint:string }
-export interface Frame { side:number, status:'waiting'|'playing'|'paused', state:State, ack:number, errors:string[] }
+export interface Frame { side:number, status:'waiting'|'playing'|'paused', state:State, claim_in:number|null, ack:number, errors:string[] }
+
+export interface Estimate {slot:number|null,building:Building|null,price:Goods,blocked:number[]}
+
+/** Authoritative construction checks on a private copy. In a duel every
+ * cursor movement stays on the client. Only the confirmed order goes out. */
+export async function estimate(snapshot:State,side:number,command:Command):Promise<Estimate>{
+  const data=desktop?await invoke<string>('game_preview',{snapshot,side,command}):
+    (await import('./wasm/engine')).preview(JSON.stringify(snapshot),side,JSON.stringify(command))
+  return JSON.parse(data)
+}
 
 export class LocalGame {
   private constructor(private wasm?:import('./wasm/engine').Engine) {}
@@ -52,13 +62,14 @@ export async function inRoom(){
   } catch{return false}
 }
 
+type LanCommand=Command|{type:'claim'}
 export class LanGame {
   private seq=0
-  private pending?:{seq:number,commands:Command[]}
-  private queue:Command[]=[]
+  private pending?:{seq:number,commands:LanCommand[]}
+  private queue:LanCommand[]=[]
   private constructor(private key:string,readonly host?:Host) {}
-  static async open(land:Land,seconds:number) {
-    const info:Host=JSON.parse(await invoke<string>('host_start',{land,seconds}))
+  static async open(land:Land,seconds:number,banners:boolean) {
+    const info:Host=JSON.parse(await invoke<string>('host_start',{land,seconds,banners}))
     return new LanGame(info.hostKey,info)
   }
   static async join(code:string) {
@@ -75,7 +86,7 @@ export class LanGame {
     const key=sessionStorage.getItem('auen.room')
     return key?new LanGame(key):null
   }
-  send(c:Command){if(this.queue.length<32)this.queue.push(c)}
+  send(c:LanCommand){if(this.queue.length<32)this.queue.push(c)}
   async poll():Promise<Frame>{
     if(!this.pending && this.queue.length)this.pending={seq:this.seq+1,commands:this.queue.splice(0,8)}
     const request={key:this.key,...(this.pending??{seq:0,commands:[]})}

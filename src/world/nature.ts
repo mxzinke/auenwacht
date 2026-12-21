@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Kit,type Vec} from './kit'
-import {Random,noise,tau} from './random'
+import {Random,noise,tau,hash} from './random'
 import {Bark,Wood,Straw,Gold,Stone,Leaf,tint} from './palette'
 import {dist,mirror,radius,segment,type State,type Point} from '../state'
 import {fence,cart} from './details'
@@ -14,11 +14,22 @@ export class Instances {
   add(x:number,y:number,z:number,yaw:number,scale:number,sy=scale,color=0xffffff){
     this.items.push({x,y,z,yaw,scale,sy,color})
   }
-  finish(){
-    const obj=new T.InstancedMesh(this.geometry,this.material,this.items.length)
+  // A single forest-sized bounding sphere would make the driver process
+  // every leaf in the valley for every camera. Cull compact districts.
+  finish(parent:T.Group) {
+    const groups=new Map<number,Instance[]>()
+    for(const entry of this.items){
+      const key=this.items.length<200?0:Math.floor(entry.x/17)*100+Math.floor(entry.z/17)
+      if(!groups.has(key))groups.set(key,[])
+      groups.get(key)!.push(entry)
+    }
+    for(const batch of groups.values())parent.add(this.mesh(batch))
+  }
+  private mesh(items:Instance[]){
+    const obj=new T.InstancedMesh(this.geometry,this.material,items.length)
     const tmp=new T.Object3D()
     const c=new T.Color()
-    this.items.forEach((v,i)=>{
+    items.forEach((v,i)=>{
       tmp.position.set(v.x,v.y,v.z)
       tmp.rotation.y=v.yaw
       tmp.scale.set(v.scale,v.sy,v.scale)
@@ -105,6 +116,20 @@ function grass(seed:number,flower=false){
   }
   return k.geometry()
 }
+function reeds(){
+  const k=new Kit(),r=new Random(859)
+  for(let i=0;i<13;i++){
+    const a=r.n(0,tau),dx=Math.sin(a),dz=Math.cos(a)
+    const x=dx*r.n(.03,.24),z=dz*r.n(.04,.23),h=r.n(.34,.71)
+    const c=tint(0x9ba543,r.n(.71,1.14))
+    k.tri([x-.056*dz,-.14,z+.056*dx],[x+.056*dz,-.14,z-.056*dx],[x+dx*.27,h,z+dz*.27],c)
+    if(i%5===0){
+      k.cylinder(x,-.1,z,.018,.014,h+.29,c,4,Skin.Plain,.6,false)
+      k.cylinder(x,h+.064,z,.033,.026,.173,0x874325,5)
+    }
+  }
+  return k.geometry()
+}
 function wheat(seed:number){
   const k=new Kit(),r=new Random(seed)
   for(let i=0;i<8;i++){
@@ -118,32 +143,66 @@ function wheat(seed:number){
   return k.geometry()
 }
 
-export function vegetation(land:Land,state:State,mat:T.Material,low=false){
-  const group=new T.Group()
+// Reuse a low-poly canopy for the shadow pass and for navigation when
+// graphics are software-rendered. Every trunk keeps its exact position.
+function silhouette(pine:boolean){
+  const b=new Kit()
+  b.cylinder(0,-.08,0,.146,.11,1.9,Bark,4,Skin.Plain,.8,false)
+  if(pine){
+    for(let i=0;i<3;i++)b.cylinder(0,.41+i*1.14,0,1.18-i*.269,.01,2.13,[0x315832,0x3c723b,0x4e8e44][i],6,Skin.Plain,.54,false)
+  }else{
+    b.blob(0,2.17,0,1.81,1.45,1.72,0x87a538,.44,.17)
+    b.blob(.08,3.01,.07,1.14,1.05,1.08,0x99b144,.62,.18)
+  }
+  return b.geometry()
+}
+export class Flora extends T.Group {
+  readonly detail=new T.Group()
+  readonly distant=new T.Group()
+  readonly own:T.Material[]=[]
+  proxy?:T.Material
+  constructor(){
+    super()
+    this.add(this.detail,this.distant)
+  }
+  coarse(on:boolean){
+    this.detail.visible=!on
+    if(this.proxy)this.proxy.colorWrite=this.proxy.depthWrite=on
+  }
+}
+
+export function vegetation(land:Land,state:State,mat:T.Material,low=false,software=false){
+  const group=new Flora()
   const rnd=new Random(1451),g=land.g
   const bundles:Instances[]=[]
-  const trees=mat.clone();trees.alphaTest=.389
+  const trees=mat.clone();trees.alphaTest=.389;group.own.push(trees)
   function make(geo:T.BufferGeometry,casts=true,material=mat){
     const b=new Instances(geo,material,casts);bundles.push(b);return b
   }
-  const pines=[make(pine(32,!low),true,trees),make(pine(37,false),true,trees)]
-  const oaks=[make(oak(127,!low),true,trees),make(oak(31,false),true,trees)]
-  const clump=make(bush(113)),stones=make(rock(38,0x928e7e)),ore=make(rock(31,0x746663))
+  const pines=[make(pine(32,!low),!software,trees),make(pine(37,false),!software,trees)]
+  const oaks=[make(oak(127,!low),!software,trees),make(oak(31,false),!software,trees)]
+  const clump=make(bush(113),!software),stones=make(rock(38,0x928e7e)),ore=make(rock(31,0x746663))
   const tuft=make(grass(48),false),daisy=make(grass(49,true),false),poppy=make(grass(50,true),false)
-  const corn=make(wheat(43),false)
+  const corn=make(wheat(43),false),rushes=make(reeds(),false)
   const extras=new Kit()
+  const simple=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  group.own.push(simple)
+  if(software)group.proxy=simple
+  const silhouettes=software?[new Instances(silhouette(true),simple,true),new Instances(silhouette(false),simple,true)]:null
   const areas=state.towns.flatMap(t=>t.buildings.flatMap(b=>b?[{p:b.at,r:radius(b.kind)}]:[]))
+  if(state.banners)for(const p of land.posts)areas.push({p,r:3.85})
   const walls=state.towns.flatMap(t=>t.walls)
   const clear=(x:number,z:number,d:number)=>{
     const p:Point=[x,z]
     return !areas.some(a=>Math.abs(a.p[0]-x)<d+a.r && Math.abs(a.p[1]-z)<d+a.r&&dist(p,a.p)<a.r+d)
       && !walls.some(w=>segment(p,w.a,w.b)<d+.4)
   }
-  const sides=state.mode==='duel'?[0,1]:[0]
+  const sides=state.mode==='duel'||state.mode==='skirmish'?[0,1]:[0]
   const crops:Point[]=[]
   for(const s of sides) {
     for(const f of state.towns[s].buildings){
       if(f?.kind!=='farm')continue
+      rnd.seed=hash(Math.round(f.at[0]*2),Math.round(f.at[1]*2))*0xffffffff
       const center=mirror(f.at,s)
       const p=mirror([center[0]+1.15,center[1]+4.43],s)
       crops.push(p)
@@ -175,6 +234,9 @@ export function vegetation(land:Land,state:State,mat:T.Material,low=false){
     if(clear(x,z,.13))cart(extras,x,land.y(x,z),z,-.178+s*Math.PI)
   }
   const field=(x:number,z:number)=>crops.some(([cx,cz])=>Math.abs(cx-x)<3.15&&Math.abs(cz-z)<2.33)
+  // Leave the foreground of the cornfields and the approach to the mill
+  // open on both sides, so the sails and sheaves stay legible.
+  const nearCrops=(x:number,z:number)=>crops.some(([cx,cz])=>Math.abs(cx-x)<5.2&&Math.abs(cz-z)<5.75)
   const shadow=(x:number,z:number,r:number)=>land.patch(x,z,r,'rgba(24,43,20,.48)',.18,.88)
   function tree(x:number,z:number,scale:number,evergreen:boolean,near:boolean){
     const y=land.y(x,z),angle=rnd.n(0,tau)
@@ -182,6 +244,8 @@ export function vegetation(land:Land,state:State,mat:T.Material,low=false){
     const color=evergreen?rnd.pick([0xc8e4ed,0xc0dfee,0xe6f3ff,0xdbe7ba,0xffffdb]):rnd.pick([0xe6f4bf,0xe3f4aa,0xe9ffc1,0xffce84,0xebffd1,0xc8eea0,0xb8e6d9])
     const sy=scale*rnd.n(.92,1.24)
     ;(evergreen?pines:oaks)[variant].add(x,y-.05,z,angle,scale,sy,color)
+    silhouettes?.[evergreen?0:1].add(x,y-.05,z,angle,scale,sy,color)
+    if(y<3.12)land.crown(x,z,scale*(evergreen?1.31:1.75),y+sy*(evergreen?4.7:3.88))
     shadow(x,z,scale*(evergreen?2.36:2.91))
     if(near&&rnd.chance(.41))clump.add(x+.55,y,z-.3,angle,.93)
   }
@@ -189,6 +253,9 @@ export function vegetation(land:Land,state:State,mat:T.Material,low=false){
   const span=low?1.95:1.61
   for(let iz=g.z0+.4;iz<g.z0+g.h-1;iz+=span){
     for(let ix=g.x0+.5;ix<g.x0+g.w-1;ix+=span) {
+      // A building removes overlapping plants only. Later candidates
+      // retain their shape and position, including after loading a save.
+      rnd.seed=hash(Math.round(ix*10)+87,Math.round(iz*10))*0xffffffff
       const x=ix+rnd.n(-.67,.67),z=iz+rnd.n(-.693,.693)
       const zone=land.zone(x,z),y=land.y(x,z)
       const close=sides.some(s=>dist(mirror([x,z],s),[0,0])<25)
@@ -208,7 +275,7 @@ export function vegetation(land:Land,state:State,mat:T.Material,low=false){
       }
       if(wild||rnd.chance(.145+noise(x*.11,z*.13)*.053)){
         const scale=rnd.n(.62,wild?1.32:.961)
-        if(clear(x,z,scale*.93)&&road>scale*.681&&y<9.3) {
+        if(clear(x,z,scale*1.14)&&road>scale*.86&&y<9.3&&!nearCrops(x,z)) {
           const pine=(wild&&rnd.chance(.57))||(zone===6&&rnd.chance(.88))
           tree(x,z,scale,pine,close)
         }
@@ -221,13 +288,16 @@ export function vegetation(land:Land,state:State,mat:T.Material,low=false){
   }
   // Lots of scale cues in the playable part of the valley.
   for(let i=0;i<(low?6500:16500);i++){
+    rnd.seed=hash(i,1703)*0xffffffff
     const x=rnd.n(-32,64),z=rnd.n(-31,36),zone=land.zone(x,z)
     const y=land.y(x,z)
     if(y<-.19||zone===7||field(x,z)||!clear(x,z,.021))continue
     const road=land.pathDistance([x,z],1.3)
     const a=rnd.n(0,tau),s=rnd.n(.45,1.13)
     if(y<.37&&road>.18){
-      if(rnd.chance(.42)){
+      if(y<.24&&noise(x*.51,z*.57)>.416&&rnd.chance(.79)){
+        rushes.add(x,y,z,a,s*1.12,1.13*s+.18)
+      } else if(rnd.chance(.42)){
         stones.add(x,y-.062,z,a,s*.39,s*.33)
         shadow(x,z,s*.6)
       } else tuft.add(x,y,z,a,s,s*2.31)
@@ -238,7 +308,11 @@ export function vegetation(land:Land,state:State,mat:T.Material,low=false){
     else if(rnd.chance(.19)&&zone===0) (rnd.chance(.7)?daisy:poppy).add(x,y,z,a,s,s*.86)
     else if(zone!==1&&rnd.chance(.71))tuft.add(x,y,z,a,s,s)
   }
-  for(const b of bundles)if(b.items.length)group.add(b.finish())
+  for(const b of bundles)if(b.items.length){
+    const fixed=b===stones||b===ore||b===corn
+    b.finish(fixed?group:group.detail)
+  }
+  if(silhouettes)for(const b of silhouettes)b.finish(group.distant)
   group.add(extras.mesh(mat))
   return group
 }

@@ -1,12 +1,13 @@
 import {Soundscape} from './audio'
-import {LocalGame,LanGame,inRoom,type Frame} from './engine'
+import {LocalGame,LanGame,inRoom,estimate,type Estimate,type Frame} from './engine'
 import {Input} from './input'
 import {World,type Hit,type Quality} from './world/world'
 import {built,clamp,dist,homes,mirror,type Command,type Point,type Catalog,type State,type Job,type Kind,type Target,type Formation,type Mode} from './state'
 import {Hud} from './ui/hud'
 import {AUTO,SAVE,persist,preferences,read,write,type Panel,type Dialog,type Selection,type Tool,type Settings} from './ui/settings'
-import {fortType,lineTool,placement,labelAt} from './ui/field'
+import {fortType,lineTool,anchorIssue,labelAt,snap} from './ui/field'
 import {buildingName} from './ui/panels'
+import {describe} from './ui/icons'
 
 const error=(e:unknown)=>e instanceof Error?e.message:String(e)
 const nextPaint=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
@@ -19,6 +20,7 @@ export class App {
   world!:World
   private local!:LocalGame
   net?:LanGame
+  claimIn:number|null=null
   status:Frame['status']|'disconnected'='waiting'
   side=0
   room=false
@@ -33,7 +35,11 @@ export class App {
   selected:Selection|null=null
   tool:Tool|null=null
   pointer:Point|null=null
+  mark:Point|null=null
   from:Point|null=null
+  plan?:Estimate
+  planIssue=''
+  private forecastKey=''
   ping:{at:Point,ts:number}|null=null
   box:{x:number,y:number,u:number,v:number}|null=null
   readonly hud=new Hud(this)
@@ -70,7 +76,7 @@ export class App {
       if(!this.room&&latest){
         try{await this.solo('campaign',latest)}catch{
           await this.solo('campaign')
-          this.hud.notify('Die letzte Sicherung ist nicht lesbar.',true)
+          this.hud.notify('Die letzte Seite der Chronik ist unleserlich.',true)
         }
       }else await this.solo('campaign')
       if(this.room)this.modal='join'
@@ -104,7 +110,7 @@ export class App {
     const game=await LocalGame.create('duel',s.land)
     const c=await game.catalog(s.land)
     this.replace(game,c,s,frame.side,net)
-    this.status=frame.status
+    this.status=frame.status;this.claimIn=frame.claim_in
     if(s.winner!==null)this.modal='finish'
     else if(this.status==='waiting')this.modal='match'
   }
@@ -144,7 +150,7 @@ export class App {
   private async host(){
     this.autosave()
     await this.transition(async()=>{
-      const net=await LanGame.open(this.settings.startLand,this.settings.truce)
+      const net=await LanGame.open(this.settings.startLand,this.settings.truce,this.settings.banners)
       try{await this.connect(net)}catch(e){await net.close();throw e}
     })
   }
@@ -161,7 +167,8 @@ export class App {
     }
   }
   private fail(e:unknown){
-    this.hud.notify(error(e),true)
+    const detail=error(e)
+    this.hud.notify(/(fetch|network|load failed|abort|timeout|TypeError|JSON)/i.test(detail)?'Der Bote kehrt ohne Antwort zurück. Prüft die Anschrift im Brief.':detail,true)
     this.sound.cue('warning')
   }
   private applySound(){
@@ -186,7 +193,7 @@ export class App {
       this.sound.cue(e.ranged?'bow':'hit')
     if(s.winner!==null&&old.winner===null){
       this.modal='finish'
-      this.sound.cue(s.winner===this.side?'win':'lose')
+      this.sound.cue(s.winner===2?'click':s.winner===this.side?'win':'lose')
     }
     const sel=this.selected
     if(sel?.type==='wall'&&!s.towns[sel.side].walls.some(w=>w.id===sel.id))this.clear()
@@ -219,10 +226,12 @@ export class App {
         if(gen!==this.generation)return
         const changed=this.status!==f.status
         if(changed&&f.status==='playing'&&this.modal==='match')this.modal=null
-        if(changed&&f.status==='playing')this.hud.notify('Beide Burgen sind besetzt. Das Duell läuft.')
+        if(changed&&f.status==='playing')this.hud.notify('Beide Banner wehen. Der Zweikampf beginnt.')
+        const claimChanged=this.claimIn!==f.claim_in
+        this.claimIn=f.claim_in
         this.status=f.status;this.reconnectSince=0
         if(f.state.tick!==this.state.tick||changed||f.state.winner!==this.state.winner)this.accept(f.state)
-        if(changed)this.hud.draw()
+        if(changed||claimChanged)this.hud.draw()
         for(const e of f.errors)this.fail(e)
       }else{
         this.fractional-=ticks
@@ -237,7 +246,7 @@ export class App {
         if(this.status!=='disconnected'){
           this.status='disconnected';this.hud.draw()
         }
-        if(error(e).includes('Anmeldung')&&!this.net.host){
+        if(error(e).includes('Geleitbrief')&&!this.net.host){
           await this.leave()
           this.show('join')
           this.fail(e)
@@ -258,6 +267,7 @@ export class App {
     this.elapsed+=dt*Math.max(.25,speed)
     const light=this.settings.light
     this.night=light==='day'?0:light==='dusk'?.49:light==='night'?1:Math.round(clamp(-Math.cos(tick/6000*2*Math.PI)*1.3+.32)*36)/36
+    this.blueprint()
     w.actors(s,tick,dt)
     w.render(this.elapsed,dt,this.night)
     this.hud.paint()
@@ -267,7 +277,7 @@ export class App {
   private async command(cmd:Command):Promise<boolean>{
     if(this.busy)return false
     if(this.net){
-      if(this.status!=='playing'){this.fail('Warte, bis beide Spieler verbunden sind.');return false}
+      if(this.status!=='playing'&&!(this.status==='paused'&&cmd.type==='surrender')){this.fail('Wartet, bis beide Burgherren zugegen sind.');return false}
       this.net.send(cmd)
       this.lastPoll=0
       return true
@@ -282,7 +292,8 @@ export class App {
   }
   clear(){
     this.tool=this.selected=this.panel=this.from=this.box=this.ping=null
-    this.pointer=null
+    this.pointer=this.mark=null
+    this.plan=undefined;this.forecastKey=this.planIssue=''
   }
   dismiss(){
     if(this.modal==='finish')return
@@ -292,6 +303,7 @@ export class App {
   cancel(){
     if(this.modal)this.dismiss()
     else if(this.hidden)this.hidden=false
+    else if(this.mark)this.pointer=this.mark=null
     else if(this.from)this.from=null
     else if(this.tool||this.panel||this.selected)this.clear()
     else this.show('menu')
@@ -326,12 +338,13 @@ export class App {
     this.hud.draw()
   }
   private focus(where:string){
+    if(this.panel==='goal')this.clear()
     const w=this.world
     if(where==='enemy')w.lookAt(homes[1-this.side],44)
     if(where==='home')w.lookAt(homes[this.side],41)
     if(where==='market')w.lookAt(mirror([-2,1.8],this.side),32)
     if(where==='raid'){
-      const u=this.state.squads.find(u=>u.side!==this.side&&u.hp)
+      const u=this.state.squads.find(u=>u.side!==this.side&&u.hp&&!u.garrison)
       if(u)w.lookAt(u.at,47)
     }
   }
@@ -342,26 +355,62 @@ export class App {
       this.sound.cue('click')
     }
   }
+  private blueprint(){
+    const t=this.tool,ghost=this.world.blueprint
+    if(!this.pointer||!t||this.hidden||this.modal){ghost.hide();return}
+    const p=snap(this.pointer),from=this.from
+    const key=[this.generation,t,from,p,this.town.stock,this.town.walls.length,this.town.buildings.length,Math.floor(this.state.tick/6)].join(':')
+    if(lineTool(t)&&!from){
+      this.forecastKey='';this.plan=undefined;this.planIssue=anchorIssue(this,p,t)
+    }else if(key!==this.forecastKey){
+      if(this.forecastKey.split(':').slice(0,4).join(':')!==key.split(':').slice(0,4).join(':')){
+        this.planIssue='';this.plan=undefined
+      }
+      this.forecastKey=key
+      const command:Command=t==='road'?{type:'road',a:from!,b:p}:fortType(t)?{type:'wall',kind:t,a:from!,b:p}:{type:'build',kind:t,at:p}
+      void estimate(this.state,this.side,command).then(plan=>{
+        if(this.forecastKey===key){this.plan=plan;this.planIssue=''}
+      },reason=>{
+        if(this.forecastKey===key){this.plan=undefined;this.planIssue=error(reason)}
+      })
+    }
+    if(t==='road')ghost.hide()
+    else ghost.show(t,p,from,this.plan,!!this.planIssue)
+  }
   toolText(p:Point){
     const t=this.tool
     if(!t)return ''
+    const b=this.plan?.building
+    if(b)return buildingName(this,b.kind)+' · '+(b.rich?'Guter Grund · ':'')+Math.ceil(b.travel/10)+' Sek. zum Markt'
     if(!lineTool(t))return buildingName(this,t as Kind)+' · '+labelAt(this,p)
     if(!this.from)return 'Anfang setzen'
     const d=dist(this.from,p),n=Math.ceil(d/2)
-    return d.toFixed(1).replace('.',',')+' m · '+(t==='road'?'bis '+Math.ceil(d/3)+' Stein':t==='gate'?'3 Holz · 2 Stein':t==='stone'?2*n+' Stein':n+' Holz')
+    return d.toFixed(1).replace('.',',')+' Schritt · '+(this.plan?describe(this.plan.price):t==='road'?'bis '+Math.ceil(d/3)+' Stein':t==='gate'?'3 Holz · 2 Stein':t==='stone'?2*n+' Stein':n+' Holz')
+  }
+  // A finger covers the site during a tap. Leave the model and its price
+  // in view until the player taps it again or approves the order above.
+  touchPlace(at:Point){
+    if(!this.tool)return
+    if(lineTool(this.tool)&&!this.from)void this.place(at,false)
+    else if(this.mark&&dist(at,this.mark)<.53)void this.place(this.mark,false)
+    else{
+      this.pointer=this.mark=at
+      this.hud.draw()
+    }
   }
   async place(at:Point,repeat:boolean){
     const t=this.tool
     if(!t)return
+    if(this.mark)this.pointer=this.mark=null
     if(lineTool(t)){
       if(!this.from){
-        const issue=placement(this,at,t)
+        const issue=anchorIssue(this,at,t)
         if(issue){this.fail(issue);return}
         this.from=at
       }else {
         const a=this.from
         const cmd:Command=fortType(t)?{type:'wall',kind:t,a,b:at}:{type:'road',a,b:at}
-        if(await this.command(cmd))this.from=t==='gate'&&!repeat?null:at
+        if(await this.command(cmd))this.from=at
       }
     }else if(await this.command({type:'build',kind:t as Kind,at})){
       if(!repeat||t==='smithy')this.clear()
@@ -390,7 +439,12 @@ export class App {
         }
         break
       }
-      case 'tool':this.clear();this.tool=v as Tool;break
+      case 'build-here':if(this.mark)await this.place(this.mark,false);break
+      case 'tool':{
+        const from=this.tool&&fortType(this.tool)&&fortType(v as Tool)?this.from:null
+        this.clear();this.tool=v as Tool;this.from=from
+        break
+      }
       case 'go':this.focus(v);break
       case 'zoom':this.input.zoom(v==='in'?.8:1.25);break
       case 'reset':this.world.reset();break
@@ -403,7 +457,7 @@ export class App {
       case 'attack':await this.march(homes[1-this.side],{kind:'castle'});break
       case 'retreat':await this.march(mirror([-5,-4.25],this.side));break
       case 'form':await this.command({type:'form',ids:this.ids,formation:v as Formation});break
-      case 'hold':await this.command({type:'hold',ids:this.ids});break
+      case 'hold':case 'guard':await this.command({type:key,ids:this.ids});break
       case 'toggle':case 'pave':await this.command({type:key,site:n});break
       case 'demolish':{
         const b=this.town.buildings[n]
@@ -418,12 +472,15 @@ export class App {
       case 'cancel':await this.command({type:'cancel',slot:n});break
       case 'horn':if(await this.command({type:'horn'})){this.clear();this.focus('raid')};break
       case 'envoy':await this.command({type:'envoy'});break
+      case 'claim':
+        if(this.net&&this.status==='paused'&&this.claimIn===0){this.net.send({type:'claim'});this.lastPoll=0}
+        break
       case 'surrender':this.show('surrender');break
       case 'confirm-surrender':this.dismiss();await this.command({type:'surrender'});break
       case 'continue':if(await this.command({type:'continue'})){this.clear();this.dismiss()};break
       case 'save':{
         const ok=write(SAVE,JSON.stringify(this.state))
-        this.hud.notify(ok?'Spielstand gespeichert.':'Kein Speicherplatz verfügbar.',!ok)
+        this.hud.notify(ok?'Der Schreiber hat Eure Chronik versiegelt.':'Der Schreiber findet keinen Platz in der Chronik.',!ok)
         if(ok)this.dismiss()
         break
       }
@@ -437,6 +494,13 @@ export class App {
       case 'leave':await this.leave();break
       case 'land':this.settings.startLand=v as Settings['startLand'];break
       case 'truce':this.settings.truce=n;break
+      case 'rules':this.settings.banners=v==='banner';break
+      case 'banner':
+        if(this.panel==='goal')this.clear()
+        this.world.goal.tilt=Math.max(this.world.goal.tilt,n===1?.865:1.027)
+        this.world.lookAt(this.catalog.posts[n],36)
+        break
+      case 'take':await this.march(this.catalog.posts[n]);break
       case 'sound':case 'music':{
         if(key==='music'){
           this.settings.music=!this.settings.music||!this.settings.sound
@@ -450,7 +514,7 @@ export class App {
         try{
           if(document.fullscreenElement)await document.exitFullscreen()
           else await document.documentElement.requestFullscreen()
-        }catch{this.hud.notify('Vollbild ist hier nicht verfügbar.',true)}
+        }catch{this.hud.notify('Der Blick lässt sich hier nicht weiter öffnen.',true)}
         break
       case 'tips':this.settings.tips=!this.settings.tips;break
       case 'light':this.settings.light=v as Settings['light'];break
@@ -459,7 +523,7 @@ export class App {
         this.world.setQuality(this.settings.quality,this.state)
         break
     }
-    if(['tips','light','quality','land','truce','sound','music'].includes(key))persist(this.settings)
+    if(['tips','light','quality','land','truce','rules','sound','music'].includes(key))persist(this.settings)
     this.hud.draw()
   }
 }

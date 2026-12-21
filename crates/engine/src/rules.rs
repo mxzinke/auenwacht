@@ -3,6 +3,11 @@ use serde::{Deserialize, Serialize};
 
 pub const HZ: u32 = 10;
 pub const LIMIT: u32 = 200;
+pub const CASTLE_HP: u32 = 480;
+pub const KEEP_GAIN: u32 = 240;
+pub const ENVOY_TICKS: u32 = 45 * HZ;
+/// The two players are 0 and 1. This outcome never names a player.
+pub const DRAW: usize = 2;
 pub const MAX_ARMY: usize = 10;
 pub const WOOD: usize = 0;
 pub const STONE: usize = 1;
@@ -66,7 +71,7 @@ impl Kind {
             Quarry => ("Steinbruch", 5, 0, 16, None, Some(STONE), 4),
             Farm => ("Kornhof", 5, 2, 14, None, Some(GRAIN), 3),
             Mill => ("Windmühle", 6, 4, 10, Some(GRAIN), Some(FLOUR), 2),
-            Bakery => ("Backstube", 4, 3, 10, Some(FLOUR), Some(BREAD), 4),
+            Bakery => ("Backstube", 4, 3, 10, Some(FLOUR), Some(BREAD), 2),
             Mine => ("Eisenmine", 7, 4, 18, None, Some(IRON), 2),
             House => ("Wohnhaus", 5, 2, 0, None, None, 0),
             Smithy => ("Schmiede", 6, 4, 0, None, None, 0),
@@ -195,9 +200,9 @@ pub const TRADES: [Deal; 8] = [
 ];
 // The three seals provide a peaceful route to victory in the solo scenario.
 pub const PACT: [Goods; 3] = [
-    [6, 0, 0, 0, 6, 0, 2],
-    [0, 8, 4, 0, 9, 0, 5],
-    [12, 0, 0, 0, 14, 4, 10],
+    [6, 0, 0, 0, 4, 0, 2],
+    [0, 6, 3, 0, 5, 4, 4],
+    [10, 0, 3, 0, 14, 5, 10],
 ];
 
 #[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq)]
@@ -241,6 +246,7 @@ pub enum Target {
     Wall { id: u32 },
     Castle,
     Tower { site: usize },
+    Workshop { site: usize },
 }
 
 #[derive(Deserialize, Debug, Clone, PartialEq, Serialize)]
@@ -290,6 +296,9 @@ pub enum Command {
         formation: Formation,
     },
     Hold {
+        ids: Vec<u32>,
+    },
+    Guard {
         ids: Vec<u32>,
     },
     Trade {

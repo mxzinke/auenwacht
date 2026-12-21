@@ -13,6 +13,6 @@ async function start(){
 start().catch(e=>{
   console.error(e)
   const el=document.querySelector<HTMLElement>('#loading')!
-  el.textContent=/webgl|context/i.test(String(e))?'Für die 3D-Karte wird WebGL 2 benötigt. Aktiviere die Grafikbeschleunigung und lade das Spiel neu.':'Die Karte konnte nicht geladen werden. '+String(e)
+  el.textContent=/webgl|context/i.test(String(e))?'Die Landkarte bleibt im Nebel. Versucht es von einem anderen Platz aus.':'Der Weg ins Tal ist versperrt. Versucht es noch einmal.'
   document.querySelector<HTMLElement>('#retry')!.hidden=false
 })

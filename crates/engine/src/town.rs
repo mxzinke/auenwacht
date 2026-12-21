@@ -31,6 +31,9 @@ pub struct SiteState {
     pub left: u32,
     pub on: bool,
     pub made: u32,
+    /// A raided workshop keeps its cargo but cannot work or ship goods.
+    #[serde(default)]
+    pub disruption: u32,
 }
 
 impl SiteState {
@@ -47,6 +50,7 @@ impl SiteState {
             left: 0,
             on: true,
             made: 0,
+            disruption: 0,
         }
     }
 
@@ -85,6 +89,8 @@ pub struct Town {
     pub walls: Vec<Wall>,
     pub queue: Vec<Task>,
     pub castle: u32,
+    #[serde(default)]
+    pub under_fire: u32,
     pub infirmary: bool,
     pub keep: bool,
     pub seals: u32,
@@ -104,7 +110,8 @@ impl Town {
             paving: vec![],
             walls: vec![],
             queue: Vec::new(),
-            castle: 200,
+            castle: CASTLE_HP,
+            under_fire: 0,
             infirmary: false,
             keep: false,
             seals: 0,
@@ -157,7 +164,7 @@ fn work_time(kind: Kind, rich: bool) -> u32 {
 
 impl Town {
     pub fn max_hp(&self) -> u32 {
-        if self.keep { 340 } else { 200 }
+        CASTLE_HP + if self.keep { KEEP_GAIN } else { 0 }
     }
 
     pub fn census(&mut self, army: usize) {
@@ -172,6 +179,27 @@ impl Town {
             if b.kind.needs_worker() {
                 self.residents += 1;
             }
+        }
+    }
+
+    pub fn can_send_envoy(&self) -> Result<(), String> {
+        match self.seals {
+            1 if self.produced[IRON] < 4 => {
+                Err("Lasst zuerst vier Eisen aus Eurer Mine liefern.".into())
+            }
+            2 if self
+                .buildings
+                .iter()
+                .flatten()
+                .filter(|b| {
+                    b.kind == Kind::Bakery && b.built() && b.on && b.travel > 0 && b.disruption == 0
+                })
+                .count()
+                < 2 =>
+            {
+                Err("Zwei Backstuben müssen den Markt beliefern.".into())
+            }
+            _ => Ok(()),
         }
     }
 
@@ -198,10 +226,10 @@ impl Town {
         ground: &Ground,
     ) -> Result<(), String> {
         if !BUILDINGS.contains(&kind) {
-            return Err("Diese Bauart ist nicht verfügbar.".into());
+            return Err("Dieses Haus könnt Ihr hier nicht errichten.".into());
         }
         if kind.needs_worker() && self.residents >= self.homes {
-            return Err("Baue zuerst ein Wohnhaus.".into());
+            return Err("Baut zuerst ein Wohnhaus.".into());
         }
         let rich = match kind {
             Kind::Mine => ground.near(at, ORE, 7),
@@ -211,7 +239,7 @@ impl Town {
             _ => false,
         };
         if kind == Kind::Mine && !rich {
-            return Err("Wähle einen Platz im Umkreis von 7 m um eine Erzader.".into());
+            return Err("Wählt einen Platz binnen sieben Schritt um eine Erzader.".into());
         }
         if kind == Kind::Smithy && self.buildings.iter().flatten().any(|b| b.kind == kind) {
             return Err("Eine Schmiede genügt für die ganze Wache.".into());
@@ -222,7 +250,7 @@ impl Town {
             .position(Option::is_none)
             .unwrap_or(self.buildings.len());
         if slot >= 64 {
-            return Err("Die Siedlung hat ihre Ausbaugrenze erreicht.".into());
+            return Err("Das Dorf hat keinen Platz mehr.".into());
         }
         self.pay(kind.plan().price)?;
         let mut b = SiteState::new(kind, at, path, rich);
@@ -260,13 +288,16 @@ impl Town {
                 .count()
                 == 1
         {
-            return Err("Behalte mindestens ein Forsthaus.".into());
+            return Err("Behaltet wenigstens ein Forsthaus.".into());
         }
         let refund = b
             .kind
             .plan()
             .price
             .map(|n| if b.built() { n / 2 } else { n });
+        for (total, amount) in self.spent.iter_mut().zip(refund) {
+            *total = total.saturating_sub(amount);
+        }
         credit(&mut self.stock, refund);
         self.buildings[site] = None;
         Ok(())
@@ -274,7 +305,7 @@ impl Town {
 
     pub fn pave(&mut self, path: Vec<Point>) -> Result<(), String> {
         if self.paving.len() >= 100 {
-            return Err("Alle Pflasterer sind ausgelastet.".into());
+            return Err("Alle Pflasterer sind am Werk.".into());
         }
         let len = unpaved_length(&path, &self.paving);
         if len <= 0.01 {
@@ -310,7 +341,7 @@ impl Town {
         mut mail: usize,
     ) -> Result<(), String> {
         if self.queue.len() >= 5 {
-            return Err("Alle fünf Auftragsplätze sind belegt.".into());
+            return Err("Fünf Aufträge liegen schon beim Meister.".into());
         }
         let mut count = army;
         for task in &self.queue {
@@ -326,12 +357,12 @@ impl Town {
         }
         let order = job.order();
         if order.forge && !self.has(Kind::Smithy) {
-            return Err("Baue zuerst eine Schmiede.".into());
+            return Err("Baut zuerst eine Schmiede.".into());
         }
         let busy = self.queue.iter().any(|q| q.job == job);
         match job {
             Job::Spear | Job::Bow | Job::Ram if self.residents + 3 > self.homes => {
-                return Err("Baue ein Wohnhaus für neue Wachen.".into());
+                return Err("Baut ein Wohnhaus für die neuen Wachen.".into());
             }
             Job::Spear | Job::Bow | Job::Ram if count >= MAX_ARMY => {
                 return Err("Die Garnison ist voll.".into());
@@ -346,8 +377,11 @@ impl Town {
             Job::Keep if busy || self.keep => {
                 return Err("Der Wehrgang steht oder ist in Arbeit.".into());
             }
+            Job::Repair if self.under_fire > 0 => {
+                return Err("Das Tor steht unter Beschuss. Wehrt die Angreifer ab.".into());
+            }
             Job::Repair if busy || self.castle == self.max_hp() => {
-                return Err("Das Tor ist intakt oder wird repariert.".into());
+                return Err("Das Tor ist heil oder wird schon ausgebessert.".into());
             }
             _ => {}
         }
@@ -373,16 +407,20 @@ impl Town {
             if count < shields + self.queue.iter().filter(|q| q.job == Job::Shield).count()
                 || count < mail + self.queue.iter().filter(|q| q.job == Job::Mail).count()
             {
-                return Err("Storniere erst die zugehörige Ausrüstung.".into());
+                return Err("Widerruft erst den Auftrag für das Rüstzeug.".into());
             }
         }
         let refund = task.job.order().price;
         self.queue.remove(slot);
+        for (total, amount) in self.spent.iter_mut().zip(refund) {
+            *total = total.saturating_sub(amount);
+        }
         credit(&mut self.stock, refund);
         Ok(())
     }
 
     pub fn tick(&mut self, tick: u32, army: usize, finished: &mut Vec<Kind>) -> Option<Job> {
+        self.under_fire = self.under_fire.saturating_sub(1);
         if tick.is_multiple_of(45 * HZ) {
             let eaten = ((self.residents + army as u32).div_ceil(9)).min(self.stock[BREAD]);
             self.stock[BREAD] -= eaten;
@@ -393,6 +431,10 @@ impl Town {
             let Some(b) = &self.buildings[i] else {
                 continue;
             };
+            if b.disruption > 0 {
+                self.buildings[i].as_mut().unwrap().disruption -= 1;
+                continue;
+            }
             if b.phase == Phase::Ready || b.travel == 0 {
                 continue;
             }
@@ -452,6 +494,9 @@ impl Town {
             }
         }
         let order = self.queue.first_mut()?;
+        if order.job == Job::Repair && self.under_fire > 0 {
+            return None;
+        }
         order.left = order.left.saturating_sub(1);
         if order.left == 0 {
             Some(self.queue.remove(0).job)
@@ -481,7 +526,7 @@ pub fn unpaved_length(path: &[Point], paving: &[Vec<Point>]) -> f32 {
 
 pub fn travel_time(path: &[Point], paving: &[Vec<Point>]) -> u32 {
     let distance: f32 = path.windows(2).map(|p| distance(p[0], p[1])).sum();
-    ((distance * 2. + unpaved_length(path, paving)) / 3. / 0.16)
+    ((distance * 2. + unpaved_length(path, paving)) / 3. / 0.16 - 0.0001)
         .ceil()
         .max(1.) as u32
 }
@@ -495,7 +540,7 @@ pub fn can_place(
     road: bool,
 ) -> Result<(), String> {
     if index(at).is_none() || mirror(at, side)[0] + radius > 15.9 {
-        return Err("Baue innerhalb deines Gebiets.".into());
+        return Err("Baut innerhalb Eurer Grenzen.".into());
     }
     let h = ground.level(at);
     for i in area(at, radius.max(0.75)) {
@@ -503,7 +548,7 @@ pub fn can_place(
             return Err("Zu steil oder zu nah am Wasser.".into());
         }
         if !road && ground.roads[i] {
-            return Err("Halte die Straße frei.".into());
+            return Err("Haltet die Straße frei.".into());
         }
     }
     for t in towns {
@@ -527,7 +572,7 @@ pub fn can_place(
                     .any(|e| segment_dist(at, e[0], e[1]) < radius + 0.2)
             })
         {
-            return Err("Halte den Pflasterweg frei.".into());
+            return Err("Haltet den Pflasterweg frei.".into());
         }
     }
     Ok(())
@@ -542,7 +587,7 @@ pub fn supply_route(
     let grid = Grid::new(ground, towns, side, Travel::Supply);
     let mut path = grid
         .route(square(side), at)
-        .ok_or("Kein Weg zum Markt. Setze ein Tor in die Mauer.")?;
+        .ok_or("Kein Weg zum Markt. Setzt ein Tor in die Mauer.")?;
     if distance(*path.last().unwrap(), at) > 0.8 {
         return Err("Kein freier Zugang.".into());
     }

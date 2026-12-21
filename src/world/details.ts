@@ -40,11 +40,11 @@ export function arch(m:Kit,x:number,y:number,z:number,r:number,thick:number,dept
 export function windowBox(m:HouseKit,x:number,y:number,z:number,w=.42,h=.55,shutters=0,arched=false){
   const half=w*.5,bot=y-h/2,top=y+h/2
   m.box(x,y,z,w+.095,h+.09,.07,Dark)
-  m.box(x,y,z+.04,w,h,.03,0x243139)
+  m.box(x,y,z+.04,w,h,.03,0x30414d,Skin.Glass)
   if(arched){
     for(let i=0;i<8;i++){
       const arcs=(n:number):Vec=>[x+Math.cos(n*Math.PI/8)*half,top+Math.sin(n*Math.PI/8)*half,z+.056]
-      m.tri([x,top,z+.056],arcs(i),arcs(i+1),0x212b32)
+      m.tri([x,top,z+.056],arcs(i),arcs(i+1),0x293d44,Skin.Glass)
     }
     arch(m,x,top,z+.025,half,.058,.092,7,0xe2d1af)
   }
@@ -128,7 +128,7 @@ export function timber(m:Kit,x:number,y:number,z:number,num=3){
   }
 }
 export function lantern(m:HouseKit,x:number,y:number,z:number){
-  m.box(x,y,z,.125,.203,.125,0xffc15a)
+  m.box(x,y,z,.125,.203,.125,0xffc15a,Skin.Glass)
   m.cylinder(x,y+.092,z,.136,.03,.09,Dark,4)
   m.cylinder(x,y-.15,z,.052,.11,.07,Metal,4)
   m.lamp(x,y,z)

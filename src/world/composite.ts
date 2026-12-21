@@ -73,7 +73,7 @@ export class Composite {
   private readonly scene=new T.Scene()
   private key=''
   private readonly resolution=new T.Vector2()
-  private software:boolean
+  readonly software:boolean
   constructor(private r:T.WebGLRenderer){
     const gl=r.getContext()
     const info=gl.getExtension('WEBGL_debug_renderer_info')
@@ -99,12 +99,12 @@ export class Composite {
   render(scene:T.Scene,camera:T.PerspectiveCamera,zoom:number,quality:Quality,moving:boolean){
     const r=this.r
     r.getDrawingBufferSize(this.resolution)
-    const factor=moving&&this.software?.54:1
+    const factor=moving&&this.software?.49:1
     const width=Math.round(this.resolution.x*factor),height=Math.round(this.resolution.y*factor)
     const key=camera.matrixWorld.elements.join(',')+','+width+','+height+','+quality+','+camera.fov
     if(this.key!==key){
       this.key=key
-      const samples=quality==='low'||this.software&&moving?0:Math.min(r.capabilities.maxSamples,4)
+      const samples=quality==='low'||this.software&&quality!=='high'?0:Math.min(r.capabilities.maxSamples,4)
       if(this.base.samples!==samples) {this.base.dispose();this.base.samples=samples}
       this.base.setSize(width,height)
       this.colour.setSize(width,height)

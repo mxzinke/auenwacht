@@ -20,6 +20,7 @@ pub enum Travel {
 
 pub struct Grid {
     costs: Vec<u16>,
+    side: usize,
 }
 
 impl Grid {
@@ -80,7 +81,11 @@ impl Grid {
                 }
             }
         }
-        Self { costs }
+        Self { costs, side }
+    }
+
+    fn rank(&self, i: usize) -> usize {
+        if self.side == 1 { N - 1 - i } else { i }
     }
 
     pub fn route(&self, start: Point, end: Point) -> Option<Vec<Point>> {
@@ -89,7 +94,7 @@ impl Grid {
         let d = if self.costs[d] == STOP {
             area(end, 3.8)
                 .filter(|&i| self.costs[i] != STOP)
-                .min_by_key(|&i| (distance(point(i), end) * 100.) as u32)?
+                .min_by_key(|&i| ((distance(point(i), end) * 100.) as u32, self.rank(i)))?
         } else {
             d
         };
@@ -99,9 +104,10 @@ impl Grid {
         let mut best = vec![u32::MAX; N];
         let mut parent = vec![usize::MAX; N];
         let mut heap = BinaryHeap::new();
-        heap.push(Reverse((0, 0, s)));
+        heap.push(Reverse((0, 0, self.rank(s))));
         best[s] = 0;
-        while let Some(Reverse((_, cost, i))) = heap.pop() {
+        while let Some(Reverse((_, cost, rank))) = heap.pop() {
+            let i = self.rank(rank);
             if best[i] != cost {
                 continue;
             }
@@ -150,7 +156,7 @@ impl Grid {
                         best[j] = next;
                         let heuristic =
                             (d % W).abs_diff(j % W).max((d / W).abs_diff(j / W)) as u32 * 80;
-                        heap.push(Reverse((next + heuristic, next, j)));
+                        heap.push(Reverse((next + heuristic, next, self.rank(j))));
                     }
                 }
             }
@@ -161,9 +167,10 @@ impl Grid {
 
 pub fn area(at: Point, r: f32) -> impl Iterator<Item = usize> {
     let n = (r + 1.).ceil().min(60.) as i32;
+    let base = at.map(f32::floor);
     (-n..=n).flat_map(move |z| {
         (-n..=n).filter_map(move |x| {
-            let i = index([at[0] + x as f32, at[1] + z as f32])?;
+            let i = index([base[0] + x as f32, base[1] + z as f32])?;
             (distance(point(i), at) <= r).then_some(i)
         })
     })

@@ -1,13 +1,16 @@
 //! Auenwacht. One authoritative, fixed-step simulation for native play, the
 //! WebAssembly client and LAN rooms. Time is supplied by the host, never read
 //! from the system clock. All player actions go through Game::command.
+mod banners;
 mod battle;
+mod captain;
 mod map;
 mod navigation;
 mod rules;
 mod terrain;
 mod town;
 
+pub use banners::*;
 use battle::{Squad, Strike};
 use map::network;
 use navigation::{Grid, Travel};
@@ -18,12 +21,13 @@ pub use terrain::Landscape;
 use terrain::*;
 use town::{Phase, Town, Wall, can_place, supply_route};
 
-pub const SAVE_VERSION: u32 = 1;
+pub const SAVE_VERSION: u32 = 2;
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
     Campaign,
     Free,
+    Skirmish,
     Duel,
 }
 
@@ -42,6 +46,8 @@ pub struct Game {
     pub land: Landscape,
     pub tick: u32,
     pub truce: u32,
+    #[serde(default)]
+    pub banners: Option<Banners>,
     pub towns: [Town; 2],
     pub squads: Vec<Squad>,
     pub strikes: Vec<Strike>,
@@ -56,7 +62,8 @@ pub struct Game {
 
 pub fn catalog(land: Landscape) -> String {
     json!({
-        "hz":HZ, "limit":LIMIT, "maxArmy":MAX_ARMY, "net":network(), "ground":ground(land),
+        "hz":HZ, "castleHp":CASTLE_HP, "keepGain":KEEP_GAIN, "envoyTicks":ENVOY_TICKS, "limit":LIMIT, "maxArmy":MAX_ARMY, "net":network(), "ground":ground(land),
+        "posts":POSTS,"postRadius":POST_RADIUS,"claimTicks":CLAIM_TICKS,"holdTicks":HOLD_TICKS,
         "plans":BUILDINGS.map(Kind::plan), "orders":JOBS.map(Job::order),
         "trades":TRADES, "goods":GOODS, "pact":PACT,
     })
@@ -73,19 +80,20 @@ impl Game {
             mode,
             land,
             tick: 0,
-            truce: if mode == Mode::Duel { 60 * HZ } else { 0 },
+            truce: if mode.two_towns() { 60 * HZ } else { 0 },
+            banners: (mode == Mode::Skirmish).then(Banners::default),
             towns: [Town::new(0), Town::new(1)],
             squads: vec![],
             strikes: vec![],
             log: vec![],
             wave: 0,
             raid: false,
-            next_wave: 0,
+            next_wave: if mode == Mode::Campaign { 240 * HZ } else { 0 },
             winner: None,
             ending: String::new(),
             next_id: 1,
         };
-        for side in 0..if mode == Mode::Duel { 2 } else { 1 } {
+        for side in 0..if mode.two_towns() { 2 } else { 1 } {
             for (p, role) in [
                 ([7.9, 2.4], Job::Spear),
                 ([-5.1, -2.25], Job::Spear),
@@ -99,18 +107,20 @@ impl Game {
                 game.towns[side].stock = [85, 65, 20, 20, 60, 30, 50];
             }
         }
-        if mode != Mode::Duel {
+        if !mode.two_towns() {
             game.towns[1].buildings.truncate(1);
-            game.towns[1].census(0);
+            if mode == Mode::Campaign {
+                game.garrison();
+            }
+            game.towns[1].census(game.squads.iter().filter(|u| u.side == 1).count());
         }
         let greeting = match mode {
             Mode::Campaign => {
-                "Die Wacht ist besetzt. Sichere das Tal mit der Klinge oder einem Handelspakt."
+                "Die Wacht ist besetzt. Sichert das Tal mit der Klinge oder einem Handelspakt."
             }
-            Mode::Free => "Baue in Ruhe. Mit dem Horn kannst du einen Angriff auslösen.",
-            Mode::Duel => {
-                "Beide Burgen sind besetzt. Nach einer Minute endet der Waffenstillstand."
-            }
+            Mode::Free => "Baut in Frieden. Euer Horn ruft die Feinde ins Tal.",
+            Mode::Skirmish => "Haltet zwei der drei Banner für insgesamt zwei Minuten.",
+            Mode::Duel => "Beide Burgen sind besetzt. Wer das gegnerische Tor bricht, gewinnt.",
         };
         game.note(2, greeting, "ready");
         game
@@ -126,6 +136,16 @@ impl Game {
             self.log.remove(0);
         }
     }
+    /// Only the room can adjudicate a timeout. It is intentionally not an
+    /// engine command, since simulation time stops when a peer disconnects.
+    pub fn win_by_absence(&mut self, side: usize) -> Result<(), String> {
+        if self.mode != Mode::Duel || self.winner.is_some() || side > 1 {
+            return Err("Diese Partie kann nicht gewertet werden.".into());
+        }
+        self.end(side, "absence");
+        Ok(())
+    }
+
     fn end(&mut self, side: usize, why: &str) {
         self.winner = Some(side);
         self.ending = why.to_owned();
@@ -137,12 +157,29 @@ impl Game {
 
     pub fn restore(data: &str) -> Result<Self, String> {
         if data.len() > 2_000_000 {
-            return Err("Spielstand ist zu groß.".into());
+            return Err("Diese Chronik ist zu lang.".into());
         }
-        let state: Self =
-            serde_json::from_str(data).map_err(|_| "Der Spielstand ist beschädigt.")?;
+        let mut state: Self =
+            serde_json::from_str(data).map_err(|_| "Die Schrift ist verblasst.")?;
+        if state.version == 1 {
+            for t in &mut state.towns {
+                let old = if t.keep { 340 } else { 200 };
+                t.castle = t.castle.min(old) * t.max_hp() / old;
+            }
+            if state.mode == Mode::Campaign && state.winner.is_none() {
+                if !state.raid && state.next_wave == 0 {
+                    state.next_wave = state.tick.saturating_add(240 * HZ);
+                }
+                if state.next_id < 1_000_000_000 {
+                    state.garrison();
+                }
+            }
+            state.version = SAVE_VERSION;
+        }
         if state.version != SAVE_VERSION
             || state.mode == Mode::Duel
+            || state.banners.is_some() != (state.mode == Mode::Skirmish)
+            || state.banners.as_ref().is_some_and(|b| !b.valid())
             || state.tick > 1_000_000_000
             || state.next_id > 1_000_000_000
             || state.wave > 10_000
@@ -150,15 +187,31 @@ impl Game {
             || state.squads.iter().any(|u| {
                 u.side > 1
                     || u.hp > 150
+                    || u.post.is_some_and(|p| index(p).is_none())
                     || !u.kind.recruit()
                     || index(u.at).is_none()
                     || u.path.iter().any(|p| index(*p).is_none())
             })
         {
-            return Err("Dieser Spielstand wird nicht unterstützt.".into());
+            return Err("Die Chronik ist nicht mehr lesbar.".into());
         }
         for town in &state.towns {
             if town.seals > 3
+                || town.castle > town.max_hp()
+                || town.paving.len() > 100
+                || town
+                    .paving
+                    .iter()
+                    .any(|road| road.iter().any(|p| index(*p).is_none()))
+                || town
+                    .walls
+                    .iter()
+                    .any(|w| index(w.a).is_none() || index(w.b).is_none() || w.hp > w.kind.hp())
+                || town
+                    .buildings
+                    .first()
+                    .and_then(Option::as_ref)
+                    .is_none_or(|b| b.kind != Kind::Castle)
                 || town.queue.len() > 5
                 || town.buildings.len() > 64
                 || town.walls.len() > 240
@@ -171,24 +224,33 @@ impl Game {
                             && !matches!(b.phase, Phase::Ready | Phase::Building | Phase::Arriving))
                 })
             {
-                return Err("Unvollständige Siedlungsdaten.".into());
+                return Err("In der Chronik fehlen Seiten.".into());
             }
         }
         Ok(state)
     }
 
     pub fn command(&mut self, side: usize, cmd: Command) -> Result<(), String> {
-        if side > 1 || (side == 1 && self.mode != Mode::Duel) {
-            return Err("Ungültige Seite.".into());
+        if side > 1 || (side == 1 && !self.mode.two_towns()) {
+            return Err("Diese Burg untersteht Euch nicht.".into());
         }
         if self.winner.is_some() {
             if cmd == Command::Continue && self.mode != Mode::Duel {
                 self.winner = None;
                 self.ending.clear();
+                if self.mode == Mode::Skirmish {
+                    self.towns[1] = Town::new(1);
+                    self.towns[1].buildings.truncate(1);
+                    self.towns[1].census(0);
+                    self.banners = None;
+                    self.truce = 0;
+                }
                 self.mode = Mode::Free;
                 self.raid = false;
                 self.next_wave = 0;
                 self.squads.retain(|s| s.side == 0);
+                self.towns[1].walls.clear();
+                self.towns[0].envoy = 0;
                 for t in &mut self.towns {
                     t.castle = t.max_hp();
                 }
@@ -202,6 +264,7 @@ impl Game {
         match cmd {
             Command::Build { kind, at } => {
                 let at = at.map(|n| (n * 2.).round() / 2.);
+                self.check_post(at, kind.radius())?;
                 can_place(&self.towns, side, g, at, kind.radius(), false)?;
                 let path = supply_route(&self.towns, side, g, at)?;
                 self.towns[side].build(kind, at, path, g)?;
@@ -223,7 +286,7 @@ impl Game {
                     .get_mut(site)
                     .and_then(Option::as_mut)
                     .filter(|b| b.built() && b.kind.plan().output.is_some())
-                    .ok_or("Kein aktiver Betrieb.")?;
+                    .ok_or("Hier ruht die Arbeit.")?;
                 b.on = !b.on;
             }
             Command::Pave { site } => {
@@ -240,7 +303,7 @@ impl Game {
             Command::Road { a, b } => {
                 let d = distance(a, b);
                 if !(1.0..=32.).contains(&d) {
-                    return Err("Ziehe einen Weg von 1 bis 32 m.".into());
+                    return Err("Zieht einen Weg von einem bis zu 32 Schritt.".into());
                 }
                 for n in 0..=d.ceil() as u32 {
                     let p = lerp(a, b, n as f32 / d.ceil());
@@ -248,7 +311,7 @@ impl Game {
                         || mirror(p, side)[0] > 16.
                         || matches!(g.zone(p), WATER | CLIFF)
                     {
-                        return Err("Dieser Weg verlässt dein Bauland.".into());
+                        return Err("Dieser Weg verlässt Euer Bauland.".into());
                     }
                     if self.towns[side].buildings.iter().flatten().any(|s| {
                         s.kind != Kind::Market && distance(s.at, p) < s.kind.radius() - 0.35
@@ -280,10 +343,14 @@ impl Game {
                     .position(|w| w.id == id)
                     .ok_or("Keine eigene Mauer.")?;
                 let wall = t.walls.remove(i);
-                credit(
-                    &mut t.stock,
-                    wall.kind.price(distance(wall.a, wall.b)).map(|n| n / 2),
-                );
+                let refund = wall
+                    .kind
+                    .price(distance(wall.a, wall.b))
+                    .map(|n| n * wall.hp / wall.kind.hp() / 2);
+                for (total, amount) in t.spent.iter_mut().zip(refund) {
+                    *total = total.saturating_sub(amount);
+                }
+                credit(&mut t.stock, refund);
                 reroute = true;
             }
             Command::Order { job } => {
@@ -297,6 +364,7 @@ impl Game {
             Command::Cancel { slot } => self.towns[side].cancel(slot, army, shields, mail)?,
             Command::Form { ids, formation } => self.hold(side, &ids, Some(formation))?,
             Command::Hold { ids } => self.hold(side, &ids, None)?,
+            Command::Guard { ids } => self.guard(side, &ids)?,
             Command::March { ids, at, target } => self.march(side, &ids, at, target)?,
             Command::Trade { deal } => {
                 self.towns[side].trade(deal)?;
@@ -304,17 +372,18 @@ impl Game {
             }
             Command::Envoy => {
                 if self.mode != Mode::Campaign {
-                    return Err("Der Handelspakt gehört zur Mission.".into());
+                    return Err("Diesen Pakt könnt Ihr nur in der Grenzwacht schließen.".into());
                 }
                 let t = &mut self.towns[side];
                 if t.envoy > 0 || self.raid {
                     return Err("Der Handelsweg ist belegt oder umkämpft.".into());
                 }
+                t.can_send_envoy()?;
                 let price = *PACT
                     .get(t.seals as usize)
                     .ok_or("Der Vertrag ist besiegelt.")?;
                 t.pay(price)?;
-                t.envoy = 30 * HZ;
+                t.envoy = ENVOY_TICKS;
                 self.note(
                     side,
                     "Ein Gesandter macht sich auf den Weg zur Gegenburg.",
@@ -322,14 +391,17 @@ impl Game {
                 );
             }
             Command::Horn => {
-                if self.mode == Mode::Duel {
-                    return Err("Im Duell greift dein Mitspieler an.".into());
+                if self.mode.two_towns() {
+                    return Err(
+                        "In diesem Streit wählt der Gegner selbst die Stunde seines Angriffs."
+                            .into(),
+                    );
                 }
                 if self.raid {
                     return Err("Die Gegner stehen bereits im Tal.".into());
                 }
                 if self.towns[0].envoy > 0 {
-                    return Err("Warte auf die Rückkehr des Gesandten.".into());
+                    return Err("Wartet auf die Rückkehr des Gesandten.".into());
                 }
                 self.invade();
             }
@@ -351,7 +423,9 @@ impl Game {
         let d = distance(a, b);
         let max = if kind == Fort::Gate { 4.5 } else { 24. };
         if !(1.4..=max).contains(&d) {
-            return Err(format!("Ziehe einen Abschnitt von 1,4 bis {max} m."));
+            return Err(format!(
+                "Zieht einen Abschnitt von mindestens anderthalb und höchstens {max} Schritt."
+            ));
         }
         let n = if kind == Fort::Gate {
             1
@@ -362,6 +436,7 @@ impl Game {
         let checks = (d * 2.).ceil() as u32;
         for i in 1..checks {
             let at = lerp(a, b, i as f32 / checks as f32);
+            self.check_post(at, 0.1)?;
             can_place(&self.towns, side, g, at, 0.1, true)?;
             if self
                 .squads
@@ -373,7 +448,7 @@ impl Game {
         }
         let t = &mut self.towns[side];
         if t.walls.len() + n as usize > 240 {
-            return Err("Zu viele Mauersegmente.".into());
+            return Err("Mehr Mauern kann das Dorf nicht unterhalten.".into());
         }
         t.pay(kind.price(d))?;
         for i in 0..n {
@@ -436,6 +511,40 @@ impl Game {
         }
     }
 
+    fn garrison(&mut self) {
+        // This is a defending force. It never counts towards the mobile
+        // raiders, so the player can still win by holding their own gate.
+        for (p, role) in [([-5.8, -5.1], Job::Spear), ([-2.2, -7.8], Job::Bow)] {
+            let mut u = Squad::spawn(self.next_id, 1, role, mirror(p, 1));
+            u.garrison = true;
+            u.shield = role == Job::Spear;
+            self.next_id += 1;
+            self.squads.push(u);
+        }
+        let mut add = |a: Point, b: Point, kind: Fort| {
+            let n = if kind == Fort::Gate {
+                1
+            } else {
+                (distance(a, b) / 2.).round() as u32
+            };
+            for i in 0..n {
+                self.towns[1].walls.push(Wall {
+                    a: mirror(lerp(a, b, i as f32 / n as f32), 1),
+                    b: mirror(lerp(a, b, (i + 1) as f32 / n as f32), 1),
+                    hp: kind.hp(),
+                    kind,
+                    id: self.next_id,
+                    open: false,
+                });
+                self.next_id += 1;
+            }
+        };
+        add([-13., -4.], [-8., -3.], Fort::Timber);
+        add([-8., -3.], [-5., -3.], Fort::Gate);
+        add([-5., -3.], [0., -4.], Fort::Timber);
+        add([0., -4.], [1., -11.], Fort::Timber);
+    }
+
     fn invade(&mut self) {
         self.raid = true;
         self.wave += 1;
@@ -443,11 +552,11 @@ impl Game {
         let count = match self.wave {
             1 => 2,
             2 => 4,
-            _ => 6,
+            _ => 7,
         };
         let mut ids = vec![];
         for i in 0..count {
-            let kind = if i == count - 1 && self.wave >= 3 {
+            let kind = if (i == count - 1 && self.wave >= 2) || (i == 1 && self.wave >= 3) {
                 Job::Ram
             } else if i % 3 == 2 {
                 Job::Bow
@@ -488,7 +597,7 @@ impl Game {
                 return;
             }
             self.tick += 1;
-            for side in 0..if self.mode == Mode::Duel { 2 } else { 1 } {
+            for side in 0..if self.mode.two_towns() { 2 } else { 1 } {
                 let army = self.army(side).0;
                 let mut finished = vec![];
                 if let Some(job) = self.towns[side].tick(self.tick, army, &mut finished) {
@@ -505,12 +614,15 @@ impl Game {
                 let n = self.army(side).0;
                 self.towns[side].census(n);
             }
+            if self.mode == Mode::Skirmish && self.tick.is_multiple_of(3 * HZ) {
+                self.captain();
+            }
             if self.tick == self.truce {
                 self.note(2, "Der Waffenstillstand endet.", "warning");
             }
             if self.mode == Mode::Campaign {
                 let t = &mut self.towns[0];
-                if t.envoy > 0 {
+                if t.envoy > 0 && !self.raid {
                     t.envoy -= 1;
                     if t.envoy == 0 {
                         t.seals += 1;
@@ -521,12 +633,16 @@ impl Game {
                     self.end(0, "pact");
                     return;
                 }
-                if self.next_wave != 0 && self.tick >= self.next_wave && self.towns[0].envoy == 0 {
+                if self.next_wave != 0 && self.tick >= self.next_wave {
                     self.invade();
                 }
             }
             let walls = [self.towns[0].walls.len(), self.towns[1].walls.len()];
             self.battle();
+            if self.towns.iter().all(|t| t.castle == 0) {
+                self.end(DRAW, "draw");
+                return;
+            }
             for (side, n) in walls.into_iter().enumerate() {
                 if self.towns[side].walls.len() != n {
                     self.reconnect(side);
@@ -536,7 +652,8 @@ impl Game {
                     return;
                 }
             }
-            if self.raid && !self.squads.iter().any(|s| s.side == 1) {
+            self.banner_step();
+            if self.raid && !self.squads.iter().any(|s| s.side == 1 && !s.garrison) {
                 self.raid = false;
                 credit(&mut self.towns[0].stock, [0, 0, 0, 0, 0, 2, 6]);
                 self.note(
@@ -564,7 +681,8 @@ pub fn configured(mode: &str, land: &str, save: Option<&str>) -> Result<Game, St
         "campaign" => Mode::Campaign,
         "free" => Mode::Free,
         "duel" => Mode::Duel,
-        _ => return Err("Unbekannter Modus.".into()),
+        "skirmish" => Mode::Skirmish,
+        _ => return Err("Diesen Wettstreit kennt der Rat nicht.".into()),
     };
     Ok(Game::new(mode, landscape(land)?))
 }
@@ -572,18 +690,67 @@ pub fn landscape(name: &str) -> Result<Landscape, String> {
     match name {
         "aue" => Ok(Landscape::Aue),
         "forst" => Ok(Landscape::Forst),
-        _ => Err("Unbekannte Karte.".into()),
+        _ => Err("Dieses Land ist unbekannt.".into()),
     }
 }
 pub fn apply(game: &mut Game, side: usize, command: &str) -> Result<(), String> {
-    let cmd = serde_json::from_str(command).map_err(|_| "Ungültiger Befehl.")?;
+    let cmd = serde_json::from_str(command).map_err(|_| "Der Befehl ist unleserlich.")?;
     game.command(side, cmd)
+}
+
+/// Run an uncommitted construction order on a snapshot. All front ends see the
+/// same cost, access path and site checks. The host still checks the final order.
+pub fn forecast(mut state: Game, side: usize, order: Command) -> Result<String, String> {
+    let own = state
+        .towns
+        .get(side)
+        .ok_or("Diese Burg untersteht Euch nicht.")?;
+    let slot = match order {
+        Command::Build { .. } => Some(
+            own.buildings
+                .iter()
+                .position(Option::is_none)
+                .unwrap_or(own.buildings.len()),
+        ),
+        Command::Road { .. } | Command::Wall { .. } => None,
+        _ => return Err("Kein Bauauftrag.".into()),
+    };
+    let stock = own.stock;
+    let supplied: Vec<_> = own
+        .buildings
+        .iter()
+        .enumerate()
+        .filter_map(|(i, b)| {
+            b.as_ref()
+                .filter(|b| b.travel > 0 && b.kind.plan().output.is_some())
+                .map(|_| i)
+        })
+        .collect();
+    state.command(side, order)?;
+    let own = &state.towns[side];
+    let price: Goods = std::array::from_fn(|i| stock[i].saturating_sub(own.stock[i]));
+    let blocked: Vec<_> = supplied
+        .into_iter()
+        .filter(|&i| own.buildings[i].as_ref().is_some_and(|b| b.travel == 0))
+        .collect();
+    Ok(json!({
+        "price": price, "blocked": blocked, "slot": slot,
+        "building": slot.and_then(|i| own.buildings[i].as_ref())
+    })
+    .to_string())
 }
 
 #[cfg(target_arch = "wasm32")]
 mod web {
     use super::*;
     use wasm_bindgen::prelude::*;
+
+    #[wasm_bindgen]
+    pub fn preview(snapshot: &str, side: usize, command: &str) -> Result<String, String> {
+        let game = serde_json::from_str(snapshot).map_err(|_| "Ungültige Karte.")?;
+        let order = serde_json::from_str(command).map_err(|_| "Kein Bauauftrag.")?;
+        forecast(game, side, order)
+    }
 
     #[wasm_bindgen]
     pub struct Engine(Game);

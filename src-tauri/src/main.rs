@@ -1,6 +1,8 @@
 //! The native build drives the same Rust engine as the WASM client. The
 //! private LAN listener exists only while a host explicitly has a room open.
-use auenwacht_engine::{Game, Landscape, Mode, apply, catalog, configured, landscape};
+use auenwacht_engine::{
+    Command, Game, Landscape, Mode, apply, catalog, configured, forecast, landscape,
+};
 use auenwacht_lan::Host;
 use std::sync::Mutex;
 use tauri::State;
@@ -19,7 +21,10 @@ fn new_game(
 ) -> Result<String, String> {
     let game = configured(&mode, &land, save.as_deref())?;
     let data = game.snapshot();
-    *state.local.lock().map_err(|_| "Spiel blockiert")? = game;
+    *state
+        .local
+        .lock()
+        .map_err(|_| "Der Burgvogt ist beschäftigt.")? = game;
     Ok(data)
 }
 #[tauri::command]
@@ -27,8 +32,15 @@ fn game_catalog(land: String) -> Result<String, String> {
     Ok(catalog(landscape(&land)?))
 }
 #[tauri::command]
+fn game_preview(snapshot: Game, side: usize, command: Command) -> Result<String, String> {
+    forecast(snapshot, side, command)
+}
+#[tauri::command]
 fn game_frame(state: State<Desktop>, ticks: u32, input: Option<String>) -> Result<String, String> {
-    let mut game = state.local.lock().map_err(|_| "Spiel blockiert")?;
+    let mut game = state
+        .local
+        .lock()
+        .map_err(|_| "Der Burgvogt ist beschäftigt.")?;
     if let Some(cmd) = input {
         apply(&mut game, 0, &cmd)?;
     }
@@ -36,11 +48,19 @@ fn game_frame(state: State<Desktop>, ticks: u32, input: Option<String>) -> Resul
     Ok(game.snapshot())
 }
 #[tauri::command]
-fn host_start(state: State<Desktop>, land: String, seconds: u32) -> Result<String, String> {
-    let mut current = state.room.lock().map_err(|_| "Partie blockiert")?;
-    let host = Host::open(landscape(&land)?, seconds)?;
+fn host_start(
+    state: State<Desktop>,
+    land: String,
+    seconds: u32,
+    banners: bool,
+) -> Result<String, String> {
+    let mut current = state
+        .room
+        .lock()
+        .map_err(|_| "Der Herold ist beschäftigt.")?;
+    let host = Host::with_rules(landscape(&land)?, seconds, banners)?;
     if !host.has_website() {
-        return Err("Die LAN-Webseite fehlt. Erst npm run build ausführen.".into());
+        return Err("Der Einladungsbrief fehlt. Holt Euch eine vollständige Ausgabe.".into());
     }
     let info = host.info();
     *current = Some(host);
@@ -51,14 +71,17 @@ fn host_frame(state: State<Desktop>, request: String) -> Result<String, String> 
     state
         .room
         .lock()
-        .map_err(|_| "Partie blockiert")?
+        .map_err(|_| "Der Herold ist beschäftigt.")?
         .as_ref()
-        .ok_or("Keine Partie geöffnet")?
+        .ok_or("Es liegt keine Einladung vor.")?
         .frame(&request)
 }
 #[tauri::command]
 fn host_close(state: State<Desktop>) -> Result<(), String> {
-    *state.room.lock().map_err(|_| "Partie blockiert")? = None;
+    *state
+        .room
+        .lock()
+        .map_err(|_| "Der Herold ist beschäftigt.")? = None;
     Ok(())
 }
 
@@ -72,6 +95,7 @@ fn main() {
             new_game,
             game_catalog,
             game_frame,
+            game_preview,
             host_start,
             host_frame,
             host_close

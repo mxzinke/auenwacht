@@ -28,6 +28,6 @@ pub fn normalize_code(input: &str) -> String {
 fn random<const N: usize>() -> Result<[u8; N], String> {
     let mut bytes = [0; N];
     getrandom::fill(&mut bytes)
-        .map_err(|e| format!("Das System liefert keine Zufallszahlen: {e}"))?;
+        .map_err(|_| "Der Herold findet keine sichere Losung.".to_owned())?;
     Ok(bytes)
 }

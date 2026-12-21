@@ -18,6 +18,8 @@ use crate::secret;
 const SEATS: usize = 2;
 /// So lange darf ein Spieler schweigen, bevor die Partie pausiert.
 const ABSENCE_LIMIT: Duration = Duration::from_secs(5);
+/// Auf Wunsch des wartenden Spielers nach zwei Minuten werten.
+const CLAIM_DELAY: Duration = Duration::from_secs(120);
 /// Größte Anfrage in Bytes, gültig für HTTP und den lokalen Aufruf.
 pub const MAX_REQUEST_BYTES: usize = 64 * 1024;
 const MAX_COMMANDS: usize = 256;
@@ -27,6 +29,7 @@ const FAILED_JOIN_WINDOW: Duration = Duration::from_secs(60);
 /// Was die Sitzung von der Spiel-Engine braucht.
 pub trait Simulation: Send {
     fn step(&mut self);
+    fn win_by_absence(&mut self, side: usize) -> Result<(), String>;
     fn command(&mut self, side: usize, command: Value) -> Result<(), String>;
     /// Spielstand als JSON-Objekt.
     fn snapshot(&self) -> String;
@@ -39,8 +42,12 @@ impl Simulation for auenwacht_engine::Game {
 
     fn command(&mut self, side: usize, command: Value) -> Result<(), String> {
         let command: auenwacht_engine::Command = serde_json::from_value(command)
-            .map_err(|_| "Diesen Befehl kennt das Spiel nicht.".to_owned())?;
+            .map_err(|_| "Diesen Befehl kennt die Wache nicht.".to_owned())?;
         auenwacht_engine::Game::command(self, side, command)
+    }
+
+    fn win_by_absence(&mut self, side: usize) -> Result<(), String> {
+        auenwacht_engine::Game::win_by_absence(self, side)
     }
 
     fn snapshot(&self) -> String {
@@ -69,6 +76,7 @@ struct FrameReply<'a> {
     side: usize,
     status: Status,
     ack: u64,
+    claim_in: Option<u64>,
     errors: &'a [String],
 }
 
@@ -83,6 +91,7 @@ struct Seat {
     key: String,
     /// Anmeldung oder letzter Frame. Schützt den Platz vor Übernahme.
     last_contact: Instant,
+    present_since: Instant,
     /// Hat mit diesem Schlüssel schon einen Frame geholt.
     loaded: bool,
     ack: u64,
@@ -95,6 +104,7 @@ impl Seat {
         Self {
             key,
             last_contact: now,
+            present_since: now,
             loaded: false,
             ack: 0,
             errors: Vec::new(),
@@ -154,7 +164,7 @@ impl Room {
             .ok_or_else(|| {
                 ApiError::new(
                     StatusCode::CONFLICT,
-                    "Der Platz ist belegt. Nach einem Verbindungsabbruch wird er in wenigen Sekunden wieder frei.",
+                    "Rotenfels hat bereits einen Herrn. Versucht es in wenigen Augenblicken erneut.",
                 )
             })?;
         let key =
@@ -173,16 +183,33 @@ impl Room {
             .ok_or_else(|| {
                 ApiError::new(
                     StatusCode::UNAUTHORIZED,
-                    "Die Anmeldung ist nicht mehr gültig. Bitte tritt der Partie neu bei.",
+                    "Euer Geleitbrief ist verfallen. Nennt Eure Losung aufs Neue.",
                 )
             })?;
         let seat = self.seats[side]
             .as_mut()
             .expect("Platz wurde eben gefunden");
+        if !seat.loaded || !seat.in_contact(now) {
+            seat.present_since = now;
+        }
         seat.last_contact = now;
         seat.loaded = true;
         self.started |= self.everyone_present(now);
         let status = self.status(now);
+        // Both might have gone offline. A returning player cannot claim an
+        // earlier period during which neither player was waiting in the room.
+        let claim_in = if status == Status::Paused {
+            self.seats[1 - side].as_ref().map(|other| {
+                let since = other
+                    .last_contact
+                    .max(self.seats[side].as_ref().unwrap().present_since);
+                CLAIM_DELAY
+                    .as_secs()
+                    .saturating_sub(now.saturating_duration_since(since).as_secs())
+            })
+        } else {
+            None
+        };
 
         let seat = self.seats[side]
             .as_mut()
@@ -193,12 +220,12 @@ impl Room {
         } else if request.seq == seat.ack {
             &seat.errors
         } else if request.seq == seat.ack + 1 {
-            seat.errors = run_commands(&mut *self.game, side, status, request.commands);
+            seat.errors = run_commands(&mut *self.game, side, status, claim_in, request.commands);
             seat.ack = request.seq;
             &seat.errors
         } else {
             gap = [format!(
-                "Befehlspaket {} kam außer der Reihe. Erwartet wird Paket {}.",
+                "Brief {} kam außer der Reihe. Es fehlt Brief {}.",
                 request.seq,
                 seat.ack + 1
             )];
@@ -211,6 +238,7 @@ impl Room {
             side,
             status,
             ack: seat.ack,
+            claim_in,
             errors,
         })
         .map_err(internal)
@@ -226,7 +254,7 @@ impl Room {
         {
             return Err(ApiError::new(
                 StatusCode::TOO_MANY_REQUESTS,
-                "Zu viele falsche Codes. Bitte warte eine Minute.",
+                "Zu oft die falsche Losung. Wartet eine Minute.",
             ));
         }
         if secret::normalize_code(code) != self.code {
@@ -237,7 +265,7 @@ impl Room {
             failed.count += 1;
             return Err(ApiError::new(
                 StatusCode::FORBIDDEN,
-                "Der Code stimmt nicht. Der Gastgeber sieht den richtigen Code in seinem Spiel.",
+                "Die Losung stimmt nicht. Fragt Euren Gastgeber nach dem Wort im Brief.",
             ));
         }
         self.failed_joins.remove(&peer);
@@ -263,19 +291,17 @@ fn parse_frame(request: &str) -> Result<FrameRequest, ApiError> {
     if request.len() > MAX_REQUEST_BYTES {
         return Err(ApiError::new(
             StatusCode::PAYLOAD_TOO_LARGE,
-            "Die Anfrage ist zu groß.",
+            "Der Brief ist zu lang.",
         ));
     }
     let bad_request = |message: &str| ApiError::new(StatusCode::BAD_REQUEST, message);
-    let request: FrameRequest = serde_json::from_str(request)
-        .map_err(|_| bad_request("Die Anfrage hat nicht das erwartete Format."))?;
+    let request: FrameRequest =
+        serde_json::from_str(request).map_err(|_| bad_request("Die Schrift ist unleserlich."))?;
     if request.commands.len() > MAX_COMMANDS {
-        return Err(bad_request("Zu viele Befehle in einem Paket."));
+        return Err(bad_request("Zu viele Befehle in einem Brief."));
     }
     if (request.seq == 0) != request.commands.is_empty() {
-        return Err(bad_request(
-            "Pakete mit Befehlen zählen ab 1, Anfragen ohne Befehle tragen die Nummer 0.",
-        ));
+        return Err(bad_request("Der Bote hat die Briefe vertauscht."));
     }
     Ok(request)
 }
@@ -284,19 +310,31 @@ fn run_commands(
     game: &mut dyn Simulation,
     side: usize,
     status: Status,
+    claim_in: Option<u64>,
     commands: Vec<Value>,
 ) -> Vec<String> {
-    let refusal = match status {
-        Status::Waiting => "Die Partie beginnt, sobald alle Spieler verbunden sind.",
-        Status::Paused => "Die Partie pausiert, bis alle Spieler wieder verbunden sind.",
-        Status::Playing => {
-            return commands
-                .into_iter()
-                .filter_map(|command| game.command(side, command).err())
-                .collect();
-        }
-    };
-    vec![refusal.to_owned()]
+    if status == Status::Waiting {
+        return vec!["Der Streit beginnt, sobald beide Burgherren zugegen sind.".to_owned()];
+    }
+    commands
+        .into_iter()
+        .filter_map(|command| {
+            if command == serde_json::json!({"type":"claim"}) {
+                return if status == Status::Paused && claim_in == Some(0) {
+                    game.win_by_absence(side).err()
+                } else {
+                    Some(
+                        "Die Gegenburg hat geantwortet oder die Frist ist noch nicht verstrichen."
+                            .into(),
+                    )
+                };
+            }
+            if status == Status::Paused && command != serde_json::json!({"type":"surrender"}) {
+                return Some("Die Waffen ruhen, bis beide Burgherren zurück sind.".into());
+            }
+            game.command(side, command).err()
+        })
+        .collect()
 }
 
 fn internal(error: serde_json::Error) -> ApiError {
@@ -332,6 +370,10 @@ mod tests {
             }
             self.commands.push((side, command));
             Ok(())
+        }
+
+        fn win_by_absence(&mut self, side: usize) -> Result<(), String> {
+            self.command(side, json!("absence"))
         }
 
         fn snapshot(&self) -> String {
@@ -490,6 +532,63 @@ mod tests {
             (&json!("playing"), &json!(0))
         );
         assert_eq!(reply["state"]["commands"], json!([[1, "bauen"]]));
+    }
+
+    #[test]
+    fn only_a_continuously_present_player_can_claim_after_two_minutes() {
+        for guest_waits in [false, true] {
+            let (mut f, g) = Fixture::playing();
+            let (waiting, absent) = if guest_waits {
+                (g.as_str(), HOST)
+            } else {
+                (HOST, g.as_str())
+            };
+            let claim = json!([{"type":"claim"}]);
+            assert_eq!(
+                f.send(waiting, 1, claim.clone())["errors"]
+                    .as_array()
+                    .unwrap()
+                    .len(),
+                1
+            );
+            f.pass(240);
+            assert_eq!(f.poll(waiting)["claim_in"], 120);
+            for _ in 0..39 {
+                f.pass(3);
+                f.poll(waiting);
+            }
+            assert_eq!(f.send(waiting, 2, claim.clone())["claim_in"], 3);
+            f.pass(3);
+            let accepted = f.send(waiting, 3, claim.clone());
+            assert_eq!(accepted["claim_in"], 0);
+            assert_eq!(
+                accepted["state"]["commands"],
+                json!([[usize::from(guest_waits), "absence"]])
+            );
+            assert_eq!(f.send(waiting, 3, claim.clone()), accepted);
+            f.poll(absent);
+            assert!(f.send(waiting, 4, claim)["claim_in"].is_null());
+        }
+    }
+
+    #[test]
+    fn reconnection_cancels_the_claim_but_a_waiting_player_can_concede() {
+        let (mut f, g) = Fixture::playing();
+        for _ in 0..40 {
+            f.pass(3);
+            f.poll(HOST);
+        }
+        assert_eq!(f.poll(HOST)["claim_in"], 0);
+        f.poll(&g);
+        let refused = f.send(HOST, 1, json!([{"type":"claim"}]));
+        assert_eq!(refused["state"]["commands"], json!([]));
+        assert_eq!(refused["errors"].as_array().unwrap().len(), 1);
+        f.pass(6);
+        let reply = f.send(&g, 1, json!([{"type":"surrender"}]));
+        assert_eq!(
+            reply["state"]["commands"],
+            json!([[1,{"type":"surrender"}]])
+        );
     }
 
     #[test]

@@ -3,13 +3,13 @@ import {Random} from './random'
 
 /** One continuous atlas per device. The textures describe relief, individual
  * buildings and even different beams get their colour from vertex paint. */
-export enum Skin { Plain, Wood, Plaster, Stone, Slate, Tile, Straw, Fabric, Board, Leaves, Spray, Fir, Rock }
+export enum Skin { Plain, Wood, Plaster, Stone, Slate, Tile, Straw, Fabric, Board, Leaves, Spray, Fir, Rock, Glass }
 export const cells=4
 export function paintAtlas(){
   const cell=336
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=cell*cells
-  const g=canvas.getContext('2d')!
+  const g=canvas.getContext('2d',{willReadFrequently:true})!
   const rng=new Random(412)
   const gray=(v:number)=>'rgb('+v+' '+v+' '+v+')'
   const tile=(i:Skin,brush:()=>void)=>{
@@ -159,6 +159,12 @@ export function paintAtlas(){
       g.fillRect(x,y,rng.n(4,57),rng.n(1,7))
     }
   })
+  tile(Skin.Glass,()=>{
+    const glass=g.createLinearGradient(0,0,0,cell)
+    glass.addColorStop(0,'#e3efff')
+    glass.addColorStop(1,'#737888')
+    g.fillStyle=glass;g.fillRect(0,0,cell,cell)
+  })
   const texture=new T.CanvasTexture(canvas)
   texture.colorSpace=T.SRGBColorSpace
   texture.flipY=false
@@ -166,6 +172,51 @@ export function paintAtlas(){
   return texture
 }
 
-export function paintKit(){
-  return new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:paintAtlas()})
+export function paintKit(lamplight={value:0}){
+  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:paintAtlas()})
+  // The pane shares one buffer and shader with the rest of the house. The
+  // window bars and frames still occlude the light at every camera angle.
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.uLamplight=lamplight
+    shader.fragmentShader='uniform float uLamplight;\n'+shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      vec2 pane = vMapUv * 4. - vec2(1.,3.);
+      if(min(pane.x,pane.y)>=0. && max(pane.x,pane.y)<=1.){
+        float core = .92-.68*length(pane-.5);
+        totalEmissiveRadiance += vec3(1.47,.60,.132)*core*uLamplight;
+      }`)
+  }
+  return material
+}
+
+/** Woven pennants for the stag, the red keep and an unclaimed passage. */
+export function heraldry(side:number) {
+  const canvas=document.createElement('canvas')
+  canvas.width=256;canvas.height=144
+  const p=canvas.getContext('2d')!
+  p.fillStyle=['#13548a','#9f262c','#d6bd89'][side];p.fillRect(0,0,256,144)
+  p.fillStyle=side===2?'#845a27':'#ffce67'
+  for(const y of [6,133])p.fillRect(0,y,256,4)
+  p.fillRect(6,0,4,144)
+  p.save()
+  p.translate(103,70)
+  p.fillStyle=side===2?'#795127':'#ffe6a0'
+  if(side===0){
+    for(let i=0;i<2;i++){
+      p.fill(new Path2D('M0 13 Q-49 -7 -53 -42 Q-41 -22 -35 -25 L-34 -43 Q-28 -27 -22 -18 L-11 -33 Q-14 -11 0 0 Z'))
+      p.scale(-1,1)
+    }
+    p.fill(new Path2D('M-34 2 L-9 5 L0 0 L9 5 L34 2 L11 18 L5 38 L-5 38 L-11 18 Z'))
+  }else if(side===1){
+    p.fill(new Path2D('M-42 32V-28H-27V-17H-18V-39H-6V-28H6V-39H18V-17H27V-28H42V32H11V12Q0 -5 -11 12V32Z'))
+  }else{
+    for(let i=0;i<4;i++){p.fill(new Path2D('M0 -46L12 -14L0 0L-12 -14Z'));p.rotate(Math.PI/2)}
+  }
+  p.restore()
+  p.globalAlpha=.07
+  for(let i=0;i<144;i+=3){p.fillStyle='#ffddb7';p.fillRect(0,i,256,1)}
+  const tex=new T.CanvasTexture(canvas)
+  tex.colorSpace=T.SRGBColorSpace
+  return tex
 }

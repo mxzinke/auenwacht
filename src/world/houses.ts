@@ -92,7 +92,7 @@ function cottage(m:HouseKit,k:Kind,id:number,side:number) {
     if(smith){
       chimney(m,-.86,1.36,-.16,2.4)
       m.box(.03,.41,1.56,1.32,.81,.62,0x645c57,Skin.Stone)
-      m.box(.02,.84,1.56,1,.04,.35,0xe9792e)
+      m.box(.02,.84,1.56,1,.04,.35,0xe9792e,Skin.Glass)
       m.lamp(0,1,1.71)
       m.cylinder(-1.28,0,1.54,.21,.17,.48,Oak,8,Skin.Wood)
       m.box(-1.28,.55,1.54,.47,.14,.16,0x393b3e)

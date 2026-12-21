@@ -69,7 +69,7 @@ fn economy_delivers_to_market_and_paving_improves_overlapping_routes() {
     assert!(before.produced[GRAIN] >= 3);
     assert!(before.produced[FLOUR] >= 2);
     assert!(before.produced[BREAD] >= 4);
-    assert_eq!(game.next_wave, 0);
+    assert_eq!(game.next_wave, 240 * HZ);
     run(&mut game, r#"{"type":"pave","site":4}"#);
     for i in [3, 4] {
         assert!(
@@ -121,23 +121,48 @@ fn smith_spears_archers_mail_and_walls() {
     }
 }
 #[test]
-fn a_treaty_can_win_without_a_battle() {
-    let mut g = Game::new(Mode::Campaign, Landscape::Forst);
-    g.step(2400);
-    for deal in [0, 0, 0, 0] {
-        g.command(0, Command::Trade { deal }).unwrap();
-    }
-    for _ in 0..3 {
+fn a_treaty_needs_real_production_but_can_win_without_a_battle() {
+    for map in [Landscape::Aue, Landscape::Forst] {
+        let mut g = Game::new(Mode::Campaign, map);
         g.command(0, Command::Envoy).unwrap();
         assert!(g.command(0, Command::Envoy).is_err());
-        g.step(300);
+        g.step(ENVOY_TICKS);
+        assert!(g.command(0, Command::Envoy).unwrap_err().contains("Mine"));
+        g.command(
+            0,
+            Command::Build {
+                kind: Kind::Mine,
+                at: [4., -10.],
+            },
+        )
+        .unwrap();
+        g.command(
+            0,
+            Command::Build {
+                kind: Kind::Bakery,
+                at: [4.5, 6.],
+            },
+        )
+        .unwrap();
+        g.step(760);
+        assert!(g.towns[0].produced[IRON] >= 4);
+        g.command(0, Command::Envoy).unwrap();
+        g.step(ENVOY_TICKS);
+        for _ in 0..2 {
+            g.command(0, Command::Trade { deal: 1 }).unwrap();
+        }
+        let t = &g.towns[0];
+        assert_eq!(t.seals, 2);
+        assert!(t.stock[IRON] >= 5, "{:?}", t.stock);
+        g.command(0, Command::Envoy).unwrap();
+        g.step(ENVOY_TICKS);
+        assert_eq!(g.winner, Some(0));
+        assert_eq!(g.ending, "pact");
+        assert_eq!(g.wave, 0);
+        g.command(0, Command::Continue).unwrap();
+        assert_eq!(g.mode, Mode::Free);
+        assert_eq!(g.winner, None);
     }
-    assert_eq!(g.winner, Some(0));
-    assert_eq!(g.ending, "pact");
-    assert_eq!(g.wave, 0);
-    g.command(0, Command::Continue).unwrap();
-    assert_eq!(g.mode, Mode::Free);
-    assert_eq!(g.winner, None);
 }
 
 #[test]

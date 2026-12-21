@@ -244,3 +244,16 @@ export function bridge(){
   }
   return m
 }
+
+/** One free-standing standard on each neutral crossing. */
+export function boundary(index:number, bridge:boolean) {
+  const m=new HouseKit()
+  const plinth=bridge?.32:.53
+  m.cylinder(0,-.31,0,plinth,plinth*.91,.72,Stone,8,Skin.Stone,.51)
+  m.cylinder(0,.41,0,plinth,plinth*.95,.106,pale,8)
+  m.cylinder(0,.51,0,.172,.12,1,Oak,8,Skin.Wood)
+  for(const y of [.65,1.3,1.44])m.cylinder(0,y,0,.173,.173,.045,Gold,8)
+  m.flag(0,1.46,0,1.8,index+2)
+  lantern(m,-.18,1.16,.19)
+  return m
+}

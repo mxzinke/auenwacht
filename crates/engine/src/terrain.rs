@@ -59,8 +59,12 @@ pub fn index(p: Point) -> Option<usize> {
     if !p.iter().all(|n| n.is_finite() && n.abs() < 1000.) {
         return None;
     }
-    let x = p[0].round() as i32 - X0;
-    let z = p[1].round() as i32 - Z0;
+    // Break half-metre ties in the same local frame on both banks. Plain
+    // round() chooses opposite sides of a road at 4.5 and 27.5.
+    let other = p[0] > 16. || (p[0] == 16. && p[1] > 2.5);
+    let q = mirror(mirror(p, other as usize).map(f32::round), other as usize);
+    let x = q[0] as i32 - X0;
+    let z = q[1] as i32 - Z0;
     if x < 0 || z < 0 || x >= W as i32 || z >= H as i32 {
         None
     } else {
@@ -93,7 +97,6 @@ pub struct Ground {
     pub z0: i32,
     pub cm: Vec<i16>,
     pub biome: Vec<u8>,
-    #[serde(skip)]
     pub roads: Vec<bool>,
 }
 
@@ -237,7 +240,7 @@ impl Ground {
         for i in 0..N {
             let p = point(i);
             let (y, mut kind) = generate(p, land);
-            let q = mirror(p, (p[0] > 16.) as usize);
+            let q = mirror(p, (p[0] > 16. || (p[0] == 16. && p[1] > 2.5)) as usize);
             let road = net
                 .lanes
                 .iter()
@@ -259,6 +262,9 @@ impl Ground {
         index(p).map_or(0, |i| self.cm[i])
     }
     pub fn near(&self, p: Point, kind: u8, r: i32) -> bool {
+        let Some(p) = index(p).map(point) else {
+            return false;
+        };
         for x in -r..=r {
             for z in -r..=r {
                 if x * x + z * z <= r * r && self.zone([p[0] + x as f32, p[1] + z as f32]) == kind {

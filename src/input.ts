@@ -1,7 +1,7 @@
 import type {App} from './app'
 import {sections} from './ui/hud'
 import {lineTool, snap} from './ui/field'
-import {dist,clamp, type Point, type Target} from './state'
+import {built,dist,clamp, type Point, type Target} from './state'
 import type {Hit} from './world/world'
 
 type Drag={at:Point,last:Point,button:number,shift:boolean,moved:boolean,kind:'box'|'pan'|'turn'|'line'}
@@ -21,7 +21,7 @@ export class Input {
     canvas.addEventListener('pointerup',this.up)
     canvas.addEventListener('pointercancel',this.cancel)
     canvas.addEventListener('lostpointercapture',this.cancel)
-    canvas.addEventListener('pointerleave',()=>{if(!this.contacts.size){this.last=undefined;a.pointer=null}})
+    canvas.addEventListener('pointerleave',()=>{if(!this.contacts.size){this.last=undefined;a.pointer=a.mark}})
     canvas.addEventListener('wheel',e=>{
       if(a.modal)return
       e.preventDefault()
@@ -44,6 +44,7 @@ export class Input {
     if(this.a.modal||this.a.busy)return
     e.preventDefault()
     this.canvas.setPointerCapture(e.pointerId)
+    if(e.pointerType!=='touch'&&this.a.mark){this.a.mark=null;this.a.hud.draw()}
     this.contacts.set(e.pointerId,xy(e))
     if(this.contacts.size>1){
       this.pinch=this.readPinch()
@@ -112,6 +113,7 @@ export class Input {
   private cancel=(e:PointerEvent)=>{
     if(!this.contacts.delete(e.pointerId))return
     this.drag=this.pinch=undefined
+    if(e.pointerType==='touch'){this.last=undefined;this.a.pointer=this.a.mark}
     this.a.box=null;delete this.canvas.dataset.drag
   }
   private up=(e:PointerEvent)=>{
@@ -133,10 +135,11 @@ export class Input {
       a.pointer=at
       if(a.tool){
         if(d.button>0)a.cancel()
+        else if(e.pointerType==='touch')a.touchPlace(snap(at))
         else void a.place(snap(at),d.shift)
       }else this.click(x,y,at,d.button,d.shift,e.pointerType==='touch')
     }
-    if(e.pointerType==='touch'){this.last=undefined;a.pointer=null}
+    if(e.pointerType==='touch'){this.last=undefined;a.pointer=a.mark}
   }
   private hit(x:number,y:number,touch:boolean):Hit|undefined{
     const a=this.a
@@ -163,12 +166,14 @@ export class Input {
           const b=a.state.towns[hit.side].buildings[hit.index]
           if(b?.kind==='tower')target={kind:'tower',site:hit.index}
           else if(b?.kind==='castle')target={kind:'castle'}
+          else if(b&&built(b)&&!b.disruption&&a.catalog.plans.some(p=>p.kind===b.kind&&p.output!==null))
+            target={kind:'workshop',site:hit.index}
         }
       }
       void a.march(at,target)
     }else if(!hit||button!==0)a.clear()
     else if(hit.type==='squad'){
-      a.hud.notify('Gegnerischer Trupp · Wähle zuerst deine Wache.')
+      a.hud.notify('Feindliche Schar · Ruft zuerst Eure Wache.')
     }else a.inspect(hit)
     a.hud.draw()
   }

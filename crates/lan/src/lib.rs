@@ -20,8 +20,8 @@ use server::SharedRoom;
 /// Bevorzugter Port, damit eine einmal erteilte Firewall-Freigabe weiter passt.
 const PREFERRED_PORT: u16 = 28470;
 const TICK: Duration = Duration::from_millis(100);
-const HINT: &str = "Beide Geräte müssen im selben Netzwerk sein. Klappt die Verbindung nicht, \
-    erlaube Auenwacht in der Firewall des Gastgebers und schalte ein VPN testweise aus.";
+const HINT: &str =
+    "Spielt daheim im vertrauten Kreis. Wer mit Euch den Zugang teilt, kann die Briefe mitlesen.";
 
 /// Eine offene Partie. `Drop` schließt den Port und beendet den Server-Thread.
 pub struct Host {
@@ -42,26 +42,42 @@ impl Host {
 
     /// Eröffnet eine Partie auf der gewählten Karte mit einer Aufbauphase.
     pub fn open(land: auenwacht_engine::Landscape, seconds: u32) -> Result<Self, String> {
+        Self::with_rules(land, seconds, false)
+    }
+
+    /// Die Bannermehrheit ist ein zusätzlicher Siegweg. Das Burgtor bleibt
+    /// in beiden Varianten ein gültiges Ziel.
+    pub fn with_rules(
+        land: auenwacht_engine::Landscape,
+        seconds: u32,
+        banners: bool,
+    ) -> Result<Self, String> {
         let code = secret::new_code()?;
         let host_key = secret::new_key()?;
-        let mut game = Box::new(auenwacht_engine::Game::new(
-            auenwacht_engine::Mode::Duel,
-            land,
-        ));
+        let mut game = auenwacht_engine::Game::new(auenwacht_engine::Mode::Duel, land);
+        if banners {
+            game = game.with_banners();
+        }
         game.truce = seconds.min(1800) * auenwacht_engine::HZ;
         game.log[0].text = format!(
-            "Beide Burgen sind besetzt. Aufbauzeit: {} Sekunden.",
+            "{} · {} Sekunden Aufbauzeit",
+            if banners { "Bannerwacht" } else { "Burgduell" },
             seconds.min(1800)
         );
-        let room = Room::new(game, code.clone(), host_key.clone(), Instant::now());
+        let room = Room::new(
+            Box::new(game),
+            code.clone(),
+            host_key.clone(),
+            Instant::now(),
+        );
         let room = Arc::new(Mutex::new(room));
 
         let (listener, port) = listen()
-            .map_err(|e| format!("Die Partie ließ sich im Netzwerk nicht eröffnen: {e}"))?;
+            .map_err(|_| "Der Bote findet keinen Weg. Prüft den Zugang daheim.".to_owned())?;
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
-            .map_err(|e| format!("Der Spielserver startet nicht: {e}"))?;
+            .map_err(|_| "Der Herold kann den Zweikampf nicht eröffnen.".to_owned())?;
         let (stop, stopped) = oneshot::channel();
         let shared = room.clone();
         let thread = std::thread::Builder::new()
@@ -73,14 +89,14 @@ impl Host {
                         _ = stopped => {}
                         () = run_clock(&shared) => {}
                         result = serve(listener, shared.clone()) => {
-                            if let Err(error) = result {
-                                eprintln!("Der Spielserver ist ausgefallen: {error}");
+                            if result.is_err() {
+                                eprintln!("Der Herold musste den Zweikampf abbrechen.");
                             }
                         }
                     }
                 });
             })
-            .map_err(|e| format!("Der Spielserver startet nicht: {e}"))?;
+            .map_err(|_| "Der Herold kann den Zweikampf nicht eröffnen.".to_owned())?;
 
         Ok(Self {
             room,
