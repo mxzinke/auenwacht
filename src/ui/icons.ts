@@ -10,6 +10,7 @@ export function escape(text: unknown) {
 }
 
 const signs = {
+  map: '<path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/>',
   play: '<path d="M6 4L20 12 6 20Z" fill="currentColor"/>',
   pause: '<path d="M6 4h3.5v16H6zM14.5 4H18v16h-3.5z" fill="currentColor"/>',
   faster: '<path d="M3 5L12 12 3 19ZM12 5L21 12 12 19Z" fill="currentColor"/>',

@@ -13,6 +13,9 @@ import {
 } from '../state'
 import { paintKit, heraldry } from './materials'
 import { castle, bridge, watchtower, fort, boundary } from './castle'
+import { seat } from './seat'
+import { landmark } from './landmarks'
+import { fairground, feastHall } from './fair'
 import { Land, water } from './land'
 import { house, construction, sails } from './houses'
 import { vegetation, Flora, FloraPaint } from './nature'
@@ -22,8 +25,9 @@ import { Composite } from './composite'
 import { People } from './people'
 import { Blueprint } from './blueprint'
 
-export type Quality = 'low' | 'normal' | 'high'
+export type Quality = 'low' | 'normal' | 'high' | 'royal'
 export type Hit =
+  | { type: 'place'; side: 0; index: number }
   | { type: 'building'; side: number; index: number }
   | { type: 'wall'; side: number; id: number }
   | { type: 'squad'; side: number; id: number }
@@ -41,6 +45,7 @@ export const opening = (side = 0): View => ({
   tilt: 0.655,
   distance: 54.3,
 })
+export const realmView = (): View => ({ x: -6.6, z: -7.9, yaw: -0.32, tilt: 0.605, distance: 32 })
 const ahead = new T.Vector3(),
   clip = new T.Vector3()
 const ndc = new T.Vector2()
@@ -118,6 +123,7 @@ export class World {
   private height = 0
   private pitchBias = 0
   private movingUntil = 0
+  private entrance = false
   quality: Quality
   view: View
   goal: View
@@ -149,7 +155,7 @@ export class World {
     this.sky.layers.enable(1)
     this.sun.layers.enable(1)
     this.scene.add(this.sky, this.sun, this.sun.target)
-    this.view = opening(side)
+    this.view = state.realm ? realmView() : opening(side)
     this.goal = { ...this.view }
     this.landscape = new Land(catalog, state, this.pass.software)
     if (this.pass.software) {
@@ -233,10 +239,15 @@ export class World {
   private building(b: Building, i: number, side: number, state: State, manned: boolean) {
     const [x, z] = b.at
     const t = state.towns[side]
+    const ornate = this.quality === 'high' || this.quality === 'royal'
     const m = !built(b)
-      ? construction()
+      ? b.kind === 'castle' && state.realm
+        ? landmark('ruin', true, ornate)
+        : construction()
       : b.kind === 'castle'
-        ? castle(side, t.keep, t.infirmary)
+        ? state.realm && b.rank < 2
+          ? seat(side, b.rank as 0 | 1, ornate)
+          : castle(side, t.keep, t.infirmary)
         : b.kind === 'tower'
           ? watchtower(side, manned)
           : house(b.kind, i, side)
@@ -251,7 +262,7 @@ export class World {
       side,
       index: i,
     })
-    if (b.kind === 'castle') group.scale.y = 0.902
+    if (b.kind === 'castle' && (!state.realm || b.rank === 2)) group.scale.y = 0.902
     return group
   }
   private wall(w: Wall, side: number) {
@@ -262,11 +273,12 @@ export class World {
   refresh(state: State) {
     const landKey =
       this.quality +
+      (state.realm?.feast?.until ?? '') +
       state.towns
         .map(t =>
           JSON.stringify([
             t.paving,
-            t.buildings.map(b => b && [b.kind, b.at, b.path, b.bearing]),
+            t.buildings.map(b => b && [b.kind, b.at, b.path, b.bearing, b.rank]),
             t.walls.map(w => [w.a, w.b]),
           ])
         )
@@ -276,12 +288,13 @@ export class World {
     )
     const key =
       landKey +
+      (state.realm?.visits.map(v => (v.claimed ? '2' : v.known ? '1' : '0')).join('') ?? '') +
       [...watches].join('/') +
       '#' +
       state.towns
         .map(
           t =>
-            t.buildings.map(b => b && +built(b)).join('/') +
+            t.buildings.map(b => b && [built(b), b.rank, b.masons > 0]).join('/') +
             '-' +
             t.keep +
             t.infirmary +
@@ -297,6 +310,7 @@ export class World {
       this.landKey = landKey
       if (this.flora) release(this.flora)
       this.landscape.paint(state)
+      this.landscape.fair = fairground(this.landscape, state, this.landscape.fair)
       this.flora = vegetation(
         this.landscape,
         state,
@@ -326,13 +340,38 @@ export class World {
     state.towns.forEach((t, s) => {
       t.buildings.forEach((b, i) => {
         if (!b) return
-        const upgrade = b.kind === 'castle' ? [t.keep, t.infirmary] : null
+        const upgrade = b.kind === 'castle' ? [t.keep, t.infirmary, b.rank, b.masons > 0, this.quality] : null
         const manned = watches.has(s + '-' + i)
         const id = ['b', s, i, manned, b.kind, b.at, built(b), b.bearing ?? b.path.at(-2), upgrade].join(':')
         add(id, () => this.building(b, i, s, state, manned))
       })
       t.walls.forEach(w => add(['w', s, w.id, w.kind, w.a, w.b, w.open, w.iron].join(':'), () => this.wall(w, s)))
     })
+    if (state.realm && this.landscape.march) {
+      const ornate = this.quality === 'high' || this.quality === 'royal'
+      const fair = this.landscape.fair
+      if (fair) {
+        const { center, size, wedding } = fair
+        add(['festival', wedding, center, size, ornate].join(':'), () => {
+          const s = this.structure(feastHall(wedding, ornate), center, this.landscape.walk(...center) + 0.034, 0)
+          s.scale.setScalar(size)
+          return s
+        })
+      }
+      this.landscape.march.places.forEach((place, i) => {
+        const v = state.realm!.visits[i]
+        if (!v.known || (place.kind === 'ruin' && v.claimed)) return
+        add(['place', i, v.claimed, ornate].join(':'), () =>
+          this.structure(
+            landmark(place.kind, v.claimed, ornate),
+            place.at,
+            this.landscape.y(...place.at) + 0.018,
+            0,
+            { type: 'place', side: 0, index: i }
+          )
+        )
+      })
+    }
     if (this.landscape.river) add('bridge', () => this.structure(bridge(), [16, 2.5], 0, 0))
     if (state.banners)
       this.posts.forEach(([x, z], i) => {
@@ -349,6 +388,12 @@ export class World {
     this.landscape.lanterns(this.lights.map(s => s.getWorldPosition(new T.Vector3())))
     this.lastNight = -1
     this.shadowCenter = [999, 999]
+  }
+  toFeast() {
+    const fair = this.landscape.fair
+    this.lookAt(fair?.center ?? [-7, -6.8], fair ? 16 * fair.size : 24)
+    this.goal.tilt = 0.481
+    this.goal.yaw = -0.17
   }
   resize(force = false) {
     const w = this.canvas.clientWidth,
@@ -404,11 +449,34 @@ export class World {
       s.material.opacity = this.lamplight.value * 0.32
     }
   }
+  arrive(on: boolean) {
+    this.entrance = on
+    if (!on) this.reset()
+    this.updateCamera(0, on)
+  }
   updateCamera(dt: number, snap = false) {
     const dest = this.goal,
       v = this.view
-    dest.x = clamp(dest.x, -34, 66)
-    dest.z = clamp(dest.z, -37, 42)
+    this.resize()
+    if (this.entrance) {
+      const aspect = this.camera.aspect,
+        portrait = aspect < 0.92
+      const yaw = -0.46,
+        distance = portrait ? 32 : 22.3
+      const off = portrait
+        ? 0
+        : distance * Math.tan((this.camera.fov * Math.PI) / 360) * aspect * (aspect < 1.38 ? 0.435 : 0.37)
+      Object.assign(dest, {
+        x: -7.5 - Math.cos(yaw) * off,
+        z: -10.9 + Math.sin(yaw) * off,
+        yaw,
+        tilt: portrait ? 0.48 : 0.39,
+        distance,
+      })
+    }
+    const { w, h, x0, z0 } = this.landscape.g
+    dest.x = clamp(dest.x, x0 + 9, x0 + w - 10)
+    dest.z = clamp(dest.z, z0 + 10, z0 + h - 11)
     dest.distance = clamp(dest.distance, 8.5, 91)
     dest.tilt = clamp(dest.tilt, 0.35, 1.34)
     for (const k of ['x', 'z', 'yaw', 'tilt', 'distance'] as const) {
@@ -418,7 +486,11 @@ export class World {
     this.resize()
     const { x, z, yaw, distance } = v,
       tilt = v.tilt + this.pitchBias
-    const y = mix(this.landscape.walk(x, z), 1.5, clamp((distance - 12) / 32)) + 0.54
+    const y = this.entrance
+      ? this.camera.aspect < 0.92
+        ? 0.65
+        : 5.25
+      : mix(this.landscape.walk(x, z), 1.5, clamp((distance - 12) / 32)) + 0.54
     ahead.set(x, y, z)
     const r = distance * Math.cos(tilt)
     this.camera.position.set(x + Math.sin(yaw) * r, y + Math.sin(tilt) * distance, z + Math.cos(yaw) * r)
@@ -444,7 +516,7 @@ export class World {
     if (zoom !== undefined) this.goal.distance = zoom
   }
   reset() {
-    this.goal = opening(this.side)
+    this.goal = this.landscape.march ? realmView() : opening(this.side)
   }
   pan(x: number, y: number) {
     const yaw = this.goal.yaw
@@ -471,6 +543,15 @@ export class World {
     r.at(d, clip)
     return [clip.x, clip.z]
   }
+  facing(p: Point) {
+    const c = this.camera
+    return (
+      (p[0] - c.position.x) * c.matrixWorld.elements[8] +
+        (this.landscape.walk(...p) - c.position.y) * c.matrixWorld.elements[9] +
+        (p[1] - c.position.z) * c.matrixWorld.elements[10] <
+      -1
+    )
+  }
   screen(at: Point, dy = 0, level?: number): Point {
     clip.set(at[0], (level ?? Math.max(0.055, this.landscape.walk(...at))) + dy, at[1]).project(this.camera)
     return [(clip.x + 1) * this.width * 0.5, (1 - clip.y) * this.height * 0.5]
@@ -482,12 +563,17 @@ export class World {
       this.flagPaint[i + 2].map = this.cloth[post.owner ?? 2]
     })
   }
-  render(t: number, dt: number, night = 0) {
+  render(t: number, dt: number, night = 0, plot: Point | null = null) {
     const software = this.pass.software
     const changes = (Object.keys(this.goal) as (keyof View)[]).some(k => this.view[k] !== this.goal[k])
     if (software && changes) this.movingUntil = performance.now() + 118
     this.updateCamera(dt, software)
+    if (this.flora?.clearView(plot, this.view.yaw, this.view.tilt)) {
+      this.pass.invalidate()
+      this.renderer.shadowMap.needsUpdate = true
+    }
     const navigating = software ? changes || performance.now() < this.movingUntil : changes
+    if (this.landscape.march) this.flora?.range(this.camera.position.x, this.camera.position.z, this.mist.far + 5)
     this.flora?.coarse(software && navigating)
     this.setNight(night)
     for (let i = 0; i < this.windmills.length; i++) this.windmills[i].rotation.z = 0.528 + t * 0.439 + i

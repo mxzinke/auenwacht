@@ -109,6 +109,7 @@ export class Input {
   private move = (e: PointerEvent) => {
     const a = this.a
     if (a.modal || a.busy) return
+    if (a.mark && !this.contacts.has(e.pointerId)) return
     const now = (this.last = xy(e))
     a.pointer = a.world.groundAt(...now) ?? null
     if (!this.contacts.has(e.pointerId)) return
@@ -233,7 +234,7 @@ export class Input {
             target = { kind: 'workshop', site: hit.index }
         }
       }
-      void a.march(at, target, shift || a.extend)
+      void a.march(hit?.type === 'place' ? a.catalog.march!.places[hit.index].door : at, target, shift || a.extend)
     } else if (!hit || button !== 0) a.clear()
     else if (hit.type === 'squad') {
       a.hud.notify('Feindliche Schar · Ruft zuerst Eure Wache.')
@@ -256,7 +257,7 @@ export class Input {
       }
       return
     }
-    if (e.ctrlKey || e.metaKey || e.altKey || this.a.busy) return
+    if (this.a.intro || e.ctrlKey || e.metaKey || e.altKey || this.a.busy) return
     if (
       ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE'].includes(
         e.code
@@ -270,6 +271,7 @@ export class Input {
       Home: 'reset',
       KeyH: 'hide',
       KeyB: 'panel:build',
+      ...(this.a.state.realm ? { KeyM: 'dialog:map', KeyL: 'book:guide' } : {}),
       KeyG: 'troops',
       Space: 'pause',
       Minus: 'zoom:out',

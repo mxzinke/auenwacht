@@ -1,3 +1,4 @@
+import { mapView } from './cartography'
 import qr from 'qrcode-generator'
 import type { App } from '../app'
 import { desktop } from '../engine'
@@ -7,8 +8,14 @@ import { action, escape, iconBtn, rule, svg, symbol, type Sign } from './icons'
 import { AUTO, read, SAVE } from './settings'
 
 const releases = 'https://github.com/mxzinke/auenwacht/releases/latest'
-const landNames = { aue: 'Flussaue', forst: 'Königsforst' }
-const modeNames = { campaign: 'Die Grenzwacht', free: 'Freies Spiel', duel: 'Zweikampf', skirmish: 'Die Bannerwacht' }
+const landNames = { march: 'Hirschmark', aue: 'Flussaue', forst: 'Königsforst' }
+const modeNames = {
+  realm: 'Das eigene Lehen',
+  campaign: 'Die Grenzwacht',
+  free: 'Freies Spiel',
+  duel: 'Zweikampf',
+  skirmish: 'Die Bannerwacht',
+}
 export const landscapeName = (s: Land) => landNames[s]
 const button = (act: string, t: string, accent = false, icon?: Sign, disabled = false) =>
   action(act, t, (icon ? svg(icon) : '') + t, 'choice' + (accent ? ' primary' : ''), disabled, '')
@@ -198,7 +205,7 @@ function menu(a: App) {
     '</div>' +
     (!a.net
       ? '<h3>Die Chronik</h3><div class="row">' +
-        button('save', 'Versiegeln', false, 'book') +
+        (a.intro ? '' : button('save', 'Versiegeln', false, 'book')) +
         button('dialog:restore', 'Aufschlagen', false, 'reset', !saved(AUTO) && !saved(SAVE)) +
         '</div>'
       : '') +
@@ -225,7 +232,12 @@ function menu(a: App) {
         '</div>'
       : '') +
     '<div class="row wide">' +
-    button('dismiss', 'Zurück ins Tal', true, 'play') +
+    button(
+      'dismiss',
+      a.intro ? 'Zurück' : a.state.realm ? 'Zurück ins Land' : 'Zurück ins Tal',
+      true,
+      a.intro ? 'back' : 'play'
+    ) +
     '</div>' +
     '<p class="fine">' +
     (a.net ? 'Der Zweikampf geht derweil weiter.' : 'Während Ihr Rat haltet, ruht das Tal.') +
@@ -235,8 +247,20 @@ function menu(a: App) {
 function fresh(a: App) {
   return (
     title('Ein neues Kapitel', true) +
+    '<h3>Ein Land ohne Ende</h3><div class="scenarios">' +
+    action(
+      'start:realm',
+      'Das eigene Lehen',
+      symbol(12) +
+        '<span><b>Die Hirschmark</b><small>Beginnt mit einem Wohnturm. Entdeckt fremde Höfe, gründet Burgen und verbindet die Häuser.</small></span>' +
+        svg('right'),
+      'item',
+      false,
+      ''
+    ) +
+    '</div>' +
     mapChoice(a) +
-    '<h3>Wählt Euren Weg</h3><div class="scenarios">' +
+    '<h3>Kurze Partien</h3><div class="scenarios">' +
     action(
       'start:campaign',
       'Die Grenzwacht',
@@ -600,6 +624,8 @@ function finish(a: App) {
 }
 export function dialog(a: App) {
   switch (a.modal) {
+    case 'map':
+      return mapView(a)
     case 'install':
       return installation(a)
     case 'herald':

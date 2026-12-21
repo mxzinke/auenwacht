@@ -12,10 +12,12 @@ export type Panel =
   | 'wall'
   | 'squads'
   | 'goal'
+  | 'place'
   | 'journal'
   | 'pact'
 export type Dialog =
   | 'menu'
+  | 'map'
   | 'install'
   | 'herald'
   | 'new'

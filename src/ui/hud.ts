@@ -1,3 +1,7 @@
+import { drawChart } from './cartography'
+import { fiefQuest } from './fief'
+import { season } from '../realm'
+import { arrival } from './arrival'
 import type { App } from '../app'
 import { clamp, time } from '../state'
 import { goods, goodIcon, svg, iconBtn, action, symbol } from './icons'
@@ -89,6 +93,7 @@ function pacing(a: App) {
   )
 }
 function quest(a: App) {
+  if (a.state.realm) return fiefQuest(a)
   const [name, goal, act] = objective(a),
     s = a.state
   const counter =
@@ -187,6 +192,7 @@ export class Hud {
   constructor(private a: App) {
     this.root.innerHTML = `
       <div class="haze"></div>
+      <div id="arrival"></div>
       <header id="head">
         <button id="title" class="plate" data-do="dialog:menu" aria-label="Auenwacht · Hofrat" data-tip="Hofrat · Esc">
           <img src="./crest.svg" alt=""><span><b>Auenwacht</b><small id="realm"></small></span>
@@ -271,6 +277,9 @@ export class Hud {
   }
   draw() {
     const a = this.a
+    this.root.classList.toggle('arrival', a.intro)
+    patch(select('arrival'), a.intro ? arrival(a) : '')
+    select('arrival').inert = !!a.modal
     this.root.classList.toggle('hidden', a.hidden && !a.modal)
     const s = a.state
     const name = landscapeName(s.land)
@@ -279,7 +288,13 @@ export class Hud {
       '<i></i>' +
         name +
         ' <em>·</em> ' +
-        (a.net ? (a.side ? 'Rot' : 'Blau') : 'Tag ' + (1 + Math.floor(s.tick / 6000)))
+        (a.net
+          ? a.side
+            ? 'Rot'
+            : 'Blau'
+          : s.realm
+            ? season(s, a.catalog.march!)
+            : 'Tag ' + (1 + Math.floor(s.tick / 6000)))
     )
     patch(select('inventory'), inventory(a))
     patch(select('tempo'), pacing(a))
@@ -304,8 +319,9 @@ export class Hud {
         )
     )
     const p = select('panel'),
-      key = a.panel || ''
-    p.className = 'plate p-' + key
+      key = (a.panel || '') + (a.panel === 'goal' ? a.leaf + a.family : a.panel === 'place' ? a.placeIndex : '')
+    this.root.classList.toggle('march', !!a.state.realm)
+    p.className = 'plate p-' + (a.panel || '')
     patch(p, panel(a))
     if (this.lastPanel !== key) {
       p.scrollTop = 0
@@ -320,6 +336,7 @@ export class Hud {
     if (!this.lastDialog && m) this.toFocus = document.activeElement as HTMLElement
     if (m || this.lastDialog) {
       patch(d, dialog(a))
+      if (a.modal === 'map') drawChart(a)
       if (m !== this.lastDialog) {
         d.scrollTop = 0
         shade.classList.toggle('visible', !!m)
@@ -335,11 +352,11 @@ export class Hud {
     canvas.className = a.tool ? 'placing' : a.ids.length ? 'moving' : ''
   }
   paint() {
-    if (!this.a.hidden) {
+    if (!this.a.hidden && !this.a.intro) {
       this.mini.draw()
       this.overlay.draw()
       select('north').textContent = this.a.side ? 'S' : 'N'
     }
-    select('markers').hidden = this.a.hidden
+    select('markers').hidden = this.a.hidden || this.a.intro
   }
 }

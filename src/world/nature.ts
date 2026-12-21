@@ -269,9 +269,66 @@ export class Flora extends T.Group {
   readonly detail = new T.Group()
   readonly distant = new T.Group()
   proxy?: T.Material
+  private readonly screened = new Map<T.InstancedMesh, [number, number][]>()
+  private plot = ''
   constructor() {
     super()
     this.add(this.detail, this.distant)
+  }
+  // Reveal the pinned footprint even under a tall crown. Move only
+  // overhanging trees, restoring their exact height when the plan moves.
+  clearView(p: Point | null, yaw: number, tilt: number) {
+    const key = p ? [p[0], p[1], Math.round(yaw * 4), Math.round(tilt * 7)].join('/') : ''
+    if (key === this.plot) return false
+    this.plot = key
+    let dirty = !!this.screened.size
+    for (const [mesh, positions] of this.screened) {
+      for (const [i, y] of positions) mesh.instanceMatrix.array[i] = y
+      mesh.instanceMatrix.needsUpdate = true
+    }
+    this.screened.clear()
+    if (!p) return dirty
+    const span = Math.min(10, 6 / Math.tan(tilt) + 1.4)
+    for (const group of [this.detail, this.distant]) {
+      for (const part of group.children) {
+        if (!(part instanceof T.InstancedMesh) || !part.userData.crown) continue
+        const bounds = part.boundingSphere
+        if (bounds && Math.hypot(bounds.center.x - p[0], bounds.center.z - p[1]) > bounds.radius + span + 4) continue
+        const a = part.instanceMatrix.array
+        const positions: [number, number][] = []
+        for (let i = 12; i < a.length; i += 16) {
+          const x = a[i] - p[0],
+            z = a[i + 2] - p[1]
+          const d = x * Math.sin(yaw) + z * Math.cos(yaw)
+          if (
+            Math.hypot(x, z) < 3.27 ||
+            (d > 0 && d < span && Math.abs(z * Math.sin(yaw) - x * Math.cos(yaw)) < 3.12)
+          ) {
+            positions.push([i + 1, a[i + 1]])
+            a[i + 1] = -68
+          }
+        }
+        if (positions.length) {
+          dirty = true
+          this.screened.set(part, positions)
+          part.instanceMatrix.needsUpdate = true
+        }
+      }
+    }
+    return dirty
+  }
+  // Three does frustum checks, but a tree that is fully behind the far
+  // mist still consumes vertex work. Skip whole districts beyond it.
+  range(x: number, z: number, far: number) {
+    for (const group of [this, this.detail, this.distant]) {
+      for (const part of group.children) {
+        if (part instanceof T.InstancedMesh && part.boundingSphere) {
+          const b = part.boundingSphere
+          const extent = far + b.radius
+          part.visible = (b.center.x - x) ** 2 + (b.center.z - z) ** 2 < extent * extent
+        }
+      }
+    }
   }
   coarse(on: boolean) {
     this.detail.visible = !on
@@ -313,6 +370,16 @@ export function vegetation(
     ? [new Instances(silhouette(true), simple, true), new Instances(silhouette(false), simple, true)]
     : null
   const areas = state.towns.flatMap(t => t.buildings.flatMap(b => (b ? [{ p: b.at, r: radius(b.kind) }] : [])))
+  if (land.fair) areas.push({ p: land.fair.center, r: land.fair.size * 5.2 })
+  for (const place of land.march?.places ?? [])
+    areas.push({ p: place.at, r: place.kind === 'shrine' ? 1.65 : place.kind === 'ruin' ? 5 : 3.34 })
+  if (land.march) {
+    // Leave room for the wagon turnaround and the battle at a village gate.
+    areas.push({ p: [-6, -2.8], r: 3.85 }, { p: [-13.6, -4.8], r: 2.25 })
+    for (const place of land.march.places) {
+      if (!['shrine', 'quarry'].includes(place.kind)) areas.push({ p: place.door, r: 4.85 })
+    }
+  }
   if (state.banners) for (const p of land.posts) areas.push({ p, r: 3.85 })
   const walls = state.towns.flatMap(t => t.walls)
   const clear = (x: number, z: number, d: number) => {
@@ -372,7 +439,7 @@ export function vegetation(
       }
     }
     const [x, z] = mirror([-4.78, 2.06], s)
-    if (clear(x, z, 0.13)) cart(extras, x, land.y(x, z), z, -0.178 + s * Math.PI)
+    if (!land.march && clear(x, z, 0.13)) cart(extras, x, land.y(x, z), z, -0.178 + s * Math.PI)
   }
   const field = (x: number, z: number) => crops.some(([cx, cz]) => Math.abs(cx - x) < 3.15 && Math.abs(cz - z) < 2.33)
   // Leave the foreground of the cornfields and the approach to the mill
@@ -405,7 +472,9 @@ export function vegetation(
         z = iz + rnd.n(-0.693, 0.693)
       const zone = land.zone(x, z),
         y = land.y(x, z)
-      const close = sides.some(s => dist(mirror([x, z], s), [0, 0]) < 25)
+      const close = land.march
+        ? areas.some(a => dist(a.p, [x, z]) < 21)
+        : sides.some(s => dist(mirror([x, z], s), [0, 0]) < 25)
       const wild = zone === 1 || zone === 6
       const road = land.pathDistance([x, z], 3)
       if (y < 0.32 || road < 0.22 || field(x, z) || !clear(x, z, 0.26)) continue
@@ -444,10 +513,11 @@ export function vegetation(
     }
   }
   // Lots of scale cues in the playable part of the valley.
-  for (let i = 0; i < (low ? 6500 : 16500); i++) {
+  const count = land.march ? (low ? 34000 : 88700) : low ? 6500 : 16500
+  for (let i = 0; i < count; i++) {
     rnd.seed = hash(i, 1703) * 0xffffffff
-    const x = rnd.n(-32, 64),
-      z = rnd.n(-31, 36),
+    const x = land.march ? rnd.n(g.x0 + 7, g.x0 + g.w - 7) : rnd.n(-32, 64),
+      z = land.march ? rnd.n(g.z0 + 7, g.z0 + g.h - 7) : rnd.n(-31, 36),
       zone = land.zone(x, z)
     const y = land.y(x, z)
     if (y < -0.19 || zone === 7 || field(x, z) || !clear(x, z, 0.021)) continue
@@ -474,6 +544,11 @@ export function vegetation(
       b.finish(fixed ? group : group.detail)
     }
   if (silhouettes) for (const b of silhouettes) b.finish(group.distant)
+  for (const branch of [group.detail, group.distant])
+    for (const part of branch.children) {
+      if (part instanceof T.InstancedMesh && (part.material === trees || part.material === simple))
+        part.userData.crown = true
+    }
   group.add(extras.mesh(mat))
   return group
 }

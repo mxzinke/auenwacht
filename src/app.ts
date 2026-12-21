@@ -22,6 +22,8 @@ import {
   type Formation,
   type Mode,
 } from './state'
+import { suggest, lookupCompany, law, readyCompany, type Leaf } from './ui/fief'
+import type { Gift } from './realm'
 import { Hud } from './ui/hud'
 import {
   AUTO,
@@ -59,6 +61,9 @@ export class App {
   status: Frame['status'] | 'disconnected' = 'waiting'
   side = 0
   room = false
+  intro = false
+  hasChronicle = false
+  hasSealed = Boolean(read(SAVE))
   busy = true
   settings = preferences()
   readonly edition = new Edition()
@@ -67,6 +72,11 @@ export class App {
   hidden = false
   night = 0
   panel: Panel | null = null
+  placeIndex = 0
+  family = 0
+  leaf: Leaf = 'guide'
+  party: number[] = []
+  gift: Gift = 'fields'
   modal: Dialog | null = null
   selected: Selection | null = null
   gather?: number[]
@@ -107,7 +117,7 @@ export class App {
     return this.selected?.type === 'troops' ? this.selected.ids : []
   }
   private get running() {
-    return !this.paused && !this.modal && !document.hidden && this.state.winner === null
+    return !this.intro && !this.paused && !this.modal && !document.hidden && this.state.winner === null
   }
 
   async boot() {
@@ -125,13 +135,18 @@ export class App {
       const latest = read(AUTO)
       if (!this.room && latest) {
         try {
-          await this.solo('campaign', latest)
+          await this.solo('realm', latest)
+          this.hasChronicle = true
         } catch {
-          await this.solo('campaign')
+          await this.solo('realm')
           this.hud.notify('Die letzte Seite der Chronik ist unleserlich.', true)
         }
-      } else await this.solo('campaign')
+      } else await this.solo(this.room ? 'campaign' : 'realm')
       if (this.room) this.modal = 'join'
+      else if (this.state.winner === null) {
+        this.intro = true
+        this.world.arrive(true)
+      }
     }
     this.applySound()
     for (const ev of ['pointerdown', 'keydown'])
@@ -182,7 +197,12 @@ export class App {
     else if (this.status === 'waiting') this.modal = 'match'
   }
   private replace(local: LocalGame, c: Catalog, s: State, side: number, net?: Match) {
+    this.intro = false
     this.generation++
+    this.placeIndex = this.family = 0
+    this.leaf = 'guide'
+    this.party = []
+    this.gift = 'fields'
     this.groups = companies.map(() => [])
     this.clear()
     this.modal = null
@@ -311,7 +331,7 @@ export class App {
   private async leave() {
     await this.transition(async () => {
       await this.net?.close()
-      await this.solo('campaign', read(AUTO) ?? undefined)
+      await this.solo('realm', read(AUTO) ?? undefined)
       if (!this.modal) this.modal = 'menu'
     })
   }
@@ -319,7 +339,7 @@ export class App {
     return JSON.stringify({ ...this.state, groups: this.groups })
   }
   private autosave() {
-    if (!this.net && !this.room && !this.busy && this.state && this.state.winner === null) {
+    if (!this.intro && !this.net && !this.room && !this.busy && this.state && this.state.winner === null) {
       write(AUTO, this.pack())
     }
   }
@@ -448,7 +468,7 @@ export class App {
     this.input.frame(dt)
     const speed = this.net ? (this.status === 'playing' ? 1 : 0) : this.running ? this.speed : 0
     const tick = s.tick + clamp((now - this.lastChange) * 0.01 * speed)
-    this.elapsed += dt * Math.max(0.25, speed)
+    this.elapsed += dt * (this.intro ? 1 : Math.max(0.25, speed))
     const light = this.settings.light
     this.night =
       light === 'day'
@@ -459,8 +479,13 @@ export class App {
             ? 1
             : Math.round(clamp(-Math.cos((tick / 6000) * 2 * Math.PI) * 1.3 + 0.32) * 36) / 36
     this.blueprint()
-    w.actors(s, tick, dt, !this.hidden)
-    w.render(this.elapsed, dt, this.night)
+    w.actors(s, this.intro ? this.elapsed * 10 : tick, dt, !this.intro && !this.hidden)
+    w.render(
+      this.elapsed,
+      dt,
+      this.night,
+      w.blueprint.group.visible && this.tool && !lineTool(this.tool) ? this.mark : null
+    )
     this.hud.paint()
     const river = w.landscape.river
       ? clamp(1 - Math.hypot(w.view.x - 16, Math.max(0, Math.abs(w.view.z) - 18)) / 22)
@@ -492,6 +517,7 @@ export class App {
   clear() {
     this.extend = false
     this.gather = undefined
+    this.party = []
     this.facing = undefined
     this.tool = this.selected = this.panel = this.from = this.box = this.ping = null
     this.pointer = this.mark = null
@@ -528,7 +554,10 @@ export class App {
   inspect(hit: Hit) {
     this.clear()
     this.selected = hit
-    if (hit.type === 'building') {
+    if (hit.type === 'place') {
+      this.placeIndex = hit.index
+      this.panel = 'place'
+    } else if (hit.type === 'building') {
       const k = this.state.towns[hit.side].buildings[hit.index]?.kind
       this.panel = hit.side !== this.side ? 'site' : k === 'market' ? 'trade' : k === 'castle' ? 'castle' : 'site'
     } else if (hit.type === 'wall') this.panel = 'wall'
@@ -548,7 +577,8 @@ export class App {
     const w = this.world
     if (where === 'enemy') w.lookAt(homes[1 - this.side], 44)
     if (where === 'home') w.lookAt(homes[this.side], 41)
-    if (where === 'market') w.lookAt(mirror([-2, 1.8], this.side), 32)
+    if (where === 'market')
+      w.lookAt(this.town.buildings.find(b => b?.kind === 'market')?.at ?? mirror([-2, 1.8], this.side), 32)
     if (where === 'raid') {
       const u = this.state.squads.find(u => u.side !== this.side && u.hp && !u.garrison)
       if (u) w.lookAt(u.at, 47)
@@ -664,7 +694,7 @@ export class App {
         ' · ' +
         (b.rich ? 'Guter Grund · ' : '') +
         Math.ceil(b.travel / 10) +
-        ' Sek. zum Markt'
+        (this.state.realm ? ' Sek. zum Lager' : ' Sek. zum Markt')
       )
     if (!lineTool(t)) return buildingName(this, t as Kind) + ' · ' + labelAt(this, p)
     if (!this.from) return 'Anfang setzen'
@@ -718,6 +748,13 @@ export class App {
     }
     this.hud.draw()
   }
+  private enter() {
+    this.intro = false
+    this.modal = null
+    this.world.arrive(false)
+    this.lastTime = this.lastFrame = performance.now()
+    this.autosave()
+  }
   async act(id: string) {
     if (this.busy || this.edition.applying) return
     const [key, v] = id.split(':'),
@@ -725,6 +762,111 @@ export class App {
     this.sound.cue('click')
     if (key !== 'hide') this.hidden = false
     switch (key) {
+      case 'enter':
+        this.enter()
+        break
+      case 'suggest':
+        await suggest(this)
+        break
+      case 'book':
+        this.clear()
+        this.leaf = v as Leaf
+        this.panel = 'goal'
+        break
+      case 'family':
+        this.clear()
+        this.family = n
+        this.leaf = 'houses'
+        this.panel = 'goal'
+        break
+      case 'gift':
+        this.gift = v as Gift
+        break
+      case 'visit': {
+        const p = this.catalog.march?.places[n]
+        if (!p) break
+        const ids = this.ids
+        this.dismiss()
+        this.inspect({ type: 'place', index: n, side: 0 })
+        this.party = ids
+        this.world.lookAt(p.at, 33)
+        this.world.goal.tilt = 0.67
+        break
+      }
+      case 'map-relief':
+        this.dismiss()
+        this.clear()
+        if (this.state.realm?.attack) this.world.lookAt(this.state.realm.attack.goal, 37)
+        break
+      case 'look-raid':
+      case 'relief':
+      case 'repel':
+      case 'send': {
+        const attack = this.state.realm?.attack
+        const inField = this.state.squads.find(u => u.id === n && u.side === 1)
+        const at = key === 'send' ? this.catalog.march?.places[n]?.door : key === 'repel' ? inField?.at : attack?.goal
+        if (!at) break
+        if (key !== 'look-raid') {
+          const ids = this.ids.length ? this.ids : lookupCompany(this, at)
+          if (!ids.length) {
+            this.hud.notify('Die Wache erholt sich am Tor.', true)
+            break
+          }
+          if (
+            !(await this.command({
+              type: 'march',
+              at,
+              ids,
+              target: key === 'repel' ? { kind: 'squad', id: n } : undefined,
+            }))
+          )
+            break
+          this.hud.notify(key === 'relief' ? 'Die Wache eilt zu Hilfe.' : 'Die Wache bricht auf.')
+        }
+        if (key === 'send') {
+          this.panel = 'place'
+          this.placeIndex = n
+        } else this.clear()
+        this.world.lookAt(at, 39)
+        this.world.goal.tilt = 0.78
+        this.ping = { at, ts: performance.now() }
+        break
+      }
+      case 'serve': {
+        const i = Number(id.split(':')[2]),
+          deed = law(v, i, this.gift)
+        if (!deed || !(await this.command({ type: 'deed', deed }))) break
+        if (v === 'tourney' || v === 'marry') {
+          this.clear()
+          this.world.toFeast()
+          this.sound.cue('win')
+        }
+        if (v === 'claim' && this.catalog.march?.places[i]?.kind === 'ruin')
+          this.world.lookAt(this.catalog.march.places[i].at, 29)
+        break
+      }
+      case 'escort':
+      case 'locate-wagon': {
+        const w = this.state.realm?.wagons.find(q => q.quest.id === n)
+        if (!w) break
+        if (key === 'escort') {
+          const guard = readyCompany(this, w.at)
+          if (guard) await this.command({ type: 'deed', deed: { act: 'escort', id: n, squad: guard.id } })
+        } else {
+          this.clear()
+          this.world.lookAt(w.at, 23)
+        }
+        break
+      }
+      case 'celebrate':
+        this.clear()
+        this.world.toFeast()
+        break
+      case 'home':
+        this.dismiss()
+        this.clear()
+        this.world.reset()
+        break
       case 'panel':
         this.openPanel(v as Panel)
         break
@@ -897,10 +1039,17 @@ export class App {
           ok ? 'Der Schreiber hat Eure Chronik versiegelt.' : 'Der Schreiber findet keinen Platz in der Chronik.',
           !ok
         )
-        if (ok) this.dismiss()
+        if (ok) {
+          this.hasSealed = true
+          this.dismiss()
+        }
         break
       }
       case 'start':
+        if (v === 'realm' && this.intro && !this.hasChronicle && this.state.mode === 'realm') {
+          this.enter()
+          break
+        }
         await this.transition(() => this.solo(v as Mode))
         this.autosave()
         break

@@ -1,0 +1,284 @@
+/* The opening view is live. Only the letter and illuminated border sit over
+   the scene. The game clock waits until the player accepts the fief. */
+#arrival:empty,
+#hud.arrival > :not(#arrival, #herald, #shade) {
+  display: none;
+}
+#arrival:not(:empty) {
+  --col: clamp(384px, 36vw, 575px);
+  --inset: clamp(26px, 5.6vw, 120px);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: safe center;
+  pointer-events: auto;
+  padding: clamp(15px, 4vh, 74px) var(--inset);
+  background:
+    linear-gradient(
+      90deg,
+      rgba(8, 21, 29, 0.99) 0%,
+      rgba(9, 24, 32, 0.96) calc(var(--col) * 0.63 + var(--inset)),
+      rgba(12, 28, 34, 0.76) calc(var(--col) + var(--inset) - 30px),
+      transparent calc(var(--col) + var(--inset) + 18vw)
+    ),
+    linear-gradient(0deg, #060e14ae, transparent 27%, transparent 77%, #10181768);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.arrival #herald {
+  top: calc(var(--top) + 14px);
+  right: calc(var(--right) + 14px);
+  z-index: 2;
+}
+.arrival #herald .news small {
+  display: flex;
+}
+#arrival:not(:empty)::after {
+  position: fixed;
+  inset: 13px;
+  pointer-events: none;
+  content: '';
+  border: 1px solid #edc48269;
+  outline: 1px solid #9a7a4d54;
+  outline-offset: 3px;
+  mask-image: linear-gradient(108deg, #000 38%, #0007 70%, #0009);
+}
+.prologue {
+  flex: 0 0 var(--col);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-shadow: 0 2px 6px #000b;
+  color: #f9eed1;
+  text-align: center;
+}
+.blazon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.blazon img {
+  width: clamp(84px, 12.4vh, 142px);
+  height: auto;
+  filter: drop-shadow(0 5px 7px #0009);
+}
+.sprig {
+  width: 27%;
+  color: #e5b266;
+}
+.sprig:last-child {
+  transform: scaleX(-1);
+}
+.prologue h1 {
+  color: #fad993;
+  font: 600 calc(var(--col) * 0.148)/1.07 var(--roman);
+  letter-spacing: -0.042em;
+  margin: 0.16em -0.18em 0.07em;
+  text-shadow:
+    0 3px 1px #75421e,
+    0 6px 6px #0008;
+}
+.motto {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  letter-spacing: 0.224em;
+  text-transform: uppercase;
+  color: #f1ca8a;
+  font: 600 clamp(12px, 1.02vw, 17px)/1.35 var(--sans);
+}
+.motto::before,
+.motto::after,
+.dateline::before,
+.dateline::after {
+  content: '';
+  height: 1px;
+  flex: auto;
+  background: linear-gradient(90deg, transparent 1%, #e0b574);
+}
+.motto::after,
+.dateline::after {
+  transform: rotate(180deg);
+}
+.arrival-letter {
+  margin: clamp(28px, 5.6vh, 74px) auto clamp(23px, 3.8vh, 52px);
+}
+.arrival-letter h2 {
+  color: #ffe7b0;
+  font: 700 clamp(26px, 2.1vw, 36px)/1.22 var(--serif);
+  margin: 0 0 10px;
+}
+.arrival-letter p {
+  margin: 0 auto 15px;
+  color: #fff1d2;
+  max-width: 39ch;
+  font: 500 clamp(18px, 1.52vw, 25px)/1.36 var(--serif);
+  text-wrap: balance;
+}
+.dateline {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 83%;
+  margin: 0 auto;
+  font: italic 500 clamp(16px, 1.27vw, 22px)/1.24 var(--serif);
+  color: var(--gold);
+}
+.oath,
+.other-games button,
+.arrival-foot button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  transition:
+    filter 0.16s ease,
+    color 0.16s ease,
+    background-color 0.16s ease;
+}
+.oath {
+  position: relative;
+  min-height: clamp(56px, 7vh, 81px);
+  border-radius: 5px;
+  width: 100%;
+  border: 1px solid #ffe6a5;
+  padding: 0 18px;
+  gap: 14px;
+  color: #331d0f;
+  background: linear-gradient(#fce4a8 0%, #eebc71 58%, #cd8d44);
+  text-shadow: 0 1px #fff3ccbd;
+  font: 700 clamp(21px, 1.76vw, 29px)/1.1 var(--serif);
+  box-shadow:
+    inset 0 0 0 2px #986632,
+    inset 0 0 0 3px #f7da8d,
+    0 2px 0 #67370c,
+    0 5px 14px #0006;
+}
+.oath svg:first-child {
+  width: 1.04em;
+  height: 1.04em;
+}
+.oath svg:last-child {
+  position: absolute;
+  right: 17px;
+  width: 20px;
+  opacity: 0.73;
+}
+.oath:hover {
+  filter: brightness(1.09);
+}
+.other-games {
+  display: flex;
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+.other-games button {
+  flex: 1;
+  min-height: clamp(46px, 6.1vh, 62px);
+  padding: 6px;
+  font-weight: 600;
+  font-size: clamp(16px, 1.21vw, 21px);
+  border-radius: 5px;
+  color: #fbeac9;
+  background: linear-gradient(#25404bde, #10212bee);
+  border: 1px solid #c79956c7;
+  box-shadow:
+    inset 0 0 0 2px #0f1b1c88,
+    0 4px 10px #0003;
+}
+.other-games svg,
+.arrival-foot svg {
+  color: var(--gold);
+  width: 1.17em;
+  height: 1.17em;
+}
+.other-games button:hover {
+  filter: brightness(1.3);
+}
+.arrival-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 3px;
+}
+.arrival-foot button {
+  min-height: 42px;
+  padding: 4px 8px;
+  font-size: 16px;
+  color: #edce9b;
+}
+.arrival-foot .icon-button {
+  width: 42px;
+}
+.arrival-foot button:hover {
+  color: white;
+}
+.arrival-foot button:disabled {
+  opacity: 0.55;
+}
+@media (min-aspect-ratio: 92/100) and (max-width: 1120px) {
+  #arrival:not(:empty) {
+    --col: min(390px, 44vw);
+    --inset: 4vw;
+  }
+  .arrival-letter p {
+    font-size: 19px;
+  }
+}
+@media (max-height: 740px) and (min-aspect-ratio: 92/100) {
+  #arrival:not(:empty) {
+    --col: clamp(368px, 33vw, 430px);
+    padding-block: 20px;
+  }
+  .arrival-letter {
+    margin: 24px auto;
+  }
+  .arrival-letter p {
+    font-size: 18px;
+    line-height: 1.3;
+  }
+  .blazon img {
+    width: 71px;
+  }
+  .other-games {
+    margin-bottom: 6px;
+  }
+}
+@media (max-aspect-ratio: 92/100) {
+  #arrival:not(:empty) {
+    --col: min(86vw, 520px);
+    justify-content: center;
+    align-items: safe flex-end;
+    padding: 35vh 0 max(30px, 5vh);
+    background: linear-gradient(0deg, #071620 0%, #081d26f7 35%, #0a1a21d9 48%, transparent 67%);
+  }
+  .arrival #herald {
+    right: max(var(--right), 24px);
+    top: 24px;
+  }
+  .blazon {
+    height: clamp(54px, 7vh, 89px);
+  }
+  .blazon img {
+    width: clamp(69px, 9vh, 112px);
+  }
+  .arrival-letter {
+    margin: 2.4vh 0;
+  }
+  .arrival-letter p {
+    font-size: clamp(17px, 2.3vw, 21px);
+    max-width: 44ch;
+  }
+  .other-games button {
+    font-size: clamp(14px, 2.1vw, 18px);
+  }
+  .other-games {
+    gap: 7px;
+    margin: 10px 0;
+  }
+  .arrival-foot {
+    gap: 6px;
+  }
+}

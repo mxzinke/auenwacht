@@ -19,6 +19,7 @@ import {
 } from '../state'
 import { action, art, can, cost, describe, escape, goodIcon, goods, iconBtn, svg, symbol } from './icons'
 import { lineTool, fortType } from './field'
+import { book, castlePage, placePage, firstCastle } from './fief'
 import type { Panel } from './settings'
 
 const descriptions: Record<Kind, string> = {
@@ -72,6 +73,7 @@ export const names: Record<Panel, string> = {
   wall: 'Wehrbau',
   squads: 'Truppbefehle',
   goal: 'Die Grenzwacht',
+  place: 'Die Hirschmark',
   journal: 'Meldungen',
   pact: 'Handelspakt',
 }
@@ -106,25 +108,34 @@ function mine(t: Town, k: Kind) {
 
 function plans(a: App) {
   const town = a.town
-  const items = a.catalog.plans.map(p => {
+  const plans = [...a.catalog.plans]
+  const guide = a.catalog.march?.guide
+  if (guide)
+    plans.sort(
+      (l, r) =>
+        (guide.includes(l.kind) ? guide.indexOf(l.kind) : 20) - (guide.includes(r.kind) ? guide.indexOf(r.kind) : 20)
+    )
+  const items = plans.map(p => {
     const placed = p.kind === 'smithy' && mine(town, p.kind) >= 0
     const actionId = placed ? 'site:' + mine(town, p.kind) : 'tool:' + p.kind
     let blocked = ''
     if (!can(p.price, town.stock)) blocked = 'Baustoffe fehlen'
-    else if (town.homes <= town.residents && p.kind !== 'house') blocked = 'Wohnraum fehlt'
+    else if (town.homes <= town.residents && p.kind !== 'house' && p.kind !== 'market') blocked = 'Wohnraum fehlt'
     const why = placed ? 'Zeigt die vorhandene Schmiede.' : descriptions[p.kind] + ' · ' + describe(p.price)
     const hint =
-      p.kind === 'house'
-        ? '+4 Wohnplätze'
-        : p.kind === 'tower'
-          ? 'Schützt das Umland'
-          : p.kind === 'smithy'
-            ? 'Waffen & Rüstung'
-            : p.kind === 'mine'
-              ? 'Erzader nötig'
-              : p.input !== null
-                ? goods[p.input] + ' → ' + goods[p.output!]
-                : p.batch + ' ' + goods[p.output!] + ' pro Fuhre'
+      p.kind === 'market'
+        ? 'Lager & Handel'
+        : p.kind === 'house'
+          ? '+4 Wohnplätze'
+          : p.kind === 'tower'
+            ? 'Schützt das Umland'
+            : p.kind === 'smithy'
+              ? 'Waffen & Rüstung'
+              : p.kind === 'mine'
+                ? 'Erzader nötig'
+                : p.input !== null
+                  ? goods[p.input] + ' → ' + goods[p.output!]
+                  : p.batch + ' ' + goods[p.output!] + ' pro Fuhre'
     const info = placed ? '<small>Zur Schmiede</small>' : cost(p.price, town.stock)
     return action(
       actionId,
@@ -137,7 +148,11 @@ function plans(a: App) {
   })
   return (
     title('Gebäude', symbol(8)) +
-    tip('Wählt ein Haus und weist ihm freien Grund zu. Die Träger bahnen sich den Weg zum Markt.') +
+    tip(
+      a.state.realm
+        ? 'Baut im goldenen Grenzkreis. Die Träger suchen den nächsten Markt oder das Burgtor.'
+        : 'Wählt ein Haus und weist ihm freien Grund zu. Die Träger bahnen sich den Weg zum Markt.'
+    ) +
     `<div class="build-grid">${items.join('')}</div>` +
     `<div class="foot"><span>${goodIcon(7)}${town.homes - town.residents} freie Wohnplätze</span>${button('panel:castle', 'Mauern & Tore')}</div>`
   )
@@ -205,7 +220,7 @@ function watchOrders(a: App, u: Squad) {
     .flatMap((b, i) =>
       b &&
       built(b) &&
-      (b.kind === 'tower' || (b.kind === 'castle' && a.town.keep)) &&
+      (b.kind === 'tower' || (b.kind === 'castle' && a.town.keep && b.rank === 2)) &&
       !a.units.some(v => v.station === i)
         ? [{ b, i }]
         : []
@@ -484,8 +499,13 @@ function commands(a: App) {
           .join('') +
         '</div>'
       : '') +
-    `<div class="row">${button('attack', 'Gegenburg angreifen', true)}</div>` +
-    `<div class="row">${button('troops', 'Alle wählen')}${button('go:enemy', 'Gegner zeigen')}${button('panel:army', 'Garnison')}</div>` +
+    (a.state.realm
+      ? '<div class="row">' +
+        button('dialog:map', 'Auf Erkundung', true) +
+        (a.state.raid ? button('relief', 'Zu Hilfe eilen') : '') +
+        '</div>'
+      : `<div class="row">${button('attack', 'Gegenburg angreifen', true)}</div>`) +
+    `<div class="row">${button('troops', 'Alle wählen')}${a.state.realm ? button('go:home', 'Burgtor') : button('go:enemy', 'Gegner zeigen')}${button('panel:army', 'Garnison')}</div>` +
     groups(a, true)
   )
 }
@@ -494,6 +514,7 @@ function fortifications(a: App) {
     max = gateMax(a)
   return (
     title('Burg & Wehrbau', symbol(12)) +
+    (a.state.realm ? castlePage(a) : '') +
     `<div class="spread"><b>Burgtor</b><span>${t.castle} / ${max}</span></div>${meter(t.castle / max, 'life')}` +
     (t.under_fire ? tip('Unter Beschuss · ' + time(t.under_fire) + ' bis die Zimmerleute ans Werk gehen.') : '') +
     `<div class="build-grid">${(['timber', 'stone', 'gate'] as Fort[]).map(k => action('tool:' + k, forts[k], `${art(k)}<span><b>${forts[k]}</b><small>${fortText[k]}</small></span>`, 'item', false, 'Zieht die Mauer über das Land.')).join('')}</div>` +
@@ -501,7 +522,7 @@ function fortifications(a: App) {
       'Zieht die Mauer von Pfosten zu Pfosten. Setzt ein Tor von anderthalb bis viereinhalb Schritt Breite. Ein Tor lässt sich auch nachträglich in die Mauer setzen.'
     ) +
     `<div class="build-grid">${(['keep', 'infirmary', 'repair'] as Job[]).map(j => recruit(a, j)).join('')}</div>` +
-    (t.keep ? watch(a, 0) : '') +
+    (t.keep && (!a.state.realm || t.buildings[firstCastle(a)]?.rank === 2) ? watch(a, firstCastle(a)) : '') +
     `<div class="row">${button('tool:tower', 'Wachturm bauen', true)}${button('go:home', 'Burg zeigen')}${button('panel:army', 'Zur Wache')}</div>` +
     queue(a)
   )
@@ -544,7 +565,7 @@ function paths(a: App) {
     title('Wegebau', symbol(9)) +
     tip('Auf Pflaster sparen die Träger ein Drittel der Zeit. Gemeinsame Wege bezahlt Ihr nur einmal.') +
     `<div class="row">${button('tool:road', 'Weg ziehen · 1 Stein je 3 Schritt', true)}</div>` +
-    sub('Wege zum Markt') +
+    sub(a.state.realm ? 'Wege zum Lager' : 'Wege zum Markt') +
     `<div class="route-list">${t.buildings
       .map((b, i) => {
         if (!b || !built(b) || b.kind === 'market' || b.kind === 'castle' || b.kind === 'house') return ''
@@ -589,6 +610,19 @@ function contract(a: App) {
   )
 }
 function trade(a: App) {
+  if (a.state.realm && !has(a.town, 'market')) {
+    const i = mine(a.town, 'market')
+    return (
+      title('Der Marktplatz', symbol(10)) +
+      tip(
+        'Zurzeit liefern die Träger ihre Waren an die Burg. Ein Markt dient als weiteres Lager und lockt Händler an.'
+      ) +
+      '<div class="row">' +
+      button(i === -1 ? 'tool:market' : 'site:' + i, i === -1 ? 'Marktplatz bauen' : 'Bauplatz zeigen', true) +
+      button('book:requests', 'Bitten der Dörfer') +
+      '</div>'
+    )
+  }
   return (
     title('Markt', symbol(10)) +
     (a.state.mode === 'campaign' ? contract(a) : '') +
@@ -745,8 +779,10 @@ export function panel(a: App) {
       return ledger(a)
     case 'journal':
       return ledger(a, true)
+    case 'place':
+      return placePage(a)
     case 'goal':
-      return goals(a)
+      return a.state.realm ? book(a) : goals(a)
     case 'squads':
       return commands(a)
     default:

@@ -17,6 +17,7 @@ import {
 } from '../state'
 import { Random, noise, smooth, tau } from './random'
 import { bridgeY } from './castle'
+import type { Fair } from './fair'
 
 export interface Road {
   a: Point
@@ -29,7 +30,10 @@ const sizeX = 2048,
   sizeY = 1720
 const sq = (a: number) => a * a
 export class Land {
+  fair?: Fair
   readonly posts: Point[]
+  readonly march: Catalog['march']
+  private readonly sectors = new Map<number, Road[]>()
   readonly g: Ground
   readonly roads: Road[] = []
   readonly terrain: T.Mesh<T.PlaneGeometry, T.MeshLambertMaterial>
@@ -45,6 +49,7 @@ export class Land {
   private readonly baseRoads: Road[] = []
   readonly river: boolean
   constructor(cat: Catalog, state: State, software = false) {
+    this.march = cat.march
     this.posts = cat.posts
     const g = (this.g = cat.ground)
     this.river = state.land === 'aue'
@@ -52,7 +57,7 @@ export class Land {
     // Natural flat terraces under the original houses. The walking surface
     // and the rendered terrain both read from this smoothed field.
     for (const town of state.towns)
-      for (const b of town.buildings.slice(0, 10)) {
+      for (const b of state.realm ? [] : town.buildings.slice(0, 10)) {
         if (!b) continue
         const [x, z] = b.at,
           r = radius(b.kind),
@@ -65,21 +70,26 @@ export class Land {
           }
       }
     const { lanes, nodes } = cat.net
-    for (let i = 0; i < lanes.length; i++) {
-      const e = lanes[i]
-      for (let s = 0; s < 2; s++) {
-        if (s && state.mode !== 'duel' && state.mode !== 'skirmish' && i >= 8) continue
-        const a = mirror(nodes[e.a], s),
-          b = mirror(nodes[e.b], s)
-        this.baseRoads.push({
-          a,
-          b,
-          width: i < 8 ? 1.42 : i < 15 || (i >= 23 && i < 28) ? 1.12 : 0.84,
-          paved: false,
-          path: false,
-        })
+    for (const way of g.ways)
+      for (let j = 1; j < way.length; j++) {
+        this.baseRoads.push({ a: way[j - 1], b: way[j], width: 1.26, paved: false, path: false })
       }
-    }
+    if (!this.march)
+      for (let i = 0; i < lanes.length; i++) {
+        const e = lanes[i]
+        for (let s = 0; s < 2; s++) {
+          if (s && state.mode !== 'duel' && state.mode !== 'skirmish' && i >= 8) continue
+          const a = mirror(nodes[e.a], s),
+            b = mirror(nodes[e.b], s)
+          this.baseRoads.push({
+            a,
+            b,
+            width: i < 8 ? 1.42 : i < 15 || (i >= 23 && i < 28) ? 1.12 : 0.84,
+            paved: false,
+            path: false,
+          })
+        }
+      }
     this.canvas.width = this.base.width = sizeX
     this.canvas.height = this.base.height = sizeY
     this.c = this.canvas.getContext('2d', { willReadFrequently: true })!
@@ -92,7 +102,8 @@ export class Land {
     texture.colorSpace = T.SRGBColorSpace
     texture.flipY = false
     texture.anisotropy = 4
-    const geo = new T.PlaneGeometry(g.w - 1, g.h - 1, (g.w - 1) * 2, (g.h - 1) * 2)
+    const density = this.march ? 1 : 2
+    const geo = new T.PlaneGeometry(g.w - 1, g.h - 1, (g.w - 1) * density, (g.h - 1) * density)
     geo.rotateX(-Math.PI / 2)
     geo.translate(g.x0 + (g.w - 1) * 0.5, 0, g.z0 + (g.h - 1) * 0.5)
     const p = geo.getAttribute('position'),
@@ -183,7 +194,9 @@ export class Land {
   }
   pathDistance(p: Point, limit = 20) {
     let d = limit
-    for (const { a, b, width } of this.roads) {
+    const nearby =
+      limit > 3 ? this.roads : (this.sectors.get(Math.floor(p[0] / 10) * 100 + Math.floor(p[1] / 10)) ?? [])
+    for (const { a, b, width } of nearby) {
       if (
         Math.min(a[0], b[0]) - d - 1 > p[0] ||
         Math.max(a[0], b[0]) + d + 1 < p[0] ||
@@ -382,13 +395,45 @@ export class Land {
     for (const town of state.towns) {
       for (const b of town.buildings) {
         if (!b) continue
-        const r = radius(b.kind),
+        const r = this.march && b.kind === 'castle' ? [3.12, 4, 5][b.rank] : radius(b.kind),
           [x, z] = b.at
         this.patch(x, z, r * 1.43, b.kind === 'castle' ? '#847963ce' : '#c6a674c4', 0.66)
         if (b.kind !== 'castle') add(b.path, false, true)
+        else if (this.march) {
+          const door: Point = x === -7.5 ? [-6.6, -5.4] : [x, z + 5.5]
+          add([[x, z + 2], door], false, true)
+        }
       }
     }
     for (const t of state.towns) for (const path of t.paving) add(path, true)
+    this.sectors.clear()
+    // Candidate plants query thousands of road distances. Each district
+    // includes the three-metre verge used by the vegetation sampler.
+    for (const road of this.roads) {
+      const { a, b } = road
+      for (
+        let i = Math.floor((Math.min(a[0], b[0]) - 4) / 10);
+        i <= Math.floor((Math.max(a[0], b[0]) + 4) / 10);
+        i++
+      ) {
+        for (
+          let j = Math.floor((Math.min(a[1], b[1]) - 4) / 10);
+          j <= Math.floor((Math.max(a[1], b[1]) + 4) / 10);
+          j++
+        ) {
+          const key = i * 100 + j
+          if (!this.sectors.has(key)) this.sectors.set(key, [])
+          this.sectors.get(key)!.push(road)
+        }
+      }
+    }
+    if (this.march) {
+      for (const place of this.march.places) {
+        const [x, z] = place.at
+        this.patch(x, z, place.kind === 'shrine' ? 2.1 : 4.15, '#baa168df', 0.61)
+        this.patch(x, z, place.kind === 'shrine' ? 1.5 : 3.2, '#44361f90', 0.52)
+      }
+    }
     for (const paved of [false, true])
       for (let n = 0; n < 4; n++)
         this.roads.forEach((road, i) => {
@@ -398,7 +443,7 @@ export class Land {
       for (const b of town.buildings) {
         if (!b) continue
         const [x, z] = b.at,
-          r = radius(b.kind)
+          r = this.march && b.kind === 'castle' ? [3.12, 4, 5][b.rank] : radius(b.kind)
         if (b.kind === 'market') {
           this.patch(x, z, 3.54, '#cfb37f', 0.78)
           const rng = new Random(32)
@@ -433,17 +478,20 @@ export class Land {
   }
   /** Low-frequency hills beyond the playable area keep the horizon continuous. */
   horizon() {
-    const geo = new T.PlaneGeometry(340, 310, 89, 85)
+    const g = this.g
+    const x0 = g.x0 + (g.w - 1) / 2,
+      z0 = g.z0 + (g.h - 1) / 2
+    const geo = new T.PlaneGeometry(g.w + 221, g.h + 210, 115, 98)
     geo.rotateX(-Math.PI / 2)
-    geo.translate(16, 0, 2.5)
+    geo.translate(x0, 0, z0)
     const p = geo.attributes.position,
       cols = new Float32Array(p.count * 3)
     const col = new T.Color()
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i),
         z = p.getZ(i)
-      const dx = Math.abs(x - 16) - 57,
-        dz = Math.abs(z - 2.5) - 47
+      const dx = Math.abs(x - x0) - (g.w - 5) / 2,
+        dz = Math.abs(z - z0) - (g.h - 6) / 2
       const d = Math.max(dx, dz)
       const n = noise(x * 0.071, z * 0.055),
         k = noise(x * 0.24, z * 0.193)
@@ -459,9 +507,11 @@ export class Land {
 }
 
 export function water(land: Land) {
-  const geo = new T.PlaneGeometry(116, 98, 232, 196)
+  const { w, h, x0, z0 } = land.g
+  const factor = land.march ? 1 : 2
+  const geo = new T.PlaneGeometry(w - 1, h - 1, (w - 1) * factor, (h - 1) * factor)
   geo.rotateX(-Math.PI / 2)
-  geo.translate(16, 0.05, 2.5)
+  geo.translate(x0 + (w - 1) / 2, 0.05, z0 + (h - 1) / 2)
   const p = geo.getAttribute('position'),
     depth = new Float32Array(p.count)
   for (let i = 0; i < p.count; i++) depth[i] = 0.05 - land.y(p.getX(i), p.getZ(i))

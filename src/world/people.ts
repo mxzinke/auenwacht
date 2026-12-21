@@ -18,6 +18,10 @@ import { Land } from './land'
 import { Dark, Metal, Wood, Gold, Oak, Straw, Stone, Ink, Cream, tint, banner } from './palette'
 import { Skin } from './materials'
 import { tau } from './random'
+import { caravan } from './caravan'
+import { robes, tourneySword } from './fair'
+import { smooth } from './random'
+import type { Wagon } from '../realm'
 
 const leather = 0x5f3521,
   skin = 0xe6a16c,
@@ -56,7 +60,7 @@ function frame(x: number, y: number, z: number, yaw: number, s = 1, tilt = 0) {
   base.updateMatrix()
 }
 
-function outfit(c: number, unit: boolean, robe = false) {
+function outfit(c: number, unit: boolean, robe = false, noble = false) {
   const b = new Kit()
   b.cylinder(0, 0.307, 0, robe ? 0.207 : 0.156, 0.112, 0.166, tint(c, 0.86), 8, Skin.Plain, 0.64)
   b.cylinder(0, 0.457, 0, 0.117, 0.161, 0.212, c, 8)
@@ -81,6 +85,7 @@ function outfit(c: number, unit: boolean, robe = false) {
   } else {
     b.blob(0, 0.827, -0.042, 0.149, 0.124, 0.119, Dark)
     b.blob(0, 0.731, 0.088, 0.115, 0.092, 0.057, Oak)
+    if (noble) return b
     b.cylinder(0, 0.875, 0, 0.206, 0.169, 0.041, Straw, 10)
     b.cylinder(0, 0.904, 0, 0.126, 0.091, 0.077, 0xd19340, 9)
   }
@@ -210,6 +215,9 @@ export class People {
   private shadow: Part
   private readonly shade: T.MeshBasicMaterial
   private readonly poses = new Map<number, { at: Point; yaw: number }>()
+  private readonly carriages = new Map<number, { at: Point; yaw: number; distance: number }>()
+  private ceremony?: { pair: Part[]; knights: Part[]; sword: Part; rose: Part }
+  private hitch?: Record<keyof ReturnType<typeof caravan>, Part>
   private wander: { path: Point[]; distance: number; speed: number; offset: number }[] = []
   private lastPaths = ''
 
@@ -234,6 +242,23 @@ export class People {
     this.shadow = new Part(this.group, new T.PlaneGeometry(1, 1).rotateX(-Math.PI * 0.5), this.shade, 246)
     this.parts.push(this.shadow)
     this.bodies = coats.map((c, i) => make(outfit(c, false, i % 2 === 1), 48))
+    if (land.march) {
+      const bride = outfit(0xf7ecc9, false, true),
+        groom = outfit(0x154783, false, false, true),
+        rose = new Kit()
+      robes(bride, groom)
+      rose.tri([-0.048, 0, 0.01], [0.057, -0.039, 0.02], [0, 0.076, 0], 0xf76f75)
+      rose.tri([-0.012, 0.067, 0], [0.073, 0.022, 0.051], [0.038, 0.009, 0], 0xffcac1)
+      this.ceremony = {
+        pair: [make(bride, 1), make(groom, 1)],
+        knights: [make(outfit(0x6a367e, true), 1), make(outfit(0xe58423, true), 1)],
+        sword: make(tourneySword(), 2),
+        rose: make(rose, 56),
+      }
+      this.hitch = Object.fromEntries(
+        Object.entries(caravan()).map(([k, part]) => [k, make(part, 12)])
+      ) as NonNullable<typeof this.hitch>
+    }
     this.guards = [0, 1].map(s => make(outfit(banner(s), true), 42))
     // Share each company's poses with a flat heraldic silhouette. The
     // reversed depth test only colours soldiers *behind* the landscape.
@@ -282,15 +307,15 @@ export class People {
     const spark = new Kit()
     spark.blob(0, 0, 0, 0.03, 0.063, 0.038, 0xffce61)
     this.kit = {
-      leg: make(limb(true), 420),
-      arm: make(limb(false), 244),
+      leg: make(limb(true), 620),
+      arm: make(limb(false), 458),
       soldier: make(limb(false, true), 134),
       spear: make(spear()),
       bow: make(bow()),
       ram: make(ram(), 20),
       mail: make(mail()),
       arrow: make(arrow),
-      chicken: make(chicken(), 12),
+      chicken: make(chicken(), 144),
       bird: make(bird, 22),
       spark: make(spark, 180),
     }
@@ -303,17 +328,21 @@ export class People {
     n: number,
     soldier?: Squad,
     load?: number,
-    strike = 0
+    strike = 0,
+    costume?: Part,
+    size = 1,
+    gesture = 0
   ) {
     const y = soldier?.entrance ? this.land.soldierY(soldier) : this.land.walk(...p),
       arm = soldier ? this.kit.soldier : this.kit.arm
-    const scale = soldier ? 1.088 : 0.926 + 0.038 * (n % 3)
+    const scale = size * (soldier ? 1.088 : 0.926 + 0.038 * (n % 3))
     const phase = t * 9.85 + n * 2.7
     const stride = 0.675 * pace * Math.sin(phase)
     frame(p[0], y + 0.034, p[1], yaw)
     this.shadow.emit(0, 0, 0, 0, 0, 0, 0.773, 0.6, 0.596)
     frame(p[0], y + 0.052 * pace * Math.abs(Math.sin(phase)), p[1], yaw, scale)
-    if (soldier) this.guards[soldier.side].emit()
+    if (costume) costume.emit()
+    else if (soldier) this.guards[soldier.side].emit()
     else this.bodies[n % this.bodies.length].emit()
     for (const side of [1, -1]) {
       this.kit.leg.emit(side * 0.069, 0.423, 0, side * stride)
@@ -321,13 +350,17 @@ export class People {
         side * 0.166,
         0.631,
         0.012,
-        load === 4
-          ? -1
-          : side === 1 && soldier
-            ? -0.697 - strike * 0.91
-            : side === -1 && soldier
-              ? 0.12
-              : -side * stride * 0.74 - 0.092
+        gesture > 0
+          ? -gesture
+          : load === 4
+            ? -1
+            : side === 1 && soldier
+              ? -0.697 - strike * 0.91
+              : side === -1 && soldier
+                ? 0.12
+                : -side * stride * 0.74 - 0.092,
+        0,
+        gesture > 0 ? side * 0.385 : 0
       )
     }
     if (load !== undefined) this.loads[load].emit()
@@ -406,18 +439,158 @@ export class People {
     this.wander = []
     for (const t of state.towns) {
       if (t.buildings.length < 3) continue
-      const paths = t.buildings.flatMap(b => (b && b.travel > 0 && b.path.length > 1 && built(b) ? [b.path] : []))
-      if (paths.length < 3) continue
+      const paths = t.buildings.flatMap(b =>
+        b &&
+        b.travel > 0 &&
+        b.path.length > 1 &&
+        built(b) &&
+        (!this.land.march || (b.kind !== 'castle' && length(b.path) < 32))
+          ? [b.path]
+          : []
+      )
+      if (paths.length < (this.land.march ? 1 : 3)) continue
       for (let i = 0; i < Math.min(16, paths.length + 3); i++) {
-        const path = [...paths[i % paths.length]].reverse().concat(paths[(i + 3) % paths.length].slice(1))
+        // Never join paths across different depots or through a castle.
+        const route = paths[i % paths.length]
+        const peers = paths.filter(p => p !== route && dist(p[0], route[0]) < 0.25)
+        const path = peers.length ? [...route].reverse().concat(peers[(i + 2) % peers.length].slice(1)) : route
+        if (length(path) < 0.6) continue
         this.wander.push({ path, distance: length(path), speed: 1.04 + (i % 4) * 0.164, offset: i * 0.31248 })
       }
     }
+  }
+  private celebrate(s: State, tick: number) {
+    const c = this.ceremony,
+      f = this.land.fair,
+      feast = s.realm?.feast
+    if (!c || !f || !feast || !this.land.march) return
+    const t = tick * 0.1,
+      r = f.size
+    const at = (x: number, z: number): Point => [f.center[0] + x * r, f.center[1] + z * r]
+    const age = clamp(1 - (feast.until - tick) / this.land.march.nobles.duration)
+    const x0 = smooth(clamp(age / 0.16)),
+      spin = smooth(clamp((age - 0.31) / 0.089))
+    const turn = Math.max(0, age - 0.31) * tau * 4.45
+    if (f.wedding) {
+      // The procession, exchange of vows and the first dance run on
+      // the same clock as the feast and resume correctly after loading.
+      for (let j = 0; j < 2; j++) {
+        const d = j * 2 - 1
+        const x = d * (0.368 + 0.124 * spin) * Math.cos(turn)
+        const z = 2.3 - 3.1 * x0 + spin * 1.59 - d * 0.481 * Math.sin(turn)
+        const yaw = Math.PI + d * 1.571 * smooth(clamp((age - 0.11) * 12)) + turn
+        const pace = age < 0.16 ? 0.683 : spin * 0.52
+        this.draw(at(x, z), yaw, t, pace, j, undefined, undefined, 0, c.pair[j], r * 1.082, x0 * 0.91)
+      }
+      for (let j = 0; j < 34; j++) {
+        const q = (t * 0.47 + j * 0.2758) % 1
+        const x = Math.cos(5.43 * j) * 1.59 + Math.sin(7 * q + j) * 0.31,
+          z = -0.34 + Math.sin(2.94 * j) * 1.48
+        const a = at(x, z)
+        frame(a[0], this.land.walk(...a) + r * (1 - q) * 2.22, a[1], t * 3 + j, r, 4 * q)
+        c.rose.emit()
+      }
+    } else {
+      // Practice blades alternate blows. No company receives damage.
+      for (let j = 0; j < 2; j++) {
+        const d = j * 2 - 1
+        const lunge = Math.max(0, d * Math.sin(t * 3.1))
+        const x = d * (0.769 - 0.281 * lunge),
+          z = d * 0.47 * Math.sin(t * 1.32)
+        const p = at(x, z)
+        const yaw = Math.atan2(-x, -z)
+        this.draw(p, yaw, t, 0.19, j, undefined, undefined, 0, c.knights[j], r * 1.16, 0.52 + 0.89 * lunge)
+        c.sword.emit(0.241, 0.438 + 0.21 * lunge, 0.245, 0.35 + lunge * 1.43, 0, 0.096)
+        this.shields[j].emit(-0.246, 0.531, 0.199, 0, -0.185)
+      }
+    }
+    for (let i = 0; i < 10; i++) {
+      const side = i % 2 === 0 ? -1 : 1,
+        j = Math.floor(i * 0.5)
+      const phase = t * 0.486 + (i * tau) / 10
+      const dance = f.wedding ? spin : 0
+      const x = mix(side * (f.wedding ? 1.374 : 2.016), Math.sin(phase) * 1.594, dance)
+      const z = mix(-1.342 + j * 0.789, 0.685 + Math.cos(phase) * 1.59, dance)
+      const yaw = mix(-side * 1.571, phase + Math.PI, dance)
+      this.draw(
+        at(x, z),
+        yaw,
+        t,
+        0.162 + dance * 0.55,
+        i,
+        undefined,
+        undefined,
+        0,
+        undefined,
+        r,
+        0.275 + Math.max(0, Math.sin(t * 3.06 + j * 0.52)) * 1.49
+      )
+    }
+  }
+  private haul(w: Wagon, t: number, subtick: number, dt: number) {
+    const h = this.hitch
+    if (!h || w.quest.task === 'watch') return
+    const next = w.road[0],
+      moving = !w.wait && !!next
+    const target = moving ? between(w.at, next, clamp((0.115 * subtick) / Math.max(0.001, dist(w.at, next)))) : w.at
+    const angle = next ? Math.atan2(next[0] - w.at[0], next[1] - w.at[1]) : 0
+    const pose = this.carriages.get(w.quest.id) ?? { at: target, yaw: angle, distance: 0 }
+    const at = between(pose.at, target, dist(pose.at, target) > 2 ? 1 : 1 - Math.exp(-dt * 12))
+    pose.distance += dist(pose.at, at)
+    if (moving)
+      pose.yaw += Math.atan2(Math.sin(angle - pose.yaw), Math.cos(angle - pose.yaw)) * (1 - Math.exp(-dt * 6))
+    pose.at = at
+    this.carriages.set(w.quest.id, pose)
+    // The shafts follow the slope between the axle and the horse. The
+    // lower limbs bend on the return stroke of a four-beat walking gait.
+    const { yaw, distance } = pose,
+      sx = Math.sin(yaw),
+      sz = Math.cos(yaw)
+    const xy = (x: number, z: number): Point => [at[0] + x * sz + z * sx, at[1] + z * sz - x * sx]
+    const p = xy(0, 1.58),
+      y = this.land.walk(...at),
+      front = this.land.walk(...p)
+    const pitch = Math.atan2(y - front, 1.58)
+    frame(at[0], y + 0.022, at[1], yaw, 1, pitch)
+    this.shadow.emit(0, 0.026, 0, 0, 0, 0, 1.66, 1, 1.56)
+    h.cart.emit()
+    const cargo = w.quest.task === 'beams' ? h.logs : w.quest.task === 'stone' ? h.rocks : h.sacks
+    cargo.emit()
+    for (const i of [-1, 1]) h.rim.emit(0.482 * i, 0.325, 0, distance / 0.317)
+    const stride = moving ? 1 : 0,
+      phase = distance * 5.49,
+      rise = 0.016 * Math.cos(phase * 2) * stride
+    frame(p[0], front + 0.014 + rise, p[1], yaw, 1, pitch)
+    this.shadow.emit(0, 0.027, 0, 0, 0, 0, 1.05, 1, 2.1)
+    h.horse.emit()
+    h.neck.emit(
+      0,
+      0.79,
+      0.3,
+      0.052 * Math.cos(phase * 2) * stride + 0.034 * Math.sin(t * 1.35),
+      0.084 * Math.sin(t * 1.91)
+    )
+    h.tail.emit(0, 0.86, -0.55, 0.09 + 0.093 * Math.sin(phase), 0, 0.19 * Math.cos(t * 2.7))
+    for (const i of [-1, 1])
+      for (const end of [-1, 1]) {
+        const cycle = phase + (i < 0 ? Math.PI : 0) + (end < 0 ? Math.PI * 0.56 : 0)
+        const bend = Math.max(0, Math.sin(cycle)) * 0.73 * end * stride
+        const theta = 0.465 * Math.cos(cycle) * stride - 0.42 * bend
+        const x = 0.153 * i,
+          z = 0.341 * end
+        h.haunch.emit(x, 0.62, z, theta)
+        h.leg.emit(x, 0.62 - 0.301 * Math.cos(theta), z - 0.301 * Math.sin(theta), theta + bend)
+      }
+    this.draw(xy(-0.643, 1.693), yaw, t, stride, 4)
   }
   update(state: State, tick: number, dt: number, eye: T.Vector3) {
     for (const part of this.parts) part.mesh.count = 0
     const t = tick * 0.1
     this.refreshPaths(state)
+    if (state.realm?.feast) this.celebrate(state, tick)
+    for (const id of this.carriages.keys())
+      if (!state.realm?.wagons.some(w => w.quest.id === id)) this.carriages.delete(id)
+    for (const w of state.realm?.wagons ?? []) this.haul(w, t, tick - state.tick, dt)
     this.wander.forEach(({ path, distance, speed, offset }, i) => {
       const phase = ((t * speed) / distance + offset) % 2
       this.walk(path, phase < 1 ? phase : 2 - phase, t, i, phase > 1)

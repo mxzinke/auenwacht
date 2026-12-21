@@ -1,3 +1,4 @@
+import { domains, explored, seats } from '../realm'
 import type { App } from '../app'
 import type { Tool } from './settings'
 import {
@@ -21,7 +22,10 @@ export const lineTool = (t: Tool) => t === 'road' || fortType(t)
 export const snap = (p: Point): Point => [Math.round(p[0] * 2) / 2, Math.round(p[1] * 2) / 2]
 export const onGrid = ([x, z]: Point, g: Ground) => x >= g.x0 && x < g.x0 + g.w && z >= g.z0 && z < g.z0 + g.h
 export function anchorIssue(a: App, p: Point, tool: Tool): string {
-  if (!onGrid(p, a.catalog.ground) || mirror(p, a.side)[0] > (tool === 'road' ? 16 : 15.9))
+  if (
+    !onGrid(p, a.catalog.ground) ||
+    (a.catalog.march ? !domains(a.state, a.catalog.march, p) : mirror(p, a.side)[0] > (tool === 'road' ? 16 : 15.9))
+  )
     return 'Jenseits Eurer Grenze'
   if ((tool === 'road' ? [4, 6] : [4, 6, 7]).includes(a.world.landscape.zone(...p))) return 'Hier ist kein Baugrund'
   return ''
@@ -48,7 +52,7 @@ export class Minimap {
       const r = node.getBoundingClientRect()
       const x = clamp((e.clientX - r.left) / r.width),
         y = clamp((e.clientY - r.top) / r.height)
-      const p: Point = [16 + (x - 0.5) * 140, 2.5 + (y - 0.5) * 124]
+      const p = this.coords(x, y)
       a.world.lookAt(mirror(p, a.side))
     }
     node.onpointerdown = e => {
@@ -66,8 +70,12 @@ export class Minimap {
       down = false
     }
   }
+  private coords(x: number, y: number): Point {
+    return this.a.state.realm ? [(x - 0.5) * 374, (y - 0.5) * 330] : [16 + (x - 0.5) * 140, 2.5 + (y - 0.5) * 124]
+  }
   private xy(p: Point): Point {
     const [x, z] = mirror(p, this.a.side)
+    if (this.a.state.realm) return [this.n * (0.5 + x / 374), this.n * (0.5 + z / 330)]
     return [this.n * (0.5 + (x - 16) / 140), this.n * (0.5 + (z - 2.5) / 124)]
   }
   private paintBase() {
@@ -79,7 +87,7 @@ export class Minimap {
     const land = this.a.world.landscape
     for (let y = 0, i = 0; y < n; y++)
       for (let x = 0; x < n; x++, i += 4) {
-        const p = mirror([16 + (x / n - 0.5) * 140, 2.5 + (y / n - 0.5) * 124], this.a.side)
+        const p = mirror(this.coords(x / n, y / n), this.a.side)
         const z = land.zone(...p),
           l = land.y(...p)
         const height = (l - land.y(p[0] - 1, p[1] - 1)) * 36
@@ -101,14 +109,14 @@ export class Minimap {
     b.putImageData(img, 0, 0)
     b.strokeStyle = '#c2a764'
     b.lineCap = 'round'
-    b.lineWidth = 2.6
+    b.lineWidth = this.a.state.realm ? 1.5 : 2.6
     for (const e of land.roads) {
       b.beginPath()
       b.moveTo(...this.xy(e.a))
       b.lineTo(...this.xy(e.b))
       b.stroke()
     }
-    for (let i = 0; i < g.biome.length; i += 3)
+    for (let i = 0; i < g.biome.length; i += this.a.state.realm ? 11 : 3)
       if (g.biome[i] === 1) {
         const [x, y] = this.xy([(i % g.w) + g.x0, Math.floor(i / g.w) + g.z0])
         b.fillStyle = '#284d2c99'
@@ -129,12 +137,35 @@ export class Minimap {
     this.last = key
     const b = this.node.getContext('2d')!
     b.drawImage(this.bg, 0, 0)
+    if (s.realm && a.catalog.march) {
+      const { ground: g, march } = a.catalog
+      // Mark genuinely unexplored districts, leaving a faint impression of relief.
+      b.fillStyle = '#1f2c30a8'
+      b.beginPath()
+      for (let z = 0; z < g.h; z += 4)
+        for (let x = 0; x < g.w; x += 4) {
+          if (!explored(s.realm, g, g.x0 + x, g.z0 + z)) {
+            const [u, v] = this.xy([g.x0 + x - 2, g.z0 + z - 2])
+            b.rect(u, v, (n * 4) / 374 + 0.18, (n * 4) / 330 + 0.18)
+          }
+        }
+      b.fill()
+      for (const [i, v] of s.realm.visits.entries()) {
+        const [u, z] = this.xy(march.places[i].at)
+        if (v.known) {
+          const attacked = s.realm.attack?.place === i
+          circle(b, u, z, attacked ? 13 : 7, attacked ? '#8f231a' : '#34261b')
+          circle(b, u, z, 5, v.claimed ? '#7cd6ff' : '#ffe99a')
+        } else circle(b, u, z, 2.6, '#e6d09bdb')
+      }
+      for (const wagon of s.realm.wagons) circle(b, ...this.xy(wagon.at), 4, '#ffb738')
+    }
     const col = ['#48bcff', '#ff4b3b']
     s.towns.forEach((town, i) => {
       for (const site of town.buildings) {
         if (!site) continue
         const [x, y] = this.xy(site.at)
-        const r = site.kind === 'castle' ? 11 : 4
+        const r = site.kind === 'castle' ? 11 : s.realm ? 2.5 : 4
         b.fillStyle = '#162720'
         b.fillRect(x - r - 1, y - r - 1, r * 2 + 2, r * 2 + 2)
         b.fillStyle = col[i]
@@ -218,7 +249,17 @@ export class Overlay {
     c.lineWidth = width
     c.setLineDash(dashes)
     c.beginPath()
-    for (const p of path) c.lineTo(...this.a.world.screen(p, 0.08))
+    let draw = false
+    for (const p of path) {
+      if (!this.a.world.facing(p)) {
+        draw = false
+        continue
+      }
+      const q = this.a.world.screen(p, 0.08)
+      if (draw) c.lineTo(...q)
+      else c.moveTo(...q)
+      draw = true
+    }
     c.stroke()
     c.setLineDash([])
   }
@@ -237,6 +278,7 @@ export class Overlay {
     c.stroke()
   }
   private label(p: Point, text: string, color: string, dy = 0) {
+    if (!this.a.world.facing(p)) return
     const c = this.ctx
     const [x, y] = this.a.world.screen(p, dy)
     const w = c.measureText(text).width + 18
@@ -269,18 +311,41 @@ export class Overlay {
     c.textBaseline = 'middle'
     c.lineJoin = c.lineCap = 'round'
     if (a.tool || a.panel === 'build') {
-      const border: Point[] = []
-      for (let z = -38; z <= 43; z++) border.push([16, z])
-      this.line(border, '#f5d477bc', 1.8, [7, 6])
+      if (a.catalog.march) {
+        for (const { b } of seats(s)) {
+          const reach = a.catalog.march.reach[b.rank]
+          const path: Point[] = Array.from({ length: 121 }, (_, i) => [
+            b.at[0] + Math.cos((tau * i) / 120) * reach,
+            b.at[1] + Math.sin((tau * i) / 120) * reach,
+          ])
+          this.line(path, '#ffeeb9db', 2.4, [11, 7])
+        }
+      } else {
+        const border: Point[] = []
+        for (let z = -38; z <= 43; z++) border.push([16, z])
+        this.line(border, '#f5d477bc', 1.8, [7, 6])
+      }
     }
     if (a.tool && ['mine', 'quarry', 'woodcutter', 'farm'].includes(a.tool)) {
       const zone = ({ mine: 3, quarry: 2, woodcutter: 1, farm: 5 } as Record<string, number>)[a.tool]
       const n = a.catalog.ground
       const placed: Point[] = []
+      const view = a.world.view,
+        near = [view.x, view.z] as Point
+      const march = a.catalog.march
+      const lands = march ? seats(s) : []
       for (let i = 0; i < n.biome.length; i++)
         if (n.biome[i] === zone) {
           const p: Point = [(i % n.w) + n.x0, Math.floor(i / n.w) + n.z0]
-          if (mirror(p, a.side)[0] > 16 || placed.some(q => dist(p, q) < (zone === 1 ? 11 : 7))) continue
+          if (
+            march &&
+            (dist(p, near) > view.distance * 0.72 ||
+              (a.mark && dist(p, a.mark) > 8) ||
+              !a.world.facing(p) ||
+              !lands.some(({ b }) => dist(b.at, p) <= march.reach[b.rank] + 4))
+          )
+            continue
+          if ((!march && mirror(p, a.side)[0] > 16) || placed.some(q => dist(p, q) < (zone === 1 ? 11 : 7))) continue
           placed.push(p)
           this.ring(p, zone === 3 || zone === 2 ? 7 : zone === 1 ? 5 : 4, '#ffe07ba9', '#e8c9521f', 1.3)
           this.label(p, zoneNames[zone], '#d6b45e', 0.7)
@@ -295,7 +360,14 @@ export class Overlay {
       if (b) {
         this.ring(b.at, radius(b.kind) + 0.24, '#fee09a', '#ffe97c16')
         if (b.kind === 'tower') this.ring(b.at, 9.5, '#ffc460cc', '#ffc0560a', 1)
-        if (b.kind === 'castle') this.ring(b.at, s.towns[a.selected.side].keep ? 14 : 10, '#edc85c8c', '#ffc05607', 1)
+        if (b.kind === 'castle')
+          this.ring(
+            b.at,
+            s.realm ? 8 + b.rank * 2 + Number(a.town.keep) * 2 : s.towns[a.selected.side].keep ? 14 : 10,
+            '#edc85c8c',
+            '#ffc05607',
+            1
+          )
         if (b.path.length > 1) this.line(b.path, b.travel ? '#ffe5a0de' : '#f67750', 2, [6, 5])
       }
     } else if (a.selected?.type === 'wall') {
@@ -307,10 +379,16 @@ export class Overlay {
       if (b) {
         if (!built(b)) {
           const seconds = time(
-            b.left + (b.phase === 'arriving' ? a.catalog.plans.find(p => p.kind === b.kind)?.build || 0 : 0)
+            b.left +
+              (b.phase === 'arriving'
+                ? b.kind === 'castle'
+                  ? 250
+                  : a.catalog.plans.find(p => p.kind === b.kind)?.build || 0
+                : 0)
           )
           this.label(b.at, seconds, '#ebc668', 2.4)
-        } else if (b.disruption) this.label(b.at, 'Überfall · ' + time(b.disruption), '#ff8760', 3)
+        } else if (b.masons) this.label(b.at, 'Ausbau · ' + time(b.masons), '#e2cb8e', 6.9)
+        else if (b.disruption) this.label(b.at, 'Überfall · ' + time(b.disruption), '#ff8760', 3)
         else if (!b.travel) this.label(b.at, 'Kein Weg', '#ed8c69', 3)
       }
     for (const town of s.towns)
@@ -360,11 +438,48 @@ export class Overlay {
         c.fillRect(u - 37, v + 13, (74 * post.progress) / a.catalog.claimTicks, 4)
       }
     })
+    if (s.realm && a.catalog.march) {
+      const { places } = a.catalog.march
+      const camera = a.world.view
+      const near = (p: Point) => dist([camera.x, camera.z], p) < camera.distance * 0.8 && a.world.facing(p)
+      const height = { abbey: 6.8, ruin: 5.7, hamlet: 6.1, camp: 5.8, port: 6.2, quarry: 5.1, shrine: 4.7 }
+      for (const [i, v] of s.realm.visits.entries()) {
+        const p = places[i]
+        if (!near(p.at) || a.tool || (p.kind === 'ruin' && v.claimed)) continue
+        if (!v.known) {
+          if (a.panel === 'place' && a.placeIndex === i) {
+            this.ring(p.at, 4, '#f9d487d1', '#71381024')
+            this.label(p.at, 'Unerkundet', '#efd497', 2)
+          }
+          continue
+        }
+        const danger = s.realm.attack?.place === i
+        const color = danger ? '#e46535' : v.claimed ? '#8fd4ff' : '#eec788'
+        if ((a.panel === 'place' && a.placeIndex === i) || danger) this.ring(p.at, 4.2, color, '#b5865d0c')
+        this.label(
+          p.at,
+          p.name + (danger ? ' · In Gefahr' : v.burnt > s.tick ? ' · Geplündert' : ''),
+          color,
+          height[p.kind]
+        )
+      }
+      for (const wagon of s.realm.wagons) {
+        if (wagon.quest.task === 'watch') continue
+        if (a.leaf === 'requests' && a.panel === 'goal') this.line([wagon.at, ...wagon.road], '#f4c769c4', 2, [5, 6])
+        if (near(wagon.at) && wagon.wait)
+          this.label(
+            wagon.at,
+            wagon.wait === 'danger' ? 'Überfall' : wagon.wait === 'road' ? 'Kein Weg' : 'Wartet auf Geleit',
+            '#f4c769',
+            1.8
+          )
+      }
+    }
     const ids = a.ids
     const showArmy =
       a.panel === 'army' || a.panel === 'squads' || s.raid || s.mode === 'duel' || s.mode === 'skirmish'
     for (const u of s.squads)
-      if (u.hp) {
+      if (u.hp && a.world.facing(u.at)) {
         const selected = ids.includes(u.id)
         const col = u.side === 0 ? '#9bddff' : '#ff875a'
         if (selected) {

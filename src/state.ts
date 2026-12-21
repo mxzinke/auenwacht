@@ -6,12 +6,13 @@ export type Job = 'spear' | 'bow' | 'ram' | 'shield' | 'mail' | 'keep' | 'infirm
 export type Goods = number[]
 export type Fort = 'timber' | 'stone' | 'gate'
 export type Work = 'stone' | 'gate' | 'iron' | 'mend'
-export type Mode = 'campaign' | 'free' | 'duel' | 'skirmish'
-export type Land = 'aue' | 'forst'
+export type Mode = 'realm' | 'campaign' | 'free' | 'duel' | 'skirmish'
+export type Land = 'aue' | 'forst' | 'march'
 export type Formation = 'line' | 'shield' | 'wedge'
 export type Target =
   { kind: 'squad' | 'wall'; id: number } | { kind: 'castle' } | { kind: 'tower' | 'workshop'; site: number }
 export type Command =
+  | { type: 'deed'; deed: import('./realm').Deed }
   | { type: 'build'; kind: Kind; at: Point; facing?: number }
   | { type: 'demolish' | 'toggle' | 'pave'; site: number }
   | { type: 'order'; job: Job }
@@ -30,6 +31,8 @@ export type Command =
   | { type: 'envoy' | 'horn' | 'surrender' | 'continue' }
 
 export interface Building {
+  rank: 0 | 1 | 2
+  masons: number
   bearing: number | null
   kind: Kind
   phase: 'arriving' | 'building' | 'waiting' | 'returning' | 'working' | 'delivering' | 'ready'
@@ -105,6 +108,7 @@ export const bannerNames = ['Nordbanner', 'Talbanner', 'Südbanner']
 export const companies = ['Wölfe', 'Falken', 'Bären']
 export const houses = ['Auenwacht', 'Rotenfels']
 export interface State {
+  realm?: import('./realm').Realm
   banners: { posts: Post[]; held: [number, number] } | null
   mode: Mode
   land: Land
@@ -121,6 +125,7 @@ export interface State {
   ending: string
 }
 export interface Ground {
+  ways: Point[][]
   w: number
   h: number
   x0: number
@@ -147,6 +152,7 @@ export interface Order {
   forge: boolean
 }
 export interface Catalog {
+  march: import('./realm').March | null
   wallHp: Record<Fort | 'iron', number>
   mend: Record<Fort, Goods>
   work: Record<'stone' | 'gate' | 'iron', Goods>

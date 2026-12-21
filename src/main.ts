@@ -1,5 +1,7 @@
 import { App } from './app'
 import './ui/style.css'
+import './ui/arrival.css'
+import './ui/fief.css'
 
 async function start() {
   const game = new App()
