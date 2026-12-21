@@ -489,6 +489,7 @@ export class World {
     this.terrainWater.material.uniforms.uDetail.value = this.detail.water
     this.renderer.shadowMap.type = this.pass.software && this.detail.shade < 2 ? T.BasicShadowMap : T.PCFShadowMap
     this.sun.shadow.camera.layers.set(0)
+    this.sun.shadow.camera.layers.enable(3)
     if (this.detail.shade >= 2) this.sun.shadow.camera.layers.enable(1)
     this.landscape.terrain.castShadow = this.detail.shade > 1
     this.paints.sway.value = [0, 0.32, 0.71, 1][this.detail.flora]
@@ -716,9 +717,9 @@ export class World {
       this.renderer.shadowMap.needsUpdate = true
     }
     const navigating = software ? changes || performance.now() < this.movingUntil : changes
-    this.flora?.range(this.camera.position, this.mist.far + 5, this.detail.flora)
-    this.flora?.coarse(software && navigating && !following && this.detail.flora < 2)
     this.sunshine(t, angle, night)
+    this.flora?.range(this.camera, this.sun, this.mist.far + 4, this.detail.flora, [this.view.x, this.view.z])
+    this.flora?.coarse(software && navigating && !following && this.detail.flora < 2)
     for (let i = 0; i < this.windmills.length; i++) this.windmills[i].rotation.z = 0.528 + t * 0.439 + i
     this.terrainWater.material.uniforms.uTime.value = t
     for (let j = 0; j < this.flags.length; j++) {

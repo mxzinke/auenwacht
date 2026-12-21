@@ -1,0 +1,214 @@
+import * as T from 'three'
+import type { Point } from '../state'
+import type { Level } from './quality'
+
+export type Instance = { x: number; y: number; z: number; yaw: number; scale: number; sy: number; color: number }
+export interface Planting {
+  items: Instance[]
+  geometry: T.BufferGeometry
+  distant?: T.BufferGeometry
+  material: T.Material
+  casts: boolean
+}
+export interface Aperture {
+  eye: T.Vector3
+  view: T.Frustum
+  sunlight: T.Frustum
+  reflected?: T.Frustum
+  far: number
+  level: Level
+  focal: Point
+  plot?: { point: Point; sin: number; cos: number; span: number }
+}
+
+const down = new T.Vector3(),
+  object = new T.Object3D(),
+  pigment = new T.Color()
+const sphere = new T.Sphere()
+const near = (x: number, y: number, z: number, r: number, volume: T.Frustum) => {
+  for (let i = 0; i < 6; i++) {
+    const p = volume.planes[i]
+    if (x * p.normal.x + y * p.normal.y + z * p.normal.z + p.constant < -r) return false
+  }
+  return true
+}
+
+/** One draw per visible species/detail, independent of the number of
+ * landscape sectors. Idle views reuse the uploaded instance list. */
+class Batch {
+  private used = 0
+  private changed = false
+  private indices: number[] = []
+  private readonly mesh: T.InstancedMesh
+  constructor(parent: T.Group, geo: T.BufferGeometry, mat: T.Material, shadow: boolean, depth?: T.Material) {
+    this.mesh = new T.InstancedMesh(geo, mat, 0)
+    this.mesh.visible = false
+    this.mesh.castShadow = shadow
+    this.mesh.receiveShadow = !shadow
+    this.mesh.layers.set(shadow ? 3 : 0)
+    this.mesh.frustumCulled = false
+    if (shadow && depth) this.mesh.customDepthMaterial = depth
+    parent.add(this.mesh)
+  }
+  add(i: number) {
+    if (this.indices[this.used] !== i) {
+      this.indices[this.used] = i
+      this.changed = true
+    }
+    this.used++
+  }
+  upload(source: Float32Array) {
+    const n = this.used
+    this.used = 0
+    const m = this.mesh
+    if (!this.changed && m.count === n) return
+    this.changed = false
+    m.visible = n > 0
+    m.count = n
+    if (!n) return
+    if (m.instanceMatrix.count < n) {
+      // Release the two small per-instance buffers before growing. The
+      // underlying geometry is shared by the sun and the main camera.
+      m.dispose()
+      const capacity = Math.max(16, 2 ** Math.ceil(Math.log2(n)))
+      m.instanceMatrix = new T.InstancedBufferAttribute(new Float32Array(capacity * 16), 16).setUsage(
+        T.DynamicDrawUsage
+      )
+      m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(T.DynamicDrawUsage)
+    }
+    const a = m.instanceMatrix,
+      b = m.instanceColor!
+    for (let i = 0; i < n; i++) {
+      const index = this.indices[i] * 19
+      for (let j = 0; j < 16; j++) a.array[i * 16 + j] = source[index + j]
+      b.setXYZ(i, source[index + 16], source[index + 17], source[index + 18])
+    }
+    for (const attr of [a, b]) {
+      attr.clearUpdateRanges()
+      attr.addUpdateRange(0, n * attr.itemSize)
+      attr.needsUpdate = true
+    }
+  }
+}
+
+interface Cell {
+  first: number
+  stop: number
+  sphere: T.Sphere
+}
+
+/** The broad phase uses small spatial cells. Then test the actual crown
+ * against the view and the shadow frustum separately. A tree behind the
+ * eye may still throw its shadow into the scene. */
+export class Stand {
+  private readonly cells: Cell[] = []
+  private readonly source: Float32Array
+  private readonly volumes: Float32Array
+  private readonly detail: Uint8Array
+  private readonly trees: boolean
+  private readonly near: Batch
+  private readonly far?: Batch
+  private readonly sun?: Batch
+  private readonly penumbra?: Batch
+  constructor(
+    parent: T.Group,
+    batch: Planting,
+    private cutoff: number,
+    depth?: T.Material,
+    crown = false
+  ) {
+    const { items, geometry, distant, material, casts } = batch
+    this.trees = crown
+    this.near = new Batch(parent, geometry, material, false)
+    if (distant) this.far = new Batch(parent, distant, material, false)
+    if (casts) {
+      this.sun = new Batch(parent, geometry, material, true, depth)
+      if (distant) this.penumbra = new Batch(parent, distant, material, true, depth)
+    }
+    const cells = new Map<number, Instance[]>()
+    for (const entry of items) {
+      const key = Math.floor(entry.x / 9) * 1024 + Math.floor(entry.z / 9)
+      let cell = cells.get(key)
+      if (!cell) cells.set(key, (cell = []))
+      cell.push(entry)
+    }
+    this.source = new Float32Array(items.length * 19)
+    this.volumes = new Float32Array(items.length * 4)
+    this.detail = new Uint8Array(items.length)
+    geometry.computeBoundingSphere()
+    const bounds = geometry.boundingSphere!.clone()
+    if (distant) {
+      distant.computeBoundingSphere()
+      bounds.union(distant.boundingSphere!)
+    }
+    let i = 0
+    const limit = new T.Box3()
+    for (const block of cells.values()) {
+      const first = i
+      limit.makeEmpty()
+      for (const v of block) {
+        object.position.set(v.x, v.y, v.z)
+        object.rotation.y = v.yaw
+        object.scale.set(v.scale, v.sy, v.scale)
+        object.updateMatrix()
+        object.matrix.toArray(this.source, i * 19)
+        pigment.setHex(v.color).toArray(this.source, i * 19 + 16)
+        down.copy(bounds.center).applyMatrix4(object.matrix)
+        down.toArray(this.volumes, i * 4)
+        const r = bounds.radius * Math.max(v.scale, v.sy) + (crown ? 0.68 : 0.17)
+        this.volumes[i * 4 + 3] = r
+        sphere.center.copy(down)
+        sphere.radius = r
+        limit.union(sphere.getBoundingBox(cover))
+        i++
+      }
+      this.cells.push({ first, stop: i, sphere: limit.getBoundingSphere(new T.Sphere()) })
+    }
+  }
+  draw(a: Aperture) {
+    const { eye, view, sunlight, level, plot, reflected } = a
+    const limit = Math.min(a.far, this.cutoff)
+    const close = [0, 24, 33, 45][level]
+    const cast = [0, 13, 16, 22][level]
+    const b = this.volumes
+    for (const c of this.cells) {
+      const s = c.sphere
+      if (s.center.distanceToSquared(eye) > (limit + s.radius) ** 2) continue
+      const direct = view.intersectsSphere(s)
+      const mirror = reflected && reflected.intersectsSphere(s)
+      const sun = !!this.sun && sunlight.intersectsSphere(s)
+      if (!direct && !mirror && !sun) continue
+      for (let i = c.first; i < c.stop; i++) {
+        const x = b[4 * i],
+          y = b[4 * i + 1],
+          z = b[4 * i + 2],
+          r = b[4 * i + 3]
+        const d = (x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2
+        if (d > (limit + r) ** 2) continue
+        if (plot && this.trees) {
+          const dx = this.source[i * 19 + 12] - plot.point[0],
+            dz = this.source[i * 19 + 14] - plot.point[1]
+          const v = dx * plot.sin + dz * plot.cos
+          if (dx * dx + dz * dz < 10.7 || (v > 0 && v < plot.span && Math.abs(dz * plot.sin - dx * plot.cos) < 3.12))
+            continue
+        }
+        if (direct && near(x, y, z, r, view)) {
+          this.detail[i] = Number(d < (close + r * 0.19 + 2 * this.detail[i]) ** 2)
+          const draw = this.far && !this.detail[i] ? this.far : this.near
+          draw.add(i)
+        } else if (mirror && near(x, y, z, r, reflected!)) {
+          ;(this.far ?? this.near).add(i)
+        }
+        if (sun && near(x, y, z, r, sunlight)) {
+          const distant = this.penumbra && (x - a.focal[0]) ** 2 + (z - a.focal[1]) ** 2 > cast * cast
+          ;(distant ? this.penumbra! : this.sun!).add(i)
+        }
+      }
+    }
+    this.near.upload(this.source)
+    this.far?.upload(this.source)
+    this.sun?.upload(this.source)
+    this.penumbra?.upload(this.source)
+  }
+}
+const cover = new T.Box3()

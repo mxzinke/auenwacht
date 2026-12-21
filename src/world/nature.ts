@@ -9,9 +9,9 @@ import { Land } from './land'
 import { crag } from './crag'
 import { leafy, fir, hedgerow } from './boughs'
 import type { FloraPaint } from './canopy'
+import { Stand, type Instance, type Aperture } from './stands'
 import { Skin } from './materials'
 
-type Instance = { x: number; y: number; z: number; yaw: number; scale: number; sy: number; color: number }
 export class Instances {
   items: Instance[] = []
   distant?: T.BufferGeometry
@@ -22,36 +22,6 @@ export class Instances {
   ) {}
   add(x: number, y: number, z: number, yaw: number, scale: number, sy = scale, color = 0xffffff) {
     this.items.push({ x, y, z, yaw, scale, sy, color })
-  }
-  // A single forest-sized bounding sphere would make the driver process
-  // every leaf in the valley for every camera. Cull compact districts.
-  finish(parent: T.Group) {
-    const groups = new Map<number, Instance[]>()
-    for (const entry of this.items) {
-      const width = this.items.length < 200 ? 38 : this.distant ? 18 : 23
-      const key = Math.floor(entry.x / width) * 100 + Math.floor(entry.z / width)
-      if (!groups.has(key)) groups.set(key, [])
-      groups.get(key)!.push(entry)
-    }
-    for (const batch of groups.values()) parent.add(this.mesh(batch))
-  }
-  private mesh(items: Instance[]) {
-    const obj = new T.InstancedMesh(this.geometry, this.material, items.length)
-    const tmp = new T.Object3D()
-    const c = new T.Color()
-    items.forEach((v, i) => {
-      tmp.position.set(v.x, v.y, v.z)
-      tmp.rotation.y = v.yaw
-      tmp.scale.set(v.scale, v.sy, v.scale)
-      tmp.updateMatrix()
-      obj.setMatrixAt(i, tmp.matrix)
-      obj.setColorAt(i, c.setHex(v.color))
-    })
-    obj.receiveShadow = true
-    obj.castShadow = this.casts
-    obj.computeBoundingSphere()
-    if (this.distant) obj.userData.levels = [this.distant, this.geometry]
-    return obj
   }
 }
 
@@ -173,89 +143,75 @@ function silhouette(pine: boolean) {
 export class Flora extends T.Group {
   readonly detail = new T.Group()
   readonly distant = new T.Group()
-  proxy?: T.Material
-  private readonly screened = new Map<T.InstancedMesh, [number, number][]>()
+  readonly catalogue: Stand[] = []
   private plot = ''
+  private selection?: Aperture['plot']
+  private view = new T.Frustum()
+  private light = new T.Frustum()
+  private signature = ''
+  private combined = new T.Matrix4()
   constructor() {
     super()
     this.add(this.detail, this.distant)
   }
-  // Reveal the pinned footprint even under a tall crown. Move only
-  // overhanging trees, restoring their exact height when the plan moves.
   clearView(p: Point | null, yaw: number, tilt: number) {
     const key = p ? [p[0], p[1], Math.round(yaw * 4), Math.round(tilt * 7)].join('/') : ''
     if (key === this.plot) return false
     this.plot = key
-    let dirty = !!this.screened.size
-    for (const [mesh, positions] of this.screened) {
-      for (const [i, y] of positions) mesh.instanceMatrix.array[i] = y
-      mesh.instanceMatrix.needsUpdate = true
-    }
-    this.screened.clear()
-    if (!p) return dirty
-    const span = Math.min(17, 8.5 / Math.tan(tilt) + 1.4)
-    for (const group of [this.detail, this.distant]) {
-      for (const part of group.children) {
-        if (!(part instanceof T.InstancedMesh) || !part.userData.crown) continue
-        const bounds = part.boundingSphere
-        if (bounds && Math.hypot(bounds.center.x - p[0], bounds.center.z - p[1]) > bounds.radius + span + 4) continue
-        const a = part.instanceMatrix.array
-        const positions: [number, number][] = []
-        for (let i = 12; i < a.length; i += 16) {
-          const x = a[i] - p[0],
-            z = a[i + 2] - p[1]
-          const d = x * Math.sin(yaw) + z * Math.cos(yaw)
-          if (
-            Math.hypot(x, z) < 3.27 ||
-            (d > 0 && d < span && Math.abs(z * Math.sin(yaw) - x * Math.cos(yaw)) < 3.12)
-          ) {
-            positions.push([i + 1, a[i + 1]])
-            a[i + 1] = -68
-          }
-        }
-        if (positions.length) {
-          dirty = true
-          this.screened.set(part, positions)
-          part.instanceMatrix.needsUpdate = true
-        }
-      }
-    }
-    return dirty
+    this.selection = p
+      ? { point: p, sin: Math.sin(yaw), cos: Math.cos(yaw), span: Math.min(17, 8.5 / Math.tan(tilt) + 1.4) }
+      : undefined
+    return true
   }
-  // Three does frustum checks, but a tree that is fully behind the far
-  // mist still consumes vertex work. Skip whole districts beyond it.
-  private lastView: number[] = []
-  range(eye: T.Vector3, far: number, level: Level) {
-    const { x, y, z } = eye
-    const a = this.lastView
-    if (
-      a.length &&
-      Math.abs(a[0] - x) + Math.abs(a[1] - y) + Math.abs(a[2] - z) + Math.abs(a[3] - far) < 0.63 &&
-      a[4] === level
+  range(
+    camera: T.PerspectiveCamera,
+    sun: T.DirectionalLight,
+    far: number,
+    level: Level,
+    focal: Point,
+    reflected?: T.Frustum
+  ) {
+    const key =
+      this.plot +
+      ':' +
+      camera.matrixWorld.elements.join(',') +
+      ':' +
+      camera.fov +
+      ':' +
+      camera.aspect +
+      ':' +
+      far +
+      ':' +
+      sun.position.toArray().join(',') +
+      ':' +
+      Number(!!reflected)
+    if (key === this.signature) return
+    this.signature = key
+    sun.updateMatrixWorld()
+    sun.target.updateMatrixWorld()
+    sun.shadow.updateMatrices(sun)
+    this.light.copy(sun.shadow.getFrustum())
+    this.view.setFromProjectionMatrix(
+      this.combined.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     )
-      return
-    this.lastView = [x, y, z, far, level]
-    for (const group of [this, this.detail, this.distant]) {
-      for (const part of group.children) {
-        if (part instanceof T.InstancedMesh && part.boundingSphere) {
-          const b = part.boundingSphere
-          const extent = far + b.radius
-          const d2 = (b.center.x - x) ** 2 + (b.center.z - z) ** 2 + (b.center.y - y) ** 2
-          part.visible = d2 < extent * extent
-          const levels = part.userData.levels
-          if (part.visible && levels) {
-            // A whole draw changes detail together. Use a little hysteresis
-            // around the boundary to avoid toggling while orbiting a tree.
-            const cutoff = [14, 31, 46, 68][level] + b.radius * 0.52 + (part.geometry === levels[1] ? 3 : 0)
-            part.geometry = levels[Number(d2 < cutoff * cutoff)]
-          }
-        }
-      }
+    const visible: Aperture = {
+      view: this.view,
+      sunlight: this.light,
+      eye: camera.position,
+      far,
+      level,
+      focal,
+      plot: this.selection,
+      reflected,
     }
+    for (const stand of this.catalogue) stand.draw(visible)
   }
   coarse(on: boolean) {
     this.detail.visible = !on
-    if (this.proxy) this.proxy.colorWrite = this.proxy.depthWrite = on
+    // Keep silhouettes in the sun's layer even while the viewer sees the
+    // richer mesh. No colour draws occur for unused shadow proxies.
+    for (const b of this.distant.children)
+      if (!b.castShadow) b.visible = on && b instanceof T.InstancedMesh && b.count > 0
   }
 }
 
@@ -302,13 +258,10 @@ export function vegetation(
   const corn = make(wheat(43), false),
     rushes = make(reeds(), false)
   const extras = new Kit()
-  if (software) {
-    group.proxy = simple
-    simple.colorWrite = simple.depthWrite = false
-  }
-  const silhouettes = software
-    ? [new Instances(silhouette(true), simple, level < 2), new Instances(silhouette(false), simple, level < 2)]
-    : null
+  const silhouettes =
+    software && level < 2
+      ? [new Instances(silhouette(true), simple, level < 2), new Instances(silhouette(false), simple, level < 2)]
+      : null
   const areas = state.towns.flatMap(t => t.buildings.flatMap(b => (b ? [{ p: b.at, r: radius(b.kind) }] : [])))
   if (land.fair) areas.push({ p: land.fair.center, r: land.fair.size * 5.2 })
   for (const place of land.march?.places ?? [])
@@ -554,16 +507,20 @@ export function vegetation(
   for (const b of bundles)
     if (b.items.length) {
       const fixed = b === stones || b === ore || b === ledge || b === outcrop || b === corn
-      b.finish(fixed ? group : group.detail)
+      const small = b === tuft || b === poppy || b === daisy
+      const crown = b.material === trees && b !== clump
+      group.catalogue.push(
+        new Stand(
+          fixed ? group : group.detail,
+          b,
+          small ? [21, 32, 42, 55][level] : b === clump ? 66 : Infinity,
+          b.material === trees ? paint.depth : undefined,
+          crown
+        )
+      )
     }
-  if (silhouettes) for (const b of silhouettes) b.finish(group.distant)
-  for (const branch of [group.detail, group.distant])
-    for (const part of branch.children) {
-      if (part instanceof T.InstancedMesh && (part.material === trees || part.material === simple)) {
-        part.userData.crown = part.geometry !== clump.geometry
-        if (part.material === trees) part.customDepthMaterial = paint.depth
-      }
-    }
+  if (silhouettes)
+    for (const b of silhouettes) group.catalogue.push(new Stand(group.distant, b, Infinity, undefined, true))
   group.add(extras.mesh(mat))
   return group
 }
