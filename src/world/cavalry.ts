@@ -1,9 +1,8 @@
 // A caparisoned destrier and its knight. All parts face +Z and stand on y=0.
-// The horse shares its pivots with the draught horse of the caravan, so the
-// same gait drives both: neck [0,.79,.30], tail [0,.86,-.55], haunches at
-// [±.153,.62,±.341] with the lower leg hung .301 below the haunch pivot.
+// Under the caparison the warhorse shares its form and gait with the wagon team.
+import { steed } from './horse'
 import { Kit, type Vec } from './kit'
-import { banner, Cream, Dark, Gold, Ink, Oak, tint } from './palette'
+import { banner, Cream, Dark, Gold, Oak, tint } from './palette'
 import { Skin } from './materials'
 import { tau } from './random'
 import { garment, visage, neckHeight, tailor } from './figures'
@@ -17,12 +16,6 @@ const steel = 0xc5cacf,
   quilt = 0xc2a57a,
   hose = 0x5a4130,
   ring = 0x8a8c92
-// Greys for the stag, dark bays for the keep, never the carthorse chestnut.
-const coats = [
-  { coat: 0xbcb5a8, shade: 0x77706a, mane: 0x3d3835, shank: 0x5d5751 },
-  { coat: 0x46312a, shade: 0x2c221f, mane: 0x1c1817, shank: 0x2a2320 },
-]
-
 const flat = (n: number) => Array.from({ length: n }, (): [number, number] => [0.5, 0.5])
 function poly(k: Kit, pts: Vec[], col: number) {
   k.face(pts, col, Skin.Plain, flat(pts.length))
@@ -98,11 +91,7 @@ function skirt(theta: number, t: number, i: number, lift = 1): Vec {
 }
 
 function horse(k: Kit, side: number) {
-  const c = banner(side),
-    hue = coats[side]
-  // Barrel and rump under the cloth, seen through the tail slit.
-  k.blob(0, 0.716, 0, 0.268, 0.31, 0.62, hue.coat, 0.67, 0.02)
-  k.blob(0, 0.718, -0.375, 0.262, 0.296, 0.262, hue.coat, 0.69, 0.018)
+  const c = banner(side)
   const bands = 4,
     n = around.length
   for (let j = 0; j < bands; j++) {
@@ -188,101 +177,54 @@ function horse(k: Kit, side: number) {
   }
 }
 
-function neck(k: Kit, side: number) {
-  const c = banner(side),
-    hue = coats[side]
-  const muzzle = side ? 0x5a463c : 0x8a837b
-  k.beam([0, 0, 0], [0, 0.37, 0.242], 0.237, hue.coat, 0.22, Skin.Plain)
-  k.blob(0, 0.187, 0.119, 0.172, 0.252, 0.161, hue.coat, 0.72, 0.01)
-  k.beam([0, 0.086, -0.142], [0, 0.436, 0.116], 0.108, hue.mane, 0.108, Skin.Plain)
-  k.blob(0, 0.41, 0.243, 0.15, 0.197, 0.157, hue.coat, 0.8, 0.026)
-  k.beam([0, 0.43, 0.257], [0, 0.207, 0.502], 0.174, muzzle, 0.146, Skin.Plain)
-  k.blob(0, 0.203, 0.501, 0.113, 0.09, 0.093, hue.shade)
-  // Forelock and a small plume between the ears.
-  k.beam([0, 0.6, 0.26], [0, 0.53, 0.33], 0.06, hue.mane, 0.03, Skin.Plain)
-  k.blob(0, 0.612, 0.262, 0.032, 0.026, 0.032, Gold)
-  k.blob(0, 0.68, 0.245, 0.026, 0.07, 0.034, c, 0.8, 0.05)
-  // Chanfron over the face, with a gilded boss.
-  k.beam([0, 0.548, 0.342], [0, 0.3, 0.505], 0.118, 0xaab0b6, 0.034, Skin.Plain)
-  k.beam([0, 0.548, 0.342], [0, 0.533, 0.352], 0.13, Gold, 0.04, Skin.Plain)
-  k.blob(0, 0.483, 0.41, 0.028, 0.028, 0.022, Gold)
-  // Crinet over the crest of the neck, edged in gold.
-  const top = (t: number, s: number): Vec => [s * 0.056, 0.1 + 0.35 * t, -0.165 + 0.255 * t]
-  const low = (t: number, s: number): Vec => [
-    s * (0.19 + 0.03 * Math.sin(Math.PI * t)),
-    -0.03 + 0.33 * t,
-    0.06 + 0.23 * t,
-  ]
-  for (const s of [-1, 1]) {
-    for (const [a, b] of [
-      [0, 0.5],
-      [0.5, 1],
-    ]) {
-      k.face([low(a, s), low(b, s), top(b, s), top(a, s)], c, Skin.Fabric, undefined, [0.78, 0.78, 1, 1])
-      const edge = (t: number, y: number): Vec => {
-        const p = low(t, s)
-        return [p[0] + s * 0.006, p[1] + y, p[2]]
-      }
-      k.quad(edge(a, 0.03), edge(b, 0.03), edge(b, -0.01), edge(a, -0.01), Gold)
-    }
-  }
-  for (const i of [-1, 1]) {
-    k.tri([0.062 * i, 0.55, 0.215], [0.112 * i, 0.554, 0.302], [0.123 * i, 0.705, 0.22], hue.coat)
-    k.blob(0.128 * i, 0.452, 0.341, 0.029, 0.026, 0.027, Ink)
-    k.blob(0.132 * i, 0.452, 0.352, 0.012, 0.013, 0.012, Cream)
-    // Cheek straps, noseband, gilded bit rings and the reins to the withers.
-    k.beam([0.13 * i, 0.421, 0.247], [0.103 * i, 0.213, 0.465], 0.023, leather, 0.023, Skin.Plain)
-    k.blob(0.132 * i, 0.43, 0.25, 0.026, 0.026, 0.02, Gold)
-    k.blob(0.108 * i, 0.214, 0.468, 0.022, 0.022, 0.022, Gold)
-    k.beam([0.108 * i, 0.214, 0.468], [0.178 * i, 0.33, 0.24], 0.018, leather, 0.018, Skin.Plain)
-    k.beam([0.178 * i, 0.33, 0.24], [0.1 * i, 0.36, -0.02], 0.018, leather, 0.018, Skin.Plain)
-  }
-  k.beam([-0.115, 0.239, 0.497], [0.115, 0.239, 0.497], 0.04, leather, 0.04, Skin.Plain)
-  k.beam([-0.14, 0.52, 0.3], [0.14, 0.52, 0.3], 0.026, Gold, 0.026, Skin.Plain)
-}
-
-function rider(k: Kit, side: number) {
+function rider(k: Kit, side: number, portrait: boolean) {
   const c = banner(side)
   const deep = tint(c, 0.72)
-  // The same harness and head proportions as on foot. Only the seated
-  // pose and the flaps that straddle the saddle are different.
-  k.at(
-    0,
-    0.69,
-    -0.03,
-    0,
-    () => {
-      garment(k, 'guard', c, side * 3)
-      k.at(0, neckHeight, 0.005, 0, () => visage(k, 'guard', c, side * 3))
-      for (const d of [-1, 1]) {
-        k.blob(d * 0.154, 0.691, 0, 0.071, 0.071, 0.076, steel, 0.74, 0.01, Skin.Plain, true)
-        k.blob(d * 0.166, 0.677, 0.072, 0.017, 0.017, 0.012, Gold)
+  // A static pose for the inventory painting. In the battle the rider
+  // uses the same articulated shoulders, arms, helmets and faces as on foot.
+  if (portrait)
+    k.at(
+      0,
+      0.69,
+      -0.03,
+      0,
+      () => {
+        garment(k, 'guard', c, side * 3)
+        k.at(0, neckHeight, 0.005, 0, () => visage(k, 'guard', c, side * 3))
+        for (const d of [-1, 1]) {
+          k.blob(d * 0.154, 0.691, 0, 0.071, 0.071, 0.076, steel, 0.74, 0.01, Skin.Plain, true)
+          k.blob(d * 0.166, 0.677, 0.072, 0.017, 0.017, 0.012, Gold)
+        }
+      },
+      1.088
+    )
+  // The split back hem flows around the cantle in overlapping folds.
+  function flap(d: number) {
+    const seam = (i: number, j: number): Vec => {
+      const u = i / 12 - 0.5,
+        t = j / 7,
+        fold = Math.cos(i * 2.365 + t) * 0.012 * t
+      const x = u * (0.285 + 0.133 * t)
+      const z = d * (0.084 + 0.26 * t + 0.049 * Math.sin(Math.PI * t) - 0.045 * u * u)
+      const y = 1.208 - 0.162 * t * t - 0.069 * t - 0.244 * u * u + fold
+      return [x, y, z]
+    }
+    for (let i = 0; i < 12; i++) {
+      for (let j = 0; j < 7; j++) {
+        const hue = j === 6 ? Gold : j === 5 ? deep : c
+        k.quad(
+          seam(i, j),
+          seam(i + 1, j),
+          seam(i + 1, j + 1),
+          seam(i, j + 1),
+          tint(hue, 0.966 + 0.066 * Math.sin(i * 2.31)),
+          Skin.Fabric
+        )
       }
-    },
-    1.088
-  )
-  // Surcoat flaps over the thighs and over the cantle, with golden hems.
-  const flap = (pts: Vec[]) => {
-    for (let s = 0; s + 2 < pts.length; s += 2)
-      k.face([pts[s], pts[s + 1], pts[s + 3], pts[s + 2]], c, Skin.Fabric, undefined, [1, 1, 0.8, 0.8])
-    const a = pts[pts.length - 2],
-      b = pts[pts.length - 1]
-    k.quad(a, b, [b[0], b[1] - 0.03, b[2]], [a[0], a[1] - 0.03, a[2]], Gold)
+    }
   }
-  flap([
-    [-0.15, 1.215, 0.09],
-    [0.15, 1.215, 0.09],
-    [-0.21, 1.02, 0.31],
-    [0.21, 1.02, 0.31],
-  ])
-  flap([
-    [0.15, 1.215, -0.14],
-    [-0.15, 1.215, -0.14],
-    [0.17, 1.205, -0.3],
-    [-0.17, 1.205, -0.3],
-    [0.21, 1.03, -0.42],
-    [-0.21, 1.03, -0.42],
-  ])
+  flap(1)
+  flap(-1)
   // Legs astride the barrel, boots in the stirrups, gilded spurs.
   for (const s of [-1, 1]) {
     const hip: Vec = [s * 0.085, 1.19, -0.01],
@@ -299,13 +241,14 @@ function rider(k: Kit, side: number) {
     k.blob(s * 0.36, 0.79, -0.075, 0.018, 0.018, 0.018, Gold)
   }
   // Right arm brings the lance fist forward, the left holds the reins.
-  for (const [shoulder, elbow, hand] of arms) {
-    k.tube(shoulder, elbow, 0.064, 0.043, quilt, Skin.Plain)
-    k.blob(elbow[0], elbow[1], elbow[2], 0.052, 0.052, 0.052, quilt)
-    k.tube(elbow, lerp(elbow, hand, 0.86), 0.045, 0.036, quilt, Skin.Plain)
-    k.tube(lerp(elbow, hand, 0.44), lerp(elbow, hand, 0.872), 0.047, 0.042, leather, Skin.Plain)
-    k.blob(hand[0], hand[1], hand[2], 0.045, 0.048, 0.043, leather, 0.71, 0.01, Skin.Plain, true)
-  }
+  if (portrait)
+    for (const [shoulder, elbow, hand] of arms) {
+      k.tube(shoulder, elbow, 0.064, 0.043, quilt, Skin.Plain)
+      k.blob(elbow[0], elbow[1], elbow[2], 0.052, 0.052, 0.052, quilt)
+      k.tube(elbow, lerp(elbow, hand, 0.86), 0.045, 0.036, quilt, Skin.Plain)
+      k.tube(lerp(elbow, hand, 0.44), lerp(elbow, hand, 0.872), 0.047, 0.042, leather, Skin.Plain)
+      k.blob(hand[0], hand[1], hand[2], 0.045, 0.048, 0.043, leather, 0.71, 0.01, Skin.Plain, true)
+    }
   const [, , rein] = arms[1]
   for (const s of [-1, 1]) k.beam(rein, [s * 0.1, 1.15, 0.28], 0.016, leather, 0.016, Skin.Plain)
   // Sword at the left hip, hilt forward.
@@ -382,25 +325,27 @@ function shield(k: Kit, side: number) {
 }
 
 /** Hauberk sleeves, coif shawl and chausses, worn over the rider's baseline. */
-function mail(k: Kit) {
-  k.at(0, 1.42, -0.03, 0, () =>
-    tailor(
-      k,
-      [
-        [-0.067, 0.153, 0.127],
-        [-0.026, 0.174, 0.123],
-        [0.036, 0.143, 0.11],
-        [0.107, 0.086, 0.084],
-      ],
-      ring,
-      14,
-      Skin.Stone
+function mail(k: Kit, portrait: boolean) {
+  if (portrait)
+    k.at(0, 1.42, -0.03, 0, () =>
+      tailor(
+        k,
+        [
+          [-0.067, 0.153, 0.127],
+          [-0.026, 0.174, 0.123],
+          [0.036, 0.143, 0.11],
+          [0.107, 0.086, 0.084],
+        ],
+        ring,
+        14,
+        Skin.Stone
+      )
     )
-  )
-  for (const [shoulder, elbow, hand] of arms) {
-    k.tube(shoulder, elbow, 0.068, 0.057, ring, Skin.Stone)
-    k.tube(elbow, lerp(elbow, hand, 0.54), 0.056, 0.05, tint(ring, 0.92), Skin.Stone)
-  }
+  if (portrait)
+    for (const [shoulder, elbow, hand] of arms) {
+      k.tube(shoulder, elbow, 0.068, 0.057, ring, Skin.Stone)
+      k.tube(elbow, lerp(elbow, hand, 0.54), 0.056, 0.05, tint(ring, 0.92), Skin.Stone)
+    }
   for (const s of [-1, 1]) {
     const hip: Vec = [s * 0.085, 1.19, -0.01],
       knee: Vec = [s * 0.31, 1.035, 0.12],
@@ -410,36 +355,19 @@ function mail(k: Kit) {
   }
 }
 
-export function cavalry(side: number) {
+export function cavalry(side: number, portrait = false) {
   const parts = {
-    horse: new Kit(),
-    neck: new Kit(),
-    haunch: new Kit(),
-    leg: new Kit(),
-    tail: new Kit(),
+    ...steed(side),
     rider: new Kit(),
     lance: new Kit(),
     shield: new Kit(),
     mail: new Kit(),
   }
-  const hue = coats[side ? 1 : 0],
-    s = side ? 1 : 0
+  const s = side ? 1 : 0
   horse(parts.horse, s)
-  neck(parts.neck, s)
-  rider(parts.rider, s)
+  rider(parts.rider, s, portrait)
   lance(parts.lance, s)
   shield(parts.shield, s)
-  mail(parts.mail)
-  const { haunch, leg, tail } = parts
-  haunch.blob(0, -0.074, 0, 0.102, 0.164, 0.112, hue.coat, 0.76, 0.012)
-  haunch.beam([0, -0.031, 0], [0, -0.301, 0], 0.118, hue.coat, 0.124, Skin.Plain)
-  haunch.blob(0, -0.301, 0, 0.073, 0.085, 0.081, hue.shade)
-  leg.beam([0, 0, 0], [0, -0.266, 0.009], 0.066, hue.shank, 0.073, Skin.Plain)
-  leg.beam([0, -0.183, 0], [0, -0.27, 0.024], 0.076, 0xeee6d4, 0.076, Skin.Plain)
-  leg.box(0, -0.283, 0.034, 0.101, 0.082, 0.141, Ink)
-  tail.beam([0, 0, 0], [0, -0.35, -0.118], 0.103, hue.mane, 0.092, Skin.Plain)
-  tail.beam([0, -0.3, -0.094], [0, -0.64, -0.07], 0.082, tint(hue.mane, 1.12), 0.07, Skin.Plain)
-  tail.beam([0, -0.06, -0.02], [0, -0.13, -0.044], 0.118, banner(s), 0.108, Skin.Plain)
-  tail.beam([0, -0.13, -0.044], [0, -0.146, -0.049], 0.122, Gold, 0.112, Skin.Plain)
+  mail(parts.mail, portrait)
   return parts
 }

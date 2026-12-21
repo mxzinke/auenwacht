@@ -5,6 +5,7 @@ import { Kit, type Vec } from './kit'
 import { HouseKit, barrel, crate, flowers, lantern, wheel, windowBox } from './details'
 import { Cream, Dark, Gold, Ink, Metal, Oak, Wood, banner, tint } from './palette'
 import { Skin } from './materials'
+import { horseLoft as tube } from './horse'
 import { Random } from './random'
 
 type P2 = [number, number]
@@ -396,62 +397,7 @@ function lance(m: Kit, a: Vec, b: Vec, r: number, side: number, fly: Vec, guard 
   m.beam(p1, p2, r * 0.6, Gold)
 }
 
-/** Head and neck of a horse leaning out of its stall. The origin is the door
- * plane at ground level, +Z is outside. Proportions follow the caravan horse. */
-/** A smooth tube through stations along the YZ plane. Each station is an
- * ellipse, rx wide along x and ry deep across the axis. The ends are domed. */
-function tube(m: Kit, pts: Vec[], rx: number[], ry: number[], col: number, n = 10) {
-  const last = pts.length - 1
-  const axis = (i: number) => unit(sub(pts[Math.min(i + 1, last)], pts[Math.max(i - 1, 0)]))
-  const rings = pts.map((p, i) => {
-    const v = unit(cross(axis(i), [1, 0, 0]))
-    return Array.from({ length: n }, (_, j) => {
-      const c = Math.cos((j / n) * Math.PI * 2),
-        s = Math.sin((j / n) * Math.PI * 2)
-      return {
-        p: add(p, add([c * rx[i], 0, 0], mul(v, s * ry[i]))),
-        n: unit(add([c / rx[i], 0, 0], mul(v, s / ry[i]))),
-      }
-    })
-  })
-  type Pt = { p: Vec; n: Vec }
-  const skin = (q: Pt[]) => {
-    const g = cross(sub(q[1].p, q[0].p), sub(q[2].p, q[0].p)),
-      r = q.reduce((acc, x) => add(acc, x.n), [0, 0, 0] as Vec)
-    if (g[0] * r[0] + g[1] * r[1] + g[2] * r[2] < 0) q.reverse()
-    const uv: P2[] =
-      q.length === 4
-        ? [
-            [0, 1],
-            [1, 1],
-            [1, 0],
-            [0, 0],
-          ]
-        : [
-            [0, 1],
-            [1, 1],
-            [0.5, 0],
-          ]
-    m.face(
-      q.map(x => x.p),
-      col,
-      Skin.Plain,
-      uv,
-      q.map(x => 0.8 + 0.2 * Math.max(0, x.n[1])),
-      q.map(x => x.n)
-    )
-  }
-  for (let i = 0; i < last; i++)
-    for (let j = 0; j < n; j++) skin([rings[i][j], rings[i][(j + 1) % n], rings[i + 1][(j + 1) % n], rings[i + 1][j]])
-  for (const [i, sgn] of [
-    [0, -1],
-    [last, 1],
-  ]) {
-    const d = mul(axis(i), sgn),
-      tip = { p: add(pts[i], mul(d, Math.min(rx[i], ry[i]) * 0.7)), n: d }
-    for (let j = 0; j < n; j++) skin([rings[i][j], rings[i][(j + 1) % n], tip])
-  }
-}
+// A horse peering through a stall door faces local +Z.
 function horse(m: Kit, coat: number, mane: number, muzzle: number, side: number, ornate: boolean, body: boolean) {
   const under = tint(coat, 0.86),
     strap = leather,

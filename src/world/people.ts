@@ -388,19 +388,21 @@ function doorstep(b: Building): Point[] {
 }
 
 type Mounted = Record<keyof ReturnType<typeof cavalry>, Part>
-type Mount = Pick<Mounted, 'neck' | 'tail' | 'haunch' | 'horse' | 'leg'>
-// Animate from distance travelled, never render-frame count. At a walk the
-// four hooves touch down in succession. A trotting pair steps diagonally,
-// with the rear outside hoof leading into the canter in a wedge.
-function gait(h: Mount, t: number, phase: number, stride: number, gait: 'walk' | 'trot' | 'canter') {
+type Mount = Pick<Mounted, 'neck' | 'tail' | 'haunch' | 'fore' | 'horse' | 'leg' | 'hoof'>
+type Gait = 'walk' | 'trot' | 'canter'
+const cadence = { walk: 5.49, trot: 5.2, canter: 4.12 }
+// A four-beat walk, diagonal trot and three-beat canter. During stance a
+// hoof travels back by the exact distance that the body travels forwards.
+// During swing it lifts, rolls off the toe, and extends for the next step.
+function gait(h: Mount, land: Land, t: number, phase: number, stride: number, gait: Gait) {
   const fast = gait === 'canter'
   h.horse.emit()
   h.neck.emit(
     0,
     0.79,
     0.3,
-    (fast ? 0.082 : 0.052) * Math.cos(phase * (fast ? 1 : 2)) * stride + 0.034 * Math.sin(t * 1.35),
-    0.084 * Math.sin(t * 1.91)
+    (fast ? 0.082 : 0.048) * Math.cos(phase * (fast ? 1 : 2)) * stride + 0.031 * Math.sin(t * 1.35),
+    0.075 * Math.sin(t * 1.91)
   )
   h.tail.emit(
     0,
@@ -410,18 +412,50 @@ function gait(h: Mount, t: number, phase: number, stride: number, gait: 'walk' |
     0,
     0.19 * Math.cos(t * 2.7)
   )
-  for (const i of [-1, 1])
+  const stance = fast ? 0.375 : gait === 'walk' ? 0.57 : 0.455,
+    tau = Math.PI * 2,
+    reach = ((stance * tau) / cadence[gait]) * 0.5,
+    m = base.matrix.elements
+  for (const s of [-1, 1])
     for (const end of [-1, 1]) {
-      const shift = fast
-        ? (i < 0 ? 1.95 : 0) + (end < 0 ? 1.95 : 0)
-        : (i < 0 ? Math.PI : 0) + (end < 0 ? Math.PI * (gait === 'walk' ? 0.56 : 1) : 0)
-      const cycle = phase + shift
-      const bend = Math.max(0, Math.sin(cycle)) * (fast ? 0.937 : 0.73) * end * stride
-      const theta = (fast ? 0.66 : 0.465) * Math.cos(cycle) * stride - 0.42 * bend
-      const x = 0.153 * i,
-        z = 0.341 * end
-      h.haunch.emit(x, 0.62, z, theta)
-      h.leg.emit(x, 0.62 - 0.301 * Math.cos(theta), z - 0.301 * Math.sin(theta), theta + bend)
+      const hind = end < 0
+      const delay = fast
+        ? hind
+          ? s < 0
+            ? 0
+            : 0.21
+          : s < 0
+            ? 0.21
+            : 0.44
+        : (s > 0 ? 0.5 : 0) + (hind ? 0 : gait === 'walk' ? 0.25 : 0.5)
+      const p = (phase / tau - delay + 1) % 1,
+        swing = Math.max(0, (p - stance) / (1 - stance))
+      const z = reach * stride * (p < stance ? 1 - (2 * p) / stance : -Math.cos(Math.PI * swing))
+      const lift = (fast ? 0.191 : gait === 'walk' ? 0.104 : 0.143) * Math.sin(Math.PI * swing) * stride
+      const footAngle = 0.54 * Math.sin(tau * swing) * stride
+      const x = 0.153 * s,
+        rootZ = end * 0.341 + z * 0.213,
+        footZ = end * 0.366 + z
+      // Include the axle's slope, the rider's rise and the local cross-slope.
+      const wx = m[12] + x * m[0] + footZ * m[8],
+        wz = m[14] + x * m[2] + footZ * m[10]
+      const ground = clamp((land.walk(wx, wz) - m[13] - x * m[1] - footZ * m[9]) / m[5], -0.125, 0.136)
+      const footY = ground + 0.115 + lift + 0.082 * Math.max(0, Math.sin(footAngle))
+      const dz = footZ - rootZ,
+        dy = 0.62 - footY,
+        d = Math.hypot(dy, dz)
+      // The carpus folds towards the shoulder, the hock towards the tail.
+      // A little motion at the scapula accommodates a long canter stride.
+      const up = 0.301,
+        lo = 0.229,
+        t = clamp((d * d + up * up - lo * lo) / (2 * d * d), 0.42, 0.78)
+      const fold = (end * Math.sqrt(Math.max(0.00048, up * up - d * d * t * t))) / d
+      const jointY = 0.62 - dy * t + dz * fold,
+        jointZ = rootZ + dz * t + dy * fold
+      const upper = hind ? h.haunch : h.fore
+      upper.joint(x, 0.62, rootZ, x, jointY, jointZ, up)
+      h.leg.joint(x, jointY, jointZ, x, footY, footZ, lo)
+      h.hoof.emit(x, footY, footZ, footAngle)
     }
 }
 
@@ -814,7 +848,7 @@ export class People {
     p: Point,
     yaw: number,
     t: number,
-    offset: number,
+    rank: number,
     travel: number,
     stride: number,
     couch: number
@@ -826,15 +860,16 @@ export class People {
           this.group,
           k.geometry(),
           this.kit.bow.mesh.material as T.Material,
-          key === 'leg' || key === 'haunch' ? 144 : 36
+          ['leg', 'hoof', 'haunch', 'fore'].includes(key) ? 144 : 36
         )
         part.mesh.count = 0
         this.parts.push(part)
         return [key, part]
       })
     ) as Mounted)
+    const offset = rank * 1.741 + u.id
     const fast = u.formation === 'wedge'
-    const phase = travel * (fast ? 4.12 : 5.2) + offset
+    const phase = travel * (fast ? cadence.canter : cadence.trot) + offset
     const rise = (fast ? 0.029 * Math.sin(phase) : 0.018 * Math.cos(phase * 2)) * stride
     const f = Math.sin(yaw) * 0.48,
       b = Math.cos(yaw) * 0.48
@@ -843,7 +878,7 @@ export class People {
     const pitch = clamp(Math.atan2(rear - nose, 0.96), -0.405, 0.405)
     frame(p[0], (nose + rear) * 0.5 + 0.017 + rise, p[1], yaw, 1, pitch)
     this.shadow.emit(0, 0.025 - rise, 0, 0, 0, 0, 1.08, 1, 1.98)
-    gait(h, t + offset, phase, stride, fast ? 'canter' : 'trot')
+    gait(h, this.land, t + offset, phase, stride, fast ? 'canter' : 'trot')
     const dy = stride * 0.015 * Math.sin(phase)
     h.rider.emit(0, dy)
     if (u.mail) h.mail.emit(0, dy)
@@ -856,6 +891,42 @@ export class People {
       0,
       couch * 0.12
     )
+    // Lean from the hip, leaving boots in stirrups and both hands on
+    // their real grips. Transform targets back through the same rotation.
+    const lean = 0.035 + couch * 0.294 + stride * 0.033 * Math.sin(phase + 0.2)
+    const hip = 1.183 + dy,
+      scale = 1.088,
+      waist = 0.453
+    base.matrix.multiply(matrix.makeTranslation(0, hip, -0.03))
+    base.matrix.multiply(matrix.makeRotationX(lean))
+    base.matrix.multiply(matrix.makeScale(scale, scale, scale))
+    base.matrix.multiply(matrix.makeTranslation(0, -waist, 0))
+    const clothes = this.guards[u.side]
+    clothes.body.emit()
+    const turn = (0.097 * Math.sin(t * 0.86 + offset) + 0.081 * (rank === 1 ? -1 : rank === 2 ? 1 : 0)) * (1 - couch)
+    clothes.heads[rank % clothes.heads.length].emit(
+      0,
+      neckHeight,
+      0.005,
+      -lean * 0.76 + 0.014 * Math.sin(t + rank),
+      turn
+    )
+    if (u.mail) this.kit.mail.emit()
+    const grip = (side: number, x: number, y: number, z: number) => {
+      const up = y + dy - hip,
+        forward = z + 0.03,
+        cos = Math.cos(lean),
+        sin = Math.sin(lean)
+      this.armouredLimb(
+        true,
+        side,
+        x / scale,
+        waist + (up * cos + forward * sin) / scale,
+        (forward * cos - up * sin) / scale
+      )
+    }
+    grip(1, ...LANCE_GRIP)
+    grip(-1, -0.07, 1.2, 0.2)
   }
   private company(u: Squad, t: number, dt: number) {
     const pose = this.poses.get(u.id) ?? { at: u.at, yaw: Math.atan2(...u.facing), walk: 0, couch: 0 }
@@ -921,7 +992,7 @@ export class People {
         pose.at[1] + z * Math.cos(pose.yaw) - x * Math.sin(pose.yaw),
       ]
       if (mounted) {
-        this.rider(u, p, pose.yaw, t, i * 1.741 + u.id, pose.walk, walking ? 1 : 0, pose.couch)
+        this.rider(u, p, pose.yaw, t, i, pose.walk, walking ? 1 : 0, pose.couch)
         continue
       }
       this.draw(
@@ -1104,11 +1175,11 @@ export class People {
     if (w.quest.seal !== undefined) h.canopy.emit()
     for (const i of [-1, 1]) h.rim.emit(0.482 * i, 0.325, 0, distance / 0.317)
     const stride = moving ? 1 : 0,
-      phase = distance * 5.49,
+      phase = distance * cadence.walk,
       rise = 0.016 * Math.cos(phase * 2) * stride
     frame(p[0], front + 0.014 + rise, p[1], yaw, 1, pitch)
     this.shadow.emit(0, 0.027, 0, 0, 0, 0, 1.05, 1, 2.1)
-    gait(h, t, phase, stride, 'walk')
+    gait(h, this.land, t, phase, stride, 'walk')
     this.draw(xy(-0.643, 1.693), yaw, t, stride, 4)
   }
   private neighbours(state: State, t: number) {

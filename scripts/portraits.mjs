@@ -25,7 +25,7 @@ try {
     )
     const { cavalry, LANCE_GRIP } = await import('/src/world/cavalry.ts')
     function knight() {
-      const k = cavalry(0)
+      const k = cavalry(0, true)
       return {
         mesh(mat) {
           const body = k.horse.mesh(mat)
@@ -39,8 +39,9 @@ try {
           add(k.tail, 0, 0.86, -0.55)
           for (const x of [-0.153, 0.153])
             for (const z of [-0.341, 0.341]) {
-              add(k.haunch, x, 0.62, z)
+              add(z > 0 ? k.fore : k.haunch, x, 0.62, z)
               add(k.leg, x, 0.319, z)
+              add(k.hoof, x, 0.113, z)
             }
           add(k.rider)
           add(k.mail)
