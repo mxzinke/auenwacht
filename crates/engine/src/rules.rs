@@ -32,6 +32,7 @@ pub enum Kind {
     Bakery,
     Mine,
     House,
+    Gable,
     Smithy,
     Stable,
     Church,
@@ -50,9 +51,10 @@ pub struct Plan {
     pub build: u32,
 }
 
-pub const BUILDINGS: [Kind; 10] = [
+pub const BUILDINGS: [Kind; 11] = [
     Kind::Smithy,
     Kind::House,
+    Kind::Gable,
     Kind::Woodcutter,
     Kind::Quarry,
     Kind::Mine,
@@ -79,6 +81,7 @@ impl Kind {
             Bakery => ("Backstube", 4, 3, 10, Some(FLOUR), Some(BREAD), 2),
             Mine => ("Eisenmine", 7, 4, 18, None, Some(IRON), 2),
             House => ("Wohnhaus", 5, 2, 0, None, None, 0),
+            Gable => ("Giebelhaus", 7, 5, 0, None, None, 0),
             Smithy => ("Schmiede", 6, 4, 0, None, None, 0),
         };
         Plan {
@@ -98,6 +101,7 @@ impl Kind {
             Self::Castle => 5.,
             Self::Market => 2.1,
             Self::Tower => 1.15,
+            Self::Gable => 1.65,
             Self::Stable | Self::Church => 2.45,
             Self::Mill | Self::Farm => 2.25,
             _ => 1.85,
@@ -107,7 +111,17 @@ impl Kind {
         BUILDINGS.contains(&self) || (march && matches!(self, Self::Market | Self::Church))
     }
     pub fn needs_worker(self) -> bool {
-        !matches!(self, Kind::House | Kind::Market | Kind::Castle)
+        !matches!(
+            self,
+            Kind::House | Kind::Gable | Kind::Market | Kind::Castle
+        )
+    }
+    pub fn beds(self) -> u32 {
+        match self {
+            Self::House => 4,
+            Self::Gable => 6,
+            _ => 0,
+        }
     }
 }
 
@@ -274,6 +288,11 @@ pub enum Command {
         /// Explicit direction in eighths of a turn, otherwise face the road.
         #[serde(default)]
         facing: Option<u8>,
+    },
+    Street {
+        at: [f32; 2],
+        facing: u8,
+        count: u8,
     },
     Wall {
         a: [f32; 2],

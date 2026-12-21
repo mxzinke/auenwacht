@@ -85,6 +85,7 @@ export const art = (kind: Kind | Fort | 'road' | 'building' | 'rider') =>
       'stable',
       'rider',
       'church',
+      'gable',
     ].indexOf(kind),
     'model'
   )

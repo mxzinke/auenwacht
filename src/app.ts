@@ -9,6 +9,7 @@ import { daylight } from './world/sunlight'
 import { World, type Hit, type View } from './world/world'
 import { appearance, dials, type Dial, type Quality, type Level } from './world/quality'
 import {
+  beside,
   built,
   companies,
   clamp,
@@ -93,6 +94,8 @@ export class App {
   extend = false
   tool: Tool | null = null
   facing?: number
+  frontage = 1
+  private leftEnd?: Point
   pointer: Point | null = null
   mark: Point | null = null
   from: Point | null = null
@@ -665,6 +668,8 @@ export class App {
     this.gather = undefined
     this.party = []
     this.facing = undefined
+    this.frontage = 1
+    this.leftEnd = undefined
     this.tool = this.selected = this.panel = this.from = this.box = this.ping = null
     this.pointer = this.mark = null
     this.plan = undefined
@@ -792,6 +797,7 @@ export class App {
       from,
       p,
       this.facing,
+      this.frontage,
       this.town.stock,
       this.town.walls.length,
       this.town.buildings.length,
@@ -802,7 +808,7 @@ export class App {
       this.plan = undefined
       this.planIssue = anchorIssue(this, p, t)
     } else if (key !== this.forecastKey) {
-      if (this.forecastKey.split(':').slice(0, 4).join(':') !== key.split(':').slice(0, 4).join(':')) {
+      if (this.forecastKey.split(':').slice(0, 6).join(':') !== key.split(':').slice(0, 6).join(':')) {
         this.planIssue = ''
         this.plan = undefined
       }
@@ -812,29 +818,40 @@ export class App {
           ? { type: 'road', a: from!, b: p }
           : fortType(t)
             ? { type: 'wall', kind: t, a: from!, b: p }
-            : { type: 'build', kind: t, at: p, facing: this.facing }
+            : this.buildOrder(t, p)
       void estimate(this.state, this.side, command).then(
         plan => {
           if (this.forecastKey === key) {
             this.plan = plan
             this.planIssue = ''
+            if (this.mark) this.hud.draw()
           }
         },
         reason => {
           if (this.forecastKey === key) {
             this.plan = undefined
             this.planIssue = error(reason)
+            if (this.mark) this.hud.draw()
           }
         }
       )
     }
     if (t === 'road') ghost.hide()
-    else ghost.show(t, p, from, this.plan, !!this.planIssue, this.facing)
+    else ghost.show(t, p, from, this.plan, !!this.planIssue, this.facing, this.frontage)
+  }
+  private buildOrder(kind: Kind, at: Point): Command {
+    return kind === 'gable'
+      ? { type: 'street', at, facing: this.facing ?? this.side * 4, count: this.frontage }
+      : { type: 'build', kind, at, facing: this.facing }
   }
   toolText(p: Point) {
     const t = this.tool
     if (!t) return ''
     const b = this.plan?.building
+    if (t === 'gable')
+      return (
+        (this.frontage === 1 ? 'Giebelhaus' : this.frontage + ' Häuser') + ' · ' + this.frontage * 6 + ' Wohnplätze'
+      )
     if (b)
       return (
         buildingName(this, b.kind) +
@@ -868,6 +885,7 @@ export class App {
     if (lineTool(this.tool) && !this.from) void this.place(at, false)
     else if (this.mark && dist(at, this.mark) < 0.53) void this.place(this.mark, false)
     else {
+      this.leftEnd = undefined
       this.pointer = this.mark = at
       this.hud.draw()
     }
@@ -875,7 +893,6 @@ export class App {
   async place(at: Point, repeat: boolean) {
     const t = this.tool
     if (!t) return
-    if (this.mark) this.pointer = this.mark = null
     if (lineTool(t)) {
       if (!this.from) {
         const issue = anchorIssue(this, at, t)
@@ -887,9 +904,12 @@ export class App {
       } else {
         const a = this.from
         const cmd: Command = fortType(t) ? { type: 'wall', kind: t, a, b: at } : { type: 'road', a, b: at }
-        if (await this.command(cmd)) this.from = at
+        if (await this.command(cmd)) {
+          this.from = at
+          if (this.mark === at) this.pointer = this.mark = null
+        }
       }
-    } else if (await this.command({ type: 'build', kind: t as Kind, at, facing: this.facing })) {
+    } else if (await this.command(this.buildOrder(t as Kind, at))) {
       if (!repeat || t === 'smithy' || t === 'stable') this.clear()
       this.ping = { at, ts: performance.now() }
     }
@@ -1118,8 +1138,32 @@ export class App {
         }
         break
       }
+      case 'houses':
+        if (this.tool === 'gable') {
+          this.frontage = clamp(this.frontage + n, 1, 8)
+          if (this.leftEnd && this.mark)
+            this.pointer = this.mark = beside(this.leftEnd, this.facing ?? 0, 1 - this.frontage)
+        }
+        break
+      case 'beside-left':
+      case 'beside-right': {
+        const b = this.town.buildings[n]
+        if (b?.kind !== 'gable') break
+        this.clear()
+        this.tool = 'gable'
+        this.facing = Math.round(((b.bearing ?? 0) * 4) / Math.PI) % 8
+        const sign = key === 'beside-left' ? -1 : 1
+        let next = beside(b.at, this.facing, sign)
+        while (this.town.buildings.some(h => h?.kind === 'gable' && dist(h.at, next) < 0.1))
+          next = beside(next, this.facing, sign)
+        this.mark = this.pointer = next
+        if (sign < 0) this.leftEnd = next
+        this.world.lookAt(next, Math.max(14, this.world.goal.distance))
+        break
+      }
       case 'turn': {
         if (!this.tool || lineTool(this.tool)) break
+        this.leftEnd = undefined
         const current =
           this.facing ?? Math.round(((this.plan?.building?.bearing ?? this.world.goal.yaw) * 4) / Math.PI)
         this.facing = (current + 9) % 8
@@ -1132,6 +1176,7 @@ export class App {
         const from = this.tool && fortType(this.tool) && fortType(v as Tool) ? this.from : null
         this.clear()
         this.tool = v as Tool
+        if (this.tool === 'gable') this.facing = this.side * 4
         this.from = from
         break
       }

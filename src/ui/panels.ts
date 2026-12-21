@@ -37,6 +37,7 @@ const descriptions: Record<Kind, string> = {
   mill: 'Mahlt eine Lieferung Korn zu zwei Säcken Mehl.',
   bakery: 'Backt aus einem Sack Mehl zwei Brote für Dorf und Wache.',
   house: 'Schafft Platz für vier weitere Bewohner.',
+  gable: 'Sechs Wohnplätze auf zwei Geschossen. Setzt bis zu acht Häuser Wand an Wand. Die Türen zeigen zur Gasse.',
   woodcutter: 'Liefert vier Stämme pro Fuhre. In Waldnähe geht das Fällen schneller.',
   quarry: 'Liefert vier Steine. Ein nahes Vorkommen verkürzt die Zeit.',
   mine: 'Liefert zwei Eisen. Baut binnen sieben Schritt um eine Erzader.',
@@ -129,26 +130,29 @@ function plans(a: App) {
     const actionId = placed ? 'site:' + mine(town, p.kind) : 'tool:' + p.kind
     let blocked = ''
     if (!can(p.price, town.stock)) blocked = 'Baustoffe fehlen'
-    else if (town.homes <= town.residents && p.kind !== 'house' && p.kind !== 'market') blocked = 'Wohnraum fehlt'
+    else if (town.homes <= town.residents && p.kind !== 'house' && p.kind !== 'gable' && p.kind !== 'market')
+      blocked = 'Wohnraum fehlt'
     const why = placed ? 'Zum Bau · ' + p.name : descriptions[p.kind] + ' · ' + describe(p.price)
     const hint =
       p.kind === 'market'
         ? 'Lager & Handel'
         : p.kind === 'house'
           ? '+4 Wohnplätze'
-          : p.kind === 'tower'
-            ? 'Schützt das Umland'
-            : p.kind === 'church'
-              ? 'Pfarrei & Pilger'
-              : p.kind === 'stable'
-                ? 'Pferde & Reiter'
-                : p.kind === 'smithy'
-                  ? 'Waffen & Rüstung'
-                  : p.kind === 'mine'
-                    ? 'Erzader nötig'
-                    : p.input !== null
-                      ? goods[p.input] + ' → ' + goods[p.output!]
-                      : batch(a, p) + ' ' + goods[p.output!] + ' pro Fuhre'
+          : p.kind === 'gable'
+            ? '+6 · Häuserzeile'
+            : p.kind === 'tower'
+              ? 'Schützt das Umland'
+              : p.kind === 'church'
+                ? 'Pfarrei & Pilger'
+                : p.kind === 'stable'
+                  ? 'Pferde & Reiter'
+                  : p.kind === 'smithy'
+                    ? 'Waffen & Rüstung'
+                    : p.kind === 'mine'
+                      ? 'Erzader nötig'
+                      : p.input !== null
+                        ? goods[p.input] + ' → ' + goods[p.output!]
+                        : batch(a, p) + ' ' + goods[p.output!] + ' pro Fuhre'
     const info = placed ? '<small>Zum Bau</small>' : cost(p.price, town.stock)
     return action(
       actionId,
@@ -173,7 +177,7 @@ function plans(a: App) {
 function workState(b: Building, a: App) {
   const p = a.catalog.plans.find(p => p.kind === b.kind)
   if (b.disruption) return 'Überfallen · Arbeit ruht'
-  if (!b.travel) return 'Weg zum Markt versperrt'
+  if (!b.travel) return a.state.realm ? 'Weg zum Lager versperrt' : 'Weg zum Markt versperrt'
   if (!b.on) return 'Arbeit angehalten'
   if (b.phase === 'waiting' && p?.input != null && a.town.stock[p.input] === 0) return 'Wartet auf ' + goods[p.input]
   if (
@@ -185,11 +189,11 @@ function workState(b: Building, a: App) {
   return {
     arriving: 'Baumaterial unterwegs',
     building: 'Im Bau',
-    waiting: 'Wartet am Markt',
+    waiting: a.state.realm ? 'Wartet am Lager' : 'Wartet am Markt',
     returning: 'Auf dem Rückweg',
     working: 'In Arbeit',
-    delivering: 'Liefert zum Markt',
-    ready: 'In Betrieb',
+    delivering: a.state.realm ? 'Liefert zum Lager' : 'Liefert zum Markt',
+    ready: b.kind === 'gable' || b.kind === 'house' ? 'Bezugsfertig' : b.kind === 'church' ? 'Geweiht' : 'In Betrieb',
   }[b.phase]
 }
 function watch(a: App, site: number) {
@@ -316,8 +320,14 @@ function site(a: App) {
       queue(a) +
       button('panel:army', 'Zur Garnison')
   if (k === 'smithy' && built(b)) html += button('panel:army', 'Ausrüstung schmieden', true)
-  if (k === 'house' && built(b)) html += tip(`${t.residents} von ${t.homes} Wohnplätzen belegt.`)
-  if (!b.travel) html += tip('Lasst einen Durchgang oder setzt ein Tor, damit die Träger wieder zum Markt gelangen.')
+  if ((k === 'house' || k === 'gable') && built(b)) html += tip(`${t.residents} von ${t.homes} Wohnplätzen belegt.`)
+  if (k === 'gable')
+    html +=
+      '<div class="row">' +
+      button('beside-left:' + sel.index, 'Links anbauen') +
+      button('beside-right:' + sel.index, 'Rechts anbauen') +
+      '</div>'
+  if (!b.travel) html += tip('Lasst einen Durchgang oder setzt ein Tor, damit die Träger wieder zu Euch gelangen.')
   html +=
     '<div class="row">' +
     (plan.output !== null && built(b)
@@ -620,7 +630,8 @@ function paths(a: App) {
     sub(a.state.realm ? 'Wege zum Lager' : 'Wege zum Markt') +
     `<div class="route-list">${t.buildings
       .map((b, i) => {
-        if (!b || !built(b) || b.kind === 'market' || b.kind === 'castle' || b.kind === 'house') return ''
+        if (!b || !built(b) || b.kind === 'market' || b.kind === 'castle' || b.kind === 'house' || b.kind === 'gable')
+          return ''
         return (
           action(
             'site:' + i,
@@ -859,6 +870,11 @@ export function toolInfo(a: App) {
     name = p.name
     info = 'Freien Grund wählen · R dreht'
     price = p.price
+    if (t === 'gable') {
+      price = p.price.map(k => k * a.frontage)
+      name = a.frontage === 1 ? 'Giebelhaus' : 'Häuserzeile'
+      info = a.frontage * 6 + ' Wohnplätze · R dreht'
+    }
   }
   const options = fortType(t)
     ? '<div class="wall-kinds">' +
@@ -877,9 +893,33 @@ export function toolInfo(a: App) {
       '</div>'
     : art(t)
   const confirm = a.mark
-    ? action('build-here', 'Hier bauen', svg('check') + 'Bauen', 'choice primary confirm-site', false, '')
+    ? action(
+        'build-here',
+        'Hier bauen',
+        svg('check') + 'Bauen',
+        'choice primary confirm-site',
+        !!a.planIssue,
+        a.planIssue
+      )
     : ''
   const turn = lineTool(t) ? '' : iconBtn('turn', 'Bauplan drehen · R', 'reset', 'turn-site')
-  if (a.mark) info = price.length ? describe(price) : 'Verlauf prüfen'
-  return `${options}<span><b>${name}</b><small>${info}</small></span>${turn}${confirm || cost(price, a.town.stock)}${iconBtn('close', 'Abbrechen', 'close')}`
+  const length =
+    t === 'gable'
+      ? '<div class="house-count">' +
+        action('houses:-1', 'Ein Haus weniger', '−', 'choice', a.frontage <= 1) +
+        '<b aria-live="polite">' +
+        a.frontage +
+        '</b>' +
+        action('houses:1', 'Ein Haus mehr', '+', 'choice', a.frontage >= 8) +
+        '</div>'
+      : ''
+  if (a.mark)
+    info = a.planIssue
+      ? escape(a.planIssue.length <= 31 ? a.planIssue : 'Platz ungeeignet')
+      : price.length
+        ? describe(price)
+        : a.plan
+          ? describe(a.plan.price)
+          : 'Verlauf prüfen'
+  return `${options}<span><b>${name}</b><small>${info}</small></span>${length}${turn}${confirm || cost(price, a.town.stock)}${iconBtn('close', 'Abbrechen', 'close')}`
 }

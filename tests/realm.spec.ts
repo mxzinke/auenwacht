@@ -344,3 +344,55 @@ test('Spielmann · Im Hofrat haben Dorf, Saiten und Gefechte ihre eigene Lautst�
   await expect(mix('signals')).toHaveValue('62')
   expect(faults).toEqual([])
 })
+
+test('Gasse · im Hochformat bauen und bei fehlendem Stein den Anbau verwehren', async ({
+  browser,
+  baseURL,
+}) => {
+  const page = await browser.newPage({ viewport: { width: 820, height: 1180 }, hasTouch: true, baseURL })
+  const tap = (id: string) => button(page, id).tap()
+  const tools = page.locator('#tools')
+  const faults: string[] = []
+  page.on('pageerror', err => faults.push(err.message))
+  try {
+    await page.goto('./')
+    await shown(page)
+    await tap('enter')
+    await tap('pause')
+    await tap('panel:build')
+    await tap('tool:gable')
+    await tap('houses:1')
+    // After leaving the prologue the view settles over the first castle.
+    await page.waitForTimeout(1400)
+    await page.touchscreen.tap(189, 912)
+    await expect(tools).toContainText('14 Holz · 10 Stein')
+    await expect(button(page, 'build-here')).toBeEnabled()
+    await tap('build-here')
+    await expect(tools).toBeHidden()
+    const first = (await saved(page)).towns[0]
+    expect(first.stock.slice(0, 2)).toEqual([8, 0])
+    expect(first.buildings.slice(1)).toMatchObject([
+      { kind: 'gable', at: [-13, -2.5] },
+      { kind: 'gable', at: [-10.5, -2.5] },
+    ])
+    await tap('speed:4')
+    await expect(page.locator('.stock.g7').first()).toContainText('/22', { timeout: 55000 })
+    await tap('pause')
+    await page.touchscreen.tap(179, 846)
+    await expect(page.locator('#panel')).toContainText('Bezugsfertig')
+    await tap('beside-right:1')
+    await expect(tools).toContainText('Es fehlen 5 Stein.')
+    await expect(button(page, 'build-here')).toBeDisabled()
+    await page.setViewportSize({ width: 1180, height: 820 })
+    await tap('turn')
+    await expect(button(page, 'build-here')).toBeDisabled()
+    await tap('close')
+    const after = (await saved(page)).towns[0]
+    expect(after.homes).toBe(22)
+    expect(after.buildings).toHaveLength(3)
+    expect(after.stock.slice(0, 2)).toEqual([8, 0])
+    expect(faults).toEqual([])
+  } finally {
+    await page.close()
+  }
+})

@@ -520,10 +520,18 @@ impl Realm {
                 "ready",
             );
         }
-        while self.chapter < GUIDE.len() && game.towns[0].has(GUIDE[self.chapter]) {
+        while let Some(&stage) = GUIDE.get(self.chapter) {
+            let kind = if stage == Kind::House && game.towns[0].has(Kind::Gable) {
+                Kind::Gable
+            } else {
+                stage
+            };
+            if !game.towns[0].has(kind) {
+                break;
+            }
             credit(&mut game.towns[0].stock, WELCOME[self.chapter]);
             self.renown += 1;
-            let name = GUIDE[self.chapter].plan().name;
+            let name = kind.plan().name;
             self.chapter += 1;
             self.record(
                 game,

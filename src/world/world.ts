@@ -307,7 +307,15 @@ export class World {
         : b.kind === 'tower'
           ? watchtower(side, manned)
           : house(b.kind, i, side, ornate)
-    if (ornate && built(b) && b.kind !== 'tower' && b.kind !== 'castle' && b.kind !== 'stable' && b.kind !== 'church')
+    if (
+      ornate &&
+      built(b) &&
+      b.kind !== 'tower' &&
+      b.kind !== 'castle' &&
+      b.kind !== 'stable' &&
+      b.kind !== 'church' &&
+      b.kind !== 'gable'
+    )
       fittings(m, b.kind, i, side, this.detail.craft === 3)
     let yaw = (angles[i] ?? 0.184) + side * Math.PI
     if (i > 9 && b.path.length > 1) {
@@ -321,6 +329,7 @@ export class World {
       index: i,
     })
     group.baseRadius = b.kind === 'castle' && state.realm && b.rank < 2 ? 3.2 + b.rank * 0.8 : radius(b.kind)
+    if (b.kind === 'gable' && !built(b)) group.scale.set(0.735, 0.851, 0.724)
     if (b.kind === 'castle' && (!state.realm || b.rank === 2)) group.scale.y = 0.902
     return group
   }

@@ -49,6 +49,26 @@ pub struct SiteState {
 }
 
 impl SiteState {
+    /// An urban home is served from the lane in front of it. Workers
+    /// must never cross a shared side wall to reach their destination.
+    pub fn door(&self) -> Point {
+        if self.kind != Kind::Gable {
+            return self.at;
+        }
+        let (s, c) = self.bearing.unwrap_or_default().sin_cos();
+        [self.at[0] + s * 2., self.at[1] + c * 2.]
+    }
+
+    pub fn blocks(&self, p: Point, margin: f32) -> bool {
+        if self.kind != Kind::Gable {
+            return distance(self.at, p) < self.kind.radius() - margin;
+        }
+        let (s, c) = self.bearing.unwrap_or_default().sin_cos();
+        let x = p[0] - self.at[0];
+        let z = p[1] - self.at[1];
+        (x * c - z * s).abs() < 1.63 - margin && (x * s + z * c).abs() < 1.52 - margin
+    }
+
     fn new(kind: Kind, at: Point, path: Vec<Point>, rich: bool) -> Self {
         Self {
             kind,
@@ -254,8 +274,8 @@ impl Town {
             if self.march && b.kind == Kind::Castle && b.built() {
                 self.homes += if b.at == castle(0) { 0 } else { 4 } + u32::from(b.rank) * 2;
             }
-            if b.kind == Kind::House && b.built() {
-                self.homes += 4;
+            if b.built() {
+                self.homes += b.kind.beds();
             }
             if b.kind.needs_worker() {
                 self.residents += 1;
@@ -309,7 +329,7 @@ impl Town {
         path: Vec<Point>,
         ground: &Ground,
         bearing: f32,
-    ) -> Result<(), String> {
+    ) -> Result<usize, String> {
         if !kind.buildable(ground.large()) {
             return Err("Dieses Haus könnt Ihr hier nicht errichten.".into());
         }
@@ -350,7 +370,7 @@ impl Town {
         } else {
             self.buildings[slot] = Some(b);
         }
-        Ok(())
+        Ok(slot)
     }
 
     pub fn demolish(&mut self, site: usize) -> Result<(), String> {
@@ -362,7 +382,7 @@ impl Town {
         if !b.kind.buildable(self.march) {
             return Err("Dieses Gebäude bleibt erhalten.".into());
         }
-        if b.kind == Kind::House && b.built() && self.residents + 4 > self.homes {
+        if b.kind.beds() > 0 && b.built() && self.residents + b.kind.beds() > self.homes {
             return Err("Das Haus wird noch bewohnt.".into());
         }
         if b.kind == Kind::Stable && self.queue.iter().any(|q| q.job == Job::Rider) {
@@ -644,9 +664,11 @@ pub fn can_place(
     side: usize,
     ground: &Ground,
     at: Point,
-    radius: f32,
-    road: bool,
+    plot: Option<Kind>,
+    frontage: Option<f32>,
 ) -> Result<(), String> {
+    let road = plot.is_none();
+    let radius = plot.map_or(0.1, Kind::radius);
     if ground.index(at).is_none() || (!ground.large() && mirror(at, side)[0] + radius > 15.9) {
         return Err("Baut innerhalb Eurer Grenzen.".into());
     }
@@ -682,11 +704,30 @@ pub fn can_place(
         }
     }
     for t in towns {
-        if t.buildings
-            .iter()
-            .flatten()
-            .any(|b| distance(b.at, at) < radius + b.kind.radius())
-        {
+        for b in t.buildings.iter().flatten() {
+            let d = distance(b.at, at);
+            if d > radius + b.kind.radius() + 2.1 {
+                continue;
+            }
+            if b.kind == Kind::Gable && distance(b.door(), at) < radius + 0.28 {
+                return Err("Lasst die Tür zur Gasse frei.".into());
+            }
+            if d >= radius + b.kind.radius() {
+                continue;
+            }
+            if let Some(angle) = frontage
+                && b.kind == Kind::Gable
+            {
+                let delta = b.bearing.unwrap_or_default() - angle;
+                let (s, c) = angle.sin_cos();
+                let dx = at[0] - b.at[0];
+                let dz = at[1] - b.at[1];
+                let across = (dx * c - dz * s).abs();
+                let front = (dx * s + dz * c).abs();
+                if delta.sin().abs() < 0.001 && (across >= 2.499 || front >= 2.499) {
+                    continue;
+                }
+            }
             return Err("Zu nah an einem Gebäude.".into());
         }
         if t.walls
@@ -725,6 +766,21 @@ pub fn supply_route(
     }
     *path.last_mut().unwrap() = at;
     Ok(path)
+}
+
+pub(crate) fn to_door(
+    grid: &Grid,
+    town: &Town,
+    side: usize,
+    g: &Ground,
+    door: Point,
+) -> Option<Vec<Point>> {
+    if !grid.open(door) {
+        return None;
+    }
+    let mut path = from_depot(grid, town, side, g, door)?;
+    *path.last_mut()? = door;
+    Some(path)
 }
 
 pub(crate) fn from_depot(

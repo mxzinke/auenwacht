@@ -427,10 +427,22 @@ impl Game {
                     self.note(side, text, "ready");
                 }
             }
+            Command::Build {
+                kind: Kind::Gable,
+                at,
+                facing,
+            } => {
+                self.street(side, at, facing.unwrap_or(side as u8 * 4), 1)?;
+                reroute = true;
+            }
+            Command::Street { at, facing, count } => {
+                self.street(side, at, facing, count)?;
+                reroute = true;
+            }
             Command::Build { kind, at, facing } => {
                 let at = at.map(|n| (n * 2.).round() / 2.);
                 self.check_post(at, kind.radius())?;
-                can_place(&self.towns, side, g, at, kind.radius(), false)?;
+                can_place(&self.towns, side, g, at, Some(kind), None)?;
                 let path = supply_route(&self.towns, side, g, at)?;
                 let bearing = match facing {
                     Some(n @ 0..=7) => f32::from(n) * std::f32::consts::FRAC_PI_4,
@@ -654,6 +666,71 @@ impl Game {
         Ok(())
     }
 
+    /// Survey the entire frontage before spending a single plank. Solve
+    /// the delivery routes with ALL its foundations in place. Otherwise
+    /// the builders of the first house can walk through the last house.
+    fn street(&mut self, side: usize, at: Point, facing: u8, count: u8) -> Result<(), String> {
+        if facing > 7 || !(1..=8).contains(&count) {
+            return Err("Wählt eine Himmelsrichtung und ein bis acht Giebelhäuser.".into());
+        }
+        let g = ground(self.land);
+        let mut lots = self.towns.clone();
+        let angle = f32::from(facing) * std::f32::consts::FRAC_PI_4;
+        // Diagonal runs snap to two steps in each direction. Avoid
+        // accumulating floating point drift along a long terrace.
+        let (dx, dz) = [
+            (2.5, 0.),
+            (2., -2.),
+            (0., -2.5),
+            (-2., -2.),
+            (-2.5, 0.),
+            (-2., 2.),
+            (0., 2.5),
+            (2., 2.),
+        ][facing as usize];
+        let [x, z] = at.map(|n| (2. * n).round() * 0.5);
+        let mut slots = Vec::with_capacity(count as usize);
+        for i in 0..count {
+            let p = [x + f32::from(i) * dx, z + f32::from(i) * dz];
+            self.check_post(p, Kind::Gable.radius())?;
+            can_place(&lots, side, g, p, Some(Kind::Gable), Some(angle)).map_err(|why| {
+                if count > 1 {
+                    format!("Haus {} · {why}", i + 1)
+                } else {
+                    why
+                }
+            })?;
+            slots.push(lots[side].build(Kind::Gable, p, vec![p], g, angle)?);
+        }
+        let grid = Grid::new(g, &lots, side, Travel::Supply);
+        for (i, &slot) in slots.iter().enumerate() {
+            let door = lots[side].buildings[slot].as_ref().unwrap().door();
+            let path = town::to_door(&grid, &lots[side], side, g, door).ok_or_else(|| {
+                format!(
+                    "Vor Haus {} fehlt eine freie Gasse. Dreht die Zeile.",
+                    i + 1
+                )
+            })?;
+            let t = &mut lots[side];
+            let b = t.buildings[slot].as_mut().unwrap();
+            b.path = path;
+            b.travel = town::travel_time(&b.path, &t.paving);
+            b.left = b.travel;
+            b.duration = b.travel;
+        }
+        self.towns = lots;
+        self.note(
+            side,
+            if count > 1 {
+                format!("{count} Giebelhäuser in Auftrag gegeben.")
+            } else {
+                "Giebelhaus in Auftrag gegeben.".into()
+            },
+            "build",
+        );
+        Ok(())
+    }
+
     fn fortify(&mut self, side: usize, a: Point, b: Point, kind: Fort) -> Result<(), String> {
         let d = distance(a, b);
         let max = if kind == Fort::Gate { 4.5 } else { 24. };
@@ -672,7 +749,7 @@ impl Game {
         for i in 1..checks {
             let at = lerp(a, b, i as f32 / checks as f32);
             self.check_post(at, 0.1)?;
-            can_place(&self.towns, side, g, at, 0.1, true)?;
+            can_place(&self.towns, side, g, at, None, None)?;
             if self
                 .squads
                 .iter()
@@ -711,7 +788,7 @@ impl Game {
         let t = &self.towns[side];
         for (i, b) in t.buildings.iter().enumerate() {
             let Some(b) = b else { continue };
-            if !b.kind.needs_worker() {
+            if !b.kind.needs_worker() && b.kind.beds() == 0 {
                 continue;
             }
             let blocked = b.path.windows(2).any(|e| {
@@ -721,11 +798,10 @@ impl Game {
                     t.walls
                         .iter()
                         .any(|w| w.kind != Fort::Gate && segment_dist(p, w.a, w.b) < 0.55)
-                        || t.buildings.iter().flatten().any(|o| {
-                            o.at != b.at
-                                && o.kind != Kind::Market
-                                && distance(o.at, p) < o.kind.radius() - 0.4
-                        })
+                        || t.buildings
+                            .iter()
+                            .flatten()
+                            .any(|o| o.at != b.at && o.kind != Kind::Market && o.blocks(p, 0.4))
                 })
             });
             let lost_depot = t.march
@@ -741,14 +817,21 @@ impl Game {
                 let grid = grid.get_or_insert_with(|| {
                     Grid::new(ground(self.land), &self.towns, side, Travel::Supply)
                 });
-                updates.push((i, town::from_depot(grid, t, side, ground(self.land), b.at)));
+                let path = if b.kind == Kind::Gable {
+                    town::to_door(grid, t, side, ground(self.land), b.door())
+                } else {
+                    town::from_depot(grid, t, side, ground(self.land), b.at)
+                };
+                updates.push((i, path));
             }
         }
         for (i, path) in updates {
             let t = &mut self.towns[side];
             let b = t.buildings[i].as_mut().unwrap();
             if let Some(mut path) = path {
-                path.push(b.at);
+                if b.kind != Kind::Gable && path.last() != Some(&b.at) {
+                    path.push(b.at);
+                }
                 b.path = path;
                 b.travel = town::travel_time(&b.path, &t.paving);
             } else {
@@ -965,7 +1048,7 @@ pub fn forecast(mut state: Game, side: usize, order: Command) -> Result<String, 
         .get(side)
         .ok_or("Diese Burg untersteht Euch nicht.")?;
     let slot = match order {
-        Command::Build { .. } => Some(
+        Command::Build { .. } | Command::Street { .. } => Some(
             own.buildings
                 .iter()
                 .position(Option::is_none)

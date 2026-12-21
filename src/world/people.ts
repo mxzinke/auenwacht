@@ -8,6 +8,7 @@ import {
   clamp,
   length,
   along,
+  segment,
   dist,
   mix,
   built,
@@ -15,6 +16,8 @@ import {
 } from '../state'
 import { Kit } from './kit'
 import { furrow } from '../realm'
+import { entrance } from './gable'
+import { project } from './streets'
 import { Land } from './land'
 import { Dark, Metal, Wood, Gold, Oak, Straw, Stone, Ink, Cream, banner } from './palette'
 import { Skin } from './materials'
@@ -907,6 +910,7 @@ export class People {
       const paths = t.buildings.flatMap((b, i) =>
         b &&
         b.travel > 0 &&
+        b.kind !== 'gable' &&
         b.path.length > 1 &&
         built(b) &&
         (!this.land.march || (b.kind !== 'castle' && length(b.path) < 32))
@@ -1060,6 +1064,46 @@ export class People {
     gait(h, t, phase, stride, 'walk')
     this.draw(xy(-0.643, 1.693), yaw, t, stride, 4)
   }
+  private neighbours(state: State, t: number) {
+    for (const { a, b, sites, face, side, pitch } of this.land.lanes) {
+      if (segment([this.eye.x, this.eye.z], a, b) ** 2 > Math.min(this.range, 58 ** 2)) continue
+      const homes = state.towns[side].buildings
+      const people = Math.max(1, Math.floor((sites.length + 1) / 2))
+      for (let j = 0; j < people; j++) {
+        const i = sites[j * 2],
+          house = homes[i],
+          next = sites[Math.min(j * 2 + 2, sites.length - 1)]
+        if (!house || !built(house) || !house.travel) continue
+        const x = pitch * j * 2 + entrance(i)
+        const end = Math.min(2 * (j + 1), sites.length - 1) * pitch + entrance(next)
+        const walking = i !== next && built(homes[next]!) && homes[next]!.travel > 0
+        const phase = (t * 0.83 + i * 0.147) % ((Math.abs(x - end) + 1.62) * 2)
+        const back = phase > Math.abs(x - end) + 1.62
+        const steps = clamp((phase % (Math.abs(x - end) + 1.62)) - 0.67, 0, Math.abs(x - end))
+        const moving = walking && steps > 0 && steps < Math.abs(x - end)
+        const u = walking ? (back ? end - steps : x + steps) : x
+        const out = walking ? clamp(Math.min(steps, Math.abs(x - end) - steps) / 0.64) : 0
+        const v = -0.205 + (back ? 0.151 : 0.473) * out * out * (3 - 2 * out)
+        const yaw = face + (moving ? (back ? -1 : 1) * Math.PI * 0.5 : Math.PI - 0.144 * Math.sin(t + i))
+        const cargo = (i + j) % 3 === 1 && walking && !back ? 4 : undefined
+        this.draw(
+          project(a, face, u, v),
+          yaw,
+          t,
+          moving ? 0.87 : 0,
+          32 + i,
+          undefined,
+          cargo,
+          0,
+          undefined,
+          0.98,
+          !moving && cargo === undefined ? Math.max(0, Math.sin(t * 0.51 + i)) * 1.41 : 0,
+          undefined,
+          steps
+        )
+      }
+    }
+  }
   private villageLife(state: State, t: number) {
     const m = this.land.march,
       r = state.realm
@@ -1142,6 +1186,7 @@ export class People {
     for (const part of this.parts) part.mesh.count = 0
     const t = tick * 0.1
     this.refreshPaths(state)
+    if (this.land.lanes.length) this.neighbours(state, t)
     if (state.realm) this.villageLife(state, t)
     if (state.realm?.feast) this.celebrate(state, tick)
     for (const id of this.carriages.keys())
@@ -1164,7 +1209,23 @@ export class People {
         if (b.phase === 'arriving') this.walk(this.steps[side][i], d, t, n, false, 0)
         if (b.phase === 'building') {
           const a = t * 0.95
-          this.draw([b.at[0] + Math.cos(a) * 1.851, b.at[1] + Math.sin(a) * 1.84], -a, t, 1, n)
+          if (b.kind === 'gable') {
+            const yaw = b.bearing ?? 0
+            this.draw(
+              project(b.at, yaw, 0.49 * Math.sin(a), 1.52),
+              yaw + Math.PI,
+              t,
+              0.25,
+              n,
+              undefined,
+              undefined,
+              0,
+              undefined,
+              1,
+              0,
+              'hammer'
+            )
+          } else this.draw([b.at[0] + Math.cos(a) * 1.851, b.at[1] + Math.sin(a) * 1.84], -a, t, 1, n)
         }
         if (b.phase === 'working' && b.on && b.kind !== 'house') {
           const a = Math.sin(t * 0.81 + n),

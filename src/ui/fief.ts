@@ -156,7 +156,7 @@ function firstNeed(a: App) {
   const kind = m.guide[r.chapter]
   if (!kind) return
   const plan = a.catalog.plans.find(p => p.kind === kind)!
-  const index = a.town.buildings.findIndex(b => b?.kind === kind)
+  const index = a.town.buildings.findIndex(b => b?.kind === kind || (kind === 'house' && b?.kind === 'gable'))
   const step = guides[r.chapter]
   const worker = kind !== 'market' && kind !== 'house'
   const reason = !can(plan.price, a.town.stock)

@@ -68,9 +68,15 @@ impl<'g> Grid<'g> {
                 if b.kind == Kind::Market {
                     continue;
                 }
-                let radius = b.kind.radius() - 0.3;
+                let radius = if b.kind == Kind::Gable {
+                    1.86
+                } else {
+                    b.kind.radius() - 0.3
+                };
                 for i in ground.area(b.at, radius) {
-                    costs[i] = STOP;
+                    if b.kind != Kind::Gable || b.blocks(ground.point(i), 0.3) {
+                        costs[i] = STOP;
+                    }
                 }
             }
             for road in &t.paving {
@@ -115,6 +121,9 @@ impl<'g> Grid<'g> {
         }
     }
 
+    pub fn open(&self, p: Point) -> bool {
+        self.g.index(p).is_some_and(|i| self.costs[i] != STOP)
+    }
     pub fn route(&self, start: Point, end: Point) -> Option<Vec<Point>> {
         let s = self.g.index(start)?;
         let d = self.g.index(end)?;

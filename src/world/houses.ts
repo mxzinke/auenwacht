@@ -1,5 +1,6 @@
 import { roofPlane, ridge as ridgeCap } from './shingles'
 import { church } from './church'
+import { gable } from './gable'
 import { stable } from './stable'
 import { Kit, type Vec } from './kit'
 import {
@@ -321,6 +322,7 @@ function works(m: HouseKit, mine: boolean) {
   }
 }
 export function house(kind: Kind, id: number, side: number, ornate = true) {
+  if (kind === 'gable') return gable(id, ornate)
   if (kind === 'church') return church(side, ornate)
   if (kind === 'stable') return stable(side, ornate)
   const m = new HouseKit()

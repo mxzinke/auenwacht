@@ -76,6 +76,7 @@ try {
       'stable',
       'rider',
       'church',
+      'gable',
     ]
     for (const [i, t] of types.entries()) {
       const sc = new T.Scene()

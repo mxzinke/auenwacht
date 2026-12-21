@@ -19,6 +19,7 @@ import { bridgeY } from './castle'
 import { cover, groundDetail } from './sward'
 import type { Fair } from './fair'
 import { furrow } from '../realm'
+import { project, streets, type Lane } from './streets'
 
 export interface Road {
   a: Point
@@ -40,6 +41,7 @@ export class Land {
   private readonly sectors = new Map<number, Road[]>()
   readonly g: Ground
   readonly roads: Road[] = []
+  lanes: Lane[] = []
   readonly terrain: T.Mesh<T.PlaneGeometry, T.MeshLambertMaterial>
   private canvas = document.createElement('canvas')
   private glow = document.createElement('canvas')
@@ -426,6 +428,16 @@ export class Land {
     c.lineCap = c.lineJoin = 'round'
     this.roads.length = 0
     this.roads.push(...this.baseRoads)
+    this.lanes = streets(state)
+    for (const lane of this.lanes) {
+      this.roads.push({
+        a: project(lane.a, lane.face, -0.917, -0.078),
+        b: project(lane.b, lane.face, 0.917, -0.078),
+        width: 1.482,
+        paved: false,
+        path: true,
+      })
+    }
     const add = (path: Point[], paved: boolean, pathOnly = false) => {
       for (let i = 1; i < path.length; i++) {
         const a = path[i - 1],

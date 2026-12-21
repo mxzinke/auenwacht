@@ -8,6 +8,7 @@ import {
   dist,
   mirror,
   radius,
+  beside,
   between,
   built,
   strength,
@@ -552,7 +553,18 @@ export class Overlay {
         const b = a.town.buildings[i]
         if (b) this.label(b.at, 'Weg wird gesperrt', '#ff9055', 3.3)
       }
-      if (!lineTool(a.tool)) {
+      if (a.tool === 'gable') {
+        const end = beside(p, a.facing ?? 0, a.frontage - 1)
+        const phi = ((a.facing ?? 0) * Math.PI) / 4,
+          c = Math.cos(phi),
+          s = Math.sin(phi)
+        const corner = ([x, z]: Point, d: number, h: number): Point => [x + c * d + s * h, z - s * d + c * h]
+        const front = [corner(p, -1.23, 1.34), corner(end, 1.23, 1.34)]
+        this.line([...front, corner(end, 1.23, -1.21), corner(p, -1.23, -1.21), front[0]], color, 2)
+        this.line(front, color, 4)
+        for (let i = 0; i < a.frontage; i++)
+          this.ring(corner(beside(p, a.facing ?? 0, i), 0, 1.98), 0.228, color, color)
+      } else if (!lineTool(a.tool)) {
         this.ring(p, radius(a.tool as Kind), color, reason ? '#ff3e1a47' : '#79e0684f')
       } else {
         this.ring(p, 0.36, color, color)
@@ -565,7 +577,7 @@ export class Overlay {
         p,
         reason || a.toolText(p),
         color,
-        lineTool(a.tool) ? 1.24 : a.tool === 'tower' || a.tool === 'mill' ? 6.5 : 3.84
+        lineTool(a.tool) ? 1.24 : a.tool === 'tower' || a.tool === 'mill' ? 6.5 : a.tool === 'gable' ? 4.95 : 3.84
       )
     }
     if (a.box) {

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { between, dist, type Fort, type Kind, type Point } from '../state'
+import { beside, between, dist, type Fort, type Kind, type Point } from '../state'
 import { fort, watchtower } from './castle'
 import { house, sails } from './houses'
 import type { Land } from './land'
@@ -34,7 +34,8 @@ export class Blueprint {
     from: Point | null,
     estimate: Estimate | undefined,
     invalid: boolean,
-    facing?: number
+    facing?: number,
+    frontage = 1
   ) {
     const wall = kind === 'stone' || kind === 'timber' || kind === 'gate'
     const d = from ? dist(p, from) : 0
@@ -73,7 +74,7 @@ export class Blueprint {
         this.sail.layers.set(1)
       }
     }
-    const count = !wall || kind === 'gate' ? 1 : Math.max(1, Math.round(d / 2))
+    const count = kind === 'gable' ? frontage : !wall || kind === 'gate' ? 1 : Math.max(1, Math.round(d / 2))
     while (this.parts.length < count) {
       const o = new T.Group(),
         mesh = new T.Mesh(this.geo!, this.tint)
@@ -86,7 +87,7 @@ export class Blueprint {
     this.parts.forEach((o, i) => {
       o.visible = i < count
       if (!o.visible) return
-      const at = wall ? between(from!, p, (i + 0.5) / count) : p
+      const at = wall ? between(from!, p, (i + 0.5) / count) : kind === 'gable' ? beside(p, facing ?? 0, i) : p
       o.position.set(at[0], this.land.y(...at) + 0.035, at[1])
       if (wall) {
         o.scale.x = d / (count * (kind === 'gate' ? 3 : 2))

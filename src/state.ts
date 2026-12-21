@@ -10,6 +10,7 @@ export type Kind =
   | 'bakery'
   | 'mine'
   | 'house'
+  | 'gable'
   | 'smithy'
   | 'stable'
   | 'church'
@@ -26,6 +27,7 @@ export type Target =
 export type Command =
   | { type: 'deed'; deed: import('./realm').Deed }
   | { type: 'build'; kind: Kind; at: Point; facing?: number }
+  | { type: 'street'; at: Point; facing: number; count: number }
   | { type: 'demolish' | 'toggle' | 'pave'; site: number }
   | { type: 'name'; site: number; name: string }
   | { type: 'order'; job: Job }
@@ -193,18 +195,34 @@ export interface Catalog {
   goods: string[]
 }
 export const built = (b: Building) => b.phase !== 'arriving' && b.phase !== 'building'
+/** The same half-step alignment as the surveyor in the simulation. */
+export function beside([x, z]: Point, facing: number, index: number): Point {
+  const [dx, dz] = [
+    [2.5, 0],
+    [2, -2],
+    [0, -2.5],
+    [-2, -2],
+    [-2.5, 0],
+    [-2, 2],
+    [0, 2.5],
+    [2, 2],
+  ][facing]
+  return [x + index * dx, z + index * dz]
+}
 export const radius = (k: Kind) =>
   k === 'castle'
     ? 5
-    : k === 'stable' || k === 'church'
-      ? 2.45
-      : k === 'market'
-        ? 2.1
-        : k === 'tower'
-          ? 1.15
-          : k === 'mill' || k === 'farm'
-            ? 2.25
-            : 1.85
+    : k === 'gable'
+      ? 1.65
+      : k === 'stable' || k === 'church'
+        ? 2.45
+        : k === 'market'
+          ? 2.1
+          : k === 'tower'
+            ? 1.15
+            : k === 'mill' || k === 'farm'
+              ? 2.25
+              : 1.85
 export const homes: Point[] = [
   [-7.5, -10.9],
   [39.5, 15.9],

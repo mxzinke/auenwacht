@@ -12,6 +12,7 @@ import type { FloraPaint } from './canopy'
 import { Stand, type Instance, type Aperture } from './stands'
 import { grass, grain, cabbage, flax } from './meadow'
 import { farmStrip } from './crofts'
+import { verge } from './streets'
 import { withinCroft, type Croft } from '../realm'
 import { Skin } from './materials'
 
@@ -214,6 +215,7 @@ export function vegetation(
   const corn = stalks(d => grain(43, d, season === 0)),
     rushes = make(reeds(), false, paint.meadow)
   const extras = new Kit()
+  for (const lane of land.lanes) group.add(verge(land, lane, level >= 2).mesh(mat, false))
   const strips = land.march?.crofts ?? []
   if (land.march && state.realm) {
     const orchards = strips.some(f => f.crop === 'apple' && state.realm!.visits[f.place].known)
