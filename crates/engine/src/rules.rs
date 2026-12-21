@@ -252,6 +252,10 @@ pub enum Target {
 #[derive(Deserialize, Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Command {
+    Name {
+        site: usize,
+        name: String,
+    },
     Build {
         at: [f32; 2],
         kind: Kind,

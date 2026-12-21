@@ -1,8 +1,8 @@
+import { stronghold, landName, houseMember } from './names'
 import type { App } from '../app'
 import { estimate } from '../engine'
 import { built, dist, homes, time, type Point, type Squad } from '../state'
 import {
-  castleName,
   domains,
   rankName,
   seats,
@@ -167,7 +167,7 @@ function assignment(a: App): [string, string, string] {
     m = a.catalog.march!
   if (r.attack) {
     const raid = r.attack
-    const name = raid.place === null ? 'Auenwacht' : m.places[raid.place].name
+    const name = raid.place === null ? a.homeName : m.places[raid.place].name
     const countdown = raid.arrives - a.state.tick
     return [name + ' in Gefahr', countdown > 0 ? 'Hilfe senden · ' + time(countdown) : 'Zur Wache eilen', 'relief']
   }
@@ -200,7 +200,7 @@ export function fiefQuest(a: App) {
     (guide
       ? `<div class="plate mission ${r.attack ? 'urgent' : ''}">
    ${action(r.attack ? 'book:requests' : 'book:guide', 'Buch des Vogts', symbol(r.attack ? 11 : 13), 'scroll', false, '')}
-   <div>${action(r.attack ? 'book:requests' : 'book:guide', head, head, 'mission-name', false, '')}
+   <div>${action(r.attack ? 'book:requests' : 'book:guide', head, escape(head), 'mission-name', false, '')}
      ${action(id, label, '<span>' + label + '</span>' + svg('right'), 'task', false, '')}</div></div>`
       : '') +
     `<div class="realm-nav plate">${action('dialog:map', 'Landkarte', svg('map') + 'Karte', '', false, 'Die Hirschmark · M')}
@@ -213,10 +213,10 @@ function alert(a: App) {
     m = a.catalog.march!
   if (!r.attack) return ''
   const raid = r.attack,
-    name = raid.place === null ? 'Auenwacht' : m.places[raid.place].name
+    name = raid.place === null ? a.homeName : m.places[raid.place].name
   const early = raid.arrives > s.tick
   return card(
-    name + ' braucht Hilfe',
+    escape(name) + ' braucht Hilfe',
     note(
       early
         ? 'Die Räuber sammeln sich noch ' + time(raid.arrives - s.tick) + ' lang. Eilt ihnen zuvor!'
@@ -448,8 +448,9 @@ function houses(a: App) {
       note(p.tale) +
         note(
           h.gift
-            ? p.kin + ' und ' + p.spouse + ' sind vermählt.'
-            : reason || p.kin + ' und ' + p.spouse + ' wünschen die Hochzeit. Wählt gemeinsam die Morgengabe.'
+            ? houseMember(a, p.kin) + ' und ' + p.spouse + ' sind vermählt.'
+            : reason ||
+                houseMember(a, p.kin) + ' und ' + p.spouse + ' wünschen die Hochzeit. Wählt gemeinsam die Morgengabe.'
         ) +
         options +
         band('Alle zwei Minuten', cost(n.gifts[gifts.indexOf(gift)])) +
@@ -498,7 +499,7 @@ function court(a: App) {
         note(
           feast == null
             ? 'Die Wache streitet um den Preis.'
-            : n.houses[feast].kin + ' und ' + n.houses[feast].spouse + ' feiern mit Euch im Burghof.'
+            : houseMember(a, n.houses[feast].kin) + ' und ' + n.houses[feast].spouse + ' feiern mit Euch im Burghof.'
         ) +
           meter(1 - (r.feast.until - s.tick) / n.duration) +
           row(btn('celebrate', 'Zum Fest', true))
@@ -609,7 +610,10 @@ export function placePage(a: App) {
           ? 'Besucht'
           : 'Entdeckt'
   const label = p.kind === 'camp' && v.claimed ? 'Grenzwache' : isRuin && v.claimed ? 'Burg' : placeNames[p.kind]
-  const desc = title(p.name, p.kind === 'camp' ? 11 : isRuin ? 12 : 13) + band(label, condition) + note(p.tale)
+  const desc =
+    title(escape(landName(a.town, p)), p.kind === 'camp' ? 11 : isRuin ? 12 : 13) +
+    band(label, condition) +
+    note(p.tale)
   const reward = note(effects[p.kind]) + (isRuin ? '' : band('Alle zwei Minuten', cost(p.yield)))
   if (isRuin && v.claimed)
     return (
@@ -661,18 +665,12 @@ export function castlePage(a: App) {
       : '<div class="house-tabs">' +
         owned
           .map(({ f, k }) =>
-            action(
-              'site:' + k,
-              castleName(f.at, m),
-              castleName(f.at, m),
-              'tab' + (i === k ? ' active' : ''),
-              false,
-              ''
-            )
+            action('site:' + k, f.name!, escape(f.name), 'tab' + (i === k ? ' active' : ''), false, '')
           )
           .join('') +
         '</div>'
-  const heading = castleName(b.at, m) + ' · ' + rankName[j]
+  const heading = escape(stronghold(a.state, a.side, i)) + ' · ' + rankName[j]
+  const change = row(btn('rename:' + i, 'Name ändern'))
   if (!built(b))
     return (
       switcher +
@@ -680,11 +678,12 @@ export function castlePage(a: App) {
         heading,
         note('Die Baumeister sind unterwegs. Danach richten sie den Wohnturm auf.') +
           band('Noch', time(b.left + (b.phase === 'arriving' ? 250 : 0))) +
-          meter(1 - b.left / b.duration)
+          meter(1 - b.left / b.duration) +
+          change
       )
     )
   const benefit = note('Bauland im Umkreis von ' + m.reach[j] + ' Schritt. Wachen erholen sich vor dem Tor.')
-  if (j === 2) return switcher + card(heading, benefit + note('Die Steinburg ist vollendet.'))
+  if (j === 2) return switcher + card(heading, benefit + note('Die Steinburg ist vollendet.') + change)
   const missing = m.prestige[j] - r.renown
   const req =
     missing > 0
@@ -702,7 +701,7 @@ export function castlePage(a: App) {
       ) +
       paid(a, 'serve:raise:' + i, rankName[j + 1] + ' bauen', m.upgrade[j], !req) +
       (req ? note(req) : '')
-  return switcher + card(heading, benefit + raise)
+  return switcher + card(heading, benefit + raise + change)
 }
 
 export async function suggest(a: App) {

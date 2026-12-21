@@ -1,3 +1,4 @@
+import { nameField, stronghold } from './names'
 import { grades, grade, dials, type Dial } from '../world/quality'
 import { mapView } from './cartography'
 import qr from 'qrcode-generator'
@@ -72,7 +73,7 @@ const offers = {
   linux: ['Für daheim', 'Ausgabe für Linux laden'],
   computer: ['Für daheim', 'Auf Mac und Linux spielen'],
   ipad: ['Auf dem iPad behalten', 'Zum Home-Bildschirm'],
-  tablet: ['Auenwacht behalten', 'Zum Startbildschirm'],
+  tablet: ['Für unterwegs', 'Zum Startbildschirm'],
 }
 
 export function heraldBanner(a: App) {
@@ -253,6 +254,14 @@ function menu(a: App) {
   const s = a.settings
   return (
     title('Der Hofrat') +
+    (!a.intro && (!a.net || a.status === 'playing')
+      ? '<div class="named-seat"><span>' +
+        svg('home') +
+        escape(stronghold(a.state, a.side, a.nearbyCastle)) +
+        '</span>' +
+        button('rename:' + a.nearbyCastle, 'Name ändern') +
+        '</div>'
+      : '') +
     '<div class="row wide">' +
     (a.net
       ? button('dialog:match', 'Zum Zweikampf', true, 'people')
@@ -362,33 +371,49 @@ function fresh(a: App) {
   )
 }
 
-function writ(heading: string, body: string, seal = true) {
+function writ(heading: string, body: string, seal = true, sender = 'Hirschfels') {
   return (
     '<article class="writ"><h3>' +
     heading +
     '</h3>' +
     body +
-    (seal ? '<footer><span>Gegeben zu Auenwacht</span><i class="seal" aria-hidden="true"></i></footer>' : '') +
+    (seal
+      ? '<footer><span>Gegeben zu ' + escape(sender) + '</span><i class="seal" aria-hidden="true"></i></footer>'
+      : '') +
     '</article>'
   )
 }
 
-function help() {
+function help(a: App) {
   return (
     title('Rat des Burgvogts', true) +
     writ(
-      'An die Herrschaft von Auenwacht',
-      '<p>Am Tor steht die Wache, doch der Schmied fehlt uns noch. Weist ihm die Wiese östlich der Burg zu. Gebt ihm Eisen und Eichenholz für die ersten Schilde.</p><p>In der Grenzwacht bleiben uns vier Minuten, bis der Vogt von Rotenfels seine Schar entsendet.</p>'
+      'An die Herrschaft von ' + escape(a.homeName),
+      a.state.realm
+        ? '<p>Am Anfang steht nur Euer Wohnturm. Oben links findet Ihr meinen ersten Auftrag. Wählt <b>Forsthaus planen</b>, prüft meinen Vorschlag am Waldrand und gebt den Bau frei. Ihr könnt auch selbst einen anderen Ort wählen.</p><p>Ruft Erlenheim um Hilfe, so wählt <b>Hilfe senden</b>. Eure Wache findet den Weg. Auch wenn Ihr zu spät kommt, könnt Ihr dem Dorf mit einer Fuhre helfen.</p>'
+        : a.state.mode === 'campaign'
+          ? '<p>Am Tor steht die Wache, doch der Schmied fehlt uns noch. Weist ihm die Wiese östlich der Burg zu. Gebt ihm Eisen und Eichenholz für die ersten Schilde.</p><p>In der Grenzwacht bleiben uns vier Minuten, bis der Vogt von Rotenfels seine Schar entsendet.</p>'
+          : a.state.mode === 'free'
+            ? '<p>Baut in Frieden. Wollt Ihr Euch im Kampf erproben, so ruft im Buch des Vogts mit dem Horn zum Angriff.</p>'
+            : a.state.banners
+              ? '<p>Haltet mit Eurer Wache zwei der drei Banner. Eure Zeit zählt, solange Ihr die Mehrheit haltet. Ihr könnt auch das feindliche Tor brechen.</p>'
+              : '<p>Schützt Euer Tor und erobert die Gegenburg. Ein Rammbock bricht Stein, braucht aber Geleit.</p>',
+      true,
+      a.homeName
     ) +
-    '<div class="guide"><h3>Vom Korn zum Laib</h3><p>Die Bauern bringen Korn, der Müller mahlt Mehl, die Backstube liefert Brot. Wählt ein Haus, um den Weg seiner Träger zu sehen. Pflaster spart Zeit. Bei einer Erzader lohnt sich eine Mine.</p>' +
+    '<div class="guide">' +
+    (a.state.realm
+      ? '<h3>Über die Hirschmark</h3><p>Die Karte zeigt Euch Sterne. Wählt einen davon und entsendet die Wache, um den Ort zu erkunden. An einer Ruine könnt Ihr eine weitere Burg gründen. Gebt jeder Burg unter „Burg“ ihren eigenen Namen.</p><h3>Vom Rat und von den Häusern</h3><p>Im Hofbuch findet Ihr unter „Aufbau“ den nächsten Auftrag. Erfüllt Bitten, rettet Dörfer und schließt Bündnisse. Baut den Wohnturm zur Ringburg aus, damit der Saal ein Hochzeitsfest aufnehmen kann. Unter „Hof“ sprecht Ihr Recht.</p>'
+      : '') +
+    '<h3>Vom Korn zum Laib</h3><p>Die Bauern bringen Korn, der Müller mahlt Mehl, die Backstube liefert Brot. Wählt ein Haus, um den Weg seiner Träger zu sehen. Pflaster spart Zeit. Bei einer Erzader lohnt sich eine Mine.</p>' +
     '<h3>Vom Baugrund</h3><p>Weist dem Bauherrn mit dem Finger eine Stelle zu. Vor dem ersten Spatenstich zeigt er Euch Haus und Weg. Dreht den Bauplan mit dem runden Pfeil oder mit R. Tippt auf „Bauen“ oder noch einmal auf denselben Grund.</p><h3>Von Mauern und Toren</h3><p>Zieht die Mauer von einem Pfosten zum nächsten. Wählt das Torhaus, setzt das Tor und führt die Mauer am selben Pfosten weiter. Wählt ein Mauerstück, um ein Tor einzusetzen oder es auszubessern. Der Schmied liefert das Fallgitter. Eure Träger dürfen auch bei geschlossenem Tor zum Markt.</p>' +
     '<h3>Vom Schmied</h3><p>Wählt einen Trupp, dann Schild oder Kettenhemd. Schilde fangen Pfeile ab, Kettenhemden mildern jeden Treffer und machen den Marsch mühsamer. Liegt schon ein Stück auf dem Amboss, könnt Ihr es einem Trupp zuteilen.</p><h3>Von Speeren und Bögen</h3><p>Ruft Eure Wache. Ein Wink mit der rechten Taste oder ein Fingertipp schickt sie an ihr Ziel. Weist Eurer Schar einen Gegner, ein Tor oder eine Werkstatt als Ziel. Schützen sehen vom Hügel weiter. Im Wald bieten die Bäume Deckung.</p>' +
     '<p>Auf Wache fangen Speerträger Feinde binnen sechseinhalb Schritt ab. Mit „Halten“ bleiben sie an Ort und Stelle. Beim Wechsel der Schlachtordnung ruhen die Waffen kurz. Ein Überfall bringt bis zu sechs Waren und legt die Arbeit für 45 Sekunden lahm.</p>' +
     '<h3>Auf den Zinnen</h3><p>Wählt einen fertigen Wachturm oder den ausgebauten Wehrgang und ruft die Bogenschützen hinauf. Ein Trupp findet Deckung und schießt drei Schritt weiter. Fällt der Turm, sind die Männer verwundet. Ein neuer Marschbefehl ruft sie ins Feld zurück.</p>' +
-    '<h3>Die Bannerwacht</h3><p>Haltet zwei der drei Banner für insgesamt zwei Minuten. Speere und Bögen brauchen acht ungestörte Sekunden, um ein Banner zu hissen. Umkämpfte Banner zählen für niemanden. Auch das Tor von Rotenfels bringt den Sieg.</p>' +
+    '<h3>Die Bannerwacht</h3><p>Haltet zwei der drei Banner für insgesamt zwei Minuten. Speere und Bögen brauchen acht ungestörte Sekunden, um ein Banner zu hissen. Umkämpfte Banner zählen für niemanden. Auch das Tor der Gegenburg bringt den Sieg.</p>' +
     '<h3>Handgriffe</h3><dl><dt>Über das Land</dt><dd>Ziehen oder W A S D</dd><dt>Blick wenden</dt><dd>Pfeile an der Windrose, Q und E, rechte Maustaste ziehen oder zwei Finger drehen</dd><dt>Blick neigen</dt><dd>Windrose auf und ab ziehen oder Bild auf und Bild ab</dd><dt>Nach Norden</dt><dd>Windrose antippen oder N</dd><dt>Näher heran</dt><dd>Rad oder zwei Finger</dd><dt>Mehrere Trupps</dt><dd>Wache und Schar bilden oder Umschalt und wählen</dd><dt>Schar einteilen</dt><dd>Umschalt und 7, 8 oder 9</dd><dt>Schar rufen</dt><dd>7, 8 oder 9</dd><dt>Weiteres Ziel</dt><dd>Marschweg verlängern oder Umschalt und rechte Taste</dd><dt>Bauplan drehen</dt><dd>R</dd><dt>Weiterbauen</dt><dd>Umschalt halten</dd><dt>Ämter</dt><dd>1 bis 6</dd><dt>Alle zur Wacht</dt><dd>G</dd><dt>Zeit anhalten</dt><dd>Leertaste · nur allein</dd><dt>Zum Burghof</dt><dd>Pos1</dd><dt>Zurück</dt><dd>Esc oder rechte Taste</dd><dt>Freie Sicht</dt><dd>H</dd></dl></div>' +
     '<div class="row">' +
-    button('dismiss', 'Ins Tal', true, 'check') +
+    button('dismiss', a.intro ? 'Zurück' : a.state.realm ? 'Ins Land' : 'Ins Tal', true, 'check') +
     '</div>'
   )
 }
@@ -450,7 +475,7 @@ function letters(a: App) {
       homeLink()
     )
   const { land, truce, banners } = l.rules
-  const heading = title(l.side ? 'Antwort von Rotenfels' : 'Einladung aus Auenwacht')
+  const heading = title(l.side ? 'Antwort von Rotenfels' : 'Einladung aus Hirschfels')
   const letter = writ(
     banners ? 'Die Bannerwacht' : 'Das Burgduell',
     '<p>Wir treffen uns ' +
@@ -463,8 +488,10 @@ function letters(a: App) {
       (banners
         ? 'Haltet zwei Banner für insgesamt zwei Minuten oder brecht das feindliche Tor.'
         : 'Wer das gegnerische Tor bricht, gewinnt.') +
-      '</p>'
-  ).replace('Gegeben zu Auenwacht', l.side ? 'Gegeben zu Rotenfels' : 'Gegeben zu Auenwacht')
+      '</p>',
+    true,
+    l.side ? 'Rotenfels' : 'Hirschfels'
+  )
   if (l.sent) return heading + letter + '<p class="fine">Die Wache wartet auf Rotenfels …</p>'
   return (
     heading +
@@ -480,7 +507,7 @@ function letters(a: App) {
     '</div>' +
     '<p class="hint">Gebt die Abschrift in einer Nachricht weiter oder überbringt den ganzen Brief.</p>' +
     (l.side
-      ? '<p class="fine">Der Herold wartet auf Auenwacht …</p>'
+      ? '<p class="fine">Der Herold wartet auf Hirschfels …</p>'
       : '<h3>Antwort des Gastes</h3>' + receiveLetter(a, true))
   )
 }
@@ -570,7 +597,8 @@ function match(a: App) {
   let html = title(waiting ? 'Einladungsbrief' : a.state.banners ? 'Die Bannerwacht' : 'Das Burgduell')
   html +=
     '<p class="fine">' +
-    (a.side ? 'Rot · Rotenfels' : 'Blau · Auenwacht') +
+    (a.side ? 'Rot · ' : 'Blau · ') +
+    escape(a.homeName) +
     ' · ' +
     landNames[a.state.land] +
     ' · ' +
@@ -594,14 +622,16 @@ function match(a: App) {
   }
   if (host && (waiting || a.status === 'paused'))
     html += writ(
-      'An den Gast von Rotenfels',
+      'An den Gast von ' + escape(stronghold(a.state, 1)),
       host.urls.length
         ? '<p>Folgt der Anschrift und nennt dem Torwächter die Losung.</p>' +
             host.urls.map(address).join('') +
             '<p class="password">Die Losung lautet <b>' +
             escape(host.code) +
             '</b></p>'
-        : '<p>Der Bote findet keinen Weg. Prüft, ob Ihr beide daheim denselben Zugang nutzt. Öffnet die Burg dann aufs Neue.</p>'
+        : '<p>Der Bote findet keinen Weg. Prüft, ob Ihr beide daheim denselben Zugang nutzt. Öffnet die Burg dann aufs Neue.</p>',
+      true,
+      a.homeName
     )
   else if (waiting)
     html += writ(
@@ -623,7 +653,7 @@ function match(a: App) {
         ) +
         '</div>'
   } else if (a.status === 'disconnected')
-    html += '<p>Der Bote hat Auenwacht noch nicht erreicht. Er versucht es erneut.</p>'
+    html += '<p>Der Bote hat die Gegenburg noch nicht erreicht. Er versucht es erneut.</p>'
   else if (!waiting)
     html +=
       '<p>' +
@@ -693,7 +723,20 @@ export function dialog(a: App) {
     case 'new':
       return fresh(a)
     case 'help':
-      return help()
+      return help(a)
+    case 'name':
+      return (
+        title('Der Name Eurer Burg') +
+        '<form id="name-form"><p>' +
+        (a.nameSite
+          ? 'Der Kartenschreiber wartet auf den Namen Eurer neuen Burg.'
+          : 'So heißt Eure Stammburg auf dem Wappen und in der Chronik.') +
+        '</p>' +
+        nameField(stronghold(a.state, a.side, a.nameSite)) +
+        '<p class="fine">Bis zu 22 Buchstaben. Der runde Pfeil bringt Euch einen Vorschlag.</p><div class="row wide">' +
+        button('dismiss', 'Zurück') +
+        '<button type="submit" class="choice primary">Namen besiegeln</button></div></form>'
+      )
     case 'restore':
       return (
         title('Die Chronik', true) +

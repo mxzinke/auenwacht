@@ -151,7 +151,7 @@ impl Realm {
             plunder: 0,
             limit: PILLAGE,
         });
-        let target = place.map_or("Eure Stammburg", |i| PLACES[i].name);
+        let target = place.map_or(game.towns[0].home_name(), |i| PLACES[i].name);
         self.record(
             game,
             format!("{target} ruft um Hilfe! Räuber sammeln sich. Schickt die Wache."),
@@ -168,7 +168,10 @@ impl Realm {
             } else {
                 (160 + ((game.wave * 37) % 85)) * HZ
             };
-        let name = a.place.map_or("Auenwacht", |i| PLACES[i].name);
+        let name = a
+            .place
+            .map_or(game.towns[0].home_name(), |i| PLACES[i].name)
+            .to_owned();
         if won {
             self.renown += 3;
             self.rescued += 1;
@@ -255,7 +258,8 @@ impl Realm {
                     0,
                     format!(
                         "{} · Die Räuber sind im Anmarsch!",
-                        a.place.map_or("Auenwacht", |i| PLACES[i].name)
+                        a.place
+                            .map_or(game.towns[0].home_name(), |i| PLACES[i].name)
                     ),
                     "warning",
                 );

@@ -1,4 +1,5 @@
 import type { App } from '../app'
+import { nameField } from './names'
 import { action, svg, iconBtn, escape } from './icons'
 import { season } from '../realm'
 import { time } from '../state'
@@ -40,10 +41,11 @@ export function arrival(a: App) {
     <h1>Auenwacht</h1>
     <div class="motto">Im Zeichen des Hirsches</div>
     <div class="arrival-letter">
-      <h2>${resume ? 'Willkommen zurück' : 'Euer erstes Lehen'}</h2>
+      <h2>${resume ? 'Burg ' + escape(a.homeName) : 'Euer erstes Lehen'}</h2>
       <p>${escape(story)}</p>
       <div class="dateline"><span>${escape(resume ? where : 'Frühling 1204 · Die Hirschmark')}</span>${resume ? '<time>' + time(s.tick) + '</time>' : ''}</div>
     </div>
+    ${resume ? '' : nameField(a.homeName, true)}
     ${action('enter', resume ? 'Weiterspielen' : 'Das Lehen antreten', svg(resume ? 'play' : 'home') + '<span>' + (resume ? 'Weiterspielen' : 'Das Lehen antreten') + '</span>' + svg('right'), 'oath', false, '')}
     <div class="other-games">${action('dialog:new', 'Weitere Partien', svg('book') + 'Weitere Partien', '', false, '')}${action('dialog:lan', 'Zu zweit spielen', svg('people') + 'Zu zweit spielen', '', false, '')}</div>
     <div class="arrival-foot">

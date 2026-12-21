@@ -1,3 +1,4 @@
+import { stronghold } from './names'
 import type { App } from '../app'
 import {
   built,
@@ -5,7 +6,6 @@ import {
   length,
   bannerNames,
   companies,
-  houses,
   type Kind,
   type Building,
   type Job,
@@ -80,7 +80,7 @@ export const names: Record<Panel, string> = {
 export const jobName = (a: App, j: Job) => a.catalog.orders.find(o => o.job === j)!.name
 export const buildingName = (a: App, k: Kind) =>
   k === 'castle'
-    ? 'Burg ' + houses[a.side]
+    ? 'Burg ' + escape(a.homeName)
     : k === 'market'
       ? 'Marktplatz'
       : a.catalog.plans.find(p => p.kind === k)!.name
@@ -252,9 +252,11 @@ function site(a: App) {
     enemy = sel.side !== a.side
   const name = enemy
     ? k === 'castle'
-      ? 'Burg ' + houses[sel.side]
+      ? 'Burg ' + escape(stronghold(a.state, sel.side, sel.index))
       : 'Fremdes Haus · ' + buildingName(a, k)
-    : buildingName(a, k)
+    : k === 'castle'
+      ? 'Burg ' + escape(stronghold(a.state, a.side, sel.index))
+      : buildingName(a, k)
   let html = title(name, art(k))
   const plan = a.catalog.plans.find(p => p.kind === k)
   if (enemy) {
@@ -514,7 +516,9 @@ function fortifications(a: App) {
     max = gateMax(a)
   return (
     title('Burg & Wehrbau', symbol(12)) +
-    (a.state.realm ? castlePage(a) : '') +
+    (a.state.realm
+      ? castlePage(a)
+      : '<div class="spread"><b>' + escape(a.homeName) + '</b>' + button('rename:0', 'Name ändern') + '</div>') +
     `<div class="spread"><b>Burgtor</b><span>${t.castle} / ${max}</span></div>${meter(t.castle / max, 'life')}` +
     (t.under_fire ? tip('Unter Beschuss · ' + time(t.under_fire) + ' bis die Zimmerleute ans Werk gehen.') : '') +
     `<div class="build-grid">${(['timber', 'stone', 'gate'] as Fort[]).map(k => action('tool:' + k, forts[k], `${art(k)}<span><b>${forts[k]}</b><small>${fortText[k]}</small></span>`, 'item', false, 'Zieht die Mauer über das Land.')).join('')}</div>` +
@@ -712,7 +716,7 @@ function goals(a: App) {
         b.held
           .map(
             (held, i) =>
-              `<div class="spread side-${i}"><b>${houses[i]}${i === a.side ? ' · Ihr' : ''}</b><span>${time(held)} / ${time(a.catalog.holdTicks)}</span></div>${meter(held / a.catalog.holdTicks, 'side-' + i)}`
+              `<div class="spread side-${i}"><b>${escape(stronghold(s, i))}${i === a.side ? ' · Ihr' : ''}</b><span>${time(held)} / ${time(a.catalog.holdTicks)}</span></div>${meter(held / a.catalog.holdTicks, 'side-' + i)}`
           )
           .join('') +
         b.posts
@@ -723,7 +727,7 @@ function goals(a: App) {
                 ? 'Wird gehisst · ' + time(a.catalog.claimTicks - p.progress)
                 : p.owner === null
                   ? 'Unbesetzt'
-                  : houses[p.owner]
+                  : escape(stronghold(s, p.owner))
             return (
               `<div class="post-row">` +
               action(

@@ -1,3 +1,4 @@
+import { landName } from './names'
 import type { App } from '../app'
 import { type Point, clamp, dist, homes, mix, time } from '../state'
 import { explored, season, seats } from '../realm'
@@ -55,6 +56,7 @@ export function mapView(a: App) {
     .map((p, i) => {
       const v = r.visits[i]
       const remote = 'Unbekannter Ort ' + (i + 1)
+      const caption = landName(a.town, p)
       const type = v.claimed && p.kind === 'ruin' ? 'home' : p.kind
       const tag =
         goal === i
@@ -70,11 +72,11 @@ export function mapView(a: App) {
         ? dot(
             p.at,
             'visit:' + i,
-            p.name,
+            caption,
             type,
             tag,
-            p.name + ' · ' + (type === 'home' ? 'Burg' : placeNames[p.kind]),
-            p.name
+            caption + ' · ' + (type === 'home' ? 'Burg' : placeNames[p.kind]),
+            caption
           )
         : dot(p.at, 'visit:' + i, remote, null, 'rumour', 'Bericht eines Reisenden · Erkunden')
     })
@@ -108,11 +110,11 @@ export function mapView(a: App) {
     dot(
       homes[0],
       'home',
-      'Auenwacht',
+      a.homeName,
       'home',
       goal === null && s.raid ? 'trouble' : 'held',
       'Zur Stammburg',
-      'Auenwacht'
+      a.homeName
     ) +
     soldiers +
     '<div class="rose"><i></i>N</div></div><div class="map-hint">' +

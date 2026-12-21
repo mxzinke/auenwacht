@@ -305,3 +305,50 @@ fn old_castles_still_take_the_watch() {
     let g = Game::restore(&save.to_string()).unwrap();
     assert_eq!(g.towns[0].buildings[0].as_ref().unwrap().rank, 2);
 }
+
+#[test]
+fn the_scribes_preserve_castle_names_and_check_the_seal() {
+    let mut g = found();
+    let name = |site, s: &str| Command::Name {
+        site,
+        name: s.into(),
+    };
+    assert_eq!(g.towns[0].home_name(), "Hirschfels");
+    g.command(0, name(0, "Bärenfels am See")).unwrap();
+    let before = g.snapshot();
+    for invalid in [
+        "",
+        " Erlen",
+        "Erlenheim",
+        "HOHENRAIN",
+        "Hoch--Burg",
+        "<i>Tor</i>",
+        "Blau\nRot",
+        "Eins zwei drei vier fünf",
+        "Von ",
+    ] {
+        assert!(g.command(0, name(0, invalid)).is_err(), "{invalid}");
+    }
+    assert!(g.command(1, name(0, "Wald")).is_err());
+    assert!(g.command(0, name(300, "Wald")).is_err());
+    assert_eq!(g.snapshot(), before);
+    let restored = Game::restore(&before).unwrap();
+    assert_eq!(restored.towns[0].home_name(), "Bärenfels am See");
+    let mut old = serde_json::to_value(&g).unwrap();
+    old["towns"][0]["buildings"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("name");
+    assert_eq!(
+        Game::restore(&old.to_string()).unwrap().towns[0].home_name(),
+        "Hirschfels"
+    );
+    old["towns"][0]["buildings"][0]["name"] = "Bad\u{202e}die".into();
+    assert!(Game::restore(&old.to_string()).is_err());
+    let mut duel = configured("duel", "aue", None).unwrap();
+    duel.command(1, name(0, "Neu-Rabenstein")).unwrap();
+    assert!(duel.command(0, name(0, "neu-rabenstein")).is_err());
+    assert!(duel.command(1, name(1, "Wald")).is_err());
+    assert_eq!(duel.towns[0].home_name(), "Hirschfels");
+    assert_eq!(duel.towns[1].home_name(), "Neu-Rabenstein");
+}

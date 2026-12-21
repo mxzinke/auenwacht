@@ -252,7 +252,7 @@ impl Realm {
             })
     }
 
-    fn record(
+    pub(crate) fn record(
         &mut self,
         game: &mut Game,
         text: impl Into<String>,
@@ -377,7 +377,7 @@ impl Realm {
             let mut path = town::from_depot(&grid, &game.towns[0], 0, g, p.door())
                 .ok_or("Der Weg zur Ruine ist versperrt.")?;
             path.push(p.at);
-            seat = Some(SiteState::seat(p.at, path, true));
+            seat = Some(SiteState::seat(p.at, path, true, p.name));
             if game.towns[0].buildings.len() >= 180
                 && !game.towns[0].buildings.iter().any(Option::is_none)
             {
@@ -451,12 +451,11 @@ impl Realm {
             b.masons -= 1;
             if b.masons == 0 && b.rank < 2 {
                 b.rank += 1;
-                works.push((b.at, b.rank));
+                works.push((b.at, b.rank, b.name.clone()));
             }
         }
-        for (at, rank) in works {
+        for (at, rank, name) in works {
             let place = PLACES.iter().position(|p| p.at == at);
-            let name = place.map_or("Auenwacht", |i| PLACES[i].name);
             self.renown += 3;
             self.record(
                 game,

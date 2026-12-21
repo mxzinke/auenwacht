@@ -282,3 +282,227 @@
     gap: 6px;
   }
 }
+
+.name-field {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 4px 3px 16px;
+  min-width: 0;
+  margin: 0 0 12px;
+  border: 1px solid #cbad6d88;
+  border-radius: 6px;
+  color: #f8d99a;
+  background: #061521c2;
+  box-shadow: inset 0 2px 6px #0007;
+}
+.name-field:focus-within {
+  border-color: var(--gold);
+}
+.name-field label {
+  font: italic 500 clamp(16px, 1.3vw, 21px)/1.22 var(--serif);
+  color: #e8c384;
+}
+.name-field input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  text-align: center;
+  user-select: text;
+  -webkit-user-select: text;
+  background: none;
+  border: none;
+  color: #fff0ca;
+  font: 700 clamp(18px, 1.56vw, 24px)/1.35 var(--serif);
+  padding: 4px;
+  border-bottom: 1px solid #eabb7940;
+  cursor: text;
+}
+.name-field input:focus-visible {
+  outline: none;
+  border-color: #ffd996;
+}
+.inspire {
+  width: 42px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+}
+.inspire:hover {
+  color: white;
+}
+.inspire svg {
+  width: 20px;
+  height: 20px;
+}
+.prologue:has(.name-field) .arrival-letter {
+  margin-block: clamp(22px, 3.8vh, 52px) clamp(17px, 2.7vh, 36px);
+}
+.named-seat,
+.named-seat span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.named-seat {
+  justify-content: space-between;
+  margin: 8px auto 16px;
+  border-bottom: 1px solid #f3c16d42;
+  padding-bottom: 12px;
+}
+.named-seat span {
+  color: var(--warm);
+  font: 700 22px/1.1 var(--serif);
+  overflow-wrap: anywhere;
+}
+.named-seat .choice {
+  flex: none;
+}
+#title {
+  min-width: 0;
+}
+#title > span {
+  min-width: 0;
+}
+#title #stronghold {
+  font-family: var(--serif);
+  font-weight: 700;
+  letter-spacing: 0.012em;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#title small {
+  overflow: hidden;
+}
+#inventory,
+#tempo {
+  flex-shrink: 0;
+}
+@media (min-width: 711px) and (max-width: 1000px) {
+  #title {
+    display: flex;
+    flex: 1 1 155px;
+    max-width: 192px;
+    min-width: 38px;
+    min-height: 46px;
+    height: 46px;
+    border-radius: 6px 9px 9px 6px;
+    background: var(--plate);
+    border: 1px solid var(--rim);
+    box-shadow: var(--panel-lining), var(--shadow);
+    padding: 4px 8px 4px 38px;
+    margin-left: 12px;
+  }
+  #title img {
+    width: 52px;
+    height: 52px;
+    left: -15px;
+    top: -3px;
+  }
+  #title > span {
+    display: block;
+  }
+  #title b {
+    font-size: 17px;
+  }
+  #title small {
+    font-size: 12px;
+    gap: 3px;
+  }
+  #title small em {
+    display: none;
+  }
+  #title small {
+    display: block;
+    text-overflow: ellipsis;
+  }
+  #title small i {
+    display: none;
+  }
+  #title small .land-name {
+    display: none;
+  }
+}
+@media (max-height: 700px) {
+  .prologue:has(.name-field) .arrival-letter {
+    margin-block: 15px 14px;
+  }
+  .prologue:has(.name-field) .blazon img {
+    width: 60px;
+  }
+  .prologue:has(.name-field) h1 {
+    font-size: 48px;
+  }
+}
+@media (max-aspect-ratio: 92/100) {
+  #arrival:not(:empty) {
+    padding: 30vh 0 max(26px, 3.8vh);
+  }
+  .prologue:has(.name-field) .arrival-letter {
+    margin-block: 2.1vh 1.8vh;
+  }
+  .prologue:has(.name-field) .oath {
+    min-height: clamp(54px, 6.2vh, 72px);
+  }
+}
+@media (min-width: 1001px) and (max-width: 1730px) {
+  #inventory {
+    position: relative;
+    left: auto;
+    transform: none;
+  }
+  #head {
+    gap: 14px;
+  }
+}
+@media (min-width: 711px) and (max-width: 1000px) {
+  #title {
+    flex: 1 1 270px;
+    max-width: 272px;
+  }
+  #title .land-name {
+    display: none;
+  }
+  #inventory {
+    height: 55px;
+    gap: 0;
+    padding: 3px 6px;
+  }
+  .stock {
+    padding: 1px clamp(4px, 0.56vw, 6px);
+    flex-direction: column;
+    gap: 0;
+    min-width: 32px;
+  }
+  .stock .relic {
+    width: 28px;
+    height: 28px;
+  }
+  .stock b {
+    font-size: 15px;
+    line-height: 1.04;
+  }
+  .stock small {
+    font-size: 12px;
+  }
+  #tempo .lan span {
+    display: none;
+  }
+  #quest,
+  #status,
+  #hud:not(.arrival) #herald {
+    top: calc(var(--top) + 67px);
+  }
+}
+@media (min-width: 711px) and (max-width: 915px) {
+  #title #stronghold {
+    font-size: 16px;
+  }
+  #title {
+    height: 50px;
+  }
+  #title img {
+    top: -1px;
+  }
+}

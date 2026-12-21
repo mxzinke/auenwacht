@@ -21,6 +21,10 @@ pub enum Phase {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct SiteState {
     pub kind: Kind,
+    /// Only castles bear a name. The name belongs to the site, so a change
+    /// of rank, a new garrison or a different camera cannot change it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
     /// 0 small seat, 1 fortified hall, 2 complete castle.
     #[serde(default)]
     pub rank: u8,
@@ -48,6 +52,7 @@ impl SiteState {
     fn new(kind: Kind, at: Point, path: Vec<Point>, rich: bool) -> Self {
         Self {
             kind,
+            name: String::new(),
             rank: if kind == Kind::Castle { 2 } else { 0 },
             masons: 0,
             at,
@@ -65,8 +70,9 @@ impl SiteState {
         }
     }
 
-    pub(crate) fn seat(at: Point, path: Vec<Point>, build: bool) -> Self {
+    pub(crate) fn seat(at: Point, path: Vec<Point>, build: bool, name: &str) -> Self {
         let mut b = Self::new(Kind::Castle, at, path, false);
+        b.name = name.to_owned();
         b.rank = 0;
         b.bearing = Some(0.);
         if build {
@@ -130,7 +136,33 @@ pub struct Town {
     pub residents: u32,
 }
 
+pub(crate) const STRONGHOLDS: [&str; 2] = ["Hirschfels", "Rotenfels"];
+
+pub(crate) fn valid_name(name: &str) -> bool {
+    if !(1..=22).contains(&name.chars().count()) {
+        return false;
+    }
+    let mut word = false;
+    for c in name.chars() {
+        if c.is_alphabetic() {
+            word = true;
+        } else if word && matches!(c, ' ' | '-') {
+            word = false;
+        } else {
+            return false;
+        }
+    }
+    word
+}
+
 impl Town {
+    pub fn home_name(&self) -> &str {
+        self.buildings
+            .first()
+            .and_then(Option::as_ref)
+            .map_or("", |b| b.name.as_str())
+    }
+
     pub(crate) fn founding() -> Self {
         let mut t = Self::new(0);
         t.march = true;
@@ -139,6 +171,7 @@ impl Town {
             castle(0),
             vec![gate(0), castle(0)],
             false,
+            STRONGHOLDS[0],
         ))];
         t.census(1);
         t
@@ -175,6 +208,9 @@ impl Town {
                     path.push(at);
                 }
                 let mut b = SiteState::new(kind, at, path, site.bonus == Some(kind));
+                if kind == Kind::Castle {
+                    b.name = STRONGHOLDS[side].to_owned();
+                }
                 if kind.plan().output.is_some() {
                     let travel = b.travel;
                     b.set(

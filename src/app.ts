@@ -26,6 +26,7 @@ import {
 import { suggest, lookupCompany, law, readyCompany, type Leaf } from './ui/fief'
 import type { Gift } from './realm'
 import { Hud } from './ui/hud'
+import { propose, stronghold } from './ui/names'
 import {
   AUTO,
   SAVE,
@@ -73,6 +74,7 @@ export class App {
   hidden = false
   night = 0
   panel: Panel | null = null
+  nameSite = 0
   placeIndex = 0
   family = 0
   leaf: Leaf = 'guide'
@@ -110,6 +112,24 @@ export class App {
   private reconnectSince = 0
   get town() {
     return this.state.towns[this.side]
+  }
+  get homeName() {
+    return stronghold(this.state, this.side)
+  }
+  get nearbyCastle() {
+    if (!this.state.realm || !this.world || this.intro) return 0
+    const v = this.world.view
+    let best = 0,
+      nearest = 24
+    this.town.buildings.forEach((b, i) => {
+      if (b?.kind !== 'castle') return
+      const d = dist([v.x, v.z], b.at)
+      if (d < nearest) {
+        nearest = d
+        best = i
+      }
+    })
+    return best
   }
   get units() {
     return this.state.squads.filter(u => u.side === this.side)
@@ -749,7 +769,26 @@ export class App {
     }
     this.hud.draw()
   }
-  private enter() {
+  private async inscribe(site: number, id: string) {
+    const field = document.getElementById(id) as HTMLInputElement | null
+    if (!field) return false
+    const name = field.value.trim().normalize('NFC').replace(/ +/g, ' ')
+    if (name === stronghold(this.state, this.side, site)) return true
+    if (!/^\p{L}+(?:[ -]\p{L}+)*$/u.test(name) || [...name].length > 22) {
+      this.hud.notify(
+        'Wählt bis zu 22 Buchstaben. Zwischen den Worten darf ein Abstand oder ein Bindestrich stehen.',
+        true
+      )
+      field.focus()
+      return false
+    }
+    const ok = await this.command({ type: 'name', site, name })
+    if (!ok) field.focus()
+    else this.autosave()
+    return ok
+  }
+  private async enter() {
+    if (!this.hasChronicle && this.intro && this.state.realm && !(await this.inscribe(0, 'inheritance'))) return
     this.intro = false
     this.modal = null
     this.world.arrive(false)
@@ -763,8 +802,18 @@ export class App {
     this.sound.cue('click')
     if (key !== 'hide') this.hidden = false
     switch (key) {
+      case 'inspire':
+        propose(this, v)
+        break
+      case 'rename':
+        this.nameSite = n
+        this.show('name')
+        break
+      case 'inscribe':
+        if (this.modal === 'name' && (await this.inscribe(this.nameSite, 'castle-name'))) this.dismiss()
+        break
       case 'enter':
-        this.enter()
+        await this.enter()
         break
       case 'suggest':
         await suggest(this)
@@ -1053,7 +1102,7 @@ export class App {
       }
       case 'start':
         if (v === 'realm' && this.intro && !this.hasChronicle && this.state.mode === 'realm') {
-          this.enter()
+          await this.enter()
           break
         }
         await this.transition(() => this.solo(v as Mode))

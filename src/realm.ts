@@ -134,6 +134,3 @@ export const seasonIndex = (s: State, m: March) => Math.floor(s.tick / (m.year /
 export const season = (s: State, m: March) =>
   seasons[seasonIndex(s, m) % 4] + ' ' + (1204 + Math.floor(s.tick / m.year))
 export const rankName = ['Wohnturm', 'Ringburg', 'Steinburg']
-export function castleName(p: Point, m: March) {
-  return m.places.find(o => o.kind === 'ruin' && dist(o.at, p) < 0.1)?.name ?? 'Auenwacht'
-}

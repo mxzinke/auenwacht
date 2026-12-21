@@ -11,31 +11,31 @@ const COURTS: [(&str, &str, &str, &str); 5] = [
     (
         "Erlenheim",
         "Jutta von Erlenheim",
-        "Konrad von Auenwacht",
+        "Konrad",
         "Jutta führt den Kornspeicher der Erlenhöfe. Konrad hat nach der Fehde den alten Backofen für sie wieder aufgebaut.",
     ),
     (
         "Rabenau",
         "Hartwig von Rabenau",
-        "Ida von Auenwacht",
+        "Ida",
         "Hartwig und Ida ritten einst gemeinsam den Pass ab. Nun wollen sie auf dem Falkenstein das alte Gestüt erneuern.",
     ),
     (
         "Grünau",
         "Berthold von Grünau",
-        "Alheyd von Auenwacht",
+        "Alheyd",
         "Alheyd schrieb die Kräuterbücher von Sankt Veit ab. Berthold brachte ihr aus dem Süden die seltensten Samen.",
     ),
     (
         "Nordhalde",
         "Mechthild von Nordhalde",
-        "Dietrich von Auenwacht",
+        "Dietrich",
         "Mechthild kennt die Stollen im Schiefergrat. Dietrich hat auf der Passhöhe so manchen Winter an ihrer Seite verbracht.",
     ),
     (
         "Auenfels",
         "Friedrich von Auenfels",
-        "Elsbeth von Auenwacht",
+        "Elsbeth",
         "Friedrich und Elsbeth teilen sich seit Jahren einen Salzkahn. Sie wünschen sich ein Haus am Kai von Grafenhafen.",
     ),
 ];
@@ -390,6 +390,7 @@ impl Realm {
                     prize: EMPTY,
                 });
                 self.next_feast = game.tick + COOLDOWN;
+                let kin = format!("{kin} von {}", t.home_name());
                 self.record(game,format!("{kin} und {spouse} haben einander das Jawort gegeben. Die Hochzeitsglocken läuten!"),Some(HEARTH[i]),"ready");
             }
             _ => unreachable!(),

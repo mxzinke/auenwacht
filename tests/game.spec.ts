@@ -9,6 +9,18 @@ async function readSave(page: Page): Promise<State> {
 }
 async function ready(page: Page) {
   await expect(page.locator('#splash')).toBeHidden({ timeout: 45000 })
+  if (await page.locator('#arrival').isVisible()) {
+    // The scenario tests below use the original river valley. New players
+    // start in the much larger march, covered separately in realm.spec.ts.
+    if (await page.locator('#arrival [data-do="enter"]').getByText('Weiterspielen').isVisible()) {
+      await button(page, 'enter').click()
+    } else {
+      await button(page, 'dialog:new').click()
+      await button(page, 'start:campaign').click()
+    }
+    await expect(page.locator('#arrival')).toBeHidden({ timeout: 45000 })
+    await expect(page.locator('#splash')).toBeHidden({ timeout: 45000 })
+  }
   await expect(page.locator('#dock .category')).toHaveCount(6)
 }
 test('WebAssembly, Bauen, Ausrüstung, Formation, Mauer und Spielstand', async ({ page }) => {

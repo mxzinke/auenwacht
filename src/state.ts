@@ -15,6 +15,7 @@ export type Command =
   | { type: 'deed'; deed: import('./realm').Deed }
   | { type: 'build'; kind: Kind; at: Point; facing?: number }
   | { type: 'demolish' | 'toggle' | 'pave'; site: number }
+  | { type: 'name'; site: number; name: string }
   | { type: 'order'; job: Job }
   | { type: 'equip'; id: number; job: Job }
   | { type: 'cancel'; slot: number }
@@ -31,6 +32,7 @@ export type Command =
   | { type: 'envoy' | 'horn' | 'surrender' | 'continue' }
 
 export interface Building {
+  name?: string
   rank: 0 | 1 | 2
   masons: number
   bearing: number | null
@@ -106,7 +108,6 @@ export interface Post {
 }
 export const bannerNames = ['Nordbanner', 'Talbanner', 'Südbanner']
 export const companies = ['Wölfe', 'Falken', 'Bären']
-export const houses = ['Auenwacht', 'Rotenfels']
 export interface State {
   realm?: import('./realm').Realm
   banners: { posts: Post[]; held: [number, number] } | null

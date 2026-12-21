@@ -225,15 +225,19 @@ impl Game {
         }
         // Old chronicles predate the small home seat. All existing castles
         // in the short games already had the tall, open eastern turret.
-        if state.mode != Mode::Realm {
-            for b in state
-                .towns
-                .iter_mut()
-                .flat_map(|t| t.buildings.iter_mut())
-                .flatten()
-            {
+        for (side, town) in state.towns.iter_mut().enumerate() {
+            for b in town.buildings.iter_mut().flatten() {
                 if b.kind == Kind::Castle {
-                    b.rank = 2;
+                    if state.mode != Mode::Realm {
+                        b.rank = 2;
+                    }
+                    if b.name.is_empty() {
+                        b.name = march::PLACES
+                            .iter()
+                            .find(|p| p.at == b.at)
+                            .map_or(town::STRONGHOLDS[side], |p| p.name)
+                            .to_owned();
+                    }
                 }
             }
         }
@@ -312,6 +316,11 @@ impl Game {
                 || town.stock.iter().any(|&v| v > LIMIT)
                 || town.buildings.iter().flatten().any(|b| {
                     g.index(b.at).is_none()
+                        || if b.kind == Kind::Castle {
+                            !town::valid_name(&b.name)
+                        } else {
+                            !b.name.is_empty()
+                        }
                         || b.rank > 2
                         || b.masons > 60 * HZ
                         || b.bearing
@@ -372,6 +381,51 @@ impl Game {
             vec![]
         };
         match cmd {
+            Command::Name { site, name } => {
+                if !town::valid_name(&name) {
+                    return Err("Wählt bis zu 22 Buchstaben. Zwischen den Worten darf ein Abstand oder ein Bindestrich stehen.".into());
+                }
+                let seat = self.towns[side]
+                    .buildings
+                    .get(site)
+                    .and_then(Option::as_ref)
+                    .filter(|b| b.kind == Kind::Castle)
+                    .ok_or("Hier steht keine eigene Burg.")?;
+                if seat.name == name {
+                    return Ok(());
+                }
+                let lower = name.to_lowercase();
+                let taken = self.towns.iter().enumerate().any(|(s, t)| {
+                    t.buildings.iter().enumerate().any(|(i, b)| {
+                        (s != side || i != site)
+                            && b.as_ref().is_some_and(|b| {
+                                b.kind == Kind::Castle && b.name.to_lowercase() == lower
+                            })
+                    })
+                });
+                if taken
+                    || (self.mode == Mode::Realm
+                        && march::PLACES
+                            .iter()
+                            .any(|p| p.at != seat.at && p.name.to_lowercase() == lower))
+                {
+                    return Err("Diesen Namen trägt bereits ein anderer Ort.".into());
+                }
+                let at = seat.at;
+                let text = if self.tick == 0 {
+                    format!("Eure Stammburg trägt den Namen {name}.")
+                } else {
+                    format!("{} heißt fortan {name}.", seat.name)
+                };
+                self.towns[side].buildings[site].as_mut().unwrap().name = name;
+                if let Some(mut r) = self.realm.take() {
+                    let place = march::PLACES.iter().position(|p| p.at == at);
+                    r.record(self, text, place, "ready");
+                    self.realm = Some(r);
+                } else {
+                    self.note(side, text, "ready");
+                }
+            }
             Command::Build { kind, at, facing } => {
                 let at = at.map(|n| (n * 2.).round() / 2.);
                 self.check_post(at, kind.radius())?;

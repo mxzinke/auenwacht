@@ -1,3 +1,4 @@
+import { stronghold } from './names'
 import { windrose, Windrose } from './compass'
 import { drawChart } from './cartography'
 import { fiefQuest } from './fief'
@@ -196,8 +197,8 @@ export class Hud {
       <div class="haze"></div>
       <div id="arrival"></div>
       <header id="head">
-        <button id="title" class="plate" data-do="dialog:menu" aria-label="Auenwacht · Hofrat" data-tip="Hofrat · Esc">
-          <img src="./crest.svg" alt=""><span><b>Auenwacht</b><small id="realm"></small></span>
+        <button id="title" class="plate" data-do="dialog:menu" aria-label="Hofrat" data-tip="Hofrat · Esc">
+          <img src="./crest.svg" alt=""><span><b id="stronghold"></b><small id="realm"></small></span>
         </button>
         <div id="inventory" class="plate"></div>
         <div id="tempo"></div>
@@ -226,8 +227,15 @@ export class Hud {
     })
     this.root.addEventListener('submit', e => {
       e.preventDefault()
+      if ((e.target as Element).id === 'name-form') void a.act('inscribe')
       if ((e.target as Element).id === 'letter-form') void a.exchange(select<HTMLInputElement>('letter-text').value)
       if ((e.target as Element).id === 'join-form') void a.join(select<HTMLInputElement>('join-code').value)
+    })
+    this.root.addEventListener('keydown', e => {
+      if ((e.target as Element).id === 'inheritance' && e.key === 'Enter' && !e.isComposing && !e.repeat) {
+        e.preventDefault()
+        void a.act('enter')
+      }
     })
     this.root.addEventListener('change', e => {
       const src = e.target as HTMLInputElement
@@ -287,10 +295,18 @@ export class Hud {
     this.root.classList.toggle('hidden', a.hidden && !a.modal)
     const s = a.state
     const name = landscapeName(s.land)
+    const fortress = stronghold(s, a.side, a.nearbyCastle)
+    if (select('stronghold').textContent !== fortress) {
+      select('stronghold').textContent = fortress
+      select('title').setAttribute('aria-label', fortress + ' · Hofrat')
+      select('title').dataset.tip = fortress + ' · Hofrat · Esc'
+    }
     patch(
       select('realm'),
       '<i></i>' +
+        '<span class="land-name">' +
         name +
+        '</span>' +
         ' <em>·</em> ' +
         (a.net
           ? a.side
@@ -352,8 +368,10 @@ export class Hud {
         shade.classList.toggle('visible', !!m)
         if (m) {
           d.className = 'plate d-' + m
-          const next = d.querySelector<HTMLElement>('#join-code') || d.querySelector<HTMLElement>('button')
+          const next =
+            d.querySelector<HTMLInputElement>('#join-code,#castle-name') || d.querySelector<HTMLElement>('button')
           next?.focus({ preventScroll: true })
+          if (next instanceof HTMLInputElement && next.id === 'castle-name') next.select()
         } else this.toFocus?.focus({ preventScroll: true })
         this.lastDialog = m
       }
