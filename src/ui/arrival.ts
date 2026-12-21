@@ -28,7 +28,7 @@ export function arrival(a: App) {
   const aim = a.catalog.plans.find(p => p.kind === chapter)?.name
   const story = resume
     ? s.realm
-      ? s.raid
+      ? s.realm.attack
         ? 'Ein Bote wartet am Tor. Eure Wache wird gebraucht.'
         : aim
           ? 'Der Burgvogt hat Euren Platz am Feuer freigehalten. Als Nächstes steht der Bau „' + aim + '“ an.'

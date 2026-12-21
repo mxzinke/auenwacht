@@ -271,7 +271,7 @@ function guide(a: App) {
     first +
     (r.chapter < 2
       ? note(
-          'Bewegt den Blick mit gedrückter Maustaste oder einem Finger. Ein Zug mit zwei Fingern oder das Mausrad bringt Euch näher. Die Pfeile oben lassen die Zeit schneller verstreichen.'
+          'Zieht mit einem Finger oder der linken Maustaste über das Land. Dreht den Blick mit den Pfeilen an der Windrose, mit zwei Fingern oder mit gedrückter rechter Maustaste. Zieht zwei Finger auseinander oder dreht am Mausrad, um näher zu kommen.'
         )
       : '') +
     (village

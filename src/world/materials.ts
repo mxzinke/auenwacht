@@ -254,32 +254,45 @@ export function paintAtlas() {
   return texture
 }
 
-export function paintKit(lamplight = { value: 0 }) {
+export function paintKit(lamplight = { value: 0 }, frost = { value: 0 }) {
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, map: paintAtlas() })
   // The pane shares one buffer and shader with the rest of the house. The
   // window bars and frames still occlude the light at every camera angle.
   material.onBeforeCompile = shader => {
     shader.uniforms.uLamplight = lamplight
+    shader.uniforms.uSnow = frost
     // Pick the pane at the vertices. At an antialiased edge the interpolated
     // fragment UV may extrapolate into another cell of the texture atlas.
     shader.vertexShader =
-      'varying float vPane;\n' +
+      'varying float vPane,vRoof;\n' +
       shader.vertexShader.replace(
         '#include <uv_vertex>',
-        '#include <uv_vertex>\n vPane = all(equal(floor(uv*4.), vec2(1.,3.))) ? 1. : 0.;'
+        '#include <uv_vertex>\n vPane = all(equal(floor(uv*4.), vec2(1.,3.))) ? 1. : 0.; vRoof=(uv.y>.25 && uv.y<.5 && uv.x<.75)?abs(normal.y):0.;'
       )
     shader.fragmentShader =
-      'uniform float uLamplight; varying float vPane;\n' +
-      shader.fragmentShader.replace(
-        '#include <emissivemap_fragment>',
-        `
+      'uniform float uLamplight,uSnow; varying float vPane,vRoof;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
+        #include <color_fragment>
+        if(uSnow>.5 && vRoof>.16){
+          float frost=clamp(.541+.428*sampledDiffuseColor.g,.491,.921);
+          float edge=smoothstep(.12,.75,vRoof);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.67,.756,.86)*(.69+.31*sampledDiffuseColor.g),edge*frost);
+        }
+      `
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          `
       #include <emissivemap_fragment>
       vec2 pane = vMapUv * 4. - vec2(1.,3.);
       if(vPane>.5){
         float core = max(.42,.92-.68*length(pane-.5));
         totalEmissiveRadiance += vec3(1.47,.60,.132)*core*uLamplight;
       }`
-      )
+        )
   }
   return material
 }

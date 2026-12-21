@@ -10,6 +10,10 @@ export function escape(text: unknown) {
 }
 
 const signs = {
+  orbitLeft:
+    '<path d="M8 5 3 10l5 4M4 10Q11 4 18 10C25 16 15 21 9 18"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+  orbitRight:
+    '<path d="m16 5 5 5-5 4M20 10Q13 4 6 10C-1 16 9 21 15 18"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
   map: '<path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/>',
   play: '<path d="M6 4L20 12 6 20Z" fill="currentColor"/>',
   pause: '<path d="M6 4h3.5v16H6zM14.5 4H18v16h-3.5z" fill="currentColor"/>',

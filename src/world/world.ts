@@ -18,6 +18,7 @@ import { landmark } from './landmarks'
 import { fairground, feastHall } from './fair'
 import { Land, water } from './land'
 import { house, construction, sails } from './houses'
+import { fittings } from './trades'
 import { vegetation, Flora, FloraPaint } from './nature'
 import { HouseKit } from './details'
 import { tau } from './random'
@@ -25,7 +26,7 @@ import { Composite } from './composite'
 import { People } from './people'
 import { Blueprint } from './blueprint'
 
-export type Quality = 'low' | 'normal' | 'high' | 'royal'
+import { resolution, type Detail } from './quality'
 export type Hit =
   | { type: 'place'; side: 0; index: number }
   | { type: 'building'; side: number; index: number }
@@ -95,7 +96,8 @@ export class World {
   private readonly horizon: ReturnType<Land['horizon']>
   private readonly terrainWater: ReturnType<typeof water>
   private readonly lamplight = { value: 0 }
-  readonly material = paintKit(this.lamplight)
+  private readonly frost = { value: 0 }
+  readonly material = paintKit(this.lamplight, this.frost)
   private readonly paints = new FloraPaint(this.material)
   readonly puffs = plumeTexture()
   readonly pass: Composite
@@ -124,13 +126,13 @@ export class World {
   private pitchBias = 0
   private movingUntil = 0
   private entrance = false
-  quality: Quality
+  detail: Detail
   view: View
   goal: View
   side = 0
-  constructor(canvas: HTMLCanvasElement, catalog: Catalog, state: State, side: number, quality: Quality) {
+  constructor(canvas: HTMLCanvasElement, catalog: Catalog, state: State, side: number, detail: Detail) {
     this.canvas = canvas
-    this.quality = quality
+    this.detail = detail
     this.side = side
     this.posts = catalog.posts
     this.renderer = new T.WebGLRenderer({
@@ -167,6 +169,7 @@ export class World {
     this.scene.add(this.people.group, this.blueprint.group)
     this.people.update(state, state.tick, 0.016, this.camera.position)
     this.terrainWater = water(this.landscape)
+    this.applyDetail()
     this.terrainWater.layers.set(1)
     this.horizon = this.landscape.horizon()
     this.scene.add(this.landscape.terrain, this.horizon, this.terrainWater, this.structures)
@@ -239,7 +242,7 @@ export class World {
   private building(b: Building, i: number, side: number, state: State, manned: boolean) {
     const [x, z] = b.at
     const t = state.towns[side]
-    const ornate = this.quality === 'high' || this.quality === 'royal'
+    const ornate = this.detail.craft >= 2
     const m = !built(b)
       ? b.kind === 'castle' && state.realm
         ? landmark('ruin', true, ornate)
@@ -251,6 +254,8 @@ export class World {
         : b.kind === 'tower'
           ? watchtower(side, manned)
           : house(b.kind, i, side)
+    if (ornate && built(b) && b.kind !== 'tower' && b.kind !== 'castle')
+      fittings(m, b.kind, i, side, this.detail.craft === 3)
     let yaw = (angles[i] ?? 0.184) + side * Math.PI
     if (i > 9 && b.path.length > 1) {
       const v = b.path[b.path.length - 2]
@@ -271,8 +276,12 @@ export class World {
     return this.structure(fort(w, side), p, this.landscape.y(...p), yaw, { type: 'wall', side, id: w.id })
   }
   refresh(state: State) {
+    const month = state.realm ? Math.floor((state.tick * 4) / this.landscape.march!.year) % 4 : 0
+    this.landscape.season.value = month
+    this.frost.value = month === 3 ? 1 : 0
     const landKey =
-      this.quality +
+      month +
+      String(this.detail.flora) +
       (state.realm?.feast?.until ?? '') +
       state.towns
         .map(t =>
@@ -288,6 +297,7 @@ export class World {
     )
     const key =
       landKey +
+      this.detail.craft +
       (state.realm?.visits.map(v => (v.claimed ? '2' : v.known ? '1' : '0')).join('') ?? '') +
       [...watches].join('/') +
       '#' +
@@ -316,7 +326,7 @@ export class World {
         state,
         this.material,
         this.paints,
-        this.quality === 'low',
+        this.detail.flora,
         this.pass.software
       )
       this.landscape.finish()
@@ -340,15 +350,26 @@ export class World {
     state.towns.forEach((t, s) => {
       t.buildings.forEach((b, i) => {
         if (!b) return
-        const upgrade = b.kind === 'castle' ? [t.keep, t.infirmary, b.rank, b.masons > 0, this.quality] : null
+        const upgrade = b.kind === 'castle' ? [t.keep, t.infirmary, b.rank, b.masons > 0, this.detail.craft] : null
         const manned = watches.has(s + '-' + i)
-        const id = ['b', s, i, manned, b.kind, b.at, built(b), b.bearing ?? b.path.at(-2), upgrade].join(':')
+        const id = [
+          'b',
+          s,
+          i,
+          this.detail.craft,
+          manned,
+          b.kind,
+          b.at,
+          built(b),
+          b.bearing ?? b.path.at(-2),
+          upgrade,
+        ].join(':')
         add(id, () => this.building(b, i, s, state, manned))
       })
       t.walls.forEach(w => add(['w', s, w.id, w.kind, w.a, w.b, w.open, w.iron].join(':'), () => this.wall(w, s)))
     })
     if (state.realm && this.landscape.march) {
-      const ornate = this.quality === 'high' || this.quality === 'royal'
+      const ornate = this.detail.craft >= 2
       const fair = this.landscape.fair
       if (fair) {
         const { center, size, wedding } = fair
@@ -389,11 +410,44 @@ export class World {
     this.lastNight = -1
     this.shadowCenter = [999, 999]
   }
-  toFeast() {
+  toFeast(state: State) {
     const fair = this.landscape.fair
-    this.lookAt(fair?.center ?? [-7, -6.8], fair ? 16 * fair.size : 24)
-    this.goal.tilt = 0.481
-    this.goal.yaw = -0.17
+    this.lookAt(fair?.center ?? [-7, -6.8], fair ? 14.8 * fair.size : 24)
+    if (!fair) return
+    // Test several views of the aisle. In particular a mill may be clear
+    // of the tables while its sails reach far across the spectator's view.
+    const { center, size } = fair
+    const y = this.landscape.y(...center)
+    let best = Infinity
+    for (const tilt of [0.447, 0.556, 0.641, 0.731, 0.84])
+      for (const yaw of [-0.17, 0.18, 0, 0.371, -0.356, 0.641, -0.637, 0.879, -0.88]) {
+        let penalty = Math.abs(yaw + 0.105) * 0.55 + (tilt - 0.447) * 2.1
+        for (const b of state.towns[0].buildings) {
+          if (!b) continue
+          let x = b.at[0] - center[0],
+            z = b.at[1] - center[1]
+          if (b.kind === 'mill') {
+            x += Math.sin(b.bearing ?? 0.194) * 1.44
+            z += Math.cos(b.bearing ?? 0.194) * 1.44
+          }
+          const depth = x * Math.sin(yaw) + z * Math.cos(yaw)
+          const lateral = Math.abs(x * Math.cos(yaw) - z * Math.sin(yaw))
+          if (depth < 0 || depth > this.goal.distance + 2) continue
+          const castle = b.kind === 'castle',
+            mill = b.kind === 'mill'
+          const r = mill ? 2.16 : castle ? 3.38 : 1.689
+          const top = this.landscape.y(...b.at) - y + (mill ? 6.01 : castle ? 7.8 : b.kind === 'tower' ? 4.9 : 3.58)
+          const hidden = top - (depth - 0.524 * r) * Math.tan(tilt)
+          if (hidden <= -0.45) continue
+          const overlap = 3.05 * size + r - lateral
+          if (overlap > 0) penalty += overlap * clamp((hidden + 0.45) / 1.61) * 1.98
+        }
+        if (penalty < best) {
+          best = penalty
+          this.goal.yaw = yaw
+          this.goal.tilt = tilt
+        }
+      }
   }
   resize(force = false) {
     const w = this.canvas.clientWidth,
@@ -401,14 +455,16 @@ export class World {
     if (!w || !h || (!force && w === this.width && h === this.height)) return
     this.width = w
     this.height = h
-    const max = this.quality === 'high' ? 2 : this.quality === 'normal' ? 1.45 : 0.86
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, max))
+    const max = this.renderer.capabilities.maxTextureSize
+    const tablet = navigator.maxTouchPoints > 1 && matchMedia('(pointer:coarse)').matches
+    this.renderer.setPixelRatio(resolution(w, h, this.detail.clarity, this.pass.software, max, tablet))
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     this.camera.fov = 36 + clamp(1.37 - w / h, 0, 0.8) * 14
     this.camera.updateProjectionMatrix()
     this.pitchBias = clamp(1.13 - w / h) * 0.111
-    const size = this.quality === 'low' ? 1024 : this.quality === 'high' ? 4096 : this.pass.software ? 1536 : 2048
+    const limits = this.pass.software || tablet ? [1024, 1536, 2048, 3072] : [1024, 2048, 3072, 4096]
+    const size = Math.min(max, limits[this.detail.shade])
     if (this.sun.shadow.mapSize.x !== size) {
       this.sun.shadow.mapSize.set(size, size)
       this.sun.shadow.map?.dispose()
@@ -416,8 +472,18 @@ export class World {
     }
     this.renderer.shadowMap.needsUpdate = true
   }
-  setQuality(q: Quality, state: State) {
-    this.quality = q
+  private applyDetail() {
+    this.terrainWater.material.uniforms.uDetail.value = this.detail.water
+    this.material.map!.anisotropy = this.pass.software ? 1 : [1, 2, 4, 8][this.detail.craft]
+    this.material.map!.needsUpdate = true
+    this.landscape.detail.value = this.detail.flora
+    this.landscape.fine.anisotropy = this.pass.software ? 1 : [1, 2, 4, 8][this.detail.flora]
+    this.landscape.fine.needsUpdate = true
+    this.pass.invalidate()
+  }
+  setQuality(q: Detail, state: State) {
+    this.detail = q
+    this.applyDetail()
     this.refresh(state)
     this.resize(true)
   }
@@ -479,6 +545,13 @@ export class World {
     dest.z = clamp(dest.z, z0 + 10, z0 + h - 11)
     dest.distance = clamp(dest.distance, 8.5, 91)
     dest.tilt = clamp(dest.tilt, 0.35, 1.34)
+    // Reset towards north along the nearer arc, even after many laps.
+    v.yaw += tau * Math.round((dest.yaw - v.yaw) / tau)
+    const fullTurns = tau * Math.trunc(dest.yaw / tau)
+    if (fullTurns) {
+      v.yaw -= fullTurns
+      dest.yaw -= fullTurns
+    }
     for (const k of ['x', 'z', 'yaw', 'tilt', 'distance'] as const) {
       const d = dest[k] - v[k]
       v[k] = snap || Math.abs(d) < 0.0008 ? dest[k] : mix(v[k], dest[k], 1 - Math.exp(-dt * 12.7))
@@ -496,8 +569,8 @@ export class World {
     this.camera.position.set(x + Math.sin(yaw) * r, y + Math.sin(tilt) * distance, z + Math.cos(yaw) * r)
     this.camera.lookAt(ahead)
     this.camera.updateMatrixWorld()
-    this.mist.near = distance * 0.908
-    this.mist.far = distance + Math.min(68, 31 + distance * 0.276)
+    this.mist.near = distance * [0.84, 0.908, 0.975, 1.04][this.detail.distance]
+    this.mist.far = distance + [19, 31, 44, 66][this.detail.distance] + distance * 0.276
     if (dist(this.shadowCenter, [x, z]) > 7) {
       this.shadowCenter = [x, z]
       const extent = clamp(distance * 0.89, 31, 61)
@@ -517,6 +590,21 @@ export class World {
   }
   reset() {
     this.goal = this.landscape.march ? realmView() : opening(this.side)
+  }
+  orbit(turn: number, rise = 0, pivot?: Point) {
+    const v = this.goal
+    // Pivot about the touch midpoint when the player twists a map
+    // off centre. For a mouse drag the pivot is the middle of the view.
+    if (pivot) {
+      const x = v.x - pivot[0],
+        z = v.z - pivot[1],
+        c = Math.cos(turn),
+        s = Math.sin(turn)
+      v.x = pivot[0] + x * c + z * s
+      v.z = pivot[1] + z * c - x * s
+    }
+    v.yaw += turn
+    v.tilt = clamp(v.tilt + rise, 0.35, 1.34)
   }
   pan(x: number, y: number) {
     const yaw = this.goal.yaw
@@ -568,6 +656,7 @@ export class World {
     const changes = (Object.keys(this.goal) as (keyof View)[]).some(k => this.view[k] !== this.goal[k])
     if (software && changes) this.movingUntil = performance.now() + 118
     this.updateCamera(dt, software)
+    this.paints.focus.value = this.entrance ? 0 : this.view.distance
     if (this.flora?.clearView(plot, this.view.yaw, this.view.tilt)) {
       this.pass.invalidate()
       this.renderer.shadowMap.needsUpdate = true
@@ -608,7 +697,7 @@ export class World {
       s.scale.setScalar(0.371 + v * 1.02)
       s.material.opacity = 0.53 * (1 - v)
     })
-    this.pass.render(this.scene, this.camera, this.view.distance, this.quality, navigating)
+    this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating)
   }
   dispose() {
     this.blueprint.dispose()
@@ -618,6 +707,7 @@ export class World {
     this.material.dispose()
     this.horizon.material.dispose()
     this.landscape.shore.dispose()
+    this.landscape.fine.dispose()
     this.landscape.terrain.material.emissiveMap?.dispose()
     this.landscape.terrain.material.map?.dispose()
     this.terrainWater.material.dispose()

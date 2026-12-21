@@ -3,7 +3,8 @@ import { LocalGame, LanGame, inRoom, estimate, type Estimate, type Frame, type M
 import { DirectGame, Letter } from './letters'
 import { Edition } from './edition'
 import { Input } from './input'
-import { World, type Hit, type Quality } from './world/world'
+import { World, type Hit } from './world/world'
+import { appearance, dials, type Dial, type Quality, type Level } from './world/quality'
 import {
   built,
   companies,
@@ -217,7 +218,7 @@ export class App {
     this.hidden = false
     this.paused = false
     this.speed = 1
-    this.world = new World(canvas, c, s, side, this.settings.quality)
+    this.world = new World(canvas, c, s, side, this.settings.detail)
     this.hud.bind()
     this.fractional = 0
     this.elapsed = s.tick * 0.1
@@ -838,7 +839,7 @@ export class App {
         if (!deed || !(await this.command({ type: 'deed', deed }))) break
         if (v === 'tourney' || v === 'marry') {
           this.clear()
-          this.world.toFeast()
+          this.world.toFeast(this.state)
           this.sound.cue('win')
         }
         if (v === 'claim' && this.catalog.march?.places[i]?.kind === 'ruin')
@@ -860,7 +861,7 @@ export class App {
       }
       case 'celebrate':
         this.clear()
-        this.world.toFeast()
+        this.world.toFeast(this.state)
         break
       case 'home':
         this.dismiss()
@@ -916,6 +917,11 @@ export class App {
       }
       case 'go':
         this.focus(v)
+        break
+      case 'orbit':
+        if (v === 'north') this.world.goal.yaw = 0
+        else if (v === 'above' || v === 'below') this.world.orbit(0, v === 'above' ? 0.152 : -0.152)
+        else this.world.orbit(((v === 'left' ? -1 : 1) * Math.PI) / 6)
         break
       case 'zoom':
         this.input.zoom(v === 'in' ? 0.8 : 1.25)
@@ -1148,12 +1154,21 @@ export class App {
       case 'light':
         this.settings.light = v as Settings['light']
         break
+      case 'detail': {
+        const level = Number(id.split(':')[2]) as Level
+        if (!dials.includes(v as Dial) || ![0, 1, 2, 3].includes(level)) break
+        this.settings.detail = { ...this.settings.detail, [v]: level }
+        this.world.setQuality(this.settings.detail, this.state)
+        break
+      }
       case 'quality':
         this.settings.quality = v as Quality
-        this.world.setQuality(this.settings.quality, this.state)
+        this.settings.detail = appearance(this.settings.quality)
+        this.world.setQuality(this.settings.detail, this.state)
         break
     }
-    if (['tips', 'light', 'quality', 'land', 'truce', 'rules', 'sound', 'music'].includes(key)) persist(this.settings)
+    if (['tips', 'light', 'quality', 'detail', 'land', 'truce', 'rules', 'sound', 'music'].includes(key))
+      persist(this.settings)
     this.hud.draw()
   }
 }

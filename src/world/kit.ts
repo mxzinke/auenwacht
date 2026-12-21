@@ -172,7 +172,8 @@ export class Kit {
     col: number,
     ao = 0.72,
     roughness = 0.08,
-    skin = Skin.Plain
+    skin = Skin.Plain,
+    round = false
   ) {
     const pt = (i: number): Vec => {
       const a = ball.getX(i),
@@ -183,7 +184,17 @@ export class Kit {
     }
     for (let i = 0; i < ball.count; i += 3) {
       const f = (j: number) => ao + (1 - ao) * (0.5 + 0.5 * ball.getY(j))
-      this.tri(pt(i), pt(i + 1), pt(i + 2), col, skin, [f(i), f(i + 1), f(i + 2)])
+      if (round) {
+        const ns = (j: number): Vec => [ball.getX(j), ball.getY(j), ball.getZ(j)]
+        this.face(
+          [pt(i), pt(i + 1), pt(i + 2)],
+          col,
+          skin,
+          defaultUv,
+          [f(i), f(i + 1), f(i + 2)],
+          [ns(i), ns(i + 1), ns(i + 2)]
+        )
+      } else this.tri(pt(i), pt(i + 1), pt(i + 2), col, skin, [f(i), f(i + 1), f(i + 2)])
     }
   }
   geometry() {

@@ -1,3 +1,4 @@
+import { windrose, Windrose } from './compass'
 import { drawChart } from './cartography'
 import { fiefQuest } from './fief'
 import { season } from '../realm'
@@ -187,6 +188,7 @@ export class Hud {
   private toastTimer = 0
   private toFocus: HTMLElement | null = null
   private mini!: Minimap
+  private readonly rose: Windrose
   private overlay: Overlay
   private tooltipOwner: HTMLElement | null = null
   constructor(private a: App) {
@@ -208,10 +210,12 @@ export class Hud {
       <div id="tools" class="plate"></div>
       <div id="map-box">
         <div class="compass"><canvas id="mini" aria-label="Übersichtskarte"></canvas><i id="north">N</i></div>
+        ${windrose}
         <div class="map-keys">${iconBtn('zoom:in', 'Näher heran', 'plus')}${iconBtn('reset', 'Zum Burghof · Pos1', 'home')}${iconBtn('zoom:out', 'Weiter weg', 'minus')}</div>
       </div>
       <div id="aux"></div>
       <div id="shade"><section id="dialog" class="plate" aria-label="Hofrat" role="dialog" aria-modal="true"></section></div>`
+    this.rose = new Windrose(a)
     this.overlay = new Overlay(select<HTMLCanvasElement>('markers'), a)
     this.root.addEventListener('click', e => {
       const el = (e.target as Element).closest<HTMLElement>('[data-do]')
@@ -319,7 +323,13 @@ export class Hud {
         )
     )
     const p = select('panel'),
-      key = (a.panel || '') + (a.panel === 'goal' ? a.leaf + a.family : a.panel === 'place' ? a.placeIndex : '')
+      key =
+        (a.panel || '') +
+        (a.panel === 'goal'
+          ? a.leaf + a.family + (a.leaf === 'requests' ? a.state.realm?.wagons.map(w => w.quest.id).join('-') : '')
+          : a.panel === 'place'
+            ? a.placeIndex
+            : '')
     this.root.classList.toggle('march', !!a.state.realm)
     p.className = 'plate p-' + (a.panel || '')
     patch(p, panel(a))
@@ -353,6 +363,7 @@ export class Hud {
   }
   paint() {
     if (!this.a.hidden && !this.a.intro) {
+      this.rose.draw()
       this.mini.draw()
       this.overlay.draw()
       select('north').textContent = this.a.side ? 'S' : 'N'

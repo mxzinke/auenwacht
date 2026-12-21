@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Quality } from './world'
+import type { Detail } from './quality'
 
 const vertexShader = `
 varying vec2 vUV;
@@ -30,12 +30,14 @@ void main() {
   float radius=clamp(.004/d*54.,.002,.013);
   if(detail>.5){
     vec2 sampleDir=vec2(1.,0.);
-    for(int i=0;i<10;i++) {
-      float u=(float(i)+1.)*.1;
+    int taps=detail>2.5?22:detail>1.5?16:10;
+    for(int i=0;i<22;i++) {
+      if(i>=taps)break;
+      float u=(float(i)+1.)/float(taps);
       vec2 offset=sampleDir*radius*(.29+u)*vec2(px.x/px.y,1.);
       float gradient=(d-zAt(uv+offset));
       float rangeWeight=1.-smoothstep(.26,2.1,abs(gradient));
-      ao+=smoothstep(.074,.36,gradient)*rangeWeight;
+      ao+=smoothstep(.074,.36,gradient)*rangeWeight*10./float(taps);
       sampleDir=mat2(-.737,.675,-.675,-.737)*sampleDir;
     }
   }
@@ -46,6 +48,11 @@ void main() {
     vec3 neighbours=texture2D(plate,uv+q).rgb+texture2D(plate,uv-q).rgb+
       texture2D(plate,uv+vec2(-q.x,q.y)).rgb+texture2D(plate,uv+vec2(q.x,-q.y)).rgb;
     c=mix(c,neighbours*.25,min(.76,blur*.58));
+  }
+  if(detail>1.5&&blur<.18) {
+    vec3 sides=texture2D(plate,uv+vec2(px.x,0.)).rgb+texture2D(plate,uv-vec2(px.x,0.)).rgb+
+       texture2D(plate,uv+vec2(0.,px.y)).rgb+texture2D(plate,uv-vec2(0.,px.y)).rgb;
+    c+=clamp(c-sides*.25,-.052,.052)*.205;
   }
   float luma=dot(c,vec3(.21,.72,.07));
   c=mix(vec3(luma),c,1.067);
@@ -115,17 +122,30 @@ export class Composite {
   invalidate() {
     this.key = ''
   }
-  render(scene: T.Scene, camera: T.PerspectiveCamera, zoom: number, quality: Quality, moving: boolean) {
+  render(scene: T.Scene, camera: T.PerspectiveCamera, zoom: number, look: Detail, moving: boolean) {
     const r = this.r
     r.getDrawingBufferSize(this.resolution)
     const factor = moving && this.software ? 0.49 : 1
     const width = Math.round(this.resolution.x * factor),
       height = Math.round(this.resolution.y * factor)
-    const key = camera.matrixWorld.elements.join(',') + ',' + width + ',' + height + ',' + quality + ',' + camera.fov
+    const key =
+      camera.matrixWorld.elements.join(',') +
+      ',' +
+      width +
+      ',' +
+      height +
+      ',' +
+      look.shade +
+      look.clarity +
+      ',' +
+      camera.fov
     if (this.key !== key) {
       this.key = key
-      const samples =
-        quality === 'low' || (this.software && quality !== 'high') ? 0 : Math.min(r.capabilities.maxSamples, 4)
+      const msaa = !moving || !this.software
+      const count = width * height
+      const allow =
+        look.clarity > 0 && (!this.software || look.clarity >= 2) && count <= (this.software ? 2200000 : 6200000)
+      const samples = msaa && allow ? Math.min(r.capabilities.maxSamples, count > 4300000 ? 2 : 4) : 0
       if (this.base.samples !== samples) {
         this.base.dispose()
         this.base.samples = samples
@@ -136,7 +156,7 @@ export class Composite {
       u.px.value.set(1 / width, 1 / height)
       u.range.value.set(camera.near, camera.far)
       u.lens.value = zoom
-      u.detail.value = quality === 'low' || (this.software && moving) ? 0 : 1
+      u.detail.value = this.software && moving ? 0 : look.shade
       camera.layers.set(0)
       r.setRenderTarget(this.base)
       r.clear()

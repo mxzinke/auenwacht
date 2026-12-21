@@ -13,10 +13,10 @@ import {
   dist,
   radius,
   segment,
-  between,
 } from '../state'
 import { Random, noise, smooth, tau } from './random'
 import { bridgeY } from './castle'
+import { cover, groundDetail } from './sward'
 import type { Fair } from './fair'
 
 export interface Road {
@@ -30,6 +30,9 @@ const sizeX = 2048,
   sizeY = 1720
 const sq = (a: number) => a * a
 export class Land {
+  readonly detail = { value: 1 }
+  readonly season = { value: 0 }
+  readonly fine = groundDetail()
   fair?: Fair
   readonly posts: Point[]
   readonly march: Catalog['march']
@@ -39,8 +42,8 @@ export class Land {
   readonly terrain: T.Mesh<T.PlaneGeometry, T.MeshLambertMaterial>
   private canvas = document.createElement('canvas')
   private glow = document.createElement('canvas')
-  private readonly canopy = new Uint8Array(512 * 430 * 2)
-  readonly shore = new T.DataTexture(this.canopy, 512, 430, T.RGFormat)
+  private readonly canopy = new Uint8Array(1024 * 860 * 2)
+  readonly shore = new T.DataTexture(this.canopy, 1024, 860, T.RGFormat)
   private base = document.createElement('canvas')
   private readonly brush = new Map<string, HTMLCanvasElement>()
   private readonly pixels?: Uint8Array
@@ -127,12 +130,20 @@ export class Land {
     mat.onBeforeCompile = shader => {
       // Lanterns reveal the underlying path, cobbles and grass.
       shader.uniforms.uFoliage = { value: this.shore }
-      shader.fragmentShader =
-        'uniform sampler2D uFoliage;\n' +
-        shader.fragmentShader.replace(
-          '#include <map_fragment>',
-          '#include <map_fragment>\n diffuseColor.rgb *= 1. - texture2D(uFoliage,vMapUv).g * .92;'
+      shader.uniforms.uSward = { value: this.fine }
+      shader.uniforms.uRich = this.detail
+      shader.uniforms.uSeason = this.season
+      const varying = 'varying vec3 vMeadow; varying vec3 vUp;\n'
+      shader.vertexShader =
+        varying +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nvMeadow=position;vUp=normal;'
         )
+      shader.fragmentShader =
+        varying +
+        'uniform sampler2D uSward,uFoliage;uniform float uRich,uSeason;\n' +
+        shader.fragmentShader.replace('#include <map_fragment>', cover)
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <emissivemap_fragment>',
         '#include <emissivemap_fragment>\n totalEmissiveRadiance *= .095 + diffuseColor.rgb * 1.36;'
@@ -247,14 +258,6 @@ export class Land {
     ctx.putImageData(out, 0, 0)
     const base = this.base.getContext('2d', { willReadFrequently: true })!
     base.drawImage(tmp, 0, 0, sizeX, sizeY)
-    // Short paint marks break up the grass without a repeating texture.
-    for (let k = 0; k < 117000; k++) {
-      const x = r.n(0, sizeX),
-        y = r.n(0, sizeY),
-        l = r.n(0.5, 2.4)
-      base.fillStyle = r.chance(0.5) ? 'rgba(72,81,35,.18)' : 'rgba(252,237,157,.19)'
-      base.fillRect(x, y, l, l * 0.59)
-    }
     // The trade roads are present on every turn. Bake the ruts and gravel
     // once, then paint only new paths and paved sections over this layer.
     const sx = sizeX / (g.w - 1),
@@ -282,8 +285,7 @@ export class Land {
   }
 
   private paintRoad(road: Road, part: number, layer: number, c = this.c) {
-    const { a, b, width: w, paved } = road,
-      rng = new Random(part * 83 + 127)
+    const { a, b, width: w, paved } = road
     const d = dist(a, b),
       ux = -(a[1] - b[1]) / d,
       uz = (a[0] - b[0]) / d
@@ -298,17 +300,9 @@ export class Land {
       return
     }
     if (!paved) {
-      for (let i = 0; i < d * 17; i++) {
-        const [x, z] = between(a, b, rng.next()),
-          s = rng.n(-0.53, 0.53) * w
-        c.fillStyle = rng.chance(0.34) ? '#d8b5768a' : '#bd9c653b'
-        c.beginPath()
-        c.arc(x + ux * s, z + uz * s, rng.n(0.056, 0.241) * w, 0, tau)
-        c.fill()
-      }
       if (w > 1.01) {
-        c.strokeStyle = '#89623c3b'
-        c.lineWidth = 0.066
+        c.strokeStyle = '#76533862'
+        c.lineWidth = 0.088
         for (const s of [-1, 1]) {
           c.beginPath()
           c.moveTo(a[0] + ux * 0.305 * s, a[1] + uz * 0.305 * s)
@@ -316,14 +310,8 @@ export class Land {
           c.stroke()
         }
       }
-      for (let i = 0; i < d * 53; i++) {
-        const [x, z] = between(a, b, rng.next()),
-          s = rng.n(-0.66, 0.66) * w
-        c.fillStyle = rng.pick(['#63432859', '#ffe1a36a', '#ffe0a048', '#82714975', '#76653b50'])
-        const r = rng.n(0.025, 0.112)
-        c.fillRect(x + ux * s, z + uz * s, r, r * 0.75)
-      }
     } else {
+      const rng = new Random(part * 83 + 127)
       c.save()
       c.translate(...a)
       c.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]))
@@ -342,18 +330,18 @@ export class Land {
   // trees for buildings. A small height field avoids a second scene render.
   crown(x: number, z: number, r: number, height = 0) {
     const { w, h, x0, z0 } = this.g
-    const px = ((x - x0) * 512) / (w - 1),
-      pz = ((z - z0) * 430) / (h - 1),
-      radius = (r * 512) / (w - 1)
+    const px = ((x - x0) * 1024) / (w - 1),
+      pz = ((z - z0) * 860) / (h - 1),
+      radius = (r * 1024) / (w - 1)
     const peak = Math.round(Math.min(1, height / 8) * 255)
-    const endX = Math.min(512, px + radius),
-      endZ = Math.min(430, pz + radius)
+    const endX = Math.min(1024, px + radius),
+      endZ = Math.min(860, pz + radius)
     for (let j = Math.max(0, Math.floor(pz - radius)); j < endZ; j++) {
       const dz = (j + 0.5 - pz) / radius
       for (let i = Math.max(0, Math.floor(px - radius)); i < endX; i++) {
         const dx = (i + 0.5 - px) / radius
         const d = dx * dx + dz * dz,
-          id = (j * 512 + i) * 2
+          id = (j * 1024 + i) * 2
         if (d > 1) continue
         if (peak) {
           const h = peak * (1 - d)
@@ -526,6 +514,7 @@ export function water(land: Land) {
   const mat = new T.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
+      uDetail: { value: 1 },
       uLight: { value: 1 },
       uCanopy: { value: land.shore },
       uBridge: { value: land.river },
@@ -542,6 +531,7 @@ export function water(land: Land) {
     }`,
     fragmentShader: `
     uniform float uTime;
+    uniform float uDetail;
     uniform float uLight;
     uniform sampler2D uCanopy;
     uniform vec4 uBounds;
@@ -562,6 +552,11 @@ export function water(land: Land) {
       float t=uTime;
       vec3 eye=normalize(cameraPosition-worldPos);
       float rip=n(p*vec2(3.,16.)+vec2(t*.54,-t*1.8))*.57+n(p*vec2(4.,8.)-vec2(t*.37,t*1.13))*.43;
+      if(uDetail>1.5){
+        float small=n(p*vec2(9.3,36.)+vec2(t*1.14,-t*2.7));
+        float bend=n(p*vec2(6.6,13.)+vec2(-t*1.43,t*2.31));
+        rip=mix(rip,small*.46+bend*.54,.27);
+      }
       float d=max(0.,vDepth+rip*.105-.065);
       vec3 deep=vec3(.014,.122,.163),shoal=vec3(.067,.277,.275);
       vec3 col=mix(vec3(.21,.32,.227),shoal,smoothstep(.0,.32,d));
@@ -572,8 +567,10 @@ export function water(land: Land) {
       float trees=0.;
       vec2 wave=(vec2(trail,rip)-.5)*vec2(.37,.84);
       vec2 slope=-eye.xz/max(eye.y,.21);
-      for(int i=1;i<=6;i++){
-        float height=.82*float(i);
+      float steps=uDetail<.5?3.:uDetail<1.5?6.:uDetail<2.5?9.:13.;
+      for(int i=1;i<=13;i++){
+        if(float(i)>steps)break;
+        float height=5.1*float(i)/steps;
         vec2 ray=p+(slope+wave*.53)*height;
         float top=texture2D(uCanopy,(ray-uBounds.xy)/uBounds.zw).r*8.;
         trees=max(trees,smoothstep(-.2,.22,top-height));
@@ -603,6 +600,18 @@ export function water(land: Land) {
         col*=1.-obscured*.59;
         float crest=length(vec2(mod(pt.x+3.29,3.29)-1.645,abs(pt.y)-1.02));
         if(abs(pt.x)<5.43)col+=vec3(.095,.149,.153)*(1.-smoothstep(.009,.051,abs(crest-.43-rip*.14)));
+      }
+      if(uDetail>1.5) {
+        float curl=n(p*vec2(3.2,5.9)+vec2(.09*t,.26*t));
+        float sparkle=smoothstep(.72,.975,rip*1.44+trail*.28-curl*.54);
+        float light=dot(reflect(-eye,normalize(vec3((trail-.5)*.49,1.,(rip-.5)*.56))),normalize(vec3(-.41,.7,-.67)));
+        col+=vec3(.69,.58,.34)*pow(max(light,0.),92.)*sparkle;
+        float foam=(1.-smoothstep(.005,.096,abs(d-.193-curl*.113+.049*sin(t*1.6+p.x*2.5))));
+        col+=vec3(.17,.23,.26)*foam*smoothstep(.41,.78,rip);
+        if(uDetail>2.5){
+          float caustic=abs(n(p*vec2(3.5,5.6)+vec2(t*.3,-t*.7))-curl);
+          col+=vec3(.054,.121,.092)*exp(-23.*caustic)*(1.-smoothstep(.01,.76,d));
+        }
       }
       col*=uLight;
       gl_FragColor=vec4(col,1.);

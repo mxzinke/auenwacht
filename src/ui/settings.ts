@@ -1,4 +1,5 @@
-import type { Quality, Hit } from '../world/world'
+import type { Hit } from '../world/world'
+import { appearance, type Detail, type Quality } from '../world/quality'
 import type { Kind, Fort, Land, Point } from '../state'
 
 export type Panel =
@@ -18,6 +19,7 @@ export type Panel =
 export type Dialog =
   | 'menu'
   | 'map'
+  | 'view'
   | 'install'
   | 'herald'
   | 'new'
@@ -39,6 +41,7 @@ export type Selection = Hit | { type: 'troops'; ids: number[] }
 export type Picked = { at: Point; reason: string }
 export interface Settings {
   quality: Quality
+  detail: Detail
   sound: boolean
   music: boolean
   light: 'day' | 'dusk' | 'night' | 'cycle'
@@ -69,6 +72,7 @@ export function write(key: string, data: string) {
 export function preferences(): Settings {
   const fallback: Settings = {
     quality: 'normal',
+    detail: appearance(),
     sound: false,
     music: false,
     light: 'day',
@@ -79,7 +83,9 @@ export function preferences(): Settings {
     speed: 1,
   }
   try {
-    return { ...fallback, ...JSON.parse(read(PREFS) || '{}') }
+    const s: Settings = { ...fallback, ...JSON.parse(read(PREFS) || '{}') }
+    s.detail = appearance(s.quality, s.detail === fallback.detail ? undefined : s.detail)
+    return s
   } catch {
     return fallback
   }

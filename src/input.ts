@@ -40,7 +40,7 @@ export class Input {
     canvas.addEventListener(
       'wheel',
       e => {
-        if (a.modal) return
+        if (a.intro || a.modal || a.busy) return
         e.preventDefault()
         this.zoom(Math.exp(clamp(e.deltaY * (e.deltaMode === 1 ? 0.043 : 0.00144), -0.41, 0.41)), [
           e.clientX,
@@ -66,10 +66,10 @@ export class Input {
     return { d: dist(a, b), angle: Math.atan2(b[1] - a[1], b[0] - a[0]), at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }
   }
   private down = (e: PointerEvent) => {
-    if (this.a.modal || this.a.busy) return
+    if (this.a.intro || this.a.modal || this.a.busy) return
     e.preventDefault()
     this.canvas.setPointerCapture(e.pointerId)
-    if (e.pointerType !== 'touch' && this.a.mark) {
+    if (e.pointerType !== 'touch' && this.a.mark && e.button === 0 && !e.altKey) {
       this.a.mark = null
       this.a.hud.draw()
     }
@@ -108,7 +108,7 @@ export class Input {
   }
   private move = (e: PointerEvent) => {
     const a = this.a
-    if (a.modal || a.busy) return
+    if (a.intro || a.modal || a.busy) return
     if (a.mark && !this.contacts.has(e.pointerId)) return
     const now = (this.last = xy(e))
     a.pointer = a.world.groundAt(...now) ?? null
@@ -120,7 +120,7 @@ export class Input {
       this.zoom(p.d / Math.max(1, f.d), f.at)
       this.pan(f.at[0] - p.at[0], f.at[1] - p.at[1])
       const da = f.angle - p.angle
-      a.world.goal.yaw += Math.atan2(Math.sin(da), Math.cos(da))
+      if (Math.min(f.d, p.d) > 22) a.world.orbit(Math.atan2(Math.sin(da), Math.cos(da)), 0, a.world.groundAt(...p.at))
       this.pinch = f
       return
     }
@@ -142,8 +142,7 @@ export class Input {
     } else {
       this.canvas.dataset.drag = '1'
       if (d.kind === 'turn') {
-        a.world.goal.yaw -= dx * 0.006
-        a.world.goal.tilt += dy * 0.004
+        a.world.orbit(-dx * 0.006, dy * 0.004)
       } else this.pan(dx, dy)
     }
   }
@@ -269,6 +268,9 @@ export class Input {
     if (e.repeat) return
     const hot: Record<string, string> = {
       Home: 'reset',
+      KeyN: 'orbit:north',
+      PageUp: 'orbit:above',
+      PageDown: 'orbit:below',
       KeyH: 'hide',
       KeyB: 'panel:build',
       ...(this.a.state.realm ? { KeyM: 'dialog:map', KeyL: 'book:guide' } : {}),
@@ -299,7 +301,7 @@ export class Input {
   }
   frame(dt: number) {
     const a = this.a
-    if (a.modal) return
+    if (a.intro || a.modal) return
     if (this.keys.size) {
       const k = (...s: string[]) => Number(s.some(q => this.keys.has(q)))
       const x = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft')
@@ -307,8 +309,9 @@ export class Input {
       const delta = Math.min(0.09, dt),
         speed = delta * a.world.view.distance * 0.583
       a.world.pan(x * speed, y * speed)
-      a.world.goal.yaw += (k('KeyE') - k('KeyQ')) * delta * 1.277
+      a.world.orbit((k('KeyE') - k('KeyQ')) * delta * 1.53)
     }
-    if (this.last && a.tool) a.pointer = a.world.groundAt(...this.last) ?? null
+    if (a.mark) a.pointer = a.mark
+    else if (this.last && a.tool) a.pointer = a.world.groundAt(...this.last) ?? null
   }
 }

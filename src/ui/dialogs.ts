@@ -1,3 +1,4 @@
+import { grades, grade, dials, type Dial } from '../world/quality'
 import { mapView } from './cartography'
 import qr from 'qrcode-generator'
 import type { App } from '../app'
@@ -193,6 +194,61 @@ function newEdition(a: App) {
   )
 }
 
+const styles = ['Schlicht', 'Fein', 'Prächtig', 'Königlich']
+const refinements: Record<Dial, [string, string]> = {
+  clarity: ['Feine Linien', 'Scharfe Umrisse und feine Muster'],
+  flora: ['Wald und Wiesen', 'Zweige, Kräuter und Blütenteppiche'],
+  craft: ['Baukunst', 'Schnitzwerk, Erker und Zierat'],
+  shade: ['Licht und Schatten', 'Schatten der Dächer und Bäume'],
+  distance: ['Fernsicht', 'Hügel und Wälder in der Ferne'],
+  water: ['Seen und Flüsse', 'Wellen, Lichtspiele und Spiegelungen'],
+}
+function choiceOfStyles(a: App) {
+  const active = grade(a.settings.detail)
+  return grades.map((v, i) => option('quality:' + v, styles[i], active === v)).join('')
+}
+function picture(a: App) {
+  const detail = a.settings.detail,
+    preset = grade(detail)
+  return (
+    title('Die Kunst des Malers', true) +
+    '<p>Wählt ein Gewand für die ganze Mark oder verfeinert einzelne Züge. Stockt der Ritt, genügt oft eine Stufe weniger bei den feinen Linien.</p>' +
+    '<div class="row wide">' +
+    choiceOfStyles(a) +
+    '</div><div class="strokes">' +
+    dials
+      .map(d => {
+        const [label, hint] = refinements[d]
+        return (
+          '<div class="brush"><span><b>' +
+          label +
+          '</b><small>' +
+          hint +
+          '</small></span><div class="row">' +
+          grades
+            .map((_, i) =>
+              action(
+                'detail:' + d + ':' + i,
+                label + ' · ' + styles[i],
+                ['I', 'II', 'III', 'IV'][i],
+                'choice' + (detail[d] === i ? ' lit' : ''),
+                false,
+                styles[i]
+              )
+            )
+            .join('') +
+          '</div></div>'
+        )
+      })
+      .join('') +
+    '</div><div class="row wide">' +
+    button('dialog:menu', 'Hofrat', false, 'back') +
+    button('dismiss', 'Ins Land blicken', true, 'play') +
+    '</div><p class="fine">' +
+    (preset ? styles[grades.indexOf(preset)] : 'Nach Eurem Belieben') +
+    ' · Der Maler bewahrt Eure Wahl.</p>'
+  )
+}
 function menu(a: App) {
   const s = a.settings
   return (
@@ -214,10 +270,10 @@ function menu(a: App) {
       .map((l, i) => option('light:' + l, ['Tag', 'Abend', 'Nacht', 'Lauf der Sonne'][i], l === s.light))
       .join('') +
     '</div>' +
-    '<h3>Blick über das Tal</h3><div class="row">' +
-    (['low', 'normal', 'high'] as const)
-      .map((v, i) => option('quality:' + v, ['Schlicht', 'Fein', 'Prächtig'][i], s.quality === v))
-      .join('') +
+    '<h3>Die Kunst des Malers</h3><div class="row presets">' +
+    choiceOfStyles(a) +
+    '</div><div class="row">' +
+    button('dialog:view', grade(s.detail) ? 'Einzeln verfeinern' : 'Nach Eurem Belieben', !grade(s.detail)) +
     (document.fullscreenEnabled ? iconBtn('full', 'Weite Sicht', 'full') : '') +
     '</div>' +
     '<h3>Am Hofe</h3><div class="row">' +
@@ -240,7 +296,7 @@ function menu(a: App) {
     ) +
     '</div>' +
     '<p class="fine">' +
-    (a.net ? 'Der Zweikampf geht derweil weiter.' : 'Während Ihr Rat haltet, ruht das Tal.') +
+    (a.net ? 'Der Zweikampf geht derweil weiter.' : 'Während Ihr Rat haltet, ruht die Zeit.') +
     '</p>'
   )
 }
@@ -330,7 +386,7 @@ function help() {
     '<p>Auf Wache fangen Speerträger Feinde binnen sechseinhalb Schritt ab. Mit „Halten“ bleiben sie an Ort und Stelle. Beim Wechsel der Schlachtordnung ruhen die Waffen kurz. Ein Überfall bringt bis zu sechs Waren und legt die Arbeit für 45 Sekunden lahm.</p>' +
     '<h3>Auf den Zinnen</h3><p>Wählt einen fertigen Wachturm oder den ausgebauten Wehrgang und ruft die Bogenschützen hinauf. Ein Trupp findet Deckung und schießt drei Schritt weiter. Fällt der Turm, sind die Männer verwundet. Ein neuer Marschbefehl ruft sie ins Feld zurück.</p>' +
     '<h3>Die Bannerwacht</h3><p>Haltet zwei der drei Banner für insgesamt zwei Minuten. Speere und Bögen brauchen acht ungestörte Sekunden, um ein Banner zu hissen. Umkämpfte Banner zählen für niemanden. Auch das Tor von Rotenfels bringt den Sieg.</p>' +
-    '<h3>Handgriffe</h3><dl><dt>Über das Land</dt><dd>Ziehen oder W A S D</dd><dt>Blick wenden</dt><dd>Rechts ziehen oder Q / E</dd><dt>Näher heran</dt><dd>Rad oder zwei Finger</dd><dt>Mehrere Trupps</dt><dd>Wache und Schar bilden oder Umschalt und wählen</dd><dt>Schar einteilen</dt><dd>Umschalt und 7, 8 oder 9</dd><dt>Schar rufen</dt><dd>7, 8 oder 9</dd><dt>Weiteres Ziel</dt><dd>Marschweg verlängern oder Umschalt und rechte Taste</dd><dt>Bauplan drehen</dt><dd>R</dd><dt>Weiterbauen</dt><dd>Umschalt halten</dd><dt>Ämter</dt><dd>1 bis 6</dd><dt>Alle zur Wacht</dt><dd>G</dd><dt>Zeit anhalten</dt><dd>Leertaste · nur allein</dd><dt>Zum Burghof</dt><dd>Pos1</dd><dt>Zurück</dt><dd>Esc oder rechte Taste</dd><dt>Freie Sicht</dt><dd>H</dd></dl></div>' +
+    '<h3>Handgriffe</h3><dl><dt>Über das Land</dt><dd>Ziehen oder W A S D</dd><dt>Blick wenden</dt><dd>Pfeile an der Windrose, Q und E, rechte Maustaste ziehen oder zwei Finger drehen</dd><dt>Blick neigen</dt><dd>Windrose auf und ab ziehen oder Bild auf und Bild ab</dd><dt>Nach Norden</dt><dd>Windrose antippen oder N</dd><dt>Näher heran</dt><dd>Rad oder zwei Finger</dd><dt>Mehrere Trupps</dt><dd>Wache und Schar bilden oder Umschalt und wählen</dd><dt>Schar einteilen</dt><dd>Umschalt und 7, 8 oder 9</dd><dt>Schar rufen</dt><dd>7, 8 oder 9</dd><dt>Weiteres Ziel</dt><dd>Marschweg verlängern oder Umschalt und rechte Taste</dd><dt>Bauplan drehen</dt><dd>R</dd><dt>Weiterbauen</dt><dd>Umschalt halten</dd><dt>Ämter</dt><dd>1 bis 6</dd><dt>Alle zur Wacht</dt><dd>G</dd><dt>Zeit anhalten</dt><dd>Leertaste · nur allein</dd><dt>Zum Burghof</dt><dd>Pos1</dd><dt>Zurück</dt><dd>Esc oder rechte Taste</dd><dt>Freie Sicht</dt><dd>H</dd></dl></div>' +
     '<div class="row">' +
     button('dismiss', 'Ins Tal', true, 'check') +
     '</div>'
@@ -632,6 +688,8 @@ export function dialog(a: App) {
       return newEdition(a)
     case 'menu':
       return menu(a)
+    case 'view':
+      return picture(a)
     case 'new':
       return fresh(a)
     case 'help':
