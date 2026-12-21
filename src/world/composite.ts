@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { actorLayer, eyeLayer } from './visibility'
 import type { Detail } from './quality'
 
 const vertexShader = `
@@ -133,6 +134,7 @@ export class Composite {
     camera.layers.set(2)
     this.r.render(scene, camera)
     camera.layers.set(1)
+    camera.layers.enable(actorLayer)
     this.r.render(scene, camera)
     scene.background = sky
     camera.layers.enableAll()
@@ -174,6 +176,7 @@ export class Composite {
       u.lens.value = zoom
       u.detail.value = this.software && moving ? 0 : look.shade
       camera.layers.set(0)
+      camera.layers.enable(eyeLayer)
       r.setRenderTarget(this.base)
       r.clear()
       r.render(scene, camera)

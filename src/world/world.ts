@@ -18,6 +18,8 @@ import { seat } from './seat'
 import { landmark } from './landmarks'
 import { fairground, feastHall } from './fair'
 import { Land } from './land'
+import { GroundPatches, sunLayer } from './visibility'
+import type { Aperture } from './stands'
 import { water, WaterMirror } from './water'
 import { house, construction, sails } from './houses'
 import { fittings } from './trades'
@@ -129,6 +131,7 @@ export class World {
   readonly renderer: T.WebGLRenderer
   readonly canvas: HTMLCanvasElement
   readonly landscape: Land
+  private readonly patches: GroundPatches
   private readonly sky = new T.HemisphereLight(0xe1ecff, 0x939397, 1.69)
   private readonly sun = new T.DirectionalLight(0xffebca, 2.38)
   private readonly mist = new T.Fog(0xc3dce3, 44, 106)
@@ -148,6 +151,8 @@ export class World {
   readonly pass: Composite
   readonly blueprint: Blueprint
   private readonly people: People
+  private poses?: { state: State; tick: number; dt: number }
+  private visibility?: Aperture
   private readonly pickables: T.Mesh[] = []
   private readonly structures = new T.Group()
   private readonly models = new Map<string, Structure>()
@@ -209,6 +214,7 @@ export class World {
     this.view = state.realm ? realmView() : opening(side)
     this.goal = { ...this.view }
     this.landscape = new Land(catalog, state, this.pass.software)
+    this.patches = new GroundPatches(this.landscape.terrain)
     if (this.pass.software) {
       this.material.map!.anisotropy = 1
       this.landscape.terrain.material.map!.anisotropy = 1
@@ -216,13 +222,13 @@ export class World {
     this.people = new People(this.landscape, this.material, this.puffs, catalog.envoyTicks)
     this.blueprint = new Blueprint(this.material, this.landscape, side)
     this.scene.add(this.people.group, this.blueprint.group)
-    this.people.update(state, state.tick, 0.016, this.camera.position)
+    this.actors(state, state.tick, 0.016)
     this.terrainWater = water(this.landscape)
-    this.glass = new WaterMirror(this.terrainWater)
+    this.glass = new WaterMirror(this.terrainWater, this.landscape)
     this.applyDetail()
     this.terrainWater.layers.set(1)
     this.horizon = this.landscape.horizon()
-    this.scene.add(this.landscape.terrain, this.horizon, this.terrainWater, this.structures)
+    this.scene.add(this.patches, this.horizon, this.terrainWater, this.structures)
     this.refresh(state)
     this.resize()
   }
@@ -552,6 +558,7 @@ export class World {
     const tablet = navigator.maxTouchPoints > 1 && matchMedia('(pointer:coarse)').matches
     this.renderer.setPixelRatio(resolution(w, h, this.detail.clarity, this.pass.software, max, tablet))
     this.renderer.setSize(w, h, false)
+    this.flora?.invalidate()
     this.camera.aspect = w / h
     this.camera.fov = 36 + clamp(1.37 - w / h, 0, 0.8) * 14
     this.camera.updateProjectionMatrix()
@@ -569,7 +576,7 @@ export class World {
     this.terrainWater.material.uniforms.uDetail.value = this.detail.water
     this.renderer.shadowMap.type = this.pass.software && this.detail.shade < 2 ? T.BasicShadowMap : T.PCFShadowMap
     this.sun.shadow.camera.layers.set(0)
-    this.sun.shadow.camera.layers.enable(3)
+    this.sun.shadow.camera.layers.enable(sunLayer)
     if (this.detail.shade >= 2) this.sun.shadow.camera.layers.enable(1)
     this.landscape.terrain.castShadow = this.detail.shade > 1
     this.paints.sway.value = [0, 0.32, 0.71, 1][this.detail.flora]
@@ -913,7 +920,8 @@ export class World {
   }
   actors(state: State, tick: number, dt: number, colours = true) {
     this.people.colours.visible = colours
-    this.people.update(state, tick, dt, this.camera.position, this.mist.far, this.detail.craft)
+    // Evaluate poses after the camera movement, in the same frusta as the land.
+    this.poses = { state, tick, dt }
     state.banners?.posts.forEach((post, i) => {
       this.flagPaint[i + 2].map = this.cloth[post.owner ?? 2]
     })
@@ -937,8 +945,8 @@ export class World {
     const navigating = software ? changes || performance.now() < this.movingUntil : changes
     this.sunshine(t, angle, night)
     this.candles(t)
-    const reflected = this.glass.prepare(this.camera, this.sun, this.mist, t, software)
-    this.flora?.range(
+    const reflected = this.glass.prepare(this.renderer, this.camera, this.sun, this.mist, t, software)
+    const visibility = this.flora?.range(
       this.camera,
       this.sun,
       this.mist.far + 4,
@@ -946,6 +954,23 @@ export class World {
       [this.view.x, this.view.z],
       reflected
     )
+    if (visibility) {
+      this.visibility = visibility
+      this.patches.range(visibility.view, visibility.sunlight, reflected)
+    }
+    if (this.poses) {
+      const { state, tick, dt: delta } = this.poses
+      this.people.update(
+        state,
+        tick,
+        delta,
+        this.camera.position,
+        this.mist.far,
+        this.detail.craft,
+        this.visibility,
+        this.detail.shade >= 2
+      )
+    }
     this.flora?.coarse(software && navigating && !following && this.detail.flora < 2)
     for (let i = 0; i < this.windmills.length; i++) this.windmills[i].rotation.z = 0.528 + t * 0.439 + i
     for (let j = 0; j < this.flags.length; j++) {
@@ -981,7 +1006,7 @@ export class World {
     if (reflected) {
       const focus = this.paints.focus.value
       this.paints.focus.value = 0
-      this.glass.render(this.renderer, this.scene, software)
+      this.glass.render(this.renderer, this.scene)
       this.paints.focus.value = focus
     }
     this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating)
@@ -1002,6 +1027,7 @@ export class World {
     this.glass.dispose()
     this.terrainWater.material.dispose()
     this.landscape.terrain.material.dispose()
+    this.landscape.terrain.geometry.dispose()
     this.people.dispose()
     this.pass.dispose()
     this.sun.shadow.dispose()

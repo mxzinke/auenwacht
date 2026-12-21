@@ -133,6 +133,10 @@ export class Flora extends T.Group {
       ':' +
       sun.position.toArray().join(',') +
       ':' +
+      sun.shadow.camera.right +
+      ':' +
+      sun.shadow.camera.layers.mask +
+      ':' +
       Number(!!reflected)
     if (key === this.signature) return
     this.signature = key
@@ -154,6 +158,10 @@ export class Flora extends T.Group {
       reflected,
     }
     for (const stand of this.catalogue) stand.draw(visible)
+    return visible
+  }
+  invalidate() {
+    this.signature = ''
   }
   coarse(on: boolean) {
     this.detail.visible = !on

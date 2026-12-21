@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Point } from '../state'
 import type { Level } from './quality'
+import { eyeLayer, mirrorLayer, sunLayer } from './visibility'
 
 export type Instance = { x: number; y: number; z: number; yaw: number; scale: number; sy: number; color: number }
 export interface Planting {
@@ -41,12 +42,13 @@ class Batch {
   private changed = false
   private indices: number[] = []
   private readonly mesh: T.InstancedMesh
-  constructor(parent: T.Group, geo: T.BufferGeometry, mat: T.Material, shadow: boolean, depth?: T.Material) {
+  constructor(parent: T.Group, geo: T.BufferGeometry, mat: T.Material, layer: number, depth?: T.Material) {
+    const shadow = layer === sunLayer
     this.mesh = new T.InstancedMesh(geo, mat, 0)
     this.mesh.visible = false
     this.mesh.castShadow = shadow
     this.mesh.receiveShadow = !shadow
-    this.mesh.layers.set(shadow ? 3 : 0)
+    this.mesh.layers.set(layer)
     this.mesh.frustumCulled = false
     if (shadow && depth) this.mesh.customDepthMaterial = depth
     parent.add(this.mesh)
@@ -112,6 +114,8 @@ export class Stand {
   private readonly far?: Batch
   private readonly sun?: Batch
   private readonly penumbra?: Batch
+  private readonly reflection: Batch
+  private readonly diffuse?: Batch
   constructor(
     parent: T.Group,
     batch: Planting,
@@ -122,11 +126,15 @@ export class Stand {
     const { items, geometry, distant, material, casts } = batch
     this.trees = crown
     this.nearby = batch.nearby
-    this.near = new Batch(parent, geometry, material, false)
-    if (distant) this.far = new Batch(parent, distant, material, false)
+    this.near = new Batch(parent, geometry, material, eyeLayer)
+    this.reflection = new Batch(parent, geometry, material, mirrorLayer)
+    if (distant) {
+      this.far = new Batch(parent, distant, material, eyeLayer)
+      this.diffuse = new Batch(parent, distant, material, mirrorLayer)
+    }
     if (casts) {
-      this.sun = new Batch(parent, geometry, material, true, depth)
-      if (distant) this.penumbra = new Batch(parent, distant, material, true, depth)
+      this.sun = new Batch(parent, geometry, material, sunLayer, depth)
+      if (distant) this.penumbra = new Batch(parent, distant, material, sunLayer, depth)
     }
     const cells = new Map<number, Instance[]>()
     for (const entry of items) {
@@ -195,12 +203,15 @@ export class Stand {
           if (dx * dx + dz * dz < 10.7 || (v > 0 && v < plot.span && Math.abs(dz * plot.sin - dx * plot.cos) < 3.12))
             continue
         }
-        if (direct && near(x, y, z, r, view)) {
+        const seen = direct && near(x, y, z, r, view)
+        if (seen) {
           this.detail[i] = Number(d < (close + r * 0.19 + 2 * this.detail[i]) ** 2)
           const draw = this.far && !this.detail[i] ? this.far : this.near
           draw.add(i)
-        } else if (mirror && near(x, y, z, r, reflected!)) {
-          ;(this.far ?? this.near).add(i)
+        }
+        if (mirror && near(x, y, z, r, reflected!)) {
+          const batch = this.diffuse && (!seen || !this.detail[i]) ? this.diffuse : this.reflection
+          batch.add(i)
         }
         if (sun && near(x, y, z, r, sunlight)) {
           const distant = this.penumbra && (x - a.focal[0]) ** 2 + (z - a.focal[1]) ** 2 > cast * cast
@@ -210,6 +221,8 @@ export class Stand {
     }
     this.near.upload(this.source)
     this.far?.upload(this.source)
+    this.reflection.upload(this.source)
+    this.diffuse?.upload(this.source)
     this.sun?.upload(this.source)
     this.penumbra?.upload(this.source)
   }

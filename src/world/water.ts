@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Land } from './land'
+import { mirrorLayer } from './visibility'
 import { tau, Random } from './random'
 
 /** One seamless field of wave derivatives. Two rotated readings at distinct
@@ -207,25 +208,92 @@ export class WaterMirror {
   private readonly clip = new T.Vector4()
   private readonly corner = new T.Vector4()
   private readonly size = new T.Vector2()
+  private readonly crop = new T.Matrix4()
   private last = -10
   private facing = ''
   private repaint = false
-  constructor(private mesh: ReturnType<typeof water>) {
+  constructor(
+    private mesh: ReturnType<typeof water>,
+    private land: Land
+  ) {
     this.view.layers.set(0)
+    this.view.layers.enable(mirrorLayer)
     this.target.texture.colorSpace = T.SRGBColorSpace
     const vertices = mesh.geometry.attributes.position
-    const areas = new Map<number, T.Box3>()
-    for (const i of mesh.geometry.index!.array) {
-      const x = vertices.getX(i),
-        z = vertices.getZ(i)
-      const key = Math.floor(x / 7) * 1024 + Math.floor(z / 7)
+    const areas = new Map<number, T.Box3>(),
+      idx = mesh.geometry.index!.array
+    const depth = mesh.geometry.attributes.depth
+    for (let j = 0; j < idx.length; j += 3) {
+      if (Math.max(depth.getX(idx[j]), depth.getX(idx[j + 1]), depth.getX(idx[j + 2])) < -0.025) continue
+      const x = vertices.getX(idx[j]),
+        z = vertices.getZ(idx[j])
+      const key = Math.floor(x / 3) * 1024 + Math.floor(z / 3)
       let box = areas.get(key)
       if (!box) areas.set(key, (box = new T.Box3()))
-      box.expandByPoint(this.point.set(x, 0.05, z))
+      for (let k = 0; k < 3; k++) box.expandByPoint(this.point.fromBufferAttribute(vertices, idx[j + k]))
     }
-    this.wet = Array.from(areas.values(), b => b.expandByScalar(0.81))
+    this.wet = Array.from(areas.values(), b => b.expandByScalar(0.024))
   }
-  prepare(cam: T.PerspectiveCamera, sun: T.DirectionalLight, mist: T.Fog, t: number, software: boolean) {
+  /** Crop the reflection at the actual visible banks. The shader continues
+   * to address the full image. Align the cropped projection to texels and
+   * leave a gutter for ripple displacement and bilinear sampling. */
+  private banks(cam: T.PerspectiveCamera, mist: T.Fog, projection: T.Matrix4) {
+    let l = 1,
+      r = -1,
+      b = 1,
+      t = -1
+    const p = this.corner
+    for (const box of this.wet) {
+      if (
+        box.distanceToPoint(cam.position) > mist.far * 1.35 ||
+        !this.frame.intersectsBox(box) ||
+        this.land.hidesWater(cam.position, box)
+      )
+        continue
+      for (let i = 0; i < 8; i++) {
+        p.set(
+          i & 1 ? box.min.x : box.max.x,
+          i & 2 ? box.min.y : box.max.y,
+          i & 4 ? box.min.z : box.max.z,
+          1
+        ).applyMatrix4(projection)
+        if (p.w <= 0) {
+          l = b = -1
+          r = t = 1
+          break
+        }
+        l = Math.min(l, p.x / p.w)
+        r = Math.max(r, p.x / p.w)
+        b = Math.min(b, p.y / p.w)
+        t = Math.max(t, p.y / p.w)
+      }
+      if (l <= -1 && r >= 1 && b <= -1 && t >= 1) break
+    }
+    if (l > r || b > t) return false
+    const { width: w, height: h } = this.target
+    const x0 = Math.max(0, Math.floor(w * (0.5 + 0.5 * l - 0.014)) - 2)
+    const x1 = Math.min(w, Math.ceil(w * (0.5 + 0.5 * r + 0.014)) + 2)
+    const y0 = Math.max(0, Math.floor(h * (0.5 + 0.5 * b - 0.029)) - 2)
+    const y1 = Math.min(h, Math.ceil(h * (0.5 + 0.5 * t + 0.029)) + 2)
+    const width = x1 - x0,
+      height = y1 - y0
+    if (width <= 0 || height <= 0) return false
+    this.target.scissorTest = true
+    this.target.scissor.set(x0, y0, width, height)
+    this.target.viewport.copy(this.target.scissor)
+    this.crop.makeScale(w / width, h / height, 1)
+    this.crop.setPosition((w - x1 - x0) / width, (h - y1 - y0) / height, 0)
+    this.view.projectionMatrix.premultiply(this.crop)
+    return true
+  }
+  prepare(
+    renderer: T.WebGLRenderer,
+    cam: T.PerspectiveCamera,
+    sun: T.DirectionalLight,
+    mist: T.Fog,
+    t: number,
+    software: boolean
+  ) {
     const u = this.mesh.material.uniforms
     u.uTime.value = t
     u.uSun.value.copy(sun.position).sub(sun.target.position).normalize()
@@ -243,12 +311,32 @@ export class WaterMirror {
       }
       return
     }
-    this.frame.setFromProjectionMatrix(this.combined.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
-    if (!this.wet.some(box => box.distanceToPoint(cam.position) < mist.far && this.frame.intersectsBox(box))) return
     const m = this.view
-    const signature = cam.matrixWorld.elements.join(',') + ':' + cam.fov + ':' + cam.aspect
+    renderer.getDrawingBufferSize(this.size)
+    const scale = Math.min(software ? 0.46 : 0.575, (software ? 696 : 1430) / Math.max(this.size.x, this.size.y))
+    const width = Math.ceil(this.size.x * scale),
+      height = Math.ceil(this.size.y * scale)
+    const signature =
+      cam.matrixWorld.elements.join(',') +
+      ':' +
+      cam.fov +
+      ':' +
+      cam.aspect +
+      ':' +
+      width +
+      ':' +
+      height +
+      ':' +
+      (this.land.terrain.geometry.attributes.position as T.BufferAttribute).version
     this.repaint = this.facing !== signature || t < this.last || t - this.last > (software ? 0.59 : 0.041)
+    if (this.facing === signature) {
+      if (!this.target.scissorTest) return
+      u.uReflect.value = 1
+      return this.frame
+    }
+    this.frame.setFromProjectionMatrix(this.combined.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
     this.facing = signature
+    this.target.scissorTest = false
     m.position.copy(cam.position)
     m.position.y = 0.1 - m.position.y
     m.up.setFromMatrixColumn(cam.matrixWorld, 1).reflect(this.normal)
@@ -276,18 +364,19 @@ export class WaterMirror {
     p[6] = c.y
     p[10] = c.z + 1
     p[14] = c.w
-    m.projectionMatrixInverse.copy(m.projectionMatrix).invert()
     const projection = u.uMirror.value.multiplyMatrices(m.projectionMatrix, m.matrixWorldInverse)
+    this.target.setSize(width, height)
+    if (!this.banks(cam, mist, projection)) return
+    m.projectionMatrixInverse.copy(m.projectionMatrix).invert()
     u.uReflect.value = 1
     u.uGlass.value = this.target.texture
-    return this.frame.setFromProjectionMatrix(projection)
+    return this.frame.setFromProjectionMatrix(
+      this.combined.multiplyMatrices(m.projectionMatrix, m.matrixWorldInverse)
+    )
   }
-  render(renderer: T.WebGLRenderer, scene: T.Scene, software: boolean) {
+  render(renderer: T.WebGLRenderer, scene: T.Scene) {
     if (!this.repaint) return
     this.repaint = false
-    renderer.getDrawingBufferSize(this.size)
-    const scale = Math.min(software ? 0.46 : 0.575, (software ? 696 : 1430) / Math.max(this.size.x, this.size.y))
-    this.target.setSize(Math.ceil(this.size.x * scale), Math.ceil(this.size.y * scale))
     this.last = this.mesh.material.uniforms.uTime.value
     // Include sails, pennants, people and lanterns, but never the water
     // itself: there is no recursive reflection or texture feedback.

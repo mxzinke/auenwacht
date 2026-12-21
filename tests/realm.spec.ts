@@ -345,10 +345,7 @@ test('Spielmann · Im Hofrat haben Dorf, Saiten und Gefechte ihre eigene Lautst�
   expect(faults).toEqual([])
 })
 
-test('Gasse · im Hochformat bauen und bei fehlendem Stein den Anbau verwehren', async ({
-  browser,
-  baseURL,
-}) => {
+test('Gasse · im Hochformat bauen und bei fehlendem Stein den Anbau verwehren', async ({ browser, baseURL }) => {
   const page = await browser.newPage({ viewport: { width: 820, height: 1180 }, hasTouch: true, baseURL })
   const tap = (id: string) => button(page, id).tap()
   const tools = page.locator('#tools')

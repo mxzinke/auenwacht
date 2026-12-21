@@ -164,6 +164,30 @@ export class Land {
     this.terrain = new T.Mesh(geo, mat)
     this.terrain.receiveShadow = true
   }
+  /** Does a solid ridge hide this entire patch of water? Check slices
+   * through the pyramid from the eye to the patch. A positive result
+   * requires EVERY terrain vertex under one slice to be higher than its
+   * top edge. A single gap keeps the reflection, even at grazing angles. */
+  hidesWater(eye: T.Vector3, box: T.Box3) {
+    const { w, h, x0, z0 } = this.g
+    for (const f of [0.83, 0.65, 0.91, 0.45, 0.96, 0.25]) {
+      const top = mix(eye.y, box.max.y, f) + 0.03
+      const x = Math.floor(mix(eye.x, box.min.x, f)) - x0
+      const z = Math.floor(mix(eye.z, box.min.z, f)) - z0
+      const r = Math.ceil(mix(eye.x, box.max.x, f)) - x0
+      const b = Math.ceil(mix(eye.z, box.max.z, f)) - z0
+      if (x < 0 || z < 0 || r >= w || b >= h) continue
+      let blocked = true
+      for (let j = z; j <= b && blocked; j++)
+        for (let i = x; i <= r; i++)
+          if (this.field[j * w + i] <= top) {
+            blocked = false
+            break
+          }
+      if (blocked) return true
+    }
+    return false
+  }
   // A single additive field gives the light from every lantern a pool on
   // the uneven ground. There is no hardware light per window.
   lanterns(lights: T.Vector3[]) {

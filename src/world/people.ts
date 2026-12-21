@@ -15,6 +15,8 @@ import {
   radius,
 } from '../state'
 import { Kit } from './kit'
+import { actorLayer, mirrorLayer, sunLayer } from './visibility'
+import type { Aperture } from './stands'
 import { furrow } from '../realm'
 import { entrance } from './gable'
 import { project } from './streets'
@@ -61,28 +63,70 @@ const off = new T.Object3D(),
 /** Articulated parts are re-used, one instanced draw per distinct part. */
 const down = new T.Vector3(0, -1, 0),
   bone = new T.Vector3()
+class Cast extends T.Group {
+  view?: T.Frustum
+  sunlight?: T.Frustum
+  mirror?: T.Frustum
+}
+const bounds = new T.Sphere()
 class Part {
-  mesh: T.InstancedMesh
-  constructor(parent: T.Group, geometry: T.BufferGeometry, material: T.Material, capacity = 40) {
-    this.mesh = new T.InstancedMesh(geometry, material, capacity)
-    this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    this.mesh.count = 0
-    this.mesh.frustumCulled = false
-    this.mesh.layers.set(1)
-    this.mesh.receiveShadow = true
-    this.mesh.castShadow = material instanceof T.MeshLambertMaterial
-    parent.add(this.mesh)
+  readonly mesh: T.InstancedMesh
+  private readonly copies: T.InstancedMesh[] = []
+  private readonly casts: boolean
+  private sunlight?: T.InstancedMesh
+  private reflected?: T.InstancedMesh
+  constructor(
+    private parent: Cast,
+    private geometry: T.BufferGeometry,
+    private material: T.Material,
+    capacity = 40
+  ) {
+    this.casts = material instanceof T.MeshLambertMaterial
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere()
+    this.mesh = this.batch(actorLayer, capacity)
   }
-  private put() {
-    const m = this.mesh
+  private batch(layer: number, capacity = 8) {
+    const m = new T.InstancedMesh(this.geometry, this.material, capacity)
+    m.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    m.count = 0
+    m.frustumCulled = false
+    m.layers.set(layer)
+    m.receiveShadow = layer !== sunLayer
+    m.castShadow = layer === sunLayer
+    this.parent.add(m)
+    this.copies.push(m)
+    return m
+  }
+  reset() {
+    for (const m of this.copies) m.count = 0
+  }
+  finish() {
+    for (const m of this.copies) {
+      m.visible = m.count > 0
+      if (!m.visible) continue
+      const a = m.instanceMatrix
+      a.clearUpdateRanges()
+      a.addUpdateRange(0, m.count * 16)
+      a.needsUpdate = true
+    }
+  }
+  private insert(m: T.InstancedMesh) {
     if (m.count === m.instanceMatrix.count) {
       const array = new Float32Array(m.count * 32)
       array.set(m.instanceMatrix.array)
       m.dispose()
       m.instanceMatrix = new T.InstancedBufferAttribute(array, 16).setUsage(T.DynamicDrawUsage)
     }
+    m.setMatrixAt(m.count++, matrix)
+  }
+  private put() {
     off.updateMatrix()
-    m.setMatrixAt(m.count++, matrix.multiplyMatrices(base.matrix, off.matrix))
+    matrix.multiplyMatrices(base.matrix, off.matrix)
+    bounds.copy(this.geometry.boundingSphere!).applyMatrix4(matrix)
+    const { view, sunlight, mirror } = this.parent
+    if (!view || view.intersectsSphere(bounds)) this.insert(this.mesh)
+    if (this.casts && sunlight?.intersectsSphere(bounds)) this.insert((this.sunlight ??= this.batch(sunLayer)))
+    if (mirror?.intersectsSphere(bounds)) this.insert((this.reflected ??= this.batch(mirrorLayer)))
   }
   emit(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1, sy = s, sz = s) {
     off.position.set(x, y, z)
@@ -382,7 +426,7 @@ function gait(h: Mount, t: number, phase: number, stride: number, gait: 'walk' |
 }
 
 export class People {
-  group = new T.Group()
+  group = new Cast()
   readonly colours = new T.Group()
   private parts: Part[] = []
   private bodies: Wardrobe[]
@@ -1179,11 +1223,23 @@ export class People {
       })
     }
   }
-  update(state: State, tick: number, dt: number, eye: T.Vector3, far = 150, craft = 1) {
+  update(
+    state: State,
+    tick: number,
+    dt: number,
+    eye: T.Vector3,
+    far: number,
+    craft: number,
+    visibility?: Aperture,
+    cast = false
+  ) {
+    this.group.view = visibility?.view
+    this.group.sunlight = cast ? visibility?.sunlight : undefined
+    this.group.mirror = visibility?.reflected
     this.eye.copy(eye)
     this.range = (far + 3) ** 2
     this.finery = [17, 26, 38, 53][craft] ** 2
-    for (const part of this.parts) part.mesh.count = 0
+    for (const part of this.parts) part.reset()
     const t = tick * 0.1
     this.refreshPaths(state)
     if (this.land.lanes.length) this.neighbours(state, t)
@@ -1317,14 +1373,7 @@ export class People {
       this.wings[0].emit(0, 0, 0, 0, 0, 0.147 - flap)
       this.wings[1].emit(0, 0, 0, 0, 0, 0.147 + flap)
     }
-    for (const b of this.parts) {
-      b.mesh.visible = b.mesh.count > 0
-      if (!b.mesh.visible) continue
-      const a = b.mesh.instanceMatrix
-      a.clearUpdateRanges()
-      a.addUpdateRange(0, b.mesh.count * 16)
-      a.needsUpdate = true
-    }
+    for (const part of this.parts) part.finish()
     this.obscured.forEach((mark, i) => {
       mark.instanceMatrix = this.guards[i].body.mesh.instanceMatrix
       mark.count = this.guards[i].body.mesh.count

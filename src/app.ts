@@ -110,6 +110,7 @@ export class App {
   private sound = new Soundscape()
   private lastListen = -1000
   private lastFrame = 0
+  private stillLife = ''
   private elapsed = 0
   private lastTime = 0
   private lastPoll = 0
@@ -189,6 +190,7 @@ export class App {
         true
       )
     document.addEventListener('visibilitychange', () => {
+      this.stillLife = ''
       this.lastTime = this.lastFrame = performance.now()
       if (document.hidden) this.autosave()
     })
@@ -616,6 +618,21 @@ export class App {
     this.lastFrame = now
     const s = this.state,
       w = this.world
+    // A book pauses a solo game. Keep the last painted background until
+    // the reader changes the view or closes the book. Duels keep moving.
+    if (this.modal && !this.net) {
+      const signature = [
+        this.generation,
+        innerWidth,
+        innerHeight,
+        s.tick,
+        this.settings.light,
+        ...Object.values(this.settings.detail),
+        ...Object.values(w.goal),
+      ].join('/')
+      if (signature === this.stillLife) return
+      this.stillLife = signature
+    } else this.stillLife = ''
     this.input.frame(dt)
     this.track()
     const speed = this.net ? (this.status === 'playing' ? 1 : 0) : this.running ? this.speed : 0
