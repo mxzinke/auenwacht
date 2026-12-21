@@ -321,8 +321,8 @@ function works(m: HouseKit, mine: boolean) {
     crate(m, 0.24, 0, 1.74)
   }
 }
-export function house(kind: Kind, id: number, side: number, ornate = true) {
-  if (kind === 'gable') return gable(id, ornate)
+export function house(kind: Kind, id: number, side: number, ornate = true, ends?: number[]) {
+  if (kind === 'gable') return gable(id, ornate, ends)
   if (kind === 'church') return church(side, ornate)
   if (kind === 'stable') return stable(side, ornate)
   const m = new HouseKit()

@@ -5,8 +5,8 @@ import { Dark, Gold, Metal, Oak, Wood, tint } from './palette'
 import { ridge, roofPlane } from './shingles'
 import { Random, tau } from './random'
 
-// The party walls are blank. All the joinery, gutters, doors, jetties
-// and goods hoists belong to the street and rear court elevations.
+// Shared walls stay blank. The two outer elevations of a row have their
+// own windows. Joining or splitting two rows changes the exposed sides.
 const rows = [
   [0xefd6a8, 0xa4472d, 0x446450],
   [0xd6ac78, 0x45596b, 0x793f30],
@@ -19,7 +19,7 @@ const rows = [
 
 export const entrance = (id: number) => (id % 3 === 0 ? 0.533 : -0.536)
 
-export function gable(id: number, ornate = true) {
+export function gable(id: number, ornate = true, ends = [-1, 1]) {
   const m = new HouseKit(),
     r = new Random(id * 37879 + 105)
   const [lime, tile, shutters] = rows[id % rows.length]
@@ -76,9 +76,19 @@ export function gable(id: number, ornate = true) {
       }
       for (const s of [-1, 1]) {
         m.box(1.134 * s, 0.693, 0.991, 0.116, 1.222, 0.105, beam, Skin.Wood)
-        if (!front) windowBox(m, s * 0.564, 0.743, 1.018, 0.397, 0.418, shutters)
+        if (!front) windowBox(m, s * 0.564, 0.743, 1.018, 0.397, 0.418, shutters, false, (id + s) % 4 === 0)
         if (!bay || !front)
-          windowBox(m, s * 0.544, 1.916, 1.098, 0.431, step ? 0.491 : 0.625, step ? 0 : shutters, step)
+          windowBox(
+            m,
+            s * 0.544,
+            1.916,
+            1.098,
+            0.431,
+            step ? 0.491 : 0.625,
+            step ? 0 : shutters,
+            step,
+            (id + (front ? 1 : 3) + s) % 4 === 0
+          )
         if (front && ornate && !bay && !step && id % 2 === 1) planter(m, s * 0.544, 1.51, 1.218)
       }
       if (!step) {
@@ -158,10 +168,41 @@ export function gable(id: number, ornate = true) {
     m.beam(a, b, 0.096, Dark, 0.087)
     m.beam(a, e, 0.094, Dark, 0.114)
     m.beam(b, c, 0.094, Dark, 0.114)
-    if (ornate) {
-      m.box(s * 1.211, 1.94, 0, 0.043, 1.351, 0.104, beam, Skin.Wood)
-      for (const j of [-1, 1]) m.beam([s * 1.21, 1.305, j * 0.937], [s * 1.21, h - 0.041, 0], 0.07, beam)
-    }
+    if (ends.includes(s))
+      m.at(0, 0, 0, (s * Math.PI) / 2, () => {
+        const side = s * direction
+        m.box(0, 1.26, 1.217, 2.14, 0.135, 0.117, Dark, Skin.Wood)
+        m.box(0, h - 0.065, 1.228, 2.24, 0.103, 0.097, trim, Skin.Wood)
+        for (const x of [-0.984, 0, 0.984]) {
+          m.box(x, 1.29, 1.217, 0.096, h - 0.05, 0.083, step ? 0xd4a17b : beam, step ? Skin.Stone : Skin.Wood)
+          if (ornate) {
+            m.box(x, 1.191, 1.293, 0.135, 0.129, 0.171, trim, Skin.Wood)
+            m.beam([x, 0.945, 1.224], [x, 1.165, 1.331], 0.073, Wood)
+          }
+        }
+        for (const wing of [-1, 1]) {
+          if (!step) {
+            m.beam([wing * 0.953, 1.325, 1.238], [wing * 0.664, 1.528, 1.238], 0.066, trim)
+            m.beam([wing * 0.953, h - 0.049, 1.242], [wing * 0.712, h - 0.292, 1.242], 0.078, beam)
+          }
+          windowBox(m, wing * 0.488, 1.933, 1.251, 0.361, 0.515, step ? 0 : shutters, step, (id + s + wing) % 3 === 0)
+        }
+        windowBox(m, side * 0.466, 0.737, 1.221, 0.356, 0.41, shutters, stone)
+        if (ornate) {
+          if (id % 3 === 0) planter(m, side * 0.488, 1.57, 1.358)
+          m.box(-side * 0.494, 1.086, 1.286, 0.072, 0.054, 0.224, Dark, Skin.Wood)
+          lantern(m, -side * 0.494, 0.934, 1.378)
+          m.box(-side * 0.48, 0.027, 1.321, 0.802, 0.127, 0.258, Dark, Skin.Wood)
+          for (let j = 0; j < 3; j++)
+            for (let i = 0; i < 4 - j; i++) {
+              const x = side * (-0.48 + 0.178 * (i + j * 0.5 - 1.5)),
+                y = 0.179 + j * 0.154
+              const z = 1.437 + 0.023 * Math.sin(i + id + j * 3)
+              m.tube([x, y, 1.194], [x, y, z], 0.086, 0.092, tint(Wood, 0.82), Skin.Wood, 8)
+              m.tube([x, y, z], [x, y, z + 0.004], 0.078, 0.078, i % 2 ? 0xb6854f : 0xc69b6b, Skin.Plain, 8)
+            }
+        }
+      })
   }
   m.box(0, peak + 0.022, 0, 0.122, 0.094, 2.418, tile, skin)
   ridge(m, [0, peak + 0.012, -1.216], [0, peak + 0.012, 1.216], tile)

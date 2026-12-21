@@ -6,6 +6,7 @@ import {
   type Building,
   type Wall,
   built,
+  beside,
   clamp,
   between,
   dist,
@@ -18,6 +19,7 @@ import { seat } from './seat'
 import { landmark } from './landmarks'
 import { fairground, feastHall } from './fair'
 import { Land } from './land'
+import { Hearths, type Hearth } from './hearths'
 import { GroundPatches, sunLayer } from './visibility'
 import type { Aperture } from './stands'
 import { water, WaterMirror } from './water'
@@ -110,6 +112,8 @@ function cutaway(shared: T.MeshLambertMaterial) {
 const sight = new T.Ray(),
   obstruction = new T.Vector3(),
   outline = new T.Box3()
+const doorRay = new T.Raycaster()
+const crossings: T.Intersection[] = []
 
 class Structure extends T.Group {
   trim?: T.Mesh
@@ -120,8 +124,8 @@ class Structure extends T.Group {
   readonly boundary = new T.Box3()
   readonly faces: T.Mesh[] = []
   readonly flags: { geo: T.PlaneGeometry; size: number }[] = []
-  readonly smoke: T.Sprite[] = []
-  readonly lamps: T.Sprite[] = []
+  readonly smoke: T.Vector3[] = []
+  readonly lamps: T.Vector3[] = []
   readonly sails: T.Mesh[] = []
 }
 
@@ -160,8 +164,10 @@ export class World {
   private flora?: Flora
   private geometryKey = ''
   private readonly flags: { geo: T.PlaneGeometry; size: number }[] = []
-  private readonly chimneys: T.Sprite[] = []
-  private readonly lights: T.Sprite[] = []
+  private readonly trails = new Hearths(this.puffs)
+  private readonly halos = new Hearths(this.puffs, true)
+  private readonly chimneys: Hearth[] = []
+  private readonly lights: Hearth[] = []
   private readonly windmills: T.Mesh[] = []
   private readonly cloth = [0, 1, 2].map(heraldry)
   private readonly flagPaint = [0, 1, 2, 2, 2].map(
@@ -221,7 +227,7 @@ export class World {
     }
     this.people = new People(this.landscape, this.material, this.puffs, catalog.envoyTicks)
     this.blueprint = new Blueprint(this.material, this.landscape, side)
-    this.scene.add(this.people.group, this.blueprint.group)
+    this.scene.add(this.people.group, this.blueprint.group, this.trails, this.halos)
     this.actors(state, state.tick, 0.016)
     this.terrainWater = water(this.landscape)
     this.glass = new WaterMirror(this.terrainWater, this.landscape)
@@ -266,39 +272,12 @@ export class World {
       group.add(cloth)
       group.flags.push({ geo, size: f.size })
     }
-    for (const [x, py, z] of m.smoke) {
-      for (let j = 0; j < 6; j++) {
-        const s = new T.Sprite(
-          new T.SpriteMaterial({
-            map: this.puffs,
-            color: 0xfaf0d7,
-            transparent: true,
-            opacity: 0.26,
-            depthWrite: false,
-          })
-        )
-        s.position.set(x, py, z)
-        s.userData.base = [x, py, z, j]
-        s.layers.set(1)
-        group.smoke.push(s)
-        group.add(s)
-      }
-    }
-    for (const p of m.lights) {
-      const o = new T.Sprite(
-        new T.SpriteMaterial({ color: 0xff9a32, blending: T.AdditiveBlending, map: this.puffs, depthWrite: false })
-      )
-      o.position.set(...p)
-      o.scale.setScalar(0.866)
-      o.visible = false
-      o.layers.set(1)
-      group.lamps.push(o)
-      group.add(o)
-    }
+    for (const p of m.smoke) group.smoke.push(new T.Vector3(...p))
+    for (const p of m.lights) group.lamps.push(new T.Vector3(...p))
     this.structures.add(group)
     return group
   }
-  private building(b: Building, i: number, side: number, state: State, manned: boolean) {
+  private building(b: Building, i: number, side: number, state: State, manned: boolean, ends?: number[]) {
     const [x, z] = b.at
     const t = state.towns[side]
     const ornate = this.detail.craft >= 2
@@ -312,7 +291,7 @@ export class World {
           : castle(side, t.keep, t.infirmary)
         : b.kind === 'tower'
           ? watchtower(side, manned)
-          : house(b.kind, i, side, ornate)
+          : house(b.kind, i, side, ornate, ends)
     if (
       ornate &&
       built(b) &&
@@ -424,20 +403,29 @@ export class World {
       this.pickables.push(...group.faces)
       this.windmills.push(...group.sails)
       this.flags.push(...group.flags)
-      this.chimneys.push(...group.smoke)
-      this.lights.push(...group.lamps)
+      group.updateMatrix()
+      for (const p of group.smoke) this.chimneys.push({ at: p.clone().applyMatrix4(group.matrix), home: group })
+      for (const p of group.lamps) this.lights.push({ at: p.clone().applyMatrix4(group.matrix), home: group })
     }
     state.towns.forEach((t, s) => {
       t.buildings.forEach((b, i) => {
         if (!b) return
         const upgrade = b.kind === 'castle' ? [t.keep, t.infirmary, b.rank, b.masons > 0, this.detail.craft] : null
         const manned = watches.has(s + '-' + i)
+        const ends =
+          b.kind === 'gable'
+            ? [-1, 1].filter(sign => {
+                const adjacent = beside(b.at, (Math.round(((b.bearing ?? 0) * 4) / Math.PI) + 8) % 8, sign)
+                return !t.buildings.some(other => other?.kind === 'gable' && dist(other.at, adjacent) < 0.1)
+              })
+            : undefined
         const id = [
           'b',
           s,
           i,
           this.detail.craft,
           manned,
+          ends,
           b.kind,
           b.at,
           this.landscape.y(...b.at).toFixed(4),
@@ -445,7 +433,7 @@ export class World {
           b.bearing ?? b.path.at(-2),
           upgrade,
         ].join(':')
-        add(id, () => this.building(b, i, s, state, manned))
+        add(id, () => this.building(b, i, s, state, manned, ends))
       })
       t.walls.forEach(w =>
         add(
@@ -509,7 +497,7 @@ export class World {
         group.top = shape.boundingBox!.max.y
         group.boundary.copy(shape.boundingBox!).applyMatrix4(group.matrixWorld)
       }
-    this.landscape.lanterns(this.lights.map(s => s.getWorldPosition(new T.Vector3())))
+    this.landscape.lanterns(this.lights.map(s => s.at))
     this.lastNight = -1
     this.shadowCenter = [999, 999]
   }
@@ -630,10 +618,6 @@ export class World {
     this.terrainWater.material.uniforms.uLight.value = mix(1, 0.32, n)
     this.lamplight.value = clamp((n - 0.09) * 1.38)
     this.landscape.terrain.material.emissiveIntensity = this.lamplight.value * 0.32
-    for (const s of this.lights) {
-      s.visible = n > 0.12
-      s.material.opacity = this.lamplight.value * 0.14
-    }
   }
   arrive(on: boolean) {
     this.entrance = on
@@ -652,8 +636,8 @@ export class World {
     const room = this.candleRange
     room.fill(Infinity)
     for (const light of this.lights) {
-      if (light.layers.mask !== 2) continue
-      const p = clip.setFromMatrixPosition(light.matrixWorld)
+      if (light.home.lowered) continue
+      const p = light.at
       const score = p.distanceToSquared(ahead) + 0.48 * p.distanceToSquared(this.camera.position)
       if (score >= room[7]) continue
       let i = 7
@@ -721,6 +705,8 @@ export class World {
     const inspect = !this.entrance && v.distance < (following ? 31 : 16.5) && v.tilt < 1.17
     sight.origin.copy(eye)
     this.camera.getWorldDirection(sight.direction)
+    doorRay.ray.copy(sight)
+    doorRay.far = Math.min(10.5, v.distance * 0.836)
     for (const b of this.models.values()) {
       if (!b.baseRadius) {
         this.finishBuilding(b, eye)
@@ -738,10 +724,16 @@ export class World {
         ) {
           const pad = b.lowered ? 0.21 : 0
           outline.copy(b.boundary).expandByScalar(pad)
-          cut =
+          if (
             outline.containsPoint(eye) ||
-            (!!sight.intersectBox(outline, obstruction) &&
-              obstruction.distanceTo(eye) < Math.min(10.5, v.distance * 0.836))
+            (sight.intersectBox(outline, obstruction) && obstruction.distanceTo(eye) < doorRay.far)
+          ) {
+            // A chimney, bay or overhanging eave can make a building's
+            // envelope much wider than its actual walls along the alley.
+            crossings.length = 0
+            b.faces[0].raycast(doorRay, crossings)
+            cut = crossings.length > 0
+          }
         }
       }
       this.finishBuilding(b, eye)
@@ -996,17 +988,8 @@ export class World {
       p.needsUpdate = true
       geo.computeVertexNormals()
     }
-    this.chimneys.forEach((s, i) => {
-      const [x, y, z, j] = s.userData.base as number[]
-      const v = (t * 0.219 + j / 6 + (i - j) * 0.1687) % 1
-      s.position.set(
-        x + v * v * 1.39 + Math.sin(t * 1.8 + i) * v * 0.134,
-        y + v * 2.33,
-        z + 0.2 * Math.sin(i + v * tau)
-      )
-      s.scale.setScalar(0.371 + v * 1.02)
-      s.material.opacity = 0.53 * (1 - v)
-    })
+    this.trails.smoke(this.chimneys, t, this.paints.sway.value, this.visibility)
+    this.halos.light(this.lights, t, this.lastNight > 0.12 ? this.lamplight.value : 0, this.visibility)
     if (reflected) {
       const focus = this.paints.focus.value
       this.paints.focus.value = 0
@@ -1035,6 +1018,8 @@ export class World {
     this.people.dispose()
     this.pass.dispose()
     this.sun.shadow.dispose()
+    this.trails.material.dispose()
+    this.halos.material.dispose()
     this.puffs.dispose()
     for (const m of this.flagPaint) m.dispose()
     for (const m of this.cloth) m.dispose()

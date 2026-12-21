@@ -70,12 +70,34 @@ export function windowBox(
   w = 0.42,
   h = 0.55,
   shutters = 0,
-  arched = false
+  arched = false,
+  closed = false
 ) {
   const half = w * 0.5,
     bot = y - h / 2,
     top = y + h / 2
   m.box(x, y, z, w + 0.095, h + 0.09, 0.07, Dark)
+  if (closed && shutters && !arched) {
+    m.box(x, bot - 0.045, z + 0.055, w + 0.19, 0.08, 0.19, 0xcfbfa1)
+    for (const sign of [-1, 1]) {
+      const leaf = x + sign * w * 0.251
+      m.box(leaf, y, z + 0.064, w * 0.474, h + 0.005, 0.066, shutters, Skin.Board, 0.78)
+      m.beam(
+        [leaf + sign * w * 0.154, bot + h * 0.19, z + 0.101],
+        [leaf - sign * w * 0.154, top - h * 0.19, z + 0.101],
+        0.028,
+        tint(shutters, 0.76),
+        0.022
+      )
+      for (const d of [-1, 1]) {
+        m.box(leaf, y + h * 0.32 * d, z + 0.109, w * 0.476, 0.034, 0.022, Metal)
+        m.cylinder(x + sign * (half + 0.011), y + h * 0.32 * d - 0.053, z + 0.112, 0.013, 0.013, 0.094, Dark, 6)
+      }
+    }
+    m.box(x, y - 0.04, z + 0.127, 0.117, 0.027, 0.02, Metal)
+    m.box(x + 0.047, y - 0.04, z + 0.139, 0.017, 0.056, 0.018, Gold)
+    return
+  }
   m.box(x, y, z + 0.04, w, h, 0.03, 0x30414d, Skin.Glass)
   if (arched) {
     for (let i = 0; i < 8; i++) {

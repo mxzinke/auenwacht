@@ -73,6 +73,12 @@ try {
       const r = await copy.frame(0)
       const q = new World(document.createElement('canvas'), catalog, r, 0, appearance('royal'))
       compare(w, q, desc)
+      check([...w.models.keys()].sort(), [...q.models.keys()].sort(), 'buildings ' + desc)
+      check(
+        w.lights.map(p => p.at.toArray().join(',')).sort(),
+        q.lights.map(p => p.at.toArray().join(',')).sort(),
+        'windows ' + desc
+      )
       q.dispose()
       copy.dispose()
     }
@@ -97,6 +103,19 @@ try {
     await step({ type: 'build', kind: 'farm', at: [-11, 5] })
     await step({ type: 'build', kind: 'smithy', at: [5, 5] })
     await saved('rebuilt')
+    await step({ type: 'street', at: [-18, -24], facing: 0, count: 3 })
+    w.refresh(await sim.frame(400))
+    const sideWindows = () => w.lights.filter(l => l.home.faces[0]?.userData.hit?.index === 10).length
+    const closed = sideWindows()
+    if (!closed) throw Error('House unfinished')
+    await saved('joined')
+    await step({ type: 'demolish', site: 11 })
+    if (sideWindows() <= closed) throw Error('Side windows missing')
+    await saved('split')
+    await step({ type: 'street', at: [-15.5, -24], facing: 0, count: 1 })
+    w.refresh(await sim.frame(400))
+    if (sideWindows() !== closed) throw Error('Shared wall still has windows')
+    await saved('rejoined')
     w.dispose()
     sim.dispose()
     for (const name of ['aue', 'forst']) {
