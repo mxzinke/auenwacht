@@ -2,13 +2,13 @@ import * as T from 'three'
 import type { Level } from './quality'
 import { Kit, type Vec } from './kit'
 import { Random, noise, tau, hash } from './random'
-import { Bark, Wood, Straw, Gold, Stone, Leaf, tint } from './palette'
+import { Bark, Wood, Straw, Gold, Stone, tint } from './palette'
 import { dist, mirror, radius, segment, type State, type Point } from '../state'
 import { fence, cart } from './details'
 import { Land } from './land'
 import { crag } from './crag'
-import { bareTree } from './grove'
-import { leafy, fir } from './boughs'
+import { leafy, fir, hedgerow } from './boughs'
+import type { FloraPaint } from './canopy'
 import { Skin } from './materials'
 
 type Instance = { x: number; y: number; z: number; yaw: number; scale: number; sy: number; color: number }
@@ -55,17 +55,6 @@ export class Instances {
   }
 }
 
-function bush(seed: number) {
-  const k = new Kit(),
-    r = new Random(seed)
-  for (let i = 0; i < 5; i++) {
-    const x = r.n(-0.373, 0.43),
-      z = r.n(-0.35, 0.35),
-      d = r.n(0.23, 0.443)
-    k.blob(x, d * 0.58, z, d, d * r.n(0.77, 1.12), d, tint(Leaf, r.n(0.94, 1.48)), 0.39, 0.22, Skin.Leaves)
-  }
-  return k.geometry()
-}
 function rock(seed: number, col = Stone) {
   const k = new Kit(),
     r = new Random(seed)
@@ -181,59 +170,6 @@ function silhouette(pine: boolean) {
   }
   return b.geometry()
 }
-// These paints live as long as the valley. Disposing them after every new
-// road forces drivers to compile the entire foliage pipeline again.
-export class FloraPaint {
-  readonly leaves: T.Material
-  readonly focus = { value: 0 }
-  readonly simple = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
-  constructor(mat: T.Material) {
-    this.leaves = mat.clone()
-    this.leaves.alphaTest = 0.389
-    // Exclude only the whole tree crossed by the sight line. An
-    // instance-wide vertex decision leaves no stippling in the sky or on
-    // the cart. Unaffected trees keep their original silhouettes.
-    this.leaves.onBeforeCompile = shader => {
-      shader.uniforms.uFocus = this.focus
-      shader.vertexShader =
-        'uniform float uFocus; varying float vCluster;\n' +
-        shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          `
-          #include <begin_vertex>
-          vCluster=uv.x>.25 && uv.y>.5 && uv.y<.75?1.:0.;
-          #ifdef USE_INSTANCING
-          float focus=abs(uFocus);
-          if(focus>0. && focus<(uFocus<0.?39.:27.)) {
-            mat4 eye=modelViewMatrix*instanceMatrix;
-            vec3 root=eye[3].xyz;
-            vec3 canopy=root+eye[1].xyz*4.77;
-            float r=length(instanceMatrix[0].xyz);
-            float reach=(-root.z-.5*eye[1].z)/focus;
-            float clear=uFocus<0.?1.05: .48;
-            float side=abs(root.x);
-            if(reach<(uFocus<0.?.963:.782) && root.y<clear && canopy.y>-.36 && side<clear+1.51*r)
-              transformed=vec3(0.);
-          }
-          #endif
-        `
-        )
-      shader.fragmentShader =
-        'varying float vCluster;\n' +
-        shader.fragmentShader.replace(
-          '#include <normal_fragment_begin>',
-          `
-          #include <normal_fragment_begin>
-          if(vCluster>.5 && !gl_FrontFacing)normal=-normal;
-        `
-        )
-    }
-  }
-  dispose() {
-    this.leaves.dispose()
-    this.simple.dispose()
-  }
-}
 export class Flora extends T.Group {
   readonly detail = new T.Group()
   readonly distant = new T.Group()
@@ -344,18 +280,18 @@ export function vegetation(
     return b
   }
   function treeModels(maker: (level: Level) => T.BufferGeometry) {
-    const b = make(maker(level), !software, trees)
+    const b = make(maker(level), !software || level >= 2, trees)
     if (level > 0) b.distant = maker(0)
     return b
   }
   const pines = [32, 85].map(seed => treeModels(l => fir(seed, l, winter)))
-  const oaks = (['oak', 'beech', 'birch'] as const).map((kind, i) =>
+  const oaks = (['oak', 'beech', 'birch', 'oak'] as const).map((kind, i) =>
     treeModels(l => {
-      const seed = [127, 56, 639][i]
-      return winter ? bareTree(seed, l > 0, i === 2) : leafy(seed, l, season, kind)
+      const seed = [127, 56, 639, 371][i]
+      return leafy(seed, l, season, kind)
     })
   )
-  const clump = make(bush(113), !software),
+  const clump = make(hedgerow(113, level, winter), !software, trees),
     stones = make(rock(38, 0x928e7e)),
     ledge = make(crag(816, 'shelf')),
     outcrop = make(crag(22, 'stone')),
@@ -366,9 +302,12 @@ export function vegetation(
   const corn = make(wheat(43), false),
     rushes = make(reeds(), false)
   const extras = new Kit()
-  if (software) group.proxy = simple
+  if (software) {
+    group.proxy = simple
+    simple.colorWrite = simple.depthWrite = false
+  }
   const silhouettes = software
-    ? [new Instances(silhouette(true), simple, true), new Instances(silhouette(false), simple, true)]
+    ? [new Instances(silhouette(true), simple, level < 2), new Instances(silhouette(false), simple, level < 2)]
     : null
   const areas = state.towns.flatMap(t => t.buildings.flatMap(b => (b ? [{ p: b.at, r: radius(b.kind) }] : [])))
   if (land.fair) areas.push({ p: land.fair.center, r: land.fair.size * 5.2 })
@@ -485,7 +424,7 @@ export function vegetation(
     const y = land.y(x, z),
       angle = rnd.n(0, tau)
     const id = hash(Math.floor(2 * x), Math.floor(z * 2))
-    const variant = evergreen ? Number(id < 0.48) : id < 0.18 ? 2 : id < 0.56 ? 1 : 0
+    const variant = evergreen ? Number(id < 0.48) : id < 0.16 ? 2 : id < 0.5 ? 1 : id < 0.78 ? 0 : 3
     const color = winter
       ? rnd.pick([0xf5ebdf, 0xe5f2fb, 0xfffcf5])
       : !evergreen && season === 2
@@ -620,8 +559,10 @@ export function vegetation(
   if (silhouettes) for (const b of silhouettes) b.finish(group.distant)
   for (const branch of [group.detail, group.distant])
     for (const part of branch.children) {
-      if (part instanceof T.InstancedMesh && (part.material === trees || part.material === simple))
-        part.userData.crown = true
+      if (part instanceof T.InstancedMesh && (part.material === trees || part.material === simple)) {
+        part.userData.crown = part.geometry !== clump.geometry
+        if (part.material === trees) part.customDepthMaterial = paint.depth
+      }
     }
   group.add(extras.mesh(mat))
   return group

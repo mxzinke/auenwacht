@@ -18,6 +18,8 @@ export enum Skin {
   Fir,
   Rock,
   Glass,
+  Beech,
+  Birch,
 }
 export const cells = 4
 export function paintAtlas() {

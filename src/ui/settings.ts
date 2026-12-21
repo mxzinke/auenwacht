@@ -1,3 +1,4 @@
+import type { Hour } from '../world/sunlight'
 import type { Hit } from '../world/world'
 import { appearance, type Detail, type Quality } from '../world/quality'
 import type { Kind, Fort, Land, Point } from '../state'
@@ -45,7 +46,7 @@ export interface Settings {
   detail: Detail
   sound: boolean
   music: boolean
-  light: 'day' | 'dusk' | 'night' | 'cycle'
+  light: Hour
   tips: boolean
   startLand: Land
   truce: number
@@ -76,7 +77,7 @@ export function preferences(): Settings {
     detail: appearance(),
     sound: false,
     music: false,
-    light: 'day',
+    light: 'cycle',
     tips: true,
     startLand: 'aue',
     truce: 60,

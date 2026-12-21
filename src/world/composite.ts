@@ -122,9 +122,25 @@ export class Composite {
   invalidate() {
     this.key = ''
   }
+  animated(look: Detail) {
+    return this.software
+      ? look.flora === 3 || look.shade === 3
+      : look.flora >= 2 || look.shade >= 2 || look.water === 3
+  }
+  private actors(scene: T.Scene, camera: T.PerspectiveCamera) {
+    const sky = scene.background
+    scene.background = null
+    camera.layers.set(2)
+    this.r.render(scene, camera)
+    camera.layers.set(1)
+    this.r.render(scene, camera)
+    scene.background = sky
+    camera.layers.enableAll()
+  }
   render(scene: T.Scene, camera: T.PerspectiveCamera, zoom: number, look: Detail, moving: boolean) {
     const r = this.r
     r.getDrawingBufferSize(this.resolution)
+    const live = this.animated(look)
     const factor = moving && this.software ? 0.49 : 1
     const width = Math.round(this.resolution.x * factor),
       height = Math.round(this.resolution.y * factor)
@@ -139,7 +155,7 @@ export class Composite {
       look.clarity +
       ',' +
       camera.fov
-    if (this.key !== key) {
+    if (live || this.key !== key) {
       this.key = key
       const msaa = !moving || !this.software
       const count = width * height
@@ -151,7 +167,7 @@ export class Composite {
         this.base.samples = samples
       }
       this.base.setSize(width, height)
-      this.colour.setSize(width, height)
+      if (!live) this.colour.setSize(width, height)
       const u = this.post.uniforms
       u.px.value.set(1 / width, 1 / height)
       u.range.value.set(camera.near, camera.far)
@@ -161,22 +177,17 @@ export class Composite {
       r.setRenderTarget(this.base)
       r.clear()
       r.render(scene, camera)
+      if (live) this.actors(scene, camera)
       this.quad.material = this.post
-      r.setRenderTarget(this.colour)
+      r.setRenderTarget(live ? null : this.colour)
       r.render(this.scene, this.lens)
+      if (live) return
       r.setRenderTarget(null)
     }
-    const sky = scene.background
-    scene.background = null
     this.quad.material = this.copy
     r.clear()
     r.render(this.scene, this.lens)
-    camera.layers.set(2)
-    r.render(scene, camera)
-    camera.layers.set(1)
-    r.render(scene, camera)
-    scene.background = sky
-    camera.layers.enableAll()
+    this.actors(scene, camera)
   }
   dispose() {
     this.quad.geometry.dispose()

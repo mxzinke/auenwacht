@@ -332,8 +332,8 @@ function menu(a: App) {
             '</p>')
       : '') +
     '<h3>Unter freiem Himmel</h3><div class="row">' +
-    (['day', 'dusk', 'night', 'cycle'] as const)
-      .map((l, i) => option('light:' + l, ['Tag', 'Abend', 'Nacht', 'Lauf der Sonne'][i], l === s.light))
+    (['dawn', 'day', 'dusk', 'night', 'cycle'] as const)
+      .map((l, i) => option('light:' + l, ['Morgen', 'Mittag', 'Abend', 'Nacht', 'Lauf der Sonne'][i], l === s.light))
       .join('') +
     '</div>' +
     '<h3>Die Kunst des Malers</h3><div class="row presets">' +

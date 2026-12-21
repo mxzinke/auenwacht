@@ -4,6 +4,7 @@ import { LocalGame, LanGame, inRoom, estimate, type Estimate, type Frame, type M
 import { DirectGame, Letter } from './letters'
 import { Edition } from './edition'
 import { Input } from './input'
+import { daylight } from './world/sunlight'
 import { World, type Hit, type View } from './world/world'
 import { appearance, dials, type Dial, type Quality, type Level } from './world/quality'
 import {
@@ -602,15 +603,8 @@ export class App {
     const speed = this.net ? (this.status === 'playing' ? 1 : 0) : this.running ? this.speed : 0
     const tick = s.tick + clamp((now - this.lastChange) * 0.01 * speed)
     this.elapsed += dt * (this.intro ? 1 : Math.max(0.25, speed))
-    const light = this.settings.light
-    this.night =
-      light === 'day'
-        ? 0
-        : light === 'dusk'
-          ? 0.49
-          : light === 'night'
-            ? 1
-            : Math.round(clamp(-Math.cos((tick / 6000) * 2 * Math.PI) * 1.3 + 0.32) * 36) / 36
+    const sun = daylight(this.settings.light, tick, w.landscape.season.value)
+    this.night = sun.night
     this.blueprint()
     w.actors(s, this.intro ? this.elapsed * 10 : tick, dt, !this.intro && !this.hidden)
     w.render(
@@ -618,7 +612,8 @@ export class App {
       dt,
       this.night,
       w.blueprint.group.visible && this.tool && !lineTool(this.tool) ? this.mark : null,
-      !!this.following
+      !!this.following,
+      sun.angle
     )
     this.hud.paint()
     const river = w.landscape.river

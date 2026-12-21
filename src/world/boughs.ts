@@ -2,7 +2,7 @@ import { Kit, type Vec } from './kit'
 import { Skin } from './materials'
 import { Bark, tint } from './palette'
 import { Random, tau } from './random'
-import { mix } from '../state'
+import { trunk } from './bark'
 import type { Level } from './quality'
 
 type Broadleaf = 'oak' | 'beech' | 'birch'
@@ -53,10 +53,12 @@ function shoot(k: Kit, a: Vec, b: Vec, r: number, s: number, c: number, n = 5) {
 /** A rounded clump with a single continuous wrap, shared lighting between
  * the centre and outer sprays and darker, cooler lower twigs. Small gaps
  * between clumps let the sky through and expose branches from below. */
-function tuft(k: Kit, r: Random, p: Vec, width: number, h: number, color: number, detail: Level, droop: boolean) {
+function tuft(k: Kit, r: Random, p: Vec, width: number, h: number, color: number, detail: Level, species: Broadleaf) {
+  const droop = species === 'birch'
+  const spray = droop ? Skin.Birch : species === 'beech' ? Skin.Beech : Skin.Spray
   const n = [5, 5, 6, 7][detail]
   const sections = 3
-  const inner = detail > 0 ? 0.655 : 0.88
+  const inner = detail > 0 ? 0.311 : 0.527
   const spin = r.n(0, tau),
     lean = r.n(-0.3, 0.32)
   const lighting = (v: Vec): Vec =>
@@ -78,90 +80,94 @@ function tuft(k: Kit, r: Random, p: Vec, width: number, h: number, color: number
       return { v, normal: lighting(v), light }
     })
   })
-  for (let i = 0; i < n; i++)
-    for (let j = 0; j < sections; j++) {
-      const l = (i + 1) % n
-      const a = rings[j][i],
-        b = rings[j][l],
-        c = rings[j + 1][l],
-        d = rings[j + 1][i]
-      const path = j === 0 ? [a, c, d] : j === sections - 1 ? [a, b, c] : [a, b, c, d]
-      const u = i / n,
-        v = (i + 1) / n,
-        y = 1 - j / sections,
-        z = y - 1 / sections
-      k.face(
-        path.map(q => q.v),
-        color,
-        Skin.Leaves,
-        j === 0
-          ? [
-              [(u + v) / 2, y],
-              [v, z],
-              [u, z],
-            ]
-          : j === sections - 1
+  if (detail === 0)
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < sections; j++) {
+        const l = (i + 1) % n
+        const a = rings[j][i],
+          b = rings[j][l],
+          c = rings[j + 1][l],
+          d = rings[j + 1][i]
+        const path = j === 0 ? [a, c, d] : j === sections - 1 ? [a, b, c] : [a, b, c, d]
+        const u = i / n,
+          v = (i + 1) / n,
+          y = 1 - j / sections,
+          z = y - 1 / sections
+        k.face(
+          path.map(q => q.v),
+          color,
+          Skin.Leaves,
+          j === 0
             ? [
-                [u, y],
-                [v, y],
-                [(u + v) / 2, z],
-              ]
-            : [
-                [u, y],
-                [v, y],
+                [(u + v) / 2, y],
                 [v, z],
                 [u, z],
-              ],
-        path.map(q => q.light),
-        path.map(q => q.normal)
-      )
-    }
-  const sprays = [7, 12, 16, 22][detail]
+              ]
+            : j === sections - 1
+              ? [
+                  [u, y],
+                  [v, y],
+                  [(u + v) / 2, z],
+                ]
+              : [
+                  [u, y],
+                  [v, y],
+                  [v, z],
+                  [u, z],
+                ],
+          path.map(q => q.light),
+          path.map(q => q.normal)
+        )
+      }
+  const sprays = [8, 14, 20, 26][detail]
   for (let j = 0; j < sprays; j++) {
-    // Each fan wraps a branch end. Turn the pairs in opposite directions
-    // and bend the leaf tips behind the lit centre, so a crown never reads
-    // as a sequence of horizontal shelves at a traveller's eye level.
-    const a = spin + j * 2.39996 + r.n(-0.3, 0.3)
-    const t = (j + 0.5) / sprays,
-      v = 0.983 - 1.947 * t
-    const l = Math.sqrt(1 - v * v)
-    const centre = polar(p, a, h * v * 0.797, width * l * r.n(0.69, 0.985))
-    const roll = r.n(-0.71, 0.71)
-    const side = width * r.n(0.58, 0.93) * (detail === 0 ? 1.193 : 1)
-    const value = h * r.n(0.824, 1.235) * (droop ? 1.17 : 1)
-    const edge = (x: number, y: number): Vec => {
-      const tx = side * (x * Math.cos(roll) + y * Math.sin(roll))
-      const ty = value * (y * Math.cos(roll) - x * Math.sin(roll))
-      const z = polar(centre, a + 1.57, ty * l, tx)
-      return polar(z, a, h * r.n(-0.163, 0.164), -ty * v - r.n(0.12, 0.31) * width)
+    // The stalk runs outward along the branch. Blades curl over in a
+    // loose arch and end below the ridge. Birch tips trail in long garlands.
+    const a = spin + j * 2.39996 + r.n(-0.42, 0.42)
+    const v = ((j + 0.37) / sprays) * 2 - 1
+    const latitude = Math.sqrt(1 - v * v * 0.814)
+    const offset = r.n(-0.18, 0.32) * width
+    const roll = r.n(-0.38, 0.38)
+    const side = width * r.n(0.316, 0.584) * [1.65, 1.26, 1.05, 0.95][detail]
+    const len = width * latitude * r.n(1.039, 1.488)
+    const slope = h * (r.n(-0.47, 0.278) + v * 0.42 - (droop ? 0.675 : 0.047))
+    const y = h * v * 0.71
+    const edge = (x: number, t: number): Vec => {
+      const sideShift = side * (x * (0.79 + 0.31 * t) + 0.18 * Math.sin(t * 2.6 + a))
+      const q = polar(
+        p,
+        a,
+        y + t * slope + Math.sin(t * 3.14) * h * 0.321 + roll * sideShift - r.n(0, 0.122) * h,
+        offset + t * len
+      )
+      return polar(q, a + 1.57, -Math.abs(x) * h * 0.16, sideShift)
     }
-    const sign = droop ? -1 : 1
-    const points = [edge(-0.81, -sign), edge(0.81, -sign), edge(1, sign), edge(-1, sign)]
-    const lit = 0.922 + 0.215 * v
-    const paint = tint(color, r.n(1.039, 1.158))
+    const points = [edge(-0.79, 0), edge(0.79, 0), edge(1, 1), edge(-1, 1)]
+    const lit = 0.907 + 0.243 * v
+    const paint = tint(color, r.n(1.014, 1.174))
     const shades = [lit * 0.7, lit * 0.754, lit * 1.17, lit * 1.1]
     if (detail > 0) {
-      const hub = polar(centre, a, 0.09 * v * value, 0.127 * l * width)
+      const hub = edge(0, 0.486)
       for (let i = 0; i < 4; i++) {
         const next = (i + 1) % 4
         const part = [points[i], points[next], hub]
         k.face(
           part,
           paint,
-          Skin.Spray,
+          spray,
           [corners[i], corners[next], [0.5, 0.51]],
           [shades[i], shades[next], lit],
           part.map(lighting)
         )
       }
-    } else k.face(points, paint, Skin.Spray, corners, shades, points.map(lighting))
+    } else k.face(points, paint, spray, corners, shades, points.map(lighting))
   }
 }
 
 const foliage: Record<Broadleaf, number[]> = {
   oak: [0x709644, 0x63814b, 0xad6a34],
   beech: [0x88aa56, 0x69954c, 0xc88837],
-  birch: [0x92b86a, 0x82a859, 0xe3b64b],
+  birch: [0x8eab63, 0x7b9d51, 0xe3b64b],
 }
 
 export function leafy(seed: number, detail: Level, season: number, kind: Broadleaf) {
@@ -169,66 +175,104 @@ export function leafy(seed: number, detail: Level, season: number, kind: Broadle
     r = new Random(seed)
   const birch = kind === 'birch',
     oak = kind === 'oak'
-  const wood = birch ? 0xe0d5bd : oak ? 0x775135 : 0x826447
+  const wood = birch ? 0xe2dbca : oak ? 0x806046 : 0x836953
   const canopy = foliage[kind][season]
   const track = r.n(-2, 2)
-  const start: Vec = [0, -0.294, 0],
-    knee = polar(start, track, 0.982, oak ? 0.16 : 0.105)
-  const fork = polar(knee, track + 2.25, birch ? 1.078 : 0.649, 0.176)
-  const trunk = birch ? 0.137 : oak ? 0.235 : 0.166
-  shoot(k, start, knee, trunk, trunk * 0.66, wood, detail > 1 ? 9 : 6)
-  shoot(k, knee, fork, trunk * 0.68, trunk * 0.536, wood, detail > 1 ? 9 : 6)
-  if (detail > 0)
-    for (let i = 0; i < 5; i++) {
-      const a = (i * tau) / 5 + track
-      const root = polar(start, a, 0.084, trunk * (1.76 + (i % 3) * 0.384))
-      shoot(k, [knee[0] * 0.45, 0.289, knee[2] * 0.45], root, trunk * 0.6, trunk * 0.22, wood, 5)
-    }
-  if (birch && detail > 0)
-    for (let i = 0; i < 10; i++) {
-      const a = i < 4 ? start : knee,
-        b = i < 4 ? knee : fork,
-        t = 0.39 + (i % 4) * 0.166
-      const p: Vec = [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)]
-      const d = i < 4 ? trunk * 0.807 : trunk * 0.627
-      k.cylinder(p[0], p[1], p[2], d, d, 0.032, 0x6a6053, 7, Skin.Wood, 0.86, false)
-    }
-  // The skeleton is generated independently of the leaf budget so that a
-  // tree seen from the ridge has the same outline when approached on foot.
-  const count = oak ? 6 : 7
+  const girth = birch ? 0.122 : oak ? 0.214 : 0.166
+  const count = oak ? 7 : birch ? 10 : 8
+  const start: Vec = [0, -0.498, 0]
+  const stem: Vec[] = [
+    start,
+    [0.012, 0.03, -0.01],
+    [0.053, 0.218, -0.024],
+    polar([0, 0.631, 0], track, 0, girth * 0.479),
+  ]
+  const fork = polar(stem[3], track + 1.77, birch ? 0.871 : oak ? 0.408 : 0.71, girth * 0.554)
+  stem.push(fork)
+  const h = birch ? 5.074 : oak ? 4.085 : 4.419
+  for (let i = 0; i < count; i++) {
+    const t = (i + 1) / count
+    const a = track + 1.1 * i
+    const lean = birch ? 0.077 : oak ? 0.13 : 0.116
+    const next = polar(stem[stem.length - 1], a, 0, r.n(0.46, 1.17) * lean)
+    next[1] = fork[1] + (h - fork[1]) * t
+    stem.push(next)
+  }
+  trunk(
+    k,
+    detail === 0
+      ? stem.filter((_, i) => i === 0 || i === 2 || i === 4 || i % 2 === 1 || i === stem.length - 1)
+      : stem,
+    girth,
+    wood,
+    [5, 9, 14, 19][detail],
+    kind
+  )
   for (let i = 0; i < count; i++) {
     const t = i / (count - 1),
-      a = 2.39996 * i + track + r.n(-0.34, 0.34)
-    const radial = (1 - t ** 1.7 * 0.77) * (oak ? 1.41 : birch ? 0.732 : 1.077) * r.n(0.85, 1.143)
-    const height = (oak ? 2.351 : birch ? 2.53 : 2.09) + t * (oak ? 1.41 : birch ? 2.63 : 2.184) + r.n(-0.246, 0.254)
-    const elbow = polar(fork, a + 0.19, height * 0.53 - fork[1] * 0.53, radial * 0.56)
-    const twig = polar(fork, a, height - fork[1], radial)
-    const room = (oak ? 0.887 : birch ? 0.602 : 0.809) * r.n(0.934, 1.194)
-    const c = tint(canopy, (0.864 + 0.207 * t) * r.n(0.93, 1.075))
-    if (detail > 0) {
-      shoot(k, fork, elbow, trunk * (0.49 - 0.107 * t), trunk * 0.34, wood)
-      shoot(k, elbow, twig, trunk * 0.33, 0.039, wood, 4)
-    } else shoot(k, fork, twig, 0.11, 0.041, wood, 3)
-    const foliageRand = new Random(seed + i * 38939)
-    tuft(k, foliageRand, twig, room * (detail === 0 ? 1.19 : 1), room * (birch ? 1.08 : 0.807), c, detail, birch)
-    if (detail > 0) {
-      const offset = polar(elbow, a + (i % 2 === 0 ? -0.93 : 1.1), 0.581 + 0.19 * Math.sin(i), room * 1.099)
-      if (detail >= 2) shoot(k, elbow, offset, 0.062, 0.032, wood, 4)
-      tuft(
-        k,
-        foliageRand,
-        offset,
-        room * 0.728,
-        room * (birch ? 0.77 : 0.51),
-        tint(c, 0.93),
-        detail >= 2 ? 1 : 0,
-        birch
-      )
-      if (detail === 3) {
-        const lateral = polar(twig, a - 0.94, 0.314, room * 0.905)
-        tuft(k, foliageRand, lateral, room * 0.601, room * 0.493, tint(c, 1.054), 1, birch)
+      a = 2.39996 * i + track + r.n(-0.32, 0.37)
+    const root = stem[4 + i]
+    const radial = (1 - 0.764 * t ** 1.87) * (oak ? 1.612 : birch ? 1.025 : 1.324) * r.n(0.776, 1.17)
+    const lift = (1 - 0.72 * t) * (oak ? 1.111 : birch ? 0.718 : 0.939) * r.n(0.78, 1.144)
+    const bend = r.n(-0.52, 0.62)
+    const elbow = polar(root, a + bend, lift * 0.612, radial * 0.447)
+    const knuckle = polar(elbow, a - bend * 0.86, lift * 0.214, radial * 0.301)
+    const twig = polar(knuckle, a + 0.129, lift * 0.33, radial * 0.279)
+    const room = (oak ? 0.827 : birch ? 0.698 : 0.813) * r.n(0.838, 1.25)
+    const c = tint(canopy, (0.827 + 0.231 * t) * r.n(0.927, 1.096))
+    const size = girth * (0.59 - 0.414 * t)
+    const wr = new Random(seed + i * 38939)
+    const shootSide = polar(knuckle, a + (i % 2 === 0 ? -1.27 : 1.157), wr.n(0.134, 0.614), room * 0.784)
+    const base = polar(root, a + bend, -0.03, -0.061)
+    if (detail > 0 || season === 3) {
+      shoot(k, base, elbow, size, size * 0.71, wood, detail > 1 ? 7 : 5)
+      shoot(k, elbow, knuckle, size * 0.779, size * 0.413, wood)
+      shoot(k, knuckle, twig, size * 0.519, 0.019, wood, 4)
+      shoot(k, knuckle, shootSide, size * 0.38, 0.015, wood, 4)
+    } else shoot(k, root, twig, size, 0.033, wood, 3)
+    const crownScale = detail === 0 ? 1.19 : 1
+    if (season !== 3)
+      tuft(k, wr, twig, room * crownScale, room * (birch ? 0.82 : oak ? 0.676 : 0.796), c, detail, kind)
+    if (detail > 0 && season !== 3)
+      tuft(k, wr, shootSide, room * 0.671, room * (birch ? 0.694 : 0.476), tint(c, 0.927), detail >= 2 ? 1 : 0, kind)
+    if (detail >= 2 || season === 3) {
+      // Fine side forks break the outline. In winter the same skeleton
+      // remains, with small frost highlights on its upper branches.
+      const offset = polar(elbow, a - (i % 2 === 0 ? -1.013 : 1.174), wr.n(0.338, 0.656), room * 0.819)
+      shoot(k, elbow, offset, size * 0.417, 0.018, wood, 4)
+      for (const end of [twig, shootSide, offset]) {
+        for (const m of [-1, 1]) {
+          const tip = polar(end, a + m * wr.n(0.296, 1.08), wr.n(-0.062, 0.279), room * wr.n(0.34, 0.713))
+          shoot(k, end, tip, 0.023, 0.0068, wood, 3)
+          if (season === 3 && detail > 0) {
+            const ch = polar(tip, a - m * 0.57, birch ? -0.232 : 0.121, 0.21)
+            shoot(k, tip, ch, 0.013, 0.0039, wood, 3)
+            if (m > 0)
+              shoot(k, [end[0], end[1] + 0.014, end[2]], [tip[0], tip[1] + 0.014, tip[2]], 0.016, 0.005, 0xe5e2d9, 3)
+          }
+        }
       }
+      if (season !== 3) tuft(k, wr, offset, room * 0.673, room * 0.464, tint(c, 0.925), detail === 3 ? 1 : 0, kind)
     }
+  }
+  return k.geometry()
+}
+
+export function hedgerow(seed: number, detail: Level, winter: boolean) {
+  const k = new Kit(),
+    r = new Random(seed)
+  for (let i = 0; i < 4; i++) {
+    const a = 2.4 * i,
+      radius = r.n(0.19, 0.43)
+    const p = polar([0, 0, 0], a, r.n(0.237, 0.526), r.n(0.15, 0.43))
+    shoot(k, [p[0] * 0.37, -0.225, p[2] * 0.37], p, 0.036, 0.012, 0x765633, 3)
+    if (!winter || i < 2)
+      tuft(k, r, p, radius, radius * 0.795, tint(0x739547, r.n(0.83, 1.14)), detail === 3 ? 1 : 0, 'beech')
+    if (detail > 1 && i === 1 && !winter)
+      for (let j = 0; j < 7; j++) {
+        const leaf = polar(p, j * 0.663, 0.121, radius * 0.824)
+        k.blob(...leaf, 0.031, 0.029, 0.03, 0x9b3836)
+      }
   }
   return k.geometry()
 }
@@ -240,7 +284,21 @@ export function fir(seed: number, detail: Level, snow: boolean) {
     r = new Random(seed)
   const height = seed % 2 === 0 ? 5.27 : 4.71
   const width = seed % 2 === 0 ? 1.19 : 1.48
-  k.cylinder(0, -0.35, 0, 0.186, 0.021, height + 0.23, Bark, detail ? 9 : 5, Skin.Wood, 0.52, false)
+  trunk(
+    k,
+    [
+      [0, -0.45, 0],
+      [0.01, 0.024, -0.002],
+      [0.02, 0.198, 0.022],
+      [0, 0.611, 0],
+      [0.034, 1.9, -0.016],
+      [0, height - 0.14, 0],
+    ],
+    0.174,
+    tint(Bark, 1.32),
+    [5, 8, 12, 16][detail],
+    'fir'
+  )
   const count = [37, 57, 79, 98][detail]
   for (let j = 0; j < count; j++) {
     const t = (j + 0.6) / count
@@ -266,7 +324,7 @@ export function fir(seed: number, detail: Level, snow: boolean) {
       shade: number,
       flake = false
     ) => {
-      const side = 0.644
+      const side = 0.518
       const yoff = flake ? 0.041 : 0
       const vs = [
         v(f1, m - side * 0.71, yoff + e),

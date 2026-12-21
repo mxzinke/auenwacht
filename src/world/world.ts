@@ -19,13 +19,15 @@ import { fairground, feastHall } from './fair'
 import { Land, water } from './land'
 import { house, construction, sails } from './houses'
 import { fittings } from './trades'
-import { vegetation, Flora, FloraPaint } from './nature'
+import { FloraPaint } from './canopy'
+import { vegetation, Flora } from './nature'
 import { HouseKit } from './details'
 import { tau } from './random'
 import { Composite } from './composite'
 import { People } from './people'
 import { Blueprint } from './blueprint'
 
+import { sunbeam } from './sunlight'
 import { resolution, type Detail } from './quality'
 export type Hit =
   | { type: 'place'; side: 0; index: number }
@@ -102,6 +104,7 @@ export class World {
   private readonly frost = { value: 0 }
   readonly material = paintKit(this.lamplight, this.frost)
   private readonly paints = new FloraPaint(this.material)
+  private branchState = -1
   readonly puffs = plumeTexture()
   readonly pass: Composite
   readonly blueprint: Blueprint
@@ -122,6 +125,9 @@ export class World {
   )
   private readonly posts: Point[]
   private shadowCenter: Point = [999, 999]
+  private shadowAngle = Infinity
+  private shadowZoom = 0
+  private windFrame = -1
   private day = 0
   private lastNight = -1
   private width = 0
@@ -147,7 +153,7 @@ export class World {
     })
     this.pass = new Composite(this.renderer)
     this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = this.pass.software ? T.BasicShadowMap : T.PCFShadowMap
+    this.renderer.shadowMap.type = T.PCFShadowMap
     this.renderer.shadowMap.autoUpdate = false
     this.sun.castShadow = true
     this.sun.shadow.normalBias = 0.027
@@ -198,6 +204,7 @@ export class World {
         group.faces.push(o)
       }
       o.layers.set(1)
+      o.castShadow = true
       group.add(o)
       group.sails.push(o)
     }
@@ -208,6 +215,7 @@ export class World {
       cloth.position.set(...f.p)
       cloth.rotation.y = 0.183 - rotation + f.yaw
       cloth.layers.set(1)
+      cloth.castShadow = true
       group.add(cloth)
       group.flags.push({ geo, size: f.size })
     }
@@ -479,6 +487,12 @@ export class World {
   }
   private applyDetail() {
     this.terrainWater.material.uniforms.uDetail.value = this.detail.water
+    this.renderer.shadowMap.type = this.pass.software && this.detail.shade < 2 ? T.BasicShadowMap : T.PCFShadowMap
+    this.sun.shadow.camera.layers.set(0)
+    if (this.detail.shade >= 2) this.sun.shadow.camera.layers.enable(1)
+    this.landscape.terrain.castShadow = this.detail.shade > 1
+    this.paints.sway.value = [0, 0.32, 0.71, 1][this.detail.flora]
+    this.shadowAngle = Infinity
     this.material.map!.anisotropy = this.pass.software ? 1 : [1, 2, 4, 8][this.detail.craft]
     this.material.map!.needsUpdate = true
     this.landscape.detail.value = this.detail.flora
@@ -505,8 +519,8 @@ export class World {
       .lerp(new T.Color(0xffad6a), sunset * 0.77)
     this.sky.color.setHex(0xe1ecff).lerp(new T.Color(0x7493ca), n)
     this.sky.groundColor.setHex(0x99928a).lerp(new T.Color(0x464863), n)
-    this.sky.intensity = mix(1.82, 0.88, n)
-    this.sun.intensity = mix(2.95, 1.18, n) + sunset * 0.43
+    this.sky.intensity = mix(1.674, 0.84, n)
+    this.sun.intensity = mix(2.791, 1.06, n) + sunset * 0.57
     this.mist.color
       .setHex(0xc3dce3)
       .lerp(new T.Color(0x1e3259), n)
@@ -592,17 +606,31 @@ export class World {
     this.camera.updateMatrixWorld()
     this.mist.near = distance * [0.891, 1.036, 1.139, 1.253][this.detail.distance]
     this.mist.far = distance + [22, 35, 53, 79][this.detail.distance] + distance * 0.276
-    if (dist(this.shadowCenter, [x, z]) > 7) {
-      this.shadowCenter = [x, z]
-      const extent = clamp(distance * 0.89, 31, 61)
-      const shadow = this.sun.shadow.camera
-      shadow.left = shadow.bottom = -extent
-      shadow.right = shadow.top = extent
-      shadow.updateProjectionMatrix()
-      this.sun.position.set(x - 41, 52, z + 32)
-      this.sun.target.position.set(x, 0, z)
+  }
+  private sunshine(t: number, angle: number, night: number) {
+    const { x, z, distance } = this.view
+    const { shade, flora } = this.detail,
+      live = this.pass.animated(this.detail)
+    const limit = live ? 0.00038 : this.pass.software ? 0.049 : 0.01
+    const winding = flora > 0 && (live || (!this.pass.software && flora >= 1))
+    const wind = winding ? Math.floor(t * (live ? 60 : 6)) : 0
+    const turn = Math.round(angle / limit) * limit
+    const change = wind !== this.windFrame
+    this.paints.breeze.value = winding ? wind / (live ? 60 : 6) : 0
+    this.windFrame = wind
+    const moving = dist(this.shadowCenter, [x, z]) > (live ? 1.5 : 6.5)
+    const zoom = Math.abs(distance - this.shadowZoom) > 4
+    if (turn !== this.shadowAngle || moving || zoom || change || (live && shade === 3)) {
+      if (turn !== this.shadowAngle || moving || zoom) {
+        this.shadowAngle = turn
+        this.shadowCenter = [x, z]
+        this.shadowZoom = distance
+        sunbeam(this.sun, turn, night, x, z, distance, shade, this.landscape.season.value)
+      }
       this.renderer.shadowMap.needsUpdate = true
+      this.pass.invalidate()
     }
+    this.setNight(live ? night : Math.round(night * 36) / 36)
   }
   lookAt(p: Point, zoom?: number) {
     this.goal.x = p[0]
@@ -672,11 +700,16 @@ export class World {
       this.flagPaint[i + 2].map = this.cloth[post.owner ?? 2]
     })
   }
-  render(t: number, dt: number, night = 0, plot: Point | null = null, following = false) {
+  render(t: number, dt: number, night = 0, plot: Point | null = null, following = false, angle = 0.694) {
     const software = this.pass.software
     const changes = (Object.keys(this.goal) as (keyof View)[]).some(k => this.view[k] !== this.goal[k])
     if (software && changes) this.movingUntil = performance.now() + 118
     this.updateCamera(dt, software)
+    if (this.branchState !== this.paints.ready.value) {
+      this.branchState = this.paints.ready.value
+      this.pass.invalidate()
+      this.renderer.shadowMap.needsUpdate = true
+    }
     this.paints.focus.value = this.entrance ? 0 : following ? -this.view.distance : this.view.distance
     if (this.flora?.clearView(plot, this.view.yaw, this.view.tilt)) {
       this.pass.invalidate()
@@ -684,8 +717,8 @@ export class World {
     }
     const navigating = software ? changes || performance.now() < this.movingUntil : changes
     this.flora?.range(this.camera.position, this.mist.far + 5, this.detail.flora)
-    this.flora?.coarse(software && navigating && !following)
-    this.setNight(night)
+    this.flora?.coarse(software && navigating && !following && this.detail.flora < 2)
+    this.sunshine(t, angle, night)
     for (let i = 0; i < this.windmills.length; i++) this.windmills[i].rotation.z = 0.528 + t * 0.439 + i
     this.terrainWater.material.uniforms.uTime.value = t
     for (let j = 0; j < this.flags.length; j++) {

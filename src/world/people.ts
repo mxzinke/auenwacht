@@ -43,6 +43,7 @@ class Part {
     this.mesh.frustumCulled = false
     this.mesh.layers.set(1)
     this.mesh.receiveShadow = true
+    this.mesh.castShadow = material instanceof T.MeshLambertMaterial
     parent.add(this.mesh)
   }
   emit(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1, sy = s, sz = s) {
@@ -338,7 +339,7 @@ export class People {
       map: plume,
       color: 0x171418,
       transparent: true,
-      opacity: 0.83,
+      opacity: 0.47,
       depthWrite: false,
     })
     this.shadow = new Part(this.group, new T.PlaneGeometry(1, 1).rotateX(-Math.PI * 0.5), this.shade, 246)
