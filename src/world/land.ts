@@ -46,10 +46,12 @@ export class Land {
   private canvas = document.createElement('canvas')
   private glow = document.createElement('canvas')
   private readonly canopy = new Uint8Array(1024 * 860 * 2)
+  private readonly woodland = new Uint8Array(this.canopy.length)
+  private gardens: [number, number, number][] = []
   readonly shore = new T.DataTexture(this.canopy, 1024, 860, T.RGFormat)
   private base = document.createElement('canvas')
   private readonly brush = new Map<string, HTMLCanvasElement>()
-  private readonly pixels?: Uint8Array
+  private readonly meadow?: ImageData
   private readonly field: Float32Array
   private readonly original: Float32Array
   private terraceKey?: string
@@ -88,8 +90,13 @@ export class Land {
     this.canvas.height = this.base.height = sizeY
     this.c = this.canvas.getContext('2d', { willReadFrequently: true })!
     this.grass()
-    if (software) this.pixels = new Uint8Array(sizeX * sizeY * 4)
-    const texture = this.pixels ? new T.DataTexture(this.pixels, sizeX, sizeY) : new T.CanvasTexture(this.canvas)
+    if (software) {
+      this.meadow = this.base.getContext('2d')!.getImageData(0, 0, sizeX, sizeY)
+      this.base.width = this.base.height = 1
+    }
+    const texture = this.meadow
+      ? new T.DataTexture(new Uint8Array(0), sizeX, sizeY)
+      : new T.CanvasTexture(this.canvas)
     texture.magFilter = T.LinearFilter
     texture.minFilter = T.LinearMipmapLinearFilter
     texture.generateMipmaps = true
@@ -369,6 +376,30 @@ export class Land {
       c.restore()
     }
   }
+  orchard(x: number, z: number, r: number) {
+    this.gardens.push([x, z, r])
+  }
+  keepShade(changed?: Set<number>) {
+    if (!changed) this.woodland.set(this.canopy)
+    else {
+      const { x0, z0, w, h } = this.g
+      for (const key of changed) {
+        const x = Math.round(key / 100),
+          z = key - x * 100
+        const left = Math.max(0, Math.floor(((x * 11 - 5 - x0) * 1024) / (w - 1)))
+        const right = Math.min(1024, Math.ceil(((x * 11 + 16 - x0) * 1024) / (w - 1)))
+        if (right <= left) continue
+        const start = Math.max(0, Math.floor(((z * 11 - 5.3 - z0) * 860) / (h - 1)))
+        const end = Math.min(860, Math.ceil(((z * 11 + 16.3 - z0) * 860) / (h - 1)))
+        for (let j = start; j < end; j++) {
+          const a = (j * 1024 + left) * 2
+          this.woodland.set(this.canopy.subarray(a, a + 2 * (right - left)), a)
+        }
+      }
+      this.canopy.set(this.woodland)
+    }
+    for (const [x, z, r] of this.gardens) this.crown(x, z, r)
+  }
   // The river sees the actual crowns on either bank, even after felling
   // trees for buildings. A small height field avoids a second scene render.
   crown(x: number, z: number, r: number, height = 0) {
@@ -407,6 +438,7 @@ export class Land {
     const { w, x0, z0, h } = this.g
     const base = this.original,
       field = this.field
+    const former = field.slice()
     const weights = new Float32Array(base.length),
       platform = new Float32Array(base.length)
     field.set(base)
@@ -431,21 +463,52 @@ export class Land {
     }
     for (let i = 0; i < base.length; i++)
       if (weights[i] > 0) field[i] = mix(base[i], platform[i] / weights[i], clamp(weights[i]))
-    const geometry = this.terrain.geometry,
-      pos = geometry.attributes.position
-    for (let i = 0; i < pos.count; i++) pos.setY(i, this.y(pos.getX(i), pos.getZ(i)))
+    let start = 0,
+      stop = base.length - 1
+    while (start <= stop && former[start] === field[start]) start++
+    if (start > stop) return
+    while (former[stop] === field[stop]) stop--
+    const geometry = this.terrain.geometry
+    const pos = geometry.attributes.position as T.BufferAttribute
+    const normal = geometry.attributes.normal as T.BufferAttribute
+    const { widthSegments: cols, heightSegments: rows } = geometry.parameters
+    const rate = rows / (h - 1),
+      stride = cols + 1
+    const lo = Math.max(0, Math.floor(start / w) * rate - rate)
+    const hi = Math.min(rows, Math.floor(stop / w) * rate + rate)
+    for (let i = lo * stride; i < (hi + 1) * stride; i++) pos.setY(i, this.y(pos.getX(i), pos.getZ(i)))
+    pos.addUpdateRange(lo * stride * 3, (hi - lo + 1) * stride * 3)
     pos.needsUpdate = true
-    geometry.computeVertexNormals()
-    geometry.computeBoundingSphere()
+    // Work on a strip of the same regular grid. One neighbouring row needs
+    // new normals, a second provides all its adjacent faces. Reuse the
+    // initial rows of the index buffer, already relative to the strip.
+    const top = Math.max(0, lo - 2),
+      bottom = Math.min(rows, hi + 2)
+    const patch = new T.BufferGeometry()
+    patch.setIndex(new T.BufferAttribute(geometry.index!.array.subarray(0, (bottom - top) * cols * 6), 1))
+    patch.setAttribute(
+      'position',
+      new T.BufferAttribute(pos.array.subarray(top * stride * 3, (bottom + 1) * stride * 3), 3)
+    )
+    patch.computeVertexNormals()
+    const from = Math.max(0, lo - 1) * stride * 3
+    const to = Math.min(rows + 1, hi + 2) * stride * 3
+    const baseOffset = top * stride * 3
+    normal.array.set(patch.attributes.normal.array.subarray(from - baseOffset, to - baseOffset), from)
+    normal.addUpdateRange(from, to - from)
+    normal.needsUpdate = true
+    geometry.boundingSphere = geometry.boundingBox = null
   }
   paint(state: State) {
     this.terraces(state)
     const c = this.c,
       g = this.g
     this.canopy.fill(0)
+    this.gardens.length = 0
     this.shore.needsUpdate = true
     c.resetTransform()
-    c.drawImage(this.base, 0, 0)
+    if (this.meadow) c.putImageData(this.meadow, 0, 0)
+    else c.drawImage(this.base, 0, 0)
     const sx = sizeX / (g.w - 1),
       sz = sizeY / (g.h - 1)
     c.setTransform(sx, 0, 0, sz, -g.x0 * sx, -g.z0 * sz)
@@ -577,7 +640,11 @@ export class Land {
     }
   }
   finish() {
-    if (this.pixels) this.pixels.set(this.c.getImageData(0, 0, sizeX, sizeY).data)
+    if (this.meadow) {
+      const field = this.c.getImageData(0, 0, sizeX, sizeY)
+      const map = this.terrain.material.map! as T.DataTexture
+      map.image.data = new Uint8Array(field.data.buffer)
+    }
     this.terrain.material.map!.needsUpdate = true
   }
   /** Low-frequency hills beyond the playable area keep the horizon continuous. */

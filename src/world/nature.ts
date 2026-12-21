@@ -5,7 +5,8 @@ import { Random, noise, tau, hash } from './random'
 import { Bark, Wood, Gold, Stone, tint } from './palette'
 import { dist, mirror, radius, segment, type State, type Point } from '../state'
 import { fence, cart } from './details'
-import { Land } from './land'
+import { Land, type Road } from './land'
+import { district, Groves } from './groves'
 import { crag } from './crag'
 import { leafy, fir, hedgerow } from './boughs'
 import type { FloraPaint } from './canopy'
@@ -21,12 +22,13 @@ export class Instances {
   distant?: T.BufferGeometry
   nearby?: number
   constructor(
+    private readonly grove: Groves,
     readonly geometry: T.BufferGeometry,
     readonly material: T.Material,
     readonly casts = true
   ) {}
   add(x: number, y: number, z: number, yaw: number, scale: number, sy = scale, color = 0xffffff) {
-    this.items.push({ x, y, z, yaw, scale, sy, color })
+    this.items.push({ tile: this.grove.tile ?? 'yard' + district(x, z), x, y, z, yaw, scale, sy, color })
   }
 }
 
@@ -99,9 +101,15 @@ export class Flora extends T.Group {
   private light = new T.Frustum()
   private signature = ''
   private combined = new T.Matrix4()
-  constructor() {
+  readonly gardens = new T.Group()
+  constructor(
+    readonly level: Level,
+    readonly season: number,
+    readonly groves: Groves,
+    readonly types: ReturnType<typeof species>
+  ) {
     super()
-    this.add(this.detail, this.distant)
+    this.add(this.detail, this.distant, this.gardens)
   }
   clearView(p: Point | null, yaw: number, tilt: number) {
     const key = p ? [p[0], p[1], Math.round(yaw * 4), Math.round(tilt * 7)].join('/') : ''
@@ -172,23 +180,20 @@ export class Flora extends T.Group {
   }
 }
 
-export function vegetation(
-  land: Land,
-  state: State,
+function species(
+  groves: Groves,
+  level: Level,
+  season: number,
+  march: boolean,
+  software: boolean,
   mat: T.Material,
-  paint: FloraPaint,
-  level: Level = 1,
-  software = false
+  paint: FloraPaint
 ) {
-  const group = new Flora()
-  const season = land.season.value,
-    winter = season === 3
-  const rnd = new Random(1451),
-    g = land.g
+  const winter = season === 3
   const bundles: Instances[] = []
   const { leaves: trees, simple } = paint
   function make(geo: T.BufferGeometry, casts = true, material = mat) {
-    const b = new Instances(geo, material, casts)
+    const b = new Instances(groves, geo, material, casts)
     bundles.push(b)
     return b
   }
@@ -222,32 +227,92 @@ export function vegetation(
     poppy = stalks(d => grass(50, 'poppy', d))
   const corn = stalks(d => grain(43, d, season === 0)),
     rushes = make(reeds(), false, paint.meadow)
+  const fruit = march
+    ? [327, 831].map((seed, i) => treeModels(d => leafy(seed, d, season, i ? 'beech' : 'oak', true)))
+    : oaks
+  const crops = { grain: corn, cabbage: stalks(cabbage), flax: stalks(flax), trees: fruit, barren: oaks }
+  const silhouettes =
+    software && level < 2
+      ? [
+          new Instances(groves, silhouette(true), simple, level < 2),
+          new Instances(groves, silhouette(false), simple, level < 2),
+        ]
+      : null
+  return {
+    bundles,
+    silhouettes,
+    pines,
+    oaks,
+    clump,
+    stones,
+    ledge,
+    outcrop,
+    ore,
+    tuft,
+    daisy,
+    poppy,
+    corn,
+    rushes,
+    crops,
+    trees,
+  }
+}
+export function vegetation(
+  land: Land,
+  state: State,
+  mat: T.Material,
+  paint: FloraPaint,
+  level: Level = 1,
+  software = false,
+  previous?: Flora
+) {
+  const season = land.season.value,
+    winter = season === 3
+  const rnd = new Random(1451),
+    g = land.g
+  const groves = previous?.groves ?? new Groves(land, level)
+  const group =
+    previous ?? new Flora(level, season, groves, species(groves, level, season, !!land.march, software, mat, paint))
+  const {
+    bundles,
+    silhouettes,
+    pines,
+    oaks,
+    clump,
+    stones,
+    ledge,
+    outcrop,
+    ore,
+    tuft,
+    daisy,
+    poppy,
+    corn,
+    rushes,
+    crops,
+    trees,
+  } = group.types
+  group.invalidate()
+  for (const mesh of group.gardens.children) if (mesh instanceof T.Mesh) mesh.geometry.dispose()
+  group.gardens.clear()
   const extras = new Kit()
-  for (const lane of land.lanes) group.add(verge(land, lane, level >= 2).mesh(mat, false))
+  for (const lane of land.lanes) group.gardens.add(verge(land, lane, level >= 2).mesh(mat, false))
   const strips = land.march?.crofts ?? []
   if (land.march && state.realm) {
-    const orchards = strips.some(f => f.crop === 'apple' && state.realm!.visits[f.place].known)
-    const fruit = orchards
-      ? [327, 831].map((seed, i) => treeModels(d => leafy(seed, d, season, i ? 'beech' : 'oak', true)))
-      : oaks
-    const crops = { grain: corn, cabbage: stalks(cabbage), flax: stalks(flax), trees: fruit, barren: oaks }
     land.march.places.forEach((place, i) => {
       if (place.kind !== 'hamlet' || !state.realm!.visits[i].known) return
       const x = place.at[0] + 0.13,
         z = place.at[1] - 2.843
       oaks[1].add(x, land.y(x, z) - 0.06, z, 0.37 + i, 0.737, 1.075, season === 2 ? 0xffd871 : 0xf5ebd7)
-      land.crown(x, z, 1.51)
+      land.orchard(x, z, 1.51)
     })
     for (const f of strips) {
       const v = state.realm.visits[f.place]
-      if (v.known) group.add(farmStrip(f, land, crops, level >= 2, v.burnt > state.tick).mesh(mat))
+      if (v.known) group.gardens.add(farmStrip(f, land, crops, level >= 2, v.burnt > state.tick).mesh(mat))
     }
   }
-  const silhouettes =
-    software && level < 2
-      ? [new Instances(silhouette(true), simple, level < 2), new Instances(silhouette(false), simple, level < 2)]
-      : null
-  const areas = state.towns.flatMap(t => t.buildings.flatMap(b => (b ? [{ p: b.at, r: radius(b.kind) }] : [])))
+  const areas: { p: Point; r: number; rank?: number }[] = state.towns.flatMap(t =>
+    t.buildings.flatMap(b => (b ? [{ p: b.at, r: radius(b.kind), rank: b.rank }] : []))
+  )
   if (land.fair) areas.push({ p: land.fair.center, r: land.fair.size * 5.2 })
   for (const place of land.march?.places ?? [])
     areas.push({ p: place.at, r: place.kind === 'shrine' ? 1.65 : place.kind === 'ruin' ? 5 : 3.34 })
@@ -262,10 +327,10 @@ export function vegetation(
   const walls = state.towns.flatMap(t => t.walls)
   // Partition footprints and fortifications once. A blade of grass in
   // the south never needs to test every distant northern curtain wall.
-  const key = (x: number, z: number) => Math.floor(x / 11) * 100 + Math.floor(z / 11)
+  const key = district
   const blocks = new Map<
     number,
-    { lots: typeof areas; walls: typeof walls; crops: Point[]; strips: Croft[]; dense: boolean }
+    { lots: typeof areas; walls: typeof walls; crops: Point[]; strips: Croft[]; roads: Road[]; dense: boolean }
   >()
   type Block = NonNullable<ReturnType<typeof blocks.get>>
   function register(a: Point, b: Point, r: number, update: (block: Block) => void) {
@@ -278,14 +343,14 @@ export function vegetation(
         const index = i * 100 + j
         let block = blocks.get(index)
         if (!block) {
-          block = { lots: [], walls: [], crops: [], strips: [], dense: false }
+          block = { lots: [], walls: [], crops: [], strips: [], roads: [], dense: false }
           blocks.set(index, block)
         }
         update(block)
       }
   }
   for (const a of areas) {
-    register(a.p, a.p, a.r + 2, b => b.lots.push(a))
+    register(a.p, a.p, a.r + 4, b => b.lots.push(a))
     register(a.p, a.p, 18, b => {
       b.dense = true
     })
@@ -364,7 +429,14 @@ export function vegetation(
   // open on both sides, so the sails and sheaves stay legible.
   const nearCrops = (x: number, z: number) =>
     blocks.get(key(x, z))?.crops.some(([cx, cz]) => Math.abs(cx - x) < 5.2 && Math.abs(cz - z) < 5.75)
-  const shadow = (x: number, z: number, r: number) => land.crown(x, z, r)
+  for (const road of land.roads) register(road.a, road.b, 4, b => b.roads.push(road))
+  const versions = new Map<number, string>()
+  for (const [k, v] of blocks) {
+    versions.set(k, JSON.stringify([v.lots, v.dense, v.crops, v.walls.map(w => [w.a, w.b]), v.roads]))
+  }
+  const dirty = groves.changed(versions)
+  let shade: number[] = []
+  const shadow = (x: number, z: number, r: number, h = 0) => shade.push(x, z, r, h)
   function tree(x: number, z: number, scale: number, evergreen: boolean, near: boolean) {
     const y = land.y(x, z),
       angle = rnd.n(0, tau)
@@ -380,8 +452,7 @@ export function vegetation(
     const sy = scale * rnd.n(0.953, 1.23)
     ;(evergreen ? pines : oaks)[variant].add(x, y - 0.05, z, angle, scale, sy, color)
     silhouettes?.[evergreen ? 0 : 1].add(x, y - 0.05, z, angle, scale, sy, color)
-    if (y < 3.12)
-      land.crown(x, z, scale * (evergreen ? 1.31 : 1.75), y + sy * (evergreen || variant === 2 ? 5.26 : 4.65))
+    if (y < 3.12) shadow(x, z, scale * (evergreen ? 1.31 : 1.75), y + sy * (evergreen || variant === 2 ? 5.26 : 4.65))
     shadow(x, z, scale * (evergreen ? 1.97 : 2.43))
     if (near && rnd.chance(0.41))
       clump.add(
@@ -394,15 +465,12 @@ export function vegetation(
         winter ? 0x8c949d : season === 2 ? 0xffbc70 : 0xffffff
       )
   }
-  // Poisson-like jitter. A tree's roots always respect roads, houses and walls.
-  const span = 1.72
-  for (let iz = g.z0 + 0.4; iz < g.z0 + g.h - 1; iz += span) {
-    for (let ix = g.x0 + 0.5; ix < g.x0 + g.w - 1; ix += span) {
-      // A building removes overlapping plants only. Later candidates
-      // retain their shape and position, including after loading a save.
-      rnd.seed = hash(Math.round(ix * 10) + 87, Math.round(iz * 10)) * 0xffffffff
-      const x = ix + rnd.n(-0.67, 0.67),
-        z = iz + rnd.n(-0.693, 0.693)
+  for (const plot of groves.work(dirty)) {
+    shade = plot.shade
+    for (let j = 0; j < plot.giants.length; j += 3) {
+      const x = plot.giants[j],
+        z = plot.giants[j + 1]
+      rnd.seed = plot.giants[j + 2]
       const zone = land.zone(x, z),
         y = land.y(x, z)
       const close = land.march
@@ -464,40 +532,39 @@ export function vegetation(
         shadow(x, z, s * 1.25)
       }
     }
-  }
-  // Lots of scale cues in the playable part of the valley.
-  const count = (land.march ? [34000, 93700, 168000, 296000] : [6500, 17400, 31500, 56400])[level]
-  for (let i = 0; i < count; i++) {
-    rnd.seed = hash(i, 1703) * 0xffffffff
-    const x = land.march ? rnd.n(g.x0 + 7, g.x0 + g.w - 7) : rnd.n(-32, 64),
-      z = land.march ? rnd.n(g.z0 + 7, g.z0 + g.h - 7) : rnd.n(-31, 36),
-      zone = land.zone(x, z)
-    const y = land.y(x, z)
-    if (y < -0.19 || zone === 7 || field(x, z) || !clear(x, z, 0.021)) continue
-    const road = land.pathDistance([x, z], 1.3)
-    const a = rnd.n(0, tau),
-      s = rnd.n(0.45, 1.13)
-    if (y < 0.37 && road > 0.18) {
-      if (y < 0.24 && noise(x * 0.51, z * 0.57) > 0.416 && rnd.chance(0.79)) {
-        rushes.add(x, y, z, a, s * 1.12, 1.13 * s + 0.18)
-      } else if (rnd.chance(0.42)) {
-        stones.add(x, y - 0.062, z, a, s * 0.39, s * 0.33)
-        shadow(x, z, s * 0.6)
-      } else tuft.add(x, y, z, a, s, s * 2.31)
-      continue
+    for (const i of plot.sward) {
+      rnd.seed = hash(i, 1703) * 0xffffffff
+      const x = land.march ? rnd.n(g.x0 + 7, g.x0 + g.w - 7) : rnd.n(-32, 64),
+        z = land.march ? rnd.n(g.z0 + 7, g.z0 + g.h - 7) : rnd.n(-31, 36),
+        zone = land.zone(x, z)
+      const y = land.y(x, z)
+      if (y < -0.19 || zone === 7 || field(x, z) || !clear(x, z, 0.021)) continue
+      const road = land.pathDistance([x, z], 1.3)
+      const a = rnd.n(0, tau),
+        s = rnd.n(0.45, 1.13)
+      if (y < 0.37 && road > 0.18) {
+        if (y < 0.24 && noise(x * 0.51, z * 0.57) > 0.416 && rnd.chance(0.79)) {
+          rushes.add(x, y, z, a, s * 1.12, 1.13 * s + 0.18)
+        } else if (rnd.chance(0.42)) {
+          stones.add(x, y - 0.062, z, a, s * 0.39, s * 0.33)
+          shadow(x, z, s * 0.6)
+        } else tuft.add(x, y, z, a, s, s * 2.31)
+        continue
+      }
+      if (road < 0.036 || zone === 6) continue
+      if (winter) {
+        if (rnd.chance(0.263)) tuft.add(x, y, z, a, s * 0.69, s * 0.51, 0xefaf7d)
+        continue
+      }
+      if (road < 0.26 && rnd.chance(0.36)) stones.add(x, y - 0.003, z, a, s * 0.13, s * 0.066)
+      else if (rnd.chance(season === 2 ? 0.046 : 0.19) && zone === 0)
+        (rnd.chance(0.7) ? daisy : poppy).add(x, y, z, a, s, s * 0.86)
+      else if (zone !== 1 && rnd.chance(0.71)) tuft.add(x, y, z, a, s, s)
     }
-    if (road < 0.036 || zone === 6) continue
-    if (winter) {
-      if (rnd.chance(0.263)) tuft.add(x, y, z, a, s * 0.69, s * 0.51, 0xefaf7d)
-      continue
-    }
-    if (road < 0.26 && rnd.chance(0.36)) stones.add(x, y - 0.003, z, a, s * 0.13, s * 0.066)
-    else if (rnd.chance(season === 2 ? 0.046 : 0.19) && zone === 0)
-      (rnd.chance(0.7) ? daisy : poppy).add(x, y, z, a, s, s * 0.86)
-    else if (zone !== 1 && rnd.chance(0.71)) tuft.add(x, y, z, a, s, s)
   }
-  for (const b of bundles)
-    if (b.items.length) {
+  groves.shadow(land, dirty)
+  if (!previous) {
+    for (const b of bundles) {
       const fixed =
         b === stones ||
         b === ore ||
@@ -505,19 +572,23 @@ export function vegetation(
         b === outcrop ||
         (b.material === paint.meadow && b !== tuft && b !== poppy && b !== daisy)
       const small = b === tuft || b === poppy || b === daisy
-      const crown = b.material === trees && b !== clump
       group.catalogue.push(
         new Stand(
           fixed ? group : group.detail,
           b,
           small ? [21, 32, 42, 55][level] : b === clump ? 66 : Infinity,
           b.material === trees ? paint.depth : undefined,
-          crown
+          b.material === trees && b !== clump
         )
       )
     }
-  if (silhouettes)
-    for (const b of silhouettes) group.catalogue.push(new Stand(group.distant, b, Infinity, undefined, true))
-  group.add(extras.mesh(mat))
+    for (const b of silhouettes ?? []) group.catalogue.push(new Stand(group.distant, b, Infinity, undefined, true))
+  }
+  let index = 0
+  for (const b of [...bundles, ...(silhouettes ?? [])]) {
+    group.catalogue[index++].plant(b.items, dirty)
+    b.items = []
+  }
+  group.gardens.add(extras.mesh(mat))
   return group
 }

@@ -12,15 +12,19 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ viewport: { width: 720, height: 340 } })
   await page.route('**/src/main.ts', r => r.fulfill({ contentType: 'text/javascript', body: '' }))
-  await page.goto('http://127.0.0.1:5193')
+  await page.goto(server.resolvedUrls.local[0])
   for (const name of ['aue', 'forst']) {
     const url = await page.evaluate(async land => {
-      const [{ World }, { LocalGame }] = await Promise.all([import('/src/world/world.ts'), import('/src/engine.ts')])
+      const [{ World }, { LocalGame }, { appearance }] = await Promise.all([
+        import('/src/world/world.ts'),
+        import('/src/engine.ts'),
+        import('/src/world/quality.ts'),
+      ])
       const sim = await LocalGame.create('campaign', land),
         s = await sim.frame(37),
         catalog = await sim.catalog(land)
       const view = document.querySelector('#view')
-      const w = new World(view, catalog, s, 0, 'normal')
+      const w = new World(view, catalog, s, 0, appearance('royal'))
       w.goal =
         land === 'aue'
           ? { x: 10, z: -1, yaw: -0.31, tilt: 0.69, distance: 49 }

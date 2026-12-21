@@ -394,7 +394,10 @@ export class World {
     // model. Keep the surrounding forest, shadows on the ground and paths.
     if (landKey !== this.landKey) {
       this.landKey = landKey
-      if (this.flora) release(this.flora)
+      if (this.flora && (this.flora.level !== this.detail.flora || this.flora.season !== month)) {
+        release(this.flora)
+        this.flora = undefined
+      }
       this.landscape.paint(state)
       this.landscape.fair = fairground(this.landscape, state, this.landscape.fair)
       this.flora = vegetation(
@@ -403,10 +406,11 @@ export class World {
         this.material,
         this.paints,
         this.detail.flora,
-        this.pass.software
+        this.pass.software,
+        this.flora
       )
       this.landscape.finish()
-      this.scene.add(this.flora)
+      if (!this.flora.parent) this.scene.add(this.flora)
     }
     this.pickables.length = this.flags.length = this.chimneys.length = this.lights.length = this.windmills.length = 0
     const used = new Set<string>()

@@ -3,7 +3,16 @@ import type { Point } from '../state'
 import type { Level } from './quality'
 import { eyeLayer, mirrorLayer, sunLayer } from './visibility'
 
-export type Instance = { x: number; y: number; z: number; yaw: number; scale: number; sy: number; color: number }
+export type Instance = {
+  tile: number | string
+  x: number
+  y: number
+  z: number
+  yaw: number
+  scale: number
+  sy: number
+  color: number
+}
 export interface Planting {
   items: Instance[]
   geometry: T.BufferGeometry
@@ -41,6 +50,7 @@ class Batch {
   private used = 0
   private changed = false
   private indices: number[] = []
+  private blocks: Float32Array[] = []
   private readonly mesh: T.InstancedMesh
   constructor(parent: T.Group, geo: T.BufferGeometry, mat: T.Material, layer: number, depth?: T.Material) {
     const shadow = layer === sunLayer
@@ -53,14 +63,15 @@ class Batch {
     if (shadow && depth) this.mesh.customDepthMaterial = depth
     parent.add(this.mesh)
   }
-  add(i: number) {
-    if (this.indices[this.used] !== i) {
+  add(block: Float32Array, i: number) {
+    if (this.indices[this.used] !== i || this.blocks[this.used] !== block) {
+      this.blocks[this.used] = block
       this.indices[this.used] = i
       this.changed = true
     }
     this.used++
   }
-  upload(source: Float32Array) {
+  upload() {
     const n = this.used
     this.used = 0
     const m = this.mesh
@@ -68,6 +79,7 @@ class Batch {
     this.changed = false
     m.visible = n > 0
     m.count = n
+    this.blocks.length = n
     if (!n) return
     if (m.instanceMatrix.count < n) {
       // Release the two small per-instance buffers before growing. The
@@ -82,7 +94,8 @@ class Batch {
     const a = m.instanceMatrix,
       b = m.instanceColor!
     for (let i = 0; i < n; i++) {
-      const index = this.indices[i] * 19
+      const source = this.blocks[i],
+        index = this.indices[i] * 19
       for (let j = 0; j < 16; j++) a.array[i * 16 + j] = source[index + j]
       b.setXYZ(i, source[index + 16], source[index + 17], source[index + 18])
     }
@@ -95,8 +108,9 @@ class Batch {
 }
 
 interface Cell {
-  first: number
-  stop: number
+  source: Float32Array
+  volumes: Float32Array
+  detail: Uint8Array
   sphere: T.Sphere
 }
 
@@ -104,10 +118,8 @@ interface Cell {
  * against the view and the shadow frustum separately. A tree behind the
  * eye may still throw its shadow into the scene. */
 export class Stand {
-  private readonly cells: Cell[] = []
-  private readonly source: Float32Array
-  private readonly volumes: Float32Array
-  private readonly detail: Uint8Array
+  private readonly cells = new Map<number | string, Cell>()
+  private readonly bounds: T.Sphere
   private readonly trees: boolean
   private readonly nearby?: number
   private readonly near: Batch
@@ -123,7 +135,7 @@ export class Stand {
     depth?: T.Material,
     crown = false
   ) {
-    const { items, geometry, distant, material, casts } = batch
+    const { geometry, distant, material, casts } = batch
     this.trees = crown
     this.nearby = batch.nearby
     this.near = new Batch(parent, geometry, material, eyeLayer)
@@ -136,44 +148,54 @@ export class Stand {
       this.sun = new Batch(parent, geometry, material, sunLayer, depth)
       if (distant) this.penumbra = new Batch(parent, distant, material, sunLayer, depth)
     }
-    const cells = new Map<number, Instance[]>()
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere()
+    this.bounds = geometry.boundingSphere!.clone()
+    if (distant) {
+      if (!distant.boundingSphere) distant.computeBoundingSphere()
+      this.bounds.union(distant.boundingSphere!)
+    }
+  }
+  /** Keep every unchanged cell, including the hysteresis of individual trees.
+   * Entries from farms and village gardens are rebuilt with their owner. */
+  plant(items: Instance[], dirty?: Set<number>) {
+    if (dirty)
+      for (const key of this.cells.keys()) if (typeof key === 'string' || dirty.has(key)) this.cells.delete(key)
+    const cells = new Map<number | string, Instance[]>()
     for (const entry of items) {
-      const key = Math.floor(entry.x / 9) * 1024 + Math.floor(entry.z / 9)
+      const key = entry.tile
       let cell = cells.get(key)
       if (!cell) cells.set(key, (cell = []))
       cell.push(entry)
     }
-    this.source = new Float32Array(items.length * 19)
-    this.volumes = new Float32Array(items.length * 4)
-    this.detail = new Uint8Array(items.length)
-    geometry.computeBoundingSphere()
-    const bounds = geometry.boundingSphere!.clone()
-    if (distant) {
-      distant.computeBoundingSphere()
-      bounds.union(distant.boundingSphere!)
-    }
-    let i = 0
+    const bounds = this.bounds
     const limit = new T.Box3()
-    for (const block of cells.values()) {
-      const first = i
+    for (const [key, block] of cells) {
+      const source = new Float32Array(block.length * 19)
+      const volumes = new Float32Array(block.length * 4)
+      let i = 0
       limit.makeEmpty()
       for (const v of block) {
         object.position.set(v.x, v.y, v.z)
         object.rotation.y = v.yaw
         object.scale.set(v.scale, v.sy, v.scale)
         object.updateMatrix()
-        object.matrix.toArray(this.source, i * 19)
-        pigment.setHex(v.color).toArray(this.source, i * 19 + 16)
+        object.matrix.toArray(source, i * 19)
+        pigment.setHex(v.color).toArray(source, i * 19 + 16)
         down.copy(bounds.center).applyMatrix4(object.matrix)
-        down.toArray(this.volumes, i * 4)
-        const r = bounds.radius * Math.max(v.scale, v.sy) + (crown ? 0.68 : 0.17)
-        this.volumes[i * 4 + 3] = r
+        down.toArray(volumes, i * 4)
+        const r = bounds.radius * Math.max(v.scale, v.sy) + (this.trees ? 0.68 : 0.17)
+        volumes[i * 4 + 3] = r
         sphere.center.copy(down)
         sphere.radius = r
         limit.union(sphere.getBoundingBox(cover))
         i++
       }
-      this.cells.push({ first, stop: i, sphere: limit.getBoundingSphere(new T.Sphere()) })
+      this.cells.set(key, {
+        source,
+        volumes,
+        detail: new Uint8Array(i),
+        sphere: limit.getBoundingSphere(new T.Sphere()),
+      })
     }
   }
   draw(a: Aperture) {
@@ -181,15 +203,15 @@ export class Stand {
     const limit = Math.min(a.far, this.cutoff)
     const close = this.nearby ?? [0, 24, 33, 45][level]
     const cast = [0, 13, 16, 22][level]
-    const b = this.volumes
-    for (const c of this.cells) {
+    for (const c of this.cells.values()) {
       const s = c.sphere
       if (s.center.distanceToSquared(eye) > (limit + s.radius) ** 2) continue
       const direct = view.intersectsSphere(s)
       const mirror = reflected && reflected.intersectsSphere(s)
       const sun = !!this.sun && sunlight.intersectsSphere(s)
       if (!direct && !mirror && !sun) continue
-      for (let i = c.first; i < c.stop; i++) {
+      const { source, volumes: b, detail } = c
+      for (let i = 0; i < detail.length; i++) {
         const x = b[4 * i],
           y = b[4 * i + 1],
           z = b[4 * i + 2],
@@ -197,34 +219,34 @@ export class Stand {
         const d = (x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2
         if (d > (limit + r) ** 2) continue
         if (plot && this.trees) {
-          const dx = this.source[i * 19 + 12] - plot.point[0],
-            dz = this.source[i * 19 + 14] - plot.point[1]
+          const dx = source[i * 19 + 12] - plot.point[0],
+            dz = source[i * 19 + 14] - plot.point[1]
           const v = dx * plot.sin + dz * plot.cos
           if (dx * dx + dz * dz < 10.7 || (v > 0 && v < plot.span && Math.abs(dz * plot.sin - dx * plot.cos) < 3.12))
             continue
         }
         const seen = direct && near(x, y, z, r, view)
         if (seen) {
-          this.detail[i] = Number(d < (close + r * 0.19 + 2 * this.detail[i]) ** 2)
-          const draw = this.far && !this.detail[i] ? this.far : this.near
-          draw.add(i)
+          detail[i] = Number(d < (close + r * 0.19 + 2 * detail[i]) ** 2)
+          const draw = this.far && !detail[i] ? this.far : this.near
+          draw.add(source, i)
         }
         if (mirror && near(x, y, z, r, reflected!)) {
-          const batch = this.diffuse && (!seen || !this.detail[i]) ? this.diffuse : this.reflection
-          batch.add(i)
+          const batch = this.diffuse && (!seen || !detail[i]) ? this.diffuse : this.reflection
+          batch.add(source, i)
         }
         if (sun && near(x, y, z, r, sunlight)) {
           const distant = this.penumbra && (x - a.focal[0]) ** 2 + (z - a.focal[1]) ** 2 > cast * cast
-          ;(distant ? this.penumbra! : this.sun!).add(i)
+          ;(distant ? this.penumbra! : this.sun!).add(source, i)
         }
       }
     }
-    this.near.upload(this.source)
-    this.far?.upload(this.source)
-    this.reflection.upload(this.source)
-    this.diffuse?.upload(this.source)
-    this.sun?.upload(this.source)
-    this.penumbra?.upload(this.source)
+    this.near.upload()
+    this.far?.upload()
+    this.reflection.upload()
+    this.diffuse?.upload()
+    this.sun?.upload()
+    this.penumbra?.upload()
   }
 }
 const cover = new T.Box3()

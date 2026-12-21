@@ -105,7 +105,7 @@ export function farmStrip(f: Croft, land: Land, crops: Crops, rich: boolean, sac
           s * 1.1,
           autumn ? 0xffefa8 : 0xfffef5
         )
-        land.crown(x, z, 1.12)
+        land.orchard(x, z, 1.12)
         if (autumn && !sacked && rich)
           for (let m = 0; m < 3; m++) {
             const a = i * 4.391 + j * 3.481 + (m * tau) / 3,
