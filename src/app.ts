@@ -1,0 +1,465 @@
+import {Soundscape} from './audio'
+import {LocalGame,LanGame,inRoom,type Frame} from './engine'
+import {Input} from './input'
+import {World,type Hit,type Quality} from './world/world'
+import {built,clamp,dist,homes,mirror,type Command,type Point,type Catalog,type State,type Job,type Kind,type Target,type Formation,type Mode} from './state'
+import {Hud} from './ui/hud'
+import {AUTO,SAVE,persist,preferences,read,write,type Panel,type Dialog,type Selection,type Tool,type Settings} from './ui/settings'
+import {fortType,lineTool,placement,labelAt} from './ui/field'
+import {buildingName} from './ui/panels'
+
+const error=(e:unknown)=>e instanceof Error?e.message:String(e)
+const nextPaint=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
+const splash=document.querySelector<HTMLElement>('#splash')!
+const canvas=document.querySelector<HTMLCanvasElement>('#view')!
+
+export class App {
+  state!:State
+  catalog!:Catalog
+  world!:World
+  private local!:LocalGame
+  net?:LanGame
+  status:Frame['status']|'disconnected'='waiting'
+  side=0
+  room=false
+  busy=true
+  settings=preferences()
+  paused=false
+  speed=1
+  hidden=false
+  night=0
+  panel:Panel|null=null
+  modal:Dialog|null=null
+  selected:Selection|null=null
+  tool:Tool|null=null
+  pointer:Point|null=null
+  from:Point|null=null
+  ping:{at:Point,ts:number}|null=null
+  box:{x:number,y:number,u:number,v:number}|null=null
+  readonly hud=new Hud(this)
+  private input=new Input(this,canvas)
+  private sound=new Soundscape()
+  private lastFrame=0
+  private elapsed=0
+  private lastTime=0
+  private lastPoll=0
+  private lastChange=0
+  private lastSave=0
+  private lastUi=0
+  private fractional=0
+  private polling=false
+  private generation=0
+  private erase=-1
+  private reconnectSince=0
+  get town(){return this.state.towns[this.side]}
+  get units(){return this.state.squads.filter(u=>u.side===this.side)}
+  get ids(){return this.selected?.type==='troops'?this.selected.ids:[]}
+  private get running(){return !this.paused&&!this.modal&&!document.hidden&&this.state.winner===null}
+
+  async boot(){
+    this.room=await inRoom()
+    const prev=this.room?LanGame.resume():null
+    if(prev){
+      try{await this.connect(prev)}catch{
+        await prev.close()
+        await this.solo('campaign')
+        this.modal='join'
+      }
+    }else{
+      const latest=read(AUTO)
+      if(!this.room&&latest){
+        try{await this.solo('campaign',latest)}catch{
+          await this.solo('campaign')
+          this.hud.notify('Die letzte Sicherung ist nicht lesbar.',true)
+        }
+      }else await this.solo('campaign')
+      if(this.room)this.modal='join'
+    }
+    this.applySound()
+    for(const ev of ['pointerdown','keydown'])window.addEventListener(ev,()=>{
+      if(this.settings.sound)this.sound.unlock()
+    },true)
+    document.addEventListener('visibilitychange',()=>{
+      this.lastTime=this.lastFrame=performance.now()
+      if(document.hidden)this.autosave()
+    })
+    window.addEventListener('pagehide',()=>this.autosave())
+    this.busy=false
+    this.hud.draw()
+    this.draw(performance.now())
+    splash.hidden=true
+    window.setInterval(this.pump,36)
+    if(import.meta.env.DEV)Object.assign(window,{game:this})
+  }
+  private async solo(mode:Mode,save?:string){
+    const game=await LocalGame.create(mode,this.settings.startLand,save)
+    const s=await game.frame()
+    const c=await game.catalog(s.land)
+    this.replace(game,c,s,0)
+    if(s.winner!==null)this.modal='finish'
+  }
+  private async connect(net:LanGame){
+    const frame=await net.poll()
+    const s=frame.state
+    const game=await LocalGame.create('duel',s.land)
+    const c=await game.catalog(s.land)
+    this.replace(game,c,s,frame.side,net)
+    this.status=frame.status
+    if(s.winner!==null)this.modal='finish'
+    else if(this.status==='waiting')this.modal='match'
+  }
+  private replace(local:LocalGame,c:Catalog,s:State,side:number,net?:LanGame){
+    this.generation++
+    this.clear();this.modal=null;this.input.clear()
+    this.local?.dispose();this.world?.dispose()
+    this.local=local;this.catalog=c;this.state=s;this.side=side;this.net=net
+    this.hidden=false;this.paused=false;this.speed=1
+    this.world=new World(canvas,c,s,side,this.settings.quality)
+    this.hud.bind()
+    this.fractional=0;this.elapsed=s.tick*.1
+    this.lastFrame=this.lastTime=this.lastChange=this.lastSave=performance.now()
+    this.reconnectSince=this.lastPoll=0
+    if(import.meta.env.DEV)Object.assign(window,{world:this.world,sim:local,s,cat:c})
+  }
+  private async transition(task:()=>Promise<void>){
+    this.busy=true
+    try{
+      splash.hidden=false
+      await nextPaint()
+      await task()
+      this.lastTime=performance.now()
+    }catch(e){this.fail(e)}finally{
+      this.busy=false
+      this.hud.draw()
+      splash.hidden=true
+    }
+  }
+  async join(code:string){
+    if(this.busy||this.net)return
+    await this.transition(async()=>{
+      const net=await LanGame.join(code.trim().toUpperCase())
+      try{await this.connect(net)}catch(e){await net.close();throw e}
+    })
+  }
+  private async host(){
+    this.autosave()
+    await this.transition(async()=>{
+      const net=await LanGame.open(this.settings.startLand,this.settings.truce)
+      try{await this.connect(net)}catch(e){await net.close();throw e}
+    })
+  }
+  private async leave(){
+    await this.transition(async()=>{
+      await this.net?.close()
+      await this.solo('campaign',read(AUTO)??undefined)
+      if(!this.modal)this.modal='menu'
+    })
+  }
+  private autosave(){
+    if(!this.net&&!this.room&&!this.busy&&this.state&&this.state.winner===null){
+      write(AUTO,JSON.stringify(this.state))
+    }
+  }
+  private fail(e:unknown){
+    this.hud.notify(error(e),true)
+    this.sound.cue('warning')
+  }
+  private applySound(){
+    this.sound.setEnabled(this.settings.sound)
+    this.sound.setMusic(this.settings.music)
+  }
+  private accept(s:State){
+    const old=this.state
+    if(s.tick!==old.tick)this.lastChange=performance.now()
+    const last=old.log.at(-1)
+    let cut=0
+    if(last)for(let i=s.log.length-1;i>=0;i--){
+      const v=s.log[i]
+      if(v.tick===last.tick&&v.text===last.text&&v.side===last.side){cut=i+1;break}
+    }
+    this.state=s
+    for(const n of s.log.slice(cut))if(n.side===2||n.side===this.side){
+      this.hud.notify(n.text)
+      this.sound.cue(n.cue)
+    }
+    for(const e of s.strikes)if(e.at>old.tick&&dist(e.to,[this.world.view.x,this.world.view.z])<this.world.view.distance*.6)
+      this.sound.cue(e.ranged?'bow':'hit')
+    if(s.winner!==null&&old.winner===null){
+      this.modal='finish'
+      this.sound.cue(s.winner===this.side?'win':'lose')
+    }
+    const sel=this.selected
+    if(sel?.type==='wall'&&!s.towns[sel.side].walls.some(w=>w.id===sel.id))this.clear()
+    if(sel?.type==='building'&&!s.towns[sel.side].buildings[sel.index])this.clear()
+    if(sel?.type==='troops'){
+      sel.ids=sel.ids.filter(id=>s.squads.some(u=>u.id===id&&u.hp))
+      if(!sel.ids.length)this.clear()
+    }
+    this.world.refresh(s)
+    const now=performance.now()
+    if(now-this.lastUi>=170||s.tick===old.tick||s.winner!==null||s.raid!==old.raid){
+      this.hud.draw();this.lastUi=now
+    }
+  }
+  // Simulation time and LAN heartbeats are independent of rendering cadence.
+  private pump=async()=>{
+    const now=performance.now(),dt=clamp((now-this.lastTime)*.001,0,1.5)
+    this.lastTime=now
+    if(this.busy)return
+    if(!this.net&&this.running)this.fractional+=dt*this.speed*this.catalog.hz
+    if(this.polling)return
+    if(this.net&&now-this.lastPoll<(this.status==='disconnected'?850:88))return
+    const ticks=Math.min(100,Math.floor(this.fractional))
+    if(!this.net&&(!this.running||!ticks))return
+    this.polling=true;this.lastPoll=now
+    const gen=this.generation
+    try{
+      if(this.net){
+        const f=await this.net.poll()
+        if(gen!==this.generation)return
+        const changed=this.status!==f.status
+        if(changed&&f.status==='playing'&&this.modal==='match')this.modal=null
+        if(changed&&f.status==='playing')this.hud.notify('Beide Burgen sind besetzt. Das Duell läuft.')
+        this.status=f.status;this.reconnectSince=0
+        if(f.state.tick!==this.state.tick||changed||f.state.winner!==this.state.winner)this.accept(f.state)
+        if(changed)this.hud.draw()
+        for(const e of f.errors)this.fail(e)
+      }else{
+        this.fractional-=ticks
+        const s=await this.local.frame(ticks)
+        if(gen===this.generation&&s.tick>=this.state.tick)this.accept(s)
+        if(now-this.lastSave>12000){this.autosave();this.lastSave=now}
+      }
+    }catch(e){
+      if(gen!==this.generation)return
+      if(this.net){
+        if(!this.reconnectSince)this.reconnectSince=now
+        if(this.status!=='disconnected'){
+          this.status='disconnected';this.hud.draw()
+        }
+        if(error(e).includes('Anmeldung')&&!this.net.host){
+          await this.leave()
+          this.show('join')
+          this.fail(e)
+        }
+      }else{this.paused=true;this.fail(e)}
+    }finally{this.polling=false}
+  }
+  private draw=(now:number)=>{
+    requestAnimationFrame(this.draw)
+    if(this.busy||document.hidden)return
+    const dt=clamp((now-this.lastFrame)/1000,0,.4)
+    if(dt<.0068)return
+    this.lastFrame=now
+    const s=this.state,w=this.world
+    this.input.frame(dt)
+    const speed=this.net?this.status==='playing'?1:0:this.running?this.speed:0
+    const tick=s.tick+clamp((now-this.lastChange)*.01*speed)
+    this.elapsed+=dt*Math.max(.25,speed)
+    const light=this.settings.light
+    this.night=light==='day'?0:light==='dusk'?.49:light==='night'?1:Math.round(clamp(-Math.cos(tick/6000*2*Math.PI)*1.3+.32)*36)/36
+    w.actors(s,tick,dt)
+    w.render(this.elapsed,dt,this.night)
+    this.hud.paint()
+    const river=w.landscape.river?clamp(1-Math.hypot(w.view.x-16,Math.max(0,Math.abs(w.view.z)-18))/22):0
+    this.sound.setScene(river,s.raid||s.strikes.length>0,this.night)
+  }
+  private async command(cmd:Command):Promise<boolean>{
+    if(this.busy)return false
+    if(this.net){
+      if(this.status!=='playing'){this.fail('Warte, bis beide Spieler verbunden sind.');return false}
+      this.net.send(cmd)
+      this.lastPoll=0
+      return true
+    }
+    const gen=this.generation
+    try{
+      const s=await this.local.frame(0,cmd)
+      if(gen!==this.generation)return false
+      if(s.tick>=this.state.tick)this.accept(s)
+      return true
+    }catch(e){this.fail(e);return false}
+  }
+  clear(){
+    this.tool=this.selected=this.panel=this.from=this.box=this.ping=null
+    this.pointer=null
+  }
+  dismiss(){
+    if(this.modal==='finish')return
+    this.modal=this.state.winner!==null?'finish':null
+    this.hud.draw()
+  }
+  cancel(){
+    if(this.modal)this.dismiss()
+    else if(this.hidden)this.hidden=false
+    else if(this.from)this.from=null
+    else if(this.tool||this.panel||this.selected)this.clear()
+    else this.show('menu')
+    this.hud.draw()
+  }
+  private show(m:Dialog){
+    this.input.clear()
+    this.modal=m
+    this.hud.draw()
+  }
+  private openPanel(p:Panel){
+    const isOpen=this.panel===p
+    this.clear()
+    if(!isOpen)this.panel=p
+    this.hud.draw()
+  }
+  inspect(hit:Hit){
+    this.clear();this.selected=hit
+    if(hit.type==='building'){
+      const k=this.state.towns[hit.side].buildings[hit.index]?.kind
+      this.panel=hit.side!==this.side?'site':k==='market'?'trade':k==='castle'?'castle':'site'
+    }else if(hit.type==='wall')this.panel='wall'
+    this.hud.draw()
+  }
+  selectUnits(ids:number[]){
+    this.clear()
+    const alive=this.units.filter(u=>u.hp&&ids.includes(u.id))
+    if(alive.length){
+      this.selected={type:'troops',ids:alive.map(u=>u.id)}
+      this.panel='squads'
+    }
+    this.hud.draw()
+  }
+  private focus(where:string){
+    const w=this.world
+    if(where==='enemy')w.lookAt(homes[1-this.side],44)
+    if(where==='home')w.lookAt(homes[this.side],41)
+    if(where==='market')w.lookAt(mirror([-2,1.8],this.side),32)
+    if(where==='raid'){
+      const u=this.state.squads.find(u=>u.side!==this.side&&u.hp)
+      if(u)w.lookAt(u.at,47)
+    }
+  }
+  async march(at:Point,target?:Target){
+    if(!this.ids.length)return
+    if(await this.command({type:'march',ids:this.ids,at,target})){
+      this.ping={at,ts:performance.now()}
+      this.sound.cue('click')
+    }
+  }
+  toolText(p:Point){
+    const t=this.tool
+    if(!t)return ''
+    if(!lineTool(t))return buildingName(this,t as Kind)+' · '+labelAt(this,p)
+    if(!this.from)return 'Anfang setzen'
+    const d=dist(this.from,p),n=Math.ceil(d/2)
+    return d.toFixed(1).replace('.',',')+' m · '+(t==='road'?'bis '+Math.ceil(d/3)+' Stein':t==='gate'?'3 Holz · 2 Stein':t==='stone'?2*n+' Stein':n+' Holz')
+  }
+  async place(at:Point,repeat:boolean){
+    const t=this.tool
+    if(!t)return
+    if(lineTool(t)){
+      if(!this.from){
+        const issue=placement(this,at,t)
+        if(issue){this.fail(issue);return}
+        this.from=at
+      }else {
+        const a=this.from
+        const cmd:Command=fortType(t)?{type:'wall',kind:t,a,b:at}:{type:'road',a,b:at}
+        if(await this.command(cmd))this.from=t==='gate'&&!repeat?null:at
+      }
+    }else if(await this.command({type:'build',kind:t as Kind,at})){
+      if(!repeat||t==='smithy')this.clear()
+      this.ping={at,ts:performance.now()}
+    }
+    this.hud.draw()
+  }
+  async act(id:string){
+    if(this.busy)return
+    const [key,v]=id.split(':'),n=Number(v)
+    this.sound.cue('click')
+    if(key!=='hide')this.hidden=false
+    switch(key){
+      case 'panel':this.openPanel(v as Panel);break
+      case 'dialog':this.show(v as Dialog);break
+      case 'close':this.clear();break
+      case 'dismiss':this.dismiss();break
+      case 'hide':this.hidden=!this.hidden;break
+      case 'pause':if(!this.net)this.paused=!this.paused;break
+      case 'speed':this.speed=n;this.paused=false;break
+      case 'site':{
+        const b=this.town.buildings[n]
+        if(b){
+          this.inspect({type:'building',side:this.side,index:n})
+          this.world.lookAt(b.at,Math.min(38,this.world.goal.distance))
+        }
+        break
+      }
+      case 'tool':this.clear();this.tool=v as Tool;break
+      case 'go':this.focus(v);break
+      case 'zoom':this.input.zoom(v==='in'?.8:1.25);break
+      case 'reset':this.world.reset();break
+      case 'unit':{
+        const u=this.units.find(u=>u.id===n)
+        if(u){this.selectUnits([n]);this.world.lookAt(u.at)}
+        break
+      }
+      case 'troops':this.selectUnits(this.units.map(u=>u.id));break
+      case 'attack':await this.march(homes[1-this.side],{kind:'castle'});break
+      case 'retreat':await this.march(mirror([-5,-4.25],this.side));break
+      case 'form':await this.command({type:'form',ids:this.ids,formation:v as Formation});break
+      case 'hold':await this.command({type:'hold',ids:this.ids});break
+      case 'toggle':case 'pave':await this.command({type:key,site:n});break
+      case 'demolish':{
+        const b=this.town.buildings[n]
+        if(b&&built(b)){this.erase=n;this.show('erase')}
+        else if(await this.command({type:'demolish',site:n}))this.clear()
+        break
+      }
+      case 'confirm-erase':this.dismiss();if(await this.command({type:'demolish',site:this.erase}))this.clear();break
+      case 'open':case 'remove':await this.command({type:key,id:n});break
+      case 'trade':await this.command({type:'trade',deal:n});break
+      case 'job':await this.command({type:'order',job:v as Job});break
+      case 'cancel':await this.command({type:'cancel',slot:n});break
+      case 'horn':if(await this.command({type:'horn'})){this.clear();this.focus('raid')};break
+      case 'envoy':await this.command({type:'envoy'});break
+      case 'surrender':this.show('surrender');break
+      case 'confirm-surrender':this.dismiss();await this.command({type:'surrender'});break
+      case 'continue':if(await this.command({type:'continue'})){this.clear();this.dismiss()};break
+      case 'save':{
+        const ok=write(SAVE,JSON.stringify(this.state))
+        this.hud.notify(ok?'Spielstand gespeichert.':'Kein Speicherplatz verfügbar.',!ok)
+        if(ok)this.dismiss()
+        break
+      }
+      case 'start':await this.transition(()=>this.solo(v as Mode));this.autosave();break
+      case 'load':{
+        const raw=read(n?AUTO:SAVE)
+        if(raw)await this.transition(()=>this.solo('campaign',raw))
+        break
+      }
+      case 'host':await this.host();break
+      case 'leave':await this.leave();break
+      case 'land':this.settings.startLand=v as Settings['startLand'];break
+      case 'truce':this.settings.truce=n;break
+      case 'sound':case 'music':{
+        if(key==='music'){
+          this.settings.music=!this.settings.music||!this.settings.sound
+          if(this.settings.music)this.settings.sound=true
+        }else this.settings.sound=!this.settings.sound
+        if(this.settings.sound)this.sound.unlock()
+        this.applySound();this.sound.cue('ready')
+        break
+      }
+      case 'full':
+        try{
+          if(document.fullscreenElement)await document.exitFullscreen()
+          else await document.documentElement.requestFullscreen()
+        }catch{this.hud.notify('Vollbild ist hier nicht verfügbar.',true)}
+        break
+      case 'tips':this.settings.tips=!this.settings.tips;break
+      case 'light':this.settings.light=v as Settings['light'];break
+      case 'quality':
+        this.settings.quality=v as Quality
+        this.world.setQuality(this.settings.quality,this.state)
+        break
+    }
+    if(['tips','light','quality','land','truce','sound','music'].includes(key))persist(this.settings)
+    this.hud.draw()
+  }
+}

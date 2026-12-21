@@ -1,0 +1,67 @@
+name: Desktop und LAN
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  desktop:
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            label: linux-x86_64
+            bundle: deb
+          - os: macos-15
+            label: macos-arm64
+            bundle: app
+          - os: macos-15-intel
+            label: macos-x86_64
+            bundle: app
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      PLATFORM: ${{ matrix.label }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Linux-Bibliotheken
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev libxdo-dev
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Rust installieren
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+          rustc --version
+      - run: npm ci
+      - name: Tauri-App und lokaler Gastgeber
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then export APPLE_SIGNING_IDENTITY="-"; fi
+          npm run package -- --bundles ${{ matrix.bundle }}
+          cargo build --locked --release -p auenwacht-lan
+          cargo test --locked -p auenwacht-engine -p auenwacht-lan
+      - name: Pakete prüfen und bündeln
+        run: |
+          mkdir -p packages
+          if [ "$RUNNER_OS" = macOS ]; then
+            app=target/release/bundle/macos/Auenwacht.app
+            codesign --verify --deep --strict --verbose=2 "$app"
+            ditto -c -k --sequesterRsrc --keepParent "$app" "packages/Auenwacht-$PLATFORM.zip"
+          else
+            dpkg-deb --info target/release/bundle/deb/*.deb
+            cp target/release/bundle/deb/*.deb "packages/Auenwacht-$PLATFORM.deb"
+          fi
+          tar -czf "packages/Auenwacht-LAN-$PLATFORM.tar.gz" -C target/release auenwacht-lan
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.label }}
+          path: packages/*
+          if-no-files-found: error

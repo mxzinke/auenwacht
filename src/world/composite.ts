@@ -1,0 +1,138 @@
+import * as T from 'three'
+import type {Quality} from './world'
+
+const vertexShader=`
+varying vec2 vUV;
+void main(){
+  vUV=uv;
+  gl_Position=vec4(position.xy,0.,1.);
+}`
+
+// The landscape, architecture and trees keep their *depth* when the camera
+// stops. Moving people still pass behind towers and in front of trees.
+const finish=`
+uniform sampler2D plate;
+uniform sampler2D zMap;
+uniform vec2 px;
+uniform vec2 range;
+uniform float lens;
+uniform float detail;
+varying vec2 vUV;
+float zAt(vec2 uv) {
+  float z=texture2D(zMap,uv).r;
+  return range.x*range.y / (range.y - z*(range.y-range.x));
+}
+void main() {
+  vec2 uv=vUV;
+  float d=zAt(uv);
+  vec3 c=texture2D(plate,uv).rgb;
+  float ao=0.;
+  float radius=clamp(.004/d*54.,.002,.013);
+  if(detail>.5){
+    vec2 sampleDir=vec2(1.,0.);
+    for(int i=0;i<10;i++) {
+      float u=(float(i)+1.)*.1;
+      vec2 offset=sampleDir*radius*(.29+u)*vec2(px.x/px.y,1.);
+      float gradient=(d-zAt(uv+offset));
+      float rangeWeight=1.-smoothstep(.26,2.1,abs(gradient));
+      ao+=smoothstep(.074,.36,gradient)*rangeWeight;
+      sampleDir=mat2(-.737,.675,-.675,-.737)*sampleDir;
+    }
+  }
+  c*=1.-min(.29,ao*.045);
+  float blur=clamp(smoothstep(lens*1.18,lens*1.65,d)*1.6+smoothstep(lens*.28,lens*.66,lens-d)*1.44,0.,1.45);
+  if(blur>.01 && detail>.5) {
+    vec2 q=px*(.63+blur*.84);
+    vec3 neighbours=texture2D(plate,uv+q).rgb+texture2D(plate,uv-q).rgb+
+      texture2D(plate,uv+vec2(-q.x,q.y)).rgb+texture2D(plate,uv+vec2(q.x,-q.y)).rgb;
+    c=mix(c,neighbours*.25,min(.76,blur*.58));
+  }
+  float luma=dot(c,vec3(.21,.72,.07));
+  c=mix(vec3(luma),c,1.067);
+  // Golden highlights, cooler shadows, gentle lens falloff.
+  c=mix(c*vec3(.97,1.,1.067)+vec3(.007,.009,.012),c*vec3(1.122,1.063,.99),smoothstep(.01,.46,luma));
+  c*=1.061-.39*dot(uv-.5,uv-.5);
+  gl_FragColor=sRGBTransferOETF(vec4(max(c,vec3(0.)),1.));
+}`
+const blit=`
+varying vec2 vUV;
+uniform sampler2D plate;
+uniform sampler2D zMap;
+void main(){
+  gl_FragColor=texture2D(plate,vUV);
+  gl_FragDepth=texture2D(zMap,vUV).r;
+}`
+
+export class Composite {
+  private base:T.WebGLRenderTarget
+  private colour:T.WebGLRenderTarget
+  private quad:T.Mesh<T.PlaneGeometry,T.ShaderMaterial>
+  private readonly lens=new T.Camera()
+  private post:T.ShaderMaterial
+  private copy:T.ShaderMaterial
+  private readonly scene=new T.Scene()
+  private key=''
+  private readonly resolution=new T.Vector2()
+  private software:boolean
+  constructor(private r:T.WebGLRenderer){
+    const gl=r.getContext()
+    const info=gl.getExtension('WEBGL_debug_renderer_info')
+    this.software=!!info&&/swiftshader|llvmpipe|softpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+    this.base=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
+    this.base.texture.colorSpace=T.SRGBColorSpace
+    this.colour=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
+    this.post=new T.ShaderMaterial({
+      vertexShader,fragmentShader:finish,depthTest:false,depthWrite:false,
+      uniforms:{plate:{value:this.base.texture},zMap:{value:this.base.depthTexture},px:{value:new T.Vector2()},
+        range:{value:new T.Vector2()},lens:{value:40},detail:{value:1}}
+    })
+    this.copy=new T.ShaderMaterial({
+      vertexShader,fragmentShader:blit,depthWrite:true,depthTest:true,depthFunc:T.AlwaysDepth,
+      uniforms:{plate:{value:this.colour.texture},zMap:{value:this.base.depthTexture}}
+    })
+    this.quad=new T.Mesh(new T.PlaneGeometry(2,2),this.post)
+    this.quad.frustumCulled=false
+    this.scene.add(this.quad)
+    r.autoClear=false
+  }
+  invalidate(){this.key=''}
+  render(scene:T.Scene,camera:T.PerspectiveCamera,zoom:number,quality:Quality,moving:boolean){
+    const r=this.r
+    r.getDrawingBufferSize(this.resolution)
+    const factor=moving&&this.software?.54:1
+    const width=Math.round(this.resolution.x*factor),height=Math.round(this.resolution.y*factor)
+    const key=camera.matrixWorld.elements.join(',')+','+width+','+height+','+quality+','+camera.fov
+    if(this.key!==key){
+      this.key=key
+      const samples=quality==='low'||this.software&&moving?0:Math.min(r.capabilities.maxSamples,4)
+      if(this.base.samples!==samples) {this.base.dispose();this.base.samples=samples}
+      this.base.setSize(width,height)
+      this.colour.setSize(width,height)
+      const u=this.post.uniforms
+      u.px.value.set(1/width,1/height)
+      u.range.value.set(camera.near,camera.far)
+      u.lens.value=zoom
+      u.detail.value=quality==='low'||this.software&&moving?0:1
+      camera.layers.set(0)
+      r.setRenderTarget(this.base)
+      r.clear()
+      r.render(scene,camera)
+      this.quad.material=this.post
+      r.setRenderTarget(this.colour)
+      r.render(this.scene,this.lens)
+      r.setRenderTarget(null)
+    }
+    const sky=scene.background
+    scene.background=null
+    camera.layers.set(1)
+    this.quad.material=this.copy
+    r.clear()
+    r.render(this.scene,this.lens)
+    r.render(scene,camera)
+    scene.background=sky
+    camera.layers.enableAll()
+  }
+  dispose(){
+    this.quad.geometry.dispose();this.post.dispose();this.copy.dispose();this.base.dispose();this.colour.dispose()
+  }
+}

@@ -1,0 +1,126 @@
+/** Rust wire format. All positions are x/z coordinates in metres, all time in simulation ticks. */
+export type Point = [number, number]
+export type Kind = 'castle'|'market'|'woodcutter'|'quarry'|'farm'|'mill'|'bakery'|'mine'|'house'|'smithy'|'tower'
+export type Job = 'spear'|'bow'|'ram'|'shield'|'mail'|'keep'|'infirmary'|'repair'
+export type Goods = number[]
+export type Fort = 'timber'|'stone'|'gate'
+export type Mode = 'campaign'|'free'|'duel'
+export type Land = 'aue'|'forst'
+export type Formation = 'line'|'shield'|'wedge'
+export type Target = {kind:'squad'|'wall',id:number}|{kind:'castle'}|{kind:'tower',site:number}
+export type Command =
+  | {type:'build',kind:Kind,at:Point}
+  | {type:'demolish'|'toggle'|'pave',site:number}
+  | {type:'order',job:Job}
+  | {type:'cancel',slot:number}
+  | {type:'trade',deal:number}
+  | {type:'road',a:Point,b:Point}
+  | {type:'wall',kind:Fort,a:Point,b:Point}
+  | {type:'remove'|'open',id:number}
+  | {type:'march',ids:number[],at:Point,target?:Target}
+  | {type:'hold',ids:number[]}
+  | {type:'form',ids:number[],formation:Formation}
+  | {type:'envoy'|'horn'|'surrender'|'continue'}
+
+export interface Building {
+  kind:Kind
+  phase:'arriving'|'building'|'waiting'|'returning'|'working'|'delivering'|'ready'
+  at:Point
+  path:Point[]
+  rich:boolean
+  duration:number
+  left:number
+  travel:number
+  hp:number
+  on:boolean
+  made:number
+}
+export interface Wall { id:number, kind:Fort, a:Point, b:Point, hp:number, open:boolean }
+export interface Town {
+  stock:Goods
+  produced:Goods
+  spent:Goods
+  buildings:(Building|null)[]
+  walls:Wall[]
+  paving:Point[][]
+  queue:{job:Job,left:number,duration:number}[]
+  castle:number
+  keep:boolean
+  infirmary:boolean
+  homes:number
+  residents:number
+  seals:number
+  envoy:number
+}
+export interface Squad {
+  id:number
+  side:number
+  kind:'spear'|'bow'|'ram'
+  at:Point
+  facing:Point
+  hp:number
+  shield:boolean
+  mail:boolean
+  path:Point[]
+  formation:Formation
+  target:Target|null
+  cooldown:number
+  wounded:number
+  last:number
+}
+export interface State {
+  mode:Mode
+  land:Land
+  tick:number
+  truce:number
+  towns:[Town,Town]
+  squads:Squad[]
+  strikes:{from:Point,to:Point,side:number,ranged:boolean,at:number,damage:number,hit:Target}[]
+  log:{tick:number,side:number,text:string,cue:import('./audio').Cue}[]
+  wave:number
+  next_wave:number
+  raid:boolean
+  winner:number|null
+  ending:string
+}
+export interface Ground { w:number,h:number,x0:number,z0:number,cm:number[],biome:number[] }
+export interface Plan {kind:Kind,price:Goods,name:string,work:number,input:number|null,output:number|null,batch:number,build:number}
+export interface Order {job:Job,price:Goods,name:string,duration:number,forge:boolean}
+export interface Catalog {
+  hz:number
+  net:{nodes:Point[],lanes:{a:number,b:number,length:number}[],routes:{nodes:number[],lanes:number[],length:number}[]}
+  ground:Ground
+  limit:number
+  maxArmy:number
+  plans:Plan[]
+  orders:Order[]
+  trades:{price:Goods,reward:Goods}[]
+  pact:Goods[]
+  goods:string[]
+}
+export const built=(b:Building)=>b.phase!=='arriving' && b.phase!=='building'
+export const radius=(k:Kind)=>k==='castle'?5:k==='market'?2.1:k==='tower'?1.15:k==='mill'||k==='farm'?2.25:1.85
+export const homes:Point[]=[[-7.5,-10.9],[39.5,15.9]]
+export const mirror=([x,z]:Point,side:number):Point=>side?[32-x,5-z]:[x,z]
+export const dist=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[1]-b[1])
+export const mix=(a:number,b:number,t:number)=>a+(b-a)*t
+export const between=(a:Point,b:Point,t:number):Point=>[mix(a[0],b[0],t),mix(a[1],b[1],t)]
+export const clamp=(n:number,min=0,max=1)=>Math.min(max,Math.max(min,n))
+export const segment=(p:Point,a:Point,b:Point)=>{
+  const x=b[0]-a[0],z=b[1]-a[1]
+  return dist(p,between(a,b,clamp(((p[0]-a[0])*x+(p[1]-a[1])*z)/Math.max(x*x+z*z,.001))))
+}
+export const length=(path:Point[])=>path.slice(1).reduce((d,p,i)=>d+dist(p,path[i]),0)
+export function along(path:Point[],t:number):Point {
+  let d=clamp(t)*length(path)
+  for(let i=1;i<path.length;i++){
+    const len=dist(path[i-1],path[i])
+    if(d<=len)return between(path[i-1],path[i],d/Math.max(.0001,len))
+    d-=len
+  }
+  return path.at(-1)!
+}
+export function time(ticks:number) {
+  const secs=Math.max(0,Math.ceil(ticks/10))
+  return Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')
+}

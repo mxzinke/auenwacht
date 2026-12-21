@@ -1,0 +1,386 @@
+/** Klangkulisse von Auenwacht: vollständig im Browser erzeugt, ohne Audiodateien. */
+
+export type Cue = 'click' | 'build' | 'ready' | 'trade' | 'warning' | 'bow' | 'hit' | 'win' | 'lose';
+
+type Sound = [at: number, from: number, to: number, decay: number, gain: number, attack?: number];
+interface CueSound {
+  /** Mindestabstand in Sekunden, damit Gefechte nicht zur Lärmwand werden. */
+  gap: number;
+  tones?: Sound[];
+  puffs?: Sound[];
+  /** MIDI-Töne der Zupfsaite im Abstand `spacing`. */
+  plucks?: number[];
+  spacing?: number;
+}
+
+const CUES: Record<Cue, CueSound> = {
+  click: { gap: 0.05, tones: [[0, 520, 330, 0.05, 0.07]], puffs: [[0, 1400, 900, 0.025, 0.05]] },
+  build: { // drei ungleiche Hammerschläge
+    gap: 0.25,
+    tones: [[0, 270, 190, 0.09, 0.13], [0.17, 292, 190, 0.09, 0.11], [0.36, 314, 190, 0.09, 0.09]],
+    puffs: [[0, 1900, 1100, 0.035, 0.09], [0.17, 1900, 1100, 0.035, 0.08], [0.36, 1900, 1100, 0.035, 0.07]],
+  },
+  ready: { gap: 0.4, plucks: [69, 74, 78], spacing: 0.13 },
+  trade: { // zwei Münzen
+    gap: 0.3,
+    tones: [[0, 2350, 2350, 0.16, 0.022], [0, 3790, 3790, 0.09, 0.012],
+      [0.09, 2770, 2770, 0.16, 0.022], [0.09, 4460, 4460, 0.09, 0.012]],
+  },
+  warning: { gap: 2.5, tones: [[0, 145, 147, 0.42, 0.09, 0.09], [0.42, 217, 220, 0.75, 0.09, 0.09]] }, // fernes Horn
+  bow: { gap: 0.11, tones: [[0, 200, 120, 0.09, 0.08]], puffs: [[0.015, 2600, 900, 0.14, 0.06]] },
+  hit: { gap: 0.09, tones: [[0, 150, 70, 0.12, 0.16]], puffs: [[0, 900, 350, 0.07, 0.13]] },
+  win: { gap: 3, plucks: [50, 57, 62, 66, 69, 74, 78], spacing: 0.14 },
+  lose: { gap: 3, plucks: [65, 64, 60, 57, 50], spacing: 0.34 },
+};
+
+// Musik in D-Dorisch: Stufe 0 ist d', Akkorde sind über die Stufe ihres Grundtons benannt.
+const DORIAN = [0, 2, 3, 5, 7, 9, 10];
+const PROGRESSIONS = [[0, -1, 2, 0], [0, 3, -1, 0], [2, -1, 0, 4], [0, 2, 3, 4], [2, 3, 4, 0], [0, 4, -1, 0]];
+/** Notenlängen je Dreiertakt, in Schlägen. */
+const RHYTHMS = [[1, 1, 1], [2, 1], [1.5, 0.5, 1], [1, 0.5, 0.5, 1], [1, 2]];
+/** Die vorgerenderten Klänge sind weich genug für eine halbierte Abtastrate. */
+const RATE = 22050;
+
+const random = (min: number, max: number): number => min + Math.random() * (max - min);
+const pick = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)];
+const clamp01 = (value: number): number => Math.min(1, Math.max(0, value || 0));
+const mod = (value: number, size: number): number => ((value % size) + size) % size;
+const frequency = (midi: number): number => 440 * 2 ** ((midi - 69) / 12);
+const degreeToMidi = (degree: number): number => 62 + 12 * Math.floor(degree / 7) + DORIAN[mod(degree, 7)];
+
+type Graph = ReturnType<typeof createGraph>;
+
+export class Soundscape {
+  private graph: Graph | null = null;
+  private enabled = false;
+  private musicEnabled = false;
+  private disposed = false;
+  private scene = { river: 0, battle: false, night: 0 };
+  private applied: typeof this.scene | null = null;
+  private tickTimer: number | undefined;
+  private suspendTimer: number | undefined;
+  private nextBird = 4;
+  private nextPhrase = 2;
+  private phraseEnd = 0;
+  private progression = PROGRESSIONS[0];
+  private readonly strings = new Map<number, AudioBuffer>();
+  private readonly lastCue = new Map<Cue, number>();
+
+  /** Aus einer Nutzergeste aufrufen; mehrfache Aufrufe sind unschädlich. */
+  unlock(): void {
+    if (this.disposed) return;
+    if (!this.graph) {
+      let ctx: AudioContext | undefined;
+      try {
+        ctx = new AudioContext();
+        this.graph = createGraph(ctx);
+      } catch {
+        // Ohne Audiogerät bleibt das Spiel stumm; die nächste Geste versucht es erneut.
+        void ctx?.close().catch(() => undefined);
+        return;
+      }
+      document.addEventListener('visibilitychange', this.sync);
+    }
+    this.sync();
+  }
+
+  setEnabled(enabled: boolean): void {
+    if (this.enabled === enabled) return;
+    this.enabled = enabled;
+    this.sync();
+  }
+
+  setMusic(enabled: boolean): void {
+    if (this.musicEnabled === enabled) return;
+    this.musicEnabled = enabled;
+    if (!this.graph) return;
+    // Eine bereits geplante Phrase läuft stumm aus; die nächste darf sie nicht überlagern.
+    if (enabled) this.nextPhrase = Math.max(this.phraseEnd, this.graph.ctx.currentTime) + 1;
+    this.applied = null;
+    this.applyScene(this.graph);
+  }
+
+  /** Merkt sich nur die Werte; der Sekundentakt blendet sie weich ein. */
+  setScene(river: number, battle: boolean, night: number): void {
+    this.scene = { river: clamp01(river), battle, night: clamp01(night) };
+  }
+
+  cue(c: Cue): void {
+    if (!this.graph || !this.enabled || document.hidden) return;
+    const { ctx, master, noise } = this.graph;
+    const now = ctx.currentTime;
+    const { gap, tones = [], puffs = [], plucks = [], spacing = 0 } = CUES[c];
+    if (now - (this.lastCue.get(c) ?? -Infinity) < gap) return;
+    this.lastCue.set(c, now);
+    const start = now + 0.01;
+    for (const [at, from, to, decay, gain, attack] of tones) {
+      playTone(ctx, master, start + at, from, to, decay, gain, attack, 'triangle');
+    }
+    for (const [at, from, to, decay, gain] of puffs) {
+      const filter = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: from, Q: 0.8 });
+      filter.frequency.setValueAtTime(from, start + at);
+      filter.frequency.exponentialRampToValueAtTime(to, start + at + decay);
+      const source = new AudioBufferSourceNode(ctx, { buffer: noise, playbackRate: random(0.8, 1.2) });
+      source.connect(filter);
+      playVoice(ctx, source, filter, master, start + at, 0.004, decay, gain);
+    }
+    plucks.forEach((midi, i) => this.pluck(ctx, master, midi, start + i * spacing, 0.16));
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    document.removeEventListener('visibilitychange', this.sync);
+    window.clearInterval(this.tickTimer);
+    window.clearTimeout(this.suspendTimer);
+    const graph = this.graph;
+    this.graph = null;
+    this.strings.clear();
+    if (!graph) return;
+    glide(graph.ctx, graph.master, 0, 0.03);
+    window.setTimeout(() => void graph.ctx.close().catch(() => undefined), 200);
+  }
+
+  /** Gleicht den Audiokontext mit Schalter und Seitensichtbarkeit ab. */
+  private readonly sync = (): void => {
+    if (!this.graph) return;
+    const { ctx, master } = this.graph;
+    window.clearTimeout(this.suspendTimer);
+    window.clearInterval(this.tickTimer);
+    if (this.enabled && !document.hidden) {
+      void ctx.resume().catch(() => undefined);
+      glide(ctx, master, 0.6, 0.25);
+      this.tickTimer = window.setInterval(this.tick, 1000);
+      this.tick();
+    } else {
+      glide(ctx, master, 0, 0.05);
+      this.suspendTimer = window.setTimeout(() => void ctx.suspend().catch(() => undefined), 350);
+    }
+  };
+
+  /** Plant nach der Audiouhr, die im pausierten Zustand ebenfalls stillsteht. */
+  private readonly tick = (): void => {
+    const graph = this.graph;
+    if (!graph) return;
+    this.applyScene(graph);
+    const now = graph.ctx.currentTime;
+    if (this.scene.battle) return;
+    if (now >= this.nextBird) {
+      this.nextBird = now + random(8, 24);
+      singBird(graph, now + 0.1, this.scene.night);
+    }
+    if (this.musicEnabled && now >= this.nextPhrase) {
+      this.phraseEnd = this.playPhrase(graph, now + 0.15);
+      this.nextPhrase = this.phraseEnd + (Math.random() < 0.35 ? random(28, 55) : random(5, 13));
+    }
+  };
+
+  private applyScene({ ctx, wind, water, birds, music }: Graph): void {
+    const { river, battle, night } = this.scene;
+    const last = this.applied;
+    if (last && battle === last.battle
+      && Math.abs(river - last.river) < 0.03 && Math.abs(night - last.night) < 0.03) return;
+    if (last?.battle && !battle) this.nextPhrase = Math.max(this.nextPhrase, ctx.currentTime + 6);
+    this.applied = this.scene;
+    glide(ctx, wind, 0.09 + night * 0.02 + (battle ? 0.03 : 0), 1.2);
+    glide(ctx, water, 0.22 * river ** 1.5, 0.7);
+    glide(ctx, birds, battle ? 0 : 1, 0.5);
+    glide(ctx, music, this.musicEnabled && !battle ? 0.5 - night * 0.12 : 0, 0.3);
+  }
+
+  private pluck(ctx: AudioContext, output: AudioNode, midi: number, at: number, gain: number): void {
+    let buffer = this.strings.get(midi);
+    if (!buffer) this.strings.set(midi, (buffer = renderString(ctx, midi)));
+    const source = new AudioBufferSourceNode(ctx, { buffer, playbackRate: stringRate(midi) });
+    const level = new GainNode(ctx, { gain });
+    source.connect(level).connect(output);
+    source.onended = () => level.disconnect();
+    source.start(at);
+  }
+
+  /** Improvisiert vier Takte (Motiv, Antwort, Motiv, Schluss) und gibt deren Endzeit zurück. */
+  private playPhrase({ ctx, music }: Graph, start: number): number {
+    const beat = random(0.6, 0.7) + this.scene.night * 0.08;
+    const note = (degree: number, at: number, gain: number): void =>
+      this.pluck(ctx, music, degreeToMidi(degree), at + random(0, 0.018), gain * random(0.85, 1.1));
+    const createMotif = (): { length: number; step: number }[] =>
+      pick(RHYTHMS).map(length => ({ length, step: pick([-2, -1, -1, 1, 1, 2]) }));
+    const motif = createMotif();
+    const answer = createMotif();
+    this.progression = pick(PROGRESSIONS.filter(candidate => candidate !== this.progression));
+
+    let degree = pick([2, 4, 4, 7]);
+    this.progression.forEach((root, bar) => {
+      const barStart = start + bar * 3 * beat;
+      note(root - 7, barStart, 0.2);
+      if (bar === 3) { // Ruhiger Schluss: gebrochener Akkord unter dem letzten Melodieton.
+        note(root - 3, barStart + 0.09, 0.13);
+        note(root, barStart + 0.18, 0.13);
+        note(nearestChordTone(degree, root), barStart + 0.3, 0.24);
+        return;
+      }
+      if (Math.random() < 0.6) note(root - 3, barStart + 2 * beat, 0.11);
+      let offset = 0;
+      for (const { length, step } of bar === 1 ? answer : motif) {
+        degree += degree + step > 9 || degree + step < 0 ? -step : step;
+        if (offset === 0) degree = nearestChordTone(degree, root);
+        note(degree, barStart + offset * beat, offset === 0 ? 0.28 : 0.22);
+        offset += length;
+      }
+    });
+    return start + 12 * beat;
+  }
+}
+
+function nearestChordTone(degree: number, root: number): number {
+  return [degree, degree - 1, degree + 1].find(tone => [0, 2, 4].includes(mod(tone - root, 7))) ?? degree;
+}
+
+/** Tagsüber kurze Singvogelrufe, nachts selten ein weicher Kauz. */
+function singBird({ ctx, perches }: Graph, start: number, night: number): void {
+  const isNight = Math.random() < night;
+  if (isNight && Math.random() < 0.6) return;
+  // Tonhöhenverhältnis am Anfang und Ende, Dauer, Pause.
+  const owl = [[1, 0.94, 0.55, 0.9], [1, 1.02, 0.16, 0.1], [1.03, 0.92, 0.9, 0]];
+  const songs = [
+    [[1.22, 1.18, 0.12, 0.05], [1, 0.98, 0.15, 0.09], [1.22, 1.18, 0.12, 0.05], [1, 0.98, 0.15, 0]],
+    [[0.8, 0.92, 0.2, 0.06], [1.04, 0.84, 0.24, 0.1], [0.72, 0.8, 0.3, 0]],
+    Array.from({ length: 7 }, () => [random(0.8, 1.2), random(0.8, 1.2), random(0.06, 0.13), random(0.02, 0.08)]),
+  ];
+  const pitch = isNight ? random(340, 400) : random(2300, 3500);
+  const gain = random(0.45, 1) * (isNight ? 0.03 : 0.016);
+  const perch = pick(perches);
+  let at = start;
+  for (const [from, to, duration, pause] of isNight ? owl : pick(songs)) {
+    playTone(ctx, perch, at, pitch * from, pitch * to, duration * 0.65, gain, duration * 0.35);
+    at += duration + pause;
+  }
+}
+
+/** Exponentielle Annäherung ab dem aktuellen Wert, daher ohne Sprünge und Knacken. */
+function glide(ctx: AudioContext, node: GainNode, value: number, seconds: number): void {
+  node.gain.setTargetAtTime(value, ctx.currentTime, seconds);
+}
+
+function playTone(
+  ctx: AudioContext, output: AudioNode, at: number, from: number, to: number,
+  decay: number, gain: number, attack = 0.004, type: OscillatorType = 'sine',
+): void {
+  const oscillator = new OscillatorNode(ctx, { type, frequency: from });
+  oscillator.frequency.setValueAtTime(from, at);
+  oscillator.frequency.exponentialRampToValueAtTime(to, at + attack + decay);
+  playVoice(ctx, oscillator, oscillator, output, at, attack, decay, gain);
+}
+
+/** Startet eine Quelle mit weicher Hüllkurve und räumt sie nach dem Ausklang ab. */
+function playVoice(
+  ctx: AudioContext, source: AudioScheduledSourceNode, tail: AudioNode, output: AudioNode,
+  at: number, attack: number, decay: number, gain: number,
+): void {
+  const level = new GainNode(ctx, { gain: 0 });
+  level.gain.setValueAtTime(0, at);
+  level.gain.linearRampToValueAtTime(gain, at + attack);
+  level.gain.exponentialRampToValueAtTime(gain * 0.001, at + attack + decay);
+  tail.connect(level).connect(output);
+  source.onended = () => level.disconnect();
+  source.start(at);
+  source.stop(at + attack + decay + 0.01);
+}
+
+function createGraph(ctx: AudioContext) {
+  const bus = (gain: number, output: AudioNode): GainNode => {
+    const node = new GainNode(ctx, { gain });
+    node.connect(output);
+    return node;
+  };
+  const loop = (buffer: AudioBuffer, output: AudioNode): void => {
+    const source = new AudioBufferSourceNode(ctx, { buffer, loop: true });
+    source.connect(output);
+    source.start();
+  };
+  const master = bus(0, ctx.destination);
+
+  // Kurzer, warmer Nachhall für Musik und Vögel.
+  const room = renderNoise(ctx.sampleRate * 1.3);
+  room.forEach((value, i) => { room[i] = value * (1 - i / room.length) ** 4; });
+  const reverb = new ConvolverNode(ctx, { buffer: toBuffer(ctx, room, ctx.sampleRate) });
+  reverb.connect(master);
+  const warmth = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 3400, Q: 0.3 });
+  warmth.connect(master);
+  warmth.connect(bus(0.3, reverb));
+  const music = bus(0, warmth);
+  const birds = bus(1, master);
+  birds.connect(bus(0.7, reverb));
+  const perches = [-0.6, 0.1, 0.65].map(pan => new StereoPannerNode(ctx, { pan }));
+  for (const perch of perches) perch.connect(birds);
+
+  // Zwei langsame Schwingungen ohne kurzen gemeinsamen Takt formen die Böen.
+  const noise = toBuffer(ctx, renderNoise(RATE * 9));
+  const wind = bus(0, master);
+  const gusts = bus(0.65, wind);
+  const windFilter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 380, Q: 0.3 });
+  windFilter.connect(gusts);
+  loop(noise, windFilter);
+  for (const [rate, depth] of [[0.053, 0.2], [0.131, 0.12]]) {
+    const swell = new OscillatorNode(ctx, { frequency: rate });
+    swell.connect(new GainNode(ctx, { gain: depth })).connect(gusts.gain);
+    swell.connect(new GainNode(ctx, { gain: depth * 500 })).connect(windFilter.frequency);
+    swell.start();
+  }
+  // Bach: gedämpftes Rauschen unter vielen kleinen Luftblasen.
+  const water = bus(0, master);
+  const current = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 650, Q: 0.5 });
+  loop(noise, current);
+  current.connect(bus(0.12, water));
+  loop(toBuffer(ctx, renderBubbles()), water);
+  return { ctx, master, music, birds, perches, wind, water, noise };
+}
+
+function toBuffer(ctx: AudioContext, data: Float32Array, rate = RATE): AudioBuffer {
+  const buffer = ctx.createBuffer(1, data.length, rate);
+  buffer.getChannelData(0).set(data);
+  return buffer;
+}
+
+/** Weißes Rauschen; ohne Zusammenhang zwischen den Werten ist jede Schleife nahtlos. */
+function renderNoise(length: number): Float32Array {
+  return new Float32Array(length).map(() => random(-1, 1));
+}
+
+/** Sieben Sekunden kleiner, im Ton steigender Luftblasen, am Ende in den Anfang gefaltet. */
+function renderBubbles(): Float32Array {
+  const data = new Float32Array(RATE * 7);
+  for (let bubble = 0; bubble < 330; bubble++) {
+    const start = Math.floor(random(0, data.length));
+    const size = Math.floor(RATE * random(0.025, 0.08));
+    const pitch = (2 * Math.PI * random(380, 1300)) / RATE;
+    const loudness = random(0.02, 0.13);
+    for (let i = 0; i < size; i++) {
+      const progress = i / size;
+      const level = loudness * Math.min(1, progress * 12) * (1 - progress) ** 3;
+      data[(start + i) % data.length] += Math.sin(pitch * i * (1 + 0.12 * progress)) * level;
+    }
+  }
+  return data;
+}
+
+const stringPeriod = (midi: number): number => Math.round(RATE / frequency(midi) - 0.5);
+/** Gleicht die ganzzahlige Schleifenlänge der Saite auf die exakte Tonhöhe aus. */
+const stringRate = (midi: number): number => (frequency(midi) * (stringPeriod(midi) + 0.5)) / RATE;
+
+/** Gezupfte Darmsaite nach Karplus-Strong. */
+function renderString(ctx: AudioContext, midi: number): AudioBuffer {
+  const period = stringPeriod(midi);
+  const data = new Float32Array(Math.floor(RATE * 2.6));
+  const burst = renderNoise(period);
+  const soft = burst.map((value, i) => value + (burst[mod(i - 1, period)] + burst[(i + 1) % period]) / 2);
+  // Zupfstelle bei einem Fünftel der Saite; die Differenz ist zugleich frei von Gleichanteil.
+  const plucked = soft.map((value, i) => value - soft[mod(i - Math.round(period / 5), period)]);
+  const scale = 0.8 / plucked.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0.01);
+  const damping = 10 ** ((-3 * period) / (RATE * 2.8));
+  for (let i = 0; i < data.length; i++) {
+    data[i] = i < period ? plucked[i] * scale : damping * 0.5 * (data[i - period] + (data[i - period - 1] ?? 0));
+  }
+  // Weicher Ein- und Ausklang verhindert Knacken an den Pufferrändern.
+  return toBuffer(ctx, data.map((value, i) =>
+    value * Math.min(1, i / (RATE * 0.003), (data.length - 1 - i) / (RATE * 0.5))));
+}

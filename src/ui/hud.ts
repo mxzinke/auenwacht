@@ -1,0 +1,217 @@
+import type {App} from '../app'
+import {clamp,time} from '../state'
+import {goods,goodIcon,svg,iconBtn,action,symbol} from './icons'
+import {objective, panel, toolInfo} from './panels'
+import {dialog,landscapeName} from './dialogs'
+import {Minimap,Overlay} from './field'
+import type {Panel} from './settings'
+
+export const sections:Panel[]=['build','paths','trade','army','castle','ledger']
+const labels=['Bauen','Wege','Markt','Wache','Burg','Vorräte']
+const pictures=[8,9,10,11,12,14]
+const source=new WeakMap<HTMLElement,string>()
+const template=document.createElement('template')
+// Keep focus, scroll positions and the captured button when a price or a
+// countdown changes between pointerdown and pointerup.
+function reconcile(parent:Node,desired:Node) {
+  while(parent.childNodes.length>desired.childNodes.length)parent.lastChild!.remove()
+  for(let i=0;i<desired.childNodes.length;i++){
+    const current=parent.childNodes[i],fresh=desired.childNodes[i]
+    if(!current)parent.appendChild(fresh.cloneNode(true))
+    else if(current.nodeName!==fresh.nodeName)current.replaceWith(fresh.cloneNode(true))
+    else if(current instanceof Element&&fresh instanceof Element){
+      if(current.isEqualNode(fresh))continue
+      if(current.getAttribute('data-do')!==fresh.getAttribute('data-do')){
+        current.replaceWith(fresh.cloneNode(true))
+        continue
+      }
+      for(const k of current.getAttributeNames())if(!fresh.hasAttribute(k))current.removeAttribute(k)
+      for(const attr of fresh.attributes)if(current.getAttribute(attr.name)!==attr.value)current.setAttribute(attr.name,attr.value)
+      reconcile(current,fresh)
+    }else if(current.nodeValue!==fresh.nodeValue)current.nodeValue=fresh.nodeValue
+  }
+}
+function patch(el:HTMLElement,html:string){
+  if(source.get(el)===html)return
+  source.set(el,html)
+  template.innerHTML=html
+  reconcile(el,template.content)
+}
+const select=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
+
+function inventory(a:App) {
+  const town=a.town
+  return [0,1,2,4,5,6,7].map(i=>{
+    const amount=i===7?town.residents:town.stock[i]
+    const extra=i===7?'<small>/'+town.homes+'</small>':''
+    const tip=i===7?amount+' von '+town.homes+' Wohnplätzen belegt':goods[i]+' · '+amount+' von '+a.catalog.limit
+    return action('panel:ledger',goods[i]+' '+amount,goodIcon(i)+'<b>'+amount+extra+'</b>','stock g'+i+(i===4&&amount===0?' short':''),false,tip)
+  }).join('')
+}
+
+function pacing(a:App){
+  const s=a.state
+  return (a.net?action('dialog:match','Duell im LAN',svg('people')+'<b>1 : 1</b><time>'+time(s.tick)+'</time>','network'):
+    '<div class="plate tempo">'+
+    iconBtn('pause',a.paused?'Weiterspielen · Leertaste':'Pause · Leertaste',a.paused?'play':'pause',a.paused?'active':'')+
+    iconBtn('speed:1','Einfache Geschwindigkeit','play',!a.paused&&a.speed===1?'active':'')+
+    iconBtn('speed:2','Doppelte Geschwindigkeit','faster',!a.paused&&a.speed===2?'active':'')+
+    iconBtn('speed:4','Vierfache Geschwindigkeit','fastest',!a.paused&&a.speed===4?'active':'')+
+    '</div>')+
+    (a.net?'':action('dialog:lan','Duell im LAN',svg('people')+'<span>LAN</span>','plate lan'))+
+    iconBtn('dialog:menu','Spielmenü · Esc','gear','plate')
+}
+function quest(a:App){
+  const [name,goal,act]=objective(a),s=a.state
+  const counter=s.next_wave>0&&!s.raid&&s.mode==='campaign'?
+    action('panel:goal','Zeit bis zum Angriff',svg('sword')+time(s.next_wave-s.tick),'countdown'+(s.next_wave-s.tick<300?' danger':'')): ''
+  if(!a.settings.tips)return iconBtn('panel:goal','Spielziel','mark','plate')+counter
+  return '<div class="plate mission '+(s.raid?'urgent':'')+'">'+
+    action('panel:goal','Spielziel',symbol(s.raid?11:13),'scroll')+
+    '<div>'+action('panel:goal','Spielziel · '+name,name,'mission-name',false,'')+
+    action(act,goal,'<span>'+goal+'</span>'+svg('right'),'task',false,'')+'</div></div>'+counter
+}
+function bar(a:App){
+  const active=a.tool?(a.tool==='road'?'paths':['timber','stone','gate'].includes(a.tool)?'castle':'build'):a.panel
+  return sections.map((p,i)=>{
+    const on=active===p||p==='army'&&active==='squads'||p==='ledger'&&active==='journal'||p==='castle'&&active==='wall'
+    return action('panel:'+p,labels[i],'<kbd>'+(i+1)+'</kbd>'+symbol(pictures[i])+'<span>'+labels[i]+'</span>','category'+(on?' active':''),false,'')
+  }).join('')
+}
+function status(a:App) {
+  if(a.net&&a.status!=='playing'){
+    const text=a.status==='waiting'?'Warten auf Mitspieler':a.status==='paused'?'Partner getrennt · Pause':'Verbindung wird wiederhergestellt'
+    return action('dialog:match',text,svg('people')+'<b>'+text+'</b>'+svg('right'),'banner')
+  }
+  if(a.paused&& !a.net)return action('pause','Weiterspielen',svg('play')+'<b>Pause</b>','banner')
+  return ''
+}
+
+export class Hud {
+  private root=select('hud')
+  private toast=select('toast')
+  private tip=select('tip')
+  private lastPanel=''
+  private lastDialog=''
+  private tipTimer=0
+  private toastTimer=0
+  private toFocus:HTMLElement|null=null
+  private mini!:Minimap
+  private overlay:Overlay
+  private tooltipOwner:HTMLElement|null=null
+  constructor(private a:App) {
+    this.root.innerHTML=`
+      <div class="haze"></div>
+      <header id="head">
+        <button id="title" class="plate" data-do="dialog:menu" aria-label="Auenwacht · Menü" data-tip="Spielmenü · Esc">
+          <img src="./crest.svg" alt=""><span><b>Auenwacht</b><small id="realm"></small></span>
+        </button>
+        <div id="inventory" class="plate"></div>
+        <div id="tempo"></div>
+      </header>
+      <aside id="quest"></aside>
+      <div id="status"></div>
+      <nav id="dock" class="plate" aria-label="Spielbereiche"></nav>
+      <section id="panel" class="plate" aria-label="Auswahl"></section>
+      <div id="tools" class="plate"></div>
+      <div id="map-box">
+        <div class="compass"><canvas id="mini" aria-label="Übersichtskarte"></canvas><i id="north">N</i></div>
+        <div class="map-keys">${iconBtn('zoom:in','Näher heran','plus')}${iconBtn('reset','Startansicht · Pos1','home')}${iconBtn('zoom:out','Weiter weg','minus')}</div>
+      </div>
+      <div id="aux"></div>
+      <div id="shade"><section id="dialog" class="plate" aria-label="Spielmenü" role="dialog" aria-modal="true"></section></div>`
+    this.overlay=new Overlay(select<HTMLCanvasElement>('markers'),a)
+    this.root.addEventListener('click',e=>{
+      const el=(e.target as Element).closest<HTMLElement>('[data-do]')
+      if(el&&!el.hasAttribute('disabled')){
+        this.hideTip()
+        void a.act(el.dataset.do!)
+      }else if(e.target===select('shade'))a.dismiss()
+    })
+    this.root.addEventListener('submit',e=>{
+      e.preventDefault()
+      if((e.target as Element).id==='join-form')void a.join(select<HTMLInputElement>('join-code').value)
+    })
+    this.root.addEventListener('pointerover',e=>{
+      if(e.pointerType==='touch')return
+      const el=(e.target as Element).closest<HTMLElement>('[data-tip]')
+      if(el===this.tooltipOwner)return
+      this.hideTip()
+      if(!el)return
+      this.tooltipOwner=el
+      this.tipTimer=window.setTimeout(()=>{
+        if(!el.isConnected||!el.matches(':hover'))return
+        this.tip.textContent=el.dataset.tip||''
+        this.tip.classList.add('visible')
+        const r=el.getBoundingClientRect(),width=this.tip.offsetWidth,h=this.tip.offsetHeight
+        this.tip.style.left=clamp(r.left+(r.width-width)/2,6,innerWidth-width-6)+'px'
+        this.tip.style.top=clamp(r.top<h+18?r.bottom+10:r.top-h-10,6,innerHeight-h-6)+'px'
+      },380)
+    })
+    this.root.addEventListener('pointerout',e=>{
+      if(this.tooltipOwner&&!this.tooltipOwner.contains(e.relatedTarget as Node|null))this.hideTip()
+    })
+    this.root.addEventListener('scroll',()=>this.hideTip(),true)
+  }
+  bind(){
+    this.mini=new Minimap(select<HTMLCanvasElement>('mini'),this.a)
+    this.draw()
+  }
+  private hideTip(){
+    clearTimeout(this.tipTimer);this.tip.classList.remove('visible')
+    this.tooltipOwner=null
+  }
+  notify(message:string,error=false){
+    this.toast.textContent=message
+    this.toast.className='visible'+(error?' warning':'')
+    clearTimeout(this.toastTimer)
+    this.toastTimer=window.setTimeout(()=>{this.toast.className=''},error?3900:2800)
+  }
+  draw(){
+    const a=this.a
+    this.root.classList.toggle('hidden',a.hidden&&!a.modal)
+    const s=a.state
+    const name=landscapeName(s.land)
+    patch(select('realm'),'<i></i>'+name+' <em>·</em> '+(a.net?(a.side?'Rot':'Blau'):'Tag '+(1+Math.floor(s.tick/6000))))
+    patch(select('inventory'),inventory(a))
+    patch(select('tempo'),pacing(a))
+    patch(select('dock'),bar(a))
+    patch(select('quest'),quest(a))
+    patch(select('status'),status(a))
+    patch(select('aux'),iconBtn('dialog:help','Spielhilfe','help','plate')+iconBtn('sound',a.settings.sound?'Ton aus':'Ton an',a.settings.sound?'sound':'mute','plate')+
+      action('panel:journal','Chronik',svg(a.night>.7?'moon':'sun')+'<time>'+time(s.tick)+'</time>','plate clock'))
+    const p=select('panel'),key=a.panel||''
+    p.className='plate p-'+key
+    patch(p,panel(a))
+    if(this.lastPanel!==key){p.scrollTop=0;this.lastPanel=key}
+    patch(select('tools'),toolInfo(a))
+    this.root.classList.toggle('has-panel',!!key)
+    this.root.classList.toggle('has-tool',!!a.tool)
+    const d=select('dialog'),shade=select('shade')
+    const m=a.modal||''
+    if(!this.lastDialog&&m)this.toFocus=document.activeElement as HTMLElement
+    if(m||this.lastDialog){
+      patch(d,dialog(a))
+      if(m!==this.lastDialog){
+        d.scrollTop=0
+        shade.classList.toggle('visible',!!m)
+        if(m){
+          d.className='plate d-'+m
+          const next=d.querySelector<HTMLElement>('input')||d.querySelector<HTMLElement>('button')
+          next?.focus({preventScroll:true})
+        }else this.toFocus?.focus({preventScroll:true})
+        this.lastDialog=m
+      }
+    }
+    const canvas=a.world.canvas
+    canvas.className=a.tool?'placing':a.ids.length?'moving':''
+  }
+  paint(){
+    if(!this.a.hidden){
+      this.mini.draw()
+      this.overlay.draw()
+      select('north').textContent=this.a.side?'S':'N'
+    }
+    select('markers').hidden=this.a.hidden
+  }
+}

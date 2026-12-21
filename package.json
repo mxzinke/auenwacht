@@ -1,0 +1,42 @@
+{
+  "name": "auenwacht",
+  "description": "Mittelalterliche 3D-Aufbaustrategie im Flusstal",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "wasm": "wasm-pack build crates/engine --target web --out-dir ../../src/wasm --out-name engine --release --no-pack",
+    "dev": "npm run wasm && vite",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "build": "npm run wasm && npm run check && vite build && node scripts/offline.mjs",
+    "preview": "vite preview",
+    "desktop": "tauri dev",
+    "package": "tauri build",
+    "test": "cargo test -p auenwacht-engine",
+    "test:web": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/source-sans-3": "5.3.2",
+    "@fontsource/alegreya": "5.3.1",
+    "@fontsource/cinzel": "5.3.1",
+    "@tauri-apps/api": "2.13.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@tauri-apps/cli": "2.13.1",
+    "@types/three": "0.187.0",
+    "typescript": "~5.9.3",
+    "vite": "8.4.5",
+    "wasm-pack": "0.15.2"
+  },
+  "overrides": {
+    "wasm-pack": {
+      "tar": "8.1.12"
+    }
+  },
+  "allowScripts": {
+    "wasm-pack": true
+  }
+}

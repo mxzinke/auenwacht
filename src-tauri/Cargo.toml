@@ -5,6 +5,8 @@ version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false
+authors = ["Auenwacht contributors"]
+description = "Mittelalterliche 3D-Aufbaustrategie für Solo und LAN"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
