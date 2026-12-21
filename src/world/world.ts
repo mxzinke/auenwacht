@@ -12,7 +12,7 @@ import {
   mix,
   radius,
 } from '../state'
-import { paintKit, heraldry } from './materials'
+import { paintKit, heraldry, surfaceRelief } from './materials'
 import { castle, bridge, watchtower, fort, boundary } from './castle'
 import { seat } from './seat'
 import { landmark } from './landmarks'
@@ -23,6 +23,7 @@ import { house, construction, sails } from './houses'
 import { fittings } from './trades'
 import { FloraPaint } from './canopy'
 import { vegetation, Flora } from './nature'
+import { Kit, type FineWork } from './kit'
 import { HouseKit } from './details'
 import { tau, smooth } from './random'
 import { Composite } from './composite'
@@ -109,6 +110,8 @@ const sight = new T.Ray(),
   outline = new T.Box3()
 
 class Structure extends T.Group {
+  trim?: T.Mesh
+  work?: FineWork[]
   baseRadius = 0
   top = 0
   lowered = false
@@ -134,8 +137,11 @@ export class World {
   private readonly terrainWater: ReturnType<typeof water>
   private readonly lamplight = { value: 0 }
   private readonly frost = { value: 0 }
-  readonly material = paintKit(this.lamplight, this.frost)
+  private readonly candlelight = Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, 0))
+  private readonly candleRange = new Float32Array(8)
+  readonly material = paintKit(this.lamplight, this.frost, this.candlelight)
   private readonly plinth = cutaway(this.material)
+  private relief?: T.DataTexture
   private readonly paints = new FloraPaint(this.material)
   private branchState = -1
   readonly puffs = plumeTexture()
@@ -224,6 +230,7 @@ export class World {
     const group = new Structure()
     group.position.set(at[0], y, at[1])
     group.rotation.y = rotation
+    if (this.detail.craft >= 2 && m.work.length) group.work = m.work
     const model = m.mesh(this.material)
     if (hit) {
       model.userData.hit = hit
@@ -276,7 +283,7 @@ export class World {
         new T.SpriteMaterial({ color: 0xff9a32, blending: T.AdditiveBlending, map: this.puffs, depthWrite: false })
       )
       o.position.set(...p)
-      o.scale.setScalar(1.66)
+      o.scale.setScalar(0.866)
       o.visible = false
       o.layers.set(1)
       group.lamps.push(o)
@@ -408,13 +415,29 @@ export class World {
           manned,
           b.kind,
           b.at,
+          this.landscape.y(...b.at).toFixed(4),
           built(b),
           b.bearing ?? b.path.at(-2),
           upgrade,
         ].join(':')
         add(id, () => this.building(b, i, s, state, manned))
       })
-      t.walls.forEach(w => add(['w', s, w.id, w.kind, w.a, w.b, w.open, w.iron].join(':'), () => this.wall(w, s)))
+      t.walls.forEach(w =>
+        add(
+          [
+            'w',
+            s,
+            w.id,
+            w.kind,
+            w.a,
+            w.b,
+            w.open,
+            w.iron,
+            this.landscape.y(...between(w.a, w.b, 0.5)).toFixed(4),
+          ].join(':'),
+          () => this.wall(w, s)
+        )
+      )
     })
     if (state.realm && this.landscape.march) {
       const ornate = this.detail.craft >= 2
@@ -430,7 +453,7 @@ export class World {
       this.landscape.march.places.forEach((place, i) => {
         const v = state.realm!.visits[i]
         if (!v.known || (place.kind === 'ruin' && v.claimed)) return
-        add(['place', i, v.claimed, ornate].join(':'), () =>
+        add(['place', i, v.claimed, this.detail.craft].join(':'), () =>
           this.structure(
             landmark(place.kind, v.claimed, ornate),
             place.at,
@@ -538,6 +561,15 @@ export class World {
     this.shadowAngle = Infinity
     this.material.map!.anisotropy = this.pass.software ? 1 : [1, 2, 4, 8][this.detail.craft]
     this.material.map!.needsUpdate = true
+    if (this.detail.craft >= 2) this.relief ??= surfaceRelief(this.material.map!)
+    for (const paint of [this.material, this.plinth]) {
+      const normalMap = this.detail.craft >= 2 ? this.relief! : null
+      if (paint.normalMap !== normalMap) {
+        paint.normalMap = normalMap
+        paint.needsUpdate = true
+      }
+      paint.normalScale.setScalar(this.detail.craft === 3 ? 1 : 0.695)
+    }
     this.landscape.detail.value = this.detail.flora
     this.landscape.fine.anisotropy = this.pass.software ? 1 : [1, 2, 4, 8][this.detail.flora]
     this.landscape.fine.needsUpdate = true
@@ -574,7 +606,7 @@ export class World {
     this.landscape.terrain.material.emissiveIntensity = this.lamplight.value * 0.32
     for (const s of this.lights) {
       s.visible = n > 0.12
-      s.material.opacity = this.lamplight.value * 0.32
+      s.material.opacity = this.lamplight.value * 0.14
     }
   }
   arrive(on: boolean) {
@@ -588,6 +620,30 @@ export class World {
     const span = distance * 0.162
     const around = (land.y(x - span, z) + land.y(x + span, z) + land.y(x, z + span) + land.y(x, z - span)) * 0.25
     return mix(centre, Math.max(centre - 1.6, around), 0.71 * clamp((distance - 12) / 32))
+  }
+  private candles(t: number) {
+    if (this.lamplight.value < 0.01 || this.detail.craft < 2) return
+    const room = this.candleRange
+    room.fill(Infinity)
+    for (const light of this.lights) {
+      if (light.layers.mask !== 2) continue
+      const p = clip.setFromMatrixPosition(light.matrixWorld)
+      const score = p.distanceToSquared(ahead) + 0.48 * p.distanceToSquared(this.camera.position)
+      if (score >= room[7]) continue
+      let i = 7
+      while (i > 0 && score < room[i - 1]) {
+        room[i] = room[i - 1]
+        this.candlelight[i].copy(this.candlelight[i - 1])
+        i--
+      }
+      this.candlelight[i].set(p.x, p.y, p.z, 1)
+      room[i] = score
+    }
+    for (let i = 0; i < this.candlelight.length; i++) {
+      const p = this.candlelight[i]
+      const weight = 1 - smooth(clamp((room[i] - 119) / 420))
+      p.w = weight * (0.678 + 0.053 * Math.sin(t * 7.31 + p.x * 4.86) + 0.023 * Math.sin(t * 16.72 + p.z * 6.327))
+    }
   }
   private focusHeight(x: number, z: number, zoom: number) {
     let target = 0.54
@@ -604,6 +660,35 @@ export class World {
     }
     return target
   }
+  private finishBuilding(b: Structure, eye: T.Vector3) {
+    if (!b.work) return
+    const radius = this.detail.craft === 3 ? 28 : 17
+    const distance = b.position.distanceToSquared(eye)
+    if (!b.lowered && distance < (radius + (b.trim?.visible ? 3 : 0)) ** 2) {
+      if (!b.trim) {
+        const k = new Kit()
+        for (const detail of b.work) detail(k, this.detail.craft === 3)
+        if (k.empty) {
+          b.work = undefined
+          return
+        }
+        b.trim = k.mesh(this.material)
+        b.trim.userData.hit = b.faces[0]?.userData.hit
+        b.add(b.trim)
+        b.trim.updateMatrixWorld(true)
+        this.pass.invalidate()
+        this.renderer.shadowMap.needsUpdate = true
+      }
+      b.trim.visible = true
+      b.trim.layers.set(0)
+    } else if (b.trim) {
+      b.trim.visible = false
+      if (distance > (radius + 26) ** 2) {
+        release(b.trim)
+        b.trim = undefined
+      }
+    }
+  }
   private clearRoofs(following: boolean) {
     const v = this.view,
       eye = this.camera.position
@@ -611,7 +696,10 @@ export class World {
     sight.origin.copy(eye)
     this.camera.getWorldDirection(sight.direction)
     for (const b of this.models.values()) {
-      if (!b.baseRadius) continue
+      if (!b.baseRadius) {
+        this.finishBuilding(b, eye)
+        continue
+      }
       let cut = false
       if (inspect) {
         const x = b.position.x - v.x,
@@ -630,13 +718,15 @@ export class World {
               obstruction.distanceTo(eye) < Math.min(10.5, v.distance * 0.836))
         }
       }
+      this.finishBuilding(b, eye)
       if (b.lowered === cut) continue
       b.lowered = cut
+      if (b.trim) b.trim.visible = !cut
       const body = b.faces[0]
       body.material = cut ? this.plinth : this.material
       // Hidden above ground in the colour pass only. Shadow casters and
       // the ground underneath still define the line of the street.
-      for (const item of b.children) if (item !== body) item.layers.set(cut ? 3 : 1)
+      for (const item of b.children) if (item !== body && item !== b.trim) item.layers.set(cut ? 3 : 1)
       this.pass.invalidate()
     }
   }
@@ -831,6 +921,7 @@ export class World {
     }
     const navigating = software ? changes || performance.now() < this.movingUntil : changes
     this.sunshine(t, angle, night)
+    this.candles(t)
     const reflected = this.glass.prepare(this.camera, this.sun, this.mist, t, software)
     this.flora?.range(
       this.camera,
@@ -884,6 +975,7 @@ export class World {
     this.blueprint.dispose()
     this.paints.dispose()
     release(this.scene)
+    this.relief?.dispose()
     this.material.map?.dispose()
     this.plinth.dispose()
     this.material.dispose()

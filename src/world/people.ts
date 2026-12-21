@@ -263,6 +263,36 @@ function chicken() {
   return m
 }
 
+/** A delivery is accounted for at the store's centre. Visually the
+ * carriers change direction at its threshold, never halfway through a
+ * solid wall. Keep the simulation path intact for saves and travel time. */
+function doorstep(b: Building): Point[] {
+  const road = b.path
+  if (road.length < 2 || dist(road.at(-1)!, b.at) > 0.65) return road
+  const gap = b.kind === 'house' ? 1.502 : b.kind === 'market' ? 1.113 : radius(b.kind) * 0.958
+  let i = road.length - 2
+  while (i > 0 && dist(road[i], b.at) < gap) i--
+  const from = road[i],
+    length = dist(from, b.at)
+  if (length < 0.35) return road
+  const at = between(b.at, from, clamp(gap / length, 0, 0.936))
+  const points = road.slice(0, i + 1)
+  if (b.bearing != null && (b.kind === 'house' || b.kind === 'woodcutter') && length > gap) {
+    const c = Math.cos(b.bearing),
+      s = Math.sin(b.bearing)
+    const forward = (from[0] - b.at[0]) * s + (from[1] - b.at[1]) * c
+    if (forward > length * 0.69) {
+      const left = 0.212 * 2.66
+      const step: Point = [b.at[0] - c * left + s * 1.382, b.at[1] + s * left + c * 1.382]
+      if (dist(at, step) > 0.54) points.push(at)
+      points.push(step)
+      return points
+    }
+  }
+  points.push(at)
+  return points
+}
+
 type Mounted = Record<keyof ReturnType<typeof cavalry>, Part>
 type Mount = Pick<Mounted, 'neck' | 'tail' | 'haunch' | 'horse' | 'leg'>
 // Animate from distance travelled, never render-frame count. At a walk the
@@ -343,6 +373,7 @@ export class People {
   private party?: { at: Point; yaw: number; id: number }
   private wander: { path: Point[]; distance: number; speed: number; offset: number }[] = []
   private lastPaths = ''
+  private steps: Point[][][] = []
 
   constructor(
     private land: Land,
@@ -666,10 +697,10 @@ export class People {
   }
 
   private walk(path: Point[], d: number, t: number, n: number, back: boolean, load?: number, scale = 1) {
-    const p = along(path, d),
+    const p = [...along(path, d)] as Point,
       q = along(path, clamp(d + (back ? -0.024 : 0.024)))
     const yaw = Math.atan2(q[0] - p[0], q[1] - p[1])
-    const lane = n % 2 === 0 ? 0.266 : 0.141
+    const lane = (n % 2 === 0 ? 0.266 : 0.141) * smooth(clamp((Math.min(d, 1 - d) * length(path)) / 0.869))
     p[0] += Math.cos(yaw) * lane
     p[1] -= Math.sin(yaw) * lane
     this.draw(p, yaw, t, scale, n, undefined, load, 0, undefined, 1, 0, undefined, (back ? 1 - d : d) * length(path))
@@ -808,20 +839,21 @@ export class People {
   }
   private refreshPaths(state: State) {
     const key = state.towns
-      .map(t => t.buildings.map(b => (b && built(b) ? b.path.slice(-2).join() : '')).join(';'))
+      .map(t => t.buildings.map(b => (b ? [b.kind, b.bearing, built(b), b.path].join(':') : '')).join(';'))
       .join('|')
     if (key === this.lastPaths) return
     this.lastPaths = key
     this.wander = []
-    for (const t of state.towns) {
+    this.steps = state.towns.map(t => t.buildings.map(b => (b ? doorstep(b) : [])))
+    for (const [s, t] of state.towns.entries()) {
       if (t.buildings.length < 3) continue
-      const paths = t.buildings.flatMap(b =>
+      const paths = t.buildings.flatMap((b, i) =>
         b &&
         b.travel > 0 &&
         b.path.length > 1 &&
         built(b) &&
         (!this.land.march || (b.kind !== 'castle' && length(b.path) < 32))
-          ? [b.path]
+          ? [this.steps[s][i]]
           : []
       )
       if (paths.length < (this.land.march ? 1 : 3)) continue
@@ -993,10 +1025,10 @@ export class People {
         if (!b || b.disruption || !b.travel || b.path.length < 2) return
         const n = i * 31 + side + 6
         const d = clamp(1 - (b.left + state.tick - tick) / b.duration)
-        if (b.phase === 'delivering') this.walk(b.path, 1 - d, t, n, true, freight[b.kind])
+        if (b.phase === 'delivering') this.walk(this.steps[side][i], 1 - d, t, n, true, freight[b.kind])
         if (b.phase === 'returning')
-          this.walk(b.path, d, t, n, false, b.kind === 'mill' ? 2 : b.kind === 'bakery' ? 3 : undefined)
-        if (b.phase === 'arriving') this.walk(b.path, d, t, n, false, 0)
+          this.walk(this.steps[side][i], d, t, n, false, b.kind === 'mill' ? 2 : b.kind === 'bakery' ? 3 : undefined)
+        if (b.phase === 'arriving') this.walk(this.steps[side][i], d, t, n, false, 0)
         if (b.phase === 'building') {
           const a = t * 0.95
           this.draw([b.at[0] + Math.cos(a) * 1.851, b.at[1] + Math.sin(a) * 1.84], -a, t, 1, n)

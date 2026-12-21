@@ -5,6 +5,7 @@ import { tau } from './random'
 
 export type Vec = [number, number, number]
 type UV = [number, number]
+export type FineWork = (target: Kit, royal: boolean) => void
 export const plus = (a: Vec, b: Vec): Vec => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 const delta = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 const times = (a: Vec, k: number): Vec => [a[0] * k, a[1] * k, a[2] * k]
@@ -44,6 +45,15 @@ export class Kit {
   private sin = 0
   private cos = 1
   private scale = 1
+  readonly work: FineWork[] = []
+  /** Defer expensive joinery until the viewer is within a few houses.
+   * Capture only this coordinate frame, never the source vertex arrays. */
+  finish(work: FineWork) {
+    const origin = this.origin,
+      angle = Math.atan2(this.sin, this.cos),
+      scale = this.scale
+    this.work.push((k, royal) => k.at(...origin, angle, () => work(k, royal), scale))
+  }
   get empty() {
     return this.coords.length === 0
   }

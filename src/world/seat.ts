@@ -3,6 +3,7 @@ import { HouseKit, arch, barrel, chimney, crate, door, flowers, lantern, well, w
 import { Wood, Dark, Oak, Stone, Cream, Gold, Metal, Clay, Ink, Leaf, Straw, tint, banner } from './palette'
 import { Skin } from './materials'
 import { Random, tau } from './random'
+import { roofPlane, ridge as ridgeCap } from './shingles'
 import { roof } from './houses'
 
 const pale = 0xd2c7af,
@@ -266,9 +267,13 @@ function steep(m: HouseKit, w: number, l: number, h: number, col: number, ornate
     ey = -h * 0.085,
     end = l / 2 + 0.17,
     back = Math.min(end * 0.5, (h - yh) * 0.42)
+  ridgeCap(m, [0, h + 0.025, -end + back], [0, h + 0.025, end - back], col)
   for (const s of [-1, 1]) {
     const z = s * end,
       r = s * (end - back)
+    roofPlane(m, [s * ex, ey, z], [s * ex, ey, -z], [s * kx, ky, -z], [s * kx, ky, z], tint(col, 0.94), Skin.Slate, s)
+    roofPlane(m, [s * kx, ky, z], [s * kx, ky, -z], [s * xh, yh, -z], [s * xh, yh, z], col, Skin.Slate, s)
+    roofPlane(m, [s * xh, yh, z], [s * xh, yh, -z], [0, h, -r], [0, h, r], tint(col, 1.06), Skin.Slate, s)
     clad(
       m,
       [s * ex, ey, z],

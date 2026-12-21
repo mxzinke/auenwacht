@@ -48,6 +48,8 @@ export class Land {
   private readonly brush = new Map<string, HTMLCanvasElement>()
   private readonly pixels?: Uint8Array
   private readonly field: Float32Array
+  private readonly original: Float32Array
+  private terraceKey?: string
   readonly c: CanvasRenderingContext2D
   private readonly baseRoads: Road[] = []
   readonly river: boolean
@@ -57,21 +59,7 @@ export class Land {
     const g = (this.g = cat.ground)
     this.river = state.land === 'aue'
     this.field = Float32Array.from(g.cm, h => h * 0.01)
-    // Natural flat terraces under the original houses. The walking surface
-    // and the rendered terrain both read from this smoothed field.
-    for (const town of state.towns)
-      for (const b of state.realm ? [] : town.buildings.slice(0, 10)) {
-        if (!b) continue
-        const [x, z] = b.at,
-          r = radius(b.kind),
-          y = this.y(x, z)
-        for (let j = Math.floor(z - r - 2); j < z + r + 2; j++)
-          for (let i = Math.floor(x - r - 2); i < x + r + 2; i++) {
-            const d = Math.hypot(i - x, j - z)
-            const n = (j - g.z0) * g.w + i - g.x0
-            this.field[n] = mix(this.field[n], y, smooth(clamp((r + 1.25 - d) / 1.48)))
-          }
-      }
+    this.original = this.field.slice()
     const { lanes, nodes } = cat.net
     for (const way of g.ways)
       for (let j = 1; j < way.length; j++) {
@@ -381,7 +369,50 @@ export class Land {
       }
     }
   }
+  /** Shape the platform under each house in the original landscape. Reuse
+   * the untouched terrain for every new plan, so moving a wall, loading a
+   * chronicle or building in another order never accumulates earthwork. */
+  private terraces(state: State) {
+    const buildings = state.towns.flatMap(t => t.buildings.flatMap(b => (b ? [b] : [])))
+    const key = buildings.map(b => b.at.join(',') + ':' + b.kind + b.rank).join('|')
+    if (this.terraceKey === key) return
+    this.terraceKey = key
+    const { w, x0, z0, h } = this.g
+    const base = this.original,
+      field = this.field
+    const weights = new Float32Array(base.length),
+      platform = new Float32Array(base.length)
+    field.set(base)
+    for (const b of buildings) {
+      const [x, z] = b.at
+      const r = this.march && b.kind === 'castle' ? [3.12, 4, 5][b.rank] : radius(b.kind)
+      const floor = this.y(x, z)
+      const width = r + 1.48
+      for (let j = Math.max(z0, Math.floor(z - width)); j < z + width && j < z0 + h; j++) {
+        for (let i = Math.max(x0, Math.floor(x - width)); i < x + width && i < x0 + w; i++) {
+          const index = (j - z0) * w + i - x0
+          // Do not reclaim anything from a riverbank or cut a new ford.
+          if (base[index] < 0.19) continue
+          const d = Math.hypot(i - x, j - z)
+          if (d >= width) continue
+          const f = smooth(clamp((width - d) / 1.44)) * smooth(clamp((base[index] - 0.19) / 0.23))
+          const weight = f * (1 + 7 * clamp((r + 0.23 - d) / 0.69))
+          platform[index] += weight * floor
+          weights[index] += weight
+        }
+      }
+    }
+    for (let i = 0; i < base.length; i++)
+      if (weights[i] > 0) field[i] = mix(base[i], platform[i] / weights[i], clamp(weights[i]))
+    const geometry = this.terrain.geometry,
+      pos = geometry.attributes.position
+    for (let i = 0; i < pos.count; i++) pos.setY(i, this.y(pos.getX(i), pos.getZ(i)))
+    pos.needsUpdate = true
+    geometry.computeVertexNormals()
+    geometry.computeBoundingSphere()
+  }
   paint(state: State) {
+    this.terraces(state)
     const c = this.c,
       g = this.g
     this.canopy.fill(0)

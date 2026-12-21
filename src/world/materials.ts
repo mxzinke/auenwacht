@@ -286,24 +286,108 @@ export function paintAtlas() {
   return texture
 }
 
-export function paintKit(lamplight = { value: 0 }, frost = { value: 0 }) {
+/** A second sheet is made only for the two closest views. Different
+ * materials need different depths, but share the albedo's exact seams. */
+export function surfaceRelief(texture: T.Texture) {
+  const sheet = texture.image as HTMLCanvasElement
+  const n = sheet.width,
+    cell = n / cells
+  const data = sheet.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, n, n).data
+  const result = new Uint8Array(n * n * 4)
+  const weights = [0, 0.63, 0.66, 1.56, 1.29, 1.15, 0.62, 0.19, 1.03, 0, 0, 0, 0.91, 0.08, 0, 0]
+  for (let j = 0; j < cells * cells; j++) {
+    const k = weights[j] * 0.0036
+    const x0 = (j % cells) * cell,
+      y0 = Math.floor(j / cells) * cell
+    for (let y = y0; y < y0 + cell; y++)
+      for (let x = x0; x < x0 + cell; x++) {
+        const i = (y * n + x) * 4
+        let dx = 0,
+          dy = 0
+        if (k && x > x0 + 1 && y > y0 + 1 && x < x0 + cell - 2 && y < y0 + cell - 2) {
+          dx = (data[i - 4] - data[i + 4] + 0.54 * (data[i - 8] - data[i + 8])) * k
+          dy = (data[i - 4 * n] - data[i + 4 * n] + 0.54 * (data[i - 8 * n] - data[i + 8 * n])) * k
+        }
+        const l = 127.5 / Math.sqrt(1 + dx * dx + dy * dy)
+        result[i] = 128 + dx * l
+        result[i + 1] = 128 + dy * l
+        result[i + 2] = 128 + Math.min(127, l)
+        result[i + 3] = 255
+      }
+  }
+  const map = new T.DataTexture(result, n, n, T.RGBAFormat)
+  map.magFilter = T.LinearFilter
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.anisotropy = texture.anisotropy
+  map.generateMipmaps = true
+  map.needsUpdate = true
+  return map
+}
+
+const glints = `
+  #include <envmap_fragment>
+  // Light from the nearest windows reaches the actual surfaces of a
+  // passer-by, hinge or roof. Other windows use the baked pool below.
+  #ifdef USE_NORMALMAP
+    if(uLamplight>.016 && dot(vViewPosition,vViewPosition)<1600.){
+      vec3 here=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+      vec3 N=normalize((vec4(normal,0.)*viewMatrix).xyz);
+      float warmth=0.;
+      for(int i=0;i<8;i++){
+        vec3 toFire=uCandles[i].xyz-here;
+        float d2=dot(toFire,toFire);
+        if(d2<5.24){
+          float incidence=clamp(dot(N,toFire)*inversesqrt(d2+.0001)+.09,0.,1.);
+          warmth+=uCandles[i].w*incidence*(1.-smoothstep(.64,5.24,d2))/(.41+d2);
+        }
+      }
+      outgoingLight+=uLamplight*min(warmth,2.4)*vec3(.853,.398,.129)*(diffuseColor.rgb+vec3(.022));
+    }
+  #endif
+  #if NUM_DIR_LIGHTS > 0 && defined(USE_NORMALMAP)
+   // Light reflected from the clear sky and the sun. Direct light already
+   // accounts for the sun's shadow, including a moving canopy overhead.
+   vec3 eye=normalize(vViewPosition);
+   vec3 halfView=normalize(eye+directionalLights[0].direction);
+   float rim=1.-clamp(dot(eye,normal),.0,1.);
+   float silver=clamp(1.-11.*(max(diffuseColor.g,diffuseColor.b)-min(diffuseColor.g,diffuseColor.r)),0.,1.);
+   float polished=vPlain*silver*smoothstep(.102,.25,diffuseColor.b);
+   float strength=max(polished,vPane);
+   float lustre=pow(max(0.,dot(halfView,normal)),mix(15.,52.,strength));
+   vec3 sun=reflectedLight.directDiffuse/max(diffuseColor.rgb,vec3(.09));
+   outgoingLight+=sun*lustre*(.013+.044*vRoof+strength*.668);
+   outgoingLight+=vec3(.114,.162,.196)*strength*(.078+rim*rim);
+   if(vPane>.5){
+     vec3 reflected=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
+     outgoingLight+=vec3(.085,.143,.178)*smoothstep(-.17,.54,reflected.y)*(.74+.26*rim)*(1.-uLamplight);
+   }
+  #endif
+`
+
+export function paintKit(
+  lamplight = { value: 0 },
+  frost = { value: 0 },
+  candles = Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, 0))
+) {
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, map: paintAtlas() })
   // The pane shares one buffer and shader with the rest of the house. The
   // window bars and frames still occlude the light at every camera angle.
   material.onBeforeCompile = shader => {
     shader.uniforms.uLamplight = lamplight
     shader.uniforms.uSnow = frost
+    shader.uniforms.uCandles = { value: candles }
     // Pick the pane at the vertices. At an antialiased edge the interpolated
     // fragment UV may extrapolate into another cell of the texture atlas.
     shader.vertexShader =
-      'varying float vPane,vRoof;\n' +
+      'varying float vPane,vRoof,vPlain;\n' +
       shader.vertexShader.replace(
         '#include <uv_vertex>',
-        '#include <uv_vertex>\n vPane = all(equal(floor(uv*4.), vec2(1.,3.))) ? 1. : 0.; vRoof=(uv.y>.25 && uv.y<.5 && uv.x<.75)?abs(normal.y):0.;'
+        '#include <uv_vertex>\n vPlain=all(equal(floor(uv*4.),vec2(0.)))?1.:0.; vPane = all(equal(floor(uv*4.), vec2(1.,3.))) ? 1. : 0.; vRoof=(uv.y>.25 && uv.y<.5 && uv.x<.75)?abs(normal.y):0.;'
       )
     shader.fragmentShader =
-      'uniform float uLamplight,uSnow; varying float vPane,vRoof;\n' +
+      'uniform vec4 uCandles[8]; uniform float uLamplight,uSnow; varying float vPane,vRoof,vPlain;\n' +
       shader.fragmentShader
+        .replace('#include <envmap_fragment>', glints)
         .replace(
           '#include <color_fragment>',
           `

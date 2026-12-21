@@ -1,3 +1,4 @@
+import { roofPlane, ridge as ridgeCap } from './shingles'
 import { church } from './church'
 import { stable } from './stable'
 import { Kit, type Vec } from './kit'
@@ -43,6 +44,7 @@ export function roof(
         b: Vec = [r * v, -0.095, s * (t + 0.2)]
       const c: Vec = [r * v * 0.97, h, 0],
         u: Vec = [-r * v * 0.97, h, 0]
+      roofPlane(m, a, b, c, u, color, style, s)
       m.quad(a, b, c, u, color, style, [0.77, 0.85, 1.1, 1.04])
       m.beam(a, b, 0.12, Dark, 0.176)
       m.beam(a, u, 0.114, Wood, 0.14)
@@ -52,6 +54,7 @@ export function roof(
       m.box(s * r, h * 0.37, 0, 0.107, 0.081, d * 0.62, Wood)
       for (const q of [-1, 1]) m.beam([s * r, 0.035, t * 0.82 * q], [s * r, h * 0.45, 0], 0.075, Wood)
     }
+    if (style !== Skin.Straw) ridgeCap(m, [-w * 0.554, h + 0.029, 0], [w * 0.554, h + 0.029, 0], color)
     m.box(0, h + 0.025, 0, w * 1.103, 0.115, 0.15, tint(color, 0.98), style)
   })
 }
@@ -130,7 +133,7 @@ function cottage(m: HouseKit, k: Kind, id: number, side: number) {
         if (j === 0 || j === 3) planter(m, 0, 1.41, front + 0.239)
       }
       if (j === 0) {
-        door(m, -width * 0.212, 0, front, 0.63, 1.09, wood ? Oak : shutter)
+        door(m, -width * 0.212, 0.016, front + 0.037, 0.63, 1.09, wood ? Oak : shutter)
         windowBox(m, 0.43, 0.85, front + 0.031, 0.45, 0.53, shutter)
         if (!baker) planter(m, 0.44, 0.55, front + 0.17)
         if (!high) {

@@ -1,3 +1,4 @@
+import { roofPlane } from './shingles'
 import { Kit, type Vec } from './kit'
 import { HouseKit, flowers, lantern } from './details'
 import { Bark, Dark, Gold, Ink, Leaf, Metal, Oak, Stone, Wood, banner, tint } from './palette'
@@ -435,6 +436,7 @@ function saddle(
       b: Vec = [end, e, s * z],
       c: Vec = [end, ridge, 0],
       d: Vec = [x0, ridge, 0]
+    roofPlane(m, a, b, c, d, slate, Skin.Slate, s)
     if (s > 0) clad(m, a, b, c, d, slate, Skin.Slate, 0.56, 0.8)
     else clad(m, b, a, d, c, slate, Skin.Slate, 0.56, 0.8)
     // Eave board and the shadow line of the rafter feet.

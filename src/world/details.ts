@@ -97,26 +97,137 @@ export function windowBox(
       for (const a of [-1, 1])
         m.box(x + (half + w * 0.24 + 0.05) * sign, y + h * 0.32 * a, z + 0.065, w * 0.45, 0.036, 0.027, Metal)
     }
+  // Leading follows the glass, inside the existing wooden transom.
+  m.finish((k, royal) => {
+    const oak = 0x875732
+    for (const d of [-1, 1]) {
+      k.box(x + d * (half + 0.024), y, z + 0.048, 0.039, h + 0.056, 0.048, oak, Skin.Wood, 0.74)
+      k.box(x, y + d * (h * 0.5 + 0.021), z + 0.043, w + 0.12, 0.041, 0.046, oak, Skin.Wood)
+      if (!shutters) continue
+      const pos = x + (half + w * 0.24 + 0.05) * d
+      k.beam(
+        [pos - d * w * 0.185, y - h * 0.301, z + 0.062],
+        [pos + d * w * 0.19, y + h * 0.311, z + 0.062],
+        0.029,
+        tint(shutters, 0.86),
+        0.026
+      )
+      for (const q of [-1, 1]) {
+        k.cylinder(pos - w * 0.222 * d, y + h * 0.32 * q - 0.035, z + 0.083, 0.012, 0.012, 0.07, 0x353533, 5)
+        for (const s of [-1, 1])
+          k.blob(pos + w * 0.141 * s, y + h * 0.32 * q, z + 0.082, 0.009, 0.009, 0.006, 0xb9a382)
+      }
+    }
+    if (!royal || w < 0.249) return
+    for (const sign of [-1, 1]) {
+      // Clip each diamond lead to the pane. No decorative bars over the
+      // plaster, even for narrow dormers.
+      for (let j = -4; j <= 4; j++) {
+        const a = Math.max(0, j / 4),
+          b = Math.min(1, 1 + j / 4)
+        if (b - a < 0.02) continue
+        const pane = (n: number): Vec => [x + sign * w * (n - 0.5), bot + h * (n - j / 4), z + 0.057]
+        k.beam(pane(a), pane(b), 0.0068, 0x8c8672, 0.004, Skin.Plain)
+      }
+    }
+    for (const d of [-1, 1])
+      k.box(x + w * d * 0.31, bot - 0.089, z + 0.064, 0.052, 0.082, 0.115, 0xaa9580, Skin.Plaster)
+  })
   m.lamp(x, y, z + 0.124)
 }
 
+/** A recessed plank door. Vertical grain, iron straps with flared ends and
+ * the knocker are visible from the path. Depth stays inside the doorstep. */
 export function door(m: HouseKit, x: number, y: number, z: number, w = 0.65, h = 1.02, color = Oak) {
-  m.box(x, y + h / 2, z, w + 0.18, h + 0.08, 0.094, Dark)
-  for (let i = 0; i < 6; i++)
-    m.box(
-      x - w * 0.5 + (w * (i + 0.5)) / 6,
-      y + h / 2,
-      z + 0.055,
-      w / 6 - 0.009,
-      h,
-      0.045,
-      tint(color, 1 + Math.sin(i * 7) * 0.09),
-      Skin.Wood,
-      0.55
-    )
-  for (const a of [0.2, 0.82]) m.box(x, y + a * h, z + 0.085, w * 0.9, 0.05, 0.028, 0x393336)
-  m.blob(x + w * 0.29, y + 0.48 * h, z + 0.109, 0.047, 0.05, 0.058, Gold)
-  m.box(x, y + 0.018, z + 0.17, w + 0.33, 0.09, 0.43, Stone, Skin.Stone)
+  m.at(x, y, z, 0, () => {
+    const post = tint(Wood, 0.92)
+    m.box(0, h / 2, 0.017, w + 0.147, h + 0.076, 0.119, Dark, Skin.Wood, 0.61)
+    for (const s of [-1, 1])
+      m.beam([s * (w * 0.5 + 0.042), 0.012, 0.077], [s * (w * 0.5 + 0.042), h + 0.032, 0.077], 0.084, post, 0.115)
+    m.box(0, h + 0.026, 0.084, w + 0.225, 0.094, 0.127, Wood, Skin.Wood)
+    for (let i = 0; i < 6; i++) {
+      const left = w * (i / 6 - 0.5),
+        right = left + w / 6 - 0.006
+      const a = left + 0.003,
+        b = right + 0.003,
+        front = 0.088 + 0.002 * Math.sin(i * 47)
+      const oak = tint(color, 1.04 + Math.sin(i * 7) * 0.115)
+      m.face(
+        [
+          [a, 0.018, front],
+          [b, 0.018, front],
+          [b, h - 0.01, front],
+          [a, h - 0.01, front],
+        ],
+        oak,
+        Skin.Wood,
+        [
+          [0, 0.07],
+          [0, 0.91],
+          [1, 0.91],
+          [1, 0.07],
+        ],
+        [0.33, 0.39, 0.938, 0.91]
+      )
+    }
+    const iron = 0x343238
+    for (const a of [0.226, 0.786]) {
+      m.box(-w * 0.084, h * a, 0.102, w * 0.857, 0.037, 0.023, iron)
+      m.tri([w * 0.333, h * a - 0.035, 0.115], [w * 0.451, h * a, 0.115], [w * 0.333, h * a + 0.035, 0.115], iron)
+    }
+    m.box(w * 0.304, 0.482 * h, 0.101, 0.064, 0.108, 0.026, iron)
+    m.blob(w * 0.304, 0.505 * h, 0.124, 0.026, 0.024, 0.021, Gold, 0.71, 0.01, Skin.Plain, true)
+    m.box(0, -0.013, 0.167, w + 0.31, 0.131, 0.396, 0xb6ab99, Skin.Stone, 0.46)
+    m.finish((k, royal) => {
+      for (const s of [-1, 1]) {
+        const x = s * (w * 0.5 + 0.046)
+        k.box(x, 0.133, 0.081, 0.107, 0.194, 0.131, 0x897964, Skin.Stone, 0.73)
+        k.box(x, h - 0.046, 0.08, 0.102, 0.049, 0.128, Oak, Skin.Wood)
+        k.tube([x, h - 0.198, 0.126], [x - s * 0.154, h - 0.02, 0.126], 0.026, 0.028, Wood, Skin.Wood, 6)
+        k.blob(x, h + 0.025, 0.154, 0.014, 0.014, 0.008, 0xb48b47)
+      }
+      for (const a of [0.226, 0.786]) {
+        const v = h * a
+        k.cylinder(-0.498 * w, v - 0.047, 0.114, 0.019, 0.019, 0.094, 0x49474b, 7)
+        for (let i = 0; i < 5; i++) k.blob(w * (-0.417 + 0.174 * i), v, 0.117, 0.009, 0.009, 0.007, 0x938777)
+        if (royal)
+          for (const d of [-1, 1]) {
+            k.tube([0.229 * w, v, 0.116], [0.302 * w, v + d * 0.037, 0.116], 0.009, 0.008, iron, Skin.Plain, 6)
+            k.tube(
+              [0.302 * w, v + d * 0.037, 0.116],
+              [0.302 * w, v + d * 0.058, 0.116],
+              0.008,
+              0.003,
+              iron,
+              Skin.Plain,
+              6
+            )
+          }
+      }
+      const ring = (i: number): Vec => [
+        w * 0.304 + 0.04 * Math.sin((i * tau) / 12),
+        0.475 * h + 0.044 * Math.cos((i * tau) / 12),
+        0.146 - 0.007 * Math.cos((tau * i) / 12),
+      ]
+      for (let i = 0; i < 12; i++) k.tube(ring(i), ring(i + 1), 0.008, 0.008, 0xc39c56, Skin.Plain, 5, false)
+      k.box(0, 0.045, 0.112, w + 0.027, 0.045, 0.199, tint(Oak, 0.79), Skin.Wood)
+      if (!royal) return
+      for (let j = 0; j < 5; j++) {
+        const d = w / 5,
+          x = -0.5 * w + (j + 0.5) * d
+        k.box(
+          x,
+          0.055 + 0.004 * Math.cos(j),
+          0.283,
+          d - 0.003,
+          0.016,
+          0.147,
+          tint(Stone, 1 + 0.126 * Math.sin(j * 4.62)),
+          Skin.Plaster
+        )
+      }
+    })
+  })
 }
 
 export function barrel(m: Kit, x: number, y: number, z: number, s = 1) {
@@ -142,7 +253,59 @@ export function flowers(m: Kit, x: number, y: number, z: number, n: number, seed
 }
 export function planter(m: Kit, x: number, y: number, z: number) {
   m.box(x, y, z, 0.74, 0.15, 0.22, 0x9b4424, Skin.Board, 0.65)
-  flowers(m, x, y + 0.08, z, 10)
+  const seed = Math.floor((m.world([x, y, z])[2] + 0.216 + z + y) * 179)
+  const r = new Random(seed)
+  m.box(x, y + 0.079, z, 0.682, 0.017, 0.19, Dark)
+  m.box(x, y + 0.056, z, 0.753, 0.032, 0.24, Oak, Skin.Wood)
+  for (const d of [-1, 1]) m.box(x + 0.304 * d, y, z + 0.114, 0.032, 0.149, 0.019, Metal)
+  const petals = [0xb32c38, 0xed6946, 0xf5c54e, 0xfff1d8, 0x9874aa]
+  const bloom = r.pick(petals)
+  for (let i = 0; i < 13; i++) {
+    const a = x + r.n(-0.32, 0.32),
+      b = y + r.n(0.081, 0.194),
+      c = z + r.n(-0.069, 0.075)
+    m.blob(a, b, c, 0.061, 0.065, 0.067, tint(Leaf, r.n(0.73, 1.34)), 0.47, 0.11, Skin.Plain, true)
+    const col = i % 4 ? bloom : r.pick(petals)
+    if (i % 2 === 0) m.blob(a, b + 0.054, c + 0.025, 0.031, 0.024, 0.032, col, 0.82, 0.02, Skin.Plain, true)
+    m.finish((k, rich) => {
+      const x = a + 0.021,
+        z = c + 0.039,
+        v = b + 0.041
+      if (i % 2 === 0 && rich) {
+        for (let j = 0; j < 5; j++) {
+          const t = (j * tau) / 5
+          k.blob(
+            a + Math.sin(t) * 0.022,
+            b + 0.057 + Math.cos(t) * 0.021,
+            c + 0.043,
+            0.016,
+            0.018,
+            0.02,
+            tint(col, 1.12),
+            0.79,
+            0.02,
+            Skin.Plain,
+            true
+          )
+        }
+        k.blob(a, b + 0.062, c + 0.069, 0.011, 0.011, 0.011, Gold)
+      }
+      for (let j = 0; j < 5; j++) {
+        const t = (j * tau) / 5 + i
+        const u = Math.cos(t),
+          w = Math.sin(t)
+        k.quad(
+          [x, v - 0.036, z],
+          [x + 0.038 * u - 0.026 * w, v + 0.01, z + 0.048 * w + 0.022 * u],
+          [x + 0.087 * u, v + 0.032, z + 0.09 * w],
+          [x + 0.042 * u + 0.026 * w, v + 0.018, z + 0.045 * w - 0.021 * u],
+          tint(Leaf, 1 + i * 0.019),
+          Skin.Plain,
+          [0.36, 0.74, 1.38, 0.94]
+        )
+      }
+    })
+  }
 }
 export function chimney(m: HouseKit, x: number, y: number, z: number, h: number, smoke = true) {
   m.box(x, y + h * 0.5, z, 0.38, h, 0.39, 0xc29d79, Skin.Stone, 0.74)
@@ -194,6 +357,21 @@ export function lantern(m: HouseKit, x: number, y: number, z: number) {
   m.box(x, y, z, 0.125, 0.203, 0.125, 0xffc15a, Skin.Glass)
   m.cylinder(x, y + 0.092, z, 0.136, 0.03, 0.09, Dark, 4)
   m.cylinder(x, y - 0.15, z, 0.052, 0.11, 0.07, Metal, 4)
+  m.finish(k => {
+    for (const d of [-1, 1])
+      for (const q of [-1, 1]) k.cylinder(x + 0.061 * d, y - 0.091, z + 0.061 * q, 0.009, 0.009, 0.192, Dark, 5)
+    for (const d of [-1, 1])
+      k.tube(
+        [x - 0.062 * d, y - 0.082, z + 0.064],
+        [x + 0.062 * d, y + 0.082, z + 0.064],
+        0.005,
+        0.005,
+        Metal,
+        Skin.Plain,
+        5
+      )
+    k.tube([x, y + 0.161, z], [x, y + 0.19, z - 0.171], 0.016, 0.016, Metal)
+  })
   m.lamp(x, y, z)
 }
 export function well(m: Kit) {
