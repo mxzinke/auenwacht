@@ -3,7 +3,10 @@
 # or changing the checked-out branch. A normal fast-forward retains history.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-test -s dist/index.html && test -s dist/sw.js || { echo 'Zuerst npm run build ausführen.' >&2; exit 1; }
+if [[ ! -s dist/index.html || ! -s dist/sw.js ]]; then
+  echo 'Zuerst npm run build ausführen.' >&2
+  exit 1
+fi
 repo=$(git remote get-url origin)
 printf 'Ziel %s, Branch gh-pages\n' "$repo"
 if [[ "${1:-}" != "--publish" ]]; then

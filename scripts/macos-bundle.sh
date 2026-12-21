@@ -18,7 +18,7 @@ python3 - "$app" <<'PY'
 import json, plistlib, pathlib, sys
 config=json.loads(pathlib.Path("src-tauri/tauri.conf.json").read_text())
 plist={
-    "CFBundleDevelopmentRegion":"de",
+    **plistlib.loads(pathlib.Path("src-tauri/Info.plist").read_bytes()),
     "CFBundleInfoDictionaryVersion":"6.0",
     "CFBundlePackageType":"APPL",
     "CFBundleIdentifier":config["identifier"],
@@ -31,7 +31,6 @@ plist={
     "LSMinimumSystemVersion":config["bundle"]["macOS"]["minimumSystemVersion"],
     "LSApplicationCategoryType":"public.app-category.strategy-games",
     "NSHighResolutionCapable":True,
-    "NSLocalNetworkUsageDescription":"Auenwacht öffnet auf Euren Wunsch die Tore für einen Gast im selben Haus.",
 }
 app=pathlib.Path(sys.argv[1])
 (app/"Contents/Info.plist").write_bytes(plistlib.dumps(plist))
@@ -48,9 +47,11 @@ if command -v codesign >/dev/null; then
   codesign --verify --strict --verbose=2 "$staging/auenwacht-lan"
 fi
 cp LICENSE "$staging/LICENSE"
+cp -r public/licenses "$staging/"
+cp docs/ZWEIKAMPF.txt "$staging/"
 (
   cd "$staging"
-  zip -q -r -9 -y Auenwacht-Mac.zip Auenwacht.app LICENSE
-  tar -czf Auenwacht-LAN-Mac.tar.gz auenwacht-lan LICENSE
+  zip -q -r -9 -y Auenwacht-Mac.zip Auenwacht.app LICENSE licenses
+  tar -czf Auenwacht-LAN-Mac.tar.gz auenwacht-lan ZWEIKAMPF.txt LICENSE licenses
   mv Auenwacht-Mac.zip Auenwacht-LAN-Mac.tar.gz "$output/"
 )
