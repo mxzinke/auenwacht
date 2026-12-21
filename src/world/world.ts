@@ -338,6 +338,12 @@ export class World {
       month +
       String(this.detail.flora) +
       (state.realm?.feast?.until ?? '') +
+      (this.landscape.march?.nobles.houses
+        .map(h => {
+          const v = state.realm!.visits[h.home]
+          return !v.known ? '?' : v.burnt > state.tick ? '!' : '*'
+        })
+        .join('') ?? '') +
       state.towns
         .map(t =>
           JSON.stringify([
@@ -453,9 +459,9 @@ export class World {
       this.landscape.march.places.forEach((place, i) => {
         const v = state.realm!.visits[i]
         if (!v.known || (place.kind === 'ruin' && v.claimed)) return
-        add(['place', i, v.claimed, this.detail.craft].join(':'), () =>
+        add(['place', i, v.claimed, v.burnt > state.tick, this.detail.craft].join(':'), () =>
           this.structure(
-            landmark(place.kind, v.claimed, ornate),
+            landmark(place.kind, v.claimed, ornate, place.house, v.burnt > state.tick),
             place.at,
             this.landscape.y(...place.at) + 0.018,
             0,

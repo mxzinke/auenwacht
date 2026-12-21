@@ -170,13 +170,39 @@ const foliage: Record<Broadleaf, number[]> = {
   birch: [0x8eab63, 0x7b9d51, 0xe3b64b],
 }
 
-export function leafy(seed: number, detail: Level, season: number, kind: Broadleaf) {
+// A fruit spur shares the branch's geometry, material and wind displacement.
+// Anchoring the stalk to a real fork keeps the apple with the tree as it bends.
+function spur(k: Kit, tip: Vec, season: number, a: number) {
+  if (season === 3) return
+  const end = polar(tip, a, -0.126, 0.048)
+  shoot(k, tip, end, 0.019, 0.012, Bark, 4)
+  if (!season) {
+    for (let i = 0; i < 5; i++) {
+      const phi = a + (i * tau) / 5
+      k.quad(
+        end,
+        polar(end, phi - 0.56, 0.018, 0.105),
+        polar(end, phi, 0.045, 0.147),
+        polar(end, phi + 0.56, 0.013, 0.105),
+        0xffeee7,
+        Skin.Plain,
+        [0.58, 1, 1.08, 1]
+      )
+    }
+    k.blob(...end, 0.035, 0.038, 0.033, 0xf4cd5d)
+  } else {
+    const color = season === 1 ? 0xa9c743 : Math.sin(a * 7) > 0 ? 0xd33c22 : 0xd85f30
+    k.blob(...polar(end, a, -0.071, 0.002), 0.097, 0.104, 0.096, color, 0.58, 0.021, Skin.Plain, true)
+  }
+}
+
+export function leafy(seed: number, detail: Level, season: number, kind: Broadleaf, orchard = false) {
   const k = new Kit(),
     r = new Random(seed)
   const birch = kind === 'birch',
     oak = kind === 'oak'
   const wood = birch ? 0xe2dbca : oak ? 0x806046 : 0x836953
-  const canopy = foliage[kind][season]
+  const canopy = orchard ? [0x98b466, 0x709445, 0xa49936][season] : foliage[kind][season]
   const track = r.n(-2, 2)
   const girth = birch ? 0.122 : oak ? 0.214 : 0.166
   const count = oak ? 7 : birch ? 10 : 8
@@ -230,6 +256,7 @@ export function leafy(seed: number, detail: Level, season: number, kind: Broadle
       shoot(k, knuckle, twig, size * 0.519, 0.019, wood, 4)
       shoot(k, knuckle, shootSide, size * 0.38, 0.015, wood, 4)
     } else shoot(k, root, twig, size, 0.033, wood, 3)
+    if (orchard && detail === 1) spur(k, twig, season, a)
     const crownScale = detail === 0 ? 1.19 : 1
     if (season !== 3)
       tuft(k, wr, twig, room * crownScale, room * (birch ? 0.82 : oak ? 0.676 : 0.796), c, detail, kind)
@@ -244,6 +271,7 @@ export function leafy(seed: number, detail: Level, season: number, kind: Broadle
         for (const m of [-1, 1]) {
           const tip = polar(end, a + m * wr.n(0.296, 1.08), wr.n(-0.062, 0.279), room * wr.n(0.34, 0.713))
           shoot(k, end, tip, 0.023, 0.0068, wood, 3)
+          if (orchard && (m > 0 || end === shootSide)) spur(k, tip, season, a + m)
           if (season === 3 && detail > 0) {
             const ch = polar(tip, a - m * 0.57, birch ? -0.232 : 0.121, 0.21)
             shoot(k, tip, ch, 0.013, 0.0039, wood, 3)

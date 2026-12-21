@@ -97,11 +97,41 @@ export class FloraPaint {
   readonly sway = { value: 0 }
   readonly depth: T.MeshDepthMaterial
   readonly simple = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+  readonly meadow = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   private readonly bark = barkMap()
   private readonly twigs = new T.TextureLoader().load(boughs, () => {
     this.ready.value = 1
   })
   constructor(mat: T.MeshLambertMaterial) {
+    this.meadow.onBeforeCompile = shader => {
+      shader.uniforms.uBreeze = this.breeze
+      shader.uniforms.uSway = this.sway
+      shader.vertexShader =
+        'uniform float uBreeze,uSway;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+        #include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec2 foot=instanceMatrix[3].xz;
+          float p=dot(foot,vec2(.254,.107))-uBreeze*2.35;
+          float gust=smoothstep(-.53,.96,sin(p+.19*sin(foot.y*.39-uBreeze))+.55*sin(.54*p+foot.y*.162-uBreeze*.72));
+          float flex=clamp(position.y*1.4,0.,1.);
+          float across=uSway*flex*flex*(.031+gust*.156)*(.71+.29*sin(p*3.+foot.y*.49-uBreeze*2.2));
+          vec3 delta=vec3(across,-across*.16,across*.32);
+          transformed+=vec3(dot(normalize(instanceMatrix[0].xyz),delta),delta.y,dot(normalize(instanceMatrix[2].xyz),delta));
+        #endif
+      `
+        )
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <normal_fragment_begin>',
+        `
+        #include <normal_fragment_begin>
+        if(!gl_FrontFacing)normal=-normal;
+        normal=normalize(normal*.48+mat3(viewMatrix)*vec3(0.,.86,0.));
+      `
+      )
+    }
     this.twigs.flipY = false
     this.twigs.anisotropy = 2
     this.leaves = mat.clone()
@@ -147,5 +177,6 @@ export class FloraPaint {
     this.leaves.dispose()
     this.depth.dispose()
     this.simple.dispose()
+    this.meadow.dispose()
   }
 }

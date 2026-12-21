@@ -103,7 +103,7 @@ pub(crate) fn catalog() -> serde_json::Value {
             v
         })
         .collect();
-    json!({"places":places,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
+    json!({"places":places,"crofts":crate::march::CROFTS,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
         "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"parish":parish::catalog()})
 }
 

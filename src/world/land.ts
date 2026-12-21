@@ -18,6 +18,7 @@ import { Random, noise, smooth, tau } from './random'
 import { bridgeY } from './castle'
 import { cover, groundDetail } from './sward'
 import type { Fair } from './fair'
+import { furrow } from '../realm'
 
 export interface Road {
   a: Point
@@ -452,6 +453,26 @@ export class Land {
         }
       }
     }
+    if (this.march)
+      for (const f of this.march.crofts) {
+        if (!state.realm?.visits[f.place].known) continue
+        const p = this.march.places[f.place].at
+        const dx = p[0] - f.at[0],
+          dz = p[1] - f.at[1],
+          u = clamp(dx * Math.cos(f.angle) + dz * Math.sin(f.angle), -2, 2),
+          v = dz * Math.cos(f.angle) - dx * Math.sin(f.angle)
+        const end = furrow(f, u, v > 0 ? 2.12 : -2.12)
+        const d = dist(end, p)
+        const start: Point = [p[0] + ((end[0] - p[0]) * 2) / d, p[1] + ((end[1] - p[1]) * 2) / d]
+        this.roads.push({ a: start, b: end, width: 0.47, paved: false, path: true })
+        if (f.crop === 'apple') continue
+        c.save()
+        c.translate(...f.at)
+        c.rotate(f.angle)
+        c.fillStyle = state.realm.visits[f.place].burnt > state.tick ? '#60402c' : '#977044'
+        c.fillRect(-2.973, -1.774, 5.946, 3.548)
+        c.restore()
+      }
     for (const t of state.towns) for (const path of t.paving) add(path, true)
     this.sectors.clear()
     // Candidate plants query thousands of road distances. Each district

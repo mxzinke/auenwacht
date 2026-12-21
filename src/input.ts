@@ -3,6 +3,7 @@ import { sections } from './ui/hud'
 import { lineTool, snap } from './ui/field'
 import { built, dist, clamp, type Point, type Target } from './state'
 import { nearestView, type Hit } from './world/world'
+import { withinCroft } from './realm'
 
 type Drag = {
   at: Point
@@ -207,7 +208,11 @@ export class Input {
   }
   private click(x: number, y: number, at: Point, button: number, shift: boolean, touch: boolean) {
     const a = this.a
-    const hit = this.hit(x, y, touch)
+    let hit = this.hit(x, y, touch)
+    if (!hit && !a.ids.length && button === 0 && a.state.realm) {
+      const field = a.catalog.march!.crofts.find(f => a.state.realm!.visits[f.place].known && withinCroft(f, at))
+      if (field) hit = { type: 'place', side: 0, index: field.place }
+    }
     if (hit?.type === 'squad' && hit.side === a.side && button === 0) {
       const ids = shift ? (a.ids.includes(hit.id) ? a.ids.filter(i => i !== hit.id) : [...a.ids, hit.id]) : [hit.id]
       a.selectUnits(ids)

@@ -296,6 +296,60 @@ pub const PLACES: [Place; 28] = [
 const WIDE: usize = 305;
 const HIGH: usize = 245;
 
+/// Open strips belonging to the five villages. Their long edges follow
+/// the contours and old lanes. Angles are measured in the x,z plane.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct Croft {
+    pub place: usize,
+    pub at: Point,
+    pub angle: f32,
+    pub crop: &'static str,
+}
+
+impl Croft {
+    const fn new(place: usize, x: f32, z: f32, degrees: f32, crop: &'static str) -> Self {
+        Self {
+            place,
+            at: [x, z],
+            angle: degrees.to_radians(),
+            crop,
+        }
+    }
+
+    pub fn gap(&self, p: Point) -> f32 {
+        let (s, c) = self.angle.sin_cos();
+        let [x, z] = [p[0] - self.at[0], p[1] - self.at[1]];
+        let a = ((c * x + s * z).abs() - 3.).max(0.);
+        let b = ((c * z - s * x).abs() - 1.9).max(0.);
+        a.hypot(b)
+    }
+}
+
+pub const CROFTS: [Croft; 15] = [
+    Croft::new(0, 16.5, -2.5, 45., "spelt"),
+    Croft::new(0, 14., 5.5, 45., "cabbage"),
+    Croft::new(0, 28., 10.5, 45., "flax"),
+    Croft::new(6, -64., -48.5, 105., "oats"),
+    Croft::new(6, -75.5, -57., 105., "spelt"),
+    Croft::new(6, -77., -49.5, 105., "apple"),
+    Croft::new(11, -60., 63., 0., "flax"),
+    Croft::new(11, -53.5, 72., 0., "cabbage"),
+    Croft::new(11, -67., 63., 0., "spelt"),
+    Croft::new(16, 17., -94., 165., "oats"),
+    Croft::new(16, 10.5, -91.5, 165., "cabbage"),
+    Croft::new(16, 23.5, -90.5, 165., "oats"),
+    Croft::new(21, 92., 16., 15., "apple"),
+    Croft::new(21, 85., 25.5, 75., "spelt"),
+    Croft::new(21, 101., 21.5, 75., "apple"),
+];
+
+pub fn croft_at(at: Point, r: f32) -> Option<&'static str> {
+    CROFTS
+        .iter()
+        .find(|f| distance(f.at, at) <= r + 3.6 && f.gap(at) <= r)
+        .map(|f| PLACES[f.place].name)
+}
+
 pub fn make() -> Ground {
     let n = WIDE * HIGH;
     let mut g = Ground {
@@ -352,6 +406,13 @@ pub fn make() -> Ground {
     }
     for i in reserved {
         g.biome[i] = 0;
+    }
+    for f in CROFTS {
+        for i in g.area(f.at, 3.8).collect::<Vec<_>>() {
+            if f.gap(g.point(i)) < 0.21 {
+                g.biome[i] = FIELD;
+            }
+        }
     }
     g
 }
@@ -516,6 +577,33 @@ fn land(p: Point) -> (i16, u8) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn village_strips_keep_the_old_roads_and_wagon_turns_open() {
+        let g = ground(Landscape::March);
+        for (i, p) in PLACES.iter().enumerate().filter(|(_, p)| p.kind == Hamlet) {
+            let strips: Vec<_> = CROFTS.iter().filter(|f| f.place == i).collect();
+            assert_eq!(strips.len(), 3);
+            assert!(strips.iter().any(|f| matches!(f.crop, "oats" | "spelt")));
+            for f in strips {
+                assert!(
+                    f.gap(p.door()) > 4.3 && f.gap(p.at) > p.radius() + 0.75,
+                    "{f:?}"
+                );
+                assert_eq!(croft_at(f.at, 0.), Some(p.name));
+                for j in g.area(f.at, 4.) {
+                    if f.gap(g.point(j)) <= 0.2 {
+                        assert!(!g.roads[j] && g.cm[j] > 35 && g.biome[j] == FIELD, "{f:?}");
+                        assert!(
+                            !CROFTS
+                                .iter()
+                                .any(|q| q.at != f.at && q.gap(g.point(j)) <= 0.4),
+                            "{f:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
     #[test]
     fn roads_and_sites_can_be_reached() {
         let g = ground(Landscape::March);

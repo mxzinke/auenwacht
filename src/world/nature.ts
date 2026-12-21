@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { Level } from './quality'
 import { Kit, type Vec } from './kit'
 import { Random, noise, tau, hash } from './random'
-import { Bark, Wood, Straw, Gold, Stone, tint } from './palette'
+import { Bark, Wood, Gold, Stone, tint } from './palette'
 import { dist, mirror, radius, segment, type State, type Point } from '../state'
 import { fence, cart } from './details'
 import { Land } from './land'
@@ -10,11 +10,15 @@ import { crag } from './crag'
 import { leafy, fir, hedgerow } from './boughs'
 import type { FloraPaint } from './canopy'
 import { Stand, type Instance, type Aperture } from './stands'
+import { grass, grain, cabbage, flax } from './meadow'
+import { farmStrip } from './crofts'
+import { withinCroft, type Croft } from '../realm'
 import { Skin } from './materials'
 
 export class Instances {
   items: Instance[] = []
   distant?: T.BufferGeometry
+  nearby?: number
   constructor(
     readonly geometry: T.BufferGeometry,
     readonly material: T.Material,
@@ -34,29 +38,6 @@ function rock(seed: number, col = Stone) {
   return k.geometry()
 }
 
-function grass(seed: number, flower = false) {
-  const k = new Kit(),
-    r = new Random(seed)
-  for (let i = 0; i < 9; i++) {
-    const x = r.n(-0.19, 0.19),
-      z = r.n(-0.18, 0.18),
-      h = r.n(0.115, 0.27)
-    const a = r.n(0, tau),
-      s = Math.sin(a),
-      c = Math.cos(a)
-    k.tri(
-      [x - 0.037 * c, -0.035, z + 0.037 * s],
-      [x + 0.037 * c, -0.035, z - 0.037 * s],
-      [x + s * 0.131, h, z + c * 0.131],
-      tint(0x9ab749, r.n(0.85, 1.21)),
-      Skin.Plain,
-      [0.36, 0.41, 1.28]
-    )
-    if (flower && i % 3 === 0)
-      k.blob(x + s * 0.131, h, z + c * 0.131, 0.046, 0.032, 0.048, [0xffd642, 0xfff9d1, 0xf06133][seed % 3])
-  }
-  return k.geometry()
-}
 function reeds() {
   const k = new Kit(),
     r = new Random(859)
@@ -81,39 +62,6 @@ function reeds() {
   }
   return k.geometry()
 }
-function wheat(seed: number) {
-  const k = new Kit(),
-    r = new Random(seed)
-  for (let i = 0; i < 8; i++) {
-    const x = r.n(-0.162, 0.172),
-      z = r.n(-0.14, 0.135),
-      h = r.n(0.381, 0.574)
-    const c = tint(Straw, r.n(0.83, 1.19))
-    const lean = r.n(0.075, 0.17)
-    k.tri(
-      [x - 0.036, -0.052, z - 0.034],
-      [x + 0.036, -0.052, z + 0.035],
-      [x + lean, h + 0.086, z],
-      c,
-      Skin.Plain,
-      [0.365, 0.355, 1]
-    )
-    k.tri(
-      [x + lean * 0.68, h - 0.14, z + 0.02],
-      [x + lean + 0.027, h + 0.026, z + 0.012],
-      [x + lean + 0.088, h + 0.19, z - 0.022],
-      0xffda73
-    )
-    k.tri(
-      [x + lean * 0.68, h - 0.14, z],
-      [x + lean - 0.038, h + 0.012, z - 0.02],
-      [x + lean + 0.088, h + 0.19, z],
-      0xf7c757
-    )
-  }
-  return k.geometry()
-}
-
 // Reuse a low-poly canopy for the shadow pass and for navigation when
 // graphics are software-rendered. Every trunk keeps its exact position.
 function silhouette(pine: boolean) {
@@ -252,12 +200,39 @@ export function vegetation(
     ledge = make(crag(816, 'shelf')),
     outcrop = make(crag(22, 'stone')),
     ore = make(crag(31, 'lode'))
-  const tuft = make(grass(48), false),
-    daisy = make(grass(49, true), false),
-    poppy = make(grass(50, true), false)
-  const corn = make(wheat(43), false),
-    rushes = make(reeds(), false)
+  function stalks(geometry: (fine: boolean) => T.BufferGeometry) {
+    const b = make(geometry(level >= 2), false, paint.meadow)
+    if (level >= 2) {
+      b.distant = geometry(false)
+      b.nearby = level > 2 ? 17 : 11
+    }
+    return b
+  }
+  const tuft = stalks(d => grass(48, null, d)),
+    daisy = stalks(d => grass(49, 'daisy', d)),
+    poppy = stalks(d => grass(50, 'poppy', d))
+  const corn = stalks(d => grain(43, d, season === 0)),
+    rushes = make(reeds(), false, paint.meadow)
   const extras = new Kit()
+  const strips = land.march?.crofts ?? []
+  if (land.march && state.realm) {
+    const orchards = strips.some(f => f.crop === 'apple' && state.realm!.visits[f.place].known)
+    const fruit = orchards
+      ? [327, 831].map((seed, i) => treeModels(d => leafy(seed, d, season, i ? 'beech' : 'oak', true)))
+      : oaks
+    const crops = { grain: corn, cabbage: stalks(cabbage), flax: stalks(flax), trees: fruit, barren: oaks }
+    land.march.places.forEach((place, i) => {
+      if (place.kind !== 'hamlet' || !state.realm!.visits[i].known) return
+      const x = place.at[0] + 0.13,
+        z = place.at[1] - 2.843
+      oaks[1].add(x, land.y(x, z) - 0.06, z, 0.37 + i, 0.737, 1.075, season === 2 ? 0xffd871 : 0xf5ebd7)
+      land.crown(x, z, 1.51)
+    })
+    for (const f of strips) {
+      const v = state.realm.visits[f.place]
+      if (v.known) group.add(farmStrip(f, land, crops, level >= 2, v.burnt > state.tick).mesh(mat))
+    }
+  }
   const silhouettes =
     software && level < 2
       ? [new Instances(silhouette(true), simple, level < 2), new Instances(silhouette(false), simple, level < 2)]
@@ -278,7 +253,10 @@ export function vegetation(
   // Partition footprints and fortifications once. A blade of grass in
   // the south never needs to test every distant northern curtain wall.
   const key = (x: number, z: number) => Math.floor(x / 11) * 100 + Math.floor(z / 11)
-  const blocks = new Map<number, { lots: typeof areas; walls: typeof walls; crops: Point[]; dense: boolean }>()
+  const blocks = new Map<
+    number,
+    { lots: typeof areas; walls: typeof walls; crops: Point[]; strips: Croft[]; dense: boolean }
+  >()
   type Block = NonNullable<ReturnType<typeof blocks.get>>
   function register(a: Point, b: Point, r: number, update: (block: Block) => void) {
     const x0 = Math.floor((Math.min(a[0], b[0]) - r) / 11),
@@ -290,7 +268,7 @@ export function vegetation(
         const index = i * 100 + j
         let block = blocks.get(index)
         if (!block) {
-          block = { lots: [], walls: [], crops: [], dense: false }
+          block = { lots: [], walls: [], crops: [], strips: [], dense: false }
           blocks.set(index, block)
         }
         update(block)
@@ -302,11 +280,15 @@ export function vegetation(
       b.dense = true
     })
   }
+  for (const f of strips) register(f.at, f.at, 6.1, b => b.strips.push(f))
   for (const w of walls) register(w.a, w.b, 2.4, b => b.walls.push(w))
   const clear = (x: number, z: number, d: number) => {
     if (land.river && Math.abs(z - 2.5) < 2.06 + d && Math.abs(x - 16) < 5.9 + d) return false
     const block = blocks.get(key(x, z))
     if (!block) return true
+    for (const f of block.strips) {
+      if (d < 0.4 ? withinCroft(f, [x, z]) : Math.hypot(f.at[0] - x, f.at[1] - z) < 3.54 + d) return false
+    }
     for (const a of block.lots) if ((a.p[0] - x) ** 2 + (a.p[1] - z) ** 2 < (a.r + d) ** 2) return false
     for (const w of block.walls) if (segment([x, z], w.a, w.b) < d + 0.4) return false
     return true
@@ -506,7 +488,12 @@ export function vegetation(
   }
   for (const b of bundles)
     if (b.items.length) {
-      const fixed = b === stones || b === ore || b === ledge || b === outcrop || b === corn
+      const fixed =
+        b === stones ||
+        b === ore ||
+        b === ledge ||
+        b === outcrop ||
+        (b.material === paint.meadow && b !== tuft && b !== poppy && b !== daisy)
       const small = b === tuft || b === poppy || b === daisy
       const crown = b.material === trees && b !== clump
       group.catalogue.push(

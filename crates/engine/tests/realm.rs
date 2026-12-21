@@ -67,6 +67,51 @@ fn the_first_lean_winter_is_recoverable() {
     assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
 }
 #[test]
+fn erlenheim_keeps_its_fields_and_pays_a_seasonal_share() {
+    let mut g = found();
+    for cmd in [
+        Command::Road {
+            a: [15., -3.],
+            b: [16.5, -2.5],
+        },
+        Command::Build {
+            kind: Kind::House,
+            at: [15., -3.],
+            facing: None,
+        },
+        Command::Wall {
+            a: [15., -3.],
+            b: [16.5, -2.5],
+            kind: Fort::Gate,
+        },
+    ] {
+        let err = g.command(0, cmd).unwrap_err();
+        assert!(err.contains("Erlenheim"), "{err}");
+    }
+    g.step(55 * HZ);
+    go(&mut g, VILLAGE);
+    g.step(85 * HZ);
+    deed(&mut g, Deed::Claim { place: 0 });
+    assert!(chart(&g).visits[0].claimed);
+    // At every boundary of the year the tithe still belongs to the season
+    // that just ended. Compare against identical towns without this grant.
+    for (i, due) in [3, 4, 5, 1].into_iter().enumerate() {
+        let mut a = g.clone();
+        a.tick = (i as u32 + 1) * 240 * HZ - 1;
+        let mut b = a.clone();
+        b.realm.as_mut().unwrap().visits[0].claimed = false;
+        let mut burnt = a.clone();
+        burnt.realm.as_mut().unwrap().visits[0].burnt = a.tick + 2;
+        for game in [&mut a, &mut b, &mut burnt] {
+            game.step(1);
+        }
+        assert_eq!(a.towns[0].stock[GRAIN], b.towns[0].stock[GRAIN] + due);
+        assert_eq!(a.towns[0].stock[BREAD], b.towns[0].stock[BREAD] + 2);
+        assert_eq!(burnt.towns[0].stock, b.towns[0].stock);
+    }
+}
+
+#[test]
 fn first_rescue_and_alliance() {
     let mut g = found();
     g.step(55 * HZ);

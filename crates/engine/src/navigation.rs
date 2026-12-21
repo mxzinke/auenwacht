@@ -46,6 +46,17 @@ impl<'g> Grid<'g> {
             .collect();
 
         if ground.large() && !towns.is_empty() {
+            // Travellers prefer the headlands. A company can still take
+            // a shortcut through standing grain to intercept a raid.
+            if matches!(travel, Travel::Supply) {
+                for f in crate::march::CROFTS {
+                    for i in ground.area(f.at, 4.1) {
+                        if f.gap(ground.point(i)) < 0.65 && costs[i] != STOP && !ground.roads[i] {
+                            costs[i] = 90;
+                        }
+                    }
+                }
+            }
             for p in crate::march::PLACES {
                 for i in ground.area(p.at, p.radius() - 0.3) {
                     costs[i] = STOP;

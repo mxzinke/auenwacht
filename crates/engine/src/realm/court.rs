@@ -436,7 +436,11 @@ impl Realm {
             let mut total = EMPTY;
             for (i, v) in self.visits.iter().enumerate().filter(|(_, v)| v.claimed) {
                 if v.burnt <= game.tick {
-                    credit(&mut total, yield_of(i));
+                    let mut due = yield_of(i);
+                    if PLACES[i].kind == Hamlet {
+                        due[GRAIN] = HARVEST[((game.tick - 1) / SEASON) as usize % 4];
+                    }
+                    credit(&mut total, due);
                 }
             }
             for (i, h) in self.houses.iter().enumerate() {

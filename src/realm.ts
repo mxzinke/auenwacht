@@ -38,8 +38,28 @@ interface Family {
   home: number
   tribute: Goods
 }
+export interface Croft {
+  at: Point
+  place: number
+  angle: number
+  crop: 'oats' | 'spelt' | 'flax' | 'apple' | 'cabbage'
+}
+export const plants = { oats: 'Hafer', spelt: 'Dinkel', flax: 'Flachs', apple: 'Apfelbäume', cabbage: 'Kohl' }
+export function withinCroft(f: Croft, [x, z]: Point) {
+  const c = Math.cos(f.angle),
+    s = Math.sin(f.angle),
+    a = x - f.at[0],
+    b = z - f.at[1]
+  return Math.abs(a * c + b * s) < 3.08 && Math.abs(b * c - a * s) < 2
+}
+export function furrow(f: Croft, u: number, v: number): Point {
+  const c = Math.cos(f.angle),
+    s = Math.sin(f.angle)
+  return [f.at[0] + c * u - s * v, f.at[1] + s * u + c * v]
+}
 export interface March {
   places: Place[]
+  crofts: Croft[]
   reach: number[]
   upgrade: Goods[]
   prestige: number[]

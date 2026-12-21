@@ -503,6 +503,11 @@ impl Game {
                     {
                         return Err("Zieht Eure Wege im Umkreis Eurer Burgen.".into());
                     }
+                    if g.large()
+                        && let Some(name) = march::croft_at(p, 0.64)
+                    {
+                        return Err(format!("Führt den Weg um die Äcker von {name} herum."));
+                    }
                     if self.towns[side].buildings.iter().flatten().any(|s| {
                         s.kind != Kind::Market && distance(s.at, p) < s.kind.radius() - 0.35
                     }) {

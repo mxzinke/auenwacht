@@ -1025,13 +1025,32 @@ function ruin(m: HouseKit, claimed: boolean, rich: boolean) {
 
 // ----------------------------------------------------------------- hamlet
 
-function hamlet(m: HouseKit, claimed: boolean, rich: boolean) {
+function hamlet(m: HouseKit, claimed: boolean, rich: boolean, district = 0, burnt = false) {
+  const tile = [0xb85935, 0x535f73, 0xab5532, 0x637284, 0x953824][district]
+  const shutters = [0x49705d, 0x7d3632, 0x425878, 0x457679, 0x614075][district]
+  const cloth = [0xc58a3b, 0x893848, 0x5a8042, 0x376d84, 0x9a5245][district]
   // Trodden market place.
-  m.cylinder(0.05, -0.6, 0.62, 2.12, 2.02, 0.64, 0xb29f7d, 16, Skin.Rock, 0.6)
-  // Village lime behind the roofs.
-  m.beam([0.2, -0.4, -1.85], [0.24, 2.3, -1.8], 0.23, Bark)
-  m.beam([0.22, 1.5, -1.83], [0.72, 2.5, -1.7], 0.1, Bark)
-  crown(m, 0.26, 3.0, -1.78, 1.0, 21, rich ? 14 : 8, 0x86a644)
+  m.cylinder(0.05, -0.6, 0.62, 2.12, 2.02, 0.606, 0x7d6953, 24, Skin.Rock, 0.6)
+  if (rich) {
+    const r = new Random(846 + district)
+    for (let i = 0; i < 11; i++) {
+      const radius = 0.106 + i * 0.174,
+        count = Math.round((radius * tau) / 0.246)
+      const point = (j: number, w: number, h: number) =>
+        radial(0.05, h, 0.62, radius + w, ((j + 0.51 * i) * tau) / count)
+      for (let j = 0; j < count; j++) {
+        const col = tint(r.pick([0xc3ac8f, 0xbbaf96, 0xab9b83, 0xaf9788]), r.n(0.91, 1.08))
+        const h = r.n(0.013, 0.025)
+        const a = point(j + 0.048, -0.077, h),
+          b = point(j + 0.953, -0.077, h),
+          c = point(j + 0.953, 0.081, h),
+          d = point(j + 0.048, 0.081, h)
+        m.quad(a, d, c, b, col, Skin.Rock)
+        m.quad(point(j, 0.085, 0.003), point(j + 1, 0.085, 0.003), c, d, tint(col, 0.72))
+        m.quad(a, b, point(j + 1, -0.086, 0.003), point(j, -0.086, 0.003), tint(col, 0.68))
+      }
+    }
+  }
   // Tall jettied house with an open bell turret.
   m.at(-1.2, 0, -0.72, 0.13, () => {
     const lime = 0xf6e4c2
@@ -1041,7 +1060,7 @@ function hamlet(m: HouseKit, claimed: boolean, rich: boolean) {
       for (const z of rich ? [-0.7, -0.24, 0.24, 0.7] : [-0.7, 0.7]) m.box(s * 0.89, 1.2, z, 0.22, 0.1, 0.1, Dark)
     if (rich) for (const x of [-0.7, -0.35, 0, 0.35, 0.7]) m.box(x, 1.2, 0.87, 0.1, 0.1, 0.24, Dark)
     framed(m, 1.24, 1.86, 0.92, 1.82, lime, rich)
-    pitch(m, 0, 2.17, 0, 0, { w: 1.92, d: 1.86, h: 1.4, color: 0xc25229, wall: lime, rich })
+    pitch(m, 0, 2.17, 0, 0, { w: 1.92, d: 1.86, h: 1.4, color: tile, wall: lime, rich })
     for (const z of [-0.95, 0.95]) {
       for (const s of [-1, 1]) {
         m.beam([s * 0.8, 2.22, z], [0, 3.42, z], 0.08, Wood)
@@ -1050,14 +1069,14 @@ function hamlet(m: HouseKit, claimed: boolean, rich: boolean) {
       m.box(0, 2.22, z, 1.86, 0.11, 0.08, Dark, Skin.Wood)
       m.box(0, 2.84, z * 0.995, 0.07, 1.16, 0.06, Wood)
     }
-    door(m, -0.36, 0.06, 0.88, 0.54, 0.98, 0x49705d)
-    windowBox(m, 0.38, 0.8, 0.83, 0.34, 0.42, 0x49705d)
-    windowBox(m, 0, 1.72, 0.94, 0.42, 0.46, 0x49705d)
+    door(m, -0.36, 0.06, 0.88, 0.54, 0.98, shutters)
+    windowBox(m, 0.38, 0.8, 0.83, 0.34, 0.42, shutters)
+    windowBox(m, 0, 1.72, 0.94, 0.42, 0.46, shutters)
     m.at(0, 0, 0, tau / 4, () => {
-      windowBox(m, 0, 1.72, 0.96, 0.36, 0.44, 0x49705d)
+      windowBox(m, 0, 1.72, 0.96, 0.36, 0.44, shutters)
       if (rich) windowBox(m, 0.1, 0.8, 0.86, 0.3, 0.38)
     })
-    m.at(0, 0, 0, -tau / 4, () => windowBox(m, 0, 1.72, 0.96, 0.36, 0.44, 0x49705d))
+    m.at(0, 0, 0, -tau / 4, () => windowBox(m, 0, 1.72, 0.96, 0.36, 0.44, shutters))
     if (rich) {
       planter(m, 0, 1.4, 1.06)
       planter(m, 0.38, 0.51, 0.96)
@@ -1076,7 +1095,7 @@ function hamlet(m: HouseKit, claimed: boolean, rich: boolean) {
         [0.24, 4.28],
         [0.02, 4.86],
       ],
-      0xc25229,
+      tile,
       Skin.Tile
     )
     if (claimed) pennant(m, 0, 4.8, -0.3, 0, 0.88)
@@ -1105,12 +1124,12 @@ function hamlet(m: HouseKit, claimed: boolean, rich: boolean) {
     windowBox(m, 0.32, 0.77, 0.69, 0.32, 0.38, 0x9a4a31)
     m.at(0, 0, 0, tau / 4, () => windowBox(m, 0, 0.77, 0.86, 0.3, 0.38, rich ? 0x9a4a31 : 0))
     chimney(m, 0.52, 1.3, -0.24, 1.38)
-    if (rich) flowers(m, 0.33, 0.1, 0.84, 8, 17)
+    if (rich && !burnt) flowers(m, 0.33, 0.1, 0.84, 8, 17)
   })
   // Shared well and stalls. A supplied market shows its colours at once.
   m.at(-0.12, 0.05, 0.98, 0.3, () => well(m), 0.74)
-  stall(m, 1.72, 0.93, -0.62, claimed ? Azure : 0xc58a3b, 1.32, claimed, rich, 0.02)
-  if (claimed) {
+  stall(m, 1.72, 0.93, -0.62, claimed ? Azure : cloth, 1.32, !burnt, rich, 0.02)
+  if (claimed && !burnt) {
     stall(m, -1.68, 1.2, 0.72, Clay, 1.1, true, rich, 0.02)
     m.at(0.72, 0.04, 2.02, 0, () => {
       bale(m, 0, 0, 0, 1, Azure)
@@ -1128,16 +1147,6 @@ function hamlet(m: HouseKit, claimed: boolean, rich: boolean) {
   }
   if (rich) {
     for (let i = 0; i < 5; i++) tuft(m, 2.5 - i * 0.07, -0.1 - i * 0.42, 0.22, i + 40)
-    // Chickens keep to the quiet side of the square.
-    for (const [x, z] of [
-      [0.62, 1.52],
-      [0.9, 1.66],
-    ]) {
-      m.blob(x, 0.14, z, 0.095, 0.08, 0.065, 0xf4e6cd, 0.7)
-      m.blob(x + 0.085, 0.225, z, 0.04, 0.05, 0.036, 0xf8ecd6)
-      m.blob(x + 0.085, 0.28, z, 0.02, 0.022, 0.012, 0xc43121)
-      m.tri([x - 0.07, 0.15, z + 0.03], [x - 0.07, 0.15, z - 0.03], [x - 0.17, 0.25, z], 0xd6bd92)
-    }
   }
 }
 /** A string of little cloth triangles between the two gables. */
@@ -2022,8 +2031,15 @@ const models: Record<LandmarkKind, (m: HouseKit, claimed: boolean, rich: boolean
 
 /** Places of the wider valley. Every model faces +Z, reaches about 3.1m from
  * its centre (the shrine 1.2m) and has footings that forgive a gentle slope. */
-export function landmark(kind: LandmarkKind, claimed: boolean, ornate: boolean): HouseKit {
+export function landmark(
+  kind: LandmarkKind,
+  claimed: boolean,
+  ornate: boolean,
+  district = 0,
+  burnt = false
+): HouseKit {
   const m = new HouseKit()
-  models[kind](m, claimed, ornate)
+  if (kind === 'hamlet') hamlet(m, claimed, ornate, district, burnt)
+  else models[kind](m, claimed, ornate)
   return m
 }

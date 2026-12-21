@@ -27,6 +27,8 @@ export function fairground(land: Land, s: State, prior?: Fair): Fair | undefined
     for (const w of walls) clear = Math.min(clear, segment(p, w.a, w.b) - 0.6)
     if (clear < 2.8) return 0
     for (const place of land.march!.places) clear = Math.min(clear, dist(p, place.at) - 3.5)
+    for (const field of land.march!.crofts) clear = Math.min(clear, dist(p, field.at) - 3.65)
+    if (clear < 2.8) return 0
     for (let i = 0; i < 12; i++) {
       const a = (i * tau) / 12
       const x = p[0] + Math.sin(a) * clear * 0.79,

@@ -7,6 +7,7 @@ export interface Planting {
   items: Instance[]
   geometry: T.BufferGeometry
   distant?: T.BufferGeometry
+  nearby?: number
   material: T.Material
   casts: boolean
 }
@@ -106,6 +107,7 @@ export class Stand {
   private readonly volumes: Float32Array
   private readonly detail: Uint8Array
   private readonly trees: boolean
+  private readonly nearby?: number
   private readonly near: Batch
   private readonly far?: Batch
   private readonly sun?: Batch
@@ -119,6 +121,7 @@ export class Stand {
   ) {
     const { items, geometry, distant, material, casts } = batch
     this.trees = crown
+    this.nearby = batch.nearby
     this.near = new Batch(parent, geometry, material, false)
     if (distant) this.far = new Batch(parent, distant, material, false)
     if (casts) {
@@ -168,7 +171,7 @@ export class Stand {
   draw(a: Aperture) {
     const { eye, view, sunlight, level, plot, reflected } = a
     const limit = Math.min(a.far, this.cutoff)
-    const close = [0, 24, 33, 45][level]
+    const close = this.nearby ?? [0, 24, 33, 45][level]
     const cast = [0, 13, 16, 22][level]
     const b = this.volumes
     for (const c of this.cells) {

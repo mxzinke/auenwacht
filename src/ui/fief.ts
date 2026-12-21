@@ -3,6 +3,8 @@ import type { App } from '../app'
 import { estimate } from '../engine'
 import { built, dist, homes, time, type Point, type Squad } from '../state'
 import {
+  crop,
+  plants,
   harvest,
   domains,
   rankName,
@@ -777,7 +779,13 @@ export function placePage(a: App) {
     title(escape(landName(a.town, p)), p.kind === 'camp' ? 11 : isRuin ? 12 : 13) +
     band(label, condition) +
     note(p.tale)
-  const reward = note(effects[p.kind]) + (isRuin ? '' : band('Alle zwei Minuten', cost(p.yield)))
+  const due = p.yield.slice()
+  const fields = p.kind === 'hamlet' ? m.crofts.filter(f => f.place === i) : []
+  if (fields.length) due[2] = crop(a.state, m)
+  const reward =
+    note(effects[p.kind]) +
+    (fields.length ? band('Auf der Flur', [...new Set(fields.map(f => plants[f.crop]))].join(' · ')) : '') +
+    (isRuin ? '' : band('Alle zwei Minuten', cost(due)))
   if (isRuin && v.claimed)
     return (
       desc +

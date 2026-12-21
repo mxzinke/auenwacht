@@ -668,6 +668,9 @@ pub fn can_place(
         if distance(gate(0), at) < radius + 0.7 {
             return Err("Haltet das Burgtor frei.".into());
         }
+        if let Some(name) = crate::march::croft_at(at, radius + 0.22) {
+            return Err(format!("Dieser Acker gehört den Bauern von {name}."));
+        }
     }
     let h = ground.level(at);
     for i in ground.area(at, radius.max(0.75)) {

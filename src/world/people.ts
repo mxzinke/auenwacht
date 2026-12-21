@@ -14,6 +14,7 @@ import {
   radius,
 } from '../state'
 import { Kit } from './kit'
+import { furrow } from '../realm'
 import { Land } from './land'
 import { Dark, Metal, Wood, Gold, Oak, Straw, Stone, Ink, Cream, banner } from './palette'
 import { Skin } from './materials'
@@ -22,6 +23,7 @@ import { caravan } from './caravan'
 import { cavalry, LANCE_GRIP } from './cavalry'
 import { fieldkit } from './equipment'
 import {
+  tailor as rings,
   arm,
   fist,
   sleeve,
@@ -254,12 +256,57 @@ const freight: Partial<Record<Building['kind'], number>> = {
 
 function chicken() {
   const m = new Kit()
-  m.blob(0, 0.183, 0, 0.11, 0.105, 0.15, 0xffe6c6)
-  m.blob(0, 0.285, 0.101, 0.063, 0.071, 0.073, Cream)
-  m.blob(0, 0.35, 0.095, 0.037, 0.038, 0.045, 0xbb3322)
-  m.box(0, 0.288, 0.177, 0.047, 0.034, 0.055, Gold)
-  for (const s of [-1, 1]) m.beam([s * 0.041, 0.12, 0], [s * 0.041, 0, 0.013], 0.016, Gold)
-  m.tri([0, 0.184, -0.065], [0, 0.216, -0.209], [0, 0.347, -0.168], Wood)
+  rings(
+    m,
+    [
+      [0.068, 0.011, 0.029, 0.041],
+      [0.088, 0.065, 0.09, 0.029],
+      [0.137, 0.095, 0.135, 0.014],
+      [0.192, 0.101, 0.142, -0.008],
+      [0.229, 0.075, 0.132, -0.03],
+      [0.251, 0.017, 0.024, -0.024],
+    ],
+    0xffe6c6,
+    9
+  )
+  rings(
+    m,
+    [
+      [0.147, 0.044, 0.049, 0.079],
+      [0.208, 0.071, 0.074, 0.086],
+      [0.246, 0.043, 0.05, 0.101],
+      [0.286, 0.051, 0.056, 0.127],
+      [0.315, 0.038, 0.044, 0.127],
+      [0.329, 0.006, 0.014, 0.127],
+    ],
+    Cream,
+    8
+  )
+  for (const s of [-1, 1]) {
+    m.blob(s * 0.046, 0.294, 0.144, 0.009, 0.01, 0.012, Ink)
+    m.tube([s * 0.033, 0.116, -0.011], [s * 0.036, 0.008, 0.003], 0.009, 0.007, Gold, Skin.Plain, 4)
+    for (const i of [-1, 1]) m.beam([s * 0.036, 0.011, 0.003], [s * 0.036 + 0.02 * i, 0.008, 0.055], 0.007, Gold)
+    m.blob(s * 0.08, 0.17, -0.022, 0.028, 0.057, 0.105, 0xe1b688, 0.83, 0.025, Skin.Plain, true)
+    for (let i = 0; i < 3; i++) {
+      const x = s * (0.055 + i * 0.018),
+        z = -0.131 + i * 0.036
+      m.tri([x, 0.137, z + 0.094], [x, 0.211, z + 0.065], [x, 0.167, z - 0.046], i % 2 ? 0xa66949 : 0xc39065)
+    }
+  }
+  for (let i = -2; i <= 2; i++) {
+    const x = i * 0.025
+    m.quad(
+      [0, 0.146, -0.065],
+      [0, 0.21, -0.066],
+      [x + 0.013, 0.334 - Math.abs(x), -0.22],
+      [x - 0.013, 0.313 - Math.abs(x), -0.231],
+      i % 2 ? 0x6a4838 : 0x9e694a
+    )
+  }
+  for (let i = -1; i <= 1; i++)
+    m.blob(0, 0.327, 0.122 + 0.022 * i, 0.013, 0.022 - i * 0.005, 0.016, 0xb93320, 0.76, 0.011, Skin.Plain, true)
+  m.blob(0, 0.255, 0.157, 0.021, 0.029, 0.014, 0xbf321e)
+  m.tube([0, 0.281, 0.162], [0, 0.263, 0.213], 0.021, 0.001, Gold, Skin.Plain, 5)
   return m
 }
 
@@ -598,7 +645,12 @@ export class People {
     }
     const lean =
       load === undefined
-        ? strike * 0.124 + (tool && tool !== 'staff' ? 0.118 * (1 - swing) : 0.039 * walking)
+        ? strike * 0.124 +
+          (tool === 'sickle'
+            ? 0.244 + 0.395 * (1 - swing)
+            : tool && tool !== 'staff'
+              ? 0.118 * (1 - swing)
+              : 0.039 * walking)
         : load === 4
           ? 0.013
           : 0.119
@@ -633,6 +685,11 @@ export class People {
           y = 0.548 + 0.025 * lift
           z = 0.218 - stride * 0.31
           this.pilgrims!.staff.emit(x, y, z, -0.112 + stride * 0.61, 0, 0, 0.91, 1.08, 0.91)
+        } else if (tool === 'sickle') {
+          x = 0.122 + 0.136 * Math.sin(t * 4.8 + n)
+          y = 0.363 + 0.114 * swing
+          z = 0.188 + 0.086 * swing
+          this.gear.sickle.emit(x, y, z, 1.97 - 0.84 * swing, -0.59 + 0.47 * Math.sin(t * 4.8 + n), 0.33)
         } else if (tool) {
           x = 0.175
           y = 0.487 + 0.327 * swing
@@ -1003,6 +1060,81 @@ export class People {
     gait(h, t, phase, stride, 'walk')
     this.draw(xy(-0.643, 1.693), yaw, t, stride, 4)
   }
+  private villageLife(state: State, t: number) {
+    const m = this.land.march,
+      r = state.realm
+    if (!m || !r) return
+    const season = this.land.season.value
+    for (const { home } of m.nobles.houses) {
+      const v = r.visits[home],
+        [x, z] = m.places[home].at
+      if (!v.known || (this.eye.x - x) ** 2 + (this.eye.z - z) ** 2 > this.range + 1500) continue
+      const danger = r.attack?.place === home && r.attack.arrives <= state.tick
+      const burnt = v.burnt > state.tick
+      if (!danger) {
+        const p: Point = [x + 1.07, z + 1.68]
+        const q: Point = [x + 0.09, z + 2.36]
+        if (!burnt) {
+          this.draw(
+            p,
+            2.38,
+            t,
+            0,
+            home + 7,
+            undefined,
+            undefined,
+            0,
+            undefined,
+            0.97,
+            Math.max(0, Math.sin(0.81 * t + home)) * 1.69
+          )
+          this.draw(q, -0.171, t, 0, home + 3, undefined, 4)
+        }
+        const walks: Point[] = [
+          [x - 1.42, z + 0.74],
+          [x - 0.86, z + 0.85],
+          [x - 0.78, z + 1.53],
+          [x - 0.37, z + 2.37],
+          [x + 0.26, z + 3.16],
+          [x + 1.84, z + 3.34],
+        ]
+        const f = (t * 0.193 + home * 0.16) % 2
+        this.walk(walks, f > 1 ? 2 - f : f, t, home + 41, f > 1, f < 1 ? (burnt ? 0 : 4) : undefined)
+        if (v.claimed && !burnt) this.draw([x - 1.72, z + 2.23], 1.27, t, 0.046, home + 5)
+        for (let i = 0; i < 3; i++) {
+          const a = t * 0.66 + i * 2.08,
+            yaw = -a + 0.35 * Math.sin(1.38 * t + i)
+          const px = x - 0.81 + 0.61 * Math.cos(a),
+            pz = z + 2.947 + 0.224 * Math.sin(a)
+          frame(px, this.land.y(px, pz) + 0.018, pz, yaw, 0.864, 0.045 + 0.43 * Math.max(0, Math.sin(t * 4.21 + i)))
+          this.kit.chicken.emit()
+        }
+      }
+      if (danger || burnt || season === 3) continue
+      m.crofts.forEach((f, i) => {
+        if (f.place !== home) return
+        const cycle = (t * (f.crop === 'apple' ? 0.1 : 0.076) + i * 0.861) % 2
+        const sign = cycle > 1 ? -1 : 1
+        const pos = furrow(f, ((cycle > 1 ? 2 - cycle : cycle) - 0.5) * 4.37, 0)
+        const angle = sign * Math.PI * 0.5 - f.angle
+        const harvest = f.crop !== 'apple' && f.crop !== 'cabbage' && season !== 0
+        this.draw(
+          pos,
+          angle,
+          t,
+          0.402,
+          11 + i,
+          undefined,
+          f.crop === 'apple' && season === 2 ? 4 : undefined,
+          0,
+          undefined,
+          0.978,
+          0,
+          harvest ? 'sickle' : undefined
+        )
+      })
+    }
+  }
   update(state: State, tick: number, dt: number, eye: T.Vector3, far = 150, craft = 1) {
     this.eye.copy(eye)
     this.range = (far + 3) ** 2
@@ -1010,6 +1142,7 @@ export class People {
     for (const part of this.parts) part.mesh.count = 0
     const t = tick * 0.1
     this.refreshPaths(state)
+    if (state.realm) this.villageLife(state, t)
     if (state.realm?.feast) this.celebrate(state, tick)
     for (const id of this.carriages.keys())
       if (!state.realm?.wagons.some(w => w.quest.id === id)) this.carriages.delete(id)
