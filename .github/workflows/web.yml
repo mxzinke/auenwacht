@@ -1,8 +1,5 @@
-name: Web und Pages
+name: Tal und Spielregeln prüfen
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['docs/**', '*.md', 'LICENSE']
   pull_request:
   workflow_dispatch:
 
@@ -36,23 +33,13 @@ jobs:
       - run: npm run build
       - run: cargo test --locked -p auenwacht-engine -p auenwacht-lan
       - run: cargo clippy --locked -p auenwacht-engine -p auenwacht-lan --all-targets -- -D warnings
-      - uses: actions/upload-pages-artifact@v5
-        if: github.ref == 'refs/heads/main'
+      - name: Partien mit zwei Seiten und ohne Internet prüfen
+        run: |
+          cargo build --locked --release -p auenwacht-lan
+          npx playwright install --with-deps chromium
+          npm run test:web
+      - uses: actions/upload-artifact@v7
         with:
+          name: Auenwacht-Web
           path: dist
-
-  pages:
-    needs: web
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 8
-    steps:
-      - name: Auenwacht veröffentlichen
-        id: deploy
-        uses: actions/deploy-pages@v5
+          if-no-files-found: error
