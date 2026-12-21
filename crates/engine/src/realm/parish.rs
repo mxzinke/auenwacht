@@ -129,6 +129,7 @@ impl Realm {
                 self.visits[i].burnt=0;
                 self.houses[PLACES[i].house].trust+=2;
                 self.parish.alms+=1;
+                if let Some(c)=self.diet.ongoing(game.tick) { c.alms=true; }
                 self.renown+=3;
                 (format!("{} · Die Pfarrei teilt Brot aus. Die Familien fassen wieder Vertrauen.",PLACES[i].name),Some(i))
             }
@@ -270,6 +271,9 @@ impl Realm {
                 let first = self.parish.badges[i] == 0;
                 self.parish.badges[i] = game.tick / YEAR + 1;
                 self.parish.walks += 1;
+                if let Some(c) = self.diet.ongoing(game.tick) {
+                    c.holy |= 1 << i;
+                }
                 self.houses[p.house].trust += 1;
                 self.visits[i].visited = true;
                 self.renown += if first { 5 } else { 2 };

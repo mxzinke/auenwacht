@@ -84,5 +84,44 @@ export function caravan() {
   leg.box(0, -0.283, 0.034, 0.101, 0.082, 0.141, Ink)
   tail.beam([0, 0, 0], [0, -0.35, -0.118], 0.103, Ink, 0.092)
   tail.beam([0, -0.3, -0.094], [0, -0.627, -0.076], 0.076, leather)
-  return { cart, rim, horse, neck, haunch, leg, tail, sacks, logs, rocks }
+  return { cart, rim, horse, neck, haunch, leg, tail, sacks, logs, rocks, canopy: livery() }
+}
+
+// A striped tilt over the letter wagon. The cloth dips slightly between the
+// three hazel hoops. A gold edge and blue points distinguish the royal dispatch.
+function livery() {
+  const k = new Kit(),
+    azure = banner(0)
+  const point = (i: number, j: number): [number, number, number] => {
+    const t = (Math.PI * i) / 12
+    return [Math.cos(t) * 0.447, 0.89 + Math.sin(t) * 0.495 - (j % 2 ? 0.034 : 0), -0.6 + j * 0.3]
+  }
+  for (let i = 0; i < 12; i++) {
+    const color = i % 3 === 1 ? Cream : azure
+    for (let j = 0; j < 4; j++)
+      k.quad(point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1), color, Skin.Fabric)
+    for (const j of [0, 2, 4]) {
+      k.tube(point(i, j), point(i + 1, j), 0.016, 0.016, j === 2 ? Oak : Gold, Skin.Plain, 5, false)
+    }
+  }
+  for (const s of [-1, 1]) {
+    for (const z of [-0.57, 0, 0.57])
+      k.tube([s * 0.38, 0.59, z], [s * 0.447, 0.89, z], 0.02, 0.022, Wood, Skin.Wood, 6)
+    for (let j = 0; j < 6; j++) {
+      const z = j * 0.2 - 0.6,
+        x = s * 0.452
+      k.quad([x, 0.807, z], [x, 0.91, z], [x, 0.91, z + 0.2], [x, 0.807, z + 0.2], azure, Skin.Fabric)
+      k.tri([x, 0.81, z], [x, 0.738, z + 0.1], [x, 0.81, z + 0.2], azure, Skin.Fabric)
+      k.blob(x, 0.81, z + 0.1, 0.012, 0.02, 0.02, Gold)
+    }
+    k.box(s * 0.454, 0.89, 0, 0.015, 0.022, 1.203, Gold)
+    k.box(s * 0.415, 0.557, 0, 0.033, 0.254, 0.303, azure, Skin.Fabric)
+    k.box(s * 0.434, 0.55, 0, 0.01, 0.044, 0.29, Gold)
+    k.box(s * 0.436, 0.55, 0, 0.016, 0.217, 0.048, Gold)
+  }
+  // Wax and ribbon on the leather dispatch case facing the back of the cart.
+  k.box(0, 0.575, -0.587, 0.383, 0.252, 0.088, 0x743c1f, Skin.Fabric)
+  k.box(0, 0.6, -0.631, 0.065, 0.207, 0.022, Cream)
+  k.blob(0, 0.557, -0.653, 0.061, 0.061, 0.018, 0xaa2b17)
+  return k
 }

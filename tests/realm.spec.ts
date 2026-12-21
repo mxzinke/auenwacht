@@ -393,3 +393,59 @@ test('Gasse · im Hochformat bauen und bei fehlendem Stein den Anbau verwehren',
     await page.close()
   }
 })
+
+test('Die fünf Siegel · eine Antwort nach Erlenheim und ein Amt auf dem Landtag', async ({ browser, baseURL }) => {
+  test.setTimeout(215000)
+  const problems: string[] = []
+  for (const first of [true, false]) {
+    const page = await browser.newPage({
+      baseURL,
+      viewport: first ? { width: 820, height: 1180 } : { width: 1280, height: 800 },
+      hasTouch: first,
+    })
+    try {
+      page.on('pageerror', err => problems.push(err.message))
+      const choose = async (id: string) => (first ? button(page, id).tap() : button(page, id).click())
+      await page.goto('./')
+      await shown(page)
+      await choose('dialog:restore')
+      const story = first ? 'Die-letzte-Saat' : 'Die-fuenf-Siegel'
+      await page.locator('#book-file').setInputFiles('docs/chroniken/' + story + '.auen')
+      await expect(page.locator('#arrival')).toBeHidden({ timeout: 45000 })
+      await choose('pause')
+      await page.getByRole('button', { name: 'Hofbuch', exact: true }).click()
+      const panel = page.locator('#panel')
+      if (first) {
+        await choose('seal:0')
+        await expect(panel.locator('.missive')).toContainText('Jutta von Erlenheim')
+        await expect(panel.locator('.answer-pair .choice')).toHaveCount(2)
+        expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThan(2)
+        await choose('propose:1')
+        await expect(panel).toContainText('Armenküche')
+        await expect(panel).toContainText('alle kommenden Jahre')
+        await panel.locator('[data-do="seal:0"]').last().tap()
+        await choose('propose:0')
+        await choose('serve:seal:0:0')
+        await expect(panel).toContainText('Unterwegs')
+        await choose('speed:4')
+        await expect(panel).toContainText('Besiegelt · Winterkorn', { timeout: 62000 })
+        await choose('pause')
+        const game = await saved(page)
+        expect(game.realm?.diet.seals).toEqual([0, null, null, null, null])
+        expect(game.realm?.wagons).toHaveLength(0)
+      } else {
+        await panel.locator('[data-do="book:estate"]').click()
+        await expect(panel).toContainText('Landvogt der Hirschmark')
+        await choose('serve:pledge:3')
+        await expect(panel).toContainText('Amtsjahr 1')
+        await expect(panel).toContainText('Die Spiele der Mark')
+        const game = await saved(page)
+        expect(game.realm?.diet.charge?.kind).toBe(3)
+        expect(game.realm?.diet.seals).toEqual([0, 1, 1, 0, 0])
+      }
+    } finally {
+      await page.close()
+    }
+  }
+  expect(problems).toEqual([])
+})

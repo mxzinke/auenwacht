@@ -1,15 +1,16 @@
-import { built, dist, type Point, type State, type Kind, type Goods, type Ground } from './state'
+import { built, dist, type Point, type State, type Kind, type Goods, type Building, type Ground } from './state'
 import type { LandmarkKind } from './world/landmarks'
 export type Gift = 'fields' | 'forge' | 'trade'
 export type Deed =
   | { act: 'claim'; place: number }
   | { act: 'raise'; site: number }
-  | { act: 'alliance' | 'reconcile'; house: number }
+  | { act: 'alliance' | 'reconcile' | 'hear'; house: number }
+  | { act: 'seal'; house: number; option: number }
   | { act: 'marry'; house: number; gift: Gift }
   | { act: 'tourney' }
   | { act: 'accept' | 'recall' | 'decline'; id: number }
   | { act: 'escort'; id: number; squad: number }
-  | { act: 'charter' | 'found'; option: number }
+  | { act: 'charter' | 'found' | 'pledge'; option: number }
   | { act: 'pilgrimage'; place: number }
   | { act: 'return' }
 
@@ -57,7 +58,27 @@ export function furrow(f: Croft, u: number, v: number): Point {
     s = Math.sin(f.angle)
   return [f.at[0] + c * u - s * v, f.at[1] + s * u + c * v]
 }
+export type Need = { kind: 'protection' | 'keep' | 'service' | 'pilgrimage' } | { kind: 'building'; building: Kind }
+interface Tale {
+  place: number
+  title: string
+  letter: string
+  needs: Need[]
+  choices: { name: string; effect: string; price: Goods }[]
+}
+interface Charge {
+  kind: number
+  until: number
+  houses: number
+  defended: number
+  holy: number
+  alms: boolean
+  judgments: number
+  tourney: boolean
+  done: boolean
+}
 export interface March {
+  diet: { tales: Tale[]; duties: { name: string; tale: string; prize: Goods }[]; winter: number }
   places: Place[]
   crofts: Croft[]
   reach: number[]
@@ -98,12 +119,14 @@ export interface Petition {
   id: number
   place: number
   task: Errand
+  seal?: number
   price: Goods
   reward: Goods
   fame: number
 }
 export interface Wagon {
   quest: Petition
+  brisk: boolean
   at: Point
   road: Point[]
   guard: number | null
@@ -127,6 +150,7 @@ export interface Pilgrims {
   wait: 'danger' | 'road' | null
 }
 export interface Realm {
+  diet: { seals: (number | null)[]; honours: number[]; charge: Charge | null; rounds: number }
   parish: {
     work: number | null
     until: number
@@ -175,8 +199,17 @@ export const season = (s: State, m: March) =>
   seasons[seasonIndex(s, m) % 4] + ' ' + (1204 + Math.floor(s.tick / m.year))
 export const rankName = ['Wohnturm', 'Ringburg', 'Steinburg']
 
+export const masonry = (s: State, ticks: number) => (s.realm?.diet.seals[3] === 1 ? Math.ceil(ticks / 2) : ticks)
+export function buildingTime(s: State, b: Building, building = 0) {
+  if (b.phase === 'arriving') return b.left + masonry(s, building)
+  return b.phase === 'building' ? masonry(s, b.left) : b.left
+}
+export function forging(s: State, forge: boolean, ticks: number) {
+  return forge && s.realm?.diet.seals[3] === 0 ? Math.ceil(ticks / 2) : ticks
+}
 export function crop(s: State, m: March) {
-  return m.harvest[seasonIndex(s, m) % 4]
+  const at = seasonIndex(s, m) % 4
+  return at === 3 && s.realm?.diet.seals[0] === 0 ? m.diet.winter : m.harvest[at]
 }
 export function harvest(s: State, m: March) {
   const count = crop(s, m)

@@ -142,11 +142,12 @@ impl Realm {
         game.raid = true;
         game.next_wave = 0;
         game.wave += 1;
+        let warning = WARNING + self.diet.advance_warning();
         self.attack = Some(Incursion {
             place,
             goal,
-            arrives: game.tick + WARNING,
-            until: game.tick + WARNING + 120 * HZ,
+            arrives: game.tick + warning,
+            until: game.tick + warning + 120 * HZ,
             attackers: vec![],
             plunder: 0,
             limit: PILLAGE,
@@ -175,6 +176,9 @@ impl Realm {
         if won {
             self.renown += 3;
             self.rescued += 1;
+            if let Some(c) = self.diet.ongoing(game.tick) {
+                c.defended = (c.defended + 1).min(2);
+            }
             if let Some(i) = a.place {
                 self.houses[PLACES[i].house].trust += 2;
                 self.visits[i].burnt = 0;
@@ -187,7 +191,7 @@ impl Realm {
                 "ready",
             );
         } else if let Some(i) = a.place {
-            self.visits[i].burnt = game.tick + 180 * HZ;
+            self.visits[i].burnt = game.tick + self.diet.recovery();
             self.record(
                 game,
                 format!(

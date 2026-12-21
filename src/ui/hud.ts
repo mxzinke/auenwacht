@@ -368,7 +368,13 @@ export class Hud {
       key =
         (a.panel || '') +
         (a.panel === 'goal'
-          ? a.leaf + a.family + (a.leaf === 'requests' ? a.state.realm?.wagons.map(w => w.quest.id).join('-') : '')
+          ? a.leaf +
+            a.family +
+            '/' +
+            a.proposal +
+            '/' +
+            a.petitionHouse +
+            (a.leaf === 'requests' ? a.state.realm?.wagons.map(w => w.quest.id).join('-') : '')
           : a.panel === 'place'
             ? a.placeIndex
             : '')

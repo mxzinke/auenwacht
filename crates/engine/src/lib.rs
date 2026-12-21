@@ -931,7 +931,8 @@ impl Game {
             for side in 0..if self.mode.two_towns() { 2 } else { 1 } {
                 let army = self.army(side).0;
                 let mut finished = vec![];
-                if let Some(task) = self.towns[side].tick(self.tick, army, &mut finished) {
+                let diet = self.realm.as_ref().map(|r| &r.diet);
+                if let Some(task) = self.towns[side].tick(self.tick, army, &mut finished, diet) {
                     let job = task.job;
                     self.muster_for(side, job, task.recipient);
                     self.note(side, format!("{} bereit.", job.order().name), "ready");

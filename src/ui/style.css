@@ -2914,3 +2914,19 @@ td .relic {
 .tuning label:has(input:disabled) {
   color: #aba28e;
 }
+/* A new report must leave the resume and follow controls operable. */
+#hud:is(.has-panel, .has-tool):has(#status:not(:empty)):not(:has(#shade.visible)) ~ #toast {
+  margin-top: 52px;
+}
+@media (min-width: 780px) {
+  #hud.march.has-panel:has(.p-goal, .p-place):not(:has(#shade.visible)) ~ #toast {
+    left: auto;
+    right: var(--right);
+    max-width: min(440px, calc(100vw - 530px));
+    width: max-content;
+    transform: translateY(5px);
+  }
+  #hud.march.has-panel:has(.p-goal, .p-place):not(:has(#shade.visible)) ~ #toast.visible {
+    transform: translateY(0);
+  }
+}

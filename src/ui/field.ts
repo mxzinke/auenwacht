@@ -1,4 +1,4 @@
-import { domains, explored, seats } from '../realm'
+import { domains, explored, seats, buildingTime, masonry } from '../realm'
 import type { App } from '../app'
 import type { Tool } from './settings'
 import {
@@ -382,15 +382,10 @@ export class Overlay {
       if (b) {
         if (!built(b)) {
           const seconds = time(
-            b.left +
-              (b.phase === 'arriving'
-                ? b.kind === 'castle'
-                  ? 250
-                  : a.catalog.plans.find(p => p.kind === b.kind)?.build || 0
-                : 0)
+            buildingTime(s, b, b.kind === 'castle' ? 250 : a.catalog.plans.find(p => p.kind === b.kind)?.build || 0)
           )
           this.label(b.at, seconds, '#ebc668', 2.4)
-        } else if (b.masons) this.label(b.at, 'Ausbau · ' + time(b.masons), '#e2cb8e', 6.9)
+        } else if (b.masons) this.label(b.at, 'Ausbau · ' + time(masonry(s, b.masons)), '#e2cb8e', 6.9)
         else if (b.disruption) this.label(b.at, 'Überfall · ' + time(b.disruption), '#ff8760', 3)
         else if (!b.travel) this.label(b.at, 'Kein Weg', '#ed8c69', 3)
       }
@@ -475,7 +470,8 @@ export class Overlay {
       }
       for (const wagon of s.realm.wagons) {
         if (wagon.quest.task === 'watch') continue
-        if (a.leaf === 'requests' && a.panel === 'goal') this.line([wagon.at, ...wagon.road], '#f4c769c4', 2, [5, 6])
+        if ((a.leaf === 'requests' || (a.leaf === 'seals' && wagon.quest.seal !== undefined)) && a.panel === 'goal')
+          this.line([wagon.at, ...wagon.road], '#f4c769c4', 2, [5, 6])
         if (near(wagon.at) && wagon.wait)
           this.label(
             wagon.at,

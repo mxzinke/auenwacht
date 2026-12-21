@@ -1075,7 +1075,9 @@ export class People {
     if (!h || w.quest.task === 'watch') return
     const next = w.road[0],
       moving = !w.wait && !!next
-    const target = moving ? between(w.at, next, clamp((0.115 * subtick) / Math.max(0.001, dist(w.at, next)))) : w.at
+    const target = moving
+      ? between(w.at, next, clamp((0.115 * (w.brisk ? 4 / 3 : 1) * subtick) / Math.max(0.001, dist(w.at, next))))
+      : w.at
     const angle = next ? Math.atan2(next[0] - w.at[0], next[1] - w.at[1]) : 0
     const pose = this.carriages.get(w.quest.id) ?? { at: target, yaw: angle, distance: 0 }
     const at = between(pose.at, target, dist(pose.at, target) > 2 ? 1 : 1 - Math.exp(-dt * 12))
@@ -1099,6 +1101,7 @@ export class People {
     h.cart.emit()
     const cargo = w.quest.task === 'beams' ? h.logs : w.quest.task === 'stone' ? h.rocks : h.sacks
     cargo.emit()
+    if (w.quest.seal !== undefined) h.canopy.emit()
     for (const i of [-1, 1]) h.rim.emit(0.482 * i, 0.325, 0, distance / 0.317)
     const stride = moving ? 1 : 0,
       phase = distance * 5.49,

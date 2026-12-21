@@ -27,7 +27,13 @@ fn go(g: &mut Game, to: [f32; 2]) {
     .unwrap()
 }
 fn deed(g: &mut Game, deed: Deed) {
-    g.command(0, Command::Deed { deed }).unwrap()
+    if let Err(e) = g.command(0, Command::Deed { deed }) {
+        panic!(
+            "{deed:?} at {}s · {e} · {:?}",
+            g.tick / HZ,
+            g.towns[0].stock
+        );
+    }
 }
 fn order(g: &mut Game, kind: Kind, at: [f32; 2]) {
     if let Err(e) = g.command(
@@ -533,4 +539,418 @@ fn an_unreadable_pilgrimage_does_not_replace_a_playable_chronicle() {
     assert!(Game::restore(&save.to_string()).is_err());
     save["realm"].as_object_mut().unwrap().remove("parish");
     assert_eq!(Game::restore(&save.to_string()).unwrap(), g);
+}
+
+/// Regenerate the two public, playable examples from ordinary orders. Keep
+/// their camera directed toward the player's estate, without a local file
+/// identity or any browser-dependent annotations.
+fn example(game: &Game, name: &str) {
+    let Some(directory) = std::env::var_os("AUENWACHT_STORIES") else {
+        return;
+    };
+    let folder = std::path::Path::new(&directory);
+    std::fs::create_dir_all(folder).unwrap();
+    let mut state = serde_json::to_value(game).unwrap();
+    state["view"] = serde_json::json!({"x":-6.0,"z":-3.8,"yaw":0.64,"tilt":0.57,"distance":32.0});
+    let raw = state.to_string();
+    assert_eq!(Game::restore(&raw).unwrap(), *game);
+    std::fs::write(folder.join(format!("{name}.auen")), raw).unwrap();
+}
+
+#[test]
+fn jutta_waits_for_the_load_before_sealing_the_letter() {
+    let mut g = village();
+    let seal = |option| Deed::Seal { house: 0, option };
+    let invalid = |g: &mut Game, d| {
+        let old = g.clone();
+        assert!(g.command(0, Command::Deed { deed: d }).is_err());
+        assert_eq!(*g, old);
+    };
+    invalid(&mut g, seal(0));
+    invalid(&mut g, Deed::Pledge { option: 0 });
+    deed(&mut g, Deed::Alliance { house: 0 });
+    invalid(&mut g, seal(1));
+    deed(&mut g, Deed::Claim { place: 0 });
+    invalid(&mut g, seal(0));
+    deed(&mut g, Deed::Accept { id: 1 });
+    g.step(45 * HZ);
+    assert_eq!(chart(&g).houses[0].missions, 1);
+    example(&g, "Die-letzte-Saat");
+    let mut other = g.clone();
+    for (state, k) in [(&mut g, 0), (&mut other, 1)] {
+        invalid(state, seal(2));
+        deed(state, seal(k));
+        let q = &chart(state).wagons[0].quest;
+        let id = q.id;
+        let refund = q.price.map(|n| n / 2);
+        let stock = state.towns[0].stock;
+        assert_eq!(q.seal, Some(k));
+        assert_eq!(chart(state).diet.seals[0], None);
+        invalid(state, seal(1 - k));
+        let mut recalled = Game::restore(&state.snapshot()).unwrap();
+        deed(&mut recalled, Deed::Recall { id });
+        for i in 0..stock.len() {
+            assert_eq!(recalled.towns[0].stock[i], stock[i] + refund[i]);
+        }
+        assert!(chart(&recalled).wagons.is_empty());
+        assert_eq!(chart(&recalled).diet.seals[0], None);
+        state.step(9 * HZ);
+        assert!(chart(state).wagons[0].left > 0);
+        let mut restored = Game::restore(&state.snapshot()).unwrap();
+        for t in [&mut *state, &mut restored] {
+            t.step(40 * HZ);
+            assert!(chart(t).wagons.is_empty());
+            assert_eq!(chart(t).diet.seals[0], Some(k));
+            invalid(t, seal(1 - k));
+            assert_eq!(Game::restore(&t.snapshot()).unwrap(), *t);
+        }
+        assert_eq!(*state, restored);
+    }
+    let mut harvests = vec![];
+    for game in [&mut g, &mut other] {
+        game.step(12 * 60 * HZ - game.tick);
+        let before = game.towns[0].produced[GRAIN];
+        for _ in 0..90 * HZ {
+            game.step(1);
+            if game.towns[0].produced[GRAIN] != before {
+                break;
+            }
+        }
+        harvests.push(game.towns[0].produced[GRAIN] - before);
+    }
+    assert_eq!(harvests, [3, 1]);
+}
+
+// A complete journey using the ordinary household, roads and markets. No
+// grants, clock jumps, revealed terrain or changes to the rules for this test.
+fn voyage(g: &mut Game, place: usize, at: [f32; 2]) {
+    go(g, at);
+    for _ in 0..360 {
+        g.step(HZ);
+        let unit = g.squads.iter().find(|u| u.id == 1).unwrap();
+        if unit.hp > 0
+            && (at[0] - unit.at[0]).hypot(at[1] - unit.at[1]) < 2.
+            && chart(g).visits[place].visited
+        {
+            return;
+        }
+    }
+    panic!(
+        "failed to reach {place} after {}s, at {:?}, {} hp, attack {:?}",
+        g.tick / HZ,
+        g.squads[0].at,
+        g.squads[0].hp,
+        chart(g).attack
+    );
+}
+
+fn protect(g: &mut Game, place: usize) {
+    for _ in 0..200 {
+        match g.command(
+            0,
+            Command::Deed {
+                deed: Deed::Claim { place },
+            },
+        ) {
+            Ok(()) => return,
+            Err(e) if e.contains("Räuber") => g.step(HZ),
+            Err(e) => panic!("claim {place}: {e}, {:?}", g.towns[0].stock),
+        }
+    }
+    panic!("a siege never ended at {place}");
+}
+fn join(g: &mut Game, house: usize, place: usize, at: [f32; 2]) {
+    voyage(g, place, at);
+    protect(g, place);
+    if chart(g).houses[house].trust < 2 {
+        deed(g, Deed::Reconcile { house });
+    }
+    deed(g, Deed::Alliance { house });
+}
+fn commission(g: &mut Game, house: usize, option: usize) {
+    // At every fork actually send the other cargo, too. Restore both roads
+    // from a file in transit, then continue the primary branch to the diet.
+    let mut alternative = g.clone();
+    dispatch(&mut alternative, house, 1 - option);
+    dispatch(g, house, option);
+    assert_ne!(
+        chart(g).diet.seals[house],
+        chart(&alternative).diet.seals[house]
+    );
+}
+fn dispatch(g: &mut Game, house: usize, option: usize) {
+    let before = chart(g).quests;
+    deed(g, Deed::Seal { house, option });
+    let start = chart(g).wagons.last().unwrap();
+    assert!(start.left > HZ * 10);
+    g.step(9 * HZ);
+    *g = Game::restore(&g.snapshot()).unwrap();
+    for _ in 0..360 {
+        g.step(HZ);
+        if chart(g).diet.seals[house] == Some(option) {
+            assert_eq!(chart(g).quests, before + 1);
+            return;
+        }
+    }
+    panic!("house {house} stalled: {:?}", chart(g).wagons);
+}
+fn five_seals() -> Game {
+    let mut g = village();
+    protect(&mut g, 0);
+    deed(&mut g, Deed::Accept { id: 1 });
+    deed(&mut g, Deed::Alliance { house: 0 });
+    order(&mut g, Kind::Stable, [-14., 0.]);
+    order(&mut g, Kind::House, [-16., 4.]);
+    g.step(45 * HZ);
+    commission(&mut g, 0, 0);
+    order(&mut g, Kind::Church, [-2., -16.]);
+    g.step(50 * HZ);
+    deed(&mut g, Deed::Raise { site: 0 });
+    join(&mut g, 1, 6, [-70., -51.2]);
+    assert!(chart(&g).visits[7].known);
+    voyage(&mut g, 7, [-97., -22.5]);
+    protect(&mut g, 7);
+    g.step(140 * HZ);
+    commission(&mut g, 1, 1);
+    join(&mut g, 2, 11, [-61., 72.8]);
+    assert!(chart(&g).visits[14].known);
+    deed(&mut g, Deed::Pilgrimage { place: 14 });
+    g.step(155 * HZ);
+    assert!(chart(&g).parish.badges[14] > 0);
+    for _ in 0..15 {
+        g.command(0, Command::Trade { deal: 3 }).unwrap();
+    }
+    commission(&mut g, 2, 1);
+    join(&mut g, 3, 16, [17., -84.2]);
+    voyage(&mut g, 17, [59., -73.2]);
+    protect(&mut g, 17);
+    commission(&mut g, 3, 0);
+    join(&mut g, 4, 21, [92., 25.8]);
+    voyage(&mut g, 23, [113., 81.8]);
+    protect(&mut g, 23);
+    commission(&mut g, 4, 0);
+    g
+}
+
+#[test]
+fn the_five_estates_convene_and_keep_their_word_in_a_second_year() {
+    let mut g = five_seals();
+    assert_eq!(
+        chart(&g).diet.seals,
+        [Some(0), Some(1), Some(1), Some(0), Some(0)]
+    );
+    let mut council = g.clone();
+    go(&mut council, [-6.0, -5.0]);
+    for job in [Job::Bow, Job::Spear] {
+        council.command(0, Command::Order { job }).unwrap();
+    }
+    council.step(120 * HZ);
+    assert!(!council.raid);
+    for _ in 0..3 {
+        if council.towns[0].castle == council.towns[0].max_hp() {
+            break;
+        }
+        council
+            .command(0, Command::Order { job: Job::Repair })
+            .unwrap();
+        council.step(9 * HZ);
+    }
+    assert_eq!(council.towns[0].castle, council.towns[0].max_hp());
+    example(&council, "Die-fuenf-Siegel");
+    let pledge = Deed::Pledge { option: 2 };
+    let now = g.tick;
+    deed(&mut g, pledge);
+    assert!(g.command(0, Command::Deed { deed: pledge }).is_err());
+    let due = chart(&g).diet.charge.as_ref().unwrap().until;
+    assert_eq!(due - now, 16 * 60 * HZ);
+    deed(&mut g, Deed::Found { option: 0 });
+    for place in [2, 14] {
+        if chart(&g).parish.badges[place] == g.tick / (16 * 60 * HZ) + 1 {
+            g.step(16 * 60 * HZ - g.tick % (16 * 60 * HZ));
+        }
+        deed(&mut g, Deed::Pilgrimage { place });
+        g = Game::restore(&g.snapshot()).unwrap();
+        g.step(165 * HZ);
+    }
+    assert!(chart(&g).diet.charge.as_ref().unwrap().done);
+    assert_eq!(chart(&g).diet.honours, [0, 0, 1, 0]);
+    g.step(due - g.tick);
+    assert!(chart(&g).diet.charge.is_none());
+    deed(&mut g, Deed::Pledge { option: 0 });
+    g.step(16 * 60 * HZ);
+    assert_eq!(chart(&g).diet.honours, [0, 0, 1, 0]);
+    deed(&mut g, Deed::Pledge { option: 1 });
+    assert_eq!(chart(&g).diet.rounds, 3);
+    assert!(g.winner.is_none());
+    assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
+}
+
+#[test]
+fn three_households_and_the_games_pay_once_per_term() {
+    let mut g = five_seals();
+    let mut tournament = g.clone();
+    deed(&mut g, Deed::Pledge { option: 0 });
+    // Asking for work keeps the previous offers, and the same petitioner
+    // can't be asked for a second favour while their load is in transit.
+    let old: Vec<_> = chart(&g).petitions.iter().map(|q| q.id).collect();
+    for id in old {
+        deed(&mut g, Deed::Decline { id });
+    }
+    for house in [0, 2, 3, 4, 1] {
+        deed(&mut g, Deed::Hear { house });
+        let id = chart(&g).serial;
+        deed(&mut g, Deed::Accept { id });
+        let before = g.clone();
+        assert!(
+            g.command(
+                0,
+                Command::Deed {
+                    deed: Deed::Hear { house }
+                }
+            )
+            .is_err()
+        );
+        assert_eq!(g, before);
+    }
+    assert_eq!(chart(&g).wagons.len(), 5);
+    let mut twin = Game::restore(&g.snapshot()).unwrap();
+    twin.step(250 * HZ);
+    g.step(250 * HZ);
+    assert_eq!(g, twin);
+    let c = chart(&g).diet.charge.as_ref().unwrap();
+    assert!(c.done, "{:?}", c);
+    assert_eq!(chart(&g).diet.honours, [1, 0, 0, 0]);
+    assert!(
+        g.command(
+            0,
+            Command::Deed {
+                deed: Deed::Pledge { option: 1 }
+            }
+        )
+        .is_err()
+    );
+
+    let g = &mut tournament;
+    deed(g, Deed::Pledge { option: 3 });
+    go(g, [-6., -5.]);
+    for _ in 0..2 {
+        g.command(0, Command::Order { job: Job::Bow }).unwrap();
+    }
+    g.step(40 * HZ);
+    deed(g, Deed::Tourney);
+    for _ in 0..3 {
+        deed(g, Deed::Charter { option: 0 });
+        g.step(240 * HZ);
+        assert_eq!(Game::restore(&g.snapshot()).unwrap(), *g);
+    }
+    assert_eq!(chart(g).diet.honours, [0, 0, 0, 1]);
+}
+
+#[test]
+fn a_forged_seal_cannot_crash_the_court_and_older_letters_still_open() {
+    let g = village();
+    let mut before: serde_json::Value = serde_json::from_str(&g.snapshot()).unwrap();
+    before["realm"].as_object_mut().unwrap().remove("diet");
+    assert_eq!(Game::restore(&before.to_string()).unwrap(), g);
+    for key in ["seals", "honours", "charge"] {
+        let mut v: serde_json::Value = serde_json::from_str(&g.snapshot()).unwrap();
+        v["realm"]["diet"][key] = match key {
+            "seals" => serde_json::json!([8, null, null, 1, null]),
+            "honours" => serde_json::json!([1, u32::MAX, 0, 0]),
+            _ => {
+                serde_json::json!({"kind":100,"until":3000,"houses":0,"defended":0,"holy":0,"alms":false,"judgments":0,"tourney":true,"done":false})
+            }
+        };
+        assert!(Game::restore(&v.to_string()).is_err());
+    }
+    let mut v: serde_json::Value = serde_json::from_str(&g.snapshot()).unwrap();
+    v["realm"]["petitions"][0]["seal"] = serde_json::json!(0);
+    assert!(Game::restore(&v.to_string()).is_err());
+    let mut moving = g.clone();
+    deed(&mut moving, Deed::Accept { id: 1 });
+    let mut v: serde_json::Value = serde_json::from_str(&moving.snapshot()).unwrap();
+    v["realm"]["wagons"][0]["quest"]["seal"] = serde_json::json!(usize::MAX);
+    assert!(Game::restore(&v.to_string()).is_err());
+    v["realm"]["wagons"][0]["quest"]["seal"] = serde_json::json!(1);
+    assert!(Game::restore(&v.to_string()).is_err());
+    v["realm"]["wagons"][0]["quest"]["place"] = serde_json::json!(usize::MAX);
+    assert!(Game::restore(&v.to_string()).is_err());
+}
+
+#[test]
+fn the_choices_change_actual_work_road_life_and_safety() {
+    // All ten legal trips have their own integration coverage above. For
+    // measurements, switch a single grant at a time in two otherwise identical
+    // towns. Stop just before a boundary to avoid measuring unrelated income.
+    let mut winter = found();
+    let mut relief = winter.clone();
+    winter.realm.as_mut().unwrap().diet.seals[0] = Some(0);
+    relief.realm.as_mut().unwrap().diet.seals[0] = Some(1);
+    for state in [&mut winter, &mut relief] {
+        while state.wave < 1 || state.raid {
+            state.step(1);
+        }
+    }
+    assert_eq!(chart(&winter).visits[0].burnt - winter.tick, 180 * HZ);
+    assert_eq!(chart(&relief).visits[0].burnt - relief.tick, 45 * HZ);
+
+    let mut base = village();
+    let mut riders = base.clone();
+    riders.realm.as_mut().unwrap().diet.seals[1] = Some(0);
+    let mut spare = base.clone();
+    spare.realm.as_mut().unwrap().diet.seals[1] = Some(1);
+    for state in [&mut riders, &mut spare] {
+        state.step(state.next_wave - state.tick);
+        deed(state, Deed::Accept { id: 1 });
+    }
+    let a = chart(&riders);
+    let b = chart(&spare);
+    assert_eq!(
+        a.attack.as_ref().unwrap().arrives - b.attack.as_ref().unwrap().arrives,
+        24 * HZ
+    );
+    let ratio = a.wagons[0].duration as f32 / b.wagons[0].duration as f32;
+    assert!((1.28..1.37).contains(&ratio));
+
+    deed(&mut base, Deed::Alliance { house: 0 });
+    let mut doctor = base.clone();
+    let mut scout = base.clone();
+    for (state, k) in [(&mut doctor, 0), (&mut scout, 1)] {
+        state.realm.as_mut().unwrap().diet.seals[2] = Some(k);
+        state.squads[0].hp = 50;
+        state.step(2 * HZ);
+    }
+    assert_eq!(doctor.squads[0].hp, 55);
+    assert_eq!(scout.squads[0].hp, 50);
+    let count = |g: &Game| chart(g).tracks.iter().map(|n| n.count_ones()).sum::<u32>();
+    assert!(count(&scout) > count(&doctor));
+
+    let mut forge = base.clone();
+    let mut masons = base.clone();
+    for (state, k) in [(&mut forge, 0), (&mut masons, 1)] {
+        state.realm.as_mut().unwrap().diet.seals[3] = Some(k);
+        state.command(0, Command::Order { job: Job::Mail }).unwrap();
+        deed(state, Deed::Raise { site: 0 });
+        state.step(7 * HZ);
+    }
+    assert!(forge.squads[0].mail);
+    assert!(!masons.squads[0].mail);
+    assert_eq!(
+        masons.towns[0].buildings[0].as_ref().unwrap().masons,
+        21 * HZ
+    );
+    assert_eq!(
+        forge.towns[0].buildings[0].as_ref().unwrap().masons,
+        28 * HZ
+    );
+
+    let mut guild = base.clone();
+    let mut toll = base;
+    for (state, k) in [(&mut guild, 0), (&mut toll, 1)] {
+        let realm = state.realm.as_mut().unwrap();
+        realm.diet.seals[4] = Some(k);
+        realm.visits[23].claimed = true;
+        state.step(240 * HZ - state.tick);
+    }
+    assert_eq!(toll.towns[0].stock[COINS] - guild.towns[0].stock[COINS], 3);
 }

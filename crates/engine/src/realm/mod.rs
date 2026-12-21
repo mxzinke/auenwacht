@@ -1,6 +1,7 @@
 //! The solo march is persistent. No local setback or completed chapter
 //! terminates a game. Only the player's escorts and holdings reveal the map.
 mod court;
+mod diet;
 mod errands;
 mod parish;
 mod raids;
@@ -15,6 +16,7 @@ use crate::{
     town::{self, SiteState, Town},
 };
 pub use court::{Festival, Gift, House};
+pub use diet::Diet;
 pub use errands::{Errand, Petition, Wagon};
 pub use parish::Parish;
 pub use raids::Incursion;
@@ -104,7 +106,7 @@ pub(crate) fn catalog() -> serde_json::Value {
         })
         .collect();
     json!({"places":places,"crofts":crate::march::CROFTS,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
-        "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"parish":parish::catalog()})
+        "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"diet":diet::catalog(),"parish":parish::catalog()})
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -117,6 +119,7 @@ pub enum Deed {
     Recall { id: u32 },
     Decline { id: u32 },
     Reconcile { house: usize },
+    Hear { house: usize },
     Alliance { house: usize },
     Marry { house: usize, gift: Gift },
     Tourney,
@@ -124,6 +127,8 @@ pub enum Deed {
     Pilgrimage { place: usize },
     Return,
     Found { option: usize },
+    Seal { house: usize, option: usize },
+    Pledge { option: usize },
 }
 
 #[derive(Default, Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -144,6 +149,8 @@ pub struct Entry {
 pub struct Realm {
     #[serde(default)]
     pub parish: Parish,
+    #[serde(default)]
+    pub diet: Diet,
     pub renown: u32,
     pub chapter: usize,
     pub quests: u32,
@@ -184,6 +191,7 @@ impl Game {
         self.next_wave = 55 * HZ;
         let mut realm = Realm {
             parish: Parish::default(),
+            diet: Diet::default(),
             renown: 0,
             chapter: 0,
             quests: 0,
@@ -216,14 +224,20 @@ impl Game {
             Deed::Claim { place } => r.claim(self, place),
             Deed::Raise { site } => r.raise(self, site).map(|_| false),
             Deed::Escort { id, squad } => r.escort(self, id, squad).map(|_| false),
+            Deed::Hear { house } => r.hear(self, house).map(|_| false),
             Deed::Accept { id } => r.accept(self, id).map(|_| false),
             Deed::Recall { id } => r.recall(self, id).map(|_| false),
             Deed::Decline { id } => r.decline(self, id).map(|_| false),
+            Deed::Seal { house, option } => r.propose(self, house, option).map(|_| false),
+            Deed::Pledge { option } => r.pledge(self, option).map(|_| false),
             Deed::Found { option } => r.fund(self, option).map(|_| false),
             Deed::Pilgrimage { place } => r.pilgrim(self, place).map(|_| false),
             Deed::Return => r.call_back(self).map(|_| false),
             _ => r.court(self, deed).map(|_| false),
         };
+        if result.is_ok() {
+            r.check_pledge(self);
+        }
         self.realm = Some(r);
         result
     }
@@ -259,6 +273,8 @@ impl Game {
         r.raid_step(self);
         r.parish_step(self);
         r.petition_step(self);
+        r.healers(self);
+        r.check_pledge(self);
         self.realm = Some(r);
     }
 }
@@ -287,6 +303,7 @@ impl Realm {
                 .as_ref()
                 .is_none_or(|w| self.visits[w.place].known)
             && self.valid_missions(g)
+            && self.valid_diet(state)
             && self.valid_court()
             && self.valid_raid(state)
             && state.towns[1].buildings.is_empty()
@@ -381,7 +398,7 @@ impl Realm {
     fn explore(&mut self, game: &mut Game) {
         let g = ground(game.land);
         for u in game.squads.iter().filter(|u| u.side == 0 && u.hp > 0) {
-            self.reveal(u.at, 18., g);
+            self.reveal(u.at, self.diet.sight(), g);
         }
         for b in game.towns[0]
             .buildings
@@ -396,7 +413,7 @@ impl Realm {
                 && game
                     .squads
                     .iter()
-                    .any(|u| u.side == 0 && u.hp > 0 && distance(u.at, p.at) <= 18.)
+                    .any(|u| u.side == 0 && u.hp > 0 && distance(u.at, p.at) <= self.diet.sight())
             {
                 self.know(game, i);
             }
@@ -501,7 +518,9 @@ impl Realm {
         let t = &mut game.towns[0];
         let mut works = vec![];
         for b in t.buildings.iter_mut().flatten().filter(|b| b.masons > 0) {
-            b.masons -= 1;
+            b.masons = b
+                .masons
+                .saturating_sub(if self.diet.masons() { 2 } else { 1 });
             if b.masons == 0 && b.rank < 2 {
                 b.rank += 1;
                 works.push((b.at, b.rank, b.name.clone()));

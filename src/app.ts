@@ -84,6 +84,8 @@ export class App {
   nameSite = 0
   placeIndex = 0
   family = 0
+  proposal: number | null = null
+  petitionHouse: number | null = null
   leaf: Leaf = 'guide'
   party: number[] = []
   gift: Gift = 'fields'
@@ -680,6 +682,7 @@ export class App {
     }
   }
   clear() {
+    this.proposal = this.petitionHouse = null
     this.following = undefined
     this.extend = false
     this.gather = undefined
@@ -990,10 +993,20 @@ export class App {
         this.leaf = v as Leaf
         this.panel = 'goal'
         break
+      case 'propose':
+        if (this.leaf === 'seals' && (n === 0 || n === 1)) this.proposal = n
+        break
+      case 'appeal':
+        this.clear()
+        this.petitionHouse = n
+        this.leaf = 'requests'
+        this.panel = 'goal'
+        break
+      case 'seal':
       case 'family':
         this.clear()
         this.family = n
-        this.leaf = 'houses'
+        this.leaf = key === 'seal' ? 'seals' : 'houses'
         this.panel = 'goal'
         break
       case 'gift':
@@ -1051,8 +1064,15 @@ export class App {
       }
       case 'serve': {
         const i = Number(id.split(':')[2]),
-          deed = law(v, i, this.gift)
+          deed = law(v, i, this.gift, Number(id.split(':')[3]))
         if (!deed || !(await this.command({ type: 'deed', deed }))) break
+        if (v === 'hear') {
+          this.clear()
+          this.leaf = 'requests'
+          this.panel = 'goal'
+          this.petitionHouse = i
+        }
+        if (v === 'seal') this.proposal = null
         if (v === 'tourney' || v === 'marry') {
           this.clear()
           this.world.toFeast(this.state)

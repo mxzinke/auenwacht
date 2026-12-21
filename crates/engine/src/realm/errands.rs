@@ -28,6 +28,8 @@ pub struct Petition {
     pub price: Goods,
     pub reward: Goods,
     pub fame: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seal: Option<usize>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Wagon {
@@ -40,6 +42,8 @@ pub struct Wagon {
     pub wait: Option<Delay>,
     pub redraw: bool,
     pub ambush: bool,
+    #[serde(default)]
+    pub brisk: bool,
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -80,6 +84,7 @@ impl Errand {
             price,
             reward,
             fame,
+            seal: None,
         }
     }
 }
@@ -90,22 +95,40 @@ impl Petition {
             && self.fame <= 8
     }
 }
-fn duration(path: &[Point]) -> u32 {
-    (path.windows(2).map(|e| distance(e[0], e[1])).sum::<f32>() / 0.115)
-        .ceil()
-        .max(1.) as u32
+fn pace(brisk: bool) -> f32 {
+    if brisk { 0.115 * (4. / 3.) } else { 0.115 }
+}
+fn duration(path: &[Point], brisk: bool) -> u32 {
+    path.windows(2)
+        .map(|e| (distance(e[0], e[1]) / pace(brisk)).ceil() as u32)
+        .sum::<u32>()
+        .max(1)
 }
 impl Realm {
     pub(super) fn valid_missions(&self, g: &Ground) -> bool {
-        self.petitions.len() <= 5
-            && self.wagons.len() <= 3
-            && self.petitions.iter().all(Petition::valid)
+        let mut ids = Vec::new();
+        self.petitions.len() <= 5 + self.houses.len()
+            && self.wagons.len() <= self.diet.capacity()
+            && self
+                .petitions
+                .iter()
+                .chain(self.wagons.iter().map(|w| &w.quest))
+                .all(|q| {
+                    if q.id == 0 || q.id > self.serial || ids.contains(&q.id) {
+                        return false;
+                    }
+                    ids.push(q.id);
+                    true
+                })
+            && self.petitions.iter().all(|q| q.seal.is_none() && q.valid())
             && self.wagons.iter().all(|w| {
                 w.quest.valid()
                     && g.index(w.at).is_some()
                     && w.road.len() <= g.cm.len()
                     && w.road.iter().all(|p| g.index(*p).is_some())
+                    && w.duration > 0
                     && w.left <= w.duration
+                    && (!w.brisk || self.diet.fresh_horses())
                     && w.guard.is_none_or(|id| id < 1_000_000_000)
             })
     }
@@ -173,34 +196,76 @@ impl Realm {
         }
         self.offers_after = game.tick + 10 * HZ;
     }
-    pub(super) fn accept(&mut self, game: &mut Game, id: u32) -> Result<(), String> {
-        if self.wagons.len() >= 3 {
-            return Err("Erfüllt zuerst eine der drei laufenden Bitten.".into());
+    /// There is always a way to ask a particular house for work, even if
+    /// the five public requests happen to belong to other families.
+    pub(super) fn hear(&mut self, game: &mut Game, house: usize) -> Result<(), String> {
+        let &i = court::HEARTH
+            .get(house)
+            .ok_or("Dieses Haus ist unbekannt.")?;
+        if !self.visits[i].visited {
+            return Err("Besucht das Dorf dieses Hauses, ehe Ihr den Boten ruft.".into());
         }
+        if self.petitions.len() >= 5 + self.houses.len()
+            || self
+                .petitions
+                .iter()
+                .chain(self.wagons.iter().map(|w| &w.quest))
+                .any(|q| PLACES[q.place].house == house && q.seal.is_none())
+        {
+            return Err("Eine Bitte dieses Hauses liegt Euch bereits vor.".into());
+        }
+        let task =
+            [Beams, Watch, Bread, Stone, Wool][(self.houses[house].missions as usize + house) % 5];
+        self.serial += 1;
+        self.petitions
+            .push(task.issue(self.serial, i, self.quests / 8));
+        game.note(
+            0,
+            format!("Der Bote aus {} trägt seine Bitte vor.", PLACES[i].name),
+            "ready",
+        );
+        Ok(())
+    }
+    pub(super) fn accept(&mut self, game: &mut Game, id: u32) -> Result<(), String> {
         let k = self
             .petitions
             .iter()
             .position(|q| q.id == id)
             .ok_or("Dieses Gesuch wurde schon verlesen.")?;
-        let q = &self.petitions[k];
-        let place = PLACES[q.place];
-        let (at, mut road, ticks) = if q.task == Watch {
+        self.send(game, self.petitions[k].clone())?;
+        self.petitions.remove(k);
+        Ok(())
+    }
+    pub(super) fn send(&mut self, game: &mut Game, quest: Petition) -> Result<(), String> {
+        if self.wagons.len() >= self.diet.capacity() {
+            return Err("Vollendet zuerst eine der laufenden Fahrten oder Wachen.".into());
+        }
+        let brisk = self.diet.fresh_horses();
+        let place = PLACES[quest.place];
+        let (at, mut road, ticks) = if quest.task == Watch {
             (place.door(), vec![], 25 * HZ)
         } else {
             let g = ground(game.land);
             let grid = Grid::new(g, &game.towns, 0, Travel::Supply);
-            let road = town::from_depot(&grid, &game.towns[0], 0, g, place.door())
-                .ok_or("Der Weg ist versperrt. Öffnet eine Zufahrt.")?;
-            (road[0], road.clone(), duration(&road))
+            let road = if quest.seal.is_some() {
+                grid.route(gate(0), place.door())
+            } else {
+                town::from_depot(&grid, &game.towns[0], 0, g, place.door())
+            }
+            .ok_or("Der Weg ist versperrt. Öffnet eine Zufahrt.")?;
+            let ticks = duration(&road, brisk);
+            (road[0], road, ticks)
         };
         if !road.is_empty() {
             road.remove(0);
         }
-        game.towns[0].pay(q.price)?;
-        let quest = self.petitions.remove(k);
+        game.towns[0].pay(quest.price)?;
         let waits = matches!(quest.task, Watch | Escort);
         let name = place_name(&game.towns[0], quest.place);
         let message = match quest.task {
+            _ if quest.seal.is_some() => {
+                format!("Euer Brief reist nach {name}. Bei der Ankunft wird Eure Wahl besiegelt.")
+            }
             Watch => format!("{name} · Haltet 25 Sekunden Wache."),
             Escort => format!("{name} · Bestimmt einen Trupp als Geleit."),
             _ => format!("Der Wagen nach {name} fährt ab."),
@@ -215,6 +280,7 @@ impl Realm {
             wait: waits.then_some(Delay::Guard),
             redraw: false,
             ambush: false,
+            brisk,
         });
         self.offers_after = game.tick + 8 * HZ;
         game.note(0, message, "trade");
@@ -283,6 +349,13 @@ impl Realm {
         let h = &mut self.houses[place.house];
         h.trust += if q.task == Escort { 2 } else { 1 };
         h.missions += 1;
+        if let Some(c) = self.diet.ongoing(game.tick) {
+            c.houses |= 1 << place.house;
+        }
+        if let Some(choice) = q.seal {
+            self.seal(game, place.house, choice);
+            return;
+        }
         credit(&mut game.towns[0].stock, q.reward);
         if self.parish.working(2, game) {
             credit(&mut game.towns[0].stock, [0, 0, 0, 0, 0, 0, 2]);
@@ -312,7 +385,7 @@ impl Realm {
                 if let Some(mut new) = Grid::new(g, &game.towns, 0, Travel::Supply)
                     .route(w.at, PLACES[w.quest.place].door())
                 {
-                    w.left = duration(&new);
+                    w.left = duration(&new, w.brisk);
                     w.duration = w.duration.max(w.left);
                     new.remove(0);
                     w.road = new;
@@ -364,11 +437,12 @@ impl Realm {
                 w.left = w.left.saturating_sub(1);
                 if let Some(&next) = w.road.first() {
                     let d = distance(w.at, next);
-                    if d <= 0.115 {
+                    let speed = pace(w.brisk);
+                    if d <= speed {
                         w.at = next;
                         w.road.remove(0);
                     } else {
-                        w.at = lerp(w.at, next, 0.115 / d);
+                        w.at = lerp(w.at, next, speed / d);
                     }
                 }
                 if !w.ambush && w.quest.task == Escort && w.left <= w.duration / 2 {

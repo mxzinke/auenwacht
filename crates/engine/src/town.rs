@@ -535,7 +535,13 @@ impl Town {
         Ok(())
     }
 
-    pub fn tick(&mut self, tick: u32, army: usize, finished: &mut Vec<Kind>) -> Option<Task> {
+    pub fn tick(
+        &mut self,
+        tick: u32,
+        army: usize,
+        finished: &mut Vec<Kind>,
+        diet: Option<&crate::realm::Diet>,
+    ) -> Option<Task> {
         self.under_fire = self.under_fire.saturating_sub(1);
         if tick.is_multiple_of(45 * HZ) {
             let eaten = ((self.residents + army as u32).div_ceil(9)).min(self.stock[BREAD]);
@@ -557,15 +563,20 @@ impl Town {
             if b.phase == Phase::Working && (!b.on || hungry && tick.is_multiple_of(3)) {
                 continue;
             }
-            if b.left > 1 {
-                self.buildings[i].as_mut().unwrap().left -= 1;
+            let pace = if b.phase == Phase::Building && diet.is_some_and(|d| d.masons()) {
+                2
+            } else {
+                1
+            };
+            if b.left > pace {
+                self.buildings[i].as_mut().unwrap().left = b.left - pace;
                 continue;
             }
             let travel = b.travel;
             let b = self.buildings[i].as_mut().unwrap();
             let plan = b.kind.plan();
-            let batch = if self.march && b.kind == Kind::Farm {
-                crate::realm::HARVEST[(tick / (crate::realm::YEAR / 4) % 4) as usize]
+            let batch = if b.kind == Kind::Farm {
+                diet.map_or(plan.batch, |d| d.harvest(tick))
             } else {
                 plan.batch
             };
@@ -625,7 +636,12 @@ impl Town {
         if order.job == Job::Repair && self.under_fire > 0 {
             return None;
         }
-        order.left = order.left.saturating_sub(1);
+        let pace = if diet.is_some_and(|d| d.hammers()) && order.job.order().forge {
+            2
+        } else {
+            1
+        };
+        order.left = order.left.saturating_sub(pace);
         if order.left == 0 {
             Some(self.queue.remove(0))
         } else {

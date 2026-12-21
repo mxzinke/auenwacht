@@ -1,4 +1,4 @@
-import { crop, harvest } from '../realm'
+import { crop, harvest, forging, buildingTime } from '../realm'
 import { stronghold } from './names'
 import type { App } from '../app'
 import {
@@ -298,7 +298,7 @@ function site(a: App) {
   html += tip(descriptions[k])
   if (k === 'farm' && a.state.realm) html += tip(harvest(a.state, a.catalog.march!))
   if (!plan) return html + button('panel:' + (k === 'castle' ? 'castle' : 'trade'), 'Öffnen', true)
-  html += `<div class="spread"><b>${workState(b, a)}</b><span>${b.disruption ? time(b.disruption) : b.left > 1 ? time(b.left) : ''}</span></div>`
+  html += `<div class="spread"><b>${workState(b, a)}</b><span>${b.disruption ? time(b.disruption) : b.left > 1 ? time(buildingTime(a.state, b)) : ''}</span></div>`
   if (b.disruption) html += meter(1 - b.disruption / 450)
   else if (b.phase !== 'ready') html += meter(b.phase === 'waiting' ? 0 : 1 - b.left / b.duration)
   if (plan.output !== null) {
@@ -346,7 +346,7 @@ function site(a: App) {
 function queue(a: App) {
   const q = a.town.queue
   if (!q.length) return ''
-  return `<div class="queue"><div class="spread"><b>In Arbeit · ${jobName(a, q[0].job)}</b><span>${time(q[0].left)}</span></div>
+  return `<div class="queue"><div class="spread"><b>In Arbeit · ${jobName(a, q[0].job)}</b><span>${time(forging(a.state, a.catalog.orders.find(o => o.job === q[0].job)!.forge, q[0].left))}</span></div>
     ${meter(1 - q[0].left / q[0].duration)}
     <div class="row">${q.map((v, i) => action('cancel:' + i, 'Widerrufen · ' + short[v.job], short[v.job] + (v.recipient ? ' · ' + v.recipient : '') + svg('close'), 'chip')).join('')}</div>
   </div>`
@@ -390,7 +390,7 @@ function recruit(a: App, job: Job) {
   return action(
     'job:' + job,
     o.name,
-    `${img}<span><b>${o.name}</b><small>${reason || time(o.duration) + (troop ? ' · 3 Bewohner' : '')}</small>${cost(o.price, t.stock)}</span>`,
+    `${img}<span><b>${o.name}</b><small>${reason || time(forging(a.state, o.forge, o.duration)) + (troop ? ' · 3 Bewohner' : '')}</small>${cost(o.price, t.stock)}</span>`,
     'item order',
     !!reason,
     roleText[job] + ' · ' + describe(o.price)
@@ -487,7 +487,11 @@ function armour(a: App, u: Squad) {
         const ready = q.some(q => q.recipient === null)
         const o = a.catalog.orders.find(o => o.job === job)!
         const label = job === 'shield' ? 'Schild' : 'Kettenhemd'
-        const note = reserved ? time(reserved.left) : ready ? 'Zuteilen' : cost(o.price, a.town.stock)
+        const note = reserved
+          ? time(forging(a.state, o.forge, reserved.left))
+          : ready
+            ? 'Zuteilen'
+            : cost(o.price, a.town.stock)
         return action(
           'equip:' + u.id + ':' + job,
           label + ' für Trupp ' + u.id,

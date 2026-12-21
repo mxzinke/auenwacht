@@ -40,7 +40,7 @@ const COURTS: [(&str, &str, &str, &str); 5] = [
     ),
 ];
 // The village at which a house receives the player's emissaries.
-const HEARTH: [usize; 5] = [0, 6, 11, 16, 21];
+pub(super) const HEARTH: [usize; 5] = [0, 6, 11, 16, 21];
 const DOWRY: [Goods; 3] = [
     [0, 0, 3, 0, 3, 0, 0],
     [0, 2, 0, 0, 0, 2, 0],
@@ -276,6 +276,9 @@ impl Realm {
             t.pay(c.price)?;
             self.decree = Some(option);
             self.chartered += 1;
+            if let Some(c) = self.diet.ongoing(game.tick) {
+                c.judgments = (c.judgments + 1).min(3);
+            }
             self.renown += c.glory;
             self.record(game, format!("{} · {}", case.title, c.name), None, "trade");
             return Ok(());
@@ -304,6 +307,9 @@ impl Realm {
                 return Err("Versammelt zwei kampfbereite Trupps an der Stammburg.".into());
             }
             t.pay(TOURNAMENT)?;
+            if let Some(c) = self.diet.ongoing(game.tick) {
+                c.tourney = true;
+            }
             let prize = [0, 0, 0, 0, 0, 1, 5 + fighters.min(5) as u32];
             self.feast = Some(Festival {
                 house: None,
@@ -363,6 +369,7 @@ impl Realm {
                 }
                 t.pay(OATH)?;
                 h.ally = true;
+                self.invitation(game, i);
                 self.renown += 4;
                 self.record(
                     game,
@@ -438,7 +445,9 @@ impl Realm {
                 if v.burnt <= game.tick {
                     let mut due = yield_of(i);
                     if PLACES[i].kind == Hamlet {
-                        due[GRAIN] = HARVEST[((game.tick - 1) / SEASON) as usize % 4];
+                        due[GRAIN] = self.diet.harvest(game.tick - 1);
+                    } else if PLACES[i].kind == Port {
+                        due[COINS] += self.diet.toll();
                     }
                     credit(&mut total, due);
                 }

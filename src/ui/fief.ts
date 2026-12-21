@@ -6,6 +6,8 @@ import {
   crop,
   plants,
   harvest,
+  buildingTime,
+  masonry,
   domains,
   rankName,
   seats,
@@ -17,10 +19,13 @@ import {
   type Deed,
   type Gift,
 } from '../realm'
-import { action, art, can, cost, describe, escape, iconBtn, svg, symbol } from './icons'
+import { action, art, can, cost, escape, iconBtn, svg, symbol } from './icons'
+import { btn, row, note, band, meter, card, paid } from './folio'
+import { seals, estate, strip, capacity, sealCount, errandLink } from './diet'
 
-export type Leaf = 'guide' | 'requests' | 'houses' | 'court' | 'parish' | 'annals'
-const pages: Record<Leaf, string> = {
+type Page = 'guide' | 'requests' | 'houses' | 'court' | 'parish' | 'annals'
+export type Leaf = Page | 'seals' | 'estate'
+const pages: Record<Page, string> = {
   guide: 'Aufbau',
   requests: 'Bitten',
   houses: 'Häuser',
@@ -111,11 +116,6 @@ const deeds = {
   ruin: 'Burg gründen',
   port: 'Kai ausbauen',
 }
-const btn = (id: string, label: string, primary = false, disabled = false, tip = '') =>
-  action(id, label, label, 'choice' + (primary ? ' primary' : ''), disabled, tip)
-const row = (...items: string[]) => '<div class="row">' + items.join('') + '</div>'
-const note = (s: string) => '<p class="hint">' + s + '</p>'
-const band = (a: string, b: string) => '<div class="spread"><b>' + a + '</b><span>' + b + '</span></div>'
 const title = (t: string, icon = 13) =>
   '<header class="panel-top">' +
   symbol(icon) +
@@ -124,19 +124,6 @@ const title = (t: string, icon = 13) =>
   '</h2>' +
   iconBtn('close', 'Schließen', 'close', 'tiny') +
   '</header>'
-const meter = (progress: number) =>
-  '<span class="meter"><i style="width:' + Math.min(100, Math.max(0, progress * 100)) + '%"></i></span>'
-function card(head: string, body: string, cls = '') {
-  return '<section class="edict ' + cls + '"><h3>' + head + '</h3>' + body + '</section>'
-}
-function paid(a: App, id: string, label: string, price: number[], enabled = true) {
-  return (
-    '<div class="payment">' +
-    cost(price, a.town.stock) +
-    btn(id, label, true, !enabled || !can(price, a.town.stock), label + ' · ' + describe(price)) +
-    '</div>'
-  )
-}
 export function readyCompany(a: App, at: Point): Squad | undefined {
   const rank = (u: Squad) =>
     dist(u.at, at) +
@@ -202,14 +189,30 @@ function assignment(a: App): [string, string, string] {
     const { plan, index, step, reason } = item
     if (index !== -1) {
       const b = a.town.buildings[index]!
-      return [step[0], plan.name + ' · ' + time(b.left + (b.phase === 'arriving' ? plan.build : 0)), 'site:' + index]
+      return [step[0], plan.name + ' · ' + time(buildingTime(a.state, b, plan.build)), 'site:' + index]
     }
     return [step[0], plan.name + (reason ? ' vorbereiten' : ' planen'), reason ? 'book:guide' : 'suggest']
   }
   if (!r.visits[1].visited) return ['Eine zweite Burg', 'Die Ruine suchen', 'visit:1']
   if (!r.visits[1].claimed) return ['Eine zweite Burg', 'Hohenrain aufbauen', 'visit:1']
   if (!r.houses.some(h => h.ally)) return ['Ein neuer Bund', 'Nachbarn kennenlernen', 'book:houses']
+  const seals = sealCount(r)
+  if (seals >= 3 && !r.diet.charge) return ['Der Landtag ruft', 'Ein Amt übernehmen', 'book:estate']
+  if (r.diet.charge && !r.diet.charge.done)
+    return [
+      m.diet.duties[r.diet.charge.kind].name,
+      'Zum Landtag · ' + time(r.diet.charge.until - a.state.tick),
+      'book:estate',
+    ]
   if (!r.houses.some(h => h.gift)) return ['Ein Fest für die Mark', 'Die Häuser verbinden', 'book:houses']
+  if (seals < 5) {
+    const next = r.houses.findIndex((h, i) => h.ally && r.diet.seals[i] === null)
+    return [
+      'Die fünf Siegel · ' + seals + '/5',
+      next < 0 ? 'Einen Bund schließen' : 'Brief aus ' + m.nobles.houses[next].name,
+      next < 0 ? 'book:houses' : 'seal:' + next,
+    ]
+  }
   return [season(a.state, m), r.petitions.length + ' Bitten an den Hof', 'book:requests']
 }
 export function fiefQuest(a: App) {
@@ -324,8 +327,8 @@ function request(a: App, q: Petition) {
   const reward = band('Lohn', cost(q.reward))
   const price =
     q.task === 'watch'
-      ? row(btn('serve:accept:' + q.id, 'Wache zusagen', true, r.wagons.length >= 3))
-      : paid(a, 'serve:accept:' + q.id, 'Fuhre senden', q.price, r.wagons.length < 3)
+      ? row(btn('serve:accept:' + q.id, 'Wache zusagen', true, r.wagons.length >= capacity(r)))
+      : paid(a, 'serve:accept:' + q.id, 'Fuhre senden', q.price, r.wagons.length < capacity(r))
   return card(
     name + ' · ' + escape(landName(a.town, p)),
     note(tale) +
@@ -349,7 +352,11 @@ function journey(a: App, w: Wagon) {
       ? 'Auf Wache'
       : 'Unterwegs'
   return card(
-    errands[w.quest.task][0] + ' · ' + escape(landName(a.town, p)),
+    (w.quest.seal === undefined
+      ? errands[w.quest.task][0]
+      : a.catalog.march!.diet.tales[p.house].choices[w.quest.seal].name) +
+      ' · ' +
+      escape(landName(a.town, p)),
     band(wait, time(w.left)) +
       meter(1 - w.left / w.duration) +
       (w.guard
@@ -373,16 +380,32 @@ function journey(a: App, w: Wagon) {
   )
 }
 function requests(a: App) {
-  const r = a.state.realm!
+  const r = a.state.realm!,
+    m = a.catalog.march!,
+    i = a.petitionHouse
+  const keep = (q: Petition) => i === null || m.places[q.place].house === i
+  const offer = r.petitions.filter(keep),
+    active = r.wagons.filter(w => keep(w.quest))
+  const filter =
+    i === null
+      ? ''
+      : band('Haus ' + m.nobles.houses[i].name, btn('book:requests', 'Alle Bitten')) +
+        (!offer.length && !active.some(w => w.quest.seal === undefined)
+          ? row(btn('serve:hear:' + i, 'Boten rufen', true))
+          : '') +
+        row(btn('family:' + i, 'Zum Haus'), btn('seal:' + i, 'Zum Siegel'))
   return (
-    r.wagons.map(w => journey(a, w)).join('') +
-    (!r.petitions.length
+    filter +
+    active.map(w => journey(a, w)).join('') +
+    (i === null && !r.petitions.length
       ? note(
           'Im Augenblick liegen keine weiteren Bitten vor. Entdeckt ein Dorf, eine Abtei oder einen Hafen. Der Schreiber trägt neue Gesuche nach.'
         ) + row(btn('dialog:map', 'Zur Landkarte', true))
       : '') +
-    (r.wagons.length >= 3 ? note('Drei Bitten sind zugesagt. Vollendet erst eine davon.') : '') +
-    r.petitions.map(q => request(a, q)).join('')
+    (r.wagons.length >= capacity(r)
+      ? note('Alle Fuhrleute und Wachen sind beschäftigt. Vollendet erst eine Bitte.')
+      : '') +
+    offer.map(q => request(a, q)).join('')
   )
 }
 function houses(a: App) {
@@ -422,7 +445,7 @@ function houses(a: App) {
     band('Vertrauen ' + h.trust + ' · ' + h.missions + ' Bitten', h.ally ? 'Verbündet' : 'Nachbarn') +
     meter(h.trust / 5) +
     note('Eine Lieferung an einen Ort dieses Hauses oder die Rettung seiner Höfe stärkt den Bund.') +
-    row(btn('visit:' + p.home, 'Zum Dorf'), btn('book:requests', 'Bitten')) +
+    row(btn('visit:' + p.home, 'Zum Dorf'), btn(...errandLink(a, i))) +
     (h.trust < 5 || home.burnt > a.state.tick
       ? paid(
           a,
@@ -440,7 +463,9 @@ function houses(a: App) {
         : 'Zweimal Vertrauen genügt für einen Bund. Die Schützen des Hauses helfen bei Überfällen.'
     ) +
       band('Alle zwei Minuten', cost(p.tribute)) +
-      (h.ally ? '' : paid(a, 'serve:alliance:' + i, 'Bund schließen', n.oath, h.trust >= 2))
+      (h.ally
+        ? row(btn('seal:' + i, r.diet.seals[i] === null ? 'Brief lesen' : 'Siegel ansehen', true))
+        : paid(a, 'serve:alliance:' + i, 'Bund schließen', n.oath, h.trust >= 2))
   )
   const gate = a.town.buildings[0]!
   const reason = !h.ally
@@ -718,7 +743,7 @@ function annals(a: App) {
 export function book(a: App) {
   const r = a.state.realm!
   const page = a.leaf
-  const tabs = (Object.keys(pages) as Leaf[])
+  const tabs = (Object.keys(pages) as Page[])
     .map(k =>
       action(
         'book:' + k,
@@ -732,11 +757,10 @@ export function book(a: App) {
     .join('')
   return (
     title('Hofbuch · ' + r.renown + ' Ansehen') +
-    '<div class="row tabs">' +
-    tabs +
-    '</div>' +
+    (page === 'seals' || page === 'estate' ? '' : '<div class="row tabs">' + tabs + '</div>') +
     alert(a) +
-    { guide, requests, houses, court, parish, annals }[page](a)
+    strip(a) +
+    (page === 'seals' ? seals(a, journey) : { guide, requests, houses, court, parish, annals, estate }[page](a))
   )
 }
 
@@ -782,6 +806,7 @@ export function placePage(a: App) {
   const due = p.yield.slice()
   const fields = p.kind === 'hamlet' ? m.crofts.filter(f => f.place === i) : []
   if (fields.length) due[2] = crop(a.state, m)
+  if (p.kind === 'port' && r.diet.seals[4] === 1) due[6] += 3
   const reward =
     note(effects[p.kind]) +
     (fields.length ? band('Auf der Flur', [...new Set(fields.map(f => plants[f.crop]))].join(' · ')) : '') +
@@ -849,7 +874,7 @@ export function castlePage(a: App) {
       card(
         heading,
         note('Die Baumeister sind unterwegs. Danach richten sie den Wohnturm auf.') +
-          band('Noch', time(b.left + (b.phase === 'arriving' ? 250 : 0))) +
+          band('Noch', time(buildingTime(a.state, b, 250))) +
           meter(1 - b.left / b.duration) +
           change
       )
@@ -864,7 +889,7 @@ export function castlePage(a: App) {
         ? 'Schließt zuerst ein Bündnis.'
         : ''
   const raise = b.masons
-    ? band('Ausbau zur ' + rankName[j + 1], time(b.masons)) + meter(1 - b.masons / m.work)
+    ? band('Ausbau zur ' + rankName[j + 1], time(masonry(a.state, b.masons))) + meter(1 - b.masons / m.work)
     : note(
         'Nächste Stufe · ' +
           m.reach[j + 1] +
@@ -937,8 +962,11 @@ export function lookupCompany(a: App, at: Point) {
   }
   return picked
 }
-export function law(act: string, n: number, gift: Gift): Deed | undefined {
+export function law(act: string, n: number, gift: Gift, option: number): Deed | undefined {
   switch (act) {
+    case 'seal':
+      return { act, house: n, option }
+    case 'hear':
     case 'alliance':
     case 'reconcile':
       return { act, house: n }
@@ -949,6 +977,7 @@ export function law(act: string, n: number, gift: Gift): Deed | undefined {
       return { act, site: n }
     case 'marry':
       return { act, house: n, gift }
+    case 'pledge':
     case 'found':
     case 'charter':
       return { act, option: n }
