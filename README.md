@@ -1,16 +1,22 @@
-# Auenwacht · Im Zeichen des Hirsches
+# Auenwacht
 
-**[Ins Tal ziehen](https://mxzinke.github.io/auenwacht/)** · [Für daheim auf Mac und Linux](https://github.com/mxzinke/auenwacht/releases/latest) · [Das Buch des Burgvogts](docs/BUCH.md)
+**Ein mittelalterliches Aufbauspiel für einen oder zwei Spieler.** Baut eine Siedlung, bringt Korn vom Feld bis in die Backstube und führt Eure Wache selbst in die Schlacht.
 
-Der Vogt von Rotenfels fordert Zoll. In vier Minuten schickt er seine Speere über den Fluss. Noch liegen zweiundzwanzig Stämme im Speicher. Was lasst Ihr zuerst bauen, die Schmiede oder die Palisade?
+**[Jetzt spielen](https://mxzinke.github.io/auenwacht/)** · [Für Mac oder Linux herunterladen](https://github.com/mxzinke/auenwacht/releases/latest) · [Spielanleitung öffnen](docs/BUCH.md)
 
-[![Der Blick auf Auenwacht mit Burghof, Kornfeld, Markt und Brücke](docs/auenwacht.png)](https://mxzinke.github.io/auenwacht/)
+## Neu im Tal?
 
-## Euer erster Tag
+Mit **Jetzt spielen** landet Ihr direkt in Auenwacht. Ihr braucht kein Konto. Für eine erste Runde müsst Ihr nichts herunterladen.
 
-Öffnet die [Flussaue](https://mxzinke.github.io/auenwacht/) und wählt links oben **Schmiede errichten**. Auf der Wiese zwischen Burg und Fluss ist Platz. Mit **R** dreht Ihr den Plan. Gebt den Bau frei, wählt einen Speertrupp vor der Brücke und bestellt ihm einen Schild. Schon während der Schmied arbeitet, könnt Ihr unter **Burg** die ersten Pfosten setzen.
+* **In Ruhe bauen.** Öffnet oben rechts die Krone. Wählt **Neue Partie → Freies Spiel**. Solange Ihr das Horn nicht blasen lasst, gibt es keinen Angriff.
+* **Eine Burg verteidigen.** In der **Grenzwacht** bleiben Euch vier Minuten, bis der erste Gegner ausrückt. Wählt oben links **Schmiede errichten** und setzt sie auf die Wiese zwischen Burg und Fluss.
+* **Zu zweit spielen.** [So ladet Ihr einen Gast ein.](#zwei-burgen-zwei-spieler)
 
-Wer lieber in Frieden baut, findet unter der **Krone** oben rechts den **Hofrat**. Dort führen **Neue Partie** und **Freies Spiel** in ein Tal mit vollen Speichern. Unter **Lauf der Sonne** erlebt Ihr den Abend am Markt. Der **Spielmann** begleitet Euch auf Wunsch.
+Zieht mit der linken Maustaste über das Land, dreht das Rad für einen näheren Blick und drückt die Leertaste für eine Pause. Auf einer Tafel führt Ihr den Blick mit einem Finger und nähert Euch mit zweien. Das Fragezeichen unten links öffnet die Spielhilfe. Die Krone führt Euch zurück zum Hofrat.
+
+[![So sieht die Grenzwacht aus. Die Burg bewacht den Marktplatz und die Brücke.](docs/auenwacht.png)](https://mxzinke.github.io/auenwacht/)
+
+## Was kann ich im Tal tun?
 
 | Euer Weg | Worum es geht |
 | --- | --- |
