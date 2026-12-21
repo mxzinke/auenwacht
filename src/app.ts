@@ -1,9 +1,12 @@
 import { Soundscape } from './audio'
-import { LocalGame, LanGame, inRoom, estimate, type Estimate, type Frame } from './engine'
+import { LocalGame, LanGame, inRoom, estimate, type Estimate, type Frame, type Match } from './engine'
+import { DirectGame, Letter } from './letters'
+import { Edition } from './edition'
 import { Input } from './input'
 import { World, type Hit, type Quality } from './world/world'
 import {
   built,
+  companies,
   clamp,
   dist,
   homes,
@@ -48,13 +51,17 @@ export class App {
   catalog!: Catalog
   world!: World
   private local!: LocalGame
-  net?: LanGame
+  net?: Match
+  letter?: Letter
+  writing = false
+  private draft = 0
   claimIn: number | null = null
   status: Frame['status'] | 'disconnected' = 'waiting'
   side = 0
   room = false
   busy = true
   settings = preferences()
+  readonly edition = new Edition()
   paused = false
   speed = 1
   hidden = false
@@ -62,6 +69,9 @@ export class App {
   panel: Panel | null = null
   modal: Dialog | null = null
   selected: Selection | null = null
+  gather?: number[]
+  groups: number[][] = [[], [], []]
+  extend = false
   tool: Tool | null = null
   facing?: number
   pointer: Point | null = null
@@ -149,9 +159,18 @@ export class App {
     const s = await game.frame()
     const c = await game.catalog(s.land)
     this.replace(game, c, s, 0)
+    if (save) {
+      // Control groups belong to the local player. The simulation neither
+      // needs nor publishes them to the opposing side in a duel.
+      const saved = JSON.parse(save).groups
+      if (Array.isArray(saved))
+        this.groups = companies.map((_, i) =>
+          this.units.filter(u => Array.isArray(saved[i]) && saved[i].includes(u.id)).map(u => u.id)
+        )
+    }
     if (s.winner !== null) this.modal = 'finish'
   }
-  private async connect(net: LanGame) {
+  private async connect(net: Match) {
     const frame = await net.poll()
     const s = frame.state
     const game = await LocalGame.create('duel', s.land)
@@ -162,8 +181,9 @@ export class App {
     if (s.winner !== null) this.modal = 'finish'
     else if (this.status === 'waiting') this.modal = 'match'
   }
-  private replace(local: LocalGame, c: Catalog, s: State, side: number, net?: LanGame) {
+  private replace(local: LocalGame, c: Catalog, s: State, side: number, net?: Match) {
     this.generation++
+    this.groups = companies.map(() => [])
     this.clear()
     this.modal = null
     this.input.clear()
@@ -212,6 +232,70 @@ export class App {
       }
     })
   }
+  private foldLetters() {
+    this.draft++
+    this.letter?.close()
+    this.letter = undefined
+    this.writing = false
+  }
+  async exchange(text?: string) {
+    if (this.busy || this.writing || this.net || this.room) return
+    const draft = ++this.draft
+    this.writing = true
+    this.hud.draw()
+    try {
+      const existing = this.letter
+      if (existing && text !== undefined) await existing.receive(text)
+      const { startLand: land, truce, banners } = this.settings
+      const letter = existing ?? (await Letter.prepare({ land, truce, banners }, text))
+      if (draft !== this.draft) {
+        if (!existing) letter.close()
+        return
+      }
+      this.letter = letter
+      this.show('exchange')
+      letter.watch(
+        () => void this.playDirect(letter),
+        () => this.hud.draw()
+      )
+    } catch (e) {
+      if (draft === this.draft) this.fail(e)
+    } finally {
+      if (draft === this.draft) {
+        this.writing = false
+        this.hud.draw()
+      }
+    }
+  }
+  private async playDirect(letter: Letter) {
+    if (this.letter !== letter || this.net) return
+    this.draft++
+    this.letter = undefined
+    this.writing = false
+    this.autosave()
+    await this.transition(async () => {
+      let game: DirectGame | undefined
+      try {
+        game = await DirectGame.create(letter)
+        await this.connect(game)
+      } catch {
+        if (game) await game.close()
+        else letter.close()
+        this.modal = 'lan'
+        throw Error('Der Briefwechsel ist abgerissen. Ruft zum Zweikampf aufs Neue.')
+      }
+    })
+  }
+  async openPaper(file: File) {
+    const draft = this.draft
+    try {
+      if (file.size > 16384) throw Error()
+      const paper = await file.text()
+      if (this.draft === draft && paper.trim()) return this.exchange(paper)
+    } catch {
+      this.fail('Der Bote vermag diesen Brief nicht zu lesen.')
+    }
+  }
   private async host() {
     this.autosave()
     await this.transition(async () => {
@@ -231,9 +315,12 @@ export class App {
       if (!this.modal) this.modal = 'menu'
     })
   }
+  private pack() {
+    return JSON.stringify({ ...this.state, groups: this.groups })
+  }
   private autosave() {
     if (!this.net && !this.room && !this.busy && this.state && this.state.winner === null) {
-      write(AUTO, JSON.stringify(this.state))
+      write(AUTO, this.pack())
     }
   }
   private fail(e: unknown) {
@@ -283,6 +370,7 @@ export class App {
       sel.ids = sel.ids.filter(id => s.squads.some(u => u.id === id && u.hp))
       if (!sel.ids.length) this.clear()
     }
+    if (this.gather) this.gather = this.gather.filter(id => this.units.some(u => u.id === id && u.hp))
     this.world.refresh(s)
     const now = performance.now()
     if (now - this.lastUi >= 170 || s.tick === old.tick || this.paused || s.winner !== null || s.raid !== old.raid) {
@@ -311,6 +399,7 @@ export class App {
         const changed = this.status !== f.status
         if (changed && f.status === 'playing' && this.modal === 'match') this.modal = null
         if (changed && f.status === 'playing') this.hud.notify('Beide Banner wehen. Der Zweikampf beginnt.')
+        if (changed && f.status === 'closed' && f.state.winner === null) this.modal = 'match'
         const claimChanged = this.claimIn !== f.claim_in
         this.claimIn = f.claim_in
         this.status = f.status
@@ -401,6 +490,8 @@ export class App {
     }
   }
   clear() {
+    this.extend = false
+    this.gather = undefined
     this.facing = undefined
     this.tool = this.selected = this.panel = this.from = this.box = this.ping = null
     this.pointer = this.mark = null
@@ -408,7 +499,8 @@ export class App {
     this.forecastKey = this.planIssue = ''
   }
   dismiss() {
-    if (this.modal === 'finish') return
+    if (this.modal === 'finish' || this.busy || this.edition.applying) return
+    this.foldLetters()
     this.modal = this.state.winner !== null ? 'finish' : null
     this.hud.draw()
   }
@@ -422,6 +514,7 @@ export class App {
     this.hud.draw()
   }
   private show(m: Dialog) {
+    if (m !== 'exchange') this.foldLetters()
     this.input.clear()
     this.modal = m
     this.hud.draw()
@@ -469,9 +562,40 @@ export class App {
       this.world.goal.tilt = Math.max(0.68, this.world.goal.tilt)
     }
   }
-  async march(at: Point, target?: Target) {
+  private group(slot: number, assign: boolean) {
+    const saved = this.groups[slot]
+    if (!saved) return
+    if (assign) {
+      if (!this.ids.length) {
+        this.hud.notify('Wählt zuerst einen oder mehrere Trupps.', true)
+        return
+      }
+      const disband = saved.length === this.ids.length && saved.every(id => this.ids.includes(id))
+      this.groups[slot] = disband ? [] : [...this.ids]
+      this.hud.notify(
+        disband
+          ? 'Die Schar der ' + companies[slot] + ' ist aufgelöst.'
+          : 'Die ' + companies[slot] + ' folgen Eurem Ruf mit der ' + (slot + 7) + '.'
+      )
+      return
+    }
+    const first = this.units.find(u => u.hp && saved.includes(u.id))
+    if (!first) {
+      this.hud.notify(
+        saved.length
+          ? 'Diese Schar liegt im Lazarett.'
+          : 'Teilt erst Trupps mit Umschalt und ' + (slot + 7) + ' ein.',
+        true
+      )
+      return
+    }
+    const focus = this.panel === 'army' || (this.ids.length > 0 && this.ids.every(id => saved.includes(id)))
+    this.selectUnits(saved)
+    if (focus) this.world.lookAt(first.at)
+  }
+  async march(at: Point, target?: Target, extend = this.extend) {
     if (!this.ids.length) return
-    if (await this.command({ type: 'march', ids: this.ids, at, target })) {
+    if (await this.command({ type: extend ? 'waypoint' : 'march', ids: this.ids, at, target })) {
       this.ping = { at, ts: performance.now() }
       this.sound.cue('click')
     }
@@ -595,7 +719,7 @@ export class App {
     this.hud.draw()
   }
   async act(id: string) {
-    if (this.busy) return
+    if (this.busy || this.edition.applying) return
     const [key, v] = id.split(':'),
       n = Number(v)
     this.sound.cue('click')
@@ -657,7 +781,22 @@ export class App {
       case 'reset':
         this.world.reset()
         break
+      case 'assign':
+      case 'recall':
+        this.group(n, key === 'assign')
+        break
+      case 'gather':
+        if (v === 'ready') this.selectUnits(this.gather ?? [])
+        else this.gather = this.gather ? undefined : []
+        break
+      case 'extend':
+        this.extend = !this.extend
+        break
       case 'unit': {
+        if (this.gather) {
+          this.gather = this.gather.includes(n) ? this.gather.filter(id => id !== n) : [...this.gather, n]
+          break
+        }
         const u = this.units.find(u => u.id === n)
         if (u) {
           this.selectUnits([n])
@@ -678,6 +817,7 @@ export class App {
         await this.march(homes[1 - this.side], { kind: 'castle' })
         break
       case 'retreat':
+        this.extend = false
         await this.march(mirror([-5, -4.25], this.side))
         break
       case 'form':
@@ -685,6 +825,7 @@ export class App {
         break
       case 'hold':
       case 'guard':
+        this.extend = false
         await this.command({ type: key, ids: this.ids })
         break
       case 'toggle':
@@ -751,7 +892,7 @@ export class App {
         }
         break
       case 'save': {
-        const ok = write(SAVE, JSON.stringify(this.state))
+        const ok = write(SAVE, this.pack())
         this.hud.notify(
           ok ? 'Der Schreiber hat Eure Chronik versiegelt.' : 'Der Schreiber findet keinen Platz in der Chronik.',
           !ok
@@ -768,6 +909,48 @@ export class App {
         if (raw) await this.transition(() => this.solo('campaign', raw))
         break
       }
+      case 'edition':
+        if (v === 'later') this.edition.hide()
+        if (v === 'check') await this.edition.check()
+        if (v === 'install') await this.edition.install()
+        if (v === 'adopt' && this.modal === 'herald' && !this.net && !this.letter) {
+          if (!write(AUTO, this.pack())) {
+            this.fail('Der Schreiber kann Eure Chronik nicht sichern. Die alte Ausgabe bleibt offen.')
+            break
+          }
+          try {
+            await this.edition.adopt()
+          } catch (e) {
+            const message = error(e)
+            this.fail(
+              /^(Der |Die |Schließt |Beendet )/.test(message)
+                ? message
+                : 'Der Herold konnte die Ausgabe nicht übernehmen.'
+            )
+          }
+        }
+        break
+      case 'brief':
+        if (v === 'write') await this.exchange()
+        if (v === 'open') document.getElementById('letter-file')?.click()
+        if (v === 'save') this.letter?.save()
+        if (v === 'copy' && this.letter) {
+          try {
+            await navigator.clipboard.writeText(this.letter.paper)
+            this.hud.notify('Die Abschrift ist bereit. Fügt sie in Euren Botenbrief ein.')
+          } catch {
+            this.hud.notify('Die Abschrift misslang. Wählt „Brief mitnehmen“.', true)
+          }
+        }
+        if (v === 'share' && this.letter) {
+          try {
+            await navigator.share({ text: this.letter.paper })
+          } catch (e) {
+            if (!(e instanceof DOMException && e.name === 'AbortError'))
+              this.hud.notify('Wählt „Brief mitnehmen“ und reicht den Brief selbst weiter.', true)
+          }
+        }
+        break
       case 'host':
         await this.host()
         break

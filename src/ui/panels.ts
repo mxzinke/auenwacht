@@ -4,6 +4,7 @@ import {
   time,
   length,
   bannerNames,
+  companies,
   houses,
   type Kind,
   type Building,
@@ -341,12 +342,53 @@ function recruit(a: App, job: Job) {
     roleText[job] + ' · ' + describe(o.price)
   )
 }
+function groups(a: App, assign: boolean) {
+  if (!assign && !a.groups.some(g => g.length)) return ''
+  return (
+    sub(assign ? 'Unter einem Wappen sammeln' : 'Schar rufen') +
+    '<div class="row">' +
+    companies
+      .map((name, i) => {
+        const group = a.groups[i],
+          same = assign && group.length === a.ids.length && group.every(id => a.ids.includes(id))
+        const label = 7 + i + ' · ' + name
+        return action(
+          (assign ? 'assign:' : 'recall:') + i,
+          label,
+          label,
+          'choice' + (same ? ' lit' : ''),
+          !assign && !group.length,
+          (assign ? (same ? 'Schar auflösen' : 'Auswahl einteilen') : 'Schar rufen') +
+            ' · ' +
+            (assign ? 'Umschalt und ' : '') +
+            (7 + i)
+        )
+      })
+      .join('') +
+    '</div>'
+  )
+}
+
 function army(a: App) {
   return (
     title('Garnison', symbol(7)) +
     `<div class="spread"><b>${a.units.length} / ${a.catalog.maxArmy} Trupps</b><span>${a.town.homes - a.town.residents} Wohnplätze frei</span></div>` +
     `<div class="army-list">${a.units.map(u => unitButton(a, u)).join('')}</div>` +
-    `<div class="row">${button('troops', 'Alle wählen', true)}${button('go:home', 'Burgtor')}${a.state.mode === 'free' || a.state.mode === 'campaign' ? button('horn', 'Horn blasen', false, a.state.raid || a.town.envoy > 0) : ''}</div>` +
+    (a.gather
+      ? '<div class="row">' +
+        button('gather', 'Abbrechen') +
+        button('gather:ready', 'Schar führen · ' + a.gather.length, true, !a.gather.length) +
+        '</div>' +
+        tip('Wählt Eure Trupps oben einzeln aus.')
+      : '<div class="row">' +
+        button('troops', 'Alle wählen', true) +
+        button('gather', 'Schar bilden') +
+        button('go:home', 'Burgtor') +
+        '</div>' +
+        groups(a, false) +
+        (a.state.mode === 'free' || a.state.mode === 'campaign'
+          ? '<div class="row">' + button('horn', 'Horn blasen', false, a.state.raid || a.town.envoy > 0) + '</div>'
+          : '')) +
     sub('Rekruten und Rüstzeug') +
     `<div class="build-grid">${(['spear', 'bow', 'ram', 'shield', 'mail'] as Job[]).map(j => recruit(a, j)).join('')}` +
     (!has(a.town, 'smithy')
@@ -367,7 +409,7 @@ function unitButton(a: App, u: Squad) {
     'unit:' + u.id,
     'Trupp ' + u.id + ' · ' + text,
     `<b>${text}</b><small>${u.wounded ? 'Verwundet · ' + time(u.wounded) : u.entrance ? 'Auf den Zinnen' : u.station !== null ? 'Zur Treppe' : '№ ' + u.id + (u.shield ? ' · Schild' : '') + (u.mail ? ' · Kette' : '')}</small>${meter(u.hp / (u.kind === 'ram' ? 150 : 120), 'life')}`,
-    'army-entry',
+    'army-entry' + (a.gather?.includes(u.id) ? ' lit' : ''),
     !u.hp
   )
 }
@@ -419,7 +461,21 @@ function commands(a: App) {
     `<div class="row">${spears.length ? action('guard', 'Auf Wache', 'Auf Wache', 'choice ' + (spears.every(u => !u.holding && !u.target && (!u.path.length || u.post)) ? 'lit' : ''), false, 'Speerträger fangen Gegner im Umkreis von 6½ Schritt ab und kehren zurück.') : ''}${action('hold', 'Halten', 'Halten', 'choice ' + (selected.every(u => u.holding) ? 'lit' : ''), false, 'Trupps bleiben stehen und greifen in Reichweite an.')}${button('retreat', 'Rückzug')}</div>` +
     (single ? armour(a, main) : '') +
     (single && main.kind === 'bow' ? watchOrders(a, main) : '') +
-    tip('Rechte Taste oder Fingertipp zum Marsch. Wählt Feinde, Mauern oder Werkstätten als Ziel.') +
+    '<div class="row">' +
+    action(
+      'extend',
+      'Marschweg verlängern',
+      a.extend ? 'Weg abschließen' : 'Marschweg verlängern',
+      'choice' + (a.extend ? ' lit' : ''),
+      false,
+      'Umschalt und rechte Taste für ein weiteres Ziel'
+    ) +
+    '</div>' +
+    tip(
+      a.extend
+        ? 'Jede Weisung fügt ein Ziel hinzu. Ein Angriff beendet den Weg.'
+        : 'Rechte Taste oder Fingertipp zum Marsch. Wählt Feinde, Mauern oder Werkstätten als Ziel.'
+    ) +
     (a.state.banners
       ? sub('Zum Banner ziehen') +
         '<div class="row">' +
@@ -429,7 +485,8 @@ function commands(a: App) {
         '</div>'
       : '') +
     `<div class="row">${button('attack', 'Gegenburg angreifen', true)}</div>` +
-    `<div class="row">${button('troops', 'Alle wählen')}${button('go:enemy', 'Gegner zeigen')}${button('panel:army', 'Garnison')}</div>`
+    `<div class="row">${button('troops', 'Alle wählen')}${button('go:enemy', 'Gegner zeigen')}${button('panel:army', 'Garnison')}</div>` +
+    groups(a, true)
   )
 }
 function fortifications(a: App) {

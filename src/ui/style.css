@@ -2568,3 +2568,117 @@ td .relic {
 .p-wall .row:empty {
   display: none;
 }
+.paper-slot {
+  position: relative;
+  display: block;
+  margin: 12px 0;
+}
+.paper-slot input {
+  width: 100%;
+  border-radius: 5px;
+  padding: 11px;
+  border: 1px solid #916d3c;
+  background: #0e1b21;
+  font: 500 17px/1.3 var(--serif);
+  text-align: center;
+  color: transparent;
+  caret-color: var(--gold);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.paper-slot input::placeholder {
+  color: #dec8a6;
+  opacity: 1;
+}
+.paper-slot span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: var(--gold);
+}
+.paper-slot input:placeholder-shown + span {
+  display: none;
+}
+#herald {
+  position: absolute;
+  right: var(--right);
+  top: calc(var(--top) + 86px);
+}
+.herald,
+.news {
+  display: flex;
+  align-items: center;
+}
+.herald {
+  gap: 4px;
+  padding: 6px;
+}
+.news {
+  gap: 8px;
+  padding: 0 3px;
+  text-align: left;
+}
+.news .relic {
+  width: 40px;
+  height: 40px;
+}
+.news b {
+  display: block;
+  font: 700 18px/1.1 var(--serif);
+  color: var(--gold);
+}
+.news small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--cream);
+  font-size: 14px;
+}
+.news small svg {
+  color: var(--gold);
+  width: 15px;
+  height: 15px;
+}
+.news:hover b {
+  color: #fff1b6;
+}
+.share-mark {
+  white-space: nowrap;
+}
+.share-mark svg {
+  width: 19px;
+  height: 19px;
+  vertical-align: -3px;
+}
+@media (max-width: 1350px) {
+  #herald {
+    top: calc(var(--top) + 77px);
+  }
+}
+@media (max-width: 1140px), (max-height: 700px) {
+  #herald {
+    top: calc(var(--top) + 65px);
+  }
+}
+@media (max-width: 890px), (max-height: 545px) {
+  #herald {
+    top: calc(var(--top) + 59px);
+  }
+}
+@media (max-width: 789px) {
+  #herald {
+    top: calc(var(--top) + 50px);
+  }
+}
+@media (max-width: 710px) {
+  #herald {
+    top: calc(var(--top) + 98px);
+  }
+}
+@media (max-width: 540px), (max-height: 470px) {
+  #herald {
+    display: none;
+  }
+}

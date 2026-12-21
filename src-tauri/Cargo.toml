@@ -15,3 +15,5 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 auenwacht-engine = { path = "../crates/engine" }
 auenwacht-lan = { path = "../crates/lan" }
+tauri-plugin-updater = "2.14.1"
+serde_json = "1"

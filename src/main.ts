@@ -1,15 +1,16 @@
 import { App } from './app'
-import { desktop } from './engine'
 import './ui/style.css'
 
 async function start() {
   const game = new App()
   await game.boot()
-  if (import.meta.env.PROD && !game.room && !desktop && window.isSecureContext && 'serviceWorker' in navigator) {
-    navigator.serviceWorker
-      .register('./sw.js', { scope: './' })
-      .catch(error => console.warn('Offline-Speicher nicht verfügbar', error))
-  }
+  if (!game.room)
+    game.edition.watch(
+      () => {
+        if (!game.busy) game.hud.draw()
+      },
+      () => !game.net && !game.letter && !game.writing && !game.busy
+    )
 }
 
 start().catch(e => {

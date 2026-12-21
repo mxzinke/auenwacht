@@ -27,6 +27,20 @@ const entry=new URL('index.html',base).href;
 self.addEventListener('install',e=>e.waitUntil(
   caches.open(key).then(c=>c.addAll(files.map(f=>new Request(f,{cache:'reload'}))))
 ));
+// The player may opt into an earlier handover from a saved solo game.
+// Never evict the cache under another open match on the same origin.
+self.addEventListener('message',e=>{
+  if(e.data!=='auenwacht:adopt'||!e.source?.id)return;
+  e.waitUntil((async()=>{
+    const pages=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const here=pages.filter(c=>c.url.startsWith(base));
+    if(here.length!==1||here[0].id!==e.source.id){
+      e.ports[0]?.postMessage('others');
+      return;
+    }
+    await self.skipWaiting();
+  })());
+});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
   for(const name of await caches.keys())if(name.startsWith(prefix)&&name!==key)await caches.delete(name);
   await self.clients.claim();

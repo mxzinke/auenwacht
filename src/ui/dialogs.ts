@@ -1,6 +1,7 @@
 import qr from 'qrcode-generator'
 import type { App } from '../app'
 import { desktop } from '../engine'
+import { canExchange } from '../letters'
 import { time, type State, type Land } from '../state'
 import { action, escape, iconBtn, rule, svg, symbol, type Sign } from './icons'
 import { AUTO, read, SAVE } from './settings'
@@ -58,6 +59,133 @@ function saved(key: string) {
     return ''
   }
 }
+const offers = {
+  mac: ['Für Euren Mac', 'Ausgabe für daheim laden'],
+  linux: ['Für daheim', 'Ausgabe für Linux laden'],
+  computer: ['Für daheim', 'Auf Mac und Linux spielen'],
+  ipad: ['Auf dem iPad behalten', 'Zum Home-Bildschirm'],
+  tablet: ['Auenwacht behalten', 'Zum Startbildschirm'],
+}
+
+export function heraldBanner(a: App) {
+  const e = a.edition
+  if (a.net || a.room || a.panel || a.tool || a.modal || a.state.raid) return ''
+  const note = e.ready
+    ? !e.later && ['Neue Ausgabe', 'Botschaft des Herolds']
+    : !e.hidden && e.suggest && offers[e.suggest]
+  if (!note) return ''
+  const [name, text] = note
+  return (
+    '<div class="plate herald">' +
+    action(
+      e.ready ? 'dialog:herald' : 'dialog:install',
+      name + ' · ' + text,
+      symbol(e.ready ? 13 : 12) + '<span><b>' + name + '</b><small>' + text + ' ' + svg('right') + '</small></span>',
+      'news',
+      false,
+      ''
+    ) +
+    iconBtn('edition:later', 'Hinweis schließen', 'close', 'tiny') +
+    '</div>'
+  )
+}
+
+function installation(a: App) {
+  const e = a.edition
+  let body: string
+  if (e.installed) body = writ('Die Burg ist bezogen', '<p>Das Wappen ist bereits an Eurem Hof zu finden.</p>')
+  else if (e.place === 'ipad') {
+    body =
+      writ(
+        'Auenwacht auf dem iPad',
+        '<p>Legt das Wappen zu Euren anderen Schätzen. Fortan genügt eine Berührung, um ins Tal zurückzukehren.</p>'
+      ) +
+      '<ol><li>Öffnet Auenwacht in <b>Safari</b>. Tippt auf <b class="share-mark">' +
+      svg('share') +
+      ' Teilen</b>.</li>' +
+      '<li>Wählt nötigenfalls <b>Mehr anzeigen</b>, dann <b>Zum Home-Bildschirm</b>.</li>' +
+      '<li>Lasst <b>Als Web-App öffnen</b> eingeschaltet, sofern Ihr die Wahl habt, und tippt auf <b>Hinzufügen</b>.</li></ol>' +
+      '<p class="hint">Öffnet das Wappen einmal mit Zugang zum Netz. Beginnt dort Euren Feldzug, denn jede Ausgabe führt ihre eigene Chronik.</p>'
+  } else if (e.place === 'tablet') {
+    body =
+      writ(
+        'Auenwacht für unterwegs',
+        '<p>Holt das Wappen auf Eure Tafel. Dann könnt Ihr das Tal mit einer Berührung betreten.</p>'
+      ) +
+      (e.installRequest
+        ? '<div class="row">' + button('edition:install', 'Wappen hinzufügen', true, 'home') + '</div>'
+        : '<p>Öffnet die Auswahl neben der Anschrift und wählt <b>Zum Startbildschirm hinzufügen</b> oder <b>Installieren</b>.</p>') +
+      '<p class="hint">Öffnet das Wappen einmal mit Zugang zum Netz. Danach könnt Ihr auch ohne Verbindung allein spielen.</p>'
+  } else {
+    const link = (asset: string, text: string, preferred: boolean) =>
+      '<a class="choice' +
+      (preferred ? ' primary' : '') +
+      '" href="' +
+      releases +
+      '/download/' +
+      asset +
+      '" target="_blank" rel="noopener noreferrer">' +
+      svg('download') +
+      text +
+      '</a>'
+    const mac = link('Auenwacht-Mac.zip', 'Für Mac laden', e.place !== 'linux')
+    const linux = link('Auenwacht-Linux-amd64.deb', 'Für Linux laden', e.place === 'linux')
+    body =
+      writ(
+        'Die Ausgabe für daheim',
+        '<p>Der Burgvogt empfiehlt Euch die eigene Ausgabe. Spielt auch ohne Weg nach draußen und ladet mit einer kurzen Losung einen Gast zum Zweikampf ein.</p>'
+      ) +
+      '<div class="row">' +
+      (e.place === 'linux' ? linux + mac : mac + linux) +
+      '</div>' +
+      '<p class="hint"><b>Mac ab macOS 13</b> · Für Intel und Apple Silicon. Die Ausgabe trägt kein Siegel von Apple. Euer Mac kann ihr deshalb den Zutritt verwehren.</p>' +
+      '<p class="hint"><b>Linux</b> · Für Debian und verwandte Ausgaben auf Rechnern von Intel und AMD.</p>' +
+      '<p>Jede Ausgabe führt ihre eigene Chronik. Der Herold holt spätere Ausgaben selbst und wartet vor dem Einzug auf Euer Wort.</p>'
+  }
+  return (
+    title('Das Wappen von Auenwacht') +
+    body +
+    '<div class="row wide">' +
+    button('dismiss', 'Zurück ins Tal', false, 'play') +
+    '</div>'
+  )
+}
+
+function newEdition(a: App) {
+  const e = a.edition
+  if (e.applying)
+    return title('Der Herold', false, false) + '<p>Die Chronik ist gesichert. Die neue Ausgabe hält Einzug …</p>'
+  if (e.ready)
+    return (
+      title('Der Herold') +
+      writ(
+        'Eine neue Ausgabe',
+        '<p>Die neue Ausgabe liegt bereit. Der Schreiber hält Euren Stand fest, bevor Ihr das Tal aufs Neue betretet.</p>'
+      ) +
+      (desktop
+        ? '<p>Der Herold hat das Siegel geprüft. Beim Einzug kann Euer Rechner um Erlaubnis bitten.</p>'
+        : '<p>Haltet nur dieses eine Fenster von Auenwacht offen. Ihr könnt auch alle Fenster schließen und später wiederkehren.</p>') +
+      '<div class="row">' +
+      button('dismiss', 'Später') +
+      button('edition:adopt', 'Jetzt einziehen', true, 'home') +
+      '</div>'
+    )
+  const info = e.checking
+    ? 'Der Bote ist unterwegs …'
+    : e.lastCheck === 'missed'
+      ? 'Der Bote kehrte ohne Kunde zurück.'
+      : 'Es liegt keine jüngere Ausgabe vor.'
+  return (
+    title('Der Herold') +
+    writ('Kunde aus der Werkstatt', '<p>' + info + '</p>') +
+    '<p>Bei Eurer Ankunft und von Zeit zu Zeit hält der Herold nach einer neuen Ausgabe Ausschau. Einen Zweikampf lässt er ungestört.</p>' +
+    '<div class="row">' +
+    button('dismiss', 'Zurück ins Tal') +
+    button('edition:check', 'Boten schicken', true, 'mark', e.checking) +
+    '</div>'
+  )
+}
+
 function menu(a: App) {
   const s = a.settings
   return (
@@ -90,6 +218,12 @@ function menu(a: App) {
     option('music', 'Spielmann', s.music && s.sound) +
     option('tips', 'Rat des Vogts', s.tips) +
     '</div>' +
+    (!a.net && !a.room
+      ? '<div class="row wide">' +
+        (a.edition.suggest ? button('dialog:install', offers[a.edition.suggest][0], false, 'home') : '') +
+        button('dialog:herald', a.edition.ready ? 'Neue Ausgabe' : 'Herold', a.edition.ready, 'mark') +
+        '</div>'
+      : '') +
     '<div class="row wide">' +
     button('dismiss', 'Zurück ins Tal', true, 'play') +
     '</div>' +
@@ -172,10 +306,102 @@ function help() {
     '<p>Auf Wache fangen Speerträger Feinde binnen sechseinhalb Schritt ab. Mit „Halten“ bleiben sie an Ort und Stelle. Beim Wechsel der Schlachtordnung ruhen die Waffen kurz. Ein Überfall bringt bis zu sechs Waren und legt die Arbeit für 45 Sekunden lahm.</p>' +
     '<h3>Auf den Zinnen</h3><p>Wählt einen fertigen Wachturm oder den ausgebauten Wehrgang und ruft die Bogenschützen hinauf. Ein Trupp findet Deckung und schießt drei Schritt weiter. Fällt der Turm, sind die Männer verwundet. Ein neuer Marschbefehl ruft sie ins Feld zurück.</p>' +
     '<h3>Die Bannerwacht</h3><p>Haltet zwei der drei Banner für insgesamt zwei Minuten. Speere und Bögen brauchen acht ungestörte Sekunden, um ein Banner zu hissen. Umkämpfte Banner zählen für niemanden. Auch das Tor von Rotenfels bringt den Sieg.</p>' +
-    '<h3>Handgriffe</h3><dl><dt>Über das Land</dt><dd>Ziehen oder W A S D</dd><dt>Blick wenden</dt><dd>Rechts ziehen oder Q / E</dd><dt>Näher heran</dt><dd>Rad oder zwei Finger</dd><dt>Mehrere Trupps</dt><dd>Umschalt und wählen oder umrahmen</dd><dt>Bauplan drehen</dt><dd>R</dd><dt>Weiterbauen</dt><dd>Umschalt halten</dd><dt>Ämter</dt><dd>1 bis 6</dd><dt>Alle zur Wacht</dt><dd>G</dd><dt>Zeit anhalten</dt><dd>Leertaste · nur allein</dd><dt>Zum Burghof</dt><dd>Pos1</dd><dt>Zurück</dt><dd>Esc oder rechte Taste</dd><dt>Freie Sicht</dt><dd>H</dd></dl></div>' +
+    '<h3>Handgriffe</h3><dl><dt>Über das Land</dt><dd>Ziehen oder W A S D</dd><dt>Blick wenden</dt><dd>Rechts ziehen oder Q / E</dd><dt>Näher heran</dt><dd>Rad oder zwei Finger</dd><dt>Mehrere Trupps</dt><dd>Wache und Schar bilden oder Umschalt und wählen</dd><dt>Schar einteilen</dt><dd>Umschalt und 7, 8 oder 9</dd><dt>Schar rufen</dt><dd>7, 8 oder 9</dd><dt>Weiteres Ziel</dt><dd>Marschweg verlängern oder Umschalt und rechte Taste</dd><dt>Bauplan drehen</dt><dd>R</dd><dt>Weiterbauen</dt><dd>Umschalt halten</dd><dt>Ämter</dt><dd>1 bis 6</dd><dt>Alle zur Wacht</dt><dd>G</dd><dt>Zeit anhalten</dt><dd>Leertaste · nur allein</dd><dt>Zum Burghof</dt><dd>Pos1</dd><dt>Zurück</dt><dd>Esc oder rechte Taste</dd><dt>Freie Sicht</dt><dd>H</dd></dl></div>' +
     '<div class="row">' +
     button('dismiss', 'Ins Tal', true, 'check') +
     '</div>'
+  )
+}
+
+function homeLink() {
+  return (
+    '<div class="row"><a class="choice" href="' +
+    releases +
+    '" target="_blank" rel="noopener noreferrer">Auenwacht für daheim holen ' +
+    svg('arrow') +
+    '</a></div>'
+  )
+}
+
+function receiveLetter(a: App, reply: boolean) {
+  const name = reply ? 'Antwort' : 'Einladung'
+  const submit = reply ? 'Antwort lesen' : 'Antwort verfassen'
+  return (
+    '<form id="letter-form"><label class="paper-slot"><input id="letter-text" type="text" autocomplete="off" spellcheck="false" maxlength="16384" aria-label="' +
+    name +
+    '" required placeholder="Hier die ' +
+    name +
+    ' einfügen"><span>Der Brief liegt bereit</span></label>' +
+    '<input type="file" id="letter-file" accept=".txt,text/plain" hidden><div class="row">' +
+    button('brief:open', 'Brief holen', false, 'book', a.writing) +
+    '<button type="submit" class="choice primary" ' +
+    (a.writing ? 'disabled' : '') +
+    '>' +
+    (a.writing ? 'Die Feder kratzt …' : submit) +
+    '</button></div></form>'
+  )
+}
+
+function letters(a: App) {
+  const l = a.letter
+  if (!l)
+    return (
+      title('Einladung lesen') +
+      writ(
+        'An die Wache von Rotenfels',
+        '<p>Nehmt nur eine Einladung an, die Euch ein vertrauter Burgherr überbracht hat.</p>'
+      ) +
+      '<p>Fügt die Abschrift ein und verfasst Eure Antwort. Habt Ihr den ganzen Brief erhalten, wählt <b>Brief holen</b>.</p>' +
+      receiveLetter(a, false) +
+      '<div class="row">' +
+      button('dialog:lan', 'Zurück') +
+      '</div>'
+    )
+  if (l.failed)
+    return (
+      title('Der Bote kehrt um') +
+      writ(
+        'Kein Weg zur Gegenburg',
+        '<p>Prüft, ob Ihr denselben Zugang daheim nutzt. Bleiben die Tore zu, wählt den Zweikampf mit Losung.</p>'
+      ) +
+      '<div class="row">' +
+      button('dialog:lan', 'Zum Zweikampf', true) +
+      '</div>' +
+      homeLink()
+    )
+  const { land, truce, banners } = l.rules
+  const heading = title(l.side ? 'Antwort von Rotenfels' : 'Einladung aus Auenwacht')
+  const letter = writ(
+    banners ? 'Die Bannerwacht' : 'Das Burgduell',
+    '<p>Wir treffen uns ' +
+      (land === 'forst' ? 'im Königsforst' : 'in der Flussaue') +
+      '. ' +
+      (truce
+        ? 'Der Burgfrieden währt ' + (truce === 60 ? 'eine Minute.' : truce / 60 + ' Minuten.')
+        : 'Die Wache darf sogleich ausrücken.') +
+      ' ' +
+      (banners
+        ? 'Haltet zwei Banner für insgesamt zwei Minuten oder brecht das feindliche Tor.'
+        : 'Wer das gegnerische Tor bricht, gewinnt.') +
+      '</p>'
+  ).replace('Gegeben zu Auenwacht', l.side ? 'Gegeben zu Rotenfels' : 'Gegeben zu Auenwacht')
+  if (l.sent) return heading + letter + '<p class="fine">Die Wache wartet auf Rotenfels …</p>'
+  return (
+    heading +
+    letter +
+    '<p>' +
+    (l.side
+      ? 'Sendet dem Gastgeber Eure Antwort. Lasst diese Tafel offen, bis die Banner wehen.'
+      : 'Sendet Eurem Gast die Einladung. Er wählt unter <b>Duell</b> den Eintrag <b>Einladung lesen</b>. Lasst diese Tafel offen.') +
+    '</p><div class="row">' +
+    button('brief:copy', 'Abschrift nehmen', true, 'book') +
+    button('brief:save', 'Brief mitnehmen') +
+    (typeof navigator.share === 'function' ? button('brief:share', 'Teilen') : '') +
+    '</div>' +
+    '<p class="hint">Gebt die Abschrift in einer Nachricht weiter oder überbringt den ganzen Brief.</p>' +
+    (l.side
+      ? '<p class="fine">Der Herold wartet auf Auenwacht …</p>'
+      : '<h3>Antwort des Gastes</h3>' + receiveLetter(a, true))
   )
 }
 
@@ -192,23 +418,23 @@ function lan(a: App) {
       button('dialog:join', 'Zum Tor', true) +
       '</div>'
     )
-  if (!desktop)
+  if (!desktop && a.modal !== 'invite') {
     return (
       heading +
-      writ(
-        'Zwei Burgen, zwei Herren',
-        '<p>Fordert einen Gast bei Euch daheim zum Zweikampf heraus. Einer von Euch nimmt Auenwacht, der andere Rotenfels.</p>'
-      ) +
-      '<ol><li>Holt Euch unten die Fassung für daheim und öffnet sie.</li>' +
-      '<li>Wählt <b>Duell</b>, dann <b>Gast einladen</b>. Zeigt Eurem Gast den Brief mit Anschrift und Losung.</li>' +
-      '<li>Euer Gast folgt der Anschrift und nennt die Losung. Nun erheben sich beide Banner.</li></ol>' +
-      '<p class="hint">Teilt denselben Zugang daheim. Wer ihn mit Euch teilt, kann Eure Botschaften mitlesen.</p>' +
-      '<div class="row"><a class="choice primary" href="' +
-      releases +
-      '" target="_blank" rel="noopener noreferrer">Auenwacht für daheim holen ' +
-      svg('arrow') +
-      '</a></div>'
+      (canExchange()
+        ? writ(
+            'Zwei Burgen, zwei Briefe',
+            '<p>Spielt Ihr beide daheim am selben Anschluss? Schickt einander Einladung und Antwort. Sobald die Antwort eintrifft, rückt die Wache aus.</p>'
+          ) +
+          '<div class="row">' +
+          button('dialog:invite', 'Gast einladen', true, 'people') +
+          button('dialog:answer', 'Einladung lesen', false, 'book') +
+          '</div><p class="hint">Gebt die Briefe nur einander. Schließt Ihr das Tal, endet auch der Zweikampf.</p>'
+        : '') +
+      '<h3>Mit kurzer Losung</h3><p>In der Fassung für daheim genügt <b>Duell</b> und <b>Gast einladen</b>. Der Gast folgt der Anschrift und nennt die Losung. So kann er auch nach einer Unterbrechung zurückkehren.</p>' +
+      homeLink()
     )
+  }
   return (
     heading +
     mapChoice(a) +
@@ -228,9 +454,14 @@ function lan(a: App) {
       .map(v => option('truce:' + v, v ? v / 60 + ' Min.' : 'Keiner', a.settings.truce === v))
       .join('') +
     '</div>' +
-    '<p class="hint">Spielt im vertrauten Kreis daheim. Wer Euren Zugang teilt, kann die Botschaften mitlesen. Der Schreiber behält Euer bisheriges Werk im Buch.</p>' +
+    (desktop
+      ? '<p class="hint">Spielt im vertrauten Kreis daheim. Wer Euren Zugang teilt, kann die Botschaften mitlesen. Der Schreiber behält Euer bisheriges Werk im Buch.</p>'
+      : '<p class="hint">Schreibt dem Gast eine Einladung. Lasst das Tal offen, während Ihr die Antwort einholt.</p>') +
     '<div class="row">' +
-    button('host', 'Gast einladen', true, 'people') +
+    (desktop
+      ? button('host', 'Gast einladen', true, 'people')
+      : button('dialog:lan', 'Zurück') +
+        button('brief:write', a.writing ? 'Die Feder kratzt …' : 'Brief verfassen', true, 'book', a.writing)) +
     '</div>'
   )
 }
@@ -265,6 +496,22 @@ function match(a: App) {
     ' · ' +
     time(a.state.tick) +
     '</p>'
+  if (a.net?.direct && a.status !== 'playing') {
+    return (
+      html +
+      writ(
+        a.status === 'closed' ? 'Die Tore sind geschlossen' : 'Die Wache wartet',
+        a.status === 'closed'
+          ? '<p>Die Burgen erreichen einander nicht mehr. Ruft zu einem neuen Zweikampf. Eure Chronik bleibt Euch erhalten.</p>'
+          : '<p>Die Waffen ruhen, bis die Boten wieder beide Burgen erreichen.</p>'
+      ) +
+      '<div class="row">' +
+      (a.status === 'closed'
+        ? button('leave', 'Zum Hofrat', true)
+        : button('dismiss', 'Zur Karte', true) + button('dialog:exit', 'Verlassen')) +
+      '</div>'
+    )
+  }
   if (host && (waiting || a.status === 'paused'))
     html += writ(
       'An den Gast von Rotenfels',
@@ -353,6 +600,10 @@ function finish(a: App) {
 }
 export function dialog(a: App) {
   switch (a.modal) {
+    case 'install':
+      return installation(a)
+    case 'herald':
+      return newEdition(a)
     case 'menu':
       return menu(a)
     case 'new':
@@ -387,6 +638,10 @@ export function dialog(a: App) {
           })
           .join('')
       )
+    case 'answer':
+    case 'exchange':
+      return letters(a)
+    case 'invite':
     case 'lan':
       return lan(a)
     case 'match':
@@ -416,7 +671,7 @@ export function dialog(a: App) {
         '</div>'
       )
     case 'exit':
-      return !a.net?.host
+      return !a.net?.host && !a.net?.direct
         ? title('Burg verlassen?') +
             '<p>Mit der Losung könnt Ihr zurückkehren, solange die Tore offen stehen.</p><div class="row">' +
             button('dismiss', 'Zurück') +

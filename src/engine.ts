@@ -10,7 +10,7 @@ export interface Host {
 }
 export interface Frame {
   side: number
-  status: 'waiting' | 'playing' | 'paused'
+  status: 'waiting' | 'playing' | 'paused' | 'closed'
   state: State
   claim_in: number | null
   ack: number
@@ -92,7 +92,15 @@ export async function inRoom() {
 }
 
 type LanCommand = Command | { type: 'claim' }
-export class LanGame {
+export interface Match {
+  readonly host?: Host
+  readonly direct?: boolean
+  send(order: LanCommand): void
+  poll(): Promise<Frame>
+  close(): Promise<void>
+}
+
+export class LanGame implements Match {
   private seq = 0
   private pending?: { seq: number; commands: LanCommand[] }
   private queue: LanCommand[] = []

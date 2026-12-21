@@ -54,16 +54,7 @@ impl Host {
     ) -> Result<Self, String> {
         let code = secret::new_code()?;
         let host_key = secret::new_key()?;
-        let mut game = auenwacht_engine::Game::new(auenwacht_engine::Mode::Duel, land);
-        if banners {
-            game = game.with_banners();
-        }
-        game.truce = seconds.min(1800) * auenwacht_engine::HZ;
-        game.log[0].text = format!(
-            "{} · {} Sekunden Aufbauzeit",
-            if banners { "Bannerwacht" } else { "Burgduell" },
-            seconds.min(1800)
-        );
+        let game = auenwacht_engine::Game::duel_with(land, seconds, banners);
         let room = Room::new(
             Box::new(game),
             code.clone(),

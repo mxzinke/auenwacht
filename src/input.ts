@@ -233,7 +233,7 @@ export class Input {
             target = { kind: 'workshop', site: hit.index }
         }
       }
-      void a.march(at, target)
+      void a.march(at, target, shift || a.extend)
     } else if (!hit || button !== 0) a.clear()
     else if (hit.type === 'squad') {
       a.hud.notify('Feindliche Schar · Ruft zuerst Eure Wache.')
@@ -248,7 +248,7 @@ export class Input {
     }
     if (this.a.modal) {
       if (e.key === 'Tab') {
-        const items = document.querySelectorAll<HTMLElement>('#dialog :is(button:enabled,a,input)')
+        const items = document.querySelectorAll<HTMLElement>('#dialog :is(button:enabled,a,input:not([hidden]))')
         if (items.length && document.activeElement === items[e.shiftKey ? 0 : items.length - 1]) {
           items[e.shiftKey ? items.length - 1 : 0].focus()
           e.preventDefault()
@@ -279,6 +279,11 @@ export class Input {
       F1: 'dialog:help',
     }
     const i = Number(e.code.slice(5)) - 1
+    if (/^Digit[789]$/.test(e.code)) {
+      e.preventDefault()
+      void this.a.act((e.shiftKey ? 'assign:' : 'recall:') + (i - 6))
+      return
+    }
     const act =
       e.code === 'KeyR' && this.a.tool
         ? 'turn'

@@ -1,5 +1,7 @@
 //! The native build drives the same Rust engine as the WASM client. The
 //! private LAN listener exists only while a host explicitly has a room open.
+mod updates;
+
 use auenwacht_engine::{
     Command, Game, Landscape, Mode, apply, catalog, configured, forecast, landscape,
 };
@@ -87,6 +89,8 @@ fn host_close(state: State<Desktop>) -> Result<(), String> {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Pending::default())
         .manage(Desktop {
             local: Mutex::new(Game::new(Mode::Campaign, Landscape::Aue)),
             room: Mutex::new(None),
@@ -98,7 +102,9 @@ fn main() {
             game_preview,
             host_start,
             host_frame,
-            host_close
+            host_close,
+            updates::check_edition,
+            updates::adopt_edition
         ])
         .run(tauri::generate_context!())
         .expect("Auenwacht konnte nicht gestartet werden");

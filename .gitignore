@@ -10,3 +10,8 @@
 .env*
 /test-results/
 /playwright-report/
+
+# Private keys for signed desktop releases stay outside this repository
+*.key
+*.pem
+*.p12

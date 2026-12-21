@@ -80,6 +80,23 @@ impl Game {
     pub fn duel() -> Self {
         Self::new(Mode::Duel, Landscape::Forst)
     }
+    /// The local host and the two copies in a direct browser match always
+    /// start from exactly the same rules, truce and initial positions.
+    pub fn duel_with(land: Landscape, seconds: u32, banners: bool) -> Self {
+        let mut game = Self::new(Mode::Duel, land);
+        if banners {
+            game = game.with_banners();
+        }
+        let seconds = seconds.min(1800);
+        game.truce = seconds * HZ;
+        let contest = if banners { "Bannerwacht" } else { "Burgduell" };
+        game.log[0].text = if seconds == 0 {
+            format!("{contest} · Die Wache darf sogleich ausrücken.")
+        } else {
+            format!("{contest} · {seconds} Sekunden Burgfrieden")
+        };
+        game
+    }
     pub fn new(mode: Mode, land: Landscape) -> Self {
         let mut game = Self {
             version: SAVE_VERSION,
@@ -203,6 +220,7 @@ impl Game {
                             != 1
                     })
                     || u.post.is_some_and(|p| index(p).is_none())
+                    || !u.valid_trail()
                     || !u.kind.recruit()
                     || index(u.at).is_none()
                     || u.path.iter().any(|p| index(*p).is_none())
@@ -429,6 +447,7 @@ impl Game {
             Command::Hold { ids } => self.hold(side, &ids, None)?,
             Command::Guard { ids } => self.guard(side, &ids)?,
             Command::March { ids, at, target } => self.march(side, &ids, at, target)?,
+            Command::Waypoint { ids, at, target } => self.plot(side, &ids, at, target, true)?,
             Command::Trade { deal } => {
                 self.towns[side].trade(deal)?;
                 self.note(side, "Waren getauscht.", "trade");
@@ -828,6 +847,9 @@ mod web {
         #[wasm_bindgen(constructor)]
         pub fn new(mode: &str, land: &str, save: Option<String>) -> Result<Self, String> {
             Ok(Self(configured(mode, land, save.as_deref())?))
+        }
+        pub fn duel(land: &str, seconds: u32, banners: bool) -> Result<Self, String> {
+            Ok(Self(Game::duel_with(landscape(land)?, seconds, banners)))
         }
         pub fn command(&mut self, side: usize, input: &str) -> Result<(), String> {
             apply(&mut self.0, side, input)

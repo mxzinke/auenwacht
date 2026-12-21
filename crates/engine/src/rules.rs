@@ -309,6 +309,11 @@ pub enum Command {
         at: [f32; 2],
         target: Option<Target>,
     },
+    Waypoint {
+        ids: Vec<u32>,
+        at: [f32; 2],
+        target: Option<Target>,
+    },
     Form {
         ids: Vec<u32>,
         formation: Formation,

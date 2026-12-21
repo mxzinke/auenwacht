@@ -11,6 +11,14 @@ use crate::{
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Waypoint {
+    pub at: Point,
+    pub way: Vec<Point>,
+    pub target: Option<Target>,
+}
+const MAX_WAYPOINTS: usize = 6;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Squad {
     pub id: u32,
     pub side: usize,
@@ -22,6 +30,10 @@ pub struct Squad {
     pub mail: bool,
     pub formation: Formation,
     pub path: Vec<Point>,
+    /// Later legs carry a preview for the map. Route each one anew
+    /// at departure to account for gates, walls and moving targets.
+    #[serde(default)]
+    pub trail: Vec<Waypoint>,
     pub target: Option<Target>,
     pub cooldown: u32,
     pub wounded: u32,
@@ -67,6 +79,7 @@ impl Squad {
             mail: false,
             formation: Formation::Line,
             path: vec![],
+            trail: vec![],
             target: None,
             cooldown: 0,
             wounded: 0,
@@ -78,6 +91,22 @@ impl Squad {
             entrance: None,
             reforming: 0,
         }
+    }
+
+    pub(crate) fn valid_trail(&self) -> bool {
+        self.trail.len() <= MAX_WAYPOINTS
+            && (self.trail.is_empty()
+                || (self.hp != 0
+                    && !self.holding
+                    && self.target.is_none()
+                    && self.station.is_none()
+                    && self.post.is_none()))
+            && self.trail.iter().enumerate().all(|(i, leg)| {
+                index(leg.at).is_some()
+                    && leg.way.len() <= N
+                    && leg.way.iter().all(|p| index(*p).is_some())
+                    && (leg.target.is_none() || i + 1 == self.trail.len())
+            })
     }
 
     pub(crate) fn can_equip(&self, job: Job) -> bool {
@@ -395,6 +424,7 @@ impl Game {
                 }
             } else {
                 u.path.clear();
+                u.trail.clear();
                 u.target = None;
                 if u.entrance.is_none() {
                     u.station = None;
@@ -420,6 +450,17 @@ impl Game {
         ids: &[u32],
         at: Point,
         target: Option<Target>,
+    ) -> Result<(), String> {
+        self.plot(side, ids, at, target, false)
+    }
+
+    pub(crate) fn plot(
+        &mut self,
+        side: usize,
+        ids: &[u32],
+        at: Point,
+        target: Option<Target>,
+        extend: bool,
     ) -> Result<(), String> {
         let enemy = 1 - side;
         let target = target.map(|t| crate::watch::defended(t, enemy, &self.squads));
@@ -455,16 +496,47 @@ impl Game {
             } else {
                 &grid
             };
-            let start = u.entrance.unwrap_or(u.at);
+            if extend
+                && (u.target.is_some() || u.trail.last().is_some_and(|leg| leg.target.is_some()))
+            {
+                return Err("Der Angriff bildet den Abschluss des Marschs.".into());
+            }
+            if extend && u.trail.len() >= MAX_WAYPOINTS {
+                return Err("Der Hauptmann behält höchstens sechs weitere Ziele im Sinn.".into());
+            }
+            let append = extend
+                && u.station.is_none()
+                && u.post.is_none()
+                && (!u.path.is_empty() || !u.trail.is_empty());
+            let start = if append {
+                u.trail
+                    .last()
+                    .map(|leg| leg.at)
+                    .or_else(|| u.path.last().copied())
+                    .unwrap_or(u.at)
+            } else {
+                u.entrance.unwrap_or(u.at)
+            };
             let route = path(nav, start, dst).or_else(|_| path(nav, start, to))?;
-            orders.push((i, route));
+            orders.push((i, route, append));
         }
-        for (i, p) in orders {
-            self.squads[i].descend();
-            self.squads[i].path = p;
-            self.squads[i].target = target;
-            self.squads[i].post = None;
-            self.squads[i].holding = false;
+        // Commit only after every selected company has a possible route.
+        for (i, p, append) in orders {
+            let unit = &mut self.squads[i];
+            if append {
+                unit.trail.push(Waypoint {
+                    at: p.last().copied().unwrap_or(to),
+                    way: p,
+                    target,
+                });
+                continue;
+            }
+            unit.descend();
+            unit.trail.clear();
+            unit.path = p;
+            unit.target = target;
+            unit.post = None;
+            unit.holding = false;
         }
         Ok(())
     }
@@ -486,6 +558,17 @@ impl Game {
                     grid.get_or_insert_with(|| Grid::new(g, &self.towns, side, Travel::March))
                 };
                 u.path = path(nav, u.at, end).unwrap_or_default();
+                if let Some(mut from) = u.path.last().copied() {
+                    for leg in &mut u.trail {
+                        leg.way = path(nav, from, leg.at).unwrap_or_default();
+                        let Some(&next) = leg.way.last() else {
+                            break;
+                        };
+                        from = next;
+                    }
+                } else {
+                    u.trail.clear();
+                }
                 if u.station.is_some() && (u.path.is_empty() || !u.valid_station(&self.towns[side]))
                 {
                     u.station = None;
@@ -495,7 +578,29 @@ impl Game {
         }
     }
 
+    fn next_waypoints(&mut self) {
+        for i in 0..self.squads.len() {
+            let unit = &mut self.squads[i];
+            if unit.trail.is_empty() || !unit.path.is_empty() || unit.hp == 0 {
+                continue;
+            }
+            let (side, id) = (unit.side, unit.id);
+            let mut trail = std::mem::take(&mut unit.trail);
+            let leg = trail.remove(0);
+            if self.march(side, &[id], leg.at, leg.target).is_ok() {
+                self.squads[i].trail = trail;
+            } else {
+                self.note(
+                    side,
+                    format!("Trupp {id} hält an. Das nächste Ziel ist nicht mehr erreichbar."),
+                    "warning",
+                );
+            }
+        }
+    }
+
     pub fn battle(&mut self) {
+        self.next_waypoints();
         let g = ground(self.land);
         let tick = self.tick;
         let mut hits = vec![];
@@ -749,6 +854,7 @@ impl Game {
                         u.suffer(&h, g);
                         if u.hp == 0 {
                             u.path.clear();
+                            u.trail.clear();
                             u.target = None;
                             if self.mode.two_towns() || enemy == 0 {
                                 u.wounded = if town.infirmary { 320 } else { 620 };

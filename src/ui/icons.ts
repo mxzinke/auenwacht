@@ -14,6 +14,8 @@ const signs = {
   pause: '<path d="M6 4h3.5v16H6zM14.5 4H18v16h-3.5z" fill="currentColor"/>',
   faster: '<path d="M3 5L12 12 3 19ZM12 5L21 12 12 19Z" fill="currentColor"/>',
   fastest: '<path d="M1 6L8 12 1 18ZM8.5 6L15.5 12 8.5 18ZM16 6L23 12 16 18Z" fill="currentColor"/>',
+  share: '<path d="M12 15V2m-4 4 4-4 4 4M7 9H4v13h16V9h-3"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
   up: '<path d="M5 15l7-7 7 7"/>',
   down: '<path d="M5 9l7 7 7-7"/>',
   right: '<path d="M9 5l7 7-7 7"/>',

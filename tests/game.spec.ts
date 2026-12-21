@@ -99,17 +99,32 @@ test('PWA behält Spiel, Engine und Schriften bei einem Offline-Neustart', async
   expect(failures).toEqual([])
 })
 
-test('Kleines Touch-Display behält alle sechs Befehlsbereiche', async ({ browser, baseURL }) => {
-  const ctx = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 844 }, baseURL })
+test('iPad mit Schreibtischansicht · Wappen, Hochformat, Querformat und Hausbau', async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 820, height: 1180 },
+    userAgent:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+    baseURL,
+  })
+  await ctx.addInitScript(() => Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }))
   try {
     const page = await ctx.newPage()
     await page.goto('./')
     await ready(page)
+    await expect(page.locator('#herald')).toContainText('Auf dem iPad behalten')
+    await button(page, 'dialog:install').tap()
+    await expect(page.locator('#dialog')).toContainText('Zum Home-Bildschirm')
+    await expect(page.locator('#dialog')).toContainText('Als Web-App öffnen')
+    await expect(page.locator('#dialog')).not.toContainText('Für Mac laden')
+    await button(page, 'dismiss').last().tap()
+    await button(page, 'edition:later').tap()
+    await expect(page.locator('#herald')).toBeEmpty()
     await button(page, 'panel:build').tap()
     await expect(page.locator('#panel .item')).toHaveCount(9)
     for (const viewport of [
-      { width: 390, height: 844 },
-      { width: 844, height: 390 },
+      { width: 820, height: 1180 },
+      { width: 1180, height: 820 },
     ]) {
       await page.setViewportSize(viewport)
       // The brass finials extend 7px beyond the dock border. Test the buttons themselves for clipping.
@@ -126,7 +141,7 @@ test('Kleines Touch-Display behält alle sechs Befehlsbereiche', async ({ browse
     await button(page, 'tool:house').tap()
     await expect(page.locator('#tools')).toContainText('Wohnhaus')
     // Landscape has the same opening projection scaled by the screen height.
-    await page.touchscreen.tap(480, 175)
+    await page.touchscreen.tap(712, 367)
     await expect(button(page, 'build-here')).toBeVisible()
     await expect(button(page, 'build-here')).toBeInViewport()
     await button(page, 'turn').tap()
@@ -222,4 +237,40 @@ test('Schmied, Zinnen, Fallgitter und freier Durchgang', async ({ page }) => {
   await button(page, 'withdraw:3').click()
   await expect(button(page, 'station:0:3')).toBeVisible()
   expect(faults).toEqual([])
+})
+
+test('Wölfe · Schar mit dem Finger auswählen, Weg verlängern und die Chronik aufschlagen', async ({
+  browser,
+  baseURL,
+}) => {
+  const page = await browser.newPage({ viewport: { width: 1180, height: 820 }, hasTouch: true, baseURL })
+  try {
+    await page.goto('./')
+    await ready(page)
+    await button(page, 'pause').tap()
+    for (const act of ['panel:army', 'gather', 'unit:1', 'unit:2', 'gather:ready', 'assign:0', 'extend'])
+      await button(page, act).tap()
+    await expect(button(page, 'assign:0')).toHaveClass(/lit/)
+    await page.touchscreen.tap(703, 365)
+    await page.touchscreen.tap(758, 275)
+    await button(page, 'attack').tap()
+    await expect(page.locator('#panel h2')).toContainText('2 Trupps')
+    const save = await readSave(page)
+    for (const u of save.squads.filter(u => u.id === 1 || u.id === 2)) {
+      expect(u.trail.length).toEqual(2)
+      expect(u.trail[1].target?.kind).toEqual('castle')
+      expect(u.trail[1].way.length).toBeGreaterThan(1)
+    }
+    await button(page, 'dialog:menu').tap()
+    await button(page, 'dialog:restore').tap()
+    await button(page, 'load:0').tap()
+    await ready(page)
+    await page.keyboard.press('7')
+    await expect(page.locator('#panel h2')).toContainText('2 Trupps')
+    await button(page, 'hold').tap()
+    const saved = await readSave(page)
+    expect(saved.squads.filter(u => u.id <= 2).every(u => u.holding && !u.trail.length)).toBe(true)
+  } finally {
+    await page.close()
+  }
 })

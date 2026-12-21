@@ -24,7 +24,7 @@ export type Command =
   | { type: 'rework'; id: number; work: Work }
   | { type: 'station'; id: number; site: number }
   | { type: 'withdraw'; id: number }
-  | { type: 'march'; ids: number[]; at: Point; target?: Target }
+  | { type: 'march' | 'waypoint'; ids: number[]; at: Point; target?: Target }
   | { type: 'hold' | 'guard'; ids: number[] }
   | { type: 'form'; ids: number[]; formation: Formation }
   | { type: 'envoy' | 'horn' | 'surrender' | 'continue' }
@@ -84,6 +84,7 @@ export interface Squad {
   path: Point[]
   formation: Formation
   target: Target | null
+  trail: { at: Point; way: Point[]; target: Target | null }[]
   cooldown: number
   wounded: number
   garrison: boolean
@@ -101,6 +102,7 @@ export interface Post {
   contested: boolean
 }
 export const bannerNames = ['Nordbanner', 'Talbanner', 'Südbanner']
+export const companies = ['Wölfe', 'Falken', 'Bären']
 export const houses = ['Auenwacht', 'Rotenfels']
 export interface State {
   banners: { posts: Post[]; held: [number, number] } | null

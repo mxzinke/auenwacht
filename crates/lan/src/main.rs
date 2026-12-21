@@ -45,7 +45,7 @@ fn main() -> Result<(), String> {
 
     println!("Auenwacht öffnet die Tore zum Zweikampf.\n");
     println!(
-        "{} · {} · {} Sekunden Aufbauzeit",
+        "{} · {} · {} Sekunden Burgfrieden",
         if banners { "Bannerwacht" } else { "Burgduell" },
         if land == auenwacht_engine::Landscape::Forst {
             "Königsforst"

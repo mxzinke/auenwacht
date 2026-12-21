@@ -52,6 +52,7 @@ cp docs/ZWEIKAMPF.txt "$staging/"
 (
   cd "$staging"
   zip -q -r -9 -y Auenwacht-Mac.zip Auenwacht.app LICENSE licenses
+  tar -czf Auenwacht-Mac.app.tar.gz Auenwacht.app
   tar -czf Auenwacht-LAN-Mac.tar.gz auenwacht-lan ZWEIKAMPF.txt LICENSE licenses
-  mv Auenwacht-Mac.zip Auenwacht-LAN-Mac.tar.gz "$output/"
+  mv Auenwacht-Mac.zip Auenwacht-Mac.app.tar.gz Auenwacht-LAN-Mac.tar.gz "$output/"
 )

@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 # Run both Chromium seats on a private pair of isolated Linux network stacks.
-# No root, no default route, no bridge to the machine's real network.
+# No root, no gateway, no bridge to the machine's real network.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
+export MATCH="${1:-host}"
+case "$MATCH" in
+  letters) test -s dist/index.html || { echo "Zuerst die Webausgabe bauen"; exit 1; } ;;
+  host) test -x "${AUENWACHT_HOST:-target/release/auenwacht-lan}" || { echo "Zuerst den Gastgeber bauen"; exit 1; } ;;
+  *) echo "test-duel.sh [host|letters]"; exit 1 ;;
+esac
 export AUENWACHT_HOST="${AUENWACHT_HOST:-target/release/auenwacht-lan}"
-test -x "$AUENWACHT_HOST" || { echo "Zuerst den Gastgeber bauen"; exit 1; }
 unshare --user --map-root-user --net bash -euo pipefail <<'NET'
 dir=$(mktemp -d)
 mkfifo "$dir/ready" "$dir/done"
@@ -22,6 +27,12 @@ guest=(nsenter -t "$GUEST_PID" --net)
 "${guest[@]}" ip link set rotenfels up
 test -z "$(ip route show default)"
 test -z "$("${guest[@]}" ip route show default)"
+# Chromium only gathers candidates for the default interface. Both sides
+# of this private veth are dead ends. There is no gateway or forwarding.
+if [[ "$MATCH" == letters ]]; then
+  ip route add default dev auenwacht metric 70
+  "${guest[@]}" ip route add default dev rotenfels metric 70
+fi
 cat > "$dir/guest" <<'GUEST'
 #!/bin/sh
 exec nsenter -t "$GUEST_PID" --net -- "$GUEST_CHROMIUM" "$@"

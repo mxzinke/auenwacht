@@ -370,6 +370,20 @@ export class Overlay {
         if (selected) {
           this.ring(u.at, 1.1, '#ffe076', '#f8df7357', 2, u.entrance ? a.world.landscape.soldierY(u) : undefined)
           if (u.path.length) this.line([u.at, ...u.path], '#ffe076', 2, [6, 6])
+          if (u.trail.length) {
+            const ends = [u.path.at(-1) ?? u.at, ...u.trail.map(step => step.at)]
+            let from = ends[0]
+            for (const step of u.trail) {
+              if (!step.way.length) break
+              this.line([from, ...step.way], '#ffe8aebe', 1.8, [3, 6])
+              from = step.way.at(-1)!
+            }
+            if (ids[0] === u.id)
+              ends.forEach((p, i) => {
+                const attack = i > 0 && u.trail[i - 1].target
+                this.label(p, attack ? 'Angriff' : String(i + 1), attack ? '#f89d84' : '#ffce66', 0.42)
+              })
+          }
           if (u.kind === 'spear' && !u.holding && !u.target && (!u.path.length || u.post))
             this.ring(u.post ?? u.at, 6.5, '#b3edbe87', '#91ed9110', 1.2)
           if (u.kind === 'bow') this.ring(u.at, u.entrance ? 11 : 8, '#fce5a499', '#ffdc7f10', 1.2)

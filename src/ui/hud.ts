@@ -2,7 +2,7 @@ import type { App } from '../app'
 import { clamp, time } from '../state'
 import { goods, goodIcon, svg, iconBtn, action, symbol } from './icons'
 import { objective, panel, toolInfo } from './panels'
-import { dialog, landscapeName } from './dialogs'
+import { dialog, landscapeName, heraldBanner } from './dialogs'
 import { Minimap, Overlay } from './field'
 import type { Panel } from './settings'
 
@@ -157,13 +157,15 @@ function bar(a: App) {
 function status(a: App) {
   if (a.net && a.status !== 'playing') {
     const text =
-      a.status === 'waiting'
-        ? 'Warten auf den Gast'
-        : a.status === 'paused'
-          ? a.claimIn === 0
-            ? 'Sieg beanspruchen'
-            : 'Der Gegner fehlt · Waffenruhe'
-          : 'Der Bote ist unterwegs'
+      a.status === 'closed'
+        ? 'Der Briefwechsel ist abgerissen'
+        : a.status === 'waiting'
+          ? 'Warten auf den Gast'
+          : a.status === 'paused'
+            ? a.claimIn === 0
+              ? 'Sieg beanspruchen'
+              : 'Der Gegner fehlt · Waffenruhe'
+            : 'Der Bote ist unterwegs'
     return action('dialog:match', text, svg('people') + '<b>' + text + '</b>' + svg('right'), 'banner')
   }
   if (a.paused && !a.net) return action('pause', 'Weiter', svg('play') + '<b>Pause</b>', 'banner')
@@ -193,6 +195,7 @@ export class Hud {
         <div id="tempo"></div>
       </header>
       <aside id="quest"></aside>
+      <aside id="herald" aria-live="polite"></aside>
       <div id="status"></div>
       <nav id="dock" class="plate" aria-label="Ämter"></nav>
       <section id="panel" class="plate" aria-label="Auswahl"></section>
@@ -213,7 +216,15 @@ export class Hud {
     })
     this.root.addEventListener('submit', e => {
       e.preventDefault()
+      if ((e.target as Element).id === 'letter-form') void a.exchange(select<HTMLInputElement>('letter-text').value)
       if ((e.target as Element).id === 'join-form') void a.join(select<HTMLInputElement>('join-code').value)
+    })
+    this.root.addEventListener('change', e => {
+      const src = e.target as HTMLInputElement
+      if (src.id === 'letter-file' && src.files?.[0]) {
+        void a.openPaper(src.files[0])
+        src.value = ''
+      }
     })
     this.root.addEventListener('pointerover', e => {
       if (e.pointerType === 'touch') return
@@ -275,6 +286,7 @@ export class Hud {
     patch(select('dock'), bar(a))
     patch(select('quest'), quest(a))
     patch(select('status'), status(a))
+    patch(select('herald'), heraldBanner(a))
     patch(
       select('aux'),
       iconBtn('dialog:help', 'Rat des Burgvogts', 'help', 'plate') +
@@ -313,7 +325,7 @@ export class Hud {
         shade.classList.toggle('visible', !!m)
         if (m) {
           d.className = 'plate d-' + m
-          const next = d.querySelector<HTMLElement>('input') || d.querySelector<HTMLElement>('button')
+          const next = d.querySelector<HTMLElement>('#join-code') || d.querySelector<HTMLElement>('button')
           next?.focus({ preventScroll: true })
         } else this.toFocus?.focus({ preventScroll: true })
         this.lastDialog = m
