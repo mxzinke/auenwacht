@@ -1,5 +1,6 @@
 import { annotations, books, carry, Ledger, newVolume, shelve } from './chronicle'
-import { Soundscape } from './audio'
+import { hearing } from './hearing'
+import { Soundscape, type Mix } from './audio'
 import { LocalGame, LanGame, inRoom, estimate, type Estimate, type Frame, type Match } from './engine'
 import { DirectGame, Letter } from './letters'
 import { Edition } from './edition'
@@ -104,6 +105,7 @@ export class App {
   readonly hud = new Hud(this)
   private input = new Input(this, canvas)
   private sound = new Soundscape()
+  private lastListen = -1000
   private lastFrame = 0
   private elapsed = 0
   private lastTime = 0
@@ -469,7 +471,14 @@ export class App {
     )
     this.sound.cue('warning')
   }
+  balance(name: string, value: number) {
+    if (!['land', 'signals', 'song'].includes(name) || !Number.isFinite(value)) return
+    this.settings.mix[name as keyof Mix] = clamp(Math.round(value), 0, 100)
+    this.sound.mix(this.settings.mix)
+    persist(this.settings)
+  }
   private applySound() {
+    this.sound.mix(this.settings.mix)
     this.sound.setEnabled(this.settings.sound)
     this.sound.setMusic(this.settings.music)
   }
@@ -487,6 +496,12 @@ export class App {
         }
       }
     this.state = s
+    if (s.realm && old.realm) {
+      const parish = s.towns[0].buildings.find(b => b?.kind === 'church' && built(b))
+      if (parish && !old.towns[0].buildings.some(b => b?.kind === 'church' && built(b))) this.sound.toll(true)
+      if (parish && s.realm.feast?.house != null && !old.realm.feast) this.sound.toll(true)
+      if (s.realm.parish.walks > old.realm.parish.walks) this.sound.toll(false)
+    }
     for (const n of s.log.slice(cut))
       if (n.side === 2 || n.side === this.side) {
         this.hud.notify(n.text)
@@ -616,10 +631,11 @@ export class App {
       sun.angle
     )
     this.hud.paint()
-    const river = w.landscape.river
-      ? clamp(1 - Math.hypot(w.view.x - 16, Math.max(0, Math.abs(w.view.z) - 18)) / 22)
-      : 0
-    this.sound.setScene(river, s.raid || s.strikes.length > 0, this.night)
+    if (this.settings.sound && now - this.lastListen > 245) {
+      const { near, river, battle } = hearing(w, s)
+      this.lastListen = now
+      this.sound.setScene(river, battle, this.night, near)
+    }
   }
   private async command(cmd: Command): Promise<boolean> {
     if (this.busy) return false

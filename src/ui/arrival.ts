@@ -1,6 +1,6 @@
 import type { App } from '../app'
 import { nameField } from './names'
-import { action, svg, iconBtn, escape } from './icons'
+import { action, svg, escape } from './icons'
 import { season } from '../realm'
 import { time } from '../state'
 
@@ -52,6 +52,6 @@ export function arrival(a: App) {
     <div class="arrival-foot">
       ${action('dialog:menu', 'Hofrat', svg('crown') + 'Hofrat', '', false, '')}
       ${action('dialog:restore', 'Chronik', svg('book') + 'Chronik', '', false, '')}
-      ${iconBtn('sound', a.settings.sound ? 'Klänge dämpfen' : 'Klänge wecken', a.settings.sound ? 'sound' : 'mute')}
+      ${action('sound', a.settings.sound ? 'Klänge dämpfen' : 'Klänge wecken', svg(a.settings.sound ? 'sound' : 'mute') + (a.settings.sound ? 'Klänge an' : 'Klänge aus'), '', false, '')}
     </div></section>`
 }

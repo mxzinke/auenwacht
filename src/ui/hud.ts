@@ -254,6 +254,11 @@ export class Hud {
         void a.act('enter')
       }
     })
+    this.root.addEventListener('input', e => {
+      const element = e.target
+      if (element instanceof HTMLInputElement && element.dataset.tune)
+        a.balance(element.dataset.tune, element.valueAsNumber)
+    })
     this.root.addEventListener('change', e => {
       const src = e.target as HTMLInputElement
       if (src.id === 'book-file' && src.files?.[0]) {

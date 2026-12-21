@@ -347,6 +347,26 @@ function menu(a: App) {
     option('music', 'Spielmann', s.music && s.sound) +
     option('tips', 'Rat des Vogts', s.tips) +
     '</div>' +
+    (s.sound
+      ? '<div class="tuning">' +
+        (['land', 'song', 'signals'] as const)
+          .map(
+            (name, i) =>
+              '<label><span>' +
+              ['Dorf und Land', 'Saitenspiel', 'Befehle und Gefecht'][i] +
+              '</span><input aria-label="' +
+              ['Dorf und Land', 'Saitenspiel', 'Befehle und Gefecht'][i] +
+              '" type="range" min="0" max="100" step="1" value="' +
+              s.mix[name] +
+              '" data-tune="' +
+              name +
+              '" ' +
+              (name === 'song' && !s.music ? 'disabled' : '') +
+              '></label>'
+          )
+          .join('') +
+        '</div>'
+      : '') +
     (!a.net && !a.room
       ? '<div class="row wide">' +
         (a.edition.suggest ? button('dialog:install', offers[a.edition.suggest][0], false, 'home') : '') +

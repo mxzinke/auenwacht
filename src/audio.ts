@@ -1,5 +1,14 @@
 /** Klangkulisse von Auenwacht: vollständig im Browser erzeugt, ohne Audiodateien. */
 
+import { Soundings, type Near } from './soundings'
+
+export interface Mix {
+  land: number
+  song: number
+  signals: number
+}
+export const levels: Mix = { land: 85, song: 65, signals: 80 }
+
 export type Cue = 'click' | 'build' | 'ready' | 'trade' | 'warning' | 'bow' | 'hit' | 'win' | 'lose'
 
 type Sound = [at: number, from: number, to: number, decay: number, gain: number, attack?: number]
@@ -85,10 +94,14 @@ type Graph = ReturnType<typeof createGraph>
 
 export class Soundscape {
   private graph: Graph | null = null
+  private sources?: Soundings
+  private near: Near = {}
+  private localTimer?: number
+  private volume: Mix = levels
   private enabled = false
   private musicEnabled = false
   private disposed = false
-  private scene = { river: 0, battle: false, night: 0 }
+  private scene = { river: 0, battle: false, night: 0, feast: false }
   private applied: typeof this.scene | null = null
   private tickTimer: number | undefined
   private suspendTimer: number | undefined
@@ -106,7 +119,10 @@ export class Soundscape {
       let ctx: AudioContext | undefined
       try {
         ctx = new AudioContext()
-        this.graph = createGraph(ctx)
+        const graph = createGraph(ctx)
+        this.sources = new Soundings(ctx, graph.village)
+        this.graph = graph
+        this.mix(this.volume)
       } catch {
         // Ohne Audiogerät bleibt das Spiel stumm; die nächste Geste versucht es erneut.
         void ctx?.close().catch(() => undefined)
@@ -114,7 +130,22 @@ export class Soundscape {
       }
       document.addEventListener('visibilitychange', this.sync)
     }
-    this.sync()
+    if (this.graph.ctx.state !== 'running' || !this.tickTimer) this.sync()
+  }
+  mix(values: Mix) {
+    this.volume = values
+    if (!this.graph) return
+    const { ctx, signals, landscape, birdsong, volume } = this.graph
+    glide(ctx, signals, values.signals * 0.0125, 0.09)
+    glide(ctx, landscape, values.land * 0.012, 0.16)
+    glide(ctx, birdsong, values.land * 0.012, 0.16)
+    glide(ctx, volume, values.song * 0.013, 0.19)
+  }
+  toll(festive: boolean) {
+    if (this.enabled && !this.disposed && !document.hidden) this.sources?.toll(festive, this.near.bell?.pan)
+  }
+  private readonly listen = () => {
+    if (this.enabled && !document.hidden) this.sources?.listen(this.near, this.scene.night, this.scene.battle)
   }
 
   setEnabled(enabled: boolean): void {
@@ -134,13 +165,14 @@ export class Soundscape {
   }
 
   /** Merkt sich nur die Werte; der Sekundentakt blendet sie weich ein. */
-  setScene(river: number, battle: boolean, night: number): void {
-    this.scene = { river: clamp01(river), battle, night: clamp01(night) }
+  setScene(river: number, battle: boolean, night: number, near: Near = {}): void {
+    this.near = near
+    this.scene = { river: clamp01(river), battle, night: clamp01(night), feast: (near.fest?.gain ?? 0) > 0.16 }
   }
 
   cue(c: Cue): void {
     if (!this.graph || !this.enabled || document.hidden) return
-    const { ctx, master, noise } = this.graph
+    const { ctx, signals: master, noise } = this.graph
     const now = ctx.currentTime
     const { gap, tones = [], puffs = [], plucks = [], spacing = 0 } = CUES[c]
     if (now - (this.lastCue.get(c) ?? -Infinity) < gap) return
@@ -164,9 +196,12 @@ export class Soundscape {
     this.disposed = true
     document.removeEventListener('visibilitychange', this.sync)
     window.clearInterval(this.tickTimer)
+    window.clearInterval(this.localTimer)
     window.clearTimeout(this.suspendTimer)
     const graph = this.graph
     this.graph = null
+    this.sources?.dispose()
+    this.sources = undefined
     this.strings.clear()
     if (!graph) return
     glide(graph.ctx, graph.master, 0, 0.03)
@@ -179,9 +214,12 @@ export class Soundscape {
     const { ctx, master } = this.graph
     window.clearTimeout(this.suspendTimer)
     window.clearInterval(this.tickTimer)
+    window.clearInterval(this.localTimer)
     if (this.enabled && !document.hidden) {
       void ctx.resume().catch(() => undefined)
-      glide(ctx, master, 0.6, 0.25)
+      glide(ctx, master, 2.45, 0.25)
+      this.localTimer = window.setInterval(this.listen, 285)
+      this.listen()
       this.tickTimer = window.setInterval(this.tick, 1000)
       this.tick()
     } else {
@@ -201,23 +239,29 @@ export class Soundscape {
       this.nextBird = now + random(8, 24)
       singBird(graph, now + 0.1, this.scene.night)
     }
-    if (this.musicEnabled && now >= this.nextPhrase) {
+    if (this.musicEnabled && !this.scene.feast && now >= this.nextPhrase) {
       this.phraseEnd = this.playPhrase(graph, now + 0.15)
       this.nextPhrase = this.phraseEnd + (Math.random() < 0.35 ? random(28, 55) : random(5, 13))
     }
   }
 
   private applyScene({ ctx, wind, water, birds, music }: Graph): void {
-    const { river, battle, night } = this.scene
+    const { river, battle, night, feast } = this.scene
     const last = this.applied
-    if (last && battle === last.battle && Math.abs(river - last.river) < 0.03 && Math.abs(night - last.night) < 0.03)
+    if (
+      last &&
+      last.feast === feast &&
+      battle === last.battle &&
+      Math.abs(river - last.river) < 0.03 &&
+      Math.abs(night - last.night) < 0.03
+    )
       return
     if (last?.battle && !battle) this.nextPhrase = Math.max(this.nextPhrase, ctx.currentTime + 6)
     this.applied = this.scene
     glide(ctx, wind, 0.09 + night * 0.02 + (battle ? 0.03 : 0), 1.2)
     glide(ctx, water, 0.22 * river ** 1.5, 0.7)
     glide(ctx, birds, battle ? 0 : 1, 0.5)
-    glide(ctx, music, this.musicEnabled && !battle ? 0.5 - night * 0.12 : 0, 0.3)
+    glide(ctx, music, this.musicEnabled && !battle && !feast ? 0.5 - night * 0.12 : 0, 0.3)
   }
 
   private pluck(ctx: AudioContext, output: AudioNode, midi: number, at: number, gain: number): void {
@@ -357,7 +401,18 @@ function createGraph(ctx: AudioContext) {
     source.connect(output)
     source.start()
   }
-  const master = bus(0, ctx.destination)
+  // Lasse einen einzelnen Hammer oder das Ausklingen der Glocke unverändert.
+  // Treffen zugleich mehrere Hiebe, Hörner und Glocken ein, fange nur Spitzen ab.
+  const curve = Float32Array.from({ length: 4097 }, (_, i) => {
+    const x = i / 2048 - 1
+    return Math.abs(x) < 0.24 ? 3 * x : Math.sign(x) * (0.72 + 0.24 * Math.tanh((3 * Math.abs(x) - 0.72) / 0.24))
+  })
+  const output = new WaveShaperNode(ctx, { curve })
+  output.connect(ctx.destination)
+  const master = bus(0, bus(1 / 3, output))
+  const signals = bus(1, master),
+    landscape = bus(1, master)
+  const village = bus(1, landscape)
 
   // Kurzer, warmer Nachhall für Musik und Vögel.
   const room = renderNoise(ctx.sampleRate * 1.3)
@@ -369,15 +424,17 @@ function createGraph(ctx: AudioContext) {
   const warmth = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 3400, Q: 0.3 })
   warmth.connect(master)
   warmth.connect(bus(0.3, reverb))
-  const music = bus(0, warmth)
-  const birds = bus(1, master)
-  birds.connect(bus(0.7, reverb))
+  const volume = bus(1, warmth)
+  const music = bus(0, volume)
+  const birdsong = bus(1, master)
+  birdsong.connect(bus(0.7, reverb))
+  const birds = bus(1, birdsong)
   const perches = [-0.6, 0.1, 0.65].map(pan => new StereoPannerNode(ctx, { pan }))
   for (const perch of perches) perch.connect(birds)
 
   // Zwei langsame Schwingungen ohne kurzen gemeinsamen Takt formen die Böen.
   const noise = toBuffer(ctx, renderNoise(RATE * 9))
-  const wind = bus(0, master)
+  const wind = bus(0, landscape)
   const gusts = bus(0.65, wind)
   const windFilter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 380, Q: 0.3 })
   windFilter.connect(gusts)
@@ -392,12 +449,27 @@ function createGraph(ctx: AudioContext) {
     swell.start()
   }
   // Bach: gedämpftes Rauschen unter vielen kleinen Luftblasen.
-  const water = bus(0, master)
+  const water = bus(0, landscape)
   const current = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 650, Q: 0.5 })
   loop(noise, current)
   current.connect(bus(0.12, water))
   loop(toBuffer(ctx, renderBubbles()), water)
-  return { ctx, master, music, birds, perches, wind, water, noise }
+  return {
+    ctx,
+    master,
+    output,
+    music,
+    birds,
+    perches,
+    wind,
+    water,
+    noise,
+    landscape,
+    birdsong,
+    volume,
+    signals,
+    village,
+  }
 }
 
 function toBuffer(ctx: AudioContext, data: Float32Array, rate = RATE): AudioBuffer {

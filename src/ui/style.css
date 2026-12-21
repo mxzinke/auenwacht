@@ -2855,3 +2855,38 @@ td .relic {
     width: 13px;
   }
 }
+.tuning {
+  display: grid;
+  margin: 8px 0 5px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: #04141b75;
+  box-shadow: inset 0 0 0 1px #be9b6036;
+}
+.tuning label {
+  display: grid;
+  grid-template-columns: minmax(124px, 42%) 1fr;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  color: #ebdcbe;
+}
+.tuning input[type='range'] {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 0;
+  height: 34px;
+  margin: 0;
+  box-shadow: none;
+  background: transparent;
+  accent-color: var(--gold, #ebba69);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.tuning input:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.tuning label:has(input:disabled) {
+  color: #aba28e;
+}

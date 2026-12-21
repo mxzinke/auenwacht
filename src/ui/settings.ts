@@ -1,3 +1,4 @@
+import { levels, type Mix } from '../audio'
 import type { Hour } from '../world/sunlight'
 import type { Hit } from '../world/world'
 import { appearance, type Detail, type Quality } from '../world/quality'
@@ -44,6 +45,7 @@ export type Picked = { at: Point; reason: string }
 export interface Settings {
   quality: Quality
   detail: Detail
+  mix: Mix
   sound: boolean
   music: boolean
   light: Hour
@@ -75,6 +77,7 @@ export function preferences(): Settings {
   const fallback: Settings = {
     quality: 'normal',
     detail: appearance(),
+    mix: { ...levels },
     sound: false,
     music: false,
     light: 'cycle',
@@ -86,6 +89,11 @@ export function preferences(): Settings {
   }
   try {
     const s: Settings = { ...fallback, ...JSON.parse(read(PREFS) || '{}') }
+    const volume = s.mix
+    s.mix = { ...levels }
+    for (const key of Object.keys(levels) as (keyof Mix)[]) {
+      if (Number.isFinite(volume?.[key])) s.mix[key] = Math.max(0, Math.min(100, Math.round(volume[key])))
+    }
     s.detail = appearance(s.quality, s.detail === fallback.detail ? undefined : s.detail)
     return s
   } catch {

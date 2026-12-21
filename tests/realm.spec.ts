@@ -297,3 +297,50 @@ test('Die Abschrift ersetzt eine vollständig verlorene Chronik, ein anderer Sch
   expect(restored.towns[0].buildings[0]?.name).toBe('Rabenburg')
   expect(faults).toEqual([])
 })
+
+test('Spielmann · Im Hofrat haben Dorf, Saiten und Gefechte ihre eigene Lautstärke', async ({ page }) => {
+  const faults: string[] = []
+  page.on('pageerror', err => faults.push(err.message))
+  await page.addInitScript(() => {
+    AudioNode.prototype.connect = new Proxy(AudioNode.prototype.connect, {
+      apply(connect, source: AudioNode, args: unknown[]) {
+        const result = Reflect.apply(connect, source, args)
+        if (args[0] === source.context.destination) {
+          const meter = source.context.createAnalyser()
+          Reflect.apply(connect, source, [meter])
+          const samples = new Float32Array(meter.fftSize)
+          Object.defineProperty(window, 'level', {
+            configurable: true,
+            get() {
+              meter.getFloatTimeDomainData(samples)
+              return Math.max(...samples.map(Math.abs))
+            },
+          })
+        }
+        return result
+      },
+    })
+  })
+  const volume = () => page.evaluate(() => (window as Window & { level?: number }).level ?? -1)
+  await page.goto('./')
+  await shown(page)
+  const mix = (name: string) => page.locator('[data-tune="' + name + '"]')
+  await button(page, 'sound').click()
+  await expect.poll(volume).toBeGreaterThan(0.0001)
+  await button(page, 'dialog:menu').click()
+  await expect(mix('song')).toBeDisabled()
+  await button(page, 'music').click()
+  for (const name of ['song', 'land', 'signals']) await mix(name).fill('0')
+  await expect.poll(volume).toBeLessThan(0.00001)
+  await mix('land').fill('87')
+  await expect.poll(volume).toBeGreaterThan(0.0001)
+  await mix('song').fill('31')
+  await mix('signals').fill('62')
+  await page.reload()
+  await shown(page)
+  await button(page, 'dialog:menu').click()
+  await expect(mix('land')).toHaveValue('87')
+  await expect(mix('song')).toHaveValue('31')
+  await expect(mix('signals')).toHaveValue('62')
+  expect(faults).toEqual([])
+})
