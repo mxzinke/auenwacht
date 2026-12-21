@@ -160,44 +160,74 @@ export function paintAtlas() {
       g.fillRect((i * cell) / 4, 0, 4, cell)
     }
   })
+  // Paint leaves as layered strokes with a subtle light edge. A single
+  // broad-leaf spray has a strong central branch and a broken outline.
+  const leaflet = (x: number, y: number, d: number, a: number, light: number) => {
+    const sx = Math.cos(a) * d,
+      sy = Math.sin(a) * d
+    g.fillStyle = gray(light)
+    g.beginPath()
+    g.moveTo(x - sx, y - sy)
+    g.quadraticCurveTo(x + sy * 0.89, y - sx * 0.93, x + sx, y + sy)
+    g.quadraticCurveTo(x - sy * 0.77, y + sx * 0.75, x - sx, y - sy)
+    g.fill()
+    g.strokeStyle = 'rgba(255,253,218,.26)'
+    g.lineWidth = d * 0.094
+    g.beginPath()
+    g.moveTo(x - sx * 0.8, y - sy * 0.8)
+    g.lineTo(x + sx * 0.8, y + sy * 0.8)
+    g.stroke()
+  }
   tile(Skin.Leaves, () => {
-    g.fillStyle = '#c8c8bc'
+    g.fillStyle = '#b8bbaf'
     g.fillRect(0, 0, cell, cell)
-    for (let i = 0; i < 1580; i++) {
+    for (let i = 0; i < 249; i++) {
       const x = rng.n(0, cell),
         y = rng.n(0, cell),
-        r = rng.n(3, 19)
-      g.beginPath()
-      g.ellipse(x, y, r, r * 0.79, rng.n(-0.7, 0.7), 0, Math.PI * 2)
-      g.fillStyle = gray(rng.n(126, 290))
-      g.fill()
+        a = rng.n(-2.6, 0.4),
+        value = rng.n(163, 219)
+      for (let j = 0; j < 20; j++) {
+        const s = rng.n(0, 6.28),
+          w = rng.n(0, 21)
+        leaflet(x + Math.sin(s) * w, y + Math.cos(s) * w, rng.n(2, 7.3), a + rng.n(-0.7, 0.7), value + rng.n(-24, 22))
+      }
     }
   })
   tile(Skin.Spray, () => {
     g.clearRect(0, 0, cell, cell)
-    for (let i = 0; i < 29; i++) {
-      const az = rng.n(-1.192, 1.192),
-        dist = rng.n(0.12, 0.45)
-      const x = cell * (0.5 + Math.sin(az) * dist),
-        y = cell * (0.84 - Math.cos(az) * dist * 1.63)
-      g.lineWidth = rng.n(2, 6)
-      g.strokeStyle = '#767668'
+    const branch = (px: number, py: number, angle: number, d: number, depth: number, lum: number) => {
+      const x = px + Math.sin(angle) * d,
+        y = py - Math.cos(angle) * d
+      if (x < 12 || x > cell - 12 || y < 8 || y > cell - 6) return
+      g.strokeStyle = gray(depth > 1 ? 117 : 151)
+      g.lineWidth = depth * 1.52 + 1
       g.beginPath()
-      g.moveTo(cell * 0.5, cell * 0.95)
-      g.lineTo(x, y)
+      g.moveTo(px, py)
+      g.quadraticCurveTo(px + (x - px) * 0.53, py + (y - py) * 0.38, x, y)
       g.stroke()
-      for (let j = 0; j < 90; j++) {
-        const d = rng.n(0.18, 1.02),
-          r = rng.n(4, 15)
-        const a = cell * 0.5 + (x - cell * 0.5) * d + rng.n(-30, 30),
-          b = cell * 0.86 + (y - cell * 0.86) * d + rng.n(-33, 33)
-        if (a < 18 || a > cell - 18 || b < 18 || b > cell - 18) continue
-        g.beginPath()
-        g.ellipse(a, b, r, 0.59 * r, rng.n(-1.2, 1.2), 0, 2 * Math.PI)
-        g.fillStyle = gray(rng.n(145, 290))
-        g.fill()
+      if (depth > 0) {
+        const n = depth === 2 ? 6 : 5
+        for (let i = 0; i < n; i++) {
+          const t = 0.259 + ((i + 0.63) * 0.74) / n
+          const a = angle + (i % 2 === 0 ? -1 : 1) * rng.n(0.304, 1.076)
+          branch(px + (x - px) * t, py + (y - py) * t, a, d * rng.n(0.45, 0.65), depth - 1, lum + rng.n(-13, 15))
+        }
+      }
+      if (depth <= 1) {
+        const n = depth === 1 ? 10 : 17
+        for (let j = 0; j < n; j++) {
+          const t = rng.n(0.26, 1.1),
+            u = rng.n(-17, 17),
+            v = rng.n(-18, 10)
+          const bx = px + (x - px) * t + u,
+            by = py + (y - py) * t + v
+          if (bx < 14 || by < 15 || bx > cell - 14 || by > cell - 16) continue
+          leaflet(bx, by, rng.n(5.3, 14), angle - 1.55 + u * 0.068, lum + rng.n(-31, 11) + j * 0.815 - v * 0.74)
+        }
       }
     }
+    for (const s of [-1, 1]) branch(cell * 0.494, cell * 0.917, s * 0.761, cell * 0.377, 2, 188)
+    branch(cell * 0.51, cell * 0.9, 0.079, cell * 0.507, 2, 213)
   })
   tile(Skin.Fir, () => {
     g.clearRect(0, 0, cell, cell)
@@ -211,20 +241,20 @@ export function paintAtlas() {
       g.stroke()
     }
     const mid = cell / 2
-    for (let j = 0; j < 42; j++) {
-      const t = j / 42,
+    for (let j = 0; j < 28; j++) {
+      const t = j / 28,
         y = 7 + t * cell * 0.85
       for (const s of [-1, 1]) {
-        const end = mid + (1 - t * 0.86) * s * cell * rng.n(0.309, 0.481)
-        const z = y + rng.n(34, 76)
+        const end = mid + (1 - t * 0.86) * s * cell * rng.n(0.261, 0.453)
+        const z = Math.min(cell - 28, y + rng.n(22, 57))
         const c = rng.n(157, 243)
         line(mid, y, end, z, 4.6, c)
-        for (let l = 0; l < 25; l++) {
-          const a = l / 25
+        for (let l = 0; l < 18; l++) {
+          const a = l / 18
           const x = mid + (end - mid) * a,
             b = y + (z - y) * a
           const k = rng.n(-0.46, 1)
-          line(x, b, x + s * 11 * k, b + rng.n(12, 40), rng.n(2, 6), c + rng.n(-39, 49))
+          line(x, b, x + s * 11 * k, Math.min(cell - 12, b + rng.n(6, 31)), rng.n(2, 5.2), c + rng.n(-39, 49))
         }
       }
     }

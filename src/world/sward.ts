@@ -89,7 +89,7 @@ export const cover = `
   float annual=uSeason;
   vec3 colour=diffuseColor.rgb;
   if(annual>.5&&annual<1.5)colour*=mix(vec3(1.),vec3(.94,.976,.93),leaves);
-  if(annual>1.5&&annual<2.5)colour*=mix(vec3(1.),vec3(1.79,.851,.714),leaves);
+  if(annual>1.5&&annual<2.5)colour*=mix(vec3(1.),vec3(1.335,.899,.768),leaves);
   if(annual>2.5){
      float frost=clamp(.19+leaves*.63+(blade.a+gravel.r-1.)*.37+.061*vMeadow.y-.52*rock,.11,.95);
      colour=mix(colour*.74,vec3(.71,.81,.87)*(.88+.43*stroke),frost);
@@ -97,5 +97,5 @@ export const cover = `
   // Old snow survives on the highest, upward-facing ridges.
   float snow=smoothstep(7.7,10.6,vMeadow.y+(gravel.a-.5)*2.1)*(1.-rock*.76);
   diffuseColor.rgb=mix(colour,vec3(.764,.808,.85)*(.9+.52*stroke),snow);
-  diffuseColor.rgb*=1.-texture2D(uFoliage,vMapUv).g*.876;
+  diffuseColor.rgb*=1.-texture2D(uFoliage,vMapUv).g*vec3(.547,.478,.359);
 `

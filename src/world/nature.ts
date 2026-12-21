@@ -6,12 +6,14 @@ import { Bark, Wood, Straw, Gold, Stone, Leaf, tint } from './palette'
 import { dist, mirror, radius, segment, type State, type Point } from '../state'
 import { fence, cart } from './details'
 import { Land } from './land'
-import { spruce, bareTree } from './grove'
+import { bareTree } from './grove'
+import { leafy, fir } from './boughs'
 import { Skin } from './materials'
 
 type Instance = { x: number; y: number; z: number; yaw: number; scale: number; sy: number; color: number }
 export class Instances {
   items: Instance[] = []
+  distant?: T.BufferGeometry
   constructor(
     readonly geometry: T.BufferGeometry,
     readonly material: T.Material,
@@ -25,7 +27,8 @@ export class Instances {
   finish(parent: T.Group) {
     const groups = new Map<number, Instance[]>()
     for (const entry of this.items) {
-      const key = this.items.length < 200 ? 0 : Math.floor(entry.x / 17) * 100 + Math.floor(entry.z / 17)
+      const width = this.items.length < 200 ? 38 : this.distant ? 18 : 23
+      const key = Math.floor(entry.x / width) * 100 + Math.floor(entry.z / width)
       if (!groups.has(key)) groups.set(key, [])
       groups.get(key)!.push(entry)
     }
@@ -46,71 +49,11 @@ export class Instances {
     obj.receiveShadow = true
     obj.castShadow = this.casts
     obj.computeBoundingSphere()
+    if (this.distant) obj.userData.levels = [this.distant, this.geometry]
     return obj
   }
 }
 
-/** Every crown is made from the same few reusable tufts. The dark lower
- * canopy, trunks and highlighted tips read as separate layers in the sun. */
-function oak(seed: number, detail: boolean, season: number, birch = false, rich = false) {
-  if (season === 3) return bareTree(seed, detail, birch)
-  const k = new Kit(),
-    r = new Random(seed)
-  const bark = birch ? 0xdfd5bd : Bark
-  k.cylinder(0, -0.17, 0, birch ? 0.115 : 0.186, 0.078, 2.4, bark, 7, Skin.Wood, 0.59, false)
-  if (birch)
-    for (let i = 0; i < 11; i++)
-      k.cylinder(0, 0.134 * i + 0.119, 0, 0.118 - 0.0034 * i, 0.118 - 0.0034 * i, r.n(0.011, 0.026), 0x726456, 7)
-  const canopy =
-    season === 2
-      ? birch
-        ? 0xf9bd35
-        : 0xef9345
-      : season === 1
-        ? birch
-          ? 0x98b658
-          : 0x78a24f
-        : birch
-          ? 0xacc968
-          : 0x89b355
-
-  const n = detail ? (rich ? 16 : 12) : 7
-  for (let i = 0; i < n; i++) {
-    const t = i / n,
-      a = t * 2.39 * tau,
-      s = Math.sqrt(1 - t) * (birch ? 0.706 : 1.04)
-    const x = Math.sin(a) * s,
-      z = Math.cos(a) * s,
-      h = (birch ? 1.87 : 1.73) + t * (birch ? 2.16 : 1.41) + r.n(-0.16, 0.19)
-    const size = r.n(0.687, 0.967) * (birch ? 0.744 : 1) * (detail ? 1 : 1.19)
-    const col = tint(canopy, r.n(0.87, 1.09) * (0.86 + 0.267 * t))
-    if (detail && i < 6) k.beam([0, 0.824 + r.n(0, 0.63), 0], [x, h, z], birch ? 0.061 : 0.099, bark)
-    k.blob(x, h, z, size * 0.88, size * r.n(0.69, 0.93), size * 0.88, col, 0.56, 0.131, Skin.Leaves, true)
-    const sprays = detail ? (rich ? 7 : 5) : 4
-    for (let l = 0; l < sprays; l++) {
-      const b = (l * tau) / sprays + i,
-        dx = Math.sin(b),
-        dz = Math.cos(b)
-      const off = r.n(-0.33, 0.364)
-      const qx = x + dx * size * 0.684,
-        qz = z + dz * size * 0.684,
-        y = h + off * size
-      const w = r.n(0.47, 0.807) * size,
-        v = r.n(0.455, 0.93) * size
-      const u = size * r.n(0.21, 0.468)
-      k.quad(
-        [qx - w * dz - u * dx, y - v * 0.68, qz + w * dx - u * dz],
-        [qx + w * dz - u * dx, y - v * 0.68, qz - w * dx - u * dz],
-        [qx + w * dz + u * dx, y + v * 0.93, qz - w * dx + u * dz],
-        [qx - w * dz + u * dx, y + v * 0.93, qz + w * dx + u * dz],
-        tint(col, r.n(0.97, 1.25)),
-        Skin.Spray,
-        [0.46, 0.52, 1.23, 1.44]
-      )
-    }
-  }
-  return k.geometry()
-}
 function bush(seed: number) {
   const k = new Kit(),
     r = new Random(seed)
@@ -246,29 +189,42 @@ export class FloraPaint {
   constructor(mat: T.Material) {
     this.leaves = mat.clone()
     this.leaves.alphaTest = 0.389
-    // Thin the foreground canopy only along the sight line when looking
-    // closely. The forest still casts its shadow and keeps its roots.
+    // Exclude only the whole tree crossed by the sight line. An
+    // instance-wide vertex decision leaves no stippling in the sky or on
+    // the cart. Unaffected trees keep their original silhouettes.
     this.leaves.onBeforeCompile = shader => {
       shader.uniforms.uFocus = this.focus
-      shader.fragmentShader =
-        'uniform float uFocus;\n' +
-        shader.fragmentShader.replace(
-          '#include <alphatest_fragment>',
+      shader.vertexShader =
+        'uniform float uFocus; varying float vCluster;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
           `
-        #include <alphatest_fragment>
-        float focus=abs(uFocus);
-        if(focus>0. && focus<36.) {
-          float near=vViewPosition.z/max(1.,focus);
-          float centre=length(vViewPosition.xy/max(.01,vViewPosition.z));
-          float veil=uFocus<0.
-            ? (1.-smoothstep(.88,.96,near))*(1.-smoothstep(.096,.26,centre))*(1.-smoothstep(27.,36.,focus))
-            : (1.-smoothstep(.59,.805,near))*(1.-smoothstep(.13,.451,centre))*(1.-smoothstep(17.,25.5,focus));
-          if(veil>0.){
-            float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-            if(grain<veil)discard;
+          #include <begin_vertex>
+          vCluster=uv.x>.25 && uv.y>.5 && uv.y<.75?1.:0.;
+          #ifdef USE_INSTANCING
+          float focus=abs(uFocus);
+          if(focus>0. && focus<(uFocus<0.?39.:27.)) {
+            mat4 eye=modelViewMatrix*instanceMatrix;
+            vec3 root=eye[3].xyz;
+            vec3 canopy=root+eye[1].xyz*4.77;
+            float r=length(instanceMatrix[0].xyz);
+            float reach=(-root.z-.5*eye[1].z)/focus;
+            float clear=uFocus<0.?1.05: .48;
+            float side=abs(root.x);
+            if(reach<(uFocus<0.?.963:.782) && root.y<clear && canopy.y>-.36 && side<clear+1.51*r)
+              transformed=vec3(0.);
           }
-        }
-      `
+          #endif
+        `
+        )
+      shader.fragmentShader =
+        'varying float vCluster;\n' +
+        shader.fragmentShader.replace(
+          '#include <normal_fragment_begin>',
+          `
+          #include <normal_fragment_begin>
+          if(vCluster>.5 && !gl_FrontFacing)normal=-normal;
+        `
         )
     }
   }
@@ -300,7 +256,7 @@ export class Flora extends T.Group {
     }
     this.screened.clear()
     if (!p) return dirty
-    const span = Math.min(10, 6 / Math.tan(tilt) + 1.4)
+    const span = Math.min(17, 8.5 / Math.tan(tilt) + 1.4)
     for (const group of [this.detail, this.distant]) {
       for (const part of group.children) {
         if (!(part instanceof T.InstancedMesh) || !part.userData.crown) continue
@@ -331,13 +287,31 @@ export class Flora extends T.Group {
   }
   // Three does frustum checks, but a tree that is fully behind the far
   // mist still consumes vertex work. Skip whole districts beyond it.
-  range(x: number, z: number, far: number) {
+  private lastView: number[] = []
+  range(eye: T.Vector3, far: number, level: Level) {
+    const { x, y, z } = eye
+    const a = this.lastView
+    if (
+      a.length &&
+      Math.abs(a[0] - x) + Math.abs(a[1] - y) + Math.abs(a[2] - z) + Math.abs(a[3] - far) < 0.63 &&
+      a[4] === level
+    )
+      return
+    this.lastView = [x, y, z, far, level]
     for (const group of [this, this.detail, this.distant]) {
       for (const part of group.children) {
         if (part instanceof T.InstancedMesh && part.boundingSphere) {
           const b = part.boundingSphere
           const extent = far + b.radius
-          part.visible = (b.center.x - x) ** 2 + (b.center.z - z) ** 2 < extent * extent
+          const d2 = (b.center.x - x) ** 2 + (b.center.z - z) ** 2 + (b.center.y - y) ** 2
+          part.visible = d2 < extent * extent
+          const levels = part.userData.levels
+          if (part.visible && levels) {
+            // A whole draw changes detail together. Use a little hysteresis
+            // around the boundary to avoid toggling while orbiting a tree.
+            const cutoff = [14, 31, 46, 68][level] + b.radius * 0.52 + (part.geometry === levels[1] ? 3 : 0)
+            part.geometry = levels[Number(d2 < cutoff * cutoff)]
+          }
         }
       }
     }
@@ -357,10 +331,8 @@ export function vegetation(
   software = false
 ) {
   const group = new Flora()
-  const low = level === 0
   const season = land.season.value,
-    winter = season === 3,
-    rich = level >= 2
+    winter = season === 3
   const rnd = new Random(1451),
     g = land.g
   const bundles: Instances[] = []
@@ -370,12 +342,18 @@ export function vegetation(
     bundles.push(b)
     return b
   }
-  const pines = [make(spruce(32, level, winter), !software, trees), make(spruce(37, 0, winter), !software, trees)]
-  const oaks = [
-    make(oak(127, !low, season, false, rich), !software, trees),
-    make(oak(31, false, season), !software, trees),
-    make(oak(639, !low, season, true, level === 3), !software, trees),
-  ]
+  function treeModels(maker: (level: Level) => T.BufferGeometry) {
+    const b = make(maker(level), !software, trees)
+    if (level > 0) b.distant = maker(0)
+    return b
+  }
+  const pines = [32, 85].map(seed => treeModels(l => fir(seed, l, winter)))
+  const oaks = (['oak', 'beech', 'birch'] as const).map((kind, i) =>
+    treeModels(l => {
+      const seed = [127, 56, 639][i]
+      return winter ? bareTree(seed, l > 0, i === 2) : leafy(seed, l, season, kind)
+    })
+  )
   const clump = make(bush(113), !software),
     stones = make(rock(38, 0x928e7e)),
     ore = make(rock(31, 0x746663))
@@ -503,20 +481,21 @@ export function vegetation(
   function tree(x: number, z: number, scale: number, evergreen: boolean, near: boolean) {
     const y = land.y(x, z),
       angle = rnd.n(0, tau)
-    const variant =
-      !evergreen && rich && near && hash(Math.floor(2 * x), Math.floor(z * 2)) < 0.228 ? 2 : near ? 0 : 1
+    const id = hash(Math.floor(2 * x), Math.floor(z * 2))
+    const variant = evergreen ? Number(id < 0.48) : id < 0.18 ? 2 : id < 0.56 ? 1 : 0
     const color = winter
       ? rnd.pick([0xf5ebdf, 0xe5f2fb, 0xfffcf5])
       : !evergreen && season === 2
-        ? rnd.pick([0xffea99, 0xffdc83, 0xff9543, 0xffbb78, 0xffe6a4, 0xff8844, 0xffb0a7])
+        ? rnd.pick([0xfffdb5, 0xfff3ca, 0xffce98, 0xf3cb87, 0xfffbde, 0xf2aca1, 0xd4e1b5])
         : evergreen
-          ? rnd.pick([0xc8e4ed, 0xc0dfee, 0xe6f3ff, 0xdbe7ba, 0xffffdb])
-          : rnd.pick([0xe6f4bf, 0xe3f4aa, 0xe9ffc1, 0xffce84, 0xebffd1, 0xc8eea0, 0xb8e6d9])
-    const sy = scale * rnd.n(0.92, 1.24)
+          ? rnd.pick([0xf3f4ed, 0xc9dfee, 0xe6f3ff, 0xdbe7ca, 0xffffdb])
+          : rnd.pick([0xfff3e8, 0xe3f7de, 0xf1ffea, 0xffebce, 0xf6ffd1, 0xc8eed2, 0xd6e8ed])
+    const sy = scale * rnd.n(0.953, 1.23)
     ;(evergreen ? pines : oaks)[variant].add(x, y - 0.05, z, angle, scale, sy, color)
     silhouettes?.[evergreen ? 0 : 1].add(x, y - 0.05, z, angle, scale, sy, color)
-    if (y < 3.12) land.crown(x, z, scale * (evergreen ? 1.31 : 1.75), y + sy * (evergreen ? 4.7 : 3.88))
-    shadow(x, z, scale * (evergreen ? 2.36 : 2.91))
+    if (y < 3.12)
+      land.crown(x, z, scale * (evergreen ? 1.31 : 1.75), y + sy * (evergreen || variant === 2 ? 5.26 : 4.65))
+    shadow(x, z, scale * (evergreen ? 1.97 : 2.43))
     if (near && rnd.chance(0.41))
       clump.add(
         x + 0.55,
@@ -529,7 +508,7 @@ export function vegetation(
       )
   }
   // Poisson-like jitter. A tree's roots always respect roads, houses and walls.
-  const span = low ? 1.95 : 1.61
+  const span = 1.72
   for (let iz = g.z0 + 0.4; iz < g.z0 + g.h - 1; iz += span) {
     for (let ix = g.x0 + 0.5; ix < g.x0 + g.w - 1; ix += span) {
       // A building removes overlapping plants only. Later candidates
@@ -566,10 +545,13 @@ export function vegetation(
         }
         if (rocky) continue
       }
-      if (wild || rnd.chance(0.145 + noise(x * 0.11, z * 0.13) * 0.053)) {
-        const scale = rnd.n(0.62, wild ? 1.32 : 0.961)
+      const grain = noise(x * 0.127, z * 0.101)
+      const inner = wild && land.zone(x + 2, z) === 1 && land.zone(x, z - 2) === 1
+      if (wild ? rnd.chance((inner ? 0.294 : 0.448) + grain * 0.29) : rnd.chance(0.047 + grain * 0.114)) {
+        const scale = wild ? rnd.n(0.84, inner ? 1.52 : 1.324) : rnd.n(0.611, 0.934)
         if (clear(x, z, scale * 1.14) && road > scale * 0.86 && y < 9.3 && !nearCrops(x, z)) {
-          const pine = (wild && rnd.chance(0.57)) || (zone === 6 && rnd.chance(0.88))
+          const pine =
+            (wild && rnd.chance(0.213 + 0.61 * noise(x * 0.047, z * 0.051))) || (zone === 6 && rnd.chance(0.88))
           tree(x, z, scale, pine, close)
         }
       } else if (rnd.chance(0.22)) {

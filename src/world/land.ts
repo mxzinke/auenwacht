@@ -333,7 +333,7 @@ export class Land {
     const px = ((x - x0) * 1024) / (w - 1),
       pz = ((z - z0) * 860) / (h - 1),
       radius = (r * 1024) / (w - 1)
-    const peak = Math.round(Math.min(1, height / 8) * 255)
+    const peak = Math.round(Math.min(1, height / 12) * 255)
     const endX = Math.min(1024, px + radius),
       endZ = Math.min(860, pz + radius)
     for (let j = Math.max(0, Math.floor(pz - radius)); j < endZ; j++) {
@@ -570,9 +570,9 @@ export function water(land: Land) {
       float steps=uDetail<.5?3.:uDetail<1.5?6.:uDetail<2.5?9.:13.;
       for(int i=1;i<=13;i++){
         if(float(i)>steps)break;
-        float height=5.1*float(i)/steps;
+        float height=7.6*float(i)/steps;
         vec2 ray=p+(slope+wave*.53)*height;
-        float top=texture2D(uCanopy,(ray-uBounds.xy)/uBounds.zw).r*8.;
+        float top=texture2D(uCanopy,(ray-uBounds.xy)/uBounds.zw).r*12.;
         trees=max(trees,smoothstep(-.2,.22,top-height));
       }
       vec3 sky=vec3(.25,.414,.623);
