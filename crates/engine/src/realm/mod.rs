@@ -19,7 +19,8 @@ pub use raids::Incursion;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-const YEAR: u32 = 16 * 60 * HZ;
+pub(crate) const HARVEST: [u32; 4] = [3, 4, 5, 1];
+pub(crate) const YEAR: u32 = 16 * 60 * HZ;
 const TITHE: u32 = 120 * HZ;
 const REACH: [f32; 3] = [26., 34., 42.];
 const RAISE: [Goods; 2] = [[12, 10, 0, 0, 0, 0, 3], [24, 28, 0, 0, 0, 5, 8]];
@@ -51,6 +52,20 @@ const WELCOME: [Goods; 9] = [
 pub fn radius(rank: u8) -> f32 {
     REACH[usize::from(rank.min(2))]
 }
+fn place_name(town: &Town, i: usize) -> &str {
+    let p = PLACES[i];
+    if p.kind == Ruin
+        && let Some(b) = town
+            .buildings
+            .iter()
+            .flatten()
+            .find(|b| b.kind == Kind::Castle && b.at == p.at)
+    {
+        return &b.name;
+    }
+    p.name
+}
+
 fn price(i: usize) -> Goods {
     match PLACES[i].kind {
         Ruin => [16, 13, 0, 0, 4, 0, 5],
@@ -87,7 +102,7 @@ pub(crate) fn catalog() -> serde_json::Value {
         })
         .collect();
     json!({"places":places,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
-        "tithe":TITHE,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog()})
+        "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog()})
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -206,6 +221,26 @@ impl Game {
             return;
         };
         r.buildings(self);
+        // A forester is the one building needed to restart production. Even
+        // after a raid there is always a slow way back to those four logs.
+        if self.tick.is_multiple_of(15 * HZ)
+            && self.towns[0].stock[WOOD] < Kind::Woodcutter.plan().price[WOOD]
+            && !self.towns[0]
+                .buildings
+                .iter()
+                .flatten()
+                .any(|b| b.kind == Kind::Woodcutter)
+        {
+            self.towns[0].stock[WOOD] += 1;
+            self.towns[0].produced[WOOD] += 1;
+            if self.towns[0].stock[WOOD] == Kind::Woodcutter.plan().price[WOOD] {
+                self.note(
+                    0,
+                    "Die Familien haben genug Holz für ein Forsthaus gesammelt.",
+                    "ready",
+                );
+            }
+        }
         if self.tick.is_multiple_of(HZ) {
             r.explore(self);
             r.court_step(self);

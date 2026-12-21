@@ -352,3 +352,38 @@ fn the_scribes_preserve_castle_names_and_check_the_seal() {
     assert_eq!(duel.towns[0].home_name(), "Hirschfels");
     assert_eq!(duel.towns[1].home_name(), "Neu-Rabenstein");
 }
+
+#[test]
+fn the_first_families_can_gather_wood_even_if_the_liege_spent_every_log() {
+    let mut g = found();
+    order(&mut g, Kind::Quarry, [-13., -15.]);
+    order(&mut g, Kind::Farm, [-11., 5.]);
+    order(&mut g, Kind::Market, [-6., 6.]);
+    order(&mut g, Kind::Smithy, [5., 5.]);
+    assert_eq!(g.towns[0].stock[WOOD], 0);
+    // Goods were spent on construction. The merchants need not intervene.
+    g.step(60 * HZ);
+    assert_eq!(g.towns[0].stock[WOOD], 4);
+    order(&mut g, Kind::Woodcutter, [-14., -5.]);
+    g.step(45 * HZ);
+    assert!(g.towns[0].produced[WOOD] >= 4);
+}
+
+#[test]
+fn the_harvest_follows_the_year_only_in_the_march() {
+    let mut g = found();
+    order(&mut g, Kind::Farm, [-11., 5.]);
+    let season = 240 * HZ;
+    for (i, batch) in [3, 4, 5, 1, 3].into_iter().enumerate() {
+        g.step(i as u32 * season - g.tick);
+        g.towns[0].stock[GRAIN] = 0;
+        let before = g.towns[0].produced[GRAIN];
+        for _ in 0..90 * HZ {
+            g.step(1);
+            if g.towns[0].produced[GRAIN] != before {
+                break;
+            }
+        }
+        assert_eq!(g.towns[0].produced[GRAIN] - before, batch);
+    }
+}

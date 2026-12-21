@@ -256,11 +256,13 @@ export class FloraPaint {
           '#include <alphatest_fragment>',
           `
         #include <alphatest_fragment>
-        if(uFocus>0. && uFocus<25.5) {
-          float near=vViewPosition.z/max(1.,uFocus);
+        float focus=abs(uFocus);
+        if(focus>0. && focus<36.) {
+          float near=vViewPosition.z/max(1.,focus);
           float centre=length(vViewPosition.xy/max(.01,vViewPosition.z));
-          float veil=(1.-smoothstep(.59,.805,near))*(1.-smoothstep(.13,.451,centre));
-          veil*=1.-smoothstep(17.,25.5,uFocus);
+          float veil=uFocus<0.
+            ? (1.-smoothstep(.88,.96,near))*(1.-smoothstep(.096,.26,centre))*(1.-smoothstep(27.,36.,focus))
+            : (1.-smoothstep(.59,.805,near))*(1.-smoothstep(.13,.451,centre))*(1.-smoothstep(17.,25.5,focus));
           if(veil>0.){
             float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
             if(grain<veil)discard;

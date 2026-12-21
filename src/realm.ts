@@ -42,6 +42,7 @@ export interface March {
   upgrade: Goods[]
   prestige: number[]
   year: number
+  harvest: number[]
   tithe: number
   work: number
   guide: Kind[]
@@ -134,3 +135,16 @@ export const seasonIndex = (s: State, m: March) => Math.floor(s.tick / (m.year /
 export const season = (s: State, m: March) =>
   seasons[seasonIndex(s, m) % 4] + ' ' + (1204 + Math.floor(s.tick / m.year))
 export const rankName = ['Wohnturm', 'Ringburg', 'Steinburg']
+
+export function crop(s: State, m: March) {
+  return m.harvest[seasonIndex(s, m) % 4]
+}
+export function harvest(s: State, m: March) {
+  const count = crop(s, m)
+  return (
+    season(s, m) +
+    ' · Die Kornhöfe liefern ' +
+    (count === 1 ? 'einen Sack' : count + ' Säcke') +
+    ' je Fuhre. Im Winter leben die Leute von den Vorräten der Ernte.'
+  )
+}

@@ -175,6 +175,19 @@ function status(a: App) {
             : 'Der Bote ist unterwegs'
     return action('dialog:match', text, svg('people') + '<b>' + text + '</b>' + svg('right'), 'banner')
   }
+  if (a.following && !a.paused)
+    return action(
+      'unfollow',
+      'Blick lösen',
+      svg(a.following.who === 'wagon' ? 'mark' : 'shield') +
+        '<b>' +
+        (a.following.who === 'wagon' ? 'Beim Wagen' : 'Trupp ' + a.following.id) +
+        '</b>' +
+        svg('close'),
+      'banner',
+      false,
+      'Freier Blick · F'
+    )
   if (a.paused && !a.net) return action('pause', 'Weiter', svg('play') + '<b>Pause</b>', 'banner')
   return ''
 }

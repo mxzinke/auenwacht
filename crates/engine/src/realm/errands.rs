@@ -199,7 +199,7 @@ impl Realm {
         game.towns[0].pay(q.price)?;
         let quest = self.petitions.remove(k);
         let waits = matches!(quest.task, Watch | Escort);
-        let name = place.name;
+        let name = place_name(&game.towns[0], quest.place);
         let message = match quest.task {
             Watch => format!("{name} · Haltet 25 Sekunden Wache."),
             Escort => format!("{name} · Bestimmt einen Trupp als Geleit."),
@@ -288,7 +288,8 @@ impl Realm {
             game,
             format!(
                 "{} · Bitte erfüllt. Euer Ansehen steigt um {}. Das Haus dankt Euch.",
-                place.name, q.fame
+                place_name(&game.towns[0], q.place),
+                q.fame
             ),
             Some(q.place),
             "trade",

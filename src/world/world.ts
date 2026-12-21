@@ -653,19 +653,19 @@ export class World {
       this.flagPaint[i + 2].map = this.cloth[post.owner ?? 2]
     })
   }
-  render(t: number, dt: number, night = 0, plot: Point | null = null) {
+  render(t: number, dt: number, night = 0, plot: Point | null = null, following = false) {
     const software = this.pass.software
     const changes = (Object.keys(this.goal) as (keyof View)[]).some(k => this.view[k] !== this.goal[k])
     if (software && changes) this.movingUntil = performance.now() + 118
     this.updateCamera(dt, software)
-    this.paints.focus.value = this.entrance ? 0 : this.view.distance
+    this.paints.focus.value = this.entrance ? 0 : following ? -this.view.distance : this.view.distance
     if (this.flora?.clearView(plot, this.view.yaw, this.view.tilt)) {
       this.pass.invalidate()
       this.renderer.shadowMap.needsUpdate = true
     }
     const navigating = software ? changes || performance.now() < this.movingUntil : changes
     if (this.landscape.march) this.flora?.range(this.camera.position.x, this.camera.position.z, this.mist.far + 5)
-    this.flora?.coarse(software && navigating)
+    this.flora?.coarse(software && navigating && !following)
     this.setNight(night)
     for (let i = 0; i < this.windmills.length; i++) this.windmills[i].rotation.z = 0.528 + t * 0.439 + i
     this.terrainWater.material.uniforms.uTime.value = t

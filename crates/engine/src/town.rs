@@ -535,6 +535,11 @@ impl Town {
             let travel = b.travel;
             let b = self.buildings[i].as_mut().unwrap();
             let plan = b.kind.plan();
+            let batch = if self.march && b.kind == Kind::Farm {
+                crate::realm::HARVEST[(tick / (crate::realm::YEAR / 4) % 4) as usize]
+            } else {
+                plan.batch
+            };
             match b.phase {
                 Phase::Arriving => b.set(
                     Phase::Building,
@@ -561,7 +566,7 @@ impl Town {
                     }
                 }
                 Phase::Waiting => {
-                    if !b.on || self.stock[plan.output.unwrap()] + plan.batch > LIMIT {
+                    if !b.on || self.stock[plan.output.unwrap()] + batch > LIMIT {
                         continue;
                     }
                     if let Some(good) = plan.input {
@@ -577,10 +582,10 @@ impl Town {
                 Phase::Working => b.set(Phase::Delivering, travel),
                 Phase::Delivering => {
                     let good = plan.output.unwrap();
-                    if self.stock[good] + plan.batch <= LIMIT {
-                        self.stock[good] += plan.batch;
-                        b.made += plan.batch;
-                        self.produced[good] += plan.batch;
+                    if self.stock[good] + batch <= LIMIT {
+                        self.stock[good] += batch;
+                        b.made += batch;
+                        self.produced[good] += batch;
                         b.set(Phase::Waiting, 1);
                     }
                 }

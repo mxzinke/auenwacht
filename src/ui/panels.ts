@@ -1,3 +1,4 @@
+import { crop, harvest } from '../realm'
 import { stronghold } from './names'
 import type { App } from '../app'
 import {
@@ -7,6 +8,7 @@ import {
   bannerNames,
   companies,
   type Kind,
+  type Plan,
   type Building,
   type Job,
   type Goods,
@@ -22,6 +24,7 @@ import { lineTool, fortType } from './field'
 import { book, castlePage, placePage, firstCastle } from './fief'
 import type { Panel } from './settings'
 
+const batch = (a: App, p: Plan) => (a.state.realm && p.kind === 'farm' ? crop(a.state, a.catalog.march!) : p.batch)
 const descriptions: Record<Kind, string> = {
   castle: 'Sitz Eurer Wache. Das Tor hält feindliche Trupps auf.',
   market: 'Träger liefern Waren hier ab. Hier tauscht Ihr Vorräte gegen Taler.',
@@ -135,7 +138,7 @@ function plans(a: App) {
                 ? 'Erzader nötig'
                 : p.input !== null
                   ? goods[p.input] + ' → ' + goods[p.output!]
-                  : p.batch + ' ' + goods[p.output!] + ' pro Fuhre'
+                  : batch(a, p) + ' ' + goods[p.output!] + ' pro Fuhre'
     const info = placed ? '<small>Zur Schmiede</small>' : cost(p.price, town.stock)
     return action(
       actionId,
@@ -166,7 +169,7 @@ function workState(b: Building, a: App) {
   if (
     (b.phase === 'waiting' || b.phase === 'delivering') &&
     p?.output != null &&
-    a.town.stock[p.output] + p.batch > a.catalog.limit
+    a.town.stock[p.output] + batch(a, p) > a.catalog.limit
   )
     return 'Lager voll'
   return {
@@ -279,6 +282,7 @@ function site(a: App) {
     )
   }
   html += tip(descriptions[k])
+  if (k === 'farm' && a.state.realm) html += tip(harvest(a.state, a.catalog.march!))
   if (!plan) return html + button('panel:' + (k === 'castle' ? 'castle' : 'trade'), 'Öffnen', true)
   html += `<div class="spread"><b>${workState(b, a)}</b><span>${b.disruption ? time(b.disruption) : b.left > 1 ? time(b.left) : ''}</span></div>`
   if (b.disruption) html += meter(1 - b.disruption / 450)
@@ -286,7 +290,7 @@ function site(a: App) {
   if (plan.output !== null) {
     const sec = Math.round((plan.work * (b.rich ? 2 / 3 : 1) + b.travel * 2) / 10)
     html += `<div class="detail">${b.rich ? '<strong>Guter Grund · raschere Arbeit</strong>' : ''}
-    <span>Je Fuhre <b>${plan.batch} ${goods[plan.output]}</b></span>
+    <span>Je Fuhre <b>${batch(a, plan)} ${goods[plan.output]}</b></span>
     <span>Lieferweg <b>${length(b.path).toFixed(1).replace('.', ',')} Schritt · ${time(b.travel)}</b></span>
     <span>Arbeit und Wege <b>rund ${sec} Sek.</b></span>
     <span>Bisher geliefert <b>${b.made} ${goods[plan.output]}</b></span></div>`
@@ -487,6 +491,7 @@ function commands(a: App) {
       false,
       'Umschalt und rechte Taste für ein weiteres Ziel'
     ) +
+    button('follow:' + main.id, 'Mitziehen') +
     '</div>' +
     tip(
       a.extend
@@ -655,6 +660,7 @@ function ledger(a: App, log = false) {
     tip(
       `Je Ware passen ${a.catalog.limit} Stück ins Lager. Dorf und Wache verzehren zusammen rund ${Math.ceil((t.residents + a.units.length) / 9)} Brot alle 45 Sekunden. Hunger lähmt Hand und Schwert.`
     ) +
+    (a.state.realm ? tip(harvest(a.state, a.catalog.march!)) : '') +
     `<div class="row">${button('panel:trade', 'Zum Markt')}${button('panel:paths', 'Wege prüfen')}</div>`
   )
 }

@@ -96,6 +96,7 @@ export class App {
   plan?: Estimate
   planIssue = ''
   private forecastKey = ''
+  following?: { who: 'squad' | 'wagon'; id: number }
   ping: { at: Point; ts: number } | null = null
   box: { x: number; y: number; u: number; v: number } | null = null
   readonly hud = new Hud(this)
@@ -538,6 +539,21 @@ export class App {
       this.polling = false
     }
   }
+  releaseView() {
+    if (!this.following) return
+    this.following = undefined
+    this.hud.draw()
+  }
+  private track() {
+    const f = this.following
+    if (!f) return
+    const at =
+      f.who === 'squad'
+        ? this.state.squads.find(u => u.side === this.side && u.id === f.id && u.hp > 0)?.at
+        : this.state.realm?.wagons.find(w => w.quest.id === f.id)?.at
+    if (at) this.world.lookAt(at)
+    else this.releaseView()
+  }
   private draw = (now: number) => {
     requestAnimationFrame(this.draw)
     if (this.busy || document.hidden) return
@@ -547,6 +563,7 @@ export class App {
     const s = this.state,
       w = this.world
     this.input.frame(dt)
+    this.track()
     const speed = this.net ? (this.status === 'playing' ? 1 : 0) : this.running ? this.speed : 0
     const tick = s.tick + clamp((now - this.lastChange) * 0.01 * speed)
     this.elapsed += dt * (this.intro ? 1 : Math.max(0.25, speed))
@@ -565,7 +582,8 @@ export class App {
       this.elapsed,
       dt,
       this.night,
-      w.blueprint.group.visible && this.tool && !lineTool(this.tool) ? this.mark : null
+      w.blueprint.group.visible && this.tool && !lineTool(this.tool) ? this.mark : null,
+      !!this.following
     )
     this.hud.paint()
     const river = w.landscape.river
@@ -596,6 +614,7 @@ export class App {
     }
   }
   clear() {
+    this.following = undefined
     this.extend = false
     this.gather = undefined
     this.party = []
@@ -614,6 +633,7 @@ export class App {
   cancel() {
     if (this.modal) this.dismiss()
     else if (this.hidden) this.hidden = false
+    else if (this.following) this.releaseView()
     else if (this.mark) this.pointer = this.mark = null
     else if (this.from) this.from = null
     else if (this.tool || this.panel || this.selected) this.clear()
@@ -959,6 +979,19 @@ export class App {
           this.world.lookAt(this.catalog.march.places[i].at, 29)
         break
       }
+      case 'unfollow':
+        this.releaseView()
+        break
+      case 'follow': {
+        const id = n || this.ids[0]
+        const u = this.units.find(u => u.id === id && u.hp)
+        if (u) {
+          this.clear()
+          this.world.lookAt(u.at, 20)
+          this.following = { who: 'squad', id }
+        }
+        break
+      }
       case 'escort':
       case 'locate-wagon': {
         const w = this.state.realm?.wagons.find(q => q.quest.id === n)
@@ -969,6 +1002,7 @@ export class App {
         } else {
           this.clear()
           this.world.lookAt(w.at, 23)
+          if (w.quest.task !== 'watch') this.following = { who: 'wagon', id: n }
         }
         break
       }
@@ -1040,6 +1074,7 @@ export class App {
         this.input.zoom(v === 'in' ? 0.8 : 1.25)
         break
       case 'reset':
+        this.releaseView()
         this.world.reset()
         break
       case 'assign':

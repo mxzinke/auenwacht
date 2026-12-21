@@ -3,6 +3,7 @@ import type { App } from '../app'
 import { estimate } from '../engine'
 import { built, dist, homes, time, type Point, type Squad } from '../state'
 import {
+  harvest,
   domains,
   rankName,
   seats,
@@ -156,12 +157,25 @@ function firstNeed(a: App) {
   const step = guides[r.chapter]
   const worker = kind !== 'market' && kind !== 'house'
   const reason = !can(plan.price, a.town.stock)
-    ? 'Die Träger sammeln noch Vorräte.'
+    ? kind === 'woodcutter'
+      ? 'Die Familien sammeln alle 15 Sekunden einen Stamm, bis das Holz für ein Forsthaus reicht.'
+      : 'Die Träger sammeln noch Vorräte.'
     : worker && a.town.homes <= a.town.residents
       ? 'Baut erst ein Wohnhaus für die neuen Leute.'
       : ''
   return { kind, plan, index, step, reason }
 }
+export function reinforcements(a: App) {
+  const raid = a.state.realm?.attack
+  if (!raid) return
+  return a.units.find(
+    u =>
+      u.hp > 0 &&
+      u.kind !== 'ram' &&
+      (dist(u.at, raid.goal) < 6 || (u.path.length && dist(u.path.at(-1)!, raid.goal) < 3.5))
+  )
+}
+
 function assignment(a: App): [string, string, string] {
   const r = a.state.realm!,
     m = a.catalog.march!
@@ -169,7 +183,10 @@ function assignment(a: App): [string, string, string] {
     const raid = r.attack
     const name = raid.place === null ? a.homeName : m.places[raid.place].name
     const countdown = raid.arrives - a.state.tick
-    return [name + ' in Gefahr', countdown > 0 ? 'Hilfe senden · ' + time(countdown) : 'Zur Wache eilen', 'relief']
+    const guard = reinforcements(a)
+    if (guard)
+      return [name + ' in Gefahr', dist(guard.at, raid.goal) < 6 ? 'Zur Wache' : 'Wache unterwegs', 'look-raid']
+    return [name + ' in Gefahr', countdown > 0 ? 'Hilfe senden · ' + time(countdown) : 'Hilfe senden', 'relief']
   }
   if (r.feast)
     return [
@@ -227,7 +244,9 @@ function alert(a: App) {
       (raid.place !== null && !early
         ? band('Plünderung', time(raid.plunder) + ' / ' + time(raid.limit)) + meter(raid.plunder / raid.limit)
         : '') +
-      row(btn('relief', 'Wache entsenden', true, !readyCompany(a, raid.goal)), btn('look-raid', 'Zum Überfall')),
+      (reinforcements(a)
+        ? row(btn('follow:' + reinforcements(a)!.id, 'Mit der Wache ziehen', true), btn('look-raid', 'Zum Überfall'))
+        : row(btn('relief', 'Wache entsenden', true, !readyCompany(a, raid.goal)), btn('look-raid', 'Zum Überfall'))),
     'raid-card'
   )
 }
@@ -301,7 +320,7 @@ function request(a: App, q: Petition) {
       ? row(btn('serve:accept:' + q.id, 'Wache zusagen', true, r.wagons.length >= 3))
       : paid(a, 'serve:accept:' + q.id, 'Fuhre senden', q.price, r.wagons.length < 3)
   return card(
-    name + ' · ' + p.name,
+    name + ' · ' + escape(landName(a.town, p)),
     note(tale) +
       reward +
       note('+' + q.fame + ' Ansehen · +' + (q.task === 'escort' ? 2 : 1) + ' Vertrauen') +
@@ -323,15 +342,22 @@ function journey(a: App, w: Wagon) {
       ? 'Auf Wache'
       : 'Unterwegs'
   return card(
-    errands[w.quest.task][0] + ' · ' + p.name,
+    errands[w.quest.task][0] + ' · ' + escape(landName(a.town, p)),
     band(wait, time(w.left)) +
       meter(1 - w.left / w.duration) +
-      (w.guard ? note('Trupp ' + w.guard + ' hat das Geleit. Ein anderer Marschbefehl löst ihn ab.') : '') +
+      (w.guard
+        ? note(
+            'Trupp ' +
+              w.guard +
+              (w.quest.task === 'watch' ? ' hält Wache.' : ' hat das Geleit.') +
+              ' Ein anderer Marschbefehl löst ihn ab.'
+          )
+        : '') +
       row(
-        btn('locate-wagon:' + w.quest.id, 'Zeigen'),
+        btn('locate-wagon:' + w.quest.id, w.quest.task === 'watch' ? 'Zum Ort' : 'Mitfahren'),
         btn(
-          'escort:' + w.quest.id,
-          w.guard ? 'Wache rufen' : w.quest.task === 'watch' ? 'Wache senden' : 'Geleit geben',
+          w.guard ? 'follow:' + w.guard : 'escort:' + w.quest.id,
+          w.guard ? 'Zur Wache' : w.quest.task === 'watch' ? 'Wache senden' : 'Geleit geben',
           true,
           !u
         ),
@@ -513,6 +539,7 @@ function court(a: App) {
       )
   return (
     band(season(s, m), 'Wechsel in ' + time(next)) +
+    note(harvest(s, m).split(' · ')[1]) +
     judgment +
     festival +
     row(btn('book:houses', 'Heirat & Bündnis'), btn('panel:castle', 'Burgen verwalten'))

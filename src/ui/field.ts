@@ -53,6 +53,7 @@ export class Minimap {
       const x = clamp((e.clientX - r.left) / r.width),
         y = clamp((e.clientY - r.top) / r.height)
       const p = this.coords(x, y)
+      a.releaseView()
       a.world.lookAt(mirror(p, a.side))
     }
     node.onpointerdown = e => {

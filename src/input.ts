@@ -143,7 +143,10 @@ export class Input {
       this.canvas.dataset.drag = '1'
       if (d.kind === 'turn') {
         a.world.orbit(-dx * 0.006, dy * 0.004)
-      } else this.pan(dx, dy)
+      } else {
+        a.releaseView()
+        this.pan(dx, dy)
+      }
     }
   }
   private cancel = (e: PointerEvent) => {
@@ -275,6 +278,7 @@ export class Input {
       KeyB: 'panel:build',
       ...(this.a.state.realm ? { KeyM: 'dialog:map', KeyL: 'book:guide' } : {}),
       KeyG: 'troops',
+      KeyF: this.a.following ? 'unfollow' : 'follow',
       Space: 'pause',
       Minus: 'zoom:out',
       Equal: 'zoom:in',
@@ -308,6 +312,7 @@ export class Input {
       const y = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp')
       const delta = Math.min(0.09, dt),
         speed = delta * a.world.view.distance * 0.583
+      if (x || y) a.releaseView()
       a.world.pan(x * speed, y * speed)
       a.world.orbit((k('KeyE') - k('KeyQ')) * delta * 1.53)
     }
