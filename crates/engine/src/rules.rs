@@ -66,7 +66,7 @@ impl Kind {
         let (name, wood, stone, work, input, output, batch) = match self {
             Tower => ("Wachturm", 7, 9, 0, None, None, 0),
             Castle => ("Burg", 0, 0, 0, None, None, 0),
-            Market => ("Marktplatz", 0, 0, 0, None, None, 0),
+            Market => ("Marktplatz", 6, 3, 0, None, None, 0),
             Woodcutter => ("Forsthaus", 4, 0, 12, None, Some(WOOD), 4),
             Quarry => ("Steinbruch", 5, 0, 16, None, Some(STONE), 4),
             Farm => ("Kornhof", 5, 2, 14, None, Some(GRAIN), 3),
@@ -326,6 +326,9 @@ pub enum Command {
     },
     Trade {
         deal: usize,
+    },
+    Deed {
+        deed: crate::Deed,
     },
     Envoy,
     Horn,

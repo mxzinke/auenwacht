@@ -6,7 +6,10 @@ mod battle;
 mod captain;
 mod fortification;
 mod map;
+mod march;
 mod navigation;
+mod realm;
+pub use realm::{Deed, Errand, Gift, Petition, Realm};
 mod rules;
 mod terrain;
 mod town;
@@ -28,6 +31,7 @@ pub const SAVE_VERSION: u32 = 2;
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
+    Realm,
     Campaign,
     Free,
     Skirmish,
@@ -48,6 +52,8 @@ pub struct Game {
     pub mode: Mode,
     pub land: Landscape,
     pub tick: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub realm: Option<Realm>,
     pub truce: u32,
     #[serde(default)]
     pub banners: Option<Banners>,
@@ -64,13 +70,18 @@ pub struct Game {
 }
 
 pub fn catalog(land: Landscape) -> String {
+    let mut plans = BUILDINGS.map(Kind::plan).to_vec();
+    if land == Landscape::March {
+        plans.push(Kind::Market.plan());
+    }
     json!({
+        "march":if land==Landscape::March{Some(realm::catalog())}else{None},
         "hz":HZ, "castleHp":CASTLE_HP, "keepGain":KEEP_GAIN, "envoyTicks":ENVOY_TICKS, "limit":LIMIT, "maxArmy":MAX_ARMY, "net":network(), "ground":ground(land),
         "wallHp":{"timber":Fort::Timber.hp(),"stone":Fort::Stone.hp(),"gate":Fort::Gate.hp(),"iron":Fort::Gate.hp()+fortification::IRON_GAIN},
         "mend":{"timber":Work::Mend.price(Fort::Timber),"stone":Work::Mend.price(Fort::Stone),"gate":Work::Mend.price(Fort::Gate)},
         "work":{"stone":Work::Stone.price(Fort::Timber),"gate":Work::Gate.price(Fort::Stone),"iron":Work::Iron.price(Fort::Gate)},
         "posts":POSTS,"postRadius":POST_RADIUS,"claimTicks":CLAIM_TICKS,"holdTicks":HOLD_TICKS,
-        "plans":BUILDINGS.map(Kind::plan), "orders":JOBS.map(Job::order),
+        "plans":plans, "orders":JOBS.map(Job::order),
         "trades":TRADES, "goods":GOODS, "pact":PACT,
     })
     .to_string()
@@ -98,8 +109,16 @@ impl Game {
         game
     }
     pub fn new(mode: Mode, land: Landscape) -> Self {
+        let land = if mode == Mode::Realm {
+            Landscape::March
+        } else if land == Landscape::March {
+            Landscape::Forst
+        } else {
+            land
+        };
         let mut game = Self {
             version: SAVE_VERSION,
+            realm: None,
             mode,
             land,
             tick: 0,
@@ -116,6 +135,10 @@ impl Game {
             ending: String::new(),
             next_id: 1,
         };
+        if mode == Mode::Realm {
+            game.found();
+            return game;
+        }
         for side in 0..if mode.two_towns() { 2 } else { 1 } {
             for (p, role) in [
                 ([7.9, 2.4], Job::Spear),
@@ -138,6 +161,7 @@ impl Game {
             game.towns[1].census(game.squads.iter().filter(|u| u.side == 1).count());
         }
         let greeting = match mode {
+            Mode::Realm => unreachable!(),
             Mode::Campaign => {
                 "Die Wacht ist besetzt. Sichert das Tal mit der Klinge oder einem Handelspakt."
             }
@@ -199,8 +223,28 @@ impl Game {
             }
             state.version = SAVE_VERSION;
         }
+        // Old chronicles predate the small home seat. All existing castles
+        // in the short games already had the tall, open eastern turret.
+        if state.mode != Mode::Realm {
+            for b in state
+                .towns
+                .iter_mut()
+                .flat_map(|t| t.buildings.iter_mut())
+                .flatten()
+            {
+                if b.kind == Kind::Castle {
+                    b.rank = 2;
+                }
+            }
+        }
+        let g = ground(state.land);
         if state.version != SAVE_VERSION
             || state.mode == Mode::Duel
+            || (state.mode == Mode::Realm) != (state.land == Landscape::March)
+            || state.realm.is_some() != (state.mode == Mode::Realm)
+            || state.towns[0].march != (state.mode == Mode::Realm)
+            || state.towns[1].march
+            || state.realm.as_ref().is_some_and(|r| !r.valid(&state))
             || state.banners.is_some() != (state.mode == Mode::Skirmish)
             || state.banners.as_ref().is_some_and(|b| !b.valid())
             || state.tick > 1_000_000_000
@@ -219,11 +263,11 @@ impl Game {
                             .count()
                             != 1
                     })
-                    || u.post.is_some_and(|p| index(p).is_none())
-                    || !u.valid_trail()
+                    || u.post.is_some_and(|p| g.index(p).is_none())
+                    || !u.valid_trail(g)
                     || !u.kind.recruit()
-                    || index(u.at).is_none()
-                    || u.path.iter().any(|p| index(*p).is_none())
+                    || g.index(u.at).is_none()
+                    || u.path.iter().any(|p| g.index(*p).is_none())
             })
         {
             return Err("Die Chronik ist nicht mehr lesbar.".into());
@@ -231,22 +275,23 @@ impl Game {
         for (side, town) in state.towns.iter().enumerate() {
             if town.seals > 3
                 || town.castle > town.max_hp()
-                || town.paving.len() > 100
+                || town.paving.len() > town.road_limit()
                 || town
                     .paving
                     .iter()
-                    .any(|road| road.iter().any(|p| index(*p).is_none()))
+                    .any(|road| road.iter().any(|p| g.index(*p).is_none()))
                 || town.walls.iter().any(|w| {
-                    index(w.a).is_none()
-                        || index(w.b).is_none()
+                    g.index(w.a).is_none()
+                        || g.index(w.b).is_none()
                         || w.hp > w.max_hp()
                         || w.kind != Fort::Gate && (w.iron || w.open)
                 })
-                || town
-                    .buildings
-                    .first()
-                    .and_then(Option::as_ref)
-                    .is_none_or(|b| b.kind != Kind::Castle)
+                || !(state.mode == Mode::Realm && side == 1)
+                    && town
+                        .buildings
+                        .first()
+                        .and_then(Option::as_ref)
+                        .is_none_or(|b| b.kind != Kind::Castle)
                 || town.queue.len() > 5
                 || town.queue.iter().any(|q| {
                     q.recipient.is_some_and(|id| {
@@ -262,15 +307,17 @@ impl Game {
                                 != 1
                     })
                 })
-                || town.buildings.len() > 64
-                || town.walls.len() > 240
+                || town.buildings.len() > if town.march { 180 } else { 64 }
+                || town.walls.len() > if town.march { 1200 } else { 240 }
                 || town.stock.iter().any(|&v| v > LIMIT)
                 || town.buildings.iter().flatten().any(|b| {
-                    index(b.at).is_none()
+                    g.index(b.at).is_none()
+                        || b.rank > 2
+                        || b.masons > 60 * HZ
                         || b.bearing
                             .is_some_and(|r| !r.is_finite() || r.abs() > std::f32::consts::TAU)
                         || b.path.is_empty()
-                        || b.path.iter().any(|&p| index(p).is_none())
+                        || b.path.iter().any(|&p| g.index(p).is_none())
                         || (b.kind.plan().output.is_none()
                             && !matches!(b.phase, Phase::Ready | Phase::Building | Phase::Arriving))
                 })
@@ -312,6 +359,18 @@ impl Game {
         let g = ground(self.land);
         let (army, shields, mail) = self.army(side);
         let mut reroute = false;
+        let recall = if self.realm.is_some() {
+            match &cmd {
+                Command::March { ids, .. }
+                | Command::Waypoint { ids, .. }
+                | Command::Hold { ids }
+                | Command::Guard { ids } => ids.clone(),
+                Command::Station { id, .. } => vec![*id],
+                _ => vec![],
+            }
+        } else {
+            vec![]
+        };
         match cmd {
             Command::Build { kind, at, facing } => {
                 let at = at.map(|n| (n * 2.).round() / 2.);
@@ -365,7 +424,7 @@ impl Game {
                     .path
                     .clone();
                 self.towns[side].pave(route)?;
-                self.note(side, "Weg zum Markt gepflastert.", "build");
+                self.note(side, "Der Weg ist gepflastert.", "build");
             }
             Command::Road { a, b } => {
                 let d = distance(a, b);
@@ -374,11 +433,20 @@ impl Game {
                 }
                 for n in 0..=d.ceil() as u32 {
                     let p = lerp(a, b, n as f32 / d.ceil());
-                    if index(p).is_none()
-                        || mirror(p, side)[0] > 16.
+                    if g.index(p).is_none()
+                        || (!g.large() && mirror(p, side)[0] > 16.)
                         || matches!(g.zone(p), WATER | CLIFF)
                     {
                         return Err("Dieser Weg verlässt Euer Bauland.".into());
+                    }
+                    if g.large()
+                        && !self.towns[side].buildings.iter().flatten().any(|s| {
+                            s.kind == Kind::Castle
+                                && s.built()
+                                && distance(s.at, p) <= realm::radius(s.rank)
+                        })
+                    {
+                        return Err("Zieht Eure Wege im Umkreis Eurer Burgen.".into());
                     }
                     if self.towns[side].buildings.iter().flatten().any(|s| {
                         s.kind != Kind::Market && distance(s.at, p) < s.kind.radius() - 0.35
@@ -449,6 +517,9 @@ impl Game {
             Command::March { ids, at, target } => self.march(side, &ids, at, target)?,
             Command::Waypoint { ids, at, target } => self.plot(side, &ids, at, target, true)?,
             Command::Trade { deal } => {
+                if self.mode == Mode::Realm && !self.towns[side].has(Kind::Market) {
+                    return Err("Errichtet einen Marktplatz, um Waren zu tauschen.".into());
+                }
                 self.towns[side].trade(deal)?;
                 self.note(side, "Waren getauscht.", "trade");
             }
@@ -472,7 +543,13 @@ impl Game {
                     "trade",
                 );
             }
+            Command::Deed { deed } => {
+                reroute = self.deed(deed)?;
+            }
             Command::Horn => {
+                if self.mode == Mode::Realm {
+                    return Err("Die Räuber der Mark kommen ungerufen.".into());
+                }
                 if self.mode.two_towns() {
                     return Err(
                         "In diesem Streit wählt der Gegner selbst die Stunde seines Angriffs."
@@ -487,11 +564,24 @@ impl Game {
                 }
                 self.invade();
             }
+            Command::Surrender if self.mode == Mode::Realm => {
+                return Err("Hier gibt es keine Kapitulation.".into());
+            }
             Command::Surrender => self.end(1 - side, "surrender"),
             Command::Continue => return Err("Die Partie läuft noch.".into()),
         }
         if self.mode == Mode::Campaign && self.next_wave == 0 && !self.raid {
             self.next_wave = self.tick + 240 * HZ;
+        }
+        if let Some(r) = &mut self.realm {
+            for w in &mut r.wagons {
+                if w.guard.is_some_and(|id| recall.contains(&id)) {
+                    w.guard = None;
+                }
+                if reroute {
+                    w.redraw = true;
+                }
+            }
         }
         if reroute {
             self.reconnect(side);
@@ -529,7 +619,7 @@ impl Game {
             }
         }
         let t = &mut self.towns[side];
-        if t.walls.len() + n as usize > 240 {
+        if t.walls.len() + n as usize > if t.march { 1200 } else { 240 } {
             return Err("Mehr Mauern kann das Dorf nicht unterhalten.".into());
         }
         t.pay(kind.price(d))?;
@@ -575,11 +665,20 @@ impl Game {
                         })
                 })
             });
-            if b.travel == 0 || blocked {
+            let lost_depot = t.march
+                && b.path.first().is_some_and(|p| {
+                    *p != gate(0)
+                        && !t.buildings.iter().flatten().any(|d| {
+                            d.built()
+                                && ((d.kind == Kind::Market && d.at == *p)
+                                    || (d.kind == Kind::Castle && [d.at[0], d.at[1] + 5.5] == *p))
+                        })
+                });
+            if b.travel == 0 || blocked || lost_depot {
                 let grid = grid.get_or_insert_with(|| {
                     Grid::new(ground(self.land), &self.towns, side, Travel::Supply)
                 });
-                updates.push((i, grid.route(square(side), b.at)));
+                updates.push((i, town::from_depot(grid, t, side, ground(self.land), b.at)));
             }
         }
         for (i, path) in updates {
@@ -727,6 +826,13 @@ impl Game {
             let walls = [self.towns[0].walls.len(), self.towns[1].walls.len()];
             self.battle();
             self.change_watch();
+            if self.mode == Mode::Realm {
+                if self.towns[0].walls.len() != walls[0] {
+                    self.reconnect(0);
+                }
+                self.realm_step();
+                continue;
+            }
             if self.towns.iter().all(|t| t.castle == 0) {
                 self.end(DRAW, "draw");
                 return;
@@ -766,6 +872,7 @@ pub fn configured(mode: &str, land: &str, save: Option<&str>) -> Result<Game, St
         return Game::restore(s);
     }
     let mode = match mode {
+        "realm" => Mode::Realm,
         "campaign" => Mode::Campaign,
         "free" => Mode::Free,
         "duel" => Mode::Duel,
@@ -778,6 +885,7 @@ pub fn landscape(name: &str) -> Result<Landscape, String> {
     match name {
         "aue" => Ok(Landscape::Aue),
         "forst" => Ok(Landscape::Forst),
+        "march" => Ok(Landscape::March),
         _ => Err("Dieses Land ist unbekannt.".into()),
     }
 }

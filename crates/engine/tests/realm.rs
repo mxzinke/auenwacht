@@ -1,0 +1,307 @@
+//! Play a full first chapter with actual orders. No bonus stock, teleporting,
+//! scripted victories or grants of reputation in the founding sequence.
+use auenwacht_engine::*;
+
+fn found() -> Game {
+    let g = configured("realm", "march", None).unwrap();
+    assert_eq!(g.towns[0].buildings.len(), 1);
+    assert_eq!(g.towns[0].buildings[0].as_ref().unwrap().kind, Kind::Castle);
+    assert!(g.towns[1].buildings.is_empty());
+    assert_eq!(g.squads.len(), 1);
+    assert_eq!(g.land, Landscape::March);
+    assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
+    g
+}
+fn chart(g: &Game) -> &Realm {
+    g.realm.as_ref().unwrap()
+}
+fn go(g: &mut Game, to: [f32; 2]) {
+    g.command(
+        0,
+        Command::March {
+            ids: vec![1],
+            at: to,
+            target: None,
+        },
+    )
+    .unwrap()
+}
+fn deed(g: &mut Game, deed: Deed) {
+    g.command(0, Command::Deed { deed }).unwrap()
+}
+fn order(g: &mut Game, kind: Kind, at: [f32; 2]) {
+    if let Err(e) = g.command(
+        0,
+        Command::Build {
+            kind,
+            at,
+            facing: None,
+        },
+    ) {
+        panic!(
+            "{kind:?} at {at:?} — {e} · {:?} at {}s",
+            g.towns[0].stock,
+            g.tick / HZ
+        );
+    }
+}
+const VILLAGE: [f32; 2] = [22., 5.8];
+
+#[test]
+fn the_first_lean_winter_is_recoverable() {
+    let mut g = found();
+    g.step(54 * HZ);
+    assert!(!g.raid);
+    g.step(HZ);
+    assert!(g.raid && chart(&g).visits[0].known);
+    assert_eq!(chart(&g).petitions.len(), 3);
+    g.step(90 * HZ);
+    assert!(chart(&g).visits[0].burnt > g.tick);
+    assert!(!g.raid);
+    assert!(g.winner.is_none());
+    deed(&mut g, Deed::Accept { id: 1 });
+    g.step(45 * HZ);
+    assert_eq!(chart(&g).quests, 1);
+    assert_eq!(chart(&g).visits[0].burnt, 0);
+    assert_eq!(chart(&g).houses[0].trust, 1);
+    assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
+}
+#[test]
+fn first_rescue_and_alliance() {
+    let mut g = found();
+    g.step(55 * HZ);
+    go(&mut g, VILLAGE);
+    g.step(85 * HZ);
+    assert!(chart(&g).visits[0].visited);
+    assert_eq!(chart(&g).rescued, 1);
+    assert_eq!(chart(&g).houses[0].trust, 2);
+    deed(&mut g, Deed::Alliance { house: 0 });
+    assert!(chart(&g).houses[0].ally);
+    assert!(
+        g.command(
+            0,
+            Command::Deed {
+                deed: Deed::Alliance { house: 0 }
+            }
+        )
+        .is_err()
+    );
+    let mut copy = Game::restore(&g.snapshot()).unwrap();
+    copy.step(10 * HZ);
+    g.step(10 * HZ);
+    assert_eq!(copy, g);
+}
+
+#[test]
+fn no_free_trade_building_or_empty_oaths() {
+    let mut g = found();
+    for cmd in [
+        Command::Trade { deal: 0 },
+        Command::Horn,
+        Command::Surrender,
+        Command::Build {
+            kind: Kind::Castle,
+            at: [-9., 5.],
+            facing: None,
+        },
+        Command::Build {
+            kind: Kind::House,
+            at: [-40., 28.],
+            facing: None,
+        },
+        Command::Deed {
+            deed: Deed::Alliance { house: 0 },
+        },
+        Command::Deed {
+            deed: Deed::Claim { place: 1 },
+        },
+        Command::Deed {
+            deed: Deed::Claim { place: 1000 },
+        },
+        Command::Deed {
+            deed: Deed::Raise { site: 0 },
+        },
+        Command::Deed {
+            deed: Deed::Charter { option: 10 },
+        },
+        Command::Deed {
+            deed: Deed::Marry {
+                house: 0,
+                gift: Gift::Trade,
+            },
+        },
+    ] {
+        let before = g.clone();
+        assert!(g.command(0, cmd).is_err());
+        assert_eq!(before, g);
+    }
+    let mut duel = Game::duel();
+    assert!(
+        duel.command(
+            0,
+            Command::Deed {
+                deed: Deed::Tourney
+            }
+        )
+        .is_err()
+    );
+}
+fn village() -> Game {
+    let mut g = found();
+    order(&mut g, Kind::Woodcutter, [-14., -5.]);
+    g.step(15 * HZ);
+    order(&mut g, Kind::Quarry, [-13., -15.]);
+    g.step(18 * HZ);
+    order(&mut g, Kind::House, [-6.5, 0.5]);
+    g.step(20 * HZ);
+    order(&mut g, Kind::Farm, [-11., 5.]);
+    g.step(2 * HZ);
+    go(&mut g, VILLAGE);
+    g.step(20 * HZ);
+    order(&mut g, Kind::Mill, [-1., 4.]);
+    g.step(25 * HZ);
+    order(&mut g, Kind::Bakery, [-1., -8.]);
+    g.step(35 * HZ);
+    order(&mut g, Kind::Market, [-6., 6.]);
+    g.step(25 * HZ);
+    order(&mut g, Kind::Mine, [4., -10.]);
+    g.step(28 * HZ);
+    order(&mut g, Kind::Smithy, [5., 5.]);
+    g.step(32 * HZ);
+    assert_eq!(chart(&g).chapter, 9);
+    assert_eq!(chart(&g).rescued, 1);
+    for good in [WOOD, STONE, GRAIN, FLOUR, BREAD, IRON] {
+        assert!(g.towns[0].produced[good] > 0, "{good}");
+    }
+    assert!(g.towns[0].buildings.iter().flatten().all(|b| b.travel > 0));
+    g
+}
+#[test]
+fn from_empty_hill_to_wedding() {
+    let mut g = village();
+    deed(&mut g, Deed::Claim { place: 0 });
+    deed(&mut g, Deed::Accept { id: 1 });
+    deed(&mut g, Deed::Accept { id: 2 });
+    deed(&mut g, Deed::Alliance { house: 0 });
+    deed(&mut g, Deed::Raise { site: 0 });
+    g.step(50 * HZ);
+    assert_eq!(chart(&g).quests, 2);
+    assert!(chart(&g).houses[0].trust >= 5);
+    assert_eq!(g.towns[0].buildings[0].as_ref().unwrap().rank, 1);
+    assert_eq!(g.towns[0].homes, 16);
+    assert!(g.towns[0].stock[BREAD] >= 9, "stock {:?}", g.towns[0].stock);
+    deed(
+        &mut g,
+        Deed::Marry {
+            house: 0,
+            gift: Gift::Fields,
+        },
+    );
+    assert_eq!(chart(&g).houses[0].gift, Some(Gift::Fields));
+    assert!(chart(&g).feast.is_some());
+    let mut copy = Game::restore(&g.snapshot()).unwrap();
+    g.step(90 * HZ);
+    copy.step(90 * HZ);
+    assert_eq!(copy, g);
+    assert!(chart(&g).feast.is_none());
+    assert!(g.winner.is_none());
+}
+#[test]
+fn entourage_and_wagon_share_the_road() {
+    let mut g = found();
+    g.step(55 * HZ);
+    deed(&mut g, Deed::Accept { id: 3 });
+    deed(&mut g, Deed::Escort { id: 3, squad: 1 });
+    g.step(10 * HZ);
+    let at = chart(&g).wagons[0].at;
+    go(&mut g, [-11., -2.]);
+    assert!(chart(&g).wagons[0].guard.is_none());
+    g.step(15 * HZ);
+    let waiting = chart(&g).wagons[0].at;
+    assert_ne!(at, waiting);
+    assert!(chart(&g).wagons[0].wait.is_some());
+    g.step(4 * HZ);
+    assert_eq!(chart(&g).wagons[0].at, waiting);
+    deed(&mut g, Deed::Escort { id: 3, squad: 1 });
+    g = Game::restore(&g.snapshot()).unwrap();
+    g.step(135 * HZ);
+    assert_eq!(chart(&g).quests, 1, "{:?} {:?}", chart(&g).wagons, g.squads);
+    assert!(chart(&g).wagons.is_empty());
+}
+
+#[test]
+fn another_castle_opens_its_own_hinterland() {
+    let mut g = village();
+    let changes = chart(&g).changes;
+    go(&mut g, [-39., -30.5]);
+    g.step(85 * HZ);
+    assert!(chart(&g).visits[1].visited, "{:?}", g.squads);
+    assert!(chart(&g).changes > changes);
+    let at = [-39., -26.];
+    assert!(
+        g.command(
+            0,
+            Command::Build {
+                kind: Kind::House,
+                at,
+                facing: None
+            }
+        )
+        .is_err()
+    );
+    deed(&mut g, Deed::Claim { place: 1 });
+    let i = g.towns[0].buildings.len() - 1;
+    assert!(!g.towns[0].buildings[i].as_ref().unwrap().built());
+    g = Game::restore(&g.snapshot()).unwrap();
+    g.step(95 * HZ);
+    assert!(g.towns[0].buildings[i].as_ref().unwrap().built());
+    order(&mut g, Kind::House, at);
+    let home = g.towns[0].buildings.last().unwrap().as_ref().unwrap();
+    assert_eq!(home.path[0], [-39., -30.5]);
+    assert!(home.travel < 60);
+    assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
+}
+#[test]
+fn years_keep_turning_without_a_forced_ending() {
+    let mut g = village();
+    for year in 0..4 {
+        for season in 0..4 {
+            let at = (year * 4 + season) * 240 * HZ + 225 * HZ;
+            g.step(at - g.tick);
+            let decision = Deed::Charter { option: 0 };
+            let _ = g.command(0, Command::Deed { deed: decision });
+            if chart(&g).decree.is_some() {
+                assert!(g.command(0, Command::Deed { deed: decision }).is_err());
+            }
+            let q = chart(&g)
+                .petitions
+                .iter()
+                .find(|q| q.task != Errand::Watch && q.task != Errand::Escort)
+                .unwrap()
+                .clone();
+            let _ = g.command(
+                0,
+                Command::Deed {
+                    deed: Deed::Accept { id: q.id },
+                },
+            );
+            assert!(g.winner.is_none());
+            g = Game::restore(&g.snapshot()).unwrap();
+        }
+    }
+    assert!(chart(&g).quests > 8);
+    assert!(g.wave > 10);
+    assert!(chart(&g).chartered >= 4);
+    assert!(chart(&g).annals.len() <= 80);
+    assert!(g.snapshot().len() < 200_000);
+}
+#[test]
+fn old_castles_still_take_the_watch() {
+    let mut save = serde_json::to_value(Game::new(Mode::Campaign, Landscape::Aue)).unwrap();
+    save["towns"][0]["buildings"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("rank");
+    let g = Game::restore(&save.to_string()).unwrap();
+    assert_eq!(g.towns[0].buildings[0].as_ref().unwrap().rank, 2);
+}

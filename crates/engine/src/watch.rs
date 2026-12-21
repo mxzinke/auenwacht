@@ -6,7 +6,16 @@ fn post(town: &Town, side: usize, site: usize) -> Option<(Point, Point)> {
     let b = town.buildings.get(site)?.as_ref()?;
     match b.kind {
         // The eastern open turret of the home castle, mirrored for red.
-        Kind::Castle if town.keep => Some((gate(side), mirror([-3.344, -9.669], side))),
+        Kind::Castle if town.keep && b.built() && b.rank == 2 => {
+            if town.march {
+                Some((
+                    [b.at[0] + 0.9, b.at[1] + 5.5],
+                    [b.at[0] + 4.156, b.at[1] + 1.231],
+                ))
+            } else {
+                Some((gate(side), mirror([-3.344, -9.669], side)))
+            }
+        }
         Kind::Tower if b.built() && b.hp > 0 => Some((b.at, b.at)),
         _ => None,
     }

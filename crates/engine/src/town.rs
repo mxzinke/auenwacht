@@ -1,6 +1,6 @@
 use crate::{
     map::network,
-    navigation::{Grid, Travel, area},
+    navigation::{Grid, Travel},
     rules::*,
     terrain::*,
 };
@@ -21,6 +21,11 @@ pub enum Phase {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct SiteState {
     pub kind: Kind,
+    /// 0 small seat, 1 fortified hall, 2 complete castle.
+    #[serde(default)]
+    pub rank: u8,
+    #[serde(default)]
+    pub masons: u32,
     pub at: Point,
     /// Orientation of the foundation. Rerouting carriers cannot turn a house.
     #[serde(default)]
@@ -43,6 +48,8 @@ impl SiteState {
     fn new(kind: Kind, at: Point, path: Vec<Point>, rich: bool) -> Self {
         Self {
             kind,
+            rank: if kind == Kind::Castle { 2 } else { 0 },
+            masons: 0,
             at,
             bearing: None,
             travel: travel_time(&path, &[]),
@@ -56,6 +63,16 @@ impl SiteState {
             made: 0,
             disruption: 0,
         }
+    }
+
+    pub(crate) fn seat(at: Point, path: Vec<Point>, build: bool) -> Self {
+        let mut b = Self::new(Kind::Castle, at, path, false);
+        b.rank = 0;
+        b.bearing = Some(0.);
+        if build {
+            b.set(Phase::Arriving, b.travel);
+        }
+        b
     }
 
     fn set(&mut self, phase: Phase, ticks: u32) {
@@ -93,6 +110,8 @@ pub struct Wall {
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Town {
+    #[serde(default)]
+    pub march: bool,
     pub stock: Goods,
     pub buildings: Vec<Option<SiteState>>,
     pub paving: Vec<Vec<Point>>,
@@ -112,9 +131,22 @@ pub struct Town {
 }
 
 impl Town {
+    pub(crate) fn founding() -> Self {
+        let mut t = Self::new(0);
+        t.march = true;
+        t.stock = [22, 10, 0, 0, 14, 0, 7];
+        t.buildings = vec![Some(SiteState::seat(
+            castle(0),
+            vec![gate(0), castle(0)],
+            false,
+        ))];
+        t.census(1);
+        t
+    }
     pub fn new(side: usize) -> Self {
         let map = network();
         let mut town = Self {
+            march: false,
             stock: [22, 14, 6, 3, 18, 5, 12],
             buildings: vec![None; map.sites.len()],
             paving: vec![],
@@ -183,6 +215,9 @@ impl Town {
         self.residents =
             base + 3 * (army as u32 + self.queue.iter().filter(|q| q.job.recruit()).count() as u32);
         for b in self.buildings.iter().flatten() {
+            if self.march && b.kind == Kind::Castle && b.built() {
+                self.homes += if b.at == castle(0) { 0 } else { 4 } + u32::from(b.rank) * 2;
+            }
             if b.kind == Kind::House && b.built() {
                 self.homes += 4;
             }
@@ -192,6 +227,9 @@ impl Town {
         }
     }
 
+    pub(crate) fn road_limit(&self) -> usize {
+        if self.march { 320 } else { 100 }
+    }
     pub fn can_send_envoy(&self) -> Result<(), String> {
         match self.seals {
             1 if self.produced[IRON] < 4 => {
@@ -236,7 +274,7 @@ impl Town {
         ground: &Ground,
         bearing: f32,
     ) -> Result<(), String> {
-        if !BUILDINGS.contains(&kind) {
+        if !BUILDINGS.contains(&kind) && !(kind == Kind::Market && ground.large()) {
             return Err("Dieses Haus könnt Ihr hier nicht errichten.".into());
         }
         if kind.needs_worker() && self.residents >= self.homes {
@@ -260,7 +298,7 @@ impl Town {
             .iter()
             .position(Option::is_none)
             .unwrap_or(self.buildings.len());
-        if slot >= 64 {
+        if slot >= if ground.large() { 180 } else { 64 } {
             return Err("Das Dorf hat keinen Platz mehr.".into());
         }
         self.pay(kind.plan().price)?;
@@ -282,7 +320,7 @@ impl Town {
             .get(site)
             .and_then(Option::as_ref)
             .ok_or("Hier steht kein Gebäude.")?;
-        if !BUILDINGS.contains(&b.kind) {
+        if !BUILDINGS.contains(&b.kind) && !(self.march && b.kind == Kind::Market) {
             return Err("Dieses Gebäude bleibt erhalten.".into());
         }
         if b.kind == Kind::House && b.built() && self.residents + 4 > self.homes {
@@ -316,7 +354,7 @@ impl Town {
     }
 
     pub fn pave(&mut self, path: Vec<Point>) -> Result<(), String> {
-        if self.paving.len() >= 100 {
+        if self.paving.len() >= self.road_limit() {
             return Err("Alle Pflasterer sind am Werk.".into());
         }
         let len = unpaved_length(&path, &self.paving);
@@ -462,7 +500,14 @@ impl Town {
             let b = self.buildings[i].as_mut().unwrap();
             let plan = b.kind.plan();
             match b.phase {
-                Phase::Arriving => b.set(Phase::Building, plan.build),
+                Phase::Arriving => b.set(
+                    Phase::Building,
+                    if b.kind == Kind::Castle {
+                        25 * HZ
+                    } else {
+                        plan.build
+                    },
+                ),
                 Phase::Building => {
                     finished.push(b.kind);
                     b.set(
@@ -552,11 +597,30 @@ pub fn can_place(
     radius: f32,
     road: bool,
 ) -> Result<(), String> {
-    if index(at).is_none() || mirror(at, side)[0] + radius > 15.9 {
+    if ground.index(at).is_none() || (!ground.large() && mirror(at, side)[0] + radius > 15.9) {
         return Err("Baut innerhalb Eurer Grenzen.".into());
     }
+    if ground.large() {
+        if !towns[side].buildings.iter().flatten().any(|b| {
+            b.kind == Kind::Castle
+                && b.built()
+                && distance(b.at, at) + radius <= crate::realm::radius(b.rank)
+        }) {
+            return Err(
+                "Baut im Umkreis Eurer Burgen. Eine neue Burg erschließt weiteres Land.".into(),
+            );
+        }
+        if crate::march::PLACES.iter().any(|p| {
+            distance(p.at, at) < p.radius() + radius + 0.25 || distance(p.door(), at) < radius + 0.5
+        }) {
+            return Err("Lasst dem Ort seine Zufahrt.".into());
+        }
+        if distance(gate(0), at) < radius + 0.7 {
+            return Err("Haltet das Burgtor frei.".into());
+        }
+    }
     let h = ground.level(at);
-    for i in area(at, radius.max(0.75)) {
+    for i in ground.area(at, radius.max(0.75)) {
         if matches!(ground.biome[i], CLIFF | WATER | BRIDGE) || (ground.cm[i] - h).abs() > 105 {
             return Err("Zu steil oder zu nah am Wasser.".into());
         }
@@ -598,12 +662,40 @@ pub fn supply_route(
     at: Point,
 ) -> Result<Vec<Point>, String> {
     let grid = Grid::new(ground, towns, side, Travel::Supply);
-    let mut path = grid
-        .route(square(side), at)
-        .ok_or("Kein Weg zum Markt. Setzt ein Tor in die Mauer.")?;
+    let mut path = from_depot(&grid, &towns[side], side, ground, at).ok_or(if ground.large() {
+        "Kein Weg zur Burg. Setzt ein Tor in die Mauer."
+    } else {
+        "Kein Weg zum Markt. Setzt ein Tor in die Mauer."
+    })?;
     if distance(*path.last().unwrap(), at) > 0.8 {
         return Err("Kein freier Zugang.".into());
     }
     *path.last_mut().unwrap() = at;
     Ok(path)
+}
+
+pub(crate) fn from_depot(
+    grid: &Grid,
+    town: &Town,
+    side: usize,
+    g: &Ground,
+    at: Point,
+) -> Option<Vec<Point>> {
+    if !g.large() {
+        return grid.route(square(side), at);
+    }
+    let mut starts: Vec<Point> = town
+        .buildings
+        .iter()
+        .flatten()
+        .filter(|b| b.built())
+        .filter_map(|b| match b.kind {
+            Kind::Castle if b.at == castle(0) => Some(gate(0)),
+            Kind::Castle => Some([b.at[0], b.at[1] + 5.5]),
+            Kind::Market => Some(b.at),
+            _ => None,
+        })
+        .collect();
+    starts.sort_by(|a, b| distance(*a, at).total_cmp(&distance(*b, at)));
+    starts.into_iter().find_map(|p| grid.route(p, at))
 }

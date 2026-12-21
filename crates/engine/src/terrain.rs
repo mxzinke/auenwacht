@@ -1,5 +1,5 @@
 //! Shared metre grid for navigation, tactical cover, building checks and the
-//! render mesh. Each landscape is symmetric about [16, 2.5] for a fair duel.
+//! render mesh. The two duel maps are symmetric about [16, 2.5].
 use crate::map::network;
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
@@ -24,6 +24,7 @@ pub enum Landscape {
     #[default]
     Aue,
     Forst,
+    March,
 }
 
 pub fn mirror(p: Point, side: usize) -> Point {
@@ -52,25 +53,6 @@ pub fn segment_dist(p: Point, a: Point, b: Point) -> f32 {
     distance(p, closest(p, a, b))
 }
 
-pub fn point(i: usize) -> Point {
-    [(X0 + (i % W) as i32) as f32, (Z0 + (i / W) as i32) as f32]
-}
-pub fn index(p: Point) -> Option<usize> {
-    if !p.iter().all(|n| n.is_finite() && n.abs() < 1000.) {
-        return None;
-    }
-    // Break half-metre ties in the same local frame on both banks. Plain
-    // round() chooses opposite sides of a road at 4.5 and 27.5.
-    let other = p[0] > 16. || (p[0] == 16. && p[1] > 2.5);
-    let q = mirror(mirror(p, other as usize).map(f32::round), other as usize);
-    let x = q[0] as i32 - X0;
-    let z = q[1] as i32 - Z0;
-    if x < 0 || z < 0 || x >= W as i32 || z >= H as i32 {
-        None
-    } else {
-        Some(z as usize * W + x as usize)
-    }
-}
 pub fn castle(side: usize) -> Point {
     mirror([-7.5, -10.9], side)
 }
@@ -81,11 +63,11 @@ pub fn gate(side: usize) -> Point {
     mirror([-6.6, -5.4], side)
 }
 
-fn smooth(x: f32) -> f32 {
+pub(crate) fn smooth(x: f32) -> f32 {
     let t = x.clamp(0., 1.);
     t * t * (3. - 2. * t)
 }
-fn hill(p: Point, c: Point, radius: f32) -> f32 {
+pub(crate) fn hill(p: Point, c: Point, radius: f32) -> f32 {
     smooth(1. - distance(p, c) / radius)
 }
 
@@ -98,6 +80,7 @@ pub struct Ground {
     pub cm: Vec<i16>,
     pub biome: Vec<u8>,
     pub roads: Vec<bool>,
+    pub ways: Vec<Vec<Point>>,
 }
 
 fn generate(p: Point, land: Landscape) -> (i16, u8) {
@@ -226,7 +209,36 @@ fn generate(p: Point, land: Landscape) -> (i16, u8) {
 }
 
 impl Ground {
+    pub fn point(&self, i: usize) -> Point {
+        [
+            (self.x0 + (i % self.w) as i32) as f32,
+            (self.z0 + (i / self.w) as i32) as f32,
+        ]
+    }
+    pub fn index(&self, p: Point) -> Option<usize> {
+        if !p.iter().all(|n| n.is_finite() && n.abs() < 1000.) {
+            return None;
+        }
+        // Break half-metre ties in the same local frame on both banks. Plain
+        // round() chooses opposite sides of a road at 4.5 and 27.5.
+        let other = p[0] > 16. || (p[0] == 16. && p[1] > 2.5);
+        let q = mirror(mirror(p, other as usize).map(f32::round), other as usize);
+        let x = q[0] as i32 - self.x0;
+        let z = q[1] as i32 - self.z0;
+        if x < 0 || z < 0 || x >= self.w as i32 || z >= self.h as i32 {
+            None
+        } else {
+            Some(z as usize * self.w + x as usize)
+        }
+    }
+    pub fn large(&self) -> bool {
+        self.w > W
+    }
+
     fn new(land: Landscape) -> Self {
+        if land == Landscape::March {
+            return crate::march::make();
+        }
         let net = network();
         let mut g = Self {
             w: W,
@@ -236,9 +248,10 @@ impl Ground {
             cm: vec![],
             biome: vec![],
             roads: vec![],
+            ways: vec![],
         };
         for i in 0..N {
-            let p = point(i);
+            let p = g.point(i);
             let (y, mut kind) = generate(p, land);
             let q = mirror(p, (p[0] > 16. || (p[0] == 16. && p[1] > 2.5)) as usize);
             let road = net
@@ -256,13 +269,13 @@ impl Ground {
     }
 
     pub fn zone(&self, p: Point) -> u8 {
-        index(p).map_or(CLIFF, |i| self.biome[i])
+        self.index(p).map_or(CLIFF, |i| self.biome[i])
     }
     pub fn level(&self, p: Point) -> i16 {
-        index(p).map_or(0, |i| self.cm[i])
+        self.index(p).map_or(0, |i| self.cm[i])
     }
     pub fn near(&self, p: Point, kind: u8, r: i32) -> bool {
-        let Some(p) = index(p).map(point) else {
+        let Some(p) = self.index(p).map(|i| self.point(i)) else {
             return false;
         };
         for x in -r..=r {
@@ -279,6 +292,11 @@ impl Ground {
 pub fn ground(land: Landscape) -> &'static Ground {
     static AUE: OnceLock<Ground> = OnceLock::new();
     static FORST: OnceLock<Ground> = OnceLock::new();
-    let cell = if land == Landscape::Aue { &AUE } else { &FORST };
+    static MARCH: OnceLock<Ground> = OnceLock::new();
+    let cell = match land {
+        Landscape::Aue => &AUE,
+        Landscape::Forst => &FORST,
+        Landscape::March => &MARCH,
+    };
     cell.get_or_init(|| Ground::new(land))
 }

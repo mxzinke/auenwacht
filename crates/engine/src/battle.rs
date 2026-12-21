@@ -93,7 +93,7 @@ impl Squad {
         }
     }
 
-    pub(crate) fn valid_trail(&self) -> bool {
+    pub(crate) fn valid_trail(&self, g: &Ground) -> bool {
         self.trail.len() <= MAX_WAYPOINTS
             && (self.trail.is_empty()
                 || (self.hp != 0
@@ -102,9 +102,9 @@ impl Squad {
                     && self.station.is_none()
                     && self.post.is_none()))
             && self.trail.iter().enumerate().all(|(i, leg)| {
-                index(leg.at).is_some()
-                    && leg.way.len() <= N
-                    && leg.way.iter().all(|p| index(*p).is_some())
+                g.index(leg.at).is_some()
+                    && leg.way.len() <= g.cm.len()
+                    && leg.way.iter().all(|p| g.index(*p).is_some())
                     && (leg.target.is_none() || i + 1 == self.trail.len())
             })
     }
@@ -138,7 +138,7 @@ impl Squad {
             1.4
         } else if g.zone(self.at) == WOODS {
             0.64
-        } else if index(self.at).is_some_and(|i| g.roads[i]) {
+        } else if g.index(self.at).is_some_and(|i| g.roads[i]) {
             1.16
         } else {
             1.
@@ -271,7 +271,7 @@ fn destination(t: Target, enemy: usize, units: &[Squad], town: &Town) -> Option<
             .iter()
             .find(|q| q.id == id && q.side == enemy && q.hp > 0)
             .map(|q| q.at),
-        Target::Castle if town.castle > 0 => Some(gate(enemy)),
+        Target::Castle if town.castle > 0 && !town.buildings.is_empty() => Some(gate(enemy)),
         Target::Wall { id } => town
             .walls
             .iter()
@@ -469,7 +469,7 @@ impl Game {
             Some(t) => destination(t, enemy, &self.squads, &self.towns[enemy])
                 .ok_or("Ziel nicht gefunden.")?,
         };
-        if index(to).is_none() {
+        if ground(self.land).index(to).is_none() {
             return Err("Außerhalb der Karte.".into());
         }
         if self.mode.two_towns() && self.tick < self.truce && mirror(to, side)[0] > 13. {
@@ -767,7 +767,11 @@ impl Game {
             if u.target.is_none()
                 && u.path.is_empty()
                 && tick.is_multiple_of(20)
-                && distance(u.at, gate(side)) < 9.0
+                && (distance(u.at, gate(side)) < 9.0
+                    || town.march
+                        && town.buildings.iter().flatten().any(|b| {
+                            b.built() && b.kind == Kind::Castle && distance(u.at, b.at) < 10.
+                        }))
                 && town.stock[BREAD] > 0
             {
                 u.hp = (u.hp + if town.infirmary { 7 } else { 3 }).min(if u.kind == Job::Ram {
@@ -792,7 +796,13 @@ impl Game {
                 {
                     let keep = b.kind == Kind::Castle;
                     let r = if keep {
-                        if town.keep { 14. } else { 10. }
+                        if town.march {
+                            8. + f32::from(b.rank) * 2. + if town.keep { 2. } else { 0. }
+                        } else if town.keep {
+                            14.
+                        } else {
+                            10.
+                        }
                     } else {
                         9.5
                     };
@@ -813,7 +823,9 @@ impl Game {
                             ranged: true,
                             side,
                             hit: Target::Squad { id: e.id },
-                            damage: if keep && town.keep {
+                            damage: if keep && town.march {
+                                10 + u32::from(b.rank) * 4 + if town.keep { 4 } else { 0 }
+                            } else if keep && town.keep {
                                 22
                             } else if keep {
                                 14
@@ -824,6 +836,9 @@ impl Game {
                     }
                 }
             }
+        }
+        if let Some(r) = &self.realm {
+            r.village_watch(self, &mut hits);
         }
         self.strikes.retain(|s| tick.saturating_sub(s.at) < 10);
         for h in hits {

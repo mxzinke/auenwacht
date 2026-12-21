@@ -18,13 +18,14 @@ pub enum Travel {
     Siege,
 }
 
-pub struct Grid {
+pub struct Grid<'g> {
+    g: &'g Ground,
     costs: Vec<u16>,
     side: usize,
 }
 
-impl Grid {
-    pub fn new(ground: &Ground, towns: &[Town], side: usize, travel: Travel) -> Self {
+impl<'g> Grid<'g> {
+    pub fn new(ground: &'g Ground, towns: &[Town], side: usize, travel: Travel) -> Self {
         let mut costs: Vec<u16> = ground
             .biome
             .iter()
@@ -44,19 +45,26 @@ impl Grid {
             })
             .collect();
 
+        if ground.large() && !towns.is_empty() {
+            for p in crate::march::PLACES {
+                for i in ground.area(p.at, p.radius() - 0.3) {
+                    costs[i] = STOP;
+                }
+            }
+        }
         for (owner, t) in towns.iter().enumerate() {
             for b in t.buildings.iter().flatten() {
                 if b.kind == Kind::Market {
                     continue;
                 }
                 let radius = b.kind.radius() - 0.3;
-                for i in area(b.at, radius) {
+                for i in ground.area(b.at, radius) {
                     costs[i] = STOP;
                 }
             }
             for road in &t.paving {
                 for edge in road.windows(2) {
-                    for i in strip(edge[0], edge[1], 0.77) {
+                    for i in ground.strip(edge[0], edge[1], 0.77) {
                         if costs[i] != STOP {
                             costs[i] = 8;
                         }
@@ -67,7 +75,7 @@ impl Grid {
                 if wall.kind == Fort::Gate && (owner == side || wall.open) {
                     continue;
                 }
-                for i in strip(wall.a, wall.b, 0.77) {
+                for i in ground.strip(wall.a, wall.b, 0.77) {
                     if costs[i] == STOP {
                         continue;
                     }
@@ -81,28 +89,37 @@ impl Grid {
                 }
             }
         }
-        Self { costs, side }
+        Self {
+            costs,
+            side,
+            g: ground,
+        }
     }
 
     fn rank(&self, i: usize) -> usize {
-        if self.side == 1 { N - 1 - i } else { i }
+        if self.side == 1 {
+            self.costs.len() - 1 - i
+        } else {
+            i
+        }
     }
 
     pub fn route(&self, start: Point, end: Point) -> Option<Vec<Point>> {
-        let s = index(start)?;
-        let d = index(end)?;
+        let s = self.g.index(start)?;
+        let d = self.g.index(end)?;
         let d = if self.costs[d] == STOP {
-            area(end, 3.8)
+            self.g
+                .area(end, 3.8)
                 .filter(|&i| self.costs[i] != STOP)
-                .min_by_key(|&i| ((distance(point(i), end) * 100.) as u32, self.rank(i)))?
+                .min_by_key(|&i| ((distance(self.g.point(i), end) * 100.) as u32, self.rank(i)))?
         } else {
             d
         };
         if s == d {
-            return Some(vec![start, point(d)]);
+            return Some(vec![start, self.g.point(d)]);
         }
-        let mut best = vec![u32::MAX; N];
-        let mut parent = vec![usize::MAX; N];
+        let mut best = vec![u32::MAX; self.costs.len()];
+        let mut parent = vec![usize::MAX; self.costs.len()];
         let mut heap = BinaryHeap::new();
         heap.push(Reverse((0, 0, self.rank(s))));
         best[s] = 0;
@@ -112,14 +129,14 @@ impl Grid {
                 continue;
             }
             if i == d {
-                let mut out = vec![point(i)];
+                let mut out = vec![self.g.point(i)];
                 let mut pos = i;
                 let mut last_delta = 0;
                 while pos != s {
                     let j = parent[pos];
                     let delta = j as isize - pos as isize;
                     if last_delta != 0 && delta != last_delta {
-                        out.push(point(pos));
+                        out.push(self.g.point(pos));
                     }
                     last_delta = delta;
                     pos = j;
@@ -133,19 +150,19 @@ impl Grid {
                     if dx == 0 && dz == 0 {
                         continue;
                     }
-                    let x = (i % W) as i32 + dx;
-                    let z = (i / W) as i32 + dz;
-                    if x < 0 || z < 0 || x >= W as i32 || z >= H as i32 {
+                    let x = (i % self.g.w) as i32 + dx;
+                    let z = (i / self.g.w) as i32 + dz;
+                    if x < 0 || z < 0 || x >= self.g.w as i32 || z >= self.g.h as i32 {
                         continue;
                     }
-                    let j = z as usize * W + x as usize;
+                    let j = z as usize * self.g.w + x as usize;
                     if self.costs[j] == STOP {
                         continue;
                     }
                     let diag = dx != 0 && dz != 0;
                     if diag
-                        && (self.costs[i / W * W + x as usize] == STOP
-                            || self.costs[z as usize * W + i % W] == STOP)
+                        && (self.costs[i / self.g.w * self.g.w + x as usize] == STOP
+                            || self.costs[z as usize * self.g.w + i % self.g.w] == STOP)
                     {
                         continue;
                     }
@@ -154,8 +171,11 @@ impl Grid {
                     if next < best[j] {
                         parent[j] = i;
                         best[j] = next;
-                        let heuristic =
-                            (d % W).abs_diff(j % W).max((d / W).abs_diff(j / W)) as u32 * 80;
+                        let heuristic = (d % self.g.w)
+                            .abs_diff(j % self.g.w)
+                            .max((d / self.g.w).abs_diff(j / self.g.w))
+                            as u32
+                            * 80;
                         heap.push(Reverse((next + heuristic, next, self.rank(j))));
                     }
                 }
@@ -165,17 +185,19 @@ impl Grid {
     }
 }
 
-pub fn area(at: Point, r: f32) -> impl Iterator<Item = usize> {
-    let n = (r + 1.).ceil().min(60.) as i32;
-    let base = at.map(f32::floor);
-    (-n..=n).flat_map(move |z| {
-        (-n..=n).filter_map(move |x| {
-            let i = index([base[0] + x as f32, base[1] + z as f32])?;
-            (distance(point(i), at) <= r).then_some(i)
+impl Ground {
+    pub fn area(&self, at: Point, r: f32) -> impl Iterator<Item = usize> {
+        let n = (r + 1.).ceil().min(60.) as i32;
+        let base = at.map(f32::floor);
+        (-n..=n).flat_map(move |z| {
+            (-n..=n).filter_map(move |x| {
+                let i = self.index([base[0] + x as f32, base[1] + z as f32])?;
+                (distance(self.point(i), at) <= r).then_some(i)
+            })
         })
-    })
-}
-pub fn strip(a: Point, b: Point, r: f32) -> impl Iterator<Item = usize> {
-    area(lerp(a, b, 0.5), distance(a, b) / 2. + r)
-        .filter(move |&i| segment_dist(point(i), a, b) <= r)
+    }
+    pub fn strip(&self, a: Point, b: Point, r: f32) -> impl Iterator<Item = usize> {
+        self.area(lerp(a, b, 0.5), distance(a, b) / 2. + r)
+            .filter(move |&i| segment_dist(self.point(i), a, b) <= r)
+    }
 }
