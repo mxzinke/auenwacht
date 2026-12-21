@@ -1,4 +1,4 @@
-import { annotations, books, carry, newVolume, shelve } from './chronicle'
+import { annotations, books, carry, Ledger, newVolume, shelve } from './chronicle'
 import { Soundscape } from './audio'
 import { LocalGame, LanGame, inRoom, estimate, type Estimate, type Frame, type Match } from './engine'
 import { DirectGame, Letter } from './letters'
@@ -66,6 +66,7 @@ export class App {
   room = false
   intro = false
   hasChronicle = false
+  ledger?: Ledger
   private volume = newVolume()
   private returnView?: View
   private saveWarning = false
@@ -234,6 +235,9 @@ export class App {
   private replace(local: LocalGame, c: Catalog, s: State, side: number, net?: Match) {
     this.intro = false
     this.generation++
+    this.ledger?.stop()
+    this.ledger = undefined
+    this.saveWarning = false
     this.volume = newVolume()
     this.returnView = undefined
     this.placeIndex = this.family = 0
@@ -389,7 +393,16 @@ export class App {
   }
   private autosave() {
     if (!this.intro && !this.net && !this.room && !this.busy && this.state && this.state.winner === null) {
-      if (!write(AUTO, this.pack())) this.warnScribe()
+      const raw = this.pack()
+      if (!write(AUTO, raw)) this.warnScribe()
+      const ledger = this.ledger
+      if (ledger)
+        void ledger.save(raw).catch(() => {
+          if (this.ledger !== ledger) return
+          this.ledger = undefined
+          this.fail('Die Abschrift lässt sich nicht fortführen. Sichert im Hofrat eine neue.')
+          this.hud.draw()
+        })
     }
   }
 
@@ -414,6 +427,26 @@ export class App {
     } catch {
       this.fail('Der Schreiber kann diese Abschrift nicht lesen.')
     }
+  }
+  private async bindBook() {
+    if (this.net || this.room || this.intro || this.modal !== 'restore') return
+    if (this.ledger) {
+      this.ledger.stop()
+      this.ledger = undefined
+      this.hud.notify('Die Abschrift bleibt erhalten. Der Schreiber legt die Feder nieder.')
+    } else {
+      const generation = this.generation
+      try {
+        const ledger = await Ledger.choose(this.pack())
+        if (generation !== this.generation) return
+        this.ledger = ledger
+        this.hud.notify('Der Schreiber führt Eure Abschrift fort, solange Ihr in dieser Partie bleibt.')
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') return
+        this.fail('Wählt einen freien Namen mit der Endung .auen oder sichert eine einzelne Abschrift.')
+      }
+    }
+    this.hud.draw()
   }
   private async copyBook(slot: number) {
     if (this.net || this.room) return
@@ -1211,6 +1244,9 @@ export class App {
         if (raw) await this.changeChapter('realm', raw)
         break
       }
+      case 'bind-book':
+        await this.bindBook()
+        break
       case 'copy-book':
         await this.copyBook(n)
         break

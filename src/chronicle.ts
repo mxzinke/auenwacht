@@ -94,18 +94,89 @@ export function summary(
   }
 }
 
+const bookName = (book: string) => 'Auenwacht-' + stronghold(JSON.parse(book)).replace(/[^\p{L}-]+/gu, '-') + '.auen'
+
 export async function carry(book: string) {
   if (desktop) {
     await invoke('save_chronicle', { book })
     return 'Die Abschrift liegt im Ordner „Downloads“.'
   }
   const link = document.createElement('a')
-  link.download = 'Auenwacht-' + stronghold(JSON.parse(book)).replace(/[^\p{L}-]+/gu, '-') + '.auen'
+  link.download = bookName(book)
   const url = URL.createObjectURL(new Blob([book], { type: 'application/octet-stream' }))
   link.href = url
   document.body.appendChild(link)
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 60000)
-  return 'Bringt die Abschrift zum anderen Gerät und wählt dort „Chronik“ und „Abschrift lesen“.'
+  return 'Bewahrt ' + link.download + ' gut auf. „Chronik“ und „Abschrift lesen“ bringen Euch zurück.'
+}
+
+// A separate opt-in destination for this session. Keep the handle only
+// in memory. Never carry it over into another game, restore or duel.
+type Picker = (options: {
+  id: string
+  suggestedName: string
+  types: { description: string; accept: Record<string, string[]> }[]
+}) => Promise<FileSystemFileHandle>
+
+const picker = (window as Window & { showSaveFilePicker?: Picker }).showSaveFilePicker
+export const canBind = !desktop && typeof picker === 'function' && window.self === window.top
+
+export class Ledger {
+  private last = ''
+  private tail = Promise.resolve()
+  private open = true
+
+  private constructor(private file: FileSystemFileHandle) {}
+  get name() {
+    return this.file.name
+  }
+  stop() {
+    this.open = false
+  }
+
+  static async choose(raw: string) {
+    if (!picker) throw Error()
+    const file = await picker.call(window, {
+      id: 'auenwacht',
+      suggestedName: bookName(raw),
+      types: [{ description: 'Chronik von Auenwacht', accept: { 'application/octet-stream': ['.auen'] } }],
+    })
+    if (!file.name.toLowerCase().endsWith('.auen')) throw Error()
+    const folio = new Ledger(file)
+    const previous = await file.getFile()
+    // Opening the same chronicle again is useful. A newer or unrelated
+    // file must never be replaced, even if the system dialog allowed it.
+    if (previous.size) {
+      if (previous.size > 2_000_000) throw Error()
+      folio.last = await previous.text()
+      const a = annotations(folio.last),
+        b = annotations(raw)
+      const tick = JSON.parse(folio.last).tick
+      if (!a.id || a.id !== b.id || !Number.isInteger(tick) || tick > JSON.parse(raw).tick) throw Error()
+    }
+    await folio.save(raw)
+    return folio
+  }
+
+  save(raw: string) {
+    const next = this.tail.then(async () => {
+      if (!this.open) return
+      const old = await this.file.getFile()
+      if (old.size > 2_000_000 || (await old.text()) !== this.last) throw Error()
+      // The filesystem publishes the complete replacement on close.
+      const writer = await this.file.createWritable()
+      try {
+        await writer.write(raw)
+        await writer.close()
+        this.last = raw
+      } catch (e) {
+        await writer.abort().catch(() => undefined)
+        throw e
+      }
+    })
+    this.tail = next.catch(() => this.stop())
+    return next
+  }
 }

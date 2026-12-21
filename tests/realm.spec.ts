@@ -226,3 +226,74 @@ test('Chronik · mit einer Abschrift weiterspielen und das frühere Lehen wieder
   }
   expect(faults).toEqual([])
 })
+
+test('Die Abschrift ersetzt eine vollständig verlorene Chronik, ein anderer Schreiber bleibt unberührt', async ({
+  page,
+}) => {
+  test.setTimeout(180000)
+  const faults: string[] = []
+  page.on('pageerror', err => faults.push(err.message))
+  // Supply an actual writable handle in place of the system file picker.
+  // Downloads still use the ordinary browser path, including the keyboard shortcut.
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'showSaveFilePicker', {
+      value: async () => {
+        const dir = await navigator.storage.getDirectory()
+        return dir.getFileHandle('Rabenburg.auen', { create: true })
+      },
+    })
+  })
+  const readFile = () =>
+    page.evaluate(async () => {
+      const dir = await navigator.storage.getDirectory()
+      const file = await dir.getFileHandle('Rabenburg.auen')
+      return (await file.getFile()).text()
+    })
+  await page.goto('./')
+  await shown(page)
+  await page.locator('#inheritance').fill('Rabenburg')
+  await button(page, 'enter').click()
+  await button(page, 'dialog:menu').click()
+  const download = page.waitForEvent('download')
+  await button(page, 'copy-book:-1').click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('Auenwacht-Rabenburg.auen')
+  await button(page, 'dialog:restore').click()
+  await button(page, 'bind-book').click()
+  await expect(button(page, 'bind-book')).toContainText('abschließen')
+  const s = JSON.parse(await readFile()) as State
+  expect(s.towns[0].buildings[0]?.name).toBe('Rabenburg')
+  await button(page, 'dismiss').click()
+  await expect.poll(async () => JSON.parse(await readFile()).tick, { timeout: 30000 }).toBeGreaterThan(s.tick)
+  await page.evaluate(async () => {
+    const dir = await navigator.storage.getDirectory()
+    const file = await dir.getFileHandle('Rabenburg.auen')
+    const writer = await file.createWritable()
+    await writer.write('Die andere Handschrift.')
+    await writer.close()
+  })
+  await saved(page)
+  await expect(page.locator('#toast')).toContainText('nicht fortführen')
+  expect(await readFile()).toBe('Die andere Handschrift.')
+  const ctrl = page.waitForEvent('download')
+  await page.keyboard.press('Control+s')
+  const path = await (await ctrl).path()
+  await page.goto('about:blank')
+  const session = await page.context().newCDPSession(page)
+  await session.send('Storage.clearDataForOrigin', {
+    origin: new URL(test.info().project.use.baseURL!).origin,
+    storageTypes: 'all',
+  })
+  await session.detach()
+  await page.goBack()
+  await shown(page)
+  await expect(page.locator('#inheritance')).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('auenwacht.auto.1'))).toBeNull()
+  await button(page, 'dialog:restore').click()
+  await page.locator('#book-file').setInputFiles(path)
+  await expect(page.locator('#stronghold')).toHaveText('Rabenburg', { timeout: 45000 })
+  const restored = await saved(page)
+  expect(restored.tick).toBeGreaterThan(s.tick)
+  expect(restored.towns[0].buildings[0]?.name).toBe('Rabenburg')
+  expect(faults).toEqual([])
+})

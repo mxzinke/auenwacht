@@ -249,6 +249,20 @@ export class Input {
       if (!e.repeat && !this.a.busy) this.a.cancel()
       return
     }
+    if (
+      (e.ctrlKey || e.metaKey) &&
+      !e.shiftKey &&
+      !e.altKey &&
+      e.code === 'KeyS' &&
+      !this.a.busy &&
+      !this.a.intro &&
+      !this.a.net &&
+      !this.a.room
+    ) {
+      e.preventDefault()
+      if (!e.repeat) void this.a.act('copy-book:-1')
+      return
+    }
     if (this.a.modal) {
       if (e.key === 'Tab') {
         const items = document.querySelectorAll<HTMLElement>('#dialog :is(button:enabled,a,input:not([hidden]))')

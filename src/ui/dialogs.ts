@@ -7,7 +7,7 @@ import { desktop } from '../engine'
 import { canExchange } from '../letters'
 import { time, type Land } from '../state'
 import { action, escape, iconBtn, rule, svg, symbol, type Sign } from './icons'
-import { books, summary } from '../chronicle'
+import { books, canBind, summary } from '../chronicle'
 
 const releases = 'https://github.com/mxzinke/auenwacht/releases/latest'
 const landNames = { march: 'Hirschmark', aue: 'Flussaue', forst: 'Königsforst' }
@@ -101,10 +101,20 @@ function library(a: App) {
           false
         )) +
     '<div class="row wide">' +
-    (a.intro ? '' : button('copy-book:-1', 'Jetzt mitnehmen', false, 'book')) +
+    (a.intro ? '' : button('copy-book:-1', 'Abschrift sichern', false, 'download')) +
     button('read-book', 'Abschrift lesen', true, 'mark') +
     '<input type="file" id="book-file" hidden></div>' +
-    '<p class="fine">Eine Abschrift hält den jetzigen Stand fest. Auf jedem Gerät schreibt Ihr danach für Euch weiter.</p>'
+    (canBind && !a.intro
+      ? '<div class="row wide">' +
+        button('bind-book', a.ledger ? 'Abschrift abschließen' : 'Abschrift fortführen', false, 'book') +
+        '</div><p class="fine">' +
+        (a.ledger
+          ? 'Der Schreiber erneuert „' +
+            escape(a.ledger.name) +
+            '“ alle zwölf Sekunden, solange Ihr in dieser Partie bleibt.'
+          : 'Wählt „Abschrift fortführen“ und einen eigenen Platz. Der Schreiber erneuert diese Abschrift alle zwölf Sekunden, bis Ihr die Partie verlasst.') +
+        '</p>'
+      : '<p class="fine">Bewahrt die Abschrift bei Euren eigenen Schriften auf. Sie bleibt erhalten, auch wenn die Chronik hier verloren geht.</p>')
   )
 }
 const offers = {
@@ -311,7 +321,15 @@ function menu(a: App) {
       ? '<h3>Die Chronik</h3><div class="row">' +
         (a.intro ? '' : button('save', 'Versiegeln', false, 'book')) +
         button('dialog:restore', 'Aufschlagen', false, 'reset') +
-        '</div>'
+        (a.intro ? '' : button('copy-book:-1', 'Abschrift sichern', true, 'download')) +
+        '</div>' +
+        (a.intro
+          ? ''
+          : '<p class="fine">' +
+            (a.ledger
+              ? 'Der Schreiber führt „' + escape(a.ledger.name) + '“ fort.'
+              : 'Das Siegel bleibt hier. Eine Abschrift könnt Ihr selbst aufbewahren.') +
+            '</p>')
       : '') +
     '<h3>Unter freiem Himmel</h3><div class="row">' +
     (['day', 'dusk', 'night', 'cycle'] as const)
