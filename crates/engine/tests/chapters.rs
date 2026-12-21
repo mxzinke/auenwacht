@@ -10,7 +10,15 @@ fn founding(mode: Mode, land: Landscape) -> Game {
         (Kind::Mine, [4., -10.]),
         (Kind::House, [-8.5, 8.]),
     ] {
-        game.command(0, Command::Build { kind, at }).unwrap();
+        game.command(
+            0,
+            Command::Build {
+                kind,
+                at,
+                facing: None,
+            },
+        )
+        .unwrap();
     }
     game
 }
@@ -119,6 +127,7 @@ fn taking_both_flanks_can_defeat_the_captain() {
                 g.command(
                     0,
                     Command::Build {
+                        facing: None,
                         kind: Kind::House,
                         at: [-14., 9.],
                     },

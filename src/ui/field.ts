@@ -1,6 +1,6 @@
 import type {App} from '../app'
 import type {Tool} from './settings'
-import {type Point, type Ground, clamp, dist, mirror, radius, between, built, type Kind, type Fort} from '../state'
+import {type Point, type Ground, clamp, dist, mirror, radius, between, built, strength, type Kind, type Fort} from '../state'
 import {hash,tau} from '../world/random'
 import {time,bannerNames} from '../state'
 
@@ -209,6 +209,14 @@ export class Overlay {
         c.fillStyle=hp<max*.3?'#ee663e':'#ffb65f';c.fillRect(x-24,y-2,48*hp/max,5)
       }
     }
+    for(const town of s.towns)for(const wall of town.walls){
+      const max=strength(a.catalog,wall)
+      if(wall.hp>=max)continue
+      const p=between(wall.a,wall.b,.5)
+      const [x,y]=a.world.screen(p,wall.kind==='gate'?3.76:wall.kind==='stone'?2.91:2.08)
+      c.fillStyle='#182328';c.fillRect(x-16,y-3,32,5)
+      c.fillStyle=wall.hp<max*.35?'#ff7755':'#ffd78f';c.fillRect(x-15,y-2,30*wall.hp/max,3)
+    }
     s.banners?.posts.forEach((post,i)=>{
       const at=a.catalog.posts[i],side=post.claimant??post.owner
       const [x,y]=a.world.screen(at)
@@ -216,6 +224,8 @@ export class Overlay {
       const color=post.contested?'#ffbf57':side===null?'#ffe9ae':side?'#ff946d':'#83d6ff'
       const note=post.contested?' · Umkämpft':post.claimant!==null?' · '+time(a.catalog.claimTicks-post.progress):''
       this.ring(at,a.catalog.postRadius,color+'a0',color+'13',1.8,a.world.landscape.walk(...at))
+      // The arms, treasury and clock already occupy the top of the view.
+      if(a.world.screen(at,5.25)[1]<(w<800?104:96))return
       this.label(at,bannerNames[i]+note,color,5.25)
       if(post.progress>0){
         const [u,v]=a.world.screen(at,5.25)
@@ -229,13 +239,13 @@ export class Overlay {
       const selected=ids.includes(u.id)
       const col=u.side===0?'#9bddff':'#ff875a'
       if(selected){
-        this.ring(u.at,1.1,'#ffe076','#f8df7357')
+        this.ring(u.at,1.1,'#ffe076','#f8df7357',2,u.entrance?a.world.landscape.soldierY(u):undefined)
         if(u.path.length)this.line([u.at,...u.path],'#ffe076',2,[6,6])
         if(u.kind==='spear'&&!u.holding&&!u.target&&(!u.path.length||u.post))this.ring(u.post??u.at,6.5,'#b3edbe87','#91ed9110',1.2)
-        if(u.kind==='bow')this.ring(u.at,8,'#fce5a499','#ffdc7f10',1.2)
+        if(u.kind==='bow')this.ring(u.at,u.entrance?11:8,'#fce5a499','#ffdc7f10',1.2)
       }
       if(showArmy||selected||u.side!==a.side){
-        const [x,y]=a.world.screen(u.at,1.54)
+        const [x,y]=a.world.screen(u.at,1.54,a.world.landscape.soldierY(u))
         c.fillStyle='#11212c';c.fillRect(x-17,y-5,34,6)
         c.fillStyle=selected?'#ffe38b':col;c.fillRect(x-16,y-4,32*u.hp/(u.kind==='ram'?150:120),3.7)
         if(u.reforming){c.fillStyle='#f8c070';c.fillRect(x-16,y+2,32*(1-u.reforming/18),2)}

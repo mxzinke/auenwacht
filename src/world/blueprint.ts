@@ -22,7 +22,7 @@ export class Blueprint {
     this.group.visible=false
   }
   hide(){this.group.visible=false}
-  show(kind:Kind|Fort,p:Point,from:Point|null,estimate:Estimate|undefined,invalid:boolean){
+  show(kind:Kind|Fort,p:Point,from:Point|null,estimate:Estimate|undefined,invalid:boolean,facing?:number){
     const wall=kind==='stone'||kind==='timber'||kind==='gate'
     const d=from?dist(p,from):0
     if(wall&&(!from||d<.3||d>(kind==='gate'?6:25)))return this.hide()
@@ -34,7 +34,7 @@ export class Blueprint {
     if(key!==this.model){
       this.disposeGeometry()
       this.model=key
-      const kit=wall?fort({id:1,a:[0,0],b:[kind==='gate'?3:2,0],kind,hp:1,open:false},this.side):
+      const kit=wall?fort({id:1,a:[0,0],b:[kind==='gate'?3:2,0],kind,hp:1,open:false,iron:false,quiet_after:0},this.side):
         kind==='tower'?watchtower(this.side):house(kind,slot,this.side)
       this.geo=kit.geometry()
       this.sail=undefined
@@ -63,8 +63,7 @@ export class Blueprint {
         o.scale.x=d/(count*(kind==='gate'?3:2))
         o.rotation.y=Math.atan2(from![1]-p[1],p[0]-from![0])
       }else{
-        const v=estimate?.building?.path.at(-2)
-        o.rotation.y=kind==='mill'?.194+this.side*Math.PI:v?Math.atan2(v[0]-at[0],v[1]-at[1]):.184+this.side*Math.PI
+        o.rotation.y=facing===undefined?estimate?.building?.bearing??.184+this.side*Math.PI:facing*Math.PI/4
       }
     })
   }

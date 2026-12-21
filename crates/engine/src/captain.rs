@@ -166,7 +166,17 @@ impl Game {
                         continue;
                     }
                     let at = mirror([center[0] + dx as f32, center[1] + dz as f32], 1);
-                    if self.command(1, Command::Build { kind, at }).is_ok() {
+                    if self
+                        .command(
+                            1,
+                            Command::Build {
+                                kind,
+                                at,
+                                facing: None,
+                            },
+                        )
+                        .is_ok()
+                    {
                         return;
                     }
                 }

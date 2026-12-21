@@ -1,5 +1,5 @@
 import type {App} from '../app'
-import {built, time, length,bannerNames,houses, type Kind, type Building, type Job, type Goods, type Town, type Squad, type Fort} from '../state'
+import {built, time, length,bannerNames,houses, type Kind, type Building, type Job, type Goods, type Town, type Squad, dist, strength, type Work, type Fort} from '../state'
 import {action,art,can,cost,describe,escape,goodIcon,goods,iconBtn,svg,symbol} from './icons'
 import {lineTool,fortType} from './field'
 import type {Panel} from './settings'
@@ -75,6 +75,31 @@ function workState(b:Building,a:App) {
   if((b.phase==='waiting'||b.phase==='delivering')&&p?.output!=null&&a.town.stock[p.output]+p.batch>a.catalog.limit)return 'Lager voll'
   return {arriving:'Baumaterial unterwegs',building:'Im Bau',waiting:'Wartet am Markt',returning:'Auf dem Rückweg',working:'In Arbeit',delivering:'Liefert zum Markt',ready:'In Betrieb'}[b.phase]
 }
+function watch(a:App,site:number){
+  const at=a.town.buildings[site]!.at
+  const guard=a.units.find(u=>u.station===site)
+  if(guard)return '<div class="row">'+button('unit:'+guard.id,guard.entrance?'Schützen auf Wacht':'Auf dem Weg')+
+    button('withdraw:'+guard.id,'Abziehen')+'</div>'
+  const available=a.units.filter(u=>u.kind==='bow'&&u.hp&&u.station===null)
+    .sort((u,v)=>dist(u.at,at)-dist(v.at,at))
+  return '<div class="row">'+(available.length?
+    button('station:'+site+':'+available[0].id,site===0?'Wehrgang besetzen':'Turm besetzen',true,false,
+      'Schützen '+available[0].id+' erhalten Deckung und drei Schritt mehr Reichweite.'):
+    button('panel:army','Bogenschützen anwerben'))+'</div>'
+}
+function watchOrders(a:App,u:Squad){
+  if(u.station!==null){
+    const place=u.station===0?'Wehrgang':'Wachturm'
+    return tip(u.entrance?place+' · In Deckung, drei Schritt mehr Reichweite.':'Auf dem Weg zum '+place+'.')+
+      '<div class="row">'+button('withdraw:'+u.id,u.entrance?'Absteigen':'Zurückrufen',true)+'</div>'
+  }
+  const slots=a.town.buildings.flatMap((b,i)=>b&&built(b)&&(b.kind==='tower'||b.kind==='castle'&&a.town.keep)&&
+    !a.units.some(v=>v.station===i)?[{b,i}]:[])
+    .sort((x,y)=>dist(x.b.at,u.at)-dist(y.b.at,u.at))
+  let number=0
+  return slots.length?sub('Zinnen besetzen')+'<div class="row">'+slots.slice(0,4)
+    .map(({b,i})=>button('station:'+i+':'+u.id,i===0?'Wehrgang':'Turm '+(++number)+' · '+Math.round(dist(b.at,u.at))+' Schritt')).join('')+'</div>':''
+}
 function site(a:App){
   const sel=a.selected
   if(sel?.type!=='building')return''
@@ -104,12 +129,12 @@ function site(a:App){
     <span>Arbeit und Wege <b>rund ${sec} Sek.</b></span>
     <span>Bisher geliefert <b>${b.made} ${goods[plan.output]}</b></span></div>`
   }
-  if(k==='tower')html+=tip(`Turmwache · ${b.hp} / 120`)
+  if(k==='tower')html+=tip(`Turmwache · ${b.hp} / 120`)+(built(b)?watch(a,sel.index):'')
   if(k==='smithy'&&built(b))html+=button('panel:army','Ausrüstung schmieden',true)
   if(k==='house'&&built(b))html+=tip(`${t.residents} von ${t.homes} Wohnplätzen belegt.`)
   if(!b.travel)html+=tip('Lasst einen Durchgang oder setzt ein Tor, damit die Träger wieder zum Markt gelangen.')
   html+='<div class="row">'+(plan.output!==null&&built(b)?button('toggle:'+sel.index,b.on?'Anhalten':'Fortsetzen')+button('pave:'+sel.index,'Pflastern',true,!b.travel):'')+
-    button('demolish:'+sel.index,built(b)?'Abreißen':'Widerrufen')+'</div>'
+    button('demolish:'+sel.index,built(b)?'Abreißen':'Widerrufen',false,a.units.some(u=>u.station===sel.index))+'</div>'
   return html
 }
 function queue(a:App){
@@ -117,7 +142,7 @@ function queue(a:App){
   if(!q.length)return''
   return `<div class="queue"><div class="spread"><b>In Arbeit · ${jobName(a,q[0].job)}</b><span>${time(q[0].left)}</span></div>
     ${meter(1-q[0].left/q[0].duration)}
-    <div class="row">${q.map((v,i)=>action('cancel:'+i,'Widerrufen · '+short[v.job],short[v.job]+svg('close'),'chip')).join('')}</div>
+    <div class="row">${q.map((v,i)=>action('cancel:'+i,'Widerrufen · '+short[v.job],short[v.job]+(v.recipient?' · '+v.recipient:'')+svg('close'),'chip')).join('')}</div>
   </div>`
 }
 const gateMax=(a:App)=>a.catalog.castleHp+(a.town.keep?a.catalog.keepGain:0)
@@ -152,7 +177,22 @@ function army(a:App){
 }
 function unitButton(a:App,u:Squad){
   const text=jobName(a,u.kind)
-  return action('unit:'+u.id,'Trupp '+u.id+' · '+text,`<b>${text}</b><small>${u.wounded?'Verwundet · '+time(u.wounded):'№ '+u.id+(u.shield?' · Schild':'')+(u.mail?' · Kette':'')}</small>${meter(u.hp/(u.kind==='ram'?150:120),'life')}`,'army-entry',!u.hp)
+  return action('unit:'+u.id,'Trupp '+u.id+' · '+text,`<b>${text}</b><small>${u.wounded?'Verwundet · '+time(u.wounded):u.entrance?'Auf den Zinnen':u.station!==null?'Zur Treppe':'№ '+u.id+(u.shield?' · Schild':'')+(u.mail?' · Kette':'')}</small>${meter(u.hp/(u.kind==='ram'?150:120),'life')}`,'army-entry',!u.hp)
+}
+function armour(a:App,u:Squad){
+  if(!has(a.town,'smithy')||u.mail&&u.shield)return ''
+  return '<div class="row armour">'+(['shield','mail'] as const).map(job=>{
+    if(u[job])return ''
+    const q=a.town.queue.filter(q=>q.job===job)
+    const reserved=q.find(q=>q.recipient===u.id)
+    const ready=q.some(q=>q.recipient===null)
+    const o=a.catalog.orders.find(o=>o.job===job)!
+    const label=job==='shield'?'Schild':'Kettenhemd'
+    const note=reserved?time(reserved.left):ready?'Zuteilen':cost(o.price,a.town.stock)
+    return action('equip:'+u.id+':'+job,label+' für Trupp '+u.id,label+' '+note,'choice',
+      !!reserved||!ready&&(!can(o.price,a.town.stock)||a.town.queue.length>=5),
+      reserved?'Der Schmied ist am Werk.':ready?'Das nächste Stück von der Esse ist für diesen Trupp.':roleText[job])
+  }).join('')+'</div>'
 }
 function commands(a:App){
   const selected=a.units.filter(u=>a.ids.includes(u.id))
@@ -167,6 +207,8 @@ function commands(a:App){
     `<div class="row forms">${(['line','shield','wedge'] as const).map((f,i)=>action('form:'+f,['Linie','Schildwall','Keil'][i],`<em class="form form-${i}"><i></i><i></i><i></i></em>${['Linie','Schildwall','Keil'][i]}`,'choice '+(form===f?'lit':''),false,['In Reih und Glied','Langsamer Vormarsch. Eigene und fremde Hiebe verlieren ein Viertel ihrer Wucht.','Rascher Vorstoß mit offenen Flanken'][i])).join('')}</div>`+
     (reform?tip('Neu ordnen · '+time(reform))+meter(1-reform/18):'')+
     `<div class="row">${spears.length?action('guard','Auf Wache','Auf Wache','choice '+(spears.every(u=>!u.holding&&!u.target&&(!u.path.length||u.post))?'lit':''),false,'Speerträger fangen Gegner im Umkreis von 6½ Schritt ab und kehren zurück.'):''}${action('hold','Halten','Halten','choice '+(selected.every(u=>u.holding)?'lit':''),false,'Trupps bleiben stehen und greifen in Reichweite an.')}${button('retreat','Rückzug')}</div>`+
+    (single?armour(a,main):'')+
+    (single&&main.kind==='bow'?watchOrders(a,main):'')+
     tip('Rechte Taste oder Fingertipp zum Marsch. Wählt Feinde, Mauern oder Werkstätten als Ziel.')+
     (a.state.banners?sub('Zum Banner ziehen')+'<div class="row">'+['Nordhöhe','Talmitte','Südpass'].map((label,i)=>button('take:'+i,label,false,a.state.tick<a.state.truce)).join('')+'</div>':'')+
     `<div class="row">${button('attack','Gegenburg angreifen',true)}</div>`+
@@ -178,8 +220,9 @@ function fortifications(a:App){
     `<div class="spread"><b>Burgtor</b><span>${t.castle} / ${max}</span></div>${meter(t.castle/max,'life')}`+
     (t.under_fire?tip('Unter Beschuss · '+time(t.under_fire)+' bis die Zimmerleute ans Werk gehen.'):'')+
     `<div class="build-grid">${(['timber','stone','gate'] as Fort[]).map(k=>action('tool:'+k,forts[k],`${art(k)}<span><b>${forts[k]}</b><small>${fortText[k]}</small></span>`,'item',false,'Zieht die Mauer über das Land.')).join('')}</div>`+
-    tip('Zieht die Mauer von Pfosten zu Pfosten. Setzt ein Tor von anderthalb bis viereinhalb Schritt Breite. Euer Volk darf jederzeit hindurch.')+
+    tip('Zieht die Mauer von Pfosten zu Pfosten. Setzt ein Tor von anderthalb bis viereinhalb Schritt Breite. Ein Tor lässt sich auch nachträglich in die Mauer setzen.')+
     `<div class="build-grid">${(['keep','infirmary','repair'] as Job[]).map(j=>recruit(a,j)).join('')}</div>`+
+    (t.keep?watch(a,0):'')+
     `<div class="row">${button('tool:tower','Wachturm bauen',true)}${button('go:home','Burg zeigen')}${button('panel:army','Zur Wache')}</div>`+queue(a)
 }
 function wall(a:App){
@@ -187,9 +230,24 @@ function wall(a:App){
   if(sel?.type!=='wall')return''
   const w=a.state.towns[sel.side].walls.find(t=>t.id===sel.id)
   if(!w)return''
-  const gate=w.kind==='gate'
-  return title(forts[w.kind],art(w.kind))+tip(`${w.hp} Stärke${gate?' · '+(w.open?'Alle dürfen passieren':'Für Gegner gesperrt'):''}`)+
-    (sel.side===a.side?`<div class="row">${gate?button('open:'+w.id,w.open?'Tor schließen':'Tor öffnen'):''}${button('remove:'+w.id,'Abreißen')}${button('panel:castle','Wehrbau')}</div>`:tip('Wählt Eure Schar und weist ihr diesen Abschnitt als Ziel.'))
+  const gate=w.kind==='gate',max=strength(a.catalog,w)
+  const wait=w.quiet_after-a.state.tick
+  const head=title(w.iron?'Tor mit Fallgitter':forts[w.kind],art(w.kind))+
+    tip(`${w.hp} / ${max} Stärke${gate?' · '+(w.open?'Alle dürfen passieren':'Für Gegner gesperrt'):''}`)+meter(w.hp/max,'life')
+  if(sel.side!==a.side)return head+tip('Wählt Eure Schar und weist ihr diesen Abschnitt als Ziel.')
+  const work=(kind:Work,name:string)=>{
+    const price=kind==='mend'?a.catalog.mend[w.kind]:a.catalog.work[kind]
+    const forge=kind==='iron'&&!has(a.town,'smithy')
+    const blocked=wait>0||forge||!can(price,a.town.stock)
+    const tip=forge?'Schmiede nötig':cost(price,a.town.stock)
+    const note=forge?'Baut zuerst eine Schmiede.':name+' · '+describe(price)
+    return action('rework:'+w.id+':'+kind,name,name+' '+tip,'choice',blocked,note)
+  }
+  return head+(wait>0?tip('Unter Beschuss · Noch '+time(wait)+' bis zur Ausbesserung.'): '')+
+    '<div class="row">'+(w.hp<max?work('mend','Ausbessern'):'')+
+      (w.kind==='timber'?work('stone','Mit Stein ersetzen'):'')+
+      (gate?(w.iron?'':work('iron','Fallgitter')):work('gate','Tor einsetzen'))+'</div>'+
+    `<div class="row">${gate?button('open:'+w.id,w.open?'Tor schließen':'Tor öffnen'):''}${button('remove:'+w.id,'Abreißen')}${button('panel:castle','Wehrbau')}</div>`
 }
 function paths(a:App){
   const t=a.town
@@ -294,11 +352,12 @@ export function toolInfo(a:App) {
     info=(a.from?'Zweiten Pfosten setzen':'Pfosten setzen oder ziehen')+' · '+(t==='road'?'1 Stein je 3 Schritt':fortText[t as Fort])
   } else {
     const p=a.catalog.plans.find(p=>p.kind===t)!
-    name=p.name;info='Freien Grund wählen';price=p.price
+    name=p.name;info='Freien Grund wählen · R dreht';price=p.price
   }
   const options=fortType(t)?'<div class="wall-kinds">'+(['timber','stone','gate'] as Fort[]).map(k=>
     action('tool:'+k,forts[k],art(k),'choice '+(t===k?'lit':''),false,forts[k]+' · '+fortText[k])).join('')+'</div>':art(t)
   const confirm=a.mark?action('build-here','Hier bauen',svg('check')+'Bauen','choice primary confirm-site',false,''):''
+  const turn=lineTool(t)?'':iconBtn('turn','Bauplan drehen · R','reset','turn-site')
   if(a.mark)info=price.length?describe(price):'Verlauf prüfen'
-  return `${options}<span><b>${name}</b><small>${info}</small></span>${confirm||cost(price,a.town.stock)}${iconBtn('close','Abbrechen','close')}`
+  return `${options}<span><b>${name}</b><small>${info}</small></span>${turn}${confirm||cost(price,a.town.stock)}${iconBtn('close','Abbrechen','close')}`
 }

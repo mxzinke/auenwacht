@@ -255,11 +255,18 @@ pub enum Command {
     Build {
         at: [f32; 2],
         kind: Kind,
+        /// Explicit direction in eighths of a turn, otherwise face the road.
+        #[serde(default)]
+        facing: Option<u8>,
     },
     Wall {
         a: [f32; 2],
         b: [f32; 2],
         kind: Fort,
+    },
+    Rework {
+        id: u32,
+        work: crate::Work,
     },
     Open {
         id: u32,
@@ -283,8 +290,19 @@ pub enum Command {
     Order {
         job: Job,
     },
+    Equip {
+        id: u32,
+        job: Job,
+    },
     Cancel {
         slot: usize,
+    },
+    Station {
+        id: u32,
+        site: usize,
+    },
+    Withdraw {
+        id: u32,
     },
     March {
         ids: Vec<u32>,

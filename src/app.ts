@@ -2,7 +2,7 @@ import {Soundscape} from './audio'
 import {LocalGame,LanGame,inRoom,estimate,type Estimate,type Frame} from './engine'
 import {Input} from './input'
 import {World,type Hit,type Quality} from './world/world'
-import {built,clamp,dist,homes,mirror,type Command,type Point,type Catalog,type State,type Job,type Kind,type Target,type Formation,type Mode} from './state'
+import {built,clamp,dist,homes,mirror,type Command,type Work,type Point,type Catalog,type State,type Job,type Kind,type Target,type Formation,type Mode} from './state'
 import {Hud} from './ui/hud'
 import {AUTO,SAVE,persist,preferences,read,write,type Panel,type Dialog,type Selection,type Tool,type Settings} from './ui/settings'
 import {fortType,lineTool,anchorIssue,labelAt,snap} from './ui/field'
@@ -34,6 +34,7 @@ export class App {
   modal:Dialog|null=null
   selected:Selection|null=null
   tool:Tool|null=null
+  facing?:number
   pointer:Point|null=null
   mark:Point|null=null
   from:Point|null=null
@@ -204,7 +205,7 @@ export class App {
     }
     this.world.refresh(s)
     const now=performance.now()
-    if(now-this.lastUi>=170||s.tick===old.tick||s.winner!==null||s.raid!==old.raid){
+    if(now-this.lastUi>=170||s.tick===old.tick||this.paused||s.winner!==null||s.raid!==old.raid){
       this.hud.draw();this.lastUi=now
     }
   }
@@ -268,7 +269,7 @@ export class App {
     const light=this.settings.light
     this.night=light==='day'?0:light==='dusk'?.49:light==='night'?1:Math.round(clamp(-Math.cos(tick/6000*2*Math.PI)*1.3+.32)*36)/36
     this.blueprint()
-    w.actors(s,tick,dt)
+    w.actors(s,tick,dt,!this.hidden)
     w.render(this.elapsed,dt,this.night)
     this.hud.paint()
     const river=w.landscape.river?clamp(1-Math.hypot(w.view.x-16,Math.max(0,Math.abs(w.view.z)-18))/22):0
@@ -291,6 +292,7 @@ export class App {
     }catch(e){this.fail(e);return false}
   }
   clear(){
+    this.facing=undefined
     this.tool=this.selected=this.panel=this.from=this.box=this.ping=null
     this.pointer=this.mark=null
     this.plan=undefined;this.forecastKey=this.planIssue=''
@@ -348,6 +350,14 @@ export class App {
       if(u)w.lookAt(u.at,47)
     }
   }
+  async station(id:number,site:number){
+    const b=this.town.buildings[site]
+    if(b&&await this.command({type:'station',id,site})){
+      this.selectUnits([id])
+      this.world.lookAt(b.at,site===0?30:21)
+      this.world.goal.tilt=Math.max(.68,this.world.goal.tilt)
+    }
+  }
   async march(at:Point,target?:Target){
     if(!this.ids.length)return
     if(await this.command({type:'march',ids:this.ids,at,target})){
@@ -359,7 +369,7 @@ export class App {
     const t=this.tool,ghost=this.world.blueprint
     if(!this.pointer||!t||this.hidden||this.modal){ghost.hide();return}
     const p=snap(this.pointer),from=this.from
-    const key=[this.generation,t,from,p,this.town.stock,this.town.walls.length,this.town.buildings.length,Math.floor(this.state.tick/6)].join(':')
+    const key=[this.generation,t,from,p,this.facing,this.town.stock,this.town.walls.length,this.town.buildings.length,Math.floor(this.state.tick/6)].join(':')
     if(lineTool(t)&&!from){
       this.forecastKey='';this.plan=undefined;this.planIssue=anchorIssue(this,p,t)
     }else if(key!==this.forecastKey){
@@ -367,7 +377,7 @@ export class App {
         this.planIssue='';this.plan=undefined
       }
       this.forecastKey=key
-      const command:Command=t==='road'?{type:'road',a:from!,b:p}:fortType(t)?{type:'wall',kind:t,a:from!,b:p}:{type:'build',kind:t,at:p}
+      const command:Command=t==='road'?{type:'road',a:from!,b:p}:fortType(t)?{type:'wall',kind:t,a:from!,b:p}:{type:'build',kind:t,at:p,facing:this.facing}
       void estimate(this.state,this.side,command).then(plan=>{
         if(this.forecastKey===key){this.plan=plan;this.planIssue=''}
       },reason=>{
@@ -375,7 +385,7 @@ export class App {
       })
     }
     if(t==='road')ghost.hide()
-    else ghost.show(t,p,from,this.plan,!!this.planIssue)
+    else ghost.show(t,p,from,this.plan,!!this.planIssue,this.facing)
   }
   toolText(p:Point){
     const t=this.tool
@@ -412,7 +422,7 @@ export class App {
         const cmd:Command=fortType(t)?{type:'wall',kind:t,a,b:at}:{type:'road',a,b:at}
         if(await this.command(cmd))this.from=at
       }
-    }else if(await this.command({type:'build',kind:t as Kind,at})){
+    }else if(await this.command({type:'build',kind:t as Kind,at,facing:this.facing})){
       if(!repeat||t==='smithy')this.clear()
       this.ping={at,ts:performance.now()}
     }
@@ -439,6 +449,12 @@ export class App {
         }
         break
       }
+      case 'turn':{
+        if(!this.tool||lineTool(this.tool))break
+        const current=this.facing??Math.round((this.plan?.building?.bearing??this.world.goal.yaw)*4/Math.PI)
+        this.facing=(current+9)%8
+        break
+      }
       case 'build-here':if(this.mark)await this.place(this.mark,false);break
       case 'tool':{
         const from=this.tool&&fortType(this.tool)&&fortType(v as Tool)?this.from:null
@@ -453,6 +469,8 @@ export class App {
         if(u){this.selectUnits([n]);this.world.lookAt(u.at)}
         break
       }
+      case 'station':await this.station(Number(id.split(':')[2]),n);break
+      case 'withdraw':await this.command({type:'withdraw',id:n});break
       case 'troops':this.selectUnits(this.units.map(u=>u.id));break
       case 'attack':await this.march(homes[1-this.side],{kind:'castle'});break
       case 'retreat':await this.march(mirror([-5,-4.25],this.side));break
@@ -466,8 +484,10 @@ export class App {
         break
       }
       case 'confirm-erase':this.dismiss();if(await this.command({type:'demolish',site:this.erase}))this.clear();break
+      case 'rework':await this.command({type:'rework',id:n,work:id.split(':')[2] as Work});break
       case 'open':case 'remove':await this.command({type:key,id:n});break
       case 'trade':await this.command({type:'trade',deal:n});break
+      case 'equip':await this.command({type:'equip',id:n,job:id.split(':')[2] as Job});break
       case 'job':await this.command({type:'order',job:v as Job});break
       case 'cancel':await this.command({type:'cancel',slot:n});break
       case 'horn':if(await this.command({type:'horn'})){this.clear();this.focus('raid')};break

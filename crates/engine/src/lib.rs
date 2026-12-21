@@ -4,14 +4,17 @@
 mod banners;
 mod battle;
 mod captain;
+mod fortification;
 mod map;
 mod navigation;
 mod rules;
 mod terrain;
 mod town;
+mod watch;
 
 pub use banners::*;
 use battle::{Squad, Strike};
+pub use fortification::Work;
 use map::network;
 use navigation::{Grid, Travel};
 pub use rules::*;
@@ -63,6 +66,9 @@ pub struct Game {
 pub fn catalog(land: Landscape) -> String {
     json!({
         "hz":HZ, "castleHp":CASTLE_HP, "keepGain":KEEP_GAIN, "envoyTicks":ENVOY_TICKS, "limit":LIMIT, "maxArmy":MAX_ARMY, "net":network(), "ground":ground(land),
+        "wallHp":{"timber":Fort::Timber.hp(),"stone":Fort::Stone.hp(),"gate":Fort::Gate.hp(),"iron":Fort::Gate.hp()+fortification::IRON_GAIN},
+        "mend":{"timber":Work::Mend.price(Fort::Timber),"stone":Work::Mend.price(Fort::Stone),"gate":Work::Mend.price(Fort::Gate)},
+        "work":{"stone":Work::Stone.price(Fort::Timber),"gate":Work::Gate.price(Fort::Stone),"iron":Work::Iron.price(Fort::Gate)},
         "posts":POSTS,"postRadius":POST_RADIUS,"claimTicks":CLAIM_TICKS,"holdTicks":HOLD_TICKS,
         "plans":BUILDINGS.map(Kind::plan), "orders":JOBS.map(Job::order),
         "trades":TRADES, "goods":GOODS, "pact":PACT,
@@ -187,6 +193,15 @@ impl Game {
             || state.squads.iter().any(|u| {
                 u.side > 1
                     || u.hp > 150
+                    || !u.valid_station(&state.towns[u.side])
+                    || u.station.is_some_and(|site| {
+                        state
+                            .squads
+                            .iter()
+                            .filter(|v| v.side == u.side && v.station == Some(site))
+                            .count()
+                            != 1
+                    })
                     || u.post.is_some_and(|p| index(p).is_none())
                     || !u.kind.recruit()
                     || index(u.at).is_none()
@@ -195,7 +210,7 @@ impl Game {
         {
             return Err("Die Chronik ist nicht mehr lesbar.".into());
         }
-        for town in &state.towns {
+        for (side, town) in state.towns.iter().enumerate() {
             if town.seals > 3
                 || town.castle > town.max_hp()
                 || town.paving.len() > 100
@@ -203,21 +218,39 @@ impl Game {
                     .paving
                     .iter()
                     .any(|road| road.iter().any(|p| index(*p).is_none()))
-                || town
-                    .walls
-                    .iter()
-                    .any(|w| index(w.a).is_none() || index(w.b).is_none() || w.hp > w.kind.hp())
+                || town.walls.iter().any(|w| {
+                    index(w.a).is_none()
+                        || index(w.b).is_none()
+                        || w.hp > w.max_hp()
+                        || w.kind != Fort::Gate && (w.iron || w.open)
+                })
                 || town
                     .buildings
                     .first()
                     .and_then(Option::as_ref)
                     .is_none_or(|b| b.kind != Kind::Castle)
                 || town.queue.len() > 5
+                || town.queue.iter().any(|q| {
+                    q.recipient.is_some_and(|id| {
+                        !state
+                            .squads
+                            .iter()
+                            .any(|u| u.side == side && u.id == id && u.can_equip(q.job))
+                            || town
+                                .queue
+                                .iter()
+                                .filter(|other| other.recipient == Some(id) && other.job == q.job)
+                                .count()
+                                != 1
+                    })
+                })
                 || town.buildings.len() > 64
                 || town.walls.len() > 240
                 || town.stock.iter().any(|&v| v > LIMIT)
                 || town.buildings.iter().flatten().any(|b| {
                     index(b.at).is_none()
+                        || b.bearing
+                            .is_some_and(|r| !r.is_finite() || r.abs() > std::f32::consts::TAU)
                         || b.path.is_empty()
                         || b.path.iter().any(|&p| index(p).is_none())
                         || (b.kind.plan().output.is_none()
@@ -262,12 +295,21 @@ impl Game {
         let (army, shields, mail) = self.army(side);
         let mut reroute = false;
         match cmd {
-            Command::Build { kind, at } => {
+            Command::Build { kind, at, facing } => {
                 let at = at.map(|n| (n * 2.).round() / 2.);
                 self.check_post(at, kind.radius())?;
                 can_place(&self.towns, side, g, at, kind.radius(), false)?;
                 let path = supply_route(&self.towns, side, g, at)?;
-                self.towns[side].build(kind, at, path, g)?;
+                let bearing = match facing {
+                    Some(n @ 0..=7) => f32::from(n) * std::f32::consts::FRAC_PI_4,
+                    Some(_) => return Err("Es gibt acht Himmelsrichtungen.".into()),
+                    None if kind == Kind::Mill => 0.194 + side as f32 * std::f32::consts::PI,
+                    None => {
+                        let near = path.get(path.len().saturating_sub(2)).unwrap_or(&at);
+                        (near[0] - at[0]).atan2(near[1] - at[1])
+                    }
+                };
+                self.towns[side].build(kind, at, path, g, bearing)?;
                 self.note(
                     side,
                     format!("{} in Auftrag gegeben.", kind.plan().name),
@@ -276,6 +318,13 @@ impl Game {
                 reroute = true;
             }
             Command::Demolish { site } => {
+                if self
+                    .squads
+                    .iter()
+                    .any(|u| u.side == side && u.station == Some(site))
+                {
+                    return Err("Zieht zuerst die Schützen ab.".into());
+                }
                 self.towns[side].demolish(site)?;
                 self.note(side, "Der Bauplatz ist wieder frei.", "build");
                 reroute = true;
@@ -326,6 +375,10 @@ impl Game {
                 self.fortify(side, a, b, kind)?;
                 reroute = true;
             }
+            Command::Rework { id, work } => {
+                self.rework(side, id, work)?;
+                reroute = work == Work::Gate;
+            }
             Command::Open { id } => {
                 let w = self.towns[side]
                     .walls
@@ -346,12 +399,20 @@ impl Game {
                 let refund = wall
                     .kind
                     .price(distance(wall.a, wall.b))
-                    .map(|n| n * wall.hp / wall.kind.hp() / 2);
+                    .map(|n| n * wall.hp / wall.max_hp() / 2);
                 for (total, amount) in t.spent.iter_mut().zip(refund) {
                     *total = total.saturating_sub(amount);
                 }
                 credit(&mut t.stock, refund);
                 reroute = true;
+            }
+            Command::Equip { id, job } => {
+                self.equip(side, id, job)?;
+                self.note(
+                    side,
+                    format!("{} für Trupp {id} vorgemerkt.", job.order().name),
+                    "click",
+                );
             }
             Command::Order { job } => {
                 self.towns[side].order(job, army, shields, mail)?;
@@ -363,6 +424,8 @@ impl Game {
             }
             Command::Cancel { slot } => self.towns[side].cancel(slot, army, shields, mail)?,
             Command::Form { ids, formation } => self.hold(side, &ids, Some(formation))?,
+            Command::Station { id, site } => self.station(side, id, site)?,
+            Command::Withdraw { id } => self.withdraw(side, id)?,
             Command::Hold { ids } => self.hold(side, &ids, None)?,
             Command::Guard { ids } => self.guard(side, &ids)?,
             Command::March { ids, at, target } => self.march(side, &ids, at, target)?,
@@ -457,6 +520,8 @@ impl Game {
                 kind,
                 hp: kind.hp(),
                 open: false,
+                iron: false,
+                quiet_after: 0,
                 a: lerp(a, b, i as f32 / n as f32),
                 b: lerp(a, b, (i + 1) as f32 / n as f32),
             });
@@ -535,6 +600,8 @@ impl Game {
                     kind,
                     id: self.next_id,
                     open: false,
+                    iron: false,
+                    quiet_after: 0,
                 });
                 self.next_id += 1;
             }
@@ -600,8 +667,9 @@ impl Game {
             for side in 0..if self.mode.two_towns() { 2 } else { 1 } {
                 let army = self.army(side).0;
                 let mut finished = vec![];
-                if let Some(job) = self.towns[side].tick(self.tick, army, &mut finished) {
-                    self.muster(side, job);
+                if let Some(task) = self.towns[side].tick(self.tick, army, &mut finished) {
+                    let job = task.job;
+                    self.muster_for(side, job, task.recipient);
                     self.note(side, format!("{} bereit.", job.order().name), "ready");
                 }
                 for kind in finished {
@@ -639,6 +707,7 @@ impl Game {
             }
             let walls = [self.towns[0].walls.len(), self.towns[1].walls.len()];
             self.battle();
+            self.change_watch();
             if self.towns.iter().all(|t| t.castle == 0) {
                 self.end(DRAW, "draw");
                 return;

@@ -180,7 +180,15 @@ fn check_sites(step: usize) {
                         .enumerate()
                         .map(|(side, at)| {
                             let mut copy = g.clone();
-                            copy.command(side, Command::Build { kind, at }).ok()?;
+                            copy.command(
+                                side,
+                                Command::Build {
+                                    kind,
+                                    at,
+                                    facing: None,
+                                },
+                            )
+                            .ok()?;
                             let b = copy.towns[side].buildings.last()?.as_ref()?;
                             Some((b.travel, b.rich))
                         })
@@ -214,6 +222,7 @@ fn the_placement_preview_predicts_the_actual_haul_and_cost() {
                 mirrored([4., -10.])
             };
             let order = Command::Build {
+                facing: None,
                 kind: Kind::Smithy,
                 at,
             };

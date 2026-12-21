@@ -76,8 +76,12 @@ export class Composite {
   readonly software:boolean
   constructor(private r:T.WebGLRenderer){
     const gl=r.getContext()
-    const info=gl.getExtension('WEBGL_debug_renderer_info')
-    this.software=!!info&&/swiftshader|llvmpipe|softpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+    let device=gl.getParameter(gl.RENDERER) as string
+    if(/^(WebKit WebGL|WebGL)$/i.test(device)){
+      const extension=gl.getExtension('WEBGL_debug_renderer_info')
+      if(extension)device=gl.getParameter(extension.UNMASKED_RENDERER_WEBGL)
+    }
+    this.software=/swiftshader|llvmpipe|softpipe|software/i.test(device)
     this.base=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
     this.base.texture.colorSpace=T.SRGBColorSpace
     this.colour=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
@@ -124,10 +128,12 @@ export class Composite {
     }
     const sky=scene.background
     scene.background=null
-    camera.layers.set(1)
     this.quad.material=this.copy
     r.clear()
     r.render(this.scene,this.lens)
+    camera.layers.set(2)
+    r.render(scene,camera)
+    camera.layers.set(1)
     r.render(scene,camera)
     scene.background=sky
     camera.layers.enableAll()

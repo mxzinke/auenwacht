@@ -5,6 +5,12 @@ export default defineConfig({
   server: { port: 5173, strictPort: true, watch: { ignored: ['**/.local/**','**/target/**','**/src-tauri/**'] } },
   build: {
     target: 'es2022',
-    chunkSizeWarningLimit: 700,
+    // Keep the large, rarely changed renderer separate from the game code.
+    rolldownOptions: {
+      output: {
+        codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }] },
+      },
+    },
+    chunkSizeWarningLimit: 600,
   },
 })

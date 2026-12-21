@@ -174,9 +174,10 @@ export function castle(side:number,keep:boolean,infirmary:boolean){
   return m
 }
 
-export function watchtower(side:number){
+export function watchtower(side:number,manned=false){
   const m=new HouseKit()
-  turret(m,0,0,1.027,3.72,2.33,side,true)
+  turret(m,0,0,1.027,3.72,manned?0:2.33,side,!manned)
+  if(manned)m.flag(-.46,3.85,-.713,.916,side)
   standard(m,0,2.43,1.07,.59,1.14,side)
   door(m,0,.046,1.066,.52,.946)
   return m
@@ -185,6 +186,19 @@ export function fort(w:Wall,side:number){
   const m=new HouseKit(), d=dist(w.a,w.b)
   if(w.kind==='gate'){
     gatehouse(m,d,2.42,side,w.open)
+    if(w.iron){
+      const r=Math.min(d*.293,.94),y=w.open?1.42:0
+      for(const face of [-1,1]){
+        for(let i=-3;i<=3;i++){
+          const x=r*i/3.5
+          const length=Math.max(.24,1.08+Math.sqrt(r*r-x*x)-y)
+          m.box(x,y+length/2,.447*face,.073,length,.082,Metal)
+          m.cylinder(x,y-.11,.447*face,.004,.065,.185,Metal,5)
+        }
+        for(const h of [.31,.84])m.box(0,Math.min(1.62,y+h),.48*face,r*2,.087,.088,Dark)
+        for(const dx of [-1,1])m.box(dx*(r+.062),1.142,.738*face,.109,2.32,.104,Metal)
+      }
+    }
     roof(m,0,2.43,0,d+.1,1.28,.825,slate(side),Skin.Slate,pale)
     m.flag(0,3.11,0,.712,side)
   }else if(w.kind==='stone'){

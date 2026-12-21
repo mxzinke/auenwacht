@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { gridIndex, type Ground, type Catalog, type Point, type State, clamp, mix, mirror, dist, radius, segment, between } from '../state'
+import { gridIndex, type Ground, type Catalog, type Point, type State, type Squad, homes, clamp, mix, mirror, dist, radius, segment, between } from '../state'
 import {Random, noise, smooth, tau} from './random'
 import {bridgeY} from './castle'
 
@@ -13,14 +13,16 @@ export class Land {
   readonly terrain:T.Mesh<T.PlaneGeometry,T.MeshLambertMaterial>
   private canvas=document.createElement('canvas')
   private glow=document.createElement('canvas')
-  private canopy=document.createElement('canvas')
-  readonly shore=new T.CanvasTexture(this.canopy)
+  private readonly canopy=new Uint8Array(512*430*2)
+  readonly shore=new T.DataTexture(this.canopy,512,430,T.RGFormat)
   private base=document.createElement('canvas')
+  private readonly brush=new Map<string,HTMLCanvasElement>()
+  private readonly pixels?:Uint8Array
   private readonly field:Float32Array
   readonly c:CanvasRenderingContext2D
   private readonly baseRoads:Road[]=[]
   readonly river:boolean
-  constructor(cat:Catalog,state:State){
+  constructor(cat:Catalog,state:State,software=false){
     this.posts=cat.posts
     const g=this.g=cat.ground
     this.river=state.land==='aue'
@@ -49,7 +51,11 @@ export class Land {
     this.canvas.height=this.base.height=sizeY
     this.c=this.canvas.getContext('2d',{willReadFrequently:true})!
     this.grass()
-    const texture=new T.CanvasTexture(this.canvas)
+    if(software)this.pixels=new Uint8Array(sizeX*sizeY*4)
+    const texture=this.pixels?new T.DataTexture(this.pixels,sizeX,sizeY):new T.CanvasTexture(this.canvas)
+    texture.magFilter=T.LinearFilter
+    texture.minFilter=T.LinearMipmapLinearFilter
+    texture.generateMipmaps=true
     texture.colorSpace=T.SRGBColorSpace
     texture.flipY=false
     texture.anisotropy=4
@@ -62,16 +68,16 @@ export class Land {
       uv.setY(i,1-uv.getY(i))
     }
     geo.computeVertexNormals()
-    this.canopy.width=512;this.canopy.height=430
-    this.shore.flipY=false
-    this.shore.generateMipmaps=false
-    this.shore.minFilter=T.LinearFilter
+    this.shore.minFilter=this.shore.magFilter=T.LinearFilter
     this.glow.width=1024;this.glow.height=860
     const lights=new T.CanvasTexture(this.glow)
     lights.flipY=false
     const mat=new T.MeshLambertMaterial({map:texture,emissiveMap:lights,emissive:0xff9a47,emissiveIntensity:0})
     mat.onBeforeCompile=shader=>{
       // Lanterns reveal the underlying path, cobbles and grass.
+      shader.uniforms.uFoliage={value:this.shore}
+      shader.fragmentShader='uniform sampler2D uFoliage;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+        '#include <map_fragment>\n diffuseColor.rgb *= 1. - texture2D(uFoliage,vMapUv).g * .92;')
       shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
         '#include <emissivemap_fragment>\n totalEmissiveRadiance *= .095 + diffuseColor.rgb * 1.36;')
     }
@@ -114,6 +120,10 @@ export class Land {
   walk(x:number,z:number){
     const y=this.y(x,z)
     return this.river&&x>10.9&&x<21.1&&Math.abs(z-2.5)<1.29?Math.max(y,bridgeY(x)):y
+  }
+  soldierY(u:Squad){
+    if(!u.entrance)return this.walk(...u.at)
+    return u.station===0?this.y(...homes[u.side])+3.465:this.y(...u.at)+3.755
   }
   pathDistance(p:Point,limit=20){
     let d=limit
@@ -161,19 +171,30 @@ export class Land {
       base.fillStyle=r.chance(.5)?'rgba(72,81,35,.18)':'rgba(252,237,157,.19)'
       base.fillRect(x,y,l,l*.59)
     }
+    // The trade roads are present on every turn. Bake the ruts and gravel
+    // once, then paint only new paths and paved sections over this layer.
+    const sx=sizeX/(g.w-1),sz=sizeY/(g.h-1)
+    base.setTransform(sx,0,0,sz,-g.x0*sx,-g.z0*sz)
+    base.lineCap=base.lineJoin='round'
+    for(let n=0;n<4;n++)this.baseRoads.forEach((road,i)=>this.paintRoad(road,i,n,base))
   }
   patch(x:number,z:number,r:number,color:string,power=.46,aspect=1){
-    const c=this.c
-    c.save()
-    c.translate(x,z);c.scale(1,aspect)
-    const grad=c.createRadialGradient(0,0,0,0,0,r)
-    grad.addColorStop(0,color);grad.addColorStop(power,color);grad.addColorStop(1,'transparent')
-    c.fillStyle=grad;c.fillRect(-r,-r,r*2,r*2)
-    c.restore()
+    const key=color+':'+power
+    let blot=this.brush.get(key)
+    if(!blot){
+      blot=document.createElement('canvas')
+      blot.width=blot.height=96
+      const c=blot.getContext('2d',{willReadFrequently:true})!
+      const grad=c.createRadialGradient(48,48,0,48,48,48)
+      grad.addColorStop(0,color);grad.addColorStop(power,color);grad.addColorStop(1,'transparent')
+      c.fillStyle=grad;c.fillRect(0,0,96,96)
+      this.brush.set(key,blot)
+    }
+    this.c.drawImage(blot,x-r,z-r*aspect,2*r,2*r*aspect)
   }
 
-  private paintRoad(road:Road,part:number,layer:number) {
-    const c=this.c,{a,b,width:w,paved}=road,rng=new Random(part*83+127)
+  private paintRoad(road:Road,part:number,layer:number,c=this.c) {
+    const {a,b,width:w,paved}=road,rng=new Random(part*83+127)
     const d=dist(a,b),ux=-(a[1]-b[1])/d,uz=(a[0]-b[0])/d
     if(d<.002)return
     if(layer<3){
@@ -213,23 +234,30 @@ export class Land {
   }
   // The river sees the actual crowns on either bank, even after felling
   // trees for buildings. A small height field avoids a second scene render.
-  crown(x:number,z:number,r:number,height:number){
-    const c=this.canopy.getContext('2d')!
-    const h=Math.round(Math.min(1,height/8)*255)
-    const grad=c.createRadialGradient(x,z,.07,x,z,r)
-    grad.addColorStop(0,'rgb('+h+',0,0)')
-    grad.addColorStop(.64,'rgb('+Math.round(.76*h)+',0,0)')
-    grad.addColorStop(1,'rgba(0,0,0,0)')
-    c.fillStyle=grad;c.fillRect(x-r,z-r,r*2,r*2)
+  crown(x:number,z:number,r:number,height=0){
+    const {w,h,x0,z0}=this.g
+    const px=(x-x0)*512/(w-1),pz=(z-z0)*430/(h-1),radius=r*512/(w-1)
+    const peak=Math.round(Math.min(1,height/8)*255)
+    const endX=Math.min(512,px+radius),endZ=Math.min(430,pz+radius)
+    for(let j=Math.max(0,Math.floor(pz-radius));j<endZ;j++){
+      const dz=(j+.5-pz)/radius
+      for(let i=Math.max(0,Math.floor(px-radius));i<endX;i++){
+        const dx=(i+.5-px)/radius
+        const d=dx*dx+dz*dz,id=(j*512+i)*2
+        if(d>1)continue
+        if(peak){
+          const h=peak*(1-d)
+          if(h>this.canopy[id])this.canopy[id]=h
+        }else{
+          const shade=.69*Math.min(1,(1-Math.sqrt(d))/.82)
+          this.canopy[id+1]+=(255-this.canopy[id+1])*shade
+        }
+      }
+    }
   }
   paint(state:State){
     const c=this.c,g=this.g
-    const leaves=this.canopy.getContext('2d')!
-    leaves.resetTransform()
-    leaves.clearRect(0,0,this.canopy.width,this.canopy.height)
-    leaves.globalCompositeOperation='lighten'
-    leaves.scale(this.canopy.width/(g.w-1),this.canopy.height/(g.h-1))
-    leaves.translate(-g.x0,-g.z0)
+    this.canopy.fill(0)
     this.shore.needsUpdate=true
     c.resetTransform();c.drawImage(this.base,0,0)
     const sx=sizeX/(g.w-1),sz=sizeY/(g.h-1)
@@ -253,7 +281,7 @@ export class Land {
     }
     for(const t of state.towns)for(const path of t.paving)add(path,true)
     for(const paved of [false,true])for(let n=0;n<4;n++)this.roads.forEach((road,i)=>{
-      if(paved===road.paved)this.paintRoad(road,i,n)
+      if(i>=this.baseRoads.length&&paved===road.paved)this.paintRoad(road,i,n)
     })
     for(const town of state.towns){
       for(const b of town.buildings) {
@@ -278,6 +306,9 @@ export class Land {
         c.strokeStyle='#38271854';c.lineWidth=.98;c.beginPath();c.moveTo(...w.a);c.lineTo(...w.b);c.stroke()
       }
     }
+  }
+  finish(){
+    if(this.pixels)this.pixels.set(this.c.getImageData(0,0,sizeX,sizeY).data)
     this.terrain.material.map!.needsUpdate=true
   }
   /** Low-frequency hills beyond the playable area keep the horizon continuous. */

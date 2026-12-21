@@ -4,7 +4,7 @@ import {paintKit,heraldry} from './materials'
 import {castle,bridge,watchtower,fort,boundary} from './castle'
 import {Land,water} from './land'
 import {house,construction,sails} from './houses'
-import {vegetation,Flora} from './nature'
+import {vegetation,Flora,FloraPaint} from './nature'
 import {HouseKit} from './details'
 import {tau} from './random'
 import {Composite} from './composite'
@@ -30,7 +30,6 @@ function plumeTexture(){
 function release(obj:T.Object3D) {
   const unique=new Set<T.BufferGeometry>()
   obj.traverse(node=>{
-    if(node instanceof Flora)for(const m of node.own)m.dispose()
     if(node instanceof T.Mesh)unique.add(node.geometry)
     if(node instanceof T.InstancedMesh)node.dispose()
     if(node instanceof T.Sprite)node.material.dispose()
@@ -61,6 +60,7 @@ export class World {
   private readonly terrainWater:ReturnType<typeof water>
   private readonly lamplight={value:0}
   readonly material=paintKit(this.lamplight)
+  private readonly paints=new FloraPaint(this.material)
   readonly puffs=plumeTexture()
   readonly pass:Composite
   readonly blueprint:Blueprint
@@ -107,7 +107,7 @@ export class World {
     this.sky.layers.enable(1);this.sun.layers.enable(1)
     this.scene.add(this.sky,this.sun,this.sun.target)
     this.view=opening(side);this.goal={...this.view}
-    this.landscape=new Land(catalog,state)
+    this.landscape=new Land(catalog,state,this.pass.software)
     if(this.pass.software){
       this.material.map!.anisotropy=1
       this.landscape.terrain.material.map!.anisotropy=1
@@ -115,7 +115,7 @@ export class World {
     this.people=new People(this.landscape,this.material,this.puffs,catalog.envoyTicks)
     this.blueprint=new Blueprint(this.material,this.landscape,side)
     this.scene.add(this.people.group,this.blueprint.group)
-    this.people.update(state,state.tick,.016)
+    this.people.update(state,state.tick,.016,this.camera.position)
     this.terrainWater=water(this.landscape)
     this.terrainWater.layers.set(1)
     this.horizon=this.landscape.horizon()
@@ -160,18 +160,18 @@ export class World {
     this.structures.add(group)
     return group
   }
-  private building(b:Building,i:number,side:number,state:State){
+  private building(b:Building,i:number,side:number,state:State,manned:boolean){
     const [x,z]=b.at
     const t=state.towns[side]
     const m=!built(b)?construction():b.kind==='castle'?castle(side,t.keep,t.infirmary)
-      :b.kind==='tower'?watchtower(side):house(b.kind,i,side)
+      :b.kind==='tower'?watchtower(side,manned):house(b.kind,i,side)
     let yaw=(angles[i]??.184)+side*Math.PI
     if(i>9&&b.path.length>1){
       const v=b.path[b.path.length-2]
       yaw=Math.atan2(v[0]-x,v[1]-z)
       if(b.kind==='mill')yaw=.194+side*Math.PI
     }
-    const group=this.structure(m,b.at,this.landscape.y(x,z)+.035,yaw,{type:'building',side,index:i})
+    const group=this.structure(m,b.at,this.landscape.y(x,z)+.035,b.bearing??yaw,{type:'building',side,index:i})
     if(b.kind==='castle')group.scale.y=.902
     return group
   }
@@ -181,8 +181,9 @@ export class World {
   }
   refresh(state:State){
     const landKey=this.quality+state.towns.map(t=>JSON.stringify([t.paving,
-      t.buildings.map(b=>b&&[b.kind,b.at,b.path]),t.walls.map(w=>[w.a,w.b])])).join('#')
-    const key=landKey+state.towns.map(t=>t.buildings.map(b=>b&&+built(b)).join('/')+'-'+t.keep+t.infirmary+t.walls.map(w=>[w.id,w.kind,w.open].join(':')).join('|')).join('#')
+      t.buildings.map(b=>b&&[b.kind,b.at,b.path,b.bearing]),t.walls.map(w=>[w.a,w.b])])).join('#')
+    const watches=new Set(state.squads.filter(u=>u.entrance&&u.station!==0).map(u=>u.side+'-'+u.station))
+    const key=landKey+[...watches].join('/')+'#'+state.towns.map(t=>t.buildings.map(b=>b&&+built(b)).join('/')+'-'+t.keep+t.infirmary+t.walls.map(w=>[w.id,w.kind,w.open,w.iron].join(':')).join('|')).join('#')
     if(key===this.geometryKey)return
     this.pass.invalidate()
     this.geometryKey=key
@@ -192,7 +193,8 @@ export class World {
       this.landKey=landKey
       if(this.flora)release(this.flora)
       this.landscape.paint(state)
-      this.flora=vegetation(this.landscape,state,this.material,this.quality==='low',this.pass.software)
+      this.flora=vegetation(this.landscape,state,this.material,this.paints,this.quality==='low',this.pass.software)
+      this.landscape.finish()
       this.scene.add(this.flora)
     }
     this.pickables.length=this.flags.length=this.chimneys.length=this.lights.length=this.windmills.length=0
@@ -214,10 +216,11 @@ export class World {
       t.buildings.forEach((b,i)=>{
         if(!b)return
         const upgrade=b.kind==='castle'?[t.keep,t.infirmary]:null
-        const id=['b',s,i,b.kind,b.at,built(b),b.path.at(-2),upgrade].join(':')
-        add(id,()=>this.building(b,i,s,state))
+        const manned=watches.has(s+'-'+i)
+        const id=['b',s,i,manned,b.kind,b.at,built(b),b.bearing??b.path.at(-2),upgrade].join(':')
+        add(id,()=>this.building(b,i,s,state,manned))
       })
-      t.walls.forEach(w=>add(['w',s,w.id,w.kind,w.a,w.b,w.open].join(':'),()=>this.wall(w,s)))
+      t.walls.forEach(w=>add(['w',s,w.id,w.kind,w.a,w.b,w.open,w.iron].join(':'),()=>this.wall(w,s)))
     })
     if(this.landscape.river)add('bridge',()=>this.structure(bridge(),[16,2.5],0,0))
     if(state.banners)this.posts.forEach(([x,z],i)=>{
@@ -334,8 +337,9 @@ export class World {
     clip.set(at[0],(level??Math.max(.055,this.landscape.walk(...at)))+dy,at[1]).project(this.camera)
     return [(clip.x+1)*this.width*.5,(1-clip.y)*this.height*.5]
   }
-  actors(state:State,tick:number,dt:number){
-    this.people.update(state,tick,dt)
+  actors(state:State,tick:number,dt:number,colours=true){
+    this.people.colours.visible=colours
+    this.people.update(state,tick,dt,this.camera.position)
     state.banners?.posts.forEach((post,i)=>{this.flagPaint[i+2].map=this.cloth[post.owner??2]})
   }
   render(t:number,dt:number,night=0){
@@ -370,7 +374,7 @@ export class World {
     this.pass.render(this.scene,this.camera,this.view.distance,this.quality,navigating)
   }
   dispose(){
-    this.blueprint.dispose()
+    this.blueprint.dispose();this.paints.dispose()
     release(this.scene)
     this.material.map?.dispose();this.material.dispose()
     this.horizon.material.dispose()

@@ -4,25 +4,31 @@ export type Kind = 'castle'|'market'|'woodcutter'|'quarry'|'farm'|'mill'|'bakery
 export type Job = 'spear'|'bow'|'ram'|'shield'|'mail'|'keep'|'infirmary'|'repair'
 export type Goods = number[]
 export type Fort = 'timber'|'stone'|'gate'
+export type Work='stone'|'gate'|'iron'|'mend'
 export type Mode = 'campaign'|'free'|'duel'|'skirmish'
 export type Land = 'aue'|'forst'
 export type Formation = 'line'|'shield'|'wedge'
 export type Target = {kind:'squad'|'wall',id:number}|{kind:'castle'}|{kind:'tower'|'workshop',site:number}
 export type Command =
-  | {type:'build',kind:Kind,at:Point}
+  | {type:'build',kind:Kind,at:Point,facing?:number}
   | {type:'demolish'|'toggle'|'pave',site:number}
   | {type:'order',job:Job}
+  | {type:'equip',id:number,job:Job}
   | {type:'cancel',slot:number}
   | {type:'trade',deal:number}
   | {type:'road',a:Point,b:Point}
   | {type:'wall',kind:Fort,a:Point,b:Point}
   | {type:'remove'|'open',id:number}
+  | {type:'rework',id:number,work:Work}
+  | {type:'station',id:number,site:number}
+  | {type:'withdraw',id:number}
   | {type:'march',ids:number[],at:Point,target?:Target}
   | {type:'hold'|'guard',ids:number[]}
   | {type:'form',ids:number[],formation:Formation}
   | {type:'envoy'|'horn'|'surrender'|'continue'}
 
 export interface Building {
+  bearing:number|null
   kind:Kind
   phase:'arriving'|'building'|'waiting'|'returning'|'working'|'delivering'|'ready'
   at:Point
@@ -36,7 +42,8 @@ export interface Building {
   made:number
   disruption:number
 }
-export interface Wall { id:number, kind:Fort, a:Point, b:Point, hp:number, open:boolean }
+export interface Wall { id:number, kind:Fort, a:Point, b:Point, hp:number, open:boolean, iron:boolean, quiet_after:number }
+export const strength=(c:Catalog,w:Wall)=>c.wallHp[w.iron?'iron':w.kind]
 export interface Town {
   stock:Goods
   produced:Goods
@@ -44,7 +51,7 @@ export interface Town {
   buildings:(Building|null)[]
   walls:Wall[]
   paving:Point[][]
-  queue:{job:Job,left:number,duration:number}[]
+  queue:{job:Job,left:number,duration:number,recipient:number|null}[]
   castle:number
   under_fire:number
   keep:boolean
@@ -69,6 +76,8 @@ export interface Squad {
   cooldown:number
   wounded:number
   garrison:boolean
+  station:number|null
+  entrance:Point|null
   post:Point|null
   holding:boolean
   reforming:number
@@ -97,6 +106,9 @@ export interface Ground { w:number,h:number,x0:number,z0:number,cm:number[],biom
 export interface Plan {kind:Kind,price:Goods,name:string,work:number,input:number|null,output:number|null,batch:number,build:number}
 export interface Order {job:Job,price:Goods,name:string,duration:number,forge:boolean}
 export interface Catalog {
+  wallHp:Record<Fort|'iron',number>
+  mend:Record<Fort,Goods>
+  work:Record<'stone'|'gate'|'iron',Goods>
   hz:number
   posts:Point[]
   postRadius:number

@@ -125,7 +125,7 @@ export class Input {
       const [u,v]=d.at
       const ids=a.units.filter(s=>{
         if(!s.hp)return false
-        const [px,py]=a.world.screen(s.at,.6)
+        const [px,py]=a.world.screen(s.at,.6,a.world.landscape.soldierY(s))
         return (px-x)*(px-u)<=0&&(py-y)*(py-v)<=0
       }).map(s=>s.id)
       if(ids.length)a.selectUnits([...a.ids,...ids])
@@ -146,7 +146,7 @@ export class Input {
     let best:Hit|undefined
     let closest=Math.max(touch?28:17,innerHeight*.72/a.world.view.distance)
     for(const u of a.state.squads)if(u.hp){
-      const p=a.world.screen(u.at,.66)
+      const p=a.world.screen(u.at,.66,a.world.landscape.soldierY(u))
       const d=dist([x,y],p)
       if(d<closest){closest=d;best={type:'squad',side:u.side,id:u.id}}
     }
@@ -159,6 +159,14 @@ export class Input {
       const ids=shift?(a.ids.includes(hit.id)?a.ids.filter(i=>i!==hit.id):[...a.ids,hit.id]):[hit.id]
       a.selectUnits(ids)
     }else if(a.ids.length&&(button===2||touch||!hit||hit.side!==a.side)){
+      if(hit?.type==='building'&&hit.side===a.side&&a.ids.length===1){
+        const u=a.units.find(u=>u.id===a.ids[0])
+        const k=a.town.buildings[hit.index]?.kind
+        if(u?.kind==='bow'&&(k==='tower'||k==='castle')){
+          void a.station(u.id,hit.index)
+          return
+        }
+      }
       let target:Target|undefined
       if(hit&&hit.side!==a.side){
         if(hit.type==='squad'||hit.type==='wall')target={kind:hit.type,id:hit.id}
@@ -199,7 +207,7 @@ export class Input {
     if(e.repeat)return
     const hot:Record<string,string>={Home:'reset',KeyH:'hide',KeyB:'panel:build',KeyG:'troops',Space:'pause',Minus:'zoom:out',Equal:'zoom:in',NumpadAdd:'zoom:in',NumpadSubtract:'zoom:out',F1:'dialog:help'}
     const i=Number(e.code.slice(5))-1
-    const act=e.code.startsWith('Digit')&&sections[i]?'panel:'+sections[i]:hot[e.code]
+    const act=e.code==='KeyR'&&this.a.tool?'turn':e.code.startsWith('Digit')&&sections[i]?'panel:'+sections[i]:hot[e.code]
     if(act){
       e.preventDefault()
       void this.a.act(act)

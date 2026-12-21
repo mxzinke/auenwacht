@@ -534,6 +534,9 @@ td .relic{width:28px;height:28px;margin-right:7px}
   #panel.p-build,#panel.p-army,#panel.p-castle{width:calc(100vw - var(--left) - var(--right))}
   #tools{white-space:normal;width:max-content;gap:7px}
   #tools small{font-size:13px}
+  #tools:has(.turn-site){white-space:normal;gap:6px;padding:7px}
+  #tools:has(.turn-site) small{max-width:112px}
+  #tools .turn-site{flex-shrink:0}
   .build-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .has-tool #quest,.has-panel #status{display:none}
   .category{width:51px}
@@ -591,6 +594,7 @@ td .relic{width:28px;height:28px;margin-right:7px}
   #tools .model{width:33px;height:33px}
   #tools{padding-inline:10px}
   #tools .cost{gap:4px}
+  #tools:has(.turn-site)>.model{display:none}
   .guide dl{font-size:14px;gap:4px}
 }
 @media(max-width:393px) {
@@ -646,3 +650,7 @@ td .relic{width:28px;height:28px;margin-right:7px}
   #tools .confirm-site{min-width:auto;padding:6px 9px}
   #tools:has(.confirm-site) .wall-kinds,.confirm-site .sign{display:none}
 }
+.armour .choice,.p-wall .choice:has(.cost){padding:6px 9px;white-space:normal}
+.armour .cost,.p-wall .cost{flex-wrap:nowrap}
+.armour .cost .relic,.p-wall .cost .relic{width:18px;height:18px}
+.p-wall .row:empty{display:none}

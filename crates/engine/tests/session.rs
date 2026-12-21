@@ -131,6 +131,7 @@ fn a_treaty_needs_real_production_but_can_win_without_a_battle() {
         g.command(
             0,
             Command::Build {
+                facing: None,
                 kind: Kind::Mine,
                 at: [4., -10.],
             },
@@ -139,6 +140,7 @@ fn a_treaty_needs_real_production_but_can_win_without_a_battle() {
         g.command(
             0,
             Command::Build {
+                facing: None,
                 kind: Kind::Bakery,
                 at: [4.5, 6.],
             },

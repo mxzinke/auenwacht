@@ -34,6 +34,11 @@ pub struct Squad {
     pub post: Option<Point>,
     #[serde(default)]
     pub garrison: bool,
+    /// Reserved site, then the last position on the ground after ascending.
+    #[serde(default)]
+    pub station: Option<usize>,
+    #[serde(default)]
+    pub entrance: Option<Point>,
     #[serde(default)]
     pub reforming: u32,
 }
@@ -69,7 +74,17 @@ impl Squad {
             holding: false,
             post: None,
             garrison: false,
+            station: None,
+            entrance: None,
             reforming: 0,
+        }
+    }
+
+    pub(crate) fn can_equip(&self, job: Job) -> bool {
+        match job {
+            Job::Shield => !self.shield,
+            Job::Mail => !self.mail,
+            _ => false,
         }
     }
 
@@ -268,7 +283,40 @@ impl Game {
         (n, shields, mail)
     }
 
+    /// Name the recipient of an unclaimed piece first. Reserving work
+    /// already on the anvil never charges for the same piece twice.
+    pub(crate) fn equip(&mut self, side: usize, id: u32, job: Job) -> Result<(), String> {
+        if !self
+            .squads
+            .iter()
+            .any(|u| u.id == id && u.side == side && u.can_equip(job))
+        {
+            return Err("Diese Ausrüstung passt hier nicht oder ist bereits vorhanden.".into());
+        }
+        let (army, shields, mail) = self.army(side);
+        let t = &mut self.towns[side];
+        if t.queue
+            .iter()
+            .any(|q| q.job == job && q.recipient == Some(id))
+        {
+            return Err("Der Schmied kennt diesen Auftrag schon.".into());
+        }
+        if let Some(q) = t
+            .queue
+            .iter_mut()
+            .find(|q| q.job == job && q.recipient.is_none())
+        {
+            q.recipient = Some(id);
+        } else {
+            t.order(job, army, shields, mail)?;
+            t.queue.last_mut().unwrap().recipient = Some(id);
+        }
+        Ok(())
+    }
     pub fn muster(&mut self, side: usize, job: Job) {
+        self.muster_for(side, job, None);
+    }
+    pub(crate) fn muster_for(&mut self, side: usize, job: Job, recipient: Option<u32>) {
         let town = &mut self.towns[side];
         match job {
             Job::Spear | Job::Bow | Job::Ram => {
@@ -288,7 +336,9 @@ impl Game {
                 if let Some(unit) = self
                     .squads
                     .iter_mut()
-                    .filter(|s| s.side == side && if shield { !s.shield } else { !s.mail })
+                    .filter(|s| {
+                        s.side == side && s.can_equip(job) && recipient.is_none_or(|id| id == s.id)
+                    })
                     .min_by_key(|s| match s.kind {
                         Job::Spear => 0,
                         Job::Bow => 1,
@@ -346,6 +396,9 @@ impl Game {
             } else {
                 u.path.clear();
                 u.target = None;
+                if u.entrance.is_none() {
+                    u.station = None;
+                }
                 u.holding = true;
                 u.post = None;
             }
@@ -369,6 +422,7 @@ impl Game {
         target: Option<Target>,
     ) -> Result<(), String> {
         let enemy = 1 - side;
+        let target = target.map(|t| crate::watch::defended(t, enemy, &self.squads));
         let to = match target {
             None => at,
             Some(t) => destination(t, enemy, &self.squads, &self.towns[enemy])
@@ -401,10 +455,12 @@ impl Game {
             } else {
                 &grid
             };
-            let route = path(nav, u.at, dst).or_else(|_| path(nav, u.at, to))?;
+            let start = u.entrance.unwrap_or(u.at);
+            let route = path(nav, start, dst).or_else(|_| path(nav, start, to))?;
             orders.push((i, route));
         }
         for (i, p) in orders {
+            self.squads[i].descend();
             self.squads[i].path = p;
             self.squads[i].target = target;
             self.squads[i].post = None;
@@ -430,6 +486,11 @@ impl Game {
                     grid.get_or_insert_with(|| Grid::new(g, &self.towns, side, Travel::March))
                 };
                 u.path = path(nav, u.at, end).unwrap_or_default();
+                if u.station.is_some() && (u.path.is_empty() || !u.valid_station(&self.towns[side]))
+                {
+                    u.station = None;
+                    u.path.clear();
+                }
             }
         }
     }
@@ -474,6 +535,17 @@ impl Game {
             u.cooldown = u.cooldown.saturating_sub(1);
             u.reforming = u.reforming.saturating_sub(1);
             let bow = u.kind == Job::Bow;
+            if let Some(t) = u.target {
+                let next = crate::watch::defended(t, enemy, &snapshot);
+                if next != t {
+                    u.target = Some(next);
+                    if let Some(end) = destination(next, enemy, &snapshot, foe) {
+                        let grid = grids[side]
+                            .get_or_insert_with(|| Grid::new(g, &self.towns, side, Travel::March));
+                        u.path = path(grid, u.at, end).unwrap_or_default();
+                    }
+                }
+            }
             let mut tgt = u
                 .target
                 .and_then(|t| destination(t, enemy, &snapshot, foe).map(|p| (t, p)));
@@ -483,13 +555,13 @@ impl Game {
             }
             let nearest = snapshot
                 .iter()
-                .filter(|v| v.side == enemy && v.hp > 0)
+                .filter(|v| v.side == enemy && v.hp > 0 && v.entrance.is_none())
                 .min_by_key(|s| (distance(s.at, u.at) * 100.) as u32);
             let range = |at: Point| {
                 if bow {
                     let hill = (g.level(u.at) - g.level(at)) as f32 / 100.;
                     let cover = if g.zone(at) == WOODS { 1.4 } else { 0. };
-                    8.0 + hill.clamp(-1.5, 2.) - cover
+                    8.0 + hill.clamp(-1.5, 2.) - cover + if u.entrance.is_some() { 3. } else { 0. }
                 } else {
                     1.85
                 }
@@ -504,7 +576,12 @@ impl Game {
                 let post = u.post.unwrap_or(u.at);
                 let visitor = snapshot
                     .iter()
-                    .filter(|v| v.side == enemy && v.hp > 0 && distance(post, v.at) <= 6.5)
+                    .filter(|v| {
+                        v.side == enemy
+                            && v.hp > 0
+                            && v.entrance.is_none()
+                            && distance(post, v.at) <= 6.5
+                    })
                     .min_by_key(|v| (distance(u.at, v.at) * 100.) as u32);
                 if let Some(v) = visitor {
                     u.post = Some(post);
@@ -616,7 +693,12 @@ impl Game {
                     };
                     if let Some(e) = snapshot
                         .iter()
-                        .filter(|s| s.side != side && s.hp > 0 && distance(b.at, s.at) < r)
+                        .filter(|s| {
+                            s.side != side
+                                && s.hp > 0
+                                && s.entrance.is_none()
+                                && distance(b.at, s.at) < r
+                        })
                         .min_by_key(|s| (distance(b.at, s.at) * 100.) as u32)
                     {
                         hits.push(Strike {
@@ -677,6 +759,7 @@ impl Game {
                 Target::Wall { id } => {
                     if let Some(w) = town.walls.iter_mut().find(|w| w.id == id) {
                         w.hp = w.hp.saturating_sub(h.damage);
+                        w.quiet_after = tick + 10 * HZ;
                     }
                 }
                 Target::Tower { site } => {

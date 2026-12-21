@@ -59,7 +59,7 @@ function pacing(a:App){
     iconBtn('speed:4','Galopp · vierfache Zeit','fastest',!a.paused&&a.speed===4?'active':'')+
     '</div>')+
     (a.net?'':action('dialog:lan','Zweikampf',svg('people')+'<span>Duell</span>','plate lan'))+
-    iconBtn('dialog:menu','Hofrat · Esc','gear','plate')
+    iconBtn('dialog:menu','Hofrat · Esc','crown','plate')
 }
 function quest(a:App){
   const [name,goal,act]=objective(a),s=a.state

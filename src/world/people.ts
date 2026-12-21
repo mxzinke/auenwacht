@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {type State, type Point, type Building, type Squad, between, clamp, length, along, dist, mirror, mix, built, radius} from '../state'
+import {type State, type Point, type Building, type Squad, between, clamp, length, along, dist, mix, built, radius} from '../state'
 import {Kit} from './kit'
 import {Land} from './land'
 import {Dark,Metal,Wood,Gold,Oak,Straw,Stone,Ink,Cream,tint,banner} from './palette'
@@ -157,10 +157,13 @@ function chicken(){
 
 export class People {
   group=new T.Group()
+  readonly colours=new T.Group()
   private parts:Part[]=[]
   private bodies:Part[]
   private kit:Record<'leg'|'arm'|'soldier'|'spear'|'bow'|'ram'|'mail'|'arrow'|'chicken'|'bird'|'spark',Part>
   private guards:Part[]
+  private obscured:T.InstancedMesh<T.BufferGeometry,T.MeshBasicMaterial>[]
+  private wings:Part[]
   private shields:Part[]
   private loads:Part[]
   private shadow:Part
@@ -180,20 +183,51 @@ export class People {
     this.parts.push(this.shadow)
     this.bodies=coats.map((c,i)=>make(outfit(c,false,i%2===1),48))
     this.guards=[0,1].map(s=>make(outfit(banner(s),true),42))
+    // Share each company's poses with a flat heraldic silhouette. The
+    // reversed depth test only colours soldiers *behind* the landscape.
+    // Draw this before people so it never shows through another soldier.
+    this.group.add(this.colours)
+    const shape=new Kit()
+    shape.cylinder(0,.35,0,.196,.185,.326,Cream,8)
+    shape.blob(0,.82,0,.168,.184,.16,Cream)
+    for(const s of [-1,1]){
+      shape.box(s*.085,.196,0,.126,.343,.142,Cream)
+      shape.box(s*.211,.536,0,.087,.266,.114,Cream)
+    }
+    const form=shape.geometry()
+    this.obscured=this.guards.map(({mesh},side)=>{
+      const ink=new T.MeshBasicMaterial({color:side?0xff7357:0x65ceff,transparent:true,
+        opacity:.54,fog:false,depthWrite:false,depthFunc:T.GreaterDepth})
+      const mark=new T.InstancedMesh(form,ink,mesh.instanceMatrix.count)
+      mark.instanceMatrix=mesh.instanceMatrix
+      mark.frustumCulled=false
+      mark.layers.set(2)
+      this.colours.add(mark)
+      return mark
+    })
     this.shields=[0,1].map(s=>make(buckler(s),42))
     this.loads=[0,1,2,3,4,5].map(i=>make(cargo(i),75))
     const arrow=new Kit()
     arrow.box(0,0,0,.028,.028,.776,Dark)
     arrow.box(0,0,-.334,.071,.036,.107,Cream)
     const bird=new Kit()
-    for(const s of [-1,1])bird.tri([0,0,.073],[.36*s,.145,0],[0,0,-.112],Ink)
+    bird.blob(0,0,0,.051,.041,.143,0x283044)
+    bird.blob(0,.031,.123,.039,.037,.052,0x343349)
+    bird.tri([0,.021,.194],[.019,.032,.144],[-.019,.032,.144],Gold)
+    this.wings=[-1,1].map(s=>{
+      bird.tri([0,0,-.081],[s*.078,-.007,-.234],[s*.041,.007,-.055],Ink)
+      const wing=new Kit()
+      wing.quad([0,0,.067],[.208*s,.011,.078],[.172*s,-.013,-.059],[0,0,-.082],0x384051)
+      wing.tri([.208*s,.011,.078],[.42*s,.025,-.103],[.172*s,-.013,-.059],0x33394d)
+      return make(wing,5)
+    })
     const spark=new Kit();spark.blob(0,0,0,.03,.063,.038,0xffce61)
     this.kit={leg:make(limb(true),420),arm:make(limb(false),244),soldier:make(limb(false,true),134),
       spear:make(spear()),bow:make(bow()),ram:make(ram(),20),mail:make(mail()),
       arrow:make(arrow),chicken:make(chicken(),12),bird:make(bird,22),spark:make(spark,180)}
   }
   private draw(p:Point,yaw:number,t:number,pace:number,n:number,soldier?:Squad,load?:number,strike=0){
-    const y=this.land.walk(...p),arm=soldier?this.kit.soldier:this.kit.arm
+    const y=soldier?.entrance?this.land.soldierY(soldier):this.land.walk(...p),arm=soldier?this.kit.soldier:this.kit.arm
     const scale=soldier?1.088:.926+.038*(n%3)
     const phase=t*9.85+n*2.7
     const stride=.675*pace*Math.sin(phase)
@@ -227,7 +261,7 @@ export class People {
     const yaw=Math.atan2(...u.facing)
     const d=dist(u.at,pose.at)
     const walking=u.path.length>0&&(!u.cooldown||d>.06)
-    pose.at=between(pose.at,u.at,d>3?1:1-Math.exp(-dt*13.4))
+    pose.at=between(pose.at,u.at,u.entrance||d>3?1:1-Math.exp(-dt*13.4))
     pose.yaw+=Math.atan2(Math.sin(yaw-pose.yaw),Math.cos(yaw-pose.yaw))*(1-Math.exp(-dt*12.7))
     this.poses.set(u.id,pose)
     const strike=u.last>0?Math.sin(clamp((t*10-u.last)/6.7)*Math.PI):0
@@ -240,8 +274,8 @@ export class People {
     }
     for(let i=0;i<size;i++){
       const s=i===0?0:i===1?-1:1
-      const x=s*(lift?.847:u.formation==='shield'?.376:u.formation==='wedge'?.463:.591)
-      const z=lift?(i===0?-1.27:.186):s===0?0:u.formation==='wedge'?-.747:-.093
+      const x=s*(u.entrance?.52:lift?.847:u.formation==='shield'?.376:u.formation==='wedge'?.463:.591)
+      const z=u.entrance?(i===0?.285:-.16):lift?(i===0?-1.27:.186):s===0?0:u.formation==='wedge'?-.747:-.093
       const p:Point=[pose.at[0]+x*Math.cos(pose.yaw)+z*Math.sin(pose.yaw),pose.at[1]+z*Math.cos(pose.yaw)-x*Math.sin(pose.yaw)]
       this.draw(p,pose.yaw,t,walking?1:.013,u.id*3+i,u,undefined,strike)
     }
@@ -260,7 +294,7 @@ export class People {
       }
     }
   }
-  update(state:State,tick:number,dt:number){
+  update(state:State,tick:number,dt:number,eye:T.Vector3){
     for(const part of this.parts)part.mesh.count=0
     const t=tick*.1
     this.refreshPaths(state)
@@ -303,7 +337,8 @@ export class People {
       const f=clamp((tick-s.at)/6)
       const d=dist(s.from,s.to),p=between(s.from,s.to,f)
       const yaw=Math.atan2(s.to[0]-s.from[0],s.to[1]-s.from[1])
-      const y0=this.land.walk(...s.from)+(state.towns[s.side].buildings.some(b=>b&&dist(b.at,s.from)<.02)?3.9:.72)
+      const archer=state.squads.find(u=>u.entrance&&u.side===s.side&&dist(u.at,s.from)<.03)
+      const y0=archer?this.land.soldierY(archer)+.71:this.land.walk(...s.from)+(state.towns[s.side].buildings.some(b=>b&&dist(b.at,s.from)<.02)?3.9:.72)
       const y1=this.land.walk(...s.to)+.54
       const arc=Math.min(d*.34,2.29)
       if(s.ranged&&f<1){
@@ -318,14 +353,26 @@ export class People {
     }
     for(let i=0;i<5;i++){
       const t0=t*.168+i*.077
-      const p=mirror([-3+Math.sin(t0)*12+i*.84,-10+Math.cos(t0)*8-i*.81],0)
-      frame(p[0],10+Math.sin(i+t0),p[1],t0+Math.PI/2)
-      this.kit.bird.emit(0,0,0,0,0,.147,.8,Math.sin(t*7.4+i),.8)
+      const x=-3+Math.sin(t0)*12+i*.84,y=10+Math.sin(i+t0),z=-10+Math.cos(t0)*8-i*.81
+      const fade=clamp((Math.hypot(eye.x-x,eye.y-y,eye.z-z)-6)/6)
+      if(fade<=.01)continue
+      const flap=Math.sin(t*10.4+i)*.762
+      frame(x,y,z,Math.atan2(12*Math.cos(t0),-8*Math.sin(t0)),.87*fade)
+      this.kit.bird.emit(0,0,0,0,0,.147)
+      this.wings[0].emit(0,0,0,0,0,.147-flap)
+      this.wings[1].emit(0,0,0,0,0,.147+flap)
     }
     for(const b of this.parts){
       b.mesh.instanceMatrix.needsUpdate=true
       b.mesh.visible=b.mesh.count>0
     }
+    this.obscured.forEach((mark,i)=>{
+      mark.count=this.guards[i].mesh.count
+      mark.visible=mark.count>0
+    })
   }
-  dispose(){this.shade.dispose()}
+  dispose(){
+    this.shade.dispose()
+    for(const mark of this.obscured)mark.material.dispose()
+  }
 }

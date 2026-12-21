@@ -156,10 +156,17 @@ function silhouette(pine:boolean){
   }
   return b.geometry()
 }
+// These paints live as long as the valley. Disposing them after every new
+// road forces drivers to compile the entire foliage pipeline again.
+export class FloraPaint {
+  readonly leaves:T.Material
+  readonly simple=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  constructor(mat:T.Material){this.leaves=mat.clone();this.leaves.alphaTest=.389}
+  dispose(){this.leaves.dispose();this.simple.dispose()}
+}
 export class Flora extends T.Group {
   readonly detail=new T.Group()
   readonly distant=new T.Group()
-  readonly own:T.Material[]=[]
   proxy?:T.Material
   constructor(){
     super()
@@ -171,11 +178,11 @@ export class Flora extends T.Group {
   }
 }
 
-export function vegetation(land:Land,state:State,mat:T.Material,low=false,software=false){
+export function vegetation(land:Land,state:State,mat:T.Material,paint:FloraPaint,low=false,software=false){
   const group=new Flora()
   const rnd=new Random(1451),g=land.g
   const bundles:Instances[]=[]
-  const trees=mat.clone();trees.alphaTest=.389;group.own.push(trees)
+  const {leaves:trees,simple}=paint
   function make(geo:T.BufferGeometry,casts=true,material=mat){
     const b=new Instances(geo,material,casts);bundles.push(b);return b
   }
@@ -185,14 +192,15 @@ export function vegetation(land:Land,state:State,mat:T.Material,low=false,softwa
   const tuft=make(grass(48),false),daisy=make(grass(49,true),false),poppy=make(grass(50,true),false)
   const corn=make(wheat(43),false),rushes=make(reeds(),false)
   const extras=new Kit()
-  const simple=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  group.own.push(simple)
   if(software)group.proxy=simple
   const silhouettes=software?[new Instances(silhouette(true),simple,true),new Instances(silhouette(false),simple,true)]:null
   const areas=state.towns.flatMap(t=>t.buildings.flatMap(b=>b?[{p:b.at,r:radius(b.kind)}]:[]))
   if(state.banners)for(const p of land.posts)areas.push({p,r:3.85})
   const walls=state.towns.flatMap(t=>t.walls)
   const clear=(x:number,z:number,d:number)=>{
+    // Keep the entire bridge deck and both parapets clear, including the
+    // inside of the stone arches where vegetation can grow on the bank.
+    if(land.river && Math.abs(z-2.5)<2.06+d && Math.abs(x-16)<5.9+d)return false
     const p:Point=[x,z]
     return !areas.some(a=>Math.abs(a.p[0]-x)<d+a.r && Math.abs(a.p[1]-z)<d+a.r&&dist(p,a.p)<a.r+d)
       && !walls.some(w=>segment(p,w.a,w.b)<d+.4)
@@ -237,7 +245,7 @@ export function vegetation(land:Land,state:State,mat:T.Material,low=false,softwa
   // Leave the foreground of the cornfields and the approach to the mill
   // open on both sides, so the sails and sheaves stay legible.
   const nearCrops=(x:number,z:number)=>crops.some(([cx,cz])=>Math.abs(cx-x)<5.2&&Math.abs(cz-z)<5.75)
-  const shadow=(x:number,z:number,r:number)=>land.patch(x,z,r,'rgba(24,43,20,.48)',.18,.88)
+  const shadow=(x:number,z:number,r:number)=>land.crown(x,z,r)
   function tree(x:number,z:number,scale:number,evergreen:boolean,near:boolean){
     const y=land.y(x,z),angle=rnd.n(0,tau)
     const variant=near?0:1

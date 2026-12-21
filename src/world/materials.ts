@@ -178,12 +178,16 @@ export function paintKit(lamplight={value:0}){
   // window bars and frames still occlude the light at every camera angle.
   material.onBeforeCompile=shader=>{
     shader.uniforms.uLamplight=lamplight
-    shader.fragmentShader='uniform float uLamplight;\n'+shader.fragmentShader.replace(
+    // Pick the pane at the vertices. At an antialiased edge the interpolated
+    // fragment UV may extrapolate into another cell of the texture atlas.
+    shader.vertexShader='varying float vPane;\n'+shader.vertexShader.replace(
+      '#include <uv_vertex>','#include <uv_vertex>\n vPane = all(equal(floor(uv*4.), vec2(1.,3.))) ? 1. : 0.;')
+    shader.fragmentShader='uniform float uLamplight; varying float vPane;\n'+shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',`
       #include <emissivemap_fragment>
       vec2 pane = vMapUv * 4. - vec2(1.,3.);
-      if(min(pane.x,pane.y)>=0. && max(pane.x,pane.y)<=1.){
-        float core = .92-.68*length(pane-.5);
+      if(vPane>.5){
+        float core = max(.42,.92-.68*length(pane-.5));
         totalEmissiveRadiance += vec3(1.47,.60,.132)*core*uLamplight;
       }`)
   }

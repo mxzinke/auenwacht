@@ -22,6 +22,9 @@ pub enum Phase {
 pub struct SiteState {
     pub kind: Kind,
     pub at: Point,
+    /// Orientation of the foundation. Rerouting carriers cannot turn a house.
+    #[serde(default)]
+    pub bearing: Option<f32>,
     pub path: Vec<Point>,
     pub travel: u32,
     pub rich: bool,
@@ -41,6 +44,7 @@ impl SiteState {
         Self {
             kind,
             at,
+            bearing: None,
             travel: travel_time(&path, &[]),
             path,
             rich,
@@ -68,6 +72,8 @@ impl SiteState {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Task {
     pub job: Job,
+    #[serde(default)]
+    pub recipient: Option<u32>,
     pub left: u32,
     pub duration: u32,
 }
@@ -80,6 +86,10 @@ pub struct Wall {
     pub a: Point,
     pub b: Point,
     pub open: bool,
+    #[serde(default)]
+    pub iron: bool,
+    #[serde(default)]
+    pub quiet_after: u32,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Town {
@@ -224,6 +234,7 @@ impl Town {
         at: Point,
         path: Vec<Point>,
         ground: &Ground,
+        bearing: f32,
     ) -> Result<(), String> {
         if !BUILDINGS.contains(&kind) {
             return Err("Dieses Haus könnt Ihr hier nicht errichten.".into());
@@ -254,6 +265,7 @@ impl Town {
         }
         self.pay(kind.plan().price)?;
         let mut b = SiteState::new(kind, at, path, rich);
+        b.bearing = Some(bearing);
         b.travel = travel_time(&b.path, &self.paving);
         b.set(Phase::Arriving, b.travel);
         if slot == self.buildings.len() {
@@ -388,6 +400,7 @@ impl Town {
         self.pay(order.price)?;
         self.queue.push(Task {
             job,
+            recipient: None,
             left: order.duration,
             duration: order.duration,
         });
@@ -419,7 +432,7 @@ impl Town {
         Ok(())
     }
 
-    pub fn tick(&mut self, tick: u32, army: usize, finished: &mut Vec<Kind>) -> Option<Job> {
+    pub fn tick(&mut self, tick: u32, army: usize, finished: &mut Vec<Kind>) -> Option<Task> {
         self.under_fire = self.under_fire.saturating_sub(1);
         if tick.is_multiple_of(45 * HZ) {
             let eaten = ((self.residents + army as u32).div_ceil(9)).min(self.stock[BREAD]);
@@ -499,7 +512,7 @@ impl Town {
         }
         order.left = order.left.saturating_sub(1);
         if order.left == 0 {
-            Some(self.queue.remove(0).job)
+            Some(self.queue.remove(0))
         } else {
             None
         }

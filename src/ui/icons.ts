@@ -14,7 +14,7 @@ const signs={
   check:'<path d="m4 12 5 5 11-11"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',
   menu:'<path d="M3 6h18M3 12h18M3 18h18"/><path d="M5 4v4M18 10v4M8 16v4"/>',
-  gear:'<path d="m10 2-.7 2.8-2.1 1L4.5 5l-2 3.4 2.1 2.2v2.8l-2.1 2.2 2 3.4 2.7-.8 2.1 1L10 22h4l.7-2.8 2.1-1 2.7.8 2-3.4-2.1-2.2v-2.8l2.1-2.2-2-3.4-2.7.8-2.1-1L14 2z"/><circle cx="12" cy="12" r="3.3"/>',
+  crown:'<path d="m3 7 4.9 4.4L12 4l4.1 7.4L21 7l-2.4 10H5.4Z"/><path d="M5.5 20h13M12 12v1"/><circle cx="2.9" cy="6.4" r=".7"/><circle cx="21.1" cy="6.4" r=".7"/><circle cx="12" cy="3.3" r=".8"/>',
   sound:'<path d="M3 9h4l5-4v14l-5-4H3ZM16 8a6 6 0 0 1 0 8M18.5 5a10 10 0 0 1 0 14"/>',
   mute:'<path d="M3 9h4l5-4v14l-5-4H3ZM16 9l6 6M22 9l-6 6"/>',
   sun:'<circle cx="12" cy="12" r="4.25" fill="currentColor"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.3 2.3m11.4 11.4L20 20M4 20l2.3-2.3M17.7 6.3 20 4"/>',

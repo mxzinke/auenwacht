@@ -53,7 +53,11 @@ impl Game {
         for (i, p) in banners.posts.iter_mut().enumerate() {
             let mut here = [false; 2];
             for u in &self.squads {
-                if u.hp > 0 && u.kind != Job::Ram && distance(u.at, POSTS[i]) <= POST_RADIUS {
+                if u.hp > 0
+                    && u.entrance.is_none()
+                    && u.kind != Job::Ram
+                    && distance(u.at, POSTS[i]) <= POST_RADIUS
+                {
                     here[u.side] = true;
                 }
             }
