@@ -310,7 +310,7 @@ impl Town {
         ground: &Ground,
         bearing: f32,
     ) -> Result<(), String> {
-        if !BUILDINGS.contains(&kind) && !(kind == Kind::Market && ground.large()) {
+        if !kind.buildable(ground.large()) {
             return Err("Dieses Haus könnt Ihr hier nicht errichten.".into());
         }
         if kind.needs_worker() && self.residents >= self.homes {
@@ -325,6 +325,9 @@ impl Town {
         };
         if kind == Kind::Mine && !rich {
             return Err("Wählt einen Platz binnen sieben Schritt um eine Erzader.".into());
+        }
+        if kind == Kind::Stable && self.buildings.iter().flatten().any(|b| b.kind == kind) {
+            return Err("Ein Marstall versorgt alle Reiter.".into());
         }
         if kind == Kind::Smithy && self.buildings.iter().flatten().any(|b| b.kind == kind) {
             return Err("Eine Schmiede genügt für die ganze Wache.".into());
@@ -356,11 +359,14 @@ impl Town {
             .get(site)
             .and_then(Option::as_ref)
             .ok_or("Hier steht kein Gebäude.")?;
-        if !BUILDINGS.contains(&b.kind) && !(self.march && b.kind == Kind::Market) {
+        if !b.kind.buildable(self.march) {
             return Err("Dieses Gebäude bleibt erhalten.".into());
         }
         if b.kind == Kind::House && b.built() && self.residents + 4 > self.homes {
             return Err("Das Haus wird noch bewohnt.".into());
+        }
+        if b.kind == Kind::Stable && self.queue.iter().any(|q| q.job == Job::Rider) {
+            return Err("Die Reiter holen noch ihre Pferde.".into());
         }
         if b.kind == Kind::Smithy && self.queue.iter().any(|q| q.job.order().forge) {
             return Err("Die Schmiede hat noch Aufträge.".into());
@@ -447,10 +453,13 @@ impl Town {
         }
         let busy = self.queue.iter().any(|q| q.job == job);
         match job {
-            Job::Spear | Job::Bow | Job::Ram if self.residents + 3 > self.homes => {
+            Job::Rider if !self.has(Kind::Stable) => {
+                return Err("Baut zuerst einen Marstall für die Pferde.".into());
+            }
+            j if j.recruit() && self.residents + 3 > self.homes => {
                 return Err("Baut ein Wohnhaus für die neuen Wachen.".into());
             }
-            Job::Spear | Job::Bow | Job::Ram if count >= MAX_ARMY => {
+            j if j.recruit() && count >= MAX_ARMY => {
                 return Err("Die Garnison ist voll.".into());
             }
             Job::Shield if shields >= count => {

@@ -232,6 +232,8 @@ impl Realm {
                     if let Some((origin, path)) = approach(game, a.goal, 18. + j as f32 * 2.7) {
                         let kind = if j == 1 && a.place.is_none() {
                             Job::Ram
+                        } else if j == 0 && game.wave >= 7 && game.wave % 2 == 1 {
+                            Job::Rider
                         } else if j == 2 {
                             Job::Bow
                         } else {
@@ -247,6 +249,9 @@ impl Realm {
                         let id = spawn(game, origin, kind, hp, false);
                         let u = game.squads.last_mut().unwrap();
                         u.path = path;
+                        if kind == Job::Rider {
+                            u.formation = crate::Formation::Wedge;
+                        }
                         u.shield = game.wave >= 4 && j == 0;
                         if a.place.is_none() {
                             u.target = Some(Target::Castle);

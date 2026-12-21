@@ -17,6 +17,8 @@ pub struct Waypoint {
     pub target: Option<Target>,
 }
 const MAX_WAYPOINTS: usize = 6;
+/// A company needs six uninterrupted metres of open ground to couch its lances.
+const CHARGE: u16 = 600;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Squad {
@@ -53,6 +55,8 @@ pub struct Squad {
     pub entrance: Option<Point>,
     #[serde(default)]
     pub reforming: u32,
+    #[serde(default)]
+    pub charge: u16,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -90,11 +94,14 @@ impl Squad {
             station: None,
             entrance: None,
             reforming: 0,
+            charge: 0,
         }
     }
 
     pub(crate) fn valid_trail(&self, g: &Ground) -> bool {
-        self.trail.len() <= MAX_WAYPOINTS
+        self.charge <= CHARGE
+            && (self.charge == 0 || (self.kind == Job::Rider && self.formation == Formation::Wedge))
+            && self.trail.len() <= MAX_WAYPOINTS
             && (self.trail.is_empty()
                 || (self.hp != 0
                     && !self.holding
@@ -151,7 +158,14 @@ impl Squad {
         } else {
             1.
         };
-        v * weight * cover * turning
+        let mount = if self.kind != Job::Rider {
+            1.
+        } else if g.zone(self.at) == WOODS && !paved {
+            0.8
+        } else {
+            1.65
+        };
+        v * weight * cover * turning * mount
     }
 
     fn strike(&self, t: Target, to: Point, tick: u32, town: &Town) -> Strike {
@@ -161,7 +175,7 @@ impl Squad {
             Target::Squad { .. } => {
                 if ram {
                     4
-                } else if ranged {
+                } else if ranged || self.kind == Job::Rider {
                     15
                 } else {
                     16
@@ -170,7 +184,7 @@ impl Squad {
             Target::Castle => {
                 if ram {
                     48
-                } else if ranged {
+                } else if ranged || self.kind == Job::Rider {
                     2
                 } else {
                     4
@@ -179,7 +193,7 @@ impl Squad {
             _ => {
                 if ram {
                     46
-                } else if ranged {
+                } else if ranged || self.kind == Job::Rider {
                     3
                 } else {
                     9
@@ -208,6 +222,31 @@ impl Squad {
             hit: t,
             damage,
         }
+    }
+
+    /// Read both formations from the same instant, independently of turn
+    /// order. A formed spear wall stops a charge and turns its force back.
+    fn impact(&self, hit: &mut Strike, victim: &Squad, g: &Ground) -> Option<Strike> {
+        if self.kind != Job::Rider || self.charge < CHARGE || g.zone(victim.at) == WOODS {
+            return None;
+        }
+        if victim.kind == Job::Spear
+            && victim.formation == Formation::Shield
+            && victim.reforming == 0
+        {
+            hit.damage = (hit.damage / 2).max(1);
+            return Some(Strike {
+                from: victim.at,
+                to: self.at,
+                at: hit.at,
+                ranged: false,
+                side: victim.side,
+                hit: Target::Squad { id: self.id },
+                damage: 6 + 5 * victim.strength(),
+            });
+        }
+        hit.damage *= 2;
+        None
     }
 
     fn suffer(&mut self, hit: &Strike, g: &Ground) {
@@ -239,6 +278,8 @@ impl Squad {
         if let Some(&next) = self.path.first() {
             let step = self.speed(ground, towns);
             let d = distance(self.at, next);
+            let start = self.at;
+            let old = self.facing;
             if d > 0.01 {
                 self.facing = [(next[0] - self.at[0]) / d, (next[1] - self.at[1]) / d];
             }
@@ -248,6 +289,21 @@ impl Squad {
             } else {
                 self.at = lerp(self.at, next, step / d);
             }
+            if self.kind == Job::Rider
+                && self.formation == Formation::Wedge
+                && self.reforming == 0
+                && ground.zone(start) != WOODS
+                && ground.zone(self.at) != WOODS
+            {
+                if old[0] * self.facing[0] + old[1] * self.facing[1] < 0.5 {
+                    self.charge = 0;
+                }
+                self.charge = (self.charge + (d.min(step) * 100.).round() as u16).min(CHARGE);
+            } else {
+                self.charge = 0;
+            }
+        } else {
+            self.charge = 0;
         }
     }
 }
@@ -348,7 +404,7 @@ impl Game {
     pub(crate) fn muster_for(&mut self, side: usize, job: Job, recipient: Option<u32>) {
         let town = &mut self.towns[side];
         match job {
-            Job::Spear | Job::Bow | Job::Ram => {
+            Job::Spear | Job::Bow | Job::Ram | Job::Rider => {
                 let at = gate(side);
                 let mut q = Squad::spawn(self.next_id, side, job, at);
                 self.next_id += 1;
@@ -418,6 +474,7 @@ impl Game {
             let u = &mut self.squads[i];
             if let Some(f) = form {
                 if f != u.formation {
+                    u.charge = 0;
                     u.formation = f;
                     u.reforming = 18;
                     u.cooldown = u.cooldown.max(u.reforming);
@@ -429,6 +486,7 @@ impl Game {
                 if u.entrance.is_none() {
                     u.station = None;
                 }
+                u.charge = 0;
                 u.holding = true;
                 u.post = None;
             }
@@ -744,7 +802,15 @@ impl Game {
                     let d = distance(u.at, p).max(0.01);
                     u.facing = [(p[0] - u.at[0]) / d, (p[1] - u.at[1]) / d];
                     if u.cooldown == 0 {
-                        hits.push(u.strike(t, p, tick, town));
+                        let mut hit = u.strike(t, p, tick, town);
+                        if u.charge >= CHARGE
+                            && let Target::Squad { id } = t
+                            && let Some(v) = snapshot.iter().find(|v| v.id == id)
+                            && let Some(counter) = u.impact(&mut hit, v, g)
+                        {
+                            hits.push(counter);
+                        }
+                        hits.push(hit);
                         u.last = tick;
                         u.cooldown = if bow {
                             24
@@ -754,6 +820,7 @@ impl Game {
                             16
                         };
                     }
+                    u.charge = 0;
                     continue;
                 } else if matches!(t, Target::Squad { .. })
                     && (u.path.is_empty() || tick.is_multiple_of(10))
@@ -868,6 +935,7 @@ impl Game {
                     if let Some(u) = self.squads.iter_mut().find(|q| q.id == id && q.hp > 0) {
                         u.suffer(&h, g);
                         if u.hp == 0 {
+                            u.charge = 0;
                             u.path.clear();
                             u.trail.clear();
                             u.target = None;
@@ -920,5 +988,69 @@ impl Game {
             town.walls.retain(|w| w.hp > 0);
         }
         self.squads.retain(|s| s.hp > 0 || s.wounded > 0);
+    }
+}
+
+#[cfg(test)]
+mod horse_tests {
+    use super::*;
+    #[test]
+    fn a_charge_needs_open_ground_and_a_formed_wedge() {
+        let g = ground(Landscape::March);
+        let mut u = Squad::spawn(1, 0, Job::Rider, gate(0));
+        let foot = Squad::spawn(2, 0, Job::Spear, u.at);
+        assert!(u.speed(g, &[]) > 1.6 * foot.speed(g, &[]));
+        u.at = g.point(g.biome.iter().position(|&b| b == WOODS).unwrap());
+        let woodsman = Squad::spawn(2, 0, Job::Spear, u.at);
+        assert!(u.speed(g, &[]) < woodsman.speed(g, &[]));
+        u.formation = Formation::Wedge;
+        u.charge = CHARGE;
+        u.path.push([u.at[0] + 1., u.at[1]]);
+        u.walk(g, &[]);
+        assert_eq!(u.charge, 0);
+        let x = (-7..6)
+            .find(|&x| (x..=x + 8).all(|a| g.zone([a as f32, -4.]) == 0))
+            .unwrap_or(-5) as f32;
+        u.at = [x, -4.];
+        u.path = vec![[x + 9., -4.]];
+        u.formation = Formation::Wedge;
+        for _ in 0..10 {
+            u.walk(g, &[]);
+        }
+        assert!((200..CHARGE).contains(&u.charge));
+        for _ in 0..11 {
+            u.walk(g, &[]);
+        }
+        assert_eq!(u.charge, CHARGE);
+        u.path = vec![[x, -4.]];
+        u.walk(g, &[]);
+        assert!(u.charge < 50);
+        u.path.clear();
+        u.walk(g, &[]);
+        assert_eq!(u.charge, 0);
+    }
+    #[test]
+    fn the_wall_of_spears_turns_the_first_blow_and_the_line_does_not() {
+        let mut g = Game::duel_with(Landscape::Forst, 0, false);
+        g.tick = 1;
+        let mut u = Squad::spawn(1, 0, Job::Rider, [15., 2.]);
+        u.charge = CHARGE;
+        u.formation = Formation::Wedge;
+        let mut foot = Squad::spawn(2, 1, Job::Spear, [16., 2.]);
+        foot.holding = true;
+        g.squads = vec![u, foot];
+        let mut braced = g.clone();
+        braced.squads[1].formation = Formation::Shield;
+        let mut forming = braced.clone();
+        forming.squads[1].reforming = 3;
+        for game in [&mut g, &mut braced, &mut forming] {
+            game.battle();
+            assert_eq!(game.squads[0].charge, 0);
+        }
+        assert_eq!(g.squads[1].hp, 84);
+        assert!(braced.squads[1].hp > 110);
+        assert!(braced.squads[0].hp < g.squads[0].hp);
+        assert!(forming.squads[1].hp < braced.squads[1].hp);
+        assert_eq!(braced.strikes.len(), 3);
     }
 }

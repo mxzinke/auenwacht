@@ -340,3 +340,21 @@
     padding: 5px 8px;
   }
 }
+
+.parish-work {
+  border-top: 1px solid #ebc6733d;
+  padding-top: 9px;
+  margin-top: 9px;
+}
+.parish-work > b {
+  font: 700 19px/1.1 var(--serif);
+  color: var(--gold);
+}
+.march #panel.p-goal .tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.march #panel.p-goal .tabs .tab {
+  padding: 5px 3px;
+  min-height: 34px;
+}

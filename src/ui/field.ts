@@ -159,6 +159,7 @@ export class Minimap {
           circle(b, u, z, 5, v.claimed ? '#7cd6ff' : '#ffe99a')
         } else circle(b, u, z, 2.6, '#e6d09bdb')
       }
+      if (s.realm.parish.people) circle(b, ...this.xy(s.realm.parish.people.at), 4, '#fffacf')
       for (const wagon of s.realm.wagons) circle(b, ...this.xy(wagon.at), 4, '#ffb738')
     }
     const col = ['#48bcff', '#ff4b3b']
@@ -464,6 +465,13 @@ export class Overlay {
           height[p.kind]
         )
       }
+      const pilgrims = s.realm.parish.people
+      if (pilgrims) {
+        if (a.leaf === 'parish' && a.panel === 'goal')
+          this.line([pilgrims.at, ...pilgrims.road], '#fff4c9', 2, [5, 6])
+        if (pilgrims.wait && near(pilgrims.at))
+          this.label(pilgrims.at, pilgrims.wait === 'danger' ? 'Bedrängte Pilger' : 'Kein Weg', '#edd187', 1.72)
+      }
       for (const wagon of s.realm.wagons) {
         if (wagon.quest.task === 'watch') continue
         if (a.leaf === 'requests' && a.panel === 'goal') this.line([wagon.at, ...wagon.road], '#f4c769c4', 2, [5, 6])
@@ -484,7 +492,14 @@ export class Overlay {
         const selected = ids.includes(u.id)
         const col = u.side === 0 ? '#9bddff' : '#ff875a'
         if (selected) {
-          this.ring(u.at, 1.1, '#ffe076', '#f8df7357', 2, u.entrance ? a.world.landscape.soldierY(u) : undefined)
+          this.ring(
+            u.at,
+            u.kind === 'rider' ? 1.76 : 1.1,
+            '#ffe076',
+            '#f8df7357',
+            2,
+            u.entrance ? a.world.landscape.soldierY(u) : undefined
+          )
           if (u.path.length) this.line([u.at, ...u.path], '#ffe076', 2, [6, 6])
           if (u.trail.length) {
             const ends = [u.path.at(-1) ?? u.at, ...u.trail.map(step => step.at)]
@@ -505,11 +520,15 @@ export class Overlay {
           if (u.kind === 'bow') this.ring(u.at, u.entrance ? 11 : 8, '#fce5a499', '#ffdc7f10', 1.2)
         }
         if (showArmy || selected || u.side !== a.side) {
-          const [x, y] = a.world.screen(u.at, 1.54, a.world.landscape.soldierY(u))
+          const [x, y] = a.world.screen(u.at, u.kind === 'rider' ? 2.42 : 1.54, a.world.landscape.soldierY(u))
           c.fillStyle = '#11212c'
           c.fillRect(x - 17, y - 5, 34, 6)
           c.fillStyle = selected ? '#ffe38b' : col
           c.fillRect(x - 16, y - 4, (32 * u.hp) / (u.kind === 'ram' ? 150 : 120), 3.7)
+          if (u.charge) {
+            c.fillStyle = u.charge >= 600 ? '#ffb431' : '#f8ead2'
+            c.fillRect(x - 16, y + 2, (32 * u.charge) / 600, 2.4)
+          }
           if (u.reforming) {
             c.fillStyle = '#f8c070'
             c.fillRect(x - 16, y + 2, 32 * (1 - u.reforming / 18), 2)

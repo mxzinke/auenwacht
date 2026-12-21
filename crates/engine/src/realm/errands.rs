@@ -284,6 +284,9 @@ impl Realm {
         h.trust += if q.task == Escort { 2 } else { 1 };
         h.missions += 1;
         credit(&mut game.towns[0].stock, q.reward);
+        if self.parish.working(2, game) {
+            credit(&mut game.towns[0].stock, [0, 0, 0, 0, 0, 0, 2]);
+        }
         self.record(
             game,
             format!(

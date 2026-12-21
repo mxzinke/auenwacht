@@ -383,6 +383,13 @@ impl Realm {
                 }
                 t.pay(WEDDING)?;
                 h.gift = Some(gift);
+                let blessing = if parish::active(t) {
+                    self.renown += 3;
+                    h.trust += 1;
+                    "Der Pfarrer segnet den Bund. Die Hochzeitsglocken läuten!"
+                } else {
+                    "Die Gäste ziehen zum Festplatz."
+                };
                 self.renown += 9;
                 self.feast = Some(Festival {
                     house: Some(i),
@@ -391,7 +398,12 @@ impl Realm {
                 });
                 self.next_feast = game.tick + COOLDOWN;
                 let kin = format!("{kin} von {}", t.home_name());
-                self.record(game,format!("{kin} und {spouse} haben einander das Jawort gegeben. Die Hochzeitsglocken läuten!"),Some(HEARTH[i]),"ready");
+                self.record(
+                    game,
+                    format!("{kin} und {spouse} haben einander das Jawort gegeben. {blessing}"),
+                    Some(HEARTH[i]),
+                    "ready",
+                );
             }
             _ => unreachable!(),
         }

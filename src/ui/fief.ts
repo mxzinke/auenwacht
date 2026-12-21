@@ -17,12 +17,13 @@ import {
 } from '../realm'
 import { action, art, can, cost, describe, escape, iconBtn, svg, symbol } from './icons'
 
-export type Leaf = 'guide' | 'requests' | 'houses' | 'court' | 'annals'
+export type Leaf = 'guide' | 'requests' | 'houses' | 'court' | 'parish' | 'annals'
 const pages: Record<Leaf, string> = {
   guide: 'Aufbau',
   requests: 'Bitten',
   houses: 'Häuser',
   court: 'Hof',
+  parish: 'Kirche',
   annals: 'Chronik',
 }
 const guides: [string, string, Point][] = [
@@ -275,7 +276,11 @@ function guide(a: App) {
     first = card(
       'Der Grundstein ist gelegt',
       note('Die Höfe versorgen Eure Leute. Wie es weitergeht, bestimmt Ihr. Kehrt jederzeit hierher zurück.') +
-        row(btn('book:requests', 'Bitten lesen', true), btn('book:houses', 'Bündnisse'))
+        row(
+          btn('book:requests', 'Bitten lesen', true),
+          btn('book:houses', 'Bündnisse'),
+          btn('book:parish', 'Pfarrei')
+        )
     )
   }
   const points = m.places.map((p, i) => ({ p, i })).filter(({ i }) => !r.visits[i].claimed)
@@ -545,6 +550,137 @@ function court(a: App) {
     row(btn('book:houses', 'Heirat & Bündnis'), btn('panel:castle', 'Burgen verwalten'))
   )
 }
+const charity = [
+  [
+    'Armenbrot',
+    'Das bedürftigste besuchte Dorf erhält Brot. Plünderungsschäden werden behoben. Ihr gewinnt zwei Vertrauen und drei Ansehen.',
+  ],
+  ['Siechenhaus', 'Die Schwestern pflegen Eure Verwundeten. Sie erholen sich doppelt so schnell, auch im Lazarett.'],
+  ['Schreibstube', 'Die Schreiber verfassen Geleitbriefe. Jede erfüllte Bitte bringt zwei Taler mehr.'],
+]
+function parish(a: App) {
+  const s = a.state,
+    r = s.realm!,
+    f = r.parish,
+    m = a.catalog.march!,
+    prices = m.parish
+  const site = a.town.buildings.findIndex(b => b?.kind === 'church' && built(b) && b.travel > 0)
+  const pending = a.town.buildings.findIndex(b => b?.kind === 'church')
+  const parishPrice = a.catalog.plans.find(p => p.kind === 'church')!.price
+  const stop = m.places.map((p, i) => ({ p, i })).filter(({ p }) => p.kind === 'abbey' || p.kind === 'shrine')
+  const known = stop.filter(({ i }) => r.visits[i].known)
+  const abbey = stop.find(({ p, i }) => p.kind === 'abbey' && f.badges[i])
+  const village = m.places.some((p, i) => p.kind === 'hamlet' && r.visits[i].visited)
+  const w = f.people
+  const visited = f.badges.filter(Boolean).length
+  const year = 1 + Math.floor(s.tick / m.year)
+  const road = w
+    ? card(
+        'Pilger nach ' + escape(m.places[w.place].name),
+        band(
+          w.wait === 'danger' ? 'Räuber am Weg' : w.wait === 'road' ? 'Der Weg ist versperrt' : 'Auf dem Pilgerweg',
+          time(w.left)
+        ) +
+          meter(1 - w.left / w.duration) +
+          (w.wait === 'danger'
+            ? note('Ruft die Wache. Die Pilger ziehen weiter, sobald die Straße sicher ist.')
+            : w.wait === 'road'
+              ? note('Schafft einen Durchgang oder setzt ein Tor in Eure Mauer.')
+              : note('Die Pilger kehren mit einem Pilgerzeichen und der Fürsprache des Hauses heim.')) +
+          row(
+            btn('follow-pilgrims', 'Mitpilgern', true),
+            w.wait === 'danger' ? btn('protect-pilgrims', 'Wache rufen') : '',
+            btn('serve:return', 'Umkehren', false, false, 'Der Reiseproviant ist aufgebraucht.')
+          )
+      )
+    : ''
+  const first =
+    site < 0
+      ? card(
+          'Eure erste Kirche',
+          '<div class="commission">' +
+            art('church') +
+            note(
+              'Gebt der Gemeinde eine Kirche mit freiem Zugang. Der Pfarrer segnet Hochzeiten, die Schwestern versorgen Kranke und Pilger brechen von hier auf.'
+            ) +
+            '</div>' +
+            (pending >= 0
+              ? row(
+                  btn('site:' + pending, built(a.town.buildings[pending]!) ? 'Zufahrt prüfen' : 'Kirche im Bau', true)
+                )
+              : paid(a, 'tool:church', 'Dorfkirche bauen', parishPrice))
+        )
+      : card(
+          'Die Pfarrei von ' + escape(a.homeName),
+          band('Wallfahrten', String(f.walks)) +
+            band('Verschiedene Pilgerzeichen', visited + ' von ' + stop.length) +
+            note('Eine kirchliche Trauung bringt drei Ansehen und ein Vertrauen zusätzlich.') +
+            row(btn('site:' + site, 'Zur Kirche'), btn('book:houses', 'Trauung planen'))
+        )
+  const works =
+    site < 0
+      ? ''
+      : f.work !== null
+        ? card(
+            charity[f.work][0],
+            note(charity[f.work][1]) +
+              band('Nächstes Werk in', time(f.until - s.tick)) +
+              meter(1 - (f.until - s.tick) / prices.duration)
+          )
+        : card(
+            'Ein Werk für die Gemeinde',
+            note('Wählt eine Aufgabe für die nächsten vier Minuten. Ihr zahlt einmalig.') +
+              charity
+                .map(([name, desc], i) => {
+                  const need =
+                    i === 2 && !abbey
+                      ? 'Zieht zuerst zu einer Abtei.'
+                      : i === 0 && !village
+                        ? 'Besucht zuerst ein Dorf.'
+                        : ''
+                  return (
+                    '<div class="parish-work"><b>' +
+                    name +
+                    '</b>' +
+                    note(desc) +
+                    paid(a, 'serve:found:' + i, 'Stiften', prices.works[i], !need) +
+                    (need ? note(need) : '') +
+                    '</div>'
+                  )
+                })
+                .join('')
+          )
+  const unknown =
+    stop.find(({ i, p }) => !r.visits[i].known && p.kind === 'abbey') ?? stop.find(({ i }) => !r.visits[i].known)
+  const trips = card(
+    'Die Pilgerstraße',
+    note(
+      'Jedes Ziel steht Euch einmal im Jahr offen. Beim ersten Besuch gewinnt Ihr fünf Ansehen, später zwei. Das Haus dankt mit einem Vertrauen.'
+    ) +
+      known
+        .map(
+          ({ i, p }) =>
+            '<div class="parish-work">' +
+            band(escape(p.name), f.badges[i] ? 'Zeichen von ' + (1203 + f.badges[i]) : placeNames[p.kind]) +
+            note(
+              p.kind === 'abbey'
+                ? 'Die Brüder teilen vier Brote und drei Sack Mehl. Sie lehren Eure Schreiber.'
+                : 'Am Wegkreuz sammeln die Pilger fünf Taler.'
+            ) +
+            row(btn('visit:' + i, 'Ort zeigen'), f.badges[i] === year ? '<small>Wieder im Frühjahr</small>' : '') +
+            (site >= 0 && !w && f.badges[i] !== year
+              ? paid(a, 'serve:pilgrimage:' + i, 'Aufbrechen', prices.price)
+              : '') +
+            '</div>'
+        )
+        .join('') +
+      (unknown
+        ? row(btn('visit:' + unknown.i, unknown.p.kind === 'abbey' ? 'Eine Abtei suchen' : 'Ein Wegkreuz suchen'))
+        : '')
+  )
+  return road + first + (site >= 0 ? works + trips : trips)
+}
+
 function annals(a: App) {
   const r = a.state.realm!,
     m = a.catalog.march!
@@ -598,7 +734,7 @@ export function book(a: App) {
     tabs +
     '</div>' +
     alert(a) +
-    { guide, requests, houses, court, annals }[page](a)
+    { guide, requests, houses, court, parish, annals }[page](a)
   )
 }
 
@@ -668,6 +804,7 @@ export function placePage(a: App) {
     desc +
     (press ? alert(a) : '') +
     war +
+    (p.kind === 'abbey' || p.kind === 'shrine' ? row(btn('book:parish', 'Pilger empfangen')) : '') +
     reward +
     deed +
     (v.burnt > a.state.tick
@@ -797,18 +934,21 @@ export function law(act: string, n: number, gift: Gift): Deed | undefined {
     case 'alliance':
     case 'reconcile':
       return { act, house: n }
+    case 'pilgrimage':
     case 'claim':
       return { act, place: n }
     case 'raise':
       return { act, site: n }
     case 'marry':
       return { act, house: n, gift }
+    case 'found':
     case 'charter':
       return { act, option: n }
     case 'accept':
     case 'recall':
     case 'decline':
       return { act, id: n }
+    case 'return':
     case 'tourney':
       return { act }
   }

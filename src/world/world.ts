@@ -68,7 +68,10 @@ function release(obj: T.Object3D) {
   const unique = new Set<T.BufferGeometry>()
   obj.traverse(node => {
     if (node instanceof T.Mesh) unique.add(node.geometry)
-    if (node instanceof T.InstancedMesh) node.dispose()
+    if (node instanceof T.InstancedMesh) {
+      for (const g of node.userData.levels ?? []) unique.add(g)
+      node.dispose()
+    }
     if (node instanceof T.Sprite) node.material.dispose()
   })
   for (const g of unique) g.dispose()
@@ -254,8 +257,8 @@ export class World {
           : castle(side, t.keep, t.infirmary)
         : b.kind === 'tower'
           ? watchtower(side, manned)
-          : house(b.kind, i, side)
-    if (ornate && built(b) && b.kind !== 'tower' && b.kind !== 'castle')
+          : house(b.kind, i, side, ornate)
+    if (ornate && built(b) && b.kind !== 'tower' && b.kind !== 'castle' && b.kind !== 'stable' && b.kind !== 'church')
       fittings(m, b.kind, i, side, this.detail.craft === 3)
     let yaw = (angles[i] ?? 0.184) + side * Math.PI
     if (i > 9 && b.path.length > 1) {
@@ -664,7 +667,7 @@ export class World {
       this.renderer.shadowMap.needsUpdate = true
     }
     const navigating = software ? changes || performance.now() < this.movingUntil : changes
-    if (this.landscape.march) this.flora?.range(this.camera.position.x, this.camera.position.z, this.mist.far + 5)
+    this.flora?.range(this.camera.position, this.mist.far + 5, this.detail.flora)
     this.flora?.coarse(software && navigating && !following)
     this.setNight(night)
     for (let i = 0; i < this.windmills.length; i++) this.windmills[i].rotation.z = 0.528 + t * 0.439 + i

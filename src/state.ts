@@ -1,8 +1,20 @@
 /** Rust wire format. All positions are x/z coordinates in metres, all time in simulation ticks. */
 export type Point = [number, number]
 export type Kind =
-  'castle' | 'market' | 'woodcutter' | 'quarry' | 'farm' | 'mill' | 'bakery' | 'mine' | 'house' | 'smithy' | 'tower'
-export type Job = 'spear' | 'bow' | 'ram' | 'shield' | 'mail' | 'keep' | 'infirmary' | 'repair'
+  | 'castle'
+  | 'market'
+  | 'woodcutter'
+  | 'quarry'
+  | 'farm'
+  | 'mill'
+  | 'bakery'
+  | 'mine'
+  | 'house'
+  | 'smithy'
+  | 'stable'
+  | 'church'
+  | 'tower'
+export type Job = 'spear' | 'bow' | 'rider' | 'ram' | 'shield' | 'mail' | 'keep' | 'infirmary' | 'repair'
 export type Goods = number[]
 export type Fort = 'timber' | 'stone' | 'gate'
 export type Work = 'stone' | 'gate' | 'iron' | 'mend'
@@ -80,7 +92,7 @@ export interface Town {
 export interface Squad {
   id: number
   side: number
-  kind: 'spear' | 'bow' | 'ram'
+  kind: 'spear' | 'bow' | 'rider' | 'ram'
   at: Point
   facing: Point
   hp: number
@@ -97,6 +109,7 @@ export interface Squad {
   entrance: Point | null
   post: Point | null
   holding: boolean
+  charge: number
   reforming: number
   last: number
 }
@@ -181,7 +194,17 @@ export interface Catalog {
 }
 export const built = (b: Building) => b.phase !== 'arriving' && b.phase !== 'building'
 export const radius = (k: Kind) =>
-  k === 'castle' ? 5 : k === 'market' ? 2.1 : k === 'tower' ? 1.15 : k === 'mill' || k === 'farm' ? 2.25 : 1.85
+  k === 'castle'
+    ? 5
+    : k === 'stable' || k === 'church'
+      ? 2.45
+      : k === 'market'
+        ? 2.1
+        : k === 'tower'
+          ? 1.15
+          : k === 'mill' || k === 'farm'
+            ? 2.25
+            : 1.85
 export const homes: Point[] = [
   [-7.5, -10.9],
   [39.5, 15.9],

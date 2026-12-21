@@ -33,6 +33,8 @@ pub enum Kind {
     Mine,
     House,
     Smithy,
+    Stable,
+    Church,
     Tower,
 }
 
@@ -48,7 +50,7 @@ pub struct Plan {
     pub build: u32,
 }
 
-pub const BUILDINGS: [Kind; 9] = [
+pub const BUILDINGS: [Kind; 10] = [
     Kind::Smithy,
     Kind::House,
     Kind::Woodcutter,
@@ -58,12 +60,15 @@ pub const BUILDINGS: [Kind; 9] = [
     Kind::Mill,
     Kind::Bakery,
     Kind::Tower,
+    Kind::Stable,
 ];
 
 impl Kind {
     pub fn plan(self) -> Plan {
         use Kind::*;
         let (name, wood, stone, work, input, output, batch) = match self {
+            Church => ("Dorfkirche", 7, 8, 0, None, None, 0),
+            Stable => ("Marstall", 8, 5, 0, None, None, 0),
             Tower => ("Wachturm", 7, 9, 0, None, None, 0),
             Castle => ("Burg", 0, 0, 0, None, None, 0),
             Market => ("Marktplatz", 6, 3, 0, None, None, 0),
@@ -93,9 +98,13 @@ impl Kind {
             Self::Castle => 5.,
             Self::Market => 2.1,
             Self::Tower => 1.15,
+            Self::Stable | Self::Church => 2.45,
             Self::Mill | Self::Farm => 2.25,
             _ => 1.85,
         }
+    }
+    pub fn buildable(self, march: bool) -> bool {
+        BUILDINGS.contains(&self) || (march && matches!(self, Self::Market | Self::Church))
     }
     pub fn needs_worker(self) -> bool {
         !matches!(self, Kind::House | Kind::Market | Kind::Castle)
@@ -107,6 +116,7 @@ impl Kind {
 pub enum Job {
     Spear,
     Bow,
+    Rider,
     Shield,
     Mail,
     Ram,
@@ -114,9 +124,10 @@ pub enum Job {
     Keep,
     Repair,
 }
-pub const JOBS: [Job; 8] = [
+pub const JOBS: [Job; 9] = [
     Job::Spear,
     Job::Bow,
+    Job::Rider,
     Job::Shield,
     Job::Mail,
     Job::Ram,
@@ -138,6 +149,7 @@ impl Job {
         use Job::*;
         let (name, price, duration, forge) = match self {
             Spear => ("Speerträger", [2, 0, 0, 0, 2, 0, 1], 9, false),
+            Rider => ("Lanzenreiter", [3, 0, 5, 0, 4, 3, 3], 18, true),
             Bow => ("Bogenschütze", [3, 0, 0, 0, 2, 1, 1], 12, true),
             Shield => ("Eichenschild", [2, 0, 0, 0, 0, 1, 0], 8, true),
             Mail => ("Kettenhemd", [0, 0, 0, 0, 0, 3, 1], 14, true),
@@ -155,7 +167,7 @@ impl Job {
         }
     }
     pub fn recruit(self) -> bool {
-        matches!(self, Self::Spear | Self::Bow | Self::Ram)
+        matches!(self, Self::Spear | Self::Bow | Self::Ram | Self::Rider)
     }
 }
 

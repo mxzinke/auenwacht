@@ -28,7 +28,10 @@ const batch = (a: App, p: Plan) => (a.state.realm && p.kind === 'farm' ? crop(a.
 const descriptions: Record<Kind, string> = {
   castle: 'Sitz Eurer Wache. Das Tor hält feindliche Trupps auf.',
   market: 'Träger liefern Waren hier ab. Hier tauscht Ihr Vorräte gegen Taler.',
-  smithy: 'Der Schmied fertigt Bögen, Schilde, Kettenhemden und Rammböcke.',
+  smithy: 'Der Schmied fertigt Lanzen, Bögen, Schilde, Kettenhemden und Rammböcke.',
+  church:
+    'Hier treffen sich Pilger. Mit Euren Gaben versorgt die Pfarrei Arme und Kranke und segnet die Ehen Eures Hauses.',
+  stable: 'Der Stallmeister schult Pferde und Reiter. Der Schmied sorgt für Lanzen und Hufeisen.',
   tower: 'Die Schützen des Turmes wachen über neun Schritt und mehr.',
   farm: 'Erntet Korn. Fruchtbarer Boden spart ein Drittel der Zeit.',
   mill: 'Mahlt eine Lieferung Korn zu zwei Säcken Mehl.',
@@ -39,7 +42,9 @@ const descriptions: Record<Kind, string> = {
   mine: 'Liefert zwei Eisen. Baut binnen sieben Schritt um eine Erzader.',
 }
 const roleText: Record<Job, string> = {
-  spear: 'Drei Nahkämpfer halten die Front.',
+  spear: 'Speerträger im geschlossenen Schildwall werfen einen Sturmritt zurück.',
+  rider:
+    'Drei Lanzenreiter. Gebt ihnen im Keil sechs Schritt Anlauf. Meidet Wälder und den Schildwall der Speerträger.',
   bow: 'Drei Schützen. Acht Schritt Schussweite in der Ebene. Hügel helfen, Wald bietet Deckung.',
   ram: 'Belagerungsgerät mit drei Mann. Besonders wirksam gegen Mauern und Burgen.',
   shield: 'Schützt den nächsten Trupp besonders vor Pfeilen. Speerträger werden zuerst ausgerüstet.',
@@ -51,6 +56,7 @@ const roleText: Record<Job, string> = {
 }
 const short: Record<Job, string> = {
   spear: 'Speere',
+  rider: 'Reiter',
   bow: 'Bögen',
   ram: 'Rammbock',
   shield: 'Schilde',
@@ -119,12 +125,12 @@ function plans(a: App) {
         (guide.includes(l.kind) ? guide.indexOf(l.kind) : 20) - (guide.includes(r.kind) ? guide.indexOf(r.kind) : 20)
     )
   const items = plans.map(p => {
-    const placed = p.kind === 'smithy' && mine(town, p.kind) >= 0
+    const placed = (p.kind === 'smithy' || p.kind === 'stable') && mine(town, p.kind) >= 0
     const actionId = placed ? 'site:' + mine(town, p.kind) : 'tool:' + p.kind
     let blocked = ''
     if (!can(p.price, town.stock)) blocked = 'Baustoffe fehlen'
     else if (town.homes <= town.residents && p.kind !== 'house' && p.kind !== 'market') blocked = 'Wohnraum fehlt'
-    const why = placed ? 'Zeigt die vorhandene Schmiede.' : descriptions[p.kind] + ' · ' + describe(p.price)
+    const why = placed ? 'Zum Bau · ' + p.name : descriptions[p.kind] + ' · ' + describe(p.price)
     const hint =
       p.kind === 'market'
         ? 'Lager & Handel'
@@ -132,14 +138,18 @@ function plans(a: App) {
           ? '+4 Wohnplätze'
           : p.kind === 'tower'
             ? 'Schützt das Umland'
-            : p.kind === 'smithy'
-              ? 'Waffen & Rüstung'
-              : p.kind === 'mine'
-                ? 'Erzader nötig'
-                : p.input !== null
-                  ? goods[p.input] + ' → ' + goods[p.output!]
-                  : batch(a, p) + ' ' + goods[p.output!] + ' pro Fuhre'
-    const info = placed ? '<small>Zur Schmiede</small>' : cost(p.price, town.stock)
+            : p.kind === 'church'
+              ? 'Pfarrei & Pilger'
+              : p.kind === 'stable'
+                ? 'Pferde & Reiter'
+                : p.kind === 'smithy'
+                  ? 'Waffen & Rüstung'
+                  : p.kind === 'mine'
+                    ? 'Erzader nötig'
+                    : p.input !== null
+                      ? goods[p.input] + ' → ' + goods[p.output!]
+                      : batch(a, p) + ' ' + goods[p.output!] + ' pro Fuhre'
+    const info = placed ? '<small>Zum Bau</small>' : cost(p.price, town.stock)
     return action(
       actionId,
       p.name,
@@ -296,6 +306,15 @@ function site(a: App) {
     <span>Bisher geliefert <b>${b.made} ${goods[plan.output]}</b></span></div>`
   }
   if (k === 'tower') html += tip(`Turmwache · ${b.hp} / 120`) + (built(b) ? watch(a, sel.index) : '')
+  if (k === 'church' && built(b)) html += button('book:parish', 'Zur Pfarrei', true)
+  if (k === 'stable' && built(b))
+    html +=
+      tip(roleText.rider) +
+      '<div class="build-grid">' +
+      recruit(a, 'rider') +
+      '</div>' +
+      queue(a) +
+      button('panel:army', 'Zur Garnison')
   if (k === 'smithy' && built(b)) html += button('panel:army', 'Ausrüstung schmieden', true)
   if (k === 'house' && built(b)) html += tip(`${t.residents} von ${t.homes} Wohnplätzen belegt.`)
   if (!b.travel) html += tip('Lasst einen Durchgang oder setzt ein Tor, damit die Träger wieder zum Markt gelangen.')
@@ -328,10 +347,12 @@ function recruit(a: App, job: Job) {
     o = a.catalog.orders.find(o => o.job === job)!
   const units = a.units
   const count = (j: Job) => t.queue.filter(q => q.job === j).length
-  const pending = count('spear') + count('bow') + count('ram')
+  const pending = count('spear') + count('bow') + count('ram') + count('rider')
+  const troop = ['spear', 'bow', 'ram', 'rider'].includes(job)
   let reason = ''
   if (o.forge && !has(t, 'smithy')) reason = 'Schmiede nötig'
-  else if (['spear', 'bow', 'ram'].includes(job)) {
+  else if (job === 'rider' && !has(t, 'stable')) reason = 'Marstall nötig'
+  else if (troop) {
     if (t.residents + 3 > t.homes) reason = '3 Plätze nötig'
     else if (units.length + pending >= a.catalog.maxArmy) reason = 'Garnison voll'
   } else if ((job === 'keep' && (t.keep || count(job))) || (job === 'infirmary' && (t.infirmary || count(job))))
@@ -351,13 +372,15 @@ function recruit(a: App, job: Job) {
       ? symbol(12)
       : job === 'infirmary'
         ? art('house')
-        : job === 'ram'
-          ? art('timber')
-          : symbol(job === 'shield' ? 11 : job === 'spear' || job === 'mail' ? 7 : 8)
+        : job === 'rider'
+          ? art('rider')
+          : job === 'ram'
+            ? art('timber')
+            : symbol(job === 'shield' ? 11 : job === 'spear' || job === 'mail' ? 7 : 8)
   return action(
     'job:' + job,
     o.name,
-    `${img}<span><b>${o.name}</b><small>${reason || time(o.duration) + (job === 'bow' || job === 'ram' || job === 'spear' ? ' · 3 Bewohner' : '')}</small>${cost(o.price, t.stock)}</span>`,
+    `${img}<span><b>${o.name}</b><small>${reason || time(o.duration) + (troop ? ' · 3 Bewohner' : '')}</small>${cost(o.price, t.stock)}</span>`,
     'item order',
     !!reason,
     roleText[job] + ' · ' + describe(o.price)
@@ -411,12 +434,20 @@ function army(a: App) {
           ? '<div class="row">' + button('horn', 'Horn blasen', false, a.state.raid || a.town.envoy > 0) + '</div>'
           : '')) +
     sub('Rekruten und Rüstzeug') +
-    `<div class="build-grid">${(['spear', 'bow', 'ram', 'shield', 'mail'] as Job[]).map(j => recruit(a, j)).join('')}` +
+    `<div class="build-grid">${(['spear', 'bow', 'rider', 'ram', 'shield', 'mail'] as Job[]).map(j => recruit(a, j)).join('')}` +
     (!has(a.town, 'smithy')
       ? action(
           mine(a.town, 'smithy') === -1 ? 'tool:smithy' : 'site:' + mine(a.town, 'smithy'),
           'Zur Schmiede',
           art('smithy') + '<span><b>Schmiede</b><small>Für Bögen und Rüstung</small></span>',
+          'item'
+        )
+      : '') +
+    (!has(a.town, 'stable') && has(a.town, 'smithy')
+      ? action(
+          mine(a.town, 'stable') === -1 ? 'tool:stable' : 'site:' + mine(a.town, 'stable'),
+          'Zum Marstall',
+          art('stable') + '<span><b>Marstall</b><small>Für Lanzenreiter</small></span>',
           'item'
         )
       : '') +
@@ -480,6 +511,18 @@ function commands(a: App) {
     `<div class="row forms">${(['line', 'shield', 'wedge'] as const).map((f, i) => action('form:' + f, ['Linie', 'Schildwall', 'Keil'][i], `<em class="form form-${i}"><i></i><i></i><i></i></em>${['Linie', 'Schildwall', 'Keil'][i]}`, 'choice ' + (form === f ? 'lit' : ''), false, ['In Reih und Glied', 'Langsamer Vormarsch. Eigene und fremde Hiebe verlieren ein Viertel ihrer Wucht.', 'Rascher Vorstoß mit offenen Flanken'][i])).join('')}</div>` +
     (reform ? tip('Neu ordnen · ' + time(reform)) + meter(1 - reform / 18) : '') +
     `<div class="row">${spears.length ? action('guard', 'Auf Wache', 'Auf Wache', 'choice ' + (spears.every(u => !u.holding && !u.target && (!u.path.length || u.post)) ? 'lit' : ''), false, 'Speerträger fangen Gegner im Umkreis von 6½ Schritt ab und kehren zurück.') : ''}${action('hold', 'Halten', 'Halten', 'choice ' + (selected.every(u => u.holding) ? 'lit' : ''), false, 'Trupps bleiben stehen und greifen in Reichweite an.')}${button('retreat', 'Rückzug')}</div>` +
+    (single && main.kind === 'rider'
+      ? tip(
+          main.charge >= 600
+            ? 'Die Lanzen sind gesenkt. Der erste Stoß trifft doppelt hart.'
+            : main.formation === 'wedge'
+              ? 'Sturmritt · ' + Math.floor(main.charge / 100) + ' von 6 Schritt Anlauf. Meidet Wald und Schildwall.'
+              : roleText.rider
+        ) + (main.formation === 'wedge' ? meter(main.charge / 600) : '')
+      : '') +
+    (single && main.kind === 'spear' && main.formation === 'shield' && !main.reforming
+      ? tip('Die Speerträger fangen einen Sturmritt ab.')
+      : '') +
     (single ? armour(a, main) : '') +
     (single && main.kind === 'bow' ? watchOrders(a, main) : '') +
     '<div class="row">' +

@@ -73,6 +73,7 @@ pub fn catalog(land: Landscape) -> String {
     let mut plans = BUILDINGS.map(Kind::plan).to_vec();
     if land == Landscape::March {
         plans.push(Kind::Market.plan());
+        plans.push(Kind::Church.plan());
     }
     json!({
         "march":if land==Landscape::March{Some(realm::catalog())}else{None},
@@ -628,6 +629,9 @@ impl Game {
             self.next_wave = self.tick + 240 * HZ;
         }
         if let Some(r) = &mut self.realm {
+            if reroute && let Some(walk) = &mut r.parish.people {
+                walk.redraw = true;
+            }
             for w in &mut r.wagons {
                 if w.guard.is_some_and(|id| recall.contains(&id)) {
                     w.guard = None;

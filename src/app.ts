@@ -97,7 +97,7 @@ export class App {
   plan?: Estimate
   planIssue = ''
   private forecastKey = ''
-  following?: { who: 'squad' | 'wagon'; id: number }
+  following?: { who: 'squad' | 'wagon' | 'pilgrim'; id: number }
   ping: { at: Point; ts: number } | null = null
   box: { x: number; y: number; u: number; v: number } | null = null
   readonly hud = new Hud(this)
@@ -583,7 +583,9 @@ export class App {
     const at =
       f.who === 'squad'
         ? this.state.squads.find(u => u.side === this.side && u.id === f.id && u.hp > 0)?.at
-        : this.state.realm?.wagons.find(w => w.quest.id === f.id)?.at
+        : f.who === 'pilgrim'
+          ? this.state.realm?.parish.people?.at
+          : this.state.realm?.wagons.find(w => w.quest.id === f.id)?.at
     if (at) this.world.lookAt(at)
     else this.releaseView()
   }
@@ -877,7 +879,7 @@ export class App {
         if (await this.command(cmd)) this.from = at
       }
     } else if (await this.command({ type: 'build', kind: t as Kind, at, facing: this.facing })) {
-      if (!repeat || t === 'smithy') this.clear()
+      if (!repeat || t === 'smithy' || t === 'stable') this.clear()
       this.ping = { at, ts: performance.now() }
     }
     this.hud.draw()
@@ -1023,6 +1025,33 @@ export class App {
           this.world.lookAt(u.at, 20)
           this.following = { who: 'squad', id }
         }
+        break
+      }
+      case 'protect-pilgrims':
+      case 'follow-pilgrims': {
+        const w = this.state.realm?.parish.people
+        if (!w) break
+        if (key === 'protect-pilgrims') {
+          const u = readyCompany(this, w.at)
+          if (!u) {
+            this.hud.notify('Die Wache erholt sich am Burgtor.', true)
+            break
+          }
+          const bandit = this.state.squads.find(v => v.side === 1 && v.hp && dist(v.at, w.at) < 7)
+          if (
+            !(await this.command({
+              type: 'march',
+              ids: [u.id],
+              at: bandit?.at ?? w.at,
+              target: bandit ? { kind: 'squad', id: bandit.id } : undefined,
+            }))
+          )
+            break
+        }
+        this.clear()
+        this.world.lookAt(w.at, 16)
+        this.world.goal.tilt = 0.54
+        this.following = { who: 'pilgrim', id: w.place }
         break
       }
       case 'escort':

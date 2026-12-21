@@ -23,9 +23,37 @@ try {
         import('/src/world/materials.ts'),
       ]
     )
+    const { cavalry, LANCE_GRIP } = await import('/src/world/cavalry.ts')
+    function knight() {
+      const k = cavalry(0)
+      return {
+        mesh(mat) {
+          const body = k.horse.mesh(mat)
+          const add = (part, x = 0, y = 0, z = 0, rx = 0) => {
+            const obj = part.mesh(mat)
+            obj.position.set(x, y, z)
+            obj.rotation.x = rx
+            body.add(obj)
+          }
+          add(k.neck, 0, 0.79, 0.3)
+          add(k.tail, 0, 0.86, -0.55)
+          for (const x of [-0.153, 0.153])
+            for (const z of [-0.341, 0.341]) {
+              add(k.haunch, x, 0.62, z)
+              add(k.leg, x, 0.319, z)
+            }
+          add(k.rider)
+          add(k.mail)
+          add(k.shield)
+          add(k.lance, ...LANCE_GRIP, 0.65)
+          body.rotation.y = 0.42
+          return body
+        },
+      }
+    }
     const res = 224,
       render = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
-    render.setSize(res * 4, res * 4)
+    render.setSize(res * 4, res * 5)
     render.setScissorTest(true)
     const mat = paintKit()
     const types = [
@@ -45,6 +73,9 @@ try {
       'gate',
       'road',
       'building',
+      'stable',
+      'rider',
+      'church',
     ]
     for (const [i, t] of types.entries()) {
       const sc = new T.Scene()
@@ -52,17 +83,19 @@ try {
       key.position.set(-4, 7, 5)
       sc.add(key, new T.HemisphereLight(0xfffcfa, 0xbfb3a7, 1.67))
       const kit =
-        t === 'castle'
-          ? castle(0, false, false)
-          : t === 'tower'
-            ? watchtower(0)
-            : t === 'building'
-              ? construction()
-              : t === 'road'
-                ? bridge()
-                : ['gate', 'timber', 'stone'].includes(t)
-                  ? fort({ kind: t, a: [-1.6, 0], b: [1.6, 0], id: 5, open: false, hp: 100 }, 0)
-                  : house(t, i, 0)
+        t === 'rider'
+          ? knight()
+          : t === 'castle'
+            ? castle(0, false, false)
+            : t === 'tower'
+              ? watchtower(0)
+              : t === 'building'
+                ? construction()
+                : t === 'road'
+                  ? bridge()
+                  : ['gate', 'timber', 'stone'].includes(t)
+                    ? fort({ kind: t, a: [-1.6, 0], b: [1.6, 0], id: 5, open: false, hp: 100 }, 0)
+                    : house(t, i, 0)
       const mesh = kit.mesh(mat)
       sc.add(mesh)
       if (kit.sails) {
@@ -95,8 +128,8 @@ try {
       camera.top = k.y + d
       camera.bottom = k.y - d
       camera.updateProjectionMatrix()
-      render.setViewport((i % 4) * res, (3 - (i >> 2)) * res, res, res)
-      render.setScissor((i % 4) * res, (3 - (i >> 2)) * res, res, res)
+      render.setViewport((i % 4) * res, (4 - (i >> 2)) * res, res, res)
+      render.setScissor((i % 4) * res, (4 - (i >> 2)) * res, res, res)
       render.render(sc, camera)
     }
     return render.domElement.toDataURL('image/webp', 0.94)

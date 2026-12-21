@@ -68,6 +68,13 @@ export class Kit {
     this.sin = s
   }
   face(points: Vec[], color: number, skin = Skin.Plain, uvs = uv, grad?: number[], normals?: Vec[]) {
+    // Heraldic shields, gables and signs are convex polygons as well as
+    // triangles and quads. Give an untextured outline a complete UV ring.
+    if (uvs === uv && points.length > 4)
+      uvs = points.map((_, i) => {
+        const a = (i * tau) / points.length
+        return [0.5 + 0.46 * Math.cos(a), 0.5 + 0.46 * Math.sin(a)]
+      })
     const fi = this.coords.length / 3
     const n = unit(cross(delta(points[1], points[0]), delta(points[2], points[0])))
     const tx = skin % cells,

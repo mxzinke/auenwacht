@@ -387,3 +387,105 @@ fn the_harvest_follows_the_year_only_in_the_march() {
         assert_eq!(g.towns[0].produced[GRAIN] - before, batch);
     }
 }
+
+#[test]
+fn three_horses_need_homes_a_stable_a_forge_and_oats() {
+    let cmd = Command::Order { job: Job::Rider };
+    assert!(
+        found()
+            .command(0, cmd.clone())
+            .unwrap_err()
+            .contains("Schmiede")
+    );
+    let mut g = village();
+    let before = g.clone();
+    assert!(g.command(0, cmd.clone()).unwrap_err().contains("Marstall"));
+    assert_eq!(g, before);
+    order(&mut g, Kind::Stable, [-14., 0.]);
+    g.step(30 * HZ);
+    assert!(g.command(0, cmd.clone()).unwrap_err().contains("Wohnhaus"));
+    order(&mut g, Kind::House, [-16., 4.]);
+    g.step(28 * HZ);
+    let spent = g.towns[0].spent;
+    g.command(0, cmd).unwrap();
+    assert_eq!(g.towns[0].spent[GRAIN] - spent[GRAIN], 5);
+    assert!(g.command(0, Command::Demolish { site: 10 }).is_err());
+    let mut restored = Game::restore(&g.snapshot()).unwrap();
+    g.step(19 * HZ);
+    restored.step(19 * HZ);
+    assert_eq!(g, restored);
+    let id = g.squads.iter().find(|u| u.kind == Job::Rider).unwrap().id;
+    g.command(
+        0,
+        Command::Form {
+            ids: vec![id],
+            formation: Formation::Wedge,
+        },
+    )
+    .unwrap();
+    g.march(0, &[id], [22., 5.8], None).unwrap();
+    g.step(60);
+    assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
+}
+
+#[test]
+fn the_parishs_alms_and_the_pilgrim_road_to_sankt_anselm() {
+    let mut g = village();
+    let alms = Command::Deed {
+        deed: Deed::Found { option: 0 },
+    };
+    let trip = Command::Deed {
+        deed: Deed::Pilgrimage { place: 2 },
+    };
+    assert!(g.command(0, alms.clone()).is_err());
+    order(&mut g, Kind::Church, [-14., 0.]);
+    g.step(32 * HZ);
+    let old = chart(&g).houses[0].trust;
+    g.command(0, alms.clone()).unwrap();
+    assert_eq!(chart(&g).houses[0].trust, old + 2);
+    assert!(g.command(0, alms).is_err());
+    assert!(g.command(0, trip.clone()).is_err());
+    go(&mut g, [-43., 18.8]);
+    g.step(86 * HZ);
+    assert!(chart(&g).visits[2].known);
+    g.command(0, trip.clone()).unwrap();
+    let home = chart(&g).parish.people.as_ref().unwrap().at;
+    g.step(4 * HZ);
+    assert_ne!(home, chart(&g).parish.people.as_ref().unwrap().at);
+    let mut restored = Game::restore(&g.snapshot()).unwrap();
+    restored.step(90 * HZ);
+    g.step(90 * HZ);
+    assert_eq!(g, restored);
+    assert!(chart(&g).parish.people.is_none());
+    assert_eq!(chart(&g).parish.walks, 1);
+    assert_eq!(chart(&g).parish.badges[2], 1);
+    assert!(g.command(0, trip.clone()).is_err());
+    g.step(70 * HZ);
+    deed(&mut g, Deed::Found { option: 2 });
+    assert_eq!(chart(&g).parish.work, Some(2));
+    g.step(480 * HZ);
+    assert!(chart(&g).parish.work.is_none());
+    g.command(0, trip).unwrap();
+    deed(&mut g, Deed::Return);
+    assert!(chart(&g).parish.people.is_none());
+    assert_eq!(chart(&g).parish.walks, 1);
+}
+#[test]
+fn an_unreadable_pilgrimage_does_not_replace_a_playable_chronicle() {
+    let mut g = village();
+    for deed in [
+        Deed::Found { option: 99 },
+        Deed::Pilgrimage { place: 0 },
+        Deed::Pilgrimage { place: usize::MAX },
+        Deed::Return,
+    ] {
+        let before = g.clone();
+        assert!(g.command(0, Command::Deed { deed }).is_err());
+        assert_eq!(g, before);
+    }
+    let mut save: serde_json::Value = serde_json::from_str(&g.snapshot()).unwrap();
+    save["realm"]["parish"]["badges"][0] = serde_json::json!(1);
+    assert!(Game::restore(&save.to_string()).is_err());
+    save["realm"].as_object_mut().unwrap().remove("parish");
+    assert_eq!(Game::restore(&save.to_string()).unwrap(), g);
+}

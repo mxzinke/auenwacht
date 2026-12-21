@@ -61,9 +61,9 @@ export type Sign = keyof typeof signs
 export const svg = (name: Sign) =>
   `<svg class="sign" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${signs[name]}</svg>`
 export function symbol(i: number, klass = 'relic') {
-  return `<i class="${klass}" aria-hidden="true" style="background-position:${((i % 4) * 100) / 3}% ${(Math.floor(i / 4) * 100) / 3}%"></i>`
+  return `<i class="${klass}" aria-hidden="true" style="background-position:${((i % 4) * 100) / 3}% ${(Math.floor(i / 4) * 100) / (klass === 'model' ? 4 : 3)}%"></i>`
 }
-export const art = (kind: Kind | Fort | 'road' | 'building') =>
+export const art = (kind: Kind | Fort | 'road' | 'building' | 'rider') =>
   symbol(
     [
       'woodcutter',
@@ -82,6 +82,9 @@ export const art = (kind: Kind | Fort | 'road' | 'building') =>
       'gate',
       'road',
       'building',
+      'stable',
+      'rider',
+      'church',
     ].indexOf(kind),
     'model'
   )

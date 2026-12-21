@@ -2,6 +2,7 @@
 //! terminates a game. Only the player's escorts and holdings reveal the map.
 mod court;
 mod errands;
+mod parish;
 mod raids;
 
 use crate::{
@@ -15,6 +16,7 @@ use crate::{
 };
 pub use court::{Festival, Gift, House};
 pub use errands::{Errand, Petition, Wagon};
+pub use parish::Parish;
 pub use raids::Incursion;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -102,7 +104,7 @@ pub(crate) fn catalog() -> serde_json::Value {
         })
         .collect();
     json!({"places":places,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
-        "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog()})
+        "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"parish":parish::catalog()})
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -119,6 +121,9 @@ pub enum Deed {
     Marry { house: usize, gift: Gift },
     Tourney,
     Charter { option: usize },
+    Pilgrimage { place: usize },
+    Return,
+    Found { option: usize },
 }
 
 #[derive(Default, Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -137,6 +142,8 @@ pub struct Entry {
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Realm {
+    #[serde(default)]
+    pub parish: Parish,
     pub renown: u32,
     pub chapter: usize,
     pub quests: u32,
@@ -176,6 +183,7 @@ impl Game {
         let (w, h) = chart(g);
         self.next_wave = 55 * HZ;
         let mut realm = Realm {
+            parish: Parish::default(),
             renown: 0,
             chapter: 0,
             quests: 0,
@@ -211,6 +219,9 @@ impl Game {
             Deed::Accept { id } => r.accept(self, id).map(|_| false),
             Deed::Recall { id } => r.recall(self, id).map(|_| false),
             Deed::Decline { id } => r.decline(self, id).map(|_| false),
+            Deed::Found { option } => r.fund(self, option).map(|_| false),
+            Deed::Pilgrimage { place } => r.pilgrim(self, place).map(|_| false),
+            Deed::Return => r.call_back(self).map(|_| false),
             _ => r.court(self, deed).map(|_| false),
         };
         self.realm = Some(r);
@@ -246,6 +257,7 @@ impl Game {
             r.court_step(self);
         }
         r.raid_step(self);
+        r.parish_step(self);
         r.petition_step(self);
         self.realm = Some(r);
     }
@@ -268,6 +280,12 @@ impl Realm {
             && self.changes < 500_000_000
             && self.quests <= self.serial
             && self.rescued <= state.wave
+            && self.parish.valid(g, state.tick)
+            && self
+                .parish
+                .people
+                .as_ref()
+                .is_none_or(|w| self.visits[w.place].known)
             && self.valid_missions(g)
             && self.valid_court()
             && self.valid_raid(state)

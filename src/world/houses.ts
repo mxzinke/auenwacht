@@ -1,3 +1,5 @@
+import { church } from './church'
+import { stable } from './stable'
 import { Kit, type Vec } from './kit'
 import {
   HouseKit,
@@ -315,7 +317,9 @@ function works(m: HouseKit, mine: boolean) {
     crate(m, 0.24, 0, 1.74)
   }
 }
-export function house(kind: Kind, id: number, side: number) {
+export function house(kind: Kind, id: number, side: number, ornate = true) {
+  if (kind === 'church') return church(side, ornate)
+  if (kind === 'stable') return stable(side, ornate)
   const m = new HouseKit()
   if (kind === 'market') market(m, side)
   else if (kind === 'mill') mill(m)

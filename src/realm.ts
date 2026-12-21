@@ -9,7 +9,9 @@ export type Deed =
   | { act: 'tourney' }
   | { act: 'accept' | 'recall' | 'decline'; id: number }
   | { act: 'escort'; id: number; squad: number }
-  | { act: 'charter'; option: number }
+  | { act: 'charter' | 'found'; option: number }
+  | { act: 'pilgrimage'; place: number }
+  | { act: 'return' }
 
 export interface Place {
   kind: LandmarkKind
@@ -47,6 +49,7 @@ export interface March {
   work: number
   guide: Kind[]
   welcome: Goods[]
+  parish: { price: Goods; works: Goods[]; duration: number }
   nobles: {
     houses: Family[]
     oath: Goods
@@ -95,7 +98,23 @@ export interface Visit {
   burnt: number
   done: number
 }
+export interface Pilgrims {
+  place: number
+  at: Point
+  road: Point[]
+  left: number
+  duration: number
+  wait: 'danger' | 'road' | null
+}
 export interface Realm {
+  parish: {
+    work: number | null
+    until: number
+    alms: number
+    walks: number
+    badges: number[]
+    people: Pilgrims | null
+  }
   renown: number
   chapter: number
   quests: number
