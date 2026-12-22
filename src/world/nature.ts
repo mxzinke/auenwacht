@@ -626,7 +626,7 @@ export function vegetation(
         (b.material === paint.meadow && b !== tuft && b !== poppy && b !== daisy)
       const small = b === tuft || b === poppy || b === daisy
       const crown = b.material === trees && b !== clump
-      const rock = b === stones || b === ore || b === ledge || b === outcrop
+      const rock = b === stones || ore.includes(b) || b === ledge || b === outcrop
       group.catalogue.push(
         new Stand(
           fixed ? group : group.detail,
