@@ -1784,6 +1784,11 @@ export class App {
       case 'read-book':
         document.getElementById('book-file')?.click()
         break
+      case 'probe':
+        if (this.net) break
+        this.autosave()
+        location.assign('?probe')
+        break
       case 'edition':
         if (v === 'later') this.edition.hide()
         if (v === 'check') await this.edition.check()

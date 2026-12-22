@@ -202,8 +202,9 @@ test('Im Königsforst die Banner finden, einen Trupp entsenden und wieder sammel
   await page.locator('#panel .army-entry').first().click()
   await button(page, 'form:wedge').click()
   await expect(button(page, 'take:0')).toBeEnabled({ timeout: 38000 * patience })
-  await button(page, 'take:0').click()
+  // At four times the pace they would have arrived before a slow machine looks.
   await pace(page, 1)
+  await button(page, 'take:0').click()
   const s = await readSave(page)
   expect(s.mode).toBe('skirmish')
   expect(s.banners?.posts).toHaveLength(3)

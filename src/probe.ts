@@ -5,7 +5,7 @@ import { graphics, remember } from './world/device'
 import { appearance, grades, type Quality } from './world/quality'
 import { World } from './world/world'
 
-const labels = { low: 'Niedrig', normal: 'Normal', high: 'Hoch', royal: 'Königlich' }
+const labels = { low: 'Schlicht', normal: 'Fein', high: 'Prächtig', royal: 'Königlich' }
 const next = () => new Promise<number>(resolve => requestAnimationFrame(resolve))
 const warmup = 600,
   duration = 4500
