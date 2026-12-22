@@ -74,10 +74,13 @@ export function sunbeam(
   }
   sun.target.position.copy(focus)
   sun.position.multiplyScalar(86).add(focus)
-  shadow.radius = 1.04 + 1.86 * (1 - rayHeight(sun)) + 0.73 * night
+  const soft = 1.04 + 1.86 * (1 - rayHeight(sun)) + 0.73 * night
+  shadow.radius = soft
   if (level === 3) shadow.radius += 100 * Math.max(1, Math.round((10 * 0.021) / step))
   shadow.intensity = 0.94 - 0.24 * night - 0.165 * Math.sin(night * Math.PI)
-  shadow.normalBias = clamp(step * 0.89, 0.009, 0.054)
+  // The soft edge reads a few texels to every side. Lift the surface by as
+  // much, or round backs and shoulders shade themselves in a woven pattern.
+  shadow.normalBias = clamp(step * (0.4 + 0.95 * soft), 0.009, 0.075)
   shadow.bias = -step * 0.00377
   camera.left = camera.bottom = -extent
   camera.right = camera.top = extent
