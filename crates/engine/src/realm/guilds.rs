@@ -98,7 +98,7 @@ impl Guilds {
         self.wares[i] -= PRICE;
         self.until[i] = game.tick + TERM;
         game.note(0, [
-         "Die Schenke gibt Dünnbier aus. Die Köchin spart bei jeder Mahlzeit ein Brot, solange noch eines bleibt.",
+         "Die Schenke gibt Dünnbier aus. Die Köchin spart bei jeder Mahlzeit eine Portion, solange noch eine bleibt.",
          "Die Wagner rüsten die Karren aus. Eure Träger legen ihren Weg rascher zurück.",
          "Die Steinmetze verstärken Tor, Türme und Mauern für die nächsten vier Minuten."
         ][i], "ready");

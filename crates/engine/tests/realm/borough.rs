@@ -39,6 +39,8 @@ fn the_kitchen_charges_for_winter_meals_and_preserves_a_way_out_of_the_cold() {
         seat.towns[0].stock[WOOD] = 6;
         seat.towns[0].stock[BREAD] = 20;
         seat.next_wave = 850 * HZ;
+        // Beloved lords receive a basket at this very hour.
+        seat.realm.as_mut().unwrap().favour.value = 50;
     }
     let spent = g.towns[0].spent;
     g.step(1);

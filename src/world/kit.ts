@@ -26,7 +26,51 @@ const uv: UV[] = [
   [0, 0],
 ]
 const up: Vec = [0, 1, 0]
-const ball = new T.IcosahedronGeometry(1, 0).getAttribute('position')
+/** Welded spheres of increasing fineness. Lumpy bodies get their normals
+ * from the displaced surface, so sacks, loaves and boulders look modelled
+ * instead of folded from paper. */
+const spheres = [0, 1, 2, 3].map(detail => {
+  const src = new T.IcosahedronGeometry(1, detail).getAttribute('position')
+  const seen = new Map<string, number>()
+  const points: Vec[] = [],
+    index: number[] = []
+  for (let i = 0; i < src.count; i++) {
+    const p: Vec = [src.getX(i), src.getY(i), src.getZ(i)]
+    const key = p.map(n => Math.round(n * 1e4)).join()
+    let id = seen.get(key)
+    if (id === undefined) {
+      seen.set(key, (id = points.length))
+      points.push(p)
+    }
+    index.push(id)
+  }
+  return { points, index }
+})
+/** Oak, spruce and bark tones. Parts painted in them carry a grain even
+ * where a builder only asked for a colour. */
+const timbered = new Map<number, boolean>()
+function woody(c: number) {
+  let known = timbered.get(c)
+  if (known === undefined) {
+    const r = (c >> 16) & 255,
+      g = (c >> 8) & 255,
+      b = c & 255
+    const hue = (g - b) / Math.max(1, r - b)
+    known = r > g && g > b && r < 0xb0 && r > 1.45 * b && r - b > 24 && hue > 0.2 && hue < 0.62
+    timbered.set(c, known)
+  }
+  return known
+}
+const hash = (n: number) => {
+  const s = Math.sin(n * 127.1) * 43758.5453
+  return s - Math.floor(s)
+}
+/** One sheet of the atlas covers this many metres. */
+const span: Partial<Record<Skin, UV>> = {
+  [Skin.Wood]: [1.5, 0.44],
+  [Skin.Stone]: [1.7, 1.55],
+  [Skin.Rock]: [1.3, 1.3],
+}
 const defaultUv: UV[] = [
   [0, 1],
   [1, 1],
@@ -45,6 +89,8 @@ export class Kit {
   private sin = 0
   private cos = 1
   private scale = 1
+  /** Worn edges on beams and ashlar, finer turned work. */
+  static soft = true
   readonly work: FineWork[] = []
   /** Defer expensive joinery until the viewer is within a few houses.
    * Capture only this coordinate frame, never the source vertex arrays. */
@@ -113,33 +159,157 @@ export class Kit {
   quad(a: Vec, b: Vec, c: Vec, d: Vec, col: number, skin = Skin.Plain, grad?: number[]) {
     this.face([a, b, c, d], col, skin, uv, grad)
   }
+  /** Cut a piece out of the sheet at its true size. The grain always runs
+   * along the first pair of corners, and no two boards show the same knot. */
+  private cut(at: Vec, l: number, w: number, skin: Skin): UV[] {
+    const size = span[skin]
+    if (!size) return uv
+    const k = this.scale
+    const u = Math.min(1, (l * k) / size[0]),
+      v = Math.min(1, (w * k) / size[1])
+    const [x, y, z] = this.world(at)
+    const a = hash(x * 3.1 + y * 7.3 + z * 1.9) * (1 - u),
+      b = hash(x * 5.7 + y * 2.3 + z * 9.1 + l) * (1 - v)
+    return [
+      [a, b + v],
+      [a + u, b + v],
+      [a + u, b],
+      [a, b],
+    ]
+  }
   box(x: number, y: number, z: number, w: number, h: number, d: number, col: number, skin = Skin.Plain, ao = 1) {
-    const l = x - w * 0.5,
-      r = x + w * 0.5,
-      b = y - h * 0.5,
-      t = y + h * 0.5,
-      f = z + d * 0.5,
-      k = z - d * 0.5
-    const a = ao === 1 ? undefined : [ao, ao, 1, 1]
-    this.quad([l, b, f], [r, b, f], [r, t, f], [l, t, f], col, skin, a)
-    this.quad([r, b, k], [l, b, k], [l, t, k], [r, t, k], col, skin, a)
-    this.quad([r, b, f], [r, b, k], [r, t, k], [r, t, f], col, skin, a)
-    this.quad([l, b, k], [l, b, f], [l, t, f], [l, t, k], col, skin, a)
-    this.quad([l, t, f], [r, t, f], [r, t, k], [l, t, k], col, skin)
-    this.quad([l, b, k], [r, b, k], [r, b, f], [l, b, f], col, skin)
+    if (skin === Skin.Plain && woody(col)) skin = Skin.Wood
+    const half: Vec = [w * 0.5, h * 0.5, d * 0.5]
+    const least = Math.min(w, h, d) * this.scale
+    const cut = !Kit.soft || least < 0.038 || skin === Skin.Glass ? 0 : Math.min(0.019, least * 0.17) / this.scale
+    const grain = skin === Skin.Wood ? half.indexOf(Math.max(...half)) : -1
+    const wood = grain >= 0
+    if (wood) col = tint(col, 0.94 + 0.12 * hash(x * 11 + y * 17 + z * 23 + w))
+    const at = (v: Vec): Vec => [x + v[0], y + v[1], z + v[2]]
+    const light = (v: Vec) => (ao === 1 || v[1] > 0 ? 1 : ao)
+    const corner = (axis: number, sign: number, u: number, su: number, v: number, sv: number) => {
+      const p: Vec = [0, 0, 0]
+      p[axis] = sign * half[axis]
+      p[u] = su * (half[u] - cut)
+      p[v] = sv * (half[v] - cut)
+      return p
+    }
+    for (let axis = 0; axis < 3; axis++) {
+      // u runs along the wall (or along the grain), v upwards.
+      let u = axis === 0 ? 2 : 0,
+        v = axis === 1 ? 2 : 1
+      if (wood && grain === v) [u, v] = [v, u]
+      const end = wood && axis === grain
+      for (const s of [-1, 1]) {
+        const right = (u + 1) % 3 === v && (v + 1) % 3 === axis ? s : -s
+        const ring = [
+          corner(axis, s, u, -right, v, -1),
+          corner(axis, s, u, right, v, -1),
+          corner(axis, s, u, right, v, 1),
+          corner(axis, s, u, -right, v, 1),
+        ]
+        const middle: Vec = [x, y, z]
+        middle[axis] += s * half[axis]
+        const sheet = end
+          ? this.cut(middle, 0.04 / this.scale, 2 * half[v], skin)
+          : this.cut(middle, 2 * half[u], 2 * half[v], skin)
+        this.face(ring.map(at), end ? tint(col, 1.12) : col, skin, sheet, ao === 1 ? undefined : ring.map(light))
+      }
+    }
+    if (!cut) return
+    // A rubbed arris catches the light along every edge.
+    const worn = tint(col, wood || skin === Skin.Stone || skin === Skin.Rock ? 1.17 : 1.05)
+    const patch: UV[] = [
+      [0.3, 0.52],
+      [0.7, 0.52],
+      [0.7, 0.48],
+      [0.3, 0.48],
+    ]
+    for (let axis = 0; axis < 3; axis++) {
+      const u = (axis + 1) % 3,
+        v = (axis + 2) % 3
+      for (const su of [-1, 1])
+        for (const sv of [-1, 1]) {
+          const a = corner(u, su, axis, -1, v, sv),
+            b = corner(u, su, axis, 1, v, sv),
+            c = corner(v, sv, axis, 1, u, su),
+            e = corner(v, sv, axis, -1, u, su)
+          const nu: Vec = [0, 0, 0],
+            nv: Vec = [0, 0, 0]
+          nu[u] = su
+          nv[v] = sv
+          const line = su * sv > 0 ? [b, a, e, c] : [a, b, c, e]
+          this.face(line.map(at), worn, skin, patch, ao === 1 ? undefined : line.map(light), [nu, nu, nv, nv])
+        }
+    }
+    for (const a of [-1, 1])
+      for (const b of [-1, 1])
+        for (const c of [-1, 1]) {
+          const p = [corner(0, a, 1, b, 2, c), corner(1, b, 0, a, 2, c), corner(2, c, 0, a, 1, b)]
+          const n: Vec[] = [
+            [a, 0, 0],
+            [0, b, 0],
+            [0, 0, c],
+          ]
+          if (a * b * c < 0) {
+            p.reverse()
+            n.reverse()
+          }
+          this.face(p.map(at), worn, skin, patch, ao === 1 ? undefined : p.map(light), n)
+        }
   }
   beam(a: Vec, b: Vec, w: number, col: number, d = w, skin = Skin.Wood) {
     const dir = unit(delta(b, a))
     const u = unit(cross(dir, Math.abs(dir[1]) > 0.98 ? [0, 0, 1] : up)),
       v = cross(dir, u)
-    const s = times(u, w * 0.5),
-      t = times(v, d * 0.5)
-    const ring = [plus(s, t), delta(t, s), times(plus(s, t), -1), delta(s, t)]
-    const start = ring.map(p => plus(p, a)),
-      end = ring.map(p => plus(p, b))
-    for (let i = 0; i < 4; i++) this.quad(start[i], end[i], end[(i + 1) % 4], start[(i + 1) % 4], col, skin)
-    this.quad(start[3], start[2], start[1], start[0], tint(col, 0.9))
-    this.quad(end[0], end[1], end[2], end[3], col)
+    const least = Math.min(w, d) * this.scale
+    const cut = !Kit.soft || least < 0.03 ? 0 : Math.min(0.02, least * 0.2) / this.scale
+    const length = Math.hypot(...delta(b, a))
+    if (skin === Skin.Wood) col = tint(col, 0.93 + 0.14 * hash(a[0] * 11 + a[1] * 17 + b[2] * 23 + length))
+    // Hewn timbers have eight sides: four faces and four worn arrises.
+    const point = (su: number, sv: number, onU: boolean): Vec =>
+      plus(times(u, su * (w * 0.5 - (onU ? 0 : cut))), times(v, sv * (d * 0.5 - (onU ? cut : 0))))
+    const ring: { p: Vec; n: Vec }[] = []
+    for (const [su, sv, first] of [
+      [1, 1, false],
+      [-1, 1, true],
+      [-1, -1, false],
+      [1, -1, true],
+    ] as [number, number, boolean][]) {
+      // Walk around in one direction: +v, -u, -v, +u.
+      const nv = times(v, sv),
+        nu = times(u, su)
+      const pair = [
+        { p: point(su, sv, true), n: nu },
+        { p: point(su, sv, false), n: nv },
+      ]
+      ring.push(...(first ? [pair[1], pair[0]] : pair))
+    }
+    for (let i = 0; i < 8; i++) {
+      const p = ring[i],
+        q = ring[(i + 1) % 8]
+      const edge = i % 2 === 0
+      if (edge && !cut) continue
+      const wide = edge ? 0.03 / this.scale : i % 4 === 1 ? w : d
+      const quad = [plus(q.p, a), plus(q.p, b), plus(p.p, b), plus(p.p, a)]
+      this.face(
+        quad,
+        edge ? tint(col, 1.18) : col,
+        skin,
+        this.cut(quad[0], length, wide, skin),
+        undefined,
+        edge ? [q.n, q.n, p.n, p.n] : [p.n, p.n, p.n, p.n]
+      )
+    }
+    const cap = ring.filter((_, i) => cut || i % 2 === 0).map(r => r.p)
+    const flat: UV[] = cap.map((_, i) => [0.45 + 0.02 * Math.cos(i), 0.5 + 0.3 * Math.sin((i * tau) / cap.length)])
+    this.face(cap.map(p => plus(p, a)).reverse(), tint(col, 1.08), skin, flat)
+    this.face(
+      cap.map(p => plus(p, b)),
+      tint(col, 1.16),
+      skin,
+      flat
+    )
   }
   /** A smooth tapered shaft along an arbitrary segment. The two circles
    * share their normals, but keep the cap edges sharp. */
@@ -191,29 +361,50 @@ export class Kit {
     ao = 0.84,
     cap = true
   ) {
-    for (let i = 0; i < n; i++) {
-      const t = (i * tau) / n,
-        t2 = ((i + 1) * tau) / n
+    if (skin === Skin.Plain && woody(col)) skin = Skin.Wood
+    const wood = skin === Skin.Wood
+    const big = Math.max(r0, r1) * this.scale
+    // Small turned things are round. Walls and towers keep their planned
+    // facets, which carry posts, windows and courses of stone.
+    const fine = Kit.soft && n > 5 && n < 16 && big > 0.06 && big < 0.72 && skin !== Skin.Slate && skin !== Skin.Tile
+    const m = fine ? 2 : 1
+    const slope = (r0 - r1) / Math.max(h, 0.0001)
+    const faceted = n < 6
+    const normal = (t: number): Vec => unit([Math.sin(t), slope, Math.cos(t)])
+    for (let i = 0; i < n * m; i++) {
+      const t = (i * tau) / (n * m),
+        t2 = ((i + 1) * tau) / (n * m)
       const a = radial(x, y, z, r0, t),
         b = radial(x, y, z, r0, t2)
       const c = radial(x, y + h, z, r1, t2),
         d = radial(x, y + h, z, r1, t)
       const repeat = skin === Skin.Stone || skin === Skin.Slate ? Math.max(1, Math.floor(n / 3)) : 1
-      const l = (i % repeat) / repeat,
-        r = l + 1 / repeat
+      const l = ((i / m) % repeat) / repeat,
+        r = l + 1 / (repeat * m)
+      const stave = wood ? tint(col, 0.9 + 0.2 * hash(Math.floor(i / m) * 3.7 + x * 5 + z * 3)) : col
+      const v = wood ? hash(Math.floor(i / m) * 1.7 + y + x) * 0.7 : 0
+      const lo = h * this.scale > 1.4 ? 0 : 0.5 - (h * this.scale) / 2.8
       this.face(
         [a, b, c, d],
-        col,
+        stave,
         skin,
-        [
-          [l, 1],
-          [r, 1],
-          [r, 0],
-          [l, 0],
-        ],
-        [ao, ao, 1, 1]
+        wood
+          ? [
+              [lo, v + 0.15 * (i % m)],
+              [lo, v + 0.15 * (i % m) + 0.3 / m],
+              [1 - lo, v + 0.15 * (i % m) + 0.3 / m],
+              [1 - lo, v + 0.15 * (i % m)],
+            ]
+          : [
+              [l, 1],
+              [r, 1],
+              [r, 0],
+              [l, 0],
+            ],
+        [ao, ao, 1, 1],
+        faceted ? undefined : [normal(t), normal(t2), normal(t2), normal(t)]
       )
-      if (cap && r1 > 0.001) this.tri([x, y + h, z], d, c, col, skin)
+      if (cap && r1 > 0.001) this.tri([x, y + h, z], d, c, wood ? tint(col, 1.1) : col, skin)
     }
   }
   blob(
@@ -229,26 +420,35 @@ export class Kit {
     skin = Skin.Plain,
     round = false
   ) {
-    const pt = (i: number): Vec => {
-      const a = ball.getX(i),
-        b = ball.getY(i),
-        c = ball.getZ(i)
+    const size = Math.max(w, h, d) * this.scale
+    const level = Math.max(0, (size > 0.3 ? 3 : size > 0.115 ? 2 : size > 0.034 ? 1 : 0) - (Kit.soft ? 0 : 1))
+    const { points, index } = spheres[level]
+    const surface = points.map(([a, b, c]): Vec => {
       const k = 1 + roughness * Math.sin(a * 4 + b * 9 + c * 14 + x * 7 + z * 9)
       return [x + a * w * k, y + b * h * k, z + c * d * k]
+    })
+    const normals: Vec[] = points.map(p => (round ? unit([p[0] / w, p[1] / h, p[2] / d]) : [0, 0, 0]))
+    if (!round) {
+      for (let i = 0; i < index.length; i += 3) {
+        const [a, b, c] = [surface[index[i]], surface[index[i + 1]], surface[index[i + 2]]]
+        const n = cross(delta(b, a), delta(c, a))
+        for (let j = 0; j < 3; j++) normals[index[i + j]] = plus(normals[index[i + j]], n)
+      }
+      for (let i = 0; i < normals.length; i++) normals[i] = unit(normals[i])
     }
-    for (let i = 0; i < ball.count; i += 3) {
-      const f = (j: number) => ao + (1 - ao) * (0.5 + 0.5 * ball.getY(j))
-      if (round) {
-        const ns = (j: number): Vec => [ball.getX(j), ball.getY(j), ball.getZ(j)]
-        this.face(
-          [pt(i), pt(i + 1), pt(i + 2)],
-          col,
-          skin,
-          defaultUv,
-          [f(i), f(i + 1), f(i + 2)],
-          [ns(i), ns(i + 1), ns(i + 2)]
-        )
-      } else this.tri(pt(i), pt(i + 1), pt(i + 2), col, skin, [f(i), f(i + 1), f(i + 2)])
+    const f = (p: Vec) => ao + (1 - ao) * (0.5 + 0.5 * p[1])
+    for (let i = 0; i < index.length; i += 3) {
+      const ids = [index[i], index[i + 1], index[i + 2]]
+      this.face(
+        ids.map(j => surface[j]),
+        col,
+        skin,
+        skin === Skin.Plain || level === 0
+          ? defaultUv
+          : ids.map(j => [0.5 + 0.48 * points[j][0], 0.5 - 0.48 * (points[j][1] * 0.7 + points[j][2] * 0.7) * 0.99]),
+        ids.map(j => f(points[j])),
+        ids.map(j => normals[j])
+      )
     }
   }
   geometry() {

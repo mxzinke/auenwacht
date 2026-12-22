@@ -7,7 +7,7 @@ const wares = ['Fässer Bier', 'Wagenräder', 'Werksteine']
 const singular = ['Fass Bier', 'Wagenrad', 'Werkstein']
 const privileges = ['Dünnbier ausschenken', 'Karren ausrüsten', 'Wehrbauten stärken']
 const service = [
-  'Die Burgküche spart bei jeder Mahlzeit ein Brot, bis auf das letzte.',
+  'Die Burgküche spart bei jeder Mahlzeit eine Portion, bis auf die letzte.',
   'Träger eilen mit neuen Karren um ein Drittel rascher zwischen Betrieben und Lagern hin und her.',
   'Das Burgtor, die Mauern und die Türme erleiden rund ein Viertel weniger Schaden.',
 ]
@@ -46,7 +46,7 @@ function task(a: App, b: Building) {
     w = b.guild!
   if (!b.on) return 'Arbeit ruht'
   if (!b.travel) return 'Weg versperrt'
-  if (!a.town.stock[4]) return 'Brot fehlt'
+  if (!a.town.stock[4]) return 'Speise fehlt'
   if (r.wares[w.trade] >= a.catalog.march!.guilds.limit) return 'Truhe gefüllt'
   if (!w.left) return 'Zutaten fehlen'
   return time(w.left)

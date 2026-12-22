@@ -11,12 +11,15 @@ import {
   mix,
   mirror,
   dist,
+  built,
   radius,
   segment,
 } from '../state'
 import { Random, noise, smooth, tau } from './random'
 import { bridgeY } from './castle'
-import { cover, groundDetail } from './sward'
+import { groundDetail, cover, rise, sheen } from './sward'
+import type { Air } from './air'
+import { planks, stageEnd, waterline } from './fisher'
 import type { Fair } from './fair'
 import { furrow } from '../realm'
 import { project, streets, type Lane } from './streets'
@@ -42,6 +45,9 @@ export class Land {
   readonly g: Ground
   readonly roads: Road[] = []
   lanes: Lane[] = []
+  /** Set by the world before the first picture. */
+  air?: Air
+  private stages: { at: Point; yaw: number }[] = []
   readonly terrain: T.Mesh<T.PlaneGeometry, T.MeshLambertMaterial>
   private canvas = document.createElement('canvas')
   private glow = document.createElement('canvas')
@@ -142,7 +148,7 @@ export class Land {
     const mat = new T.MeshLambertMaterial({
       map: texture,
       emissiveMap: lights,
-      emissive: 0xff9a47,
+      emissive: 0xffa04a,
       emissiveIntensity: 0,
     })
     mat.onBeforeCompile = shader => {
@@ -151,6 +157,7 @@ export class Land {
       shader.uniforms.uSward = { value: this.fine }
       shader.uniforms.uRich = this.detail
       shader.uniforms.uSeason = this.season
+      if (this.air) Object.assign(shader.uniforms, this.air.uniforms)
       const varying = 'varying vec2 vRelief; varying vec3 vMeadow; varying vec3 vUp;\n'
       shader.vertexShader =
         'attribute vec2 relief; \n' +
@@ -161,11 +168,13 @@ export class Land {
         )
       shader.fragmentShader =
         varying +
-        'uniform sampler2D uSward,uFoliage;uniform float uRich,uSeason;\n' +
-        shader.fragmentShader.replace('#include <map_fragment>', cover)
+        'uniform sampler2D uSward,uFoliage,uClouds;uniform vec3 uMist,uZenith;uniform float uRich,uSeason,uWet;float puddle,crag,bluff;vec3 side;\n' +
+        shader.fragmentShader
+          .replace('#include <map_fragment>', cover)
+          .replace('#include <normal_fragment_begin>', rise)
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\n totalEmissiveRadiance *= .095 + diffuseColor.rgb * 1.36;'
+        '#include <emissivemap_fragment>\n totalEmissiveRadiance *= .095 + diffuseColor.rgb * 1.36;' + sheen
       )
     }
     this.terrain = new T.Mesh(geo, mat)
@@ -246,7 +255,16 @@ export class Land {
     return blend - twist * (x0 + z0 <= size ? x0 * z0 : (size - x0) * (size - z0))
   }
   walk(x: number, z: number) {
-    const y = this.y(x, z)
+    let y = this.y(x, z)
+    for (const { at, yaw } of this.stages) {
+      const a = x - at[0],
+        b = z - at[1]
+      if (Math.abs(a) > stageEnd || Math.abs(b) > stageEnd) continue
+      const v = a * Math.sin(yaw) + b * Math.cos(yaw)
+      if (v < 1.2 || v > stageEnd || Math.abs(a * Math.cos(yaw) - b * Math.sin(yaw)) > 0.6) continue
+      const base = this.y(...at) + 0.035
+      y = Math.max(y, base + planks(v, base - waterline))
+    }
     return this.river && x > 10.9 && x < 21.1 && Math.abs(z - 2.5) < 1.29 ? Math.max(y, bridgeY(x)) : y
   }
   soldierY(u: Squad) {
@@ -516,6 +534,9 @@ export class Land {
     this.roads.length = 0
     this.roads.push(...this.baseRoads)
     this.lanes = streets(state)
+    this.stages = state.towns.flatMap(t =>
+      t.buildings.flatMap(b => (b?.kind === 'fisher' && built(b) ? [{ at: b.at, yaw: b.bearing ?? 0 }] : []))
+    )
     for (const lane of this.lanes) {
       this.roads.push({
         a: project(lane.a, lane.face, -0.917, -0.078),

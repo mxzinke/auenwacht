@@ -54,7 +54,7 @@ try {
     }
     const res = 224,
       render = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
-    render.setSize(res * 4, res * 5)
+    render.setSize(res * 4, res * 6)
     render.setScissorTest(true)
     const mat = paintKit()
     const types = [
@@ -78,6 +78,7 @@ try {
       'rider',
       'church',
       'gable',
+      'fisher',
     ]
     for (const [i, t] of types.entries()) {
       const sc = new T.Scene()
@@ -130,8 +131,8 @@ try {
       camera.top = k.y + d
       camera.bottom = k.y - d
       camera.updateProjectionMatrix()
-      render.setViewport((i % 4) * res, (4 - (i >> 2)) * res, res, res)
-      render.setScissor((i % 4) * res, (4 - (i >> 2)) * res, res, res)
+      render.setViewport((i % 4) * res, (5 - (i >> 2)) * res, res, res)
+      render.setScissor((i % 4) * res, (5 - (i >> 2)) * res, res, res)
       render.render(sc, camera)
     }
     return render.domElement.toDataURL('image/webp', 0.94)
