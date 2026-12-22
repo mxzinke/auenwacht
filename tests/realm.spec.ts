@@ -433,7 +433,8 @@ test('Die fünf Siegel · eine Antwort nach Erlenheim und ein Amt auf dem Landta
         await choose('pause')
         const game = await saved(page)
         expect(game.realm?.diet.seals).toEqual([0, null, null, null, null])
-        expect(game.realm?.wagons).toHaveLength(0)
+        // Any other cart on the road belongs to the steward.
+        expect(game.realm?.wagons.filter(w => w.quest.seal !== undefined)).toHaveLength(0)
       } else {
         await panel.locator('[data-do="book:estate"]').click()
         await expect(panel).toContainText('Landvogt der Hirschmark')
