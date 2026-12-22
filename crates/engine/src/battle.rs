@@ -1,6 +1,7 @@
 //! Orders act on companies. Hit points stand for three people, with armour and
 //! weapons tracked per company. Hits are collected before damage is applied so
 //! neither player gains a first-strike advantage from their array position.
+use crate::crafts::WATCH;
 use crate::{
     Game,
     navigation::{Grid, Travel},
@@ -220,7 +221,12 @@ impl Squad {
             1.
         };
         let fear = if self.routed { 1.35 } else { 1. };
-        v * weight * cover * turning * mount * drilled * fear
+        let law = match towns.get(self.side).map(|t| t.charters.0[WATCH]) {
+            Some(Some(0)) => 0.9,
+            Some(Some(1)) => 1.2,
+            _ => 1.,
+        };
+        v * weight * cover * turning * mount * drilled * fear * law
     }
 
     fn strike(&self, t: Target, to: Point, tick: u32, town: &Town) -> Strike {
@@ -273,7 +279,13 @@ impl Squad {
         } else {
             damage
         };
-        let damage = if town.stock[BREAD] == 0 {
+        let damage = if town.march {
+            if town.starving() {
+                damage * 3 / 4
+            } else {
+                damage
+            }
+        } else if town.stock[BREAD] == 0 {
             damage * 2 / 3
         } else {
             damage
@@ -313,7 +325,7 @@ impl Squad {
         match (self.kind, victim.kind) {
             (Job::Halberd, Job::Rider) => 160,
             (Job::Halberd, _) if victim.mail || victim.kind == Job::Sword => 125,
-            (Job::Sword, Job::Spear | Job::Halberd | Job::Bow | Job::Crossbow) => 120,
+            (Job::Sword, Job::Spear | Job::Bow | Job::Crossbow) => 120,
             (Job::Rider, Job::Crossbow | Job::Gun) => 150,
             (_, Job::Gun) if !self.kind.ranged() => 150,
             _ => 100,
@@ -347,8 +359,11 @@ impl Squad {
         None
     }
 
-    fn suffer(&mut self, hit: &Strike, g: &Ground) {
+    fn suffer(&mut self, hit: &Strike, g: &Ground, home: bool) {
         let mut d = hit.damage;
+        if home {
+            d = d * 4 / 5;
+        }
         if self.formation == Formation::Wedge {
             d = d * 5 / 4;
         }
@@ -1034,7 +1049,11 @@ impl Game {
                         && town.buildings.iter().flatten().any(|b| {
                             b.built() && b.kind == Kind::Castle && distance(u.at, b.at) < 10.
                         }))
-                && town.stock[BREAD] > 0
+                && if town.march {
+                    !town.starving()
+                } else {
+                    town.stock[BREAD] > 0
+                }
             {
                 u.hp = (u.hp + if town.infirmary { 7 } else { 3 }).min(if u.kind == Job::Ram {
                     150
@@ -1154,7 +1173,11 @@ impl Game {
                 }
                 Target::Squad { id } => {
                     if let Some(u) = self.squads.iter_mut().find(|q| q.id == id && q.hp > 0) {
-                        u.suffer(&h, g);
+                        let home = town.charters.holds(WATCH, 0)
+                            && town.buildings.iter().flatten().any(|b| {
+                                b.kind == Kind::Castle && b.built() && distance(b.at, u.at) < 12.
+                            });
+                        u.suffer(&h, g, home);
                         if u.hp == 0 {
                             feats.push(h.by);
                             u.charge = 0;

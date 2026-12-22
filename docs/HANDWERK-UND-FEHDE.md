@@ -57,6 +57,33 @@ Betriebe mit mehreren Erzeugnissen entscheiden selbst nach Bedarf (`craft: null`
 
 Es gibt eine begrenzte Zahl von Bautrupps. Ist keiner frei, wartet eine Baustelle (`waits`).
 
+## Speicher, Hunger und Ernte
+
+Im Keller der Burg liegen von jeder Ware 50 Stück, jeder Speicher (`barn`) gibt 50 dazu. Drei Speicher sind das Höchste (`Town.space`). Taler liegen in der Schatzkammer: 60, mit Ringmauer 120, in der ganzen Burg 200 (`Town.vault`). Ist voll, warten die Träger, und regelmäßige Abgaben bleiben bei den Bauern. Geschenke, Beute und Erstattungen dürfen darüber liegen. Träger bringen ihre Last zu Burg, Markt oder Speicher, je nachdem, was näher ist.
+
+Der Zähler `Town.hunger` steigt mit jeder zu kleinen Mahlzeit um eins und fällt mit jeder guten um zwei.
+
+| Stand | Folge |
+| --- | --- |
+| 1 bis 2, knapp | Betriebe arbeiten ein Viertel langsamer, die Gunst sinkt |
+| ab 3, Hunger | niemand zieht zu, keine Rekruten, keine Genesung an der Burg, Trupps schlagen ein Viertel schwächer |
+| ab 6, Not | keine Steuern, und mit jeder Mahlzeit zieht eine Familie fort (`gone`). Auf „Gemächlich“ bleiben alle |
+
+Kornhof, Mühle, Backstube, Fischer und Forsthaus arbeiten immer voll weiter und bleiben bewohnt. So gibt es aus jeder Not einen Weg. Wer fortzog, kommt zurück, sobald der Zähler wieder null ist.
+
+Im zweiten Monat jedes Frühlings lesen die Bauern das Wetter (`diet.crop`). Ein mageres Jahr bringt im Sommer und Herbst nur 2 Sack je Fuhre, ein fettes 5 und 7. Im mageren Jahr kostet Speise 2 Taler mehr. Zwei magere Jahre folgen nie aufeinander.
+
+## Die Linde, Meister und Zunftbriefe
+
+Ein Satz genügt: **Arbeit bringt Können, Können bringt Blätter, Blätter bringen Rechte.**
+
+* **Meisterbetrieb.** Nach zwölf Lieferungen (`loads`) darf ein Betrieb für 4 Bretter, 2 Quader und 4 Taler sein Meisterschild aushängen. Der Umbau dauert 30 Sekunden (`refit`), danach geht die Arbeit ein Viertel schneller (`master`).
+* **Die Linde.** Sechs Äste, einer je Zunft, jeder mit fünf Blättern. Jedes Blatt hat eine einzige Zahl. Die Reihenfolge ist frei. Ein voller Ast bringt 3 Ansehen. Sechs weitere Blätter zeigen sich erst, wenn sie aufgehen.
+* **Zunftbrief.** Mit drei Blättern darf eine Zunft um ihren Brief bitten. Der Herr wählt eines von zwei Vorrechten, und jedes hat einen Preis. Der Titel begrenzt die Zahl der Briefe: 1, 2, 3, 5, 6. Ein Wechsel kostet 10 Taler und geht einmal im Jahr.
+* **Von selbst.** Hat eine Zunft ihren Brief, kann der Herr ihr den Ausbau überlassen (`entrust`). Dann hängt sie ihre Meisterschilde selbst aus, eines nach dem anderen und nur aus dem Überfluss.
+
+Die Namen, Bedingungen und Vorrechte stehen in `crates/engine/src/realm/linden.rs`, die Wirkung in `crates/engine/src/crafts.rs`.
+
 ## Großbauten und Baumeister
 
 Kirche, Münster und der Ausbau einer Burg brauchen einen ernannten Baumeister. Er führt immer nur einen Bau. Jeder Bauabschnitt nimmt sein Material erst zu Beginn aus dem Lager. Fehlt etwas, ruht der Bau.

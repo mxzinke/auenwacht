@@ -71,6 +71,7 @@ export const descriptions: Record<Kind, string> = {
   sheepfold: 'Schafe und Rinder geben Wolle und Häute, je nachdem, was gerade fehlt.',
   tannery:
     'Aus zwei Häuten wird Leder für Sättel und Rüstungen. Braucht Wasser und stinkt. Haltet Abstand zu Wohnhäusern.',
+  barn: 'Schafft Platz für 50 weitere Stück von jeder Ware. Träger aus der Nähe liefern gleich hier ab.',
   weaver: 'Webt Wolle zu Tuch. Mit warmen Röcken verbrennt das Dorf im Winter nur halb so viel Holz.',
 }
 const roleText: Record<Job, string> = {

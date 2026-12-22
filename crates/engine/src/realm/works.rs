@@ -275,7 +275,7 @@ impl Realm {
             .squads
             .iter()
             .filter(|u| u.side == 0)
-            .map(|u| u.kind.wage())
+            .map(|u| game.towns[0].charters.wage(u.kind))
             .collect();
         pay.sort();
         let due: u32 = pay.iter().skip(HOUSEHOLD).sum();
@@ -288,12 +288,18 @@ impl Realm {
     fn payday(&mut self, game: &mut Game) {
         // The canons need a cask for the altar. They are generous about it.
         if game.towns[0].has(Kind::Minster) && game.towns[0].pay(with(EMPTY, WINE, 1)).is_ok() {
-            credit(&mut game.towns[0].stock, with(EMPTY, COINS, 3));
+            game.towns[0].income(with(EMPTY, COINS, 3));
             self.renown += 1;
+            self.linden.mark(linden::Event::AltarWine);
         }
-        let tax = game.towns[0].residents / TAX;
-        credit(&mut game.towns[0].stock, with(EMPTY, COINS, tax));
-        game.towns[0].produced[COINS] += tax;
+        // Nobody asks the starving for taxes.
+        let tax = if game.towns[0].hunger >= HUNGER[1] {
+            0
+        } else {
+            game.towns[0].residents / TAX
+        };
+        let lost = game.towns[0].income(with(EMPTY, COINS, tax));
+        game.towns[0].produced[COINS] += tax - lost[COINS];
         self.settle_master(game);
         let due = self.wages(game);
         let t = &mut game.towns[0];
@@ -381,9 +387,41 @@ impl Game {
         self.note(side, "Der Trupp zieht zum Übungsplatz.", "click");
         Ok(())
     }
+    /// Once the alarm is over and nobody has given other orders for a while,
+    /// a company finishes the lesson it was called away from.
+    fn recall_pupils(&mut self) {
+        let Some(r) = &self.realm else { return };
+        if r.attack.is_some() || r.besieged() || r.plots.trouble(self).is_some() {
+            return;
+        }
+        let away: Vec<_> = self
+            .squads
+            .iter()
+            .filter(|u| {
+                u.side == 0
+                    && u.hp > 0
+                    && u.path.is_empty()
+                    && u.target.is_none()
+                    && u.post.is_none()
+                    && !r.steward.taken(u.id, self.tick)
+            })
+            .filter_map(|u| {
+                let site = u.lesson.as_ref()?.site;
+                let at = self.towns[0].buildings.get(site)?.as_ref()?.at;
+                (distance(u.at, at) > 4.6).then_some((u.id, at))
+            })
+            .collect();
+        for (id, at) in away {
+            let _ = self.march(0, &[id], at, None);
+        }
+    }
+
     /// Lessons only count on the drill ground. A company called away comes
     /// back to where it left off.
     pub(crate) fn drill_step(&mut self) {
+        if self.tick.is_multiple_of(5 * HZ) && self.towns[0].march {
+            self.recall_pupils();
+        }
         let mut done = vec![];
         for u in &mut self.squads {
             let Some(lesson) = &mut u.lesson else {

@@ -1,4 +1,5 @@
 use crate::{
+    crafts::{Charters, PROOF, REFIT, SIGN},
     map::network,
     navigation::{Grid, Travel},
     rules::*,
@@ -60,6 +61,16 @@ pub struct SiteState {
     /// All masons are busy elsewhere.
     #[serde(default)]
     pub waits: bool,
+    /// Finished deliveries, the time left on the scaffold and the sign.
+    #[serde(default)]
+    pub loads: u32,
+    #[serde(default)]
+    pub refit: u32,
+    #[serde(default)]
+    pub master: bool,
+    /// Hunger has driven the family away. They come back for a full table.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gone: bool,
     /// A raided workshop keeps its cargo but cannot work or ship goods.
     #[serde(default)]
     pub disruption: u32,
@@ -74,6 +85,20 @@ impl SiteState {
         }
         let (s, c) = self.bearing.unwrap_or_default().sin_cos();
         [self.at[0] + s * 2., self.at[1] + c * 2.]
+    }
+
+    /// Where the carriers put down their loads, if this place takes any.
+    pub(crate) fn dock(&self) -> Option<Point> {
+        match self.kind {
+            Kind::Castle if self.at == castle(0) => Some(gate(0)),
+            Kind::Castle => Some([self.at[0], self.at[1] + 5.5]),
+            Kind::Market => Some(self.at),
+            Kind::Barn => {
+                let (s, c) = self.bearing.unwrap_or_default().sin_cos();
+                Some([self.at[0] + s * 2.4, self.at[1] + c * 2.4])
+            }
+            _ => None,
+        }
     }
 
     pub fn blocks(&self, p: Point, margin: f32) -> bool {
@@ -109,6 +134,10 @@ impl SiteState {
             craft: None,
             doing: 0,
             waits: false,
+            loads: 0,
+            refit: 0,
+            master: false,
+            gone: false,
             disruption: 0,
         }
     }
@@ -148,8 +177,12 @@ impl SiteState {
     }
 
     /// Fishers work through ice in winter and longer in crowded waters.
-    fn work_time(&self, winter: bool, march: bool) -> u32 {
-        if let Some(r) = self.recipe(march) {
+    fn work_time(&self, winter: bool, march: bool, law: &Charters) -> u32 {
+        let time = law.time(self.kind, self.master, self.rich);
+        self.bench_time(winter, march, law) * time / 100
+    }
+    fn bench_time(&self, winter: bool, march: bool, law: &Charters) -> u32 {
+        if march && let Some(r) = law.recipe(self.kind, self.vein.unwrap_or(self.doing)) {
             return if self.rich { r.work * 2 / 3 } else { r.work };
         }
         match self.catch {
@@ -159,6 +192,17 @@ impl SiteState {
             }
             None => work_time(self.kind, self.rich),
         }
+    }
+
+    /// Enough good work for the master's sign.
+    pub fn ripe(&self) -> bool {
+        self.built()
+            && !self.master
+            && !self.gone
+            && self.refit == 0
+            && self.disruption == 0
+            && self.loads >= PROOF
+            && self.kind.guild().is_some()
     }
 
     pub fn built(&self) -> bool {
@@ -219,6 +263,20 @@ pub struct Town {
     pub spent: Goods,
     pub homes: u32,
     pub residents: u32,
+    /// Meals in a row that did not fill every bowl. Good ones count back.
+    #[serde(default)]
+    pub hunger: u8,
+    /// The letters of the guilds.
+    #[serde(default)]
+    pub charters: Charters,
+    /// Room for each ware, and for coins.
+    #[serde(default = "boundless")]
+    pub space: u32,
+    #[serde(default = "boundless")]
+    pub vault: u32,
+}
+fn boundless() -> u32 {
+    LIMIT
 }
 
 pub(crate) const STRONGHOLDS: [&str; 2] = ["Hirschfels", "Rotenfels"];
@@ -284,6 +342,10 @@ impl Town {
             spent: EMPTY,
             homes: 0,
             residents: 0,
+            hunger: 0,
+            charters: Charters::default(),
+            space: LIMIT,
+            vault: LIMIT,
         };
         for (i, site) in map.sites.iter().enumerate() {
             if let Some(kind) = site.kind {
@@ -335,6 +397,7 @@ impl Town {
     }
 
     pub fn census(&mut self, army: usize) {
+        self.measure();
         let base = 3; // porters on the market square
         self.homes = 10;
         self.residents =
@@ -349,10 +412,46 @@ impl Town {
             if b.guild.is_some() {
                 self.residents += 3;
             }
-            if b.kind.needs_worker() {
+            if b.kind.needs_worker() && !b.gone {
                 self.residents += 1;
             }
         }
+    }
+
+    /// Barns widen the cellars, the castle guards the coins. A smouldering
+    /// barn counts again as soon as the roof is mended.
+    pub(crate) fn measure(&mut self) {
+        if !self.march {
+            return;
+        }
+        let built = || self.buildings.iter().flatten().filter(|b| b.built());
+        let barns = built().filter(|b| b.kind == Kind::Barn && b.disruption == 0);
+        self.space = (CELLAR + LOFT * barns.count() as u32).min(LIMIT);
+        let rank = built().filter(|b| b.kind == Kind::Castle).map(|b| b.rank);
+        self.vault = VAULT[usize::from(rank.max().unwrap_or(0).min(2))];
+    }
+    pub fn room(&self, good: usize) -> u32 {
+        if good == COINS {
+            self.vault
+        } else {
+            self.space
+        }
+    }
+    /// Regular income stops at a full chest. Gifts, booty and refunds pile
+    /// up in the yard instead, so nothing that was won is ever lost.
+    pub(crate) fn income(&mut self, goods: Goods) -> Goods {
+        let mut lost = EMPTY;
+        for (good, n) in goods.into_iter().enumerate() {
+            let fits = n.min(self.room(good).saturating_sub(self.stock[good]));
+            self.stock[good] += fits;
+            lost[good] = n - fits;
+        }
+        lost
+    }
+
+    /// Three meals in a row were too small.
+    pub fn starving(&self) -> bool {
+        self.hunger >= HUNGER[0]
     }
 
     pub(crate) fn road_limit(&self) -> usize {
@@ -415,6 +514,9 @@ impl Town {
             }
             return Err("Baut zuerst ein Wohnhaus.".into());
         }
+        if kind.needs_worker() && !kind.feeds() && self.starving() {
+            return Err("In einen hungernden Ort zieht niemand. Sorgt zuerst für Speise.".into());
+        }
         let rich = match kind {
             Kind::Mine => ground.near(at, ORE, 7),
             Kind::Woodcutter => ground.near(at, WOODS, 5),
@@ -438,6 +540,17 @@ impl Town {
         }
         if kind == Kind::Smithy && self.buildings.iter().flatten().any(|b| b.kind == kind) {
             return Err("Eine Schmiede genügt für die ganze Wache.".into());
+        }
+        if kind == Kind::Barn
+            && self
+                .buildings
+                .iter()
+                .flatten()
+                .filter(|b| b.kind == kind)
+                .count()
+                >= BARNS
+        {
+            return Err("Drei Speicher fassen alles, was die Mark hergibt.".into());
         }
         if kind == Kind::Minster && self.buildings.iter().flatten().any(|b| b.kind == kind) {
             return Err("Ein Münster ist Arbeit genug für ein Leben.".into());
@@ -470,6 +583,27 @@ impl Town {
             self.buildings[slot] = Some(b);
         }
         Ok(slot)
+    }
+
+    /// Work brings skill, and the lord provides the boards.
+    pub(crate) fn refine(&mut self, site: usize) -> Result<(), String> {
+        let b = self
+            .buildings
+            .get(site)
+            .and_then(Option::as_ref)
+            .ok_or("Hier steht kein Gebäude.")?;
+        if b.master || b.refit > 0 {
+            return Err("Hier hängt das Meisterschild schon oder bald.".into());
+        }
+        if !b.ripe() {
+            return Err(format!(
+                "Zum Meister fehlen noch {} Lieferungen.",
+                PROOF.saturating_sub(b.loads).max(1)
+            ));
+        }
+        self.pay(SIGN)?;
+        self.buildings[site].as_mut().unwrap().refit = REFIT;
+        Ok(())
     }
 
     pub fn demolish(&mut self, site: usize) -> Result<(), String> {
@@ -545,8 +679,15 @@ impl Town {
     }
 
     pub(crate) fn exchange(&mut self, d: Deal) -> Result<(), String> {
-        if self.stock.iter().zip(d.reward).any(|(&n, v)| n + v > LIMIT) {
-            return Err("Das Lager ist voll.".into());
+        if (0..WARES).any(|i| d.reward[i] > 0 && self.stock[i] + d.reward[i] > self.room(i)) {
+            return Err(if self.march && d.reward[COINS] > 0 {
+                "Die Schatzkammer ist voll. Eine größere Burg hat größere Truhen."
+            } else if self.march {
+                "Die Kammern sind voll. Baut einen Speicher."
+            } else {
+                "Das Lager ist voll."
+            }
+            .into());
         }
         self.pay(d.price)?;
         credit(&mut self.stock, d.reward);
@@ -575,7 +716,7 @@ impl Town {
                 mail += 1;
             }
         }
-        let order = job.order_in(self.march);
+        let order = self.charters.order(job, self.march);
         if order.march && !self.march {
             return Err("Diese Kunst kennt man hier noch nicht.".into());
         }
@@ -589,6 +730,9 @@ impl Town {
         match job {
             Job::Rider if !self.has(Kind::Stable) => {
                 return Err("Baut zuerst einen Marstall für die Pferde.".into());
+            }
+            j if j.recruit() && self.starving() => {
+                return Err("Mit leerem Magen dient niemand. Sorgt zuerst für Speise.".into());
             }
             j if j.recruit() && self.residents + 3 > self.homes => {
                 return Err("Baut ein Wohnhaus für die neuen Wachen.".into());
@@ -643,7 +787,7 @@ impl Town {
                 return Err("Widerruft erst den Auftrag für das Rüstzeug.".into());
             }
         }
-        let refund = task.job.order_in(self.march).price;
+        let refund = self.charters.order(task.job, self.march).price;
         self.queue.remove(slot);
         for (total, amount) in self.spent.iter_mut().zip(refund) {
             *total = total.saturating_sub(amount);
@@ -661,8 +805,8 @@ impl Town {
     fn choose(&self, b: &SiteState) -> Option<usize> {
         let list = b.kind.recipes();
         let ready = |i: usize| {
-            let r = &list[i];
-            self.stock[r.output] + r.batch <= LIMIT
+            let r = self.charters.recipe(b.kind, i).unwrap();
+            self.stock[r.output] + r.batch <= self.room(r.output)
                 && r.input.iter().zip(self.stock).all(|(&n, have)| have >= n)
         };
         if let Some(i) = b.vein.or(b.craft) {
@@ -685,13 +829,17 @@ impl Town {
         realm: Option<&crate::realm::Realm>,
     ) -> Option<Task> {
         self.under_fire = self.under_fire.saturating_sub(1);
+        self.measure();
+        let (space, vault) = (self.space, self.vault);
+        let room = |good: usize| if good == COINS { vault } else { space };
         let diet = realm.map(|r| &r.diet);
         if !self.march && tick.is_multiple_of(45 * HZ) {
             let eaten = ((self.residents + army as u32).div_ceil(9)).min(self.stock[BREAD]);
             self.stock[BREAD] -= eaten;
             self.spent[BREAD] += eaten;
         }
-        let hungry = self.stock[BREAD] == 0;
+        let hungry = !self.march && self.stock[BREAD] == 0;
+        let law = self.charters;
         let winter = realm.is_some() && crate::realm::frozen(tick);
         let march = self.march;
         let season = crate::realm::season(tick);
@@ -710,7 +858,7 @@ impl Town {
                 self.buildings[i].as_mut().unwrap().disruption -= 1;
                 continue;
             }
-            if b.phase == Phase::Ready || b.travel == 0 {
+            if b.phase == Phase::Ready || b.travel == 0 || b.gone || b.refit > 0 {
                 continue;
             }
             if b.phase == Phase::Working && (!b.on || hungry && tick.is_multiple_of(3)) {
@@ -719,6 +867,9 @@ impl Town {
             // Nothing to pick in winter, whatever the bailiff says.
             let picked = b.kind.seasons().map(|y| y[season]);
             if b.phase == Phase::Working && picked == Some(0) {
+                continue;
+            }
+            if b.phase == Phase::Working && law.rests(b.kind, season) {
                 continue;
             }
             // The master builder keeps his own time.
@@ -732,7 +883,7 @@ impl Town {
                 {
                     2
                 }
-                Phase::Working => realm.map_or(1, |r| r.borough.pace(tick)),
+                Phase::Working => realm.map_or(1, |r| r.borough.pace(tick, b.kind)),
                 _ => 1,
             };
             let pace = pace.saturating_add_signed(match b.phase {
@@ -755,7 +906,13 @@ impl Town {
             let batch = if b.kind == Kind::Farm {
                 diet.map_or(plan.batch, |d| d.harvest(tick))
             } else {
-                picked.unwrap_or_else(|| b.yields(march).map_or(plan.batch, |y| y.1))
+                picked.unwrap_or_else(|| {
+                    let recipe = law
+                        .recipe(b.kind, b.vein.unwrap_or(b.doing))
+                        .filter(|_| march);
+                    let extra = u32::from(b.kind == Kind::Bakery) * law.loaf();
+                    recipe.map_or(plan.batch + extra, |r| r.batch)
+                })
             };
             match b.phase {
                 Phase::Arriving if march && b.kind.great() => {
@@ -780,7 +937,7 @@ impl Town {
                 Phase::Building => {
                     finished.push(b.kind);
                     busy = busy.saturating_sub(1);
-                    let work = b.work_time(winter, march);
+                    let work = b.work_time(winter, march, &law);
                     b.set(
                         if plan.output.is_none() {
                             Phase::Ready
@@ -799,13 +956,21 @@ impl Town {
                     let Some(next) = chosen else { continue };
                     b.doing = next;
                     b.set(Phase::Returning, travel);
-                    for (good, n) in b.kind.recipes()[next].input.into_iter().enumerate() {
+                    for (good, n) in law
+                        .recipe(b.kind, next)
+                        .unwrap()
+                        .input
+                        .into_iter()
+                        .enumerate()
+                    {
                         self.stock[good] -= n;
                         self.spent[good] += n;
                     }
                 }
                 Phase::Waiting => {
-                    if !b.on || self.stock[plan.output.unwrap()] + batch > LIMIT {
+                    if !b.on
+                        || self.stock[plan.output.unwrap()] + batch > room(plan.output.unwrap())
+                    {
                         continue;
                     }
                     if let Some(good) = plan.input {
@@ -817,15 +982,16 @@ impl Town {
                     }
                     b.set(Phase::Returning, travel);
                 }
-                Phase::Returning => b.set(Phase::Working, b.work_time(winter, march)),
+                Phase::Returning => b.set(Phase::Working, b.work_time(winter, march, &law)),
                 Phase::Working => b.set(Phase::Delivering, travel),
                 Phase::Delivering => {
                     let good = b
                         .yields(march)
                         .map_or_else(|| plan.output.unwrap(), |y| y.0);
-                    if self.stock[good] + batch <= LIMIT {
+                    if self.stock[good] + batch <= room(good) {
                         self.stock[good] += batch;
                         b.made += batch;
+                        b.loads += 1;
                         self.produced[good] += batch;
                         b.set(Phase::Waiting, 1);
                     }
@@ -1047,12 +1213,7 @@ pub(crate) fn from_depot(
         .iter()
         .flatten()
         .filter(|b| b.built())
-        .filter_map(|b| match b.kind {
-            Kind::Castle if b.at == castle(0) => Some(gate(0)),
-            Kind::Castle => Some([b.at[0], b.at[1] + 5.5]),
-            Kind::Market => Some(b.at),
-            _ => None,
-        })
+        .filter_map(SiteState::dock)
         .collect();
     starts.sort_by(|a, b| distance(*a, at).total_cmp(&distance(*b, at)));
     starts.into_iter().find_map(|p| grid.route(p, at))

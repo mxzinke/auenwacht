@@ -468,12 +468,15 @@ impl Realm {
                 );
             }
             if total != EMPTY {
-                credit(&mut game.towns[0].stock, total);
-                game.note(
-                    0,
-                    "Die Abgaben aus der Mark treffen in der Burg ein.",
-                    "trade",
-                );
+                let lost = game.towns[0].income(total);
+                let text = if lost[COINS] > 0 {
+                    "Die Abgaben aus der Mark sind da, aber die Schatzkammer ist voll. Der Rest bleibt bei den Bauern."
+                } else if lost != EMPTY {
+                    "Die Abgaben aus der Mark sind da, aber die Kammern sind voll. Der Rest bleibt bei den Bauern."
+                } else {
+                    "Die Abgaben aus der Mark treffen in der Burg ein."
+                };
+                game.note(0, text, "trade");
             }
         }
         if game.tick == 90 * HZ || game.tick.is_multiple_of(SEASON) {

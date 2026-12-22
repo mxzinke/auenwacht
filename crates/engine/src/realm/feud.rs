@@ -75,6 +75,8 @@ const NOTICE: [u32; 3] = [220 * HZ, 165 * HZ, 125 * HZ];
 pub(super) const MUSTER: u32 = 55 * HZ;
 /// Beer or wine enough for a whole camp.
 const TOAST: [(usize, u32); 2] = [(BEER, 20), (WINE, 10)];
+/// What is left of a man the morning after, in percent.
+const SOBER: [u32; 3] = [75, 75, 85];
 const SIEGE: u32 = 210 * HZ;
 const ROUT: u32 = 16 * HZ;
 
@@ -82,7 +84,7 @@ pub(super) fn name(lord: usize) -> &'static str {
     LORDS[lord].name
 }
 pub(super) fn catalog() -> serde_json::Value {
-    json!({"lords":LORDS,"notice":NOTICE,"muster":MUSTER,"toast":TOAST})
+    json!({"lords":LORDS,"notice":NOTICE,"muster":MUSTER,"toast":TOAST,"sober":SOBER})
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -293,7 +295,7 @@ impl Realm {
         let hoard = &game.towns[0].stock;
         let coins = 8 + 6 * lord as u32 + 6 * foe.paid + claims + hoard[COINS] / 3;
         let demand = with(
-            with(EMPTY, COINS, coins.min(90)),
+            with(EMPTY, COINS, coins.min(90).min(game.towns[0].vault * 3 / 4)),
             BREAD,
             4 + 4 * lord as u32 + hoard[BREAD] / 6,
         );
@@ -366,6 +368,10 @@ impl Realm {
         let (good, n) = if wine { TOAST[1] } else { TOAST[0] };
         game.towns[0].pay(with(EMPTY, good, n))?;
         f.tipsy = true;
+        if !wine {
+            self.linden.mark(linden::Event::Toast);
+        }
+        let share = SOBER[usize::from(game.trial.min(2))];
         if f.stage == Advance::Gathered {
             f.arrives += 15 * HZ;
             f.until += 15 * HZ;
@@ -374,7 +380,7 @@ impl Realm {
                 .iter_mut()
                 .filter(|u| f.attackers.contains(&u.id) && !u.kind.engine())
             {
-                u.hp = (u.hp * 3 / 4).max(1);
+                u.hp = (u.hp * share / 100).max(1);
             }
         }
         let name = LORDS[f.lord].name;
@@ -426,10 +432,14 @@ impl Realm {
         spots.resize(host.len().max(spots.len()), camp);
         let beaten = self.feuds.foes[lord].beaten;
         let hp = ([68, 94, 110][trial] + 6 * lord as u32 + 6 * beaten).min(120);
-        let hp = if f.tipsy { hp * 3 / 4 } else { hp };
+        let drunk = if f.tipsy { hp * SOBER[trial] / 100 } else { hp };
         let mut ids = vec![];
         for (k, &kind) in host.iter().enumerate() {
-            let hp = if kind == Ram { 140 } else { hp };
+            let hp = match kind {
+                Ram => 140,
+                _ if kind.engine() => hp,
+                _ => drunk,
+            };
             ids.push(spawn(game, spots[k], kind, hp, true));
             let u = game.squads.last_mut().unwrap();
             u.shield = lord > 0 && k % 2 == 0 && !kind.engine();

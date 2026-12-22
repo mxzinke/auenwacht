@@ -2,7 +2,7 @@
 use super::*;
 
 /// Finishes the houses at once and leaves the rest of the town in peace.
-fn raise(g: &mut Game, kind: Kind, at: [f32; 2]) -> usize {
+pub fn raise(g: &mut Game, kind: Kind, at: [f32; 2]) -> usize {
     g.towns[0].stock = [120; WARES];
     order(g, kind, at);
     let i = g.towns[0]
@@ -20,7 +20,7 @@ fn raise(g: &mut Game, kind: Kind, at: [f32; 2]) -> usize {
     i
 }
 /// The free spot nearest to the keep.
-fn spot(g: &Game, kind: Kind) -> [f32; 2] {
+pub fn spot(g: &Game, kind: Kind) -> [f32; 2] {
     let mut all: Vec<_> = (-34..20)
         .flat_map(|x| (-36..16).map(move |z| [x as f32, z as f32]))
         .collect();
@@ -39,7 +39,7 @@ fn spot(g: &Game, kind: Kind) -> [f32; 2] {
         })
         .unwrap_or_else(|| panic!("no place for {kind:?}"))
 }
-fn town(kinds: &[Kind]) -> Game {
+pub fn town(kinds: &[Kind]) -> Game {
     let mut g = village();
     g.next_wave = u32::MAX;
     for _ in 0..3 {
@@ -66,7 +66,7 @@ fn wait(g: &mut Game, seconds: u32) {
     assert_eq!(Game::restore(&g.snapshot()).unwrap(), *g);
 }
 /// Move to the beginning of a season without playing the days between.
-fn turn(g: &mut Game, season: u32) {
+pub fn turn(g: &mut Game, season: u32) {
     let year = 960 * HZ;
     g.tick = g.tick / year * year + year + season * year / 4 + 1;
 }

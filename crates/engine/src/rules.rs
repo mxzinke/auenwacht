@@ -2,7 +2,17 @@
 use serde::{Deserialize, Serialize};
 
 pub const HZ: u32 = 10;
+/// Nobody ever stacks more of one thing, not even in the yard.
 pub const LIMIT: u32 = 200;
+/// Room for each ware in the cellars of the keep, and in every barn.
+pub const CELLAR: u32 = 50;
+pub const LOFT: u32 = 50;
+pub const BARNS: usize = 3;
+/// Short meals in a row until nobody moves in any more and the watch grows
+/// weak, and until the first families pack their carts.
+pub const HUNGER: [u8; 2] = [3, 6];
+/// Coins that fit into the treasury, by the rank of the best castle.
+pub const VAULT: [u32; 3] = [60, 120, 200];
 pub const CASTLE_HP: u32 = 480;
 pub const KEEP_GAIN: u32 = 240;
 pub const ENVOY_TICKS: u32 = 45 * HZ;
@@ -122,6 +132,7 @@ pub enum Kind {
     Sheepfold,
     Tannery,
     Weaver,
+    Barn,
 }
 
 /// One thing a workshop can make. Places with several recipes choose by
@@ -231,7 +242,7 @@ pub const BUILDINGS: [Kind; 12] = [
 ];
 
 /// Only the open march has room for these trades.
-pub const CRAFTS: [Kind; 18] = [
+pub const CRAFTS: [Kind; 19] = [
     Kind::Market,
     Kind::Church,
     Kind::Mason,
@@ -250,6 +261,7 @@ pub const CRAFTS: [Kind; 18] = [
     Kind::Sheepfold,
     Kind::Tannery,
     Kind::Weaver,
+    Kind::Barn,
 ];
 
 impl Kind {
@@ -390,7 +402,7 @@ impl Kind {
             Vineyard => (0, 26),
             Tannery => (0, 28),
             Sawmill | Weaver => (0, 30),
-            Tavern => (0, 34),
+            Tavern | Barn => (0, 34),
             Brewery | Press => (2, 36),
             _ => (0, 20),
         };
@@ -448,6 +460,7 @@ impl Kind {
             Sheepfold => ("Weidehof", 6, 0, 0, None, None, 0),
             Tannery => ("Gerberei", 6, 3, 0, None, None, 0),
             Weaver => ("Weberei", 4, 3, 0, None, None, 0),
+            Barn => ("Speicher", 9, 5, 0, None, None, 0),
         };
         Plan {
             kind: self,
@@ -471,7 +484,7 @@ impl Kind {
             Self::Gable | Self::Fisher => 1.65,
             Self::Stable | Self::Church | Self::Vineyard | Self::Sheepfold => 2.45,
             Self::Mill | Self::Farm | Self::Drill | Self::Hops => 2.25,
-            Self::Tavern | Self::Brewery => 2.,
+            Self::Tavern | Self::Brewery | Self::Barn => 2.,
             Self::Minster => 4.4,
             _ => 1.85,
         }
@@ -483,6 +496,14 @@ impl Kind {
         !matches!(
             self,
             Kind::House | Kind::Gable | Kind::Market | Kind::Castle | Kind::Drill | Kind::Minster
+        )
+    }
+    /// Whatever ends on a plate, and the forester who heats the oven. These
+    /// families stay even when the others leave.
+    pub fn feeds(self) -> bool {
+        matches!(
+            self,
+            Kind::Farm | Kind::Mill | Kind::Bakery | Kind::Fisher | Kind::Woodcutter
         )
     }
     /// Works that need an appointed master builder.
