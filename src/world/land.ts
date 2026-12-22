@@ -207,7 +207,7 @@ export class Land {
   }
   // A single additive field gives the light from every lantern a pool on
   // the uneven ground. There is no hardware light per window.
-  lanterns(lights: T.Vector3[]) {
+  lanterns(lights: T.Vector3[], panes: { at: T.Vector3; out: T.Vector3; w: number; strong: boolean }[] = []) {
     const g = this.g,
       c = this.glow.getContext('2d')!
     c.resetTransform()
@@ -229,6 +229,31 @@ export class Land {
       grad.addColorStop(1, 'rgba(255,255,255,0)')
       c.fillStyle = grad
       c.fillRect(x - r, z - r, 2 * r, 2 * r)
+    }
+    // Lit windows throw a long, soft trapezoid onto the ground before them,
+    // taverns a bright one, homes a faint one.
+    for (const { at, out, w, strong } of panes) {
+      const ground = this.y(at.x + out.x * 0.3, at.z + out.z * 0.3),
+        h = at.y - ground
+      if (h < 0 || h > 3.2) continue
+      const reach = 0.9 + h * 0.9,
+        core = (strong ? 0.62 : 0.2) / (1 + h * h * 0.35)
+      c.save()
+      c.translate(at.x + out.x * 0.15, at.z + out.z * 0.15)
+      c.transform(out.z, -out.x, out.x, out.z, 0, 0)
+      c.beginPath()
+      c.moveTo(-w * 0.55, 0)
+      c.lineTo(w * 0.55, 0)
+      c.lineTo(w * 0.55 + reach * 0.45, reach)
+      c.lineTo(-w * 0.55 - reach * 0.45, reach)
+      c.closePath()
+      const fade = c.createLinearGradient(0, 0, 0, reach)
+      fade.addColorStop(0, 'rgba(255,255,255,' + core + ')')
+      fade.addColorStop(0.45, 'rgba(255,255,255,' + core * 0.5 + ')')
+      fade.addColorStop(1, 'rgba(255,255,255,0)')
+      c.fillStyle = fade
+      c.fill()
+      c.restore()
     }
     this.terrain.material.emissiveMap!.needsUpdate = true
   }

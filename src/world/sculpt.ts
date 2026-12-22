@@ -109,7 +109,7 @@ export interface Stone {
   /** Colour of the seam, iron red unless given. */
   seam?: number
 }
-const mossy = paint(0x71803a),
+const mossy = paint(0x6b6232),
   lichen = paint(0xb7b18d),
   cool = paint(0x8a94a0),
   warm = paint(0xb99d78)
@@ -133,9 +133,12 @@ export function weather(
     const light = 0.84 + 0.2 * spot + clamp(c * 1.5, -0.5, 0.34) + 0.06 * n[1]
     pigment = scaled(pigment, light * (0.5 + 0.5 * smooth(clamp((p[1] - ground) / reach))))
     if (spot > 0.72) pigment = blend(pigment, lichen, (spot - 0.72) * 1.5)
+    // Moss settles only where rain and leaf mould lie: on faces open to the
+    // sky, in soft, ragged patches, dull olive rather than green.
+    const ragged = noise3(p, 2.7, seed + 9) + 0.25 * (noise3(p, 8.1, seed + 3) - 0.5)
     const green =
-      clamp((n[1] - 0.55) * 3.2) * clamp((noise3(p, 2.7, seed + 9) - 0.62 + moss * 0.5) * 5) * clamp(moss * 2)
-    return blend(pigment, scaled(mossy, 0.72 + 0.5 * spot), green * 0.85)
+      smooth(clamp((n[1] - 0.5) * 2.2)) * smooth(clamp((ragged - 0.6 + moss * 0.5) * 2.4)) * clamp(moss * 2)
+    return blend(pigment, scaled(mossy, 0.66 + 0.4 * spot), green * 0.7)
   })
 }
 
@@ -303,7 +306,9 @@ export function strata(k: Kit, s: Strata) {
         at[2] + z,
       ])
       shade.push((0.86 + 0.24 * cell(bed, block, seed)) * (1 - 0.3 * edge) * (1 - (1 - dark) * (0.45 + 0.55 * open)))
-      green.push(cell(bed, block, seed + 8) > 0.68 ? 1 : 0)
+      green.push(
+        clamp((cell(bed, block, seed + 8) - 0.62) * 3 + (noise3([x, y * 1.5, z], 3.1, seed + 11) - 0.5) * 1.6)
+      )
       ore.push(vein && bed % 3 === 1 ? clamp((noise3([x, y * 2, z], 2.1, seed + 5) - 0.42) * 5) * vein : 0)
     }
     rings.push(ring)
@@ -336,10 +341,10 @@ export function strata(k: Kit, s: Strata) {
   const pigment = weather(points, form, paint(s.colour), seed, moss, at[1] - 0.1, 0.42)
   const clean = weather(points, form, paint(s.colour), seed, 0, at[1] - 0.1, 0.42)
   const rust = paint(0x9c6a45),
-    soil = paint(0x6f7d38)
+    soil = paint(0x66683a)
   for (let i = 0; i < points.length; i++) {
     // Moss keeps to a few ledges, the others are washed clean.
-    const bare = i < green.length && !green[i] ? clean[i] : pigment[i]
+    const bare = i < green.length ? blend(clean[i], pigment[i], green[i]) : pigment[i]
     let c = scaled(bare, shade[i])
     // Water carries iron down the wall below the wet seams.
     const p = points[i]
@@ -376,7 +381,7 @@ export function strata(k: Kit, s: Strata) {
       const n = noise3(p, 3.1, seed),
         q = noise3(p, 9.7, seed + 1)
       return scaled(
-        blend(soil, paint(0x9a8f4c), clamp((n - 0.45) * 2)),
+        blend(soil, paint(0x8f8452), clamp((n - 0.45) * 2)),
         0.66 + 0.45 * q + clamp(grown.curve[i], -0.3, 0.2)
       )
     }),

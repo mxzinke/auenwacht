@@ -49,6 +49,7 @@ import { Stakes } from './stakes'
 import { sunbeam, grade } from './sunlight'
 import { Air, weather } from './air'
 import { Weather } from './weather'
+import { Motes } from './motes'
 import { Climate } from './climate'
 import { Lightning } from './lightning'
 import { WallCells } from './wallCells'
@@ -155,6 +156,7 @@ class Structure extends T.Group {
   readonly flags: { geo: T.PlaneGeometry; size: number }[] = []
   readonly smoke: T.Vector3[] = []
   readonly lamps: T.Vector3[] = []
+  readonly panes: { at: T.Vector3; out: T.Vector3; w: number; strong: boolean }[] = []
   readonly fumes: { p: T.Vector3; size: number }[] = []
   readonly fires: T.Vector3[] = []
   readonly motors: { mesh: T.Mesh; motor: Motor; y: number }[] = []
@@ -189,6 +191,7 @@ export class World {
   readonly pass: Composite
   readonly pace = new Pace()
   private readonly drift = new Weather()
+  private readonly motes = new Motes()
   /** The weather as the scene shows it, from the rules' sky and the calendar. */
   readonly climate = new Climate()
   private readonly bolts = new Lightning()
@@ -215,6 +218,7 @@ export class World {
   private readonly halos = new Hearths(this.puffs, true)
   private readonly chimneys: Hearth[] = []
   private readonly lights: Hearth[] = []
+  private readonly panes: { at: T.Vector3; out: T.Vector3; w: number; strong: boolean }[] = []
   private readonly windmills: T.Mesh[] = []
   private readonly engines: Structure[] = []
   /** Where the court linden stands, for the click. Null before the realm has one. */
@@ -286,7 +290,15 @@ export class World {
     this.blueprint = new Blueprint(this.material, this.landscape, side)
     this.stakes = new Stakes(this.material, this.landscape, side)
     this.scene.add(this.stakes.group)
-    this.scene.add(this.people.group, this.blueprint.group, this.trails, this.halos, this.drift, this.bolts)
+    this.scene.add(
+      this.people.group,
+      this.blueprint.group,
+      this.trails,
+      this.halos,
+      this.drift,
+      this.bolts,
+      this.motes
+    )
     this.actors(state, state.tick, 0.016)
     this.terrainWater = water(this.landscape, this.air)
     this.glass = new WaterMirror(this.terrainWater, this.landscape)
@@ -345,6 +357,15 @@ export class World {
     }
     for (const p of m.smoke) group.smoke.push(new T.Vector3(...p))
     for (const p of m.lights) group.lamps.push(new T.Vector3(...p))
+    // Boarded houses keep no lamp, and their windows throw no light.
+    if (m.lights.length || m.panes.some(p => p.strong))
+      for (const p of m.panes)
+        group.panes.push({
+          at: new T.Vector3(...p.at),
+          out: new T.Vector3(...p.out).normalize(),
+          w: p.w,
+          strong: !!p.strong,
+        })
     for (const f of m.fumes) group.fumes.push({ p: new T.Vector3(...f.p), size: f.size })
     for (const p of m.fires) group.fires.push(new T.Vector3(...p))
     for (const motor of m.motors) {
@@ -388,7 +409,10 @@ export class World {
     }
     if (b.guild) storefront(m, b.guild.trade, i, b.kind === 'gable')
     // A warmer pane tells the glass that a busy taproom lies behind it.
-    if (b.kind === 'tavern' && built(b)) m.reskin(Skin.Glass, Skin.Glass, 1, 0x3a414d)
+    if (b.kind === 'tavern' && built(b)) {
+      m.reskin(Skin.Glass, Skin.Glass, 1, 0x3a414d)
+      for (const p of m.panes) p.strong = true
+    }
     if (b.kind === 'castle' && built(b)) {
       const over = heap(t)
       if (over >= 0) {
@@ -572,7 +596,13 @@ export class World {
       this.landscape.finish()
       if (!this.flora.parent) this.scene.add(this.flora)
     }
-    this.pickables.length = this.flags.length = this.chimneys.length = this.lights.length = this.windmills.length = 0
+    this.pickables.length =
+      this.flags.length =
+      this.chimneys.length =
+      this.lights.length =
+      this.windmills.length =
+      this.panes.length =
+        0
     this.engines.length = 0
     const used = new Set<string>()
     const add = (id: string, make: () => Structure) => {
@@ -588,6 +618,12 @@ export class World {
       group.updateMatrix()
       for (const p of group.smoke) this.chimneys.push({ at: p.clone().applyMatrix4(group.matrix), home: group })
       for (const p of group.lamps) this.lights.push({ at: p.clone().applyMatrix4(group.matrix), home: group })
+      for (const p of group.panes)
+        this.panes.push({
+          ...p,
+          at: p.at.clone().applyMatrix4(group.matrix),
+          out: p.out.clone().transformDirection(group.matrix),
+        })
       for (const f of group.fumes)
         this.chimneys.push({ at: f.p.clone().applyMatrix4(group.matrix), home: group, work: true, size: f.size })
       for (const p of group.fires)
@@ -706,7 +742,10 @@ export class World {
         group.top = shape.boundingBox!.max.y
         group.boundary.copy(shape.boundingBox!).applyMatrix4(group.matrixWorld)
       }
-    this.landscape.lanterns(this.lights.map(s => s.at))
+    this.landscape.lanterns(
+      this.lights.map(s => s.at),
+      this.panes
+    )
     this.roofsDirty = true
     this.lastNight = -1
     this.shadowCenter = [999, 999]
@@ -1339,7 +1378,7 @@ export class World {
     if (reflected) {
       const focus = this.paints.focus.value
       this.paints.focus.value = 0
-      this.drift.visible = false
+      this.drift.visible = this.motes.visible = false
       this.glass.render(this.renderer, this.scene)
       this.paints.focus.value = focus
     }
@@ -1352,6 +1391,7 @@ export class World {
         this.flora,
         this.people.group,
         this.drift,
+        this.motes,
         this.bolts,
         this.trails,
         this.halos,
@@ -1370,6 +1410,7 @@ export class World {
       this.drift.roofs(this.roofline)
     }
     this.drift.follow(ahead, this.view.distance, t, night, level, this.air, this.climate)
+    this.motes.follow(ahead, this.view.distance, t, night, level, this.air, this.climate)
     this.bolts.update(this.climate.strokes, p => this.landscape.walk(...p), level)
     this.pass.marks = this.people.outlined
     this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating, this.sun)
@@ -1396,6 +1437,7 @@ export class World {
     this.people.dispose()
     this.pass.dispose()
     this.drift.dispose()
+    this.motes.dispose()
     this.bolts.dispose()
     this.roofline.dispose()
     this.air.dispose()

@@ -62,6 +62,7 @@ export async function studio(width, height, work) {
           game.busy = false
           game.modal = null
           await world.paints.twigs.image?.decode?.()
+          await world.surfaces?.ready
           world.renderer.info.autoReset = false
         },
         { raw, quality, clarity }

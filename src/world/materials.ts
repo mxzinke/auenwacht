@@ -201,30 +201,68 @@ export function paintAtlas() {
       }
     }
   })
+  /** Fired clay and split slate, texel by texel: every piece has its own
+   * firing, flashed darker at one end, pitted with pores, chipped at the
+   * lip and spotted with pale crusts of lichen. The relief of the roof is
+   * read from the same picture, so the pores and chips catch the light. */
   for (const type of [Skin.Slate, Skin.Tile])
     tile(type, () => {
       const slate = type === Skin.Slate
       const h = cell / (slate ? 15 : 13),
         w = cell / (slate ? 13 : 15)
-      for (let y = cell; y >= -1; y -= h) {
-        for (let x = -w * (Math.round(y / h) % 2) * 0.5; x < cell; x += w) {
-          const v = rng.chance(0.1) ? rng.n(150, 180) : rng.n(192, 258)
-          const grad = slate ? g.createLinearGradient(x, y, x, y + h) : g.createLinearGradient(x, y, x + w, y)
-          grad.addColorStop(0, gray(v - 55))
-          grad.addColorStop(0.22, gray(v + 5))
-          grad.addColorStop(0.82, gray(v - 6))
-          grad.addColorStop(1, gray(v - 42))
-          g.fillStyle = grad
-          g.strokeStyle = '#645954'
-          g.lineWidth = 1.3
-          g.beginPath()
-          g.roundRect(x, y - 6, w, h + 6, [1, 1, slate ? 8 : 3, slate ? 8 : 3])
-          g.fill()
-          g.stroke()
-          g.fillStyle = 'rgba(255,255,239,.5)'
-          g.fillRect(x + 3, y + h - 4, w - 6, 1.3)
-        }
+      const hash = (a: number, b: number) => {
+        const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453
+        return x - Math.floor(x)
       }
+      pixels((u, v) => {
+        const px = u * cell,
+          py = v * cell
+        const k = Math.ceil((cell - py) / h - 1e-6),
+          top = cell - k * h
+        const shift = -w * (Math.round(top / h) % 2) * 0.5
+        const c = Math.floor((px - shift) / w)
+        const x = (px - shift) / w - c,
+          y = (py - top) / h
+        const id = hash(k, c),
+          id2 = hash(c + 7, k - 3)
+        let value = id < 0.14 ? 0.62 + 0.12 * id2 : id > 0.9 ? 1.04 + 0.08 * id2 : 0.84 + 0.2 * id2
+        let warm = (hash(k + 3, c * 2) - 0.5) * 0.9 + (slate ? 0 : 0.12)
+        // The rounded back of a clay tile, the split face of a slate.
+        if (slate) {
+          value *= 1 - 0.22 * (1 - y) ** 3 - 0.18 * y ** 6
+          value *= 0.93 + 0.07 * Math.sin(py * 1.7 + 3 * noise(px * 0.05, py * 0.4 + id * 9))
+          warm -= 0.4
+        } else {
+          const across = 2 * x - 1
+          value *= 1 - 0.2 * across * across - 0.16 * (1 - y) ** 4
+        }
+        // Flashed in the kiln: one end darker and browner.
+        const flash = noise(x * 2.2 + id * 13, y * 1.6 + id2 * 7)
+        value *= 0.9 + 0.2 * flash
+        warm += slate ? 0 : (0.5 - flash) * 0.9
+        // Pores and grit.
+        const grain = hash(px, py)
+        if (grain < (slate ? 0.02 : 0.035)) value *= 0.84 + 0.1 * hash(py, px)
+        else value *= 0.96 + 0.08 * grain
+        // Chipped lip, and the dark line where the piece above overlaps.
+        if (y > 0.9 && hash(Math.floor(px / 3), k) < 0.25) value *= 1.12
+        if (y < 0.05 || x < 0.02 || x > 0.98) value *= 0.72
+        // Crusts of lichen, pale and cool, a few to a tile.
+        const lx = x * w,
+          ly = y * h
+        for (let j = 0; j < 2; j++) {
+          if (hash(id * 31 + j, id2) > 0.22) continue
+          const cx = hash(j, id * 17) * w,
+            cy = (0.35 + 0.6 * hash(id2 * 13, j)) * h,
+            r = 1.5 + 5 * hash(id + j, 3)
+          const d = Math.hypot(lx - cx, ly - cy) / r + 0.35 * (noise(px * 0.6, py * 0.6) - 0.5)
+          if (d < 1) {
+            value = value * 0.6 + 0.36 * (d > 0.7 ? 1.03 : 0.95)
+            warm = warm * 0.4 - 0.5
+          }
+        }
+        return [value, warm]
+      })
     })
   tile(Skin.Straw, () => {
     for (let i = 0; i < 2600; i++) {
@@ -385,7 +423,7 @@ const glints = `
     vec3 env=mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,smoothstep(-.25,.55,rw.y));
     float sm=(1.-sRough)*(1.-sRough);
     vec3 fresnel=sF0+(max(vec3(sm),sF0)-sF0)*pow(1.-nv,5.);
-    outgoingLight+=env*fresnel*sm*sCavity*.3;
+    outgoingLight+=env*fresnel*sm*sCavity*sCavity*(.3+.4*uWet);
     #endif
   }
   #endif
@@ -493,7 +531,7 @@ export function paintKit(
           vec2 sheet=floor(vMapUv*4.);
           if(sheet==vec2(1.,0.)||sheet==vec2(0.,2.)){
             float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));
-            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(l)*vec3(1.08,.98,.86),.3);
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(l)*vec3(1.1,.97,.8),.2)*vec3(1.05,1.,.92);
           }
         }
         if(vPlace.w>0.){
@@ -505,11 +543,26 @@ export function paintKit(
           float mineral=float(sheet==vec2(3.,0.)||sheet==vec2(0.,3.)||sheet==vec2(2.,0.));
           float worn=(broad.r-.5)*.34+(close.g-.5)*.3;
           diffuseColor.rgb*=1.+worn*vec3(1.,.93,.82);
+          #if defined(RELIEF) && RELIEF > 1
+          // Rain runs down limewash and stone in long grey streaks, thickest
+          // under the eaves and the sills.
+          float run=texture2D(uStains,vec2((across.x+across.y)*1.9,vPlace.y*.05+broad.b*.2)).b;
+          float streak=smoothstep(.58,.8,run)*float(sheet==vec2(2.,0.)||sheet==vec2(3.,0.))*(.5+.5*smoothstep(.3,.9,vPlace.w));
+          diffuseColor.rgb*=1.-streak*vec3(.2,.19,.16);
+          #endif
           float shingle=float(sheet.y==1.&&sheet.x<3.);
-          float moss=smoothstep(.56,.8,broad.g*.62+close.r*.5)*(shingle*.6+mineral*smoothstep(.62,.95,vPlace.w));
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.15,.045)*(.6+close.g),moss*.62);
+          // Moss on stone only where it faces the sky, dull olive, ragged.
+          // Ridge tiles lie flat on top and shed the water: little moss there.
+          float up=1.,crest=0.;
+          #ifndef FLAT_SHADED
+          float facing=dot(normalize(vNormal),(viewMatrix*vec4(0.,1.,0.,0.)).xyz);
+          up=smoothstep(.3,.8,facing);
+          crest=smoothstep(.86,.97,facing);
+          #endif
+          float moss=smoothstep(.5,.85,broad.g*.62+close.r*.5)*(shingle*.6*(1.-.8*crest)+mineral*up*smoothstep(.55,.95,vPlace.w));
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.1,.095,.04),vec3(.112,.148,.045),shingle)*(.6+close.g),moss*.6);
           gloss=mix(gloss,.2+.5*uWet,shingle)*(1.-moss*.8);
-          diffuseColor.rgb*=1.-.24*uWet*(1.-.5*mineral);
+          diffuseColor.rgb*=1.-(.24+.14*shingle)*uWet*(1.-.5*mineral);
           // Splashed earth and the scuff of feet along the foot of every
           // wall, barrel and post. Soaked darker after rain.
           float foot=(1.-smoothstep(.02,.42+.25*close.r,vBase))*smoothstep(.15,.5,1.-abs(vPlace.w*2.-1.));

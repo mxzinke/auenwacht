@@ -272,6 +272,10 @@ void main(){
   #endif
   float luma=dot(c,vec3(.21,.72,.07));
   c=mix(vec3(luma),c,1.09);
+  // One palette for the whole picture: acid greens settle towards sage and
+  // olive, so the warm clay and oak carry the colour of the town.
+  float acid=clamp((c.g-max(c.r,c.b))/(c.g+.02)*2.4,0.,1.);
+  c=mix(c,mix(vec3(luma)*vec3(1.07,1.,.78),c,.74),acid*.55)*(1.-.05*acid*smoothstep(.3,.8,luma));
   c=mix(c*uShadows,c*uLights,smoothstep(.02,.55,luma));
   c=film(max(c,vec3(0.)));
   c*=1.045-.33*dot(vUV-.5,vUV-.5);

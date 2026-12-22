@@ -47,8 +47,12 @@ vec3 gWindow(vec2 lu,vec3 Tg,vec3 Bg,vec3 N,vec3 V,float lively,float seed,float
   vec3 d=vec3(dot(V,ex),dot(V,ey),dot(V,ez));
   d.z=max(d.z,.04);
   float h1=gHash(vec2(seed,1.)),h2=gHash(vec2(seed,2.)),h3=gHash(vec2(seed,3.)),h4=gHash(vec2(seed,4.));
+  // How much of the pane one pixel covers, in metres. Far off the cames
+  // melt into a mid tone and the sheets settle into one calm sheen.
+  float px=length(fwidth(p.xy));
+  float far=smoothstep(.003,.012,px),distant=smoothstep(.006,.03,px);
   // Lead: diamonds in most windows, bull's-eye roundels in some.
-  float lead,knob=0.;
+  float lead,knob=0.,cover;
   vec2 tilt;
   if(h4<.8){
     vec2 q=vec2(p.x/.09+p.y/.13,-p.x/.09+p.y/.13);
@@ -56,7 +60,8 @@ vec3 gWindow(vec2 lu,vec3 Tg,vec3 Bg,vec3 N,vec3 V,float lively,float seed,float
     float e=(.5-max(abs(f.x),abs(f.y)))*.075;
     float w=fwidth(e);
     lead=1.-smoothstep(.0035-w,.0035+w,e);
-    tilt=(vec2(gHash(id+seed),gHash(id.yx+seed*1.7))-.5)*vec2(.24,.36)+f*.07+vec2(0.,.1);
+    cover=.18;
+    tilt=(vec2(gHash(id+seed),gHash(id.yx+seed*1.7))-.5)*vec2(.1,.14)+f*.06;
   } else {
     vec2 s=vec2(.075,.1299);
     vec2 a=mod(p.xy,s)-s*.5,b=mod(p.xy-s*.5,s)-s*.5;
@@ -66,19 +71,26 @@ vec3 gWindow(vec2 lu,vec3 Tg,vec3 Bg,vec3 N,vec3 V,float lively,float seed,float
     float w=fwidth(r);
     // a thin came round each roundel; the little gaps between are glass too
     lead=1.-smoothstep(.0026-w,.0026+w,abs(r-.0352));
+    cover=.24;
     float gap=step(.0375,r);
-    tilt=normalize(c+1e-5)*(.1*exp(-r*120.)+.025*sin(r*260.))*(1.-gap)+(vec2(gHash(id),gHash(id+3.))-.5)*vec2(.14,.22)+vec2(0.,.09);
+    tilt=normalize(c+1e-5)*(.1*exp(-r*120.)+.025*sin(r*260.))*(1.-gap)+(vec2(gHash(id),gHash(id+3.))-.5)*vec2(.08,.12);
     knob=(1.-smoothstep(.005,.01,r))*.7;
   }
   tilt+=.03*vec2(sin(p.y*23.+seed*9.+p.x*7.),sin(p.x*19.-seed*5.+p.y*11.));
+  // The whole casement is a little bowed, so the sheen runs across it.
+  tilt=tilt*(1.-.8*far)+vec2(p.x/W,p.y/H)*.16+vec2(0.,.08);
+  lead=mix(lead,cover,far);
   vec3 n=normalize(N+ex*tilt.x+ey*tilt.y);
   float cosv=clamp(dot(-V,n),0.,1.);
-  float F=.09+.91*pow(1.-cosv,4.);
+  float F=max(.09+.91*pow(1.-cosv,4.),mix(.14,.32,distant));
   vec3 r=(vec4(reflect(V,n),0.)*viewMatrix).xyz;
   vec3 env=gSky(r,seed)*1.6;
+  // Glass always holds a little of the sky, even when it mirrors the lane.
+  vec3 cool=mix(uMist,uZenith,.55)*(1.-.85*uNight);
+  env=mix(env,max(env,cool),.5+.5*distant);
   // Sun on the glass: every little sheet catches it at its own angle.
   vec3 L=(viewMatrix*vec4(uSun,0.)).xyz;
-  float glint=pow(max(dot(n,normalize(L-V)),0.),180.)*(1.-uNight);
+  float glint=pow(max(dot(n,normalize(L-V)),0.),120.)*(1.-uNight)*(1.-.7*far);
   // The room behind the glass.
   float RW=2.6+1.4*h1,RD=2.4+1.6*h2,ox=(h3-.5)*1.1;
   float floorY=-(H*.5+.92),ceilY=floorY+2.4;
@@ -137,7 +149,7 @@ vec3 gWindow(vec2 lu,vec3 Tg,vec3 Bg,vec3 N,vec3 V,float lively,float seed,float
   }
   light+=warm*on*flick*(1.3+1.6*lively)*max(.15,dot(nn,toC*inversesqrt(dc+1e-4)))/(.05+dc);
   // The whole room glows: hearth, rushlights, light off the walls.
-  light+=warm*on*(1.3+1.7*lively)/(1.+.25*h.z)+vec3(.006,.008,.014)*uNight;
+  light+=warm*on*(2.1+.9*lively)/(1.+.25*h.z)+vec3(.006,.008,.014)*uNight;
   if(lively>.5){
     // the hearth at the side wall
     vec3 fire=vec3(ox-RW*.5+.2,floorY+.3,RD*.7)-h;
@@ -197,7 +209,7 @@ vec3 gWindow(vec2 lu,vec3 Tg,vec3 Bg,vec3 N,vec3 V,float lively,float seed,float
   vec3 tint=vec3(.83,.9,.85);
   float edge=min(min(lu.x,1.-lu.x)*W,min(lu.y,1.-lu.y)*H);
   float grime=1.-smoothstep(0.,.06,edge);
-  vec3 c=inside*tint*(1.-F)*(1.-.35*grime)+env*F*(1.-.2*grime)+uSunlight*glint*.6;
+  vec3 c=inside*tint*(1.-F)*(1.-.35*grime)+env*F*(1.-.2*grime)+uSunlight*glint*.4;
   vec3 came=vec3(.018,.018,.02)*(uMist+uSunlight*.3*(1.-uNight))+uSunlight*.08*pow(max(dot(N,normalize(L-V)),0.),24.)*(1.-uNight);
   c*=1.-.45*knob;
   return mix(c,came,lead);

@@ -7,12 +7,14 @@ import reliefSheet from '../art/relief.webp'
  * wool. Their order in both sheets. */
 // Skin.Wood, Board, Plaster, Stone, Rock, Straw and Fabric. Numbers, so the
 // atlas module may import this one.
-const scanned = [1, 8, 2, 3, 12, 6, 7]
+/** Atlas cell of each sheet slot; -1 leaves the painted cell (the dressed
+ * ashlar of the plinths reads better than any scan). */
+const scanned = [1, 8, 2, -1, 12, 6, 7]
 const cells = 4
 /** How each skin answers the light: base roughness, and how deep the
  * relief of a painted cell is taken from its brightness. */
 const roughness = [0.62, 0.8, 0.93, 0.74, 0.44, 0.6, 0.86, 0.97, 0.78, 0.6, 0.6, 0.66, 0.72, 0.08, 0.6, 0.6]
-const depth = [0, 1.05, 0.9, 1.35, 1.35, 1.2, 0.62, 0.19, 1.1, 0, 0, 0, 1.25, 0, 0, 0]
+const depth = [0, 1.05, 0.9, 1.35, 1.0, 0.85, 0.62, 0.19, 1.1, 0, 0, 0, 1.25, 0, 0, 0]
 
 function picture(src: string) {
   const image = new Image()
@@ -37,6 +39,7 @@ export class Surfaces {
         const g = canvas.getContext('2d', { willReadFrequently: true })!
         const cell = canvas.width / cells
         scanned.forEach((skin, i) => {
+          if (skin < 0) return
           // Limewash keeps most of its painted calm; the scan only adds grain.
           g.globalAlpha = skin === 2 ? 0.55 : 1
           g.drawImage(

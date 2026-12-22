@@ -93,8 +93,8 @@ const tone = new T.Color()
 export function grade(sun: T.DirectionalLight, sky: T.HemisphereLight, night: number, cloud: number) {
   const day = clamp(1 - night * 1.6) * (1 - 0.75 * cloud)
   sun.intensity *= 1 + 0.16 * day
-  sun.color.multiply(tone.setRGB(1 + 0.035 * day, 1 - 0.005 * day, 1 - 0.075 * day))
-  sky.intensity *= 1 - 0.13 * day
-  sky.color.multiply(tone.setRGB(1 - 0.06 * day, 1 - 0.015 * day, 1 + 0.05 * day))
+  sun.color.multiply(tone.setRGB(1 + 0.05 * day, 1 - 0.003 * day, 1 - 0.1 * day))
+  sky.intensity *= 1 - 0.09 * day
+  sky.color.multiply(tone.setRGB(1 - 0.035 * day, 1 - 0.01 * day, 1 + 0.03 * day))
   sky.groundColor.multiply(tone.setRGB(1 + 0.22 * day, 1 + 0.2 * day, 1 + 0.06 * day))
 }

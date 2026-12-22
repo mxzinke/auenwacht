@@ -27,6 +27,9 @@ export class HouseKit extends Kit {
   flags: Marker[] = []
   smoke: Vec[] = []
   lights: Vec[] = []
+  /** Lit windows in house space: foot of the pane, outward normal, width.
+   * They lay a pool of light on the ground in front after dark. */
+  panes: { at: Vec; out: Vec; w: number; strong?: boolean }[] = []
   /** Smoke and glow of the craft itself, only while it works. */
   fumes: { p: Vec; size: number }[] = []
   fires: Vec[] = []
@@ -198,6 +201,11 @@ export function windowBox(
     }
     arch(m, x, top, z + 0.025, half, 0.058, 0.092, 7, 0xe2d1af)
   } else m.box(x, y, z + 0.04, w, h, 0.03, 0x30414d, Skin.Glass)
+  const foot = m.world([x, bot, z]),
+    ahead = m.world([x, bot, z + 1])
+  const dx = ahead[0] - foot[0],
+    dz = ahead[2] - foot[2]
+  m.panes.push({ at: foot, out: [dx, 0, dz], w: w * Math.hypot(dx, dz) })
   m.box(x, bot - 0.045, z + 0.055, w + 0.19, 0.075, 0.19, 0xa8977b, Skin.Rock)
   m.box(x, y, z + 0.065, 0.04, h, 0.038, 0xbf9662)
   m.box(x, y + 0.07, z + 0.066, w, 0.04, 0.039, 0xb38a5d)
