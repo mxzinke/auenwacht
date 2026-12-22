@@ -2,9 +2,10 @@ import { Kit, type Vec } from './kit'
 import { HouseKit, arch, barrel, crate, lantern, door, windowBox } from './details'
 import { Wood, Dark, Oak, Stone, Cream, Gold, Metal, Shale, Ink, tint, banner } from './palette'
 import { Skin } from './materials'
-import { Random, tau } from './random'
+import { tau } from './random'
 import { roof } from './houses'
-import { dist, type Wall } from '../state'
+import type { Wall } from '../state'
+import { lengthModel } from './rampart'
 
 const pale = 0xd2c7af,
   trim = 0xe5d6b7,
@@ -25,12 +26,13 @@ function standard(m: Kit, x: number, y: number, z: number, w: number, h: number,
   })
 }
 function crenels(m: Kit, w: number, y: number, n: number) {
-  m.box(0, y - 0.015, 0, w, 0.17, 0.58, trim, Skin.Stone)
+  m.box(0, y - 0.015, 0, w, 0.17, 0.58, 0xc4b89f, Skin.Stone)
   const pitch = w / n
   for (let i = 0; i < n; i++) {
     const x = -w * 0.5 + (i + 0.5) * pitch
-    m.box(x, y + 0.22, 0, pitch * 0.57, 0.39, 0.48, pale, Skin.Stone, 0.74)
-    m.box(x, y + 0.425, 0, pitch * 0.67, 0.073, 0.53, trim)
+    const k = 0.92 + 0.08 * Math.sin(i * 2.7 + w)
+    m.box(x, y + 0.22, 0, pitch * 0.57, 0.39, 0.48, tint(pale, k), Skin.Stone, 0.74)
+    m.box(x, y + 0.425, 0, pitch * 0.62, 0.06, 0.52, tint(0xbcb098, k), Skin.Stone)
     m.box(x, y - 0.22, 0.211, pitch * 0.28, 0.36, 0.176, tint(Stone, 1.08))
   }
 }
@@ -41,18 +43,19 @@ function turret(m: HouseKit, x: number, z: number, r: number, h: number, cap: nu
     m.cylinder(0, -1.62, 0, r * 1.245, r * 1.07, 2.4, base, n, Skin.Stone, 0.48, false)
     m.cylinder(0, 0.61, 0, r * 1.095, r * 1.073, 0.18, trim, n, Skin.Stone, 0.85, false)
     m.cylinder(0, 0.75, 0, r, r * 0.973, h - 0.75, pale, n, Skin.Stone, 0.77)
-    m.cylinder(0, h - 1.42, 0, r * 1.035, r * 1.02, 0.107, trim, n, Skin.Plaster, 0.7, false)
+    m.cylinder(0, h - 1.42, 0, r * 1.035, r * 1.02, 0.107, 0xc4b89f, n, Skin.Stone, 0.7, false)
     m.cylinder(0, h - 0.51, 0, r * 0.98, r * 1.149, 0.38, Stone, n, Skin.Stone, 0.67, false)
-    m.cylinder(0, h - 0.155, 0, r * 1.16, r * 1.16, 0.19, trim, n, Skin.Plaster, 0.79)
+    m.cylinder(0, h - 0.155, 0, r * 1.16, r * 1.16, 0.19, 0xaea38c, n, Skin.Stone, 0.79)
     for (let i = 0; i < 8; i++) {
       m.at(0, 0, 0, (i * tau) / 8, () => {
         if (i % 2 === 0 && r > 0.78) windowBox(m, 0, h - 0.93, r * 0.961, 0.197, 0.395, 0, true)
         else m.box(0, h - 0.975, 0.97 * r, 0.087, 0.398, 0.041, Ink)
         if (h > 3.7 && i % 2 === 0) m.box(0, 1.87, r * 0.998, 0.085, 0.524, 0.043, Ink)
-        m.box(0, h - 0.34, r * 1.04, 0.141, 0.32, 0.172, pale)
+        m.box(0, h - 0.34, r * 1.04, 0.141, 0.32, 0.172, tint(pale, 0.94), Skin.Stone)
         if (!cap) {
-          m.box(0, h + 0.192, r * 0.958, r * 0.45, 0.496, 0.289, pale, Skin.Stone, 0.82)
-          m.box(0, h + 0.437, r * 0.958, r * 0.49, 0.067, 0.312, trim)
+          const k = 0.9 + 0.08 * Math.sin(i * 2.3 + r * 5)
+          m.box(0, h + 0.192, r * 0.958, r * 0.45, 0.496, 0.289, tint(pale, k), Skin.Stone, 0.82)
+          m.box(0, h + 0.43, r * 0.958, r * 0.47, 0.055, 0.3, tint(0xbcb098, k), Skin.Stone)
         }
       })
     }
@@ -219,47 +222,10 @@ export function watchtower(side: number, manned = false) {
   door(m, 0, 0.046, 1.066, 0.52, 0.946)
   return m
 }
+/** One length of town wall on flat ground, as the pale plan shows it. */
 export function fort(w: Wall, side: number) {
-  const m = new HouseKit(),
-    d = dist(w.a, w.b)
-  if (w.kind === 'gate') {
-    gatehouse(m, d, 2.42, side, w.open)
-    if (w.iron) {
-      const r = Math.min(d * 0.293, 0.94),
-        y = w.open ? 1.42 : 0
-      for (const face of [-1, 1]) {
-        for (let i = -3; i <= 3; i++) {
-          const x = (r * i) / 3.5
-          const length = Math.max(0.24, 1.08 + Math.sqrt(r * r - x * x) - y)
-          m.box(x, y + length / 2, 0.447 * face, 0.073, length, 0.082, Metal)
-          m.cylinder(x, y - 0.11, 0.447 * face, 0.004, 0.065, 0.185, Metal, 5)
-        }
-        for (const h of [0.31, 0.84]) m.box(0, Math.min(1.62, y + h), 0.48 * face, r * 2, 0.087, 0.088, Dark)
-        for (const dx of [-1, 1]) m.box(dx * (r + 0.062), 1.142, 0.738 * face, 0.109, 2.32, 0.104, Metal)
-      }
-    }
-    roof(m, 0, 2.43, 0, d + 0.1, 1.28, 0.825, slate(side), Skin.Slate, pale)
-    m.flag(0, 3.11, 0, 0.712, side)
-  } else if (w.kind === 'stone') {
-    m.box(0, 0.712, 0, d + 0.05, 2.8, 0.538, Stone, Skin.Stone, 0.55)
-    m.box(0, 0.181, 0, d + 0.03, 0.786, 0.699, base, Skin.Stone, 0.68)
-    crenels(m, d, 2.12, Math.ceil(d / 0.77))
-    m.box(0, 1.175, 0.28, 0.085, 0.42, 0.04, Ink)
-  } else {
-    const rng = new Random(w.id),
-      n = Math.ceil(d / 0.194)
-    for (let i = 0; i < n; i++) {
-      const x = ((i + 0.5) * d) / n - d / 2,
-        y = rng.n(1.34, 1.64),
-        c = tint(Oak, rng.n(0.7, 1.05))
-      m.cylinder(x, -0.51, 0, 0.116, 0.107, y + 0.512, c, 6, Skin.Wood, 0.44, false)
-      m.cylinder(x, y, 0, 0.109, 0.006, 0.243, 0xd2a165, 6)
-    }
-    for (const y of [0.42, 1.16]) m.box(0, y, 0, d + 0.06, 0.106, 0.277, Wood, Skin.Wood)
-  }
-  return m
+  return lengthModel(w, side)
 }
-
 export const bridgeY = (x: number) => 1.11 + 0.53 * Math.cos(((x - 16) * Math.PI) / 10)
 export function bridge() {
   const m = new HouseKit()
