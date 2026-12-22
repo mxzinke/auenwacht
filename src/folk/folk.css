@@ -67,7 +67,8 @@ body:has(#hud.has-panel, #shade.visible) #folk {
   border-radius: var(--r);
   box-shadow: var(--shadow);
   transition: opacity 0.35s;
-  animation: unroll 0.24s 0.1s backwards;
+  /* Its place is a transform, so the entrance must not touch that. */
+  animation: arise 0.24s 0.1s backwards;
 }
 #folk .villager b {
   display: block;
@@ -110,6 +111,12 @@ body:has(#hud.has-panel, #shade.visible) #folk {
 @keyframes unroll {
   from {
     transform: translateY(9px) scale(0.9);
+  }
+}
+@keyframes arise {
+  from {
+    translate: 0 9px;
+    opacity: 0;
   }
 }
 @keyframes quill {
