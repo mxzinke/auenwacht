@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { State, Catalog } from '../state'
-import { wallKey, type Plan, buildingPlan, raise, packHouse, type PackedHouse } from './buildingPlan'
+import { type Plan, buildingPlan, raise, packHouse, type PackedHouse } from './buildingPlan'
 import { Land } from './land'
 import { Kit } from './kit'
 import { almanac } from './rising'
@@ -73,7 +73,6 @@ function plant({ catalog, state, detail, month, software, models, base }: PlantR
   }
   const houses = new Map<string, PackedHouse>()
   const plans = new Map<number, Plan>()
-  const wallKeys = state.towns.map((t, side) => t.walls.map(w => wallKey(w, side, (x, z) => land.y(x, z))))
   if (detail.craft < 2) {
     const watches = new Set(
       state.squads.filter(u => u.entrance && u.station !== 0).map(u => u.side + '-' + u.station)
@@ -100,7 +99,6 @@ function plant({ catalog, state, detail, month, software, models, base }: PlantR
     court: flora.court,
     houses,
     plans,
-    wallKeys,
     herds: land.pastures.herds,
     rooks: land.pastures.rooks,
     stands: flora.catalogue.map((stand, i) => {

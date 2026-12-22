@@ -4,21 +4,20 @@ import {
   type Point,
   type State,
   type Building,
-  type Wall,
   built,
   clamp,
-  between,
   dist,
   mix,
   radius,
 } from '../state'
 import { paintKit, heraldry, surfaceLevel, surfacesOf, glassOf } from './materials'
-import { bridge, fort, boundary } from './castle'
+import { bridge, boundary } from './castle'
+import { ramparts, type Rampart } from './rampart'
 import { landmark } from './landmarks'
 import { fairground, feastHall } from './fair'
 import type { PlantRequest, PlantResult } from './groundskeeper'
 import { restore } from './transfer'
-import { wallKey, heap, raise, buildingPlan, unpackHouse, type Plan, type PackedHouse } from './buildingPlan'
+import { heap, raise, buildingPlan, unpackHouse, type Plan, type PackedHouse } from './buildingPlan'
 import { rigidParts, distanceModel } from './distance'
 import { Land } from './land'
 import { Hearths, type Hearth } from './hearths'
@@ -43,7 +42,6 @@ import { Air, weather } from './air'
 import { Weather } from './weather'
 import { Climate } from './climate'
 import { Lightning } from './lightning'
-import { WallCells } from './wallCells'
 import { blocksSight } from './roofSight'
 import { Roofline } from './roofline'
 import { resolution, type Detail } from './quality'
@@ -88,6 +86,8 @@ function plumeTexture() {
   p.fillRect(0, 0, 64, 64)
   return new T.CanvasTexture(c)
 }
+/** Shared shape of the hidden boxes that let the pointer find a length of wall. */
+const pickBox = new T.BoxGeometry(1, 1, 1)
 function release(obj: T.Object3D) {
   const unique = new Set<T.BufferGeometry>()
   obj.traverse(node => {
@@ -192,7 +192,6 @@ export class World {
   private visibility?: Aperture
   private readonly pickables: T.Mesh[] = []
   private readonly structures = new T.Group()
-  private readonly wallCells = new WallCells()
   private readonly models = new Map<string, Structure>()
   private landKey = ''
   private flora?: Flora
@@ -282,7 +281,6 @@ export class World {
     this.terrainWater.layers.set(1)
     this.horizon = this.landscape.horizon()
     this.scene.add(this.patches, this.horizon, this.terrainWater, this.structures)
-    this.structures.add(this.wallCells)
     this.refresh(state)
     this.resize()
   }
@@ -411,10 +409,28 @@ export class World {
     const { stage, ribbons, letters } = this.boughs(state)
     return linden(stage, this.landscape.season.value, ribbons, letters, this.detail.flora)
   }
-  private wall(w: Wall, side: number) {
-    const p = between(w.a, w.b, 0.5),
-      yaw = Math.atan2(w.a[1] - w.b[1], w.b[0] - w.a[0])
-    return this.structure(fort(w, side), p, this.landscape.y(...p), yaw, { type: 'wall', side, id: w.id })
+  /** A run of town wall or a gate. The run draws as one, and every length in
+   * it keeps a hidden box of its own for the pointer. */
+  private rampart(part: Rampart, side: number) {
+    const { kit, picks } = part.build()
+    const group = this.structure(
+      kit,
+      [0, 0],
+      0,
+      0,
+      part.gate === undefined ? undefined : { type: 'wall', side, id: part.gate }
+    )
+    for (const p of picks) {
+      const box = new T.Mesh(pickBox, this.material)
+      box.visible = false
+      box.position.set(p.at[0], p.y + p.high / 2, p.at[1])
+      box.rotation.y = p.yaw
+      box.scale.set(p.len, p.high, 0.8)
+      box.userData.hit = { type: 'wall', side, id: p.id }
+      group.add(box)
+      group.faces.push(box)
+    }
+    return group
   }
   revision = 0
   private lampKey = ''
@@ -773,9 +789,10 @@ export class World {
         if (b.kind === 'castle' && s === 0) this.breadline = group.queue
         this.people.roofs.set(s * 1000 + i, group)
       })
-      t.walls.forEach((w, i) =>
-        add(packet?.wallKeys[s][i] ?? wallKey(w, s, (x, z) => this.landscape.y(x, z)), () => this.wall(w, s))
-      )
+      const home = t.buildings[0]?.at ?? [0, 0]
+      const next = t.survey?.stakes[0]
+      for (const part of ramparts(t.walls, home, s, (x, z) => this.landscape.y(x, z), this.detail.craft, next))
+        add(part.key, () => this.rampart(part, s))
     })
     // The court linden, grown by the leaves that have opened.
     this.linden = this.flora?.court ?? null
@@ -826,7 +843,6 @@ export class World {
         this.models.delete(id)
       }
     this.structures.updateMatrixWorld()
-    this.wallCells.update(this.pickables.filter(m => m.userData.hit?.type === 'wall' && m.parent?.children[0] === m))
     for (const group of this.models.values())
       if (group.baseRadius && group.top === 0) {
         const shape = group.faces[0].geometry

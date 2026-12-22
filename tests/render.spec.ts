@@ -2,7 +2,6 @@ import { test, expect } from '@playwright/test'
 import * as T from 'three'
 import { InkWindow } from '../src/world/inkWindow'
 import { blocksSight } from '../src/world/roofSight'
-import { WallCells } from '../src/world/wallCells'
 import { occluderLayer, patchHeights } from '../src/world/visibility'
 
 test('Umrisse behalten nur Hindernisse vor den Soldaten und stellen die Ebenen wieder her', () => {
@@ -48,27 +47,6 @@ test('Dachschnitt entspricht dem vollständigen Strahltest auch bei gedrehten un
         const caster = new T.Raycaster(new T.Vector3(x, y, 0), new T.Vector3(0, 0, -1), 0, far)
         expect(blocksSight(mesh, caster.ray, far)).toBe(caster.intersectObject(mesh).length > 0)
       }
-})
-
-test('Mauerzellen überleben lokale Umbauten und die Auswahl trifft den ursprünglichen Stein', () => {
-  const cells = new WallCells()
-  const walls = [1, 2, 3, 10, 11].map(x => {
-    const group = new T.Group()
-    group.position.set(x, 0, -5)
-    const m = new T.Mesh(new T.BoxGeometry())
-    group.add(m)
-    group.updateMatrixWorld()
-    return m
-  })
-  cells.update(walls)
-  const unchanged = cells.children[1]
-  expect(cells.children).toHaveLength(2)
-  expect(walls.every(m => !m.visible)).toBe(true)
-  const ray = new T.Raycaster(new T.Vector3(2, 0, 0), new T.Vector3(0, 0, -1))
-  expect(ray.intersectObjects(walls, false)[0].object).toBe(walls[1])
-  cells.update(walls.slice(2))
-  expect(cells.children).toEqual([unchanged])
-  expect(walls[2].visible).toBe(true)
 })
 
 test('Fernmodelle teilen die Vertices und geben die volle Auswahlgeometrie zurück', async () => {

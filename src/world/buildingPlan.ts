@@ -1,4 +1,4 @@
-import { type Building, type Town, type Wall, between, type State, beside, dist, built } from '../state'
+import { type Building, type Town, type State, beside, dist, built } from '../state'
 import { castle, watchtower } from './castle'
 import { landmark } from './landmarks'
 import { house, construction } from './houses'
@@ -176,9 +176,4 @@ export function unpackHouse(packet: PackedHouse) {
   if (leaves) m.leaves = part(leaves)
   m.motors = motors.map(({ shape, ...motor }) => ({ ...motor, kit: part(shape) }))
   return { m, soup, yaw }
-}
-
-export function wallKey(w: Wall, side: number, height: (x: number, z: number) => number) {
-  const at = between(w.a, w.b, 0.5)
-  return ['w', side, w.id, w.kind, w.a, w.b, w.open, w.iron, height(...at).toFixed(4)].join(':')
 }
