@@ -1,3 +1,5 @@
+import type { Shot } from './recordings'
+import { outfits } from './folk/props'
 import { built, clamp, type Point, type State } from './state'
 import { seasonIndex } from './realm'
 import type { World } from './world/world'
@@ -11,6 +13,7 @@ export interface Surroundings {
   season: number | null
   /** Bandits are on their way to a place of this lord. */
   raid: boolean
+  feud: boolean
   /** The sun: negative sine before noon, positive after. */
   angle: number
   /** Share of forest around the point in view. */
@@ -20,6 +23,8 @@ export interface Surroundings {
   /** Rain and snow, both 0 to 1. Snow makes no sound of its own, it takes some away. */
   rain: number
   snow: number
+  /** 0 to 1, a gale from about 0.7. Null where the rules know no weather. */
+  wind: number | null
   /** 0 with the nose in the grass, 1 up with the hawks. */
   height: number
 }
@@ -35,7 +40,7 @@ export function hearing(world: World, s: State, tick = s.tick, pace = 1, angle =
   const height = Math.max(0, distance - 18) * 0.293
   const near: Near = {}
   const now = performance.now()
-  const add = (voice: Voice, p: Point, reach: number, volume = 1, worker = -1) => {
+  const add = (voice: Voice | 'fire' | 'lean', p: Point, reach: number, volume = 1, worker = -1) => {
     const a = p[0] - x,
       b = p[1] - z
     const radius = Math.hypot(a, b, height)
@@ -51,23 +56,27 @@ export function hearing(world: World, s: State, tick = s.tick, pace = 1, angle =
   s.towns.forEach((town, owner) =>
     town.buildings.forEach((b, i) => {
       if (!b || b.disruption) return
-      const n = i * 31 + owner + 6,
+      const n = i * 10 + outfits(b.kind, i),
         kind: string = b.kind,
-        working = b.phase === 'working' && b.on
-      if (b.phase === 'building') return add('site', b.at, 21)
+        working = pace > 0 && b.phase === 'working' && b.on
+      if (b.phase === 'building') {
+        if (pace > 0 && !b.waits) add(kind === 'church' || kind === 'minster' ? 'crane' : 'site', b.at, 21)
+        return
+      }
       if (!built(b)) return
       switch (kind) {
         case 'market':
-          add('market', b.at, 24)
+          add(town.hunger >= 3 ? 'lean' : 'market', b.at, 24)
           break
         case 'church':
+        case 'minster':
           add('bell', b.at, 57)
           break
         case 'smithy':
-          if (b.on) add('forge', b.at, 21, working ? 1 : 0.48, working ? n : -1)
+          if (working) add('forge', b.at, 21, 1, n)
           break
         case 'mill':
-          if (b.on) add('mill', b.at, 23, working ? 1 : 0.65)
+          if (working) add('mill', b.at, 23)
           break
         case 'stable':
           add('hooves', b.at, 13, 0.266)
@@ -77,7 +86,34 @@ export function hearing(world: World, s: State, tick = s.tick, pace = 1, angle =
           break
         case 'quarry':
         case 'mine':
-          if (working) add('pick', b.at, 20, kind === 'mine' ? 0.7 : 1, n)
+        case 'mason':
+        case 'powder':
+          if (working) add(kind, b.at, 20, kind === 'mine' ? 0.8 : 1, n)
+          break
+        case 'kiln':
+        case 'smelter':
+        case 'armoury':
+        case 'bakery':
+        case 'sawmill':
+        case 'brewery':
+        case 'weaver':
+        case 'sheepfold':
+        case 'press':
+        case 'tannery':
+        case 'fisher':
+          if (working) add(kind, b.at, 16)
+          break
+        case 'hops':
+        case 'vineyard':
+          if (working) add('harvest', b.at, 12)
+          break
+        case 'tavern':
+          // Like Borough.pour, require a road and a drink in the house.
+          if (pace > 0 && b.on && b.travel > 0 && (!s.realm || s.realm.borough?.round)) add('tavern', b.at, 16)
+          break
+        case 'drill':
+          if (pace > 0 && s.squads.some(u => u.side === owner && u.hp > 0 && u.lesson?.site === i))
+            add('drill', b.at, 22)
           break
         case 'farm':
           add('hens', b.at, 15)
@@ -102,10 +138,20 @@ export function hearing(world: World, s: State, tick = s.tick, pace = 1, angle =
       }
       if (p.kind === 'abbey') add('bell', p.at, 49, 0.837)
     }
-    for (const wagon of realm.wagons) if (!wagon.wait) add('cart', wagon.at, 18)
+    for (const wagon of realm.wagons) if (pace > 0 && !wagon.wait) add('cart', wagon.at, 18)
     if (realm.feast && world.landscape.fair) add('fest', world.landscape.fair.center, 33)
   }
-  for (const u of s.squads) if (u.kind === 'rider' && u.hp > 0 && u.path.length) add('hooves', u.at, 26)
+  for (const b of realm?.plots?.blazes ?? []) add('fire', b.at, 34, 0.55 + b.heat / 220)
+  const feud = realm?.feuds?.current
+  if (feud?.stage === 'gathered' && feud.camp) add('camp', feud.camp, 32)
+  if (pace > 0)
+    for (const u of s.squads) {
+      if (!u.hp || !u.path.length) continue
+      if (u.kind === 'rider') add('hooves', u.at, 26)
+      else if (u.kind === 'gun' || u.kind === 'ram') add('cart', u.at, 20)
+      else add('steps', u.at, 12)
+      if (feud?.stage === 'marching' && feud.attackers.includes(u.id)) add('march', u.at, 50)
+    }
   // Sample the metre grid on a set of rings. This also covers lakes in
   // the March and ponds in the forest, far from the old bridge.
   const land = world.landscape
@@ -135,13 +181,69 @@ export function hearing(world: World, s: State, tick = s.tick, pace = 1, angle =
     falling = clamp(world.air.rain)
   const around: Surroundings = {
     season,
-    raid: !!realm?.attack,
+    raid: !!realm?.attack || feud?.stage === 'marching',
+    feud: !!feud,
     angle,
     wood: clamp((trees / samples) * 1.8),
     lake: !land.river && wet / samples > 0.14,
     rain: winter ? 0 : falling,
     snow: winter ? falling : 0,
+    wind: realm?.sky ? realm.sky.wind / 100 : null,
     height: clamp((distance - 14) / 70),
   }
   return { near, river, battle, around }
+}
+
+type Blow = [sound: Shot, gain: number, delay: number, at: Point, reach?: number]
+
+/** The projectile in people.ts travels for six ticks. The hand weapon
+ * meets its target after one. Wind the crossbow again after the release. */
+export function weapon(hit: State['strikes'][number], tick: number, pace: number) {
+  const { from, to } = hit
+  const arm = hit.arm ?? (hit.ranged ? 'arrow' : 'blade')
+  const gap = arm === 'ball' ? 0.55 : arm === 'pitch' ? 0.75 : 0.13
+  const flight = (Math.max(0, (arm === 'blade' ? 1 : 6) - (tick - hit.at)) * 0.1) / Math.max(1, pace)
+  const sounds: Blow[] = []
+  switch (arm) {
+    case 'ball':
+      sounds.push(['shot', 0.4, 0, from, 72], ['stone', 0.168, flight, to, 47])
+      break
+    case 'pitch':
+      sounds.push(['boil', 0.116, 0, from], ['pour', 0.235, flight, to])
+      break
+    case 'bolt':
+      sounds.push(['bolt', 0.15, 0, from], ['boltHit', 0.135, flight, to], ['span', 0.043, flight + 0.29, from])
+      break
+    case 'arrow':
+      sounds.push(['arrow', 0.08, 0, from], ['thud', 0.047, flight, to])
+      break
+    case 'blade': {
+      const blow = Math.random()
+      sounds.push([blow < 0.5 ? 'thud' : blow < 0.75 ? 'shield' : 'sword', 0.113, flight, to])
+    }
+  }
+  return { arm, gap, sounds }
+}
+
+/** What mischief sounds like between two states: sound, gain, place, reach and
+ * the seconds until the same thing may be heard again. Nothing here may give
+ * away a plot nobody has noticed yet. */
+export function mischief(old: State, s: State): [Shot, number, Point, number, number][] {
+  const now = s.realm?.plots,
+    before = old.realm?.plots
+  if (!now || !before) return []
+  const out: ReturnType<typeof mischief> = []
+  for (const was of before.blazes) {
+    const fire = now.blazes.find(b => b.site === was.site)
+    const stands = s.towns[0].buildings[was.site]
+    if (fire ? fire.heat < was.heat : stands) out.push(['quench', fire ? 0.11 : 0.16, was.at, 36, fire ? 2.6 : 0])
+  }
+  const p = now.current,
+    q = before.current?.id === now.current?.id ? before.current : null
+  if (!p) return out
+  if (p.kind === 'casks' && p.step === 'asking') {
+    // The sneezer cannot sit still either. Whoever comes close can hear him.
+    if (p.clue === 0) out.push(['barrel', 0.13, p.at, 20, 7])
+  } else if (p.seen && !q?.seen) out.push(['alarmdog', 0.14, p.at, 60, 3])
+  return out
 }

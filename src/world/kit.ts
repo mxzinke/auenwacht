@@ -112,6 +112,55 @@ export class Kit {
       k.bend = undefined
     })
   }
+  /** Repaint every vertex of one skin: glass behind boards, plaster made fresh. */
+  reskin(from: Skin, to: Skin, gain = 1, tone?: number, mix = 1) {
+    const fx = from % cells,
+      fy = Math.floor(from / cells),
+      dx = (to % cells) - fx,
+      dy = Math.floor(to / cells) - fy
+    const c = tone === undefined ? null : [linear[(tone >> 16) & 255], linear[(tone >> 8) & 255], linear[tone & 255]]
+    for (let i = 0; i < this.tex.length / 2; i++) {
+      const u = this.tex[2 * i] * cells,
+        v = this.tex[2 * i + 1] * cells
+      if (Math.floor(u) !== fx || Math.floor(v) !== fy) continue
+      this.tex[2 * i] = (u + dx) / cells
+      this.tex[2 * i + 1] = (v + dy) / cells
+      for (let k = 0; k < 3; k++) {
+        const was = this.colors[3 * i + k]
+        this.colors[3 * i + k] = Math.min(1, (c ? was + (c[k] - was) * mix : was) * gain)
+      }
+    }
+  }
+  /** Bounds of each unbroken run of one skin, such as the panes of windows. */
+  runs(skin: Skin): [Vec, Vec][] {
+    const fx = skin % cells,
+      fy = Math.floor(skin / cells),
+      n = this.tex.length / 2,
+      out: [Vec, Vec][] = []
+    let lo: Vec | null = null,
+      hi: Vec = [0, 0, 0]
+    for (let i = 0; i <= n; i++) {
+      const on = i < n && Math.floor(this.tex[2 * i] * cells) === fx && Math.floor(this.tex[2 * i + 1] * cells) === fy
+      if (on) {
+        const p: Vec = [this.coords[3 * i], this.coords[3 * i + 1], this.coords[3 * i + 2]]
+        if (!lo) {
+          lo = [...p]
+          hi = [...p]
+        } else
+          for (let k = 0; k < 3; k++) {
+            lo[k] = Math.min(lo[k], p[k])
+            hi[k] = Math.max(hi[k], p[k])
+          }
+      } else if (lo) {
+        out.push([lo, hi])
+        lo = null
+      }
+    }
+    return out
+  }
+  get heading() {
+    return Math.atan2(this.sin, this.cos)
+  }
   get empty() {
     return this.coords.length === 0
   }
@@ -526,6 +575,105 @@ export class Kit {
     for (let i = 0; i < count; i++) {
       if (dot(flat[i], flat[i]) < 1e-16) continue
       for (let j = 0; j < 3; j++) this.indices.push(corner(index[3 * i + j], i))
+    }
+  }
+  /** Where the next part begins, for `clip` and `extent`. */
+  mark() {
+    return { v: this.coords.length / 3, i: this.indices.length }
+  }
+  /** Lowest and highest point of everything built since `from`. */
+  extent(from = { v: 0, i: 0 }) {
+    const lo: Vec = [Infinity, Infinity, Infinity],
+      hi: Vec = [-Infinity, -Infinity, -Infinity]
+    for (let i = from.v * 3; i < this.coords.length; i += 3)
+      for (let a = 0; a < 3; a++) {
+        lo[a] = Math.min(lo[a], this.coords[i + a])
+        hi[a] = Math.max(hi[a], this.coords[i + a])
+      }
+    return { lo, hi }
+  }
+  /** Take away everything above a level, as on a building site. Cut walls
+   * get a fresh course on top, so they read as solid and not as paper. */
+  clip(level: (x: number, z: number) => number, from = { v: 0, i: 0 }, course = 0.085) {
+    const c = this.coords,
+      n = this.normal,
+      col = this.colors,
+      t = this.tex
+    const keep = this.indices.splice(from.i)
+    const mix = (a: number, b: number, f: number, arr: number[], size: number) => {
+      for (let k = 0; k < size; k++) arr.push(arr[a * size + k] + (arr[b * size + k] - arr[a * size + k]) * f)
+    }
+    const add = (a: number, b: number, f: number) => {
+      const id = c.length / 3
+      mix(a, b, f, c, 3)
+      mix(a, b, f, n, 3)
+      mix(a, b, f, col, 3)
+      mix(a, b, f, t, 2)
+      return id
+    }
+    const tops: { a: Vec; b: Vec; out: Vec; tone: Vec; uv: [number, number] }[] = []
+    for (let q = 0; q < keep.length; q += 3) {
+      const ids = [keep[q], keep[q + 1], keep[q + 2]]
+      const h = level(
+        (c[ids[0] * 3] + c[ids[1] * 3] + c[ids[2] * 3]) / 3,
+        (c[ids[0] * 3 + 2] + c[ids[1] * 3 + 2] + c[ids[2] * 3 + 2]) / 3
+      )
+      const up = ids.map(i => c[i * 3 + 1] <= h)
+      const count = up.filter(Boolean).length
+      if (count === 3) {
+        this.indices.push(...ids)
+        continue
+      }
+      if (count === 0) continue
+      // Walk the corners in order and cut every edge that crosses the level.
+      const ring: number[] = [],
+        cuts: number[] = []
+      for (let k = 0; k < 3; k++) {
+        const a = ids[k],
+          b = ids[(k + 1) % 3]
+        if (up[k]) ring.push(a)
+        if (up[k] !== up[(k + 1) % 3]) {
+          const ya = c[a * 3 + 1],
+            yb = c[b * 3 + 1]
+          const id = add(a, b, (h - ya) / (yb - ya))
+          ring.push(id)
+          cuts.push(id)
+        }
+      }
+      for (let k = 2; k < ring.length; k++) this.indices.push(ring[0], ring[k - 1], ring[k])
+      const nx = n[ids[0] * 3],
+        ny = n[ids[0] * 3 + 1],
+        nz = n[ids[0] * 3 + 2]
+      if (cuts.length !== 2 || Math.abs(ny) > 0.45) continue
+      const p = (i: number): Vec => [c[i * 3], c[i * 3 + 1], c[i * 3 + 2]]
+      const a = p(cuts[0]),
+        b = p(cuts[1])
+      if (Math.hypot(a[0] - b[0], a[2] - b[2]) < 0.14) continue
+      const l = Math.hypot(nx, nz) || 1
+      tops.push({
+        a,
+        b,
+        out: [nx / l, 0, nz / l],
+        tone: [col[cuts[0] * 3], col[cuts[0] * 3 + 1], col[cuts[0] * 3 + 2]],
+        uv: [t[cuts[0] * 2], t[cuts[0] * 2 + 1]],
+      })
+    }
+    for (const { a, b, out, tone, uv } of tops) {
+      // Each facing gets its own height, so corners never flicker.
+      const lift = 0.004 * (1 + (Math.round(Math.atan2(out[0], out[2]) / (Math.PI / 2)) & 3))
+      const id = c.length / 3
+      for (const [p, s, k] of [
+        [a, 0, 0],
+        [b, 0, 1],
+        [b, 1, 2],
+        [a, 1, 3],
+      ] as [Vec, number, number][]) {
+        c.push(p[0] - out[0] * course * s, p[1] + lift, p[2] - out[2] * course * s)
+        n.push(0, 1, 0)
+        col.push(tone[0] * 0.92, tone[1] * 0.9, tone[2] * 0.86)
+        t.push(uv[0] + (k === 1 || k === 2 ? 0.004 : 0), uv[1] + (k > 1 ? 0.004 : 0))
+      }
+      this.indices.push(id, id + 1, id + 2, id, id + 2, id + 3)
     }
   }
   geometry() {

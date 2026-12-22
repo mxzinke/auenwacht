@@ -597,7 +597,10 @@ function wall(a: App) {
     (w.kind === 'timber' ? work('stone', 'Mit Stein ersetzen') : '') +
     (gate ? (w.iron ? '' : work('iron', 'Fallgitter')) : work('gate', 'Tor einsetzen')) +
     '</div>' +
-    `<div class="row">${gate ? button('open:' + w.id, w.open ? 'Tor schließen' : 'Tor öffnen') : ''}${button('remove:' + w.id, 'Abreißen')}${button('shelf:3', 'Weiterbauen')}</div>`
+    `<div class="row">${gate ? button('open:' + w.id, w.open ? 'Tor schließen' : 'Tor öffnen') : ''}${button('remove:' + w.id, 'Abreißen')}${button('shelf:3', 'Weiterbauen')}</div>` +
+    (a.state.realm
+      ? `<div class="row">${a.town.walls.some(w => w.kind === 'timber') ? button('petrify', 'Alles in Stein bauen') : ''}${button('raze:' + w.id, 'Ganzen Zug abtragen')}</div>`
+      : '')
   )
 }
 function contract(a: App) {

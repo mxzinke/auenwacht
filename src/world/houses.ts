@@ -1,5 +1,8 @@
 import { roofPlane, ridge as ridgeCap } from './shingles'
 import { church } from './church'
+import { minster } from './minster'
+import { craft, crafts } from './crafts'
+import { cellar, cellars } from './cellar'
 import { gable } from './gable'
 import { works } from './pits'
 import { fisher } from './fisher'
@@ -606,16 +609,20 @@ export function house(
   ornate = true,
   ends?: number[],
   shop = false,
-  drop?: number
+  drop?: number,
+  vein = 0
 ) {
   if (kind === 'gable') return gable(id, ornate, ends, shop)
   if (kind === 'fisher') return fisher(ornate, drop)
   if (kind === 'church') return church(side, ornate)
+  if (kind === 'minster') return minster(side, ornate)
   if (kind === 'stable') return stable(side, ornate)
   const m = new HouseKit()
   if (kind === 'market') market(m, side)
   else if (kind === 'mill') mill(m)
-  else if (kind === 'quarry' || kind === 'mine') works(m, kind === 'mine')
+  else if (kind === 'quarry' || kind === 'mine') works(m, kind === 'mine', vein)
+  else if (crafts.includes(kind)) craft(m, kind, side, ornate)
+  else if (cellars.includes(kind)) cellar(m, kind, side, ornate)
   else cottage(m, kind, id, side, shop)
   return m
 }

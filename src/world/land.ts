@@ -296,6 +296,13 @@ export class Land {
     const out = ctx.createImageData(tmp.width, tmp.height),
       data = out.data
     const r = new Random(492)
+    // Ore stains the scree around a vein: rust, copper green and ochre, pale silver.
+    const stains = [
+      [150, 84, 54],
+      [92, 138, 104],
+      [184, 182, 174],
+    ]
+    const veins = g.veins ?? []
     for (let j = 0, k = 0; j < tmp.height; j++)
       for (let i = 0; i < tmp.width; i++, k += 4) {
         const x = g.x0 + (i / tmp.width) * (g.w - 1),
@@ -322,6 +329,16 @@ export class Land {
         data[k + 1] = mix(mix(gg * forest, 126, mountain), 150 + wet * 25, coast) + d * 0.86
         data[k + 2] = mix(mix(bb * forest, 112, mountain), 105 + wet * 19, coast) + d * 0.63
         data[k + 3] = 255
+        for (const v of veins) {
+          const near = 1 - Math.hypot(x - v.at[0], z - v.at[1]) / 4.2
+          if (near <= 0) continue
+          const c = stains[Math.min(2, Math.max(0, v.metal))]
+          const f = clamp(near * 1.6) * clamp((local - 0.3) * 2.2 + (sprig - 0.5)) * 0.55
+          const ochre = v.metal === 1 && q > 0.55 ? 1 : 0
+          data[k] = mix(data[k], ochre ? 176 : c[0], f)
+          data[k + 1] = mix(data[k + 1], ochre ? 138 : c[1], f)
+          data[k + 2] = mix(data[k + 2], ochre ? 64 : c[2], f)
+        }
       }
     ctx.putImageData(out, 0, 0)
     const base = this.base.getContext('2d', { willReadFrequently: true })!

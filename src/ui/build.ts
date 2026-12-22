@@ -76,6 +76,17 @@ export function band(a: App) {
         )
       )
     )
+  if (!flat && shelf === 3 && a.state.realm)
+    items.unshift(
+      action(
+        'tool:ring',
+        'Stadtmauer',
+        art('stone') + '<b>Stadtmauer</b><small>Rings um die Siedlung</small>',
+        'ware',
+        false,
+        'Der Baumeister schlägt einen Ring mit Toren vor. Oder Ihr zieht ihn selbst.'
+      )
+    )
   const free = a.town.homes - a.town.residents
   return (
     '<header class="shelf-top">' +
@@ -127,6 +138,7 @@ export function paths(a: App) {
 export function toolInfo(a: App) {
   const t = a.tool
   if (!t) return ''
+  if (t === 'ring') return a.girdle.bar()
   let name: string,
     info: string,
     price: Goods = []

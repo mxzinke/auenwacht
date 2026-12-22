@@ -8,6 +8,7 @@ Alle Gebäude, Burgen, Brücken, Mauern, Bäume, Kornfelder, Handkarren, Mensche
 * [aue.webp](../src/art/aue.webp) und [forst.webp](../src/art/forst.webp) sind Vorschaubilder der beiden Spielkarten aus dem [Spielrenderer](../scripts/landscapes.mjs).
 * [boughs.png](../src/art/boughs.png) enthält vier eigens gezeichnete Zweige von Eiche, Buche, Birke und Tanne. Sie sitzen auf dreidimensionalen Ästen und werfen auch beim Windstoß feine Schatten.
 * [atlas.png](../src/art/atlas.png) enthält 16 für Auenwacht mit OpenAI ImageGen erzeugte Symbole für Waren und Befehle. Die Ressource wird als Ganzes geladen. Die Schaltflächen wählen ihren Ausschnitt per CSS. Der genaue Auftrag folgt unten.
+* Die Brustbilder in [public/portraits](../public/portraits) hat ein Bildmodell von OpenAI nach eigenen Beschreibungen gemalt: die fünf Fehdeherren, die drei Baumeister und den Fasshändler. Alle Gesichter sind erfunden.
 * Die fünf Tafeln im [Buch des Burgvogts](BUCH.md) sind Aufnahmen aus der laufenden Partie. [Die Bildfolge](../scripts/chronicle.mjs) bedient die tatsächlichen Spielregeln und den freien Blick über das Tal.
 * Musik, Stimmen und Geräusche haben ihre [eigene Seite weiter unten](#klang).
 
@@ -31,15 +32,15 @@ Alle Dateien liegen unter [public/voice](../public/voice), [public/music](../pub
 
 ### Stimmen
 
-Die gesprochenen Zeilen stammen aus dem Sprachmodell [Qwen3-TTS 1.7B](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache-2.0) und wurden auf dem eigenen Rechner erzeugt. Jede Stimme ist erfunden: [roles.json](../scripts/audio/roles.json) beschreibt sie in Worten, [voices.py](../scripts/audio/voices.py) lässt sie eine Probe sprechen und danach ihre Zeilen. Aufnahmen wirklicher Menschen waren nicht beteiligt. [finish.py](../scripts/audio/finish.py) hört jede Zeile mit einer Spracherkennung ab und gleicht Lautstärke und Länge an. Die Kommandos auf dem Übungsplatz und der Jubel beim Fest entstammen derselben Besetzung. Das Marktgemurmel kommt aus Siegburg.
+Die 343 gesprochenen Zeilen stammen aus dem Sprachmodell [Qwen3-TTS 1.7B](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache-2.0) und wurden auf dem eigenen Rechner erzeugt. Jede Stimme ist erfunden: [roles.json](../scripts/audio/roles.json) beschreibt sie in Worten, [voices.py](../scripts/audio/voices.py) lässt sie eine Probe sprechen und danach ihre Zeilen. Als Vorlagen dienen ausschließlich synthetische Stimmen. In [takes.json](../scripts/audio/takes.json) stehen ausgewählte Fassungen, die Satzzeichen für den Vortrag und gegebenenfalls die zweite synthetische Vorlage für den Tonfall eines Ausrufs. [finish.py](../scripts/audio/finish.py) hört jede Zeile mit einer Spracherkennung ab und gleicht Lautstärke und Länge an. Die Kommandos auf dem Übungsplatz und der Jubel beim Fest entstammen derselben Besetzung. Das Marktgemurmel kommt aus Siegburg.
 
 ### Musik
 
-Die vierzehn Stücke in [score.py](../scripts/audio/score.py) sind für Auenwacht geschrieben und stehen unter der [MIT-Lizenz](../LICENSE). Sie erklingen auf Instrumenten aus zwei Sammlungen von Versilian Studios, beide unter CC0 1.0: der [Versilian Community Sample Library](https://github.com/sgossner/VCSL) und der [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE). Von dort kommen auch das Horn vom Wachturm, die kurzen Streicherbögen, das tiefe Horn im Lager, die Trommeln der Marschkolonne und des Spielmanns und das Holz unter den Schaltflächen.
+Die vierzehn Stücke in [score.py](../scripts/audio/score.py) sind für Auenwacht geschrieben und stehen unter der [MIT-Lizenz](../LICENSE). Sie erklingen auf Instrumenten aus zwei Sammlungen von Versilian Studios, beide unter CC0 1.0: der [Versilian Community Sample Library](https://github.com/sgossner/VCSL) und der [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE). Von dort kommen auch das Horn vom Wachturm, die kurzen Streicherbögen, das tiefe Horn im Lager, die Glocke der Schafherde, die Trommeln der Marschkolonne und des Spielmanns und das Holz unter den Schaltflächen.
 
 ### Aufnahmen
 
-[effects.py](../scripts/audio/effects.py) schneidet, reinigt und stimmt die folgenden Aufnahmen ab. Alle sind also bearbeitet. Zum Grillenchor kommen einzelne synthetische Zirplaute hinzu. Den Applaus erzeugt das Skript selbst.
+[effects.py](../scripts/audio/effects.py) schneidet, reinigt und stimmt die folgenden Aufnahmen ab. Alle sind also bearbeitet. Zum Grillenchor kommen einzelne synthetische Zirplaute hinzu. Den Applaus erzeugt das Skript selbst. Für die Gattersäge treffen Säge und Wasserrad zusammen. Der Webstuhl besteht aus Holzanschlägen und Hobelzügen. Wasser und synthetische Blasen bilden den Braukessel, Fass und Wagen das Rollen. Der Krug klingt mit einer künstlichen Tonresonanz nach. In der Schenke mischt sich das Lachen mit Stimmen vom Markt. Beim Austreiben der Linde raschelt Laub unter der Harfe. Den Zunftbrief besiegeln zwei künstliche Wachstropfen und ein Holzschlag. Bei Hunger bleiben nur vier gedämpfte Stimmen aus der Marktaufnahme über dem Wind. Der Dachbrand kombiniert Schmiede und Lagerfeuer, der Löscheimer Uferwasser und dampfendes Eisen.
 
 | Klang | Aufnahme | Urheber | Lizenz |
 | --- | --- | --- | --- |
@@ -54,6 +55,8 @@ Die vierzehn Stücke in [score.py](../scripts/audio/score.py) sind für Auenwach
 | Löschtrog | [WWS Waterpouredonthefireforge](https://commons.wikimedia.org/wiki/File:WWS_Waterpouredonthefireforge.ogg) | Work With Sounds / La Fonderie | CC BY 4.0 |
 | Axt, Scheite | [Sněžné, Vysočina, Czech Republic - chopping wood in the shed](https://archive.org/details/aporee_47547_54025) | martinpufin | gemeinfrei (PDM 1.0) |
 | Meißel | [WWS Wheelwrightwoodchiseling](https://commons.wikimedia.org/wiki/File:WWS_Wheelwrightwoodchiseling.ogg) | Work With Sounds / Museum of Municipal Engineering | CC BY 4.0 |
+| Wasserrad | [WWS FloatingmillwaterwheelIslandofLove](https://commons.wikimedia.org/wiki/File:WWS_FloatingmillwaterwheelIslandofLove.ogg) | Work With Sounds / Technical Museum of Slovenia | CC BY 4.0 |
+| Lachen in der Schenke | [Laughter and clearing voice](https://commons.wikimedia.org/wiki/File:Laughter_and_clearing_voice.ogg) | ezwa | gemeinfrei |
 | Säge | [WWS Wheelwrightwoodsaw](https://commons.wikimedia.org/wiki/File:WWS_Wheelwrightwoodsaw.ogg) | Work With Sounds / Museum of Municipal Engineering | CC BY 4.0 |
 | Hobel | [WWS Wheelwrightwoodplaning](https://commons.wikimedia.org/wiki/File:WWS_Wheelwrightwoodplaning.ogg) | Work With Sounds / Museum of Municipal Engineering | CC BY 4.0 |
 | Hammer | [WWS Shoemakerhammeringwoodennails](https://commons.wikimedia.org/wiki/File:WWS_Shoemakerhammeringwoodennails.ogg) | Work With Sounds / Technical Museum of Slovenia | CC BY 4.0 |

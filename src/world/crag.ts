@@ -7,7 +7,10 @@ import { clamp } from '../state'
 /** Three outcrops share one hand. A lode is a cluster of slabs with a
  * red seam, a shelf looks out of the slope in tilted beds, a stone has been
  * left behind by the ice. All of them stand in their own chips and grow moss on top. */
-export function crag(seed: number, kind: 'lode' | 'shelf' | 'stone', detail = 1) {
+/** Seams by metal: iron rust, copper green, silver white. */
+const seams = [0xa2603a, 0x4c9a78, 0xf0ede4]
+
+export function crag(seed: number, kind: 'lode' | 'shelf' | 'stone', detail = 1, metal = 0) {
   const k = new Kit(),
     r = new Random(seed)
   const fine = detail > 0
@@ -40,6 +43,7 @@ export function crag(seed: number, kind: 'lode' | 'shelf' | 'stone', detail = 1)
         beds: 3,
         base: -0.2,
         vein,
+        seam: seams[metal],
         moss,
       })
     block([-0.08, 0.36, -0.12], [0.72, 0.84, 0.56], 1, 4, 1, 0.35)
@@ -47,6 +51,8 @@ export function crag(seed: number, kind: 'lode' | 'shelf' | 'stone', detail = 1)
     block([-0.66, 0.12, 0.16], [0.42, 0.42, 0.44], 11, 3, 0.8, 0.4)
     block([0.12, 0.02, 0.56], [0.4, 0.26, 0.32], 14, 2, 1, 0)
     block([0.86, 0, 0.42], [0.26, 0.24, 0.26], 19, 2, 0.6, 0.2)
+    // Copper weathers to ochre chips below the seam.
+    if (metal === 1) rubble(k, 0.3, 0, 0.5, 0.5, 0.36, fine ? 10 : 5, 0xb08a3e, seed + 2)
   } else {
     // The rib breaks off steeply on the open side and runs into the hill
     // behind. Bedding shows, but upright joints have split it into blocks.

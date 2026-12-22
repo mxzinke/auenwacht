@@ -60,7 +60,10 @@ export type Command =
   | { type: 'trade'; deal: number }
   | { type: 'road'; a: Point; b: Point }
   | { type: 'wall'; kind: Fort; a: Point; b: Point }
-  | { type: 'remove' | 'open'; id: number }
+  /** Without corners the master builder proposes the line. */
+  | { type: 'ring'; kind: Fort; points: Point[] }
+  | { type: 'petrify' | 'halt' }
+  | { type: 'remove' | 'open' | 'raze'; id: number }
   | { type: 'rework'; id: number; work: Work }
   | { type: 'station'; id: number; site: number }
   | { type: 'withdraw'; id: number }
@@ -116,6 +119,14 @@ export interface Wall {
   cauldron: boolean
   quiet_after: number
 }
+/** A length of town wall that is marked out but not built. */
+export interface Stake {
+  a: Point
+  b: Point
+  kind: Fort
+  /** The palisade it replaces. */
+  over: number | null
+}
 export const strength = (c: Catalog, w: Wall) => c.wallHp[w.iron ? 'iron' : w.kind]
 export interface Town {
   stock: Goods
@@ -123,6 +134,7 @@ export interface Town {
   spent: Goods
   buildings: (Building | null)[]
   walls: Wall[]
+  survey: { stakes: Stake[]; left: number; lacks: number | null }
   paving: Point[][]
   queue: { job: Job; left: number; duration: number; recipient: number | null }[]
   castle: number

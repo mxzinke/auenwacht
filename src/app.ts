@@ -47,6 +47,7 @@ import {
   suggested,
   type Settings,
 } from './ui/settings'
+import { Girdle } from './ui/ring'
 import { fortType, lineTool, anchorIssue, labelAt, snap } from './ui/field'
 import { buildingName, shoal } from './ui/panels'
 import { describe } from './ui/icons'
@@ -127,6 +128,7 @@ export class App {
   plan?: Estimate
   planIssue = ''
   private forecastKey = ''
+  readonly girdle = new Girdle(this)
   following?: { who: 'squad' | 'wagon' | 'pilgrim' | 'person'; id: number }
   ping: { at: Point; ts: number } | null = null
   box: { x: number; y: number; u: number; v: number } | null = null
@@ -578,15 +580,13 @@ export class App {
       if (parish && s.realm.feast?.house != null && !old.realm.feast) this.sound.toll(true)
       if (s.realm.parish.walks > old.realm.parish.walks) this.sound.toll(false)
     }
+    this.sound.events(old, s, this.world.view, this.catalog.march?.tithe, this.net ? 1 : this.speed)
     for (const n of s.log.slice(cut))
       if (n.side === 2 || n.side === this.side) {
         // What arrives as a letter need not be shouted as well.
         if (!heralded(this, n)) this.hud.notify(n.text)
         this.sound.cue(n.cue)
       }
-    for (const e of s.strikes)
-      if (e.at > old.tick && dist(e.to, [this.world.view.x, this.world.view.z]) < this.world.view.distance * 0.6)
-        this.sound.cue(e.ranged ? 'bow' : 'hit')
     if (s.winner !== null && old.winner === null) {
       this.modal = 'finish'
       this.sound.cue(s.winner === 2 ? 'click' : s.winner === this.side ? 'win' : 'lose')
@@ -766,7 +766,7 @@ export class App {
     const pan = clamp(((x * Math.cos(v.yaw) - z * Math.sin(v.yaw)) / v.distance) * 1.8, -1, 1)
     void this.sound.speak(id, { pan, distance: Math.hypot(x, z) + v.distance * 0.5 })
   }
-  private async command(cmd: Command): Promise<boolean> {
+  async command(cmd: Command): Promise<boolean> {
     if (this.busy) return false
     if (this.net) {
       if (this.status !== 'playing' && !(this.status === 'paused' && cmd.type === 'surrender')) {
@@ -801,6 +801,7 @@ export class App {
     this.pointer = this.mark = null
     this.plan = undefined
     this.forecastKey = this.planIssue = ''
+    this.girdle.reset()
   }
   dismiss() {
     if (this.modal === 'finish' || this.busy || this.edition.applying) return
@@ -812,6 +813,7 @@ export class App {
     if (this.modal) this.dismiss()
     else if (this.hidden) this.hidden = false
     else if (this.following) this.releaseView()
+    else if (this.tool === 'ring' && this.girdle.undo()) this.pointer = null
     else if (this.mark) this.pointer = this.mark = null
     else if (this.from) this.from = null
     else if (this.tool || this.panel || this.selected) this.clear()
@@ -928,7 +930,9 @@ export class App {
   private blueprint() {
     const t = this.tool,
       ghost = this.world.blueprint
-    if (!this.pointer || !t || this.hidden || this.modal) {
+    if (t === 'ring') this.girdle.frame()
+    this.world.stakes.propose(t === 'ring' && !this.modal ? (this.girdle.plan?.stakes ?? undefined) : undefined)
+    if (t === 'ring' || !this.pointer || !t || this.hidden || this.modal) {
       ghost.hide()
       return
     }
@@ -1025,7 +1029,8 @@ export class App {
   // in view until the player taps it again or approves the order above.
   touchPlace(at: Point) {
     if (!this.tool) return
-    if (lineTool(this.tool) && !this.from) void this.place(at, false)
+    if (this.tool === 'ring') this.girdle.touch(at)
+    else if (lineTool(this.tool) && !this.from) void this.place(at, false)
     else if (this.mark && dist(at, this.mark) < 0.53) void this.place(this.mark, false)
     else {
       this.leftEnd = undefined
@@ -1036,7 +1041,8 @@ export class App {
   async place(at: Point, repeat: boolean) {
     const t = this.tool
     if (!t) return
-    if (lineTool(t)) {
+    if (t === 'ring') this.girdle.touch(at)
+    else if (lineTool(t)) {
       if (!this.from) {
         const issue = anchorIssue(this, at, t)
         if (issue) {
@@ -1413,6 +1419,7 @@ export class App {
         this.clear()
         this.tool = v as Tool
         if (this.tool === 'gable') this.facing = this.side * 4
+        if (v === 'ring') this.world.lookAt(this.town.buildings[0]!.at, Math.max(62, this.world.goal.distance))
         this.from = from
         break
       }
@@ -1502,7 +1509,14 @@ export class App {
       case 'rework':
         await this.command({ type: 'rework', id: n, work: id.split(':')[2] as Work })
         break
+      case 'ring':
+        await this.girdle.act(v)
+        break
+      case 'petrify':
+        if (await this.command({ type: 'petrify' })) this.hud.notify('Die Maurer holen Stein.')
+        break
       case 'open':
+      case 'raze':
       case 'remove':
         await this.command({ type: key, id: n })
         break

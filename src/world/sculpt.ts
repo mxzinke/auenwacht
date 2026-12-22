@@ -104,8 +104,10 @@ export interface Stone {
   base?: number
   skin?: Skin
   turn?: number
-  /** A slanting seam of iron ore, 0 to 1. */
+  /** A slanting seam of ore, 0 to 1. */
   vein?: number
+  /** Colour of the seam, iron red unless given. */
+  seam?: number
 }
 const mossy = paint(0x71803a),
   lichen = paint(0xb7b18d),
@@ -176,7 +178,11 @@ export function stone(k: Kit, at: Vec, size: Vec, colour: number, o: Stone = {})
       const v = points[i]
       const seam = Math.abs(v[1] * 0.8 + v[0] * 0.55 + 0.3 * noise3(v, 2.3, phase + 6) - 0.2)
       const rich = clamp(1.25 - seam * 4.2) * (0.55 + 0.6 * noise3(p, 6.5, phase))
-      pigment[i] = blend(pigment[i], scaled(paint(0xa2603a), 0.8 + 0.5 * noise3(p, 11, phase)), clamp(rich) * o.vein!)
+      pigment[i] = blend(
+        pigment[i],
+        scaled(paint(o.seam ?? 0xa2603a), 0.8 + 0.5 * noise3(p, 11, phase)),
+        clamp(rich) * o.vein!
+      )
     })
   // Bedding in a loose block is a stain, never a step in its outline.
   if (beds)

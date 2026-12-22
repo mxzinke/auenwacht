@@ -12,12 +12,57 @@ export interface Marker {
   side: number
   yaw: number
 }
+/** A working part that is drawn on its own and moves while the house works. */
+export interface Motor {
+  kit: Kit
+  at: Vec
+  yaw: number
+  motion: 'spin' | 'rock' | 'lift' | 'glow'
+  axis: 0 | 1 | 2
+  rate: number
+  reach: number
+  phase: number
+}
 export class HouseKit extends Kit {
   flags: Marker[] = []
   smoke: Vec[] = []
   lights: Vec[] = []
+  /** Smoke and glow of the craft itself, only while it works. */
+  fumes: { p: Vec; size: number }[] = []
+  fires: Vec[] = []
+  motors: Motor[] = []
+  /** Rock and earth built before this mark are no work of the masons. */
+  ground?: { v: number; i: number }
   sails?: Vec
   wheel?: Vec
+  /** Build a moving part around its own pivot at (x, y, z). */
+  motor(
+    x: number,
+    y: number,
+    z: number,
+    motion: Motor['motion'],
+    build: (k: Kit) => void,
+    o: { axis?: 0 | 1 | 2; rate?: number; reach?: number; phase?: number } = {}
+  ) {
+    const kit = new Kit()
+    build(kit)
+    this.motors.push({
+      kit,
+      at: this.world([x, y, z]),
+      yaw: this.heading,
+      motion,
+      axis: o.axis ?? 0,
+      rate: o.rate ?? 1,
+      reach: o.reach ?? 1,
+      phase: o.phase ?? 0,
+    })
+  }
+  fume(x: number, y: number, z: number, size = 1) {
+    this.fumes.push({ p: this.world([x, y, z]), size })
+  }
+  fire(x: number, y: number, z: number) {
+    this.fires.push(this.world([x, y, z]))
+  }
   flag(x: number, y: number, z: number, size: number, side: number, yaw = 0) {
     this.cylinder(x, y, z, 0.041 * size, 0.029 * size, 1.66 * size, Dark, 7)
     this.blob(x, y + size * 1.67, z, 0.072 * size, 0.111 * size, 0.072 * size, Gold)

@@ -1,10 +1,12 @@
 import { roofPlane } from './shingles'
 import { Kit, type Vec } from './kit'
-import { HouseKit, flowers, lantern } from './details'
+import { HouseKit, flowers, lantern, timber } from './details'
 import { Bark, Dark, Gold, Ink, Metal, Oak, Stone, Wood, banner, tint } from './palette'
 import { Skin } from './materials'
 import { Random, tau } from './random'
 import { creeper, shrub, tussock } from './props'
+import { scaffold, yard as stores } from './rising'
+import { hoist } from './minster'
 
 /* Small Romanesque parish church, about 1200. Local layout, entrance to +Z:
  *
@@ -18,6 +20,13 @@ import { creeper, shrub, tussock } from './props'
  * All masonry is founded at -0.5, so the model forgives gently uneven ground. */
 
 type P = [number, number]
+export interface Stage {
+  /** Stages finished. */
+  done: number
+  /** Progress in the stage under way, 0 to 3. */
+  step: number
+  idle: boolean
+}
 type Look = { skin?: Skin; ao?: number; base?: number; back?: boolean }
 
 const wall = 0xefe5ce,
@@ -501,7 +510,7 @@ function cross(m: Kit, x: number, y: number, z: number, s: number, col: number, 
 // ------------------------------------------------------------------ bell
 
 /** Cast bronze bell hanging from its crown at (x, y, z), mouth down. */
-function bell(m: Kit, x: number, y: number, z: number, r: number) {
+export function bell(m: Kit, x: number, y: number, z: number, r: number) {
   const h = r * 1.7
   const profile: P[] = [
     [1, 0],
@@ -1110,7 +1119,7 @@ function churchyard(m: HouseKit, rich: boolean) {
   }
 }
 
-export function church(side: number, ornate: boolean): HouseKit {
+export function church(side: number, ornate: boolean, stage?: Stage): HouseKit {
   const m = new ChurchKit()
   churchyard(m, ornate)
   churchTower(m, side, ornate)
@@ -1118,5 +1127,32 @@ export function church(side: number, ornate: boolean): HouseKit {
   churchPortal(m, side, ornate)
   churchChoir(m, ornate)
   churchApse(m, ornate)
+  if (stage) raise(m, stage)
   return m
+}
+/** Foundations, walls, then roof and tower: what the master builder has done. */
+function raise(m: ChurchKit, { done, step, idle }: Stage) {
+  const level = [
+    [0.02, 0.08, 0.16, 0.24],
+    [0.26, 0.75, 1.35, 1.96],
+    [1.97, 2.75, 3.6, 4.3],
+  ][Math.min(2, done)][step]
+  m.clip(() => level)
+  const work = m.work.splice(0)
+  for (const w of work)
+    m.work.push((k, royal) => {
+      const from = k.mark()
+      w(k, royal)
+      k.clip(() => level, from)
+    })
+  m.smoke.length = m.lights.length = m.flags.length = 0
+  m.bells.length = 0
+  const top = level + 0.1
+  if (level > 0.6) {
+    m.at(0, 0, 0, 0, () => scaffold(m, nave.x0 + 0.1, choir.x1, nave.half, Math.min(top, nave.eave + 0.1), 0.14, 5))
+    m.at(tower.x, 0, 0, Math.PI / 2, () => scaffold(m, -0.45, 0.45, tower.half, top, 0.12, 9))
+  }
+  if (level > 1.2) hoist(m, 0.4, -1.45, Math.min(5, level + 1.2), idle, 0.8)
+  stores(m, 1.1, 1.75, idle, 3)
+  m.at(-0.5, 0, -1.75, 0, () => timber(m, 0, 0, 0, 3))
 }

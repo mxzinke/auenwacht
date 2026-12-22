@@ -9,6 +9,8 @@ import { fence, cart } from './details'
 import { Land, type Road } from './land'
 import { district, Groves } from './groves'
 import { boulders, crag } from './crag'
+import { lindenSpot } from './linden'
+import { harvest } from './rising'
 import { leafy, fir, hedgerow } from './boughs'
 import type { FloraPaint } from './canopy'
 import { Stand, type Instance, type Aperture } from './stands'
@@ -238,7 +240,7 @@ function species(
     stones = rocks(d => boulders(38, 0x99917f, d)),
     ledge = rocks(d => crag(816, 'shelf', d)),
     outcrop = rocks(d => crag(22, 'stone', d)),
-    ore = rocks(d => crag(31, 'lode', d))
+    ore = [0, 1, 2].map(metal => rocks(d => crag(31, 'lode', d, metal)))
   function stalks(geometry: (fine: boolean) => T.BufferGeometry) {
     const b = make(geometry(level >= 2), false, paint.meadow)
     if (level >= 2) {
@@ -295,6 +297,15 @@ export function vegetation(
     winter = season === 3
   const rnd = new Random(1451),
     g = land.g
+  const metal = (x: number, z: number) => {
+    let best = 0,
+      near = Infinity
+    for (const v of g.veins ?? []) {
+      const d = (v.at[0] - x) ** 2 + (v.at[1] - z) ** 2
+      if (d < near) [near, best] = [d, v.metal]
+    }
+    return Math.min(2, Math.max(0, best))
+  }
   const groves = previous?.groves ?? new Groves(land, level)
   const group =
     previous ?? new Flora(level, season, groves, species(groves, level, season, !!land.march, software, mat, paint))
@@ -338,6 +349,8 @@ export function vegetation(
   const areas: { p: Point; r: number; rank?: number }[] = state.towns.flatMap(t =>
     t.buildings.flatMap(b => (b ? [{ p: b.at, r: radius(b.kind), rank: b.rank }] : []))
   )
+  const court = lindenSpot(state, land)
+  if (court) areas.push({ p: court, r: 3 })
   // The landing stage and the skiff stay clear of willows and reeds.
   for (const t of state.towns)
     for (const b of t.buildings)
@@ -418,22 +431,34 @@ export function vegetation(
             b = z + j,
             y = land.y(a, b)
           if (y < 0.45 || !clear(a, b, 0.12) || land.pathDistance([a, b], 1) < 0.23) continue
+          // A lean year leaves gaps and pale, short stalks; a fat one stands dense and golden.
+          const crop = harvest()
           extras.quad(
             end(i, j),
             end(i + 0.29, j),
             end(i + 0.29, j + 0.29),
             end(i, j + 0.29),
-            winter ? 0xa89885 : season === 0 ? 0x7d9835 : 0xbd922e
+            winter ? 0xa89885 : season === 0 ? 0x7d9835 : crop < 0 ? 0xa8946a : 0xbd922e
           )
-          corn.add(
-            a + rnd.n(-0.055, 0.052),
-            y,
-            b + rnd.n(-0.043, 0.044),
-            rnd.n(-0.21, 0.23),
-            1.04,
-            rnd.n(0.86, 1.32) * (winter ? 0.143 : season === 0 ? 0.71 : 1),
-            winter ? 0xb5b7c9 : season === 0 ? 0xb9fa9f : rnd.pick([0xfffec3, 0xffeff2, 0xffffef])
-          )
+          const stand = crop > 0 && rnd.chance(0.45) ? 2 : crop >= 0 || rnd.chance(0.65) ? 1 : 0
+          for (let q = 0; q < stand; q++)
+            corn.add(
+              a + rnd.n(-0.055, 0.052) + q * 0.13,
+              y,
+              b + rnd.n(-0.043, 0.044) + q * 0.12,
+              rnd.n(-0.21, 0.23),
+              1.04,
+              rnd.n(0.86, 1.32) * (winter ? 0.143 : season === 0 ? 0.71 : crop < 0 ? 0.6 : crop > 0 ? 1.12 : 1),
+              winter
+                ? 0xb5b7c9
+                : season === 0
+                  ? 0xb9fa9f
+                  : crop < 0
+                    ? rnd.pick([0xd8d4c0, 0xcfd0b8])
+                    : crop > 0
+                      ? rnd.pick([0xffe09a, 0xffd88a])
+                      : rnd.pick([0xfffec3, 0xffeff2, 0xffffef])
+            )
         }
       }
       for (const q of [-1, 1]) {
@@ -517,7 +542,7 @@ export function vegetation(
             land.y(x, z + 0.55) - land.y(x, z - 0.55)
           )
           const strip = high && steep > 0.51
-          const vein = zone === 3 ? ore : rocky ? outcrop : strip ? ledge : stones
+          const vein = zone === 3 ? ore[metal(x, z)] : rocky ? outcrop : strip ? ledge : stones
           const angle = rnd.next() * tau
           const slope = strip
             ? Math.atan2(land.y(x - 1, z) - land.y(x + 1, z), land.y(x, z - 1) - land.y(x, z + 1)) +
@@ -595,7 +620,7 @@ export function vegetation(
     for (const b of bundles) {
       const fixed =
         b === stones ||
-        b === ore ||
+        ore.includes(b) ||
         b === ledge ||
         b === outcrop ||
         (b.material === paint.meadow && b !== tuft && b !== poppy && b !== daisy)

@@ -1,4 +1,4 @@
-import { barrel, wheel } from './details'
+import { wheel } from './details'
 import { type Kit, type Vec } from './kit'
 import { Skin } from './materials'
 import { Dark, Ink, Cream, Gold, Metal, Oak, tint } from './palette'
@@ -30,19 +30,15 @@ function signwork(m: Kit, i: number) {
     return
   }
   if (i === 0) {
-    // Gilded tankard, loop handle and a high crown of foam.
-    m.box(-0.021, -0.014, 0, 0.139, 0.191, 0.019, Gold)
-    for (const y of [-0.105, 0.075]) m.box(-0.021, y, 0.005, 0.177, 0.024, 0.021, Cream)
-    for (let j = -1; j < 2; j++) {
-      m.box(-0.021 + j * 0.038, -0.014, 0.011, 0.008, 0.155, 0.008, 0xb07427)
-      m.blob(-0.026 + j * 0.057, 0.091, 0.022, 0.045, 0.045 + (1 - Math.abs(j)) * 0.021, 0.023, 0xffefd0)
-    }
-    const p = (n: number): Vec => [
-      0.05 + 0.084 * Math.sin((n * Math.PI) / 10),
-      -0.01 + 0.064 * Math.cos((n * Math.PI) / 10),
-      0,
-    ]
-    for (let j = 0; j < 10; j++) m.tube(p(j), p(j + 1), 0.012, 0.012, Gold, Skin.Plain, 6, false)
+    // The butcher's mark: a gilded cleaver over a ham.
+    m.box(-0.03, 0.045, 0, 0.17, 0.11, 0.018, Gold)
+    m.box(0.058, 0.096, 0.004, 0.012, 0.012, 0.02, Cream)
+    m.box(-0.112, 0.045, 0.006, 0.012, 0.11, 0.02, 0xfff1c8)
+    m.beam([0.055, 0.045, 0], [0.16, 0.035, 0], 0.03, 0x6b3f22)
+    m.blob(-0.02, -0.085, 0.006, 0.085, 0.055, 0.02, 0xa8473a)
+    m.blob(-0.055, -0.088, 0.012, 0.035, 0.03, 0.018, 0xe8c9a8)
+    m.beam([0.06, -0.08, 0.006], [0.125, -0.07, 0.006], 0.026, Cream)
+    m.blob(0.135, -0.068, 0.006, 0.02, 0.02, 0.015, Cream)
   } else {
     m.beam([-0.102, -0.106, 0], [0.102, 0.115, 0], 0.026, Cream)
     m.beam([0.012, 0.161, 0], [0.158, 0.032, 0], 0.062, Gold)
@@ -93,13 +89,34 @@ export function storefront(m: Kit, trade: number, id: number, urban: boolean) {
   m.at(x, 0, front, 0, () => {
     shade(m, trade)
     if (trade === 0) {
-      barrel(m, 0.245, 0.014, 0.219, 1.136)
-      barrel(m, -0.175, 0.017, 0.243, 0.782)
+      // A chopping block, and a rail of hams and sausages under the awning.
+      m.cylinder(0.22, 0, 0.3, 0.15, 0.16, 0.42, 0x8a6440, 10, Skin.Wood)
+      m.cylinder(0.22, 0.42, 0.3, 0.15, 0.15, 0.012, 0xc9a77a, 10)
+      m.box(-0.15, 0.2, 0.28, 0.42, 0.04, 0.24, Oak, Skin.Wood)
+      for (const x of [-0.33, 0.03]) m.box(x, 0.1, 0.28, 0.04, 0.2, 0.2, Oak, Skin.Wood)
+      m.beam([-0.44, 0.98, 0.5], [0.44, 0.98, 0.5], 0.025, Dark)
       m.finish(k => {
-        k.cylinder(0.236, 0.541, 0.22, 0.059, 0.074, 0.115, 0xb27540, 10, Skin.Wood)
-        k.cylinder(0.236, 0.651, 0.22, 0.073, 0.073, 0.014, Cream, 10)
-        k.tube([0.245, 0.24, 0.415], [0.245, 0.24, 0.507], 0.031, 0.02, Gold)
-        k.cylinder(0.245, 0.209, 0.499, 0.016, 0.017, 0.091, Gold, 8)
+        k.box(0.2, 0.47, 0.3, 0.12, 0.08, 0.012, Metal)
+        k.beam([0.26, 0.47, 0.3], [0.38, 0.45, 0.32], 0.025, 0x6b3f22)
+        for (let j = 0; j < 2; j++) {
+          const x = -0.32 + j * 0.2
+          k.tube([x, 0.98, 0.5], [x, 0.9, 0.5], 0.006, 0.006, 0xb79a68, Skin.Plain, 4)
+          k.blob(x, 0.8, 0.5, 0.06, 0.1, 0.055, tint(0x9a4a35, 1 - j * 0.08))
+          k.blob(x, 0.72, 0.5, 0.025, 0.025, 0.025, 0xe8d4b8)
+        }
+        for (let j = 0; j < 5; j++) {
+          const x = 0.06 + j * 0.07
+          k.tube(
+            [x, 0.98, 0.5],
+            [x + 0.01, 0.8 - (j % 2) * 0.05, 0.5],
+            0.022,
+            0.02,
+            j % 2 ? 0x8a3a2e : 0xa0503a,
+            Skin.Plain,
+            6
+          )
+        }
+        k.box(-0.15, 0.24, 0.28, 0.3, 0.04, 0.16, 0xb8584a)
       })
     } else if (trade === 1) {
       m.box(0, 0.154, 0.181, 0.742, 0.289, 0.313, Dark, Skin.Board)

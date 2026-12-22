@@ -2,6 +2,7 @@ import * as T from 'three'
 import { built, clamp, dist, homes, mirror, mix, radius, segment, type Point, type State } from '../state'
 import { withinCroft } from '../realm'
 import * as models from './animals'
+import { fold } from './cellar'
 import { Kit, type Vec } from './kit'
 import type { Land } from './land'
 import { frame, Part, type Cast } from './people'
@@ -343,6 +344,18 @@ export class Fauna {
         } else if (b.kind === 'woodcutter') yard(['goat'], 0.8)
         else if (b.kind === 'market' || b.kind === 'stable') yard(['dog'], 1.1)
         else if (b.kind === 'mill' || b.kind === 'bakery') yard(['cat'], 0.7)
+        else if (b.kind === 'sheepfold') {
+          // The flock stays inside the hurdles in front of the cote.
+          const v = b.path.at(-2)
+          const yaw = b.bearing ?? (v ? Math.atan2(v[0] - b.at[0], v[1] - b.at[1]) : 0)
+          const [u, w] = fold.at
+          const pen: Point = [
+            b.at[0] + u * Math.cos(yaw) + w * Math.sin(yaw),
+            b.at[1] - u * Math.sin(yaw) + w * Math.cos(yaw),
+          ]
+          const flock: Kind[] = ['sheep', 'sheep', 'blackSheep', 'sheep', 'sheep', 'sheep', 'sheep', 'goat', 'dog']
+          herd(pen, flock, fold.reach * 0.8, rnd, p => dist(p, pen) < fold.reach)
+        }
       }
     }
     const shores: Point[] = [homes[0]]

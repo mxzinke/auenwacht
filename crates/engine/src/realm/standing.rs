@@ -110,11 +110,16 @@ impl Realm {
             let sites = game.towns[0].buildings.iter().flatten();
             sites.filter(|b| b.kind == Kind::Castle && b.built())
         };
-        let ring = seats().any(|b| b.rank > 0);
+        let ring = rung.ring > 0 && game.girded(0);
         let allies = self.houses.iter().filter(|h| h.ally).count() as u32;
         [
             ("fame", "Ansehen", self.renown, rung.fame),
-            ("ring", "Ringmauer um eine Burg", u32::from(ring), rung.ring),
+            (
+                "ring",
+                "Mauer rings um die Siedlung",
+                u32::from(ring),
+                rung.ring,
+            ),
             (
                 "castles",
                 "Burgen unter Eurem Banner",
