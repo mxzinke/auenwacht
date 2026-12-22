@@ -1,8 +1,15 @@
 import { test, expect, type Page } from '@playwright/test'
 import type { State } from '../src/state'
 const button = (page: Page, id: string) => page.locator('[data-do="' + id + '"]:visible').first()
+/** One button walks through the three paces. */
+async function pace(page: Page, to: 1 | 2 | 4) {
+  const key = page.locator('[data-do="pace"]')
+  for (let i = 0; i < 3 && !(await key.textContent())?.includes(String(to)); i++) await key.click()
+  await expect(key).toContainText(String(to))
+}
 async function readSave(page: Page): Promise<State> {
   await button(page, 'dialog:menu').click()
+  await button(page, 'dialog:restore').click()
   await button(page, 'save').click()
   await expect(page.locator('#shade')).toBeHidden()
   return page.evaluate(() => JSON.parse(localStorage.getItem('auenwacht.game.1')!))
@@ -21,31 +28,33 @@ async function ready(page: Page) {
     await expect(page.locator('#arrival')).toBeHidden({ timeout: 45000 })
     await expect(page.locator('#splash')).toBeHidden({ timeout: 45000 })
   }
-  await expect(page.locator('#dock .category')).toHaveCount(6)
+  await expect(page.locator('#dock .door')).toHaveCount(4)
 }
 test('WebAssembly, Bauen, Ausrüstung, Formation, Mauer und Spielstand', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', err => errors.push(err.message))
   await page.goto('./')
   await ready(page)
-  await button(page, 'panel:build').click()
+  await button(page, 'door:build').click()
+  await button(page, 'shelf:1').click()
   await page.locator('#panel [data-do="tool:smithy"]').click()
   await expect(page.locator('#tools')).toContainText('Schmiede')
   await page.keyboard.press('r')
   // An unoccupied meadow east of the castle, viewed from the opening camera.
   await page.mouse.click(759, 358)
   await expect(page.locator('#quest')).toContainText(/Schmiede im Bau|Wache ausrüsten/)
-  await button(page, 'speed:4').click()
+  await pace(page, 4)
   await expect(page.locator('#quest')).toContainText('Wache ausrüsten')
-  await button(page, 'panel:army').click()
+  await button(page, 'door:guard').click()
   await page.locator('#panel [data-do="job:shield"]').click()
   await expect(page.locator('#panel .army-list')).toContainText('Schild')
   await button(page, 'troops').click()
   await button(page, 'form:wedge').click()
-  await button(page, 'speed:1').click()
+  await pace(page, 1)
   await page.mouse.click(840, 553, { button: 'right' })
   await button(page, 'close').click()
-  await button(page, 'panel:castle').click()
+  await button(page, 'door:build').click()
+  await button(page, 'shelf:3').click()
   await button(page, 'tool:timber').click()
   await page.mouse.move(816, 521)
   await page.mouse.down()
@@ -123,7 +132,7 @@ test('iPad mit Schreibtischansicht · Wappen, Hochformat, Querformat und Hausbau
   try {
     const page = await ctx.newPage()
     await page.goto('./')
-    await ready(page)
+    await expect(page.locator('#splash')).toBeHidden({ timeout: 45000 })
     await expect(page.locator('#herald')).toContainText('Auf dem iPad behalten')
     await button(page, 'dialog:install').tap()
     await expect(page.locator('#dialog')).toContainText('Zum Home-Bildschirm')
@@ -132,16 +141,17 @@ test('iPad mit Schreibtischansicht · Wappen, Hochformat, Querformat und Hausbau
     await button(page, 'dismiss').last().tap()
     await button(page, 'edition:later').tap()
     await expect(page.locator('#herald')).toBeEmpty()
-    await button(page, 'panel:build').tap()
-    await expect(page.locator('#panel .item')).toHaveCount(11)
+    await ready(page)
+    await button(page, 'door:build').tap()
+    await expect(page.locator('#panel .tab')).toHaveCount(4)
+    await expect(page.locator('#panel .ware')).toHaveCount(6)
     for (const viewport of [
       { width: 820, height: 1180 },
       { width: 1180, height: 820 },
     ]) {
       await page.setViewportSize(viewport)
-      // The brass finials extend 7px beyond the dock border. Test the buttons themselves for clipping.
       const outside = await page.evaluate(() =>
-        [...document.querySelectorAll('#head,#dock,#panel,#panel .item,#dock button')].flatMap(e => {
+        [...document.querySelectorAll('#head,#dock,#panel,#dock button')].flatMap(e => {
           const r = e.getBoundingClientRect()
           return r.left < 0 || r.right > innerWidth || (e.id !== 'dock' && e.scrollWidth > e.clientWidth + 1)
             ? [[e.id || e.className, r.left, r.right, e.scrollWidth, e.clientWidth, innerWidth]]
@@ -150,6 +160,7 @@ test('iPad mit Schreibtischansicht · Wappen, Hochformat, Querformat und Hausbau
       )
       expect(outside).toEqual([])
     }
+    await button(page, 'shelf:2').tap()
     await button(page, 'tool:house').tap()
     await expect(page.locator('#tools')).toContainText('Wohnhaus')
     // Landscape has the same opening projection scaled by the screen height.
@@ -162,7 +173,8 @@ test('iPad mit Schreibtischansicht · Wappen, Hochformat, Querformat und Hausbau
     await expect(page.locator('#tools')).toBeHidden()
     const saved = await readSave(page)
     expect(saved.towns[0].buildings.at(-1)?.kind).toEqual('house')
-    await button(page, 'panel:build').tap()
+    await button(page, 'door:build').tap()
+    await button(page, 'shelf:3').tap()
     await button(page, 'tool:tower').tap()
     await button(page, 'close').tap()
     await expect(page.locator('#tools')).toBeHidden()
@@ -181,16 +193,16 @@ test('Im Königsforst die Banner finden, einen Trupp entsenden und wieder sammel
   await button(page, 'land:forst').click()
   await button(page, 'start:skirmish').click()
   await expect(page.locator('#quest')).toContainText('Bannerwacht')
-  await button(page, 'speed:4').click()
-  await button(page, 'panel:goal').click()
+  await pace(page, 4)
+  await button(page, 'door:court').click()
   await page.locator('#panel [data-do="banner:0"]').last().click()
   await expect(page.locator('#panel')).toBeHidden()
-  await button(page, 'panel:army').click()
+  await button(page, 'door:guard').click()
   await page.locator('#panel .army-entry').first().click()
   await button(page, 'form:wedge').click()
   await expect(button(page, 'take:0')).toBeEnabled({ timeout: 38000 })
   await button(page, 'take:0').click()
-  await button(page, 'speed:1').click()
+  await pace(page, 1)
   const s = await readSave(page)
   expect(s.mode).toBe('skirmish')
   expect(s.banners?.posts).toHaveLength(3)
@@ -211,12 +223,15 @@ test('Schmied, Zinnen, Fallgitter und freier Durchgang', async ({ page }) => {
   await button(page, 'dialog:new').click()
   await button(page, 'start:free').click()
   await expect(page.locator('#quest')).toContainText('Freies Spiel')
-  await button(page, 'speed:4').click()
-  await button(page, 'panel:build').click()
+  await pace(page, 4)
+  await button(page, 'door:build').click()
+  await button(page, 'shelf:1').click()
   await button(page, 'tool:smithy').click()
   await page.mouse.click(759, 358)
+  await button(page, 'door:court').click()
   await button(page, 'panel:castle').click()
   await button(page, 'job:keep').click()
+  await button(page, 'shelf:3').click()
   await button(page, 'tool:timber').click()
   await page.mouse.move(816, 521)
   await page.mouse.down()
@@ -235,7 +250,7 @@ test('Schmied, Zinnen, Fallgitter und freier Durchgang', async ({ page }) => {
   await expect(wall).toContainText('210 / 210')
   await wall.getByRole('button', { name: 'Tor öffnen' }).click()
   await expect(wall).toContainText('Alle dürfen passieren')
-  await button(page, 'panel:army').click()
+  await button(page, 'door:guard').click()
   await button(page, 'unit:3').click()
   await button(page, 'equip:3:mail').click()
   await button(page, 'station:0:3').click()
@@ -260,7 +275,7 @@ test('Wölfe · Schar mit dem Finger auswählen, Weg verlängern und die Chronik
     await page.goto('./')
     await ready(page)
     await button(page, 'pause').tap()
-    for (const act of ['panel:army', 'gather', 'unit:1', 'unit:2', 'gather:ready', 'assign:0', 'extend'])
+    for (const act of ['door:guard', 'gather', 'unit:1', 'unit:2', 'gather:ready', 'assign:0', 'extend'])
       await button(page, act).tap()
     await expect(button(page, 'assign:0')).toHaveClass(/lit/)
     await page.touchscreen.tap(703, 365)

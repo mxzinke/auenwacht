@@ -50,6 +50,16 @@ export class Input {
       },
       { passive: false }
     )
+    // Extra buttons and other words for hands without a mouse.
+    window.addEventListener(
+      'pointerdown',
+      e => {
+        if (a.busy || a.touch === (e.pointerType === 'touch')) return
+        a.touch = !a.touch
+        a.hud.draw()
+      },
+      true
+    )
     window.addEventListener('keydown', this.key)
     window.addEventListener('keyup', e => this.keys.delete(e.code))
     window.addEventListener('blur', () => this.clear())
@@ -67,10 +77,6 @@ export class Input {
     return { d: dist(a, b), angle: Math.atan2(b[1] - a[1], b[0] - a[0]), at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }
   }
   private down = (e: PointerEvent) => {
-    if (this.a.touch !== (e.pointerType === 'touch')) {
-      this.a.touch = !this.a.touch
-      this.a.hud.draw()
-    }
     if (this.a.intro || this.a.modal || this.a.busy) return
     e.preventDefault()
     this.canvas.setPointerCapture(e.pointerId)

@@ -326,6 +326,7 @@ export class Hud {
     select('arrival').inert = !!a.modal
     this.root.classList.toggle('hidden', a.hidden && !a.modal)
     if (!a.intro) this.open()
+    this.root.querySelector('.crown')!.classList.toggle('tidings', a.edition.ready && !a.net)
     a.sort(matters(a))
     this.root.classList.toggle('fine', a.settings.quality === 'high' || a.settings.quality === 'royal')
     const s = a.state

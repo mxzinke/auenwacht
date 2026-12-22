@@ -105,7 +105,7 @@ try {
   await expect(blue.locator('#realm')).toContainText('Blau')
   await expect(red.locator('#realm')).toContainText('Rot')
   console.log('Beide Burgen sind besetzt. Die Tore nach draußen sind geschlossen.')
-  await button(red, 'panel:army').click()
+  await button(red, 'door:guard').click()
   await button(red, 'troops').click()
   await button(red, 'form:shield').click()
   if (letters) await expect(button(red, 'form:shield')).toHaveClass(/lit/, opts)
@@ -117,7 +117,7 @@ try {
     [1, 0],
     [2, 2],
   ]) {
-    await button(blue, 'panel:army').click()
+    await button(blue, 'door:guard').click()
     await button(blue, 'unit:' + id).click()
     await button(blue, 'form:wedge').click()
     await button(blue, 'take:' + banner).click()

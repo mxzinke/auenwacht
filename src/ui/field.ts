@@ -489,7 +489,7 @@ export class Overlay {
       if (
         u.hp &&
         a.world.facing(u.at) &&
-        dist(u.at, [a.world.view.x, a.world.view.z]) < 12 + a.world.view.distance * 0.85
+        dist(u.at, [a.world.view.x, a.world.view.z]) < 12 + a.world.view.distance * 0.7
       ) {
         const selected = ids.includes(u.id)
         const col = u.side === 0 ? '#9bddff' : '#ff875a'

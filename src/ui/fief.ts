@@ -261,11 +261,7 @@ function guide(a: App) {
     first = card(
       'Der Grundstein ist gelegt',
       note('Die Höfe versorgen Eure Leute. Wie es weitergeht, bestimmt Ihr. Kehrt jederzeit hierher zurück.') +
-        row(
-          btn('book:requests', 'Bitten lesen', true),
-          btn('book:houses', 'Bündnisse'),
-          btn('book:parish', 'Pfarrei')
-        )
+        row(btn('book:requests', 'Zu den Briefen', true))
     )
   }
   const camps = m.places.flatMap((p, i) => (p.kind === 'camp' ? [i] : []))
@@ -327,8 +323,7 @@ function guide(a: App) {
           'Von Burg zu Burg',
           'Sucht eine alte Burgstelle. Eine Wache vor Ort und Vorräte für den Aufbau sichern Euch ein eigenes Lehen.'
         )
-      : '') +
-    row(btn('panel:castle', 'Burg ausbauen'), btn('dialog:map', 'Zur Landkarte', true))
+      : '')
   )
 }
 function request(a: App, q: Petition) {
@@ -581,13 +576,7 @@ function court(a: App) {
             'Zwei Trupps genügen. Mehr Teilnehmer bringen ein höheres Preisgeld. Der Hof gewinnt vier Ansehen.'
         ) + paid(a, 'serve:tourney:0', 'Turnier ausrufen', n.tourney, !blocked)
       )
-  return (
-    band(season(s, m), 'Wechsel in ' + time(next)) +
-    note(harvest(s, m).split(' · ')[1]) +
-    judgment +
-    festival +
-    row(btn('book:houses', 'Heirat & Bündnis'), btn('panel:castle', 'Burgen verwalten'))
-  )
+  return band(season(s, m), 'Wechsel in ' + time(next)) + note(harvest(s, m).split(' · ')[1]) + judgment + festival
 }
 const charity = [
   [

@@ -604,15 +604,36 @@
 .map-keys {
   display: none;
 }
+/* Two rows of two for the left thumb: turn above, near and far below. */
+#hud.touch #windrose > .icon-button,
 #hud.touch .map-keys {
   position: absolute;
-  right: calc(100% + 12px);
-  bottom: 0;
+  bottom: 56px;
+  right: calc(100% + 8px);
   display: grid;
+  background: var(--glass);
+}
+#hud.touch #windrose > .icon-button:first-child {
+  right: calc(100% + 58px);
+}
+#hud.touch .map-keys {
+  bottom: 0;
+  right: calc(100% + 13px);
+  grid-auto-flow: column;
   gap: 6px;
+  background: none;
 }
 .map-keys .icon-button {
   background: var(--glass);
+}
+.crown.tidings::after {
+  content: '';
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -22px 0 0 24px;
+  border-radius: 50%;
+  background: #e06d4c;
 }
 .fold {
   position: absolute;
@@ -647,6 +668,10 @@
 }
 
 @media (max-width: 1180px) {
+  #hud.touch.building #windrose > .icon-button:first-child,
+  #hud.touch.building #windrose > .icon-button:last-child {
+    display: none;
+  }
   #title b {
     font-size: 20px;
   }
@@ -764,6 +789,7 @@
   }
   #mini,
   .fold,
+  #hud.touch #windrose > .icon-button,
   #hud.touch .map-keys {
     display: none;
   }
@@ -852,6 +878,7 @@
   }
   #mini,
   .fold,
+  #hud.touch #windrose > .icon-button,
   #hud.touch .map-keys {
     display: none;
   }

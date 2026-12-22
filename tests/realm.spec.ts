@@ -3,20 +3,27 @@ import type { State } from '../src/state'
 
 const button = (page: Page, id: string) => page.locator('[data-do="' + id + '"]:visible').first()
 const shown = (page: Page) => expect(page.locator('#splash')).toBeHidden({ timeout: 45000 })
+/** One button walks through the three paces. */
+async function pace(page: Page, to: 1 | 2 | 4) {
+  const key = page.locator('[data-do="pace"]')
+  for (let i = 0; i < 3 && !(await key.textContent())?.includes(String(to)); i++) await key.click()
+  await expect(key).toContainText(String(to))
+}
 async function saved(page: Page) {
   await button(page, 'dialog:menu').click()
+  await button(page, 'dialog:restore').click()
   await page.locator('#dialog [data-do="save"]').click()
   await expect(page.locator('#shade')).toBeHidden()
   return page.evaluate(() => JSON.parse(localStorage.getItem('auenwacht.game.1')!) as State)
 }
 
 test('Hirschmark · vom unbeschriebenen Lehen bis zur Rettung von Erlenheim', async ({ page }) => {
-  test.setTimeout(210000)
+  test.slow()
   const faults: string[] = []
   page.on('pageerror', err => faults.push(err.message))
   await page.goto('./')
   await shown(page)
-  await expect(page.locator('#arrival')).toContainText('Euer erstes Lehen')
+  await expect(page.locator('#arrival')).toContainText('Der Winter ist vorüber')
   await expect(page.locator('#dock')).toBeHidden()
   expect(await page.evaluate(() => localStorage.getItem('auenwacht.auto.1'))).toBeNull()
   const name = page.locator('#inheritance')
@@ -37,7 +44,11 @@ test('Hirschmark · vom unbeschriebenen Lehen bis zur Rettung von Erlenheim', as
   expect(first.towns[0].buildings).toHaveLength(1)
   expect(first.squads.filter(u => !u.side)).toHaveLength(1)
   expect(first.realm?.visits).toHaveLength(28)
-  await button(page, 'dialog:map').click()
+  // Only what already matters is on the table.
+  await expect(page.locator('#dock .door')).toHaveCount(1)
+  await expect(page.locator('#quest')).toContainText('Willkommen auf Bärenfels am See')
+  await expect(page.locator('#day')).toContainText('1. März 1204')
+  await page.keyboard.press('m')
   await expect(page.locator('#chart')).toBeVisible()
   await expect(page.locator('.atlas [data-do="home"]')).toContainText('Bärenfels am See')
   await expect(page.locator('.atlas .rumour').first()).toBeVisible()
@@ -46,7 +57,7 @@ test('Hirschmark · vom unbeschriebenen Lehen bis zur Rettung von Erlenheim', as
   await expect(page.locator('#tools')).toContainText('Forsthaus')
   await expect(button(page, 'build-here')).toBeEnabled()
   await button(page, 'build-here').click()
-  await button(page, 'speed:4').click()
+  await pace(page, 4)
   await expect(page.locator('#quest')).toContainText('Steinbruch', { timeout: 35000 })
   await expect(page.locator('#quest')).toContainText('Erlenheim in Gefahr', { timeout: 60000 })
   await button(page, 'relief').click()
@@ -57,6 +68,8 @@ test('Hirschmark · vom unbeschriebenen Lehen bis zur Rettung von Erlenheim', as
   expect(result.realm?.houses[0].trust).toBeGreaterThanOrEqual(2)
   expect(result.realm?.visits[0].visited).toBe(true)
   expect(result.towns[0].buildings[1]).toMatchObject({ kind: 'woodcutter' })
+  await expect(button(page, 'door:guard')).toBeVisible()
+  await button(page, 'door:court').click()
   await button(page, 'panel:castle').click()
   await button(page, 'rename:0').click()
   await page.locator('#castle-name').fill('Rosenhöhe')
@@ -67,7 +80,7 @@ test('Hirschmark · vom unbeschriebenen Lehen bis zur Rettung von Erlenheim', as
   await expect(page.locator('#arrival')).toContainText('Rosenhöhe')
   await button(page, 'enter').click()
   await expect(page.locator('#stronghold')).toHaveText('Rosenhöhe')
-  await button(page, 'dialog:help').click()
+  await page.keyboard.press('F1')
   await expect(page.locator('.writ')).toContainText('Gegeben zu Rosenhöhe')
   expect(faults).toEqual([])
 })
@@ -129,7 +142,7 @@ test('Windrose · Pfeile, Norden, rechte Maustaste, Tasten und zwei Finger', asy
   }
 })
 
-test('Das Gewand der Mark · vier Stufen und einzelne Wünsche behalten', async ({ page }) => {
+test('Das Gewand der Mark · vier Stufen und ein Maler, der mitdenkt', async ({ page }) => {
   const faults: string[] = []
   page.on('pageerror', e => faults.push(e.message))
   page.on('console', m => {
@@ -138,22 +151,22 @@ test('Das Gewand der Mark · vier Stufen und einzelne Wünsche behalten', async 
   await page.setViewportSize({ width: 1024, height: 768 })
   await page.goto('./')
   await shown(page)
-  await button(page, 'dialog:menu').click()
-  await page.locator('#dialog [data-do="dialog:view"]').click()
+  await button(page, 'dialog:view').click()
+  await expect(button(page, 'quality:low')).toHaveClass(/lit/)
   const width = () => page.locator('#view').evaluate((el: HTMLCanvasElement) => el.width)
-  await button(page, 'quality:low').click()
   const simple = await width()
   await button(page, 'quality:royal').click()
   await expect.poll(width).toBeGreaterThan(simple * 1.6)
-  await button(page, 'detail:flora:2').click()
-  await button(page, 'detail:shade:1').click()
-  await expect(page.locator('#dialog')).toContainText('Nach Eurem Belieben')
   await page.reload()
   await shown(page)
-  await button(page, 'dialog:menu').click()
-  await page.locator('#dialog [data-do="dialog:view"]').click()
-  for (const [k, v] of Object.entries({ flora: 2, shade: 1, craft: 3, distance: 3, water: 3, clarity: 3 }))
-    await expect(button(page, 'detail:' + k + ':' + v)).toHaveClass(/lit/)
+  await button(page, 'dialog:view').click()
+  await expect(button(page, 'quality:royal')).toHaveClass(/lit/)
+  await button(page, 'quality:auto').click()
+  await expect(page.locator('#dialog')).toContainText('richtet sich nach Eurem Gerät')
+  await button(page, 'dismiss').click()
+  await button(page, 'enter').click()
+  // A software renderer cannot keep up with the royal picture.
+  await expect.poll(width, { timeout: 90000 }).toBeLessThan(simple * 1.6)
   expect(faults).toEqual([])
 })
 
@@ -162,7 +175,7 @@ test('Chronik · mit einer Abschrift weiterspielen und das frühere Lehen wieder
   browser,
   baseURL,
 }) => {
-  test.setTimeout(230000)
+  test.slow()
   const faults: string[] = []
   page.on('pageerror', err => faults.push(err.message))
   await page.goto('./')
@@ -170,8 +183,8 @@ test('Chronik · mit einer Abschrift weiterspielen und das frühere Lehen wieder
   await page.locator('#inheritance').fill('Schwanenblick')
   await button(page, 'enter').click()
   await button(page, 'pause').click()
-  await button(page, 'orbit:right').click()
-  await button(page, 'zoom:in').click()
+  await page.keyboard.press('e', { delay: 300 })
+  await page.keyboard.press('Equal')
   const state = await saved(page)
   await button(page, 'dialog:menu').click()
   await button(page, 'dialog:restore').click()
@@ -230,7 +243,7 @@ test('Chronik · mit einer Abschrift weiterspielen und das frühere Lehen wieder
 test('Die Abschrift ersetzt eine vollständig verlorene Chronik, ein anderer Schreiber bleibt unberührt', async ({
   page,
 }) => {
-  test.setTimeout(180000)
+  test.slow()
   const faults: string[] = []
   page.on('pageerror', err => faults.push(err.message))
   // Supply an actual writable handle in place of the system file picker.
@@ -254,13 +267,13 @@ test('Die Abschrift ersetzt eine vollständig verlorene Chronik, ein anderer Sch
   await page.locator('#inheritance').fill('Rabenburg')
   await button(page, 'enter').click()
   await button(page, 'dialog:menu').click()
+  await button(page, 'dialog:restore').click()
   const download = page.waitForEvent('download')
   await button(page, 'copy-book:-1').click()
   const file = await download
   expect(file.suggestedFilename()).toBe('Auenwacht-Rabenburg.auen')
-  await button(page, 'dialog:restore').click()
   await button(page, 'bind-book').click()
-  await expect(button(page, 'bind-book')).toContainText('abschließen')
+  await expect(button(page, 'bind-book')).toContainText('beenden')
   const s = JSON.parse(await readFile()) as State
   expect(s.towns[0].buildings[0]?.name).toBe('Rabenburg')
   await button(page, 'dismiss').click()
@@ -298,7 +311,7 @@ test('Die Abschrift ersetzt eine vollständig verlorene Chronik, ein anderer Sch
   expect(faults).toEqual([])
 })
 
-test('Spielmann · Im Hofrat haben Dorf, Saiten und Gefechte ihre eigene Lautstärke', async ({ page }) => {
+test('Spielmann · In den Einstellungen haben Dorf, Saiten und Gefechte ihre eigene Lautstärke', async ({ page }) => {
   const faults: string[] = []
   page.on('pageerror', err => faults.push(err.message))
   await page.addInitScript(() => {
@@ -325,12 +338,13 @@ test('Spielmann · Im Hofrat haben Dorf, Saiten und Gefechte ihre eigene Lautst�
   await page.goto('./')
   await shown(page)
   const mix = (name: string) => page.locator('[data-tune="' + name + '"]')
-  await button(page, 'sound').click()
+  await button(page, 'dialog:view').click()
   await expect.poll(volume).toBeGreaterThan(0.0001)
-  await button(page, 'dialog:menu').click()
+  await button(page, 'sound').click()
   await expect(mix('song')).toBeDisabled()
-  await button(page, 'music').click()
-  for (const name of ['song', 'land', 'signals']) await mix(name).fill('0')
+  await button(page, 'sound').click()
+  for (const name of await page.locator('[data-tune]').evaluateAll(all => all.map(e => e.getAttribute('data-tune')!)))
+    await mix(name).fill('0')
   await expect.poll(volume).toBeLessThan(0.00001)
   await mix('land').fill('87')
   await expect.poll(volume).toBeGreaterThan(0.0001)
@@ -338,7 +352,7 @@ test('Spielmann · Im Hofrat haben Dorf, Saiten und Gefechte ihre eigene Lautst�
   await mix('signals').fill('62')
   await page.reload()
   await shown(page)
-  await button(page, 'dialog:menu').click()
+  await button(page, 'dialog:view').click()
   await expect(mix('land')).toHaveValue('87')
   await expect(mix('song')).toHaveValue('31')
   await expect(mix('signals')).toHaveValue('62')
@@ -356,11 +370,12 @@ test('Gasse · im Hochformat bauen und bei fehlendem Stein den Anbau verwehren',
     await shown(page)
     await tap('enter')
     await tap('pause')
-    await tap('panel:build')
+    await tap('door:build')
+    await tap('shelf:2')
     await tap('tool:gable')
     await tap('houses:1')
     // After leaving the prologue the view settles over the first castle.
-    await page.waitForTimeout(1400)
+    await page.waitForTimeout(5000)
     await page.touchscreen.tap(189, 912)
     await expect(tools).toContainText('14 Holz · 10 Stein')
     await expect(button(page, 'build-here')).toBeEnabled()
@@ -372,7 +387,7 @@ test('Gasse · im Hochformat bauen und bei fehlendem Stein den Anbau verwehren',
       { kind: 'gable', at: [-13, -2.5] },
       { kind: 'gable', at: [-10.5, -2.5] },
     ])
-    await tap('speed:4')
+    await pace(page, 4)
     await expect(page.locator('.stock.g7').first()).toContainText('/22', { timeout: 55000 })
     await tap('pause')
     await page.touchscreen.tap(179, 846)
@@ -395,7 +410,7 @@ test('Gasse · im Hochformat bauen und bei fehlendem Stein den Anbau verwehren',
 })
 
 test('Die fünf Siegel · eine Antwort nach Erlenheim und ein Amt auf dem Landtag', async ({ browser, baseURL }) => {
-  test.setTimeout(215000)
+  test.slow()
   const problems: string[] = []
   for (const first of [true, false]) {
     const page = await browser.newPage({
@@ -413,30 +428,36 @@ test('Die fünf Siegel · eine Antwort nach Erlenheim und ein Amt auf dem Landta
       await page.locator('#book-file').setInputFiles('docs/chroniken/' + story + '.auen')
       await expect(page.locator('#arrival')).toBeHidden({ timeout: 45000 })
       await choose('pause')
-      await page.getByRole('button', { name: 'Hofbuch', exact: true }).click()
       const panel = page.locator('#panel')
       if (first) {
-        await choose('seal:0')
-        await expect(panel.locator('.missive')).toContainText('Jutta von Erlenheim')
-        await expect(panel.locator('.answer-pair .choice')).toHaveCount(2)
-        expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThan(2)
-        await choose('propose:1')
-        await expect(panel).toContainText('Armenküche')
-        await expect(panel).toContainText('alle kommenden Jahre')
-        await panel.locator('[data-do="seal:0"]').last().tap()
-        await choose('propose:0')
+        // The letter waits at the edge until the lord breaks its seal.
+        await page.locator('.post').tap()
+        const letter = page.locator('.parchment')
+        await expect(letter).toContainText('Jutta von Erlenheim')
+        await expect(letter.locator('.answer')).toHaveCount(2)
+        expect(await letter.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThan(2)
+        await letter.locator('[data-do="dismiss"]').tap()
+        await expect(page.locator('.post')).toHaveCount(0)
+        await choose('door:court')
+        await panel.locator('.pile .item').first().tap()
         await choose('serve:seal:0:0')
+        await expect(letter).toBeHidden()
+        await choose('book:houses')
+        await choose('seal:0')
         await expect(panel).toContainText('Unterwegs')
-        await choose('speed:4')
+        await pace(page, 4)
         await expect(panel).toContainText('Besiegelt · Winterkorn', { timeout: 62000 })
         await choose('pause')
         const game = await saved(page)
         expect(game.realm?.diet.seals).toEqual([0, null, null, null, null])
         expect(game.realm?.wagons).toHaveLength(0)
       } else {
+        await choose('door:court')
+        await panel.locator('.pile .item', { hasText: 'Der Landtag ruft' }).click()
+        await choose('serve:pledge:3')
+        await choose('book:houses')
         await panel.locator('[data-do="book:estate"]').click()
         await expect(panel).toContainText('Landvogt der Hirschmark')
-        await choose('serve:pledge:3')
         await expect(panel).toContainText('Amtsjahr 1')
         await expect(panel).toContainText('Die Spiele der Mark')
         const game = await saved(page)
@@ -451,7 +472,7 @@ test('Die fünf Siegel · eine Antwort nach Erlenheim und ein Amt auf dem Landta
 })
 
 test('Die Einladung ins Buch wahrt die eigene Burg und lässt sich ausschlagen', async ({ page }) => {
-  test.setTimeout(215000)
+  test.slow()
   const faults: string[] = []
   page.on('pageerror', e => faults.push(e.message))
   await page.goto('./?chronik=saat')

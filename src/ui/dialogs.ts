@@ -37,7 +37,7 @@ function option(act: string, t: string, on: boolean) {
 }
 function mapChoice(a: App) {
   return (
-    '<h3>Schauplatz</h3><div class="maps">' +
+    '<div class="maps">' +
     (['aue', 'forst'] as const)
       .map((l, i) =>
         action(
@@ -93,7 +93,7 @@ function library(a: App) {
       .join('')
   const playing = !a.intro && !a.net
   return (
-    title('Chroniken', true) +
+    title('Chroniken', !a.intro) +
     (pages
       ? '<div class="library">' + pages + '</div>'
       : '<p>Noch steht hier kein Buch. Eine Abschrift von einem anderen Gerät könnt Ihr gleich hier aufschlagen.</p>') +
@@ -265,7 +265,7 @@ function settings(a: App) {
   const s = a.settings
   const mix = s.mix as unknown as Record<string, number | undefined>
   return (
-    title('Einstellungen', true) +
+    title('Einstellungen', !a.intro) +
     '<h3>Bild</h3><div class="segments">' +
     ['auto', ...grades]
       .map((v, i) =>
@@ -385,84 +385,38 @@ function about(a: App) {
   )
 }
 function fresh(a: App) {
-  return (
-    title('Ein neues Kapitel', true) +
-    '<h3>Ein Land ohne Ende</h3><div class="scenarios">' +
+  const tale = (act: string, name: string, note: string, picture: number) =>
     action(
+      act,
+      name,
+      symbol(picture) + '<span><b>' + name + '</b><small>' + note + '</small></span>' + svg('right'),
+      'item',
+      false,
+      ''
+    )
+  return (
+    title('Neue Partie', !a.intro) +
+    '<div class="scenarios">' +
+    tale(
       'start:realm',
       'Das eigene Lehen',
-      symbol(12) +
-        '<span><b>Die Hirschmark</b><small>Beginnt mit einem Wohnturm. Entdeckt fremde Höfe, gründet Burgen und verbindet die Häuser.</small></span>' +
-        svg('right'),
-      'item',
-      false,
-      ''
+      'Ein Wohnturm, die weite Hirschmark und so viel Zeit, wie Ihr wollt.',
+      12
     ) +
-    '</div>' +
+    '</div><h3>Mitten im Geschehen</h3><div class="scenarios">' +
+    stories.map((s, i) => tale('excerpt:' + i, s.name, s.short, i ? 13 : 2)).join('') +
+    '</div><h3>Kurze Partien im Tal</h3>' +
     mapChoice(a) +
-    '<h3>Kurze Partien</h3><div class="scenarios">' +
-    action(
+    '<div class="scenarios">' +
+    tale(
       'start:campaign',
       'Die Grenzwacht',
-      symbol(11) +
-        '<span><b>Die Grenzwacht</b><small>Schließt einen Pakt, wehrt drei Angriffe ab oder nehmt die Gegenburg.</small></span>' +
-        svg('right'),
-      'item',
-      false,
-      ''
+      'Schließt einen Pakt, haltet drei Angriffen stand oder nehmt die Gegenburg.',
+      11
     ) +
-    action(
-      'start:skirmish',
-      'Die Bannerwacht',
-      symbol(13) +
-        '<span><b>Die Bannerwacht</b><small>Streitet mit dem Vogt von Rotenfels um drei Banner im Tal.</small></span>' +
-        svg('right'),
-      'item',
-      false,
-      ''
-    ) +
-    action(
-      'start:free',
-      'Freies Spiel',
-      symbol(8) +
-        '<span><b>Freies Spiel</b><small>Baut in Frieden mit vollen Speichern. Nur Euer Horn ruft zur Schlacht.</small></span>' +
-        svg('right'),
-      'item',
-      false,
-      ''
-    ) +
-    action(
-      'dialog:lan',
-      'Zweikampf',
-      symbol(12) +
-        '<span><b>Zweikampf</b><small>Ladet einen Gast in die Gegenburg. Wählt Burgduell oder Bannerwacht.</small></span>' +
-        svg('right'),
-      'item',
-      false,
-      ''
-    ) +
-    '</div>' +
-    '<h3>Mitten im Geschehen</h3><div class="scenarios">' +
-    stories
-      .map((s, i) =>
-        action(
-          'excerpt:' + i,
-          s.name,
-          symbol(i === 0 ? 0 : 12) +
-            '<span><b>' +
-            s.name +
-            '</b><small>' +
-            s.short +
-            '</small></span>' +
-            svg('right'),
-          'item',
-          false,
-          ''
-        )
-      )
-      .join('') +
-    '</div>' +
-    '<p class="fine">Der Schreiber bewahrt die drei letzten Partien und Eure versiegelte Chronik auf.</p>'
+    tale('start:skirmish', 'Die Bannerwacht', 'Streitet mit dem Vogt von Rotenfels um drei Banner.', 7) +
+    tale('start:free', 'Freies Spiel', 'Volle Speicher, kein Feind. Nur Euer eigenes Horn ruft zur Schlacht.', 8) +
+    '</div><p class="fine">Eure bisherige Partie liegt danach bei den Chroniken.</p>'
   )
 }
 
@@ -489,7 +443,7 @@ function help(a: App) {
         : a.state.mode === 'campaign'
           ? '<p>Am Tor steht die Wache, doch der Schmied fehlt uns noch. Weist ihm die Wiese östlich der Burg zu. Gebt ihm Eisen und Eichenholz für die ersten Schilde.</p><p>In der Grenzwacht bleiben uns vier Minuten, bis der Vogt von Rotenfels seine Schar entsendet.</p>'
           : a.state.mode === 'free'
-            ? '<p>Baut in Frieden. Wollt Ihr Euch im Kampf erproben, so ruft im Buch des Vogts mit dem Horn zum Angriff.</p>'
+            ? '<p>Baut in Frieden. Wollt Ihr Euch im Kampf erproben, so stoßt am Hof ins Horn.</p>'
             : a.state.banners
               ? '<p>Haltet mit Eurer Wache zwei der drei Banner. Eure Zeit zählt, solange Ihr die Mehrheit haltet. Ihr könnt auch das feindliche Tor brechen.</p>'
               : '<p>Schützt Euer Tor und erobert die Gegenburg. Ein Rammbock bricht Stein, braucht aber Geleit.</p>',
@@ -498,7 +452,7 @@ function help(a: App) {
     ) +
     '<div class="guide">' +
     (a.state.realm
-      ? '<h3>Über die Hirschmark</h3><p>Die Karte zeigt Euch Sterne. Wählt einen davon und entsendet die Wache, um den Ort zu erkunden. An einer Ruine könnt Ihr eine weitere Burg gründen. Gebt jeder Burg unter „Burg“ ihren eigenen Namen.</p><h3>Vom Rat und von den Häusern</h3><p>Im Hofbuch findet Ihr unter „Aufbau“ den nächsten Auftrag. Erfüllt Bitten, rettet Dörfer und schließt Bündnisse. Baut den Wohnturm zur Ringburg aus, damit der Saal ein Hochzeitsfest aufnehmen kann. Unter „Hof“ sprecht Ihr Recht.</p>'
+      ? '<h3>Über die Hirschmark</h3><p>Die Karte zeigt Euch Sterne. Wählt einen davon und entsendet die Wache, um den Ort zu erkunden. An einer Ruine könnt Ihr eine weitere Burg gründen. Gebt jeder Burg unter „Burg“ ihren eigenen Namen.</p><h3>Vom Hof und von den Häusern</h3><p>Am Hof liegen Eure Briefe. Was eilt, kommt mit rotem Siegel an den Rand des Tisches. Erfüllt Bitten, rettet Dörfer und schließt Bündnisse. Wo Ihr nicht selbst entscheiden wollt, entscheidet der Vogt. Baut den Wohnturm zur Ringburg aus, damit der Saal ein Hochzeitsfest aufnehmen kann.</p>'
       : '') +
     '<h3>Vom Korn zum Laib</h3><p>Die Bauern bringen Korn, der Müller mahlt Mehl, die Backstube liefert Brot. Wählt ein Haus, um den Weg seiner Träger zu sehen. Pflaster spart Zeit. Bei einer Erzader lohnt sich eine Mine.</p>' +
     '<h3>Vom Baugrund</h3><p>Weist dem Bauherrn mit dem Finger eine Stelle zu. Vor dem ersten Spatenstich zeigt er Euch Haus und Weg. Dreht den Bauplan mit dem runden Pfeil oder mit R. Tippt auf „Bauen“ oder noch einmal auf denselben Grund.</p><h3>Von Mauern und Toren</h3><p>Zieht die Mauer von einem Pfosten zum nächsten. Wählt das Torhaus, setzt das Tor und führt die Mauer am selben Pfosten weiter. Wählt ein Mauerstück, um ein Tor einzusetzen oder es auszubessern. Der Schmied liefert das Fallgitter. Eure Träger dürfen auch bei geschlossenem Tor zum Markt.</p>' +
@@ -506,7 +460,7 @@ function help(a: App) {
     '<p>Auf Wache fangen Speerträger Feinde binnen sechseinhalb Schritt ab. Mit „Halten“ bleiben sie an Ort und Stelle. Beim Wechsel der Schlachtordnung ruhen die Waffen kurz. Ein Überfall bringt bis zu sechs Waren und legt die Arbeit für 45 Sekunden lahm.</p>' +
     '<h3>Auf den Zinnen</h3><p>Wählt einen fertigen Wachturm oder den ausgebauten Wehrgang und ruft die Bogenschützen hinauf. Ein Trupp findet Deckung und schießt drei Schritt weiter. Fällt der Turm, sind die Männer verwundet. Ein neuer Marschbefehl ruft sie ins Feld zurück.</p>' +
     '<h3>Die Bannerwacht</h3><p>Haltet zwei der drei Banner für insgesamt zwei Minuten. Speere und Bögen brauchen acht ungestörte Sekunden, um ein Banner zu hissen. Umkämpfte Banner zählen für niemanden. Auch das Tor der Gegenburg bringt den Sieg.</p>' +
-    '<h3>Handgriffe</h3><dl><dt>Über das Land</dt><dd>Ziehen oder W A S D</dd><dt>Blick wenden</dt><dd>Pfeile an der Windrose, Q und E, rechte Maustaste ziehen oder zwei Finger drehen</dd><dt>Blick neigen</dt><dd>Windrose auf und ab ziehen oder Bild auf und Bild ab</dd><dt>Nach Norden</dt><dd>Windrose antippen oder N</dd><dt>Näher heran</dt><dd>Rad oder zwei Finger</dd><dt>Mit der Schar ziehen</dt><dd>Trupp wählen und F drücken. F erneut oder ziehen, um den Blick zu lösen.</dd><dt>Mehrere Trupps</dt><dd>Wache und Schar bilden oder Umschalt und wählen</dd><dt>Schar einteilen</dt><dd>Umschalt und 7, 8 oder 9</dd><dt>Schar rufen</dt><dd>7, 8 oder 9</dd><dt>Weiteres Ziel</dt><dd>Marschweg verlängern oder Umschalt und rechte Taste</dd><dt>Bauplan drehen</dt><dd>R</dd><dt>Weiterbauen</dt><dd>Umschalt halten</dd><dt>Ämter</dt><dd>1 bis 6</dd><dt>Alle zur Wacht</dt><dd>G</dd><dt>Zeit anhalten</dt><dd>Leertaste · nur allein</dd><dt>Zum Burghof</dt><dd>Pos1</dd><dt>Zurück</dt><dd>Esc oder rechte Taste</dd><dt>Freie Sicht</dt><dd>H</dd></dl></div>' +
+    '<h3>Handgriffe</h3><dl><dt>Über das Land</dt><dd>Ziehen oder W A S D</dd><dt>Blick wenden</dt><dd>Q und E, rechte Maustaste ziehen oder zwei Finger drehen</dd><dt>Blick neigen</dt><dd>Windrose auf und ab ziehen oder Bild auf und Bild ab</dd><dt>Nach Norden</dt><dd>Windrose antippen oder N</dd><dt>Näher heran</dt><dd>Rad oder zwei Finger</dd><dt>Mit der Schar ziehen</dt><dd>Trupp wählen und F drücken. F erneut oder ziehen, um den Blick zu lösen.</dd><dt>Mehrere Trupps</dt><dd>Wache und Schar bilden oder Umschalt und wählen</dd><dt>Schar einteilen</dt><dd>Umschalt und 7, 8 oder 9</dd><dt>Schar rufen</dt><dd>7, 8 oder 9</dd><dt>Weiteres Ziel</dt><dd>Marschweg verlängern oder Umschalt und rechte Taste</dd><dt>Bauplan drehen</dt><dd>R</dd><dt>Weiterbauen</dt><dd>Umschalt halten</dd><dt>Bauen, Volk, Wache, Hof, Karte</dt><dd>1 bis 5</dd><dt>Alle zur Wacht</dt><dd>G</dd><dt>Zeit anhalten</dt><dd>Leertaste · nur allein</dd><dt>Zum Burghof</dt><dd>Pos1</dd><dt>Zurück</dt><dd>Esc oder rechte Taste</dd><dt>Freie Sicht</dt><dd>H</dd></dl></div>' +
     '<div class="row">' +
     button('dismiss', a.intro ? 'Zurück' : a.state.realm ? 'Ins Land' : 'Ins Tal', true, 'check') +
     '</div>'
@@ -594,7 +548,7 @@ function letters(a: App) {
     '<p>' +
     (l.side
       ? 'Sendet dem Gastgeber Eure Antwort. Lasst diese Tafel offen, bis die Banner wehen.'
-      : 'Sendet Eurem Gast die Einladung. Er wählt unter <b>Duell</b> den Eintrag <b>Einladung lesen</b>. Lasst diese Tafel offen.') +
+      : 'Sendet Eurem Gast die Einladung. Er wählt unter <b>Zu zweit</b> den Eintrag <b>Einladung lesen</b>. Lasst diese Tafel offen.') +
     '</p><div class="row">' +
     button('brief:copy', 'Abschrift nehmen', true, 'book') +
     button('brief:save', 'Brief mitnehmen') +
@@ -608,7 +562,7 @@ function letters(a: App) {
 }
 
 function lan(a: App) {
-  const heading = title('Der Zweikampf', true)
+  const heading = title('Zu zweit', !a.intro)
   if (a.room)
     return (
       heading +
@@ -633,12 +587,13 @@ function lan(a: App) {
           button('dialog:answer', 'Einladung lesen', false, 'book') +
           '</div><p class="hint">Gebt die Briefe nur einander. Schließt Ihr das Tal, endet auch der Zweikampf.</p>'
         : '') +
-      '<h3>Mit kurzer Losung</h3><p>In der Fassung für daheim genügt <b>Duell</b> und <b>Gast einladen</b>. Der Gast folgt der Anschrift und nennt die Losung. So kann er auch nach einer Unterbrechung zurückkehren.</p>' +
+      '<h3>Mit kurzer Losung</h3><p>In der Fassung für daheim genügt <b>Zu zweit</b> und <b>Gast einladen</b>. Der Gast folgt der Anschrift und nennt die Losung. So kann er auch nach einer Unterbrechung zurückkehren.</p>' +
       homeLink()
     )
   }
   return (
     heading +
+    '<h3>Schauplatz</h3>' +
     mapChoice(a) +
     '<h3>Worum streitet Ihr?</h3>' +
     '<div class="row">' +
@@ -710,7 +665,7 @@ function match(a: App) {
       ) +
       '<div class="row">' +
       (a.status === 'closed'
-        ? button('leave', 'Zum Hofrat', true)
+        ? button('leave', 'Zur eigenen Burg', true)
         : button('dismiss', 'Zur Karte', true) + button('dialog:exit', 'Verlassen')) +
       '</div>'
     )
@@ -850,7 +805,7 @@ export function dialog(a: App) {
         '<p class="fine">' +
         (a.intro && !a.hasChronicle
           ? 'Ihr beginnt mitten in einer Partie. Wer mit einem Wohnturm anfangen möchte, wählt „Zurück“.'
-          : 'Der Schreiber legt Eure bisherige Partie in die Chronik. Unter „Aufschlagen“ könnt Ihr zurückkehren.') +
+          : 'Der Schreiber legt Eure bisherige Partie zu den Chroniken. Dort findet Ihr sie wieder.') +
         '</p>'
       )
     }

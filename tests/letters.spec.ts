@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test'
 const button = (p: Page, id: string) => p.locator('[data-do="' + id + '"]:visible').first()
 
 test('Zwei Briefe, zwei Burgen und ein gemeinsamer Ausgang ohne Vermittler', async ({ browser, baseURL }) => {
-  test.setTimeout(180000)
+  test.slow()
   const blue = await browser.newPage({ viewport: { width: 1060, height: 700 } })
   const red = await browser.newPage({
     viewport: { width: 960, height: 670 },
@@ -53,11 +53,11 @@ test('Zwei Briefe, zwei Burgen und ein gemeinsamer Ausgang ohne Vermittler', asy
     await red.locator('#castle-name').fill('Grünstein')
     await red.getByRole('button', { name: 'Namen besiegeln' }).click()
     await expect(red.locator('#stronghold')).toHaveText('Grünstein')
-    await button(blue, 'panel:goal').click()
+    await button(blue, 'door:court').click()
     await expect(blue.locator('#panel')).toContainText('Grünstein')
     await expect(blue.locator('#stronghold')).toHaveText('Hirschfels')
     for (const p of [red, blue]) {
-      await button(p, 'panel:army').click()
+      await button(p, 'door:guard').click()
       await button(p, 'troops').click()
       const form = p === blue ? 'form:wedge' : 'form:shield'
       await button(p, form).click()
@@ -65,13 +65,13 @@ test('Zwei Briefe, zwei Burgen und ein gemeinsamer Ausgang ohne Vermittler', asy
     }
     await button(blue, 'take:0').click()
     await button(red, 'close').click()
-    await button(red, 'panel:goal').click()
+    await button(red, 'door:court').click()
     await button(red, 'surrender').click()
     await button(red, 'confirm-surrender').click()
     await expect(blue.locator('#dialog h2')).toHaveText('Sieg')
     await expect(red.locator('#dialog h2')).toHaveText('Niederlage')
     await button(red, 'leave').click()
-    await expect(red.locator('#dialog h2')).toHaveText('Der Hofrat')
+    await expect(red.locator('#dialog .menu-top')).toBeVisible()
     await expect(blue.locator('#dialog h2')).toHaveText('Sieg')
     expect(errors).toEqual([])
     expect(other).toEqual([])
