@@ -11,11 +11,13 @@ import {
   mix,
   mirror,
   dist,
+  built,
   radius,
   segment,
 } from '../state'
 import { Random, noise, smooth, tau } from './random'
 import { bridgeY } from './castle'
+import { planks, stageEnd, waterline } from './fisher'
 import { cover, groundDetail } from './sward'
 import type { Fair } from './fair'
 import { furrow } from '../realm'
@@ -42,6 +44,7 @@ export class Land {
   readonly g: Ground
   readonly roads: Road[] = []
   lanes: Lane[] = []
+  private stages: { at: Point; yaw: number }[] = []
   readonly terrain: T.Mesh<T.PlaneGeometry, T.MeshLambertMaterial>
   private canvas = document.createElement('canvas')
   private glow = document.createElement('canvas')
@@ -246,7 +249,16 @@ export class Land {
     return blend - twist * (x0 + z0 <= size ? x0 * z0 : (size - x0) * (size - z0))
   }
   walk(x: number, z: number) {
-    const y = this.y(x, z)
+    let y = this.y(x, z)
+    for (const { at, yaw } of this.stages) {
+      const a = x - at[0],
+        b = z - at[1]
+      if (Math.abs(a) > stageEnd || Math.abs(b) > stageEnd) continue
+      const v = a * Math.sin(yaw) + b * Math.cos(yaw)
+      if (v < 1.2 || v > stageEnd || Math.abs(a * Math.cos(yaw) - b * Math.sin(yaw)) > 0.6) continue
+      const base = this.y(...at) + 0.035
+      y = Math.max(y, base + planks(v, base - waterline))
+    }
     return this.river && x > 10.9 && x < 21.1 && Math.abs(z - 2.5) < 1.29 ? Math.max(y, bridgeY(x)) : y
   }
   soldierY(u: Squad) {
@@ -516,6 +528,9 @@ export class Land {
     this.roads.length = 0
     this.roads.push(...this.baseRoads)
     this.lanes = streets(state)
+    this.stages = state.towns.flatMap(t =>
+      t.buildings.flatMap(b => (b?.kind === 'fisher' && built(b) ? [{ at: b.at, yaw: b.bearing ?? 0 }] : []))
+    )
     for (const lane of this.lanes) {
       this.roads.push({
         a: project(lane.a, lane.face, -0.917, -0.078),

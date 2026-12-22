@@ -57,7 +57,7 @@ const guides: [string, string, Point][] = [
   ['Im Wind', 'Ein Sack Korn wird in der Windmühle zu zwei Säcken Mehl. Haltet die Wege kurz.', [-1, 4]],
   [
     'Brot für die Wache',
-    'Die Backstube backt zwei Laibe aus einem Sack Mehl. Damit versorgt Ihr die Familien und die Wache.',
+    'Die Backstube backt zwei Laibe aus einem Sack Mehl. Das ist Speise für die Familien und die Wache.',
     [-1, -8],
   ],
   [
@@ -94,7 +94,7 @@ const effects = {
   quarry: 'Die Stollen liefern Baustoffe und Eisen.',
   camp: 'Eine Grenzwache vertreibt die Räuber. Von hier brechen keine neuen Scharen auf. Eure Schützen halten Wache.',
   shrine: 'Pilger weisen Euch den Weg zu einem weiteren Ort.',
-  hamlet: 'Die Bauern liefern Brot und Getreide.',
+  hamlet: 'Die Bauern liefern Speise und Getreide.',
   ruin: 'Hier könnt Ihr eine weitere Burg gründen und ringsum ein neues Dorf bauen.',
   port: 'Der Handel mit Salz und Holz öffnet Euch die Kassen der Schiffer.',
 }
@@ -654,7 +654,7 @@ function court(a: App) {
 const charity = [
   [
     'Armenbrot',
-    'Das bedürftigste besuchte Dorf erhält Brot. Plünderungsschäden werden behoben. Ihr gewinnt zwei Vertrauen und drei Ansehen.',
+    'Das bedürftigste besuchte Dorf erhält Speise. Plünderungsschäden werden behoben. Ihr gewinnt zwei Vertrauen und drei Ansehen.',
   ],
   ['Siechenhaus', 'Die Schwestern pflegen Eure Verwundeten. Sie erholen sich doppelt so schnell, auch im Lazarett.'],
   ['Schreibstube', 'Die Schreiber verfassen Geleitbriefe. Jede erfüllte Bitte bringt zwei Taler mehr.'],
@@ -765,7 +765,7 @@ function parish(a: App) {
             band(escape(p.name), f.badges[i] ? 'Zeichen von ' + (1203 + f.badges[i]) : placeNames[p.kind]) +
             note(
               p.kind === 'abbey'
-                ? 'Die Brüder teilen vier Brote und drei Sack Mehl. Sie lehren Eure Schreiber.'
+                ? 'Die Brüder teilen vier Speise und drei Sack Mehl. Sie lehren Eure Schreiber.'
                 : 'Am Wegkreuz sammeln die Pilger fünf Taler.'
             ) +
             row(btn('visit:' + i, 'Ort zeigen'), f.badges[i] === year ? '<small>Wieder im Frühjahr</small>' : '') +

@@ -111,7 +111,7 @@ const kinds: Partial<Record<string, [string, string, Voice, Voice]>> = {
   mine: ['Bergknappe', 'Bergfrau', 'craftsman', 'farmer_f'],
   smithy: ['Schmied', 'Schmiedin', 'craftsman', 'farmer_f'],
   stable: ['Stallknecht', 'Stallmagd', 'farmer_m', 'farmer_f'],
-  fishery: ['Fischer', 'Fischerin', 'fisher', 'farmer_f'],
+  fisher: ['Fischer', 'Fischerin', 'fisher', 'farmer_f'],
   market: ['Händler', 'Händlerin', 'merchant', 'farmer_f'],
 }
 const settlers: [string, string, Voice, Voice][] = [
@@ -130,8 +130,6 @@ const guilds: [string, string][] = [
   ['Steinmetz', 'quarry'],
 ]
 const feminine = (look: number) => look % 2 === 1
-/** The fishing hut is new in the valley. Any spelling will do. */
-const calling = (kind: string) => (kind.startsWith('fish') ? 'fishery' : kind)
 
 export function hash(a: number, b = 0) {
   let h = (Math.imul(a | 0, 0x9e3779b1) ^ Math.imul((b + 0x5bd1) | 0, 0x85ebca6b)) >>> 0
@@ -157,14 +155,14 @@ function christen(key: number, seed: number, female: boolean, age: Age, foe: boo
 
 function workplace(s: State, side: number, site: number) {
   const b = s.towns[side]?.buildings[site]
-  return b ? (kinds[calling(b.kind)] ?? null) : null
+  return b ? (kinds[b.kind] ?? null) : null
 }
 /** A cheap family tie to somebody who can be found in the valley as well. */
 function relative(key: number, seed: number, land: Land, side: number, female: boolean, age: Age) {
   const { state: s } = land
   const h = hash(key % 1e6, seed + groupOf(key) * 31)
   if (h % 5 < 2) return ''
-  const works = s.towns[side].buildings.flatMap((b, i) => (b && kinds[calling(b.kind)] && built(b) ? [i] : []))
+  const works = s.towns[side].buildings.flatMap((b, i) => (b && kinds[b.kind] && built(b) ? [i] : []))
   const site = pick(works, h >>> 4)
   if (site === undefined) return ''
   const other = personKey(Group.worker, side * 1000 + site)
@@ -213,7 +211,7 @@ export function identify(key: number, look: number, land: Land): Person {
   const families = pick(settlers, h >>> 5)
   switch (group) {
     case Group.worker: {
-      const kind = calling(s.towns[side].buildings[site]?.kind ?? '')
+      const kind = s.towns[side].buildings[site]?.kind ?? ''
       settle(kinds[kind] ?? families, kind)
       if (kind === 'church') {
         trade = 'Mönch'
@@ -361,7 +359,7 @@ export function identify(key: number, look: number, land: Land): Person {
   }
 }
 
-const wants: Partial<Record<Kind | 'fishery', string>> = {
+const wants: Partial<Record<Kind, string>> = {
   mill: 'Wartet auf Korn und zählt derweil die Flügel.',
   bakery: 'Wartet auf Mehl. Der Ofen gähnt schon.',
   smithy: 'Wartet auf Eisen und hämmert auf dem Tisch herum.',
@@ -375,7 +373,7 @@ const goTo: Partial<Record<string, string>> = {
   mine: 'Zum Bergwerk',
   smithy: 'Zur Schmiede',
   stable: 'Zum Marstall',
-  fishery: 'Zur Fischerhütte',
+  fisher: 'Zur Fischerhütte',
 }
 export interface Mood {
   text: string
@@ -430,7 +428,7 @@ export function mood(p: Person, land: Land): Mood {
   if (group === Group.driver) return { text: 'Kennt jedes Schlagloch beim Vornamen.', action: follow }
   if (group === Group.pilgrim) return { text: 'Hat Blasen an den Füßen und Frieden im Gemüt.', action: follow }
   const b = p.site >= 0 ? s.towns[p.side].buildings[p.site] : null
-  const kind = b ? calling(b.kind) : ''
+  const kind = b ? b.kind : ''
   if (own && b && group === Group.worker) {
     const visit = goTo[kind] ? { label: goTo[kind]!, act: 'folk:visit:' + p.site } : undefined
     if (b.phase === 'building' || b.phase === 'arriving')

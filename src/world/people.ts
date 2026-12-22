@@ -26,7 +26,7 @@ import { Skin } from './materials'
 import { tau } from './random'
 import { caravan } from './caravan'
 import { cavalry, LANCE_GRIP } from './cavalry'
-import { fieldkit } from './equipment'
+import { fieldkit, rodLength } from './equipment'
 import {
   tailor as rings,
   arm,
@@ -216,7 +216,7 @@ function cargo(kind: number) {
   const k = new Kit()
   const leather = 0x66371f,
     twine = 0xd4a265
-  if (kind !== 4)
+  if (kind !== 4 && kind !== 6)
     for (const d of [-1, 1]) {
       k.tube([d * 0.096, 0.536, 0.057], [d * 0.091, 0.718, 0.061], 0.013, 0.014, leather)
       k.tube([d * 0.091, 0.718, 0.061], [d * 0.089, 0.753, -0.016], 0.014, 0.014, leather)
@@ -261,7 +261,7 @@ function cargo(kind: number) {
       k.blob(...end, 0.016, 0.047, 0.016, i % 3 ? Straw : Gold)
     }
     for (const h of [0.504, 0.675]) k.cylinder(0, h, -0.175, 0.118, 0.123, 0.032, leather, 12)
-  } else if (kind === 4) {
+  } else if (kind === 4 || kind === 6) {
     // The flat wicker basket fits both palms. Long scoring marks catch
     // the light on the loaves, separate from the woven rim.
     for (let j = 0; j < 4; j++)
@@ -274,6 +274,16 @@ function cargo(kind: number) {
         if (j === 0) k.tube(p(i), [p(i)[0] * 1.2, 0.557, p(i)[2]], 0.006, 0.007, twine, Skin.Plain, 5, false)
       }
     k.box(0, 0.466, 0.229, 0.264, 0.021, 0.149, Wood, Skin.Board)
+    if (kind === 6) {
+      for (let i = 0; i < 6; i++) {
+        const x = 0.085 * Math.sin(i * 2.6),
+          z = 0.229 + 0.052 * Math.cos(i * 1.9),
+          c = i % 2 ? 0xaab8bd : 0x8fa2a8
+        k.blob(x, 0.544 + i * 0.006, z, 0.098, 0.027, 0.037, c, 0.7, 0.03, Skin.Plain, true)
+        k.tri([x + 0.085, 0.548, z], [x + 0.152, 0.571, z + 0.034], [x + 0.152, 0.571, z - 0.034], 0x7b8d93)
+      }
+      return k
+    }
     for (const d of [-1, 1]) {
       k.blob(0.076 * d, 0.548, 0.224, 0.081, 0.063, 0.108, 0xe49948, 0.81, 0.01, Skin.Plain, true)
       for (let i = 0; i < 3; i++)
@@ -300,6 +310,7 @@ const freight: Partial<Record<Building['kind'], number>> = {
   farm: 2,
   mill: 3,
   bakery: 4,
+  fisher: 6,
   mine: 5,
 }
 
@@ -667,7 +678,7 @@ export class People {
       return mark
     })
     this.shields = [0, 1].map(s => make(shield(s), 42))
-    this.loads = [0, 1, 2, 3, 4, 5].map(i => make(cargo(i), 75))
+    this.loads = [0, 1, 2, 3, 4, 5, 6].map(i => make(cargo(i), 75))
     const arrow = new Kit()
     arrow.box(0, 0, 0, 0.028, 0.028, 0.776, Dark)
     arrow.box(0, 0, -0.334, 0.071, 0.036, 0.107, Cream)
@@ -756,7 +767,7 @@ export class People {
     costume?: Wardrobe,
     size = 1,
     gesture = 0,
-    tool?: 'axe' | 'pick' | 'hammer' | 'sickle' | 'staff',
+    tool?: 'axe' | 'pick' | 'hammer' | 'sickle' | 'staff' | 'rod',
     travelled?: number
   ) {
     const { who, small, seated, lit } = this
@@ -863,10 +874,10 @@ export class People {
         ? strike * 0.124 +
           (tool === 'sickle'
             ? 0.244 + 0.395 * (1 - swing)
-            : tool && tool !== 'staff'
+            : tool && tool !== 'staff' && tool !== 'rod'
               ? 0.118 * (1 - swing)
               : 0.039 * walking)
-        : load === 4
+        : load === 4 || load === 6
           ? 0.013
           : 0.119)
     const sway = 0.036 * walking * step + 0.011 * breathing
@@ -903,6 +914,25 @@ export class People {
           y = 0.548 + 0.025 * lift
           z = 0.218 - stride * 0.31
           this.pilgrims!.staff.emit(x, y, z, -0.112 + stride * 0.61, 0, 0, 0.91, 1.08, 0.91)
+        } else if (tool === 'rod') {
+          // Every now and then the angler strikes and lifts the line.
+          const bite = Math.max(0, Math.sin(t * 0.46 + n)) ** 24
+          const tilt = 1.02 - 0.42 * bite + 0.024 * breathing
+          x = 0.118
+          y = 0.482 + 0.05 * bite
+          z = 0.236
+          this.gear.rod.emit(x, y, z, tilt)
+          const reach = y + rodLength * Math.cos(tilt)
+          this.gear.line.emit(
+            x,
+            reach,
+            z + rodLength * Math.sin(tilt),
+            0.03 * breathing,
+            0,
+            0,
+            1,
+            reach + 0.38 - 0.35 * bite
+          )
         } else if (tool === 'sickle') {
           x = 0.122 + 0.136 * Math.sin(t * 4.8 + n)
           y = 0.363 + 0.114 * swing
@@ -937,6 +967,10 @@ export class People {
           z = 0.216 + 0.109 * lunge
           this.ceremony!.sword.emit(x, y, z, 0.28 + lunge * 1.415, 0, 0.096)
         }
+      } else if (tool === 'rod') {
+        x = 0.052
+        y = 0.446
+        z = 0.198
       } else if (soldier?.shield || tourney) {
         x = -0.136
         y = 0.565 + 0.019 * breathing + 0.061 * strike
@@ -958,7 +992,7 @@ export class People {
         x = d * (0.191 + 0.081 * Math.sin(gesture))
         z = (costume ? 0.28 : 0.242) * Math.sin(gesture)
         y = 0.717 - 0.274 * Math.cos(gesture * 1.24)
-      } else if (load === 4) {
+      } else if (load === 4 || load === 6) {
         x = 0.184 * d
         y = 0.471
         z = 0.225
@@ -1767,7 +1801,24 @@ export class People {
             'hammer'
           )
         }
-        if (b.phase === 'working' && b.on && b.kind !== 'house') {
+        if (b.phase === 'working' && b.on && b.kind === 'fisher') {
+          const yaw = b.bearing ?? 0
+          const turn = 0.24 * Math.sin(t * 0.13 + n)
+          this.draw(
+            project(b.at, yaw, 0.12, 4.47),
+            yaw + turn,
+            t,
+            0,
+            n,
+            undefined,
+            undefined,
+            0,
+            undefined,
+            1,
+            0,
+            'rod'
+          )
+        } else if (b.phase === 'working' && b.on && b.kind !== 'house') {
           const a = Math.sin(t * 0.81 + n),
             dx = 0.14 + a * 0.443 + side * Math.PI
           const r = radius(b.kind) * 0.798

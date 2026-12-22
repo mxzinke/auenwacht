@@ -25,6 +25,7 @@ import type { Aperture } from './stands'
 import { water, WaterMirror } from './water'
 import { house, construction, sails } from './houses'
 import { fittings } from './trades'
+import { waterline } from './fisher'
 import { storefront } from './guilds'
 import { FloraPaint } from './canopy'
 import { vegetation, Flora } from './nature'
@@ -293,7 +294,7 @@ export class World {
           : castle(side, t.keep, t.infirmary)
         : b.kind === 'tower'
           ? watchtower(side, manned)
-          : house(b.kind, i, side, ornate, ends, !!b.guild)
+          : house(b.kind, i, side, ornate, ends, !!b.guild, this.landscape.y(x, z) + 0.035 - waterline)
     if (b.guild) storefront(m, b.guild.trade, i, b.kind === 'gable')
     if (
       ornate &&
@@ -345,7 +346,7 @@ export class World {
         .map(t =>
           JSON.stringify([
             t.paving,
-            t.buildings.map(b => b && [b.kind, b.at, b.path, b.bearing, b.rank]),
+            t.buildings.map(b => b && [b.kind, b.at, b.path, b.bearing, b.kind === 'fisher' ? built(b) : b.rank]),
             t.walls.map(w => [w.a, w.b]),
           ])
         )
