@@ -4,9 +4,11 @@ import { drawChart } from './cartography'
 import { arrival } from './arrival'
 import type { App } from '../app'
 import { clamp, time } from '../state'
-import { goods, goodIcon, svg, iconBtn, action } from './icons'
-import { mood, panel } from './panels'
+import { svg, iconBtn, action } from './icons'
+import { panel } from './panels'
+import { inventory, storeroom } from './stores'
 import { toolInfo } from './build'
+import { lindenDoor } from './linden'
 import { counsel } from './counsel'
 import { dialog, landscapeName, heraldBanner } from './dialogs'
 import { Minimap, Overlay } from './field'
@@ -46,56 +48,11 @@ function patch(el: HTMLElement, html: string) {
 }
 const select = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 
-/** Only what the household has already held in its hands. Flour is part of
- * the bakery and stays in the stores. */
-function inventory(a: App) {
-  const town = a.town,
-    town2 = a.state.realm?.borough
-  const items = town.stock.flatMap((amount, i) => {
-    if (i === 3 || !(amount || town.produced[i] || town.spent[i])) return []
-    const short = (i === 4 && (!amount || town2?.short)) || (i === 0 && town2?.cold)
-    const full = amount >= a.catalog.limit
-    return [
-      action(
-        'panel:ledger',
-        goods[i] + ' ' + amount,
-        goodIcon(i) + '<b>' + amount + '</b>',
-        'stock g' + i + (short ? ' short' : '') + (full ? ' full' : ''),
-        false,
-        goods[i] + (short ? ' · Es reicht nicht' : full ? ' · Das Lager ist voll' : '')
-      ),
-    ]
-  })
-  const f = a.state.realm?.favour,
-    free = town.homes - town.residents
-  items.push(
-    action(
-      'panel:ledger',
-      'Einwohner ' + town.residents + ' von ' + town.homes,
-      goodIcon(7) + '<b>' + town.residents + '<small>/' + town.homes + '</small></b>',
-      'stock g7',
-      false,
-      free > 0 ? 'Einwohner · ' + free + ' Schlafplätze frei' : 'Einwohner · Alle Betten belegt'
-    )
-  )
-  if (f)
-    items.push(
-      action(
-        'panel:ledger',
-        'Die Leute sind ' + mood(f.value),
-        svg('heart') + '<b>' + Math.round(f.value) + '</b>' + (f.trend ? svg(f.trend > 0 ? 'up' : 'down') : ''),
-        'stock favour' + (f.mood === 'sore' ? ' short' : ''),
-        false,
-        ['Die Leute sind ' + mood(f.value) + '.', ...f.reasons.map(r => r.text + '.')].join(' ')
-      )
-    )
-  return items.join('')
-}
-
 function pacing(a: App) {
   if (a.net)
     return action('dialog:match', 'Zweikampf', svg('people') + '<time>' + time(a.state.tick) + '</time>', 'network')
   return (
+    lindenDoor(a) +
     iconBtn(
       'pause',
       a.paused ? 'Weiter · Leertaste' : 'Anhalten · Leertaste',
@@ -197,6 +154,7 @@ export class Hud {
         </div>
       </header>
       <div id="almanac" class="glass"></div>
+      <div id="stores" class="glass" aria-label="Weitere Vorräte"></div>
       <div id="gains" aria-hidden="true"></div>
       <aside id="quest"></aside>
       <aside id="herald" aria-live="polite"></aside>
@@ -220,6 +178,7 @@ export class Hud {
         this.hideTip()
         void a.act(el.dataset.do!)
       } else if (a.almanac && !(e.target as Element).closest('#almanac')) void a.act('almanac')
+      else if (a.stores && !(e.target as Element).closest('#stores')) void a.act('stores')
       else if (e.target === select('shade')) a.dismiss()
     })
     this.root.addEventListener('submit', e => {
@@ -299,14 +258,14 @@ export class Hud {
   /** A small number rises beside each good that has just arrived. */
   private gains() {
     const a = this.a,
-      now = [...a.town.stock]
-    now[7] = a.town.residents
+      now = [...a.town.stock, a.town.residents]
     const step = a.state.tick - this.counted
     // Never report a restored book or another castle as a delivery.
     if (this.counted >= 0 && step > 0 && step < 400 && !a.intro && !a.modal)
       now.forEach((n, i) => {
         const more = n - (this.held[i] ?? 0)
-        const seat = more > 0 && this.root.querySelector<HTMLElement>('.stock.g' + i)
+        const seat =
+          more > 0 && this.root.querySelector<HTMLElement>(i < a.town.stock.length ? '.stock.g' + i : '.residents')
         if (!seat) return
         const r = seat.getBoundingClientRect(),
           el = document.createElement('b')
@@ -365,6 +324,8 @@ export class Hud {
     )
     select('date').setAttribute('aria-expanded', String(a.almanac))
     patch(select('almanac'), a.almanac ? almanac(a) : '')
+    patch(select('stores'), storeroom(a))
+    select('stores').hidden = !a.stores || !s.realm
     patch(select('tempo'), pacing(a))
     patch(select('dock'), dock(a))
     patch(select('quest'), counsel(a))
@@ -412,7 +373,7 @@ export class Hud {
           d.className = 'd-' + m
           if (m === 'map') centreHome(d)
           const next =
-            d.querySelector<HTMLInputElement>('#join-code,#castle-name') ||
+            d.querySelector<HTMLInputElement>('#join-code,#castle-name,[data-focus]') ||
             d.querySelector<HTMLElement>('button:not(.tiny, .quiet, :disabled)') ||
             d.querySelector<HTMLElement>('button')
           next?.focus({ preventScroll: true })

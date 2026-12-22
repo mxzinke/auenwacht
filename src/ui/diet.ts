@@ -353,7 +353,7 @@ export function estate(a: App) {
             (n < 3
               ? ''
               : ring
-                ? row(btn('panel:castle', 'Zuerst zur Ringburg ausbauen'))
+                ? row(btn('panel:castle', 'Zuerst zum Palas ausbauen'))
                 : row(btn('serve:pledge:' + i, 'Amt übernehmen', true, false, duty.name + ' · Für ein Jahr zusagen')))
         )
       })

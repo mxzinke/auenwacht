@@ -5,6 +5,9 @@ import { action, escape, svg, type Sign } from './icons'
 import { objective } from './panels'
 import { nextNeed, reinforcements, reliefOrder } from './fief'
 import { sealCount } from './diet'
+import { chips, plotWord } from './plots'
+import { hungerCard } from './granary'
+import { leafLine } from './linden'
 
 /** What the steward says when a chapter of the foundation begins. */
 const calls = [
@@ -15,8 +18,13 @@ const calls = [
   'Korn allein kaut sich schlecht. Eine Mühle muss her.',
   'Das Mehl wartet auf eine Backstube.',
   'Händler ziehen vorbei. Gebt ihnen einen Platz.',
-  'Im Berg schimmert Erz.',
+  'Bruchstein ist schief. Ein Steinmetz macht Quader daraus.',
+  'Im Berg schimmert Eisen. Setzt das Bergwerk an die Ader.',
+  'Erz schmilzt nur mit Kohle. Ein Köhler gehört in den Wald.',
+  'Erz und Kohle sind da. Nun eine Schmelzhütte.',
   'Eisen haben wir. Nun fehlt der Schmied.',
+  'Die Wache braucht Drill. Baut einen Übungsplatz.',
+  'Das Tal wünscht sich Glocken. Ernennt einen Baumeister für die Kirche.',
 ]
 const roof = 'Für neue Leute fehlt noch ein Dach.'
 const thanks = [
@@ -27,8 +35,13 @@ const thanks = [
   'Die Flügel drehen sich. Der Müller behauptet, er habe den Wind bestellt.',
   'Riecht Ihr das? Frisches Brot. Die Wache steht plötzlich vor der Backstube.',
   'Der Markt ist eröffnet. Es wird gefeilscht, gelobt und ein wenig gelogen.',
+  'Der Steinmetz klopft. Seine Quader sind gerader als manche Ausrede.',
   'Die Bergleute bringen Erz und sehr schwarze Hemden.',
-  'Der Amboss klingt. Von nun an steht Ihr auf eigenen Füßen.',
+  'Der Meiler raucht. Die Wäsche im Dorf ist jetzt grau, die Kohle schwarz.',
+  'Das erste Metall fließt. Der Schmelzer hat dabei seine Brauen verloren.',
+  'Der Amboss klingt. Eure Wache bekommt endlich etwas Scharfes in die Hand.',
+  'Auf dem Übungsplatz wird gebrüllt. Das nennt man dort Unterricht.',
+  'Die Glocke läutet. Von nun an steht Ihr auf eigenen Füßen.',
 ]
 
 interface Word {
@@ -58,6 +71,14 @@ function lines(a: App): Word {
       ? { say, label: 'Hilfe senden' + (wait > 0 ? ' · ' + time(wait) : ''), act: 'relief', urgent: true }
       : { say, label: 'Trupps wählen', act: 'panel:army', urgent: true }
   }
+  const feud = r.feuds.current
+  if (feud?.stage === 'marching')
+    return {
+      say: m.feuds.lords[feud.lord].name + ' stürmt das Tor.',
+      label: 'Zum Tor',
+      act: 'feud-look',
+      urgent: true,
+    }
   if (r.borough.short)
     return { say: 'Die Speise reicht nicht für alle.', label: 'Zur Küche', act: 'panel:ledger', urgent: true }
   if (r.borough.cold)
@@ -116,7 +137,7 @@ function speech(a: App): (Word & { rest: string }) | undefined {
     const stop = remark.search(/[.?!] /) + 1 || remark.length
     return { ...lines(a), say: remark.slice(0, stop), rest: remark.slice(stop).trim() }
   }
-  if (!r || !a.settings.tips || r.attack || r.chapter > 9) return
+  if (!r || !a.settings.tips || r.attack || r.chapter > calls.length) return
   const first = a.town.buildings.find(b => b?.kind === 'woodcutter')
   const look = a.touch
     ? 'Ein Finger zieht das Land, zwei drehen es und holen es näher.'
@@ -164,8 +185,10 @@ export function counsel(a: App) {
   const s = a.state
   if (a.net && !s.banners) return ''
   const words = speech(a)
+  const chip = plotWord(a) + chips(a) + hungerCard(a) + leafLine(a)
   if (words)
     return (
+      chip +
       '<div class="counsel speaking">' +
       face +
       '<div><b>' +
@@ -202,7 +225,7 @@ export function counsel(a: App) {
       '</div>'
     : ''
   const word = lines(a)
-  if ((!a.settings.tips && !word.urgent) || (a.tool && !word.urgent)) return counter + score
+  if ((!a.settings.tips && !word.urgent) || (a.tool && !word.urgent)) return chip + counter + score
   const sign: Sign = word.urgent ? 'sword' : 'quill'
   return (
     action(
@@ -220,6 +243,7 @@ export function counsel(a: App) {
       false,
       ''
     ) +
+    chip +
     counter +
     score
   )

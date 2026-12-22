@@ -33,6 +33,8 @@ pub struct Sky {
     pub until: u32,
     /// 0 to 100.
     pub wind: u8,
+    /// How wet the ground is, from 0 to 100. It dries more slowly than it soaks.
+    pub wet: u8,
     /// What the gathering clouds will bring.
     pub ahead: Option<Air>,
     pub bolts: Vec<Bolt>,
@@ -133,6 +135,7 @@ impl Sky {
     }
     pub(super) fn valid(&self, game: &Game) -> bool {
         self.wind <= 100
+            && self.wet <= 100
             && self.since <= game.tick
             && self.spells < 10_000_000
             && self.bolts.len() <= 8
@@ -179,6 +182,13 @@ impl Realm {
         if self.sky.kind == Thunder && game.tick >= self.sky.next_bolt {
             self.bolt(game);
         }
+        let wet = self.sky.wet;
+        self.sky.wet = match self.sky.kind {
+            Rain => (wet + 3).min(80),
+            Thunder => (wet + 5).min(100),
+            Fog => wet,
+            _ => wet - u8::from(wet > 0 && (game.tick / HZ).is_multiple_of(2)),
+        };
         // Winter does not rain, and spring does not snow.
         let frozen = frozen(game.tick);
         let thawed = match self.sky.kind {

@@ -482,7 +482,7 @@ impl Realm {
                 .as_ref()
                 .is_some_and(|b| b.rank >= 1)
         {
-            return Err("Baut für die Spiele zuerst die Stammburg zur Ringburg aus.".into());
+            return Err("Baut für die Spiele zuerst die Stammburg zum Palas aus.".into());
         }
         self.diet.rounds += 1;
         self.diet.charge = Some(Charge {

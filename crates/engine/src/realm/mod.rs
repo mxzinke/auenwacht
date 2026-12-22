@@ -760,7 +760,7 @@ impl Realm {
                 game,
                 format!(
                     "{name} · {} vollendet. Euer Bauland wächst.",
-                    if rank == 1 { "Ringmauer" } else { "Steinburg" }
+                    if rank == 1 { "Palas" } else { "Steinburg" }
                 ),
                 place,
                 "ready",

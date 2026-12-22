@@ -59,7 +59,7 @@ Es gibt eine begrenzte Zahl von Bautrupps. Ist keiner frei, wartet eine Baustell
 
 ## Speicher, Hunger und Ernte
 
-Im Keller der Burg liegen von jeder Ware 50 Stück, jeder Speicher (`barn`) gibt 50 dazu. Drei Speicher sind das Höchste (`Town.space`). Taler liegen in der Schatzkammer: 60, mit Ringmauer 120, in der ganzen Burg 200 (`Town.vault`). Ist voll, warten die Träger, und regelmäßige Abgaben bleiben bei den Bauern. Geschenke, Beute und Erstattungen dürfen darüber liegen. Träger bringen ihre Last zu Burg, Markt oder Speicher, je nachdem, was näher ist.
+Im Keller der Burg liegen von jeder Ware 50 Stück, jeder Speicher (`barn`) gibt 50 dazu. Drei Speicher sind das Höchste (`Town.space`). Taler liegen in der Schatzkammer: 60, mit Palas 120, in der ganzen Burg 200 (`Town.vault`). Ist voll, warten die Träger, und regelmäßige Abgaben bleiben bei den Bauern. Geschenke, Beute und Erstattungen dürfen darüber liegen. Träger bringen ihre Last zu Burg, Markt oder Speicher, je nachdem, was näher ist.
 
 Der Zähler `Town.hunger` steigt mit jeder zu kleinen Mahlzeit um eins und fällt mit jeder guten um zwei.
 
@@ -124,6 +124,25 @@ Nicht jeder schreibt vorher. Etwa alle drei bis fünf Minuten geschieht etwas oh
 Solange niemand etwas bemerkt hat (`seen: false`), meldet das Spiel nichts. Die Leute sind aber schon zu sehen.
 
 Vor jeder Fehde rollt der Proviantzug (`convoy`) des Gegners über die Straße. Wer ihn mit einem Trupp abfängt, behält die Ladung, und das Heer kommt mit zwei Trupps weniger.
+
+## Wetter
+
+Zustand in `realm.sky`, Regeln in `sky.rs`, Zahlen für die Anzeige im Katalog unter `march.sky`. Stürme, Gewitter und Schneestürme stehen 40 Sekunden vorher als `ahead` fest. Die ersten 300 Sekunden bleiben klar. Blitze liegen mit Ort und Zeit in `bolts`. Ab Kapitel 7 können sie zünden, außer im Umkreis von zehn Schritt um Turm, Kirche oder Münster.
+
+## Stadtmauer
+
+Regeln in `ring.rs`, Bauplan der Maurer in `Town.survey`.
+
+| Befehl | Wirkung |
+| --- | --- |
+| `ring {points, kind}` | steckt einen geschlossenen Ring ab. Ohne `points` schlägt der Baumeister ihn vor. `preview` liefert dazu `stakes` und den Gesamtpreis |
+| `petrify` | baut alle Palisaden nach und nach in Stein |
+| `halt` | verwirft, was noch nicht steht |
+| `raze {id}` | trägt eine zusammenhängende Mauer ab, die Hälfte des Materials kommt zurück |
+
+Der Vorschlag umschließt alle Häuser bis 46 Schritt um die Stammburg. Ist dafür kein Platz, bleiben die äußersten als Vorstadt draußen. Straßen, Trägerpfade und Pflaster bekommen ein Tor. Vorhandene Mauern nutzt er weiter, innere Reste (`survey.old`) fallen, wenn der neue Ring geschlossen ist. Auf abgesteckter Linie darf kein Haus gebaut werden.
+
+Für den Titel Burgherr zählt nicht mehr der Ausbau der Burg, sondern `girded`: Vom Burgtor aus darf niemand hinausfinden, und zwei Drittel der Häuser müssen innen stehen. Die Burg hat die Stufen Wohnturm, Palas und Steinburg.
 
 ## Härte
 

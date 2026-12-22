@@ -859,6 +859,20 @@ pub enum Command {
         b: [f32; 2],
         kind: Fort,
     },
+    /// A closed ring. Without points the master builder proposes one.
+    Ring {
+        #[serde(default)]
+        points: Vec<[f32; 2]>,
+        kind: Fort,
+    },
+    /// Replace all palisades by stone.
+    Petrify,
+    /// Pull out the stakes that have not been built yet.
+    Halt,
+    /// Take down a whole connected wall.
+    Raze {
+        id: u32,
+    },
     Rework {
         id: u32,
         work: crate::Work,

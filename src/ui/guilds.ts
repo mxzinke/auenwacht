@@ -3,16 +3,16 @@ import { beside, built, dist, time, type Building } from '../state'
 import { action, can, cost, describe } from './icons'
 import { band, btn, card, meter, note, row } from './folio'
 
-const wares = ['Fässer Bier', 'Wagenräder', 'Werksteine']
-const singular = ['Fass Bier', 'Wagenrad', 'Werkstein']
-const privileges = ['Dünnbier ausschenken', 'Karren ausrüsten', 'Wehrbauten stärken']
+const wares = ['Räucherschinken', 'Wagenräder', 'Werksteine']
+const singular = ['Räucherschinken', 'Wagenrad', 'Werkstein']
+const privileges = ['Schinken räuchern', 'Karren ausrüsten', 'Wehrbauten stärken']
 const service = [
   'Die Burgküche spart bei jeder Mahlzeit eine Portion, bis auf die letzte.',
   'Träger eilen mit neuen Karren um ein Drittel rascher zwischen Betrieben und Lagern hin und her.',
   'Das Burgtor, die Mauern und die Türme erleiden rund ein Viertel weniger Schaden.',
 ]
 const engravings = [
-  '<path d="M8 9Q4 19 8 29Q17 32 26 29Q30 19 26 9M7 13Q17 16 27 13M7 25Q17 28 27 25M13 11Q10 19 13 30M21 11Q24 19 21 30"/><ellipse cx="17" cy="9" rx="9" ry="3"/>',
+  '<path d="M10 6Q4 12 6 21Q9 30 18 31Q27 31 29 24Q30 18 24 13Q18 9 14 5Z"/><path d="M10 6 6 2M8 4l-3 3"/><path d="M12 14Q15 22 23 24M16 11Q19 17 25 19"/><circle cx="21" cy="26" r="2.2"/>',
   '<circle cx="17" cy="18" r="13"/><circle cx="17" cy="18" r="10.7"/><path d="M17 7v22M6 18h22M9 10l16 16M9 26l16-16"/><circle cx="17" cy="18" r="3" fill="#204142"/>',
   '<path d="m3 13 17-8 11 6v11l-17 9-11-7zM3 13l11 6 17-8M14 19v12M6 17l5 3M7 21l3 2M17 21l6-3"/>',
 ]
@@ -75,7 +75,7 @@ export function citizenship(a: App, b: Building, site: number) {
         ) +
         row(
           btn('toggle:' + site, b.on ? 'Arbeit anhalten' : 'Weiterarbeiten'),
-          btn('panel:guilds', 'Zunfthaus', true)
+          btn('panel:guilds', 'Alle Bürgerfamilien', true)
         ) +
         row(btn('dialog:farewell', 'Familie ziehen lassen'))
     )
@@ -111,7 +111,7 @@ export function citizenship(a: App, b: Building, site: number) {
           )
         )
         .join('') +
-      row(btn('panel:guilds', 'Zum Zunfthaus'))
+      row(btn('panel:guilds', 'Alle Bürgerfamilien'))
   )
 }
 
@@ -124,7 +124,10 @@ export function guildhall(a: App) {
     b => b && (b.kind === 'house' || b.kind === 'gable') && built(b) && b.travel > 0 && !b.guild
   )
   const head =
-    band(list.length + ' Familien · ' + r.renown + ' Ansehen', g.taxes + ' Taler Abgaben') +
+    band(
+      list.length + (list.length === 1 ? ' Bürgerfamilie · ' : ' Bürgerfamilien · ') + r.renown + ' Ansehen',
+      g.taxes + ' Taler Abgaben'
+    ) +
     note(
       room(a) ||
         'Wählt ein Haus für den nächsten Bürgerbrief. In einer Gasse mit benachbarten Werkstätten verdoppeln sich die Abgaben.'
