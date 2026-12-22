@@ -125,7 +125,9 @@ export function paintKit(
         )
         .replace(
           '#include <uv_vertex>',
-          '#include <uv_vertex>\n vPlain=all(equal(floor(uv*4.),vec2(0.)))?1.:0.; vPane = all(equal(floor(uv*4.), vec2(1.,3.))) ? 1. : 0.; vRoof=(uv.y>.25 && uv.y<.5 && uv.x<.75)?abs(normal.y):0.;'
+          '#include <uv_vertex>\n vPlain=all(equal(floor(uv*4.),vec2(0.)))?1.:0.; vPane = all(equal(floor(uv*4.), vec2(1.,3.))) ? 1. : 0.; vRoof=(uv.y>.25 && uv.y<.5 && uv.x<.75)?abs(normal.y):0.;' +
+            // Hair and straw hats on figures take snow on top only, never underneath.
+            '\n #ifdef USE_INSTANCING\n vRoof*=step(0.,normal.y);\n #endif'
         )
     shader.fragmentShader =
       'uniform vec4 uCandles[8],uWind,uGround; uniform sampler2D uStains; uniform float uLamplight,uSnow,uTime,uNight; uniform vec3 uSun,uSunlight,uMist,uZenith; float gloss,snowy=0.; varying float vPane,vRoof,vPlain,vBase,vCap; varying vec4 vPlace;\n' +
@@ -197,6 +199,8 @@ export function paintKit(
           vec4 weave=texture2D(uStains,vec2(vPlace.x+vPlace.z*.8,vPlace.y-vPlace.z*.3)*.83);
           vec4 fold=texture2D(uStains,vec2(vPlace.x-vPlace.z,vPlace.y*.22)*.41+.3);
           diffuseColor.rgb*=vec3(.74,.73,.72)+.32*weave.g+vec3(.3,.29,.27)*fold.r;
+          // Hair and fur: a soft sheen at the rim and light that wraps round.
+          if(floor(vMapUv*4.)==vec2(2.,1.)){sSheen=.6;sWrap=.24;}
         }
         // uSnow is the depth of snow, 0 to 1. It settles on roofs and on
         // the tops of walls in patches first.

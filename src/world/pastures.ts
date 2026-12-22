@@ -3,6 +3,7 @@ import { withinCroft } from '../realm'
 import type * as models from './animals'
 import { fold } from './cellar'
 import type { Land } from './land'
+import { lindenSpot } from './linden'
 import { hash, Random, tau } from './random'
 
 type Kind = keyof typeof models.beasts | keyof typeof models.fowls
@@ -54,6 +55,10 @@ const paces: Partial<Record<Kind, [number, number, number]>> = {
   cat: [0.36, 5, 24],
   stag: [0.36, 6, 18],
   doe: [0.36, 5, 16],
+  hare: [0.5, 2, 9],
+  fox: [0.55, 4, 12],
+  boar: [0.3, 4, 13],
+  wolf: [0.62, 3, 10],
   goose: [0.25, 3, 11],
   drake: [0.21, 2, 9],
   duck: [0.21, 2, 9],
@@ -146,7 +151,9 @@ export class Pastures {
           else map.set(key, [item])
         }
     }
-    for (const b of buildings) register(lots, b.at, b.at, radius(b.kind) + 1, b)
+    for (const b of buildings) register(lots, b.at, b.at, radius(b.kind) + 1.4, b)
+    // Nobody grazes on the green under the linden.
+    const court = lindenSpot(state, land)
     for (const w of walls) register(curtains, w.a, w.b, 0.55, w)
     const canopy = land.shore.image.data as Uint8Array
     const { x0, z0, w, h } = land.g
@@ -161,8 +168,10 @@ export class Pastures {
       if (canopy[(j * 1024 + i) * 2 + 1] > shade) return false
       if (land.pathDistance(p, 1) < margin) return false
       if (homes.some(h => dist(h, p) < 5.4)) return false
+      if (court && dist(court, p) < 4.4) return false
+      // Woodpiles, carts and benches stand round a house: keep clear of them.
       const block = Math.floor(x / 8) * 100 + Math.floor(z / 8)
-      if (lots.get(block)?.some(b => dist(b.at, p) < radius(b.kind) + 0.12 + margin * 0.5)) return false
+      if (lots.get(block)?.some(b => dist(b.at, p) < radius(b.kind) + 0.62 + margin * 0.5)) return false
       if (curtains.get(block)?.some(w => segment(p, w.a, w.b) < 0.55)) return false
       if (m?.places.some(q => q.at !== own && dist(q.at, p) < 3.4)) return false
       if (fields.some(f => Math.abs(f[0] - x) < 3.2 && Math.abs(f[1] - z) < 2.4)) return false
@@ -262,7 +271,8 @@ export class Pastures {
           yard(['pig', 'pig'], 0.8, 2)
           if (!pasture) {
             pasture = true
-            const test = (p: Point) => open(p, 0.35)
+            // Cattle and sheep stay off the village lanes.
+            const test = (p: Point) => open(p, 0.62)
             const fold = seat(b.at, 4, 10, seeded(b.at, 3), 1.7, test)
             if (fold)
               herd(fold, ['sheep', 'sheep', 'sheep', 'blackSheep', 'sheep', 'sheep', 'sheep', 'dog'], 2.1, rnd, test)
@@ -303,7 +313,7 @@ export class Pastures {
           p[0] > x - 1.72 && p[0] < x + 0.34 && p[1] > z + 2.6 && p[1] < z + 3.5 && land.y(...p) > 0.12
         herd([x - 0.72, z + 3.04], poultry.slice(0, 5), 0.62, rnd, yard)
         const goats = seat(q.at, 3.6, 6.5, rnd, 0.8, open)
-        if (goats) herd(goats, ['goat', 'goat', 'dog'], 1.1, rnd, open)
+        if (goats) herd(goats, ['goat', 'goat', 'goat', 'dog'], 1.1, rnd, open).souls[2].size = 0.56
         const pigs = seat(q.at, 3.6, 6, seeded(q.at, 1), 0.7, open)
         if (pigs) herd(pigs, ['pig', 'pig'], 0.8, rnd, open)
       }
@@ -357,34 +367,96 @@ export class Pastures {
       this.forest = land.season.value
       this.wild = []
       const farm = herds.splice(0)
-      // Deer stand where the forest gives way to grass, far from any hearth.
+      // Few and far between: deer and foxes where the forest gives way to
+      // grass, wild boar inside it, hares out on the meadows. All of them
+      // keep far from any hearth and bolt for cover when someone comes.
+      const wood = (p: Point) => {
+        const [x, z] = p
+        if (x < x0 + 2 || z < z0 + 2 || x > x0 + w - 3 || z > z0 + h - 3) return false
+        const y = land.y(x, z)
+        if (land.zone(x, z) !== 1 || y < 0.3 || y > 5) return false
+        if (Math.abs(land.y(x + 0.4, z) - y) + Math.abs(land.y(x, z + 0.4) - y) > 0.35) return false
+        return land.pathDistance(p, 1) > 0.6 && !homes.some(q => dist(p, q) < 14)
+      }
+      const cover = (p: Point, rnd: Random, reach = 4.6) => {
+        const a = rnd.n(0, tau)
+        return [0, 1, 2, 3, 4, 5, 6, 7]
+          .map((j): Point => [p[0] + reach * Math.cos(a + (j * tau) / 8), p[1] + reach * Math.sin(a + (j * tau) / 8)])
+          .find(q => land.zone(...q) === 1 && land.y(...q) > 0.3)
+      }
+      const flee = (family: Herd, to: Point, rnd: Random, far = 0.5) =>
+        family.souls.forEach(s => {
+          s.wild = [
+            to[0] + (to[0] - family.at[0]) * far + rnd.n(-1, 1),
+            to[1] + (to[1] - family.at[1]) * far + rnd.n(-1, 1),
+          ]
+        })
       for (let gx = x0 + 6; gx < x0 + w - 6; gx += 13)
         for (let gz = z0 + 6; gz < z0 + h - 6; gz += 13) {
           const rnd = seeded([gx, gz], 11)
-          if (!rnd.chance(m ? 0.24 : 0.8)) continue
+          const roll = rnd.next(),
+            deer = m ? 0.11 : 0.4,
+            boar = deer + (m ? 0.05 : 0.15),
+            fox = boar + (m ? 0.07 : 0.2)
+          if (roll >= fox) continue
           for (let i = 0; i < 16; i++) {
             const p: Point = [gx + rnd.n(-5, 5), gz + rnd.n(-5, 5)]
-            if (land.zone(...p) === 1 || !open(p, 0.8, 96)) continue
-            const a = rnd.n(0, tau)
-            const wood = [0, 1, 2, 3, 4, 5, 6, 7]
-              .map((j): Point => [p[0] + 4.6 * Math.cos(a + (j * tau) / 8), p[1] + 4.6 * Math.sin(a + (j * tau) / 8)])
-              .find(q => land.zone(...q) === 1 && land.y(...q) > 0.3)
-            if (!wood || homes.some(q => dist(p, q) < 13)) continue
-            if (m?.places.some(q => dist(q.at, p) < 7)) continue
-            const family = herd(
+            if (m?.places.some(q => dist(q.at, p) < 7)) break
+            if (roll < deer || roll >= boar) {
+              if (land.zone(...p) === 1 || !open(p, 0.8, 96)) continue
+              const to = cover(p, rnd)
+              if (!to || homes.some(q => dist(p, q) < 13)) continue
+              if (roll >= boar) {
+                // A fox trots along the edge of the wood, alone.
+                flee(
+                  herd(p, ['fox'], 1.2, rnd, q => open(q, 0.6, 140)),
+                  to,
+                  rnd
+                )
+                break
+              }
+              const family = herd(p, rnd.chance(0.5) ? ['stag', 'doe', 'doe'] : ['doe', 'doe'], 1.5, rnd, q =>
+                open(q, 0.6, 120)
+              )
+              flee(family, to, rnd)
+              if (family.souls.length > 2) family.souls[2].size = 0.66
+              break
+            }
+            // Wild boar root under the trees: a sow or two with striped young.
+            if (!wood(p)) continue
+            const to = cover(p, rnd, 3.4) ?? p
+            const lone = rnd.chance(0.25)
+            const sounder = herd(
               p,
-              rnd.chance(0.6) ? ['stag', 'doe', 'doe', 'doe'] : ['doe', 'doe', 'doe'],
-              1.5,
+              Array.from({ length: lone ? 1 : 3 + Math.floor(rnd.n(0, 2.99)) }, (): Kind => 'boar'),
+              1.3,
               rnd,
-              q => open(q, 0.6, 120)
+              wood
             )
-            family.souls.forEach((s, j) => {
-              s.wild = [
-                wood[0] + (wood[0] - p[0]) * 0.5 + rnd.n(-1, 1),
-                wood[1] + (wood[1] - p[1]) * 0.5 + rnd.n(-1, 1),
-              ]
-              if (j === family.souls.length - 1) s.size = 0.66
-            })
+            sounder.souls.forEach((s, j) => (s.size = lone ? 1.12 : j === 0 ? 1 : j === 1 ? 0.9 : rnd.n(0.38, 0.46)))
+            flee(sounder, to, rnd, 0.8)
+            break
+          }
+        }
+      // Hares sit out in the open grass and along the edges of the fields.
+      for (let gx = x0 + 4; gx < x0 + w - 4; gx += 11)
+        for (let gz = z0 + 4; gz < z0 + h - 4; gz += 11) {
+          const rnd = seeded([gx, gz], 17)
+          if (!rnd.chance(m ? 0.1 : 0.3)) continue
+          for (let i = 0; i < 10; i++) {
+            const p: Point = [gx + rnd.n(-4.5, 4.5), gz + rnd.n(-4.5, 4.5)]
+            if (land.zone(...p) === 1 || !open(p, 0.7, 60, undefined, true)) continue
+            if (homes.some(q => dist(p, q) < 12) || m?.places.some(q => dist(q.at, p) < 6)) continue
+            const run = rnd.n(0, tau)
+            const to: Point = cover(p, rnd, 5) ?? [p[0] + Math.cos(run) * 5, p[1] + Math.sin(run) * 5]
+            flee(
+              herd(p, rnd.chance(0.3) ? ['hare', 'hare'] : ['hare'], 1.4, rnd, q =>
+                open(q, 0.5, 80, undefined, true)
+              ),
+              to,
+              rnd,
+              0.2
+            )
             break
           }
         }

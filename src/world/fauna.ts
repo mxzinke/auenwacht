@@ -20,6 +20,29 @@ const surface = 0.052
 
 const draught = { kind: 'heifer', seed: 2.3, size: 1.12 } as Soul
 const turn = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t
+/** The wolf pack of the rules, `Pack` in realm.ts. Declared here until both meet. */
+interface Pack {
+  count: number
+  step: 'stalking' | 'feeding' | 'fleeing'
+  at: Point
+  road: Point[]
+  gone: number
+  site: number
+  until: number
+}
+/** The wild ones keep to themselves and cannot be spoken to. */
+const shy = new Set<Kind>(['hare', 'fox', 'boar', 'wolf'])
+/** A point `d` along a road and the heading there. Before the start the
+ * road runs on into the wood. */
+function along(road: Point[], d: number): [number, number, number] {
+  let i = 0
+  for (; i < road.length - 2 && d > dist(road[i], road[i + 1]); i++) d -= dist(road[i], road[i + 1])
+  const a = road[i],
+    b = road[i + 1],
+    l = dist(a, b) || 1
+  const f = i === road.length - 2 ? Math.min(d / l, 1) : d / l
+  return [mix(a[0], b[0], f), mix(a[1], b[1], f), Math.atan2(b[0] - a[0], b[1] - a[1])]
+}
 
 export class Fauna {
   private readonly beast = {} as Record<
@@ -35,6 +58,22 @@ export class Fauna {
   private readonly rings: Part[]
   private readonly eye = new T.Vector3()
   private crowd: number[] = []
+  /** Where the wolves are, in pairs of x and z, for the herds to shy from. */
+  private wolves: number[] = []
+  private gone?: number
+  private road?: Point[]
+  private readonly pack = Array.from({ length: 6 }, (_, i): Soul => ({
+    kind: 'wolf',
+    round: { at: [], way: [], rest: [], yaw: [], total: 1, pace: 1 },
+    seed: i * 13.7,
+    size: [1.04, 0.96, 1, 0.9, 1.08, 0.94][i],
+    lag: 0,
+    fright: 0,
+    flight: 0,
+    dx: 0,
+    dz: 0,
+    wing: 0,
+  }))
   private t = 0
   private dt = 0
   private dusk = false
@@ -104,17 +143,17 @@ export class Fauna {
   }
   // ------------------------------------------------------------ how they move
 
-  private threat(x: number, z: number, reach: number) {
+  private threat(x: number, z: number, reach: number, crowd = this.crowd) {
     let best = reach * reach,
       from = -1
-    for (let i = 0; i < this.crowd.length; i += 2) {
-      const d = (this.crowd[i] - x) ** 2 + (this.crowd[i + 1] - z) ** 2
+    for (let i = 0; i < crowd.length; i += 2) {
+      const d = (crowd[i] - x) ** 2 + (crowd[i + 1] - z) ** 2
       if (d < best) {
         best = d
         from = i
       }
     }
-    return from < 0 ? undefined : ([this.crowd[from], this.crowd[from + 1], Math.sqrt(best)] as const)
+    return from < 0 ? undefined : ([crowd[from], crowd[from + 1], Math.sqrt(best)] as const)
   }
   private place(r: Round, time: number) {
     let t = ((time % r.total) + r.total) % r.total,
@@ -168,8 +207,13 @@ export class Fauna {
   ) {
     const { a, body, head, fore, hind, tail, far } = this.beast[s.kind as keyof typeof models.beasts]
     const t = this.t,
-      l = a.legs[0][1]
-    frame(x, y + leap * l * 0.4 - lie * l * 0.68, z, yaw, s.size)
+      l = a.legs[0][1],
+      style = a.gait ?? 'walk'
+    const beat = (walked * 2.6) / l
+    // A hare bounds in arcs, a wolf runs with its belly low.
+    const hop = style === 'hop' ? gait * Math.abs(Math.sin(beat * 0.5)) * 0.9 : 0,
+      crouch = style === 'lope' ? gait * 0.07 : 0
+    frame(x, y + (leap * 0.4 + hop - lie * 0.68 - crouch) * l, z, yaw, s.size)
     this.shadow.emit(
       0,
       0.025 + lie * l * 0.68 - leap * l * 0.4,
@@ -182,10 +226,10 @@ export class Fauna {
       (a.legs[0][2] - a.legs[1][2]) * 2.3
     )
     if (!near) return far.emit()
-    const beat = (walked * 2.6) / l
     const sway = Math.sin(beat) * 0.02 * gait,
       breath = 1 + 0.008 * Math.sin(t * 1.9 + s.seed)
-    const pitch = leap ? 0.22 * Math.cos(beat) * leap : grazing * 0.03
+    const bound = leap || (style === 'hop' ? gait : 0)
+    const pitch = bound ? 0.22 * Math.cos(beat) * bound : grazing * 0.03
     body.emit(0, gait * 0.012 * l * Math.abs(Math.sin(beat)), 0, pitch, 0, sway, breath, 1, 1)
     const nibble = grazing * (0.045 * Math.sin(t * 5.3 + s.seed) + 0.05 * Math.sin(t * 0.9 + s.seed * 2))
     const look =
@@ -194,17 +238,25 @@ export class Fauna {
       0,
       a.neck[0] * (1 - 0.13 * grazing),
       a.neck[1] + a.neck[0] * 0.05 * grazing,
-      a.graze * grazing * 1.12 + nibble + gait * 0.05 * Math.sin(beat * 2) - leap * 0.16,
+      a.graze * grazing * 1.12 +
+        nibble +
+        gait * 0.05 * Math.sin(beat * 2) -
+        leap * 0.16 +
+        (a.low ?? 0) * (0.35 + 0.65 * gait) * (1 - grazing),
       look + grazing * 0.18 * Math.sin(t * 0.41 + s.seed)
     )
     a.legs.forEach(([hx, hy, hz], i) => {
       for (const d of [-1, 1]) {
-        // Diagonal pairs at a walk, front and back pairs in a gallop.
-        const phase = leap ? beat + i * 2.5 + d * 0.25 : beat + (d * (i ? -1 : 1) > 0 ? 0 : Math.PI)
-        const swing = Math.sin(phase) * gait * (leap ? 0.95 : 0.42)
+        // Diagonal pairs at a walk, front and back pairs in a gallop and a hop.
+        const phase = bound
+          ? beat + i * (leap ? 2.5 : Math.PI) + d * 0.25 * leap
+          : beat + (d * (i ? -1 : 1) > 0 ? 0 : Math.PI)
+        const swing = Math.sin(phase) * gait * (leap ? 0.95 : bound ? 0.7 : style === 'trot' ? 0.5 : 0.42)
         const folded = lie * (i ? 1.28 : -1.36)
+        // A trotting fox sets one paw in front of the other.
+        const narrow = style === 'trot' ? 1 - 0.45 * gait : 1
         ;(i ? hind : fore).emit(
-          d * (hx + lie * 0.02),
+          d * (hx * narrow + lie * 0.02),
           hy + lie * 0.05 * l,
           hz,
           swing - folded * (i ? 1 : -1) * 1,
@@ -276,7 +328,7 @@ export class Fauna {
   }
   /** A startled beast hops and turns once. Returns how far along it is. */
   private startled(s: Soul, x: number, y: number, z: number, yaw: number, herd: number, n: number) {
-    if (!this.yard || n > 99) return 0
+    if (!this.yard || n > 99 || shy.has(s.kind)) return 0
     const { roster, clock, frameNo } = this.yard
     const fowl = s.kind in this.fowl
     const key = personKey(fowl ? Group.hen : Group.beast, kinds.indexOf(s.kind) * 1000 + herd, n)
@@ -298,7 +350,9 @@ export class Fauna {
       let { x, z, yaw, gait, walked } = p
       if (s.wild) {
         // Deer bolt into the wood and return once the path is quiet again.
-        const danger = this.threat(mix(x, s.wild[0], s.flight), mix(z, s.wild[1], s.flight), 4.6 + (n % 2))
+        const hx = mix(x, s.wild[0], s.flight),
+          hz = mix(z, s.wild[1], s.flight)
+        const danger = this.threat(hx, hz, 4.6 + (n % 2)) ?? this.threat(hx, hz, 9, this.wolves)
         if (danger) s.fright = 9 + n
         else s.fright = Math.max(0, s.fright - dt)
         const way = dist([x, z], s.wild)
@@ -317,9 +371,13 @@ export class Fauna {
           this.quadruped(s, x, land.y(x, z), z, yaw, gait, walked, 0, 0, this.close([x, z], near), running ? 1 : 0)
           return
         }
-      } else if (fowl || s.kind === 'cat' || s.kind === 'sheep') {
-        const reach = s.kind === 'goose' ? 0.8 : s.kind === 'sheep' ? 1 : 0.72
-        const foe = this.threat(x + s.dx, z + s.dz, reach)
+      } else if (fowl || s.kind === 'cat' || s.kind === 'sheep' || this.wolves.length) {
+        // Herds bunch up and draw back before the wolves.
+        const wolf = s.kind !== 'dog' && this.threat(x + s.dx, z + s.dz, 3.4, this.wolves)
+        const reach = wolf ? 3.4 : s.kind === 'goose' ? 0.8 : s.kind === 'sheep' ? 1 : 0.72
+        const foe =
+          wolf ||
+          (fowl || s.kind === 'cat' || s.kind === 'sheep' ? this.threat(x + s.dx, z + s.dz, reach) : undefined)
         const k = 1 - Math.exp(-dt * (foe ? 5 : 0.7))
         const a = foe ? Math.atan2(x + s.dx - foe[0], z + s.dz - foe[1]) : 0
         const push = foe ? (reach - foe[2]) * 1.6 : 0
@@ -327,10 +385,11 @@ export class Fauna {
           oz = s.dz
         s.dx += ((foe ? s.dx + Math.sin(a) * push : 0) - s.dx) * k
         s.dz += ((foe ? s.dz + Math.cos(a) * push : 0) - s.dz) * k
-        const far = Math.hypot(s.dx, s.dz)
-        if (far > 0.8) {
-          s.dx *= 0.8 / far
-          s.dz *= 0.8 / far
+        const far = Math.hypot(s.dx, s.dz),
+          room = wolf ? 2.2 : 0.8
+        if (far > room) {
+          s.dx *= room / far
+          s.dz *= room / far
         }
         const speed = Math.hypot(s.dx - ox, s.dz - oz) / Math.max(dt, 0.001)
         s.wing += (clamp(speed * 1.4 - 0.3) - s.wing) * Math.min(1, dt * 9)
@@ -516,6 +575,48 @@ export class Fauna {
     })
   }
 
+  /** Wolves come out of the wood along the road to a farm, feed there and
+   * flee back. The rules move them once a second; the picture runs on at
+   * their pace and eases towards each new step. */
+  private hunt(state: State, near: number) {
+    const pack = (state.realm as { wild?: { pack: Pack | null } } | undefined)?.wild?.pack
+    this.wolves = []
+    if (!pack || pack.road.length < 2 || pack.count < 1) return (this.gone = undefined)
+    const rate = pack.step === 'stalking' ? 0.62 : pack.step === 'fleeing' ? -1.9 : 0
+    if (this.gone === undefined || this.road !== pack.road) this.gone = pack.gone
+    this.road = pack.road
+    this.gone += rate * this.dt
+    this.gone += (pack.gone + rate * 0.5 - this.gone) * (1 - Math.exp(-this.dt * 1.6))
+    const { land, t } = this,
+      end = pack.road.at(-1)!,
+      fleeing = pack.step === 'fleeing'
+    for (let i = 0; i < Math.min(pack.count, this.pack.length); i++) {
+      const s = this.pack[i]
+      // A loose file; the last ones hang back a little.
+      const d = this.gone - i * 0.8 - (i % 2) * 0.35 + (fleeing ? 0.3 * i : 0)
+      if (d < -2.2) continue
+      let [x, z, heading] = along(pack.road, Math.max(0, d))
+      x -= Math.sin(heading) * Math.max(0, -d)
+      z -= Math.cos(heading) * Math.max(0, -d)
+      const side = 0.45 * Math.sin(i * 2.3 + 1)
+      x += Math.cos(heading) * side
+      z -= Math.sin(heading) * side
+      let yaw = fleeing ? heading + Math.PI : heading,
+        gait = rate ? 1 : 0,
+        grazing = 0
+      if (pack.step === 'feeding') {
+        // Round the kill at the end of the road, heads down.
+        const a = i * 2.4 + 0.3
+        x = end[0] + Math.sin(a) * 0.55
+        z = end[1] + Math.cos(a) * 0.55
+        yaw = a + Math.PI + 0.3 * Math.sin(t * 0.7 + i)
+        grazing = 0.6 + 0.4 * Math.sin(t * 1.3 + i * 2)
+      }
+      this.wolves.push(x, z)
+      const walked = (d + i * 3.1) * (fleeing ? -1 : 1)
+      this.quadruped(s, x, land.y(x, z), z, yaw, gait, walked, grazing, 0, this.close([x, z], near), fleeing ? 1 : 0)
+    }
+  }
   /** A draught ox in front of a cart: the brown cow walking `walked` metres. */
   ox(x: number, y: number, z: number, yaw: number, walked: number, gait: number, near: boolean, t: number) {
     this.t = t
@@ -530,6 +631,7 @@ export class Fauna {
     this.eye.copy(eye)
     this.dusk = this.land.terrain.material.emissiveIntensity > 0.17
     const rich = [0.55, 0.75, 1, 1.25][craft]
+    this.hunt(state, 25 * rich)
     this.land.pastures.herds.forEach((h, index) => {
       const large = !(h.souls[0].kind in this.fowl)
       const d = Math.hypot(h.at[0] - eye.x, h.at[1] - eye.z, eye.y) - h.reach
