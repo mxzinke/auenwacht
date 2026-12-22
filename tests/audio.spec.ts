@@ -115,6 +115,12 @@ test('Klang · Umtriebe verraten sich erst, wenn jemand sie bemerkt hat', () => 
   expect(names(fire(30), fire(32))).toEqual([])
   expect(names(fire(30), fire(24))).toEqual(['quench'])
   expect(names(fire(2), scene(null))).toEqual(['quench'])
+  const pack = (step: string | null) =>
+    ({ realm: { wild: { pack: step && { step, at: [9, 0] } } }, towns: [{ buildings: [] }] }) as unknown as State
+  expect(names(pack(null), pack('stalking'))).toEqual(['howl'])
+  expect(names(pack('stalking'), pack('stalking'))).toEqual([])
+  expect(names(pack('stalking'), pack('feeding'))).toEqual(['alarmdog'])
+  expect(names(pack('feeding'), pack('fleeing'))).toEqual([])
 })
 
 test('Klang · Textbuch, Laufzeiten und Aufnahmen sind vollständig', () => {

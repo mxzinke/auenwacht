@@ -49,6 +49,8 @@ const CALLERS: Caller[] = [
   { shot: 'woodpecker', often: 0.022, level: 0.05, when: (a, n) => (n < 0.15 && a.season !== 3 ? a.wood : 0) },
   { shot: 'crow', often: 0.05, level: 0.05, when: (a, n) => (n < 0.6 ? [0.12, 0.06, 1, 0.75][a.season ?? 1] : 0) },
   { shot: 'owl', often: 0.035, level: 0.055, when: (a, n) => (n > 0.7 ? 0.35 + a.wood : 0) },
+  // Far off in a winter night, whether they ever come or not.
+  { shot: 'howl', often: 0.009, level: 0.034, when: (a, n) => (n > 0.7 && a.season === 3 ? 0.3 + a.wood : 0) },
   {
     shot: 'nightingale',
     often: 0.03,
