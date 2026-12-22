@@ -2,6 +2,37 @@ import * as T from 'three'
 import { clamp } from '../state'
 import { tau } from './random'
 
+/** Contact hardening for the sun's shadow at the highest level. The shadow
+ * map only answers comparisons, so the distance to the occluder is probed
+ * at a few depths above the receiver: a post casts a sharp foot and a soft
+ * tip, an eave a soft edge far down the wall. Encoded in the radius as
+ * 100 x (texels per metre x 10) + base radius. */
+const pcf =
+  /shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy \+ vogelDiskSample\( 0, 5, phi \) \* radius, shadowCoord\.z \) \) \+[\s\S]*?\) \* 0\.2;/
+const chunk = T.ShaderChunk.shadowmap_pars_fragment
+if (pcf.test(chunk))
+  T.ShaderChunk.shadowmap_pars_fragment = chunk.replace(
+    pcf,
+    match => `if(shadowRadius>99.5){
+      float spread=floor(shadowRadius/100.)*.1,base=shadowRadius-floor(shadowRadius/100.)*100.;
+      vec2 probe=vogelDiskSample(0,4,phi)*texelSize*(base+2.5*spread);
+      float n0=0.,n1=0.,n2=0.;
+      for(int i=0;i<2;i++){
+        vec2 at=shadowCoord.xy+(i==0?probe:-probe);
+        n0+=1.-texture(shadowMap,vec3(at,shadowCoord.z));
+        n1+=1.-texture(shadowMap,vec3(at,shadowCoord.z-.006));
+        n2+=1.-texture(shadowMap,vec3(at,shadowCoord.z-.02));
+      }
+      float far=n0>0.?.35+1.6*n1/n0+4.*n2/n0:1.;
+      vec2 wide=(base+spread*far)*texelSize;
+      shadow=0.;
+      for(int i=0;i<8;i++)shadow+=texture(shadowMap,vec3(shadowCoord.xy+vogelDiskSample(i,8,phi)*wide,shadowCoord.z));
+      shadow*=.125;
+    } else {
+      ${match}
+    }`
+  )
+
 /** The passage of the sun and the bells are measured in game time. The
  * first arrival is in warm early afternoon light, with longer summer days. */
 export function daylight(tick: number, season: number) {
@@ -44,6 +75,7 @@ export function sunbeam(
   sun.target.position.copy(focus)
   sun.position.multiplyScalar(86).add(focus)
   shadow.radius = 1.04 + 1.86 * (1 - rayHeight(sun)) + 0.73 * night
+  if (level === 3) shadow.radius += 100 * Math.max(1, Math.round((10 * 0.021) / step))
   shadow.intensity = 0.94 - 0.24 * night - 0.165 * Math.sin(night * Math.PI)
   shadow.normalBias = clamp(step * 0.89, 0.009, 0.054)
   shadow.bias = -step * 0.00377
@@ -53,4 +85,16 @@ export function sunbeam(
 }
 function rayHeight(sun: T.DirectionalLight) {
   return (sun.position.y - sun.target.position.y) / 86
+}
+
+const tone = new T.Color()
+/** A painter's daylight: the sun a little warmer and stronger, the open
+ * sky in the shade a little cooler, the ground throwing back its colour. */
+export function grade(sun: T.DirectionalLight, sky: T.HemisphereLight, night: number, cloud: number) {
+  const day = clamp(1 - night * 1.6) * (1 - 0.75 * cloud)
+  sun.intensity *= 1 + 0.16 * day
+  sun.color.multiply(tone.setRGB(1 + 0.035 * day, 1 - 0.005 * day, 1 - 0.075 * day))
+  sky.intensity *= 1 - 0.13 * day
+  sky.color.multiply(tone.setRGB(1 - 0.06 * day, 1 - 0.015 * day, 1 + 0.05 * day))
+  sky.groundColor.multiply(tone.setRGB(1 + 0.22 * day, 1 + 0.2 * day, 1 + 0.06 * day))
 }

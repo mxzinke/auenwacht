@@ -146,18 +146,47 @@ export function windowBox(
     m.box(x + 0.047, y - 0.04, z + 0.139, 0.017, 0.056, 0.018, Gold)
     return
   }
-  m.box(x, y, z + 0.04, w, h, 0.03, 0x30414d, Skin.Glass)
   if (arched) {
-    for (let i = 0; i < 8; i++) {
-      const arcs = (n: number): Vec => [
-        x + Math.cos((n * Math.PI) / 8) * half,
-        top + Math.sin((n * Math.PI) / 8) * half,
-        z + 0.056,
+    // One sheet of glass from the sill to the crown of the arch, so the
+    // room behind it and the leading run on without a seam.
+    const total = h + half,
+      spring = half / total
+    m.face(
+      [
+        [x - half, bot, z + 0.055],
+        [x + half, bot, z + 0.055],
+        [x + half, top, z + 0.055],
+        [x - half, top, z + 0.055],
+      ],
+      0x30414d,
+      Skin.Glass,
+      [
+        [0, 1],
+        [1, 1],
+        [1, spring],
+        [0, spring],
       ]
-      m.tri([x, top, z + 0.056], arcs(i), arcs(i + 1), 0x293d44, Skin.Glass)
+    )
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 8,
+        b = ((i + 1) * Math.PI) / 8
+      m.face(
+        [
+          [x, top, z + 0.055],
+          [x + Math.cos(a) * half, top + Math.sin(a) * half, z + 0.055],
+          [x + Math.cos(b) * half, top + Math.sin(b) * half, z + 0.055],
+        ],
+        0x30414d,
+        Skin.Glass,
+        [
+          [0.5, spring],
+          [0.5 + 0.5 * Math.cos(a), spring * (1 - Math.sin(a))],
+          [0.5 + 0.5 * Math.cos(b), spring * (1 - Math.sin(b))],
+        ]
+      )
     }
     arch(m, x, top, z + 0.025, half, 0.058, 0.092, 7, 0xe2d1af)
-  }
+  } else m.box(x, y, z + 0.04, w, h, 0.03, 0x30414d, Skin.Glass)
   m.box(x, bot - 0.045, z + 0.055, w + 0.19, 0.075, 0.19, 0xa8977b, Skin.Rock)
   m.box(x, y, z + 0.065, 0.04, h, 0.038, 0xbf9662)
   m.box(x, y + 0.07, z + 0.066, w, 0.04, 0.039, 0xb38a5d)
@@ -187,18 +216,8 @@ export function windowBox(
         for (const s of [-1, 1]) stud(k, pos + w * 0.141 * s, y + h * 0.32 * q, z + 0.082, 0xb9a382)
       }
     }
+    // The diamond leads are drawn by the glass itself (glass.ts).
     if (!royal || w < 0.249) return
-    for (const sign of [-1, 1]) {
-      // Clip each diamond lead to the pane. No decorative bars over the
-      // plaster, even for narrow dormers.
-      for (let j = -4; j <= 4; j++) {
-        const a = Math.max(0, j / 4),
-          b = Math.min(1, 1 + j / 4)
-        if (b - a < 0.02) continue
-        const pane = (n: number): Vec => [x + sign * w * (n - 0.5), bot + h * (n - j / 4), z + 0.057]
-        k.beam(pane(a), pane(b), 0.0068, 0x8c8672, 0.004, Skin.Plain)
-      }
-    }
     for (const d of [-1, 1])
       k.box(x + w * d * 0.31, bot - 0.089, z + 0.064, 0.052, 0.082, 0.115, 0xaa9580, Skin.Plaster)
   })

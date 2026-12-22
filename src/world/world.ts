@@ -13,7 +13,7 @@ import {
   mix,
   radius,
 } from '../state'
-import { paintKit, heraldry, surfaceRelief } from './materials'
+import { paintKit, heraldry, surfaceLevel, surfacesOf, glassOf, Skin } from './materials'
 import { castle, bridge, watchtower, fort, boundary } from './castle'
 import { seat } from './seat'
 import { landmark } from './landmarks'
@@ -43,7 +43,7 @@ import { Composite } from './composite'
 import { People } from './people'
 import { Blueprint } from './blueprint'
 
-import { sunbeam } from './sunlight'
+import { sunbeam, grade } from './sunlight'
 import { Air, weather } from './air'
 import { Weather } from './weather'
 import { resolution, type Detail } from './quality'
@@ -169,7 +169,8 @@ export class World {
   readonly air = new Air()
   readonly material = paintKit(this.lamplight, this.frost, this.candlelight, this.air)
   private readonly plinth = cutaway(this.material)
-  private relief?: T.DataTexture
+  readonly surfaces = surfacesOf(this.material)
+  private surfaceVersion = 0
   private readonly paints = new FloraPaint(this.material)
   private branchState = -1
   readonly puffs = plumeTexture()
@@ -346,6 +347,8 @@ export class World {
       if (!built(b)) site(m, b.kind, step(b), b.waits, i)
     }
     if (b.guild) storefront(m, b.guild.trade, i, b.kind === 'gable')
+    // A warmer pane tells the glass that a busy taproom lies behind it.
+    if (b.kind === 'tavern' && built(b)) m.reskin(Skin.Glass, Skin.Glass, 1, 0x3a414d)
     if (b.kind === 'castle' && built(b)) {
       const over = t.stock.reduce((a, n) => a + Math.max(0, n - t.space), 0)
       if (over > 0) {
@@ -743,15 +746,7 @@ export class World {
     this.shadowAngle = Infinity
     this.material.map!.anisotropy = this.pass.software ? 1 : [1, 2, 4, 8][this.detail.craft]
     this.material.map!.needsUpdate = true
-    if (this.detail.craft >= 2) this.relief ??= surfaceRelief(this.material.map!)
-    for (const paint of [this.material, this.plinth]) {
-      const normalMap = this.detail.craft >= 2 ? this.relief! : null
-      if (paint.normalMap !== normalMap) {
-        paint.normalMap = normalMap
-        paint.needsUpdate = true
-      }
-      paint.normalScale.setScalar(this.detail.craft === 3 ? 1 : 0.695)
-    }
+    surfaceLevel(this.material, this.detail.craft, this.pass.software, this.plinth)
     this.landscape.detail.value = this.detail.flora
     this.landscape.fine.anisotropy = this.pass.software ? 1 : [1, 2, 4, 8][this.detail.flora]
     this.landscape.fine.needsUpdate = true
@@ -782,6 +777,7 @@ export class World {
     this.sky.color.copy(air.sky)
     this.sky.groundColor.copy(air.soil)
     this.sky.intensity = air.ambient
+    grade(this.sun, this.sky, n, cloud)
     this.mist.color.copy(air.uniforms.uMist.value)
     ;(this.scene.background as T.Color).copy(this.mist.color)
     this.terrainWater.material.uniforms.uLight.value = mix(1, 0.26, n) * (1 - 0.3 * cloud)
@@ -918,7 +914,8 @@ export class World {
       b.lowered = cut
       if (b.trim) b.trim.visible = !cut
       const body = b.faces[0]
-      body.material = cut ? this.plinth : this.material
+      body.userData.paint ??= body.material
+      body.material = cut ? this.plinth : body.userData.paint
       // Hidden above ground in the colour pass only. Shadow casters and
       // the ground underneath still define the line of the street.
       for (const item of b.children) if (item !== body && item !== b.trim) item.layers.set(cut ? 3 : 1)
@@ -1151,8 +1148,9 @@ export class World {
       this.pass.invalidate()
     }
     this.clearRoofs(following)
-    if (this.branchState !== this.paints.ready.value) {
+    if (this.branchState !== this.paints.ready.value || this.surfaceVersion !== this.surfaces.version) {
       this.branchState = this.paints.ready.value
+      this.surfaceVersion = this.surfaces.version
       this.pass.invalidate()
       this.renderer.shadowMap.needsUpdate = true
     }
@@ -1237,7 +1235,8 @@ export class World {
     this.blueprint.dispose()
     this.paints.dispose()
     release(this.scene)
-    this.relief?.dispose()
+    this.surfaces.dispose()
+    glassOf(this.material)?.dispose()
     this.material.map?.dispose()
     this.plinth.dispose()
     this.material.dispose()
