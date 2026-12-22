@@ -55,6 +55,10 @@ import { doorOf, newDesk, readDesk, type Desk, type Door } from './ui/doors'
 import { entrusted, heralded, settled, type Matter } from './ui/post'
 import { Parley } from './folk/parley'
 import { hostAt, watchFeud } from './ui/feud'
+import { groundNote, stenchNote } from './ui/cellar'
+import { lindenPick, lindenSeen, readCharter } from './ui/linden'
+import { shelfOf } from './ui/build'
+import { answered, plotHush, plotSpot, waitWord, watchPlots } from './ui/plots'
 import { greatIssue } from './ui/build'
 import { metals } from './ui/field'
 import { speak } from './audio'
@@ -273,7 +277,10 @@ export class App {
       // Control groups belong to the local player. The simulation neither
       // needs nor publishes them to the opposing side in a duel.
       const { id, view, groups: saved, desk } = annotations(save)
-      this.desk = readDesk(desk) ?? { ...newDesk(), told: 99, read: settled(s) }
+      // A chronicle without a desk: the letters already answered stay folded.
+      const letter = s.realm?.feuds.letter
+      const done = letter && (letter.tone !== 'declare' || s.realm?.feuds.current?.defied) ? letter.id : 0
+      this.desk = readDesk(desk) ?? { ...newDesk(), told: 99, read: settled(s), feud: done }
       this.greeted = false
       this.volume = id ?? this.volume
       this.returnView = view
@@ -333,12 +340,18 @@ export class App {
     this.shelf = undefined
     this.spoke = { chapter: -1, tick: 0 }
     this.world = new World(canvas, c, s, side, this.settings.detail)
+    this.calm()
     this.hud.bind()
     this.fractional = 0
     this.elapsed = s.tick * 0.1
     this.lastFrame = this.lastTime = this.lastChange = this.lastSave = performance.now()
     this.reconnectSince = this.lastPoll = 0
     if (import.meta.env.DEV) Object.assign(window, { world: this.world, sim: local, s, cat: c })
+  }
+  /** Quiet troops, if the renderer knows the wish. Older worlds simply do not. */
+  private calm() {
+    const w = this.world as unknown as { calm?: boolean } | undefined
+    if (w && 'calm' in w) w.calm = this.settings.calm
   }
   private async transition(task: () => Promise<void>) {
     this.busy = true
@@ -612,6 +625,7 @@ export class App {
     this.folk.watch(s)
     this.vogt.watch(this)
     watchFeud(this)
+    watchPlots(this)
     const now = performance.now()
     if (now - this.lastUi >= 170 || s.tick === old.tick || this.paused || s.winner !== null || s.raid !== old.raid) {
       this.hud.draw()
@@ -759,7 +773,7 @@ export class App {
       sun.angle
     )
     this.folk.frame()
-    if (this.vogt.hush(now)) this.hud.draw()
+    if (this.vogt.hush(now) || plotHush(now)) this.hud.draw()
     this.hud.paint()
     if (this.settings.sound && now - this.lastListen > 245) {
       const { near, river, battle, around } = hearing(w, s, tick, speed, sun.angle)
@@ -832,6 +846,7 @@ export class App {
     if (m !== 'exchange') this.foldLetters()
     this.input.clear()
     if (m === 'menu') this.autosave()
+    if (m === 'linden') lindenSeen(this)
     this.modal = m
     this.almanac = false
     this.hud.draw()
@@ -1013,11 +1028,12 @@ export class App {
           ? metals[b.vein] + 'ader · '
           : b.catch
             ? shoal(b.catch) + ' · '
-            : b.rich
-              ? 'Guter Grund · '
+            : groundNote(b.kind, b.rich)
+              ? groundNote(b.kind, b.rich).split(' · ')[0] + ' · '
               : '') +
         Math.ceil(b.travel / 10) +
-        (this.state.realm ? ' Sek. zum Lager' : ' Sek. zum Markt')
+        (this.state.realm ? ' Sek. zum Lager' : ' Sek. zum Markt') +
+        (stenchNote(this, b.kind, p) ? ' · ' + stenchNote(this, b.kind, p) : '')
       )
     if (!lineTool(t)) return buildingName(this, t as Kind) + ' · ' + labelAt(this, p)
     if (!this.from) return 'Anfang setzen'
@@ -1540,6 +1556,11 @@ export class App {
         if (await this.command({ type: 'deed', deed: { act: 'dismiss' } })) this.dismiss()
         break
       case 'answer': {
+        if (v === 'toast') {
+          // A present, no answer: the letter stays open and shows the merry host.
+          await this.command({ type: 'deed', deed: { act: 'toast', wine: id.split(':')[2] === 'wine' } })
+          break
+        }
         if (!(await this.command({ type: 'deed', deed: { act: 'answer', pay: v === 'pay' } }))) break
         if (v !== 'pay') {
           this.dismiss()
@@ -1562,6 +1583,58 @@ export class App {
         this.world.goal.tilt = Math.max(this.world.goal.tilt, 0.62)
         break
       }
+      case 'leaf':
+      case 'bough':
+        lindenPick(key, n)
+        break
+      case 'charter':
+        readCharter(n)
+        this.show('charter')
+        break
+      case 'bestow':
+        // Sealed: back to the bough, where the letter now hangs.
+        if (
+          await this.command({ type: 'deed', deed: { act: 'bestow', guild: n, option: Number(id.split(':')[2]) } })
+        ) {
+          lindenPick('bough', n)
+          this.show('linden')
+        }
+        break
+      case 'trust': {
+        const on = !this.state.realm?.linden.trusted[n]
+        await this.command({ type: 'deed', deed: { act: 'entrust', guild: n, on } })
+        break
+      }
+      case 'refine':
+        await this.command({ type: 'deed', deed: { act: 'refine', site: n } })
+        break
+      case 'build-at':
+        // The drawer where this house is built, with nothing else in the way.
+        if (this.modal) this.dismiss()
+        this.clear()
+        this.panel = 'build'
+        this.shelf = shelfOf(this, v as Kind)
+        break
+      case 'parley':
+        // Marked before the deed: the new state arrives before the command returns.
+        answered(this, n)
+        if (await this.command({ type: 'deed', deed: { act: 'parley', choice: n } })) this.dismiss()
+        else answered(this, -1)
+        break
+      case 'plot-free':
+      case 'plot-look': {
+        const at = plotSpot(this, key === 'plot-free' ? 'den' : v, Number(id.split(':')[2]))
+        if (this.modal) this.dismiss()
+        if (!at) break
+        this.clear()
+        this.world.lookAt(at, key === 'plot-free' ? 34 : 26)
+        this.world.goal.tilt = Math.max(this.world.goal.tilt, 0.62)
+        break
+      }
+      case 'plot-wait':
+        this.dismiss()
+        this.hud.notify(waitWord(this))
+        break
       case 'craft': {
         const recipe = Number(id.split(':')[2])
         const b = this.town.buildings[n]
@@ -1767,12 +1840,16 @@ export class App {
       case 'tips':
         this.settings.tips = !this.settings.tips
         break
+      case 'calm':
+        this.settings.calm = !this.settings.calm
+        this.calm()
+        break
       case 'quality':
         this.settings.auto = v === 'auto'
         this.paint(this.settings.auto ? suggested() : (v as Quality))
         break
     }
-    if (['tips', 'quality', 'land', 'truce', 'rules', 'sound', 'music'].includes(key)) persist(this.settings)
+    if (['tips', 'calm', 'quality', 'land', 'truce', 'rules', 'sound', 'music'].includes(key)) persist(this.settings)
     this.hud.draw()
   }
 }

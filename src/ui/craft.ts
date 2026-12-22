@@ -2,8 +2,10 @@ import type { App } from '../app'
 import { built, length, time, type Building, type Plan, type Recipe } from '../state'
 import { action, cost, goodIcon, goods, svg } from './icons'
 import { metals } from './field'
+import { room } from './granary'
+import { lawful } from './linden'
 
-const seconds = (ticks: number) => Math.round(ticks / 10) + ' Sek.'
+const seconds = (ticks: number, master = false) => Math.round((ticks * (master ? 0.8 : 1)) / 10) + ' Sek.'
 /** What one round of work makes, as the sign shows it. */
 const yieldOf = (r: Recipe) =>
   '<span class="cost"><span aria-label="' +
@@ -18,14 +20,21 @@ const yieldOf = (r: Recipe) =>
 /** The recipe a mine can follow is the one its vein allows. */
 export const recipeOf = (p: Plan, b: Building) =>
   p.kind === 'mine' ? p.recipes[b.vein ?? 0] : (p.recipes[b.craft ?? b.doing] ?? p.recipes[0])
+/** The recipes as the guild letter has them. */
+const lawfully = (a: App, p: Plan) => p.recipes.map((r, j) => lawful(a, p.kind, j, r))
+/** The recipe in hand, as the guild letter has it. */
+const current = (a: App, p: Plan, b: Building) => {
+  const r = recipeOf(p, b)
+  return r && lawful(a, p.kind, p.recipes.indexOf(r), r)
+}
 
 /** Why a workshop stands still, in the words of its master. */
 export function idleReason(a: App, p: Plan, b: Building) {
   if (b.phase !== 'waiting' || !b.on) return ''
-  const r = recipeOf(p, b)
+  const r = current(a, p, b)
   if (!r) return ''
   const t = a.town
-  if (t.stock[r.output] + r.batch > a.catalog.limit) return 'Lager voll'
+  if (t.stock[r.output] + r.batch > room(a, r.output)) return 'Lager voll'
   const missing = r.input.findIndex((n, i) => n > t.stock[i])
   if (missing >= 0) return 'Wartet auf ' + goods[missing]
   if (b.craft === undefined && p.recipes.length > 1 && p.recipes.every(x => t.stock[x.output] >= x.enough))
@@ -38,14 +47,16 @@ export function workshop(a: App, b: Building, site: number) {
   const p = a.catalog.plans.find(p => p.kind === b.kind)
   if (!p || !p.recipes.length || !built(b)) return ''
   const t = a.town,
-    current = recipeOf(p, b)
-  const working = b.phase === 'working' || b.phase === 'delivering' || b.phase === 'returning'
+    now = current(a, p, b),
+    recipes = lawfully(a, p)
+  const working =
+    !b.gone && !b.refit && (b.phase === 'working' || b.phase === 'delivering' || b.phase === 'returning')
   const head =
     '<div class="spread"><b>' +
     (b.kind === 'mine' && b.vein != null ? metals[b.vein] + 'ader · ' : '') +
-    (working ? current.name + ' in Arbeit' : current.name) +
+    (working ? now.name + ' in Arbeit' : now.name) +
     '</b><span>' +
-    (b.phase === 'working' ? 'noch ' + time(b.left) : '') +
+    (b.phase === 'working' && !b.gone && !b.refit ? 'noch ' + time(b.left) : '') +
     '</span></div>'
   const route =
     '<div class="detail"><span>Lieferweg <b>' +
@@ -54,23 +65,23 @@ export function workshop(a: App, b: Building, site: number) {
     time(b.travel) +
     '</b></span><span>Bisher geliefert <b>' +
     b.made +
-    (p.recipes.length === 1 || b.kind === 'mine' ? ' ' + goods[current.output] : ' Stück') +
+    (p.recipes.length === 1 || b.kind === 'mine' ? ' ' + goods[now.output] : ' Stück') +
     '</b></span></div>'
   if (p.recipes.length === 1 || b.kind === 'mine')
     return (
       head +
       '<div class="recipe single">' +
-      (current.input.some(n => n) ? cost(current.input, t.stock) + svg('arrow') : '') +
-      yieldOf(current) +
+      (now.input.some(n => n) ? cost(now.input, t.stock) + svg('arrow') : '') +
+      yieldOf(now) +
       '<small>' +
-      seconds(current.work) +
+      seconds(now.work, b.master) +
       ' · Lager ' +
-      t.stock[current.output] +
+      t.stock[now.output] +
       '</small></div>' +
       route
     )
   const master = b.craft === undefined || b.craft === null
-  const choices = p.recipes
+  const choices = recipes
     .map((r, j) => {
       const lit = b.craft === j
       return action(
@@ -82,7 +93,7 @@ export function workshop(a: App, b: Building, site: number) {
           '<span class="what"><b>' +
           r.name +
           '</b><small>' +
-          seconds(r.work) +
+          seconds(r.work, b.master) +
           ' · Lager ' +
           t.stock[r.output] +
           '</small></span>',

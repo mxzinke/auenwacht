@@ -8,6 +8,7 @@ import { svg, iconBtn, action } from './icons'
 import { panel } from './panels'
 import { inventory, storeroom } from './stores'
 import { toolInfo } from './build'
+import { lindenDoor } from './linden'
 import { counsel } from './counsel'
 import { dialog, landscapeName, heraldBanner } from './dialogs'
 import { Minimap, Overlay } from './field'
@@ -51,6 +52,7 @@ function pacing(a: App) {
   if (a.net)
     return action('dialog:match', 'Zweikampf', svg('people') + '<time>' + time(a.state.tick) + '</time>', 'network')
   return (
+    lindenDoor(a) +
     iconBtn(
       'pause',
       a.paused ? 'Weiter · Leertaste' : 'Anhalten · Leertaste',

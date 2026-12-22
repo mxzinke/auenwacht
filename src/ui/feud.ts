@@ -5,6 +5,7 @@ import { speak } from '../audio'
 import book from '../folk/lines.json'
 import { today, yearOf } from './calendar'
 import { action, can, cost, escape, goods } from './icons'
+import { toastOffer } from './cellar'
 
 type Letter = NonNullable<Realm['feuds']['letter']>
 /** Each lord rides under his own colour, on the small map as on the large one. */
@@ -105,6 +106,7 @@ function facts(a: App, l: Letter, f: Feud | null | undefined) {
       cost(f.demand, a.town.stock) +
       '</dd><dt>Heer</dt><dd>' +
       hostLine(f.host) +
+      (f.tipsy ? ' <small>angeheitert</small>' : '') +
       '</dd></dl>'
     )
   const annal = a.state.realm!.annals.find(e => e.tick === l.tick)?.text
@@ -119,6 +121,25 @@ function facts(a: App, l: Letter, f: Feud | null | undefined) {
       ? '<dt>Verlust</dt><dd>Ein Drittel von Holz, Speise und Talern, ein Fünftel von allem anderen.</dd>'
       : '') +
     '</dl>'
+  )
+}
+
+/** The present for his camp, as one more answer in the letter. */
+function toastAnswer(a: App) {
+  const t = toastOffer(a)
+  if (!t) return ''
+  return action(
+    t.act,
+    t.title,
+    '<b>' +
+      t.title +
+      '</b><small>' +
+      t.line +
+      '</small>' +
+      (t.short ? '<small class="obstacle">' + t.short + '</small>' : ''),
+    'answer',
+    !!t.short,
+    ''
   )
 }
 
@@ -155,11 +176,13 @@ export function feudLetter(a: App) {
         false,
         ''
       ) +
+      toastAnswer(a) +
       '</div><footer>' +
       action('dismiss', 'Später antworten', 'Später', 'quiet', false, '').replace('<button ', '<button data-focus ') +
       '</footer>'
   } else
     answers =
+      (l.tone === 'declare' && toastOffer(a) ? '<div class="answers">' + toastAnswer(a) + '</div>' : '') +
       '<footer>' +
       action(
         'dismiss',
@@ -230,6 +253,7 @@ export function feudChip(a: App) {
       name +
       '</b><small>' +
       stage +
+      (f.tipsy ? ' · angeheitert' : '') +
       '</small></span><time>' +
       time(left) +
       '</time>',

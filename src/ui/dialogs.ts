@@ -3,6 +3,8 @@ import { nameField, stronghold } from './names'
 import { grades } from '../world/quality'
 import { letterCard } from './post'
 import { feudLetter } from './feud'
+import { plotLetter } from './plots'
+import { charterPage, lindenPage } from './linden'
 import { mastersDialog } from './works'
 import { version } from '../../package.json'
 import { mapView } from './cartography'
@@ -295,6 +297,9 @@ function settings(a: App) {
       .join('') +
     '</div><h3>Bedienung</h3>' +
     toggle('tips', 'Hinweise', 'Der Vogt nennt Euch den nächsten Schritt.', s.tips) +
+    (a.world && 'calm' in a.world
+      ? toggle('calm', 'Ruhige Bewegung', 'Trupps schwanken und schwenken weniger.', s.calm)
+      : '') +
     (document.fullscreenEnabled ? toggle('full', 'Vollbild', '', !!document.fullscreenElement) : '')
   )
 }
@@ -770,6 +775,12 @@ export function dialog(a: App) {
       return letterCard(a)
     case 'feud':
       return feudLetter(a)
+    case 'plot':
+      return plotLetter(a)
+    case 'linden':
+      return lindenPage(a)
+    case 'charter':
+      return charterPage(a)
     case 'masters':
       return mastersDialog(a)
     case 'new':

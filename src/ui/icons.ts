@@ -31,6 +31,7 @@ const signs = {
   up: '<path d="M5 15l7-7 7 7"/>',
   down: '<path d="M5 9l7 7 7-7"/>',
   right: '<path d="M9 5l7 7-7 7"/>',
+  left: '<path d="M15 5l-7 7 7 7"/>',
   close: '<path d="m5 5 14 14M19 5 5 19"/>',
   check: '<path d="m4 12 5 5 11-11"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -161,6 +162,7 @@ const badged: Partial<Record<Kind, [Kind, string]>> = {
   sheepfold: ['farm', painted[23]],
   tannery: ['house', painted[25]],
   weaver: ['house', painted[26]],
+  barn: ['gable', painted[2]],
 }
 const sheet = [
   'woodcutter',
@@ -187,7 +189,9 @@ const sheet = [
 ]
 export const art = (kind: Kind | Fort | 'road' | 'building' | 'rider') => {
   const b = badged[kind as Kind]
-  const tile = symbol(sheet.indexOf(b ? b[0] : kind), 'model')
+  // Kinds without a picture of their own borrow the plain house.
+  const at = sheet.indexOf(b ? b[0] : kind)
+  const tile = symbol(at < 0 ? sheet.indexOf('building') : at, 'model')
   return b ? tile.replace('></i>', '>' + picture(b[1], 'badge') + '</i>') : tile
 }
 export const goodIcon = (i: number) => (painted[i] ? picture(painted[i]) : symbol([0, 1, 2, -1, 3, 4, 5][i] ?? 15))

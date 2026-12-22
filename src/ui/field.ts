@@ -18,6 +18,7 @@ import {
 import { hash, tau } from '../world/random'
 import { time, bannerNames, engine, ranged } from '../state'
 import { lordColours } from './feud'
+import { blazeAt, plotDots, unseen } from './plots'
 
 export const fortType = (t: Tool): t is Fort => t === 'timber' || t === 'stone' || t === 'gate'
 export const lineTool = (t: Tool) => t === 'road' || fortType(t)
@@ -227,8 +228,10 @@ export class Minimap {
       b.fillStyle = banner
       b.fill()
     }
+    const hidden = unseen(s)
+    plotDots(a, p => this.xy(p), b)
     for (const u of s.squads)
-      if (u.hp) {
+      if (u.hp && !hidden.has(u.id)) {
         const [x, y] = this.xy(u.at)
         circle(b, x, y, 6, '#3b241b')
         circle(b, x, y, 4.2, feud?.attackers.includes(u.id) ? banner : col[u.side])
@@ -424,8 +427,15 @@ export class Overlay {
           )
           this.label(b.at, seconds, '#ebc668', 2.4)
         } else if (b.masons) this.label(b.at, 'Ausbau · ' + time(masonry(s, b.masons)), '#e2cb8e', 6.9)
-        else if (b.disruption) this.label(b.at, 'Überfall · ' + time(b.disruption), '#ff8760', 3)
-        else if (!b.travel) this.label(b.at, 'Kein Weg', '#ed8c69', 3)
+        else if (b.disruption) {
+          const blaze = blazeAt(s, b.at)
+          this.label(
+            b.at,
+            blaze ? 'Es brennt · ' + blaze.heat + ' %' : 'Überfall · ' + time(b.disruption),
+            '#ff8760',
+            3
+          )
+        } else if (!b.travel) this.label(b.at, 'Kein Weg', '#ed8c69', 3)
       }
     for (const town of s.towns)
       for (const b of town.buildings)
@@ -522,10 +532,12 @@ export class Overlay {
     const ids = a.ids
     const showArmy =
       a.panel === 'army' || a.panel === 'squads' || s.raid || s.mode === 'duel' || s.mode === 'skirmish'
+    const hidden = unseen(s)
     for (const u of s.squads)
-      // Beyond the mist there is nothing left to mark.
+      // Beyond the mist there is nothing left to mark. Nor what nobody has seen yet.
       if (
         u.hp &&
+        !hidden.has(u.id) &&
         a.world.facing(u.at) &&
         dist(u.at, [a.world.view.x, a.world.view.z]) < 12 + a.world.view.distance * 0.7
       ) {

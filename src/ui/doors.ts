@@ -19,6 +19,10 @@ export interface Desk {
   feud: number
   /** What the last lord demanded, for the receipt. */
   demand?: number[]
+  /** The last barrel merchant or ransom note laid on the table. */
+  plot?: number
+  /** Leaves on the linden when it was last looked at. */
+  leaves?: number
 }
 export const newDesk = (): Desk => ({ doors: [], read: [], told: -1, feud: 0 })
 export function readDesk(raw: unknown): Desk | undefined {
@@ -30,12 +34,14 @@ export function readDesk(raw: unknown): Desk | undefined {
     told: Number.isInteger(d.told) ? d.told! : 99,
     feud: Number.isInteger(d.feud) ? d.feud! : 0,
     demand: Array.isArray(d.demand) && d.demand.every(n => Number.isInteger(n)) ? d.demand : undefined,
+    plot: Number.isInteger(d.plot) ? d.plot : undefined,
+    leaves: Number.isInteger(d.leaves) ? d.leaves : undefined,
   }
 }
 
 const labels: Record<Door, [string, Sign, string]> = {
   build: ['Bauen', 'hammer', 'Bauen · B'],
-  folk: ['Volk', 'people', 'Leute, Vorräte, Markt und Zünfte'],
+  folk: ['Volk', 'people', 'Leute, Vorräte, Markt und Bürgerfamilien'],
   guard: ['Wache', 'shield', 'Trupps und Rüstzeug'],
   court: ['Hof', 'letter', 'Briefe, Häuser und Burg · L'],
   map: ['Karte', 'map', 'Die Hirschmark · M'],
@@ -121,7 +127,7 @@ export function tabs(a: App) {
       ['panel:trade', 'Markt', p === 'trade' || p === 'pact'],
       ...(realm
         ? ([
-            ['panel:guilds', 'Zünfte', p === 'guilds'],
+            ['panel:guilds', 'Bürgerfamilien', p === 'guilds'],
             ['book:parish', 'Kirche', p === 'goal'],
           ] as Tab[])
         : []),

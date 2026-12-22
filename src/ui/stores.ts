@@ -1,6 +1,7 @@
 import type { App } from '../app'
 import { action, folkIcon, goodIcon, goods, svg, symbol } from './icons'
 import { mood } from './panels'
+import { brim, fill, fillTip, heaped, roomLine } from './granary'
 
 /** The wares a lord asks about every morning. Everything else waits in the
  * drawer until it has been seen once. */
@@ -19,7 +20,8 @@ function ware(a: App, i: number, wanted = false) {
     b = a.state.realm?.borough,
     amount = town.stock[i]
   const short = wanted || (i === 4 && (!amount || b?.short)) || (i === 0 && b?.cold)
-  const full = amount >= a.catalog.limit
+  const full = brim(a, i),
+    over = heaped(a, i)
   return action(
     'panel:ledger',
     goods[i] + ' ' + amount,
@@ -31,9 +33,13 @@ function ware(a: App, i: number, wanted = false) {
         ? ' · Der Baumeister wartet darauf'
         : short
           ? ' · Es reicht nicht'
-          : full
-            ? ' · Das Lager ist voll'
-            : '')
+          : over
+            ? ' · ' + over + ' im Hof gestapelt'
+            : full
+              ? i === 6
+                ? ' · Die Schatzkammer ist voll'
+                : ' · Der Speicher ist voll'
+              : '')
   )
 }
 
@@ -79,14 +85,15 @@ export function inventory(a: App) {
   const lacking = a.state.realm.works.lacks
   const extra = lacking !== null && !daily.includes(lacking) ? ware(a, lacking, true) : ''
   const more = rest(a, lacking)
+  const yard = more.filter(i => heaped(a, i) > 0)
   const drawer = more.length
     ? action(
         'stores',
         'Weitere Vorräte · ' + more.length + ' Waren',
         symbol(15) + svg(a.stores ? 'up' : 'down'),
-        'stock drawer' + (a.stores ? ' active' : ''),
+        'stock drawer' + (a.stores ? ' active' : '') + (yard.length ? ' full' : ''),
         false,
-        more.map(i => goods[i]).join(', ')
+        yard.length ? yard.map(i => goods[i]).join(', ') + ' · im Hof gestapelt' : more.map(i => goods[i]).join(', ')
       ).replace('<button ', '<button aria-expanded="' + a.stores + '" aria-controls="stores" ')
     : ''
   return daily.map(i => ware(a, i, i === lacking)).join('') + extra + drawer + people(a) + heart(a)
@@ -109,10 +116,10 @@ export function storeroom(a: App) {
             action(
               'panel:ledger',
               goods[i] + ' ' + t.stock[i],
-              goodIcon(i) + '<span>' + goods[i] + '</span><b>' + t.stock[i] + '</b>',
-              'ware-line' + (t.stock[i] >= a.catalog.limit ? ' full' : ''),
+              goodIcon(i) + '<span>' + goods[i] + '</span><b>' + t.stock[i] + '</b>' + fill(a, i),
+              'ware-line' + (heaped(a, i) ? ' over' : brim(a, i) ? ' full' : ''),
               false,
-              t.produced[i] + ' erzeugt · ' + t.spent[i] + ' verbraucht'
+              fillTip(a, i) + ' · ' + t.produced[i] + ' erzeugt · ' + t.spent[i] + ' verbraucht'
             )
           )
           .join('') +
@@ -120,5 +127,5 @@ export function storeroom(a: App) {
       )
     })
     .join('')
-  return groups || '<p>Noch liegt nichts weiter im Lager.</p>'
+  return groups ? groups + '<p class="room">' + roomLine(a) + '</p>' : '<p>Noch liegt nichts weiter im Lager.</p>'
 }

@@ -18,17 +18,25 @@ const places: Partial<Record<Kind, number>> = {
   tower: 3,
 }
 /** The march has more trades. Roads go to the town, walls to the watch. */
-export const realmShelves = ['Versorgung', 'Handwerk', 'Bergbau', 'Wehr', 'Stadt'] as const
+export const realmShelves = ['Versorgung', 'Handwerk', 'Bergbau', 'Wehr', 'Stadt', 'Keller & Tuch'] as const
+/** Kitchen, cellar and wardrobe come after the mines, the numbers stay. */
+const realmOrder = [0, 1, 2, 5, 3, 4]
+/** Within a drawer each chain stays together, from the field to the tap. */
+const chains: Kind[] = ['hops', 'brewery', 'tavern', 'vineyard', 'press', 'sheepfold', 'tannery', 'weaver']
 const realmPlaces: Partial<Record<Kind, number>> = {
   mason: 1,
+  sawmill: 1,
   smithy: 1,
   armoury: 1,
   powder: 1,
-  sawmill: 1,
-  brewery: 1,
-  press: 1,
-  tannery: 1,
-  weaver: 1,
+  hops: 5,
+  brewery: 5,
+  tavern: 5,
+  vineyard: 5,
+  press: 5,
+  sheepfold: 5,
+  tannery: 5,
+  weaver: 5,
   mine: 2,
   kiln: 2,
   smelter: 2,
@@ -40,7 +48,6 @@ const realmPlaces: Partial<Record<Kind, number>> = {
   market: 4,
   church: 4,
   minster: 4,
-  tavern: 4,
 }
 const WALLS = 3
 const lines: Record<Fort | 'road', string> = {
@@ -49,6 +56,9 @@ const lines: Record<Fort | 'road', string> = {
   stone: 'Hält deutlich mehr aus als Holz.',
   gate: 'Eure Leute kommen auch bei geschlossenem Tor hindurch.',
 }
+
+/** The drawer of a house in the build menu. */
+export const shelfOf = (a: App, k: Kind) => (a.state.realm ? realmPlaces : places)[k] ?? 0
 
 function purpose(a: App, k: Kind) {
   const p = a.catalog.plans.find(p => p.kind === k)!
@@ -66,6 +76,12 @@ function purpose(a: App, k: Kind) {
 /** Why a church, a minster or the next ring of walls cannot begin yet. */
 export function greatIssue(a: App, k: Kind | 'raise') {
   const r = a.state.realm
+  if (r && k === 'barn') {
+    const most = a.catalog.march?.store.barns ?? 3
+    return a.town.buildings.filter(b => b?.kind === 'barn').length >= most
+      ? 'Höchstens ' + (['', 'ein', 'zwei', 'drei', 'vier'][most] ?? most) + ' Speicher'
+      : ''
+  }
   if (!r || (k !== 'church' && k !== 'minster' && k !== 'raise')) return ''
   if (k === 'minster' && r.standing.rank < 2) return 'Erst als Freiherr'
   if (k === 'minster' && !a.town.buildings.some(b => b?.kind === 'church' && built(b))) return 'Erst die Dorfkirche'
@@ -78,7 +94,7 @@ export function greatIssue(a: App, k: Kind | 'raise') {
 export function band(a: App) {
   const realm = !!a.state.realm
   const guide = a.catalog.march?.guide ?? []
-  const place = (k: Kind) => (guide.includes(k) ? guide.indexOf(k) : 20)
+  const place = (k: Kind) => (guide.includes(k) ? guide.indexOf(k) : chains.includes(k) ? 20 + chains.indexOf(k) : 40)
   const plans = a.catalog.plans.filter(p => knows(a, p.kind)).sort((l, r) => place(l.kind) - place(r.kind))
   // A handful of plans needs no drawers.
   const flat = plans.length <= 6
@@ -87,7 +103,8 @@ export function band(a: App) {
   const home = (k: Kind) => (realm ? realmPlaces : places)[k] ?? 0
   const walls = realm ? WALLS : 3
   // Only drawers with something in them. Walls and roads are always known.
-  const open = names.flatMap((_, i) => (i === walls || i === 4 || plans.some(p => home(p.kind) === i) ? [i] : []))
+  const order = realm ? realmOrder : names.map((_, i) => i)
+  const open = order.filter(i => i === walls || (realm && i === 4) || plans.some(p => home(p.kind) === i))
   const wanted = a.shelf ?? (next ? home(next) : 0)
   const shelf = open.includes(wanted) ? wanted : open[0]
   const items = plans

@@ -44,6 +44,9 @@ export type Dialog =
   | 'exit'
   | 'masters'
   | 'feud'
+  | 'plot'
+  | 'linden'
+  | 'charter'
 export type Tool = 'road' | Kind | Fort
 export type Selection = Hit | { type: 'troops'; ids: number[] }
 export type Picked = { at: Point; reason: string }
@@ -59,6 +62,8 @@ export interface Settings {
   startLand: Land
   truce: number
   banners: boolean
+  /** Troops sway and turn less. The renderer decides what that means. */
+  calm: boolean
 }
 export const SAVE = 'auenwacht.game.1'
 export const AUTO = 'auenwacht.auto.1'
@@ -93,6 +98,7 @@ export function preferences(): Settings {
     startLand: 'aue',
     truce: 60,
     banners: true,
+    calm: false,
   }
   try {
     const stored = JSON.parse(read(PREFS) || '{}')

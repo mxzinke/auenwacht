@@ -54,7 +54,7 @@ const guides: [string, string, Point][] = [
   ['Behauener Stein', 'Der Steinmetz macht aus Bruchstein Quader. Bergwerk und Schmiede wollen beides.', [-9, -11]],
   [
     'Erz aus dem Berg',
-    'Setzt das Bergwerk an eine Ader. Was dort liegt, Eisen, Kupfer oder Silber, fördert es.',
+    'Setzt das Bergwerk an eine Eisenader. Kupfer und Silber haben Zeit, der Schmied nicht.',
     [4, -10],
   ],
   ['Rauch im Wald', 'Der Köhler brennt Holz zu Kohle oder kocht Pech. Ohne Kohle schmilzt kein Erz.', [-16, -1]],

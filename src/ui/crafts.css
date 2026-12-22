@@ -312,7 +312,8 @@
 }
 
 /* The feud letter: a face, a seal and as few words as possible. */
-#dialog.d-feud {
+#dialog.d-feud,
+#dialog.d-plot {
   width: min(760px, 100%);
   padding: 0;
   background: none;
@@ -591,5 +592,110 @@
   }
   .trial-choice small {
     display: none;
+  }
+}
+/* Landscape screens of middling height still show the whole prologue. */
+@media (min-height: 481px) and (max-height: 720px) and (min-aspect-ratio: 1/1) {
+  .prologue .crest,
+  .trial-choice small {
+    display: none;
+  }
+  .prologue h1 {
+    margin-top: 0;
+  }
+  .prologue .lead {
+    margin-top: 12px;
+  }
+  .prologue .name-field {
+    margin-top: 12px;
+  }
+}
+
+/* Mischief: the barrel merchant, the ransom note and their chips. */
+.plot-letter .feud-face {
+  background: #3a2716;
+}
+.plot-letter .feud-text .answer:disabled small:not(.obstacle) {
+  opacity: 0.7;
+}
+.plot-sign {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 8px;
+  border-radius: 50%;
+  color: #2b1a0c;
+  background: var(--lord);
+}
+.plot-chip.plot-convoy img + .plot-sign {
+  width: 22px;
+  height: 22px;
+  margin-left: -20px;
+  margin-top: 18px;
+  padding: 3px;
+  box-shadow: 0 0 0 2px var(--glass);
+}
+.plot-chip.plot-fire .plot-sign,
+.plot-chip.plot-torches .plot-sign {
+  animation: flicker 1.6s ease-in-out infinite alternate;
+}
+@keyframes flicker {
+  to {
+    background: color-mix(in srgb, var(--lord) 70%, #ffd27a);
+  }
+}
+.plot-chip .heat {
+  position: relative;
+  width: 54px;
+  height: 7px;
+  margin-left: 4px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.14);
+  overflow: hidden;
+}
+.plot-chip .heat::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--heat);
+  background: linear-gradient(90deg, #f2b04a, #e2663f 60%, #b8321d);
+}
+.plot-chip.plot-fire small,
+.plot-chip.plot-fire b {
+  color: #ffd2b8;
+}
+.meter.heat i {
+  background: linear-gradient(90deg, #f2b04a, #e2663f 60%, #b8321d);
+}
+.plot-word img {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 22%;
+}
+.plot-word p {
+  margin-bottom: 0;
+}
+.cartouche.plot-mark {
+  color: #2b1a0c;
+  background: var(--lord);
+}
+.cartouche.plot-mark .plot-sign {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: none;
+}
+.cartouche.plot-hostage img {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plot-chip .plot-sign {
+    animation: none;
   }
 }

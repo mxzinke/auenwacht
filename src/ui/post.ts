@@ -41,6 +41,12 @@ export function heralded(a: App, { tick, text }: State['log'][number]) {
   const letter = r.feuds.letter
   const key = letter && a.catalog.march!.feuds.lords[letter.lord].key
   if (letter && key && tick === letter.tick && text.toLowerCase().includes(key)) return true
+  // The barrel merchant and the ransom note lay themselves on the table.
+  const plot = r.plots?.current
+  if (plot?.step === 'asking' && tick === plot.begun && /Fässern steht vor dem Tor|Zettel am Tor/.test(text))
+    return true
+  // A plain new leaf gets its own line that leads to the tree.
+  if (r.linden && /^Die Linde treibt aus: [^.]*\.$/.test(text)) return true
   return (
     (tick === r.standing.since && r.standing.rank > 0 && text.includes('Ihr')) ||
     a.catalog.march!.unlocks.some(u => u.text && text.endsWith(' · ' + u.text))

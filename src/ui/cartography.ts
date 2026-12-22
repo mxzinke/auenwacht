@@ -6,6 +6,7 @@ import { hash, Random, tau, noise } from '../world/random'
 import { action, escape, iconBtn, svg } from './icons'
 import { placeNames } from './fief'
 import { lordColours } from './feud'
+import { plotMarks, unseen } from './plots'
 import type { LandmarkKind } from '../world/landmarks'
 
 const emblems: Record<LandmarkKind | 'home', string> = {
@@ -85,9 +86,10 @@ export function mapView(a: App) {
   const feud = r.feuds.current
   const lord = feud ? m.feuds.lords[feud.lord] : undefined
   const colour = lord ? ';--lord:' + lordColours[lord.key] : ''
+  const hidden = unseen(s)
   const soldiers =
     s.squads
-      .filter(u => u.hp)
+      .filter(u => u.hp && !hidden.has(u.id))
       .map(u =>
         feud?.attackers.includes(u.id)
           ? '<i class="map-unit lord" style="' + pct(u.at) + colour + '"></i>'
@@ -104,7 +106,8 @@ export function mapView(a: App) {
           'Lager von ' + lord.name,
           ''
         ).replace('style="', 'style="--lord:' + lordColours[lord.key] + ';')
-      : '')
+      : '') +
+    plotMarks(a, pct)
   const villages = seats(s).length
   const title =
     '<header class="dialog-top"><span></span><h2>Die Hirschmark</h2>' +

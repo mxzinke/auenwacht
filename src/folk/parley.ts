@@ -152,7 +152,7 @@ export class Parley {
     }
     const land = this.land
     const person = (this.person = identify(p.key, p.look, land))
-    const line = choose(person.voice, person.craft, this.occasions(person), clicks)
+    const line = choose(person.voice, person.craft, this.occasions(person, [p.x, p.z]), clicks)
     const span = 1500 + line.text.split(' ').length * 330
     this.perform(person, line, clicks, span)
     this.say(line.text, span)
@@ -161,7 +161,7 @@ export class Parley {
     // Take the right place at once, before anything is painted.
     this.frame()
   }
-  private occasions(p: Person) {
+  private occasions(p: Person, at?: [number, number]) {
     const now = performance.now(),
       land = this.a.world.landscape
     return occasions(
@@ -169,7 +169,8 @@ export class Parley {
       this.land,
       now - this.victory < 150000,
       now - this.pride < 240000,
-      (land.air?.rain ?? 0) > 0.15
+      (land.air?.rain ?? 0) > 0.15,
+      at
     )
   }
   private perform(p: Person, line: Line, clicks: number, span: number) {

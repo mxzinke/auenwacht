@@ -1,4 +1,6 @@
 import { greatWork } from './works'
+import { blazeAt } from './plots'
+import { groundNote, pickings, resting, stenchNote, tavernNote } from './cellar'
 import { daily, drawers } from './stores'
 import { crop, harvest, forging, buildingTime } from '../realm'
 import { stronghold } from './names'
@@ -31,6 +33,8 @@ import { doorOf, office, tabs } from './doors'
 import { today, yearOf } from './calendar'
 import { book, castlePage, placePage, firstCastle, housingAdvice } from './fief'
 import { idleReason, workshop } from './craft'
+import { brim, fill, fillTip, fullWay, goneNote, heaped, room, roomLine } from './granary'
+import { masterLine, masterSign } from './linden'
 import { waiting } from './works'
 
 export const batch = (a: App, p: Plan) =>
@@ -142,10 +146,14 @@ function mine(t: Town, k: Kind) {
 
 function workState(b: Building, a: App) {
   const p = a.catalog.plans.find(p => p.kind === b.kind)
-  if (b.disruption) return 'Überfallen · Arbeit ruht'
+  if (b.disruption) return blazeAt(a.state, b.at) ? 'Es brennt' : 'Überfallen · Arbeit ruht'
+  if (b.gone) return 'Verlassen'
+  if (b.refit > 0) return 'Umbau zum Meisterbetrieb'
   if (b.waits && !built(b)) return waiting(a, b)
   if (!b.travel) return a.state.realm ? 'Weg zum Lager versperrt' : 'Weg zum Markt versperrt'
   if (!b.on) return 'Arbeit angehalten'
+  const rest = built(b) ? resting(a, b) : ''
+  if (rest) return rest
   if (p?.recipes.length) {
     const idle = idleReason(a, p, b)
     if (idle) return idle
@@ -154,7 +162,7 @@ function workState(b: Building, a: App) {
   if (
     (b.phase === 'waiting' || b.phase === 'delivering') &&
     p?.output != null &&
-    a.town.stock[p.output] + batch(a, p) > a.catalog.limit
+    a.town.stock[p.output] + batch(a, p) > room(a, p.output)
   )
     return 'Lager voll'
   return {
@@ -248,7 +256,7 @@ function site(a: App) {
     : k === 'castle'
       ? 'Burg ' + escape(stronghold(a.state, a.side, sel.index))
       : buildingName(a, k)
-  let html = title(name, art(k))
+  let html = title(name + (enemy ? '' : masterSign(b)), art(k))
   const plan = a.catalog.plans.find(p => p.kind === k)
   if (enemy) {
     const raid = plan?.output != null && built(b)
@@ -273,22 +281,34 @@ function site(a: App) {
   if (k === 'farm' && a.state.realm) html += tip(harvest(a.state, a.catalog.march!))
   if (!plan) return html + button('panel:' + (k === 'castle' ? 'castle' : 'trade'), 'Öffnen', true)
   if (a.state.realm && plan.stages.length && b.phase === 'building') return html + greatWork(a, sel.index)
-  html += `<div class="spread"><b>${workState(b, a)}</b><span>${b.disruption ? time(b.disruption) : b.left > 1 ? time(buildingTime(a.state, b)) : ''}</span></div>`
-  if (b.disruption) html += meter(1 - b.disruption / 450)
-  else if (b.phase !== 'ready') html += meter(b.phase === 'waiting' ? 0 : 1 - b.left / b.duration)
-  if (plan.recipes.length) html += workshop(a, b, sel.index)
-  else if (plan.output !== null) {
+  const blaze = blazeAt(a.state, b.at)
+  html += `<div class="spread"><b>${workState(b, a)}</b><span>${blaze ? 'Hitze ' + blaze.heat + ' von 100' : b.disruption ? time(b.disruption) : b.refit ? time(b.refit) : b.left > 1 && !b.gone && !resting(a, b) ? time(buildingTime(a.state, b)) : ''}</span></div>`
+  if (blaze)
+    html += meter(blaze.heat / 100, 'heat') + tip('Ein Trupp in der Nähe löscht mit. Bei 100 stürzt das Dach ein.')
+  else if (b.disruption) html += meter(1 - b.disruption / 450)
+  else if (b.phase !== 'ready' && !b.gone && !b.refit)
+    html += meter(b.phase === 'waiting' ? 0 : 1 - b.left / b.duration)
+  if (b.gone) html += tip(goneNote(a, b))
+  if (workState(b, a) === 'Lager voll' && a.state.realm) html += fullWay(a)
+  html += masterLine(a, b, sel.index)
+  if (plan.recipes.length) {
+    const place = [groundNote(k, b.rich), stenchNote(a, k, b.at)].filter(Boolean).join(' · ')
+    if (place && k !== 'farm') html += `<div class="detail"><strong>${place}</strong></div>`
+    html += workshop(a, b, sel.index)
+  } else if (plan.output !== null) {
     const icy = a.state.realm && Math.floor((a.state.tick * 4) / a.catalog.march!.year) % 4 === 3
     const pace = b.catch ? (100 / b.catch) * (icy ? 1.5 : 1) : b.rich ? 2 / 3 : 1
     const sec = Math.round((plan.work * pace + b.travel * 2) / 10)
-    html += `<div class="detail">${b.catch ? `<strong>${shoal(b.catch)}${icy ? ' · Eis auf dem Wasser' : ''}</strong>` : b.rich ? '<strong>Guter Grund · raschere Arbeit</strong>' : ''}
-    <span>Je Fuhre <b>${batch(a, plan)} ${goods[plan.output]}</b></span>
+    const place = groundNote(k, b.rich)
+    html += `<div class="detail">${b.catch ? `<strong>${shoal(b.catch)}${icy ? ' · Eis auf dem Wasser' : ''}</strong>` : place ? `<strong>${place}</strong>` : ''}
+    ${pickings(a, b, plan.output) || `<span>Je Fuhre <b>${batch(a, plan)} ${goods[plan.output]}</b></span>`}
     <span>Lieferweg <b>${length(b.path).toFixed(1).replace('.', ',')} Schritt · ${time(b.travel)}</b></span>
     <span>Arbeit und Wege <b>rund ${sec} Sek.</b></span>
     <span>Bisher geliefert <b>${b.made} ${goods[plan.output]}</b></span></div>`
   }
   if (k === 'tower') html += tip(`Turmwache · ${b.hp} / 120`) + (built(b) ? watch(a, sel.index) : '')
   if (k === 'church' && built(b)) html += button('book:parish', 'Zur Pfarrei', true)
+  if (k === 'tavern' && built(b)) html += tip(tavernNote(a))
   if (k === 'stable' && built(b))
     html +=
       tip(roleText.rider) +
@@ -701,7 +721,7 @@ function folk(a: App) {
     free = t.homes - t.residents
   const seen = t.stock.flatMap((v, i) => (v || t.produced[i] || t.spent[i] ? [i] : []))
   const shelf = (list: number[]) =>
-    `<div class="stores">${list.map(i => `<span data-tip="${t.produced[i]} erzeugt · ${t.spent[i]} verbraucht">${goodIcon(i)}<b>${t.stock[i]}</b>${goods[i]}</span>`).join('')}</div>`
+    `<div class="stores">${list.map(i => `<span class="${a.state.realm ? (heaped(a, i) ? 'over' : brim(a, i) ? 'full' : '') : ''}" data-tip="${t.produced[i]} erzeugt · ${t.spent[i]} verbraucht${a.state.realm ? ' · ' + fillTip(a, i) : ''}">${goodIcon(i)}<b>${t.stock[i]}</b>${goods[i]}${a.state.realm ? fill(a, i) : ''}</span>`).join('')}</div>`
   return (
     `<div class="spread"><b>${t.residents} Einwohner</b><span>${free > 0 ? free + ' Schlafplätze frei' : 'Alle Betten belegt'}</span></div>` +
     (f
@@ -720,7 +740,7 @@ function folk(a: App) {
           .map(([name, list], n) => (n ? '<h4 class="muster">' + name + '</h4>' : '') + shelf(list))
           .join('')
       : shelf(seen)) +
-    tip('Von jeder Ware passen ' + a.catalog.limit + ' ins Lager.')
+    tip(a.state.realm ? roomLine(a) : 'Von jeder Ware passen ' + a.catalog.limit + ' ins Lager.')
   )
 }
 function journal(a: App) {

@@ -5,7 +5,9 @@ import { action, escape, svg, type Sign } from './icons'
 import { objective } from './panels'
 import { nextNeed, reinforcements, reliefOrder } from './fief'
 import { sealCount } from './diet'
-import { feudChip } from './feud'
+import { chips, plotWord } from './plots'
+import { hungerCard } from './granary'
+import { leafLine } from './linden'
 
 /** What the steward says when a chapter of the foundation begins. */
 const calls = [
@@ -183,7 +185,7 @@ export function counsel(a: App) {
   const s = a.state
   if (a.net && !s.banners) return ''
   const words = speech(a)
-  const chip = feudChip(a)
+  const chip = plotWord(a) + chips(a) + hungerCard(a) + leafLine(a)
   if (words)
     return (
       chip +

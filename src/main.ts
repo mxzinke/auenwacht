@@ -5,6 +5,8 @@ import './ui/sheets.css'
 import './ui/letters.css'
 import './ui/arrival.css'
 import './ui/crafts.css'
+import './ui/linden.css'
+import './ui/granary.css'
 
 async function start() {
   const game = new App()
