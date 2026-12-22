@@ -28,6 +28,7 @@ export type Cue =
   | 'ready'
   | 'trade'
   | 'warning'
+  | 'storm'
   | 'bow'
   | 'hit'
   | 'win'
@@ -99,6 +100,7 @@ const CUES: Record<Cue, CueSound> = {
       [0.42, 217, 220, 0.75, 0.09, 0.09],
     ],
   }, // fernes Horn
+  storm: { gap: 20, tones: [[0, 62, 40, 2.4, 0.1, 0.3]], puffs: [[0, 240, 90, 2.2, 0.08]] },
   bow: { gap: 0.11, tones: [[0, 200, 120, 0.09, 0.08]], puffs: [[0.015, 2600, 900, 0.14, 0.06]] },
   hit: { gap: 0.09, tones: [[0, 150, 70, 0.12, 0.16]], puffs: [[0, 900, 350, 0.07, 0.13]] },
   win: { gap: 3, plucks: [50, 57, 62, 66, 69, 74, 78], spacing: 0.14 },
@@ -115,6 +117,7 @@ const STRUCK: Partial<Record<Cue, { shots: Shot[]; gain: number; at?: number[] }
   click: { shots: ['tap'], gain: 0.075 },
   build: { shots: ['hammer'], gain: 0.11, at: [0, 0.21, 0.4] },
   warning: { shots: ['horn'], gain: 0.2 },
+  storm: { shots: ['thunder'], gain: 0.06 },
   bow: { shots: ['arrow'], gain: 0.07 },
   hit: { shots: ['sword', 'sword', 'thud'], gain: 0.1 },
 }
@@ -141,6 +144,7 @@ const CALM: Surroundings = {
   lake: false,
   rain: 0,
   snow: 0,
+  wind: null,
   height: 0.2,
 }
 
@@ -400,6 +404,12 @@ export class Soundscape {
         play('knock', 0.062, 0.55, at, 20)
       }
     })
+    // Light first, then the thunder, later and duller the farther away.
+    for (const bolt of state.realm?.sky?.bolts ?? []) {
+      if (bolt.tick <= old.tick) continue
+      const far = Math.hypot(bolt.at[0] - x, bolt.at[1] - z)
+      play('thunder', bolt.hit === null ? 0.24 / (1 + far / 40) : 0.27, Math.min(3.4, 0.12 + far / 24))
+    }
     for (const [name, gain, at, reach, gap] of mischief(old, state)) {
       if (now - (this.lastPrank.get(name) ?? -Infinity) < gap) continue
       this.lastPrank.set(name, now)

@@ -11,8 +11,8 @@ mod march;
 mod navigation;
 mod realm;
 pub use realm::{
-    Advance, Blaze, Convoy, Deed, Duty, Errand, Favour, Feud, Feuds, Gift, Goal, Missive, Mood,
-    Move, Petition, Plot, Plots, Realm, Ruse, Standing, Steward, Tone, Works,
+    Advance, Air, Blaze, Bolt, Convoy, Deed, Duty, Errand, Favour, Feud, Feuds, Gift, Goal,
+    Missive, Mood, Move, Petition, Plot, Plots, Realm, Ruse, Sky, Standing, Steward, Tone, Works,
 };
 mod rules;
 mod terrain;

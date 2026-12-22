@@ -95,6 +95,19 @@ export interface Linden {
   trusted: boolean[]
 }
 
+export type AirKind = 'clear' | 'clouds' | 'rain' | 'thunder' | 'gale' | 'fog' | 'snow' | 'blizzard'
+/** The weather by the rules. See crates/engine/src/realm/sky.rs. */
+export interface Sky {
+  kind: AirKind
+  since: number
+  until: number
+  /** 0 to 100. */
+  wind: number
+  /** What the gathering clouds will bring. */
+  ahead: AirKind | null
+  bolts: { tick: number; at: Point; hit: number | null }[]
+}
+
 /** Mischief without a letter. See crates/engine/src/realm/plots.rs. */
 export interface Plot {
   id: number
@@ -245,6 +258,7 @@ export interface March {
     tuition: Goods
     lesson: number
   }
+  sky: { kinds: AirKind[]; effects: string[]; spire: number }
   plots: { clues: string[]; patience: number; nerves: number; bounty: number }
   feuds: {
     lords: { key: LordKey; name: string; pride: number }[]
@@ -382,6 +396,7 @@ export interface Realm {
     letter: { id: number; lord: number; tone: Tone; tick: number; spoils: Goods } | null
   }
   plots: Plots
+  sky: Sky
   /** Buildings introduced so far. A hint for the menu, never a lock. */
   known: Kind[]
   linden: Linden

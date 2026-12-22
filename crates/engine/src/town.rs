@@ -891,6 +891,13 @@ impl Town {
                 Phase::Working => realm.map_or(0, |r| r.favour.labour(tick)),
                 _ => 0,
             });
+            // The weather has its own opinion, but cannot stop finished work.
+            let pace = pace.saturating_add_signed(realm.map_or(0, |r| match b.phase {
+                Phase::Arriving | Phase::Building => r.sky.masons(),
+                Phase::Returning | Phase::Delivering => r.sky.carriers(tick),
+                Phase::Working => r.sky.labour(tick, b.kind),
+                _ => 0,
+            }));
             if b.left > pace {
                 self.buildings[i].as_mut().unwrap().left = b.left - pace;
                 continue;

@@ -11,6 +11,7 @@ mod linden;
 mod parish;
 mod plots;
 mod raids;
+mod sky;
 mod standing;
 mod steward;
 mod unlocks;
@@ -38,6 +39,7 @@ pub use plots::{Blaze, Convoy, Move, Plot, Plots, Ruse};
 pub use raids::Incursion;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+pub use sky::{Air, Bolt, Sky};
 pub use standing::{Goal, Standing};
 pub use steward::{Duty, Steward};
 pub use works::Works;
@@ -151,7 +153,7 @@ pub(crate) fn catalog(seed: u32) -> serde_json::Value {
         })
         .collect();
     json!({"places":places,"crofts":land.ground.crofts,"character":land.character.name,"outlook":land.character.note,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
-        "tithe":TITHE,"seasons":{"hops":Kind::Hops.seasons(),"vineyard":Kind::Vineyard.seasons()},"harvest":HARVEST,"crops":diet::CROPS,"work":works::RAISING,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"linden":linden::catalog(),"store":{"cellar":CELLAR,"loft":LOFT,"barns":BARNS,"vault":VAULT,"hunger":HUNGER},"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog(),"titles":standing::catalog(),"unlocks":unlocks::catalog(),"works":works::catalog(),"feuds":feud::catalog(),"plots":plots::catalog(),"rations":RATIONS})
+        "tithe":TITHE,"seasons":{"hops":Kind::Hops.seasons(),"vineyard":Kind::Vineyard.seasons()},"harvest":HARVEST,"crops":diet::CROPS,"work":works::RAISING,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"linden":linden::catalog(),"store":{"cellar":CELLAR,"loft":LOFT,"barns":BARNS,"vault":VAULT,"hunger":HUNGER},"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog(),"titles":standing::catalog(),"unlocks":unlocks::catalog(),"works":works::catalog(),"feuds":feud::catalog(),"plots":plots::catalog(),"sky":sky::catalog(),"rations":RATIONS})
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -294,6 +296,8 @@ pub struct Realm {
     pub plots: Plots,
     #[serde(default)]
     pub linden: Linden,
+    #[serde(default)]
+    pub sky: Sky,
     /// Buildings the player has been introduced to, for the build menu.
     #[serde(default)]
     pub known: Vec<Kind>,
@@ -347,6 +351,7 @@ impl Game {
             feuds: Feuds::default(),
             plots: Plots::default(),
             linden: Linden::planted(),
+            sky: Sky::default(),
             known: vec![],
             renown: 0,
             chapter: 0,
@@ -450,6 +455,7 @@ impl Game {
             }
         }
         if self.tick.is_multiple_of(HZ) {
+            r.sky_step(self);
             r.omens(self);
             r.provisions(self);
             r.explore(self);
@@ -511,6 +517,7 @@ impl Realm {
             && self.plots.valid(state)
             && self.linden.valid(state.tick)
             && self.valid_known()
+            && self.sky.valid(state)
             && self.valid_diet(state)
             && self.valid_court()
             && self.valid_raid(state)
