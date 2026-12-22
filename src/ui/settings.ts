@@ -41,6 +41,7 @@ export type Dialog =
   | 'surrender'
   | 'erase'
   | 'farewell'
+  | 'raze'
   | 'exit'
   | 'masters'
   | 'feud'
