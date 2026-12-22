@@ -36,8 +36,10 @@ import { People } from './people'
 import { Blueprint } from './blueprint'
 
 import { sunbeam } from './sunlight'
-import { Air } from './air'
+import { Air, weather } from './air'
+import { Weather } from './weather'
 import { resolution, type Detail } from './quality'
+import { Pace } from './pace'
 export const nearestView = 4.25
 export type Hit =
   | { type: 'place'; side: 0; index: number }
@@ -59,6 +61,7 @@ export const opening = (side = 0): View => ({
   distance: 54.3,
 })
 export const realmView = (): View => ({ x: -6.6, z: -7.9, yaw: -0.32, tilt: 0.605, distance: 32 })
+const tinge = new T.Color()
 const ahead = new T.Vector3(),
   clip = new T.Vector3()
 const ndc = new T.Vector2()
@@ -149,13 +152,15 @@ export class World {
   private readonly candlelight = Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, 0))
   private readonly candleRange = new Float32Array(8)
   readonly air = new Air()
-  readonly material = paintKit(this.lamplight, this.frost, this.candlelight, this.air.uniforms.uClouds.value)
+  readonly material = paintKit(this.lamplight, this.frost, this.candlelight, this.air)
   private readonly plinth = cutaway(this.material)
   private relief?: T.DataTexture
   private readonly paints = new FloraPaint(this.material)
   private branchState = -1
   readonly puffs = plumeTexture()
   readonly pass: Composite
+  readonly pace = new Pace()
+  private readonly drift = new Weather()
   readonly blueprint: Blueprint
   private readonly people: People
   private poses?: { state: State; tick: number; dt: number }
@@ -222,6 +227,7 @@ export class World {
     this.view = state.realm ? realmView() : opening(side)
     this.goal = { ...this.view }
     this.landscape = new Land(catalog, state, this.pass.software)
+    this.landscape.air = this.air
     this.patches = new GroundPatches(this.landscape.terrain)
     if (this.pass.software) {
       this.material.map!.anisotropy = 1
@@ -229,9 +235,9 @@ export class World {
     }
     this.people = new People(this.landscape, this.material, this.puffs, catalog.envoyTicks)
     this.blueprint = new Blueprint(this.material, this.landscape, side)
-    this.scene.add(this.people.group, this.blueprint.group, this.trails, this.halos)
+    this.scene.add(this.people.group, this.blueprint.group, this.trails, this.halos, this.drift)
     this.actors(state, state.tick, 0.016)
-    this.terrainWater = water(this.landscape)
+    this.terrainWater = water(this.landscape, this.air)
     this.glass = new WaterMirror(this.terrainWater, this.landscape)
     this.applyDetail()
     this.terrainWater.layers.set(1)
@@ -552,7 +558,9 @@ export class World {
     this.height = h
     const max = this.renderer.capabilities.maxTextureSize
     const tablet = navigator.maxTouchPoints > 1 && matchMedia('(pointer:coarse)').matches
-    this.renderer.setPixelRatio(resolution(w, h, this.detail.clarity, this.pass.software, max, tablet))
+    this.renderer.setPixelRatio(
+      resolution(w, h, this.detail.clarity, this.pass.software, max, tablet) * this.pace.scale
+    )
     this.renderer.setSize(w, h, false)
     this.flora?.invalidate()
     this.camera.aspect = w / h
@@ -569,6 +577,8 @@ export class World {
     this.renderer.shadowMap.needsUpdate = true
   }
   private applyDetail() {
+    Kit.soft = this.detail.craft > 0
+    this.pace.reset()
     this.terrainWater.material.uniforms.uDetail.value = this.detail.water
     this.renderer.shadowMap.type = this.pass.software && this.detail.shade < 2 ? T.BasicShadowMap : T.PCFShadowMap
     this.sun.shadow.camera.layers.set(0)
@@ -600,6 +610,8 @@ export class World {
     this.resize(true)
   }
   private lastLight = ''
+  /** Fixed weather for pictures and tests. */
+  forecast?: { cloud: number; rain: number; wet: number }
   setNight(night: number, angle: number) {
     const n = clamp(night)
     const season = this.landscape.season.value
@@ -619,8 +631,12 @@ export class World {
     this.mist.color.copy(air.uniforms.uMist.value)
     ;(this.scene.background as T.Color).copy(this.mist.color)
     this.terrainWater.material.uniforms.uLight.value = mix(1, 0.26, n) * (1 - 0.3 * cloud)
+    this.trails.material.color
+      .copy(air.sky)
+      .multiplyScalar(air.ambient * 0.27)
+      .add(tinge.copy(air.uniforms.uSunlight.value).multiplyScalar(air.power * 0.125))
     this.lamplight.value = clamp((n - 0.09) * 1.38)
-    this.landscape.terrain.material.emissiveIntensity = this.lamplight.value * 0.5
+    this.landscape.terrain.material.emissiveIntensity = this.lamplight.value * 0.42
   }
   arrive(on: boolean) {
     this.entrance = on
@@ -923,12 +939,14 @@ export class World {
     this.people.colours.visible = colours
     // Evaluate poses after the camera movement, in the same frusta as the land.
     this.poses = { state, tick, dt }
+    Object.assign(this.air, this.forecast ?? weather(tick, this.landscape.season.value, this.landscape.march ? 3 : 0))
     state.banners?.posts.forEach((post, i) => {
       this.flagPaint[i + 2].map = this.cloth[post.owner ?? 2]
     })
   }
   render(t: number, dt: number, night = 0, plot: Point | null = null, following = false, angle = 0.694) {
     const software = this.pass.software
+    if (!software && this.pace.observe(dt)) this.resize(true)
     const changes = (Object.keys(this.goal) as (keyof View)[]).some(k => this.view[k] !== this.goal[k])
     if (software && changes) this.movingUntil = performance.now() + 118
     this.updateCamera(dt, software)
@@ -946,7 +964,7 @@ export class World {
     const navigating = software ? changes || performance.now() < this.movingUntil : changes
     this.sunshine(t, angle, night)
     this.candles(t)
-    const reflected = this.glass.prepare(this.renderer, this.camera, this.sun, this.mist, t, software)
+    const reflected = this.glass.prepare(this.renderer, this.camera, this.mist, t, software)
     const visibility = this.flora?.range(
       this.camera,
       this.sun,
@@ -998,9 +1016,19 @@ export class World {
     if (reflected) {
       const focus = this.paints.focus.value
       this.paints.focus.value = 0
+      this.drift.visible = false
       this.glass.render(this.renderer, this.scene)
       this.paints.focus.value = focus
     }
+    this.drift.follow(
+      ahead,
+      this.view.distance,
+      t,
+      this.landscape.season.value,
+      night,
+      Math.max(this.detail.flora, this.detail.shade),
+      this.air
+    )
     this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating, this.sun)
   }
   dispose() {
@@ -1022,6 +1050,7 @@ export class World {
     this.landscape.terrain.geometry.dispose()
     this.people.dispose()
     this.pass.dispose()
+    this.drift.dispose()
     this.air.dispose()
     this.sun.shadow.dispose()
     this.trails.material.dispose()

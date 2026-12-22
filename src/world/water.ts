@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Land } from './land'
 import { mirrorLayer } from './visibility'
 import { tau, Random } from './random'
+import { skyDome, type Air } from './air'
 
 /** One seamless field of wave derivatives. Two rotated readings at distinct
  * speeds give a changing normal without evaluating a noise stack per pixel. */
@@ -38,7 +39,7 @@ function waves() {
   return t
 }
 
-export function water(land: Land) {
+export function water(land: Land, air: Air) {
   const { w, h, x0, z0 } = land.g
   const factor = land.march ? 1 : 2
   const geo = new T.PlaneGeometry(w - 1, h - 1, (w - 1) * factor, (h - 1) * factor)
@@ -57,17 +58,15 @@ export function water(land: Land) {
   geo.setIndex(indices)
   const mat = new T.ShaderMaterial({
     uniforms: {
+      ...air.uniforms,
       uTime: { value: 0 },
       uDetail: { value: 1 },
       uLight: { value: 1 },
       uWaves: { value: waves() },
-      uSun: { value: new T.Vector3() },
-      uTint: { value: new T.Color() },
-      uSky: { value: new T.Color() },
       uGlass: { value: null },
       uMirror: { value: new T.Matrix4() },
       uReflect: { value: 0 },
-      uMist: { value: new T.Vector2() },
+      uFar: { value: new T.Vector2() },
       uBounds: { value: new T.Vector4(x0, z0, w - 1, h - 1) },
       uGround: { value: land.terrain.material.map },
       uCanopy: { value: land.shore },
@@ -87,15 +86,29 @@ export function water(land: Land) {
       gl_Position=projectionMatrix*modelViewMatrix*vec4(vSurface,1.);
     }`,
     fragmentShader: `
-    uniform sampler2D uWaves, uGlass, uGround, uCanopy;
+    uniform sampler2D uWaves, uGlass, uGround, uCanopy, uClouds;
     uniform mat4 uMirror;
     uniform vec4 uBounds;
-    uniform vec3 uSun,uTint,uSky;
-    uniform vec2 uMist;
-    uniform float uLight,uTime,uDetail,uReflect;
+    uniform vec4 uCover;
+    uniform vec3 uSun,uSunlight,uMist;
+    uniform vec2 uFar;
+    uniform float uLight,uTime,uDetail,uReflect,uNight,uRain;
     uniform bool uBridge;
     varying float vDepth;
     varying vec3 vSurface;
+    ${skyDome}
+    float rings(vec2 p,float t){
+      float s=0.;
+      for(int i=0;i<2;i++){
+        vec2 q=p*(1.9+float(i)*.8)+float(i)*7.3;
+        vec2 cell=floor(q),f=fract(q)-.5;
+        float h=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);
+        float k=fract(t*1.1+h);
+        f-=(vec2(h,fract(h*17.))-.5)*.5;
+        s+=(1.-smoothstep(.0,.055,abs(length(f)-k*.4)))*(1.-k);
+      }
+      return s;
+    }
 
     // An alternate sky and canopy for the lighter settings and for the
     // extreme outer edge of the mirror, where refraction can leave the frame.
@@ -110,7 +123,7 @@ export function water(land: Land) {
         float z=texture2D(uCanopy,(q-uBounds.xy)/uBounds.zw).r*12.;
         shade=max(shade,smoothstep(-.653,.782,z-h));
       }
-      vec3 colour=mix(sky,vec3(.023,.077,.046)*uLight*(1.15+curl.x),shade*.814);
+      vec3 colour=mix(sky,vec3(.03,.066,.032)*uLight*(1.15+curl.x),shade*.814);
       if(uBridge){
         vec2 b=p-vec2(16.,2.5);
         for(int i=1;i<=5;i++){
@@ -145,8 +158,7 @@ export function water(land: Land) {
       vec3 normal=normalize(vec3(drift.x,1.,drift.y));
       vec3 ray=reflect(-eye,normal);
       float fresnel=pow(1.-clamp(dot(eye,normal),.0,1.),3.);
-      vec3 sky=mix(uSky*vec3(.683,.811,.908),vec3(.085,.249,.469)*uLight,smoothstep(.04,.71,ray.y));
-      sky*=.869+.177*a.b+.159*b.z;
+      vec3 sky=heaven(normalize(vec3(ray.x,max(ray.y,.03),ray.z)),t)*vec3(.86,.93,.97);
       vec3 reflection=sky;
       if(uReflect>.5){
         vec4 q=uMirror*vec4(vSurface,1.);
@@ -154,7 +166,7 @@ export function water(land: Land) {
         uv+=drift*vec2(.126,.268)*(.46+.52*relief);
         float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
         vec3 image=texture2D(uGlass,uv).rgb;
-        float horizon=smoothstep(.008,.193,length(image-uSky));
+        float horizon=smoothstep(.008,.193,length(image-uMist));
         reflection=mix(sky,image,smoothstep(-.002,.049,edge)*horizon);
       }else reflection=grove(p,ray,sky,ripples);
       float depth=max(.0,vDepth+.014*(a.z+b.z-.95));
@@ -163,8 +175,8 @@ export function water(land: Land) {
       vec2 bottom=(p-uBounds.xy+(drift*2.1-.22*eye.xz)*min(depth,1.))/uBounds.zw;
       vec3 gravel=texture2D(uGround,bottom).rgb;
       float keel=texture2D(uCanopy,bottom).g;
-      vec3 shoal=mix(gravel*vec3(.819,.934,.898),vec3(.044,.246,.209),smoothstep(.0,.617,depth));
-      vec3 deep=vec3(.006,.111,.166)*(.817+.217*a.z+.159*b.b);
+      vec3 shoal=mix(gravel*vec3(.819,.934,.898),vec3(.052,.168,.128),smoothstep(.0,.617,depth));
+      vec3 deep=vec3(.009,.062,.076)*(.817+.217*a.z+.159*b.b);
       vec3 body=mix(shoal,deep,smoothstep(.31,1.569,depth))*(1.-keel*.33);
       if(uDetail>1.5){
         float caustic=exp(-19.*abs(a.z+.193*b.z-.611));
@@ -175,16 +187,20 @@ export function water(land: Land) {
       body*=uLight;
       float mirror=(.167+.227*relief+.552*fresnel)*(.6+.4*smoothstep(.01,.316,depth));
       vec3 colour=mix(body,reflection,min(.915,mirror));
-      // Sun glitter depends on the viewer and the real height of the sun.
-      float alignment=clamp(dot(uSun,ray),0.,1.);
-      float sparkles=pow(alignment,198.)*1.46+pow(alignment,27.)*.162;
-      float flashes=texture2D(uWaves,p*vec2(.309,.664)-current*t*.122).b;
-      float glint=smoothstep(.73,.975,flashes*.55+a.z*.224+b.z*.224+dot(ripples,vec2(.085,.175)));
-      colour+=uTint*(.288*glint*clear+.957*sparkles)*uLight;
-      float lip=abs(depth-.111-.046*sin(1.431*t+dot(p,vec2(1.293,2.1)))-.104*(b.z-.5));
-      float foam=(1.-smoothstep(.0,.041,lip))*smoothstep(.47,.857,a.z);
-      colour+=vec3(.214,.245,.201)*foam*uLight;
-      colour=mix(colour,uSky,smoothstep(uMist.x,uMist.y,distanceToEye));
+      // The low sun lays a broken road of light across the lake.
+      vec3 facet=normalize(vec3(drift.x*2.3,1.,drift.y*2.3));
+      float gleam=max(0.,dot(reflect(-eye,facet),uSun));
+      float road=pow(gleam,340.)*5.5+pow(gleam,38.)*.3;
+      colour+=uSunlight*road*(.35+.65*clear)*(1.-uNight*.55)*(.3+.7*uLight);
+      // Two thin, torn hems of foam run up the beach and dry out.
+      vec4 lace=texture2D(uClouds,p*.31+drift*.4+t*vec2(.006,-.004));
+      float torn=smoothstep(.42,.62,lace.g*.6+lace.r*.4+.12*(a.z-.5));
+      float swell=sin(1.05*t+dot(p,vec2(.63,.97))+3.*texture2D(uClouds,p*.02).r);
+      float hem=1.-smoothstep(.0,.045,abs(depth-.075-.05*swell));
+      float second=1.-smoothstep(.0,.03,abs(depth-.21-.05*swell));
+      colour=mix(colour,vec3(.62,.66,.63)*uLight,clamp(hem*torn*torn*.6+second*torn*torn*.24,0.,.85));
+      if(uRain>.02)colour+=uMist*rings(p,t)*uRain*.34*clear;
+      colour=mix(colour,uMist,smoothstep(uFar.x,uFar.y,distanceToEye));
       gl_FragColor=vec4(colour,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -197,7 +213,7 @@ export function water(land: Land) {
  * clipping plane rejects the submerged bed. Only spend a mirror pass
  * when a visible piece of water is in front of the current camera. */
 export class WaterMirror {
-  private readonly target = new T.WebGLRenderTarget(1, 1, { depthBuffer: true })
+  private readonly target = new T.WebGLRenderTarget(1, 1, { depthBuffer: true, type: T.HalfFloatType })
   private readonly view = new T.PerspectiveCamera()
   private readonly frame = new T.Frustum()
   private readonly combined = new T.Matrix4()
@@ -218,7 +234,6 @@ export class WaterMirror {
   ) {
     this.view.layers.set(0)
     this.view.layers.enable(mirrorLayer)
-    this.target.texture.colorSpace = T.SRGBColorSpace
     const vertices = mesh.geometry.attributes.position
     const areas = new Map<number, T.Box3>(),
       idx = mesh.geometry.index!.array
@@ -286,24 +301,14 @@ export class WaterMirror {
     this.view.projectionMatrix.premultiply(this.crop)
     return true
   }
-  prepare(
-    renderer: T.WebGLRenderer,
-    cam: T.PerspectiveCamera,
-    sun: T.DirectionalLight,
-    mist: T.Fog,
-    t: number,
-    software: boolean
-  ) {
+  prepare(renderer: T.WebGLRenderer, cam: T.PerspectiveCamera, mist: T.Fog, t: number, software: boolean) {
     const u = this.mesh.material.uniforms
     u.uTime.value = t
-    u.uSun.value.copy(sun.position).sub(sun.target.position).normalize()
-    u.uTint.value.copy(sun.color)
-    u.uSky.value.copy(mist.color)
-    u.uMist.value.set(mist.near, mist.far)
+    u.uFar.value.set(mist.near, mist.far)
     u.uReflect.value = 0
     this.repaint = false
     const level = u.uDetail.value
-    if (level < 3 || cam.position.y < 0.11) {
+    if (level < (software ? 3 : 2) || cam.position.y < 0.11) {
       if (this.target.width > 1) {
         this.target.setSize(1, 1)
         u.uGlass.value = null
@@ -313,7 +318,10 @@ export class WaterMirror {
     }
     const m = this.view
     renderer.getDrawingBufferSize(this.size)
-    const scale = Math.min(software ? 0.46 : 0.575, (software ? 696 : 1430) / Math.max(this.size.x, this.size.y))
+    const scale = Math.min(
+      software ? 0.46 : level < 3 ? 0.42 : 0.575,
+      (software ? 696 : 1430) / Math.max(this.size.x, this.size.y)
+    )
     const width = Math.ceil(this.size.x * scale),
       height = Math.ceil(this.size.y * scale)
     const signature =

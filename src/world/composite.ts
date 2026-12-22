@@ -511,7 +511,7 @@ export class Composite {
       }
     }
     // Strokes follow the size of the picture, not that of the pixels.
-    const brush = quick || look.shade < 2 ? 0 : height > 1500 && look.clarity === 3 ? 3 : 2
+    const brush = quick || look.shade < (this.software ? 2 : 1) ? 0 : height > 1500 && look.clarity === 3 ? 3 : 2
     this.paint(
       this.pass(
         'finish',

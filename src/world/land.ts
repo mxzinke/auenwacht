@@ -16,7 +16,8 @@ import {
 } from '../state'
 import { Random, noise, smooth, tau } from './random'
 import { bridgeY } from './castle'
-import { cover, groundDetail } from './sward'
+import { groundDetail, cover, rise, sheen } from './sward'
+import type { Air } from './air'
 import type { Fair } from './fair'
 import { furrow } from '../realm'
 import { project, streets, type Lane } from './streets'
@@ -42,6 +43,8 @@ export class Land {
   readonly g: Ground
   readonly roads: Road[] = []
   lanes: Lane[] = []
+  /** Set by the world before the first picture. */
+  air?: Air
   readonly terrain: T.Mesh<T.PlaneGeometry, T.MeshLambertMaterial>
   private canvas = document.createElement('canvas')
   private glow = document.createElement('canvas')
@@ -142,7 +145,7 @@ export class Land {
     const mat = new T.MeshLambertMaterial({
       map: texture,
       emissiveMap: lights,
-      emissive: 0xff9a47,
+      emissive: 0xffa04a,
       emissiveIntensity: 0,
     })
     mat.onBeforeCompile = shader => {
@@ -151,6 +154,7 @@ export class Land {
       shader.uniforms.uSward = { value: this.fine }
       shader.uniforms.uRich = this.detail
       shader.uniforms.uSeason = this.season
+      if (this.air) Object.assign(shader.uniforms, this.air.uniforms)
       const varying = 'varying vec2 vRelief; varying vec3 vMeadow; varying vec3 vUp;\n'
       shader.vertexShader =
         'attribute vec2 relief; \n' +
@@ -161,11 +165,13 @@ export class Land {
         )
       shader.fragmentShader =
         varying +
-        'uniform sampler2D uSward,uFoliage;uniform float uRich,uSeason;\n' +
-        shader.fragmentShader.replace('#include <map_fragment>', cover)
+        'uniform sampler2D uSward,uFoliage,uClouds;uniform vec3 uMist,uZenith;uniform float uRich,uSeason,uWet;float puddle,crag,bluff;vec3 side;\n' +
+        shader.fragmentShader
+          .replace('#include <map_fragment>', cover)
+          .replace('#include <normal_fragment_begin>', rise)
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\n totalEmissiveRadiance *= .095 + diffuseColor.rgb * 1.36;'
+        '#include <emissivemap_fragment>\n totalEmissiveRadiance *= .095 + diffuseColor.rgb * 1.36;' + sheen
       )
     }
     this.terrain = new T.Mesh(geo, mat)

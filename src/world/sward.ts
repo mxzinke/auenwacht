@@ -97,16 +97,54 @@ export const cover = `
      float frost=clamp(.19+leaves*.63+(blade.a+gravel.r-1.)*.37+.061*vMeadow.y-.52*rock,.11,.95);
      colour=mix(colour*.74,vec3(.71,.81,.87)*(.88+.43*stroke),frost);
   }
-  // Grey limestone bedding breaks through on steep, exposed faces.
-  float bluff=smoothstep(.082,.42,1.-normalize(vUp).y+.15*(gravel.a-.43));
-  float seam=vMeadow.y*1.67+ground.x*.22+ground.y*.082+.44*gravel.a+.29*blade.b;
-  float split=abs(fract(seam)-.48);
-  float layered=.69+smoothstep(.0,.082,split)*.26+.16*cos(seam*3.141592);
-  vec3 shelf=vec3(.223,.217,.207)*layered*(.76+gravel.g*.51+stroke*.67);
+  // Broad drifts of drier and lusher grass, as wide as a house.
+  vec4 broad=texture2D(uClouds,ground*.0121+.2);
+  colour*=mix(vec3(1.),mix(vec3(.80,.95,.98),vec3(1.21,1.07,.80),broad.r),leaves*(annual>2.5?.2:.8));
+  // Weathered limestone breaks through on steep, exposed faces.
+  // Each face reads the stone along its own plane, so nothing stretches.
+  side=pow(abs(normalize(vUp)),vec3(5.));
+  side/=side.x+side.y+side.z;
+  vec3 rock3=vMeadow*vec3(1.,1.5,1.);
+  #define STONE(p,q) (texture2D(uClouds,(p).zy*q+.13)*side.x+texture2D(uClouds,(p).xz*q)*side.y+texture2D(uClouds,(p).xy*q+.57)*side.z)
+  vec4 slab=STONE(rock3,.047);
+  vec4 chip=STONE(rock3,.173);
+  crag=slab.r*.62+chip.g*.38;
+  float steep=1.-normalize(vUp).y;
+  bluff=smoothstep(.15,.37,steep+.24*(crag-.5)+.07*(gravel.a-.5));
+  float cleft=(1.-smoothstep(.0,.07,abs(slab.g-.47)))*.5+(1.-smoothstep(.0,.06,abs(chip.r-.5)))*.38;
+  float bed=texture2D(uClouds,vec2(dot(ground,vec2(.021,.013)),vMeadow.y*.17+crag*.07)).r-.5;
+  vec3 shelf=mix(vec3(.13,.121,.112),vec3(.41,.372,.315),smoothstep(.22,.84,crag+.42*bed));
+  shelf*=(1.-cleft*.6)*(.8+gravel.g*.42+stroke*.55);
   colour=mix(colour,shelf,bluff);
   colour*=1.+vRelief.y*vec3(.26,.178,.081)-vRelief.x*vec3(.38,.275,.154);
   // Old snow survives on the highest, upward-facing ridges.
   float snow=smoothstep(9.54,13.4,vMeadow.y+(gravel.a-.5)*2.1)*(1.-rock*.76);
   diffuseColor.rgb=mix(colour,vec3(.764,.808,.85)*(.9+.52*stroke),snow);
   diffuseColor.rgb*=1.-texture2D(uFoliage,vMapUv).g*vec3(.547,.478,.359);
+  // Rain soaks the earth and stands in the ruts of the lanes.
+  vec4 dip=texture2D(uClouds,ground*.093+.61);
+  puddle=uWet*(1.-leaves)*(1.-bluff)*(1.-smoothstep(.02,.06,steep))*smoothstep(.73,.79,dip.r*.7+dip.g*.3+.05*uWet)*step(.12,vMeadow.y);
+  diffuseColor.rgb*=1.-uWet*(.2+.17*(1.-leaves))*(1.-snow);
+  diffuseColor.rgb*=1.-.62*puddle;
+`
+/** Real relief under the painted ground: ledges in the rock, soft tussocks
+ * in the grass. The sun reads it like any other surface. */
+export const rise = `
+  #include <normal_fragment_begin>
+  if(bluff>.02&&vViewPosition.z<95.){
+    vec3 up=normalize(vUp),along=normalize(cross(up,vec3(.31,.17,.93))),over=cross(up,along);
+    vec3 p=vMeadow*vec3(1.,1.5,1.);
+    const float e=.34;
+    #define LEDGE(p) dot(STONE(p,.079).rg,vec2(.62,.38))
+    float here=LEDGE(p);
+    vec3 slope=along*(LEDGE(p+along*e)-here)+over*(LEDGE(p+over*e)-here);
+    normal=normalize(normal-mat3(viewMatrix)*slope*bluff*4.2*(1.-smoothstep(60.,95.,vViewPosition.z)));
+  }
+`
+export const sheen = `
+  if(puddle>.01){
+    vec3 look=normalize(vViewPosition);
+    float grazing=pow(1.-clamp(dot(look,normal),0.,1.),2.5);
+    totalEmissiveRadiance+=mix(uMist,uZenith,.35)*puddle*(.1+.6*grazing)*(.85+.3*texture2D(uClouds,vMeadow.xz*.05).r);
+  }
 `
