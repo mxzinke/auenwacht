@@ -462,6 +462,9 @@ export function paintKit(
     shader.uniforms.uCandles = { value: candles }
     shader.uniforms.uStains = air?.uniforms.uClouds ?? { value: null }
     shader.uniforms.uWet = air?.uniforms.uWet ?? { value: 0 }
+    shader.uniforms.uWind = air?.uniforms.uWind ?? { value: new T.Vector4() }
+    shader.uniforms.uTime = air?.uniforms.uTime ?? { value: 0 }
+    shader.uniforms.uGround = air?.uniforms.uGround ?? { value: new T.Vector4() }
     // Pick the pane at the vertices. At an antialiased edge the interpolated
     // fragment UV may extrapolate into another cell of the texture atlas.
     shader.vertexShader =
@@ -481,7 +484,7 @@ export function paintKit(
           '#include <uv_vertex>\n vPlain=all(equal(floor(uv*4.),vec2(0.)))?1.:0.; vPane = all(equal(floor(uv*4.), vec2(1.,3.))) ? 1. : 0.; vRoof=(uv.y>.25 && uv.y<.5 && uv.x<.75)?abs(normal.y):0.;'
         )
     shader.fragmentShader =
-      'uniform vec4 uCandles[8]; uniform sampler2D uStains; uniform float uLamplight,uSnow,uWet; float gloss; varying float vPane,vRoof,vPlain; varying vec4 vPlace;\n' +
+      'uniform vec4 uCandles[8],uWind,uGround; uniform sampler2D uStains; uniform float uLamplight,uSnow,uWet,uTime; float gloss; varying float vPane,vRoof,vPlain; varying vec4 vPlace;\n' +
       shader.fragmentShader
         .replace('#include <envmap_fragment>', glints)
         .replace(
@@ -503,6 +506,12 @@ export function paintKit(
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.15,.045)*(.6+close.g),moss*.62);
           gloss=mix(gloss,.2+.5*uWet,shingle)*(1.-moss*.8);
           diffuseColor.rgb*=1.-.24*uWet*(1.-.5*mineral);
+          // Awnings, laundry and banners ripple in a strong wind.
+          if(sheet==vec2(3.,1.) && uWind.z>.45){
+            float flap=sin(dot(vPlace.xz,uWind.xy)*5.3+vPlace.y*3.1-uTime*(9.+8.*uWind.z))
+              +.5*sin(dot(vPlace.xz,vec2(-uWind.y,uWind.x))*7.-uTime*13.);
+            diffuseColor.rgb*=1.+.55*(uWind.z-.45)*flap;
+          }
         }
         else if(vPlace.w<-.5){
           // Worn cloth, leather and skin are never one flat colour.
@@ -512,13 +521,22 @@ export function paintKit(
         }
         // uSnow is the depth of snow, 0 to 1. It settles on roofs and on
         // the tops of walls in patches first.
-        float up=max(vRoof,vPlace.w>0.?smoothstep(.93,.99,vPlace.w):0.);
+        // Fallen leaves catch on roofs, wall tops and ledges in autumn.
+        if(uGround.z>.03 && vPlace.w>0. && uSnow<.05){
+          float ledge=max(vRoof,smoothstep(.8,.97,vPlace.w));
+          vec4 lf=texture2D(uStains,vPlace.xz*1.9+vPlace.y*.37);
+          float leaf=step(1.-uGround.z*.16*ledge,lf.r*.6+lf.g*.4+.12*ledge);
+          diffuseColor.rgb=mix(diffuseColor.rgb,fract(lf.g*9.)>.5?vec3(.5,.17,.04):vec3(.6,.38,.07),leaf*.85);
+        }
+        // A closed, soft blanket: the tiles disappear under it. Gentle slopes
+        // like awnings, fence rails and barrel lids hold it too.
+        float up=max(vRoof,vPlace.w>0.?smoothstep(.84,.96,vPlace.w):0.);
         if(uSnow>.005 && up>.16){
-          float frost=clamp(.541+.428*sampledDiffuseColor.g,.491,.921);
           float edge=smoothstep(.12,.75,up);
           float lie=vPlace.w>0.?texture2D(uStains,vPlace.xz*.19+vPlace.y*.07).r:.5;
-          float settled=smoothstep(.0,.18,uSnow*1.5-lie*.7+.1)*mix(frost,1.,uSnow*.5);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.67,.756,.86)*(.69+.31*sampledDiffuseColor.g),edge*settled);
+          float settled=smoothstep(.0,.18,uSnow*1.5-lie*.7+.1);
+          float lumps=vPlace.w>0.?texture2D(uStains,vPlace.xz*.61+vPlace.y*.13).g:.5;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.7,.78,.88)*(.93+.1*lumps),edge*settled);
         }
       `
         )

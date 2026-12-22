@@ -64,7 +64,8 @@ const bend = `
       float gust=gustAt(foot);
       float air=(.24+.765*gust)*(.45+1.6*strength);
       float tilt=sin(.61*dot(foot,vec2(.61,.458))-time*(1.6+2.2*strength)+rise*.83);
-      float sway=air*rise*rise*(.213+.119*tilt)+strength*strength*rise*rise*(.2+.25*gust);
+      float lean=smoothstep(.5,.95,strength);
+      float sway=air*rise*rise*(.213+.119*tilt)+strength*strength*rise*rise*(.2+.25*gust)+lean*rise*rise*(.3+.55*gust);
       vec3 motion=along*sway-vec3(0.,sway*.061,0.)+across*(.062*rise*sin(phase*1.41+position.y*.7)*(.6+strength));
       if(vCluster>1.5){
         float flick=sin(dot(world,vec3(3.47,1.51,-3.76))-time*(6.379+5.*strength)+phase);
@@ -201,7 +202,7 @@ export class FloraPaint {
           vec2 foot=instanceMatrix[3].xz;
           float p=dot(foot,vec2(.254,.107))-uBreeze*2.35;
           float gust=gustAt(foot);
-          vGust=gust*uWind.z;
+          vGust=gust*uWind.z+pawsAt(foot,gust)*smoothstep(.45,.9,uWind.z);
           float flex=clamp(position.y*1.4,0.,1.);
           float across=uSway*flex*flex*(.031+gust*.156)*(.45+1.5*uWind.z)*(.71+.29*sin(p*3.+foot.y*.49-uBreeze*2.2));
           vec3 delta=vec3(uWind.x*across,-across*.16,uWind.y*across);
@@ -210,7 +211,10 @@ export class FloraPaint {
       `
         )
       shader.fragmentShader = ('varying float vGust;\n' + shader.fragmentShader)
-        .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb*=1.+.3*vGust;')
+        .replace(
+          '#include <color_fragment>',
+          '#include <color_fragment>\n diffuseColor.rgb*=1.+.3*vGust+.25*vGust*vGust;'
+        )
         .replace('#include <lights_lambert_pars_fragment>', translucent.replace('LEAF', 'true'))
         .replace(
           '#include <normal_fragment_begin>',

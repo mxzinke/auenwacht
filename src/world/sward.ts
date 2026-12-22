@@ -1,6 +1,71 @@
 import * as T from 'three'
 import { Random, tau } from './random'
 import { gustField } from './climate'
+import type { Road } from './land'
+
+/** Wheel ruts in red, the trodden middle of every lane in green, painted
+ * in the layout of the land's own map. Puddles gather in the ruts, and in
+ * winter the lanes turn to slush there first. */
+export class Ruts {
+  private readonly canvas = document.createElement('canvas')
+  readonly texture = new T.CanvasTexture(this.canvas)
+  private key = ''
+  constructor() {
+    this.canvas.width = 1024
+    this.canvas.height = 860
+    this.texture.flipY = false
+    this.texture.minFilter = T.LinearFilter
+    this.texture.generateMipmaps = false
+  }
+  draw(roads: Road[], g: { x0: number; z0: number; w: number; h: number }) {
+    let key = g.x0 + ',' + g.z0 + ':' + roads.length
+    for (const r of roads) key += ',' + (r.a[0] + r.b[1] * 3 + r.width * 7).toFixed(2)
+    if (key === this.key) return
+    this.key = key
+    const c = this.canvas.getContext('2d')!
+    c.resetTransform()
+    c.fillStyle = '#000'
+    c.fillRect(0, 0, this.canvas.width, this.canvas.height)
+    const sx = this.canvas.width / (g.w - 1),
+      sz = this.canvas.height / (g.h - 1)
+    c.setTransform(sx, 0, 0, sz, -g.x0 * sx, -g.z0 * sz)
+    c.lineCap = c.lineJoin = 'round'
+    c.globalCompositeOperation = 'lighter'
+    for (const { a, b, width: w, paved } of roads) {
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1])
+      if (d < 0.002) continue
+      // Feet tread the whole middle of the lane.
+      c.strokeStyle = paved ? '#003000' : '#006000'
+      c.lineWidth = w * 0.9
+      this.line(c, a, b, 0, 0)
+      c.strokeStyle = paved ? '#002000' : '#005000'
+      c.lineWidth = w * 0.55
+      this.line(c, a, b, 0, 0)
+      if (paved || w <= 1.01) continue
+      // Two wheel tracks, soft at the sides.
+      const ux = -(a[1] - b[1]) / d,
+        uz = (a[0] - b[0]) / d
+      for (const s of [-0.305, 0.305]) {
+        c.strokeStyle = '#500000'
+        c.lineWidth = 0.34
+        this.line(c, a, b, ux * s, uz * s)
+        c.strokeStyle = '#900000'
+        c.lineWidth = 0.16
+        this.line(c, a, b, ux * s, uz * s)
+      }
+    }
+    this.texture.needsUpdate = true
+  }
+  private line(c: CanvasRenderingContext2D, a: Road['a'], b: Road['b'], ox: number, oz: number) {
+    c.beginPath()
+    c.moveTo(a[0] + ox, a[1] + oz)
+    c.lineTo(b[0] + ox, b[1] + oz)
+    c.stroke()
+  }
+  dispose() {
+    this.texture.dispose()
+  }
+}
 
 /** Declarations the ground chunks below need beyond those of the land. */
 export const swardHead = `
@@ -8,6 +73,10 @@ uniform vec4 uGround,uCover;
 uniform vec2 uSpan;
 uniform vec3 uSunlight;
 uniform float uTime;
+uniform sampler2D uRuts,uTop;
+uniform mat4 uTopMatrix;
+uniform vec3 uTopRange;
+float deep;
 ${gustField}
 /** Rings where drops hit a puddle: xy bend the mirror, z lights the crest. */
 vec3 drops(vec2 p,float t){
@@ -140,7 +209,11 @@ export const cover = `
   colour=mix(colour,shelf,bluff);
   colour*=1.+vRelief.y*vec3(.26,.178,.081)-vRelief.x*vec3(.38,.275,.154);
   // A gust front runs over the meadows as a paler wave of bent blades.
-  colour*=1.+leaves*uWind.z*.32*(gustAt(ground)-.4)*(1.-bluff);
+  float gust=gustAt(ground);
+  colour*=1.+leaves*uWind.z*.26*(gust-.4)*(1.-bluff);
+  // In a gale the bent blades show their pale undersides in running streaks.
+  float paw=pawsAt(ground,gust)*leaves*(1.-bluff)*smoothstep(.45,.9,uWind.z);
+  colour=mix(colour,colour*vec3(1.32,1.3,1.05)+vec3(.035,.04,.02),paw*.8);
   // Fallen leaves gather under the crowns and drift over the lanes.
   float shade=texture2D(uFoliage,vMapUv).g;
   if(uGround.z>.01){
@@ -161,8 +234,10 @@ export const cover = `
     leaf=mix(leaf,vec3(.36,.25,.14)*(.8+.4*lf.a),annual<1.5||annual>2.5?.75:0.);
     colour=mix(colour,leaf,carpet*.82);
   }
-  // Snow lies first in the grass, last on the stones and in the lanes,
-  // which turn to slush and ruts instead.
+  // Snow lies first in the grass, last on the stones. The lanes are
+  // trodden to brown slush in the middle and in the wheel ruts, with the
+  // snow pushed up along their edges.
+  vec2 track=texture2D(uRuts,vMapUv).rg;
   float depth=uGround.y;
   float snowed=0.;
   if(depth>.002){
@@ -170,23 +245,34 @@ export const cover = `
     float drift=texture2D(uClouds,ground*.041+.37).r*.62+gravel.a*.38;
     snowed=smoothstep(.0,.22,depth*1.45-(1.-lie)*.75-drift*.55+.3);
     float lane=(1.-leaves)*(1.-bluff)*(1.-rock);
+    float trodden=smoothstep(.12,.5,track.g+(blade.g-.5)*.25)*lane;
+    float rut=smoothstep(.2,.6,track.r+(gravel.g-.5)*.3);
     vec3 fresh=vec3(.79,.85,.91)*(.9+.34*stroke);
-    vec3 slush=mix(colour*.55,vec3(.47,.46,.44),.5)*(.82+.4*stroke+.25*(gravel.g-.5));
-    float muddy=lane*smoothstep(.35,.6,blade.g*.5+gravel.r*.5+.2-depth*.25);
-    colour=mix(colour*(1.-.24*min(1.,depth*3.)),mix(fresh,slush,muddy),snowed);
+    vec3 slush=mix(vec3(.31,.27,.22),vec3(.52,.53,.55),.35+.3*blade.r)*(.85+.3*stroke);
+    slush=mix(slush,vec3(.2,.17,.14)*(.9+.2*gravel.r),rut*.8);
+    // Heaped snow on the shoulders of a lane, where the feet push it.
+    float shoulder=lane*smoothstep(.02,.14,track.g)*(1.-smoothstep(.2,.45,track.g));
+    float muddy=max(trodden*smoothstep(.3,.62,blade.g*.45+gravel.r*.35+.25+.2*track.g),rut*lane)*(1.-shoulder*.8);
+    colour=mix(colour*(1.-.24*min(1.,depth*3.)),mix(fresh*(1.+.06*shoulder),slush,muddy),snowed);
   }
   // Old snow survives on the highest, upward-facing ridges.
   float snow=smoothstep(9.54,13.4,vMeadow.y+(gravel.a-.5)*2.1)*(1.-rock*.76);
   diffuseColor.rgb=mix(colour,vec3(.764,.808,.85)*(.9+.52*stroke),snow);
   diffuseColor.rgb*=1.-texture2D(uFoliage,vMapUv).g*vec3(.547,.478,.359);
-  // Rain soaks the earth; puddles grow slowly in the ruts of the lanes and
-  // in the hollows, and shrink again long after the last drop.
-  vec4 dip=texture2D(uClouds,ground*.093+.61);
+  // Rain soaks the earth; puddles grow slowly in the wheel ruts and the
+  // hollows, small at first, and shrink again long after the last drop.
+  // A rim of dark, soaked earth surrounds each; only its middle mirrors.
+  vec4 dip=texture2D(uClouds,ground*.17+.61);
+  vec4 pit=texture2D(uClouds,ground.yx*.47+.23);
   float pool=uGround.x;
-  float hollow=dip.r*.7+dip.g*.3+.05*pool-.035*leaves;
-  puddle=step(.01,pool)*(1.-leaves*(.9-.4*pool))*(1.-bluff)*(1.-smoothstep(.02,.06,steep))*smoothstep(.8-.085*pool,.83-.085*pool,hollow+(blade.b-.5)*.03)*step(.12,vMeadow.y)*(1.-snowed);
+  float hollow=dip.r*.55+pit.g*.45+clamp(-vRelief.y*1.6,0.,.12)+track.r*.2+track.g*.04-.07*leaves+(blade.b-.5)*.025;
+  float level=.86-.1*pool;
+  float lay=step(.01,pool)*(1.-leaves*(.9-.4*pool))*(1.-bluff)*(1.-smoothstep(.02,.06,steep))*step(.12,vMeadow.y)*(1.-snowed);
+  float soaked=lay*smoothstep(level-.07,level,hollow);
+  puddle=lay*smoothstep(level,level+.012,hollow);
+  deep=lay*smoothstep(level+.012,level+.06,hollow);
   diffuseColor.rgb*=1.-uWet*(.2+.17*(1.-leaves))*(1.-snow)*(1.-snowed);
-  diffuseColor.rgb*=1.-.8*puddle;
+  diffuseColor.rgb*=(1.-.32*soaked*uWet)*(1.-.45*puddle-.2*deep);
 `
 /** Real relief under the painted ground: ledges in the rock, soft tussocks
  * in the grass. The sun reads it like any other surface. */
@@ -204,7 +290,8 @@ export const rise = `
 `
 export const sheen = `
   if(puddle>.01){
-    // Still water mirrors the sky and its clouds; falling drops ring it.
+    // Still water mirrors the sky; roofs and walls nearby stand dark in it.
+    // Falling drops ring it. The shallow edge only darkens.
     vec3 look=normalize(vMeadow-cameraPosition);
     vec3 ring=uGround.w>.02&&uRich>.5?drops(vMeadow.xz,uTime)*uGround.w:vec3(0.);
     vec3 ray=reflect(look,normalize(vec3(ring.x*.35,1.,ring.y*.35)));
@@ -212,8 +299,17 @@ export const sheen = `
     vec2 q=ray.xz/(ray.y+.16);
     float cloud=texture2D(uClouds,q*.115+uTime*vec2(.0021,.0009)).r*.62+texture2D(uClouds,q*.31+.31).g*.38;
     sky=mix(sky,uMist*.66+uSunlight*.3,smoothstep(uCover.x,uCover.x+.24,cloud)*.85);
-    float fresnel=.12+.88*pow(1.-clamp(-look.y,0.,1.),4.);
-    float edge=smoothstep(.0,.5,puddle);
-    totalEmissiveRadiance+=sky*edge*fresnel*.62+uMist*ring.z*.3*edge;
+    float wall=0.;
+    if(uTopRange.z>.5&&uRich>.5){
+      for(int i=1;i<=6;i++){
+        vec3 p=vMeadow+ray*(float(i*i)*.42);
+        vec4 c=uTopMatrix*vec4(p.x,0.,p.z,1.);
+        float top=uTopRange.x-unpackRGBAToDepth(texture2D(uTop,c.xy*.5+.5))*uTopRange.y;
+        wall=max(wall,step(p.y,top-.05)*(1.-float(i)*.1));
+      }
+    }
+    sky=mix(sky,uMist*.22+uSunlight*.05,wall*.85);
+    float fresnel=.1+.9*pow(1.-clamp(-look.y,0.,1.),4.);
+    totalEmissiveRadiance+=sky*deep*fresnel*.55+uMist*ring.z*.25*puddle;
   }
 `

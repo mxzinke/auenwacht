@@ -19,8 +19,8 @@ const looks: Record<AirKind, Look> = {
   clear: { cloud: 0.06, rain: 0, heavy: 0, dark: 0, snow: 0, fog: 0 },
   clouds: { cloud: 0.62, rain: 0, heavy: 0, dark: 0.04, snow: 0, fog: 0 },
   rain: { cloud: 1, rain: 0.74, heavy: 0.45, dark: 0.2, snow: 0, fog: 0.12 },
-  thunder: { cloud: 1, rain: 1, heavy: 1, dark: 0.62, snow: 0, fog: 0.18 },
-  gale: { cloud: 0.8, rain: 0.16, heavy: 0.75, dark: 0.22, snow: 0, fog: 0 },
+  thunder: { cloud: 1, rain: 1, heavy: 1, dark: 0.88, snow: 0, fog: 0.1 },
+  gale: { cloud: 0.85, rain: 0.16, heavy: 0.75, dark: 0.36, snow: 0, fog: 0 },
   fog: { cloud: 0.5, rain: 0, heavy: 0, dark: 0.06, snow: 0, fog: 1 },
   snow: { cloud: 0.94, rain: 0, heavy: 0.5, dark: 0.1, snow: 0.62, fog: 0.15 },
   blizzard: { cloud: 1, rain: 0, heavy: 0.2, dark: 0.32, snow: 1, fog: 0.62 },
@@ -48,12 +48,19 @@ export const gustField = `
 uniform vec4 uWind;
 float gustAt(vec2 p){
   vec2 d=uWind.xy,n=vec2(-d.y,d.x);
-  float along=dot(p,d)*.21-uWind.w,across=dot(p,n);
+  float along=dot(p,d)*.3-uWind.w,across=dot(p,n);
   return smoothstep(-.6,1.1,sin(along+.33*sin(across*.11-uWind.w*.37))+.55*sin(.47*along+across*.083-uWind.w*.29));
+}
+/** Cat's paws: narrow streaks riding inside the gust fronts, at their pace. */
+float pawsAt(vec2 p,float g){
+  vec2 d=uWind.xy,n=vec2(-d.y,d.x);
+  float along=dot(p,d)*.95-uWind.w*3.17,across=dot(p,n);
+  float s=sin(along+1.7*sin(across*.23+along*.21)+.9*sin(across*.61-uWind.w*.5));
+  return g*smoothstep(.1,.95,s);
 }
 `
 export function gustAt(wind: T.Vector4, x: number, z: number) {
-  const along = (x * wind.x + z * wind.y) * 0.21 - wind.w,
+  const along = (x * wind.x + z * wind.y) * 0.3 - wind.w,
     across = z * wind.x - x * wind.y
   const s = Math.sin(along + 0.33 * Math.sin(across * 0.11 - wind.w * 0.37))
   const v = s + 0.55 * Math.sin(0.47 * along + across * 0.083 - wind.w * 0.29)
@@ -90,6 +97,11 @@ export class Climate {
   /** Light of a stroke over the whole scene, and the glow inside the clouds. */
   flash = 0
   glow = 0
+  /** The eye, dazzled by a stroke, sees the town darker for a moment. */
+  dip = 0
+  /** Now and then a rainbow when the sun comes out after rain. */
+  bow = 0
+  private peak = -99
   /** Where the current flash comes from, for the hard shadow. */
   readonly flashAt = new T.Vector3()
   readonly strokes: Stroke[] = []
@@ -158,7 +170,13 @@ export class Climate {
       if (kind === 'thunder') this.heavy = 1
       this.wind = mix(this.fromWind, windTarget, smooth(clamp(age / 120)))
       this.lightning(sky, tick, time, calm)
+      const fair = kind === 'clear' || kind === 'clouds'
+      this.bow =
+        fair && (sky.wet ?? 0) > 30 && noise(sky.since * 0.71 + 0.3) < 0.35
+          ? smooth(clamp((age - 40) / 120)) * (1 - smooth(clamp((age - 600) / 400))) * (kind === 'clear' ? 1 : 0.6)
+          : 0
     } else {
+      this.bow = 0
       const f = forecast ?? { cloud: 0.1, rain: 0, wet: 0 }
       const frozen = season === 3
       this.kind = f.rain > 0.05 ? (frozen ? 'snow' : 'rain') : f.cloud > 0.5 ? 'clouds' : 'clear'
@@ -171,7 +189,7 @@ export class Climate {
       this.wind = 0.15 + 0.2 * f.rain
       if (forecast) this.wet = f.wet
       this.strokes.length = 0
-      this.flash = this.glow = 0
+      this.flash = this.glow = this.dip = 0
     }
     // Direction drifts slowly; gust fronts pass faster in a strong wind.
     const turn = 0.5 + 0.55 * Math.sin(tick / 7300) + 0.3 * Math.sin(tick / 2100 + 1.3)
@@ -200,7 +218,11 @@ export class Climate {
     this.season = season
     const frozen = season === 3
     const raining = frozen ? 0 : this.rain
-    if (!forecast) {
+    if (!forecast && sky?.wet !== undefined) {
+      // The rules keep the soaking in the save; puddles need a soaked ground.
+      this.wet = frozen ? 0 : clamp(sky.wet / 100)
+      this.pools = frozen ? 0 : smooth(clamp((this.wet - 0.3) / 0.65))
+    } else if (!forecast) {
       if (jump) {
         // Nothing remembered: soak the ground as far as this spell got.
         const age = sky ? tick - sky.since : 0
@@ -230,6 +252,12 @@ export class Climate {
       depth = Math.min(1, depth + 0.12 * smooth(clamp(phase / 0.08)) * this.snow)
     } else if (season === 0) depth = 0.55 * (1 - smooth(clamp(phase / 0.16)))
     this.depth = depth
+    // The thaw: melting snow soaks the ground and fills the hollows.
+    if (season === 0 && depth > 0.02) {
+      const melt = smooth(clamp(depth / 0.25))
+      this.wet = Math.max(this.wet, 0.35 + 0.4 * melt)
+      this.pools = Math.max(this.pools, 0.55 * melt)
+    }
     this.autumn = season === 2 ? phase : -1
     this.spring = season === 0 ? phase : -1
     // Leaves come down from early to late autumn, most of them in between.
@@ -279,6 +307,9 @@ export class Climate {
       }
     }
     this.flash = flash
+    if (flash > 0.3) this.peak = time
+    const after = time - this.peak
+    this.dip = calm || after > 2.5 ? 0 : 0.85 * Math.exp(-after * 1.7) * (1 - Math.min(1, flash * 2.5))
     // Distant lightning flickers inside the clouds between the strokes.
     let glow = 0
     if (this.kind === 'thunder' || (sky.ahead === 'thunder' && tick - sky.since > 150)) {

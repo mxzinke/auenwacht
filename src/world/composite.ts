@@ -150,6 +150,7 @@ void main(){
   float facing=max(0.,dot(ray,uSun));
   float glare=.055+.42*pow(facing,3.)+.9*pow(facing,24.);
   vec3 veil=uMist*(.72+.28*air.g)+uSunlight*glare*air.g;
+  veil+=vec3(.9,.82,.6)*uCover.w*.3*stripe(vec3(ray.x,.02,ray.z))*smoothstep(40.,160.,len);
   c=mix(c,veil,mist);
   gl_FragColor=vec4(max(c,vec3(0.)),1.);
 }`

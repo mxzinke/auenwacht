@@ -50,6 +50,8 @@ import { Weather } from './weather'
 import { Climate } from './climate'
 import { Lightning } from './lightning'
 import { Roofline } from './roofline'
+import { Ruts } from './sward'
+import { Eaves } from './eaves'
 import { resolution, type Detail } from './quality'
 import { Pace } from './pace'
 export const nearestView = 4.25
@@ -184,6 +186,9 @@ export class World {
   readonly climate = new Climate()
   private readonly bolts = new Lightning()
   private readonly roofline = new Roofline()
+  private readonly ruts = new Ruts()
+  private readonly eaves = new Eaves()
+  private readonly dripShine = new T.Color()
   private roofsDirty = true
   private flashing = false
   private millTurn = 0
@@ -266,6 +271,7 @@ export class World {
     this.goal = { ...this.view }
     this.landscape = new Land(catalog, state, this.pass.software)
     this.landscape.air = this.air
+    this.air.uniforms.uRuts.value = this.ruts.texture
     this.air.uniforms.uSpan.value.set(1 / (this.landscape.g.w - 1), 1 / (this.landscape.g.h - 1))
     this.patches = new GroundPatches(this.landscape.terrain)
     if (this.pass.software) {
@@ -276,7 +282,15 @@ export class World {
     this.blueprint = new Blueprint(this.material, this.landscape, side)
     this.stakes = new Stakes(this.material, this.landscape, side)
     this.scene.add(this.stakes.group)
-    this.scene.add(this.people.group, this.blueprint.group, this.trails, this.halos, this.drift, this.bolts)
+    this.scene.add(
+      this.people.group,
+      this.blueprint.group,
+      this.trails,
+      this.halos,
+      this.drift,
+      this.bolts,
+      this.eaves
+    )
     this.actors(state, state.tick, 0.016)
     this.terrainWater = water(this.landscape, this.air)
     this.glass = new WaterMirror(this.terrainWater, this.landscape)
@@ -680,6 +694,7 @@ export class World {
         group.boundary.copy(shape.boundingBox!).applyMatrix4(group.matrixWorld)
       }
     this.landscape.lanterns(this.lights.map(s => s.at))
+    this.ruts.draw(this.landscape.roads, this.landscape.g)
     this.roofsDirty = true
     this.lastNight = -1
     this.shadowCenter = [999, 999]
@@ -788,12 +803,13 @@ export class World {
   setNight(night: number, angle: number) {
     const n = clamp(night)
     const season = this.landscape.season.value
-    const { cloud, rain, dark, fog, snow, flash, glow } = this.air
+    const { cloud, rain, dark, fog, snow, flash, glow, dip, bow, wet } = this.air
     const key = [
       n.toFixed(4),
       angle.toFixed(3),
       season,
-      ...[cloud, rain, dark, fog, snow, flash, glow].map(v => v.toFixed(3)),
+      ...[cloud, rain, dark, fog, snow, flash, glow, dip, bow].map(v => v.toFixed(3)),
+      Math.round(wet * 20),
     ].join()
     if (this.lastLight === key && this.lastNight === n) return
     this.lastLight = key
@@ -813,8 +829,13 @@ export class World {
       .copy(air.sky)
       .multiplyScalar(air.ambient * 0.27)
       .add(tinge.copy(air.uniforms.uSunlight.value).multiplyScalar(air.power * 0.125))
-    this.lamplight.value = clamp((n - 0.09) * 1.38)
-    this.landscape.terrain.material.emissiveIntensity = this.lamplight.value * 0.42
+    // Windows glow by how dark it is outside, at night or under a storm.
+    this.lamplight.value = air.uniforms.uGloom.value
+    // The pools of lamplight on the lanes belong to the night.
+    this.landscape.terrain.material.emissiveIntensity = Math.max(
+      clamp((n - 0.09) * 1.38) * 0.42,
+      this.lamplight.value * 0.14
+    )
   }
   /** Ride down into the valley instead of jumping there. */
   glide() {
@@ -1075,10 +1096,10 @@ export class World {
         .normalize()
         .multiplyScalar(86)
         .add(target)
-      this.sun.intensity = this.air.power + flash * 3.6
-      this.sun.color.setRGB(0.72, 0.8, 1)
-      this.sun.shadow.radius = 0.6
-      this.sun.shadow.intensity = 0.96
+      this.sun.intensity = this.air.power + flash * 6
+      this.sun.color.setRGB(0.55, 0.66, 1)
+      this.sun.shadow.radius = 0.35
+      this.sun.shadow.intensity = 1
       this.renderer.shadowMap.needsUpdate = true
       this.pass.invalidate()
       this.flashing = true
@@ -1205,6 +1226,8 @@ export class World {
       snow: c.snow,
       flash: c.flash,
       glow: c.glow,
+      dip: c.dip,
+      bow: c.bow,
     })
     this.air.uniforms.uWind.value.copy(c.breeze)
     this.air.uniforms.uGround.value.set(c.pools, c.depth, c.litter, c.rain)
@@ -1285,8 +1308,10 @@ export class World {
     // Sails and flags follow the wind; a gale drives the mill hard.
     const wind = this.climate.wind
     this.millTurn += clamp(dt, 0, 0.25) * (0.22 + 1.7 * wind * wind + 0.25 * wind)
-    this.flagTurn += clamp(dt, 0, 0.25) * (0.55 + 1.3 * wind)
+    this.flagTurn += clamp(dt, 0, 0.25) * (0.55 + 1.3 * wind + 1.6 * wind * wind)
     const flutter = 0.55 + 0.85 * wind
+    // In a gale the cloth stands out straight and rattles.
+    const rattle = smooth(clamp((wind - 0.5) / 0.4))
     for (let i = 0; i < this.windmills.length; i++) this.windmills[i].rotation.z = 0.528 + this.millTurn + i
     for (const g of this.engines) this.turn(g, t)
     for (let j = 0; j < this.flags.length; j++) {
@@ -1297,26 +1322,30 @@ export class World {
           v = Math.floor(i / 13) / 2
         const f = this.flagTurn
         const wave =
-          (Math.sin(-f * 3.1 + u * 5.84 + j * 0.7 + v * 0.54) * 0.17 + Math.sin(-f * 6.37 + u * 12.6 + j) * 0.045) *
+          (Math.sin(-f * 3.1 + u * 5.84 + j * 0.7 + v * 0.54) * 0.17 +
+            Math.sin(-f * 6.37 + u * 12.6 + j) * 0.045 +
+            Math.sin(-f * 14.3 + u * 23 + v * 3.1 + j) * 0.05 * rattle) *
           flutter
         const notch = 1 - 0.18 * (1 - Math.abs(2 * v - 1)) * Math.pow(u, 4)
         p.setXYZ(
           i,
           u * 1.26 * size * notch,
-          (-v * 0.69 - u * u * 0.077 + wave * u * 0.47) * size,
+          (-v * 0.69 - u * u * 0.077 * (1 - rattle) + wave * u * 0.47) * size,
           wave * (0.3 + u) * size
         )
       }
       p.needsUpdate = true
       geo.computeVertexNormals()
     }
-    this.trails.smoke(this.chimneys, t, this.paints.sway.value, this.visibility)
-    this.halos.light(this.lights, t, this.lastNight > 0.12 ? this.lamplight.value : 0, this.visibility)
+    this.trails.smoke(this.chimneys, t, this.paints.sway.value, this.visibility, this.climate.breeze)
+    this.halos.light(this.lights, t, this.lamplight.value > 0.05 ? this.lamplight.value : 0, this.visibility)
     if (reflected) {
       const focus = this.paints.focus.value
       this.paints.focus.value = 0
+      // Rain and snow are not mirrored in the panes, but must come back.
       this.drift.visible = false
       this.glass.render(this.renderer, this.scene)
+      this.drift.visible = true
       this.paints.focus.value = focus
     }
     const level = Math.max(this.detail.flora, this.detail.shade)
@@ -1329,6 +1358,7 @@ export class World {
         this.people.group,
         this.drift,
         this.bolts,
+        this.eaves,
         this.trails,
         this.halos,
         this.blueprint.group,
@@ -1344,10 +1374,46 @@ export class World {
         g.h - 1
       )
       this.drift.roofs(this.roofline)
+      const u = this.air.uniforms
+      u.uTop.value = this.roofline.texture
+      u.uTopMatrix.value = this.roofline.matrix
+      u.uTopRange.value = this.roofline.range
+      this.eaves.read(this.roofline, (x, z) => this.landscape.y(x, z))
     }
     this.drift.follow(ahead, this.view.distance, t, night, level, this.air, this.climate)
-    this.bolts.update(this.climate.strokes, p => this.landscape.walk(...p), level)
+    const pixel = this.pixel()
+    this.bolts.update(this.climate.strokes, this.strikeAt, level, pixel)
+    this.dripShine
+      .copy(this.air.sky)
+      .multiplyScalar(this.air.ambient * 0.7)
+      .addScalar(this.climate.flash * 0.9)
+    if (this.eaves.follow(this.climate, t, level, this.dripShine, pixel)) {
+      this.pass.invalidate()
+      this.renderer.shadowMap.needsUpdate = true
+    }
     this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating, this.sun)
+  }
+  /** Lightning seeks the highest roof, tower or wall walk close to where
+   * the rules let it strike, and otherwise the ground. */
+  private readonly strikeAt = (p: Point, into: T.Vector3) => {
+    let [x, z] = p
+    let y = this.landscape.walk(x, z)
+    const top = this.roofline
+    for (let i = 0; i < 25; i++) {
+      const qx = p[0] + ((i % 5) - 2) * 0.6,
+        qz = p[1] + (Math.floor(i / 5) - 2) * 0.6
+      const h = top.heightAt(qx, qz)
+      if (h > y + 0.05) {
+        y = h
+        x = qx
+        z = qz
+      }
+    }
+    return into.set(x, y, z)
+  }
+  /** Size of a pixel one metre from the lens. */
+  private pixel() {
+    return (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, this.renderer.domElement.height)
   }
   dispose() {
     this.blueprint.dispose()
@@ -1372,6 +1438,8 @@ export class World {
     this.drift.dispose()
     this.bolts.dispose()
     this.roofline.dispose()
+    this.ruts.dispose()
+    this.eaves.dispose()
     this.air.dispose()
     this.sun.shadow.dispose()
     this.trails.material.dispose()
