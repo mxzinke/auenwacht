@@ -1,7 +1,7 @@
 {
   "name": "Auenwacht",
   "short_name": "Auenwacht",
-  "description": "Lasst Euer Dorf erblühen und wacht über die Mauern der Burg.",
+  "description": "Erbt einen Wohnturm in der Hirschmark. Gründet Dörfer und Burgen, schmiedet Bündnisse und führt Eure Wache.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
