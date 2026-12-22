@@ -236,7 +236,7 @@ impl Realm {
             .iter()
             .enumerate()
             .filter_map(|(i, v)| {
-                ((i == 0 || v.visited)
+                ((i == 0 || v.visited || v.known && game.wave >= 4)
                     && matches!(PLACES[i].kind, Hamlet | Port | Abbey | Quarry)
                     && self.district_camp(i).is_some())
                 .then_some(i)
@@ -315,7 +315,11 @@ impl Realm {
         if let Some(i) = a.camp {
             self.know(game, i);
         }
-        let report = self.steward.verdict(&name, won, a.place.is_none());
+        // A larger band carries more, and more of it is stolen anyway.
+        let n = u32::from(a.bands.max(1));
+        let spoils = basic([0, 0, 0, 0, 2 + n, 1 + n, 3 + 2 * n]);
+        let listed = plots::listing(spoils);
+        let report = self.steward.verdict(&name, won, a.place.is_none(), &listed);
         if won {
             self.renown += 3;
             self.rescued += 1;
@@ -327,13 +331,11 @@ impl Realm {
                 self.houses[PLACES[i].house].trust += 2;
                 self.visits[i].burnt = 0;
             }
-            credit(&mut game.towns[0].stock, basic([0, 0, 0, 0, 3, 2, 5]));
+            credit(&mut game.towns[0].stock, spoils);
             self.record(
                 game,
                 report.unwrap_or_else(|| {
-                    format!(
-                        "{name} ist gerettet! Die Wache bringt 3 Speise, 2 Eisen und 5 Taler heim."
-                    )
+                    format!("{name} ist gerettet! Die Wache bringt {listed} heim.")
                 }),
                 a.place,
                 "ready",
@@ -374,7 +376,10 @@ impl Realm {
     }
     pub(super) fn raid_step(&mut self, game: &mut Game) {
         if game.next_wave > 0 && game.tick >= game.next_wave && self.attack.is_none() {
-            if self.overshadowed(game.tick) || self.plots.trouble(game).is_some() {
+            // First a roof and something to eat, then the robbers.
+            if game.wave == 0 && self.chapter < 4 && game.tick < 240 * HZ {
+                game.next_wave = game.tick + 5 * HZ;
+            } else if self.overshadowed(game.tick) || self.plots.trouble(game).is_some() {
                 game.next_wave = game.tick + 40 * HZ;
             } else {
                 self.alarm(game);

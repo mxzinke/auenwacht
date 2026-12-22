@@ -45,7 +45,7 @@ try {
     }
     window.plate = async (name, at, distance, yaw, tilt, angle = 0.694, night = 0, t = 7) => {
       if (names.length && !names.includes(name)) return
-      await world.paints.twigs.image?.decode?.()
+      await world.paints.decoded
       world.lookAt(at, distance)
       Object.assign(world.goal, { yaw, tilt })
       world.updateCamera(0, true)

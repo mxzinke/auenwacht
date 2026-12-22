@@ -1,5 +1,5 @@
 import type { Shot } from './recordings'
-import { outfits } from './folk/props'
+import { outfits } from './folk/outfits'
 import { built, clamp, type Point, type State } from './state'
 import { seasonIndex } from './realm'
 import type { World } from './world/world'

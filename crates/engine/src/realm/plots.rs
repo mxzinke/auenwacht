@@ -339,6 +339,10 @@ impl Realm {
                 );
             }
             Hostage => {
+                // Kunz wrote the notes. He has given his word since.
+                if self.feuds.foes[0].sworn {
+                    return false;
+                }
                 let Some(m) = self.works.master else {
                     return false;
                 };
@@ -445,7 +449,18 @@ impl Realm {
                 game,
                 match p.kind {
                     Torches => format!("Fackeln in der Nacht! Ihr Ziel: {name}."),
-                    _ => format!("Ein Hund schlägt an. Ungebetener Besuch: {name}."),
+                    _ => format!(
+                        "{} Ungebetener Besuch: {name}.",
+                        vary(
+                            game.tick,
+                            &[
+                                "Ein Hund schlägt an.",
+                                "Die Gänse schreien.",
+                                "Jemand ist über einen Eimer gefallen.",
+                                "Im Dunkeln flüstert es, und nicht leise.",
+                            ]
+                        )
+                    ),
                 },
                 None,
                 "warning",
@@ -617,7 +632,15 @@ impl Realm {
                 (Casks, true) => {
                     "Das Fass ist leer, die Burg ist sicher. Der Wagen bleibt hier.".into()
                 }
-                (_, true) => "Die Diebe sind gefasst, noch ehe ein Sack voll war.".into(),
+                (_, true) => vary(
+                    game.tick,
+                    &[
+                        "Die Diebe sind gefasst, noch ehe ein Sack voll war.",
+                        "Die Diebe sind gefasst. Einer behauptet, er habe nur das Schloss geprüft.",
+                        "Die Diebe sind gefasst. Ihre Säcke behält der Müller, es sind gute Säcke.",
+                    ],
+                )
+                .into(),
                 _ => format!("Eingeholt! {list} liegen wieder in der Kammer."),
             },
             None,
@@ -674,8 +697,16 @@ impl Realm {
                 self.record(
                     game,
                     format!(
-                        "{}: Das Feuer ist aus. Es riecht noch tagelang nach nassem Hund.",
-                        kind.plan_in(true).name
+                        "{}: Das Feuer ist aus. {}",
+                        kind.plan_in(true).name,
+                        vary(
+                            game.tick,
+                            &[
+                                "Es riecht noch tagelang nach nassem Hund.",
+                                "Der Hausherr war nicht versichert, das ist noch nicht erfunden.",
+                                "Der letzte Eimer traf den Vogt.",
+                            ]
+                        )
                     ),
                     None,
                     "ready",
@@ -744,6 +775,16 @@ impl Realm {
             return;
         }
         let name = self.works.master.map_or("Der Baumeister", works::name);
+        if self.feuds.foes[0].sworn {
+            self.record(
+                game,
+                format!("Kunz hält Wort. {name} ist wieder da, samt Entschuldigung und einem halben Schinken."),
+                None,
+                "ready",
+            );
+            self.close(game, trial);
+            return;
+        }
         let den = p.place.unwrap();
         let spot = game.place(den).at;
         let held = game
@@ -831,7 +872,7 @@ impl Realm {
                 credit(&mut game.towns[0].stock, with(EMPTY, BREAD, 3));
                 self.record(
                     game,
-                    "In den Fässern ist Kraut, nur Kraut. Der Händler zieht gekränkt weiter und lässt eine Kostprobe da.",
+                    "In den Fässern ist genau das, was er sagt. Der Händler zieht gekränkt weiter und lässt eine Kostprobe da.",
                     None,
                     "trade",
                 );
@@ -960,7 +1001,10 @@ impl Realm {
             game.squads.retain(|u| !c.guards.contains(&u.id));
             game.note(
                 0,
-                format!("{} hat seinen Proviant beisammen.", feud::name(lord)),
+                format!(
+                    "Der Proviantzug ist angekommen. {} hat nun volle Kessel.",
+                    feud::name(lord)
+                ),
                 "warning",
             );
             return;
@@ -1044,7 +1088,7 @@ const WORTH: [f32; WARES] = [
     0.4, 0.2, 0.7, 1., 1.4, 2., 3., 0.2, 0.3, 0.5, 1.5, 0.3, 1.5, 0.6, 2., 3., 3., 3., 0.4, 0.5,
     2.5, 0.8, 3., 0.8, 0.8, 2., 2.,
 ];
-fn listing(goods: Goods) -> String {
+pub(super) fn listing(goods: Goods) -> String {
     let parts: Vec<_> = goods
         .iter()
         .enumerate()

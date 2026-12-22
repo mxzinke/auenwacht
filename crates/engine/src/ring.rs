@@ -310,7 +310,9 @@ impl Game {
                     continue;
                 }
                 for p in spots {
-                    self.masonry_fits(&lots, side, p)?;
+                    // The drawing board shows the place behind the at sign.
+                    self.masonry_fits(&lots, side, p)
+                        .map_err(|e| format!("{e} @{:.1},{:.1}", p[0], p[1]))?;
                 }
                 out.push((
                     Stake {
@@ -589,8 +591,10 @@ impl Game {
                 self.dismantle(side, |w| old.contains(&w.id));
                 self.reconnect(side);
             }
-            let text = if closed {
+            let text = if closed && old.is_empty() {
                 "Der Mauerring ist geschlossen. Der Nachtwächter läuft ihn schon zum dritten Mal ab, aus Freude."
+            } else if closed {
+                "Der neue Ring steht, der alte ist abgetragen. Der Nachtwächter braucht jetzt längere Beine."
             } else {
                 "Die Mauer steht."
             };

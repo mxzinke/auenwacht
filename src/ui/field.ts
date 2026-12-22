@@ -47,13 +47,13 @@ export class Minimap {
   private bg = document.createElement('canvas')
   private n = 400
   private last = ''
+  private tracks?: number[]
   private fog = document.createElement('canvas')
   constructor(
     readonly node: HTMLCanvasElement,
     private a: App
   ) {
     this.bg.width = this.bg.height = node.width = node.height = this.n
-    this.paintBase()
     let down = false
     const focus = (e: PointerEvent) => {
       const r = node.getBoundingClientRect()
@@ -86,34 +86,41 @@ export class Minimap {
     if (this.a.state.realm) return [this.n * (0.5 + x / SPAN), this.n * (0.5 + z / SPAN)]
     return [this.n * (0.5 + (x - 16) / 140), this.n * (0.5 + (z - 2.5) / 124)]
   }
-  private paintBase() {
+  async paintBase() {
     const b = this.bg.getContext('2d')!,
       n = this.n
     const img = b.createImageData(n, n),
       pix = img.data,
       g = this.a.catalog.ground
     const land = this.a.world.landscape
-    for (let y = 0, i = 0; y < n; y++)
+    const palette = [
+      [158, 172, 87],
+      [67, 114, 58],
+      [139, 138, 103],
+      [185, 117, 63],
+      [76, 159, 165],
+      [206, 178, 77],
+      [124, 130, 111],
+      [171, 147, 101],
+    ]
+    let start = performance.now()
+    for (let y = 0, i = 0; y < n; y++) {
+      if (y % 8 === 0 && performance.now() - start > 16) {
+        await new Promise(resolve => setTimeout(resolve, 0))
+        start = performance.now()
+      }
       for (let x = 0; x < n; x++, i += 4) {
         const p = mirror(this.coords(x / n, y / n), this.a.side)
         const z = land.zone(...p),
           l = land.y(...p)
         const height = (l - land.y(p[0] - 1, p[1] - 1)) * 36
-        const palette = [
-          [158, 172, 87],
-          [67, 114, 58],
-          [139, 138, 103],
-          [185, 117, 63],
-          [76, 159, 165],
-          [206, 178, 77],
-          [124, 130, 111],
-          [171, 147, 101],
-        ]
         const c = palette[z]
         const tint = 12 * hash(x, y) + height + (z === 1 ? hash(x >> 2, y >> 2) * 23 : 1)
-        for (let j = 0; j < 3; j++) pix[i + j] = onGrid(p, g) ? c[j] + tint : beyond[j] + 6 * hash(x, y)
+        const inside = onGrid(p, g)
+        for (let j = 0; j < 3; j++) pix[i + j] = inside ? c[j] + tint : beyond[j] + 6 * hash(x, y)
         pix[i + 3] = 255
       }
+    }
     b.putImageData(img, 0, 0)
     b.strokeStyle = '#c2a764'
     b.lineCap = 'round'
@@ -151,12 +158,16 @@ export class Minimap {
       const w = Math.ceil(g.w / 4) + 2,
         h = Math.ceil(g.h / 4) + 2,
         fog = this.fog.getContext('2d')!
-      this.fog.width = w
-      this.fog.height = h
-      fog.fillStyle = '#1b2a2b'
-      for (let z = 0; z < h; z++)
-        for (let x = 0; x < w; x++)
-          if (!explored(s.realm, g, g.x0 + (x - 1) * 4, g.z0 + (z - 1) * 4)) fog.fillRect(x, z, 1, 1)
+      const tracks = s.realm.tracks
+      if (!this.tracks || tracks.length !== this.tracks.length || tracks.some((n, i) => this.tracks![i] !== n)) {
+        this.tracks = tracks.slice()
+        this.fog.width = w
+        this.fog.height = h
+        fog.fillStyle = '#1b2a2b'
+        for (let z = 0; z < h; z++)
+          for (let x = 0; x < w; x++)
+            if (!explored(s.realm, g, g.x0 + (x - 1) * 4, g.z0 + (z - 1) * 4)) fog.fillRect(x, z, 1, 1)
+      }
       const [left, top] = this.xy([g.x0 - 6, g.z0 - 6])
       const cell = (this.n * 4) / SPAN
       b.globalAlpha = 0.74
@@ -609,6 +620,11 @@ export class Overlay {
         this.line(line, '#f5c66da8', 7)
         this.line(line, '#edffad', 2, [4, 5])
         corners.forEach((c, i) => this.ring(c, i ? 0.3 : 0.55, '#edffad', '#edffad66'))
+      }
+      const { spot, issue } = a.girdle
+      if (spot) {
+        this.ring(spot, 1.3, '#ff8b67', '#ff3e1a55')
+        this.label(spot, issue, '#ff8b67', 1.8)
       }
     } else if (a.tool && a.pointer) {
       const p = snap(a.pointer),

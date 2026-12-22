@@ -23,6 +23,7 @@ import {
   strength,
   type Work,
   type Fort,
+  type Wall,
   engine,
   ranged,
 } from '../state'
@@ -34,12 +35,14 @@ import { today, yearOf } from './calendar'
 import { book, castlePage, placePage, firstCastle, housingAdvice } from './fief'
 import { idleReason, workshop } from './craft'
 import { brim, fill, fillTip, fullWay, goneNote, heaped, room, roomLine } from './granary'
-import { masterLine, masterSign } from './linden'
+import { charterOf, masterLine, masterSign } from './linden'
 import { weatherHold, weatherNote } from './weather'
 import { waiting } from './works'
 
+/** "Große Laibe": the bakers' letter adds a loaf and half the time again. */
+const loaves = (a: App, p: Plan) => p.kind === 'bakery' && charterOf(a, 0) === 0
 export const batch = (a: App, p: Plan) =>
-  a.state.realm && p.kind === 'farm' ? crop(a.state, a.catalog.march!) : p.batch
+  a.state.realm && p.kind === 'farm' ? crop(a.state, a.catalog.march!) : p.batch + (loaves(a, p) ? 1 : 0)
 export const descriptions: Record<Kind, string> = {
   castle: 'Sitz Eurer Wache. Das Tor hält feindliche Trupps auf.',
   market: 'Träger liefern Waren hier ab. Hier tauscht Ihr Vorräte gegen Taler.',
@@ -303,7 +306,8 @@ function site(a: App) {
   } else if (plan.output !== null) {
     const icy = a.state.realm && Math.floor((a.state.tick * 4) / a.catalog.march!.year) % 4 === 3
     const pace = b.catch ? (100 / b.catch) * (icy ? 1.5 : 1) : b.rich ? 2 / 3 : 1
-    const sec = Math.round((plan.work * pace + b.travel * 2) / 10)
+    const bench = (loaves(a, plan) ? 1.5 : 1) * (plan.kind === 'farm' && charterOf(a, 0) === 1 ? 0.8 : 1)
+    const sec = Math.round((plan.work * pace * bench * (b.master ? 0.8 : 1) + b.travel * 2) / 10)
     const place = groundNote(k, b.rich)
     html += `<div class="detail">${b.catch ? `<strong>${shoal(b.catch)}${icy ? ' · Eis auf dem Wasser' : ''}</strong>` : place ? `<strong>${place}</strong>` : ''}
     ${pickings(a, b, plan.output) || `<span>Je Fuhre <b>${batch(a, plan)} ${goods[plan.output]}</b></span>`}
@@ -639,6 +643,11 @@ function fortifications(a: App) {
     queue(a)
   )
 }
+/** A gate needs a length of 1.4 to 4.5, as in the rules. */
+const roomy = (w: Wall) => {
+  const d = dist(w.a, w.b)
+  return d >= 1.4 && d <= 4.5
+}
 function wall(a: App) {
   const sel = a.selected
   if (sel?.type !== 'wall') return ''
@@ -668,7 +677,7 @@ function wall(a: App) {
     '<div class="row">' +
     (w.hp < max ? work('mend', 'Ausbessern') : '') +
     (w.kind === 'timber' ? work('stone', 'Mit Stein ersetzen') : '') +
-    (gate ? (w.iron ? '' : work('iron', 'Fallgitter')) : work('gate', 'Tor einsetzen')) +
+    (gate ? (w.iron ? '' : work('iron', 'Fallgitter')) : roomy(w) ? work('gate', 'Tor einsetzen') : '') +
     (gate && a.state.realm && !w.cauldron ? work('cauldron', 'Pechkessel') : '') +
     '</div>' +
     `<div class="row">${gate ? button('open:' + w.id, w.open ? 'Tor schließen' : 'Tor öffnen') : ''}${button('remove:' + w.id, 'Abreißen')}${button('shelf:3', 'Weiterbauen')}</div>` +

@@ -8,6 +8,7 @@ import { sealCount } from './diet'
 import { chips, plotWord } from './plots'
 import { hungerCard } from './granary'
 import { leafLine } from './linden'
+import { stewardLeads } from './feud'
 
 /** What the steward says when a chapter of the foundation begins. */
 const calls = [
@@ -75,8 +76,24 @@ function lines(a: App): Word {
   if (feud?.stage === 'marching')
     return {
       say: m.feuds.lords[feud.lord].name + ' stürmt das Tor.',
-      label: 'Zum Tor',
-      act: 'feud-look',
+      ...(stewardLeads(a)
+        ? { label: 'Der Vogt führt die Wache', act: 'feud-look' }
+        : { label: 'Alle Mann ans Tor', act: 'rally' }),
+      urgent: true,
+    }
+  // Whoever is robbed does not want to hear about building sites.
+  if (r.plots?.blazes.length) return { say: 'Es brennt!', label: 'Zum Feuer', act: 'plot-look:fire', urgent: true }
+  const plot = r.plots?.current
+  if (plot?.seen && plot.step !== 'asking')
+    return {
+      say:
+        plot.kind === 'torches'
+          ? 'Brandstifter im Dorf.'
+          : plot.kind === 'casks'
+            ? 'Feinde im Hof!'
+            : 'Diebe im Dorf.',
+      label: 'Hinsehen',
+      act: 'plot-look:men',
       urgent: true,
     }
   if (r.borough.short)

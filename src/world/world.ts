@@ -1,44 +1,35 @@
 import * as T from 'three'
-import {
-  type Catalog,
-  type Point,
-  type State,
-  type Building,
-  type Wall,
-  type Town,
-  built,
-  beside,
-  clamp,
-  between,
-  dist,
-  mix,
-  radius,
-} from '../state'
-import { paintKit, heraldry, surfaceLevel, surfacesOf, glassOf, Skin } from './materials'
-import { castle, bridge, watchtower, fort, boundary } from './castle'
-import { seat } from './seat'
+import { type Catalog, type Point, type State, type Building, built, clamp, dist, mix, radius } from '../state'
+import { paintKit, heraldry, surfaceLevel, surfacesOf, glassOf } from './materials'
+import { bridge, boundary } from './castle'
+import { ramparts, wearOf, type Rampart } from './rampart'
+import { wallPick } from './wallPicks'
 import { landmark } from './landmarks'
 import { fairground, feastHall } from './fair'
-import { Land } from './land'
+import type { PlantRequest, PlantResult, WallRequest, WallResult } from './groundskeeper'
+import { restore } from './transfer'
+import {
+  heap,
+  raise,
+  placeKey,
+  buildingPlan,
+  unpackHouse,
+  packHouse,
+  type Plan,
+  type PackedHouse,
+} from './buildingPlan'
+import { rigidParts, distanceModel } from './distance'
+import { Land, type Pane } from './land'
 import { Hearths, type Hearth } from './hearths'
 import { GroundPatches, occluderLayer, sunLayer } from './visibility'
-import type { Aperture } from './stands'
+import { Stand, type Aperture } from './stands'
 import { water, WaterMirror } from './water'
-import { house, construction, sails } from './houses'
-import { church } from './church'
-import { minster } from './minster'
-import { site, look, busy, step, great, almanac } from './rising'
-import { crafts } from './crafts'
-import { cellars, stockpile } from './cellar'
-import { abandon, master, refit, ripe, soupline } from './marks'
-import { growth, linden, lindenSpot } from './linden'
-import { fittings } from './trades'
-import { waterline } from './fisher'
-import { storefront } from './guilds'
+import { sails } from './houses'
+import { look, busy, almanac } from './rising'
+import { growth, linden } from './linden'
 import { FloraPaint } from './canopy'
-import { wear } from './shingles'
-import { vegetation, Flora } from './nature'
-import { Kit, type FineWork, type Vec } from './kit'
+import { vegetation, Flora, Woodland } from './nature'
+import { Kit, type FineWork } from './kit'
 import { HouseKit, type Motor } from './details'
 import { tau, smooth } from './random'
 import { Composite } from './composite'
@@ -52,7 +43,6 @@ import { Weather } from './weather'
 import { Motes } from './motes'
 import { Climate } from './climate'
 import { Lightning } from './lightning'
-import { WallCells } from './wallCells'
 import { blocksSight } from './roofSight'
 import { Roofline } from './roofline'
 import { resolution, type Detail } from './quality'
@@ -110,13 +100,6 @@ function release(obj: T.Object3D) {
   for (const g of unique) g.dispose()
   obj.removeFromParent()
 }
-/** How much lies beyond the cellars, as a stack size from -1 (none) to 2. */
-function heap(t: Town) {
-  const over = t.stock.reduce((a, n) => a + Math.max(0, n - t.space), 0)
-  return over > 60 ? 2 : over > 20 ? 1 : over > 0 ? 0 : -1
-}
-const angles = [0.153, 0, 0.235, 0.44, 0.407, -0.281, 0.446, 1.065, -1.741, 0.16]
-
 /** When looking down an alley from inside another building, keep its
  * foundations and the shadow of the complete house. The cut is local to
  * that building, so neighbouring façades remain intact. */
@@ -143,7 +126,8 @@ const sight = new T.Ray(),
 
 class Structure extends T.Group {
   trim?: T.Mesh
-  work?: FineWork[]
+  windows?: T.Material[]
+  work?: FineWork[] | Kit
   /** The craft inside is at work. */
   busy = true
   /** Where the hungry wait, in world space. Castles only. */
@@ -163,6 +147,77 @@ class Structure extends T.Group {
   readonly sails: T.Mesh[] = []
 }
 
+export type Progress = (step: number, title: string) => void
+const pause = () => new Promise<void>(resolve => setTimeout(resolve, 0))
+
+// Same shader inputs across chapters. Reuse CPU-side artwork, never keep
+// the previous scene, WebGL renderer, landscape or people alive.
+function palette(air: Air) {
+  const lamplight = { value: 0 },
+    frost = { value: 0 }
+  const candlelight = Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, 0))
+  const material = paintKit(lamplight, frost, candlelight, air)
+  return { air, material, lamplight, frost, candlelight }
+}
+function display(canvas: HTMLCanvasElement, air: Air) {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: false,
+    alpha: false,
+    powerPreference: 'high-performance',
+  })
+  return { renderer, pass: new Composite(renderer, air) }
+}
+interface Prepared {
+  ink: ReturnType<typeof palette>
+  screen: ReturnType<typeof display>
+  land: Land
+  people: People
+  puffs: T.CanvasTexture
+  horizon?: NonNullable<PlantResult['start']>['horizon']
+  water: ReturnType<typeof water>
+}
+function gardening() {
+  return new Worker(new URL('./groundskeeper.ts', import.meta.url), { type: 'module' })
+}
+function firstLandscape(state: State, catalog: Catalog, detail: Detail, software: boolean, progress: Progress) {
+  if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return
+  return new Promise<{ worker: Worker; packet: PlantResult } | undefined>(resolve => {
+    const worker = gardening()
+    worker.onmessage = ({ data }: MessageEvent<PlantResult | 'ground' | 'wood'>) => {
+      if (data === 'ground') progress(3, 'Die Wege werden gezogen')
+      else if (data === 'wood') progress(4, 'Die Häuser werden errichtet')
+      else resolve({ worker, packet: data })
+    }
+    worker.onerror = event => {
+      event.preventDefault()
+      worker.terminate()
+      console.warn('Landscape worker unavailable', event.message)
+      resolve(undefined)
+    }
+    const month = state.realm ? Math.floor((state.tick * 4) / catalog.march!.year) % 4 : 0
+    worker.postMessage({
+      catalog,
+      state,
+      month,
+      detail,
+      software,
+      initial: true,
+      models: new Set<string>(),
+    } satisfies PlantRequest)
+  }).catch(error => {
+    console.warn('Landscape worker unavailable', error)
+    return undefined
+  })
+}
+async function slices(work: Iterable<void>, budget = 20) {
+  let start = performance.now()
+  for (const _ of work) {
+    if (performance.now() - start < budget) continue
+    await pause()
+    start = performance.now()
+  }
+}
 export class World {
   readonly scene = new T.Scene()
   readonly camera = new T.PerspectiveCamera(36, 1, 0.21, 310)
@@ -176,18 +231,20 @@ export class World {
   private readonly horizon: ReturnType<Land['horizon']>
   private readonly glass: WaterMirror
   private readonly terrainWater: ReturnType<typeof water>
-  private readonly lamplight = { value: 0 }
-  private readonly frost = { value: 0 }
-  private readonly candlelight = Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, 0))
+  private readonly ink: ReturnType<typeof palette>
+  private readonly lamplight: { value: number }
+  private readonly frost: { value: number }
+  private readonly candlelight: T.Vector4[]
   private readonly candleRange = new Float32Array(8)
-  readonly air = new Air()
-  readonly material = paintKit(this.lamplight, this.frost, this.candlelight, this.air)
-  private readonly plinth = cutaway(this.material)
-  readonly surfaces = surfacesOf(this.material)
+  readonly air: Air
+  readonly material: ReturnType<typeof paintKit>
+  private readonly plinth: ReturnType<typeof cutaway>
+  private readonly solidDepth: T.MeshDepthMaterial
+  readonly surfaces: ReturnType<typeof surfacesOf>
   private surfaceVersion = 0
-  private readonly paints = new FloraPaint(this.material, this.air.uniforms.uWind)
+  private readonly paints: FloraPaint
   private branchState = -1
-  readonly puffs = plumeTexture()
+  readonly puffs: T.CanvasTexture
   readonly pass: Composite
   readonly pace = new Pace()
   private readonly drift = new Weather()
@@ -208,17 +265,18 @@ export class World {
   private visibility?: Aperture
   private readonly pickables: T.Mesh[] = []
   private readonly structures = new T.Group()
-  private readonly wallCells = new WallCells()
   private readonly models = new Map<string, Structure>()
   private landKey = ''
-  private flora?: Flora
+  private rampartKey = ''
+  private flora?: Woodland
   private geometryKey = ''
+  private layout = ''
   private readonly flags: { geo: T.PlaneGeometry; size: number }[] = []
-  private readonly trails = new Hearths(this.puffs)
-  private readonly halos = new Hearths(this.puffs, true)
+  private readonly trails: Hearths
+  private readonly halos: Hearths
   private readonly chimneys: Hearth[] = []
   private readonly lights: Hearth[] = []
-  private readonly panes: { at: T.Vector3; out: T.Vector3; w: number; strong: boolean }[] = []
+  private readonly panes: Pane[] = []
   private readonly windmills: T.Mesh[] = []
   private readonly engines: Structure[] = []
   /** Where the court linden stands, for the click. Null before the realm has one. */
@@ -249,18 +307,121 @@ export class World {
   view: View
   goal: View
   side = 0
-  constructor(canvas: HTMLCanvasElement, catalog: Catalog, state: State, side: number, detail: Detail) {
+  static async load(
+    canvas: HTMLCanvasElement,
+    catalog: Catalog,
+    state: State,
+    side: number,
+    detail: Detail,
+    progress: Progress,
+    previous?: World
+  ) {
+    await pause()
+    const ink = previous?.ink
+    const air = ink?.air ?? new Air()
+    await pause()
+    const screen = display(canvas, air)
+    progress(2, 'Die Landschaft entsteht')
+    const result = firstLandscape(state, catalog, detail, screen.pass.software, progress)
+    await pause()
+    const paints = ink ?? palette(air)
+    const first = await result
+    const seed = first?.packet.start
+    progress(5, 'Wiesen und Wälder werden gesetzt')
+    await pause()
+    const land = new Land(catalog, state, screen.pass.software, seed?.base, seed?.terrain)
+    const puffs = plumeTexture()
+    await pause()
+    const surface = water(land, air, seed?.water)
+    await pause()
+    progress(6, 'Das Gefolge versammelt sich')
+    await pause()
+    Kit.soft = detail.craft > 0
+    const people = new People(land, paints.material, puffs, catalog.envoyTicks)
+    await pause()
+    const world = new World(canvas, catalog, state, side, detail, {
+      ink: paints,
+      screen,
+      land,
+      people,
+      puffs,
+      water: surface,
+      horizon: seed?.horizon,
+    })
+    await pause()
+    await slices(world.parts())
+    if (first && seed) {
+      const { worker, packet } = first
+      const forest = (world.flora = new Woodland(detail.flora, land.season.value))
+      world.scene.add(forest)
+      world.listen(worker)
+      await slices(world.populate(forest, packet, seed.forms))
+    }
+    progress(7, 'Die Ortschaften werden bezogen')
+    await pause()
+    await slices(world.rebuild(state, false, first?.packet))
+    await Promise.all([world.paints.decoded, world.surfaces.ready])
+    // Upload the largest maps before the first full draw. Yield between
+    // allocations, especially when the driver emulates mip generation.
+    for (const texture of [world.material.map, land.terrain.material.map, land.fine, land.shore]) {
+      await pause()
+      if (texture) world.renderer.initTexture(texture)
+    }
+    await pause()
+    return world
+  }
+  private *parts() {
+    const children = this.people.group.children
+    for (let i = 0; i < children.length; i++) {
+      rigidParts(this.people.group, this.material, this.detail.craft, i, i + 1)
+      yield
+    }
+  }
+  private *populate(forest: Woodland, packet: PlantResult, forms: NonNullable<PlantResult['start']>['forms']) {
+    for (const [i, form] of forms.entries()) {
+      const stand = Stand.load(form, forest, this.material, this.paints)
+      forest.catalogue.push(stand)
+      stand.stage(packet.stands[i])()
+      yield
+    }
+    for (const garden of packet.gardens) {
+      if (!garden) continue
+      const mesh = new T.Mesh(restore(garden.shape), this.material)
+      mesh.geometry.computeBoundingSphere()
+      mesh.castShadow = garden.cast
+      mesh.receiveShadow = true
+      forest.gardens.add(mesh)
+      yield
+    }
+  }
+  constructor(
+    canvas: HTMLCanvasElement,
+    catalog: Catalog,
+    state: State,
+    side: number,
+    detail: Detail,
+    prepared?: Prepared
+  ) {
     this.canvas = canvas
     this.detail = detail
     this.side = side
     this.posts = catalog.posts
-    this.renderer = new T.WebGLRenderer({
-      canvas,
-      antialias: false,
-      alpha: false,
-      powerPreference: 'high-performance',
-    })
-    this.pass = new Composite(this.renderer, this.air)
+    this.ink = prepared?.ink ?? palette(new Air())
+    this.air = this.ink.air
+    this.lamplight = this.ink.lamplight
+    this.frost = this.ink.frost
+    this.candlelight = this.ink.candlelight
+    this.material = this.ink.material
+    this.plinth = cutaway(this.material)
+    this.solidDepth = new T.MeshDepthMaterial({ side: T.DoubleSide, map: this.material.map })
+    this.surfaces = surfacesOf(this.material)
+    this.paints = new FloraPaint(this.material, this.air.uniforms.uWind)
+    this.puffs = prepared?.puffs ?? plumeTexture()
+    this.trails = new Hearths(this.puffs)
+    this.halos = new Hearths(this.puffs, true)
+    const screen = prepared?.screen ?? display(canvas, this.air)
+    this.renderer = screen.renderer
+    this.pass = screen.pass
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = T.PCFShadowMap
     this.renderer.shadowMap.autoUpdate = false
@@ -278,7 +439,7 @@ export class World {
     this.scene.add(this.sky, this.sun, this.sun.target)
     this.view = state.realm ? realmView() : opening(side)
     this.goal = { ...this.view }
-    this.landscape = new Land(catalog, state, this.pass.software)
+    this.landscape = prepared?.land ?? new Land(catalog, state, this.pass.software)
     this.landscape.air = this.air
     this.air.uniforms.uSpan.value.set(1 / (this.landscape.g.w - 1), 1 / (this.landscape.g.h - 1))
     this.patches = new GroundPatches(this.landscape.terrain)
@@ -286,7 +447,7 @@ export class World {
       this.material.map!.anisotropy = 1
       this.landscape.terrain.material.map!.anisotropy = 1
     }
-    this.people = new People(this.landscape, this.material, this.puffs, catalog.envoyTicks)
+    this.people = prepared?.people ?? new People(this.landscape, this.material, this.puffs, catalog.envoyTicks)
     this.blueprint = new Blueprint(this.material, this.landscape, side)
     this.stakes = new Stakes(this.material, this.landscape, side)
     this.scene.add(this.stakes.group)
@@ -300,22 +461,31 @@ export class World {
       this.motes
     )
     this.actors(state, state.tick, 0.016)
-    this.terrainWater = water(this.landscape, this.air)
+    this.terrainWater = prepared?.water ?? water(this.landscape, this.air)
     this.glass = new WaterMirror(this.terrainWater, this.landscape)
-    this.applyDetail()
+    this.applyDetail(!prepared)
     this.terrainWater.layers.set(1)
-    this.horizon = this.landscape.horizon()
+    this.horizon = this.landscape.horizon(prepared?.horizon)
     this.scene.add(this.patches, this.horizon, this.terrainWater, this.structures)
-    this.structures.add(this.wallCells)
-    this.refresh(state)
+    if (!prepared) this.refresh(state)
     this.resize()
   }
-  private structure(m: HouseKit, at: Point, y: number, rotation: number, hit?: Hit) {
+  private structure(m: HouseKit & { trim?: Kit }, at: Point, y: number, rotation: number, hit?: Hit) {
     const group = new Structure()
     group.position.set(at[0], y, at[1])
     group.rotation.y = rotation
-    if (this.detail.craft >= 2 && m.work.length) group.work = m.work
+    if (m.trim) group.work = m.trim
+    else if (this.detail.craft >= 2 && m.work.length) group.work = m.work
     const model = m.mesh(this.material)
+    if (hit?.type === 'building' || hit?.type === 'place') {
+      distanceModel(model, this.detail.craft)
+      // Both paints have identical defines on low. Keep the panes and
+      // their lit atlas texels, without a second submission per house.
+      if (Array.isArray(model.material)) {
+        if (!this.detail.craft) model.material = this.material
+        else if (this.detail.craft === 1) group.windows = model.material
+      }
+    }
     // Companies behind a house or a wall keep a thin outline.
     model.layers.enable(occluderLayer)
     if (hit) {
@@ -385,80 +555,9 @@ export class World {
     this.structures.add(group)
     return group
   }
-  private building(b: Building, i: number, side: number, state: State, manned: boolean, ends?: number[]) {
+  private building(b: Building, i: number, side: number, state: State, plan: Plan, packed?: PackedHouse) {
     const [x, z] = b.at
-    let soup: Vec[] = []
-    const t = state.towns[side]
-    const ornate = this.detail.craft >= 2
-    // A master keeps a fresh roof; an empty house loses its tiles.
-    wear.value = built(b) && b.master ? 0 : b.gone ? 3 : 1
-    let m: HouseKit
-    if (!built(b) && b.kind === 'castle') m = state.realm ? landmark('ruin', true, ornate) : construction()
-    else if (great(b.kind) && b.phase === 'building')
-      m = (b.kind === 'minster' ? minster : church)(side, ornate, { done: b.doing, step: step(b), idle: b.waits })
-    else {
-      m =
-        b.kind === 'castle'
-          ? state.realm && b.rank < 2
-            ? seat(side, b.rank as 0 | 1, ornate)
-            : castle(side, t.keep, t.infirmary)
-          : b.kind === 'tower'
-            ? watchtower(side, manned)
-            : house(b.kind, i, side, ornate, ends, !!b.guild, this.landscape.y(x, z) + 0.035 - waterline, b.vein)
-      if (!built(b)) site(m, b.kind, step(b), b.waits, i)
-    }
-    if (b.guild) storefront(m, b.guild.trade, i, b.kind === 'gable')
-    // A warmer pane tells the glass that a busy taproom lies behind it.
-    if (b.kind === 'tavern' && built(b)) {
-      m.reskin(Skin.Glass, Skin.Glass, 1, 0x3a414d)
-      for (const p of m.panes) p.strong = true
-    }
-    if (b.kind === 'castle' && built(b)) {
-      const over = heap(t)
-      if (over >= 0) {
-        // A free corner of each yard, in sight of the usual view.
-        const [x, z, yaw, scale] =
-          state.realm && b.rank < 2
-            ? b.rank
-              ? [0.78, 1.3, -1.45, 0.85]
-              : [-2.0, -1.9, 0.3, 0.8]
-            : [-2.2, 1.6, 0.3, 1]
-        m.at(0, state.realm && b.rank < 2 ? 0.07 : 0, 0, 0, () => stockpile(m, x, z, over, yaw, scale))
-      }
-      // Hunger: the kitchen ladles out soup before the gate.
-      if (t.hunger >= 3) soup = soupline(m, -1.7, 4.35, 0.2)
-    }
-    if (
-      ornate &&
-      built(b) &&
-      b.kind !== 'tower' &&
-      b.kind !== 'castle' &&
-      b.kind !== 'stable' &&
-      b.kind !== 'church' &&
-      b.kind !== 'gable' &&
-      !crafts.includes(b.kind) &&
-      !cellars.includes(b.kind) &&
-      b.kind !== 'minster'
-    )
-      fittings(m, b.kind, i, side, this.detail.craft === 3)
-    if (built(b) && b.kind !== 'castle') {
-      if (b.refit > 0) refit(m, b.kind, i)
-      else if (b.master) master(m, b.kind, i)
-      else if (b.loads >= 12) ripe(m, b.kind)
-      if (b.gone) abandon(m, b.kind, i)
-      // In hunger a bakery smokes only while there is flour to bake.
-      if (b.kind === 'bakery' && almanac.hunger[side] >= 3) {
-        m.fumes.push(...m.smoke.map(p => ({ p, size: 1 })))
-        m.smoke.length = 0
-      }
-    }
-    let yaw = (angles[i] ?? 0.184) + side * Math.PI
-    if (i > 9 && b.path.length > 1) {
-      const v = b.path[b.path.length - 2]
-      yaw = Math.atan2(v[0] - x, v[1] - z)
-      if (b.kind === 'mill') yaw = 0.194 + side * Math.PI
-    }
-    wear.value = 1
+    const { m, yaw, soup } = packed ? unpackHouse(packed) : raise(b, i, side, state, plan, this.detail.craft)
     const group = this.structure(m, b.at, this.landscape.y(x, z) + 0.035, b.bearing ?? yaw, {
       type: 'building',
       side,
@@ -490,7 +589,7 @@ export class World {
   }
   /** Everything the court linden shows, as part of the model key. */
   private lindenKey(state: State) {
-    if (!state.realm?.linden) return ''
+    if (!state.realm?.linden || !this.linden) return ''
     const { stage, ribbons, letters } = this.boughs(state)
     return [
       'linden',
@@ -506,16 +605,279 @@ export class World {
     const { stage, ribbons, letters } = this.boughs(state)
     return linden(stage, this.landscape.season.value, ribbons, letters, this.detail.flora)
   }
-  private wall(w: Wall, side: number) {
-    const p = between(w.a, w.b, 0.5),
-      yaw = Math.atan2(w.a[1] - w.b[1], w.b[0] - w.a[0])
-    return this.structure(fort(w, side), p, this.landscape.y(...p), yaw, { type: 'wall', side, id: w.id })
+  /** A run of town wall or a gate. The run draws as one, and every length in
+   * it keeps a hidden box of its own for the pointer. */
+  private rampart(part: Rampart | NonNullable<PlantResult['walls']>[number][number], side: number) {
+    // A cached key never calls the factory in refresh().
+    const { kit, picks } = 'build' in part ? part.build() : { kit: unpackHouse(part.shape!).m, picks: part.picks! }
+    const group = this.structure(
+      kit,
+      [0, 0],
+      0,
+      0,
+      part.gate === undefined ? undefined : { type: 'wall', side, id: part.gate }
+    )
+    const body = group.children[0] as T.Mesh
+    body.name = 'wall'
+    distanceModel(body, this.detail.craft)
+    for (const p of picks) {
+      const box = wallPick(p, side, this.material)
+      group.add(box)
+      group.faces.push(box)
+    }
+    return group
   }
-  refresh(state: State) {
+  revision = 0
+  private lampKey = ''
+  private gardener?: Worker
+  private planting?: { state: State; key: string }
+  private waiting?: State
+  private remote = false
+  private primed?: Promise<void>
+  private stopGardener() {
+    this.gardener?.terminate()
+    this.gardener = undefined
+    this.landscape.pastures.remote = false
+    this.planting = this.waiting = undefined
+  }
+  private plant(state: State, month: number, catalog?: Catalog) {
+    const job: PlantRequest = {
+      state,
+      month,
+      detail: this.detail,
+      software: this.pass.software,
+      catalog,
+      models: new Set(this.models.keys()),
+    }
+    if (catalog) {
+      job.base = this.landscape.seed()
+      this.gardener!.postMessage(job, [job.base.data.buffer])
+    } else this.gardener!.postMessage(job)
+  }
+  private beginGardening(state: State, catalog: Catalog) {
+    if (this.gardener || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return
+    let worker: Worker
+    try {
+      worker = gardening()
+    } catch (error) {
+      console.warn('Landscape worker unavailable', error)
+      return
+    }
+
+    return new Promise<void>(ready => {
+      this.listen(worker, ready)
+      this.plant(state, this.landscape.season.value, catalog)
+    })
+  }
+  private listen(worker: Worker, ready: () => void = () => {}) {
+    this.gardener = worker
+    worker.onmessage = ({ data }: MessageEvent<PlantResult | WallResult | ImageBitmap | undefined>) => {
+      if (this.gardener !== worker) return
+      if (!data) {
+        ready()
+        return
+      }
+      if (data instanceof ImageBitmap) {
+        const map = this.landscape.terrain.material.emissiveMap!
+        if (map.image instanceof ImageBitmap) map.image.close()
+        map.image = data
+        map.needsUpdate = true
+        this.revision++
+        this.pass.invalidate()
+        return
+      }
+      if ('ground' in data) this.stage(data, worker)
+      else this.receive(data, [])
+    }
+    worker.onerror = event => {
+      console.warn('Landscape worker unavailable', event.message)
+      const latest = this.waiting ?? this.planting?.state
+      this.stopGardener()
+      ready()
+      if (latest) this.refresh(latest, true)
+    }
+  }
+  // On WebViews without OffscreenCanvas keep the old wall pickable until
+  // all its replacements are ready, building at most one run per frame.
+  private localRepairs(state: State, key: string) {
+    const job = (this.planting = { state, key })
+    const walls: WallResult['walls'] = state.towns.map(() => [])
+    const work = state.towns.flatMap((t, side) =>
+      ramparts(
+        t.walls,
+        t.buildings[0]?.at ?? [0, 0],
+        side,
+        (x, z) => this.landscape.y(x, z),
+        this.detail.craft,
+        t.survey?.stakes[0]
+      ).map(part => ({ side, part }))
+    )
+    let index = 0
+    const next = () => {
+      if (this.planting !== job) return
+      while (index < work.length) {
+        const { side, part } = work[index++]
+        const { key, gate } = part
+        if (this.models.has(key)) {
+          walls[side].push({ key, gate })
+          continue
+        }
+        const { kit, picks } = part.build()
+        walls[side].push({ key, gate, picks, shape: packHouse({ m: kit, soup: [], yaw: 0 }, this.detail.craft) })
+        requestAnimationFrame(next)
+        return
+      }
+      this.receive({ walls }, [])
+    }
+    requestAnimationFrame(next)
+  }
+  private stage(packet: PlantResult, worker: Worker) {
+    const flora = this.flora!
+    const changes: (() => void)[] = []
+    const gardens = flora.gardens.children.slice(0, packet.gardens.length)
+    let garden = 0
+    let index = 0
+    const advance = () => {
+      if (worker !== this.gardener) return
+      const start = performance.now()
+      while (index < packet.stands.length) {
+        changes.push(flora.catalogue[index].stage(packet.stands[index], packet.dirty, this.visibility))
+        index++
+        if (performance.now() - start > 2) {
+          requestAnimationFrame(advance)
+          return
+        }
+      }
+      while (garden < packet.gardens.length) {
+        const g = packet.gardens[garden++]
+        if (!g) continue
+        const mesh = new T.Mesh(restore(g.shape), this.material)
+        mesh.geometry.computeBoundingSphere()
+        mesh.castShadow = g.cast
+        mesh.receiveShadow = true
+        gardens[garden - 1] = mesh
+        if (performance.now() - start > 2) {
+          requestAnimationFrame(advance)
+          return
+        }
+      }
+      changes.push(() => {
+        const old = flora.gardens.children
+        if (old.length === gardens.length && old.every((mesh, i) => mesh === gardens[i])) return
+        // Match the worker order even if a changed strip precedes a reused one.
+        for (let i = old.length - 1; i >= 0; i--) if (gardens[i] !== old[i]) release(old[i])
+        flora.gardens.clear()
+        for (const mesh of gardens) flora.gardens.add(mesh)
+      })
+      requestAnimationFrame(() => {
+        if (worker !== this.gardener) return
+        this.receive(packet, changes)
+      })
+    }
+    advance()
+  }
+  private receive(packet: PlantResult | WallResult, changes: (() => void)[]) {
+    for (const apply of changes) apply()
+    const next = this.waiting
+    const { state, key } = this.planting!
+    this.planting = this.waiting = undefined
+    this.refresh(state, false, packet, key)
+    if (next) {
+      const worker = this.gardener
+      this.waiting = next
+      requestAnimationFrame(() => {
+        if (this.gardener !== worker || this.waiting !== next) return
+        this.waiting = undefined
+        this.refresh(next, true)
+      })
+    }
+  }
+  /** Start once under the loading screen. Compile against a linear target
+   * just like the scene pass, including invisible rain and actor meshes. */
+  prepare(state: State, catalog: Catalog) {
+    if (this.primed) return this.primed
+    this.catalog = catalog
+    const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType })
+    const saved = this.renderer.getRenderTarget()
+    this.renderer.setRenderTarget(target)
+    // A shadow refresh immediately after the marker pass sees an empty
+    // light list. Prepare both rigid and instanced depth variants as well.
+    const empty = new T.Scene()
+    const block = new T.BoxGeometry()
+    const instanced = new T.InstancedMesh(block, this.solidDepth, 1)
+    instanced.setColorAt(0, new T.Color())
+    empty.add(new T.Mesh(block, this.solidDepth), instanced)
+    const programs = Promise.all([
+      this.renderer.compileAsync(this.scene, this.camera),
+      this.renderer.compileAsync(empty, this.camera),
+    ])
+    block.dispose()
+    instanced.dispose()
+    this.renderer.setRenderTarget(saved)
+    target.dispose()
+    return (this.primed = Promise.all([programs, this.beginGardening(state, catalog)]).then(async () => {
+      await pause()
+      // Exercise the first battle's solid, marker and composite variants on
+      // a tiny stage. Nothing is attached to the live scene or its shadow.
+      const stage = new T.Scene()
+      const camera = new T.PerspectiveCamera(36, 1, 0.21, 310)
+      camera.position.z = 3
+      camera.updateMatrixWorld()
+      stage.fog = this.mist
+      const geometry = new T.BoxGeometry()
+      const example = this.people.colours.children.find(
+        m => m instanceof T.InstancedMesh && m.layers.isEnabled(2)
+      ) as T.InstancedMesh | undefined
+      if (!example) {
+        geometry.dispose()
+        return
+      }
+      const mark = new T.InstancedMesh(geometry, example.material, 1)
+      mark.layers.set(2)
+      const wall = new T.Mesh(geometry, this.material)
+      const tree = new T.InstancedMesh(geometry, this.material, 1)
+      wall.layers.set(occluderLayer)
+      tree.layers.set(occluderLayer)
+      tree.setColorAt(0, new T.Color())
+      // Three submits shadows before updating the light list. Right after
+      // the mask it is empty, while the new pass already has a shadow map.
+      // Exercise that exact pair of depth programs under the loading screen.
+      const light = new T.DirectionalLight()
+      light.castShadow = wall.castShadow = tree.castShadow = true
+      light.shadow.camera.layers.set(occluderLayer)
+      light.shadow.mapSize.set(4, 4)
+      this.renderer.shadowMap.needsUpdate = true
+      stage.add(mark, wall, tree, light)
+      const size = this.renderer.getSize(new T.Vector2())
+      this.renderer.setSize(32, 32, false)
+      this.pass.marks = 1
+      this.pass.render(stage, camera, 10, this.detail, false, this.sun)
+      this.pass.marks = 0
+      this.pass.invalidate()
+      this.renderer.setSize(size.x, size.y, false)
+      light.dispose()
+      mark.dispose()
+      tree.dispose()
+      geometry.dispose()
+    }))
+  }
+  private catalog?: Catalog
+  refresh(state: State, deferred = false, packet?: PlantResult | WallResult, preparedKey?: string) {
+    // During play publish the complete set atomically. Under the loading
+    // screen the same work can yield between any two buildings.
+    const jobs = this.rebuild(state, deferred, packet, preparedKey)
+    while (!jobs.next().done) continue
+  }
+  private *rebuild(state: State, deferred = false, result?: PlantResult | WallResult, preparedKey?: string) {
+    const packet = result && 'ground' in result ? result : undefined
+    if (deferred && !this.planting) this.waiting = undefined
+    if (this.planting && deferred) {
+      this.waiting = state
+      return
+    }
     this.seatRank = state.towns[0].buildings[0]?.rank ?? 0
     this.stakes.mark(state.towns.flatMap(t => t.survey?.stakes ?? []))
     const month = state.realm ? Math.floor((state.tick * 4) / this.landscape.march!.year) % 4 : 0
-    this.landscape.season.value = month
     almanac.season = month
     almanac.crop = state.realm?.diet.crop ?? 0
     state.towns.forEach((t, i) => {
@@ -524,28 +886,64 @@ export class World {
       almanac.fill[i] = room > 0 ? Math.min(2, Math.floor((held / room) * 3)) : 0
       almanac.hunger[i] = t.hunger
     })
-    this.frost.value = month === 3 ? 1 : 0
     const landKey =
+      preparedKey ??
       month +
-      'c' +
-      (month === 1 || month === 2 ? almanac.crop : 0) +
-      String(this.detail.flora) +
-      (state.realm?.feast?.until ?? '') +
-      (this.landscape.march?.nobles.houses
-        .map(h => {
-          const v = state.realm!.visits[h.home]
-          return !v.known ? '?' : v.burnt > state.tick ? '!' : '*'
-        })
-        .join('') ?? '') +
-      state.towns
-        .map(t =>
-          JSON.stringify([
-            t.paving,
-            t.buildings.map(b => b && [b.kind, b.at, b.path, b.bearing, b.kind === 'fisher' ? built(b) : b.rank]),
-            t.walls.map(w => [w.a, w.b]),
-          ])
-        )
-        .join('#')
+        'c' +
+        (month === 1 || month === 2 ? almanac.crop : 0) +
+        '#' +
+        String(this.detail.flora) +
+        (state.realm?.feast?.until ?? '') +
+        (state.realm?.visits.map(v => Number(v.burnt > state.tick)).join('') ?? '') +
+        (this.landscape.march?.nobles.houses
+          .map(h => {
+            const v = state.realm!.visits[h.home]
+            return !v.known ? '?' : v.burnt > state.tick ? '!' : '*'
+          })
+          .join('') ?? '') +
+        state.towns
+          .map(t =>
+            JSON.stringify([
+              t.paving,
+              t.buildings.map(b => b && [b.kind, b.at, b.path, b.bearing, b.rank, built(b)]),
+              t.walls.map(w => [w.a, w.b]),
+            ])
+          )
+          .join('#')
+    const rampartKey = state.towns
+      .map(
+        t =>
+          t.walls.map(w => [w.id, w.kind, w.open, w.iron, wearOf(w)].join(':')).join('|') +
+          JSON.stringify(t.survey?.stakes[0] ?? null)
+      )
+      .join('#')
+    if (!this.gardener && deferred && landKey === this.landKey && rampartKey !== this.rampartKey) {
+      this.localRepairs(state, landKey)
+      return
+    }
+    if (this.gardener && deferred && (landKey !== this.landKey || rampartKey !== this.rampartKey)) {
+      this.planting = { state, key: landKey }
+      this.landscape.pastures.remote = true
+      // Structured cloning can itself take a couple of milliseconds.
+      // Let the input handler return before handing over the snapshot.
+      const current = this.planting
+      setTimeout(() => {
+        if (this.planting !== current) return
+        if (landKey !== this.landKey) this.plant(state, month)
+        else
+          this.gardener!.postMessage({
+            runs: state.towns.map(t => ({
+              walls: t.walls,
+              home: t.buildings[0]?.at ?? [0, 0],
+              next: t.survey?.stakes[0],
+            })),
+            models: new Set(this.models.keys()),
+            detail: this.detail,
+          } satisfies WallRequest)
+      }, 0)
+      return
+    }
+    this.landscape.season.value = month
     const watches = new Set(
       state.squads.filter(u => u.entrance && u.station !== 0).map(u => u.side + '-' + u.station)
     )
@@ -566,35 +964,61 @@ export class World {
             heap(t) +
             '-' +
             t.keep +
-            t.infirmary +
-            t.walls.map(w => [w.id, w.kind, w.open, w.iron].join(':')).join('|')
+            t.infirmary
         )
-        .join('#')
+        .join('#') +
+      '#' +
+      rampartKey
+    this.rampartKey = rampartKey
     if (key === this.geometryKey) return
+    const layout = landKey.slice(landKey.indexOf('#')) + key.slice(landKey.length)
+    const unchanged = packet && layout === this.layout && !state.realm?.feast
+    this.layout = layout
     this.pass.invalidate()
     this.glass.invalidate()
     this.geometryKey = key
+    this.revision++
+    this.frost.value = month === 3 ? 1 : 0
     // Gates, upgrades and newly completed buildings change only their own
     // model. Keep the surrounding forest, shadows on the ground and paths.
     if (landKey !== this.landKey) {
       this.landKey = landKey
-      if (this.flora && (this.flora.level !== this.detail.flora || this.flora.season !== month)) {
-        release(this.flora)
-        this.flora = undefined
+      if (packet && this.flora) {
+        this.landscape.accept(packet.ground, this.renderer)
+        if (packet.bounds) this.patches.accept(packet.bounds)
+        this.landscape.pastures.remote = true
+        this.landscape.pastures.herds = packet.herds
+        this.landscape.pastures.rooks = packet.rooks
+        this.flora.staged = true
+        this.flora.season = month
+        this.flora.court = packet.court
+
+        this.remote = true
+      } else {
+        if (this.flora && (this.remote || this.flora.level !== this.detail.flora || this.flora.season !== month)) {
+          release(this.flora)
+          this.flora = undefined
+        }
+        this.remote = false
+        this.landscape.paint(state)
+        this.landscape.fair = fairground(this.landscape, state, this.landscape.fair)
+        this.flora = vegetation(
+          this.landscape,
+          state,
+          this.material,
+          this.paints,
+          this.detail.flora,
+          this.pass.software,
+          this.flora instanceof Flora ? this.flora : undefined
+        )
+        this.landscape.finish()
+        if (!this.flora.parent) this.scene.add(this.flora)
       }
-      this.landscape.paint(state)
-      this.landscape.fair = fairground(this.landscape, state, this.landscape.fair)
-      this.flora = vegetation(
-        this.landscape,
-        state,
-        this.material,
-        this.paints,
-        this.detail.flora,
-        this.pass.software,
-        this.flora
-      )
-      this.landscape.finish()
-      if (!this.flora.parent) this.scene.add(this.flora)
+    }
+    if (unchanged) {
+      this.lastNight = -1
+      this.shadowCenter = [999, 999]
+      return
     }
     this.pickables.length =
       this.flags.length =
@@ -610,12 +1034,13 @@ export class World {
       let group = this.models.get(id)
       if (!group) {
         group = make()
+        group.matrixAutoUpdate = false
+        group.updateMatrix()
         this.models.set(id, group)
       }
       this.pickables.push(...group.faces)
       this.windmills.push(...group.sails)
       this.flags.push(...group.flags)
-      group.updateMatrix()
       for (const p of group.smoke) this.chimneys.push({ at: p.clone().applyMatrix4(group.matrix), home: group })
       for (const p of group.lamps) this.lights.push({ at: p.clone().applyMatrix4(group.matrix), home: group })
       for (const p of group.panes)
@@ -632,61 +1057,29 @@ export class World {
       return group
     }
     this.people.roofs.clear()
-    state.towns.forEach((t, s) => {
-      t.buildings.forEach((b, i) => {
-        if (!b) return
-        const upgrade =
-          b.kind === 'castle'
-            ? [t.keep, t.infirmary, b.rank, b.masons > 0, this.detail.craft, heap(t), t.hunger >= 3]
-            : null
-        const manned = watches.has(s + '-' + i)
-        const ends =
-          b.kind === 'gable'
-            ? [-1, 1].filter(sign => {
-                const adjacent = beside(b.at, (Math.round(((b.bearing ?? 0) * 4) / Math.PI) + 8) % 8, sign)
-                return !t.buildings.some(other => other?.kind === 'gable' && dist(other.at, adjacent) < 0.1)
-              })
-            : undefined
-        const id = [
-          'b',
-          s,
-          i,
-          this.detail.craft,
-          manned,
-          ends,
-          b.kind,
-          b.at,
-          this.landscape.y(...b.at).toFixed(4),
-          built(b),
-          b.bearing ?? b.path.at(-2),
-          b.guild?.trade,
-          upgrade,
-          look(b, s),
-        ].join(':')
-        const group = add(id, () => this.building(b, i, s, state, manned, ends))
+    for (const [s, t] of state.towns.entries()) {
+      for (const [i, b] of t.buildings.entries()) {
+        if (!b) continue
+        const plan =
+          packet?.plans.get(s * 1000 + i) ??
+          buildingPlan(t, s, i, b, watches, this.detail.craft, this.landscape.y(...b.at))
+        const group = add(plan.id, () => this.building(b, i, s, state, plan, packet?.houses.get(plan.id)))
         group.busy = busy(b)
         if (b.kind === 'castle' && s === 0) this.breadline = group.queue
         this.people.roofs.set(s * 1000 + i, group)
-      })
-      t.walls.forEach(w =>
-        add(
-          [
-            'w',
-            s,
-            w.id,
-            w.kind,
-            w.a,
-            w.b,
-            w.open,
-            w.iron,
-            this.landscape.y(...between(w.a, w.b, 0.5)).toFixed(4),
-          ].join(':'),
-          () => this.wall(w, s)
-        )
-      )
-    })
+        yield
+      }
+      const home = t.buildings[0]?.at ?? [0, 0]
+      const next = t.survey?.stakes[0]
+      const runs =
+        result?.walls[s] ?? ramparts(t.walls, home, s, (x, z) => this.landscape.y(x, z), this.detail.craft, next)
+      for (const part of runs) {
+        add(part.key, () => this.rampart(part, s))
+        yield
+      }
+    }
     // The court linden, grown by the leaves that have opened.
-    this.linden = lindenSpot(state, this.landscape)
+    this.linden = this.flora?.court ?? null
     if (this.linden && state.realm) {
       const p = this.linden
       add(this.lindenKey(state), () =>
@@ -707,19 +1100,24 @@ export class World {
           return s
         })
       }
-      this.landscape.march.places.forEach((place, i) => {
+      for (const [i, place] of this.landscape.march.places.entries()) {
         const v = state.realm!.visits[i]
-        if (!v.known || (place.kind === 'ruin' && v.claimed)) return
-        add(['place', i, v.claimed, v.burnt > state.tick, this.detail.craft].join(':'), () =>
+        if (!v.known || (place.kind === 'ruin' && v.claimed)) continue
+        const id = placeKey(state, i, this.detail.craft)
+        const packed = packet?.houses.get(id)
+        add(id, () =>
           this.structure(
-            landmark(place.kind, v.claimed, ornate, place.house, v.burnt > state.tick),
+            packed
+              ? unpackHouse(packed).m
+              : landmark(place.kind, v.claimed, ornate, place.house, v.burnt > state.tick),
             place.at,
             this.landscape.y(...place.at) + 0.018,
             0,
             { type: 'place', side: 0, index: i }
           )
         )
-      })
+        yield
+      }
     }
     if (this.landscape.river) add('bridge', () => this.structure(bridge(), [16, 2.5], 0, 0))
     if (state.banners)
@@ -733,8 +1131,7 @@ export class World {
         release(model)
         this.models.delete(id)
       }
-    this.structures.updateMatrixWorld(true)
-    this.wallCells.update(this.pickables.filter(m => m.userData.hit?.type === 'wall' && m.parent?.children[0] === m))
+    this.structures.updateMatrixWorld()
     for (const group of this.models.values())
       if (group.baseRadius && group.top === 0) {
         const shape = group.faces[0].geometry
@@ -742,10 +1139,13 @@ export class World {
         group.top = shape.boundingBox!.max.y
         group.boundary.copy(shape.boundingBox!).applyMatrix4(group.matrixWorld)
       }
-    this.landscape.lanterns(
-      this.lights.map(s => s.at),
-      this.panes
-    )
+    const lights = this.lights.map(s => s.at)
+    const lampKey = [...lights, ...this.panes.map(p => p.at)].map(v => [v.x, v.y, v.z].join()).join('/')
+    if (lampKey !== this.lampKey) {
+      this.lampKey = lampKey
+      if (this.gardener) this.gardener.postMessage({ lights, panes: this.panes })
+      else this.landscape.lanterns(lights, this.panes)
+    }
     this.roofsDirty = true
     this.lastNight = -1
     this.shadowCenter = [999, 999]
@@ -815,8 +1215,9 @@ export class World {
     }
     this.renderer.shadowMap.needsUpdate = true
   }
-  private applyDetail() {
+  private applyDetail(prepareActors = true) {
     Kit.soft = this.detail.craft > 0
+    if (prepareActors) rigidParts(this.people.group, this.material, this.detail.craft)
     this.pace.reset()
     this.terrainWater.material.uniforms.uDetail.value = this.detail.water
     this.renderer.shadowMap.type = this.pass.software && this.detail.shade < 2 ? T.BasicShadowMap : T.PCFShadowMap
@@ -835,9 +1236,11 @@ export class World {
     this.pass.invalidate()
   }
   setQuality(q: Detail, state: State) {
+    this.stopGardener()
     this.detail = q
     this.applyDetail()
     this.refresh(state)
+    if (this.catalog) this.beginGardening(state, this.catalog)
     this.resize(true)
   }
   private lastLight = ''
@@ -936,8 +1339,8 @@ export class World {
     const distance = b.position.distanceToSquared(eye)
     if (!b.lowered && distance < (radius + (b.trim?.visible ? 3 : 0)) ** 2) {
       if (!b.trim) {
-        const k = new Kit()
-        for (const detail of b.work) detail(k, this.detail.craft === 3)
+        const k = b.work instanceof Kit ? b.work : new Kit()
+        if (Array.isArray(b.work)) for (const detail of b.work) detail(k, this.detail.craft === 3)
         if (k.empty) {
           b.work = undefined
           return
@@ -967,6 +1370,16 @@ export class World {
     this.camera.getWorldDirection(sight.direction)
     const far = Math.min(10.5, v.distance * 0.836)
     for (const b of this.models.values()) {
+      if (b.windows && !b.lowered) {
+        const body = b.faces[0]
+        // A small dead band prevents windows toggling when orbiting.
+        const limit = body.material === this.material ? 57 : 61
+        const paint = eye.distanceToSquared(b.position) > limit * limit ? this.material : b.windows
+        if (body.material !== paint) {
+          body.material = paint
+          this.pass.invalidate()
+        }
+      }
       if (!b.baseRadius) {
         this.finishBuilding(b, eye)
         continue
@@ -998,7 +1411,7 @@ export class World {
       b.lowered = cut
       if (b.trim) b.trim.visible = !cut
       const body = b.faces[0]
-      body.userData.paint ??= body.material
+      if (cut) body.userData.paint = body.material
       body.material = cut ? this.plinth : body.userData.paint
       if (cut) body.layers.disable(occluderLayer)
       else body.layers.enable(occluderLayer)
@@ -1415,7 +1828,19 @@ export class World {
     this.pass.marks = this.people.outlined
     this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating, this.sun)
   }
+  // Three restores programs and buffers lazily. Cached render targets
+  // have lost their contents, even if the camera has not moved at all.
+  restoreGraphics() {
+    this.pass.invalidate()
+    this.glass.invalidate()
+    this.roofsDirty = true
+    this.renderer.shadowMap.needsUpdate = true
+    this.landscape.reupload()
+    this.landscape.shore.needsUpdate = true
+    this.revision++
+  }
   dispose() {
+    this.stopGardener()
     this.blueprint.dispose()
     this.stakes.dispose()
     this.paints.dispose()
@@ -1423,11 +1848,14 @@ export class World {
     this.surfaces.dispose()
     glassOf(this.material)?.dispose()
     this.material.map?.dispose()
+    this.solidDepth.dispose()
     this.plinth.dispose()
     this.material.dispose()
     this.horizon.material.dispose()
     this.landscape.shore.dispose()
     this.landscape.fine.dispose()
+    const glow = this.landscape.terrain.material.emissiveMap?.image
+    if (glow instanceof ImageBitmap) glow.close()
     this.landscape.terrain.material.emissiveMap?.dispose()
     this.landscape.terrain.material.map?.dispose()
     this.glass.dispose()

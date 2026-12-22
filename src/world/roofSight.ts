@@ -15,7 +15,7 @@ const a = new T.Vector3(),
 export function blocksSight(mesh: T.Mesh, ray: T.Ray, far: number) {
   const g = mesh.geometry,
     p = g.attributes.position,
-    ids = g.index!.array
+    ids = g.index!.array.subarray(0, g.drawRange.count)
   let bounds = boxes.get(g)
   if (!bounds) {
     bounds = []

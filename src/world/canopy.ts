@@ -180,9 +180,39 @@ export class FloraPaint {
   readonly simple = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   readonly meadow = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   private readonly bark = barkMap()
-  private readonly twigs = new T.TextureLoader().load(boughs, () => {
+  private readonly twigs = new T.Texture()
+  private disposed = false
+  readonly decoded = this.decode()
+  private async decode() {
+    // ImageBitmap ignores the WebGL flip and premultiplication switches.
+    // Decode the leaf mask in the orientation needed by both passes.
+    let image: ImageBitmap | HTMLImageElement
+    try {
+      const file = await fetch(boughs)
+      if (!file.ok) throw Error(file.statusText)
+      image = await createImageBitmap(await file.blob(), {
+        imageOrientation: 'none',
+        premultiplyAlpha: 'none',
+        colorSpaceConversion: 'none',
+      })
+    } catch {
+      const fallback = new Image()
+      fallback.src = boughs
+      try {
+        await fallback.decode()
+      } catch {
+        return
+      }
+      image = fallback
+    }
+    if (this.disposed) {
+      if ('close' in image) image.close()
+      return
+    }
+    this.twigs.image = image
+    this.twigs.needsUpdate = true
     this.ready.value = 1
-  })
+  }
   constructor(mat: T.MeshLambertMaterial, wind = { value: new T.Vector4(1, 0, 0.15, 0) }) {
     this.wind = wind
     this.meadow.onBeforeCompile = shader => {
@@ -274,6 +304,8 @@ export class FloraPaint {
   dispose() {
     this.bark.dispose()
     this.speck.dispose()
+    this.disposed = true
+    if (typeof ImageBitmap !== 'undefined' && this.twigs.image instanceof ImageBitmap) this.twigs.image.close()
     this.twigs.dispose()
     this.leaves.dispose()
     this.depth.dispose()

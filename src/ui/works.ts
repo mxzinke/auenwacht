@@ -27,7 +27,7 @@ export function waiting(a: App, b: Building) {
   if (w && (b.kind === 'church' || b.kind === 'minster') && b.phase === 'building') {
     if (w.master === null) return 'Kein Baumeister'
     if (w.unpaid) return 'Der Baumeister wartet auf Lohn'
-    if (w.lacks !== null) return 'Es fehlt ' + goods[w.lacks]
+    if (w.lacks !== null) return 'Nicht genug ' + goods[w.lacks]
     return 'Das Material wird gebracht'
   }
   return 'Kein Bautrupp frei'

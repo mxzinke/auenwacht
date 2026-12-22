@@ -142,3 +142,20 @@ fn two_defeats_make_a_neighbour_of_a_robber() {
     assert!(chart(&g).feuds.foes[0].sworn);
     assert_eq!(chart(&g).feuds.current.as_ref().unwrap().lord, 1);
 }
+
+#[test]
+fn the_steward_shows_once_how_a_siege_is_met() {
+    let led = |trial: u8, seasoned: bool| {
+        let mut g = challenged();
+        g.trial = trial;
+        g.realm.as_mut().unwrap().feuds.foes[1].beaten = seasoned.into();
+        until(&mut g, Advance::Marching);
+        let r = g.realm.as_mut().unwrap();
+        r.steward.guard = true;
+        g.step(2 * HZ);
+        let sorties = &chart(&g).steward.sorties;
+        sorties.iter().any(|s| s.cause == Errantry::Raid)
+    };
+    assert!(led(1, false) && led(0, true));
+    assert!(!led(1, true) && !led(2, true));
+}

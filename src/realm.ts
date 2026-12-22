@@ -391,7 +391,7 @@ export interface Realm {
     lacks: number | null
   }
   feuds: {
-    foes: { met: number; beaten: number; paid: number; sworn: boolean }[]
+    foes: { met: number; beaten: number; paid: number; sworn: boolean; smug: boolean }[]
     current: Feud | null
     next: number
     count: number

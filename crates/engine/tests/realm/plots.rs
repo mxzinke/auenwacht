@@ -227,3 +227,23 @@ fn a_foe_without_breakfast_brings_fewer_men() {
     assert!(g.towns[0].stock[BREAD] > bread);
     assert!(g.squads.iter().all(|u| !c.guards.contains(&u.id)));
 }
+
+#[test]
+fn a_sworn_robber_keeps_his_word() {
+    let mut g = village();
+    endow(&mut g);
+    deed(&mut g, Deed::Appoint { master: 0 });
+    g.next_wave = u32::MAX;
+    let mut later = g.clone();
+    brew(&mut g, 2);
+    assert_eq!(plot(&g).unwrap().kind, Ruse::Hostage);
+    // Whoever is held when Kunz swears comes home without a ransom.
+    let coins = g.towns[0].stock[COINS];
+    g.realm.as_mut().unwrap().feuds.foes[0].sworn = true;
+    until(&mut g, 3, |g| plot(g).is_none());
+    assert!(plot(&g).is_none() && g.towns[0].stock[COINS] >= coins);
+    // And nobody is taken afterwards.
+    later.realm.as_mut().unwrap().feuds.foes[0].sworn = true;
+    brew(&mut later, 2);
+    assert!(plot(&later).is_none_or(|p| p.kind != Ruse::Hostage));
+}
