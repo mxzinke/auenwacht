@@ -243,9 +243,12 @@ test('Schmied, Zinnen, Fallgitter und freier Durchgang', async ({ page }) => {
   await expect(page.locator('#toast')).toContainText('Befestigung')
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
-  await page.mouse.click(818, 485)
   const wall = page.locator('#panel.p-wall')
-  await expect(wall).toContainText('Palisade')
+  // The palisade is raised off the main thread and stands a moment later.
+  await expect(async () => {
+    await page.mouse.click(818, 485)
+    await expect(wall).toContainText('Palisade', { timeout: 2000 })
+  }).toPass()
   await wall.getByRole('button', { name: 'Mit Stein ersetzen' }).click()
   await expect(wall).toContainText('Steinmauer')
   await wall.getByRole('button', { name: 'Tor einsetzen' }).click()
