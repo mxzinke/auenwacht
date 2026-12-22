@@ -1656,7 +1656,7 @@ export class People {
     for (const part of this.parts) part.reset()
     const t = tick * 0.1
     this.frameNo++
-    this.span = Math.min(dt, 0.12)
+    this.span = Math.min(dt, 0.4)
     this.clock += this.span
     this.pulse = clamp((tick - this.lastTick) * 0.1, 0, 0.6)
     this.lastTick = tick

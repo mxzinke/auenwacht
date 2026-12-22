@@ -21,6 +21,8 @@ const manner: Record<string, Mime[]> = {
   amused: ['laugh', 'shrug'],
   tired: ['shrug'],
 }
+/** They wait this long for an answer before they walk on, in milliseconds. */
+const farewell = 3400
 const animals: Record<number, string[]> = {
   [Group.hen]: ['Gack!', 'Gagack?', 'Bock, bock.', 'Gack. Ei? Nein.'],
   [Group.dog]: ['Wuff!', 'Wuff, wuff!', 'Hechel.', 'Wuff? Wurst?'],
@@ -141,7 +143,7 @@ export class Parley {
     const first = clicks === 1
     if (p.age === 'child' && mime === 'scold') mime = 'hips'
     const unit = group === Group.soldier ? this.a.state.squads.find(u => u.id === ownerOf(p.key)) : undefined
-    const g = people.roster.stop(p.key, people.clock, span / 1000 + 0.7, first ? greeting : mime)
+    const g = people.roster.stop(p.key, people.clock, (span + farewell) / 1000 + 0.6, first ? greeting : mime)
     if (!g) return
     // Nobody leaves the ranks, a wagon or their own wedding for a chat.
     g.busy = !!unit || group === Group.driver || group === Group.knight || group === Group.couple
@@ -163,7 +165,7 @@ export class Parley {
     this.bubble.classList.remove('leaving')
     this.bubble.classList.toggle('tiny', text.length < 16)
     this.spoken = performance.now() + span + 700
-    this.leaves = this.spoken + 5200
+    this.leaves = this.spoken + farewell
   }
   private introduce(p: Person, compact: boolean) {
     const { text, action } = mood(p, this.land)
@@ -220,6 +222,11 @@ export class Parley {
       this.then = undefined
     }
     const following = a.following?.who === 'person'
+    if (this.key && this.person && this.card.matches(':hover')) {
+      const g = people.roster.guest(this.key)
+      this.leaves = Math.max(this.leaves, now + 1200)
+      if (g) g.until = Math.max(g.until, people.clock + 1)
+    }
     if (!this.key || (now > this.leaves && !following) || a.intro || a.modal || a.hidden) {
       people.speaker = following ? this.key : 0
       this.bubble.hidden = this.card.hidden = true
