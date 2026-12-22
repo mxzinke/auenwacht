@@ -12,7 +12,7 @@ Mit **Jetzt spielen** landet Ihr direkt in Auenwacht. Ihr braucht kein Konto. F�
 * **Eine Burg verteidigen.** In der **Grenzwacht** bleiben Euch vier Minuten, bis der erste Gegner ausrückt. Wählt oben links **Schmiede errichten** und setzt sie auf die Wiese zwischen Burg und Fluss.
 * **Zu zweit spielen.** [So ladet Ihr einen Gast ein.](#zwei-burgen-zwei-spieler)
 
-Zieht mit der linken Maustaste über das Land, dreht das Rad für einen näheren Blick und drückt die Leertaste für eine Pause. Auf einer Tafel führt Ihr den Blick mit einem Finger und nähert Euch mit zweien. Das Fragezeichen unten links öffnet die Spielhilfe. Die Krone führt Euch zurück zum Hofrat.
+Zieht mit der linken Maustaste über das Land, dreht das Rad für einen näheren Blick und drückt die Leertaste für eine Pause. Auf einer Tafel führt Ihr den Blick mit einem Finger und nähert Euch mit zweien. Am unteren Rand liegt anfangs nur **Bauen**. Volk, Wache, Hof und Karte kommen hinzu, sobald Ihr sie braucht. Hinter der Krone findet Ihr alles Übrige.
 
 [![So sieht die Grenzwacht aus. Die Burg bewacht den Marktplatz und die Brücke.](docs/auenwacht.png)](https://mxzinke.github.io/auenwacht/)
 
@@ -33,7 +33,7 @@ In der **Flussaue** bewacht Ihr die Brücke und die Pässe. Im **Königsforst** 
 
 ## Zwei Burgen, zwei Spieler
 
-Der Gastgeber öffnet die [Ausgabe für daheim](https://github.com/mxzinke/auenwacht/releases/latest), wählt **Duell**, bestimmt Land, Sieg und Dauer des Burgfriedens und wählt **Gast einladen**. Der Gast folgt der Anschrift im Brief und nennt die Losung. Er braucht keine eigene Ausgabe.
+Der Gastgeber öffnet die [Ausgabe für daheim](https://github.com/mxzinke/auenwacht/releases/latest), wählt hinter der Krone **Zu zweit**, bestimmt Land, Sieg und Dauer des Burgfriedens und wählt **Gast einladen**. Der Gast folgt der Anschrift im Brief und nennt die Losung. Er braucht keine eigene Ausgabe.
 
 Spielt zu zweit im selben vertrauten Hausnetz. Wer diesen Zugang mit Euch teilt, kann die Briefe mitlesen. Eine Vermittlung zwischen entfernten Häusern gibt es noch nicht. Geht die Verbindung verloren, ruhen die Waffen. [Der Burgvogt erklärt die Rückkehr und den Sieg bei Abwesenheit.](docs/BUCH.md#der-zweikampf-daheim)
 
@@ -41,7 +41,7 @@ Spielt zu zweit im selben vertrauten Hausnetz. Wer diesen Zugang mit Euch teilt,
 
 ![Am Markt brennen die ersten Lichter](docs/nacht.jpg)
 
-Allein könnt Ihr im Hofrat Eure **Chronik versiegeln** und wieder **aufschlagen**. Beim ersten Besuch braucht Ihr den Weg ins Netz. Sobald alles eingetroffen ist, könnt Ihr die Einzelausgabe auch ohne Verbindung aufrufen, solange sie bei Euch aufbewahrt wird. Zweikämpfe enden, wenn der Gastgeber das Tor schließt.
+Allein sichert der Schreiber Euer Spiel, ohne dass Ihr ihn bitten müsst. Bei den **Chroniken** schlagt Ihr frühere Partien wieder auf. Beim ersten Besuch braucht Ihr den Weg ins Netz. Sobald alles eingetroffen ist, könnt Ihr die Einzelausgabe auch ohne Verbindung aufrufen, solange sie bei Euch aufbewahrt wird. Zweikämpfe enden, wenn der Gastgeber das Tor schließt.
 
 ## Die offene Werkstatt
 

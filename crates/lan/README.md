@@ -1,6 +1,6 @@
 # Der Herold von Auenwacht
 
-Mit der [Ausgabe für daheim](https://github.com/mxzinke/auenwacht/releases/latest) genügt für den Gastgeber **Duell → Gast einladen**. Der Gast folgt der Anschrift im Brief und nennt die Losung. [Das Buch des Burgvogts](../../docs/BUCH.md#der-zweikampf-daheim) erklärt die Waffenruhe und die Rückkehr.
+Mit der [Ausgabe für daheim](https://github.com/mxzinke/auenwacht/releases/latest) genügt für den Gastgeber **Zu zweit → Gast einladen**. Der Gast folgt der Anschrift im Brief und nennt die Losung. [Das Buch des Burgvogts](../../docs/BUCH.md#der-zweikampf-daheim) erklärt die Waffenruhe und die Rückkehr.
 
 ## Der Herold ohne Burghof
 

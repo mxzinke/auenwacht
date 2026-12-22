@@ -33,6 +33,7 @@
 /* Dark smoked glass for tools, parchment for words that somebody wrote.
  * One accent. Everything else belongs to the land behind it. */
 :root {
+  --tall: 100dvh;
   font:
     450 16px/1.4 'Source Sans 3',
     sans-serif;
@@ -486,6 +487,13 @@ i.relic {
 #toast.warning {
   color: #ffcdb9;
 }
+/* Never cover the shelf or the plan that the player is looking at. */
+#hud.building ~ #toast {
+  bottom: calc(var(--bottom) + var(--dock) + 200px);
+}
+#hud.has-tool ~ #toast {
+  bottom: calc(var(--bottom) + var(--dock) + 92px);
+}
 #tip {
   max-width: 280px;
   padding: 7px 11px;
@@ -522,6 +530,27 @@ i.relic {
     --top: max(8px, env(safe-area-inset-top));
     --bottom: max(8px, env(safe-area-inset-bottom));
     --head: 40px;
+  }
+}
+/* On a very large screen the objects at the edge grow a little. */
+@media (min-width: 2200px) and (min-height: 1150px) {
+  :root {
+    --tall: calc(100dvh / 1.25);
+  }
+  #head,
+  #almanac,
+  #quest,
+  #herald,
+  #status,
+  #post,
+  #dock,
+  #panel,
+  #tools,
+  #map-box,
+  #dialog,
+  #arrival,
+  #toast {
+    zoom: 1.25;
   }
 }
 @media (prefers-reduced-motion: reduce) {

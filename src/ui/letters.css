@@ -18,7 +18,7 @@
   box-shadow: 0 14px 44px rgb(6 8 5 / 0.5);
 }
 .parchment {
-  max-height: calc(100dvh - 40px);
+  max-height: calc(var(--tall) - 40px);
   padding: 30px 38px 18px;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -267,7 +267,7 @@
 
 /* The chart of the march */
 #dialog.d-map {
-  width: min(100%, calc((100dvh - 150px) * 1.246 + 28px), 1180px);
+  width: min(100%, calc((var(--tall) - 150px) * 1.246 + 28px), 1180px);
   padding: 12px 14px 14px;
 }
 .d-map .dialog-top {

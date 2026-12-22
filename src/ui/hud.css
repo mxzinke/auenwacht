@@ -238,7 +238,7 @@
   z-index: 2;
   top: calc(var(--top) + var(--head) + 14px);
   left: var(--left);
-  max-width: 350px;
+  max-width: 380px;
   display: grid;
   justify-items: start;
   gap: 8px;
@@ -275,6 +275,7 @@
 }
 .words b {
   font: 500 17px/1.2 var(--serif);
+  text-wrap: balance;
 }
 .words span,
 .speaking .task {
@@ -526,7 +527,7 @@
   color: #ffe2a4;
   animation:
     rise 420ms ease-out,
-    glow 2.4s ease-in-out 420ms infinite;
+    glow 2.4s ease-in-out 420ms 5;
 }
 @keyframes glow {
   50% {
@@ -882,7 +883,11 @@
   #hud.touch .map-keys {
     display: none;
   }
-  #toast {
+  #hud ~ #toast {
     bottom: var(--bottom);
+  }
+  #hud.building ~ #toast {
+    top: calc(var(--top) + 48px);
+    bottom: auto;
   }
 }

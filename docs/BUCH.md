@@ -10,13 +10,13 @@ Die Brücke gehört uns noch. Die Kornspeicher sind gefüllt, doch die Wache tr�
 
 ## Die ersten vier Minuten
 
-1. **Die Schmiede.** Wählt links oben die Schriftrolle **Schmiede errichten**. Östlich der Burg liegt eine freie Wiese vor dem Fluss. Dort weist Euch der Baumeister Grund und Weg. Dreht den Plan mit **R** oder dem runden Pfeil, bis die Tür in die gewünschte Himmelsrichtung weist. Steht das Haus grün vor Euch, gebt den Bau frei. Mit dem Finger tippt Ihr ein zweites Mal auf dieselbe Stelle oder auf **Bauen**.
+1. **Die Schmiede.** Wählt links oben den Rat des Vogts **Schmiede errichten**. Östlich der Burg liegt eine freie Wiese vor dem Fluss. Dort weist Euch der Baumeister Grund und Weg. Dreht den Plan mit **R** oder dem runden Pfeil, bis die Tür in die gewünschte Himmelsrichtung weist. Steht das Haus grün vor Euch, gebt den Bau frei. Mit dem Finger tippt Ihr ein zweites Mal auf dieselbe Stelle oder auf **Bauen**.
 2. **Die Wache.** Sobald die Esse brennt, wählt einen Speertrupp vor der Brücke und bestellt ihm einen **Schild**. Lasst ihn **Auf Wache** stehen. Stellt die Bögen so weit hinter die Speere, dass ihre Pfeile die Brücke erreichen.
 3. **Der Markt.** Wählt die Mühle. Seht nach, wie lange ihr Träger unterwegs ist. Nützt sein Weg auch anderen, lohnt sich **Pflastern** besonders. Behaltet etwas Brot für den Waffendienst und den Gesandten.
-4. **Das Tor.** Öffnet **Burg**. Zieht zwei kurze Palisaden und verbindet sie mit einem **Torhaus**. Ihr könnt auch einen bestehenden Abschnitt wählen und dort **Tor einsetzen** befehlen. Eine Mauer quer über dem einzigen Weg hält die eigenen Träger auf.
+4. **Das Tor.** Öffnet **Bauen** und dort **Wehr & Wege**. Zieht zwei kurze Palisaden und verbindet sie mit einem **Torhaus**. Ihr könnt auch einen bestehenden Abschnitt wählen und dort **Tor einsetzen** befehlen. Eine Mauer quer über dem einzigen Weg hält die eigenen Träger auf.
 5. **Die Entscheidung.** Nach vier Minuten bricht die erste Schar von Rotenfels auf. Wehrt Ihr alle drei Angriffe ab, ist die Fehde gewonnen. Ihr könnt ebenso das Tor der Gegenburg brechen oder Euch die drei Siegel des Rates verdienen.
 
-Wollt Ihr erst das Land kennenlernen, wählt oben rechts die Krone des **Hofrats**, dann **Neue Partie** und **Freies Spiel**. Die Speicher sind voll, und erst Euer Horn ruft die Feinde herbei. Allein könnt Ihr die Zeit jederzeit mit der Leertaste anhalten und weiter Befehle erteilen.
+Wollt Ihr erst das Land kennenlernen, wählt oben rechts die Krone, dann **Neue Partie** und **Freies Spiel**. Die Speicher sind voll, und erst Euer Horn ruft die Feinde herbei. Ihr findet es bei der **Wache**. Allein könnt Ihr die Zeit jederzeit mit der Leertaste anhalten und weiter Befehle erteilen.
 
 ## Vom Korn zum Laib
 
@@ -29,11 +29,11 @@ Wollt Ihr erst das Land kennenlernen, wählt oben rechts die Krone des **Hofrats
 | Windmühle | aus einem Korn werden zwei Mehl | nahe am Markt |
 | Backstube | aus einem Mehl werden zwei Brote | an einem kurzen, guten Weg |
 
-Das Warenlager liegt am Markt. Der Träger muss die Fracht abliefern und den Rückweg schaffen. Wählt ein Haus, wenn Ihr wissen wollt, worauf es wartet. Bei **Vorräte** seht Ihr auch das Mehl. Gehen Euch die Hände aus, baut ein Wohnhaus. Sind die Speicher leer, erlahmt auch der Arm des Schwertkämpfers.
+Das Warenlager liegt am Markt. Der Träger muss die Fracht abliefern und den Rückweg schaffen. Wählt ein Haus, wenn Ihr wissen wollt, worauf es wartet. Unter **Volk** seht Ihr auch das Mehl. Gehen Euch die Hände aus, baut ein Wohnhaus. Sind die Speicher leer, erlahmt auch der Arm des Schwertkämpfers.
 
 ### Drei Siegel für den Frieden
 
-Öffnet in der Grenzwacht den **Markt** und wählt **Lieferung senden**. Jede Fahrt dauert 45 Sekunden. Sobald im Tal gekämpft wird, wartet der Gesandte.
+Öffnet in der Grenzwacht unter **Volk** den **Markt** und wählt **Lieferung senden**. Jede Fahrt dauert 45 Sekunden. Sobald im Tal gekämpft wird, wartet der Gesandte.
 
 | Siegel | Gebt dem Gesandten mit | Verlangt der Rat obendrein |
 | --- | --- | --- |
@@ -49,9 +49,9 @@ Wer den Frieden sucht, lässt früh eine Mine abstecken. Beim Händler gekauftes
 
 * **Palisade und Steinmauer.** Zieht von Pfosten zu Pfosten. Beim Wechsel zum Torhaus merkt sich der Baumeister den letzten Pfosten. Die Pfähle könnt Ihr später Stück für Stück durch Stein ersetzen.
 * **Torhaus.** Lasst für ein eigenes Tor etwa anderthalb bis viereinhalb Schritt Platz. Eure Leute passieren es auch geschlossen. Öffnet es, kann auch der Gegner hindurch. Nach dem Bau der Schmiede verstärken zwei Eisen das Tor mit einem **Fallgitter**.
-* **Wachturm und Wehrgang.** Baut einen Wachturm oder gebt unter **Burg** den Wehrgang in Auftrag. Wählt den fertigen Bau und ruft die Schützen hinauf. Ein Trupp findet Platz. Von den Zinnen reichen die Pfeile drei Schritt weiter. Ein neuer Marschbefehl ruft den Trupp zurück ins Feld.
+* **Wachturm und Wehrgang.** Baut einen Wachturm oder gebt am **Hof** unter **Burg** den Wehrgang in Auftrag. Wählt den fertigen Bau und ruft die Schützen hinauf. Ein Trupp findet Platz. Von den Zinnen reichen die Pfeile drei Schritt weiter. Ein neuer Marschbefehl ruft den Trupp zurück ins Feld.
 * **Lazarett.** Stürzt ein besetzter Turm, werden die Schützen verwundet. Ein Lazarett bringt sie und andere Verletzte nach 32 statt 62 Sekunden wieder zur Wache.
-* **Schaden am Bau.** Wählt das getroffene Mauerstück. Sind die Feinde gewichen und ist der letzte Hieb mindestens zehn Sekunden her, dürfen die Handwerker wieder ans Werk. Das große Burgtor bessert Ihr unter **Burg** aus.
+* **Schaden am Bau.** Wählt das getroffene Mauerstück. Sind die Feinde gewichen und ist der letzte Hieb mindestens zehn Sekunden her, dürfen die Handwerker wieder ans Werk. Das große Burgtor bessert Ihr am **Hof** unter **Burg** aus.
 
 ## Die Schlachtordnung
 
@@ -76,7 +76,7 @@ Für einen Überfall wählt Ihr einen arbeitenden Betrieb der Gegenseite als Zie
 
 ![Der Königsforst mit seinen Lichtungen und Waldflanken](koenigsforst.jpg)
 
-Wählt im **Hofrat** unter **Neue Partie** den **Königsforst** und **Die Bannerwacht**. Hier führt der Vogt von Rotenfels seine eigene Siedlung. Nach dem Burgfrieden schickt Ihr Speere oder Bögen zur **Nordhöhe**, zur **Talmitte** oder zum **Südpass**. Ihr findet diese Befehle direkt beim gewählten Trupp.
+Wählt bei der Krone unter **Neue Partie** den **Königsforst** und **Die Bannerwacht**. Hier führt der Vogt von Rotenfels seine eigene Siedlung. Nach dem Burgfrieden schickt Ihr Speere oder Bögen zur **Nordhöhe**, zur **Talmitte** oder zum **Südpass**. Ihr findet diese Befehle direkt beim gewählten Trupp.
 
 * Acht ungestörte Sekunden im Kreis genügen, um das Banner zu hissen. Ein Rammbock vermag das allein nicht.
 * Wer zwei der drei Banner hält, dem wird Zeit gutgeschrieben. Ein umkämpftes Banner zählt für keine Seite. Die schon errungene Zeit bleibt Euch.
@@ -86,10 +86,10 @@ Ein guter erster Versuch ist die Teilung der Wache. Schickt je einen Speertrupp 
 
 ## Der Zweikampf daheim
 
-1. Beide spielen am selben Hausanschluss und müssen einander dort erreichen können. Einer von Euch nimmt [Auenwacht für daheim](https://github.com/mxzinke/auenwacht/releases/latest) und öffnet **Duell**. Der Gast braucht vorab keine eigene Ausgabe.
+1. Beide spielen am selben Hausanschluss und müssen einander dort erreichen können. Einer von Euch nimmt [Auenwacht für daheim](https://github.com/mxzinke/auenwacht/releases/latest) und wählt bei der Krone **Zu zweit**. Der Gast braucht vorab keine eigene Ausgabe.
 2. Wählt Flussaue oder Königsforst, **Burgduell** oder **Bannerwacht**. Gewährt einander nach Belieben eine, drei oder fünf Minuten Burgfrieden. Mit **Keiner** könnt Ihr sofort ausrücken.
 3. Mit **Gast einladen** öffnet der Gastgeber sein Tor. Zeigt dem Gast den Einladungsbrief. Er folgt der Anschrift auf dem Brief. Die sechs Zeichen der Losung nennt er am Tor von Rotenfels und wählt **Eintritt erbitten**.
-4. Sobald beide Banner wehen, beginnt das Spiel. Der Hofrat hält im Zweikampf die Zeit nicht an. Geht der Kontakt verloren, ruhen nach fünf Sekunden die Waffen. Euer Gast kann mit derselben Losung zurückkehren. Bleibt die Gegenseite fort, könnt Ihr nach zwei Minuten ununterbrochener Anwesenheit den Sieg beanspruchen.
+4. Sobald beide Banner wehen, beginnt das Spiel. Auch bei offenem Menü läuft im Zweikampf die Zeit weiter. Geht der Kontakt verloren, ruhen nach fünf Sekunden die Waffen. Euer Gast kann mit derselben Losung zurückkehren. Bleibt die Gegenseite fort, könnt Ihr nach zwei Minuten ununterbrochener Anwesenheit den Sieg beanspruchen.
 
 **Behaltet den Brief im vertrauten Kreis.** Wer den Zugang mit Euch teilt, kann die Botschaften mitlesen. Schließt der Gastgeber das Tor endgültig, endet die Partie für beide. Der Schreiber hält Zweikämpfe nicht fest. Für Spieler in verschiedenen Häusern gibt es noch keinen gemeinsamen Treffpunkt.
 
@@ -99,24 +99,26 @@ Ein guter erster Versuch ist die Teilung der Wache. Schickt je einen Speertrupp 
 | --- | --- |
 | Über das Land ziehen | Ziehen, Pfeiltasten oder W A S D |
 | Den Blick wenden oder neigen | Mit der rechten Taste ziehen. Q und E wenden den Blick. |
-| Näher heran oder weiter fort | Rad, zwei Finger oder die Zeichen bei der Karte |
-| Zur Burg | Pos1 oder das kleine Burgtor bei der Karte |
-| Bauen, Wege, Markt, Wache, Burg, Vorräte | 1 bis 6 |
+| Näher heran oder weiter fort | Rad, zwei Finger oder die Zeichen neben dem Kärtchen |
+| Zur Burg | Pos1 |
+| Bauen, Volk, Wache, Hof, Karte | 1 bis 5 |
+| Ein Brief liegt am Rand | Antippen, lesen, antworten. Oder den Vogt entscheiden lassen. |
+| Jahreszeit, Ernte und Feiertage | Das Datum oben rechts antippen |
 | Mehrere Trupps | Umschalt halten und wählen oder einen Rahmen ziehen |
 | Alle zur Wache | G |
 | Den Bauplan um eine Achteldrehung wenden | R |
 | Wiederholt bauen | Umschalt halten |
-| Die Zeit anhalten | Leertaste, wenn Ihr allein spielt |
+| Die Zeit anhalten | Leertaste, wenn Ihr allein spielt. Daneben wechselt ein Tippen das Tempo. |
 | Die Tafeln ausblenden | H |
-| Rat des Burgvogts | F1 oder das Fragezeichen |
+| Rat des Burgvogts | F1 oder bei der Krone **Über das Spiel** |
 | Einen Schritt zurück | Esc |
 
 ## Die Chronik
 
-Im **Hofrat** könnt Ihr Euer Werk **Versiegeln**. Unter **Aufschlagen** habt Ihr die Wahl zwischen dem versiegelten Stand und der jüngsten Niederschrift des Schreibers. Beide bleiben an dem Ort, an dem Ihr gespielt habt. Versiegelt Euer Werk vor einer neuen Partie. Das nächste Siegel ersetzt das alte.
+Der Schreiber sichert von allein. Wann er zuletzt die Feder führte, steht unter der Krone. Bei den **Chroniken** liegen Eure jüngste Partie und die drei davor. Mit **Diesen Stand festhalten** legt Ihr ein Lesezeichen ein, das nächste ersetzt das alte. Alle Bücher bleiben an dem Ort, an dem Ihr gespielt habt. Eine **Abschrift** könnt Ihr mitnehmen und anderswo aufschlagen.
 
 ![Laternen am Markt bei Nacht](nacht.jpg)
 
-Wählt im Hofrat **Nacht** oder **Lauf der Sonne**. Unter **Klänge** hört Ihr das Tal, unter **Spielmann** die Saiten. Wollt Ihr den Marktplatz einen Augenblick für Euch allein haben, drückt **H**.
+Die Sonne geht im Tal von selbst auf und unter. In den **Einstellungen** bestimmt Ihr, wie laut das Tal rauscht und der Spielmann spielt. Das Bild richtet sich auf Wunsch nach Eurem Gerät. Wollt Ihr den Marktplatz einen Augenblick für Euch allein haben, drückt **H**.
 
 [Zurück ins Tal](https://mxzinke.github.io/auenwacht/) · [Von den Vorbildern und vom Handwerk](ENTWURF.md)

@@ -38,10 +38,14 @@ function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, 
   ctx.arc(x, y, r, 0, tau)
   ctx.fill()
 }
+/* The round chart shows this many paces of the march; what lies beyond is dark forest. */
+const SPAN = 300
+const beyond = [34, 48, 46]
 export class Minimap {
   private bg = document.createElement('canvas')
   private n = 400
   private last = ''
+  private fog = document.createElement('canvas')
   constructor(
     readonly node: HTMLCanvasElement,
     private a: App
@@ -73,11 +77,11 @@ export class Minimap {
     }
   }
   private coords(x: number, y: number): Point {
-    return this.a.state.realm ? [(x - 0.5) * 374, (y - 0.5) * 330] : [16 + (x - 0.5) * 140, 2.5 + (y - 0.5) * 124]
+    return this.a.state.realm ? [(x - 0.5) * SPAN, (y - 0.5) * SPAN] : [16 + (x - 0.5) * 140, 2.5 + (y - 0.5) * 124]
   }
   private xy(p: Point): Point {
     const [x, z] = mirror(p, this.a.side)
-    if (this.a.state.realm) return [this.n * (0.5 + x / 374), this.n * (0.5 + z / 330)]
+    if (this.a.state.realm) return [this.n * (0.5 + x / SPAN), this.n * (0.5 + z / SPAN)]
     return [this.n * (0.5 + (x - 16) / 140), this.n * (0.5 + (z - 2.5) / 124)]
   }
   private paintBase() {
@@ -105,7 +109,7 @@ export class Minimap {
         ]
         const c = palette[z]
         const tint = 12 * hash(x, y) + height + (z === 1 ? hash(x >> 2, y >> 2) * 23 : 1)
-        for (let j = 0; j < 3; j++) pix[i + j] = onGrid(p, g) ? c[j] + tint : 124 + 12 * hash(x, y) + j * -12
+        for (let j = 0; j < 3; j++) pix[i + j] = onGrid(p, g) ? c[j] + tint : beyond[j] + 6 * hash(x, y)
         pix[i + 3] = 255
       }
     b.putImageData(img, 0, 0)
@@ -142,16 +146,20 @@ export class Minimap {
     if (s.realm && a.catalog.march) {
       const { ground: g, march } = a.catalog
       // Mark genuinely unexplored districts, leaving a faint impression of relief.
-      b.fillStyle = '#1f2c30a8'
-      b.beginPath()
-      for (let z = 0; z < g.h; z += 4)
-        for (let x = 0; x < g.w; x += 4) {
-          if (!explored(s.realm, g, g.x0 + x, g.z0 + z)) {
-            const [u, v] = this.xy([g.x0 + x - 2, g.z0 + z - 2])
-            b.rect(u, v, (n * 4) / 374 + 0.18, (n * 4) / 330 + 0.18)
-          }
-        }
-      b.fill()
+      const w = Math.ceil(g.w / 4) + 2,
+        h = Math.ceil(g.h / 4) + 2,
+        fog = this.fog.getContext('2d')!
+      this.fog.width = w
+      this.fog.height = h
+      fog.fillStyle = '#1b2a2b'
+      for (let z = 0; z < h; z++)
+        for (let x = 0; x < w; x++)
+          if (!explored(s.realm, g, g.x0 + (x - 1) * 4, g.z0 + (z - 1) * 4)) fog.fillRect(x, z, 1, 1)
+      const [left, top] = this.xy([g.x0 - 6, g.z0 - 6])
+      const cell = (this.n * 4) / SPAN
+      b.globalAlpha = 0.74
+      b.drawImage(this.fog, left, top, w * cell, h * cell)
+      b.globalAlpha = 1
       for (const [i, v] of s.realm.visits.entries()) {
         const [u, z] = this.xy(march.places[i].at)
         if (v.known) {

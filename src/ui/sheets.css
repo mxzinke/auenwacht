@@ -5,7 +5,7 @@
   top: calc(var(--top) + var(--head) + 16px);
   left: var(--left);
   width: 384px;
-  max-height: calc(100dvh - var(--top) - var(--head) - var(--bottom) - 20px);
+  max-height: calc(var(--tall) - var(--top) - var(--head) - var(--bottom) - 20px);
   padding: 16px 18px 18px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -877,13 +877,13 @@ input:not([type]) {
 
 @media (max-width: 1240px) {
   #panel:not(.p-build) {
-    max-height: calc(100dvh - var(--top) - var(--head) - var(--bottom) - var(--dock) - 36px);
+    max-height: calc(var(--tall) - var(--top) - var(--head) - var(--bottom) - var(--dock) - 36px);
   }
 }
 @media (max-width: 900px) {
   #panel:not(.p-build) {
     top: calc(var(--top) + var(--head) + 56px);
-    max-height: calc(100dvh - var(--top) - var(--head) - var(--bottom) - var(--dock) - 72px);
+    max-height: calc(var(--tall) - var(--top) - var(--head) - var(--bottom) - var(--dock) - 72px);
   }
 }
 @media (max-width: 640px) {
@@ -968,7 +968,7 @@ input:not([type]) {
   #panel:not(.p-build) {
     top: calc(var(--top) + 46px);
     width: 350px;
-    max-height: calc(100dvh - var(--top) - var(--bottom) - 46px);
+    max-height: calc(var(--tall) - var(--top) - var(--bottom) - 46px);
     padding: 10px 14px 14px;
   }
   .panel-top {
