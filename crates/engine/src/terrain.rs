@@ -74,7 +74,7 @@ pub(crate) fn hill(p: Point, c: Point, radius: f32) -> f32 {
     smooth(1. - distance(p, c) / radius)
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Ground {
     pub w: usize,
     pub h: usize,
@@ -86,9 +86,9 @@ pub struct Ground {
     pub ways: Vec<Vec<Point>>,
     /// Villages and strips of the march. The short maps have none.
     #[serde(skip)]
-    pub places: &'static [Place],
+    pub places: Vec<Place>,
     #[serde(skip)]
-    pub crofts: &'static [Croft],
+    pub crofts: Vec<Croft>,
 }
 
 fn generate(p: Point, land: Landscape) -> (i16, u8) {
@@ -254,8 +254,8 @@ impl Ground {
             biome: vec![],
             roads: vec![],
             ways: vec![],
-            places: &[],
-            crofts: &[],
+            places: vec![],
+            crofts: vec![],
         };
         for i in 0..N {
             let p = g.point(i);

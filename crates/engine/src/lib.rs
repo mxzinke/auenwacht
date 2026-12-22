@@ -14,6 +14,7 @@ mod rules;
 mod terrain;
 mod town;
 mod watch;
+mod wilds;
 
 pub use banners::*;
 use battle::{Squad, Strike};
@@ -245,7 +246,7 @@ impl Game {
         }
         // Old chronicles predate the small home seat. All existing castles
         // in the short games already had the tall, open eastern turret.
-        let places = state.ground().places;
+        let places = &state.ground().places;
         for (side, town) in state.towns.iter_mut().enumerate() {
             for b in town.buildings.iter_mut().flatten() {
                 if b.kind == Kind::Castle {

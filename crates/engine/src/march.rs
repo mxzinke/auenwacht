@@ -3,6 +3,7 @@
 use crate::{
     navigation::{Grid, Travel},
     terrain::*,
+    wilds::{self, Character},
 };
 use serde::Serialize;
 use std::sync::Mutex;
@@ -27,6 +28,18 @@ pub struct Entry {
     pub name: &'static str,
     pub house: usize,
     pub tale: &'static str,
+}
+
+impl Entry {
+    pub fn settle(&self, at: Point) -> Place {
+        Place {
+            kind: self.kind,
+            name: self.name,
+            at,
+            house: self.house,
+            tale: self.tale,
+        }
+    }
 }
 
 /// An entry of the roster on the ground of one particular land.
@@ -287,7 +300,13 @@ pub struct Croft {
 }
 
 impl Croft {
-    const fn new(place: usize, x: f32, z: f32, degrees: f32, crop: &'static str) -> Self {
+    pub(crate) const fn new(
+        place: usize,
+        x: f32,
+        z: f32,
+        degrees: f32,
+        crop: &'static str,
+    ) -> Self {
         Self {
             place,
             at: [x, z],
@@ -305,7 +324,7 @@ impl Croft {
     }
 }
 
-const CROFTS: [Croft; 15] = [
+pub(crate) const CROFTS: [Croft; 15] = [
     Croft::new(0, 16.5, -2.5, 45., "spelt"),
     Croft::new(0, 14., 5.5, 45., "cabbage"),
     Croft::new(0, 28., 10.5, 45., "flax"),
@@ -323,11 +342,11 @@ const CROFTS: [Croft; 15] = [
     Croft::new(21, 101., 21.5, 75., "apple"),
 ];
 
-/// Everything about one land that does not change during a game.
+/// Everything about one land that does not change during a game. The
+/// places and strips lie on its ground, so a route search knows them too.
 pub struct Atlas {
-    pub places: &'static [Place],
-    pub crofts: &'static [Croft],
     pub ground: Ground,
+    pub character: &'static Character,
 }
 
 impl Ground {
@@ -336,6 +355,17 @@ impl Ground {
             .iter()
             .find(|f| distance(f.at, at) <= r + 3.6 && f.gap(at) <= r)
             .map(|f| PLACES[f.place].name)
+    }
+    /// Till the strips once all roads are settled.
+    pub(crate) fn till(&mut self, crofts: Vec<Croft>) {
+        for f in &crofts {
+            for i in self.area(f.at, 3.8).collect::<Vec<_>>() {
+                if f.gap(self.point(i)) < 0.21 {
+                    self.biome[i] = FIELD;
+                }
+            }
+        }
+        self.crofts = crofts;
     }
 }
 
@@ -348,7 +378,10 @@ pub fn atlas(seed: u32) -> &'static Atlas {
         return land;
     }
     // Draw without holding the lock. Whoever finishes first is kept.
-    let made = make();
+    let made = (seed != 0)
+        .then(|| wilds::explore(seed))
+        .flatten()
+        .unwrap_or_else(first);
     let mut lands = LANDS.lock().unwrap();
     find(&lands).unwrap_or_else(|| {
         let land: &'static Atlas = Box::leak(Box::new(made));
@@ -357,70 +390,55 @@ pub fn atlas(seed: u32) -> &'static Atlas {
     })
 }
 
-fn make() -> Atlas {
-    let places: &'static [Place] = Box::leak(
-        PLACES
-            .iter()
-            .zip(SITES)
-            .map(|(e, at)| Place {
-                kind: e.kind,
-                name: e.name,
-                at: at.map(f32::from),
-                house: e.house,
-                tale: e.tale,
-            })
-            .collect(),
-    );
-    let crofts: &'static [Croft] = &CROFTS;
+/// An empty sheet with the measures all lands share.
+pub(crate) fn sheet() -> Ground {
     let n = WIDE * HIGH;
-    let mut g = Ground {
+    Ground {
         w: WIDE,
         h: HIGH,
         x0: -152,
         z0: -122,
-        cm: Vec::with_capacity(n),
-        biome: Vec::with_capacity(n),
+        cm: vec![0; n],
+        biome: vec![0; n],
         roads: vec![false; n],
         ways: vec![],
-        places,
-        crofts,
-    };
-    for i in 0..n {
-        let (y, k) = land(g.point(i), places);
-        g.cm.push(y);
-        g.biome.push(k);
+        places: vec![],
+        crofts: vec![],
     }
+}
+
+/// Let the company's own route search lay the roads. The number after the
+/// last place stands for the castle gate. False if one of them is blocked.
+/// The first land keeps the solver's sharp corners. Everywhere else the
+/// carts have rounded them off, and a shared stretch is drawn only once.
+pub(crate) fn pave(g: &mut Ground, roads: &[(usize, usize)], worn: bool) -> bool {
+    let mut found = 0;
     // Reserve the foundations, including the final size of each keep.
     // Wagons stop by the door, never in the middle of a building.
     let mut reserved = vec![];
-    for (p, r) in std::iter::once((castle(0), 5.)).chain(places.iter().map(|p| (p.at, p.radius())))
+    for (p, r) in
+        std::iter::once((castle(0), 5.)).chain(g.places.iter().map(|p| (p.at, p.radius())))
     {
-        for i in g.area(p, r - 0.1) {
-            reserved.push(i)
-        }
+        reserved.extend(g.area(p, r - 0.1));
     }
     for &i in &reserved {
         g.biome[i] = CLIFF;
     }
-    // Keep old roads in use. There are also isolated shrines and outlaw
-    // enclaves with no road, where a patrol must find its own way.
-    let lines = &[
-        &[28, 0, 20, 21, 23, 24, 5, 2, 1, 6, 7, 10, 13, 11, 14, 26][..],
-        &[2, 11, 12, 13],
-        &[21, 22, 27],
-        &[1, 4, 16, 17, 18],
-        &[20, 17],
-        &[20, 24],
-    ];
-    for line in lines {
-        for e in line.windows(2) {
-            let at = |i: usize| places.get(i).map_or_else(|| gate(0), |p| p.door());
-            if let Some(path) = Grid::new(&g, &[], 0, Travel::Supply).route(at(e[0]), at(e[1])) {
+    // One survey serves all routes. A road built on the way is marked in it.
+    let survey = g.clone();
+    let mut grid = Grid::new(&survey, &[], 0, Travel::Supply);
+    for &(a, b) in roads {
+        let at = |i: usize| g.places.get(i).map_or_else(|| gate(0), |p| p.door());
+        if let Some(path) = grid.route(at(a), at(b)) {
+            found += 1;
+            let ways = if worn { branches(g, &path) } else { vec![path] };
+            for path in ways {
                 for part in path.windows(2) {
                     let cells: Vec<_> = g.strip(part[0], part[1], 0.8).collect();
                     for i in cells {
                         g.roads[i] = true;
                         g.biome[i] = 0;
+                        grid.tread(i);
                     }
                 }
                 g.ways.push(path);
@@ -430,17 +448,82 @@ fn make() -> Atlas {
     for i in reserved {
         g.biome[i] = 0;
     }
-    for f in crofts {
-        for i in g.area(f.at, 3.8).collect::<Vec<_>>() {
-            if f.gap(g.point(i)) < 0.21 {
-                g.biome[i] = FIELD;
-            }
+    found == roads.len()
+}
+
+/// The stretches of a route that leave the roads built so far, softened as
+/// far as rocks and water permit.
+fn branches(g: &Ground, path: &[Point]) -> Vec<Vec<Point>> {
+    let mut dots = vec![path[0]];
+    for e in path.windows(2) {
+        let n = (distance(e[0], e[1]) / 1.6).ceil().max(1.) as u32;
+        dots.extend((1..=n).map(|k| lerp(e[0], e[1], k as f32 / n as f32)));
+    }
+    let known = |p: Point| g.index(p).is_some_and(|i| g.roads[i]);
+    let mut runs: Vec<(usize, usize)> = vec![];
+    for i in (0..dots.len()).filter(|&i| !known(dots[i])) {
+        let (a, b) = (i.saturating_sub(1), (i + 1).min(dots.len() - 1));
+        match runs.last_mut() {
+            Some(last) if last.1 + 4 >= a => last.1 = b,
+            _ => runs.push((a, b)),
         }
     }
+    let free = |p: Point| g.area(p, 1.3).all(|i| !matches!(g.biome[i], WATER | CLIFF));
+    runs.into_iter()
+        .filter(|(a, b)| b - a > 2 || !known(dots[*b]))
+        .map(|(a, b)| {
+            let mut run = dots[a..=b].to_vec();
+            for _ in 0..14 {
+                let old = run.clone();
+                for i in 1..run.len() - 1 {
+                    let p = std::array::from_fn(|k| {
+                        old[i - 1][k] * 0.25 + old[i][k] * 0.5 + old[i + 1][k] * 0.25
+                    });
+                    if free(p) || !free(old[i]) {
+                        run[i] = p;
+                    }
+                }
+            }
+            // Every other dot is enough for a bend.
+            let last = run.len() - 1;
+            run.into_iter()
+                .enumerate()
+                .filter(|(i, _)| i % 2 == 0 || *i == last)
+                .map(|(_, p)| p)
+                .collect()
+        })
+        .collect()
+}
+
+fn first() -> Atlas {
+    let mut g = sheet();
+    g.places = PLACES
+        .iter()
+        .zip(SITES)
+        .map(|(e, at)| e.settle(at.map(f32::from)))
+        .collect();
+    for i in 0..g.cm.len() {
+        (g.cm[i], g.biome[i]) = land(g.point(i), &g.places);
+    }
+    // Keep old roads in use. There are also isolated shrines and outlaw
+    // enclaves with no road, where a patrol must find its own way.
+    let lines = [
+        &[28, 0, 20, 21, 23, 24, 5, 2, 1, 6, 7, 10, 13, 11, 14, 26][..],
+        &[2, 11, 12, 13],
+        &[21, 22, 27],
+        &[1, 4, 16, 17, 18],
+        &[20, 17],
+        &[20, 24],
+    ];
+    let roads: Vec<_> = lines
+        .iter()
+        .flat_map(|line| line.windows(2).map(|e| (e[0], e[1])))
+        .collect();
+    pave(&mut g, &roads, false);
+    g.till(CROFTS.to_vec());
     Atlas {
-        places,
-        crofts,
         ground: g,
+        character: &wilds::FIRST,
     }
 }
 
@@ -606,15 +689,14 @@ mod tests {
     use super::*;
     #[test]
     fn village_strips_keep_the_old_roads_and_wagon_turns_open() {
-        let land = atlas(0);
-        let g = &land.ground;
-        for (i, p) in land
+        let g = &atlas(0).ground;
+        for (i, p) in g
             .places
             .iter()
             .enumerate()
             .filter(|(_, p)| p.kind == Hamlet)
         {
-            let strips: Vec<_> = land.crofts.iter().filter(|f| f.place == i).collect();
+            let strips: Vec<_> = g.crofts.iter().filter(|f| f.place == i).collect();
             assert_eq!(strips.len(), 3);
             assert!(strips.iter().any(|f| matches!(f.crop, "oats" | "spelt")));
             for f in strips {
@@ -627,8 +709,7 @@ mod tests {
                     if f.gap(g.point(j)) <= 0.2 {
                         assert!(!g.roads[j] && g.cm[j] > 35 && g.biome[j] == FIELD, "{f:?}");
                         assert!(
-                            !land
-                                .crofts
+                            !g.crofts
                                 .iter()
                                 .any(|q| q.at != f.at && q.gap(g.point(j)) <= 0.4),
                             "{f:?}"
@@ -655,11 +736,10 @@ mod tests {
     }
     #[test]
     fn roads_and_sites_can_be_reached() {
-        let land = atlas(0);
-        let g = &land.ground;
+        let g = &atlas(0).ground;
         let grid = Grid::new(g, &[], 0, Travel::March);
         assert!(g.w * g.h > 6 * W * H);
-        for p in land.places {
+        for p in &g.places {
             assert!(grid.route(gate(0), p.door()).is_some(), "{}", p.name);
             assert!(!matches!(g.zone(p.door()), CLIFF | WATER), "{}", p.name);
         }

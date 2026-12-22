@@ -478,7 +478,7 @@ impl Realm {
         if self.diet.seals[2] != Some(0) || !game.tick.is_multiple_of(2 * HZ) {
             return;
         }
-        let places = game.ground().places;
+        let places = &game.ground().places;
         for u in &mut game.squads {
             if u.side == 0
                 && u.kind != Job::Ram

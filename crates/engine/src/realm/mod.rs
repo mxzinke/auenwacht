@@ -100,6 +100,7 @@ fn yield_of(i: usize) -> Goods {
 pub(crate) fn catalog(seed: u32) -> serde_json::Value {
     let land = march::atlas(seed);
     let places: Vec<_> = land
+        .ground
         .places
         .iter()
         .enumerate()
@@ -111,7 +112,7 @@ pub(crate) fn catalog(seed: u32) -> serde_json::Value {
             v
         })
         .collect();
-    json!({"places":places,"crofts":land.crofts,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
+    json!({"places":places,"crofts":land.ground.crofts,"character":land.character.name,"outlook":land.character.note,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
         "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog()})
 }
 
@@ -458,7 +459,7 @@ impl Realm {
         }
     }
     fn claim(&mut self, game: &mut Game, i: usize) -> Result<bool, String> {
-        let places = game.ground().places;
+        let places = &game.ground().places;
         let p = *places.get(i).ok_or("Unbekannter Ort.")?;
         if self.visits[i].claimed {
             return Err("Dieser Ort steht bereits unter Eurem Schutz.".into());

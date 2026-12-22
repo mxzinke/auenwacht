@@ -161,7 +161,7 @@ impl Realm {
         if game.squads.iter().filter(|u| u.side == 1).count() > 14 {
             return;
         }
-        let Some(camp) = self.nearest_camp(game.ground().places, at) else {
+        let Some(camp) = self.nearest_camp(&game.ground().places, at) else {
             return;
         };
         if let Some((origin, path)) = approach(game, camp, at, 5.) {
@@ -209,7 +209,7 @@ impl Realm {
         }
     }
     fn alarm(&mut self, game: &mut Game) {
-        let Some(nearest) = self.nearest_camp(game.ground().places, gate(0)) else {
+        let Some(nearest) = self.nearest_camp(&game.ground().places, gate(0)) else {
             game.next_wave = 0;
             return;
         };
@@ -346,7 +346,7 @@ impl Realm {
             if a.attackers.is_empty() {
                 let origin = a
                     .camp
-                    .or_else(|| self.nearest_camp(game.ground().places, a.goal));
+                    .or_else(|| self.nearest_camp(&game.ground().places, a.goal));
                 let Some(camp) = origin.filter(|&i| !self.visits[i].claimed) else {
                     self.defend(game, a, true);
                     return;
