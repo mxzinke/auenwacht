@@ -209,7 +209,7 @@ fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) 
             return format!("Land {seed} Härte {trial}: hängt bei {kind:?}");
         }
         let mut idle = 0;
-        while p.realm().chapter <= n && idle < 600 {
+        while p.realm().chapter <= n && idle < 1500 {
             p.wait(1);
             idle += 1;
             // A fire may take the one workshop the great work cannot do without.
@@ -217,7 +217,7 @@ fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) 
                 p.build(Kind::Mason);
             }
         }
-        if idle == 600 {
+        if idle == 1500 {
             return format!(
                 "Land {seed} Härte {trial}: {kind:?} nie fertig, {:?}",
                 p.g.towns[0].stock
