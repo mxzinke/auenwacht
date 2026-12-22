@@ -2,6 +2,10 @@ import { stories } from '../stories'
 import { nameField, stronghold } from './names'
 import { grades } from '../world/quality'
 import { letterCard } from './post'
+import { feudLetter } from './feud'
+import { plotLetter } from './plots'
+import { charterPage, lindenPage } from './linden'
+import { mastersDialog } from './works'
 import { version } from '../../package.json'
 import { mapView } from './cartography'
 import { landTitle } from './lands'
@@ -293,6 +297,9 @@ function settings(a: App) {
       .join('') +
     '</div><h3>Bedienung</h3>' +
     toggle('tips', 'Hinweise', 'Der Vogt nennt Euch den nächsten Schritt.', s.tips) +
+    (a.world && 'calm' in a.world
+      ? toggle('calm', 'Ruhige Bewegung', 'Trupps schwanken und schwenken weniger.', s.calm)
+      : '') +
     (document.fullscreenEnabled ? toggle('full', 'Vollbild', '', !!document.fullscreenElement) : '')
   )
 }
@@ -442,7 +449,7 @@ function help(a: App) {
     ) +
     '<div class="guide">' +
     (a.state.realm
-      ? '<h3>Über die Hirschmark</h3><p>Die Karte zeigt Euch Sterne. Wählt einen davon und entsendet die Wache, um den Ort zu erkunden. An einer Ruine könnt Ihr eine weitere Burg gründen. Gebt jeder Burg unter „Burg“ ihren eigenen Namen.</p><h3>Vom Hof und von den Häusern</h3><p>Am Hof liegen Eure Briefe. Was eilt, kommt mit rotem Siegel an den Rand des Tisches. Erfüllt Bitten, rettet Dörfer und schließt Bündnisse. Wo Ihr nicht selbst entscheiden wollt, entscheidet der Vogt. Baut den Wohnturm zur Ringburg aus, damit der Saal ein Hochzeitsfest aufnehmen kann.</p><h3>Vom Herzen des Volkes</h3><p>Das Herz neben den Vorräten zeigt, wie die Leute von Euch denken. Volle Teller, warme Stuben, sichere Wege und gerechte Urteile öffnen es. Dann ziehen Familien rascher zu, und die Arbeit geht leichter von der Hand. Unter „Volk“ erfahrt Ihr die Gründe.</p><h3>Vom Ritter zum Fürsten</h3><p>Am Hof steht unter „Rat“, was zum nächsten Titel fehlt. Einen Titel nimmt Euch niemand wieder ab.</p>'
+      ? '<h3>Über die Hirschmark</h3><p>Die Karte zeigt Euch Sterne. Wählt einen davon und entsendet die Wache, um den Ort zu erkunden. An einer Ruine könnt Ihr eine weitere Burg gründen. Gebt jeder Burg unter „Burg“ ihren eigenen Namen.</p><h3>Vom Hof und von den Häusern</h3><p>Am Hof liegen Eure Briefe. Was eilt, kommt mit rotem Siegel an den Rand des Tisches. Erfüllt Bitten, rettet Dörfer und schließt Bündnisse. Wo Ihr nicht selbst entscheiden wollt, entscheidet der Vogt. Baut den Wohnturm zum Palas aus, damit der Saal ein Hochzeitsfest aufnehmen kann.</p><h3>Vom Herzen des Volkes</h3><p>Das Herz neben den Vorräten zeigt, wie die Leute von Euch denken. Volle Teller, warme Stuben, sichere Wege und gerechte Urteile öffnen es. Dann ziehen Familien rascher zu, und die Arbeit geht leichter von der Hand. Unter „Volk“ erfahrt Ihr die Gründe.</p><h3>Vom Ritter zum Fürsten</h3><p>Am Hof steht unter „Rat“, was zum nächsten Titel fehlt. Einen Titel nimmt Euch niemand wieder ab.</p><h3>Vom Erz zum Schwert</h3><p>Der Steinmetz haut Quader. Ein Bergwerk an einer Ader fördert Eisen-, Kupfer- oder Silbererz, der Köhler brennt Kohle, die Schmelzhütte macht Metall daraus. Wählt eine Werkstatt, um ihr Werk festzulegen. Sonst entscheidet der Meister nach dem Lager.</p><h3>Vom Baumeister</h3><p>Kirche, Münster und Burgausbau brauchen einen Baumeister. Er nimmt Handgeld und alle zwei Minuten Lohn und holt jeden Abschnitt erst aus dem Lager, wenn er beginnt. Fehlt etwas, ruht der Bau. Mitten im Bau wechselt man ihn nicht.</p><h3>Von Fehden</h3><p>Ein Fehdebrief nennt Tag, Forderung und Heer. Zahlt Ihr, ist Ruhe bis zum nächsten Brief. Sonst lagert das Heer sichtbar an der Straße und lässt sich dort stellen, ehe es marschiert. Wer oft genug verliert, schwört Urfehde.</p><h3>Von Sold und Drill</h3><p>Alle zwei Minuten will die Wache Sold. Bleibt er aus, kämpft sie schlechter, und beim zweiten Mal zieht ein Trupp ab. Auf dem Übungsplatz lernt jeder Trupp eine Schule. Über dem Tor hilft ein Pechkessel, jeder Guss kostet ein Pech.</p>'
       : '') +
     '<h3>Vom Korn zum Laib</h3><p>Die Bauern bringen Korn, der Müller mahlt Mehl, die Backstube liefert Brot. Am Ufer bringen die Fischer Speise ohne Umweg. Wählt ein Haus, um den Weg seiner Träger zu sehen. Pflaster spart Zeit. Bei einer Erzader lohnt sich eine Mine.</p>' +
     '<h3>Vom Baugrund</h3><p>Weist dem Bauherrn mit dem Finger eine Stelle zu. Vor dem ersten Spatenstich zeigt er Euch Haus und Weg. Dreht den Bauplan mit dem runden Pfeil oder mit R. Tippt auf „Bauen“ oder noch einmal auf denselben Grund.</p><h3>Von Mauern und Toren</h3><p>Zieht die Mauer von einem Pfosten zum nächsten. Wählt das Torhaus, setzt das Tor und führt die Mauer am selben Pfosten weiter. Wählt ein Mauerstück, um ein Tor einzusetzen oder es auszubessern. Der Schmied liefert das Fallgitter. Eure Träger dürfen auch bei geschlossenem Tor zum Markt.</p>' +
@@ -766,6 +773,16 @@ export function dialog(a: App) {
       return about(a)
     case 'post':
       return letterCard(a)
+    case 'feud':
+      return feudLetter(a)
+    case 'plot':
+      return plotLetter(a)
+    case 'linden':
+      return lindenPage(a)
+    case 'charter':
+      return charterPage(a)
+    case 'masters':
+      return mastersDialog(a)
     case 'new':
       return fresh(a)
     case 'help':

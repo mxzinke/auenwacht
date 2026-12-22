@@ -4,6 +4,8 @@
 //! around. The one raid of his own is the supply train of a declared foe.
 use super::raids::{approach, spawn};
 use super::*;
+use crate::navigation::{Grid, Travel};
+use std::f32::consts::TAU;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -135,6 +137,30 @@ fn alive(game: &Game, men: &[u32]) -> u32 {
         .iter()
         .filter(|u| u.hp > 0 && men.contains(&u.id))
         .count() as u32
+}
+/// Room for a wagon and its ox near the gate, away from doors and walls.
+fn parking(game: &Game) -> Point {
+    let g = game.ground();
+    let grid = Grid::new(g, &game.towns, 0, Travel::March);
+    let home = gate(0);
+    let roomy = |p: Point| {
+        let houses = game.towns[0].buildings.iter().flatten();
+        g.index(p).is_some()
+            && g.area(p, 1.7).all(|i| grid.open(g.point(i)))
+            && houses
+                .map(|b| distance(b.at, p) - b.kind.radius())
+                .all(|d| d > 1.8)
+            && grid.route(home, p).is_some_and(|w| w.len() < 40)
+    };
+    let mut ring = (4..13).flat_map(|r| {
+        // In front of the gate first, then further round to both sides.
+        (0..12).map(move |k| {
+            let turn = (k + 1) / 2 * if k % 2 == 0 { 1 } else { -1 };
+            let (s, c) = (0.35 + turn as f32 * TAU / 12.).sin_cos();
+            [home[0] + s * r as f32 * 0.75, home[1] + c * r as f32 * 0.75]
+        })
+    });
+    ring.find(|&p| roomy(p)).unwrap_or(home)
 }
 /// A company of the house, on its feet, within so many paces.
 fn guard_near(game: &Game, at: Point, r: f32) -> usize {
@@ -302,12 +328,7 @@ impl Realm {
                 p.step = Move::Asking;
                 p.seen = true;
                 p.until = game.tick + PATIENCE;
-                p.at = [gate(0)[0] + 1.4, gate(0)[1] + 3.];
-                if game.ground().index(p.at).is_none()
-                    || matches!(game.ground().zone(p.at), WATER | CLIFF)
-                {
-                    p.at = gate(0);
-                }
+                p.at = parking(game);
                 // Never twice the same story in a row, and no fixed rhythm.
                 p.clue = (self.plots.count as usize * 5 + game.seed as usize) % CLUES.len();
                 self.record(
@@ -643,7 +664,8 @@ impl Realm {
             house.disruption = house.disruption.max(3 * HZ);
             let kind = house.kind;
             let neighbours = u32::from(t.residents >= 10);
-            let help = neighbours + 5 * guard_near(game, b.at, 8.).min(2) as u32;
+            let rain = self.sky.quench(usize::from(game.trial.min(2)));
+            let help = neighbours + rain + 5 * guard_near(game, b.at, 8.).min(2) as u32;
             b.heat = (b.heat + 2).saturating_sub(help).min(100);
             if b.heat == 0 {
                 let t = &mut game.towns[0];

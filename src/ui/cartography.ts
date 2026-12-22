@@ -5,6 +5,8 @@ import { explored, season, seats } from '../realm'
 import { hash, Random, tau, noise } from '../world/random'
 import { action, escape, iconBtn, svg } from './icons'
 import { placeNames } from './fief'
+import { lordColours } from './feud'
+import { plotMarks, unseen } from './plots'
 import type { LandmarkKind } from '../world/landmarks'
 
 const emblems: Record<LandmarkKind | 'home', string> = {
@@ -81,10 +83,31 @@ export function mapView(a: App) {
         : dot(p.at, 'visit:' + i, remote, null, 'rumour', 'Bericht eines Reisenden · Erkunden')
     })
     .join('')
-  const soldiers = s.squads
-    .filter(u => u.hp)
-    .map(u => '<i class="map-unit side-' + u.side + '" style="' + pct(u.at) + '"></i>')
-    .join('')
+  const feud = r.feuds.current
+  const lord = feud ? m.feuds.lords[feud.lord] : undefined
+  const colour = lord ? ';--lord:' + lordColours[lord.key] : ''
+  const hidden = unseen(s)
+  const soldiers =
+    s.squads
+      .filter(u => u.hp && !hidden.has(u.id))
+      .map(u =>
+        feud?.attackers.includes(u.id)
+          ? '<i class="map-unit lord" style="' + pct(u.at) + colour + '"></i>'
+          : '<i class="map-unit side-' + u.side + '" style="' + pct(u.at) + '"></i>'
+      )
+      .join('') +
+    (feud?.camp && lord && feud.stage !== 'marching'
+      ? dot(
+          feud.camp,
+          'feud-look',
+          'Lager von ' + lord.name,
+          'camp',
+          'feud-camp',
+          'Lager von ' + lord.name,
+          ''
+        ).replace('style="', 'style="--lord:' + lordColours[lord.key] + ';')
+      : '') +
+    plotMarks(a, pct)
   const villages = seats(s).length
   const title =
     '<header class="dialog-top"><span></span><h2>Die Hirschmark</h2>' +

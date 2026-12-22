@@ -17,6 +17,8 @@ fn found() -> Game {
     // The proud neighbours have a chronicle of their own, in feud.rs.
     g.realm.as_mut().unwrap().feuds.next = u32::MAX;
     g.realm.as_mut().unwrap().plots.next = u32::MAX;
+    // So does the weather, in sky.rs.
+    g.realm.as_mut().unwrap().sky.until = u32::MAX;
     g
 }
 fn chart(g: &Game) -> &Realm {
@@ -1153,3 +1155,7 @@ mod table;
 
 #[path = "realm/linden.rs"]
 mod linden;
+#[path = "realm/ring.rs"]
+mod ring;
+#[path = "realm/sky.rs"]
+mod sky;

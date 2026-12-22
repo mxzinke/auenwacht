@@ -2,6 +2,7 @@ import { Kit, type Vec } from './kit'
 import { Skin } from './materials'
 import { banner, Cream, Dark, Gold, Metal, Oak, Straw, Wood, tint } from './palette'
 import { tau } from './random'
+import { heralds } from './liveries'
 
 export type Role = 'citizen' | 'guard' | 'pilgrim' | 'bride' | 'groom' | 'champion'
 export const liveries = [
@@ -87,29 +88,95 @@ function apparel(role: Role, i: number) {
 }
 
 /** A recognisable three-pronged tine and lowered muzzle or the red house's
- * crenellated keep. The plane follows the curvature of the shield. */
-function arms(k: Kit, side: number, y: number, z: number, size: number) {
+ * crenellated keep, or the sign of one of the five lords. The plane follows
+ * the curvature of the shield. */
+export function arms(k: Kit, side: number, y: number, z: number, size: number, ink = goldleaf) {
   const p = (x: number, h: number): Vec => [x * size, y + h * size, z - x * x * size * 0.165]
-  const line = (x: number, h: number, a: number, b: number, w: number) =>
-    k.beam(p(x, h), p(a, b), w * size, goldleaf, 0.035 * size, Skin.Plain)
-  if (side) {
+  const line = (x: number, h: number, a: number, b: number, w: number, c = ink) =>
+    k.beam(p(x, h), p(a, b), w * size, c, 0.035 * size, Skin.Plain)
+  const poly = (c: number, ...uv: number[]) => {
+    const pts: Vec[] = []
+    for (let i = 0; i < uv.length; i += 2) pts.push(p(uv[i], uv[i + 1]))
+    k.face(
+      pts,
+      c,
+      Skin.Plain,
+      pts.map(() => [0.5, 0.5])
+    )
+  }
+  const disc = (x: number, h: number, rx: number, ry: number, c: number, n = 9, a0 = 0, a1 = tau) => {
+    for (let i = 0; i < n; i++) {
+      const a = a0 + ((a1 - a0) * i) / n,
+        b = a0 + ((a1 - a0) * (i + 1)) / n
+      poly(c, x, h, x + rx * Math.cos(a), h + ry * Math.sin(a), x + rx * Math.cos(b), h + ry * Math.sin(b))
+    }
+  }
+  const sign = heralds[side]?.sign ?? (side ? 'keep' : 'stag')
+  if (sign === 'keep') {
     for (const s of [-1, 1]) {
-      k.quad(p(s * 0.11, -0.54), p(s * 0.55, -0.49), p(s * 0.55, 0.39), p(s * 0.11, 0.39), goldleaf)
+      k.quad(p(s * 0.11, -0.54), p(s * 0.55, -0.49), p(s * 0.55, 0.39), p(s * 0.11, 0.39), ink)
       line(s * 0.22, 0.31, s * 0.22, 0.6, 0.18)
       line(s * 0.49, 0.3, s * 0.49, 0.6, 0.18)
     }
-    k.quad(p(-0.14, 0.02), p(0.14, 0.02), p(0.14, 0.47), p(-0.14, 0.47), goldleaf)
+    k.quad(p(-0.14, 0.02), p(0.14, 0.02), p(0.14, 0.47), p(-0.14, 0.47), ink)
     line(0, 0.29, 0, 0.77, 0.124)
-  } else {
+  } else if (sign === 'stag') {
     for (const s of [-1, 1]) {
       const a = s
       line(0.09 * a, 0.077, 0.522 * a, 0.31, 0.111)
       line(0.5 * a, 0.28, 0.711 * a, 0.641, 0.079)
       line(0.27 * a, 0.184, 0.333 * a, 0.585, 0.074)
       line(0.473 * a, 0.264, 0.437 * a, 0.74, 0.075)
-      k.tri(p(0, -0.153), p(0.423 * a, 0.009), p(0.17 * a, -0.23), goldleaf)
-      k.quad(p(0.17 * a, -0.067), p(0, 0.051), p(0, -0.71), p(0.151 * a, -0.603), goldleaf)
+      k.tri(p(0, -0.153), p(0.423 * a, 0.009), p(0.17 * a, -0.23), ink)
+      k.quad(p(0.17 * a, -0.067), p(0, 0.051), p(0, -0.71), p(0.151 * a, -0.603), ink)
     }
+  } else if (sign === 'spoon') {
+    // A wooden ladle, set askew like everything in the robbers' camp.
+    disc(-0.16, 0.22, 0.22, 0.29, ink, 10)
+    disc(-0.16, 0.22, 0.13, 0.19, tint(ink, 0.8), 8)
+    line(-0.03, 0.02, 0.42, -0.62, 0.11)
+  } else if (sign === 'raven') {
+    disc(0, -0.05, 0.36, 0.2, ink, 10)
+    disc(0.3, 0.2, 0.14, 0.13, ink, 8)
+    poly(ink, 0.4, 0.24, 0.62, 0.17, 0.41, 0.15)
+    poly(ink, -0.28, -0.02, -0.66, -0.3, -0.6, -0.12)
+    poly(ink, -0.25, 0.02, 0.18, 0.04, -0.06, 0.56, -0.38, 0.5)
+    poly(ink, 0.05, -0.22, 0.13, -0.24, 0.08, -0.55, 0.02, -0.53)
+    poly(ink, -0.11, -0.22, -0.03, -0.24, -0.08, -0.55, -0.14, -0.53)
+    disc(0.33, 0.23, 0.03, 0.03, heralds[3].field, 5)
+  } else if (sign === 'thorn') {
+    // A briar bent like a chevron, thorns on both edges, a rose at the head.
+    const stem: [number, number][] = [
+      [-0.55, -0.55],
+      [-0.28, -0.05],
+      [0, 0.36],
+      [0.28, -0.05],
+      [0.55, -0.55],
+    ]
+    for (let i = 1; i < stem.length; i++) {
+      const [a, b] = stem[i - 1],
+        [c, d] = stem[i]
+      line(a, b, c, d, 0.1)
+      const mx = (a + c) / 2,
+        my = (b + d) / 2,
+        nx = -(d - b),
+        ny = c - a
+      for (const s of [-1, 1]) poly(ink, mx - 0.05, my, mx + 0.05, my, mx + s * nx * 0.32, my + s * ny * 0.32)
+    }
+    disc(0, 0.46, 0.17, 0.17, ink, 10)
+    disc(0, 0.46, 0.07, 0.07, 0xd9a13a, 6)
+  } else if (sign === 'ham') {
+    disc(-0.08, -0.08, 0.34, 0.42, ink, 12)
+    poly(ink, 0.06, 0.24, 0.24, 0.47, 0.14, 0.55, -0.12, 0.28)
+    disc(-0.1, -0.12, 0.2, 0.26, tint(ink, 1.35), 10)
+    disc(0.24, 0.55, 0.09, 0.08, 0xf2e6cc, 6)
+    line(0.08, 0.28, 0.21, 0.52, 0.08, 0xf2e6cc)
+  } else {
+    // The iron crown: a heavy band with three points and studs.
+    poly(ink, -0.46, -0.32, 0.46, -0.32, 0.46, -0.06, -0.46, -0.06)
+    for (const x of [-0.38, 0, 0.38]) poly(ink, x - 0.12, -0.07, x + 0.12, -0.07, x, 0.42)
+    for (const x of [-0.38, 0, 0.38]) disc(x, 0.46, 0.06, 0.06, ink, 6)
+    for (const x of [-0.25, 0, 0.25]) disc(x, -0.19, 0.05, 0.05, 0xd9a13a, 5)
   }
 }
 function apron(k: Kit, cloth: number, colour: number) {
@@ -134,7 +201,7 @@ function apron(k: Kit, cloth: number, colour: number) {
 }
 /** Wool surcote or working dress. All tunics have a short opening in front
  * and drape around the hips rather than joining the head to the skirt. */
-export function garment(k: Kit, role: Role, c: number, i: number, skirt = k) {
+export function garment(k: Kit, role: Role, c: number, i: number, skirt = k, herald?: number) {
   const { soldier, dress } = apparel(role, i)
   const bride = role === 'bride',
     groom = role === 'groom',
@@ -288,7 +355,8 @@ export function garment(k: Kit, role: Role, c: number, i: number, skirt = k) {
       )
       soft(k, d * 0.09, 0.729, 0.064, 0.021, 0.02, 0.012, Gold)
     }
-    arms(k, c === banner(1) ? 1 : 0, 0.622, 0.107, 0.065)
+    const h = herald ?? (c === banner(1) ? 1 : 0)
+    arms(k, h, 0.622, 0.107, 0.065, heralds[h].charge)
   } else if (!pilgrim) {
     for (const d of [-1, 1]) {
       k.tri([d * 0.084, 0.729, 0.062], [0, 0.691, 0.104], [d * 0.043, 0.659, 0.099], cloth, Skin.Fabric)
@@ -430,7 +498,7 @@ function helmet(k: Kit, c: number, i: number) {
 }
 /** Rotate about the atlas, low in the neck. The visible face is a continuous
  * surface with a narrow jaw, cheekbones and temples under the hairline. */
-export function visage(k: Kit, role: Role, c: number, n: number) {
+export function visage(k: Kit, role: Role, c: number, n: number, hat?: Hat) {
   const i = n % faces.length,
     skin = faces[i],
     // From a hundred upwards the villagers have earned their grey hair.
@@ -493,6 +561,10 @@ export function visage(k: Kit, role: Role, c: number, n: number) {
       soft(k, s * 0.031, 0.022, 0.059, 0.02, 0.029, 0.023, tint(locks, 0.93))
       if (long) soft(k, s * 0.01, -0.006, 0.074, 0.022, 0.03, 0.021, tint(locks, 1.12))
     }
+  }
+  if (hat) {
+    headgear(k, hat, c, n)
+    return
   }
   if (soldier) {
     helmet(k, c, n)
@@ -966,7 +1038,8 @@ export function hauberk() {
   return k
 }
 export function shield(side: number) {
-  const k = new Kit()
+  const k = new Kit(),
+    { field, charge } = heralds[side]
   const outline = [
     [-0.153, 0.076],
     [-0.148, 0.165],
@@ -990,20 +1063,13 @@ export function shield(side: number) {
   for (let i = 0; i < outline.length; i++) {
     k.quad(p(i, 1, 0), p(i + 1, 1, 0), p(i + 1, 1, 0.024), p(i, 1, 0.024), Dark, Skin.Wood)
     k.quad(p(i, 1, 0.024), p(i + 1, 1, 0.024), p(i + 1, 0.925, 0.029), p(i, 0.925, 0.029), Gold)
-    k.quad(
-      p(i, 0.922, 0.028),
-      p(i + 1, 0.922, 0.028),
-      p(i + 1, 0.47, 0.031),
-      p(i, 0.47, 0.031),
-      banner(side),
-      Skin.Fabric
-    )
-    k.tri(p(i, 0.47, 0.031), p(i + 1, 0.47, 0.031), [0, 0, 0.032], banner(side), Skin.Fabric)
+    k.quad(p(i, 0.922, 0.028), p(i + 1, 0.922, 0.028), p(i + 1, 0.47, 0.031), p(i, 0.47, 0.031), field, Skin.Fabric)
+    k.tri(p(i, 0.47, 0.031), p(i + 1, 0.47, 0.031), [0, 0, 0.032], field, Skin.Fabric)
     k.tri(p(i, 1, 0.002), p(i + 1, 1, 0.002), [0, 0, 0.003], Oak, Skin.Wood)
     soft(k, ...p(i, 0.958, 0.028), 0.004, 0.004, 0.004, goldleaf)
   }
   k.beam([0, 0.086, -0.013], [0, -0.083, -0.013], 0.023, hide, 0.027, Skin.Plain)
-  arms(k, side, 0.021, 0.039, 0.152)
+  arms(k, side, 0.021, 0.039, 0.152, charge)
   return k
 }
 
@@ -1035,7 +1101,7 @@ export function pike(side: number) {
       p(j, 0.079 * (1 - j / 5)),
       p(j + 1, 0.079 * (1 - (j + 1) / 5)),
       p(j + 1, 0),
-      j === 1 ? goldleaf : banner(side),
+      j === 1 ? heralds[side].trim : heralds[side].coat,
       Skin.Fabric
     )
   }
@@ -1095,4 +1161,410 @@ export function distantVillager(c: number, i: number) {
   if (dress && i !== 5)
     m.quad([-0.108, 0.12, 0.159], [0.108, 0.12, 0.159], [0.075, 0.52, 0.085], [-0.075, 0.52, 0.085], cloth)
   return m
+}
+
+export type Hat = 'kettle' | 'bascinet' | 'pot' | 'coif' | 'hood'
+/** Rings around the head that leave the face open, for a mail aventail or
+ * the sides of a hood. Angles within `gap` of the nose stay uncovered. */
+function curtain(k: Kit, rows: Section[], colour: number, gap: number, fabric = Skin.Fabric, n = 16) {
+  const at = ([y, w, d, z = 0]: Section, a: number): Vec => [Math.sin(a) * w, y, z + Math.cos(a) * d]
+  for (let i = 1; i < rows.length; i++)
+    for (let j = 0; j < n; j++) {
+      const a = gap + ((tau - 2 * gap) * j) / n,
+        b = gap + ((tau - 2 * gap) * (j + 1)) / n
+      const v0 = i / rows.length
+      k.quad(at(rows[i - 1], a), at(rows[i - 1], b), at(rows[i], b), at(rows[i], a), colour, fabric, [
+        1 - 0.25 * v0,
+        1 - 0.25 * v0,
+        0.75 - 0.2 * v0,
+        0.75 - 0.2 * v0,
+      ])
+    }
+}
+/** Iron hats of the companies, the robbers' cooking pot and a cloth hood. */
+export function headgear(k: Kit, hat: Hat, c: number, i: number) {
+  const iron = 0x8d989f
+  if (hat === 'kettle') {
+    tailor(
+      k,
+      [
+        [0.118, 0.099, 0.108],
+        [0.168, 0.097, 0.104],
+        [0.214, 0.078, 0.083, -0.004],
+        [0.245, 0.04, 0.043, -0.008],
+        [0.255, 0.004, 0.004, -0.009],
+      ],
+      iron,
+      16
+    )
+    // The brim slopes down like the eaves of a roof and throws a shadow
+    // over the eyes. A rolled edge keeps it from looking like tin.
+    tailor(
+      k,
+      [
+        [0.13, 0.1, 0.11],
+        [0.118, 0.12, 0.13],
+        [0.092, 0.168, 0.176],
+        [0.083, 0.174, 0.182],
+      ],
+      tint(iron, 1.1),
+      20
+    )
+    tailor(
+      k,
+      [
+        [0.08, 0.176, 0.184],
+        [0.087, 0.178, 0.186],
+        [0.094, 0.172, 0.18],
+      ],
+      tint(iron, 0.72),
+      20
+    )
+    k.beam([0, 0.252, -0.1], [0, 0.257, 0.1], 0.012, tint(iron, 1.18), 0.03, Skin.Plain)
+    for (const s of [-1, 1]) k.beam([s * 0.085, 0.12, 0.01], [s * 0.04, 0.0, 0.05], 0.01, hide, 0.01, Skin.Plain)
+    for (let n = 0; n < 10; n++) {
+      const a = (n * tau) / 10
+      soft(k, 0.1 * Math.sin(a), 0.126, 0.108 * Math.cos(a), 0.005, 0.005, 0.005, tint(iron, 0.8))
+    }
+  } else if (hat === 'bascinet') {
+    tailor(
+      k,
+      [
+        [0.11, 0.1, 0.11, -0.004],
+        [0.17, 0.098, 0.106, -0.012],
+        [0.225, 0.074, 0.082, -0.026],
+        [0.27, 0.036, 0.042, -0.044],
+        [0.3, 0.003, 0.003, -0.058],
+      ],
+      0xa3adb3,
+      16
+    )
+    // The aventail hangs from a row of staples and spreads over the shoulders.
+    curtain(
+      k,
+      [
+        [0.112, 0.1, 0.11, -0.004],
+        [0.05, 0.106, 0.11, -0.01],
+        [-0.01, 0.13, 0.13, -0.016],
+        [-0.06, 0.168, 0.15, -0.02],
+        [-0.075, 0.176, 0.152, -0.02],
+      ],
+      0x6f767c,
+      0.62,
+      Skin.Stone
+    )
+    tailor(
+      k,
+      [
+        [-0.02, 0.07, 0.07, 0.03],
+        [-0.06, 0.14, 0.13, 0.01],
+      ],
+      0x6f767c,
+      14,
+      Skin.Stone
+    )
+    tailor(
+      k,
+      [
+        [0.105, 0.102, 0.113, -0.004],
+        [0.118, 0.103, 0.114, -0.004],
+      ],
+      Gold,
+      16
+    )
+    for (const s of [-1, 1]) soft(k, s * 0.09, 0.14, 0.05, 0.008, 0.008, 0.008, Gold)
+  } else if (hat === 'pot') {
+    // A cooking pot with a handle, rust on the rim. Not every robber owns one.
+    const pot = i % 2 ? 0x6c665d : 0x7a6a58
+    tailor(
+      k,
+      [
+        [0.112, 0.118, 0.12],
+        [0.124, 0.122, 0.124],
+        [0.13, 0.112, 0.114],
+        [0.2, 0.104, 0.107],
+        [0.234, 0.094, 0.096],
+        [0.242, 0.07, 0.072],
+        [0.246, 0.004, 0.004],
+      ],
+      pot,
+      14,
+      Skin.Stone
+    )
+    k.tube([0.1, 0.2, 0.02], [0.17, 0.215, 0.03], 0.009, 0.009, tint(pot, 0.8), Skin.Plain, 5)
+    k.tube([0.17, 0.215, 0.03], [0.175, 0.17, 0.03], 0.009, 0.009, tint(pot, 0.8), Skin.Plain, 5)
+    k.tube([0.175, 0.17, 0.03], [0.11, 0.155, 0.02], 0.009, 0.009, tint(pot, 0.8), Skin.Plain, 5)
+    soft(k, -0.06, 0.2, 0.08, 0.03, 0.02, 0.01, 0x8a5634)
+    soft(k, 0.08, 0.13, -0.06, 0.025, 0.012, 0.012, 0x8a5634)
+  } else if (hat === 'coif') {
+    // A padded arming cap of brown linen, quilted in rings, with a lace
+    // under the chin. Worn alone it is the cheap helmet of the halberdier.
+    const cap = 0x8a6a45
+    tailor(
+      k,
+      [
+        [0.05, 0.09, 0.092, -0.014],
+        [0.12, 0.1, 0.107, -0.004],
+        [0.18, 0.095, 0.101, -0.006],
+        [0.218, 0.064, 0.07, -0.012],
+        [0.236, 0.004, 0.004, -0.014],
+      ],
+      cap,
+      14,
+      Skin.Fabric,
+      7
+    )
+    for (const y of [0.1, 0.15, 0.195])
+      tailor(
+        k,
+        [
+          [y - 0.003, y < 0.12 ? 0.101 : y < 0.17 ? 0.1 : 0.088, y < 0.12 ? 0.107 : y < 0.17 ? 0.106 : 0.094, -0.005],
+          [y + 0.003, y < 0.12 ? 0.101 : y < 0.17 ? 0.1 : 0.088, y < 0.12 ? 0.107 : y < 0.17 ? 0.106 : 0.094, -0.005],
+        ],
+        tint(cap, 0.6),
+        14
+      )
+    for (const s of [-1, 1])
+      k.beam([s * 0.085, 0.07, 0.0], [s * 0.03, 0.005, 0.06], 0.008, tint(cap, 0.7), 0.008, Skin.Plain)
+  } else {
+    // A hood with a shoulder cape and a long tail, in the colour of the lord.
+    tailor(
+      k,
+      [
+        [0.13, 0.1, 0.104, -0.004],
+        [0.17, 0.099, 0.104, -0.006],
+        [0.212, 0.076, 0.082, -0.014],
+        [0.236, 0.03, 0.036, -0.03],
+        [0.24, 0.003, 0.003, -0.034],
+      ],
+      c,
+      14,
+      Skin.Fabric,
+      4
+    )
+    curtain(
+      k,
+      [
+        [0.15, 0.104, 0.108, -0.004],
+        [0.08, 0.112, 0.112, -0.008],
+        [0.01, 0.12, 0.124, -0.01],
+      ],
+      c,
+      0.85
+    )
+    tailor(
+      k,
+      [
+        [0.02, 0.092, 0.098, 0.02],
+        [-0.035, 0.15, 0.14, 0.004, 0.06],
+        [-0.085, 0.188, 0.152, 0, 0.09],
+        [-0.1, 0.19, 0.154, 0, 0.09],
+      ],
+      tint(c, 0.9),
+      16,
+      Skin.Fabric,
+      7
+    )
+    for (let n = 0; n < 4; n++) {
+      const u = n / 4,
+        v = (n + 1) / 4
+      const q = (t: number): Vec => [0.01 * Math.sin(t * 5), 0.235 - t * 0.3, -0.04 - t * 0.1 - 0.06 * t * t]
+      k.beam(q(u), q(v), 0.036 - n * 0.006, tint(c, 0.86), 0.03 - n * 0.005, Skin.Fabric)
+    }
+  }
+}
+
+export type Garb = 'sword' | 'quilt' | 'jack' | 'gunner' | 'robber'
+const rags = [0x5a6b35, 0x6e5434, 0x5d5a4c, 0x4c5e3b, 0x7c6440],
+  soot = [0x2e2925, 0x3a3029, 0x27292b, 0x342b24, 0x2b2622]
+/** Clothes of a company, built on the plain tunic or the guard's surcote. */
+export function uniform(k: Kit, garb: Garb, herald: number, i: number) {
+  const l = heralds[herald]
+  if (garb === 'sword') {
+    garment(k, 'guard', l.coat, i, k, herald)
+    tailor(
+      k,
+      [
+        [0.262, 0.15, 0.121, -0.004],
+        [0.316, 0.152, 0.121, -0.004],
+      ],
+      0x7a8188,
+      16,
+      Skin.Stone
+    )
+    tailor(
+      k,
+      [
+        [0.704, 0.15, 0.094],
+        [0.737, 0.132, 0.084],
+        [0.772, 0.07, 0.066],
+      ],
+      0x8c949a,
+      14,
+      Skin.Stone
+    )
+    return
+  }
+  if (garb === 'gunner' || garb === 'robber') {
+    const cloth = l.dark ? soot : rags
+    const c = garb === 'robber' ? cloth[i % cloth.length] : tint(l.coat, 0.82)
+    garment(k, 'citizen', c, i % 2 ? i + 1 : i, k, herald)
+    if (garb === 'gunner') {
+      // A scorched leather apron, a bag of match cord and a powder horn.
+      tailor(
+        k,
+        [
+          [0.3, 0.12, 0.13, 0.03],
+          [0.54, 0.108, 0.104, 0.012],
+        ],
+        0x4a2c1c,
+        14,
+        Skin.Plain
+      )
+      k.beam([-0.1, 0.71, 0.05], [0.12, 0.5, 0.09], 0.016, l.trim, 0.012, Skin.Fabric)
+      k.tube([0.12, 0.5, 0.1], [0.16, 0.42, 0.09], 0.024, 0.01, 0xe4d2a8, Skin.Plain, 6)
+      soft(k, -0.12, 0.47, 0.03, 0.035, 0.045, 0.035, 0x6a4a2a)
+      tailor(
+        k,
+        [
+          [0.704, 0.148, 0.09],
+          [0.73, 0.13, 0.08],
+          [0.76, 0.06, 0.055],
+        ],
+        l.coat,
+        14,
+        Skin.Fabric
+      )
+    } else {
+      // Patches of other cloth and a torn hem.
+      for (let n = 0; n < 4; n++) {
+        const a = n * 1.9 + i,
+          y = 0.42 + (n % 3) * 0.1
+        const x = Math.sin(a) * 0.12,
+          z = Math.cos(a) * 0.095
+        k.at(x * 1.04, y, z * 1.06, a, () =>
+          k.quad(
+            [-0.035, -0.03, 0],
+            [0.035, -0.032, 0],
+            [0.032, 0.03, 0],
+            [-0.03, 0.033, 0],
+            cloth[(i + n + 2) % 5],
+            Skin.Fabric
+          )
+        )
+      }
+      for (let n = 0; n < 9; n++) {
+        const a = (n * tau) / 9 + i
+        const p = (u: number, h: number): Vec => [Math.sin(u) * 0.15, h, Math.cos(u) * 0.114]
+        k.tri(
+          p(a - 0.25, 0.36),
+          p(a + 0.25, 0.36),
+          p(a + 0.05 * Math.sin(n * 3), 0.31 - 0.02 * (n % 3)),
+          tint(c, 0.85),
+          Skin.Fabric
+        )
+      }
+      k.beam([-0.11, 0.72, 0.06], [0.11, 0.52, 0.1], 0.018, 0x5a3a22, 0.012, Skin.Plain)
+    }
+    return
+  }
+  // Gambeson for the halberdiers, a shorter jack for the crossbows. Many
+  // vertical channels of quilting carry the light round the body.
+  const long = garb === 'quilt'
+  const c = long ? tint(l.coat, 1.04) : 0xb49a6c
+  const hem = long ? 0.262 : 0.34
+  tailor(
+    k,
+    [
+      [hem, 0.158, 0.128, -0.003, 0.045],
+      [hem + 0.03, 0.156, 0.126, -0.003, 0.045],
+      [0.42, 0.136, 0.106, 0, 0.042],
+      [0.5, 0.122, 0.095, 0, 0.04],
+      [0.56, 0.124, 0.096, 0, 0.038],
+      [0.62, 0.136, 0.102, 0.003, 0.034],
+      [0.67, 0.15, 0.108, 0.003, 0.03],
+      [0.706, 0.158, 0.098, 0, 0.025],
+      [0.736, 0.132, 0.084],
+      [0.762, 0.074, 0.068],
+      [0.79, 0.064, 0.06],
+    ],
+    c,
+    28,
+    Skin.Fabric,
+    14
+  )
+  tailor(
+    k,
+    [
+      [hem - 0.004, 0.162, 0.131, -0.003, 0.045],
+      [hem + 0.014, 0.161, 0.13, -0.003, 0.045],
+    ],
+    long ? l.trim : l.coat,
+    28,
+    Skin.Fabric,
+    14
+  )
+  // Stitched channels: dark seams down the body, following its swell.
+  const seam = tint(c, 0.62)
+  const prof: [number, number, number][] = [
+    [hem + 0.02, 0.16, 0.13],
+    [0.42, 0.139, 0.109],
+    [0.5, 0.125, 0.098],
+    [0.56, 0.127, 0.099],
+    [0.62, 0.139, 0.105],
+    [0.68, 0.153, 0.11],
+  ]
+  for (let j = 0; j < 16; j++) {
+    const a = ((j + 0.5) * tau) / 16
+    if (Math.abs(Math.sin(a)) > 0.97) continue
+    for (let r = 1; r < prof.length; r++) {
+      const p = ([y, w, d]: [number, number, number]): Vec => [Math.sin(a) * w, y, Math.cos(a) * d]
+      if (prof[r][0] <= prof[r - 1][0]) continue
+      k.beam(p(prof[r - 1]), p(prof[r]), 0.006, seam, 0.004, Skin.Plain)
+    }
+  }
+  for (const [y, w, d] of [prof[1], prof[4]])
+    tailor(
+      k,
+      [
+        [y - 0.004, w + 0.002, d + 0.002],
+        [y + 0.004, w + 0.002, d + 0.002],
+      ],
+      seam,
+      28
+    )
+  tailor(
+    k,
+    [
+      [0.495, 0.126, 0.099],
+      [0.53, 0.125, 0.098],
+    ],
+    hide,
+    16
+  )
+  k.box(-0.012, 0.512, 0.1, 0.04, 0.03, 0.012, Gold)
+  for (let n = 0; n < 6; n++)
+    soft(k, 0.004, 0.57 + n * 0.035, 0.1 + 0.006 * Math.sin(n), 0.007, 0.007, 0.006, 0x3d2a1c)
+  tailor(
+    k,
+    [
+      [0.718, 0.052, 0.048],
+      [0.8, 0.046, 0.039, 0.005],
+    ],
+    faces[i % faces.length],
+    10
+  )
+  if (long) arms(k, herald, 0.638, 0.108, 0.05, l.charge)
+  else {
+    // The bolts hang at the right hip, fletched in the lord's colours.
+    k.box(0.13, 0.42, 0.02, 0.07, 0.16, 0.06, 0x5b3520)
+    k.box(0.13, 0.5, 0.02, 0.078, 0.02, 0.068, Gold)
+    for (let n = 0; n < 5; n++) {
+      const x = 0.112 + (n % 3) * 0.016,
+        z = 0.005 + Math.floor(n / 3) * 0.025
+      k.beam([x, 0.5, z], [x, 0.56, z], 0.008, Oak, 0.008, Skin.Plain)
+      k.tri([x, 0.56, z], [x, 0.53, z - 0.012], [x, 0.53, z + 0.012], n % 2 ? l.coat : cloth)
+    }
+    k.beam([0.1, 0.52, 0.05], [0.04, 0.53, 0.09], 0.012, hide, 0.01, Skin.Plain)
+  }
 }

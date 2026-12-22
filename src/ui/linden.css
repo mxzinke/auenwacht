@@ -1,0 +1,359 @@
+/* The court linden: a painted tree with leaves to tap, and the guild letters. */
+#dialog.d-linden {
+  width: min(1060px, 100%);
+  padding: 16px 20px 20px;
+}
+.linden-motto {
+  margin: -4px 0 10px;
+  text-align: center;
+  font: italic 500 16px/1.3 var(--serif);
+  color: var(--soft);
+}
+.linden {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 16px;
+  align-items: start;
+}
+.linden-tree {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 14px;
+  background:
+    radial-gradient(90% 70% at 50% 35%, rgb(255 236 170 / 0.14), transparent 70%),
+    linear-gradient(#1f3330, #162523 70%, #13201b);
+  overflow: hidden;
+}
+.linden-wood {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.linden-wood .grass {
+  fill: #2c4a2a;
+}
+.linden-wood .canopy circle {
+  fill: #2f5a35;
+  opacity: 0.38;
+}
+.linden-wood .trunk {
+  fill: #5b3d27;
+  stroke: #3a2516;
+  stroke-width: 2;
+}
+.linden-wood .branch {
+  fill: none;
+  stroke: #5b3d27;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+/* A leaf: a bud with its ring, open, fresh, golden or withered in the grass. */
+.linden-tree .leaf,
+.big-leaves .leaf {
+  position: absolute;
+  width: 8%;
+  aspect-ratio: 1;
+  padding: 0;
+  transform: translate(-50%, -50%) rotate(var(--turn));
+  background: none;
+  border-radius: 50%;
+}
+.leaf svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.leaf .blade {
+  fill: #74807a;
+  stroke: #2b3430;
+  stroke-width: 1;
+}
+.leaf .rib {
+  fill: none;
+  stroke: rgb(20 30 20 / 0.45);
+  stroke-width: 1;
+}
+.leaf .ring {
+  fill: none;
+  stroke: #e8c76a;
+  stroke-width: 1.6;
+  transform: rotate(-90deg);
+  transform-origin: 12px 12px;
+}
+.leaf.open .blade {
+  fill: #5fae4f;
+  stroke: #24461f;
+}
+.leaf.gold .blade {
+  fill: #e5bd4c;
+  stroke: #7a5718;
+}
+.leaf.fresh .blade {
+  filter: drop-shadow(0 0 5px #c6f28a);
+}
+.leaf.fresh {
+  animation: rustle 2.4s ease-in-out infinite;
+}
+@keyframes rustle {
+  50% {
+    transform: translate(-50%, -50%) rotate(calc(var(--turn) + 8deg));
+  }
+}
+.leaf.withered .blade {
+  fill: #7a5a35;
+  stroke: #4a3520;
+}
+.leaf.withered text {
+  font: 700 10px/1 var(--sans);
+  fill: #f1dfbd;
+  transform: rotate(calc(var(--turn) * -1));
+  transform-origin: 12px 12px;
+}
+.leaf.chosen svg {
+  filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 3px #fff6d0);
+}
+.leaf:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.linden-tree .bough {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 3px 5px;
+  transform: translate(-50%, -50%);
+  border-radius: 14px;
+  background: rgb(13 22 20 / 0.72);
+  color: #efe3c4;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bough .crest,
+.linden-bough .crest {
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+.linden-tree .bough.chosen {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.linden-tree .bough.gold {
+  color: #ffe08a;
+}
+.linden-tree .seal {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #d9584a, #8e1f17 70%);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.5);
+}
+.linden-tree .seal.ready {
+  animation: beckon 1.8s ease-in-out infinite;
+}
+.linden-tree .seal.held {
+  background: radial-gradient(circle at 40% 35%, #f3d36f, #9d6f17 70%);
+}
+@keyframes beckon {
+  50% {
+    box-shadow: 0 0 0 6px rgb(217 88 74 / 0.25);
+  }
+}
+.linden-tree .plaque {
+  position: absolute;
+  display: grid;
+  transform: translate(-50%, -50%);
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #e8d6ad;
+  color: #3b2414;
+  text-align: center;
+  line-height: 1.1;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
+}
+.plaque small {
+  font: italic 500 11px/1.2 var(--serif);
+  color: #6b4f33;
+}
+.plaque b {
+  font: 700 14px/1.2 var(--serif);
+}
+
+/* The chosen bough beside the tree. */
+.linden-bough {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--veil-1, rgb(255 255 255 / 0.05));
+}
+.linden-bough header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.linden-bough header .crest {
+  width: 30px;
+  height: 30px;
+}
+.linden-bough h3 {
+  margin: 0;
+  font: 700 19px/1.15 var(--serif);
+}
+.linden-bough header small {
+  color: var(--soft);
+}
+.big-leaves {
+  display: flex;
+  justify-content: space-between;
+}
+.big-leaves .leaf {
+  position: relative;
+  width: 46px;
+  transform: none;
+}
+.big-leaves .leaf.fresh {
+  animation: none;
+}
+.leaf-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.18);
+}
+.leaf-card h3 {
+  margin: 0 0 2px;
+  font: 700 17px/1.2 var(--serif);
+}
+.leaf-card p {
+  margin: 0 0 6px;
+}
+.leaf-card small {
+  color: var(--soft);
+}
+.leaf-card .choice {
+  margin-top: 8px;
+}
+.leaf-card.open h3 {
+  color: #9fdc85;
+}
+.letter-line {
+  margin: 0;
+}
+.wax {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 7px;
+  vertical-align: -2px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #d9584a, #8e1f17 70%);
+}
+.linden-door {
+  position: relative;
+}
+.linden-door .news {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8fdc6a;
+  box-shadow: 0 0 0 2px var(--glass);
+}
+
+/* The guild letter: two parchments, gain in green, price in red. */
+#dialog.d-charter {
+  width: min(720px, 100%);
+}
+.charter-rule {
+  margin: 0 0 12px;
+  color: var(--soft);
+}
+.parchments {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.parchment {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 18px 18px 16px;
+  border-radius: 4px 7px 5px 8px / 7px 4px 8px 5px;
+  color: #3a2414;
+  background:
+    radial-gradient(120% 90% at 60% 0, rgb(255 250 232 / 0.7), transparent 60%),
+    radial-gradient(140% 120% at 50% 45%, transparent 62%, rgb(142 98 48 / 0.3)), #ead8b0;
+}
+.parchment.held {
+  box-shadow: inset 0 0 0 2px #9d6f17;
+}
+.parchment h3 {
+  margin: 0;
+  font: 700 21px/1.15 var(--serif);
+}
+.parchment p {
+  margin: 0;
+}
+.parchment .gain {
+  color: #2f6b22;
+}
+.parchment .gain::before {
+  content: '+ ';
+  font-weight: 700;
+}
+.parchment .price {
+  color: #a12f14;
+}
+.parchment .price::before {
+  content: '− ';
+  font-weight: 700;
+}
+.parchment .warn {
+  font-size: 14px;
+  color: #8a3b0a;
+}
+.parchment .sealed {
+  font: italic 500 15px/1.3 var(--serif);
+  color: #6b4f33;
+}
+
+/* A thumb chooses a bough, then the leaves are large. */
+@media (max-width: 760px), (max-height: 560px) {
+  .linden {
+    grid-template-columns: 1fr;
+  }
+  .linden-tree .bough span {
+    display: none;
+  }
+  .linden-tree .leaf {
+    pointer-events: none;
+  }
+  .big-leaves .leaf {
+    width: 52px;
+  }
+  .parchments {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 1/1) {
+  .linden {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .leaf.fresh,
+  .linden-tree .seal.ready {
+    animation: none;
+  }
+}

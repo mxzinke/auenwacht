@@ -1,3 +1,4 @@
+import { trialName } from './ui/trial'
 import { invoke } from '@tauri-apps/api/core'
 import { desktop } from './engine'
 import { AUTO, SAVE, read, write } from './ui/settings'
@@ -81,7 +82,9 @@ export function summary(
         (castles === 1 ? 'Burg' : 'Burgen') +
         ' · ' +
         r.quests +
-        (r.quests === 1 ? ' Bitte' : ' Bitten')
+        (r.quests === 1 ? ' Bitte' : ' Bitten') +
+        ' · ' +
+        trialName(s.trial)
       : modes[s.mode] + ' · ' + lands[s.land]
     const date = typeof s.written === 'number' && Number.isFinite(s.written) ? new Date(s.written) : undefined
     const stamp =

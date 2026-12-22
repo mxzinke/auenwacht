@@ -26,7 +26,7 @@ Gegen Räuber hilft er nur mit den Leuten, die er hat. Für jeden neuen Trupp br
 
 | Titel | Ansehen | Dazu |
 | --- | --- | --- |
-| Burgherr | 10 | eine Ringmauer |
+| Burgherr | 10 | eine Mauer rings um die Siedlung |
 | Freiherr | 30 | ein verbündetes Haus, Gunst 50 |
 | Graf | 80 | zwei Burgen, drei verbündete Häuser, Gunst 55 |
 | Fürst der Hirschmark | 160 | drei Burgen, alle fünf Häuser, Gunst 65 |
@@ -66,7 +66,7 @@ Was übrig bleibt, nimmt der Markt. Und wenn ein Heer vor der Mark lagert, schic
 
 ## Volle Kammern, leere Schüsseln
 
-Im Keller der Burg ist Platz für 50 Stück von jeder Ware. Jeder **Speicher** gibt 50 dazu, drei davon genügen für alles. Eure Taler liegen in der Schatzkammer. Sie fasst 60, mit Ringmauer 120 und in der ganzen Burg 200. Ist etwas voll, warten die Träger vor der Tür. Geschenke und Beute stapeln sich so lange im Hof.
+Im Keller der Burg ist Platz für 50 Stück von jeder Ware. Jeder **Speicher** gibt 50 dazu, drei davon genügen für alles. Eure Taler liegen in der Schatzkammer. Sie fasst 60, mit Palas 120 und in der ganzen Burg 200. Ist etwas voll, warten die Träger vor der Tür. Geschenke und Beute stapeln sich so lange im Hof.
 
 Der Vogt sagt Euch, für wie viele Mahlzeiten die Speise reicht. Hört auf ihn.
 
@@ -149,6 +149,13 @@ Eine geschlossene Mauer mit Toren hält Diebe und Nachtbrenner von allem fern, w
 
 Wie hart das alles wird, wählt Ihr beim Aufbruch in ein neues Land: **Gemächlich**, **Ritterlich** oder **Eisern**.
 
+### Wind und Wetter
+
+* **Landregen** freut Felder, Reben und Hopfen. Dem Köhler macht er das Holz nass, dafür löschen sich Brände leichter.
+* **Sturm** treibt die Mühlen an. Maurer und Fischer bleiben im Haus.
+* **Gewitter** kündigen sich an. In einer größeren Siedlung schlägt der Blitz mitunter in ein Dach. Kirchen und Wachtürme ziehen ihn auf sich, ihre Nachbarn haben Ruhe.
+* **Schnee** macht die Träger langsam, ein Schneesturm noch mehr.
+
 ## Die Grenzwacht: die ersten vier Minuten
 
 1. **Die Schmiede.** Wählt links oben den Rat des Vogts **Schmiede errichten**. Östlich der Burg liegt eine freie Wiese vor dem Fluss. Dort weist Euch der Baumeister Grund und Weg. Dreht den Plan mit **R** oder dem runden Pfeil, bis die Tür in die gewünschte Himmelsrichtung weist. Steht das Haus grün vor Euch, gebt den Bau frei. Mit dem Finger tippt Ihr ein zweites Mal auf dieselbe Stelle oder auf **Bauen**.
@@ -191,6 +198,7 @@ Wer den Frieden sucht, lässt früh eine Mine abstecken. Beim Händler gekauftes
 
 ![Die Bogenschützen halten Wacht über dem Burgtor](wehrgang.jpg)
 
+* **Stadtmauer.** In der Hirschmark schlägt Euch der Baumeister unter **Bauen** und **Wehr** einen Ring um die ganze Siedlung vor, mit einem Tor an jeder Straße. Wasser und Felsen spart er aus. Gefällt Euch die Linie nicht, zieht sie selbst von Ecke zu Ecke. Bezahlt wird Stück für Stück, so wie die Maurer vorankommen. Wächst die Stadt über ihre Mauer hinaus, fragt ihn erneut. Er führt den Ring weiter hinaus und trägt das alte Stück ab, sobald der neue geschlossen ist. Eine Palisade lässt sich als Ganzes in Stein bauen.
 * **Palisade und Steinmauer.** Zieht von Pfosten zu Pfosten. Beim Wechsel zum Torhaus merkt sich der Baumeister den letzten Pfosten. Die Pfähle könnt Ihr später Stück für Stück durch Stein ersetzen.
 * **Torhaus.** Lasst für ein eigenes Tor etwa anderthalb bis viereinhalb Schritt Platz. Eure Leute passieren es auch geschlossen. Öffnet es, kann auch der Gegner hindurch. Nach dem Bau der Schmiede verstärken zwei Eisen das Tor mit einem **Fallgitter**.
 * **Wachturm und Wehrgang.** Baut einen Wachturm oder gebt am **Hof** unter **Burg** den Wehrgang in Auftrag. Wählt den fertigen Bau und ruft die Schützen hinauf. Ein Trupp findet Platz. Von den Zinnen reichen die Pfeile drei Schritt weiter. Ein neuer Marschbefehl ruft den Trupp zurück ins Feld.

@@ -103,6 +103,14 @@ function outside(a: App, { season }: Day) {
   if (wet > 0.3 && season !== 3) return 'Der Regen ist abgezogen.'
   return a.night > 0.5 ? 'Die Nacht ist klar.' : 'Der Himmel ist klar.'
 }
+/** The peasants' rule for a year out of the ordinary. */
+function cropSaying(a: App) {
+  const c = a.state.realm?.diet.crop
+  if (!c) return ''
+  return c < 0
+    ? '<p class="crop lean"><b>Ein mageres Jahr.</b> Ist der Mai recht heiß und trocken, kriegt der Bauer kleine Brocken.</p>'
+    : '<p class="crop fat"><b>Ein fettes Jahr.</b> Ist der Mai kühl und nass, füllt\'s dem Bauern Scheun und Fass.</p>'
+}
 export function almanac(a: App) {
   const d = today(a.state.tick, yearOf(a)),
     f = feast(d),
@@ -114,6 +122,7 @@ export function almanac(a: App) {
     '</h3><p>' +
     (outside(a, d) + ' ' + escape(crops)) +
     '</p>' +
+    cropSaying(a) +
     (f
       ? '<p class="feast"><b>' +
         (f.gap === 0 ? 'Heute ist ' : f.gap === 1 ? 'Morgen ist ' : 'In ' + f.gap + ' Tagen ist ') +

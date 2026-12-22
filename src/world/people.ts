@@ -13,6 +13,12 @@ import {
   mix,
   built,
   radius,
+  homes,
+  mirror,
+  valour,
+  engine,
+  type Troop,
+  type Kind,
 } from '../state'
 import { Kit } from './kit'
 import { actorLayer, mirrorLayer, sunLayer } from './visibility'
@@ -50,15 +56,79 @@ import {
   humerus,
   radiusBone,
   type Role,
+  type Hat,
+  type Garb,
   liveries,
+  uniform,
 } from './figures'
+import { heralds, liveryOf, night } from './liveries'
+import * as M from './mischief'
+import * as W from './weapons'
+import * as S from './smocks'
+import { Fumes } from './fumes'
 import { tourneySword } from './fair'
 import { bend, bounce, gesture as pose, Group, personKey, Roster, type Mime } from '../folk/roster'
 import { bench, dog, halo, lamp, outfits } from '../folk/props'
 import { smooth } from './random'
-import type { Pilgrims, Wagon } from '../realm'
+import type { Pilgrims, Plots, Realm, Wagon } from '../realm'
 
 const iron = 0xa7adb2
+type V3 = [number, number, number]
+/** Targets for the right and the left hand; null leaves a hand swinging. */
+type Hands = [V3 | null, V3 | null]
+type Wield = (
+  strike: number,
+  breathing: number,
+  advance: number,
+  lean: number,
+  drop: number,
+  far: boolean
+) => Hands | undefined
+type Tool = 'axe' | 'pick' | 'hammer' | 'sickle' | 'staff' | 'rod' | 'plan' | 'measure'
+const turn = new T.Euler(),
+  spot = new T.Vector3(),
+  ember = new T.Vector3(),
+  hull = new T.Box3(),
+  push: [number, number, number] = [0, 0, 0]
+const flames = [0xffc65a, 0xff9a3a, 0xff7424]
+/** A burning roof, with what the painter needs to know about the house. */
+interface Burn {
+  heat: number
+  at: Point
+  cx: number
+  cz: number
+  hx: number
+  hz: number
+  top: number
+  eave: number
+  ground: number
+  yaw: number
+  /** Where the bucket line stands, from the fire to the water. */
+  line: Point[]
+  lit: number
+  out: number
+  /** Where on the roof it caught; it spreads from there with the heat. */
+  u: number
+  v: number
+  flame: number
+  smoke: number
+  spark: number
+  steam: number
+}
+interface Wain {
+  cart: Part
+  sacks: Part
+  yoke: Part
+}
+const axis = (rx: number, ry: number, rz: number, x: number, y: number, z: number) =>
+  spot.set(x, y, z).applyEuler(turn.set(rx, ry, rz))
+const lerp3 = (a: V3, b: V3, k: number): V3 => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)]
+const into = (since: number, a: number, b: number, w = 5) =>
+  smooth(clamp((since - a) / w)) * (1 - smooth(clamp((since - b) / w)))
+/** Height of the pitch kettle over the castle gate. */
+const CASTLE_GATE = 2.6
+/** Ticks a missile is in the air. */
+const flight = (arm: string) => (arm === 'arrow' ? 6 : arm === 'bolt' ? 4 : arm === 'ball' ? 5 : 1)
 const off = new T.Object3D(),
   base = new T.Object3D(),
   matrix = new T.Matrix4()
@@ -153,13 +223,15 @@ interface Wardrobe {
   heads: Part[]
   distant?: Part
   skirt?: Part
+  /** Mail sleeves and gauntlets rather than a shirt and bare hands. */
+  armoured?: boolean
 }
 type Make = (k: Kit, max?: number) => Part
-function tailor(make: Make, role: Role, c: number, n: number) {
+function tailor(make: Make, role: Role, c: number, n: number, herald?: number) {
   const k = new Kit(),
     heads: Part[] = []
   const skirt = new Kit()
-  garment(k, role, c, n, skirt)
+  garment(k, role, c, n, skirt, herald)
   const capacity = role === 'guard' ? 40 : role === 'citizen' ? 18 : 1
   const headCount = role === 'guard' ? 3 : 1
   for (let i = 0; i < headCount; i++) {
@@ -318,8 +390,66 @@ const freight: Partial<Record<Building['kind'], number>> = {
   bakery: 4,
   fisher: 6,
   mine: 5,
+  mason: 12,
+  kiln: 7,
+  smelter: 9,
+  armoury: 10,
+  powder: 11,
+  sawmill: S.Load.Boards,
+  hops: S.Load.Hops,
+  brewery: S.Load.Beer,
+  vineyard: S.Load.Grapes,
+  press: S.Load.Wine,
+  sheepfold: S.Load.Wool,
+  tannery: S.Load.Leather,
+  weaver: S.Load.Cloth,
+}
+/** What goes back from the store to the workshop. */
+const fetches: Partial<Record<Building['kind'], number>> = {
+  mill: 2,
+  bakery: 3,
+  mason: 13,
+  brewery: 2,
+  press: S.Load.Grapes,
+  tannery: S.Load.Hides,
+  weaver: S.Load.Wool,
+}
+/** Coat, face and apron of the new trades: two of each, the second often a woman. */
+const smocks: Partial<Record<Kind, { c: number; n: [number, number]; apron?: number; head?: Role }>> = {
+  sawmill: { c: 0x6b5a45, n: [2, 4] },
+  hops: { c: 0x5d6b3a, n: [0, 6] },
+  brewery: { c: 0x7a5a3a, n: [3, 8], apron: 0xe9dfc8 },
+  tavern: { c: 0x7a2e2a, n: [8, 1], apron: 0xf1e6cc },
+  vineyard: { c: 0x5e4660, n: [6, 0] },
+  sheepfold: { c: 0x8a7b64, n: [2, 4], head: 'pilgrim' },
+  tannery: { c: 0x5f5446, n: [2, 8], apron: 0x5a3520 },
+  weaver: { c: 0x3e5a7a, n: [1, 7] },
+}
+/** What the crafts of 0.4 work with: the mason's mallet, the charcoal
+ * burner's axe, the smelter's poker. */
+const labour: Partial<Record<Building['kind'], Tool>> = {
+  farm: 'sickle',
+  woodcutter: 'axe',
+  mine: 'pick',
+  quarry: 'pick',
+  smithy: 'hammer',
+  mason: 'hammer',
+  kiln: 'axe',
+  smelter: 'pick',
+  armoury: 'hammer',
+  powder: 'hammer',
+  minster: 'hammer',
+  drill: 'staff',
 }
 
+/** Which way the door looks: towards the last bend of the road outside. */
+function door(b: Building) {
+  const road = b.path,
+    r = radius(b.kind)
+  for (let i = road.length - 1; i >= 0; i--)
+    if (dist(road[i], b.at) > r) return Math.atan2(road[i][0] - b.at[0], road[i][1] - b.at[1])
+  return b.bearing ?? 0
+}
 /** A delivery is accounted for at the store's centre. Visually the
  * carriers change direction at its threshold, never halfway through a
  * solid wall. Keep the simulation path intact for saves and travel time. */
@@ -475,15 +605,28 @@ export class People {
   private readonly eye = new T.Vector3()
   private range = 90
   private finery = 31
-  private obscured: T.InstancedMesh<T.BufferGeometry, T.MeshBasicMaterial>[]
+  private obscured: { mark: T.InstancedMesh; part: Part }[] = []
+  private form: T.BufferGeometry
+  private inks: T.MeshBasicMaterial[]
   private readonly fauna: Fauna
   /** Everyone in view, because beasts shy away from people. */
   private readonly crowd: number[] = []
   private shields: Part[]
   private loads: Part[]
+  private goods: Part[]
+  private craft: Record<
+    'saw' | 'paddle' | 'jug' | 'cup' | 'knife' | 'crook' | 'scraper' | 'yarn' | 'horse' | 'vat' | 'beam' | 'skeins',
+    Part
+  >
+  private cloaks: Part[]
+  private readonly garbs = new Map<string, Wardrobe>()
+  private coats = false
   private shadow: Part
   private readonly shade: T.MeshBasicMaterial
-  private readonly poses = new Map<number, { at: Point; yaw: number; walk: number; couch: number }>()
+  private readonly poses = new Map<
+    number,
+    { at: Point; yaw: number; walk: number; couch: number; men: number; routed: boolean }
+  >()
   private readonly mounts: Mounted[] = []
   private gear: Record<keyof ReturnType<typeof fieldkit>, Part>
   private readonly carriages = new Map<number, { at: Point; yaw: number; distance: number }>()
@@ -519,6 +662,44 @@ export class People {
   private marks: T.Mesh[]
   private spots: Spot[] = []
   private asleep = new Uint8Array(32)
+  private make: Make
+  private readonly outfits = new Map<string, Wardrobe>()
+  private readonly dyed = new Map<string, Part>()
+  readonly fumes: Fumes
+  private war: Record<string, Part>
+  /** The models of the houses, by town * 1000 + site, for roofs on fire. */
+  readonly roofs = new Map<number, T.Object3D>()
+  private readonly seat: Point = [0, 0]
+  private readonly burns = new Map<number, Burn>()
+  private readonly wains = new Map<number, Wain>()
+  private wain: { id: number; at: Point; yaw: number; tell: boolean; opened: number } | null = null
+  private train: { at: Point; yaw: number; walked: number; speed: number } | null = null
+  private readonly glows = new Float32Array(48)
+  private glowCount = 0
+  private helpers?: Wardrobe[]
+  private merchant?: Wardrobe
+  private herald = 0
+  private readonly seen = new Map<string, number>()
+  private readonly pours = new Map<string, number>()
+  private chips: { x: number; y: number; z: number; vx: number; vy: number; vz: number; born: number }[] = []
+  private masters: Wardrobe[] = []
+  private wield?: Wield
+  private crouch = 0
+  private stoop = 0
+  private fall = 0
+  private crest?: Part
+  private fallen: { at: Point; yaw: number; born: number; u: Squad; l: number; n: number }[] = []
+  private dropped: { at: Point; yaw: number; born: number; l: number }[] = []
+  private camps = new Map<
+    string,
+    {
+      fires: Point[]
+      tents: { at: Point; yaw: number }[]
+      carts: { at: Point; yaw: number }[]
+      heart: Point
+      yaw: number
+    }
+  >()
 
   constructor(
     private land: Land,
@@ -531,6 +712,9 @@ export class People {
       this.parts.push(part)
       return part
     }
+    this.make = make
+    this.fumes = new Fumes(plume)
+    this.group.add(this.fumes)
     this.shade = new T.MeshBasicMaterial({
       map: plume,
       color: 0x171418,
@@ -601,25 +785,37 @@ export class People {
       shape.cylinder(s * 0.061, 0.05, 0, 0.046, 0.054, 0.336, Cream, 7)
       shape.cylinder(s * 0.151, 0.419, 0, 0.038, 0.049, 0.297, Cream, 7)
     }
-    const form = shape.geometry()
-    this.obscured = this.guards.map(({ body: { mesh } }, side) => {
-      const ink = new T.MeshBasicMaterial({
-        color: side ? 0xff7357 : 0x65ceff,
-        transparent: true,
-        opacity: 0.54,
-        fog: false,
-        depthWrite: false,
-        depthFunc: T.GreaterDepth,
-      })
-      const mark = new T.InstancedMesh(form, ink, mesh.instanceMatrix.count)
-      mark.instanceMatrix = mesh.instanceMatrix
-      mark.frustumCulled = false
-      mark.layers.set(2)
-      this.colours.add(mark)
-      return mark
-    })
+    this.form = shape.geometry()
+    this.inks = [0x65ceff, 0xff7357].map(
+      color =>
+        new T.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity: 0.54,
+          fog: false,
+          depthWrite: false,
+          depthFunc: T.GreaterDepth,
+        })
+    )
+    this.guards.forEach((w, side) => this.ink(w.body, side))
     this.shields = [0, 1].map(s => make(shield(s), 42))
     this.loads = [0, 1, 2, 3, 4, 5, 6].map(i => make(cargo(i), 75))
+    this.goods = Array.from({ length: S.loads }, (_, i) => make(S.load(S.Load.Boards + i), 40))
+    this.craft = {
+      saw: make(S.saw(), 8),
+      paddle: make(S.paddle(), 8),
+      jug: make(S.jug(), 32),
+      cup: make(S.jug(true), 32),
+      knife: make(S.knife(), 8),
+      crook: make(S.crook(), 8),
+      scraper: make(S.scraper(), 8),
+      yarn: make(S.yarn(), 8),
+      horse: make(S.bench('horse'), 8),
+      vat: make(S.bench('vat'), 8),
+      beam: make(S.bench('beam'), 8),
+      skeins: make(S.bench('skeins'), 8),
+    }
+    this.cloaks = [0x7a2e2a, 0x3e5a7a, 0x6b5a3a].map(c => make(S.cloak(c), 80))
     const arrow = new Kit()
     arrow.box(0, 0, 0, 0.028, 0.028, 0.776, Dark)
     arrow.box(0, 0, -0.334, 0.071, 0.036, 0.107, Cream)
@@ -644,6 +840,126 @@ export class People {
       arrow: make(arrow),
       spark: make(spark, 180),
     }
+    const { kettle, bracket } = W.cauldron()
+    const { cart, wheel: rim, block } = W.barrow()
+    const goods = W.goods()
+    const marks = W.badges()
+    const chip = new Kit()
+    chip.box(0, 0, 0, 0.05, 0.03, 0.04, 0x8a7a66)
+    this.war = {
+      sword: make(W.sword(), 24),
+      buckler: make(W.buckler(), 24),
+      crossbow: make(W.crossbow(), 24),
+      cord: make(W.cord(), 48),
+      bolt: make(W.bolt(), 16),
+      ball: make(W.ball(), 8),
+      truck: make(W.truck(), 16),
+      rammer: make(W.rammer(), 4),
+      linstock: make(W.linstock(), 4),
+      kettle: make(kettle, 4),
+      bracket: make(bracket, 4),
+      fire: make(W.campfire(), 4),
+      log: make(W.log(), 24),
+      pour: make(W.pour(), 4),
+      chip: make(chip, 64),
+      cart: make(cart, 8),
+      block: make(block, 8),
+      rim: make(rim, 16),
+      pace: make(marks.pace, 8),
+      blade: make(marks.blade, 8),
+      wall: make(marks.wall, 8),
+      ...Object.fromEntries(Object.entries(goods).map(([k, g]) => [k, make(g, 24)])),
+    }
+    const sacks = M.loot(),
+      barrels = M.casks(),
+      tied = M.stump()
+    Object.assign(this.war, {
+      torch: make(M.torch(), 8),
+      empty: make(sacks.empty, 8),
+      full: make(sacks.full, 8),
+      shut: make(barrels.shut, 12),
+      unshut: make(barrels.open, 12),
+      lid: make(barrels.lid, 12),
+      peek: make(barrels.peek, 2),
+      rule: make(M.rule(), 2),
+      stump: make(tied.stump, 2),
+      bonds: make(tied.bonds, 2),
+      pail: make(M.pail(), 16),
+      rafters: make(M.rafters(), 4),
+      sausages: make(M.sausages(), 2),
+    })
+  }
+  /** A heraldic silhouette that shows the company behind houses and hills. */
+  private ink(part: Part, side: number) {
+    const mark = new T.InstancedMesh(this.form, this.inks[side ? 1 : 0], part.mesh.instanceMatrix.count)
+    mark.instanceMatrix = part.mesh.instanceMatrix
+    mark.frustumCulled = false
+    mark.layers.set(2)
+    this.colours.add(mark)
+    this.obscured.push({ mark, part })
+  }
+  /** Things in a lord's colours, made the first time they are needed. */
+  private dye(key: string, kit: () => Kit, max = 16) {
+    let part = this.dyed.get(key)
+    if (!part) this.dyed.set(key, (part = this.make(kit(), max)))
+    return part
+  }
+  /** The clothes of a company, by its kind and its lord. */
+  private outfit(kind: Troop, l: number, marked = true): Wardrobe {
+    const plain = kind === 'spear' || kind === 'bow' || kind === 'ram' || kind === 'rider'
+    if (plain && l < 2) return this.guards[l]
+    const key = kind + ':' + l + (marked ? '' : '~')
+    let w = this.outfits.get(key)
+    if (w) return w
+    const h = heralds[l],
+      n = l * 3
+    const garb: Garb | 'guard' = plain
+      ? h.ragged
+        ? 'robber'
+        : 'guard'
+      : kind === 'sword'
+        ? 'sword'
+        : kind === 'halberd'
+          ? 'quilt'
+          : kind === 'crossbow'
+            ? 'jack'
+            : 'gunner'
+    const hats: (Hat | undefined)[] =
+      garb === 'robber'
+        ? h.dark
+          ? ['hood', 'hood', 'hood']
+          : ['pot', undefined, 'hood']
+        : garb === 'guard'
+          ? h.iron
+            ? ['bascinet', 'kettle']
+            : [undefined, undefined, undefined]
+          : garb === 'sword'
+            ? h.iron
+              ? ['bascinet', 'bascinet']
+              : ['kettle', 'bascinet']
+            : garb === 'quilt'
+              ? ['kettle', 'coif']
+              : garb === 'jack'
+                ? ['hood', 'kettle']
+                : ['hood', undefined]
+    const k = new Kit()
+    if (garb === 'guard') garment(k, 'guard', h.coat, n, k, l)
+    else uniform(k, garb, l, n)
+    const civil = garb === 'robber' || garb === 'gunner'
+    w = {
+      role: 'guard',
+      body: this.make(k, 40),
+      armoured: !civil && garb !== 'jack',
+      heads: hats.map((hat, i) => {
+        const head = new Kit()
+        visage(head, civil && !hat ? 'citizen' : 'guard', h.coat, civil ? n + i * 2 : n + i, hat)
+        return this.make(head, 16)
+      }),
+    }
+    // Nobody has noticed the night visitors yet: no outline through walls.
+    if (marked) this.ink(w.body, l > 0 ? 1 : 0)
+    this.outfits.set(key, w)
+    return w
   }
   // Solve the elbow from the shoulder and the actual grip. The preferred
   // bend points out and back, then gets projected perpendicular to the arm.
@@ -697,15 +1013,16 @@ export class People {
     costume?: Wardrobe,
     size = 1,
     gesture = 0,
-    tool?: 'axe' | 'pick' | 'hammer' | 'sickle' | 'staff' | 'rod',
+    tool?: Tool,
     travelled?: number
   ) {
-    const { who, small, seated, lit } = this
+    const { who, small, seated, lit, wield, crouch, stoop, fall, crest } = this
     let mime = this.mime,
       since = 9
     this.who = 0
     this.small = this.seated = this.lit = false
-    this.mime = undefined
+    this.mime = this.wield = this.crest = undefined
+    this.crouch = this.stoop = this.fall = 0
     const guest = who ? this.roster.guest(who) : undefined
     if (guest) {
       guest.seen = this.frameNo
@@ -741,20 +1058,20 @@ export class People {
     }
     const clothes = costume ?? (soldier ? this.guards[soldier.side] : this.bodies[n % this.bodies.length])
     const tourney = clothes.role === 'champion'
-    const guard = !!soldier || tourney
+    const guard = clothes.armoured ?? (!!soldier || tourney)
     const breathing = Math.sin(t * 2.9 + n * 1.72)
     const reach = clothes.skirt ? 0.142 : 0.174
     const phase = (travelled === undefined ? t * 9.85 : (travelled * tau) / (4 * reach * scale)) + n * 2.7
     const step = Math.sin(phase),
       lift = Math.cos(phase)
     const stride = reach * pace * (Math.asin(step) * 0.525 + step * 0.175)
-    const drop = 1.169 * stride * stride
+    const drop = 1.169 * stride * stride + crouch
     const swing = tool ? Math.max(0, Math.sin(t * 4.8 + n)) ** 0.45 : 0
     const distant = distance > this.finery && !guest && !seated && clothes.distant
     frame(p[0], y + 0.034, p[1], yaw)
     this.shadow.emit(0, 0, 0, 0, 0, 0, 0.607, 0.6, 0.495)
     const hop = mime ? bounce(mime, t) : 0
-    frame(p[0], y - drop * scale + hop * scale - (seated ? 0.187 : 0), p[1], yaw, scale)
+    frame(p[0], y - drop * scale + hop * scale - (seated ? 0.187 : 0) + fall * 0.06, p[1], yaw, scale, -fall)
     if (lit) {
       this.halo.emit(0, 0.05, 0.32, 0, 0, 0, 3.4, 1, 3.4)
       this.props.lamp.emit(-0.183, 0.4, 0.08)
@@ -765,7 +1082,7 @@ export class People {
         this.kit.distantArm.emit(0.144 * d, shoulderHeight, 0, -0.139 - d * stride * 1.79)
         this.kit.distantLeg.emit(0.063 * d, hipHeight, 0, -d * stride * (clothes.skirt ? 0.78 : 2.25))
       }
-      if (load !== undefined) this.loads[load].emit()
+      if (load !== undefined) this.burden(load).emit()
       return
     }
     const walking = Math.min(1, pace)
@@ -808,39 +1125,66 @@ export class People {
             : tool && tool !== 'staff' && tool !== 'rod'
               ? 0.118 * (1 - swing)
               : 0.039 * walking)
-        : load === 4 || load === 6
+        : load === 4 || load === 6 || load === 12 || load === 13 || load === S.Load.Cloth
           ? 0.013
-          : 0.119)
+          : load === S.Load.Boards || load === S.Load.Wool || load === S.Load.Leather
+            ? 0.06
+            : 0.119) +
+      stoop
     const sway = 0.036 * walking * step + 0.011 * breathing
     const waist = 0.458
+    if (load === 12 || load === 13) {
+      // The hand cart rolls on the ground, ahead of the leaning body.
+      this.war.cart.emit(0, drop, 0, -lean * 0.4)
+      if (load === 12) this.war.block.emit(0, drop, 0, -lean * 0.4)
+      for (const s of [-1, 1])
+        this.war.rim.emit(s * 0.31, 0.2 + drop, 0.62, (travelled ?? t) / 0.2, s < 0 ? Math.PI : 0)
+    }
     base.matrix.multiply(matrix.makeTranslation(0, waist, 0))
     base.matrix.multiply(matrix.makeRotationX(lean))
     base.matrix.multiply(matrix.makeRotationZ(sway))
     base.matrix.multiply(matrix.makeTranslation(0, -waist, 0))
     if (soldier?.kind === 'bow') this.gear.quiver.emit()
     if (!soldier && !costume && this.land.season.value === 3) this.gear.hood.emit()
+    if (this.coats && !soldier && (!costume || costume.role === 'citizen')) this.cloaks[n % 3].emit()
     clothes.body.emit(0, 0, 0, 0, 0, 0, 1, 1 + breathing * 0.0045, 1 + breathing * 0.006)
     const look = 0.146 * Math.sin(t * 0.86 + n * 4.708) + 0.049 * Math.sin(t * 1.24 + n)
+    const nod =
+        0.041 * breathing - 0.74 * lean + (tool ? 0.126 : 0) + (mime ? 0.055 * Math.sin(t * 7.1) * settle : 0),
+      turn = look * (guard ? 0.79 : 1) * (1 - 0.7 * settle),
+      tip = -sway * 0.46 + (mime === 'think' ? 0.13 * settle : 0)
     clothes.heads[n % clothes.heads.length].emit(
       0,
       neckHeight + 0.003 * breathing,
       0.005,
-      0.041 * breathing - 0.74 * lean + (tool ? 0.126 : 0) + (mime ? 0.055 * Math.sin(t * 7.1) * settle : 0),
-      look * (guard ? 0.79 : 1) * (1 - 0.7 * settle),
-      -sway * 0.46 + (mime === 'think' ? 0.13 * settle : 0),
+      nod,
+      turn,
+      tip,
       small ? 1.31 : 1
     )
-    if (load !== undefined) this.loads[load].emit()
+    crest?.emit(0, neckHeight + 0.003 * breathing, 0.005, nod, turn, tip)
+    if (load !== undefined && load !== 12 && load !== 13) this.burden(load).emit()
     // Whoever carries a weapon or a tool talks with the other hand.
     const free = tool || soldier || lit ? -1 : 1
     if (soldier?.mail) this.kit.mail.emit()
+    const hands = wield?.(strike, breathing, step * pace, lean, drop, distance > this.finery)
     for (const d of [1, -1]) {
       const advance = step * pace
       let x = d * 0.173,
         y = 0.388 + 0.024 * advance * advance,
         z = 0.041 - d * 0.118 * advance
-      if (d === 1) {
-        if (tool === 'staff') {
+      const held = hands?.[d === 1 ? 0 : 1]
+      if (held) [x, y, z] = held
+      else if (hands) {
+        // The other hand is free.
+      } else if (d === 1) {
+        if (tool === 'plan' || tool === 'measure') {
+          x = 0.17
+          y = tool === 'plan' ? 0.5 + 0.02 * breathing : 0.47
+          z = tool === 'plan' ? 0.2 : 0.16
+          if (tool === 'plan') this.war.plan.emit(x - 0.05, y + 0.01, z + 0.02, 0.2, 0, 1.4)
+          else this.war.rod.emit(x, y + 0.02, z + 0.02, 0.05 + 0.02 * breathing, 0, -0.06)
+        } else if (tool === 'staff') {
           x = 0.193
           y = 0.548 + 0.025 * lift
           z = 0.218 - stride * 0.31
@@ -878,7 +1222,7 @@ export class People {
           x = 0.186
           y = 0.563 + 0.051 * strike + 0.012 * breathing
           z = 0.189 + 0.102 * strike - 0.024 * advance
-          this.pikes[soldier.side].emit(
+          this.pikeOf(this.herald).emit(
             x,
             y,
             z,
@@ -902,11 +1246,11 @@ export class People {
         x = 0.052
         y = 0.446
         z = 0.198
-      } else if (soldier?.shield || tourney) {
+      } else if ((soldier?.shield && !soldier.routed) || tourney) {
         x = -0.136
         y = 0.565 + 0.019 * breathing + 0.061 * strike
         z = 0.179 + 0.039 * strike
-        this.shields[soldier?.side ?? n % 2].emit(
+        this.shieldOf(soldier ? this.herald : n % 2).emit(
           x - 0.004,
           y,
           z + 0.043,
@@ -927,12 +1271,32 @@ export class People {
         x = 0.184 * d
         y = 0.471
         z = 0.225
+      } else if (load === 12 || load === 13) {
+        x = 0.19 * d
+        y = 0.44 + drop
+        z = 0.07
+      } else if (load === 8 || load === 10 || load === 11) {
+        if (d === 1) {
+          x = 0.16
+          y = 0.7
+          z = 0.06
+        }
+      } else if (load === S.Load.Boards || load === S.Load.Wool || load === S.Load.Leather) {
+        if (d === 1) {
+          x = 0.15
+          y = 0.75
+          z = load === S.Load.Boards ? 0.08 : -0.02
+        }
+      } else if (load === S.Load.Cloth) {
+        x = 0.17 * d
+        y = 0.5
+        z = 0.2
       } else if (soldier?.kind === 'ram') {
         x = 0.168 * d
         y = 0.438
         z = 0.187
       }
-      if (mime && !(d !== free && (tool || soldier || tourney)) && !(d < 0 && soldier?.shield)) {
+      if (mime && !hands && !(d !== free && (tool || soldier || tourney)) && !(d < 0 && soldier?.shield)) {
         const h = pose(mime, d, d === free, t)
         x = mix(x, h.x, settle)
         y = mix(y, h.y, settle)
@@ -968,11 +1332,12 @@ export class People {
     rank: number,
     travel: number,
     stride: number,
-    couch: number
+    couch: number,
+    l: number
   ) {
     // Horses have a substantial mesh. Only assemble the colours actually fielded.
-    const h = (this.mounts[u.side] ??= Object.fromEntries(
-      Object.entries(cavalry(u.side)).map(([key, k]) => {
+    const h = (this.mounts[l] ??= Object.fromEntries(
+      Object.entries(cavalry(l)).map(([key, k]) => {
         const part = new Part(
           this.group,
           k.geometry(),
@@ -1018,7 +1383,7 @@ export class People {
     base.matrix.multiply(matrix.makeRotationX(lean))
     base.matrix.multiply(matrix.makeScale(scale, scale, scale))
     base.matrix.multiply(matrix.makeTranslation(0, -waist, 0))
-    const clothes = this.guards[u.side]
+    const clothes = this.outfit('rider', l)
     clothes.body.emit()
     const turn = (0.097 * Math.sin(t * 0.86 + offset) + 0.081 * (rank === 1 ? -1 : rank === 2 ? 1 : 0)) * (1 - couch)
     clothes.heads[rank % clothes.heads.length].emit(
@@ -1045,24 +1410,60 @@ export class People {
     grip(1, ...LANCE_GRIP)
     grip(-1, -0.07, 1.2, 0.2)
   }
-  private company(u: Squad, t: number, dt: number) {
-    const pose = this.poses.get(u.id) ?? { at: u.at, yaw: Math.atan2(...u.facing), walk: 0, couch: 0 }
+  private company(u: Squad, t: number, dt: number, s: State) {
+    const pose = this.poses.get(u.id) ?? {
+      at: u.at,
+      yaw: Math.atan2(...u.facing),
+      walk: 0,
+      couch: 0,
+      men: 0,
+      routed: false,
+    }
     const yaw = Math.atan2(...u.facing)
     const d = dist(u.at, pose.at)
-    const walking = u.path.length > 0 && (!u.cooldown || d > 0.06)
+    let walking = u.path.length > 0 && (!u.cooldown || d > 0.06)
     const previous = pose.at
     pose.at = between(pose.at, u.at, u.entrance || d > 3 ? 1 : 1 - Math.exp(-dt * 13.4))
     pose.yaw += Math.atan2(Math.sin(yaw - pose.yaw), Math.cos(yaw - pose.yaw)) * (1 - Math.exp(-dt * 12.7))
     this.poses.set(u.id, pose)
-    const strike = u.last > 0 ? Math.sin(clamp((t * 10 - u.last) / 6.7) * Math.PI) : 0
+    const since = u.last > 0 ? t * 10 - u.last : 999
+    let strike = since < 6.7 ? Math.sin(clamp(since / 6.7) * Math.PI) : 0
     const size = u.kind === 'ram' ? Math.ceil(u.hp / 50) : Math.ceil(u.hp / 40)
     const lift = u.kind === 'ram'
+    const gun = u.kind === 'gun'
     const mounted = u.kind === 'rider'
+    // Thieves and fire-raisers come as companies of the enemy.
+    const plot = s.realm?.plots?.current
+    const rogue =
+      plot && (plot.kind === 'thieves' || plot.kind === 'torches') && plot.men.includes(u.id) ? plot : undefined
+    const l = rogue ? night : liveryOf(s, u)
+    this.herald = l
+    const fight = !!u.target && !walking
+    let laden = false
+    if (rogue?.step === 'fleeing') for (const n of rogue.sack) laden ||= n > 0
+    const fire = u.side === 0 && !fight && !rogue && !engine(u.kind) ? this.burnNear(u.at) : undefined
     pose.walk += dist(previous, pose.at)
     if (mounted) {
       const thrust = u.last > 0 ? clamp(1 - (t * 10 - u.last - 2) / 6) : 0
       pose.couch += (Math.max(thrust, clamp((u.charge - 210) / 390)) - pose.couch) * (1 - Math.exp(-dt * 12.7))
     }
+    // A blow that lands on the company makes the men flinch.
+    let flinch = 0
+    for (const h of s.strikes) {
+      if (h.hit.kind !== 'squad' || h.hit.id !== u.id) continue
+      const age = t * 10 - h.at - flight(h.arm)
+      if (age > 0 && age < 3) flinch = Math.max(flinch, Math.sin((age / 3) * Math.PI))
+    }
+    const recoil = gun
+      ? since < 2
+        ? (since / 2) * 0.34
+        : since < 30
+          ? 0.34
+          : 0.34 * (1 - smooth(clamp((since - 30) / 14)))
+      : 0
+    const cos = Math.cos(pose.yaw),
+      sin = Math.sin(pose.yaw)
+    const place = (x: number, z: number): Point => [pose.at[0] + x * cos + z * sin, pose.at[1] + z * cos - x * sin]
     if (lift) {
       frame(pose.at[0], this.land.walk(...pose.at), pose.at[1], pose.yaw)
       this.kit.ram.emit(0, 0, strike * 0.263)
@@ -1077,7 +1478,19 @@ export class People {
           )
       this.shadow.emit(0, 0.061, 0, 0, 0, 0, 1.67, 1, 2.314)
     }
-    for (let i = 0; i < size; i++) {
+    if (gun) {
+      const at = place(0, -recoil)
+      const f = place(0, 0.6 - recoil),
+        b = place(0, -0.6 - recoil)
+      const pitch = clamp(Math.atan2(this.land.walk(...b) - this.land.walk(...f), 1.2), -0.3, 0.3)
+      frame(at[0], this.land.walk(...at), at[1], pose.yaw, 1, pitch)
+      this.dye('gun' + l, () => W.bombard(l), 4).emit()
+      const roll = (pose.walk - recoil) / 0.13
+      for (const x of [-1, 1]) for (const z of [-0.42, 0.42]) this.war.truck.emit(x * 0.29, 0.13, z, roll, 0, 0)
+      this.shadow.emit(0, 0.04, 0, 0, 0, 0, 0.95, 1, 1.75)
+    }
+    // Men lost since the last picture fall where they stood.
+    const spot = (i: number): Point => {
       const s = i === 0 ? 0 : i === 1 ? -1 : 1
       const x =
         s *
@@ -1113,33 +1526,1379 @@ export class People {
               : u.formation === 'wedge'
                 ? -0.747
                 : -0.093
-      const p: Point = [
-        pose.at[0] + x * Math.cos(pose.yaw) + z * Math.sin(pose.yaw),
-        pose.at[1] + z * Math.cos(pose.yaw) - x * Math.sin(pose.yaw),
-      ]
+      return place(x, z)
+    }
+    if (pose.men > size && !mounted && !lift && !u.entrance)
+      for (let i = size; i < pose.men && this.fallen.length < 24; i++)
+        this.fallen.push({
+          at: spot(i),
+          yaw: pose.yaw,
+          born: this.clock,
+          u: { ...u, routed: false, last: 0 },
+          l,
+          n: u.id * 3 + i,
+        })
+    if (u.routed && !pose.routed && u.shield && !engine(u.kind))
+      this.dropped.push({ at: place(0.3, -0.2), yaw: pose.yaw + 0.7, born: this.clock, l })
+    pose.men = size
+    pose.routed = u.routed
+    // A company at its lessons spreads out round the drill ground.
+    const b = u.lesson && !walking ? s.towns[u.side].buildings[u.lesson.site] : null
+    const drill = b && b.kind === 'drill' && dist(b.at, u.at) < 4.6 ? u.lesson!.school : undefined
+    // In the camp of a feud the men sit by the fires.
+    const f = s.realm?.feuds.current
+    const camp =
+      f?.stage === 'gathered' && f.camp && f.attackers.includes(u.id) && !walking ? this.layout(f.camp, l) : null
+    for (let i = 0; i < size; i++) {
+      let p = spot(i),
+        face = pose.yaw,
+        pace = walking ? 1 : 0.013,
+        blow = strike,
+        role = i,
+        beat = since
       this.who = personKey(Group.soldier, u.id, i)
+      if (rogue && !mounted) {
+        const fleeing = rogue.step === 'fleeing'
+        this.stoop = laden ? 0.2 : fleeing ? 0.1 : 0.38
+        this.wield = this.prowl(rogue.kind === 'torches', laden, rogue.step === 'busy', u.id * 3 + i)
+        this.draw(
+          p,
+          face,
+          t,
+          walking ? (fleeing ? 1.35 : 0.8) : 0.013,
+          u.id * 3 + i,
+          u,
+          undefined,
+          0,
+          this.outfit('spear', night, rogue.seen),
+          1,
+          0,
+          undefined,
+          pose.walk
+        )
+        continue
+      }
       if (mounted) {
         this.roster.add(this.who, p[0], this.land.walk(...p), p[1], pose.yaw, 2.05, u.id * 3 + i)
         this.who = 0
-        this.rider(u, p, pose.yaw, t, i, pose.walk, walking ? 1 : 0, pose.couch)
+        this.rider(u, p, pose.yaw, t, i, pose.walk, walking ? 1 : 0, pose.couch, l)
         continue
       }
+      if (gun) {
+        const crew = this.crew(i, since, fight, walking, recoil)
+        p = place(crew.x, crew.z)
+        face = pose.yaw + crew.turn
+        pace = crew.pace
+        role = crew.role
+      } else if (drill && b) {
+        const ring = b.bearing ?? 0
+        if (drill === 'pace') {
+          const a = ring + t * 0.42 + (i * tau) / 3
+          p = [b.at[0] + Math.sin(a) * 1.35, b.at[1] + Math.cos(a) * 1.35]
+          face = a + Math.PI / 2
+          pace = 1.25
+        } else {
+          const a = ring + (i * tau) / 3 + 0.5
+          p = [b.at[0] + Math.sin(a) * 1.05, b.at[1] + Math.cos(a) * 1.05]
+          face = a + Math.PI
+          const c = (t * 10 + i * 13) % 22
+          blow = drill === 'blade' ? (c < 6.7 ? Math.sin((c / 6.7) * Math.PI) : 0) : 0.45 + 0.25 * Math.sin(t * 1.4)
+          if (drill === 'wall') {
+            const step = 0.12 * Math.sin(t * 1.4)
+            p = [p[0] - Math.sin(a) * step, p[1] - Math.cos(a) * step]
+          }
+        }
+        walking = drill === 'pace'
+        if (drill === 'blade') beat = (t * 10 + i * 13) % 22
+      } else if (camp && i > 0) {
+        const fire = camp.fires[(u.id + i) % camp.fires.length]
+        const a = Math.atan2(p[0] - fire[0], p[1] - fire[1])
+        p = [fire[0] + Math.sin(a + i * 0.4) * 0.95, fire[1] + Math.cos(a + i * 0.4) * 0.95]
+        face = a + i * 0.4 + Math.PI
+        const y = this.land.walk(...p)
+        frame(p[0], y, p[1], face + Math.PI / 2)
+        this.war.log.emit(0, 0, -0.05)
+        this.seated = true
+        this.mime = Math.sin(t * 0.37 + u.id + i * 2) > 0.3 ? 'talk' : undefined
+        pace = 0
+      }
+      const stoop = (u.routed ? 0.34 : 0) - 0.14 * flinch
+      this.stoop = stoop
+      if (fire && !walking) {
+        // Close to a burning roof the men throw water instead.
+        face = Math.atan2(fire.cx - p[0], fire.cz - p[1])
+        this.wield = this.douse(fire, u.id * 3 + i)
+      } else this.wield = this.arms(u, l, i, role, beat, fight, walking, stoop)
       this.draw(
         p,
-        pose.yaw,
+        face,
         t,
-        walking ? 1 : 0.013,
+        u.routed ? 1.35 : pace,
         u.id * 3 + i,
         u,
         undefined,
-        strike,
-        undefined,
+        blow,
+        this.outfit(u.kind, l),
         1,
         0,
         undefined,
-        pose.walk
+        gun ? undefined : pose.walk
       )
     }
+  }
+  /** Where each of the three gunners stands and what he does, from the
+   * moment of the shot: swab and ram, load the ball, lay the match. */
+  private crew(i: number, since: number, fight: boolean, walking: boolean, recoil: number) {
+    if (walking || (!fight && since > 120))
+      return walking
+        ? { x: [0.22, -0.22, 0.6][i], z: i < 2 ? -1.16 : -0.3, turn: 0, pace: 1, role: i < 2 ? 3 : i }
+        : { x: [0.58, -0.6, -0.45][i], z: [-0.45, 0.25, -0.8][i] - recoil, turn: 0, pace: 0.013, role: i }
+    const into = (a: number, b: number, w = 5) =>
+      smooth(clamp((since - a) / w)) * (1 - smooth(clamp((since - b) / w)))
+    if (i === 0) return { x: 0.58, z: -0.45 - recoil, turn: 0, pace: 0.013, role: 0 }
+    if (i === 1) {
+      const k = into(14, 60)
+      return {
+        x: mix(-0.6, -0.04, k),
+        z: mix(0.25 - recoil, 1.48 - recoil, k),
+        turn: k > 0.5 ? Math.PI : 0,
+        pace: k > 0.02 && k < 0.98 ? 1 : 0.013,
+        role: 1,
+      }
+    }
+    const k = into(38, 58)
+    return {
+      x: mix(-0.45, -0.38, k),
+      z: mix(-0.8 - recoil, 0.95 - recoil, k),
+      turn: k > 0.5 ? Math.PI - 0.6 : 0,
+      pace: k > 0.02 && k < 0.98 ? 1 : 0.013,
+      role: 2,
+    }
+  }
+  /** What a man of the company holds, and where his hands go. Runs inside
+   * `draw`, in the frame of the leaning body. */
+  private arms(
+    u: Squad,
+    l: number,
+    i: number,
+    role: number,
+    since: number,
+    fight: boolean,
+    walking: boolean,
+    stoop: number
+  ): Wield {
+    const marks = i === 0 ? valour(u) : 0
+    const school = i === 0 ? u.school : undefined
+    if (school === 'pace') this.crest = this.war.pace
+    const lord = l > 1 && i === 0
+    const extras = (far: boolean) => {
+      if (lord) this.dye('flag' + l, () => W.flag(l), 12).emit(0.07, 0.3, -0.13, -0.1, 0, -0.08)
+      if (far) return
+      if (marks && !lord)
+        this.dye('pennant' + l + marks, () => W.pennants(l, marks), 8).emit(-0.075, 0.36, -0.13, -0.12, 0, 0.1)
+      if (school === 'blade') this.war.blade.emit()
+      else if (school === 'wall') this.war.wall.emit()
+    }
+    const kind = u.kind
+    if (kind === 'sword')
+      return (strike, breathing, advance, _, __, far) => {
+        extras(far)
+        return this.fence(l, u.shield && !u.routed, since, fight, strike, breathing, advance)
+      }
+    if (kind === 'halberd')
+      return (_, breathing, advance, __, ___, far) => {
+        extras(far)
+        return this.poleaxe(l, since, fight, breathing, advance)
+      }
+    if (kind === 'crossbow') {
+      const lower = smooth(clamp((since - 4) / 6)),
+        rise = smooth(clamp((since - 12) / 16))
+      const bend = walking || since < 4 ? 0 : since < 12 ? lower : since < 30 ? 1 - rise : 0
+      this.crouch = 0.14 * bend
+      this.stoop = stoop + 0.6 * bend
+      return (_, breathing, advance, lean, drop, far) => {
+        extras(far)
+        if (!u.routed) this.dye('pavise' + l, () => W.pavise(l), 16).emit(0, 0.27, -0.13, -0.06, Math.PI, 0)
+        return this.loose(since, fight, walking, breathing, advance, lean, drop, u.last > 0, far)
+      }
+    }
+    if (kind === 'gun') {
+      if (role === 3) this.stoop = stoop + 0.26
+      return (_, breathing) => this.gunner(role, since, fight, breathing)
+    }
+    return (_, __, ___, ____, _____, far) => {
+      extras(far)
+      return undefined
+    }
+  }
+  private fence(
+    l: number,
+    shield: boolean,
+    since: number,
+    fight: boolean,
+    strike: number,
+    breathing: number,
+    advance: number
+  ): Hands {
+    let h: V3, rx: number, rz: number
+    if (since < 6.7) {
+      // Up over the right shoulder, a cut down and across, back to guard.
+      const c = since / 6.7
+      const up = smooth(clamp(c / 0.35)),
+        cut = smooth(clamp((c - 0.35) / 0.25)),
+        back = smooth(clamp((c - 0.6) / 0.4))
+      h = lerp3(
+        lerp3(lerp3([0.15, 0.5, 0.22], [0.17, 0.74, 0.04], up), [0.07, 0.52, 0.25], cut),
+        [0.15, 0.5, 0.22],
+        back
+      )
+      rx = mix(mix(mix(0.55, -1.5, up), 1.45, cut), 0.55, back)
+      rz = -0.3 * up * (1 - cut)
+    } else if (fight) {
+      h = [0.15, 0.5 + 0.01 * breathing, 0.22]
+      rx = 0.55 + 0.03 * breathing
+      rz = 0.05
+    } else {
+      h = [0.165, 0.46 + 0.01 * breathing, 0.13 - 0.02 * advance]
+      rx = -0.62
+      rz = 0.04
+    }
+    this.war.sword.emit(h[0], h[1], h[2], rx, 0, rz)
+    let left: V3
+    if (shield) {
+      left = [-0.136, 0.565 + 0.019 * breathing + 0.061 * strike, 0.179 + 0.039 * strike]
+      this.shieldOf(l).emit(
+        left[0] - 0.004,
+        left[1],
+        left[2] + 0.043,
+        0.042 + strike * 0.138,
+        -0.264 + 0.066 * advance,
+        -0.063
+      )
+    } else if (fight || since < 6.7) {
+      left = [-0.15, 0.53 + 0.04 * strike, 0.2 + 0.07 * strike]
+      this.war.buckler.emit(left[0], left[1], left[2] + 0.02, 0, 0.25, 0)
+    } else {
+      left = [-0.173, 0.388 + 0.024 * advance * advance, 0.041 + 0.118 * advance]
+      this.war.buckler.emit(left[0] - 0.025, left[1], left[2], 0, -Math.PI / 2, 0)
+    }
+    return [h, left]
+  }
+  private poleaxe(l: number, since: number, fight: boolean, breathing: number, advance: number): Hands {
+    const part = this.dye('halberd' + l, () => W.halberd(l), 24)
+    if (!fight && since >= 6.7) {
+      const h: V3 = [0.19, 0.56 + 0.012 * breathing, 0.17 - 0.024 * advance]
+      part.emit(h[0], h[1], h[2], 0.1 + 0.03 * advance + 0.01 * breathing, 1.25, -0.06)
+      return [h, null]
+    }
+    // Both hands on the shaft: the guard low and forward, the chop from above.
+    let r: V3 = [0.1, 0.46, 0.1],
+      rx = 0.95,
+      rz = 0.5
+    if (since < 6.7) {
+      const c = since / 6.7
+      const up = smooth(clamp(c / 0.4)),
+        cut = smooth(clamp((c - 0.4) / 0.2)),
+        back = smooth(clamp((c - 0.6) / 0.4))
+      r = lerp3(lerp3(lerp3([0.1, 0.46, 0.1], [0.1, 0.6, 0.02], up), [0.06, 0.45, 0.06], cut), [0.1, 0.46, 0.1], back)
+      rx = mix(mix(mix(0.95, 0.12, up), 1.5, cut), 0.95, back)
+      rz = mix(0.5, 0.3, up * (1 - back))
+    }
+    r[1] += 0.01 * breathing
+    part.emit(r[0], r[1], r[2], rx, 0, rz)
+    const v = axis(rx, 0, rz, 0, 0.18, 0)
+    return [r, [r[0] + v.x, r[1] + v.y, r[2] + v.z]]
+  }
+  /** Aim, shoot, then foot in the stirrup, bend down, hook the string on
+   * the belt claw and straighten up until the nut catches it. */
+  private loose(
+    since: number,
+    fight: boolean,
+    walking: boolean,
+    breathing: number,
+    advance: number,
+    lean: number,
+    drop: number,
+    shot: boolean,
+    far: boolean
+  ): Hands {
+    const aim = { g: [0.03, 0.625 + 0.006 * breathing, 0.1] as V3, rx: -0.02, ry: -0.05 }
+    const carry = { g: [0.16, 0.46, 0.13 - 0.02 * advance] as V3, rx: 0.55, ry: -0.45 }
+    const c = Math.cos(lean),
+      s = Math.sin(lean)
+    const y = drop + 0.444,
+      z = 0.216
+    const span = {
+      g: [0.02, 0.458 + (y - 0.458) * c + z * s, -(y - 0.458) * s + z * c] as V3,
+      rx: 1.38 - lean,
+      ry: 0,
+    }
+    const rest = fight ? aim : carry
+    let p = rest
+    const blend = (a: typeof aim, b: typeof aim, k: number) => ({
+      g: lerp3(a.g, b.g, k),
+      rx: mix(a.rx, b.rx, k),
+      ry: mix(a.ry, b.ry, k),
+    })
+    if (walking) p = carry
+    else if (since < 4)
+      p = {
+        g: [aim.g[0], aim.g[1], aim.g[2] - 0.03 * (1 - since / 4)],
+        rx: aim.rx - 0.1 * (1 - since / 4),
+        ry: aim.ry,
+      }
+    else if (since < 12) p = blend(aim, span, smooth(clamp((since - 4) / 6)))
+    else if (since < 30) p = span
+    else if (since < 38) p = blend(span, rest, smooth(clamp((since - 30) / 8)))
+    this.war.crossbow.emit(p.g[0], p.g[1], p.g[2], p.rx, p.ry, 0)
+    const at = (x: number, y: number, z: number) => {
+      const v = axis(p.rx, p.ry, 0, x, y, z)
+      return [p.g[0] + v.x, p.g[1] + v.y, p.g[2] + v.z] as V3
+    }
+    const [a, b] = W.prodTips.map(q => at(...q))
+    let m = at(...W.nut)
+    if (!walking && shot && since < 30) {
+      if (since < 12) m = lerp3(a, b, 0.5)
+      else {
+        // The claw sits on the belt, in front of the buckle.
+        const belt: V3 = [0, 0.5, 0.115]
+        const reach = (belt[1] - p.g[1]) * Math.cos(p.rx) + (belt[2] - p.g[2]) * Math.sin(p.rx)
+        if (reach > 0.075 && reach < 0.3) m = belt
+      }
+    }
+    if (!far)
+      for (const [from, to] of [
+        [a, m],
+        [m, b],
+      ])
+        this.war.cord.joint(from[0], from[1], from[2], to[0], to[1], to[2], 1)
+    const lean2 = !walking && since >= 4 && since < 38
+    return [p.g, walking && since >= 38 ? null : lean2 ? at(0, -0.01, 0.1) : at(0, -0.02, 0.17)]
+  }
+  private gunner(role: number, since: number, fight: boolean, breathing: number): Hands {
+    if (role === 3)
+      return [
+        [0.1, 0.45, 0.24],
+        [-0.1, 0.45, 0.24],
+      ]
+    if (role === 0) {
+      let g: V3 = [0.17, 0.5 + 0.01 * breathing, 0.14],
+        rx = 0.05,
+        rz = 0
+      if (fight || since < 30) {
+        // The match is laid to the touch hole on his left.
+        const ready = since < 5 ? 1 : since > 70 ? smooth(clamp((since - 70) / 10)) : 0
+        g = lerp3(g, [0.1, 0.56, 0.17], ready)
+        rx = mix(0.05, 0.45, ready)
+        rz = mix(0, 1.05, ready)
+      }
+      this.war.linstock.emit(g[0], g[1], g[2], rx, 0, rz)
+      const v = axis(rx, 0, rz, -0.03, 0.66, 0.02)
+      spot.set(g[0] + v.x, g[1] + v.y, g[2] + v.z).applyMatrix4(base.matrix)
+      this.fumes.glow(this.clock, spot.x, spot.y, spot.z, 0.07 + 0.015 * Math.sin(this.clock * 23), 0xff7a2a, 0.9)
+      return [g, null]
+    }
+    const k = role === 1 ? into(since, 18, 56) : into(since, 42, 56)
+    if (role === 1) {
+      if (k < 0.5) {
+        const g: V3 = [0.17, 0.5 + 0.01 * breathing, 0.14]
+        this.war.rammer.emit(g[0], g[1], g[2], 0.04, 0, -0.02)
+        return [g, null]
+      }
+      const push = 0.07 * (0.5 - 0.5 * Math.cos(since * 0.8))
+      const g: V3 = [0.05, 0.47, 0.04 + push]
+      this.war.rammer.emit(g[0], g[1], g[2], Math.PI / 2 - 0.05, 0, 0)
+      return [g, [0.02, 0.47, 0.24 + push]]
+    }
+    if (k < 0.5) return [null, null]
+    this.war.ball.emit(0, 0.55, 0.24)
+    return [
+      [0.065, 0.55, 0.22],
+      [-0.065, 0.55, 0.22],
+    ]
+  }
+  private pikeOf(l: number) {
+    return l < 2 ? this.pikes[l] : this.dye('pike' + l, () => pike(l), 40)
+  }
+  private shieldOf(l: number) {
+    return l < 2 ? this.shields[l] : this.dye('shield' + l, () => shield(l), 40)
+  }
+  /** Loads by number: the old trades from 0, the crafts of 0.4 from 7. */
+  private burden(load: number) {
+    if (load >= S.Load.Boards) return this.goods[load - S.Load.Boards]
+    return load < 7 ? this.loads[load] : this.war[['charcoal', 'cask', 'bars', 'bundle', 'keg'][load - 7]]
+  }
+  /** Tents at the back of the camp, away from the road to the castle. */
+  private layout(camp: Point, l: number) {
+    const key = camp.join(',') + ':' + l
+    let c = this.camps.get(key)
+    if (c) return c
+    const yaw = Math.atan2(homes[0][0] - camp[0], homes[0][1] - camp[1])
+    const at = (x: number, z: number): Point => project(camp, yaw, x, z)
+    c = {
+      yaw,
+      heart: at(0, -3.6),
+      fires: [at(-1.9, -0.6), at(2.1, -0.9), at(0.2, 2.2)],
+      tents: [
+        { at: at(-3.4, -2.4), yaw: yaw + 0.4 },
+        { at: at(3.5, -2.6), yaw: yaw - 0.35 },
+        { at: at(-4.6, 0.6), yaw: yaw + 1.3 },
+        { at: at(4.8, 0.3), yaw: yaw - 1.2 },
+        { at: at(-1.7, -5.2), yaw: yaw + 0.1 },
+      ],
+      carts: [
+        { at: at(2.2, -5.4), yaw: yaw + 2.2 },
+        { at: at(-5.6, -3.4), yaw: yaw - 2.4 },
+      ],
+    }
+    this.camps.set(key, c)
+    return c
+  }
+  /** True the first time a key is asked for. */
+  /** True in the frame the painter's clock passes a beat of `rate` per second. */
+  private every(rate: number, phase = 0) {
+    return Math.floor(this.clock * rate + phase) !== Math.floor((this.clock - this.span) * rate + phase)
+  }
+  private fresh(key: string) {
+    if (this.seen.has(key)) return false
+    this.seen.set(key, this.clock)
+    return true
+  }
+  /** A shake for the view, the closer the stronger. */
+  private shake(x: number, z: number, strength: number) {
+    const d = Math.hypot(this.eye.x - x, this.eye.z - z, this.eye.y - this.land.walk(x, z))
+    this.fumes.tremor = Math.max(this.fumes.tremor, strength * clamp(1 - d / 22))
+  }
+  private missile(state: State, s: State['strikes'][number], tick: number) {
+    if (s.arm === 'pitch') return
+    const fly = flight(s.arm)
+    const f = clamp((tick - s.at) / fly)
+    let from = s.from
+    const ball = s.arm === 'ball'
+    const g = ball ? this.poses.get(s.by) : undefined
+    if (g) from = project(g.at, g.yaw, 0, 0.62)
+    const d = dist(from, s.to),
+      p = between(from, s.to, f)
+    const yaw = Math.atan2(s.to[0] - from[0], s.to[1] - from[1])
+    const archer = state.squads.find(u => u.entrance && u.side === s.side && dist(u.at, s.from) < 0.03)
+    const y0 = g
+      ? this.land.walk(...from) + 0.36
+      : archer
+        ? this.land.soldierY(archer) + 0.71
+        : this.land.walk(...s.from) +
+          (state.towns[s.side].buildings.some(b => b && dist(b.at, s.from) < 0.02) ? 3.9 : 0.72)
+    const y1 = this.land.walk(...s.to) + (ball ? 0.25 : 0.54)
+    const arc = s.arm === 'bolt' ? Math.min(d * 0.08, 0.5) : ball ? Math.min(d * 0.05, 0.5) : Math.min(d * 0.34, 2.29)
+    if (s.ranged && f < 1) {
+      frame(p[0], mix(y0, y1, f) + 4 * f * (1 - f) * arc, p[1], yaw)
+      const pitch = -Math.atan2(y1 - y0 + 4 * arc * (1 - 2 * f), d)
+      if (ball) this.war.ball.emit(0, 0, 0, tick * 2.1, 0, tick * 1.3)
+      else if (s.arm === 'bolt') this.war.bolt.emit(0, 0, 0, pitch)
+      else this.kit.arrow.emit(0, 0, 0, pitch)
+    }
+    const key = s.at + ':' + s.by + ':' + s.arm
+    if (ball && this.fresh(key)) {
+      const dx = Math.sin(yaw),
+        dz = Math.cos(yaw)
+      this.fumes.shot(this.clock, from[0] + dx * 0.05, y0, from[1] + dz * 0.05, dx, dz)
+      this.shake(from[0], from[1], 0.35)
+    }
+    if (ball && f >= 1 && this.fresh(key + ':' + s.to)) {
+      const wall = s.hit.kind !== 'squad'
+      this.fumes.impact(this.clock, s.to[0], y1 - 0.15, s.to[1], wall)
+      for (let i = 0; i < 9; i++) {
+        const a = Math.random() * tau,
+          r = 0.6 + Math.random() * 1.6
+        this.chips.push({
+          x: s.to[0],
+          y: y1,
+          z: s.to[1],
+          vx: Math.cos(a) * r,
+          vy: 1.2 + Math.random() * 2,
+          vz: Math.sin(a) * r,
+          born: this.clock,
+        })
+      }
+      this.shake(s.to[0], s.to[1], 1)
+    }
+    const age = tick - s.at - (s.ranged ? fly : 1)
+    if (!ball && age >= 0 && age < 4)
+      for (let j = 0; j < 5; j++) {
+        frame(s.to[0], y1, s.to[1], (j * tau) / 5)
+        this.kit.spark.emit(0, 0.189 * Math.sin(age * 0.72), age * 0.084, 0.45)
+      }
+  }
+  /** Chips of stone and wood thrown up by a ball. */
+  private debris() {
+    this.chips = this.chips.filter(c => this.clock - c.born < 2.4)
+    for (const c of this.chips) {
+      const a = this.clock - c.born
+      const ground = this.land.walk(c.x + c.vx * a * 0.5, c.z + c.vz * a * 0.5)
+      const fly = Math.min(
+        a,
+        Math.max(0.05, (c.vy + Math.sqrt(c.vy * c.vy + 2 * 9.8 * Math.max(0, c.y - ground))) / 9.8)
+      )
+      const x = c.x + c.vx * fly * 0.5,
+        z = c.z + c.vz * fly * 0.5
+      frame(x, Math.max(ground + 0.015, c.y + c.vy * fly - 4.9 * fly * fly), z, c.vx * 3)
+      this.war.chip.emit(0, 0, 0, fly * 9, 0, fly * 6)
+    }
+  }
+  /** Pitch kettles over gates. They tip when a pour is thrown. */
+  private cauldrons(state: State) {
+    state.towns.forEach((town, side) => {
+      const spots: { at: Point; out: Point; h: number }[] = []
+      const home = town.buildings[0]?.at ?? homes[side]
+      for (const w of town.walls) {
+        if (!w.cauldron || w.kind !== 'gate') continue
+        const at = between(w.a, w.b, 0.5),
+          l = Math.max(0.001, dist(w.a, w.b))
+        let out: Point = [(w.b[1] - w.a[1]) / l, -(w.b[0] - w.a[0]) / l]
+        if (out[0] * (at[0] - home[0]) + out[1] * (at[1] - home[1]) < 0) out = [-out[0], -out[1]]
+        spots.push({ at, out, h: 2.18 })
+      }
+      if (town.cauldron && town.castle > 0) {
+        const at = mirror([-6.6, -5.4], side),
+          l = Math.max(0.001, dist(at, home))
+        spots.push({ at, out: [(at[0] - home[0]) / l, (at[1] - home[1]) / l], h: CASTLE_GATE })
+      }
+      for (const { at, out, h } of spots) {
+        if ((this.eye.x - at[0]) ** 2 + (this.eye.z - at[1]) ** 2 > this.range) continue
+        const key = at.join(',')
+        for (const s of state.strikes)
+          if (s.arm === 'pitch' && s.side === side && dist(s.from, at) < 0.6) {
+            if (this.fresh('pour:' + s.at + ':' + key)) this.pours.set(key, this.clock)
+            if (this.fresh('burn:' + s.at + ':' + s.to)) {
+              for (let k = 0; k < 5; k++)
+                this.fumes.blaze(this.clock + 0.5 + k * 0.45, s.to[0], this.land.walk(...s.to), s.to[1], 1 - k * 0.12)
+            }
+          }
+        const hinge: Point = [at[0] + out[0] * 0.5, at[1] + out[1] * 0.5]
+        const y = this.land.walk(...at) + h
+        const yaw = Math.atan2(out[0], out[1])
+        const age = this.clock - (this.pours.get(key) ?? -9)
+        const tilt = 1.95 * smooth(clamp(age / 0.35)) * (1 - smooth(clamp((age - 1.4) / 0.8)))
+        frame(hinge[0], y, hinge[1], yaw)
+        this.war.bracket.emit()
+        this.war.kettle.emit(0, 0, 0, tilt)
+        const below = this.land.walk(hinge[0] + out[0] * 0.3, hinge[1] + out[1] * 0.3)
+        const lip = axis(tilt, 0, 0, ...W.lip)
+        const lx = hinge[0] + out[0] * lip.z,
+          lz = hinge[1] + out[1] * lip.z
+        if (age > 0.25 && age < 1.5) {
+          this.war.pour.joint(0, lip.y, lip.z, 0, below - y, lip.z + 0.25, 1)
+          if (this.fresh('pool:' + key + ':' + Math.floor(age * 4)))
+            this.fumes.blaze(this.clock, lx + out[0] * 0.3, below, lz + out[1] * 0.3, 1.3)
+        }
+        // A brazier glows under the kettle and the pitch steams.
+        const fire = axis(0, yaw, 0, 0, -0.37, -0.02)
+        this.fumes.glow(
+          this.clock,
+          hinge[0] + fire.x,
+          y + fire.y + 0.04,
+          hinge[1] + fire.z,
+          0.24 + 0.03 * Math.sin(this.clock * 17 + y),
+          0xff8a32,
+          0.65
+        )
+        if (this.every(1.7, h)) this.fumes.steam(this.clock, hinge[0], y + 0.17, hinge[1])
+      }
+    })
+  }
+  /** Tents, fires, wagons and the banner of a host waiting to march. */
+  private camp(state: State, t: number) {
+    const f = state.realm?.feuds.current
+    if (!f || f.stage !== 'gathered' || !f.camp) return
+    if ((this.eye.x - f.camp[0]) ** 2 + (this.eye.z - f.camp[1]) ** 2 > this.range + 900) return
+    const l = 2 + f.lord,
+      c = this.layout(f.camp, l)
+    const ground = (p: Point) => this.land.walk(...p)
+    frame(c.heart[0], ground(c.heart), c.heart[1], c.yaw)
+    this.dye('pavilion' + l, () => W.pavilion(l), 2).emit()
+    this.dye('standard' + l, () => W.standard(l), 2).emit(1.7, 0, 0.6, 0, 0.6 + 0.08 * Math.sin(t * 0.9), 0)
+    const tent = this.dye('tent' + l, () => W.tent(l), 8)
+    for (const p of c.tents) {
+      frame(p.at[0], ground(p.at) - 0.02, p.at[1], p.yaw)
+      tent.emit()
+    }
+    const roll = this.dye('bedroll' + l, () => W.bedroll(l), 12)
+    c.fires.forEach((p, i) => {
+      frame(p[0], ground(p), p[1], i)
+      this.war.fire.emit()
+      roll.emit(1.5, 0, 0.3, 0, 1.2, 0)
+      const y = ground(p)
+      this.fumes.glow(this.clock, p[0], y + 0.2, p[1], 0.55 + 0.08 * Math.sin(this.clock * 13 + i), 0xff7a2a, 0.7)
+      if (this.every(3, i * 0.37))
+        this.fumes.puff(this.clock, p[0], y + 0.12, p[1], [0, 0.4, 0], 0.5, 0.14, 0.26, 0xffb050, 0.85, true, 2)
+      if (this.every(1.2, i * 0.29))
+        this.fumes.puff(this.clock, p[0], y + 0.5, p[1], [0, 0.55, 0], 4, 0.25, 1.3, 0x8d8680, 0.4, false, 0.5, 0.25)
+    })
+    const h = this.hitch
+    if (h)
+      for (const p of c.carts) {
+        frame(p.at[0], ground(p.at) + 0.022, p.at[1], p.yaw)
+        h.cart.emit()
+        h.sacks.emit()
+        for (const i of [-1, 1]) h.rim.emit(0.475 * i, wheelRadius, 0, 0, i < 0 ? Math.PI : 0)
+      }
+  }
+  /** The master builder stands at the site he leads, with his plans. */
+  /** Night visitors: a torch held high, or a sack, rolled up under the arm
+   * on the way in and bulging on the back on the way out. */
+  private prowl(torch: boolean, laden: boolean, busy: boolean, n: number): Wield {
+    return (_, breathing, advance) => {
+      if (torch) {
+        const reach = busy ? 1 : 0,
+          sway = 0.04 * Math.sin(this.clock * 2.3 + n)
+        const g: V3 = [0.15, mix(0.62, 0.52, reach) + 0.01 * breathing, mix(0.17, 0.3, reach) + sway * 0.5]
+        const rx = mix(0.25, 1.05, reach) + sway
+        this.war.torch.emit(g[0], g[1], g[2], rx, 0, -0.1)
+        const v = axis(rx, 0, -0.1, 0, M.flame, 0)
+        spot.set(g[0] + v.x, g[1] + v.y, g[2] + v.z).applyMatrix4(base.matrix)
+        this.torchlight(spot.x, spot.y, spot.z, n)
+        return [g, [-0.16, 0.44 + 0.02 * advance, 0.18]]
+      }
+      if (laden) {
+        this.war.full.emit(0.07, 0.77, -0.03, 1, 0, -0.15)
+        return [
+          [0.09, 0.74, 0.07],
+          [0, 0.7, 0.1],
+        ]
+      }
+      this.war.empty.emit(-0.17, 0.5, 0.03, 0, 1.4, 0)
+      const feel = busy ? 0.05 * Math.sin(this.clock * 6 + n) : 0
+      return [
+        [0.15, 0.47 + feel, 0.22],
+        [-0.16, 0.48, 0.05],
+      ]
+    }
+  }
+  /** The flame of a torch, its smoke, and later its light on the ground. */
+  private torchlight(x: number, y: number, z: number, n: number) {
+    const f = Math.sin(this.clock * 19 + n) * Math.sin(this.clock * 7.7 + n * 2)
+    this.fumes.glow(this.clock, x, y + 0.03, z, 0.1 + 0.025 * f, 0xffb347, 0.95)
+    this.fumes.glow(this.clock, x, y + 0.09, z, 0.07 + 0.02 * f, 0xff6a1e, 0.8)
+    if (this.night > 0.3) this.fumes.glow(this.clock, x, y, z, 0.6 + 0.08 * f, 0xff8a3a, 0.2 * this.night)
+    if (this.every(5, n * 0.13)) {
+      push[0] = 0
+      push[1] = 0.5
+      push[2] = 0
+      this.fumes.puff(this.clock, x, y + 0.12, z, push, 1.6, 0.05, 0.3, 0x2b2622, 0.5, false, 0.8, 0.3)
+    }
+    if (this.glowCount < 16) {
+      this.glows.set([x, z, f], this.glowCount * 3)
+      this.glowCount++
+    }
+  }
+  /** The fire nearest to a company, if it is close enough to fight. */
+  private burnNear(at: Point) {
+    for (const r of this.burns.values()) if (!r.out && (at[0] - r.cx) ** 2 + (at[1] - r.cz) ** 2 < 81) return r
+    return undefined
+  }
+  /** Raise the pail, swing it and throw the water on the roof. */
+  private douse(r: Burn, n: number): Wield {
+    return () => {
+      const c = (this.clock * 0.7 + n * 0.23) % 1
+      const swing = smooth(c < 0.6 ? c / 0.6 : 1 - (c - 0.6) / 0.4)
+      const g: V3 = [0.02, mix(0.38, 0.74, swing), mix(0.16, 0.34, swing)]
+      this.war.pail.emit(g[0], g[1], g[2], -1.7 * clamp((swing - 0.75) / 0.25) * (c < 0.6 ? 1 : 0))
+      if (this.every(0.7, n * 0.23 + 0.4)) this.splash(r)
+      return [
+        [g[0] + 0.08, g[1], g[2]],
+        [g[0] - 0.08, g[1], g[2]],
+      ]
+    }
+  }
+  private splash(r: Burn) {
+    this.onRoof(r, 0.15)
+    for (let i = 0; i < 5; i++) {
+      push[0] = (Math.random() - 0.5) * 0.8
+      push[1] = 0.3 + Math.random() * 0.6
+      push[2] = (Math.random() - 0.5) * 0.8
+      this.fumes.puff(this.clock, ember.x, ember.y, ember.z, push, 0.6, 0.08, 0.3, 0xd6e4ec, 0.6, false, 2.5)
+    }
+    push[0] = push[2] = 0
+    push[1] = 0.4
+    const steam = this.night > 0.3 ? 0x8b8580 : 0xf1efe9
+    for (let i = 0; i < 2; i++)
+      this.fumes.puff(
+        this.clock + i * 0.2,
+        ember.x,
+        ember.y + 0.1,
+        ember.z,
+        push,
+        2.6,
+        0.3,
+        1.1,
+        steam,
+        0.45,
+        false,
+        0.6,
+        0.35
+      )
+  }
+  /** A random point on the roof of a burning house, into `ember`. The
+   * ridge may run either way, so take the higher of the two gables: the
+   * point is never inside the roof. */
+  private onRoof(r: Burn, lift = 0.06, spread = 1) {
+    const u = r.u * (1 - spread) + (Math.random() * 2 - 1) * spread,
+      v = r.v * (1 - spread) + (Math.random() * 2 - 1) * spread
+    const ridge = 1 - Math.min(Math.abs(u), Math.abs(v))
+    return ember.set(r.cx + u * r.hx, r.eave + (r.top - r.eave) * ridge + lift, r.cz + v * r.hz)
+  }
+  /** Fires on roofs, the bucket line and the charred roof that remains. */
+  private blazes(state: State, plots: Plots | undefined, t: number) {
+    const town = state.towns[0]
+    for (const b of plots?.blazes ?? []) {
+      let r = this.burns.get(b.site)
+      if (!r || r.at[0] !== b.at[0] || r.at[1] !== b.at[1])
+        this.burns.set(b.site, (r = this.kindle(state, b.site, b.at)))
+      r.heat = b.heat
+      r.lit = this.clock
+      r.out = 0
+    }
+    for (const [site, r] of this.burns) {
+      const house = town.buildings[site]
+      if (r.lit !== this.clock && !r.out) r.out = this.clock
+      if (!house || house.at[0] !== r.at[0] || house.at[1] !== r.at[1] || (r.out && !house.disruption)) {
+        this.burns.delete(site)
+        continue
+      }
+      if ((this.eye.x - r.cx) ** 2 + (this.eye.z - r.cz) ** 2 > this.range) continue
+      if (r.out) this.charred(r)
+      else this.burn(r, t)
+    }
+  }
+  private kindle(state: State, site: number, at: Point): Burn {
+    const house = state.towns[0].buildings[site]!
+    const model = this.roofs.get(site)
+    const ground = this.land.walk(...at),
+      reach = radius(house.kind)
+    const box = model ? hull.setFromObject(model) : null
+    const top = box ? box.max.y : ground + 2.2
+    // The nearest water: the well in the market or the shore.
+    let water: Point = [at[0] + (homes[0][0] - at[0]) * 0.3, at[1] + (homes[0][1] - at[1]) * 0.3],
+      best = 1e9
+    for (const b of state.towns[0].buildings)
+      if (b?.kind === 'market' && built(b) && dist(b.at, at) < best) {
+        best = dist(b.at, at)
+        water = b.at
+      }
+    for (let d = 2; d < Math.min(best, 16); d += 1) {
+      let found = false
+      for (let k = 0; k < 6 * d && !found; k++) {
+        const a = (k / (6 * d)) * tau
+        const p: Point = [at[0] + Math.sin(a) * d, at[1] + Math.cos(a) * d]
+        if (this.land.zone(...p) === 4) {
+          water = p
+          found = true
+        }
+      }
+      if (found) break
+    }
+    const l = Math.max(0.01, dist(at, water)),
+      dx = (water[0] - at[0]) / l,
+      dz = (water[1] - at[1]) / l
+    const from = reach + 0.5,
+      to = Math.max(from + 1.5, Math.min(l - 0.7, from + 6))
+    const line = [0, 1, 2, 3].map((i): Point => {
+      const k = from + ((to - from) * i) / 3,
+        side = (i % 2 ? 0.16 : -0.16) * (i ? 1 : 0)
+      return [at[0] + dx * k - dz * side, at[1] + dz * k + dx * side]
+    })
+    return {
+      heat: 0,
+      at,
+      cx: box ? (box.min.x + box.max.x) / 2 : at[0],
+      cz: box ? (box.min.z + box.max.z) / 2 : at[1],
+      hx: box ? ((box.max.x - box.min.x) / 2) * 0.62 : reach * 0.6,
+      hz: box ? ((box.max.z - box.min.z) / 2) * 0.62 : reach * 0.6,
+      top,
+      eave: ground + (top - ground) * 0.55,
+      ground,
+      yaw: model?.rotation.y ?? 0,
+      line,
+      lit: 0,
+      out: 0,
+      u: Math.random() - 0.5,
+      v: Math.random() - 0.5,
+      flame: 0,
+      smoke: 0,
+      spark: 0,
+      steam: 0,
+    }
+  }
+  private burn(r: Burn, t: number) {
+    const h = r.heat / 100,
+      c = this.clock,
+      dt = this.span
+    // Big soft flares overlap into a glowing mass where it caught and
+    // spread with the heat; small quick tongues leap out of it.
+    const spread = 0.3 + 0.7 * h
+    for (r.flame += dt * (26 + 60 * h); r.flame >= 1; r.flame--) {
+      this.onRoof(r, 0.1, spread)
+      const tongue = Math.random() < 0.35
+      push[0] = (Math.random() - 0.5) * 0.15
+      push[1] = tongue ? 1.6 + h + Math.random() * 0.5 : 0.7 + 0.5 * h
+      push[2] = (Math.random() - 0.5) * 0.15
+      const size = tongue ? 0.16 + 0.12 * h : (0.4 + 0.45 * h) * (0.7 + 0.6 * Math.random())
+      this.fumes.puff(
+        c,
+        ember.x,
+        ember.y,
+        ember.z,
+        push,
+        tongue ? 0.45 : 0.5 + Math.random() * 0.3,
+        size,
+        size * (tongue ? 0.2 : 0.45),
+        flames[tongue ? 0 : 1 + ((Math.random() * 2) | 0)],
+        tongue ? 0.9 : 0.5,
+        true,
+        1.2
+      )
+    }
+    // Smoke, dark by day and lit from below by the fire at night.
+    const lit = this.night > 0.3
+    for (r.smoke += dt * (1.5 + 4 * h); r.smoke >= 1; r.smoke--) {
+      this.onRoof(r)
+      push[0] = push[2] = 0
+      push[1] = 0.6 + 0.4 * h
+      this.fumes.puff(
+        c,
+        ember.x,
+        r.top + 0.1,
+        ember.z,
+        push,
+        4 + Math.random() * 2,
+        0.5 + 0.4 * h,
+        1.8 + 1.6 * h,
+        lit
+          ? [0x6a4a3a, 0x5a4438, 0x4a3a32][(Math.random() * 3) | 0]
+          : [0x1c1916, 0x2b2622, 0x3a342e][(Math.random() * 3) | 0],
+        lit ? 0.6 : 0.85,
+        false,
+        0.5,
+        0.45
+      )
+    }
+    for (r.spark += dt * (3 + 12 * h); r.spark >= 1; r.spark--) {
+      this.onRoof(r)
+      push[0] = (Math.random() - 0.5) * 1.2
+      push[1] = 1.6 + Math.random() * 1.2
+      push[2] = (Math.random() - 0.5) * 1.2
+      this.fumes.puff(c, ember.x, ember.y + 0.2, ember.z, push, 1.4, 0.035, 0.02, 0xffc56a, 1, true, 0.5, 0.6)
+    }
+    // The fire lights up the yard, flickering, at night much more.
+    const flick = 0.8 + 0.2 * Math.sin(c * 13 + r.cx) * Math.sin(c * 7.3 + r.cz)
+    if (this.night > 0.3) {
+      frame(r.cx, r.ground, r.cz, 0)
+      this.halo.emit(0, 0.05, 0, 0, 0, 0, (4 + 4 * h) * flick, 1, (4 + 4 * h) * flick)
+    }
+    // Neighbours pass pails from the water, the first throws them.
+    const helpers = (this.helpers ??= [0x6a5a3a, 0x7b3f2a, 0x4f5d6b, 0x8a6f3f].map((k, i) =>
+      tailor(this.make, 'citizen', k, 60 + i * 3)
+    ))
+    const [a, , , z] = r.line,
+      along = Math.atan2(z[0] - a[0], z[1] - a[1])
+    r.line.forEach((p, i) => {
+      this.who = personKey(Group.worker, 7000 + i)
+      if (i === 0) {
+        this.wield = this.douse(r, 91)
+        this.draw(p, Math.atan2(r.cx - p[0], r.cz - p[1]), t, 0, 60, undefined, undefined, 0, helpers[0])
+        return
+      }
+      this.wield = () => {
+        const ph = c * 2.2 - i * 0.9
+        const g: V3 = [0.18 * Math.cos(ph), 0.44 + 0.04 * Math.abs(Math.sin(ph)), 0.2]
+        this.war.pail.emit(g[0], g[1], g[2] + 0.02)
+        return [
+          [g[0] + 0.06, g[1], g[2]],
+          [g[0] - 0.06, g[1], g[2]],
+        ]
+      }
+      this.draw(p, along - Math.PI / 2, t, 0, 60 + i * 3, undefined, undefined, 0, helpers[i])
+    })
+  }
+  /** After the fire: black rafters, soot and steam while the work rests. */
+  private charred(r: Burn) {
+    const s = clamp(Math.min(r.hx, r.hz) / 0.55, 0.6, 1.8)
+    frame(r.cx, r.top - 0.32 * s, r.cz, r.yaw, s)
+    this.war.rafters.emit()
+    for (r.steam += this.span * 2.5; r.steam >= 1; r.steam--) {
+      this.onRoof(r)
+      push[0] = push[2] = 0
+      push[1] = 0.35
+      const soot = Math.random() < 0.3
+      this.fumes.puff(
+        this.clock,
+        ember.x,
+        ember.y,
+        ember.z,
+        push,
+        soot ? 4 : 3,
+        0.2,
+        soot ? 0.7 : 1.1,
+        soot ? 0x2a2420 : this.night > 0.3 ? 0x86817c : 0xe8e6e0,
+        soot ? 0.5 : 0.45,
+        false,
+        0.6,
+        0.3
+      )
+    }
+  }
+  /** An ox cart with its pennon, wheels turning over `walked` metres. */
+  private oxcart(pennon: number, at: Point, yaw: number, walked: number, gait: number, t: number) {
+    const h = this.hitch
+    if (!h) return undefined
+    let w = this.wains.get(pennon)
+    if (!w) {
+      const k = M.wagon(pennon)
+      this.wains.set(
+        pennon,
+        (w = { cart: this.make(k.cart, 2), sacks: this.make(k.sacks, 2), yoke: this.make(k.yoke, 2) })
+      )
+    }
+    const sx = Math.sin(yaw),
+      sz = Math.cos(yaw)
+    const front: Point = [at[0] + M.ox * sx, at[1] + M.ox * sz]
+    const y = this.land.walk(...at),
+      fy = this.land.walk(...front)
+    const pitch = Math.atan2(y - fy, M.ox)
+    frame(at[0], y + 0.022, at[1], yaw, 1, pitch)
+    this.shadow.emit(0, 0.026, 0, 0, 0, 0, 1.66, 1, 1.56)
+    w.cart.emit()
+    w.yoke.emit()
+    for (const i of [-1, 1]) h.rim.emit(0.475 * i, wheelRadius, 0, walked / wheelRadius, i < 0 ? Math.PI : 0)
+    const near = (this.eye.x - at[0]) ** 2 + (this.eye.z - at[1]) ** 2 < this.finery
+    this.fauna.ox(front[0], fy + 0.014, front[1], yaw, walked, gait, near, t)
+    // Leave the frame of the cart for the load.
+    frame(at[0], y + 0.022, at[1], yaw, 1, pitch)
+    return w
+  }
+  /** The cask merchant's wagon at the gate, and its lively barrels. */
+  private casks(state: State, t: number) {
+    const p = state.realm?.plots?.current
+    if (p?.kind === 'casks' && p.step === 'asking') {
+      if (this.wain?.id !== p.id)
+        this.wain = {
+          id: p.id,
+          at: this.clear(state, p.at),
+          yaw: Math.atan2(-1.4, -3),
+          tell: p.clue === 0 || p.clue === 6,
+          opened: 0,
+        }
+    } else if (this.wain) {
+      const ours = p?.kind === 'casks' && p.id === this.wain.id
+      if (ours && p.step === 'busy' && p.men.length && !this.wain.opened) this.wain.opened = this.clock
+      if (!this.wain.opened && !ours) this.wain = null
+      else if (this.wain.opened && this.clock - this.wain.opened > 45) this.wain = null
+    }
+    const w = this.wain
+    if (!w || (this.eye.x - w.at[0]) ** 2 + (this.eye.z - w.at[1]) ** 2 > this.range) return
+    if (!this.oxcart(0x8a7b5c, w.at, w.yaw, 0, 0, t)) return
+    // A barrel rocks now and then. Only when the story gives it away does
+    // a lid lift on a pair of eyes, and then more often.
+    const period = w.tell ? 4.2 : 17
+    const c = (this.clock + w.id * 1.7) / period,
+      k = Math.floor(c),
+      into = (c - k) * period
+    // Eight stand on the bed, four on top of them, where they can be seen.
+    const pick = 8 + ((k * 3 + 1) % 4),
+      peek = w.tell && k % 2 === 0
+    const lip = M.cask
+    for (let j = 0; j < 12; j++) {
+      const up = j >= 8,
+        x = j % 2 ? 0.14 : -0.14,
+        z = up ? (j < 10 ? -0.15 : 0.15) : -0.45 + (j >> 1) * 0.3,
+        y = 0.42 + (up ? lip : 0)
+      if (w.opened) {
+        this.war.unshut.emit(x, y, z)
+        // The lids fly off one after the other and stay where they fall.
+        const a = this.clock - w.opened - j * 0.07,
+          f = clamp(a / 0.7),
+          side = x > 0 ? 1 : -1
+        const gx = x + side * (0.6 + ((j * 0.37) % 0.5)),
+          gz = z + (((j * 0.61) % 0.6) - 0.3)
+        if (a < 0) this.war.lid.emit(x, y + lip, z)
+        else
+          this.war.lid.emit(
+            mix(x, gx, f),
+            mix(y + lip, 0.01, f) + 1.1 * f * (1 - f),
+            mix(z, gz, f),
+            f * (3 + j),
+            0,
+            f * (1.4 + j * 0.3) * (f < 1 ? 1 : 0.2)
+          )
+      } else if (j === pick && into < 1.3) {
+        if (peek) {
+          const lift = 0.1 * Math.sin(clamp(into / 1.3) * Math.PI)
+          this.war.unshut.emit(x, y, z)
+          this.war.peek.emit(x, y + lip - 0.01 + lift * 0.6, z)
+          this.war.lid.emit(x, y + lip + lift, z, 0.25 * lift * 10)
+        } else {
+          const rock = 0.1 * Math.sin(into * 14) * (1 - into / 1.3)
+          this.war.shut.emit(x, y, z, rock, 0, rock * 0.6)
+        }
+      } else this.war.shut.emit(x, y, z)
+    }
+    if (w.opened) return
+    const sx = Math.sin(w.yaw),
+      sz = Math.cos(w.yaw)
+    this.who = personKey(Group.driver, 9100 + w.id)
+    this.mime = Math.sin(t * 0.7) > 0.2 ? 'talk' : undefined
+    this.draw(
+      [w.at[0] + 0.75 * sz + 0.9 * sx, w.at[1] - 0.75 * sx + 0.9 * sz],
+      w.yaw,
+      t,
+      0,
+      41,
+      undefined,
+      undefined,
+      0,
+      (this.merchant ??= tailor(this.make, 'citizen', 0x7a4f2a, 41))
+    )
+  }
+  /** The nearest spot by the gate where a cart fits between the houses. */
+  private clear(state: State, at: Point): Point {
+    let best = at,
+      room = -1e9
+    for (let d = 0; d < 7; d += 0.5)
+      for (let k = 0, n = d ? Math.ceil(d * 6) : 1; k < n; k++) {
+        const a = (k / n) * tau
+        const p: Point = [at[0] + Math.sin(a) * d, at[1] + Math.cos(a) * d]
+        if (this.land.zone(...p) === 4) continue
+        let gap = 1.2 - d * 0.15
+        for (const b of state.towns[0].buildings)
+          if (b) gap = Math.min(gap, dist(b.at, p) - radius(b.kind) - (b.kind === 'farm' ? 3 : 0))
+        for (const u of state.squads) if (u.hp > 0) gap = Math.min(gap, dist(u.at, p) - 1.6)
+        if (gap > room + 0.05) {
+          room = gap
+          best = p
+        }
+      }
+    return best
+  }
+  /** The kidnapped master builder, tied to a stump in the robbers' camp. */
+  private hostage(state: State, t: number) {
+    const p = state.realm?.plots?.current
+    if (p?.kind !== 'hostage') return
+    const r = state.realm!
+    if ((this.eye.x - p.at[0]) ** 2 + (this.eye.z - p.at[1]) ** 2 > this.range) return
+    const who = this.builder(r)
+    if (!who) return
+    // The guards stand at the fire. He sits a little apart from them.
+    let gx = 0,
+      gz = 1,
+      near = 6
+    for (const u of state.squads) {
+      const d = dist(u.at, p.at)
+      if (u.side !== 0 && u.hp > 0 && d < near) {
+        near = d
+        gx = d > 0.01 ? (p.at[0] - u.at[0]) / d : 0.6
+        gz = d > 0.01 ? (p.at[1] - u.at[1]) / d : 0.8
+      }
+    }
+    const away = near < 6 ? Math.max(0, 2.6 - near) : 0
+    const at: Point = this.seat
+    at[0] = p.at[0] + gx * away
+    at[1] = p.at[1] + gz * away
+    const huts = p.place !== null ? (this.land.march?.places[p.place]?.at ?? at) : at
+    const face = Math.atan2(huts[0] - at[0], huts[1] - at[1]) + 0.5
+    frame(at[0], this.land.walk(...at), at[1], face)
+    this.war.stump.emit(0, 0, -0.03)
+    // He has opinions about every hut. He points them out with his rule.
+    this.seated = true
+    this.wield = (_, breathing) => {
+      this.war.bonds.emit()
+      const wave = Math.sin(t * 2.3),
+        g: V3 = [0.17, 0.5 + 0.06 * wave + 0.01 * breathing, 0.24 + 0.04 * Math.sin(t * 1.7)]
+      this.war.rule.emit(g[0], g[1], g[2], -0.35 + 0.25 * wave, -0.5, 0)
+      return [g, [-0.18, 0.48 + 0.09 * Math.max(0, Math.sin(t * 1.9 + 1)), 0.2]]
+    }
+    this.who = personKey(Group.worker, 990)
+    this.draw(at, face, t, 0, who.n, undefined, undefined, 0, who.w, 1.04)
+    // The bandit next to him has heard enough.
+    const sx = Math.sin(face),
+      sz = Math.cos(face)
+    this.wield = () => [
+      [0.1, 0.87, 0.01],
+      [-0.1, 0.87, 0.01],
+    ]
+    this.stoop = 0.06
+    this.who = personKey(Group.worker, 991)
+    this.draw(
+      [at[0] - 0.8 * sz - 0.35 * sx, at[1] + 0.8 * sx - 0.35 * sz],
+      face + 0.9,
+      t,
+      0,
+      7,
+      undefined,
+      undefined,
+      0,
+      this.outfit('spear', night)
+    )
+  }
+  /** The enemy's supply cart rolling towards his camp. */
+  private supplies(state: State, t: number) {
+    const c = state.realm?.plots?.convoy
+    if (!c) {
+      this.train = null
+      return
+    }
+    const next = c.road[0]
+    let p = this.train
+    if (!p)
+      p = this.train = {
+        at: [c.at[0], c.at[1]],
+        yaw: next ? Math.atan2(next[0] - c.at[0], next[1] - c.at[1]) : 0,
+        walked: 0,
+        speed: 0,
+      }
+    const d = dist(p.at, c.at),
+      k = d > 3 ? 1 : 1 - Math.exp(-this.span * 4)
+    const moved = d > 3 ? 0 : d * k
+    p.at[0] = mix(p.at[0], c.at[0], k)
+    p.at[1] = mix(p.at[1], c.at[1], k)
+    p.walked += moved
+    p.speed = mix(p.speed, moved / Math.max(this.span, 0.001), 1 - Math.exp(-this.span * 3))
+    if (d > 0.02) {
+      const aim = Math.atan2(c.at[0] - p.at[0], c.at[1] - p.at[1])
+      p.yaw += Math.atan2(Math.sin(aim - p.yaw), Math.cos(aim - p.yaw)) * (1 - Math.exp(-this.span * 5))
+    }
+    if ((this.eye.x - p.at[0]) ** 2 + (this.eye.z - p.at[1]) ** 2 > this.range) return
+    // The guards march where the rules put the convoy. The cart rolls ahead of them.
+    const sx = Math.sin(p.yaw),
+      sz = Math.cos(p.yaw)
+    const at = this.seat
+    at[0] = p.at[0] + sx * 2.4
+    at[1] = p.at[1] + sz * 2.4
+    const gait = clamp(p.speed / 0.5)
+    const w = this.oxcart(heralds[2 + c.lord].coat, at, p.yaw, p.walked, gait, t)
+    if (!w) return
+    w.sacks.emit()
+    this.war.sausages.emit()
+    this.who = personKey(Group.driver, 9200)
+    this.draw([at[0] - 0.643 * sz + 1.693 * sx, at[1] + 0.643 * sx + 1.693 * sz], p.yaw, t, gait, 4)
+  }
+  /** Coat, apron and hat of a worker of the new trades. */
+  private garb(kind: Kind, i: number) {
+    const g = smocks[kind]
+    if (!g) return undefined
+    const j = i % 2,
+      key = kind + j
+    let w = this.garbs.get(key)
+    if (!w) {
+      const n = g.n[j],
+        k = new Kit(),
+        skirt = new Kit(),
+        head = new Kit()
+      garment(k, 'citizen', g.c, n, skirt)
+      if (g.apron !== undefined && n % 2 === 0) S.apron(k, g.apron, false)
+      visage(head, g.head ?? 'citizen', g.c, n)
+      w = {
+        role: 'citizen',
+        body: this.make(k, 12),
+        skirt: skirt.empty ? undefined : this.make(skirt, 12),
+        heads: [this.make(head, 12)],
+        distant: this.make(distantVillager(g.c, n), 12),
+      }
+      this.garbs.set(key, w)
+    }
+    return w
+  }
+  /** The work of the new trades in front of their houses: sawing, cutting,
+   * stirring, scraping, winding yarn, minding sheep and pouring. */
+  private labour(b: Building, face: number, t: number, n: number, garb: Wardrobe) {
+    const c = this.craft,
+      r = radius(b.kind),
+      beat = t + n * 0.7,
+      ground = (p: Point) => this.land.walk(...p)
+    if ((this.eye.x - b.at[0]) ** 2 + (this.eye.z - b.at[1]) ** 2 > this.range) return
+    let at: Point,
+      yaw = face + Math.PI
+    if (b.kind === 'sawmill') {
+      const p = project(b.at, face, 0.95, r + 0.8)
+      frame(p[0], ground(p), p[1], face)
+      c.horse.emit()
+      const stroke = Math.sin(beat * 5.2)
+      this.wield = () => {
+        const g: V3 = [0.05, 0.6, 0.16 + 0.11 * stroke]
+        c.saw.emit(g[0], g[1], g[2], 0.06)
+        return [g, [-0.17, 0.56, 0.32]]
+      }
+      this.stoop = 0.22
+      // On the side of the log away from the house.
+      const near = project(p, face, 0.3, 0.55),
+        far = project(p, face, 0.3, -0.55),
+        out = dist(near, b.at) > dist(far, b.at)
+      at = out ? near : far
+      yaw = out ? face + Math.PI : face
+    } else if (b.kind === 'brewery') {
+      const p = project(b.at, face, -0.85, r + 0.75)
+      frame(p[0], ground(p), p[1], face)
+      c.vat.emit()
+      const a = beat * 1.6,
+        x = 0.02 + 0.07 * Math.cos(a),
+        z = 0.34 + 0.06 * Math.sin(a)
+      this.wield = () => {
+        c.paddle.emit(x, 0.78, z, -0.5, 0, 0.12 * Math.cos(a))
+        return [
+          [x + 0.03, 0.8, z],
+          [x - 0.02, 0.64, z + 0.08],
+        ]
+      }
+      this.stoop = 0.1
+      at = project(p, face, 0, 0.62)
+    } else if (b.kind === 'tannery') {
+      const p = project(b.at, face, 0.9, r + 0.65),
+        side = face + Math.PI / 2
+      frame(p[0], ground(p), p[1], side)
+      c.beam.emit()
+      const s = 0.5 + 0.5 * Math.sin(beat * 2.4),
+        y = 0.6 - 0.14 * s,
+        z = 0.26 + 0.2 * s
+      this.wield = () => {
+        c.scraper.emit(0, y, z, 0.55)
+        return [
+          [0.14, y, z],
+          [-0.14, y, z],
+        ]
+      }
+      this.stoop = 0.28
+      yaw = side
+      at = project(p, side, 0, -0.3)
+    } else if (b.kind === 'weaver') {
+      const p = project(b.at, face, -0.9, r + 0.5)
+      frame(p[0], ground(p), p[1], face)
+      this.props.bench.emit()
+      const q = project(p, face, 0.62, 0.05)
+      frame(q[0], ground(q), q[1], face)
+      c.skeins.emit()
+      const a = beat * 3.1
+      this.wield = () => {
+        c.yarn.emit(-0.06, 0.48, 0.24)
+        return [
+          [0.03 + 0.05 * Math.cos(a), 0.5 + 0.05 * Math.sin(a), 0.26],
+          [-0.06, 0.48, 0.24],
+        ]
+      }
+      this.seated = true
+      yaw = face
+      at = project(p, face, -0.21, 0.02)
+    } else if (b.kind === 'vineyard' || b.kind === 'hops') {
+      // Along the rows, stopping at every stock.
+      const a = face + 0.7 * Math.sin(t * 0.045 + n)
+      at = project(b.at, a, 0, r * 0.8)
+      yaw = a + 0.6
+      const snip = Math.sin(beat * 3.3),
+        vine = b.kind === 'vineyard'
+      this.wield = () => {
+        if (vine) this.goods[S.Load.Grapes - S.Load.Boards].emit()
+        const g: V3 = [0.08 + 0.03 * snip, 0.5 + 0.03 * snip, 0.3]
+        c.knife.emit(g[0], g[1], g[2], 1.2 + 0.3 * snip)
+        return [g, [-0.1, 0.62, 0.33]]
+      }
+      this.stoop = 0.3
+    } else if (b.kind === 'sheepfold') {
+      const a = face + 0.5 * Math.sin(t * 0.07 + n)
+      at = project(b.at, a, 0.4, r + 0.7)
+      yaw = a + 0.4 * Math.sin(t * 0.23 + n)
+      this.wield = () => {
+        const g: V3 = [0.19, 0.56, 0.2]
+        c.crook.emit(g[0], g[1], g[2], 0.08)
+        return [g, null]
+      }
+      this.mime = Math.sin(t * 0.19 + n) > 0.6 ? 'think' : undefined
+    } else if (b.kind === 'tavern') {
+      // The host waits in the door with a full jug.
+      at = project(b.at, face, 0.6, r + 0.45)
+      yaw = face + 0.3 * Math.sin(t * 0.21 + n)
+      const lift = Math.max(0, Math.sin(beat * 0.6)) ** 3
+      this.wield = () => {
+        const g: V3 = [0.17, 0.42 + 0.2 * lift, 0.12 + 0.18 * lift]
+        c.jug.emit(g[0], g[1], g[2])
+        return [g, null]
+      }
+    } else return
+    this.draw(at, yaw, t, 0, n, undefined, undefined, 0, garb)
+  }
+  /** At mealtimes and in the evening the guests drink in front of the tavern. */
+  private inn(state: State, t: number, tick: number) {
+    const round = state.realm!.borough.round
+    if (!round) return
+    const meal = this.land.march?.borough.meal ?? 450
+    if (!(this.night > 0.08 && this.night < 0.85) && tick % meal > meal * 0.4) return
+    const cup = round === 2 ? this.craft.cup : this.craft.jug
+    state.towns[0].buildings.forEach((b, i) => {
+      if (b?.kind !== 'tavern' || !built(b) || !b.on || b.disruption) return
+      if ((this.eye.x - b.at[0]) ** 2 + (this.eye.z - b.at[1]) ** 2 > this.range) return
+      const face = door(b),
+        r = radius(b.kind)
+      const bench = project(b.at, face, -0.75, r + 0.75),
+        ring = project(b.at, face, 1.1, r + 0.95)
+      frame(bench[0], this.land.walk(...bench), bench[1], face)
+      this.props.bench.emit()
+      for (let j = 0; j < 5; j++) {
+        const sit = j < 2,
+          a = j * 2.1 + 0.4
+        const p = sit ? project(bench, face, j ? 0.24 : -0.24, 0.02) : project(ring, a, 0, 0.45)
+        const sip = Math.max(0, Math.sin(t * 0.5 + j * 2.1)) ** 6
+        this.seated = sit
+        this.mime = sip < 0.05 && Math.sin(t * 0.3 + j) > 0.3 ? 'talk' : undefined
+        this.wield = () => {
+          const g: V3 = [0.08 + 0.09 * (1 - sip), mix(0.46, 0.79, sip), mix(0.18, 0.12, sip)]
+          cup.emit(g[0], g[1], g[2], -1.3 * sip)
+          return [g, null]
+        }
+        this.who = personKey(Group.guest, 7000 + i * 8 + j)
+        this.draw(p, sit ? face : a + Math.PI, t, 0, 51 + i * 7 + j * 3)
+      }
+    })
+  }
+  /** Who the master builder is, by the one the realm has engaged. */
+  private builder(r: Realm) {
+    const m = this.land.march
+    if (r.works.master === null || !m) return undefined
+    const key = m.works.masters[r.works.master]?.key
+    if (!key) return undefined
+    const n = key === 'gerlind' ? 3 : key === 'ulrich' ? 104 : 106
+    const coat = key === 'gerlind' ? 0x6e2236 : key === 'ulrich' ? 0x3e5434 : 0x26304c
+    return { n, w: (this.masters[n] ??= tailor(this.make, 'citizen', coat, n)) }
+  }
+  private master(state: State, t: number) {
+    const r = state.realm!
+    if (r.plots?.current?.kind === 'hostage') return
+    const who = this.builder(r)
+    if (!who) return
+    const i = state.towns[0].buildings.findIndex(
+      b =>
+        b &&
+        (b.kind === 'church' || b.kind === 'minster' || b.kind === 'castle') &&
+        (!built(b) || b.masons > 0) &&
+        (b.kind !== 'castle' || b.masons > 0)
+    )
+    const b = state.towns[0].buildings[i]
+    if (!b) return
+    const { n, w } = who
+    const face = b.bearing ?? 0
+    const at = project(b.at, face, radius(b.kind) * 0.7, radius(b.kind) + 0.9)
+    const look = 0.4 * Math.sin(t * 0.21)
+    this.who = personKey(Group.worker, 900 + i)
+    this.mime = Math.sin(t * 0.17) > 0.55 ? 'think' : undefined
+    this.draw(
+      at,
+      face + Math.PI + look,
+      t,
+      0,
+      n,
+      undefined,
+      undefined,
+      0,
+      w,
+      1.04,
+      0,
+      Math.sin(t * 0.05) > 0 ? 'plan' : 'measure'
+    )
   }
   private refreshPaths(state: State) {
     const key = state.towns
@@ -1604,6 +3363,7 @@ export class People {
     this.clock += this.span
     this.pulse = clamp((tick - this.lastTick) * 0.1, 0, 0.6)
     this.lastTick = tick
+    this.coats = this.land.season.value === 3 && !!state.realm?.borough.coats
     this.roster.size = 0
     this.refreshPaths(state)
     this.commons(state, t)
@@ -1635,10 +3395,18 @@ export class People {
         const who = personKey(Group.worker, side * 1000 + i)
         this.who = who
         const d = clamp(1 - (b.left + state.tick - tick) / b.duration)
-        if (b.phase === 'delivering') this.walk(this.steps[side][i], 1 - d, t, n, true, freight[b.kind])
-        if (b.phase === 'returning')
-          this.walk(this.steps[side][i], d, t, n, false, b.kind === 'mill' ? 2 : b.kind === 'bakery' ? 3 : undefined)
-        if (b.phase === 'arriving') this.walk(this.steps[side][i], d, t, n, false, 0)
+        const goods =
+          b.kind === 'kiln' && b.doing === 1
+            ? 8
+            : b.kind === 'sheepfold' && b.doing === 1
+              ? S.Load.Hides
+              : freight[b.kind]
+        const garb = this.garb(b.kind, i)
+        const fetch =
+          b.kind === 'tavern' ? (state.realm?.borough.round === 2 ? S.Load.Wine : S.Load.Beer) : fetches[b.kind]
+        if (b.phase === 'delivering') this.walk(this.steps[side][i], 1 - d, t, n, true, goods, 1, garb)
+        if (b.phase === 'returning') this.walk(this.steps[side][i], d, t, n, false, fetch, 1, garb)
+        if (b.phase === 'arriving') this.walk(this.steps[side][i], d, t, n, false, 0, 1, garb)
         const face = b.bearing ?? side * Math.PI
         if (
           b.guild &&
@@ -1693,7 +3461,17 @@ export class People {
         if (idle && b.kind !== 'house' && b.kind !== 'gable') {
           const r = radius(b.kind) + 0.24
           this.mime = Math.sin(t * 0.21 + n) > 0.2 ? 'shrug' : 'hips'
-          this.draw(project(b.at, face, 0.76, r), face + 0.3 * Math.sin(t * 0.37 + n), t, 0, n)
+          this.draw(
+            project(b.at, face, 0.76, r),
+            face + 0.3 * Math.sin(t * 0.37 + n),
+            t,
+            0,
+            n,
+            undefined,
+            undefined,
+            0,
+            garb
+          )
         }
         if (b.phase === 'ready' && b.kind === 'smithy') {
           this.draw(
@@ -1728,20 +3506,13 @@ export class People {
             0,
             'rod'
           )
+        } else if ((b.phase === 'working' || (b.phase === 'ready' && b.kind === 'tavern')) && b.on && garb) {
+          this.labour(b, door(b), t, n, garb)
         } else if (b.phase === 'working' && b.on && b.kind !== 'house') {
           const a = Math.sin(t * 0.81 + n),
             dx = 0.14 + a * 0.443 + side * Math.PI
           const r = radius(b.kind) * 0.798
-          const job =
-            b.kind === 'farm'
-              ? 'sickle'
-              : b.kind === 'woodcutter'
-                ? 'axe'
-                : b.kind === 'mine' || b.kind === 'quarry'
-                  ? 'pick'
-                  : b.kind === 'smithy'
-                    ? 'hammer'
-                    : undefined
+          const job = labour[b.kind]
           const bearing = (b.bearing ?? side * Math.PI) + dx - side * Math.PI
           this.draw(
             [b.at[0] + Math.sin(bearing) * r, b.at[1] + Math.cos(bearing) * r],
@@ -1776,43 +3547,59 @@ export class People {
       }
     })
     for (const id of this.poses.keys()) if (!state.squads.some(q => q.id === id && q.hp)) this.poses.delete(id)
-    for (const u of state.squads) if (u.hp > 0) this.company(u, t, dt)
-    for (const s of state.strikes) {
-      const f = clamp((tick - s.at) / 6)
-      const d = dist(s.from, s.to),
-        p = between(s.from, s.to, f)
-      const yaw = Math.atan2(s.to[0] - s.from[0], s.to[1] - s.from[1])
-      const archer = state.squads.find(u => u.entrance && u.side === s.side && dist(u.at, s.from) < 0.03)
-      const y0 = archer
-        ? this.land.soldierY(archer) + 0.71
-        : this.land.walk(...s.from) +
-          (state.towns[s.side].buildings.some(b => b && dist(b.at, s.from) < 0.02) ? 3.9 : 0.72)
-      const y1 = this.land.walk(...s.to) + 0.54
-      const arc = Math.min(d * 0.34, 2.29)
-      if (s.ranged && f < 1) {
-        frame(p[0], mix(y0, y1, f) + 4 * f * (1 - f) * arc, p[1], yaw)
-        this.kit.arrow.emit(0, 0, 0, -Math.atan2(y1 - y0 + 4 * arc * (1 - 2 * f), d))
-      }
-      const age = tick - s.at - (s.ranged ? 6 : 1)
-      if (age >= 0 && age < 4)
-        for (let j = 0; j < 5; j++) {
-          frame(s.to[0], y1, s.to[1], (j * tau) / 5)
-          this.kit.spark.emit(0, 0.189 * Math.sin(age * 0.72), age * 0.084, 0.45)
-        }
+    for (const u of state.squads) if (u.hp > 0) this.company(u, t, dt, state)
+    for (const s of state.strikes) this.missile(state, s, tick)
+    for (const [key, at] of this.seen) if (this.clock - at > 4) this.seen.delete(key)
+    this.debris()
+    this.cauldrons(state)
+    this.camp(state, t)
+    if (state.realm) {
+      this.master(state, t)
+      this.blazes(state, state.realm.plots, t)
+      this.casks(state, t)
+      this.hostage(state, t)
+      this.supplies(state, t)
+      this.inn(state, t, tick)
+    }
+    // Torches light the ground under them at night.
+    for (let i = 0; i < this.glowCount; i++) {
+      if (this.night < 0.3) break
+      const x = this.glows[i * 3],
+        z = this.glows[i * 3 + 1],
+        g = 2.2 + 0.25 * this.glows[i * 3 + 2]
+      frame(x, this.land.walk(x, z), z, 0)
+      this.halo.emit(0, 0.05, 0, 0, 0, 0, g, 1, g)
+    }
+    this.glowCount = 0
+    this.fallen = this.fallen.filter(f => this.clock - f.born < 6)
+    for (const f of this.fallen) {
+      // Struck down: he topples backwards and lies still for a while.
+      this.fall = 1.42 * smooth(clamp((this.clock - f.born) / 0.7)) ** 1.6
+      this.herald = f.l
+      this.wield = this.arms(f.u, f.l, 1, 1, 999, false, false, 0)
+      this.draw(f.at, f.yaw, t, 0, f.n, f.u, undefined, 0, this.outfit(f.u.kind, f.l))
+    }
+    this.dropped = this.dropped.filter(f => this.clock - f.born < 30)
+    for (const f of this.dropped) {
+      frame(f.at[0], this.land.walk(...f.at) + 0.035, f.at[1], f.yaw, 1, -Math.PI / 2)
+      this.shieldOf(f.l).emit()
     }
     this.fauna.update(state, t, dt, eye, craft, this.crowd, this)
     this.absent()
     this.ring()
+    this.fumes.update(this.clock, this.span, this.group.view)
     for (const part of this.parts) part.finish()
-    this.obscured.forEach((mark, i) => {
-      mark.instanceMatrix = this.guards[i].body.mesh.instanceMatrix
-      mark.count = this.guards[i].body.mesh.count
+    for (const { mark, part } of this.obscured) {
+      mark.instanceMatrix = part.mesh.instanceMatrix
+      mark.count = part.mesh.count
       mark.visible = mark.count > 0
-    })
+    }
   }
   dispose() {
     this.shade.dispose()
     this.glow.dispose()
-    for (const mark of this.obscured) mark.material.dispose()
+    for (const ink of this.inks) ink.dispose()
+    this.form.dispose()
+    this.fumes.dispose()
   }
 }
