@@ -530,7 +530,7 @@ export function vegetation(
             z,
             slope,
             size * k,
-            size * rnd.n(0.64, strip ? 1.56 : 1.074) * k,
+            size * rnd.n(0.64, strip ? 1.24 : 1.074) * k,
             rnd.pick([0xfff5e1, 0xe6e1d5, 0xf9f3ee])
           )
           shadow(x, z, size * 1.57 * k)

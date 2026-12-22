@@ -79,8 +79,25 @@ export function roof(
       for (const q of [-1, 1]) m.beam([s * r, 0.035, t * 0.82 * q], [s * r, h * 0.45, 0], 0.075, Wood)
     }
     if (style !== Skin.Straw) ridgeCap(m, [-w * 0.554, h + 0.029, 0], [w * 0.554, h + 0.029, 0], color)
-    for (let i = 0; i < 6; i++)
-      m.box(((i - 2.5) * w * 1.103) / 6, h + 0.025, 0, (w * 1.103) / 6, 0.115, 0.15, tint(color, 0.98), style)
+    if (style === Skin.Straw) {
+      // A rolled bundle of sedge rides the ridge, uneven like the coat below.
+      const n = 10
+      limb(
+        m,
+        Array.from({ length: n + 1 }, (_, i) => ({
+          p: [(i / n - 0.5) * w * 1.1, h + 0.035 + 0.008 * Math.sin(i * 2.3), 0] as Vec,
+          r: 0.094 + 0.012 * Math.sin(i * 1.7 + w),
+          s: 0.074 + 0.009 * Math.cos(i * 2.9),
+        })),
+        8,
+        Array.from({ length: n + 1 }, (_, i) =>
+          scaled(blend(paint(color), paint(0x767a3e), 0.42 + 0.2 * Math.sin(i * 1.3 + w * 5)), 0.82 + 0.07 * Math.sin(i * 4.1))
+        ),
+        Skin.Straw
+      )
+    } else
+      for (let i = 0; i < 6; i++)
+        m.box(((i - 2.5) * w * 1.103) / 6, h + 0.025, 0, (w * 1.103) / 6, 0.115, 0.15, tint(color, 0.98), style)
   })
 }
 /** Hearth under a hood, anvil on its block, bellows and the slack tub. */
