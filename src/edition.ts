@@ -34,6 +34,9 @@ export class Edition {
   lastCheck: 'none' | 'current' | 'missed' = 'none'
   installRequest?: InstallRequest
   private registration?: ServiceWorkerRegistration
+  /** The worker of the very first visit is no news, however late Safari
+   * reports that it has stopped waiting. */
+  private first?: ServiceWorker | null
   private last = 0
   private redraw = () => {}
   private mayCheck = () => true
@@ -89,15 +92,19 @@ export class Edition {
     check()
   }
   private newEdition() {
-    if (!this.registration?.waiting || !navigator.serviceWorker.controller || this.applying) return
+    const waiting = this.registration?.waiting
+    if (!waiting || waiting === this.first || waiting.state !== 'installed') return
+    if (!navigator.serviceWorker.controller || this.applying) return
     this.ready = true
     this.redraw()
   }
   private async checkWeb() {
     if (!import.meta.env.PROD || !window.isSecureContext || !('serviceWorker' in navigator)) return
     if (!this.registration) {
+      const greenhorn = !navigator.serviceWorker.controller
       const r = await navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
       this.registration = r
+      if (greenhorn && !r.active) this.first = r.installing ?? r.waiting
       const follow = () => {
         r.installing?.addEventListener('statechange', () => this.newEdition())
         this.newEdition()

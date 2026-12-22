@@ -2451,5 +2451,101 @@
     "text": "Meister zu sein ist wie früher. Nur schauen jetzt alle zu, wenn ich mir auf den Daumen haue.",
     "mood": "dry",
     "when": ["master"]
+  },
+  {
+    "id": "farmer_m_17",
+    "voice": "farmer_m",
+    "text": "Der Hirsch hört mich drei Meilen weit. Es sind die Knie. Er lacht dann auch noch.",
+    "mood": "dry",
+    "when": ["any"],
+    "trade": "hunter"
+  },
+  {
+    "id": "farmer_m_18",
+    "voice": "farmer_m",
+    "text": "Wild gehört eigentlich dem Herrn. Die Leber gehört dem, der schneller ist.",
+    "mood": "sly",
+    "when": ["any"],
+    "trade": "hunter"
+  },
+  {
+    "id": "farmer_f_21",
+    "voice": "farmer_f",
+    "text": "Ich treffe ein Reh auf hundert Schritt. Meinen Mann verfehle ich seit Jahren absichtlich.",
+    "mood": "amused",
+    "when": ["any"],
+    "trade": "hunter"
+  },
+  {
+    "id": "farmer_f_22",
+    "voice": "farmer_f",
+    "text": "Psst. Seit heute früh sitzt da ein Hase. Einer von uns beiden wird gleich niesen.",
+    "mood": "dry",
+    "when": ["any"],
+    "trade": "hunter"
+  },
+  {
+    "id": "farmer_m_19",
+    "voice": "farmer_m",
+    "text": "Schon wieder Ihr? Bis eben stand da drüben ein Hirsch.",
+    "mood": "annoyed",
+    "when": ["tired"],
+    "trade": "hunter"
+  },
+  {
+    "id": "farmer_m_20",
+    "voice": "farmer_m",
+    "text": "Habt Ihr das gehört? Das war kein Hund. Hunde singen nicht zu viert.",
+    "mood": "worried",
+    "when": ["wolves"]
+  },
+  {
+    "id": "farmer_f_23",
+    "voice": "farmer_f",
+    "text": "Wölfe! Holt die Schafe rein, und die Kinder. In dieser Reihenfolge laufen sie nämlich weg.",
+    "mood": "urgent",
+    "when": ["wolves"]
+  },
+  {
+    "id": "child_15",
+    "voice": "child",
+    "text": "Der Wolf hat ganz gelbe Augen. Kann ich einen behalten?",
+    "mood": "cheerful",
+    "when": ["wolves"]
+  },
+  {
+    "id": "old_m_13",
+    "voice": "old_m",
+    "text": "Früher kamen sie bis an die Haustür. Meine Schwiegermutter hat aufgemacht. Seitdem kommen sie nur bis zum Zaun.",
+    "mood": "amused",
+    "when": ["wolves"]
+  },
+  {
+    "id": "guard_28",
+    "voice": "guard",
+    "text": "Vier Wölfe, und ich habe Wurst in der Tasche. Schöne Nacht.",
+    "mood": "worried",
+    "when": ["wolves"]
+  },
+  {
+    "id": "steward_70",
+    "voice": "steward",
+    "text": "Wölfe schleichen ums Dorf! Schickt eine Wache hinaus, ehe die Schafe von selbst weniger werden.",
+    "mood": "urgent",
+    "when": ["wolves"]
+  },
+  {
+    "id": "steward_71",
+    "voice": "steward",
+    "text": "Die Wölfe sind fort. Eine Fackel, ein Spieß, viel Geschrei. Das Geschrei war von mir.",
+    "mood": "proud",
+    "when": ["wolves_driven"]
+  },
+  {
+    "id": "steward_72",
+    "voice": "steward",
+    "text": "Die Wölfe sind satt, Herrschaft. Auf der Weide ist es jetzt sehr still. Sogar der Hund flüstert.",
+    "mood": "solemn",
+    "when": ["wolves_fed"]
   }
 ]
