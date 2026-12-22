@@ -4,6 +4,7 @@
 mod banners;
 mod battle;
 mod captain;
+mod crafts;
 mod fortification;
 mod map;
 mod march;
@@ -21,6 +22,7 @@ mod wilds;
 
 pub use banners::*;
 use battle::{Squad, Strike};
+pub use crafts::{Charters, PROOF, REFIT, SIGN};
 pub use fortification::Work;
 use map::network;
 use navigation::{Grid, Travel};
@@ -394,6 +396,7 @@ impl Game {
                         || b.guild.as_ref().is_some_and(|w| !town.march || !w.valid(b))
                         || b.rank > 2
                         || b.masons > 60 * HZ
+                        || b.refit > crafts::REFIT
                         || b.catch.is_some() != (b.kind == Kind::Fisher)
                         || b.catch.is_some_and(|n| !(1..=100).contains(&n))
                         || b.bearing
@@ -418,6 +421,11 @@ impl Game {
         if let Some(mut r) = state.realm.take_if(|r| r.unfinished()) {
             r.proclaim(&state);
             r.learn(&mut state, false);
+            state.realm = Some(r);
+        }
+        // Nor do they know the linden. It finds their deeds already in leaf.
+        if let Some(mut r) = state.realm.take_if(|r| r.linden.opened.is_empty()) {
+            r.linden_step(&mut state, false);
             state.realm = Some(r);
         }
         Ok(state)
@@ -925,11 +933,11 @@ impl Game {
             let lost_depot = t.march
                 && b.path.first().is_some_and(|p| {
                     *p != gate(0)
-                        && !t.buildings.iter().flatten().any(|d| {
-                            d.built()
-                                && ((d.kind == Kind::Market && d.at == *p)
-                                    || (d.kind == Kind::Castle && [d.at[0], d.at[1] + 5.5] == *p))
-                        })
+                        && !t
+                            .buildings
+                            .iter()
+                            .flatten()
+                            .any(|d| d.built() && d.dock() == Some(*p))
                 });
             if b.travel == 0 || blocked || lost_depot {
                 let grid = grid.get_or_insert_with(|| {
@@ -954,6 +962,43 @@ impl Game {
                 b.travel = town::travel_time(&b.path, &t.paving);
             } else {
                 b.travel = 0;
+            }
+        }
+    }
+
+    /// A new market or barn spares the carriers around it a long way.
+    fn shortcut(&mut self, side: usize) {
+        let t = &self.towns[side];
+        let grid = Grid::new(self.ground(), &self.towns, side, Travel::Supply);
+        let better: Vec<_> = t
+            .buildings
+            .iter()
+            .enumerate()
+            .filter_map(|(i, b)| {
+                let b = b.as_ref()?;
+                if b.travel == 0 || !b.kind.needs_worker() && b.kind.beds() == 0 {
+                    return None;
+                }
+                let mut path = if b.kind == Kind::Gable {
+                    town::to_door(&grid, t, side, self.ground(), b.door())
+                } else {
+                    town::from_depot(&grid, t, side, self.ground(), b.at)
+                }?;
+                if b.kind != Kind::Gable && path.last() != Some(&b.at) {
+                    path.push(b.at);
+                }
+                let travel = town::travel_time(&path, &t.paving);
+                (travel < b.travel).then_some((i, path, travel))
+            })
+            .collect();
+        for (i, path, travel) in better {
+            let b = self.towns[side].buildings[i].as_mut().unwrap();
+            b.path = path;
+            b.travel = travel;
+            // Whoever is on the road keeps the remaining share of his way.
+            if matches!(b.phase, town::Phase::Returning | town::Phase::Delivering) {
+                b.left = (b.left * travel / b.duration.max(1)).max(1);
+                b.duration = travel;
             }
         }
     }
@@ -1059,6 +1104,13 @@ impl Game {
                     } else if self.towns[side].castle == self.towns[side].max_hp() {
                         self.note(side, "Das Burgtor ist wieder heil.", "ready");
                     }
+                }
+                if self.towns[side].march
+                    && finished
+                        .iter()
+                        .any(|k| matches!(k, Kind::Market | Kind::Barn))
+                {
+                    self.shortcut(side);
                 }
                 for kind in finished {
                     self.note(

@@ -7,6 +7,7 @@ mod errands;
 mod favour;
 mod feud;
 mod guilds;
+mod linden;
 mod parish;
 mod plots;
 mod raids;
@@ -31,6 +32,7 @@ pub use errands::{Errand, Petition, Wagon};
 pub use favour::{Favour, Mood};
 pub use feud::{Advance, Feud, Feuds, Missive, Tone};
 pub use guilds::{Guilds, Workshop};
+pub use linden::Linden;
 pub use parish::Parish;
 pub use plots::{Blaze, Convoy, Move, Plot, Plots, Ruse};
 pub use raids::Incursion;
@@ -149,7 +151,7 @@ pub(crate) fn catalog(seed: u32) -> serde_json::Value {
         })
         .collect();
     json!({"places":places,"crofts":land.ground.crofts,"character":land.character.name,"outlook":land.character.note,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
-        "tithe":TITHE,"seasons":{"hops":Kind::Hops.seasons(),"vineyard":Kind::Vineyard.seasons()},"harvest":HARVEST,"work":works::RAISING,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog(),"titles":standing::catalog(),"unlocks":unlocks::catalog(),"works":works::catalog(),"feuds":feud::catalog(),"plots":plots::catalog(),"rations":RATIONS})
+        "tithe":TITHE,"seasons":{"hops":Kind::Hops.seasons(),"vineyard":Kind::Vineyard.seasons()},"harvest":HARVEST,"work":works::RAISING,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"linden":linden::catalog(),"store":{"cellar":CELLAR,"loft":LOFT,"barns":BARNS,"vault":VAULT,"hunger":HUNGER},"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog(),"titles":standing::catalog(),"unlocks":unlocks::catalog(),"works":works::catalog(),"feuds":feud::catalog(),"plots":plots::catalog(),"rations":RATIONS})
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -234,6 +236,20 @@ pub enum Deed {
     Toast {
         wine: bool,
     },
+    /// Seal one of two privileges for a guild.
+    Bestow {
+        guild: usize,
+        option: usize,
+    },
+    /// Let a guild with a letter refit its own houses.
+    Entrust {
+        guild: usize,
+        on: bool,
+    },
+    /// Hang out the master's sign.
+    Refine {
+        site: usize,
+    },
     /// A word to the man with the barrels or to the kidnappers.
     Parley {
         choice: usize,
@@ -276,6 +292,8 @@ pub struct Realm {
     pub feuds: Feuds,
     #[serde(default)]
     pub plots: Plots,
+    #[serde(default)]
+    pub linden: Linden,
     /// Buildings the player has been introduced to, for the build menu.
     #[serde(default)]
     pub known: Vec<Kind>,
@@ -328,6 +346,7 @@ impl Game {
             works: Works::default(),
             feuds: Feuds::default(),
             plots: Plots::default(),
+            linden: Linden::planted(),
             known: vec![],
             renown: 0,
             chapter: 0,
@@ -390,6 +409,9 @@ impl Game {
             Deed::Answer { pay } => r.answer(self, pay).map(|_| false),
             Deed::Toast { wine } => r.toast(self, wine).map(|_| false),
             Deed::Parley { choice } => r.parley(self, choice).map(|_| false),
+            Deed::Bestow { guild, option } => r.bestow(self, guild, option).map(|_| false),
+            Deed::Entrust { guild, on } => r.entrust(self, guild, on).map(|_| false),
+            Deed::Refine { site } => self.towns[0].refine(site).map(|_| false),
             Deed::Return => r.call_back(self).map(|_| false),
             _ => r.court(self, deed).map(|_| false),
         };
@@ -435,6 +457,8 @@ impl Game {
             r.learn(self, true);
             r.favour_step(self);
             r.standing_step(self);
+            r.masters(self);
+            r.linden_step(self, true);
         }
         r.guilds.work(self);
         r.works_step(self);
@@ -484,6 +508,7 @@ impl Realm {
             && self.works.valid()
             && self.feuds.valid(state)
             && self.plots.valid(state)
+            && self.linden.valid(state.tick)
             && self.valid_known()
             && self.valid_diet(state)
             && self.valid_court()

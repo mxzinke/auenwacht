@@ -136,6 +136,7 @@ impl Realm {
         let kitchen = &self.borough;
         let meals = t.stock[BREAD] / self.meal(game);
         match kitchen.serving {
+            _ if t.starving() => say("bread", -22, "Der Ort hungert"),
             _ if kitchen.short => say("bread", -14, "Die Speise reicht nicht für alle"),
             0 => say("bread", -6, "Die Kost ist schmal"),
             2 => say("bread", 10, "Der Tisch ist reich gedeckt"),
@@ -152,6 +153,9 @@ impl Realm {
             say("coats", 4, "Alle tragen warme Röcke");
         }
         match kitchen.round {
+            1 if t.charters.holds(crate::crafts::BREWERS, 0) => {
+                say("tavern", 10, "In der Schenke gibt es Freibier")
+            }
             1 => say("tavern", 5, "In der Schenke fließt Bier"),
             2 => say("tavern", 8, "In der Schenke gibt es Wein"),
             _ if t.has(Kind::Tavern) => say("tavern", -3, "Die Schenke ist trocken"),
@@ -248,6 +252,9 @@ impl Realm {
         }
         if now.is_multiple_of(STEP) {
             let mut reasons = self.opinions(game);
+            if reasons.iter().any(|r| r.key == "stench") {
+                self.linden.mark(linden::Event::Stench);
+            }
             let goal = MIDDLE + reasons.iter().map(|r| r.delta).sum::<i32>();
             let f = &mut self.favour;
             let trend = (goal.clamp(0, 100) - f.value as i32).signum();
@@ -284,6 +291,7 @@ impl Realm {
             || !game.tick.is_multiple_of(STEP)
             || game.tick < self.favour.joined + 2 * TURN
             || self.attack.is_some()
+            || t.hunger > 0
             || game.army(0).0 >= 5
             || !t.queue.is_empty()
             || t.homes < t.residents + 4

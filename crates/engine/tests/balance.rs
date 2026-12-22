@@ -227,7 +227,7 @@ fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) 
             p.g.squads.iter().filter(|u| u.side == 0).count()
         ));
     }
-    let mut turn = 0;
+    let (mut turn, mut hungry) = (0, 0);
     while p.g.tick < years * 9600 && p.g.winner.is_none() {
         turn += 1;
         let t = &p.g.towns[0];
@@ -242,6 +242,10 @@ fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) 
         let want = [
             (Kind::House, beds < jobs + own as u32 + 4),
             (Kind::Farm, p.count(Kind::Farm) < 2),
+            (
+                Kind::Barn,
+                p.count(Kind::Barn) < 1 + p.g.tick as usize / 14400,
+            ),
             (Kind::Mine, p.count(Kind::Mine) < 3),
             (Kind::Smelter, p.count(Kind::Smelter) < 2 && p.g.tick > 9600),
             (Kind::Quarry, p.count(Kind::Quarry) < 2),
@@ -305,6 +309,15 @@ fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) 
                 );
             }
         }
+        // Which privilege does not matter here, only its price.
+        for guild in 0..6 {
+            let option = (seed as usize + guild) % 2;
+            if p.g.towns[0].charters.0[guild].is_none() && p.act(Deed::Bestow { guild, option }) {
+                p.say(format!("Zunftbrief {guild}/{option}"));
+                p.act(Deed::Entrust { guild, on: true });
+            }
+        }
+        hungry += u32::from(p.g.towns[0].starving());
         p.wait(5);
         if turn % 48 == 0 {
             let line = format!(
@@ -332,7 +345,24 @@ fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) 
         std::fs::write(file, p.g.snapshot()).unwrap();
     }
     format!(
-        "Land {seed} Härte {trial} Eifer {eager}: Aufträge {} · Ende {:?} {:.1} min · Fehden {} · Stock {:?} · Burg {} · Trupps {} · Gunst {} · hergestellt {:?} · {}",
+        "Land {seed} Härte {trial} Eifer {eager}: Hunger {}s Speicher {} Truhe {} Blätter {} am {:?} Briefe {:?} Meister {} · Aufträge {} · Ende {:?} {:.1} min · Fehden {} · Stock {:?} · Burg {} · Trupps {} · Gunst {} · hergestellt {:?} · {}",
+        hungry * 5,
+        p.g.towns[0].space,
+        p.g.towns[0].vault,
+        p.realm().linden.opened.iter().filter(|t| **t > 0).count(),
+        p.realm()
+            .linden
+            .opened
+            .iter()
+            .map(|t| t / 600)
+            .collect::<Vec<_>>(),
+        p.g.towns[0].charters.0,
+        p.g.towns[0]
+            .buildings
+            .iter()
+            .flatten()
+            .filter(|b| b.master)
+            .count(),
         marks.join(" "),
         p.g.winner,
         p.g.tick as f32 / 600.,

@@ -49,8 +49,8 @@ fn a_vein_decides_the_ore_and_the_master_of_the_house_the_recipe() {
             },
         );
         g.towns[0].stock[WOOD] = 60;
-        g.towns[0].stock[COAL] = 100;
-        g.towns[0].stock[PITCH] = 100;
+        g.towns[0].stock[COAL] = 20;
+        g.towns[0].stock[PITCH] = 20;
         g.step(90 * HZ);
         let made = g.towns[0].produced;
         g.step(90 * HZ);

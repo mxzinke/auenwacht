@@ -102,6 +102,7 @@ fn a_new_family_needs_a_home_and_three_places_and_can_earn_its_first_coin_withou
     let people = g.towns[0].residents;
     deed(&mut g, offer);
     assert_eq!(g.towns[0].residents, people + 3);
+    g.towns[0].stock[COINS] = 20;
     g.step(60 * HZ);
     assert_eq!(chart(&g).guilds.wares, [0, 1, 0]);
     assert_eq!(chart(&g).guilds.taxes, 1);
