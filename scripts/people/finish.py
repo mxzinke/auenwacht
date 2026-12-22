@@ -18,6 +18,7 @@ import bl
 import mh
 import raster
 
+MORPHS = ('shape1', 'shape2', 'shape3', 'shape4', 'blink')
 GAME = 0.5  # metres to game units: a man of 1.75 m is 0.87 units tall
 
 
@@ -49,6 +50,15 @@ def make_objects(pieces, slots):
             if vals is None:
                 vals = np.full(len(pc.P), 1.0 if key == 'rim' else 0.0)
             a.data.foreach_set('value', np.asarray(vals, dtype=np.float32))
+        a = o.data.attributes.new('part', 'FLOAT', 'POINT')
+        a.data.foreach_set('value', np.full(len(pc.P), float(pc.part), np.float32))
+        morph = pc.extra.get('morph', {})
+        for k, key in enumerate(MORPHS):
+            a = o.data.attributes.new('m%d' % k, 'FLOAT_VECTOR', 'POINT')
+            vals = morph.get(key)
+            if vals is None:
+                vals = np.zeros((len(pc.P), 3))
+            a.data.foreach_set('vector', np.asarray(vals, dtype=np.float32).ravel())
         if not pc.keep_uv:
             bl.select_only(o)
             bpy.ops.object.mode_set(mode='EDIT')
@@ -152,7 +162,13 @@ def loops_arrays(ob):
     nv = len(me.vertices)
     groups = {g.index: g.name for g in ob.vertex_groups}
     vw = [[(groups[e.group], e.weight) for e in v.groups if e.weight > 0.001] for v in me.vertices]
-    attrs = {k: np.array([d.value for d in me.attributes[k].data]) for k in ('rim', 'fine', 'hem') if k in me.attributes}
+    attrs = {k: np.array([d.value for d in me.attributes[k].data]) for k in ('rim', 'fine', 'hem', 'part') if k in me.attributes}
+    for k in range(len(MORPHS)):
+        key = 'm%d' % k
+        if key in me.attributes:
+            v = np.zeros(nv * 3, np.float32)
+            me.attributes[key].data.foreach_get('vector', v)
+            attrs[key] = v.reshape(nv, 3)
     me_normals = np.array([v.normal[:] for v in me.vertices])
     key_to_index, verts, tris = {}, [], []
     for lt in me.loop_triangles:
@@ -176,7 +192,7 @@ def loops_arrays(ob):
     return dict(P=P, N=N, UV=UV, slot=slot, W=W, tris=np.array(tris), attrs=A)
 
 
-def decimated(ob, ratio, name, drop_slots=(), protect=4.0):
+def decimated(ob, ratio, name, drop_slots=(), protect=4.0, group='detail'):
     o = ob.copy()
     o.data = ob.data.copy()
     o.name = name
@@ -192,8 +208,8 @@ def decimated(ob, ratio, name, drop_slots=(), protect=4.0):
         m.decimate_type = 'COLLAPSE'
         m.ratio = ratio
         m.use_collapse_triangulate = True
-        if 'detail' in o.vertex_groups and protect:
-            m.vertex_group = 'detail'
+        if group in o.vertex_groups and protect:
+            m.vertex_group = group
             m.vertex_group_factor = protect
             m.invert_vertex_group = True
         bl.apply_modifiers(o)
@@ -235,8 +251,21 @@ def lod_chunks(L, bone_index, offset):
             si[i, k] = b
             sw[i, k] = v
     slot = L['slot'].astype(np.uint8)
+    part = np.round(L['attrs']['part']).astype(np.uint8)
+    # face shapes and blink: offsets in game units, int8 with one scale each
+    morph, mscale = [], []
+    for k in range(len(MORPHS)):
+        D = to_three(L['attrs']['m%d' % k])
+        s = float(np.abs(D).max()) or 1e-6
+        m = np.round(D / s * 127).astype(np.int8)
+        morph.append(np.concatenate([m, np.zeros((len(m), 1), np.int8)], 1))
+        mscale.append(round(s, 7))
     idx = L['tris'].astype(np.uint16 if len(P) < 65536 else np.uint32).ravel()
-    parts = [q.tobytes(), n4.tobytes(), uv.tobytes(), si.tobytes(), sw.tobytes(), slot.tobytes()]
+    parts = [q.tobytes(), n4.tobytes(), uv.tobytes(), si.tobytes(), sw.tobytes(), slot.tobytes(), part.tobytes()]
+    parts += [m.tobytes() for m in morph]
+    # parts lying over each vertex, 24 bits in three bytes
+    cover = L.get('cover', np.zeros(len(P), np.uint32)).astype(np.uint32)
+    parts.append(np.stack([cover & 255, (cover >> 8) & 255, (cover >> 16) & 255, np.zeros_like(cover)], 1).astype(np.uint8).tobytes())
     pad = lambda b: b + b'\0' * ((4 - len(b) % 4) % 4)
     parts = [pad(p) for p in parts] + [pad(idx.tobytes())]
     info = dict(
@@ -247,6 +276,9 @@ def lod_chunks(L, bone_index, offset):
         max=hi.round(5).tolist(),
         index32=bool(len(P) >= 65536),
         offset=offset,
+        morphs=list(MORPHS),
+        morph_scale=mscale,
+        cover=True,
         sizes=[len(p) for p in parts],
     )
     return info, parts

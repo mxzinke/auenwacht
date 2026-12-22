@@ -1,14 +1,24 @@
 import * as T from 'three'
 import { actorLayer, mirrorLayer, sunLayer } from './visibility'
 import { Rig, Stance, type Bone } from './humanPose'
-import { liveries } from './figures'
+import { attire, PARTS, type Attire } from './humanAttire'
 
 /** Skinned townspeople from the workshop in scripts/people. One draw per
  * kind and level of detail. Every person's bones and dyes live in one row
  * of a float texture; the vertex shader skins from there. */
 
 const ROW = 128,
-  PALETTE = 96
+  PALETTE = 96,
+  // part mask, two face weights and the blink; then two more face weights
+  EXTRA = 106,
+  EXTRA2 = 107,
+  // how far covered layers draw back, in game units (1.2 cm)
+  INSET = '.006',
+  // below the hips the shirt is never meant to show under a garment: deeper
+  HIP_Y = '.47',
+  PART_HOSE = PARTS.indexOf('thighs'),
+  PART_HAIR = PARTS.indexOf('hair'),
+  HAIR = 1
 // near -> mid and mid -> far, with a band in which both are dithered
 const SWITCH = [
   [8.5, 1.2],
@@ -19,6 +29,7 @@ interface Header {
   name: string
   female: boolean
   slots: string[]
+  parts: string[]
   bones: Bone[]
   points: Record<string, [number, number, number]>
   lods: {
@@ -29,6 +40,10 @@ interface Header {
     index32: boolean
     offset: number
     sizes: number[]
+    morphs: string[]
+    morph_scale: number[]
+    /** a chunk with the parts lying over each vertex */
+    cover?: boolean
   }[]
   height: number
 }
@@ -102,10 +117,21 @@ uniform highp sampler2D uBones;
 attribute vec4 aJoint;
 attribute vec4 aWeight;
 attribute float aSlot;
+attribute float aPart;
+attribute vec3 aMorph0;
+attribute vec3 aMorph1;
+attribute vec3 aMorph2;
+attribute vec3 aMorph3;
+attribute vec3 aMorph4;
+attribute float aCover;
 attribute float aRow;
 attribute float aFade;
 varying vec3 vTint;
+varying vec3 vUnder;
 varying float vFade;
+varying float vProbe;
+varying float vStubble;
+uniform float uProbe;
 mat4 humanBone(float j) {
   int r = int(aRow + .5), c = int(j + .5) * 3;
   vec4 a = texelFetch(uBones, ivec2(c, r), 0), b = texelFetch(uBones, ivec2(c + 1, r), 0), d = texelFetch(uBones, ivec2(c + 2, r), 0);
@@ -117,10 +143,27 @@ mat4 humanSkin() {
 `
 const place = /* glsl */ `
   #include <begin_vertex>
-  vec4 tint = texelFetch(uBones, ivec2(${PALETTE} + int(aSlot + .5), int(aRow + .5)), 0);
+  int humanRow = int(aRow + .5);
+  vec4 tint = texelFetch(uBones, ivec2(${PALETTE} + int(aSlot + .5), humanRow), 0);
+  vec4 extra = texelFetch(uBones, ivec2(${EXTRA}, humanRow), 0);
+  vec4 extra2 = texelFetch(uBones, ivec2(${EXTRA2}, humanRow), 0);
+  // four face shapes and the blink
+  transformed += aMorph0 * extra.y + aMorph1 * extra.z + aMorph2 * extra2.x + aMorph3 * extra2.y + aMorph4 * extra.w;
+  // skin and shirt under closed clothing draw back a little, so they never
+  // show through it (the mask is an exact integer up to 2^24: no rounding)
+  bool covered = (int(extra.x) & int(aCover)) != 0;
+  // the deeper the layer, the further back: skin, then shirt, hose and hair
+  float depth = aPart < .5 ? 2.5 : aPart < 1.5 ? (position.y < ${HIP_Y} ? 4. : 1.6) : abs(aPart - ${PART_HOSE}.) < .5 || abs(aPart - ${PART_HAIR}.) < .5 ? 1. : .6;
+  if (covered) transformed -= normal * ${INSET} * depth;
+  vProbe = uProbe > .5 && covered && aPart < 1.5 ? (uProbe > 1.5 && aPart > .5 ? 2. : 1.) : 0.;
   transformed = (skinM * vec4(transformed, 1.)).xyz;
-  if (tint.a < .5) transformed = skinM[3].xyz;
+  // parts this person does not wear all fold into the same point, the root:
+  // a point from the weights would differ per vertex and leave slivers
+  if (((int(extra.x) >> int(aPart + .5)) & 1) == 0) transformed = humanBone(0.)[3].xyz;
   vTint = tint.rgb;
+  vStubble = int(aSlot + .5) == 0 ? extra2.z : 0.;
+  // hair runs out into the skin: the atlas alpha mixes the two dyes
+  vUnder = int(aSlot + .5) == ${HAIR} ? texelFetch(uBones, ivec2(${PALETTE}, humanRow), 0).rgb : tint.rgb;
   vFade = aFade;
 `
 const dither = /* glsl */ `
@@ -132,12 +175,14 @@ function dress(
   material: T.MeshLambertMaterial,
   bones: { value: T.Texture | null },
   lamplight: { value: number },
-  candles: { value: T.Vector4[] }
+  candles: { value: T.Vector4[] },
+  probe: { value: number }
 ) {
   material.onBeforeCompile = shader => {
     shader.uniforms.uBones = bones
     shader.uniforms.uLamplight = lamplight
     shader.uniforms.uCandles = candles
+    shader.uniforms.uProbe = probe
     shader.vertexShader = (skinning + shader.vertexShader)
       .replace(
         '#include <beginnormal_vertex>',
@@ -145,14 +190,21 @@ function dress(
       )
       .replace('#include <begin_vertex>', place)
     shader.fragmentShader =
-      'varying vec3 vTint; varying float vFade; uniform float uLamplight; uniform vec4 uCandles[8];\n' +
+      'varying vec3 vTint; varying vec3 vUnder; varying float vFade; varying float vProbe; varying float vStubble; uniform float uLamplight; uniform vec4 uCandles[8];\n' +
       shader.fragmentShader
         .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + dither)
         .replace(
+          '#include <dithering_fragment>',
+          '#include <dithering_fragment>\n if (vProbe > .5) gl_FragColor = vProbe > 1.5 ? vec4(0., 1., 1., 1.) : vec4(1., 0., 1., 1.);'
+        )
+        .replace(
           '#include <map_fragment>',
           `#include <map_fragment>
-          diffuseColor.rgb *= vTint;
-          if (!gl_FrontFacing) diffuseColor.rgb *= .5;`
+          diffuseColor.rgb *= mix(vUnder, vTint, diffuseColor.a);
+          // on skin the alpha is the shaved jaw
+          diffuseColor.rgb *= mix(vec3(1.), vec3(.62, .56, .52), (1. - diffuseColor.a) * vStubble);
+          diffuseColor.a = 1.;
+          if (!gl_FrontFacing) diffuseColor.rgb *= .8;`
         )
         .replace(
           '#include <envmap_fragment>',
@@ -180,7 +232,8 @@ function dress(
 }
 
 function depthOf(map: T.Texture, bones: { value: T.Texture | null }) {
-  const m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map, alphaTest: 0.5 })
+  const m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })
+  void map
   m.onBeforeCompile = shader => {
     shader.uniforms.uBones = bones
     shader.vertexShader = (skinning + shader.vertexShader).replace(
@@ -194,7 +247,8 @@ function depthOf(map: T.Texture, bones: { value: T.Texture | null }) {
 
 function geometryOf(buffer: ArrayBuffer, start: number, lod: Header['lods'][number]) {
   let o = start + lod.offset
-  const [sp, sn, suv, sj, sw, ss, si] = lod.sizes
+  const [sp, sn, suv, sj, sw, ss, spart] = lod.sizes
+  const msizes = lod.sizes.slice(7, 7 + lod.morphs.length)
   const n = lod.vertices
   const q = new Int16Array(buffer, o, n * 3)
   o += sp
@@ -219,8 +273,29 @@ function geometryOf(buffer: ArrayBuffer, start: number, lod: Header['lods'][numb
   o += sw
   const slot = new Uint8Array(buffer, o, n)
   o += ss
+  const part = new Uint8Array(buffer, o, n)
+  o += spart
+  const morphs: Float32Array[] = []
+  for (const [k, size] of msizes.entries()) {
+    const m = new Int8Array(buffer, o, n * 4)
+    const f = new Float32Array(n * 3)
+    const scale = lod.morph_scale[k] / 127
+    for (let i = 0; i < n; i++) {
+      f[i * 3] = m[i * 4] * scale
+      f[i * 3 + 1] = m[i * 4 + 1] * scale
+      f[i * 3 + 2] = m[i * 4 + 2] * scale
+    }
+    morphs.push(f)
+    o += size
+  }
+  // the parts lying over each vertex, 24 bits
+  const cover = new Float32Array(n)
+  if (lod.cover) {
+    const c = new Uint8Array(buffer, o, n * 4)
+    for (let i = 0; i < n; i++) cover[i] = c[i * 4] + c[i * 4 + 1] * 256 + c[i * 4 + 2] * 65536
+    o += lod.sizes[7 + lod.morphs.length]
+  }
   const index = lod.index32 ? new Uint32Array(buffer, o, lod.indices) : new Uint16Array(buffer, o, lod.indices)
-  void si
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.BufferAttribute(pos, 3))
   g.setAttribute('normal', new T.BufferAttribute(nrm, 3, true))
@@ -228,70 +303,34 @@ function geometryOf(buffer: ArrayBuffer, start: number, lod: Header['lods'][numb
   g.setAttribute('aJoint', new T.BufferAttribute(joint, 4))
   g.setAttribute('aWeight', new T.BufferAttribute(weight, 4, true))
   g.setAttribute('aSlot', new T.BufferAttribute(slot, 1))
+  g.setAttribute('aPart', new T.BufferAttribute(part, 1))
+  // shapes in the order of the shader, the blink last
+  g.setAttribute('aCover', new T.BufferAttribute(cover, 1))
+  const order = ['shape1', 'shape2', 'shape3', 'shape4', 'blink']
+  order.forEach((name, k) => {
+    const at = lod.morphs.indexOf(name)
+    g.setAttribute('aMorph' + k, new T.BufferAttribute(at >= 0 ? morphs[at] : new Float32Array(n * 3), 3))
+  })
   g.setIndex(new T.BufferAttribute(index, 1))
   return g
 }
 
-function hash(n: number, k: number) {
-  let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(k + 0x632be5ab, 0xc2b2ae35)
-  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d)
-  h = Math.imul(h ^ (h >>> 12), 0x297a2d39)
-  return ((h ^ (h >>> 15)) >>> 0) / 4294967296
-}
-const pick = <X>(list: X[], n: number, k: number) => list[Math.floor(hash(n, k) * list.length)]
-const rgb = (c: number): [number, number, number] => [
-  ((c >> 16) & 255) / 255,
-  ((c >> 8) & 255) / 255,
-  (c & 255) / 255,
-]
-// Plant dyes of the time, as wool takes them: madder, woad, walnut, weld,
-// lichen purple, and undyed wool in its own browns and greys.
-const linens = [0xf4ecda, 0xe9dcc0, 0xdccfb2, 0xefe4cc]
-const hosen = [0x5a4636, 0x6c5a44, 0x4c4a44, 0x6e3c30, 0x4a5240, 0x3c4658, 0x7c6a52]
-const leathers = [0xb08868, 0x9c7656, 0xc09a74, 0x8a6a50]
-// Hair and complexion as the old figures and the person card have them
-// (figures.ts), so a villager keeps their looks when the new figures arrive.
-const hairs = [0x5b3220, 0x6a391e, 0x9c5e2e, 0x432719, 0x907861, 0x492c1b, 0x472e26, 0xcd8341, 0x73402b, 0x693819]
-const faces = [0xd78d5a, 0xe5a071, 0xca8053, 0xe1a679, 0xc17c52, 0xc68659, 0xaf6943, 0xf2bd87, 0xdaa16c, 0xcf8e5e]
-const faceMean = [0, 1, 2].map(k => faces.reduce((a, c) => a + rgb(c)[k], 0) / faces.length)
-const irises = [0x5a3c24, 0x40566a, 0x5a6040, 0x3a2a1c]
-
-/** A person's colours: the livery of the old figure, only a little broken
- * as plant dyes on wool are, the same hair and a skin tone relative to it. */
-function palette(out: Float32Array, o: number, look: number, hide: number) {
-  const i = look % 10
-  const base = rgb(liveries[look % liveries.length])
-  const grey = (base[0] + base[1] + base[2]) / 3
-  const dye = base.map((c, k) => Math.min(1, (c * 0.88 + grey * 0.12) * [1.14, 1.1, 1.04][k]))
-  const face = rgb(faces[i]).map((c, k) => Math.max(0.86, Math.min(1.12, c / faceMean[k])))
-  const set = (slot: number, c: number[] | number, show = 1) => {
-    const v = typeof c === 'number' ? rgb(c) : c
-    out[o + slot * 4] = v[0]
-    out[o + slot * 4 + 1] = v[1]
-    out[o + slot * 4 + 2] = v[2]
-    out[o + slot * 4 + 3] = show
+/** A person's dyes, part mask, face and blink into their row. */
+function palette(out: Float32Array, o: number, dress: Attire, blink: number) {
+  for (let k = 0; k < dress.dyes.length; k++) {
+    const c = dress.dyes[k]
+    out[o + PALETTE * 4 + k * 4] = c[0]
+    out[o + PALETTE * 4 + k * 4 + 1] = c[1]
+    out[o + PALETTE * 4 + k * 4 + 2] = c[2]
+    out[o + PALETTE * 4 + k * 4 + 3] = 1
   }
-  set(0, face)
-  set(
-    1,
-    rgb(look < 100 ? hairs[i] : 0xd9d3c6).map(c => Math.min(1.4, c * 1.55))
-  )
-  set(
-    2,
-    rgb(pick(irises, look, 4)).map(c => 0.6 + c)
-  )
-  set(3, dye)
-  set(
-    4,
-    dye.map(c => c * 0.8)
-  )
-  set(5, rgb(pick(linens, look, 5)), hide & 1 ? 0 : 1)
-  set(6, rgb(pick(leathers, look, 6)))
-  set(7, rgb(pick(linens, look, 7)))
-  set(
-    8,
-    rgb(pick(hosen, look, 8)).map(c => c * 1.5)
-  )
+  out[o + EXTRA * 4] = dress.mask
+  out[o + EXTRA * 4 + 1] = dress.face[0]
+  out[o + EXTRA * 4 + 2] = dress.face[1]
+  out[o + EXTRA * 4 + 3] = blink
+  out[o + EXTRA2 * 4] = dress.face[2]
+  out[o + EXTRA2 * 4 + 1] = dress.face[3]
+  out[o + EXTRA2 * 4 + 2] = dress.stubble
 }
 
 export class Humans {
@@ -304,10 +343,18 @@ export class Humans {
   private data = new Float32Array(ROW * 4 * 64)
   private texture = new T.DataTexture(this.data, ROW, 64, T.RGBAFormat, T.FloatType)
   private readonly bones = { value: this.texture as T.Texture | null }
-  private used = 0
+  /** rows filled this frame */
+  used = 0
   private readonly sphere = new T.Sphere()
   private lamplight = { value: 0 }
+  /** For the test of covered layers: skin and shirt under clothing in magenta. */
+  readonly probe = { value: 0 }
   private candles = { value: Array.from({ length: 8 }, () => new T.Vector4()) }
+  /** The person whose card is open: they turn their head to the onlooker. */
+  focus = 0
+  private glance = 0
+  private glanceKey = 0
+  private readonly fallback = new Map<number, Attire>()
   view?: T.Frustum
   sunlight?: T.Frustum
   mirror?: T.Frustum
@@ -319,8 +366,12 @@ export class Humans {
     this.lamplight = lamplight
     this.candles.value = candles
   }
-  /** Fetch geometry and paint after the game has started. */
-  async load(base = new URL('./', document.baseURI)) {
+  private loading?: Promise<void>
+  /** Fetch geometry and paint after the game has started; once. */
+  load(base = new URL('./', document.baseURI)) {
+    return (this.loading ??= this.fetch(base))
+  }
+  private async fetch(base: URL) {
     const loader = new T.TextureLoader()
     const tex = (path: string, colour: boolean) =>
       new Promise<T.Texture>((ok, fail) =>
@@ -347,9 +398,9 @@ export class Humans {
       const length = new DataView(buffer).getUint32(4, true)
       const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, length))) as Header
       const start = 8 + length
-      const material = new T.MeshLambertMaterial({ map, normalMap, side: T.DoubleSide, alphaTest: 0.5 })
+      const material = new T.MeshLambertMaterial({ map, normalMap, side: T.DoubleSide })
       material.normalScale.set(1, 1)
-      dress(material, this.bones, this.lamplight, this.candles)
+      dress(material, this.bones, this.lamplight, this.candles, this.probe)
       const depth = depthOf(map, this.bones)
       const geos = header.lods.map(l => geometryOf(buffer, start, l))
       this.kinds.push({
@@ -395,10 +446,29 @@ export class Humans {
     const mirrored = !!this.mirror?.intersectsSphere(this.sphere)
     if (!seen && !shade && !mirrored) return
     const row = this.row()
-    kind.rig.pose(s)
-    kind.rig.matrices(s, this.data, row * ROW * 4)
-    palette(this.data, row * ROW * 4 + PALETTE * 4, s.look, s.look % 3 === 0 ? 1 : 0)
     const d = Math.sqrt((eye.x - s.x) ** 2 + (eye.y - s.y - 0.45) ** 2 + (eye.z - s.z) ** 2)
+    let dress = s.attire
+    if (!dress) {
+      const k = s.look * 2 + s.kind
+      dress = this.fallback.get(k)
+      if (!dress) this.fallback.set(k, (dress = attire(s.look, s.kind === 1)))
+    }
+    if (s.key && s.key === this.focus) this.look(s, eye)
+    if (dress.age === 'old') {
+      // the old walk a little bent, the head forward
+      s.lean += 0.1
+      s.nod -= 0.06
+    }
+    // narrower shoulders than the MakeHuman base, children narrower still
+    kind.rig.narrow = dress.age === 'child' ? 0.82 : s.kind === 1 ? 0.95 : 0.9
+    kind.rig.pose(s)
+    kind.rig.matrices(s, this.data, row * ROW * 4, dress.girth, dress.head)
+    // a blink every few seconds, a little different for everyone
+    const now = performance.now() * 0.001 + s.look * 1.37
+    const period = 3.1 + (s.look % 5) * 0.55
+    const phase = now % period
+    const blink = d < 12 && phase < 0.16 ? Math.sin((Math.PI * phase) / 0.16) : 0
+    palette(this.data, row * ROW * 4, dress, blink)
     if (seen) {
       let lod = 0
       while (lod < 2 && d > SWITCH[lod][0] + SWITCH[lod][1]) lod++
@@ -412,6 +482,23 @@ export class Humans {
     }
     if (shade) kind.sun[d < 9 ? 0 : 1].push(row, 1)
     if (mirrored) kind.mirror.push(row, 1)
+  }
+  /** Turn the head towards the onlooker, eased in over half a second. */
+  private look(s: Stance, eye: T.Vector3) {
+    const now = performance.now()
+    if (this.glanceKey !== s.key) {
+      this.glanceKey = s.key
+      this.glance = now
+    }
+    const ease = Math.min(1, (now - this.glance) / 500)
+    const k = ease * ease * (3 - 2 * ease)
+    const toward = Math.atan2(eye.x - s.x, eye.z - s.z)
+    let turn = toward - s.yaw
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn))
+    if (Math.abs(turn) > 2.2) return
+    const up = Math.atan2(eye.y - s.y - 0.8 * s.scale, Math.hypot(eye.x - s.x, eye.z - s.z))
+    s.turn += Math.max(-1.1, Math.min(1.1, turn)) * k
+    s.nod += -Math.max(-0.3, Math.min(0.3, up * 0.5)) * k
   }
   finish() {
     for (const k of this.kinds) {

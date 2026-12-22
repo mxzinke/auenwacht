@@ -271,3 +271,196 @@ def cards(P, F, length, width=0.014, every=2, seed=1, down=0.5, keep=None):
                 a = base + j * 2
                 Q.append([a, a + 2, a + 3, a + 1])  # facing out of the shell
     return np.array(V), Q, np.array(R)
+
+
+def triangles(F):
+    T = []
+    for f in F:
+        for k in range(1, len(f) - 1):
+            T.append([f[0], f[k], f[k + 1]])
+    return np.array(T, dtype=np.int64)
+
+
+def cut(P, F, f, keep='below'):
+    """Cut a surface along the zero line of the scalar field f (per vertex),
+    so hems and necklines get clean, smooth edges instead of the staircase
+    of whole faces. Returns new points, triangles, a side label per triangle
+    (True where f < 0) and for every new point (i, j, t): it lies at
+    (1 - t) * P[i] + t * P[j], for carrying weights and other data along,
+    and for every triangle the index of the input triangle it came from.
+    keep='below' drops the f >= 0 side, 'both' keeps both."""
+    P = np.asarray(P, float)
+    f = np.asarray(f, float).copy()
+    f[np.abs(f) < 1e-7] = 1e-7
+    T = triangles(F)
+    pts = list(P)
+    origin = [(i, i, 0.0) for i in range(len(P))]
+    on_edge = {}
+
+    def mid(a, b):
+        key = (a, b) if a < b else (b, a)
+        k = on_edge.get(key)
+        if k is None:
+            t = f[key[0]] / (f[key[0]] - f[key[1]])
+            pts.append(P[key[0]] * (1 - t) + P[key[1]] * t)
+            origin.append((key[0], key[1], t))
+            k = on_edge[key] = len(pts) - 1
+        return k
+
+    out, side, parent = [], [], []
+    for ti, tri in enumerate(T):
+        neg = [f[v] < 0 for v in tri]
+        if all(neg) or not any(neg):
+            out.append(list(tri))
+            side.append(neg[0])
+            parent.append(ti)
+            continue
+        for want in (True, False):
+            poly = []
+            for k in range(3):
+                a, b = tri[k], tri[(k + 1) % 3]
+                if neg[k] == want:
+                    poly.append(a)
+                if neg[k] != neg[(k + 1) % 3]:
+                    poly.append(mid(a, b))
+            for k in range(1, len(poly) - 1):
+                out.append([poly[0], poly[k], poly[k + 1]])
+                side.append(want)
+                parent.append(ti)
+    out, side, parent = np.array(out, dtype=np.int64), np.array(side), np.array(parent)
+    if keep == 'below':
+        out = out[side]
+        parent = parent[side]
+        side = side[side]
+    used = np.unique(out.ravel())
+    remap = -np.ones(len(pts), dtype=np.int64)
+    remap[used] = np.arange(len(used))
+    return np.array(pts)[used], remap[out], side, [origin[i] for i in used], parent
+
+
+def carry(origin, values):
+    """Interpolate per-point data (arrays or weight lists) along cut()."""
+    if isinstance(values, np.ndarray):
+        i = np.array([o[0] for o in origin])
+        j = np.array([o[1] for o in origin])
+        t = np.array([o[2] for o in origin]).reshape((-1,) + (1,) * (values.ndim - 1))
+        return values[i] * (1 - t) + values[j] * t
+    out = []
+    for i, j, t in origin:
+        if t == 0:
+            out.append(values[i])
+            continue
+        acc = {}
+        for k, w in values[i]:
+            acc[k] = acc.get(k, 0) + w * (1 - t)
+        for k, w in values[j]:
+            acc[k] = acc.get(k, 0) + w * t
+        out.append(sorted(acc.items(), key=lambda kv: -kv[1])[:4])
+    return out
+
+
+def lathe(profile, centre, n=28, tilt=(0.0, 0.0), squash=(1.0, 1.0)):
+    """A surface of revolution about the vertical through centre: profile is
+    a list of (radius, height). tilt rotates about x then y (radians),
+    squash scales x and y of the rings (heads are longer than wide)."""
+    import math
+
+    V, F = [], []
+    for r, h in profile:
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            V.append([r * math.sin(a) * squash[0], -r * math.cos(a) * squash[1], h])
+    for j in range(len(profile) - 1):
+        for i in range(n):
+            a, b = j * n + i, j * n + (i + 1) % n
+            F.append([a, b, b + n, a + n])
+    V = np.array(V)
+    cx, cy = math.cos(tilt[0]), math.sin(tilt[0])
+    Rx = np.array([[1, 0, 0], [0, cx, -cy], [0, cy, cx]])
+    cz, sz = math.cos(tilt[1]), math.sin(tilt[1])
+    Ry = np.array([[cz, 0, sz], [0, 1, 0], [-sz, 0, cz]])
+    V = V @ (Ry @ Rx).T + np.asarray(centre)
+    return V, F
+
+
+def tube(path, radius, n=10):
+    """A tube along a polyline; radius(t) with t from 0 to 1 along it,
+    closed with a point at both ends."""
+    path = np.asarray(path, float)
+    m = len(path)
+    V, F = [], []
+    up = np.array([1.0, 0, 0])
+    for k in range(m):
+        t = k / (m - 1)
+        d = path[min(k + 1, m - 1)] - path[max(k - 1, 0)]
+        d /= np.linalg.norm(d)
+        a = np.cross(d, up)
+        a /= np.linalg.norm(a)
+        b = np.cross(d, a)
+        r = radius(t)
+        for i in range(n):
+            ang = 2 * np.pi * i / n
+            V.append(path[k] + r * (np.cos(ang) * a + np.sin(ang) * b))
+    for k in range(m - 1):
+        for i in range(n):
+            a0, b0 = k * n + i, k * n + (i + 1) % n
+            F.append([a0, b0, b0 + n, a0 + n])
+    V.append(path[0] - (path[1] - path[0]) * 0.3)
+    V.append(path[-1] + (path[-1] - path[-2]) * 0.3)
+    s0, s1 = len(V) - 2, len(V) - 1
+    for i in range(n):
+        F.append([s0, (i + 1) % n, i])
+        F.append([s1, (m - 1) * n + i, (m - 1) * n + (i + 1) % n])
+    return np.array(V), F
+
+
+def body_tree(V, F):
+    """BVH of a body for nearest-point queries."""
+    return BVHTree.FromPolygons([tuple(map(float, v)) for v in V], [tuple(map(int, f)) for f in F])
+
+
+def loosen(P, F, tree, offset, rounds=12, keep=None):
+    """Cloth that hangs instead of clinging: smooth the garment (Taubin,
+    without shrinking) and keep every vertex at least offset(P) away from
+    the body. Concave places of the body (between the muscles) get bridged.
+    keep: vertices that do not move (none by default)."""
+    P = P.copy()
+    adj = neighbours(F, len(P))
+    edge = boundary(F, len(P))
+    for r in range(rounds):
+        for lam in (0.5, -0.53):
+            avg = np.array([P[a].mean(0) if len(a) else P[i] for i, a in enumerate(adj)])
+            step = (avg - P) * lam
+            # open borders slide only along themselves (no shrinking of hems)
+            step[edge] *= 0.3
+            if keep is not None:
+                step[keep] = 0
+            P += step
+        off = np.asarray(offset(P), float)
+        for i, p in enumerate(P):
+            loc, nrm, _, _ = tree.find_nearest(Vector(p))
+            if loc is None:
+                continue
+            loc, nrm = np.array(loc), np.array(nrm)
+            d = p - loc
+            # the outward side: the body's face normal at the nearest point
+            h = d @ nrm
+            if h < off[i]:
+                P[i] = p + nrm * (off[i] - h)
+    return P
+
+
+def radial_hull(Q, dirs_src, r_src, centre, angle=0.32):
+    """Per point of Q, the largest radius of the source points within an
+    angle around its direction from centre: a skull without ears and
+    dents, for head-dresses that stand off the head."""
+    d = Q - centre
+    rq = np.linalg.norm(d, axis=1)
+    u = d / np.maximum(rq[:, None], 1e-9)
+    cosa = math.cos(angle)
+    out = np.empty(len(Q))
+    for k in range(0, len(Q), 512):
+        dots = u[k : k + 512] @ dirs_src.T
+        rr = np.where(dots > cosa, r_src[None, :] * dots, 0)
+        out[k : k + 512] = np.maximum(rr.max(1), rq[k : k + 512])
+    return out, u

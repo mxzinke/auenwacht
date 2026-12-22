@@ -68,6 +68,7 @@ import * as S from './smocks'
 import { Fumes } from './fumes'
 import { Humans } from './human'
 import type { Stance } from './humanPose'
+import { attire, type Attire } from './humanAttire'
 import { identify } from '../folk/identity'
 import { tourneySword } from './fair'
 import { bend, bounce, gesture as pose, Group, personKey, Roster, type Mime } from '../folk/roster'
@@ -134,7 +135,8 @@ const CASTLE_GATE = 2.6
 const flight = (arm: string) => (arm === 'arrow' ? 6 : arm === 'bolt' ? 4 : arm === 'ball' ? 5 : 1)
 const off = new T.Object3D(),
   base = new T.Object3D(),
-  matrix = new T.Matrix4()
+  matrix = new T.Matrix4(),
+  seat = new T.Vector3()
 
 /** Articulated parts are re-used, one instanced draw per distinct part. */
 const down = new T.Vector3(0, -1, 0),
@@ -593,6 +595,9 @@ function settle(state: State) {
   return spots
 }
 
+/** Skinned people posed per frame by quality; past it only the near ones. */
+const HUMAN_BUDGET = [0, 60, 110, 160]
+
 export class People {
   group = new Cast()
   readonly colours = new T.Group()
@@ -674,7 +679,11 @@ export class People {
   readonly humans: Humans
   private rec?: Stance
   private useHumans = false
-  private readonly folk = new Map<number, number>()
+  private humansAsked = false
+  private humanBudget = 0
+  /** on the plainer qualities only the near become skinned people */
+  private humansFar = false
+  private readonly folk = new Map<number, Attire | null>()
   private card?: Parameters<typeof identify>[2]
   private war: Record<string, Part>
   /** The models of the houses, by town * 1000 + site, for roofs on fire. */
@@ -724,7 +733,6 @@ export class People {
     }
     this.make = make
     this.humans = new Humans(this.group)
-    setTimeout(() => void this.humans.load().catch(e => console.warn('people', e)), 1500)
     this.fumes = new Fumes(plume)
     this.group.add(this.fumes)
     this.shade = new T.MeshBasicMaterial({
@@ -1081,7 +1089,7 @@ export class People {
     const stride = reach * pace * (Math.asin(step) * 0.525 + step * 0.175)
     const drop = 1.169 * stride * stride + crouch
     const swing = tool ? Math.max(0, Math.sin(t * 4.8 + n)) ** 0.45 : 0
-    const rec = (this.rec = this.humane(who, n, clothes, soldier, costume, small))
+    const rec = (this.rec = this.humane(who, n, clothes, soldier, costume, small, distance))
     const distant = !rec && distance > this.finery && !guest && !seated && clothes.distant
     frame(p[0], y + 0.034, p[1], yaw)
     this.shadow.emit(0, 0, 0, 0, 0, 0, 0.607, 0.6, 0.495)
@@ -1185,13 +1193,16 @@ export class People {
     if (load !== undefined && load !== 12 && load !== 13) this.burden(load).emit()
     // Whoever carries a weapon or a tool talks with the other hand.
     const free = tool || soldier || lit ? -1 : 1
-    if (soldier?.mail) this.kit.mail.emit()
+    if (soldier?.mail && !rec) this.kit.mail.emit()
     const hands = wield?.(strike, breathing, step * pace, lean, drop, distance > this.finery)
     for (const d of [1, -1]) {
       const advance = step * pace
       let x = d * 0.173,
         y = 0.388 + 0.024 * advance * advance,
         z = 0.041 - d * 0.118 * advance
+      const x0 = x,
+        y0 = y,
+        z0 = z
       const held = hands?.[d === 1 ? 0 : 1]
       if (held) [x, y, z] = held
       else if (hands) {
@@ -1282,6 +1293,8 @@ export class People {
         y = 0.591 + 0.095 * strike
         z = 0.086 + 0.101 * strike
       }
+      // a hand sent somewhere by a tool, weapon or shield grips
+      const grip = x !== x0 || y !== y0 || z !== z0
       if (gesture > 0 && !tourney) {
         x = d * (0.191 + 0.081 * Math.sin(gesture))
         z = (costume ? 0.28 : 0.242) * Math.sin(gesture)
@@ -1321,7 +1334,7 @@ export class People {
         y = mix(y, h.y, settle)
         z = mix(z, h.z, settle)
       }
-      if (rec) rec.held[d > 0 ? 0 : 1] = !!(held || load !== undefined || (d === 1 && (tool || lit)))
+      if (rec) rec.held[d > 0 ? 0 : 1] = !!(held || load !== undefined || (d === 1 && (tool || lit)) || grip)
       this.armouredLimb(guard, d, x, y, z)
     }
     if (rec) {
@@ -1331,25 +1344,53 @@ export class People {
   }
   /** Ordinary grown townsfolk become skinned people: the card decides
    * whether it is a man or a woman, children and the old stay as they were. */
-  private humane(who: number, n: number, clothes: Wardrobe, soldier?: Squad, costume?: Wardrobe, small = false) {
-    if (!this.useHumans || soldier || small || clothes.role !== 'citizen' || clothes.armoured) return undefined
-    if (costume && (this.elders.includes(costume) || costume === this.vogt || this.masters.includes(costume)))
-      return undefined
-    let kind = this.folk.get(who || -1 - n)
-    if (kind === undefined) {
+  private humane(
+    who: number,
+    n: number,
+    clothes: Wardrobe,
+    soldier?: Squad,
+    costume?: Wardrobe,
+    small = false,
+    distance = 0
+  ) {
+    if (!this.useHumans) return undefined
+    // a whole army far off would cost too much: past the budget the distant
+    // stay the old small figures (docs/LEISTUNG.md)
+    if (distance > this.finery && (!this.humansFar || this.humans.used >= this.humanBudget)) return undefined
+    if (this.humans.used >= this.humanBudget && distance > 144) return undefined
+    const vogt = !!costume && costume === this.vogt,
+      master = !!costume && this.masters.includes(costume)
+    if (!soldier && !vogt && !master && (clothes.role !== 'citizen' || clothes.armoured)) return undefined
+    // soldiers by livery and place in the company, not by the townsfolk's key
+    const id = soldier ? -100000 - this.herald * 1000 - n : who || -1 - n
+    let dress = this.folk.get(id)
+    if (dress === undefined && soldier) {
+      const h = heralds[this.herald]
+      // robbers and night visitors in what they have, the rest in padded coats
+      dress = attire(n, false, '', id, 'grown', h.ragged || h.dark ? undefined : 'soldier', h.coat)
+      this.folk.set(id, dress)
+    } else if (dress === undefined && (vogt || master)) {
+      const female = master && this.masters.indexOf(costume!) === 3
+      dress = attire(n, female, '', who || n, 'grown', vogt ? 'vogt' : 'master', vogt ? 0x5a2a5c : undefined)
+      this.folk.set(id, dress)
+    } else if (dress === undefined) {
       let p: ReturnType<typeof identify> | undefined
       try {
         p = who && this.card ? identify(who, n, this.card) : undefined
       } catch {
         p = undefined
       }
-      kind = p && (p.age === 'old' || p.age === 'child') ? -1 : (p ? p.female : n % 2 === 1) ? 1 : 0
-      this.folk.set(who || -1 - n, kind)
+      const age =
+        small || p?.age === 'child' ? 'child' : p?.age === 'old' || this.elders.includes(costume!) ? 'old' : 'grown'
+      dress = attire(n, p ? p.female : n % 2 === 1, p?.craft, who, age)
+      this.folk.set(id, dress)
     }
-    if (kind < 0) return undefined
+    if (!dress) return undefined
     const s = this.humans.stance
     s.reset()
-    s.kind = kind
+    s.kind = dress.female ? 1 : 0
+    s.attire = dress
+    s.key = who
     return s
   }
 
@@ -1406,11 +1447,20 @@ export class People {
       nose = this.land.walk(p[0] + f, p[1] + b)
     const pitch = clamp(Math.atan2(rear - nose, 0.96), -0.405, 0.405)
     frame(p[0], (nose + rear) * 0.5 + 0.017 + rise, p[1], yaw, 1, pitch)
+    const dy = stride * 0.015 * Math.sin(phase)
+    // the rider as a skinned person: pelvis in the saddle, his own legs
+    const ground = (nose + rear) * 0.5 + 0.017 + rise
+    const distance = (this.eye.x - p[0]) ** 2 + (this.eye.z - p[1]) ** 2 + (this.eye.y - ground - 1.2) ** 2
+    const rec = this.humane(0, rank, this.outfit('rider', l), u, undefined, false, distance)
+    const sc = 1.088,
+      pelvis = 0.5,
+      root = 1.19 + dy - pelvis * sc
+    if (rec) seat.set(0, root, 0).applyMatrix4(base.matrix)
     this.shadow.emit(0, 0.025 - rise, 0, 0, 0, 0, 1.08, 1, 1.98)
     gait(h, this.land, t + offset, phase, stride, fast ? 'canter' : 'trot')
-    const dy = stride * 0.015 * Math.sin(phase)
     h.rider.emit(0, dy)
-    if (u.mail) h.mail.emit(0, dy)
+    if (!rec) h.legs.emit(0, dy)
+    if (u.mail && !rec) h.mail.emit(0, dy)
     if (u.shield) h.shield.emit(0, dy)
     h.lance.emit(
       LANCE_GRIP[0],
@@ -1423,6 +1473,19 @@ export class People {
     // Lean from the hip, leaving boots in stirrups and both hands on
     // their real grips. Transform targets back through the same rotation.
     const lean = 0.035 + couch * 0.294 + stride * 0.033 * Math.sin(phase + 0.2)
+    const turn = (0.097 * Math.sin(t * 0.86 + offset) + 0.081 * (rank === 1 ? -1 : rank === 2 ? 1 : 0)) * (1 - couch)
+    if (rec) {
+      Object.assign(rec, { x: seat.x, y: seat.y + pitch * 0.06, z: seat.z, yaw, scale: sc, fall: -pitch, look: rank })
+      Object.assign(rec, { mount: pelvis, lean, turn, nod: -lean * 0.76, walking: 0, drop: 0, distance })
+      // boots in the stirrups, the lance fist and the rein hand, in the
+      // rider's own frame
+      for (const d of [1, -1]) rec.foot(d, (d * 0.35) / sc, (0.82 - root) / sc, 0.04 / sc, 0, 0)
+      rec.hand(1, LANCE_GRIP[0] / sc, (LANCE_GRIP[1] + dy - root) / sc, LANCE_GRIP[2] / sc)
+      rec.hand(-1, -0.07 / sc, (1.2 + dy - root) / sc, 0.2 / sc)
+      rec.held[0] = rec.held[1] = true
+      this.humans.commit(this.eye)
+      return
+    }
     const hip = 1.183 + dy,
       scale = 1.088,
       waist = 0.453
@@ -1432,7 +1495,6 @@ export class People {
     base.matrix.multiply(matrix.makeTranslation(0, -waist, 0))
     const clothes = this.outfit('rider', l)
     clothes.body.emit()
-    const turn = (0.097 * Math.sin(t * 0.86 + offset) + 0.081 * (rank === 1 ? -1 : rank === 2 ? 1 : 0)) * (1 - couch)
     clothes.heads[rank % clothes.heads.length].emit(
       0,
       neckHeight,
@@ -3405,6 +3467,15 @@ export class People {
     this.finery = [17, 26, 38, 53][craft] ** 2
     for (const part of this.parts) part.reset()
     this.useHumans = craft > 0 && this.humans.active
+    // the people's pack only once a quality shows them, and when idle, so
+    // the cold start is no longer and the plainest quality never loads it
+    if (craft > 0 && !this.humansAsked) {
+      this.humansAsked = true
+      const go = () => void this.humans.load().catch(e => console.warn('people', e))
+      setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 4000 }) : go()), 1500)
+    }
+    this.humanBudget = HUMAN_BUDGET[craft]
+    this.humansFar = craft >= 2
     this.card = { state, march: this.land.march ?? null, side: 0, homeName: '', night: 0 }
     this.humans.view = visibility?.view
     this.humans.sunlight = cast ? visibility?.sunlight : undefined

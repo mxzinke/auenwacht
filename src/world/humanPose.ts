@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Attire } from './humanAttire'
 
 /** The pose of one person as the old figure code describes it: a frame on
  * the ground, the drop and lean of the body, the head, two feet and two
@@ -6,6 +7,9 @@ import * as T from 'three'
 export class Stance {
   kind = 0
   look = 0
+  /** roster key of the person, 0 for the unnamed */
+  key = 0
+  attire?: Attire
   x = 0
   y = 0
   z = 0
@@ -22,13 +26,19 @@ export class Stance {
   turn = 0
   tip = 0
   seated = false
+  /** in the saddle: the height of the pelvis; feet and hands are then given
+   * in the figure's own frame, not the old figure's */
+  mount = 0
   gripping = false
   distance = 0
   readonly feet = [new Float32Array(5), new Float32Array(5)]
   readonly hands = [new Float32Array(3), new Float32Array(3)]
   readonly held = [false, false]
   reset() {
+    this.attire = undefined
+    this.key = 0
     this.seated = this.gripping = false
+    this.mount = 0
     this.held[0] = this.held[1] = false
     this.fall = this.hop = this.drop = this.lean = this.sway = this.nod = this.turn = this.tip = 0
   }
@@ -55,10 +65,47 @@ export interface Bone {
 }
 
 const OLD_WAIST = 0.458,
-  OLD_SHOULDER = 0.139,
-  OLD_FOOT = 0.047
+  OLD_FOOT = 0.047,
+  // where the old figures let their hands hang
+  OLD_REST = [0.173, 0.388, 0.041]
 
-const v1 = new T.Vector3(),
+/** Ways to stand about: arms hanging, a hand at the belt, the thumbs hooked
+ * into the belt, one thumb in the belt. Targets in the old frame, per side
+ * (NaN: that hand hangs), with the pole the elbow points to and how far the
+ * fingers close. */
+const IDLE: { hand: [number, number, number][]; pole: [number, number, number]; curl: number }[] = [
+  { hand: [], pole: [0.2, 0, -1], curl: 0.55 },
+  {
+    hand: [
+      [0.098, 0.505, 0.022],
+      [NaN, 0, 0],
+    ],
+    pole: [1, 0, -0.35],
+    curl: 1.15,
+  },
+  {
+    hand: [
+      [0.068, 0.522, 0.066],
+      [0.072, 0.518, 0.062],
+    ],
+    pole: [1, -0.1, -0.5],
+    curl: 0.45,
+  },
+  {
+    hand: [
+      [0.07, 0.52, 0.064],
+      [NaN, 0, 0],
+    ],
+    pole: [1, -0.1, -0.5],
+    curl: 0.45,
+  },
+]
+// hanging three times in eight, then a hand or the thumbs at the belt
+const IDLE_MEN = [0, 0, 0, 1, 1, 2, 3, 3],
+  IDLE_WOMEN = [0, 0, 0, 0, 1, 1, 3, 2]
+
+const pole = new T.Vector3(),
+  v1 = new T.Vector3(),
   v2 = new T.Vector3(),
   v3 = new T.Vector3(),
   v4 = new T.Vector3(),
@@ -68,6 +115,8 @@ const v1 = new T.Vector3(),
   e1 = new T.Euler(),
   m1 = new T.Matrix4(),
   m2 = new T.Matrix4(),
+  // the old figure's leaned waist frame; its own matrix, aim() uses m1 and m2
+  waist = new T.Matrix4(),
   basisA = new T.Matrix4(),
   basisB = new T.Matrix4()
 
@@ -131,6 +180,14 @@ export class Rig {
   private readonly fingerAxis: T.Vector3[] = []
   private readonly thumbAxis: T.Vector3[] = []
   private readonly f = new T.Matrix4()
+  /** 1: grows in width with the build (body), 2: thicker all round (limbs),
+   * 3: the head, larger in children */
+  private readonly bulk: Uint8Array
+  /** 1: the upper body narrows with `narrow` (chest, clavicles), 2: half
+   * as much (the waist), 3: placed by the narrowed shoulders (upper arms) */
+  private readonly upper: Uint8Array
+  /** width of the upper body, about 0.9 for grown people, less for children */
+  narrow = 1
   private readonly tmp = new T.Vector3()
   readonly world: T.Matrix4[]
   constructor(bones: Bone[], points: Record<string, [number, number, number]>) {
@@ -142,6 +199,22 @@ export class Rig {
     this.pos = bones.map(() => new T.Vector3())
     this.rot = bones.map(() => new T.Quaternion())
     this.world = bones.map(() => new T.Matrix4())
+    this.bulk = new Uint8Array(
+      bones.map(b =>
+        /^(pelvis|spine|chest|neck|thigh|calf|skirt)/.test(b.name)
+          ? 1
+          : /^(clavicle|upperarm|forearm)/.test(b.name)
+            ? 2
+            : b.name === 'head'
+              ? 3
+              : 0
+      )
+    )
+    this.upper = new Uint8Array(
+      bones.map(b =>
+        /^(chest|clavicle)/.test(b.name) ? 1 : b.name === 'spine2' ? 2 : /^upperarm/.test(b.name) ? 3 : 0
+      )
+    )
     const child: Record<string, string> = {
       pelvis: 'spine1',
       spine1: 'spine2',
@@ -194,7 +267,11 @@ export class Rig {
   private fk(i: number) {
     const p = this.parent[i]
     if (p < 0) return
-    this.tmp.subVectors(this.rest[i], this.rest[p]).applyQuaternion(this.rot[p])
+    this.tmp.subVectors(this.rest[i], this.rest[p])
+    // clavicles and upper arms sit closer in on a narrower chest
+    if (this.narrow !== 1 && (this.upper[i] === 1 || this.upper[i] === 3) && i !== this.index.chest)
+      this.tmp.x *= this.narrow
+    this.tmp.applyQuaternion(this.rot[p])
     this.pos[i].copy(this.pos[p]).add(this.tmp)
   }
   private turnLocal(name: string, q: T.Quaternion) {
@@ -214,12 +291,16 @@ export class Rig {
     const ankles = [v4.set(0, 0, 0), v5.set(0, 0, 0)]
     for (let k = 0; k < 2; k++) {
       const f = s.feet[k]
-      ankles[k].set(f[0] * 1.04, f[1] - s.drop - OLD_FOOT + this.ankleY, f[2])
+      if (s.mount) ankles[k].set(f[0], f[1], f[2])
+      else ankles[k].set(f[0] * 1.04, f[1] - s.drop - OLD_FOOT + this.ankleY, f[2])
     }
+    // In a gown to the ankles one walks with shorter steps, or the legs
+    // would come out from under it.
+    if (s.attire?.gown && !s.seated) for (let k = 0; k < 2; k++) ankles[k].z *= 0.42
     // Pelvis: as low as the old drop, never so high the legs overstretch.
-    const sink = s.seated ? 0.187 : 0
+    const sink = s.mount ? this.hipHeight - s.mount : s.seated ? 0.187 : 0
     let hip = this.hipHeight - s.drop - sink
-    if (!s.seated)
+    if (!s.seated && !s.mount)
       for (let k = 0; k < 2; k++) {
         const a = ankles[k]
         const hx = (k === 0 ? 1 : -1) * Math.abs(this.rest[I.thigh_l].x)
@@ -228,10 +309,18 @@ export class Rig {
         hip = Math.min(hip, a.y + Math.sqrt(Math.max(0, reach * reach - dxz * dxz)))
       }
     // Standing people rest on one leg and change it now and then.
-    const idle = s.seated ? 0 : Math.max(0, 1 - s.walking * 3)
+    const idle = s.seated || s.mount ? 0 : Math.max(0, 1 - s.walking * 3)
     const rest = Math.tanh(2.5 * Math.sin(performance.now() * 0.00019 + s.look * 2.39))
-    hip -= 0.009 * idle * Math.abs(rest)
-    const shift = 0.011 * Math.max(-1, Math.min(1, (liftR - liftL) / 0.04)) * s.walking + 0.014 * rest * idle
+    hip -= 0.012 * idle * Math.abs(rest)
+    // the free leg a little forward and out, not mirrored
+    if (idle > 0) {
+      const free = ankles[rest > 0 ? 1 : 0],
+        d = rest > 0 ? -1 : 1,
+        a = idle * Math.abs(rest)
+      free.z += 0.028 * a
+      free.x += d * 0.012 * a
+    }
+    const shift = 0.011 * Math.max(-1, Math.min(1, (liftR - liftL) / 0.04)) * s.walking + 0.019 * rest * idle
     const pelvisDrop = hip - this.hipHeight
     const twist = -1.1 * step * s.walking + 0.05 * rest * idle,
       roll = -0.9 * (liftL - liftR) * s.walking + 0.05 * rest * idle
@@ -255,32 +344,49 @@ export class Rig {
     // Skirt panels follow the leading and trailing legs.
     // (set after the legs below)
     // Arms: old targets live in the leaned frame of the old body.
-    m1.makeTranslation(0, OLD_WAIST - s.drop - sink, 0)
+    waist.makeTranslation(0, OLD_WAIST - s.drop - sink, 0)
     m2.makeRotationX(s.lean)
-    m1.multiply(m2)
+    waist.multiply(m2)
     m2.makeRotationZ(s.sway)
-    m1.multiply(m2)
+    waist.multiply(m2)
     m2.makeTranslation(0, -OLD_WAIST, 0)
-    m1.multiply(m2)
+    waist.multiply(m2)
+    // Standing about, a person keeps one way of holding the arms; it shows
+    // only where the old figure let its hands hang.
+    const hash = ((s.look * 2654435761 + s.key * 40503) >>> 0) % 16
+    const way = IDLE[(s.attire?.female ? IDLE_WOMEN : IDLE_MEN)[hash & 7]]
+    const flip = hash & 8 ? -1 : 1
     for (let k = 0; k < 2; k++) {
       const side = k === 0 ? 'l' : 'r',
         d = k === 0 ? 1 : -1
-      this.turnLocal('clavicle_' + side, q1.identity())
+      // shoulders hang a little
+      this.turnLocal('clavicle_' + side, q1.setFromAxisAngle(v2.set(0, 0, 1), -d * 0.1))
       const h = s.hands[k]
       const target = v1.set(h[0], h[1], h[2])
+      pole.set(d * 0.2, 0, -1)
+      let curl = 0.55
       if (!s.held[k]) {
-        // Free hands hang closer to a real body than to the old wide one.
-        target.x -= d * (OLD_SHOULDER - this.shoulderX) * 0.9
-        target.z -= 0.012
+        const resting = Math.hypot(h[0] - d * OLD_REST[0], h[1] - OLD_REST[1], h[2] - OLD_REST[2])
+        // Free hands hang close beside the thighs, not out like the old ones.
+        target.x -= d * (OLD_REST[0] - this.shoulderX * this.narrow - 0.011)
+        target.z -= 0.006
+        // the hand at the belt on one side or the other
+        const own = way.hand[flip > 0 ? k : 1 - k]
+        const w = idle * Math.max(0, Math.min(1, 1.6 - resting / 0.02))
+        if (own && !isNaN(own[0]) && w > 0) {
+          target.lerp(v3.set(own[0] * d, own[1], own[2]), w)
+          pole.lerp(v3.set(way.pole[0] * d, way.pole[1], way.pole[2]), w)
+          curl += (way.curl - curl) * w
+        }
       }
-      target.applyMatrix4(m1)
-      this.arm(side, d, target, s.held[k])
+      if (!s.mount) target.applyMatrix4(waist)
+      this.arm(side, d, target, s.held[k], pole.normalize(), curl)
     }
     // Legs.
     for (let k = 0; k < 2; k++) {
       const side = k === 0 ? 'l' : 'r',
         d = k === 0 ? 1 : -1
-      this.leg(side, d, ankles[k], s.feet[k][3], s.seated)
+      this.leg(side, d, ankles[k], s.feet[k][3], s.seated, !!s.mount)
     }
     const pitch = (side: string) => {
       const i = I['thigh_' + side]
@@ -289,10 +395,13 @@ export class Rig {
     }
     const a = pitch('l'),
       b = pitch('r')
-    this.turnLocal('skirt_front', q1.setFromAxisAngle(v2.set(1, 0, 0), -Math.max(0, a, b) * 0.85))
-    this.turnLocal('skirt_back', q1.setFromAxisAngle(v2.set(1, 0, 0), -Math.min(0, a, b) * 0.85))
+    // the panels go all the way with the legs, a seated lap a little further
+    // (an open gown stays closed over the knees)
+    const lap = s.seated && !s.attire?.gown ? 0.18 : 0
+    this.turnLocal('skirt_front', q1.setFromAxisAngle(v2.set(1, 0, 0), -Math.max(0, a, b) * 1.0 - lap))
+    this.turnLocal('skirt_back', q1.setFromAxisAngle(v2.set(1, 0, 0), -Math.min(0, a, b) * 1.0))
   }
-  private arm(side: string, d: number, target: T.Vector3, held: boolean) {
+  private arm(side: string, d: number, target: T.Vector3, held: boolean, pole: T.Vector3, free: number) {
     const I = this.index
     const u = I['upperarm_' + side],
       f = I['forearm_' + side],
@@ -301,11 +410,11 @@ export class Rig {
     const a = this.rest[u].distanceTo(this.rest[f])
     const b = this.rest[f].distanceTo(this.rest[h]) + 0.03
     const shoulder = this.pos[u]
-    // The elbow points out and back, as the old figures solved it.
-    const pole = new T.Vector3(d * 0.5, -0.3, -1).normalize()
+    // a grip keeps the elbow low, close to the body
+    if (held) pole.set(d * 0.3, -1, -0.25).normalize()
     const elbow = new T.Vector3()
     const t = target.clone()
-    if (!held) {
+    if (!held && free < 0.6) {
       // A swinging arm hangs nearly straight; the old figures' short arms
       // would make it bend at the elbow like a marionette's.
       const forward = Math.max(0, Math.min(1, (t.z - shoulder.z) / 0.15))
@@ -330,12 +439,12 @@ export class Rig {
     this.rot[h]
       .copy(this.rot[f])
       .multiply(q1.setFromAxisAngle(this.fingerAxis[side === 'l' ? 0 : 1], held ? 0.25 : 0.12))
-    const curl = held ? 1.25 : 0.35
+    const curl = held ? 1.55 : free
     this.turnLocal('fingers_' + side, q1.setFromAxisAngle(this.fingerAxis[side === 'l' ? 0 : 1], curl))
     this.turnLocal('tips_' + side, q1.setFromAxisAngle(this.fingerAxis[side === 'l' ? 0 : 1], curl * 1.1))
-    this.turnLocal('thumb_' + side, q1.setFromAxisAngle(this.thumbAxis[side === 'l' ? 0 : 1], held ? 0.5 : 0.15))
+    this.turnLocal('thumb_' + side, q1.setFromAxisAngle(this.thumbAxis[side === 'l' ? 0 : 1], held ? 0.8 : 0.15))
   }
-  private leg(side: string, d: number, ankle: T.Vector3, footPitch: number, seated: boolean) {
+  private leg(side: string, d: number, ankle: T.Vector3, footPitch: number, seated: boolean, astride = false) {
     const I = this.index
     const th = I['thigh_' + side],
       ca = I['calf_' + side],
@@ -344,7 +453,8 @@ export class Rig {
     const a = this.rest[th].distanceTo(this.rest[ca]),
       b = this.rest[ca].distanceTo(this.rest[fo])
     const hip = this.pos[th]
-    const pole = new T.Vector3(d * 0.08, seated ? 0.4 : 0, 1).normalize()
+    // astride the knees go out round the horse's barrel
+    const pole = (astride ? new T.Vector3(d, 0.1, 0.45) : new T.Vector3(d * 0.08, seated ? 0.4 : 0, 1)).normalize()
     const knee = new T.Vector3()
     const t = ankle.clone()
     solve(hip, t, a, b, pole, knee)
@@ -363,7 +473,7 @@ export class Rig {
     this.turnLocal('toes_' + side, q1.setFromAxisAngle(v2.set(1, 0, 0), Math.max(0, -footPitch) * 0.9))
   }
   /** World skinning matrices: frame * bone * inverse bind. */
-  matrices(s: Stance, out: Float32Array, offset: number) {
+  matrices(s: Stance, out: Float32Array, offset: number, girth = 1, head = 1) {
     e1.set(-s.fall, s.yaw, 0, 'YXZ')
     q2.setFromEuler(e1)
     this.f.compose(v2.set(s.x, s.y + s.hop * s.scale + s.fall * 0.06, s.z), q2, v3.setScalar(s.scale))
@@ -371,7 +481,23 @@ export class Rig {
       const w = this.world[i]
       // [R | p] * T(-rest) = [R | p - R rest]: one product less
       w.makeRotationFromQuaternion(this.rot[i])
-      w.setPosition(v4.copy(this.rest[i]).applyQuaternion(this.rot[i]).negate().add(this.pos[i]))
+      const b = this.bulk[i],
+        u = this.upper[i]
+      const wide = u === 1 ? this.narrow : u === 2 ? 0.5 + 0.5 * this.narrow : 1
+      if (b === 3 ? head !== 1 : (b && girth !== 1) || wide !== 1) {
+        // [R S | p - R S rest]: wider about the bone's own head
+        const g = b === 3 ? head : b === 1 ? girth : b === 2 ? 1 + (girth - 1) * 0.7 : 1
+        v3.set(g * wide, b === 1 ? 1 : g, g)
+        w.scale(v3)
+        w.setPosition(
+          v4
+            .copy(this.rest[i])
+            .multiply(v3)
+            .applyMatrix4(m1.makeRotationFromQuaternion(this.rot[i]))
+            .negate()
+            .add(this.pos[i])
+        )
+      } else w.setPosition(v4.copy(this.rest[i]).applyQuaternion(this.rot[i]).negate().add(this.pos[i]))
       w.premultiply(this.f)
       const e = w.elements,
         o = offset + i * 12
