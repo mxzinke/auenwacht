@@ -81,7 +81,7 @@ export function windowBox(
     top = y + h / 2
   m.box(x, y, z, w + 0.095, h + 0.09, 0.07, Dark)
   if (closed && shutters && !arched) {
-    m.box(x, bot - 0.045, z + 0.055, w + 0.19, 0.08, 0.19, 0xcfbfa1)
+    m.box(x, bot - 0.045, z + 0.055, w + 0.19, 0.075, 0.19, 0xa8977b, Skin.Rock)
     for (const sign of [-1, 1]) {
       const leaf = x + sign * w * 0.251
       m.box(leaf, y, z + 0.064, w * 0.474, h + 0.005, 0.066, shutters, Skin.Board, 0.78)
@@ -113,7 +113,7 @@ export function windowBox(
     }
     arch(m, x, top, z + 0.025, half, 0.058, 0.092, 7, 0xe2d1af)
   }
-  m.box(x, bot - 0.045, z + 0.055, w + 0.19, 0.08, 0.19, 0xcfbfa1)
+  m.box(x, bot - 0.045, z + 0.055, w + 0.19, 0.075, 0.19, 0xa8977b, Skin.Rock)
   m.box(x, y, z + 0.065, 0.04, h, 0.038, 0xbf9662)
   m.box(x, y + 0.07, z + 0.066, w, 0.04, 0.039, 0xb38a5d)
   if (shutters)
@@ -139,8 +139,7 @@ export function windowBox(
       )
       for (const q of [-1, 1]) {
         k.cylinder(pos - w * 0.222 * d, y + h * 0.32 * q - 0.035, z + 0.083, 0.012, 0.012, 0.07, 0x353533, 5)
-        for (const s of [-1, 1])
-          k.blob(pos + w * 0.141 * s, y + h * 0.32 * q, z + 0.082, 0.009, 0.009, 0.006, 0xb9a382)
+        for (const s of [-1, 1]) stud(k, pos + w * 0.141 * s, y + h * 0.32 * q, z + 0.082, 0xb9a382)
       }
     }
     if (!royal || w < 0.249) return
@@ -160,6 +159,10 @@ export function windowBox(
   })
   m.lamp(x, y, z + 0.124)
 }
+
+/** Forged nail head, a mere glint. */
+const stud = (k: Kit, x: number, y: number, z: number, c: number, r = 0.011) =>
+  k.quad([x, y - r, z + 0.002], [x + r, y, z + 0.002], [x, y + r, z + 0.002], [x - r, y, z + 0.002], c)
 
 /** A recessed plank door. Vertical grain, iron straps with flared ends and
  * the knocker are visible from the path. Depth stays inside the doorstep. */
@@ -214,7 +217,7 @@ export function door(m: HouseKit, x: number, y: number, z: number, w = 0.65, h =
       for (const a of [0.226, 0.786]) {
         const v = h * a
         k.cylinder(-0.498 * w, v - 0.047, 0.114, 0.019, 0.019, 0.094, 0x49474b, 7)
-        for (let i = 0; i < 5; i++) k.blob(w * (-0.417 + 0.174 * i), v, 0.117, 0.009, 0.009, 0.007, 0x938777)
+        for (let i = 0; i < 5; i++) stud(k, w * (-0.417 + 0.174 * i), v, 0.116, 0x938777)
         if (royal)
           for (const d of [-1, 1]) {
             k.tube([0.229 * w, v, 0.116], [0.302 * w, v + d * 0.037, 0.116], 0.009, 0.008, iron, Skin.Plain, 6)
@@ -272,9 +275,50 @@ export function planter(m: Kit, x: number, y: number, z: number) {
   bed(m, x, y + 0.055, z, 0.68, 0.17, 7, seed)
 }
 export function chimney(m: HouseKit, x: number, y: number, z: number, h: number, smoke = true) {
-  m.box(x, y + h * 0.5, z, 0.38, h, 0.39, 0xc29d79, Skin.Stone, 0.74)
-  m.box(x, y + h - 0.07, z, 0.47, 0.14, 0.48, 0xb66940, Skin.Stone)
-  m.box(x, y + h + 0.008, z, 0.26, 0.025, 0.27, Ink)
+  // Built up in lifts, so the stack leans and never stands quite true.
+  const r = new Random(Math.round((x + z * 3 + h * 7) * 971)),
+    lx = r.n(-0.045, 0.045),
+    lz = r.n(-0.03, 0.03)
+  const lifts = 3
+  for (let i = 0; i < lifts; i++) {
+    const t = ((i + 0.5) / lifts) ** 2
+    m.box(
+      x + lx * t,
+      y + (h * (i + 0.5)) / lifts,
+      z + lz * t,
+      0.38 - 0.012 * i,
+      h / lifts,
+      0.39 - 0.012 * i,
+      tint(0xb4937a, 0.94 + 0.05 * i),
+      Skin.Stone,
+      0.9
+    )
+  }
+  const cx = x + lx,
+    cz = z + lz
+  m.box(cx, y + h - 0.15, cz, 0.42, 0.06, 0.43, 0xa4694a, Skin.Stone)
+  m.box(cx, y + h - 0.05, cz, 0.48, 0.12, 0.49, 0x9c5d40, Skin.Stone)
+  m.box(cx, y + h + 0.014, cz, 0.26, 0.022, 0.27, Ink)
+  m.finish((k, royal) => {
+    // Soot runs down from the mouth, clay pots break the skyline.
+    if (!royal) return
+    const r = new Random(Math.round(h * 971))
+    for (const s of [-1, 1])
+      k.cylinder(cx + s * 0.075, y + h + 0.01, cz, 0.062, 0.048, 0.17, tint(0xa65c3c, 1 + s * 0.08), 9)
+    for (let i = 0; i < 7; i++)
+      hewn(
+        k,
+        x + lx * 0.2 + r.pick([-1, 1]) * 0.172,
+        y + r.n(0.2, 0.8) * h,
+        z + r.n(-0.14, 0.14),
+        0.055,
+        0.075,
+        r.n(0.09, 0.15),
+        0,
+        r.pick([0xa06a4c, 0xb08a70, 0x937a68]),
+        i
+      )
+  })
   if (smoke) m.smoke.push(m.world([x, y + h, z]))
 }
 /** Hewn posts driven in by eye, split rails that sag between them. */
@@ -714,4 +758,60 @@ function turnedRope(m: Kit, x: number) {
     index,
     points.map((_, i) => scaled(paint(0xb79a68), Math.floor(i / n) === 1 ? 1.05 : 0.55))
   )
+}
+
+/** Weather has broken the plaster open. Mortar and bricks look out, the
+ * torn rim of the lime coat stands a finger proud of them. */
+export function spall(m: Kit, x: number, y: number, z: number, r: number, lime: number, seed: number) {
+  m.finish((k, royal) => {
+    if (!royal) return
+    const rnd = new Random(seed * 517 + 3),
+      n = 13
+    const reach = Array.from({ length: n }, () => r * rnd.n(0.58, 1.12))
+    const ring = (f: number, dz: number, grow = 0) =>
+      reach.map((l, i): Vec => {
+        const a = (i * tau) / n
+        return [x + Math.sin(a) * (l * f + grow) * 1.15, y + Math.cos(a) * (l * f + grow) * 0.8, z + dz]
+      })
+    const coat = paint(lime)
+    const rows = [ring(1, 0, 0.024), ring(1, 0.011, 0.006), ring(1, 0.003, -0.007)]
+    const { points, index } = weave(rows)
+    k.patch(
+      points,
+      index,
+      points.map((_, i) => scaled(coat, [0.93, 1.08, 0.5][Math.floor(i / n)])),
+      Skin.Plaster,
+      0.3
+    )
+    const hole = ring(1, 0.003)
+    k.patch(
+      [[x, y, z + 0.003], ...hole],
+      hole.flatMap((_, i) => [0, ((i + 1) % n) + 1, i + 1]),
+      [paint(0x8c7a66), ...hole.map(() => paint(0x54463a))],
+      Skin.Rock
+    )
+    // Courses of brick, only as far as the plaster has gone.
+    const h = 0.052,
+      w = 0.115
+    for (let j = -4; j <= 4; j++)
+      for (let i = -3; i <= 3; i++) {
+        const bx = (i + (j & 1) * 0.5) * w,
+          by = j * h
+        const a = Math.atan2(bx / 1.15, by / 0.8),
+          l = reach[((Math.round((a * n) / tau) % n) + n) % n]
+        if (Math.hypot(bx / 1.15, by / 0.8) > l - 0.045) continue
+        hewn(
+          k,
+          x + bx,
+          y + by - h * 0.42,
+          z + 0.001,
+          w * 0.9,
+          h * 0.82,
+          0.02,
+          0,
+          rnd.pick([0xa2573a, 0x8d4a34, 0xb46a48]),
+          i * 9 + j
+        )
+      }
+  })
 }

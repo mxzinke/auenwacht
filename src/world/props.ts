@@ -928,11 +928,11 @@ export function tray(m: Kit, x: number, y: number, z: number, w: number, d: numb
       cheese: 0.085,
     }[fare]
     const step = {
-      apple: 0.076,
-      pear: 0.076,
+      apple: 0.093,
+      pear: 0.093,
       cabbage: 0.15,
       turnip: 0.1,
-      onion: 0.072,
+      onion: 0.09,
       pumpkin: 0.17,
       loaf: 0.13,
       cheese: 0.17,

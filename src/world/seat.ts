@@ -5,6 +5,8 @@ import { Skin } from './materials'
 import { Random, tau } from './random'
 import { roofPlane, ridge as ridgeCap } from './shingles'
 import { roof } from './houses'
+import { fowls, statue } from './animals'
+import { apple as fruit, cabbageHead, haystack, implement, log, pumpkin, sack, shrub } from './props'
 
 const pale = 0xd2c7af,
   trim = 0xe5d6b7,
@@ -460,63 +462,48 @@ function hayrick(m: Kit, x: number, z: number, yaw: number, s: number, ornate: b
     z,
     yaw,
     () => {
-      const col = 0xf0c055
       m.box(0, 0.09, 0, 1.12, 0.08, 1.12, Wood, Skin.Board)
       for (const i of [-1, 1])
         for (const j of [-1, 1]) m.beam([0.51 * i, -0.1, 0.51 * j], [0.51 * i, 1.72, 0.51 * j], 0.075, Oak)
-      m.cylinder(0, 0.12, 0, 0.53, 0.61, 0.5, col, 9, Skin.Straw, 0.72)
-      m.cylinder(0, 0.62, 0, 0.61, 0.34, 0.46, tint(col, 1.05), 9, Skin.Straw, 0.9)
+      haystack(m, 0, 0.12, 0, 0.55, 1.2, false, 5)
       const k = 0.76,
         y = 1.27,
-        top: Vec = [0, 2.02, 0]
+        thatch = 0xb8954f
       for (let i = 0; i < 4; i++)
         m.at(0, 0, 0, (i * tau) / 4, () => {
-          m.face([[-k, y, k], [k, y, k], top], 0xd9a43f, Skin.Straw, [
-            [0, 1],
-            [1, 1],
-            [0.5, 0],
-          ])
-          m.box(0, y - 0.03, k - 0.01, k * 2, 0.09, 0.075, 0xc18a33, Skin.Straw)
+          const a: Vec = [-k, y, k],
+            b: Vec = [k, y, k],
+            c: Vec = [0.03, 2.02, 0.03],
+            d: Vec = [-0.03, 2.02, 0.03]
+          roofPlane(m, a, b, c, d, thatch, Skin.Straw, i)
+          m.quad(a, b, c, d, thatch, Skin.Straw)
+          m.box(0, y - 0.03, k - 0.03, k * 2, 0.07, 0.06, Wood, Skin.Wood)
         })
-      m.cylinder(0, 1.92, 0, 0.11, 0.03, 0.21, Straw, 6, Skin.Straw)
-      // Pitchfork left leaning, loose hay around the foot.
-      m.beam([0.74, 0, 0.58], [0.55, 1.18, 0.62], 0.032, Oak)
-      for (const i of [-1, 0, 1]) m.beam([0.55 + i * 0.06, 1.16, 0.62], [0.54 + i * 0.065, 1.38, 0.63], 0.018, Metal)
-      m.beam([0.48, 1.165, 0.62], [0.62, 1.165, 0.62], 0.022, Metal)
-      if (ornate)
-        for (let i = 0; i < 9; i++) {
-          const a = i * 2.4
-          m.blob(
-            Math.sin(a) * 0.66,
-            0.045,
-            Math.cos(a) * 0.66,
-            0.16,
-            0.055,
-            0.12,
-            tint(col, 0.93 + (i % 3) * 0.05),
-            0.7
+      m.cylinder(0, 1.94, 0, 0.11, 0.03, 0.2, thatch, 8, Skin.Straw)
+      implement(m, 'fork', [0.76, 0, 0.6], [0.55, 1.34, 0.64])
+      if (ornate) {
+        const r = new Random(7)
+        for (let i = 0; i < 46; i++) {
+          const a = r.n(0, tau),
+            l = r.n(0.5, 0.86),
+            q = a + r.n(1, 2),
+            w = r.n(0.06, 0.13)
+          const p: Vec = [Math.sin(a) * l, r.n(0.01, 0.04), Math.cos(a) * l]
+          m.tri(
+            p,
+            [p[0] + 0.012, p[1] + 0.006, p[2]],
+            [p[0] + Math.sin(q) * w, r.n(0.01, 0.06), p[2] + Math.cos(q) * w],
+            tint(0xc9a558, r.n(0.7, 1.15))
           )
         }
+      }
     },
     s
   )
 }
-function hen(m: Kit, x: number, z: number, yaw: number, col: number, pecking = false) {
-  m.at(x, 0, z, yaw, () => {
-    const h = pecking ? 0.075 : 0.215,
-      f = pecking ? 0.145 : 0.095
-    m.blob(0, 0.125, 0, 0.062, 0.068, 0.098, col, 0.7, 0.03)
-    m.blob(0, 0.185, -0.105, 0.022, 0.066, 0.045, tint(col, 0.72))
-    m.beam([0, 0.15, 0.055], [0, h, f], 0.055, col, 0.055, Skin.Plain)
-    m.blob(0, h + 0.012, f, 0.032, 0.036, 0.036, col)
-    m.blob(0, h + 0.05, f, 0.01, 0.022, 0.027, 0xc4281d)
-    m.box(0, h + 0.002, f + 0.043, 0.014, 0.014, 0.032, Gold)
-    for (const s of [-1, 1]) m.box(s * 0.026, 0.035, 0, 0.011, 0.07, 0.011, Gold)
-  })
-}
-function sack(m: Kit, x: number, y: number, z: number, s = 1) {
-  m.blob(x, y + 0.12 * s, z, 0.115 * s, 0.15 * s, 0.105 * s, Cream, 0.62)
-  m.cylinder(x, y + 0.235 * s, z, 0.03 * s, 0.056 * s, 0.065 * s, tint(Cream, 0.87), 6)
+function hen(m: Kit, x: number, z: number, yaw: number, pale = false) {
+  m.at(x, 0, z, yaw, () => statue(m, pale ? fowls.speckled : fowls.hen))
+  m.finish(k => k.at(x, 0, z, yaw, () => statue(k, pale ? fowls.speckled : fowls.hen, true)))
 }
 function apple(m: Kit, x: number, z: number, s: number, ornate: boolean) {
   m.at(
@@ -529,26 +516,18 @@ function apple(m: Kit, x: number, z: number, s: number, ornate: boolean) {
       m.cylinder(0, -0.08, 0, 0.11, 0.065, 0.92, 0x6b4a30, 7, Skin.Wood, 0.6, false)
       m.beam([0, 0.62, 0], [0.24, 1.05, 0.1], 0.06, 0x6b4a30)
       m.beam([0, 0.7, 0], [-0.24, 1.08, -0.06], 0.055, 0x6b4a30)
-      for (let i = 0; i < 9; i++) {
-        const a = i * 2.4,
-          r = i ? 0.31 : 0
-        m.blob(
-          Math.sin(a) * r,
-          1.17 + (i % 3) * 0.17,
-          Math.cos(a) * r,
-          0.3,
-          0.25,
-          0.29,
-          tint(0x69902f, rng.n(0.86, 1.24)),
-          0.55,
-          0.12,
-          Skin.Leaves
-        )
+      for (let i = 0; i < 4; i++) {
+        const a = i * 2.1
+        shrub(m, Math.sin(a) * (i ? 0.25 : 0), 0.86 + (i % 3) * 0.13, Math.cos(a) * (i ? 0.25 : 0), 0.37, 0.62, {
+          tone: tint(0x5f8330, rng.n(0.86, 1.2)),
+          seed: i + 4,
+          leaves: 0.8,
+        })
       }
       for (let i = 0; i < (ornate ? 17 : 7); i++) {
         const a = i * 2.4,
           y = rng.n(1, 1.55)
-        m.blob(Math.sin(a) * 0.57, y, Math.cos(a) * 0.55, 0.047, 0.047, 0.047, i % 3 ? 0xd23a22 : 0xeaa636)
+        fruit(m, Math.sin(a) * 0.54, y - 0.04, Math.cos(a) * 0.52, 0.045, i % 3 ? 0xb8402c : 0xc99a3a, i)
       }
     },
     s
@@ -584,44 +563,33 @@ function garden(m: Kit, x: number, z: number, yaw: number, ornate: boolean) {
       const a = ((i % 4) - 1.5) * 0.22,
         b = (Math.floor(i / 4) - 1) * 0.175,
         row = Math.floor(i / 4)
-      if (row === 2) {
-        m.blob(a, 0.13, b, 0.072, 0.065, 0.072, 0xd9762b, 0.6)
-        m.blob(a + 0.06, 0.12, b - 0.03, 0.07, 0.035, 0.06, Leaf)
-      } else m.blob(a, 0.135, b, 0.083, 0.062, 0.083, row ? 0x8fab4b : 0x5d8a58, 0.5, 0.16, Skin.Leaves)
+      if (row === 2) pumpkin(m, a, 0.08, b, 0.074 + 0.008 * (i % 2), i % 3 ? 0xcf7230 : 0xb98a3c)
+      else cabbageHead(m, a, 0.13, b, 0.08, i + 1, row === 0)
     }
     if (ornate)
       for (const s of [-1, 1]) {
         // Beans climbing hazel sticks.
         m.beam([s * 0.34, 0.05, -0.31], [s * 0.3, 0.66, -0.25], 0.02, Oak)
         m.beam([s * 0.24, 0.05, -0.2], [s * 0.3, 0.66, -0.25], 0.02, Oak)
-        for (let i = 0; i < 5; i++)
-          m.blob(
-            s * (0.34 - i * 0.012),
-            0.16 + i * 0.1,
-            -0.29 + i * 0.01,
-            0.05,
-            0.055,
-            0.04,
-            tint(Leaf, 1.05 + (i % 2) * 0.2)
-          )
+        shrub(m, s * 0.3, 0.05, -0.26, 0.07, 0.6, { tone: 0x64873a, seed: 3 + s, bloom: 0xe8e4d4, leaves: 1.4 })
       }
   })
 }
 function choppingBlock(m: Kit, x: number, z: number) {
-  m.cylinder(x, 0, z, 0.17, 0.15, 0.25, 0x73543a, 8, Skin.Wood, 0.65, false)
-  m.cylinder(x, 0.25, z, 0.15, 0.14, 0.012, 0xe2b878, 8)
-  m.beam([x + 0.02, 0.3, z], [x + 0.29, 0.52, z + 0.05], 0.028, Oak)
-  m.box(x + 0.015, 0.3, z, 0.055, 0.12, 0.03, Metal)
-  for (let i = 0; i < 5; i++)
-    m.box(
-      x + Math.sin(i * 2.4) * 0.27,
-      0.025,
-      z + Math.cos(i * 2.4) * 0.25,
-      0.14,
-      0.045,
-      0.05,
-      i % 2 ? 0xe2b878 : Oak
+  log(m, [x, -0.03, z], [x, 0.25, z], 0.17, 4, 12)
+  implement(m, 'axe', [x + 0.03, 0.24, z], [x + 0.27, 0.56, z + 0.05])
+  for (let i = 0; i < 6; i++) {
+    const a = i * 2.4,
+      l = 0.27 + 0.04 * (i % 2)
+    log(
+      m,
+      [x + Math.sin(a) * l, 0.03, z + Math.cos(a) * l],
+      [x + Math.sin(a) * l + 0.13 * Math.cos(i), 0.035, z + Math.cos(a) * l + 0.13 * Math.sin(i)],
+      0.03,
+      i,
+      6
     )
+  }
 }
 function laundry(m: Kit, a: Vec, b: Vec) {
   for (const p of [a, b]) m.beam([p[0], 0, p[2]], [p[0], p[1] + 0.05, p[2]], 0.045, Oak)
@@ -630,12 +598,29 @@ function laundry(m: Kit, a: Vec, b: Vec) {
     return [p[0], p[1] - 0.09 * 4 * t * (1 - t), p[2]]
   }
   for (let i = 0; i < 6; i++) m.beam(sag(i / 6), sag((i + 1) / 6), 0.012, Cream, 0.012, Skin.Plain)
-  const cols = [0xf7eed9, 0x7397ae, 0xf7eed9, 0xc98a53]
+  const cols = [0xe6dcc6, 0x6d8ea6, 0xe2d6bd, 0xb97f50]
   cols.forEach((c, i) => {
     const p = sag(0.12 + i * 0.205),
       q = sag(0.27 + i * 0.205),
       h = 0.27 + (i % 2) * 0.12
-    m.quad([p[0], p[1] - h, p[2] + 0.035], [q[0], q[1] - h, q[2] + 0.02], q, p, c, Skin.Fabric)
+    const fold = (u: number, v: number): Vec => {
+      const o = lerp(p, q, u)
+      return [
+        o[0] + 0.012 * Math.sin(u * 9 + i) * v,
+        o[1] - h * v * (1 - 0.06 * u),
+        o[2] + (0.035 + 0.022 * Math.sin(u * 11 + i * 2)) * v,
+      ]
+    }
+    for (let a = 0; a < 5; a++)
+      for (let b = 0; b < 2; b++)
+        m.quad(
+          fold(a / 5, (b + 1) / 2),
+          fold((a + 1) / 5, (b + 1) / 2),
+          fold((a + 1) / 5, b / 2),
+          fold(a / 5, b / 2),
+          tint(c, a % 2 ? 0.88 : 1),
+          Skin.Fabric
+        )
   })
 }
 /** Raised terrace, paved approach and grass along the foot of the enclosure. */
@@ -1106,12 +1091,12 @@ export function seat(side: number, stage: 0 | 1, ornate: boolean): HouseKit {
       barrel(m, 2.42, 0, 0.12, 0.8)
       m.at(1.42, 0, 2.18, 0.5, () => logs(m, 0, 0, 0, 5, 3, 0.5, 71))
     }
-    hen(m, -0.86, 1.5, 0.8, 0xf6ead2, true)
-    hen(m, 0.86, 1.72, -1.9, 0xb7652d)
+    hen(m, -0.86, 1.5, 0.8, true)
+    hen(m, 0.86, 1.72, -1.9)
     if (ornate) {
-      hen(m, 1.02, 1.5, 2.5, 0xf6ead2, true)
-      hen(m, -0.72, 1.74, -2.2, 0x5b4437)
-      sack(m, 1.02, 0, 1.12, 0.9)
+      hen(m, 1.02, 1.5, 2.5, true)
+      hen(m, -0.72, 1.74, -2.2)
+      sack(m, 1.02, 0, 1.12, 0.9, { lean: -0.05 })
       if (grown) {
         sack(m, 2.24, 0, 0.52)
         sack(m, 2.33, 0, 0.72, 0.85)

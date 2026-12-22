@@ -21,15 +21,15 @@ import { furrow } from '../realm'
 import { entrance } from './gable'
 import { project } from './streets'
 import { Land } from './land'
-import { Dark, Metal, Wood, Gold, Oak, Straw, Stone, Ink, Cream, banner } from './palette'
+import { Dark, Metal, Wood, Gold, Oak, Straw, Stone, Cream, banner } from './palette'
 import { Skin } from './materials'
 import { tau } from './random'
 import { caravan, wheelRadius } from './caravan'
 import { cavalry, LANCE_GRIP } from './cavalry'
 import { wheel } from './details'
 import { fieldkit } from './equipment'
+import { Fauna } from './fauna'
 import {
-  tailor as rings,
   arm,
   fist,
   sleeve,
@@ -64,13 +64,13 @@ const off = new T.Object3D(),
 /** Articulated parts are re-used, one instanced draw per distinct part. */
 const down = new T.Vector3(0, -1, 0),
   bone = new T.Vector3()
-class Cast extends T.Group {
+export class Cast extends T.Group {
   view?: T.Frustum
   sunlight?: T.Frustum
   mirror?: T.Frustum
 }
 const bounds = new T.Sphere()
-class Part {
+export class Part {
   readonly mesh: T.InstancedMesh
   private readonly copies: T.InstancedMesh[] = []
   private readonly casts: boolean
@@ -174,7 +174,7 @@ function tailor(make: Make, role: Role, c: number, n: number) {
   }
 }
 
-function frame(x: number, y: number, z: number, yaw: number, s = 1, tilt = 0) {
+export function frame(x: number, y: number, z: number, yaw: number, s = 1, tilt = 0) {
   base.position.set(x, y, z)
   base.rotation.set(tilt, yaw, 0, 'YXZ')
   base.scale.setScalar(s)
@@ -307,62 +307,6 @@ const freight: Partial<Record<Building['kind'], number>> = {
   mine: 5,
 }
 
-function chicken() {
-  const m = new Kit()
-  rings(
-    m,
-    [
-      [0.068, 0.011, 0.029, 0.041],
-      [0.088, 0.065, 0.09, 0.029],
-      [0.137, 0.095, 0.135, 0.014],
-      [0.192, 0.101, 0.142, -0.008],
-      [0.229, 0.075, 0.132, -0.03],
-      [0.251, 0.017, 0.024, -0.024],
-    ],
-    0xffe6c6,
-    9
-  )
-  rings(
-    m,
-    [
-      [0.147, 0.044, 0.049, 0.079],
-      [0.208, 0.071, 0.074, 0.086],
-      [0.246, 0.043, 0.05, 0.101],
-      [0.286, 0.051, 0.056, 0.127],
-      [0.315, 0.038, 0.044, 0.127],
-      [0.329, 0.006, 0.014, 0.127],
-    ],
-    Cream,
-    8
-  )
-  for (const s of [-1, 1]) {
-    m.blob(s * 0.046, 0.294, 0.144, 0.009, 0.01, 0.012, Ink)
-    m.tube([s * 0.033, 0.116, -0.011], [s * 0.036, 0.008, 0.003], 0.009, 0.007, Gold, Skin.Plain, 4)
-    for (const i of [-1, 1]) m.beam([s * 0.036, 0.011, 0.003], [s * 0.036 + 0.02 * i, 0.008, 0.055], 0.007, Gold)
-    m.blob(s * 0.08, 0.17, -0.022, 0.028, 0.057, 0.105, 0xe1b688, 0.83, 0.025, Skin.Plain, true)
-    for (let i = 0; i < 3; i++) {
-      const x = s * (0.055 + i * 0.018),
-        z = -0.131 + i * 0.036
-      m.tri([x, 0.137, z + 0.094], [x, 0.211, z + 0.065], [x, 0.167, z - 0.046], i % 2 ? 0xa66949 : 0xc39065)
-    }
-  }
-  for (let i = -2; i <= 2; i++) {
-    const x = i * 0.025
-    m.quad(
-      [0, 0.146, -0.065],
-      [0, 0.21, -0.066],
-      [x + 0.013, 0.334 - Math.abs(x), -0.22],
-      [x - 0.013, 0.313 - Math.abs(x), -0.231],
-      i % 2 ? 0x6a4838 : 0x9e694a
-    )
-  }
-  for (let i = -1; i <= 1; i++)
-    m.blob(0, 0.327, 0.122 + 0.022 * i, 0.013, 0.022 - i * 0.005, 0.016, 0xb93320, 0.76, 0.011, Skin.Plain, true)
-  m.blob(0, 0.255, 0.157, 0.021, 0.029, 0.014, 0xbf321e)
-  m.tube([0, 0.281, 0.162], [0, 0.263, 0.213], 0.021, 0.001, Gold, Skin.Plain, 5)
-  return m
-}
-
 /** A delivery is accounted for at the store's centre. Visually the
  * carriers change direction at its threshold, never halfway through a
  * solid wall. Keep the simulation path intact for saves and travel time. */
@@ -471,19 +415,7 @@ export class People {
   private parts: Part[] = []
   private bodies: Wardrobe[]
   private kit: Record<
-    | 'thigh'
-    | 'boot'
-    | 'shoe'
-    | 'bow'
-    | 'ram'
-    | 'roller'
-    | 'mail'
-    | 'arrow'
-    | 'chicken'
-    | 'bird'
-    | 'spark'
-    | 'distantArm'
-    | 'distantLeg',
+    'thigh' | 'boot' | 'shoe' | 'bow' | 'ram' | 'roller' | 'mail' | 'arrow' | 'spark' | 'distantArm' | 'distantLeg',
     Part
   >
   private guards: Wardrobe[]
@@ -493,7 +425,9 @@ export class People {
   private range = 90
   private finery = 31
   private obscured: T.InstancedMesh<T.BufferGeometry, T.MeshBasicMaterial>[]
-  private wings: Part[]
+  private readonly fauna: Fauna
+  /** Everyone in view, because beasts shy away from people. */
+  private readonly crowd: number[] = []
   private shields: Part[]
   private loads: Part[]
   private shadow: Part
@@ -592,17 +526,7 @@ export class People {
     const arrow = new Kit()
     arrow.box(0, 0, 0, 0.028, 0.028, 0.776, Dark)
     arrow.box(0, 0, -0.334, 0.071, 0.036, 0.107, Cream)
-    const bird = new Kit()
-    bird.blob(0, 0, 0, 0.051, 0.041, 0.143, 0x283044)
-    bird.blob(0, 0.031, 0.123, 0.039, 0.037, 0.052, 0x343349)
-    bird.tri([0, 0.021, 0.194], [0.019, 0.032, 0.144], [-0.019, 0.032, 0.144], Gold)
-    this.wings = [-1, 1].map(s => {
-      bird.tri([0, 0, -0.081], [s * 0.078, -0.007, -0.234], [s * 0.041, 0.007, -0.055], Ink)
-      const wing = new Kit()
-      wing.quad([0, 0, 0.067], [0.208 * s, 0.011, 0.078], [0.172 * s, -0.013, -0.059], [0, 0, -0.082], 0x384051)
-      wing.tri([0.208 * s, 0.011, 0.078], [0.42 * s, 0.025, -0.103], [0.172 * s, -0.013, -0.059], 0x33394d)
-      return make(wing, 5)
-    })
+    this.fauna = new Fauna(land, this.group, this.parts, mat, this.shadow)
     const spark = new Kit()
     spark.blob(0, 0, 0, 0.03, 0.063, 0.038, 0xffce61)
     const longArm = new Kit(),
@@ -621,8 +545,6 @@ export class People {
       roller: make(roller(), 16),
       mail: make(hauberk()),
       arrow: make(arrow),
-      chicken: make(chicken(), 144),
-      bird: make(bird, 22),
       spark: make(spark, 180),
     }
   }
@@ -684,6 +606,7 @@ export class People {
     const y = soldier?.entrance ? this.land.soldierY(soldier) : this.land.walk(...p)
     const distance = (this.eye.x - p[0]) ** 2 + (this.eye.z - p[1]) ** 2 + (this.eye.y - y - 0.53) ** 2
     if (distance > this.range) return
+    this.crowd.push(...p)
     const scale = size * (soldier ? 1.071 + 0.021 * (n % 3) : 0.923 + 0.029 * (n % 4))
     const clothes = costume ?? (soldier ? this.guards[soldier.side] : this.bodies[n % this.bodies.length])
     const tourney = clothes.role === 'champion'
@@ -1282,14 +1205,6 @@ export class People {
         const f = (t * 0.193 + home * 0.16) % 2
         this.walk(walks, f > 1 ? 2 - f : f, t, home + 41, f > 1, f < 1 ? (burnt ? 0 : 4) : undefined)
         if (v.claimed && !burnt) this.draw([x - 1.72, z + 2.23], 1.27, t, 0.046, home + 5)
-        for (let i = 0; i < 3; i++) {
-          const a = t * 0.66 + i * 2.08,
-            yaw = -a + 0.35 * Math.sin(1.38 * t + i)
-          const px = x - 0.81 + 0.61 * Math.cos(a),
-            pz = z + 2.947 + 0.224 * Math.sin(a)
-          frame(px, this.land.y(px, pz) + 0.018, pz, yaw, 0.864, 0.045 + 0.43 * Math.max(0, Math.sin(t * 4.21 + i)))
-          this.kit.chicken.emit()
-        }
       }
       if (danger || burnt || season === 3) continue
       m.crofts.forEach((f, i) => {
@@ -1333,6 +1248,7 @@ export class People {
     this.range = (far + 3) ** 2
     this.finery = [17, 26, 38, 53][craft] ** 2
     for (const part of this.parts) part.reset()
+    this.crowd.length = 0
     const t = tick * 0.1
     this.refreshPaths(state)
     if (this.land.lanes.length) this.neighbours(state, t)
@@ -1433,13 +1349,6 @@ export class People {
             job
           )
         }
-        if (b.kind === 'farm' && built(b))
-          for (let j = 0; j < 4; j++) {
-            const a = t * 0.86 + j * 1.616
-            const p: Point = [b.at[0] + Math.cos(a) * 1.857, b.at[1] - 1.71 + Math.sin(a) * 0.56]
-            frame(p[0], this.land.y(...p), p[1], -a, 0.972, 0.27 * Math.sin(a * 6))
-            this.kit.chicken.emit()
-          }
       })
       if (town.envoy > 0) {
         const path: Point[] = [
@@ -1480,19 +1389,7 @@ export class People {
           this.kit.spark.emit(0, 0.189 * Math.sin(age * 0.72), age * 0.084, 0.45)
         }
     }
-    for (let i = 0; i < 5; i++) {
-      const t0 = t * 0.168 + i * 0.077
-      const x = -3 + Math.sin(t0) * 12 + i * 0.84,
-        y = 10 + Math.sin(i + t0),
-        z = -10 + Math.cos(t0) * 8 - i * 0.81
-      const fade = clamp((Math.hypot(eye.x - x, eye.y - y, eye.z - z) - 6) / 6)
-      if (fade <= 0.01) continue
-      const flap = Math.sin(t * 10.4 + i) * 0.762
-      frame(x, y, z, Math.atan2(12 * Math.cos(t0), -8 * Math.sin(t0)), 0.87 * fade)
-      this.kit.bird.emit(0, 0, 0, 0, 0, 0.147)
-      this.wings[0].emit(0, 0, 0, 0, 0, 0.147 - flap)
-      this.wings[1].emit(0, 0, 0, 0, 0, 0.147 + flap)
-    }
+    this.fauna.update(state, t, dt, eye, craft, this.crowd)
     for (const part of this.parts) part.finish()
     this.obscured.forEach((mark, i) => {
       mark.instanceMatrix = this.guards[i].body.mesh.instanceMatrix

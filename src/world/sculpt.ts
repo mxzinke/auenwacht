@@ -410,14 +410,17 @@ export function limb(
   const flat = typeof tone === 'number' ? paint(tone) : null
   const rings: Vec[][] = [],
     tones: Vec[] = []
+  let u: Vec | undefined
   path.forEach(({ p, r, s = r }, i) => {
     const dir = unit(sub(path[Math.min(path.length - 1, i + 1)].p, path[Math.max(0, i - 1)].p))
-    const u = unit(cross(Math.abs(dir[1]) > 0.96 ? [0, 0, 1] : [0, 1, 0], dir)),
-      v = cross(dir, u)
+    // Carry the frame along, so a bend never twists the skin.
+    u = unit(u ? sub(u, scaled(dir, dot(u, dir))) : cross(Math.abs(dir[1]) > 0.96 ? [0, 0, 1] : [0, 1, 0], dir))
+    const side = u,
+      v = cross(dir, side)
     rings.push(
       Array.from({ length: sides }, (_, j): Vec => {
         const a = (-j * tau) / sides
-        return plus(p, plus(scaled(u, Math.cos(a) * r), scaled(v, Math.sin(a) * s)))
+        return plus(p, plus(scaled(side, Math.cos(a) * r), scaled(v, Math.sin(a) * s)))
       })
     )
     for (let j = 0; j < sides; j++) tones.push(flat ?? (tone as Vec[])[i])

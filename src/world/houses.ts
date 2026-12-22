@@ -9,6 +9,7 @@ import {
   barrel,
   crate,
   planter,
+  spall,
   chimney,
   cart,
   windowBox,
@@ -35,9 +36,9 @@ import {
   sack,
   tray,
 } from './props'
-import { hewn, limb, paint, scaled, stone, weave } from './sculpt'
+import { blend, hewn, limb, paint, scaled, stone, weave } from './sculpt'
 import { Random, tau } from './random'
-import type { Kind } from '../state'
+import { clamp, type Kind } from '../state'
 
 /** Pitched roof with kicked eaves. Separate verge, ridge tiles, plaster end
  * gables and timbers give each silhouette detail at every camera angle. */
@@ -63,7 +64,11 @@ export function roof(
       const c: Vec = [r * v * 0.97, h, 0],
         u: Vec = [-r * v * 0.97, h, 0]
       roofPlane(m, a, b, c, u, color, style, s)
-      m.quad(a, b, c, u, color, style, [0.77, 0.85, 1.1, 1.04])
+      // Strips follow the ridge when it sags.
+      for (let i = 0; i < 6; i++) {
+        const cut = (p: Vec, q: Vec, t: number) => blend(p, q, t / 6)
+        m.quad(cut(a, b, i), cut(a, b, i + 1), cut(u, c, i + 1), cut(u, c, i), color, style, [0.8, 0.8, 1.06, 1.06])
+      }
       m.beam(a, b, 0.12, Dark, 0.176)
       m.beam(a, u, 0.114, Wood, 0.14)
       m.beam(b, c, 0.114, Wood, 0.14)
@@ -73,7 +78,8 @@ export function roof(
       for (const q of [-1, 1]) m.beam([s * r, 0.035, t * 0.82 * q], [s * r, h * 0.45, 0], 0.075, Wood)
     }
     if (style !== Skin.Straw) ridgeCap(m, [-w * 0.554, h + 0.029, 0], [w * 0.554, h + 0.029, 0], color)
-    m.box(0, h + 0.025, 0, w * 1.103, 0.115, 0.15, tint(color, 0.98), style)
+    for (let i = 0; i < 6; i++)
+      m.box(((i - 2.5) * w * 1.103) / 6, h + 0.025, 0, (w * 1.103) / 6, 0.115, 0.15, tint(color, 0.98), style)
   })
 }
 /** Hearth under a hood, anvil on its block, bellows and the slack tub. */
@@ -149,14 +155,21 @@ function cottage(m: HouseKit, k: Kind, id: number, side: number, shop: boolean) 
   const color = smith
     ? 0x555966
     : farm
-      ? 0xdfa33c
+      ? 0xb8954f
       : wood
         ? 0x8b542c
         : baker
-          ? 0xdb642e
+          ? 0xc05c32
           : id % 4 === 0
-            ? 0xb24221
-            : 0xca5a2c
+            ? 0xa3452a
+            : 0xb95a33
+  // The ridge has sunk between its gables and the frame leans a little.
+  const sag = rng.n(0.035, 0.095),
+    lean = rng.n(-0.013, 0.013)
+  m.bend = ([x, y, z]) => {
+    const t = clamp((y - h) / 1.3)
+    return [x + lean * Math.max(0, y - 0.4), y - sag * t * Math.max(0, 1 - (x / (w * 0.52)) ** 2), z]
+  }
   const shutter = rng.pick([0x456655, 0x48677a, 0x874737, 0x6a7951])
   m.box(0, 0.04, 0, w + 0.14, 0.71, d + 0.13, 0x92867a, Skin.Stone, 0.52)
   m.box(0, (h + 0.32) * 0.5, 0, w, h - 0.31, d, shade, wood ? Skin.Board : Skin.Plaster, 0.78)
@@ -202,6 +215,9 @@ function cottage(m: HouseKit, k: Kind, id: number, side: number, shop: boolean) 
         windowBox(m, 0, 1.74, front + 0.1, 0.44, 0.55, shutter)
         if (j === 0 || j === 3) planter(m, 0, 1.41, front + 0.239)
       }
+      if (!wood && !smith && (j + id) % 4 === 2)
+        spall(m, width * (j % 2 ? -0.33 : 0.35), 0.62, front, 0.17, shade, id * 5 + j)
+      if (!wood && !high && (j + id) % 5 === 1) spall(m, width * -0.36, h - 0.34, front, 0.13, shade, id * 3 + j)
       if (j === 0) {
         door(m, -width * 0.212, 0.016, front + 0.037, 0.63, 1.09, wood ? Oak : shutter)
         windowBox(m, 0.43, 0.85, front + 0.031, 0.45, 0.53, shutter)

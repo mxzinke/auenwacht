@@ -2,7 +2,8 @@ import * as T from 'three'
 import type { Level } from './quality'
 import { Kit, type Vec } from './kit'
 import { Random, noise, tau, hash } from './random'
-import { Bark, Wood, Gold, tint } from './palette'
+import { Bark, tint } from './palette'
+import { haystack } from './props'
 import { dist, mirror, radius, segment, type State, type Point } from '../state'
 import { fence, cart } from './details'
 import { Land, type Road } from './land'
@@ -414,9 +415,7 @@ export function vegetation(
           pz = z + 1.26,
           y = land.y(px, pz)
         if (!clear(px, pz, 0.5)) continue
-        extras.cylinder(px, y, pz, 0.47, 0.36, 0.778, Gold, 9, Skin.Straw)
-        extras.cylinder(px, y + 0.765, pz, 0.384, 0.041, 0.38, 0xffcf56, 8, Skin.Straw)
-        extras.cylinder(px, y + 0.396, pz, 0.454, 0.434, 0.059, Wood, 9)
+        haystack(extras, px, y - 0.03, pz, a > 0 ? 0.5 : 0.44, a > 0 ? 0.98 : 0.84, true, 3 + a)
       }
     }
     const [x, z] = mirror([-4.78, 2.06], s)

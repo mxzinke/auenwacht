@@ -93,13 +93,20 @@ export class Kit {
   /** Worn edges on beams and ashlar, finer turned work. */
   static soft = true
   readonly work: FineWork[] = []
+  /** Lets an old house settle: moves finished vertices, never the frames. */
+  bend?: (p: Vec) => Vec
   /** Defer expensive joinery until the viewer is within a few houses.
    * Capture only this coordinate frame, never the source vertex arrays. */
   finish(work: FineWork) {
     const origin = this.origin,
       angle = Math.atan2(this.sin, this.cos),
-      scale = this.scale
-    this.work.push((k, royal) => k.at(...origin, angle, () => work(k, royal), scale))
+      scale = this.scale,
+      bend = this.bend
+    this.work.push((k, royal) => {
+      k.bend = bend
+      k.at(...origin, angle, () => work(k, royal), scale)
+      k.bend = undefined
+    })
   }
   get empty() {
     return this.coords.length === 0
@@ -140,7 +147,8 @@ export class Kit {
       g = linear[(color >> 8) & 255],
       b = linear[color & 255]
     for (let i = 0; i < points.length; i++) {
-      const [x, y, z] = this.world(points[i])
+      const p = this.world(points[i])
+      const [x, y, z] = this.bend?.(p) ?? p
       this.coords.push(x, y, z)
       const normal = normals?.[i] ?? n
       this.normal.push(
@@ -182,7 +190,7 @@ export class Kit {
     if (skin === Skin.Plain && woody(col)) skin = Skin.Wood
     const half: Vec = [w * 0.5, h * 0.5, d * 0.5]
     const least = Math.min(w, h, d) * this.scale
-    const cut = !Kit.soft || least < 0.038 || skin === Skin.Glass ? 0 : Math.min(0.019, least * 0.17) / this.scale
+    const cut = !Kit.soft || least < 0.05 || skin === Skin.Glass ? 0 : Math.min(0.019, least * 0.17) / this.scale
     const grain = skin === Skin.Wood ? half.indexOf(Math.max(...half)) : -1
     const wood = grain >= 0
     if (wood) col = tint(col, 0.94 + 0.12 * hash(x * 11 + y * 17 + z * 23 + w))
@@ -264,7 +272,7 @@ export class Kit {
     const u = unit(cross(dir, Math.abs(dir[1]) > 0.98 ? [0, 0, 1] : up)),
       v = cross(dir, u)
     const least = Math.min(w, d) * this.scale
-    const cut = !Kit.soft || least < 0.03 ? 0 : Math.min(0.02, least * 0.2) / this.scale
+    const cut = !Kit.soft || least < 0.05 ? 0 : Math.min(0.02, least * 0.2) / this.scale
     const length = Math.hypot(...delta(b, a))
     if (skin === Skin.Wood) col = tint(col, 0.93 + 0.14 * hash(a[0] * 11 + a[1] * 17 + b[2] * 23 + length))
     // Hewn timbers have eight sides: four faces and four worn arrises.
@@ -481,7 +489,8 @@ export class Kit {
       for (const k of known) if (dot(k.n, n) > 0.996) return k.id
       const id = this.coords.length / 3
       known.push({ n, id })
-      const [x, y, z] = this.world(points[at])
+      const spot = this.world(points[at])
+      const [x, y, z] = this.bend?.(spot) ?? spot
       this.coords.push(x, y, z)
       this.normal.push(n[0] * this.cos + n[2] * this.sin, n[1], n[2] * this.cos - n[0] * this.sin)
       const p = pigment[at]
