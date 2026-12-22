@@ -419,6 +419,7 @@ impl Realm {
                             | Kind::Fisher
                             | Kind::Vineyard
                             | Kind::Tannery
+                            | Kind::Hunter
                     ) =>
                     {
                         return None;

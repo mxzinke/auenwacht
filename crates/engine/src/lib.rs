@@ -12,8 +12,8 @@ mod navigation;
 mod realm;
 pub use realm::{
     Advance, Air, Blaze, Bolt, Convoy, Deed, Duty, Errand, Errantry, Favour, Feud, Feuds, Gift,
-    Goal, Missive, Mood, Move, Petition, Plot, Plots, Realm, Ruse, Sky, Standing, Steward, Tone,
-    Works,
+    Goal, Missive, Mood, Move, Pack, Petition, Plot, Plots, Prowl, Realm, Ruse, Sky, Standing,
+    Steward, Tone, Wild, Works,
 };
 mod ring;
 mod rules;
@@ -407,7 +407,7 @@ impl Game {
                         || b.rank > 2
                         || b.masons > 60 * HZ
                         || b.refit > crafts::REFIT
-                        || b.catch.is_some() != (b.kind == Kind::Fisher)
+                        || b.catch.is_some() != b.kind.roams()
                         || b.catch.is_some_and(|n| !(1..=100).contains(&n))
                         || b.bearing
                             .is_some_and(|r| !r.is_finite() || r.abs() > std::f32::consts::TAU)

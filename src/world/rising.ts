@@ -76,6 +76,7 @@ const bodies: Partial<Record<Kind, [number, number]>> = {
   press: [1.2, 0.85],
   sheepfold: [1.6, 1.7],
   barn: [1.15, 0.95],
+  hunter: [1.15, 0.85],
   tannery: [1.2, 1.5],
   weaver: [1.2, 1.2],
 }
@@ -101,6 +102,7 @@ const eaves: Partial<Record<Kind, number>> = {
   press: 1.55,
   sheepfold: 0.82,
   barn: 2.6,
+  hunter: 1.25,
   tannery: 1.05,
   weaver: 1.6,
 }

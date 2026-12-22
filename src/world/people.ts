@@ -443,6 +443,7 @@ const freight: Partial<Record<Building['kind'], number>> = {
   vineyard: S.Load.Grapes,
   press: S.Load.Wine,
   sheepfold: S.Load.Wool,
+  hunter: S.Load.Hides,
   tannery: S.Load.Leather,
   weaver: S.Load.Cloth,
 }
@@ -464,6 +465,7 @@ const smocks: Partial<Record<Kind, { c: number; n: [number, number]; apron?: num
   tavern: { c: 0x7a2e2a, n: [8, 1], apron: 0xf1e6cc },
   vineyard: { c: 0x5e4660, n: [6, 0] },
   sheepfold: { c: 0x8a7b64, n: [2, 4], head: 'pilgrim' },
+  hunter: { c: 0x3f5232, n: [2, 0] },
   tannery: { c: 0x5f5446, n: [2, 8], apron: 0x5a3520 },
   weaver: { c: 0x3e5a7a, n: [1, 7] },
 }

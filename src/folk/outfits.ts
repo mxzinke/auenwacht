@@ -8,6 +8,7 @@ const wardrobe: Record<string, number[]> = {
   bakery: [1],
   mine: [2],
   fisher: [0],
+  hunter: [2, 0],
   smithy: [8],
   stable: [0],
   market: [8],

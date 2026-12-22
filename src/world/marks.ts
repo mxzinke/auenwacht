@@ -17,6 +17,7 @@ const guilds: Partial<Record<Kind, number>> = {
   mill: 0,
   bakery: 0,
   fisher: 0,
+  hunter: 0,
   woodcutter: 1,
   quarry: 1,
   mason: 1,
@@ -58,6 +59,7 @@ const housed: Kind[] = [
   'stable',
   'fisher',
   'barn',
+  'hunter',
 ]
 
 /** Where a sign hangs: the front corner of the body, or a post in the yard. */

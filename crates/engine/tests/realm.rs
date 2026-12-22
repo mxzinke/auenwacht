@@ -1179,3 +1179,6 @@ mod linden;
 mod ring;
 #[path = "realm/sky.rs"]
 mod sky;
+
+#[path = "realm/wild.rs"]
+mod wild;

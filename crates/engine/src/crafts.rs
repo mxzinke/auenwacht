@@ -23,7 +23,7 @@ impl Kind {
     pub fn guild(self) -> Option<usize> {
         use Kind::*;
         Some(match self {
-            Farm | Mill | Bakery | Fisher => FARMERS,
+            Farm | Mill | Bakery | Fisher | Hunter => FARMERS,
             Woodcutter | Quarry | Mason | Sawmill => MASONS,
             Mine | Kiln | Smelter | Smithy | Armoury | Powder => MINERS,
             Hops | Brewery | Tavern | Vineyard | Press => BREWERS,

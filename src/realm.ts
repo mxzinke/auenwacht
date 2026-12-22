@@ -112,6 +112,18 @@ export interface Sky {
   bolts: { tick: number; at: Point; hit: number | null }[]
 }
 
+/** Wolves on their way to a fold. See crates/engine/src/realm/wild.rs. */
+export interface Pack {
+  count: number
+  step: 'stalking' | 'feeding' | 'fleeing'
+  at: Point
+  /** From the edge of the woods to the fold, and how far they have come. */
+  road: Point[]
+  gone: number
+  site: number
+  until: number
+}
+
 /** Mischief without a letter. See crates/engine/src/realm/plots.rs. */
 export interface Plot {
   id: number
@@ -263,6 +275,7 @@ export interface March {
     lesson: number
   }
   sky: { kinds: AirKind[]; effects: string[]; spire: number }
+  wild: { trot: number; flight: number }
   plots: { clues: string[]; patience: number; nerves: number; bounty: number }
   feuds: {
     lords: { key: LordKey; name: string; pride: number }[]
@@ -401,6 +414,7 @@ export interface Realm {
   }
   plots: Plots
   sky: Sky
+  wild?: { pack: Pack | null; driven: number; lost: number }
   /** Buildings introduced so far. A hint for the menu, never a lock. */
   known: Kind[]
   linden: Linden

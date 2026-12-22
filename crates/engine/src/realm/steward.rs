@@ -478,7 +478,8 @@ impl Realm {
             .iter()
             .filter(|w| w.wait == Some(Delay::Danger))
             .map(|w| w.at);
-        self.plots.trouble(game).or_else(|| {
+        let wolves = || self.wild.trouble();
+        self.plots.trouble(game).or_else(wolves).or_else(|| {
             wagons.chain(people).find(|&p| {
                 game.squads
                     .iter()

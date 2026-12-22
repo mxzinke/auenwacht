@@ -752,6 +752,114 @@ function sheepfold(m: HouseKit, ornate: boolean) {
   })
 }
 
+// ---------------------------------------------------------------- hunter
+
+/** Skull plate and two forked beams, facing +Z. */
+function antlers(m: Kit, x: number, y: number, z: number, s: number) {
+  const bone = 0xd8c39a
+  m.box(x, y, z, 0.16 * s, 0.2 * s, 0.03, tint(Oak, 0.8), Skin.Board)
+  m.blob(x, y - 0.01 * s, z + 0.03, 0.045 * s, 0.075 * s, 0.03 * s, 0xe6dabd, 0.9, 0.1)
+  for (const d of [-1, 1]) {
+    const at = (a: number, b: number, c: number): Vec => [x + d * a * s, y + b * s, z + 0.03 + c * s]
+    m.tube(at(0.03, 0.05, 0), at(0.16, 0.16, 0.06), 0.014 * s, 0.013 * s, bone, Skin.Plain, 5)
+    m.tube(at(0.16, 0.16, 0.06), at(0.22, 0.38, 0.05), 0.013 * s, 0.007 * s, bone, Skin.Plain, 5)
+    m.tube(at(0.08, 0.09, 0.03), at(0.1, 0.18, 0.14), 0.009 * s, 0.004 * s, bone, Skin.Plain, 4)
+    m.tube(at(0.18, 0.23, 0.06), at(0.29, 0.29, 0.13), 0.009 * s, 0.004 * s, bone, Skin.Plain, 4)
+    m.tube(at(0.21, 0.33, 0.05), at(0.14, 0.42, 0.08), 0.008 * s, 0.004 * s, bone, Skin.Plain, 4)
+  }
+}
+/** A hare or a pheasant, hung up by the feet. */
+function quarry(m: Kit, x: number, y: number, z: number, bird: boolean) {
+  const c = bird ? 0x7a4322 : 0x9a7a58
+  m.beam([x, y, z], [x, y - 0.1, z], 0.008, 0xb79a68)
+  m.blob(x, y - (bird ? 0.2 : 0.23), z, 0.045, bird ? 0.1 : 0.14, 0.045, c, 0.92, 0.2)
+  m.blob(x, y - (bird ? 0.33 : 0.39), z + 0.01, 0.026, 0.035, 0.03, bird ? 0x24513a : c, 0.9, 0.1)
+  if (bird) m.beam([x, y - 0.12, z - 0.02], [x + 0.03, y + 0.1, z - 0.05], 0.02, 0x8a5a30, 0.008)
+  else
+    for (const d of [-1, 1]) m.beam([x + d * 0.012, y - 0.4, z], [x + d * 0.022, y - 0.5, z + 0.01], 0.014, c, 0.008)
+}
+
+function hunter(m: HouseKit, ornate: boolean) {
+  floor(m, 0.05, 0.15, 1.6, 1.5, 0x7f6c4c, 121, 0x7d7348)
+  // A log house on fieldstones, the gable with the antlers to the front.
+  const w = 1.9,
+    d = 1.55,
+    cz = -0.55,
+    h = 1.25
+  m.box(0, 0.06, cz, w + 0.14, 0.42, d + 0.14, 0x8f887c, Skin.Rock, 0.6)
+  const rows = 6,
+    step = (h - 0.26) / rows
+  for (let i = 0; i < rows; i++) {
+    const y = 0.26 + step * (i + 0.5),
+      tone = tint(0x7a5636, 0.88 + 0.07 * ((i * 5) % 4))
+    for (const s of [-1, 1]) {
+      m.tube(
+        [-w / 2 - 0.13, y, cz + (s * d) / 2],
+        [w / 2 + 0.13, y, cz + (s * d) / 2],
+        step * 0.54,
+        step * 0.52,
+        tone,
+        Skin.Wood,
+        8
+      )
+      m.tube(
+        [(s * w) / 2, y + step * 0.3, cz - d / 2 - 0.13],
+        [(s * w) / 2, y + step * 0.3, cz + d / 2 + 0.13],
+        step * 0.54,
+        step * 0.52,
+        tint(tone, 0.94),
+        Skin.Wood,
+        8
+      )
+    }
+  }
+  m.at(0, 0, cz, Math.PI / 2, () => roof(m, 0, h, 0, d + 0.62, w + 0.5, 1.05, 0x6a5138, Skin.Tile, 0x7a5636))
+  const front = cz + d / 2 + 0.09
+  door(m, -0.35, 0.12, front + 0.02, 0.52, 0.88, 0x4a3524)
+  m.box(0.42, 0.78, front + 0.02, 0.4, 0.36, 0.03, 0x1b2126, Skin.Plain)
+  for (const s of [-1, 1]) m.box(0.42 + s * 0.29, 0.78, front + 0.04, 0.17, 0.42, 0.03, 0x3f5232, Skin.Board)
+  antlers(m, 0, 1.72, front + 0.24, 1.15)
+  // Game hangs along a rail beside the house, a hide dries in its frame.
+  for (const z of [-1.0, 0.15]) m.beam([1.42, -0.05, z], [1.42, 1.2, z], 0.06, 0x6a4a30)
+  m.beam([1.42, 1.16, -1.12], [1.42, 1.16, 0.27], 0.05, 0x7a5636)
+  for (let i = 0; i < 5; i++) quarry(m, 1.42, 1.13, -0.85 + i * 0.21, i % 2 === 1)
+  stretched(m, -1.15, 0.85, 0.75, 0xb08a5e, 7)
+  // A straw butt with a painted ring keeps the eye in practice.
+  m.at(1.2, 0, 1.0, -0.5, () => {
+    for (const s of [-1, 1]) m.beam([s * 0.2, -0.05, 0.12], [s * 0.1, 0.8, -0.04], 0.04, 0x7a5a3a)
+    m.tube([0, 0.52, -0.02], [0, 0.52, 0.1], 0.25, 0.25, 0xb8923f, Skin.Straw, 18)
+    m.tube([0, 0.52, 0.1], [0, 0.52, 0.108], 0.17, 0.17, 0xe9dfc8, Skin.Plain, 14)
+    m.tube([0, 0.52, 0.108], [0, 0.52, 0.114], 0.07, 0.07, 0xa0332a, Skin.Plain, 12)
+  })
+  // Split logs under the eaves.
+  for (let j = 0; j < 4; j++)
+    for (let i = 0; i < 6 - (j % 2); i++)
+      m.tube(
+        [-w / 2 - 0.2, 0.08 + j * 0.12, cz - 0.55 + i * 0.14 + (j % 2) * 0.07],
+        [-w / 2 - 0.52, 0.08 + j * 0.12, cz - 0.55 + i * 0.14 + (j % 2) * 0.07],
+        0.065,
+        0.065,
+        tint(0x9a7048, 0.85 + 0.08 * ((i + j) % 3)),
+        Skin.Wood,
+        6
+      )
+  m.finish(k => {
+    // Bow and quiver lean by the door.
+    k.tube([-0.78, 0.1, front + 0.14], [-0.86, 0.5, front + 0.2], 0.012, 0.014, 0x6a4326, Skin.Wood, 5)
+    k.tube([-0.86, 0.5, front + 0.2], [-0.78, 0.9, front + 0.1], 0.014, 0.01, 0x6a4326, Skin.Wood, 5)
+    k.beam([-0.78, 0.1, front + 0.14], [-0.78, 0.9, front + 0.1], 0.004, 0xe9dfc8)
+    k.tube([-0.98, 0.04, front + 0.16], [-1.0, 0.42, front + 0.08], 0.045, 0.055, 0x6a4326, Skin.Fabric, 8)
+    for (let i = 0; i < 4; i++)
+      k.beam(
+        [-1.0 + i * 0.016 - 0.02, 0.4, front + 0.08],
+        [-1.01 + i * 0.022 - 0.02, 0.54, front + 0.05],
+        0.012,
+        0xe6dabd
+      )
+    if (ornate) bucket(k, 0.85, 0, front + 0.25, 0.8)
+  })
+}
+
 // --------------------------------------------------------------- tannery
 
 /** A hide laced into a frame of poles. */
@@ -1133,6 +1241,7 @@ export function stockpile(m: HouseKit, x: number, z: number, size: number, yaw =
 }
 
 export const cellars: Kind[] = [
+  'hunter',
   'barn',
   'sawmill',
   'hops',
@@ -1145,6 +1254,7 @@ export const cellars: Kind[] = [
   'weaver',
 ]
 const builders: Partial<Record<Kind, (m: HouseKit, ornate: boolean, side: number) => void>> = {
+  hunter,
   barn,
   sawmill,
   hops,

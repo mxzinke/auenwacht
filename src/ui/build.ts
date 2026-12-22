@@ -66,6 +66,7 @@ function purpose(a: App, k: Kind) {
   if (k === 'house') return 'Vier Wohnplätze.'
   if (k === 'gable') return 'Sechs Wohnplätze, Wand an Wand.'
   if (k === 'fisher') return 'Zwei Speise je Fuhre, ganz ohne Korn. Braucht ein Ufer.'
+  if (k === 'hunter') return 'Wildbret oder Felle, ganz ohne Acker. Braucht Wald und schützt Herden vor Wölfen.'
   if (k === 'mine')
     return a.state.realm
       ? 'Fördert Eisen-, Kupfer- oder Silbererz, je nachdem, welche Ader daneben liegt.'

@@ -133,6 +133,7 @@ pub enum Kind {
     Tannery,
     Weaver,
     Barn,
+    Hunter,
 }
 
 /// One thing a workshop can make. Places with several recipes choose by
@@ -242,7 +243,7 @@ pub const BUILDINGS: [Kind; 12] = [
 ];
 
 /// Only the open march has room for these trades.
-pub const CRAFTS: [Kind; 19] = [
+pub const CRAFTS: [Kind; 20] = [
     Kind::Market,
     Kind::Church,
     Kind::Mason,
@@ -262,6 +263,7 @@ pub const CRAFTS: [Kind; 19] = [
     Kind::Tannery,
     Kind::Weaver,
     Kind::Barn,
+    Kind::Hunter,
 ];
 
 impl Kind {
@@ -339,6 +341,10 @@ impl Kind {
             30,
             24,
         )];
+        const HUNTER: [Recipe; 2] = [
+            recipe("Wildbret", EMPTY, BREAD, 3, 24, 60),
+            recipe("Felle", EMPTY, HIDES, 2, 24, 12),
+        ];
         const WEAVER: [Recipe; 1] = [recipe("Tuch", from(WOOL, 2), CLOTH, 2, 24, 24)];
         match self {
             Kind::Sawmill => &SAWMILL,
@@ -347,6 +353,7 @@ impl Kind {
             Kind::Sheepfold => &SHEEPFOLD,
             Kind::Tannery => &TANNERY,
             Kind::Weaver => &WEAVER,
+            Kind::Hunter => &HUNTER,
             Kind::Mine => &MINE,
             Kind::Mason => &MASON,
             Kind::Kiln => &KILN,
@@ -382,7 +389,7 @@ impl Kind {
         }
         let (dressed, time) = match self {
             Woodcutter => (0, 10),
-            Quarry | Fisher => (0, 14),
+            Quarry | Fisher | Hunter => (0, 14),
             House => (0, 16),
             Farm => (0, 20),
             Gable => (0, 24),
@@ -461,6 +468,7 @@ impl Kind {
             Tannery => ("Gerberei", 6, 3, 0, None, None, 0),
             Weaver => ("Weberei", 4, 3, 0, None, None, 0),
             Barn => ("Speicher", 9, 5, 0, None, None, 0),
+            Hunter => ("Jagdhaus", 6, 0, 0, None, None, 0),
         };
         Plan {
             kind: self,
@@ -503,8 +511,12 @@ impl Kind {
     pub fn feeds(self) -> bool {
         matches!(
             self,
-            Kind::Farm | Kind::Mill | Kind::Bakery | Kind::Fisher | Kind::Woodcutter
+            Kind::Farm | Kind::Mill | Kind::Bakery | Kind::Fisher | Kind::Hunter | Kind::Woodcutter
         )
+    }
+    /// Lives on what swims or runs, and that can run short.
+    pub fn roams(self) -> bool {
+        matches!(self, Kind::Fisher | Kind::Hunter)
     }
     /// Works that need an appointed master builder.
     pub fn great(self) -> bool {

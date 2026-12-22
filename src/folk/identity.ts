@@ -118,6 +118,7 @@ const kinds: Partial<Record<string, [string, string, Voice, Voice]>> = {
   drill: ['Waffenmeister', 'Waffenmeisterin', 'guard', 'farmer_f'],
   minster: ['Dombaumeister', 'Dombaumeisterin', 'monk', 'farmer_f'],
   stable: ['Stallknecht', 'Stallmagd', 'farmer_m', 'farmer_f'],
+  hunter: ['Jäger', 'Jägerin', 'farmer_m', 'farmer_f'],
   fisher: ['Fischer', 'Fischerin', 'fisher', 'farmer_f'],
   market: ['Händler', 'Händlerin', 'merchant', 'farmer_f'],
   sawmill: ['Sägemüller', 'Sägemüllerin', 'craftsman', 'farmer_f'],
@@ -420,6 +421,7 @@ const goTo: Partial<Record<string, string>> = {
   minster: 'Zum Münster',
   stable: 'Zum Marstall',
   fisher: 'Zur Fischerhütte',
+  hunter: 'Zum Jagdhaus',
 }
 export interface Mood {
   text: string
