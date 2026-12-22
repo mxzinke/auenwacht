@@ -103,6 +103,8 @@ export interface Sky {
   until: number
   /** 0 to 100. */
   wind: number
+  /** Wetness of the ground, 0 to 100. */
+  wet?: number
   /** What the gathering clouds will bring. */
   ahead: AirKind | null
   bolts: { tick: number; at: Point; hit: number | null }[]
