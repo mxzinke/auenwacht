@@ -146,7 +146,7 @@ const moods: Record<'noon' | 'gold' | 'rose' | 'dusk' | 'night', Mood> = {
   },
   night: {
     sun: 0x9dbcff,
-    power: 1.12,
+    power: 1.55,
     sky: 0x5673b8,
     soil: 0x343a5c,
     ambient: 1.05,
