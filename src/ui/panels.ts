@@ -35,6 +35,7 @@ import { book, castlePage, placePage, firstCastle, housingAdvice } from './fief'
 import { idleReason, workshop } from './craft'
 import { brim, fill, fillTip, fullWay, goneNote, heaped, room, roomLine } from './granary'
 import { masterLine, masterSign } from './linden'
+import { weatherHold, weatherNote } from './weather'
 import { waiting } from './works'
 
 export const batch = (a: App, p: Plan) =>
@@ -149,6 +150,8 @@ function workState(b: Building, a: App) {
   if (b.disruption) return blazeAt(a.state, b.at) ? 'Es brennt' : 'Überfallen · Arbeit ruht'
   if (b.gone) return 'Verlassen'
   if (b.refit > 0) return 'Umbau zum Meisterbetrieb'
+  const hold = b.on ? weatherHold(a, b) : ''
+  if (hold) return hold
   if (b.waits && !built(b)) return waiting(a, b)
   if (!b.travel) return a.state.realm ? 'Weg zum Lager versperrt' : 'Weg zum Markt versperrt'
   if (!b.on) return 'Arbeit angehalten'
@@ -289,6 +292,8 @@ function site(a: App) {
   else if (b.phase !== 'ready' && !b.gone && !b.refit)
     html += meter(b.phase === 'waiting' ? 0 : 1 - b.left / b.duration)
   if (b.gone) html += tip(goneNote(a, b))
+  const air = built(b) && b.on ? weatherNote(a, b) : ''
+  if (air) html += tip(air)
   if (workState(b, a) === 'Lager voll' && a.state.realm) html += fullWay(a)
   html += masterLine(a, b, sel.index)
   if (plan.recipes.length) {
@@ -379,6 +384,8 @@ function recruit(a: App, job: Job) {
     units.filter(u => u[job]).length + count(job) >= units.length + pending
   )
     reason = 'Alle gerüstet'
+  // Tower and hall have a door, but no gatehouse for a kettle yet.
+  if (!reason && job === 'cauldron' && (t.buildings[firstCastle(a)]?.rank ?? 0) < 2) reason = 'Erst auf der Steinburg'
   if (!reason && !can(o.price, t.stock)) reason = realm ? missing(a, o.price) : 'Baustoffe fehlen'
   if (!reason && t.queue.length >= 5) reason = 'Wartet ab'
   const img =
@@ -666,7 +673,7 @@ function wall(a: App) {
     '</div>' +
     `<div class="row">${gate ? button('open:' + w.id, w.open ? 'Tor schließen' : 'Tor öffnen') : ''}${button('remove:' + w.id, 'Abreißen')}${button('shelf:3', 'Weiterbauen')}</div>` +
     (a.state.realm
-      ? `<div class="row">${a.town.walls.some(w => w.kind === 'timber') ? button('petrify', 'Alles in Stein bauen') : ''}${button('raze:' + w.id, 'Ganzen Zug abtragen')}</div>`
+      ? `<div class="row">${a.town.walls.some(w => w.kind === 'timber') ? button('petrify', 'Alles in Stein bauen') : ''}${button('dialog:raze', 'Ganzen Zug abtragen')}</div>`
       : '')
   )
 }

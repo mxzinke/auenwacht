@@ -1,3 +1,5 @@
+import { suggested } from '../world/device'
+export { suggested }
 import { levels, type Mix } from '../audio'
 import type { Hit } from '../world/world'
 import { appearance, type Detail, type Quality } from '../world/quality'
@@ -41,6 +43,7 @@ export type Dialog =
   | 'surrender'
   | 'erase'
   | 'farewell'
+  | 'raze'
   | 'exit'
   | 'masters'
   | 'feud'
@@ -83,8 +86,6 @@ export function write(key: string, data: string) {
     return false
   }
 }
-/** Until the machine has shown what it can do. */
-export const suggested = (): Quality => (matchMedia('(pointer: coarse)').matches ? 'normal' : 'high')
 export function preferences(): Settings {
   const quality = suggested()
   const fallback: Settings = {
@@ -108,8 +109,8 @@ export function preferences(): Settings {
     // Earlier editions had no such choice. Respect a deliberate one.
     if (stored.auto === undefined) {
       s.auto = !stored.quality || stored.quality === 'normal'
-      if (s.auto) s.quality = quality
     }
+    if (s.auto) s.quality = quality
     // Until the valley got its voices, silence was the default and not a choice.
     if (stored.mix?.voices === undefined) s.sound = s.music = true
     const volume = s.mix

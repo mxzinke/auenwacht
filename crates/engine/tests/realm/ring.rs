@@ -171,3 +171,35 @@ fn a_growing_town_gets_a_wider_ring_and_clears_the_old_one() {
     assert!(0 < left && left < before.len(), "{left} / {}", before.len());
     assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
 }
+
+#[test]
+fn nobody_is_walled_out_for_good() {
+    let mut g = town();
+    let mut plan = g.clone();
+    plan.command(0, ring(Fort::Timber)).unwrap();
+    // This master has forgotten every gate.
+    let mut stakes = plan.towns[0].survey.stakes.clone();
+    for s in &mut stakes {
+        s.kind = Fort::Timber;
+    }
+    g.towns[0].buildings[0].as_mut().unwrap().rank = 1;
+    let outside = (0..64).map(|k| {
+        let (s, c) = (k as f32 * 0.0982).sin_cos();
+        [(-7.5 + s * 22.).round(), (-10.9 + c * 22.).round()]
+    });
+    let (kind, facing) = (Kind::House, None);
+    let built = outside
+        .filter(|&at| g.command(0, Command::Build { kind, at, facing }).is_ok())
+        .take(2)
+        .count();
+    assert_eq!(built, 2);
+    g.towns[0].survey.stakes = stakes;
+    build(&mut g);
+    let t = &g.towns[0];
+    let gates = t.walls.iter().filter(|w| w.kind == Fort::Gate).count();
+    assert!((1..=2).contains(&gates), "{gates}");
+    for b in t.buildings.iter().flatten() {
+        assert!(b.travel > 0 || b.kind == Kind::Castle, "{:?}", b.kind);
+    }
+    assert!(g.girded(0));
+}

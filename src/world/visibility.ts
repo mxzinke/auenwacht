@@ -6,7 +6,9 @@ import type { Land } from './land'
 export const sunLayer = 3,
   mirrorLayer = 4,
   eyeLayer = 5,
-  actorLayer = 6
+  actorLayer = 6,
+  /** Solid things a company can hide behind: houses, walls, rocks, trees. */
+  occluderLayer = 7
 
 interface Patch {
   limits: T.Box3

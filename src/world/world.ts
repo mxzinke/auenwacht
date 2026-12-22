@@ -12,7 +12,7 @@ import {
   mix,
   radius,
 } from '../state'
-import { paintKit, heraldry, surfaceRelief } from './materials'
+import { paintKit, heraldry, surfaceLevel, surfacesOf, glassOf, Skin } from './materials'
 import { castle, bridge, watchtower, boundary } from './castle'
 import { ramparts, type Rampart } from './rampart'
 import { seat } from './seat'
@@ -20,7 +20,7 @@ import { landmark } from './landmarks'
 import { fairground, feastHall } from './fair'
 import { Land } from './land'
 import { Hearths, type Hearth } from './hearths'
-import { GroundPatches, sunLayer } from './visibility'
+import { GroundPatches, occluderLayer, sunLayer } from './visibility'
 import type { Aperture } from './stands'
 import { water, WaterMirror } from './water'
 import { house, construction, sails } from './houses'
@@ -45,11 +45,12 @@ import { People } from './people'
 import { Blueprint } from './blueprint'
 import { Stakes } from './stakes'
 
-import { sunbeam } from './sunlight'
+import { sunbeam, grade } from './sunlight'
 import { Air, weather } from './air'
 import { Weather } from './weather'
 import { Climate } from './climate'
 import { Lightning } from './lightning'
+import { blocksSight } from './roofSight'
 import { Roofline } from './roofline'
 import { resolution, type Detail } from './quality'
 import { Pace } from './pace'
@@ -59,6 +60,7 @@ export type Hit =
   | { type: 'building'; side: number; index: number }
   | { type: 'wall'; side: number; id: number }
   | { type: 'squad'; side: number; id: number }
+  | { type: 'linden'; side: 0 }
 export interface View {
   x: number
   z: number
@@ -137,8 +139,6 @@ function cutaway(shared: T.MeshLambertMaterial) {
 const sight = new T.Ray(),
   obstruction = new T.Vector3(),
   outline = new T.Box3()
-const doorRay = new T.Raycaster()
-const crossings: T.Intersection[] = []
 
 class Structure extends T.Group {
   trim?: T.Mesh
@@ -181,7 +181,8 @@ export class World {
   readonly air = new Air()
   readonly material = paintKit(this.lamplight, this.frost, this.candlelight, this.air)
   private readonly plinth = cutaway(this.material)
-  private relief?: T.DataTexture
+  readonly surfaces = surfacesOf(this.material)
+  private surfaceVersion = 0
   private readonly paints = new FloraPaint(this.material, this.air.uniforms.uWind)
   private branchState = -1
   readonly puffs = plumeTexture()
@@ -301,6 +302,8 @@ export class World {
     group.rotation.y = rotation
     if (this.detail.craft >= 2 && m.work.length) group.work = m.work
     const model = m.mesh(this.material)
+    // Companies behind a house or a wall keep a thin outline.
+    model.layers.enable(occluderLayer)
     if (hit) {
       model.userData.hit = hit
       group.faces.push(model)
@@ -382,6 +385,8 @@ export class World {
       if (!built(b)) site(m, b.kind, step(b), b.waits, i)
     }
     if (b.guild) storefront(m, b.guild.trade, i, b.kind === 'gable')
+    // A warmer pane tells the glass that a busy taproom lies behind it.
+    if (b.kind === 'tavern' && built(b)) m.reskin(Skin.Glass, Skin.Glass, 1, 0x3a414d)
     if (b.kind === 'castle' && built(b)) {
       const over = heap(t)
       if (over >= 0) {
@@ -559,6 +564,7 @@ export class World {
         .join('#')
     if (key === this.geometryKey) return
     this.pass.invalidate()
+    this.glass.invalidate()
     this.geometryKey = key
     // Gates, upgrades and newly completed buildings change only their own
     // model. Keep the surrounding forest, shadows on the ground and paths.
@@ -652,7 +658,10 @@ export class World {
     if (this.linden && state.realm) {
       const p = this.linden
       add(this.lindenKey(state), () =>
-        this.structure(this.lindenTree(state), p, this.landscape.y(...p) + 0.02, (p[0] * 7 + p[1] * 3) % tau)
+        this.structure(this.lindenTree(state), p, this.landscape.y(...p) + 0.02, (p[0] * 7 + p[1] * 3) % tau, {
+          type: 'linden',
+          side: 0,
+        })
       )
     }
     if (state.realm && this.landscape.march) {
@@ -783,15 +792,7 @@ export class World {
     this.shadowAngle = Infinity
     this.material.map!.anisotropy = this.pass.software ? 1 : [1, 2, 4, 8][this.detail.craft]
     this.material.map!.needsUpdate = true
-    if (this.detail.craft >= 2) this.relief ??= surfaceRelief(this.material.map!)
-    for (const paint of [this.material, this.plinth]) {
-      const normalMap = this.detail.craft >= 2 ? this.relief! : null
-      if (paint.normalMap !== normalMap) {
-        paint.normalMap = normalMap
-        paint.needsUpdate = true
-      }
-      paint.normalScale.setScalar(this.detail.craft === 3 ? 1 : 0.695)
-    }
+    surfaceLevel(this.material, this.detail.craft, this.pass.software, this.plinth)
     this.landscape.detail.value = this.detail.flora
     this.landscape.fine.anisotropy = this.pass.software ? 1 : [1, 2, 4, 8][this.detail.flora]
     this.landscape.fine.needsUpdate = true
@@ -827,6 +828,7 @@ export class World {
     this.sky.color.copy(air.sky)
     this.sky.groundColor.copy(air.soil)
     this.sky.intensity = air.ambient
+    grade(this.sun, this.sky, n, cloud)
     this.mist.color.copy(air.uniforms.uMist.value)
     ;(this.scene.background as T.Color).copy(this.mist.color)
     this.terrainWater.material.uniforms.uLight.value = mix(1, 0.26, n) * (1 - 0.3 * cloud)
@@ -927,8 +929,7 @@ export class World {
     const inspect = !this.entrance && v.distance < (following ? 31 : 16.5) && v.tilt < 1.17
     sight.origin.copy(eye)
     this.camera.getWorldDirection(sight.direction)
-    doorRay.ray.copy(sight)
-    doorRay.far = Math.min(10.5, v.distance * 0.836)
+    const far = Math.min(10.5, v.distance * 0.836)
     for (const b of this.models.values()) {
       if (!b.baseRadius) {
         this.finishBuilding(b, eye)
@@ -948,13 +949,11 @@ export class World {
           outline.copy(b.boundary).expandByScalar(pad)
           if (
             outline.containsPoint(eye) ||
-            (sight.intersectBox(outline, obstruction) && obstruction.distanceTo(eye) < doorRay.far)
+            (sight.intersectBox(outline, obstruction) && obstruction.distanceTo(eye) < far)
           ) {
             // A chimney, bay or overhanging eave can make a building's
             // envelope much wider than its actual walls along the alley.
-            crossings.length = 0
-            b.faces[0].raycast(doorRay, crossings)
-            cut = crossings.length > 0
+            cut = blocksSight(b.faces[0], sight, far)
           }
         }
       }
@@ -963,7 +962,10 @@ export class World {
       b.lowered = cut
       if (b.trim) b.trim.visible = !cut
       const body = b.faces[0]
-      body.material = cut ? this.plinth : this.material
+      body.userData.paint ??= body.material
+      body.material = cut ? this.plinth : body.userData.paint
+      if (cut) body.layers.disable(occluderLayer)
+      else body.layers.enable(occluderLayer)
       // Hidden above ground in the colour pass only. Shadow casters and
       // the ground underneath still define the line of the street.
       for (const item of b.children) if (item !== body && item !== b.trim) item.layers.set(cut ? 3 : 1)
@@ -1262,8 +1264,9 @@ export class World {
       this.pass.invalidate()
     }
     this.clearRoofs(following)
-    if (this.branchState !== this.paints.ready.value) {
+    if (this.branchState !== this.paints.ready.value || this.surfaceVersion !== this.surfaces.version) {
       this.branchState = this.paints.ready.value
+      this.surfaceVersion = this.surfaces.version
       this.pass.invalidate()
       this.renderer.shadowMap.needsUpdate = true
     }
@@ -1291,6 +1294,9 @@ export class World {
     if (this.poses) {
       const { state, tick, dt: delta } = this.poses
       this.people.night = night
+      this.people.rain = this.air.rain
+      this.people.linden = this.linden
+      this.people.breadline = this.breadline
       this.people.update(
         state,
         tick,
@@ -1299,7 +1305,7 @@ export class World {
         this.mist.far,
         this.detail.craft,
         this.visibility,
-        this.detail.shade >= 2
+        this.detail.shade >= 2 && this.renderer.shadowMap.needsUpdate
       )
     }
     this.flora?.coarse(software && navigating && !following && this.detail.flora < 2)
@@ -1368,6 +1374,7 @@ export class World {
     }
     this.drift.follow(ahead, this.view.distance, t, night, level, this.air, this.climate)
     this.bolts.update(this.climate.strokes, p => this.landscape.walk(...p), level)
+    this.pass.marks = this.people.outlined
     this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating, this.sun)
   }
   dispose() {
@@ -1375,7 +1382,8 @@ export class World {
     this.stakes.dispose()
     this.paints.dispose()
     release(this.scene)
-    this.relief?.dispose()
+    this.surfaces.dispose()
+    glassOf(this.material)?.dispose()
     this.material.map?.dispose()
     this.plinth.dispose()
     this.material.dispose()

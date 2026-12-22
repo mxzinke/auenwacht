@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Skin, cells } from './materials'
+import { Skin, cells, glassOf } from './materials'
 import { tint } from './palette'
 import { tau } from './random'
 
@@ -676,18 +676,38 @@ export class Kit {
       this.indices.push(id, id + 1, id + 2, id, id + 2, id + 3)
     }
   }
-  geometry() {
+  /** With a skin given, its triangles move to the end as a second group. */
+  geometry(apart?: Skin) {
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(this.coords, 3))
     g.setAttribute('normal', new T.Float32BufferAttribute(this.normal, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3))
     g.setAttribute('uv', new T.Float32BufferAttribute(this.tex, 2))
-    g.setIndex(this.indices)
+    let index = this.indices
+    if (apart !== undefined) {
+      const fx = apart % cells,
+        fy = Math.floor(apart / cells)
+      const rest: number[] = [],
+        own: number[] = []
+      for (let i = 0; i < index.length; i += 3) {
+        const v = index[i]
+        const mine = Math.floor(this.tex[2 * v] * cells) === fx && Math.floor(this.tex[2 * v + 1] * cells) === fy
+        ;(mine ? own : rest).push(index[i], index[i + 1], index[i + 2])
+      }
+      if (own.length) {
+        index = rest.concat(own)
+        g.addGroup(0, rest.length, 0)
+        g.addGroup(rest.length, own.length, 1)
+      }
+    }
+    g.setIndex(index)
     g.computeBoundingSphere()
     return g
   }
   mesh(mat: T.Material, cast = true, receive = true) {
-    const mesh = new T.Mesh(this.geometry(), mat)
+    const pane = glassOf(mat)
+    const g = this.geometry(pane ? Skin.Glass : undefined)
+    const mesh = new T.Mesh(g, pane && g.groups.length ? [mat, pane] : mat)
     mesh.castShadow = cast
     mesh.receiveShadow = receive
     return mesh

@@ -8,6 +8,7 @@ import { Edition } from './edition'
 import { Input } from './input'
 import { daylight } from './world/sunlight'
 import { World, type Hit, type View } from './world/world'
+import { remember } from './world/device'
 import { appearance, grades, type Quality } from './world/quality'
 import {
   beside,
@@ -582,7 +583,8 @@ export class App {
     this.sound.setMusic(this.settings.music)
   }
   private accept(s: State) {
-    const old = this.state
+    const old = this.state,
+      page = this.modal
     if (s.tick !== old.tick) this.lastChange = performance.now()
     this.remember(s)
     const last = old.log.at(-1)
@@ -627,7 +629,15 @@ export class App {
     watchFeud(this)
     watchPlots(this)
     const now = performance.now()
-    if (now - this.lastUi >= 170 || s.tick === old.tick || this.paused || s.winner !== null || s.raid !== old.raid) {
+    // A letter halts the clock. No later step would come to lay it on the table.
+    if (
+      now - this.lastUi >= 170 ||
+      this.modal !== page ||
+      s.tick === old.tick ||
+      this.paused ||
+      s.winner !== null ||
+      s.raid !== old.raid
+    ) {
       this.hud.draw()
       this.lastUi = now
     }
@@ -718,6 +728,7 @@ export class App {
     else this.releaseView()
   }
   private paint(quality: Quality) {
+    if (this.settings.auto) remember(quality)
     this.settings.quality = quality
     this.settings.detail = appearance(quality)
     this.world.setQuality(this.settings.detail, this.state)
@@ -763,6 +774,8 @@ export class App {
     this.night = sun.night
     this.sun = sun.angle
     this.blueprint()
+    // Chosen companies keep a clearer outline behind houses and trees.
+    w.people.chosen = this.ids
     w.actors(s, this.intro ? this.elapsed * 10 : tick, dt, !this.intro && !this.hidden)
     w.render(
       this.elapsed,
@@ -875,6 +888,7 @@ export class App {
   }
   inspect(hit: Hit) {
     this.clear()
+    if (hit.type === 'linden') return this.show('linden')
     this.selected = hit
     if (hit.type === 'place') {
       this.placeIndex = hit.index
@@ -1465,7 +1479,9 @@ export class App {
         this.clear()
         this.tool = v as Tool
         if (this.tool === 'gable') this.facing = this.side * 4
-        if (v === 'ring') this.world.lookAt(this.town.buildings[0]!.at, Math.max(62, this.world.goal.distance))
+        // A narrow phone needs a wider view to see the whole ring.
+        if (v === 'ring')
+          this.world.lookAt(this.town.buildings[0]!.at, Math.max(this.touch ? 84 : 62, this.world.goal.distance))
         this.from = from
         break
       }
@@ -1664,7 +1680,8 @@ export class App {
       case 'open':
       case 'raze':
       case 'remove':
-        await this.command({ type: key, id: n })
+        if (key === 'raze' && this.modal) this.dismiss()
+        if ((await this.command({ type: key, id: n })) && key === 'raze') this.clear()
         break
       case 'trade':
         await this.command({ type: 'trade', deal: n })
@@ -1766,6 +1783,11 @@ export class App {
         break
       case 'read-book':
         document.getElementById('book-file')?.click()
+        break
+      case 'probe':
+        if (this.net) break
+        this.autosave()
+        location.assign('?probe')
         break
       case 'edition':
         if (v === 'later') this.edition.hide()

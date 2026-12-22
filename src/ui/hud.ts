@@ -20,11 +20,31 @@ const source = new WeakMap<HTMLElement, string>()
 const template = document.createElement('template')
 // Keep focus, scroll positions and the captured button when a price or a
 // countdown changes between pointerdown and pointerup.
+// A tip or meter that comes or goes above a button must not shift the button
+// out of place, so look a few nodes ahead before replacing anything.
+const fits = (current: Node, fresh: Node) =>
+  current.nodeName === fresh.nodeName &&
+  (!(current instanceof Element) || current.getAttribute('data-do') === (fresh as Element).getAttribute('data-do'))
+const twin = (current: Node, fresh: Node) =>
+  current instanceof Element && fits(current, fresh) && current.className === (fresh as Element).className
+function ahead(nodes: NodeListOf<ChildNode>, from: number, fresh: Node) {
+  for (let j = from; j < Math.min(nodes.length, from + 6); j++) if (twin(nodes[j], fresh)) return j
+  return -1
+}
 function reconcile(parent: Node, desired: Node) {
-  while (parent.childNodes.length > desired.childNodes.length) parent.lastChild!.remove()
   for (let i = 0; i < desired.childNodes.length; i++) {
-    const current = parent.childNodes[i],
-      fresh = desired.childNodes[i]
+    let current = parent.childNodes[i]
+    const fresh = desired.childNodes[i]
+    if (current && !fits(current, fresh)) {
+      const gone = ahead(parent.childNodes, i + 1, fresh)
+      if (gone > 0) {
+        for (let j = i; j < gone; j++) parent.childNodes[i].remove()
+        current = parent.childNodes[i]
+      } else if (ahead(desired.childNodes, i + 1, current) > 0) {
+        parent.insertBefore(fresh.cloneNode(true), current)
+        continue
+      }
+    }
     if (!current) parent.appendChild(fresh.cloneNode(true))
     else if (current.nodeName !== fresh.nodeName) current.replaceWith(fresh.cloneNode(true))
     else if (current instanceof Element && fresh instanceof Element) {
@@ -39,6 +59,7 @@ function reconcile(parent: Node, desired: Node) {
       reconcile(current, fresh)
     } else if (current.nodeValue !== fresh.nodeValue) current.nodeValue = fresh.nodeValue
   }
+  while (parent.childNodes.length > desired.childNodes.length) parent.lastChild!.remove()
 }
 function patch(el: HTMLElement, html: string) {
   if (source.get(el) === html) return

@@ -113,7 +113,7 @@ Große Bauten wachsen in Abschnitten: die Kirche in drei, das Münster in fünf.
 
 Auf dem **Übungsplatz** lernt jeder Trupp eine Schule. Standfeste leiden weniger, Eilmärsche gehen schneller, Waffenmeister schlagen härter. Nach zwei besiegten Trupps gilt eine Schar als bewährt, nach fünf als Veteranen.
 
-Der **Pechkessel** hängt über dem Tor. Stehen Feinde darunter, kippt er von selbst und verbraucht je Guss ein Fass Pech. Die Steinbüchse braucht je Schuss ein Fass Pulver.
+Der **Pechkessel** hängt über einem Tor der Stadtmauer, bei der Steinburg auch über dem Burgtor. Stehen Feinde darunter, kippt er von selbst und verbraucht je Guss ein Fass Pech. Die Steinbüchse braucht je Schuss ein Fass Pulver.
 
 Zwei Trupps gehören zum Haushalt. Alle weiteren wollen alle zwei Minuten **Sold**. Steuern bringen einen Teil davon. Bleibt er aus, kämpfen die Leute lustlos, und beim zweiten Mal geht nachts ein Trupp nach Hause.
 
@@ -133,6 +133,8 @@ Räuber kommen, wie sie wollen. Ein Herr dagegen schreibt vorher. So verlangt es
 Ehe ein Heer aufbricht, will es frühstücken. Kundschafter melden Euch den **Proviantzug** des Gegners. Nur zwei Trupps begleiten ihn. Fangt Ihr ihn ab, gehört die Ladung Euch, und zwei Trupps seines Heeres kehren um.
 
 Fällt das Tor, leert der Sieger einen Teil der Kammern. Verloren ist die Partie damit nicht. Er kommt beim nächsten Mal sogar mit weniger Leuten, weil er Euch unterschätzt.
+
+Auf „Ritterlich“ und „Eisern“ schauen die Nachbarn genau hin: Haltet Ihr mehr als acht Trupps, bringt der nächste Angreifer mehr Leute mit.
 
 ## Gesindel ohne Brief
 

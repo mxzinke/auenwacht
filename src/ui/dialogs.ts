@@ -273,7 +273,13 @@ function settings(a: App) {
         styles[grades.indexOf(s.quality)].toLowerCase() +
         '.'
       : 'Stockt das Bild, genügt oft eine Stufe weniger.') +
-    '</p><h3>Klang</h3>' +
+    '</p>' +
+    (a.net
+      ? ''
+      : '<div class="row">' +
+        button('probe', 'Bild messen', false) +
+        '</div><p class="fine">Dauert etwa drei Minuten und findet die Stufe, die auf diesem Gerät flüssig läuft. Eure Partie wird vorher gesichert.</p>') +
+    '<h3>Klang</h3>' +
     toggle('sound', 'Klang', '', s.sound) +
     '<div class="tuning' +
     (s.sound ? '' : ' off') +
@@ -872,6 +878,16 @@ export function dialog(a: App) {
         button('confirm-farewell', 'Ziehen lassen', true) +
         '</div>'
       )
+    case 'raze': {
+      const sel = a.selected
+      return (
+        title('Ganzen Zug abtragen?') +
+        '<p>Alle verbundenen Abschnitte und Tore kommen weg. Die Hälfte des Materials kehrt zurück, bei beschädigten Stücken weniger.</p><div class="row">' +
+        button('dismiss', 'Stehen lassen') +
+        (sel?.type === 'wall' ? button('raze:' + sel.id, 'Abtragen', true) : '') +
+        '</div>'
+      )
+    }
     case 'erase':
       return (
         title('Gebäude abreißen?') +
