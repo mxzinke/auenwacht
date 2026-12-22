@@ -19,20 +19,15 @@ import {
   type Deed,
   type Gift,
 } from '../realm'
-import { action, art, can, cost, escape, iconBtn, svg, symbol } from './icons'
+import { action, art, can, cost, escape, iconBtn, svg } from './icons'
 import { btn, row, note, band, meter, card, paid } from './folio'
-import { seals, estate, strip, capacity, sealCount, errandLink } from './diet'
+import { seals, estate, strip, capacity, errandLink } from './diet'
+import { pile } from './post'
+import { rank } from './doors'
+import { today, yearOf } from './calendar'
 
 type Page = 'guide' | 'requests' | 'houses' | 'court' | 'parish' | 'annals'
 export type Leaf = Page | 'seals' | 'estate'
-const pages: Record<Page, string> = {
-  guide: 'Aufbau',
-  requests: 'Bitten',
-  houses: 'Häuser',
-  court: 'Hof',
-  parish: 'Kirche',
-  annals: 'Chronik',
-}
 const guides: [string, string, Point][] = [
   [
     'Das erste Holz',
@@ -72,7 +67,7 @@ const guides: [string, string, Point][] = [
     [5, 5],
   ],
 ]
-const errands: Record<Errand, [string, string]> = {
+export const errands: Record<Errand, [string, string]> = {
   beams: ['Ein Dach vor dem Regen', 'Für das undichte Dach der Herberge fehlen Balken.'],
   bread: ['Brot für die Schnitter', 'Die Ernte drängt. Die Leute essen heute auf dem Feld.'],
   salt: ['Die Salzstraße', 'Kauft Salz für das Pökelfleisch auf dem Markt im Osten.'],
@@ -116,14 +111,8 @@ const deeds = {
   ruin: 'Burg gründen',
   port: 'Kai ausbauen',
 }
-const title = (t: string, icon = 13) =>
-  '<header class="panel-top">' +
-  symbol(icon) +
-  '<h2>' +
-  t +
-  '</h2>' +
-  iconBtn('close', 'Schließen', 'close', 'tiny') +
-  '</header>'
+const title = (t: string) =>
+  '<header class="panel-top"><h2>' + t + '</h2>' + iconBtn('close', 'Schließen', 'close', 'tiny') + '</header>'
 export function readyCompany(a: App, at: Point): Squad | undefined {
   const rank = (u: Squad) =>
     dist(u.at, at) +
@@ -160,7 +149,7 @@ export function housingAdvice(a: App) {
   }
   return 'Baut ein Wohnhaus für vier oder ein Giebelhaus für sechs weitere Menschen.'
 }
-function firstNeed(a: App) {
+export function firstNeed(a: App) {
   const r = a.state.realm!,
     m = a.catalog.march!
   const kind = m.guide[r.chapter]
@@ -208,71 +197,6 @@ export function reliefOrder(a: App) {
     .map(u => u.id)
 }
 
-function assignment(a: App): [string, string, string] {
-  const r = a.state.realm!,
-    m = a.catalog.march!
-  if (r.attack) {
-    const raid = r.attack
-    const name = raid.place === null ? a.homeName : m.places[raid.place].name
-    const countdown = raid.arrives - a.state.tick
-    const guard = reinforcements(a)
-    if (guard)
-      return [name + ' in Gefahr', dist(guard.at, raid.goal) < 6 ? 'Zur Wache' : 'Wache unterwegs', 'look-raid']
-    if (!reliefOrder(a).length) return [name + ' in Gefahr', 'Wache wählen', 'panel:army']
-    return [name + ' in Gefahr', countdown > 0 ? 'Hilfe senden · ' + time(countdown) : 'Hilfe senden', 'relief']
-  }
-  if (r.feast)
-    return [
-      r.feast.house === null ? 'Ritterturnier' : 'Eine Hochzeit am Hof',
-      'Zum Fest · ' + time(r.feast.until - a.state.tick),
-      'celebrate',
-    ]
-  const item = firstNeed(a)
-  if (item) {
-    const { plan, index, step, reason } = item
-    if (index !== -1) {
-      const b = a.town.buildings[index]!
-      return [step[0], plan.name + ' · ' + time(buildingTime(a.state, b, plan.build)), 'site:' + index]
-    }
-    return [step[0], plan.name + (reason ? ' vorbereiten' : ' planen'), reason ? 'book:guide' : 'suggest']
-  }
-  if (!r.visits[1].visited) return ['Eine zweite Burg', 'Die Ruine suchen', 'visit:1']
-  if (!r.visits[1].claimed) return ['Eine zweite Burg', 'Hohenrain aufbauen', 'visit:1']
-  if (!r.houses.some(h => h.ally)) return ['Ein neuer Bund', 'Nachbarn kennenlernen', 'book:houses']
-  const seals = sealCount(r)
-  if (seals >= 3 && !r.diet.charge) return ['Der Landtag ruft', 'Ein Amt übernehmen', 'book:estate']
-  if (r.diet.charge && !r.diet.charge.done)
-    return [
-      m.diet.duties[r.diet.charge.kind].name,
-      'Zum Landtag · ' + time(r.diet.charge.until - a.state.tick),
-      'book:estate',
-    ]
-  if (!r.houses.some(h => h.gift)) return ['Ein Fest für die Mark', 'Die Häuser verbinden', 'book:houses']
-  if (seals < 5) {
-    const next = r.houses.findIndex((h, i) => h.ally && r.diet.seals[i] === null)
-    return [
-      'Die fünf Siegel · ' + seals + '/5',
-      next < 0 ? 'Einen Bund schließen' : 'Brief aus ' + m.nobles.houses[next].name,
-      next < 0 ? 'book:houses' : 'seal:' + next,
-    ]
-  }
-  return [season(a.state, m), r.petitions.length + ' Bitten an den Hof', 'book:requests']
-}
-export function fiefQuest(a: App) {
-  const [head, label, id] = assignment(a)
-  const r = a.state.realm!
-  const guide = (a.settings.tips && !a.tool) || r.attack
-  return (
-    (guide
-      ? `<div class="plate mission ${r.attack ? 'urgent' : ''}">
-   ${action(r.attack ? 'book:requests' : 'book:guide', 'Buch des Vogts', symbol(r.attack ? 11 : 13), 'scroll', false, '')}
-   <div>${action(r.attack ? 'book:requests' : 'book:guide', head, escape(head), 'mission-name', false, '')}
-     ${action(id, label, '<span>' + label + '</span>' + svg('right'), 'task', false, '')}</div></div>`
-      : '') +
-    `<div class="realm-nav plate">${action('dialog:map', 'Landkarte', svg('map') + 'Karte', '', false, 'Die Hirschmark · M')}
-    ${action('book:' + (r.petitions.length ? 'requests' : 'guide'), 'Hofbuch', svg('book') + 'Hofbuch' + (r.petitions.length ? '<i>' + r.petitions.length + '</i>' : ''), '', false, 'Hofbuch · L')}</div>`
-  )
-}
 function alert(a: App) {
   const r = a.state.realm!,
     s = a.state,
@@ -369,13 +293,26 @@ function guide(a: App) {
     )
   const village = points.find(({ p }) => p.kind === 'hamlet')
   const fort = points.find(({ p }) => p.kind === 'ruin')
+  const t = rank(a)
   return (
-    first +
-    (r.chapter < 2
-      ? note(
-          'Zieht mit einem Finger oder der linken Maustaste über das Land. Dreht den Blick mit den Pfeilen an der Windrose, mit zwei Fingern oder mit gedrückter rechter Maustaste. Zieht zwei Finger auseinander oder dreht am Mausrad, um näher zu kommen.'
+    band(t ? escape(t.name) : 'Euer Ansehen', String(r.renown)) +
+    (t?.next
+      ? card(
+          'Der Weg zum Titel ' + escape(t.next),
+          (t.progress ?? [])
+            .map(
+              p =>
+                '<div class="duty' +
+                (p.done ? ' fulfilled' : '') +
+                '"><b>' +
+                svg(p.done ? 'check' : 'mark') +
+                escape(p.text) +
+                '</b></div>'
+            )
+            .join('')
         )
       : '') +
+    first +
     (village
       ? task(
           village.i,
@@ -469,6 +406,7 @@ function requests(a: App) {
           : '') +
         row(btn('family:' + i, 'Zum Haus'), btn('seal:' + i, 'Zum Siegel'))
   return (
+    (i === null ? alert(a) + pile(a) : '') +
     filter +
     active.map(w => journey(a, w)).join('') +
     (i === null && !r.petitions.length
@@ -804,9 +742,10 @@ function annals(a: App) {
       .map(
         e =>
           '<p><small>' +
-          time(e.tick) +
-          '</small>' +
+          today(e.tick, yearOf(a)).text.replace(/ \d+$/, '') +
+          '</small><span>' +
           escape(e.text) +
+          '</span>' +
           (e.place !== null ? action('visit:' + e.place, 'Ort zeigen', svg('map'), 'annal-link') : '') +
           '</p>'
       )
@@ -815,25 +754,10 @@ function annals(a: App) {
   )
 }
 export function book(a: App) {
-  const r = a.state.realm!
   const page = a.leaf
-  const tabs = (Object.keys(pages) as Page[])
-    .map(k =>
-      action(
-        'book:' + k,
-        pages[k],
-        pages[k] + (k === 'court' && a.state.tick >= 900 && r.decree === null ? ' •' : ''),
-        'tab' + (page === k ? ' active' : ''),
-        false,
-        ''
-      )
-    )
-    .join('')
   return (
-    title('Hofbuch · ' + r.renown + ' Ansehen') +
-    (page === 'seals' || page === 'estate' ? '' : '<div class="row tabs">' + tabs + '</div>') +
-    alert(a) +
-    strip(a) +
+    (page === 'requests' ? '' : alert(a)) +
+    (page === 'houses' || page === 'court' ? strip(a) : '') +
     (page === 'seals' ? seals(a, journey) : { guide, requests, houses, court, parish, annals, estate }[page](a))
   )
 }
@@ -873,10 +797,7 @@ export function placePage(a: App) {
           ? 'Besucht'
           : 'Entdeckt'
   const label = p.kind === 'camp' && v.claimed ? 'Grenzwache' : isRuin && v.claimed ? 'Burg' : placeNames[p.kind]
-  const desc =
-    title(escape(landName(a.town, p)), p.kind === 'camp' ? 11 : isRuin ? 12 : 13) +
-    band(label, condition) +
-    note(p.tale)
+  const desc = title(escape(landName(a.town, p))) + band(label, condition) + note(p.tale)
   const due = p.yield.slice()
   const fields = p.kind === 'hamlet' ? m.crofts.filter(f => f.place === i) : []
   if (fields.length) due[2] = crop(a.state, m)

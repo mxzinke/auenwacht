@@ -8,7 +8,7 @@ import { Edition } from './edition'
 import { Input } from './input'
 import { daylight } from './world/sunlight'
 import { World, type Hit, type View } from './world/world'
-import { appearance, dials, type Dial, type Quality, type Level } from './world/quality'
+import { appearance, grades, type Quality } from './world/quality'
 import {
   beside,
   built,
@@ -48,6 +48,8 @@ import {
 import { fortType, lineTool, anchorIssue, labelAt, snap } from './ui/field'
 import { buildingName } from './ui/panels'
 import { describe } from './ui/icons'
+import { doorOf, newDesk, readDesk, type Desk, type Door } from './ui/doors'
+import { entrusted, type Matter } from './ui/post'
 
 const error = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const nextPaint = () =>
@@ -82,6 +84,20 @@ export class App {
   speed = 1
   hidden = false
   night = 0
+  /** Hour angle of the sun, for the small heavens beside the date. */
+  sun = 0.694
+  touch = matchMedia('(pointer: coarse)').matches
+  almanac = false
+  chartOpen = true
+  savedAt = 0
+  /** Which building shelf the player pulled out last. */
+  shelf?: number
+  desk: Desk = newDesk()
+  greeted = false
+  fresh = new Set<Door>()
+  /** Decisions that wait for the lord, and the letter in hand. */
+  open: Matter[] = []
+  matter = ''
   panel: Panel | null = null
   nameSite = 0
   placeIndex = 0
@@ -114,6 +130,8 @@ export class App {
   private sound = new Soundscape()
   private lastListen = -1000
   private lastFrame = 0
+  private pace = { since: 0, frames: 0, calm: 0, ceiling: 2, changed: 0 }
+  private spoke = { chapter: -1, tick: 0 }
   private stillLife = ''
   private elapsed = 0
   private lastTime = 0
@@ -146,6 +164,20 @@ export class App {
       }
     })
     return best
+  }
+  get letters() {
+    return this.open.length
+  }
+  get unread(): Matter | undefined {
+    const waiting = this.open.filter(m => !this.desk.read.includes(m.id))
+    return waiting.find(m => m.urgent) ?? waiting[0]
+  }
+  /** Sort what lies on the desk. Every new letter arrives with one bell. */
+  sort(open: Matter[]) {
+    const before = this.unread?.id
+    this.open = open
+    const next = this.unread
+    if (next && next.id !== before && this.greeted && !this.intro && !this.modal) this.sound.cue('ready')
   }
   get units() {
     return this.state.squads.filter(u => u.side === this.side)
@@ -221,7 +253,9 @@ export class App {
     if (save) {
       // Control groups belong to the local player. The simulation neither
       // needs nor publishes them to the opposing side in a duel.
-      const { id, view, groups: saved } = annotations(save)
+      const { id, view, groups: saved, desk } = annotations(save)
+      this.desk = readDesk(desk) ?? { ...newDesk(), told: 99 }
+      this.greeted = false
       this.volume = id ?? this.volume
       this.returnView = view
       if (view) {
@@ -272,6 +306,14 @@ export class App {
     this.hidden = false
     this.paused = false
     this.speed = 1
+    this.desk = newDesk()
+    this.fresh.clear()
+    this.greeted = this.almanac = false
+    this.open = []
+    this.matter = ''
+    this.shelf = undefined
+    this.spoke = { chapter: -1, tick: 0 }
+    this.pace.since = 0
     this.world = new World(canvas, c, s, side, this.settings.detail)
     this.hud.bind()
     this.fractional = 0
@@ -395,6 +437,7 @@ export class App {
       ...this.state,
       groups: this.groups,
       volume: this.volume,
+      desk: this.desk,
       view: this.intro ? this.returnView : this.world.goal,
       written: Date.now(),
     })
@@ -408,13 +451,14 @@ export class App {
   private autosave() {
     if (!this.intro && !this.net && !this.room && !this.busy && this.state && this.state.winner === null) {
       const raw = this.pack()
-      if (!write(AUTO, raw)) this.warnScribe()
+      if (write(AUTO, raw)) this.savedAt = Date.now()
+      else this.warnScribe()
       const ledger = this.ledger
       if (ledger)
         void ledger.save(raw).catch(() => {
           if (this.ledger !== ledger) return
           this.ledger = undefined
-          this.fail('Die Abschrift lässt sich nicht fortführen. Sichert im Hofrat eine neue.')
+          this.fail('Die Abschrift lässt sich nicht fortführen. Sichert bei den Chroniken eine neue.')
           this.hud.draw()
         })
     }
@@ -483,9 +527,11 @@ export class App {
     this.sound.cue('warning')
   }
   balance(name: string, value: number) {
-    if (!['land', 'signals', 'song'].includes(name) || !Number.isFinite(value)) return
-    this.settings.mix[name as keyof Mix] = clamp(Math.round(value), 0, 100)
-    this.sound.mix(this.settings.mix)
+    if (!Object.hasOwn(this.settings.mix, name) || !Number.isFinite(value)) return
+    const level = clamp(Math.round(value), 0, 100)
+    this.settings.mix[name as keyof Mix] = level
+    if (name === 'song' && this.settings.music !== level > 0) this.settings.music = level > 0
+    this.applySound()
     persist(this.settings)
   }
   private applySound() {
@@ -496,6 +542,7 @@ export class App {
   private accept(s: State) {
     const old = this.state
     if (s.tick !== old.tick) this.lastChange = performance.now()
+    this.remember(s)
     const last = old.log.at(-1)
     let cut = 0
     if (last)
@@ -539,6 +586,13 @@ export class App {
       this.hud.draw()
       this.lastUi = now
     }
+  }
+  /** The steward speaks for half a minute. Then his words become the one
+   * quiet line above the valley. */
+  private remember(s: State) {
+    const chapter = s.realm?.chapter ?? -1
+    if (chapter !== this.spoke.chapter) this.spoke = { chapter, tick: s.tick }
+    else if (chapter > 0 && s.tick - this.spoke.tick > 360) this.desk.told = Math.max(this.desk.told, chapter)
   }
   // Simulation time and LAN heartbeats are independent of rendering cadence.
   private pump = async () => {
@@ -616,11 +670,48 @@ export class App {
     if (at) this.world.lookAt(at)
     else this.releaseView()
   }
+  private paint(quality: Quality) {
+    this.settings.quality = quality
+    this.settings.detail = appearance(quality)
+    this.world.setQuality(this.settings.detail, this.state)
+    persist(this.settings)
+  }
+  /** Judge three seconds at a time. One hitch while a mill is being built
+   * says nothing about the machine. A level that proved too heavy is not
+   * tried again before the next visit. */
+  private adapt(now: number) {
+    const p = this.pace
+    if (!this.settings.auto || this.modal || now - this.lastFrame > 900) {
+      p.since = 0
+      return
+    }
+    if (!p.since) {
+      p.since = now
+      p.frames = p.calm = 0
+      return
+    }
+    p.frames++
+    const span = now - p.since
+    if (span < 3000) return
+    const rate = (p.frames * 1000) / span
+    p.since = now
+    p.frames = 0
+    p.calm = rate > 54 ? p.calm + 1 : 0
+    const level = grades.indexOf(this.settings.quality)
+    if (now - p.changed < (rate < 14 ? 5000 : 18000)) return
+    const next = rate < 27 && level > 0 ? level - 1 : p.calm >= 4 && level < p.ceiling ? level + 1 : level
+    if (next === level) return
+    if (next < level) p.ceiling = next
+    p.changed = now
+    p.calm = 0
+    this.paint(grades[next])
+  }
   private draw = (now: number) => {
     requestAnimationFrame(this.draw)
     if (this.busy || document.hidden) return
     const dt = clamp((now - this.lastFrame) / 1000, 0, 0.4)
     if (dt < 0.0068) return
+    this.adapt(now)
     this.lastFrame = now
     const s = this.state,
       w = this.world
@@ -632,7 +723,6 @@ export class App {
         innerWidth,
         innerHeight,
         s.tick,
-        this.settings.light,
         ...Object.values(this.settings.detail),
         ...Object.values(w.goal),
       ].join('/')
@@ -644,8 +734,9 @@ export class App {
     const speed = this.net ? (this.status === 'playing' ? 1 : 0) : this.running ? this.speed : 0
     const tick = s.tick + clamp((now - this.lastChange) * 0.01 * speed)
     this.elapsed += dt * (this.intro ? 1 : Math.max(0.25, speed))
-    const sun = daylight(this.settings.light, tick, w.landscape.season.value)
+    const sun = daylight(tick, w.landscape.season.value)
     this.night = sun.night
+    this.sun = sun.angle
     this.blueprint()
     w.actors(s, this.intro ? this.elapsed * 10 : tick, dt, !this.intro && !this.hidden)
     w.render(
@@ -718,8 +809,24 @@ export class App {
   private show(m: Dialog) {
     if (m !== 'exchange') this.foldLetters()
     this.input.clear()
+    if (m === 'menu') this.autosave()
     this.modal = m
+    this.almanac = false
     this.hud.draw()
+  }
+  private layAside() {
+    if (this.modal === 'post') this.modal = null
+  }
+  private enterDoor(d: Door) {
+    const inside = doorOf(this) === d && !this.tool
+    if (this.modal) this.dismiss()
+    this.clear()
+    if (inside) return
+    if (d === 'map') this.show(this.state.realm ? 'map' : 'menu')
+    else if (d === 'court') {
+      this.panel = 'goal'
+      this.leaf = this.letters ? 'requests' : 'guide'
+    } else this.panel = ({ build: 'build', folk: 'ledger', guard: 'army' } as const)[d]
   }
   private openPanel(p: Panel) {
     const isOpen = this.panel === p
@@ -959,9 +1066,11 @@ export class App {
   }
   private async enter() {
     if (!this.hasChronicle && this.intro && this.state.realm && !(await this.inscribe(0, 'inheritance'))) return
+    const first = !this.hasChronicle
     this.intro = false
     this.modal = null
     this.world.arrive(false)
+    if (first && !matchMedia('(prefers-reduced-motion: reduce)').matches) this.world.glide()
     if (this.hasChronicle && this.returnView) {
       this.world.goal = { ...this.returnView }
       this.world.updateCamera(0, true)
@@ -975,6 +1084,7 @@ export class App {
       n = Number(v)
     this.sound.cue('click')
     if (key !== 'hide') this.hidden = false
+    if (key !== 'almanac') this.almanac = false
     switch (key) {
       case 'inspire':
         propose(this, v)
@@ -990,7 +1100,50 @@ export class App {
         await this.enter()
         break
       case 'suggest':
+        this.desk.told = Math.max(this.desk.told, this.state.realm?.chapter ?? -1)
         await suggest(this)
+        break
+      case 'heard':
+        this.desk.told = Math.max(this.desk.told, this.state.realm?.chapter ?? 0)
+        break
+      case 'door':
+        this.enterDoor(v as Door)
+        break
+      case 'shelf':
+        if (this.panel !== 'build') this.clear()
+        this.panel = 'build'
+        this.shelf = n
+        break
+      case 'almanac':
+        this.almanac = !this.almanac
+        break
+      case 'chart':
+        this.chartOpen = !this.chartOpen
+        break
+      case 'pace':
+        if (this.net) break
+        this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 4 : 1
+        this.paused = false
+        break
+      case 'letter': {
+        const name = id.slice(7)
+        if (!this.open.some(m => m.id === name)) break
+        if (!this.desk.read.includes(name)) this.desk.read = [...this.desk.read, name].slice(-80)
+        this.matter = name
+        this.show('post')
+        break
+      }
+      case 'entrust': {
+        const m = this.modal === 'post' && this.open.find(m => m.id === this.matter)
+        const choice = m && entrusted(this, m)
+        if (!choice) break
+        await this.act(choice.act)
+        if (!this.modal) this.hud.notify('Der Vogt wählt: ' + choice.label + '.')
+        break
+      }
+      case 'wed':
+        this.gift = id.split(':')[2] as Gift
+        await this.act('serve:marry:' + n)
         break
       case 'book':
         this.clear()
@@ -1040,7 +1193,8 @@ export class App {
         const inField = this.state.squads.find(u => u.id === n && u.side === 1)
         const at = key === 'send' ? this.catalog.march?.places[n]?.door : key === 'repel' ? inField?.at : attack?.goal
         if (!at) break
-        if (key !== 'look-raid') {
+        if (key === 'look-raid') this.layAside()
+        else {
           const ids = key === 'relief' ? reliefOrder(this) : this.ids.length ? this.ids : lookupCompany(this, at)
           if (!ids.length) {
             this.hud.notify('Die Wache erholt sich am Tor.', true)
@@ -1055,6 +1209,7 @@ export class App {
             }))
           )
             break
+          this.layAside()
           this.hud.notify(key === 'relief' ? 'Die Wache eilt zu Hilfe.' : 'Die Wache bricht auf.')
         }
         if (key === 'send') {
@@ -1070,6 +1225,7 @@ export class App {
         const i = Number(id.split(':')[2]),
           deed = law(v, i, this.gift, Number(id.split(':')[3]))
         if (!deed || !(await this.command({ type: 'deed', deed }))) break
+        this.layAside()
         if (v === 'hear') {
           this.clear()
           this.leaf = 'requests'
@@ -1499,24 +1655,13 @@ export class App {
       case 'tips':
         this.settings.tips = !this.settings.tips
         break
-      case 'light':
-        this.settings.light = v as Settings['light']
-        break
-      case 'detail': {
-        const level = Number(id.split(':')[2]) as Level
-        if (!dials.includes(v as Dial) || ![0, 1, 2, 3].includes(level)) break
-        this.settings.detail = { ...this.settings.detail, [v]: level }
-        this.world.setQuality(this.settings.detail, this.state)
-        break
-      }
       case 'quality':
-        this.settings.quality = v as Quality
-        this.settings.detail = appearance(this.settings.quality)
-        this.world.setQuality(this.settings.detail, this.state)
+        this.settings.auto = v === 'auto'
+        if (!this.settings.auto) this.paint(v as Quality)
+        this.pace.ceiling = 2
         break
     }
-    if (['tips', 'light', 'quality', 'detail', 'land', 'truce', 'rules', 'sound', 'music'].includes(key))
-      persist(this.settings)
+    if (['tips', 'quality', 'land', 'truce', 'rules', 'sound', 'music'].includes(key)) persist(this.settings)
     this.hud.draw()
   }
 }

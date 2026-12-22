@@ -14,6 +14,13 @@ const signs = {
     '<path d="M8 5 3 10l5 4M4 10Q11 4 18 10C25 16 15 21 9 18"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
   orbitRight:
     '<path d="m16 5 5 5-5 4M20 10Q13 4 6 10C-1 16 9 21 15 18"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+  hammer: '<path d="m3.5 20.500 9.200-9.200M9.500 6.500l3-3q3 .2 5 2l3.500 3.500-3 3-2-1.300-1.700 1.700z"/>',
+  letter:
+    '<path d="M3 5.500h18v13H3zM3.500 6l8.500 7 8.500-7"/><circle cx="12" cy="13" r="2.300" fill="currentColor" stroke="none"/>',
+  heart:
+    '<path d="M12 20.500C5 15.500 2.500 12 2.500 8.500A4.700 4.700 0 0 1 12 6.700a4.700 4.700 0 0 1 9.500 1.800c0 3.500-2.500 7-9.500 12Z" fill="currentColor"/>',
+  quill: '<path d="M20 3C12 3.500 7 8 5.500 15.500L4 21M5.500 15.500c6 .8 11.500-3 14.500-12.500M9 13l5-5"/>',
+  tablet: '<path d="M4 3h16v18H4zM8 7h8m-8 4h8m-8 4h5"/>',
   map: '<path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/>',
   play: '<path d="M6 4L20 12 6 20Z" fill="currentColor"/>',
   pause: '<path d="M6 4h3.5v16H6zM14.5 4H18v16h-3.5z" fill="currentColor"/>',

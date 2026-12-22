@@ -485,7 +485,12 @@ export class Overlay {
     const showArmy =
       a.panel === 'army' || a.panel === 'squads' || s.raid || s.mode === 'duel' || s.mode === 'skirmish'
     for (const u of s.squads)
-      if (u.hp && a.world.facing(u.at)) {
+      // Beyond the mist there is nothing left to mark.
+      if (
+        u.hp &&
+        a.world.facing(u.at) &&
+        dist(u.at, [a.world.view.x, a.world.view.z]) < 12 + a.world.view.distance * 0.85
+      ) {
         const selected = ids.includes(u.id)
         const col = u.side === 0 ? '#9bddff' : '#ff875a'
         if (selected) {

@@ -2,15 +2,10 @@ import * as T from 'three'
 import { clamp } from '../state'
 import { tau } from './random'
 
-export type Hour = 'dawn' | 'day' | 'dusk' | 'night' | 'cycle'
 /** The passage of the sun and the bells are measured in game time. The
  * first arrival is in warm early afternoon light, with longer summer days. */
-export function daylight(hour: Hour, tick: number, season: number) {
+export function daylight(tick: number, season: number) {
   const seasonShift = [0, 0.114, 0, -0.116][season] || 0
-  if (hour === 'dawn') return { angle: -1.913, night: 0.42 }
-  if (hour === 'day') return { angle: 0.127, night: 0 }
-  if (hour === 'dusk') return { angle: 1.961, night: 0.497 }
-  if (hour === 'night') return { angle: Math.PI, night: 1 }
   const angle = 0.694 + ((tick % 6000) / 6000) * tau
   return { angle, night: clamp(-Math.cos(angle) * 1.391 - 0.052 - seasonShift) }
 }

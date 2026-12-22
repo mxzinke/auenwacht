@@ -1,0 +1,157 @@
+import type { App } from '../app'
+import { harvest } from '../realm'
+import { escape } from './icons'
+
+const months = [
+  'Januar',
+  'Februar',
+  'März',
+  'April',
+  'Mai',
+  'Juni',
+  'Juli',
+  'August',
+  'September',
+  'Oktober',
+  'November',
+  'Dezember',
+]
+const lengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+const quarters = [
+  [2, 3, 4],
+  [5, 6, 7],
+  [8, 9, 10],
+  [11, 0, 1],
+]
+/** The short games know no harvest, but their days pass at the same pace. */
+const ordinaryYear = 9600
+const names = ['Frühling', 'Sommer', 'Herbst', 'Winter']
+
+export interface Day {
+  day: number
+  month: number
+  year: number
+  season: number
+  /** Position within the year that began on the first of March. */
+  turn: number
+  text: string
+}
+/** Every quarter of the simulated year covers exactly its own three months,
+ * so the date and the season of the rules always change together. */
+export function today(tick: number, year = ordinaryYear): Day {
+  const quarter = year / 4,
+    season = Math.floor(tick / quarter) % 4,
+    first = 1204 + Math.floor(tick / year)
+  const calendar = quarters[season].map(month => {
+    const y = first + Number(season === 3 && month < 2)
+    return { month, year: y, days: lengths[month] + Number(month === 1 && y % 4 === 0) }
+  })
+  let n = Math.floor(((tick % quarter) / quarter) * calendar.reduce((sum, m) => sum + m.days, 0))
+  for (const m of calendar) {
+    if (n < m.days)
+      return {
+        day: n + 1,
+        month: m.month,
+        year: m.year,
+        season,
+        turn: (tick % year) / year,
+        text: n + 1 + '. ' + months[m.month] + ' ' + m.year,
+      }
+    n -= m.days
+  }
+  throw Error('Beyond the last day of a season')
+}
+
+const feasts: [day: number, month: number, name: string, saying: string][] = [
+  [17, 2, 'Gertrud', 'Sankt Gertrud schickt die Gärtner hinaus und die Mäuse gleich mit.'],
+  [25, 2, 'Mariä Verkündigung', 'Die Schwalben kommen heim. Die Zugvögel zahlen keinen Zoll.'],
+  [23, 3, 'Georgi', 'Am Georgstag treibt man das Vieh hinaus und mustert die Pferde.'],
+  [30, 3, 'Walpurgis', 'In der Walpurgisnacht hängt man Besen besser unter Aufsicht.'],
+  [25, 4, 'Urban', 'Sankt Urban bestimmt den Wein. Der Müller bestimmt mit.'],
+  [24, 5, 'Johannis', 'Johannisfeuer auf den Höhen. Wer springt, springt bitte über das kleine.'],
+  [25, 6, 'Jakobi', 'Zu Jakobi wird das erste Korn geschnitten und das letzte alte Brot verziehen.'],
+  [15, 7, 'Mariä Himmelfahrt', 'Heute werden Kräuter gebunden. Die ganze Burg riecht nach Salbei.'],
+  [24, 7, 'Bartholomäi', 'Bartholomäus schickt den Sommer schlafen und den Schäfer zur Schur.'],
+  [29, 8, 'Michaelis', 'Michaelis ist Zahltag. Selten sind die Leute so schwer zu finden.'],
+  [16, 9, 'Gallus', 'Sankt Gallus lässt den Schnee nach dem Weg fragen.'],
+  [1, 10, 'Allerheiligen', 'Die Kerzen brennen für alle, die vor uns hier wohnten.'],
+  [11, 10, 'Martini', 'Martini. Die Gänse sind an diesem Tag auffallend still.'],
+  [6, 11, 'Sankt Nikolaus', 'Die Kinder stellen Schuhe vor die Tür. Die Wache auch.'],
+  [25, 11, 'Christfest', 'Die Glocken läuten das Christfest ein. Heute zankt nicht einmal der Koch.'],
+  [6, 0, 'Dreikönig', 'Drei Könige ziehen von Tür zu Tür. Zwei davon sind Müllerburschen.'],
+  [2, 1, 'Lichtmess', 'Zu Lichtmess werden Kerzen geweiht und Knechte neu gedungen.'],
+  [22, 1, 'Petri Stuhlfeier', 'Der Winter packt langsam. Er hat viel Gepäck.'],
+]
+export function feast(d: Day) {
+  const now = d.month * 30.5 + d.day
+  for (const [day, month, name, saying] of feasts) {
+    const gap = month * 30.5 + day - now
+    if (gap > -3 && gap <= 9) return { name, saying, gap: Math.max(0, Math.ceil(gap)) }
+  }
+}
+
+export const yearOf = (a: App) => a.catalog.march?.year ?? ordinaryYear
+/** The line below the date, and the page that opens on a tap. */
+export function seasonLine(d: Day) {
+  const f = feast(d)
+  return f && f.gap <= 1 ? f.name : names[d.season]
+}
+export function almanac(a: App) {
+  const d = today(a.state.tick, yearOf(a)),
+    f = feast(d),
+    m = a.catalog.march
+  const crops = m && a.state.realm ? harvest(a.state, m).split(' · ')[1] : 'Im Tal bleibt es mild.'
+  return (
+    '<h3>' +
+    names[d.season] +
+    '</h3><p>' +
+    escape(crops) +
+    '</p>' +
+    (f
+      ? '<p class="feast"><b>' +
+        (f.gap === 0 ? 'Heute ist ' : f.gap === 1 ? 'Morgen ist ' : 'In ' + f.gap + ' Tagen ist ') +
+        f.name +
+        '.</b> ' +
+        f.saying +
+        '</p>'
+      : '')
+  )
+}
+
+const ring = (i: number) => {
+  const a = (i / 4) * Math.PI * 2 + 0.09,
+    b = ((i + 1) / 4) * Math.PI * 2 - 0.09,
+    p = (t: number) => (24 + 22 * Math.sin(t)).toFixed(2) + ' ' + (24 - 22 * Math.cos(t)).toFixed(2)
+  return `<path class="quarter" d="M${p(a)}A22 22 0 0 1 ${p(b)}"/>`
+}
+/** Sun and moon ride on one hand, as in the heavens above the valley. The
+ * outer ring is the year, beginning in March at the top. */
+export const dial = `<svg id="dial" viewBox="0 0 48 48" aria-hidden="true">
+  <defs><clipPath id="sky-edge"><circle cx="24" cy="24" r="17.5"/></clipPath></defs>
+  <g clip-path="url(#sky-edge)">
+    <circle id="sky" cx="24" cy="24" r="18"/>
+    <g id="sky-hand"><circle class="sun" cx="24" cy="13.4" r="4.4"/><path class="moon" d="M27.6 37.4a4.6 4.6 0 1 1-5.4-6 5.4 5.4 0 0 0 5.4 6Z"/></g>
+    <path class="hills" d="M4 29q8-6 15-2.4T32 26q6-2.6 12 1v18H4Z"/>
+  </g>
+  ${[0, 1, 2, 3].map(ring).join('')}
+  <circle id="year-hand" cx="24" cy="2" r="2.5"/>
+</svg>`
+
+export class Dial {
+  private shown = ''
+  draw(a: App) {
+    const d = today(a.state.tick, yearOf(a))
+    const angle = Math.round(a.sun * 57.29578),
+      night = Math.round(a.night * 20) / 20,
+      turn = Math.round(d.turn * 360)
+    const key = angle + '/' + night + '/' + turn
+    if (key === this.shown) return
+    this.shown = key
+    const at = (id: string) => document.getElementById(id)!
+    at('sky-hand').setAttribute('transform', `rotate(${angle} 24 24)`)
+    at('year-hand').setAttribute('transform', `rotate(${turn} 24 24)`)
+    const dusk = Math.sin(Math.PI * night)
+    at('sky').style.fill = `hsl(${205 - dusk * 175} ${48 - night * 12}% ${70 - night * 55 - dusk * 6}%)`
+    document.querySelectorAll('#dial .quarter').forEach((el, i) => el.classList.toggle('now', i === d.season))
+  }
+}

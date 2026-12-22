@@ -1,13 +1,15 @@
 import { stories } from '../stories'
 import { nameField, stronghold } from './names'
-import { grades, grade, dials, type Dial } from '../world/quality'
+import { grades } from '../world/quality'
+import { letterCard } from './post'
+import { version } from '../../package.json'
 import { mapView } from './cartography'
 import qr from 'qrcode-generator'
 import type { App } from '../app'
 import { desktop } from '../engine'
 import { canExchange } from '../letters'
 import { time, type Land } from '../state'
-import { action, escape, iconBtn, rule, svg, symbol, type Sign } from './icons'
+import { action, escape, iconBtn, svg, symbol, type Sign } from './icons'
 import { books, canBind, summary } from '../chronicle'
 
 const releases = 'https://github.com/mxzinke/auenwacht/releases/latest'
@@ -22,16 +24,14 @@ const modeNames = {
 export const landscapeName = (s: Land) => landNames[s]
 const button = (act: string, t: string, accent = false, icon?: Sign, disabled = false) =>
   action(act, t, (icon ? svg(icon) : '') + t, 'choice' + (accent ? ' primary' : ''), disabled, '')
-const back = () => iconBtn('dialog:menu', 'Zurück', 'back', 'tiny')
-const title = (t: string, prev = false, canClose = true) =>
+const title = (t: string, prev: boolean | string = false, canClose = true) =>
   '<header class="dialog-top">' +
-  (prev ? back() : '<span></span>') +
+  (prev ? iconBtn('dialog:' + (prev === true ? 'menu' : prev), 'Zurück', 'back', 'tiny') : '') +
   '<h2>' +
   t +
   '</h2>' +
-  (canClose ? iconBtn('dismiss', 'Schließen', 'close', 'tiny') : '<span></span>') +
-  '</header>' +
-  rule
+  (canClose ? iconBtn('dismiss', 'Schließen', 'close', 'tiny') : '') +
+  '</header>'
 function option(act: string, t: string, on: boolean) {
   return action(act, t, t, 'choice' + (on ? ' lit' : ''), false, '')
 }
@@ -64,58 +64,63 @@ function library(a: App) {
   const row = (i: number, caption: string) => {
     const page = summary(list[i], modeNames, landNames)
     if (!page) return ''
-    const name = caption + (caption === 'Burg' ? ' ' : ' · ') + page.name
     return (
       '<div class="volume">' +
       action(
         'load:' + i,
-        name,
-        symbol(i === 0 ? 15 : i === 1 ? 14 : 13) +
+        page.name + ' · ' + caption,
+        svg('book') +
           '<span><b>' +
-          escape(name) +
+          escape(page.name) +
           '</b><small>' +
-          escape(page.detail) +
+          escape((caption ? caption + ' · ' : '') + page.detail) +
           '</small></span>' +
           svg('right'),
         'item',
         false,
         page.stamp ? 'Geschrieben am ' + page.stamp : ''
       ) +
-      iconBtn('copy-book:' + i, 'Abschrift mitnehmen · ' + page.name, 'book', 'copy-item') +
+      iconBtn('copy-book:' + i, 'Abschrift mitnehmen · ' + page.name, 'download', 'copy-item') +
       '</div>'
     )
   }
-  const previous = list
-    .slice(2)
-    .map((_, i) => row(i + 2, 'Burg'))
-    .join('')
-  const pages = row(1, 'Zuletzt') + row(0, 'Versiegelt') + (previous ? '<h3>Frühere Partien</h3>' + previous : '')
+  const pages =
+    row(1, 'Zuletzt') +
+    row(0, 'Festgehalten') +
+    list
+      .slice(2)
+      .map((_, i) => row(i + 2, 'Früher'))
+      .join('')
+  const playing = !a.intro && !a.net
   return (
-    title('Die Chronik', true) +
+    title('Chroniken', true) +
     (pages
-      ? '<div class="scenarios library">' +
-        pages +
-        '</div><p class="fine">Wählt eine Partie zum Weiterspielen. Das Buch daneben gibt Euch eine Abschrift.</p>'
-      : writ(
-          'Das erste Blatt',
-          '<p>Hier bewahrt der Schreiber Eure Partien auf. Wollt Ihr ein Lehen von einem anderen Gerät übernehmen, bringt die Abschrift mit.</p>',
-          false
-        )) +
-    '<div class="row wide">' +
-    (a.intro ? '' : button('copy-book:-1', 'Abschrift sichern', false, 'download')) +
-    button('read-book', 'Abschrift lesen', true, 'mark') +
+      ? '<div class="library">' + pages + '</div>'
+      : '<p>Noch steht hier kein Buch. Eine Abschrift von einem anderen Gerät könnt Ihr gleich hier aufschlagen.</p>') +
+    '<div class="row">' +
+    button('read-book', 'Abschrift aufschlagen', !pages, 'book') +
+    (playing ? button('copy-book:-1', 'Abschrift mitnehmen', false, 'download') : '') +
     '<input type="file" id="book-file" hidden></div>' +
-    (canBind && !a.intro
-      ? '<div class="row wide">' +
-        button('bind-book', a.ledger ? 'Abschrift abschließen' : 'Abschrift fortführen', false, 'book') +
-        '</div><p class="fine">' +
-        (a.ledger
-          ? 'Der Schreiber erneuert „' +
-            escape(a.ledger.name) +
-            '“ alle zwölf Sekunden, solange Ihr in dieser Partie bleibt.'
-          : 'Wählt „Abschrift fortführen“ und einen eigenen Platz. Der Schreiber erneuert diese Abschrift alle zwölf Sekunden, bis Ihr die Partie verlasst.') +
-        '</p>'
-      : '<p class="fine">Bewahrt die Abschrift bei Euren eigenen Schriften auf. Sie bleibt erhalten, auch wenn die Chronik hier verloren geht.</p>')
+    (playing
+      ? '<div class="quiet-links">' +
+        action('save', 'Diesen Stand festhalten', 'Diesen Stand festhalten', 'quiet', false, '') +
+        (canBind
+          ? action(
+              'bind-book',
+              a.ledger ? 'Mitschrift beenden' : 'Mitschrift führen',
+              a.ledger ? 'Mitschrift beenden' : 'Mitschrift führen',
+              'quiet',
+              false,
+              ''
+            )
+          : '') +
+        '</div>'
+      : '') +
+    '<p class="fine">' +
+    (a.ledger
+      ? 'Der Schreiber führt „' + escape(a.ledger.name) + '“ mit, solange Ihr in dieser Partie bleibt.'
+      : 'Der Schreiber sichert von allein und hebt die drei letzten Partien auf. Eine Abschrift gehört Euch und überdauert auch einen Umzug.') +
+    '</p>'
   )
 }
 const offers = {
@@ -128,18 +133,18 @@ const offers = {
 
 export function heraldBanner(a: App) {
   const e = a.edition
-  if (a.net || a.room || a.panel || a.tool || a.modal || a.state.raid) return ''
+  if (a.net || a.room || a.modal || !a.intro) return ''
   const note = e.ready
     ? !e.later && ['Neue Ausgabe', 'Botschaft des Herolds']
-    : !e.hidden && (a.intro || a.state.tick < 260) && e.suggest && offers[e.suggest]
+    : !e.hidden && e.suggest && offers[e.suggest]
   if (!note) return ''
   const [name, text] = note
   return (
-    '<div class="plate herald">' +
+    '<div class="herald">' +
     action(
       e.ready ? 'dialog:herald' : 'dialog:install',
       name + ' · ' + text,
-      symbol(e.ready ? 13 : 12) + '<span><b>' + name + '</b><small>' + text + ' ' + svg('right') + '</small></span>',
+      svg(e.ready ? 'mark' : 'download') + '<span><b>' + name + '</b><small>' + text + '</small></span>',
       'news',
       false,
       ''
@@ -201,22 +206,16 @@ function installation(a: App) {
       '<p class="hint"><b>Linux</b> · Für Debian und verwandte Ausgaben auf Rechnern von Intel und AMD.</p>' +
       '<p>Übertragt Eure Partie mit einer Abschrift aus der Chronik. Der Herold holt spätere Ausgaben selbst und wartet vor dem Einzug auf Euer Wort.</p>'
   }
-  return (
-    title('Das Wappen von Auenwacht') +
-    body +
-    '<div class="row wide">' +
-    button('dismiss', a.intro ? 'Zurück' : 'Zurück ins Land', false, 'play') +
-    '</div>'
-  )
+  return title('Auf diesem Gerät', a.intro ? false : 'about') + body
 }
 
 function newEdition(a: App) {
   const e = a.edition
   if (e.applying)
-    return title('Der Herold', false, false) + '<p>Die Chronik ist gesichert. Die neue Ausgabe hält Einzug …</p>'
+    return title('Neue Ausgabe', false, false) + '<p>Die Chronik ist gesichert. Die neue Ausgabe hält Einzug …</p>'
   if (e.ready)
     return (
-      title('Der Herold') +
+      title('Neue Ausgabe', 'about') +
       writ(
         'Eine neue Ausgabe',
         '<p>Die neue Ausgabe liegt bereit. Der Schreiber hält Eure Taten fest, bevor Ihr zurückkehrt.</p>'
@@ -235,7 +234,7 @@ function newEdition(a: App) {
       ? 'Der Bote kehrte ohne Kunde zurück.'
       : 'Es liegt keine jüngere Ausgabe vor.'
   return (
-    title('Der Herold') +
+    title('Der Herold', 'about') +
     writ('Kunde aus der Werkstatt', '<p>' + info + '</p>') +
     '<p>Bei Eurer Ankunft und von Zeit zu Zeit hält der Herold nach einer neuen Ausgabe Ausschau. Einen Zweikampf lässt er ungestört.</p>' +
     '<div class="row">' +
@@ -246,144 +245,142 @@ function newEdition(a: App) {
 }
 
 const styles = ['Schlicht', 'Fein', 'Prächtig', 'Königlich']
-const refinements: Record<Dial, [string, string]> = {
-  clarity: ['Feine Linien', 'Scharfe Umrisse und feine Muster'],
-  flora: ['Wald und Wiesen', 'Zweige, Kräuter und Blütenteppiche'],
-  craft: ['Baukunst', 'Schnitzwerk, Erker und Zierat'],
-  shade: ['Licht und Schatten', 'Schatten der Dächer und Bäume'],
-  distance: ['Fernsicht', 'Hügel und Wälder in der Ferne'],
-  water: ['Seen und Flüsse', 'Wellen, Lichtspiele und Spiegelungen'],
-}
-function choiceOfStyles(a: App) {
-  const active = grade(a.settings.detail)
-  return grades.map((v, i) => option('quality:' + v, styles[i], active === v)).join('')
-}
-function picture(a: App) {
-  const detail = a.settings.detail,
-    preset = grade(detail)
+const channels: [string, string][] = [
+  ['song', 'Saitenspiel'],
+  ['land', 'Welt'],
+  ['voices', 'Stimmen'],
+  ['signals', 'Befehle und Kampf'],
+]
+const toggle = (act: string, label: string, hint: string, on: boolean) =>
+  '<button type="button" class="toggle" role="switch" aria-checked="' +
+  on +
+  '" data-do="' +
+  act +
+  '"><span><b>' +
+  label +
+  '</b>' +
+  (hint ? '<small>' + hint + '</small>' : '') +
+  '</span><i></i></button>'
+function settings(a: App) {
+  const s = a.settings
+  const mix = s.mix as unknown as Record<string, number | undefined>
   return (
-    title('Die Kunst des Malers', true) +
-    '<p>Wählt ein Gewand für die ganze Mark oder verfeinert einzelne Züge. Stockt der Ritt, genügt oft eine Stufe weniger bei den feinen Linien.</p>' +
-    '<div class="row wide">' +
-    choiceOfStyles(a) +
-    '</div><div class="strokes">' +
-    dials
-      .map(d => {
-        const [label, hint] = refinements[d]
-        return (
-          '<div class="brush"><span><b>' +
-          label +
-          '</b><small>' +
-          hint +
-          '</small></span><div class="row">' +
-          grades
-            .map((_, i) =>
-              action(
-                'detail:' + d + ':' + i,
-                label + ' · ' + styles[i],
-                ['I', 'II', 'III', 'IV'][i],
-                'choice' + (detail[d] === i ? ' lit' : ''),
-                false,
-                styles[i]
-              )
-            )
-            .join('') +
-          '</div></div>'
-        )
-      })
+    title('Einstellungen', true) +
+    '<h3>Bild</h3><div class="segments">' +
+    ['auto', ...grades]
+      .map((v, i) =>
+        option('quality:' + v, i ? styles[i - 1] : 'Automatisch', i ? !s.auto && s.quality === v : s.auto)
+      )
       .join('') +
-    '</div><div class="row wide">' +
-    button('dialog:menu', 'Hofrat', false, 'back') +
-    button('dismiss', 'Ins Land blicken', true, 'play') +
     '</div><p class="fine">' +
-    (preset ? styles[grades.indexOf(preset)] : 'Nach Eurem Belieben') +
-    ' · Der Maler bewahrt Eure Wahl.</p>'
+    (s.auto
+      ? 'Der Maler richtet sich nach Eurem Gerät. Zurzeit malt er ' +
+        styles[grades.indexOf(s.quality)].toLowerCase() +
+        '.'
+      : 'Stockt das Bild, genügt oft eine Stufe weniger.') +
+    '</p><h3>Klang</h3>' +
+    toggle('sound', 'Klang', '', s.sound) +
+    '<div class="tuning' +
+    (s.sound ? '' : ' off') +
+    '">' +
+    channels
+      .filter(([key]) => mix[key] !== undefined)
+      .map(
+        ([key, label]) =>
+          '<label><span>' +
+          label +
+          '</span><input aria-label="' +
+          label +
+          '" type="range" min="0" max="100" step="1" value="' +
+          (key === 'song' && !s.music ? 0 : mix[key]) +
+          '" data-tune="' +
+          key +
+          '" ' +
+          (s.sound ? '' : 'disabled') +
+          '></label>'
+      )
+      .join('') +
+    '</div><h3>Bedienung</h3>' +
+    toggle('tips', 'Hinweise', 'Der Vogt nennt Euch den nächsten Schritt.', s.tips) +
+    (document.fullscreenEnabled ? toggle('full', 'Vollbild', '', !!document.fullscreenElement) : '')
   )
 }
+const entry = (act: string, sign: Sign, label: string, note = '') =>
+  action(
+    act,
+    label,
+    svg(sign) + '<span><b>' + label + '</b>' + (note ? '<small>' + note + '</small>' : '') + '</span>',
+    'entry',
+    false,
+    ''
+  )
 function menu(a: App) {
-  const s = a.settings
+  const named = !a.intro && (!a.net || a.status === 'playing')
   return (
-    title('Der Hofrat') +
-    (!a.intro && (!a.net || a.status === 'playing')
-      ? '<div class="named-seat"><span>' +
-        svg('home') +
-        escape(stronghold(a.state, a.side, a.nearbyCastle)) +
-        '</span>' +
-        button('rename:' + a.nearbyCastle, 'Name ändern') +
-        '</div>'
-      : '') +
-    '<div class="row wide">' +
+    '<header class="menu-top"><img src="./crest.svg" alt=""><h2>' +
+    (named ? escape(stronghold(a.state, a.side, a.nearbyCastle)) : 'Auenwacht') +
+    '</h2>' +
+    (named ? action('rename:' + a.nearbyCastle, 'Name ändern', 'Umbenennen', 'quiet', false, '') : '') +
+    iconBtn('dismiss', 'Schließen', 'close', 'tiny') +
+    '</header><nav class="entries">' +
+    entry('dismiss', 'play', a.intro ? 'Zurück' : 'Weiterspielen') +
     (a.net
-      ? button('dialog:match', 'Zum Zweikampf', true, 'people')
-      : button('dialog:new', 'Neue Partie', true, 'mark') + button('dialog:lan', 'Duell', false, 'people')) +
-    button('dialog:help', 'Burgvogt', false, 'help') +
-    '</div>' +
-    (!a.net
-      ? '<h3>Die Chronik</h3><div class="row">' +
-        (a.intro ? '' : button('save', 'Versiegeln', false, 'book')) +
-        button('dialog:restore', 'Aufschlagen', false, 'reset') +
-        (a.intro ? '' : button('copy-book:-1', 'Abschrift sichern', true, 'download')) +
-        '</div>' +
-        (a.intro
-          ? ''
-          : '<p class="fine">' +
-            (a.ledger
-              ? 'Der Schreiber führt „' + escape(a.ledger.name) + '“ fort.'
-              : 'Das Siegel bleibt hier. Eine Abschrift könnt Ihr selbst aufbewahren.') +
-            '</p>')
-      : '') +
-    '<h3>Unter freiem Himmel</h3><div class="row">' +
-    (['dawn', 'day', 'dusk', 'night', 'cycle'] as const)
-      .map((l, i) => option('light:' + l, ['Morgen', 'Mittag', 'Abend', 'Nacht', 'Lauf der Sonne'][i], l === s.light))
-      .join('') +
-    '</div>' +
-    '<h3>Die Kunst des Malers</h3><div class="row presets">' +
-    choiceOfStyles(a) +
-    '</div><div class="row">' +
-    button('dialog:view', grade(s.detail) ? 'Einzeln verfeinern' : 'Nach Eurem Belieben', !grade(s.detail)) +
-    (document.fullscreenEnabled ? iconBtn('full', 'Weite Sicht', 'full') : '') +
-    '</div>' +
-    '<h3>Am Hofe</h3><div class="row">' +
-    option('sound', 'Klänge', s.sound) +
-    option('music', 'Spielmann', s.music && s.sound) +
-    option('tips', 'Rat des Vogts', s.tips) +
-    '</div>' +
-    (s.sound
-      ? '<div class="tuning">' +
-        (['land', 'song', 'signals'] as const)
-          .map(
-            (name, i) =>
-              '<label><span>' +
-              ['Dorf und Land', 'Saitenspiel', 'Befehle und Gefecht'][i] +
-              '</span><input aria-label="' +
-              ['Dorf und Land', 'Saitenspiel', 'Befehle und Gefecht'][i] +
-              '" type="range" min="0" max="100" step="1" value="' +
-              s.mix[name] +
-              '" data-tune="' +
-              name +
-              '" ' +
-              (name === 'song' && !s.music ? 'disabled' : '') +
-              '></label>'
-          )
-          .join('') +
-        '</div>'
-      : '') +
-    (!a.net && !a.room
-      ? '<div class="row wide">' +
-        (a.edition.suggest ? button('dialog:install', offers[a.edition.suggest][0], false, 'home') : '') +
-        button('dialog:herald', a.edition.ready ? 'Neue Ausgabe' : 'Herold', a.edition.ready, 'mark') +
-        '</div>'
-      : '') +
-    '<div class="row wide">' +
-    button(
-      'dismiss',
-      a.intro ? 'Zurück' : a.state.realm ? 'Zurück ins Land' : 'Zurück ins Tal',
-      true,
-      a.intro ? 'back' : 'play'
+      ? entry('dialog:match', 'people', 'Zum Zweikampf')
+      : entry('dialog:new', 'mark', 'Neue Partie') +
+        entry('dialog:lan', 'people', 'Zu zweit') +
+        entry('dialog:restore', 'book', 'Chroniken')) +
+    entry('dialog:view', 'menu', 'Einstellungen') +
+    entry(
+      'dialog:about',
+      a.edition.ready ? 'spark' : 'info',
+      'Über das Spiel',
+      a.edition.ready ? 'Neue Ausgabe' : ''
     ) +
-    '</div>' +
-    '<p class="fine">' +
-    (a.net ? 'Der Zweikampf geht derweil weiter.' : 'Während Ihr Rat haltet, ruht die Zeit.') +
+    '</nav><p class="fine">' +
+    (a.net
+      ? 'Der Zweikampf geht derweil weiter.'
+      : a.savedAt
+        ? 'Zuletzt gesichert um ' +
+          new Date(a.savedAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) +
+          ' Uhr'
+        : 'Der Schreiber sichert Euer Spiel von allein.') +
+    '</p>'
+  )
+}
+const licences = {
+  Auenwacht: 'Auenwacht',
+  Three: 'Three.js',
+  Rust: 'Rust',
+  Tauri: 'Tauri',
+  QRCodeGenerator: 'QR Code Generator',
+  Alegreya: 'Alegreya',
+  Cinzel: 'Cinzel',
+  SourceSans3: 'Source Sans 3',
+}
+function about(a: App) {
+  const e = a.edition,
+    local = !a.net && !a.room
+  return (
+    title('Über das Spiel', true) +
+    '<nav class="entries">' +
+    entry('dialog:help', 'help', 'Rat des Burgvogts', 'Alle Handgriffe') +
+    (local && e.suggest ? entry('dialog:install', 'download', offers[e.suggest][0], offers[e.suggest][1]) : '') +
+    (local
+      ? entry(
+          'dialog:herald',
+          e.ready ? 'spark' : 'mark',
+          e.ready ? 'Neue Ausgabe' : 'Nach Neuem fragen',
+          e.ready ? 'Liegt bereit' : ''
+        )
+      : '') +
+    '<details class="entry"><summary>' +
+    svg('tablet') +
+    '<span><b>Lizenzen</b><small>Von wem wir uns etwas geliehen haben</small></span></summary><div>' +
+    Object.entries(licences)
+      .map(([file, name]) => '<a href="./licenses/' + file + '.txt" target="_blank" rel="noopener">' + name + '</a>')
+      .join('') +
+    '</div></details></nav><p class="fine">Auenwacht ' +
+    version +
     '</p>'
   )
 }
@@ -484,7 +481,7 @@ function writ(heading: string, body: string, seal = true, sender = 'Hirschfels')
 
 function help(a: App) {
   return (
-    title('Rat des Burgvogts', true) +
+    title('Rat des Burgvogts', a.intro ? false : 'about') +
     writ(
       'An die Herrschaft von ' + escape(a.homeName),
       a.state.realm
@@ -817,7 +814,11 @@ export function dialog(a: App) {
     case 'menu':
       return menu(a)
     case 'view':
-      return picture(a)
+      return settings(a)
+    case 'about':
+      return about(a)
+    case 'post':
+      return letterCard(a)
     case 'new':
       return fresh(a)
     case 'help':

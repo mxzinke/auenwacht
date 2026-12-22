@@ -186,6 +186,7 @@ export class World {
   private pitchBias = 0
   private movingUntil = 0
   private entrance = false
+  private haste = 12.7
   private seatRank = 0
   detail: Detail
   view: View
@@ -622,6 +623,10 @@ export class World {
     this.lamplight.value = clamp((n - 0.09) * 1.38)
     this.landscape.terrain.material.emissiveIntensity = this.lamplight.value * 0.32
   }
+  /** Ride down into the valley instead of jumping there. */
+  glide() {
+    this.haste = 0.4
+  }
   arrive(on: boolean) {
     this.entrance = on
     if (!on) this.reset()
@@ -752,6 +757,7 @@ export class World {
     }
   }
   updateCamera(dt: number, snap = false) {
+    this.haste = Math.min(12.7, this.haste * Math.exp(dt * 1.1))
     const dest = this.goal,
       v = this.view
     this.resize()
@@ -785,7 +791,7 @@ export class World {
     }
     for (const k of ['x', 'z', 'yaw', 'tilt', 'distance'] as const) {
       const d = dest[k] - v[k]
-      v[k] = snap || Math.abs(d) < 0.0008 ? dest[k] : mix(v[k], dest[k], 1 - Math.exp(-dt * 12.7))
+      v[k] = snap || Math.abs(d) < 0.0008 ? dest[k] : mix(v[k], dest[k], 1 - Math.exp(-dt * this.haste))
     }
     this.resize()
     const { x, z, yaw, distance } = v,

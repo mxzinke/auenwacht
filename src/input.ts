@@ -1,5 +1,5 @@
 import type { App } from './app'
-import { sections } from './ui/hud'
+import { doors } from './ui/doors'
 import { lineTool, snap } from './ui/field'
 import { built, dist, clamp, type Point, type Target } from './state'
 import { nearestView, type Hit } from './world/world'
@@ -67,6 +67,10 @@ export class Input {
     return { d: dist(a, b), angle: Math.atan2(b[1] - a[1], b[0] - a[0]), at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }
   }
   private down = (e: PointerEvent) => {
+    if (this.a.touch !== (e.pointerType === 'touch')) {
+      this.a.touch = !this.a.touch
+      this.a.hud.draw()
+    }
     if (this.a.intro || this.a.modal || this.a.busy) return
     e.preventDefault()
     this.canvas.setPointerCapture(e.pointerId)
@@ -294,8 +298,9 @@ export class Input {
       PageUp: 'orbit:above',
       PageDown: 'orbit:below',
       KeyH: 'hide',
-      KeyB: 'panel:build',
-      ...(this.a.state.realm ? { KeyM: 'dialog:map', KeyL: 'book:guide' } : {}),
+      KeyB: 'door:build',
+      KeyL: 'door:court',
+      ...(this.a.state.realm ? { KeyM: 'dialog:map' } : {}),
       KeyG: 'troops',
       KeyF: this.a.following ? 'unfollow' : 'follow',
       Space: 'pause',
@@ -314,8 +319,8 @@ export class Input {
     const act =
       e.code === 'KeyR' && this.a.tool
         ? 'turn'
-        : e.code.startsWith('Digit') && sections[i]
-          ? 'panel:' + sections[i]
+        : e.code.startsWith('Digit') && doors[i] && (i < 4 || this.a.state.realm)
+          ? 'door:' + doors[i]
           : hot[e.code]
     if (act) {
       e.preventDefault()
