@@ -194,16 +194,17 @@ test('Im Königsforst die Banner finden, einen Trupp entsenden und wieder sammel
   await button(page, 'land:forst').click()
   await button(page, 'start:skirmish').click()
   await expect(page.locator('#quest')).toContainText('Bannerwacht')
-  await pace(page, 4)
   await button(page, 'door:court').click()
   await page.locator('#panel [data-do="banner:0"]').last().click()
   await expect(page.locator('#panel')).toBeHidden()
   await button(page, 'door:guard').click()
   await page.locator('#panel .army-entry').first().click()
   await button(page, 'form:wedge').click()
+  await pace(page, 4)
   await expect(button(page, 'take:0')).toBeEnabled({ timeout: 38000 * patience })
-  // At four times the pace they would have arrived before a slow machine looks.
-  await pace(page, 1)
+  // Orders are taken in a pause as well. Otherwise the company would have
+  // arrived, or the match be lost, before a slow machine looks.
+  await button(page, 'pause').click()
   await button(page, 'take:0').click()
   const s = await readSave(page)
   expect(s.mode).toBe('skirmish')
