@@ -20,7 +20,7 @@ import { landmark } from './landmarks'
 import { fairground, feastHall } from './fair'
 import { Land } from './land'
 import { Hearths, type Hearth } from './hearths'
-import { GroundPatches, sunLayer } from './visibility'
+import { GroundPatches, occluderLayer, sunLayer } from './visibility'
 import type { Aperture } from './stands'
 import { water, WaterMirror } from './water'
 import { house, construction, sails } from './houses'
@@ -256,6 +256,8 @@ export class World {
     group.rotation.y = rotation
     if (this.detail.craft >= 2 && m.work.length) group.work = m.work
     const model = m.mesh(this.material)
+    // Companies behind a house or a wall keep a thin outline.
+    model.layers.enable(occluderLayer)
     if (hit) {
       model.userData.hit = hit
       group.faces.push(model)
@@ -771,6 +773,8 @@ export class World {
       if (b.trim) b.trim.visible = !cut
       const body = b.faces[0]
       body.material = cut ? this.plinth : this.material
+      if (cut) body.layers.disable(occluderLayer)
+      else body.layers.enable(occluderLayer)
       // Hidden above ground in the colour pass only. Shadow casters and
       // the ground underneath still define the line of the street.
       for (const item of b.children) if (item !== body && item !== b.trim) item.layers.set(cut ? 3 : 1)
@@ -1063,6 +1067,7 @@ export class World {
       Math.max(this.detail.flora, this.detail.shade),
       this.air
     )
+    this.pass.marks = this.people.outlined
     this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating, this.sun)
   }
   dispose() {

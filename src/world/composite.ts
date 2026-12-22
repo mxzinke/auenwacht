@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { actorLayer, eyeLayer } from './visibility'
+import { actorLayer, eyeLayer, occluderLayer } from './visibility'
+import { line, shared as inkShared } from './outline'
 import { skyDome, type Air } from './air'
 import type { Detail } from './quality'
 
@@ -110,6 +111,7 @@ uniform vec4 uCover;
 uniform vec2 uValley;
 uniform float uTime,uNight,uRain;
 ${skyDome}
+${line}
 void main(){
   float z=texture2D(zMap,vUV).r;
   vec3 c=texture2D(plate,vUV).rgb;
@@ -151,6 +153,10 @@ void main(){
   float glare=.055+.42*pow(facing,3.)+.9*pow(facing,24.);
   vec3 veil=uMist*(.72+.28*air.g)+uSunlight*glare*air.g;
   c=mix(c,veil,mist);
+  #ifdef OUTLINE
+  vec4 o=outline(z);
+  c=mix(c,o.rgb,o.a*(1.-.55*mist));
+  #endif
   gl_FragColor=vec4(max(c,vec3(0.)),1.);
 }`
 
@@ -257,6 +263,7 @@ void main(){
 }`
 
 type Uniforms = Record<string, T.IUniform>
+const half = (n: number) => Math.max(1, Math.ceil(n / 2))
 const target = (depth = false, type: T.TextureDataType = T.HalfFloatType) => {
   const t = new T.WebGLRenderTarget(1, 1, {
     type,
@@ -274,6 +281,26 @@ export class Composite {
   private readonly lit = target()
   private readonly down = Array.from({ length: 5 }, () => target())
   private readonly up = Array.from({ length: 4 }, () => target())
+  /** Depth of the occluders alone, and the marked soldiers. See outline.ts. */
+  private readonly solid = target(true, T.UnsignedByteType)
+  private readonly mask = new T.WebGLRenderTarget(1, 1, {
+    type: T.HalfFloatType,
+    depthBuffer: true,
+    // Exact distances: a blend with the empty background would bring a
+    // figure right up to the eye.
+    minFilter: T.NearestFilter,
+    magFilter: T.NearestFilter,
+  })
+  // Leaves are cards, seen from both sides.
+  private readonly blank = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide })
+  private readonly clearing = new T.Color()
+  private readonly inks = [new T.Color(0x6aa8e0), new T.Color(0xe07a62)]
+  private readonly reach = [new T.Vector2(1.1, 2.1), new T.Vector2(0.6, 1.1)]
+  private solidKey = ''
+  private masked = false
+  private fineMask = true
+  /** Marked soldiers in this frame, counted by the people. None: no extra pass. */
+  marks = 0
   private readonly quad: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>
   private readonly lens = new T.Camera()
   private readonly passes = new Map<string, T.ShaderMaterial>()
@@ -333,17 +360,51 @@ export class Composite {
   }
   invalidate() {
     this.key = ''
+    this.solidKey = ''
   }
   animated(look: Detail) {
     return this.software
       ? look.flora === 3 || look.shade === 3
       : look.flora >= 2 || look.shade >= 2 || look.water === 3
   }
+  /** Only houses, walls, rocks and trees, at half size, whenever the view
+   * changes. Grass, bushes and fences hide nobody. */
+  private occluders(scene: T.Scene, camera: T.PerspectiveCamera, key: string, width: number, height: number) {
+    if (this.solidKey === key) return
+    this.solidKey = key
+    this.solid.setSize(half(width), half(height))
+    const sky = scene.background,
+      override = scene.overrideMaterial
+    scene.background = null
+    scene.overrideMaterial = this.blank
+    camera.layers.set(occluderLayer)
+    this.r.setRenderTarget(this.solid)
+    this.r.clear()
+    this.r.render(scene, camera)
+    scene.overrideMaterial = override
+    scene.background = sky
+    camera.layers.enableAll()
+    inkShared.uSolid.value = this.solid.depthTexture
+  }
   private actors(scene: T.Scene, camera: T.PerspectiveCamera) {
     const sky = scene.background
     scene.background = null
-    camera.layers.set(2)
-    this.r.render(scene, camera)
+    if (this.masked) {
+      const r = this.r,
+        into = r.getRenderTarget(),
+        size = into ?? this.resolution,
+        fine = this.fineMask
+      this.mask.setSize(fine ? size.width : half(size.width), fine ? size.height : half(size.height))
+      r.getClearColor(this.clearing)
+      const alpha = r.getClearAlpha()
+      r.setClearColor(0x000000, 0)
+      r.setRenderTarget(this.mask)
+      r.clear()
+      camera.layers.set(2)
+      r.render(scene, camera)
+      r.setClearColor(this.clearing, alpha)
+      r.setRenderTarget(into)
+    }
     camera.layers.set(1)
     camera.layers.enable(actorLayer)
     this.r.render(scene, camera)
@@ -373,6 +434,12 @@ export class Composite {
       camera.fov,
       camera.aspect,
     ].join(':')
+    this.masked = this.marks > 0
+    this.fineMask = look.clarity > 0 && !(moving && this.software)
+    if (this.masked) {
+      inkShared.range.value.set(camera.near, camera.far)
+      this.occluders(scene, camera, key, width, height)
+    }
     if (live || this.key !== key) {
       this.key = key
       const count = width * height
@@ -423,7 +490,6 @@ export class Composite {
     const texel = (t: { width: number; height: number }) => ({ value: new T.Vector2(1 / t.width, 1 / t.height) })
     const quick = this.software && moving
     const level = quick ? 0 : look.shade
-    const half = (n: number) => Math.max(1, Math.ceil(n / 2))
     const hazy = level > 0
     if (hazy) {
       for (const t of this.haze) t.setSize(half(width), half(height))
@@ -461,11 +527,22 @@ export class Composite {
       this.pass(
         'light',
         lighten,
-        { ...(hazy ? { HAZE: 1 } : {}), ...(quick ? {} : { SKYLARK: 1 }) },
+        { ...(hazy ? { HAZE: 1 } : {}), ...(quick ? {} : { SKYLARK: 1 }), ...(this.masked ? { OUTLINE: 1 } : {}) },
         {
           zMap,
           plate: { value: plate.texture },
           uHaze: { value: this.haze[0].texture },
+          ...(this.masked
+            ? {
+                uMask: { value: this.mask.texture },
+                uSolid: { value: this.solid.depthTexture },
+                uMaskPx: texel(this.mask),
+                uReach: { value: this.reach[this.fineMask ? 0 : 1] },
+                uInkA: { value: this.inks[0] },
+                uInkB: { value: this.inks[1] },
+                uInkFade: { value: 1 - 0.35 * Math.min(1, Math.max(0, (zoom - 30) / 60)) },
+              }
+            : {}),
         }
       ),
       this.lit
@@ -532,9 +609,19 @@ export class Composite {
   dispose() {
     this.quad.geometry.dispose()
     for (const m of this.passes.values()) m.dispose()
-    for (const t of [this.base, this.stage, this.lit, ...this.haze, ...this.down, ...this.up]) {
+    for (const t of [
+      this.base,
+      this.stage,
+      this.lit,
+      this.solid,
+      this.mask,
+      ...this.haze,
+      ...this.down,
+      ...this.up,
+    ]) {
       t.depthTexture?.dispose()
       t.dispose()
     }
+    this.blank.dispose()
   }
 }

@@ -65,6 +65,7 @@ import { heralds, liveryOf, night } from './liveries'
 import * as M from './mischief'
 import * as W from './weapons'
 import * as S from './smocks'
+import { marker } from './outline'
 import { Fumes } from './fumes'
 import { tourneySword } from './fair'
 import { bend, bounce, gesture as pose, Group, personKey, Roster, type Mime } from '../folk/roster'
@@ -215,6 +216,45 @@ export class Part {
     off.scale.set(1, d / length, 1)
     off.quaternion.setFromUnitVectors(down, v.multiplyScalar(1 / d))
     this.put()
+  }
+}
+/** A company's figure for the outline mask (outline.ts), never in the picture itself. */
+class Mark {
+  readonly mesh: T.InstancedMesh
+  constructor(
+    parent: T.Object3D,
+    private readonly view: Cast,
+    geometry: T.BufferGeometry,
+    material: T.Material
+  ) {
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere()
+    this.mesh = new T.InstancedMesh(geometry, material, 32)
+    this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    this.mesh.count = 0
+    this.mesh.frustumCulled = false
+    this.mesh.visible = false
+    this.mesh.layers.set(2)
+    parent.add(this.mesh)
+  }
+  emit() {
+    const m = this.mesh
+    bounds.copy(m.geometry.boundingSphere!).applyMatrix4(base.matrix)
+    if (this.view.view && !this.view.view.intersectsSphere(bounds)) return
+    if (m.count === m.instanceMatrix.count) {
+      const array = new Float32Array(m.count * 32)
+      array.set(m.instanceMatrix.array)
+      m.dispose()
+      m.instanceMatrix = new T.InstancedBufferAttribute(array, 16).setUsage(T.DynamicDrawUsage)
+    }
+    m.setMatrixAt(m.count++, base.matrix)
+  }
+  finish() {
+    const m = this.mesh
+    m.visible = m.count > 0
+    if (!m.visible) return
+    m.instanceMatrix.clearUpdateRanges()
+    m.instanceMatrix.addUpdateRange(0, m.count * 16)
+    m.instanceMatrix.needsUpdate = true
   }
 }
 interface Wardrobe {
@@ -605,9 +645,13 @@ export class People {
   private readonly eye = new T.Vector3()
   private range = 90
   private finery = 31
-  private obscured: { mark: T.InstancedMesh; part: Part }[] = []
   private form: T.BufferGeometry
-  private inks: T.MeshBasicMaterial[]
+  /** Side 0, side 1, then the same for chosen companies. */
+  private outlines: Mark[]
+  /** Bodies of companies that show their outline behind solid things. */
+  private readonly inked = new Map<Part, number>()
+  /** The selected companies, set by the app before every update. */
+  chosen: readonly number[] = []
   private readonly fauna: Fauna
   /** Everyone in view, because beasts shy away from people. */
   private readonly crowd: number[] = []
@@ -774,9 +818,8 @@ export class People {
       arm: make(arm(type), 128),
       fist: make(fist(type), 128),
     }))
-    // Share each company's poses with a flat heraldic silhouette. The
-    // reversed depth test only colours soldiers *behind* the landscape.
-    // Draw this before people so it never shows through another soldier.
+    // Each company also goes into the outline mask, as one plain figure
+    // per soldier. Only its hidden part gets a thin line (outline.ts).
     this.group.add(this.colours)
     const shape = new Kit()
     shape.cylinder(0, 0.348, 0, 0.129, 0.135, 0.355, Cream, 8)
@@ -786,18 +829,8 @@ export class People {
       shape.cylinder(s * 0.151, 0.419, 0, 0.038, 0.049, 0.297, Cream, 7)
     }
     this.form = shape.geometry()
-    this.inks = [0x65ceff, 0xff7357].map(
-      color =>
-        new T.MeshBasicMaterial({
-          color,
-          transparent: true,
-          opacity: 0.54,
-          fog: false,
-          depthWrite: false,
-          depthFunc: T.GreaterDepth,
-        })
-    )
-    this.guards.forEach((w, side) => this.ink(w.body, side))
+    this.outlines = [0, 1, 2, 3].map(i => new Mark(this.colours, this.group, this.form, marker(i % 2, i > 1)))
+    this.guards.forEach((w, side) => this.inked.set(w.body, side))
     this.shields = [0, 1].map(s => make(shield(s), 42))
     this.loads = [0, 1, 2, 3, 4, 5, 6].map(i => make(cargo(i), 75))
     this.goods = Array.from({ length: S.loads }, (_, i) => make(S.load(S.Load.Boards + i), 40))
@@ -889,14 +922,16 @@ export class People {
       sausages: make(M.sausages(), 2),
     })
   }
-  /** A heraldic silhouette that shows the company behind houses and hills. */
-  private ink(part: Part, side: number) {
-    const mark = new T.InstancedMesh(this.form, this.inks[side ? 1 : 0], part.mesh.instanceMatrix.count)
-    mark.instanceMatrix = part.mesh.instanceMatrix
-    mark.frustumCulled = false
-    mark.layers.set(2)
-    this.colours.add(mark)
-    this.obscured.push({ mark, part })
+  /** How many soldiers went into the outline mask this frame. */
+  get outlined() {
+    let n = 0
+    for (const m of this.outlines) n += m.mesh.count
+    return n
+  }
+  /** A company's soldier into the outline mask, in the current frame. */
+  private outline(u: Squad, body: Part) {
+    const side = this.inked.get(body)
+    if (side !== undefined) this.outlines[side + (this.chosen.includes(u.id) ? 2 : 0)].emit()
   }
   /** Things in a lord's colours, made the first time they are needed. */
   private dye(key: string, kit: () => Kit, max = 16) {
@@ -957,7 +992,7 @@ export class People {
       }),
     }
     // Nobody has noticed the night visitors yet: no outline through walls.
-    if (marked) this.ink(w.body, l > 0 ? 1 : 0)
+    if (marked) this.inked.set(w.body, l > 0 ? 1 : 0)
     this.outfits.set(key, w)
     return w
   }
@@ -1072,6 +1107,7 @@ export class People {
     this.shadow.emit(0, 0, 0, 0, 0, 0, 0.607, 0.6, 0.495)
     const hop = mime ? bounce(mime, t) : 0
     frame(p[0], y - drop * scale + hop * scale - (seated ? 0.187 : 0) + fall * 0.06, p[1], yaw, scale, -fall)
+    if (soldier) this.outline(soldier, clothes.body)
     if (lit) {
       this.halo.emit(0, 0.05, 0.32, 0, 0, 0, 3.4, 1, 3.4)
       this.props.lamp.emit(-0.183, 0.4, 0.08)
@@ -1385,6 +1421,7 @@ export class People {
     base.matrix.multiply(matrix.makeTranslation(0, -waist, 0))
     const clothes = this.outfit('rider', l)
     clothes.body.emit()
+    this.outline(u, clothes.body)
     const turn = (0.097 * Math.sin(t * 0.86 + offset) + 0.081 * (rank === 1 ? -1 : rank === 2 ? 1 : 0)) * (1 - couch)
     clothes.heads[rank % clothes.heads.length].emit(
       0,
@@ -3356,6 +3393,7 @@ export class People {
     this.range = (far + 3) ** 2
     this.finery = [17, 26, 38, 53][craft] ** 2
     for (const part of this.parts) part.reset()
+    for (const m of this.outlines) m.mesh.count = 0
     this.crowd.length = 0
     const t = tick * 0.1
     this.frameNo++
@@ -3589,16 +3627,12 @@ export class People {
     this.ring()
     this.fumes.update(this.clock, this.span, this.group.view)
     for (const part of this.parts) part.finish()
-    for (const { mark, part } of this.obscured) {
-      mark.instanceMatrix = part.mesh.instanceMatrix
-      mark.count = part.mesh.count
-      mark.visible = mark.count > 0
-    }
+    for (const m of this.outlines) m.finish()
   }
   dispose() {
     this.shade.dispose()
     this.glow.dispose()
-    for (const ink of this.inks) ink.dispose()
+    for (const m of this.outlines) (m.mesh.material as T.Material).dispose()
     this.form.dispose()
     this.fumes.dispose()
   }

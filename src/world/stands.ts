@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Point } from '../state'
 import type { Level } from './quality'
-import { eyeLayer, mirrorLayer, sunLayer } from './visibility'
+import { eyeLayer, mirrorLayer, occluderLayer, sunLayer } from './visibility'
 
 export type Instance = {
   tile: number | string
@@ -52,13 +52,21 @@ class Batch {
   private indices: number[] = []
   private blocks: Float32Array[] = []
   private readonly mesh: T.InstancedMesh
-  constructor(parent: T.Group, geo: T.BufferGeometry, mat: T.Material, layer: number, depth?: T.Material) {
+  constructor(
+    parent: T.Group,
+    geo: T.BufferGeometry,
+    mat: T.Material,
+    layer: number,
+    depth?: T.Material,
+    solid = false
+  ) {
     const shadow = layer === sunLayer
     this.mesh = new T.InstancedMesh(geo, mat, 0)
     this.mesh.visible = false
     this.mesh.castShadow = shadow
     this.mesh.receiveShadow = !shadow
     this.mesh.layers.set(layer)
+    if (solid) this.mesh.layers.enable(occluderLayer)
     this.mesh.frustumCulled = false
     if (shadow && depth) this.mesh.customDepthMaterial = depth
     parent.add(this.mesh)
@@ -133,15 +141,17 @@ export class Stand {
     batch: Planting,
     private cutoff: number,
     depth?: T.Material,
-    crown = false
+    crown = false,
+    /** Trees and rocks: a company behind them keeps its outline. */
+    solid = false
   ) {
     const { geometry, distant, material, casts } = batch
     this.trees = crown
     this.nearby = batch.nearby
-    this.near = new Batch(parent, geometry, material, eyeLayer)
+    this.near = new Batch(parent, geometry, material, eyeLayer, undefined, solid)
     this.reflection = new Batch(parent, geometry, material, mirrorLayer)
     if (distant) {
-      this.far = new Batch(parent, distant, material, eyeLayer)
+      this.far = new Batch(parent, distant, material, eyeLayer, undefined, solid)
       this.diffuse = new Batch(parent, distant, material, mirrorLayer)
     }
     if (casts) {
