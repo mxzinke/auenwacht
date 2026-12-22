@@ -32,6 +32,7 @@ import { suggest, lookupCompany, reliefOrder, law, readyCompany, type Leaf } fro
 import type { Duty, Gift } from './realm'
 import { Hud } from './ui/hud'
 import { propose, stronghold } from './ui/names'
+import { landNumber, newLand, requestedLand } from './ui/lands'
 import {
   AUTO,
   SAVE,
@@ -51,6 +52,7 @@ import { buildingName, shoal } from './ui/panels'
 import { describe } from './ui/icons'
 import { doorOf, newDesk, readDesk, type Desk, type Door } from './ui/doors'
 import { entrusted, heralded, settled, type Matter } from './ui/post'
+import { Parley } from './folk/parley'
 
 const error = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const nextPaint = () =>
@@ -77,6 +79,7 @@ export class App {
   ledger?: Ledger
   private volume = newVolume()
   private returnView?: View
+  private invited = requestedLand()
   private saveWarning = false
   busy = true
   settings = preferences()
@@ -123,10 +126,11 @@ export class App {
   plan?: Estimate
   planIssue = ''
   private forecastKey = ''
-  following?: { who: 'squad' | 'wagon' | 'pilgrim'; id: number }
+  following?: { who: 'squad' | 'wagon' | 'pilgrim' | 'person'; id: number }
   ping: { at: Point; ts: number } | null = null
   box: { x: number; y: number; u: number; v: number } | null = null
   readonly hud = new Hud(this)
+  readonly folk = new Parley(this)
   private input = new Input(this, canvas)
   private sound = new Soundscape()
   private lastListen = -1000
@@ -219,7 +223,8 @@ export class App {
       }
     }
     this.applySound()
-    for (const ev of ['pointerdown', 'keydown'])
+    // A finger only counts as a gesture once it lifts.
+    for (const ev of ['pointerdown', 'pointerup', 'keydown'])
       window.addEventListener(
         ev,
         () => {
@@ -245,10 +250,13 @@ export class App {
     this.hasChronicle = resume
     this.world.arrive(true)
   }
-  private async solo(mode: Mode, save?: string) {
-    const game = await LocalGame.create(mode, this.settings.startLand, save)
+  private async solo(mode: Mode, save?: string, land?: number) {
+    const fresh = mode === 'realm' && !save
+    const seed = fresh ? (land ?? this.invited ?? newLand()) : undefined
+    if (fresh) this.invited = undefined
+    const game = await LocalGame.create(mode, this.settings.startLand, save, seed)
     const s = await game.frame()
-    const c = await game.catalog(s.land)
+    const c = await game.catalog(s.land, s.seed)
     this.replace(game, c, s, 0)
     if (save) {
       // Control groups belong to the local player. The simulation neither
@@ -463,17 +471,26 @@ export class App {
     }
   }
 
-  private async changeChapter(mode: Mode, save?: string) {
+  private async changeChapter(mode: Mode, save?: string, land?: number) {
     if (this.net || this.room) return
     const previous = this.intro && !this.hasChronicle ? null : this.pack()
     await this.transition(async () => {
-      await this.solo(mode, save)
+      await this.solo(mode, save, land)
       // Only rotate after the engine has accepted the new chronicle.
       // Keep local state intact on a failed or cancelled import.
       if (previous && !shelve(previous, this.volume)) this.warnScribe()
       if (!save && mode === 'realm') this.arrival(false)
       if (!this.intro && !write(AUTO, this.pack())) this.warnScribe()
     })
+  }
+  /** Ride on to another land before the first stone is laid. */
+  private async explore(land?: number) {
+    if (!this.intro || this.hasChronicle || !this.state.realm) return
+    const field = () => document.querySelector<HTMLInputElement>('#inheritance')
+    const name = field()?.value
+    await this.changeChapter('realm', undefined, land)
+    const next = field()
+    if (next && name) next.value = name
   }
   async openBook(file: File) {
     if (this.busy || this.modal !== 'restore' || this.net || this.room) return
@@ -581,6 +598,7 @@ export class App {
     }
     if (this.gather) this.gather = this.gather.filter(id => this.units.some(u => u.id === id && u.hp))
     this.world.refresh(s)
+    this.folk.watch(s)
     const now = performance.now()
     if (now - this.lastUi >= 170 || s.tick === old.tick || this.paused || s.winner !== null || s.raid !== old.raid) {
       this.hud.draw()
@@ -662,11 +680,13 @@ export class App {
     const f = this.following
     if (!f) return
     const at =
-      f.who === 'squad'
-        ? this.state.squads.find(u => u.side === this.side && u.id === f.id && u.hp > 0)?.at
-        : f.who === 'pilgrim'
-          ? this.state.realm?.parish.people?.at
-          : this.state.realm?.wagons.find(w => w.quest.id === f.id)?.at
+      f.who === 'person'
+        ? this.folk.whereabouts(f.id)
+        : f.who === 'squad'
+          ? this.state.squads.find(u => u.side === this.side && u.id === f.id && u.hp > 0)?.at
+          : f.who === 'pilgrim'
+            ? this.state.realm?.parish.people?.at
+            : this.state.realm?.wagons.find(w => w.quest.id === f.id)?.at
     if (at) this.world.lookAt(at)
     else this.releaseView()
   }
@@ -725,12 +745,23 @@ export class App {
       !!this.following,
       sun.angle
     )
+    this.folk.frame()
     this.hud.paint()
     if (this.settings.sound && now - this.lastListen > 245) {
-      const { near, river, battle } = hearing(w, s)
+      const { near, river, battle, around } = hearing(w, s, tick, speed, sun.angle)
       this.lastListen = now
-      this.sound.setScene(river, battle, this.night, near)
+      this.sound.setScene(river, battle, this.night, near, around)
     }
+  }
+  /** Villagers speak where they stand. The voices themselves are optional. */
+  voice(id: string, at: Point) {
+    if (!this.settings.sound) return
+    const v = this.world.view,
+      x = at[0] - v.x,
+      z = at[1] - v.z
+    const pan = clamp(((x * Math.cos(v.yaw) - z * Math.sin(v.yaw)) / v.distance) * 1.8, -1, 1)
+    const box = this.sound as { speak?: (id: string, o: { pan: number; distance: number }) => unknown }
+    box.speak?.(id, { pan, distance: Math.hypot(x, z) + v.distance * 0.5 })
   }
   private async command(cmd: Command): Promise<boolean> {
     if (this.busy) return false
@@ -1064,6 +1095,9 @@ export class App {
     if (key !== 'hide') this.hidden = false
     if (key !== 'almanac') this.almanac = false
     switch (key) {
+      case 'explore':
+        await this.explore(landNumber(v))
+        break
       case 'inspire':
         propose(this, v)
         break
@@ -1226,6 +1260,22 @@ export class App {
           deed: { act: 'steward', duty: v as Duty, on: !this.state.realm?.steward[v as Duty] },
         })
         break
+      case 'folk': {
+        const site = Number(id.split(':')[2])
+        if (v === 'visit' && this.town.buildings[site]) {
+          this.folk.close()
+          this.inspect({ type: 'building', side: this.side, index: site })
+          this.world.lookAt(this.town.buildings[site].at)
+        } else if (v === 'follow' && this.folk.current) {
+          const at = this.folk.whereabouts(this.folk.current)
+          if (!at) break
+          this.clear()
+          this.world.lookAt(at, Math.min(this.world.goal.distance, 11))
+          this.world.goal.tilt = Math.min(this.world.goal.tilt, 0.52)
+          this.following = { who: 'person', id: this.folk.current }
+        }
+        break
+      }
       case 'unfollow':
         this.releaseView()
         break

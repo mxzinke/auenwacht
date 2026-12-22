@@ -433,7 +433,8 @@ function helmet(k: Kit, c: number, i: number) {
 export function visage(k: Kit, role: Role, c: number, n: number) {
   const i = n % faces.length,
     skin = faces[i],
-    locks = hair[i]
+    // From a hundred upwards the villagers have earned their grey hair.
+    locks = n < 100 ? hair[i] : 0xd9d3c6
   const { soldier, dress } = apparel(role, i)
   const beard = !dress && i % 3 !== 2
   const cheek = 0.077 + (i % 3) * 0.002
@@ -1087,8 +1088,8 @@ export function distantVillager(c: number, i: number) {
     hide,
     7
   )
-  soft(m, 0, 0.853, 0, 0.089, 0.113, 0.09, faces[i])
-  soft(m, 0, 0.883, -0.044, 0.09, 0.108, 0.089, hair[i])
+  soft(m, 0, 0.853, 0, 0.089, 0.113, 0.09, faces[i % faces.length])
+  soft(m, 0, 0.883, -0.044, 0.09, 0.108, 0.089, hair[i] ?? 0xd9d3c6)
   if (!dress || i === 1 || i === 5)
     m.cylinder(0, 0.896, 0, hat ? 0.157 : 0.104, 0.084, 0.093, hat ? Straw : dress ? Cream : c, 7)
   if (dress && i !== 5)

@@ -21,7 +21,6 @@ import {
   Dark,
   Gold,
   Ink,
-  Leaf,
   Metal,
   Oak,
   Plaster,
@@ -34,6 +33,10 @@ import {
 } from './palette'
 import { Skin } from './materials'
 import { Random, tau } from './random'
+import { awning } from './houses'
+import { rough, sack, shrub, tray, type Fare } from './props'
+import { ball, hewn, noise3, paint, rubble, scaled, stone, strata } from './sculpt'
+import { roofPlane } from './shingles'
 
 export type LandmarkKind = 'abbey' | 'ruin' | 'hamlet' | 'camp' | 'port' | 'quarry' | 'shrine'
 
@@ -266,6 +269,18 @@ function pitch(m: Kit, x: number, y: number, z: number, yaw: number, p: Pitch) {
         }
       }
       const [ex, ey] = slope(0)
+      // Close by, real tiles or a coat of reed lie on the boards.
+      if (rich && (skin === Skin.Straw || skin === Skin.Tile))
+        roofPlane(
+          m,
+          [s * ex, ey + 0.085, -s * end],
+          [s * ex, ey + 0.085, s * end],
+          [0, h + 0.055, s * end],
+          [0, h + 0.055, -s * end],
+          color,
+          skin,
+          s + Math.round(w * 9)
+        )
       m.beam([s * ex, ey, -end], [s * ex, ey, end], 0.075, Dark, 0.085)
       for (const t of [-1, 1]) {
         const q = t * (coped ? d / 2 - 0.02 : end)
@@ -333,28 +348,48 @@ function sacks(m: Kit, x: number, y: number, z: number, n: number) {
     const row = i < 3 ? 0 : 1,
       a = x + (i % 3) * 0.25 + row * 0.12,
       b = z + (i % 2) * 0.1
-    m.blob(a, y + 0.13 + row * 0.22, b, 0.15, 0.17, 0.13, tint(Cream, 0.84 + (i % 3) * 0.07), 0.58, 0.05, Skin.Fabric)
-    m.cylinder(a, y + 0.27 + row * 0.22, b, 0.03, 0.06, 0.07, 0xd3b987, 5)
+    sack(m, a, y + row * 0.21, b, 0.92, {
+      yaw: i * 1.7,
+      lean: 0.05 * ((i % 3) - 1),
+      tone: tint(0xcdb68b, 0.92 + (i % 3) * 0.07),
+    })
   }
 }
 function bale(m: Kit, x: number, y: number, z: number, s = 1, color = Cream) {
-  m.box(x, y + 0.16 * s, z, 0.46 * s, 0.32 * s, 0.34 * s, color, Skin.Fabric, 0.72)
-  for (const i of [-1, 1]) m.box(x + i * 0.13 * s, y + 0.16 * s, z, 0.03 * s, 0.34 * s, 0.36 * s, Rope)
+  // Cloth pressed by its cords: it bulges between them and sinks at the ends.
+  const { points, index } = ball(4)
+  const square = (v: number, e = 0.42) => Math.sign(v) * Math.abs(v) ** e
+  const tied = (u: number) => Math.min(1, Math.abs(Math.abs(u) - 0.52) * 7)
+  const body = points.map((v): Vec => {
+    const u = square(v[0]),
+      f = (0.9 + 0.1 * tied(u)) * (0.97 + 0.06 * noise3(v, 3, x * 5 + s))
+    return [x + u * 0.235 * s, y + (0.16 + square(v[1]) * 0.165 * f) * s, z + square(v[2]) * 0.175 * f * s]
+  })
+  const cloth = scaled(paint(color), 0.92)
+  m.patch(
+    body,
+    index,
+    points.map(v => scaled(cloth, (0.68 + 0.36 * tied(square(v[0]))) * (0.84 + 0.16 * v[1]))),
+    Skin.Fabric,
+    0.2
+  )
+  for (const i of [-1, 1]) m.box(x + i * 0.122 * s, y + 0.16 * s, z, 0.022 * s, 0.318 * s, 0.338 * s, Rope)
 }
 function ashlar(m: Kit, x: number, y: number, z: number, yaw: number, rows: number, color = pale) {
   m.at(x, y, z, yaw, () => {
     for (let j = 0; j < rows; j++)
       for (let i = 0; i < rows - j; i++)
-        m.box(
+        hewn(
+          m,
           (i - (rows - j - 1) / 2) * 0.42,
-          0.02 + j * 0.24,
+          j * 0.232 - 0.09,
           Math.sin(i * 5 + j * 3) * 0.03,
           0.39,
-          0.23,
+          0.225,
           0.3,
-          tint(color, 0.96 + 0.06 * Math.sin(i * 4 + j)),
-          Skin.Rock,
-          0.8
+          0.05 * Math.sin(i * 9 + j * 4),
+          tint(color, 0.88 + 0.07 * Math.sin(i * 4 + j)),
+          i * 3 + j * 7 + 1
         )
   })
 }
@@ -400,43 +435,32 @@ function ivy(m: Kit, wall: Surface, u: number, y0: number, y1: number, seed: num
     if (i % 3 === 0) {
       const [x, h, z] = wall(p, y, 0.015),
         s = 0.21 - t * 0.09
-      m.blob(x, h, z, s, s * 1.2, s, tint(Leaf, r.n(0.8, 1.15)), 0.5, 0.2, Skin.Leaves)
+      m.blob(x, h, z, s, s * 1.2, s * 0.8, tint(0x40592c, r.n(0.8, 1.1)), 0.5, 0.2, Skin.Leaves)
     }
-    for (let l = 0; l < 3; l++) {
-      const a = p + r.n(-sway, sway) * (1.15 - t),
-        b = y + r.n(-0.09, 0.12),
-        s = r.n(0.06, 0.115)
-      m.quad(
-        wall(a, b - s * 1.3, 0.13),
-        wall(a + s, b, 0.07),
-        wall(a, b + s, 0.03),
-        wall(a - s, b, 0.07),
-        tint(0x6d8f36, r.n(0.7, 1.25)),
-        Skin.Leaves,
-        [1.15, 0.95, 0.7, 0.95]
-      )
+    for (let l = 0; l < 7; l++) {
+      const a = p + r.n(-sway, sway) * (1.1 - t),
+        b = y + r.n(-0.1, 0.14),
+        s = r.n(0.045, 0.078)
+      // Three-lobed leaves lie over one another like shingles and hang down.
+      const c = tint(0x68893a, r.n(0.62, 1.3)),
+        root = wall(a, b + s, 0.1),
+        tip = wall(a + r.n(-0.4, 0.4) * s, b - s * 1.1, 0.17)
+      for (const d of [-1, 1])
+        m.tri(root, tip, wall(a + d * s, b + s * 0.15, 0.115), tint(c, 1 + d * 0.13), Skin.Plain)
     }
   }
 }
 function crown(m: Kit, x: number, y: number, z: number, s: number, seed: number, n: number, color = 0x7c9c40) {
-  const r = new Random(seed)
-  for (let i = 0; i < n; i++) {
-    const t = i / n,
-      a = i * 2.4,
-      q = Math.sqrt(1 - t) * s * 0.86,
-      k = s * r.n(0.36, 0.54) * (n < 10 ? 1.32 : 1)
-    m.blob(
-      x + Math.sin(a) * q,
-      y + (t - 0.4) * s * 1.2,
-      z + Math.cos(a) * q,
-      k,
-      k * 0.86,
-      k,
-      tint(color, 0.72 + t * 0.42 + (i % 3) * 0.08),
-      0.46,
-      0.2,
-      Skin.Leaves
-    )
+  const parts = n < 8 ? 3 : 8
+  for (let i = 0; i < parts; i++) {
+    const a = i * 2.4 + seed,
+      q = i ? s * (0.44 + 0.16 * (i % 2)) : 0
+    shrub(m, x + Math.sin(a) * q, y - s * (0.7 - 0.2 * (i % 4)), z + Math.cos(a) * q, s * 0.45, s * 0.74, {
+      tone: tint(color, 0.6 + 0.07 * (i % 4)),
+      seed: seed + i,
+      leaves: 0.85,
+      blade: 1.9,
+    })
   }
 }
 /** Stall with a striped cloth and, once supplied, a full counter. */
@@ -452,41 +476,18 @@ function stall(
   y = 0
 ) {
   m.at(x, y, z, yaw, () => {
-    const n = rich ? 7 : 5,
-      back = 1.52,
-      front = 1.2
-    for (const s of [-1, 1]) {
-      m.beam([(s * w) / 2, -0.3, -0.36], [(s * w) / 2, back, -0.36], 0.065, Wood)
-      m.beam([(s * w) / 2, -0.3, 0.44], [(s * w) / 2, front, 0.44], 0.06, Wood)
-      m.beam([(s * w) / 2, back, -0.4], [(s * w) / 2, front, 0.5], 0.05, Oak)
-    }
-    for (let i = 0; i < n; i++) {
-      const a = (i / n - 0.5) * w * 1.1,
-        b = a + (w * 1.1) / n,
-        c = i % 2 ? Cream : color
-      m.quad([a, 1.32, 0.12], [b, 1.32, 0.12], [b, back + 0.04, -0.44], [a, back + 0.04, -0.44], c, Skin.Fabric)
-      m.quad([a, front, 0.56], [b, front, 0.56], [b, 1.32, 0.12], [a, 1.32, 0.12], c, Skin.Fabric)
-      m.quad([a, front - 0.1, 0.57], [b, front - 0.1, 0.57], [b, front, 0.56], [a, front, 0.56], tint(c, 0.9))
-      m.tri([a, front - 0.1, 0.57], [(a + b) / 2, front - 0.17, 0.57], [b, front - 0.1, 0.57], tint(c, 0.9))
-    }
-    m.box(0, 0.29, 0.12, w * 0.94, 0.56, 0.48, Oak, Skin.Board, 0.62)
-    m.box(0, 0.58, 0.12, w, 0.045, 0.56, tint(Oak, 1.2), Skin.Wood)
+    for (const s of [-1, 1]) m.beam([(s * w) / 2, -0.3, -0.36], [(s * w) / 2, 1.54, -0.36], 0.065, Wood)
+    awning(m, 0, 1.52, -0.38, w * 1.12, rich ? 0.98 : 0.94, color)
+    rough(() => {
+      m.box(0, 0.29, 0.12, w * 0.94, 0.56, 0.48, Oak, Skin.Board, 0.62)
+      m.box(0, 0.58, 0.12, w, 0.045, 0.56, tint(Oak, 1.12), Skin.Wood)
+    })
     if (!stocked) return
-    const k = Math.round(w / 0.32)
-    for (let i = 0; i < k; i++) {
-      const c = ((i + 0.5) / k - 0.5) * w * 0.94
-      m.box(c, 0.635, 0.13, 0.28, 0.07, 0.42, Wood)
-      for (let j = 0; j < (rich ? 6 : 3); j++)
-        m.blob(
-          c - 0.06 + (j % 2) * 0.12,
-          0.7,
-          (rich ? 0 : 0.03) + Math.floor(j / 2) * 0.125,
-          0.068,
-          0.066,
-          0.066,
-          [0xc43821, 0xf0b23a, 0x86a02c, 0x9b4026][i % 4]
-        )
-    }
+    const k = Math.round(w / 0.32),
+      goods: Fare[] = ['apple', 'cabbage', 'loaf', 'onion']
+    for (let i = 0; i < k; i++)
+      tray(m, ((i + 0.5) / k - 0.5) * w * 0.94, 0.61, 0.13, 0.29, 0.44, goods[(i + Math.round(w * 5)) % 4], i + 2)
+    if (rich) sack(m, w * 0.5 + 0.2, 0, 0.1, 0.8, { open: 0xe2d3ae })
   })
 }
 function campfire(m: HouseKit, x: number, z: number, rich: boolean) {
@@ -494,7 +495,12 @@ function campfire(m: HouseKit, x: number, z: number, rich: boolean) {
     m.cylinder(0, -0.2, 0, 0.44, 0.4, 0.235, 0x4a4038, 10, Skin.Rock, 0.6)
     for (let i = 0; i < 9; i++) {
       const [a, , b] = radial(0, 0, 0, 0.39, (i * tau) / 9)
-      m.blob(a, 0.055, b, 0.115, 0.1, 0.105, tint(Stone, 0.72 + (i % 3) * 0.13), 0.6, 0.18, Skin.Rock)
+      stone(m, [a, 0.04, b], [0.1, 0.085, 0.095], tint(0x8f877c, 0.8 + (i % 3) * 0.13), {
+        seed: i + 3,
+        detail: 2,
+        facets: 7,
+        moss: 0,
+      })
     }
     for (let i = 0; i < 5; i++) {
       const a = (i * tau) / 5
@@ -903,14 +909,7 @@ function ruin(m: HouseKit, claimed: boolean, rich: boolean) {
       s = rng.n(0.15, 0.32)
     const [x, , z] = radial(0, 0, 0, r, a)
     const b = rng.n(0, tau)
-    m.beam(
-      [x - Math.sin(b) * s * 0.7, s * 0.15, z - Math.cos(b) * s * 0.7],
-      [x + Math.sin(b) * s * 0.7, s * rng.n(0.3, 0.9), z + Math.cos(b) * s * 0.7],
-      s,
-      tint(old, rng.n(0.86, 1.12)),
-      s * 0.9,
-      Skin.Rock
-    )
+    hewn(m, x, -0.05, z, s * 1.7, s * rng.n(0.7, 1.15), s * 1.15, b, tint(old, rng.n(0.86, 1.12)), i + 11)
   }
   const wall: Surface = (u, y, o) => radial(0, y, 0, radius(y) + o, u / 1.36)
   const vines: [number, number][] = claimed
@@ -1109,7 +1108,7 @@ function hamlet(m: HouseKit, claimed: boolean, rich: boolean, district = 0, burn
       w: 1.42,
       d: 1.72,
       h: 1.2,
-      color: 0xd9a848,
+      color: 0xb8954f,
       skin: Skin.Straw,
       wall: 0xf1cf95,
       over: 0.28,
@@ -1132,7 +1131,7 @@ function hamlet(m: HouseKit, claimed: boolean, rich: boolean, district = 0, burn
   if (claimed && !burnt) {
     stall(m, -1.68, 1.2, 0.72, Clay, 1.1, true, rich, 0.02)
     m.at(0.72, 0.04, 2.02, 0, () => {
-      bale(m, 0, 0, 0, 1, Azure)
+      bale(m, 0, 0, 0, 1, tint(Azure, 0.85))
       bale(m, 0.42, 0, 0.05, 0.86)
       if (rich) bale(m, 0.17, 0.32, 0, 0.8, 0xc7683b)
     })
@@ -1671,36 +1670,29 @@ function bench(
   y1: number,
   seed: number,
   n: number,
-  top: number
+  turf: boolean
 ) {
-  const r = new Random(seed),
-    edge: Vec[] = [],
-    foot: Vec[] = []
-  for (let i = 0; i < n; i++) {
-    const a = ((i + r.n(-0.27, 0.27)) * tau) / n,
-      k = i % 2 ? r.n(0.98, 1.08) : r.n(0.83, 0.95)
-    foot.push([x + Math.sin(a) * rx * k * 1.05, y0, z + Math.cos(a) * rz * k * 1.05])
-    edge.push([x + Math.sin(a) * rx * k * 0.93, y1 + r.n(-0.07, 0.07), z + Math.cos(a) * rz * k * 0.93])
-  }
-  const mid = (i: number, t: number): Vec => {
-    const a = foot[i % n],
-      b = edge[i % n],
-      k = 1 + 0.055 * Math.sin((i % n) * 4 + seed)
-    return [x + (a[0] + (b[0] - a[0]) * t - x) * k, y0 + (b[1] - y0) * t, z + (a[2] + (b[2] - a[2]) * t - z) * k]
-  }
-  for (let i = 0; i < n; i++) {
-    const c = tint(0xbbae97, r.n(0.8, 1.1)),
-      j = (i + 1) % n
-    m.quad(foot[i], foot[j], mid(j, 0.58), mid(i, 0.58), tint(c, 0.9), Skin.Rock, [0.6, 0.6, 1, 1])
-    m.quad(mid(i, 0.58), mid(j, 0.58), edge[j], edge[i], c, Skin.Rock)
-    m.tri([x, y1 + 0.05, z], edge[i], edge[j], tint(top, r.n(0.92, 1.08)), Skin.Rock)
-  }
+  strata(m, {
+    seed,
+    at: [x, y0, z],
+    reach: a => {
+      const base = 1 / Math.hypot(Math.sin(a) / rx, Math.cos(a) / rz)
+      return base * (1 + 0.07 * Math.sin(a * 3 + seed) + 0.05 * Math.sin(a * 5 + seed * 2))
+    },
+    height: y1 - y0,
+    beds: Math.max(3, Math.round((y1 - y0) / (n > 8 ? 0.4 : 0.6))),
+    columns: n * 4,
+    colour: 0xb3a68e,
+    jut: 0.1,
+    moss: turf ? 0.6 : 0.2,
+    turf,
+    joints: 8,
+  })
 }
 function quarry(m: HouseKit, claimed: boolean, rich: boolean) {
-  const turf = 0x91994f
-  bench(m, -0.1, -1.2, 2.3, 1.32, -0.75, 1.32, 4, rich ? 13 : 9, 0xb9ac88)
-  bench(m, 0.2, -1.55, 1.72, 0.98, 1.1, 2.24, 12, rich ? 11 : 8, turf)
-  bench(m, -0.55, -1.78, 0.92, 0.68, 2.1, 3.08, 31, rich ? 9 : 7, turf)
+  bench(m, -0.1, -1.2, 2.3, 1.32, -0.75, 1.32, 4, rich ? 13 : 8, false)
+  bench(m, 0.2, -1.55, 1.72, 0.98, 1.1, 2.24, 12, rich ? 11 : 7, true)
+  bench(m, -0.55, -1.78, 0.92, 0.68, 2.1, 3.08, 31, rich ? 9 : 6, true)
   if (rich) {
     // Drilled wedge holes and freshly split shelves.
     for (let i = 0; i < 7; i++) m.box(0.72 + i * 0.13, 1.34, -0.42, 0.04, 0.05, 0.04, Ink)
@@ -1709,28 +1701,8 @@ function quarry(m: HouseKit, claimed: boolean, rich: boolean) {
     for (let i = 0; i < 6; i++) tuft(m, -1.05 + i * 0.22, -1.45 - (i % 3) * 0.2, 0.24, 60 + i, i < 5 ? 3.0 : 2.2)
     crown(m, -0.95, 3.2, -1.95, 0.34, 5, 4)
   }
-  // Broken joints and wedged slabs keep the faces from looking moulded.
-  const cut = new Random(58)
-  for (let i = 0; i < (rich ? 15 : 7); i++) {
-    const a = -1.5 + (i / (rich ? 14 : 6)) * 3.1,
-      high = i % 3 === 2,
-      k = high ? 0.95 : 1
-    if (!high && Math.abs(a + 0.08) < 0.42) continue
-    const x = (high ? 0.2 : -0.1) + Math.sin(a) * (high ? 1.62 : 2.18) * k,
-      z = (high ? -1.55 : -1.2) + Math.cos(a) * (high ? 0.9 : 1.2) * k,
-      h = cut.n(0.3, 0.62),
-      y = high ? 1.22 : -0.3
-    m.at(x, y, z, a + cut.n(-0.3, 0.3), () =>
-      m.beam(
-        [0, 0, 0],
-        [cut.n(-0.05, 0.05), h + 0.3, -0.06],
-        cut.n(0.32, 0.56),
-        tint(0xbbae97, cut.n(0.8, 1.04)),
-        0.34,
-        Skin.Rock
-      )
-    )
-  }
+  rubble(m, 1.3, -0.02, 0.35, 0.7, 0.34, rich ? 12 : 6, 0xb3a68e, 9)
+  rubble(m, -1.05, -0.02, 0.3, 0.4, 0.26, rich ? 8 : 4, 0xa99d88, 4)
   // Timbered adit.
   m.at(-0.28, 0, 0.12, 0, () => {
     m.box(0, 0.6, 0.02, 1.0, 1.32, 0.14, 0x1d1a19)
@@ -1782,17 +1754,17 @@ function quarry(m: HouseKit, claimed: boolean, rich: boolean) {
       m.box(0, 0.17, 0, 0.48, 0.04, 0.58, Metal)
       if (claimed)
         for (let i = 0; i < 9; i++)
-          m.blob(
-            ((i % 3) - 1) * 0.17,
-            0.5 + (i === 4 ? 0.11 : 0),
-            (Math.floor(i / 3) - 1) * 0.2,
-            0.125,
-            0.11,
-            0.125,
-            i % 3 === 1 ? 0xe2ab46 : tint(Stone, 0.7 + (i % 2) * 0.25),
-            0.65,
-            0.2,
-            Skin.Rock
+          stone(
+            m,
+            [((i % 3) - 1) * 0.17, 0.5 + (i === 4 ? 0.09 : 0), (Math.floor(i / 3) - 1) * 0.2],
+            [0.12, 0.1, 0.12],
+            i % 3 === 1 ? 0xb98548 : tint(0x9a9288, 0.8 + (i % 2) * 0.2),
+            {
+              seed: i + 2,
+              detail: 1,
+              facets: 7,
+              moss: 0,
+            }
           )
     })
   })
@@ -1867,17 +1839,16 @@ function quarry(m: HouseKit, claimed: boolean, rich: boolean) {
   } else {
     m.box(1.35, 0.02, 1.95, 0.55, 0.32, 0.42, tint(Stone, 0.95), Skin.Rock, 0.7)
     for (let i = 0; i < (rich ? 9 : 5); i++)
-      m.blob(
-        0.85 + (i % 4) * 0.42,
-        0.05,
-        1.35 + ((i * 5) % 7) * 0.17,
-        0.17,
-        0.13,
-        0.15,
-        tint(Stone, 0.75 + (i % 3) * 0.12),
-        0.6,
-        0.24,
-        Skin.Rock
+      stone(
+        m,
+        [0.85 + (i % 4) * 0.42, 0.04, 1.35 + ((i * 5) % 7) * 0.17],
+        [0.16, 0.12, 0.14],
+        tint(0xa89c88, 0.85 + (i % 3) * 0.1),
+        {
+          seed: i + 5,
+          detail: 2,
+          moss: 0.5,
+        }
       )
     for (let i = 0; i < (rich ? 6 : 3); i++) tuft(m, -0.95 + i * 0.32, 1.15 + (i % 2) * 0.8, 0.26, 80 + i)
   }

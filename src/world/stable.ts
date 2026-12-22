@@ -5,8 +5,9 @@ import { Kit, type Vec } from './kit'
 import { HouseKit, barrel, crate, flowers, lantern, wheel, windowBox } from './details'
 import { Cream, Dark, Gold, Ink, Metal, Oak, Wood, banner, tint } from './palette'
 import { Skin } from './materials'
-import { horseLoft as tube } from './horse'
+import { coats, horseHead, horseLoft } from './horse'
 import { Random } from './random'
+import { stone } from './sculpt'
 
 type P2 = [number, number]
 /** Rectangle in a wall's local XY plane: x0, x1, y0, y1. */
@@ -398,106 +399,22 @@ function lance(m: Kit, a: Vec, b: Vec, r: number, side: number, fly: Vec, guard 
 }
 
 // A horse peering through a stall door faces local +Z.
-function horse(m: Kit, coat: number, mane: number, muzzle: number, side: number, ornate: boolean, body: boolean) {
-  const under = tint(coat, 0.86),
-    strap = leather,
-    band = banner(side)
-  if (body) {
-    m.blob(0, 0.8, -0.66, 0.24, 0.3, 0.46, coat, 0.55, 0.02)
-    m.blob(0, 0.9, -0.3, 0.21, 0.28, 0.24, coat, 0.65, 0.015)
-  }
-  // Neck and face are smooth tubes, tapering from the crest to the muzzle.
-  tube(
-    m,
-    [
-      [0, 0.88, -0.42],
-      [0, 1.0, -0.2],
-      [0, 1.12, -0.02],
-      [0, 1.24, 0.1],
-    ],
-    [0.13, 0.12, 0.105, 0.095],
-    [0.2, 0.18, 0.15, 0.11],
-    coat
-  )
-  m.blob(0, 1.0, -0.04, 0.1, 0.15, 0.13, under, 0.75, 0.01, Skin.Plain, true)
-  // The mane falls to the right, a forelock spills between the ears.
-  m.beam([0.03, 1.1, -0.44], [0.03, 1.36, 0.06], 0.07, mane, 0.08)
-  for (let i = 0; i < 6; i++) {
-    const t = i / 5,
-      top: Vec = [0.055, 1.1 + 0.25 * t, -0.42 + 0.46 * t]
-    m.beam(top, add(top, [0.05, -0.15 + 0.03 * t, -0.025]), 0.026, tint(mane, 0.9 + 0.12 * (i % 2)), 0.05)
-  }
-  m.beam([0, 1.42, 0.12], [0, 1.31, 0.24], 0.06, mane, 0.035)
-  // Poll, cheek and the long face down to a soft muzzle with a white blaze.
-  const face: Vec[] = [
-    [0, 1.35, 0.1],
-    [0, 1.28, 0.18],
-    [0, 1.2, 0.28],
-    [0, 1.12, 0.38],
-    [0, 1.065, 0.455],
-  ]
-  const fx = [0.095, 0.118, 0.108, 0.096, 0.088],
-    fy = [0.085, 0.112, 0.1, 0.09, 0.083]
-  tube(m, face, fx, fy, coat)
-  m.blob(0, 1.15, 0.1, 0.105, 0.115, 0.115, under, 0.78, 0.01, Skin.Plain, true)
-  m.blob(0, 1.045, 0.465, 0.09, 0.083, 0.088, muzzle, 0.85, 0.01, Skin.Plain, true)
-  m.blob(0, 0.99, 0.42, 0.06, 0.04, 0.06, tint(muzzle, 0.9), 0.85, 0, Skin.Plain, true)
-  m.beam([-0.055, 0.998, 0.515], [0.055, 0.998, 0.515], 0.006, Ink, 0.008)
-  const front = (i: number, k = 0.004) => {
-    const d = unit(sub(face[Math.min(i + 1, 4)], face[Math.max(i - 1, 0)]))
-    return add(face[i], mul(unit(cross(d, [1, 0, 0])), fy[i] + k))
-  }
-  m.beam(front(1), front(4, -0.004), 0.04, 0xfbf6ec, 0.012)
-  m.blob(...front(1, -0.008), 0.05, 0.04, 0.03, 0xfbf6ec, 0.95)
-  for (const s of [-1, 1]) {
-    m.blob(s * 0.04, 1.062, 0.545, 0.018, 0.022, 0.012, Ink)
-    m.blob(s * 0.114, 1.285, 0.205, 0.024, 0.026, 0.022, Ink)
-    m.blob(s * 0.126, 1.295, 0.217, 0.008, 0.008, 0.007, 0xfdf6e6)
-    m.beam([s * 0.103, 1.318, 0.18], [s * 0.13, 1.31, 0.235], 0.012, tint(coat, 0.7), 0.012)
-    // Pricked ears, cupped towards the road.
-    const base: Vec[] = [
-      [s * 0.035, 1.39, 0.105],
-      [s * 0.09, 1.385, 0.13],
-      [s * 0.07, 1.39, 0.07],
-    ]
-    const tip: Vec = [s * 0.08, 1.51, 0.115]
-    m.tri(base[0], base[1], tip, coat)
-    m.tri(base[1], base[2], tip, under)
-    m.tri(base[2], base[0], tip, coat)
-    m.tri(lerp(base[0], tip, 0.12), lerp(base[1], tip, 0.12), lerp(tip, base[2], 0.25), tint(coat, 0.55))
-  }
-  // Halter in leather with the team colour on browband and noseband.
-  m.beam([-0.122, 1.37, 0.14], [0.122, 1.37, 0.14], 0.028, band, 0.026)
-  const ring = lerp(face[2], face[3], 0.5),
-    d = unit(sub(face[3], face[2])),
-    v = unit(cross(d, [1, 0, 0])),
-    rw = (fx[2] + fx[3]) / 2 + 0.012,
-    rh = (fy[2] + fy[3]) / 2 + 0.012
-  const loop = (a: number) => add(ring, add([Math.cos(a) * rw, 0, 0], mul(v, Math.sin(a) * rh)))
-  for (let i = 0; i < 10; i++) {
-    const a0 = (i / 10) * Math.PI * 2,
-      a1 = ((i + 1) / 10) * Math.PI * 2
-    m.beam(loop(a0), loop(a1), 0.026, Math.sin((a0 + a1) / 2) > 0.2 ? band : strap, 0.03)
-  }
-  for (const s of [-1, 1]) {
-    const cheek = loop(s > 0 ? 0 : Math.PI)
-    m.beam(cheek, [s * 0.12, 1.36, 0.12], 0.026, strap, 0.022)
-    m.beam([s * 0.12, 1.36, 0.12], [s * 0.1, 1.11, 0.02], 0.024, strap, 0.02)
-    m.blob(...cheek, 0.02, 0.02, 0.02, Gold)
-  }
-  m.blob(...loop(-Math.PI / 2), 0.022, 0.022, 0.022, Gold)
-  if (ornate)
-    for (let i = 0; i < 7; i++)
-      for (const s of [-1, 1])
-        m.blob(
-          s * (0.098 + 0.012 * (i % 2)),
-          1.0 + 0.032 * i + 0.02 * (i % 3),
-          -0.26 + 0.05 * i,
-          0.026,
-          0.026,
-          0.026,
-          tint(coat, 0.87)
-        )
+function horse(m: Kit, coat: number, body: boolean) {
+  if (body)
+    horseLoft(
+      m,
+      [
+        [0, 0.84, -1.05],
+        [0, 0.83, -0.8],
+        [0, 0.81, -0.5],
+        [0, 0.83, -0.22],
+      ],
+      [0.12, 0.22, 0.25, 0.2],
+      [0.14, 0.27, 0.29, 0.27],
+      coats[coat].coat,
+      12
+    )
+  m.at(0, 0.88, -0.27, 0, () => horseHead(m, coats[coat]))
 }
 
 function bale(m: Kit, x: number, y: number, z: number, yaw: number, s = 1) {
@@ -675,7 +592,7 @@ function end(m: HouseKit, s: number, side: number, ornate: boolean) {
       )
     m.beam([hatch + 0.2, 0.83, 0.04], [hatch + 0.2, lo[1] + 0.02, lo[2] - 0.02], 0.025, Oak)
     m.box(hatch, 0.8, 0.04, 0.62, 0.05, 0.12, vary(Oak), Skin.Wood)
-    if (ornate) m.at(hatch, 0, 0, -0.42 * s, () => horse(m, 0x7a4426, Ink, 0x3a2a22, side, ornate, false))
+    if (ornate) m.at(hatch, 0, 0, -0.42 * s, () => horse(m, 1, false))
   } else {
     post(m, lx(-0.38), plinth, floor)
     brace(m, lx(-0.38) + 0.07, 0.3, lx(back + 0.055) - 0.06, 1.32)
@@ -759,7 +676,12 @@ export function stable(side: number, ornate: boolean): HouseKit {
       const x = -1.27 + (i % 5) * 0.21 + (Math.floor(i / 5) % 2) * 0.1,
         z = 0.08 + Math.floor(i / 5) * 0.15
       if (x > -0.4) continue
-      m.blob(x, 0.0, z, 0.1, 0.045, 0.07, tint(stoneCol, rng.n(0.82, 1.02)), 0.8, 0.1, Skin.Rock)
+      stone(m, [x, 0, z], [0.095, 0.045, 0.07], tint(stoneCol, rng.n(0.78, 0.98)), {
+        seed: i,
+        detail: 1,
+        facets: 6,
+        moss: 0,
+      })
     }
     // The open gate leaves.
     m.at(-1.35, 0.06, 0.035, -2.6, () => leaf(m, 0.5, 1.24, 1))
@@ -769,7 +691,7 @@ export function stable(side: number, ornate: boolean): HouseKit {
     m.box(0.85, 0.82, -0.02, 0.66, 0.05, 0.09, vary(Oak), Skin.Wood)
     m.box(1.03, 0.6, 0.0, 0.1, 0.03, 0.02, Metal)
     m.at(0.55, 0.84, -0.13, 1.4, () => leaf(m, 0.58, 0.54, 1))
-    m.at(0.85, 0, 0, -0.32, () => horse(m, 0xdbd5cb, 0x6c645c, 0x6e635d, side, ornate, true))
+    m.at(0.85, 0, 0, -0.32, () => horse(m, 0, true))
     m.at(0.1, 1.07, 0, 0, () => emblem(m, side))
     if (ornate) {
       m.box(-1.5, 1.6, 0.12, 0.012, 0.09, 0.012, Metal)

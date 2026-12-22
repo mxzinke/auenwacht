@@ -272,9 +272,11 @@ export function weather(tick: number, season: number, seed = 0) {
 }
 function spell(tick: number, season: number, seed: number) {
   const t = tick / 1500 + seed * 0.37
+  // Every lord arrives on a dry road.
+  const dry = smooth(clamp((tick - 1500) / 1400))
   const wave =
     Math.sin(t * 1.03 + 0.4) * 0.5 + Math.sin(t * 0.613 + 2.1) * 0.34 + Math.sin(t * 1.77 + (seed % 7) * tau) * 0.24
   const wet = [0.06, -0.04, 0.12, 0.1][season] ?? 0
   const cloud = smooth(clamp((wave + wet - 0.12) / 0.62))
-  return { cloud, rain: smooth(clamp((wave + wet - 0.56) / 0.24)) }
+  return { cloud, rain: smooth(clamp((wave + wet - 0.56) / 0.24)) * dry }
 }

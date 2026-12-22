@@ -366,11 +366,9 @@ impl Realm {
                     return Err("Erfüllt eine Bitte für dieses Haus.".into());
                 }
                 Need::Keep
-                    if !game.towns[0]
-                        .buildings
-                        .iter()
-                        .flatten()
-                        .any(|b| b.kind == Kind::Castle && b.at == PLACES[i].at && b.built()) =>
+                    if !game.towns[0].buildings.iter().flatten().any(|b| {
+                        b.kind == Kind::Castle && b.at == game.place(i).at && b.built()
+                    }) =>
                 {
                     return Err("Vollendet zuerst die neue Burg.".into());
                 }
@@ -480,6 +478,7 @@ impl Realm {
         if self.diet.seals[2] != Some(0) || !game.tick.is_multiple_of(2 * HZ) {
             return;
         }
+        let places = &game.ground().places;
         for u in &mut game.squads {
             if u.side == 0
                 && u.kind != Job::Ram
@@ -488,7 +487,7 @@ impl Realm {
                 && u.path.is_empty()
                 && u.target.is_none()
                 && court::HEARTH.iter().any(|&i| {
-                    let p = PLACES[i];
+                    let p = places[i];
                     self.houses[p.house].ally
                         && self.visits[i].burnt <= game.tick
                         && distance(u.at, p.at) < 10.

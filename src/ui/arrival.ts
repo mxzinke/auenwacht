@@ -1,5 +1,6 @@
 import type { App } from '../app'
 import { nameField } from './names'
+import { landChoice } from './lands'
 import { action, svg, escape } from './icons'
 import { today, yearOf } from './calendar'
 
@@ -19,7 +20,7 @@ export function arrival(a: App) {
     <h1>Auenwacht</h1>
     <div class="motto">Im Zeichen des Hirsches</div>
     <p class="lead">${escape(lead)}</p>
-    ${resume ? '' : nameField(a.homeName, true)}
+    ${resume ? '' : nameField(a.homeName, true) + landChoice(a)}
     ${action('enter', begin, begin + svg('right'), 'oath', false, '')}
     <nav class="crossroads">
       ${resume && !s.realm ? action('start:realm', 'In die Hirschmark', 'In die Hirschmark', 'quiet', false, '') : ''}

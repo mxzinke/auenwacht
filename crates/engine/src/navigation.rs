@@ -10,6 +10,7 @@ use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
 const STOP: u16 = u16::MAX;
+const ROAD: u16 = 10;
 
 #[derive(Clone, Copy)]
 pub enum Travel {
@@ -34,7 +35,7 @@ impl<'g> Grid<'g> {
                 if matches!(zone, WATER | CLIFF) {
                     STOP
                 } else if ground.roads[i] {
-                    10
+                    ROAD
                 } else {
                     match zone {
                         WOODS => 24,
@@ -49,7 +50,7 @@ impl<'g> Grid<'g> {
             // Travellers prefer the headlands. A company can still take
             // a shortcut through standing grain to intercept a raid.
             if matches!(travel, Travel::Supply) {
-                for f in crate::march::CROFTS {
+                for f in &ground.crofts {
                     for i in ground.area(f.at, 4.1) {
                         if f.gap(ground.point(i)) < 0.65 && costs[i] != STOP && !ground.roads[i] {
                             costs[i] = 90;
@@ -57,7 +58,7 @@ impl<'g> Grid<'g> {
                     }
                 }
             }
-            for p in crate::march::PLACES {
+            for p in &ground.places {
                 for i in ground.area(p.at, p.radius() - 0.3) {
                     costs[i] = STOP;
                 }
@@ -119,6 +120,11 @@ impl<'g> Grid<'g> {
         } else {
             i
         }
+    }
+
+    /// Note a cart track that was laid after this survey.
+    pub fn tread(&mut self, i: usize) {
+        self.costs[i] = ROAD;
     }
 
     pub fn open(&self, p: Point) -> bool {

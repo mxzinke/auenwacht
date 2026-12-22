@@ -36,18 +36,21 @@ export async function estimate(snapshot: State, side: number, command: Command):
 export class LocalGame {
   private constructor(private wasm?: import('./wasm/engine').Engine) {}
   private static init?: Promise<unknown>
-  static async create(mode: Mode, land: Land, save?: string) {
+  /** Only a new march reads the seed. A chronicle brings its own. */
+  static async create(mode: Mode, land: Land, save?: string, seed?: number) {
     if (desktop) {
-      await invoke('new_game', { mode, land, save: save ?? null })
+      await invoke('new_game', { mode, land, save: save ?? null, seed: seed ?? null })
       return new LocalGame()
     }
     const module = await import('./wasm/engine')
     await (this.init ??= module.default())
-    return new LocalGame(new module.Engine(mode, land, save))
+    return new LocalGame(new module.Engine(mode, land, save, seed))
   }
 
-  async catalog(land: Land): Promise<Catalog> {
-    return JSON.parse(this.wasm ? this.wasm.catalog() : await invoke<string>('game_catalog', { land }))
+  async catalog(land: Land, seed?: number): Promise<Catalog> {
+    return JSON.parse(
+      this.wasm ? this.wasm.catalog() : await invoke<string>('game_catalog', { land, seed: seed ?? null })
+    )
   }
   async frame(ticks = 0, command?: Command): Promise<State> {
     if (this.wasm) {

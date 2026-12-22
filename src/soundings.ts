@@ -1,12 +1,16 @@
 /**
- * Dorfleben von Auenwacht: Kirchenglocke, ferner Markt, Schmiede, Hufschlag, Windmühle, Festtanz und Karren.
- * Alles wird im Browser synthetisiert. Kurze Klänge entstehen beim ersten Bedarf und erneuern sich nach und
- * nach, damit auch nach Stunden kein Ruf wie der vorige klingt. `listen` plant höchstens eine neue Szene je
- * Aufruf und nur nach der Audiouhr; nach Pausen staut sich daher nichts auf.
+ * Dorfleben von Auenwacht: Kirchenglocke, ferner Markt, Schmiede, Hufschlag, Windmühle, Festtanz und Karren,
+ * dazu Axt, Meißel, Baustelle und Vieh. Aufnahmen aus recordings.ts haben Vorrang. Solange sie fehlen,
+ * entstehen kurze Klänge im Browser und erneuern sich nach und nach. `listen` plant höchstens eine neue Szene
+ * je Aufruf und nur nach der Audiouhr; nach Pausen staut sich daher nichts auf.
  */
+import type { Recordings, Shot } from './recordings'
 
-export type Voice = 'bell' | 'market' | 'forge' | 'hooves' | 'mill' | 'fest' | 'cart'
-export type Near = Partial<Record<Voice, { gain: number; pan: number }>>
+export type Voice =
+  'bell' | 'market' | 'forge' | 'hooves' | 'mill' | 'fest' | 'cart' | 'axe' | 'pick' | 'site' | 'hens' | 'herd'
+/** `beat` names the next visible blow on the clock of the page and the time between two. */
+export type Source = { gain: number; pan: number; beat?: { at: number; every: number } }
+export type Near = Partial<Record<Voice, Source>>
 
 type Life = Exclude<Voice, 'bell'>
 type Job = Kind | 'pipe'
@@ -62,6 +66,7 @@ interface VoiceState {
   fatigue: number
   /** Langsam wandernde Geschäftigkeit, damit die Dichte nicht gleichförmig bleibt. */
   mood: number
+  beat?: Source['beat']
 }
 
 /** Abtastraten: weiche Klänge brauchen weniger, das spart Speicher und Rechenzeit. */
@@ -72,7 +77,19 @@ const LOW_RATE = 11025
 const BELL_RATE = 8000
 const MIX_RATE = 16000
 
-const LIFE: readonly Life[] = ['market', 'fest', 'hooves', 'forge', 'cart', 'mill']
+const LIFE: readonly Life[] = [
+  'market',
+  'fest',
+  'hooves',
+  'forge',
+  'cart',
+  'mill',
+  'axe',
+  'pick',
+  'site',
+  'hens',
+  'herd',
+]
 const VOICES: readonly Voice[] = ['bell', ...LIFE]
 
 /** Rang, Pausen in Sekunden und wie stark die Nacht die Pausen verlängert. */
@@ -83,6 +100,34 @@ const PLAN: Record<Life, { weight: number; rest: [number, number]; night: number
   forge: { weight: 0.75, rest: [5, 16], night: 8, tire: 0.3 },
   cart: { weight: 0.6, rest: [10, 36], night: 5, tire: 0.35 },
   mill: { weight: 0.5, rest: [4, 14], night: 0.4, tire: 0.25 },
+  axe: { weight: 0.7, rest: [4, 12], night: 9, tire: 0.2 },
+  pick: { weight: 0.65, rest: [4, 13], night: 9, tire: 0.2 },
+  site: { weight: 0.7, rest: [3, 10], night: 9, tire: 0.2 },
+  hens: { weight: 0.45, rest: [4, 15], night: 12, tire: 0.2 },
+  herd: { weight: 0.4, rest: [14, 48], night: 4, tire: 0.4 },
+}
+/** Works whose blows follow the tool in the worker's hand. */
+const BLOWS: readonly Life[] = ['forge', 'axe', 'pick']
+
+/** Recorded takes that replace the synthesised ones as soon as they are there. */
+const RECORDED: Partial<Record<Kind, Shot>> = {
+  bellBig: 'bell',
+  bellSmall: 'bellSmall',
+  voice: 'babble',
+  cheer: 'hurray',
+  heavy: 'anvil',
+  tap: 'anvilTap',
+  bellows: 'bellows',
+  quench: 'quench',
+  hoof: 'hoof',
+  snort: 'neigh',
+  creak: 'creak',
+  groan: 'groan',
+  knock: 'knock',
+  clunk: 'clunk',
+  taborBass: 'taborBass',
+  taborLight: 'taborLight',
+  applause: 'cheer',
 }
 
 /** Spitzenpegel je normiertem Klang vor dem Master aus audio.ts (dort 0.6). */
@@ -107,6 +152,17 @@ const LEVEL = {
   taborBass: 0.055,
   taborLight: 0.03,
   applause: 0.03,
+  chop: 0.075,
+  chisel: 0.05,
+  hammer: 0.05,
+  saw: 0.035,
+  plane: 0.024,
+  wood: 0.035,
+  hen: 0.036,
+  rooster: 0.045,
+  band: 0.3,
+  sheep: 0.04,
+  goose: 0.03,
 }
 
 const random = (min: number, max: number): number => min + Math.random() * (max - min)
@@ -124,7 +180,7 @@ export class Soundings {
   private readonly channels: Partial<Record<Voice, Channel>> = {}
   private readonly voices = {} as Record<Voice, VoiceState>
   private readonly banks: Partial<Record<Kind, AudioBuffer[]>> = {}
-  private readonly recent: Partial<Record<Kind, number[]>> = {}
+  private readonly recent: Partial<Record<Kind | Shot, number[]>> = {}
   private readonly jobs: Job[] = []
   private readonly warm = new Set<Voice>()
   private task: { kind: Kind; index: number; steps: Steps } | null = null
@@ -141,7 +197,13 @@ export class Soundings {
   private nextHush: number
   private disposed = false
 
-  constructor(ctx: AudioContext, output: AudioNode) {
+  constructor(
+    ctx: AudioContext,
+    output: AudioNode,
+    private readonly recordings: Recordings,
+    /** The minstrels' dance for the feast, once it has arrived. */
+    private readonly dance: () => AudioBuffer | undefined = () => undefined
+  ) {
     this.ctx = ctx
     this.out = new GainNode(ctx, { gain: 1 })
     this.out.connect(output)
@@ -174,12 +236,14 @@ export class Soundings {
       if (source && Number.isFinite(source.pan)) state.pan = clamp(source.pan, -1, 1)
       const appeared = state.gain < 0.02 && gain >= 0.02
       state.gain = gain
+      state.beat = source?.beat
       if (resumed || appeared) state.next = Math.max(state.next, now + random(voice === 'fest' ? 3 : 1.2, 5))
       if (gain > 0 && !this.warm.has(voice)) {
         // Vorrat vorab erzeugen, je Aufruf nur ein Klang.
         this.warm.add(voice)
         for (const job of WARM[voice])
-          if (job === 'pipe' ? !this.pipes.every(Boolean) : !this.banks[job]?.length && !this.jobs.includes(job))
+          if (job !== 'pipe' && RECORDED[job] && this.recordings.takes(RECORDED[job])) continue
+          else if (job === 'pipe' ? !this.pipes.every(Boolean) : !this.banks[job]?.length && !this.jobs.includes(job))
             this.jobs.push(job)
       }
       state.fatigue *= Math.exp(-step / 180)
@@ -297,6 +361,13 @@ export class Soundings {
         return (battle ? 0.4 : 1) * (1 - 0.6 * n)
       case 'mill':
         return (battle ? 0.7 : 1) * (1 - 0.25 * n)
+      case 'axe':
+      case 'pick':
+      case 'site':
+        return battle ? 0.3 : 1
+      case 'hens':
+      case 'herd':
+        return (battle ? 0.2 : 1) * (1 - 0.7 * n)
       default:
         return 1
     }
@@ -306,7 +377,10 @@ export class Soundings {
     const state = this.voices[voice]
     const [min, max] = voice === 'hooves' && this.battle ? [1, 5] : PLAN[voice].rest
     // Gelegentlich eine deutlich längere Stille.
-    const pause = random(min, max) * (chance(0.15) ? random(2, 3.5) : 1)
+    let pause = random(min, max) * (chance(0.15) ? random(2, 3.5) : 1)
+    // Close by, nearly every blow the player sees is also heard.
+    if (state.beat && state.gain > 0.35) return pause * 0.06
+    if (BLOWS.includes(voice)) pause *= 1.2 - state.gain
     return (
       (pause * (1 + PLAN[voice].tire * state.fatigue) * (1 + PLAN[voice].night * Math.max(0, this.night))) /
       state.mood
@@ -389,6 +463,16 @@ export class Soundings {
         return this.fest(start)
       case 'cart':
         return this.cart(start)
+      case 'axe':
+        return this.blows('axe', start, 'chop', LEVEL.chop)
+      case 'pick':
+        return this.blows('pick', start, 'chisel', LEVEL.chisel)
+      case 'site':
+        return this.site(start)
+      case 'hens':
+        return this.yard(start)
+      case 'herd':
+        return this.pasture(start)
     }
   }
 
@@ -396,30 +480,47 @@ export class Soundings {
 
   /** Ob der Grundvorrat einer Quelle schon erzeugt ist; vorher bleibt sie still, statt zu ruckeln. */
   private ready(voice: Voice): boolean {
-    return WARM[voice].every(job => (job === 'pipe' ? this.pipes.every(Boolean) : !!this.banks[job]?.length))
+    return WARM[voice].every(job =>
+      job === 'pipe' ? this.pipes.every(Boolean) : !!this.recorded(job)?.length || !!this.banks[job]?.length
+    )
   }
 
   /** Liefert einen Klang der Art und vermeidet die zuletzt gehörten. */
   private take(kind: Kind, index?: number): AudioBuffer {
+    const real = this.recorded(kind)
+    if (real?.length) return index === undefined ? this.choose(kind, real) : real[index % real.length]
     let bank = this.banks[kind]
     if (!bank) bank = this.banks[kind] = []
     if (bank.length === 0) bank.push(this.render(kind, 0))
     const spec = BANKS[kind]
     if (bank.length < spec.cap && !this.jobs.includes(kind)) this.jobs.push(kind)
     if (index !== undefined) return bank[index % bank.length]
+    return this.choose(kind, bank)
+  }
+  private recorded(kind: Kind) {
+    const name = RECORDED[kind]
+    return name && this.recordings.takes(name)
+  }
+  /** Any take but the ones heard last. */
+  private choose(kind: Kind | Shot, bank: AudioBuffer[]): AudioBuffer {
     const recent = (this.recent[kind] ??= [])
-    const keep = Math.min(recent.length, bank.length - 1, spec.cap >> 1)
+    const keep = Math.min(recent.length, bank.length - 1, 3)
     let choice = Math.floor(Math.random() * bank.length)
-    for (let tries = 0; tries < 4 && recent.slice(-keep).includes(choice) && keep > 0; tries++)
+    for (let tries = 0; tries < 6 && keep > 0 && recent.slice(-keep).includes(choice); tries++)
       choice = Math.floor(Math.random() * bank.length)
     recent.push(choice)
     if (recent.length > 6) recent.shift()
     return bank[choice]
   }
+  /** One recorded sound on the channel of a voice; returns its end, or `at` while it is missing. */
+  private play(voice: Voice, name: Shot, at: number, gain: number, rate = 1, spread?: number): number {
+    const takes = this.recordings.takes(name)
+    return takes?.length ? this.shot(voice, this.choose(name, takes), at, gain, rate, spread) : at
+  }
 
   /** Ersetzt mit Wahrscheinlichkeit `p` später einen Klang der Art durch einen frisch erzeugten. */
   private refresh(kind: Kind, p: number): void {
-    if (chance(p) && !this.jobs.includes(kind)) this.jobs.push(kind)
+    if (chance(p) && !this.recorded(kind) && !this.jobs.includes(kind)) this.jobs.push(kind)
   }
 
   /** Höchstens ein Stück Klangerzeugung je Aufruf, damit kein Bild ruckelt. */
@@ -427,6 +528,7 @@ export class Soundings {
     if (this.task) return this.advance()
     const kind = this.jobs.shift()
     if (!kind) return
+    if (kind !== 'pipe' && this.recorded(kind)) return this.work()
     if (kind === 'pipe') {
       const missing = this.pipes.findIndex(pipe => !pipe)
       if (missing < 0) return this.work()
@@ -574,6 +676,23 @@ export class Soundings {
 
   /** Schläge auf das heiße Eisen, dazwischen helle Taps auf den Amboss; manchmal Blasebalg oder Ablöschen. */
   private forge(start: number): number {
+    const beat = this.next('forge', start)
+    if (beat) {
+      let end = start
+      const count = 3 + Math.floor(random(0, 3))
+      for (let i = 0; i < count; i++) {
+        const at = beat.at + i * beat.every
+        end = this.shot('forge', this.take('heavy'), at, LEVEL.heavy * random(0.8, 1), random(0.995, 1.005))
+        // The hammer bounces on the bare anvil while the smith turns the iron.
+        if (chance(0.35)) {
+          const tap = at + beat.every * random(0.42, 0.5)
+          this.shot('forge', this.take('tap'), tap, LEVEL.tap * random(0.5, 0.9), random(0.998, 1.002))
+        }
+      }
+      if (chance(0.16)) this.shot('forge', this.take('bellows'), beat.at + beat.every * 1.5, LEVEL.bellows)
+      if (chance(0.06)) this.shot('forge', this.take('quench'), end, LEVEL.quench)
+      return beat.at + (count - 0.5) * beat.every
+    }
     let at = start
     let end = start
     if (chance(0.25)) {
@@ -598,6 +717,81 @@ export class Soundings {
     }
     if (chance(0.2)) end = this.shot('forge', this.take('quench'), at + random(0.6, 1.6), LEVEL.quench)
     this.refresh(pick(['heavy', 'tap'] as const), 0.2)
+    return end
+  }
+
+  /** The first blow after `start` on the audio clock, if the worker is in view and not too hasty to follow. */
+  private next(voice: Life, start: number) {
+    const beat = this.voices[voice].beat
+    if (!beat || beat.every < 0.3) return null
+    let at = this.ctx.currentTime + (beat.at - performance.now()) / 1000
+    while (at < start) at += beat.every
+    return { at, every: beat.every }
+  }
+
+  /** Axe or pick: a few strokes with the worker, or a short distant series on their own. */
+  private blows(voice: Life, start: number, name: Shot, level: number): number {
+    if (!this.recordings.takes(name)) return start + 1
+    const beat = this.next(voice, start) ?? { at: start, every: random(1.1, 1.5) }
+    const count = 3 + Math.floor(random(0, 4))
+    for (let i = 0; i < count; i++)
+      this.play(voice, name, beat.at + i * beat.every, level * random(0.75, 1), random(0.96, 1.04))
+    if (voice === 'axe' && chance(0.25)) this.play(voice, 'logs', beat.at + count * beat.every, LEVEL.wood)
+    return beat.at + (count - 0.5) * beat.every
+  }
+
+  /** Carpenters: nails go in with three to six blows, in between they saw or plane. */
+  private site(start: number): number {
+    const kind = Math.random()
+    if (kind < 0.3) return this.play('site', 'saw', start, LEVEL.saw * random(0.8, 1), random(0.94, 1.04))
+    if (kind < 0.42) return this.play('site', 'plane', start, LEVEL.plane, random(0.95, 1.05))
+    if (kind < 0.52) return this.play('site', 'logs', start, LEVEL.wood, random(0.9, 1.05))
+    let at = start
+    const spread = random(-0.3, 0.3)
+    for (let nail = random(0, 2.4) | 0; nail >= 0; nail--) {
+      const rate = random(0.9, 1.1),
+        pace = random(0.27, 0.42)
+      for (let i = 3 + Math.floor(random(0, 4)); i > 0; i--) {
+        this.play('site', 'hammer', at, LEVEL.hammer * random(0.65, 1), rate * random(0.985, 1.02), spread)
+        at += pace * random(0.95, 1.05)
+      }
+      at += random(0.6, 1.5)
+    }
+    return at
+  }
+
+  /** Hens talk to themselves. The cock has something to say when the night is nearly over. */
+  private yard(start: number): number {
+    if (this.night > 0.7) return start + 1
+    if (this.night > 0.12 ? chance(0.4) : chance(0.05))
+      return this.play(
+        'hens',
+        'rooster',
+        start,
+        LEVEL.rooster * random(0.7, 1),
+        random(0.94, 1.06),
+        random(-0.4, 0.4)
+      )
+    if (chance(0.07)) return this.play('hens', 'geese', start, LEVEL.goose, random(0.95, 1.05), random(-0.5, 0.5))
+    let end = start
+    for (let i = 1 + Math.floor(random(0, 3)); i > 0; i--)
+      end = this.play(
+        'hens',
+        'hen',
+        end + random(0, 0.8),
+        LEVEL.hen * random(0.5, 1),
+        random(0.93, 1.1),
+        random(-0.5, 0.5)
+      )
+    return end
+  }
+
+  private pasture(start: number): number {
+    let end = start
+    for (let i = 1 + Math.floor(random(0, 2.6)); i > 0; i--) {
+      const level = LEVEL.sheep * random(0.5, 1)
+      end = this.play('herd', 'sheep', end + random(0, 1.4), level, random(0.92, 1.08), random(-0.7, 0.7))
+    }
     return end
   }
 
@@ -664,6 +858,13 @@ export class Soundings {
 
   /** Ein Spielmann mit Einhandflöte und Trommel spielt einen kurzen Tanz in D-Dorisch. */
   private fest(start: number): number {
+    const band = this.dance()
+    if (band) {
+      const end = this.shot('fest', band, start, LEVEL.band)
+      this.shot('fest', this.take('applause'), end - 1.2, LEVEL.applause, random(0.96, 1.04))
+      this.shot('fest', this.take('cheer'), end - random(0.4, 0.9), LEVEL.cheer, 1, random(-0.3, 0.3))
+      return end + 1
+    }
     const tune = composeDance()
     for (const { at, midi, length, accent } of tune.notes) {
       const { buffer, rate } = this.pipe(midi)
@@ -974,6 +1175,11 @@ const WARM: Record<Voice, Job[]> = {
   mill: ['rumble', 'swish', 'creak', 'knock', 'groan'],
   fest: ['pipe', 'taborBass', 'taborLight', 'applause', 'cheer'],
   cart: ['rumble', 'squeak', 'clunk', 'hoof'],
+  axe: [],
+  pick: [],
+  site: [],
+  hens: [],
+  herd: [],
 }
 
 const BANKS: Record<Kind, BankSpec> = {

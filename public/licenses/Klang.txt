@@ -1,0 +1,87 @@
+Sounds of Auenwacht
+
+The recordings below are licensed under Creative Commons Attribution 4.0
+International, https://creativecommons.org/licenses/by/4.0/ and were cut,
+cleaned, pitched and mixed for this game.
+
+Sword Clash (Gravity Sound)
+  by Gravity Sound
+  https://commons.wikimedia.org/wiki/File:Sword_Clash_(Gravity_Sound).mp3
+Sword Clash 2 (Gravity Sound)
+  by Gravity Sound
+  https://commons.wikimedia.org/wiki/File:Sword_Clash_2_(Gravity_Sound).mp3
+Sword Clash 3 (Gravity Sound)
+  by Gravity Sound
+  https://commons.wikimedia.org/wiki/File:Sword_Clash_3_(Gravity_Sound).mp3
+Sword Clash 4 (Gravity Sound)
+  by Gravity Sound
+  https://commons.wikimedia.org/wiki/File:Sword_Clash_4_(Gravity_Sound).mp3
+Sword Clash 5 (Gravity Sound)
+  by Gravity Sound
+  https://commons.wikimedia.org/wiki/File:Sword_Clash_5_(Gravity_Sound).mp3
+WWS Blacksmith8217sanvil
+  by Work With Sounds / La Fonderie
+  https://commons.wikimedia.org/wiki/File:WWS_Blacksmith8217sanvil.ogg
+WWS Smithysteelforging2
+  by Work With Sounds / Museum of Municipal Engineering
+  https://commons.wikimedia.org/wiki/File:WWS_Smithysteelforging2.ogg
+WWS Smithyblacksmithbellows1
+  by Work With Sounds / Museum of Municipal Engineering
+  https://commons.wikimedia.org/wiki/File:WWS_Smithyblacksmithbellows1.ogg
+WWS Waterpouredonthefireforge
+  by Work With Sounds / La Fonderie
+  https://commons.wikimedia.org/wiki/File:WWS_Waterpouredonthefireforge.ogg
+WWS Wheelwrightwoodchiseling
+  by Work With Sounds / Museum of Municipal Engineering
+  https://commons.wikimedia.org/wiki/File:WWS_Wheelwrightwoodchiseling.ogg
+WWS Wheelwrightwoodsaw
+  by Work With Sounds / Museum of Municipal Engineering
+  https://commons.wikimedia.org/wiki/File:WWS_Wheelwrightwoodsaw.ogg
+WWS Wheelwrightwoodplaning
+  by Work With Sounds / Museum of Municipal Engineering
+  https://commons.wikimedia.org/wiki/File:WWS_Wheelwrightwoodplaning.ogg
+WWS Shoemakerhammeringwoodennails
+  by Work With Sounds / Technical Museum of Slovenia
+  https://commons.wikimedia.org/wiki/File:WWS_Shoemakerhammeringwoodennails.ogg
+WWS Woodenbarrel
+  by Work With Sounds / La Fonderie
+  https://commons.wikimedia.org/wiki/File:WWS_Woodenbarrel.ogg
+WWS Creakingfloors
+  by Work With Sounds / Torsten Nilsson
+  https://commons.wikimedia.org/wiki/File:WWS_Creakingfloors.ogg
+WWS Poultryenclosure
+  by Work With Sounds / Museum of Municipal Engineering
+  https://commons.wikimedia.org/wiki/File:WWS_Poultryenclosure.ogg
+WWS Cattleshed
+  by Work With Sounds / Museum of Municipal Engineering
+  https://commons.wikimedia.org/wiki/File:WWS_Cattleshed.ogg
+WWS Clatterofhorseshoesonthepavement
+  by Work With Sounds / Museum of Municipal Engineering
+  https://commons.wikimedia.org/wiki/File:WWS_Clatterofhorseshoesonthepavement.ogg
+Common Blackbird song (Turdus merula)
+  by Diana Tudor
+  https://commons.wikimedia.org/wiki/File:Common_Blackbird_song_(Turdus_merula).ogg
+Gentle wind after shower accompanied by thunders
+  by CutSomeSlackenstein
+  https://commons.wikimedia.org/wiki/File:Gentle_wind_after_shower_accompanied_by_thunders.ogg
+WWS Bellfoundry8211firsttrialofthebell
+  by Work With Sounds / Museum of Municipal Engineering
+  https://commons.wikimedia.org/wiki/File:WWS_Bellfoundry8211firsttrialofthebell.ogg
+Sword Swipe (Gravity Sound)
+  by Gravity Sound
+  https://commons.wikimedia.org/wiki/File:Sword_Swipe_(Gravity_Sound).mp3
+WWS FloatingmillgrindingstonesIslandofLove
+  by Work With Sounds / Technical Museum of Slovenia
+  https://commons.wikimedia.org/wiki/File:WWS_FloatingmillgrindingstonesIslandofLove.ogg
+WWS Fireoftheforge
+  by Work With Sounds / La Fonderie
+  https://commons.wikimedia.org/wiki/File:WWS_Fireoftheforge.ogg
+
+The remaining recordings are in the public domain. docs/ASSETS.md in the source
+code names every one of them.
+
+Instruments: Versilian Community Sample Library and VSCO 2 Community Edition by
+Versilian Studios, CC0 1.0. The music itself is part of Auenwacht (MIT).
+
+Voices: invented and spoken by Qwen3-TTS (Apache License 2.0). They belong to
+no real person.

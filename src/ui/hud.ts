@@ -130,13 +130,23 @@ function status(a: App) {
     return action(
       'unfollow',
       'Blick lösen',
-      svg(a.following.who === 'pilgrim' ? 'book' : a.following.who === 'wagon' ? 'mark' : 'shield') +
+      svg(
+        a.following.who === 'person'
+          ? 'people'
+          : a.following.who === 'pilgrim'
+            ? 'book'
+            : a.following.who === 'wagon'
+              ? 'mark'
+              : 'shield'
+      ) +
         '<b>' +
-        (a.following.who === 'pilgrim'
-          ? 'Bei den Pilgern'
-          : a.following.who === 'wagon'
-            ? 'Beim Wagen'
-            : 'Trupp ' + a.following.id) +
+        (a.following.who === 'person'
+          ? 'Bei ' + a.folk.name
+          : a.following.who === 'pilgrim'
+            ? 'Bei den Pilgern'
+            : a.following.who === 'wagon'
+              ? 'Beim Wagen'
+              : 'Trupp ' + a.following.id) +
         '</b>' +
         svg('close'),
       'banner',
@@ -223,6 +233,8 @@ export class Hud {
         e.preventDefault()
         void a.act('enter')
       }
+      if ((e.target as Element).id === 'land-number' && e.key === 'Enter' && !e.repeat)
+        void a.act('explore:' + (e.target as HTMLInputElement).value.replace(/\s/g, ''))
     })
     this.root.addEventListener('input', e => {
       const element = e.target

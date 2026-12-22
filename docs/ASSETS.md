@@ -9,7 +9,7 @@ Alle Gebäude, Burgen, Brücken, Mauern, Bäume, Kornfelder, Handkarren, Mensche
 * [boughs.png](../src/art/boughs.png) enthält vier eigens gezeichnete Zweige von Eiche, Buche, Birke und Tanne. Sie sitzen auf dreidimensionalen Ästen und werfen auch beim Windstoß feine Schatten.
 * [atlas.png](../src/art/atlas.png) enthält 16 für Auenwacht mit OpenAI ImageGen erzeugte Symbole für Waren und Befehle. Die Ressource wird als Ganzes geladen. Die Schaltflächen wählen ihren Ausschnitt per CSS. Der genaue Auftrag folgt unten.
 * Die fünf Tafeln im [Buch des Burgvogts](BUCH.md) sind Aufnahmen aus der laufenden Partie. [Die Bildfolge](../scripts/chronicle.mjs) bedient die tatsächlichen Spielregeln und den freien Blick über das Tal.
-* Die [Klanglandschaft](../src/audio.ts) kombiniert gefiltertes Rauschen, synthetisierte Instrumente und kurze Signale. Vom Spiel werden keine Audiodateien heruntergeladen.
+* Musik, Stimmen und Geräusche haben ihre [eigene Seite weiter unten](#klang).
 
 Die ersten drei Befehle im folgenden Block bereiten die Umgebung vor. Mit den restlichen lassen sich Vorschaubilder und App-Symbole neu erzeugen.
 
@@ -24,6 +24,76 @@ node scripts/chronicle.mjs
 ```
 
 Die lokalen Schriften Alegreya, Cinzel und Source Sans 3 stehen unter der SIL Open Font License. Siehe die [mitgelieferten Lizenztexte](../public/licenses) für die Schriften, Three.js, QRCodeGenerator, die Tauri-API und die Rust-Abhängigkeiten. Der eigene Code steht unter der [MIT-Lizenz](../LICENSE). Die eigenen Grafiken dürfen im selben Umfang verwendet werden, soweit Rechte daran bestehen.
+
+## Klang
+
+Alle Dateien liegen unter [public/voice](../public/voice), [public/music](../public/music) und [public/sound](../public/sound). Das Spiel lädt sie erst, wenn sie gebraucht werden. Bis dahin und ohne Netz springen im Browser erzeugte Klänge aus [soundings.ts](../src/soundings.ts) und [audio.ts](../src/audio.ts) ein. Die Werkzeuge dazu stehen in [scripts/audio](../scripts/audio).
+
+### Stimmen
+
+Die gesprochenen Zeilen stammen aus dem Sprachmodell [Qwen3-TTS 1.7B](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache-2.0) und wurden auf dem eigenen Rechner erzeugt. Jede Stimme ist erfunden: [roles.json](../scripts/audio/roles.json) beschreibt sie in Worten, [voices.py](../scripts/audio/voices.py) lässt sie eine Probe sprechen und danach ihre Zeilen. Aufnahmen wirklicher Menschen waren nicht beteiligt. [finish.py](../scripts/audio/finish.py) hört jede Zeile mit einer Spracherkennung ab und gleicht Lautstärke und Länge an. Aus denselben Stimmen bestehen das Gemurmel am Markt, die Rufe im Gefecht und der Jubel beim Fest.
+
+### Musik
+
+Die elf Stücke in [score.py](../scripts/audio/score.py) sind für Auenwacht geschrieben und stehen unter der [MIT-Lizenz](../LICENSE). Sie erklingen auf Instrumenten aus zwei Sammlungen von Versilian Studios, beide unter CC0 1.0: der [Versilian Community Sample Library](https://github.com/sgossner/VCSL) und der [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE). Von dort kommen auch das Horn vom Wachturm, die Trommeln des Spielmanns und das Holz unter den Schaltflächen.
+
+### Aufnahmen
+
+[effects.py](../scripts/audio/effects.py) schneidet, reinigt und stimmt die folgenden Aufnahmen ab. Alle sind also bearbeitet. Grillen und Applaus rechnet das Skript selbst.
+
+| Klang | Aufnahme | Urheber | Lizenz |
+| --- | --- | --- | --- |
+| Klingen | [Sword Clash (Gravity Sound)](https://commons.wikimedia.org/wiki/File:Sword_Clash_(Gravity_Sound).mp3) | Gravity Sound | CC BY 4.0 |
+| Klingen | [Sword Clash 2 (Gravity Sound)](https://commons.wikimedia.org/wiki/File:Sword_Clash_2_(Gravity_Sound).mp3) | Gravity Sound | CC BY 4.0 |
+| Klingen | [Sword Clash 3 (Gravity Sound)](https://commons.wikimedia.org/wiki/File:Sword_Clash_3_(Gravity_Sound).mp3) | Gravity Sound | CC BY 4.0 |
+| Klingen | [Sword Clash 4 (Gravity Sound)](https://commons.wikimedia.org/wiki/File:Sword_Clash_4_(Gravity_Sound).mp3) | Gravity Sound | CC BY 4.0 |
+| Klingen | [Sword Clash 5 (Gravity Sound)](https://commons.wikimedia.org/wiki/File:Sword_Clash_5_(Gravity_Sound).mp3) | Gravity Sound | CC BY 4.0 |
+| Amboss, schwer | [WWS Blacksmith8217sanvil](https://commons.wikimedia.org/wiki/File:WWS_Blacksmith8217sanvil.ogg) | Work With Sounds / La Fonderie | CC BY 4.0 |
+| Amboss, leicht | [WWS Smithysteelforging2](https://commons.wikimedia.org/wiki/File:WWS_Smithysteelforging2.ogg) | Work With Sounds / Museum of Municipal Engineering | CC BY 4.0 |
+| Blasebalg | [WWS Smithyblacksmithbellows1](https://commons.wikimedia.org/wiki/File:WWS_Smithyblacksmithbellows1.ogg) | Work With Sounds / Museum of Municipal Engineering | CC BY 4.0 |
+| Löschtrog | [WWS Waterpouredonthefireforge](https://commons.wikimedia.org/wiki/File:WWS_Waterpouredonthefireforge.ogg) | Work With Sounds / La Fonderie | CC BY 4.0 |
+| Axt, Scheite | [Sněžné, Vysočina, Czech Republic - chopping wood in the shed](https://archive.org/details/aporee_47547_54025) | martinpufin | gemeinfrei (PDM 1.0) |
+| Meißel | [WWS Wheelwrightwoodchiseling](https://commons.wikimedia.org/wiki/File:WWS_Wheelwrightwoodchiseling.ogg) | Work With Sounds / Museum of Municipal Engineering | CC BY 4.0 |
+| Säge | [WWS Wheelwrightwoodsaw](https://commons.wikimedia.org/wiki/File:WWS_Wheelwrightwoodsaw.ogg) | Work With Sounds / Museum of Municipal Engineering | CC BY 4.0 |
+| Hobel | [WWS Wheelwrightwoodplaning](https://commons.wikimedia.org/wiki/File:WWS_Wheelwrightwoodplaning.ogg) | Work With Sounds / Museum of Municipal Engineering | CC BY 4.0 |
+| Hammer | [WWS Shoemakerhammeringwoodennails](https://commons.wikimedia.org/wiki/File:WWS_Shoemakerhammeringwoodennails.ogg) | Work With Sounds / Technical Museum of Slovenia | CC BY 4.0 |
+| Klopfen, Rumpeln, dumpfer Treffer | [WWS Woodenbarrel](https://commons.wikimedia.org/wiki/File:WWS_Woodenbarrel.ogg) | Work With Sounds / La Fonderie | CC BY 4.0 |
+| Rumpeln | [Closing an old door](https://commons.wikimedia.org/wiki/File:Closing_an_old_door.ogg) | ezwa | gemeinfrei |
+| Knarren, Ächzen | [WWS Creakingfloors](https://commons.wikimedia.org/wiki/File:WWS_Creakingfloors.ogg) | Work With Sounds / Torsten Nilsson | CC BY 4.0 |
+| Hahn | [Medium rooster crowing](https://commons.wikimedia.org/wiki/File:Medium_rooster_crowing.ogg) | alys | gemeinfrei |
+| Hahn | [Small rooster crowing](https://commons.wikimedia.org/wiki/File:Small_rooster_crowing.ogg) | alys | gemeinfrei |
+| Hühner | [Hen announcing shes lain an egg](https://commons.wikimedia.org/wiki/File:Hen_announcing_shes_lain_an_egg.ogg) | alys | gemeinfrei |
+| Hühner | [WWS Poultryenclosure](https://commons.wikimedia.org/wiki/File:WWS_Poultryenclosure.ogg) | Work With Sounds / Museum of Municipal Engineering | CC BY 4.0 |
+| Gänse | [Geese Honking (distant)](https://commons.wikimedia.org/wiki/File:Geese_Honking_(distant).ogg) | U.S. Fish and Wildlife Service | gemeinfrei |
+| Schafe | [Eifelzoo, 54597, Deutschland - Soay-Schafe / Soay sheep](https://archive.org/details/aporee_28756_33123) | Matthes | gemeinfrei (PDM 1.0) |
+| Schafe | [Sheep bleating](https://commons.wikimedia.org/wiki/File:Sheep_bleating.ogg) | earthcalling | gemeinfrei |
+| Schafe | [WWS Cattleshed](https://commons.wikimedia.org/wiki/File:WWS_Cattleshed.ogg) | Work With Sounds / Museum of Municipal Engineering | CC BY 4.0 |
+| Schafe | [Corner of a sheep field in summer](https://commons.wikimedia.org/wiki/File:Corner_of_a_sheep_field_in_summer.ogg) | earthcalling | gemeinfrei |
+| Wiehern | [Stoppenberg, Essen, Deutschland - essen, bruch street, horse stable](https://archive.org/details/aporee_23393_27160) | Frank Schulte | gemeinfrei (PDM 1.0) |
+| Hufe | [WWS Clatterofhorseshoesonthepavement](https://commons.wikimedia.org/wiki/File:WWS_Clatterofhorseshoesonthepavement.ogg) | Work With Sounds / Museum of Municipal Engineering | CC BY 4.0 |
+| Waldkauz | [Fen Covert, Halesworth IP19 9NF, UK - Tawny owl in the darkening wood](https://archive.org/details/aporee_40802_46577) | Peter Cusack | gemeinfrei (PDM 1.0) |
+| Krähen | [Ticino River Park, Pavia, Italy - approaching crows nearby the river](https://archive.org/details/aporee_15133_17657) | Giovanni Raciti | gemeinfrei (PDM 1.0) |
+| Amsel | [Common Blackbird song (Turdus merula)](https://commons.wikimedia.org/wiki/File:Common_Blackbird_song_(Turdus_merula).ogg) | Diana Tudor | CC BY 4.0 |
+| Singdrossel | [Song thrush and woodpecker drumming, Vogelsang, ex Soviet base, Germany - Song thrush and woodpecker drumming](https://archive.org/details/aporee_27852_32098) | Peter Cusack | gemeinfrei (PDM 1.0) |
+| Nachtigall | [Moabit, Berlin, Germany - Midnight nightingale, crystal clear](https://archive.org/details/aporee_13424_15672) | Peter Cusack | gemeinfrei (PDM 1.0) |
+| Specht | [Punnetts Town, UK - Great Spotted Woodpecker Drumming](https://archive.org/details/aporee_34945_40172) | rubicana | gemeinfrei (PDM 1.0) |
+| ferner Donner | [Gentle wind after shower accompanied by thunders](https://commons.wikimedia.org/wiki/File:Gentle_wind_after_shower_accompanied_by_thunders.ogg) | CutSomeSlackenstein | CC BY 4.0 |
+| Kirchenglocke, kleine Glocke | [WWS Bellfoundry8211firsttrialofthebell](https://commons.wikimedia.org/wiki/File:WWS_Bellfoundry8211firsttrialofthebell.ogg) | Work With Sounds / Museum of Municipal Engineering | CC BY 4.0 |
+| Hieb, Pfeil | [Sword Swipe (Gravity Sound)](https://commons.wikimedia.org/wiki/File:Sword_Swipe_(Gravity_Sound).mp3) | Gravity Sound | CC BY 4.0 |
+| Bach | [Heinerscheid, Luxemburg - Kalborn, Kalborn Mill, small stream](https://archive.org/details/aporee_14413_16780) | Frank Schulte | gemeinfrei (PDM 1.0) |
+| Seeufer | [Rubikiai lake, Lithuania, shore sand](https://archive.org/details/aporee_54205_61969) | alas23/sala | gemeinfrei (PDM 1.0) |
+| Wind | [Tandel, Luxemburg - Longsdorf, wind coming up the hill](https://archive.org/details/aporee_14378_16732) | Frank Schulte | gemeinfrei (PDM 1.0) |
+| Wind im Winter | [Former rail line, Jindřichovice pod Smrkem, Czechia - wind in the forest trees](https://archive.org/details/aporee_37592_43037) | john grzinich | gemeinfrei (PDM 1.0) |
+| Wald im Wind | [Vastse-Kuuste, Põlva County, Estonia - Wind in forest](https://archive.org/details/aporee_27288_31439) | Veljo Runnel | gemeinfrei (PDM 1.0) |
+| Vögel am Morgen | [Dlouhý Důl 21, 407 47 Krásná Lípa, Czechia - Birds dawn chorus and wesps](https://archive.org/details/aporee_49119_55971) | Milos Vojtěchovsky | gemeinfrei (PDM 1.0) |
+| Vögel am Tag | [Erlangen, Deutschland - birds at moenau forest](https://archive.org/details/aporee_17972_20879) | schnaitheim | gemeinfrei (PDM 1.0) |
+| Frösche | [Night with frogs, Tartu, Estonia - Frog chorus](https://archive.org/details/aporee_17778_20664) | Veljo Runnel | gemeinfrei (PDM 1.0) |
+| Regen | [Howwell wood, Hemsworth, UK - Rain in forest](https://archive.org/details/aporee_25787_29851) | RorySmith | gemeinfrei (PDM 1.0) |
+| Mahlwerk | [WWS FloatingmillgrindingstonesIslandofLove](https://commons.wikimedia.org/wiki/File:WWS_FloatingmillgrindingstonesIslandofLove.ogg) | Work With Sounds / Technical Museum of Slovenia | CC BY 4.0 |
+| Schmiedefeuer | [WWS Fireoftheforge](https://commons.wikimedia.org/wiki/File:WWS_Fireoftheforge.ogg) | Work With Sounds / La Fonderie | CC BY 4.0 |
+| Lagerfeuer | [Dartington, Devon, UK - soundcamp2015dartington crackling fire](https://archive.org/details/aporee_27776_32009) | TonyW | gemeinfrei (PDM 1.0) |
+
+„Work With Sounds“ ist ein Vorhaben europäischer Technikmuseen, die Klänge verschwindender Arbeit bewahren. Der Nachweis für alle Aufnahmen unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) liegt dem Spiel als [Klang.txt](../public/licenses/Klang.txt) bei.
 
 ## Auftrag für das Symbolblatt
 

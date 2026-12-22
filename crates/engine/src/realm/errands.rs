@@ -241,11 +241,11 @@ impl Realm {
             return Err("Vollendet zuerst eine der laufenden Fahrten oder Wachen.".into());
         }
         let brisk = self.diet.fresh_horses();
-        let place = PLACES[quest.place];
+        let place = game.place(quest.place);
         let (at, mut road, ticks) = if quest.task == Watch {
             (place.door(), vec![], 25 * HZ)
         } else {
-            let g = ground(game.land);
+            let g = game.ground();
             let grid = Grid::new(g, &game.towns, 0, Travel::Supply);
             let road = if quest.seal.is_some() {
                 grid.route(gate(0), place.door())
@@ -261,7 +261,7 @@ impl Realm {
         }
         game.towns[0].pay(quest.price)?;
         let waits = matches!(quest.task, Watch | Escort);
-        let name = place_name(&game.towns[0], quest.place);
+        let name = place_name(game, quest.place);
         let message = match quest.task {
             _ if quest.seal.is_some() => {
                 format!("Euer Brief reist nach {name}. Bei der Ankunft wird Eure Wahl besiegelt.")
@@ -360,7 +360,7 @@ impl Realm {
         if self.parish.working(2, game) {
             credit(&mut game.towns[0].stock, [0, 0, 0, 0, 0, 0, 2]);
         }
-        let name = place_name(&game.towns[0], q.place);
+        let name = place_name(game, q.place).to_string();
         let text = if self.steward.errand == Some(q.id) {
             format!(
                 "{name} · Der Vogt hat die Bitte erfüllt. Euer Ansehen steigt um {}.",
@@ -384,9 +384,9 @@ impl Realm {
                 || w.wait == Some(Delay::Road) && game.tick.is_multiple_of(3 * HZ)
             {
                 w.redraw = false;
-                let g = ground(game.land);
+                let g = game.ground();
                 if let Some(mut new) = Grid::new(g, &game.towns, 0, Travel::Supply)
-                    .route(w.at, PLACES[w.quest.place].door())
+                    .route(w.at, game.place(w.quest.place).door())
                 {
                     w.left = duration(&new, w.brisk);
                     w.duration = w.duration.max(w.left);

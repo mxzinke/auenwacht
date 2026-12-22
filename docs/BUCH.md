@@ -132,6 +132,7 @@ Ein guter erster Versuch ist die Teilung der Wache. Schickt je einen Speertrupp 
 | Bauen, Volk, Wache, Hof, Karte | 1 bis 5 |
 | Ein Brief liegt am Rand | Antippen, lesen, antworten. Oder den Vogt entscheiden lassen. |
 | Jahreszeit, Ernte und Feiertage | Das Datum oben rechts antippen |
+| Mit den Leuten reden | Auf jemanden zeigen und klicken oder tippen. Jeder hat einen Namen und etwas zu sagen. |
 | Mehrere Trupps | Umschalt halten und wählen oder einen Rahmen ziehen |
 | Alle zur Wache | G |
 | Den Bauplan um eine Achteldrehung wenden | R |

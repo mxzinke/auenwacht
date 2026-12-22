@@ -102,6 +102,8 @@ export function preferences(): Settings {
       s.auto = !stored.quality || stored.quality === 'normal'
       if (s.auto) s.quality = quality
     }
+    // Until the valley got its voices, silence was the default and not a choice.
+    if (stored.mix?.voices === undefined) s.sound = s.music = true
     const volume = s.mix
     s.mix = { ...levels }
     for (const key of Object.keys(levels) as (keyof Mix)[]) {

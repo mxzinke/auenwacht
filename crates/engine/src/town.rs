@@ -749,7 +749,7 @@ pub fn can_place(
                 "Baut im Umkreis Eurer Burgen. Eine neue Burg erschließt weiteres Land.".into(),
             );
         }
-        if crate::march::PLACES.iter().any(|p| {
+        if ground.places.iter().any(|p| {
             distance(p.at, at) < p.radius() + radius + 0.25 || distance(p.door(), at) < radius + 0.5
         }) {
             return Err("Lasst dem Ort seine Zufahrt.".into());
@@ -757,7 +757,7 @@ pub fn can_place(
         if distance(gate(0), at) < radius + 0.7 {
             return Err("Haltet das Burgtor frei.".into());
         }
-        if let Some(name) = crate::march::croft_at(at, radius + 0.22) {
+        if let Some(name) = ground.croft_at(at, radius + 0.22) {
             return Err(format!("Dieser Acker gehört den Bauern von {name}."));
         }
     }

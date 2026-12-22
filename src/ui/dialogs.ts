@@ -4,6 +4,7 @@ import { grades } from '../world/quality'
 import { letterCard } from './post'
 import { version } from '../../package.json'
 import { mapView } from './cartography'
+import { landTitle } from './lands'
 import qr from 'qrcode-generator'
 import type { App } from '../app'
 import { desktop } from '../engine'
@@ -310,6 +311,7 @@ function menu(a: App) {
     '<header class="menu-top"><img src="./crest.svg" alt=""><h2>' +
     (named ? escape(stronghold(a.state, a.side, a.nearbyCastle)) : 'Auenwacht') +
     '</h2>' +
+    (named && a.state.realm ? '<small>' + landTitle(a) + '</small>' : '') +
     (named ? action('rename:' + a.nearbyCastle, 'Name ändern', 'Umbenennen', 'quiet', false, '') : '') +
     iconBtn('dismiss', 'Schließen', 'close', 'tiny') +
     '</header><nav class="entries">' +
