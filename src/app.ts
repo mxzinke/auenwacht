@@ -53,6 +53,7 @@ import { describe } from './ui/icons'
 import { doorOf, newDesk, readDesk, type Desk, type Door } from './ui/doors'
 import { entrusted, heralded, settled, type Matter } from './ui/post'
 import { Parley } from './folk/parley'
+import { Vogt } from './steward'
 
 const error = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const nextPaint = () =>
@@ -131,6 +132,7 @@ export class App {
   box: { x: number; y: number; u: number; v: number } | null = null
   readonly hud = new Hud(this)
   readonly folk = new Parley(this)
+  readonly vogt = new Vogt()
   private input = new Input(this, canvas)
   private sound = new Soundscape()
   private lastListen = -1000
@@ -599,6 +601,7 @@ export class App {
     if (this.gather) this.gather = this.gather.filter(id => this.units.some(u => u.id === id && u.hp))
     this.world.refresh(s)
     this.folk.watch(s)
+    this.vogt.watch(this)
     const now = performance.now()
     if (now - this.lastUi >= 170 || s.tick === old.tick || this.paused || s.winner !== null || s.raid !== old.raid) {
       this.hud.draw()

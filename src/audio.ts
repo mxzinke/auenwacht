@@ -77,6 +77,14 @@ const STRUCK: Partial<Record<Cue, { shots: Shot[]; gain: number; at?: number[] }
   bow: { shots: ['arrow'], gain: 0.07 },
   hit: { shots: ['sword', 'sword', 'thud'], gain: 0.1 },
 }
+/** Vieh antwortet mit einer Aufnahme: Name, Lautstärke, Tonhöhe. */
+const CALLS: Record<string, [Shot, number, number]> = {
+  hen: ['hen', 0.3, 1],
+  rooster: ['rooster', 0.22, 1],
+  goose: ['geese', 0.22, 1],
+  sheep: ['sheep', 0.3, 1],
+  blackSheep: ['sheep', 0.3, 0.86],
+}
 const CALM: Surroundings = {
   season: null,
   raid: false,
@@ -190,7 +198,27 @@ export class Soundscape {
   speak(id: string, manner?: Manner): Promise<number> {
     if (!this.graph || !this.speech || !this.enabled || !this.volume.voices || document.hidden)
       return Promise.resolve(0)
+    if (Object.hasOwn(CALLS, id)) return this.call(id, manner)
     return this.speech.say(id, manner)
+  }
+  private async call(id: string, { pan = 0, distance = 0 }: Manner = {}): Promise<number> {
+    const [shot, gain, rate] = CALLS[id]
+    let takes = this.recordings?.takes(shot)
+    if (!takes) {
+      // Der erste Ruf wartet kurz auf seine Aufnahme.
+      await new Promise(done => setTimeout(done, 600))
+      takes = this.recordings?.takes(shot)
+    }
+    if (!takes?.length || !this.graph) return 0
+    const { ctx, voices } = this.graph,
+      buffer = pick(takes)
+    const source = new AudioBufferSourceNode(ctx, { buffer, playbackRate: rate * random(0.95, 1.05) })
+    const level = new GainNode(ctx, { gain: (gain * 1.6) / (1 + (distance / 30) ** 1.5) })
+    const side = new StereoPannerNode(ctx, { pan })
+    source.connect(level).connect(side).connect(voices)
+    source.onended = () => side.disconnect()
+    source.start()
+    return buffer.duration
   }
   /** Wer spricht, dem machen Musik und Landschaft Platz. */
   private duck(speaking: boolean) {

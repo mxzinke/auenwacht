@@ -110,7 +110,12 @@ function lines(a: App): Word {
 /** The first steps are spoken in full. A word of thanks closes each one. */
 function speech(a: App): (Word & { rest: string }) | undefined {
   const s = a.state,
-    r = s.realm
+    r = s.realm,
+    remark = !a.net && a.vogt.remark?.text
+  if (r && remark) {
+    const stop = remark.search(/[.?!] /) + 1
+    return { ...lines(a), say: remark.slice(0, stop), rest: remark.slice(stop + 1) }
+  }
   if (!r || !a.settings.tips || r.attack || r.chapter > 9) return
   const first = a.town.buildings.find(b => b?.kind === 'woodcutter')
   const look = a.touch
@@ -125,7 +130,7 @@ function speech(a: App): (Word & { rest: string }) | undefined {
     if (!first && !a.tool)
       return {
         say: 'Willkommen auf ' + a.homeName + '.',
-        rest: 'Ein Turm, eine Handvoll treuer Seelen und viel Arbeit. Mit Holz fängt alles an.',
+        rest: 'Das Tal gehört nun Euch. Die Mäuse im Kornspeicher leider auch. ' + (a.vogt.step?.text ?? ''),
         label: 'Zeigt mir einen Platz',
         act: 'suggest',
       }
@@ -144,7 +149,7 @@ function speech(a: App): (Word & { rest: string }) | undefined {
         (need?.roof
           ? roof
           : r.chapter < calls.length
-            ? calls[r.chapter]
+            ? (a.vogt.step?.text ?? calls[r.chapter])
             : 'Auf der Karte warten Nachbarn, Ruinen und allerlei Gerede.'),
       label: need ? need.plan.name + ' planen' : 'Danke, Vogt',
       act: need ? 'suggest' : 'heard',
