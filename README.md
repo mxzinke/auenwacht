@@ -53,7 +53,7 @@ Die Mac-App ist nicht von Apple beglaubigt. Beim ersten Start müsst Ihr sie unt
 
 ## Werkstatt
 
-Die Spielregeln laufen in einer eigenen Engine in Rust, im Browser als WebAssembly und auf dem Rechner direkt. Das Bild zeichnet Three.js mit eigenem Licht, eigener Farbgebung und durchweg erzeugten Modellen. Stimmen und Musik sind für Auenwacht entstanden.
+Die Spielregeln laufen in einer eigenen Engine in Rust, im Browser als WebAssembly und auf dem Rechner direkt. Das Bild zeichnet Three.js mit eigenem Licht, eigener Farbgebung und Modellen, die fast alle im Code entstehen. Die Menschen beruhen auf dem freien Grundkörper von MakeHuman. Stimmen und Musik sind für Auenwacht entstanden.
 
 * [Mitwirken](CONTRIBUTING.md): Aufbau, Bauen und Prüfen
 * [Bilder und Klänge](docs/ASSETS.md): Herkunft und Lizenzen

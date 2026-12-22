@@ -40,8 +40,12 @@
   min-width: 0;
 }
 .panel-top .model {
+  flex: none;
   width: 46px;
   height: 46px;
+}
+.panel-top .model:has(> .badge) {
+  margin-right: 4px;
 }
 #panel > .tabs {
   margin: 0 -10px 12px;

@@ -319,6 +319,7 @@ fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) 
             (Kind::Smelter, p.count(Kind::Smelter) < 2 && p.g.tick > 9600),
             (Kind::Quarry, p.count(Kind::Quarry) < 2),
             (Kind::Fisher, p.count(Kind::Fisher) < 1),
+            (Kind::Hunter, p.count(Kind::Hunter) < 1),
             (Kind::Armoury, p.count(Kind::Armoury) < 1),
             (Kind::Bakery, p.count(Kind::Bakery) < 2),
             (Kind::Woodcutter, p.count(Kind::Woodcutter) < 2),
