@@ -31,15 +31,15 @@ Alle Dateien liegen unter [public/voice](../public/voice), [public/music](../pub
 
 ### Stimmen
 
-Die gesprochenen Zeilen stammen aus dem Sprachmodell [Qwen3-TTS 1.7B](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache-2.0) und wurden auf dem eigenen Rechner erzeugt. Jede Stimme ist erfunden: [roles.json](../scripts/audio/roles.json) beschreibt sie in Worten, [voices.py](../scripts/audio/voices.py) lässt sie eine Probe sprechen und danach ihre Zeilen. Aufnahmen wirklicher Menschen waren nicht beteiligt. [finish.py](../scripts/audio/finish.py) hört jede Zeile mit einer Spracherkennung ab und gleicht Lautstärke und Länge an. Aus denselben Stimmen bestehen das Gemurmel am Markt, die Rufe im Gefecht und der Jubel beim Fest.
+Die gesprochenen Zeilen stammen aus dem Sprachmodell [Qwen3-TTS 1.7B](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache-2.0) und wurden auf dem eigenen Rechner erzeugt. Jede Stimme ist erfunden: [roles.json](../scripts/audio/roles.json) beschreibt sie in Worten, [voices.py](../scripts/audio/voices.py) lässt sie eine Probe sprechen und danach ihre Zeilen. Aufnahmen wirklicher Menschen waren nicht beteiligt. [finish.py](../scripts/audio/finish.py) hört jede Zeile mit einer Spracherkennung ab und gleicht Lautstärke und Länge an. Die Kommandos auf dem Übungsplatz und der Jubel beim Fest entstammen derselben Besetzung. Das Marktgemurmel kommt aus Siegburg.
 
 ### Musik
 
-Die elf Stücke in [score.py](../scripts/audio/score.py) sind für Auenwacht geschrieben und stehen unter der [MIT-Lizenz](../LICENSE). Sie erklingen auf Instrumenten aus zwei Sammlungen von Versilian Studios, beide unter CC0 1.0: der [Versilian Community Sample Library](https://github.com/sgossner/VCSL) und der [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE). Von dort kommen auch das Horn vom Wachturm, die Trommeln des Spielmanns und das Holz unter den Schaltflächen.
+Die vierzehn Stücke in [score.py](../scripts/audio/score.py) sind für Auenwacht geschrieben und stehen unter der [MIT-Lizenz](../LICENSE). Sie erklingen auf Instrumenten aus zwei Sammlungen von Versilian Studios, beide unter CC0 1.0: der [Versilian Community Sample Library](https://github.com/sgossner/VCSL) und der [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE). Von dort kommen auch das Horn vom Wachturm, die kurzen Streicherbögen, das tiefe Horn im Lager, die Trommeln der Marschkolonne und des Spielmanns und das Holz unter den Schaltflächen.
 
 ### Aufnahmen
 
-[effects.py](../scripts/audio/effects.py) schneidet, reinigt und stimmt die folgenden Aufnahmen ab. Alle sind also bearbeitet. Grillen und Applaus rechnet das Skript selbst.
+[effects.py](../scripts/audio/effects.py) schneidet, reinigt und stimmt die folgenden Aufnahmen ab. Alle sind also bearbeitet. Zum Grillenchor kommen einzelne synthetische Zirplaute hinzu. Den Applaus erzeugt das Skript selbst.
 
 | Klang | Aufnahme | Urheber | Lizenz |
 | --- | --- | --- | --- |
@@ -92,8 +92,20 @@ Die elf Stücke in [score.py](../scripts/audio/score.py) sind für Auenwacht ges
 | Mahlwerk | [WWS FloatingmillgrindingstonesIslandofLove](https://commons.wikimedia.org/wiki/File:WWS_FloatingmillgrindingstonesIslandofLove.ogg) | Work With Sounds / Technical Museum of Slovenia | CC BY 4.0 |
 | Schmiedefeuer | [WWS Fireoftheforge](https://commons.wikimedia.org/wiki/File:WWS_Fireoftheforge.ogg) | Work With Sounds / La Fonderie | CC BY 4.0 |
 | Lagerfeuer | [Dartington, Devon, UK - soundcamp2015dartington crackling fire](https://archive.org/details/aporee_27776_32009) | TonyW | gemeinfrei (PDM 1.0) |
+| Erzkarren | [WWS Woodenwagon.ogg](https://commons.wikimedia.org/wiki/File:WWS_Woodenwagon.ogg) | Work With Sounds / Museum of Municipal Engineering | CC BY 4.0 |
+| Teig | [WWS Bakery8211kneadingthedoughinapot1.ogg](https://commons.wikimedia.org/wiki/File:WWS_Bakery8211kneadingthedoughinapot1.ogg) | Work With Sounds / Museum of Municipal Engineering | CC BY 4.0 |
+| Backofen | [WWS Bakeryputtingbreadintothebreadoven4.ogg](https://commons.wikimedia.org/wiki/File:WWS_Bakeryputtingbreadintothebreadoven4.ogg) | Work With Sounds / Museum of Municipal Engineering | CC BY 4.0 |
+| Sold | [Coins dropped on wooden floor.ogg](https://commons.wikimedia.org/wiki/File:Coins_dropped_on_wooden_floor.ogg) | ezwa | gemeinfrei |
+| Schwein | [Pig grunt - Erdie.ogg](https://commons.wikimedia.org/wiki/File:Pig_grunt_-_Erdie.ogg) | erdie | CC BY 3.0 |
+| Ziege | [Herd of goats bleating.ogg](https://commons.wikimedia.org/wiki/File:Herd_of_goats_bleating.ogg) | stephan | gemeinfrei |
+| Katze | [Meow of a pleading cat.oga](https://commons.wikimedia.org/wiki/File:Meow_of_a_pleading_cat.oga) | Heismark | gemeinfrei |
+| Büchse | [01 Salute Cannon Reveille.ogg](https://commons.wikimedia.org/wiki/File:01_Salute_Cannon_Reveille.ogg) | US Military Academy, The Hellcats | gemeinfrei |
+| Rinder | [Cattle Market, St Joseph, MO, USA - Cows mooing in a stockyard in St Joseph, Missouri, USA.](https://archive.org/details/aporee_38610_44123) | Felix BLUME | gemeinfrei (PDM 1.0) |
+| Hund | [Colonel's House (south side), Kłodzko, Poland - 940 dog barking](https://archive.org/details/aporee_60407_69381) | Piotrek Zyla | gemeinfrei (PDM 1.0) |
+| Markt | [Siegburg, Deutschland - Rundgang über den mittelalterlichen Weihnachtsmarkt / Stroll through the medieval Christmas market](https://archive.org/details/aporee_26642_30743) | Matthes | gemeinfrei (PDM 1.0) |
+| Grillen | [La Coursonnière, 35140 Saint-Ouen-des-Alleux, France - Crickets Chorus near the Couesnon.](https://archive.org/details/aporee_50831_57991) | Guillaume Capsowl Voisin | gemeinfrei (PDM 1.0) |
 
-„Work With Sounds“ ist ein Vorhaben europäischer Technikmuseen, die Klänge verschwindender Arbeit bewahren. Der Nachweis für alle Aufnahmen unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) liegt dem Spiel als [Klang.txt](../public/licenses/Klang.txt) bei.
+„Work With Sounds“ ist ein Vorhaben europäischer Technikmuseen, die Klänge verschwindender Arbeit bewahren. Der Nachweis für alle Aufnahmen unter [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) und [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) liegt dem Spiel als [Klang.txt](../public/licenses/Klang.txt) bei.
 
 ## Auftrag für das Symbolblatt
 

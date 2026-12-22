@@ -55,6 +55,16 @@ export const descriptions: Record<Kind, string> = {
   powder: 'Aus Holzkohle und Salpeter wird Pulver. Jeder Schuss der Steinbüchse verbraucht ein Fass.',
   minster:
     'Ein Bauwerk für Generationen. Fünf Abschnitte unter Eurem Baumeister, danach bewundert Euch die ganze Mark.',
+  sawmill: 'Aus zwei Stämmen werden drei Bretter. An einem Bach treibt das Wasser die Säge.',
+  hops: 'Hopfen klettert an hohen Stangen. Im Herbst gibt es am meisten, im Winter nichts.',
+  brewery: 'Aus zwei Korn und einem Hopfen werden vier Fass Bier. Am Wasser geht es rascher.',
+  tavern: 'Schenkt nach jeder Mahlzeit Bier aus, an reichen Tagen Wein. Das hebt die Laune und bringt Zapfgeld.',
+  vineyard: 'Die Trauben reifen im Herbst. An einem Südhang geht die Arbeit schneller.',
+  press: 'Aus drei Trauben werden zwei Fass Wein für Schenke, Münster und Markt.',
+  sheepfold: 'Schafe und Rinder geben Wolle und Häute, je nachdem, was gerade fehlt.',
+  tannery:
+    'Aus zwei Häuten wird Leder für Sättel und Rüstungen. Braucht Wasser und stinkt. Haltet Abstand zu Wohnhäusern.',
+  weaver: 'Webt Wolle zu Tuch. Mit warmen Röcken verbrennt das Dorf im Winter nur halb so viel Holz.',
 }
 const roleText: Record<Job, string> = {
   spear: 'Speerträger im geschlossenen Schildwall werfen einen Sturmritt zurück.',

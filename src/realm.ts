@@ -33,6 +33,8 @@ export type Deed =
   | { act: 'answer'; pay: boolean }
   /** 0 lets the barrels in or pays the ransom, 1 looks closer, 2 declines. */
   | { act: 'parley'; choice: number }
+  /** Twenty casks of beer or ten of wine for the enemy, before he marches. */
+  | { act: 'toast'; wine: boolean }
 export type LordKey = 'kunz' | 'wulf' | 'adelgund' | 'pankraz' | 'ottokar'
 /** Which letter an enemy writes. The words are in folk/lines.json. */
 export type Tone = 'declare' | 'paid' | 'beaten' | 'triumph' | 'oath'
@@ -47,6 +49,8 @@ export interface Feud {
   host: Troop[]
   camp: Point | null
   attackers: number[]
+  /** They have had the lord's present and fight a quarter worse. */
+  tipsy: boolean
 }
 
 /** Mischief without a letter. See crates/engine/src/realm/plots.rs. */
@@ -163,7 +167,10 @@ export interface March {
     dues: number
     term: number
   }
-  borough: { meal: number; rounds: number; prices: number[][][] }
+  /** Pickings per load from spring to winter. */
+  seasons: { hops: number[]; vineyard: number[] }
+  /** `cups`: guests per cask and meal. `coats`: people per bale of cloth. */
+  borough: { cups: number; coats: number; meal: number; rounds: number; prices: number[][][] }
   diet: { tales: Tale[]; duties: { name: string; tale: string; prize: Goods }[]; winter: number }
   /** What kind of country this is, by name and in a sentence. */
   character: string
@@ -195,7 +202,12 @@ export interface March {
     lesson: number
   }
   plots: { clues: string[]; patience: number; nerves: number; bounty: number }
-  feuds: { lords: { key: LordKey; name: string; pride: number }[]; notice: number[]; muster: number }
+  feuds: {
+    lords: { key: LordKey; name: string; pride: number }[]
+    notice: number[]
+    muster: number
+    toast: [number, number][]
+  }
   /** People fed by one portion, by severity. */
   rations: number[]
   guide: Kind[]
@@ -290,6 +302,9 @@ export type Regard =
   | 'tribute'
   | 'wages'
   | 'minster'
+  | 'tavern'
+  | 'coats'
+  | 'stench'
 /** The present title and everything the next one asks for. */
 export interface Standing {
   rank: number
@@ -321,7 +336,16 @@ export interface Realm {
   /** Buildings introduced so far. A hint for the menu, never a lock. */
   known: Kind[]
   guilds: { wares: number[]; until: number[]; taxes: number }
-  borough: { serving: number; next: number; cold: boolean; short: boolean; trades: number[] }
+  /** `round`: 0 nothing, 1 beer, 2 wine in the tavern. `coats`: dressed for the winter. */
+  borough: {
+    round: 0 | 1 | 2
+    coats: boolean
+    serving: number
+    next: number
+    cold: boolean
+    short: boolean
+    trades: number[]
+  }
   diet: { seals: (number | null)[]; honours: number[]; charge: Charge | null; rounds: number }
   parish: {
     work: number | null
