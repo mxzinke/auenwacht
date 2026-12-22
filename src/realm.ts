@@ -93,6 +93,9 @@ export interface March {
   }
   borough: { meal: number; rounds: number; prices: number[][][] }
   diet: { tales: Tale[]; duties: { name: string; tale: string; prize: Goods }[]; winter: number }
+  /** What kind of country this is, by name and in a sentence. */
+  character: string
+  outlook: string
   places: Place[]
   crofts: Croft[]
   reach: number[]

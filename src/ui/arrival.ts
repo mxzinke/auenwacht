@@ -1,5 +1,6 @@
 import type { App } from '../app'
 import { nameField } from './names'
+import { landChoice } from './lands'
 import { action, svg, escape } from './icons'
 import { season } from '../realm'
 import { time } from '../state'
@@ -45,7 +46,7 @@ export function arrival(a: App) {
       <p>${escape(story)}</p>
       <div class="dateline"><span>${escape(resume ? where : 'Frühling 1204 · Die Hirschmark')}</span>${resume ? '<time>' + time(s.tick) + '</time>' : ''}</div>
     </div>
-    ${resume ? '' : nameField(a.homeName, true)}
+    ${resume ? '' : nameField(a.homeName, true) + landChoice(a)}
     ${action('enter', resume ? 'Weiterspielen' : 'Das Lehen antreten', svg(resume ? 'play' : 'home') + '<span>' + (resume ? 'Weiterspielen' : 'Das Lehen antreten') + '</span>' + svg('right'), 'oath', false, '')}
     ${resume && !s.realm ? action('start:realm', 'In die Hirschmark', svg('mark') + 'In die Hirschmark · neues Lehen', 'new-march', false, '') : ''}
     <div class="other-games">${action('dialog:new', 'Weitere Partien', svg('book') + 'Weitere Partien', '', false, '')}${action('dialog:lan', 'Zu zweit spielen', svg('people') + 'Zu zweit spielen', '', false, '')}</div>

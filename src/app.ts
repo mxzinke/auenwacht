@@ -32,6 +32,7 @@ import { suggest, lookupCompany, reliefOrder, law, readyCompany, type Leaf } fro
 import type { Gift } from './realm'
 import { Hud } from './ui/hud'
 import { propose, stronghold } from './ui/names'
+import { landNumber, newLand, requestedLand } from './ui/lands'
 import {
   AUTO,
   SAVE,
@@ -74,6 +75,7 @@ export class App {
   ledger?: Ledger
   private volume = newVolume()
   private returnView?: View
+  private invited = requestedLand()
   private saveWarning = false
   busy = true
   settings = preferences()
@@ -213,10 +215,13 @@ export class App {
     this.hasChronicle = resume
     this.world.arrive(true)
   }
-  private async solo(mode: Mode, save?: string) {
-    const game = await LocalGame.create(mode, this.settings.startLand, save)
+  private async solo(mode: Mode, save?: string, land?: number) {
+    const fresh = mode === 'realm' && !save
+    const seed = fresh ? (land ?? this.invited ?? newLand()) : undefined
+    if (fresh) this.invited = undefined
+    const game = await LocalGame.create(mode, this.settings.startLand, save, seed)
     const s = await game.frame()
-    const c = await game.catalog(s.land)
+    const c = await game.catalog(s.land, s.seed)
     this.replace(game, c, s, 0)
     if (save) {
       // Control groups belong to the local player. The simulation neither
@@ -420,17 +425,26 @@ export class App {
     }
   }
 
-  private async changeChapter(mode: Mode, save?: string) {
+  private async changeChapter(mode: Mode, save?: string, land?: number) {
     if (this.net || this.room) return
     const previous = this.intro && !this.hasChronicle ? null : this.pack()
     await this.transition(async () => {
-      await this.solo(mode, save)
+      await this.solo(mode, save, land)
       // Only rotate after the engine has accepted the new chronicle.
       // Keep local state intact on a failed or cancelled import.
       if (previous && !shelve(previous, this.volume)) this.warnScribe()
       if (!save && mode === 'realm') this.arrival(false)
       if (!this.intro && !write(AUTO, this.pack())) this.warnScribe()
     })
+  }
+  /** Ride on to another land before the first stone is laid. */
+  private async explore(land?: number) {
+    if (!this.intro || this.hasChronicle || !this.state.realm) return
+    const field = () => document.querySelector<HTMLInputElement>('#inheritance')
+    const name = field()?.value
+    await this.changeChapter('realm', undefined, land)
+    const next = field()
+    if (next && name) next.value = name
   }
   async openBook(file: File) {
     if (this.busy || this.modal !== 'restore' || this.net || this.room) return
@@ -976,6 +990,9 @@ export class App {
     this.sound.cue('click')
     if (key !== 'hide') this.hidden = false
     switch (key) {
+      case 'explore':
+        await this.explore(landNumber(v))
+        break
       case 'inspire':
         propose(this, v)
         break

@@ -1,7 +1,8 @@
 import { stronghold, landName, houseMember } from './names'
 import type { App } from '../app'
 import { estimate } from '../engine'
-import { built, dist, homes, time, type Point, type Squad } from '../state'
+import { built, dist, homes, time, type Kind, type Point, type Squad } from '../state'
+import { onGrid, snap } from './field'
 import {
   crop,
   plants,
@@ -976,6 +977,27 @@ export function castlePage(a: App) {
   return switcher + card(heading, benefit + raise + change)
 }
 
+/** Places beside the nearest wood, rock, ore or meadow. No two lands keep
+ * them on the same side of the castle. */
+function outcrops(a: App, kind: Kind): Point[] {
+  const [zone, step] =
+    { woodcutter: [1, 2], quarry: [2, 4], mine: [3, 4], farm: [5, 1] }[
+      kind as 'woodcutter' | 'quarry' | 'mine' | 'farm'
+    ] ?? []
+  if (!zone) return []
+  const g = a.catalog.ground,
+    found: [number, Point][] = []
+  for (let z = homes[0][1] - 24; z <= homes[0][1] + 24; z++)
+    for (let x = homes[0][0] - 24; x <= homes[0][0] + 24; x++) {
+      const far = dist([x, z], homes[0])
+      if (far > 24 || far < 7 || a.world.landscape.zone(x, z) !== zone) continue
+      const k = 1 - step / far
+      found.push([far, snap([homes[0][0] + (x - homes[0][0]) * k, homes[0][1] + (z - homes[0][1]) * k])])
+    }
+  found.sort((a, b) => a[0] - b[0])
+  return found.filter(([, p], i) => i % 3 === 0 && onGrid(p, g)).map(f => f[1])
+}
+
 export async function suggest(a: App) {
   const current = firstNeed(a)
   if (!current) return
@@ -1003,7 +1025,9 @@ export async function suggest(a: App) {
       ])
     }
   }
-  const wants = ['farm', 'mine', 'quarry', 'woodcutter'].includes(kind)
+  const near = outcrops(a, kind),
+    wants = near.length > 0
+  choices.push(...near)
   let fallback: Point | undefined
   for (const at of choices) {
     if (!domains(a.state, a.catalog.march!, at, 2)) continue

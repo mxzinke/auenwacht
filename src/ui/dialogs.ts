@@ -2,6 +2,7 @@ import { stories } from '../stories'
 import { nameField, stronghold } from './names'
 import { grades, grade, dials, type Dial } from '../world/quality'
 import { mapView } from './cartography'
+import { landTitle } from './lands'
 import qr from 'qrcode-generator'
 import type { App } from '../app'
 import { desktop } from '../engine'
@@ -330,7 +331,8 @@ function menu(a: App) {
             (a.ledger
               ? 'Der Schreiber führt „' + escape(a.ledger.name) + '“ fort.'
               : 'Das Siegel bleibt hier. Eine Abschrift könnt Ihr selbst aufbewahren.') +
-            '</p>')
+            '</p>' +
+            (a.state.realm ? '<p class="fine">Euer Land steht auf der Karte als ' + landTitle(a) + '.</p>' : ''))
       : '') +
     '<h3>Unter freiem Himmel</h3><div class="row">' +
     (['dawn', 'day', 'dusk', 'night', 'cycle'] as const)

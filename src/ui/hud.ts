@@ -258,6 +258,8 @@ export class Hud {
         e.preventDefault()
         void a.act('enter')
       }
+      if ((e.target as Element).id === 'land-number' && e.key === 'Enter' && !e.repeat)
+        void a.act('explore:' + (e.target as HTMLInputElement).value.replace(/\s/g, ''))
     })
     this.root.addEventListener('input', e => {
       const element = e.target

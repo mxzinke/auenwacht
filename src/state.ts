@@ -129,6 +129,8 @@ export interface State {
   banners: { posts: Post[]; held: [number, number] } | null
   mode: Mode
   land: Land
+  /** The drawing of the march. Absent in the first land. */
+  seed?: number
   tick: number
   truce: number
   towns: [Town, Town]
