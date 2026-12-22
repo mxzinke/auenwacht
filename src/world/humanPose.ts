@@ -142,6 +142,15 @@ function frame(m: T.Matrix4, dir: T.Vector3, pole: T.Vector3) {
 
 /** Two bones from a root towards a target, bending towards a pole. Writes
  * the joint position. Returns false if the target was out of reach. */
+// IK for one limb is complete before the next starts. Keep its temporary
+// vectors separate from the ankle targets and the basis used by aim().
+const hinge = new T.Vector3(),
+  end = new T.Vector3(),
+  limb = new T.Vector3(),
+  axis = new T.Vector3(),
+  projection = new T.Vector3(),
+  restAxis = new T.Vector3(),
+  legPole = new T.Vector3()
 const s1 = new T.Vector3(),
   s2 = new T.Vector3(),
   s3 = new T.Vector3()
@@ -412,8 +421,8 @@ export class Rig {
     const shoulder = this.pos[u]
     // a grip keeps the elbow low, close to the body
     if (held) pole.set(d * 0.3, -1, -0.25).normalize()
-    const elbow = new T.Vector3()
-    const t = target.clone()
+    const elbow = hinge
+    const t = end.copy(target)
     if (!held && free < 0.6) {
       // A swinging arm hangs nearly straight; the old figures' short arms
       // would make it bend at the elbow like a marionette's.
@@ -425,14 +434,14 @@ export class Rig {
       t.add(shoulder)
     }
     solve(shoulder, t, a, b, pole, elbow)
-    const restPole = new T.Vector3(0, 0, -1)
-    const dir = elbow.clone().sub(shoulder)
-    const bend = new T.Vector3().subVectors(t, shoulder).normalize()
-    const bendPole = elbow.clone().sub(shoulder).addScaledVector(bend, -elbow.clone().sub(shoulder).dot(bend))
+    const restPole = restAxis.set(0, 0, -1)
+    const dir = limb.subVectors(elbow, shoulder)
+    const bend = axis.subVectors(t, shoulder).normalize()
+    const bendPole = projection.copy(dir).addScaledVector(bend, -dir.dot(bend))
     const pl = bendPole.lengthSq() > 1e-8 ? bendPole.normalize() : pole
     aim(this.rot[u], this.restDir[u], restPole, dir, pl)
     this.fk(f)
-    const dir2 = t.clone().sub(elbow)
+    const dir2 = limb.subVectors(t, elbow)
     aim(this.rot[f], this.restDir[f], restPole, dir2, pl)
     this.fk(h)
     // A relaxed wrist bends slightly towards the palm; a grip is firmer.
@@ -454,18 +463,18 @@ export class Rig {
       b = this.rest[ca].distanceTo(this.rest[fo])
     const hip = this.pos[th]
     // astride the knees go out round the horse's barrel
-    const pole = (astride ? new T.Vector3(d, 0.1, 0.45) : new T.Vector3(d * 0.08, seated ? 0.4 : 0, 1)).normalize()
-    const knee = new T.Vector3()
-    const t = ankle.clone()
+    const pole = (astride ? legPole.set(d, 0.1, 0.45) : legPole.set(d * 0.08, seated ? 0.4 : 0, 1)).normalize()
+    const knee = hinge
+    const t = end.copy(ankle)
     solve(hip, t, a, b, pole, knee)
-    const restPole = new T.Vector3(0, 0, 1)
-    const bend = new T.Vector3().subVectors(t, hip).normalize()
-    const kp = knee.clone().sub(hip)
+    const restPole = restAxis.set(0, 0, 1)
+    const bend = axis.subVectors(t, hip).normalize()
+    const kp = projection.subVectors(knee, hip)
     kp.addScaledVector(bend, -kp.dot(bend))
     const pl = kp.lengthSq() > 1e-8 ? kp.normalize() : pole
-    aim(this.rot[th], this.restDir[th], restPole, knee.clone().sub(hip), pl)
+    aim(this.rot[th], this.restDir[th], restPole, limb.subVectors(knee, hip), pl)
     this.fk(ca)
-    aim(this.rot[ca], this.restDir[ca], restPole, t.clone().sub(knee), pl)
+    aim(this.rot[ca], this.restDir[ca], restPole, limb.subVectors(t, knee), pl)
     this.fk(fo)
     e1.set(footPitch, d * 0.1, 0, 'YXZ')
     this.rot[fo].setFromEuler(e1)
@@ -489,15 +498,10 @@ export class Rig {
         const g = b === 3 ? head : b === 1 ? girth : b === 2 ? 1 + (girth - 1) * 0.7 : 1
         v3.set(g * wide, b === 1 ? 1 : g, g)
         w.scale(v3)
-        w.setPosition(
-          v4
-            .copy(this.rest[i])
-            .multiply(v3)
-            .applyMatrix4(m1.makeRotationFromQuaternion(this.rot[i]))
-            .negate()
-            .add(this.pos[i])
-        )
-      } else w.setPosition(v4.copy(this.rest[i]).applyQuaternion(this.rot[i]).negate().add(this.pos[i]))
+      }
+      // The rotation already includes body proportions. Apply the same
+      // linear part to the inverse bind point, without another rotation.
+      w.setPosition(v4.copy(this.rest[i]).applyMatrix4(w).negate().add(this.pos[i]))
       w.premultiply(this.f)
       const e = w.elements,
         o = offset + i * 12

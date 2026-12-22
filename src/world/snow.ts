@@ -1,6 +1,6 @@
 /** How the snow lies, shared by the painted ground and the real layer of
  * snow over it, so both agree where one ends and the other begins.
- * Needs swardHead and uClouds. */
+ * Needs snowHead and uClouds. */
 export const snowPars = `
 /** Lanes at a place: x wheel tracks, y trodden, z rising towards a lane. */
 vec3 lanesAt(vec2 p){
@@ -56,10 +56,11 @@ vec3 snowTint(vec4 s,vec2 p,float grain){
   // The heaps along a lane catch the light, also where nothing is modelled.
   return mix(fresh,packed,s.y)*(1.+.07*s.w);
 }
-/** Slope of the surface of the snow, by three looks. */
+/** The colour pass has sampled the centre already. Only look up its neighbours. */
+float snowHeight;
 vec2 snowSlope(vec2 p,float d,bool fine){
   const float e=.055;
-  float h=snowAt(p,d,fine).x;
+  float h=snowHeight;
   return vec2(snowAt(p+vec2(e,0.),d,fine).x-h,snowAt(p+vec2(0.,e),d,fine).x-h)/e;
 }
 `

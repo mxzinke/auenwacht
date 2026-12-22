@@ -1,6 +1,6 @@
 import chronicle from '../docs/chroniken/Die-fuenf-Siegel.auen?raw'
 import { LocalGame } from './engine'
-import { attack, city, frame, prepare, views, village } from './probeScenes'
+import { attack, city, frame, prepare, views, village, winter } from './probeScenes'
 import { graphics, remember } from './world/device'
 import { appearance, grades, type Quality } from './world/quality'
 import { World } from './world/world'
@@ -31,6 +31,7 @@ export async function probe() {
   const gl = world.renderer.getContext()
   const large = city(state, world)
   const battle = attack(large)
+  const snow = winter(battle)
   const status = document.createElement('div')
   status.style.cssText =
     'position:fixed;left:1rem;bottom:1rem;padding:.7rem 1rem;background:#112030ee;border-radius:.5rem;z-index:30'
@@ -55,12 +56,14 @@ export async function probe() {
     for (const q of grades) {
       let smooth = true
       for (const [index, view] of views.entries()) {
-        const s = index === 0 ? small : index < 5 ? large : battle
+        const s = view.name === 'Tiefschnee' ? snow : index === 0 ? small : index < 5 ? large : battle
         status.textContent =
           'Leistungsprobe · ' + labels[q] + ' · ' + view.name + ' · ' + ++done + ' / ' + views.length * grades.length
         await next()
         if (index === 0 && q !== 'low') world.setQuality(appearance(q), s)
         else if (index === 1 || index === 5) world.refresh(s)
+        // Include the actual skinning cost in every measured grade that uses it.
+        if (index === 0 && q !== 'low') await world.people.humans.load()
         prepare(world, index)
         const ms: number[] = []
         let last = await next(),

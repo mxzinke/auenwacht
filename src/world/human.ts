@@ -7,7 +7,7 @@ import { attire, PARTS, type Attire } from './humanAttire'
  * kind and level of detail. Every person's bones and dyes live in one row
  * of a float texture; the vertex shader skins from there. */
 
-const ROW = 128,
+const ROW = 108,
   PALETTE = 96,
   // part mask, two face weights and the blink; then two more face weights
   EXTRA = 106,
@@ -86,20 +86,21 @@ class Batch {
   }
   push(row: number, fade: number) {
     if (this.count >= this.rows.count) this.grow()
-    ;(this.rows.array as Float32Array)[this.count] = row
-    ;(this.fades.array as Float32Array)[this.count] = fade
+    if (this.rows.getX(this.count) !== row) {
+      this.rows.setX(this.count, row)
+      this.rows.needsUpdate = true
+    }
+    if (this.fades.getX(this.count) !== Math.fround(fade)) {
+      this.fades.setX(this.count, fade)
+      this.fades.needsUpdate = true
+    }
     this.count++
   }
   finish() {
     const g = this.mesh.geometry as T.InstancedBufferGeometry
     g.instanceCount = this.count
     this.mesh.visible = this.count > 0
-    if (!this.count) return
-    for (const a of [this.rows, this.fades]) {
-      a.clearUpdateRanges()
-      a.addUpdateRange(0, this.count)
-      a.needsUpdate = true
-    }
+
     this.count = 0
   }
 }
@@ -138,7 +139,11 @@ mat4 humanBone(float j) {
   return mat4(a.x, b.x, d.x, 0., a.y, b.y, d.y, 0., a.z, b.z, d.z, 0., a.w, b.w, d.w, 1.);
 }
 mat4 humanSkin() {
-  return aWeight.x * humanBone(aJoint.x) + aWeight.y * humanBone(aJoint.y) + aWeight.z * humanBone(aJoint.z) + aWeight.w * humanBone(aJoint.w);
+  mat4 skin = aWeight.x * humanBone(aJoint.x);
+  if (aWeight.y > 0.) skin += aWeight.y * humanBone(aJoint.y);
+  if (aWeight.z > 0.) skin += aWeight.z * humanBone(aJoint.z);
+  if (aWeight.w > 0.) skin += aWeight.w * humanBone(aJoint.w);
+  return skin;
 }
 `
 const place = /* glsl */ `
@@ -341,8 +346,12 @@ export class Humans {
   readonly stance = new Stance()
   private kinds: Kind[] = []
   private data = new Float32Array(ROW * 4 * 64)
-  private texture = new T.DataTexture(this.data, ROW, 64, T.RGBAFormat, T.FloatType)
-  private readonly bones = { value: this.texture as T.Texture | null }
+  // Three uploads one row per update range. Reuse short views of the
+  // same buffer instead, so even a busy street needs just one GL call.
+  private readonly sheets = new Map<number, T.DataTexture>()
+  private readonly bones = { value: null as T.Texture | null }
+  private disposed = false
+  prepare?: () => Promise<void>
   /** rows filled this frame */
   used = 0
   private readonly sphere = new T.Sphere()
@@ -369,6 +378,7 @@ export class Humans {
   private loading?: Promise<void>
   /** Fetch geometry and paint after the game has started; once. */
   load(base = new URL('./', document.baseURI)) {
+    if (this.disposed) return Promise.resolve()
     return (this.loading ??= this.fetch(base))
   }
   private async fetch(base: URL) {
@@ -395,6 +405,11 @@ export class Humans {
         tex('people/' + name + '.webp', true),
         tex('people/' + name + '_n.webp', false),
       ])
+      if (this.disposed) {
+        map.dispose()
+        normalMap.dispose()
+        return
+      }
       const length = new DataView(buffer).getUint32(4, true)
       const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, length))) as Header
       const start = 8 + length
@@ -411,7 +426,8 @@ export class Humans {
         mirror: new Batch(this.group, geos[2], material, depth, mirrorLayer),
       })
     }
-    this.ready = true
+    await this.prepare?.()
+    this.ready = !this.disposed
   }
   get active() {
     return this.ready && this.enabled
@@ -419,18 +435,27 @@ export class Humans {
   kindOf(female: boolean) {
     return female ? 1 : 0
   }
-  begin() {
+  private time = 0
+  private readonly poses: {
+    key: number
+    dress?: Attire
+    phase: number
+    yaw: number
+    scale: number
+    x: number
+    y: number
+    z: number
+  }[] = []
+  begin(delta = 1) {
+    this.time += delta
     this.used = 0
   }
   private row() {
-    if (this.used >= this.texture.image.height) {
-      const rows = this.texture.image.height * 2
-      const data = new Float32Array(ROW * 4 * rows)
+    if (this.used * ROW * 4 >= this.data.length) {
+      const data = new Float32Array(this.data.length * 2)
       data.set(this.data)
       this.data = data
-      this.texture.dispose()
-      this.texture = new T.DataTexture(data, ROW, rows, T.RGBAFormat, T.FloatType)
-      this.bones.value = this.texture
+      this.clearSheets()
     }
     return this.used++
   }
@@ -453,22 +478,25 @@ export class Humans {
       dress = this.fallback.get(k)
       if (!dress) this.fallback.set(k, (dress = attire(s.look, s.kind === 1)))
     }
-    if (s.key && s.key === this.focus) this.look(s, eye)
-    if (dress.age === 'old') {
-      // the old walk a little bent, the head forward
-      s.lean += 0.1
-      s.nod -= 0.06
+    if (!this.reuse(s, row, d, dress, kind.rig.count)) {
+      if (s.key && s.key === this.focus) this.look(s, eye)
+      if (dress.age === 'old') {
+        // the old walk a little bent, the head forward
+        s.lean += 0.1
+        s.nod -= 0.06
+      }
+      // narrower shoulders than the MakeHuman base, children narrower still
+      kind.rig.narrow = dress.age === 'child' ? 0.82 : s.kind === 1 ? 0.95 : 0.9
+      kind.rig.pose(s)
+      kind.rig.matrices(s, this.data, row * ROW * 4, dress.girth, dress.head)
+      // a blink every few seconds, a little different for everyone
+      let blink = 0
+      if (d < 12) {
+        const phase = (performance.now() * 0.001 + s.look * 1.37) % (3.1 + (s.look % 5) * 0.55)
+        if (phase < 0.16) blink = Math.sin((Math.PI * phase) / 0.16)
+      }
+      palette(this.data, row * ROW * 4, dress, blink)
     }
-    // narrower shoulders than the MakeHuman base, children narrower still
-    kind.rig.narrow = dress.age === 'child' ? 0.82 : s.kind === 1 ? 0.95 : 0.9
-    kind.rig.pose(s)
-    kind.rig.matrices(s, this.data, row * ROW * 4, dress.girth, dress.head)
-    // a blink every few seconds, a little different for everyone
-    const now = performance.now() * 0.001 + s.look * 1.37
-    const period = 3.1 + (s.look % 5) * 0.55
-    const phase = now % period
-    const blink = d < 12 && phase < 0.16 ? Math.sin((Math.PI * phase) / 0.16) : 0
-    palette(this.data, row * ROW * 4, dress, blink)
     if (seen) {
       let lod = 0
       while (lod < 2 && d > SWITCH[lod][0] + SWITCH[lod][1]) lod++
@@ -482,6 +510,50 @@ export class Humans {
     }
     if (shade) kind.sun[d < 9 ? 0 : 1].push(row, 1)
     if (mirrored) kind.mirror.push(row, 1)
+  }
+  /** At a distance, stagger free poses at 20 or 15 Hz. Track the feet in
+   * world space every frame. Any change in row ownership, heading, dress
+   * or a hand gripping an object immediately goes through the full rig. */
+  private reuse(s: Stance, row: number, d: number, dress: Attire, count: number) {
+    const old = this.poses[row]
+    if (
+      d < 32 ||
+      !s.key ||
+      s.key === this.focus ||
+      s.held[0] ||
+      s.held[1] ||
+      s.seated ||
+      s.mount ||
+      s.fall ||
+      s.hop
+    ) {
+      if (old) old.key = 0
+      return false
+    }
+    const phase = Math.floor(this.time * (d < 48 ? 20 : 15) + (row % 7) / 7)
+    const { x, y, z, yaw, scale, key } = s
+    if (
+      !old ||
+      old.key !== key ||
+      old.dress !== dress ||
+      old.yaw !== yaw ||
+      old.scale !== scale ||
+      old.phase !== phase
+    ) {
+      this.poses[row] = { key, dress, phase, yaw, scale, x, y, z }
+      return false
+    }
+    if (x !== old.x || y !== old.y || z !== old.z) {
+      for (let i = 0, o = row * ROW * 4; i < count; i++, o += 12) {
+        this.data[o + 3] += x - old.x
+        this.data[o + 7] += y - old.y
+        this.data[o + 11] += z - old.z
+      }
+      old.x = x
+      old.y = y
+      old.z = z
+    }
+    return true
   }
   /** Turn the head towards the onlooker, eased in over half a second. */
   private look(s: Stance, eye: T.Vector3) {
@@ -506,9 +578,33 @@ export class Humans {
       for (const b of k.sun) b.finish()
       k.mirror.finish()
     }
-    if (this.used) this.texture.needsUpdate = true
+    if (!this.used) return
+    const step = this.used <= 64 ? 16 : 32
+    const rows = Math.ceil(this.used / step) * step
+    let texture = this.sheets.get(rows)
+    if (!texture) {
+      texture = new T.DataTexture(this.data.subarray(0, rows * ROW * 4), ROW, rows, T.RGBAFormat, T.FloatType)
+      this.sheets.set(rows, texture)
+    }
+    this.bones.value = texture
+    texture.needsUpdate = true
+  }
+  private clearSheets() {
+    for (const t of this.sheets.values()) t.dispose()
+    this.sheets.clear()
+    this.bones.value = null
   }
   dispose() {
-    this.texture.dispose()
+    this.disposed = true
+    this.prepare = undefined
+    this.clearSheets()
+    for (const k of this.kinds) {
+      const mesh = k.eye[0].mesh
+      const m = mesh.material as T.MeshLambertMaterial
+      m.map?.dispose()
+      m.normalMap?.dispose()
+      m.dispose()
+      mesh.customDepthMaterial?.dispose()
+    }
   }
 }

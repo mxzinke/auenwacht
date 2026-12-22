@@ -136,7 +136,13 @@ const into = (since: number, a: number, b: number, w = 5) =>
 const CASTLE_GATE = 2.6
 /** Ticks a missile is in the air. */
 const flight = (arm: string) => (arm === 'arrow' ? 6 : arm === 'bolt' ? 4 : arm === 'ball' ? 5 : 1)
-const off = new T.Object3D(),
+// Compose joints directly. Object3D would convert every joint quaternion
+// back to Euler angles, although only its matrix goes to the instance.
+const offsetMatrix = new T.Matrix4(),
+  offsetPosition = new T.Vector3(),
+  offsetScale = new T.Vector3(),
+  offsetRotation = new T.Quaternion(),
+  offsetAngles = new T.Euler(),
   base = new T.Object3D(),
   matrix = new T.Matrix4(),
   seat = new T.Vector3()
@@ -201,8 +207,8 @@ export class Part {
     m.setMatrixAt(m.count++, matrix)
   }
   private put() {
-    off.updateMatrix()
-    matrix.multiplyMatrices(base.matrix, off.matrix)
+    offsetMatrix.compose(offsetPosition, offsetRotation, offsetScale)
+    matrix.multiplyMatrices(base.matrix, offsetMatrix)
     bounds.copy(this.geometry.boundingSphere!).applyMatrix4(matrix)
     const { view, sunlight, mirror } = this.parent
     if (!view || view.intersectsSphere(bounds)) this.insert(this.mesh)
@@ -210,18 +216,18 @@ export class Part {
     if (mirror?.intersectsSphere(bounds)) this.insert((this.reflected ??= this.batch(mirrorLayer)))
   }
   emit(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1, sy = s, sz = s) {
-    off.position.set(x, y, z)
-    off.rotation.set(rx, ry, rz)
-    off.scale.set(s, sy, sz)
+    offsetPosition.set(x, y, z)
+    offsetRotation.setFromEuler(offsetAngles.set(rx, ry, rz))
+    offsetScale.set(s, sy, sz)
     this.put()
   }
   joint(x: number, y: number, z: number, endX: number, endY: number, endZ: number, length: number) {
-    off.position.set(x, y, z)
+    offsetPosition.set(x, y, z)
     const v = bone.set(endX - x, endY - y, endZ - z)
     const d = v.length()
     if (d < 1e-5) return
-    off.scale.set(1, d / length, 1)
-    off.quaternion.setFromUnitVectors(down, v.multiplyScalar(1 / d))
+    offsetScale.set(1, d / length, 1)
+    offsetRotation.setFromUnitVectors(down, v.multiplyScalar(1 / d))
     this.put()
   }
 }
@@ -1088,13 +1094,13 @@ export class People {
     const x = d * 0.061
     const z = d * stride
     const vertical = 0.047 + lift + drop + slant - hipHeight
+    if (this.rec) return this.rec.foot(d, x, hipHeight + vertical, z, -z * lift * 21 + pitch, lift)
     const length = Math.hypot(vertical, z)
     const bend = Math.sqrt(Math.max(0, strideLength ** 2 - length * length * 0.25))
     // The knee is in front of the hip–ankle line. Lift the heel before
     // take-off, lead with the toes through the swing and land on the heel.
     const kneeY = hipHeight + vertical * 0.5 + (z * bend) / length
     const kneeZ = z * 0.5 - (vertical * bend) / length
-    if (this.rec) return this.rec.foot(d, x, hipHeight + vertical, z, -z * lift * 21 + pitch, lift)
     if (!dress) this.kit.thigh.joint(x, hipHeight, 0, x, kneeY, kneeZ, strideLength)
     if (!dress) this.kit.boot.joint(x, kneeY, kneeZ, x, hipHeight + vertical, z, 0.199)
     this.kit.shoe.emit(x, hipHeight + vertical, z, -z * lift * 21 + pitch, d * 0.117)
@@ -1150,6 +1156,21 @@ export class People {
     this.crowd.push(...p)
     const scale = size * (small ? 0.64 : 1) * (soldier ? 1.071 + 0.021 * (n % 3) : 0.923 + 0.029 * (n % 4))
     if (who) this.roster.add(who, p[0], y, p[1], yaw, scale * (seated ? 0.79 : small ? 1.06 : 1), n)
+    // Keep selection and avoidance live. Cull before choosing attire,
+    // solving limbs or building even the shadow disc. A wield callback
+    // may also emit particles at a distant fire and must still run.
+    if (!wield && !lit && !tool) {
+      const { view, sunlight, mirror } = this.group
+      bounds.center.set(p[0], y + 0.55, p[1])
+      bounds.radius = 3.5 * Math.max(1, scale)
+      if (
+        view &&
+        !view.intersectsSphere(bounds) &&
+        !sunlight?.intersectsSphere(bounds) &&
+        !mirror?.intersectsSphere(bounds)
+      )
+        return
+    }
     if (!mime && !soldier && this.clock < this.cheering && !seated && load === undefined && !tool) {
       mime = 'cheer'
       t = this.clock + n * 0.37
@@ -1178,20 +1199,6 @@ export class People {
     if (lit) {
       this.halo.emit(0, 0.05, 0.32, 0, 0, 0, 3.4, 1, 3.4)
       this.props.lamp.emit(-0.183, 0.4, 0.08)
-    }
-    // Keep the roster, crowd, shadow disc and lamps above. Skip the
-    // individual joints and loads if no pass can see even a handcart.
-    if (!soldier && !wield && !tool) {
-      const { view, sunlight, mirror } = this.group
-      bounds.center.set(p[0], y + 0.55, p[1])
-      bounds.radius = 3.5 * Math.max(1, scale)
-      if (
-        view &&
-        !view.intersectsSphere(bounds) &&
-        !sunlight?.intersectsSphere(bounds) &&
-        !mirror?.intersectsSphere(bounds)
-      )
-        return
     }
     if (distant) {
       distant.emit()
@@ -3838,7 +3845,7 @@ export class People {
     this.humans.view = visibility?.view
     this.humans.sunlight = cast ? visibility?.sunlight : undefined
     this.humans.mirror = visibility?.reflected
-    this.humans.begin()
+    this.humans.begin(Math.max(dt, Math.abs(tick - this.lastTick) * 0.1))
     for (const m of this.outlines) m.mesh.count = 0
     this.crowd.length = 0
     const t = tick * 0.1
@@ -4085,6 +4092,7 @@ export class People {
     this.glow.dispose()
     for (const m of this.outlines) (m.mesh.material as T.Material).dispose()
     this.form.dispose()
+    this.humans.dispose()
     this.fumes.dispose()
   }
 }

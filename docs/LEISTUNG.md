@@ -20,7 +20,7 @@ Im zweiten Fall bleibt Chromium ohne laufende Spielschleife offen. Pro Zeile ein
 
 ## Auf dem Gerät
 
-Die Spieladresse mit `?probe` öffnet die Leistungsprobe. Sie zeigt sieben Kamerafahrten je Stufe, jeweils 0,6 s Vorlauf und 4,5 s Messzeit. Das ergibt rund 143 s plus Ladezeiten. Fensterwechsel und Größenänderungen starten die laufende Messung neu. Die Auflösung bleibt je Stufe fest. Der kopierbare Bericht enthält Grafikchip, Pixelmaße, mittlere Bildzeit, P95, P99 und die Zahl der Intervalle über 50 ms. Gemessen wird der Abstand der Browserbilder per `requestAnimationFrame`, einschließlich Wartezeit auf die Grafik. Simulation, Netz und Spieloberfläche sind aus.
+Die Spieladresse mit `?probe` öffnet die Leistungsprobe. Sie zeigt acht Kamerafahrten je Stufe, jeweils 0,6 s Vorlauf und 4,5 s Messzeit. Das ergibt rund 163 s plus Ladezeiten. Fensterwechsel und Größenänderungen starten die laufende Messung neu. Die Auflösung bleibt je Stufe fest. Der kopierbare Bericht enthält Grafikchip, Pixelmaße, mittlere Bildzeit, P95, P99 und die Zahl der Intervalle über 50 ms. Gemessen wird der Abstand der Browserbilder per `requestAnimationFrame`, einschließlich Wartezeit auf die Grafik. Simulation, Netz und Spieloberfläche sind aus.
 
 Nur die Empfehlung pro Displaygröße bleibt lokal gespeichert. Die Probe ändert keinen Spielstand und versendet keine Ergebnisse. Die Automatik nimmt die höchste Stufe, die in jeder Szene mindestens 55 Bilder/s erreicht (normal 45), P95 ≤ 33,5 ms und P99 ≤ 50 ms. Sonst startet sie niedrig. Ohne Probe starten Intel UHD, Software und unbekannte Geräte niedrig, bekannte schnellere Grafikchips normal oder hoch. Die laufende Anpassung darf weiter absenken. Eine manuelle Wahl geht vor.
 
@@ -165,3 +165,124 @@ Im beschleunigten Jahr entstand die alte Spitze beim ersten Ochsenkarren. Der Au
 Bei 1× / 4× dauerte `App.draw` abzüglich aller `renderer.render`-Aufrufe maximal 31,9 / 34,5 ms, die Übernahme der Jahreszeit 15,3 / 8,0 ms und die Sicherung 4,9 / 0,6 ms. Das sind einzelne Rückrufe. Auch Threes CPU-Arbeit im Renderer fehlt. Der Eingabetest bestand mit 2.160 Aktionen, drei geladenen Sicherungen und ohne Seitenfehler.
 
 Dialoge samt Zunftbaum, Briefwechsel, Beispielchroniken und Leistungsprobe liegen außerhalb des Startpakets. Der Offline-Cache enthält alle elf JavaScript-Dateien. Der Chromium-Test startete ohne Netz, öffnete die LAN-Seite und den Zunftbaum und importierte beide Chroniken und die Probe. Die lokale Raumsuche und noch nie gehörte MP3s blieben erwartungsgemäß ohne Antwort. Das Weltmodul bleibt mit rund 709 kB über der Vite-Warngrenze.
+
+## Skelettfiguren, Laub und Schneedecke
+
+Die drei Werte je Feld stehen für **361ce21 → 3bab68a → optimiert**. Die beiden ersten Stände umfassen auch andere Änderungen, etwa an Gebäuden, Tieren und Texturen. Der erste Sprung ist deshalb keine isolierte Messung der Menschen. Die Vergleichsbilder zeigen den zweiten Sprung.
+
+Für jeden Quellstand Vite mit passendem WASM und passenden Daten starten. Das **aktuelle** Skript gegen den jeweiligen Port ausführen, pro Stand ein eigenes Präfix wählen.
+
+```sh
+PORT=5331 node scripts/seasons.mjs .local/neu
+PORT=5331 CPU_ONLY=1 Q=normal,high node scripts/seasons.mjs .local/cpu-neu
+PORT=5331 PICTURES=1 BROWSER=webkit node scripts/seasons.mjs .local/bilder-neu
+```
+
+Stadt, Gasse und Überblick kommen direkt aus „Die fünf Siegel“ mit den Studiokameras `town`, `street`, `wide`. Ab Angriff bleiben 150 Häuser, 200 Mauerstücke, 200 gemeldete Bewohner und 16 Trupps im Bildzustand. Regen nutzt die Studiokamera `rain`, Schnee die Gasse mit Schneefall und `sky.snow = 90`. Beim alten Stand setzt das Skript die damals nur gemalte Schneehöhe auf 0,9. Diese künstlichen Zustände gehen nie an die Simulation.
+
+### Geänderte Dateien
+
+- Figuren und Laden in [human.ts](../src/world/human.ts), [humanPose.ts](../src/world/humanPose.ts), [people.ts](../src/world/people.ts) und [world.ts](../src/world/world.ts).
+- Boden, Schneedecke und Häuser in [sward.ts](../src/world/sward.ts), [snow.ts](../src/world/snow.ts), [snowfield.ts](../src/world/snowfield.ts) und [materials.ts](../src/world/materials.ts).
+- Automatik und Messungen in [pace.ts](../src/world/pace.ts), [probe.ts](../src/probe.ts), [probeScenes.ts](../src/probeScenes.ts), [census.mjs](../scripts/census.mjs) und [seasons.mjs](../scripts/seasons.mjs).
+- Tests in [render.spec.ts](../tests/render.spec.ts), Messbericht in diesem Dokument und Bildpaare unter `.helfer/leistung.png`.
+
+### Pro bewegtem Folgebild
+
+Chromium mit SwiftShader auf der geteilten VM. Fenster 1920 × 1080, Pixeldichte 1, feste Stufenauflösung. Hardwarepfad mit echten Three- und GL-Aufrufen bis auf Zeichnen, Löschen und Auflösen der Bildpuffer. Nach dem Wechsel mit frischen Schatten folgt ein kleiner Schwenk. Die Zahlen enthalten alle Durchläufe dieses zweiten Bildes, einschließlich möglicher Wiederverwendung von Schatten und Spiegelung. Die erste Aufnahme mit Schatten steht im JSON unter `first`. Auf Prächtig und Königlich scheiterte bei 3bab68a der Vertexshader des Schneefelds. Three zählte auch diese Einreichung, die Pixel blieben aus.
+
+| Stufe und Motiv | Aufrufe | Tsd. Dreiecke | Programme im Speicher | Puffer + Knochen in kB |
+|---|---:|---:|---:|---:|
+| Schlicht · Stadt | 105 → 105 → 105 | 264 → 274 → 274 | 22 → 22 → 22 | 39 → 39 → 39 |
+| Schlicht · Gasse | 116 → 116 → 116 | 285 → 296 → 296 | 22 → 22 → 22 | 36 → 36 → 36 |
+| Schlicht · Überblick | 120 → 120 → 120 | 394 → 398 → 398 | 22 → 22 → 22 | 41 → 41 → 41 |
+| Schlicht · Angriff | 167 → 167 → 167 | 662 → 687 → 683 | 22 → 22 → 22 | 187 → 187 → 187 |
+| Schlicht · Regen | 139 → 139 → 139 | 315 → 334 → 335 | 22 → 22 → 22 | 44 → 44 → 44 |
+| Schlicht · Schnee | 129 → 129 → 129 | 293 → 315 → 316 | 23 → 23 → 23 | 31 → 31 → 31 |
+| Fein · Stadt | 144 → 144 → 144 | 408 → 409 → 405 | 27 → 28 → 28 | 40 → 40 → 40 |
+| Fein · Gasse | 153 → 127 → 127 | 485 → 424 → 427 | 27 → 28 → 28 | 48 → 148 → 101 |
+| Fein · Überblick | 137 → 137 → 137 | 605 → 609 → 609 | 27 → 28 → 28 | 70 → 70 → 70 |
+| Fein · Angriff | 251 → 252 → 252 | 970 → 898 → 900 | 27 → 28 → 28 | 204 → 319 → 243 |
+| Fein · Regen | 247 → 215 → 215 | 636 → 582 → 578 | 28 → 29 → 29 | 62 → 175 → 100 |
+| Fein · Schnee | 197 → 163 → 163 | 553 → 520 → 526 | 30 → 31 → 31 | 44 → 154 → 79 |
+| Prächtig · Stadt | 166 → 129 → 129 | 963 → 843 → 843 | 35 → 37 → 37 | 48 → 148 → 128 |
+| Prächtig · Gasse | 160 → 127 → 127 | 681 → 595 → 595 | 35 → 37 → 37 | 51 → 146 → 100 |
+| Prächtig · Überblick | 160 → 136 → 136 | 1871 → 1821 → 1821 | 35 → 37 → 37 | 115 → 349 → 252 |
+| Prächtig · Angriff | 278 → 272 → 272 | 1936 → 1700 → 1700 | 35 → 37 → 37 | 223 → 424 → 383 |
+| Prächtig · Regen | 270 → 229 → 229 | 1233 → 1118 → 1118 | 37 → 39 → 39 | 71 → 562 → 149 |
+| Prächtig · Schnee | 217 → 198 → 198 | 955 → 971 → 971 | 39 → 42 → 42 | 52 → 544 → 105 |
+| Königlich · Stadt | 362 → 274 → 274 | 3009 → 2568 → 2568 | 35 → 37 → 37 | 256 → 302 → 281 |
+| Königlich · Gasse | 333 → 264 → 264 | 2028 → 1735 → 1735 | 35 → 37 → 37 | 144 → 200 → 152 |
+| Königlich · Überblick | 308 → 260 → 260 | 5653 → 5551 → 5551 | 35 → 37 → 37 | 167 → 374 → 277 |
+| Königlich · Angriff | 557 → 558 → 558 | 5632 → 4529 → 4529 | 35 → 37 → 37 | 626 → 952 → 704 |
+| Königlich · Regen | 668 → 584 → 584 | 4500 → 3819 → 3819 | 37 → 39 → 39 | 202 → 581 → 335 |
+| Königlich · Schnee | 582 → 521 → 521 | 3937 → 3630 → 3630 | 39 → 42 → 42 | 176 → 584 → 283 |
+
+Puffer umfassen `bufferData` und `bufferSubData`, dazu die RGBA32F-Knochentextur. Sonstige Texturen fehlen. Auf Fein in der Gasse sinkt die Zahl der Pufferaufrufe von 95 über 74 auf 69. Auf Prächtig im Schnee sind es 83 → 50 → 50. Bei 38 genutzten Posen belegt die gemeinsame Übertragung dort 48 × 108 statt 256 × 128 Texel, also 83 statt 524 kB. Die kürzeren Ansichten teilen ein CPU-Array, belegen auf der GPU aber jeweils eigene Texturen. Kleine Differenzen bei der Zahl der Dreiecke auf den unteren Stufen entstehen durch die nach Three-Objekt-ID versetzten Fernstufen.
+
+Beim ersten Bild nach dem Aufbau der Angriffsszene auf Prächtig steigen die Kosten deutlich. Einschließlich Schatten sind es 1.304 → 1.295 → 1.295 Aufrufe, 8,76 → 8,16 → 8,16 Mio. Dreiecke und 140,3 → 145,7 → 145,7 MB Puffer und Knochen. Dazu gehört der einmalige Wechsel auf die künstlich erweiterte Stadt. Diese Übertragung wiederholt sich beim Schwenken nicht. Auf Königlich bleiben nach dem Umbau beim Wechsel 1.322 Aufrufe und 9,84 Mio. Dreiecke.
+
+### CPU pro Bild
+
+Im getrennten Durchlauf ohne Renderer-Aufrufe folgen je Kamera auf einen Vorlauf drei Serien mit je zwölf Aufwärm- und 32 Messbildern. Gezeigt ist der mittlere der drei Mediane in ms. Bei `actors` ist es wegen der groben Zeitauflösung der mittlere von drei Mittelwerten. `world.actors` erfasst Klima und Zustand. Erst `world.render` wertet `people.update` mit der aktuellen Kamera aus. Beide stecken in der letzten Spalte. Die geteilte VM schwankt. Zehntel ändern sich auch ohne Codeänderung.
+
+| Stufe und Motiv | actors | people.update | Gesamt ohne Renderer |
+|---|---:|---:|---:|
+| Fein · Stadt | 0,02 → 0,03 → 0,02 | 2,0 → 1,4 → 1,7 | 4,5 → 4,9 → 4,2 |
+| Fein · Gasse | 0,04 → 0,03 → 0,02 | 2,2 → 3,5 → 2,9 | 5,2 → 5,7 → 4,6 |
+| Fein · Überblick | 0,16 → 0,04 → 0,08 | 1,2 → 1,7 → 1,2 | 3,5 → 4,6 → 3,7 |
+| Fein · Angriff | 0,03 → 0,01 → 0,02 | 4,0 → 4,3 → 4,1 | 5,5 → 5,7 → 5,8 |
+| Fein · Regen | 0,02 → 0,02 → 0,03 | 2,7 → 3,2 → 3,1 | 4,3 → 4,9 → 5,0 |
+| Fein · Schnee | 0,03 → 0,03 → 0,04 | 2,6 → 3,2 → 2,9 | 4,2 → 4,8 → 5,3 |
+| Prächtig · Stadt | 0,02 → 0,03 → 0,03 | 2,0 → 5,0 → 3,3 | 4,5 → 8,1 → 5,9 |
+| Prächtig · Gasse | 0,03 → 0,03 → 0,03 | 2,1 → 4,7 → 3,3 | 4,0 → 8,5 → 6,0 |
+| Prächtig · Überblick | 0,03 → 0,01 → 0,04 | 1,7 → 3,4 → 3,6 | 4,9 → 6,3 → 7,2 |
+| Prächtig · Angriff | 0,03 → 0,02 → 0,02 | 7,7 → 10,0 → 9,5 | 10,1 → 12,6 → 12,3 |
+| Prächtig · Regen | 0,03 → 0,03 → 0,02 | 4,4 → 8,9 → 6,7 | 6,7 → 11,6 → 9,6 |
+| Prächtig · Schnee | 0,04 → 0,05 → 0,21 | 4,3 → 8,4 → 8,2 | 6,2 → 12,0 → 11,2 |
+
+Auf Fein sinkt die Zeit für die Figuren in der Gasse von 3,5 auf 2,9 ms. Im Angriff bleiben es 4,1 ms und die Gesamtzeit verändert sich kaum. Im Schnee auf Fein braucht das Gesamtbild trotz günstigerer Figuren 0,5 ms länger. Auf Prächtig brauchen die Figuren in der Gasse 3,3 statt 4,7 ms. Im Angriff liegen 9,5 statt 10,0 ms noch weit über dem früheren Richtwert von 3–4 ms. In der Übersicht stieg die Gesamtzeit von 6,3 auf 7,2 ms. Der verlässlichste Gewinn liegt bei der pro Bild übertragenen Datenmenge.
+
+Schlicht bleibt bei starren Figuren. Die übrigen Stufen berechnen freie Fernposen ab 32 m zeitversetzt mit 20 Hz, ab 48 m mit 15 Hz. Der Fußpunkt wandert jedes Bild mit. Bei Fokus, Griffen, Drehung oder Reihenwechsel wird neu gerechnet. Ein früher Sichttest spart auch Arbeit an starren Körperteilen. Auswahl und Kollisionsabstand werden vorher aktualisiert.
+
+### Start, Nachladen und Speicher
+
+Je eine Studiomessung pro Stufe. Start ab `game.solo` bis Welt und Texturen bereit sind, ohne Browserstart, Module und reguläres Ladebild. Der Speicher ist der Hauptkontext nach der Schneeszene und erzwungener Speicherbereinigung in Chromium. Externer Speicher umfasst unter anderem ArrayBuffer und WASM. GPU, Treiber und Worker sind darin nicht enthalten.
+
+| Stufe | Start s | JS-Heap MB | Extern MB |
+|---|---:|---:|---:|
+| Schlicht | 19,6 → 28,6 → 24,0 | 34 → 34 → 34 | 147 → 145 → 145 |
+| Fein | 30,1 → 10,2 → 33,7 | 35 → 36 → 36 | 237 → 224 → 224 |
+| Prächtig | 32,9 → 32,0 → 12,8 | 355 → 413 → 413 | 318 → 306 → 306 |
+| Königlich | 23,1 → 11,5 → 8,0 | 419 → 422 → 422 | 422 → 410 → 410 |
+
+Die folgende Tabelle vergleicht **nur 3bab68a → optimiert**. Nach zwei Gassenbildern ohne Skelettfiguren startet der Test das 3,55-MB-Paket direkt, ohne die Wartefrist der Spielschleife. Die größte Pause ist der längste Abstand eines 4-ms-Timers während des Ladens. Das erste sichtbare Bild erzwingt eine neue Schattenkarte. Die Shaderzeit zählt nur Kompilier-, Link- und Statusabfragen in diesem Bild. Zeiten in ms.
+
+| Stufe | Paket bis bereit | Größte Pause im Paket | Erstes Bild | Davon Shader | Neue Programme im Bild |
+|---|---:|---:|---:|---:|---:|
+| Fein | 397 → 3112 | 167 → 2268 | 2844 → 114 | 2148 → 27 | 3 → 2 |
+| Prächtig | 316 → 1775 | 104 → 1095 | 2129 → 124 | 1317 → 0 | 2 → 0 |
+| Königlich | 314 → 1406 | 116 → 718 | 1925 → 62 | 1209 → 0 | 2 → 0 |
+
+Die Vorbereitung übersetzt das Material mit `compileAsync`, lädt die Texturen in getrennten Aufgaben und bindet Geometrie und Schattenprogramm auf 4 × 4 Pixeln, bevor die neuen Figuren erscheinen. Auf Fein blieben zwei Programme auch im alten Kontrolllauf ohne Menschenpaket. Das Studio überspringt die im Spiel vorgesehene Schattenvorbereitung. SwiftShader meldete kein `KHR_parallel_shader_compile`. Ein erheblicher Teil der Pause fällt jetzt in die Vorbereitung. Das Laden kann also weiterhin ruckeln. WebKit mit paralleler Übersetzung hatte auf Fein / Prächtig während der Vorbereitung Timerabstände bis 275 / 321 ms. Für eine Prognose auf den Zielgeräten schwanken die Start- und Ladezeiten zu stark.
+
+### Shaderarbeit
+
+Statische Stichprobe in **Texturlesestellen / Rechenoperationen**. Die Materialteile aus `cover`, `rise`, `sheen` bzw. dem Hausmaterial mit Relief und einem direkten Licht wurden in einfache Fragmentshader eingebettet und mit glslang 15.1 (`-G -Os`) übersetzt. Gezählt sind SPIR-V-Befehle für Bildabfragen bzw. Gleitkommaarithmetik, Vektor- und Matrixprodukte, Ableitungen und eingebaute mathematische Funktionen. Ein Vektorbefehl zählt einmal. Konstant gesetzt sind Stufe, Tag, mäßiger Wind, Wetter und die Wahl von flachem Boden ohne Fels oder Pfütze. Enthalten sind auch verbliebene Alternativzweige, z. B. für Stoff und Holz. Schattenfilter, Zimmer, Himmelsreflexion und die Geometrie der zusätzlichen Schneedecke fehlen. Der Vergleich beschreibt den kompilierten Shadertext. Wie viele dieser Befehle die GPU ausführt, bleibt offen.
+
+| Stufe | Boden trocken | Boden 90 % Schnee | Haus trocken | Haus 90 % Schnee |
+|---|---:|---:|---:|---:|
+| Schlicht | 15/211 → 16/252 → 5/131 | 17/304 → 25/364 → 14/243 | 5/127 → 6/136 → 6/136 | 8/162 → 10/185 → 9/178 |
+| Fein | 15/211 → 16/252 → 5/131 | 17/304 → 25/364 → 14/243 | 6/272 → 7/285 → 7/285 | 9/307 → 11/334 → 10/327 |
+| Prächtig | 16/218 → 17/259 → 6/138 | 19/322 → 42/663 → 30/531 | 7/285 → 8/298 → 8/298 | 11/332 → 12/347 → 11/340 |
+| Königlich | 16/218 → 17/259 → 6/138 | 19/322 → 42/663 → 30/531 | 7/285 → 8/298 → 8/298 | 11/332 → 12/347 → 11/340 |
+
+Auf trockenem ebenem Gelände entfallen sieben Felsabfragen und bis zu vier Abfragen für Spuren und Pfützen. Im Schnee nutzt die Neigung den bereits berechneten Mittelpunkt. Auf einem schneebedeckten Dach ist ab 52 % Tiefe die Verteilung vollständig gesättigt, die erste Fleckenprobe entfällt. Bei Laub auf Prächtig kostet der flache Boden 19/263 → 20/451 → 9/330. Ein einzelnes Blatt benötigt unter anderem vier trigonometrische Funktionen, eine Wurzel und zwei `fwidth`. Auf Dächern entfallen beide Blätter, sobald ihr Beitrag mit der Entfernung null wird. Wände ohne Vorsprung sparen die Laubprobe.
+
+### Automatik und Bildvergleich
+
+„Bild messen“ wartet ab Fein auf das Menschenpaket. Die achte Fahrt führt durch die verschneite Gasse mit dem Angriff im Hintergrund. Bei konstanten 30 Bildern/s reduziert `Pace` die Auflösung in einer Folge künstlicher Zeitintervalle nach 1,30 → 0,60 s und meldet Erschöpfung nach 3,77 → 1,67 s. Bei 40 Bildern/s löst die niedrigste Auflösung nach 4,18 s einen Stufenwechsel in der Automatik aus. Ein einzelner Hänger oder konstante 60 Bilder/s senken nichts. Die Probe selbst hält die Auflösung fest.
+
+Zwölf WebKit-Bildpaare, Fein 800 × 450 und Prächtig 1024 × 576. Elf Paare zeigen keine auffällige Verschlechterung und höchstens 0,263 % normierte Farbabweichung (RMSE). In der verschneiten Gasse auf Prächtig sind es 4,59 %. Dort erscheint jetzt die räumliche Schicht. Die Blattfunktion mit `fwidth` war vorher auch im Vertexshader enthalten und verhinderte dessen Übersetzung. Der WebKit-Test prüft einen tatsächlichen Zeichenaufruf des Schneefelds und die Fehlerkonsole. Die Standbilder zeigen keine zeitlichen Übergänge.
+
+**Die Geräteziele sind offen.** Für Intel UHD 620, A12, Steam Deck, M1 und eine mittlere Grafikkarte fehlen Messungen am Gerät. Besonders die Schlacht mit aktualisierten Schatten, der erste Einsatz eines Programms und der Speicherbedarf auf hohen Stufen bleiben relevant.

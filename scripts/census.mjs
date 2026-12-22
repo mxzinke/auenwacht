@@ -197,20 +197,23 @@ await studio(width, height, async (page, load) => {
     const village = scenes.village(s)
     world.pace.fixed = true
     const city = scenes.city(s, world)
-    window.states = [village, city, scenes.attack(city)]
+    const battle = scenes.attack(city)
+    window.states = [village, city, battle, scenes.winter(battle)]
+    window.snapshot = i => states[scenes.views[i].name === 'Tiefschnee' ? 3 : i === 0 ? 0 : i < 5 ? 1 : 2]
     return scenes.views.length
   })
   const results = []
   for (const q of grades) {
     for (let i = 0; i < countViews; i++) {
       const row = await page.evaluate(
-        ({ q, i }) => {
-          const s = states[i === 0 ? 0 : i < 5 ? 1 : 2]
+        async ({ q, i }) => {
+          const s = snapshot(i)
           const start = performance.now()
           if (i === 0 && q !== game.settings.quality) {
             game.settings.quality = q
             world.setQuality(look(q), s)
           } else if (i === 0 || i === 1 || i === 5) world.refresh(s)
+          if (i === 0 && q !== 'low') await world.people.humans.load()
           scenes.prepare(world, i)
           const setup = performance.now() - start
           const first = measure(s, i, 0)
@@ -220,7 +223,7 @@ await studio(width, height, async (page, load) => {
         { q, i }
       )
       await profile(q + '-' + i, async () => {
-        row.cpuMs = await page.evaluate(({ i, frames }) => cpu(states[i === 0 ? 0 : i < 5 ? 1 : 2], i, frames), {
+        row.cpuMs = await page.evaluate(({ i, frames }) => cpu(snapshot(i), i, frames), {
           i,
           frames,
         })

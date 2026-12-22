@@ -123,7 +123,7 @@ export class Ruts {
 }
 
 /** Declarations the ground chunks below need beyond those of the land. */
-export const swardHead = `
+export const snowHead = `
 uniform vec4 uGround,uCover,uField,uClose;
 uniform vec2 uSpan;
 uniform vec3 uSunlight;
@@ -138,6 +138,12 @@ float roofAt(vec2 xz){
   vec4 v=texture2D(uTop,c.xy*.5+.5);
   return uTopRange.x-dot(v,vec4(255./256.,255./65536.,255./16777216.,1./16777216.))*uTopRange.y;
 }
+`
+/** The derivatives in fallen are fragment-only. The snow mesh also
+ * samples the shared lane and roof maps in its vertex shader. */
+export const swardHead =
+  snowHead +
+  `
 ${gustField}
 ${fallen}
 /** Rings where drops hit a puddle: xy bend the mirror, z lights the crest. */
@@ -234,7 +240,9 @@ export const cover = `
   #include <map_fragment>
   vec2 ground=vMeadow.xz;
   float leaves=smoothstep(-.019,.051,diffuseColor.g-diffuseColor.r);
-  float rock=smoothstep(.15,.55,1.-dot(normalize(vUp),vec3(0.,1.,0.)));
+  vec3 upGround=normalize(vUp);
+  float steep=1.-upGround.y;
+  float rock=smoothstep(.15,.55,steep);
   vec4 blade=texture2D(uSward,ground*.1343);
   vec2 rough=mat2(.825,.565,-.565,.825)*ground*.0617;
   vec4 gravel=texture2D(uSward,rough);
@@ -259,27 +267,34 @@ export const cover = `
   colour*=mix(vec3(1.),mix(vec3(.80,.95,.98),vec3(1.21,1.07,.80),broad.r),leaves*(annual>2.5?.2:.8));
   // Weathered limestone breaks through on steep, exposed faces.
   // Each face reads the stone along its own plane, so nothing stretches.
-  side=pow(abs(normalize(vUp)),vec3(5.));
-  side/=side.x+side.y+side.z;
-  vec3 rock3=vMeadow*vec3(1.,1.5,1.);
-  #define STONE(p,q) (texture2D(uClouds,(p).zy*q+.13)*side.x+texture2D(uClouds,(p).xz*q)*side.y+texture2D(uClouds,(p).xy*q+.57)*side.z)
-  vec4 slab=STONE(rock3,.047);
-  vec4 chip=STONE(rock3,.173);
-  crag=slab.r*.62+chip.g*.38;
-  float steep=1.-normalize(vUp).y;
-  bluff=smoothstep(.15,.37,steep+.24*(crag-.5)+.07*(gravel.a-.5));
-  float cleft=(1.-smoothstep(.0,.07,abs(slab.g-.47)))*.5+(1.-smoothstep(.0,.06,abs(chip.r-.5)))*.38;
-  float bed=texture2D(uClouds,vec2(dot(ground,vec2(.021,.013)),vMeadow.y*.17+crag*.07)).r-.5;
-  vec3 shelf=mix(vec3(.13,.121,.112),vec3(.41,.372,.315),smoothstep(.22,.84,crag+.42*bed));
-  shelf*=(1.-cleft*.6)*(.8+gravel.g*.42+stroke*.55);
-  colour=mix(colour,shelf,bluff);
+  // Even the brightest slab contributes at most .12 to the slope.
+  // On flat grass the seven stone samples cannot change the colour.
+  bluff=0.;
+  float slope=steep+.07*(gravel.a-.5);
+  if(slope>.03){
+    side=pow(abs(upGround),vec3(5.));
+    side/=side.x+side.y+side.z;
+    vec3 rock3=vMeadow*vec3(1.,1.5,1.);
+    #define STONE(p,q) (texture2D(uClouds,(p).zy*q+.13)*side.x+texture2D(uClouds,(p).xz*q)*side.y+texture2D(uClouds,(p).xy*q+.57)*side.z)
+    vec4 slab=STONE(rock3,.047);
+    vec4 chip=STONE(rock3,.173);
+    crag=slab.r*.62+chip.g*.38;
+    bluff=smoothstep(.15,.37,slope+.24*(crag-.5));
+    float cleft=(1.-smoothstep(.0,.07,abs(slab.g-.47)))*.5+(1.-smoothstep(.0,.06,abs(chip.r-.5)))*.38;
+    float bed=texture2D(uClouds,vec2(dot(ground,vec2(.021,.013)),vMeadow.y*.17+crag*.07)).r-.5;
+    vec3 shelf=mix(vec3(.13,.121,.112),vec3(.41,.372,.315),smoothstep(.22,.84,crag+.42*bed));
+    shelf*=(1.-cleft*.6)*(.8+gravel.g*.42+stroke*.55);
+    colour=mix(colour,shelf,bluff);
+  }
   colour*=1.+vRelief.y*vec3(.26,.178,.081)-vRelief.x*vec3(.38,.275,.154);
   // A gust front runs over the meadows as a paler wave of bent blades.
   float gust=gustAt(ground);
   colour*=1.+leaves*uWind.z*.26*(gust-.4)*(1.-bluff);
   // In a gale the bent blades show their pale undersides in running streaks.
-  float paw=pawsAt(ground,gust)*leaves*(1.-bluff)*smoothstep(.45,.9,uWind.z);
-  colour=mix(colour,colour*vec3(1.32,1.3,1.05)+vec3(.035,.04,.02),paw*.8);
+  if(uWind.z>.45){
+    float paw=pawsAt(ground,gust)*leaves*(1.-bluff)*smoothstep(.45,.9,uWind.z);
+    colour=mix(colour,colour*vec3(1.32,1.3,1.05)+vec3(.035,.04,.02),paw*.8);
+  }
   // Fallen leaves gather under the crowns and drift over the lanes.
   float shade=texture2D(uFoliage,vMapUv).g;
   if(uGround.z>.01){
@@ -314,7 +329,6 @@ export const cover = `
   // Snow lies first in the grass, last on the stones. The lanes stay earth
   // in a mild winter; in a hard one they are packed white and grey, with
   // the snow heaped along their edges.
-  vec3 track=lanesAt(ground);
   float depth=uGround.y;
   snowed=0.;
   if(depth>.002){
@@ -329,7 +343,8 @@ export const cover = `
                      roofAt(ground+frayed+vec2(-arm.y,arm.x)),roofAt(ground+frayed+vec2(arm.y,-arm.x)));
       snowed*=1.-.8*dot(smoothstep(vec4(.7),vec4(1.4),over-vMeadow.y),vec4(.25));
     }
-    vec4 lies=snowAt(ground,depth,false);
+    vec4 lies=snowAt(ground,depth,uRich>1.5&&vViewPosition.z<30.);
+    snowHeight=lies.x;
     float bare=snowBare(lies,depth,ground);
     snowed*=1.-bare;
     // What looks through is trodden, wet earth.
@@ -340,21 +355,25 @@ export const cover = `
   // Old snow survives on the highest, upward-facing ridges.
   float snow=smoothstep(9.54,13.4,vMeadow.y+(gravel.a-.5)*2.1)*(1.-rock*.76);
   diffuseColor.rgb=mix(colour,vec3(.764,.808,.85)*(.9+.52*stroke),snow);
-  diffuseColor.rgb*=1.-texture2D(uFoliage,vMapUv).g*vec3(.547,.478,.359);
+  diffuseColor.rgb*=1.-shade*vec3(.547,.478,.359);
   // Rain soaks the earth; puddles grow slowly in the wheel ruts and the
   // hollows, small at first, and shrink again long after the last drop.
   // A rim of dark, soaked earth surrounds each; only its middle mirrors.
-  vec4 dip=texture2D(uClouds,ground*.17+.61);
-  vec4 pit=texture2D(uClouds,ground.yx*.47+.23);
-  float pool=uGround.x;
-  float hollow=dip.r*.55+pit.g*.45+clamp(-vRelief.y*1.6,0.,.12)+track.x*.2+track.y*.04-.07*leaves+(blade.b-.5)*.025;
-  float level=.85-.13*pool;
-  float lay=step(.01,pool)*(1.-leaves*(.9-.4*pool))*(1.-bluff)*(1.-smoothstep(.02,.06,steep))*step(.12,vMeadow.y)*(1.-snowed);
-  float soaked=lay*smoothstep(level-.07,level,hollow);
-  puddle=lay*smoothstep(level,level+.012,hollow);
-  deep=lay*smoothstep(level+.012,level+.06,hollow);
   diffuseColor.rgb*=1.-uWet*(.2+.17*(1.-leaves))*(1.-snow)*(1.-snowed);
-  diffuseColor.rgb*=(1.-.32*soaked*uWet)*(1.-.45*puddle-.2*deep);
+  puddle=deep=0.;
+  if(uGround.x>=.01){
+    vec3 track=lanesAt(ground);
+    vec4 dip=texture2D(uClouds,ground*.17+.61);
+    vec4 pit=texture2D(uClouds,ground.yx*.47+.23);
+    float pool=uGround.x;
+    float hollow=dip.r*.55+pit.g*.45+clamp(-vRelief.y*1.6,0.,.12)+track.x*.2+track.y*.04-.07*leaves+(blade.b-.5)*.025;
+    float level=.85-.13*pool;
+    float lay=(1.-leaves*(.9-.4*pool))*(1.-bluff)*(1.-smoothstep(.02,.06,steep))*step(.12,vMeadow.y)*(1.-snowed);
+    float soaked=lay*smoothstep(level-.07,level,hollow);
+    puddle=lay*smoothstep(level,level+.012,hollow);
+    deep=lay*smoothstep(level+.012,level+.06,hollow);
+    diffuseColor.rgb*=(1.-.32*soaked*uWet)*(1.-.45*puddle-.2*deep);
+  }
 `
 /** Real relief under the painted ground: ledges in the rock, soft tussocks
  * in the grass. The sun reads it like any other surface. */
