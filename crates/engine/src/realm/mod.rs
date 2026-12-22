@@ -1,5 +1,6 @@
 //! The solo march is persistent. No local setback or completed chapter
 //! terminates a game. Only the player's escorts and holdings reveal the map.
+mod borough;
 mod court;
 mod diet;
 mod errands;
@@ -15,6 +16,7 @@ use crate::{
     terrain::*,
     town::{self, SiteState, Town},
 };
+pub use borough::Borough;
 pub use court::{Festival, Gift, House};
 pub use diet::Diet;
 pub use errands::{Errand, Petition, Wagon};
@@ -106,7 +108,7 @@ pub(crate) fn catalog() -> serde_json::Value {
         })
         .collect();
     json!({"places":places,"crofts":crate::march::CROFTS,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
-        "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"diet":diet::catalog(),"parish":parish::catalog()})
+        "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog()})
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -129,6 +131,7 @@ pub enum Deed {
     Found { option: usize },
     Seal { house: usize, option: usize },
     Pledge { option: usize },
+    Fare { option: usize },
 }
 
 #[derive(Default, Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -151,6 +154,8 @@ pub struct Realm {
     pub parish: Parish,
     #[serde(default)]
     pub diet: Diet,
+    #[serde(default)]
+    pub borough: Borough,
     pub renown: u32,
     pub chapter: usize,
     pub quests: u32,
@@ -192,6 +197,7 @@ impl Game {
         let mut realm = Realm {
             parish: Parish::default(),
             diet: Diet::default(),
+            borough: Borough::default(),
             renown: 0,
             chapter: 0,
             quests: 0,
@@ -229,6 +235,7 @@ impl Game {
             Deed::Recall { id } => r.recall(self, id).map(|_| false),
             Deed::Decline { id } => r.decline(self, id).map(|_| false),
             Deed::Seal { house, option } => r.propose(self, house, option).map(|_| false),
+            Deed::Fare { option } => r.borough.fare(option).map(|_| false),
             Deed::Pledge { option } => r.pledge(self, option).map(|_| false),
             Deed::Found { option } => r.fund(self, option).map(|_| false),
             Deed::Pilgrimage { place } => r.pilgrim(self, place).map(|_| false),
@@ -270,6 +277,7 @@ impl Game {
             }
         }
         if self.tick.is_multiple_of(HZ) {
+            r.provisions(self);
             r.explore(self);
             r.patrol(self);
             r.court_step(self);
@@ -307,6 +315,7 @@ impl Realm {
                 .as_ref()
                 .is_none_or(|w| self.visits[w.place].known)
             && self.valid_missions(g)
+            && self.borough.valid()
             && self.valid_diet(state)
             && self.valid_court()
             && self.valid_raid(state)

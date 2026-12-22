@@ -10,7 +10,7 @@ export type Deed =
   | { act: 'tourney' }
   | { act: 'accept' | 'recall' | 'decline'; id: number }
   | { act: 'escort'; id: number; squad: number }
-  | { act: 'charter' | 'found' | 'pledge'; option: number }
+  | { act: 'charter' | 'found' | 'pledge' | 'fare'; option: number }
   | { act: 'pilgrimage'; place: number }
   | { act: 'return' }
 
@@ -79,6 +79,7 @@ interface Charge {
   done: boolean
 }
 export interface March {
+  borough: { meal: number; rounds: number; prices: number[][][] }
   diet: { tales: Tale[]; duties: { name: string; tale: string; prize: Goods }[]; winter: number }
   places: Place[]
   crofts: Croft[]
@@ -151,6 +152,7 @@ export interface Pilgrims {
   wait: 'danger' | 'road' | null
 }
 export interface Realm {
+  borough: { serving: number; next: number; cold: boolean; short: boolean; trades: number[] }
   diet: { seals: (number | null)[]; honours: number[]; charge: Charge | null; rounds: number }
   parish: {
     work: number | null

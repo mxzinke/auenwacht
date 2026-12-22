@@ -1,5 +1,6 @@
 import { crop, harvest, forging, buildingTime } from '../realm'
 import { stronghold } from './names'
+import { exchange, kitchen } from './borough'
 import type { App } from '../app'
 import {
   built,
@@ -710,7 +711,7 @@ function trade(a: App) {
     title('Markt', symbol(10)) +
     (a.state.mode === 'campaign' ? contract(a) : '') +
     sub('Tauschhandel') +
-    `<div class="exchange">${a.catalog.trades.map((d, i) => action('trade:' + i, describe(d.price) + ' gegen ' + describe(d.reward), cost(d.price, a.town.stock) + svg('arrow') + cost(d.reward), 'deal', !can(d.price, a.town.stock))).join('')}</div>` +
+    exchange(a) +
     `<div class="row">${button('panel:ledger', 'Alle Vorräte')}${button('go:market', 'Zum Marktplatz')}</div>`
   )
 }
@@ -731,9 +732,11 @@ function ledger(a: App, log = false) {
   return (
     head +
     `<table><thead><tr><th>Ware</th><th>Lager</th><th>Erzeugt</th><th>Verbraucht</th></tr></thead><tbody>${t.stock.map((v, i) => `<tr><td>${goodIcon(i)}${goods[i]}</td><td>${v}</td><td>${t.produced[i]}</td><td>${t.spent[i]}</td></tr>`).join('')}</tbody></table>` +
-    tip(
-      `Je Ware passen ${a.catalog.limit} Stück ins Lager. Dorf und Wache verzehren zusammen rund ${Math.ceil((t.residents + a.units.length) / 9)} Brot alle 45 Sekunden. Hunger lähmt Hand und Schwert.`
-    ) +
+    (a.state.realm
+      ? kitchen(a)
+      : tip(
+          `Je Ware passen ${a.catalog.limit} Stück ins Lager. Dorf und Wache verzehren zusammen rund ${Math.ceil((t.residents + a.units.length) / 9)} Brot alle 45 Sekunden. Hunger lähmt Hand und Schwert.`
+        )) +
     (a.state.realm ? tip(harvest(a.state, a.catalog.march!)) : '') +
     `<div class="row">${button('panel:trade', 'Zum Markt')}${button('panel:paths', 'Wege prüfen')}</div>`
   )

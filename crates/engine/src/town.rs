@@ -443,7 +443,10 @@ impl Town {
     }
 
     pub fn trade(&mut self, deal: usize) -> Result<(), String> {
-        let d = TRADES.get(deal).ok_or("Kein Angebot.")?;
+        self.exchange(*TRADES.get(deal).ok_or("Kein Angebot.")?)
+    }
+
+    pub(crate) fn exchange(&mut self, d: Deal) -> Result<(), String> {
         if self.stock.iter().zip(d.reward).any(|(&n, v)| n + v > LIMIT) {
             return Err("Das Lager ist voll.".into());
         }
@@ -547,10 +550,11 @@ impl Town {
         tick: u32,
         army: usize,
         finished: &mut Vec<Kind>,
-        diet: Option<&crate::realm::Diet>,
+        realm: Option<&crate::realm::Realm>,
     ) -> Option<Task> {
         self.under_fire = self.under_fire.saturating_sub(1);
-        if tick.is_multiple_of(45 * HZ) {
+        let diet = realm.map(|r| &r.diet);
+        if !self.march && tick.is_multiple_of(45 * HZ) {
             let eaten = ((self.residents + army as u32).div_ceil(9)).min(self.stock[BREAD]);
             self.stock[BREAD] -= eaten;
             self.spent[BREAD] += eaten;
@@ -572,6 +576,8 @@ impl Town {
             }
             let pace = if b.phase == Phase::Building && diet.is_some_and(|d| d.masons()) {
                 2
+            } else if b.phase == Phase::Working {
+                realm.map_or(1, |r| r.borough.pace(tick))
             } else {
                 1
             };

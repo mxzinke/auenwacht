@@ -358,3 +358,18 @@
   padding: 5px 3px;
   min-height: 34px;
 }
+.edict .row .ration {
+  flex: 1 1 28%;
+  min-width: 0;
+  display: grid;
+  padding: 6px 2px;
+  justify-items: center;
+  font-size: 13px;
+  line-height: 1.15;
+  gap: 4px;
+}
+.edict .row .ration.primary:disabled {
+  opacity: 1;
+  filter: none;
+  cursor: default;
+}

@@ -1046,3 +1046,6 @@ fn without_a_free_bed_the_families_also_gather_the_fifth_log() {
 
 #[path = "realm/defence.rs"]
 mod defence;
+
+#[path = "realm/borough.rs"]
+mod borough;

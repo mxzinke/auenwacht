@@ -1052,6 +1052,7 @@ export function law(act: string, n: number, gift: Gift, option: number): Deed | 
       return { act, site: n }
     case 'marry':
       return { act, house: n, gift }
+    case 'fare':
     case 'pledge':
     case 'found':
     case 'charter':

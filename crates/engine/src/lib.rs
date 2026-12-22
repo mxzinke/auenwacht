@@ -592,7 +592,11 @@ impl Game {
                 if self.mode == Mode::Realm && !self.towns[side].has(Kind::Market) {
                     return Err("Errichtet einen Marktplatz, um Waren zu tauschen.".into());
                 }
-                self.towns[side].trade(deal)?;
+                if let Some(r) = &mut self.realm {
+                    r.borough.bargain(&mut self.towns[side], deal, self.tick)?;
+                } else {
+                    self.towns[side].trade(deal)?;
+                }
                 self.note(side, "Waren getauscht.", "trade");
             }
             Command::Envoy => {
@@ -931,8 +935,8 @@ impl Game {
             for side in 0..if self.mode.two_towns() { 2 } else { 1 } {
                 let army = self.army(side).0;
                 let mut finished = vec![];
-                let diet = self.realm.as_ref().map(|r| &r.diet);
-                if let Some(task) = self.towns[side].tick(self.tick, army, &mut finished, diet) {
+                let realm = self.realm.as_ref();
+                if let Some(task) = self.towns[side].tick(self.tick, army, &mut finished, realm) {
                     let job = task.job;
                     self.muster_for(side, job, task.recipient);
                     self.note(side, format!("{} bereit.", job.order().name), "ready");
