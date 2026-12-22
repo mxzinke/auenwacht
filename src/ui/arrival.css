@@ -115,6 +115,11 @@
   }
   .crossroads {
     justify-content: center;
+    gap: 0;
+  }
+  .crossroads .quiet {
+    padding: 0 9px;
+    font-size: 15px;
   }
   #herald {
     top: var(--top);

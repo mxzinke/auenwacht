@@ -279,6 +279,12 @@
   color: var(--soft);
   font-size: 15px;
 }
+.atlas-frame {
+  border-radius: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
 .atlas {
   position: relative;
   isolation: isolate;
@@ -437,6 +443,31 @@
     padding: 14px 26px 8px;
   }
   .vignette {
+    display: none;
+  }
+}
+
+/* Upright telephones look at the map through a window and push it about. */
+@media (max-width: 640px) and (max-aspect-ratio: 1/1) {
+  .atlas-frame {
+    height: min(calc(var(--tall) - 250px), 560px);
+  }
+  .atlas {
+    height: 100%;
+    aspect-ratio: 1216 / 976;
+  }
+  #chart {
+    height: 100%;
+  }
+}
+@media (max-height: 480px) {
+  #dialog.d-map {
+    width: 720px;
+  }
+  .atlas-frame {
+    height: calc(var(--tall) - 116px);
+  }
+  .map-hint {
     display: none;
   }
 }

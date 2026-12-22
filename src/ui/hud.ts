@@ -147,6 +147,14 @@ function status(a: App) {
   return ''
 }
 
+/** On a narrow page the map is larger than its frame. Open it at the castle. */
+function centreHome(d: HTMLElement) {
+  const frame = d.querySelector<HTMLElement>('.atlas-frame')!,
+    home = d.querySelector<HTMLElement>('.atlas [data-do="home"]')
+  if (home) frame.scrollLeft = home.offsetLeft - frame.clientWidth / 2
+  if (home) frame.scrollTop = home.offsetTop - frame.clientHeight / 2
+}
+
 export class Hud {
   private root = select('hud')
   private toast = select('toast')
@@ -338,7 +346,7 @@ export class Hud {
     patch(
       select('day'),
       '<time>' +
-        day.text.replace(/([a-zä]{3})([a-zä]*) (\d+)$/i, '$1<i>$2</i><i> $3</i>') +
+        day.text.replace(/ (\d+)$/, '<i> $1</i>').replace(/([A-Z][a-z]{2})([a-z]{3,})/, '$1<i>$2</i><s>.</s>') +
         '</time><small>' +
         seasonLine(day) +
         '</small>'
@@ -390,6 +398,7 @@ export class Hud {
         if (m) {
           // A letter is laid on the table, every other page is a plain sheet.
           d.className = 'd-' + m
+          if (m === 'map') centreHome(d)
           const next =
             d.querySelector<HTMLInputElement>('#join-code,#castle-name') ||
             d.querySelector<HTMLElement>('button:not(.tiny, .quiet, :disabled)') ||

@@ -127,6 +127,9 @@
 #date small {
   color: #e8dfcb;
 }
+#date s {
+  display: none;
+}
 #dial {
   width: 46px;
   height: 46px;
@@ -738,6 +741,10 @@
   #date i {
     display: none;
   }
+  #date s {
+    display: inline;
+    text-decoration: none;
+  }
   #date small {
     font-size: 12.5px;
   }
@@ -746,6 +753,10 @@
   }
   #quest {
     max-width: calc(100vw - 112px);
+  }
+  #quest:has(.speaking) {
+    z-index: 2;
+    max-width: calc(100vw - 2 * var(--edge));
   }
   .post {
     width: 78px;
@@ -833,6 +844,10 @@
   }
   #date i {
     display: none;
+  }
+  #date s {
+    display: inline;
+    text-decoration: none;
   }
   #quest,
   #status,

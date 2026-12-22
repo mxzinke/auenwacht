@@ -105,7 +105,7 @@ export function mapView(a: App) {
     title +
     '<div class="map-subhead">' +
     summary +
-    '</div><div class="atlas"><canvas id="chart" width="1216" height="976" aria-label="Wege durch die Hirschmark"></canvas>' +
+    '</div><div class="atlas-frame"><div class="atlas"><canvas id="chart" width="1216" height="976" aria-label="Wege durch die Hirschmark"></canvas>' +
     terrain +
     dot(
       homes[0],
@@ -117,7 +117,7 @@ export function mapView(a: App) {
       a.homeName
     ) +
     soldiers +
-    '<div class="rose"><i></i>N</div></div><div class="map-hint">' +
+    '<div class="rose"><i></i>N</div></div></div><div class="map-hint">' +
     svg('spark') +
     hint +
     (r.attack
