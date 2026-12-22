@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { built, clamp, dist, homes, mix, type Point, type State } from '../state'
-import type { Pack } from '../realm'
 import type { Round, Herd, Soul } from './pastures'
 import * as models from './animals'
 import { Kit, type Vec } from './kit'
