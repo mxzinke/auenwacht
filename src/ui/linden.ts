@@ -8,33 +8,14 @@ import { knows } from './doors'
  * rights. Six boughs, five leaves on each, six more lying in the grass. */
 
 const OPEN = 30
-// Where each bough holds its leaves, in the painting's own units (400 × 300).
+// Centres of the six sprays, in percentages of the two matching paintings.
 const boughs: Point[] = [
-  [58, 176],
-  [86, 96],
-  [154, 54],
-  [246, 54],
-  [314, 96],
-  [342, 176],
-]
-const crown: Point = [200, 182]
-/** Where each bough leaves the trunk: the outer ones lower down. */
-const forks: Point[] = [
-  [194, 214],
-  [192, 192],
-  [196, 178],
-  [204, 178],
-  [208, 192],
-  [206, 214],
-]
-const along = (p: Point, q: Point, t: number): Point => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]
-const fallen: Point[] = [
-  [52, 282],
-  [96, 288],
-  [140, 284],
-  [262, 286],
-  [306, 282],
-  [350, 288],
+  [19, 55],
+  [17, 30],
+  [33, 9],
+  [67, 9],
+  [83, 30],
+  [81, 55],
 ]
 const crests = [
   // sheaf, trowel, pick and hammer, barrel, shears, shield
@@ -137,304 +118,121 @@ export function lindenSeen(a: App) {
   a.desk.leaves = openedCount(a)
 }
 
-const pct = ([x, y]: Point) => 'left:' + (x / 4).toFixed(2) + '%;top:' + (y / 3).toFixed(2) + '%'
 const progress = (a: App, i: number) => {
   const need = book(a).leaves[i].need
   return i < OPEN ? Math.min(need, lindenOf(a).have[i] ?? 0) : isOpen(a, i) ? need : 0
 }
 
-function leafButton(a: App, i: number, at: Point, turn: number, big = false) {
+const picture = (name: string) => '<img draggable="false" alt="" src="./linden/' + name + '.webp">'
+
+/** Start on the bud closest to opening, or the last leaf on a completed bough. */
+function currentLeaf(a: App, g: number) {
+  if (leaf >= OPEN || (leaf >= 0 && Math.floor(leaf / 5) === g)) return leaf
+  const indices = Array.from({ length: 5 }, (_, k) => g * 5 + k)
+  const buds = indices.filter(i => !isOpen(a, i))
+  const share = (i: number) => progress(a, i) / book(a).leaves[i].need
+  if (buds.length) return buds.sort((i, j) => share(j) - share(i))[0]
+  const opened = lindenOf(a).opened
+  return indices.sort((i, j) => opened[j] - opened[i])[0]
+}
+
+function leafButton(a: App, i: number, chosen: number, big = false) {
   const l = book(a).leaves[i]
   const open = isOpen(a, i)
   const hidden = i >= OPEN
-  const g = Math.floor(i / 5)
-  const gold = !hidden && leavesOn(a, g) === 5
+  const gold = !hidden && leavesOn(a, Math.floor(i / 5)) === 5
   const share = progress(a, i) / l.need
   const state = hidden && !open ? 'withered' : gold ? 'gold' : open ? 'open' : 'bud'
   const label = hidden && !open ? 'Welkes Blatt, noch verborgen' : l.name + (open ? ', offen' : ', Knospe')
   const ring =
     state === 'bud' && share > 0
-      ? '<circle class="ring" cx="12" cy="12" r="10.5" pathLength="100" stroke-dasharray="' +
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" pathLength="100" stroke-dasharray="' +
         Math.round(share * 100) +
-        ' 100"/>'
+        ' 100"/></svg>'
       : ''
   return action(
     'leaf:' + i,
     label,
-    '<svg viewBox="0 0 24 24" aria-hidden="true">' +
-      ring +
-      '<path class="blade" d="' +
-      leafPath +
-      '"/><path class="rib" d="M12 5V20"/>' +
-      (state === 'withered' ? '<text x="12" y="16" text-anchor="middle">?</text>' : '') +
-      '</svg>',
-    'leaf ' + state + (i === freshest(a) ? ' fresh' : '') + (i === leaf ? ' chosen' : '') + (big ? ' big' : ''),
+    picture(state) + ring + (state === 'withered' ? '<span aria-hidden="true">?</span>' : ''),
+    'leaf ' + state + (i === freshest(a) ? ' fresh' : '') + (i === chosen ? ' chosen' : '') + (big ? ' big' : ''),
     false,
     ''
-  ).replace('class="leaf', 'style="' + (big ? '' : pct(at) + ';') + '--turn:' + turn + 'deg" class="leaf')
+  )
 }
 
-/** A steady hand: the same dabs every time the page is drawn. */
-const dice = (n: number) => {
-  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
-  return x - Math.floor(x)
-}
-const f1 = (n: number) => n.toFixed(1)
-/** A bough as a tapering, curving shape, thick at the trunk and thin at the tip. */
-function limb(from: Point, bend: Point, to: Point, thick: number, thin: number) {
-  const at = (t: number): Point => [
-    (1 - t) ** 2 * from[0] + 2 * (1 - t) * t * bend[0] + t * t * to[0],
-    (1 - t) ** 2 * from[1] + 2 * (1 - t) * t * bend[1] + t * t * to[1],
-  ]
-  const left: string[] = [],
-    right: string[] = []
-  for (let i = 0; i <= 12; i++) {
-    const t = i / 12,
-      [x, y] = at(t),
-      [nx, ny] = at(Math.min(1, t + 0.02)),
-      [px, py] = at(Math.max(0, t - 0.02))
-    const dx = nx - px,
-      dy = ny - py,
-      len = Math.hypot(dx, dy) || 1
-    const w = (thick + (thin - thick) * t) / 2
-    left.push(f1(x - (dy / len) * w) + ' ' + f1(y + (dx / len) * w))
-    right.unshift(f1(x + (dy / len) * w) + ' ' + f1(y - (dx / len) * w))
-  }
-  return 'M' + left.join('L') + 'L' + right.join('L') + 'Z'
-}
-/** Bends for each bough: the outer ones sweep low, the inner ones climb. */
-const bends: Point[] = [
-  [112, 150],
-  [128, 126],
-  [168, 100],
-  [232, 100],
-  [272, 126],
-  [288, 150],
-]
-/** A point on a bough, from the trunk (0) to the leaves (1). */
-const onLimb = (g: number, t: number): Point => {
-  const [a, b, c] = [forks[g], bends[g], boughs[g]]
-  return [
-    (1 - t) ** 2 * a[0] + 2 * (1 - t) * t * b[0] + t * t * c[0],
-    (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * b[1] + t * t * c[1],
-  ]
-}
-/** Two twigs per bough, leaving it at a slant and vanishing into the foliage. */
-function twigs() {
-  let out = ''
-  boughs.forEach((_, g) => {
-    for (const [t, lean] of [
-      [0.45, -1],
-      [0.68, 1],
-    ]) {
-      const from = onLimb(g, t),
-        ahead = onLimb(g, t + 0.05)
-      const heading = Math.atan2(ahead[1] - from[1], ahead[0] - from[0]) + lean * 0.65
-      const end: Point = [from[0] + Math.cos(heading) * 34, from[1] + Math.sin(heading) * 34 - 6]
-      const bend: Point = [(from[0] + end[0]) / 2, (from[1] + end[1]) / 2 - 7]
-      out += '<path d="' + limb(from, bend, end, 4.6, 0.8) + '"/>'
-    }
+/** Reveal the summer canopy locally. Both endpoints need just one painting. */
+function painting(a: App) {
+  const growth = boughs.map((_, g) => leavesOn(a, g))
+  if (growth.every(n => n === 5)) return picture('summer')
+  const masks = boughs.flatMap(([x, y], g) => {
+    const n = growth[g]
+    if (!n) return []
+    const width = 9 + n * 5
+    return [
+      'radial-gradient(ellipse ' + width + '% ' + (width + 2) + '% at ' + x + '% ' + y + '%, black 67%, transparent)',
+    ]
   })
-  return out
-}
-const greens = ['#1f3d24', '#2a5130', '#36663a', '#4a7c45', '#6a9a55']
-/** Foliage as dabs: darker below and to the right, lit from the upper left. */
-function foliage(front = false) {
-  const spots: Point[] = front
-    ? boughs
-    : [...boughs, [200, 96], [150, 70], [250, 70], [200, 130], [120, 132], [280, 132]]
-  let out = ''
-  let n = front ? 500 : 0
-  for (const [cx, cy] of spots) {
-    const count = front ? 7 : cx === 200 && cy === 96 ? 26 : 16
-    const reach = front ? 22 : cx === 200 && cy === 96 ? 70 : 40
-    for (let k = 0; k < count; k++, n++) {
-      const turn = dice(n) * Math.PI * 2,
-        far = Math.sqrt(dice(n + 0.5)) * reach
-      const x = cx + Math.cos(turn) * far,
-        y = cy + Math.sin(turn) * far * 0.8
-      if (y > 222) continue
-      // Light falls from the upper left.
-      const lit = (200 - x) / 400 + (130 - y) / 300 + dice(n + 0.3) * 0.5
-      const tone = greens[Math.max(0, Math.min(4, Math.round(lit * 3 + 0.6)))]
-      const r = (front ? 6 : 9) + dice(n + 0.7) * (front ? 7 : 11)
-      out +=
-        '<ellipse cx="' +
-        f1(x) +
-        '" cy="' +
-        f1(y) +
-        '" rx="' +
-        f1(r) +
-        '" ry="' +
-        f1(r * (0.62 + dice(n + 0.9) * 0.25)) +
-        '" transform="rotate(' +
-        Math.round(dice(n + 0.2) * 180) +
-        ' ' +
-        f1(x) +
-        ' ' +
-        f1(y) +
-        ')" fill="' +
-        tone +
-        '"/>'
-    }
-  }
-  return out
-}
-/** Tufts in the meadow, a few strokes each. */
-function tufts() {
-  let out = ''
-  for (let i = 0; i < 34; i++) {
-    const x = 8 + dice(i + 40) * 384,
-      y = 262 + dice(i + 80) * 34
-    const h = 4 + dice(i + 120) * 6
-    out +=
-      'M' +
-      f1(x) +
-      ' ' +
-      f1(y) +
-      'q-1 -' +
-      f1(h * 0.6) +
-      ' -3 -' +
-      f1(h) +
-      'M' +
-      f1(x) +
-      ' ' +
-      f1(y) +
-      'q0 -' +
-      f1(h * 0.7) +
-      ' 1 -' +
-      f1(h * 1.2) +
-      'M' +
-      f1(x) +
-      ' ' +
-      f1(y) +
-      'q1 -' +
-      f1(h * 0.5) +
-      ' 3.5 -' +
-      f1(h * 0.8)
-  }
-  return '<path class="tufts" d="' + out + '"/>'
-}
-/** Furrows in the bark, wandering up the trunk. */
-function bark() {
-  let out = ''
-  for (let i = 0; i < 9; i++) {
-    const x = 182 + i * 4.4 + dice(i + 200) * 2
-    out +=
-      'M' +
-      f1(x + (dice(i + 210) - 0.5) * 6) +
-      ' 296' +
-      'C' +
-      f1(x - 3) +
-      ' 262 ' +
-      f1(x + 4) +
-      ' 236 ' +
-      f1(x + (i - 4) * 1.6) +
-      ' ' +
-      f1(200 + dice(i + 220) * 10)
-  }
-  return '<path class="furrows" d="' + out + '"/>'
-}
-/** Painted once: the same tree for every visit. */
-let painted = ''
-function painting() {
-  if (painted) return painted
-  const limbs = boughs
-    .map(
-      (tip, g) => '<path class="branch" d="' + limb(forks[g], bends[g], tip, g === 0 || g === 5 ? 15 : 13, 3) + '"/>'
-    )
-    .join('')
-  painted =
-    '<svg class="linden-wood" viewBox="0 0 400 300" aria-hidden="true" preserveAspectRatio="none">' +
-    '<defs>' +
-    '<linearGradient id="lw-bark" gradientUnits="userSpaceOnUse" x1="150" y1="0" x2="250" y2="0">' +
-    '<stop offset="0" stop-color="#9a7350"/><stop offset=".38" stop-color="#6a4a30"/><stop offset=".75" stop-color="#3f2a1a"/><stop offset="1" stop-color="#2a1b10"/></linearGradient>' +
-    '<radialGradient id="lw-glow" cx=".3" cy=".22" r=".75"><stop offset="0" stop-color="#f6e3a8" stop-opacity=".32"/><stop offset="1" stop-color="#f6e3a8" stop-opacity="0"/></radialGradient>' +
-    '<linearGradient id="lw-meadow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#557a3a"/><stop offset=".5" stop-color="#3b5c2b"/><stop offset="1" stop-color="#26401f"/></linearGradient>' +
-    '<filter id="lw-rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="6"/></filter>' +
-    '</defs>' +
-    '<rect width="400" height="300" fill="url(#lw-glow)"/>' +
-    '<path class="hills" d="M0 236Q60 214 130 226T260 220T400 230V300H0Z"/>' +
-    '<path class="meadow" d="M0 258Q50 246 110 254T220 250T330 256T400 250V300H0Z" fill="url(#lw-meadow)"/>' +
-    '<ellipse class="shade" cx="236" cy="284" rx="92" ry="11"/>' +
-    tufts() +
-    '<g class="crown" filter="url(#lw-rough)">' +
-    foliage() +
-    '</g>' +
-    '<g class="wood" fill="url(#lw-bark)">' +
-    '<path class="trunk" d="M168 300C176 290 182 276 184 256C186 236 186 214 188 196C182 190 176 186 170 180L178 176C186 182 194 184 200 182C206 184 214 182 222 176L230 180C224 186 218 190 212 196C214 214 214 236 216 256C218 276 224 290 236 300Z"/>' +
-    limbs +
-    twigs() +
-    '</g>' +
-    bark() +
-    '<g class="crown front" filter="url(#lw-rough)">' +
-    foliage(true) +
-    '</g>' +
-    '<path class="sheen" d="M186 292C189 262 189 226 191 198"/>' +
-    '</svg>'
-  return painted
+  return (
+    picture('spring') +
+    (masks.length ? '<div style="mask-image:' + masks.join(',') + '">' + picture('summer') + '</div>' : '')
+  )
 }
 
-/** The painting: trunk, six boughs and the grass below. */
-function tree(a: App) {
-  const r = a.state.realm!
-  const wood = painting()
-  const leaves = boughs
-    .map(([x, y], g) => {
-      const out = Math.atan2(y - crown[1], x - crown[0])
-      return Array.from({ length: 5 }, (_, k) => {
-        const angle = out + (k - 2) * 0.62
-        const at: Point = [x + Math.cos(angle) * 27, y + Math.sin(angle) * 27]
-        return leafButton(a, g * 5 + k, at, Math.round((angle * 180) / Math.PI) + 90)
-      }).join('')
-    })
-    .join('')
-  const names = boughs
-    .map(([x, y], g) => {
-      const guild = book(a).guilds[g]
-      // The name hangs on the branch, a little inside the leaves.
-      const at = along([x, y], forks[g], 0.36)
-      // The two upper names would touch in the middle.
-      if (g === 2 || g === 3) at[0] += g === 2 ? -16 : 16
-      const n = leavesOn(a, g)
-      return action(
-        'bough:' + g,
-        guild.name + ' · ' + n + ' von 5 Blättern',
-        crest(g) + '<span>' + escape(guild.name) + '</span>',
-        'bough' + (g === defaultBough(a) ? ' chosen' : '') + (n === 5 ? ' gold' : ''),
+function tree(a: App, g: number, chosen: number) {
+  const branches = boughs
+    .map(([x, y], guild) => {
+      const name = book(a).guilds[guild].name
+      const n = leavesOn(a, guild)
+      const held = charterOf(a, guild) !== null
+      const title = action(
+        'bough:' + guild,
+        name + ' · ' + n + ' von 5 Blättern',
+        escape(name),
+        'bough' + (guild === g ? ' chosen' : '') + (n === 5 ? ' gold' : ''),
         false,
         ''
-      ).replace('class="bough', 'style="' + pct(at) + '" class="bough')
+      )
+      const seal =
+        n < book(a).asking
+          ? ''
+          : action(
+              'charter:' + guild,
+              (held ? 'Zunftbrief ansehen: ' : 'Zunftbrief wählen: ') + name,
+              picture(held ? 'sealed' : 'wax'),
+              'seal' + (held ? ' held' : asking(a, guild) ? ' ready' : ''),
+              false,
+              ''
+            )
+      const leaves = Array.from({ length: 5 }, (_, k) => leafButton(a, guild * 5 + k, chosen)).join('')
+      return (
+        '<div class="spray' +
+        (guild < 3 ? ' west' : ' east') +
+        '" style="--x:' +
+        x +
+        '%;--y:' +
+        y +
+        '%"><div class="shoot">' +
+        picture('twig') +
+        leaves +
+        '</div><div class="guild-name">' +
+        title +
+        seal +
+        '</div></div>'
+      )
     })
     .join('')
-  const seals = boughs
-    .map(([x, y], g) => {
-      if (leavesOn(a, g) < book(a).asking) return ''
-      const held = charterOf(a, g) !== null
-      const at = along(forks[g], [x, y], 0.3)
-      return action(
-        'charter:' + g,
-        (held ? 'Zunftbrief ansehen: ' : 'Zunftbrief wählen: ') + book(a).guilds[g].name,
-        '<i aria-hidden="true"></i>',
-        'seal' + (held ? ' held' : asking(a, g) ? ' ready' : ''),
-        false,
-        ''
-      ).replace('class="seal', 'style="' + pct(at) + '" class="seal')
-    })
-    .join('')
-  const grass = fallen.map((at, k) => leafButton(a, OPEN + k, at, k * 47 - 110)).join('')
+  const grass = Array.from({ length: 6 }, (_, k) => leafButton(a, OPEN + k, chosen)).join('')
   return (
-    '<div class="linden-tree">' +
-    wood +
-    leaves +
-    names +
-    seals +
+    '<div class="linden-tree"><div class="linden-wood" aria-hidden="true">' +
+    painting(a) +
+    '</div>' +
+    branches +
+    '<div class="grass">' +
     grass +
-    '<div class="plaque" style="' +
-    pct([200, 238]) +
-    '"><small>Gerichtslinde</small><b>' +
-    escape(r.standing.name) +
-    '</b></div></div>'
+    '</div>' +
+    '<div class="plaque">' +
+    escape(a.state.realm!.standing.name) +
+    '</div></div>'
   )
 }
 
@@ -477,17 +275,15 @@ function card(a: App, i: number) {
 }
 
 /** The chosen bough, its leaves large enough for a thumb. */
-function bough(a: App) {
-  const g = defaultBough(a),
-    guild = book(a).guilds[g],
+function bough(a: App, g: number, chosen: number) {
+  const guild = book(a).guilds[g],
     n = leavesOn(a, g),
     need = book(a).asking
   const held = charterOf(a, g)
   // The keyboard starts on the large leaves, not somewhere in the crown.
-  const list = Array.from({ length: 5 }, (_, k) => leafButton(a, g * 5 + k, [0, 0], 0, true))
+  const list = Array.from({ length: 5 }, (_, k) => leafButton(a, g * 5 + k, chosen, true))
     .join('')
     .replace('<button ', '<button data-focus ')
-  const chosen = leaf >= 0 && (leaf >= OPEN || Math.floor(leaf / 5) === g) ? leaf : -1
   const letter =
     held !== null
       ? '<p class="letter-line">Zunftbrief: <b>' +
@@ -506,8 +302,8 @@ function bough(a: App) {
         ? action(
             'charter:' + g,
             'Zunftbrief wählen',
-            '<i class="wax" aria-hidden="true"></i>Zunftbrief wählen',
-            'choice primary',
+            picture('wax') + (asking(a, g) ? 'Zunftbrief wählen' : 'Zunftbriefe ansehen'),
+            asking(a, g) ? 'choice primary' : 'choice',
             false,
             ''
           )
@@ -525,21 +321,31 @@ function bough(a: App) {
     '</small></div></header><div class="big-leaves">' +
     list +
     '</div>' +
-    (chosen >= 0 ? card(a, chosen) : '<p class="hint">Tippt auf ein Blatt.</p>') +
+    card(a, chosen) +
+    '<footer>' +
     letter +
-    '</aside>'
+    '</footer></aside>'
   )
 }
 
 export function lindenPage(a: App) {
   if (!a.state.realm?.linden || !a.catalog.march?.linden) return ''
+  const g = defaultBough(a)
+  const chosen = currentLeaf(a, g)
   return (
-    '<header class="dialog-top"><span></span><h2>Die Linde</h2>' +
+    '<div class="linden"><header class="dialog-top"><div><h2>Die Linde</h2><small>Blätter ' +
+    openedCount(a) +
+    ' / ' +
+    book(a).leaves.length +
+    ' · Zunftbriefe ' +
+    lettersUsed(a) +
+    ' / ' +
+    lettersAllowed(a) +
+    '</small></div>' +
     iconBtn('dismiss', 'Schließen', 'close', 'tiny') +
-    '</header><p class="linden-motto">Arbeit bringt Können, Können bringt Blätter, Blätter bringen Rechte.</p>' +
-    '<div class="linden">' +
-    tree(a) +
-    bough(a) +
+    '</header>' +
+    tree(a, g, chosen) +
+    bough(a, g, chosen) +
     '</div>'
   )
 }
