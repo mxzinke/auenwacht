@@ -123,14 +123,16 @@ async function shoot() {
           if (p.yaw !== undefined) world.goal.yaw = p.yaw
           if (p.tilt !== undefined) world.goal.tilt = p.tilt
           const { camera, renderer, canvas } = world
+          if (crop || camera.view?.enabled) {
+            world.flora?.invalidate()
+            world.glass.facing = ''
+          }
           camera.clearViewOffset()
           renderer.setSize(innerWidth, innerHeight, false)
           if (crop) {
             if (p.ui) throw Error('CROP benötigt ein Motiv ohne UI')
             camera.setViewOffset(innerWidth, innerHeight, ...crop)
             renderer.setSize(crop[2], crop[3], false)
-            world.flora?.invalidate()
-            world.glass.facing = ''
           }
           world.updateCamera(0, true)
           world.pass.invalidate()

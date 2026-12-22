@@ -8,6 +8,7 @@ import { Edition } from './edition'
 import { Input } from './input'
 import { daylight } from './world/sunlight'
 import { World, type Hit, type View } from './world/world'
+import { remember } from './world/device'
 import { appearance, grades, type Quality } from './world/quality'
 import {
   beside,
@@ -718,6 +719,7 @@ export class App {
     else this.releaseView()
   }
   private paint(quality: Quality) {
+    if (this.settings.auto) remember(quality)
     this.settings.quality = quality
     this.settings.detail = appearance(quality)
     this.world.setQuality(this.settings.detail, this.state)

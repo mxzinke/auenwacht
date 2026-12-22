@@ -1,10 +1,13 @@
 # Leistung und Fotostudio
 
-Nach `npm ci` und `npm run wasm` den Entwicklungsserver mit `npx vite --port 5201` starten. Ein zweites Terminal im Projektordner genügt.
+## Fotostudio
+
+Nach `npm ci` und `npm run wasm` den Entwicklungsserver mit `npx vite --port 5201` starten. Chromium aus Playwright oder unter `/usr/bin/chromium` genügt. Im zweiten Terminal im Projektordner starten.
 
 ```sh
-DRAFT=1 node scripts/studio.mjs .helfer/bild- street people
-PORT=5201 Q=royal node scripts/studio.mjs .helfer/detail- -
+mkdir -p .local
+DRAFT=1 node scripts/studio.mjs .local/bild- street people
+PORT=5201 Q=royal node scripts/studio.mjs .local/detail- -
 ```
 
 Im zweiten Fall bleibt Chromium ohne laufende Spielschleife offen. Pro Zeile einen Namen wie `street`, `town`, `lake`, `rain`, `castle`, `village` oder ein JSON-Objekt eingeben. `quit` beendet die Sitzung. Bei Quellcodeänderungen neu starten. Der Spielstand bleibt einschließlich Befehlen und Tick erhalten, bis der Dateiname wechselt oder `reload:true` gesetzt ist.
@@ -14,3 +17,43 @@ Im zweiten Fall bleibt Chromium ohne laufende Spielschleife offen. Pro Zeile ein
 ```
 
 `W` und `H` bestimmen das volle Bild (1280 × 800), `CROP=x,y,w,h` in dessen Pixeln begrenzt schon die Kamera. Effekte am Rand und die Spiegelung können abweichen. Für Vergleiche das Vollbild nutzen. `DRAFT=1` wählt 640 × 400 und normal. Sonst gilt königlich, jeweils mit Klarheit 1. `Q`, `PLATES` und `CHROMIUM` überschreiben Stufe, Motive und Browser. Für `ui:true` das volle Bild verwenden. `submit` misst Übergabe an WebGL, `read` das Warten auf die Grafik samt PNG-Kodierung, jeweils in ms.
+
+## Auf dem Gerät
+
+Die Spieladresse mit `?probe` öffnet die Leistungsprobe. Sie zeigt sieben Kamerafahrten je Stufe, jeweils 0,6 s Vorlauf und 4,5 s Messzeit. Das ergibt rund 143 s plus Ladezeiten. Fensterwechsel und Größenänderungen starten die laufende Messung neu. Die Auflösung bleibt je Stufe fest. Der kopierbare Bericht enthält Grafikchip, Pixelmaße, mittlere Bildzeit, P95, P99 und die Zahl der Intervalle über 50 ms. Gemessen wird der Abstand der Browserbilder per `requestAnimationFrame`, einschließlich Wartezeit auf die Grafik. Simulation, Netz und Spieloberfläche sind aus.
+
+Nur die Empfehlung pro Displaygröße bleibt lokal gespeichert. Die Probe ändert keinen Spielstand und versendet keine Ergebnisse. Die Automatik nimmt die höchste Stufe, die in jeder Szene mindestens 55 Bilder/s erreicht (normal 45), P95 ≤ 33,5 ms und P99 ≤ 50 ms. Sonst startet sie niedrig. Ohne Probe starten Intel UHD, Software und unbekannte Geräte niedrig, bekannte schnellere Grafikchips normal oder hoch. Die laufende Anpassung darf weiter absenken. Eine manuelle Wahl geht vor.
+
+## Wiederholen und einordnen
+
+`PORT=5201 EVENTS=1 node scripts/census.mjs .local/kosten` schreibt JSON und CPU-Profile für den Start und jede Bildschleife. `Q=normal,high`, `W`, `H` und `FRAMES` begrenzen den Lauf. Die Motive aus `src/probeScenes.ts` nutzen „Die fünf Siegel“. Dorf hat fünf Gebäude. Die künstlich ergänzte Stadt hat 150 Gebäude, 200 Mauerstücke und 200 gemeldete Einwohner. Mit Arbeitern und Besuchern liegen bis zu 648 Figurpositionen in Reichweite. Angriff und Regen setzen 16 Trupps ein. Die Szene dient dem Rendern und ist kein regelgeprüfter Spielstand.
+
+Chromium auf der geteilten VM, 1920 × 1080, Pixeldichte 1. Das Skript wählt den Hardwarepfad, fängt WebGL-Zeichenbefehle vor der Rasterung ab und prüft die Summe gegen Three. `first` zeigt den Wechsel ins Motiv, `warm` das folgende bewegte Bild. JSON trennt Schatten, Spiegelung, Dachkarte, Szene, Umrisse und Nachbearbeitung. Vertices zählen eingereichte Indizes inklusive Instanzen, Post-Fragmente die Größe jedes Vollbilddurchlaufs. Tatsächlicher Overdraw, Vertex-Cache und GPU-Zeit sind so nicht messbar. Speicher ist eine Schätzung für aktive Ziele samt Tiefe und MSAA, ohne Treiber, Geometrie und Texturen. CPU-Mediane ohne Renderer-Aufrufe nach vier Aufwärmbildern schwanken mit der VM-Last.
+
+### Zeichenaufrufe / Tausend Dreiecke beim Szenenwechsel
+
+| Motiv | Niedrig | Normal | Hoch | Königlich |
+|---|---:|---:|---:|---:|
+| Dorf | 99 / 582 | 143 / 1021 | 311 / 1971 | 318 / 2619 |
+| Stadt | 540 / 4013 | 555 / 6736 | 1084 / 12976 | 1093 / 14285 |
+| Gasse | 303 / 1100 | 334 / 2010 | 591 / 5484 | 563 / 5879 |
+| Wald | 122 / 728 | 155 / 1284 | 267 / 2103 | 268 / 2297 |
+| See | 238 / 961 | 284 / 1807 | 526 / 4845 | 476 / 5045 |
+| Angriff | 286 / 1429 | 312 / 2226 | 897 / 8279 | 917 / 10905 |
+| Regen | 465 / 2011 | 483 / 3651 | 836 / 7289 | 903 / 9307 |
+
+### Stadt nach Durchlauf
+
+| Stufe | Schatten / Spiegel / Dach / Szene / Umrisse in Tsd. Dreiecken | Post in Mio. Pixel | Ziele MB | Folgebild vorher → jetzt, Aufrufe / Tsd. Dreiecke |
+|---|---:|---:|---:|---:|
+| Niedrig | 1887 / 0 / 0 / 1652 / 475 | 3,78 | 55 | 713 / 2500 → 333 / 2126 |
+| Normal | 3501 / 0 / 0 / 2402 / 833 | 8,64 | 240 | 724 / 3960 → 344 / 3235 |
+| Hoch | 4987 / 2509 / 1713 / 2776 / 991 | 10,75 | 388 | 1540 / 12161 → 626 / 8753 |
+| Königlich | 5555 / 2718 / 1856 / 3034 / 1123 | 20,56 | 412 | 1547 / 13427 → 635 / 9712 |
+
+- **Laden.** Im Startprofil der Chronik entfielen 12,3 von 26,8 s auf die Bodentextur. Erzadern werden jetzt zeilenweise und nach Reichweite aussortiert. Die gleiche Berechnung brauchte 1,6 s. Ein Folgelauf kam insgesamt auf 11,5 s, davon 3,6 s Weltaktualisierung inklusive Bauten und Pflanzen, 1,9 s Materialatlas und 1,0 s Figurenaufbau. Shader kommen erst beim Zeichnen hinzu. Der erste Dorfaufruf wartete rund 1,1 s in Shader- und Statusabfragen. Ein SwiftShader-Nahbild im Studio brauchte im Entwurf nach dem Aufbau 8,2 s und warm 2,8 s, davon 2,6 s bis zum PNG. Der Wechsel vom Ausschnitt zum Vollbild lieferte nach 4,7 s dasselbe Nahbild wie vor dem Umbau. Königlich dauerte der erste Versuch selbst bei 640 × 400 rund 19 s.
+- **Umrisse und Mauern.** Stadt normal im ersten Bild 1111 → 897 → 555 Aufrufe. Die Prüfung beschränkt Hindernisse und 32 Randabfragen pro Pixel auf das Gebiet der Soldaten (hier 16 % des Bilds). Umrisse allein fielen von 1575 auf 825 Tsd. Dreiecke. 24 räumliche Mauergruppen erhöhen den Gesamtwert anschließend von 6711 auf 6736 Tsd., weil am Bildrand eine ganze Gruppe sichtbar wird. Zwei Umrissvergleiche waren pixelgleich. Beim Angriff blieben die angeklickten Mauerstücke identisch, der normierte Bildfehler (RMSE) betrug 0,019 %.
+- **Spiegelung.** Bei sanfter Fahrt verwendet höchstens ein Zwischenbild die vorherige Projektion samt Textur. So entfällt in der Stadt auf hoch ein Durchlauf mit rund 2,5 Mio. Dreiecken. Das Folgebild in der Tabelle ist dieser günstige Fall. Bei schnellen Bewegungen und Kamerasprüngen wird neu gezeichnet. Im Bildtest mit 0,002 Radiant Schwenk am See fielen 265 auf 234 Aufrufe, der normierte Bildfehler betrug 0,356 %. Schattenauflösung, Laub und Nahmodelle blieben erhalten.
+- **CPU und Spitzen.** In der Gasse auf normal sank der Dachtest von 6,2 auf 0,2 ms. Für die Stadt auf hoch blieben 10,6 von 16,8 ms bei den Figuren. Das Folgebild lud 148 Pufferbereiche mit 768 kB hoch. Im Messlauf auf normal kosteten Speichern in einen Testschlüssel, ein zusätzliches Haus und der Jahreszeitenwechsel 12 / 265 / 974 ms, jeweils vor dem Zeichnen. Die größten offenen Aufgaben sind der synchrone Landschaftsaufbau, die Figuren und die Schatten der Felsen.
+
+**Geräteziele bleiben offen.** Für 60 Bilder/s stehen 16,7 ms zur Verfügung, für 45 Bilder/s 22,2 ms. Schon niedrig verlangt die bewegte Stadt ohne Schattenaktualisierung rund 128 Mio. Dreiecke/s bei 60 Bildern/s. Auf UHD 620 ist das riskant. Normal verarbeitet bei 60 Bildern/s rund 518 Mio. Post-Pixel/s vor den mehrfachen Texturabfragen. Auf A12 und Steam Deck ist die Bandbreite wichtig. Auf M1 und Mittelklassekarten kommen besonders Schatten und Spiegelungen hinzu. Aus SwiftShader lassen sich keine belastbaren Geräte-FPS ableiten.

@@ -69,6 +69,7 @@ export function marker(side: number, chosen: boolean) {
 export const line = `
 #ifdef OUTLINE
 uniform sampler2D uMask,uSolid;
+uniform vec4 uInkBounds;
 uniform vec2 uMaskPx,uReach;
 uniform vec3 uInkA,uInkB;
 uniform float uInkFade;
@@ -76,6 +77,7 @@ const vec2 ring[8]=vec2[8](vec2(1.,0.),vec2(.7071,.7071),vec2(0.,1.),vec2(-.7071
   vec2(-1.,0.),vec2(-.7071,-.7071),vec2(0.,-1.),vec2(.7071,-.7071));
 float maskNear(vec4 m){return m.a>0.?m.a:1e5;}
 vec4 outline(float z){
+  if(any(lessThan(vUV,uInkBounds.xy))||any(greaterThan(vUV,uInkBounds.zw)))return vec4(0.);
   vec4 here=texture2D(uMask,vUV);
   if(here.a>0.)return vec4(0.);
   // core: within 2 px, 2.5 px when chosen; seam: the ring just beyond.

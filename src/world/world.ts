@@ -51,6 +51,8 @@ import { Air, weather } from './air'
 import { Weather } from './weather'
 import { Climate } from './climate'
 import { Lightning } from './lightning'
+import { WallCells } from './wallCells'
+import { blocksSight } from './roofSight'
 import { Roofline } from './roofline'
 import { resolution, type Detail } from './quality'
 import { Pace } from './pace'
@@ -137,8 +139,6 @@ function cutaway(shared: T.MeshLambertMaterial) {
 const sight = new T.Ray(),
   obstruction = new T.Vector3(),
   outline = new T.Box3()
-const doorRay = new T.Raycaster()
-const crossings: T.Intersection[] = []
 
 class Structure extends T.Group {
   trim?: T.Mesh
@@ -204,6 +204,7 @@ export class World {
   private visibility?: Aperture
   private readonly pickables: T.Mesh[] = []
   private readonly structures = new T.Group()
+  private readonly wallCells = new WallCells()
   private readonly models = new Map<string, Structure>()
   private landKey = ''
   private flora?: Flora
@@ -292,6 +293,7 @@ export class World {
     this.terrainWater.layers.set(1)
     this.horizon = this.landscape.horizon()
     this.scene.add(this.patches, this.horizon, this.terrainWater, this.structures)
+    this.structures.add(this.wallCells)
     this.refresh(state)
     this.resize()
   }
@@ -543,6 +545,7 @@ export class World {
         .join('#')
     if (key === this.geometryKey) return
     this.pass.invalidate()
+    this.glass.invalidate()
     this.geometryKey = key
     // Gates, upgrades and newly completed buildings change only their own
     // model. Keep the surrounding forest, shadows on the ground and paths.
@@ -692,6 +695,7 @@ export class World {
         this.models.delete(id)
       }
     this.structures.updateMatrixWorld(true)
+    this.wallCells.update(this.pickables.filter(m => m.userData.hit?.type === 'wall' && m.parent?.children[0] === m))
     for (const group of this.models.values())
       if (group.baseRadius && group.top === 0) {
         const shape = group.faces[0].geometry
@@ -926,8 +930,7 @@ export class World {
     const inspect = !this.entrance && v.distance < (following ? 31 : 16.5) && v.tilt < 1.17
     sight.origin.copy(eye)
     this.camera.getWorldDirection(sight.direction)
-    doorRay.ray.copy(sight)
-    doorRay.far = Math.min(10.5, v.distance * 0.836)
+    const far = Math.min(10.5, v.distance * 0.836)
     for (const b of this.models.values()) {
       if (!b.baseRadius) {
         this.finishBuilding(b, eye)
@@ -947,13 +950,11 @@ export class World {
           outline.copy(b.boundary).expandByScalar(pad)
           if (
             outline.containsPoint(eye) ||
-            (sight.intersectBox(outline, obstruction) && obstruction.distanceTo(eye) < doorRay.far)
+            (sight.intersectBox(outline, obstruction) && obstruction.distanceTo(eye) < far)
           ) {
             // A chimney, bay or overhanging eave can make a building's
             // envelope much wider than its actual walls along the alley.
-            crossings.length = 0
-            b.faces[0].raycast(doorRay, crossings)
-            cut = crossings.length > 0
+            cut = blocksSight(b.faces[0], sight, far)
           }
         }
       }
@@ -1303,7 +1304,7 @@ export class World {
         this.mist.far,
         this.detail.craft,
         this.visibility,
-        this.detail.shade >= 2
+        this.detail.shade >= 2 && this.renderer.shadowMap.needsUpdate
       )
     }
     this.flora?.coarse(software && navigating && !following && this.detail.flora < 2)

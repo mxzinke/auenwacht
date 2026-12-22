@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { actorLayer, eyeLayer, occluderLayer } from './visibility'
+import { InkWindow } from './inkWindow'
 import { line, shared as inkShared } from './outline'
 import { skyDome, type Air } from './air'
 import type { Detail } from './quality'
@@ -297,6 +298,7 @@ export class Composite {
   private readonly inks = [new T.Color(0x8ccaff), new T.Color(0xff9c84)]
   private readonly reach = [new T.Vector2(1, 0), new T.Vector2(0.5, 0)]
   private solidKey = ''
+  private readonly ink = new InkWindow()
   private masked = false
   private fineMask = true
   /** Marked soldiers in this frame, counted by the people. None: no extra pass. */
@@ -380,7 +382,12 @@ export class Composite {
     camera.layers.set(occluderLayer)
     this.r.setRenderTarget(this.solid)
     this.r.clear()
-    this.r.render(scene, camera)
+    this.ink.narrow(scene, camera)
+    try {
+      this.r.render(scene, camera)
+    } finally {
+      this.ink.restore()
+    }
     scene.overrideMaterial = override
     scene.background = sky
     camera.layers.enableAll()
@@ -434,11 +441,11 @@ export class Composite {
       camera.fov,
       camera.aspect,
     ].join(':')
-    this.masked = this.marks > 0
+    this.masked = this.marks > 0 && this.ink.fit(scene, camera, width, height)
     this.fineMask = look.clarity > 0 && !(moving && this.software)
     if (this.masked) {
       inkShared.range.value.set(camera.near, camera.far)
-      this.occluders(scene, camera, key, width, height)
+      this.occluders(scene, camera, key + this.ink.key, width, height)
     }
     if (live || this.key !== key) {
       this.key = key
@@ -536,6 +543,7 @@ export class Composite {
             ? {
                 uMask: { value: this.mask.texture },
                 uSolid: { value: this.solid.depthTexture },
+                uInkBounds: { value: this.ink.uv },
                 uMaskPx: texel(this.mask),
                 uReach: { value: this.reach[this.fineMask ? 0 : 1] },
                 uInkA: { value: this.inks[0] },

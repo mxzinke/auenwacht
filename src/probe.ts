@@ -1,0 +1,136 @@
+import chronicle from '../docs/chroniken/Die-fuenf-Siegel.auen?raw'
+import { LocalGame } from './engine'
+import { attack, city, frame, prepare, views, village } from './probeScenes'
+import { graphics, remember } from './world/device'
+import { appearance, grades, type Quality } from './world/quality'
+import { World } from './world/world'
+
+const labels = { low: 'Niedrig', normal: 'Normal', high: 'Hoch', royal: 'Königlich' }
+const next = () => new Promise<number>(resolve => requestAnimationFrame(resolve))
+const warmup = 600,
+  duration = 4500
+
+export function stats(ms: number[]) {
+  ms.sort((a, b) => a - b)
+  const pct = (q: number) => ms[Math.ceil(q * ms.length) - 1]
+  const mean = ms.reduce((a, b) => a + b, 0) / ms.length
+  return { mean, p95: pct(0.95), p99: pct(0.99), stalls: ms.filter(t => t > 50).length }
+}
+
+export async function probe() {
+  const loading = document.querySelector<HTMLElement>('#loading')!
+  loading.textContent = 'Leistungsprobe · Die Hirschmark wird vorbereitet …'
+  const sim = await LocalGame.create('realm', 'march', chronicle)
+  const state = await sim.frame()
+  const catalog = await sim.catalog(state.land, state.seed)
+  sim.dispose()
+  const small = village(state)
+  const canvas = document.querySelector<HTMLCanvasElement>('#view')!
+  const world = new World(canvas, catalog, small, 0, appearance('low'))
+  world.pace.fixed = true
+  const gl = world.renderer.getContext()
+  const large = city(state, world)
+  const battle = attack(large)
+  const status = document.createElement('div')
+  status.style.cssText =
+    'position:fixed;left:1rem;bottom:1rem;padding:.7rem 1rem;background:#112030ee;border-radius:.5rem;z-index:30'
+  document.body.append(status)
+  const splash = document.querySelector<HTMLElement>('#splash')!
+  splash.hidden = true
+  const lines = [
+    'Auenwacht · Leistungsprobe WebGL 2',
+    graphics(gl),
+    'Fenster ' + innerWidth + ' × ' + innerHeight + ' · Pixeldichte ' + devicePixelRatio,
+    'Stufe\tSzene\tPixel\tBilder\tFPS\tMittel ms\tP95 ms\tP99 ms\t>50 ms',
+  ]
+  let choice: Quality = 'low',
+    done = 0
+  let interrupted = false
+  const pause = () => {
+    interrupted = true
+  }
+  document.addEventListener('visibilitychange', pause)
+  window.addEventListener('resize', pause)
+  try {
+    for (const q of grades) {
+      let smooth = true
+      for (const [index, view] of views.entries()) {
+        const s = index === 0 ? small : index < 5 ? large : battle
+        status.textContent =
+          'Leistungsprobe · ' + labels[q] + ' · ' + view.name + ' · ' + ++done + ' / ' + views.length * grades.length
+        await next()
+        if (index === 0 && q !== 'low') world.setQuality(appearance(q), s)
+        else if (index === 1 || index === 5) world.refresh(s)
+        prepare(world, index)
+        const ms: number[] = []
+        let last = await next(),
+          start = last
+        // Measure complete presented intervals. Never count the frame that
+        // straddles the warm-up boundary, a resize or a hidden tab.
+        while (last - start < warmup + duration || !ms.length) {
+          if (gl.isContextLost()) throw Error('WebGL context lost')
+          const elapsed = last - start
+          frame(world, s, index, elapsed / 1000, Math.min(0.25, (ms.at(-1) ?? 16.67) / 1000))
+          const now = await next()
+          if (interrupted) {
+            ms.length = 0
+            start = now
+            interrupted = false
+          } else if (elapsed >= warmup) ms.push(now - last)
+          last = now
+        }
+        const { mean, p95, p99, stalls } = stats(ms)
+        if (mean > 1000 / (q === 'normal' ? 45 : 55) || p95 > 33.5 || p99 > 50) smooth = false
+        lines.push(
+          [
+            labels[q],
+            view.name,
+            canvas.width + '×' + canvas.height,
+            ms.length,
+            ...[1000 / mean, mean, p95, p99].map(n => n.toFixed(1)),
+            stalls,
+          ].join('\t')
+        )
+      }
+      if (smooth) choice = q
+    }
+  } finally {
+    document.removeEventListener('visibilitychange', pause)
+    window.removeEventListener('resize', pause)
+    status.remove()
+    world.dispose()
+    splash.hidden = false
+  }
+  remember(choice)
+  lines.push('Automatische Startstufe · ' + labels[choice])
+  const output = document.createElement('textarea')
+  output.readOnly = true
+  output.setAttribute('aria-label', 'Messbericht')
+  output.value = lines.join('\n')
+  output.wrap = 'off'
+  output.style.cssText =
+    'display:block;width:100%;height:62dvh;margin:1rem auto;font:14px/1.5 monospace;user-select:text;padding:1rem;white-space:pre'
+  const copy = document.createElement('button')
+  copy.textContent = 'Bericht kopieren'
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(output.value)
+      copy.textContent = 'Kopiert'
+    } catch {
+      output.focus()
+      output.select()
+      copy.textContent = 'Text markiert · bitte kopieren'
+    }
+  }
+  const back = document.createElement('a')
+  back.href = location.pathname
+  back.textContent = 'Zum Spiel'
+  back.style.cssText = 'margin-left:1rem;color:#ecbf69'
+  splash.style.cssText = 'padding:5dvh 5vw;overflow:auto'
+  splash.replaceChildren(
+    'Leistungsprobe · Automatische Startstufe ' + labels[choice] + ' · Alle Daten bleiben auf diesem Gerät.',
+    output,
+    copy,
+    back
+  )
+}
