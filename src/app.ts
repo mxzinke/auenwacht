@@ -48,6 +48,7 @@ import {
 import { fortType, lineTool, anchorIssue, labelAt, snap } from './ui/field'
 import { buildingName } from './ui/panels'
 import { describe } from './ui/icons'
+import { Parley } from './folk/parley'
 
 const error = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const nextPaint = () =>
@@ -106,10 +107,11 @@ export class App {
   plan?: Estimate
   planIssue = ''
   private forecastKey = ''
-  following?: { who: 'squad' | 'wagon' | 'pilgrim'; id: number }
+  following?: { who: 'squad' | 'wagon' | 'pilgrim' | 'person'; id: number }
   ping: { at: Point; ts: number } | null = null
   box: { x: number; y: number; u: number; v: number } | null = null
   readonly hud = new Hud(this)
+  readonly folk = new Parley(this)
   private input = new Input(this, canvas)
   private sound = new Soundscape()
   private lastListen = -1000
@@ -534,6 +536,7 @@ export class App {
     }
     if (this.gather) this.gather = this.gather.filter(id => this.units.some(u => u.id === id && u.hp))
     this.world.refresh(s)
+    this.folk.watch(s)
     const now = performance.now()
     if (now - this.lastUi >= 170 || s.tick === old.tick || this.paused || s.winner !== null || s.raid !== old.raid) {
       this.hud.draw()
@@ -608,11 +611,13 @@ export class App {
     const f = this.following
     if (!f) return
     const at =
-      f.who === 'squad'
-        ? this.state.squads.find(u => u.side === this.side && u.id === f.id && u.hp > 0)?.at
-        : f.who === 'pilgrim'
-          ? this.state.realm?.parish.people?.at
-          : this.state.realm?.wagons.find(w => w.quest.id === f.id)?.at
+      f.who === 'person'
+        ? this.folk.whereabouts(f.id)
+        : f.who === 'squad'
+          ? this.state.squads.find(u => u.side === this.side && u.id === f.id && u.hp > 0)?.at
+          : f.who === 'pilgrim'
+            ? this.state.realm?.parish.people?.at
+            : this.state.realm?.wagons.find(w => w.quest.id === f.id)?.at
     if (at) this.world.lookAt(at)
     else this.releaseView()
   }
@@ -656,12 +661,23 @@ export class App {
       !!this.following,
       sun.angle
     )
+    this.folk.frame()
     this.hud.paint()
     if (this.settings.sound && now - this.lastListen > 245) {
       const { near, river, battle } = hearing(w, s)
       this.lastListen = now
       this.sound.setScene(river, battle, this.night, near)
     }
+  }
+  /** Villagers speak where they stand. The voices themselves are optional. */
+  voice(id: string, at: Point) {
+    if (!this.settings.sound) return
+    const v = this.world.view,
+      x = at[0] - v.x,
+      z = at[1] - v.z
+    const pan = clamp(((x * Math.cos(v.yaw) - z * Math.sin(v.yaw)) / v.distance) * 1.8, -1, 1)
+    const box = this.sound as { speak?: (id: string, o: { pan: number; distance: number }) => unknown }
+    box.speak?.(id, { pan, distance: Math.hypot(x, z) + v.distance * 0.5 })
   }
   private async command(cmd: Command): Promise<boolean> {
     if (this.busy) return false
@@ -1084,6 +1100,22 @@ export class App {
         }
         if (v === 'claim' && this.catalog.march?.places[i]?.kind === 'ruin')
           this.world.lookAt(this.catalog.march.places[i].at, 29)
+        break
+      }
+      case 'folk': {
+        const site = Number(id.split(':')[2])
+        if (v === 'visit' && this.town.buildings[site]) {
+          this.folk.close()
+          this.inspect({ type: 'building', side: this.side, index: site })
+          this.world.lookAt(this.town.buildings[site].at)
+        } else if (v === 'follow' && this.folk.current) {
+          const at = this.folk.whereabouts(this.folk.current)
+          if (!at) break
+          this.clear()
+          this.world.lookAt(at, Math.min(this.world.goal.distance, 11))
+          this.world.goal.tilt = Math.min(this.world.goal.tilt, 0.52)
+          this.following = { who: 'person', id: this.folk.current }
+        }
         break
       }
       case 'unfollow':

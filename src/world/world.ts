@@ -155,7 +155,7 @@ export class World {
   readonly puffs = plumeTexture()
   readonly pass: Composite
   readonly blueprint: Blueprint
-  private readonly people: People
+  readonly people: People
   private poses?: { state: State; tick: number; dt: number }
   private visibility?: Aperture
   private readonly pickables: T.Mesh[] = []
@@ -875,6 +875,14 @@ export class World {
       .intersectObjects(this.pickables, false)
       .find(h => !(h.object.parent as Structure)?.lowered)?.object.userData.hit
   }
+  /** How far away the first house under the pointer stands. */
+  obstacle(x: number, y: number) {
+    const hits = this.pointRay(x, y).intersectObjects(this.pickables, false)
+    return hits.find(h => !(h.object.parent as Structure)?.lowered)?.distance ?? Infinity
+  }
+  probe(x: number, y: number, z: number) {
+    return clip.set(x, y, z)
+  }
   groundAt(x: number, y: number): Point | undefined {
     const r = this.pointRay(x, y).ray
     if (r.direction.y >= -0.025) return
@@ -959,6 +967,7 @@ export class World {
     }
     if (this.poses) {
       const { state, tick, dt: delta } = this.poses
+      this.people.night = night
       this.people.update(
         state,
         tick,

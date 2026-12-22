@@ -1,206 +1,1447 @@
 [
-  {"id":"steward_01","voice":"steward","text":"Willkommen, Herrschaft. Das Tal gehört nun Euch. Die Mäuse im Kornspeicher leider auch.","mood":"warm","when":["welcome"]},
-  {"id":"steward_02","voice":"steward","text":"Ich bin Euer Vogt. Ich rate, Ihr entscheidet, und hinterher war es meine Idee.","mood":"dry","when":["welcome"]},
-  {"id":"steward_03","voice":"steward","text":"Fangen wir mit Holz an. Der Wald steht herum und zahlt keine Steuern.","mood":"dry","when":["step_woodcutter"]},
-  {"id":"steward_04","voice":"steward","text":"Nun ein Steinbruch. Steine laufen nicht weg, holen muss man sie trotzdem.","mood":"dry","when":["step_quarry"]},
-  {"id":"steward_05","voice":"steward","text":"Die Leute brauchen ein Haus. Unter freiem Himmel schläft nur der Dichter gern.","mood":"warm","when":["step_house"]},
-  {"id":"steward_06","voice":"steward","text":"Ein Bauernhof muss her. Vom schönen Blick ins Tal wurde noch keiner satt.","mood":"dry","when":["step_farm"]},
-  {"id":"steward_07","voice":"steward","text":"Das Korn ist da. Jetzt eine Mühle, sonst kauen wir bis Ostern.","mood":"dry","when":["step_mill"]},
-  {"id":"steward_08","voice":"steward","text":"Mehl haben wir. Noch eine Backstube, dann riecht es hier endlich nach Zukunft.","mood":"warm","when":["step_bakery"]},
-  {"id":"steward_09","voice":"steward","text":"Baut einen Markt. Wo gehandelt wird, wird nicht gerauft. Meistens.","mood":"dry","when":["step_market"]},
-  {"id":"steward_10","voice":"steward","text":"Im Berg liegt Eisen. Es wartet seit der Schöpfung, ich warte ungern so lang.","mood":"dry","when":["step_mine"]},
-  {"id":"steward_11","voice":"steward","text":"Eine Schmiede wäre recht. Mit bloßen Fäusten wirkt unsere Wache etwas bescheiden.","mood":"dry","when":["step_smithy"]},
-  {"id":"steward_12","voice":"steward","text":"Der See ist voller Fische. Eine Fischerhütte, und der Freitag ist gerettet.","mood":"cheerful","when":["step_fishing"]},
-  {"id":"steward_13","voice":"steward","text":"Räuber im Anmarsch! Ruft die Wache. Sie ist wach, ich habe nachgesehen.","mood":"urgent","when":["raid"]},
-  {"id":"steward_14","voice":"steward","text":"Sie laufen! Einer hat sogar seinen Stiefel dagelassen. Er passt mir leider nicht.","mood":"cheerful","when":["raid_won","victory"]},
-  {"id":"steward_15","voice":"steward","text":"Der Sieg ist Euer. Die Schreiber runden die Zahl der Feinde bereits auf.","mood":"proud","when":["raid_won","victory"]},
-  {"id":"steward_16","voice":"steward","text":"Sie nahmen, was sie tragen konnten. Wir stehen noch. Also bauen wir auf.","mood":"solemn","when":["raid_lost"]},
-  {"id":"steward_17","voice":"steward","text":"Der Winter kommt. Zählt das Brennholz, ehe es Eure Tage zählt.","mood":"worried","when":["winter_coming"]},
-  {"id":"steward_18","voice":"steward","text":"Das Brot geht zur Neige. Die Leute grüßen noch, aber schon etwas kürzer.","mood":"worried","when":["hungry"]},
-  {"id":"steward_19","voice":"steward","text":"In den Stuben friert man. Ein Stoß Feuerholz wäre heute beliebter als jede Rede.","mood":"worried","when":["cold"]},
-  {"id":"steward_20","voice":"steward","text":"Der erste Schnee. Die Kinder jubeln, die Dächer ächzen, ich suche meine Handschuhe.","mood":"warm","when":["first_snow","winter"]},
-  {"id":"steward_21","voice":"steward","text":"Man erhebt Euch im Rang. Ich verneige mich also ab heute ein Stück tiefer.","mood":"proud","when":["title"]},
-  {"id":"steward_22","voice":"steward","text":"Die Ernte ist reif. Heute hilft jede Hand, nur meine hat leider Gicht.","mood":"cheerful","when":["harvest"]},
-  {"id":"steward_23","voice":"steward","text":"Es wird geheiratet! Zwei Häuser, ein Bund und mindestens drei beleidigte Tanten.","mood":"cheerful","when":["wedding"]},
-  {"id":"steward_24","voice":"steward","text":"Ein Brief ist gekommen. Das Siegel ist groß, also will jemand etwas.","mood":"dry","when":["letter"]},
-  {"id":"steward_25","voice":"steward","text":"Die Burg ist gewachsen. Ich habe mich heute früh schon zweimal darin verlaufen.","mood":"proud","when":["proud"]},
-  {"id":"steward_26","voice":"steward","text":"Es wird Nacht. Die Wache wacht, der Müller schnarcht, alles hat seine Ordnung.","mood":"calm","when":["night"]},
-  {"id":"steward_27","voice":"steward","text":"Da seid Ihr ja wieder. Es brennt nichts. Ich wollte nur, dass Ihr das wisst.","mood":"warm","when":["back"]},
-  {"id":"steward_28","voice":"steward","text":"Die Truhe ist leer. Das Echo darin klingt allerdings sehr vornehm.","mood":"dry","when":["poor"]},
-  {"id":"steward_29","voice":"steward","text":"Die Kammern sind voll. So sieht Glück aus, wenn man es stapelt.","mood":"proud","when":["rich"]},
-  {"id":"steward_30","voice":"steward","text":"Das Fest beginnt. Ich trinke nur einen Becher. Er wird eben öfter gefüllt.","mood":"cheerful","when":["feast"]},
-  {"id":"steward_31","voice":"steward","text":"Gute Herrschaft kennt ihr Tal. Kluge Herrschaft kennt auch die Namen darin.","mood":"warm","when":["any"]},
-  {"id":"steward_32","voice":"steward","text":"Ja, ich bin noch da. Ein Vogt entfernt sich nur mit Erlaubnis.","mood":"dry","when":["tired"]},
-  {"id":"steward_33","voice":"steward","text":"Der letzte Vogt wurde auch so oft gerufen. Er züchtet jetzt Bienen.","mood":"dry","when":["tired"]},
-  {"id":"farmer_m_01","voice":"farmer_m","text":"Der Boden ist schwer, mein Rücken auch. Aber der Boden klagt weniger.","mood":"dry","when":["any"]},
-  {"id":"farmer_m_02","voice":"farmer_m","text":"Mein Ochse hört aufs Wort. Nur leider nie auf meines.","mood":"dry","when":["any"]},
-  {"id":"farmer_m_03","voice":"farmer_m","text":"Wer früh aufsteht, hat den ganzen Tag Zeit, müde zu sein.","mood":"dry","when":["any"]},
-  {"id":"farmer_m_04","voice":"farmer_m","text":"Ich baue Korn an und träume von Brot. Da stimmt doch etwas nicht.","mood":"worried","when":["hungry"]},
-  {"id":"farmer_m_05","voice":"farmer_m","text":"Im Winter ruht der Acker. Warum der und nicht ich?","mood":"grumpy","when":["winter","cold"]},
-  {"id":"farmer_m_06","voice":"farmer_m","text":"Die Ernte steht gut. Sagt es leise, sonst hört es der Hagel.","mood":"sly","when":["harvest"]},
-  {"id":"farmer_m_07","voice":"farmer_m","text":"Regen ist gut fürs Korn. Das sage ich mir seit drei nassen Hemden.","mood":"dry","when":["rain"]},
-  {"id":"farmer_m_08","voice":"farmer_m","text":"Ich habe eine Mistgabel und schlechte Laune. Sollen sie nur kommen.","mood":"grumpy","when":["raid"]},
-  {"id":"farmer_m_09","voice":"farmer_m","text":"Seit die Burg so hoch ist, schämt sich meine Scheune.","mood":"proud","when":["proud"]},
-  {"id":"farmer_m_10","voice":"farmer_m","text":"Noch eine Frage? Das Feld pflügt sich inzwischen nicht von selbst.","mood":"amused","when":["tired"]},
-  {"id":"farmer_m_11","voice":"farmer_m","text":"Herrschaft, an mir gibt es nichts zu melken.","mood":"grumpy","when":["tired"]},
-  {"id":"farmer_m_12","voice":"farmer_m","text":"Wenn Ihr mich weiter so stupst, fange ich an zu keimen.","mood":"annoyed","when":["tired"]},
-  {"id":"farmer_f_01","voice":"farmer_f","text":"Drei Hühner, zwei Eier. Eine von denen lügt mich an.","mood":"dry","when":["any"]},
-  {"id":"farmer_f_02","voice":"farmer_f","text":"Mein Mann führt den Pflug, und ich führe meinen Mann. So bleibt die Furche gerade.","mood":"sly","when":["any"]},
-  {"id":"farmer_f_03","voice":"farmer_f","text":"Kohl ist geduldig. Kinder, Männer und Ziegen sind es nicht.","mood":"dry","when":["any"]},
-  {"id":"farmer_f_04","voice":"farmer_f","text":"Aus einer Rübe koche ich drei Suppen. Für die vierte brauche ich Hoffnung.","mood":"worried","when":["hungry"]},
-  {"id":"farmer_f_05","voice":"farmer_f","text":"Daheim ist es so kalt, die Ziege schläft jetzt in der Mitte.","mood":"grumpy","when":["cold"]},
-  {"id":"farmer_f_06","voice":"farmer_f","text":"Im Winter stricke ich Socken. Im Frühling suche ich dann jeweils die zweite.","mood":"warm","when":["winter"]},
-  {"id":"farmer_f_07","voice":"farmer_f","text":"Endlich macht mal einer die Wäsche, ohne dass ich es sage.","mood":"dry","when":["rain"]},
-  {"id":"farmer_f_08","voice":"farmer_f","text":"Die Räuber sind fort, und meine Gans ist noch da. Ein guter Tag.","mood":"cheerful","when":["victory"]},
-  {"id":"farmer_f_09","voice":"farmer_f","text":"Volle Speicher! Die Mäuse träumen schon von einem eigenen Wappen.","mood":"cheerful","when":["rich"]},
-  {"id":"farmer_f_10","voice":"farmer_f","text":"Ihr seid ja anhänglicher als meine Ziege.","mood":"amused","when":["tired"]},
-  {"id":"farmer_f_11","voice":"farmer_f","text":"Die Ziege bekommt dafür wenigstens Klee.","mood":"dry","when":["tired"]},
-  {"id":"farmer_f_12","voice":"farmer_f","text":"Schön. Wenn Ihr schon dasteht, dort drüben ist der Melkschemel.","mood":"annoyed","when":["tired"]},
-  {"id":"craftsman_01","voice":"craftsman","text":"Der Baum war hundert Jahre alt. Ich habe mich vorher entschuldigt.","mood":"solemn","when":["any"],"trade":"woodcutter"},
-  {"id":"craftsman_02","voice":"craftsman","text":"Stein ist ehrlich. Fällt er auf den Fuß, weiß man gleich Bescheid.","mood":"dry","when":["any"],"trade":"quarry"},
-  {"id":"craftsman_03","voice":"craftsman","text":"Unter Tage regnet es nie. Das ist dann aber auch schon alles.","mood":"dry","when":["any"],"trade":"mine"},
-  {"id":"craftsman_04","voice":"craftsman","text":"Ich schmiede mein Glück selbst. Heute ist es ein Hufeisen geworden.","mood":"proud","when":["any"],"trade":"smithy"},
-  {"id":"craftsman_05","voice":"craftsman","text":"Zwei heiße Eisen im Feuer, und eines davon ist mein Ärmel.","mood":"cheerful","when":["any"],"trade":"smithy"},
-  {"id":"craftsman_06","voice":"craftsman","text":"Gut Ding will Weile haben. Und Nägel. Vor allem Nägel.","mood":"dry","when":["any"]},
-  {"id":"craftsman_07","voice":"craftsman","text":"Rechts klappert es, links quietscht es. Links, das bin ich.","mood":"grumpy","when":["any"],"trade":"wagoner"},
-  {"id":"craftsman_08","voice":"craftsman","text":"Die Straße ist holprig. Dafür sind die Eier schon gerührt.","mood":"dry","when":["any"],"trade":"wagoner"},
-  {"id":"craftsman_09","voice":"craftsman","text":"Mein Bier ist nicht dünn. Es ist nur sehr bescheiden.","mood":"sly","when":["any"],"trade":"innkeeper"},
-  {"id":"craftsman_10","voice":"craftsman","text":"Ich habe Ja gesagt. Seitdem kam ich nicht mehr zu Wort.","mood":"cheerful","when":["wedding"],"trade":"groom"},
-  {"id":"craftsman_11","voice":"craftsman","text":"Mit leerem Magen trifft man jeden Nagel. Leider den am Daumen.","mood":"grumpy","when":["hungry"]},
-  {"id":"craftsman_12","voice":"craftsman","text":"Es ist so kalt, sogar meine Säge klappert mit den Zähnen.","mood":"grumpy","when":["cold","winter"]},
-  {"id":"craftsman_13","voice":"craftsman","text":"Holt meinen Hammer. Nein, den großen. Nein, den mit dem Namen.","mood":"urgent","when":["raid"]},
-  {"id":"craftsman_14","voice":"craftsman","text":"In Eurer Burg steckt ein Stein von mir. Ich grüße ihn jeden Morgen.","mood":"proud","when":["proud"]},
-  {"id":"craftsman_15","voice":"craftsman","text":"Schon wieder Arbeit? Ach so, nur Ihr.","mood":"grumpy","when":["tired"]},
-  {"id":"craftsman_16","voice":"craftsman","text":"Ich bin Handwerker, Herrschaft, kein Klopfholz.","mood":"amused","when":["tired"]},
-  {"id":"craftsman_17","voice":"craftsman","text":"Weiter so, und ich stelle Euch die Beulen in Rechnung.","mood":"annoyed","when":["tired"]},
-  {"id":"miller_01","voice":"miller","text":"Der Wind macht die Arbeit, ich mache das Gesicht dazu.","mood":"cheerful","when":["any"]},
-  {"id":"miller_02","voice":"miller","text":"Man sagt, der Müller stiehlt. Unfug. Das Mehl läuft mir einfach nach.","mood":"sly","when":["any"]},
-  {"id":"miller_03","voice":"miller","text":"Bei Windstille bin ich weise. Bei Sturm bin ich taub.","mood":"dry","when":["any"]},
-  {"id":"miller_04","voice":"miller","text":"Kein Korn, kein Mehl. Hier mahlen nur noch die Backenzähne.","mood":"worried","when":["hungry"]},
-  {"id":"miller_05","voice":"miller","text":"Ist das Schnee oder Mehl? Kostet lieber, ehe Ihr damit backt.","mood":"dry","when":["winter","cold"]},
-  {"id":"miller_06","voice":"miller","text":"Zur Ernte klappert die Mühle Tag und Nacht. Ich schnarche bereits im Takt.","mood":"cheerful","when":["harvest"]},
-  {"id":"miller_07","voice":"miller","text":"Nachts knarren die Flügel. Ich knarre zurück, dann ist Ruhe.","mood":"calm","when":["night"]},
-  {"id":"miller_08","voice":"miller","text":"Räuber? Ich stelle mich weiß ins Mehl, da findet mich keiner.","mood":"sly","when":["raid"]},
-  {"id":"miller_09","voice":"miller","text":"Der Speicher ist voller Säcke. Der älteste davon steht vor Euch.","mood":"cheerful","when":["rich"]},
-  {"id":"miller_10","voice":"miller","text":"Nicht so stürmisch, dafür habe ich meine Flügel.","mood":"amused","when":["tired"]},
-  {"id":"miller_11","voice":"miller","text":"Ihr dreht Euch im Kreis. Das ist eigentlich mein Geschäft.","mood":"dry","when":["tired"]},
-  {"id":"miller_12","voice":"miller","text":"Jetzt reicht es. Ihr mahlt mir die Nerven fein.","mood":"annoyed","when":["tired"]},
-  {"id":"baker_f_01","voice":"baker_f","text":"Frisch aus dem Ofen! Das Brot, nicht ich. Ich bin schon länger wach.","mood":"cheerful","when":["any"]},
-  {"id":"baker_f_02","voice":"baker_f","text":"Ich stehe auf, wenn der Hahn noch überlegt.","mood":"proud","when":["any"]},
-  {"id":"baker_f_03","voice":"baker_f","text":"Der Müller sagt, sein Mehl sei fein. Fein gelogen, sage ich.","mood":"sly","when":["any"]},
-  {"id":"baker_f_04","voice":"baker_f","text":"Kein Mehl heute. Ich knete aus Gewohnheit schon die Tischdecke.","mood":"dry","when":["hungry"]},
-  {"id":"baker_f_05","voice":"baker_f","text":"Kommt herein, am Ofen ist es warm. Das haben schon elf andere gemerkt.","mood":"warm","when":["cold","winter"]},
-  {"id":"baker_f_06","voice":"baker_f","text":"Der Festkuchen ist fertig. Zum zweiten Mal. Den ersten fand der Hund.","mood":"cheerful","when":["wedding","feast"]},
-  {"id":"baker_f_07","voice":"baker_f","text":"Zu Ehren der neuen Burg backe ich ein großes Brot. Mit Zinnen.","mood":"proud","when":["proud"]},
-  {"id":"baker_f_08","voice":"baker_f","text":"Wer in meine Backstube einbricht, lernt mein Nudelholz kennen.","mood":"grumpy","when":["raid"]},
-  {"id":"baker_f_09","voice":"baker_f","text":"Gewonnen! Die Wache hat mit meinen alten Semmeln geworfen.","mood":"cheerful","when":["victory"]},
-  {"id":"baker_f_10","voice":"baker_f","text":"Vorsicht, ich bin frisch bestrichen. Mit Butter.","mood":"amused","when":["tired"]},
-  {"id":"baker_f_11","voice":"baker_f","text":"Wer so oft stupst, prüft sonst, ob der Kuchen gar ist.","mood":"dry","when":["tired"]},
-  {"id":"baker_f_12","voice":"baker_f","text":"Noch einmal, und Ihr bekommt das Brot vom vorletzten Dienstag.","mood":"annoyed","when":["tired"]},
-  {"id":"guard_01","voice":"guard","text":"Nichts Neues, Herrschaft. Und das Alte habe ich auch bewacht.","mood":"dry","when":["any"]},
-  {"id":"guard_02","voice":"guard","text":"Dieser Helm hat eine Beule. Die Beule darunter war zuerst da.","mood":"dry","when":["any"]},
-  {"id":"guard_03","voice":"guard","text":"Ich habe den ganzen Tag die Mauer bewacht. Sie ist noch da.","mood":"proud","when":["any"]},
-  {"id":"guard_04","voice":"guard","text":"Zu Befehl, Herrschaft! Was auch immer es war.","mood":"cheerful","when":["any"]},
-  {"id":"guard_05","voice":"guard","text":"Ein Heer marschiert auf seinem Magen. Meiner liegt schon am Boden.","mood":"grumpy","when":["hungry"]},
-  {"id":"guard_06","voice":"guard","text":"Halt, wer da? Ach, Ihr seid es. Ich habe nicht geschlafen.","mood":"sly","when":["night"]},
-  {"id":"guard_07","voice":"guard","text":"Haltet die Reihe! Und wer hat schon wieder meinen linken Handschuh?","mood":"urgent","when":["raid"]},
-  {"id":"guard_08","voice":"guard","text":"Sie sind in der Überzahl? Gut, dann trifft man sie leichter.","mood":"proud","when":["raid"]},
-  {"id":"guard_09","voice":"guard","text":"Gewonnen! Morgen erzähle ich es größer, übermorgen stimmt kaum noch etwas.","mood":"proud","when":["victory"]},
-  {"id":"guard_10","voice":"guard","text":"Neue Türme! Also mehr Treppen. Viel mehr Treppen. Ich freue mich, Herrschaft.","mood":"dry","when":["proud"]},
-  {"id":"guard_11","voice":"guard","text":"Ich bin im Dienst. Stellt den Krug einfach unauffällig neben meinen Schild.","mood":"sly","when":["feast","wedding"]},
-  {"id":"guard_12","voice":"guard","text":"Räuber ist ein hässliches Wort. Ich sammle nur sehr gründlich.","mood":"grumpy","when":["any"],"trade":"bandit"},
-  {"id":"guard_13","voice":"guard","text":"Was glotzt Ihr so? Noch nie einen ehrlichen Dieb gesehen?","mood":"grumpy","when":["any"],"trade":"bandit"},
-  {"id":"guard_14","voice":"guard","text":"Geld oder Leben! Nein? Vielleicht wenigstens eine Suppe?","mood":"sly","when":["any"],"trade":"bandit"},
-  {"id":"guard_15","voice":"guard","text":"Hände weg! In fremde Taschen greife hier nur ich.","mood":"annoyed","when":["tired"],"trade":"bandit"},
-  {"id":"guard_16","voice":"guard","text":"Ich salutiere gern noch einmal. Aber dann ist der Arm ab.","mood":"dry","when":["tired"]},
-  {"id":"guard_17","voice":"guard","text":"Nicht kitzeln, Herrschaft. In der Rüstung kommt man nirgends hin.","mood":"amused","when":["tired"]},
-  {"id":"guard_18","voice":"guard","text":"Wenn das ein Angriff ist, muss ich Euch leider festnehmen.","mood":"annoyed","when":["tired"]},
-  {"id":"old_f_01","voice":"old_f","text":"Als ich jung war, waren die Berge noch Hügel.","mood":"dry","when":["any"]},
-  {"id":"old_f_02","voice":"old_f","text":"Ich tratsche nicht. Ich gebe nur weiter, was alle wissen sollten.","mood":"sly","when":["any"]},
-  {"id":"old_f_03","voice":"old_f","text":"Der Schmied und die Bäckerin! Aber von mir wisst Ihr das nicht.","mood":"sly","when":["any"]},
-  {"id":"old_f_04","voice":"old_f","text":"Mein Rat ist umsonst. Er kostet Euch nur den Nachmittag.","mood":"warm","when":["any"]},
-  {"id":"old_f_05","voice":"old_f","text":"Vier Hungerwinter habe ich überlebt. Zwei davon nur aus Trotz.","mood":"solemn","when":["hungry"]},
-  {"id":"old_f_06","voice":"old_f","text":"Mein Knie sagt Frost. Mein Knie hat sich noch nie geirrt.","mood":"dry","when":["cold","winter"]},
-  {"id":"old_f_07","voice":"old_f","text":"Eine schöne Braut. Und der Bräutigam hat gewiss innere Werte.","mood":"sly","when":["wedding"]},
-  {"id":"old_f_08","voice":"old_f","text":"Räuber? Ich gehe ans Tor und erzähle ihnen von meinem Rücken.","mood":"grumpy","when":["raid"]},
-  {"id":"old_f_09","voice":"old_f","text":"Hübsche Burg. Aber zugig wird sie sein. Zieht Euch etwas unter.","mood":"warm","when":["proud"]},
-  {"id":"old_f_10","voice":"old_f","text":"Ja, Kindchen, ich höre. Ich höre nur nicht zu.","mood":"warm","when":["tired"]},
-  {"id":"old_f_11","voice":"old_f","text":"In meinem Alter fällt beim Schütteln etwas ab.","mood":"dry","when":["tired"]},
-  {"id":"old_f_12","voice":"old_f","text":"Selbst mein Seliger ließ mich öfter in Ruhe. Und das zu Lebzeiten.","mood":"annoyed","when":["tired"]},
-  {"id":"old_m_01","voice":"old_m","text":"Ich sitze nicht herum. Ich beaufsichtige die Wolken.","mood":"dry","when":["any"]},
-  {"id":"old_m_02","voice":"old_m","text":"Ich habe drei Herrschaften überlebt. Nichts für ungut.","mood":"sly","when":["any"]},
-  {"id":"old_m_03","voice":"old_m","text":"Zwei Zähne habe ich noch. Sie mögen einander nicht.","mood":"dry","when":["any"]},
-  {"id":"old_m_04","voice":"old_m","text":"Dünne Suppe hat ihr Gutes. Man sieht sofort, was nicht darin ist.","mood":"dry","when":["hungry"]},
-  {"id":"old_m_05","voice":"old_m","text":"Der Winter ist wie mein Schwager. Er kommt zu früh und bleibt zu lang.","mood":"grumpy","when":["winter","cold"]},
-  {"id":"old_m_06","voice":"old_m","text":"Es regnet. Ich habe es gestern gesagt, und vorgestern, und im Mai.","mood":"dry","when":["rain"]},
-  {"id":"old_m_07","voice":"old_m","text":"Zu meiner Zeit kamen die Räuber noch pünktlich und grüßten.","mood":"grumpy","when":["raid"]},
-  {"id":"old_m_08","voice":"old_m","text":"Sie sind vor mir geflohen! Die Wache war allerdings auch dabei.","mood":"proud","when":["victory"]},
-  {"id":"old_m_09","voice":"old_m","text":"Um diese Zeit war ich früher jung.","mood":"calm","when":["night"]},
-  {"id":"old_m_10","voice":"old_m","text":"Wie bitte? Ihr habt nichts gesagt? Dann höre ich ja doch gut.","mood":"dry","when":["tired"]},
-  {"id":"old_m_11","voice":"old_m","text":"Immer dieses Drängeln. Der Friedhof läuft uns doch nicht weg.","mood":"grumpy","when":["tired"]},
-  {"id":"old_m_12","voice":"old_m","text":"Ich stelle mich jetzt schlafend. Seht Ihr? Ich schlafe schon.","mood":"amused","when":["tired"]},
-  {"id":"child_01","voice":"child","text":"Ich bin kein Kind. Ich bin ein Ritter ohne Pferd.","mood":"proud","when":["any"]},
-  {"id":"child_02","voice":"child","text":"Habt Ihr einen Drachen? Nur einen kleinen? Ich würde ihn auch füttern!","mood":"cheerful","when":["any"]},
-  {"id":"child_03","voice":"child","text":"Die Gans hat angefangen! Ich schwöre es bei meiner Schwester.","mood":"sly","when":["any"]},
-  {"id":"child_04","voice":"child","text":"Wenn ich groß bin, werde ich Vogt. Der macht nie etwas.","mood":"cheerful","when":["any"]},
-  {"id":"child_05","voice":"child","text":"Mein Bauch redet mit mir. Er sagt immer dasselbe Wort.","mood":"worried","when":["hungry"]},
-  {"id":"child_06","voice":"child","text":"Schnee! Darf ich dem Vogt welchen in den Kragen stecken?","mood":"cheerful","when":["winter"]},
-  {"id":"child_07","voice":"child","text":"Ich habe einen Frosch gefangen. Er wohnt jetzt in Vaters Stiefel.","mood":"cheerful","when":["spring"]},
-  {"id":"child_08","voice":"child","text":"Ich habe keine Angst. Ich halte Mutter nur fest, damit sie bleibt.","mood":"worried","when":["raid"]},
-  {"id":"child_09","voice":"child","text":"Ich habe auch einen Räuber besiegt! Er war aus Stroh, aber sehr groß.","mood":"proud","when":["victory"]},
-  {"id":"child_10","voice":"child","text":"Eure Burg ist die größte der Welt! Ich war schon im Nachbardorf.","mood":"proud","when":["proud"]},
-  {"id":"child_11","voice":"child","text":"Hihi! Noch einmal! Nein, wartet. Jetzt!","mood":"cheerful","when":["tired"]},
-  {"id":"child_12","voice":"child","text":"Ihr seid dran! Zählt bis zehn, aber ohne zu schummeln.","mood":"cheerful","when":["tired"]},
-  {"id":"child_13","voice":"child","text":"Das sage ich meiner Oma. Vor der haben sogar die Räuber Angst.","mood":"annoyed","when":["tired"]},
-  {"id":"monk_01","voice":"monk","text":"Schweigen ist Gold. Darum sind wir im Kloster auch so arm.","mood":"dry","when":["any"]},
-  {"id":"monk_02","voice":"monk","text":"Ich faste bis zum Abend. Es ist doch schon Abend, oder?","mood":"sly","when":["any"]},
-  {"id":"monk_03","voice":"monk","text":"Gott sieht alles. Und den Rest sieht der Abt.","mood":"dry","when":["any"]},
-  {"id":"monk_04","voice":"monk","text":"Selig sind die Hungrigen. Ich wäre gern etwas weniger selig.","mood":"dry","when":["hungry"]},
-  {"id":"monk_05","voice":"monk","text":"Im Kreuzgang friert das Weihwasser. Wir segnen jetzt in Brocken.","mood":"dry","when":["winter","cold"]},
-  {"id":"monk_06","voice":"monk","text":"Ich bete für die Räuber. Und für einen sehr festen Riegel.","mood":"worried","when":["raid"]},
-  {"id":"monk_07","voice":"monk","text":"Ein Wunder! Nun ja, ein Wunder und vierzig Speere.","mood":"cheerful","when":["victory"]},
-  {"id":"monk_08","voice":"monk","text":"Ich habe sie getraut. Den Rest müssen sie sich selbst zutrauen.","mood":"warm","when":["wedding"]},
-  {"id":"monk_09","voice":"monk","text":"Noch drei Meilen bis zur Erleuchtung. Oder bis zur nächsten Schenke.","mood":"dry","when":["any"],"trade":"pilgrim"},
-  {"id":"monk_10","voice":"monk","text":"Ich pilgere für meine Sünden. Es ist ein recht langer Weg geworden.","mood":"solemn","when":["any"],"trade":"pilgrim"},
-  {"id":"monk_11","voice":"monk","text":"Geduld ist eine Tugend. Ihr prüft sie gerade recht gründlich.","mood":"calm","when":["tired"]},
-  {"id":"monk_12","voice":"monk","text":"Ich vergebe Euch. Schon wieder. Bald führe ich Buch darüber.","mood":"dry","when":["tired"]},
-  {"id":"monk_13","voice":"monk","text":"Herr, gib mir Kraft. Oder wenigstens eine Tür.","mood":"annoyed","when":["tired"]},
-  {"id":"merchant_01","voice":"merchant","text":"Für Euch mache ich einen besonderen Preis. Er ist besonders hoch.","mood":"sly","when":["any"]},
-  {"id":"merchant_02","voice":"merchant","text":"Dieses Tuch kommt von weit her. Ich hatte mich verlaufen.","mood":"sly","when":["any"]},
-  {"id":"merchant_03","voice":"merchant","text":"Ein Händler braucht gute Ware, gute Beine und ein schlechtes Gedächtnis.","mood":"dry","when":["any"]},
-  {"id":"merchant_04","voice":"merchant","text":"Brot ist heute teurer. Gestern wusste ich noch nichts von Eurem Hunger.","mood":"sly","when":["hungry"]},
-  {"id":"merchant_05","voice":"merchant","text":"Eure Truhe ist leer? Truhen hätte ich auch im Angebot.","mood":"sly","when":["poor"]},
-  {"id":"merchant_06","voice":"merchant","text":"Bei so vollen Speichern wird mir warm ums Herz. Meinen Preisen auch.","mood":"cheerful","when":["rich"]},
-  {"id":"merchant_07","voice":"merchant","text":"Nasse Wolle wiegt mehr. Ein herrliches Wetter für ehrliche Leute.","mood":"sly","when":["rain"]},
-  {"id":"merchant_08","voice":"merchant","text":"Räuber sind auch nur Händler. Sie sparen sich bloß das Feilschen.","mood":"grumpy","when":["raid"]},
-  {"id":"merchant_09","voice":"merchant","text":"Ein Fest! Da sitzt der Beutel locker und der Verstand noch lockerer.","mood":"cheerful","when":["feast","wedding"]},
-  {"id":"merchant_10","voice":"merchant","text":"Eine schöne Burg. Habt Ihr dabei schon an Teppiche gedacht?","mood":"sly","when":["proud"]},
-  {"id":"merchant_11","voice":"merchant","text":"Anfassen kostet nichts. Noch nicht.","mood":"sly","when":["tired"]},
-  {"id":"merchant_12","voice":"merchant","text":"Wer so oft hinlangt, muss die Ware auch nehmen.","mood":"dry","when":["tired"]},
-  {"id":"merchant_13","voice":"merchant","text":"Gut, ich verkaufe mich. Ein Ochse, zwei Hühner, letztes Wort.","mood":"amused","when":["tired"]},
-  {"id":"noble_f_01","voice":"noble_f","text":"Man sagt, ich sei stolz. Man sagt es aber nur sehr leise.","mood":"proud","when":["any"]},
-  {"id":"noble_f_02","voice":"noble_f","text":"Ich sticke seit sieben Jahren an einem Löwen. Langsam wird er ein Schaf.","mood":"dry","when":["any"]},
-  {"id":"noble_f_03","voice":"noble_f","text":"In diesem Saal zieht es so, dass mir die Wandteppiche zuwinken.","mood":"dry","when":["cold","winter"]},
-  {"id":"noble_f_04","voice":"noble_f","text":"Schon wieder Rüben? Dann nennt sie vor Gästen wenigstens anders.","mood":"proud","when":["hungry"]},
-  {"id":"noble_f_05","voice":"noble_f","text":"Vor meinem Fenster singt die Nachtigall. Seit Stunden. Hat jemand eine Armbrust?","mood":"dry","when":["spring"]},
-  {"id":"noble_f_06","voice":"noble_f","text":"Endlich eine Burg, in der man standesgemäß frieren kann.","mood":"proud","when":["proud"]},
-  {"id":"noble_f_07","voice":"noble_f","text":"Ihr habt gesiegt? Gut, ich hatte nämlich nichts zum Verlieren anzuziehen.","mood":"cheerful","when":["victory"]},
-  {"id":"noble_f_08","voice":"noble_f","text":"Räuber, noch vor dem Mittagsmahl? Haben diese Leute keine Erziehung?","mood":"proud","when":["raid"]},
-  {"id":"noble_f_09","voice":"noble_f","text":"Meine Hand hat er bekommen. Den Verstand behalte ich.","mood":"sly","when":["wedding"],"trade":"bride"},
-  {"id":"noble_f_10","voice":"noble_f","text":"Das Kleid zwickt, der Kranz drückt, und ich strahle. Das nennt man Haltung.","mood":"proud","when":["wedding"],"trade":"bride"},
-  {"id":"noble_f_11","voice":"noble_f","text":"Man stupst keine Dame. Man lässt ihr einen Brief zustecken.","mood":"proud","when":["tired"]},
-  {"id":"noble_f_12","voice":"noble_f","text":"Ich zähle jetzt bis drei. Meine Hunde zählen mit.","mood":"dry","when":["tired"]},
-  {"id":"noble_f_13","voice":"noble_f","text":"Erst ein Seufzer, dann eine Ohnmacht. Seht, was Ihr anrichtet.","mood":"annoyed","when":["tired"]},
-  {"id":"fisher_01","voice":"fisher","text":"Leise! Der Hecht glaubt, ich sei eine Weide.","mood":"dry","when":["any"]},
-  {"id":"fisher_02","voice":"fisher","text":"Fische sind gute Zuhörer. Sie kommen nur selten wieder.","mood":"calm","when":["any"]},
-  {"id":"fisher_03","voice":"fisher","text":"Drei Stunden gewartet, einen Stiefel gefangen. Jetzt fehlt mir bloß der zweite.","mood":"dry","when":["any"]},
-  {"id":"fisher_04","voice":"fisher","text":"Kein Brot? Dann gibt es Fisch. Und morgen zur Abwechslung Fisch.","mood":"dry","when":["hungry"]},
-  {"id":"fisher_05","voice":"fisher","text":"Der See ist zugefroren. Ich klopfe an, aber keiner macht auf.","mood":"dry","when":["winter","cold"]},
-  {"id":"fisher_06","voice":"fisher","text":"Im Frühling beißt alles. Die Fische, die Mücken und der Hund vom Müller.","mood":"cheerful","when":["spring"]},
-  {"id":"fisher_07","voice":"fisher","text":"Nachts schwimmt der Mond im See. Angebissen hat er noch nie.","mood":"calm","when":["night"]},
-  {"id":"fisher_08","voice":"fisher","text":"Sollen die Räuber nur kommen. Ich habe ein Netz und viel Geduld.","mood":"dry","when":["raid"]},
-  {"id":"fisher_09","voice":"fisher","text":"Zum Fest bringe ich Aale mit. Sie tanzen besser als ich.","mood":"cheerful","when":["feast","wedding"]},
-  {"id":"fisher_10","voice":"fisher","text":"Ihr vertreibt mir die Fische. Und langsam auch die gute Laune.","mood":"grumpy","when":["tired"]},
-  {"id":"fisher_11","voice":"fisher","text":"Zappelt nicht so, sonst kommt Ihr mit ins Netz.","mood":"sly","when":["tired"]},
-  {"id":"fisher_12","voice":"fisher","text":"Ich bin kein Fisch. Vom Stupsen werde ich nicht frischer.","mood":"annoyed","when":["tired"]}
+  {
+    "id": "steward_01",
+    "voice": "steward",
+    "text": "Willkommen, Herrschaft. Das Tal gehört nun Euch. Die Mäuse im Kornspeicher leider auch.",
+    "mood": "warm",
+    "when": ["welcome"]
+  },
+  {
+    "id": "steward_02",
+    "voice": "steward",
+    "text": "Ich bin Euer Vogt. Ich rate, Ihr entscheidet, und hinterher war es meine Idee.",
+    "mood": "dry",
+    "when": ["welcome"]
+  },
+  {
+    "id": "steward_03",
+    "voice": "steward",
+    "text": "Fangen wir mit Holz an. Der Wald steht herum und zahlt keine Steuern.",
+    "mood": "dry",
+    "when": ["step_woodcutter"]
+  },
+  {
+    "id": "steward_04",
+    "voice": "steward",
+    "text": "Nun ein Steinbruch. Steine laufen nicht weg, holen muss man sie trotzdem.",
+    "mood": "dry",
+    "when": ["step_quarry"]
+  },
+  {
+    "id": "steward_05",
+    "voice": "steward",
+    "text": "Die Leute brauchen ein Haus. Unter freiem Himmel schläft nur der Dichter gern.",
+    "mood": "warm",
+    "when": ["step_house"]
+  },
+  {
+    "id": "steward_06",
+    "voice": "steward",
+    "text": "Ein Bauernhof muss her. Vom schönen Blick ins Tal wurde noch keiner satt.",
+    "mood": "dry",
+    "when": ["step_farm"]
+  },
+  {
+    "id": "steward_07",
+    "voice": "steward",
+    "text": "Das Korn ist da. Jetzt eine Mühle, sonst kauen wir bis Ostern.",
+    "mood": "dry",
+    "when": ["step_mill"]
+  },
+  {
+    "id": "steward_08",
+    "voice": "steward",
+    "text": "Mehl haben wir. Noch eine Backstube, dann riecht es hier endlich nach Zukunft.",
+    "mood": "warm",
+    "when": ["step_bakery"]
+  },
+  {
+    "id": "steward_09",
+    "voice": "steward",
+    "text": "Baut einen Markt. Wo gehandelt wird, wird nicht gerauft. Meistens.",
+    "mood": "dry",
+    "when": ["step_market"]
+  },
+  {
+    "id": "steward_10",
+    "voice": "steward",
+    "text": "Im Berg liegt Eisen. Es wartet seit der Schöpfung, ich warte ungern so lang.",
+    "mood": "dry",
+    "when": ["step_mine"]
+  },
+  {
+    "id": "steward_11",
+    "voice": "steward",
+    "text": "Eine Schmiede wäre recht. Mit bloßen Fäusten wirkt unsere Wache etwas bescheiden.",
+    "mood": "dry",
+    "when": ["step_smithy"]
+  },
+  {
+    "id": "steward_12",
+    "voice": "steward",
+    "text": "Der See ist voller Fische. Eine Fischerhütte, und der Freitag ist gerettet.",
+    "mood": "cheerful",
+    "when": ["step_fishing"]
+  },
+  {
+    "id": "steward_13",
+    "voice": "steward",
+    "text": "Räuber im Anmarsch! Ruft die Wache. Sie ist wach, ich habe nachgesehen.",
+    "mood": "urgent",
+    "when": ["raid"]
+  },
+  {
+    "id": "steward_14",
+    "voice": "steward",
+    "text": "Sie laufen! Einer hat sogar seinen Stiefel dagelassen. Er passt mir leider nicht.",
+    "mood": "cheerful",
+    "when": ["raid_won", "victory"]
+  },
+  {
+    "id": "steward_15",
+    "voice": "steward",
+    "text": "Der Sieg ist Euer. Die Schreiber runden die Zahl der Feinde bereits auf.",
+    "mood": "proud",
+    "when": ["raid_won", "victory"]
+  },
+  {
+    "id": "steward_16",
+    "voice": "steward",
+    "text": "Sie nahmen, was sie tragen konnten. Wir stehen noch. Also bauen wir auf.",
+    "mood": "solemn",
+    "when": ["raid_lost"]
+  },
+  {
+    "id": "steward_17",
+    "voice": "steward",
+    "text": "Der Winter kommt. Zählt das Brennholz, ehe es Eure Tage zählt.",
+    "mood": "worried",
+    "when": ["winter_coming"]
+  },
+  {
+    "id": "steward_18",
+    "voice": "steward",
+    "text": "Das Brot geht zur Neige. Die Leute grüßen noch, aber schon etwas kürzer.",
+    "mood": "worried",
+    "when": ["hungry"]
+  },
+  {
+    "id": "steward_19",
+    "voice": "steward",
+    "text": "In den Stuben friert man. Ein Stoß Feuerholz wäre heute beliebter als jede Rede.",
+    "mood": "worried",
+    "when": ["cold"]
+  },
+  {
+    "id": "steward_20",
+    "voice": "steward",
+    "text": "Der erste Schnee. Die Kinder jubeln, die Dächer ächzen, ich suche meine Handschuhe.",
+    "mood": "warm",
+    "when": ["first_snow", "winter"]
+  },
+  {
+    "id": "steward_21",
+    "voice": "steward",
+    "text": "Man erhebt Euch im Rang. Ich verneige mich also ab heute ein Stück tiefer.",
+    "mood": "proud",
+    "when": ["title"]
+  },
+  {
+    "id": "steward_22",
+    "voice": "steward",
+    "text": "Die Ernte ist reif. Heute hilft jede Hand, nur meine hat leider Gicht.",
+    "mood": "cheerful",
+    "when": ["harvest"]
+  },
+  {
+    "id": "steward_23",
+    "voice": "steward",
+    "text": "Es wird geheiratet! Zwei Häuser, ein Bund und mindestens drei beleidigte Tanten.",
+    "mood": "cheerful",
+    "when": ["wedding"]
+  },
+  {
+    "id": "steward_24",
+    "voice": "steward",
+    "text": "Ein Brief ist gekommen. Das Siegel ist groß, also will jemand etwas.",
+    "mood": "dry",
+    "when": ["letter"]
+  },
+  {
+    "id": "steward_25",
+    "voice": "steward",
+    "text": "Die Burg ist gewachsen. Ich habe mich heute früh schon zweimal darin verlaufen.",
+    "mood": "proud",
+    "when": ["proud"]
+  },
+  {
+    "id": "steward_26",
+    "voice": "steward",
+    "text": "Es wird Nacht. Die Wache wacht, der Müller schnarcht, alles hat seine Ordnung.",
+    "mood": "calm",
+    "when": ["night"]
+  },
+  {
+    "id": "steward_27",
+    "voice": "steward",
+    "text": "Da seid Ihr ja wieder. Es brennt nichts. Ich wollte nur, dass Ihr das wisst.",
+    "mood": "warm",
+    "when": ["back"]
+  },
+  {
+    "id": "steward_28",
+    "voice": "steward",
+    "text": "Die Truhe ist leer. Das Echo darin klingt allerdings sehr vornehm.",
+    "mood": "dry",
+    "when": ["poor"]
+  },
+  {
+    "id": "steward_29",
+    "voice": "steward",
+    "text": "Die Kammern sind voll. So sieht Glück aus, wenn man es stapelt.",
+    "mood": "proud",
+    "when": ["rich"]
+  },
+  {
+    "id": "steward_30",
+    "voice": "steward",
+    "text": "Das Fest beginnt. Ich trinke nur einen Becher. Er wird eben öfter gefüllt.",
+    "mood": "cheerful",
+    "when": ["feast"]
+  },
+  {
+    "id": "steward_31",
+    "voice": "steward",
+    "text": "Gute Herrschaft kennt ihr Tal. Kluge Herrschaft kennt auch die Namen darin.",
+    "mood": "warm",
+    "when": ["any"]
+  },
+  {
+    "id": "steward_32",
+    "voice": "steward",
+    "text": "Ja, ich bin noch da. Ein Vogt entfernt sich nur mit Erlaubnis.",
+    "mood": "dry",
+    "when": ["tired"]
+  },
+  {
+    "id": "steward_33",
+    "voice": "steward",
+    "text": "Der letzte Vogt wurde auch so oft gerufen. Er züchtet jetzt Bienen.",
+    "mood": "dry",
+    "when": ["tired"]
+  },
+  {
+    "id": "farmer_m_01",
+    "voice": "farmer_m",
+    "text": "Der Boden ist schwer, mein Rücken auch. Aber der Boden klagt weniger.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "farmer_m_02",
+    "voice": "farmer_m",
+    "text": "Mein Ochse hört aufs Wort. Nur leider nie auf meines.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "farmer_m_03",
+    "voice": "farmer_m",
+    "text": "Wer früh aufsteht, hat den ganzen Tag Zeit, müde zu sein.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "farmer_m_04",
+    "voice": "farmer_m",
+    "text": "Ich baue Korn an und träume von Brot. Da stimmt doch etwas nicht.",
+    "mood": "worried",
+    "when": ["hungry"]
+  },
+  {
+    "id": "farmer_m_05",
+    "voice": "farmer_m",
+    "text": "Im Winter ruht der Acker. Warum der und nicht ich?",
+    "mood": "grumpy",
+    "when": ["winter", "cold"]
+  },
+  {
+    "id": "farmer_m_06",
+    "voice": "farmer_m",
+    "text": "Die Ernte steht gut. Sagt es leise, sonst hört es der Hagel.",
+    "mood": "sly",
+    "when": ["harvest"]
+  },
+  {
+    "id": "farmer_m_07",
+    "voice": "farmer_m",
+    "text": "Regen ist gut fürs Korn. Das sage ich mir seit drei nassen Hemden.",
+    "mood": "dry",
+    "when": ["rain"]
+  },
+  {
+    "id": "farmer_m_08",
+    "voice": "farmer_m",
+    "text": "Ich habe eine Mistgabel und schlechte Laune. Sollen sie nur kommen.",
+    "mood": "grumpy",
+    "when": ["raid"]
+  },
+  {
+    "id": "farmer_m_09",
+    "voice": "farmer_m",
+    "text": "Seit die Burg so hoch ist, schämt sich meine Scheune.",
+    "mood": "proud",
+    "when": ["proud"]
+  },
+  {
+    "id": "farmer_m_10",
+    "voice": "farmer_m",
+    "text": "Noch eine Frage? Das Feld pflügt sich inzwischen nicht von selbst.",
+    "mood": "amused",
+    "when": ["tired"]
+  },
+  {
+    "id": "farmer_m_11",
+    "voice": "farmer_m",
+    "text": "Herrschaft, an mir gibt es nichts zu melken.",
+    "mood": "grumpy",
+    "when": ["tired"]
+  },
+  {
+    "id": "farmer_m_12",
+    "voice": "farmer_m",
+    "text": "Wenn Ihr mich weiter so stupst, fange ich an zu keimen.",
+    "mood": "annoyed",
+    "when": ["tired"]
+  },
+  {
+    "id": "farmer_f_01",
+    "voice": "farmer_f",
+    "text": "Drei Hühner, zwei Eier. Eine von denen lügt mich an.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "farmer_f_02",
+    "voice": "farmer_f",
+    "text": "Mein Mann führt den Pflug, und ich führe meinen Mann. So bleibt die Furche gerade.",
+    "mood": "sly",
+    "when": ["any"]
+  },
+  {
+    "id": "farmer_f_03",
+    "voice": "farmer_f",
+    "text": "Kohl ist geduldig. Kinder, Männer und Ziegen sind es nicht.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "farmer_f_04",
+    "voice": "farmer_f",
+    "text": "Aus einer Rübe koche ich drei Suppen. Für die vierte brauche ich Hoffnung.",
+    "mood": "worried",
+    "when": ["hungry"]
+  },
+  {
+    "id": "farmer_f_05",
+    "voice": "farmer_f",
+    "text": "Daheim ist es so kalt, die Ziege schläft jetzt in der Mitte.",
+    "mood": "grumpy",
+    "when": ["cold"]
+  },
+  {
+    "id": "farmer_f_06",
+    "voice": "farmer_f",
+    "text": "Im Winter stricke ich Socken. Im Frühling suche ich dann jeweils die zweite.",
+    "mood": "warm",
+    "when": ["winter"]
+  },
+  {
+    "id": "farmer_f_07",
+    "voice": "farmer_f",
+    "text": "Endlich macht mal einer die Wäsche, ohne dass ich es sage.",
+    "mood": "dry",
+    "when": ["rain"]
+  },
+  {
+    "id": "farmer_f_08",
+    "voice": "farmer_f",
+    "text": "Die Räuber sind fort, und meine Gans ist noch da. Ein guter Tag.",
+    "mood": "cheerful",
+    "when": ["victory"]
+  },
+  {
+    "id": "farmer_f_09",
+    "voice": "farmer_f",
+    "text": "Volle Speicher! Die Mäuse träumen schon von einem eigenen Wappen.",
+    "mood": "cheerful",
+    "when": ["rich"]
+  },
+  {
+    "id": "farmer_f_10",
+    "voice": "farmer_f",
+    "text": "Ihr seid ja anhänglicher als meine Ziege.",
+    "mood": "amused",
+    "when": ["tired"]
+  },
+  {
+    "id": "farmer_f_11",
+    "voice": "farmer_f",
+    "text": "Die Ziege bekommt dafür wenigstens Klee.",
+    "mood": "dry",
+    "when": ["tired"]
+  },
+  {
+    "id": "farmer_f_12",
+    "voice": "farmer_f",
+    "text": "Schön. Wenn Ihr schon dasteht, dort drüben ist der Melkschemel.",
+    "mood": "annoyed",
+    "when": ["tired"]
+  },
+  {
+    "id": "craftsman_01",
+    "voice": "craftsman",
+    "text": "Der Baum war hundert Jahre alt. Ich habe mich vorher entschuldigt.",
+    "mood": "solemn",
+    "when": ["any"],
+    "trade": "woodcutter"
+  },
+  {
+    "id": "craftsman_02",
+    "voice": "craftsman",
+    "text": "Stein ist ehrlich. Fällt er auf den Fuß, weiß man gleich Bescheid.",
+    "mood": "dry",
+    "when": ["any"],
+    "trade": "quarry"
+  },
+  {
+    "id": "craftsman_03",
+    "voice": "craftsman",
+    "text": "Unter Tage regnet es nie. Das ist dann aber auch schon alles.",
+    "mood": "dry",
+    "when": ["any"],
+    "trade": "mine"
+  },
+  {
+    "id": "craftsman_04",
+    "voice": "craftsman",
+    "text": "Ich schmiede mein Glück selbst. Heute ist es ein Hufeisen geworden.",
+    "mood": "proud",
+    "when": ["any"],
+    "trade": "smithy"
+  },
+  {
+    "id": "craftsman_05",
+    "voice": "craftsman",
+    "text": "Zwei heiße Eisen im Feuer, und eines davon ist mein Ärmel.",
+    "mood": "cheerful",
+    "when": ["any"],
+    "trade": "smithy"
+  },
+  {
+    "id": "craftsman_06",
+    "voice": "craftsman",
+    "text": "Gut Ding will Weile haben. Und Nägel. Vor allem Nägel.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "craftsman_07",
+    "voice": "craftsman",
+    "text": "Rechts klappert es, links quietscht es. Links, das bin ich.",
+    "mood": "grumpy",
+    "when": ["any"],
+    "trade": "wagoner"
+  },
+  {
+    "id": "craftsman_08",
+    "voice": "craftsman",
+    "text": "Die Straße ist holprig. Dafür sind die Eier schon gerührt.",
+    "mood": "dry",
+    "when": ["any"],
+    "trade": "wagoner"
+  },
+  {
+    "id": "craftsman_09",
+    "voice": "craftsman",
+    "text": "Mein Bier ist nicht dünn. Es ist nur sehr bescheiden.",
+    "mood": "sly",
+    "when": ["any"],
+    "trade": "innkeeper"
+  },
+  {
+    "id": "craftsman_10",
+    "voice": "craftsman",
+    "text": "Ich habe Ja gesagt. Seitdem kam ich nicht mehr zu Wort.",
+    "mood": "cheerful",
+    "when": ["wedding"],
+    "trade": "groom"
+  },
+  {
+    "id": "craftsman_11",
+    "voice": "craftsman",
+    "text": "Mit leerem Magen trifft man jeden Nagel. Leider den am Daumen.",
+    "mood": "grumpy",
+    "when": ["hungry"]
+  },
+  {
+    "id": "craftsman_12",
+    "voice": "craftsman",
+    "text": "Es ist so kalt, sogar meine Säge klappert mit den Zähnen.",
+    "mood": "grumpy",
+    "when": ["cold", "winter"]
+  },
+  {
+    "id": "craftsman_13",
+    "voice": "craftsman",
+    "text": "Holt meinen Hammer. Nein, den großen. Nein, den mit dem Namen.",
+    "mood": "urgent",
+    "when": ["raid"]
+  },
+  {
+    "id": "craftsman_14",
+    "voice": "craftsman",
+    "text": "In Eurer Burg steckt ein Stein von mir. Ich grüße ihn jeden Morgen.",
+    "mood": "proud",
+    "when": ["proud"]
+  },
+  {
+    "id": "craftsman_15",
+    "voice": "craftsman",
+    "text": "Schon wieder Arbeit? Ach so, nur Ihr.",
+    "mood": "grumpy",
+    "when": ["tired"]
+  },
+  {
+    "id": "craftsman_16",
+    "voice": "craftsman",
+    "text": "Ich bin Handwerker, Herrschaft, kein Klopfholz.",
+    "mood": "amused",
+    "when": ["tired"]
+  },
+  {
+    "id": "craftsman_17",
+    "voice": "craftsman",
+    "text": "Weiter so, und ich stelle Euch die Beulen in Rechnung.",
+    "mood": "annoyed",
+    "when": ["tired"]
+  },
+  {
+    "id": "miller_01",
+    "voice": "miller",
+    "text": "Der Wind macht die Arbeit, ich mache das Gesicht dazu.",
+    "mood": "cheerful",
+    "when": ["any"]
+  },
+  {
+    "id": "miller_02",
+    "voice": "miller",
+    "text": "Man sagt, der Müller stiehlt. Unfug. Das Mehl läuft mir einfach nach.",
+    "mood": "sly",
+    "when": ["any"]
+  },
+  {
+    "id": "miller_03",
+    "voice": "miller",
+    "text": "Bei Windstille bin ich weise. Bei Sturm bin ich taub.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "miller_04",
+    "voice": "miller",
+    "text": "Kein Korn, kein Mehl. Hier mahlen nur noch die Backenzähne.",
+    "mood": "worried",
+    "when": ["hungry"]
+  },
+  {
+    "id": "miller_05",
+    "voice": "miller",
+    "text": "Ist das Schnee oder Mehl? Kostet lieber, ehe Ihr damit backt.",
+    "mood": "dry",
+    "when": ["winter", "cold"]
+  },
+  {
+    "id": "miller_06",
+    "voice": "miller",
+    "text": "Zur Ernte klappert die Mühle Tag und Nacht. Ich schnarche bereits im Takt.",
+    "mood": "cheerful",
+    "when": ["harvest"]
+  },
+  {
+    "id": "miller_07",
+    "voice": "miller",
+    "text": "Nachts knarren die Flügel. Ich knarre zurück, dann ist Ruhe.",
+    "mood": "calm",
+    "when": ["night"]
+  },
+  {
+    "id": "miller_08",
+    "voice": "miller",
+    "text": "Räuber? Ich stelle mich weiß ins Mehl, da findet mich keiner.",
+    "mood": "sly",
+    "when": ["raid"]
+  },
+  {
+    "id": "miller_09",
+    "voice": "miller",
+    "text": "Der Speicher ist voller Säcke. Der älteste davon steht vor Euch.",
+    "mood": "cheerful",
+    "when": ["rich"]
+  },
+  {
+    "id": "miller_10",
+    "voice": "miller",
+    "text": "Nicht so stürmisch, dafür habe ich meine Flügel.",
+    "mood": "amused",
+    "when": ["tired"]
+  },
+  {
+    "id": "miller_11",
+    "voice": "miller",
+    "text": "Ihr dreht Euch im Kreis. Das ist eigentlich mein Geschäft.",
+    "mood": "dry",
+    "when": ["tired"]
+  },
+  {
+    "id": "miller_12",
+    "voice": "miller",
+    "text": "Jetzt reicht es. Ihr mahlt mir die Nerven fein.",
+    "mood": "annoyed",
+    "when": ["tired"]
+  },
+  {
+    "id": "baker_f_01",
+    "voice": "baker_f",
+    "text": "Frisch aus dem Ofen! Das Brot, nicht ich. Ich bin schon länger wach.",
+    "mood": "cheerful",
+    "when": ["any"]
+  },
+  {
+    "id": "baker_f_02",
+    "voice": "baker_f",
+    "text": "Ich stehe auf, wenn der Hahn noch überlegt.",
+    "mood": "proud",
+    "when": ["any"]
+  },
+  {
+    "id": "baker_f_03",
+    "voice": "baker_f",
+    "text": "Der Müller sagt, sein Mehl sei fein. Fein gelogen, sage ich.",
+    "mood": "sly",
+    "when": ["any"]
+  },
+  {
+    "id": "baker_f_04",
+    "voice": "baker_f",
+    "text": "Kein Mehl heute. Ich knete aus Gewohnheit schon die Tischdecke.",
+    "mood": "dry",
+    "when": ["hungry"]
+  },
+  {
+    "id": "baker_f_05",
+    "voice": "baker_f",
+    "text": "Kommt herein, am Ofen ist es warm. Das haben schon elf andere gemerkt.",
+    "mood": "warm",
+    "when": ["cold", "winter"]
+  },
+  {
+    "id": "baker_f_06",
+    "voice": "baker_f",
+    "text": "Der Festkuchen ist fertig. Zum zweiten Mal. Den ersten fand der Hund.",
+    "mood": "cheerful",
+    "when": ["wedding", "feast"]
+  },
+  {
+    "id": "baker_f_07",
+    "voice": "baker_f",
+    "text": "Zu Ehren der neuen Burg backe ich ein großes Brot. Mit Zinnen.",
+    "mood": "proud",
+    "when": ["proud"]
+  },
+  {
+    "id": "baker_f_08",
+    "voice": "baker_f",
+    "text": "Wer in meine Backstube einbricht, lernt mein Nudelholz kennen.",
+    "mood": "grumpy",
+    "when": ["raid"]
+  },
+  {
+    "id": "baker_f_09",
+    "voice": "baker_f",
+    "text": "Gewonnen! Die Wache hat mit meinen alten Semmeln geworfen.",
+    "mood": "cheerful",
+    "when": ["victory"]
+  },
+  {
+    "id": "baker_f_10",
+    "voice": "baker_f",
+    "text": "Vorsicht, ich bin frisch bestrichen. Mit Butter.",
+    "mood": "amused",
+    "when": ["tired"]
+  },
+  {
+    "id": "baker_f_11",
+    "voice": "baker_f",
+    "text": "Wer so oft stupst, prüft sonst, ob der Kuchen gar ist.",
+    "mood": "dry",
+    "when": ["tired"]
+  },
+  {
+    "id": "baker_f_12",
+    "voice": "baker_f",
+    "text": "Noch einmal, und Ihr bekommt das Brot vom vorletzten Dienstag.",
+    "mood": "annoyed",
+    "when": ["tired"]
+  },
+  {
+    "id": "guard_01",
+    "voice": "guard",
+    "text": "Nichts Neues, Herrschaft. Und das Alte habe ich auch bewacht.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "guard_02",
+    "voice": "guard",
+    "text": "Dieser Helm hat eine Beule. Die Beule darunter war zuerst da.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "guard_03",
+    "voice": "guard",
+    "text": "Ich habe den ganzen Tag die Mauer bewacht. Sie ist noch da.",
+    "mood": "proud",
+    "when": ["any"]
+  },
+  {
+    "id": "guard_04",
+    "voice": "guard",
+    "text": "Zu Befehl, Herrschaft! Was auch immer es war.",
+    "mood": "cheerful",
+    "when": ["any"]
+  },
+  {
+    "id": "guard_05",
+    "voice": "guard",
+    "text": "Ein Heer marschiert auf seinem Magen. Meiner liegt schon am Boden.",
+    "mood": "grumpy",
+    "when": ["hungry"]
+  },
+  {
+    "id": "guard_06",
+    "voice": "guard",
+    "text": "Halt, wer da? Ach, Ihr seid es. Ich habe nicht geschlafen.",
+    "mood": "sly",
+    "when": ["night"]
+  },
+  {
+    "id": "guard_07",
+    "voice": "guard",
+    "text": "Haltet die Reihe! Und wer hat schon wieder meinen linken Handschuh?",
+    "mood": "urgent",
+    "when": ["raid"]
+  },
+  {
+    "id": "guard_08",
+    "voice": "guard",
+    "text": "Sie sind in der Überzahl? Gut, dann trifft man sie leichter.",
+    "mood": "proud",
+    "when": ["raid"]
+  },
+  {
+    "id": "guard_09",
+    "voice": "guard",
+    "text": "Gewonnen! Morgen erzähle ich es größer, übermorgen stimmt kaum noch etwas.",
+    "mood": "proud",
+    "when": ["victory"]
+  },
+  {
+    "id": "guard_10",
+    "voice": "guard",
+    "text": "Neue Türme! Also mehr Treppen. Viel mehr Treppen. Ich freue mich, Herrschaft.",
+    "mood": "dry",
+    "when": ["proud"]
+  },
+  {
+    "id": "guard_11",
+    "voice": "guard",
+    "text": "Ich bin im Dienst. Stellt den Krug einfach unauffällig neben meinen Schild.",
+    "mood": "sly",
+    "when": ["feast", "wedding"]
+  },
+  {
+    "id": "guard_12",
+    "voice": "guard",
+    "text": "Räuber ist ein hässliches Wort. Ich sammle nur sehr gründlich.",
+    "mood": "grumpy",
+    "when": ["any"],
+    "trade": "bandit"
+  },
+  {
+    "id": "guard_13",
+    "voice": "guard",
+    "text": "Was glotzt Ihr so? Noch nie einen ehrlichen Dieb gesehen?",
+    "mood": "grumpy",
+    "when": ["any"],
+    "trade": "bandit"
+  },
+  {
+    "id": "guard_14",
+    "voice": "guard",
+    "text": "Geld oder Leben! Nein? Vielleicht wenigstens eine Suppe?",
+    "mood": "sly",
+    "when": ["any"],
+    "trade": "bandit"
+  },
+  {
+    "id": "guard_15",
+    "voice": "guard",
+    "text": "Hände weg! In fremde Taschen greife hier nur ich.",
+    "mood": "annoyed",
+    "when": ["tired"],
+    "trade": "bandit"
+  },
+  {
+    "id": "guard_16",
+    "voice": "guard",
+    "text": "Ich salutiere gern noch einmal. Aber dann ist der Arm ab.",
+    "mood": "dry",
+    "when": ["tired"]
+  },
+  {
+    "id": "guard_17",
+    "voice": "guard",
+    "text": "Nicht kitzeln, Herrschaft. In der Rüstung kommt man nirgends hin.",
+    "mood": "amused",
+    "when": ["tired"]
+  },
+  {
+    "id": "guard_18",
+    "voice": "guard",
+    "text": "Wenn das ein Angriff ist, muss ich Euch leider festnehmen.",
+    "mood": "annoyed",
+    "when": ["tired"]
+  },
+  {
+    "id": "old_f_01",
+    "voice": "old_f",
+    "text": "Als ich jung war, waren die Berge noch Hügel.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "old_f_02",
+    "voice": "old_f",
+    "text": "Ich tratsche nicht. Ich gebe nur weiter, was alle wissen sollten.",
+    "mood": "sly",
+    "when": ["any"]
+  },
+  {
+    "id": "old_f_03",
+    "voice": "old_f",
+    "text": "Der Schmied und die Bäckerin! Aber von mir wisst Ihr das nicht.",
+    "mood": "sly",
+    "when": ["any"]
+  },
+  {
+    "id": "old_f_04",
+    "voice": "old_f",
+    "text": "Mein Rat ist umsonst. Er kostet Euch nur den Nachmittag.",
+    "mood": "warm",
+    "when": ["any"]
+  },
+  {
+    "id": "old_f_05",
+    "voice": "old_f",
+    "text": "Vier Hungerwinter habe ich überlebt. Zwei davon nur aus Trotz.",
+    "mood": "solemn",
+    "when": ["hungry"]
+  },
+  {
+    "id": "old_f_06",
+    "voice": "old_f",
+    "text": "Mein Knie sagt Frost. Mein Knie hat sich noch nie geirrt.",
+    "mood": "dry",
+    "when": ["cold", "winter"]
+  },
+  {
+    "id": "old_f_07",
+    "voice": "old_f",
+    "text": "Eine schöne Braut. Und der Bräutigam hat gewiss innere Werte.",
+    "mood": "sly",
+    "when": ["wedding"]
+  },
+  {
+    "id": "old_f_08",
+    "voice": "old_f",
+    "text": "Räuber? Ich gehe ans Tor und erzähle ihnen von meinem Rücken.",
+    "mood": "grumpy",
+    "when": ["raid"]
+  },
+  {
+    "id": "old_f_09",
+    "voice": "old_f",
+    "text": "Hübsche Burg. Aber zugig wird sie sein. Zieht Euch etwas unter.",
+    "mood": "warm",
+    "when": ["proud"]
+  },
+  {
+    "id": "old_f_10",
+    "voice": "old_f",
+    "text": "Ja, Kindchen, ich höre. Ich höre nur nicht zu.",
+    "mood": "warm",
+    "when": ["tired"]
+  },
+  {
+    "id": "old_f_11",
+    "voice": "old_f",
+    "text": "In meinem Alter fällt beim Schütteln etwas ab.",
+    "mood": "dry",
+    "when": ["tired"]
+  },
+  {
+    "id": "old_f_12",
+    "voice": "old_f",
+    "text": "Selbst mein Seliger ließ mich öfter in Ruhe. Und das zu Lebzeiten.",
+    "mood": "annoyed",
+    "when": ["tired"]
+  },
+  {
+    "id": "old_m_01",
+    "voice": "old_m",
+    "text": "Ich sitze nicht herum. Ich beaufsichtige die Wolken.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "old_m_02",
+    "voice": "old_m",
+    "text": "Ich habe drei Herrschaften überlebt. Nichts für ungut.",
+    "mood": "sly",
+    "when": ["any"]
+  },
+  {
+    "id": "old_m_03",
+    "voice": "old_m",
+    "text": "Zwei Zähne habe ich noch. Sie mögen einander nicht.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "old_m_04",
+    "voice": "old_m",
+    "text": "Dünne Suppe hat ihr Gutes. Man sieht sofort, was nicht darin ist.",
+    "mood": "dry",
+    "when": ["hungry"]
+  },
+  {
+    "id": "old_m_05",
+    "voice": "old_m",
+    "text": "Der Winter ist wie mein Schwager. Er kommt zu früh und bleibt zu lang.",
+    "mood": "grumpy",
+    "when": ["winter", "cold"]
+  },
+  {
+    "id": "old_m_06",
+    "voice": "old_m",
+    "text": "Es regnet. Ich habe es gestern gesagt, und vorgestern, und im Mai.",
+    "mood": "dry",
+    "when": ["rain"]
+  },
+  {
+    "id": "old_m_07",
+    "voice": "old_m",
+    "text": "Zu meiner Zeit kamen die Räuber noch pünktlich und grüßten.",
+    "mood": "grumpy",
+    "when": ["raid"]
+  },
+  {
+    "id": "old_m_08",
+    "voice": "old_m",
+    "text": "Sie sind vor mir geflohen! Die Wache war allerdings auch dabei.",
+    "mood": "proud",
+    "when": ["victory"]
+  },
+  {
+    "id": "old_m_09",
+    "voice": "old_m",
+    "text": "Um diese Zeit war ich früher jung.",
+    "mood": "calm",
+    "when": ["night"]
+  },
+  {
+    "id": "old_m_10",
+    "voice": "old_m",
+    "text": "Wie bitte? Ihr habt nichts gesagt? Dann höre ich ja doch gut.",
+    "mood": "dry",
+    "when": ["tired"]
+  },
+  {
+    "id": "old_m_11",
+    "voice": "old_m",
+    "text": "Immer dieses Drängeln. Der Friedhof läuft uns doch nicht weg.",
+    "mood": "grumpy",
+    "when": ["tired"]
+  },
+  {
+    "id": "old_m_12",
+    "voice": "old_m",
+    "text": "Ich stelle mich jetzt schlafend. Seht Ihr? Ich schlafe schon.",
+    "mood": "amused",
+    "when": ["tired"]
+  },
+  {
+    "id": "child_01",
+    "voice": "child",
+    "text": "Ich bin kein Kind. Ich bin ein Ritter ohne Pferd.",
+    "mood": "proud",
+    "when": ["any"]
+  },
+  {
+    "id": "child_02",
+    "voice": "child",
+    "text": "Habt Ihr einen Drachen? Nur einen kleinen? Ich würde ihn auch füttern!",
+    "mood": "cheerful",
+    "when": ["any"]
+  },
+  {
+    "id": "child_03",
+    "voice": "child",
+    "text": "Die Gans hat angefangen! Ich schwöre es bei meiner Schwester.",
+    "mood": "sly",
+    "when": ["any"]
+  },
+  {
+    "id": "child_04",
+    "voice": "child",
+    "text": "Wenn ich groß bin, werde ich Vogt. Der macht nie etwas.",
+    "mood": "cheerful",
+    "when": ["any"]
+  },
+  {
+    "id": "child_05",
+    "voice": "child",
+    "text": "Mein Bauch redet mit mir. Er sagt immer dasselbe Wort.",
+    "mood": "worried",
+    "when": ["hungry"]
+  },
+  {
+    "id": "child_06",
+    "voice": "child",
+    "text": "Schnee! Darf ich dem Vogt welchen in den Kragen stecken?",
+    "mood": "cheerful",
+    "when": ["winter"]
+  },
+  {
+    "id": "child_07",
+    "voice": "child",
+    "text": "Ich habe einen Frosch gefangen. Er wohnt jetzt in Vaters Stiefel.",
+    "mood": "cheerful",
+    "when": ["spring"]
+  },
+  {
+    "id": "child_08",
+    "voice": "child",
+    "text": "Ich habe keine Angst. Ich halte Mutter nur fest, damit sie bleibt.",
+    "mood": "worried",
+    "when": ["raid"]
+  },
+  {
+    "id": "child_09",
+    "voice": "child",
+    "text": "Ich habe auch einen Räuber besiegt! Er war aus Stroh, aber sehr groß.",
+    "mood": "proud",
+    "when": ["victory"]
+  },
+  {
+    "id": "child_10",
+    "voice": "child",
+    "text": "Eure Burg ist die größte der Welt! Ich war schon im Nachbardorf.",
+    "mood": "proud",
+    "when": ["proud"]
+  },
+  {
+    "id": "child_11",
+    "voice": "child",
+    "text": "Hihi! Noch einmal! Nein, wartet. Jetzt!",
+    "mood": "cheerful",
+    "when": ["tired"]
+  },
+  {
+    "id": "child_12",
+    "voice": "child",
+    "text": "Ihr seid dran! Zählt bis zehn, aber ohne zu schummeln.",
+    "mood": "cheerful",
+    "when": ["tired"]
+  },
+  {
+    "id": "child_13",
+    "voice": "child",
+    "text": "Das sage ich meiner Oma. Vor der haben sogar die Räuber Angst.",
+    "mood": "annoyed",
+    "when": ["tired"]
+  },
+  {
+    "id": "monk_01",
+    "voice": "monk",
+    "text": "Schweigen ist Gold. Darum sind wir im Kloster auch so arm.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "monk_02",
+    "voice": "monk",
+    "text": "Ich faste bis zum Abend. Es ist doch schon Abend, oder?",
+    "mood": "sly",
+    "when": ["any"]
+  },
+  {
+    "id": "monk_03",
+    "voice": "monk",
+    "text": "Gott sieht alles. Und den Rest sieht der Abt.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "monk_04",
+    "voice": "monk",
+    "text": "Selig sind die Hungrigen. Ich wäre gern etwas weniger selig.",
+    "mood": "dry",
+    "when": ["hungry"]
+  },
+  {
+    "id": "monk_05",
+    "voice": "monk",
+    "text": "Im Kreuzgang friert das Weihwasser. Wir segnen jetzt in Brocken.",
+    "mood": "dry",
+    "when": ["winter", "cold"]
+  },
+  {
+    "id": "monk_06",
+    "voice": "monk",
+    "text": "Ich bete für die Räuber. Und für einen sehr festen Riegel.",
+    "mood": "worried",
+    "when": ["raid"]
+  },
+  {
+    "id": "monk_07",
+    "voice": "monk",
+    "text": "Ein Wunder! Nun ja, ein Wunder und vierzig Speere.",
+    "mood": "cheerful",
+    "when": ["victory"]
+  },
+  {
+    "id": "monk_08",
+    "voice": "monk",
+    "text": "Ich habe sie getraut. Den Rest müssen sie sich selbst zutrauen.",
+    "mood": "warm",
+    "when": ["wedding"]
+  },
+  {
+    "id": "monk_09",
+    "voice": "monk",
+    "text": "Noch drei Meilen bis zur Erleuchtung. Oder bis zur nächsten Schenke.",
+    "mood": "dry",
+    "when": ["any"],
+    "trade": "pilgrim"
+  },
+  {
+    "id": "monk_10",
+    "voice": "monk",
+    "text": "Ich pilgere für meine Sünden. Es ist ein recht langer Weg geworden.",
+    "mood": "solemn",
+    "when": ["any"],
+    "trade": "pilgrim"
+  },
+  {
+    "id": "monk_11",
+    "voice": "monk",
+    "text": "Geduld ist eine Tugend. Ihr prüft sie gerade recht gründlich.",
+    "mood": "calm",
+    "when": ["tired"]
+  },
+  {
+    "id": "monk_12",
+    "voice": "monk",
+    "text": "Ich vergebe Euch. Schon wieder. Bald führe ich Buch darüber.",
+    "mood": "dry",
+    "when": ["tired"]
+  },
+  {
+    "id": "monk_13",
+    "voice": "monk",
+    "text": "Herr, gib mir Kraft. Oder wenigstens eine Tür.",
+    "mood": "annoyed",
+    "when": ["tired"]
+  },
+  {
+    "id": "merchant_01",
+    "voice": "merchant",
+    "text": "Für Euch mache ich einen besonderen Preis. Er ist besonders hoch.",
+    "mood": "sly",
+    "when": ["any"]
+  },
+  {
+    "id": "merchant_02",
+    "voice": "merchant",
+    "text": "Dieses Tuch kommt von weit her. Ich hatte mich verlaufen.",
+    "mood": "sly",
+    "when": ["any"]
+  },
+  {
+    "id": "merchant_03",
+    "voice": "merchant",
+    "text": "Ein Händler braucht gute Ware, gute Beine und ein schlechtes Gedächtnis.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "merchant_04",
+    "voice": "merchant",
+    "text": "Brot ist heute teurer. Gestern wusste ich noch nichts von Eurem Hunger.",
+    "mood": "sly",
+    "when": ["hungry"]
+  },
+  {
+    "id": "merchant_05",
+    "voice": "merchant",
+    "text": "Eure Truhe ist leer? Truhen hätte ich auch im Angebot.",
+    "mood": "sly",
+    "when": ["poor"]
+  },
+  {
+    "id": "merchant_06",
+    "voice": "merchant",
+    "text": "Bei so vollen Speichern wird mir warm ums Herz. Meinen Preisen auch.",
+    "mood": "cheerful",
+    "when": ["rich"]
+  },
+  {
+    "id": "merchant_07",
+    "voice": "merchant",
+    "text": "Nasse Wolle wiegt mehr. Ein herrliches Wetter für ehrliche Leute.",
+    "mood": "sly",
+    "when": ["rain"]
+  },
+  {
+    "id": "merchant_08",
+    "voice": "merchant",
+    "text": "Räuber sind auch nur Händler. Sie sparen sich bloß das Feilschen.",
+    "mood": "grumpy",
+    "when": ["raid"]
+  },
+  {
+    "id": "merchant_09",
+    "voice": "merchant",
+    "text": "Ein Fest! Da sitzt der Beutel locker und der Verstand noch lockerer.",
+    "mood": "cheerful",
+    "when": ["feast", "wedding"]
+  },
+  {
+    "id": "merchant_10",
+    "voice": "merchant",
+    "text": "Eine schöne Burg. Habt Ihr dabei schon an Teppiche gedacht?",
+    "mood": "sly",
+    "when": ["proud"]
+  },
+  {
+    "id": "merchant_11",
+    "voice": "merchant",
+    "text": "Anfassen kostet nichts. Noch nicht.",
+    "mood": "sly",
+    "when": ["tired"]
+  },
+  {
+    "id": "merchant_12",
+    "voice": "merchant",
+    "text": "Wer so oft hinlangt, muss die Ware auch nehmen.",
+    "mood": "dry",
+    "when": ["tired"]
+  },
+  {
+    "id": "merchant_13",
+    "voice": "merchant",
+    "text": "Gut, ich verkaufe mich. Ein Ochse, zwei Hühner, letztes Wort.",
+    "mood": "amused",
+    "when": ["tired"]
+  },
+  {
+    "id": "noble_f_01",
+    "voice": "noble_f",
+    "text": "Man sagt, ich sei stolz. Man sagt es aber nur sehr leise.",
+    "mood": "proud",
+    "when": ["any"]
+  },
+  {
+    "id": "noble_f_02",
+    "voice": "noble_f",
+    "text": "Ich sticke seit sieben Jahren an einem Löwen. Langsam wird er ein Schaf.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "noble_f_03",
+    "voice": "noble_f",
+    "text": "In diesem Saal zieht es so, dass mir die Wandteppiche zuwinken.",
+    "mood": "dry",
+    "when": ["cold", "winter"]
+  },
+  {
+    "id": "noble_f_04",
+    "voice": "noble_f",
+    "text": "Schon wieder Rüben? Dann nennt sie vor Gästen wenigstens anders.",
+    "mood": "proud",
+    "when": ["hungry"]
+  },
+  {
+    "id": "noble_f_05",
+    "voice": "noble_f",
+    "text": "Vor meinem Fenster singt die Nachtigall. Seit Stunden. Hat jemand eine Armbrust?",
+    "mood": "dry",
+    "when": ["spring"]
+  },
+  {
+    "id": "noble_f_06",
+    "voice": "noble_f",
+    "text": "Endlich eine Burg, in der man standesgemäß frieren kann.",
+    "mood": "proud",
+    "when": ["proud"]
+  },
+  {
+    "id": "noble_f_07",
+    "voice": "noble_f",
+    "text": "Ihr habt gesiegt? Gut, ich hatte nämlich nichts zum Verlieren anzuziehen.",
+    "mood": "cheerful",
+    "when": ["victory"]
+  },
+  {
+    "id": "noble_f_08",
+    "voice": "noble_f",
+    "text": "Räuber, noch vor dem Mittagsmahl? Haben diese Leute keine Erziehung?",
+    "mood": "proud",
+    "when": ["raid"]
+  },
+  {
+    "id": "noble_f_09",
+    "voice": "noble_f",
+    "text": "Meine Hand hat er bekommen. Den Verstand behalte ich.",
+    "mood": "sly",
+    "when": ["wedding"],
+    "trade": "bride"
+  },
+  {
+    "id": "noble_f_10",
+    "voice": "noble_f",
+    "text": "Das Kleid zwickt, der Kranz drückt, und ich strahle. Das nennt man Haltung.",
+    "mood": "proud",
+    "when": ["wedding"],
+    "trade": "bride"
+  },
+  {
+    "id": "noble_f_11",
+    "voice": "noble_f",
+    "text": "Man stupst keine Dame. Man lässt ihr einen Brief zustecken.",
+    "mood": "proud",
+    "when": ["tired"]
+  },
+  {
+    "id": "noble_f_12",
+    "voice": "noble_f",
+    "text": "Ich zähle jetzt bis drei. Meine Hunde zählen mit.",
+    "mood": "dry",
+    "when": ["tired"]
+  },
+  {
+    "id": "noble_f_13",
+    "voice": "noble_f",
+    "text": "Erst ein Seufzer, dann eine Ohnmacht. Seht, was Ihr anrichtet.",
+    "mood": "annoyed",
+    "when": ["tired"]
+  },
+  {
+    "id": "fisher_01",
+    "voice": "fisher",
+    "text": "Leise! Der Hecht glaubt, ich sei eine Weide.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "fisher_02",
+    "voice": "fisher",
+    "text": "Fische sind gute Zuhörer. Sie kommen nur selten wieder.",
+    "mood": "calm",
+    "when": ["any"]
+  },
+  {
+    "id": "fisher_03",
+    "voice": "fisher",
+    "text": "Drei Stunden gewartet, einen Stiefel gefangen. Jetzt fehlt mir bloß der zweite.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "fisher_04",
+    "voice": "fisher",
+    "text": "Kein Brot? Dann gibt es Fisch. Und morgen zur Abwechslung Fisch.",
+    "mood": "dry",
+    "when": ["hungry"]
+  },
+  {
+    "id": "fisher_05",
+    "voice": "fisher",
+    "text": "Der See ist zugefroren. Ich klopfe an, aber keiner macht auf.",
+    "mood": "dry",
+    "when": ["winter", "cold"]
+  },
+  {
+    "id": "fisher_06",
+    "voice": "fisher",
+    "text": "Im Frühling beißt alles. Die Fische, die Mücken und der Hund vom Müller.",
+    "mood": "cheerful",
+    "when": ["spring"]
+  },
+  {
+    "id": "fisher_07",
+    "voice": "fisher",
+    "text": "Nachts schwimmt der Mond im See. Angebissen hat er noch nie.",
+    "mood": "calm",
+    "when": ["night"]
+  },
+  {
+    "id": "fisher_08",
+    "voice": "fisher",
+    "text": "Sollen die Räuber nur kommen. Ich habe ein Netz und viel Geduld.",
+    "mood": "dry",
+    "when": ["raid"]
+  },
+  {
+    "id": "fisher_09",
+    "voice": "fisher",
+    "text": "Zum Fest bringe ich Aale mit. Sie tanzen besser als ich.",
+    "mood": "cheerful",
+    "when": ["feast", "wedding"]
+  },
+  {
+    "id": "fisher_10",
+    "voice": "fisher",
+    "text": "Ihr vertreibt mir die Fische. Und langsam auch die gute Laune.",
+    "mood": "grumpy",
+    "when": ["tired"]
+  },
+  {
+    "id": "fisher_11",
+    "voice": "fisher",
+    "text": "Zappelt nicht so, sonst kommt Ihr mit ins Netz.",
+    "mood": "sly",
+    "when": ["tired"]
+  },
+  {
+    "id": "fisher_12",
+    "voice": "fisher",
+    "text": "Ich bin kein Fisch. Vom Stupsen werde ich nicht frischer.",
+    "mood": "annoyed",
+    "when": ["tired"]
+  }
 ]
