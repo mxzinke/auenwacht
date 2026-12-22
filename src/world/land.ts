@@ -17,7 +17,7 @@ import {
 } from '../state'
 import { Random, noise, smooth, tau } from './random'
 import { bridgeY } from './castle'
-import { groundDetail, cover, rise, sheen } from './sward'
+import { groundDetail, cover, rise, sheen, swardHead } from './sward'
 import type { Air } from './air'
 import { planks, stageEnd, waterline } from './fisher'
 import type { Fair } from './fair'
@@ -169,6 +169,7 @@ export class Land {
       shader.fragmentShader =
         varying +
         'uniform sampler2D uSward,uFoliage,uClouds;uniform vec3 uMist,uZenith;uniform float uRich,uSeason,uWet;float puddle,crag,bluff;vec3 side;\n' +
+        swardHead +
         shader.fragmentShader
           .replace('#include <map_fragment>', cover)
           .replace('#include <normal_fragment_begin>', rise)

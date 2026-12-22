@@ -46,6 +46,9 @@ import { Blueprint } from './blueprint'
 import { sunbeam } from './sunlight'
 import { Air, weather } from './air'
 import { Weather } from './weather'
+import { Climate } from './climate'
+import { Lightning } from './lightning'
+import { Roofline } from './roofline'
 import { resolution, type Detail } from './quality'
 import { Pace } from './pace'
 export const nearestView = 4.25
@@ -170,12 +173,21 @@ export class World {
   readonly material = paintKit(this.lamplight, this.frost, this.candlelight, this.air)
   private readonly plinth = cutaway(this.material)
   private relief?: T.DataTexture
-  private readonly paints = new FloraPaint(this.material)
+  private readonly paints = new FloraPaint(this.material, this.air.uniforms.uWind)
   private branchState = -1
   readonly puffs = plumeTexture()
   readonly pass: Composite
   readonly pace = new Pace()
   private readonly drift = new Weather()
+  /** The weather as the scene shows it, from the rules' sky and the calendar. */
+  readonly climate = new Climate()
+  private readonly bolts = new Lightning()
+  private readonly roofline = new Roofline()
+  private roofsDirty = true
+  private flashing = false
+  private millTurn = 0
+  private flagTurn = 0
+  private groundKey = ''
   readonly blueprint: Blueprint
   readonly people: People
   private poses?: { state: State; tick: number; dt: number }
@@ -252,6 +264,7 @@ export class World {
     this.goal = { ...this.view }
     this.landscape = new Land(catalog, state, this.pass.software)
     this.landscape.air = this.air
+    this.air.uniforms.uSpan.value.set(1 / (this.landscape.g.w - 1), 1 / (this.landscape.g.h - 1))
     this.patches = new GroundPatches(this.landscape.terrain)
     if (this.pass.software) {
       this.material.map!.anisotropy = 1
@@ -259,7 +272,7 @@ export class World {
     }
     this.people = new People(this.landscape, this.material, this.puffs, catalog.envoyTicks)
     this.blueprint = new Blueprint(this.material, this.landscape, side)
-    this.scene.add(this.people.group, this.blueprint.group, this.trails, this.halos, this.drift)
+    this.scene.add(this.people.group, this.blueprint.group, this.trails, this.halos, this.drift, this.bolts)
     this.actors(state, state.tick, 0.016)
     this.terrainWater = water(this.landscape, this.air)
     this.glass = new WaterMirror(this.terrainWater, this.landscape)
@@ -662,6 +675,7 @@ export class World {
         group.boundary.copy(shape.boundingBox!).applyMatrix4(group.matrixWorld)
       }
     this.landscape.lanterns(this.lights.map(s => s.at))
+    this.roofsDirty = true
     this.lastNight = -1
     this.shadowCenter = [999, 999]
   }
@@ -769,8 +783,13 @@ export class World {
   setNight(night: number, angle: number) {
     const n = clamp(night)
     const season = this.landscape.season.value
-    const { cloud, rain } = this.air
-    const key = [n.toFixed(4), angle.toFixed(3), season, cloud.toFixed(3), rain.toFixed(3)].join()
+    const { cloud, rain, dark, fog, snow, flash, glow } = this.air
+    const key = [
+      n.toFixed(4),
+      angle.toFixed(3),
+      season,
+      ...[cloud, rain, dark, fog, snow, flash, glow].map(v => v.toFixed(3)),
+    ].join()
     if (this.lastLight === key && this.lastNight === n) return
     this.lastLight = key
     this.lastNight = n
@@ -1005,6 +1024,11 @@ export class World {
     this.camera.updateMatrixWorld()
     this.mist.near = distance * [0.891, 1.036, 1.139, 1.253][this.detail.distance]
     this.mist.far = distance + [22, 35, 53, 79][this.detail.distance] + distance * 0.276
+    // Fog, driving snow and heavy rain draw the far hills in.
+    const { fog, snow, rain } = this.climate
+    const veil = 1 - 0.42 * fog - 0.3 * snow * snow - 0.12 * rain
+    this.mist.near *= veil
+    this.mist.far = Math.max(distance + 12, this.mist.far * veil)
   }
   private sunshine(t: number, angle: number, night: number) {
     const { x, z, distance } = this.view
@@ -1033,6 +1057,33 @@ export class World {
     this.air.uniforms.uTime.value = t
     this.air.uniforms.uSun.value.copy(this.sun.position).sub(this.sun.target.position).normalize()
     this.setNight(live ? night : Math.round(night * 36) / 36, turn)
+    this.lightningShadow()
+  }
+  /** For an instant the stroke, not the sun, throws the shadows. */
+  private lightningShadow() {
+    const flash = this.calm ? 0 : this.climate.flash
+    if (flash > 0.08) {
+      const target = this.sun.target.position,
+        from = this.climate.flashAt
+      this.sun.position
+        .set(from.x - target.x, 46, from.z - target.z)
+        .normalize()
+        .multiplyScalar(86)
+        .add(target)
+      this.sun.intensity = this.air.power + flash * 3.6
+      this.sun.color.setRGB(0.72, 0.8, 1)
+      this.sun.shadow.radius = 0.6
+      this.sun.shadow.intensity = 0.96
+      this.renderer.shadowMap.needsUpdate = true
+      this.pass.invalidate()
+      this.flashing = true
+    } else if (this.flashing) {
+      this.flashing = false
+      this.shadowAngle = Infinity
+      this.lastLight = ''
+      this.renderer.shadowMap.needsUpdate = true
+      this.pass.invalidate()
+    }
   }
   lookAt(p: Point, zoom?: number) {
     this.goal.x = p[0]
@@ -1126,10 +1177,44 @@ export class World {
     this.people.colours.visible = colours
     // Evaluate poses after the camera movement, in the same frusta as the land.
     this.poses = { state, tick, dt }
-    Object.assign(
-      this.air,
-      this.forecast ?? weather(tick, this.landscape.season.value, state.realm ? (state.seed ?? 0) + 3 : 0)
+    const season = this.landscape.season.value
+    const year = this.landscape.march?.year
+    const phase = year ? ((((tick * 4) / year) % 1) + 1) % 1 : 0.5
+    const sky = state.realm?.sky
+    const c = this.climate
+    c.update(
+      tick,
+      season,
+      phase,
+      sky,
+      this.forecast ?? (sky ? undefined : weather(tick, season, 0)),
+      tick / 10,
+      this.calm
     )
+    Object.assign(this.air, {
+      cloud: c.cloud,
+      rain: c.rain,
+      wet: c.wet,
+      dark: c.dark,
+      fog: c.fog,
+      snow: c.snow,
+      flash: c.flash,
+      glow: c.glow,
+    })
+    this.air.uniforms.uWind.value.copy(c.breeze)
+    this.air.uniforms.uGround.value.set(c.pools, c.depth, c.litter, c.rain)
+    this.air.uniforms.uWet.value = season === 3 ? 0 : c.wet
+    this.paints.leaf.value.set(c.autumn, c.spring, c.depth, 0)
+    this.frost.value = c.depth
+    // A resting picture is only redrawn when leaves, snow or puddles change.
+    const ground = [c.autumn * 300, c.spring * 300, c.depth * 120, c.pools * 60, c.litter * 60, c.wet * 40]
+      .map(Math.round)
+      .join()
+    if (ground !== this.groundKey) {
+      this.groundKey = ground
+      this.pass.invalidate()
+      this.renderer.shadowMap.needsUpdate = true
+    }
     state.banners?.posts.forEach((post, i) => {
       this.flagPaint[i + 2].map = this.cloth[post.owner ?? 2]
     })
@@ -1192,7 +1277,12 @@ export class World {
       )
     }
     this.flora?.coarse(software && navigating && !following && this.detail.flora < 2)
-    for (let i = 0; i < this.windmills.length; i++) this.windmills[i].rotation.z = 0.528 + t * 0.439 + i
+    // Sails and flags follow the wind; a gale drives the mill hard.
+    const wind = this.climate.wind
+    this.millTurn += clamp(dt, 0, 0.25) * (0.22 + 1.7 * wind * wind + 0.25 * wind)
+    this.flagTurn += clamp(dt, 0, 0.25) * (0.55 + 1.3 * wind)
+    const flutter = 0.55 + 0.85 * wind
+    for (let i = 0; i < this.windmills.length; i++) this.windmills[i].rotation.z = 0.528 + this.millTurn + i
     for (const g of this.engines) this.turn(g, t)
     for (let j = 0; j < this.flags.length; j++) {
       const { geo, size } = this.flags[j]
@@ -1200,8 +1290,10 @@ export class World {
       for (let i = 0; i < p.count; i++) {
         const u = (i % 13) / 12,
           v = Math.floor(i / 13) / 2
+        const f = this.flagTurn
         const wave =
-          Math.sin(-t * 3.1 + u * 5.84 + j * 0.7 + v * 0.54) * 0.17 + Math.sin(-t * 6.37 + u * 12.6 + j) * 0.045
+          (Math.sin(-f * 3.1 + u * 5.84 + j * 0.7 + v * 0.54) * 0.17 + Math.sin(-f * 6.37 + u * 12.6 + j) * 0.045) *
+          flutter
         const notch = 1 - 0.18 * (1 - Math.abs(2 * v - 1)) * Math.pow(u, 4)
         p.setXYZ(
           i,
@@ -1222,15 +1314,34 @@ export class World {
       this.glass.render(this.renderer, this.scene)
       this.paints.focus.value = focus
     }
-    this.drift.follow(
-      ahead,
-      this.view.distance,
-      t,
-      this.landscape.season.value,
-      night,
-      Math.max(this.detail.flora, this.detail.shade),
-      this.air
-    )
+    const level = Math.max(this.detail.flora, this.detail.shade)
+    // The roof map only pays for splashes and dry eaves on the finer settings.
+    if (this.roofsDirty && level >= 2) {
+      this.roofsDirty = false
+      const g = this.landscape.g
+      const hide = [
+        this.flora,
+        this.people.group,
+        this.drift,
+        this.bolts,
+        this.trails,
+        this.halos,
+        this.blueprint.group,
+        this.horizon,
+      ]
+      this.roofline.draw(
+        this.renderer,
+        this.scene,
+        hide.filter(o => !!o) as T.Object3D[],
+        g.x0,
+        g.z0,
+        g.w - 1,
+        g.h - 1
+      )
+      this.drift.roofs(this.roofline)
+    }
+    this.drift.follow(ahead, this.view.distance, t, night, level, this.air, this.climate)
+    this.bolts.update(this.climate.strokes, p => this.landscape.walk(...p), level)
     this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating, this.sun)
   }
   dispose() {
@@ -1253,6 +1364,8 @@ export class World {
     this.people.dispose()
     this.pass.dispose()
     this.drift.dispose()
+    this.bolts.dispose()
+    this.roofline.dispose()
     this.air.dispose()
     this.sun.shadow.dispose()
     this.trails.material.dispose()
