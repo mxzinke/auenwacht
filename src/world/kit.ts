@@ -478,17 +478,25 @@ export class Kit {
     const tx = skin % cells,
       ty = Math.floor(skin / cells)
     const fold = (n: number) => Math.abs((((n % 2) + 2) % 2) - 1)
-    const corners = points.map((): { n: Vec; id: number }[] => [])
+    // Without its own chart a face takes the sheet from the side it looks to,
+    // so the grain is never drawn out into streaks.
+    const charted = !!uvs || skin === Skin.Plain
+    const sides = facing.map(n => (charted ? 0 : Math.abs(n[1]) > 0.74 ? 1 : Math.abs(n[0]) > Math.abs(n[2]) ? 0 : 2))
+    const corners = points.map((): { n: Vec; id: number; side: number }[] => [])
     const corner = (at: number, face: number) => {
       const known = corners[at]
-      if (crease <= -1 && known.length) return known[0].id
+      const side = sides[face]
+      if (crease <= -1) {
+        const same = known.find(k => k.side === side)
+        if (same) return same.id
+      }
       let sum: Vec = [0, 0, 0]
       for (const f of fans[at])
         if (f === face || crease <= -1 || dot(facing[f], facing[face]) > crease) sum = plus(sum, flat[f])
       const n = unit(sum)
-      for (const k of known) if (dot(k.n, n) > 0.996) return k.id
+      for (const k of known) if (k.side === side && dot(k.n, n) > 0.996) return k.id
       const id = this.coords.length / 3
-      known.push({ n, id })
+      known.push({ n, id, side })
       const spot = this.world(points[at])
       const [x, y, z] = this.bend?.(spot) ?? spot
       this.coords.push(x, y, z)
@@ -499,7 +507,9 @@ export class Kit {
         ? uvs[at]
         : skin === Skin.Plain
           ? [0.5, 0.5]
-          : [fold((x + z * 0.62) / 1.3), fold((y + z * 0.41 - x * 0.13) / 1.3)]
+          : side === 1
+            ? [fold((x + 0.4) / 1.3), fold((z + 0.7) / 1.3)]
+            : [fold(((side ? x : z + 0.55) + y * 0.07) / 1.3), fold(y / 1.3)]
       this.tex.push((tx + 0.009 + 0.982 * u) / cells, (ty + 0.009 + 0.982 * v) / cells)
       return id
     }
