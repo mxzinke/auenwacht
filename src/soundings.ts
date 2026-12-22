@@ -160,7 +160,7 @@ const LEVEL = {
   wood: 0.035,
   hen: 0.036,
   rooster: 0.045,
-  band: 0.16,
+  band: 0.3,
   sheep: 0.04,
   goose: 0.03,
 }

@@ -16,7 +16,7 @@ export interface Situation {
 
 /** Pieces without an end: seconds until the first bar returns. Their last notes ring into it. */
 const LOOP: Partial<Record<Piece, number>> = { gefahr: (14 * 4 * 60) / 72, kampf: (32 * 4 * 60) / 126 }
-const LEVEL: Partial<Record<Piece, number>> = { gefahr: 0.42, kampf: 0.52, sieg: 0.6, fall: 0.6 }
+const LEVEL: Partial<Record<Piece, number>> = { gefahr: 0.42, kampf: 0.42, sieg: 0.6, fall: 0.6 }
 /** Loudness of the calm pieces: they accompany, they do not perform. */
 const CALM = 0.38
 
