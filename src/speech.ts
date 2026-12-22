@@ -34,7 +34,7 @@ export class Speech {
 
   /** Resolves with the length in seconds, or 0 when the line stays unspoken. */
   async say(id: string, { pan = 0, distance = 0 }: Manner = {}): Promise<number> {
-    if (!(id in LINES)) return 0
+    if (!Object.hasOwn(LINES, id)) return 0
     const lord = steward(id)
     if (this.busy && steward(this.speaker?.id ?? '')) {
       if (!lord) return 0

@@ -145,19 +145,21 @@ def babble():
     return out
 
 
-def applause(seed, seconds=3.8, hands=36):
+def applause(seed, seconds=3.8, hands=60):
     """Bare hands in the open: every pair claps at its own pace and with its own hollow."""
     random = np.random.default_rng(seed)
-    out = np.zeros((int(seconds * RATE), 1))
+    out, count = np.zeros((int(seconds * RATE), 1)), int(0.06 * RATE)
+    time = np.arange(count) / RATE
     for _ in range(hands):
-        hollow, pace, near = random.uniform(700, 2100), random.uniform(0.19, 0.3), random.uniform(0.2, 1)
-        at, last = random.uniform(0, 0.5), seconds - random.uniform(0.1, 1.6)
+        hollow, pace, near = random.uniform(700, 1900), random.uniform(0.2, 0.32), random.uniform(0.15, 1)
+        at, last = random.uniform(0, 0.6), seconds - random.uniform(0.1, 1.8)
         while at < last:
-            clap = random.standard_normal((int(0.05 * RATE), 1)) * np.exp(-np.arange(int(0.05 * RATE)) / (0.007 * RATE))[:, None]
-            clap = band(clap, hollow * 0.7, hollow * 1.7) + 0.25 * band(clap, 2500, 7000)
+            clap = random.standard_normal((count, 1)) * (np.exp(-time / 0.006) * np.minimum(1, time / 0.0012))[:, None]
+            clap = band(clap, hollow * 0.75, hollow * 1.5) + 0.12 * band(clap, 2200, 5200)
             begin = int(at * RATE)
-            out[begin : begin + len(clap)] += clap[: len(out) - begin] * near * random.uniform(0.6, 1)
-            at += pace * random.uniform(0.92, 1.08)
+            out[begin : begin + count] += clap[: len(out) - begin] * near * random.uniform(0.6, 1)
+            at += pace * random.uniform(0.9, 1.1)
+    out = roomy(np.repeat(out, 2, axis=1), 0.5).mean(axis=1, keepdims=True)
     return shape(out, 0.01, 1.2)
 
 
@@ -350,14 +352,11 @@ STEREO_RATE = dict(rain=80, crickets=56, wind=56, gale=56, murmur=56, millstones
 
 
 def encode(wave, path, rate):
-    from sampler import limit
-
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(suffix='.wav') as file:
         sf.write(file.name, wave, RATE, subtype='PCM_24')
         command = ['ffmpeg', '-v', 'error', '-y', '-i', file.name, '-map_metadata', '-1', '-c:a', 'libmp3lame']
         subprocess.run([*command, '-b:a', f'{rate}k', str(path)], check=True)
-    assert limit is not None
 
 
 def family(name):
