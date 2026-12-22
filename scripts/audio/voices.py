@@ -1,18 +1,19 @@
 """Speak the townsfolk's lines with Qwen3-TTS (Apache-2.0) on the CPU.
 
   voices.py design [role ...]      invent one speaking voice per role from roles.json
-  voices.py speak lines.json       speak every line with the invented voices, the steward's first
+  voices.py speak lines.json       speak every line with the invented voices, in the order given
 
 The voices are described in words and synthesised; no recording of a person is involved.
 AUDIO_HOME points at the model cache and work folder (default ~/.cache/auenwacht-audio).
-WORKERS processes share one copy of the weights. Each runs on a single thread and speaks BATCH lines
-at once: reading the weights from memory is the bottleneck, and a batch reads them only once. Eight-bit
+One process needs about 8 GB. It speaks BATCH lines at once, because reading the weights from memory is
+the bottleneck and a batch reads them only once; put lines of similar length next to each other. WORKERS
+above 1 adds processes, THREADS gives each of them more cores. Eight-bit
 weights would be smaller, but this model answers them with gibberish.
 """
 import os
 
 for name in ('OMP_NUM_THREADS', 'MKL_NUM_THREADS', 'OPENBLAS_NUM_THREADS'):
-    os.environ[name] = '1'
+    os.environ[name] = os.environ.get('THREADS', '1')
 import json, multiprocessing, sys, time, zlib
 from pathlib import Path
 
@@ -27,7 +28,7 @@ from qwen_tts import Qwen3TTSModel
 
 HERE = Path(__file__).parent
 ROLES = json.loads((HERE / 'roles.json').read_text())
-torch.set_num_threads(1)
+torch.set_num_threads(int(os.environ.get('THREADS', '1')))
 torch.set_num_interop_threads(1)
 MODEL, PROMPTS = None, {}
 
@@ -71,7 +72,12 @@ def run(kind, jobs):
             PROMPTS[role] = MODEL.create_voice_clone_prompt(**reference)[0]
     size = int(os.environ.get('BATCH', '4'))
     batches = [jobs[i : i + size] for i in range(0, len(jobs), size)]
-    with multiprocessing.get_context('fork').Pool(int(os.environ.get('WORKERS', '4'))) as pool:
+    workers = int(os.environ.get('WORKERS', '1'))
+    if workers == 1:
+        for batch in batches:
+            print(voice(batch), flush=True)
+        return
+    with multiprocessing.get_context('fork').Pool(workers) as pool:
         for done in pool.imap_unordered(voice, batches):
             print(done, flush=True)
 
@@ -87,7 +93,5 @@ if __name__ == '__main__':
         for line in json.loads(Path(sys.argv[2]).read_text()):
             role, take = 'bandit' if line.get('trade') == 'bandit' else line['voice'], line.get('take', 0)
             jobs.append(dict(name=line['id'], voice=role, text=line['text'], take=take, path=str(out / f"{line['id']}.{take}.wav")))
-        # Lines of similar length finish together. The steward tells the story, so he goes first.
-        jobs.sort(key=lambda job: (job['voice'] != 'steward', len(job['text'])))
     out.mkdir(parents=True, exist_ok=True)
     run(sys.argv[1], jobs)
