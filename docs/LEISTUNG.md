@@ -277,7 +277,7 @@ Statische Stichprobe in **Texturlesestellen / Rechenoperationen**. Die Materialt
 | Prächtig | 16/218 → 17/259 → 6/138 | 19/322 → 42/663 → 30/531 | 7/285 → 8/298 → 8/298 | 11/332 → 12/347 → 11/340 |
 | Königlich | 16/218 → 17/259 → 6/138 | 19/322 → 42/663 → 30/531 | 7/285 → 8/298 → 8/298 | 11/332 → 12/347 → 11/340 |
 
-Auf trockenem ebenem Gelände entfallen sieben Felsabfragen und bis zu vier Abfragen für Spuren und Pfützen. Im Schnee nutzt die Neigung den bereits berechneten Mittelpunkt. Auf einem schneebedeckten Dach ist ab 52 % Tiefe die Verteilung vollständig gesättigt, die erste Fleckenprobe entfällt. Bei Laub auf Prächtig kostet der flache Boden 19/263 → 20/451 → 9/330. Ein einzelnes Blatt benötigt unter anderem vier trigonometrische Funktionen, eine Wurzel und zwei `fwidth`. Auf Dächern entfallen beide Blätter, sobald ihr Beitrag mit der Entfernung null wird. Wände ohne Vorsprung sparen die Laubprobe.
+Auf trockenem ebenem Gelände entfallen sieben Felsabfragen und bis zu vier Abfragen für Spuren und Pfützen. Im Schnee nutzt die Neigung den bereits berechneten Mittelpunkt. Auf einem schneebedeckten Dach ist ab 75 % Tiefe die Verteilung vollständig gesättigt, die erste Fleckenprobe entfällt. Bei Laub auf Prächtig kostet der flache Boden 19/263 → 20/451 → 9/330. Ein einzelnes Blatt benötigt unter anderem vier trigonometrische Funktionen, eine Wurzel und zwei `fwidth`. Auf Dächern entfallen beide Blätter, sobald ihr Beitrag mit der Entfernung null wird. Wände ohne Vorsprung sparen die Laubprobe.
 
 ### Automatik und Bildvergleich
 

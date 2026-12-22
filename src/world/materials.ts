@@ -238,9 +238,13 @@ export function paintKit(
         if(uSnow>.005 && max(roof,top)>.05){
           vec2 at=vPlace.w>0.?vPlace.xz:vec2(0.);
           float settled=1.;
-          if(uSnow<.52){
-            float lie=texture2D(uStains,at*.19+vPlace.y*.07).r;
-            settled=smoothstep(.0,.18,uSnow*1.5-lie*.7+.1);
+          if(uSnow<.75){
+            // What is left of a thin fall clings to the joints between the
+            // tiles and frays along them; a soft edge would look like fog.
+            float lie=texture2D(uStains,at*.19+vPlace.y*.07).r*.7;
+            lie+=(texture2D(uStains,at*2.3+vPlace.y*1.1).g-.5)*.34;
+            lie+=(dot(diffuseColor.rgb,vec3(.5,.35,.15))-.12)*.9*step(.01,roof);
+            settled=smoothstep(.0,.07,uSnow*1.6-lie+.04);
           }
           float lumps=texture2D(uStains,at*.61+vPlace.y*.13).g;
           float dusting=0.;
