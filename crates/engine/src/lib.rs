@@ -9,7 +9,7 @@ mod map;
 mod march;
 mod navigation;
 mod realm;
-pub use realm::{Deed, Duty, Errand, Gift, Petition, Realm, Steward};
+pub use realm::{Deed, Duty, Errand, Favour, Gift, Goal, Mood, Petition, Realm, Standing, Steward};
 mod rules;
 mod terrain;
 mod town;
@@ -337,6 +337,10 @@ impl Game {
             {
                 return Err("In der Chronik fehlen Seiten.".into());
             }
+        }
+        if let Some(mut r) = state.realm.take_if(|r| r.untitled()) {
+            r.proclaim(&state);
+            state.realm = Some(r);
         }
         Ok(state)
     }

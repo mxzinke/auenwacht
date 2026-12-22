@@ -642,7 +642,7 @@ impl Realm {
             4,
         ]
     }
-    fn meal(&self, game: &Game) -> u32 {
+    pub(super) fn meal(&self, game: &Game) -> u32 {
         let people = game.towns[0].residents + game.army(0).0 as u32;
         people
             .div_ceil(if game.tick < YEAR / 4 { 9 } else { 4 })

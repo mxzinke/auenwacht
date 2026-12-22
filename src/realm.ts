@@ -109,6 +109,8 @@ export interface March {
   guide: Kind[]
   welcome: Goods[]
   parish: { price: Goods; works: Goods[]; duration: number }
+  /** All titles, the lowest first. */
+  titles: string[]
   nobles: {
     houses: Family[]
     oath: Goods
@@ -173,8 +175,26 @@ export interface Steward extends Record<Duty, boolean> {
   /** The errand he accepted himself. */
   errand: number | null
 }
+/** What the people think of their lord, from 0 to 100. */
+export interface Favour {
+  value: number
+  trend: -1 | 0 | 1
+  mood: 'sore' | 'calm' | 'fond'
+  /** At most three, the strongest first. */
+  reasons: { key: Regard; delta: number; text: string }[]
+}
+export type Regard = 'bread' | 'warmth' | 'homes' | 'villages' | 'safety' | 'feast' | 'justice' | 'alms' | 'work'
+/** The present title and everything the next one asks for. */
+export interface Standing {
+  rank: number
+  name: string
+  next: string | null
+  goals: { key: 'fame' | 'ring' | 'castles' | 'allies' | 'favour'; text: string; have: number; need: number }[]
+}
 export interface Realm {
   steward: Steward
+  favour: Favour
+  standing: Standing
   guilds: { wares: number[]; until: number[]; taxes: number }
   borough: { serving: number; next: number; cold: boolean; short: boolean; trades: number[] }
   diet: { seals: (number | null)[]; honours: number[]; charge: Charge | null; rounds: number }

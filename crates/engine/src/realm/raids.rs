@@ -302,6 +302,7 @@ impl Realm {
         if won {
             self.renown += 3;
             self.rescued += 1;
+            self.favour.saved = Some(game.tick);
             if let Some(c) = self.diet.ongoing(game.tick) {
                 c.defended = (c.defended + 1).min(2);
             }
@@ -333,6 +334,7 @@ impl Realm {
                 "warning",
             );
         } else {
+            self.favour.sacked = Some(game.tick);
             let t = &mut game.towns[0];
             // The broken gate stays broken. A subsequent attack must
             // physically reach and hit it again, even with no strength left.

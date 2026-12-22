@@ -613,6 +613,11 @@ impl Town {
                 Phase::Working => realm.map_or(1, |r| r.borough.pace(tick)),
                 _ => 1,
             };
+            let pace = pace.saturating_add_signed(match b.phase {
+                Phase::Arriving | Phase::Building => realm.map_or(0, |r| r.favour.arrivals(tick)),
+                Phase::Working => realm.map_or(0, |r| r.favour.labour(tick)),
+                _ => 0,
+            });
             if b.left > pace {
                 self.buildings[i].as_mut().unwrap().left = b.left - pace;
                 continue;

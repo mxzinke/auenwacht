@@ -4,9 +4,11 @@ mod borough;
 mod court;
 mod diet;
 mod errands;
+mod favour;
 mod guilds;
 mod parish;
 mod raids;
+mod standing;
 mod steward;
 
 use crate::{
@@ -22,11 +24,13 @@ pub use borough::Borough;
 pub use court::{Festival, Gift, House};
 pub use diet::Diet;
 pub use errands::{Errand, Petition, Wagon};
+pub use favour::{Favour, Mood};
 pub use guilds::{Guilds, Workshop};
 pub use parish::Parish;
 pub use raids::Incursion;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+pub use standing::{Goal, Standing};
 pub use steward::{Duty, Steward};
 
 pub(crate) const HARVEST: [u32; 4] = [3, 4, 5, 1];
@@ -117,7 +121,7 @@ pub(crate) fn catalog() -> serde_json::Value {
         })
         .collect();
     json!({"places":places,"crofts":crate::march::CROFTS,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
-        "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog()})
+        "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog(),"titles":standing::catalog()})
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -173,6 +177,10 @@ pub struct Realm {
     pub guilds: Guilds,
     #[serde(default)]
     pub steward: Steward,
+    #[serde(default)]
+    pub favour: Favour,
+    #[serde(default)]
+    pub standing: Standing,
     pub renown: u32,
     pub chapter: usize,
     pub quests: u32,
@@ -217,6 +225,8 @@ impl Game {
             borough: Borough::default(),
             guilds: Guilds::default(),
             steward: Steward::default(),
+            favour: Favour::default(),
+            standing: Standing::default(),
             renown: 0,
             chapter: 0,
             quests: 0,
@@ -238,6 +248,7 @@ impl Game {
         };
         realm.reveal(castle(0), 29., g);
         realm.record(self,"Euer Lehen umfasst einen Wohnturm, drei Familien und die Wache. Legt den Grundstein für ein Forsthaus.",None,"ready");
+        realm.proclaim(self);
         self.realm = Some(realm);
     }
     pub(crate) fn deed(&mut self, deed: Deed) -> Result<bool, String> {
@@ -313,6 +324,8 @@ impl Game {
             r.explore(self);
             r.patrol(self);
             r.court_step(self);
+            r.favour_step(self);
+            r.standing_step(self);
         }
         r.guilds.work(self);
         r.raid_step(self);
@@ -354,6 +367,8 @@ impl Realm {
             && self.borough.valid()
             && self.guilds.valid(state.tick)
             && self.steward.valid(g, state.tick)
+            && self.favour.valid(state.tick)
+            && self.standing.valid(state.tick)
             && self.valid_diet(state)
             && self.valid_court()
             && self.valid_raid(state)
