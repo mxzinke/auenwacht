@@ -32,7 +32,7 @@ fn street_previews_are_atomic_and_handle_old_vacant_lots() {
         serde_json::from_str(&forecast(g.clone(), 0, proposal.clone()).unwrap()).unwrap();
     assert_eq!(
         forecast["price"],
-        serde_json::json!([14, 10, 0, 0, 0, 0, 0])
+        serde_json::json!(basic([14, 10, 0, 0, 0, 0, 0]))
     );
     assert_eq!(forecast["slot"], 1);
     bid(&mut g, proposal);
@@ -59,7 +59,7 @@ fn street_previews_are_atomic_and_handle_old_vacant_lots() {
 #[test]
 fn twenty_six_houses_with_a_working_bread_route_and_a_free_lane() {
     let mut g = land();
-    g.towns[0].stock = [200, 200, 0, 0, 0, 0, 0];
+    g.towns[0].stock = basic([200, 200, 0, 0, 0, 0, 0]);
     for (kind, at) in [
         (Kind::Farm, [-16.5, 9.]),
         (Kind::Mill, [5., -1.]),

@@ -332,8 +332,16 @@ export function identify(key: number, look: number, land: Land): Person {
         craft = 'bandit'
       } else
         trade =
-          { spear: 'Spießträger', bow: 'Bogenschütze', rider: 'Reiter', ram: 'Rammbock' }[u?.kind ?? 'spear'] +
-          (foe ? ' des Gegners' : ' im Trupp ' + owner)
+          {
+            spear: 'Spießträger',
+            bow: 'Bogenschütze',
+            rider: 'Reiter',
+            ram: 'Rammbock',
+            sword: 'Schwertknecht',
+            halberd: 'Hellebardier',
+            crossbow: 'Armbrustschütze',
+            gun: 'Büchsenmeister',
+          }[u?.kind ?? 'spear'] + (foe ? ' des Gegners' : ' im Trupp ' + owner)
       home = -1
       break
     }

@@ -2,7 +2,7 @@ use super::*;
 
 fn avenue() -> Game {
     let mut g = found();
-    g.towns[0].stock = [100, 100, 100, 0, 100, 50, 5];
+    g.towns[0].stock = basic([100, 100, 100, 0, 100, 50, 5]);
     g.realm.as_mut().unwrap().renown = 24;
     g.command(
         0,

@@ -58,6 +58,7 @@ export class Blueprint {
               hp: 1,
               open: false,
               iron: false,
+              cauldron: false,
               quiet_after: 0,
             },
             this.side

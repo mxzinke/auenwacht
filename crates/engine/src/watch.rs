@@ -34,7 +34,7 @@ impl Squad {
         let Some(site) = self.station else {
             return self.entrance.is_none();
         };
-        if self.kind != Job::Bow || self.hp == 0 || self.target.is_some() {
+        if !matches!(self.kind, Job::Bow | Job::Crossbow) || self.hp == 0 || self.target.is_some() {
             return false;
         }
         let Some((door, roof)) = post(town, self.side, site) else {
@@ -72,7 +72,12 @@ impl Game {
         let i = self
             .squads
             .iter()
-            .position(|u| u.id == id && u.hp > 0 && u.side == side && u.kind == Job::Bow)
+            .position(|u| {
+                u.id == id
+                    && u.hp > 0
+                    && u.side == side
+                    && matches!(u.kind, Job::Bow | Job::Crossbow)
+            })
             .ok_or("Hier braucht Ihr Bogenschützen.")?;
         let (door, _) = post(&self.towns[side], side, site)
             .ok_or("Vollendet zuerst den Wehrgang oder einen Wachturm.")?;

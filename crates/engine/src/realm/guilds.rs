@@ -3,16 +3,16 @@
 //! Only the high-value finished goods have their own small guild chests.
 use super::*;
 
-const ADMISSION: Goods = [4, 2, 0, 0, 4, 1, 0];
+const ADMISSION: Goods = basic([4, 2, 0, 0, 4, 1, 0]);
 const PRESTIGE: u32 = 9;
 const STEP: u32 = 12;
 const WORK: u32 = 60 * HZ;
 const CAP: u32 = 24;
 const TITLES: [&str; 3] = ["Brauer", "Wagner", "Steinmetze"];
 const RECIPES: [Goods; 3] = [
-    [1, 0, 3, 0, 0, 0, 0],
-    [4, 0, 0, 0, 0, 1, 0],
-    [0, 4, 0, 0, 0, 1, 0],
+    basic([1, 0, 3, 0, 0, 0, 0]),
+    basic([4, 0, 0, 0, 0, 1, 0]),
+    basic([0, 4, 0, 0, 0, 1, 0]),
 ];
 const PRICE: u32 = 3;
 const TERM: u32 = YEAR / 4;

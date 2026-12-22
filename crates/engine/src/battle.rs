@@ -57,6 +57,36 @@ pub struct Squad {
     pub reforming: u32,
     #[serde(default)]
     pub charge: u16,
+    /// The lesson learned on the drill ground, and the one in progress.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub school: Option<School>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lesson: Option<Lesson>,
+    /// Hostile companies this one has beaten.
+    #[serde(default)]
+    pub feats: u32,
+    /// Running for home. Nobody strikes a blow with his back.
+    #[serde(default)]
+    pub routed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Lesson {
+    pub school: School,
+    pub site: usize,
+    pub left: u32,
+}
+
+/// What flies or falls, for the eyes and ears of the player.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Arm {
+    #[default]
+    Blade,
+    Arrow,
+    Bolt,
+    Ball,
+    Pitch,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -68,6 +98,11 @@ pub struct Strike {
     pub side: usize,
     pub hit: Target,
     pub damage: u32,
+    #[serde(default)]
+    pub arm: Arm,
+    /// The company that struck. Towers and gates have no number.
+    #[serde(default)]
+    pub by: u32,
 }
 
 impl Squad {
@@ -95,7 +130,16 @@ impl Squad {
             entrance: None,
             reforming: 0,
             charge: 0,
+            school: None,
+            lesson: None,
+            feats: 0,
+            routed: false,
         }
+    }
+
+    /// 0 new, 1 proven, 2 veteran.
+    pub fn valour(&self) -> u32 {
+        u32::from(self.feats >= 2) + u32::from(self.feats >= 5)
     }
 
     pub(crate) fn valid_trail(&self, g: &Ground) -> bool {
@@ -118,6 +162,7 @@ impl Squad {
 
     pub(crate) fn can_equip(&self, job: Job) -> bool {
         match job {
+            _ if self.kind == Job::Gun => false,
             Job::Shield => !self.shield,
             Job::Mail => !self.mail,
             _ => false,
@@ -153,6 +198,10 @@ impl Squad {
         let turning = if self.reforming > 0 { 0.38 } else { 1. };
         let weight = if self.kind == Job::Ram {
             0.58
+        } else if self.kind == Job::Gun {
+            0.44
+        } else if self.kind == Job::Halberd {
+            0.92
         } else if self.mail {
             0.88
         } else {
@@ -165,13 +214,29 @@ impl Squad {
         } else {
             1.65
         };
-        v * weight * cover * turning * mount
+        let drilled = if self.school == Some(School::Pace) {
+            1.25
+        } else {
+            1.
+        };
+        let fear = if self.routed { 1.35 } else { 1. };
+        v * weight * cover * turning * mount * drilled * fear
     }
 
     fn strike(&self, t: Target, to: Point, tick: u32, town: &Town) -> Strike {
         let ram = self.kind == Job::Ram;
-        let ranged = self.kind == Job::Bow;
-        let base = match t {
+        let ranged = self.kind.ranged();
+        let own = match (self.kind, t) {
+            (Job::Gun, Target::Squad { .. }) => Some(44),
+            (Job::Gun, _) => Some(62),
+            (Job::Crossbow, Target::Squad { .. }) => Some(30),
+            (Job::Sword, Target::Squad { .. }) => Some(21),
+            (Job::Halberd, Target::Squad { .. }) => Some(19),
+            (Job::Sword | Job::Halberd, Target::Castle) => Some(5),
+            (Job::Sword | Job::Halberd, _) => Some(11),
+            _ => None,
+        };
+        let base = own.unwrap_or(match t {
             Target::Squad { .. } => {
                 if ram {
                     4
@@ -199,7 +264,7 @@ impl Squad {
                     9
                 }
             }
-        };
+        });
         let damage = (base * (self.strength() + 2) / 5).max(1);
         let damage = if self.formation == Formation::Wedge && !ranged {
             damage * 5 / 4
@@ -213,6 +278,18 @@ impl Squad {
         } else {
             damage
         };
+        let damage = if self.school == Some(School::Blade) {
+            damage * 6 / 5
+        } else {
+            damage
+        };
+        let damage = damage * (100 + 8 * self.valour()) / 100;
+        // Men who wait for their wages do not hurry.
+        let damage = if town.arrears > 0 {
+            damage * 4 / 5
+        } else {
+            damage
+        };
         Strike {
             from: self.at,
             to,
@@ -221,6 +298,25 @@ impl Squad {
             ranged,
             hit: t,
             damage,
+            by: self.id,
+            arm: match self.kind {
+                Job::Bow => Arm::Arrow,
+                Job::Crossbow => Arm::Bolt,
+                Job::Gun => Arm::Ball,
+                _ => Arm::Blade,
+            },
+        }
+    }
+
+    /// Every weapon has somebody it was made for.
+    fn edge(&self, victim: &Squad) -> u32 {
+        match (self.kind, victim.kind) {
+            (Job::Halberd, Job::Rider) => 160,
+            (Job::Halberd, _) if victim.mail || victim.kind == Job::Sword => 125,
+            (Job::Sword, Job::Spear | Job::Halberd | Job::Bow | Job::Crossbow) => 120,
+            (Job::Rider, Job::Crossbow | Job::Gun) => 150,
+            (_, Job::Gun) if !self.kind.ranged() => 150,
+            _ => 100,
         }
     }
 
@@ -230,7 +326,7 @@ impl Squad {
         if self.kind != Job::Rider || self.charge < CHARGE || g.zone(victim.at) == WOODS {
             return None;
         }
-        if victim.kind == Job::Spear
+        if matches!(victim.kind, Job::Spear | Job::Halberd)
             && victim.formation == Formation::Shield
             && victim.reforming == 0
         {
@@ -243,6 +339,8 @@ impl Squad {
                 side: victim.side,
                 hit: Target::Squad { id: self.id },
                 damage: 6 + 5 * victim.strength(),
+                arm: Arm::Blade,
+                by: victim.id,
             });
         }
         hit.damage *= 2;
@@ -257,11 +355,24 @@ impl Squad {
         if self.formation == Formation::Shield {
             d = d * 3 / 4;
         }
-        if self.shield {
-            d = d.saturating_sub(if hit.ranged { 5 } else { 2 });
+        if self.school == Some(School::Wall) {
+            d = d * 4 / 5;
         }
-        if self.mail {
-            d = d.saturating_sub(3);
+        d = d * (100 - 8 * self.valour()) / 100;
+        // Neither boards nor rings stop a stone ball or burning pitch.
+        let bare = matches!(hit.arm, Arm::Ball | Arm::Pitch);
+        if self.shield && !bare {
+            d = d.saturating_sub(match hit.arm {
+                Arm::Bolt => 3,
+                _ if hit.ranged => 5,
+                _ => 2,
+            });
+        }
+        if self.mail && !bare {
+            d = d.saturating_sub(if hit.arm == Arm::Bolt { 1 } else { 3 });
+        }
+        if matches!(self.kind, Job::Sword | Job::Halberd) && !bare {
+            d = d.saturating_sub(2);
         }
         if hit.ranged && g.zone(self.at) == WOODS {
             d = d * 2 / 3;
@@ -339,7 +450,7 @@ fn destination(t: Target, enemy: usize, units: &[Squad], town: &Town) -> Option<
             .buildings
             .get(site)?
             .as_ref()
-            .filter(|b| b.built() && b.kind.plan().output.is_some() && b.disruption == 0)
+            .filter(|b| b.built() && b.yields(town.march).is_some() && b.disruption == 0)
             .map(|b| b.at),
         Target::Tower { site } => town
             .buildings
@@ -406,7 +517,7 @@ impl Game {
     pub(crate) fn muster_for(&mut self, side: usize, job: Job, recipient: Option<u32>) {
         let town = &mut self.towns[side];
         match job {
-            Job::Spear | Job::Bow | Job::Ram | Job::Rider => {
+            _ if job.recruit() => {
                 let at = gate(side);
                 let mut q = Squad::spawn(self.next_id, side, job, at);
                 self.next_id += 1;
@@ -439,17 +550,19 @@ impl Game {
                     }
                 }
             }
+            Job::Cauldron => town.cauldron = true,
             Job::Infirmary => town.infirmary = true,
             Job::Keep => {
                 town.keep = true;
                 town.castle += KEEP_GAIN;
             }
             Job::Repair => town.castle = (town.castle + 90).min(town.max_hp()),
+            _ => {}
         }
     }
 
     fn selected(&self, side: usize, ids: &[u32]) -> Result<Vec<usize>, String> {
-        if ids.is_empty() || ids.len() > MAX_ARMY {
+        if ids.is_empty() || ids.len() > self.towns[side].muster_roll() {
             return Err("Wählt zuerst eine Schar.".into());
         }
         let mut indices = vec![];
@@ -659,6 +772,42 @@ impl Game {
         }
     }
 
+    /// Boiling pitch from the machicolation above each gate that has one.
+    fn pour(&mut self, squads: &[Squad], hits: &mut Vec<Strike>) {
+        for (side, town) in self.towns.iter_mut().enumerate() {
+            let mut spots: Vec<Point> = town
+                .walls
+                .iter()
+                .filter(|w| w.cauldron)
+                .map(|w| lerp(w.a, w.b, 0.5))
+                .collect();
+            if town.cauldron && town.castle > 0 {
+                spots.push(gate(side));
+            }
+            for at in spots {
+                let below = |u: &&Squad| {
+                    u.side != side && u.hp > 0 && u.entrance.is_none() && distance(u.at, at) < 3.1
+                };
+                if town.stock[PITCH] == 0 || !squads.iter().any(|u| below(&u)) {
+                    continue;
+                }
+                town.stock[PITCH] -= 1;
+                town.spent[PITCH] += 1;
+                hits.extend(squads.iter().filter(below).map(|u| Strike {
+                    from: at,
+                    to: u.at,
+                    at: self.tick,
+                    ranged: false,
+                    side,
+                    hit: Target::Squad { id: u.id },
+                    damage: 34,
+                    arm: Arm::Pitch,
+                    by: 0,
+                }));
+            }
+        }
+    }
+
     pub fn battle(&mut self) {
         self.next_waypoints();
         let g = self.ground();
@@ -667,6 +816,7 @@ impl Game {
         let snapshot = self.squads.clone();
         let mut grids: [Option<Grid>; 2] = [None, None];
         let mut rations = [0u32; 2];
+        let mut kegs = [0u32; 2];
         let mut raids = vec![];
         let peace = self.mode.two_towns() && self.tick < self.truce;
         for u in &mut self.squads {
@@ -699,7 +849,12 @@ impl Game {
             }
             u.cooldown = u.cooldown.saturating_sub(1);
             u.reforming = u.reforming.saturating_sub(1);
-            let bow = u.kind == Job::Bow;
+            let bow = u.kind.ranged();
+            let reach = match u.kind {
+                Job::Crossbow => 9.5,
+                Job::Gun => 14.,
+                _ => 8.,
+            };
             if let Some(t) = u.target {
                 let next = crate::watch::defended(t, enemy, &snapshot);
                 if next != t {
@@ -726,7 +881,8 @@ impl Game {
                 if bow {
                     let hill = (g.level(u.at) - g.level(at)) as f32 / 100.;
                     let cover = if g.zone(at) == WOODS { 1.4 } else { 0. };
-                    8.0 + hill.clamp(-1.5, 2.) - cover + if u.entrance.is_some() { 3. } else { 0. }
+                    reach + hill.clamp(-1.5, 2.) - cover
+                        + if u.entrance.is_some() { 3. } else { 0. }
                 } else {
                     1.85
                 }
@@ -735,7 +891,8 @@ impl Game {
             // six-metre radius. Its original post bounds the pursuit.
             let guarding = u.target.is_none()
                 && !u.holding
-                && u.kind == Job::Spear
+                && !u.routed
+                && matches!(u.kind, Job::Spear | Job::Sword | Job::Halberd)
                 && (u.path.is_empty() || u.post.is_some());
             if !peace && guarding {
                 let post = u.post.unwrap_or(u.at);
@@ -766,6 +923,7 @@ impl Game {
                 && let Some(s) = nearest
                 && distance(s.at, u.at) <= range(s.at)
                 && !(u.kind == Job::Ram && tgt.is_some())
+                && !(u.kind == Job::Gun && tgt.is_some_and(|(_, p)| distance(p, u.at) <= range(p)))
                 && !matches!(u.target,Some(Target::Squad{..}) if tgt.is_some_and(|(_,p)|distance(p,u.at)<=range(p)))
             {
                 tgt = Some((Target::Squad { id: s.id }, s.at));
@@ -779,7 +937,13 @@ impl Game {
             {
                 tgt = None;
             }
-            if !peace && let Some(&next) = u.path.first() {
+            if u.routed {
+                tgt = None;
+            }
+            if !peace
+                && !u.routed
+                && let Some(&next) = u.path.first()
+            {
                 let look = lerp(u.at, next, (2.25 / distance(u.at, next).max(0.01)).min(1.));
                 if let Some(w) = intercepted(u.at, look, foe) {
                     tgt = Some(w);
@@ -803,8 +967,36 @@ impl Game {
                     }
                     let d = distance(u.at, p).max(0.01);
                     u.facing = [(p[0] - u.at[0]) / d, (p[1] - u.at[1]) / d];
-                    if u.cooldown == 0 {
+                    // No shot without powder. The besiegers bring their own.
+                    let dry = u.kind == Job::Gun && side == 0 && {
+                        let left = town.stock[POWDER] > kegs[side];
+                        if u.cooldown == 0 && left {
+                            kegs[side] += 1;
+                        }
+                        !left
+                    };
+                    if u.cooldown == 0 && !dry {
                         let mut hit = u.strike(t, p, tick, town);
+                        if let Target::Squad { id } = t
+                            && let Some(v) = snapshot.iter().find(|v| v.id == id)
+                        {
+                            hit.damage = hit.damage * u.edge(v) / 100;
+                            // A stone ball ploughs through whoever stands close.
+                            if u.kind == Job::Gun {
+                                for w in snapshot.iter().filter(|w| {
+                                    w.side == enemy
+                                        && w.id != id
+                                        && w.hp > 0
+                                        && w.entrance.is_none()
+                                        && distance(w.at, v.at) < 1.9
+                                }) {
+                                    let mut stray = hit.clone();
+                                    stray.hit = Target::Squad { id: w.id };
+                                    stray.damage /= 2;
+                                    hits.push(stray);
+                                }
+                            }
+                        }
                         if u.charge >= CHARGE
                             && let Target::Squad { id } = t
                             && let Some(v) = snapshot.iter().find(|v| v.id == id)
@@ -814,12 +1006,13 @@ impl Game {
                         }
                         hits.push(hit);
                         u.last = tick;
-                        u.cooldown = if bow {
-                            24
-                        } else if u.kind == Job::Ram {
-                            32
-                        } else {
-                            16
+                        u.cooldown = match u.kind {
+                            Job::Bow => 24,
+                            Job::Crossbow => 44,
+                            Job::Gun => 90,
+                            Job::Ram => 32,
+                            Job::Halberd => 20,
+                            _ => 16,
                         };
                     }
                     u.charge = 0;
@@ -853,6 +1046,13 @@ impl Game {
         for (t, n) in self.towns.iter_mut().zip(rations) {
             t.stock[BREAD] -= n;
             t.spent[BREAD] += n;
+        }
+        for (t, n) in self.towns.iter_mut().zip(kegs) {
+            t.stock[POWDER] -= n;
+            t.spent[POWDER] += n;
+        }
+        if !peace && tick.is_multiple_of(50) {
+            self.pour(&snapshot, &mut hits);
         }
         if !peace && tick.is_multiple_of(25) {
             for side in 0..2 {
@@ -897,6 +1097,8 @@ impl Game {
                             ranged: true,
                             side,
                             hit: Target::Squad { id: e.id },
+                            arm: Arm::Arrow,
+                            by: 0,
                             damage: if keep && town.march {
                                 10 + u32::from(b.rank) * 4 + if town.keep { 4 } else { 0 }
                             } else if keep && town.keep {
@@ -917,6 +1119,7 @@ impl Game {
             r.village_watch(self, &mut hits);
         }
         self.strikes.retain(|s| tick.saturating_sub(s.at) < 10);
+        let mut feats = vec![];
         for mut h in hits {
             let enemy = 1 - h.side;
             if enemy == 0
@@ -937,7 +1140,7 @@ impl Game {
                 Target::Workshop { site } => {
                     if let Some(b) = town.buildings[site].as_mut()
                         && b.disruption == 0
-                        && let Some(good) = b.kind.plan().output
+                        && let Some((good, _)) = b.yields(town.march)
                     {
                         b.hp = b.hp.saturating_sub(h.damage);
                         if b.hp == 0 {
@@ -953,6 +1156,7 @@ impl Game {
                     if let Some(u) = self.squads.iter_mut().find(|q| q.id == id && q.hp > 0) {
                         u.suffer(&h, g);
                         if u.hp == 0 {
+                            feats.push(h.by);
                             u.charge = 0;
                             u.path.clear();
                             u.trail.clear();
@@ -979,6 +1183,9 @@ impl Game {
                 }
             }
             self.strikes.push(h);
+        }
+        for u in &mut self.squads {
+            u.feats += feats.iter().filter(|&&id| id != 0 && id == u.id).count() as u32;
         }
         for (side, good, n, kind) in raids {
             let t = &mut self.towns[side];

@@ -4,7 +4,7 @@ use super::*;
 
 /// Completed commissions, the building and the words that introduce it.
 /// The kind asked for by the next commission is always among the known.
-const STAGES: [(usize, Kind, &str); 14] = [
+const STAGES: [(usize, Kind, &str); 21] = [
     (0, Kind::Woodcutter, ""),
     (0, Kind::Quarry, ""),
     (0, Kind::House, ""),
@@ -40,28 +40,63 @@ const STAGES: [(usize, Kind, &str); 14] = [
     ),
     (
         7,
+        Kind::Mason,
+        "Bruchstein genügt für Mauern. Für alles, was höher hinaus soll, braucht es einen Steinmetz und seine Quader.",
+    ),
+    (
+        8,
         Kind::Mine,
         "Im Fels schimmert es rötlich. Die Kinder sagen Drachenblut, der Steinmetz sagt Eisen.",
     ),
     (
-        7,
+        8,
         Kind::Tower,
         "Oben ist die Aussicht gut und der Pfeil fliegt weiter. Mehr verlangt kein Schütze.",
     ),
     (
-        8,
+        9,
+        Kind::Kiln,
+        "Der Köhler ist schwarz bis hinter die Ohren und bester Laune. Ohne seine Kohle schmilzt kein Erz.",
+    ),
+    (
+        10,
+        Kind::Smelter,
+        "Erz ist nur ein schwerer Stein. Erst die Schmelzhütte macht daraus Eisen, Kupfer oder gutes Silber.",
+    ),
+    (
+        11,
         Kind::Smithy,
         "Ein Schmied sucht Arbeit. Er bringt den Hammer mit und seine schlechte Laune.",
     ),
     (
-        9,
+        12,
+        Kind::Drill,
+        "Die Wache hält den Spieß am falschen Ende. Ein Übungsplatz könnte helfen.",
+    ),
+    (
+        12,
+        Kind::Armoury,
+        "Ein Waffenschmied bietet Hellebarden, Armbrüste und Schwerter. Rabatt gibt er keinen, er hat ja die Schwerter.",
+    ),
+    (
+        12,
         Kind::Stable,
         "Ein Pferdehändler lobt seine Rösser. Eure Ritter würden gern standesgemäß sitzen.",
     ),
     (
-        9,
+        13,
         Kind::Church,
-        "Die Gemeinde hat für eine Glocke gesammelt. Jetzt fehlt die Kirche darunter.",
+        "Die Gemeinde hat für eine Glocke gesammelt. Jetzt fehlen die Kirche darunter und ein Baumeister, der sie aufstellt.",
+    ),
+    (
+        13,
+        Kind::Powder,
+        "Ein Mann mit versengten Augenbrauen möchte eine Pulvermühle bauen. Bitte nicht neben der Backstube.",
+    ),
+    (
+        14,
+        Kind::Minster,
+        "In den großen Städten baut man Münster. Es dauert Jahre, und danach redet man Jahrhunderte davon.",
     ),
 ];
 
@@ -103,7 +138,7 @@ impl Realm {
             }
             self.known.push(kind);
             if aloud && !stands && !text.is_empty() {
-                game.note(0, format!("{} · {text}", kind.plan().name), "build");
+                game.note(0, format!("{} · {text}", kind.plan_in(true).name), "build");
             }
         }
     }

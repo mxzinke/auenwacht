@@ -10,6 +10,8 @@ pub enum Work {
     Stone,
     Gate,
     Iron,
+    /// A cauldron of pitch above the arch.
+    Cauldron,
 }
 
 pub(crate) const IRON_GAIN: u32 = 100;
@@ -18,13 +20,14 @@ impl Work {
     pub fn price(self, kind: Fort) -> Goods {
         match self {
             Self::Mend => match kind {
-                Fort::Timber => [1, 0, 0, 0, 0, 0, 0],
-                Fort::Stone => [0, 1, 0, 0, 0, 0, 0],
-                Fort::Gate => [1, 1, 0, 0, 0, 0, 0],
+                Fort::Timber => basic([1, 0, 0, 0, 0, 0, 0]),
+                Fort::Stone => basic([0, 1, 0, 0, 0, 0, 0]),
+                Fort::Gate => basic([1, 1, 0, 0, 0, 0, 0]),
             },
             Self::Stone => Fort::Stone.price(2.),
             Self::Gate => Fort::Gate.price(2.),
-            Self::Iron => [0, 0, 0, 0, 0, 2, 0],
+            Self::Iron => basic([0, 0, 0, 0, 0, 2, 0]),
+            Self::Cauldron => basic([2, 0, 0, 0, 0, 2, 0]),
         }
     }
 }
@@ -42,6 +45,7 @@ impl Wall {
                 self.kind != Fort::Gate && (1.4..=4.5).contains(&distance(self.a, self.b))
             }
             Work::Iron => self.kind == Fort::Gate && !self.iron,
+            Work::Cauldron => self.kind == Fort::Gate && !self.cauldron,
         };
         if !allowed {
             return Err("Dieser Abschnitt braucht einen anderen Ausbau.".into());
@@ -69,7 +73,10 @@ impl Game {
         {
             return Err("Die Handwerker warten, bis der Kampf an der Mauer ruht.".into());
         }
-        if work == Work::Iron && !t.has(Kind::Smithy) {
+        if work == Work::Cauldron && !t.march {
+            return Err("Diese Kunst kennt man hier noch nicht.".into());
+        }
+        if matches!(work, Work::Iron | Work::Cauldron) && !t.has(Kind::Smithy) {
             return Err("Der Schmied muss erst seine Esse anfachen.".into());
         }
         t.pay(price)?;
@@ -88,8 +95,14 @@ impl Game {
                 w.iron = true;
                 "Das Fallgitter verstärkt das Tor."
             }
+            Work::Cauldron => {
+                w.cauldron = true;
+                "Über dem Torbogen hängt nun ein Kessel. Er braucht Pech."
+            }
         };
-        w.hp = w.max_hp();
+        if work != Work::Cauldron {
+            w.hp = w.max_hp();
+        }
         self.note(side, note, "build");
         Ok(())
     }

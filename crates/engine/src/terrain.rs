@@ -74,6 +74,14 @@ pub(crate) fn hill(p: Point, c: Point, radius: f32) -> f32 {
     smooth(1. - distance(p, c) / radius)
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Vein {
+    pub at: Point,
+    pub metal: usize,
+    #[serde(skip)]
+    cells: Vec<usize>,
+}
+
 #[derive(Clone, Serialize)]
 pub struct Ground {
     pub w: usize,
@@ -85,6 +93,9 @@ pub struct Ground {
     pub roads: Vec<bool>,
     pub ways: Vec<Vec<Point>>,
     /// Villages and strips of the march. The short maps have none.
+    /// Ore bodies of the march, each with its metal in the order of the ores.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub veins: Vec<Vein>,
     #[serde(skip)]
     pub places: Vec<Place>,
     #[serde(skip)]
@@ -254,6 +265,7 @@ impl Ground {
             biome: vec![],
             roads: vec![],
             ways: vec![],
+            veins: vec![],
             places: vec![],
             crofts: vec![],
         };
@@ -352,6 +364,69 @@ impl Ground {
             })
             .sum();
         ((share * 100.).round() as u32 / SHOAL).clamp(25, 100)
+    }
+}
+
+impl Ground {
+    /// Tell the ore bodies apart. The home vein holds iron and the second
+    /// copper. Silver lies farther out, so that it asks for another castle.
+    pub(crate) fn prospect(&mut self) {
+        let mut seen = vec![false; self.biome.len()];
+        for i in 0..self.biome.len() {
+            if self.biome[i] != ORE || seen[i] {
+                continue;
+            }
+            let mut cells = vec![i];
+            seen[i] = true;
+            let mut k = 0;
+            while k < cells.len() {
+                let [x, z] = self.point(cells[k]);
+                k += 1;
+                for (dx, dz) in [(1., 0.), (-1., 0.), (0., 1.), (0., -1.)] {
+                    if let Some(j) = self.index([x + dx, z + dz])
+                        && self.biome[j] == ORE
+                        && !seen[j]
+                    {
+                        seen[j] = true;
+                        cells.push(j);
+                    }
+                }
+            }
+            let n = cells.len() as f32;
+            let sum = cells.iter().fold([0., 0.], |s: Point, &c| {
+                let p = self.point(c);
+                [s[0] + p[0], s[1] + p[1]]
+            });
+            self.veins.push(Vein {
+                at: [sum[0] / n, sum[1] / n],
+                metal: 0,
+                cells,
+            });
+        }
+        self.veins
+            .sort_by_key(|v| (distance(v.at, castle(0)) * 100.) as u32);
+        // A single stone beside a large vein is no second find.
+        let mut rank = 0;
+        for k in 0..self.veins.len() {
+            let near = (0..k).find(|&j| distance(self.veins[j].at, self.veins[k].at) < 6.);
+            self.veins[k].metal = match near {
+                Some(j) => self.veins[j].metal,
+                None => {
+                    rank += 1;
+                    [0, 1, 2, 0, 2, 1][(rank - 1) % 6]
+                }
+            };
+        }
+    }
+    /// The metal a mine at this place would reach.
+    pub fn vein(&self, at: Point) -> Option<usize> {
+        self.veins
+            .iter()
+            .flat_map(|v| v.cells.iter().map(move |&c| (v.metal, c)))
+            .map(|(metal, c)| (metal, distance(self.point(c), at)))
+            .filter(|c| c.1 <= 8.)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|c| c.0)
     }
 }
 

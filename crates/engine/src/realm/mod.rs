@@ -5,12 +5,14 @@ mod court;
 mod diet;
 mod errands;
 mod favour;
+mod feud;
 mod guilds;
 mod parish;
 mod raids;
 mod standing;
 mod steward;
 mod unlocks;
+mod works;
 
 use crate::{
     Game,
@@ -26,6 +28,7 @@ pub use court::{Festival, Gift, House};
 pub use diet::Diet;
 pub use errands::{Errand, Petition, Wagon};
 pub use favour::{Favour, Mood};
+pub use feud::{Advance, Feud, Feuds, Missive, Tone};
 pub use guilds::{Guilds, Workshop};
 pub use parish::Parish;
 pub use raids::Incursion;
@@ -33,15 +36,20 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 pub use standing::{Goal, Standing};
 pub use steward::{Duty, Steward};
+pub use works::Works;
 
 pub(crate) const HARVEST: [u32; 4] = [3, 4, 5, 1];
 pub(crate) const YEAR: u32 = 16 * 60 * HZ;
 const TITHE: u32 = 120 * HZ;
+/// People fed by one portion, by severity.
+const RATIONS: [u32; 3] = [5, 4, 3];
 const REACH: [f32; 3] = [26., 34., 42.];
-const RAISE: [Goods; 2] = [[12, 10, 0, 0, 0, 0, 3], [24, 28, 0, 0, 0, 5, 8]];
+const RAISE: [Goods; 2] = [
+    with(basic([12, 4, 0, 0, 0, 0, 3]), ASHLAR, 7),
+    with(basic([24, 10, 0, 0, 0, 5, 8]), ASHLAR, 24),
+];
 const PRESTIGE: [u32; 2] = [6, 24];
-const WALL_TIME: u32 = 35 * HZ;
-const GUIDE: [Kind; 9] = [
+const GUIDE: [Kind; 14] = [
     Kind::Woodcutter,
     Kind::Quarry,
     Kind::House,
@@ -49,19 +57,29 @@ const GUIDE: [Kind; 9] = [
     Kind::Mill,
     Kind::Bakery,
     Kind::Market,
+    Kind::Mason,
     Kind::Mine,
+    Kind::Kiln,
+    Kind::Smelter,
     Kind::Smithy,
+    Kind::Drill,
+    Kind::Church,
 ];
-const WELCOME: [Goods; 9] = [
-    [0, 2, 0, 0, 0, 0, 1],
-    [4, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 4, 0, 1],
-    [0, 3, 0, 0, 0, 0, 1],
-    [2, 0, 0, 0, 4, 0, 0],
-    [0, 0, 0, 0, 0, 0, 5],
-    [0, 4, 0, 0, 0, 0, 3],
-    [0, 0, 0, 0, 2, 2, 2],
-    [0, 0, 0, 0, 0, 4, 4],
+const WELCOME: [Goods; 14] = [
+    basic([0, 2, 0, 0, 0, 0, 1]),
+    basic([4, 0, 0, 0, 0, 0, 0]),
+    basic([0, 0, 0, 0, 4, 0, 1]),
+    basic([0, 3, 0, 0, 0, 0, 1]),
+    basic([2, 0, 0, 0, 4, 0, 0]),
+    basic([0, 0, 0, 0, 0, 0, 5]),
+    basic([0, 4, 0, 0, 0, 0, 3]),
+    with(EMPTY, ASHLAR, 4),
+    basic([4, 2, 0, 0, 2, 0, 2]),
+    with(EMPTY, COAL, 4),
+    basic([0, 0, 0, 0, 0, 3, 3]),
+    basic([0, 0, 0, 0, 0, 4, 4]),
+    with(basic([0, 0, 0, 0, 4, 0, 2]), HALBERDS, 1),
+    basic([0, 0, 0, 0, 8, 0, 8]),
 ];
 
 /// Ice slows the fishers in the last season of the year.
@@ -88,24 +106,24 @@ fn place_name(game: &Game, i: usize) -> &str {
 
 fn price(i: usize) -> Goods {
     match PLACES[i].kind {
-        Ruin => [16, 13, 0, 0, 4, 0, 5],
-        Hamlet => [5, 0, 0, 0, 3, 0, 0],
-        Camp => [4, 2, 0, 0, 0, 0, 0],
-        Abbey => [0, 4, 0, 0, 3, 0, 0],
-        Shrine => [0, 2, 0, 0, 0, 0, 1],
-        Port => [8, 3, 0, 0, 0, 0, 2],
-        Quarry => [7, 0, 0, 0, 2, 0, 2],
+        Ruin => basic([16, 13, 0, 0, 4, 0, 5]),
+        Hamlet => basic([5, 0, 0, 0, 3, 0, 0]),
+        Camp => basic([4, 2, 0, 0, 0, 0, 0]),
+        Abbey => basic([0, 4, 0, 0, 3, 0, 0]),
+        Shrine => basic([0, 2, 0, 0, 0, 0, 1]),
+        Port => basic([8, 3, 0, 0, 0, 0, 2]),
+        Quarry => basic([7, 0, 0, 0, 2, 0, 2]),
     }
 }
 fn yield_of(i: usize) -> Goods {
     match PLACES[i].kind {
         Ruin => EMPTY,
-        Hamlet => [0, 0, 3, 0, 2, 0, 0],
-        Camp => [0, 0, 0, 0, 0, 1, 1],
-        Abbey => [0, 0, 0, 1, 3, 0, 0],
-        Shrine => [0, 0, 0, 0, 0, 0, 1],
-        Port => [3, 0, 0, 0, 0, 0, 4],
-        Quarry => [0, 4, 0, 0, 0, 2, 0],
+        Hamlet => basic([0, 0, 3, 0, 2, 0, 0]),
+        Camp => basic([0, 0, 0, 0, 0, 1, 1]),
+        Abbey => basic([0, 0, 0, 1, 3, 0, 0]),
+        Shrine => basic([0, 0, 0, 0, 0, 0, 1]),
+        Port => basic([3, 0, 0, 0, 0, 0, 4]),
+        Quarry => basic([0, 4, 0, 0, 0, 2, 0]),
     }
 }
 
@@ -125,34 +143,87 @@ pub(crate) fn catalog(seed: u32) -> serde_json::Value {
         })
         .collect();
     json!({"places":places,"crofts":land.ground.crofts,"character":land.character.name,"outlook":land.character.note,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
-        "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog(),"titles":standing::catalog(),"unlocks":unlocks::catalog()})
+        "tithe":TITHE,"harvest":HARVEST,"work":works::RAISING,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog(),"titles":standing::catalog(),"unlocks":unlocks::catalog(),"works":works::catalog(),"feuds":feud::catalog(),"rations":RATIONS})
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(tag = "act", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Deed {
-    Claim { place: usize },
-    Raise { site: usize },
-    Accept { id: u32 },
-    Escort { id: u32, squad: u32 },
-    Recall { id: u32 },
-    Decline { id: u32 },
-    Reconcile { house: usize },
-    Hear { house: usize },
-    Alliance { house: usize },
-    Marry { house: usize, gift: Gift },
+    Claim {
+        place: usize,
+    },
+    Raise {
+        site: usize,
+    },
+    Accept {
+        id: u32,
+    },
+    Escort {
+        id: u32,
+        squad: u32,
+    },
+    Recall {
+        id: u32,
+    },
+    Decline {
+        id: u32,
+    },
+    Reconcile {
+        house: usize,
+    },
+    Hear {
+        house: usize,
+    },
+    Alliance {
+        house: usize,
+    },
+    Marry {
+        house: usize,
+        gift: Gift,
+    },
     Tourney,
-    Charter { option: usize },
-    Pilgrimage { place: usize },
+    Charter {
+        option: usize,
+    },
+    Pilgrimage {
+        place: usize,
+    },
     Return,
-    Found { option: usize },
-    Seal { house: usize, option: usize },
-    Pledge { option: usize },
-    Fare { option: usize },
-    Settle { site: usize, option: usize },
-    Leave { site: usize },
-    Grant { option: usize },
-    Steward { duty: Duty, on: bool },
+    Found {
+        option: usize,
+    },
+    Seal {
+        house: usize,
+        option: usize,
+    },
+    Pledge {
+        option: usize,
+    },
+    Fare {
+        option: usize,
+    },
+    Settle {
+        site: usize,
+        option: usize,
+    },
+    Leave {
+        site: usize,
+    },
+    Grant {
+        option: usize,
+    },
+    Steward {
+        duty: Duty,
+        on: bool,
+    },
+    Appoint {
+        master: usize,
+    },
+    Dismiss,
+    /// Pay the lord who has declared a feud, or let him come.
+    Answer {
+        pay: bool,
+    },
 }
 
 #[derive(Default, Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -185,6 +256,10 @@ pub struct Realm {
     pub favour: Favour,
     #[serde(default)]
     pub standing: Standing,
+    #[serde(default)]
+    pub works: Works,
+    #[serde(default)]
+    pub feuds: Feuds,
     /// Buildings the player has been introduced to, for the build menu.
     #[serde(default)]
     pub known: Vec<Kind>,
@@ -234,6 +309,8 @@ impl Game {
             steward: Steward::default(),
             favour: Favour::default(),
             standing: Standing::default(),
+            works: Works::default(),
+            feuds: Feuds::default(),
             known: vec![],
             renown: 0,
             chapter: 0,
@@ -291,6 +368,9 @@ impl Game {
             Deed::Pledge { option } => r.pledge(self, option).map(|_| false),
             Deed::Found { option } => r.fund(self, option).map(|_| false),
             Deed::Pilgrimage { place } => r.pilgrim(self, place).map(|_| false),
+            Deed::Appoint { master } => r.appoint(self, master).map(|_| false),
+            Deed::Dismiss => r.dismiss(self).map(|_| false),
+            Deed::Answer { pay } => r.answer(self, pay).map(|_| false),
             Deed::Return => r.call_back(self).map(|_| false),
             _ => r.court(self, deed).map(|_| false),
         };
@@ -338,7 +418,9 @@ impl Game {
             r.standing_step(self);
         }
         r.guilds.work(self);
+        r.works_step(self);
         r.raid_step(self);
+        r.feud_step(self);
         r.parish_step(self);
         r.petition_step(self);
         if self.tick.is_multiple_of(HZ) {
@@ -379,6 +461,8 @@ impl Realm {
             && self.steward.valid(g, state.tick)
             && self.favour.valid(state.tick)
             && self.standing.valid(state.tick)
+            && self.works.valid()
+            && self.feuds.valid(state)
             && self.valid_known()
             && self.valid_diet(state)
             && self.valid_court()
@@ -460,7 +544,7 @@ impl Realm {
         game.squads.iter().any(|u| {
             u.side == 0
                 && u.hp > 0
-                && u.kind != Job::Ram
+                && !u.kind.engine()
                 && u.entrance.is_none()
                 && distance(u.at, game.place(i).at) < 8.5
         })
@@ -567,7 +651,7 @@ impl Realm {
             {
                 self.know(game, j);
             } else {
-                credit(&mut game.towns[0].stock, [0, 0, 0, 0, 5, 0, 6]);
+                credit(&mut game.towns[0].stock, basic([0, 0, 0, 0, 5, 0, 6]));
             }
         }
         Ok(p.kind == Ruin)
@@ -590,15 +674,23 @@ impl Realm {
         if j == 1 && !self.houses.iter().any(|h| h.ally) {
             return Err("Schließt zuvor einen Bund mit einem Nachbarhaus.".into());
         }
-        t.pay(RAISE[j])?;
-        t.buildings[site].as_mut().unwrap().masons = WALL_TIME;
+        self.commission(game, Kind::Castle)?;
+        let t = &mut game.towns[0];
+        t.pay(self.works.material(RAISE[j]))?;
+        t.buildings[site].as_mut().unwrap().masons = self.works.labour(true, works::RAISING[j]);
         game.note(0, "Die Steinmetze beginnen mit dem Ausbau.", "build");
         Ok(())
     }
     fn buildings(&mut self, game: &mut Game) {
         let t = &mut game.towns[0];
         let mut works = vec![];
-        for b in t.buildings.iter_mut().flatten().filter(|b| b.masons > 0) {
+        let idle = self.works.unpaid;
+        for b in t
+            .buildings
+            .iter_mut()
+            .flatten()
+            .filter(|b| b.masons > 0 && !idle)
+        {
             b.masons = b
                 .masons
                 .saturating_sub(if self.diet.masons() { 2 } else { 1 });
@@ -631,7 +723,7 @@ impl Realm {
             }
             credit(&mut game.towns[0].stock, WELCOME[self.chapter]);
             self.renown += 1;
-            let name = kind.plan().name;
+            let name = kind.plan_in(true).name;
             self.chapter += 1;
             self.record(
                 game,

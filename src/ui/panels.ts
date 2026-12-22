@@ -45,7 +45,16 @@ export const descriptions: Record<Kind, string> = {
   gable: 'Sechs Wohnplätze auf zwei Geschossen. Setzt bis zu acht Häuser Wand an Wand. Die Türen zeigen zur Gasse.',
   woodcutter: 'Liefert vier Stämme pro Fuhre. In Waldnähe geht das Fällen schneller.',
   quarry: 'Liefert vier Steine. Ein nahes Vorkommen verkürzt die Zeit.',
-  mine: 'Liefert zwei Eisen. Baut binnen sieben Schritt um eine Erzader.',
+  mine: 'Fördert, was die Ader hergibt. Baut binnen sieben Schritt um eine Erzader.',
+  mason: 'Zwei rohe Steine werden ein Quader. Den brauchen Türme, Kirchen und Burgen.',
+  kiln: 'Aus zwei Holz werden drei Holzkohle oder zwei Pech.',
+  smelter: 'Mit Holzkohle wird aus Erz Eisen, Kupfer oder Silbergeld.',
+  armoury: 'Schmiedet Hellebarden, Armbrüste und Schwerter für neue Trupps.',
+  drill:
+    'Hier werden Schwertknechte, Hellebardiere und Armbrustschützen ausgebildet. Jeder Trupp kann eine Schule lernen.',
+  powder: 'Aus Holzkohle und Salpeter wird Pulver. Jeder Schuss der Steinbüchse verbraucht ein Fass.',
+  minster:
+    'Ein Bauwerk für Generationen. Fünf Abschnitte unter Eurem Baumeister, danach bewundert Euch die ganze Mark.',
 }
 const roleText: Record<Job, string> = {
   spear: 'Speerträger im geschlossenen Schildwall werfen einen Sturmritt zurück.',
@@ -59,6 +68,11 @@ const roleText: Record<Job, string> = {
   infirmary:
     'Verwundete kehren nach 32 statt 62 Sekunden zurück. Zwei Speise pro Trupp stellen die volle Stärke wieder her.',
   repair: 'Die Zimmerleute bessern das Tor aus, sobald die Pfeile schweigen.',
+  sword: 'Kräftige Kämpfer, stark gegen Fußvolk. Jeder Trupp braucht ein Bund Schwerter aus der Waffenschmiede.',
+  halberd: 'Holt Reiter aus dem Sattel und knackt Rüstungen. Hält auch einem Sturmritt stand.',
+  crossbow: 'Schießt weiter und härter als der Bogen, lädt aber lange. Schilde und Ringe helfen kaum dagegen.',
+  gun: 'Trifft Mauern und dichte Haufen auf vierzehn Schritt. Langsam, teuer und durstig nach Pulver.',
+  cauldron: 'Über dem Burgtor hängt siedendes Pech. Jeder Guss trifft alle, die davorstehen, und kostet ein Fass.',
 }
 const short: Record<Job, string> = {
   spear: 'Speere',
@@ -70,6 +84,11 @@ const short: Record<Job, string> = {
   keep: 'Wehrgang',
   infirmary: 'Lazarett',
   repair: 'Reparatur',
+  sword: 'Schwerter',
+  halberd: 'Hellebarden',
+  crossbow: 'Armbrüste',
+  gun: 'Steinbüchse',
+  cauldron: 'Pechkessel',
 }
 export const forts: Record<Fort, string> = { timber: 'Palisade', stone: 'Steinmauer', gate: 'Torhaus' }
 export const fortText: Record<Fort, string> = {

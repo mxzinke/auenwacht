@@ -9,6 +9,7 @@ pub const ENVOY_TICKS: u32 = 45 * HZ;
 /// The two players are 0 and 1. This outcome never names a player.
 pub const DRAW: usize = 2;
 pub const MAX_ARMY: usize = 10;
+pub const MARCH_ARMY: usize = 16;
 pub const WOOD: usize = 0;
 pub const STONE: usize = 1;
 pub const GRAIN: usize = 2;
@@ -17,9 +18,55 @@ pub const FLOUR: usize = 3;
 pub const BREAD: usize = 4;
 pub const IRON: usize = 5;
 pub const COINS: usize = 6;
-pub type Goods = [u32; 7];
-pub const EMPTY: Goods = [0; 7];
-pub const GOODS: [&str; 7] = ["Holz", "Stein", "Korn", "Mehl", "Speise", "Eisen", "Taler"];
+/// Dressed stone, the ores, the fuels and the finished weapons only exist in
+/// the march. The short games never see more than the first seven.
+pub const ASHLAR: usize = 7;
+pub const ORES: [usize; 3] = [8, 9, 10];
+pub const COAL: usize = 11;
+pub const COPPER: usize = 12;
+pub const PITCH: usize = 13;
+pub const POWDER: usize = 14;
+pub const HALBERDS: usize = 15;
+pub const CROSSBOWS: usize = 16;
+pub const SWORDS: usize = 17;
+pub const WARES: usize = 18;
+pub type Goods = [u32; WARES];
+pub const EMPTY: Goods = [0; WARES];
+pub const GOODS: [&str; WARES] = [
+    "Holz",
+    "Stein",
+    "Korn",
+    "Mehl",
+    "Speise",
+    "Eisen",
+    "Taler",
+    "Quader",
+    "Eisenerz",
+    "Kupfererz",
+    "Silbererz",
+    "Holzkohle",
+    "Kupfer",
+    "Pech",
+    "Pulver",
+    "Hellebarden",
+    "Armbrüste",
+    "Schwerter",
+];
+/// Timber, stone, grain, flour, food, iron, coins. Nothing of the rest.
+pub const fn basic(first: [u32; 7]) -> Goods {
+    let mut all = EMPTY;
+    let mut i = 0;
+    while i < 7 {
+        all[i] = first[i];
+        i += 1;
+    }
+    all
+}
+/// The same list with one more ware.
+pub const fn with(mut list: Goods, good: usize, n: u32) -> Goods {
+    list[good] = n;
+    list
+}
 
 #[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -39,6 +86,46 @@ pub enum Kind {
     Church,
     Tower,
     Fisher,
+    Mason,
+    Kiln,
+    Smelter,
+    Armoury,
+    Drill,
+    Powder,
+    Minster,
+}
+
+/// One thing a workshop can make. Places with several recipes choose by
+/// themselves until the player settles on one.
+#[derive(Clone, Copy, Serialize)]
+pub struct Recipe {
+    pub name: &'static str,
+    pub input: Goods,
+    pub output: usize,
+    pub batch: u32,
+    pub work: u32,
+    /// Left to himself the master stops at this stock.
+    pub enough: u32,
+}
+const fn recipe(
+    name: &'static str,
+    input: Goods,
+    output: usize,
+    batch: u32,
+    work: u32,
+    enough: u32,
+) -> Recipe {
+    Recipe {
+        name,
+        input,
+        output,
+        batch,
+        work: work * HZ,
+        enough,
+    }
+}
+const fn from(good: usize, n: u32) -> Goods {
+    with(EMPTY, good, n)
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -51,7 +138,53 @@ pub struct Plan {
     pub output: Option<usize>,
     pub batch: u32,
     pub build: u32,
+    pub recipes: &'static [Recipe],
+    /// Led by an appointed master builder, stage by stage.
+    pub stages: &'static [Stage],
 }
+
+/// A stretch of work on a church. Its material is taken when it begins.
+#[derive(Clone, Copy, Serialize)]
+pub struct Stage {
+    pub name: &'static str,
+    pub price: Goods,
+    pub work: u32,
+}
+const fn stage(name: &'static str, price: Goods, work: u32) -> Stage {
+    Stage {
+        name,
+        price,
+        work: work * HZ,
+    }
+}
+const CHURCH: [Stage; 3] = [
+    stage("Fundament", basic([4, 8, 0, 0, 0, 0, 0]), 35),
+    stage("Mauern", with(basic([5, 2, 0, 0, 0, 0, 0]), ASHLAR, 8), 50),
+    stage(
+        "Dach und Turm",
+        with(basic([10, 0, 0, 0, 0, 2, 0]), ASHLAR, 3),
+        45,
+    ),
+];
+const MINSTER: [Stage; 5] = [
+    stage(
+        "Fundament",
+        with(basic([8, 24, 0, 0, 0, 0, 0]), ASHLAR, 6),
+        100,
+    ),
+    stage("Chor", with(basic([12, 6, 0, 0, 0, 3, 0]), ASHLAR, 18), 130),
+    stage(
+        "Langhaus",
+        with(basic([24, 8, 0, 0, 0, 5, 0]), ASHLAR, 26),
+        160,
+    ),
+    stage("Turm", with(basic([18, 4, 0, 0, 0, 6, 0]), ASHLAR, 26), 160),
+    stage(
+        "Glocken",
+        with(basic([8, 0, 0, 0, 0, 2, 12]), COPPER, 10),
+        90,
+    ),
+];
 
 pub const BUILDINGS: [Kind; 12] = [
     Kind::Smithy,
@@ -68,7 +201,131 @@ pub const BUILDINGS: [Kind; 12] = [
     Kind::Stable,
 ];
 
+/// Only the open march has room for these trades.
+pub const CRAFTS: [Kind; 9] = [
+    Kind::Market,
+    Kind::Church,
+    Kind::Mason,
+    Kind::Kiln,
+    Kind::Smelter,
+    Kind::Armoury,
+    Kind::Drill,
+    Kind::Powder,
+    Kind::Minster,
+];
+
 impl Kind {
+    /// What is made here in the march. The mine digs for whatever its vein
+    /// holds, in the order of the ores.
+    pub fn recipes(self) -> &'static [Recipe] {
+        const MINE: [Recipe; 3] = [
+            recipe("Eisenerz", EMPTY, ORES[0], 2, 18, LIMIT),
+            recipe("Kupfererz", EMPTY, ORES[1], 2, 22, LIMIT),
+            recipe("Silbererz", EMPTY, ORES[2], 1, 26, LIMIT),
+        ];
+        const MASON: [Recipe; 1] = [recipe("Quader", from(STONE, 2), ASHLAR, 1, 11, LIMIT)];
+        const KILN: [Recipe; 2] = [
+            recipe("Holzkohle", from(WOOD, 2), COAL, 3, 20, 18),
+            recipe("Pech", from(WOOD, 2), PITCH, 2, 24, 8),
+        ];
+        const SMELTER: [Recipe; 3] = [
+            recipe("Eisen", with(from(ORES[0], 2), COAL, 1), IRON, 2, 16, 40),
+            recipe("Kupfer", with(from(ORES[1], 2), COAL, 1), COPPER, 2, 18, 24),
+            recipe(
+                "Silbertaler",
+                with(from(ORES[2], 1), COAL, 1),
+                COINS,
+                4,
+                20,
+                120,
+            ),
+        ];
+        const ARMOURY: [Recipe; 3] = [
+            recipe(
+                "Hellebarden",
+                with(from(WOOD, 2), IRON, 1),
+                HALBERDS,
+                1,
+                18,
+                2,
+            ),
+            recipe(
+                "Armbrüste",
+                with(from(WOOD, 2), IRON, 1),
+                CROSSBOWS,
+                1,
+                22,
+                2,
+            ),
+            recipe("Schwerter", with(from(IRON, 2), COAL, 1), SWORDS, 1, 26, 2),
+        ];
+        const POWDER_MILL: [Recipe; 1] = [recipe(
+            "Pulver",
+            with(from(COAL, 1), COINS, 1),
+            POWDER,
+            2,
+            24,
+            LIMIT,
+        )];
+        match self {
+            Kind::Mine => &MINE,
+            Kind::Mason => &MASON,
+            Kind::Kiln => &KILN,
+            Kind::Smelter => &SMELTER,
+            Kind::Armoury => &ARMOURY,
+            Kind::Powder => &POWDER_MILL,
+            _ => &[],
+        }
+    }
+    pub fn stages(self) -> &'static [Stage] {
+        match self {
+            Kind::Church => &CHURCH,
+            Kind::Minster => &MINSTER,
+            _ => &[],
+        }
+    }
+    /// The same trades take longer in the march, where houses grow under
+    /// the eyes of their lord and the masons serve one site after another.
+    pub fn plan_in(self, march: bool) -> Plan {
+        use Kind::*;
+        let mut plan = self.plan();
+        if !march {
+            return plan;
+        }
+        let (dressed, time) = match self {
+            Woodcutter => (0, 10),
+            Quarry | Fisher => (0, 14),
+            House => (0, 16),
+            Farm => (0, 20),
+            Gable => (0, 24),
+            Bakery | Mason | Kiln => (0, 26),
+            Market => (0, 28),
+            Mill => (0, 32),
+            Mine => (2, 36),
+            Smelter => (4, 42),
+            Smithy => (3, 38),
+            Drill => (0, 34),
+            Stable => (3, 44),
+            Tower => (5, 42),
+            Armoury => (6, 46),
+            Powder => (4, 44),
+            _ => (0, 20),
+        };
+        plan.price[ASHLAR] = dressed;
+        plan.build = time * HZ;
+        plan.recipes = self.recipes();
+        plan.stages = self.stages();
+        if self == Mine {
+            plan.name = "Bergwerk";
+        }
+        if let Some(first) = plan.recipes.first() {
+            plan.output = Some(first.output);
+            plan.input = (0..WARES).find(|&i| first.input[i] > 0);
+            plan.batch = first.batch;
+            plan.work = first.work;
+        }
+        plan
+    }
     pub fn plan(self) -> Plan {
         use Kind::*;
         let (name, wood, stone, work, input, output, batch) = match self {
@@ -87,16 +344,25 @@ impl Kind {
             House => ("Wohnhaus", 5, 2, 0, None, None, 0),
             Gable => ("Giebelhaus", 7, 5, 0, None, None, 0),
             Smithy => ("Schmiede", 6, 4, 0, None, None, 0),
+            Mason => ("Steinmetzhütte", 7, 3, 0, None, None, 0),
+            Kiln => ("Köhlerei", 6, 2, 0, None, None, 0),
+            Smelter => ("Schmelzhütte", 6, 6, 0, None, None, 0),
+            Armoury => ("Waffenschmiede", 8, 4, 0, None, None, 0),
+            Drill => ("Übungsplatz", 10, 3, 0, None, None, 0),
+            Powder => ("Pulvermühle", 8, 5, 0, None, None, 0),
+            Minster => ("Münster", 8, 8, 0, None, None, 0),
         };
         Plan {
             kind: self,
             name,
-            price: [wood, stone, 0, 0, 0, 0, 0],
+            price: basic([wood, stone, 0, 0, 0, 0, 0]),
             work: work * HZ,
             input,
             output,
             batch,
             build: (5 + stone) * HZ,
+            recipes: &[],
+            stages: &[],
         }
     }
 
@@ -107,18 +373,23 @@ impl Kind {
             Self::Tower => 1.15,
             Self::Gable | Self::Fisher => 1.65,
             Self::Stable | Self::Church => 2.45,
-            Self::Mill | Self::Farm => 2.25,
+            Self::Mill | Self::Farm | Self::Drill => 2.25,
+            Self::Minster => 4.4,
             _ => 1.85,
         }
     }
     pub fn buildable(self, march: bool) -> bool {
-        BUILDINGS.contains(&self) || (march && matches!(self, Self::Market | Self::Church))
+        BUILDINGS.contains(&self) || (march && CRAFTS.contains(&self))
     }
     pub fn needs_worker(self) -> bool {
         !matches!(
             self,
-            Kind::House | Kind::Gable | Kind::Market | Kind::Castle
+            Kind::House | Kind::Gable | Kind::Market | Kind::Castle | Kind::Drill | Kind::Minster
         )
+    }
+    /// Works that need an appointed master builder.
+    pub fn great(self) -> bool {
+        matches!(self, Kind::Church | Kind::Minster)
     }
     pub fn beds(self) -> u32 {
         match self {
@@ -141,8 +412,13 @@ pub enum Job {
     Infirmary,
     Keep,
     Repair,
+    Sword,
+    Halberd,
+    Crossbow,
+    Gun,
+    Cauldron,
 }
-pub const JOBS: [Job; 9] = [
+pub const JOBS: [Job; 14] = [
     Job::Spear,
     Job::Bow,
     Job::Rider,
@@ -152,7 +428,25 @@ pub const JOBS: [Job; 9] = [
     Job::Infirmary,
     Job::Keep,
     Job::Repair,
+    Job::Sword,
+    Job::Halberd,
+    Job::Crossbow,
+    Job::Gun,
+    Job::Cauldron,
 ];
+/// What a company learns on the drill ground. One school each.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum School {
+    /// Stands firm: a fifth less harm.
+    Wall,
+    /// Marches a quarter faster.
+    Pace,
+    /// Strikes a fifth harder.
+    Blade,
+}
+pub const LESSON: u32 = 45 * HZ;
+pub const TUITION: Goods = basic([0, 0, 0, 0, 3, 0, 3]);
 
 #[derive(Serialize)]
 pub struct Order {
@@ -161,20 +455,64 @@ pub struct Order {
     pub price: Goods,
     pub duration: u32,
     pub forge: bool,
+    /// Only in the march, with the drill ground, the smelter and the rest.
+    pub march: bool,
+    /// Coins per pay day.
+    pub wage: u32,
 }
 impl Job {
+    pub fn wage(self) -> u32 {
+        match self {
+            Self::Spear | Self::Bow => 1,
+            Self::Sword | Self::Halberd | Self::Crossbow => 2,
+            Self::Rider | Self::Gun => 3,
+            _ => 0,
+        }
+    }
+    pub fn ranged(self) -> bool {
+        matches!(self, Self::Bow | Self::Crossbow | Self::Gun)
+    }
+    /// Drawn by oxen or pushed by hand. No use against people at arm's length.
+    pub fn engine(self) -> bool {
+        matches!(self, Self::Ram | Self::Gun)
+    }
     pub fn order(self) -> Order {
         use Job::*;
         let (name, price, duration, forge) = match self {
-            Spear => ("Speerträger", [2, 0, 0, 0, 2, 0, 1], 9, false),
-            Rider => ("Lanzenreiter", [3, 0, 5, 0, 4, 3, 3], 18, true),
-            Bow => ("Bogenschütze", [3, 0, 0, 0, 2, 1, 1], 12, true),
-            Shield => ("Eichenschild", [2, 0, 0, 0, 0, 1, 0], 8, true),
-            Mail => ("Kettenhemd", [0, 0, 0, 0, 0, 3, 1], 14, true),
-            Ram => ("Rammbock", [10, 0, 0, 0, 2, 2, 0], 24, true),
-            Infirmary => ("Lazarett", [6, 6, 0, 0, 0, 0, 2], 15, false),
-            Keep => ("Wehrgang", [5, 14, 0, 0, 0, 2, 0], 25, false),
-            Repair => ("Tor ausbessern", [3, 3, 0, 0, 0, 0, 0], 8, false),
+            Spear => ("Speerträger", basic([2, 0, 0, 0, 2, 0, 1]), 9, false),
+            Rider => ("Lanzenreiter", basic([3, 0, 5, 0, 4, 3, 3]), 18, true),
+            Bow => ("Bogenschütze", basic([3, 0, 0, 0, 2, 1, 1]), 12, true),
+            Shield => ("Eichenschild", basic([2, 0, 0, 0, 0, 1, 0]), 8, true),
+            Mail => ("Kettenhemd", basic([0, 0, 0, 0, 0, 3, 1]), 14, true),
+            Ram => ("Rammbock", basic([10, 0, 0, 0, 2, 2, 0]), 24, true),
+            Infirmary => ("Lazarett", basic([6, 6, 0, 0, 0, 0, 2]), 15, false),
+            Keep => ("Wehrgang", basic([5, 14, 0, 0, 0, 2, 0]), 25, false),
+            Repair => ("Tor ausbessern", basic([3, 3, 0, 0, 0, 0, 0]), 8, false),
+            Sword => (
+                "Schwertknechte",
+                with(basic([0, 0, 0, 0, 3, 0, 2]), SWORDS, 1),
+                16,
+                false,
+            ),
+            Halberd => (
+                "Hellebardiere",
+                with(basic([0, 0, 0, 0, 3, 0, 2]), HALBERDS, 1),
+                14,
+                false,
+            ),
+            Crossbow => (
+                "Armbrustschützen",
+                with(basic([0, 0, 0, 0, 3, 0, 2]), CROSSBOWS, 1),
+                16,
+                false,
+            ),
+            Gun => (
+                "Steinbüchse",
+                with(basic([6, 0, 0, 0, 2, 3, 6]), COPPER, 6),
+                40,
+                true,
+            ),
+            Cauldron => ("Pechkessel", basic([4, 4, 0, 0, 0, 3, 0]), 20, false),
         };
         Order {
             job: self,
@@ -182,10 +520,30 @@ impl Job {
             price,
             duration: duration * HZ,
             forge,
+            march: matches!(self, Sword | Halberd | Crossbow | Gun | Cauldron),
+            wage: self.wage(),
         }
     }
+    /// Lessons in the march take half as long again.
+    pub fn order_in(self, march: bool) -> Order {
+        let mut order = self.order();
+        if march && self.recruit() {
+            order.duration = order.duration * 3 / 2;
+        }
+        order
+    }
     pub fn recruit(self) -> bool {
-        matches!(self, Self::Spear | Self::Bow | Self::Ram | Self::Rider)
+        matches!(
+            self,
+            Self::Spear
+                | Self::Bow
+                | Self::Ram
+                | Self::Rider
+                | Self::Sword
+                | Self::Halberd
+                | Self::Crossbow
+                | Self::Gun
+        )
     }
 }
 
@@ -194,45 +552,75 @@ pub struct Deal {
     pub price: Goods,
     pub reward: Goods,
 }
-pub const TRADES: [Deal; 8] = [
+/// The first four sell, the next four buy. The march adds three of each.
+pub const TRADES: [Deal; 14] = [
     Deal {
-        price: [6, 0, 0, 0, 0, 0, 0],
-        reward: [0, 0, 0, 0, 0, 0, 2],
+        price: basic([6, 0, 0, 0, 0, 0, 0]),
+        reward: basic([0, 0, 0, 0, 0, 0, 2]),
     },
     Deal {
-        price: [0, 4, 0, 0, 0, 0, 0],
-        reward: [0, 0, 0, 0, 0, 0, 2],
+        price: basic([0, 4, 0, 0, 0, 0, 0]),
+        reward: basic([0, 0, 0, 0, 0, 0, 2]),
     },
     Deal {
-        price: [0, 0, 0, 0, 5, 0, 0],
-        reward: [0, 0, 0, 0, 0, 0, 3],
+        price: basic([0, 0, 0, 0, 5, 0, 0]),
+        reward: basic([0, 0, 0, 0, 0, 0, 3]),
     },
     Deal {
-        price: [0, 0, 0, 0, 0, 2, 0],
-        reward: [0, 0, 0, 0, 0, 0, 3],
+        price: basic([0, 0, 0, 0, 0, 2, 0]),
+        reward: basic([0, 0, 0, 0, 0, 0, 3]),
     },
     Deal {
-        price: [0, 0, 0, 0, 0, 0, 2],
-        reward: [4, 0, 0, 0, 0, 0, 0],
+        price: basic([0, 0, 0, 0, 0, 0, 2]),
+        reward: basic([4, 0, 0, 0, 0, 0, 0]),
     },
     Deal {
-        price: [0, 0, 0, 0, 0, 0, 2],
-        reward: [0, 3, 0, 0, 0, 0, 0],
+        price: basic([0, 0, 0, 0, 0, 0, 2]),
+        reward: basic([0, 3, 0, 0, 0, 0, 0]),
     },
     Deal {
-        price: [0, 0, 0, 0, 0, 0, 3],
-        reward: [0, 0, 0, 0, 4, 0, 0],
+        price: basic([0, 0, 0, 0, 0, 0, 3]),
+        reward: basic([0, 0, 0, 0, 4, 0, 0]),
     },
     Deal {
-        price: [0, 0, 0, 0, 0, 0, 4],
-        reward: [0, 0, 0, 0, 0, 2, 0],
+        price: basic([0, 0, 0, 0, 0, 0, 4]),
+        reward: basic([0, 0, 0, 0, 0, 2, 0]),
+    },
+    Deal {
+        price: from(ASHLAR, 3),
+        reward: from(COINS, 3),
+    },
+    Deal {
+        price: from(COAL, 5),
+        reward: from(COINS, 2),
+    },
+    Deal {
+        price: from(COPPER, 2),
+        reward: from(COINS, 5),
+    },
+    Deal {
+        price: from(COINS, 5),
+        reward: from(ASHLAR, 3),
+    },
+    Deal {
+        price: from(COINS, 3),
+        reward: from(COAL, 4),
+    },
+    Deal {
+        price: from(COINS, 8),
+        reward: from(COPPER, 2),
     },
 ];
+/// Deals known to the short games.
+pub const PLAIN_TRADES: usize = 8;
+pub const fn sells(deal: usize) -> bool {
+    deal < 4 || deal >= 8 && deal < 11
+}
 // The three seals provide a peaceful route to victory in the solo scenario.
 pub const PACT: [Goods; 3] = [
-    [6, 0, 0, 0, 4, 0, 2],
-    [0, 6, 3, 0, 5, 4, 4],
-    [10, 0, 3, 0, 14, 5, 10],
+    basic([6, 0, 0, 0, 4, 0, 2]),
+    basic([0, 6, 3, 0, 5, 4, 4]),
+    basic([10, 0, 3, 0, 14, 5, 10]),
 ];
 
 #[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq)]
@@ -255,9 +643,9 @@ impl Fort {
     pub fn price(self, len: f32) -> Goods {
         let n = (len / 2.).ceil() as u32;
         match self {
-            Self::Timber => [n, 0, 0, 0, 0, 0, 0],
-            Self::Stone => [0, 2 * n, 0, 0, 0, 0, 0],
-            Self::Gate => [3, 2, 0, 0, 0, 0, 0],
+            Self::Timber => from(WOOD, n),
+            Self::Stone => from(STONE, 2 * n),
+            Self::Gate => basic([3, 2, 0, 0, 0, 0, 0]),
         }
     }
     pub fn hp(self) -> u32 {
@@ -332,6 +720,16 @@ pub enum Command {
     Equip {
         id: u32,
         job: Job,
+    },
+    /// Send a company to its lessons on the drill ground.
+    Teach {
+        id: u32,
+        school: School,
+    },
+    /// Settle on one product, or leave the choice to the master.
+    Craft {
+        site: usize,
+        recipe: Option<usize>,
     },
     Cancel {
         slot: usize,

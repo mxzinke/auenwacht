@@ -32,7 +32,7 @@ fn set(g: &mut Game, value: u32) {
     g.realm.as_mut().unwrap().favour.value = value;
 }
 fn fill(g: &mut Game) {
-    g.towns[0].stock = [100, 100, 0, 0, 200, 50, 100];
+    g.towns[0].stock = basic([100, 100, 0, 0, 200, 50, 100]);
 }
 
 #[test]

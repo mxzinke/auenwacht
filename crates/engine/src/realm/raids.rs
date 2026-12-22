@@ -1,5 +1,8 @@
 use super::*;
-use crate::{Strike, battle::Squad};
+use crate::{
+    Strike,
+    battle::{Arm, Squad},
+};
 
 const WARNING: u32 = 38 * HZ;
 const PILLAGE: u32 = 22 * HZ;
@@ -21,7 +24,7 @@ pub struct Incursion {
     pub limit: u32,
 }
 
-fn spawn(game: &mut Game, at: Point, kind: Job, hp: u32, garrison: bool) -> u32 {
+pub(super) fn spawn(game: &mut Game, at: Point, kind: Job, hp: u32, garrison: bool) -> u32 {
     let id = game.next_id;
     game.next_id += 1;
     let mut u = Squad::spawn(id, 1, kind, at);
@@ -32,7 +35,12 @@ fn spawn(game: &mut Game, at: Point, kind: Job, hp: u32, garrison: bool) -> u32 
 }
 /// Pick ground on the road from the announced camp. Local walls
 /// can slow or redirect an attack. They never spawn an enemy inside a keep.
-fn approach(game: &Game, camp: usize, goal: Point, reach: f32) -> Option<(Point, Vec<Point>)> {
+pub(super) fn approach(
+    game: &Game,
+    camp: usize,
+    goal: Point,
+    reach: f32,
+) -> Option<(Point, Vec<Point>)> {
     let g = game.ground();
     let nav = Grid::new(g, &game.towns, 1, Travel::March);
     let mut way = nav.route(game.place(camp).door(), goal)?;
@@ -135,7 +143,13 @@ impl Realm {
         }
     }
     pub(super) fn valid_raid(&self, game: &Game) -> bool {
-        game.raid == self.attack.is_some()
+        game.raid
+            == (self.attack.is_some()
+                || self
+                    .feuds
+                    .current
+                    .as_ref()
+                    .is_some_and(|f| f.stage == Advance::Marching))
             && self.attack.as_ref().is_none_or(|a| {
                 a.place.is_none_or(|i| i < PLACES.len())
                     && a.camp
@@ -205,6 +219,8 @@ impl Realm {
                     ranged: true,
                     side: 0,
                     hit: Target::Squad { id: u.id },
+                    arm: Arm::Arrow,
+                    by: 0,
                     damage: if self.visits[i].claimed { 20 } else { 16 },
                 });
             }
@@ -243,10 +259,11 @@ impl Realm {
         // spawning its enemies. Older and richer estates draw larger bands.
         let wealthy =
             self.visits.iter().filter(|v| v.claimed).count() >= 5 || self.diet.count() >= 3;
-        let bands = 1
+        let bands = 1u8
             + ((game.wave + 1) / 4).min(2) as u8
             + u8::from(home)
-            + u8::from(wealthy && game.wave >= 4);
+            + u8::from(wealthy && game.wave >= 4)
+            + u8::from(game.trial == 2 && game.wave >= 2);
         game.raid = true;
         game.next_wave = 0;
         game.wave += 1;
@@ -310,7 +327,7 @@ impl Realm {
                 self.houses[PLACES[i].house].trust += 2;
                 self.visits[i].burnt = 0;
             }
-            credit(&mut game.towns[0].stock, [0, 0, 0, 0, 3, 2, 5]);
+            credit(&mut game.towns[0].stock, basic([0, 0, 0, 0, 3, 2, 5]));
             self.record(
                 game,
                 report.unwrap_or_else(|| {
@@ -334,27 +351,34 @@ impl Realm {
                 "warning",
             );
         } else {
-            self.favour.sacked = Some(game.tick);
-            let t = &mut game.towns[0];
-            // The broken gate stays broken. A subsequent attack must
-            // physically reach and hit it again, even with no strength left.
-            t.under_fire = 0;
-            for k in 0..t.stock.len() {
-                let lost = t.stock[k]
-                    / if matches!(k, WOOD | BREAD | COINS) {
-                        3
-                    } else {
-                        5
-                    };
-                t.stock[k] -= lost;
-                t.spent[k] += lost;
-            }
+            self.sack(game);
             self.record(game,"Das Tor fiel. Die Räuber nahmen ein Drittel des Holzes, der Speise und des Geldes und ein Fünftel der übrigen Waren. Bessert das Tor unter „Burg“ aus.",None,"warning");
+        }
+    }
+    pub(super) fn sack(&mut self, game: &mut Game) {
+        self.favour.sacked = Some(game.tick);
+        let t = &mut game.towns[0];
+        // The broken gate stays broken. A subsequent attack must
+        // physically reach and hit it again, even with no strength left.
+        t.under_fire = 0;
+        for k in 0..t.stock.len() {
+            let lost = t.stock[k]
+                / if matches!(k, WOOD | BREAD | COINS) {
+                    3
+                } else {
+                    5
+                };
+            t.stock[k] -= lost;
+            t.spent[k] += lost;
         }
     }
     pub(super) fn raid_step(&mut self, game: &mut Game) {
         if game.next_wave > 0 && game.tick >= game.next_wave && self.attack.is_none() {
-            self.alarm(game);
+            if self.overshadowed(game.tick) {
+                game.next_wave = game.tick + 40 * HZ;
+            } else {
+                self.alarm(game);
+            }
         }
         let Some(mut a) = self.attack.take() else {
             return;
@@ -388,6 +412,7 @@ impl Realm {
                         } else {
                             (80 + game.wave * 4).min(120)
                         };
+                        let hp = if game.trial == 0 { hp * 4 / 5 } else { hp };
                         let id = spawn(game, origin, kind, hp, false);
                         let u = game.squads.last_mut().unwrap();
                         u.path = path;
@@ -423,7 +448,7 @@ impl Realm {
                     u.hp > 0 && a.attackers.contains(&u.id) && distance(u.at, a.goal) < 5.
                 });
                 let relief = game.squads.iter().any(|u| {
-                    u.hp > 0 && u.side == 0 && u.kind != Job::Ram && distance(u.at, a.goal) < 7.
+                    u.hp > 0 && u.side == 0 && !u.kind.engine() && distance(u.at, a.goal) < 7.
                 });
                 if at && !relief {
                     a.plunder += 1;

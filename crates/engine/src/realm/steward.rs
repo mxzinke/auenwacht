@@ -64,7 +64,7 @@ pub struct Steward {
     /// He mentions a missing home for the watch once a year.
     pub asked: u32,
     /// Bought (positive) and sold goods since the last quarterly account.
-    pub ledger: [i32; 7],
+    pub ledger: [i32; WARES],
 }
 
 impl Default for Steward {
@@ -81,7 +81,7 @@ impl Default for Steward {
             since: 0,
             fare_until: 0,
             asked: 0,
-            ledger: [0; 7],
+            ledger: [0; WARES],
         }
     }
 }
@@ -109,7 +109,8 @@ fn quietly<T>(game: &mut Game, f: impl FnOnce(&mut Game) -> T) -> T {
 fn worth(u: &Squad) -> f32 {
     let arm = match u.kind {
         Job::Bow => 0.95,
-        Job::Rider => 1.15,
+        Job::Rider | Job::Halberd => 1.15,
+        Job::Sword | Job::Crossbow => 1.25,
         _ => 1.,
     };
     u.hp as f32 / 120.
@@ -142,7 +143,7 @@ impl Steward {
             Duty::Court => self.court = on,
             Duty::Table => {
                 self.table = on;
-                self.ledger = [0; 7];
+                self.ledger = [0; WARES];
             }
         }
         // Whoever is out on a duty just ended stays where the player sees it.
@@ -217,7 +218,7 @@ impl Realm {
                 let duty = s.sorties.iter().find(|o| o.squad == u.id).map(|o| o.cause);
                 u.side == 0
                     && u.hp >= FIT
-                    && u.kind != Job::Ram
+                    && !u.kind.engine()
                     && u.station.is_none()
                     && u.entrance.is_none()
                     && !u.holding
@@ -250,7 +251,7 @@ impl Realm {
     /// The keep always retains a fit company, unless the house has only one
     /// and the danger is somewhere else.
     fn keeps_watch(&self, game: &Game, leaving: &[u32]) -> bool {
-        let fit = |u: &&Squad| u.side == 0 && u.hp >= FIT && u.kind != Job::Ram;
+        let fit = |u: &&Squad| u.side == 0 && u.hp >= FIT && !u.kind.engine();
         let near = |u: &&Squad| distance(u.at, gate(0)) < HOME && u.path.is_empty();
         let all = game.squads.iter().filter(fit).count();
         let from_home = game
@@ -358,7 +359,7 @@ impl Realm {
         for mut o in std::mem::take(&mut self.steward.sorties) {
             let u = game.squads.iter().find(|u| u.id == o.squad).unwrap();
             let done = match o.cause {
-                Errantry::Raid => self.attack.is_none(),
+                Errantry::Raid => self.attack.is_none() && self.siege(game.tick).is_none(),
                 Errantry::Road => self.peril(game).is_none() && u.target.is_none(),
                 Errantry::Escort => !self.wagons.iter().any(|w| w.guard == Some(o.squad)),
                 Errantry::Return => {
@@ -383,7 +384,7 @@ impl Realm {
     }
 
     fn raid_watch(&mut self, game: &mut Game) {
-        let Some(a) = self.attack.clone() else {
+        let Some(a) = self.attack.clone().or_else(|| self.siege(game.tick)) else {
             return;
         };
         let home = a.place.is_none();
@@ -470,7 +471,7 @@ impl Realm {
     }
     fn road_watch(&mut self, game: &mut Game) {
         // The keep comes first. Outlaws on the road can wait for a siege.
-        if self.attack.as_ref().is_some_and(|a| a.place.is_none()) {
+        if self.besieged() {
             return;
         }
         let Some(at) = self.peril(game) else {
@@ -517,7 +518,7 @@ impl Realm {
     /// One section at a time, never during a raid and never with the last
     /// timber of the house.
     fn masonry(&mut self, game: &mut Game) {
-        if self.attack.as_ref().is_some_and(|a| a.place.is_none())
+        if self.besieged()
             || game.towns[0].under_fire > 0
             || game.towns[0]
                 .walls
@@ -527,7 +528,8 @@ impl Realm {
             return;
         }
         let spare = |t: &Town, price: Goods| {
-            (0..7).all(|i| price[i] == 0 || t.stock[i] >= price[i] + [6, 5, 0, 0, 0, 0, 0][i])
+            (0..WARES)
+                .all(|i| price[i] == 0 || t.stock[i] >= price[i] + basic([6, 5, 0, 0, 0, 0, 0])[i])
         };
         let t = &game.towns[0];
         if t.castle + 60 <= t.max_hp()
@@ -588,7 +590,12 @@ impl Realm {
     /// the next workshop.
     fn levy(&mut self, game: &mut Game) {
         let t = &game.towns[0];
-        if !t.queue.is_empty() || game.wave == 0 || self.attack.is_some() {
+        if !t.queue.is_empty()
+            || game.wave == 0
+            || self.attack.is_some()
+            || self.besieged()
+            || self.besieged()
+        {
             return;
         }
         let own = |j: Job| {
@@ -623,7 +630,7 @@ impl Realm {
         };
         let reserve = self.reserve(game);
         let price = job.order().price;
-        if (0..7).all(|i| price[i] == 0 || t.stock[i] >= price[i] + reserve[i]) {
+        if (0..WARES).all(|i| price[i] == 0 || t.stock[i] >= price[i] + reserve[i]) {
             let _ = game.towns[0].order(job, army, shields, mail);
         }
     }
@@ -632,20 +639,24 @@ impl Realm {
     fn reserve(&self, game: &Game) -> Goods {
         let t = &game.towns[0];
         let late = game.tick / (YEAR / 4) % 4 >= 2;
-        [
+        basic([
             10 + if late { t.residents } else { 0 },
             8,
             3,
             2,
             self.meal(game) * if late { 4 } else { 3 },
             3,
-            4,
-        ]
+            4 + self.wages(game),
+        ])
     }
     pub(super) fn meal(&self, game: &Game) -> u32 {
         let people = game.towns[0].residents + game.army(0).0 as u32;
         people
-            .div_ceil(if game.tick < YEAR / 4 { 9 } else { 4 })
+            .div_ceil(if game.tick < YEAR / 4 {
+                9
+            } else {
+                RATIONS[usize::from(game.trial.min(2))]
+            })
             .max(1)
     }
     fn errands(&mut self, game: &mut Game) {
@@ -655,7 +666,7 @@ impl Realm {
             self.steward.errand = None;
             self.steward.since = game.tick;
         }
-        if self.attack.as_ref().is_some_and(|a| a.place.is_none()) {
+        if self.besieged() {
             return;
         }
         let waiting = self
@@ -718,7 +729,7 @@ impl Realm {
             .petitions
             .iter()
             .filter(|q| {
-                (0..7).all(|i| q.price[i] == 0 || stock[i] >= q.price[i] + reserve[i])
+                (0..WARES).all(|i| q.price[i] == 0 || stock[i] >= q.price[i] + reserve[i])
                     && self.visits[q.place].known
                     && (!matches!(q.task, Errand::Watch | Errand::Escort)
                         || self.companion(game, game.place(q.place).door()).is_some())
@@ -740,7 +751,7 @@ impl Realm {
         let fit = game
             .squads
             .iter()
-            .filter(|u| u.side == 0 && u.hp >= FIT && u.kind != Job::Ram)
+            .filter(|u| u.side == 0 && u.hp >= FIT && !u.kind.engine())
             .count();
         if fit < 2 && game.next_wave > 0 && game.next_wave < game.tick + 100 * HZ {
             return None;
@@ -752,7 +763,7 @@ impl Realm {
 
     fn trade(&mut self, game: &mut Game, deal: usize, purse: u32) -> bool {
         let before = game.towns[0].stock;
-        if !game.towns[0].has(Kind::Market) || deal >= 4 && before[COINS] < purse {
+        if !game.towns[0].has(Kind::Market) || !sells(deal) && before[COINS] < purse {
             return false;
         }
         if self
@@ -822,8 +833,8 @@ impl Realm {
     fn account(&mut self, game: &mut Game) {
         let ledger = std::mem::take(&mut self.steward.ledger);
         let list = |sign: i32| {
-            (0..COINS)
-                .filter(|&i| ledger[i] * sign > 0)
+            (0..WARES)
+                .filter(|&i| i != COINS && ledger[i] * sign > 0)
                 .map(|i| format!("{} {}", ledger[i].abs(), GOODS[i]))
                 .collect::<Vec<_>>()
                 .join(", ")

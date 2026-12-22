@@ -41,7 +41,7 @@ export interface Day {
 export function today(tick: number, year = ordinaryYear): Day {
   const quarter = year / 4,
     season = Math.floor(tick / quarter) % 4,
-    first = 1204 + Math.floor(tick / year)
+    first = 1404 + Math.floor(tick / year)
   const calendar = quarters[season].map(month => {
     const y = first + Number(season === 3 && month < 2)
     return { month, year: y, days: lengths[month] + Number(month === 1 && y % 4 === 0) }

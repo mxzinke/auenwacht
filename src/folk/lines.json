@@ -1443,5 +1443,569 @@
     "text": "Ich bin kein Fisch. Vom Stupsen werde ich nicht frischer.",
     "mood": "annoyed",
     "when": ["tired"]
+  },
+  {
+    "id": "steward_34",
+    "voice": "steward",
+    "text": "Nun ein Steinmetz. Er haut so lange auf den Stein, bis der gerade wird.",
+    "mood": "dry",
+    "when": ["step_mason"]
+  },
+  {
+    "id": "steward_35",
+    "voice": "steward",
+    "text": "Wir brauchen Holzkohle. Der Köhler verbrennt Wald und nennt es Handwerk.",
+    "mood": "dry",
+    "when": ["step_kiln"]
+  },
+  {
+    "id": "steward_36",
+    "voice": "steward",
+    "text": "Eine Schmelzhütte fehlt. Dann wird aus dem schweren Dreck endlich Eisen.",
+    "mood": "warm",
+    "when": ["step_smelter"]
+  },
+  {
+    "id": "steward_37",
+    "voice": "steward",
+    "text": "Baut einen Übungsplatz. Unsere Wache grüßt schon tadellos, nun soll sie noch kämpfen.",
+    "mood": "dry",
+    "when": ["step_drill"]
+  },
+  {
+    "id": "steward_38",
+    "voice": "steward",
+    "text": "Die Leute wünschen sich eine Kirche. Ernennt einen Baumeister, sonst bete ich für das Dach.",
+    "mood": "solemn",
+    "when": ["step_church"]
+  },
+  {
+    "id": "steward_39",
+    "voice": "steward",
+    "text": "Ein Brief, Herrschaft. Dem Siegel nach keine Einladung.",
+    "mood": "worried",
+    "when": ["feud_declare"]
+  },
+  {
+    "id": "steward_40",
+    "voice": "steward",
+    "text": "Sie lagern an der Straße. Wer jetzt ausrückt, trifft sie noch in Unterhosen.",
+    "mood": "urgent",
+    "when": ["feud_camp"]
+  },
+  {
+    "id": "steward_41",
+    "voice": "steward",
+    "text": "Sie kommen! Alle ans Tor. Der Koch auch, er hat die größten Messer.",
+    "mood": "urgent",
+    "when": ["feud_march"]
+  },
+  {
+    "id": "steward_42",
+    "voice": "steward",
+    "text": "Gesiegt! Ich habe die Lage die ganze Zeit vom Keller aus geleitet.",
+    "mood": "proud",
+    "when": ["feud_won"]
+  },
+  {
+    "id": "steward_43",
+    "voice": "steward",
+    "text": "Das Tor ist hin und die Kammer leer. Wir leben. Der Rest ist Arbeit.",
+    "mood": "solemn",
+    "when": ["feud_lost"]
+  },
+  {
+    "id": "steward_44",
+    "voice": "steward",
+    "text": "Eine Urfehde, mit Siegel und Zeugen. Darauf öffne ich das gute Fass.",
+    "mood": "proud",
+    "when": ["feud_oath"]
+  },
+  {
+    "id": "steward_45",
+    "voice": "steward",
+    "text": "Der Sold ist überfällig. Eine hungrige Wache bewacht vor allem die Küche.",
+    "mood": "worried",
+    "when": ["wages"]
+  },
+  {
+    "id": "steward_46",
+    "voice": "steward",
+    "text": "Euer Baumeister wartet auf Material. Er seufzt sehr laut, man hört es bis hier.",
+    "mood": "dry",
+    "when": ["builder_lacks"]
+  },
+  {
+    "id": "steward_47",
+    "voice": "steward",
+    "text": "Seht nach oben, Herrschaft. Davon erzählen sie noch, wenn uns längst keiner mehr kennt.",
+    "mood": "proud",
+    "when": ["minster"]
+  },
+  {
+    "id": "kunz_01",
+    "voice": "kunz",
+    "text": "He, Ihr da in der Burg! Ich bin Kunz. Ich nehme alles, was glänzt, und den Käse.",
+    "mood": "sly",
+    "when": ["declare"]
+  },
+  {
+    "id": "kunz_02",
+    "voice": "kunz",
+    "text": "Ich habe Euer Tor gesehen. Schönes Tor. Ich komme bald und mache es auf.",
+    "mood": "sly",
+    "when": ["declare"]
+  },
+  {
+    "id": "kunz_03",
+    "voice": "kunz",
+    "text": "Zahlt, oder ich komme! Wenn Ihr zahlt, komme ich vielleicht auch. Ich vergesse sowas.",
+    "mood": "sly",
+    "when": ["declare"]
+  },
+  {
+    "id": "kunz_04",
+    "voice": "kunz",
+    "text": "Männer, vorwärts! Nein, die andere Richtung!",
+    "mood": "cheerful",
+    "when": ["march"]
+  },
+  {
+    "id": "kunz_05",
+    "voice": "kunz",
+    "text": "So viel Geld! Ich kann gar nicht so weit zählen. Bis bald, mein Freund!",
+    "mood": "cheerful",
+    "when": ["paid"]
+  },
+  {
+    "id": "kunz_06",
+    "voice": "kunz",
+    "text": "Au! Das war mein guter Topf! Den hatte ich ehrlich gestohlen!",
+    "mood": "annoyed",
+    "when": ["beaten"]
+  },
+  {
+    "id": "kunz_07",
+    "voice": "kunz",
+    "text": "Wir haben nicht verloren. Wir sind nur rückwärts gestürmt.",
+    "mood": "annoyed",
+    "when": ["beaten"]
+  },
+  {
+    "id": "kunz_08",
+    "voice": "kunz",
+    "text": "Gewonnen! Ich habe noch nie gewonnen! Was macht man denn da jetzt?",
+    "mood": "cheerful",
+    "when": ["triumph"]
+  },
+  {
+    "id": "kunz_09",
+    "voice": "kunz",
+    "text": "Ich schwöre, ich komme nie wieder. Darf ich trotzdem zum Essen bleiben?",
+    "mood": "warm",
+    "when": ["oath"]
+  },
+  {
+    "id": "wulf_01",
+    "voice": "wulf",
+    "text": "Ich bin Wulf von Krähenstein. Wahrscheinlich habt Ihr mein Haar schon einmal bewundert.",
+    "mood": "proud",
+    "when": ["declare"]
+  },
+  {
+    "id": "wulf_02",
+    "voice": "wulf",
+    "text": "Ich fordere Euch zur Fehde. Stellt Euch ins Licht, damit man mich dabei besser sieht.",
+    "mood": "proud",
+    "when": ["declare"]
+  },
+  {
+    "id": "wulf_03",
+    "voice": "wulf",
+    "text": "Übergebt mir die Burg. Mein Pferd braucht einen Stall, der zu ihm passt.",
+    "mood": "proud",
+    "when": ["declare"]
+  },
+  {
+    "id": "wulf_04",
+    "voice": "wulf",
+    "text": "Zum Angriff! Und achtet mir auf die Feder!",
+    "mood": "proud",
+    "when": ["march"]
+  },
+  {
+    "id": "wulf_05",
+    "voice": "wulf",
+    "text": "Taler, wie reizend. Mein Barbier wird Euch in sein Gebet einschließen.",
+    "mood": "sly",
+    "when": ["paid"]
+  },
+  {
+    "id": "wulf_06",
+    "voice": "wulf",
+    "text": "Schlamm! In meinem Bart! Das werdet Ihr bereuen, sobald ich gebadet habe!",
+    "mood": "annoyed",
+    "when": ["beaten"]
+  },
+  {
+    "id": "wulf_07",
+    "voice": "wulf",
+    "text": "Ihr hattet die Sonne im Rücken. Und ich hatte sie in der Frisur.",
+    "mood": "annoyed",
+    "when": ["beaten"]
+  },
+  {
+    "id": "wulf_08",
+    "voice": "wulf",
+    "text": "Euer Tor war leichter zu brechen als ein Damenherz. Und ich breche beides vor dem Frühstück.",
+    "mood": "proud",
+    "when": ["triumph"]
+  },
+  {
+    "id": "wulf_09",
+    "voice": "wulf",
+    "text": "Gut, ich schwöre Frieden. Aber schreibt dazu, dass ich dabei hervorragend aussah.",
+    "mood": "grumpy",
+    "when": ["oath"]
+  },
+  {
+    "id": "adelgund_01",
+    "voice": "adelgund",
+    "text": "Mein Lieber, Eure Burg steht mir in der Aussicht. Ich lasse sie nächste Woche entfernen.",
+    "mood": "sly",
+    "when": ["declare"]
+  },
+  {
+    "id": "adelgund_02",
+    "voice": "adelgund",
+    "text": "Ich sende Euch diesen Brief aus Höflichkeit. Die Armbrüste kommen gesondert.",
+    "mood": "sly",
+    "when": ["declare"]
+  },
+  {
+    "id": "adelgund_03",
+    "voice": "adelgund",
+    "text": "Wie ich höre, habt Ihr es dort gemütlich. Das lässt sich ändern.",
+    "mood": "sly",
+    "when": ["declare"]
+  },
+  {
+    "id": "adelgund_04",
+    "voice": "adelgund",
+    "text": "Schießt langsam und genau. Bolzen kosten Geld, Bauern nicht.",
+    "mood": "calm",
+    "when": ["march"]
+  },
+  {
+    "id": "adelgund_05",
+    "voice": "adelgund",
+    "text": "Ihr zahlt. Wie vernünftig, und wie langweilig.",
+    "mood": "dry",
+    "when": ["paid"]
+  },
+  {
+    "id": "adelgund_06",
+    "voice": "adelgund",
+    "text": "Genießt diesen Tag. Ich habe ein sehr gutes Gedächtnis und sehr viel Zeit.",
+    "mood": "annoyed",
+    "when": ["beaten"]
+  },
+  {
+    "id": "adelgund_07",
+    "voice": "adelgund",
+    "text": "Mein Hauptmann sucht ab heute eine neue Stelle. Als Zielscheibe.",
+    "mood": "annoyed",
+    "when": ["beaten"]
+  },
+  {
+    "id": "adelgund_08",
+    "voice": "adelgund",
+    "text": "Eure Vorhänge waren scheußlich. Ich habe sie gleich mitverbrennen lassen.",
+    "mood": "amused",
+    "when": ["triumph"]
+  },
+  {
+    "id": "adelgund_09",
+    "voice": "adelgund",
+    "text": "Ich schwöre Urfehde. Man soll aufhören, solange der Wein noch schmeckt.",
+    "mood": "calm",
+    "when": ["oath"]
+  },
+  {
+    "id": "pankraz_01",
+    "voice": "pankraz",
+    "text": "Der Herr hat mir im Traum Eure Speisekammer gezeigt. Das kann kein Zufall sein, mein Kind.",
+    "mood": "sly",
+    "when": ["declare"]
+  },
+  {
+    "id": "pankraz_02",
+    "voice": "pankraz",
+    "text": "Ihr schuldet mir den Zehnten. Und den Neunten. Den Schinken nehme ich gleich mit.",
+    "mood": "sly",
+    "when": ["declare"]
+  },
+  {
+    "id": "pankraz_03",
+    "voice": "pankraz",
+    "text": "Tut Buße, mein Sohn! In Talern, in Würsten, oder in Trümmern.",
+    "mood": "sly",
+    "when": ["declare"]
+  },
+  {
+    "id": "pankraz_04",
+    "voice": "pankraz",
+    "text": "Vorwärts, meine Brüder! Wer zuerst am Buffet ist, dem wird vergeben!",
+    "mood": "proud",
+    "when": ["march"]
+  },
+  {
+    "id": "pankraz_05",
+    "voice": "pankraz",
+    "text": "Gesegnet seien die Zahlenden. Mein Magen schließt Euch in sein Abendgebet ein.",
+    "mood": "warm",
+    "when": ["paid"]
+  },
+  {
+    "id": "pankraz_06",
+    "voice": "pankraz",
+    "text": "Halt, halt! Ich bin ein Mann des Friedens! Seit eben!",
+    "mood": "worried",
+    "when": ["beaten"]
+  },
+  {
+    "id": "pankraz_07",
+    "voice": "pankraz",
+    "text": "Meine Wurst! Ihr habt meine Wurst zertreten! Gibt es denn keine Gnade?",
+    "mood": "worried",
+    "when": ["beaten"]
+  },
+  {
+    "id": "pankraz_08",
+    "voice": "pankraz",
+    "text": "Eure Vorräte sind nun in guten Händen. Genauer gesagt, in gutem Hause.",
+    "mood": "amused",
+    "when": ["triumph"]
+  },
+  {
+    "id": "pankraz_09",
+    "voice": "pankraz",
+    "text": "Ich gelobe Frieden und Fasten. Zumindest den Frieden.",
+    "mood": "solemn",
+    "when": ["oath"]
+  },
+  {
+    "id": "ottokar_01",
+    "voice": "ottokar",
+    "text": "Ich bin Ottokar. Ich schreibe nur einmal. Räumt die Burg, oder ich räume sie.",
+    "mood": "grumpy",
+    "when": ["declare"]
+  },
+  {
+    "id": "ottokar_02",
+    "voice": "ottokar",
+    "text": "Sieben Burgen haben mir das Tor nicht geöffnet. Heute sind es sieben Steinbrüche.",
+    "mood": "grumpy",
+    "when": ["declare"]
+  },
+  {
+    "id": "ottokar_03",
+    "voice": "ottokar",
+    "text": "Zählt Eure Türme. Nach meinem Besuch geht es schneller.",
+    "mood": "grumpy",
+    "when": ["declare"]
+  },
+  {
+    "id": "ottokar_04",
+    "voice": "ottokar",
+    "text": "Büchsen nach vorn. Ich will heute Abend in dieser Halle essen.",
+    "mood": "urgent",
+    "when": ["march"]
+  },
+  {
+    "id": "ottokar_05",
+    "voice": "ottokar",
+    "text": "Ihr kauft Euch einen Winter. Einen Sieg kauft Ihr nicht.",
+    "mood": "dry",
+    "when": ["paid"]
+  },
+  {
+    "id": "ottokar_06",
+    "voice": "ottokar",
+    "text": "Gut gekämpft. Beim nächsten Mal bringe ich mehr Pulver.",
+    "mood": "grumpy",
+    "when": ["beaten"]
+  },
+  {
+    "id": "ottokar_07",
+    "voice": "ottokar",
+    "text": "Meine Rüstung hat einen Riss. Das hat seit dreißig Jahren keiner geschafft.",
+    "mood": "grumpy",
+    "when": ["beaten"]
+  },
+  {
+    "id": "ottokar_08",
+    "voice": "ottokar",
+    "text": "Euer Tor ist Brennholz. Baut ein besseres, dann komme ich wieder.",
+    "mood": "grumpy",
+    "when": ["triumph"]
+  },
+  {
+    "id": "ottokar_09",
+    "voice": "ottokar",
+    "text": "Nehmt mein Schwert. Ich habe nun einen Gegner weniger und einen Nachbarn mehr.",
+    "mood": "solemn",
+    "when": ["oath"]
+  },
+  {
+    "id": "ulrich_01",
+    "voice": "ulrich",
+    "text": "Ich messe dreimal. Der Turm steht nur einmal.",
+    "mood": "dry",
+    "when": ["appoint"]
+  },
+  {
+    "id": "ulrich_02",
+    "voice": "ulrich",
+    "text": "Ohne Stein kein Bau. Das habe ich schon meinem ersten Bischof erklärt.",
+    "mood": "grumpy",
+    "when": ["lacks"]
+  },
+  {
+    "id": "ulrich_03",
+    "voice": "ulrich",
+    "text": "Er steht gerade. Ich habe nachgemessen. Und noch einmal nachgemessen.",
+    "mood": "proud",
+    "when": ["done"]
+  },
+  {
+    "id": "gerlind_01",
+    "voice": "gerlind",
+    "text": "Gebt mir Leute, Seile und kein gutes Zureden.",
+    "mood": "cheerful",
+    "when": ["appoint"]
+  },
+  {
+    "id": "gerlind_02",
+    "voice": "gerlind",
+    "text": "Meine Leute stehen herum! Schickt Stein, sonst fangen sie noch an zu singen!",
+    "mood": "annoyed",
+    "when": ["lacks"]
+  },
+  {
+    "id": "gerlind_03",
+    "voice": "gerlind",
+    "text": "Fertig! Früher als versprochen. Schreibt das auf, das glaubt sonst keiner.",
+    "mood": "proud",
+    "when": ["done"]
+  },
+  {
+    "id": "anselm_01",
+    "voice": "anselm",
+    "text": "Ich sehe den Turm schon. Er ist noch höher als meine Schulden.",
+    "mood": "warm",
+    "when": ["appoint"]
+  },
+  {
+    "id": "anselm_02",
+    "voice": "anselm",
+    "text": "Das Gewölbe wartet. Ich zeichne solange einen Wasserspeier, der aussieht wie Euer Vogt.",
+    "mood": "worried",
+    "when": ["lacks"]
+  },
+  {
+    "id": "anselm_03",
+    "voice": "anselm",
+    "text": "Hört Ihr das? So klingt Licht, wenn es durch Stein fällt.",
+    "mood": "solemn",
+    "when": ["done"]
+  },
+  {
+    "id": "craftsman_18",
+    "voice": "craftsman",
+    "text": "Stein hat eine gute Seite. Man muss ihn nur lange genug schlagen.",
+    "mood": "dry",
+    "when": ["any"],
+    "trade": "mason"
+  },
+  {
+    "id": "craftsman_19",
+    "voice": "craftsman",
+    "text": "Schwarz? Ich bin nicht schwarz. Ihr seid nur alle sehr hell.",
+    "mood": "cheerful",
+    "when": ["any"],
+    "trade": "kiln"
+  },
+  {
+    "id": "craftsman_20",
+    "voice": "craftsman",
+    "text": "Hier ist es heißer als in der Hölle, sagt der Pfarrer. Er war nur kurz da.",
+    "mood": "proud",
+    "when": ["any"],
+    "trade": "smelter"
+  },
+  {
+    "id": "craftsman_21",
+    "voice": "craftsman",
+    "text": "Ein gutes Schwert hält ein Leben lang. Bei manchen dauert das nicht lange.",
+    "mood": "sly",
+    "when": ["any"],
+    "trade": "armoury"
+  },
+  {
+    "id": "craftsman_22",
+    "voice": "craftsman",
+    "text": "Augenbrauen wachsen nach. Die Mühle leider nicht.",
+    "mood": "amused",
+    "when": ["any"],
+    "trade": "powder"
+  },
+  {
+    "id": "guard_19",
+    "voice": "guard",
+    "text": "Links herum, rechts herum, umfallen. Den Rest üben wir morgen.",
+    "mood": "grumpy",
+    "when": ["any"],
+    "trade": "drill"
+  },
+  {
+    "id": "guard_20",
+    "voice": "guard",
+    "text": "Eine Hellebarde ist Speer, Beil und Haken. Damit hole ich sogar Äpfel.",
+    "mood": "proud",
+    "when": ["any"],
+    "trade": "halberd"
+  },
+  {
+    "id": "guard_21",
+    "voice": "guard",
+    "text": "Die Armbrust spannt sich langsam. Man hat Zeit, dem Gegner einen Namen zu geben.",
+    "mood": "dry",
+    "when": ["any"],
+    "trade": "crossbow"
+  },
+  {
+    "id": "guard_22",
+    "voice": "guard",
+    "text": "Mit dem Schwert steht man gerade. Mit dem Spieß lehnt man sich an.",
+    "mood": "proud",
+    "when": ["any"],
+    "trade": "sword"
+  },
+  {
+    "id": "guard_23",
+    "voice": "guard",
+    "text": "Was? Ihr müsst lauter reden, ich stehe neben der Büchse!",
+    "mood": "amused",
+    "when": ["any"],
+    "trade": "gun"
+  },
+  {
+    "id": "monk_14",
+    "voice": "monk",
+    "text": "Mein Vorgänger legte den Grundstein. Mein Nachfolger legt vielleicht das Dach.",
+    "mood": "warm",
+    "when": ["any"],
+    "trade": "minster"
   }
 ]

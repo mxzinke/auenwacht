@@ -17,7 +17,7 @@ pub struct Borough {
     pub next: u8,
     pub cold: bool,
     pub short: bool,
-    pub trades: [u8; 8],
+    pub trades: [u8; TRADES.len()],
 }
 impl Default for Borough {
     fn default() -> Self {
@@ -26,15 +26,15 @@ impl Default for Borough {
             next: 1,
             cold: false,
             short: false,
-            trades: [0; 8],
+            trades: [0; TRADES.len()],
         }
     }
 }
 
-fn tariffs(season: u32, pressure: u8) -> [u32; 8] {
-    let costs = [2, 2, 3, 3, 2, 2, 3, 4];
+fn tariffs(season: u32, pressure: u8) -> [u32; TRADES.len()] {
+    let costs = [2, 2, 3, 3, 2, 2, 3, 4, 3, 2, 5, 5, 3, 8];
     std::array::from_fn(|i| {
-        let interest: i32 = match (season, i % 4) {
+        let interest: i32 = match (season, if i < PLAIN_TRADES { i % 4 } else { 9 }) {
             (0, 1) | (1, 3) | (WINTER, 0 | 2) => 1,
             (AUTUMN, 2) => -1,
             _ => 0,
@@ -42,7 +42,7 @@ fn tariffs(season: u32, pressure: u8) -> [u32; 8] {
         let surcharge = i32::from(pressure);
         // Selling never raises the price at which this same good can be
         // sold again. Separate buy and sell books avoid wash-trading.
-        (costs[i] + interest + if i < 4 { -surcharge } else { surcharge }).max(1) as u32
+        (costs[i] + interest + if sells(i) { -surcharge } else { surcharge }).max(1) as u32
     })
 }
 pub(super) fn catalog() -> serde_json::Value {
@@ -67,7 +67,7 @@ impl Borough {
         let mut d = *TRADES.get(i).ok_or("Kein Angebot.")?;
         let pressure = self.trades[i] / ROUNDS;
         let rate = tariffs(tick / TURN % 4, pressure)[i];
-        if i < 4 {
+        if sells(i) {
             d.reward[COINS] = rate;
         } else {
             d.price[COINS] = rate;
@@ -93,7 +93,11 @@ impl Borough {
         let winter = now / TURN % 4 == WINTER;
         // The small founding household eats from the bequest in the first
         // spring. Later meals must sustain workers and their families.
-        let regular = (t.residents + army).div_ceil(if now < TURN { 9 } else { 4 });
+        let regular = (t.residents + army).div_ceil(if now < TURN {
+            9
+        } else {
+            RATIONS[usize::from(game.trial.min(2))]
+        });
         let bread = match self.next {
             0 => regular.div_ceil(2),
             2 => regular + regular.div_ceil(2),
@@ -138,7 +142,7 @@ impl Borough {
 impl Realm {
     pub(super) fn provisions(&mut self, game: &mut Game) {
         if game.tick.is_multiple_of(TITHE) {
-            self.borough.trades = [0; 8];
+            self.borough.trades = [0; TRADES.len()];
         }
         if game.tick.is_multiple_of(MEAL) {
             self.borough.supper(game, self.guilds.cellar(game.tick));
@@ -158,11 +162,14 @@ mod tests {
             let at_rest = tariffs(season, 0);
             for level in 0..=2 {
                 let rate = tariffs(season, level);
-                for i in 0..4 {
-                    let buy = TRADES[i + 4].reward.iter().sum::<u32>();
+                for (i, j) in (0..4)
+                    .map(|i| (i, i + 4))
+                    .chain((8..11).map(|i| (i, i + 3)))
+                {
+                    let buy = TRADES[j].reward.iter().sum::<u32>();
                     let sell = TRADES[i].price.iter().sum::<u32>();
-                    assert!(rate[i] <= at_rest[i] && rate[i + 4] >= at_rest[i + 4]);
-                    assert!(rate[i] * buy < rate[i + 4] * sell);
+                    assert!(rate[i] <= at_rest[i] && rate[j] >= at_rest[j]);
+                    assert!(rate[i] * buy < rate[j] * sell);
                 }
             }
         }

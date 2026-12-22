@@ -3,10 +3,10 @@
 //! from the recurring duties of a liege.
 use super::*;
 
-const OATH: Goods = [5, 0, 0, 0, 3, 0, 4];
-const WEDDING: Goods = [4, 0, 4, 0, 9, 0, 8];
-const TOURNAMENT: Goods = [5, 0, 0, 0, 6, 2, 4];
-const LETTER: Goods = [0, 0, 0, 0, 3, 0, 3];
+const OATH: Goods = basic([5, 0, 0, 0, 3, 0, 4]);
+const WEDDING: Goods = basic([4, 0, 4, 0, 9, 0, 8]);
+const TOURNAMENT: Goods = basic([5, 0, 0, 0, 6, 2, 4]);
+const LETTER: Goods = basic([0, 0, 0, 0, 3, 0, 3]);
 const COURTS: [(&str, &str, &str, &str); 5] = [
     (
         "Erlenheim",
@@ -42,16 +42,16 @@ const COURTS: [(&str, &str, &str, &str); 5] = [
 // The village at which a house receives the player's emissaries.
 pub(super) const HEARTH: [usize; 5] = [0, 6, 11, 16, 21];
 const DOWRY: [Goods; 3] = [
-    [0, 0, 3, 0, 3, 0, 0],
-    [0, 2, 0, 0, 0, 2, 0],
-    [2, 0, 0, 0, 0, 0, 4],
+    basic([0, 0, 3, 0, 3, 0, 0]),
+    basic([0, 2, 0, 0, 0, 2, 0]),
+    basic([2, 0, 0, 0, 0, 0, 4]),
 ];
 const TRIBUTE: [Goods; 5] = [
-    [3, 0, 0, 0, 2, 0, 0],
-    [5, 1, 0, 0, 0, 0, 0],
-    [0, 0, 4, 1, 1, 0, 0],
-    [0, 4, 0, 0, 0, 1, 0],
-    [0, 0, 0, 0, 0, 0, 4],
+    basic([3, 0, 0, 0, 2, 0, 0]),
+    basic([5, 1, 0, 0, 0, 0, 0]),
+    basic([0, 0, 4, 1, 1, 0, 0]),
+    basic([0, 4, 0, 0, 0, 1, 0]),
+    basic([0, 0, 0, 0, 0, 0, 4]),
 ];
 const SEASON: u32 = YEAR / 4;
 const DURATION: u32 = 75 * HZ;
@@ -109,14 +109,14 @@ const CASES: [Case; 8] = [
         options: [
             choice(
                 "Schafe weiden lassen",
-                [0, 0, 0, 0, 3, 0, 0],
-                [0, 0, 0, 0, 0, 0, 3],
+                basic([0, 0, 0, 0, 3, 0, 0]),
+                basic([0, 0, 0, 0, 0, 0, 3]),
                 2,
             ),
             choice(
                 "Korn säen lassen",
-                [4, 0, 0, 0, 0, 0, 0],
-                [0, 0, 4, 0, 0, 0, 0],
+                basic([4, 0, 0, 0, 0, 0, 0]),
+                basic([0, 0, 4, 0, 0, 0, 0]),
                 1,
             ),
         ],
@@ -127,14 +127,14 @@ const CASES: [Case; 8] = [
         options: [
             choice(
                 "Den Zünften die Miete erlassen",
-                [0, 0, 0, 0, 0, 0, 4],
-                [0, 0, 0, 0, 0, 2, 0],
+                basic([0, 0, 0, 0, 0, 0, 4]),
+                basic([0, 0, 0, 0, 0, 2, 0]),
                 4,
             ),
             choice(
                 "Neue Stände errichten",
-                [8, 0, 0, 0, 0, 0, 0],
-                [0, 0, 0, 0, 0, 0, 5],
+                basic([8, 0, 0, 0, 0, 0, 0]),
+                basic([0, 0, 0, 0, 0, 0, 5]),
                 1,
             ),
         ],
@@ -145,14 +145,14 @@ const CASES: [Case; 8] = [
         options: [
             choice(
                 "Den Armen die Ähren lassen",
-                [0, 0, 3, 0, 0, 0, 0],
-                [0, 0, 0, 0, 2, 0, 0],
+                basic([0, 0, 3, 0, 0, 0, 0]),
+                basic([0, 0, 0, 0, 2, 0, 0]),
                 6,
             ),
             choice(
                 "Einen Speicher füllen",
-                [5, 4, 0, 0, 0, 0, 0],
-                [0, 0, 5, 2, 0, 0, 0],
+                basic([5, 4, 0, 0, 0, 0, 0]),
+                basic([0, 0, 5, 2, 0, 0, 0]),
                 1,
             ),
         ],
@@ -163,14 +163,14 @@ const CASES: [Case; 8] = [
         options: [
             choice(
                 "Die Halle öffnen",
-                [7, 0, 0, 0, 3, 0, 0],
-                [0, 0, 0, 0, 0, 0, 4],
+                basic([7, 0, 0, 0, 3, 0, 0]),
+                basic([0, 0, 0, 0, 0, 0, 4]),
                 7,
             ),
             choice(
                 "Einen Schuppen zimmern",
-                [4, 0, 0, 0, 0, 0, 0],
-                [3, 0, 0, 0, 0, 0, 0],
+                basic([4, 0, 0, 0, 0, 0, 0]),
+                basic([3, 0, 0, 0, 0, 0, 0]),
                 2,
             ),
         ],
@@ -181,14 +181,14 @@ const CASES: [Case; 8] = [
         options: [
             choice(
                 "Den Mühlgraben räumen",
-                [3, 0, 0, 0, 4, 0, 0],
-                [0, 0, 0, 4, 0, 0, 0],
+                basic([3, 0, 0, 0, 4, 0, 0]),
+                basic([0, 0, 0, 4, 0, 0, 0]),
                 3,
             ),
             choice(
                 "Einen Steg schlagen",
-                [11, 2, 0, 0, 0, 0, 0],
-                [0, 0, 0, 0, 0, 1, 4],
+                basic([11, 2, 0, 0, 0, 0, 0]),
+                basic([0, 0, 0, 0, 0, 1, 4]),
                 2,
             ),
         ],
@@ -199,14 +199,14 @@ const CASES: [Case; 8] = [
         options: [
             choice(
                 "Den Horst unter Schutz stellen",
-                [0, 0, 0, 0, 0, 0, 5],
-                [0, 0, 0, 0, 0, 0, 3],
+                basic([0, 0, 0, 0, 0, 0, 5]),
+                basic([0, 0, 0, 0, 0, 0, 3]),
                 5,
             ),
             choice(
                 "Am Waldrand schlagen lassen",
-                [0, 0, 0, 0, 3, 1, 0],
-                [8, 0, 0, 0, 0, 0, 0],
+                basic([0, 0, 0, 0, 3, 1, 0]),
+                basic([8, 0, 0, 0, 0, 0, 0]),
                 1,
             ),
         ],
@@ -217,14 +217,14 @@ const CASES: [Case; 8] = [
         options: [
             choice(
                 "Die Glockengießer holen",
-                [0, 0, 0, 0, 0, 3, 5],
-                [0, 0, 0, 0, 3, 0, 2],
+                basic([0, 0, 0, 0, 0, 3, 5]),
+                basic([0, 0, 0, 0, 3, 0, 2]),
                 7,
             ),
             choice(
                 "Die Schmiede beauftragen",
-                [0, 0, 0, 0, 0, 1, 2],
-                [0, 2, 0, 0, 0, 1, 0],
+                basic([0, 0, 0, 0, 0, 1, 2]),
+                basic([0, 2, 0, 0, 0, 1, 0]),
                 2,
             ),
         ],
@@ -235,14 +235,14 @@ const CASES: [Case; 8] = [
         options: [
             choice(
                 "An den Feuerstellen der Dörfer",
-                [3, 0, 0, 0, 5, 0, 0],
-                [0, 0, 3, 1, 0, 0, 0],
+                basic([3, 0, 0, 0, 5, 0, 0]),
+                basic([0, 0, 3, 1, 0, 0, 0]),
                 6,
             ),
             choice(
                 "Am reichen Tisch der Gilde",
-                [0, 0, 0, 3, 3, 0, 0],
-                [0, 0, 0, 0, 0, 0, 6],
+                basic([0, 0, 0, 3, 3, 0, 0]),
+                basic([0, 0, 0, 0, 0, 0, 6]),
                 1,
             ),
         ],
@@ -300,7 +300,7 @@ impl Realm {
                 .squads
                 .iter()
                 .filter(|u| {
-                    u.side == 0 && u.hp > 0 && u.kind != Job::Ram && distance(u.at, castle(0)) < 14.
+                    u.side == 0 && u.hp > 0 && !u.kind.engine() && distance(u.at, castle(0)) < 14.
                 })
                 .count();
             if fighters < 2 {
@@ -310,7 +310,7 @@ impl Realm {
             if let Some(c) = self.diet.ongoing(game.tick) {
                 c.tourney = true;
             }
-            let prize = [0, 0, 0, 0, 0, 1, 5 + fighters.min(5) as u32];
+            let prize = basic([0, 0, 0, 0, 0, 1, 5 + fighters.min(5) as u32]);
             self.feast = Some(Festival {
                 house: None,
                 until: game.tick + DURATION,

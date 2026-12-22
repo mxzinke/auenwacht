@@ -5,11 +5,11 @@ use super::*;
 use errands::Delay;
 
 const WALK: f32 = 0.102;
-const PROVISIONS: Goods = [0, 0, 0, 0, 4, 0, 1];
+const PROVISIONS: Goods = basic([0, 0, 0, 0, 4, 0, 1]);
 const WORKS: [Goods; 3] = [
-    [0, 0, 0, 0, 7, 0, 0],
-    [0, 0, 0, 0, 4, 0, 3],
-    [2, 0, 0, 0, 0, 0, 4],
+    basic([0, 0, 0, 0, 7, 0, 0]),
+    basic([0, 0, 0, 0, 4, 0, 3]),
+    basic([2, 0, 0, 0, 0, 0, 4]),
 ];
 
 #[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -278,10 +278,10 @@ impl Realm {
                 self.visits[i].visited = true;
                 self.renown += if first { 5 } else { 2 };
                 let gift = if p.kind == Abbey {
-                    credit(&mut game.towns[0].stock, [0, 0, 0, 3, 4, 0, 0]);
+                    credit(&mut game.towns[0].stock, basic([0, 0, 0, 3, 4, 0, 0]));
                     "Die Brüder lehren Eure Schreiber und teilen Mehl und Speise mit den Pilgern."
                 } else {
-                    credit(&mut game.towns[0].stock, [0, 0, 0, 0, 0, 0, 5]);
+                    credit(&mut game.towns[0].stock, basic([0, 0, 0, 0, 0, 0, 5]));
                     "Die Pilger stiften fünf Taler für die Gemeinde."
                 };
                 self.record(

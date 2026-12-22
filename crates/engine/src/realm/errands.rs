@@ -55,18 +55,62 @@ pub enum Delay {
 impl Errand {
     fn issue(self, id: u32, place: usize, level: u32) -> Petition {
         let (price, reward, fame) = match self {
-            Beams => ([4, 0, 0, 0, 0, 0, 0], [0, 2, 0, 0, 3, 0, 3], 2),
-            Bread => ([0, 0, 0, 0, 4, 0, 0], [4, 0, 0, 0, 0, 1, 4], 2),
-            Grain => ([0, 0, 6, 0, 0, 0, 0], [0, 5, 0, 0, 0, 0, 4], 2),
-            Stone => ([0, 6, 0, 0, 0, 0, 0], [4, 0, 0, 0, 2, 0, 4], 2),
-            Bells => ([3, 0, 0, 0, 0, 3, 0], [0, 4, 0, 0, 4, 0, 6], 4),
-            Smith => ([0, 0, 0, 0, 0, 4, 0], [8, 5, 0, 0, 0, 0, 8], 3),
-            Blades => ([4, 0, 0, 0, 0, 3, 1], [0, 5, 0, 0, 5, 1, 8], 4),
-            Charity => ([0, 0, 0, 2, 3, 0, 0], [2, 1, 0, 0, 0, 2, 4], 3),
-            Salt => ([0, 0, 0, 0, 0, 0, 4], [0, 0, 6, 0, 5, 3, 0], 3),
-            Wool => ([3, 2, 0, 0, 0, 0, 1], [0, 0, 0, 0, 6, 0, 4], 3),
-            Watch => (EMPTY, [3, 2, 0, 0, 2, 1, 2], 2),
-            Escort => ([2, 0, 0, 0, 1, 0, 0], [0, 4, 0, 0, 4, 2, 7], 4),
+            Beams => (
+                basic([4, 0, 0, 0, 0, 0, 0]),
+                basic([0, 2, 0, 0, 3, 0, 3]),
+                2,
+            ),
+            Bread => (
+                basic([0, 0, 0, 0, 4, 0, 0]),
+                basic([4, 0, 0, 0, 0, 1, 4]),
+                2,
+            ),
+            Grain => (
+                basic([0, 0, 6, 0, 0, 0, 0]),
+                basic([0, 5, 0, 0, 0, 0, 4]),
+                2,
+            ),
+            Stone => (
+                basic([0, 6, 0, 0, 0, 0, 0]),
+                basic([4, 0, 0, 0, 2, 0, 4]),
+                2,
+            ),
+            Bells => (
+                basic([3, 0, 0, 0, 0, 3, 0]),
+                basic([0, 4, 0, 0, 4, 0, 6]),
+                4,
+            ),
+            Smith => (
+                basic([0, 0, 0, 0, 0, 4, 0]),
+                basic([8, 5, 0, 0, 0, 0, 8]),
+                3,
+            ),
+            Blades => (
+                basic([4, 0, 0, 0, 0, 3, 1]),
+                basic([0, 5, 0, 0, 5, 1, 8]),
+                4,
+            ),
+            Charity => (
+                basic([0, 0, 0, 2, 3, 0, 0]),
+                basic([2, 1, 0, 0, 0, 2, 4]),
+                3,
+            ),
+            Salt => (
+                basic([0, 0, 0, 0, 0, 0, 4]),
+                basic([0, 0, 6, 0, 5, 3, 0]),
+                3,
+            ),
+            Wool => (
+                basic([3, 2, 0, 0, 0, 0, 1]),
+                basic([0, 0, 0, 0, 6, 0, 4]),
+                3,
+            ),
+            Watch => (EMPTY, basic([3, 2, 0, 0, 2, 1, 2]), 2),
+            Escort => (
+                basic([2, 0, 0, 0, 1, 0, 0]),
+                basic([0, 4, 0, 0, 4, 2, 7]),
+                4,
+            ),
         };
         let mut price = price;
         let mut reward = reward;
@@ -296,7 +340,7 @@ impl Realm {
         if !game
             .squads
             .iter()
-            .any(|u| u.side == 0 && u.id == squad && u.kind != Job::Ram && u.hp > 0)
+            .any(|u| u.side == 0 && u.id == squad && !u.kind.engine() && u.hp > 0)
         {
             return Err("Diese Aufgabe erfordert kampfbereite Wachen.".into());
         }
@@ -358,7 +402,7 @@ impl Realm {
         }
         credit(&mut game.towns[0].stock, q.reward);
         if self.parish.working(2, game) {
-            credit(&mut game.towns[0].stock, [0, 0, 0, 0, 0, 0, 2]);
+            credit(&mut game.towns[0].stock, basic([0, 0, 0, 0, 0, 0, 2]));
         }
         let name = place_name(game, q.place).to_string();
         let text = if self.steward.errand == Some(q.id) {
@@ -412,7 +456,7 @@ impl Realm {
                     u.side == 0
                         && u.entrance.is_none()
                         && u.hp > 0
-                        && u.kind != Job::Ram
+                        && !u.kind.engine()
                         && distance(u.at, w.at) < 7.
                 })
             };

@@ -709,7 +709,7 @@ function parish(a: App) {
         .map(
           ({ i, p }) =>
             '<div class="parish-work">' +
-            band(escape(p.name), f.badges[i] ? 'Zeichen von ' + (1203 + f.badges[i]) : placeNames[p.kind]) +
+            band(escape(p.name), f.badges[i] ? 'Zeichen von ' + (1403 + f.badges[i]) : placeNames[p.kind]) +
             note(
               p.kind === 'abbey'
                 ? 'Die Brüder teilen vier Speise und drei Sack Mehl. Sie lehren Eure Schreiber.'
@@ -894,7 +894,7 @@ export function castlePage(a: App) {
         ? 'Schließt zuerst ein Bündnis.'
         : ''
   const raise = b.masons
-    ? band('Ausbau zur ' + rankName[j + 1], time(masonry(a.state, b.masons))) + meter(1 - b.masons / m.work)
+    ? band('Ausbau zur ' + rankName[j + 1], time(masonry(a.state, b.masons))) + meter(1 - b.masons / m.work[j])
     : note(
         'Nächste Stufe · ' +
           m.reach[j + 1] +

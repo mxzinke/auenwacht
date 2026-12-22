@@ -11,7 +11,7 @@ const FOND: u32 = 70;
 const SORE: u32 = 30;
 const EASE: u32 = 5;
 const THANKS: u32 = 65;
-const THANKSGIVING: Goods = [0, 0, 4, 0, 6, 0, 4];
+const THANKSGIVING: Goods = basic([0, 0, 4, 0, 6, 0, 4]);
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Reason {
@@ -42,6 +42,8 @@ pub struct Favour {
     pub sacked: Option<u32>,
     pub feasted: Option<u32>,
     pub judged: Option<u32>,
+    /// The lord paid instead of standing his ground.
+    pub yielded: Option<u32>,
     pub joined: u32,
 }
 impl Default for Favour {
@@ -55,6 +57,7 @@ impl Default for Favour {
             sacked: None,
             feasted: None,
             judged: None,
+            yielded: None,
             joined: 0,
         }
     }
@@ -69,9 +72,15 @@ impl Favour {
                 .reasons
                 .iter()
                 .all(|r| r.key.len() <= 20 && r.text.len() <= 200 && r.delta.abs() <= 50)
-            && [self.saved, self.sacked, self.feasted, self.judged]
-                .iter()
-                .all(|t| t.is_none_or(|t| t <= tick))
+            && [
+                self.saved,
+                self.sacked,
+                self.feasted,
+                self.judged,
+                self.yielded,
+            ]
+            .iter()
+            .all(|t| t.is_none_or(|t| t <= tick))
             && self.joined <= tick
     }
     /// Ticks gained or lost by builders and families moving in.
@@ -160,6 +169,15 @@ impl Realm {
         } else if within(self.favour.saved, 2 * TURN) {
             say("safety", 8, "Die Wache hält die Räuber fern");
         }
+        if within(self.favour.yielded, TURN) {
+            say("tribute", -7, "Ihr habt Euch die Ruhe erkauft");
+        }
+        if t.arrears > 0 {
+            say("wages", -6, "Die Wache wartet auf ihren Sold");
+        }
+        if t.has(Kind::Minster) {
+            say("minster", 10, "Alle sind stolz auf das Münster");
+        }
         if within(self.favour.feasted, YEAR) {
             say("feast", 8, "Vom Fest erzählt noch das ganze Dorf");
         } else if now > YEAR {
@@ -175,8 +193,12 @@ impl Realm {
         }
         let (mut hands, mut idle) = (0, 0);
         for b in t.buildings.iter().flatten().filter(|b| b.built()) {
-            let plan = b.kind.plan();
+            let plan = b.kind.plan_in(true);
             if plan.output.is_none() {
+                continue;
+            }
+            // A smelter between two loads of ore has earned its rest.
+            if !b.kind.recipes().is_empty() {
                 continue;
             }
             hands += 1;

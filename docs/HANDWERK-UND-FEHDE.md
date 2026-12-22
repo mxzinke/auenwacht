@@ -1,0 +1,65 @@
+# Handwerk und Fehde
+
+Entwurf der Ausgabe 0.4. Er gilt für die Hirschmark (`Mode::Realm`). Die kurzen Partien und Duelle behalten ihre einfachen Regeln.
+
+Die Zeit ist das Jahr 1404. Pech, Armbrust und Steinbüchse sind dann belegt, und eine Fehde musste drei Tage vorher mit einem Brief angesagt werden. Deshalb kündigen sich Gegner im Spiel schriftlich an.
+
+## Waren
+
+Die Reihenfolge ist das Format aller Warenlisten. Die ersten sieben sind alt.
+
+| Nr. | Ware | Nr. | Ware | Nr. | Ware |
+| --- | --- | --- | --- | --- | --- |
+| 0 | Holz | 6 | Taler | 12 | Kupfer |
+| 1 | Stein | 7 | Quader | 13 | Pech |
+| 2 | Korn | 8 | Eisenerz | 14 | Pulver |
+| 3 | Mehl | 9 | Kupfererz | 15 | Hellebarden |
+| 4 | Speise | 10 | Silbererz | 16 | Armbrüste |
+| 5 | Eisen | 11 | Holzkohle | 17 | Schwerter |
+
+## Neue Gebäude
+
+| `kind` | Name | Aufgabe |
+| --- | --- | --- |
+| `mason` | Steinmetzhütte | 2 Stein werden 1 Quader |
+| `mine` | Bergwerk | fördert, was die Ader hergibt: Eisen-, Kupfer- oder Silbererz (`vein` 0, 1, 2) |
+| `kiln` | Köhlerei | aus Holz wird Holzkohle oder Pech |
+| `smelter` | Schmelzhütte | Erz und Holzkohle werden Eisen, Kupfer oder Taler |
+| `armoury` | Waffenschmiede | Hellebarden, Armbrüste, Schwerter |
+| `drill` | Übungsplatz | Ausbildung der Truppen |
+| `powder` | Pulvermühle | Holzkohle und Taler (für Salpeter und Schwefel) werden Pulver |
+| `minster` | Münster | Großbau in fünf Abschnitten |
+
+Betriebe mit mehreren Erzeugnissen entscheiden selbst nach Bedarf (`craft: null`). Der Spieler kann eines festlegen.
+
+Es gibt eine begrenzte Zahl von Bautrupps. Ist keiner frei, wartet eine Baustelle (`waits`).
+
+## Großbauten und Baumeister
+
+Kirche, Münster und der Ausbau einer Burg brauchen einen ernannten Baumeister. Er führt immer nur einen Bau. Jeder Bauabschnitt nimmt sein Material erst zu Beginn aus dem Lager. Fehlt etwas, ruht der Bau.
+
+- Meister Ulrich Lot: spart Stein, braucht länger.
+- Meisterin Gerlind Kranz: baut schnell, verbraucht mehr.
+- Meister Anselm Fiale: seine Kirchen bringen mehr Ansehen, für Burgen fehlt ihm die Geduld.
+
+## Truppen
+
+Neu sind Schwertknechte (`sword`), Hellebardiere (`halberd`), Armbrustschützen (`crossbow`) und die Steinbüchse (`gun`). Jeder Trupp kann auf dem Übungsplatz eine Schule lernen (`wall` standfest, `pace` Eilmarsch, `blade` Waffenmeister) und wird durch Kämpfe erfahrener (`feats`). Alle zwei Minuten wird Sold fällig.
+
+Am Tor hilft der Pechkessel. Jeder Guss verbraucht ein Pech.
+
+## Fehden
+
+Fünf Herren schreiben Fehdebriefe. Der Brief nennt Tag, Ziel und Forderung. Man zahlt oder antwortet. Danach sammelt sich das Heer sichtbar an der Straße und kann dort überfallen werden, ehe es marschiert. Wer oft genug verliert, schwört Urfehde.
+
+| Nr. | Schlüssel | Name | Heer |
+| --- | --- | --- | --- |
+| 0 | `kunz` | Kunz Kahlfuß | Räuber mit Spießen |
+| 1 | `wulf` | Ritter Wulf von Krähenstein | Reiter |
+| 2 | `adelgund` | Gräfin Adelgund von Dornach | Armbrüste und Hellebarden |
+| 3 | `pankraz` | Abt Pankraz von Fettenau | bezahlte Schwertknechte |
+| 4 | `ottokar` | Herzog Ottokar der Eiserne | alles, dazu Steinbüchsen |
+
+## Härte
+
+Beim Aufbruch in ein neues Land wählt man `trial`: 0 gemächlich, 1 ritterlich, 2 eisern. Das ändert Stärke und Abstand der Angriffe sowie den Verbrauch.

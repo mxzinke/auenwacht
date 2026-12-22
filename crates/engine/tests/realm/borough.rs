@@ -5,7 +5,7 @@ fn the_next_caravan_brings_fresh_offers_and_only_paid_trades_set_a_price() {
     let mut g = village();
     g.towns[0].stock[IRON] = 0;
     assert!(g.command(0, Command::Trade { deal: 3 }).is_err());
-    assert_eq!(chart(&g).borough.trades, [0; 8]);
+    assert_eq!(chart(&g).borough.trades, [0; TRADES.len()]);
     g.towns[0].stock[IRON] = 60;
     for price in [3, 3, 3, 2, 2, 2, 1, 1] {
         let cash = g.towns[0].stock[COINS];
@@ -21,7 +21,7 @@ fn the_next_caravan_brings_fresh_offers_and_only_paid_trades_set_a_price() {
         assert_eq!(g.towns[0].stock[COINS] as i32 - cash as i32, diff);
     }
     g.step(240 * HZ - g.tick);
-    assert_eq!(chart(&g).borough.trades, [0; 8]);
+    assert_eq!(chart(&g).borough.trades, [0; TRADES.len()]);
     let cash = g.towns[0].stock[COINS];
     g.command(0, Command::Trade { deal: 3 }).unwrap();
     assert_eq!(g.towns[0].stock[COINS] - cash, 4);

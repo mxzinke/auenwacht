@@ -16,10 +16,21 @@ export type Kind =
   | 'stable'
   | 'church'
   | 'tower'
-export type Job = 'spear' | 'bow' | 'rider' | 'ram' | 'shield' | 'mail' | 'keep' | 'infirmary' | 'repair'
+  | 'mason'
+  | 'kiln'
+  | 'smelter'
+  | 'armoury'
+  | 'drill'
+  | 'powder'
+  | 'minster'
+/** The kinds of company that march, and the pieces the smith makes for them. */
+export type Troop = 'spear' | 'bow' | 'rider' | 'ram' | 'sword' | 'halberd' | 'crossbow' | 'gun'
+export type Job = Troop | 'shield' | 'mail' | 'keep' | 'infirmary' | 'repair' | 'cauldron'
+/** Lessons of the drill ground: stand firm, march fast, strike hard. */
+export type School = 'wall' | 'pace' | 'blade'
 export type Goods = number[]
 export type Fort = 'timber' | 'stone' | 'gate'
-export type Work = 'stone' | 'gate' | 'iron' | 'mend'
+export type Work = 'stone' | 'gate' | 'iron' | 'mend' | 'cauldron'
 export type Mode = 'realm' | 'campaign' | 'free' | 'duel' | 'skirmish'
 export type Land = 'aue' | 'forst' | 'march'
 export type Formation = 'line' | 'shield' | 'wedge'
@@ -33,6 +44,8 @@ export type Command =
   | { type: 'name'; site: number; name: string }
   | { type: 'order'; job: Job }
   | { type: 'equip'; id: number; job: Job }
+  | { type: 'teach'; id: number; school: School }
+  | { type: 'craft'; site: number; recipe: number | null }
   | { type: 'cancel'; slot: number }
   | { type: 'trade'; deal: number }
   | { type: 'road'; a: Point; b: Point }
@@ -65,6 +78,14 @@ export interface Building {
   hp: number
   on: boolean
   made: number
+  /** Mines of the march: 0 iron, 1 copper, 2 silver. */
+  vein?: number
+  /** The recipe the player settled on. Without one the master decides. */
+  craft?: number
+  /** The recipe in work, or the finished stages of a church. */
+  doing: number
+  /** No masons, no master builder or no material yet. */
+  waits: boolean
   disruption: number
 }
 export interface Wall {
@@ -75,6 +96,7 @@ export interface Wall {
   hp: number
   open: boolean
   iron: boolean
+  cauldron: boolean
   quiet_after: number
 }
 export const strength = (c: Catalog, w: Wall) => c.wallHp[w.iron ? 'iron' : w.kind]
@@ -90,6 +112,12 @@ export interface Town {
   under_fire: number
   keep: boolean
   infirmary: boolean
+  /** Pitch over the castle gate. */
+  cauldron: boolean
+  /** Gangs of masons, each building one house at a time. */
+  gangs: number
+  /** Pay days in a row without enough coins. */
+  arrears: number
   homes: number
   residents: number
   seals: number
@@ -98,7 +126,7 @@ export interface Town {
 export interface Squad {
   id: number
   side: number
-  kind: 'spear' | 'bow' | 'rider' | 'ram'
+  kind: Troop
   at: Point
   facing: Point
   hp: number
@@ -118,7 +146,18 @@ export interface Squad {
   charge: number
   reforming: number
   last: number
+  school?: School
+  lesson?: { school: School; site: number; left: number }
+  /** Beaten companies. Two make a proven company, five a veteran one. */
+  feats: number
+  /** Running for home after a lost battle. */
+  routed: boolean
 }
+/** What flew: `ball` from a gun, `pitch` from a cauldron. */
+export type Arm = 'blade' | 'arrow' | 'bolt' | 'ball' | 'pitch'
+export const valour = (u: Squad) => Number(u.feats >= 2) + Number(u.feats >= 5)
+export const engine = (k: Troop) => k === 'ram' || k === 'gun'
+export const ranged = (k: Troop) => k === 'bow' || k === 'crossbow' || k === 'gun'
 export interface Post {
   owner: number | null
   claimant: number | null
@@ -136,9 +175,21 @@ export interface State {
   seed?: number
   tick: number
   truce: number
+  /** 0 gentle, 1 knightly, 2 iron. */
+  trial: number
   towns: [Town, Town]
   squads: Squad[]
-  strikes: { from: Point; to: Point; side: number; ranged: boolean; at: number; damage: number; hit: Target }[]
+  strikes: {
+    from: Point
+    to: Point
+    side: number
+    ranged: boolean
+    at: number
+    damage: number
+    hit: Target
+    arm: Arm
+    by: number
+  }[]
   log: { tick: number; side: number; text: string; cue: import('./audio').Cue }[]
   wave: number
   next_wave: number
@@ -155,6 +206,8 @@ export interface Ground {
   cm: number[]
   biome: number[]
   roads: boolean[]
+  /** Ore bodies of the march. */
+  veins?: { at: Point; metal: number }[]
 }
 export interface Plan {
   kind: Kind
@@ -165,6 +218,18 @@ export interface Plan {
   output: number | null
   batch: number
   build: number
+  recipes: Recipe[]
+  /** Churches only. The material of a stage is taken when it begins. */
+  stages: { name: string; price: Goods; work: number }[]
+}
+export interface Recipe {
+  name: string
+  input: Goods
+  output: number
+  batch: number
+  work: number
+  /** Left to himself the master stops at this stock. */
+  enough: number
 }
 export interface Order {
   job: Job
@@ -172,12 +237,14 @@ export interface Order {
   name: string
   duration: number
   forge: boolean
+  march: boolean
+  wage: number
 }
 export interface Catalog {
   march: import('./realm').March | null
   wallHp: Record<Fort | 'iron', number>
   mend: Record<Fort, Goods>
-  work: Record<'stone' | 'gate' | 'iron', Goods>
+  work: Record<'stone' | 'gate' | 'iron' | 'cauldron', Goods>
   hz: number
   posts: Point[]
   postRadius: number
@@ -226,9 +293,11 @@ export const radius = (k: Kind) =>
           ? 2.1
           : k === 'tower'
             ? 1.15
-            : k === 'mill' || k === 'farm'
+            : k === 'mill' || k === 'farm' || k === 'drill'
               ? 2.25
-              : 1.85
+              : k === 'minster'
+                ? 4.4
+                : 1.85
 export const homes: Point[] = [
   [-7.5, -10.9],
   [39.5, 15.9],

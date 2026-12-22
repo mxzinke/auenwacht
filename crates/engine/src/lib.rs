@@ -9,7 +9,10 @@ mod map;
 mod march;
 mod navigation;
 mod realm;
-pub use realm::{Deed, Duty, Errand, Favour, Gift, Goal, Mood, Petition, Realm, Standing, Steward};
+pub use realm::{
+    Advance, Deed, Duty, Errand, Favour, Feud, Feuds, Gift, Goal, Missive, Mood, Petition, Realm,
+    Standing, Steward, Tone, Works,
+};
 mod rules;
 mod terrain;
 mod town;
@@ -28,7 +31,7 @@ pub use terrain::Landscape;
 use terrain::*;
 use town::{Phase, Town, Wall, can_place, share_waters, supply_route};
 
-pub const SAVE_VERSION: u32 = 2;
+pub const SAVE_VERSION: u32 = 3;
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
@@ -59,6 +62,9 @@ pub struct Game {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub realm: Option<Realm>,
     pub truce: u32,
+    /// How hard the march is: 0 gentle, 1 knightly, 2 iron.
+    #[serde(default = "knightly")]
+    pub trial: u8,
     #[serde(default)]
     pub banners: Option<Banners>,
     pub towns: [Town; 2],
@@ -73,25 +79,38 @@ pub struct Game {
     next_id: u32,
 }
 
+fn knightly() -> u8 {
+    1
+}
 fn is_zero(n: &u32) -> bool {
     *n == 0
 }
 
 pub fn catalog(land: Landscape, seed: u32) -> String {
-    let mut plans = BUILDINGS.map(Kind::plan).to_vec();
-    if land == Landscape::March {
-        plans.push(Kind::Market.plan());
-        plans.push(Kind::Church.plan());
+    let march = land == Landscape::March;
+    let mut plans = BUILDINGS.map(|k| k.plan_in(march)).to_vec();
+    if march {
+        plans.extend(CRAFTS.map(|k| k.plan_in(march)));
     }
+    let orders: Vec<_> = JOBS
+        .map(|j| j.order_in(march))
+        .into_iter()
+        .filter(|o| march || !o.march)
+        .collect();
+    let deals = if march {
+        &TRADES[..]
+    } else {
+        &TRADES[..PLAIN_TRADES]
+    };
     json!({
         "march":if land==Landscape::March{Some(realm::catalog(seed))}else{None},
-        "hz":HZ, "castleHp":CASTLE_HP, "keepGain":KEEP_GAIN, "envoyTicks":ENVOY_TICKS, "limit":LIMIT, "maxArmy":MAX_ARMY, "net":network(), "ground":ground(land,seed),
+        "hz":HZ, "castleHp":CASTLE_HP, "keepGain":KEEP_GAIN, "envoyTicks":ENVOY_TICKS, "limit":LIMIT, "maxArmy":if march{MARCH_ARMY}else{MAX_ARMY}, "net":network(), "ground":ground(land,seed),
         "wallHp":{"timber":Fort::Timber.hp(),"stone":Fort::Stone.hp(),"gate":Fort::Gate.hp(),"iron":Fort::Gate.hp()+fortification::IRON_GAIN},
         "mend":{"timber":Work::Mend.price(Fort::Timber),"stone":Work::Mend.price(Fort::Stone),"gate":Work::Mend.price(Fort::Gate)},
-        "work":{"stone":Work::Stone.price(Fort::Timber),"gate":Work::Gate.price(Fort::Stone),"iron":Work::Iron.price(Fort::Gate)},
+        "work":{"stone":Work::Stone.price(Fort::Timber),"gate":Work::Gate.price(Fort::Stone),"iron":Work::Iron.price(Fort::Gate),"cauldron":Work::Cauldron.price(Fort::Gate)},
         "posts":POSTS,"postRadius":POST_RADIUS,"claimTicks":CLAIM_TICKS,"holdTicks":HOLD_TICKS,
-        "plans":plans, "orders":JOBS.map(Job::order),
-        "trades":TRADES, "goods":GOODS, "pact":PACT,
+        "plans":plans, "orders":orders,
+        "trades":deals, "goods":GOODS, "pact":PACT,
     })
     .to_string()
 }
@@ -136,6 +155,7 @@ impl Game {
             land,
             seed: if land == Landscape::March { seed } else { 0 },
             tick: 0,
+            trial: 1,
             truce: if mode.two_towns() { 60 * HZ } else { 0 },
             banners: (mode == Mode::Skirmish).then(Banners::default),
             towns: [Town::new(0), Town::new(1)],
@@ -164,7 +184,7 @@ impl Game {
                 game.squads.push(s);
             }
             if mode == Mode::Free {
-                game.towns[side].stock = [85, 65, 20, 20, 60, 30, 50];
+                game.towns[side].stock = basic([85, 65, 20, 20, 60, 30, 50]);
             }
         }
         if !mode.two_towns() {
@@ -227,8 +247,13 @@ impl Game {
         if data.len() > 2_000_000 {
             return Err("Diese Chronik ist zu lang.".into());
         }
-        let mut state: Self =
+        let mut old: serde_json::Value =
             serde_json::from_str(data).map_err(|_| "Die Schrift ist verblasst.")?;
+        if old["version"].as_u64().is_some_and(|v| v < 3) {
+            widen(&mut old);
+        }
+        let mut state: Self =
+            serde_json::from_value(old).map_err(|_| "Die Schrift ist verblasst.")?;
         if state.version == 1 {
             for t in &mut state.towns {
                 let old = if t.keep { 340 } else { 200 };
@@ -240,6 +265,23 @@ impl Game {
                 }
                 if state.next_id < 1_000_000_000 {
                     state.garrison();
+                }
+            }
+            state.version = 2;
+        }
+        if state.version == 2 {
+            // The guide of the older march went straight from ore to anvil.
+            // The mine of those years delivered iron, and it still does so
+            // as soon as somebody smelts what lies in its cellar.
+            if let Some(r) = &mut state.realm {
+                r.chapter = r.chapter.min(7);
+                let g = ground(state.land, state.seed);
+                for b in state.towns[0].buildings.iter_mut().flatten() {
+                    if b.kind == Kind::Mine {
+                        b.vein = Some(g.vein(b.at).unwrap_or(0));
+                        b.rich = false;
+                        b.duration = b.duration.max(b.left);
+                    }
                 }
             }
             state.version = SAVE_VERSION;
@@ -277,10 +319,14 @@ impl Game {
             || state.tick > 1_000_000_000
             || state.next_id > 1_000_000_000
             || state.wave > 10_000
+            || state.trial > 2
             || state.squads.len() > 64
             || state.squads.iter().any(|u| {
                 u.side > 1
                     || u.hp > 150
+                    || u.lesson
+                        .as_ref()
+                        .is_some_and(|l| l.left > LESSON || l.site >= 180)
                     || !u.valid_station(&state.towns[u.side])
                     || u.station.is_some_and(|site| {
                         state
@@ -353,7 +399,13 @@ impl Game {
                             .is_some_and(|r| !r.is_finite() || r.abs() > std::f32::consts::TAU)
                         || b.path.is_empty()
                         || b.path.iter().any(|&p| g.index(p).is_none())
-                        || (b.kind.plan().output.is_none()
+                        || b.vein.is_some_and(|m| m > 2 || b.kind != Kind::Mine)
+                        || b.vein.is_none() && town.march && b.kind == Kind::Mine
+                        || b.craft.is_some_and(|c| c >= b.kind.recipes().len())
+                        || b.doing > 0
+                            && b.doing >= b.kind.recipes().len().max(b.kind.stages().len() + 1)
+                        || b.kind.great() && !b.built() && b.doing >= b.kind.stages().len()
+                        || (b.yields(town.march).is_none()
                             && !matches!(b.phase, Phase::Ready | Phase::Building | Phase::Arriving))
                 })
             {
@@ -474,6 +526,11 @@ impl Game {
             Command::Build { kind, at, facing } => {
                 let at = at.map(|n| (n * 2.).round() / 2.);
                 self.check_post(at, kind.radius())?;
+                if kind.great()
+                    && let Some(r) = &self.realm
+                {
+                    r.commission(self, kind)?;
+                }
                 can_place(&self.towns, side, g, at, Some(kind), None)?;
                 let path = supply_route(&self.towns, side, g, at)?;
                 let bearing = match facing {
@@ -489,7 +546,10 @@ impl Game {
                 self.towns[side].build(kind, at, path, g, bearing)?;
                 self.note(
                     side,
-                    format!("{} in Auftrag gegeben.", kind.plan().name),
+                    format!(
+                        "{} in Auftrag gegeben.",
+                        kind.plan_in(self.realm.is_some()).name
+                    ),
                     "build",
                 );
                 reroute = true;
@@ -507,11 +567,12 @@ impl Game {
                 reroute = true;
             }
             Command::Toggle { site } => {
+                let march = self.towns[side].march;
                 let b = self.towns[side]
                     .buildings
                     .get_mut(site)
                     .and_then(Option::as_mut)
-                    .filter(|b| b.built() && (b.kind.plan().output.is_some() || b.guild.is_some()))
+                    .filter(|b| b.built() && (b.yields(march).is_some() || b.guild.is_some()))
                     .ok_or("Hier ruht die Arbeit.")?;
                 b.on = !b.on;
             }
@@ -604,6 +665,20 @@ impl Game {
                     format!("{} für Trupp {id} vorgemerkt.", job.order().name),
                     "click",
                 );
+            }
+            Command::Teach { id, school } => self.teach(side, id, school)?,
+            Command::Craft { site, recipe } => {
+                let march = self.towns[side].march;
+                let b = self.towns[side]
+                    .buildings
+                    .get_mut(site)
+                    .and_then(Option::as_mut)
+                    .filter(|b| march && b.kind != Kind::Mine && b.kind.recipes().len() > 1)
+                    .ok_or("Hier gibt es nichts zu wählen.")?;
+                if recipe.is_some_and(|r| r >= b.kind.recipes().len()) {
+                    return Err("Dieses Handwerk versteht hier niemand.".into());
+                }
+                b.craft = recipe;
             }
             Command::Order { job } => {
                 self.towns[side].order(job, army, shields, mail)?;
@@ -811,6 +886,7 @@ impl Game {
                 hp: kind.hp(),
                 open: false,
                 iron: false,
+                cauldron: false,
                 quiet_after: 0,
                 a: lerp(a, b, i as f32 / n as f32),
                 b: lerp(a, b, (i + 1) as f32 / n as f32),
@@ -906,6 +982,7 @@ impl Game {
                     id: self.next_id,
                     open: false,
                     iron: false,
+                    cauldron: false,
                     quiet_after: 0,
                 });
                 self.next_id += 1;
@@ -985,7 +1062,10 @@ impl Game {
                 for kind in finished {
                     self.note(
                         side,
-                        format!("{} fertiggestellt.", kind.plan().name),
+                        format!(
+                            "{} fertiggestellt.",
+                            kind.plan_in(self.realm.is_some()).name
+                        ),
                         "ready",
                     );
                 }
@@ -1018,6 +1098,7 @@ impl Game {
             let walls = [self.towns[0].walls.len(), self.towns[1].walls.len()];
             self.battle();
             self.change_watch();
+            self.drill_step();
             if self.mode == Mode::Realm {
                 if self.towns[0].walls.len() != walls[0] {
                     self.reconnect(0);
@@ -1041,7 +1122,7 @@ impl Game {
             self.banner_step();
             if self.raid && !self.squads.iter().any(|s| s.side == 1 && !s.garrison) {
                 self.raid = false;
-                credit(&mut self.towns[0].stock, [0, 0, 0, 0, 0, 2, 6]);
+                credit(&mut self.towns[0].stock, basic([0, 0, 0, 0, 0, 2, 6]));
                 self.note(
                     0,
                     "Angriff abgewehrt · 6 Taler und 2 Eisen erbeutet.",
@@ -1062,6 +1143,36 @@ impl Game {
 pub fn configured(mode: &str, land: &str, save: Option<&str>) -> Result<Game, String> {
     configured_with(mode, land, 0, save)
 }
+/// Bring the lists of wares from older chronicles to their present length.
+fn widen(v: &mut serde_json::Value) {
+    match v {
+        serde_json::Value::Object(map) => {
+            for (key, v) in map {
+                let size = match key.as_str() {
+                    "stock" | "produced" | "spent" | "price" | "reward" | "prize" | "ledger" => {
+                        WARES
+                    }
+                    "trades" => TRADES.len(),
+                    _ => 0,
+                };
+                match v.as_array_mut() {
+                    Some(list) if size > 0 => list.resize(size, 0.into()),
+                    _ => widen(v),
+                }
+            }
+        }
+        serde_json::Value::Array(list) => list.iter_mut().for_each(widen),
+        _ => {}
+    }
+}
+
+/// A new march with its severity. A chronicle brings its own.
+pub fn founded(seed: u32, trial: u8) -> Game {
+    let mut game = Game::seeded(Mode::Realm, Landscape::March, seed);
+    game.trial = trial.min(2);
+    game
+}
+
 pub fn configured_with(
     mode: &str,
     land: &str,
@@ -1118,7 +1229,7 @@ pub fn forecast(mut state: Game, side: usize, order: Command) -> Result<String, 
         .enumerate()
         .filter_map(|(i, b)| {
             b.as_ref()
-                .filter(|b| b.travel > 0 && b.kind.plan().output.is_some())
+                .filter(|b| b.travel > 0 && b.yields(own.march).is_some())
                 .map(|_| i)
         })
         .collect();
@@ -1158,8 +1269,12 @@ mod web {
             land: &str,
             save: Option<String>,
             seed: Option<u32>,
+            trial: Option<u8>,
         ) -> Result<Self, String> {
             let seed = seed.unwrap_or_default();
+            if mode == "realm" && save.is_none() {
+                return Ok(Self(founded(seed, trial.unwrap_or(1))));
+            }
             Ok(Self(configured_with(mode, land, seed, save.as_deref())?))
         }
         pub fn duel(land: &str, seconds: u32, banners: bool) -> Result<Self, String> {

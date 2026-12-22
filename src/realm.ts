@@ -1,4 +1,14 @@
-import { built, dist, type Point, type State, type Kind, type Goods, type Building, type Ground } from './state'
+import {
+  built,
+  dist,
+  type Troop,
+  type Point,
+  type State,
+  type Kind,
+  type Goods,
+  type Building,
+  type Ground,
+} from './state'
 import type { LandmarkKind } from './world/landmarks'
 /** The steward's three offices. He leads the watch, answers plain letters
  * and keeps the larder, each until his lord takes it back. */
@@ -18,6 +28,24 @@ export type Deed =
   | { act: 'pilgrimage'; place: number }
   | { act: 'return' }
   | { act: 'steward'; duty: Duty; on: boolean }
+  | { act: 'appoint'; master: number }
+  | { act: 'dismiss' }
+  | { act: 'answer'; pay: boolean }
+export type LordKey = 'kunz' | 'wulf' | 'adelgund' | 'pankraz' | 'ottokar'
+/** Which letter an enemy writes. The words are in folk/lines.json. */
+export type Tone = 'declare' | 'paid' | 'beaten' | 'triumph' | 'oath'
+export interface Feud {
+  lord: number
+  stage: 'declared' | 'gathered' | 'marching'
+  defied: boolean
+  demand: Goods
+  declared: number
+  arrives: number
+  until: number
+  host: Troop[]
+  camp: Point | null
+  attackers: number[]
+}
 
 export interface Place {
   kind: LandmarkKind
@@ -108,7 +136,27 @@ export interface March {
   year: number
   harvest: number[]
   tithe: number
-  work: number
+  /** Ticks for the ring wall and for the stone castle. */
+  work: number[]
+  works: {
+    masters: {
+      key: 'ulrich' | 'gerlind' | 'anselm'
+      name: string
+      effect: string
+      word: string
+      fee: number
+      wage: number
+    }[]
+    /** People who pay one coin together on each pay day. */
+    tax: number
+    /** Companies that ask for no wages. */
+    household: number
+    tuition: Goods
+    lesson: number
+  }
+  feuds: { lords: { key: LordKey; name: string; pride: number }[]; notice: number[]; muster: number }
+  /** People fed by one portion, by severity. */
+  rations: number[]
   guide: Kind[]
   welcome: Goods[]
   parish: { price: Goods; works: Goods[]; duration: number }
@@ -188,7 +236,19 @@ export interface Favour {
   /** At most three, the strongest first. */
   reasons: { key: Regard; delta: number; text: string }[]
 }
-export type Regard = 'bread' | 'warmth' | 'homes' | 'villages' | 'safety' | 'feast' | 'justice' | 'alms' | 'work'
+export type Regard =
+  | 'bread'
+  | 'warmth'
+  | 'homes'
+  | 'villages'
+  | 'safety'
+  | 'feast'
+  | 'justice'
+  | 'alms'
+  | 'work'
+  | 'tribute'
+  | 'wages'
+  | 'minster'
 /** The present title and everything the next one asks for. */
 export interface Standing {
   rank: number
@@ -202,6 +262,20 @@ export interface Realm {
   steward: Steward
   favour: Favour
   standing: Standing
+  works: {
+    master: number | null
+    unpaid: boolean
+    stocked: boolean
+    /** The first ware missing for the next stage. */
+    lacks: number | null
+  }
+  feuds: {
+    foes: { met: number; beaten: number; paid: number; sworn: boolean }[]
+    current: Feud | null
+    next: number
+    count: number
+    letter: { id: number; lord: number; tone: Tone; tick: number; spoils: Goods } | null
+  }
   /** Buildings introduced so far. A hint for the menu, never a lock. */
   known: Kind[]
   guilds: { wares: number[]; until: number[]; taxes: number }
@@ -254,7 +328,7 @@ export const explored = (realm: Realm, g: Ground, x: number, z: number) => {
 export const seasons = ['Frühling', 'Sommer', 'Herbst', 'Winter']
 export const seasonIndex = (s: State, m: March) => Math.floor(s.tick / (m.year / 4))
 export const season = (s: State, m: March) =>
-  seasons[seasonIndex(s, m) % 4] + ' ' + (1204 + Math.floor(s.tick / m.year))
+  seasons[seasonIndex(s, m) % 4] + ' ' + (1404 + Math.floor(s.tick / m.year))
 export const rankName = ['Wohnturm', 'Ringburg', 'Steinburg']
 
 export const masonry = (s: State, ticks: number) => (s.realm?.diet.seals[3] === 1 ? Math.ceil(ticks / 2) : ticks)

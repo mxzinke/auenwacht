@@ -15,14 +15,14 @@ const PROJECTS: [Tale; 5] = [
                 name: "Winterkorn",
                 effect: "Eure Kornhöfe und die Dörfer unter Eurem Schutz liefern im Winter drei Säcke Korn je Fuhre statt eines.",
                 ending: "Bis zum Dach liegt Saatgut in der Scheune. Jutta gibt im Winter jedem Hof zwei Säcke mehr.",
-                price: [10, 4, 8, 0, 0, 0, 2],
+                price: basic([10, 4, 8, 0, 0, 0, 2]),
                 task: Errand::Grain,
             },
             Grant {
                 name: "Armenküche",
                 effect: "Geplünderte Orte kommen durch Juttas Suppenwagen in 45 statt 180 Sekunden wieder auf die Beine.",
                 ending: "Der erste Kessel steht über dem Feuer. Nach jedem Überfall fahren Juttas Leute den Familien zu Hilfe.",
-                price: [5, 6, 0, 2, 8, 0, 2],
+                price: basic([5, 6, 0, 2, 8, 0, 2]),
                 task: Errand::Charity,
             },
         ],
@@ -37,14 +37,14 @@ const PROJECTS: [Tale; 5] = [
                 name: "Berittene Boten",
                 effect: "Bei jedem neuen Überfall bleiben Euch 62 statt 38 Sekunden, bis die Räuber anrücken.",
                 ending: "Ida wartet mit gesattelten Pferden am Pass. Ihre Boten bringen nun früher Kunde von Räubern.",
-                price: [5, 0, 6, 0, 4, 4, 4],
+                price: basic([5, 0, 6, 0, 4, 4, 4]),
                 task: Errand::Blades,
             },
             Grant {
                 name: "Pferdewechsel",
                 effect: "Alle neuen Fuhren für Bitten und Siegel fahren um ein Drittel schneller.",
                 ending: "Die Pferde stehen zum Wechsel bereit. Die Fuhrleute kommen nun um ein Drittel schneller voran.",
-                price: [11, 0, 8, 0, 0, 3, 5],
+                price: basic([11, 0, 8, 0, 0, 3, 5]),
                 task: Errand::Beams,
             },
         ],
@@ -59,14 +59,14 @@ const PROJECTS: [Tale; 5] = [
                 name: "Kräuterkundige",
                 effect: "In unversehrten Dörfern Eurer Verbündeten versorgen die Heiler ruhende Trupps. Alle zwei Sekunden kehren fünf Punkte Stärke zurück.",
                 ending: "Alheyd hat ihr Buch weitergegeben. In jedem verbündeten Dorf versorgen Heiler die ruhende Wache.",
-                price: [4, 0, 0, 3, 8, 0, 6],
+                price: basic([4, 0, 0, 3, 8, 0, 6]),
                 task: Errand::Charity,
             },
             Grant {
                 name: "Pfadfinder",
                 effect: "Mit jedem Trupp erkundet Ihr das Land und entdeckt neue Orte im Umkreis von 30 statt 18 Schritten.",
                 ending: "Die Schwestern haben alle Pässe verzeichnet. Eure Späher blicken weiter übers Land.",
-                price: [5, 0, 0, 0, 6, 3, 7],
+                price: basic([5, 0, 0, 0, 6, 3, 7]),
                 task: Errand::Wool,
             },
         ],
@@ -81,14 +81,14 @@ const PROJECTS: [Tale; 5] = [
                 name: "Hammerwerk",
                 effect: "Alle Aufträge der Schmiede kommen doppelt so rasch voran. Das gilt auch für Trupps, die Eisen brauchen.",
                 ending: "Der Wasserhammer schlägt Tag und Nacht. Mechthild liefert den Schmieden den Stahl in halber Zeit.",
-                price: [8, 8, 0, 0, 0, 6, 4],
+                price: basic([8, 8, 0, 0, 0, 6, 4]),
                 task: Errand::Smith,
             },
             Grant {
                 name: "Bauhütte",
                 effect: "Der Bau Eurer Gebäude und der Ausbau von Burgen gehen doppelt so rasch voran. Der Anmarsch dauert wie bisher.",
                 ending: "Dietrich sägt die Quader am Bach. Mit vorgefertigten Steinen bauen die Maurer doppelt so rasch.",
-                price: [12, 12, 0, 0, 0, 3, 4],
+                price: basic([12, 12, 0, 0, 0, 3, 4]),
                 task: Errand::Stone,
             },
         ],
@@ -103,14 +103,14 @@ const PROJECTS: [Tale; 5] = [
                 name: "Gilde der Fuhrleute",
                 effect: "Ihr könnt fünf Bitten und Siegelfahrten zugleich übernehmen. Bislang waren es drei.",
                 ending: "Die Fuhrleute halten Rat in Elsbeths Haus. Fünf Aufträge können gleichzeitig auf die Reise gehen.",
-                price: [12, 5, 0, 0, 5, 2, 6],
+                price: basic([12, 5, 0, 0, 5, 2, 6]),
                 task: Errand::Beams,
             },
             Grant {
                 name: "Hafenzoll",
                 effect: "Jeder unversehrte Hafen unter Eurem Schutz zahlt bei jeder Abgabe drei Taler mehr.",
                 ending: "Am Kai hängt das Zollbrett. Die Schiffer entrichten an jedem Eurer Häfen drei Taler mehr.",
-                price: [8, 9, 0, 0, 0, 3, 7],
+                price: basic([8, 9, 0, 0, 0, 3, 7]),
                 task: Errand::Salt,
             },
         ],
@@ -156,22 +156,22 @@ const DUTIES: [Duty; 4] = [
     Duty {
         name: "Von Haus zu Haus",
         tale: "Drei verschiedene Häuser sollen Eure Hilfe erfahren. Erfüllt für jedes eine Bitte oder bringt ihm ein Siegel.",
-        prize: [0, 0, 8, 6, 12, 0, 14],
+        prize: basic([0, 0, 8, 6, 12, 0, 14]),
     },
     Duty {
         name: "Der Landfriede",
         tale: "Wehrt zwei Überfälle ab. Auch der Besuch einer eigenen Grenzwache zählt, jede Wache einmal im Amtsjahr.",
-        prize: [0, 16, 0, 0, 5, 12, 10],
+        prize: basic([0, 16, 0, 0, 5, 12, 10]),
     },
     Duty {
         name: "Ein Jahr der Einkehr",
         tale: "Führt die Pilger zu zwei verschiedenen heiligen Stätten und stiftet einmal Armenbrot in der Kirche.",
-        prize: [0, 4, 6, 5, 10, 0, 18],
+        prize: basic([0, 4, 6, 5, 10, 0, 18]),
     },
     Duty {
         name: "Die Spiele der Mark",
         tale: "Gebt ein Ritterturnier und sprecht in drei Jahreszeiten ein Urteil am Hof.",
-        prize: [14, 14, 0, 0, 0, 5, 13],
+        prize: basic([14, 14, 0, 0, 0, 5, 13]),
     },
 ];
 
@@ -373,7 +373,7 @@ impl Realm {
                     return Err("Vollendet zuerst die neue Burg.".into());
                 }
                 Need::Building(k) if !game.towns[0].has(*k) => {
-                    return Err(format!("{} fehlt noch.", k.plan().name));
+                    return Err(format!("{} fehlt noch.", k.plan_in(true).name));
                 }
                 Need::Pilgrimage if self.parish.badges[i] == 0 => {
                     return Err("Geleitet die Pilger nach Sankt Veit.".into());
@@ -481,7 +481,7 @@ impl Realm {
         let places = &game.ground().places;
         for u in &mut game.squads {
             if u.side == 0
-                && u.kind != Job::Ram
+                && !u.kind.engine()
                 && u.hp > 0
                 && u.hp < 120
                 && u.path.is_empty()

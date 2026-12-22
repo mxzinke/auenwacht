@@ -4,7 +4,7 @@ mod chronicle;
 mod updates;
 
 use auenwacht_engine::{
-    Command, Game, Landscape, Mode, apply, catalog, configured_with, forecast, landscape,
+    Command, Game, Landscape, Mode, apply, catalog, configured_with, forecast, founded, landscape,
 };
 use auenwacht_lan::Host;
 use std::{borrow::Cow, sync::Mutex};
@@ -25,8 +25,14 @@ fn new_game(
     land: String,
     save: Option<String>,
     seed: Option<u32>,
+    trial: Option<u8>,
 ) -> Result<String, String> {
-    let game = configured_with(&mode, &land, seed.unwrap_or_default(), save.as_deref())?;
+    let seed = seed.unwrap_or_default();
+    let game = if mode == "realm" && save.is_none() {
+        founded(seed, trial.unwrap_or(1))
+    } else {
+        configured_with(&mode, &land, seed, save.as_deref())?
+    };
     let data = game.snapshot();
     *state
         .local

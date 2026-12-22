@@ -1,0 +1,549 @@
+//! Feuds are declared in writing. A lord names his price and the day of his
+//! coming, gathers his host in plain sight and marches on the keep. He can
+//! be paid, met at the walls or surprised in his own camp. Whoever has been
+//! beaten often enough swears peace for good.
+use super::raids::{approach, spawn};
+use super::*;
+
+#[derive(Serialize)]
+struct Lord {
+    key: &'static str,
+    name: &'static str,
+    /// Defeats until he swears peace.
+    pride: u32,
+    #[serde(skip)]
+    host: &'static [Job],
+    #[serde(skip)]
+    least: usize,
+    #[serde(skip)]
+    oath: &'static str,
+}
+use Job::*;
+const LORDS: [Lord; 5] = [
+    Lord {
+        key: "kunz",
+        name: "Kunz Kahlfuß",
+        pride: 2,
+        host: &[Spear, Spear, Bow, Spear, Ram, Bow],
+        least: 2,
+        oath: "Kunz Kahlfuß schwört Urfehde. Seine besten Leute stehen nun in Eurem Dienst.",
+    },
+    Lord {
+        key: "wulf",
+        name: "Ritter Wulf von Krähenstein",
+        pride: 2,
+        host: &[Rider, Spear, Rider, Bow, Ram, Rider, Sword],
+        least: 3,
+        oath: "Wulf von Krähenstein schwört Urfehde. Er schenkt Euch eine Schar Reiter und verlangt die Feder zurück.",
+    },
+    Lord {
+        key: "adelgund",
+        name: "Gräfin Adelgund von Dornach",
+        pride: 2,
+        host: &[
+            Crossbow, Halberd, Crossbow, Ram, Halberd, Crossbow, Sword, Halberd,
+        ],
+        least: 5,
+        oath: "Adelgund von Dornach schwört Urfehde und schickt sechs Armbrüste. Sie seien ohnehin aus der Mode.",
+    },
+    Lord {
+        key: "pankraz",
+        name: "Abt Pankraz von Fettenau",
+        pride: 2,
+        host: &[
+            Sword, Halberd, Sword, Bow, Ram, Spear, Sword, Crossbow, Halberd,
+        ],
+        least: 6,
+        oath: "Abt Pankraz schwört Urfehde. Drei Wagen mit Würsten und Talern folgen, der vierte ging unterwegs verloren.",
+    },
+    Lord {
+        key: "ottokar",
+        name: "Herzog Ottokar der Eiserne",
+        pride: 3,
+        host: &[
+            Sword, Halberd, Gun, Crossbow, Rider, Sword, Halberd, Ram, Gun, Rider, Sword,
+        ],
+        least: 7,
+        oath: "Herzog Ottokar legt sein Schwert vor Euch nieder. Die Mark hat keinen Feind mehr, der schreiben kann.",
+    },
+];
+/// Letter to letter, by severity.
+const REST: [u32; 3] = [430 * HZ, 310 * HZ, 220 * HZ];
+/// Letter to march.
+const NOTICE: [u32; 3] = [220 * HZ, 165 * HZ, 125 * HZ];
+/// How long the host stands in its camp before it marches.
+const MUSTER: u32 = 55 * HZ;
+const SIEGE: u32 = 210 * HZ;
+const ROUT: u32 = 16 * HZ;
+
+pub(super) fn catalog() -> serde_json::Value {
+    json!({"lords":LORDS,"notice":NOTICE,"muster":MUSTER})
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Advance {
+    /// The letter has arrived and the host is still at home.
+    Declared,
+    /// Tents by the road.
+    Gathered,
+    Marching,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Feud {
+    pub lord: usize,
+    pub stage: Advance,
+    /// The answer has been sent. Without one he comes all the same.
+    pub defied: bool,
+    pub demand: Goods,
+    pub declared: u32,
+    pub arrives: u32,
+    pub until: u32,
+    pub host: Vec<Job>,
+    pub camp: Option<Point>,
+    pub attackers: Vec<u32>,
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Foe {
+    pub met: u32,
+    pub beaten: u32,
+    pub paid: u32,
+    pub sworn: bool,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Tone {
+    /// He declares the feud.
+    Declare,
+    /// He took the money.
+    Paid,
+    /// He lost.
+    Beaten,
+    /// He won.
+    Triumph,
+    /// He swears peace.
+    Oath,
+}
+/// The words themselves belong to the front end, which also speaks them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Missive {
+    pub id: u32,
+    pub lord: usize,
+    pub tone: Tone,
+    pub tick: u32,
+    pub spoils: Goods,
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Feuds {
+    pub foes: [Foe; 5],
+    pub current: Option<Feud>,
+    /// Tick of the next letter. Zero as long as nobody has heard of you.
+    pub next: u32,
+    pub count: u32,
+    pub letter: Option<Missive>,
+    pub routed: Vec<u32>,
+    pub gone: u32,
+}
+
+impl Feuds {
+    pub(super) fn valid(&self, game: &Game) -> bool {
+        let g = game.ground();
+        self.count < 1_000_000
+            && self.routed.len() <= 16
+            && self.letter.as_ref().is_none_or(|l| {
+                l.lord < LORDS.len() && l.tick <= game.tick && l.spoils.iter().all(|&n| n <= LIMIT)
+            })
+            && self.current.as_ref().is_none_or(|f| {
+                f.lord < LORDS.len()
+                    && f.attackers.len() <= 16
+                    && f.host.len() <= 16
+                    && f.demand.iter().all(|&n| n <= LIMIT)
+                    && f.declared <= game.tick
+                    && f.camp.is_none_or(|p| g.index(p).is_some())
+            })
+    }
+    fn write(&mut self, tick: u32, lord: usize, tone: Tone, spoils: Goods) {
+        self.letter = Some(Missive {
+            id: self.letter.as_ref().map_or(0, |l| l.id) + 1,
+            lord,
+            tone,
+            tick,
+            spoils,
+        });
+    }
+}
+
+impl Realm {
+    /// The keep itself is under attack, by whomever.
+    pub(crate) fn besieged(&self) -> bool {
+        self.attack.as_ref().is_some_and(|a| a.place.is_none())
+            || self
+                .feuds
+                .current
+                .as_ref()
+                .is_some_and(|f| f.stage == Advance::Marching)
+    }
+    /// Bandits stay at home while a real army is on the road.
+    pub(super) fn overshadowed(&self, tick: u32) -> bool {
+        self.feuds
+            .current
+            .as_ref()
+            .is_some_and(|f| f.arrives < tick + MUSTER + 60 * HZ)
+    }
+    /// The steward sees a host at the gate as he sees any other raid.
+    pub(super) fn siege(&self, tick: u32) -> Option<Incursion> {
+        let f = self.feuds.current.as_ref()?;
+        (f.stage == Advance::Marching || f.stage == Advance::Gathered && f.arrives < tick + 12 * HZ)
+            .then(|| Incursion {
+                camp: None,
+                bands: f.host.len() as u8,
+                place: None,
+                goal: gate(0),
+                arrives: f.arrives,
+                until: f.until,
+                attackers: f.attackers.clone(),
+                plunder: 0,
+                limit: 0,
+            })
+    }
+
+    pub(super) fn feud_step(&mut self, game: &mut Game) {
+        self.rout(game);
+        let trial = usize::from(game.trial.min(2));
+        if self.feuds.current.is_none() {
+            if self.feuds.foes.iter().all(|f| f.sworn) {
+                self.feuds.next = 0;
+                return;
+            }
+            if self.feuds.next == 0 {
+                // Fame travels slowly. Nobody robs a man without a market.
+                if self.chapter >= 8 || game.tick >= YEAR + YEAR / 4 {
+                    self.feuds.next = game.tick + [120, 75, 40][trial] * HZ;
+                }
+                return;
+            }
+            if game.tick >= self.feuds.next && self.attack.is_none() {
+                self.declare(game, trial);
+            }
+            return;
+        }
+        let f = self.feuds.current.as_ref().unwrap();
+        match f.stage {
+            Advance::Declared if game.tick + MUSTER >= f.arrives => self.gather(game, trial),
+            Advance::Gathered => {
+                let fallen = self.broken(game);
+                if fallen {
+                    self.conclude(game, true);
+                } else if game.tick >= self.feuds.current.as_ref().unwrap().arrives {
+                    self.advance(game);
+                }
+            }
+            Advance::Marching => {
+                let lost = game.towns[0].castle == 0 && game.towns[0].under_fire > 0;
+                let late = game.tick >= f.until;
+                if lost {
+                    self.conclude(game, false);
+                } else if late || self.broken(game) {
+                    self.conclude(game, true);
+                } else if game.tick.is_multiple_of(2 * HZ) {
+                    self.press_on(game);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn declare(&mut self, game: &mut Game, trial: usize) {
+        // Two of them are always at odds with you, the milder one first.
+        let open: Vec<_> = (0..LORDS.len())
+            .filter(|&i| !self.feuds.foes[i].sworn)
+            .take(2)
+            .collect();
+        let lord = if self.feuds.count < 2 {
+            open[0]
+        } else {
+            open[self.feuds.count as usize % open.len()]
+        };
+        let l = &LORDS[lord];
+        let foe = &self.feuds.foes[lord];
+        let size = (l.least + foe.beaten as usize * 2 + foe.met.min(2) as usize + trial)
+            .saturating_sub(1)
+            .max(2);
+        let host: Vec<_> = l.host.iter().copied().cycle().take(size.min(13)).collect();
+        let claims = self.visits.iter().filter(|v| v.claimed).count() as u32;
+        let coins = 8 + 6 * lord as u32 + 5 * foe.paid + claims;
+        let demand = with(
+            with(EMPTY, COINS, coins.min(90)),
+            BREAD,
+            4 + 4 * lord as u32,
+        );
+        let arrives = game.tick + NOTICE[trial];
+        self.feuds.foes[lord].met += 1;
+        self.feuds.count += 1;
+        self.feuds.current = Some(Feud {
+            lord,
+            stage: Advance::Declared,
+            defied: false,
+            demand,
+            declared: game.tick,
+            arrives,
+            until: arrives + SIEGE,
+            host,
+            camp: None,
+            attackers: vec![],
+        });
+        self.feuds.write(game.tick, lord, Tone::Declare, EMPTY);
+        self.record(
+            game,
+            format!("{} hat Euch die Fehde erklärt.", l.name),
+            None,
+            "warning",
+        );
+    }
+
+    pub(super) fn answer(&mut self, game: &mut Game, pay: bool) -> Result<(), String> {
+        let f = self
+            .feuds
+            .current
+            .as_mut()
+            .filter(|f| f.stage == Advance::Declared && !f.defied)
+            .ok_or("Dafür ist es zu spät.")?;
+        if !pay {
+            f.defied = true;
+            return Ok(());
+        }
+        game.towns[0].pay(f.demand)?;
+        let lord = f.lord;
+        self.feuds.current = None;
+        self.feuds.foes[lord].paid += 1;
+        self.feuds.next = game.tick + REST[usize::from(game.trial.min(2))] * 5 / 4;
+        self.favour.yielded = Some(game.tick);
+        self.feuds.write(game.tick, lord, Tone::Paid, EMPTY);
+        self.record(
+            game,
+            format!(
+                "{} nahm Euer Geld. Beim nächsten Mal wird es teurer.",
+                LORDS[lord].name
+            ),
+            None,
+            "trade",
+        );
+        Ok(())
+    }
+
+    fn gather(&mut self, game: &mut Game, trial: usize) {
+        let f = self.feuds.current.as_ref().unwrap();
+        let (lord, host) = (f.lord, f.host.clone());
+        let from = if lord == 0 {
+            PLACES
+                .iter()
+                .position(|p| p.kind == Camp)
+                .unwrap_or_default()
+        } else {
+            court::HEARTH[lord]
+        };
+        let camp = [38., 32., 26., 20.]
+            .into_iter()
+            .find_map(|reach| {
+                approach(game, from, gate(0), reach)
+                    .map(|a| a.0)
+                    .filter(|&p| game.ground().index(p).is_some())
+            })
+            .unwrap_or_else(|| game.place(from).door());
+        let g = game.ground();
+        let mut spots: Vec<Point> = vec![];
+        let mut cells: Vec<_> = g.area(camp, 9.).collect();
+        cells.sort_by_key(|&i| ((distance(g.point(i), camp) * 100.) as u32, i));
+        for i in cells {
+            let p = g.point(i);
+            if !matches!(g.zone(p), WATER | CLIFF)
+                && !game.towns[0]
+                    .buildings
+                    .iter()
+                    .flatten()
+                    .any(|b| b.blocks(p, 0.))
+                && spots.iter().all(|&q| distance(p, q) >= 1.9)
+            {
+                spots.push(p);
+            }
+        }
+        spots.resize(host.len().max(spots.len()), camp);
+        let beaten = self.feuds.foes[lord].beaten;
+        let hp = ([68, 88, 108][trial] + 6 * lord as u32 + 6 * beaten).min(120);
+        let mut ids = vec![];
+        for (k, &kind) in host.iter().enumerate() {
+            let hp = if kind == Ram { 140 } else { hp };
+            ids.push(spawn(game, spots[k], kind, hp, true));
+            let u = game.squads.last_mut().unwrap();
+            u.shield = lord > 0 && k % 2 == 0 && !kind.engine();
+            u.mail = lord >= 3 && k % 3 == 1 && !kind.engine();
+            u.feats = if lord == 4 { 2 } else { 0 };
+            if kind == Rider {
+                u.formation = Formation::Wedge;
+            }
+        }
+        let g = game.ground();
+        self.reveal(camp, 13., g);
+        let f = self.feuds.current.as_mut().unwrap();
+        f.stage = Advance::Gathered;
+        f.camp = Some(camp);
+        f.attackers = ids;
+        self.record(
+            game,
+            format!(
+                "{} schlägt an der Straße sein Lager auf. Noch schlafen dort alle.",
+                LORDS[lord].name
+            ),
+            None,
+            "warning",
+        );
+    }
+
+    fn advance(&mut self, game: &mut Game) {
+        let f = self.feuds.current.as_mut().unwrap();
+        f.stage = Advance::Marching;
+        let (lord, ids, camp) = (f.lord, f.attackers.clone(), f.camp.unwrap_or(gate(0)));
+        game.raid = true;
+        // While the host storms the gate, a troop looks for easier prey.
+        let prey = game.towns[0]
+            .buildings
+            .iter()
+            .enumerate()
+            .filter_map(|(i, b)| {
+                let b = b.as_ref()?;
+                (b.built() && b.yields(true).is_some()).then_some((i, b.at))
+            })
+            .min_by_key(|b| (distance(b.1, camp) * 100.) as u32)
+            .map(|b| b.0);
+        for (k, id) in ids.into_iter().enumerate() {
+            let Some(u) = game.squads.iter_mut().find(|u| u.id == id && u.hp > 0) else {
+                continue;
+            };
+            u.garrison = false;
+            u.post = None;
+            let raider = k % 4 == 1 && !u.kind.engine();
+            let target = prey
+                .filter(|_| raider)
+                .map_or(Target::Castle, |site| Target::Workshop { site });
+            let _ = game
+                .march(1, &[id], gate(0), Some(target))
+                .or_else(|_| game.march(1, &[id], gate(0), Some(Target::Castle)));
+        }
+        game.note(
+            2,
+            format!("{} rückt an! Alle Mann ans Tor!", LORDS[lord].name),
+            "warning",
+        );
+    }
+    fn press_on(&mut self, game: &mut Game) {
+        for id in self.feuds.current.as_ref().unwrap().attackers.clone() {
+            if game.squads.iter().any(|u| {
+                u.id == id
+                    && u.hp > 0
+                    && u.target.is_none()
+                    && u.path.is_empty()
+                    && u.post.is_none()
+            }) {
+                let _ = game.march(1, &[id], gate(0), Some(Target::Castle));
+            }
+        }
+    }
+    /// A host gives up long before its last man has fallen.
+    fn broken(&self, game: &Game) -> bool {
+        let f = self.feuds.current.as_ref().unwrap();
+        let standing = game
+            .squads
+            .iter()
+            .filter(|u| u.hp > 0 && f.attackers.contains(&u.id));
+        let men: Vec<_> = standing.collect();
+        men.iter().filter(|u| !u.kind.engine()).count() * 4 <= f.host.len()
+            || men.iter().map(|u| u.hp).sum::<u32>() < 26 * f.host.len() as u32
+    }
+
+    fn conclude(&mut self, game: &mut Game, won: bool) {
+        let f = self.feuds.current.take().unwrap();
+        let trial = usize::from(game.trial.min(2));
+        let name = LORDS[f.lord].name;
+        game.raid = self.attack.is_some();
+        self.feuds.next = game.tick + REST[trial];
+        let home = f.camp.unwrap_or(gate(0));
+        self.feuds.routed = vec![];
+        self.feuds.gone = game.tick + ROUT;
+        for id in f.attackers {
+            let _ = game.march(1, &[id], home, None);
+            if let Some(u) = game.squads.iter_mut().find(|u| u.id == id && u.hp > 0) {
+                u.routed = true;
+                u.garrison = true;
+                self.feuds.routed.push(id);
+            }
+        }
+        if !won {
+            self.sack(game);
+            self.feuds.write(game.tick, f.lord, Tone::Triumph, EMPTY);
+            self.record(
+                game,
+                format!("{name} hat das Tor gebrochen und Eure Kammern geleert."),
+                None,
+                "warning",
+            );
+            return;
+        }
+        let l = f.lord as u32;
+        let foe = &mut self.feuds.foes[f.lord];
+        foe.beaten += 1;
+        let sworn = foe.beaten >= LORDS[f.lord].pride;
+        foe.sworn = sworn;
+        let mut spoils = with(with(EMPTY, COINS, 8 + 6 * l + 3 * foe.beaten), IRON, 2 + l);
+        self.renown += 5 + 3 * l;
+        self.favour.saved = Some(game.tick);
+        if let Some(c) = self.diet.ongoing(game.tick) {
+            c.defended = (c.defended + 1).min(2);
+        }
+        if sworn {
+            self.renown += 10 + 4 * l;
+            match f.lord {
+                0 | 1 => {
+                    let kind = if f.lord == 0 { Spear } else { Rider };
+                    if game.army(0).0 < game.towns[0].muster_roll() {
+                        game.muster(0, kind);
+                        let u = game.squads.last_mut().unwrap();
+                        u.shield = true;
+                        u.feats = 2;
+                    }
+                }
+                2 => spoils[CROSSBOWS] += 6,
+                3 => {
+                    spoils[BREAD] += 30;
+                    spoils[COINS] += 15;
+                }
+                _ => spoils[COINS] += 50,
+            }
+        }
+        credit(&mut game.towns[0].stock, spoils);
+        let tone = if sworn { Tone::Oath } else { Tone::Beaten };
+        self.feuds.write(game.tick, f.lord, tone, spoils);
+        let text = if sworn {
+            LORDS[f.lord].oath.to_string()
+        } else {
+            format!(
+                "{name} ist geschlagen. {} Taler und {} Eisen bleiben auf dem Feld zurück.",
+                spoils[COINS], spoils[IRON]
+            )
+        };
+        self.record(game, text, None, "ready");
+    }
+    fn rout(&mut self, game: &mut Game) {
+        if !self.feuds.routed.is_empty()
+            && (game.tick >= self.feuds.gone
+                || !game
+                    .squads
+                    .iter()
+                    .any(|u| self.feuds.routed.contains(&u.id) && !u.path.is_empty()))
+        {
+            let gone = std::mem::take(&mut self.feuds.routed);
+            game.squads.retain(|u| !gone.contains(&u.id));
+        }
+    }
+}

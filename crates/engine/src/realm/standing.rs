@@ -33,7 +33,7 @@ const LADDER: [Rung; 5] = [
         castles: 0,
         allies: 0,
         favour: 0,
-        gift: [6, 6, 0, 0, 5, 0, 4],
+        gift: basic([6, 6, 0, 0, 5, 0, 4]),
         tale: "Ihr seid nun Burgherr. Die Nachbarn schicken Holz, Stein, 4 Taler und einen Korb voll Speise.",
     },
     Rung {
@@ -43,7 +43,7 @@ const LADDER: [Rung; 5] = [
         castles: 0,
         allies: 1,
         favour: 50,
-        gift: [0, 0, 0, 0, 0, 5, 12],
+        gift: basic([0, 0, 0, 0, 0, 5, 12]),
         tale: "Ihr seid nun Freiherr. Die Schmiede bringen 5 Eisen, die Dörfer legen 12 Taler dazu. Vor Aufregung hat der Schreiber das Siegel verkleckst.",
     },
     Rung {
@@ -53,7 +53,7 @@ const LADDER: [Rung; 5] = [
         castles: 2,
         allies: 3,
         favour: 55,
-        gift: [0, 0, 0, 0, 0, 0, 25],
+        gift: basic([0, 0, 0, 0, 0, 0, 25]),
         tale: "Der Landtag ruft Euch zum Grafen aus. Jedes Haus der Mark schenkt Euch sein Vertrauen und 5 Taler.",
     },
     Rung {
@@ -63,7 +63,7 @@ const LADDER: [Rung; 5] = [
         castles: 3,
         allies: 5,
         favour: 65,
-        gift: [0, 0, 0, 0, 25, 0, 30],
+        gift: basic([0, 0, 0, 0, 25, 0, 30]),
         tale: "Fünf Häuser heben Euch auf den Schild. Ihr seid Fürst der Hirschmark! Heute zahlt niemand sein Bier.",
     },
 ];

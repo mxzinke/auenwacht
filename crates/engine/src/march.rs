@@ -378,10 +378,11 @@ pub fn atlas(seed: u32) -> &'static Atlas {
         return land;
     }
     // Draw without holding the lock. Whoever finishes first is kept.
-    let made = (seed != 0)
+    let mut made = (seed != 0)
         .then(|| wilds::explore(seed))
         .flatten()
         .unwrap_or_else(first);
+    made.ground.prospect();
     let mut lands = LANDS.lock().unwrap();
     find(&lands).unwrap_or_else(|| {
         let land: &'static Atlas = Box::leak(Box::new(made));
@@ -402,6 +403,7 @@ pub(crate) fn sheet() -> Ground {
         biome: vec![0; n],
         roads: vec![false; n],
         ways: vec![],
+        veins: vec![],
         places: vec![],
         crofts: vec![],
     }
