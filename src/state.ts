@@ -46,6 +46,7 @@ export type Command =
   | { type: 'envoy' | 'horn' | 'surrender' | 'continue' }
 
 export interface Building {
+  guild?: { trade: number; left: number; made: number }
   name?: string
   rank: 0 | 1 | 2
   masons: number

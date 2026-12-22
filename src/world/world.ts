@@ -25,6 +25,7 @@ import type { Aperture } from './stands'
 import { water, WaterMirror } from './water'
 import { house, construction, sails } from './houses'
 import { fittings } from './trades'
+import { storefront } from './guilds'
 import { FloraPaint } from './canopy'
 import { vegetation, Flora } from './nature'
 import { Kit, type FineWork } from './kit'
@@ -291,7 +292,8 @@ export class World {
           : castle(side, t.keep, t.infirmary)
         : b.kind === 'tower'
           ? watchtower(side, manned)
-          : house(b.kind, i, side, ornate, ends)
+          : house(b.kind, i, side, ornate, ends, !!b.guild)
+    if (b.guild) storefront(m, b.guild.trade, i, b.kind === 'gable')
     if (
       ornate &&
       built(b) &&
@@ -359,7 +361,7 @@ export class World {
       state.towns
         .map(
           t =>
-            t.buildings.map(b => b && [built(b), b.rank, b.masons > 0]).join('/') +
+            t.buildings.map(b => b && [built(b), b.rank, b.masons > 0, b.guild?.trade]).join('/') +
             '-' +
             t.keep +
             t.infirmary +
@@ -431,6 +433,7 @@ export class World {
           this.landscape.y(...b.at).toFixed(4),
           built(b),
           b.bearing ?? b.path.at(-2),
+          b.guild?.trade,
           upgrade,
         ].join(':')
         add(id, () => this.building(b, i, s, state, manned, ends))

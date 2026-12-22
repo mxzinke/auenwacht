@@ -59,7 +59,7 @@ export function roof(
     m.box(0, h + 0.025, 0, w * 1.103, 0.115, 0.15, tint(color, 0.98), style)
   })
 }
-function cottage(m: HouseKit, k: Kind, id: number, side: number) {
+function cottage(m: HouseKit, k: Kind, id: number, side: number, shop: boolean) {
   const rng = new Random(67 * id + 121)
   const farm = k === 'farm',
     smith = k === 'smithy',
@@ -136,7 +136,7 @@ function cottage(m: HouseKit, k: Kind, id: number, side: number) {
       if (j === 0) {
         door(m, -width * 0.212, 0.016, front + 0.037, 0.63, 1.09, wood ? Oak : shutter)
         windowBox(m, 0.43, 0.85, front + 0.031, 0.45, 0.53, shutter)
-        if (!baker) planter(m, 0.44, 0.55, front + 0.17)
+        if (!baker && !shop) planter(m, 0.44, 0.55, front + 0.17)
         if (!high) {
           m.box(0, (h + 0.39) * 0.5, front + 0.043, 0.098, h - 0.36, 0.098, Wood)
         }
@@ -182,7 +182,7 @@ function cottage(m: HouseKit, k: Kind, id: number, side: number) {
   } else {
     crate(m, -1.46, 0, 0.77, 0.94)
     barrel(m, -1.64, 0.01, 0.25, 1.22)
-    if (house) barrel(m, 1.23, 0.02, 1.31)
+    if (house && !shop) barrel(m, 1.23, 0.02, 1.31)
   }
 }
 function awning(m: Kit, x: number, y: number, z: number, w: number, d: number, c: number) {
@@ -321,15 +321,15 @@ function works(m: HouseKit, mine: boolean) {
     crate(m, 0.24, 0, 1.74)
   }
 }
-export function house(kind: Kind, id: number, side: number, ornate = true, ends?: number[]) {
-  if (kind === 'gable') return gable(id, ornate, ends)
+export function house(kind: Kind, id: number, side: number, ornate = true, ends?: number[], shop = false) {
+  if (kind === 'gable') return gable(id, ornate, ends, shop)
   if (kind === 'church') return church(side, ornate)
   if (kind === 'stable') return stable(side, ornate)
   const m = new HouseKit()
   if (kind === 'market') market(m, side)
   else if (kind === 'mill') mill(m)
   else if (kind === 'quarry' || kind === 'mine') works(m, kind === 'mine')
-  else cottage(m, kind, id, side)
+  else cottage(m, kind, id, side, shop)
   return m
 }
 export function construction() {

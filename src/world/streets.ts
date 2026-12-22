@@ -3,7 +3,7 @@ import { Kit, type Vec } from './kit'
 import type { Land } from './land'
 import { Skin } from './materials'
 import { Random, hash } from './random'
-import { Oak, tint, Wood } from './palette'
+import { tint } from './palette'
 
 export interface Lane {
   a: Point
@@ -96,17 +96,6 @@ export function verge(land: Land, lane: Lane, fine: boolean) {
           k.quad(a, pt(l - 0.009, v, -0.014), pt(l - 0.009, v + d, -0.014), b, tint(color, 0.612))
         }
       }
-    }
-    // A seat outside the house at the end of the lane.
-    if (seed > 0.622 && fine) {
-      const side = -Math.sign(site % 3 === 0 ? 1 : -1)
-      const [x0, y, z0] = pt(x + 0.734 * side, -0.506, 0.013)
-      k.at(x0, y, z0, face, () => {
-        for (const n of [-1, 1]) {
-          k.box(0.209 * n, 0.104, 0, 0.066, 0.247, 0.199, Wood, Skin.Wood)
-          k.box(0, 0.229, n * 0.052, 0.61, 0.039, 0.096, Oak, Skin.Board)
-        }
-      })
     }
   })
   return k

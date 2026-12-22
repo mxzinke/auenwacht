@@ -1,0 +1,164 @@
+import type { App } from '../app'
+import { beside, built, dist, time, type Building } from '../state'
+import { action, can, cost, describe } from './icons'
+import { band, btn, card, meter, note, row } from './folio'
+
+const wares = ['Fässer Bier', 'Wagenräder', 'Werksteine']
+const singular = ['Fass Bier', 'Wagenrad', 'Werkstein']
+const privileges = ['Dünnbier ausschenken', 'Karren ausrüsten', 'Wehrbauten stärken']
+const service = [
+  'Die Burgküche spart bei jeder Mahlzeit ein Brot, bis auf das letzte.',
+  'Träger eilen mit neuen Karren um ein Drittel rascher zwischen Betrieben und Lagern hin und her.',
+  'Das Burgtor, die Mauern und die Türme erleiden rund ein Viertel weniger Schaden.',
+]
+const engravings = [
+  '<path d="M8 9Q4 19 8 29Q17 32 26 29Q30 19 26 9M7 13Q17 16 27 13M7 25Q17 28 27 25M13 11Q10 19 13 30M21 11Q24 19 21 30"/><ellipse cx="17" cy="9" rx="9" ry="3"/>',
+  '<circle cx="17" cy="18" r="13"/><circle cx="17" cy="18" r="10.7"/><path d="M17 7v22M6 18h22M9 10l16 16M9 26l16-16"/><circle cx="17" cy="18" r="3" fill="#204142"/>',
+  '<path d="m3 13 17-8 11 6v11l-17 9-11-7zM3 13l11 6 17-8M14 19v12M6 17l5 3M7 21l3 2M17 21l6-3"/>',
+]
+const crest = (i: number) =>
+  '<svg viewBox="0 0 34 36" class="guild-mark" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +
+  engravings[i] +
+  '</svg>'
+const families = (a: App) => a.town.buildings.flatMap((b, i) => (b?.guild ? [{ b, i, w: b.guild }] : []))
+function room(a: App) {
+  const m = a.catalog.march!.guilds
+  const n = families(a).length
+  const need = n === 0 ? m.prestige : n * m.step
+  return a.state.realm!.renown < need
+    ? 'Für den nächsten Bürgerbrief braucht Ihr ' + need + ' Ansehen.'
+    : a.town.residents + 3 > a.town.homes
+      ? 'Die Familie braucht drei freie Wohnplätze. Baut ein weiteres Haus.'
+      : ''
+}
+const shares = (a: App, b: Building) => {
+  if (b.kind !== 'gable') return false
+  const face = Math.round(((b.bearing ?? 0) * 4) / Math.PI)
+  return [-1, 1].some(sign => {
+    const point = beside(b.at, (face + 8) % 8, sign)
+    return a.town.buildings.some(
+      h => h?.guild && h.on && h.kind === 'gable' && h.bearing === b.bearing && h.travel && dist(h.at, point) < 0.01
+    )
+  })
+}
+function task(a: App, b: Building) {
+  const r = a.state.realm!.guilds,
+    w = b.guild!
+  if (!b.on) return 'Arbeit ruht'
+  if (!b.travel) return 'Weg versperrt'
+  if (!a.town.stock[4]) return 'Brot fehlt'
+  if (r.wares[w.trade] >= a.catalog.march!.guilds.limit) return 'Truhe gefüllt'
+  if (!w.left) return 'Zutaten fehlen'
+  return time(w.left)
+}
+
+export function citizenship(a: App, b: Building, site: number) {
+  const m = a.catalog.march!.guilds,
+    g = b.guild,
+    r = a.state.realm!.guilds
+  if (g) {
+    const i = g.trade
+    return card(
+      'Stube der ' + m.names[i],
+      band(singular[i] + ' · ' + g.made + ' gefertigt', task(a, b)) +
+        meter(1 - g.left / m.work) +
+        band('Je Werk', cost(m.recipes[i], a.town.stock)) +
+        note(
+          (shares(a, b)
+            ? 'Die Nachbarstube bringt Kundschaft. Die Familie zahlt je Werk zwei Taler.'
+            : 'Die Familie zahlt je Werk einen Taler.') +
+            ' In der Truhe liegen ' +
+            r.wares[i] +
+            ' von ' +
+            m.limit +
+            '.'
+        ) +
+        row(
+          btn('toggle:' + site, b.on ? 'Arbeit anhalten' : 'Weiterarbeiten'),
+          btn('panel:guilds', 'Zunfthaus', true)
+        ) +
+        row(btn('dialog:farewell', 'Familie ziehen lassen'))
+    )
+  }
+  const why = b.travel ? room(a) : 'Erst muss der Weg zum Haus wieder frei sein.'
+  const admission = can(m.price, a.town.stock)
+  return card(
+    'Ein Bürgerbrief',
+    band('Für den Einzug', cost(m.price, a.town.stock)) +
+      note(
+        'Drei Bewohner ziehen ein. Jede Minute liefert die Familie ein Werk und einen Taler. Tür an Tür mit einer zweiten Werkstatt im Giebelhaus zahlt sie zwei.'
+      ) +
+      (why
+        ? note(why)
+        : !admission
+          ? note('Es fehlen Mittel für den Einzug. Legt ' + describe(m.price) + ' bereit.')
+          : '') +
+      m.names
+        .map((name, i) =>
+          action(
+            'serve:settle:' + site + ':' + i,
+            name + ' aufnehmen',
+            crest(i) +
+              '<span><b>' +
+              name +
+              ' aufnehmen</b><small>Je ' +
+              singular[i] +
+              '</small></span>' +
+              cost(m.recipes[i], a.town.stock),
+            'choice guild-bid',
+            !!why || !admission,
+            service[i]
+          )
+        )
+        .join('') +
+      row(btn('panel:guilds', 'Zum Zunfthaus'))
+  )
+}
+
+export function guildhall(a: App) {
+  const r = a.state.realm!,
+    m = a.catalog.march!.guilds,
+    g = r.guilds,
+    list = families(a)
+  const home = a.town.buildings.findIndex(
+    b => b && (b.kind === 'house' || b.kind === 'gable') && built(b) && b.travel > 0 && !b.guild
+  )
+  const head =
+    band(list.length + ' Familien · ' + r.renown + ' Ansehen', g.taxes + ' Taler Abgaben') +
+    note(
+      room(a) ||
+        'Wählt ein Haus für den nächsten Bürgerbrief. In einer Gasse mit benachbarten Werkstätten verdoppeln sich die Abgaben.'
+    ) +
+    row(home >= 0 ? btn('site:' + home, 'Freies Haus zeigen', true) : '', btn('tool:gable', 'Eine Gasse bauen'))
+  return (
+    head +
+    m.names
+      .map((name, i) => {
+        const remaining = g.until[i] - a.state.tick,
+          shops = list.filter(({ w }) => w.trade === i)
+        const stock = g.wares[i]
+        return card(
+          '<span class="guild-heading">' + crest(i) + name + '</span>',
+          band(
+            stock + ' ' + (stock === 1 ? singular[i] : wares[i]),
+            remaining > 0 ? 'Noch ' + time(remaining) : 'Je Werk ' + cost(m.recipes[i], a.town.stock)
+          ) +
+            note(service[i]) +
+            (remaining <= 0
+              ? row(
+                  btn(
+                    'serve:grant:' + i,
+                    privileges[i] + ' · ' + m.dues + ' für ' + time(m.term),
+                    stock >= m.dues,
+                    stock < m.dues
+                  )
+                )
+              : '') +
+            (shops.length
+              ? row(...shops.map(({ i: site, b }) => btn('site:' + site, 'Stube ' + site + ' · ' + task(a, b))))
+              : note('Noch keine Familie im Ort.'))
+        )
+      })
+      .join('')
+  )
+}

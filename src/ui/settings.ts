@@ -11,6 +11,7 @@ export type Panel =
   | 'army'
   | 'castle'
   | 'ledger'
+  | 'guilds'
   | 'site'
   | 'wall'
   | 'squads'
@@ -39,6 +40,7 @@ export type Dialog =
   | 'surrender'
   | 'abandon'
   | 'erase'
+  | 'farewell'
   | 'exit'
 export type Tool = 'road' | Kind | Fort
 export type Selection = Hit | { type: 'troops'; ids: number[] }

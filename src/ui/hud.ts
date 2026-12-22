@@ -58,7 +58,7 @@ function inventory(a: App) {
           ? amount + ' von ' + town.homes + ' Wohnplätzen belegt'
           : goods[i] + ' · ' + amount + ' von ' + a.catalog.limit
       return action(
-        'panel:ledger',
+        i === 7 && a.state.realm ? 'panel:guilds' : 'panel:ledger',
         goods[i] + ' ' + amount,
         goodIcon(i) + '<b>' + amount + extra + '</b>',
         'stock g' + i + (i === 4 && amount === 0 ? ' short' : ''),
@@ -148,7 +148,7 @@ function bar(a: App) {
       const on =
         active === p ||
         (p === 'army' && active === 'squads') ||
-        (p === 'ledger' && active === 'journal') ||
+        (p === 'ledger' && (active === 'journal' || active === 'guilds')) ||
         (p === 'castle' && active === 'wall')
       return action(
         'panel:' + p,

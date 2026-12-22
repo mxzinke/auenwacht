@@ -917,8 +917,17 @@ impl Game {
             r.village_watch(self, &mut hits);
         }
         self.strikes.retain(|s| tick.saturating_sub(s.at) < 10);
-        for h in hits {
+        for mut h in hits {
             let enemy = 1 - h.side;
+            if enemy == 0
+                && matches!(
+                    h.hit,
+                    Target::Castle | Target::Tower { .. } | Target::Wall { .. }
+                )
+                && self.realm.as_ref().is_some_and(|r| r.guilds.stone(tick))
+            {
+                h.damage = (h.damage * 3).div_ceil(4);
+            }
             let town = &mut self.towns[enemy];
             match h.hit {
                 Target::Castle => {

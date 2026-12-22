@@ -1,5 +1,6 @@
 import { crop, harvest, forging, buildingTime } from '../realm'
 import { stronghold } from './names'
+import { guildhall, citizenship } from './guilds'
 import { exchange, kitchen } from './borough'
 import type { App } from '../app'
 import {
@@ -80,6 +81,7 @@ export const names: Record<Panel, string> = {
   army: 'Garnison',
   castle: 'Burg & Wehrbau',
   ledger: 'Vorräte',
+  guilds: 'Zünfte',
   site: 'Betrieb',
   wall: 'Wehrbau',
   squads: 'Truppbefehle',
@@ -329,6 +331,7 @@ function site(a: App) {
       button('beside-left:' + sel.index, 'Links anbauen') +
       button('beside-right:' + sel.index, 'Rechts anbauen') +
       '</div>'
+  if (a.state.realm && (k === 'house' || k === 'gable') && built(b)) html += citizenship(a, b, sel.index)
   if (!b.travel) html += tip('Lasst einen Durchgang oder setzt ein Tor, damit die Träger wieder zu Euch gelangen.')
   html +=
     '<div class="row">' +
@@ -340,7 +343,7 @@ function site(a: App) {
       'demolish:' + sel.index,
       built(b) ? 'Abreißen' : 'Widerrufen',
       false,
-      a.units.some(u => u.station === sel.index)
+      !!b.guild || a.units.some(u => u.station === sel.index)
     ) +
     '</div>'
   return html
@@ -718,8 +721,9 @@ function trade(a: App) {
 function ledger(a: App, log = false) {
   const t = a.town
   const head =
-    title(log ? 'Meldungen' : 'Vorräte', symbol(14)) +
-    `<div class="row tabs">${tab(a, 'ledger', 'Waren')}${tab(a, 'journal', 'Meldungen')}${tab(a, 'goal', 'Auftrag')}</div>`
+    title(a.panel === 'guilds' ? 'Das Zunfthaus' : log ? 'Meldungen' : 'Vorräte', symbol(14)) +
+    `<div class="row tabs">${tab(a, 'ledger', 'Waren')}${a.state.realm ? tab(a, 'guilds', 'Zünfte') : ''}${tab(a, 'journal', 'Meldungen')}${tab(a, 'goal', 'Auftrag')}</div>`
+  if (a.panel === 'guilds' && a.state.realm) return head + guildhall(a)
   if (log)
     return (
       head +
@@ -862,6 +866,7 @@ export function panel(a: App) {
       return site(a)
     case 'wall':
       return wall(a)
+    case 'guilds':
     case 'ledger':
       return ledger(a)
     case 'journal':

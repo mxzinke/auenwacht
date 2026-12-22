@@ -1295,6 +1295,11 @@ export class App {
         } else if (await this.command({ type: 'demolish', site: n })) this.clear()
         break
       }
+      case 'confirm-farewell':
+        this.dismiss()
+        if (this.selected?.type === 'building' && this.selected.side === this.side)
+          await this.command({ type: 'deed', deed: { act: 'leave', site: this.selected.index } })
+        break
       case 'confirm-erase':
         this.dismiss()
         if (await this.command({ type: 'demolish', site: this.erase })) this.clear()

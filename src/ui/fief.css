@@ -373,3 +373,30 @@
   filter: none;
   cursor: default;
 }
+.guild-heading,
+.choice.guild-bid {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.choice.guild-bid {
+  width: 100%;
+  margin: 6px 0;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 6px 9px;
+}
+.choice.guild-bid .cost {
+  margin-left: auto;
+}
+.guild-bid small {
+  display: block;
+  color: var(--gold);
+}
+#panel .guild-mark {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 34px;
+  color: #efd192;
+  filter: drop-shadow(0 1px 1px #000b);
+}

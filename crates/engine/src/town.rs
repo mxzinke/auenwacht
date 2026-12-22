@@ -20,6 +20,8 @@ pub enum Phase {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct SiteState {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guild: Option<crate::realm::Workshop>,
     pub kind: Kind,
     /// Only castles bear a name. The name belongs to the site, so a change
     /// of rank, a new garrison or a different camera cannot change it.
@@ -72,6 +74,7 @@ impl SiteState {
     fn new(kind: Kind, at: Point, path: Vec<Point>, rich: bool) -> Self {
         Self {
             kind,
+            guild: None,
             name: String::new(),
             rank: if kind == Kind::Castle { 2 } else { 0 },
             masons: 0,
@@ -277,6 +280,9 @@ impl Town {
             if b.built() {
                 self.homes += b.kind.beds();
             }
+            if b.guild.is_some() {
+                self.residents += 3;
+            }
             if b.kind.needs_worker() {
                 self.residents += 1;
             }
@@ -388,6 +394,9 @@ impl Town {
             .ok_or("Hier steht kein Gebäude.")?;
         if !b.kind.buildable(self.march) {
             return Err("Dieses Gebäude bleibt erhalten.".into());
+        }
+        if b.guild.is_some() {
+            return Err("Entlasst erst die Familie aus dem Bürgereid.".into());
         }
         if b.kind.beds() > 0 && b.built() && self.residents + b.kind.beds() > self.homes {
             return Err("Das Haus wird noch bewohnt.".into());
@@ -574,12 +583,15 @@ impl Town {
             if b.phase == Phase::Working && (!b.on || hungry && tick.is_multiple_of(3)) {
                 continue;
             }
-            let pace = if b.phase == Phase::Building && diet.is_some_and(|d| d.masons()) {
-                2
-            } else if b.phase == Phase::Working {
-                realm.map_or(1, |r| r.borough.pace(tick))
-            } else {
-                1
+            let pace = match b.phase {
+                Phase::Building if diet.is_some_and(|d| d.masons()) => 2,
+                Phase::Returning | Phase::Delivering
+                    if tick.is_multiple_of(3) && realm.is_some_and(|r| r.guilds.carts(tick)) =>
+                {
+                    2
+                }
+                Phase::Working => realm.map_or(1, |r| r.borough.pace(tick)),
+                _ => 1,
             };
             if b.left > pace {
                 self.buildings[i].as_mut().unwrap().left = b.left - pace;

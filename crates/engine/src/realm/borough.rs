@@ -86,7 +86,7 @@ impl Borough {
             1
         }
     }
-    fn supper(&mut self, game: &mut Game) {
+    fn supper(&mut self, game: &mut Game, drink: bool) {
         let now = game.tick;
         let army = game.army(0).0 as u32;
         let t = &mut game.towns[0];
@@ -99,6 +99,7 @@ impl Borough {
             2 => regular + regular.div_ceil(2),
             _ => regular,
         } + if winter { t.residents.div_ceil(10) } else { 0 };
+        let bread = bread.saturating_sub(u32::from(drink)).max(1);
         let wood = if winter { t.residents.div_ceil(3) } else { 0 };
         let eaten = bread.min(t.stock[BREAD]);
         // Never burn the last building timbers when no forester can work.
@@ -140,7 +141,7 @@ impl Realm {
             self.borough.trades = [0; 8];
         }
         if game.tick.is_multiple_of(MEAL) {
-            self.borough.supper(game);
+            self.borough.supper(game, self.guilds.cellar(game.tick));
         }
         if game.tick.is_multiple_of(YEAR) {
             self.borough.cold = false;

@@ -1049,3 +1049,6 @@ mod defence;
 
 #[path = "realm/borough.rs"]
 mod borough;
+
+#[path = "realm/guilds.rs"]
+mod guilds;

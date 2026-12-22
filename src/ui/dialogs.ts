@@ -899,6 +899,14 @@ export function dialog(a: App) {
             button('dismiss', 'Zurück') +
             button('leave', 'Schließen', true) +
             '</div>'
+    case 'farewell':
+      return (
+        title('Die Familie ziehen lassen?') +
+        '<p>Das Haus bleibt stehen. Drei Plätze werden frei. Die Mittel für den Einzug und die begonnene Arbeit erhaltet Ihr nicht zurück.</p><div class="row">' +
+        button('dismiss', 'Behalten') +
+        button('confirm-farewell', 'Ziehen lassen', true) +
+        '</div>'
+      )
     case 'erase':
       return (
         title('Gebäude abreißen?') +

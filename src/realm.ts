@@ -3,14 +3,15 @@ import type { LandmarkKind } from './world/landmarks'
 export type Gift = 'fields' | 'forge' | 'trade'
 export type Deed =
   | { act: 'claim'; place: number }
-  | { act: 'raise'; site: number }
+  | { act: 'raise' | 'leave'; site: number }
+  | { act: 'settle'; site: number; option: number }
   | { act: 'alliance' | 'reconcile' | 'hear'; house: number }
   | { act: 'seal'; house: number; option: number }
   | { act: 'marry'; house: number; gift: Gift }
   | { act: 'tourney' }
   | { act: 'accept' | 'recall' | 'decline'; id: number }
   | { act: 'escort'; id: number; squad: number }
-  | { act: 'charter' | 'found' | 'pledge' | 'fare'; option: number }
+  | { act: 'charter' | 'found' | 'pledge' | 'fare' | 'grant'; option: number }
   | { act: 'pilgrimage'; place: number }
   | { act: 'return' }
 
@@ -79,6 +80,17 @@ interface Charge {
   done: boolean
 }
 export interface March {
+  guilds: {
+    price: Goods
+    prestige: number
+    step: number
+    work: number
+    limit: number
+    names: string[]
+    recipes: Goods[]
+    dues: number
+    term: number
+  }
   borough: { meal: number; rounds: number; prices: number[][][] }
   diet: { tales: Tale[]; duties: { name: string; tale: string; prize: Goods }[]; winter: number }
   places: Place[]
@@ -152,6 +164,7 @@ export interface Pilgrims {
   wait: 'danger' | 'road' | null
 }
 export interface Realm {
+  guilds: { wares: number[]; until: number[]; taxes: number }
   borough: { serving: number; next: number; cold: boolean; short: boolean; trades: number[] }
   diet: { seals: (number | null)[]; honours: number[]; charge: Charge | null; rounds: number }
   parish: {

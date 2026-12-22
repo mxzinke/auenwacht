@@ -62,8 +62,8 @@ export function kitchen(a: App) {
     winter = Math.floor(when / (m.year / 4)) % 4 === 3
   const basic = Math.ceil((t.residents + a.units.length) / (when < m.year / 4 ? 9 : 4))
   const fuel = winter ? Math.ceil(t.residents / 3) : 0
-  const bread = [Math.ceil(basic / 2), basic, basic + Math.ceil(basic / 2)].map(
-    n => n + (winter ? Math.ceil(t.residents / 10) : 0)
+  const bread = [Math.ceil(basic / 2), basic, basic + Math.ceil(basic / 2)].map(n =>
+    Math.max(1, n + (winter ? Math.ceil(t.residents / 10) : 0) - (s.realm!.guilds.until[0] > when ? 1 : 0))
   )
   const choices = fare.map((name, i) => {
     const price = cost([0, 0, 0, 0, bread[i]], t.stock)
@@ -87,6 +87,9 @@ export function kitchen(a: App) {
       'Aus der Burgküche',
       band('Mahlzeit in ' + time(toMeal), need) +
         row(...choices) +
+        (s.realm!.guilds.until[0] > when
+          ? note('Die Schenke gibt Dünnbier aus. Die Köchin spart ein Brot je Mahlzeit, bis auf das letzte.')
+          : '') +
         note(
           effect +
             ' Die Wahl gilt von der nächsten Mahlzeit an. Schmale Kost, Kälte oder Mangel verlangsamen die Arbeit um ein Viertel. Ein Festmahl beschleunigt sie um ebenso viel.'

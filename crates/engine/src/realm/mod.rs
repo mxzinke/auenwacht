@@ -4,6 +4,7 @@ mod borough;
 mod court;
 mod diet;
 mod errands;
+mod guilds;
 mod parish;
 mod raids;
 
@@ -20,6 +21,7 @@ pub use borough::Borough;
 pub use court::{Festival, Gift, House};
 pub use diet::Diet;
 pub use errands::{Errand, Petition, Wagon};
+pub use guilds::{Guilds, Workshop};
 pub use parish::Parish;
 pub use raids::Incursion;
 use serde::{Deserialize, Serialize};
@@ -108,7 +110,7 @@ pub(crate) fn catalog() -> serde_json::Value {
         })
         .collect();
     json!({"places":places,"crofts":crate::march::CROFTS,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
-        "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog()})
+        "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog()})
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -132,6 +134,9 @@ pub enum Deed {
     Seal { house: usize, option: usize },
     Pledge { option: usize },
     Fare { option: usize },
+    Settle { site: usize, option: usize },
+    Leave { site: usize },
+    Grant { option: usize },
 }
 
 #[derive(Default, Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -156,6 +161,8 @@ pub struct Realm {
     pub diet: Diet,
     #[serde(default)]
     pub borough: Borough,
+    #[serde(default)]
+    pub guilds: Guilds,
     pub renown: u32,
     pub chapter: usize,
     pub quests: u32,
@@ -198,6 +205,7 @@ impl Game {
             parish: Parish::default(),
             diet: Diet::default(),
             borough: Borough::default(),
+            guilds: Guilds::default(),
             renown: 0,
             chapter: 0,
             quests: 0,
@@ -235,6 +243,9 @@ impl Game {
             Deed::Recall { id } => r.recall(self, id).map(|_| false),
             Deed::Decline { id } => r.decline(self, id).map(|_| false),
             Deed::Seal { house, option } => r.propose(self, house, option).map(|_| false),
+            Deed::Settle { site, option } => r.settle(self, site, option).map(|_| false),
+            Deed::Leave { site } => r.leave(self, site).map(|_| false),
+            Deed::Grant { option } => r.guilds.grant(self, option).map(|_| false),
             Deed::Fare { option } => r.borough.fare(option).map(|_| false),
             Deed::Pledge { option } => r.pledge(self, option).map(|_| false),
             Deed::Found { option } => r.fund(self, option).map(|_| false),
@@ -282,6 +293,7 @@ impl Game {
             r.patrol(self);
             r.court_step(self);
         }
+        r.guilds.work(self);
         r.raid_step(self);
         r.parish_step(self);
         r.petition_step(self);
@@ -316,6 +328,7 @@ impl Realm {
                 .is_none_or(|w| self.visits[w.place].known)
             && self.valid_missions(g)
             && self.borough.valid()
+            && self.guilds.valid(state.tick)
             && self.valid_diet(state)
             && self.valid_court()
             && self.valid_raid(state)

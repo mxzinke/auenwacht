@@ -3,7 +3,7 @@ import type { Vec } from './kit'
 import { Skin } from './materials'
 import { Dark, Gold, Metal, Oak, Wood, tint } from './palette'
 import { ridge, roofPlane } from './shingles'
-import { Random, tau } from './random'
+import { Random, hash, tau } from './random'
 
 // Shared walls stay blank. The two outer elevations of a row have their
 // own windows. Joining or splitting two rows changes the exposed sides.
@@ -19,7 +19,7 @@ const rows = [
 
 export const entrance = (id: number) => (id % 3 === 0 ? 0.533 : -0.536)
 
-export function gable(id: number, ornate = true, ends = [-1, 1]) {
+export function gable(id: number, ornate = true, ends = [-1, 1], shop = false) {
   const m = new HouseKit(),
     r = new Random(id * 37879 + 105)
   const [lime, tile, shutters] = rows[id % rows.length]
@@ -45,8 +45,16 @@ export function gable(id: number, ornate = true, ends = [-1, 1]) {
   windowBox(m, -gate, 0.768, 1.007, 0.519, 0.481, stone ? 0 : shutters, step)
   if (ornate) {
     if (step) arch(m, gate, 0.945, 1.047, 0.41, 0.074, 0.132, 9, 0xc79962, 0.134)
-    if (id % 3 === 1) planter(m, -gate, 0.433, 1.172)
-    else {
+    if (!shop && hash(id, 47) > 0.622) {
+      m.at(-0.734 * direction, 0, 1.38, 0, () => {
+        for (const n of [-1, 1]) {
+          m.box(0.209 * n, 0.104, 0, 0.066, 0.247, 0.199, Wood, Skin.Wood)
+          m.box(0, 0.229, n * 0.052, 0.61, 0.039, 0.096, Oak, Skin.Board)
+        }
+      })
+    }
+    if (!shop && id % 3 === 1) planter(m, -gate, 0.433, 1.172)
+    else if (!shop) {
       m.box(-gate, 0.411, 1.143, 0.759, 0.057, 0.342, trim, Skin.Wood)
       for (const n of [-1, 1]) {
         const x = -gate + n * 0.293

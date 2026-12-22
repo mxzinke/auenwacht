@@ -1201,7 +1201,9 @@ export class People {
         const moving = walking && steps > 0 && steps < Math.abs(x - end)
         const u = walking ? (back ? end - steps : x + steps) : x
         const out = walking ? clamp(Math.min(steps, Math.abs(x - end) - steps) / 0.64) : 0
-        const v = -0.205 + (back ? 0.151 : 0.473) * out * out * (3 - 2 * out)
+        const v =
+          -0.205 +
+          ((house.guild || homes[next]?.guild ? 0.56 : 0) + (back ? 0.151 : 0.473)) * out * out * (3 - 2 * out)
         const yaw = face + (moving ? (back ? -1 : 1) * Math.PI * 0.5 : Math.PI - 0.144 * Math.sin(t + i))
         const cargo = (i + j) % 3 === 1 && walking && !back ? 4 : undefined
         this.draw(
@@ -1337,6 +1339,33 @@ export class People {
         if (b.phase === 'returning')
           this.walk(this.steps[side][i], d, t, n, false, b.kind === 'mill' ? 2 : b.kind === 'bakery' ? 3 : undefined)
         if (b.phase === 'arriving') this.walk(this.steps[side][i], d, t, n, false, 0)
+        if (
+          b.guild &&
+          b.on &&
+          town.stock[4] &&
+          state.realm &&
+          state.realm.guilds.wares[b.guild.trade] < this.land.march!.guilds.limit
+        ) {
+          const face = b.bearing ?? 0
+          const worker = b.kind === 'gable' ? -entrance(i) : 0.548
+          const x = worker - 0.098 * Math.sign(worker)
+          const swing = Math.sin(t * 0.732 + n)
+          const brewer = b.guild.trade === 0
+          this.draw(
+            project(b.at, face, x, b.kind === 'gable' ? 1.814 : 1.923),
+            face + Math.PI + 0.127 * swing,
+            t,
+            0,
+            n + 3,
+            undefined,
+            undefined,
+            0,
+            undefined,
+            0.965,
+            brewer ? Math.max(0, swing) : 0,
+            brewer || swing < -0.48 ? undefined : 'hammer'
+          )
+        }
         if (b.phase === 'building') {
           const a = t * 0.95
           if (b.kind === 'gable') {

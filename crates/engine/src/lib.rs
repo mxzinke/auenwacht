@@ -322,6 +322,7 @@ impl Game {
                         } else {
                             !b.name.is_empty()
                         }
+                        || b.guild.as_ref().is_some_and(|w| !town.march || !w.valid(b))
                         || b.rank > 2
                         || b.masons > 60 * HZ
                         || b.bearing
@@ -478,7 +479,7 @@ impl Game {
                     .buildings
                     .get_mut(site)
                     .and_then(Option::as_mut)
-                    .filter(|b| b.built() && b.kind.plan().output.is_some())
+                    .filter(|b| b.built() && (b.kind.plan().output.is_some() || b.guild.is_some()))
                     .ok_or("Hier ruht die Arbeit.")?;
                 b.on = !b.on;
             }
