@@ -1,9 +1,10 @@
 import { roofPlane } from './shingles'
 import { Kit, type Vec } from './kit'
 import { HouseKit, flowers, lantern } from './details'
-import { Bark, Dark, Gold, Ink, Leaf, Metal, Oak, Stone, Wood, banner, tint } from './palette'
+import { Bark, Dark, Gold, Ink, Metal, Oak, Stone, Wood, banner, tint } from './palette'
 import { Skin } from './materials'
 import { Random, tau } from './random'
+import { creeper, shrub, tussock } from './props'
 
 /* Small Romanesque parish church, about 1200. Local layout, entrance to +Z:
  *
@@ -1050,66 +1051,43 @@ function churchyard(m: HouseKit, rich: boolean) {
       [0.02, 0.05, 1.7],
     ])
       m.beam([0, 0.85, 0], [dx, y, dz], 0.055, Bark)
-    const leaves = rich ? 18 : 10
-    for (let i = 0; i < leaves; i++) {
-      const t = i / leaves,
-        a = i * 2.4,
-        q = Math.sqrt(1 - t) * lime * 0.95,
-        k = lime * rng.n(0.4, 0.55) * (rich ? 1 : 1.2)
+    for (let i = 0; i < 6; i++) {
+      const a = i * 2.4,
+        q = i ? lime * 0.5 : 0,
+        w = lime * 0.56
       // Keep every cushion of leaves inside the churchyard wall.
-      let bx = -1.12 + 0.1 + Math.sin(a) * q,
-        bz = -1.45 + 0.08 + Math.cos(a) * q
-      const reach = Math.hypot(bx, bz),
-        fit = Math.min(1, (2.43 - k) / reach)
+      let bx = -1.02 + Math.sin(a) * q,
+        bz = -1.37 + Math.cos(a) * q
+      const fit = Math.min(1, (2.38 - w) / Math.hypot(bx, bz))
       bx = bx * fit + 1.12
       bz = bz * fit + 1.45
-      m.blob(
-        bx,
-        1.62 + (t - 0.45) * lime * 1.25,
-        bz,
-        k,
-        k * 0.86,
-        k,
-        tint(0x6f9a3a, 0.74 + t * 0.4 + (i % 3) * 0.07),
-        0.46,
-        0.2,
-        Skin.Leaves
-      )
+      shrub(m, bx, 1.0 + lime * 0.24 * (i % 4), bz, w, lime * 1.2, {
+        tone: tint(0x5f8636, 0.86 + 0.05 * i),
+        seed: i + 11,
+        leaves: 0.7,
+      })
     }
   })
   // Yews by the gate and green along the foot of the walls.
   for (const s of [-1, 1]) {
     const x = s * 0.85,
       z = 1.95
-    m.blob(x, yard + 0.2, z, 0.2, 0.26, 0.2, tint(0x3f6a35, 1 + s * 0.05), 0.5, 0.18, Skin.Leaves)
-    if (rich) m.blob(x, yard + 0.46, z, 0.13, 0.17, 0.13, tint(0x4a7a3c, 1.05), 0.55, 0.18, Skin.Leaves)
+    shrub(m, x, yard, z, 0.17, 0.62, { tone: tint(0x3a5c33, 1 + s * 0.05), seed: 5 + s, leaves: 1.3 })
   }
   const green = rich ? 34 : 16
   for (let i = 0; i < green; i++) {
     const a = 0.3 + ((tau - 0.6) * i) / green,
       k = close - rng.n(0.16, 0.26)
-    m.blob(
+    tussock(
+      m,
       Math.sin(a) * k,
       yard,
       Math.cos(a) * k,
-      rng.n(0.1, 0.2),
-      rng.n(0.04, 0.1),
-      0.12,
-      tint(0x7d9a45, rng.n(0.8, 1.15)),
-      0.7,
-      0.16,
-      Skin.Leaves
+      rng.n(0.13, 0.2),
+      i,
+      tint(0x68863a, rng.n(0.8, 1.15)),
+      rich && i % 3 === 0 ? rng.pick([0xfcf1c1, 0xf5c445, 0xd95a40, 0xb48fd6]) : undefined
     )
-    if (rich && i % 3 === 0)
-      m.blob(
-        Math.sin(a) * k,
-        yard + 0.09,
-        Math.cos(a) * k,
-        0.025,
-        0.025,
-        0.025,
-        rng.pick([0xfcf1c1, 0xf5c445, 0xd95a40, 0xb48fd6])
-      )
   }
   for (const [x, z] of [
     [-0.6, 1.25],
@@ -1119,26 +1097,12 @@ function churchyard(m: HouseKit, rich: boolean) {
     [-1.75, -0.6],
     [1.75, -0.7],
   ])
-    m.blob(x, yard + 0.02, z, 0.16, 0.08, 0.14, tint(Leaf, rng.n(1.05, 1.3)), 0.6, 0.18, Skin.Leaves)
+    shrub(m, x, yard - 0.02, z, 0.14, 0.17, { tone: tint(0x5f7f36, rng.n(0.9, 1.15)) })
   if (rich) {
     flowers(m, -0.75, yard, 1.08, 6, 7)
     flowers(m, 0.88, yard, 1.08, 6, 9)
     // Ivy climbing the tower corner and a bench in the sun.
-    for (let i = 0; i < 16; i++) {
-      const t = i / 16
-      m.blob(
-        tower.x - tower.half + 0.1 + Math.sin(i * 1.7) * 0.07 + t * 0.06,
-        0.15 + t * 2.2,
-        tower.half + 0.02,
-        0.11 * (1 - t * 0.5),
-        0.13 * (1 - t * 0.4),
-        0.05,
-        tint(Leaf, rng.n(0.85, 1.25)),
-        0.55,
-        0.2,
-        Skin.Leaves
-      )
-    }
+    creeper(m, tower.x - tower.half + 0.14, 0.05, tower.half + 0.005, 2.5, 0.2, 4)
     m.at(-1.3, yard, 1.05, 0.05, () => {
       m.box(0, 0.2, 0, 0.62, 0.05, 0.18, Oak, Skin.Wood)
       for (const s of [-1, 1]) m.box(s * 0.25, 0.09, 0, 0.06, 0.18, 0.15, Stone, Skin.Rock)

@@ -721,7 +721,7 @@ impl Realm {
                 (0..7).all(|i| q.price[i] == 0 || stock[i] >= q.price[i] + reserve[i])
                     && self.visits[q.place].known
                     && (!matches!(q.task, Errand::Watch | Errand::Escort)
-                        || self.companion(game, PLACES[q.place].door()).is_some())
+                        || self.companion(game, game.place(q.place).door()).is_some())
             })
             .map(|q| (q.reward[COINS] + 2 * q.fame, q.id))
             .collect();

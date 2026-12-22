@@ -17,7 +17,7 @@ const stamps = [
   '<path d="m9 30 18-21 2 2-17 21ZM10 10l2-2 19 22-3 2ZM6 18Q8 9 19 5M21 5q9 2 13 13"/>',
   '<path d="M20 6v19M7 24l4 5q9 2 17 0l6-6q-15 4-27 1ZM17 10l-8 11 8 1zM23 8l8 13-8 1zM19 6h7l-4 2M8 33q6-2 12 0t12 0"/>',
 ]
-function wax(i: number, lit: boolean) {
+export function wax(i: number, lit: boolean) {
   return (
     '<span class="wax wax-' +
     i +
@@ -89,6 +89,11 @@ function requirement(a: App, i: number, need: Need): [boolean, string, string, s
       return [r.parish.badges[j] > 0, 'Wallfahrt nach ' + title, 'book:parish', 'Zur Kirche']
   }
 }
+export const answerable = (a: App, i: number) =>
+  a.catalog.march!.diet.tales[i].needs.every(n => requirement(a, i, n)[0]) &&
+  !a.state.realm!.wagons.some(
+    w => w.quest.seal !== undefined && w.quest.place === a.catalog.march!.diet.tales[i].place
+  )
 function check(done: boolean, text: string, id: string, label: string) {
   return (
     '<div class="duty' +

@@ -149,8 +149,8 @@ impl Realm {
         if self.parish.badges[i] == game.tick / YEAR + 1 {
             return Err("Im kommenden Frühling könnt Ihr erneut dorthin pilgern.".into());
         }
-        let p = PLACES[i];
-        let g = ground(game.land);
+        let p = game.place(i);
+        let g = game.ground();
         let t = &game.towns[0];
         let mut sites = churches(t).collect::<Vec<_>>();
         sites.sort_by_key(|b| (distance(b.at, p.at) * 100.) as u32);
@@ -225,11 +225,11 @@ impl Realm {
             return;
         };
         let i = w.place;
-        let p = PLACES[i];
+        let p = game.place(i);
         if w.redraw || w.wait == Some(Delay::Road) && game.tick.is_multiple_of(3 * HZ) {
             w.redraw = false;
             if let Some(mut path) =
-                Grid::new(ground(game.land), &game.towns, 0, Travel::Supply).route(w.at, p.door())
+                Grid::new(game.ground(), &game.towns, 0, Travel::Supply).route(w.at, p.door())
             {
                 w.left = length(&path);
                 w.duration = w.duration.max(w.left);
@@ -265,7 +265,7 @@ impl Realm {
             }
             w.left = w.left.saturating_sub(1);
             if game.tick.is_multiple_of(HZ) {
-                self.reveal(w.at, 8., ground(game.land));
+                self.reveal(w.at, 8., game.ground());
             }
             if w.road.is_empty() {
                 let first = self.parish.badges[i] == 0;

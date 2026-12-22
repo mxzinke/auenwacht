@@ -1,9 +1,12 @@
-import { HouseKit, arch, chimney, door, lantern, planter, windowBox } from './details'
+import { HouseKit, arch, chimney, door, lantern, planter, spall, windowBox } from './details'
 import type { Vec } from './kit'
 import { Skin } from './materials'
 import { Dark, Gold, Metal, Oak, Wood, tint } from './palette'
+import { log } from './props'
 import { ridge, roofPlane } from './shingles'
 import { Random, hash, tau } from './random'
+import { clamp } from '../state'
+import { blend, hewn } from './sculpt'
 
 // Shared walls stay blank. The two outer elevations of a row have their
 // own windows. Joining or splitting two rows changes the exposed sides.
@@ -30,6 +33,9 @@ export function gable(id: number, ornate = true, ends = [-1, 1], shop = false) {
   const h = r.n(2.511, 2.77),
     rise = r.n(1.151, 1.522),
     peak = h + rise
+  // Party walls stand straight, only the ridge has sunk behind the gable.
+  const sag = r.n(0.03, 0.085)
+  m.bend = ([x, y, z]) => [x, y - sag * clamp((y - h) / rise) * Math.max(0, 1 - (z / 1.1) ** 2), z]
   const masonry = step ? 0xa35a3d : lime
   const skin = tile === 0x45596b || tile === 0x556376 ? Skin.Slate : Skin.Tile
   const stone = step || id % 7 === 4
@@ -70,6 +76,26 @@ export function gable(id: number, ornate = true, ends = [-1, 1], shop = false) {
         }
     }
   }
+  // Quoins: every corner of the footing is one large dressed stone.
+  if (ornate)
+    m.finish((k, royal) => {
+      const q = new Random(id * 71)
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1])
+          for (let j = 0; j < (royal ? 2 : 1); j++)
+            hewn(
+              k,
+              sx * (1.15 - 0.05 * (j % 2)),
+              j * 0.17 - 0.03,
+              sz * (0.96 - 0.05 * ((j + 1) % 2)),
+              j % 2 ? 0.34 : 0.22,
+              0.165,
+              j % 2 ? 0.2 : 0.32,
+              0,
+              q.pick([0xa8987f, 0x978a7a, 0xb5a58b]),
+              id + j + sx * 3 + sz
+            )
+    })
   // Carved corbels carry the projecting beams of the first storey.
   for (const end of [0, Math.PI])
     m.at(0, 0, 0, end, () => {
@@ -79,7 +105,6 @@ export function gable(id: number, ornate = true, ends = [-1, 1], shop = false) {
         m.box(x, 1.195, 1.037, 0.115, 0.143, 0.302, trim, Skin.Wood)
         if (ornate) {
           m.beam([x, 0.989, 0.985], [x, 1.183, 1.13], 0.083, beam)
-          m.box(x, 1.231, 1.191, 0.094, 0.035, 0.01, Gold)
         }
       }
       for (const s of [-1, 1]) {
@@ -171,7 +196,16 @@ export function gable(id: number, ornate = true, ends = [-1, 1], shop = false) {
       b: Vec = [s * 1.183, h - 0.055, s * d],
       c: Vec = [0, peak, s * d],
       e: Vec = [0, peak, -s * d]
-    m.quad(a, b, c, e, tile, skin, [0.743, 0.815, 1.03, 1.009])
+    for (let i = 0; i < 6; i++)
+      m.quad(
+        blend(a, b, i / 6),
+        blend(a, b, (i + 1) / 6),
+        blend(e, c, (i + 1) / 6),
+        blend(e, c, i / 6),
+        tile,
+        skin,
+        [0.78, 0.78, 1.02, 1.02]
+      )
     roofPlane(m, a, b, c, e, tile, skin, id + s)
     m.beam(a, b, 0.096, Dark, 0.087)
     m.beam(a, e, 0.094, Dark, 0.114)
@@ -193,6 +227,7 @@ export function gable(id: number, ornate = true, ends = [-1, 1], shop = false) {
             m.beam([wing * 0.953, 1.325, 1.238], [wing * 0.664, 1.528, 1.238], 0.066, trim)
             m.beam([wing * 0.953, h - 0.049, 1.242], [wing * 0.712, h - 0.292, 1.242], 0.078, beam)
           }
+          if (!step && (id + s * wing) % 3 === 0) spall(m, wing * 0.71, 1.42, 1.212, 0.12, lime, id + wing)
           windowBox(m, wing * 0.488, 1.933, 1.251, 0.361, 0.515, step ? 0 : shutters, step, (id + s + wing) % 3 === 0)
         }
         windowBox(m, side * 0.466, 0.737, 1.221, 0.356, 0.41, shutters, stone)
@@ -206,13 +241,12 @@ export function gable(id: number, ornate = true, ends = [-1, 1], shop = false) {
               const x = side * (-0.48 + 0.178 * (i + j * 0.5 - 1.5)),
                 y = 0.179 + j * 0.154
               const z = 1.437 + 0.023 * Math.sin(i + id + j * 3)
-              m.tube([x, y, 1.194], [x, y, z], 0.086, 0.092, tint(Wood, 0.82), Skin.Wood, 8)
-              m.tube([x, y, z], [x, y, z + 0.004], 0.078, 0.078, i % 2 ? 0xb6854f : 0xc69b6b, Skin.Plain, 8)
+              log(m, [x, y, 1.194], [x, y, z], 0.086, i * 3 + j * 7 + id, 8)
             }
         }
       })
   }
-  m.box(0, peak + 0.022, 0, 0.122, 0.094, 2.418, tile, skin)
+  for (let i = 0; i < 6; i++) m.box(0, peak + 0.022, (i - 2.5) * 0.403, 0.122, 0.094, 0.403, tile, skin)
   ridge(m, [0, peak + 0.012, -1.216], [0, peak + 0.012, 1.216], tile)
   chimney(m, r.pick([-0.489, 0.456]), h + 0.234, -0.529, rise + 0.039, id % 3 === 1)
   if (ornate && id % 3 !== 0 && !step)

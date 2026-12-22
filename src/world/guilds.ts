@@ -1,8 +1,9 @@
-import { barrel } from './details'
+import { barrel, wheel } from './details'
 import { type Kit, type Vec } from './kit'
 import { Skin } from './materials'
-import { Dark, Ink, Cream, Gold, Metal, Oak, Stone, Wood, tint } from './palette'
+import { Dark, Ink, Cream, Gold, Metal, Oak, tint } from './palette'
 import { Random, tau } from './random'
+import { hewn, rubble } from './sculpt'
 import { entrance } from './gable'
 
 // A sign hangs perpendicular to the row, so a traveller sees its mark
@@ -13,22 +14,19 @@ function rim(m: Kit, r: number, w: number, col: number, n = 20) {
   const edge = (i: number): Vec => [Math.cos((tau * i) / n) * r, Math.sin((tau * i) / n) * r, 0]
   for (let i = 0; i < n; i++) m.tube(edge(i), edge(i + 1), w, w, col, Skin.Plain, 6, false)
 }
-function spokes(m: Kit, r: number, sign: boolean) {
+/** The wainwright's mark: a small gilded wheel. */
+function spokes(m: Kit, r: number) {
   const w = r * 0.058
-  rim(m, r, w * 1.42, sign ? Gold : Metal, sign ? 16 : 24)
-  if (!sign) rim(m, r - w * 1.38, w * 1.36, Oak, 24)
-  const n = sign ? 8 : 12
-  for (let j = 0; j < n; j++) {
-    const c = Math.cos((tau * j) / n),
-      s = Math.sin((tau * j) / n)
-    m.tube([0, 0, 0], [r * c, r * s, 0], w * 1.11, w * 0.82, sign ? Gold : Oak, Skin.Wood, 6, false)
+  rim(m, r, w * 1.42, Gold, 16)
+  for (let j = 0; j < 8; j++) {
+    const a = (tau * j) / 8
+    m.tube([0, 0, 0], [r * Math.cos(a), r * Math.sin(a), 0], w * 1.11, w * 0.82, Gold, Skin.Plain, 6, false)
   }
-  m.tube([0, 0, -r * 0.22], [0, 0, r * 0.22], r * 0.211, r * 0.192, sign ? Cream : Wood, Skin.Wood, 10)
-  if (!sign) m.tube([0, 0, r * 0.185], [0, 0, r * 0.279], r * 0.114, r * 0.096, Metal)
+  m.tube([0, 0, -r * 0.22], [0, 0, r * 0.22], r * 0.211, r * 0.192, Cream, Skin.Wood, 10)
 }
 function signwork(m: Kit, i: number) {
   if (i === 1) {
-    spokes(m, 0.143, true)
+    spokes(m, 0.143)
     return
   }
   if (i === 0) {
@@ -107,41 +105,22 @@ export function storefront(m: Kit, trade: number, id: number, urban: boolean) {
       m.box(0, 0.154, 0.181, 0.742, 0.289, 0.313, Dark, Skin.Board)
       m.box(0, 0.318, 0.188, 0.769, 0.05, 0.334, Oak, Skin.Wood)
       m.at(0, 0.341, 0.409, -0.11, () => {
-        spokes(m, 0.301, false)
+        // A finished wheel waits in front, its successor leans half spoked.
+        wheel(m, 0, 0, 0.02, 0.301)
         m.finish(k => {
+          wheel(k, 0.31, 0.05, -0.16, 0.26, 6, -1, 0.5)
           for (let i = 0; i < 5; i++)
             k.beam([-0.267, 0.01 + i * 0.024, -0.244], [0.167, 0.007 + i * 0.022, -0.131], 0.027, Oak)
         })
       })
     } else {
+      // The mason's banker: rough ashlar below, a dressed block on top.
       const random = new Random(31 + id)
-      for (let j = 0; j < 2; j++)
-        for (let i = 0; i < 2; i++) {
-          const w = i + j === 0 ? 0.332 : 0.302
-          m.box(
-            (i - 0.5) * 0.341 + j * 0.012,
-            0.121 + j * 0.18,
-            0.209,
-            w,
-            0.176,
-            0.32,
-            tint(Stone, random.n(0.86, 1.19)),
-            Skin.Stone,
-            0.797
-          )
-        }
+      for (let i = 0; i < 2; i++)
+        hewn(m, (i - 0.5) * 0.36, 0, 0.21, 0.34, 0.2, 0.33, 0, tint(0xb0a48f, random.n(0.86, 1.1)), i + id)
+      hewn(m, 0.02, 0.2, 0.2, 0.44, 0.2, 0.3, 0.06, 0xc3b79f, 5 + id)
       m.finish(k => {
-        for (let i = 0; i < 11; i++)
-          k.blob(
-            random.n(-0.346, 0.294),
-            0.041,
-            random.n(0.335, 0.494),
-            0.049,
-            0.021,
-            0.043,
-            tint(Stone, random.n(0.83, 1.25)),
-            Skin.Stone
-          )
+        rubble(k, 0, 0, 0.42, 0.42, 0.13, 12, 0xb9ad97, id + 2)
         k.beam([-0.251, 0.437, 0.086], [0.204, 0.442, 0.271], 0.033, Oak)
         k.beam([0.229, 0.459, 0.203], [0.169, 0.461, 0.336], 0.074, Metal)
       })

@@ -2,6 +2,8 @@ import { HouseKit, barrel, chimney, door, lantern, windowBox } from './details'
 import { roof } from './houses'
 import type { Kit, Vec } from './kit'
 import { Skin } from './materials'
+import { basket as creel } from './props'
+import { limb, paint, scaled } from './sculpt'
 import { Cream, Dark, Gold, Metal, Oak, Straw, Wood, tint } from './palette'
 import { Random, smooth, tau } from './random'
 
@@ -19,38 +21,40 @@ export function planks(v: number, drop: number) {
 }
 
 const silver = [0xaab8bd, 0x8fa2a8, 0xc3c7bd]
+/** A bream or a roach: deep in the body, dark along the back, forked tail. */
 function fish(m: Kit, x: number, y: number, z: number, yaw: number, s: number, i: number, hanging = false) {
+  const c = silver[i % 3]
+  const l = 0.26 * s
   m.at(x, y, z, yaw, () => {
-    const c = silver[i % 3]
-    if (hanging) {
-      m.blob(0, -0.12 * s, 0, 0.026 * s, 0.1 * s, 0.045 * s, c, 0.66, 0.03, Skin.Plain, true)
-      m.tri([0, -0.2 * s, 0], [0, -0.28 * s, 0.05 * s], [0, -0.28 * s, -0.05 * s], tint(c, 0.8))
-      return
-    }
-    m.blob(0, 0, 0, 0.042 * s, 0.032 * s, 0.12 * s, c, 0.66, 0.03, Skin.Plain, true)
-    m.tri([0, 0.012, -0.1 * s], [0.05 * s, 0.016, -0.19 * s], [-0.05 * s, 0.016, -0.19 * s], tint(c, 0.76))
+    // `v` runs from the nose to the tail, `u` across the deep side.
+    const at = (v: number, u: number, out = 0): Vec => (hanging ? [out, -v * l, u * l] : [u * l, out, v * l])
+    const girth: [number, number][] = [
+      [0, 0.03],
+      [0.1, 0.1],
+      [0.3, 0.165],
+      [0.52, 0.145],
+      [0.76, 0.06],
+      [0.84, 0.045],
+    ]
+    limb(
+      m,
+      girth.map(([v, g]) => ({ p: at(v, 0), r: (hanging ? 0.5 : 1) * g * l, s: (hanging ? 1 : 0.5) * g * l })),
+      7,
+      girth.map(([v]) => scaled(paint(c), v < 0.16 ? 0.72 : 1.06 - v * 0.2))
+    )
+    for (const q of [-1, 1]) m.tri(at(0.82, 0), at(1.03, 0.15 * q), at(0.94, 0.02 * q), tint(c, 0.7))
+    m.tri(at(0.3, 0.15), at(0.58, 0.13), at(0.5, 0.23), tint(c, 0.62))
+    for (const q of [-1, 1])
+      m.blob(...at(0.085, 0.02, 0.044 * l * q), 0.006 * s, 0.006 * s, 0.006 * s, 0x1f1b18, 0.8, 0)
   })
 }
 
 function basket(m: Kit, x: number, y: number, z: number, r: number, seed: number) {
   const rnd = new Random(seed)
-  for (let j = 0; j < 4; j++)
-    m.cylinder(
-      x,
-      y + j * 0.055,
-      z,
-      r * (0.84 + j * 0.045),
-      r * (0.88 + j * 0.045),
-      0.06,
-      j % 2 ? 0xa87642 : 0x8d5c30,
-      11,
-      Skin.Straw,
-      0.8,
-      false
-    )
-  m.cylinder(x, y + 0.11, z, r * 0.9, r * 0.9, 0.01, Dark, 9)
+  const s = r / 0.178
+  creel(m, x, y, z, s, false)
   for (let i = 0; i < 7; i++)
-    fish(m, x + rnd.n(-0.5, 0.5) * r, y + 0.19 + 0.013 * (i % 3), z + rnd.n(-0.45, 0.45) * r, rnd.n(0, tau), 1, i)
+    fish(m, x + rnd.n(-0.26, 0.26) * r, y + 0.15 * s + 0.014 * i, z + rnd.n(-0.26, 0.26) * r, rnd.n(0, tau), 0.8, i)
 }
 
 /** A clinker-built skiff. Each strake is a ring of quads between stations. */

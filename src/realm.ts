@@ -97,6 +97,9 @@ export interface March {
   }
   borough: { meal: number; rounds: number; prices: number[][][] }
   diet: { tales: Tale[]; duties: { name: string; tale: string; prize: Goods }[]; winter: number }
+  /** What kind of country this is, by name and in a sentence. */
+  character: string
+  outlook: string
   places: Place[]
   crofts: Croft[]
   reach: number[]
@@ -189,6 +192,8 @@ export type Regard = 'bread' | 'warmth' | 'homes' | 'villages' | 'safety' | 'fea
 /** The present title and everything the next one asks for. */
 export interface Standing {
   rank: number
+  /** Tick of the latest ceremony. */
+  since: number
   name: string
   next: string | null
   goals: { key: 'fame' | 'ring' | 'castles' | 'allies' | 'favour'; text: string; have: number; need: number }[]

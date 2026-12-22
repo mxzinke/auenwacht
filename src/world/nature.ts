@@ -2,12 +2,13 @@ import * as T from 'three'
 import type { Level } from './quality'
 import { Kit, type Vec } from './kit'
 import { Random, noise, tau, hash } from './random'
-import { Bark, Wood, Gold, Stone, tint } from './palette'
+import { Bark, tint } from './palette'
+import { haystack } from './props'
 import { dist, mirror, radius, segment, type State, type Point } from '../state'
 import { fence, cart } from './details'
 import { Land, type Road } from './land'
 import { district, Groves } from './groves'
-import { crag } from './crag'
+import { boulders, crag } from './crag'
 import { leafy, fir, hedgerow } from './boughs'
 import type { FloraPaint } from './canopy'
 import { Stand, type Instance, type Aperture } from './stands'
@@ -32,35 +33,51 @@ export class Instances {
   }
 }
 
-function rock(seed: number, col = Stone) {
-  const k = new Kit(),
-    r = new Random(seed)
-  k.blob(0, 0, 0, 1.046, 0.925, 0.81, col, 0.51, 0.28, Skin.Rock)
-  k.blob(-0.68, 0.016, 0.41, 0.615, 0.54, 0.631, tint(col, r.n(0.72, 1.14)), 0.56, 0.14, Skin.Rock)
-  k.blob(0.57, -0.06, 0.5, 0.456, 0.37, 0.627, tint(col, r.n(0.74, 1.12)), 0.48, 0.21, Skin.Rock)
-  return k.geometry()
-}
-
 function reeds() {
   const k = new Kit(),
     r = new Random(859)
-  for (let i = 0; i < 13; i++) {
+  for (let i = 0; i < 17; i++) {
     const a = r.n(0, tau),
       dx = Math.sin(a),
       dz = Math.cos(a)
-    const x = dx * r.n(0.03, 0.24),
-      z = dz * r.n(0.04, 0.23),
-      h = r.n(0.34, 0.71)
-    const c = tint(0x9ba543, r.n(0.71, 1.14))
-    k.tri(
-      [x - 0.056 * dz, -0.14, z + 0.056 * dx],
-      [x + 0.056 * dz, -0.14, z - 0.056 * dx],
-      [x + dx * 0.27, h, z + dz * 0.27],
-      c
-    )
-    if (i % 5 === 0) {
-      k.cylinder(x, -0.1, z, 0.018, 0.014, h + 0.29, c, 4, Skin.Plain, 0.6, false)
-      k.cylinder(x, h + 0.064, z, 0.033, 0.026, 0.173, 0x874325, 5)
+    const x = dx * r.n(0.02, 0.24),
+      z = dz * r.n(0.02, 0.23),
+      h = r.n(0.36, 0.76),
+      lean = r.n(0.08, 0.24),
+      w = r.n(0.017, 0.028)
+    const c = tint(0x8d9a45, r.n(0.72, 1.12))
+    // A blade stands up, bows over and narrows to nothing.
+    const lo: Vec[] = [-1, 1].map(s => [x - s * w * dz, -0.14, z + s * w * dx]),
+      hi: Vec[] = [-1, 1].map(s => [
+        x + dx * lean * 0.36 - s * w * 0.8 * dz,
+        h * 0.62,
+        z + dz * lean * 0.36 + s * w * 0.8 * dx,
+      ])
+    k.quad(lo[0], lo[1], hi[1], hi[0], tint(c, 0.8))
+    k.tri(hi[0], hi[1], [x + dx * lean, h * (i % 3 ? 1 : 0.9), z + dz * lean], tint(c, 1.12))
+    if (i % 6 === 0) {
+      const top = h + 0.2
+      const sway = (t: number): Vec => [x + dx * 0.09 * t * t, -0.1 + (top + 0.1) * t, z + dz * 0.09 * t * t]
+      k.tube(sway(0), sway(0.72), 0.008, 0.007, c, Skin.Plain, 3)
+      // The cob is a velvety roll with rounded ends and a thin spike above.
+      const cob: [number, number][] = [
+        [0.72, 0.008],
+        [0.735, 0.021],
+        [0.79, 0.025],
+        [0.87, 0.023],
+        [0.895, 0.007],
+        [1, 0.003],
+      ]
+      for (let j = 1; j < cob.length; j++)
+        k.tube(
+          sway(cob[j - 1][0]),
+          sway(cob[j][0]),
+          cob[j - 1][1],
+          cob[j][1],
+          j === 5 ? 0xa89458 : tint(0x5f3d26, 0.9 + j * 0.05),
+          Skin.Plain,
+          6
+        )
     }
   }
   return k.geometry()
@@ -202,6 +219,14 @@ function species(
     if (level > 0) b.distant = maker(0)
     return b
   }
+  function rocks(maker: (detail: number) => T.BufferGeometry) {
+    const b = make(maker(level > 0 ? 1 : 0))
+    if (level > 0) {
+      b.distant = maker(0)
+      b.nearby = [0, 13, 19, 27][level]
+    }
+    return b
+  }
   const pines = [32, 85].map(seed => treeModels(l => fir(seed, l, winter)))
   const oaks = (['oak', 'beech', 'birch', 'oak'] as const).map((kind, i) =>
     treeModels(l => {
@@ -210,10 +235,10 @@ function species(
     })
   )
   const clump = make(hedgerow(113, level, winter), !software, trees),
-    stones = make(rock(38, 0x928e7e)),
-    ledge = make(crag(816, 'shelf')),
-    outcrop = make(crag(22, 'stone')),
-    ore = make(crag(31, 'lode'))
+    stones = rocks(d => boulders(38, 0x99917f, d)),
+    ledge = rocks(d => crag(816, 'shelf', d)),
+    outcrop = rocks(d => crag(22, 'stone', d)),
+    ore = rocks(d => crag(31, 'lode', d))
   function stalks(geometry: (fine: boolean) => T.BufferGeometry) {
     const b = make(geometry(level >= 2), false, paint.meadow)
     if (level >= 2) {
@@ -420,9 +445,7 @@ export function vegetation(
           pz = z + 1.26,
           y = land.y(px, pz)
         if (!clear(px, pz, 0.5)) continue
-        extras.cylinder(px, y, pz, 0.47, 0.36, 0.778, Gold, 9, Skin.Straw)
-        extras.cylinder(px, y + 0.765, pz, 0.384, 0.041, 0.38, 0xffcf56, 8, Skin.Straw)
-        extras.cylinder(px, y + 0.396, pz, 0.454, 0.434, 0.059, Wood, 9)
+        haystack(extras, px, y - 0.03, pz, a > 0 ? 0.5 : 0.44, a > 0 ? 0.98 : 0.84, true, 3 + a)
       }
     }
     const [x, z] = mirror([-4.78, 2.06], s)
@@ -507,7 +530,7 @@ export function vegetation(
             z,
             slope,
             size * k,
-            size * rnd.n(0.64, strip ? 1.56 : 1.074) * k,
+            size * rnd.n(0.64, strip ? 1.24 : 1.074) * k,
             rnd.pick([0xfff5e1, 0xe6e1d5, 0xf9f3ee])
           )
           shadow(x, z, size * 1.57 * k)

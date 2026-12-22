@@ -529,13 +529,13 @@ impl Game {
             Some(t) => destination(t, enemy, &self.squads, &self.towns[enemy])
                 .ok_or("Ziel nicht gefunden.")?,
         };
-        if ground(self.land).index(to).is_none() {
+        if self.ground().index(to).is_none() {
             return Err("Außerhalb der Karte.".into());
         }
         if self.mode.two_towns() && self.tick < self.truce && mirror(to, side)[0] > 13. {
             return Err("Der Burgfrieden verbietet den Grenzübertritt.".into());
         }
-        let g = ground(self.land);
+        let g = self.ground();
         if matches!(g.zone(to), CLIFF | WATER) {
             return Err("Dieses Gelände ist unpassierbar.".into());
         }
@@ -602,7 +602,7 @@ impl Game {
     }
 
     pub fn reroute(&mut self) {
-        let g = ground(self.land);
+        let g = self.ground();
         for side in 0..2 {
             let mut grid = None;
             let mut siege = None;
@@ -661,7 +661,7 @@ impl Game {
 
     pub fn battle(&mut self) {
         self.next_waypoints();
-        let g = ground(self.land);
+        let g = self.ground();
         let tick = self.tick;
         let mut hits = vec![];
         let snapshot = self.squads.clone();
@@ -1019,7 +1019,7 @@ mod horse_tests {
     use super::*;
     #[test]
     fn a_charge_needs_open_ground_and_a_formed_wedge() {
-        let g = ground(Landscape::March);
+        let g = ground(Landscape::March, 0);
         let mut u = Squad::spawn(1, 0, Job::Rider, gate(0));
         let foot = Squad::spawn(2, 0, Job::Spear, u.at);
         assert!(u.speed(g, &[]) > 1.6 * foot.speed(g, &[]));

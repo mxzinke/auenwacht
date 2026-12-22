@@ -1,5 +1,4 @@
 import { levels, type Mix } from '../audio'
-import type { Hour } from '../world/sunlight'
 import type { Hit } from '../world/world'
 import { appearance, type Detail, type Quality } from '../world/quality'
 import type { Kind, Fort, Land, Point } from '../state'
@@ -21,6 +20,8 @@ export type Panel =
   | 'pact'
 export type Dialog =
   | 'menu'
+  | 'post'
+  | 'about'
   | 'map'
   | 'view'
   | 'install'
@@ -38,7 +39,6 @@ export type Dialog =
   | 'story'
   | 'name'
   | 'surrender'
-  | 'abandon'
   | 'erase'
   | 'farewell'
   | 'exit'
@@ -47,16 +47,16 @@ export type Selection = Hit | { type: 'troops'; ids: number[] }
 export type Picked = { at: Point; reason: string }
 export interface Settings {
   quality: Quality
+  /** The player has not chosen. The painter follows the machine. */
+  auto: boolean
   detail: Detail
   mix: Mix
   sound: boolean
   music: boolean
-  light: Hour
   tips: boolean
   startLand: Land
   truce: number
   banners: boolean
-  speed: number
 }
 export const SAVE = 'auenwacht.game.1'
 export const AUTO = 'auenwacht.auto.1'
@@ -76,30 +76,40 @@ export function write(key: string, data: string) {
     return false
   }
 }
+/** Until the machine has shown what it can do. */
+export const suggested = (): Quality => (matchMedia('(pointer: coarse)').matches ? 'normal' : 'high')
 export function preferences(): Settings {
+  const quality = suggested()
   const fallback: Settings = {
-    quality: 'normal',
-    detail: appearance(),
+    quality,
+    auto: true,
+    detail: appearance(quality),
     mix: { ...levels },
     sound: true,
     music: true,
-    light: 'cycle',
     tips: true,
     startLand: 'aue',
     truce: 60,
     banners: true,
-    speed: 1,
   }
   try {
-    const s: Settings = { ...fallback, ...JSON.parse(read(PREFS) || '{}') }
+    const stored = JSON.parse(read(PREFS) || '{}')
+    const s = Object.fromEntries(
+      Object.entries(fallback).map(([key, value]) => [key, stored[key] ?? value])
+    ) as unknown as Settings
+    // Earlier editions had no such choice. Respect a deliberate one.
+    if (stored.auto === undefined) {
+      s.auto = !stored.quality || stored.quality === 'normal'
+      if (s.auto) s.quality = quality
+    }
     // Until the valley got its voices, silence was the default and not a choice.
-    if (s.mix?.voices === undefined) s.sound = s.music = true
+    if (stored.mix?.voices === undefined) s.sound = s.music = true
     const volume = s.mix
     s.mix = { ...levels }
     for (const key of Object.keys(levels) as (keyof Mix)[]) {
       if (Number.isFinite(volume?.[key])) s.mix[key] = Math.max(0, Math.min(100, Math.round(volume[key])))
     }
-    s.detail = appearance(s.quality, s.detail === fallback.detail ? undefined : s.detail)
+    s.detail = appearance(s.quality)
     return s
   } catch {
     return fallback

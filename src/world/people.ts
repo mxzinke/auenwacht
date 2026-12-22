@@ -21,14 +21,15 @@ import { furrow } from '../realm'
 import { entrance } from './gable'
 import { project } from './streets'
 import { Land } from './land'
-import { Dark, Metal, Wood, Gold, Oak, Straw, Stone, Ink, Cream, banner } from './palette'
+import { Dark, Metal, Wood, Gold, Oak, Straw, Stone, Cream, banner } from './palette'
 import { Skin } from './materials'
 import { tau } from './random'
-import { caravan } from './caravan'
+import { caravan, wheelRadius } from './caravan'
 import { cavalry, LANCE_GRIP } from './cavalry'
+import { wheel } from './details'
 import { fieldkit, rodLength } from './equipment'
+import { Fauna } from './fauna'
 import {
-  tailor as rings,
   arm,
   fist,
   sleeve,
@@ -52,6 +53,8 @@ import {
   liveries,
 } from './figures'
 import { tourneySword } from './fair'
+import { bend, bounce, gesture as pose, Group, personKey, Roster, type Mime } from '../folk/roster'
+import { bench, dog, halo, lamp, outfits } from '../folk/props'
 import { smooth } from './random'
 import type { Pilgrims, Wagon } from '../realm'
 
@@ -63,13 +66,13 @@ const off = new T.Object3D(),
 /** Articulated parts are re-used, one instanced draw per distinct part. */
 const down = new T.Vector3(0, -1, 0),
   bone = new T.Vector3()
-class Cast extends T.Group {
+export class Cast extends T.Group {
   view?: T.Frustum
   sunlight?: T.Frustum
   mirror?: T.Frustum
 }
 const bounds = new T.Sphere()
-class Part {
+export class Part {
   readonly mesh: T.InstancedMesh
   private readonly copies: T.InstancedMesh[] = []
   private readonly casts: boolean
@@ -173,7 +176,7 @@ function tailor(make: Make, role: Role, c: number, n: number) {
   }
 }
 
-function frame(x: number, y: number, z: number, yaw: number, s = 1, tilt = 0) {
+export function frame(x: number, y: number, z: number, yaw: number, s = 1, tilt = 0) {
   base.position.set(x, y, z)
   base.rotation.set(tilt, yaw, 0, 'YXZ')
   base.scale.setScalar(s)
@@ -194,7 +197,6 @@ function ram() {
     m.box(s * 0.408, 0.31, 0, 0.14, 0.12, 1.78, Wood)
     for (const v of [-1, 1]) {
       m.beam([s * 0.406, 0.236, v * 0.664], [s * 0.23, 1.151, v * 0.681], 0.099, Oak)
-      m.blob(s * 0.483, 0.208, 0.594 * v, 0.088, 0.213, 0.213, Dark)
       m.beam([0, 0.723, v * 0.5], [s * 0.254, 1.073, v * 0.686], 0.039, Metal)
     }
     m.quad(
@@ -208,6 +210,12 @@ function ram() {
   }
   m.box(0, 0.647, 0.157, 0.272, 0.261, 2.573, Wood, Skin.Wood)
   m.box(0, 0.647, 1.43, 0.321, 0.315, 0.38, Metal)
+  return m
+}
+/** Solid disc wheels of the ram, turned by the ground it has covered. */
+function roller() {
+  const m = new Kit()
+  m.at(0, 0, 0, Math.PI / 2, () => wheel(m, 0, 0, 0, 0.24, 6))
   return m
 }
 function cargo(kind: number) {
@@ -312,62 +320,6 @@ const freight: Partial<Record<Building['kind'], number>> = {
   mine: 5,
 }
 
-function chicken() {
-  const m = new Kit()
-  rings(
-    m,
-    [
-      [0.068, 0.011, 0.029, 0.041],
-      [0.088, 0.065, 0.09, 0.029],
-      [0.137, 0.095, 0.135, 0.014],
-      [0.192, 0.101, 0.142, -0.008],
-      [0.229, 0.075, 0.132, -0.03],
-      [0.251, 0.017, 0.024, -0.024],
-    ],
-    0xffe6c6,
-    9
-  )
-  rings(
-    m,
-    [
-      [0.147, 0.044, 0.049, 0.079],
-      [0.208, 0.071, 0.074, 0.086],
-      [0.246, 0.043, 0.05, 0.101],
-      [0.286, 0.051, 0.056, 0.127],
-      [0.315, 0.038, 0.044, 0.127],
-      [0.329, 0.006, 0.014, 0.127],
-    ],
-    Cream,
-    8
-  )
-  for (const s of [-1, 1]) {
-    m.blob(s * 0.046, 0.294, 0.144, 0.009, 0.01, 0.012, Ink)
-    m.tube([s * 0.033, 0.116, -0.011], [s * 0.036, 0.008, 0.003], 0.009, 0.007, Gold, Skin.Plain, 4)
-    for (const i of [-1, 1]) m.beam([s * 0.036, 0.011, 0.003], [s * 0.036 + 0.02 * i, 0.008, 0.055], 0.007, Gold)
-    m.blob(s * 0.08, 0.17, -0.022, 0.028, 0.057, 0.105, 0xe1b688, 0.83, 0.025, Skin.Plain, true)
-    for (let i = 0; i < 3; i++) {
-      const x = s * (0.055 + i * 0.018),
-        z = -0.131 + i * 0.036
-      m.tri([x, 0.137, z + 0.094], [x, 0.211, z + 0.065], [x, 0.167, z - 0.046], i % 2 ? 0xa66949 : 0xc39065)
-    }
-  }
-  for (let i = -2; i <= 2; i++) {
-    const x = i * 0.025
-    m.quad(
-      [0, 0.146, -0.065],
-      [0, 0.21, -0.066],
-      [x + 0.013, 0.334 - Math.abs(x), -0.22],
-      [x - 0.013, 0.313 - Math.abs(x), -0.231],
-      i % 2 ? 0x6a4838 : 0x9e694a
-    )
-  }
-  for (let i = -1; i <= 1; i++)
-    m.blob(0, 0.327, 0.122 + 0.022 * i, 0.013, 0.022 - i * 0.005, 0.016, 0xb93320, 0.76, 0.011, Skin.Plain, true)
-  m.blob(0, 0.255, 0.157, 0.021, 0.029, 0.014, 0xbf321e)
-  m.tube([0, 0.281, 0.162], [0, 0.263, 0.213], 0.021, 0.001, Gold, Skin.Plain, 5)
-  return m
-}
-
 /** A delivery is accounted for at the store's centre. Visually the
  * carriers change direction at its threshold, never halfway through a
  * solid wall. Keep the simulation path intact for saves and travel time. */
@@ -470,24 +422,51 @@ function gait(h: Mount, land: Land, t: number, phase: number, stride: number, ga
     }
 }
 
+/** Children of the right age for a wooden sword, that is without a beard. */
+const beardless = [3, 2, 7, 8, 9, 1]
+interface Spot {
+  kind: 'steward' | 'bench' | 'gossip' | 'trader' | 'abbey' | 'play'
+  owner: number
+  at: Point
+  yaw: number
+  look: [number, number]
+}
+/** The places where people without an errand spend their day. */
+function settle(state: State) {
+  const spots: Spot[] = []
+  for (const [side, town] of state.towns.entries()) {
+    let castle = false,
+      play = 0
+    town.buildings.forEach((b, i) => {
+      if (!b || !built(b)) return
+      const face = b.bearing ?? side * Math.PI,
+        owner = side * 1000 + i
+      const add = (kind: Spot['kind'], u: number, v: number, turn = 0, look: Spot['look'] = [0, 0]) =>
+        spots.push({ kind, owner, at: project(b.at, face, u, v), yaw: face + turn, look })
+      if (b.kind === 'castle' && !castle) {
+        castle = true
+        add('steward', 2.63, 5.42)
+      }
+      if (b.kind === 'house') {
+        add('bench', 0.71, 1.41)
+        if (i % 2) add('gossip', -0.9, 2.62, 0.4, [i * 10 + 4, i * 10 + 7])
+        if (play++ % 2 === 0) add('play', 2.75, 0.2, 1.57, [1, 0])
+      }
+      if (b.kind === 'gable' && i % 5 === 0) add('play', 0, 3.1, 0, [i % 2, 0])
+      if (b.kind === 'market') add('trader', 2.35, 1.2, 1.1, [i * 10 + 9, i * 10 + 8])
+      if (b.kind === 'church') add('abbey', -1.2, 3.3, 0.2, [i * 10 + 5, i * 10 + 4])
+    })
+  }
+  return spots
+}
+
 export class People {
   group = new Cast()
   readonly colours = new T.Group()
   private parts: Part[] = []
   private bodies: Wardrobe[]
   private kit: Record<
-    | 'thigh'
-    | 'boot'
-    | 'shoe'
-    | 'bow'
-    | 'ram'
-    | 'mail'
-    | 'arrow'
-    | 'chicken'
-    | 'bird'
-    | 'spark'
-    | 'distantArm'
-    | 'distantLeg',
+    'thigh' | 'boot' | 'shoe' | 'bow' | 'ram' | 'roller' | 'mail' | 'arrow' | 'spark' | 'distantArm' | 'distantLeg',
     Part
   >
   private guards: Wardrobe[]
@@ -497,7 +476,9 @@ export class People {
   private range = 90
   private finery = 31
   private obscured: T.InstancedMesh<T.BufferGeometry, T.MeshBasicMaterial>[]
-  private wings: Part[]
+  private readonly fauna: Fauna
+  /** Everyone in view, because beasts shy away from people. */
+  private readonly crowd: number[] = []
   private shields: Part[]
   private loads: Part[]
   private shadow: Part
@@ -513,6 +494,31 @@ export class People {
   private wander: { path: Point[]; distance: number; speed: number; offset: number }[] = []
   private lastPaths = ''
   private steps: Point[][][] = []
+  readonly roster = new Roster()
+  /** Seconds on the painter's clock. It also runs while the game is paused. */
+  clock = 0
+  night = 0
+  cheering = 0
+  hovered = 0
+  speaker = 0
+  frameNo = 0
+  private span = 0
+  private pulse = 0
+  private lastTick = 0
+  // What the next figure is about to be. Cleared again by every draw.
+  private who = 0
+  private small = false
+  private seated = false
+  private lit = false
+  private mime?: Mime
+  private elders: Wardrobe[]
+  private vogt: Wardrobe
+  private props: { bench: Part; lamp: Part; dog: Part; tail: Part; paw: Part }
+  private halo: Part
+  private glow: ReturnType<typeof halo>
+  private marks: T.Mesh[]
+  private spots: Spot[] = []
+  private asleep = new Uint8Array(32)
 
   constructor(
     private land: Land,
@@ -538,6 +544,27 @@ export class People {
       Object.entries(fieldkit()).map(([k, part]) => [k, make(part, 250)])
     ) as typeof this.gear
     this.bodies = liveries.map((c, i) => tailor(make, 'citizen', c, i))
+    this.elders = [tailor(make, 'citizen', 0x6b5a4a, 104), tailor(make, 'citizen', 0x4c4560, 105)]
+    this.vogt = tailor(make, 'citizen', 0x5a2a5c, 108)
+    const [body, tail, paw] = dog()
+    this.props = {
+      bench: make(bench(), 24),
+      lamp: make(lamp(), 16),
+      dog: make(body, 4),
+      tail: make(tail, 4),
+      paw: make(paw, 16),
+    }
+    const glow = halo(plume)
+    this.halo = new Part(this.group, glow.disc, glow.paint, 16)
+    this.parts.push(this.halo)
+    this.marks = [0, 1].map(() => {
+      const m = new T.Mesh(glow.ring, glow.gold)
+      m.layers.set(actorLayer)
+      m.visible = false
+      this.group.add(m)
+      return m
+    })
+    this.glow = glow
     if (land.march) {
       const rose = new Kit()
       rose.tri([-0.048, 0, 0.01], [0.057, -0.039, 0.02], [0, 0.076, 0], 0xf76f75)
@@ -596,17 +623,7 @@ export class People {
     const arrow = new Kit()
     arrow.box(0, 0, 0, 0.028, 0.028, 0.776, Dark)
     arrow.box(0, 0, -0.334, 0.071, 0.036, 0.107, Cream)
-    const bird = new Kit()
-    bird.blob(0, 0, 0, 0.051, 0.041, 0.143, 0x283044)
-    bird.blob(0, 0.031, 0.123, 0.039, 0.037, 0.052, 0x343349)
-    bird.tri([0, 0.021, 0.194], [0.019, 0.032, 0.144], [-0.019, 0.032, 0.144], Gold)
-    this.wings = [-1, 1].map(s => {
-      bird.tri([0, 0, -0.081], [s * 0.078, -0.007, -0.234], [s * 0.041, 0.007, -0.055], Ink)
-      const wing = new Kit()
-      wing.quad([0, 0, 0.067], [0.208 * s, 0.011, 0.078], [0.172 * s, -0.013, -0.059], [0, 0, -0.082], 0x384051)
-      wing.tri([0.208 * s, 0.011, 0.078], [0.42 * s, 0.025, -0.103], [0.172 * s, -0.013, -0.059], 0x33394d)
-      return make(wing, 5)
-    })
+    this.fauna = new Fauna(land, this.group, this.parts, mat, this.shadow)
     const spark = new Kit()
     spark.blob(0, 0, 0, 0.03, 0.063, 0.038, 0xffce61)
     const longArm = new Kit(),
@@ -622,10 +639,9 @@ export class People {
       distantLeg: make(longLeg, 144),
       bow: make(longbow()),
       ram: make(ram(), 20),
+      roller: make(roller(), 16),
       mail: make(hauberk()),
       arrow: make(arrow),
-      chicken: make(chicken(), 144),
-      bird: make(bird, 22),
       spark: make(spark, 180),
     }
   }
@@ -684,10 +700,45 @@ export class People {
     tool?: 'axe' | 'pick' | 'hammer' | 'sickle' | 'staff' | 'rod',
     travelled?: number
   ) {
+    const { who, small, seated, lit } = this
+    let mime = this.mime,
+      since = 9
+    this.who = 0
+    this.small = this.seated = this.lit = false
+    this.mime = undefined
+    const guest = who ? this.roster.guest(who) : undefined
+    if (guest) {
+      guest.seen = this.frameNo
+      const talking = this.clock < guest.until
+      if (guest.busy || seated) {
+        guest.x = p[0]
+        guest.z = p[1]
+        guest.yaw = yaw
+      } else guest.remember(p[0], p[1])
+      if (talking) {
+        if (!guest.busy && !seated) guest.stand(this.eye.x, this.eye.z, this.span)
+        mime = guest.mime
+        since = this.clock - guest.since
+        if (!guest.busy) t = this.clock
+        if (tool !== 'staff') tool = undefined
+      } else if (guest.busy || seated || guest.hurry(p[0], p[1], yaw, Math.max(this.span, this.pulse))) guest.key = 0
+      if (guest.key && !guest.busy && !seated) {
+        p = [guest.x, guest.z]
+        yaw = guest.yaw
+        pace = guest.pace
+        travelled = guest.walked
+      }
+    }
     const y = soldier?.entrance ? this.land.soldierY(soldier) : this.land.walk(...p)
     const distance = (this.eye.x - p[0]) ** 2 + (this.eye.z - p[1]) ** 2 + (this.eye.y - y - 0.53) ** 2
     if (distance > this.range) return
-    const scale = size * (soldier ? 1.071 + 0.021 * (n % 3) : 0.923 + 0.029 * (n % 4))
+    this.crowd.push(...p)
+    const scale = size * (small ? 0.64 : 1) * (soldier ? 1.071 + 0.021 * (n % 3) : 0.923 + 0.029 * (n % 4))
+    if (who) this.roster.add(who, p[0], y, p[1], yaw, scale * (seated ? 0.79 : small ? 1.06 : 1), n)
+    if (!mime && !soldier && this.clock < this.cheering && !seated && load === undefined && !tool) {
+      mime = 'cheer'
+      t = this.clock + n * 0.37
+    }
     const clothes = costume ?? (soldier ? this.guards[soldier.side] : this.bodies[n % this.bodies.length])
     const tourney = clothes.role === 'champion'
     const guard = !!soldier || tourney
@@ -699,10 +750,15 @@ export class People {
     const stride = reach * pace * (Math.asin(step) * 0.525 + step * 0.175)
     const drop = 1.169 * stride * stride
     const swing = tool ? Math.max(0, Math.sin(t * 4.8 + n)) ** 0.45 : 0
-    const distant = distance > this.finery && clothes.distant
+    const distant = distance > this.finery && !guest && !seated && clothes.distant
     frame(p[0], y + 0.034, p[1], yaw)
     this.shadow.emit(0, 0, 0, 0, 0, 0, 0.607, 0.6, 0.495)
-    frame(p[0], y - drop * scale, p[1], yaw, scale)
+    const hop = mime ? bounce(mime, t) : 0
+    frame(p[0], y - drop * scale + hop * scale - (seated ? 0.187 : 0), p[1], yaw, scale)
+    if (lit) {
+      this.halo.emit(0, 0.05, 0.32, 0, 0, 0, 3.4, 1, 3.4)
+      this.props.lamp.emit(-0.183, 0.4, 0.08)
+    }
     if (distant) {
       distant.emit()
       for (const d of [1, -1]) {
@@ -713,30 +769,39 @@ export class People {
       return
     }
     const walking = Math.min(1, pace)
-    for (const d of [1, -1]) {
-      const up = 0.069 * walking * Math.max(0, d * lift) ** 1.39
-      let slant = 0,
-        pitch = 0
-      if (!soldier?.entrance && distance < 22 * 22) {
-        const x = p[0] + scale * d * (0.061 * Math.cos(yaw) + stride * Math.sin(yaw))
-        const z = p[1] + scale * d * (stride * Math.cos(yaw) - 0.061 * Math.sin(yaw))
-        const height = this.land.walk(x, z)
-        slant = clamp((height - y) / scale, -0.081, 0.086)
-        if (distance < 185) {
-          const tip = this.land.walk(x + 0.107 * Math.sin(yaw), z + 0.107 * Math.cos(yaw))
-          pitch = clamp(Math.atan2(height - tip, 0.107), -0.54, 0.54)
-        }
+    if (seated)
+      for (const d of [1, -1]) {
+        this.kit.thigh.joint(0.064 * d, hipHeight, 0, 0.081 * d, hipHeight - 0.013, 0.199, strideLength)
+        this.kit.boot.joint(0.081 * d, hipHeight - 0.013, 0.199, 0.085 * d, hipHeight - 0.208, 0.231, 0.199)
+        this.kit.shoe.emit(0.085 * d, hipHeight - 0.208, 0.231, 0, d * 0.21)
       }
-      this.plant(d, stride, up, drop, slant, !!clothes.skirt, pitch)
-    }
+    else
+      for (const d of [1, -1]) {
+        const up = 0.069 * walking * Math.max(0, d * lift) ** 1.39
+        let slant = 0,
+          pitch = 0
+        if (!soldier?.entrance && distance < 22 * 22) {
+          const x = p[0] + scale * d * (0.061 * Math.cos(yaw) + stride * Math.sin(yaw))
+          const z = p[1] + scale * d * (stride * Math.cos(yaw) - 0.061 * Math.sin(yaw))
+          const height = this.land.walk(x, z)
+          slant = clamp((height - y) / scale, -0.081, 0.086)
+          if (distance < 185) {
+            const tip = this.land.walk(x + 0.107 * Math.sin(yaw), z + 0.107 * Math.cos(yaw))
+            pitch = clamp(Math.atan2(height - tip, 0.107), -0.54, 0.54)
+          }
+        }
+        this.plant(d, stride, up, drop, slant, !!clothes.skirt, pitch)
+      }
     // Swing the hem independently of the blouse. Keep the waistband
     // level, let the leading foot draw cloth over its shin and toe.
-    if (clothes.skirt) {
+    if (clothes.skirt && !seated) {
       const step = Math.abs(stride)
       clothes.skirt.emit(0, drop, 0, -0.074 * step, -stride * 1.35, 0, 1, 1 - drop / 0.533, 1 + step * 1.12)
     }
+    const settle = mime ? smooth(clamp(since / 0.3)) : 0
     const lean =
-      load === undefined
+      (mime ? bend(mime, since, t) * settle : 0) +
+      (load === undefined
         ? strike * 0.124 +
           (tool === 'sickle'
             ? 0.244 + 0.395 * (1 - swing)
@@ -745,7 +810,7 @@ export class People {
               : 0.039 * walking)
         : load === 4 || load === 6
           ? 0.013
-          : 0.119
+          : 0.119)
     const sway = 0.036 * walking * step + 0.011 * breathing
     const waist = 0.458
     base.matrix.multiply(matrix.makeTranslation(0, waist, 0))
@@ -760,11 +825,14 @@ export class People {
       0,
       neckHeight + 0.003 * breathing,
       0.005,
-      0.041 * breathing - 0.74 * lean + (tool ? 0.126 : 0),
-      look * (guard ? 0.79 : 1),
-      -sway * 0.46
+      0.041 * breathing - 0.74 * lean + (tool ? 0.126 : 0) + (mime ? 0.055 * Math.sin(t * 7.1) * settle : 0),
+      look * (guard ? 0.79 : 1) * (1 - 0.7 * settle),
+      -sway * 0.46 + (mime === 'think' ? 0.13 * settle : 0),
+      small ? 1.31 : 1
     )
     if (load !== undefined) this.loads[load].emit()
+    // Whoever carries a weapon or a tool talks with the other hand.
+    const free = tool || soldier || lit ? -1 : 1
     if (soldier?.mail) this.kit.mail.emit()
     for (const d of [1, -1]) {
       const advance = step * pace
@@ -864,18 +932,33 @@ export class People {
         y = 0.438
         z = 0.187
       }
+      if (mime && !(d !== free && (tool || soldier || tourney)) && !(d < 0 && soldier?.shield)) {
+        const h = pose(mime, d, d === free, t)
+        x = mix(x, h.x, settle)
+        y = mix(y, h.y, settle)
+        z = mix(z, h.z, settle)
+      }
       this.armouredLimb(guard, d, x, y, z)
     }
   }
 
-  private walk(path: Point[], d: number, t: number, n: number, back: boolean, load?: number, scale = 1) {
+  private walk(
+    path: Point[],
+    d: number,
+    t: number,
+    n: number,
+    back: boolean,
+    load?: number,
+    scale = 1,
+    costume?: Wardrobe
+  ) {
     const p = [...along(path, d)] as Point,
       q = along(path, clamp(d + (back ? -0.024 : 0.024)))
     const yaw = Math.atan2(q[0] - p[0], q[1] - p[1])
     const lane = (n % 2 === 0 ? 0.266 : 0.141) * smooth(clamp((Math.min(d, 1 - d) * length(path)) / 0.869))
     p[0] += Math.cos(yaw) * lane
     p[1] -= Math.sin(yaw) * lane
-    this.draw(p, yaw, t, scale, n, undefined, load, 0, undefined, 1, 0, undefined, (back ? 1 - d : d) * length(path))
+    this.draw(p, yaw, t, scale, n, undefined, load, 0, costume, 1, 0, undefined, (back ? 1 - d : d) * length(path))
   }
   private rider(
     u: Squad,
@@ -983,6 +1066,15 @@ export class People {
     if (lift) {
       frame(pose.at[0], this.land.walk(...pose.at), pose.at[1], pose.yaw)
       this.kit.ram.emit(0, 0, strike * 0.263)
+      for (const s of [-1, 1])
+        for (const v of [-1, 1])
+          this.kit.roller.emit(
+            s * 0.505,
+            0.24,
+            0.594 * v + strike * 0.263,
+            (pose.walk + strike * 0.263) / 0.24,
+            s < 0 ? Math.PI : 0
+          )
       this.shadow.emit(0, 0.061, 0, 0, 0, 0, 1.67, 1, 2.314)
     }
     for (let i = 0; i < size; i++) {
@@ -1025,7 +1117,10 @@ export class People {
         pose.at[0] + x * Math.cos(pose.yaw) + z * Math.sin(pose.yaw),
         pose.at[1] + z * Math.cos(pose.yaw) - x * Math.sin(pose.yaw),
       ]
+      this.who = personKey(Group.soldier, u.id, i)
       if (mounted) {
+        this.roster.add(this.who, p[0], this.land.walk(...p), p[1], pose.yaw, 2.05, u.id * 3 + i)
+        this.who = 0
         this.rider(u, p, pose.yaw, t, i, pose.walk, walking ? 1 : 0, pose.couch)
         continue
       }
@@ -1053,6 +1148,7 @@ export class People {
     if (key === this.lastPaths) return
     this.lastPaths = key
     this.wander = []
+    this.spots = settle(state)
     this.steps = state.towns.map(t => t.buildings.map(b => (b ? doorstep(b) : [])))
     for (const [s, t] of state.towns.entries()) {
       if (t.buildings.length < 3) continue
@@ -1077,6 +1173,153 @@ export class People {
       }
     }
   }
+  /** A guest whose house has fallen or whose company has gone. */
+  private absent() {
+    for (const g of this.roster.guests) if (g.key && g.seen !== this.frameNo) g.key = 0
+  }
+  private ring() {
+    for (let i = 0; i < 2; i++) {
+      const m = this.marks[i],
+        key = i ? this.speaker : this.hovered
+      const p = key && (i || key !== this.speaker) ? this.roster.find(key) : undefined
+      m.visible = !!p
+      if (!p) continue
+      m.position.set(p.x, p.y + 0.05, p.z)
+      m.scale.setScalar(p.height * (0.96 + 0.045 * Math.sin(this.clock * 3.1)))
+    }
+  }
+  private hound(who: number, x: number, z: number, yaw: number, t: number, pace: number) {
+    const g = this.roster.guest(who)
+    if (g) {
+      g.seen = this.frameNo
+      if (this.clock < g.until) {
+        x = g.x
+        z = g.z
+        pace = 0
+        yaw = Math.atan2(this.eye.x - x, this.eye.z - z)
+        t = this.clock
+      } else g.key = 0
+    }
+    const y = this.land.walk(x, z),
+      leap = g?.key ? 0.09 * Math.abs(Math.sin(t * 9)) : 0
+    this.roster.add(who, x, y, z, yaw, 0.42, 0)
+    frame(x, y + 0.02, z, yaw)
+    this.shadow.emit(0, 0, 0, 0, 0, 0, 0.34, 0.6, 0.72)
+    frame(x, y + leap, z, yaw, 0.92, -leap * 2.2)
+    this.props.dog.emit()
+    this.props.tail.emit(0, 0.317, -0.223, 0.35, 0, 0.62 * Math.sin(t * (g?.key ? 23 : 13)))
+    for (const s of [-1, 1])
+      for (const e of [-1, 1])
+        this.props.paw.emit(s * 0.058, 0.226, e * 0.158, pace * 0.67 * Math.sin(t * 15.5 + (s * e > 0 ? 0 : Math.PI)))
+  }
+  /** Benches, playing children and neighbours with news. Everything is a
+   * pure function of time and the houses, so a reload finds them again. */
+  private commons(state: State, t: number) {
+    const night = this.night,
+      hunted = state.raid || (!!state.realm?.attack && state.realm.attack.arrives <= state.tick)
+    for (const s of this.spots) {
+      const [x, z] = s.at
+      if ((this.eye.x - x) ** 2 + (this.eye.z - z) ** 2 > this.range) continue
+      if (s.kind === 'steward') {
+        this.who = personKey(Group.steward, s.owner)
+        this.lit = night > 0.5
+        const look = 0.5 * Math.sin(t * 0.17)
+        this.mime = Math.sin(t * 0.13) > 0.1 ? 'think' : undefined
+        this.draw(
+          s.at,
+          s.yaw + look,
+          t,
+          0,
+          8,
+          undefined,
+          undefined,
+          0,
+          this.vogt,
+          1.07,
+          0,
+          this.pilgrims ? 'staff' : undefined
+        )
+      } else if (s.kind === 'bench') {
+        frame(x, this.land.walk(x, z), z, s.yaw)
+        this.props.bench.emit()
+        // The bench fills up when the work is done.
+        const evening = night > 0.06 && night < 0.83
+        if (hunted || night > 0.83 || !(evening || s.owner % 2 === 0)) continue
+        this.who = personKey(Group.elder, s.owner)
+        this.seated = true
+        this.mime = evening && Math.sin(t * 0.31 + s.owner) > 0 ? 'talk' : undefined
+        this.draw(
+          project(s.at, s.yaw, -0.21, 0.02),
+          s.yaw + 0.13,
+          t,
+          0,
+          4 + s.owner,
+          undefined,
+          undefined,
+          0,
+          this.elders[0]
+        )
+        if (!evening) continue
+        this.who = personKey(Group.elder, s.owner, 1)
+        this.seated = true
+        this.mime = Math.sin(t * 0.31 + s.owner) < 0 ? 'talk' : undefined
+        this.draw(
+          project(s.at, s.yaw, 0.25, 0.02),
+          s.yaw - 0.15,
+          t,
+          0,
+          20 + s.owner * 2,
+          undefined,
+          undefined,
+          0,
+          undefined
+        )
+      } else if (s.kind !== 'play') {
+        if (hunted || night > 0.62) continue
+        // Two people take turns: one talks, the other nods or laughs.
+        for (let j = 0; j < 2; j++) {
+          const side = j * 2 - 1,
+            turn = Math.sin(t * 0.43 + s.owner) * side > 0
+          // The trader and the monk are at home here, the other one is visiting.
+          const host = j === 1 && s.kind !== 'gossip'
+          this.who = host ? personKey(Group.worker, s.owner) : personKey(Group.gossip, s.owner, j)
+          this.mime = turn ? 'talk' : Math.sin(t * 0.29 + s.owner * 2) > 0.62 ? 'laugh' : j ? 'hips' : 'think'
+          this.draw(
+            project(s.at, s.yaw, side * 0.36, 0),
+            s.yaw - side * 1.571,
+            t,
+            0,
+            s.look[j],
+            undefined,
+            undefined,
+            0,
+            host && s.kind === 'abbey' ? this.pilgrims?.folk[0] : undefined
+          )
+        }
+      } else {
+        if (hunted || night > 0.36) continue
+        // Tag: everyone runs round the same loop, the last one is "it".
+        const run = (n: number): Point => {
+          const a = t * 1.31 - n * 0.83 + 0.42 * Math.sin(t * 0.7 + n * 1.9)
+          return project(s.at, s.yaw, 0.94 * Math.sin(a), 0.44 * Math.sin(a * 2))
+        }
+        for (let j = 0; j < 3; j++) {
+          const p = run(j)
+          const a = t * 1.31 - j * 0.83 + 0.42 * Math.sin(t * 0.7 + j * 1.9)
+          const next = project(s.at, s.yaw, 0.94 * Math.sin(a + 0.04), 0.44 * Math.sin((a + 0.04) * 2))
+          this.who = personKey(Group.child, s.owner, j)
+          this.small = true
+          this.mime = j === 0 && Math.sin(t * 0.9) > 0.3 ? 'cheer' : undefined
+          this.draw(p, Math.atan2(next[0] - p[0], next[1] - p[1]), t, 1.16, beardless[(s.owner + j) % 6])
+        }
+        if (s.look[0]) {
+          const p = run(3.4),
+            q = run(3.34)
+          this.hound(personKey(Group.dog, s.owner), p[0], p[1], Math.atan2(q[0] - p[0], q[1] - p[1]), t, 1)
+        }
+      }
+    }
+  }
   private celebrate(s: State, tick: number) {
     const c = this.ceremony,
       f = this.land.fair,
@@ -1098,6 +1341,7 @@ export class People {
         const z = 2.3 - 3.1 * x0 + spin * 1.59 - d * 0.481 * Math.sin(turn)
         const yaw = Math.PI + d * 1.571 * smooth(clamp((age - 0.11) * 12)) + turn
         const pace = age < 0.16 ? 0.683 : spin * 0.52
+        this.who = personKey(Group.couple, j)
         this.draw(at(x, z), yaw, t, pace, j, undefined, undefined, 0, c.pair[j], r * 1.082, x0 * 1.097)
       }
       for (let j = 0; j < 34; j++) {
@@ -1117,6 +1361,7 @@ export class People {
           z = d * 0.47 * Math.sin(t * 1.32)
         const p = at(x, z)
         const yaw = Math.atan2(-x, -z)
+        this.who = personKey(Group.knight, j)
         this.draw(p, yaw, t, 0.19, j, undefined, undefined, 0, c.knights[j], r * 1.16, 0.52 + 0.89 * lunge)
       }
     }
@@ -1128,6 +1373,7 @@ export class People {
       const x = mix(side * (f.wedding ? 1.374 : 2.016), Math.sin(phase) * 1.594, dance)
       const z = mix(-1.342 + j * 0.789, 0.685 + Math.cos(phase) * 1.59, dance)
       const yaw = mix(-side * 1.571, phase + Math.PI, dance)
+      this.who = personKey(Group.guest, i)
       this.draw(
         at(x, z),
         yaw,
@@ -1159,6 +1405,7 @@ export class People {
     this.pilgrims.folk.forEach((coat, i) => {
       const x = [-0.178, 0.206, -0.152][i],
         z = -i * 0.637
+      this.who = personKey(Group.pilgrim, w.place, i)
       this.draw(
         [q.at[0] + x * dx + z * dz, q.at[1] - x * dz + z * dx],
         q.yaw,
@@ -1207,13 +1454,14 @@ export class People {
     const cargo = w.quest.task === 'beams' ? h.logs : w.quest.task === 'stone' ? h.rocks : h.sacks
     cargo.emit()
     if (w.quest.seal !== undefined) h.canopy.emit()
-    for (const i of [-1, 1]) h.rim.emit(0.482 * i, 0.325, 0, distance / 0.317)
+    for (const i of [-1, 1]) h.rim.emit(0.475 * i, wheelRadius, 0, distance / wheelRadius, i < 0 ? Math.PI : 0)
     const stride = moving ? 1 : 0,
       phase = distance * cadence.walk,
       rise = 0.016 * Math.cos(phase * 2) * stride
     frame(p[0], front + 0.014 + rise, p[1], yaw, 1, pitch)
     this.shadow.emit(0, 0.027, 0, 0, 0, 0, 1.05, 1, 2.1)
     gait(h, this.land, t, phase, stride, 'walk')
+    this.who = personKey(Group.driver, w.quest.id)
     this.draw(xy(-0.643, 1.693), yaw, t, stride, 4)
   }
   private neighbours(state: State, t: number) {
@@ -1240,6 +1488,7 @@ export class People {
           ((house.guild || homes[next]?.guild ? 0.56 : 0) + (back ? 0.151 : 0.473)) * out * out * (3 - 2 * out)
         const yaw = face + (moving ? (back ? -1 : 1) * Math.PI * 0.5 : Math.PI - 0.144 * Math.sin(t + i))
         const cargo = (i + j) % 3 === 1 && walking && !back ? 4 : undefined
+        this.who = personKey(Group.neighbour, side * 1000 + i)
         this.draw(
           project(a, face, u, v),
           yaw,
@@ -1273,6 +1522,7 @@ export class People {
         const p: Point = [x + 1.07, z + 1.68]
         const q: Point = [x + 0.09, z + 2.36]
         if (!burnt) {
+          this.who = personKey(Group.hamlet, home)
           this.draw(
             p,
             2.38,
@@ -1286,6 +1536,7 @@ export class People {
             0.97,
             Math.max(0, Math.sin(0.81 * t + home)) * 1.69
           )
+          this.who = personKey(Group.hamlet, home, 1)
           this.draw(q, -0.171, t, 0, home + 3, undefined, 4)
         }
         const walks: Point[] = [
@@ -1297,16 +1548,11 @@ export class People {
           [x + 1.84, z + 3.34],
         ]
         const f = (t * 0.193 + home * 0.16) % 2
+        this.who = personKey(Group.hamlet, home, 2)
         this.walk(walks, f > 1 ? 2 - f : f, t, home + 41, f > 1, f < 1 ? (burnt ? 0 : 4) : undefined)
+        this.who = personKey(Group.hamlet, home, 3)
         if (v.claimed && !burnt) this.draw([x - 1.72, z + 2.23], 1.27, t, 0.046, home + 5)
-        for (let i = 0; i < 3; i++) {
-          const a = t * 0.66 + i * 2.08,
-            yaw = -a + 0.35 * Math.sin(1.38 * t + i)
-          const px = x - 0.81 + 0.61 * Math.cos(a),
-            pz = z + 2.947 + 0.224 * Math.sin(a)
-          frame(px, this.land.y(px, pz) + 0.018, pz, yaw, 0.864, 0.045 + 0.43 * Math.max(0, Math.sin(t * 4.21 + i)))
-          this.kit.chicken.emit()
-        }
+        this.who = 0
       }
       if (danger || burnt || season === 3) continue
       m.crofts.forEach((f, i) => {
@@ -1316,6 +1562,7 @@ export class People {
         const pos = furrow(f, ((cycle > 1 ? 2 - cycle : cycle) - 0.5) * 4.37, 0)
         const angle = sign * Math.PI * 0.5 - f.angle
         const harvest = f.crop !== 'apple' && f.crop !== 'cabbage' && season !== 0
+        this.who = personKey(Group.croft, i)
         this.draw(
           pos,
           angle,
@@ -1350,8 +1597,16 @@ export class People {
     this.range = (far + 3) ** 2
     this.finery = [17, 26, 38, 53][craft] ** 2
     for (const part of this.parts) part.reset()
+    this.crowd.length = 0
     const t = tick * 0.1
+    this.frameNo++
+    this.span = Math.min(dt, 0.4)
+    this.clock += this.span
+    this.pulse = clamp((tick - this.lastTick) * 0.1, 0, 0.6)
+    this.lastTick = tick
+    this.roster.size = 0
     this.refreshPaths(state)
+    this.commons(state, t)
     if (this.land.lanes.length) this.neighbours(state, t)
     if (state.realm) this.villageLife(state, t)
     if (state.realm?.feast) this.celebrate(state, tick)
@@ -1362,17 +1617,29 @@ export class People {
     for (const w of state.realm?.wagons ?? []) this.haul(w, t, tick - state.tick, dt)
     this.wander.forEach(({ path, distance, speed, offset }, i) => {
       const phase = ((t * speed) / distance + offset) % 2
-      this.walk(path, phase < 1 ? phase : 2 - phase, t, i, phase > 1)
+      const way = phase < 1 ? phase : 2 - phase
+      // One by one they reach a doorstep and stay in. A few carry a lantern.
+      const late = i % 4 === 1
+      if (way < 0.03 || way > 0.97) this.asleep[i] = Number(!late && this.night > 0.42 + (i % 5) * 0.06)
+      const who = personKey(Group.walker, i)
+      if (this.asleep[i] && !this.roster.guest(who)) return
+      this.who = who
+      this.lit = this.night > 0.5
+      const old = i % 5 === 3
+      this.walk(path, way, t, i, phase > 1, undefined, old ? 0.8 : 1, old ? this.elders[(i >> 2) % 2] : undefined)
     })
     state.towns.forEach((town, side) => {
       town.buildings.forEach((b, i) => {
         if (!b || b.disruption || !b.travel || b.path.length < 2) return
-        const n = i * 31 + side + 6
+        const n = i * 10 + outfits(b.kind, i)
+        const who = personKey(Group.worker, side * 1000 + i)
+        this.who = who
         const d = clamp(1 - (b.left + state.tick - tick) / b.duration)
         if (b.phase === 'delivering') this.walk(this.steps[side][i], 1 - d, t, n, true, freight[b.kind])
         if (b.phase === 'returning')
           this.walk(this.steps[side][i], d, t, n, false, b.kind === 'mill' ? 2 : b.kind === 'bakery' ? 3 : undefined)
         if (b.phase === 'arriving') this.walk(this.steps[side][i], d, t, n, false, 0)
+        const face = b.bearing ?? side * Math.PI
         if (
           b.guild &&
           b.on &&
@@ -1380,7 +1647,7 @@ export class People {
           state.realm &&
           state.realm.guilds.wares[b.guild.trade] < this.land.march!.guilds.limit
         ) {
-          const face = b.bearing ?? 0
+          this.who = personKey(Group.guild, side * 1000 + i)
           const worker = b.kind === 'gable' ? -entrance(i) : 0.548
           const x = worker - 0.098 * Math.sign(worker)
           const swing = Math.sin(t * 0.732 + n)
@@ -1400,6 +1667,7 @@ export class People {
             brewer || swing < -0.48 ? undefined : 'hammer'
           )
         }
+        this.who = who
         if (b.phase === 'building') {
           const a = t * 0.95
           if (b.kind === 'gable') {
@@ -1419,6 +1687,29 @@ export class People {
               'hammer'
             )
           } else this.draw([b.at[0] + Math.cos(a) * 1.851, b.at[1] + Math.sin(a) * 1.84], -a, t, 1, n)
+        }
+        // Without grain or orders the hands go to the hips.
+        const idle = b.phase === 'waiting' || (b.phase === 'working' && !b.on)
+        if (idle && b.kind !== 'house' && b.kind !== 'gable') {
+          const r = radius(b.kind) + 0.24
+          this.mime = Math.sin(t * 0.21 + n) > 0.2 ? 'shrug' : 'hips'
+          this.draw(project(b.at, face, 0.76, r), face + 0.3 * Math.sin(t * 0.37 + n), t, 0, n)
+        }
+        if (b.phase === 'ready' && b.kind === 'smithy') {
+          this.draw(
+            project(b.at, face, 0.83, 1.63),
+            face + 2.4,
+            t,
+            0,
+            n,
+            undefined,
+            undefined,
+            0,
+            undefined,
+            1,
+            0,
+            'hammer'
+          )
         }
         if (b.phase === 'working' && b.on && b.kind === 'fisher') {
           const yaw = b.bearing ?? 0
@@ -1467,13 +1758,6 @@ export class People {
             job
           )
         }
-        if (b.kind === 'farm' && built(b))
-          for (let j = 0; j < 4; j++) {
-            const a = t * 0.86 + j * 1.616
-            const p: Point = [b.at[0] + Math.cos(a) * 1.857, b.at[1] - 1.71 + Math.sin(a) * 0.56]
-            frame(p[0], this.land.y(...p), p[1], -a, 0.972, 0.27 * Math.sin(a * 6))
-            this.kit.chicken.emit()
-          }
       })
       if (town.envoy > 0) {
         const path: Point[] = [
@@ -1485,8 +1769,10 @@ export class People {
           [34, 3.2],
           [38.6, 10.4],
         ]
-        for (let i = 0; i < 3; i++)
+        for (let i = 0; i < 3; i++) {
+          this.who = personKey(Group.envoy, side, i)
           this.walk(path, clamp(1 - town.envoy / this.envoyTicks - i * 0.023), t, 5 + i, false, i)
+        }
       }
     })
     for (const id of this.poses.keys()) if (!state.squads.some(q => q.id === id && q.hp)) this.poses.delete(id)
@@ -1514,19 +1800,9 @@ export class People {
           this.kit.spark.emit(0, 0.189 * Math.sin(age * 0.72), age * 0.084, 0.45)
         }
     }
-    for (let i = 0; i < 5; i++) {
-      const t0 = t * 0.168 + i * 0.077
-      const x = -3 + Math.sin(t0) * 12 + i * 0.84,
-        y = 10 + Math.sin(i + t0),
-        z = -10 + Math.cos(t0) * 8 - i * 0.81
-      const fade = clamp((Math.hypot(eye.x - x, eye.y - y, eye.z - z) - 6) / 6)
-      if (fade <= 0.01) continue
-      const flap = Math.sin(t * 10.4 + i) * 0.762
-      frame(x, y, z, Math.atan2(12 * Math.cos(t0), -8 * Math.sin(t0)), 0.87 * fade)
-      this.kit.bird.emit(0, 0, 0, 0, 0, 0.147)
-      this.wings[0].emit(0, 0, 0, 0, 0, 0.147 - flap)
-      this.wings[1].emit(0, 0, 0, 0, 0, 0.147 + flap)
-    }
+    this.fauna.update(state, t, dt, eye, craft, this.crowd, this)
+    this.absent()
+    this.ring()
     for (const part of this.parts) part.finish()
     this.obscured.forEach((mark, i) => {
       mark.instanceMatrix = this.guards[i].body.mesh.instanceMatrix
@@ -1536,6 +1812,7 @@ export class People {
   }
   dispose() {
     this.shade.dispose()
+    this.glow.dispose()
     for (const mark of this.obscured) mark.material.dispose()
   }
 }

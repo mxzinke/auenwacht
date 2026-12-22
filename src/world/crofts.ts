@@ -5,7 +5,8 @@ import type { Instances } from './nature'
 import type { Land } from './land'
 import { Kit, type Vec } from './kit'
 import { Skin } from './materials'
-import { Bark, Oak, Straw, tint, Wood } from './palette'
+import { Bark, Oak, tint, Wood } from './palette'
+import { apple, stook } from './props'
 import { Random, tau } from './random'
 
 interface Crops {
@@ -112,7 +113,7 @@ export function farmStrip(f: Croft, land: Land, crops: Crops, rich: boolean, sac
               d = 0.284 + 0.126 * m
             const px = x + d * Math.cos(a),
               pz = z + d * Math.sin(a)
-            k.blob(px, land.y(px, pz) + 0.037, pz, 0.042, 0.042, 0.042, 0xc7412a, 0.61, 0.038, Skin.Plain, true)
+            apple(k, px, land.y(px, pz), pz, 0.042, m % 2 ? 0xb8402c : 0xc28a35)
           }
       }
   }
@@ -145,27 +146,7 @@ export function farmStrip(f: Croft, land: Land, crops: Crops, rich: boolean, sac
     if (autumn && !garden && !orchard) {
       for (let i = 0; i < 3; i++) {
         const [x, y, z] = pos(-2.04 + i * 0.87, -1.11 + 0.18 * Math.sin(i * 9), 0.064)
-        k.cylinder(x, y, z, 0.348, 0.125, 0.623, Straw, 9, Skin.Straw)
-        k.cylinder(x, y + 0.594, z, 0.134, 0.251, 0.235, 0xf1c55f, 9, Skin.Straw)
-        k.cylinder(x, y + 0.474, z, 0.192, 0.172, 0.049, Wood, 9)
-        if (rich)
-          for (let j = 0; j < 18; j++) {
-            const a = (j * tau) / 18,
-              c = Math.cos(a),
-              s = Math.sin(a)
-            k.beam(
-              [x + c * 0.31, y, z + s * 0.31],
-              [x + c * 0.13, y + 0.544, z + s * 0.13],
-              0.033,
-              tint(Straw, r.n(0.7, 1.19))
-            )
-            k.beam(
-              [x + c * 0.13, y + 0.544, z + s * 0.13],
-              [x + c * 0.236, y + r.n(0.81, 0.939), z + s * 0.236],
-              0.023,
-              0xffce73
-            )
-          }
+        stook(k, x, y - 0.02, z, rich ? 1 : 0.96, i + 1)
       }
     } else {
       const x = garden ? 2.45 : 2.55,

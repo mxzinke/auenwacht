@@ -163,7 +163,7 @@ export class World {
   readonly pace = new Pace()
   private readonly drift = new Weather()
   readonly blueprint: Blueprint
-  private readonly people: People
+  readonly people: People
   private poses?: { state: State; tick: number; dt: number }
   private visibility?: Aperture
   private readonly pickables: T.Mesh[] = []
@@ -193,6 +193,7 @@ export class World {
   private pitchBias = 0
   private movingUntil = 0
   private entrance = false
+  private haste = 12.7
   private seatRank = 0
   detail: Detail
   view: View
@@ -639,6 +640,10 @@ export class World {
     this.lamplight.value = clamp((n - 0.09) * 1.38)
     this.landscape.terrain.material.emissiveIntensity = this.lamplight.value * 0.42
   }
+  /** Ride down into the valley instead of jumping there. */
+  glide() {
+    this.haste = 0.4
+  }
   arrive(on: boolean) {
     this.entrance = on
     if (!on) this.reset()
@@ -769,6 +774,7 @@ export class World {
     }
   }
   updateCamera(dt: number, snap = false) {
+    this.haste = Math.min(12.7, this.haste * Math.exp(dt * 1.1))
     const dest = this.goal,
       v = this.view
     this.resize()
@@ -802,7 +808,7 @@ export class World {
     }
     for (const k of ['x', 'z', 'yaw', 'tilt', 'distance'] as const) {
       const d = dest[k] - v[k]
-      v[k] = snap || Math.abs(d) < 0.0008 ? dest[k] : mix(v[k], dest[k], 1 - Math.exp(-dt * 12.7))
+      v[k] = snap || Math.abs(d) < 0.0008 ? dest[k] : mix(v[k], dest[k], 1 - Math.exp(-dt * this.haste))
     }
     this.resize()
     const { x, z, yaw, distance } = v,
@@ -895,6 +901,14 @@ export class World {
       .intersectObjects(this.pickables, false)
       .find(h => !(h.object.parent as Structure)?.lowered)?.object.userData.hit
   }
+  /** How far away the first house under the pointer stands. */
+  obstacle(x: number, y: number) {
+    const hits = this.pointRay(x, y).intersectObjects(this.pickables, false)
+    return hits.find(h => !(h.object.parent as Structure)?.lowered)?.distance ?? Infinity
+  }
+  probe(x: number, y: number, z: number) {
+    return clip.set(x, y, z)
+  }
   groundAt(x: number, y: number): Point | undefined {
     const r = this.pointRay(x, y).ray
     if (r.direction.y >= -0.025) return
@@ -941,7 +955,10 @@ export class World {
     this.people.colours.visible = colours
     // Evaluate poses after the camera movement, in the same frusta as the land.
     this.poses = { state, tick, dt }
-    Object.assign(this.air, this.forecast ?? weather(tick, this.landscape.season.value, this.landscape.march ? 3 : 0))
+    Object.assign(
+      this.air,
+      this.forecast ?? weather(tick, this.landscape.season.value, state.realm ? (state.seed ?? 0) + 3 : 0)
+    )
     state.banners?.posts.forEach((post, i) => {
       this.flagPaint[i + 2].map = this.cloth[post.owner ?? 2]
     })
@@ -981,6 +998,7 @@ export class World {
     }
     if (this.poses) {
       const { state, tick, dt: delta } = this.poses
+      this.people.night = night
       this.people.update(
         state,
         tick,

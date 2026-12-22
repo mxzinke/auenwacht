@@ -12,7 +12,7 @@ fn build(g: &mut Game, kind: Kind, at: [f32; 2]) {
 
 #[test]
 fn every_commission_introduces_what_the_next_one_needs() {
-    let catalog: serde_json::Value = serde_json::from_str(&catalog(Landscape::March)).unwrap();
+    let catalog: serde_json::Value = serde_json::from_str(&catalog(Landscape::March, 0)).unwrap();
     let march = &catalog["march"];
     let kind = |v: &serde_json::Value| serde_json::from_value::<Kind>(v.clone()).unwrap();
     let guide: Vec<_> = march["guide"]

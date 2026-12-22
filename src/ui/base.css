@@ -1,0 +1,564 @@
+@font-face {
+  font-family: 'Source Sans 3';
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: Alegreya;
+  font-weight: 500;
+  font-display: swap;
+  src: url('@fontsource/alegreya/files/alegreya-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: Alegreya;
+  font-weight: 700;
+  font-display: swap;
+  src: url('@fontsource/alegreya/files/alegreya-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: Alegreya;
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+  src: url('@fontsource/alegreya/files/alegreya-latin-500-italic.woff2') format('woff2');
+}
+@font-face {
+  font-family: Cinzel;
+  font-weight: 600;
+  font-display: swap;
+  src: url('@fontsource/cinzel/files/cinzel-latin-600-normal.woff2') format('woff2');
+}
+
+/* Dark smoked glass for tools, parchment for words that somebody wrote.
+ * One accent. Everything else belongs to the land behind it. */
+:root {
+  --tall: 100dvh;
+  font:
+    450 16px/1.4 'Source Sans 3',
+    sans-serif;
+  font-synthesis: none;
+  color-scheme: dark;
+  -webkit-tap-highlight-color: transparent;
+  --sans: 'Source Sans 3', sans-serif;
+  --serif: Alegreya, Georgia, serif;
+  --roman: Cinzel, Georgia, serif;
+  --text: #f7eedd;
+  --soft: #cdc7b8;
+  --accent: #ecbf69;
+  --alarm: #ff9c7c;
+  --ink: #37271a;
+  --glass: rgb(17 24 26 / 0.8);
+  --page: rgb(20 27 29 / 0.95);
+  --veil: rgb(255 240 212 / 0.07);
+  --veil-2: rgb(255 240 212 / 0.14);
+  --line: rgb(255 240 212 / 0.11);
+  --shadow: 0 8px 28px rgb(4 10 10 / 0.3);
+  --r: 16px;
+  --r-s: 10px;
+  --edge: 18px;
+  --left: max(var(--edge), env(safe-area-inset-left));
+  --right: max(var(--edge), env(safe-area-inset-right));
+  --top: max(14px, env(safe-area-inset-top));
+  --bottom: max(14px, env(safe-area-inset-bottom));
+  --head: 48px;
+  --dock: 62px;
+  --ease: 220ms cubic-bezier(0.2, 0.7, 0.25, 1);
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+body {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  color: var(--text);
+}
+[hidden] {
+  display: none !important;
+}
+h2,
+h3 {
+  font-family: var(--serif);
+  font-weight: 700;
+  line-height: 1.15;
+  margin: 0;
+}
+h2 {
+  font-size: 25px;
+}
+h3 {
+  font-size: 19px;
+}
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+b,
+strong {
+  font-weight: 650;
+}
+small {
+  font-size: 13.5px;
+  color: var(--soft);
+}
+button,
+input,
+a {
+  font: inherit;
+  color: inherit;
+}
+button,
+a {
+  cursor: pointer;
+  touch-action: manipulation;
+  border: 0;
+  padding: 0;
+  background: none;
+  text-decoration: none;
+  line-height: 1.2;
+}
+button {
+  transition:
+    background-color var(--ease),
+    color var(--ease),
+    transform var(--ease),
+    opacity var(--ease);
+}
+button:disabled {
+  cursor: default;
+}
+button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+:focus {
+  outline: none;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+svg.sign {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+}
+
+/* Painted pictures of goods and houses. */
+i.relic,
+.model,
+svg.relic {
+  display: inline-block;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  vertical-align: middle;
+}
+i.relic,
+.model {
+  background-size: 400% 400%;
+  background-repeat: no-repeat;
+}
+i.relic {
+  background-image: url(../art/atlas.png);
+}
+.model {
+  background-size: 400% 600%;
+  background-image: url(../art/portraits.webp);
+}
+
+#view,
+#markers,
+#hud {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+#view {
+  outline: 0;
+  touch-action: none;
+}
+#view[data-drag] {
+  cursor: grabbing;
+}
+#view.placing,
+#view.moving {
+  cursor: crosshair;
+}
+#markers,
+#hud,
+#toast,
+#tip {
+  pointer-events: none;
+}
+#hud {
+  font-variant-numeric: tabular-nums;
+}
+#hud.hidden {
+  visibility: hidden;
+}
+#hud :is(button, a, input, summary),
+#panel,
+#tools,
+#dialog,
+#mini,
+#dock,
+#almanac {
+  pointer-events: auto;
+}
+.glass {
+  background: var(--glass);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+}
+#hud.fine .glass {
+  --glass: rgb(17 24 26 / 0.64);
+  backdrop-filter: blur(16px) saturate(1.25);
+}
+.glass:empty {
+  display: none;
+}
+
+/* Common parts of every page */
+.icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+.icon-button.active {
+  color: var(--accent);
+}
+.icon-button.tiny {
+  color: var(--soft);
+}
+.choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 7px 14px;
+  border-radius: var(--r-s);
+  background: var(--veil);
+  font-weight: 560;
+  text-align: center;
+}
+.choice .sign {
+  width: 18px;
+  height: 18px;
+}
+.choice.lit,
+.tab.active {
+  background: rgb(236 191 105 / 0.19);
+  color: #ffdf9d;
+}
+.choice.primary {
+  background: var(--accent);
+  color: #271c0c;
+  font-weight: 650;
+}
+.choice:disabled {
+  opacity: 0.48;
+}
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: var(--r-s);
+  color: var(--soft);
+  font-size: 15px;
+}
+.quiet .sign {
+  width: 17px;
+  height: 17px;
+}
+@media (hover: hover) {
+  .icon-button:hover:enabled,
+  .choice:hover:enabled:not(.primary),
+  .quiet:hover,
+  .tab:hover:not(.active),
+  .item:hover:enabled {
+    background: var(--veil-2);
+    color: var(--text);
+  }
+  .choice.primary:hover:enabled {
+    background: #f6cf82;
+  }
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.row:empty {
+  display: none;
+}
+.row > .choice {
+  flex: 1 1 auto;
+}
+.row.wide {
+  flex-direction: row-reverse;
+}
+.spread {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.spread > span {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--soft);
+}
+.hint {
+  margin-top: 8px;
+  color: var(--soft);
+  font-size: 15px;
+}
+.fine {
+  margin-top: 14px;
+  color: var(--soft);
+  font-size: 14px;
+}
+.meter {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--veil-2);
+  overflow: hidden;
+  margin-top: 8px;
+}
+.meter i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 300ms linear;
+}
+.meter.life i {
+  background: #a9c77f;
+}
+.meter.side-0 i {
+  background: #7fc8ef;
+}
+.meter.side-1 i {
+  background: #ef8763;
+}
+.cost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.cost > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.cost .relic {
+  width: 21px;
+  height: 21px;
+}
+.short {
+  color: var(--alarm);
+}
+.tabs {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab {
+  flex: none;
+  min-height: 34px;
+  padding: 5px 11px;
+  border-radius: 17px;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 560;
+  white-space: nowrap;
+}
+.segments {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--veil);
+}
+.segments .choice {
+  background: none;
+  padding-inline: 4px;
+  min-height: 36px;
+  color: var(--soft);
+}
+.segments .choice.lit {
+  background: var(--accent);
+  color: #271c0c;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 10px;
+  border-radius: var(--r-s);
+  text-align: left;
+}
+.item > span,
+.entry > span {
+  flex: 1;
+  min-width: 0;
+}
+.item b,
+.item small,
+.entry b,
+.entry small {
+  display: block;
+}
+.item > .sign:last-child {
+  width: 15px;
+  color: var(--soft);
+}
+.item:disabled {
+  opacity: 0.62;
+}
+.item .cost {
+  justify-content: flex-start;
+  margin-top: 3px;
+}
+
+#toast,
+#tip {
+  position: fixed;
+  z-index: 40;
+  background: rgb(17 24 26 / 0.93);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--ease),
+    transform var(--ease),
+    visibility 0s 220ms;
+}
+#toast.visible,
+#tip.visible {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+#toast {
+  left: 50%;
+  bottom: calc(var(--bottom) + var(--dock) + 16px);
+  transform: translate(-50%, 8px);
+  width: max-content;
+  max-width: min(460px, calc(100vw - 24px));
+  padding: 10px 18px;
+  border-radius: 20px;
+  text-align: center;
+  font-size: 15.5px;
+}
+#toast.visible {
+  transform: translate(-50%, 0);
+}
+#toast.warning {
+  color: #ffcdb9;
+}
+/* Never cover the shelf or the plan that the player is looking at. */
+#hud.building ~ #toast {
+  bottom: calc(var(--bottom) + var(--dock) + 200px);
+}
+#hud.has-tool ~ #toast {
+  bottom: calc(var(--bottom) + var(--dock) + 92px);
+}
+#tip {
+  max-width: 280px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  font-size: 14.5px;
+}
+
+#splash {
+  background: #131c1f;
+  color: var(--text);
+}
+#splash h1 {
+  font: 600 34px/1.2 var(--roman);
+  letter-spacing: 0.06em;
+}
+@media (pointer: coarse) {
+  .icon-button,
+  .icon-button.tiny {
+    width: 44px;
+    height: 44px;
+  }
+  .choice,
+  .tab,
+  .quiet {
+    min-height: 44px;
+  }
+  .tab {
+    border-radius: 22px;
+  }
+}
+@media (max-width: 640px), (max-height: 480px) {
+  :root {
+    --edge: 10px;
+    --top: max(8px, env(safe-area-inset-top));
+    --bottom: max(8px, env(safe-area-inset-bottom));
+    --head: 40px;
+  }
+}
+/* On a very large screen the objects at the edge grow a little. */
+@media (min-width: 2200px) and (min-height: 1150px) {
+  :root {
+    --tall: calc(100dvh / 1.25);
+  }
+  #head,
+  #almanac,
+  #quest,
+  #herald,
+  #status,
+  #post,
+  #dock,
+  #panel,
+  #tools,
+  #map-box,
+  #dialog,
+  #arrival,
+  #toast {
+    zoom: 1.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

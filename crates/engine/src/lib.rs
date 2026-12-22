@@ -14,6 +14,7 @@ mod rules;
 mod terrain;
 mod town;
 mod watch;
+mod wilds;
 
 pub use banners::*;
 use battle::{Squad, Strike};
@@ -51,6 +52,9 @@ pub struct Game {
     pub version: u32,
     pub mode: Mode,
     pub land: Landscape,
+    /// Which march this is. Zero stands for the first, hand drawn one.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub seed: u32,
     pub tick: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub realm: Option<Realm>,
@@ -69,15 +73,19 @@ pub struct Game {
     next_id: u32,
 }
 
-pub fn catalog(land: Landscape) -> String {
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+pub fn catalog(land: Landscape, seed: u32) -> String {
     let mut plans = BUILDINGS.map(Kind::plan).to_vec();
     if land == Landscape::March {
         plans.push(Kind::Market.plan());
         plans.push(Kind::Church.plan());
     }
     json!({
-        "march":if land==Landscape::March{Some(realm::catalog())}else{None},
-        "hz":HZ, "castleHp":CASTLE_HP, "keepGain":KEEP_GAIN, "envoyTicks":ENVOY_TICKS, "limit":LIMIT, "maxArmy":MAX_ARMY, "net":network(), "ground":ground(land),
+        "march":if land==Landscape::March{Some(realm::catalog(seed))}else{None},
+        "hz":HZ, "castleHp":CASTLE_HP, "keepGain":KEEP_GAIN, "envoyTicks":ENVOY_TICKS, "limit":LIMIT, "maxArmy":MAX_ARMY, "net":network(), "ground":ground(land,seed),
         "wallHp":{"timber":Fort::Timber.hp(),"stone":Fort::Stone.hp(),"gate":Fort::Gate.hp(),"iron":Fort::Gate.hp()+fortification::IRON_GAIN},
         "mend":{"timber":Work::Mend.price(Fort::Timber),"stone":Work::Mend.price(Fort::Stone),"gate":Work::Mend.price(Fort::Gate)},
         "work":{"stone":Work::Stone.price(Fort::Timber),"gate":Work::Gate.price(Fort::Stone),"iron":Work::Iron.price(Fort::Gate)},
@@ -110,6 +118,10 @@ impl Game {
         game
     }
     pub fn new(mode: Mode, land: Landscape) -> Self {
+        Self::seeded(mode, land, 0)
+    }
+    /// The solo march is drawn from a seed. All other maps are fixed.
+    pub fn seeded(mode: Mode, land: Landscape, seed: u32) -> Self {
         let land = if mode == Mode::Realm {
             Landscape::March
         } else if land == Landscape::March {
@@ -122,6 +134,7 @@ impl Game {
             realm: None,
             mode,
             land,
+            seed: if land == Landscape::March { seed } else { 0 },
             tick: 0,
             truce: if mode.two_towns() { 60 * HZ } else { 0 },
             banners: (mode == Mode::Skirmish).then(Banners::default),
@@ -172,6 +185,13 @@ impl Game {
         };
         game.note(2, greeting, "ready");
         game
+    }
+    pub(crate) fn ground(&self) -> &'static Ground {
+        ground(self.land, self.seed)
+    }
+    /// A place of the roster with its position in this very land.
+    pub(crate) fn place(&self, i: usize) -> march::Place {
+        self.ground().places[i]
     }
     fn note(&mut self, side: usize, text: impl Into<String>, cue: &str) {
         self.log.push(Notice {
@@ -226,6 +246,7 @@ impl Game {
         }
         // Old chronicles predate the small home seat. All existing castles
         // in the short games already had the tall, open eastern turret.
+        let places = &state.ground().places;
         for (side, town) in state.towns.iter_mut().enumerate() {
             for b in town.buildings.iter_mut().flatten() {
                 if b.kind == Kind::Castle {
@@ -233,7 +254,7 @@ impl Game {
                         b.rank = 2;
                     }
                     if b.name.is_empty() {
-                        b.name = march::PLACES
+                        b.name = places
                             .iter()
                             .find(|p| p.at == b.at)
                             .map_or(town::STRONGHOLDS[side], |p| p.name)
@@ -242,9 +263,10 @@ impl Game {
                 }
             }
         }
-        let g = ground(state.land);
+        let g = state.ground();
         if state.version != SAVE_VERSION
             || state.mode == Mode::Duel
+            || state.seed != 0 && state.land != Landscape::March
             || (state.mode == Mode::Realm) != (state.land == Landscape::March)
             || state.realm.is_some() != (state.mode == Mode::Realm)
             || state.towns[0].march != (state.mode == Mode::Realm)
@@ -376,7 +398,7 @@ impl Game {
             }
             return Err("Die Schlacht ist entschieden.".into());
         }
-        let g = ground(self.land);
+        let g = self.ground();
         let (army, shields, mail) = self.army(side);
         let mut reroute = false;
         let recall = if self.realm.is_some() {
@@ -416,7 +438,7 @@ impl Game {
                 });
                 if taken
                     || (self.mode == Mode::Realm
-                        && march::PLACES
+                        && g.places
                             .iter()
                             .any(|p| p.at != seat.at && p.name.to_lowercase() == lower))
                 {
@@ -430,7 +452,7 @@ impl Game {
                 };
                 self.towns[side].buildings[site].as_mut().unwrap().name = name;
                 if let Some(mut r) = self.realm.take() {
-                    let place = march::PLACES.iter().position(|p| p.at == at);
+                    let place = g.places.iter().position(|p| p.at == at);
                     r.record(self, text, place, "ready");
                     self.realm = Some(r);
                 } else {
@@ -527,7 +549,7 @@ impl Game {
                         return Err("Zieht Eure Wege im Umkreis Eurer Burgen.".into());
                     }
                     if g.large()
-                        && let Some(name) = march::croft_at(p, 0.64)
+                        && let Some(name) = g.croft_at(p, 0.64)
                     {
                         return Err(format!("Führt den Weg um die Äcker von {name} herum."));
                     }
@@ -692,7 +714,7 @@ impl Game {
         if facing > 7 || !(1..=8).contains(&count) {
             return Err("Wählt eine Himmelsrichtung und ein bis acht Giebelhäuser.".into());
         }
-        let g = ground(self.land);
+        let g = self.ground();
         let mut lots = self.towns.clone();
         let angle = f32::from(facing) * std::f32::consts::FRAC_PI_4;
         // Diagonal runs snap to two steps in each direction. Avoid
@@ -763,7 +785,7 @@ impl Game {
         } else {
             (d / 2.).round().max(1.) as u32
         };
-        let g = ground(self.land);
+        let g = self.ground();
         let checks = (d * 2.).ceil() as u32;
         for i in 1..checks {
             let at = lerp(a, b, i as f32 / checks as f32);
@@ -834,12 +856,12 @@ impl Game {
                 });
             if b.travel == 0 || blocked || lost_depot {
                 let grid = grid.get_or_insert_with(|| {
-                    Grid::new(ground(self.land), &self.towns, side, Travel::Supply)
+                    Grid::new(self.ground(), &self.towns, side, Travel::Supply)
                 });
                 let path = if b.kind == Kind::Gable {
-                    town::to_door(grid, t, side, ground(self.land), b.door())
+                    town::to_door(grid, t, side, self.ground(), b.door())
                 } else {
-                    town::from_depot(grid, t, side, ground(self.land), b.at)
+                    town::from_depot(grid, t, side, self.ground(), b.at)
                 };
                 updates.push((i, path));
             }
@@ -1038,6 +1060,14 @@ impl Game {
 }
 
 pub fn configured(mode: &str, land: &str, save: Option<&str>) -> Result<Game, String> {
+    configured_with(mode, land, 0, save)
+}
+pub fn configured_with(
+    mode: &str,
+    land: &str,
+    seed: u32,
+    save: Option<&str>,
+) -> Result<Game, String> {
     if let Some(s) = save {
         return Game::restore(s);
     }
@@ -1049,7 +1079,7 @@ pub fn configured(mode: &str, land: &str, save: Option<&str>) -> Result<Game, St
         "skirmish" => Mode::Skirmish,
         _ => return Err("Diesen Wettstreit kennt der Rat nicht.".into()),
     };
-    Ok(Game::new(mode, landscape(land)?))
+    Ok(Game::seeded(mode, landscape(land)?, seed))
 }
 pub fn landscape(name: &str) -> Result<Landscape, String> {
     match name {
@@ -1123,8 +1153,14 @@ mod web {
     #[wasm_bindgen]
     impl Engine {
         #[wasm_bindgen(constructor)]
-        pub fn new(mode: &str, land: &str, save: Option<String>) -> Result<Self, String> {
-            Ok(Self(configured(mode, land, save.as_deref())?))
+        pub fn new(
+            mode: &str,
+            land: &str,
+            save: Option<String>,
+            seed: Option<u32>,
+        ) -> Result<Self, String> {
+            let seed = seed.unwrap_or_default();
+            Ok(Self(configured_with(mode, land, seed, save.as_deref())?))
         }
         pub fn duel(land: &str, seconds: u32, banners: bool) -> Result<Self, String> {
             Ok(Self(Game::duel_with(landscape(land)?, seconds, banners)))
@@ -1139,7 +1175,7 @@ mod web {
             self.0.snapshot()
         }
         pub fn catalog(&self) -> String {
-            catalog(self.0.land)
+            catalog(self.0.land, self.0.seed)
         }
     }
 }

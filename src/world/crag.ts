@@ -1,96 +1,118 @@
 import { Kit, type Vec } from './kit'
-import { Skin } from './materials'
 import { tint } from './palette'
-import { Random, tau } from './random'
+import { Random } from './random'
+import { rubble, stone, strata } from './sculpt'
+import { clamp } from '../state'
 
-/** Strata meet at the same vertices, even along a lode. A broken ridge
- * has a different profile from both a loose stone and a workable outcrop. */
-export function crag(seed: number, kind: 'lode' | 'shelf' | 'stone') {
+/** Three outcrops share one hand. A lode is a cluster of slabs with a
+ * red seam, a shelf looks out of the slope in tilted beds, a stone has been
+ * left behind by the ice. All of them stand in their own chips and grow moss on top. */
+export function crag(seed: number, kind: 'lode' | 'shelf' | 'stone', detail = 1) {
   const k = new Kit(),
     r = new Random(seed)
-  const ore = kind === 'lode',
-    shelf = kind === 'shelf'
-  const stone = ore ? 0x82766c : shelf ? 0x928e87 : 0x969282
-  function spur(x: number, z: number, size: number, height: number, seam: boolean) {
-    const n = seam ? 9 : shelf ? 7 : 6
-    const base = r.n(-0.3, 0.3)
-    const col = tint(stone, r.n(0.87, 1.08))
-    const dx = r.n(-0.37, 0.27),
-      dz = r.n(-0.39, 0.06)
-    const fissure = r.n(0, tau)
-    const profile = Array.from({ length: n }, (_, i) => {
-      const a = (i * tau) / n + base + r.n(-0.18, 0.19)
-      const l = size * r.n(0.72, 1.19)
-      const ax = Math.sin(a) * l * (shelf ? 1.39 : 1),
-        az = Math.cos(a) * l * (shelf ? 0.57 : 0.83)
-      const point = (at: number, w: number): Vec => [
-        x + ax * w + at * dx * size,
-        at * height,
-        z + az * w + at * dz * size,
-      ]
-      const middle = 0.412 + 0.296 * Math.sin(a + fissure) + r.n(-0.128, 0.175)
-      const lines = [point(-1.32, 1.15)]
-      if (seam || shelf) {
-        lines.push(
-          point(middle, 1),
-          point(
-            middle + (seam ? 0.013 + 0.125 * Math.max(0, Math.sin(2 * a - fissure) + r.n(-0.37, 0.411)) : 0.033),
-            r.n(0.923, 1.02)
-          )
-        )
-        if (seam) lines.push(point(middle + 0.198, r.n(0.817, 1.041)))
-      }
-      lines.push(point(0.917 + Math.sin(a + 0.55) * 0.156 + r.n(-0.084, 0.078), r.n(0.49, 0.81)))
-      return lines
+  const fine = detail > 0
+  const tone = kind === 'lode' ? 0x8f847a : kind === 'shelf' ? 0x9b958a : 0x99937f
+  if (kind === 'stone') {
+    stone(k, [0, 0.36, -0.04], [0.86, 0.66, 0.72], tone, {
+      seed,
+      detail: fine ? 5 : 3,
+      facets: 10,
+      moss: 0.5,
+      beds: 3,
     })
-    for (let i = 0; i < n; i++) {
-      const left = profile[i],
-        right = profile[(i + 1) % n]
-      for (let j = 1; j < left.length; j++) {
-        const color =
-          j === 2
-            ? seam
-              ? r.pick([0xf3bc83, 0xbc7544, 0xcb7941, 0x894628, 0xd78c5c, 0x734937])
-              : 0x6a6860
-            : seam && j === 3
-              ? tint(0x885d44, r.n(0.794, 1.21))
-              : tint(col, r.n(0.919, 1.027))
-        k.quad(
-          left[j - 1],
-          right[j - 1],
-          right[j],
-          left[j],
-          color,
-          Skin.Rock,
-          j === 1 ? [0.34, 0.27, 0.87, 1] : [0.86, 0.73, 1.09, 1.04]
-        )
-      }
-      const top: Vec = [x + dx * size, height * 1.013, z + dz * size]
-      const h = left.length - 1
-      k.tri(left[h], right[h], top, tint(col, r.n(1.043, 1.19)), Skin.Rock, [0.946, 0.83, 1.03])
-    }
+    stone(k, [-0.72, 0.17, 0.33], [0.46, 0.36, 0.42], tint(tone, 0.95), {
+      seed: seed + 3,
+      detail: fine ? 3 : 2,
+      moss: 0.4,
+    })
+    stone(k, [0.67, 0.12, 0.38], [0.38, 0.27, 0.35], tint(tone, 1.06), {
+      seed: seed + 8,
+      detail: fine ? 3 : 2,
+      moss: 0.3,
+    })
+  } else if (kind === 'lode') {
+    // Three slabs of one tilted rib with the red seam running through them.
+    const block = (at: Vec, size: Vec, n: number, coarse: number, vein: number, moss: number) =>
+      stone(k, at, size, tint(tone, 0.94 + 0.03 * (n % 4)), {
+        seed: seed + n,
+        detail: fine ? coarse + 1 : coarse - 1,
+        facets: 8,
+        beds: 3,
+        base: -0.2,
+        vein,
+        moss,
+      })
+    block([-0.08, 0.36, -0.12], [0.72, 0.84, 0.56], 1, 4, 1, 0.35)
+    block([0.52, 0.2, 0.06], [0.5, 0.56, 0.5], 6, 3, 0.9, 0.3)
+    block([-0.66, 0.12, 0.16], [0.42, 0.42, 0.44], 11, 3, 0.8, 0.4)
+    block([0.12, 0.02, 0.56], [0.4, 0.26, 0.32], 14, 2, 1, 0)
+    block([0.86, 0, 0.42], [0.26, 0.24, 0.26], 19, 2, 0.6, 0.2)
+  } else {
+    // The rib breaks off steeply on the open side and runs into the hill
+    // behind. Bedding shows, but upright joints have split it into blocks.
+    strata(k, {
+      seed,
+      at: [0, 0, -0.06],
+      height: 0.8,
+      beds: 3,
+      columns: fine ? 38 : 19,
+      joints: 5,
+      jut: 0.2,
+      groove: fine ? 0.6 : 0.35,
+      dip: [0.22, -0.12],
+      moss: 0.6,
+      turf: true,
+      colour: tone,
+      foot: -0.75,
+      reach: (a, t) => {
+        const s = Math.sin(a),
+          c = Math.cos(a)
+        const oval = 1 / Math.sqrt((s / 1.12) ** 2 + (c / 0.74) ** 2)
+        const step = (c > 0 ? 0.62 : 0.18) + 0.2 * Math.sin(a * 2 + seed)
+        return oval * (1.02 - step * t * t + 0.12 * Math.sin(a * 3 + seed) * clamp(t * 2))
+      },
+    })
+    // Two great blocks have come away and lean against it.
+    stone(k, [-0.74, 0.2, 0.12], [0.56, 0.5, 0.56], tint(tone, 0.98), {
+      seed: seed + 11,
+      detail: fine ? 4 : 2,
+      facets: 8,
+      moss: 0.45,
+      beds: 2,
+      base: -0.1,
+    })
+    stone(k, [0.42, 0.1, 0.4], [0.42, 0.34, 0.38], tint(tone, 1.04), {
+      seed: seed + 17,
+      detail: fine ? 3 : 2,
+      moss: 0.35,
+      base: -0.1,
+    })
+    stone(k, [0.72, 0.1, 0.62], [0.33, 0.27, 0.3], tint(tone, 1.03), {
+      seed: seed + 2,
+      detail: fine ? 3 : 2,
+      moss: 0.3,
+    })
+    stone(k, [-0.86, 0.08, 0.5], [0.29, 0.21, 0.24], tint(tone, 0.94), { seed: seed + 5, detail: 2, moss: 0.4 })
   }
-  spur(0, -0.045, 0.847, 0.95, ore)
-  spur(-0.538, 0.25, 0.491, 0.638, ore)
-  spur(0.597, 0.28, 0.433, 0.398, false)
-  if (ore || shelf) {
-    spur(0.115, 0.64, 0.317, 0.35, ore)
-    for (let i = 0; i < 5; i++) {
-      const a = r.n(-2.2, 2.2),
-        w = r.n(0.083, 0.218)
-      k.blob(
-        Math.sin(a),
-        -0.032,
-        Math.cos(a) * 0.87,
-        w,
-        w * 0.712,
-        w * 0.74,
-        tint(stone, r.n(0.77, 1.03)),
-        0.46,
-        0.24,
-        Skin.Rock
-      )
-    }
-  }
+  if (fine) rubble(k, r.n(-0.2, 0.2), -0.02, 0.84, 0.82, 0.24, 9, tint(tone, 1.05), seed)
+  return k.geometry()
+}
+/** Fieldstones, one large with two companions leaning on it. */
+export function boulders(seed: number, tone: number, detail = 1) {
+  const k = new Kit()
+  const fine = detail > 0
+  stone(k, [0, 0.12, 0], [0.98, 0.78, 0.8], tone, { seed, detail: fine ? 5 : 3, facets: 11, moss: 0.35, base: -0.12 })
+  stone(k, [-0.82, 0, 0.42], [0.52, 0.42, 0.5], tint(tone, 0.93), {
+    seed: seed + 4,
+    detail: fine ? 3 : 2,
+    moss: 0.45,
+    base: -0.12,
+  })
+  stone(k, [0.76, -0.04, 0.46], [0.41, 0.31, 0.46], tint(tone, 1.07), {
+    seed: seed + 9,
+    detail: fine ? 3 : 1,
+    moss: 0.2,
+    base: -0.12,
+  })
   return k.geometry()
 }

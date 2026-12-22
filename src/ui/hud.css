@@ -1,0 +1,945 @@
+/* A breath of shade behind the top line. The land stays bright. */
+.haze {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 130px;
+  background: linear-gradient(rgb(8 16 16 / 0.42), transparent);
+}
+#head {
+  position: absolute;
+  z-index: 3;
+  top: var(--top);
+  left: var(--left);
+  right: var(--right);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+}
+#title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
+}
+#title img {
+  height: 46px;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.35));
+}
+#title span {
+  min-width: 0;
+}
+#title b,
+#title small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#title b {
+  font: 700 23px/1.15 var(--serif);
+}
+#title small {
+  color: #e8dfcb;
+}
+#inventory,
+#clock,
+#tempo,
+#date {
+  display: flex;
+  align-items: center;
+}
+#inventory {
+  height: var(--head);
+  padding: 0 8px;
+  border-radius: 24px;
+}
+.stock {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 100%;
+  padding: 0 8px;
+}
+.stock .relic {
+  width: 27px;
+  height: 27px;
+}
+.stock b {
+  font-size: 17px;
+  font-weight: 620;
+}
+.stock b small {
+  color: var(--soft);
+  font-weight: 450;
+}
+.stock.full b {
+  color: var(--accent);
+}
+.stock.short b {
+  color: var(--alarm);
+}
+.stock.short .relic {
+  animation: worry 1.4s ease-in-out infinite;
+}
+.favour .sign {
+  width: 19px;
+  height: 19px;
+  color: #e2846b;
+}
+.favour .sign + b + .sign {
+  width: 12px;
+  color: var(--soft);
+}
+.g7 {
+  margin-left: 6px;
+}
+@keyframes worry {
+  50% {
+    transform: translateY(-2px) scale(1.1);
+  }
+}
+#clock {
+  justify-self: end;
+  gap: 2px;
+}
+#date {
+  gap: 9px;
+  padding: 0 8px 0 0;
+  text-align: left;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
+}
+#date time,
+#date small {
+  display: block;
+  white-space: nowrap;
+}
+#date time {
+  font: 700 18px/1.15 var(--serif);
+}
+#date i {
+  font-style: normal;
+}
+#date small {
+  color: #e8dfcb;
+}
+#date s {
+  display: none;
+}
+#dial {
+  width: 46px;
+  height: 46px;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.35));
+}
+#dial .sun {
+  fill: #ffe39a;
+}
+#dial .moon {
+  fill: #f5efdc;
+}
+#dial .cloud {
+  fill: #e6e9e6;
+  opacity: var(--cloud, 0);
+  transition: opacity 1.5s;
+}
+#dial .rain {
+  fill: none;
+  stroke: #d6ecf5;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  opacity: 0;
+}
+#dial.raining .rain {
+  opacity: 1;
+}
+#dial.snowing .rain {
+  stroke-width: 3;
+  stroke-dasharray: 0.1 4;
+}
+#dial .hills {
+  fill: #33422f;
+}
+#dial .quarter {
+  fill: none;
+  stroke: rgb(247 238 221 / 0.42);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+#dial .quarter.now {
+  stroke: var(--accent);
+}
+#year-hand {
+  fill: var(--text);
+}
+#clock .icon-button {
+  filter: drop-shadow(0 1px 4px rgb(0 0 0 / 0.55));
+}
+#clock .crown .sign {
+  width: 25px;
+  height: 25px;
+  color: var(--accent);
+}
+.pace b {
+  font-size: 16px;
+}
+.network {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px;
+}
+.network time {
+  font-weight: 650;
+}
+#almanac {
+  position: absolute;
+  z-index: 6;
+  top: calc(var(--top) + var(--head) + 10px);
+  right: var(--right);
+  width: min(320px, calc(100vw - 2 * var(--edge)));
+  padding: 16px 18px;
+  animation: settle var(--ease);
+}
+#almanac p {
+  margin-top: 6px;
+  color: var(--soft);
+}
+#almanac .feast {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+}
+#almanac .feast b {
+  color: var(--text);
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+#gains b {
+  position: absolute;
+  z-index: 5;
+  translate: -50% 0;
+  color: #fff0c4;
+  font-size: 16px;
+  font-weight: 700;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
+  animation: gain 1.5s ease-out forwards;
+}
+@keyframes gain {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  25%,
+  60% {
+    opacity: 1;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* The next step, in the words of the steward */
+#quest {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--top) + var(--head) + 14px);
+  left: var(--left);
+  max-width: 380px;
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.counsel {
+  animation: settle var(--ease);
+}
+.counsel.task {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 14px 9px 9px;
+  border-radius: 22px;
+  background: var(--glass);
+  text-align: left;
+}
+.counsel .mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--veil-2);
+  color: var(--accent);
+}
+.counsel .mark .sign {
+  width: 17px;
+  height: 17px;
+}
+.words b,
+.words span {
+  display: block;
+}
+.words b {
+  font: 500 17px/1.2 var(--serif);
+  text-wrap: balance;
+}
+.words span,
+.speaking .task {
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+}
+.words .sign,
+.speaking .task .sign {
+  width: 12px;
+  height: 12px;
+  margin-left: 4px;
+}
+.counsel.urgent {
+  background: rgb(92 34 22 / 0.88);
+}
+.counsel.urgent .mark,
+.counsel.urgent .words span {
+  color: #ffd9c4;
+}
+.counsel.speaking {
+  display: flex;
+  gap: 13px;
+  padding: 14px 18px 14px 14px;
+  border-radius: var(--r);
+  background: var(--glass);
+  box-shadow: var(--shadow);
+}
+.speaking b {
+  font: 700 19px/1.2 var(--serif);
+}
+.speaking p {
+  margin: 4px 0 8px;
+  font-size: 15.5px;
+  color: #e6dfd0;
+}
+.speaking .task {
+  min-height: 28px;
+  font-size: 16px;
+}
+.steward {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #3d4c44;
+}
+.steward .cap {
+  fill: #8d3f2c;
+}
+.steward .plume {
+  fill: #f0dfb8;
+}
+.steward .skin {
+  fill: #e6b88d;
+}
+.steward .beard {
+  fill: #d9d2c4;
+}
+.steward .ink {
+  fill: none;
+  stroke: #3b2517;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+.countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border-radius: 18px;
+  background: var(--glass);
+  font-weight: 650;
+}
+.countdown .sign {
+  width: 16px;
+}
+.countdown.danger {
+  color: var(--alarm);
+}
+.banner-score {
+  display: flex;
+  gap: 6px;
+}
+.flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 18px;
+  background: var(--glass);
+  font-weight: 650;
+}
+.flag.side-0 .sign {
+  color: #7fc8ef;
+}
+.flag.side-1 .sign {
+  color: #ef8763;
+}
+.flag.side-both .sign {
+  color: var(--accent);
+}
+#status {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--top) + var(--head) + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 16px;
+  border-radius: 20px;
+  background: var(--glass);
+  white-space: nowrap;
+  animation: settle var(--ease);
+}
+.banner .sign {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+
+/* One sealed letter at the edge of the table */
+/* One voice at a time. The letter waits until the steward has finished. */
+#quest:has(.speaking) ~ #post .post:not(.urgent) {
+  display: none;
+}
+#post {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--top) + var(--head) + 22px);
+  right: var(--right);
+}
+.post {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  width: 128px;
+  text-align: center;
+  animation: deliver 520ms cubic-bezier(0.2, 0.8, 0.25, 1.05);
+}
+@keyframes deliver {
+  from {
+    opacity: 0;
+    transform: translateX(80px) rotate(10deg);
+  }
+}
+.envelope {
+  position: relative;
+  width: 86px;
+  transform: rotate(-3deg);
+  transition: transform var(--ease);
+  filter: drop-shadow(0 5px 8px rgb(8 10 6 / 0.45));
+}
+.post:hover .envelope {
+  transform: rotate(0) translateY(-3px);
+}
+.envelope svg {
+  display: block;
+  width: 100%;
+}
+.envelope path {
+  stroke: #ad8a58;
+  stroke-width: 0.8;
+}
+.envelope .sheet {
+  fill: #ecd9ae;
+}
+.envelope .fold {
+  fill: none;
+}
+.envelope .flap {
+  fill: #f6e8c6;
+}
+.blob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 21px;
+  height: 20px;
+  margin: -9px 0 0 -10.5px;
+  border-radius: 50% 46% 52% 48%;
+  background: radial-gradient(circle at 40% 32%, #cc4a31, #8b2114 62%, #6d1810);
+  box-shadow: inset 0 0 0 2.5px rgb(255 160 120 / 0.22);
+}
+.post.urgent .blob {
+  animation: worry 1.2s ease-in-out infinite;
+}
+.sender {
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.75);
+}
+.sender small {
+  display: none;
+}
+.sender b {
+  font: 700 16px/1.15 var(--serif);
+}
+
+#dock {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: var(--bottom);
+  transform: translateX(-50%);
+  display: flex;
+  height: var(--dock);
+  padding: 5px;
+  border-radius: 20px;
+}
+.door {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 3px;
+  min-width: 76px;
+  padding: 0 10px;
+  border-radius: 15px;
+  color: #e9e1d0;
+  font-size: 14px;
+  font-weight: 560;
+}
+.door .sign {
+  width: 24px;
+  height: 24px;
+}
+.glyph {
+  position: relative;
+  display: block;
+}
+.door .count {
+  position: absolute;
+  left: 60%;
+  top: -7px;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #a93a25;
+  color: #fff2e2;
+  font: 700 12px/18px var(--sans);
+}
+.door:hover {
+  background: var(--veil);
+}
+.door.active {
+  background: rgb(236 191 105 / 0.17);
+  color: #ffdf9d;
+}
+.door.fresh {
+  color: #ffe2a4;
+  animation:
+    rise 420ms ease-out,
+    glow 2.4s ease-in-out 420ms 5;
+}
+@keyframes glow {
+  50% {
+    background: rgb(236 191 105 / 0.24);
+  }
+}
+
+/* The small chart and the compass share one ring. */
+#map-box {
+  position: absolute;
+  z-index: 2;
+  right: var(--right);
+  bottom: var(--bottom);
+  width: 132px;
+  height: 132px;
+}
+#mini {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  cursor: crosshair;
+  opacity: 0.92;
+  box-shadow:
+    0 0 0 5px rgb(17 24 26 / 0.62),
+    var(--shadow);
+  transition: opacity var(--ease);
+}
+#mini:hover {
+  opacity: 1;
+}
+#windrose {
+  position: absolute;
+  inset: -5px;
+  pointer-events: none;
+}
+.rose-pin {
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgb(17 24 26 / 0.88);
+  touch-action: none;
+}
+.rose-pin strong {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+#needle {
+  position: absolute;
+  inset: 5px;
+}
+#needle i,
+#needle b {
+  position: absolute;
+  left: 50%;
+  width: 8px;
+  margin-left: -4px;
+  height: 50%;
+}
+#needle i {
+  top: 0;
+  background: #e06d4c;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+#needle b {
+  bottom: 0;
+  background: #e9e1d0;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+#windrose > .icon-button,
+.map-keys {
+  display: none;
+}
+/* Two rows of two for the left thumb: turn above, near and far below. */
+#hud.touch #windrose > .icon-button,
+#hud.touch .map-keys {
+  position: absolute;
+  bottom: 56px;
+  right: calc(100% + 8px);
+  display: grid;
+  background: var(--glass);
+}
+#hud.touch #windrose > .icon-button:first-child {
+  right: calc(100% + 58px);
+}
+#hud.touch .map-keys {
+  bottom: 0;
+  right: calc(100% + 13px);
+  grid-auto-flow: column;
+  gap: 6px;
+  background: none;
+}
+.map-keys .icon-button {
+  background: var(--glass);
+}
+.crown.tidings::after {
+  content: '';
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -22px 0 0 24px;
+  border-radius: 50%;
+  background: #e06d4c;
+}
+.fold {
+  position: absolute;
+  left: -3px;
+  bottom: -3px;
+  background: rgb(17 24 26 / 0.88);
+  opacity: 0;
+}
+.fold.icon-button {
+  width: 32px;
+  height: 32px;
+}
+.fold .sign {
+  width: 14px;
+}
+#map-box:hover .fold,
+.fold:focus-visible,
+#hud.collapsed .fold {
+  opacity: 1;
+}
+#hud.collapsed #map-box {
+  width: 44px;
+  height: 44px;
+}
+#hud.collapsed #mini {
+  display: none;
+}
+#hud.collapsed .fold {
+  left: auto;
+  right: 46px;
+  bottom: 3px;
+}
+
+@media (max-width: 1180px) {
+  #hud.touch.building #windrose > .icon-button:first-child,
+  #hud.touch.building #windrose > .icon-button:last-child {
+    display: none;
+  }
+  #title b {
+    font-size: 20px;
+  }
+  #date i {
+    display: none;
+  }
+  #date s {
+    display: inline;
+    text-decoration: none;
+  }
+  .stock {
+    padding: 0 5px;
+    gap: 4px;
+  }
+  .stock .relic {
+    width: 24px;
+    height: 24px;
+  }
+  .stock b {
+    font-size: 16px;
+  }
+}
+@media (max-width: 900px) {
+  #head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 10px;
+  }
+  #inventory {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: center;
+    max-width: 100%;
+    height: 38px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #quest,
+  #post,
+  #status,
+  #almanac {
+    top: calc(var(--top) + var(--head) + 58px);
+  }
+}
+@media (max-width: 640px) {
+  #hud {
+    --head: 40px;
+  }
+  #title {
+    gap: 7px;
+  }
+  #title img {
+    height: 36px;
+  }
+  #title b {
+    font-size: 18px;
+  }
+  #title small {
+    display: none;
+  }
+  #dial {
+    width: 38px;
+    height: 38px;
+  }
+  #date {
+    gap: 6px;
+    padding-right: 2px;
+  }
+  #date time {
+    font-size: 16px;
+  }
+  #date i {
+    display: none;
+  }
+  #date s {
+    display: inline;
+    text-decoration: none;
+  }
+  #date small {
+    font-size: 12.5px;
+  }
+  #clock .icon-button {
+    width: 38px;
+  }
+  #quest {
+    max-width: calc(100vw - 112px);
+  }
+  #quest:has(.speaking) {
+    z-index: 2;
+    max-width: calc(100vw - 2 * var(--edge));
+  }
+  .post {
+    width: 78px;
+  }
+  .envelope {
+    width: 66px;
+  }
+  .sender b {
+    font-size: 14px;
+  }
+  #inventory {
+    padding: 0 4px;
+  }
+  .stock {
+    flex: none;
+    padding: 0 3px;
+    gap: 2px;
+  }
+  .stock .relic {
+    width: 19px;
+    height: 19px;
+  }
+  .stock b {
+    font-size: 14.5px;
+  }
+  .g7 {
+    margin-left: 0;
+  }
+  .stock:nth-child(n + 6) b small,
+  .stock:nth-child(6) ~ .stock b small,
+  .favour .sign + b,
+  .favour b + .sign {
+    display: none;
+  }
+  .door {
+    width: min(76px, calc((100vw - 2 * var(--edge) - 10px) / 5));
+    min-width: 0;
+    padding: 0 2px;
+  }
+  #map-box {
+    width: 46px;
+    height: 46px;
+    bottom: calc(var(--bottom) + var(--dock) + 12px);
+  }
+  #mini,
+  .fold,
+  #hud.touch #windrose > .icon-button,
+  #hud.touch .map-keys {
+    display: none;
+  }
+}
+/* A telephone held sideways: the places move under the right thumb. */
+@media (max-height: 480px) {
+  #head {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  #inventory {
+    grid-row: 1;
+    grid-column: 2;
+    height: 38px;
+    padding: 0 4px;
+  }
+  .stock {
+    padding: 0 5px;
+    gap: 3px;
+  }
+  .stock b {
+    font-size: 15px;
+  }
+  .stock .relic {
+    width: 21px;
+    height: 21px;
+  }
+  #title img {
+    height: 34px;
+  }
+  #title b {
+    font-size: 17px;
+  }
+  #title small,
+  #date small {
+    display: none;
+  }
+  #dial {
+    width: 34px;
+    height: 34px;
+  }
+  #date i {
+    display: none;
+  }
+  #date s {
+    display: inline;
+    text-decoration: none;
+  }
+  #quest,
+  #status,
+  #almanac {
+    top: calc(var(--top) + 48px);
+  }
+  #post {
+    top: calc(var(--top) + 52px);
+    right: calc(var(--right) + 70px);
+  }
+  .post {
+    width: 90px;
+  }
+  .envelope {
+    width: 60px;
+  }
+  #dock {
+    left: auto;
+    right: var(--right);
+    top: calc(var(--top) + 50px);
+    bottom: auto;
+    transform: none;
+    flex-direction: column;
+    width: 60px;
+    height: auto;
+    padding: 4px;
+  }
+  .stock b small,
+  .favour b + .sign {
+    display: none;
+  }
+  .door {
+    height: 54px;
+    min-width: 0;
+    padding: 0;
+    font-size: 12.5px;
+    gap: 1px;
+  }
+  .door .sign {
+    width: 21px;
+    height: 21px;
+  }
+  #map-box {
+    width: 46px;
+    height: 46px;
+    right: calc(var(--right) + 74px);
+    bottom: var(--bottom);
+  }
+  #mini,
+  .fold,
+  #hud.touch #windrose > .icon-button,
+  #hud.touch .map-keys {
+    display: none;
+  }
+  #hud ~ #toast {
+    bottom: var(--bottom);
+  }
+  #hud.building ~ #toast {
+    top: calc(var(--top) + 48px);
+    bottom: auto;
+  }
+}

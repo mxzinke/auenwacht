@@ -4,7 +4,7 @@ mod chronicle;
 mod updates;
 
 use auenwacht_engine::{
-    Command, Game, Landscape, Mode, apply, catalog, configured, forecast, landscape,
+    Command, Game, Landscape, Mode, apply, catalog, configured_with, forecast, landscape,
 };
 use auenwacht_lan::Host;
 use std::sync::Mutex;
@@ -21,8 +21,9 @@ fn new_game(
     mode: String,
     land: String,
     save: Option<String>,
+    seed: Option<u32>,
 ) -> Result<String, String> {
-    let game = configured(&mode, &land, save.as_deref())?;
+    let game = configured_with(&mode, &land, seed.unwrap_or_default(), save.as_deref())?;
     let data = game.snapshot();
     *state
         .local
@@ -31,8 +32,8 @@ fn new_game(
     Ok(data)
 }
 #[tauri::command]
-fn game_catalog(land: String) -> Result<String, String> {
-    Ok(catalog(landscape(&land)?))
+fn game_catalog(land: String, seed: Option<u32>) -> Result<String, String> {
+    Ok(catalog(landscape(&land)?, seed.unwrap_or_default()))
 }
 #[tauri::command]
 fn game_preview(snapshot: Game, side: usize, command: Command) -> Result<String, String> {

@@ -1,0 +1,124 @@
+#folk {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* A card may cover the quest, but never an open panel or dialog. */
+  z-index: 1;
+}
+body:has(#hud.has-panel, #shade.visible) #folk {
+  z-index: auto;
+}
+#view[data-folk] {
+  cursor: pointer;
+}
+#folk > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+#folk > [hidden] {
+  display: none;
+}
+#folk .speech {
+  --paper: #f6e4bb;
+  max-width: min(340px, calc(100vw - 24px));
+  filter: drop-shadow(0 5px 10px #1d130a70);
+  transition: opacity 0.35s;
+}
+#folk .speech p {
+  margin: 0;
+  padding: 9px 19px 11px;
+  color: #3b2413;
+  font: italic 500 20px/1.17 var(--serif);
+  text-align: center;
+  text-wrap: balance;
+  background: var(--paper);
+  border-radius: 18px;
+  animation: unroll 0.24s cubic-bezier(0.2, 1.35, 0.5, 1);
+}
+#folk .speech::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--tail, 50%) - 9px);
+  bottom: -10px;
+  width: 19px;
+  height: 13px;
+  background: var(--paper);
+  clip-path: polygon(0 0, 100% 0, 38% 100%);
+}
+#folk .speech.tiny p {
+  padding: 5px 15px 7px;
+}
+#folk .speech span {
+  opacity: 0;
+  animation: quill 0.19s forwards;
+}
+#folk .leaving {
+  opacity: 0;
+}
+#folk .villager {
+  max-width: min(260px, calc(100vw - 20px));
+  padding: 10px 16px 11px;
+  color: var(--text);
+  text-align: center;
+  background: var(--glass);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+  transition: opacity 0.35s;
+  animation: unroll 0.24s 0.1s backwards;
+}
+#folk .villager b {
+  display: block;
+  font: 700 18px/1.15 var(--serif);
+}
+#folk .villager small {
+  display: block;
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.25;
+}
+#folk .villager q {
+  display: block;
+  margin-top: 6px;
+  font: italic 500 16px/1.25 var(--serif);
+  quotes: none;
+  text-wrap: balance;
+}
+#folk .villager button {
+  min-height: 34px;
+  margin-top: 6px;
+  padding: 0 14px;
+  border-radius: 17px;
+  background: var(--veil-2);
+  color: #ffdf9d;
+  font: 600 15px var(--sans);
+  cursor: pointer;
+  pointer-events: auto;
+}
+#folk .villager button:hover {
+  background: rgb(236 191 105 / 0.24);
+}
+@media (pointer: coarse) {
+  #folk .villager button {
+    min-height: 44px;
+    padding-inline: 24px;
+  }
+}
+@keyframes unroll {
+  from {
+    transform: translateY(9px) scale(0.9);
+  }
+}
+@keyframes quill {
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #folk * {
+    animation-duration: 0.01s !important;
+  }
+}

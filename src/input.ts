@@ -1,9 +1,10 @@
 import type { App } from './app'
-import { sections } from './ui/hud'
+import { doors } from './ui/doors'
 import { lineTool, snap } from './ui/field'
 import { built, dist, clamp, type Point, type Target } from './state'
 import { nearestView, type Hit } from './world/world'
 import { withinCroft } from './realm'
+import { Group, groupOf, ownerOf } from './folk/roster'
 
 type Drag = {
   at: Point
@@ -37,6 +38,7 @@ export class Input {
         this.last = undefined
         a.pointer = a.mark
       }
+      a.folk.hover()
     })
     canvas.addEventListener(
       'wheel',
@@ -49,6 +51,16 @@ export class Input {
         ])
       },
       { passive: false }
+    )
+    // Extra buttons and other words for hands without a mouse.
+    window.addEventListener(
+      'pointerdown',
+      e => {
+        if (a.busy || a.touch === (e.pointerType === 'touch')) return
+        a.touch = !a.touch
+        a.hud.draw()
+      },
+      true
     )
     window.addEventListener('keydown', this.key)
     window.addEventListener('keyup', e => this.keys.delete(e.code))
@@ -113,6 +125,7 @@ export class Input {
     if (a.mark && !this.contacts.has(e.pointerId)) return
     const now = (this.last = xy(e))
     a.pointer = a.world.groundAt(...now) ?? null
+    a.folk.hover(e.pointerType === 'mouse' && !this.contacts.size ? now : undefined)
     if (!this.contacts.has(e.pointerId)) return
     this.contacts.set(e.pointerId, now)
     const p = this.pinch
@@ -209,6 +222,25 @@ export class Input {
   private click(x: number, y: number, at: Point, button: number, shift: boolean, touch: boolean) {
     const a = this.a
     let hit = this.hit(x, y, touch)
+    // Selected companies keep their orders. Otherwise people come first.
+    const person = button === 0 ? a.folk.at(x, y, touch) : undefined
+    const unit = person && groupOf(person.key) === Group.soldier ? ownerOf(person.key) : undefined
+    if (person && unit === undefined && !a.ids.length) {
+      a.clear()
+      a.folk.greet(person)
+      a.hud.draw()
+      return
+    }
+    const enlisted = a.state.squads.find(u => u.id === unit && u.hp > 0)
+    if (enlisted && (enlisted.side === a.side || !a.ids.length)) {
+      hit = { type: 'squad', side: enlisted.side, id: enlisted.id }
+      a.folk.greet(person!, enlisted.side === a.side)
+      if (enlisted.side !== a.side && a.state.realm) {
+        a.clear()
+        a.hud.draw()
+        return
+      }
+    } else a.folk.close()
     if (!hit && !a.ids.length && button === 0 && a.state.realm) {
       const field = a.catalog.march!.crofts.find(f => a.state.realm!.visits[f.place].known && withinCroft(f, at))
       if (field) hit = { type: 'place', side: 0, index: field.place }
@@ -294,8 +326,9 @@ export class Input {
       PageUp: 'orbit:above',
       PageDown: 'orbit:below',
       KeyH: 'hide',
-      KeyB: 'panel:build',
-      ...(this.a.state.realm ? { KeyM: 'dialog:map', KeyL: 'book:guide' } : {}),
+      KeyB: 'door:build',
+      KeyL: 'door:court',
+      ...(this.a.state.realm ? { KeyM: 'dialog:map' } : {}),
       KeyG: 'troops',
       KeyF: this.a.following ? 'unfollow' : 'follow',
       Space: 'pause',
@@ -314,8 +347,8 @@ export class Input {
     const act =
       e.code === 'KeyR' && this.a.tool
         ? 'turn'
-        : e.code.startsWith('Digit') && sections[i]
-          ? 'panel:' + sections[i]
+        : e.code.startsWith('Digit') && doors[i] && (i < 4 || this.a.state.realm)
+          ? 'door:' + doors[i]
           : hot[e.code]
     if (act) {
       e.preventDefault()

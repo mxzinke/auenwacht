@@ -14,6 +14,7 @@ const cross = (a: Vec, b: Vec): Vec => [
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0],
 ]
+const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const unit = (a: Vec) => times(a, 1 / (Math.hypot(...a) || 1))
 export function radial(x: number, y: number, z: number, r: number, a: number): Vec {
   return [x + Math.sin(a) * r, y, z + Math.cos(a) * r]
@@ -92,13 +93,20 @@ export class Kit {
   /** Worn edges on beams and ashlar, finer turned work. */
   static soft = true
   readonly work: FineWork[] = []
+  /** Lets an old house settle: moves finished vertices, never the frames. */
+  bend?: (p: Vec) => Vec
   /** Defer expensive joinery until the viewer is within a few houses.
    * Capture only this coordinate frame, never the source vertex arrays. */
   finish(work: FineWork) {
     const origin = this.origin,
       angle = Math.atan2(this.sin, this.cos),
-      scale = this.scale
-    this.work.push((k, royal) => k.at(...origin, angle, () => work(k, royal), scale))
+      scale = this.scale,
+      bend = this.bend
+    this.work.push((k, royal) => {
+      k.bend = bend
+      k.at(...origin, angle, () => work(k, royal), scale)
+      k.bend = undefined
+    })
   }
   get empty() {
     return this.coords.length === 0
@@ -139,7 +147,8 @@ export class Kit {
       g = linear[(color >> 8) & 255],
       b = linear[color & 255]
     for (let i = 0; i < points.length; i++) {
-      const [x, y, z] = this.world(points[i])
+      const p = this.world(points[i])
+      const [x, y, z] = this.bend?.(p) ?? p
       this.coords.push(x, y, z)
       const normal = normals?.[i] ?? n
       this.normal.push(
@@ -181,7 +190,7 @@ export class Kit {
     if (skin === Skin.Plain && woody(col)) skin = Skin.Wood
     const half: Vec = [w * 0.5, h * 0.5, d * 0.5]
     const least = Math.min(w, h, d) * this.scale
-    const cut = !Kit.soft || least < 0.038 || skin === Skin.Glass ? 0 : Math.min(0.019, least * 0.17) / this.scale
+    const cut = !Kit.soft || least < 0.05 || skin === Skin.Glass ? 0 : Math.min(0.019, least * 0.17) / this.scale
     const grain = skin === Skin.Wood ? half.indexOf(Math.max(...half)) : -1
     const wood = grain >= 0
     if (wood) col = tint(col, 0.94 + 0.12 * hash(x * 11 + y * 17 + z * 23 + w))
@@ -263,7 +272,7 @@ export class Kit {
     const u = unit(cross(dir, Math.abs(dir[1]) > 0.98 ? [0, 0, 1] : up)),
       v = cross(dir, u)
     const least = Math.min(w, d) * this.scale
-    const cut = !Kit.soft || least < 0.03 ? 0 : Math.min(0.02, least * 0.2) / this.scale
+    const cut = !Kit.soft || least < 0.05 ? 0 : Math.min(0.02, least * 0.2) / this.scale
     const length = Math.hypot(...delta(b, a))
     if (skin === Skin.Wood) col = tint(col, 0.93 + 0.14 * hash(a[0] * 11 + a[1] * 17 + b[2] * 23 + length))
     // Hewn timbers have eight sides: four faces and four worn arrises.
@@ -449,6 +458,64 @@ export class Kit {
         ids.map(j => f(points[j])),
         ids.map(j => normals[j])
       )
+    }
+  }
+  /** Modelled surfaces: every point carries its own pigment, neighbouring
+   * faces share a normal unless they meet at a sharper angle than `crease`
+   * (a cosine). Hewn stone keeps its arrises, fleece and sackcloth flow. */
+  patch(points: Vec[], index: number[], pigment: Vec[], skin = Skin.Plain, crease = -1, uvs?: UV[]) {
+    const count = index.length / 3
+    const flat: Vec[] = []
+    const fans: number[][] = points.map(() => [])
+    for (let i = 0; i < count; i++) {
+      const [a, b, c] = [index[3 * i], index[3 * i + 1], index[3 * i + 2]]
+      flat.push(cross(delta(points[b], points[a]), delta(points[c], points[a])))
+      fans[a].push(i)
+      fans[b].push(i)
+      fans[c].push(i)
+    }
+    const facing = flat.map(unit)
+    const tx = skin % cells,
+      ty = Math.floor(skin / cells)
+    const fold = (n: number) => Math.abs((((n % 2) + 2) % 2) - 1)
+    // Without its own chart a face takes the sheet from the side it looks to,
+    // so the grain is never drawn out into streaks.
+    const charted = !!uvs || skin === Skin.Plain
+    const sides = facing.map(n => (charted ? 0 : Math.abs(n[1]) > 0.74 ? 1 : Math.abs(n[0]) > Math.abs(n[2]) ? 0 : 2))
+    const corners = points.map((): { n: Vec; id: number; side: number }[] => [])
+    const corner = (at: number, face: number) => {
+      const known = corners[at]
+      const side = sides[face]
+      if (crease <= -1) {
+        const same = known.find(k => k.side === side)
+        if (same) return same.id
+      }
+      let sum: Vec = [0, 0, 0]
+      for (const f of fans[at])
+        if (f === face || crease <= -1 || dot(facing[f], facing[face]) > crease) sum = plus(sum, flat[f])
+      const n = unit(sum)
+      for (const k of known) if (k.side === side && dot(k.n, n) > 0.996) return k.id
+      const id = this.coords.length / 3
+      known.push({ n, id, side })
+      const spot = this.world(points[at])
+      const [x, y, z] = this.bend?.(spot) ?? spot
+      this.coords.push(x, y, z)
+      this.normal.push(n[0] * this.cos + n[2] * this.sin, n[1], n[2] * this.cos - n[0] * this.sin)
+      const p = pigment[at]
+      this.colors.push(...p.map(v => Math.max(0, v) ** 2.2))
+      const [u, v] = uvs
+        ? uvs[at]
+        : skin === Skin.Plain
+          ? [0.5, 0.5]
+          : side === 1
+            ? [fold((x + 0.4) / 1.3), fold((z + 0.7) / 1.3)]
+            : [fold(((side ? x : z + 0.55) + y * 0.07) / 1.3), fold(y / 1.3)]
+      this.tex.push((tx + 0.009 + 0.982 * u) / cells, (ty + 0.009 + 0.982 * v) / cells)
+      return id
+    }
+    for (let i = 0; i < count; i++) {
+      if (dot(flat[i], flat[i]) < 1e-16) continue
+      for (let j = 0; j < 3; j++) this.indices.push(corner(index[3 * i + j], i))
     }
   }
   geometry() {

@@ -327,7 +327,7 @@ impl Realm {
         self.record(
             game,
             format!(
-                "{} · Im Hofbuch liegt ein Brief für Euch. Lest ihn unter „Die fünf Siegel“.",
+                "{} · Ein Bote bringt einen Brief mit schwerem Siegel.",
                 tale.title
             ),
             Some(tale.place),
@@ -366,11 +366,9 @@ impl Realm {
                     return Err("Erfüllt eine Bitte für dieses Haus.".into());
                 }
                 Need::Keep
-                    if !game.towns[0]
-                        .buildings
-                        .iter()
-                        .flatten()
-                        .any(|b| b.kind == Kind::Castle && b.at == PLACES[i].at && b.built()) =>
+                    if !game.towns[0].buildings.iter().flatten().any(|b| {
+                        b.kind == Kind::Castle && b.at == game.place(i).at && b.built()
+                    }) =>
                 {
                     return Err("Vollendet zuerst die neue Burg.".into());
                 }
@@ -407,7 +405,7 @@ impl Realm {
             "ready",
         );
         if self.diet.count() == 3 {
-            self.record(game,"Drei Siegel am Pergament! Der Landtag ist eröffnet. Im Hofbuch könnt Ihr nun ein Amt für ein Jahr übernehmen.",None,"ready");
+            self.record(game,"Drei Siegel am Pergament! Der Landtag ist eröffnet. Bei Hofe könnt Ihr nun ein Amt für ein Jahr übernehmen.",None,"ready");
         }
         if self.diet.count() == 5 {
             self.record(game,"Alle fünf Häuser tragen Euer Wort mit. Die Mark verleiht Euch die Würde des Landvogts. Der Landtag wird Euch weiterhin rufen.",None,"ready");
@@ -480,6 +478,7 @@ impl Realm {
         if self.diet.seals[2] != Some(0) || !game.tick.is_multiple_of(2 * HZ) {
             return;
         }
+        let places = &game.ground().places;
         for u in &mut game.squads {
             if u.side == 0
                 && u.kind != Job::Ram
@@ -488,7 +487,7 @@ impl Realm {
                 && u.path.is_empty()
                 && u.target.is_none()
                 && court::HEARTH.iter().any(|&i| {
-                    let p = PLACES[i];
+                    let p = places[i];
                     self.houses[p.house].ally
                         && self.visits[i].burnt <= game.tick
                         && distance(u.at, p.at) < 10.
