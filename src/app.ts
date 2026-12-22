@@ -582,7 +582,8 @@ export class App {
     this.sound.setMusic(this.settings.music)
   }
   private accept(s: State) {
-    const old = this.state
+    const old = this.state,
+      page = this.modal
     if (s.tick !== old.tick) this.lastChange = performance.now()
     this.remember(s)
     const last = old.log.at(-1)
@@ -627,7 +628,15 @@ export class App {
     watchFeud(this)
     watchPlots(this)
     const now = performance.now()
-    if (now - this.lastUi >= 170 || s.tick === old.tick || this.paused || s.winner !== null || s.raid !== old.raid) {
+    // A letter halts the clock. No later step would come to lay it on the table.
+    if (
+      now - this.lastUi >= 170 ||
+      this.modal !== page ||
+      s.tick === old.tick ||
+      this.paused ||
+      s.winner !== null ||
+      s.raid !== old.raid
+    ) {
       this.hud.draw()
       this.lastUi = now
     }
