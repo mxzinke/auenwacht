@@ -841,7 +841,9 @@ export class App {
   async command(cmd: Command): Promise<boolean> {
     if (this.busy) return false
     if (this.net) {
-      if (this.status !== 'playing' && !(this.status === 'paused' && cmd.type === 'surrender')) {
+      // When only the line falters, orders wait in the pouch and leave with the next rider.
+      const falters = this.status === 'paused' && (this.net.direct || cmd.type === 'surrender')
+      if (this.status !== 'playing' && !falters) {
         this.fail('Wartet, bis beide Burgherren zugegen sind.')
         return false
       }
