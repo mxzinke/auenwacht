@@ -10,7 +10,7 @@ import { inventory, storeroom } from './stores'
 import { toolInfo } from './build'
 import { lindenDoor } from './linden'
 import { counsel } from './counsel'
-import { dialog, landscapeName, heraldBanner } from './dialogs'
+import { landNames, heraldBanner } from './herald'
 import { Minimap, Overlay } from './field'
 import { almanac, dial, Dial, seasonLine, today, yearOf } from './calendar'
 import { dock, doorOf, relevant } from './doors'
@@ -149,6 +149,26 @@ export class Hud {
   private tip = select('tip')
   private lastPanel = ''
   private lastDialog = ''
+  private pages?: typeof import('./dialogs')
+  private opening = false
+  private openPages() {
+    if (this.opening) return
+    this.opening = true
+    import('./dialogs').then(
+      pages => {
+        this.pages = pages
+        this.opening = false
+        if (this.a.modal) {
+          this.lastDialog = ''
+          this.draw()
+        }
+      },
+      () => {
+        this.opening = false
+        this.notify('Die Seite konnte nicht geöffnet werden.', true)
+      }
+    )
+  }
   private tipTimer = 0
   private toastTimer = 0
   private toFocus: HTMLElement | null = null
@@ -255,9 +275,10 @@ export class Hud {
     })
     this.root.addEventListener('scroll', () => this.hideTip(), true)
   }
-  bind() {
+  async bind() {
     this.counted = -1
     this.mini = new Minimap(select<HTMLCanvasElement>('mini'), this.a)
+    await this.mini.paintBase()
     this.draw()
   }
   private hideTip() {
@@ -332,7 +353,7 @@ export class Hud {
     const s = a.state
     const fortress = stronghold(s, a.side, a.nearbyCastle)
     if (select('stronghold').textContent !== fortress) select('stronghold').textContent = fortress
-    patch(select('realm'), a.net ? (a.side ? 'Rot' : 'Blau') : (s.realm?.standing.name ?? landscapeName(s.land)))
+    patch(select('realm'), a.net ? (a.side ? 'Rot' : 'Blau') : (s.realm?.standing.name ?? landNames[s.land]))
     patch(select('inventory'), inventory(a))
     const day = today(s.tick, yearOf(a))
     patch(
@@ -382,17 +403,26 @@ export class Hud {
     const d = select('dialog'),
       shade = select('shade')
     const m = a.modal || ''
-    if (!this.lastDialog && m) this.toFocus = document.activeElement as HTMLElement
+    if (!this.lastDialog && m && !shade.classList.contains('visible'))
+      this.toFocus = document.activeElement as HTMLElement
     if (m || this.lastDialog) {
-      patch(d, dialog(a))
-      if (a.modal === 'map') drawChart(a)
+      if (m && !this.pages) this.openPages()
+      patch(
+        d,
+        m
+          ? (this.pages?.dialog(a) ??
+              '<p role="status">Die Seite wird aufgeschlagen …</p>' +
+                iconBtn('dismiss', 'Schließen', 'close', 'tiny'))
+          : ''
+      )
+      if (a.modal === 'map' && this.pages) drawChart(a)
       if (m !== this.lastDialog) {
         d.scrollTop = 0
         shade.classList.toggle('visible', !!m)
         if (m) {
           // A letter is laid on the table, every other page is a plain sheet.
           d.className = 'd-' + m
-          if (m === 'map') centreHome(d)
+          if (m === 'map' && this.pages) centreHome(d)
           const next =
             d.querySelector<HTMLInputElement>('#join-code,#castle-name,[data-focus]') ||
             d.querySelector<HTMLElement>('button:not(.tiny, .quiet, :disabled)') ||

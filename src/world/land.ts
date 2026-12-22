@@ -19,6 +19,7 @@ import { Random, noise, smooth, tau } from './random'
 import { bridgeY } from './castle'
 import { groundDetail, cover, rise, sheen, swardHead } from './sward'
 import { Pastures } from './pastures'
+import { strip, restore, type Shape } from './transfer'
 import type { Air } from './air'
 import { planks, stageEnd, waterline } from './fisher'
 import type { Fair } from './fair'
@@ -41,10 +42,17 @@ function sheet() {
     : document.createElement('canvas')
 }
 const sq = (a: number) => a * a
+export interface TerrainSeed {
+  shape: Shape
+  parameters: T.PlaneGeometry['parameters']
+  ponds: Pastures['ponds']
+  pixels: Uint32Array
+  fine: Uint8Array
+}
 export class Land {
   readonly detail = { value: 1 }
   readonly season = { value: 0 }
-  readonly fine = typeof document === 'undefined' ? new T.DataTexture() : groundDetail()
+  readonly fine: T.DataTexture
   fair?: Fair
   readonly posts: Point[]
   readonly march: Catalog['march']
@@ -72,7 +80,12 @@ export class Land {
   readonly c: CanvasRenderingContext2D
   private readonly baseRoads: Road[] = []
   readonly river: boolean
-  constructor(cat: Catalog, state: State, software = false, seed?: ImageData) {
+  constructor(cat: Catalog, state: State, software = false, seed?: ImageData, prepared?: TerrainSeed) {
+    this.fine = prepared
+      ? groundDetail(prepared.fine)
+      : typeof document === 'undefined'
+        ? new T.DataTexture()
+        : groundDetail()
     this.march = cat.march
     this.posts = cat.posts
     const g = (this.g = cat.ground)
@@ -109,7 +122,15 @@ export class Land {
       this.meadow = this.base.getContext('2d')!.getImageData(0, 0, sizeX, sizeY)
       this.base.width = this.base.height = 1
     }
-    const texture = new T.DataTexture(new Uint8Array(0), sizeX, sizeY)
+    const texture = new T.DataTexture(
+      prepared ? new Uint8Array(prepared.pixels.buffer as ArrayBuffer) : new Uint8Array(0),
+      sizeX,
+      sizeY
+    )
+    if (prepared) {
+      texture.needsUpdate = true
+      this.shore.needsUpdate = true
+    }
     texture.onUpdate = () => {
       this.fullUpload = false
     }
@@ -119,37 +140,9 @@ export class Land {
     texture.colorSpace = T.SRGBColorSpace
     texture.flipY = false
     texture.anisotropy = 4
-    const density = this.march ? 1 : 2
-    const geo = new T.PlaneGeometry(g.w - 1, g.h - 1, (g.w - 1) * density, (g.h - 1) * density)
-    geo.rotateX(-Math.PI / 2)
-    geo.translate(g.x0 + (g.w - 1) * 0.5, 0, g.z0 + (g.h - 1) * 0.5)
-    const p = geo.getAttribute('position'),
-      uv = geo.getAttribute('uv')
-    const relief = new Float32Array(p.count * 2)
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i),
-        z = p.getZ(i),
-        h = this.y(x, z)
-      p.setY(i, h)
-      // Integrate the horizon in eight directions, including distant hills.
-      // Shared vertices interpolate it, so it only runs once per land.
-      let shade = 0,
-        rising = 0
-      for (let j = 0; j < 8; j++) {
-        const dx = Math.cos((j * tau) / 8),
-          dz = Math.sin((j * tau) / 8)
-        const a = (this.y(x + dx * 2.7, z + dz * 2.7) - h) / 2.7
-        const b = (this.y(x + dx * 6.6, z + dz * 6.6) - h) / 6.6
-        const c = (this.y(x + dx * 14.5, z + dz * 14.5) - h) / 14.5
-        shade += Math.max(0, a, b, c)
-        rising += a + b
-      }
-      relief[i * 2] = clamp(shade * 0.255, 0, 1)
-      relief[i * 2 + 1] = clamp(-rising * 0.207, -1, 1)
-      uv.setY(i, 1 - uv.getY(i))
-    }
-    geo.setAttribute('relief', new T.BufferAttribute(relief, 2))
-    geo.computeVertexNormals()
+    const geo = prepared
+      ? (Object.assign(restore(prepared.shape), { parameters: prepared.parameters }) as T.PlaneGeometry)
+      : this.surface(g)
     // The initial WebGL buffer allocation uploads all rows. Do not retain
     // startup ranges and reprocess those rows on the first local edit.
     for (const a of [geo.attributes.position, geo.attributes.normal] as T.BufferAttribute[])
@@ -194,7 +187,52 @@ export class Land {
     }
     this.terrain = new T.Mesh(geo, mat)
     this.terrain.receiveShadow = true
-    this.pastures = new Pastures(this)
+    this.pastures = new Pastures(this, prepared?.ponds)
+  }
+  // Retain the source grid and ground in the worker for later edits.
+  terrainSeed(): TerrainSeed {
+    const g = this.terrain.geometry
+    return {
+      shape: strip(g),
+      parameters: g.parameters,
+      ponds: this.pastures.ponds,
+      pixels: this.ground().slice(),
+      fine: groundDetail().image.data as Uint8Array,
+    }
+  }
+  private surface(g: Ground) {
+    const density = this.march ? 1 : 2
+    const geo = new T.PlaneGeometry(g.w - 1, g.h - 1, (g.w - 1) * density, (g.h - 1) * density)
+    geo.rotateX(-Math.PI / 2)
+    geo.translate(g.x0 + (g.w - 1) * 0.5, 0, g.z0 + (g.h - 1) * 0.5)
+    const p = geo.getAttribute('position'),
+      uv = geo.getAttribute('uv')
+    const relief = new Float32Array(p.count * 2)
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i),
+        z = p.getZ(i),
+        h = this.y(x, z)
+      p.setY(i, h)
+      // Integrate the horizon in eight directions, including distant hills.
+      // Shared vertices interpolate it, so it only runs once per land.
+      let shade = 0,
+        rising = 0
+      for (let j = 0; j < 8; j++) {
+        const dx = Math.cos((j * tau) / 8),
+          dz = Math.sin((j * tau) / 8)
+        const a = (this.y(x + dx * 2.7, z + dz * 2.7) - h) / 2.7
+        const b = (this.y(x + dx * 6.6, z + dz * 6.6) - h) / 6.6
+        const c = (this.y(x + dx * 14.5, z + dz * 14.5) - h) / 14.5
+        shade += Math.max(0, a, b, c)
+        rising += a + b
+      }
+      relief[i * 2] = clamp(shade * 0.255, 0, 1)
+      relief[i * 2 + 1] = clamp(-rising * 0.207, -1, 1)
+      uv.setY(i, 1 - uv.getY(i))
+    }
+    geo.setAttribute('relief', new T.BufferAttribute(relief, 2))
+    geo.computeVertexNormals()
+    return geo
   }
   /** Does a solid ridge hide this entire patch of water? Check slices
    * through the pyramid from the eye to the patch. A positive result
@@ -772,11 +810,11 @@ export class Land {
     }
     return { l, t, w, h, data }
   }
-  changes(before: Uint32Array, previous: Uint8Array) {
+  changes(before: Uint32Array, previous: Uint8Array, initial = false) {
     const heights = this.heights()
     const pixels = this.ground()
     const rows: { offset: number; pixels: Uint32Array }[] = []
-    for (let i = 0; i < pixels.length; i += sizeX) {
+    for (let i = 0; !initial && i < pixels.length; i += sizeX) {
       let start = i,
         end = i + sizeX
       while (start < end && pixels[start] === before[start]) start++
@@ -785,6 +823,7 @@ export class Land {
       rows.push({ offset: start, pixels: pixels.slice(start, end) })
     }
     return {
+      initial,
       rows,
       heights,
       field: heights.position.length ? this.field : undefined,
@@ -827,14 +866,14 @@ export class Land {
     if (packet.canopy) {
       const { l, t, w, h, data } = packet.canopy
       for (let z = 0; z < h; z++) this.canopy.set(data.subarray(z * w * 2, (z + 1) * w * 2), ((t + z) * 1024 + l) * 2)
-      if (renderer.getContext().isContextLost()) return
+      if (packet.initial || renderer.getContext().isContextLost()) return
       const patch = new T.DataTexture(data, w, h, T.RGFormat)
       renderer.copyTextureToTexture(patch, this.shore, null, new T.Vector2(l, t))
       patch.dispose()
     }
   }
   /** Low-frequency hills beyond the playable area keep the horizon continuous. */
-  horizon() {
+  skyline() {
     const g = this.g
     const x0 = g.x0 + (g.w - 1) / 2,
       z0 = g.z0 + (g.h - 1) / 2
@@ -866,6 +905,12 @@ export class Land {
     }
     geo.setAttribute('color', new T.BufferAttribute(cols, 3))
     geo.computeVertexNormals()
-    return new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }))
+    return geo
+  }
+  horizon(seed?: Shape) {
+    return new T.Mesh(
+      seed ? restore(seed) : this.skyline(),
+      new T.MeshLambertMaterial({ vertexColors: true, flatShading: true })
+    )
   }
 }

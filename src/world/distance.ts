@@ -4,7 +4,7 @@ import { actorLayer, occluderLayer } from './visibility'
 import type { Level } from './quality'
 
 let ready = false
-MeshoptSimplifier.ready.then(() => {
+export const simplifier = MeshoptSimplifier.ready.then(() => {
   ready = true
 })
 const flags = ['Prune', 'Permissive', 'ErrorAbsolute']
@@ -165,8 +165,15 @@ export function distanceModel(mesh: T.Mesh, craft: Level, part = false) {
 }
 
 // Only legacy rigid, painted parts. Skinned actors own their own LODs.
-export function rigidParts(group: T.Group, material: T.Material, craft: Level) {
-  for (const m of group.children)
+export function rigidParts(
+  group: T.Group,
+  material: T.Material,
+  craft: Level,
+  start = 0,
+  end = group.children.length
+) {
+  for (let i = start; i < end; i++) {
+    const m = group.children[i]
     if (
       (m instanceof T.InstancedMesh &&
         m.material === material &&
@@ -176,4 +183,5 @@ export function rigidParts(group: T.Group, material: T.Material, craft: Level) {
       (m instanceof T.InstancedMesh && scheduled.has(m))
     )
       distanceModel(m, craft, true)
+  }
 }

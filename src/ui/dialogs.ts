@@ -1,10 +1,11 @@
+import { landNames, offers } from './herald'
 import { stories } from '../stories'
 import { nameField, stronghold } from './names'
 import { grades } from '../world/quality'
 import { letterCard } from './post'
 import { feudLetter } from './feud'
 import { plotLetter } from './plots'
-import { charterPage, lindenPage } from './linden'
+import { charterPage, lindenPage } from './lindenPages'
 import { mastersDialog } from './works'
 import { version } from '../../package.json'
 import { mapView } from './cartography'
@@ -13,12 +14,11 @@ import qr from 'qrcode-generator'
 import type { App } from '../app'
 import { desktop } from '../engine'
 import { canExchange } from '../letters'
-import { time, type Land } from '../state'
+import { time } from '../state'
 import { action, escape, iconBtn, svg, symbol, toggle, type Sign } from './icons'
 import { books, canBind, summary } from '../chronicle'
 
 const releases = 'https://github.com/mxzinke/auenwacht/releases/latest'
-const landNames = { march: 'Hirschmark', aue: 'Flussaue', forst: 'Königsforst' }
 const modeNames = {
   realm: 'Das eigene Lehen',
   campaign: 'Die Grenzwacht',
@@ -26,7 +26,6 @@ const modeNames = {
   duel: 'Zweikampf',
   skirmish: 'Die Bannerwacht',
 }
-export const landscapeName = (s: Land) => landNames[s]
 const button = (act: string, t: string, accent = false, icon?: Sign, disabled = false) =>
   action(act, t, (icon ? svg(icon) : '') + t, 'choice' + (accent ? ' primary' : ''), disabled, '')
 const title = (t: string, prev: boolean | string = false, canClose = true) =>
@@ -128,37 +127,6 @@ function library(a: App) {
     '</p>'
   )
 }
-const offers = {
-  mac: ['Für Euren Mac', 'Ausgabe für daheim laden'],
-  linux: ['Für daheim', 'Ausgabe für Linux laden'],
-  computer: ['Für daheim', 'Auf Mac und Linux spielen'],
-  ipad: ['Auf dem iPad behalten', 'Zum Home-Bildschirm'],
-  tablet: ['Für unterwegs', 'Zum Startbildschirm'],
-}
-
-export function heraldBanner(a: App) {
-  const e = a.edition
-  if (a.net || a.room || a.modal || !a.intro) return ''
-  const note = e.ready
-    ? !e.later && ['Neue Ausgabe', 'Botschaft des Herolds']
-    : !e.hidden && e.suggest && offers[e.suggest]
-  if (!note) return ''
-  const [name, text] = note
-  return (
-    '<div class="herald">' +
-    action(
-      e.ready ? 'dialog:herald' : 'dialog:install',
-      name + ' · ' + text,
-      svg(e.ready ? 'mark' : 'download') + '<span><b>' + name + '</b><small>' + text + '</small></span>',
-      'news',
-      false,
-      ''
-    ) +
-    iconBtn('edition:later', 'Hinweis schließen', 'close', 'tiny') +
-    '</div>'
-  )
-}
-
 function installation(a: App) {
   const e = a.edition
   let body: string

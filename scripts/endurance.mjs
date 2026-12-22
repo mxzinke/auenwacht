@@ -8,13 +8,13 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
 const mode = process.argv[2] || 'years'
-const modes = ['years', 'old', 'input', 'context', 'reload']
+const modes = ['years', 'old', 'input', 'context', 'reload', 'wear', 'dense', 'pace']
 if (!modes.includes(mode)) throw Error(modes.join(' | '))
 const read = name => readFile(name + '.auen', 'utf8')
 const initial =
   mode === 'old'
     ? 'docs/chroniken/Die-fuenf-Siegel'
-    : mode === 'years'
+    : mode === 'years' || mode === 'pace'
       ? 'docs/chroniken/Die-letzte-Saat'
       : 'tests/chroniken/Linde'
 const save = await read(process.env.SAVE || initial)
@@ -28,7 +28,10 @@ const report = async row => {
   rows.push(row)
   await record(false)
 }
-const server = await createServer({ server: { host: '127.0.0.1', port: 5328, hmr: false }, logLevel: 'error' })
+const server = await createServer({
+  server: { host: '127.0.0.1', port: 5328, strictPort: false, hmr: false },
+  logLevel: 'error',
+})
 await server.listen()
 let browser
 try {
@@ -43,7 +46,10 @@ try {
     ],
   })
   const page = await browser.newPage({
-    viewport: { width: mode === 'context' ? 640 : 1280, height: mode === 'context' ? 360 : 800 },
+    viewport:
+      mode === 'dense'
+        ? { width: 900, height: 600 }
+        : { width: mode === 'context' ? 640 : 1280, height: mode === 'context' ? 360 : 800 },
   })
   const client = await page.context().newCDPSession(page)
   const browserSession = await browser.newBrowserCDPSession()
@@ -203,6 +209,61 @@ try {
     })
     await report({ label, main, worker, dom, ...stats, ...extra })
   }
+  const profile = process.env.PROFILE === '1'
+  if (profile) {
+    await client.send('Profiler.enable')
+    await client.send('Profiler.start')
+    await page.addInitScript(() => {
+      window.startup = { gl: {}, long: [], progress: [] }
+      new PerformanceObserver(list => {
+        for (const t of list.getEntries()) startup.long.push([Math.round(t.startTime), Math.round(t.duration)])
+      }).observe({ type: 'longtask' })
+      const gl = WebGL2RenderingContext.prototype
+      for (const name of [
+        'compileShader',
+        'linkProgram',
+        'getProgramParameter',
+        'getShaderParameter',
+        'getUniformLocation',
+        'texImage2D',
+        'texSubImage2D',
+        'bufferData',
+        'bufferSubData',
+        'generateMipmap',
+        'texStorage2D',
+      ]) {
+        const original = gl[name]
+        gl[name] = function (...args) {
+          const start = performance.now()
+          const value = original.apply(this, args)
+          const item = (startup.gl[name] ??= { n: 0, ms: 0, max: 0 })
+          const time = performance.now() - start
+          item.n++
+          item.ms += time
+          item.max = Math.max(item.max, time)
+          return value
+        }
+      }
+      addEventListener('DOMContentLoaded', () => {
+        new MutationObserver(() =>
+          startup.progress.push([Math.round(performance.now()), document.querySelector('#loading').textContent])
+        ).observe(document.querySelector('#loading'), { childList: true })
+      })
+    })
+  }
+  async function stopProfile(stage) {
+    if (!profile) return
+    const sample = await client.send('Profiler.stop')
+    await writeFile(out + '.' + stage + '.cpuprofile', JSON.stringify(sample.profile))
+    const timings = await page.evaluate(() => {
+      const previous = window.startup
+      previous.end = performance.now()
+      previous.parallel = !!world.renderer.getContext().getExtension('KHR_parallel_shader_compile')
+      window.startup = { gl: {}, long: [], progress: [] }
+      return previous
+    })
+    await writeFile(out + '.' + stage + '.json', JSON.stringify(timings, null, 2))
+  }
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForFunction(() => window.game && !game.busy)
   await page.evaluate(async tick => {
@@ -240,6 +301,8 @@ try {
     observe()
     window.tasks = { max: 0, n: 0 }
   }, JSON.parse(save).tick)
+  await stopProfile('boot')
+  if (profile) await client.send('Profiler.start')
   console.log('Start', mode)
   const year = await page.evaluate(() => game.catalog.march.year)
   async function advance(ticks) {
@@ -320,6 +383,62 @@ try {
     if (!process.env.SAVE && years >= 4) {
       const e = rows.at(-1).events
       assert.ok(e.rain && e.fire && e.raid && e.seasons.length === 4, 'Wetter, Brand, Angriff oder Jahreszeit fehlt')
+    }
+  } else if (mode === 'wear') {
+    await page.evaluate(() => {
+      // Render-only fixture. Keep a gate in the middle of the affected 13 lengths.
+      const town = game.town,
+        c = town.buildings[0].at
+      const pt = i => [
+        c[0] + 20 * Math.sin(((i % 60) * Math.PI) / 30),
+        c[1] + 20 * Math.cos(((i % 60) * Math.PI) / 30),
+      ]
+      town.walls = Array.from({ length: 60 }, (_, i) => ({
+        id: 9000 + i,
+        kind: i === 30 ? 'gate' : 'stone',
+        a: pt(i),
+        b: pt(i + 1),
+        hp: i === 30 ? 110 : 170,
+        open: false,
+        iron: false,
+        cauldron: false,
+        quiet_after: 0,
+      }))
+      world.refresh(game.state, true)
+    })
+    await settle()
+    const fallback = process.env.FALLBACK === '1'
+    await page.evaluate(fallback => {
+      if (fallback) world.stopGardener()
+      const accept = world.receive.bind(world)
+      world.receive = (packet, changes) => {
+        if ('ground' in packet) throw Error('Treffer hat die Landschaft verändert')
+        const start = performance.now()
+        accept(packet, changes)
+        window.swapped = performance.now() - start
+      }
+    }, fallback)
+    for (const fraction of [0.55, 0.22, 1]) {
+      const posted = await page.evaluate(f => {
+        for (const [i, w] of game.town.walls.entries())
+          if (Math.abs(i - 30) <= 6) w.hp = Math.round((i === 30 ? 110 : 170) * f)
+        window.previousKey = world.rampartKey
+        window.swapped = null
+        const start = performance.now()
+        world.refresh(game.state, true)
+        const elapsed = performance.now() - start
+        if (!world.planting || world.rampartKey !== previousKey) throw Error('Mauer zu früh ersetzt')
+        return elapsed
+      }, fraction)
+      await settle()
+      const done = await page.evaluate(fallback => {
+        if (Boolean(world.gardener) === fallback || world.rampartKey === previousKey || swapped === null)
+          throw Error('Mauer nicht ersetzt')
+        const boxes = world.pickables.filter(m => m.userData.hit?.type === 'wall')
+        if (new Set(boxes.map(m => m.userData.hit.id)).size !== 60) throw Error('Mauerstücke fehlen')
+        return { swapped, craft: world.detail.craft, fallback }
+      }, fallback)
+      await report({ fraction, posted, ...done })
     }
   } else if (mode === 'old') {
     await advance(year)
@@ -415,9 +534,188 @@ try {
     assert.equal(rows.at(-1).tick, tick + 10)
     assert.equal(rows.at(-1).gl, 0)
     assert.ok(rows.at(-1).calls > 0)
+  } else if (mode === 'pace') {
+    // Advance only the setup. The actual season boundary, save and frames
+    // use the ordinary timer. Exclude Three's entire renderer traversal.
+    for (const speed of [1, 4]) {
+      const until = await page.evaluate(step => step - 1 - (game.state.tick % step), year / 4)
+      await advance(until)
+      await settle()
+      const result = await page.evaluate(async speed => {
+        const measurements = {},
+          undo = []
+        let render = 0
+        function watch(obj, key) {
+          const original = obj[key]
+          obj[key] = function (...args) {
+            const start = performance.now(),
+              prior = render
+            try {
+              return original.apply(this, args)
+            } finally {
+              const dt = performance.now() - start
+              if (key === 'render') render += dt
+              else (measurements[key] ??= []).push(Math.max(0, dt - (render - prior)))
+            }
+          }
+          undo.push(() => (obj[key] = original))
+        }
+        watch(world.renderer, 'render')
+        for (const key of ['draw', 'autosave', 'accept']) watch(game, key)
+        watch(game.local, 'frame')
+        watch(world, 'receive')
+        const start = game.state.tick
+        await game.act('speed:' + speed)
+        game.scheduleSave()
+        const now = performance.now()
+        while (
+          (measurements.draw?.length ?? 0) < 60 ||
+          !measurements.autosave?.length ||
+          game.state.tick <= start ||
+          world.planting ||
+          world.waiting
+        ) {
+          if (game.modal) game.dismiss()
+          if (performance.now() - now > 60000) throw Error('Uhr oder Veröffentlichung steht')
+          await new Promise(requestAnimationFrame)
+        }
+        game.paused = true
+        for (const restore of undo) restore()
+        const values = {}
+        for (const [key, a] of Object.entries(measurements)) {
+          a.sort((x, y) => x - y)
+          values[key] = { n: a.length, p95: a[Math.ceil(0.95 * a.length) - 1], max: a.at(-1) }
+        }
+        return {
+          speed,
+          start,
+          end: game.state.tick,
+          values,
+          saved: JSON.parse(localStorage.getItem('auenwacht.auto.1')).tick,
+        }
+      }, speed)
+      assert.ok(result.saved >= result.start)
+      await report(result)
+    }
+  } else if (mode === 'dense') {
+    for (const seed of [941, 1789, 28117]) {
+      await page.evaluate(async seed => {
+        if (game.modal) game.dismiss()
+        game.paused = true
+        if (!(await game.command({ type: 'ring', kind: 'timber', points: [] }))) throw Error('Mauerauftrag')
+        for (let i = 0; i < 3; i++) await advance(400)
+        if (game.town.survey?.stakes.length) await game.command({ type: 'halt' })
+        const id = game.town.walls.find(w => w.kind !== 'gate')?.id
+        if (!id) throw Error('Mauer fehlt')
+        await game.act('raze:' + id)
+        if (game.town.walls.some(w => w.id === id)) throw Error('Abriss')
+        if (seed === 941) {
+          await game.act('quality:normal')
+          await game.act('quality:low')
+        }
+        let state = seed
+        const random = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296
+        const choose = list => list[Math.floor(random() * list.length)]
+        window.actions = { click: 0, key: 0, wheel: 0, pace: 0, dialog: 0 }
+        window.batch = async () => {
+          for (let n = 0; n < 19; n++) {
+            const r = random()
+            if (game.modal) {
+              const d = document.querySelector('#shade.visible #dialog')
+              if (!d?.getClientRects().length || !d.textContent.trim()) throw Error('Dialog fehlt')
+              actions.dialog++
+            }
+            if (r < 0.21) {
+              const buttons = [
+                ...document.querySelectorAll((game.modal ? '#dialog' : '#hud') + ' button[data-do]:enabled'),
+              ].filter(
+                b =>
+                  /^(door:|shelf:|panel:|dialog:(menu|map|help|view|about|journal|post)$|dismiss$|pause$|date$|stores$|focus:|almanac$|leaf:|close$|back$)/.test(
+                    b.dataset.do
+                  ) && b.getClientRects().length
+              )
+              if (buttons.length) {
+                choose(buttons).click()
+                actions.click++
+                continue
+              }
+            }
+            if (!game.modal && r > 0.47) {
+              if (r > 0.95) {
+                await game.act('pace')
+                actions.pace++
+              } else {
+                world.canvas.dispatchEvent(
+                  new WheelEvent('wheel', {
+                    clientX: 440,
+                    clientY: 270,
+                    deltaY: r > 0.71 ? 70 : -70,
+                    bubbles: true,
+                    cancelable: true,
+                  })
+                )
+                actions.wheel++
+              }
+            } else {
+              const code = game.modal
+                ? 'Escape'
+                : choose([
+                    'KeyB',
+                    'F1',
+                    'KeyM',
+                    'KeyN',
+                    'Home',
+                    'Minus',
+                    'Equal',
+                    'Space',
+                    'KeyL',
+                    'PageDown',
+                    'KeyG',
+                    'PageUp',
+                  ])
+              for (const type of ['keydown', 'keyup'])
+                window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true }))
+              actions.key++
+            }
+          }
+          if (!game.running && !game.paused && !game.modal) throw Error('Uhr ohne Pause oder Dialog')
+          if (game.modal) game.dismiss()
+          game.paused = false
+          const start = performance.now(),
+            tick = game.state.tick
+          while (game.running && game.state.tick === tick) {
+            if (performance.now() - start > 15000) throw Error('Uhr steht bei ' + tick)
+            await new Promise(requestAnimationFrame)
+          }
+          return { x: 270 + random() * 260, y: 180 + random() * 145 }
+        }
+        game.paused = false
+        game.hud.draw()
+      }, seed)
+      for (let i = 0; i < 36; i++) {
+        const { x, y } = await page.evaluate(() => window.batch())
+        await page.mouse.click(x, y)
+        assert.deepEqual(errors, [])
+      }
+      const result = await page.evaluate(async () => {
+        if (game.modal) game.dismiss()
+        game.paused = true
+        await game.act('save')
+        const tick = game.state.tick,
+          gen = game.generation
+        if (JSON.parse(localStorage.getItem('auenwacht.game.1')).tick !== tick) throw Error('Speichern')
+        await game.act('load:0')
+        game.paused = true
+        if (game.generation !== gen + 1 || tick !== game.state.tick) throw Error('Laden')
+        return { counts: actions, tick, loaded: true }
+      })
+      await report({ seed, mouse: 36, ...result })
+      if (seed !== 28117) await load(save)
+    }
   } else if (mode === 'input') {
     await randomInput(page, client, report, errors)
   }
+  await stopProfile(mode)
   assert.deepEqual(errors, [])
   await record(true)
 } catch (error) {

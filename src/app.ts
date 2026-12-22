@@ -3,7 +3,7 @@ import { requestedStory, stories } from './stories'
 import { hearing } from './hearing'
 import { Soundscape, type Mix } from './audio'
 import { LocalGame, LanGame, inRoom, estimate, type Estimate, type Frame, type Match } from './engine'
-import { DirectGame, Letter } from './letters'
+import type { DirectGame, Letter } from './letters'
 import { Edition } from './edition'
 import { Input } from './input'
 import { daylight } from './world/sunlight'
@@ -71,6 +71,11 @@ const nextPaint = () =>
   new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
 const splash = document.querySelector<HTMLElement>('#splash')!
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!
+const progress = (step: number, title: string) => {
+  const meter = document.querySelector<HTMLProgressElement>('#load-progress')!
+  meter.value = step
+  document.querySelector<HTMLElement>('#loading')!.textContent = title + ' …'
+}
 
 export class App {
   state!: State
@@ -95,6 +100,7 @@ export class App {
   private returnView?: View
   private invited = requestedLand()
   private saveWarning = false
+  private booted = false
   private working = true
   private graphicsLost = false
   get busy() {
@@ -254,7 +260,10 @@ export class App {
     })
   }
   async boot() {
+    this.booted = true
     this.watchGraphics()
+    progress(1, 'Die Chronik wird geöffnet')
+    await nextPaint()
     this.room = await inRoom()
     const prev = this.room ? LanGame.resume() : null
     if (prev) {
@@ -283,7 +292,11 @@ export class App {
         if (this.story >= 0) this.modal = 'story'
       }
     }
+    progress(8, 'Das Licht wird gesetzt')
+    await nextPaint()
     await this.world.prepare(this.state, this.catalog)
+    progress(9, 'Die Wacht bezieht Stellung')
+    await nextPaint()
     this.applySound()
     // A finger only counts as a gesture once it lifts.
     for (const ev of ['pointerdown', 'pointerup', 'keydown'])
@@ -319,7 +332,7 @@ export class App {
     const game = await LocalGame.create(mode, this.settings.startLand, save, seed, fresh ? this.trial : 1)
     const s = await game.frame()
     const c = await game.catalog(s.land, s.seed)
-    this.replace(game, c, s, 0)
+    await this.replace(game, c, s, 0)
     if (save) {
       // Control groups belong to the local player. The simulation neither
       // needs nor publishes them to the opposing side in a duel.
@@ -347,13 +360,13 @@ export class App {
     const s = frame.state
     const game = await LocalGame.create('duel', s.land)
     const c = await game.catalog(s.land)
-    this.replace(game, c, s, frame.side, net)
+    await this.replace(game, c, s, frame.side, net)
     this.status = frame.status
     this.claimIn = frame.claim_in
     if (s.winner !== null) this.modal = 'finish'
     else if (this.status === 'waiting') this.modal = 'match'
   }
-  private replace(local: LocalGame, c: Catalog, s: State, side: number, net?: Match) {
+  private async replace(local: LocalGame, c: Catalog, s: State, side: number, net?: Match) {
     this.intro = false
     this.generation++
     this.pendingSave = undefined
@@ -387,9 +400,12 @@ export class App {
     this.matter = ''
     this.shelf = undefined
     this.spoke = { chapter: -1, tick: 0 }
-    this.world = new World(canvas, c, s, side, this.settings.detail)
+    // Studio and scene probes explicitly control when their worker starts.
+    this.world = this.booted
+      ? await World.load(canvas, c, s, side, this.settings.detail, progress, this.world)
+      : new World(canvas, c, s, side, this.settings.detail)
     this.calm()
-    this.hud.bind()
+    await this.hud.bind()
     this.fractional = 0
     this.elapsed = s.tick * 0.1
     this.lastFrame = this.lastTime = this.lastChange = this.lastSave = performance.now()
@@ -405,9 +421,14 @@ export class App {
     this.busy = true
     try {
       splash.hidden = false
+      progress(1, 'Die Chronik wird geöffnet')
       await nextPaint()
       await task()
+      progress(8, 'Das Licht wird gesetzt')
+      await nextPaint()
       await this.world.prepare(this.state, this.catalog)
+      progress(9, 'Die Wacht bezieht Stellung')
+      await nextPaint()
       this.lastTime = performance.now()
     } catch (e) {
       this.fail(e)
@@ -444,7 +465,7 @@ export class App {
       const existing = this.letter
       if (existing && text !== undefined) await existing.receive(text)
       const { startLand: land, truce, banners } = this.settings
-      const letter = existing ?? (await Letter.prepare({ land, truce, banners }, text))
+      const letter = existing ?? (await (await import('./letters')).Letter.prepare({ land, truce, banners }, text))
       if (draft !== this.draft) {
         if (!existing) letter.close()
         return
@@ -473,7 +494,7 @@ export class App {
     await this.transition(async () => {
       let game: DirectGame | undefined
       try {
-        game = await DirectGame.create(letter)
+        game = await (await import('./letters')).DirectGame.create(letter)
         await this.connect(game)
       } catch {
         if (game) await game.close()
@@ -1834,7 +1855,7 @@ export class App {
           break
         }
         await this.transition(async () => {
-          await this.solo('realm', sample.book)
+          await this.solo('realm', await sample.book())
           this.panel = 'goal'
           this.leaf = sample.leaf
           this.world.lookAt([-6.3, -4.4], 39)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { strip, restore } from './transfer'
 import type { Land } from './land'
 import { mirrorLayer } from './visibility'
 import { tau, Random } from './random'
@@ -6,7 +7,7 @@ import { skyDome, type Air } from './air'
 
 /** One seamless field of wave derivatives. Two rotated readings at distinct
  * speeds give a changing normal without evaluating a noise stack per pixel. */
-function waves() {
+function waveField() {
   const n = 256,
     mask = n - 1
   const waves = new Float32Array(n * n)
@@ -30,7 +31,10 @@ function waves() {
       bytes[p * 4 + 2] = 128 + waves[p] * 28
       bytes[p * 4 + 3] = r.n(0, 255)
     }
-  const t = new T.DataTexture(new Uint8Array(bytes.buffer), n, n)
+  return new Uint8Array(bytes.buffer)
+}
+function waves(data: Uint8Array) {
+  const t = new T.DataTexture(data, 256, 256)
   t.wrapS = t.wrapT = T.RepeatWrapping
   t.magFilter = T.LinearFilter
   t.minFilter = T.LinearMipmapLinearFilter
@@ -39,7 +43,7 @@ function waves() {
   return t
 }
 
-export function water(land: Land, air: Air) {
+function waterShape(land: Land) {
   const { w, h, x0, z0 } = land.g
   const factor = land.march ? 1 : 2
   const geo = new T.PlaneGeometry(w - 1, h - 1, (w - 1) * factor, (h - 1) * factor)
@@ -56,13 +60,21 @@ export function water(land: Land, air: Air) {
       indices.push(idx[i], idx[i + 1], idx[i + 2])
   }
   geo.setIndex(indices)
+  return geo
+}
+export function waterSeed(land: Land) {
+  return { shape: strip(waterShape(land)), waves: waveField() }
+}
+export function water(land: Land, air: Air, seed?: ReturnType<typeof waterSeed>) {
+  const { w, h, x0, z0 } = land.g
+  const geo = seed ? restore(seed.shape) : waterShape(land)
   const mat = new T.ShaderMaterial({
     uniforms: {
       ...air.uniforms,
       uTime: { value: 0 },
       uDetail: { value: 1 },
       uLight: { value: 1 },
-      uWaves: { value: waves() },
+      uWaves: { value: waves(seed?.waves ?? waveField()) },
       uGlass: { value: null },
       uMirror: { value: new T.Matrix4() },
       uReflect: { value: 0 },

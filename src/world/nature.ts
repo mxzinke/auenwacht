@@ -112,7 +112,7 @@ function silhouette(pine: boolean) {
   }
   return b.geometry()
 }
-export class Flora extends T.Group {
+export class Woodland extends T.Group {
   readonly detail = new T.Group()
   readonly distant = new T.Group()
   readonly catalogue: Stand[] = []
@@ -129,9 +129,7 @@ export class Flora extends T.Group {
   readonly gardens = new T.Group()
   constructor(
     readonly level: Level,
-    public season: number,
-    readonly groves: Groves,
-    readonly types: ReturnType<typeof species>
+    public season: number
   ) {
     super()
     this.add(this.detail, this.distant, this.gardens)
@@ -215,6 +213,17 @@ export class Flora extends T.Group {
   }
 }
 
+// Only local planting needs the random seeds and per-species construction kits.
+export class Flora extends Woodland {
+  constructor(
+    level: Level,
+    season: number,
+    readonly groves: Groves,
+    readonly types: ReturnType<typeof species>
+  ) {
+    super(level, season)
+  }
+}
 function species(
   groves: Groves,
   level: Level,
@@ -257,7 +266,7 @@ function species(
   const oaks = (['oak', 'beech', 'birch', 'oak'] as const).map((kind, i) =>
     treeModels(l => {
       const seed = [127, 56, 639, 371][i]
-      return leafy(seed, l, season, kind)
+      return leafy(seed, l, season, kind, false, level === 0)
     })
   )
   const clump = make(hedgerow(113, level, winter), !software, trees),
@@ -279,7 +288,7 @@ function species(
   const corn = stalks(d => grain(43, d, season === 0)),
     rushes = make(reeds(), false, paint.meadow)
   const fruit = march
-    ? [327, 831].map((seed, i) => treeModels(d => leafy(seed, d, season, i ? 'beech' : 'oak', true)))
+    ? [327, 831].map((seed, i) => treeModels(d => leafy(seed, d, season, i ? 'beech' : 'oak', true, level === 0)))
     : oaks
   const crops = { grain: corn, cabbage: stalks(cabbage), flax: stalks(flax), trees: fruit, barren: oaks }
   const silhouettes =

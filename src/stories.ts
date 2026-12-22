@@ -1,6 +1,3 @@
-import seed from '../docs/chroniken/Die-letzte-Saat.auen?raw'
-import council from '../docs/chroniken/Die-fuenf-Siegel.auen?raw'
-
 // These are the same two ordinary saves offered for download. Only the key
 // travels in a shared link. Reading a link never imports a stranger's file.
 export const stories = [
@@ -14,7 +11,7 @@ export const stories = [
     aim: 'Lest Juttas Brief und wählt eine Antwort. Solange der Wagen unterwegs ist, könnt Ihr ihn zurückrufen.',
     begin: 'Juttas Brief lesen',
     leaf: 'seals',
-    book: seed,
+    book: () => import('../docs/chroniken/Die-letzte-Saat.auen?raw').then(m => m.default),
   },
   {
     key: 'siegel',
@@ -26,7 +23,7 @@ export const stories = [
     aim: 'Wählt ein Amt. Ihr könnt den Landfrieden wahren, die Häuser besuchen, Pilger begleiten oder die Spiele der Mark ausrichten.',
     begin: 'Zum Landtag',
     leaf: 'estate',
-    book: council,
+    book: () => import('../docs/chroniken/Die-fuenf-Siegel.auen?raw').then(m => m.default),
   },
 ] as const
 

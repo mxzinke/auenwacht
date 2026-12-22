@@ -167,13 +167,13 @@ export class Stand {
   private readonly diffuse?: Batch
   private readonly proxy?: Batch
   constructor(
-    parent: T.Group,
+    private parent: T.Group,
     private batch: Planting,
     private cutoff: number,
     depth?: T.Material,
     crown = false,
     /** Trees and rocks: a company behind them keeps its outline. */
-    solid = false
+    private solid = false
   ) {
     const { geometry, distant, material, casts } = batch
     this.trees = crown
@@ -241,6 +241,54 @@ export class Stand {
         sphere: limit.getBoundingSphere(new T.Sphere()),
       })
     }
+  }
+  // The worker owns species construction. Send the immutable draw settings
+  // once so the renderer can create its batches without growing a second forest.
+  describe(detail: T.Group, distant: T.Group, paint: { simple: T.Material; leaves: T.Material; meadow: T.Material }) {
+    const { geometry, hull, distant: far, material, casts, nearby } = this.batch
+    return {
+      parent: this.parent === detail ? 'detail' : this.parent === distant ? 'distant' : 'root',
+      paint:
+        material === paint.simple
+          ? 'simple'
+          : material === paint.leaves
+            ? 'leaves'
+            : material === paint.meadow
+              ? 'meadow'
+              : 'main',
+      geometry: strip(geometry),
+      hull: hull && strip(hull),
+      distant: far && strip(far),
+      casts,
+      nearby,
+      cutoff: this.cutoff,
+      crown: this.trees,
+      solid: this.solid,
+    } as const
+  }
+  static load(
+    form: ReturnType<Stand['describe']>,
+    root: T.Group & { detail: T.Group; distant: T.Group },
+    main: T.Material,
+    paint: { simple: T.Material; leaves: T.Material; meadow: T.Material; depth: T.Material }
+  ) {
+    const batch: Planting = {
+      items: [],
+      geometry: restore(form.geometry),
+      distant: form.distant && restore(form.distant),
+      hull: form.hull && restore(form.hull),
+      casts: form.casts,
+      nearby: form.nearby,
+      material: form.paint === 'main' ? main : paint[form.paint],
+    }
+    return new Stand(
+      form.parent === 'root' ? root : root[form.parent],
+      batch,
+      form.cutoff,
+      form.paint === 'leaves' ? paint.depth : undefined,
+      form.crown,
+      form.solid
+    )
   }
   // One packed array per species, even if an entire season changed.
   // Empty cells are removed by the shared list of changed districts.

@@ -112,6 +112,16 @@ export class Kit {
       k.bend = undefined
     })
   }
+  /** Copy finished faces only. No pending detail work or transform state. */
+  copyFaces() {
+    const k = new Kit()
+    k.coords = this.coords.slice()
+    k.normal = this.normal.slice()
+    k.colors = this.colors.slice()
+    k.tex = this.tex.slice()
+    k.indices = this.indices.slice()
+    return k
+  }
   /** Repaint every vertex of one skin: glass behind boards, plaster made fresh. */
   reskin(from: Skin, to: Skin, gain = 1, tone?: number, mix = 1) {
     const fx = from % cells,

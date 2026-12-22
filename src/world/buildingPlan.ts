@@ -135,12 +135,22 @@ export function raise(b: Building, i: number, side: number, state: State, { mann
   return { m, soup, yaw }
 }
 
-// Fine joinery contains closures and stays on the main thread at the two
-// highest craft levels. Plain houses travel as finished typed arrays.
-export function packHouse({ m, soup, yaw }: ReturnType<typeof raise>) {
+export function placeKey(state: State, i: number, craft: number) {
+  const v = state.realm!.visits[i]
+  return ['place', i, v.claimed, v.burnt > state.tick, craft].join(':')
+}
+// Resolve captured coordinate frames in the worker. Keep the fine joinery
+// separate so the same near-distance visibility and disposal rules apply.
+export function packHouse({ m, soup, yaw }: ReturnType<typeof raise>, craft = 0) {
   const { flags, smoke, lights, fumes, fires, sails } = m
   const body = m.geometry(Skin.Glass)
-  prepareDetail(body, false)
+  if (craft < 2) prepareDetail(body, false)
+  let trim: Shape | undefined
+  if (craft >= 2 && m.work.length) {
+    const detail = new Kit()
+    for (const job of m.work) job(detail, craft === 3)
+    if (!detail.empty) trim = strip(detail.geometry(Skin.Glass))
+  }
   return {
     soup,
     yaw,
@@ -150,6 +160,7 @@ export function packHouse({ m, soup, yaw }: ReturnType<typeof raise>) {
     fumes,
     fires,
     sails,
+    trim,
     body: strip(body),
     leaves: m.leaves && !m.leaves.empty ? strip(m.leaves.geometry()) : undefined,
     motors: m.motors.map(({ kit, ...motor }) => ({
@@ -160,8 +171,8 @@ export function packHouse({ m, soup, yaw }: ReturnType<typeof raise>) {
 }
 export type PackedHouse = ReturnType<typeof packHouse>
 export function unpackHouse(packet: PackedHouse) {
-  const { soup, yaw, body, leaves, motors, ...rest } = packet
-  const m = Object.assign(new HouseKit(), rest)
+  const { soup, yaw, body, leaves, motors, trim, ...rest } = packet
+  const m = Object.assign(new HouseKit(), rest, { trim: trim && part(trim) })
   m.geometry = () => restore(body)
   function part(shape: Shape) {
     return new (class extends Kit {

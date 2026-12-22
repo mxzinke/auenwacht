@@ -68,8 +68,12 @@ export class Pastures {
   private forest = -1
   rooks: Rook[] = []
   ponds: { at: Point; cells: Point[] }[] = []
-  constructor(private land: Land) {
-    this.lakes()
+  constructor(
+    private land: Land,
+    ponds?: Pastures['ponds']
+  ) {
+    if (ponds) this.ponds = ponds
+    else this.lakes()
   }
   private lakes() {
     const g = this.land.g,

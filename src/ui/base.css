@@ -505,6 +505,42 @@ i.relic {
   background: #131c1f;
   color: var(--text);
 }
+#load-progress {
+  display: block;
+  appearance: none;
+  width: min(18rem, 75vw);
+  height: 5px;
+  margin: 1.6rem auto 1rem;
+  background: #312e25;
+  border: 1px solid #947747;
+  border-radius: 4px;
+  overflow: hidden;
+}
+#load-progress::-webkit-progress-bar {
+  background: #312e25;
+}
+#load-progress::-webkit-progress-value {
+  background: #edc77d;
+  transition: width 0.24s ease;
+}
+#load-progress::-moz-progress-bar {
+  background: #edc77d;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #splash img {
+    animation: loading-crest 2.4s ease-in-out infinite alternate;
+  }
+}
+@keyframes loading-crest {
+  from {
+    opacity: 0.72;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
 #splash h1 {
   font: 600 34px/1.2 var(--roman);
   letter-spacing: 0.06em;

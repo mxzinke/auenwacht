@@ -134,8 +134,34 @@ Nach dem WASM-Bau startet `node scripts/endurance.mjs years` einmalig Vite und C
 | --- | --- |
 | `years` | Vier Jahre in „Die letzte Saat“ mit Kamerafahrten, Wetter, Bränden und Angriffen. Jährlich einen Mauerring bauen, ein Stück anklicken, alles abreißen und auf den Worker warten. `YEARS` ändert die Dauer. |
 | `input` | Zwei Stunden beschleunigte Spielzeit mit Maus, Rad, Tasten, Menüs, Fenstergrößen und Tabwechsel. `GAME_SECONDS` und `SEED` ändern Dauer und Zufallsfolge. Falls Chromium beim Einfrieren die Sichtbarkeit beibehält, simuliert das Skript zusätzlich den Sichtbarkeitswechsel. |
+| `dense` | Je 720 Eingaben mit drei festen Startwerten bei 900 × 600. Tastatur, Mausrad und HUD im Dokument, echte Mausklicks zwischen den Gruppen, Tempo, Mauerbau und Abriss, Grafikwechsel, Speichern und Laden. Die Uhr muss zwischen den Gruppen vorankommen, sofern weder Buch noch Pause sie anhalten. |
+| `wear` | Steinkreis mit 60 Stücken. 13 Stücke samt Tor anknacksen, durchbrechen und ausbessern. Prüft den Tausch ohne Landschaftsauftrag und sämtliche Trefferflächen. `FALLBACK=1` beendet den Worker vor dem Schaden. |
+| `pace` | Bei 1× und 4× jeweils einen Jahreszeitenwechsel und eine automatische Sicherung mit laufender Uhr über mindestens 60 Bilder beobachten. Der Vorlauf darf springen. |
 | `old` | Beide Chroniken aus 0.3 jeweils ein Jahr weiterspielen. |
 | `reload` | Zwanzigmal dieselbe Partie laden. Noch vor dem ersten Zug darf keine frühere Welt mehr erreichbar sein. `LOADS` ändert die Zahl der Durchgänge. |
 | `context` | Mit `WEBGL_lose_context` die Grafik verlieren und wiederherstellen. Sicherung, Spieluhr und WebGL-Fehler prüfen. `RASTER=1` prüft zusätzlich Bildinhalt und speichert zwei PNGs. Mit `RELOAD=1` bleibt der Kontext verloren und der Test prüft stattdessen den automatischen Neustart aus der Sicherung. |
 
 Die Probe nutzt den Hardwarepfad auf Stufe `low` (änderbar mit `Q`). Ohne `RASTER=1` entfallen Zeichenbefehle und Rasterung. Hauptthread und Landschaftsworker melden nach erzwungener Speicherbereinigung V8-Heap und externen Pufferspeicher in KiB. `gl` zählt Erzeugungen abzüglich expliziter Freigaben, `reachable` nur die danach noch erreichbaren WebGL-Objekte. Letzteres ist beim Neuladen aussagekräftiger, da Three interne Objekte auch der Speicherbereinigung überlässt. `tasks.max` erfasst die längste Hauptthread-Aufgabe ab 50 ms, inklusive der beschleunigten Simulationsschritte mit bis zu 400 Ticks. Die Werte sind keine Bildzeiten. Wetter- und Gefechtszähler zählen Beobachtungen, keine einzelnen Ereignisse.
+
+## Ladezeit und kurze Spitzen
+
+`PROFILE=1 LOADS=1 node scripts/endurance.mjs reload .local/laden` schreibt für Start und Neuladen je ein V8-Profil (`.cpuprofile`) sowie die langen Aufgaben, Ladephasen und WebGL-Aufrufe (`.json`). Für den Jahreslauf `PROFILE=1 YEARS=1 node scripts/endurance.mjs years` verwenden. Jeweils ein Lauf auf der geteilten VM mit SwiftShader, ohne Rasterung. Laufzeiten enthalten Wartezeit auf andere Prozesse.
+
+| Probe | Vorher | Nachher |
+| --- | ---: | ---: |
+| Linde, längste Aufgabe beim Neuladen auf Schlicht | 12.062 ms | 804 ms |
+| Linde, Kaltstart bis zur Messmarke einschließlich Vite | 25,8 s | 21,2 s |
+| Beschleunigtes Jahr, längste Aufgabe / Anzahl ab 50 ms | 529 ms / 49 | 288 ms / 17 |
+| 13 Schäden, Fein, Risse / Bresche | 309 / 585 ms synchron | 0,5 / 0,3 ms Auftrag, 6,4 / 1,5 ms Tausch |
+| Schlicht, 14 m, Aufrufe / Dreiecke | 256 / 570.040 | 256 / 569.516 |
+| Spielcode beim Start ohne Three, Worker und WASM | 1.197 kB | 1.116 kB in drei Teilen |
+
+Vorher entfielen beim Neuladen etwa 4,2 s auf Häuser und Bewuchs, 2,2 s auf Gelände, 2,0 s auf den gemalten Texturatlas und 0,9 s auf Figuren. Die Landschaft samt Wasser, Wald und Gebäudeformen entsteht jetzt im Worker. Das Spiel übernimmt die Geometrie in Gruppen und verwendet den Atlas beim Wechsel der Chronik weiter. In der letzten Kaltprobe blockierten Atlas und Figuren noch 1.532 und 1.040 ms. Das sind auch auf echter Hardware CPU-Aufgaben. Die 200-ms-Grenze ist verfehlt. Die erste WASM-Initialisierung kostete in der Ausgangsprobe rund 0,6 s einschließlich Spielaufbau. Texturübertragungen belegten im letzten Kaltlauf zusammen 121 ms. Shader und erste Programmnutzung hängen vom Treiber ab. Three nutzt `compileAsync`, SwiftShader bot hier kein `KHR_parallel_shader_compile`. Keine Hochrechnung auf Gerät oder Bildrate.
+
+Bei den Mauern stammt der Ausgangswert aus der früheren Angriffsprobe. Der Kontrollring legt das Tor in die Mitte der 13 Stücke. Die Wartezeit des Workers steckt in keinem der beiden neuen Werte. Auf Königlich dauerten die zwei Tausche 2,3 und 5,7 ms. Ohne Worker wird höchstens ein geänderter Lauf je Bild erzeugt. Schlicht verwendet je Blattbüschel neun gebogene Zweige statt acht flacher Flächen samt undurchsichtigem Kern. Das Budget bleibt bei 36 Dreiecken. Der zusätzliche 14-m-Vergleich auf Fein zeigt beim Wechsel von der alten Studioaufnahme zum neuen Ladeweg 364 Aufrufe in beiden Bildern und 945.745 statt 943.586 Dreiecke. Die Bilder sind visuell ähnlich, mit einer Farbabweichung (RMSE) von 0,25 % des Farbwertbereichs.
+
+Im beschleunigten Jahr entstand die alte Spitze beim ersten Ochsenkarren. Der Aufruf baute auch Pferd, Räder und andere Ladungen. Jetzt übernimmt er den vorhandenen Wagenkasten mit Säcken und setzt den Wimpel ein. Die neue Spitze ist im Profil größtenteils als Browserarbeit ohne JavaScript-Stapel ausgewiesen. Im separaten Stadttest auf Fein kostete das erste Bild nach dem Angriff 35,3 ms, nach dem Bau 56,5 ms und nach der Jahreszeit 30,3 ms, inklusive Three ohne Rasterung. Während der Jahreszeitenwechsel vorbereitet wurde, erreichte ein Bild 66,5 ms. Die Bauänderung wurde nach 2,04 s sichtbar.
+
+Bei 1× / 4× dauerte `App.draw` abzüglich aller `renderer.render`-Aufrufe maximal 31,9 / 34,5 ms, die Übernahme der Jahreszeit 15,3 / 8,0 ms und die Sicherung 4,9 / 0,6 ms. Das sind einzelne Rückrufe. Auch Threes CPU-Arbeit im Renderer fehlt. Der Eingabetest bestand mit 2.160 Aktionen, drei geladenen Sicherungen und ohne Seitenfehler.
+
+Dialoge samt Zunftbaum, Briefwechsel, Beispielchroniken und Leistungsprobe liegen außerhalb des Startpakets. Der Offline-Cache enthält alle elf JavaScript-Dateien. Der Chromium-Test startete ohne Netz, öffnete die LAN-Seite und den Zunftbaum und importierte beide Chroniken und die Probe. Die lokale Raumsuche und noch nie gehörte MP3s blieben erwartungsgemäß ohne Antwort. Das Weltmodul bleibt mit rund 709 kB über der Vite-Warngrenze.
