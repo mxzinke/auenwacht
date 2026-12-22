@@ -1,0 +1,45 @@
+/* Fingers cannot hover, and they need more room than a pointer. Loaded last,
+ * so it wins over the sheets without heavier selectors. */
+@media (pointer: coarse) {
+  .choice,
+  .tab,
+  .quiet,
+  .chip,
+  .route,
+  .ware-line,
+  .banner,
+  .links button,
+  .speaking .task,
+  input[type='range'] {
+    min-height: 44px;
+  }
+  .fold.icon-button {
+    width: 44px;
+    height: 44px;
+    opacity: 1;
+  }
+  #hud.collapsed .fold {
+    right: 52px;
+    bottom: 0;
+  }
+  #inventory {
+    height: 44px;
+  }
+  /* The needle keeps its size. Its reach grows. */
+  .rose-pin::before {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
+}
+@media (pointer: coarse) and (max-width: 900px) {
+  #quest,
+  #post,
+  #status,
+  #almanac {
+    top: calc(var(--top) + var(--head) + 64px);
+  }
+  #stores {
+    top: calc(var(--top) + var(--head) + 64px);
+  }
+}

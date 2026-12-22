@@ -70,7 +70,7 @@ function inspect(touch) {
     '“'
   const found = []
   const modal = document.querySelector('#dialog')
-  const open = modal && seen(modal) && modal.children.length > 0
+  const open = modal && seen(document.querySelector('#shade')) && modal.children.length > 0
   const blocks = [
     ...document.querySelectorAll('#head,#quest,#herald,#status,#post,#dock,#panel,#tools,#map-box,#almanac'),
   ]
@@ -105,7 +105,8 @@ function inspect(touch) {
     const top = document.elementFromPoint(x, y)
     if (top && !e.contains(top) && !top.contains(e) && !e.closest('label')?.contains(top))
       found.push(['verdeckt', label(e), 'von ' + label(top)])
-    if (touch && Math.min(r.width, r.height) < 40 && e.type !== 'checkbox')
+    // Links inside a sentence and the needle's wider reach are fine.
+    if (touch && Math.min(r.width, r.height) < 40 && e.type !== 'checkbox' && !e.matches('a, .rose-pin'))
       found.push(['zu klein', label(e), Math.round(r.width) + '×' + Math.round(r.height)])
   }
   for (const e of root.querySelectorAll('b,p,span,small,h1,h2,h3,button,td,th,label')) {
@@ -146,7 +147,20 @@ try {
       game.settings.quality = 'low'
       game.settings.detail = (await import('/src/world/quality.ts')).appearance('low', { clarity: 0.5 })
       document.getElementById('splash').hidden = true
-      await import('/src/ui/letters.css').catch(() => {})
+      for (const sheet of [
+        'base',
+        'hud',
+        'sheets',
+        'letters',
+        'arrival',
+        'crafts',
+        'linden',
+        'granary',
+        'weather',
+        'touch',
+      ])
+        await import('/src/ui/' + sheet + '.css')
+      await document.fonts.ready
     }, touch)
     for (const { save, acts } of tour) {
       const raw = await readFile(save, 'utf8')
@@ -164,9 +178,10 @@ try {
           game.panel = null
           game.stores = game.almanac = false
           if (act) await game.act(act)
+          game.hud.draw()
           game.draw(performance.now())
           await new Promise(ok => setTimeout(ok, 350))
-          game.draw(performance.now())
+          game.hud.draw()
         }, act)
         const found = await page.evaluate(inspect, touch)
         const file = [name, chapter, act.replace(':', '-') || 'offen'].join('_') + '.png'

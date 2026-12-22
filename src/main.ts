@@ -7,6 +7,7 @@ import './ui/crafts.css'
 import './ui/linden.css'
 import './ui/granary.css'
 import './ui/weather.css'
+import './ui/touch.css'
 
 async function start() {
   if (new URLSearchParams(location.search).has('probe')) return (await import('./probe')).probe()

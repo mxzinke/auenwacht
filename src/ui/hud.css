@@ -693,21 +693,6 @@
   right: 46px;
   bottom: 3px;
 }
-/* Fingers cannot hover, and they need more room than a pointer. */
-@media (pointer: coarse) {
-  .fold.icon-button {
-    width: 44px;
-    height: 44px;
-    opacity: 1;
-  }
-  #hud.collapsed .fold {
-    right: 52px;
-    bottom: 0;
-  }
-  .speaking .task {
-    min-height: 44px;
-  }
-}
 
 @media (max-width: 1180px) {
   #hud.touch.building #windrose > .icon-button:first-child,
@@ -760,8 +745,8 @@
   #hud.touch #map-box {
     bottom: calc(var(--bottom) + var(--dock) + 14px);
   }
-  /* The open page covers the middle. The badge steps aside. */
-  #hud:has(#panel:not([hidden]):not(:empty)) #status {
+  /* Advice and pages reach past the middle. The badge steps aside. */
+  #status {
     left: auto;
     right: 118px;
     transform: none;
