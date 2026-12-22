@@ -322,12 +322,8 @@ function menu(a: App) {
         entry('dialog:lan', 'people', 'Zu zweit') +
         entry('dialog:restore', 'book', 'Chroniken')) +
     entry('dialog:view', 'menu', 'Einstellungen') +
-    entry(
-      'dialog:about',
-      a.edition.ready ? 'spark' : 'info',
-      'Über das Spiel',
-      a.edition.ready ? 'Neue Ausgabe' : ''
-    ) +
+    (a.edition.ready && !a.net ? entry('dialog:herald', 'spark', 'Neue Ausgabe', 'Liegt bereit') : '') +
+    entry('dialog:about', 'info', 'Über das Spiel') +
     '</nav><p class="fine">' +
     (a.net
       ? 'Der Zweikampf geht derweil weiter.'
@@ -348,6 +344,7 @@ const licences = {
   Alegreya: 'Alegreya',
   Cinzel: 'Cinzel',
   SourceSans3: 'Source Sans 3',
+  Klang: 'Klänge und Stimmen',
 }
 function about(a: App) {
   const e = a.edition,

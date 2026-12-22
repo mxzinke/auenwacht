@@ -428,13 +428,11 @@ test('Gasse · im Hochformat bauen und bei fehlendem Stein den Anbau verwehren',
     early.realm!.known.push('gable', 'farm', 'mill', 'market')
     await tap('dialog:menu')
     await tap('dialog:restore')
-    await page
-      .locator('#book-file')
-      .setInputFiles({
-        name: 'giebel.auen',
-        mimeType: 'application/octet-stream',
-        buffer: Buffer.from(JSON.stringify(early)),
-      })
+    await page.locator('#book-file').setInputFiles({
+      name: 'giebel.auen',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from(JSON.stringify(early)),
+    })
     await expect(page.locator('#dialog')).toBeHidden({ timeout: 45000 * patience })
     await expect(page.locator('#splash')).toBeHidden({ timeout: 45000 * patience })
     if (!(await page.locator('#status').textContent())?.includes('ruht')) await tap('pause')

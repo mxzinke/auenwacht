@@ -144,7 +144,7 @@ export class Parley {
         p.x,
         p.z,
       ])
-      this.say(sounds[(clicks - 1) % sounds.length], 1500)
+      this.say(sounds[(clicks - 1) % sounds.length], 2400)
       return
     }
     const land = this.land
