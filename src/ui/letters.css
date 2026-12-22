@@ -266,9 +266,9 @@
 }
 
 .vignette .model {
-  width: 132px;
-  height: 132px;
-  margin: -12px 0;
+  width: 112px;
+  height: 112px;
+  margin: -14px 0 -2px;
 }
 .parchment footer > :only-child {
   margin: 0 auto;

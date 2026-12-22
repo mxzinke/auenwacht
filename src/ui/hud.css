@@ -424,6 +424,10 @@
 }
 
 /* One sealed letter at the edge of the table */
+/* One voice at a time. The letter waits until the steward has finished. */
+#quest:has(.speaking) ~ #post .post:not(.urgent) {
+  display: none;
+}
 #post {
   position: absolute;
   z-index: 2;
@@ -698,8 +702,16 @@
   #title b {
     font-size: 20px;
   }
+  #date i {
+    display: none;
+  }
+  #date s {
+    display: inline;
+    text-decoration: none;
+  }
   .stock {
-    padding: 0 6px;
+    padding: 0 5px;
+    gap: 4px;
   }
   .stock .relic {
     width: 24px;

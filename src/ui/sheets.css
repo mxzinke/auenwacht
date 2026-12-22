@@ -958,6 +958,9 @@ input:not([type]) {
     width: 42px;
     height: 42px;
   }
+  #hud.has-tool ~ #toast {
+    bottom: calc(var(--bottom) + var(--dock) + 152px);
+  }
   #tools .confirm-site {
     order: 5;
     flex: 1 1 100%;

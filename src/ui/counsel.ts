@@ -130,14 +130,18 @@ function speech(a: App): (Word & { rest: string }) | undefined {
     if (first && !built(first)) return { say: 'Gut gewählt.', rest: look, label: 'Verstanden', act: 'heard' }
   }
   const need = firstNeed(a)
-  if (r.chapter > 0 && a.desk.told < r.chapter && !a.tool && !need?.reason && (need?.index ?? -1) < 0)
+  if (r.chapter > 0 && a.desk.told < r.chapter && !a.tool && !need?.reason && (need?.index ?? -1) < 0) {
+    const [, say, more] = thanks[r.chapter - 1].match(/^(.+?[.?]) (.+)$/)!
     return {
-      say: thanks[r.chapter - 1],
+      say,
       rest:
-        r.chapter < calls.length ? calls[r.chapter] : 'Auf der Karte warten Nachbarn, Ruinen und allerlei Gerede.',
+        more +
+        ' ' +
+        (r.chapter < calls.length ? calls[r.chapter] : 'Auf der Karte warten Nachbarn, Ruinen und allerlei Gerede.'),
       label: need ? need.plan.name + ' planen' : 'Danke, Vogt',
       act: need ? 'suggest' : 'heard',
     }
+  }
 }
 
 const face =

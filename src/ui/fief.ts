@@ -939,7 +939,7 @@ export async function suggest(a: App) {
     a.mark = a.pointer = fallback
     a.world.goal.tilt = 0.83
     a.world.lookAt(fallback, 32)
-    a.hud.notify('Der Vogt schlägt diesen Platz vor. Ihr könnt auch einen anderen wählen.')
+    a.hud.notify('Der Vogt schlägt diesen Platz vor.')
   } else a.hud.notify('Sucht einen freien Platz im Umkreis Eurer Burgen.', true)
 }
 

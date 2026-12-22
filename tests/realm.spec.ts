@@ -61,7 +61,7 @@ test('Hirschmark · vom unbeschriebenen Lehen bis zur Rettung von Erlenheim', as
   await expect(page.locator('#quest')).toContainText('Steinbruch', { timeout: 35000 })
   await expect(page.locator('#quest')).toContainText('Erlenheim in Gefahr', { timeout: 60000 })
   // The steward has already called the watch.
-  await expect(page.locator('#quest')).toContainText(/Wache unterwegs|Zur Wache/)
+  await expect(page.locator('#quest')).toContainText(/Die Wache ist unterwegs|Der Vogt ruft die Wache/)
   await expect(page.locator('#quest')).not.toContainText('Erlenheim in Gefahr', { timeout: 84000 })
   await button(page, 'pause').click()
   const result = await saved(page)
@@ -149,25 +149,26 @@ test('Das Gewand der Mark · vier Stufen und ein Maler, der mitdenkt', async ({ 
   page.on('console', m => {
     if (m.type() === 'error' && /WebGL|shader/i.test(m.text())) faults.push(m.text())
   })
-  await page.setViewportSize({ width: 1024, height: 768 })
+  // Small enough for a renderer without a graphics card.
+  await page.setViewportSize({ width: 760, height: 560 })
   await page.goto('./')
   await shown(page)
   await button(page, 'dialog:view').click()
   await expect(button(page, 'quality:low')).toHaveClass(/lit/)
   const width = () => page.locator('#view').evaluate((el: HTMLCanvasElement) => el.width)
   const simple = await width()
-  await button(page, 'quality:royal').click()
-  await expect.poll(width).toBeGreaterThan(simple * 1.6)
+  await button(page, 'quality:high').click()
+  await expect.poll(width).toBeGreaterThan(simple * 1.5)
   await page.reload()
   await shown(page)
   await button(page, 'dialog:view').click()
-  await expect(button(page, 'quality:royal')).toHaveClass(/lit/)
+  await expect(button(page, 'quality:high')).toHaveClass(/lit/)
   await button(page, 'quality:auto').click()
   await expect(page.locator('#dialog')).toContainText('richtet sich nach Eurem Gerät')
   await button(page, 'dismiss').click()
   await button(page, 'enter').click()
-  // A software renderer cannot keep up with the royal picture.
-  await expect.poll(width, { timeout: 90000 }).toBeLessThan(simple * 1.6)
+  // A software renderer is never asked for the richer pictures.
+  await expect.poll(width).toBeLessThan(simple * 1.45)
   expect(faults).toEqual([])
 })
 
