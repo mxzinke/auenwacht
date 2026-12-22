@@ -169,6 +169,21 @@ export function firstNeed(a: App) {
       : ''
   return { kind, plan, index, step, reason, noBeds }
 }
+/** The very next step. When nobody could move in, a roof comes first. */
+export function nextNeed(a: App) {
+  const need = firstNeed(a)
+  if (!need || !need.noBeds || need.index !== -1) return need && { ...need, roof: false }
+  const plan = a.catalog.plans.find(p => p.kind === 'house')!
+  return {
+    ...need,
+    roof: true,
+    kind: plan.kind,
+    plan,
+    index: a.town.buildings.findIndex(b => (b?.kind === 'house' || b?.kind === 'gable') && !built(b)),
+    step: guides[2],
+    reason: can(plan.price, a.town.stock) ? '' : need.reason,
+  }
+}
 function answering(u: Squad, goal: Point) {
   return (
     u.hp > 0 && u.kind !== 'ram' && (dist(u.at, goal) < 6 || (u.path.length > 0 && dist(u.path.at(-1)!, goal) < 5))
@@ -913,7 +928,7 @@ function outcrops(a: App, kind: Kind): Point[] {
 }
 
 export async function suggest(a: App) {
-  const current = firstNeed(a)
+  const current = nextNeed(a)
   if (!current) return
   if (current.index !== -1) {
     await a.act('site:' + current.index)
