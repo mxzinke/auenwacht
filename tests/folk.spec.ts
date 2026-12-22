@@ -10,14 +10,13 @@ const card = (page: Page) => page.locator('#folk .villager')
 async function town(page: Page) {
   await page.goto('./')
   await expect(page.locator('#splash')).toBeHidden({ timeout: 60000 })
-  await button(page, 'enter').click()
-  await button(page, 'dialog:menu').click()
-  await page.locator('#dialog [data-do="dialog:restore"]').first().click()
+  await button(page, 'dialog:restore').click()
   await page.locator('#book-file').setInputFiles('docs/chroniken/Die-fuenf-Siegel.auen')
+  await expect(page.locator('#arrival')).toBeHidden({ timeout: 60000 })
   await expect(page.locator('#splash')).toBeHidden({ timeout: 60000 })
-  await expect(page.locator('#shade')).toBeHidden()
-  for (let i = 0; i < 4; i++) await button(page, 'zoom:in').click()
-  if (await button(page, 'pause').isVisible()) await page.keyboard.press('Space')
+  await page.keyboard.press('Space')
+  await page.mouse.move(560, 380)
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -260)
 }
 /** Somebody stands somewhere. Look for the hand cursor, as a player would. */
 async function search(page: Page, avoid = ''): Promise<[number, number]> {
@@ -66,7 +65,7 @@ test('Leute · Baupläne haben Vorrang vor Gesprächen', async ({ page }) => {
   test.setTimeout(400000)
   await town(page)
   const [x, y] = await search(page)
-  await button(page, 'panel:build').click()
+  await page.keyboard.press('b')
   await page.locator('#panel [data-do^="tool:"]:enabled').first().click()
   await expect(page.locator('#tools')).toBeVisible()
   await page.mouse.move(x + 1, y)

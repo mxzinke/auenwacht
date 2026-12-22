@@ -130,9 +130,15 @@ export class Parley {
     this.introduce(person, compact)
   }
   private occasions(p: Person) {
-    const now = performance.now()
-    const wet = (this.a.world as { raining?: boolean | number }).raining
-    return occasions(p, this.land, now - this.victory < 150000, now - this.pride < 240000, !!wet)
+    const now = performance.now(),
+      land = this.a.world.landscape
+    return occasions(
+      p,
+      this.land,
+      now - this.victory < 150000,
+      now - this.pride < 240000,
+      (land.air?.rain ?? 0) > 0.15
+    )
   }
   private perform(p: Person, line: Line, clicks: number, span: number) {
     const { people } = this.a.world,
@@ -178,7 +184,7 @@ export class Parley {
   }
   /** Name and place of somebody the camera accompanies. */
   get name() {
-    return this.person?.name ?? ''
+    return escape(this.person?.name ?? '')
   }
   get current() {
     return this.key

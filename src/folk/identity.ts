@@ -450,6 +450,14 @@ export function mood(p: Person, land: Land): Mood {
       text: 'Läuft weit bis zum Vorrat. Ein Markt in der Nähe wäre ein Segen.',
       action: { label: 'Zu Fuß begleiten', act: 'folk:follow' },
     }
+  const heart = own ? s.realm?.favour?.mood : undefined
+  if (heart === 'sore' && group !== Group.steward && hash(p.key % 1e6, 11) % 2)
+    return {
+      text: p.female
+        ? 'Grüßt Euch, aber nur mit einer Augenbraue.'
+        : 'Zieht den Hut vor Euch, aber nur einen Finger breit.',
+      action: { label: 'Was den Leuten fehlt', act: 'panel:ledger' },
+    }
   const day = Math.floor(s.tick / 3000)
   const h = hash(p.key % 1e6, day)
   if (own && town.residents >= town.homes && h % 3 === 0 && p.age !== 'child')
@@ -495,6 +503,9 @@ export function mood(p: Person, land: Land): Mood {
             'Findet, die Burg könnte ruhig noch einen Turm vertragen.',
             'Erzählt daheim gewiss, dass Ihr gegrüßt habt.',
           ]),
+    ...(heart === 'fond'
+      ? ['Hat Euch ins Abendgebet aufgenommen, gleich nach der Kuh.', 'Will das nächste Kind nach Euch benennen.']
+      : []),
     ...(season === 3 ? ['Sehnt sich nach dem Frühling und trockenen Socken.'] : []),
     ...(season === 0 ? ['Hat Frühlingsluft geschnuppert und pfeift jetzt.'] : []),
     ...(season === 2 ? ['Riecht nach Äpfeln und ist stolz darauf.'] : []),

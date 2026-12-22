@@ -6,7 +6,7 @@ import { season } from '../realm'
 import { arrival } from './arrival'
 import type { App } from '../app'
 import { clamp, time } from '../state'
-import { escape, goods, goodIcon, svg, iconBtn, action, symbol } from './icons'
+import { goods, goodIcon, svg, iconBtn, action, symbol } from './icons'
 import { objective, panel, toolInfo } from './panels'
 import { dialog, landscapeName, heraldBanner } from './dialogs'
 import { Minimap, Overlay } from './field'
@@ -190,7 +190,7 @@ function status(a: App) {
       ) +
         '<b>' +
         (a.following.who === 'person'
-          ? 'Bei ' + escape(a.folk.name)
+          ? 'Bei ' + a.folk.name
           : a.following.who === 'pilgrim'
             ? 'Bei den Pilgern'
             : a.following.who === 'wagon'
