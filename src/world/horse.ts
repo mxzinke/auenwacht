@@ -76,9 +76,9 @@ function socket(k: Kit, p: Vec, w: number, h: number, d: number, colour: number)
 function braid(k: Kit, path: Vec[], r: number, col: number) {
   for (let j = 1; j < path.length; j++) k.tube(path[j - 1], path[j], r, r, col, Skin.Plain, 6, false)
 }
-export function horseHead(k: Kit, h: Coat, side?: number) {
+export function horseHead(k: Kit, h: Coat, side?: number, dye?: number) {
   const { coat, shade, mane, nose } = h,
-    c = banner(side || 0)
+    c = dye ?? banner(side || 0)
   // From the brisket to the poll, then down along the bridge of the nose.
   horseLoft(
     k,
@@ -277,7 +277,7 @@ function harness(k: Kit) {
   }
 }
 
-export function steed(side?: number) {
+export function steed(side?: number, dye?: number) {
   const horse = new Kit(),
     neck = new Kit(),
     fore = new Kit(),
@@ -311,7 +311,7 @@ export function steed(side?: number) {
     draft ? 16 : 9
   )
   if (draft) harness(horse)
-  horseHead(neck, tone, side)
+  horseHead(neck, tone, side, dye)
   // Two upper shapes. The stifle belongs above and forward of the hock.
   // Lower portions run along -Y. Their lengths are set by the gait solver.
   tailor(
@@ -440,7 +440,7 @@ export function steed(side?: number) {
     )
   }
   if (!draft) {
-    tail.tube([0, -0.138, -0.137], [0, -0.204, -0.154], 0.087, 0.076, banner(side), Skin.Fabric, 10)
+    tail.tube([0, -0.138, -0.137], [0, -0.204, -0.154], 0.087, 0.076, dye ?? banner(side), Skin.Fabric, 10)
     tail.tube([0, -0.204, -0.154], [0, -0.219, -0.159], 0.076, 0.076, Gold, Skin.Plain, 10)
   }
   return { horse, neck, fore, haunch, leg, hoof, tail }

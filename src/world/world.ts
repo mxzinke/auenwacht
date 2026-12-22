@@ -216,6 +216,8 @@ export class World {
   private haste = 12.7
   private seatRank = 0
   detail: Detail
+  /** Calm motion: no shaking of the view when a stone ball lands nearby. */
+  calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
   view: View
   goal: View
   side = 0
@@ -543,6 +545,7 @@ export class World {
       if (group.motors.length) this.engines.push(group)
       return group
     }
+    this.people.roofs.clear()
     state.towns.forEach((t, s) => {
       t.buildings.forEach((b, i) => {
         if (!b) return
@@ -586,6 +589,7 @@ export class World {
         const group = add(id, () => this.building(b, i, s, state, manned, ends))
         group.busy = busy(b)
         if (b.kind === 'castle' && s === 0) this.breadline = group.queue
+        this.people.roofs.set(s * 1000 + i, group)
       })
       t.walls.forEach(w =>
         add(
@@ -1136,6 +1140,16 @@ export class World {
     const changes = (Object.keys(this.goal) as (keyof View)[]).some(k => this.view[k] !== this.goal[k])
     if (software && changes) this.movingUntil = performance.now() + 118
     this.updateCamera(dt, software)
+    const tremor = this.calm ? 0 : this.people.fumes.tremor
+    if (tremor > 0.02) {
+      const a = t * 61,
+        q = tremor * 0.05 * Math.min(1, this.view.distance / 12)
+      this.camera.position.x += q * Math.sin(a)
+      this.camera.position.y += q * 0.6 * Math.sin(a * 1.37 + 1)
+      this.camera.position.z += q * Math.cos(a * 0.83)
+      this.camera.updateMatrixWorld()
+      this.pass.invalidate()
+    }
     this.clearRoofs(following)
     if (this.branchState !== this.paints.ready.value) {
       this.branchState = this.paints.ready.value

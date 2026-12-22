@@ -2,10 +2,11 @@
 // Under the caparison the warhorse shares its form and gait with the wagon team.
 import { steed } from './horse'
 import { Kit, type Vec } from './kit'
-import { banner, Cream, Dark, Gold, Oak, tint } from './palette'
+import { Cream, Dark, Gold, Oak, tint } from './palette'
 import { Skin } from './materials'
 import { tau } from './random'
-import { garment, visage, neckHeight, tailor } from './figures'
+import { arms as sign, garment, visage, neckHeight, tailor } from './figures'
+import { heralds } from './liveries'
 
 /** The rider's right fist in horse space. Emit the lance here. */
 export const LANCE_GRIP: [number, number, number] = [0.3, 1.245, 0.215]
@@ -91,7 +92,7 @@ function skirt(theta: number, t: number, i: number, lift = 1): Vec {
 }
 
 function horse(k: Kit, side: number) {
-  const c = banner(side)
+  const c = heralds[side].coat
   const bands = 4,
     n = around.length
   for (let j = 0; j < bands; j++) {
@@ -160,7 +161,11 @@ function horse(k: Kit, side: number) {
     const z = -0.33,
       th = Math.acos(pow((z - centre[2]) / cz, 1.25))
     const p = skirt(th * s, 0.35, 0, 1.06)
-    charge(k, side, plane(p, [0, 0, -s], [0, 1, 0], [s, 0, 0], 0.17), c)
+    if (side < 2) charge(k, side, plane(p, [0, 0, -s], [0, 1, 0], [s, 0, 0], 0.17), c)
+    else
+      k.at(p[0], p[1], p[2], (s * Math.PI) / 2, () =>
+        sign(k, side, 0, 0, 0.15, heralds[side].trim === 0x18181d ? 0xd2d6d8 : heralds[side].trim)
+      )
   }
   // A high war saddle, cantle and pommel, with fenders and stirrups.
   k.blob(0, 1.072, -0.03, 0.19, 0.055, 0.26, saddle, 0.72, 0.01)
@@ -178,7 +183,7 @@ function horse(k: Kit, side: number) {
 }
 
 function rider(k: Kit, side: number, portrait: boolean) {
-  const c = banner(side)
+  const c = heralds[side].coat
   const deep = tint(c, 0.72)
   // A static pose for the inventory painting. In the battle the rider
   // uses the same articulated shoulders, arms, helmets and faces as on foot.
@@ -189,7 +194,7 @@ function rider(k: Kit, side: number, portrait: boolean) {
       -0.03,
       0,
       () => {
-        garment(k, 'guard', c, side * 3)
+        garment(k, 'guard', c, side * 3, k, side)
         k.at(0, neckHeight, 0.005, 0, () => visage(k, 'guard', c, side * 3))
         for (const d of [-1, 1]) {
           k.blob(d * 0.154, 0.691, 0, 0.071, 0.071, 0.076, steel, 0.74, 0.01, Skin.Plain, true)
@@ -268,7 +273,7 @@ const arms: [Vec, Vec, Vec][] = [
 ]
 
 function lance(k: Kit, side: number) {
-  const c = banner(side)
+  const c = heralds[side].coat
   k.cylinder(0, -0.3, 0, 0.032, 0.03, 0.045, Gold, 6)
   k.cylinder(0, -0.26, 0, 0.028, 0.028, 0.19, Oak, 6, Skin.Wood)
   k.cylinder(0, -0.08, 0, 0.032, 0.032, 0.16, Dark, 6)
@@ -300,7 +305,7 @@ function lance(k: Kit, side: number) {
 
 /** Heater shield on the left forearm, angled to cover flank and thigh. */
 function shield(k: Kit, side: number) {
-  const c = banner(side)
+  const c = heralds[side].field
   const n: Vec = [-0.866, 0, 0.5],
     u: Vec = [0.5, 0, 0.866],
     v: Vec = [0, 1, 0]
@@ -320,7 +325,8 @@ function shield(k: Kit, side: number) {
   poly(k, outline(1.07, -0.026), Oak)
   poly(k, outline(1.07, -0.014), Gold)
   poly(k, outline(1, 0), c)
-  charge(k, side, plane(map(0, 0.02, 0.006), u, v, n, 0.25), c)
+  if (side < 2) charge(k, side, plane(map(0, 0.02, 0.006), u, v, n, 0.25), c)
+  else k.at(...map(0, 0.02, 0.006), Math.atan2(n[0], n[2]), () => sign(k, side, 0, 0, 0.27, heralds[side].charge))
   k.beam(map(-0.13, 0.13, -0.03), [-0.15, 1.44, -0.03], 0.02, leather, 0.012, Skin.Plain)
 }
 
@@ -357,13 +363,13 @@ function mail(k: Kit, portrait: boolean) {
 
 export function cavalry(side: number, portrait = false) {
   const parts = {
-    ...steed(side),
+    ...steed(side < 2 ? side : 1, heralds[side].coat),
     rider: new Kit(),
     lance: new Kit(),
     shield: new Kit(),
     mail: new Kit(),
   }
-  const s = side ? 1 : 0
+  const s = side
   horse(parts.horse, s)
   rider(parts.rider, s, portrait)
   lance(parts.lance, s)
