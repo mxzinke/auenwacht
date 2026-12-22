@@ -12,12 +12,15 @@ export class Girdle {
   closed = false
   plan: Estimate | undefined
   issue = ''
+  /** Where the line cannot stand. */
+  spot: Point | undefined
   private asked = ''
   constructor(private a: App) {}
 
   reset() {
     this.corners = this.plan = undefined
     this.closed = false
+    this.spot = undefined
     this.issue = this.asked = ''
   }
   get busy() {
@@ -35,13 +38,15 @@ export class Girdle {
     const key = order ? [this.stone, order.type, this.corners, walls.length, buildings.length].join(':') : ''
     if (key === this.asked) return
     this.asked = key
-    this.plan = undefined
+    this.plan = this.spot = undefined
     this.issue = ''
     if (!order) return
     const settle = (plan: Estimate | undefined, issue: string) => {
       if (this.asked !== key) return
       this.plan = plan
-      this.issue = issue
+      const at = / @(-?[\d.]+),(-?[\d.]+)$/.exec(issue)
+      this.spot = at ? [Number(at[1]), Number(at[2])] : undefined
+      this.issue = at ? issue.slice(0, at.index) : issue
       a.hud.draw()
     }
     void estimate(a.state, a.side, order).then(
@@ -90,7 +95,7 @@ export class Girdle {
       `<span class="plan ring-plan"><b>${name}</b><small${bad ? ' class="short" data-tip="' + info + '"' : ''}>${info}</small></span>`
     if (this.busy) {
       const { stakes, lacks } = a.town.survey!
-      const wait = lacks == null ? 'Die Maurer sind an der Arbeit' : 'Es fehlt an ' + goods[lacks]
+      const wait = lacks == null ? 'Die Maurer sind an der Arbeit' : 'Nicht genug ' + goods[lacks]
       return (
         art('stone') +
         plan('Stadtmauer', 'Noch ' + stakes.length + ' Abschnitte · ' + wait, lacks != null) +

@@ -29,6 +29,7 @@ import {
   type Formation,
   type Mode,
   type School,
+  engine,
 } from './state'
 import { suggest, lookupCompany, reliefOrder, law, readyCompany, type Leaf } from './ui/fief'
 import type { Duty, Gift } from './realm'
@@ -54,9 +55,9 @@ import { fortType, lineTool, anchorIssue, labelAt, snap } from './ui/field'
 import { buildingName, shoal } from './ui/panels'
 import { describe } from './ui/icons'
 import { doorOf, newDesk, readDesk, type Desk, type Door } from './ui/doors'
-import { entrusted, heralded, settled, type Matter } from './ui/post'
+import { entrusted, heralded, isAdvice, settled, unfoldAdvice, type Matter } from './ui/post'
 import { Parley } from './folk/parley'
-import { hostAt, watchFeud } from './ui/feud'
+import { hostAt, rallyPoint, watchFeud } from './ui/feud'
 import { groundNote, stenchNote } from './ui/cellar'
 import { lindenPick, lindenSeen, readCharter } from './ui/linden'
 import { shelfOf } from './ui/build'
@@ -202,7 +203,7 @@ export class App {
     return best
   }
   get letters() {
-    return this.open.length
+    return this.open.filter(m => !isAdvice(m)).length
   }
   get unread(): Matter | undefined {
     const waiting = this.open.filter(m => !this.desk.read.includes(m.id))
@@ -1330,6 +1331,7 @@ export class App {
         await this.act('serve:marry:' + n)
         break
       case 'book':
+        if (this.modal) this.dismiss()
         this.clear()
         this.leaf = v as Leaf
         this.panel = 'goal'
@@ -1512,6 +1514,7 @@ export class App {
         this.world.reset()
         break
       case 'panel':
+        if (this.modal) this.dismiss()
         this.openPanel(v as Panel)
         break
       case 'dialog':
@@ -1537,6 +1540,7 @@ export class App {
       case 'site': {
         const b = this.town.buildings[n]
         if (b) {
+          if (this.modal) this.dismiss()
           this.inspect({ type: 'building', side: this.side, index: n })
           this.world.lookAt(b.at, Math.min(38, this.world.goal.distance))
         }
@@ -1698,6 +1702,15 @@ export class App {
         }
         break
       }
+      case 'rally': {
+        const ids = this.units.filter(u => u.hp && !engine(u.kind) && u.station === null).map(u => u.id)
+        if (!ids.length) this.hud.notify('Die Wache erholt sich am Tor.', true)
+        else if (await this.command({ type: 'march', ids, at: rallyPoint })) this.hud.notify('Alle Mann ans Tor!')
+        break
+      }
+      case 'advice':
+        unfoldAdvice()
+        break
       case 'feud-look': {
         const f = this.state.realm?.feuds.current
         if (!f) break

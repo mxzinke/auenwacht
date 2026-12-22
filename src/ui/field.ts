@@ -621,6 +621,11 @@ export class Overlay {
         this.line(line, '#edffad', 2, [4, 5])
         corners.forEach((c, i) => this.ring(c, i ? 0.3 : 0.55, '#edffad', '#edffad66'))
       }
+      const { spot, issue } = a.girdle
+      if (spot) {
+        this.ring(spot, 1.3, '#ff8b67', '#ff3e1a55')
+        this.label(spot, issue, '#ff8b67', 1.8)
+      }
     } else if (a.tool && a.pointer) {
       const p = snap(a.pointer),
         reason = a.planIssue,

@@ -314,7 +314,7 @@ export function plotLetter(a: App) {
 /** The answer to "Abwarten": a hint, no deed. */
 export function waitWord(a: App) {
   const name = captive(a)?.name ?? 'Euer Baumeister'
-  return name + ' wartet auch. Und vermisst derweil ihre Hütte. Sie ist schief.'
+  return name + ' wartet auch. Und bemängelt derweil die Hütte. Sie ist schief.'
 }
 
 /** Where the camera goes for a chip or a marker. */

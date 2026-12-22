@@ -130,6 +130,7 @@ impl Player {
             if let Some(f) = &self.realm().feuds.current {
                 self.host = f.host.len();
             }
+            self.lead();
             let feud = self.realm().feuds.current.as_ref().map(|f| f.defied);
             if feud == Some(false) {
                 let ok = self.act(Deed::Answer { pay: self.pays });
@@ -137,6 +138,40 @@ impl Player {
                     self.act(Deed::Answer { pay: false });
                 }
             }
+        }
+    }
+    /// A lord who pays attention sends every man to the gate. LAZY=1 looks on.
+    fn lead(&mut self) {
+        let Some(f) = self.realm().feuds.current.clone() else {
+            return;
+        };
+        let near = f.stage == Advance::Gathered && f.arrives < self.g.tick + 12 * HZ;
+        if std::env::var("LAZY").is_ok()
+            || !(near || f.stage == Advance::Marching)
+            || !(self.g.tick / HZ).is_multiple_of(5)
+        {
+            return;
+        }
+        let gate = [-6., -3.8];
+        for u in self.g.squads.clone() {
+            if u.side != 0 || u.hp < 40 || u.kind.engine() || u.station.is_some() {
+                continue;
+            }
+            if u.target.is_some() || !u.path.is_empty() || u.entrance.is_some() {
+                continue;
+            }
+            let foes = self.g.squads.iter();
+            let foe = foes
+                .filter(|e| e.hp > 0 && f.attackers.contains(&e.id) && far(e.at, gate) < 11.)
+                .min_by(|a, b| far(a.at, u.at).total_cmp(&far(b.at, u.at)))
+                .map(|e| (e.at, e.id));
+            let (at, target) = match foe {
+                Some((at, id)) => (at, Some(Target::Squad { id })),
+                None if far(u.at, gate) > 7. => (gate, None),
+                None => continue,
+            };
+            let ids = vec![u.id];
+            let _ = self.g.command(0, Command::March { ids, at, target });
         }
     }
     fn afford(&self, price: Goods) -> bool {

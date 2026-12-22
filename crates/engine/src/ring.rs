@@ -310,7 +310,9 @@ impl Game {
                     continue;
                 }
                 for p in spots {
-                    self.masonry_fits(&lots, side, p)?;
+                    // The drawing board shows the place behind the at sign.
+                    self.masonry_fits(&lots, side, p)
+                        .map_err(|e| format!("{e} @{:.1},{:.1}", p[0], p[1]))?;
                 }
                 out.push((
                     Stake {

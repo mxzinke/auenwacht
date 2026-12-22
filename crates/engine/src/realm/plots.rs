@@ -339,6 +339,10 @@ impl Realm {
                 );
             }
             Hostage => {
+                // Kunz wrote the notes. He has given his word since.
+                if self.feuds.foes[0].sworn {
+                    return false;
+                }
                 let Some(m) = self.works.master else {
                     return false;
                 };
@@ -771,6 +775,16 @@ impl Realm {
             return;
         }
         let name = self.works.master.map_or("Der Baumeister", works::name);
+        if self.feuds.foes[0].sworn {
+            self.record(
+                game,
+                format!("Kunz hält Wort. {name} ist wieder da, samt Entschuldigung und einem halben Schinken."),
+                None,
+                "ready",
+            );
+            self.close(game, trial);
+            return;
+        }
         let den = p.place.unwrap();
         let spot = game.place(den).at;
         let held = game
@@ -858,7 +872,7 @@ impl Realm {
                 credit(&mut game.towns[0].stock, with(EMPTY, BREAD, 3));
                 self.record(
                     game,
-                    "In den Fässern ist Kraut, nur Kraut. Der Händler zieht gekränkt weiter und lässt eine Kostprobe da.",
+                    "In den Fässern ist genau das, was er sagt. Der Händler zieht gekränkt weiter und lässt eine Kostprobe da.",
                     None,
                     "trade",
                 );

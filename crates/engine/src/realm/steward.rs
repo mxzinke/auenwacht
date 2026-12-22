@@ -392,8 +392,14 @@ impl Realm {
         self.steward.sorties = left;
     }
 
+    /// Robbers are his business. A feud he leads only once, to show how it is
+    /// done, or for lords who want a leisurely game.
+    pub(super) fn leads(&self, trial: u8) -> bool {
+        trial == 0 || self.feuds.foes.iter().all(|f| f.beaten == 0 && !f.smug)
+    }
     fn raid_watch(&mut self, game: &mut Game) {
-        let Some(a) = self.attack.clone().or_else(|| self.siege(game.tick)) else {
+        let host = self.siege(game.tick).filter(|_| self.leads(game.trial));
+        let Some(a) = self.attack.clone().or(host) else {
             return;
         };
         let home = a.place.is_none();

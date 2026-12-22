@@ -195,7 +195,8 @@ export class Vogt {
       crop: r.diet.crop,
     }
     this.stands = stands
-    if (stands.raid) on.add('raid')
+    // He calls for the watch only where he does not send it himself.
+    if (stands.raid && !r.steward.guard) on.add('raid')
     if (old.raid && !stands.raid) on.add(stands.rescued > old.rescued ? 'raid_won' : 'raid_lost')
     if (r.borough.short) on.add('hungry')
     if (r.borough.cold) on.add('cold')

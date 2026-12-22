@@ -958,7 +958,9 @@ pub enum Command {
 pub fn pay(stock: &mut Goods, price: Goods) -> Result<(), String> {
     for (i, &amount) in price.iter().enumerate() {
         if amount > stock[i] {
-            return Err(format!("Es fehlen {} {}.", amount - stock[i], GOODS[i]));
+            let (n, good) = (amount - stock[i], GOODS[i]);
+            let verb = if n == 1 { "fehlt" } else { "fehlen" };
+            return Err(format!("Es {verb} {n} {good}."));
         }
     }
     for (i, &amount) in price.iter().enumerate() {
