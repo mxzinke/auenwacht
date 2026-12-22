@@ -550,6 +550,41 @@ export function haystack(m: Kit, x: number, y: number, z: number, r: number, h: 
     }
   })
 }
+/** Hay pitched onto a wagon, higher than its sides and hanging over them. */
+export function hayload(m: Kit, y: number, l: number, w: number, h: number, seed = 5) {
+  const { points, index } = ball(4)
+  const straw = paint(0xd2a347)
+  const body = points.map((v): Vec => {
+    const f = 0.9 + 0.3 * noise3(v, 1.9, seed)
+    const flat = Math.sign(v[1]) * Math.abs(v[1]) ** 0.62
+    return [
+      Math.sign(v[0]) * Math.abs(v[0]) ** 0.7 * l * f,
+      y + h * (0.42 + 0.58 * flat * f),
+      Math.sign(v[2]) * Math.abs(v[2]) ** 0.75 * w * f,
+    ]
+  })
+  m.patch(
+    body,
+    index,
+    body.map((p, i) => scaled(straw, (0.62 + 0.4 * (points[i][1] * 0.5 + 0.5)) * (0.75 + 0.5 * noise3(p, 6, seed)))),
+    Skin.Straw,
+    -0.3,
+    body.map(p => [zigzag(p[0] * 1.4 + p[2] * 0.6), zigzag(p[1] * 1.3 + p[2] * 1.2)])
+  )
+  const r = new Random(seed * 13)
+  for (let i = 0; i < 90; i++) {
+    const v = body[Math.floor(r.next() * body.length)]
+    if (v[1] < y + 0.02) continue
+    const a = Math.atan2(v[0], v[2]) + r.n(-0.8, 0.8),
+      s = r.n(0.07, 0.19)
+    m.tri(
+      [v[0] * 0.97, v[1], v[2] * 0.97],
+      [v[0] * 0.97, v[1] - 0.012, v[2] * 0.97 + 0.01],
+      [v[0] + Math.sin(a) * s, v[1] - s * r.n(0.1, 0.8), v[2] + Math.cos(a) * s],
+      tint(Straw, r.n(0.62, 1.16))
+    )
+  }
+}
 /** Bound sheaves leaning against each other in a stubble field. */
 export function stook(m: Kit, x: number, y: number, z: number, s = 1, seed = 1) {
   for (let i = 0; i < 5; i++) {
@@ -625,15 +660,19 @@ function lump(m: Kit, detail: number, at: Vec, shape: (v: Vec) => Vec, tone: (v:
 export function apple(m: Kit, x: number, y: number, z: number, r: number, tone: number, seed = 1) {
   const red = paint(tone),
     sun = paint(0xe6b84c)
-  lump(
+  turned(
     m,
-    1,
     [x, y, z],
-    v => {
-      const dimple = 1 - 0.3 * Math.max(0, v[1] - 0.72) * 3.4
-      return [v[0] * r, v[1] * r * 0.92 * dimple, v[2] * r]
-    },
-    v => scaled(blend(red, sun, clamp(0.36 + 0.7 * Math.sin(v[0] * 2 + seed) * v[2]) * 0.6), 0.66 + 0.36 * v[1])
+    [
+      [0.4 * r, -0.84 * r],
+      [0.98 * r, -0.16 * r],
+      [0.88 * r, 0.52 * r],
+      [0.34 * r, 0.84 * r],
+    ],
+    7,
+    (row, i) =>
+      scaled(blend(red, sun, clamp(0.3 + 0.7 * Math.sin(i * 0.9 + seed)) * 0.6), [0.5, 0.86, 1.08, 0.9][row]),
+    { crease: -0.5, cap: true }
   )
   m.tri([x - 0.003, y + r * 0.72, z], [x + 0.003, y + r * 0.72, z], [x + 0.008, y + r * 1.25, z + 0.006], 0x4c3320)
 }
@@ -643,7 +682,7 @@ export function cabbageHead(m: Kit, x: number, y: number, z: number, r: number, 
     rib = paint(red ? 0xb58fae : 0xc3d597)
   lump(
     m,
-    2,
+    1,
     [x, y, z],
     v => {
       const a = Math.atan2(v[0], v[2])
@@ -695,12 +734,12 @@ export function pumpkin(m: Kit, x: number, y: number, z: number, r: number, tone
     m,
     [x, y, z],
     rows.map((f, i) => [f * r, [0, 0.04, 0.24, 0.5, 0.82, 1, 0.92][i] * r * 1.24]),
-    20,
+    16,
     (row, i) => scaled(skin, (i % 2 ? 0.62 : 1.08) * (0.66 + 0.07 * row)),
     {
       crease: -0.2,
       cap: true,
-      warp: ([a, b, c], _, t) => (Math.round((t * 20) / tau) % 2 ? [a * 0.9, b * 0.985, c * 0.9] : [a, b, c]),
+      warp: ([a, b, c], _, t) => (Math.round((t * 16) / tau) % 2 ? [a * 0.9, b * 0.985, c * 0.9] : [a, b, c]),
     }
   )
   limb(
@@ -776,11 +815,11 @@ export function loaf(m: Kit, x: number, y: number, z: number, s = 1, yaw = 0, ro
     pale = paint(0xd99a4e)
   const c = Math.cos(yaw),
     q = Math.sin(yaw)
-  const l = round ? 0.105 : 0.15,
+  const l = round ? 0.105 : 0.145,
     w = round ? 0.105 : 0.072
   lump(
     m,
-    3,
+    2,
     [x, y, z],
     v => {
       const cut = Math.max(0, v[1]) * clamp(1 - Math.abs(Math.sin((v[0] * 1.3 + v[2] * 0.7) * 3.6)) * 3.2)
@@ -800,7 +839,7 @@ export function loaf(m: Kit, x: number, y: number, z: number, s = 1, yaw = 0, ro
 export function cheese(m: Kit, x: number, y: number, z: number, r: number, cut = false, tone = 0xc99a45) {
   const rind = paint(tone),
     paste = paint(0xe9d397)
-  const n = 16,
+  const n = 14,
     gap = cut ? 3 : 0
   const h = r * 0.62
   const rows: [number, number][] = [

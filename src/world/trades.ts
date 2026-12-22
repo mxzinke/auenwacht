@@ -1,8 +1,10 @@
 import type { Kind } from '../state'
-import { flowers, HouseKit, lantern, crate } from './details'
+import { HouseKit, lantern, crate, planter } from './details'
 import { type Vec } from './kit'
 import { Skin } from './materials'
-import { banner, Cream, Dark, Gold, Leaf, Metal, Oak, Stone, Wood, tint } from './palette'
+import { basket, bolt, firewood, implement, log, rope, rough, sack, shrub, skep } from './props'
+import { hewn, limb, paint, scaled } from './sculpt'
+import { banner, Cream, Dark, Gold, Metal, Oak, Wood, tint } from './palette'
 import { tau } from './random'
 
 function tradesign(m: HouseKit, k: Kind, front: number) {
@@ -40,36 +42,99 @@ function tradesign(m: HouseKit, k: Kind, front: number) {
     })
   })
 }
+/** Washing day: a slack line, shirts pinned by the hem and a sheet. */
 function clothes(m: HouseKit, col: number) {
   const post = 1.61
-  m.box(post, 0.532, -0.875, 0.063, 1.376, 0.057, Oak)
-  m.box(post, 0.53, 0.865, 0.057, 1.366, 0.063, Oak)
-  for (let i = 0; i < 4; i++) {
-    const a = -0.869 + i * 0.43,
-      b = a + 0.43
-    const l = 1.186 - 0.103 * Math.sin((tau * i) / 8),
-      r = 1.186 - 0.103 * Math.sin((tau * (i + 1)) / 8)
-    m.beam([post, l, a], [post, r, b], 0.018, Cream)
-    if (i === 2) continue
-    const d = 0.397 + 0.104 * Math.cos(i)
-    m.quad(
-      [post, l, a + 0.04],
-      [post, r, b - 0.037],
-      [post + 0.068, r - d, b],
-      [post + 0.069, l - d, a + 0.056],
-      i === 0 ? col : i === 3 ? 0xa73a22 : Cream,
-      Skin.Fabric
+  limb(
+    m,
+    [
+      { p: [post, -0.1, -0.9], r: 0.034 },
+      { p: [post + 0.02, 1.26, -0.93], r: 0.024 },
+    ],
+    6,
+    Oak,
+    Skin.Wood
+  )
+  limb(
+    m,
+    [
+      { p: [post, -0.1, 0.89], r: 0.034 },
+      { p: [post - 0.015, 1.24, 0.92], r: 0.024 },
+    ],
+    6,
+    Oak,
+    Skin.Wood
+  )
+  const line = (t: number): Vec => [post, 1.2 - 0.4 * t * (1 - t), -0.92 + 1.83 * t]
+  rope(m, line(0), line(1), 0.008, 0.1, 0xcdbb92)
+  const linen = [0xe6dcc3, col, 0xd8c7a0, 0x9a4a38]
+  const pieces: [number, number, number, number][] = [
+    [0.07, 0.34, 0.5, 0],
+    [0.4, 0.21, 0.42, 1],
+    [0.66, 0.26, 0.46, 2],
+  ]
+  for (const [t, w, h, kind] of pieces) {
+    // Half breadth of the piece at each height, sleeves of a shirt included.
+    const cut = kind === 0 ? [1, 1, 1, 1, 1] : [0.62, 0.74, 0.7, 0.74, 0.86]
+    const cols = 5
+    const points: Vec[] = [],
+      tones: Vec[] = [],
+      index: number[] = []
+    const tone = paint(linen[kind])
+    cut.forEach((c, j) => {
+      for (let k = 0; k < cols; k++) {
+        const u = (k / (cols - 1)) * 2 - 1,
+          v = j / 4
+        const at = line(t + (w / 1.83) * (0.5 + 0.5 * u * c))
+        const wave = 0.045 * v * Math.sin(u * 3.4 + kind * 2) + 0.05 * v * v
+        points.push([at[0] + wave, at[1] - v * h - 0.014 * (1 - u * u) * (1 - v), at[2]])
+        tones.push(scaled(tone, 0.86 + 0.16 * Math.sin(u * 3.4 + kind * 2 + 1.2) + 0.06 * (1 - v)))
+        if (j && k) {
+          const p = j * cols + k
+          index.push(p - cols - 1, p - 1, p, p - cols - 1, p, p - cols)
+        }
+      }
+    })
+    m.patch(
+      points,
+      index,
+      tones,
+      Skin.Fabric,
+      -0.4,
+      points.map((_, i) => [(i % cols) / 4, Math.floor(i / cols) / 4])
     )
-    for (const z of [a + 0.078, b - 0.072]) m.box(post, (l + r) * 0.5, z, 0.042, 0.083, 0.018, Oak)
+    if (kind)
+      for (const s of [-1, 1]) {
+        const at = line(t + (w / 1.83) * (0.5 + 0.31 * s))
+        const c = tint(linen[kind], 0.9)
+        m.quad(
+          [at[0], at[1] - 0.01, at[2]],
+          [at[0] + 0.02, at[1] - 0.05, at[2] + s * 0.13],
+          [at[0] + 0.045, at[1] - 0.2, at[2] + s * 0.1],
+          [at[0] + 0.015, at[1] - 0.13, at[2]],
+          c,
+          Skin.Fabric
+        )
+      }
   }
+  m.finish(k => {
+    for (const [t, w] of pieces)
+      for (const q of [0.12, 0.88]) {
+        const p = line(t + (w / 1.83) * q)
+        k.box(p[0], p[1] - 0.008, p[2], 0.026, 0.052, 0.012, 0xa77a48)
+      }
+    basket(k, post + 0.22, 0, 0.42, 1.05, false)
+    k.blob(post + 0.22, 0.18, 0.42, 0.13, 0.05, 0.13, 0xe2d7bd, 0.7, 0.16, Skin.Fabric)
+  })
 }
 function beehive(m: HouseKit, x: number, z: number) {
-  m.box(x, 0.104, z, 0.48, 0.235, 0.45, Wood, Skin.Board)
-  for (let i = 0; i < 7; i++) {
-    const r = 0.202 * Math.sqrt(1 - (i / 7) ** 3)
-    m.cylinder(x, 0.232 + 0.051 * i, z, r + 0.016, r, 0.056, tint(0xe4ae4f, 1 - i * 0.035), 10, Skin.Straw)
-  }
-  m.box(x, 0.296, z + 0.204, 0.082, 0.048, 0.042, Dark)
+  rough(() => {
+    m.box(x, 0.2, z, 0.5, 0.035, 0.44, Oak, Skin.Wood, 0.8)
+    for (const a of [-1, 1])
+      for (const b of [-1, 1])
+        m.beam([x + a * 0.2, -0.04, z + b * 0.17], [x + a * 0.17, 0.19, z + b * 0.14], 0.045, Wood)
+  })
+  skep(m, x, 0.218, z, 0.94)
 }
 function roofwork(m: HouseKit, w: number, d: number, h: number, high: boolean, colour: number) {
   const f = d * 0.5 + 0.214 + (high ? 0.09 : 0.046)
@@ -78,9 +143,21 @@ function roofwork(m: HouseKit, w: number, d: number, h: number, high: boolean, c
       m.box(i * w * 0.115, h - 0.168, s * (f - 0.042), 0.061, 0.177, 0.169, Oak, Skin.Wood)
     for (const t of [-1, 1]) {
       const x = t * (w / 2 + 0.011 + (high ? 0.094 : 0))
-      m.box(x, 0.383, s * (d / 2 + 0.047), 0.238, 0.268, 0.181, Stone, Skin.Stone)
-      m.box(x, h - 0.106, s * (f - 0.023), 0.117, 0.148, 0.176, colour)
-      m.blob(x, h - 0.18, s * (f + 0.075), 0.037, 0.041, 0.034, Gold)
+      for (let j = 0; j < 3; j++)
+        hewn(
+          m,
+          x - t * (j % 2 ? 0.035 : 0),
+          0.02 + j * 0.142,
+          s * (d / 2 + 0.03),
+          j % 2 ? 0.21 : 0.27,
+          0.138,
+          j % 2 ? 0.25 : 0.19,
+          0,
+          tint(0xa99d8a, 0.9 + 0.08 * ((j + t + s + 4) % 3)),
+          j * 3 + t + s * 2 + w
+        )
+      // Quoins of dressed stone, a painted corbel where the plate ends.
+      m.beam([x, h - 0.33, s * (d / 2 + 0.02)], [x, h - 0.07, s * (f - 0.03)], 0.075, tint(colour, 0.8), 0.085)
     }
   }
 }
@@ -91,20 +168,17 @@ export function fittings(m: HouseKit, k: Kind, id: number, side: number, deluxe:
       const a = (i * tau) / 3 - 0.54
       m.at(Math.sin(a) * 1.69, 0, Math.cos(a) * 1.69, a + Math.PI, () => {
         lantern(m, 0.709, 1.038, 0.534)
-        for (let j = 0; j < 4; j++)
-          m.box(
-            0.829,
-            0.372 + 0.089 * j,
-            -0.322,
-            0.338,
-            0.084,
-            0.257,
-            [0xdd8327, 0xb83f34, Cream, banner(side)][(j + i) % 4],
-            Skin.Fabric
+        for (let j = 0; j < 3; j++)
+          bolt(
+            m,
+            0.92,
+            0.39 + (j === 2 ? 0.098 : 0),
+            -0.38 + (j === 0 ? -0.065 : j === 1 ? 0.065 : 0),
+            0.056,
+            0.4,
+            [0xc07a34, 0x9b3a30, banner(side)][(j + i) % 3],
+            0.06 * j
           )
-        if (deluxe)
-          for (let n = -2; n <= 2; n++)
-            m.beam([n * 0.31 - 0.12, 1.515, -0.381], [n * 0.31 - 0.12, 1.292, 0.515], 0.027, Gold)
       })
     }
     return
@@ -117,10 +191,6 @@ export function fittings(m: HouseKit, k: Kind, id: number, side: number, deluxe:
         m.box(0, 2.293, 1.631, 0.72, 0.044, 0.056, Wood)
         if (i % 3 === 0) lantern(m, 0, 1.91, 1.574)
       })
-    }
-    for (let i = 0; i < 3; i++) {
-      m.blob(0.72 + i * 0.231, 0.29, 1.059 - i * 0.092, 0.183, 0.322, 0.194, Cream, 0.63, 0.089)
-      m.blob(0.719 + i * 0.231, 0.582, 1.051 - i * 0.092, 0.091, 0.086, 0.093, 0xd1a357)
     }
     return
   }
@@ -142,14 +212,14 @@ export function fittings(m: HouseKit, k: Kind, id: number, side: number, deluxe:
     beehive(m, 1.238, -1.57)
   }
   if (k === 'woodcutter') {
-    m.cylinder(1.123, -0.029, -1.45, 0.299, 0.274, 0.493, Dark, 11, Skin.Wood)
-    m.cylinder(1.123, 0.463, -1.45, 0.25, 0.251, 0.015, 0xd0a367, 11)
-    m.beam([1.028, 0.512, -1.5], [1.349, 0.934, -1.5], 0.059, Oak)
-    m.box(1.027, 0.585, -1.51, 0.211, 0.157, 0.073, Metal)
+    log(m, [1.123, -0.03, -1.45], [1.123, 0.44, -1.45], 0.24, 5, 12)
+    implement(m, 'axe', [1.42, 0.86, -1.48], [1.09, 0.45, -1.48])
+    firewood(m, -0.35, 0, -1.3, 1.25, 0.62, 0.36, 7)
   }
   if (k === 'bakery') {
     crate(m, 1.317, 0.012, -1.324, 0.98)
-    m.blob(1.261, 0.488, -1.316, 0.171, 0.12, 0.247, Cream)
+    sack(m, 0.92, 0, -1.36, 1, { tone: 0xdccba6 })
+    firewood(m, -0.5, 0, -1.3, 0.92, 0.72, 0.34, 9)
   }
   if (k === 'smithy') {
     for (const i of [-1, 1]) {
@@ -160,12 +230,15 @@ export function fittings(m: HouseKit, k: Kind, id: number, side: number, deluxe:
     }
     m.box(w * 0.5 + 0.149, 1.114, 0, 0.091, 0.108, 1.132, Oak)
   }
+  // Box and briar at the back of the house, a tub of flowers between.
   for (const i of [-1, 1]) {
     const x = i * (w / 2 - 0.218)
-    m.box(x, 0.106, -d / 2 - 0.161, 0.63, 0.248, 0.239, 0xa45b3e, Skin.Board)
-    flowers(m, x, 0.235, -d / 2 - 0.159, 13, 57 + id)
-    const n = 2 + (id % 3)
-    for (let j = 0; j < n; j++)
-      m.blob(i * (w / 2 - 0.116), 0.39 + j * 0.167, -d / 2 - 0.134, 0.138, 0.185, 0.127, Leaf)
+    if ((k === 'woodcutter' || k === 'bakery') && i < 0) continue
+    shrub(m, x, -0.02, -d / 2 - 0.2, 0.24, 0.42 + 0.12 * ((id + i) & 1), {
+      seed: id * 7 + i + 3,
+      bloom: id % 2 ? 0xb8455c : undefined,
+      tone: 0x587634,
+    })
+    m.at(x - i * 0.52, 0.09, -d / 2 - 0.17, Math.PI, () => planter(m, 0, 0, 0), 0.86)
   }
 }

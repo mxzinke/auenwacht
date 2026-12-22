@@ -2,7 +2,7 @@ import { Kit, type Vec } from './kit'
 import { Stone, Wood, Oak, Metal, Dark, Ink, Gold, tint } from './palette'
 import { Skin } from './materials'
 import { Random, tau } from './random'
-import { barrel, bed, bucket, haystack, log, rope, rough, sack } from './props'
+import { barrel, bed, bucket, hayload, log, rope, rough, sack } from './props'
 import { hewn, limb, paint, scaled, turned, weave } from './sculpt'
 import { ridge, roofPlane } from './shingles'
 
@@ -476,8 +476,7 @@ export function cargo(m: Kit, load: Load, l: number, w: number, y: number) {
     ])
       sack(m, a * l, y, b * w, s, { lean, yaw: a * 9 + b * 5 })
   } else if (load === 'hay') {
-    haystack(m, -l * 0.42, y - 0.02, 0, Math.min(l, w) * 0.98, 0.52, false, 5)
-    haystack(m, l * 0.4, y - 0.02, 0, Math.min(l, w) * 0.94, 0.47, false, 9)
+    hayload(m, y, l * 1.06, w * 1.08, 0.62)
   } else if (load === 'barrels') {
     for (const [a, b] of [
       [-0.52, -0.44],

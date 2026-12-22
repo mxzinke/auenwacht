@@ -24,8 +24,9 @@ import { Land } from './land'
 import { Dark, Metal, Wood, Gold, Oak, Straw, Stone, Ink, Cream, banner } from './palette'
 import { Skin } from './materials'
 import { tau } from './random'
-import { caravan } from './caravan'
+import { caravan, wheelRadius } from './caravan'
 import { cavalry, LANCE_GRIP } from './cavalry'
+import { wheel } from './details'
 import { fieldkit } from './equipment'
 import {
   tailor as rings,
@@ -194,7 +195,6 @@ function ram() {
     m.box(s * 0.408, 0.31, 0, 0.14, 0.12, 1.78, Wood)
     for (const v of [-1, 1]) {
       m.beam([s * 0.406, 0.236, v * 0.664], [s * 0.23, 1.151, v * 0.681], 0.099, Oak)
-      m.blob(s * 0.483, 0.208, 0.594 * v, 0.088, 0.213, 0.213, Dark)
       m.beam([0, 0.723, v * 0.5], [s * 0.254, 1.073, v * 0.686], 0.039, Metal)
     }
     m.quad(
@@ -208,6 +208,12 @@ function ram() {
   }
   m.box(0, 0.647, 0.157, 0.272, 0.261, 2.573, Wood, Skin.Wood)
   m.box(0, 0.647, 1.43, 0.321, 0.315, 0.38, Metal)
+  return m
+}
+/** Solid disc wheels of the ram, turned by the ground it has covered. */
+function roller() {
+  const m = new Kit()
+  m.at(0, 0, 0, Math.PI / 2, () => wheel(m, 0, 0, 0, 0.24, 6))
   return m
 }
 function cargo(kind: number) {
@@ -470,6 +476,7 @@ export class People {
     | 'shoe'
     | 'bow'
     | 'ram'
+    | 'roller'
     | 'mail'
     | 'arrow'
     | 'chicken'
@@ -611,6 +618,7 @@ export class People {
       distantLeg: make(longLeg, 144),
       bow: make(longbow()),
       ram: make(ram(), 20),
+      roller: make(roller(), 16),
       mail: make(hauberk()),
       arrow: make(arrow),
       chicken: make(chicken(), 144),
@@ -949,6 +957,15 @@ export class People {
     if (lift) {
       frame(pose.at[0], this.land.walk(...pose.at), pose.at[1], pose.yaw)
       this.kit.ram.emit(0, 0, strike * 0.263)
+      for (const s of [-1, 1])
+        for (const v of [-1, 1])
+          this.kit.roller.emit(
+            s * 0.505,
+            0.24,
+            0.594 * v + strike * 0.263,
+            (pose.walk + strike * 0.263) / 0.24,
+            s < 0 ? Math.PI : 0
+          )
       this.shadow.emit(0, 0.061, 0, 0, 0, 0, 1.67, 1, 2.314)
     }
     for (let i = 0; i < size; i++) {
@@ -1173,7 +1190,7 @@ export class People {
     const cargo = w.quest.task === 'beams' ? h.logs : w.quest.task === 'stone' ? h.rocks : h.sacks
     cargo.emit()
     if (w.quest.seal !== undefined) h.canopy.emit()
-    for (const i of [-1, 1]) h.rim.emit(0.482 * i, 0.325, 0, distance / 0.317)
+    for (const i of [-1, 1]) h.rim.emit(0.475 * i, wheelRadius, 0, distance / wheelRadius, i < 0 ? Math.PI : 0)
     const stride = moving ? 1 : 0,
       phase = distance * cadence.walk,
       rise = 0.016 * Math.cos(phase * 2) * stride
