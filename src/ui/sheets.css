@@ -13,7 +13,7 @@
   scrollbar-color: var(--veil-2) transparent;
   animation: slide var(--ease);
 }
-#hud.fine #panel.glass {
+#hud.frosted #panel.glass {
   --glass: rgb(17 24 26 / 0.78);
 }
 @keyframes slide {

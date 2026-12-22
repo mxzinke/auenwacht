@@ -348,7 +348,7 @@ export class Hud {
     if (!a.intro) this.open()
     this.root.querySelector('.crown')!.classList.toggle('tidings', a.edition.ready && !a.net)
     a.sort(matters(a))
-    this.root.classList.toggle('fine', a.settings.quality === 'high' || a.settings.quality === 'royal')
+    this.root.classList.toggle('frosted', a.settings.quality === 'high' || a.settings.quality === 'royal')
     const s = a.state
     const fortress = stronghold(s, a.side, a.nearbyCastle)
     if (select('stronghold').textContent !== fortress) select('stronghold').textContent = fortress

@@ -78,6 +78,10 @@ const defaultUv: UV[] = [
   [0.5, 0],
 ]
 
+/** Some drivers paint a surface black when its texture coordinate is the
+ * same in every corner. Such a sheet is moved a little under its points. */
+const still = (uvs: UV[]) => uvs.every(q => q[0] === uvs[0][0] && q[1] === uvs[0][1])
+
 /** Small construction kit. Geometry is written straight into a single draw
  * buffer, including windows, beams, roof tiles, arches and their local frames. */
 export class Kit {
@@ -139,6 +143,7 @@ export class Kit {
         const a = (i * tau) / points.length
         return [0.5 + 0.46 * Math.cos(a), 0.5 + 0.46 * Math.sin(a)]
       })
+    else if (still(uvs)) uvs = points.map((_, i) => [uvs[0][0] + (i % 3) * 0.03, uvs[0][1] + ((i + 1) % 2) * 0.03])
     const fi = this.coords.length / 3
     const n = unit(cross(delta(points[1], points[0]), delta(points[2], points[0])))
     const tx = skin % cells,
@@ -465,6 +470,11 @@ export class Kit {
    * (a cosine). Hewn stone keeps its arrises, fleece and sackcloth flow. */
   patch(points: Vec[], index: number[], pigment: Vec[], skin = Skin.Plain, crease = -1, uvs?: UV[]) {
     const count = index.length / 3
+    if (uvs && still(uvs))
+      uvs = points.map(([x, y, z]) => [
+        uvs![0][0] + 0.04 * Math.sin(7 * x + 3 * y),
+        uvs![0][1] + 0.04 * Math.sin(7 * z + 5 * y),
+      ])
     const flat: Vec[] = []
     const fans: number[][] = points.map(() => [])
     for (let i = 0; i < count; i++) {
@@ -506,7 +516,7 @@ export class Kit {
       const [u, v] = uvs
         ? uvs[at]
         : skin === Skin.Plain
-          ? [0.5, 0.5]
+          ? [0.3 + 0.4 * fold(x + 0.37 * y), 0.3 + 0.4 * fold(z + 0.53 * y)]
           : side === 1
             ? [fold((x + 0.4) / 1.3), fold((z + 0.7) / 1.3)]
             : [fold(((side ? x : z + 0.55) + y * 0.07) / 1.3), fold(y / 1.3)]

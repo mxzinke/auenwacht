@@ -219,7 +219,7 @@ i.relic {
   border-radius: var(--r);
   box-shadow: var(--shadow);
 }
-#hud.fine .glass {
+#hud.frosted .glass {
   --glass: rgb(17 24 26 / 0.64);
   backdrop-filter: blur(16px) saturate(1.25);
 }
