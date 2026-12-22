@@ -1,8 +1,15 @@
 import { Kit, type Vec } from './kit'
 import { Skin } from './materials'
 import { Random } from './random'
-import { tint, Wood, Straw } from './palette'
+import { tint } from './palette'
+import { clamp } from '../state'
+import { blend, noise3, paint, scaled } from './sculpt'
 
+/** Moss creeps over clay and slate alike. */
+const lichen = (c: number, t: number) => {
+  const [r, g, b] = blend(paint(c), paint(0x6f7440), clamp(t)).map(v => Math.round(Math.min(1, v) * 255))
+  return (r << 16) | (g << 8) | b
+}
 type Surface = (x: number, y: number, lift: number) => Vec
 const edge = (p: Vec, q: Vec) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
 const mix = (x: number, y: number, t: number) => x + (y - x) * t
@@ -47,7 +54,22 @@ export function roofPlane(m: Kit, a: Vec, b: Vec, c: Vec, d: Vec, colour: number
         const uv: [number, number][] = [],
           face: Vec[] = [],
           base: Vec[] = []
-        const hue = tint(colour, random.n(0.915, 1.187) * (i === 0 ? 0.955 : 1))
+        const [px, py, pz] = k.world(point((l + r) / 2, (i + 0.5) / rows, 0))
+        const damp = noise3([px, py * 0.7, pz], 1.15, seed + 2) + 0.07 * (1 - i / rows)
+        // A slipped tile leaves the dark battens open.
+        if (i > 0 && i < rows - 1 && random.chance(0.006 + 0.03 * clamp((damp - 0.62) * 4))) {
+          k.quad(
+            point(l, (i - 0.1) / rows, 0.006),
+            point(r, (i - 0.1) / rows, 0.006),
+            point(r, (i + 0.95) / rows, 0.006),
+            point(l, (i + 0.95) / rows, 0.006),
+            0x3a2a20,
+            Skin.Wood
+          )
+          continue
+        }
+        const old = tint(colour, random.n(0.9, 1.17) * (i === 0 ? 0.955 : 1))
+        const hue = lichen(old, clamp((damp - 0.55) * 3.4) * random.n(0.35, 0.8))
         const cols = slate ? 13 : 15,
           bands = slate ? 15 : 13
         const band = Math.floor(random.n(1, bands - 1)),
@@ -80,47 +102,103 @@ export function roofPlane(m: Kit, a: Vec, b: Vec, c: Vec, d: Vec, colour: number
           uv,
           face.map((_, j) => (j === 0 || j === face.length - 1 ? 0.69 : 1.04))
         )
-        const edgeTint = tint(hue, slate ? 0.572 : 0.626)
-        for (let q = 1; q < face.length - 2; q++)
-          k.quad(face[q], base[q], base[q + 1], face[q + 1], edgeTint, Skin.Plain, [1, 0.59, 0.56, 1])
-        if (royal && random.chance(0.038)) {
+        const edgeTint = tint(hue, slate ? 0.572 : 0.626),
+          last = face.length - 2
+        // The near edge is bent like the tile, one dark lip carries the rest.
+        if (royal) {
+          const mid = 3
+          k.quad(face[2], base[2], base[mid], face[mid], edgeTint, Skin.Plain, [1, 0.59, 0.56, 1])
+          k.quad(face[mid], base[mid], base[mid + 1], face[mid + 1], edgeTint, Skin.Plain, [1, 0.59, 0.56, 1])
+        } else k.quad(face[1], base[1], base[last], face[last], edgeTint, Skin.Plain, [1, 0.59, 0.56, 1])
+        if (royal && random.chance(0.02 + 0.3 * clamp((damp - 0.62) * 3))) {
           const bud = point(l + w * 0.58, v + 0.08 / rows, rise + 0.004)
-          k.blob(...bud, 0.034, 0.01, 0.021, random.pick([0x716735, 0x69763e, 0x96864c]), 0.74, 0.23)
+          k.blob(
+            ...bud,
+            random.n(0.03, 0.055),
+            0.014,
+            0.03,
+            random.pick([0x716735, 0x69763e, 0x5f7038]),
+            0.74,
+            0.23,
+            Skin.Rock
+          )
         }
       }
     }
   })
 }
 
+/** Combed reed: one shaggy coat, thick at the eave, bleached on the crown
+ * of every bundle, brown in the hollows and green where the rain runs. */
 function reedRoof(k: Kit, r: Random, p: Surface, c: number, width: number, depth: number, rich: boolean) {
-  const courses = Math.max(2, Math.round(depth / 0.34))
-  const n = Math.ceil(width / 0.119)
-  for (let i = 0; i < courses; i++) {
-    const v = i / courses,
-      u = (i + 1) / courses
-    for (let j = 0; j < n; j++) {
-      const lo = j / n,
-        hi = (j + 1) / n,
-        thick = r.n(0.041, 0.085)
-      const straw = tint(c, r.n(0.897, 1.139))
-      const a = p(lo, v - 0.019, thick),
-        b = p(hi, v - 0.017, thick)
-      k.quad(a, b, p(hi, u, 0.015), p(lo, u, 0.015), straw, Skin.Straw, [0.95, 0.99, 0.67, 0.67])
-      k.quad(a, b, p(hi, v, 0.004), p(lo, v, 0.004), tint(straw, 0.61), Skin.Straw)
-      if (!rich) continue
-      for (let q = 0; q < 5; q++) {
-        const s = r.n(lo, hi),
-          end = v - r.n(0.015, 0.047)
-        k.tri(
-          p(s, end, thick - 0.005),
-          p(s + 0.004, v + 0.01, thick + 0.003),
-          p(s, u, 0),
-          tint(Straw, r.n(0.67, 1.14))
-        )
-      }
+  const cols = Math.ceil(width / (rich ? 0.105 : 0.19)),
+    rows = Math.ceil(depth / (rich ? 0.115 : 0.2))
+  const seed = r.n(0, 40)
+  const base = paint(c),
+    pale = paint(0xd2bd8c),
+    brown = paint(0x6f5233),
+    moss = paint(0x767a3e)
+  const points: Vec[] = [],
+    tones: Vec[] = [],
+    uvs: [number, number][] = [],
+    index: number[] = []
+  const fold = (n: number) => 0.5 + 0.46 * Math.sin(n)
+  // Row 0 and 1 are the cut face under the eave.
+  for (let j = 0; j <= rows + 1; j++)
+    for (let i = 0; i <= cols; i++) {
+      const u = i / cols,
+        v = Math.max(0, (j - 1) / rows)
+      const long = noise3([u * width * 7, v * depth * 1.1, 0], 1, seed),
+        fine = noise3([u * width * 17, v * depth * 2.7, 4], 1, seed)
+      const course = (v * depth) / 0.52,
+        step = course - Math.floor(course)
+      const lift = 0.05 + 0.045 * long + 0.024 * fine + 0.022 * (1 - step) + 0.02 * (1 - v)
+      const ragged = -0.045 - 0.05 * fine
+      points.push(j === 0 ? p(u, ragged * 0.4, 0) : p(u, j === 1 ? ragged : v, j === 1 ? lift * 0.8 : lift))
+      let t = blend(brown, base, clamp(0.12 + long * 1.25))
+      t = blend(t, pale, clamp(fine * 1.5 - 0.62))
+      const damp = noise3([u * width, v * depth, 9], 1.3, seed)
+      t = blend(t, moss, clamp((damp - 0.6) * 3.2) * 0.62)
+      tones.push(scaled(t, (j === 0 ? 0.42 : j === 1 ? 0.8 : 0.84 + 0.2 * fine) * (step > 0.86 ? 0.78 : 1)))
+      uvs.push([fold(u * width * 2.4 + 0.3), fold(v * depth * 1.5)])
     }
+  const n = cols + 1
+  for (let j = 0; j <= rows; j++)
+    for (let i = 0; i < cols; i++) {
+      const a = j * n + i
+      index.push(a, a + 1, a + n + 1, a, a + n + 1, a + n)
+    }
+  k.patch(points, index, tones, Skin.Straw, 0.1, uvs)
+  if (!rich) return
+  // Loose stalks at the eave and a few that the wind has pulled out.
+  for (let i = 0; i < width * 46; i++) {
+    const u = r.n(0.004, 0.99),
+      eave = i % 3 !== 0,
+      v = eave ? r.n(-0.02, 0.01) : r.n(0.05, 0.9)
+    const l = r.n(0.05, 0.11) / depth
+    k.tri(
+      p(u, v + 0.05, eave ? 0.07 : 0.1),
+      p(u + 0.012 / width, v + 0.05, eave ? 0.075 : 0.1),
+      p(u + r.n(-0.02, 0.02), v - l, eave ? r.n(0.02, 0.07) : r.n(0.12, 0.16)),
+      tint(0xb8975a, r.n(0.62, 1.2))
+    )
   }
-  for (const x of [0.046, 0.956]) k.tube(p(x, 0.89, 0.032), p(x, 0.99, 0.084), 0.022, 0.028, Wood)
+  // Hazel rods pin the crown, crossed like stitches.
+  for (const v of [0.86, 0.965])
+    k.tube(p(0.01, v, 0.125), p(0.99, v, 0.125), 0.012, 0.012, 0x6d4d30, Skin.Wood, 4, false)
+  const stitches = Math.round(width / 0.3)
+  for (let i = 0; i < stitches; i++)
+    for (const d of [0, 1])
+      k.tube(
+        p((i + 0.1 + 0.8 * d) / stitches, 0.86, 0.13),
+        p((i + 0.9 - 0.8 * d) / stitches, 0.965, 0.13),
+        0.009,
+        0.009,
+        0x7d5a38,
+        Skin.Wood,
+        4,
+        false
+      )
 }
 export function ridge(k: Kit, start: Vec, end: Vec, colour: number) {
   const count = Math.max(1, Math.ceil(edge(start, end) / 0.25))

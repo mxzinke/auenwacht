@@ -5,6 +5,7 @@ import { escape } from '../ui/icons'
 import { identify, mood, occasions, type Person } from './identity'
 import { choose, type Line } from './lines'
 import { Group, groupOf, ownerOf, type Mime, type Presence } from './roster'
+import { kinds } from '../world/fauna'
 
 const manner: Record<string, Mime[]> = {
   cheerful: ['wave', 'laugh', 'talk'],
@@ -26,6 +27,23 @@ const farewell = 3400
 const animals: Record<number, string[]> = {
   [Group.hen]: ['Gack!', 'Gagack?', 'Bock, bock.', 'Gack. Ei? Nein.'],
   [Group.dog]: ['Wuff!', 'Wuff, wuff!', 'Hechel.', 'Wuff? Wurst?'],
+}
+const beasts: Partial<Record<(typeof kinds)[number], string[]>> = {
+  cow: ['Muh.', 'Muuuh!', 'Muh? Gras.'],
+  heifer: ['Muh!', 'Mmmh?'],
+  sheep: ['Mäh.', 'Mähäh!', 'Mäh. Mäh? Mäh.'],
+  blackSheep: ['Bäh.', 'Bäh! Immer ich.'],
+  goat: ['Meck!', 'Meck, meck. Schmeckt.'],
+  pig: ['Grunz.', 'Oink?', 'Grunz. Schlamm. Schön.'],
+  dog: animals[Group.dog],
+  cat: ['Miau.', 'Prrr.', 'Miau? Nein.'],
+  rooster: ['Kikeriki!', 'Kikeriki? Zu früh.'],
+  goose: ['Schnatter!', 'Fauch!'],
+}
+const cries = (key: number) => {
+  const group = groupOf(key)
+  if (group !== Group.beast && group !== Group.hen) return animals[group]
+  return beasts[kinds[Math.floor(ownerOf(key) / 1000)]] ?? animals[Group.hen]
 }
 
 /** Talking to the people of the valley: who is under the finger, what they
@@ -117,12 +135,15 @@ export class Parley {
     const clicks = ++this.patience.clicks
     this.key = p.key
     this.then = undefined
-    const sounds = animals[group]
+    const sounds = cries(p.key)
     if (sounds) {
       people.roster.stop(p.key, people.clock, group === Group.hen ? 1.1 : 2.6, 'hop')
       this.person = undefined
       this.card.hidden = true
-      a.voice(group === Group.hen ? 'hen' : 'dog', [p.x, p.z])
+      a.voice(group === Group.hen ? 'hen' : group === Group.dog ? 'dog' : kinds[Math.floor(ownerOf(p.key) / 1000)], [
+        p.x,
+        p.z,
+      ])
       this.say(sounds[(clicks - 1) % sounds.length], 1500)
       return
     }

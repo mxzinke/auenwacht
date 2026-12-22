@@ -7,7 +7,7 @@ import { tailor } from './figures'
 import { tau } from './random'
 
 const leather = 0x4d291b
-const coats = [
+export const coats = [
   { coat: 0xbeb9ad, shade: 0x7d7771, mane: 0x393435, shank: 0x544e49, nose: 0x736465 },
   { coat: 0x59392c, shade: 0x362620, mane: 0x221b19, shank: 0x37231c, nose: 0x392724 },
   { coat: 0xa4552a, shade: 0x6d3520, mane: 0x351e19, shank: 0x603824, nose: 0x513028 },
@@ -76,7 +76,7 @@ function socket(k: Kit, p: Vec, w: number, h: number, d: number, colour: number)
 function braid(k: Kit, path: Vec[], r: number, col: number) {
   for (let j = 1; j < path.length; j++) k.tube(path[j - 1], path[j], r, r, col, Skin.Plain, 6, false)
 }
-function head(k: Kit, h: Coat, side?: number) {
+export function horseHead(k: Kit, h: Coat, side?: number) {
   const { coat, shade, mane, nose } = h,
     c = banner(side || 0)
   // From the brisket to the poll, then down along the bridge of the nose.
@@ -107,11 +107,11 @@ function head(k: Kit, h: Coat, side?: number) {
     fy = [0.081, 0.132, 0.106, 0.08, 0.08, 0.071]
   horseLoft(k, face, fx, fy, coat, 16)
   socket(k, [0, 0.385, 0.276], 0.129, 0.144, 0.139, coat)
-  socket(k, [0, 0.204, 0.531], 0.102, 0.087, 0.089, nose)
-  socket(k, [0, 0.152, 0.478], 0.083, 0.054, 0.072, tint(nose, 0.91))
+  socket(k, [0, 0.206, 0.524], 0.085, 0.08, 0.08, nose)
+  socket(k, [0, 0.158, 0.482], 0.062, 0.042, 0.062, tint(nose, 0.91))
   // The bridle follows the head, keeping both ears clear of the browband.
   const brow = (t: number): Vec => [0.115 * Math.cos(t), 0.51 + 0.055 * Math.sin(t), 0.289 + 0.109 * Math.sin(t)]
-  const ring = (t: number): Vec => [0.1 * Math.cos(t), 0.269 + 0.053 * Math.sin(t), 0.485 + 0.077 * Math.sin(t)]
+  const ring = (t: number): Vec => [0.095 * Math.cos(t), 0.267 + 0.05 * Math.sin(t), 0.486 + 0.071 * Math.sin(t)]
   for (let i = 0; i < 16; i++) {
     const a = (tau * i) / 16,
       b = (tau * (i + 1)) / 16
@@ -119,14 +119,14 @@ function head(k: Kit, h: Coat, side?: number) {
     if (i < 8) k.beam(brow(a), brow(b), 0.022, leather, 0.014, Skin.Plain)
   }
   for (const s of [-1, 1]) {
-    socket(k, [s * 0.058, 0.219, 0.596], 0.024, 0.019, 0.012, 0x211b1a)
+    socket(k, [s * 0.045, 0.222, 0.584], 0.018, 0.017, 0.012, 0x211b1a)
     braid(
       k,
       [
-        [s * 0.079, 0.179, 0.512],
-        [s * 0.077, 0.157, 0.546],
-        [s * 0.05, 0.152, 0.582],
-        [0, 0.15, 0.594],
+        [s * 0.069, 0.182, 0.512],
+        [s * 0.064, 0.165, 0.546],
+        [s * 0.04, 0.162, 0.578],
+        [0, 0.16, 0.588],
       ],
       0.006,
       Ink
@@ -135,7 +135,7 @@ function head(k: Kit, h: Coat, side?: number) {
     socket(k, [s * 0.13, 0.471, 0.362], 0.008, 0.009, 0.009, Cream)
     k.tube([s * 0.105, 0.49, 0.327], [s * 0.127, 0.485, 0.374], 0.012, 0.006, shade, Skin.Plain, 6)
     // Pricked ears are cupped and lined in a warmer shade.
-    const tip: Vec = [s * 0.092, 0.729, 0.232]
+    const tip: Vec = [s * 0.09, 0.695, 0.246]
     const ear: Vec[] = [
       [s * 0.035, 0.559, 0.254],
       [s * 0.072, 0.575, 0.281],
@@ -143,7 +143,7 @@ function head(k: Kit, h: Coat, side?: number) {
       [s * 0.084, 0.554, 0.207],
     ]
     for (let j = 0; j < 4; j++) k.tri(ear[j], ear[(j + 1) % 4], tip, j > 1 ? shade : coat)
-    k.tri([s * 0.059, 0.593, 0.274], [s * 0.094, 0.594, 0.265], [s * 0.091, 0.699, 0.244], tint(shade, 1.14))
+    k.tri([s * 0.059, 0.593, 0.274], [s * 0.094, 0.594, 0.265], [s * 0.089, 0.672, 0.255], tint(shade, 1.14))
     const cheek: Vec = [s * 0.137, 0.405, 0.278],
       bit: Vec = [s * 0.104, 0.24, 0.461]
     braid(k, [[s * 0.091, 0.558, 0.235], cheek, bit, ring(s > 0 ? 0 : Math.PI)], 0.013, leather)
@@ -311,7 +311,7 @@ export function steed(side?: number) {
     draft ? 16 : 9
   )
   if (draft) harness(horse)
-  head(neck, tone, side)
+  horseHead(neck, tone, side)
   // Two upper shapes. The stifle belongs above and forward of the hock.
   // Lower portions run along -Y. Their lengths are set by the gait solver.
   tailor(

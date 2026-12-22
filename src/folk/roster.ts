@@ -22,6 +22,8 @@ export const Group = {
   gossip: 17,
   hen: 18,
   dog: 19,
+  /** Sheep, cows and the other beasts. The owner names the kind. */
+  beast: 20,
 } as const
 export type Group = (typeof Group)[keyof typeof Group]
 export const personKey = (group: Group, owner: number, slot = 0) => group * 1e8 + owner * 100 + slot
