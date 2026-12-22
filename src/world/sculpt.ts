@@ -98,12 +98,14 @@ export interface Stone {
   /** Number of planes that split the block along its joints. */
   facets?: number
   moss?: number
-  /** How strongly the beds of the rock show as ledges. */
+  /** Beds that show as faint bands in the colour. */
   beds?: number
   /** Height above which nothing is darkened by the ground. */
   base?: number
   skin?: Skin
   turn?: number
+  /** A slanting seam of iron ore, 0 to 1. */
+  vein?: number
 }
 const mossy = paint(0x71803a),
   lichen = paint(0xb7b18d),
@@ -162,10 +164,6 @@ export function stone(k: Kit, at: Vec, size: Vec, colour: number, o: Stone = {})
     w *= 0.93 + 0.17 * noise3(v, 1.7, phase) + 0.05 * noise3(v, 5.1, phase)
     const crack = Math.abs(noise3(v, 1.35, phase + 3) - 0.5)
     w -= 0.075 * clamp(1 - crack * 15)
-    if (beds) {
-      const level = v[1] * w * beds + phase
-      w *= 1 + 0.09 * (cell(Math.floor(level), 3, 1) - 0.5) - 0.05 * clamp(1 - Math.abs((level % 1) - 0.5) * 2 - 0.72)
-    }
     const x = v[0] * w * size[0] * 1.24,
       z = v[2] * w * size[2] * 1.24
     return [at[0] + x * ct + z * st, at[1] + v[1] * w * size[1] * 1.24, at[2] + z * ct - x * st]
@@ -173,6 +171,19 @@ export function stone(k: Kit, at: Vec, size: Vec, colour: number, o: Stone = {})
   const form = relief(surface, index)
   const ground = o.base ?? at[1] - size[1] * 0.35
   const pigment = weather(surface, form, paint(colour), seed + phase, moss, ground, size[1] * 0.75)
+  if (o.vein)
+    surface.forEach((p, i) => {
+      const v = points[i]
+      const seam = Math.abs(v[1] * 0.8 + v[0] * 0.55 + 0.3 * noise3(v, 2.3, phase + 6) - 0.2)
+      const rich = clamp(1.25 - seam * 4.2) * (0.55 + 0.6 * noise3(p, 6.5, phase))
+      pigment[i] = blend(pigment[i], scaled(paint(0xa2603a), 0.8 + 0.5 * noise3(p, 11, phase)), clamp(rich) * o.vein!)
+    })
+  // Bedding in a loose block is a stain, never a step in its outline.
+  if (beds)
+    surface.forEach((p, i) => {
+      const level = ((p[1] - at[1]) / size[1] + 0.35 * points[i][0]) * beds + phase
+      pigment[i] = scaled(pigment[i], 0.93 + 0.14 * cell(Math.floor(level), 3, 1))
+    })
   k.patch(surface, index, pigment, skin, 0.8)
 }
 
@@ -213,66 +224,96 @@ export interface Strata {
   /** Do not carry the rock deeper than this. */
   foot?: number
 }
-/** Layered rock. Each bed has its own depth and is split into blocks by
- * upright joints, so a wall gets ledges, fissures and overhangs. */
+/** Tilted, layered rock. Upright joints cut the outcrop into flat-faced
+ * columns and run through several beds, so whole blocks stand out or have
+ * broken away. A bedding plane is mostly a dark line and seldom a notch. */
 export function strata(k: Kit, s: Strata) {
   const { seed, at, reach, height, beds, jut = 0.11, dip = [0, 0], moss = 0.5, vein = 0, joints = 9, groove = 1 } = s
-  const cols = Kit.soft ? s.columns : Math.round(s.columns * 0.6)
+  const count = Math.max(joints * 3, Kit.soft ? s.columns : Math.round(s.columns * 0.6))
   const r = new Random(seed * 6151)
   const rings: Vec[][] = [],
     shade: number[] = [],
+    green: number[] = [],
     ore: number[] = []
-  const thick = Array.from({ length: beds }, () => r.n(0.42, 1.9))
+  // One bed in three is massive, the others are thin and never alike.
+  const thick = Array.from({ length: beds }, (_, b) => ((b + seed) % 3 === 1 ? r.n(1.7, 2.3) : r.n(0.4, 0.95)))
   const total = thick.reduce((a, b) => a + b, 0)
-  const row = (y: number, t: number, bed: number, joint: number[], lift: number[], inset: number, dark: number) => {
-    const ring: Vec[] = []
-    for (let i = 0; i < cols; i++) {
-      const a = (i * tau) / cols
-      let near = 9,
-        block = 0
-      for (let j = 0; j < joint.length; j++) {
-        const d = Math.abs(Math.atan2(Math.sin(a - joint[j]), Math.cos(a - joint[j])))
-        if (d < near) near = d
-        if (a >= joint[j]) block = j + 1
-      }
-      block %= joint.length
-      const crack = clamp(1 - (near * cols) / (tau * 0.62))
-      const base = reach(a, t)
-      const wave = noise3([Math.sin(a) * base, y, Math.cos(a) * base], 1.6, seed)
+  const joint = Array.from({ length: joints }, (_, j) => ((j + r.n(0.08, 0.92)) * tau) / joints)
+  const gap = joint.map((a, j) => (j + 1 < joints ? joint[j + 1] : joint[0] + tau) - a)
+  // A pair of columns of points hugs every joint, the rest fill the faces.
+  const spots: { a: number; block: number; edge: number }[] = []
+  const room = count - joints * 2
+  let spent = 0
+  joint.forEach((a, j) => {
+    const share = Math.round((joint.slice(0, j + 1).reduce((q, _, i) => q + gap[i], 0) / tau) * room) - spent
+    spent += share
+    for (let i = 0; i <= share + 1; i++) {
+      const edge = i === 0 || i === share + 1 ? 1 : 0
+      const f = edge ? (i ? 1 - 0.028 / gap[j] : 0.028 / gap[j]) : i / (share + 1)
+      spots.push({ a: a + gap[j] * f, block: j, edge })
+    }
+  })
+  const cols = spots.length
+  // How far a block stands out. Neighbouring beds often share one block.
+  const stand = joint.map(() => {
+    let v = r.next()
+    return thick.map((_, b) => {
+      if (b && r.chance(0.42)) v = r.next()
+      if (b && r.chance(0.2)) v = -r.n(0.4, 0.9)
+      return v
+    })
+  })
+  const row = (y: number, bed: number, inset: number, dark: number) => {
+    const ring: Vec[] = [],
+      middle = (tops[bed] + thick[bed] * 0.5) / total,
+      t = clamp(y / height)
+    const out = (a: number) => Math.min(reach(a, middle), reach(a, t))
+    for (const { a, block, edge } of spots) {
+      const a0 = joint[block],
+        g = gap[block]
+      // The face between two joints is a plane, not the arc of a drum.
+      const p = reach(a0, middle),
+        q = reach(a0 + g, middle)
+      const chord = g < 2.6 ? (p * q * Math.sin(g)) / (p * Math.sin(a0 + g - a) + q * Math.sin(a - a0)) : out(a)
+      const base = Math.min(out(a) * 1.04, 0.2 * out(a) + 0.8 * chord)
+      const wave = noise3([Math.sin(a) * base, y * 0.7, Math.cos(a) * base], 1.1, seed)
       const rough = noise3([Math.sin(a) * base, y * 1.7, Math.cos(a) * base], 4.7, seed + 2)
+      // Few partings are weathered out, and each only as long as its block.
+      const open = cell(bed, block, seed + 3) > 0.62 ? 1 : 0.12
       const l = Math.max(
         0.02,
-        base + (lift[block] - 0.5) * 2 * jut + (wave - 0.5) * 0.24 + (rough - 0.5) * 0.09 - inset - crack * 0.115
+        base +
+          (stand[block][bed] - 0.5) * Math.min(2 * jut, base * 0.36) +
+          (wave - 0.5) * 0.34 * Math.min(1, base) +
+          (rough - 0.5) * 0.1 -
+          inset * open * groove -
+          edge * 0.03
       )
       const x = Math.sin(a) * l,
         z = Math.cos(a) * l
       ring.push([
         at[0] + x,
-        at[1] + y + (x * dip[0] + z * dip[1]) * Math.min(1, t * 1.7) + (wave - 0.5) * 0.09,
+        at[1] + y + (x * dip[0] + z * dip[1]) * Math.min(1, t * 1.7) + (wave - 0.5) * 0.12 * Math.min(1, t * 3),
         at[2] + z,
       ])
-      shade.push((0.88 + 0.2 * cell(bed, block, seed)) * (1 - 0.42 * crack) * dark)
+      shade.push((0.86 + 0.24 * cell(bed, block, seed)) * (1 - 0.3 * edge) * (1 - (1 - dark) * (0.45 + 0.55 * open)))
+      green.push(cell(bed, block, seed + 8) > 0.68 ? 1 : 0)
       ore.push(vein && bed % 3 === 1 ? clamp((noise3([x, y * 2, z], 2.1, seed + 5) - 0.42) * 5) * vein : 0)
     }
     rings.push(ring)
   }
-  // Master joints run through the whole face, the rest stay in one bed.
-  const master = Array.from({ length: joints }, (_, j) => ((j + r.n(0.12, 0.88)) * tau) / joints)
-  const column = master.map(() => r.next())
-  const joint = () =>
-    master.map((a, j) => (cell(j, 5, seed) > 0.45 ? a + r.n(-0.02, 0.02) : ((j + r.n(0.12, 0.88)) * tau) / joints))
+  const tops: number[] = []
+  thick.reduce((sum, h, b) => ((tops[b] = sum), sum + h), 0)
   let y = 0
-  row(s.foot ?? -0.34, 0, 0, joint(), Array(joints).fill(0.8), -0.1, 0.55)
+  row(s.foot ?? -0.34, 0, -0.1, 0.55)
   for (let b = 0; b < beds; b++) {
-    const h = (thick[b] / total) * height,
-      t = (b + 0.5) / beds
-    const j = joint(),
-      lift = j.map((_, i) => 0.55 * r.next() + 0.45 * column[i])
-    row(y + h * 0.05, t, b, j, lift, 0.05 * groove, 1 - 0.38 * groove)
-    row(y + h * 0.24, t, b, j, lift, 0, 0.96)
-    if (h > 0.2) row(y + h * 0.6, t, b, j, lift, -0.014, 1)
-    row(y + h * 0.9, t, b, j, lift, 0.006, 1.07)
-    row(y + h * 0.99, t, b, j, lift, 0.05 * groove, 0.96)
+    const h = (thick[b] / total) * height
+    row(y + h * 0.03, b, 0.07, 0.66)
+    row(y + Math.min(h * 0.2, 0.05), b, 0, 0.98)
+    if (h > 0.42) row(y + h * 0.36, b, 0, 1)
+    if (h > 0.2) row(y + h * 0.66, b, 0, 1.02)
+    row(y + h * 0.93, b, 0, 1.07)
+    row(y + h * 0.995, b, 0.035, 0.98)
     y += h
   }
   // The crown closes a hand below the arris. Soil and turf lie on it.
@@ -287,10 +328,13 @@ export function strata(k: Kit, s: Strata) {
   for (let i = 0; i < cols; i++) index.push(crown + i, crown + ((i + 1) % cols), top)
   const form = relief(points, index)
   const pigment = weather(points, form, paint(s.colour), seed, moss, at[1] - 0.1, 0.42)
+  const clean = weather(points, form, paint(s.colour), seed, 0, at[1] - 0.1, 0.42)
   const rust = paint(0x9c6a45),
     soil = paint(0x6f7d38)
   for (let i = 0; i < points.length; i++) {
-    let c = scaled(pigment[i], shade[i])
+    // Moss keeps to a few ledges, the others are washed clean.
+    const bare = i < green.length && !green[i] ? clean[i] : pigment[i]
+    let c = scaled(bare, shade[i])
     // Water carries iron down the wall below the wet seams.
     const p = points[i]
     const streak = noise3([p[0], p[1] * 0.22, p[2]], 3.4, seed + 7)
@@ -301,12 +345,20 @@ export function strata(k: Kit, s: Strata) {
   k.patch(points, index, pigment, Skin.Rock, 0.55)
   if (!s.turf) return
   const cushion = ball(!Kit.soft || s.columns < 30 ? 2 : s.columns < 50 ? 4 : 6)
+  // The turf bridges the notches between blocks instead of tracing them.
+  const span = last.map(p => Math.hypot(p[0] - middle[0], p[2] - middle[2]))
+  const wide = Math.max(1, Math.round(cols / 9))
+  const even = span.map((own, i) => {
+    let sum = 0
+    for (let j = -wide; j <= wide; j++) sum += span[(i + j + cols) % cols]
+    return Math.min(1, (0.94 * sum) / (2 * wide + 1) / own)
+  })
   const sod = cushion.points.map((v): Vec => {
     const a = Math.atan2(v[0], v[2]),
       f = Math.hypot(v[0], v[2])
     const at = ((a / tau + 1) % 1) * cols,
       i = Math.floor(at)
-    const rim = blend(last[i % cols], last[(i + 1) % cols], at - i)
+    const rim = blend(middle, blend(last[i % cols], last[(i + 1) % cols], at - i), even[i % cols])
     const p = blend(middle, rim, f * (0.84 + 0.13 * noise3(v, 2.4, seed)))
     return [p[0], p[1] + v[1] * (0.1 + 0.16 * noise3([p[0], 0, p[2]], 1.4, seed + 6)) * (v[1] > 0 ? 1 : 0.3), p[2]]
   })
