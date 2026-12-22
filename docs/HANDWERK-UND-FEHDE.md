@@ -16,6 +16,9 @@ Die Reihenfolge ist das Format aller Warenlisten. Die ersten sieben sind alt.
 | 3 | Mehl | 9 | Kupfererz | 15 | Hellebarden |
 | 4 | Speise | 10 | Silbererz | 16 | Armbrüste |
 | 5 | Eisen | 11 | Holzkohle | 17 | Schwerter |
+| 18 | Bretter | 21 | Trauben | 24 | Häute |
+| 19 | Hopfen | 22 | Wein | 25 | Leder |
+| 20 | Bier | 23 | Wolle | 26 | Tuch |
 
 ## Neue Gebäude
 
@@ -29,6 +32,26 @@ Die Reihenfolge ist das Format aller Warenlisten. Die ersten sieben sind alt.
 | `drill` | Übungsplatz | Ausbildung der Truppen |
 | `powder` | Pulvermühle | Holzkohle und Taler (für Salpeter und Schwefel) werden Pulver |
 | `minster` | Münster | Großbau in fünf Abschnitten |
+
+### Küche, Keller und Kleider
+
+| `kind` | Name | Aufgabe |
+| --- | --- | --- |
+| `sawmill` | Sägemühle | 2 Holz werden 3 Bretter, am Wasser schneller. Bretter brauchen Schenke, Kelterei, Steinburg und Münster |
+| `hops` | Hopfengarten | 1, 2, 4 Hopfen im Frühling, Sommer, Herbst. Im Winter ruht er |
+| `brewery` | Brauhaus | 2 Korn und 1 Hopfen werden 4 Bier, am Wasser schneller |
+| `tavern` | Schenke | schenkt je Mahlzeit 1 Fass für 14 Gäste aus. Bringt Gunst und Zapfgeld. Bei reicher Kost zuerst Wein |
+| `vineyard` | Weinberg | 1 Traube im Sommer, 5 im Herbst, sonst nichts. Am Südhang schneller |
+| `press` | Kelterei | 3 Trauben werden 2 Wein |
+| `sheepfold` | Weidehof | Wolle oder Häute, je nach Bedarf |
+| `tannery` | Gerberei | 2 Häute und 1 Holz werden 2 Leder. Braucht Wasser binnen neun Schritt. Wohnhäuser näher als zehn Schritt klagen über den Gestank |
+| `weaver` | Weberei | 2 Wolle werden 2 Tuch |
+
+Reiter kosten 2 Leder, Kettenhemden 1. Ein Ballen Tuch kleidet 12 Leute je Wintermahlzeit und halbiert das Brennholz (`borough.coats`). Das Münster nimmt je Zahltag 1 Wein und gibt 3 Taler und Ansehen.
+
+Vor dem Angriff kann man dem Feind 20 Bier oder 10 Wein ins Lager schicken (`toast`). Er kommt dann mit drei Vierteln seiner Kraft.
+
+Die Zunft der Brauer heißt nun Metzger. Ihre Wirkung bleibt gleich.
 
 Betriebe mit mehreren Erzeugnissen entscheiden selbst nach Bedarf (`craft: null`). Der Spieler kann eines festlegen.
 

@@ -4,7 +4,7 @@ use super::*;
 
 /// Completed commissions, the building and the words that introduce it.
 /// The kind asked for by the next commission is always among the known.
-const STAGES: [(usize, Kind, &str); 21] = [
+const STAGES: [(usize, Kind, &str); 30] = [
     (0, Kind::Woodcutter, ""),
     (0, Kind::Quarry, ""),
     (0, Kind::House, ""),
@@ -59,6 +59,16 @@ const STAGES: [(usize, Kind, &str); 21] = [
         "Der Köhler ist schwarz bis hinter die Ohren und bester Laune. Ohne seine Kohle schmilzt kein Erz.",
     ),
     (
+        9,
+        Kind::Sheepfold,
+        "Ein Schäfer zieht mit seiner Herde vorbei und würde gern bleiben. Die Schafe hat er schon gefragt.",
+    ),
+    (
+        10,
+        Kind::Weaver,
+        "Die Weberin sagt, ein warmer Rock spart im Winter einen halben Baum. Wolle braucht sie dazu, und Ruhe.",
+    ),
+    (
         10,
         Kind::Smelter,
         "Erz ist nur ein schwerer Stein. Erst die Schmelzhütte macht daraus Eisen, Kupfer oder gutes Silber.",
@@ -67,6 +77,16 @@ const STAGES: [(usize, Kind, &str); 21] = [
         11,
         Kind::Smithy,
         "Ein Schmied sucht Arbeit. Er bringt den Hammer mit und seine schlechte Laune.",
+    ),
+    (
+        11,
+        Kind::Sawmill,
+        "Der Säger teilt jeden Stamm in Bretter. An einem Bach hilft ihm das Wasser, sonst nur sein Schwager.",
+    ),
+    (
+        12,
+        Kind::Tannery,
+        "Ein Gerber macht aus Häuten Sättel und Riemen. Er bittet um einen Platz am Wasser, die Nachbarn bitten um einen weit weg.",
     ),
     (
         12,
@@ -92,6 +112,31 @@ const STAGES: [(usize, Kind, &str); 21] = [
         13,
         Kind::Powder,
         "Ein Mann mit versengten Augenbrauen möchte eine Pulvermühle bauen. Bitte nicht neben der Backstube.",
+    ),
+    (
+        13,
+        Kind::Hops,
+        "Der Hopfen klettert schneller als jeder Lehrling. Im Herbst hängen die Stangen voll.",
+    ),
+    (
+        13,
+        Kind::Brewery,
+        "Der Braumeister hat nur eine Frage: Wo ist das Korn? Gutes Wasser wäre ihm auch recht.",
+    ),
+    (
+        13,
+        Kind::Tavern,
+        "Die Leute wollen abends irgendwo über Euch reden. Eine Schenke bringt gute Laune und Zapfgeld.",
+    ),
+    (
+        14,
+        Kind::Vineyard,
+        "An einem Südhang würde Wein wachsen. Der Winzer hat dort schon einen Stuhl hingestellt.",
+    ),
+    (
+        14,
+        Kind::Press,
+        "In der Kelter werden die Trauben getreten. Alle melden sich, und keiner hat die Füße gewaschen.",
     ),
     (
         14,

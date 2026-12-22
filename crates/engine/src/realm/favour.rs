@@ -148,6 +148,30 @@ impl Realm {
         } else if frozen(now) && t.stock[WOOD] >= t.residents {
             say("warmth", 4, "In jedem Herd brennt Feuer");
         }
+        if kitchen.coats && frozen(now) {
+            say("coats", 4, "Alle tragen warme Röcke");
+        }
+        match kitchen.round {
+            1 => say("tavern", 5, "In der Schenke fließt Bier"),
+            2 => say("tavern", 8, "In der Schenke gibt es Wein"),
+            _ if t.has(Kind::Tavern) => say("tavern", -3, "Die Schenke ist trocken"),
+            _ if t.residents >= 20 && self.known.contains(&Kind::Tavern) => {
+                say("tavern", -3, "Abends fehlt eine Schenke")
+            }
+            _ => {}
+        }
+        // Half a day's wind is enough to know where the hides hang.
+        let stink = t.buildings.iter().flatten().any(|b| {
+            b.kind == Kind::Tannery
+                && b.built()
+                && t.buildings
+                    .iter()
+                    .flatten()
+                    .any(|h| h.kind.beds() > 0 && h.built() && distance(h.at, b.at) < 10.)
+        });
+        if stink {
+            say("stench", -4, "Die Gerberei stinkt bis in die Stuben");
+        }
         if t.homes <= t.residents {
             say("homes", -5, "Für neue Familien fehlt ein Dach");
         } else if t.homes >= t.residents + 4 {

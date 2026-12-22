@@ -632,7 +632,7 @@ impl Realm {
             return;
         };
         let reserve = self.reserve(game);
-        let price = job.order().price;
+        let price = job.order_in(true).price;
         if (0..WARES).all(|i| price[i] == 0 || t.stock[i] >= price[i] + reserve[i]) {
             let _ = game.towns[0].order(job, army, shields, mail);
         }

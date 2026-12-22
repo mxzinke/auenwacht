@@ -73,6 +73,8 @@ const REST: [u32; 3] = [430 * HZ, 310 * HZ, 220 * HZ];
 const NOTICE: [u32; 3] = [220 * HZ, 165 * HZ, 125 * HZ];
 /// How long the host stands in its camp before it marches.
 pub(super) const MUSTER: u32 = 55 * HZ;
+/// Beer or wine enough for a whole camp.
+const TOAST: [(usize, u32); 2] = [(BEER, 20), (WINE, 10)];
 const SIEGE: u32 = 210 * HZ;
 const ROUT: u32 = 16 * HZ;
 
@@ -80,7 +82,7 @@ pub(super) fn name(lord: usize) -> &'static str {
     LORDS[lord].name
 }
 pub(super) fn catalog() -> serde_json::Value {
-    json!({"lords":LORDS,"notice":NOTICE,"muster":MUSTER})
+    json!({"lords":LORDS,"notice":NOTICE,"muster":MUSTER,"toast":TOAST})
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -105,6 +107,9 @@ pub struct Feud {
     pub host: Vec<Job>,
     pub camp: Option<Point>,
     pub attackers: Vec<u32>,
+    /// They have had their drink. Some of them have had two.
+    #[serde(default)]
+    pub tipsy: bool,
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -306,6 +311,7 @@ impl Realm {
             host,
             camp: None,
             attackers: vec![],
+            tipsy: false,
         });
         self.feuds.write(game.tick, lord, Tone::Declare, EMPTY);
         self.record(
@@ -340,6 +346,41 @@ impl Realm {
                 "{} nahm Euer Geld. Beim nächsten Mal wird es teurer.",
                 LORDS[lord].name
             ),
+            None,
+            "trade",
+        );
+        Ok(())
+    }
+
+    /// Nobody refuses a gift before a battle. That is the whole trick.
+    pub(super) fn toast(&mut self, game: &mut Game, wine: bool) -> Result<(), String> {
+        let f = self
+            .feuds
+            .current
+            .as_mut()
+            .filter(|f| f.stage != Advance::Marching)
+            .ok_or("Dafür ist es zu spät.")?;
+        if f.tipsy {
+            return Err("Sie singen schon.".into());
+        }
+        let (good, n) = if wine { TOAST[1] } else { TOAST[0] };
+        game.towns[0].pay(with(EMPTY, good, n))?;
+        f.tipsy = true;
+        if f.stage == Advance::Gathered {
+            f.arrives += 15 * HZ;
+            f.until += 15 * HZ;
+            for u in game
+                .squads
+                .iter_mut()
+                .filter(|u| f.attackers.contains(&u.id) && !u.kind.engine())
+            {
+                u.hp = (u.hp * 3 / 4).max(1);
+            }
+        }
+        let name = LORDS[f.lord].name;
+        self.record(
+            game,
+            format!("{n} Fass {} für den Feind. {name} hält es für Respekt, seine Leute halten sich aneinander fest.", GOODS[good]),
             None,
             "trade",
         );
@@ -385,6 +426,7 @@ impl Realm {
         spots.resize(host.len().max(spots.len()), camp);
         let beaten = self.feuds.foes[lord].beaten;
         let hp = ([68, 94, 110][trial] + 6 * lord as u32 + 6 * beaten).min(120);
+        let hp = if f.tipsy { hp * 3 / 4 } else { hp };
         let mut ids = vec![];
         for (k, &kind) in host.iter().enumerate() {
             let hp = if kind == Ram { 140 } else { hp };

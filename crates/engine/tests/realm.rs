@@ -292,7 +292,7 @@ fn finish(g: &mut Game) {
 }
 /// Gifts of the treasury, for tests about something else.
 fn endow(g: &mut Game) {
-    for i in [WOOD, STONE, ASHLAR, COINS, BREAD] {
+    for i in [WOOD, STONE, ASHLAR, COINS, BREAD, PLANKS] {
         g.towns[0].stock[i] = g.towns[0].stock[i].max(90);
     }
 }
@@ -535,6 +535,8 @@ fn three_horses_need_homes_a_stable_a_forge_and_oats() {
     assert!(g.command(0, cmd.clone()).unwrap_err().contains("Wohnhaus"));
     order(&mut g, Kind::House, [-13., 11.]);
     finish(&mut g);
+    assert!(g.command(0, cmd.clone()).unwrap_err().contains("Leder"));
+    g.towns[0].stock[LEATHER] = 2;
     let spent = g.towns[0].spent;
     g.command(0, cmd).unwrap();
     assert_eq!(g.towns[0].spent[GRAIN] - spent[GRAIN], 5);
@@ -1038,6 +1040,7 @@ fn the_choices_change_actual_work_road_life_and_safety() {
     let mut masons = base.clone();
     for (state, k) in [(&mut forge, 0), (&mut masons, 1)] {
         state.realm.as_mut().unwrap().diet.seals[3] = Some(k);
+        state.towns[0].stock[LEATHER] = 1;
         state.command(0, Command::Order { job: Job::Mail }).unwrap();
         deed(state, Deed::Appoint { master: 2 });
         deed(state, Deed::Raise { site: 0 });
@@ -1142,3 +1145,6 @@ mod feud;
 
 #[path = "realm/plots.rs"]
 mod plots;
+
+#[path = "realm/table.rs"]
+mod table;

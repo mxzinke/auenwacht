@@ -467,7 +467,7 @@
     "text": "Mein Bier ist nicht dünn. Es ist nur sehr bescheiden.",
     "mood": "sly",
     "when": ["any"],
-    "trade": "innkeeper"
+    "trade": "tavern"
   },
   {
     "id": "craftsman_10",
@@ -2170,5 +2170,186 @@
     "mood": "annoyed",
     "when": ["sack"],
     "trade": "bandit"
+  },
+  {
+    "id": "craftsman_23",
+    "voice": "craftsman",
+    "text": "Ein Brett ist nur ein Baum, der endlich stillhält.",
+    "mood": "dry",
+    "when": ["any"],
+    "trade": "sawmill"
+  },
+  {
+    "id": "farmer_f_13",
+    "voice": "farmer_f",
+    "text": "Zehn Finger, alle noch da! In diesem Beruf ist das ein Meisterbrief.",
+    "mood": "proud",
+    "when": ["any"],
+    "trade": "sawmill"
+  },
+  {
+    "id": "farmer_m_13",
+    "voice": "farmer_m",
+    "text": "Hopfen zupfen macht müde. Ich ruhe mich deshalb schon vorher aus.",
+    "mood": "cheerful",
+    "when": ["any"],
+    "trade": "hops"
+  },
+  {
+    "id": "farmer_f_14",
+    "voice": "farmer_f",
+    "text": "Sieben Schritt hoch, die Stangen. Mein Mann hält unten fest und gibt oben Ratschläge.",
+    "mood": "amused",
+    "when": ["any"],
+    "trade": "hops"
+  },
+  {
+    "id": "craftsman_24",
+    "voice": "craftsman",
+    "text": "Korn, Hopfen, Wasser. Und Geduld. Die Geduld trinke ich meistens schon vorher aus.",
+    "mood": "cheerful",
+    "when": ["any"],
+    "trade": "brewery"
+  },
+  {
+    "id": "baker_f_13",
+    "voice": "baker_f",
+    "text": "Riecht Ihr das? So duftet es, wenn Korn in den Himmel kommt!",
+    "mood": "cheerful",
+    "when": ["any"],
+    "trade": "brewery"
+  },
+  {
+    "id": "merchant_17",
+    "voice": "merchant",
+    "text": "Anschreiben? Gern! Ich schreibe Euren Namen gleich an die Wand, ganz groß!",
+    "mood": "sly",
+    "when": ["any"],
+    "trade": "tavern"
+  },
+  {
+    "id": "baker_f_14",
+    "voice": "baker_f",
+    "text": "Hier wird nicht gerauft! Erst austrinken, dann raufen, und zwar draußen!",
+    "mood": "cheerful",
+    "when": ["any"],
+    "trade": "tavern"
+  },
+  {
+    "id": "farmer_m_14",
+    "voice": "farmer_m",
+    "text": "Der Wein braucht Sonne, einen Hang und jemanden, der daneben sitzt. Ich mache das Schwerste.",
+    "mood": "dry",
+    "when": ["any"],
+    "trade": "vineyard"
+  },
+  {
+    "id": "farmer_f_15",
+    "voice": "farmer_f",
+    "text": "Die Stare haben schon gekostet. Sie sagen, noch eine Woche.",
+    "mood": "amused",
+    "when": ["any"],
+    "trade": "vineyard"
+  },
+  {
+    "id": "craftsman_25",
+    "voice": "craftsman",
+    "text": "Ja, ich habe mir die Füße gewaschen! Ostern erst!",
+    "mood": "annoyed",
+    "when": ["any"],
+    "trade": "press"
+  },
+  {
+    "id": "farmer_f_16",
+    "voice": "farmer_f",
+    "text": "Treten, treten, treten! Und wer hinfällt, kommt eben ins nächste Fass!",
+    "mood": "cheerful",
+    "when": ["any"],
+    "trade": "press"
+  },
+  {
+    "id": "farmer_m_15",
+    "voice": "farmer_m",
+    "text": "Vierzig Schafe habe ich. Beim Zählen bin ich noch nie weiter als bis zwölf gekommen, dann schlafe ich.",
+    "mood": "dry",
+    "when": ["any"],
+    "trade": "sheepfold"
+  },
+  {
+    "id": "farmer_f_17",
+    "voice": "farmer_f",
+    "text": "Das da ist Berta. Sie führt die Herde. Eigentlich führt sie auch den Hof.",
+    "mood": "warm",
+    "when": ["any"],
+    "trade": "sheepfold"
+  },
+  {
+    "id": "craftsman_26",
+    "voice": "craftsman",
+    "text": "Welcher Geruch? Ach, der. Nach zwanzig Jahren riecht man nur noch die anderen Leute.",
+    "mood": "dry",
+    "when": ["any"],
+    "trade": "tannery"
+  },
+  {
+    "id": "farmer_f_18",
+    "voice": "farmer_f",
+    "text": "Mein Mann küsst mich nur bei Westwind. Bei Ostwind küsst mich keiner.",
+    "mood": "amused",
+    "when": ["any"],
+    "trade": "tannery"
+  },
+  {
+    "id": "craftsman_27",
+    "voice": "craftsman",
+    "text": "Hin und her, hin und her. Und am Abend hat jemand einen Rock. Schön, nicht?",
+    "mood": "calm",
+    "when": ["any"],
+    "trade": "weaver"
+  },
+  {
+    "id": "farmer_f_19",
+    "voice": "farmer_f",
+    "text": "Blau ist teuer, Rot ist teurer. Grau gibt es umsonst, das macht das Schaf.",
+    "mood": "cheerful",
+    "when": ["any"],
+    "trade": "weaver"
+  },
+  {
+    "id": "craftsman_28",
+    "voice": "craftsman",
+    "text": "Fragt lieber nicht, was in der Wurst ist. Ich frage auch nicht, was in Euren Briefen steht.",
+    "mood": "sly",
+    "when": ["any"],
+    "trade": "butcher"
+  },
+  {
+    "id": "craftsman_29",
+    "voice": "craftsman",
+    "text": "Schinken braucht Rauch und Ruhe. Und einen Riegel an der Tür, wegen des Vogts.",
+    "mood": "dry",
+    "when": ["any"],
+    "trade": "butcher"
+  },
+  {
+    "id": "steward_57",
+    "voice": "steward",
+    "text": "Die Schenke ist trocken, Herrschaft. Die Leute reden schon über Politik.",
+    "mood": "worried",
+    "when": ["tavern_dry"]
+  },
+  {
+    "id": "steward_58",
+    "voice": "steward",
+    "text": "Bier fürs feindliche Lager! Morgen greifen sie an, sagen sie. Oder übermorgen. Oder wen noch gleich?",
+    "mood": "cheerful",
+    "when": ["toast"]
+  },
+  {
+    "id": "steward_59",
+    "voice": "steward",
+    "text": "Die Gerberei steht im Wind. Drei Familien haben gefragt, ob wir auch Burgen weiter weg haben.",
+    "mood": "annoyed",
+    "when": ["stench"]
   }
 ]

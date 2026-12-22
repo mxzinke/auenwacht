@@ -286,6 +286,11 @@ impl Realm {
         }
     }
     fn payday(&mut self, game: &mut Game) {
+        // The canons need a cask for the altar. They are generous about it.
+        if game.towns[0].has(Kind::Minster) && game.towns[0].pay(with(EMPTY, WINE, 1)).is_ok() {
+            credit(&mut game.towns[0].stock, with(EMPTY, COINS, 3));
+            self.renown += 1;
+        }
         let tax = game.towns[0].residents / TAX;
         credit(&mut game.towns[0].stock, with(EMPTY, COINS, tax));
         game.towns[0].produced[COINS] += tax;

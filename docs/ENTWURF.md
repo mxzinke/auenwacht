@@ -57,6 +57,8 @@ Die kurzen Karten leben von wenigen Waren und schnellen Entscheidungen. Die Hirs
 
 Das Jahr ist 1404. Steinbüchsen gab es, sie waren langsam und teuer, und wer eine Fehde wollte, musste sie nach dem Landfrieden drei Tage vorher schriftlich ansagen. Das gibt dem Spieler Zeit, und es gibt dem Gegner eine Stimme.
 
+Dazwischen kommen Leute, die nicht schreiben: Diebe, Nachtbrenner, ein Händler mit zu gesprächigen Fässern und Entführer. Jeder dieser Streiche dauert ein bis drei Minuten, kostet etwas Greifbares und lässt sich umdrehen. Wer hinsieht, bemerkt ihn vor der Meldung. Nichts davon beendet eine Partie.
+
 ## Wie aus wenigen Formen ein reiches Bild wird
 
 1. **Von Weitem zählt der Umriss.** Die Windmühle erkennt Ihr an ihren Flügeln, die Backstube am Ofen, den Bergfried am blauen Schieferdach. Überhöhte Dächer und kräftige Wappen helfen im Gedränge.
