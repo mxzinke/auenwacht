@@ -103,7 +103,7 @@ pub async fn check_edition(app: AppHandle, state: State<'_, Pending>) -> Result<
     let bytes = if let Some(package) = dir.as_ref().and_then(|d| cached(d, &update)) {
         package
     } else {
-        update.timeout = Some(Duration::from_secs(100));
+        update.timeout = Some(Duration::from_secs(1200));
         let package = update
             .download(|_, _| {}, || {})
             .await

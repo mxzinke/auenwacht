@@ -7,8 +7,11 @@ use auenwacht_engine::{
     Command, Game, Landscape, Mode, apply, catalog, configured_with, forecast, landscape,
 };
 use auenwacht_lan::Host;
-use std::sync::Mutex;
-use tauri::State;
+use std::{borrow::Cow, sync::Mutex};
+use tauri::{
+    State,
+    utils::assets::{AssetKey, AssetsIter, CspHash},
+};
 
 struct Desktop {
     local: Mutex<Game>,
@@ -89,6 +92,26 @@ fn host_close(state: State<Desktop>) -> Result<(), String> {
     Ok(())
 }
 
+/// The window shows the same embedded pages that the host serves to a guest,
+/// so voices and music travel in the package only once.
+struct Pages;
+
+impl<R: tauri::Runtime> tauri::Assets<R> for Pages {
+    fn get(&self, key: &AssetKey) -> Option<Cow<'_, [u8]>> {
+        auenwacht_lan::website_file(key.as_ref().trim_start_matches('/'))
+    }
+    fn iter(&self) -> Box<AssetsIter<'_>> {
+        Box::new(auenwacht_lan::website_paths().filter_map(|path| {
+            let data = auenwacht_lan::website_file(&path)?;
+            Some((path, data))
+        }))
+    }
+    // The page holds no script of its own, and the policy allows its styles.
+    fn csp_hashes(&self, _: &AssetKey) -> Box<dyn Iterator<Item = CspHash<'_>> + '_> {
+        Box::new(std::iter::empty())
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -109,6 +132,6 @@ fn main() {
             updates::check_edition,
             updates::adopt_edition
         ])
-        .run(tauri::generate_context!())
+        .run(tauri::generate_context!(assets = Pages))
         .expect("Auenwacht konnte nicht gestartet werden");
 }

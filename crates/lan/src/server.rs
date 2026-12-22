@@ -1,5 +1,6 @@
 //! HTTP-Schicht: Routen, Schutzprüfungen und die eingebettete Webseite.
 
+use std::borrow::Cow;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -29,6 +30,15 @@ pub type SharedRoom = Arc<Mutex<Room>>;
 #[folder = "../../dist/"]
 #[allow_missing = true]
 struct Website;
+
+/// Eine Datei der eingebetteten Webseite, benannt ab ihrer Wurzel.
+pub fn website_file(path: &str) -> Option<Cow<'static, [u8]>> {
+    Website::get(path).map(|file| file.data)
+}
+
+pub fn website_paths() -> impl Iterator<Item = Cow<'static, str>> {
+    Website::iter()
+}
 
 pub fn has_website() -> bool {
     Website::get("index.html").is_some()
