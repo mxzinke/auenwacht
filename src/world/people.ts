@@ -791,7 +791,7 @@ export class People {
         since = this.clock - guest.since
         if (!guest.busy) t = this.clock
         if (tool !== 'staff') tool = undefined
-      } else if (guest.busy || seated || guest.hurry(p[0], p[1], Math.max(this.span, this.pulse))) guest.key = 0
+      } else if (guest.busy || seated || guest.hurry(p[0], p[1], yaw, Math.max(this.span, this.pulse))) guest.key = 0
       if (guest.key && !guest.busy && !seated) {
         p = [guest.x, guest.z]
         yaw = guest.yaw

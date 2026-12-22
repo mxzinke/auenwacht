@@ -10,7 +10,7 @@ const card = (page: Page) => page.locator('#folk .villager')
 async function town(page: Page) {
   await page.goto('./')
   await expect(page.locator('#splash')).toBeHidden({ timeout: 60000 })
-  await button(page, 'dialog:restore').click()
+  await button(page, 'dialog:restore').click({ timeout: 60000 })
   await page.locator('#book-file').setInputFiles('docs/chroniken/Die-fuenf-Siegel.auen')
   await expect(page.locator('#arrival')).toBeHidden({ timeout: 60000 })
   await expect(page.locator('#splash')).toBeHidden({ timeout: 60000 })

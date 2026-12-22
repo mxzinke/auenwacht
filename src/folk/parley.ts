@@ -41,6 +41,8 @@ export class Parley {
   private then?: { at: number; mime: Mime }
   private patience = { key: 0, clicks: 0, at: 0 }
   private pointer?: Point
+  private looked?: Point
+  private glance = 0
   private victory = -1e9
   private pride = -1e9
   private last?: { raid: boolean; attack: boolean; rank: number; owner: unknown }
@@ -73,8 +75,8 @@ export class Parley {
   at(x: number, y: number, touch: boolean): Presence | undefined {
     const w = this.a.world,
       { list, size } = w.people.roster
-    const wall = w.obstacle(x, y)
-    let best: Presence | undefined,
+    let wall = -1,
+      best: Presence | undefined,
       closest = 1e9
     for (let i = 0; i < size; i++) {
       const p = list[i]
@@ -82,8 +84,12 @@ export class Parley {
       const [d, height] = this.reach(p, x, y)
       if (height < (touch ? 9 : 7)) continue
       // A house keeps its clicks unless the finger is right on somebody.
-      const slack = wall < Infinity ? (touch ? 7 : 3) : touch ? 21 : 9
-      if (d > Math.min(slack, height * 0.9) || d >= closest) continue
+      const wide = touch ? 21 : 9
+      if (d > Math.min(wide, height * 0.9) || d >= closest) continue
+      // Only look for walls once there is somebody to look for.
+      if (wall < 0) wall = w.obstacle(x, y)
+      const slack = wall < Infinity ? (touch ? 7 : 3) : wide
+      if (d > slack) continue
       const away = w.camera.position.distanceTo(w.probe(p.x, p.y + p.height * 0.5, p.z))
       if (wall < away - 0.75) continue
       closest = d
@@ -152,7 +158,8 @@ export class Parley {
     const g = people.roster.stop(p.key, people.clock, (span + farewell) / 1000 + 0.6, first ? greeting : mime)
     if (!g) return
     // Nobody leaves the ranks, a wagon or their own wedding for a chat.
-    g.busy = !!unit || group === Group.driver || group === Group.knight || group === Group.couple
+    const marching = !!unit && (unit.path.length > 0 || !!unit.target || !!unit.entrance || unit.kind === 'rider')
+    g.busy = marching || group === Group.driver || group === Group.knight || group === Group.couple
     if (p.age === 'child' && first && !g.approach) g.approach = 1.15
     if (first) this.then = { at: people.clock + 1.15, mime }
     if (clicks > 6 && clicks % 3 === 1 && !g.busy) this.then = { at: people.clock + 1.4, mime: 'away' }
@@ -204,7 +211,7 @@ export class Parley {
         this.pride = performance.now()
         owner.people.cheering = owner.people.clock + 5
       }
-    } else this.close()
+    } else if (old) this.close()
     this.last = { raid, attack, rank, owner }
   }
   /** Runs after the world has been painted, so the parchment sticks to the head. */
@@ -214,10 +221,14 @@ export class Parley {
       now = performance.now(),
       { people } = w
     const idle = !a.tool && !a.box && !a.modal && !a.intro && !a.hidden && !w.canvas.dataset.drag
-    const over = this.pointer && idle && !a.ids.length ? this.at(...this.pointer, false) : undefined
-    people.hovered = over?.key ?? 0
-    if (over) w.canvas.dataset.folk = '1'
-    else delete w.canvas.dataset.folk
+    if (this.pointer !== this.looked || now - this.glance > 140) {
+      this.looked = this.pointer
+      this.glance = now
+      const over = this.pointer && idle && !a.ids.length ? this.at(...this.pointer, false) : undefined
+      people.hovered = over?.key ?? 0
+      if (over) w.canvas.dataset.folk = '1'
+      else delete w.canvas.dataset.folk
+    }
     if (this.then && people.clock > this.then.at) {
       const g = people.roster.guest(this.key)
       if (g) {
@@ -240,7 +251,8 @@ export class Parley {
       return
     }
     const p = people.roster.find(this.key)
-    if (!p || !w.facing([p.x, p.z])) {
+    const [fx, fy] = p ? w.screen([p.x, p.z], 0, p.y) : [0, 0]
+    if (!p || !w.facing([p.x, p.z]) || fx < 0 || fx > innerWidth || fy < 70 || fy > innerHeight + 30) {
       this.bubble.hidden = this.card.hidden = true
       return
     }
@@ -254,15 +266,14 @@ export class Parley {
       const half = this.bubble.offsetWidth / 2,
         h = this.bubble.offsetHeight + 15
       const bx = clamp(x, half + 8, innerWidth - half - 8),
-        by = Math.max(h + 8, y)
+        by = Math.max(h + 74, y)
       this.bubble.style.transform = `translate(${bx - half}px,${by - h}px)`
       this.bubble.style.setProperty('--tail', clamp(x - bx + half, 24, half * 2 - 24) + 'px')
     }
     if (!this.card.hidden) {
-      const [x, y] = w.screen([p.x, p.z], 0, p.y)
       const half = this.card.offsetWidth / 2,
         h = this.card.offsetHeight
-      this.card.style.transform = `translate(${clamp(x - half, 8, innerWidth - half * 2 - 8)}px,${clamp(y + 17, 8, innerHeight - h - 104)}px)`
+      this.card.style.transform = `translate(${clamp(fx - half, 8, innerWidth - half * 2 - 8)}px,${clamp(fy + 17, 8, innerHeight - h - 104)}px)`
     }
   }
   /** Where the followed person is right now. */

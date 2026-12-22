@@ -537,7 +537,7 @@ export function occasions(p: Person, land: Land, victory: boolean, proud: boolea
   if (rain) set.add('rain')
   if (own && proud) set.add('proud')
   const stock = s.towns[land.side].stock.reduce((a, b) => a + b, 0)
-  if (own && stock > 340) set.add('rich')
+  if (own && stock > 720) set.add('rich')
   if (own && stock < 26 && s.tick > 3000) set.add('poor')
   return set
 }

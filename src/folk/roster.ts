@@ -141,7 +141,7 @@ export class Guest {
     this.face(turn, dt, 8.6)
   }
   /** Returns true once they have caught up with their own errand. */
-  hurry(x: number, z: number, dt: number) {
+  hurry(x: number, z: number, yaw: number, dt: number) {
     let left = dt * (2.05 + this.count * spacing * 0.31)
     while (left > 0) {
       const i = this.head * 2
@@ -159,7 +159,11 @@ export class Guest {
       }
       left -= step
       if (step < d) break
-      if (!this.count) return true
+      if (!this.count) {
+        this.pace *= Math.exp(-dt * 11)
+        this.face(yaw, dt, 9)
+        return Math.cos(yaw - this.yaw) > 0.96
+      }
       this.head = (this.head + 1) % crumbs
       this.count--
     }
