@@ -2,7 +2,7 @@ import { HouseKit, lantern, wheel } from './details'
 import { type Kit, type Vec } from './kit'
 import { Skin } from './materials'
 import { Metal, Oak, Wood, tint } from './palette'
-import { basket, bucket, implement, ladder, log, rope, rough, sack } from './props'
+import { basket, bucket, implement, ladder, log, rope, rough, sack, tussock } from './props'
 import { Random, tau } from './random'
 import { ball, blend, hewn, limb, noise3, paint, rubble, scaled, stone, strata, weave } from './sculpt'
 import { clamp } from '../state'
@@ -120,6 +120,23 @@ function derrick(m: HouseKit) {
     }
 }
 
+/** Bays and spurs of the hill, so that no outcrop is round. */
+const lump = (a: number, seed: number) => 0.72 + 0.5 * noise3([Math.sin(a) * 1.3, Math.cos(a) * 1.3, seed], 1.2, seed)
+
+/** Blocks that have come down from the outcrop and lie at its foot. */
+function scree(m: HouseKit, tone: number, blocks: [number, number, number][]) {
+  blocks.forEach(([x, z, s], i) =>
+    stone(m, [x, s * 0.38, z], [s, s * (0.66 + 0.16 * (i % 3)), s * 0.84], tint(tone, 0.94 + 0.05 * (i % 3)), {
+      seed: i * 5 + 3,
+      detail: s > 0.4 ? 4 : 3,
+      facets: 8,
+      moss: 0.3,
+      beds: 2,
+      base: -0.1,
+    })
+  )
+}
+
 /** Limestone worked in benches from the top. The beds lie almost level,
  * the back of the outcrop is still the hill it was cut from. */
 function quarry(m: HouseKit) {
@@ -130,16 +147,16 @@ function quarry(m: HouseKit) {
     beds: 6,
     groove: 0.55,
     columns: 60,
-    joints: 13,
-    jut: 0.15,
-    dip: [0.045, -0.02],
+    joints: 9,
+    jut: 0.17,
+    dip: [0.19, -0.06],
     moss: 0.55,
     turf: true,
     colour: 0xc3b493,
     reach: (a, t) => {
       const s = Math.sin(a),
         c = Math.cos(a)
-      const hill = 1.98 / Math.sqrt((s / 1.02) ** 2 + (c / 0.68) ** 2)
+      const hill = (1.98 / Math.sqrt((s / 1.02) ** 2 + (c / 0.68) ** 2)) * lump(a, 11)
       const natural = hill * (1.02 - 0.44 * t * t)
       if (c < 0.05) return natural
       // Benches step back towards the turf and curve around the pit.
@@ -148,6 +165,12 @@ function quarry(m: HouseKit) {
       return Math.min(natural, (bench + side) / c)
     },
   })
+  scree(m, 0xb1a485, [
+    [-1.36, -1.42, 0.42],
+    [1.5, -1.16, 0.48],
+    [0.35, -1.84, 0.32],
+    [-1.78, -0.72, 0.26],
+  ])
   apron(m, 1.02, 1.62, 0.72, 0xcdbf9f, 5)
   stone(m, [1.68, 0.14, 0.12], [0.27, 0.24, 0.24], 0xab9f86, { seed: 5, moss: 0.4 })
   derrick(m)
@@ -247,9 +270,9 @@ function adit(m: HouseKit) {
     beds: 5,
     groove: 0.55,
     columns: 58,
-    joints: 11,
+    joints: 9,
     jut: 0.21,
-    dip: [0.2, 0.05],
+    dip: [0.24, 0.03],
     moss: 0.7,
     turf: true,
     vein: 1,
@@ -257,7 +280,7 @@ function adit(m: HouseKit) {
     reach: (a, t) => {
       const s = Math.sin(a),
         c = Math.cos(a)
-      const hill = 1.98 / Math.sqrt((s / 1.02) ** 2 + (c / 0.8) ** 2)
+      const hill = (1.98 / Math.sqrt((s / 1.02) ** 2 + (c / 0.8) ** 2)) * lump(a, 23)
       const slope = hill * (1.03 - 0.55 * t * t)
       // The mouth is cut back so the frames stand free of the rock.
       const mouth = c > 0.1 && Math.abs(s / c) < 0.56 && t < 0.76 ? 0.52 / c : 9
@@ -265,6 +288,12 @@ function adit(m: HouseKit) {
       return Math.min(slope, mouth, face)
     },
   })
+  scree(m, 0x877f76, [
+    [1.46, -1.24, 0.5],
+    [-1.44, -1.12, 0.44],
+    [1.78, -0.46, 0.3],
+    [-0.42, -1.9, 0.34],
+  ])
   apron(m, 1.12, 1.35, 0.82, 0x94836b, 12)
   // The passage, painted from dusk to black.
   const depth = [0.98, 0.62, 0.26],
@@ -317,15 +346,10 @@ function adit(m: HouseKit) {
         )
   })
   m.finish(k => {
+    // Grass has crept onto the planks from the slope behind.
     const sod = new Random(4)
-    for (let i = 0; i < 9; i++)
-      stone(
-        k,
-        [(i - 4) * 0.19 + sod.n(-0.04, 0.04), 1.56 + sod.n(0, 0.04), 0.78 + sod.n(-0.16, 0.24)],
-        [sod.n(0.13, 0.2), 0.08, 0.16],
-        0x857b6f,
-        { seed: i, detail: 2, moss: 0.9 }
-      )
+    for (let i = 0; i < 12; i++)
+      tussock(k, sod.n(-0.72, 0.72), 1.485, 0.56 + sod.n(0, 0.22) ** 1.4, sod.n(0.09, 0.15), i, 0x66803a)
   })
   rails(m, 0.5, 2.05)
   hutch(m, 1.6, 0xa06a47)
