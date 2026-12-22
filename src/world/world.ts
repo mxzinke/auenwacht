@@ -847,8 +847,9 @@ export class World {
         this.shadowCenter = [x, z]
         this.shadowZoom = distance
         sunbeam(this.sun, turn, night, x, z, distance, shade, this.landscape.season.value)
-      }
-      this.renderer.shadowMap.needsUpdate = true
+        this.renderer.shadowMap.needsUpdate = true
+      } else if (!live || shade === 3 || wind % 2 === 0) this.renderer.shadowMap.needsUpdate = true
+      // Swaying shadows may follow their branches one picture later.
       this.pass.invalidate()
     }
     this.air.uniforms.uTime.value = t

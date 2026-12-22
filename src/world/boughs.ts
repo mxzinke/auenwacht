@@ -76,7 +76,7 @@ function tuft(k: Kit, r: Random, p: Vec, width: number, h: number, color: number
       const y = Math.sin(phi) * h * inner + w * r.n(-0.24, 0.18)
       const v = polar(p, a, y, w)
       v[0] += lean * y
-      const light = 0.503 + 0.42 * t + r.n(-0.057, 0.07)
+      const light = 0.86 + 0.62 * t + r.n(-0.07, 0.08)
       return { v, normal: lighting(v), light }
     })
   })

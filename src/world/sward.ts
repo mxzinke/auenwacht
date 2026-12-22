@@ -131,7 +131,7 @@ export const cover = `
  * in the grass. The sun reads it like any other surface. */
 export const rise = `
   #include <normal_fragment_begin>
-  if(bluff>.02&&vViewPosition.z<95.){
+  if(uRich>.5&&bluff>.02&&vViewPosition.z<95.){
     vec3 up=normalize(vUp),along=normalize(cross(up,vec3(.31,.17,.93))),over=cross(up,along);
     vec3 p=vMeadow*vec3(1.,1.5,1.);
     const float e=.34;
