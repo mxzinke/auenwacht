@@ -39,6 +39,9 @@ pub struct SiteState {
     pub path: Vec<Point>,
     pub travel: u32,
     pub rich: bool,
+    /// Only for fishers: percentage of a full catch in the shared water.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catch: Option<u32>,
     pub hp: u32,
     pub phase: Phase,
     pub duration: u32,
@@ -83,6 +86,7 @@ impl SiteState {
             travel: travel_time(&path, &[]),
             path,
             rich,
+            catch: None,
             hp: 120,
             phase: Phase::Ready,
             duration: 1,
@@ -108,6 +112,17 @@ impl SiteState {
         self.phase = phase;
         self.duration = ticks.max(1);
         self.left = self.duration;
+    }
+
+    /// Fishers work through ice in winter and longer in crowded waters.
+    fn work_time(&self, winter: bool) -> u32 {
+        match self.catch {
+            Some(share) => {
+                let ticks = self.kind.plan().work * 100 / share.max(1);
+                if winter { ticks * 3 / 2 } else { ticks }
+            }
+            None => work_time(self.kind, self.rich),
+        }
     }
 
     pub fn built(&self) -> bool {
@@ -356,6 +371,9 @@ impl Town {
             Kind::Farm => ground.near(at, FIELD, 4),
             _ => false,
         };
+        if kind == Kind::Fisher && !ground.landing(at, bearing) {
+            return Err("Der Steg muss aufs Wasser zeigen.".into());
+        }
         if kind == Kind::Mine && !rich {
             return Err("Wählt einen Platz binnen sieben Schritt um eine Erzader.".into());
         }
@@ -376,6 +394,7 @@ impl Town {
         self.pay(kind.plan().price)?;
         let mut b = SiteState::new(kind, at, path, rich);
         b.bearing = Some(bearing);
+        b.catch = (kind == Kind::Fisher).then_some(100);
         b.travel = travel_time(&b.path, &self.paving);
         b.set(Phase::Arriving, b.travel);
         if slot == self.buildings.len() {
@@ -569,6 +588,7 @@ impl Town {
             self.spent[BREAD] += eaten;
         }
         let hungry = self.stock[BREAD] == 0;
+        let winter = realm.is_some() && crate::realm::frozen(tick);
         for i in 0..self.buildings.len() {
             let Some(b) = &self.buildings[i] else {
                 continue;
@@ -616,6 +636,7 @@ impl Town {
                 ),
                 Phase::Building => {
                     finished.push(b.kind);
+                    let work = b.work_time(winter);
                     b.set(
                         if plan.output.is_none() {
                             Phase::Ready
@@ -624,7 +645,7 @@ impl Town {
                         } else {
                             Phase::Waiting
                         },
-                        work_time(b.kind, b.rich),
+                        work,
                     );
                     if b.phase != Phase::Working {
                         b.left = 0;
@@ -643,7 +664,7 @@ impl Town {
                     }
                     b.set(Phase::Returning, travel);
                 }
-                Phase::Returning => b.set(Phase::Working, work_time(b.kind, b.rich)),
+                Phase::Returning => b.set(Phase::Working, b.work_time(winter)),
                 Phase::Working => b.set(Phase::Delivering, travel),
                 Phase::Delivering => {
                     let good = plan.output.unwrap();
@@ -744,6 +765,14 @@ pub fn can_place(
             return Err("Haltet die Straße frei.".into());
         }
     }
+    if plot == Some(Kind::Fisher) {
+        if ground.shore(at).is_none() {
+            return Err("Die Fischer brauchen Wasser gleich vor der Hütte.".into());
+        }
+        if h > 140 {
+            return Err("Die Böschung ist zu hoch für einen Steg.".into());
+        }
+    }
     for t in towns {
         for b in t.buildings.iter().flatten() {
             let d = distance(b.at, at);
@@ -788,6 +817,30 @@ pub fn can_place(
         }
     }
     Ok(())
+}
+
+/// Every new or abandoned stage changes the catch of its neighbours, on
+/// either side of a shared river.
+pub fn share_waters(towns: &mut [Town], ground: &Ground) {
+    let huts: Vec<_> = towns
+        .iter()
+        .enumerate()
+        .flat_map(|(s, t)| t.buildings.iter().enumerate().map(move |(i, b)| (s, i, b)))
+        .filter_map(|(s, i, b)| {
+            let b = b.as_ref().filter(|b| b.kind == Kind::Fisher)?;
+            Some((s, i, stage(b.at, b.bearing.unwrap_or_default())))
+        })
+        .collect();
+    for (k, &(side, site, at)) in huts.iter().enumerate() {
+        let others: Vec<_> = (0..huts.len())
+            .filter(|&j| j != k)
+            .map(|j| huts[j].2)
+            .collect();
+        let share = ground.catch(at, &others);
+        let b = towns[side].buildings[site].as_mut().unwrap();
+        b.catch = Some(share);
+        b.rich = share >= 100;
+    }
 }
 
 pub fn supply_route(

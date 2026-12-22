@@ -13,12 +13,13 @@ pub const WOOD: usize = 0;
 pub const STONE: usize = 1;
 pub const GRAIN: usize = 2;
 pub const FLOUR: usize = 3;
+/// The common table. Bakers and fishers both supply it.
 pub const BREAD: usize = 4;
 pub const IRON: usize = 5;
 pub const COINS: usize = 6;
 pub type Goods = [u32; 7];
 pub const EMPTY: Goods = [0; 7];
-pub const GOODS: [&str; 7] = ["Holz", "Stein", "Korn", "Mehl", "Brot", "Eisen", "Taler"];
+pub const GOODS: [&str; 7] = ["Holz", "Stein", "Korn", "Mehl", "Speise", "Eisen", "Taler"];
 
 #[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -37,6 +38,7 @@ pub enum Kind {
     Stable,
     Church,
     Tower,
+    Fisher,
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -51,7 +53,7 @@ pub struct Plan {
     pub build: u32,
 }
 
-pub const BUILDINGS: [Kind; 11] = [
+pub const BUILDINGS: [Kind; 12] = [
     Kind::Smithy,
     Kind::House,
     Kind::Gable,
@@ -61,6 +63,7 @@ pub const BUILDINGS: [Kind; 11] = [
     Kind::Farm,
     Kind::Mill,
     Kind::Bakery,
+    Kind::Fisher,
     Kind::Tower,
     Kind::Stable,
 ];
@@ -79,6 +82,7 @@ impl Kind {
             Farm => ("Kornhof", 5, 2, 14, None, Some(GRAIN), 3),
             Mill => ("Windmühle", 6, 4, 10, Some(GRAIN), Some(FLOUR), 2),
             Bakery => ("Backstube", 4, 3, 10, Some(FLOUR), Some(BREAD), 2),
+            Fisher => ("Fischerhütte", 6, 0, 24, None, Some(BREAD), 2),
             Mine => ("Eisenmine", 7, 4, 18, None, Some(IRON), 2),
             House => ("Wohnhaus", 5, 2, 0, None, None, 0),
             Gable => ("Giebelhaus", 7, 5, 0, None, None, 0),
@@ -101,7 +105,7 @@ impl Kind {
             Self::Castle => 5.,
             Self::Market => 2.1,
             Self::Tower => 1.15,
-            Self::Gable => 1.65,
+            Self::Gable | Self::Fisher => 1.65,
             Self::Stable | Self::Church => 2.45,
             Self::Mill | Self::Farm => 2.25,
             _ => 1.85,

@@ -57,6 +57,11 @@ const WELCOME: [Goods; 9] = [
     [0, 0, 0, 0, 0, 4, 4],
 ];
 
+/// Ice slows the fishers in the last season of the year.
+pub(crate) fn frozen(tick: u32) -> bool {
+    tick / (YEAR / 4) % 4 == 3
+}
+
 pub fn radius(rank: u8) -> f32 {
     REACH[usize::from(rank.min(2))]
 }
@@ -496,7 +501,7 @@ impl Realm {
                 "Die Baumeister brechen zur Ruine auf."
             }
             Hamlet => "Die Gemeinde füllt von nun an Eure Speicher.",
-            Abbey => "Die Abtei versorgt Eure Pilger mit Brot und Mehl.",
+            Abbey => "Die Abtei versorgt Eure Pilger mit Speise und Mehl.",
             Shrine => "Die Pilger zeigen Euch einen verborgenen Ort.",
             Camp => "Eure Grenzwache hat den Räuberplatz übernommen.",
             Port => "Die Schiffer bringen nun Bauholz und Taler.",

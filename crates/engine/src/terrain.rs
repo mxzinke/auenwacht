@@ -289,6 +289,65 @@ impl Ground {
     }
 }
 
+/// A hut nets the water around the end of its landing stage. This many
+/// cells keep one crew busy, a pond or a second hut leaves less for each.
+pub const SHOAL: u32 = 70;
+const NET: i32 = 7;
+/// Distance from the hut to the far end of the stage.
+const STAGE: f32 = 3.6;
+
+pub fn stage(at: Point, bearing: f32) -> Point {
+    let (s, c) = bearing.sin_cos();
+    [at[0] + s * STAGE, at[1] + c * STAGE]
+}
+
+impl Ground {
+    /// Can a landing stage in this direction reach the water?
+    pub fn landing(&self, at: Point, bearing: f32) -> bool {
+        self.zone(stage(at, bearing)) == WATER
+    }
+    /// The bearing toward the middle of the nearest open water.
+    pub fn shore(&self, at: Point) -> Option<f32> {
+        let mut pull = [0f32; 2];
+        for i in self.area(at, 6.) {
+            if self.biome[i] == WATER {
+                let p = self.point(i);
+                let d = distance(p, at).max(0.5);
+                pull[0] += (p[0] - at[0]) / (d * d);
+                pull[1] += (p[1] - at[1]) / (d * d);
+            }
+        }
+        let main = pull[0].atan2(pull[1]);
+        // In a bay the mean may point at a spit of land. Turn away from it
+        // step by step, equally to both hands.
+        (pull != [0.; 2])
+            .then(|| {
+                (0..=8)
+                    .flat_map(|i| [main + i as f32 * 0.2, main - i as f32 * 0.2])
+                    .find(|&a| self.landing(at, a))
+            })
+            .flatten()
+            .map(|a| a.sin().atan2(a.cos()))
+    }
+    fn waters(&self, at: Point) -> impl Iterator<Item = usize> {
+        self.area(at, NET as f32)
+            .filter(|&i| self.biome[i] == WATER)
+    }
+    /// Percentage of a full catch at the first stage, sharing every cell
+    /// evenly with all other crews that can reach it.
+    pub fn catch(&self, own: Point, others: &[Point]) -> u32 {
+        let share: f32 = self
+            .waters(own)
+            .map(|i| {
+                let p = self.point(i);
+                let crews = others.iter().filter(|&&o| distance(o, p) <= NET as f32);
+                1. / (1 + crews.count()) as f32
+            })
+            .sum();
+        ((share * 100.).round() as u32 / SHOAL).clamp(25, 100)
+    }
+}
+
 pub fn ground(land: Landscape) -> &'static Ground {
     static AUE: OnceLock<Ground> = OnceLock::new();
     static FORST: OnceLock<Ground> = OnceLock::new();

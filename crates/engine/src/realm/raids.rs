@@ -301,7 +301,9 @@ impl Realm {
             credit(&mut game.towns[0].stock, [0, 0, 0, 0, 3, 2, 5]);
             self.record(
                 game,
-                format!("{name} ist gerettet! Die Wache bringt 3 Brot, 2 Eisen und 5 Taler heim."),
+                format!(
+                    "{name} ist gerettet! Die Wache bringt 3 Speise, 2 Eisen und 5 Taler heim."
+                ),
                 a.place,
                 "ready",
             );
@@ -332,7 +334,7 @@ impl Realm {
                 t.stock[k] -= lost;
                 t.spent[k] += lost;
             }
-            self.record(game,"Das Tor fiel. Die Räuber nahmen ein Drittel des Holzes, Brotes und Geldes und ein Fünftel der übrigen Waren. Bessert das Tor unter „Burg“ aus.",None,"warning");
+            self.record(game,"Das Tor fiel. Die Räuber nahmen ein Drittel des Holzes, der Speise und des Geldes und ein Fünftel der übrigen Waren. Bessert das Tor unter „Burg“ aus.",None,"warning");
         }
     }
     pub(super) fn raid_step(&mut self, game: &mut Game) {

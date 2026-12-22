@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 pub use terrain::Landscape;
 use terrain::*;
-use town::{Phase, Town, Wall, can_place, supply_route};
+use town::{Phase, Town, Wall, can_place, share_waters, supply_route};
 
 pub const SAVE_VERSION: u32 = 2;
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -325,6 +325,8 @@ impl Game {
                         || b.guild.as_ref().is_some_and(|w| !town.march || !w.valid(b))
                         || b.rank > 2
                         || b.masons > 60 * HZ
+                        || b.catch.is_some() != (b.kind == Kind::Fisher)
+                        || b.catch.is_some_and(|n| !(1..=100).contains(&n))
                         || b.bearing
                             .is_some_and(|r| !r.is_finite() || r.abs() > std::f32::consts::TAU)
                         || b.path.is_empty()
@@ -448,6 +450,7 @@ impl Game {
                 let bearing = match facing {
                     Some(n @ 0..=7) => f32::from(n) * std::f32::consts::FRAC_PI_4,
                     Some(_) => return Err("Es gibt acht Himmelsrichtungen.".into()),
+                    None if kind == Kind::Fisher => g.shore(at).unwrap_or_default(),
                     None if kind == Kind::Mill => 0.194 + side as f32 * std::f32::consts::PI,
                     None => {
                         let near = path.get(path.len().saturating_sub(2)).unwrap_or(&at);
@@ -664,6 +667,7 @@ impl Game {
             }
         }
         if reroute {
+            share_waters(&mut self.towns, g);
             self.reconnect(side);
             self.reroute();
         }
