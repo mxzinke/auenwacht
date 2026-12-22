@@ -32,14 +32,16 @@ void main(){
   float fade=edge.x*edge.z;
   vec4 eye=viewMatrix*vec4(p,1.);
   vTint=vec4(1.,1.,1.,fade*smoothstep(1.2,3.5,-eye.z));
+  // Right before the eye a leaf would cover a whole house.
+  float reach=clamp(-eye.z/11.,.2,1.);
   if(uKind<1.5){
     vec2 fall=normalize((mat3(viewMatrix)*normalize(uWind)).xy+vec2(0.,-1e-4));
     eye.xy+=vec2(-fall.y,fall.x)*position.x*.021*uSize+fall*position.y*(.5+.5*seed.w)*uSize;
   }else if(uKind<2.5){
-    eye.xy+=position.xy*(.035+.045*seed.w*seed.w)*uSize;
+    eye.xy+=position.xy*(.035+.045*seed.w*seed.w)*uSize*reach;
   }else if(uKind<3.5){
     vec3 q=spin(uTime*(1.1+seed.x)+phase,uTime*(1.6+seed.z*1.4)+phase*2.)*vec3(position.x*.1,position.y*.155,0.);
-    eye=viewMatrix*vec4(p+q*(.7+.6*seed.w)*sqrt(uSize),1.);
+    eye=viewMatrix*vec4(p+q*(.7+.6*seed.w)*sqrt(uSize)*reach,1.);
     vTint.rgb=mix(mix(vec3(.62,.17,.03),vec3(.83,.42,.05),seed.w),vec3(.75,.6,.12),step(.66,seed.x));
   }else{
     float beat=pow(max(0.,sin(uTime*(.8+seed.x)+phase)),3.);
