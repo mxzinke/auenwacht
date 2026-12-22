@@ -1,5 +1,5 @@
 import type { App } from './app'
-import { sections } from './ui/hud'
+import { doors } from './ui/doors'
 import { lineTool, snap } from './ui/field'
 import { built, dist, clamp, type Point, type Target } from './state'
 import { nearestView, type Hit } from './world/world'
@@ -51,6 +51,16 @@ export class Input {
         ])
       },
       { passive: false }
+    )
+    // Extra buttons and other words for hands without a mouse.
+    window.addEventListener(
+      'pointerdown',
+      e => {
+        if (a.busy || a.touch === (e.pointerType === 'touch')) return
+        a.touch = !a.touch
+        a.hud.draw()
+      },
+      true
     )
     window.addEventListener('keydown', this.key)
     window.addEventListener('keyup', e => this.keys.delete(e.code))
@@ -316,8 +326,9 @@ export class Input {
       PageUp: 'orbit:above',
       PageDown: 'orbit:below',
       KeyH: 'hide',
-      KeyB: 'panel:build',
-      ...(this.a.state.realm ? { KeyM: 'dialog:map', KeyL: 'book:guide' } : {}),
+      KeyB: 'door:build',
+      KeyL: 'door:court',
+      ...(this.a.state.realm ? { KeyM: 'dialog:map' } : {}),
       KeyG: 'troops',
       KeyF: this.a.following ? 'unfollow' : 'follow',
       Space: 'pause',
@@ -336,8 +347,8 @@ export class Input {
     const act =
       e.code === 'KeyR' && this.a.tool
         ? 'turn'
-        : e.code.startsWith('Digit') && sections[i]
-          ? 'panel:' + sections[i]
+        : e.code.startsWith('Digit') && doors[i] && (i < 4 || this.a.state.realm)
+          ? 'door:' + doors[i]
           : hot[e.code]
     if (act) {
       e.preventDefault()

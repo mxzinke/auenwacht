@@ -78,7 +78,7 @@ try {
     await page.evaluate(async text => {
       game.busy = false
       await readStory(text)
-      await advance('serve:raise:0', 380, 'light:day', 'dismiss')
+      await advance('serve:raise:0', 380, 'dismiss')
       await plate('auenwacht', [-6.3, -4.4], 39, -0.307, 0.59, 0.127)
     }, story)
     await page.waitForFunction(() => !document.querySelector('#toast').className)

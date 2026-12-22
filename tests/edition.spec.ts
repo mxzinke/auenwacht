@@ -3,9 +3,10 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
+const patience = Number(process.env.PATIENCE || 1)
 
 const action = (p: Page, id: string) => p.locator('[data-do="' + id + '"]:visible').first()
-const shown = (p: Page) => expect(p.locator('#splash')).toBeHidden({ timeout: 45000 })
+const shown = (p: Page) => expect(p.locator('#splash')).toBeHidden({ timeout: 45000 * patience })
 
 test('Herold empfiehlt die passende Ausgabe und merkt sich die Entscheidung', async ({ page }) => {
   await page.goto('./')
@@ -27,7 +28,9 @@ test('Herold empfiehlt die passende Ausgabe und merkt sich die Entscheidung', as
   await page.reload()
   await shown(page)
   await expect(page.locator('#herald')).toBeEmpty()
+  await action(page, 'enter').click()
   await action(page, 'dialog:menu').click()
+  await action(page, 'dialog:about').click()
   await expect(modal.locator('[data-do="dialog:install"]')).toBeVisible()
 })
 
@@ -41,7 +44,9 @@ test('Auf dem iPad verstummt die Empfehlung nach dem Einzug', async ({ browser, 
     await page.goto('./')
     await shown(page)
     await expect(page.locator('#herald')).toBeEmpty()
+    await action(page, 'enter').tap()
     await action(page, 'dialog:menu').tap()
+    await action(page, 'dialog:about').tap()
     await expect(page.locator('#dialog [data-do="dialog:install"]')).toHaveCount(0)
     await expect(page.locator('#dialog [data-do="dialog:herald"]')).toBeVisible()
   } finally {
@@ -54,7 +59,7 @@ test('Auf dem iPad verstummt die Empfehlung nach dem Einzug', async ({ browser, 
 // download and a second open tab. No install or activation events are mocked.
 test('Einzug einer neuen Ausgabe erhält Chronik, zweite Tafel und Rückkehr ohne Netz', async ({ page, context }) => {
   test.skip(Boolean(process.env.DEMO_URL), 'Nur an einem eigens dafür errichteten Ort')
-  test.setTimeout(240000)
+  test.slow()
   let edition = 'first'
   const types: Record<string, string> = {
     '.js': 'text/javascript',
@@ -124,20 +129,21 @@ test('Einzug einer neuen Ausgabe erhält Chronik, zweite Tafel und Rückkehr ohn
         )
     })
     await expect(page.locator('html')).toHaveAttribute('data-trial', 'first')
-    await expect(page.locator('#herald')).not.toContainText('Neue Ausgabe')
+    await expect(page.locator('.crown.tidings')).toHaveCount(0)
     const second = await context.newPage()
     await second.goto(base + 'second.html')
     await page.bringToFront()
     edition = 'second'
     await page.evaluate(() => window.dispatchEvent(new Event('online')))
-    await expect(page.locator('#herald')).toContainText('Neue Ausgabe', { timeout: 45000 })
+    await expect(page.locator('.crown.tidings')).toBeVisible({ timeout: 45000 * patience })
+    await action(page, 'dialog:menu').click()
     await action(page, 'dialog:herald').click()
     await action(page, 'edition:adopt').click()
     await expect(page.locator('#toast')).toContainText('anderen Fenster')
     await expect(page.locator('html')).toHaveAttribute('data-trial', 'first')
     await second.close()
     await action(page, 'edition:adopt').click()
-    await expect(page.locator('html')).toHaveAttribute('data-trial', 'second', { timeout: 45000 })
+    await expect(page.locator('html')).toHaveAttribute('data-trial', 'second', { timeout: 45000 * patience })
     await shown(page)
     await expect(action(page, 'enter')).toContainText('Weiterspielen')
     await action(page, 'enter').click()

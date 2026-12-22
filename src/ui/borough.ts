@@ -80,27 +80,25 @@ export function kitchen(a: App) {
     ? 'Die Speise reichte zuletzt nicht für alle.'
     : b.cold
       ? 'In den Stuben fehlt Feuerholz.'
-      : 'Zuletzt gab es ' + fare[b.serving] + '.'
+      : 'Zuletzt gab es ' + ['schmale Kost', 'Alltagskost', 'ein Festmahl'][b.serving] + '.'
   const need = cost([fuel, 0, 0, 0, bread[b.next]], t.stock)
-  return (
-    card(
-      'Aus der Burgküche',
-      band('Mahlzeit in ' + time(toMeal), need) +
-        row(...choices) +
-        (s.realm!.guilds.until[0] > when
-          ? note('Die Schenke gibt Dünnbier aus. Die Köchin spart eine Portion je Mahlzeit, bis auf die letzte.')
-          : '') +
-        note(
-          effect +
-            ' Die Wahl gilt von der nächsten Mahlzeit an. Schmale Kost, Kälte oder Mangel verlangsamen die Arbeit um ein Viertel. Ein Festmahl beschleunigt sie um ebenso viel.'
-        ) +
-        note(
-          winter
-            ? 'Im Winter kommen Speise für die langen Nächte und Holz für die Öfen hinzu.'
-            : when < m.year / 4
-              ? 'Bis zum ersten Sommer zehrt Ihr noch vom Erbe. Dann braucht das Dorf mehr Speise.'
-              : 'Legt vor dem Winter genug Speise und Brennholz zurück.'
-        )
-    ) + note('Je Ware passen ' + a.catalog.limit + ' Stück ins Lager.')
+  return card(
+    'Aus der Burgküche',
+    band('Mahlzeit in ' + time(toMeal), need) +
+      row(...choices) +
+      (s.realm!.guilds.until[0] > when
+        ? note('Die Schenke gibt Dünnbier aus. Die Köchin spart eine Portion je Mahlzeit, bis auf die letzte.')
+        : '') +
+      note(
+        effect +
+          ' Schmale Kost, Kälte und Mangel bremsen die Arbeit um ein Viertel. Ein Festmahl beflügelt sie ebenso.'
+      ) +
+      note(
+        winter
+          ? 'Im Winter kommen Speise für die langen Nächte und Holz für die Öfen hinzu.'
+          : when < m.year / 4
+            ? 'Bis zum ersten Sommer zehrt Ihr noch vom Erbe. Dann braucht das Dorf mehr Speise.'
+            : 'Legt vor dem Winter genug Speise und Brennholz zurück.'
+      )
   )
 }

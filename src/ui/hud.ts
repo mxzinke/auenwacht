@@ -1,20 +1,19 @@
 import { stronghold } from './names'
 import { windrose, Windrose } from './compass'
 import { drawChart } from './cartography'
-import { fiefQuest } from './fief'
-import { season } from '../realm'
 import { arrival } from './arrival'
 import type { App } from '../app'
 import { clamp, time } from '../state'
-import { goods, goodIcon, svg, iconBtn, action, symbol } from './icons'
-import { objective, panel, toolInfo } from './panels'
+import { goods, goodIcon, svg, iconBtn, action } from './icons'
+import { mood, panel } from './panels'
+import { toolInfo } from './build'
+import { counsel } from './counsel'
 import { dialog, landscapeName, heraldBanner } from './dialogs'
 import { Minimap, Overlay } from './field'
-import type { Panel } from './settings'
+import { almanac, dial, Dial, seasonLine, today, yearOf } from './calendar'
+import { dock, doorOf, relevant } from './doors'
+import { envelope, matters } from './post'
 
-export const sections: Panel[] = ['build', 'paths', 'trade', 'army', 'castle', 'ledger']
-const labels = ['Bauen', 'Wege', 'Markt', 'Wache', 'Burg', 'Vorräte']
-const pictures = [8, 9, 10, 11, 12, 14]
 const source = new WeakMap<HTMLElement, string>()
 const template = document.createElement('template')
 // Keep focus, scroll positions and the captured button when a price or a
@@ -47,119 +46,71 @@ function patch(el: HTMLElement, html: string) {
 }
 const select = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 
+/** Only what the household has already held in its hands. Flour is part of
+ * the bakery and stays in the stores. */
 function inventory(a: App) {
-  const town = a.town
-  return [0, 1, 2, 4, 5, 6, 7]
-    .map(i => {
-      const amount = i === 7 ? town.residents : town.stock[i]
-      const extra = i === 7 ? '<small>/' + town.homes + '</small>' : ''
-      const tip =
-        i === 7
-          ? amount + ' von ' + town.homes + ' Wohnplätzen belegt'
-          : goods[i] + ' · ' + amount + ' von ' + a.catalog.limit
-      return action(
-        i === 7 && a.state.realm ? 'panel:guilds' : 'panel:ledger',
+  const town = a.town,
+    town2 = a.state.realm?.borough
+  const items = town.stock.flatMap((amount, i) => {
+    if (i === 3 || !(amount || town.produced[i] || town.spent[i])) return []
+    const short = (i === 4 && (!amount || town2?.short)) || (i === 0 && town2?.cold)
+    const full = amount >= a.catalog.limit
+    return [
+      action(
+        'panel:ledger',
         goods[i] + ' ' + amount,
-        goodIcon(i) + '<b>' + amount + extra + '</b>',
-        'stock g' + i + (i === 4 && amount === 0 ? ' short' : ''),
+        goodIcon(i) + '<b>' + amount + '</b>',
+        'stock g' + i + (short ? ' short' : '') + (full ? ' full' : ''),
         false,
-        tip
+        goods[i] + (short ? ' · Es reicht nicht' : full ? ' · Das Lager ist voll' : '')
+      ),
+    ]
+  })
+  const f = a.state.realm?.favour,
+    free = town.homes - town.residents
+  items.push(
+    action(
+      'panel:ledger',
+      'Einwohner ' + town.residents + ' von ' + town.homes,
+      goodIcon(7) + '<b>' + town.residents + '<small>/' + town.homes + '</small></b>',
+      'stock g7',
+      false,
+      free > 0 ? 'Einwohner · ' + free + ' Schlafplätze frei' : 'Einwohner · Alle Betten belegt'
+    )
+  )
+  if (f)
+    items.push(
+      action(
+        'panel:ledger',
+        'Die Leute sind ' + mood(f.value),
+        svg('heart') + '<b>' + Math.round(f.value) + '</b>' + (f.trend ? svg(f.trend > 0 ? 'up' : 'down') : ''),
+        'stock favour' + (f.mood === 'sore' ? ' short' : ''),
+        false,
+        ['Die Leute sind ' + mood(f.value) + '.', ...f.reasons.map(r => r.text + '.')].join(' ')
       )
-    })
-    .join('')
+    )
+  return items.join('')
 }
 
 function pacing(a: App) {
-  const s = a.state
+  if (a.net)
+    return action('dialog:match', 'Zweikampf', svg('people') + '<time>' + time(a.state.tick) + '</time>', 'network')
   return (
-    (a.net
-      ? action(
-          'dialog:match',
-          'Zweikampf',
-          svg('people') + '<b>1 : 1</b><time>' + time(s.tick) + '</time>',
-          'network'
-        )
-      : '<div class="plate tempo">' +
-        iconBtn(
-          'pause',
-          a.paused ? 'Weiter · Leertaste' : 'Pause · Leertaste',
-          a.paused ? 'play' : 'pause',
-          a.paused ? 'active' : ''
-        ) +
-        iconBtn('speed:1', 'Schritt · einfache Zeit', 'play', !a.paused && a.speed === 1 ? 'active' : '') +
-        iconBtn('speed:2', 'Trab · doppelte Zeit', 'faster', !a.paused && a.speed === 2 ? 'active' : '') +
-        iconBtn('speed:4', 'Galopp · vierfache Zeit', 'fastest', !a.paused && a.speed === 4 ? 'active' : '') +
-        '</div>') +
-    (a.net ? '' : action('dialog:lan', 'Zweikampf', svg('people') + '<span>Duell</span>', 'plate lan')) +
-    iconBtn('dialog:menu', 'Hofrat · Esc', 'crown', 'plate')
+    iconBtn(
+      'pause',
+      a.paused ? 'Weiter · Leertaste' : 'Anhalten · Leertaste',
+      a.paused ? 'play' : 'pause',
+      a.paused ? 'active' : ''
+    ) +
+    action(
+      'pace',
+      'Tempo ' + a.speed + '-fach',
+      '<b>' + a.speed + '×</b>',
+      'icon-button pace' + (a.speed > 1 ? ' active' : ''),
+      false,
+      ['', 'Schritt', 'Trab', '', 'Galopp'][a.speed] + ' · Antippen für mehr'
+    )
   )
-}
-function quest(a: App) {
-  if (a.state.realm) return fiefQuest(a)
-  const [name, goal, act] = objective(a),
-    s = a.state
-  const counter =
-    s.next_wave > 0 && !s.raid && s.mode === 'campaign'
-      ? action(
-          'panel:goal',
-          'Zeit bis zum Angriff',
-          svg('sword') + time(s.next_wave - s.tick),
-          'countdown' + (s.next_wave - s.tick < 300 ? ' danger' : '')
-        )
-      : ''
-  const score = s.banners
-    ? '<div class="banner-score">' +
-      s.banners.posts
-        .map((p, i) =>
-          action(
-            'banner:' + i,
-            ['Nordbanner', 'Talbanner', 'Südbanner'][i],
-            svg('mark') + ['N', 'M', 'S'][i],
-            'flag side-' + (p.contested ? 'both' : (p.owner ?? 'none'))
-          )
-        )
-        .join('') +
-      '</div>'
-    : ''
-  if (!a.settings.tips) return iconBtn('panel:goal', 'Auftrag', 'mark', 'plate') + counter + score
-  return (
-    '<div class="plate mission ' +
-    (s.raid ? 'urgent' : '') +
-    '">' +
-    action('panel:goal', 'Auftrag', symbol(s.raid ? 11 : 13), 'scroll') +
-    '<div>' +
-    action('panel:goal', 'Auftrag · ' + name, name, 'mission-name', false, '') +
-    action(act, goal, '<span>' + goal + '</span>' + svg('right'), 'task', false, '') +
-    '</div></div>' +
-    counter +
-    score
-  )
-}
-function bar(a: App) {
-  const active = a.tool
-    ? a.tool === 'road'
-      ? 'paths'
-      : ['timber', 'stone', 'gate'].includes(a.tool)
-        ? 'castle'
-        : 'build'
-    : a.panel
-  return sections
-    .map((p, i) => {
-      const on =
-        active === p ||
-        (p === 'army' && active === 'squads') ||
-        (p === 'ledger' && (active === 'journal' || active === 'guilds')) ||
-        (p === 'castle' && active === 'wall')
-      return action(
-        'panel:' + p,
-        labels[i],
-        '<kbd>' + (i + 1) + '</kbd>' + symbol(pictures[i]) + '<span>' + labels[i] + '</span>',
-        'category' + (on ? ' active' : ''),
-        false,
-        ''
-      )
-    })
-    .join('')
 }
 function status(a: App) {
   if (a.net && a.status !== 'playing') {
@@ -202,13 +153,16 @@ function status(a: App) {
       false,
       'Freier Blick · F'
     )
-  if (a.paused && !a.net) return action('pause', 'Weiter', svg('play') + '<b>Pause</b>', 'banner')
-  const town = a.state.realm?.borough
-  if (town && (town.short || town.cold) && a.panel !== 'ledger' && !a.state.raid) {
-    const cry = town.short ? 'Die Speise ist knapp' : 'Die Stuben sind kalt'
-    return action('panel:ledger', cry, goodIcon(town.short ? 4 : 0) + '<b>' + cry + '</b>' + svg('right'), 'banner')
-  }
+  if (a.paused && !a.net) return action('pause', 'Weiter', svg('play') + '<b>Die Zeit ruht</b>', 'banner')
   return ''
+}
+
+/** On a narrow page the map is larger than its frame. Open it at the castle. */
+function centreHome(d: HTMLElement) {
+  const frame = d.querySelector<HTMLElement>('.atlas-frame')!,
+    home = d.querySelector<HTMLElement>('.atlas [data-do="home"]')
+  if (home) frame.scrollLeft = home.offsetLeft - frame.clientWidth / 2
+  if (home) frame.scrollTop = home.offsetTop - frame.clientHeight / 2
 }
 
 export class Hud {
@@ -224,30 +178,40 @@ export class Hud {
   private readonly rose: Windrose
   private overlay: Overlay
   private tooltipOwner: HTMLElement | null = null
+  private dial = new Dial()
+  private held: number[] = []
+  private counted = -1
   constructor(private a: App) {
     this.root.innerHTML = `
       <div class="haze"></div>
       <div id="arrival"></div>
       <header id="head">
-        <button id="title" class="plate" data-do="dialog:menu" aria-label="Hofrat" data-tip="Hofrat · Esc">
+        <button id="title" data-do="door:court" aria-label="Hof">
           <img src="./crest.svg" alt=""><span><b id="stronghold"></b><small id="realm"></small></span>
         </button>
-        <div id="inventory" class="plate"></div>
-        <div id="tempo"></div>
+        <div id="inventory" class="glass"></div>
+        <div id="clock">
+          <button id="date" data-do="almanac" aria-expanded="false">${dial}<span id="day"></span></button>
+          <div id="tempo"></div>
+          ${iconBtn('dialog:menu', 'Menü · Esc', 'crown', 'crown')}
+        </div>
       </header>
+      <div id="almanac" class="glass"></div>
+      <div id="gains" aria-hidden="true"></div>
       <aside id="quest"></aside>
       <aside id="herald" aria-live="polite"></aside>
       <div id="status"></div>
-      <nav id="dock" class="plate" aria-label="Ämter"></nav>
-      <section id="panel" class="plate" aria-label="Auswahl"></section>
-      <div id="tools" class="plate"></div>
+      <div id="post"></div>
+      <nav id="dock" class="glass" aria-label="Eure Ämter"></nav>
+      <section id="panel" class="glass" aria-label="Auswahl"></section>
+      <div id="tools" class="glass"></div>
       <div id="map-box">
-        <div class="compass"><canvas id="mini" aria-label="Übersichtskarte"></canvas><i id="north">N</i></div>
+        <canvas id="mini" aria-label="Übersichtskarte"></canvas>
         ${windrose}
-        <div class="map-keys">${iconBtn('zoom:in', 'Näher heran', 'plus')}${iconBtn('reset', 'Zum Burghof · Pos1', 'home')}${iconBtn('zoom:out', 'Weiter weg', 'minus')}</div>
+        ${iconBtn('chart', 'Kärtchen ein- und ausklappen', 'expand', 'fold')}
+        <div class="map-keys">${iconBtn('zoom:in', 'Näher heran', 'plus')}${iconBtn('zoom:out', 'Weiter weg', 'minus')}</div>
       </div>
-      <div id="aux"></div>
-      <div id="shade"><section id="dialog" class="plate" aria-label="Hofrat" role="dialog" aria-modal="true"></section></div>`
+      <div id="shade"><section id="dialog" aria-label="Menü" role="dialog" aria-modal="true"></section></div>`
     this.rose = new Windrose(a)
     this.overlay = new Overlay(select<HTMLCanvasElement>('markers'), a)
     this.root.addEventListener('click', e => {
@@ -255,7 +219,8 @@ export class Hud {
       if (el && !el.hasAttribute('disabled')) {
         this.hideTip()
         void a.act(el.dataset.do!)
-      } else if (e.target === select('shade')) a.dismiss()
+      } else if (a.almanac && !(e.target as Element).closest('#almanac')) void a.act('almanac')
+      else if (e.target === select('shade')) a.dismiss()
     })
     this.root.addEventListener('submit', e => {
       e.preventDefault()
@@ -311,6 +276,7 @@ export class Hud {
     this.root.addEventListener('scroll', () => this.hideTip(), true)
   }
   bind() {
+    this.counted = -1
     this.mini = new Minimap(select<HTMLCanvasElement>('mini'), this.a)
     this.draw()
   }
@@ -330,57 +296,82 @@ export class Hud {
       error ? 3900 : 2800
     )
   }
+  /** A small number rises beside each good that has just arrived. */
+  private gains() {
+    const a = this.a,
+      now = [...a.town.stock]
+    now[7] = a.town.residents
+    const step = a.state.tick - this.counted
+    // Never report a restored book or another castle as a delivery.
+    if (this.counted >= 0 && step > 0 && step < 400 && !a.intro && !a.modal)
+      now.forEach((n, i) => {
+        const more = n - (this.held[i] ?? 0)
+        const seat = more > 0 && this.root.querySelector<HTMLElement>('.stock.g' + i)
+        if (!seat) return
+        const r = seat.getBoundingClientRect(),
+          el = document.createElement('b')
+        el.textContent = '+' + more
+        el.style.left = r.left + r.width / 2 + 'px'
+        el.style.top = r.bottom + 'px'
+        el.onanimationend = () => el.remove()
+        const box = select('gains')
+        box.querySelector('[data-good="' + i + '"]')?.remove()
+        el.dataset.good = String(i)
+        box.append(el)
+      })
+    this.held = now
+    this.counted = a.state.tick
+  }
+  /** New places open quietly and glow until they are visited once. */
+  private open() {
+    const a = this.a,
+      here = doorOf(a)
+    for (const d of relevant(a))
+      if (!a.desk.doors.includes(d)) {
+        a.desk.doors.push(d)
+        if (a.greeted) a.fresh.add(d)
+      }
+    if (here) {
+      a.fresh.delete(here)
+      if (!a.desk.doors.includes(here)) a.desk.doors.push(here)
+    }
+    a.greeted = true
+  }
   draw() {
     const a = this.a
     this.root.classList.toggle('arrival', a.intro)
+    this.root.classList.toggle('touch', a.touch)
+    this.root.classList.toggle('collapsed', !a.chartOpen)
     patch(select('arrival'), a.intro ? arrival(a) : '')
     select('arrival').inert = !!a.modal
     this.root.classList.toggle('hidden', a.hidden && !a.modal)
+    if (!a.intro) this.open()
+    this.root.querySelector('.crown')!.classList.toggle('tidings', a.edition.ready && !a.net)
+    a.sort(matters(a))
+    this.root.classList.toggle('fine', a.settings.quality === 'high' || a.settings.quality === 'royal')
     const s = a.state
-    const name = landscapeName(s.land)
     const fortress = stronghold(s, a.side, a.nearbyCastle)
-    if (select('stronghold').textContent !== fortress) {
-      select('stronghold').textContent = fortress
-      select('title').setAttribute('aria-label', fortress + ' · Hofrat')
-      select('title').dataset.tip = fortress + ' · Hofrat · Esc'
-    }
-    patch(
-      select('realm'),
-      '<i></i>' +
-        '<span class="land-name">' +
-        name +
-        '</span>' +
-        ' <em>·</em> ' +
-        (a.net
-          ? a.side
-            ? 'Rot'
-            : 'Blau'
-          : s.realm
-            ? season(s, a.catalog.march!)
-            : 'Tag ' + (1 + Math.floor(s.tick / 6000)))
-    )
+    if (select('stronghold').textContent !== fortress) select('stronghold').textContent = fortress
+    patch(select('realm'), a.net ? (a.side ? 'Rot' : 'Blau') : (s.realm?.standing.name ?? landscapeName(s.land)))
     patch(select('inventory'), inventory(a))
-    patch(select('tempo'), pacing(a))
-    patch(select('dock'), bar(a))
-    patch(select('quest'), quest(a))
-    patch(select('status'), status(a))
-    patch(select('herald'), heraldBanner(a))
+    const day = today(s.tick, yearOf(a))
     patch(
-      select('aux'),
-      iconBtn('dialog:help', 'Rat des Burgvogts', 'help', 'plate') +
-        iconBtn(
-          'sound',
-          a.settings.sound ? 'Klänge dämpfen' : 'Klänge wecken',
-          a.settings.sound ? 'sound' : 'mute',
-          'plate'
-        ) +
-        action(
-          'panel:journal',
-          'Meldungen',
-          svg(a.night > 0.7 ? 'moon' : 'sun') + '<time>' + time(s.tick) + '</time>',
-          'plate clock'
-        )
+      select('day'),
+      '<time>' +
+        day.text.replace(/ (\d+)$/, '<i> $1</i>').replace(/([A-Z][a-z]{2})([a-z]{3,})/, '$1<i>$2</i><s>.</s>') +
+        '</time><small>' +
+        seasonLine(day) +
+        '</small>'
     )
+    select('date').setAttribute('aria-expanded', String(a.almanac))
+    patch(select('almanac'), a.almanac ? almanac(a) : '')
+    patch(select('tempo'), pacing(a))
+    patch(select('dock'), dock(a))
+    patch(select('quest'), counsel(a))
+    patch(select('status'), status(a))
+    patch(select('post'), envelope(a))
+    patch(select('herald'), heraldBanner(a))
+    this.gains()
     const p = select('panel'),
       key =
         (a.panel || '') +
@@ -396,7 +387,7 @@ export class Hud {
             ? a.placeIndex
             : '')
     this.root.classList.toggle('march', !!a.state.realm)
-    p.className = 'plate p-' + (a.panel || '')
+    p.className = 'glass p-' + (a.panel || '')
     patch(p, panel(a))
     if (this.lastPanel !== key) {
       p.scrollTop = 0
@@ -405,6 +396,7 @@ export class Hud {
     patch(select('tools'), toolInfo(a))
     this.root.classList.toggle('has-panel', !!key)
     this.root.classList.toggle('has-tool', !!a.tool)
+    this.root.classList.toggle('building', a.panel === 'build' || !!a.tool)
     const d = select('dialog'),
       shade = select('shade')
     const m = a.modal || ''
@@ -416,9 +408,13 @@ export class Hud {
         d.scrollTop = 0
         shade.classList.toggle('visible', !!m)
         if (m) {
-          d.className = 'plate d-' + m
+          // A letter is laid on the table, every other page is a plain sheet.
+          d.className = 'd-' + m
+          if (m === 'map') centreHome(d)
           const next =
-            d.querySelector<HTMLInputElement>('#join-code,#castle-name') || d.querySelector<HTMLElement>('button')
+            d.querySelector<HTMLInputElement>('#join-code,#castle-name') ||
+            d.querySelector<HTMLElement>('button:not(.tiny, .quiet, :disabled)') ||
+            d.querySelector<HTMLElement>('button')
           next?.focus({ preventScroll: true })
           if (next instanceof HTMLInputElement && next.id === 'castle-name') next.select()
         } else this.toFocus?.focus({ preventScroll: true })
@@ -433,7 +429,7 @@ export class Hud {
       this.rose.draw()
       this.mini.draw()
       this.overlay.draw()
-      select('north').textContent = this.a.side ? 'S' : 'N'
+      this.dial.draw(this.a)
     }
     select('markers').hidden = this.a.hidden || this.a.intro
   }

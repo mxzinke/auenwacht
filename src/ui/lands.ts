@@ -33,5 +33,5 @@ export const landTitle = (a: App, s: State = a.state) =>
 export function landChoice(a: App) {
   const m = a.catalog.march
   if (!m) return ''
-  return `<div class="land-choice" title="${escape(m.outlook)}"><label for="land-number">${escape(m.character)} №</label><input id="land-number" type="text" inputmode="numeric" maxlength="7" enterkeyhint="go" autocomplete="off" value="${digits(a.state.seed ?? 0)}">${action('explore', 'Anderes Land erkunden', svg('map') + '<span>Anderes Land</span>', 'explore')}</div>`
+  return `<div class="land-choice" data-tip="${escape(m.outlook)}"><label for="land-number">${escape(m.character)} №</label><input id="land-number" type="text" inputmode="numeric" maxlength="7" enterkeyhint="go" autocomplete="off" value="${digits(a.state.seed ?? 0)}">${action('explore', 'Anderes Land erkunden', svg('reset') + 'Anderes Land', 'explore')}</div>`
 }

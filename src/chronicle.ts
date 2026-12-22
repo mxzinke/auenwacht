@@ -6,7 +6,7 @@ import { time, type State } from './state'
 import type { View } from './world/world'
 
 const SHELF = 'auenwacht.shelf.1'
-type Volume = State & { volume?: string; groups?: number[][]; view?: View; written?: number }
+type Volume = State & { volume?: string; groups?: number[][]; view?: View; written?: number; desk?: unknown }
 
 export const newVolume = () =>
   Array.from(crypto.getRandomValues(new Uint32Array(3)))
@@ -21,7 +21,7 @@ export function annotations(raw: string) {
     p && [p.x, p.z, p.yaw, p.tilt, p.distance].every(n => Number.isFinite(n) && Math.abs(n) < 1000)
       ? { x: p.x, z: p.z, yaw: p.yaw, tilt: p.tilt, distance: p.distance }
       : undefined
-  return { id, view, groups: v.groups }
+  return { id, view, groups: v.groups, desk: v.desk }
 }
 
 function archives(): string[] {
@@ -109,7 +109,7 @@ export async function carry(book: string) {
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 60000)
-  return 'Bewahrt ' + link.download + ' gut auf. „Chronik“ und „Abschrift lesen“ bringen Euch zurück.'
+  return 'Bewahrt ' + link.download + ' gut auf. „Chroniken“ und „Abschrift lesen“ bringen Euch zurück.'
 }
 
 // A separate opt-in destination for this session. Keep the handle only

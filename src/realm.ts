@@ -192,6 +192,8 @@ export type Regard = 'bread' | 'warmth' | 'homes' | 'villages' | 'safety' | 'fea
 /** The present title and everything the next one asks for. */
 export interface Standing {
   rank: number
+  /** Tick of the latest ceremony. */
+  since: number
   name: string
   next: string | null
   goals: { key: 'fame' | 'ring' | 'castles' | 'allies' | 'favour'; text: string; have: number; need: number }[]

@@ -1,0 +1,213 @@
+import type { App } from '../app'
+import { time, built } from '../state'
+import { buildingTime } from '../realm'
+import { action, escape, svg, type Sign } from './icons'
+import { objective } from './panels'
+import { firstNeed, reinforcements, reliefOrder } from './fief'
+import { sealCount } from './diet'
+
+/** What the steward says when a chapter of the foundation begins. */
+const calls = [
+  'Zuerst brauchen wir Holz.',
+  'Nun Steine. Drüben liegt guter Fels.',
+  'Die Leute rücken zusammen. Baut ihnen ein Haus.',
+  'Der nächste Winter fragt nach Korn.',
+  'Korn allein kaut sich schlecht. Eine Mühle muss her.',
+  'Das Mehl wartet auf eine Backstube.',
+  'Händler ziehen vorbei. Gebt ihnen einen Platz.',
+  'Im Berg schimmert Erz.',
+  'Eisen haben wir. Nun fehlt der Schmied.',
+]
+const thanks = [
+  'Die ersten Stämme liegen am Tor. Sie duften, und die Leute reden von Euch.',
+  'Der Fels gibt nach. Die ersten Steine rollen herein.',
+  'Rauch aus einem neuen Schornstein. Die Leute grüßen Euch jetzt zuerst.',
+  'Das erste Korn steht in Garben. Die Krähen haben Euch bereits bemerkt.',
+  'Die Flügel drehen sich. Der Müller behauptet, er habe den Wind bestellt.',
+  'Riecht Ihr das? Frisches Brot. Die Wache steht plötzlich vor der Backstube.',
+  'Der Markt ist eröffnet. Es wird gefeilscht, gelobt und ein wenig gelogen.',
+  'Die Bergleute bringen Erz und sehr schwarze Hemden.',
+  'Der Amboss klingt. Von nun an steht Ihr auf eigenen Füßen.',
+]
+
+interface Word {
+  say: string
+  /** The order that follows from it, if there is one. */
+  label?: string
+  act?: string
+  urgent?: boolean
+}
+
+function lines(a: App): Word {
+  const s = a.state,
+    r = s.realm
+  if (!r) {
+    const [name, goal, act] = objective(a)
+    return { say: name, label: goal, act, urgent: s.raid }
+  }
+  const m = a.catalog.march!
+  if (r.attack) {
+    const raid = r.attack
+    const name = raid.place === null ? a.homeName : m.places[raid.place].name
+    const say = name + ' in Gefahr.',
+      wait = raid.arrives - s.tick
+    if (reinforcements(a)) return { say, label: 'Die Wache ist unterwegs', act: 'look-raid', urgent: true }
+    if (r.steward.guard) return { say, label: 'Der Vogt ruft die Wache', act: 'look-raid', urgent: true }
+    return reliefOrder(a).length
+      ? { say, label: 'Hilfe senden' + (wait > 0 ? ' · ' + time(wait) : ''), act: 'relief', urgent: true }
+      : { say, label: 'Trupps wählen', act: 'panel:army', urgent: true }
+  }
+  if (r.borough.short)
+    return { say: 'Die Speise reicht nicht für alle.', label: 'Zur Küche', act: 'panel:ledger', urgent: true }
+  if (r.borough.cold)
+    return { say: 'Die Stuben sind kalt.', label: 'Nach dem Holz sehen', act: 'panel:ledger', urgent: true }
+  if (r.feast)
+    return {
+      say: r.feast.house === null ? 'Heute wird turniert.' : 'Im Burghof wird Hochzeit gefeiert.',
+      label: 'Zum Fest',
+      act: 'celebrate',
+    }
+  const need = firstNeed(a)
+  if (need) {
+    const { plan, index, reason } = need
+    if (index >= 0)
+      return {
+        say: plan.name + ' im Bau.',
+        label: 'Noch ' + time(buildingTime(s, a.town.buildings[index]!, plan.build)),
+        act: 'site:' + index,
+      }
+    if (reason) return { say: calls[r.chapter], label: 'Woran es fehlt', act: 'suggest' }
+    return { say: calls[r.chapter], label: plan.name + ' planen', act: 'suggest' }
+  }
+  if (!r.visits[1].visited)
+    return { say: 'Jenseits des Waldes steht eine alte Ruine.', label: 'Hinreiten', act: 'visit:1' }
+  if (!r.visits[1].claimed)
+    return { say: 'Hohenrain könnte wieder eine Burg werden.', label: 'Ansehen', act: 'visit:1' }
+  if (!r.houses.some(h => h.ally))
+    return { say: 'Gute Nachbarn sind die billigste Mauer.', label: 'Die Häuser der Mark', act: 'book:houses' }
+  const seals = sealCount(r)
+  if (seals >= 3 && !r.diet.charge)
+    return { say: 'Der Landtag bietet Euch ein Amt.', label: 'Wählen', act: 'book:estate' }
+  if (r.diet.charge && !r.diet.charge.done)
+    return { say: m.diet.duties[r.diet.charge.kind].name + '.', label: 'Euer Amt', act: 'book:estate' }
+  if (!r.houses.some(h => h.gift))
+    return { say: 'Eine Hochzeit bindet fester als jedes Siegel.', label: 'Die Häuser', act: 'book:houses' }
+  if (seals < 5) {
+    const next = r.houses.findIndex((h, i) => h.ally && r.diet.seals[i] === null)
+    return next < 0
+      ? { say: seals + ' von fünf Siegeln sind Euer.', label: 'Einen Bund schließen', act: 'book:houses' }
+      : {
+          say: seals + ' von fünf Siegeln sind Euer.',
+          label: 'Nach ' + m.nobles.houses[next].name,
+          act: 'seal:' + next,
+        }
+  }
+  return { say: 'Die Mark ist einig. Das hat lange niemand gesagt.', label: 'Zum Hof', act: 'book:requests' }
+}
+
+/** The first steps are spoken in full. A word of thanks closes each one. */
+function speech(a: App): (Word & { rest: string }) | undefined {
+  const s = a.state,
+    r = s.realm
+  if (!r || !a.settings.tips || r.attack || r.chapter > 9) return
+  const first = a.town.buildings.find(b => b?.kind === 'woodcutter')
+  const look = a.touch
+    ? 'Ein Finger zieht das Land, zwei drehen es und holen es näher.'
+    : 'Zieht das Land mit der Maus, dreht es mit der rechten Taste, das Rad führt Euch näher.'
+  if (r.chapter === 0 && a.desk.told < 0) {
+    if (a.tool === 'woodcutter')
+      return {
+        say: 'Hier vielleicht?',
+        rest: 'Kurzer Weg, viel Holz. Dreht den Plan, wie es Euch gefällt, und gebt den Bau frei.',
+      }
+    if (!first && !a.tool)
+      return {
+        say: 'Willkommen auf ' + a.homeName + '.',
+        rest: 'Ein Turm, eine Handvoll treuer Seelen und viel Arbeit. Mit Holz fängt alles an.',
+        label: 'Zeigt mir einen Platz',
+        act: 'suggest',
+      }
+    if (first && !built(first)) return { say: 'Gut gewählt.', rest: look, label: 'Verstanden', act: 'heard' }
+  }
+  const need = firstNeed(a)
+  if (r.chapter > 0 && a.desk.told < r.chapter && !a.tool && !need?.reason && (need?.index ?? -1) < 0) {
+    const [, say, more] = thanks[r.chapter - 1].match(/^(.+?[.?]) (.+)$/)!
+    return {
+      say,
+      rest:
+        more +
+        ' ' +
+        (r.chapter < calls.length ? calls[r.chapter] : 'Auf der Karte warten Nachbarn, Ruinen und allerlei Gerede.'),
+      label: need ? need.plan.name + ' planen' : 'Danke, Vogt',
+      act: need ? 'suggest' : 'heard',
+    }
+  }
+}
+
+const face =
+  '<svg class="steward" viewBox="0 0 44 44" aria-hidden="true"><path class="cap" d="M8 20Q6 8 20 6q15-2 17 9l2 5-9-2q-12-2-18 3Z"/><path class="plume" d="M33 12q8-8 7-10-9 1-13 8Z"/><path class="skin" d="M13 19q8-4 18 0v7q0 9-9 10-9-1-9-10Z"/><path class="beard" d="M13 25q0 14 9 15 9-1 9-15-2 4-5 3-4-2-8 0-3 1-5-3Z"/><path class="ink" d="M17.500 22v1.500M26.500 22v1.500M20 31q2 1.300 4 0"/></svg>'
+
+export function counsel(a: App) {
+  const s = a.state
+  if (a.net && !s.banners) return ''
+  const words = speech(a)
+  if (words)
+    return (
+      '<div class="counsel speaking">' +
+      face +
+      '<div><b>' +
+      escape(words.say) +
+      '</b><p>' +
+      escape(words.rest) +
+      '</p>' +
+      (words.act ? action(words.act, words.label!, words.label! + svg('right'), 'task', false, '') : '') +
+      '</div></div>'
+    )
+  const counter =
+    s.next_wave > 0 && !s.raid && s.mode === 'campaign'
+      ? action(
+          'panel:goal',
+          'Zeit bis zum Angriff',
+          svg('sword') + time(s.next_wave - s.tick),
+          'countdown' + (s.next_wave - s.tick < 300 ? ' danger' : ''),
+          false,
+          'Zeit bis zum nächsten Angriff'
+        )
+      : ''
+  const score = s.banners
+    ? '<div class="banner-score">' +
+      s.banners.posts
+        .map((p, i) =>
+          action(
+            'banner:' + i,
+            ['Nordbanner', 'Talbanner', 'Südbanner'][i],
+            svg('mark') + ['N', 'M', 'S'][i],
+            'flag side-' + (p.contested ? 'both' : (p.owner ?? 'none'))
+          )
+        )
+        .join('') +
+      '</div>'
+    : ''
+  const word = lines(a)
+  if ((!a.settings.tips && !word.urgent) || (a.tool && !word.urgent)) return counter + score
+  const sign: Sign = word.urgent ? 'sword' : 'quill'
+  return (
+    action(
+      word.act!,
+      word.say + ' ' + word.label,
+      '<span class="mark">' +
+        svg(sign) +
+        '</span><span class="words"><b>' +
+        escape(word.say) +
+        '</b> <span>' +
+        word.label +
+        svg('right') +
+        '</span></span>',
+      'counsel task' + (word.urgent ? ' urgent' : ''),
+      false,
+      ''
+    ) +
+    counter +
+    score
+  )
+}

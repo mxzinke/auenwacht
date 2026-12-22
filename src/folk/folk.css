@@ -24,7 +24,7 @@ body:has(#hud.has-panel, #shade.visible) #folk {
 #folk .speech {
   --paper: #f6e4bb;
   max-width: min(340px, calc(100vw - 24px));
-  filter: drop-shadow(0 2px 1px #4a2c12a8) drop-shadow(0 7px 11px #1d130a6b);
+  filter: drop-shadow(0 5px 10px #1d130a70);
   transition: opacity 0.35s;
 }
 #folk .speech p {
@@ -34,12 +34,8 @@ body:has(#hud.has-panel, #shade.visible) #folk {
   font: italic 500 20px/1.17 var(--serif);
   text-align: center;
   text-wrap: balance;
-  background:
-    radial-gradient(120% 150% at 50% 42%, #fff6da 0%, #f6e4bb 58%, #dcb878 100%) padding-box,
-    #8a5a2b border-box;
-  border: 1px solid #9c6c37;
-  border-radius: 21px 27px 18px 29px / 25px 18px 28px 19px;
-  box-shadow: inset 0 0 0 2px #fff4d466;
+  background: var(--paper);
+  border-radius: 18px;
   animation: unroll 0.24s cubic-bezier(0.2, 1.35, 0.5, 1);
 }
 #folk .speech::after {
@@ -49,7 +45,7 @@ body:has(#hud.has-panel, #shade.visible) #folk {
   bottom: -10px;
   width: 19px;
   height: 13px;
-  background: linear-gradient(#e4c68c, #d9b36f);
+  background: var(--paper);
   clip-path: polygon(0 0, 100% 0, 38% 100%);
 }
 #folk .speech.tiny p {
@@ -63,51 +59,47 @@ body:has(#hud.has-panel, #shade.visible) #folk {
   opacity: 0;
 }
 #folk .villager {
-  max-width: min(236px, calc(100vw - 20px));
-  padding: 6px 13px 8px;
-  color: #4a321d;
+  max-width: min(260px, calc(100vw - 20px));
+  padding: 10px 16px 11px;
+  color: var(--text);
   text-align: center;
-  background: linear-gradient(#f3dfb2f0, #e2c388eb);
-  border-radius: 9px 12px 8px 13px;
-  box-shadow:
-    inset 0 0 0 1px #a4773f8f,
-    0 3px 9px #1d130a61;
+  background: var(--glass);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
   transition: opacity 0.35s;
-  animation: unroll 0.28s 0.1s backwards;
+  animation: unroll 0.24s 0.1s backwards;
 }
 #folk .villager b {
   display: block;
-  color: #7b2c1a;
-  font: 700 17px/1.12 var(--serif);
+  font: 700 18px/1.15 var(--serif);
 }
 #folk .villager small {
   display: block;
-  color: #6f5535;
-  font-size: 13px;
-  line-height: 1.2;
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.25;
 }
 #folk .villager q {
   display: block;
-  margin-top: 4px;
-  font: italic 500 15px/1.16 var(--serif);
+  margin-top: 6px;
+  font: italic 500 16px/1.25 var(--serif);
   quotes: none;
   text-wrap: balance;
 }
 #folk .villager button {
-  min-height: 28px;
-  margin-top: 5px;
-  padding: 2px 13px 3px;
-  color: #fff0cd;
-  font: 600 14px var(--sans);
-  background: linear-gradient(#8c4a2a, #6b3119);
-  border: 0;
-  border-radius: 7px;
-  box-shadow: inset 0 0 0 1px #d8ae6c8c;
+  min-height: 34px;
+  margin-top: 6px;
+  padding: 0 14px;
+  border-radius: 17px;
+  background: var(--veil-2);
+  color: #ffdf9d;
+  font: 600 15px var(--sans);
   cursor: pointer;
   pointer-events: auto;
 }
 #folk .villager button:hover {
-  background: linear-gradient(#a35a35, #7d3b1f);
+  background: rgb(236 191 105 / 0.24);
 }
 @media (pointer: coarse) {
   #folk .villager button {

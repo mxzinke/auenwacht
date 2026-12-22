@@ -278,6 +278,8 @@ export class Parley {
       return
     }
     people.speaker = now < this.leaves ? this.key : 0
+    // On a telephone held sideways the dock stands at the right.
+    const dock = innerHeight > 480 ? 104 : 8
     this.bubble.hidden = now > this.spoken
     this.bubble.classList.toggle('leaving', now > this.spoken - 420)
     this.card.hidden = !this.person || now > this.leaves
@@ -287,14 +289,14 @@ export class Parley {
       const half = this.bubble.offsetWidth / 2,
         h = this.bubble.offsetHeight + 15
       const bx = clamp(x, half + 8, innerWidth - half - 8),
-        by = Math.max(h + 74, y)
+        by = Math.max(h + (dock > 8 ? 74 : 52), y)
       this.bubble.style.transform = `translate(${bx - half}px,${by - h}px)`
       this.bubble.style.setProperty('--tail', clamp(x - bx + half, 24, half * 2 - 24) + 'px')
     }
     if (!this.card.hidden) {
       const half = this.card.offsetWidth / 2,
         h = this.card.offsetHeight
-      this.card.style.transform = `translate(${clamp(fx - half, 8, innerWidth - half * 2 - 8)}px,${clamp(fy + 17, 8, innerHeight - h - 104)}px)`
+      this.card.style.transform = `translate(${clamp(fx - half, 8, innerWidth - half * 2 - 8)}px,${clamp(fy + 17, 8, innerHeight - h - dock)}px)`
     }
   }
   /** Where the followed person is right now. */
