@@ -46,6 +46,9 @@ const news = [
   'convoy_won',
   'plot_foiled',
   'plot_escaped',
+  'wolves',
+  'wolves_fed',
+  'wolves_driven',
   'starving',
   'fed_again',
   'meals_low',
@@ -102,6 +105,7 @@ export class Vogt {
     asking?: number
     masters?: number
     crop?: number
+    wild?: { pack: boolean; driven: number; lost: number }
   } = { castles: 0, standing: '', rescued: 0, raid: false, letter: '', minsters: 0 }
 
   watch(a: App) {
@@ -193,6 +197,7 @@ export class Vogt {
       asking: r.linden ? (a.catalog.march?.linden?.guilds.filter((_, g) => asking(a, g)).length ?? 0) : 0,
       masters: s.towns[0].buildings.filter(b => b?.master).length,
       crop: r.diet.crop,
+      wild: { pack: !!r.wild?.pack, driven: r.wild?.driven ?? 0, lost: r.wild?.lost ?? 0 },
     }
     this.stands = stands
     // He calls for the watch only where he does not send it himself.
@@ -205,6 +210,12 @@ export class Vogt {
     if (stands.castles > old.castles) on.add('proud')
     if (stands.minsters > old.minsters) on.add('minster')
     for (const cue of plotNews(a, stands.plots, old.plots)) on.add(cue)
+    // Wolves: when they come out of the woods, and how it ended.
+    if (old.wild) {
+      if (stands.wild.lost > old.wild.lost) on.add('wolves_fed')
+      else if (stands.wild.driven > old.wild.driven) on.add('wolves_driven')
+      else if (stands.wild.pack && !old.wild.pack) on.add('wolves')
+    }
     // Feuds speak for themselves first. The steward comments once the letter is put away.
     const feud = r.feuds?.current,
       letter = r.feuds?.letter

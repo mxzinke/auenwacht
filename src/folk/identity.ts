@@ -583,6 +583,8 @@ export function occasions(
   if (own && plots && (plots.blazes.some(b => near(b.at)) || (plot?.kind === 'torches' && plot.seen))) set.add('fire')
   if (own && plot?.kind === 'casks' && near(plot.at)) set.add('casks')
   if (!own && plot?.seen && plot.step !== 'asking' && plot.sack.some(n => n > 0)) set.add('sack')
+  const pack = s.realm?.wild?.pack
+  if (own && pack && pack.step !== 'fleeing' && near(pack.at)) set.add('wolves')
   if (own && s.realm?.attack && s.realm.attack.arrives <= s.tick) set.add('raid')
   if (own && s.raid) set.add('raid')
   if (own && s.realm?.feuds?.current?.stage === 'marching') set.add('raid')

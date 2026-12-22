@@ -52,6 +52,7 @@
     "kbps": 31,
     "delivery": "Ich habe die Fackeln zuerst gesehen! Ich war gar nicht im Bett! ... Aber das verrate ich nicht!"
   },
+  "child_15": { "take": 0, "kbps": 31 },
   "craftsman_01": {
     "take": 10,
     "kbps": 31,
@@ -159,6 +160,13 @@
     "kbps": 31,
     "delivery": "Ich zähle die Säcke jeden Abend. Einer fehlt immer! Es ist jedes Mal der, auf dem ich sitze!"
   },
+  "farmer_f_21": { "take": 0, "kbps": 31 },
+  "farmer_f_22": { "take": 0, "kbps": 31 },
+  "farmer_f_23": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "WÖLFE! Holt die Schafe rein! Und die Kinder! In dieser Reihenfolge laufen sie nämlich weg."
+  },
   "farmer_m_12": { "take": 10, "kbps": 31, "delivery": "Wenn Ihr mich weiter so stupst ... fange ich an zu keimen!" },
   "farmer_m_13": {
     "take": 0,
@@ -172,6 +180,10 @@
     "kbps": 31,
     "delivery": "Im Speicher wohnen neun Mäuse und eine Katze. Seit dem Winter ... sind alle zehn befreundet."
   },
+  "farmer_m_17": { "take": 0, "kbps": 31 },
+  "farmer_m_18": { "take": 0, "kbps": 31 },
+  "farmer_m_19": { "take": 0, "kbps": 31 },
+  "farmer_m_20": { "take": 0, "kbps": 31 },
   "fisher_01": { "take": 10, "kbps": 31, "delivery": "Leise ... Der Hecht glaubt, ich sei eine Weide." },
   "fisher_02": { "take": 0 },
   "fisher_11": { "take": 10, "kbps": 31, "delivery": "Zappelt nicht so ... sonst kommt Ihr mit ins Netz!" },
@@ -234,6 +246,7 @@
     "style": "shout_03",
     "delivery": "Lasst mich los! Ich wollte das Mehl nur spazieren tragen!!"
   },
+  "guard_28": { "take": 0, "kbps": 31 },
   "kunz_01": {
     "take": 0,
     "kbps": 31,
@@ -309,6 +322,7 @@
   "old_m_10": { "take": 11, "kbps": 31 },
   "old_m_11": { "take": 11, "kbps": 31 },
   "old_m_12": { "take": 11, "kbps": 31 },
+  "old_m_13": { "take": 0, "kbps": 31 },
   "ottokar_01": { "take": 0, "kbps": 31 },
   "ottokar_02": { "take": 0, "kbps": 31 },
   "ottokar_03": { "take": 0, "kbps": 48 },
@@ -505,6 +519,14 @@
     "kbps": 31,
     "delivery": "Ein fettes Jahr steht ins Haus! Wir brauchen mehr Dach, mehr Säcke ... und mehr Katzen!"
   },
+  "steward_70": {
+    "take": 0,
+    "kbps": 31,
+    "style": "shout_06",
+    "delivery": "WÖLFE! Sie schleichen ums Dorf! Schickt eine Wache hinaus, ehe die Schafe von selbst weniger werden!"
+  },
+  "steward_71": { "take": 0, "kbps": 31 },
+  "steward_72": { "take": 0, "kbps": 31 },
   "ulrich_01": { "take": 0, "kbps": 31 },
   "ulrich_02": { "take": 0, "kbps": 31 },
   "ulrich_03": { "take": 0, "kbps": 31 },
