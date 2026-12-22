@@ -31,7 +31,7 @@ export class Vogt {
       r = s.realm,
       now = performance.now()
     if (!r || a.net) return
-    if (now > this.ends) this.remark = undefined
+    this.hush(now)
     const fresh = this.world !== a.world
     const active = this.conditions(a, s)
     if (fresh) {
@@ -65,6 +65,13 @@ export class Vogt {
         return
       }
     }
+  }
+  /** He stops talking after a while, even when time stands still in the
+   * valley. True once, when he has just fallen silent. */
+  hush(now: number) {
+    if (!this.remark || now <= this.ends) return false
+    this.remark = undefined
+    return true
   }
   /** A new chapter is announced once its counsel can be read as well. */
   private teach(a: App, now: number) {

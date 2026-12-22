@@ -749,6 +749,7 @@ export class App {
       sun.angle
     )
     this.folk.frame()
+    if (this.vogt.hush(now)) this.hud.draw()
     this.hud.paint()
     if (this.settings.sound && now - this.lastListen > 245) {
       const { near, river, battle, around } = hearing(w, s, tick, speed, sun.angle)

@@ -497,15 +497,21 @@ test('Die fünf Siegel · eine Antwort nach Erlenheim und ein Amt auf dem Landta
       const panel = page.locator('#panel')
       if (first) {
         // The letter waits at the edge until the lord breaks its seal.
-        await page.locator('.post').tap()
-        const letter = page.locator('.parchment')
+        const letter = page.locator('.parchment'),
+          post = page.locator('.post')
+        await post.tap()
+        // A slow machine crosses into the next season, and the court has mail as well.
+        while (!(await letter.textContent())!.includes('Jutta')) {
+          await letter.locator('[data-do="dismiss"]').tap()
+          await post.tap()
+        }
         await expect(letter).toContainText('Jutta von Erlenheim')
         await expect(letter.locator('.answer')).toHaveCount(2)
         expect(await letter.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThan(2)
         await letter.locator('[data-do="dismiss"]').tap()
         await expect(page.locator('.post')).toHaveCount(0)
         await choose('door:court')
-        await panel.locator('.pile .item').first().tap()
+        await panel.locator('.pile .item', { hasText: 'Jutta' }).tap()
         await choose('serve:seal:0:0')
         await expect(letter).toBeHidden()
         await choose('book:houses')
