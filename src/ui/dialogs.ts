@@ -1,3 +1,4 @@
+import { stories } from '../stories'
 import { nameField, stronghold } from './names'
 import { grades, grade, dials, type Dial } from '../world/quality'
 import { mapView } from './cartography'
@@ -156,7 +157,7 @@ function installation(a: App) {
     body =
       writ(
         'Auenwacht auf dem iPad',
-        '<p>Legt das Wappen zu Euren anderen Schätzen. Fortan genügt eine Berührung, um ins Tal zurückzukehren.</p>'
+        '<p>Legt das Wappen auf den Home-Bildschirm. Fortan genügt eine Berührung, um in die Hirschmark zurückzukehren.</p>'
       ) +
       '<ol><li>Öffnet Auenwacht in <b>Safari</b>. Tippt auf <b class="share-mark">' +
       svg('share') +
@@ -168,7 +169,7 @@ function installation(a: App) {
     body =
       writ(
         'Auenwacht für unterwegs',
-        '<p>Holt das Wappen auf Eure Tafel. Dann könnt Ihr das Tal mit einer Berührung betreten.</p>'
+        '<p>Holt das Wappen auf Eure Tafel. Dann betretet Ihr die Hirschmark mit einer Berührung.</p>'
       ) +
       (e.installRequest
         ? '<div class="row">' + button('edition:install', 'Wappen hinzufügen', true, 'home') + '</div>'
@@ -191,7 +192,7 @@ function installation(a: App) {
     body =
       writ(
         'Die Ausgabe für daheim',
-        '<p>Der Burgvogt empfiehlt Euch die eigene Ausgabe. Spielt auch ohne Weg nach draußen und ladet mit einer kurzen Losung einen Gast zum Zweikampf ein.</p>'
+        '<p>Mit der eigenen Ausgabe könnt Ihr auch ohne Verbindung spielen. Für einen Zweikampf daheim genügen eine Anschrift und sechs Zeichen als Losung.</p>'
       ) +
       '<div class="row">' +
       (e.place === 'linux' ? linux + mac : mac + linux) +
@@ -204,7 +205,7 @@ function installation(a: App) {
     title('Das Wappen von Auenwacht') +
     body +
     '<div class="row wide">' +
-    button('dismiss', 'Zurück ins Tal', false, 'play') +
+    button('dismiss', a.intro ? 'Zurück' : 'Zurück ins Land', false, 'play') +
     '</div>'
   )
 }
@@ -218,7 +219,7 @@ function newEdition(a: App) {
       title('Der Herold') +
       writ(
         'Eine neue Ausgabe',
-        '<p>Die neue Ausgabe liegt bereit. Der Schreiber hält Euren Stand fest, bevor Ihr das Tal aufs Neue betretet.</p>'
+        '<p>Die neue Ausgabe liegt bereit. Der Schreiber hält Eure Taten fest, bevor Ihr zurückkehrt.</p>'
       ) +
       (desktop
         ? '<p>Der Herold hat das Siegel geprüft. Beim Einzug kann Euer Rechner um Erlaubnis bitten.</p>'
@@ -238,7 +239,7 @@ function newEdition(a: App) {
     writ('Kunde aus der Werkstatt', '<p>' + info + '</p>') +
     '<p>Bei Eurer Ankunft und von Zeit zu Zeit hält der Herold nach einer neuen Ausgabe Ausschau. Einen Zweikampf lässt er ungestört.</p>' +
     '<div class="row">' +
-    button('dismiss', 'Zurück ins Tal') +
+    button('dismiss', a.intro ? 'Zurück' : 'Zurück ins Land') +
     button('edition:check', 'Boten schicken', true, 'mark', e.checking) +
     '</div>'
   )
@@ -443,6 +444,26 @@ function fresh(a: App) {
       false,
       ''
     ) +
+    '</div>' +
+    '<h3>Mitten im Geschehen</h3><div class="scenarios">' +
+    stories
+      .map((s, i) =>
+        action(
+          'excerpt:' + i,
+          s.name,
+          symbol(i === 0 ? 0 : 12) +
+            '<span><b>' +
+            s.name +
+            '</b><small>' +
+            s.short +
+            '</small></span>' +
+            svg('right'),
+          'item',
+          false,
+          ''
+        )
+      )
+      .join('') +
     '</div>' +
     '<p class="fine">Der Schreiber bewahrt die drei letzten Partien und Eure versiegelte Chronik auf.</p>'
   )
@@ -814,6 +835,24 @@ export function dialog(a: App) {
         button('dismiss', 'Zurück') +
         '<button type="submit" class="choice primary">Namen besiegeln</button></div></form>'
       )
+    case 'story': {
+      const s = stories[a.story]
+      return (
+        title(s.name) +
+        writ('Aus der Chronik von Hirschfels', '<p>' + s.letter + '</p>', true, s.place) +
+        '<p>' +
+        s.aim +
+        '</p><div class="row wide">' +
+        button('story', s.begin, true, 'book') +
+        button('dismiss', 'Zurück') +
+        '</div>' +
+        '<p class="fine">' +
+        (a.intro && !a.hasChronicle
+          ? 'Ihr beginnt mitten in einer Partie. Wer mit einem Wohnturm anfangen möchte, wählt „Zurück“.'
+          : 'Der Schreiber legt Eure bisherige Partie in die Chronik. Unter „Aufschlagen“ könnt Ihr zurückkehren.') +
+        '</p>'
+      )
+    }
     case 'restore':
       return library(a)
     case 'answer':

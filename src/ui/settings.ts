@@ -34,6 +34,7 @@ export type Dialog =
   | 'join'
   | 'finish'
   | 'restore'
+  | 'story'
   | 'name'
   | 'surrender'
   | 'abandon'

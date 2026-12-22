@@ -21,6 +21,6 @@ start().catch(e => {
   const el = document.querySelector<HTMLElement>('#loading')!
   el.textContent = /webgl|context/i.test(String(e))
     ? 'Die Landkarte bleibt im Nebel. Versucht es von einem anderen Platz aus.'
-    : 'Der Weg ins Tal ist versperrt. Versucht es noch einmal.'
+    : 'Der Weg in die Hirschmark ist versperrt. Versucht es noch einmal.'
   document.querySelector<HTMLElement>('#retry')!.hidden = false
 })

@@ -153,7 +153,7 @@ export class Edition {
           cleanup()
           reject(Error(text))
         }
-        const timer = window.setTimeout(() => fail('Schließt das Tal und kehrt zurück.'), 15000)
+        const timer = window.setTimeout(() => fail('Schließt das Spiel und kehrt zurück.'), 15000)
         navigator.serviceWorker.addEventListener('controllerchange', done)
         channel.port1.onmessage = event => {
           if (event.data === 'others') fail('Schließt zuerst alle anderen Fenster von Auenwacht.')

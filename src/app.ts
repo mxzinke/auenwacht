@@ -1,4 +1,5 @@
 import { annotations, books, carry, Ledger, newVolume, shelve } from './chronicle'
+import { requestedStory, stories } from './stories'
 import { hearing } from './hearing'
 import { Soundscape, type Mix } from './audio'
 import { LocalGame, LanGame, inRoom, estimate, type Estimate, type Frame, type Match } from './engine'
@@ -69,6 +70,7 @@ export class App {
   room = false
   intro = false
   hasChronicle = false
+  story = -1
   ledger?: Ledger
   private volume = newVolume()
   private returnView?: View
@@ -180,6 +182,8 @@ export class App {
       if (this.room) this.modal = 'join'
       else if (this.state.winner === null) {
         this.arrival(this.hasChronicle)
+        this.story = requestedStory()
+        if (this.story >= 0) this.modal = 'story'
       }
     }
     this.applySound()
@@ -1352,6 +1356,34 @@ export class App {
           this.autosave()
           this.dismiss()
         }
+        break
+      }
+      case 'excerpt':
+        if (!this.room && !this.net && stories[n]) {
+          this.story = n
+          this.show('story')
+        }
+        break
+      case 'story': {
+        const sample = stories[this.story]
+        if (this.modal !== 'story' || this.room || this.net || !sample) break
+        const previous = this.intro && !this.hasChronicle ? null : this.pack()
+        // The two sample chapters have no volume of their own. Keep the
+        // player's active book before switching, even when storage is tight.
+        if (previous && !shelve(previous)) {
+          this.warnScribe()
+          break
+        }
+        await this.transition(async () => {
+          await this.solo('realm', sample.book)
+          this.panel = 'goal'
+          this.leaf = sample.leaf
+          this.world.lookAt([-6.3, -4.4], 39)
+          this.world.goal.yaw = -0.307
+          this.world.goal.tilt = 0.59
+          this.world.updateCamera(0, true)
+          if (!write(AUTO, this.pack())) this.warnScribe()
+        })
         break
       }
       case 'start':
