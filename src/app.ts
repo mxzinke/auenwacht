@@ -29,7 +29,7 @@ import {
   type Mode,
 } from './state'
 import { suggest, lookupCompany, reliefOrder, law, readyCompany, type Leaf } from './ui/fief'
-import type { Gift } from './realm'
+import type { Duty, Gift } from './realm'
 import { Hud } from './ui/hud'
 import { propose, stronghold } from './ui/names'
 import {
@@ -43,13 +43,14 @@ import {
   type Dialog,
   type Selection,
   type Tool,
+  suggested,
   type Settings,
 } from './ui/settings'
 import { fortType, lineTool, anchorIssue, labelAt, snap } from './ui/field'
-import { buildingName } from './ui/panels'
+import { buildingName, shoal } from './ui/panels'
 import { describe } from './ui/icons'
 import { doorOf, newDesk, readDesk, type Desk, type Door } from './ui/doors'
-import { entrusted, type Matter } from './ui/post'
+import { entrusted, heralded, settled, type Matter } from './ui/post'
 
 const error = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const nextPaint = () =>
@@ -130,7 +131,6 @@ export class App {
   private sound = new Soundscape()
   private lastListen = -1000
   private lastFrame = 0
-  private pace = { since: 0, frames: 0, calm: 0, ceiling: 2, changed: 0 }
   private spoke = { chapter: -1, tick: 0 }
   private stillLife = ''
   private elapsed = 0
@@ -254,7 +254,7 @@ export class App {
       // Control groups belong to the local player. The simulation neither
       // needs nor publishes them to the opposing side in a duel.
       const { id, view, groups: saved, desk } = annotations(save)
-      this.desk = readDesk(desk) ?? { ...newDesk(), told: 99 }
+      this.desk = readDesk(desk) ?? { ...newDesk(), told: 99, read: settled(s) }
       this.greeted = false
       this.volume = id ?? this.volume
       this.returnView = view
@@ -313,7 +313,6 @@ export class App {
     this.matter = ''
     this.shelf = undefined
     this.spoke = { chapter: -1, tick: 0 }
-    this.pace.since = 0
     this.world = new World(canvas, c, s, side, this.settings.detail)
     this.hud.bind()
     this.fractional = 0
@@ -562,7 +561,8 @@ export class App {
     }
     for (const n of s.log.slice(cut))
       if (n.side === 2 || n.side === this.side) {
-        this.hud.notify(n.text)
+        // What arrives as a letter need not be shouted as well.
+        if (!heralded(this, n)) this.hud.notify(n.text)
         this.sound.cue(n.cue)
       }
     for (const e of s.strikes)
@@ -676,42 +676,20 @@ export class App {
     this.world.setQuality(this.settings.detail, this.state)
     persist(this.settings)
   }
-  /** Judge three seconds at a time. One hitch while a mill is being built
-   * says nothing about the machine. A level that proved too heavy is not
-   * tried again before the next visit. */
-  private adapt(now: number) {
-    const p = this.pace
-    if (!this.settings.auto || this.modal || now - this.lastFrame > 900) {
-      p.since = 0
-      return
-    }
-    if (!p.since) {
-      p.since = now
-      p.frames = p.calm = 0
-      return
-    }
-    p.frames++
-    const span = now - p.since
-    if (span < 3000) return
-    const rate = (p.frames * 1000) / span
-    p.since = now
-    p.frames = 0
-    p.calm = rate > 54 ? p.calm + 1 : 0
+  /** Follow the machine until the player makes a choice. The world first
+   * gives up a few pixels by itself, and only then the richer look. */
+  private adapt() {
+    if (!this.settings.auto) return
     const level = grades.indexOf(this.settings.quality)
-    if (now - p.changed < (rate < 14 ? 5000 : 18000)) return
-    const next = rate < 27 && level > 0 ? level - 1 : p.calm >= 4 && level < p.ceiling ? level + 1 : level
-    if (next === level) return
-    if (next < level) p.ceiling = next
-    p.changed = now
-    p.calm = 0
-    this.paint(grades[next])
+    if (this.world.pass.software && level > 1) this.paint('normal')
+    else if (this.world.pace.exhausted && level > 0) this.paint(grades[level - 1])
   }
   private draw = (now: number) => {
     requestAnimationFrame(this.draw)
     if (this.busy || document.hidden) return
     const dt = clamp((now - this.lastFrame) / 1000, 0, 0.4)
     if (dt < 0.0068) return
-    this.adapt(now)
+    this.adapt()
     this.lastFrame = now
     const s = this.state,
       w = this.world
@@ -987,7 +965,7 @@ export class App {
       return (
         buildingName(this, b.kind) +
         ' · ' +
-        (b.rich ? 'Guter Grund · ' : '') +
+        (b.catch ? shoal(b.catch) + ' · ' : b.rich ? 'Guter Grund · ' : '') +
         Math.ceil(b.travel / 10) +
         (this.state.realm ? ' Sek. zum Lager' : ' Sek. zum Markt')
       )
@@ -1128,7 +1106,7 @@ export class App {
       case 'letter': {
         const name = id.slice(7)
         if (!this.open.some(m => m.id === name)) break
-        if (!this.desk.read.includes(name)) this.desk.read = [...this.desk.read, name].slice(-80)
+        if (!this.desk.read.includes(name)) this.desk.read = [...this.desk.read, name].slice(-200)
         this.matter = name
         this.show('post')
         break
@@ -1242,6 +1220,12 @@ export class App {
           this.world.lookAt(this.catalog.march.places[i].at, 29)
         break
       }
+      case 'duty':
+        await this.command({
+          type: 'deed',
+          deed: { act: 'steward', duty: v as Duty, on: !this.state.realm?.steward[v as Duty] },
+        })
+        break
       case 'unfollow':
         this.releaseView()
         break
@@ -1370,6 +1354,7 @@ export class App {
         if (this.mark) await this.place(this.mark, false)
         break
       case 'tool': {
+        this.layAside()
         const from = this.tool && fortType(this.tool) && fortType(v as Tool) ? this.from : null
         this.clear()
         this.tool = v as Tool
@@ -1657,8 +1642,7 @@ export class App {
         break
       case 'quality':
         this.settings.auto = v === 'auto'
-        if (!this.settings.auto) this.paint(v as Quality)
-        this.pace.ceiling = 2
+        this.paint(this.settings.auto ? suggested() : (v as Quality))
         break
     }
     if (['tips', 'quality', 'land', 'truce', 'rules', 'sound', 'music'].includes(key)) persist(this.settings)

@@ -23,7 +23,7 @@ import { action, art, can, cost, escape, iconBtn, svg } from './icons'
 import { btn, row, note, band, meter, card, paid } from './folio'
 import { seals, estate, strip, capacity, errandLink } from './diet'
 import { pile } from './post'
-import { rank } from './doors'
+import { office } from './doors'
 import { today, yearOf } from './calendar'
 
 type Page = 'guide' | 'requests' | 'houses' | 'court' | 'parish' | 'annals'
@@ -52,7 +52,7 @@ const guides: [string, string, Point][] = [
   ['Im Wind', 'Ein Sack Korn wird in der Windmühle zu zwei Säcken Mehl. Haltet die Wege kurz.', [-1, 4]],
   [
     'Brot für die Wache',
-    'Die Backstube backt zwei Laibe aus einem Sack Mehl. Damit versorgt Ihr die Familien und die Wache.',
+    'Die Backstube backt zwei Laibe aus einem Sack Mehl. Das ist Speise für die Familien und die Wache.',
     [-1, -8],
   ],
   [
@@ -89,7 +89,7 @@ const effects = {
   quarry: 'Die Stollen liefern Baustoffe und Eisen.',
   camp: 'Eine Grenzwache vertreibt die Räuber. Von hier brechen keine neuen Scharen auf. Eure Schützen halten Wache.',
   shrine: 'Pilger weisen Euch den Weg zu einem weiteren Ort.',
-  hamlet: 'Die Bauern liefern Brot und Getreide.',
+  hamlet: 'Die Bauern liefern Speise und Getreide.',
   ruin: 'Hier könnt Ihr eine weitere Burg gründen und ringsum ein neues Dorf bauen.',
   port: 'Der Handel mit Salz und Holz öffnet Euch die Kassen der Schiffer.',
 }
@@ -289,22 +289,26 @@ function guide(a: App) {
     )
   const village = points.find(({ p }) => p.kind === 'hamlet')
   const fort = points.find(({ p }) => p.kind === 'ruin')
-  const t = rank(a)
+  const t = r.standing
   return (
-    band(t ? escape(t.name) : 'Euer Ansehen', String(r.renown)) +
-    (t?.next
+    band(escape(t.name), 'Ansehen ' + r.renown) +
+    (t.next
       ? card(
-          'Der Weg zum Titel ' + escape(t.next),
-          (t.progress ?? [])
-            .map(
-              p =>
+          'Der nächste Titel · ' + escape(t.next),
+          t.goals
+            .map(g => {
+              const done = g.have >= g.need
+              return (
                 '<div class="duty' +
-                (p.done ? ' fulfilled' : '') +
+                (done ? ' fulfilled' : '') +
                 '"><b>' +
-                svg(p.done ? 'check' : 'mark') +
-                escape(p.text) +
-                '</b></div>'
-            )
+                svg(done ? 'check' : 'mark') +
+                escape(g.text) +
+                '</b>' +
+                (g.need > 1 ? '<span>' + g.have + ' von ' + g.need + '</span>' : '') +
+                '</div>'
+              )
+            })
             .join('')
         )
       : '') +
@@ -401,7 +405,7 @@ function requests(a: App) {
           : '') +
         row(btn('family:' + i, 'Zum Haus'), btn('seal:' + i, 'Zum Siegel'))
   return (
-    (i === null ? alert(a) + pile(a) : '') +
+    (i === null ? alert(a) + pile(a) + office(a, 'court') : '') +
     filter +
     active.map(w => journey(a, w)).join('') +
     (i === null && !r.petitions.length
@@ -581,7 +585,7 @@ function court(a: App) {
 const charity = [
   [
     'Armenbrot',
-    'Das bedürftigste besuchte Dorf erhält Brot. Plünderungsschäden werden behoben. Ihr gewinnt zwei Vertrauen und drei Ansehen.',
+    'Das bedürftigste besuchte Dorf erhält Speise. Plünderungsschäden werden behoben. Ihr gewinnt zwei Vertrauen und drei Ansehen.',
   ],
   ['Siechenhaus', 'Die Schwestern pflegen Eure Verwundeten. Sie erholen sich doppelt so schnell, auch im Lazarett.'],
   ['Schreibstube', 'Die Schreiber verfassen Geleitbriefe. Jede erfüllte Bitte bringt zwei Taler mehr.'],
@@ -692,7 +696,7 @@ function parish(a: App) {
             band(escape(p.name), f.badges[i] ? 'Zeichen von ' + (1203 + f.badges[i]) : placeNames[p.kind]) +
             note(
               p.kind === 'abbey'
-                ? 'Die Brüder teilen vier Brote und drei Sack Mehl. Sie lehren Eure Schreiber.'
+                ? 'Die Brüder teilen vier Speise und drei Sack Mehl. Sie lehren Eure Schreiber.'
                 : 'Am Wegkreuz sammeln die Pilger fünf Taler.'
             ) +
             row(btn('visit:' + i, 'Ort zeigen'), f.badges[i] === year ? '<small>Wieder im Frühjahr</small>' : '') +

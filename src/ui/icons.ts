@@ -68,7 +68,7 @@ export type Sign = keyof typeof signs
 export const svg = (name: Sign) =>
   `<svg class="sign" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${signs[name]}</svg>`
 export function symbol(i: number, klass = 'relic') {
-  return `<i class="${klass}" aria-hidden="true" style="background-position:${((i % 4) * 100) / 3}% ${(Math.floor(i / 4) * 100) / (klass === 'model' ? 4 : 3)}%"></i>`
+  return `<i class="${klass}" aria-hidden="true" style="background-position:${((i % 4) * 100) / 3}% ${(Math.floor(i / 4) * 100) / (klass === 'model' ? 5 : 3)}%"></i>`
 }
 export const art = (kind: Kind | Fort | 'road' | 'building' | 'rider') =>
   symbol(
@@ -93,6 +93,7 @@ export const art = (kind: Kind | Fort | 'road' | 'building' | 'rider') =>
       'rider',
       'church',
       'gable',
+      'fisher',
     ].indexOf(kind),
     'model'
   )
@@ -100,7 +101,7 @@ export const goodIcon = (i: number) =>
   i === 3
     ? '<svg class="relic" viewBox="0 0 38 38" aria-hidden="true"><path d="M17 11 11 4Q20 2 26 4L22 11Q43 34 21 35T17 11" fill="#dbba80" stroke="#432919" stroke-width="1.6"/><path d="M16 12Q3 33 19 33L23 27 20 12" fill="#efe9c9"/><path d="M14 11H24L25 16" stroke="#784221" stroke-width="3"/><path d="M11 29q5-6 13-4t11 6H11Z" fill="#fff6e2"/></svg>'
     : symbol([0, 1, 2, -1, 3, 4, 5, 6, 7][i])
-export const goods = ['Holz', 'Stein', 'Korn', 'Mehl', 'Brot', 'Eisen', 'Taler', 'Einwohner', 'Wache']
+export const goods = ['Holz', 'Stein', 'Korn', 'Mehl', 'Speise', 'Eisen', 'Taler', 'Einwohner', 'Wache']
 export function cost(amounts: Goods, stock?: Goods) {
   return `<span class="cost">${amounts.map((n, i) => (n ? `<span class="${stock && stock[i] < n ? 'short' : ''}" aria-label="${n} ${goods[i]}">${goodIcon(i)}${n}</span>` : '')).join('')}</span>`
 }
@@ -111,3 +112,13 @@ export const action = (act: string, label: string, content: string, klass = '', 
 export const iconBtn = (act: string, label: string, sign: Sign, klass = '') =>
   action(act, label, svg(sign), 'icon-button ' + klass)
 export const rule = '<div class="rule" aria-hidden="true"><i></i></div>'
+export const toggle = (act: string, label: string, hint: string, on: boolean) =>
+  '<button type="button" class="toggle" role="switch" aria-checked="' +
+  on +
+  '" data-do="' +
+  act +
+  '"><span><b>' +
+  label +
+  '</b>' +
+  (hint ? '<small>' + hint + '</small>' : '') +
+  '</span><i></i></button>'

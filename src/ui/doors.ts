@@ -1,7 +1,8 @@
 import type { App } from '../app'
 import type { Panel } from './settings'
 import type { Kind } from '../state'
-import { action, svg, type Sign } from './icons'
+import type { Duty } from '../realm'
+import { action, svg, toggle, type Sign } from './icons'
 
 /** The few places the lord can turn to. Each appears once it has a purpose. */
 export const doors = ['build', 'folk', 'guard', 'court', 'map'] as const
@@ -21,7 +22,7 @@ export function readDesk(raw: unknown): Desk | undefined {
   if (!d || !Array.isArray(d.doors) || !Array.isArray(d.read)) return
   return {
     doors: doors.filter(k => d.doors!.includes(k)),
-    read: d.read.filter(k => typeof k === 'string').slice(-80),
+    read: d.read.filter(k => typeof k === 'string').slice(-200),
     told: Number.isInteger(d.told) ? d.told! : 99,
   }
 }
@@ -141,27 +142,18 @@ export function tabs(a: App) {
     : ''
 }
 
-/** Rules that arrived with 0.3. Earlier chronicles lack some of them. */
-interface Extras {
-  steward?: { guard?: boolean; court?: boolean; table?: boolean }
-  favour?: number | { value: number; trend?: number; reasons?: (string | { text: string; value?: number })[] }
-  known?: Kind[]
-  title?: string | { name: string; next?: string | null; progress?: { text: string; done: boolean }[] }
+export const knows = (a: App, k: Kind) => a.state.realm?.known.includes(k) ?? true
+
+/** What the steward does unasked, offered where the work is done. */
+const duties: Record<Duty, [string, string]> = {
+  guard: ['Der Vogt führt die Wache', 'Bei Überfällen schickt er Trupps. Er lässt Mauern flicken und wirbt mit Maß.'],
+  court: [
+    'Der Vogt beantwortet Bitten',
+    'Einfache Fuhren erledigt er allein. Urteile, Bündnisse und Siegel bleiben bei Euch.',
+  ],
+  table: ['Der Vogt führt die Tafel', 'Er wählt die Kost, kauft vor dem Winter ein und verkauft Überfluss.'],
 }
-const extras = (a: App) => a.state.realm as unknown as Extras | undefined
-export const steward = (a: App) => extras(a)?.steward
-export function favour(a: App) {
-  const f = extras(a)?.favour
-  if (f === undefined || f === null) return
-  if (typeof f === 'number') return { value: f, trend: 0, reasons: [] as string[] }
-  return {
-    value: f.value,
-    trend: f.trend ?? 0,
-    reasons: (f.reasons ?? []).map(r => (typeof r === 'string' ? r : r.text)),
-  }
-}
-export const knows = (a: App, k: Kind) => extras(a)?.known?.includes(k) ?? true
-export function rank(a: App) {
-  const t = extras(a)?.title
-  return typeof t === 'string' ? { name: t, next: null, progress: [] } : t
+export function office(a: App, duty: Duty) {
+  const steward = a.state.realm?.steward
+  return steward ? toggle('duty:' + duty, ...duties[duty], steward[duty]) : ''
 }

@@ -3,7 +3,11 @@
 use auenwacht_engine::*;
 
 fn found() -> Game {
-    let g = configured("realm", "march", None).unwrap();
+    let mut g = configured("realm", "march", None).unwrap();
+    // These chronicles are written by the player alone.
+    for duty in [Duty::Guard, Duty::Court, Duty::Table] {
+        deed(&mut g, Deed::Steward { duty, on: false });
+    }
     assert_eq!(g.towns[0].buildings.len(), 1);
     assert_eq!(g.towns[0].buildings[0].as_ref().unwrap().kind, Kind::Castle);
     assert!(g.towns[1].buildings.is_empty());

@@ -22,7 +22,7 @@ import {
 } from '../state'
 import { action, art, can, cost, describe, escape, goodIcon, goods, iconBtn, svg, symbol } from './icons'
 import { band, paths } from './build'
-import { doorOf, favour, tabs } from './doors'
+import { doorOf, office, tabs } from './doors'
 import { today, yearOf } from './calendar'
 import { book, castlePage, placePage, firstCastle, housingAdvice } from './fief'
 
@@ -38,7 +38,9 @@ export const descriptions: Record<Kind, string> = {
   tower: 'Die Schützen des Turmes wachen über neun Schritt und mehr.',
   farm: 'Erntet Korn. Fruchtbarer Boden spart ein Drittel der Zeit.',
   mill: 'Mahlt eine Lieferung Korn zu zwei Säcken Mehl.',
-  bakery: 'Backt aus einem Sack Mehl zwei Brote für Dorf und Wache.',
+  bakery: 'Backt aus einem Sack Mehl zwei Brote. Das gibt zwei Speise für Dorf und Wache.',
+  fisher:
+    'Fängt Speise ohne Korn und Mehl. Baut ans Ufer. Hütten am selben Wasser teilen sich den Fang, im Winter bremst das Eis.',
   house: 'Schafft Platz für vier weitere Bewohner.',
   gable: 'Sechs Wohnplätze auf zwei Geschossen. Setzt bis zu acht Häuser Wand an Wand. Die Türen zeigen zur Gasse.',
   woodcutter: 'Liefert vier Stämme pro Fuhre. In Waldnähe geht das Fällen schneller.',
@@ -55,7 +57,7 @@ const roleText: Record<Job, string> = {
   mail: 'Eiserne Ringe mildern jeden Hieb. Die Last bremst den Marsch.',
   keep: 'Das Tor hält die Hälfte mehr aus. Die Schützen treffen auf vierzehn statt zehn Schritt.',
   infirmary:
-    'Verwundete kehren nach 32 statt 62 Sekunden zurück. Zwei Brote pro Trupp stellen die volle Stärke wieder her.',
+    'Verwundete kehren nach 32 statt 62 Sekunden zurück. Zwei Speise pro Trupp stellen die volle Stärke wieder her.',
   repair: 'Die Zimmerleute bessern das Tor aus, sobald die Pfeile schweigen.',
 }
 const short: Record<Job, string> = {
@@ -123,6 +125,9 @@ function workState(b: Building, a: App) {
     ready: b.kind === 'gable' || b.kind === 'house' ? 'Bezugsfertig' : b.kind === 'church' ? 'Geweiht' : 'In Betrieb',
   }[b.phase]
 }
+/** The same words on the plan and at the finished hut. */
+export const shoal = (n: number) =>
+  n >= 100 ? 'Reiches Fischwasser' : n >= 60 ? `Guter Fang · ${n} von 100` : `Karger Fang · ${n} von 100`
 function watch(a: App, site: number) {
   const at = a.town.buildings[site]!.at
   const guard = a.units.find(u => u.station === site)
@@ -229,8 +234,10 @@ function site(a: App) {
   if (b.disruption) html += meter(1 - b.disruption / 450)
   else if (b.phase !== 'ready') html += meter(b.phase === 'waiting' ? 0 : 1 - b.left / b.duration)
   if (plan.output !== null) {
-    const sec = Math.round((plan.work * (b.rich ? 2 / 3 : 1) + b.travel * 2) / 10)
-    html += `<div class="detail">${b.rich ? '<strong>Guter Grund · raschere Arbeit</strong>' : ''}
+    const icy = a.state.realm && Math.floor((a.state.tick * 4) / a.catalog.march!.year) % 4 === 3
+    const pace = b.catch ? (100 / b.catch) * (icy ? 1.5 : 1) : b.rich ? 2 / 3 : 1
+    const sec = Math.round((plan.work * pace + b.travel * 2) / 10)
+    html += `<div class="detail">${b.catch ? `<strong>${shoal(b.catch)}${icy ? ' · Eis auf dem Wasser' : ''}</strong>` : b.rich ? '<strong>Guter Grund · raschere Arbeit</strong>' : ''}
     <span>Je Fuhre <b>${batch(a, plan)} ${goods[plan.output]}</b></span>
     <span>Lieferweg <b>${length(b.path).toFixed(1).replace('.', ',')} Schritt · ${time(b.travel)}</b></span>
     <span>Arbeit und Wege <b>rund ${sec} Sek.</b></span>
@@ -359,6 +366,7 @@ function army(a: App) {
   return (
     `<div class="spread"><b>${a.units.length} von ${a.catalog.maxArmy} Trupps</b><span>${a.town.homes - a.town.residents} Schlafplätze frei</span></div>` +
     `<div class="army-list">${a.units.map(u => unitButton(a, u)).join('')}</div>` +
+    office(a, 'guard') +
     (a.gather
       ? '<div class="row">' +
         button('gather', 'Abbrechen') +
@@ -612,18 +620,18 @@ const moods = ['aufgebracht', 'mürrisch', 'geduldig', 'zufrieden', 'Euch von He
 export const mood = (value: number) => moods[Math.min(4, Math.floor(value / 20))]
 function folk(a: App) {
   const t = a.town,
-    f = favour(a),
+    f = a.state.realm?.favour,
     free = t.homes - t.residents
   const seen = t.stock.flatMap((v, i) => (v || t.produced[i] || t.spent[i] ? [i] : []))
   return (
     `<div class="spread"><b>${t.residents} Einwohner</b><span>${free > 0 ? free + ' Schlafplätze frei' : 'Alle Betten belegt'}</span></div>` +
     (f
-      ? `<div class="mood"><span>${svg('heart')}</span><div><b>Die Leute sind ${mood(f.value)}.</b>${meter(f.value / 100)}${f.reasons.map(r => '<small>' + escape(r) + '</small>').join('')}</div></div>`
+      ? `<div class="mood"><span>${svg('heart')}</span><div><b>Die Leute sind ${mood(f.value)}.</b>${meter(f.value / 100)}${f.reasons.map(r => '<small class="' + (r.delta < 0 ? 'woe' : 'weal') + '">' + svg(r.delta < 0 ? 'down' : 'up') + escape(r.text) + '</small>').join('')}</div></div>`
       : '') +
     (a.state.realm
-      ? kitchen(a)
+      ? kitchen(a) + office(a, 'table')
       : tip(
-          `Dorf und Wache verzehren zusammen rund ${Math.ceil((t.residents + a.units.length) / 9)} Brot alle 45 Sekunden. Hunger lähmt Hand und Schwert.`
+          `Dorf und Wache verzehren zusammen rund ${Math.ceil((t.residents + a.units.length) / 9)} Speise alle 45 Sekunden. Hunger lähmt Hand und Schwert.`
         )) +
     sub('In den Speichern') +
     `<div class="stores">${seen.map(i => `<span data-tip="${t.produced[i]} erzeugt · ${t.spent[i]} verbraucht">${goodIcon(i)}<b>${t.stock[i]}</b>${goods[i]}</span>`).join('')}</div>` +

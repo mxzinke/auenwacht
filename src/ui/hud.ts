@@ -11,7 +11,7 @@ import { counsel } from './counsel'
 import { dialog, landscapeName, heraldBanner } from './dialogs'
 import { Minimap, Overlay } from './field'
 import { almanac, dial, Dial, seasonLine, today, yearOf } from './calendar'
-import { dock, doorOf, favour, rank, relevant } from './doors'
+import { dock, doorOf, relevant } from './doors'
 import { envelope, matters } from './post'
 
 const source = new WeakMap<HTMLElement, string>()
@@ -66,7 +66,7 @@ function inventory(a: App) {
       ),
     ]
   })
-  const f = favour(a),
+  const f = a.state.realm?.favour,
     free = town.homes - town.residents
   items.push(
     action(
@@ -84,9 +84,9 @@ function inventory(a: App) {
         'panel:ledger',
         'Die Leute sind ' + mood(f.value),
         svg('heart') + '<b>' + Math.round(f.value) + '</b>' + (f.trend ? svg(f.trend > 0 ? 'up' : 'down') : ''),
-        'stock favour' + (f.value < 30 ? ' short' : ''),
+        'stock favour' + (f.mood === 'sore' ? ' short' : ''),
         false,
-        ['Die Leute sind ' + mood(f.value) + '.', ...f.reasons].join(' ')
+        ['Die Leute sind ' + mood(f.value) + '.', ...f.reasons.map(r => r.text + '.')].join(' ')
       )
     )
   return items.join('')
@@ -340,7 +340,7 @@ export class Hud {
     const s = a.state
     const fortress = stronghold(s, a.side, a.nearbyCastle)
     if (select('stronghold').textContent !== fortress) select('stronghold').textContent = fortress
-    patch(select('realm'), a.net ? (a.side ? 'Rot' : 'Blau') : (rank(a)?.name ?? landscapeName(s.land)))
+    patch(select('realm'), a.net ? (a.side ? 'Rot' : 'Blau') : (s.realm?.standing.name ?? landscapeName(s.land)))
     patch(select('inventory'), inventory(a))
     const day = today(s.tick, yearOf(a))
     patch(

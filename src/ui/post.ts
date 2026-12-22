@@ -1,11 +1,11 @@
 import type { App } from '../app'
-import type { Goods } from '../state'
-import { seasonIndex } from '../realm'
-import { action, can, cost, describe, escape, goods, svg, symbol } from './icons'
+import type { Goods, Kind, State } from '../state'
+import { seasonIndex, type Standing } from '../realm'
+import { action, art, can, cost, describe, escape, goods, svg, symbol } from './icons'
+import { descriptions } from './panels'
 import { houseMember, landName } from './names'
 import { errands, reliefOrder, reinforcements } from './fief'
 import { answerable, capacity, sealCount, wax } from './diet'
-import { steward } from './doors'
 
 interface Answer {
   label: string
@@ -25,7 +25,28 @@ export interface Matter {
   picture: string
   answers: Answer[]
   urgent?: boolean
+  /** Read once, nothing waits for an answer. */
+  news?: boolean
 }
+/** A trade that offers its services for the first time. */
+export const craft = (kind: Kind) => 'craft:' + kind
+/** News that an older chronicle has long taken for granted. */
+export const settled = ({ realm: r }: State) =>
+  r ? [...r.known.map(craft), ...Array.from({ length: r.standing.rank }, (_, i) => 'title:' + (i + 1))] : []
+/** What arrives as a letter needs no crier. */
+export function heralded(a: App, { tick, text }: State['log'][number]) {
+  const r = a.state.realm
+  if (!r) return false
+  return (
+    (tick === r.standing.since && r.standing.rank > 0 && text.includes('Ihr')) ||
+    a.catalog.march!.unlocks.some(u => u.text && text.endsWith(' · ' + u.text))
+  )
+}
+const wanting = (goals: Standing['goals']) =>
+  goals
+    .filter(g => g.have < g.need)
+    .map(g => g.text)
+    .join(', ') || 'nur noch ein ruhiger Tag'
 const relic = (i: number) => symbol(i, 'relic picture')
 const sum = (g: Goods) => g.reduce((x, y) => x + y, 0)
 const yearly = (g: Goods) => 'Alle zwei Minuten ' + describe(g).replaceAll(' · ', ', ')
@@ -39,7 +60,7 @@ export function matters(a: App): Matter[] {
   if (!r || !m || a.net) return []
   const list: Matter[] = []
   const lord = escape(a.homeName)
-  if (r.attack && steward(a)?.guard === false && !reinforcements(a)) {
+  if (r.attack && !r.steward.guard && !reinforcements(a)) {
     const raid = r.attack,
       ready = reliefOrder(a).length
     const place = raid.place === null ? lord : escape(m.places[raid.place].name)
@@ -69,9 +90,53 @@ export function matters(a: App): Matter[] {
       ],
     })
   }
+  // News is read once and then belongs to the annals.
+  const fresh = (id: string) => a.matter === id || !a.desk.read.includes(id)
+  const { rank, since, name, next, goals } = r.standing
+  if (rank && fresh('title:' + rank))
+    list.push({
+      id: 'title:' + rank,
+      from: 'Im Namen der Mark',
+      title: name,
+      story: escape(r.annals.find(e => e.tick === since)?.text ?? 'Ihr seid nun ' + name + '.'),
+      picture: relic(14),
+      news: true,
+      answers: [
+        {
+          label: 'So sei es',
+          effect: next
+            ? 'Der nächste Titel heißt ' + next + '. Es fehlt: ' + wanting(goals) + '.'
+            : 'Höher hinauf führt nur noch die Turmtreppe.',
+          act: 'dismiss',
+          worth: 0,
+        },
+      ],
+    })
+  for (const { kind, text } of m.unlocks) {
+    const id = craft(kind)
+    if (!text || !r.known.includes(kind) || kind === m.guide[r.chapter] || !fresh(id)) continue
+    if (a.town.buildings.some(b => b?.kind === kind)) continue
+    list.push({
+      id,
+      from: 'Der Vogt empfiehlt',
+      title: a.catalog.plans.find(p => p.kind === kind)!.name,
+      story: text,
+      picture: art(kind),
+      news: true,
+      answers: [
+        {
+          label: 'Einen Platz suchen',
+          effect: descriptions[kind],
+          act: 'tool:' + kind,
+          price: a.catalog.plans.find(p => p.kind === kind)!.price,
+          worth: 0,
+        },
+      ],
+    })
+  }
   // A young household has enough to learn without the quarrels of others.
   if (r.chapter < 3) return list
-  if (r.decree === null && s.tick >= 900 && !steward(a)?.court) {
+  if (r.decree === null && s.tick >= 900) {
     const turn = seasonIndex(s, m),
       c = m.nobles.cases[turn % m.nobles.cases.length]
     list.push({
@@ -174,7 +239,7 @@ export function matters(a: App): Matter[] {
       })),
     })
   // The first errand arrives by letter. Later ones simply wait at court.
-  const plea = r.quests === 0 && !r.wagons.length && !steward(a)?.court ? r.petitions[0] : undefined
+  const plea = r.quests === 0 && !r.wagons.length && !r.steward.court ? r.petitions[0] : undefined
   if (plea) {
     const [name, tale] = errands[plea.task]
     list.push({
@@ -296,7 +361,9 @@ export function letterCard(a: App) {
     (best && m.answers.length > 1
       ? action('entrust', 'Der Vogt soll entscheiden', svg('quill') + 'Der Vogt soll entscheiden', 'quiet', false, '')
       : '') +
-    action('dismiss', 'Später', 'Später', 'quiet', false, '') +
+    (m.id.startsWith('title:')
+      ? ''
+      : action('dismiss', 'Schließen', m.news ? 'Gut zu wissen' : 'Später', 'quiet', false, '')) +
     '</footer></article>'
   )
 }

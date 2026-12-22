@@ -141,6 +141,25 @@
 #dial .moon {
   fill: #f5efdc;
 }
+#dial .cloud {
+  fill: #e6e9e6;
+  opacity: var(--cloud, 0);
+  transition: opacity 1.5s;
+}
+#dial .rain {
+  fill: none;
+  stroke: #d6ecf5;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  opacity: 0;
+}
+#dial.raining .rain {
+  opacity: 1;
+}
+#dial.snowing .rain {
+  stroke-width: 3;
+  stroke-dasharray: 0.1 4;
+}
 #dial .hills {
   fill: #33422f;
 }

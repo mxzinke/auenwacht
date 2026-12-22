@@ -265,6 +265,14 @@
   border-top: 0;
 }
 
+.vignette .model {
+  width: 132px;
+  height: 132px;
+  margin: -12px 0;
+}
+.parchment footer > :only-child {
+  margin: 0 auto;
+}
 /* The chart of the march */
 #dialog.d-map {
   width: min(100%, calc((var(--tall) - 150px) * 1.246 + 28px), 1180px);

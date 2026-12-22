@@ -7,8 +7,8 @@ import { band, card, note, row } from './folio'
 const interest = [
   'Im Frühling bieten Bauleute mehr für Stein.',
   'Im Sommer brauchen die Schmiede Eisen.',
-  'Zur Ernte ist Brot auf dem Markt billiger.',
-  'Bei Frost sind Feuerholz und Brot teuer.',
+  'Zur Ernte ist Speise auf dem Markt billiger.',
+  'Bei Frost sind Feuerholz und Speise teuer.',
 ]
 
 export function exchange(a: App) {
@@ -73,11 +73,11 @@ export function kitchen(a: App) {
       '<span>' + name + '</span>' + price,
       'choice ration' + (i === b.next ? ' primary' : ''),
       i === b.next,
-      name + ' · ' + bread[i] + ' Brot'
+      name + ' · ' + bread[i] + ' Speise'
     )
   })
   const effect = b.short
-    ? 'Das Brot reichte zuletzt nicht für alle.'
+    ? 'Die Speise reichte zuletzt nicht für alle.'
     : b.cold
       ? 'In den Stuben fehlt Feuerholz.'
       : 'Zuletzt gab es ' + fare[b.serving] + '.'
@@ -87,18 +87,18 @@ export function kitchen(a: App) {
     band('Mahlzeit in ' + time(toMeal), need) +
       row(...choices) +
       (s.realm!.guilds.until[0] > when
-        ? note('Die Schenke gibt Dünnbier aus. Die Köchin spart ein Brot je Mahlzeit, bis auf das letzte.')
+        ? note('Die Schenke gibt Dünnbier aus. Die Köchin spart eine Portion je Mahlzeit, bis auf die letzte.')
         : '') +
       note(
         effect +
-          ' Die Wahl gilt von der nächsten Mahlzeit an. Schmale Kost, Kälte oder Mangel verlangsamen die Arbeit um ein Viertel. Ein Festmahl beschleunigt sie um ebenso viel.'
+          ' Schmale Kost, Kälte und Mangel bremsen die Arbeit um ein Viertel. Ein Festmahl beflügelt sie ebenso.'
       ) +
       note(
         winter
-          ? 'Im Winter kommen Brot für die langen Nächte und Holz für die Öfen hinzu.'
+          ? 'Im Winter kommen Speise für die langen Nächte und Holz für die Öfen hinzu.'
           : when < m.year / 4
-            ? 'Bis zum ersten Sommer zehrt Ihr noch vom Erbe. Dann braucht das Dorf mehr Brot.'
-            : 'Legt vor dem Winter genug Brot und Brennholz zurück.'
+            ? 'Bis zum ersten Sommer zehrt Ihr noch vom Erbe. Dann braucht das Dorf mehr Speise.'
+            : 'Legt vor dem Winter genug Speise und Brennholz zurück.'
       )
   )
 }

@@ -236,8 +236,20 @@
   flex: 1;
 }
 .mood small {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 7px;
   margin-top: 5px;
+}
+.mood small .sign {
+  width: 12px;
+  height: 12px;
+}
+.weal .sign {
+  color: #a9c77f;
+}
+.woe .sign {
+  color: var(--alarm);
 }
 .exchange {
   display: grid;
@@ -685,6 +697,9 @@ details.entry {
   width: 100%;
   min-height: 46px;
   text-align: left;
+}
+#panel .toggle {
+  margin: 14px 0 6px;
 }
 .toggle b,
 .toggle small {

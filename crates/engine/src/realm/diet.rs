@@ -327,7 +327,7 @@ impl Realm {
         self.record(
             game,
             format!(
-                "{} · Im Hofbuch liegt ein Brief für Euch. Lest ihn unter „Die fünf Siegel“.",
+                "{} · Ein Bote bringt einen Brief mit schwerem Siegel.",
                 tale.title
             ),
             Some(tale.place),
@@ -407,7 +407,7 @@ impl Realm {
             "ready",
         );
         if self.diet.count() == 3 {
-            self.record(game,"Drei Siegel am Pergament! Der Landtag ist eröffnet. Im Hofbuch könnt Ihr nun ein Amt für ein Jahr übernehmen.",None,"ready");
+            self.record(game,"Drei Siegel am Pergament! Der Landtag ist eröffnet. Bei Hofe könnt Ihr nun ein Amt für ein Jahr übernehmen.",None,"ready");
         }
         if self.diet.count() == 5 {
             self.record(game,"Alle fünf Häuser tragen Euer Wort mit. Die Mark verleiht Euch die Würde des Landvogts. Der Landtag wird Euch weiterhin rufen.",None,"ready");

@@ -360,16 +360,19 @@ impl Realm {
         if self.parish.working(2, game) {
             credit(&mut game.towns[0].stock, [0, 0, 0, 0, 0, 0, 2]);
         }
-        self.record(
-            game,
+        let name = place_name(&game.towns[0], q.place);
+        let text = if self.steward.errand == Some(q.id) {
             format!(
-                "{} · Bitte erfüllt. Euer Ansehen steigt um {}. Das Haus dankt Euch.",
-                place_name(&game.towns[0], q.place),
+                "{name} · Der Vogt hat die Bitte erfüllt. Euer Ansehen steigt um {}.",
                 q.fame
-            ),
-            Some(q.place),
-            "trade",
-        );
+            )
+        } else {
+            format!(
+                "{name} · Bitte erfüllt. Euer Ansehen steigt um {}. Das Haus dankt Euch.",
+                q.fame
+            )
+        };
+        self.record(game, text, Some(q.place), "trade");
     }
     pub(super) fn petition_step(&mut self, game: &mut Game) {
         if game.tick >= self.offers_after && game.tick.is_multiple_of(HZ) {

@@ -47,7 +47,7 @@ export type Selection = Hit | { type: 'troops'; ids: number[] }
 export type Picked = { at: Point; reason: string }
 export interface Settings {
   quality: Quality
-  /** Let the painter follow the measured pace of the drawing. */
+  /** The player has not chosen. The painter follows the machine. */
   auto: boolean
   detail: Detail
   mix: Mix
@@ -76,11 +76,14 @@ export function write(key: string, data: string) {
     return false
   }
 }
+/** Until the machine has shown what it can do. */
+export const suggested = (): Quality => (matchMedia('(pointer: coarse)').matches ? 'normal' : 'high')
 export function preferences(): Settings {
+  const quality = suggested()
   const fallback: Settings = {
-    quality: 'normal',
+    quality,
     auto: true,
-    detail: appearance(),
+    detail: appearance(quality),
     mix: { ...levels },
     sound: true,
     music: true,
@@ -95,7 +98,10 @@ export function preferences(): Settings {
       Object.entries(fallback).map(([key, value]) => [key, stored[key] ?? value])
     ) as unknown as Settings
     // Earlier editions had no such choice. Respect a deliberate one.
-    if (stored.auto === undefined) s.auto = !stored.quality || stored.quality === 'normal'
+    if (stored.auto === undefined) {
+      s.auto = !stored.quality || stored.quality === 'normal'
+      if (s.auto) s.quality = quality
+    }
     const volume = s.mix
     s.mix = { ...levels }
     for (const key of Object.keys(levels) as (keyof Mix)[]) {

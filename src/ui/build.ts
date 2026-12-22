@@ -28,6 +28,7 @@ function purpose(a: App, k: Kind) {
   const p = a.catalog.plans.find(p => p.kind === k)!
   if (k === 'house') return 'Vier Wohnplätze.'
   if (k === 'gable') return 'Sechs Wohnplätze, Wand an Wand.'
+  if (k === 'fisher') return 'Zwei Speise je Fuhre, ganz ohne Korn. Braucht ein Ufer.'
   if (k === 'mine') return 'Braucht eine Erzader in der Nähe.'
   if (p.output == null) return descriptions[k]
   const output = batch(a, p) + ' ' + goods[p.output]

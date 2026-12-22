@@ -5,7 +5,6 @@ import { action, escape, svg, type Sign } from './icons'
 import { objective } from './panels'
 import { firstNeed, reinforcements, reliefOrder } from './fief'
 import { sealCount } from './diet'
-import { steward } from './doors'
 
 /** What the steward says when a chapter of the foundation begins. */
 const calls = [
@@ -53,13 +52,13 @@ function lines(a: App): Word {
     const say = name + ' in Gefahr.',
       wait = raid.arrives - s.tick
     if (reinforcements(a)) return { say, label: 'Die Wache ist unterwegs', act: 'look-raid', urgent: true }
-    if (steward(a)?.guard) return { say, label: 'Der Vogt ruft die Wache', act: 'look-raid', urgent: true }
+    if (r.steward.guard) return { say, label: 'Der Vogt ruft die Wache', act: 'look-raid', urgent: true }
     return reliefOrder(a).length
       ? { say, label: 'Hilfe senden' + (wait > 0 ? ' · ' + time(wait) : ''), act: 'relief', urgent: true }
       : { say, label: 'Trupps wählen', act: 'panel:army', urgent: true }
   }
   if (r.borough.short)
-    return { say: 'Das Brot reicht nicht für alle.', label: 'Zur Küche', act: 'panel:ledger', urgent: true }
+    return { say: 'Die Speise reicht nicht für alle.', label: 'Zur Küche', act: 'panel:ledger', urgent: true }
   if (r.borough.cold)
     return { say: 'Die Stuben sind kalt.', label: 'Nach dem Holz sehen', act: 'panel:ledger', urgent: true }
   if (r.feast)

@@ -96,6 +96,13 @@ export function seasonLine(d: Day) {
   const f = feast(d)
   return f && f.gap <= 1 ? f.name : names[d.season]
 }
+function outside(a: App, { season }: Day) {
+  const { cloud, rain, wet } = a.world.air
+  if (rain > 0.06) return season === 3 ? 'Es schneit.' : 'Es regnet.'
+  if (cloud > 0.5) return 'Wolken ziehen über das Land.'
+  if (wet > 0.3 && season !== 3) return 'Der Regen ist abgezogen.'
+  return a.night > 0.5 ? 'Die Nacht ist klar.' : 'Der Himmel ist klar.'
+}
 export function almanac(a: App) {
   const d = today(a.state.tick, yearOf(a)),
     f = feast(d),
@@ -105,7 +112,7 @@ export function almanac(a: App) {
     '<h3>' +
     names[d.season] +
     '</h3><p>' +
-    escape(crops) +
+    (outside(a, d) + ' ' + escape(crops)) +
     '</p>' +
     (f
       ? '<p class="feast"><b>' +
@@ -131,6 +138,8 @@ export const dial = `<svg id="dial" viewBox="0 0 48 48" aria-hidden="true">
   <g clip-path="url(#sky-edge)">
     <circle id="sky" cx="24" cy="24" r="18"/>
     <g id="sky-hand"><circle class="sun" cx="24" cy="13.4" r="4.4"/><path class="moon" d="M27.6 37.4a4.6 4.6 0 1 1-5.4-6 5.4 5.4 0 0 0 5.4 6Z"/></g>
+    <path class="cloud" d="M12 27a5 5 0 0 1 1-9.900 7.500 7.500 0 0 1 14.200-1.600A5.900 5.900 0 0 1 33.500 27Z"/>
+    <path class="rain" d="M15 30l-1.500 4M21.500 30l-1.500 4M28 30l-1.500 4"/>
     <path class="hills" d="M4 29q8-6 15-2.4T32 26q6-2.6 12 1v18H4Z"/>
   </g>
   ${[0, 1, 2, 3].map(ring).join('')}
@@ -144,14 +153,21 @@ export class Dial {
     const angle = Math.round(a.sun * 57.29578),
       night = Math.round(a.night * 20) / 20,
       turn = Math.round(d.turn * 360)
-    const key = angle + '/' + night + '/' + turn
+    const { cloud, rain } = a.world.air,
+      gray = Math.round(cloud * 10) / 10
+    const key = [angle, night, turn, gray, rain > 0.06].join('/')
     if (key === this.shown) return
     this.shown = key
     const at = (id: string) => document.getElementById(id)!
     at('sky-hand').setAttribute('transform', `rotate(${angle} 24 24)`)
     at('year-hand').setAttribute('transform', `rotate(${turn} 24 24)`)
+    const face = at('dial')
+    face.style.setProperty('--cloud', String(gray > 0.35 ? gray : 0))
+    face.classList.toggle('raining', rain > 0.06)
+    face.classList.toggle('snowing', rain > 0.06 && d.season === 3)
     const dusk = Math.sin(Math.PI * night)
-    at('sky').style.fill = `hsl(${205 - dusk * 175} ${48 - night * 12}% ${70 - night * 55 - dusk * 6}%)`
+    at('sky').style.fill =
+      `hsl(${205 - dusk * 175} ${(48 - night * 12) * (1 - gray * 0.5)}% ${70 - night * 55 - dusk * 6}%)`
     document.querySelectorAll('#dial .quarter').forEach((el, i) => el.classList.toggle('now', i === d.season))
   }
 }
