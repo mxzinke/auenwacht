@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+const patience = Number(process.env.PATIENCE || 1)
 
 const button = (p: Page, id: string) => p.locator('[data-do="' + id + '"]:visible').first()
 
@@ -19,7 +20,7 @@ test('Zwei Briefe, zwei Burgen und ein gemeinsamer Ausgang ohne Vermittler', asy
       })
       await p.addInitScript(() => localStorage.setItem('auenwacht.settings.1', JSON.stringify({ quality: 'low' })))
       await p.goto(baseURL!)
-      await expect(p.locator('#splash')).toBeHidden({ timeout: 45000 })
+      await expect(p.locator('#splash')).toBeHidden({ timeout: 45000 * patience })
       await button(p, 'dialog:lan').click()
     }
     await button(blue, 'dialog:invite').click()
@@ -45,7 +46,7 @@ test('Zwei Briefe, zwei Burgen und ein gemeinsamer Ausgang ohne Vermittler', asy
     expect(reply.startsWith('Auenwacht:')).toBe(true)
     await blue.getByLabel('Antwort', { exact: true }).fill(reply)
     await blue.getByRole('button', { name: 'Antwort lesen' }).click()
-    await Promise.all([blue, red].map(p => expect(p.locator('#dialog')).toBeHidden({ timeout: 45000 })))
+    await Promise.all([blue, red].map(p => expect(p.locator('#dialog')).toBeHidden({ timeout: 45000 * patience })))
     await expect(blue.locator('#realm')).toContainText('Blau')
     await expect(red.locator('#realm')).toContainText('Rot')
     await button(red, 'dialog:menu').click()

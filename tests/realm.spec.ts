@@ -1,8 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 import type { State } from '../src/state'
+const patience = Number(process.env.PATIENCE || 1)
 
 const button = (page: Page, id: string) => page.locator('[data-do="' + id + '"]:visible').first()
-const shown = (page: Page) => expect(page.locator('#splash')).toBeHidden({ timeout: 45000 })
+const shown = (page: Page) => expect(page.locator('#splash')).toBeHidden({ timeout: 45000 * patience })
 /** One button walks through the three paces. */
 async function pace(page: Page, to: 1 | 2 | 4) {
   const key = page.locator('[data-do="pace"]')
@@ -58,11 +59,11 @@ test('Hirschmark · vom unbeschriebenen Lehen bis zur Rettung von Erlenheim', as
   await expect(button(page, 'build-here')).toBeEnabled()
   await button(page, 'build-here').click()
   await pace(page, 4)
-  await expect(page.locator('#quest')).toContainText('Steinbruch', { timeout: 35000 })
-  await expect(page.locator('#quest')).toContainText('Erlenheim in Gefahr', { timeout: 60000 })
+  await expect(page.locator('#quest')).toContainText('Steinbruch', { timeout: 35000 * patience })
+  await expect(page.locator('#quest')).toContainText('Erlenheim in Gefahr', { timeout: 60000 * patience })
   // The steward has already called the watch.
   await expect(page.locator('#quest')).toContainText(/Die Wache ist unterwegs|Der Vogt ruft die Wache/)
-  await expect(page.locator('#quest')).not.toContainText('Erlenheim in Gefahr', { timeout: 84000 })
+  await expect(page.locator('#quest')).not.toContainText('Erlenheim in Gefahr', { timeout: 84000 * patience })
   await button(page, 'pause').click()
   const result = await saved(page)
   expect(result.realm?.rescued).toBe(1)
@@ -203,7 +204,7 @@ test('Chronik · mit einer Abschrift weiterspielen und das frühere Lehen wieder
   await shown(page)
   await expect(button(page, 'start:realm')).toBeVisible()
   await button(page, 'start:realm').click()
-  await expect(page.locator('#inheritance')).toBeVisible({ timeout: 45000 })
+  await expect(page.locator('#inheritance')).toBeVisible({ timeout: 45000 * patience })
   await page.locator('#inheritance').fill('Silbersee')
   await button(page, 'enter').click()
   await button(page, 'dialog:menu').click()
@@ -213,7 +214,7 @@ test('Chronik · mit einer Abschrift weiterspielen und das frühere Lehen wieder
   await expect(button(page, 'load:2')).toContainText('Freies Spiel')
   await expect(button(page, 'load:3')).toContainText('Schwanenblick')
   await button(page, 'load:3').click()
-  await expect(page.locator('#stronghold')).toHaveText('Schwanenblick', { timeout: 45000 })
+  await expect(page.locator('#stronghold')).toHaveText('Schwanenblick', { timeout: 45000 * patience })
   const restored = await saved(page)
   expect(restored.towns[0].buildings).toEqual(state.towns[0].buildings)
   const other = await browser.newPage({ baseURL, viewport: { width: 820, height: 1180 }, hasTouch: true })
@@ -228,7 +229,7 @@ test('Chronik · mit einer Abschrift weiterspielen und das frühere Lehen wieder
     await expect(other.locator('#toast')).toContainText('verblasst')
     expect(await other.evaluate(() => localStorage.getItem('auenwacht.auto.1'))).toBeNull()
     await other.locator('#book-file').setInputFiles(await file.path())
-    await expect(other.locator('#arrival')).toBeHidden({ timeout: 45000 })
+    await expect(other.locator('#arrival')).toBeHidden({ timeout: 45000 * patience })
     await expect(other.locator('#stronghold')).toHaveText('Schwanenblick')
     const copy = await saved(other)
     expect(copy.towns[0].buildings).toEqual(state.towns[0].buildings)
@@ -279,7 +280,9 @@ test('Die Abschrift ersetzt eine vollständig verlorene Chronik, ein anderer Sch
   const s = JSON.parse(await readFile()) as State
   expect(s.towns[0].buildings[0]?.name).toBe('Rabenburg')
   await button(page, 'dismiss').click()
-  await expect.poll(async () => JSON.parse(await readFile()).tick, { timeout: 30000 }).toBeGreaterThan(s.tick)
+  await expect
+    .poll(async () => JSON.parse(await readFile()).tick, { timeout: 30000 * patience })
+    .toBeGreaterThan(s.tick)
   await page.evaluate(async () => {
     const dir = await navigator.storage.getDirectory()
     const file = await dir.getFileHandle('Rabenburg.auen')
@@ -306,7 +309,7 @@ test('Die Abschrift ersetzt eine vollständig verlorene Chronik, ein anderer Sch
   expect(await page.evaluate(() => localStorage.getItem('auenwacht.auto.1'))).toBeNull()
   await button(page, 'dialog:restore').click()
   await page.locator('#book-file').setInputFiles(path)
-  await expect(page.locator('#stronghold')).toHaveText('Rabenburg', { timeout: 45000 })
+  await expect(page.locator('#stronghold')).toHaveText('Rabenburg', { timeout: 45000 * patience })
   const restored = await saved(page)
   expect(restored.tick).toBeGreaterThan(s.tick)
   expect(restored.towns[0].buildings[0]?.name).toBe('Rabenburg')
@@ -390,7 +393,7 @@ test('Gasse · im Hochformat bauen und bei fehlendem Stein den Anbau verwehren',
       { kind: 'gable', at: [-10.5, -2.5] },
     ])
     await pace(page, 4)
-    await expect(page.locator('.stock.g7').first()).toContainText('/22', { timeout: 55000 })
+    await expect(page.locator('.stock.g7').first()).toContainText('/22', { timeout: 55000 * patience })
     await tap('pause')
     await page.touchscreen.tap(179, 846)
     await expect(page.locator('#panel')).toContainText('Bezugsfertig')
@@ -428,7 +431,7 @@ test('Die fünf Siegel · eine Antwort nach Erlenheim und ein Amt auf dem Landta
       await choose('dialog:restore')
       const story = first ? 'Die-letzte-Saat' : 'Die-fuenf-Siegel'
       await page.locator('#book-file').setInputFiles('docs/chroniken/' + story + '.auen')
-      await expect(page.locator('#arrival')).toBeHidden({ timeout: 45000 })
+      await expect(page.locator('#arrival')).toBeHidden({ timeout: 45000 * patience })
       await choose('pause')
       const panel = page.locator('#panel')
       if (first) {
@@ -448,7 +451,7 @@ test('Die fünf Siegel · eine Antwort nach Erlenheim und ein Amt auf dem Landta
         await choose('seal:0')
         await expect(panel).toContainText('Unterwegs')
         await pace(page, 4)
-        await expect(panel).toContainText('Besiegelt · Winterkorn', { timeout: 62000 })
+        await expect(panel).toContainText('Besiegelt · Winterkorn', { timeout: 62000 * patience })
         await choose('pause')
         const game = await saved(page)
         expect(game.realm?.diet.seals).toEqual([0, null, null, null, null])

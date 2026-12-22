@@ -3,9 +3,10 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
+const patience = Number(process.env.PATIENCE || 1)
 
 const action = (p: Page, id: string) => p.locator('[data-do="' + id + '"]:visible').first()
-const shown = (p: Page) => expect(p.locator('#splash')).toBeHidden({ timeout: 45000 })
+const shown = (p: Page) => expect(p.locator('#splash')).toBeHidden({ timeout: 45000 * patience })
 
 test('Herold empfiehlt die passende Ausgabe und merkt sich die Entscheidung', async ({ page }) => {
   await page.goto('./')
@@ -134,7 +135,7 @@ test('Einzug einer neuen Ausgabe erhält Chronik, zweite Tafel und Rückkehr ohn
     await page.bringToFront()
     edition = 'second'
     await page.evaluate(() => window.dispatchEvent(new Event('online')))
-    await expect(page.locator('.crown.tidings')).toBeVisible({ timeout: 45000 })
+    await expect(page.locator('.crown.tidings')).toBeVisible({ timeout: 45000 * patience })
     await action(page, 'dialog:menu').click()
     await action(page, 'dialog:herald').click()
     await action(page, 'edition:adopt').click()
@@ -142,7 +143,7 @@ test('Einzug einer neuen Ausgabe erhält Chronik, zweite Tafel und Rückkehr ohn
     await expect(page.locator('html')).toHaveAttribute('data-trial', 'first')
     await second.close()
     await action(page, 'edition:adopt').click()
-    await expect(page.locator('html')).toHaveAttribute('data-trial', 'second', { timeout: 45000 })
+    await expect(page.locator('html')).toHaveAttribute('data-trial', 'second', { timeout: 45000 * patience })
     await shown(page)
     await expect(action(page, 'enter')).toContainText('Weiterspielen')
     await action(page, 'enter').click()

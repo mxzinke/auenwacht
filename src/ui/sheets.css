@@ -902,6 +902,9 @@ input:not([type]) {
   }
 }
 @media (max-width: 640px) {
+  .tab {
+    padding-inline: 9px;
+  }
   #panel:not(.p-build) {
     top: auto;
     left: var(--left);

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import type { State } from '../src/state'
+const patience = Number(process.env.PATIENCE || 1)
 const button = (page: Page, id: string) => page.locator('[data-do="' + id + '"]:visible').first()
 /** One button walks through the three paces. */
 async function pace(page: Page, to: 1 | 2 | 4) {
@@ -15,7 +16,7 @@ async function readSave(page: Page): Promise<State> {
   return page.evaluate(() => JSON.parse(localStorage.getItem('auenwacht.game.1')!))
 }
 async function ready(page: Page) {
-  await expect(page.locator('#splash')).toBeHidden({ timeout: 45000 })
+  await expect(page.locator('#splash')).toBeHidden({ timeout: 45000 * patience })
   if (await page.locator('#arrival').isVisible()) {
     // The scenario tests below use the original river valley. New players
     // start in the much larger march, covered separately in realm.spec.ts.
@@ -25,8 +26,8 @@ async function ready(page: Page) {
       await button(page, 'dialog:new').click()
       await button(page, 'start:campaign').click()
     }
-    await expect(page.locator('#arrival')).toBeHidden({ timeout: 45000 })
-    await expect(page.locator('#splash')).toBeHidden({ timeout: 45000 })
+    await expect(page.locator('#arrival')).toBeHidden({ timeout: 45000 * patience })
+    await expect(page.locator('#splash')).toBeHidden({ timeout: 45000 * patience })
   }
   await expect(page.locator('#dock .door')).toHaveCount(4)
 }
@@ -132,7 +133,7 @@ test('iPad mit Schreibtischansicht · Wappen, Hochformat, Querformat und Hausbau
   try {
     const page = await ctx.newPage()
     await page.goto('./')
-    await expect(page.locator('#splash')).toBeHidden({ timeout: 45000 })
+    await expect(page.locator('#splash')).toBeHidden({ timeout: 45000 * patience })
     await expect(page.locator('#herald')).toContainText('Auf dem iPad behalten')
     await button(page, 'dialog:install').tap()
     await expect(page.locator('#dialog')).toContainText('Zum Home-Bildschirm')
@@ -200,7 +201,7 @@ test('Im Königsforst die Banner finden, einen Trupp entsenden und wieder sammel
   await button(page, 'door:guard').click()
   await page.locator('#panel .army-entry').first().click()
   await button(page, 'form:wedge').click()
-  await expect(button(page, 'take:0')).toBeEnabled({ timeout: 38000 })
+  await expect(button(page, 'take:0')).toBeEnabled({ timeout: 38000 * patience })
   await button(page, 'take:0').click()
   await pace(page, 1)
   const s = await readSave(page)

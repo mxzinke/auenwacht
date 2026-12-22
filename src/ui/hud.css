@@ -803,21 +803,23 @@
   }
   .stock {
     flex: none;
-    padding: 0 4px;
-    gap: 3px;
+    padding: 0 3px;
+    gap: 2px;
   }
   .stock .relic {
-    width: 21px;
-    height: 21px;
+    width: 19px;
+    height: 19px;
   }
   .stock b {
-    font-size: 15px;
+    font-size: 14.5px;
   }
   .g7 {
     margin-left: 0;
   }
   .stock:nth-child(n + 6) b small,
-  .stock:nth-child(6) ~ .stock b small {
+  .stock:nth-child(6) ~ .stock b small,
+  .favour .sign + b,
+  .favour b + .sign {
     display: none;
   }
   .door {
@@ -905,6 +907,10 @@
     width: 60px;
     height: auto;
     padding: 4px;
+  }
+  .stock b small,
+  .favour b + .sign {
+    display: none;
   }
   .door {
     height: 54px;

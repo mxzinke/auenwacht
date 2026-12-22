@@ -265,6 +265,9 @@
   border-top: 0;
 }
 
+.vignette img {
+  height: 92px;
+}
 .vignette .model {
   width: 112px;
   height: 112px;
@@ -431,6 +434,13 @@
   .vignette .relic {
     width: 78px;
     height: 78px;
+  }
+  .vignette img {
+    height: 68px;
+  }
+  .vignette .model {
+    width: 92px;
+    height: 92px;
   }
   .parchment h2 {
     font-size: 24px;

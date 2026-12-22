@@ -99,7 +99,7 @@ export function matters(a: App): Matter[] {
       from: 'Im Namen der Mark',
       title: name,
       story: escape(r.annals.find(e => e.tick === since)?.text ?? 'Ihr seid nun ' + name + '.'),
-      picture: relic(14),
+      picture: '<img src="./crest.svg" alt="">',
       news: true,
       answers: [
         {

@@ -80,7 +80,7 @@ export function kitchen(a: App) {
     ? 'Die Speise reichte zuletzt nicht für alle.'
     : b.cold
       ? 'In den Stuben fehlt Feuerholz.'
-      : 'Zuletzt gab es ' + fare[b.serving] + '.'
+      : 'Zuletzt gab es ' + ['schmale Kost', 'Alltagskost', 'ein Festmahl'][b.serving] + '.'
   const need = cost([fuel, 0, 0, 0, bread[b.next]], t.stock)
   return card(
     'Aus der Burgküche',
