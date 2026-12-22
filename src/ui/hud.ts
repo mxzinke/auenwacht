@@ -179,13 +179,23 @@ function status(a: App) {
     return action(
       'unfollow',
       'Blick lösen',
-      svg(a.following.who === 'pilgrim' ? 'book' : a.following.who === 'wagon' ? 'mark' : 'shield') +
+      svg(
+        a.following.who === 'person'
+          ? 'people'
+          : a.following.who === 'pilgrim'
+            ? 'book'
+            : a.following.who === 'wagon'
+              ? 'mark'
+              : 'shield'
+      ) +
         '<b>' +
-        (a.following.who === 'pilgrim'
-          ? 'Bei den Pilgern'
-          : a.following.who === 'wagon'
-            ? 'Beim Wagen'
-            : 'Trupp ' + a.following.id) +
+        (a.following.who === 'person'
+          ? 'Bei ' + a.folk.name
+          : a.following.who === 'pilgrim'
+            ? 'Bei den Pilgern'
+            : a.following.who === 'wagon'
+              ? 'Beim Wagen'
+              : 'Trupp ' + a.following.id) +
         '</b>' +
         svg('close'),
       'banner',
