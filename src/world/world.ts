@@ -1,15 +1,5 @@
 import * as T from 'three'
-import {
-  type Catalog,
-  type Point,
-  type State,
-  type Building,
-  built,
-  clamp,
-  dist,
-  mix,
-  radius,
-} from '../state'
+import { type Catalog, type Point, type State, type Building, built, clamp, dist, mix, radius } from '../state'
 import { paintKit, heraldry, surfaceLevel, surfacesOf, glassOf } from './materials'
 import { bridge, boundary } from './castle'
 import { ramparts, type Rampart } from './rampart'
