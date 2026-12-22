@@ -48,7 +48,7 @@ test('Hirschmark · vom unbeschriebenen Lehen bis zur Rettung von Erlenheim', as
   // Only what already matters is on the table.
   await expect(page.locator('#dock .door')).toHaveCount(1)
   await expect(page.locator('#quest')).toContainText('Willkommen auf Bärenfels am See')
-  await expect(page.locator('#day')).toContainText('1. März 1204')
+  await expect(page.locator('#day')).toContainText(/[12]\. März 1404/)
   await page.keyboard.press('m')
   await expect(page.locator('#chart')).toBeVisible()
   await expect(page.locator('.atlas [data-do="home"]')).toContainText('Bärenfels am See')
@@ -437,7 +437,8 @@ test('Gasse · im Hochformat bauen und bei fehlendem Stein den Anbau verwehren',
     await expect(page.locator('#splash')).toBeHidden({ timeout: 45000 * patience })
     if (!(await page.locator('#status').textContent())?.includes('ruht')) await tap('pause')
     await tap('door:build')
-    await tap('shelf:2')
+    // Houses stand on the town shelf of the march.
+    await tap('shelf:4')
     await tap('tool:gable')
     await tap('houses:1')
     // After leaving the prologue the view settles over the first castle.
@@ -454,7 +455,7 @@ test('Gasse · im Hochformat bauen und bei fehlendem Stein den Anbau verwehren',
       { kind: 'gable', at: [-10.5, -2.5] },
     ])
     await pace(page, 4)
-    await expect(page.locator('.stock.g7').first()).toContainText('/22', { timeout: 55000 * patience })
+    await expect(page.locator('.stock.residents').first()).toContainText('/22', { timeout: 55000 * patience })
     await tap('pause')
     await page.touchscreen.tap(179, 846)
     await expect(page.locator('#panel')).toContainText('Bezugsfertig')

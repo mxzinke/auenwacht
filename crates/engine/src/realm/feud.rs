@@ -33,7 +33,7 @@ const LORDS: [Lord; 5] = [
         name: "Ritter Wulf von Krähenstein",
         pride: 2,
         host: &[Rider, Spear, Rider, Bow, Ram, Rider, Sword],
-        least: 3,
+        least: 5,
         oath: "Wulf von Krähenstein schwört Urfehde. Er schenkt Euch eine Schar Reiter und verlangt die Feder zurück.",
     },
     Lord {
@@ -43,7 +43,7 @@ const LORDS: [Lord; 5] = [
         host: &[
             Crossbow, Halberd, Crossbow, Ram, Halberd, Crossbow, Sword, Halberd,
         ],
-        least: 5,
+        least: 6,
         oath: "Adelgund von Dornach schwört Urfehde und schickt sechs Armbrüste. Sie seien ohnehin aus der Mode.",
     },
     Lord {
@@ -282,10 +282,13 @@ impl Realm {
         let foe = &self.feuds.foes[lord];
         // Every year the stakes rise with the walls.
         let years = (game.tick / YEAR) as usize;
+        // A neighbour who drills many companies makes the others call up more.
+        let envy = trial.min(1) * (game.army(0).0.saturating_sub(6) / 3).min(4);
         let size = (l.least
             + foe.beaten as usize * 2
             + foe.met.min(2) as usize
             + trial.min(1) * 2
+            + envy
             + (years * (trial + 1) / 3).min(5))
         .saturating_sub(if foe.smug { 4 } else { 1 })
         .max(2);

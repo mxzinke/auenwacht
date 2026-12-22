@@ -1158,7 +1158,11 @@ export class People {
         this.kit.distantArm.emit(0.144 * d, shoulderHeight, 0, -0.139 - d * stride * 1.79)
         this.kit.distantLeg.emit(0.063 * d, hipHeight, 0, -d * stride * (clothes.skirt ? 0.78 : 2.25))
       }
-      if (load !== undefined) this.burden(load).emit()
+      // From afar the hand cart does without its turning wheels.
+      if (load === 12 || load === 13) {
+        this.war.cart.emit()
+        if (load === 12) this.war.block.emit()
+      } else if (load !== undefined) this.burden(load).emit()
       return
     }
     const walking = Math.min(1, pace)
@@ -3022,7 +3026,8 @@ export class People {
       tz = 0.5,
       toward = Math.atan2(tx, tz)
     const local = (x: number, z: number) => project(p, turn, x, z)
-    const seats = Math.min(3, 1 + stage)
+    // In the evening two or three sit together, whatever the size of the tree.
+    const seats = Math.min(3, Math.max(1 + stage, this.night > 0.08 ? 2 + (stage > 1 ? 1 : 0) : 0))
     for (let k = 0; k < seats; k++) {
       const a = toward + (k === 0 ? -0.62 : k === 1 ? 0.66 : Math.PI + 0.3)
       this.seated = true

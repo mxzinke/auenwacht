@@ -134,6 +134,8 @@ Ehe ein Heer aufbricht, will es frühstücken. Kundschafter melden Euch den **Pr
 
 Fällt das Tor, leert der Sieger einen Teil der Kammern. Verloren ist die Partie damit nicht. Er kommt beim nächsten Mal sogar mit weniger Leuten, weil er Euch unterschätzt.
 
+Auf „Ritterlich“ und „Eisern“ schauen die Nachbarn genau hin: Haltet Ihr mehr als acht Trupps, bringt der nächste Angreifer mehr Leute mit.
+
 ## Gesindel ohne Brief
 
 Sobald Eure Kammern etwas hergeben, spricht sich das auch bei Leuten herum, die nicht schreiben.

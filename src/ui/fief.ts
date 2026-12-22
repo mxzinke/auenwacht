@@ -1,14 +1,13 @@
 import { stronghold, landName, houseMember } from './names'
 import type { App } from '../app'
 import { estimate } from '../engine'
-import { built, dist, homes, time, type Kind, type Point, type Squad } from '../state'
+import { built, dist, engine, homes, ranged, time, type Kind, type Point, type Squad } from '../state'
 import { onGrid, snap } from './field'
 import {
   crop,
   plants,
   harvest,
   buildingTime,
-  masonry,
   domains,
   rankName,
   seats,
@@ -26,47 +25,43 @@ import { seals, estate, strip, capacity, errandLink } from './diet'
 import { pile } from './post'
 import { office } from './doors'
 import { today, yearOf } from './calendar'
+import { trialName } from './trial'
+import { greatWork } from './works'
+import { greatIssue } from './build'
 
 type Page = 'guide' | 'requests' | 'houses' | 'court' | 'parish' | 'annals'
 export type Leaf = Page | 'seals' | 'estate'
 const guides: [string, string, Point][] = [
-  [
-    'Das erste Holz',
-    'Ein Forsthaus am Waldrand liefert die Stämme für alle weiteren Bauten. Die Träger gehen zunächst zum Burgtor.',
-    [-14, -5],
-  ],
+  ['Das erste Holz', 'Ein Forsthaus am Waldrand liefert die Stämme für alles Weitere.', [-14, -5]],
   [
     'Ein festes Fundament',
-    'Steine brauchen wir für Häuser und Mauern. Legt den Steinbruch nah an einen Felsen.',
+    'Legt den Steinbruch nah an einen Felsen. Ohne Stein keine Häuser und keine Mauern.',
     [-13, -15],
   ],
   [
     'Unter einem Dach',
-    'Ein Wohnhaus bietet vier Menschen Platz. Dann können sich weitere Handwerker niederlassen.',
+    'Ein Wohnhaus bietet vier Menschen Platz. Erst dann ziehen weitere Handwerker zu.',
     [-6.5, 0.5],
   ],
-  [
-    'Die erste Saat',
-    'Auf den goldenen Wiesen wächst das Korn rascher. Bald brauchen wir eine Mühle, um es zu mahlen.',
-    [-11, 5],
-  ],
-  ['Im Wind', 'Ein Sack Korn wird in der Windmühle zu zwei Säcken Mehl. Haltet die Wege kurz.', [-1, 4]],
+  ['Die erste Saat', 'Auf den goldenen Wiesen wächst das Korn rascher. Danach braucht es eine Mühle.', [-11, 5]],
+  ['Im Wind', 'Die Windmühle macht aus einem Sack Korn zwei Säcke Mehl. Haltet die Wege kurz.', [-1, 4]],
   [
     'Brot für die Wache',
-    'Die Backstube backt zwei Laibe aus einem Sack Mehl. Das ist Speise für die Familien und die Wache.',
+    'Die Backstube backt zwei Laibe aus einem Sack Mehl. Davon leben Familien und Wache.',
     [-1, -8],
   ],
+  ['Ein Platz für Händler', 'Auf dem Markt tauscht Ihr Vorräte. Die Höfe ringsum lagern dort auch.', [-6, 6]],
+  ['Behauener Stein', 'Der Steinmetz macht aus Bruchstein Quader. Bergwerk und Schmiede wollen beides.', [-9, -11]],
   [
-    'Ein Platz für Händler',
-    'Auf dem Markt tauscht Ihr Vorräte. Er dient auch den umliegenden Höfen als Lager.',
-    [-6, 6],
+    'Erz aus dem Berg',
+    'Setzt das Bergwerk an eine Eisenader. Kupfer und Silber haben Zeit, der Schmied nicht.',
+    [4, -10],
   ],
-  ['Erz aus dem Berg', 'Baut die Eisenmine höchstens sieben Schritt von den rötlichen Erzadern entfernt.', [4, -10]],
-  [
-    'Hammer und Amboss',
-    'Die Schmiede liefert Waffen und Rüstzeug. Für einen Bogentrupp braucht Ihr außerdem drei freie Wohnplätze.',
-    [5, 5],
-  ],
+  ['Rauch im Wald', 'Der Köhler brennt Holz zu Kohle oder kocht Pech. Ohne Kohle schmilzt kein Erz.', [-16, -1]],
+  ['Feuer und Erz', 'Die Schmelzhütte macht aus Erz und Kohle Eisen, Kupfer oder Taler.', [2, -6]],
+  ['Hammer und Amboss', 'Der Schmied schmiedet aus Eisen Waffen und Rüstzeug für die Wache.', [5, 5]],
+  ['Drill', 'Auf dem Übungsplatz lernen Eure Leute Schwert und Hellebarde. Und wo vorn ist.', [8, 0]],
+  ['Glocken über dem Tal', 'Ernennt einen Baumeister und baut die Dorfkirche. Sie wächst Stufe um Stufe.', [-4, 9]],
 ]
 export const errands: Record<Errand, [string, string]> = {
   beams: ['Ein Dach vor dem Regen', 'Für das undichte Dach der Herberge fehlen Balken.'],
@@ -119,12 +114,12 @@ export function readyCompany(a: App, at: Point): Squad | undefined {
     dist(u.at, at) +
     (u.station !== null ? 120 : 0) +
     (a.state.realm!.wagons.some(w => w.guard === u.id) ? 120 : 0) +
-    (u.kind === 'bow' ? 5 : 0)
-  return a.units.filter(u => u.hp > 0 && u.kind !== 'ram').sort((u, v) => rank(u) - rank(v))[0]
+    (ranged(u.kind) ? 5 : 0)
+  return a.units.filter(u => u.hp > 0 && !engine(u.kind)).sort((u, v) => rank(u) - rank(v))[0]
 }
 function within(a: App, i: number) {
   return a.units.some(
-    u => u.hp > 0 && u.kind !== 'ram' && !u.entrance && dist(u.at, a.catalog.march!.places[i].at) < 8.5
+    u => u.hp > 0 && !engine(u.kind) && !u.entrance && dist(u.at, a.catalog.march!.places[i].at) < 8.5
   )
 }
 export function housingAdvice(a: App) {
@@ -156,7 +151,11 @@ export function firstNeed(a: App) {
   const kind = m.guide[r.chapter]
   if (!kind) return
   const plan = a.catalog.plans.find(p => p.kind === kind)!
-  const index = a.town.buildings.findIndex(b => b?.kind === kind || (kind === 'house' && b?.kind === 'gable'))
+  const index = a.town.buildings.findIndex(
+    b =>
+      (b?.kind === kind && (kind !== 'mine' || b.vein == null || b.vein === 0)) ||
+      (kind === 'house' && b?.kind === 'gable')
+  )
   const step = guides[r.chapter]
   const worker = kind !== 'market' && kind !== 'house'
   const noBeds = worker && a.town.homes <= a.town.residents
@@ -186,7 +185,7 @@ export function nextNeed(a: App) {
 }
 function answering(u: Squad, goal: Point) {
   return (
-    u.hp > 0 && u.kind !== 'ram' && (dist(u.at, goal) < 6 || (u.path.length > 0 && dist(u.path.at(-1)!, goal) < 5))
+    u.hp > 0 && !engine(u.kind) && (dist(u.at, goal) < 6 || (u.path.length > 0 && dist(u.path.at(-1)!, goal) < 5))
   )
 }
 export function reinforcements(a: App) {
@@ -201,12 +200,10 @@ export function reliefOrder(a: App) {
   const post = a.units.filter(u => answering(u, to)).length
   const sent = a.state.realm!.wagons.map(w => w.guard)
   const ready = a.units.filter(
-    u => u.hp && u.kind !== 'ram' && u.station === null && !sent.includes(u.id) && !answering(u, to)
+    u => u.hp && !engine(u.kind) && u.station === null && !sent.includes(u.id) && !answering(u, to)
   )
   const rank = (u: Squad) =>
-    dist(u.at, to) / (u.kind === 'rider' ? 1.5 : 1) +
-    (u.kind === 'bow' ? 5 : 0) +
-    (u.target || u.path.length ? 140 : 0)
+    dist(u.at, to) / (u.kind === 'rider' ? 1.5 : 1) + (ranged(u.kind) ? 5 : 0) + (u.target || u.path.length ? 140 : 0)
   return ready
     .sort((l, r) => rank(l) - rank(r))
     .slice(0, Math.max(1, raid.bands - post))
@@ -265,13 +262,15 @@ function guide(a: App) {
         band('Lohn', cost(m.welcome[r.chapter]) + ' + 1 Ansehen') +
         (index !== -1
           ? row(btn('site:' + index, plan.name + ' im Bau', true))
-          : reason
-            ? note(reason) +
-              (noBeds && can(a.catalog.plans.find(p => p.kind === 'house')!.price, a.town.stock)
-                ? row(btn('tool:house', 'Wohnhaus planen', true), btn('panel:build', 'Gebäude'))
-                : row(btn('panel:build', 'Gebäude'), btn('panel:trade', 'Markt')))
-            : paid(a, 'suggest', 'Bauplatz zeigen', plan.price) +
-              row(btn('tool:' + kind, 'Selbst einen Platz wählen')))
+          : kind === 'church' && r.works.master === null
+            ? row(btn('dialog:masters', 'Baumeister ernennen', true), btn('tool:' + kind, 'Bauplatz wählen'))
+            : reason
+              ? note(reason) +
+                (noBeds && can(a.catalog.plans.find(p => p.kind === 'house')!.price, a.town.stock)
+                  ? row(btn('tool:house', 'Wohnhaus planen', true), btn('panel:build', 'Gebäude'))
+                  : row(btn('panel:build', 'Gebäude'), btn('panel:trade', 'Markt')))
+              : paid(a, 'suggest', 'Bauplatz zeigen', plan.price) +
+                row(btn('tool:' + kind, 'Selbst einen Platz wählen')))
     )
   } else {
     first = card(
@@ -307,7 +306,7 @@ function guide(a: App) {
   const fort = points.find(({ p }) => p.kind === 'ruin')
   const t = r.standing
   return (
-    band(escape(t.name), 'Ansehen ' + r.renown) +
+    band(escape(t.name), 'Ansehen ' + r.renown + ' · ' + trialName(a.state.trial)) +
     (t.next
       ? card(
           'Der nächste Titel · ' + escape(t.next),
@@ -569,7 +568,7 @@ function court(a: App) {
             note('Der Ertrag kommt alle zwei Minuten bis zum Ende dieser Jahreszeit. Euer Ansehen wächst einmalig.')
         )
   const feast = r.feast?.house
-  const troops = a.units.filter(u => u.hp && u.kind !== 'ram' && dist(u.at, homes[0]) < 14).length
+  const troops = a.units.filter(u => u.hp && !engine(u.kind) && dist(u.at, homes[0]) < 14).length
   const blocked =
     a.town.buildings[0]!.rank === 0
       ? 'Für den Festsaal fehlt noch der Palas.'
@@ -893,16 +892,19 @@ export function castlePage(a: App) {
       : j === 1 && !r.houses.some(h => h.ally)
         ? 'Schließt zuerst ein Bündnis.'
         : ''
+  const master = greatIssue(a, 'raise')
   const raise = b.masons
-    ? band('Ausbau zur ' + rankName[j + 1], time(masonry(a.state, b.masons))) + meter(1 - b.masons / m.work[j])
+    ? greatWork(a, i)
     : note(
         'Nächste Stufe · ' +
           m.reach[j + 1] +
           ' Schritt Bauland, zwei Wohnplätze mehr und stärkere Schützen.' +
           (j === 0 && i === 0 ? ' Im Saal könnt Ihr Feste feiern.' : '')
       ) +
-      paid(a, 'serve:raise:' + i, rankName[j + 1] + ' bauen', m.upgrade[j], !req) +
-      (req ? note(req) : '')
+      (master === 'Baumeister nötig' && !req
+        ? row(btn('dialog:masters', 'Baumeister ernennen', true)) + note('Ohne Baumeister wächst keine Mauer.')
+        : paid(a, 'serve:raise:' + i, rankName[j + 1] + ' bauen', m.upgrade[j], !req && !master) +
+          (req || master ? note(req || master) : ''))
   return switcher + card(heading, benefit + raise + change)
 }
 
@@ -935,6 +937,10 @@ export async function suggest(a: App) {
     return
   }
   const { kind, step, reason } = current
+  if (kind === 'church' && a.state.realm?.works.master === null) {
+    await a.act('dialog:masters')
+    return
+  }
   if (reason) {
     a.hud.notify(reason, true)
     return
@@ -954,6 +960,16 @@ export async function suggest(a: App) {
       ])
     }
   }
+  // The commission wants iron. Copper and silver can wait, the smith cannot.
+  const iron = kind === 'mine' ? (a.catalog.ground.veins ?? []).filter(v => v.metal === 0) : []
+  const beside = iron
+    .sort((x, y) => dist(x.at, homes[0]) - dist(y.at, homes[0]))
+    .flatMap(v => {
+      const far = Math.max(1, dist(v.at, homes[0])),
+        k = Math.min(1, 3 / far)
+      return [snap([v.at[0] + (homes[0][0] - v.at[0]) * k, v.at[1] + (homes[0][1] - v.at[1]) * k]), snap(v.at)]
+    })
+  if (beside.length) choices.unshift(...beside)
   const near = outcrops(a, kind),
     wants = near.length > 0
   choices.push(...near)
@@ -963,6 +979,10 @@ export async function suggest(a: App) {
     try {
       const p = await estimate(a.state, 0, { type: 'build', kind, at })
       if (!p.building || p.blocked.length) continue
+      if (iron.length && p.building.vein !== 0) {
+        fallback ??= at
+        continue
+      }
       if (wants && !p.building.rich) {
         fallback ??= at
         continue

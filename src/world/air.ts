@@ -77,6 +77,11 @@ vec3 heaven(vec3 ray,float time){
     float ahead=texture2D(uClouds,g+uSun.xz*.021).r;
     float lit=clamp(.62+1.7*(d-ahead)+.5*pow(facing,4.),.18,1.35);
     c=mix(c,uMist*.62+uSunlight*.34*lit,cloud*.86);
+    // Lightning lights the billows from within, strongest in their bellies.
+    if(uCover.z>.001){
+      float billow=smoothstep(.35,.75,texture2D(uClouds,q*.05+floor(time*.33)*.371).g);
+      c+=vec3(.6,.64,.86)*uCover.z*cloud*(.3+.9*smoothstep(.3,.8,d))*(.25+1.5*billow);
+    }
   }
   return c;
 }
@@ -178,6 +183,12 @@ export class Air {
     uRain: { value: 0 },
     /** How soaked the ground still is. Dries long after the last drop. */
     uWet: { value: 0 },
+    /** x puddles, y snow on the ground, z fallen leaves, w drops falling now. */
+    uGround: { value: new T.Vector4() },
+    /** Wind towards x, z, strength 0..1 and the clock of the gust fronts. */
+    uWind: { value: new T.Vector4(1, 0, 0.15, 0) },
+    /** One metre in the texture space of the landscape. */
+    uSpan: { value: new T.Vector2(1 / 300, 1 / 240) },
     uExposure: { value: 1 },
     uBrush: { value: 0.6 },
   }
@@ -186,6 +197,13 @@ export class Air {
   cloud = 0
   rain = 0
   wet = 0
+  /** Storm clouds swallowing the light, valley fog, falling snow. */
+  dark = 0
+  fog = 0
+  snow = 0
+  /** A stroke lights the scene; distant lightning only the clouds. */
+  flash = 0
+  glow = 0
   readonly sky = new T.Color()
   readonly soil = new T.Color()
   power = 1
@@ -236,9 +254,12 @@ export class Air {
       exposure += mood.exposure * weight
       valley += mood.valley * weight
     }
-    // A closed sky takes the sun away and spreads its light evenly.
-    this.power = power * (1 - 0.72 * gray)
-    this.ambient = ambient * (1 + 0.12 * gray)
+    // A closed sky takes the sun away and spreads its light evenly. Storm
+    // clouds swallow it, but the town must stay readable underneath.
+    const dark = this.dark
+    this.power = power * (1 - 0.72 * gray) * (1 - 0.8 * dark)
+    this.ambient = ambient * (1 + 0.12 * gray) * (1 - 0.48 * dark) + 1.5 * this.flash
+    exposure *= 1 + 0.07 * dark
     const dull = (c: T.Color, k: number) => {
       const l = 0.21 * c.r + 0.72 * c.g + 0.07 * c.b
       c.lerp(pick.setRGB(l * 0.94, l * 0.99, l * 1.06), k)
@@ -249,13 +270,41 @@ export class Air {
     into.zenith.lerp(into.mist, gray * 0.6)
     into.mist.multiplyScalar(1 - 0.2 * this.rain)
     if (season === 3) into.mist.lerp(pick.setHex(0xdfe9f2).multiplyScalar(mix(1, 0.12, night)), 0.3)
+    // Slate under a thunderhead, white in driving snow, pearl in fog.
+    const slate = pick.setRGB(0.36, 0.41, 0.5)
+    into.mist.lerp(slate.multiplyScalar(mix(1, 0.25, night)), dark * 0.75)
+    into.zenith.lerp(pick.setRGB(0.17, 0.2, 0.27).multiplyScalar(mix(1, 0.3, night)), dark * 0.85)
+    into.sky.lerp(pick.setRGB(0.55, 0.62, 0.78), dark * 0.5)
+    into.mist.lerp(
+      pick.setRGB(0.78, 0.82, 0.86).multiplyScalar(mix(1, 0.15, night)),
+      this.snow * 0.45 + this.fog * 0.4
+    )
+    into.sun.multiplyScalar(1 - 0.3 * this.fog)
+    if (this.flash > 0) {
+      const f = this.flash
+      // Lightning is cold: blue-white, no warmth left in the ground light.
+      into.sky.lerp(pick.setRGB(0.7, 0.78, 1), Math.min(1, f))
+      into.soil.lerp(pick.setRGB(0.42, 0.46, 0.6), Math.min(1, f))
+      into.mist.lerp(pick.setRGB(0.6, 0.66, 0.88), f * 0.55)
+      into.zenith.lerp(pick.setRGB(0.42, 0.46, 0.66), f * 0.5)
+      into.lights.lerp(pick.setRGB(0.86, 0.92, 1.08), f)
+    }
     u.uNight.value = night
     u.uExposure.value = exposure
     u.uRain.value = this.rain
     u.uWet.value = season === 3 ? 0 : this.wet
     const autumn = [1, 0.8, 1.6, 1.35][season] ?? 1
-    u.uValley.value.set(valley * autumn * (1 + 1.6 * this.rain), 1.55)
-    u.uCover.value.set(mix(0.6, 0.3, this.cloud), 0.62 * (1 - night * 0.6) * (1 - gray * 0.7), 0, 0)
+    // Fog rises from the meadows and lies low over the water.
+    u.uValley.value.set(
+      valley * autumn * (1 + 1.6 * this.rain) + 0.075 * this.fog + 0.02 * this.snow,
+      1.55 + 1.1 * this.fog
+    )
+    u.uCover.value.set(
+      mix(0.6, 0.3, this.cloud),
+      0.62 * (1 - night * 0.6) * (1 - gray * 0.7),
+      this.glow + this.flash * 0.6,
+      0
+    )
     this.threshold = mix(1.05, 0.5, night)
   }
   dispose() {
