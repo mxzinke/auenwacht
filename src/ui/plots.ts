@@ -4,7 +4,7 @@ import { dist, engine, time, type Point, type State } from '../state'
 import { speak } from '../audio'
 import book from '../folk/lines.json'
 import { today, yearOf } from './calendar'
-import { action, cost, escape } from './icons'
+import { action, cost, escape, svg, stat } from './icons'
 import { feudChip, lordColours } from './feud'
 import { portrait } from './works'
 
@@ -187,15 +187,15 @@ export function plotNews(a: App, now: PlotStand, old: PlotStand | undefined): st
 }
 
 /** The answers of the lord, in the letter. */
-function answer(act: string, title: string, body: string, off = '') {
-  return action(
-    act,
-    title,
-    '<b>' + title + '</b>' + body + (off ? '<small class="obstacle">' + off + '</small>' : ''),
-    'answer',
-    !!off,
-    ''
-  )
+function answer(
+  act: string,
+  title: string,
+  icon: 'shield' | 'eye' | 'back' | 'chest' | 'sword',
+  info: string,
+  off = '',
+  reason = ''
+) {
+  return action(act, title, '<b>' + svg(icon) + ' ' + title + '</b>' + reason, 'answer', !!off, off || info)
 }
 const later = (label = 'Später', act = 'dismiss') =>
   action(act, label, label, 'quiet', false, '').replace('<button ', '<button data-focus ')
@@ -229,14 +229,21 @@ function casks(a: App, p: Plot) {
       today(p.begun, yearOf(a)).text +
       '</small><h2>Ein Fasshändler</h2>' +
       (line ? '<blockquote>„' + escape(line.text) + '“</blockquote>' : '') +
-      '<dl class="feud-facts"><dt>Ladung</dt><dd>Zwölf Fässer</dd><dt>Torwache</dt><dd>' +
+      '<dl class="feud-facts"><dt>Ladung</dt><dd>12 Fässer</dd><dt>Torwache</dt><dd>' +
       escape(m.plots.clues[p.clue] ?? '') +
       '</dd><dt>Geduld</dt><dd>' +
       time(Math.max(0, p.until - s.tick)) +
-      ' <small>dann fährt er weiter</small></dd></dl><div class="answers">' +
-      answer('parley:0', 'Hereinlassen', '<small>Ware für die Burg, wenn alles mit rechten Dingen zugeht.</small>') +
-      answer('parley:1', 'In die Fässer schauen', '<small>Ein Trupp am Tor klopft jedes Fass ab.</small>', look) +
-      answer('parley:2', 'Weiterschicken', '<small>Kein Gewinn, kein Ärger.</small>') +
+      '</dd></dl><div class="answers">' +
+      answer('parley:0', 'Hereinlassen', 'shield', 'Ware für die Burg, wenn alles mit rechten Dingen zugeht.') +
+      answer(
+        'parley:1',
+        'Fässer prüfen',
+        'eye',
+        'Ein Trupp am Tor klopft jedes Fass ab.',
+        look,
+        look ? stat('shield', look, '0/1', true) : ''
+      ) +
+      answer('parley:2', 'Weiterschicken', 'back', 'Kein Gewinn, kein Ärger.') +
       '</div><footer>' +
       later() +
       '</footer>'
@@ -272,22 +279,21 @@ function hostage(a: App, p: Plot) {
       '</small></dd><dt>Lösegeld</dt><dd>' +
       (price ? cost(purse, s.towns[0].stock) : 'Nichts mehr') +
       ' <small>' +
-      (p.ransom > 0
-        ? 'vier Taler weniger in ' + time(next)
-        : 'Wartet Ihr, legen sie ' + m.plots.bounty + ' Taler drauf.') +
+      (p.ransom > 0 ? '−4 Taler in ' + time(next) : 'Wartet Ihr, legen sie ' + m.plots.bounty + ' Taler drauf.') +
       '</small></dd></dl><div class="answers">' +
       answer(
         'parley:0',
         price ? 'Zahlen' : 'Abholen',
-        price
-          ? '<small>' + name + ' kommt sofort heim. Kunz kauft sich davon neue Fackeln.</small>'
-          : '<small>' + name + ' kostet nichts mehr. Kunz hilft beim Tragen.</small>',
-        short
+        'chest',
+        name + ' kommt sofort heim.',
+        short,
+        short ? stat('chest', short, s.towns[0].stock[COINS] + '/' + price, true) : ''
       ) +
       answer(
         'plot-free',
         'Befreien',
-        '<small>Schlagt die Wachen im Lager, dann geht ' + name + ' umsonst nach Hause.</small>'
+        'sword',
+        'Schlagt die Wachen im Lager, dann geht ' + name + ' umsonst nach Hause.'
       ) +
       '</div><footer>' +
       later('Abwarten', 'plot-wait') +

@@ -1,7 +1,8 @@
+import { fold } from './folio'
 import type { App } from '../app'
-import { built, time, type Fort, type Goods, type Kind } from '../state'
+import { built, time, dist, segment, between, type Building, type Fort, type Goods, type Kind } from '../state'
 import { crop } from '../realm'
-import { action, art, cost, describe, escape, goods, iconBtn, svg } from './icons'
+import { action, art, cost, describe, escape, goods, iconBtn, svg, beds, help, stat } from './icons'
 import { fortType, lineTool } from './field'
 import { knows } from './doors'
 import type { Tool } from './settings'
@@ -122,7 +123,7 @@ export function band(a: App) {
           p.name +
           '</b>' +
           (at >= 0
-            ? '<small>Zum Bau</small>'
+            ? svg('center')
             : issue
               ? '<small class="wait">' + issue + '</small>'
               : cost(p.price, a.town.stock)),
@@ -154,7 +155,7 @@ export function band(a: App) {
       action(
         'tool:ring',
         'Stadtmauer',
-        art('stone') + '<b>Stadtmauer</b><small>Rings um die Siedlung</small>',
+        art('stone') + '<b>Stadtmauer</b><small>Ring mit Toren</small>',
         'ware',
         false,
         'Der Baumeister schlägt einen Ring mit Toren vor. Oder Ihr zieht ihn selbst.'
@@ -183,7 +184,7 @@ export function band(a: App) {
           .join('') +
         '</nav>') +
     '<span class="free">' +
-    (free > 0 ? free + (free === 1 ? ' Schlafplatz frei' : ' Schlafplätze frei') : 'Kein Schlafplatz frei') +
+    beds(free) +
     '</span>' +
     (roads ? action('panel:paths', 'Alle Wege', 'Alle Wege', 'quiet', false, '') : '') +
     iconBtn('close', 'Schließen', 'close', 'tiny') +
@@ -193,29 +194,90 @@ export function band(a: App) {
   )
 }
 
+// Mirror Town::unpaved_length: common sections are paid only once.
+// For the same open sheet, only a new route or fresh paving changes the sum.
+export function paving(a: App, b: Building, site: number, compact = false) {
+  const town = a.town
+  let unpaid = 0
+  for (let i = 1; i < b.path.length; i++) {
+    const start = b.path[i - 1],
+      end = b.path[i]
+    const distance = dist(start, end),
+      steps = Math.max(1, Math.ceil(distance))
+    for (let j = 0; j < steps; j++) {
+      const point = between(start, end, (j + 0.5) / steps)
+      if (!town.paving.some(road => road.some((to, k) => k > 0 && segment(point, road[k - 1], to) < 0.7)))
+        unpaid += distance / steps
+    }
+  }
+  const stones = Math.ceil(unpaid / 3)
+  const name = buildingName(a, b.kind)
+  const reason = !b.travel
+    ? 'Weg versperrt'
+    : unpaid <= 0.01
+      ? 'Schon gepflastert'
+      : town.paving.length >= (a.state.realm ? 320 : 100)
+        ? 'Alle Pflasterer sind am Werk'
+        : ''
+  const value = reason
+    ? stat(!b.travel ? 'lock' : unpaid <= 0.01 ? 'check' : 'time', reason)
+    : cost([0, stones], town.stock)
+  return action(
+    'pave:' + site,
+    name + ' pflastern',
+    (compact ? svg('hammer') : 'Pflastern') + value,
+    'choice' + (compact ? '' : ' primary'),
+    !!reason || stones > town.stock[1],
+    reason || 'Pflastern · ' + stones + ' Stein · spart ein Drittel der Wegzeit'
+  )
+}
+
 export function paths(a: App) {
-  const t = a.town
+  const routes = new Map<Kind, string[]>()
+  a.town.buildings.forEach((b, i) => {
+    if (!b || !built(b) || ['market', 'castle', 'house', 'gable'].includes(b.kind)) return
+    const name = buildingName(a, b.kind)
+    const list = routes.get(b.kind) ?? []
+    list.push(
+      action('site:' + i, name, art(b.kind) + '<span>' + name + ' № ' + i + '</span>', 'route') +
+        '<small>' +
+        (b.travel ? time(b.travel) : 'Versperrt') +
+        '</small>' +
+        paving(a, b, i, true)
+    )
+    routes.set(b.kind, list)
+  })
+  const groups = a.state.realm ? realmShelves : shelves
   return (
-    '<header class="panel-top"><h2>Wege</h2>' +
+    '<header class="panel-top">' +
+    art('road') +
+    '<h2>Wege</h2>' +
+    help('Auf Pflaster sparen die Träger ein Drittel der Zeit. Gemeinsame Wege bezahlt Ihr nur einmal.') +
     iconBtn('close', 'Schließen', 'close', 'tiny') +
-    '</header><p class="hint">Auf Pflaster sparen die Träger ein Drittel der Zeit. Gemeinsame Wege bezahlt Ihr nur einmal.</p>' +
-    '<div class="row">' +
-    action('tool:road', 'Weg ziehen', 'Weg ziehen', 'choice primary', false, '1 Stein je 3 Schritt') +
-    '</div><div class="route-list">' +
-    t.buildings
-      .map((b, i) => {
-        if (!b || !built(b) || ['market', 'castle', 'house', 'gable'].includes(b.kind)) return ''
-        const name = buildingName(a, b.kind)
-        return (
-          action('site:' + i, name, art(b.kind) + '<span>' + name + '</span>', 'route', false, '') +
-          '<small>' +
-          (b.travel ? time(b.travel) : 'Versperrt') +
-          '</small>' +
-          action('pave:' + i, name + ' pflastern', 'Pflastern', 'choice', !b.travel, '')
-        )
+    '</header><div class="row">' +
+    action(
+      'tool:road',
+      'Weg ziehen',
+      'Weg ziehen' + cost([0, 1]) + ' / 3 Schritt',
+      'choice primary',
+      false,
+      'Ein Stein je drei Schritt'
+    ) +
+    '</div>' +
+    groups
+      .map((group, i) => {
+        const list = [...routes].filter(([kind]) => shelfOf(a, kind) === i).flatMap(([, items]) => items)
+        return list.length
+          ? fold(
+              'paths-' + i,
+              group,
+              '<div class="route-list">' + list.join('') + '</div>',
+              'path',
+              stat('home', 'Betriebe', list.length)
+            )
+          : ''
       })
-      .join('') +
-    '</div>'
+      .join('')
   )
 }
 

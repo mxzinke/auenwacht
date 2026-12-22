@@ -4,7 +4,7 @@ import { time, type Point, type Troop } from '../state'
 import { speak } from '../audio'
 import book from '../folk/lines.json'
 import { today, yearOf } from './calendar'
-import { action, can, cost, escape, goods } from './icons'
+import { action, can, cost, escape, svg, stat } from './icons'
 import { toastOffer } from './cellar'
 
 type Letter = NonNullable<Realm['feuds']['letter']>
@@ -113,7 +113,7 @@ function facts(a: App, l: Letter, f: Feud | null | undefined) {
       '</small></dd><dt>Forderung</dt><dd>' +
       cost(f.demand, a.town.stock) +
       '</dd><dt>Heer</dt><dd>' +
-      hostLine(f.host) +
+      hostLine(f.host).replaceAll(/Trupps? /g, '') +
       (f.tipsy ? ' <small>angeheitert</small>' : '') +
       '</dd></dl>'
     )
@@ -140,14 +140,14 @@ function toastAnswer(a: App) {
     t.act,
     t.title,
     '<b>' +
+      svg('trade') +
+      ' ' +
       t.title +
-      '</b><small>' +
-      t.line +
-      '</small>' +
-      (t.short ? '<small class="obstacle">' + t.short + '</small>' : ''),
+      '</b>' +
+      stat('sword', 'Kampfkraft nach dem Umtrunk', t.strength + ' %', !!t.short),
     'answer',
     !!t.short,
-    ''
+    t.short || t.line
   )
 }
 
@@ -163,29 +163,23 @@ export function feudLetter(a: App) {
   let answers: string
   const dare = lord.key === 'adelgund' ? 'Die soll nur kommen' : 'Der soll nur kommen'
   if (open) {
-    const short = f.demand.flatMap((n, i) => (n > a.town.stock[i] ? [n - a.town.stock[i] + ' ' + goods[i]] : []))
     answers =
       '<div class="answers">' +
       action(
         'answer:pay',
         'Zahlen',
-        '<b>Zahlen</b>' +
-          cost(f.demand, a.town.stock) +
-          '<small>Das Heer bleibt daheim. Der nächste Brief verlangt mehr.</small>' +
-          (short.length ? '<small class="obstacle">Es fehlen ' + short.join(' und ') + '.</small>' : ''),
+        '<b>' + svg('chest') + ' Zahlen</b><small>Frieden · nächste Forderung höher</small>',
         'answer',
         !can(f.demand, a.town.stock),
-        ''
+        'Das Heer bleibt daheim. Der nächste Brief verlangt mehr.'
       ) +
       action(
         'answer:defy',
         dare,
-        '<b>' +
-          dare +
-          '</b><small>Das Heer lagert erst an der Straße. Wer früh ausrückt, trifft es noch ungeordnet.</small>',
+        '<b>' + svg('sword') + ' ' + dare + '</b><small>Früh ausrücken · ungeordnetes Heer</small>',
         'answer',
         false,
-        ''
+        'Das Heer lagert erst an der Straße. Wer früh ausrückt, trifft es noch ungeordnet.'
       ) +
       toastAnswer(a) +
       '</div><footer>' +

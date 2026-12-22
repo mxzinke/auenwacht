@@ -1,8 +1,8 @@
 import type { App } from '../app'
 import { built, time, type Building, type Goods } from '../state'
 import { masonry } from '../realm'
-import { action, can, cost, escape, goods, iconBtn, svg } from './icons'
-import { btn, card, meter, note, row } from './folio'
+import { action, can, cost, escape, goods, iconBtn, svg, help, stat, hint } from './icons'
+import { btn, card, meter, row } from './folio'
 
 type Master = NonNullable<App['catalog']['march']>['works']['masters'][number]
 const honour = (m: Master) => (m.key === 'gerlind' ? 'Meisterin ' : 'Meister ') + m.name
@@ -19,6 +19,12 @@ export function material(a: App, price: Goods) {
   const m = a.state.realm?.works.master
   const [up, down] = m === 0 ? [4, 5] : m === 1 ? [11, 10] : [1, 1]
   return price.map((n, i) => (i === 1 || i === 7 ? Math.ceil((n * up) / down) : n))
+}
+
+/** Match Works::labour before applying the land's masonry privilege. */
+export function castleLabour(a: App, base: number) {
+  const master = a.state.realm?.works.master
+  return Math.floor(master === 1 ? (base * 2) / 3 : master === 0 || master === 2 ? (base * 5) / 4 : base)
 }
 
 /** Why a site stands still. Shown in the panel and on the plan. */
@@ -60,22 +66,28 @@ export function mastersDialog(a: App) {
         honour(x) +
         '</h3><q>' +
         escape(x.word) +
-        '</q><p>' +
-        escape(x.effect) +
-        '</p><div class="terms"><span>Handgeld <b>' +
-        x.fee +
-        ' Taler</b></span><span>Lohn <b>' +
-        x.wage +
-        ' Taler</b> alle zwei Minuten</span></div>' +
+        '</q><p ' +
+        hint(x.effect) +
+        '>' +
+        [
+          'Stein & Quader −20 % · Zeit +25 %',
+          'Stein & Quader +10 % · Zeit −⅓',
+          'Kirchenansehen +50 % · Burgzeit +25 %',
+        ][i] +
+        '</p><div class="terms">' +
+        stat('reset', 'Lohn alle zwei Minuten', x.wage + ' Taler / 2 min', r.works.unpaid && serving) +
+        '</div>' +
         action(
           'appoint:' + i,
           honour(x) + ' ernennen',
-          serving ? svg('check') + 'Im Dienst' : 'Ernennen',
-          'choice' + (serving ? ' lit' : ' primary'),
+          serving
+            ? svg('check') + 'Im Dienst'
+            : 'Ernennen' +
+                (busy ? stat('hammer', off, 'Belegt', true) : stat('chest', 'Handgeld', x.fee + ' Taler', short > 0)),
+          'choice' + (serving ? ' lit' : ''),
           !!off,
-          off
+          off || 'Handgeld · ' + x.fee + ' Taler'
         ) +
-        (off && !serving ? '<small class="obstacle">' + off + '</small>' : '') +
         '</div></article>'
       )
     })
@@ -84,8 +96,11 @@ export function mastersDialog(a: App) {
     '<header class="dialog-top"><h2>Ein Baumeister für ' +
     escape(a.homeName) +
     '</h2>' +
+    help(
+      'Kirche, Münster und Burgausbau brauchen einen Meister. Er führt nur einen Bau und holt das Material zu Beginn jedes Abschnitts.'
+    ) +
     iconBtn('dismiss', 'Schließen', 'close', 'tiny') +
-    '</header><p class="masters-lead">Kirche, Münster und Burgausbau brauchen einen Meister. Er führt immer nur einen Bau und holt jeden Abschnitt erst dann aus dem Lager, wenn er beginnt.</p><div class="masters">' +
+    '</header><div class="masters">' +
     cards +
     '</div>' +
     (r.works.master !== null
@@ -115,9 +130,7 @@ export function greatWork(a: App, at = greatSite(a)) {
       '" alt=""><span><b>' +
       honour(master) +
       '</b><small>' +
-      (r.works.unpaid
-        ? 'Wartet auf ' + master.wage + ' Taler Lohn'
-        : 'Lohn ' + master.wage + ' Taler alle zwei Minuten') +
+      (r.works.unpaid ? 'Wartet auf ' + master.wage + ' Taler Lohn' : master.wage + ' Taler / 2 min') +
       '</small></span>' +
       action(
         'dialog:masters',
@@ -130,7 +143,7 @@ export function greatWork(a: App, at = greatSite(a)) {
       '</div>'
     : row(btn('dialog:masters', 'Baumeister ernennen', true))
   const b = at >= 0 ? a.town.buildings[at] : null
-  if (!b) return card('Der Baumeister', who + (master ? note('Kein Großbau in Arbeit.') : ''))
+  if (!b) return card('Der Baumeister', who)
   if (b.kind === 'castle')
     return card(
       'Ausbau der Burg',
@@ -140,7 +153,7 @@ export function greatWork(a: App, at = greatSite(a)) {
         '</b><span>' +
         (r.works.unpaid ? 'Ruht' : time(masonry(a.state, b.masons))) +
         '</span></div>' +
-        meter(1 - b.masons / (m.work[b.rank] ?? b.masons))
+        meter(1 - b.masons / castleLabour(a, m.work[b.rank] ?? b.masons))
     )
   const plan = a.catalog.plans.find(p => p.kind === b.kind)!
   const stages = plan.stages
@@ -178,6 +191,6 @@ export function greatWork(a: App, at = greatSite(a)) {
           cost(need, a.town.stock) +
           '</div>'
         : '') +
-      (r.works.unpaid ? note('Ohne Lohn rührt sich keine Kelle. Sorgt für Taler in der Truhe.') : '')
+      (r.works.unpaid ? stat('time', 'Lohn ausstehend', 'Ruht', true) : '')
   )
 }

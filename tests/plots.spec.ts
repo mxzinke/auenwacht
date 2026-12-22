@@ -43,7 +43,10 @@ test('Fässer · der Händler fragt einmal, verrät nichts und wartet auf eine A
   // Enter must not let anybody in by accident.
   await expect(letter.locator('[data-do="dismiss"]')).toBeFocused()
   const look = letter.locator('[data-do="parley:1"]')
-  if (await look.isDisabled()) await expect(look).toContainText('Kein Trupp steht am Tor')
+  if (await look.isDisabled()) {
+    await expect(look).toHaveAttribute('data-tip', 'Kein Trupp steht am Tor.')
+    await expect(look.locator('.short')).toHaveText('0/1')
+  }
   // The clock stands still while he waits at the table.
   const before = await letter.locator('.feud-facts').innerText()
   await page.waitForTimeout(1500)

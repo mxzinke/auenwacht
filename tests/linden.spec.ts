@@ -28,6 +28,9 @@ test('Linde · ein Ast, große Blätter, ein Siegel mit zwei Briefen und danach 
   const faults: string[] = []
   page.on('pageerror', err => faults.push(err.message))
   await open(page, 'Linde')
+  // This chronicle already holds rank 2. The engine refreshes the old
+  // title on the first standing update, which can fall after the click.
+  await expect(page.locator('#realm')).toHaveText('Freiherr')
   await button(page, 'pause').click()
   // A small door in the bar, with a dot for news. Nothing opens by itself.
   const door = page.locator('#tempo .linden-door')
@@ -90,7 +93,7 @@ test('Meister · Lieferungen bis zum Schild, Preis, Umbau und ein Zeichen am Nam
   await expect(panel.locator('.master-way')).toContainText('Noch 10 Lieferungen bis zum Meister')
   await visit(page, 46)
   const sign = panel.locator('[data-do="refine:46"]')
-  await expect(sign).toContainText('Meisterschild aushängen')
+  await expect(sign).toHaveAccessibleName('Meisterschild aushängen')
   await expect(sign.locator('.cost')).toBeVisible()
   await sign.dispatchEvent('click')
   await expect(panel.locator('.spread').first()).toContainText('Umbau zum Meisterbetrieb')
@@ -123,7 +126,7 @@ test('Speicher und Hunger · voll ist voll, drei Auswege, und wer fortzog, kommt
   await press(page, 'stores')
   const stores = page.locator('#stores')
   await expect(stores.locator('.fill.brim').first()).toBeAttached()
-  await expect(stores.locator('.room')).toContainText('Je Ware 200 Platz')
+  await expect(stores.locator('.room')).toContainText('200 je Ware')
   await press(page, 'stores')
   await visit(page, 9)
   await expect(panel.locator('.spread').first()).toContainText('Lager voll')

@@ -1,6 +1,6 @@
 import type { App } from '../app'
 import { built, engine, time, valour, type Job, type School, type Squad, type Troop } from '../state'
-import { action, can, describe, goods } from './icons'
+import { action, can, cost, goods, stat, stats, beds, help, type Sign } from './icons'
 import { btn, meter, note, row } from './folio'
 
 export const troopKinds: Troop[] = ['spear', 'bow', 'rider', 'ram', 'sword', 'halberd', 'crossbow', 'gun']
@@ -72,35 +72,41 @@ export function companyNote(u: Squad) {
     u.shield ? 'Schild' : '',
     u.mail ? 'Kette' : '',
   ].filter(Boolean)
-  return '№ ' + u.id + (marks.length ? ' · ' + marks.join(' · ') : '')
+  return marks.join(' · ')
+}
+
+export function insignia(u: Squad) {
+  if (u.wounded) return stat('plus', 'Verwundet', time(u.wounded), true)
+  if (u.routed) return stat('back', 'Auf der Flucht', 'Flucht', true)
+  if (u.entrance) return stat('home', 'Auf den Zinnen')
+  if (u.station !== null) return stat('up', 'Zur Treppe')
+  if (u.lesson) return stat('book', schools[u.lesson.school][0], time(u.lesson.left))
+  const v = valour(u)
+  const signs: Record<School, Sign> = { pace: 'faster', wall: 'home', blade: 'sword' }
+  return (
+    (v ? stat('spark', valourNames[v], v) : '') +
+    (u.school ? stat(signs[u.school], schools[u.school].join(' · ')) : '') +
+    (u.shield ? stat('shield', 'Schild') : '') +
+    (u.mail ? stat('mail', 'Kettenhemd') : '')
+  )
 }
 
 /** Drill, valour and pay of one company of the march. */
 export function companyPage(a: App, u: Squad) {
   const m = a.catalog.march
   if (!m) return ''
-  const lines: string[] = []
   const v = valour(u)
-  lines.push(
-    '<div class="spread"><b>' +
-      (v ? valourNames[v] : 'Unerprobt') +
-      '</b><span>' +
-      (u.feats === 1 ? 'Ein Sieg' : u.feats ? u.feats + ' Siege' : 'Noch kein Sieg') +
-      '</span></div>' +
-      (v < 2
-        ? note(
-            v
-              ? 'Ab fünf Siegen Veteranen. Jede Stufe trifft härter und hält mehr aus.'
-              : 'Zwei Siege machen einen Trupp bewährt. Jede Stufe trifft härter und hält mehr aus.'
-          )
-        : '')
-  )
-  if (u.routed) lines.push(note('Der Trupp flieht zur Burg. Gebt ihm Zeit und Luft.'))
-  if (a.town.arrears > 0)
+  const lines = [
+    stats(
+      stat('spark', 'Erfahrung', valourNames[v] || 'Unerprobt'),
+      stat('sword', 'Siege', u.feats + (v < 2 ? '/' + (v ? 5 : 2) : '')),
+      help('Bewährt ab zwei Siegen, Veteranen ab fünf. Jede Stufe trifft härter und hält mehr aus.')
+    ),
+  ]
+  if (u.routed) lines.push(note('Flucht zur Burg'))
+  if (a.town.arrears)
     lines.push(
-      note(
-        'Der Sold ist offen. Ohne Lohn schlägt die Wache ein Fünftel schwächer zu, beim zweiten Mal geht ein Trupp.'
-      )
+      stats(stat('sword', 'Sold ausstehend', '−20 %', true), help('Beim zweiten fehlenden Sold geht ein Trupp.'))
     )
   if (!engine(u.kind)) {
     const ground = a.town.buildings.findIndex(b => b?.kind === 'drill' && built(b))
@@ -129,9 +135,16 @@ export function companyPage(a: App, u: Squad) {
               ? missing(a, m.works.tuition) + '.'
               : ''
       lines.push(
-        '<h3>Übungsplatz · ' +
-          describe(m.works.tuition) +
-          '</h3>' +
+        stats(
+          stat(
+            'book',
+            'Übungsplatz',
+            ground < 0 ? 'Übungsplatz fehlt' : busy ? 'Platz belegt' : 'Übung',
+            ground < 0 || busy
+          ),
+          cost(m.works.tuition, a.town.stock),
+          stat('time', 'Dauer', time(m.works.lesson))
+        ) +
           '<div class="row schools">' +
           (Object.keys(schools) as School[])
             .map(k =>
@@ -145,8 +158,7 @@ export function companyPage(a: App, u: Squad) {
               )
             )
             .join('') +
-          '</div>' +
-          (off ? note(off) : note('Eine Schule je Trupp. Die Übung dauert ' + time(m.works.lesson) + '.'))
+          '</div>'
       )
     }
   }
@@ -157,17 +169,12 @@ export function companyPage(a: App, u: Squad) {
 export function rollCall(a: App) {
   const pay = wages(a)
   return (
-    '<div class="spread"><b>' +
-    a.units.length +
-    ' von ' +
-    a.catalog.maxArmy +
-    ' Trupps</b><span>' +
-    (pay ? 'Sold ' + pay + ' Taler je Zahltag' : 'Die Hauswache dient ohne Sold') +
-    '</span></div>' +
-    (a.town.arrears > 0
-      ? note('Der Sold ist ' + (a.town.arrears === 1 ? 'einmal' : a.town.arrears + '-mal') + ' ausgeblieben.') +
-        row(btn('panel:trade', 'Zum Markt'))
-      : '')
+    stats(
+      stat('shield', 'Trupps', a.units.length + '/' + a.catalog.maxArmy),
+      beds(a.town.homes - a.town.residents),
+      stat('time', 'Sold alle zwei Minuten', pay + ' Taler', !!a.town.arrears)
+    ) +
+    (a.town.arrears ? row(btn('panel:trade', 'Sold offen · ' + a.town.arrears + '×', false, false, 'Zum Markt')) : '')
   )
 }
 

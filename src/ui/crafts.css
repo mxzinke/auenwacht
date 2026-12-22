@@ -49,9 +49,19 @@
 #stores[hidden] {
   display: none;
 }
+/* When the inventory covers an action, keep that action out of the
+ * keyboard and touch order until the inventory closes. */
+#stores:not([hidden]) ~ #status {
+  visibility: hidden;
+}
+@media (max-width: 1260px) {
+  #stores:not([hidden]) ~ #quest {
+    visibility: hidden;
+  }
+}
 #stores h3 {
   margin: 4px 0 4px;
-  font: 600 12.5px/1.2 var(--sans);
+  font: 600 14px/1.2 var(--sans);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent);
@@ -109,7 +119,7 @@
 /* A great work that waits says so in the menu. */
 .ware small.wait {
   color: var(--alarm);
-  font-size: 12.5px;
+  font-size: 14px;
   white-space: normal;
   line-height: 1.15;
 }
@@ -151,7 +161,7 @@
   background: var(--veil-2);
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
-.recipe.master > .sign {
+.recipe.automatic > .sign {
   width: 20px;
   height: 20px;
   color: var(--accent);
@@ -392,7 +402,7 @@
   font-size: 15.5px;
 }
 .feud-facts dt {
-  font: 600 13px/1.6 var(--sans);
+  font: 600 14px/1.6 var(--sans);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #7a5534;
@@ -538,7 +548,7 @@
 /* Recruiting by arm of service. */
 #panel h4.muster {
   margin: 14px 0 -4px;
-  font: 600 12.5px/1.2 var(--sans);
+  font: 600 14px/1.2 var(--sans);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent);
@@ -546,7 +556,7 @@
 .order em {
   display: block;
   font-style: normal;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--soft);
 }
 .row.schools .choice {

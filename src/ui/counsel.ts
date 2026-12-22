@@ -51,6 +51,7 @@ interface Word {
   label?: string
   act?: string
   urgent?: boolean
+  detail?: string
 }
 
 function lines(a: App): Word {
@@ -116,7 +117,7 @@ function lines(a: App): Word {
         act: 'site:' + index,
       }
     const say = need.roof ? roof : calls[r.chapter]
-    if (reason) return { say, label: 'Woran es fehlt', act: 'suggest' }
+    if (reason) return { say: plan.name, label: 'Vorräte fehlen', act: 'suggest', detail: reason }
     return { say, label: plan.name + ' planen', act: 'suggest' }
   }
   if (!r.visits[1].visited)
@@ -202,7 +203,8 @@ export function counsel(a: App) {
   const s = a.state
   if (a.net && !s.banners) return ''
   const words = speech(a)
-  const chip = plotWord(a) + chips(a) + hungerCard(a) + leafLine(a)
+  const hunger = hungerCard(a)
+  const chip = plotWord(a) + chips(a) + hunger + (hunger ? '' : leafLine(a))
   if (words)
     return (
       chip +
@@ -242,6 +244,7 @@ export function counsel(a: App) {
       '</div>'
     : ''
   const word = lines(a)
+  if (hunger && (!word.urgent || s.realm?.borough.short)) return chip + counter + score
   if ((!a.settings.tips && !word.urgent) || (a.tool && !word.urgent)) return chip + counter + score
   const sign: Sign = word.urgent ? 'sword' : 'quill'
   return (
@@ -258,7 +261,7 @@ export function counsel(a: App) {
         '</span></span>',
       'counsel task' + (word.urgent ? ' urgent' : ''),
       false,
-      ''
+      word.detail ?? ''
     ) +
     chip +
     counter +

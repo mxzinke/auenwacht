@@ -10,6 +10,14 @@ export function escape(text: unknown) {
 }
 
 const signs = {
+  lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 4v3"/>',
+  trash: '<path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/>',
+  bed: '<path d="M2 5v15m20 0v-7H2m0 4h20M6 13V9h3a2 2 0 0 1 2 2v2m1-4h6a4 4 0 0 1 4 4"/>',
+  mail: '<path d="M8 3 2 6l2 6 3-1-1 10h12l-1-10 3 1 2-6-6-3q-4 6-8 0Z"/><path d="m9 10 1.5 2L12 10l1.5 2 1.5-2m-6 5 1.5 2 1.5-2 1.5 2 1.5-2"/>',
+  path: '<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h10a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h10"/>',
+  chest: '<path d="M3 10V8q0-4 4-4h10q4 0 4 4v12H3V10h18M7 4v16M17 4v16m-5-10v4"/>',
+  bond: '<path d="M10 15 7 18a3 3 0 1 1-4-4l5-5a3 3 0 0 1 4 0m2 0 3-3a3 3 0 1 1 4 4l-5 5a3 3 0 0 1-4 0m-4 1 8-8"/>',
+  bow: '<path d="M3 5q16-1 16 16L3 5Zm1 15L21 3m-6 1 6-1-1 6"/>',
   orbitLeft:
     '<path d="M8 5 3 10l5 4M4 10Q11 4 18 10C25 16 15 21 9 18"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
   orbitRight:
@@ -229,7 +237,7 @@ export const goods = [
   'Tuch',
 ]
 export function cost(amounts: Goods, stock?: Goods) {
-  return `<span class="cost">${amounts.map((n, i) => (n ? `<span class="${stock && stock[i] < n ? 'short' : ''}" aria-label="${n} ${goods[i]}">${goodIcon(i)}${n}</span>` : '')).join('')}</span>`
+  return `<span class="cost">${amounts.map((n, i) => (n ? `<span class="${stock && stock[i] < n ? 'short' : ''}" ${hint(n + ' ' + goods[i] + (stock && stock[i] < n ? ' · Vorrat ' + stock[i] : ''))}>${goodIcon(i)}${n}</span>` : '')).join('')}</span>`
 }
 export const can = (price: Goods, stock: Goods) => price.every((n, i) => n <= stock[i])
 export const describe = (price: Goods) => price.flatMap((n, i) => (n ? [`${n} ${goods[i]}`] : [])).join(' · ')
@@ -238,13 +246,14 @@ export const action = (act: string, label: string, content: string, klass = '', 
 export const iconBtn = (act: string, label: string, sign: Sign, klass = '') =>
   action(act, label, svg(sign), 'icon-button ' + klass)
 export const rule = '<div class="rule" aria-hidden="true"><i></i></div>'
-export const toggle = (act: string, label: string, hint: string, on: boolean) =>
-  '<button type="button" class="toggle" role="switch" aria-checked="' +
-  on +
-  '" data-do="' +
-  act +
-  '"><span><b>' +
-  label +
-  '</b>' +
-  (hint ? '<small>' + hint + '</small>' : '') +
-  '</span><i></i></button>'
+
+export const hint = (text: string) => `aria-label="${escape(text)}" data-tip="${escape(text)}"`
+export const help = (text: string) =>
+  `<button type="button" class="icon-button explain" ${hint(text)}>${svg('help')}</button>`
+export const stat = (icon: Sign, label: string, value: string | number = '', short = false) =>
+  `<span class="stat${short ? ' short' : ''}" ${hint(label + (value !== '' ? ' · ' + value : ''))}>${svg(icon)}${escape(value)}</span>`
+export const stats = (...parts: string[]) => '<div class="stats">' + parts.join('') + '</div>'
+export const beds = (free: number, need = 0) =>
+  stat('bed', 'Freie Wohnplätze' + (need ? ' / benötigt' : ''), need ? free + '/' + need : free, free < need)
+export const toggle = (act: string, label: string, hintText: string, on: boolean, caption = label) =>
+  `<button type="button" class="toggle" role="switch" aria-checked="${on}" data-do="${act}" aria-label="${escape(label)}" data-tip="${escape([label, hintText].filter(Boolean).join(' · '))}"><b>${caption}</b><i></i></button>`

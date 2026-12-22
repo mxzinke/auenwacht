@@ -1,6 +1,7 @@
+import { fold } from './folio'
 import type { App } from '../app'
 import { built, length, time, type Building, type Plan, type Recipe } from '../state'
-import { action, cost, goodIcon, goods, svg } from './icons'
+import { action, cost, goodIcon, goods, svg, stat, stats, hint } from './icons'
 import { metals } from './field'
 import { room } from './granary'
 import { lawful } from './linden'
@@ -8,11 +9,9 @@ import { lawful } from './linden'
 const seconds = (ticks: number, master = false) => Math.round((ticks * (master ? 0.8 : 1)) / 10) + ' Sek.'
 /** What one round of work makes, as the sign shows it. */
 const yieldOf = (r: Recipe) =>
-  '<span class="cost"><span aria-label="' +
-  r.batch +
-  ' ' +
-  goods[r.output] +
-  '">' +
+  '<span class="cost"><span ' +
+  hint(r.batch + ' ' + goods[r.output]) +
+  '>' +
   goodIcon(r.output) +
   r.batch +
   '</span></span>'
@@ -42,6 +41,15 @@ export function idleReason(a: App, p: Plan, b: Building) {
   return ''
 }
 
+export function routeDetails(b: Building, work: number) {
+  const values = stats(
+    stat('path', 'Lieferweg', length(b.path).toFixed(1).replace('.', ',') + ' Schritt'),
+    stat('time', 'Einfacher Weg', time(b.travel)),
+    stat('chest', 'Bisher geliefert', b.made)
+  )
+  return !b.travel || 2 * b.travel > work ? values : fold('route', 'Lieferweg', values, 'path')
+}
+
 /** In, out, the master's choice and the time that remains. */
 export function workshop(a: App, b: Building, site: number) {
   const p = a.catalog.plans.find(p => p.kind === b.kind)
@@ -49,24 +57,8 @@ export function workshop(a: App, b: Building, site: number) {
   const t = a.town,
     now = current(a, p, b),
     recipes = lawfully(a, p)
-  const working =
-    !b.gone && !b.refit && (b.phase === 'working' || b.phase === 'delivering' || b.phase === 'returning')
-  const head =
-    '<div class="spread"><b>' +
-    (b.kind === 'mine' && b.vein != null ? metals[b.vein] + 'ader · ' : '') +
-    (working ? now.name + ' in Arbeit' : now.name) +
-    '</b><span>' +
-    (b.phase === 'working' && !b.gone && !b.refit ? 'noch ' + time(b.left) : '') +
-    '</span></div>'
-  const route =
-    '<div class="detail"><span>Lieferweg <b>' +
-    length(b.path).toFixed(1).replace('.', ',') +
-    ' Schritt · ' +
-    time(b.travel) +
-    '</b></span><span>Bisher geliefert <b>' +
-    b.made +
-    (p.recipes.length === 1 || b.kind === 'mine' ? ' ' + goods[now.output] : ' Stück') +
-    '</b></span></div>'
+  const head = b.kind === 'mine' && b.vein != null ? '<h3>' + metals[b.vein] + 'ader</h3>' : ''
+  const route = routeDetails(b, now.work)
   if (p.recipes.length === 1 || b.kind === 'mine')
     return (
       head +
@@ -92,6 +84,7 @@ export function workshop(a: App, b: Building, site: number) {
           yieldOf(r) +
           '<span class="what"><b>' +
           r.name +
+          (r.output === now.output && b.phase === 'working' ? stat('hammer', 'In Arbeit') : '') +
           '</b><small>' +
           seconds(r.work, b.master) +
           ' · Lager ' +
@@ -111,12 +104,11 @@ export function workshop(a: App, b: Building, site: number) {
       'craft:' + site + ':-1',
       'Der Meister entscheidet',
       svg('quill') +
-        '<span class="what"><b>Der Meister entscheidet</b><small>Macht, was fehlt, bis ' +
-        p.recipes.map(r => r.enough + ' ' + goods[r.output]).join(', ') +
-        ' daliegen.</small></span>',
-      'recipe master' + (master ? ' lit' : ''),
+        '<span class="what"><b>Meisterwahl</b></span>bis ' +
+        cost(t.stock.map((_, i) => p.recipes.find(r => r.output === i)?.enough ?? 0)),
+      'recipe automatic' + (master ? ' lit' : ''),
       false,
-      ''
+      'Der Meister entscheidet. Er füllt den Vorrat bis zur angegebenen Menge.'
     ) +
     '</div>' +
     route

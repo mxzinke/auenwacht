@@ -1,10 +1,10 @@
 import type { App } from '../app'
-import { mealLine, mealsLeft, room } from './granary'
+import { mealsLeft, room } from './granary'
 import { seasonIndex, season } from '../realm'
 import { time, type Kind } from '../state'
 import { knows } from './doors'
-import { action, can, cost, describe, svg } from './icons'
-import { band, card, note, row } from './folio'
+import { action, can, cost, describe, svg, stat, help } from './icons'
+import { band, card, fold, row } from './folio'
 
 /** New wares come to market with their makers. */
 const makers: Partial<Record<number, Kind>> = {
@@ -56,7 +56,7 @@ export function exchange(a: App) {
     return action(
       'trade:' + i,
       label,
-      cost(price, a.town.stock) + svg('arrow') + cost(reward),
+      cost(price, a.town.stock) + (full ? stat('chest', 'Lager voll', '', true) : svg('arrow')) + cost(reward),
       'deal',
       full || !can(price, a.town.stock),
       full ? 'Das Lager ist voll.' : label
@@ -71,27 +71,23 @@ export function exchange(a: App) {
       return !(n || trades[i].reward[j]) || !maker || knows(a, maker)
     })
   const offered = trades.map((_, i) => i).filter(i => !b || known(i))
+  const market = (list: number[]) => '<div class="exchange">' + list.map(deal).join('') + '</div>'
   const deals =
     b && offered.length > 8
-      ? '<h4 class="muster">Verkaufen</h4>' +
-        offered.filter(sells).map(deal).join('') +
-        '<h4 class="muster">Einkaufen</h4>' +
-        offered
-          .filter(i => !sells(i))
-          .map(deal)
-          .join('')
-      : offered.map(deal).join('')
+      ? fold('buy', 'Einkaufen', market(offered.filter(i => !sells(i))), 'chest') +
+        fold('sell', 'Verkaufen', market(offered.filter(sells)), 'trade')
+      : market(offered)
   return (
-    '<div class="exchange">' +
-    deals +
-    '</div>' +
     (m && b
-      ? band(season(s, m), 'Neue Händler in ' + time(m.tithe - (s.tick % m.tithe))) +
-        note(
-          interest[quarter] +
-            ' Nach je drei gleichen Geschäften bieten die Kaufleute weniger oder verlangen mehr. Die nächsten Händler beginnen wieder beim üblichen Preis.'
+      ? band(
+          season(s, m),
+          stat('time', 'Neue Händler', time(m.tithe - (s.tick % m.tithe))) +
+            help(
+              interest[quarter] +
+                ' Nach je drei gleichen Geschäften bieten die Kaufleute weniger oder verlangen mehr. Die nächsten Händler beginnen wieder beim üblichen Preis.'
+            )
         )
-      : '')
+      : '') + deals
   )
 }
 
@@ -141,28 +137,28 @@ export function kitchen(a: App) {
       ? 'In den Stuben fehlt Feuerholz.'
       : 'Zuletzt gab es ' + ['schmale Kost', 'Alltagskost', 'ein Festmahl'][b.serving] + '.'
   const need = cost([fuel, 0, 0, 0, meals[b.next]], t.stock)
+  const remaining = mealsLeft(a)
+  const hint =
+    effect +
+    ' Schmale Kost, Kälte und Mangel bremsen die Arbeit um ein Viertel. Ein Festmahl beflügelt sie ebenso. ' +
+    (winter
+      ? 'Im Winter kommen Speise und Feuerholz hinzu.'
+      : when < m.year / 4
+        ? 'Bis zum ersten Sommer zehrt Ihr vom Erbe. Danach steigt der Bedarf.'
+        : 'Legt Speise und Brennholz für den Winter zurück.')
   return card(
-    'Aus der Burgküche',
-    band('Mahlzeit in ' + time(toMeal), need) +
+    'Burgküche ' + help(hint),
+    band('Mahlzeit · ' + time(toMeal), need) +
       '<p class="meals' +
-      (mealsLeft(a) < 2 ? ' low' : '') +
+      (remaining < 2 ? ' low' : '') +
       '">' +
-      mealLine(a) +
+      remaining +
+      (remaining === 1 ? ' Mahlzeit' : ' Mahlzeiten') +
+      (b.short ? ' · Hunger' : b.cold ? ' · Kälte' : '') +
       '</p>' +
       row(...choices) +
       (s.realm!.guilds.until[0] > when
-        ? note('Die Metzger räuchern mit. Die Köchin spart eine Portion je Mahlzeit, bis auf die letzte.')
-        : '') +
-      note(
-        effect +
-          ' Schmale Kost, Kälte und Mangel bremsen die Arbeit um ein Viertel. Ein Festmahl beflügelt sie ebenso.'
-      ) +
-      note(
-        winter
-          ? 'Im Winter kommen Speise für die langen Nächte und Holz für die Öfen hinzu.'
-          : when < m.year / 4
-            ? 'Bis zum ersten Sommer zehrt Ihr noch vom Erbe. Dann braucht das Dorf mehr Speise.'
-            : 'Legt vor dem Winter genug Speise und Brennholz zurück.'
-      )
+        ? stat('check', 'Metzger sparen je Mahlzeit bis auf die letzte Portion', '−1 Speise')
+        : '')
   )
 }

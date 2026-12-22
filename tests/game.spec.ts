@@ -47,8 +47,12 @@ test('WebAssembly, Bauen, Ausrüstung, Formation, Mauer und Spielstand', async (
   await pace(page, 4)
   await expect(page.locator('#quest')).toContainText('Wache ausrüsten')
   await button(page, 'door:guard').click()
+  await page.locator('[data-fold="muster"] summary').click()
   await page.locator('#panel [data-do="job:shield"]').click()
-  await expect(page.locator('#panel .army-list')).toContainText('Schild')
+  const shield = page.locator('#panel .army-list [aria-label="Schild"]')
+  await expect(shield.first()).toBeVisible()
+  await shield.first().hover()
+  await expect(page.locator('#tip.visible')).toHaveText('Schild')
   await button(page, 'troops').click()
   await button(page, 'form:wedge').click()
   await pace(page, 1)
@@ -162,7 +166,18 @@ test('iPad mit Schreibtischansicht · Wappen, Hochformat, Querformat und Hausbau
       expect(outside).toEqual([])
     }
     await button(page, 'shelf:2').tap()
-    await button(page, 'tool:house').tap()
+    // A long touch explains the plan without selecting it on release.
+    const plan = button(page, 'tool:house')
+    const box = (await plan.boundingBox())!
+    const finger = await page.context().newCDPSession(page)
+    await finger.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: box.x + box.width / 2, y: box.y + 32 }],
+    })
+    await expect(page.locator('#tip.visible')).toHaveText('Vier Wohnplätze.')
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(page.locator('#tools')).toBeHidden()
+    await plan.tap()
     await expect(page.locator('#tools')).toContainText('Wohnhaus')
     // Landscape has the same opening projection scaled by the screen height.
     await page.touchscreen.tap(712, 367)
@@ -261,7 +276,7 @@ test('Schmied, Zinnen, Fallgitter und freier Durchgang', async ({ page }) => {
   await button(page, 'equip:3:mail').click()
   await button(page, 'station:0:3').click()
   await expect(page.locator('#panel')).toContainText('In Deckung')
-  await expect(page.locator('#panel .spread')).toContainText('Kettenhemd')
+  await expect(page.locator('#panel .stats [aria-label="Kettenhemd"]')).toBeVisible()
   const s = await readSave(page)
   expect(s.squads[2].station).toEqual(0)
   expect(s.squads[2].entrance).not.toBeNull()
@@ -281,8 +296,10 @@ test('Wölfe · Schar mit dem Finger auswählen, Weg verlängern und die Chronik
     await page.goto('./')
     await ready(page)
     await button(page, 'pause').tap()
-    for (const act of ['door:guard', 'gather', 'unit:1', 'unit:2', 'gather:ready', 'assign:0', 'extend'])
-      await button(page, act).tap()
+    for (const act of ['door:guard', 'gather', 'unit:1', 'unit:2', 'gather:ready']) await button(page, act).tap()
+    await page.locator('[data-fold="groups"] summary').tap()
+    await button(page, 'assign:0').tap()
+    await button(page, 'extend').tap()
     await expect(button(page, 'assign:0')).toHaveClass(/lit/)
     await page.touchscreen.tap(703, 365)
     await page.touchscreen.tap(758, 275)

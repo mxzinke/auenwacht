@@ -1,3 +1,5 @@
+import { fold } from './folio'
+import { beds, help, stat, stats, hint } from './icons'
 import { greatWork } from './works'
 import { blazeAt } from './plots'
 import { groundNote, pickings, resting, stenchNote, tavernNote } from './cellar'
@@ -10,7 +12,6 @@ import type { App } from '../app'
 import {
   built,
   time,
-  length,
   bannerNames,
   companies,
   type Kind,
@@ -28,12 +29,23 @@ import {
   ranged,
 } from '../state'
 import { action, art, can, cost, describe, escape, gearIcon, goodIcon, goods, iconBtn, svg, symbol } from './icons'
-import { companyNote, companyPage, groupHead, isTroop, missing, musters, needs, rollCall, strengths } from './army'
-import { band, paths } from './build'
+import {
+  companyNote,
+  insignia,
+  companyPage,
+  groupHead,
+  isTroop,
+  missing,
+  musters,
+  needs,
+  rollCall,
+  strengths,
+} from './army'
+import { band, paths, paving } from './build'
 import { doorOf, office, tabs } from './doors'
 import { today, yearOf } from './calendar'
 import { book, castlePage, placePage, firstCastle, housingAdvice } from './fief'
-import { idleReason, workshop } from './craft'
+import { idleReason, workshop, routeDetails } from './craft'
 import { brim, fill, fillTip, fullWay, goneNote, heaped, room, roomLine } from './granary'
 import { charterOf, masterLine, masterSign } from './linden'
 import { weatherHold, weatherNote } from './weather'
@@ -132,8 +144,8 @@ export const buildingName = (a: App, k: Kind) =>
 export function meter(n: number, c = '') {
   return `<span class="meter ${c}"><i style="width:${Math.max(0, Math.min(100, n * 100))}%"></i></span>`
 }
-function title(text: string, before = '') {
-  return `<header class="panel-top">${before}<h2>${text}</h2>${iconBtn('close', 'Schließen', 'close', 'tiny')}</header>`
+function title(text: string, before = '', info = '', extra = '') {
+  return `<header class="panel-top">${before}<h2>${text}</h2>${info ? help(info) : ''}${extra}${iconBtn('close', 'Schließen', 'close', 'tiny')}</header>`
 }
 function tip(txt: string) {
   return `<p class="hint">${txt}</p>`
@@ -262,8 +274,24 @@ function site(a: App) {
     : k === 'castle'
       ? 'Burg ' + escape(stronghold(a.state, a.side, sel.index))
       : buildingName(a, k)
-  let html = title(name + (enemy ? '' : masterSign(b)), art(k))
   const plan = a.catalog.plans.find(p => p.kind === k)
+  const protectedBy = b.guild
+    ? 'Zuerst die Familie ziehen lassen'
+    : a.units.some(u => u.station === sel.index)
+      ? 'Zuerst die Wache abziehen'
+      : ''
+  const demolish =
+    !enemy && plan && built(b)
+      ? action(
+          'demolish:' + sel.index,
+          'Abreißen',
+          svg('trash'),
+          'icon-button tiny',
+          !!protectedBy,
+          protectedBy || 'Abreißen'
+        )
+      : ''
+  let html = title(name + (enemy ? '' : masterSign(b)), art(k), enemy ? '' : descriptions[k], demolish)
   if (enemy) {
     const raid = plan?.output != null && built(b)
     const note =
@@ -283,7 +311,6 @@ function site(a: App) {
       button('panel:army', 'Zur eigenen Wache')
     )
   }
-  html += tip(descriptions[k])
   if (k === 'farm' && a.state.realm) html += tip(harvest(a.state, a.catalog.march!))
   if (!plan) return html + button('panel:' + (k === 'castle' ? 'castle' : 'trade'), 'Öffnen', true)
   if (a.state.realm && plan.stages.length && b.phase === 'building') return html + greatWork(a, sel.index)
@@ -309,25 +336,24 @@ function site(a: App) {
     const bench = (loaves(a, plan) ? 1.5 : 1) * (plan.kind === 'farm' && charterOf(a, 0) === 1 ? 0.8 : 1)
     const sec = Math.round((plan.work * pace * bench * (b.master ? 0.8 : 1) + b.travel * 2) / 10)
     const place = groundNote(k, b.rich)
-    html += `<div class="detail">${b.catch ? `<strong>${shoal(b.catch)}${icy ? ' · Eis auf dem Wasser' : ''}</strong>` : place ? `<strong>${place}</strong>` : ''}
-    ${pickings(a, b, plan.output) || `<span>Je Fuhre <b>${batch(a, plan)} ${goods[plan.output]}</b></span>`}
-    <span>Lieferweg <b>${length(b.path).toFixed(1).replace('.', ',')} Schritt · ${time(b.travel)}</b></span>
-    <span>Arbeit und Wege <b>rund ${sec} Sek.</b></span>
-    <span>Bisher geliefert <b>${b.made} ${goods[plan.output]}</b></span></div>`
+    const picking = pickings(a, b, plan.output)
+    if (b.catch || place || picking)
+      html += `<div class="detail">${b.catch ? `<strong>${shoal(b.catch)}${icy ? ' · Eis' : ''}</strong>` : place ? `<strong>${place}</strong>` : ''}${picking}</div>`
+    html +=
+      stats(
+        picking ? '' : cost(t.stock.map((_, i) => (i === plan.output ? batch(a, plan) : 0))),
+        stat('time', 'Je Fuhre mit Hin- und Rückweg', '≈ ' + sec + ' s')
+      ) + routeDetails(b, plan.work)
   }
   if (k === 'tower') html += tip(`Turmwache · ${b.hp} / 120`) + (built(b) ? watch(a, sel.index) : '')
   if (k === 'church' && built(b)) html += button('book:parish', 'Zur Pfarrei', true)
   if (k === 'tavern' && built(b)) html += tip(tavernNote(a))
   if (k === 'stable' && built(b))
     html +=
-      tip(roleText.rider) +
-      '<div class="build-grid">' +
-      recruit(a, 'rider') +
-      '</div>' +
-      queue(a) +
-      button('panel:army', 'Zur Garnison')
+      '<div class="build-grid">' + recruit(a, 'rider') + '</div>' + queue(a) + button('panel:army', 'Zur Garnison')
   if (k === 'smithy' && built(b)) html += button('panel:army', 'Ausrüstung schmieden', true)
-  if ((k === 'house' || k === 'gable') && built(b)) html += tip(`${t.residents} von ${t.homes} Wohnplätzen belegt.`)
+  if ((k === 'house' || k === 'gable') && built(b))
+    html += stats(stat('people', 'Einwohner', t.residents + '/' + t.homes), beds(t.homes - t.residents))
   if (k === 'gable')
     html +=
       '<div class="row">' +
@@ -339,15 +365,9 @@ function site(a: App) {
   html +=
     '<div class="row">' +
     (plan.output !== null && built(b)
-      ? button('toggle:' + sel.index, b.on ? 'Anhalten' : 'Fortsetzen') +
-        button('pave:' + sel.index, 'Pflastern', true, !b.travel)
+      ? button('toggle:' + sel.index, b.on ? 'Anhalten' : 'Fortsetzen') + paving(a, b, sel.index)
       : '') +
-    button(
-      'demolish:' + sel.index,
-      built(b) ? 'Abreißen' : 'Widerrufen',
-      false,
-      !!b.guild || a.units.some(u => u.station === sel.index)
-    ) +
+    (!built(b) ? button('demolish:' + sel.index, 'Widerrufen', false, !!protectedBy, protectedBy) : '') +
     '</div>'
   return html
 }
@@ -360,6 +380,23 @@ function queue(a: App) {
   </div>`
 }
 const gateMax = (a: App) => a.catalog.castleHp + (a.town.keep ? a.catalog.keepGain : 0)
+function jobImage(job: Job) {
+  return job === 'keep' || job === 'repair'
+    ? symbol(12)
+    : job === 'infirmary'
+      ? art('house')
+      : job === 'rider'
+        ? art('rider')
+        : job === 'ram'
+          ? art('timber')
+          : job === 'gun'
+            ? gearIcon('gun')
+            : job === 'cauldron'
+              ? goodIcon(13)
+              : job === 'sword' || job === 'halberd' || job === 'crossbow'
+                ? goodIcon(job === 'sword' ? 17 : job === 'halberd' ? 15 : 16)
+                : symbol(job === 'shield' ? 11 : job === 'spear' || job === 'mail' ? 7 : 8)
+}
 function recruit(a: App, job: Job) {
   const t = a.town,
     o = a.catalog.orders.find(o => o.job === job)!
@@ -392,45 +429,35 @@ function recruit(a: App, job: Job) {
   if (!reason && job === 'cauldron' && (t.buildings[firstCastle(a)]?.rank ?? 0) < 2) reason = 'Erst auf der Steinburg'
   if (!reason && !can(o.price, t.stock)) reason = realm ? missing(a, o.price) : 'Baustoffe fehlen'
   if (!reason && t.queue.length >= 5) reason = 'Wartet ab'
-  const img =
-    job === 'keep' || job === 'repair'
-      ? symbol(12)
-      : job === 'infirmary'
-        ? art('house')
-        : job === 'rider'
-          ? art('rider')
-          : job === 'ram'
-            ? art('timber')
-            : job === 'gun'
-              ? gearIcon('gun')
-              : job === 'cauldron'
-                ? goodIcon(13)
-                : job === 'sword' || job === 'halberd' || job === 'crossbow'
-                  ? goodIcon(job === 'sword' ? 17 : job === 'halberd' ? 15 : 16)
-                  : symbol(job === 'shield' ? 11 : job === 'spear' || job === 'mail' ? 7 : 8)
-  const terms =
-    realm && troop
-      ? '<em>' + (strengths[job] ?? '') + (o.wage ? ' · Sold ' + o.wage : '') + '</em>'
-      : realm && strengths[job]
-        ? '<em>' + strengths[job] + '</em>'
-        : ''
+  const img = jobImage(job)
+  const lacks = !can(o.price, t.stock)
+  const blocked = reason && !(lacks && (reason.startsWith('Nicht genug ') || reason === 'Baustoffe fehlen'))
+  const duration = time(forging(a.state, o.forge, o.duration))
+  const why =
+    reason === 'Erst auf der Steinburg'
+      ? `<span class="stat short" ${hint(reason)}>${svg('home')}${svg('lock')}</span>`
+      : reason === '3 Plätze nötig'
+        ? beds(t.homes - t.residents, 3)
+        : blocked
+          ? stat('info', reason, reason.replace(' nötig', ''), true)
+          : ''
+  const info =
+    job === 'keep' && realm
+      ? 'Das Tor hält die Hälfte mehr aus. Die Schützen der Steinburg treffen auf vierzehn statt zwölf Schritt.'
+      : roleText[job]
   return action(
     'job:' + job,
     o.name,
-    `${img}<span><b>${o.name}</b><small>${reason || time(forging(a.state, o.forge, o.duration)) + (troop ? ' · 3 Bewohner' : '')}</small>${terms}${cost(o.price, t.stock)}</span>`,
+    `${img}<span><b>${o.name}</b><small>${stat('time', 'Dauer', duration)}${troop && !blocked ? stat('bed', 'Wohnplätze', 3) : ''}${realm && troop && o.wage ? stat('reset', 'Sold je Zahltag', o.wage) : ''}</small>${cost(o.price, t.stock)}${why}</span>`,
     'item order',
     !!reason,
-    (job === 'keep' && a.state.realm
-      ? 'Das Tor hält die Hälfte mehr aus. Die Schützen der Steinburg treffen auf vierzehn statt zwölf Schritt.'
-      : roleText[job]) +
-      ' · ' +
-      describe(o.price)
+    [reason, info, strengths[job], describe(o.price)].filter(Boolean).join(' · ')
   )
 }
 function groups(a: App, assign: boolean) {
   if (!assign && !a.groups.some(g => g.length)) return ''
   return (
-    sub(assign ? 'Unter einem Wappen sammeln' : 'Schar rufen') +
+    (assign ? '' : sub('Schar rufen')) +
     '<div class="row">' +
     companies
       .map((name, i) => {
@@ -468,7 +495,7 @@ function army(a: App) {
         '</div>' +
         tip('Wählt Eure Trupps oben einzeln aus.')
       : '<div class="row">' +
-        button('troops', 'Alle wählen', true) +
+        button('troops', 'Alle wählen', true, !a.units.some(u => u.hp), 'Alle kampfbereiten Trupps') +
         button('gather', 'Schar bilden') +
         button('go:home', 'Burgtor') +
         '</div>' +
@@ -476,40 +503,41 @@ function army(a: App) {
         (a.state.mode === 'free' || a.state.mode === 'campaign'
           ? '<div class="row">' + button('horn', 'Horn blasen', false, a.state.raid || a.town.envoy > 0) + '</div>'
           : '')) +
-    sub('Werben und rüsten') +
-    (a.state.realm && a.town.homes - a.town.residents < 3 && a.units.length < a.catalog.maxArmy
-      ? tip('Ein Trupp braucht drei freie Plätze. ' + housingAdvice(a)) +
-        '<div class="row">' +
-        button('shelf:4', 'Wohnraum schaffen') +
-        '</div>'
-      : '') +
-    (a.state.realm
-      ? musters
-          .map(([name, jobs]) => {
-            const list = jobs.filter(j => a.catalog.orders.some(o => o.job === j))
-            return list.length
-              ? groupHead(name) + '<div class="build-grid">' + list.map(j => recruit(a, j)).join('') + '</div>'
-              : ''
-          })
-          .join('') + '<div class="build-grid">'
-      : `<div class="build-grid">${(['spear', 'bow', 'rider', 'ram', 'shield', 'mail'] as Job[]).map(j => recruit(a, j)).join('')}`) +
-    (!has(a.town, 'smithy')
-      ? action(
-          mine(a.town, 'smithy') === -1 ? 'tool:smithy' : 'site:' + mine(a.town, 'smithy'),
-          'Zur Schmiede',
-          art('smithy') + '<span><b>Schmiede</b><small>Für Bögen und Rüstung</small></span>',
-          'item'
-        )
-      : '') +
-    (!has(a.town, 'stable') && has(a.town, 'smithy')
-      ? action(
-          mine(a.town, 'stable') === -1 ? 'tool:stable' : 'site:' + mine(a.town, 'stable'),
-          'Zum Marstall',
-          art('stable') + '<span><b>Marstall</b><small>Für Lanzenreiter</small></span>',
-          'item'
-        )
-      : '') +
-    '</div>' +
+    fold(
+      'muster',
+      'Werben & rüsten',
+      (a.state.realm && a.town.homes - a.town.residents < 3 && a.units.length < a.catalog.maxArmy
+        ? '<div class="row">' + button('shelf:4', 'Wohnraum schaffen', false, false, housingAdvice(a)) + '</div>'
+        : '') +
+        (a.state.realm
+          ? musters
+              .map(([name, jobs]) => {
+                const list = jobs.filter(j => a.catalog.orders.some(o => o.job === j))
+                return list.length
+                  ? groupHead(name) + '<div class="build-grid">' + list.map(j => recruit(a, j)).join('') + '</div>'
+                  : ''
+              })
+              .join('') + '<div class="build-grid">'
+          : `<div class="build-grid">${(['spear', 'bow', 'rider', 'ram', 'shield', 'mail'] as Job[]).map(j => recruit(a, j)).join('')}`) +
+        (!has(a.town, 'smithy')
+          ? action(
+              mine(a.town, 'smithy') === -1 ? 'tool:smithy' : 'site:' + mine(a.town, 'smithy'),
+              'Zur Schmiede',
+              art('smithy') + '<span><b>Schmiede</b><small>Für Bögen und Rüstung</small></span>',
+              'item'
+            )
+          : '') +
+        (!has(a.town, 'stable') && has(a.town, 'smithy')
+          ? action(
+              mine(a.town, 'stable') === -1 ? 'tool:stable' : 'site:' + mine(a.town, 'stable'),
+              'Zum Marstall',
+              art('stable') + '<span><b>Marstall</b><small>Für Lanzenreiter</small></span>',
+              'item'
+            )
+          : '') +
+        '</div>',
+      'sword'
+    ) +
     queue(a)
   )
 }
@@ -517,8 +545,8 @@ function unitButton(a: App, u: Squad) {
   const text = jobName(a, u.kind)
   return action(
     'unit:' + u.id,
-    'Trupp ' + u.id + ' · ' + text,
-    `<b>${text}</b><small>${a.state.realm ? companyNote(u) : u.wounded ? 'Verwundet · ' + time(u.wounded) : u.entrance ? 'Auf den Zinnen' : u.station !== null ? 'Zur Treppe' : '№ ' + u.id + (u.shield ? ' · Schild' : '') + (u.mail ? ' · Kette' : '')}</small>${meter(u.hp / (engine(u.kind) ? 150 : 120), 'life')}`,
+    ['Trupp ' + u.id, text, companyNote(u)].filter(Boolean).join(' · '),
+    `${jobImage(u.kind)}<span><b>${text}</b><small>${insignia(u)}</small></span>${meter(u.hp / (engine(u.kind) ? 150 : 120), 'life')}`,
     'army-entry' + (a.gather?.includes(u.id) ? ' lit' : ''),
     !u.hp
   )
@@ -564,29 +592,39 @@ function commands(a: App) {
   const spears = selected.filter(u => u.kind === 'spear')
   const single = selected.length === 1
   const main = selected[0]
-  if (!main) return title('Wache') + tip('Die Wache erholt sich am Burgtor.') + button('panel:army', 'Zur Garnison')
+  if (!main) return title('Wache') + army(a)
   return (
-    title(single ? jobName(a, main.kind) : selected.length + ' Trupps') +
+    title(
+      single ? jobName(a, main.kind) : selected.length + ' Trupps',
+      single ? jobImage(main.kind) : '',
+      (single ? 'Trupp ' + main.id + ' · ' : '') +
+        'Rechte Taste oder Fingertipp zum Marsch. Wählt Feinde, Mauern oder Werkstätten als Ziel.'
+    ) +
     (single
-      ? `<div class="spread"><b>Trupp ${main.id}${main.shield ? ' · Schild' : ''}${main.mail ? ' · Kettenhemd' : ''}</b><span>${main.hp} / ${engine(main.kind) ? 150 : 120}</span></div>${meter(main.hp / (engine(main.kind) ? 150 : 120), 'life')}`
+      ? stats(
+          stat('heart', 'Lebenskraft', main.hp + ' / ' + (engine(main.kind) ? 150 : 120)),
+          main.shield ? stat('shield', 'Schild') : '',
+          main.mail ? stat('mail', 'Kettenhemd') : ''
+        ) + meter(main.hp / (engine(main.kind) ? 150 : 120), 'life')
       : '') +
     `<div class="row forms">${(['line', 'shield', 'wedge'] as const).map((f, i) => action('form:' + f, ['Linie', 'Schildwall', 'Keil'][i], `<em class="form form-${i}"><i></i><i></i><i></i></em>${['Linie', 'Schildwall', 'Keil'][i]}`, 'choice ' + (form === f ? 'lit' : ''), false, ['In Reih und Glied', 'Langsamer Vormarsch. Eigene und fremde Hiebe verlieren ein Viertel ihrer Wucht.', 'Rascher Vorstoß mit offenen Flanken'][i])).join('')}</div>` +
     (reform ? tip('Neu ordnen · ' + time(reform)) + meter(1 - reform / 18) : '') +
     `<div class="row">${spears.length ? action('guard', 'Auf Wache', 'Auf Wache', 'choice ' + (spears.every(u => !u.holding && !u.target && (!u.path.length || u.post)) ? 'lit' : ''), false, 'Speerträger fangen Gegner im Umkreis von 6½ Schritt ab und kehren zurück.') : ''}${action('hold', 'Halten', 'Halten', 'choice ' + (selected.every(u => u.holding) ? 'lit' : ''), false, 'Trupps bleiben stehen und greifen in Reichweite an.')}${button('retreat', 'Rückzug')}</div>` +
-    (single && main.kind === 'rider'
-      ? tip(
-          main.charge >= 600
-            ? 'Die Lanzen sind gesenkt. Der erste Stoß trifft doppelt hart.'
-            : main.formation === 'wedge'
-              ? 'Sturmritt · ' + Math.floor(main.charge / 100) + ' von 6 Schritt Anlauf. Meidet Wald und Schildwall.'
-              : roleText.rider
-        ) + (main.formation === 'wedge' ? meter(main.charge / 600) : '')
+    (single && main.kind === 'rider' && main.formation === 'wedge'
+      ? stats(
+          stat('faster', roleText.rider, Math.floor(main.charge / 100) + '/6'),
+          stat('sword', 'Erster Stoß', main.charge >= 600 ? '×2' : 'Anlauf')
+        ) + meter(main.charge / 600)
       : '') +
     (single && main.kind === 'spear' && main.formation === 'shield' && !main.reforming
-      ? tip('Die Speerträger fangen einen Sturmritt ab.')
+      ? stat('shield', 'Fängt einen Sturmritt ab', 'Sturmabwehr')
       : '') +
     (single ? armour(a, main) : '') +
-    (single && a.state.realm ? companyPage(a, main) : '') +
+    (single && a.state.realm
+      ? main.lesson || main.routed || a.town.arrears
+        ? companyPage(a, main)
+        : fold('training-' + main.id, 'Erfahrung & Schule', companyPage(a, main), 'spark')
+      : '') +
     (single && ranged(main.kind) && main.kind !== 'gun' ? watchOrders(a, main) : '') +
     '<div class="row">' +
     action(
@@ -599,11 +637,7 @@ function commands(a: App) {
     ) +
     button('follow:' + main.id, 'Mitziehen') +
     '</div>' +
-    tip(
-      a.extend
-        ? 'Jede Weisung fügt ein Ziel hinzu. Ein Angriff beendet den Weg.'
-        : 'Rechte Taste oder Fingertipp zum Marsch. Wählt Feinde, Mauern oder Werkstätten als Ziel.'
-    ) +
+    (a.extend ? tip('Weg verlängern · Angriff beendet den Weg') : '') +
     (a.state.banners
       ? sub('Zum Banner ziehen') +
         '<div class="row">' +
@@ -619,7 +653,7 @@ function commands(a: App) {
         '</div>'
       : `<div class="row">${button('attack', 'Gegenburg angreifen', true)}</div>`) +
     `<div class="row">${button('troops', 'Alle wählen')}${a.state.realm ? button('go:home', 'Burgtor') : button('go:enemy', 'Gegner zeigen')}${button('panel:army', 'Garnison')}</div>` +
-    groups(a, true)
+    fold('groups', 'Schar einteilen', groups(a, true), 'mark')
   )
 }
 function fortifications(a: App) {
@@ -629,15 +663,22 @@ function fortifications(a: App) {
     (a.state.realm
       ? castlePage(a)
       : '<div class="spread"><b>' + escape(a.homeName) + '</b>' + button('rename:0', 'Name ändern') + '</div>') +
-    `<div class="spread"><b>Burgtor</b><span>${t.castle} von ${max}</span></div>${meter(t.castle / max, 'life')}` +
+    `<div class="spread" ${hint('Burgtor · ' + t.castle + ' / ' + max)}><b>Burgtor</b>${t.castle < max ? '<span>' + t.castle + ' / ' + max + '</span>' : ''}</div>${meter(t.castle / max, 'life')}` +
     (a.state.realm && t.castle === 0
-      ? tip(
-          'Das Tor liegt in Trümmern. Jeder neue Hieb kann das Lager öffnen. Mit Holz und Stein bessert Ihr es aus.'
-        )
+      ? stat('lock', 'Das Tor liegt in Trümmern. Jeder Hieb kann das Lager öffnen.', 'Tor gebrochen', true)
       : '') +
-    (t.under_fire ? tip('Unter Beschuss · ' + time(t.under_fire) + ' bis die Zimmerleute ans Werk gehen.') : '') +
-    `<div class="build-grid">${(['keep', 'infirmary', 'repair', ...(a.state.realm ? ['cauldron'] : [])] as Job[]).map(j => recruit(a, j)).join('')}</div>` +
-    (t.cauldron ? tip('Über dem Burgtor hängt der Pechkessel. Jeder Guss kostet ein Pech.') : '') +
+    (t.under_fire ? stat('sword', 'Unter Beschuss · Reparatur gesperrt', time(t.under_fire), true) : '') +
+    `<div class="build-grid">${(['keep', 'infirmary', 'repair', ...(a.state.realm ? ['cauldron'] : [])] as Job[])
+      .filter(
+        j =>
+          !(j === 'repair' && t.castle >= max) &&
+          !(j === 'keep' && t.keep) &&
+          !(j === 'infirmary' && t.infirmary) &&
+          !(j === 'cauldron' && t.cauldron)
+      )
+      .map(j => recruit(a, j))
+      .join('')}</div>` +
+    (t.cauldron ? stats(stat('check', 'Pechkessel', 'Pechkessel'), stat('reset', 'Je Guss', '1 Pech')) : '') +
     (t.keep && (!a.state.realm || t.buildings[firstCastle(a)]?.rank === 2) ? watch(a, firstCastle(a)) : '') +
     `<div class="row">${button('shelf:3', 'Mauern und Tore')}${button('go:home', 'Burg zeigen')}</div>` +
     queue(a)
@@ -667,13 +708,13 @@ function wall(a: App) {
     const price = kind === 'mend' ? a.catalog.mend[w.kind] : a.catalog.work[kind]
     const forge = (kind === 'iron' || kind === 'cauldron') && !has(a.town, 'smithy')
     const blocked = wait > 0 || forge || !can(price, a.town.stock)
-    const tip = forge ? 'Schmiede nötig' : cost(price, a.town.stock)
+    const tip = (forge ? stat('hammer', 'Schmiede nötig', 'Schmiede', true) : '') + cost(price, a.town.stock)
     const note = forge ? 'Baut zuerst eine Schmiede.' : name + ' · ' + describe(price)
     return action('rework:' + w.id + ':' + kind, name, name + ' ' + tip, 'choice', blocked, note)
   }
   return (
     head +
-    (wait > 0 ? tip('Unter Beschuss · Noch ' + time(wait) + ' bis zur Ausbesserung.') : '') +
+    (wait > 0 ? stat('sword', 'Unter Beschuss · Reparatur gesperrt', time(wait), true) : '') +
     '<div class="row">' +
     (w.hp < max ? work('mend', 'Ausbessern') : '') +
     (w.kind === 'timber' ? work('stone', 'Mit Stein ersetzen') : '') +
@@ -716,8 +757,9 @@ function trade(a: App) {
   if (a.state.realm && !has(a.town, 'market')) {
     const i = mine(a.town, 'market')
     return (
-      tip(
-        'Zurzeit liefern die Träger ihre Waren an die Burg. Ein Markt dient als weiteres Lager und lockt Händler an.'
+      stats(
+        art('market'),
+        help('Ohne Markt liefern die Träger an die Burg. Ein Markt dient als weiteres Lager und lockt Händler an.')
       ) +
       '<div class="row">' +
       button(i === -1 ? 'tool:market' : 'site:' + i, i === -1 ? 'Marktplatz bauen' : 'Bauplatz zeigen', true) +
@@ -727,7 +769,7 @@ function trade(a: App) {
   }
   return (
     (a.state.mode === 'campaign' ? contract(a) : '') +
-    sub('Tauschhandel') +
+    (a.state.realm ? '' : sub('Tauschhandel')) +
     exchange(a) +
     `<div class="row">${button('go:market', 'Zum Marktplatz')}</div>`
   )
@@ -742,24 +784,59 @@ function folk(a: App) {
   const shelf = (list: number[]) =>
     `<div class="stores">${list.map(i => `<span class="${a.state.realm ? (heaped(a, i) ? 'over' : brim(a, i) ? 'full' : '') : ''}" data-tip="${t.produced[i]} erzeugt · ${t.spent[i]} verbraucht${a.state.realm ? ' · ' + fillTip(a, i) : ''}">${goodIcon(i)}<b>${t.stock[i]}</b>${goods[i]}${a.state.realm ? fill(a, i) : ''}</span>`).join('')}</div>`
   return (
-    `<div class="spread"><b>${t.residents} Einwohner</b><span>${free > 0 ? free + ' Schlafplätze frei' : 'Alle Betten belegt'}</span></div>` +
+    stats(
+      stat('people', 'Einwohner', t.residents + '/' + t.homes),
+      beds(free),
+      f ? stat('heart', mood(f.value), Math.round(f.value)) : ''
+    ) +
     (f
-      ? `<div class="mood"><span>${svg('heart')}</span><div><b>Die Leute sind ${mood(f.value)}.</b>${meter(f.value / 100)}${f.reasons.map(r => '<small class="' + (r.delta < 0 ? 'woe' : 'weal') + '">' + svg(r.delta < 0 ? 'down' : 'up') + escape(r.text) + '</small>').join('')}</div></div>`
+      ? meter(f.value / 100) +
+        fold(
+          'mood',
+          mood(f.value),
+          '<div class="mood"><div>' +
+            f.reasons
+              .map(
+                r =>
+                  '<small class="' +
+                  (r.delta < 0 ? 'woe' : 'weal') +
+                  '">' +
+                  svg(r.delta < 0 ? 'down' : 'up') +
+                  escape(r.text) +
+                  '</small>'
+              )
+              .join('') +
+            '</div></div>',
+          'heart'
+        )
       : '') +
     (a.state.realm
       ? kitchen(a) + office(a, 'table')
-      : tip(
-          `Dorf und Wache verzehren zusammen rund ${Math.ceil((t.residents + a.units.length) / 9)} Speise alle 45 Sekunden. Hunger lähmt Hand und Schwert.`
+      : stats(
+          cost([0, 0, 0, 0, Math.ceil((t.residents + a.units.length) / 9)]),
+          stat('time', 'Bedarf von Dorf und Wache', '45 s'),
+          help('Hunger lähmt Hand und Schwert.')
         )) +
-    sub('In den Speichern') +
     (a.state.realm
-      ? [['Alltag', daily] as [string, number[]], ...drawers]
-          .map(([name, list]) => [name, list.filter(i => seen.includes(i))] as const)
-          .filter(([, list]) => list.length)
-          .map(([name, list], n) => (n ? '<h4 class="muster">' + name + '</h4>' : '') + shelf(list))
-          .join('')
-      : shelf(seen)) +
-    tip(a.state.realm ? roomLine(a) : 'Von jeder Ware passen ' + a.catalog.limit + ' ins Lager.')
+      ? shelf(daily.filter(i => seen.includes(i))) +
+        fold(
+          'stock',
+          'Alle Vorräte',
+          drawers
+            .map(([name, list]) => [name, list.filter(i => seen.includes(i))] as const)
+            .filter(([, list]) => list.length)
+            .map(([name, list]) => '<h4 class="muster">' + name + '</h4>' + shelf(list))
+            .join('') +
+            '<p class="hint" ' +
+            hint(roomLine(a)) +
+            '>' +
+            a.town.space +
+            ' je Ware · ' +
+            a.town.vault +
+            ' Taler</p>',
+          'chest'
+        )
+      : shelf(seen) + tip('Lager · ' + a.catalog.limit + ' je Ware'))
   )
 }
 function journal(a: App) {
@@ -913,6 +990,15 @@ export function panel(a: App) {
     case 'squads':
       return commands(a)
     default:
-      return title(heading(a)) + tabs(a) + page(a)
+      return (
+        title(
+          heading(a),
+          a.state.realm && doorOf(a) === 'court'
+            ? iconBtn('book:annals', 'Chronik', 'book', a.panel === 'goal' && a.leaf === 'annals' ? 'active' : '')
+            : ''
+        ) +
+        tabs(a) +
+        page(a)
+      )
   }
 }

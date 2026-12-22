@@ -127,7 +127,7 @@ export function tabs(a: App) {
       ['panel:trade', 'Markt', p === 'trade' || p === 'pact'],
       ...(realm
         ? ([
-            ['panel:guilds', 'Bürgerfamilien', p === 'guilds'],
+            ['panel:guilds', 'Familien', p === 'guilds'],
             ['book:parish', 'Kirche', p === 'goal'],
           ] as Tab[])
         : []),
@@ -135,12 +135,11 @@ export function tabs(a: App) {
   else if (door === 'court')
     list = realm
       ? [
-          ['book:guide', 'Rat', p === 'goal' && leaf === 'guide'],
+          ['book:guide', 'Rat', p === 'journal' || (p === 'goal' && (leaf === 'guide' || leaf === 'annals'))],
           ['book:requests', 'Briefe', p === 'goal' && leaf === 'requests'],
           ['book:houses', 'Häuser', p === 'goal' && ['houses', 'seals', 'estate'].includes(leaf)],
           ['book:court', 'Feste', p === 'goal' && leaf === 'court'],
           ['panel:castle', 'Burg', p === 'castle'],
-          ['book:annals', 'Chronik', p === 'journal' || (p === 'goal' && leaf === 'annals')],
         ]
       : [
           ['panel:goal', 'Auftrag', p === 'goal'],
@@ -170,5 +169,13 @@ export function office(a: App, duty: Duty) {
   if (!steward) return ''
   const [name, info] = duties[duty]
   const own = a.state.trial ? ' In einer Fehde führt Ihr selbst.' : ''
-  return toggle('duty:' + duty, name, duty === 'guard' ? info + own : info, steward[duty])
+  return toggle(
+    'duty:' + duty,
+    name,
+    duty === 'guard' ? info + own : info,
+    steward[duty],
+    svg(duty === 'guard' ? 'shield' : duty === 'court' ? 'letter' : 'people') +
+      ' Vogt · ' +
+      { guard: 'Wache', court: 'Bitten', table: 'Tafel' }[duty]
+  )
 }

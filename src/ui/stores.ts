@@ -1,5 +1,5 @@
 import type { App } from '../app'
-import { action, folkIcon, goodIcon, goods, svg, symbol } from './icons'
+import { action, folkIcon, goodIcon, goods, svg, symbol, hint } from './icons'
 import { mood } from './panels'
 import { brim, fill, fillTip, heaped, roomLine } from './granary'
 
@@ -127,5 +127,7 @@ export function storeroom(a: App) {
       )
     })
     .join('')
-  return groups ? groups + '<p class="room">' + roomLine(a) + '</p>' : '<p>Noch liegt nichts weiter im Lager.</p>'
+  return groups
+    ? groups + '<p class="room" ' + hint(roomLine(a)) + '>' + t.space + ' je Ware · ' + t.vault + ' Taler</p>'
+    : '<p>Noch liegt nichts weiter im Lager.</p>'
 }

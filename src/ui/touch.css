@@ -25,11 +25,12 @@
   #inventory {
     height: 44px;
   }
-  /* The needle keeps its size. Its reach grows. */
-  .rose-pin::before {
-    content: '';
-    position: absolute;
-    inset: -5px;
+  .rose-pin {
+    right: -5px;
+    top: -5px;
+  }
+  #needle {
+    inset: 8px;
   }
 }
 @media (pointer: coarse) and (max-width: 900px) {
@@ -39,7 +40,22 @@
   #almanac {
     top: calc(var(--top) + var(--head) + 64px);
   }
+  #hud.has-panel.building #map-box,
+  #almanac:not(:empty) ~ #status {
+    display: none;
+  }
   #stores {
     top: calc(var(--top) + var(--head) + 64px);
+  }
+}
+@media (pointer: coarse) {
+  #hud :is(button, summary, input[type='range']) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  #hud [data-tip] {
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
   }
 }

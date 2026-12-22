@@ -326,7 +326,7 @@ export function charterPage(a: App) {
         'bestow:' + g + ':' + o,
         held === null ? 'Siegeln: ' + right.name : 'Wechseln zu ' + right.name,
         held === null ? 'Siegeln' : 'Wechseln ' + cost(lb.renewal, a.town.stock),
-        'choice primary',
+        held === null ? 'choice' : 'choice primary',
         held !== null && lb.renewal.some((n, i) => n > a.town.stock[i]),
         ''
       )
@@ -362,7 +362,7 @@ export function charterPage(a: App) {
     used +
     ' von ' +
     allowed +
-    ' Briefen vergeben, mehr erlaubt Euer Titel nicht. Ein Wechsel geht frühestens ein Jahr nach dem Siegel und kostet ' +
+    ' Briefen vergeben · Wechsel nach 1 Jahr · ' +
     lb.renewal[6] +
     ' Taler.</p><div class="parchments">' +
     sheet(0) +

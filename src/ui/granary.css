@@ -36,7 +36,7 @@
 }
 .yard {
   flex: none;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--alarm);
 }
 .ware-line.over b,
@@ -49,7 +49,7 @@
 #stores .room {
   grid-column: 1 / -1;
   margin: 8px 6px 2px;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--soft);
 }
 .stock.drawer.full {
@@ -97,7 +97,7 @@
 .hunger-card header small {
   margin-left: auto;
   color: var(--soft);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .hunger-card p {
   margin: 4px 0 8px;

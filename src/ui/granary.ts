@@ -101,7 +101,7 @@ export function hungerCard(a: App) {
   const dire = h >= m.store.hunger[1]
   const gone = a.town.buildings.filter(b => b?.gone).length
   const fishers = a.catalog.plans.some(p => p.kind === 'fisher')
-  const head = dire ? 'Not im Ort' : 'Der Ort hungert'
+  const head = dire ? 'Not im Ort' : 'Hunger'
   const line = dire
     ? gone
       ? gone === 1
@@ -120,7 +120,7 @@ export function hungerCard(a: App) {
     head +
     '</b><small>' +
     mealsToSated(a) +
-    ' gute Mahlzeiten bis satt</small></header><p>' +
+    ' Mahlzeiten bis satt</small></header><p>' +
     line +
     '</p><div class="row">' +
     action(

@@ -119,6 +119,7 @@ export function toastOffer(a: App) {
         '.'
   const sober = m.feuds.sober[Math.min(2, a.state.trial)] ?? 75
   return {
+    strength: sober,
     act: 'answer:toast:' + (good === wine ? 'wine' : 'beer'),
     title: n + ' Fass ' + goods[good] + ' schicken',
     line:

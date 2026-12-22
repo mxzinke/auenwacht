@@ -49,10 +49,14 @@ function reconcile(parent: Node, desired: Node) {
     else if (current.nodeName !== fresh.nodeName) current.replaceWith(fresh.cloneNode(true))
     else if (current instanceof Element && fresh instanceof Element) {
       if (current.isEqualNode(fresh)) continue
-      if (current.getAttribute('data-do') !== fresh.getAttribute('data-do')) {
+      if (
+        current.getAttribute('data-do') !== fresh.getAttribute('data-do') ||
+        current.getAttribute('data-fold') !== fresh.getAttribute('data-fold')
+      ) {
         current.replaceWith(fresh.cloneNode(true))
         continue
       }
+      if (current instanceof HTMLDetailsElement && current.open) fresh.setAttribute('open', '')
       for (const k of current.getAttributeNames()) if (!fresh.hasAttribute(k)) current.removeAttribute(k)
       for (const attr of fresh.attributes)
         if (current.getAttribute(attr.name) !== attr.value) current.setAttribute(attr.name, attr.value)
@@ -215,7 +219,19 @@ export class Hud {
       <div id="shade"><section id="dialog" aria-label="Menü" role="dialog" aria-modal="true"></section></div>`
     this.rose = new Windrose(a)
     this.overlay = new Overlay(select<HTMLCanvasElement>('markers'), a)
+    let held = false
     this.root.addEventListener('click', e => {
+      // A synthesized click after a long touch must never issue an order.
+      if (held && e.detail) {
+        e.preventDefault()
+        held = false
+        return
+      }
+      const explain = (e.target as Element).closest<HTMLElement>('.explain')
+      if (explain) {
+        this.showTip(explain)
+        return
+      }
       const el = (e.target as Element).closest<HTMLElement>('[data-do]')
       if (el && !el.hasAttribute('disabled')) {
         this.hideTip()
@@ -254,28 +270,73 @@ export class Hud {
         src.value = ''
       }
     })
+    const owner = (e: Event) => (e.target as Element).closest<HTMLElement>('[data-tip]')
     this.root.addEventListener('pointerover', e => {
       if (e.pointerType === 'touch') return
-      const el = (e.target as Element).closest<HTMLElement>('[data-tip]')
+      const el = owner(e)
       if (el === this.tooltipOwner) return
       this.hideTip()
       if (!el) return
       this.tooltipOwner = el
       this.tipTimer = window.setTimeout(() => {
-        if (!el.isConnected || !el.matches(':hover')) return
-        this.tip.textContent = el.dataset.tip || ''
-        this.tip.classList.add('visible')
-        const r = el.getBoundingClientRect(),
-          width = this.tip.offsetWidth,
-          h = this.tip.offsetHeight
-        this.tip.style.left = clamp(r.left + (r.width - width) / 2, 6, innerWidth - width - 6) + 'px'
-        this.tip.style.top = clamp(r.top < h + 18 ? r.bottom + 10 : r.top - h - 10, 6, innerHeight - h - 6) + 'px'
+        if (el.matches(':hover')) this.showTip(el)
       }, 380)
     })
     this.root.addEventListener('pointerout', e => {
-      if (this.tooltipOwner && !this.tooltipOwner.contains(e.relatedTarget as Node | null)) this.hideTip()
+      if (
+        e.pointerType !== 'touch' &&
+        this.tooltipOwner &&
+        !this.tooltipOwner.contains(e.relatedTarget as Node | null)
+      )
+        this.hideTip()
+    })
+    document.addEventListener(
+      'pointerdown',
+      e => {
+        held = false
+        this.hideTip()
+        if (e.pointerType !== 'touch' || !e.isPrimary || !this.root.contains(e.target as Node)) return
+        const el = owner(e)
+        if (!el) return
+        this.tipTimer = window.setTimeout(() => {
+          held = true
+          this.showTip(el)
+        }, 480)
+      },
+      true
+    )
+    document.addEventListener(
+      'pointerup',
+      e => {
+        if (!held && e.pointerType === 'touch') clearTimeout(this.tipTimer)
+      },
+      true
+    )
+    this.root.addEventListener('pointercancel', () => this.hideTip())
+    this.root.addEventListener('contextmenu', e => {
+      if (owner(e) && a.touch) e.preventDefault()
+    })
+    this.root.addEventListener('focusin', e => {
+      const el = owner(e)
+      if (el && el.matches(':focus-visible') && el.matches('.explain')) this.showTip(el)
+    })
+    this.root.addEventListener('focusout', () => {
+      if (!held) this.hideTip()
     })
     this.root.addEventListener('scroll', () => this.hideTip(), true)
+  }
+  private showTip(el: HTMLElement) {
+    this.hideTip()
+    if (!el.isConnected || !el.dataset.tip) return
+    this.tooltipOwner = el
+    this.tip.textContent = el.dataset.tip
+    this.tip.classList.add('visible')
+    const r = el.getBoundingClientRect(),
+      width = this.tip.offsetWidth,
+      h = this.tip.offsetHeight
+    this.tip.style.left = clamp(r.left + (r.width - width) / 2, 6, innerWidth - width - 6) + 'px'
+    this.tip.style.top = clamp(r.top < h + 18 ? r.bottom + 10 : r.top - h - 10, 6, innerHeight - h - 6) + 'px'
+    this.tipTimer = window.setTimeout(() => this.hideTip(), Math.max(5000, el.dataset.tip.length * 70))
   }
   async bind() {
     this.counted = -1
@@ -289,7 +350,10 @@ export class Hud {
     this.tooltipOwner = null
   }
   notify(message: string, error = false) {
-    this.toast.textContent = message
+    this.toast.replaceChildren()
+    const mark = document.createElement('span')
+    mark.innerHTML = svg(error ? 'info' : 'check')
+    this.toast.append(mark, message)
     this.toast.className = 'visible' + (error ? ' warning' : '')
     clearTimeout(this.toastTimer)
     this.toastTimer = window.setTimeout(
@@ -395,6 +459,7 @@ export class Hud {
     p.className = 'glass p-' + (a.panel || '')
     patch(p, panel(a))
     if (this.lastPanel !== key) {
+      this.hideTip()
       p.scrollTop = 0
       this.lastPanel = key
     }
@@ -419,6 +484,7 @@ export class Hud {
       )
       if (a.modal === 'map' && this.pages) drawChart(a)
       if (m !== this.lastDialog) {
+        this.hideTip()
         d.scrollTop = 0
         shade.classList.toggle('visible', !!m)
         if (m) {

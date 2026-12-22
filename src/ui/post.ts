@@ -1,7 +1,7 @@
 import type { App } from '../app'
 import type { Goods, Kind, State } from '../state'
 import { seasonIndex, type Standing } from '../realm'
-import { action, art, can, cost, describe, escape, goods, svg, symbol } from './icons'
+import { action, art, can, cost, describe, escape, goods, svg, symbol, stat } from './icons'
 import { descriptions } from './panels'
 import { houseMember, landName } from './names'
 import { errands, reliefOrder, reinforcements } from './fief'
@@ -12,6 +12,8 @@ interface Answer {
   label: string
   effect: string
   act: string
+  income?: Goods
+  glory?: number
   price?: Goods
   /** Why this answer cannot be given yet. */
   off?: string
@@ -190,6 +192,8 @@ export function matters(a: App): Matter[] {
       answers: c.options.map((o, i) => ({
         label: o.name,
         effect: yearly(o.income) + ' bis zum Ende der Jahreszeit. Ansehen +' + o.glory + '.',
+        income: o.income,
+        glory: o.glory,
         act: 'serve:charter:' + i,
         price: o.price,
         worth: o.glory * 3 + sum(o.income) - sum(o.price) * 0.3,
@@ -321,7 +325,7 @@ export const entrusted = (a: App, m: Matter) =>
   m.answers.filter(o => !obstacle(a, o)).sort((x, y) => y.worth - x.worth)[0]
 
 export function envelope(a: App) {
-  const m = a.modal || a.hidden || a.tool ? undefined : a.unread
+  const m = a.modal || a.hidden || a.tool || a.almanac || a.stores ? undefined : a.unread
   if (!m) return ''
   return action(
     'letter:' + m.id,
@@ -412,18 +416,20 @@ export function letterCard(a: App) {
             '</b>' +
             (o.price ? cost(o.price, a.town.stock) : '') +
             '<small>' +
-            o.effect +
+            (o.income
+              ? cost(o.income) + ' / 2 min bis Saisonende · ' + stat('spark', 'Ansehen', '+' + o.glory)
+              : o.effect) +
             '</small>' +
-            (no ? '<small class="obstacle">' + no + '</small>' : ''),
+            (o.off ? '<small class="obstacle">' + o.off + '</small>' : ''),
           'answer',
           !!no,
-          ''
+          no || o.effect
         )
       })
       .join('') +
     '</div><footer>' +
     (best && m.answers.length > 1
-      ? action('entrust', 'Der Vogt soll entscheiden', svg('quill') + 'Der Vogt soll entscheiden', 'quiet', false, '')
+      ? action('entrust', 'Der Vogt soll entscheiden', svg('quill') + 'Vogt entscheidet', 'quiet', false, '')
       : '') +
     (m.id.startsWith('title:')
       ? ''

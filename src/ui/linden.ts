@@ -1,6 +1,6 @@
 import type { App } from '../app'
 import { built, time, type Building, type Kind } from '../state'
-import { action, cost, escape, svg } from './icons'
+import { action, cost, escape, svg, hint, stat } from './icons'
 
 /** The court linden. Work brings skill, skill brings leaves, leaves bring
  * rights. Six boughs, five leaves on each, six more lying in the grass. */
@@ -134,21 +134,24 @@ export function masterLine(a: App, b: Building, site: number) {
       '%"></i></span></div>'
     )
   const trusted = !!a.state.realm.linden.trusted[g]
-  return (
-    action(
-      'refine:' + site,
-      'Meisterschild aushängen',
-      '<span>Meisterschild aushängen</span>' + cost(lb.sign, a.town.stock),
-      'choice master-sign-button',
-      lb.sign.some((n, i) => n > a.town.stock[i]) || b.disruption > 0,
-      'Danach geht die Arbeit ein Fünftel schneller. Der Umbau dauert ' + time(lb.refit) + '.'
-    ) + (trusted ? '<p class="hint">Die Zunft hängt es auch selbst aus, sobald genug übrig ist.</p>' : '')
+  return action(
+    'refine:' + site,
+    'Meisterschild aushängen',
+    '<span>Meisterschild</span>' + cost(lb.sign, a.town.stock) + stat('time', 'Umbau', time(lb.refit)),
+    'choice master-sign-button',
+    lb.sign.some((n, i) => n > a.town.stock[i]) || b.disruption > 0,
+    'Danach geht die Arbeit ein Fünftel schneller. Der Umbau dauert ' +
+      time(lb.refit) +
+      '.' +
+      (trusted ? ' Die Zunft hängt es selbst aus, sobald genug übrig ist.' : '')
   )
 }
 /** The small shield beside the name of a master's house. */
 export const masterSign = (b: Building) =>
   b.master
-    ? ' <span class="master-sign" title="Meisterbetrieb" aria-label="Meisterbetrieb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6q0 6 8 9 8-3 8-9V6Z"/><path d="m8.500 12 2.500 2.500 4.500-5"/></svg></span>'
+    ? ' <span class="master-sign" ' +
+      hint('Meisterbetrieb') +
+      '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6q0 6 8 9 8-3 8-9V6Z"/><path d="m8.500 12 2.500 2.500 4.500-5"/></svg></span>'
     : ''
 
 /** A leaf has just opened: one short line with its sign, leading to the tree. */
