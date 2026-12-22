@@ -1,0 +1,189 @@
+{
+  "shots": {
+    "bell": {
+      "file": "none",
+      "cuts": []
+    },
+    "bellSmall": {
+      "file": "none",
+      "cuts": []
+    },
+    "babble": {
+      "file": "none",
+      "cuts": []
+    },
+    "hurray": {
+      "file": "none",
+      "cuts": []
+    },
+    "cheer": {
+      "file": "none",
+      "cuts": []
+    },
+    "anvil": {
+      "file": "none",
+      "cuts": []
+    },
+    "anvilTap": {
+      "file": "none",
+      "cuts": []
+    },
+    "bellows": {
+      "file": "none",
+      "cuts": []
+    },
+    "quench": {
+      "file": "none",
+      "cuts": []
+    },
+    "hoof": {
+      "file": "none",
+      "cuts": []
+    },
+    "neigh": {
+      "file": "none",
+      "cuts": []
+    },
+    "creak": {
+      "file": "none",
+      "cuts": []
+    },
+    "groan": {
+      "file": "none",
+      "cuts": []
+    },
+    "knock": {
+      "file": "none",
+      "cuts": []
+    },
+    "clunk": {
+      "file": "none",
+      "cuts": []
+    },
+    "taborBass": {
+      "file": "none",
+      "cuts": []
+    },
+    "taborLight": {
+      "file": "none",
+      "cuts": []
+    },
+    "chop": {
+      "file": "none",
+      "cuts": []
+    },
+    "chisel": {
+      "file": "none",
+      "cuts": []
+    },
+    "logs": {
+      "file": "none",
+      "cuts": []
+    },
+    "saw": {
+      "file": "none",
+      "cuts": []
+    },
+    "plane": {
+      "file": "none",
+      "cuts": []
+    },
+    "hammer": {
+      "file": "none",
+      "cuts": []
+    },
+    "rooster": {
+      "file": "none",
+      "cuts": []
+    },
+    "geese": {
+      "file": "none",
+      "cuts": []
+    },
+    "hen": {
+      "file": "none",
+      "cuts": []
+    },
+    "cow": {
+      "file": "none",
+      "cuts": []
+    },
+    "sheep": {
+      "file": "none",
+      "cuts": []
+    },
+    "blackbird": {
+      "file": "none",
+      "cuts": []
+    },
+    "songbird": {
+      "file": "none",
+      "cuts": []
+    },
+    "woodpecker": {
+      "file": "none",
+      "cuts": []
+    },
+    "crow": {
+      "file": "none",
+      "cuts": []
+    },
+    "owl": {
+      "file": "none",
+      "cuts": []
+    },
+    "nightingale": {
+      "file": "none",
+      "cuts": []
+    },
+    "thunder": {
+      "file": "none",
+      "cuts": []
+    },
+    "tap": {
+      "file": "none",
+      "cuts": []
+    },
+    "coin": {
+      "file": "none",
+      "cuts": []
+    },
+    "horn": {
+      "file": "none",
+      "cuts": []
+    },
+    "sword": {
+      "file": "none",
+      "cuts": []
+    },
+    "swipe": {
+      "file": "none",
+      "cuts": []
+    },
+    "arrow": {
+      "file": "none",
+      "cuts": []
+    },
+    "thud": {
+      "file": "none",
+      "cuts": []
+    }
+  },
+  "beds": {
+    "brook": {},
+    "lake": {},
+    "wind": {},
+    "gale": {},
+    "leaves": {},
+    "dawn": {},
+    "birds": {},
+    "crickets": {},
+    "frogs": {},
+    "rain": {},
+    "murmur": {},
+    "millstones": {},
+    "forgefire": {},
+    "bonfire": {},
+    "din": {}
+  }
+}

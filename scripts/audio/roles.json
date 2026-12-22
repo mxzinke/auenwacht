@@ -1,0 +1,62 @@
+{
+  "steward": {
+    "instruct": "Elderly man in his late sixties, native German speaker. Deep, warm, slightly gravelly baritone. Calm, unhurried and kind storyteller, like a trusted old castle steward talking by the fire, with a hint of dry humour. Clear, natural pronunciation, close and intimate.",
+    "text": "Willkommen daheim, Herr. Das Dach ist noch dicht, und der Keller ist noch trocken. Mehr darf man von einem alten Turm nicht verlangen."
+  },
+  "farmer_m": {
+    "instruct": "German farmer, man in his forties. Earthy, broad, sturdy low voice, rustic and good-natured, a little hoarse from fresh air. Relaxed pace, plain speaking, amused.",
+    "text": "Der Acker fragt nicht, ob ich Rückenschmerzen habe. Der Acker fragt nur, wann ich endlich wiederkomme."
+  },
+  "farmer_f": {
+    "instruct": "German farm woman in her thirties. Warm, bright mezzo voice, lively, hearty and down to earth, a smile in the voice, practical and quick-witted, relaxed pace.",
+    "text": "Die Hühner legen, die Kinder essen, und mein Mann redet. So hat hier jeder seine Arbeit."
+  },
+  "craftsman": {
+    "instruct": "German master craftsman, man around fifty. Rough, resonant bass-baritone, confident and proud, gruff but friendly, speaks slowly with weight.",
+    "text": "Gutes Holz erkennt man am Klang. Schlechte Kundschaft übrigens auch, die klopft nämlich nie an."
+  },
+  "miller": {
+    "instruct": "German miller, stout jovial man in his fifties. Round, chubby, breathy tenor-baritone voice, chuckling, cosy, a bit dusty, unhurried.",
+    "text": "Solange der Wind weht, mahle ich. Und wenn er nicht weht, denke ich über das Mahlen nach."
+  },
+  "baker_f": {
+    "instruct": "German baker woman in her forties. Rich, warm, motherly alto voice, cheerful and cosy, energetic but not loud, a little teasing.",
+    "text": "Frisches Brot, noch warm vom Ofen! Wer zu spät kommt, der bekommt die Kruste und einen guten Rat."
+  },
+  "guard": {
+    "instruct": "German castle guard, man in his late twenties. Firm, clear baritone, dutiful and dry, slightly bored after a long night watch, crisp articulation.",
+    "text": "Die Nacht war ruhig. Ein Fuchs, zwei Betrunkene, und einer davon war mein Hauptmann."
+  },
+  "old_f": {
+    "instruct": "Very old German village woman, around eighty. Thin, creaky, slightly trembling high voice, mischievous and wise, slow pace, warm grandmotherly.",
+    "text": "Ach, mein Kind, ich habe schon drei Burgherren überlebt. Der erste war der höflichste."
+  },
+  "old_m": {
+    "instruct": "Very old German man, around eighty. Hoarse, raspy, brittle voice, slow and thoughtful with small sighs, stubborn and humorous.",
+    "text": "Früher war der Winter länger, der Weg steiler und das Bier dünner. Ihr habt es gut, glaubt mir."
+  },
+  "child": {
+    "instruct": "German child, a cheeky girl about eight years old. High, bright, clear childlike voice, curious and excited, playful, natural.",
+    "text": "Ich habe einen Frosch gefangen! Er heißt jetzt Konrad, und er darf in meinem Schuh wohnen."
+  },
+  "monk": {
+    "instruct": "German monk, man in his fifties. Soft, gentle, mellow low voice, serene and patient, speaks slowly and quietly with subtle irony.",
+    "text": "Geduld ist eine Tugend, mein Sohn. Der Klosterkäse braucht auch sechs Monate und beschwert sich nicht."
+  },
+  "merchant": {
+    "instruct": "German travelling merchant, man in his forties. Smooth, charming, elegant tenor voice, persuasive, slightly sly, lively melody, medium pace.",
+    "text": "Ein ehrlicher Preis für ehrliche Ware. Und für Euch, weil Ihr so freundlich schaut, sogar noch etwas teurer."
+  },
+  "noble_f": {
+    "instruct": "German noblewoman in her thirties. Refined, clear, composed mezzo-soprano voice, elegant and self-assured, cool politeness with quiet warmth and wit, measured pace.",
+    "text": "Ihr habt eine bescheidene Burg, mein Herr. Aber bescheidene Burgen haben oft die besseren Köche."
+  },
+  "fisher": {
+    "instruct": "German fisherman, man around sixty. Weathered, husky, low voice, laconic and very relaxed, long quiet breaths, dry humour.",
+    "text": "Der See gibt, der See nimmt. Heute hat er meinen Hut genommen. Morgen hole ich mir einen Hecht dafür."
+  },
+  "bandit": {
+    "instruct": "German highway robber, man in his forties. Very rough, gravelly, rasping low voice, scruffy and surly, menacing in a comical way, drawling, a rogue with humour.",
+    "text": "Ihr geht hier nicht vorbei, ohne etwas dazulassen. Ein Beutel wäre schön. Eine Wurst tut es auch."
+  }
+}

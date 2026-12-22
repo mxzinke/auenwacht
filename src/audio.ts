@@ -1,5 +1,6 @@
 /** Klangkulisse von Auenwacht: vollständig im Browser erzeugt, ohne Audiodateien. */
 
+import { Recordings } from './recordings'
 import { Soundings, type Near } from './soundings'
 
 export interface Mix {
@@ -120,7 +121,7 @@ export class Soundscape {
       try {
         ctx = new AudioContext()
         const graph = createGraph(ctx)
-        this.sources = new Soundings(ctx, graph.village)
+        this.sources = new Soundings(ctx, graph.village, new Recordings(ctx))
         this.graph = graph
         this.mix(this.volume)
       } catch {
