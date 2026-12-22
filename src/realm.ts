@@ -111,6 +111,8 @@ export interface March {
   parish: { price: Goods; works: Goods[]; duration: number }
   /** All titles, the lowest first. */
   titles: string[]
+  /** Finished commissions after which each building is introduced. */
+  unlocks: { kind: Kind; chapter: number; text: string }[]
   nobles: {
     houses: Family[]
     oath: Goods
@@ -195,6 +197,8 @@ export interface Realm {
   steward: Steward
   favour: Favour
   standing: Standing
+  /** Buildings introduced so far. A hint for the menu, never a lock. */
+  known: Kind[]
   guilds: { wares: number[]; until: number[]; taxes: number }
   borough: { serving: number; next: number; cold: boolean; short: boolean; trades: number[] }
   diet: { seals: (number | null)[]; honours: number[]; charge: Charge | null; rounds: number }

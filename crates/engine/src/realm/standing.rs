@@ -134,11 +134,6 @@ impl Realm {
         })
         .collect()
     }
-    /// Older chronicles know no titles. They open on a complete page and
-    /// climb the ladder from there.
-    pub(crate) fn untitled(&self) -> bool {
-        self.standing.name.is_empty()
-    }
     /// Refresh the page shown to the player, without any ceremony.
     pub(crate) fn proclaim(&mut self, game: &Game) {
         let rank = self.standing.rank.min(LADDER.len() - 1);

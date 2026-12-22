@@ -338,8 +338,11 @@ impl Game {
                 return Err("In der Chronik fehlen Seiten.".into());
             }
         }
-        if let Some(mut r) = state.realm.take_if(|r| r.untitled()) {
+        // Older chronicles know neither titles nor introductions. They open
+        // on complete pages and climb the ladder from there.
+        if let Some(mut r) = state.realm.take_if(|r| r.unfinished()) {
             r.proclaim(&state);
+            r.learn(&mut state, false);
             state.realm = Some(r);
         }
         Ok(state)

@@ -10,6 +10,7 @@ mod parish;
 mod raids;
 mod standing;
 mod steward;
+mod unlocks;
 
 use crate::{
     Game,
@@ -121,7 +122,7 @@ pub(crate) fn catalog() -> serde_json::Value {
         })
         .collect();
     json!({"places":places,"crofts":crate::march::CROFTS,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
-        "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog(),"titles":standing::catalog()})
+        "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog(),"titles":standing::catalog(),"unlocks":unlocks::catalog()})
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -181,6 +182,9 @@ pub struct Realm {
     pub favour: Favour,
     #[serde(default)]
     pub standing: Standing,
+    /// Buildings the player has been introduced to, for the build menu.
+    #[serde(default)]
+    pub known: Vec<Kind>,
     pub renown: u32,
     pub chapter: usize,
     pub quests: u32,
@@ -227,6 +231,7 @@ impl Game {
             steward: Steward::default(),
             favour: Favour::default(),
             standing: Standing::default(),
+            known: vec![],
             renown: 0,
             chapter: 0,
             quests: 0,
@@ -249,6 +254,7 @@ impl Game {
         realm.reveal(castle(0), 29., g);
         realm.record(self,"Euer Lehen umfasst einen Wohnturm, drei Familien und die Wache. Legt den Grundstein für ein Forsthaus.",None,"ready");
         realm.proclaim(self);
+        realm.learn(self, false);
         self.realm = Some(realm);
     }
     pub(crate) fn deed(&mut self, deed: Deed) -> Result<bool, String> {
@@ -324,6 +330,7 @@ impl Game {
             r.explore(self);
             r.patrol(self);
             r.court_step(self);
+            r.learn(self, true);
             r.favour_step(self);
             r.standing_step(self);
         }
@@ -369,6 +376,7 @@ impl Realm {
             && self.steward.valid(g, state.tick)
             && self.favour.valid(state.tick)
             && self.standing.valid(state.tick)
+            && self.valid_known()
             && self.valid_diet(state)
             && self.valid_court()
             && self.valid_raid(state)
