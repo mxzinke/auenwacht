@@ -40,6 +40,8 @@ const beasts: Partial<Record<(typeof kinds)[number], string[]>> = {
   cat: ['Miau.', 'Prrr.', 'Miau? Nein.'],
   rooster: ['Kikeriki!', 'Kikeriki? Zu früh.'],
   goose: ['Schnatter!', 'Fauch!'],
+  stag: ['Schnaub.', 'Röhr? Nein, heute nicht.', 'Schnaub. Weitergehen.'],
+  doe: ['Fiep.', 'Fiep? Raschel?', 'Fiep. Ich war nie hier.'],
 }
 const cries = (key: number) => {
   const group = groupOf(key)

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { built, clamp, dist, homes, mix, type Point, type State } from '../state'
+import type { Pack } from '../realm'
 import type { Round, Herd, Soul } from './pastures'
 import * as models from './animals'
 import { Kit, type Vec } from './kit'
@@ -20,16 +21,6 @@ const surface = 0.052
 
 const draught = { kind: 'heifer', seed: 2.3, size: 1.12 } as Soul
 const turn = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t
-/** The wolf pack of the rules, `Pack` in realm.ts. Declared here until both meet. */
-interface Pack {
-  count: number
-  step: 'stalking' | 'feeding' | 'fleeing'
-  at: Point
-  road: Point[]
-  gone: number
-  site: number
-  until: number
-}
 /** The wild ones keep to themselves and cannot be spoken to. */
 const shy = new Set<Kind>(['hare', 'fox', 'boar', 'wolf'])
 /** A point `d` along a road and the heading there. Before the start the
@@ -579,7 +570,7 @@ export class Fauna {
    * flee back. The rules move them once a second; the picture runs on at
    * their pace and eases towards each new step. */
   private hunt(state: State, near: number) {
-    const pack = (state.realm as { wild?: { pack: Pack | null } } | undefined)?.wild?.pack
+    const pack = state.realm?.wild?.pack
     this.wolves = []
     if (!pack || pack.road.length < 2 || pack.count < 1) return (this.gone = undefined)
     const rate = pack.step === 'stalking' ? 0.62 : pack.step === 'fleeing' ? -1.9 : 0
