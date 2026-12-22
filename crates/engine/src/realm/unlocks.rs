@@ -4,7 +4,7 @@ use super::*;
 
 /// Completed commissions, the building and the words that introduce it.
 /// The kind asked for by the next commission is always among the known.
-const STAGES: [(usize, Kind, &str); 30] = [
+const STAGES: [(usize, Kind, &str); 31] = [
     (0, Kind::Woodcutter, ""),
     (0, Kind::Quarry, ""),
     (0, Kind::House, ""),
@@ -37,6 +37,11 @@ const STAGES: [(usize, Kind, &str); 30] = [
         6,
         Kind::Gable,
         "Die Zimmerleute können jetzt Haus an Haus setzen, ganze Gassen in einem Zug.",
+    ),
+    (
+        7,
+        Kind::Barn,
+        "Im Keller stapelt sich alles bis zur Decke. Ein Speicher schafft Platz, und die Katze zieht von selbst ein.",
     ),
     (
         7,

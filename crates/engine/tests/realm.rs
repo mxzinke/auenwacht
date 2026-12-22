@@ -801,6 +801,7 @@ fn five_seals() -> Game {
     deed(&mut g, Deed::Pilgrimage { place: 14 });
     g.step(155 * HZ);
     assert!(chart(&g).parish.badges[14] > 0);
+    g.towns[0].stock[COINS] = 40;
     for _ in 0..15 {
         g.command(0, Command::Trade { deal: 3 }).unwrap();
     }
@@ -1057,6 +1058,7 @@ fn the_choices_change_actual_work_road_life_and_safety() {
         let realm = state.realm.as_mut().unwrap();
         realm.diet.seals[4] = Some(k);
         realm.visits[23].claimed = true;
+        state.towns[0].stock[COINS] = 20;
         state.step(240 * HZ - state.tick % (240 * HZ));
     }
     assert_eq!(toll.towns[0].stock[COINS] - guild.towns[0].stock[COINS], 3);
@@ -1148,3 +1150,6 @@ mod plots;
 
 #[path = "realm/table.rs"]
 mod table;
+
+#[path = "realm/linden.rs"]
+mod linden;

@@ -32,7 +32,7 @@ fn set(g: &mut Game, value: u32) {
     g.realm.as_mut().unwrap().favour.value = value;
 }
 fn fill(g: &mut Game) {
-    g.towns[0].stock = basic([100, 100, 0, 0, 200, 50, 100]);
+    g.towns[0].stock = basic([40, 40, 0, 0, 48, 30, 40]);
 }
 
 #[test]
@@ -52,7 +52,7 @@ fn favour_follows_the_larder_slowly_and_names_its_reasons() {
     assert!(people(&fed).value > 55 && people(&poor).value < 45);
     assert!(people(&poor).trend <= 0);
     let first = &people(&poor).reasons[0];
-    assert_eq!((first.key.as_str(), first.delta), ("bread", -14));
+    assert_eq!((first.key.as_str(), first.delta), ("bread", -22));
     let glad = &people(&fed).reasons;
     assert!(glad.len() <= 3 && glad.iter().any(|r| r.key == "bread" && r.delta > 0));
     for g in [fed, poor] {

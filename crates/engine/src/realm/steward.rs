@@ -162,6 +162,11 @@ impl Steward {
             self.reserved.push((id, tick + OWN_ORDERS));
         }
     }
+    /// Under orders of the player, or out on one of his own errands.
+    pub(super) fn taken(&self, id: u32, tick: u32) -> bool {
+        self.reserved.iter().any(|r| r.0 == id && r.1 > tick)
+            || self.sorties.iter().any(|s| s.squad == id)
+    }
     pub(super) fn own_fare(&mut self, tick: u32) {
         self.fare_until = tick + OWN_FARE;
     }
@@ -766,12 +771,13 @@ impl Realm {
 
     fn trade(&mut self, game: &mut Game, deal: usize, purse: u32) -> bool {
         let before = game.towns[0].stock;
+        let lean = self.diet.lean(game.tick);
         if !game.towns[0].has(Kind::Market) || !sells(deal) && before[COINS] < purse {
             return false;
         }
         if self
             .borough
-            .bargain(&mut game.towns[0], deal, game.tick)
+            .bargain(&mut game.towns[0], deal, game.tick, lean)
             .is_err()
         {
             return false;
@@ -790,12 +796,14 @@ impl Realm {
         let meal = self.meal(game);
         let stock = game.towns[0].stock;
         let days = stock[BREAD] / meal;
+        let (space, vault) = (game.towns[0].space, game.towns[0].vault);
+        let rich = if season == 2 { 22 } else { 16 };
         if game.tick >= self.steward.fare_until {
             let next = match self.borough.next {
                 0 if days >= 6 => 1,
                 1 if days < 2 => 0,
-                1 if days >= if season == 2 { 22 } else { 16 } => 2,
-                2 if days < 9 => 1,
+                1 if stock[BREAD] * 10 >= space * 8 || days >= rich => 2,
+                2 if days < 9 && stock[BREAD] * 2 < space => 1,
                 n => n,
             };
             self.borough.next = next;
@@ -820,8 +828,13 @@ impl Realm {
         let poor = stock[COINS] < 12;
         for (deal, good, keep) in [(1, STONE, 45), (0, WOOD, 60), (3, IRON, 22), (2, BREAD, 0)] {
             let keep = if good == BREAD { 24 * meal } else { keep };
-            let limit = if poor { keep } else { keep.max(100) + 40 };
-            if stock[good] > limit && stock[COINS] < 100 && calm(self, deal) {
+            let keep = keep.min(space * 7 / 10);
+            let limit = if poor {
+                keep
+            } else {
+                (keep.max(100) + 40).min(space * 9 / 10)
+            };
+            if stock[good] > limit && stock[COINS] < vault * 4 / 5 && calm(self, deal) {
                 self.trade(game, deal, 0);
                 return;
             }

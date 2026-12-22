@@ -55,6 +55,8 @@ Eine Palisade lässt sich Stück für Stück durch Stein ersetzen. Wer eine Stra
 
 Die kurzen Karten leben von wenigen Waren und schnellen Entscheidungen. Die Hirschmark hat Zeit, deshalb geht dort jedes Eisen durch Bergwerk, Köhlerei und Schmelzhütte. Entwurf und Zahlen stehen unter [Handwerk und Fehde](HANDWERK-UND-FEHDE.md).
 
+Bier, Wein, Leder und Tuch verlängern nicht einfach den Weg zum Schwert. Jede Kette hat ihren eigenen Haken: Hopfen und Reben hängen an der Jahreszeit, der Weinberg am Südhang, die Gerberei am Wasser und an der Geduld der Nachbarn. Und Bier frisst Korn, das sonst Brot wäre.
+
 Das Jahr ist 1404. Steinbüchsen gab es, sie waren langsam und teuer, und wer eine Fehde wollte, musste sie nach dem Landfrieden drei Tage vorher schriftlich ansagen. Das gibt dem Spieler Zeit, und es gibt dem Gegner eine Stimme.
 
 Dazwischen kommen Leute, die nicht schreiben: Diebe, Nachtbrenner, ein Händler mit zu gesprächigen Fässern und Entführer. Jeder dieser Streiche dauert ein bis drei Minuten, kostet etwas Greifbares und lässt sich umdrehen. Wer hinsieht, bemerkt ihn vor der Meldung. Nichts davon beendet eine Partie.

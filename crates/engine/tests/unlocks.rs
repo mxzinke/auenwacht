@@ -98,7 +98,7 @@ fn an_early_mason_needs_no_introduction_and_old_pages_are_filled_in() {
     assert_eq!(old.log.len(), lines);
     save["realm"]["chapter"] = 9.into();
     let old = Game::restore(&save.to_string()).unwrap();
-    assert_eq!(known(&old).len(), 14);
+    assert_eq!(known(&old).len(), 15);
     for lie in [
         serde_json::json!(["castle"]),
         serde_json::json!(["mill", "mill"]),

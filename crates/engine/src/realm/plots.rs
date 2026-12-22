@@ -113,6 +113,8 @@ const CLUES: [(&str, bool); 8] = [
         false,
     ),
 ];
+/// The clue with the cold.
+const SNEEZE: usize = 0;
 /// Peace between two pieces of mischief, by severity.
 const LULL: [u32; 3] = [280 * HZ, 200 * HZ, 145 * HZ];
 const PATIENCE: u32 = 60 * HZ;
@@ -746,6 +748,7 @@ impl Realm {
         }
         if game.tick >= p.until || p.ransom == -BOUNTY {
             credit(&mut game.towns[0].stock, with(EMPTY, COINS, BOUNTY as u32));
+            self.linden.mark(linden::Event::PaidBack);
             self.record(
                 game,
                 format!("Die Räuber bringen {name} zurück und legen {BOUNTY} Taler dazu. Sie bitten nur um Ruhe."),
@@ -813,6 +816,9 @@ impl Realm {
             }
             (0, true) | (1, true) => {
                 let open = choice == 0;
+                if !open && p.clue == SNEEZE {
+                    self.linden.mark(linden::Event::Sneeze);
+                }
                 let mut p = p;
                 p.step = Move::Busy;
                 p.until = game.tick + 60 * HZ;
@@ -903,6 +909,7 @@ impl Realm {
             .any(|u| u.hp > 0 && c.guards.contains(&u.id) && distance(u.at, c.at) < 12.);
         if !guarded && guard_near(game, c.at, 5.) > 0 {
             credit(&mut game.towns[0].stock, c.load);
+            self.linden.mark(linden::Event::Train);
             game.squads.retain(|u| !c.guards.contains(&u.id));
             let f = self.feuds.current.as_mut().unwrap();
             // Two companies turn back for want of breakfast.

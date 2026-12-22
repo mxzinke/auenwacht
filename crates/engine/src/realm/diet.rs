@@ -182,6 +182,9 @@ pub struct Diet {
     pub honours: [u32; 4],
     pub charge: Option<Charge>,
     pub rounds: u32,
+    /// -1 a lean year, 0 like any other, 1 a fat one.
+    #[serde(default)]
+    pub crop: i32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -215,14 +218,40 @@ pub(super) fn catalog() -> serde_json::Value {
     json!({"tales":PROJECTS,"duties":DUTIES,"winter":WINTER})
 }
 
+/// A lean year, an ordinary one and a fat one.
+pub(super) const CROPS: [[u32; 4]; 3] = [[3, 2, 2, 1], HARVEST, [3, 5, 7, 1]];
+/// Lean years in a hundred, by severity. Two never follow each other.
+const LEAN: [u32; 3] = [20, 35, 50];
+const FAT: u32 = 25;
+/// The peasants read the weather in the second month of spring.
+const OMEN: u32 = YEAR / 16;
+const SAYINGS: [[&str; 2]; 3] = [
+    [
+        "Bauernregel: Ist der Mai recht heiß und trocken, kriegt der Bauer kleine Brocken. Legt Vorräte an!",
+        "Der Storch ist wieder abgereist und sagt nicht, warum. Die Bauern rechnen mit einer mageren Ernte. Legt Vorräte an!",
+    ],
+    [
+        "Bauernregel: Kräht der Hahn auf dem Mist, ändert sich das Wetter, oder es bleibt, wie es ist.",
+        "Die Bauern haben den Himmel befragt. Er war bewölkt.",
+    ],
+    [
+        "Bauernregel: Ist der Mai kühl und nass, füllt's dem Bauern Scheun und Fass. Schafft Platz für das Korn!",
+        "Die Störche bauen an, die Bauern reiben sich die Hände. Es wird ein fettes Jahr. Schafft Platz für das Korn!",
+    ],
+];
+
 impl Diet {
     pub(crate) fn harvest(&self, tick: u32) -> u32 {
         let i = (tick / (YEAR / 4) % 4) as usize;
         if i == 3 && self.seals[0] == Some(0) {
             WINTER
         } else {
-            HARVEST[i]
+            CROPS[(self.crop + 1) as usize][i]
         }
+    }
+    /// From the first thin sheaves until the year turns.
+    pub(crate) fn lean(&self, tick: u32) -> bool {
+        self.crop < 0 && tick % YEAR >= YEAR / 4
     }
     pub(super) fn recovery(&self) -> u32 {
         if self.seals[0] == Some(1) {
@@ -276,7 +305,33 @@ fn petition(id: u32, house: usize, choice: usize) -> Option<Petition> {
 }
 
 impl Realm {
+    /// What the coming summer holds is known early enough to act on it.
+    pub(super) fn omens(&mut self, game: &mut Game) {
+        if game.tick % YEAR != OMEN || game.tick < YEAR {
+            return;
+        }
+        let year = game.tick / YEAR;
+        let dice = (game.seed ^ year.wrapping_mul(0x9e37_79b9)).wrapping_mul(0x85eb_ca6b);
+        let dice = (dice ^ (dice >> 15)) % 100;
+        let lean = LEAN[usize::from(game.trial.min(2))];
+        let old = self.diet.crop;
+        self.diet.crop = match dice {
+            n if n < lean && old >= 0 => -1,
+            n if n >= 100 - FAT => 1,
+            _ => 0,
+        };
+        let text = SAYINGS[(self.diet.crop + 1) as usize][year as usize % 2];
+        let cue = if self.diet.crop < 0 {
+            "warning"
+        } else {
+            "ready"
+        };
+        self.record(game, text, None, cue);
+    }
     pub(super) fn valid_diet(&self, game: &Game) -> bool {
+        if self.diet.crop.abs() > 1 {
+            return false;
+        }
         let mut pending = [false; 5];
         for q in self.wagons.iter().map(|w| &w.quest) {
             let Some(choice) = q.seal else {

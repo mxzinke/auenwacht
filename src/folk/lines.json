@@ -2351,5 +2351,105 @@
     "text": "Die Gerberei steht im Wind. Drei Familien haben gefragt, ob wir auch Burgen weiter weg haben.",
     "mood": "annoyed",
     "when": ["stench"]
+  },
+  {
+    "id": "steward_60",
+    "voice": "steward",
+    "text": "Zwei Mahlzeiten noch, dann kratzen wir am Topf. Und der Topf ist auch schon alt.",
+    "mood": "worried",
+    "when": ["meals_low"]
+  },
+  {
+    "id": "steward_61",
+    "voice": "steward",
+    "text": "Der Ort hungert, Herrschaft! Fisch, Markt, schmale Kost, egal was. Nur bitte sofort!",
+    "mood": "worried",
+    "when": ["starving"]
+  },
+  {
+    "id": "steward_62",
+    "voice": "steward",
+    "text": "Alle satt! Der Kleine vom Müller hat zum ersten Mal seit Wochen wieder gerülpst.",
+    "mood": "proud",
+    "when": ["fed_again"]
+  },
+  {
+    "id": "steward_63",
+    "voice": "steward",
+    "text": "Die Kammern sind randvoll. Ich habe heute eine Rübe im Bett gefunden.",
+    "mood": "annoyed",
+    "when": ["store_full"]
+  },
+  {
+    "id": "steward_64",
+    "voice": "steward",
+    "text": "Die Truhe geht nicht mehr zu. Ich sitze gerade darauf. Baut die Burg aus, bitte!",
+    "mood": "cheerful",
+    "when": ["vault_full"]
+  },
+  {
+    "id": "steward_65",
+    "voice": "steward",
+    "text": "Seht nur, die Linde treibt aus! Da oben hängt jetzt etwas, worauf wir stolz sein dürfen.",
+    "mood": "proud",
+    "when": ["leaf"]
+  },
+  {
+    "id": "steward_66",
+    "voice": "steward",
+    "text": "Eine Zunft bittet um ihren Brief. Zwei Vorrechte zur Wahl. Lest auch das Kleingedruckte, ich habe es geschrieben.",
+    "mood": "cheerful",
+    "when": ["letter_ready"]
+  },
+  {
+    "id": "steward_67",
+    "voice": "steward",
+    "text": "Ein neues Meisterschild! Der Meister grüßt jetzt nur noch halb so tief.",
+    "mood": "cheerful",
+    "when": ["master"]
+  },
+  {
+    "id": "steward_68",
+    "voice": "steward",
+    "text": "Es wird ein mageres Jahr. Legt Korn zurück, solange der Markt noch lächelt.",
+    "mood": "worried",
+    "when": ["lean_year"]
+  },
+  {
+    "id": "steward_69",
+    "voice": "steward",
+    "text": "Ein fettes Jahr steht ins Haus! Wir brauchen mehr Dach, mehr Säcke und mehr Katzen.",
+    "mood": "cheerful",
+    "when": ["fat_year"]
+  },
+  {
+    "id": "farmer_m_16",
+    "voice": "farmer_m",
+    "text": "Im Speicher wohnen neun Mäuse und eine Katze. Seit dem Winter sind alle zehn befreundet.",
+    "mood": "dry",
+    "when": ["any"],
+    "trade": "barn"
+  },
+  {
+    "id": "farmer_f_20",
+    "voice": "farmer_f",
+    "text": "Ich zähle die Säcke jeden Abend. Einer fehlt immer. Es ist jedes Mal der, auf dem ich sitze.",
+    "mood": "cheerful",
+    "when": ["any"],
+    "trade": "barn"
+  },
+  {
+    "id": "craftsman_30",
+    "voice": "craftsman",
+    "text": "Seht Ihr mein Schild? Meister! Meine Frau sagt trotzdem, ich soll die Füße abputzen.",
+    "mood": "proud",
+    "when": ["master"]
+  },
+  {
+    "id": "craftsman_31",
+    "voice": "craftsman",
+    "text": "Meister zu sein ist wie früher. Nur schauen jetzt alle zu, wenn ich mir auf den Daumen haue.",
+    "mood": "dry",
+    "when": ["master"]
   }
 ]

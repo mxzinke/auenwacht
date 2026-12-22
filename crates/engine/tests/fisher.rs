@@ -110,7 +110,7 @@ fn the_nets_bring_steady_food_slower_than_an_oven_and_slowest_in_the_ice() {
     let mut pace = vec![];
     for season in 0..4 {
         g.step((season * 240 * HZ).saturating_sub(g.tick));
-        g.towns[0].stock = basic([60, 60, 0, 0, 100, 0, 0]);
+        g.towns[0].stock = basic([40, 40, 0, 0, 30, 0, 9]);
         pace.push(rhythm(&mut g));
     }
     assert!(pace[0].abs_diff(pace[2]) < 12, "{pace:?}");

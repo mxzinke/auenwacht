@@ -35,6 +35,12 @@ export type Deed =
   | { act: 'parley'; choice: number }
   /** Twenty casks of beer or ten of wine for the enemy, before he marches. */
   | { act: 'toast'; wine: boolean }
+  /** Seal one of the two privileges of a guild. */
+  | { act: 'bestow'; guild: number; option: number }
+  /** Let a guild with a letter hang out its own signs. */
+  | { act: 'entrust'; guild: number; on: boolean }
+  /** Make this workshop a master's. */
+  | { act: 'refine'; site: number }
 export type LordKey = 'kunz' | 'wulf' | 'adelgund' | 'pankraz' | 'ottokar'
 /** Which letter an enemy writes. The words are in folk/lines.json. */
 export type Tone = 'declare' | 'paid' | 'beaten' | 'triumph' | 'oath'
@@ -51,6 +57,42 @@ export interface Feud {
   attackers: number[]
   /** They have had the lord's present and fight a quarter worse. */
   tipsy: boolean
+}
+
+/** The court linden: what every guild has shown, and what it may ask for. */
+export interface LindenBook {
+  guilds: {
+    name: string
+    kinds: Kind[]
+    /** `recipes`: what this letter changes in the workshops. */
+    rights: {
+      name: string
+      gain: string
+      cost: string
+      recipes: { kind: Kind; index: number; input: Goods; batch: number }[]
+    }[]
+  }[]
+  /** Five for each guild in order. Those without a guild stay hidden until they open. */
+  leaves: { name: string; text: string; need: number; guild: number | null }[]
+  /** Letters allowed by title, and leaves on a bough before its guild may ask. */
+  letters: number[]
+  asking: number
+  /** Price of changing a letter, once a year. */
+  renewal: Goods
+  /** Renown for a full bough. */
+  crown: number
+  /** Deliveries, price and ticks for a master's sign. */
+  proof: number
+  sign: Goods
+  refit: number
+}
+export interface Linden {
+  /** Tick at which each leaf opened, 0 for a bud. */
+  opened: number[]
+  have: number[]
+  /** Tick of the latest letter of each guild. */
+  sealed: number[]
+  trusted: boolean[]
 }
 
 /** Mischief without a letter. See crates/engine/src/realm/plots.rs. */
@@ -182,6 +224,8 @@ export interface March {
   prestige: number[]
   year: number
   harvest: number[]
+  /** Sacks per load by season, for a lean, an ordinary and a fat year. */
+  crops: number[][]
   tithe: number
   /** Ticks for the ring wall and for the stone castle. */
   work: number[]
@@ -207,7 +251,12 @@ export interface March {
     notice: number[]
     muster: number
     toast: [number, number][]
+    /** What is left of a drinker's strength, in percent, by severity. */
+    sober: number[]
   }
+  linden: LindenBook
+  /** Room in the keep and per barn, the most barns, coins by castle rank, meals until hunger and flight. */
+  store: { cellar: number; loft: number; barns: number; vault: number[]; hunger: [number, number] }
   /** People fed by one portion, by severity. */
   rations: number[]
   guide: Kind[]
@@ -335,6 +384,7 @@ export interface Realm {
   plots: Plots
   /** Buildings introduced so far. A hint for the menu, never a lock. */
   known: Kind[]
+  linden: Linden
   guilds: { wares: number[]; until: number[]; taxes: number }
   /** `round`: 0 nothing, 1 beer, 2 wine in the tavern. `coats`: dressed for the winter. */
   borough: {
@@ -346,7 +396,8 @@ export interface Realm {
     short: boolean
     trades: number[]
   }
-  diet: { seals: (number | null)[]; honours: number[]; charge: Charge | null; rounds: number }
+  /** `crop`: -1 a lean year, 1 a fat one. The peasants know it in the second month of spring. */
+  diet: { seals: (number | null)[]; honours: number[]; charge: Charge | null; rounds: number; crop: number }
   parish: {
     work: number | null
     until: number
@@ -407,7 +458,7 @@ export function forging(s: State, forge: boolean, ticks: number) {
 }
 export function crop(s: State, m: March) {
   const at = seasonIndex(s, m) % 4
-  return at === 3 && s.realm?.diet.seals[0] === 0 ? m.diet.winter : m.harvest[at]
+  return at === 3 && s.realm?.diet.seals[0] === 0 ? m.diet.winter : m.crops[(s.realm?.diet.crop ?? 0) + 1][at]
 }
 export function harvest(s: State, m: March) {
   const count = crop(s, m)

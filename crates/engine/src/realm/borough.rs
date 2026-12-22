@@ -1,7 +1,9 @@
 //! Food, hearths and the market in the open march. Both duel formats
 //! retain their original rations and quotations. The price table sent to
 //! the player is the one the treasury uses for an actual exchange.
+use super::linden::Event;
 use super::*;
+use crate::crafts::BREWERS;
 
 const MEAL: u32 = 45 * HZ;
 const ROUNDS: u8 = 3;
@@ -79,10 +81,19 @@ impl Borough {
         self.next = n as u8;
         Ok(())
     }
-    pub(crate) fn bargain(&mut self, town: &mut Town, i: usize, tick: u32) -> Result<(), String> {
+    pub(crate) fn bargain(
+        &mut self,
+        town: &mut Town,
+        i: usize,
+        tick: u32,
+        lean: bool,
+    ) -> Result<(), String> {
         let mut d = *TRADES.get(i).ok_or("Kein Angebot.")?;
         let pressure = self.trades[i] / ROUNDS;
-        let rate = tariffs(tick / TURN % 4, pressure)[i];
+        let strong = d.price[BEER] > 0 && town.charters.holds(BREWERS, 1);
+        // In a lean year the merchants know what a loaf is worth.
+        let dear = d.reward[BREAD] > 0 && lean;
+        let rate = tariffs(tick / TURN % 4, pressure)[i] + 2 * u32::from(strong || dear);
         if sells(i) {
             d.reward[COINS] = rate;
         } else {
@@ -92,8 +103,10 @@ impl Borough {
         self.trades[i] = (self.trades[i] + 1).min(2 * ROUNDS);
         Ok(())
     }
-    pub(crate) fn pace(&self, tick: u32) -> u32 {
-        if (self.cold || self.short || self.serving == 0) && tick.is_multiple_of(4) {
+    /// Whoever feeds the others gets the first bowl.
+    pub(crate) fn pace(&self, tick: u32, kind: Kind) -> u32 {
+        let hungry = !kind.feeds() && (self.short || self.serving == 0);
+        if (self.cold || hungry) && tick.is_multiple_of(4) {
             return 0;
         }
         if self.serving == 2 && !self.cold && !self.short && tick.is_multiple_of(4) {
@@ -120,7 +133,7 @@ impl Borough {
             _ => regular,
         } + if winter { t.residents.div_ceil(10) } else { 0 };
         let bread = bread.saturating_sub(u32::from(drink)).max(1);
-        let bales = t.residents.div_ceil(COATS);
+        let bales = t.residents.div_ceil(t.charters.coats());
         self.coats = winter && t.pay(with(EMPTY, CLOTH, bales)).is_ok();
         let wood = match (winter, self.coats) {
             (false, _) => 0,
@@ -158,6 +171,7 @@ impl Borough {
         self.cold = cold;
         self.short = short;
         self.serving = self.next;
+        famine(game, short);
         self.pour(game, army);
     }
     /// The evening in the tavern. A rich table asks for wine.
@@ -171,19 +185,85 @@ impl Borough {
             return;
         }
         let casks = (t.residents + army).div_ceil(CUPS);
-        let mut list = [(1, BEER, 1), (2, WINE, 2)];
+        let free = t.charters.holds(BREWERS, 0);
+        let mut list = [(1, BEER, u32::from(!free)), (2, WINE, 2)];
         if self.serving == 2 {
             list.reverse();
         }
         for (round, good, toll) in list {
             if t.pay(with(EMPTY, good, casks)).is_ok() {
                 self.round = round;
-                let coins = (casks * toll).min(LIMIT - t.stock[COINS]);
+                let coins = (casks * toll).min(t.vault.saturating_sub(t.stock[COINS]));
                 t.stock[COINS] += coins;
                 t.produced[COINS] += coins;
                 return;
             }
         }
+    }
+}
+
+/// Hunger comes in steps, and every step is announced. The families who feed
+/// the others always stay, so there is a way back from any winter.
+fn famine(game: &mut Game, short: bool) {
+    let army = game.army(0).0;
+    let gentle = game.trial == 0;
+    let t = &mut game.towns[0];
+    let old = t.hunger;
+    t.hunger = if short {
+        (old + 1).min(2 * HUNGER[1])
+    } else {
+        old.saturating_sub(2)
+    };
+    let kin = |b: &SiteState| {
+        b.built()
+            && b.guild.is_none()
+            && !b.kind.feeds()
+            && (b.yields(true).is_some() || b.kind == Kind::Tavern)
+    };
+    let mut news = None;
+    if t.hunger >= HUNGER[1] && !gentle {
+        // The latest to come are the first to go.
+        if let Some(b) = t
+            .buildings
+            .iter_mut()
+            .flatten()
+            .rev()
+            .find(|b| kin(b) && !b.gone)
+        {
+            b.gone = true;
+            news = Some((
+                format!(
+                    "{}: Die Familie ist fortgezogen. Sie kommt wieder, sobald der Tisch gedeckt ist.",
+                    b.kind.plan_in(true).name
+                ),
+                "warning",
+            ));
+        }
+    } else if old < HUNGER[0] && t.starving() {
+        news = Some((
+            "Der Ort hungert. Niemand zieht mehr zu, und die Wache wird schwach. Schmale Kost, Fischer oder der Markt helfen."
+                .into(),
+            "warning",
+        ));
+    } else if old >= HUNGER[0] && t.hunger == 0 {
+        news = Some((
+            "Alle sind wieder satt. Das Schlimmste ist überstanden.".into(),
+            "ready",
+        ));
+    }
+    if t.hunger == 0
+        && t.residents < t.homes
+        && let Some(b) = t.buildings.iter_mut().flatten().find(|b| b.gone)
+    {
+        b.gone = false;
+        news = Some((
+            format!("{}: Die Familie ist zurück.", b.kind.plan_in(true).name),
+            "ready",
+        ));
+    }
+    t.census(army);
+    if let Some((text, cue)) = news {
+        game.note(0, text, cue);
     }
 }
 
@@ -194,6 +274,18 @@ impl Realm {
         }
         if game.tick.is_multiple_of(MEAL) {
             self.borough.supper(game, self.guilds.cellar(game.tick));
+            let table = &self.borough;
+            let winter = game.tick / TURN % 4 == WINTER;
+            for (event, yes) in [
+                (Event::WinterTable, winter && !table.short),
+                (Event::WarmTable, table.coats),
+                (Event::BeerNight, table.round == 1),
+                (Event::Treat, table.round == 2 && table.serving == 0),
+            ] {
+                if yes {
+                    self.linden.mark(event);
+                }
+            }
         }
         if game.tick.is_multiple_of(YEAR) {
             self.borough.cold = false;

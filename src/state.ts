@@ -32,6 +32,7 @@ export type Kind =
   | 'sheepfold'
   | 'tannery'
   | 'weaver'
+  | 'barn'
 /** The kinds of company that march, and the pieces the smith makes for them. */
 export type Troop = 'spear' | 'bow' | 'rider' | 'ram' | 'sword' | 'halberd' | 'crossbow' | 'gun'
 export type Job = Troop | 'shield' | 'mail' | 'keep' | 'infirmary' | 'repair' | 'cauldron'
@@ -95,6 +96,13 @@ export interface Building {
   doing: number
   /** No masons, no master builder or no material yet. */
   waits: boolean
+  /** Finished deliveries. At `march.linden.proof` the house may hang out the master's sign. */
+  loads: number
+  /** Ticks left on the scaffold for that sign. The house rests meanwhile. */
+  refit: number
+  master: boolean
+  /** Hunger has driven the family away for now. The house stands empty. */
+  gone?: boolean
   disruption: number
 }
 export interface Wall {
@@ -127,6 +135,13 @@ export interface Town {
   gangs: number
   /** Pay days in a row without enough coins. */
   arrears: number
+  /** Short meals in a row. See `march.store.hunger`. */
+  hunger: number
+  /** Room for each ware, and for coins. Gifts and booty may lie on top. */
+  space: number
+  vault: number
+  /** The privilege of each guild, or null without a letter. */
+  charters: (number | null)[]
   homes: number
   residents: number
   seals: number
@@ -296,17 +311,19 @@ export const radius = (k: Kind) =>
     ? 5
     : k === 'gable' || k === 'fisher'
       ? 1.65
-      : k === 'stable' || k === 'church'
+      : k === 'stable' || k === 'church' || k === 'vineyard' || k === 'sheepfold'
         ? 2.45
         : k === 'market'
           ? 2.1
-          : k === 'tower'
-            ? 1.15
-            : k === 'mill' || k === 'farm' || k === 'drill'
-              ? 2.25
-              : k === 'minster'
-                ? 4.4
-                : 1.85
+          : k === 'tavern' || k === 'brewery' || k === 'barn'
+            ? 2
+            : k === 'tower'
+              ? 1.15
+              : k === 'mill' || k === 'farm' || k === 'drill' || k === 'hops'
+                ? 2.25
+                : k === 'minster'
+                  ? 4.4
+                  : 1.85
 export const homes: Point[] = [
   [-7.5, -10.9],
   [39.5, 15.9],

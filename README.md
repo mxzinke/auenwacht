@@ -15,6 +15,7 @@ Kein Konto, keine Installation. Die Browserfassung lässt sich als App ablegen u
 * **Leute mit Namen.** Klickt jemanden an. Der Müller, die Marktfrau und der Wachmann haben eigene Berufe, eigene Launen und eine eigene Stimme. Die Hühner auch.
 * **Ein Vogt, der Euch den Alltag abnimmt.** Er stellt die Wache auf, erledigt einfache Bitten und kauft vor dem Winter ein. Euch bleiben die Entscheidungen, die zählen: Urteile, Bündnisse, Hochzeiten und der Bau.
 * **Vom Fels zum Schwert.** Steinmetze hauen Quader, Bergleute folgen der Ader, Köhler und Schmelzer machen daraus Eisen, Kupfer und Silber. Für Kirche und Münster ernennt Ihr einen Baumeister und seht dem Bau beim Wachsen zu.
+* **Bier, Wein und warme Kleider.** Hopfen, Reben und Schafe folgen den Jahreszeiten. Brauer, Winzer, Gerber und Weberinnen machen daraus, was Schenke, Reiter und Winter brauchen. Ein Teil davon darf auch der Feind trinken, am besten kurz vor dem Angriff.
 * **Überfälle ohne Ansage.** Diebe rennen mit Euren Säcken davon, Nachtbrenner schleichen mit Fackeln durchs Dorf, und eines von zwölf Fässern am Tor hat gerade geniest. Den Proviantzug des Gegners dürft Ihr selbst überfallen.
 * **Fehden mit Ansage.** Fünf unverschämte Nachbarn schreiben Euch, wann sie kommen und was sie fordern. Zahlt, überfallt ihr Lager oder haltet das Tor mit Hellebarden, Armbrüsten, siedendem Pech und einer frühen Steinbüchse.
 * **Ein guter Herr sein.** Die Gunst des Volkes entscheidet, wie gern man bei Euch lebt. Vom Ritter steigt Ihr über Burgherr, Freiherr und Graf zum Fürsten der Hirschmark auf.

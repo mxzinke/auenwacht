@@ -107,7 +107,7 @@ impl Guilds {
 
     pub(super) fn work(&mut self, game: &mut Game) {
         let t = &mut game.towns[0];
-        if t.stock[BREAD] == 0 {
+        if t.starving() {
             return;
         }
         for i in 0..t.buildings.len() {
@@ -132,7 +132,8 @@ impl Guilds {
                 continue;
             }
             let seat = t.buildings[i].as_ref().unwrap();
-            let duty = (1 + u32::from(neighbours(t, seat))).min(LIMIT - t.stock[COINS]);
+            let duty =
+                (1 + u32::from(neighbours(t, seat))).min(t.vault.saturating_sub(t.stock[COINS]));
             let desk = t.buildings[i].as_mut().unwrap().guild.as_mut().unwrap();
             desk.made += 1;
             desk.left = WORK;
@@ -178,6 +179,9 @@ impl Realm {
                 "Der nächste Bürgerbrief verlangt {} Ansehen.",
                 families * STEP
             ));
+        }
+        if t.starving() {
+            return Err("In einen hungernden Ort zieht niemand. Sorgt zuerst für Speise.".into());
         }
         if t.residents + 3 > t.homes {
             return Err("Der Familie fehlen drei freie Wohnplätze.".into());
