@@ -115,6 +115,12 @@ fn a_barrel_that_sneezes_is_worth_a_second_look() {
             .unwrap()
     };
     let mut honest = tale(1);
+    // The wagon needs room for itself, its ox and a merchant with a belly.
+    let stand = plot(&honest).unwrap().at;
+    for b in honest.towns[0].buildings.iter().flatten() {
+        let gap = (b.at[0] - stand[0]).hypot(b.at[1] - stand[1]);
+        assert!(gap > b.kind.radius() + 1.8);
+    }
     let bread = honest.towns[0].stock[BREAD];
     parley(&mut honest, 0).unwrap();
     assert_eq!(honest.towns[0].stock[BREAD], bread + 10);
