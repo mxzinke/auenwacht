@@ -66,13 +66,13 @@ Für die erste Veröffentlichung wurde das Paket unter Linux mit [cargo-portable
 ```sh
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 npm run build
-MACOSX_DEPLOYMENT_TARGET=13.0 cargo portable build --locked --release \
+AUENWACHT_PORTABLE=1 MACOSX_DEPLOYMENT_TARGET=13.0 cargo portable build --locked --release \
   -p auenwacht-lan -p auenwacht --features tauri/custom-protocol \
   --target universal2-apple-darwin.13.0 --audit
 scripts/macos-bundle.sh
 ```
 
-Die Pakete liegen danach unter `target/release-archives/`. Die Signatur ist ad hoc. Der [Paketprüfer](scripts/check-macos.py) kontrolliert die versiegelten Seiten beider Fassungen und die eingebundenen Dateien. Zum Hintergrund siehe [Apple TN3126](https://developer.apple.com/documentation/technotes/tn3126-inside-code-signing-hashes) und die [XNU-Datenstrukturen](https://github.com/apple-oss-distributions/xnu/blob/main/osfmk/kern/cs_blobs.h). Auf einem Mac gehört zusätzlich `codesign --verify --deep --strict --verbose=2 Auenwacht.app` und ein echter Start zur Prüfung. Es liegt keine Apple-Notarisierung vor. macOS kann die geladene App deshalb zurückweisen.
+Der Schalter `AUENWACHT_PORTABLE` ergänzt die Beschreibung von OSAKit, die dem kleinen SDK fehlt. Die Pakete liegen danach unter `target/release-archives/`. Sind beide Pakete fertig, unterschreibt `node scripts/update-feed.mjs --sign` sie für den Herold und legt `latest.json` daneben. Ohne diese Datei erfahren installierte Spiele nichts von der neuen Ausgabe. Die Signatur ist ad hoc. Der [Paketprüfer](scripts/check-macos.py) kontrolliert die versiegelten Seiten beider Fassungen und die eingebundenen Dateien. Zum Hintergrund siehe [Apple TN3126](https://developer.apple.com/documentation/technotes/tn3126-inside-code-signing-hashes) und die [XNU-Datenstrukturen](https://github.com/apple-oss-distributions/xnu/blob/main/osfmk/kern/cs_blobs.h). Auf einem Mac gehört zusätzlich `codesign --verify --deep --strict --verbose=2 Auenwacht.app` und ein echter Start zur Prüfung. Es liegt keine Apple-Notarisierung vor. macOS kann die geladene App deshalb zurückweisen.
 
 ## Gemeinsame Proben
 
