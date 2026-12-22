@@ -74,7 +74,7 @@ Große Bauten wachsen in Abschnitten: die Kirche in drei, das Münster in fünf.
 | Hellebardiere | Übungsplatz, 1 Hellebarden | Reiter, Rüstungen, Schwertknechte | Pfeile und Bolzen |
 | Armbrustschützen | Übungsplatz, 1 Armbrüste | Rüstungen, auch auf Türmen | Reiter, langsames Laden |
 | Lanzenreiter | Marstall, Schmiede | Schützen und Büchsen | Speere, Hellebarden |
-| Steinbüchse | Übungsplatz, Schmiede, Kupfer | dichte Haufen, Mauern | jeden, der nahe herankommt |
+| Steinbüchse | Schmiede, 6 Kupfer | dichte Haufen, Mauern | jeden, der nahe herankommt |
 
 Auf dem **Übungsplatz** lernt jeder Trupp eine Schule. Standfeste leiden weniger, Eilmärsche gehen schneller, Waffenmeister schlagen härter. Nach zwei besiegten Trupps gilt eine Schar als bewährt, nach fünf als Veteranen.
 
