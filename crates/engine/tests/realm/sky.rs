@@ -139,3 +139,16 @@ fn lightning_prefers_a_tower_of_stone() {
     assert_eq!(r.plots.blazes.len(), 1);
     assert_eq!(Some(r.plots.blazes[0].site), r.sky.bolts[0].hit);
 }
+
+#[test]
+fn puddles_come_quickly_and_dry_slowly() {
+    let mut g = under(&town(), Air::Rain);
+    g.step(20 * HZ);
+    let wet = sky(&g).wet;
+    assert!((40..=80).contains(&wet), "{wet}");
+    let mut dry = under(&g, Air::Clear);
+    dry.step(20 * HZ);
+    assert!(sky(&dry).wet > wet / 2);
+    dry.step(200 * HZ);
+    assert_eq!(sky(&dry).wet, 0);
+}
