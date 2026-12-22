@@ -60,6 +60,21 @@ Fünf Herren schreiben Fehdebriefe. Der Brief nennt Tag, Ziel und Forderung. Man
 | 3 | `pankraz` | Abt Pankraz von Fettenau | bezahlte Schwertknechte |
 | 4 | `ottokar` | Herzog Ottokar der Eiserne | alles, dazu Steinbüchsen |
 
+## Umtriebe
+
+Nicht jeder schreibt vorher. Etwa alle drei bis fünf Minuten geschieht etwas ohne Ansage, frühestens nach dem siebten Auftrag. Es läuft immer nur ein Streich, und nie während einer Belagerung.
+
+| `kind` | Was geschieht | Was hilft |
+| --- | --- | --- |
+| `thieves` | Diebe schleichen zum Betrieb mit dem vollsten Lager und rennen mit Säcken davon | Reiter holen sie ein, Fußvolk schneidet ihnen den Weg ab. Eine geschlossene Mauer hält sie fern |
+| `torches` | Nachtbrenner zünden den Betrieb an, der am weitesten von jeder Wache steht | Türme und Posten sehen sie früher. Ein Trupp am Brandort löscht in Sekunden |
+| `casks` | Ein Händler mit zwölf Fässern bittet um Einlass | Ein Hinweis verrät, ob er ehrlich ist. Mit einem Trupp am Tor kann man nachsehen |
+| `hostage` | Räuber entführen den Baumeister, Großbauten ruhen | Zahlen, befreien oder warten: Er nörgelt so lange, bis die Räuber selbst zahlen |
+
+Solange niemand etwas bemerkt hat (`seen: false`), meldet das Spiel nichts. Die Leute sind aber schon zu sehen.
+
+Vor jeder Fehde rollt der Proviantzug (`convoy`) des Gegners über die Straße. Wer ihn mit einem Trupp abfängt, behält die Ladung, und das Heer kommt mit zwei Trupps weniger.
+
 ## Härte
 
 Beim Aufbruch in ein neues Land wählt man `trial`: 0 gemächlich, 1 ritterlich, 2 eisern. Das ändert Stärke und Abstand der Angriffe sowie den Verbrauch.

@@ -31,6 +31,8 @@ export type Deed =
   | { act: 'appoint'; master: number }
   | { act: 'dismiss' }
   | { act: 'answer'; pay: boolean }
+  /** 0 lets the barrels in or pays the ransom, 1 looks closer, 2 declines. */
+  | { act: 'parley'; choice: number }
 export type LordKey = 'kunz' | 'wulf' | 'adelgund' | 'pankraz' | 'ottokar'
 /** Which letter an enemy writes. The words are in folk/lines.json. */
 export type Tone = 'declare' | 'paid' | 'beaten' | 'triumph' | 'oath'
@@ -45,6 +47,44 @@ export interface Feud {
   host: Troop[]
   camp: Point | null
   attackers: number[]
+}
+
+/** Mischief without a letter. See crates/engine/src/realm/plots.rs. */
+export interface Plot {
+  id: number
+  kind: 'thieves' | 'casks' | 'torches' | 'hostage'
+  step: 'creeping' | 'busy' | 'fleeing' | 'asking'
+  begun: number
+  until: number
+  /** The door they are after, the wagon at the gate or the prison. */
+  at: Point
+  site: number | null
+  place: number | null
+  men: number[]
+  band: number
+  /** Somebody has raised the alarm. Say nothing before that. */
+  seen: boolean
+  toil: number
+  sack: Goods
+  /** Coins for the prisoner. Below zero they would rather pay you. */
+  ransom: number
+  clue: number
+}
+export interface Convoy {
+  lord: number
+  at: Point
+  road: Point[]
+  guards: number[]
+  pace: number
+  load: Goods
+}
+export interface Plots {
+  count: number
+  foiled: number
+  current: Plot | null
+  /** Burning roofs. At a heat of 100 they come down. */
+  blazes: { site: number; at: Point; heat: number }[]
+  convoy: Convoy | null
 }
 
 export interface Place {
@@ -154,6 +194,7 @@ export interface March {
     tuition: Goods
     lesson: number
   }
+  plots: { clues: string[]; patience: number; nerves: number; bounty: number }
   feuds: { lords: { key: LordKey; name: string; pride: number }[]; notice: number[]; muster: number }
   /** People fed by one portion, by severity. */
   rations: number[]
@@ -276,6 +317,7 @@ export interface Realm {
     count: number
     letter: { id: number; lord: number; tone: Tone; tick: number; spoils: Goods } | null
   }
+  plots: Plots
   /** Buildings introduced so far. A hint for the menu, never a lock. */
   known: Kind[]
   guilds: { wares: number[]; until: number[]; taxes: number }
