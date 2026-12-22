@@ -255,7 +255,13 @@ export const cover = `
     float drift=texture2D(uClouds,ground*.041+.37).r*.62+gravel.a*.38;
     snowed=smoothstep(.0,.22,depth*1.45-(1.-lie)*.75-drift*.55+.3);
     // Bare under the eaves.
-    if(uTopRange.z>.5)snowed*=1.-.85*smoothstep(.7,1.4,roofAt(vMeadow.xz)-vMeadow.y);
+    // Four ragged looks upwards, or the edge shows the texels of the map.
+    if(uTopRange.z>.5){
+      vec2 frayed=(vec2(gravel.a,blade.b)-.5)*.5,arm=vec2(.23,.09);
+      vec4 over=vec4(roofAt(ground+frayed+arm),roofAt(ground+frayed-arm),
+                     roofAt(ground+frayed+vec2(-arm.y,arm.x)),roofAt(ground+frayed+vec2(arm.y,-arm.x)));
+      snowed*=1.-.8*dot(smoothstep(vec4(.7),vec4(1.4),over-vMeadow.y),vec4(.25));
+    }
     float lane=(1.-leaves)*(1.-bluff)*(1.-rock);
     float trodden=smoothstep(.12,.5,track.g+(blade.g-.5)*.25)*lane;
     float rut=smoothstep(.2,.6,track.r+(gravel.g-.5)*.3);
