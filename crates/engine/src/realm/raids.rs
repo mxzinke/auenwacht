@@ -167,11 +167,13 @@ impl Realm {
         if let Some((origin, path)) = approach(game, camp, at, 5.) {
             spawn(game, origin, Job::Spear, 60, true);
             game.squads.last_mut().unwrap().path = path;
-            game.note(
-                0,
-                "Wegelagerer am Karren! Die Fuhrleute suchen Schutz bei der Wache.",
-                "warning",
-            );
+            if !self.steward.escorts() {
+                game.note(
+                    0,
+                    "Wegelagerer am Karren! Die Fuhrleute suchen Schutz bei der Wache.",
+                    "warning",
+                );
+            }
         }
     }
     pub(crate) fn village_watch(&self, game: &Game, hits: &mut Vec<Strike>) {
@@ -263,7 +265,15 @@ impl Realm {
         let target = place.map_or(game.towns[0].home_name(), |i| PLACES[i].name);
         self.record(
             game,
-            format!("{target} ruft um Hilfe! In der Gegend von {} sammeln sich Räuber. Schickt die Wache.",PLACES[origin].name),
+            format!(
+                "{target} ruft um Hilfe! In der Gegend von {} sammeln sich Räuber. {}",
+                PLACES[origin].name,
+                if self.steward.guard {
+                    "Der Vogt ruft die Wache."
+                } else {
+                    "Schickt die Wache."
+                }
+            ),
             place,
             "warning",
         );
@@ -288,9 +298,11 @@ impl Realm {
         if let Some(i) = a.camp {
             self.know(game, i);
         }
+        let report = self.steward.verdict(&name, won, a.place.is_none());
         if won {
             self.renown += 3;
             self.rescued += 1;
+            self.favour.saved = Some(game.tick);
             if let Some(c) = self.diet.ongoing(game.tick) {
                 c.defended = (c.defended + 1).min(2);
             }
@@ -301,7 +313,11 @@ impl Realm {
             credit(&mut game.towns[0].stock, [0, 0, 0, 0, 3, 2, 5]);
             self.record(
                 game,
-                format!("{name} ist gerettet! Die Wache bringt 3 Brot, 2 Eisen und 5 Taler heim."),
+                report.unwrap_or_else(|| {
+                    format!(
+                        "{name} ist gerettet! Die Wache bringt 3 Speise, 2 Eisen und 5 Taler heim."
+                    )
+                }),
                 a.place,
                 "ready",
             );
@@ -311,13 +327,14 @@ impl Realm {
             bond.trust = bond.trust.saturating_sub(1);
             self.record(
                 game,
-                format!(
+                report.unwrap_or_else(|| format!(
                     "{name} wurde geplündert. Eine Lieferung hilft dem Ort wieder auf die Beine."
-                ),
+                )),
                 a.place,
                 "warning",
             );
         } else {
+            self.favour.sacked = Some(game.tick);
             let t = &mut game.towns[0];
             // The broken gate stays broken. A subsequent attack must
             // physically reach and hit it again, even with no strength left.
@@ -332,7 +349,7 @@ impl Realm {
                 t.stock[k] -= lost;
                 t.spent[k] += lost;
             }
-            self.record(game,"Das Tor fiel. Die Räuber nahmen ein Drittel des Holzes, Brotes und Geldes und ein Fünftel der übrigen Waren. Bessert das Tor unter „Burg“ aus.",None,"warning");
+            self.record(game,"Das Tor fiel. Die Räuber nahmen ein Drittel des Holzes, der Speise und des Geldes und ein Fünftel der übrigen Waren. Bessert das Tor unter „Burg“ aus.",None,"warning");
         }
     }
     pub(super) fn raid_step(&mut self, game: &mut Game) {
@@ -384,15 +401,18 @@ impl Realm {
                         a.attackers.push(id);
                     }
                 }
-                game.note(
-                    0,
-                    format!(
-                        "{} · Die Räuber sind im Anmarsch!",
-                        a.place
-                            .map_or(game.towns[0].home_name(), |i| PLACES[i].name)
-                    ),
-                    "warning",
-                );
+                // Without relief on the way the player should know by now.
+                if self.steward.relief() == 0 {
+                    game.note(
+                        0,
+                        format!(
+                            "{} · Die Räuber sind im Anmarsch!",
+                            a.place
+                                .map_or(game.towns[0].home_name(), |i| PLACES[i].name)
+                        ),
+                        "warning",
+                    );
+                }
             }
             let alive = game
                 .squads

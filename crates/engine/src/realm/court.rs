@@ -355,7 +355,7 @@ impl Realm {
                 h.letter = game.tick + 150 * HZ;
                 self.record(
                     game,
-                    format!("Brot und Taler für {name} · Das Haus dankt Euch für die Hilfe."),
+                    format!("Speise und Taler für {name} · Das Haus dankt Euch für die Hilfe."),
                     Some(HEARTH[i]),
                     "trade",
                 );

@@ -279,7 +279,7 @@ impl Realm {
                 self.renown += if first { 5 } else { 2 };
                 let gift = if p.kind == Abbey {
                     credit(&mut game.towns[0].stock, [0, 0, 0, 3, 4, 0, 0]);
-                    "Die Brüder lehren Eure Schreiber und teilen Mehl und Brot mit den Pilgern."
+                    "Die Brüder lehren Eure Schreiber und teilen Mehl und Speise mit den Pilgern."
                 } else {
                     credit(&mut game.towns[0].stock, [0, 0, 0, 0, 0, 0, 5]);
                     "Die Pilger stiften fünf Taler für die Gemeinde."

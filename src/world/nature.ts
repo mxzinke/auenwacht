@@ -13,7 +13,7 @@ import type { FloraPaint } from './canopy'
 import { Stand, type Instance, type Aperture } from './stands'
 import { grass, grain, cabbage, flax } from './meadow'
 import { farmStrip } from './crofts'
-import { verge } from './streets'
+import { project, verge } from './streets'
 import { withinCroft, type Croft } from '../realm'
 import { Skin } from './materials'
 
@@ -313,6 +313,11 @@ export function vegetation(
   const areas: { p: Point; r: number; rank?: number }[] = state.towns.flatMap(t =>
     t.buildings.flatMap(b => (b ? [{ p: b.at, r: radius(b.kind), rank: b.rank }] : []))
   )
+  // The landing stage and the skiff stay clear of willows and reeds.
+  for (const t of state.towns)
+    for (const b of t.buildings)
+      if (b?.kind === 'fisher')
+        for (const v of [2.3, 3.6, 4.6]) areas.push({ p: project(b.at, b.bearing ?? 0, 0.3, v), r: 1.15 })
   if (land.fair) areas.push({ p: land.fair.center, r: land.fair.size * 5.2 })
   for (const place of land.march?.places ?? [])
     areas.push({ p: place.at, r: place.kind === 'shrine' ? 1.65 : place.kind === 'ruin' ? 5 : 3.34 })

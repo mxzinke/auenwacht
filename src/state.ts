@@ -8,6 +8,7 @@ export type Kind =
   | 'farm'
   | 'mill'
   | 'bakery'
+  | 'fisher'
   | 'mine'
   | 'house'
   | 'gable'
@@ -56,6 +57,8 @@ export interface Building {
   at: Point
   path: Point[]
   rich: boolean
+  /** Fishers only: percentage of a full catch in the shared water. */
+  catch?: number
   duration: number
   left: number
   travel: number
@@ -215,7 +218,7 @@ export function beside([x, z]: Point, facing: number, index: number): Point {
 export const radius = (k: Kind) =>
   k === 'castle'
     ? 5
-    : k === 'gable'
+    : k === 'gable' || k === 'fisher'
       ? 1.65
       : k === 'stable' || k === 'church'
         ? 2.45

@@ -1,5 +1,8 @@
 import { built, dist, type Point, type State, type Kind, type Goods, type Building, type Ground } from './state'
 import type { LandmarkKind } from './world/landmarks'
+/** The steward's three offices. He leads the watch, answers plain letters
+ * and keeps the larder, each until his lord takes it back. */
+export type Duty = 'guard' | 'court' | 'table'
 export type Gift = 'fields' | 'forge' | 'trade'
 export type Deed =
   | { act: 'claim'; place: number }
@@ -14,6 +17,7 @@ export type Deed =
   | { act: 'charter' | 'found' | 'pledge' | 'fare' | 'grant'; option: number }
   | { act: 'pilgrimage'; place: number }
   | { act: 'return' }
+  | { act: 'steward'; duty: Duty; on: boolean }
 
 export interface Place {
   kind: LandmarkKind
@@ -108,6 +112,10 @@ export interface March {
   guide: Kind[]
   welcome: Goods[]
   parish: { price: Goods; works: Goods[]; duration: number }
+  /** All titles, the lowest first. */
+  titles: string[]
+  /** Finished commissions after which each building is introduced. */
+  unlocks: { kind: Kind; chapter: number; text: string }[]
   nobles: {
     houses: Family[]
     oath: Goods
@@ -166,7 +174,34 @@ export interface Pilgrims {
   duration: number
   wait: 'danger' | 'road' | null
 }
+export interface Steward extends Record<Duty, boolean> {
+  /** Companies on the road in his name. They return to their post. */
+  sorties: { squad: number; post: Point; cause: 'raid' | 'road' | 'escort' | 'return' }[]
+  /** The errand he accepted himself. */
+  errand: number | null
+}
+/** What the people think of their lord, from 0 to 100. */
+export interface Favour {
+  value: number
+  trend: -1 | 0 | 1
+  mood: 'sore' | 'calm' | 'fond'
+  /** At most three, the strongest first. */
+  reasons: { key: Regard; delta: number; text: string }[]
+}
+export type Regard = 'bread' | 'warmth' | 'homes' | 'villages' | 'safety' | 'feast' | 'justice' | 'alms' | 'work'
+/** The present title and everything the next one asks for. */
+export interface Standing {
+  rank: number
+  name: string
+  next: string | null
+  goals: { key: 'fame' | 'ring' | 'castles' | 'allies' | 'favour'; text: string; have: number; need: number }[]
+}
 export interface Realm {
+  steward: Steward
+  favour: Favour
+  standing: Standing
+  /** Buildings introduced so far. A hint for the menu, never a lock. */
+  known: Kind[]
   guilds: { wares: number[]; until: number[]; taxes: number }
   borough: { serving: number; next: number; cold: boolean; short: boolean; trades: number[] }
   diet: { seals: (number | null)[]; honours: number[]; charge: Charge | null; rounds: number }

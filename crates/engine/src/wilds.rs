@@ -1250,6 +1250,15 @@ fn strips(dice: &mut Dice, g: &Ground) -> Option<Vec<Croft>> {
 }
 
 /// The oaths a land has to keep before anyone may settle in it.
+/// Enough open water in front of a hut to keep a crew busy all year. Built
+/// on our own compass, since a sine must not decide which land is drawn.
+fn full_nets(g: &Ground, at: Point) -> bool {
+    g.level(at) <= 140
+        && (0..16).any(|k| {
+            let end = from(at, k as f32 / 16., STAGE);
+            g.zone(end) == WATER && g.catch(end, &[]) == 100
+        })
+}
 fn sound(g: &Ground) -> Result<(), &'static str> {
     // One flood from the castle gate replaces twenty-eight route searches.
     let grid = Grid::new(g, &[], 0, Travel::March);
@@ -1314,12 +1323,13 @@ fn sound(g: &Ground) -> Result<(), &'static str> {
             (Kind::Quarry, ROCK, 6),
             (Kind::Mine, ORE, 6),
             (Kind::Farm, FIELD, 3),
-            (Kind::House, WATER, 4),
+            (Kind::Gable, WATER, 6),
         ]
         .into_iter()
         .enumerate()
         {
-            if !found[n] && g.near(at, need, r) && fits(kind) {
+            if !found[n] && g.near(at, need, r) && fits(kind) && (need != WATER || full_nets(g, at))
+            {
                 found[n] = true;
             }
         }
@@ -1491,6 +1501,35 @@ mod tests {
         }
     }
 
+    /// The first castle can feed itself from the lake, with the hut turned
+    /// the way the builders would turn it themselves.
+    #[test]
+    fn every_land_has_a_full_shore_below_the_castle() {
+        visit(0..=60, |seed| {
+            let start = Game::seeded(Mode::Realm, Landscape::March, seed);
+            let g = start.ground();
+            let best = g
+                .area(HOME, 24.)
+                .map(|i| g.point(i))
+                .filter(|&at| can_place(&start.towns, 0, g, at, Some(Kind::Fisher), None).is_ok())
+                .filter_map(|at| {
+                    let mut game = start.clone();
+                    let kind = Kind::Fisher;
+                    game.command(
+                        0,
+                        Command::Build {
+                            kind,
+                            at,
+                            facing: None,
+                        },
+                    )
+                    .ok()?;
+                    game.towns[0].buildings.iter().flatten().last()?.catch
+                })
+                .max();
+            assert_eq!(best, Some(100), "{seed}");
+        });
+    }
     #[test]
     fn a_seed_always_draws_the_same_land_and_another_seed_a_different_one() {
         let [a, b, c] = [9, 9, 10].map(|seed| explore(seed).unwrap().ground);

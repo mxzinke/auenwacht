@@ -47,7 +47,7 @@ import {
   type Settings,
 } from './ui/settings'
 import { fortType, lineTool, anchorIssue, labelAt, snap } from './ui/field'
-import { buildingName } from './ui/panels'
+import { buildingName, shoal } from './ui/panels'
 import { describe } from './ui/icons'
 
 const error = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -894,7 +894,7 @@ export class App {
       return (
         buildingName(this, b.kind) +
         ' · ' +
-        (b.rich ? 'Guter Grund · ' : '') +
+        (b.catch ? shoal(b.catch) + ' · ' : b.rich ? 'Guter Grund · ' : '') +
         Math.ceil(b.travel / 10) +
         (this.state.realm ? ' Sek. zum Lager' : ' Sek. zum Markt')
       )

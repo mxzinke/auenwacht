@@ -1002,6 +1002,11 @@ impl Game {
                 "ready",
             );
         }
+        if let Some(r) = &mut self.realm {
+            for w in self.towns[0].walls.iter().filter(|w| w.hp == 0) {
+                r.steward.breached(w.a, w.b, w.kind);
+            }
+        }
         for town in &mut self.towns {
             town.walls.retain(|w| w.hp > 0);
         }

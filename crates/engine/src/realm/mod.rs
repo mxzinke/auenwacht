@@ -4,9 +4,13 @@ mod borough;
 mod court;
 mod diet;
 mod errands;
+mod favour;
 mod guilds;
 mod parish;
 mod raids;
+mod standing;
+mod steward;
+mod unlocks;
 
 use crate::{
     Game,
@@ -21,11 +25,14 @@ pub use borough::Borough;
 pub use court::{Festival, Gift, House};
 pub use diet::Diet;
 pub use errands::{Errand, Petition, Wagon};
+pub use favour::{Favour, Mood};
 pub use guilds::{Guilds, Workshop};
 pub use parish::Parish;
 pub use raids::Incursion;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+pub use standing::{Goal, Standing};
+pub use steward::{Duty, Steward};
 
 pub(crate) const HARVEST: [u32; 4] = [3, 4, 5, 1];
 pub(crate) const YEAR: u32 = 16 * 60 * HZ;
@@ -56,6 +63,11 @@ const WELCOME: [Goods; 9] = [
     [0, 0, 0, 0, 2, 2, 2],
     [0, 0, 0, 0, 0, 4, 4],
 ];
+
+/// Ice slows the fishers in the last season of the year.
+pub(crate) fn frozen(tick: u32) -> bool {
+    tick / (YEAR / 4) % 4 == 3
+}
 
 pub fn radius(rank: u8) -> f32 {
     REACH[usize::from(rank.min(2))]
@@ -113,7 +125,7 @@ pub(crate) fn catalog(seed: u32) -> serde_json::Value {
         })
         .collect();
     json!({"places":places,"crofts":land.ground.crofts,"character":land.character.name,"outlook":land.character.note,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
-        "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog()})
+        "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog(),"titles":standing::catalog(),"unlocks":unlocks::catalog()})
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -140,6 +152,7 @@ pub enum Deed {
     Settle { site: usize, option: usize },
     Leave { site: usize },
     Grant { option: usize },
+    Steward { duty: Duty, on: bool },
 }
 
 #[derive(Default, Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -166,6 +179,15 @@ pub struct Realm {
     pub borough: Borough,
     #[serde(default)]
     pub guilds: Guilds,
+    #[serde(default)]
+    pub steward: Steward,
+    #[serde(default)]
+    pub favour: Favour,
+    #[serde(default)]
+    pub standing: Standing,
+    /// Buildings the player has been introduced to, for the build menu.
+    #[serde(default)]
+    pub known: Vec<Kind>,
     pub renown: u32,
     pub chapter: usize,
     pub quests: u32,
@@ -209,6 +231,10 @@ impl Game {
             diet: Diet::default(),
             borough: Borough::default(),
             guilds: Guilds::default(),
+            steward: Steward::default(),
+            favour: Favour::default(),
+            standing: Standing::default(),
+            known: vec![],
             renown: 0,
             chapter: 0,
             quests: 0,
@@ -230,6 +256,8 @@ impl Game {
         };
         realm.reveal(castle(0), 29., g);
         realm.record(self,"Euer Lehen umfasst einen Wohnturm, drei Familien und die Wache. Legt den Grundstein für ein Forsthaus.",None,"ready");
+        realm.proclaim(self);
+        realm.learn(self, false);
         self.realm = Some(realm);
     }
     pub(crate) fn deed(&mut self, deed: Deed) -> Result<bool, String> {
@@ -240,7 +268,10 @@ impl Game {
         let result = match deed {
             Deed::Claim { place } => r.claim(self, place),
             Deed::Raise { site } => r.raise(self, site).map(|_| false),
-            Deed::Escort { id, squad } => r.escort(self, id, squad).map(|_| false),
+            Deed::Escort { id, squad } => r.escort(self, id, squad).map(|_| {
+                r.steward.release(&[squad], self.tick);
+                false
+            }),
             Deed::Hear { house } => r.hear(self, house).map(|_| false),
             Deed::Accept { id } => r.accept(self, id).map(|_| false),
             Deed::Recall { id } => r.recall(self, id).map(|_| false),
@@ -249,7 +280,14 @@ impl Game {
             Deed::Settle { site, option } => r.settle(self, site, option).map(|_| false),
             Deed::Leave { site } => r.leave(self, site).map(|_| false),
             Deed::Grant { option } => r.guilds.grant(self, option).map(|_| false),
-            Deed::Fare { option } => r.borough.fare(option).map(|_| false),
+            Deed::Fare { option } => {
+                r.steward.own_fare(self.tick);
+                r.borough.fare(option).map(|_| false)
+            }
+            Deed::Steward { duty, on } => {
+                r.steward.assign(duty, on);
+                Ok(false)
+            }
             Deed::Pledge { option } => r.pledge(self, option).map(|_| false),
             Deed::Found { option } => r.fund(self, option).map(|_| false),
             Deed::Pilgrimage { place } => r.pilgrim(self, place).map(|_| false),
@@ -295,11 +333,17 @@ impl Game {
             r.explore(self);
             r.patrol(self);
             r.court_step(self);
+            r.learn(self, true);
+            r.favour_step(self);
+            r.standing_step(self);
         }
         r.guilds.work(self);
         r.raid_step(self);
         r.parish_step(self);
         r.petition_step(self);
+        if self.tick.is_multiple_of(HZ) {
+            r.steward_step(self);
+        }
         r.healers(self);
         r.check_pledge(self);
         self.realm = Some(r);
@@ -332,6 +376,10 @@ impl Realm {
             && self.valid_missions(g)
             && self.borough.valid()
             && self.guilds.valid(state.tick)
+            && self.steward.valid(g, state.tick)
+            && self.favour.valid(state.tick)
+            && self.standing.valid(state.tick)
+            && self.valid_known()
             && self.valid_diet(state)
             && self.valid_court()
             && self.valid_raid(state)
@@ -500,7 +548,7 @@ impl Realm {
                 "Die Baumeister brechen zur Ruine auf."
             }
             Hamlet => "Die Gemeinde füllt von nun an Eure Speicher.",
-            Abbey => "Die Abtei versorgt Eure Pilger mit Brot und Mehl.",
+            Abbey => "Die Abtei versorgt Eure Pilger mit Speise und Mehl.",
             Shrine => "Die Pilger zeigen Euch einen verborgenen Ort.",
             Camp => "Eure Grenzwache hat den Räuberplatz übernommen.",
             Port => "Die Schiffer bringen nun Bauholz und Taler.",

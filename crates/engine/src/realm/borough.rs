@@ -1,4 +1,4 @@
-//! Bread, hearths and the market in the open march. Both duel formats
+//! Food, hearths and the market in the open march. Both duel formats
 //! retain their original rations and quotations. The price table sent to
 //! the player is the one the treasury uses for an actual exchange.
 use super::*;
@@ -125,7 +125,7 @@ impl Borough {
         if short && !self.short {
             game.note(
                 0,
-                "Die Brote reichen nicht für alle. Wählt unter „Vorräte“ die schmale Kost.",
+                "Die Speise reicht nicht für alle. Wählt unter „Vorräte“ die schmale Kost.",
                 "warning",
             );
         }

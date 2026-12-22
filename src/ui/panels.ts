@@ -37,7 +37,9 @@ const descriptions: Record<Kind, string> = {
   tower: 'Die Schützen des Turmes wachen über neun Schritt und mehr.',
   farm: 'Erntet Korn. Fruchtbarer Boden spart ein Drittel der Zeit.',
   mill: 'Mahlt eine Lieferung Korn zu zwei Säcken Mehl.',
-  bakery: 'Backt aus einem Sack Mehl zwei Brote für Dorf und Wache.',
+  bakery: 'Backt aus einem Sack Mehl zwei Brote. Das gibt zwei Speise für Dorf und Wache.',
+  fisher:
+    'Fängt Speise ohne Korn und Mehl. Baut ans Ufer. Hütten am selben Wasser teilen sich den Fang, im Winter bremst das Eis.',
   house: 'Schafft Platz für vier weitere Bewohner.',
   gable: 'Sechs Wohnplätze auf zwei Geschossen. Setzt bis zu acht Häuser Wand an Wand. Die Türen zeigen zur Gasse.',
   woodcutter: 'Liefert vier Stämme pro Fuhre. In Waldnähe geht das Fällen schneller.',
@@ -54,7 +56,7 @@ const roleText: Record<Job, string> = {
   mail: 'Eiserne Ringe mildern jeden Hieb. Die Last bremst den Marsch.',
   keep: 'Das Tor hält die Hälfte mehr aus. Die Schützen treffen auf vierzehn statt zehn Schritt.',
   infirmary:
-    'Verwundete kehren nach 32 statt 62 Sekunden zurück. Zwei Brote pro Trupp stellen die volle Stärke wieder her.',
+    'Verwundete kehren nach 32 statt 62 Sekunden zurück. Zwei Speise pro Trupp stellen die volle Stärke wieder her.',
   repair: 'Die Zimmerleute bessern das Tor aus, sobald die Pfeile schweigen.',
 }
 const short: Record<Job, string> = {
@@ -151,11 +153,13 @@ function plans(a: App) {
                   ? 'Pferde & Reiter'
                   : p.kind === 'smithy'
                     ? 'Waffen & Rüstung'
-                    : p.kind === 'mine'
-                      ? 'Erzader nötig'
-                      : p.input !== null
-                        ? goods[p.input] + ' → ' + goods[p.output!]
-                        : batch(a, p) + ' ' + goods[p.output!] + ' pro Fuhre'
+                    : p.kind === 'fisher'
+                      ? 'Ufer nötig'
+                      : p.kind === 'mine'
+                        ? 'Erzader nötig'
+                        : p.input !== null
+                          ? goods[p.input] + ' → ' + goods[p.output!]
+                          : batch(a, p) + ' ' + goods[p.output!] + ' pro Fuhre'
     const info = placed ? '<small>Zum Bau</small>' : cost(p.price, town.stock)
     return action(
       actionId,
@@ -200,6 +204,9 @@ function workState(b: Building, a: App) {
     ready: b.kind === 'gable' || b.kind === 'house' ? 'Bezugsfertig' : b.kind === 'church' ? 'Geweiht' : 'In Betrieb',
   }[b.phase]
 }
+/** The same words on the plan and at the finished hut. */
+export const shoal = (n: number) =>
+  n >= 100 ? 'Reiches Fischwasser' : n >= 60 ? `Guter Fang · ${n} von 100` : `Karger Fang · ${n} von 100`
 function watch(a: App, site: number) {
   const at = a.town.buildings[site]!.at
   const guard = a.units.find(u => u.station === site)
@@ -306,8 +313,10 @@ function site(a: App) {
   if (b.disruption) html += meter(1 - b.disruption / 450)
   else if (b.phase !== 'ready') html += meter(b.phase === 'waiting' ? 0 : 1 - b.left / b.duration)
   if (plan.output !== null) {
-    const sec = Math.round((plan.work * (b.rich ? 2 / 3 : 1) + b.travel * 2) / 10)
-    html += `<div class="detail">${b.rich ? '<strong>Guter Grund · raschere Arbeit</strong>' : ''}
+    const icy = a.state.realm && Math.floor((a.state.tick * 4) / a.catalog.march!.year) % 4 === 3
+    const pace = b.catch ? (100 / b.catch) * (icy ? 1.5 : 1) : b.rich ? 2 / 3 : 1
+    const sec = Math.round((plan.work * pace + b.travel * 2) / 10)
+    html += `<div class="detail">${b.catch ? `<strong>${shoal(b.catch)}${icy ? ' · Eis auf dem Wasser' : ''}</strong>` : b.rich ? '<strong>Guter Grund · raschere Arbeit</strong>' : ''}
     <span>Je Fuhre <b>${batch(a, plan)} ${goods[plan.output]}</b></span>
     <span>Lieferweg <b>${length(b.path).toFixed(1).replace('.', ',')} Schritt · ${time(b.travel)}</b></span>
     <span>Arbeit und Wege <b>rund ${sec} Sek.</b></span>
@@ -739,7 +748,7 @@ function ledger(a: App, log = false) {
     (a.state.realm
       ? kitchen(a)
       : tip(
-          `Je Ware passen ${a.catalog.limit} Stück ins Lager. Dorf und Wache verzehren zusammen rund ${Math.ceil((t.residents + a.units.length) / 9)} Brot alle 45 Sekunden. Hunger lähmt Hand und Schwert.`
+          `Je Ware passen ${a.catalog.limit} Stück ins Lager. Dorf und Wache verzehren zusammen rund ${Math.ceil((t.residents + a.units.length) / 9)} Speise alle 45 Sekunden. Hunger lähmt Hand und Schwert.`
         )) +
     (a.state.realm ? tip(harvest(a.state, a.catalog.march!)) : '') +
     `<div class="row">${button('panel:trade', 'Zum Markt')}${button('panel:paths', 'Wege prüfen')}</div>`
