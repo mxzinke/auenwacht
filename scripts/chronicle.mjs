@@ -82,7 +82,7 @@ try {
       await plate('auenwacht', [-6.3, -4.4], 39, -0.307, 0.59, 0.127)
     }, story)
     await page.waitForFunction(() => !document.querySelector('#toast').className)
-    await page.screenshot({ path: join(folder, 'auenwacht.png') })
+    await page.screenshot({ path: join(folder, 'auenwacht.jpg'), quality: 90 })
     console.log('auenwacht')
   }
   await page.setViewportSize({ width: 900, height: 550 })

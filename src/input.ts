@@ -221,6 +221,11 @@ export class Input {
   }
   private click(x: number, y: number, at: Point, button: number, shift: boolean, touch: boolean) {
     const a = this.a
+    if (a.hidden) {
+      a.hidden = false
+      a.hud.draw()
+      return
+    }
     let hit = this.hit(x, y, touch)
     // Selected companies keep their orders. Otherwise people come first.
     const person = button === 0 ? a.folk.at(x, y, touch) : undefined

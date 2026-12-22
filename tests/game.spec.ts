@@ -145,7 +145,7 @@ test('iPad mit Schreibtischansicht · Wappen, Hochformat, Querformat und Hausbau
     await ready(page)
     await button(page, 'door:build').tap()
     await expect(page.locator('#panel .tab')).toHaveCount(4)
-    await expect(page.locator('#panel .ware')).toHaveCount(6)
+    await expect(page.locator('#panel .ware')).toHaveCount(7)
     for (const viewport of [
       { width: 820, height: 1180 },
       { width: 1180, height: 820 },

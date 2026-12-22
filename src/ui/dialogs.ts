@@ -321,6 +321,7 @@ function menu(a: App) {
       : entry('dialog:new', 'mark', 'Neue Partie') +
         entry('dialog:lan', 'people', 'Zu zweit') +
         entry('dialog:restore', 'book', 'Chroniken')) +
+    (named && !a.net ? entry('hide', 'eye', 'Nur zuschauen', 'Antippen holt die Tafeln zurück') : '') +
     entry('dialog:view', 'menu', 'Einstellungen') +
     (a.edition.ready && !a.net ? entry('dialog:herald', 'spark', 'Neue Ausgabe', 'Liegt bereit') : '') +
     entry('dialog:about', 'info', 'Über das Spiel') +

@@ -1354,6 +1354,7 @@ export class App {
         this.dismiss()
         break
       case 'hide':
+        if (this.modal) this.dismiss()
         this.hidden = !this.hidden
         break
       case 'pause':

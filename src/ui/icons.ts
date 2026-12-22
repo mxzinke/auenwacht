@@ -42,6 +42,7 @@ const signs = {
   mute: '<path d="M3 9h4l5-4v14l-5-4H3ZM16 9l6 6M22 9l-6 6"/>',
   sun: '<circle cx="12" cy="12" r="4.25" fill="currentColor"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.3 2.3m11.4 11.4L20 20M4 20l2.3-2.3M17.7 6.3 20 4"/>',
   moon: '<path d="M20 15a9 9 0 0 1-11-12A9.4 9.4 0 1 0 20 15Z" fill="currentColor"/>',
+  eye: '<path d="M1.5 12C5 6.5 8.5 5 12 5s7 1.5 10.5 7C19 17.5 15.5 19 12 19S5 17.5 1.5 12Z"/><circle cx="12" cy="12" r="3.25"/>',
   people:
     '<circle cx="8.5" cy="7" r="3.5"/><path d="M1.5 20v-1a7 6 0 0 1 14 0v1M15 4a3.5 3.5 0 0 1 0 7m2 2a6 5 0 0 1 5 5v2"/>',
   center: '<path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="4"/>',

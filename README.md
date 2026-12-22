@@ -31,9 +31,9 @@ Kein Konto, keine Installation. Die Browserfassung lässt sich als App ablegen u
 | Umsehen | ziehen, Rad, rechte Taste dreht | ein Finger zieht, zwei Finger zoomen und drehen |
 | Bauen | `B` oder das Bauband unten | Bauband unten |
 | Pause | Leertaste | Zeichen neben dem Datum |
-| Nur zuschauen | `H` | Auge in der Leiste |
+| Nur zuschauen | `H` | im Menü, ein Tippen beendet es |
 
-Wer lieber kämpft, findet im Hofrat unter **Neue Partie** die Grenzwacht, die Bannerwacht und das Duell zu zweit im eigenen Hausnetz.
+Wer lieber kämpft, findet im Menü unter **Neue Partie** die Grenzwacht, die Bannerwacht und das Duell zu zweit im eigenen Hausnetz.
 
 ## Fassungen
 

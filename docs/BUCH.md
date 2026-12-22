@@ -1,14 +1,39 @@
 # Das Buch des Burgvogts
 
-*An die Herrschaft von Auenwacht, im ersten Jahr der Fehde mit Rotenfels.*
+*An die neue Herrschaft im Tal.*
 
-Die Brücke gehört uns noch. Die Kornspeicher sind gefüllt, doch die Wache trägt bloßes Leinen. Bevor Ihr den ersten Stein setzen lasst, entscheidet, wofür Ihr Euer Eisen braucht. Der Schmied, der Baumeister und der Gesandte werden alle drei danach verlangen.
+Ein Turm, ein paar treue Leute und viel Wald: Mehr gibt es am Anfang nicht. Der Vogt sagt Euch, was als Nächstes fehlt, und ein Tippen auf seinen Rat zeigt einen passenden Bauplatz. Ihr könnt ihm folgen oder das Tal nach Eurem Kopf einrichten.
 
 [Ins Tal](https://mxzinke.github.io/auenwacht/) · [Zum Zweikampf](#der-zweikampf-daheim) · [Zu den Handgriffen](#handgriffe)
 
-![Auenwacht an der Flussaue](auenwacht.png)
+![Auenwacht an der Flussaue](auenwacht.jpg)
 
-## Die ersten vier Minuten
+## In der Hirschmark
+
+**Der Vogt** nimmt Euch die tägliche Mühe ab. Er hat drei Ämter, und jedes könnt Ihr ihm wieder entziehen. Die Schalter dazu liegen dort, wo die Arbeit anfällt: bei der **Wache**, am **Hof** bei den **Briefen** und unter **Volk** bei den **Leuten**.
+
+| Amt | Was er tut | Was er Euch überlässt |
+| --- | --- | --- |
+| Wache | schickt bei Überfällen genug Trupps los, holt sie wieder heim, wirbt und rüstet maßvoll nach, lässt Tor und Mauern flicken | jeden Trupp, dem Ihr selbst befohlen habt |
+| Hof | erfüllt einfache Bitten, eine nach der anderen, sofern die Vorräte es leicht hergeben | Urteile, Bündnisse, Hochzeiten und Siegel |
+| Tafel | wählt die Kost, kauft vor dem Winter Speise und Holz, verkauft Überfluss | Eure eigene Wahl der Kost, eine Jahreszeit lang |
+
+Gegen Räuber hilft er nur mit den Leuten, die er hat. Für jeden neuen Trupp braucht er freie Betten.
+
+**Die Gunst des Volkes** reicht von 0 bis 100 und bewegt sich langsam. Volle Kammern, warme Stuben, freie Häuser, abgewehrte Räuber, Feste, Urteile und Almosen heben sie. Hunger, Kälte, geplünderte Dörfer und ein stummes Hofgericht drücken sie. Ab 70 ziehen Familien rascher zu, und die Arbeit geht leichter von der Hand. Ab 75 stehen bisweilen Freiwillige am Tor. Wer zu Beginn des Winters 65 erreicht, bekommt einen Korb zum Erntedank. Unter 30 geht alles etwas zäher. Verloren ist damit nichts.
+
+**Vom Ritter zum Fürsten** führen vier Stufen. Einen Titel nimmt Euch niemand wieder ab.
+
+| Titel | Ansehen | Dazu |
+| --- | --- | --- |
+| Burgherr | 10 | eine Ringmauer |
+| Freiherr | 30 | ein verbündetes Haus, Gunst 50 |
+| Graf | 80 | zwei Burgen, drei verbündete Häuser, Gunst 55 |
+| Fürst der Hirschmark | 160 | drei Burgen, alle fünf Häuser, Gunst 65 |
+
+Neue Gewerke stellen sich nach und nach vor, sobald Ihr die Aufträge des Vogts erledigt.
+
+## Die Grenzwacht: die ersten vier Minuten
 
 1. **Die Schmiede.** Wählt links oben den Rat des Vogts **Schmiede errichten**. Östlich der Burg liegt eine freie Wiese vor dem Fluss. Dort weist Euch der Baumeister Grund und Weg. Dreht den Plan mit **R** oder dem runden Pfeil, bis die Tür in die gewünschte Himmelsrichtung weist. Steht das Haus grün vor Euch, gebt den Bau frei. Mit dem Finger tippt Ihr ein zweites Mal auf dieselbe Stelle oder auf **Bauen**.
 2. **Die Wache.** Sobald die Esse brennt, wählt einen Speertrupp vor der Brücke und bestellt ihm einen **Schild**. Lasst ihn **Auf Wache** stehen. Stellt die Bögen so weit hinter die Speere, dass ihre Pfeile die Brücke erreichen.
@@ -45,31 +70,6 @@ Der Fischer braucht keinen Müller, dafür Geduld. Eine gut versorgte Backstube 
 | Drittes | 10 Holz, 3 Korn, 14 Speise, 5 Eisen und 10 Taler | zwei arbeitende Backstuben mit Weg zum Markt |
 
 Wer den Frieden sucht, lässt früh eine Mine abstecken. Beim Händler gekauftes Eisen könnt Ihr dem Gesandten mitgeben. Als Beweis für die Arbeit Eurer Bergleute zählt es freilich nicht.
-
-## In der Hirschmark
-
-**Der Vogt** nimmt Euch die tägliche Mühe ab. Er hat drei Ämter, und jedes könnt Ihr ihm wieder entziehen. Die Schalter dazu liegen dort, wo die Arbeit anfällt: bei der **Wache**, am **Hof** bei den **Briefen** und unter **Volk** bei den **Leuten**.
-
-| Amt | Was er tut | Was er Euch überlässt |
-| --- | --- | --- |
-| Wache | schickt bei Überfällen genug Trupps los, holt sie wieder heim, wirbt und rüstet maßvoll nach, lässt Tor und Mauern flicken | jeden Trupp, dem Ihr selbst befohlen habt |
-| Hof | erfüllt einfache Bitten, eine nach der anderen, sofern die Vorräte es leicht hergeben | Urteile, Bündnisse, Hochzeiten und Siegel |
-| Tafel | wählt die Kost, kauft vor dem Winter Speise und Holz, verkauft Überfluss | Eure eigene Wahl der Kost, eine Jahreszeit lang |
-
-Gegen Räuber hilft er nur mit den Leuten, die er hat. Für jeden neuen Trupp braucht er freie Betten.
-
-**Die Gunst des Volkes** reicht von 0 bis 100 und bewegt sich langsam. Volle Kammern, warme Stuben, freie Häuser, abgewehrte Räuber, Feste, Urteile und Almosen heben sie. Hunger, Kälte, geplünderte Dörfer und ein stummes Hofgericht drücken sie. Ab 70 ziehen Familien rascher zu, und die Arbeit geht leichter von der Hand. Ab 75 stehen bisweilen Freiwillige am Tor. Wer zu Beginn des Winters 65 erreicht, bekommt einen Korb zum Erntedank. Unter 30 geht alles etwas zäher. Verloren ist damit nichts.
-
-**Vom Ritter zum Fürsten** führen vier Stufen. Einen Titel nimmt Euch niemand wieder ab.
-
-| Titel | Ansehen | Dazu |
-| --- | --- | --- |
-| Burgherr | 10 | eine Ringmauer |
-| Freiherr | 30 | ein verbündetes Haus, Gunst 50 |
-| Graf | 80 | zwei Burgen, drei verbündete Häuser, Gunst 55 |
-| Fürst der Hirschmark | 160 | drei Burgen, alle fünf Häuser, Gunst 65 |
-
-Neue Gewerke stellen sich nach und nach vor, sobald Ihr die Aufträge des Vogts erledigt.
 
 ## Von Mauern und Zinnen
 
