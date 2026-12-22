@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { barkMap } from './bark'
-import boughs from '../art/boughs.png'
+import boughs from '../art/boughs.webp'
 import { gustField } from './climate'
 import { Random } from './random'
 
@@ -27,12 +27,15 @@ const foliage = `
   varying vec3 vLocal;
   uniform float uBreeze,uSway;
   uniform vec4 uLeaf;
+  bool gone=false;
 `
 const bend = `
   #include <begin_vertex>
   vCluster=0.;
-  vec2 section=floor(uv*4.);
-  vec2 local=clamp((uv*4.-section-.009)/.982,0.,1.);
+  // Sprays that vanish with their leaves lie one sheet further right.
+  vec2 quarter=vec2(fract(uv.x),uv.y)*4.;
+  vec2 section=floor(quarter);
+  vec2 local=clamp((quarter-section-.009)/.982,0.,1.);
   vSpray=vec2(0.);
   if(section.y==2. && section.x>0.) {
     vCluster=section.x;
@@ -111,12 +114,14 @@ const translucent = T.ShaderChunk.lights_lambert_pars_fragment.replace(
 /** Seasons of the crown. Runs after the vertex and instance colours. */
 const seasons = `
   // Deciduous crowns: they turn, brown and let go in autumn, tree by
-  // tree; in spring they bud sparsely and fill out.
+  // tree; in spring they bud sparsely and fill out. In winter the phase
+  // is past its end.
   bool broadleaf=(vCluster>.5&&vCluster<2.5)||vCluster>3.5;
   if(broadleaf&&(uLeaf.x>=0.||uLeaf.y>=0.)){
     float h=vTree;
     vec3 c=diffuseColor.rgb;
     float lum=dot(c,vec3(.3,.59,.11));
+    vec2 across=dFdx(vMapUv),down=dFdy(vMapUv);
     float n=texture2D(uSpeck,vLocal.xz*.83+vLocal.y*.31+h*7.).r*.62+texture2D(uSpeck,vLocal.zy*2.1+h*3.).g*.38;
     if(uLeaf.x>=0.){
       float turn=smoothstep(0.,1.,(uLeaf.x+.12-.36*h)/.32);
@@ -131,12 +136,21 @@ const seasons = `
       vec3 green=lum*vec3(.66,1.16,.38);
       c=mix(green,hue,ripe);
       c=mix(c,lum*vec3(1.06,.74,.46)*.82,drop*.55);
-      if(n<drop)discard;
+      gone=n<drop;
     }
     if(uLeaf.y>=0.){
       float grown=smoothstep(0.,1.,(uLeaf.y-.03-.14*h)/.32);
       c=mix(lum*vec3(1.08,1.26,.5)*1.12,c,.25+.75*grown);
-      if(n>.2+.85*grown)discard;
+      gone=n>.2+.85*grown;
+    }
+    if(gone){
+      // The leaf is down, its twig stays. Thin wood keeps its strength in
+      // the distance: more cover than the filtered line would give it.
+      if(vCluster<1.5||vMapUv.x>1.)discard;
+      vec4 twig=textureGrad(map,vMapUv,across,down);
+      if(twig.a<.32)discard;
+      c=mix(twig.rgb/twig.a*(.3+.25*n),vec3(.6,.62,.66),uLeaf.z*.35*smoothstep(.5,.7,n));
+      diffuseColor.a=1.;
     }
     diffuseColor.rgb=c;
   }
@@ -150,13 +164,16 @@ const seasons = `
 `
 const sampleSpray = `
   if(vCluster>1.5 && uReady>.5) {
-    vec4 leaf=texture2D(uBranches,vSpray);
+    // A touch sharper than the filter would have it: needles stay needles.
+    vec4 leaf=texture2D(uBranches,vSpray,-.8);
     // The branch tint comes from the season and species. Retain the fine
     // value structure, ridges of the needles and the dark wood of the twigs.
     float value=.069+1.583*leaf.g;
-    if(vCluster==3.)value*=1.16;
+    float hue=.35;
+    // Dark between the needles, light on their young tips.
+    if(vCluster==3.){value=.1+3.7*leaf.g*leaf.g;hue=1.1;}
     if(vCluster>4.5)value*=.786;
-    diffuseColor*=vec4(vec3(value)*(1.+.35*(leaf.rgb-leaf.g)),leaf.a);
+    diffuseColor*=vec4(vec3(value)*(1.+hue*(leaf.rgb-leaf.g)),leaf.a);
   } else if(vCluster<-.5){
     vec3 ribs=texture2D(uBark,vSpray).rgb;
     float grain=vCluster < -2.5?.24+.77*ribs.g:vCluster< -1.5?ribs.b*ribs.b:.064+1.26*ribs.r;
@@ -174,7 +191,7 @@ export class FloraPaint {
   readonly sway = { value: 0 }
   /** Shared with the air: wind towards x, z, strength and gust clock. */
   readonly wind: { value: T.Vector4 }
-  /** Autumn phase or -1, spring phase or -1, snow on the boughs. */
+  /** Autumn phase, 2 in winter or -1, spring phase or -1, snow on the boughs. */
   readonly leaf = { value: new T.Vector4(-1, -1, 0, 0) }
   private readonly speck = speckle()
   readonly depth: T.MeshDepthMaterial
@@ -294,7 +311,7 @@ export class FloraPaint {
                 .replace('#include <color_fragment>', '#include <color_fragment>\n' + seasons))
         if (!shadow)
           shader.fragmentShader = shader.fragmentShader
-            .replace('#include <lights_lambert_pars_fragment>', translucent.replace('LEAF', 'vCluster>.5'))
+            .replace('#include <lights_lambert_pars_fragment>', translucent.replace('LEAF', 'vCluster>.5&&!gone'))
             .replace(
               '#include <normal_fragment_begin>',
               `

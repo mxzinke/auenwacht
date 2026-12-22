@@ -116,6 +116,10 @@ ${line}
 void main(){
   float z=texture2D(zMap,vUV).r;
   vec3 c=texture2D(plate,vUV).rgb;
+  // One broken pixel would spread through the glow and leave the whole
+  // picture black. The bits tell it apart even where the compiler assumes
+  // that every number is finite.
+  if(any(equal(floatBitsToUint(c)&uvec3(0x7f800000u),uvec3(0x7f800000u))))c=uMist*.3;
   vec3 p=place(vUV,z);
   vec3 ray=p-uEye;
   float len=length(ray);
@@ -212,7 +216,7 @@ void main(){
   float key=exp(sum/total);
   float want=mix(clamp(pow(.3/max(key,.01),.4),.72,1.36),1.,uNight*.7);
   float last=texture2D(uLast,vec2(.5)).r;
-  gl_FragColor=vec4(mix(last>0.?last:want,want,uRate),0.,0.,1.);
+  gl_FragColor=vec4(clamp(mix(last>.5?last:want,want,uRate),.6,1.5),0.,0.,1.);
 }`
 
 const finish = `
@@ -650,7 +654,7 @@ export class Composite {
           {
             plate: { value: this.down[0].texture },
             uLast: { value: from.texture },
-            uRate: { value: leap ? 1 : 1 - Math.exp(-dt * 0.9) },
+            uRate: { value: leap ? 1 : 1 - Math.exp(-Math.max(0, dt) * 0.9) },
           }
         ),
         this.eye[this.flip]

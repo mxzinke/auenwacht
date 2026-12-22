@@ -21,6 +21,7 @@ const corners: [number, number][] = [
   [1, 0],
   [0, 0],
 ]
+const fleeting = corners.map(([u, v]): [number, number] => [u + 4 / 0.982, v])
 
 /** A tapered, angled bole. Paired rings can overlap at knots, avoiding the
  * abrupt square section of a roof timber at each fork. */
@@ -62,7 +63,8 @@ export function tuft(
   color: number,
   detail: Level,
   species: Broadleaf,
-  arched = detail === 0
+  arched = detail === 0,
+  bare = false
 ) {
   const droop = species === 'birch'
   const spray = droop ? Skin.Birch : species === 'beech' ? Skin.Beech : Skin.Spray
@@ -90,7 +92,7 @@ export function tuft(
       return { v, normal: lighting(v), light }
     })
   })
-  if (detail === 0 && !arched)
+  if (detail === 0 && !arched && !bare)
     for (let i = 0; i < n; i++)
       for (let j = 0; j < sections; j++) {
         const l = (i + 1) % n
@@ -132,7 +134,8 @@ export function tuft(
   // At the lowest flora setting spend the 20 opaque core triangles and
   // 16 flat card triangles on nine curved sprays instead. Keep higher
   // settings' distant meshes unchanged.
-  const sprays = arched ? 9 : [8, 14, 20, 26][detail]
+  // Bare twigs hide nothing behind them, a third of the sprays will do.
+  const sprays = bare ? [3, 5, 7, 9][detail] : arched ? 9 : [8, 14, 20, 26][detail]
   for (let j = 0; j < sprays; j++) {
     // The stalk runs outward along the branch. Blades curl over in a
     // loose arch and end below the ridge. Birch tips trail in long garlands.
@@ -158,6 +161,9 @@ export function tuft(
     const points = [edge(-0.79, 0), edge(0.79, 0), edge(1, 1), edge(-1, 1)]
     const lit = 0.907 + 0.243 * v
     const paint = tint(color, r.n(1.014, 1.174))
+    // One sheet further right: this spray is gone without its leaves.
+    const at = bare || j % 3 === 0 ? corners : fleeting
+    const middle = (at[0][0] + at[1][0]) / 2
     const shades = [lit * 0.7, lit * 0.754, lit * 1.17, lit * 1.1]
     if (detail > 0 || arched) {
       const hub = edge(0, 0.486)
@@ -168,12 +174,12 @@ export function tuft(
           part,
           paint,
           spray,
-          [corners[i], corners[next], [0.5, 0.51]],
+          [at[i], at[next], [middle, 0.51]],
           [shades[i], shades[next], lit],
           part.map(lighting)
         )
       }
-    } else k.face(points, paint, spray, corners, shades, points.map(lighting))
+    } else k.face(points, paint, spray, at, shades, points.map(lighting))
   }
 }
 
@@ -213,9 +219,10 @@ export function leafy(seed: number, detail: Level, season: number, kind: Broadle
   const k = new Kit(),
     r = new Random(seed)
   const birch = kind === 'birch',
-    oak = kind === 'oak'
+    oak = kind === 'oak',
+    naked = season === 3
   const wood = birch ? 0xe2dbca : oak ? 0x806046 : 0x836953
-  const canopy = orchard ? [0x98b466, 0x709445, 0xa49936][season] : foliage[kind][season]
+  const canopy = naked ? wood : orchard ? [0x98b466, 0x709445, 0xa49936][season] : foliage[kind][season]
   const track = r.n(-2, 2)
   const girth = birch ? 0.122 : oak ? 0.214 : 0.166
   const count = oak ? 7 : birch ? 10 : 8
@@ -271,9 +278,8 @@ export function leafy(seed: number, detail: Level, season: number, kind: Broadle
     } else shoot(k, root, twig, size, 0.033, wood, 3)
     if (orchard && detail === 1) spur(k, twig, season, a)
     const crownScale = detail === 0 ? 1.19 : 1
-    if (season !== 3)
-      tuft(k, wr, twig, room * crownScale, room * (birch ? 0.82 : oak ? 0.676 : 0.796), c, detail, kind, arched)
-    if (detail > 0 && season !== 3)
+    tuft(k, wr, twig, room * crownScale, room * (birch ? 0.82 : oak ? 0.676 : 0.796), c, detail, kind, arched, naked)
+    if (detail > 0)
       tuft(
         k,
         wr,
@@ -283,7 +289,8 @@ export function leafy(seed: number, detail: Level, season: number, kind: Broadle
         tint(c, 0.927),
         detail >= 2 ? 1 : 0,
         kind,
-        arched
+        arched,
+        naked
       )
     if (detail >= 2 || season === 3) {
       // Fine side forks break the outline. In winter the same skeleton
@@ -303,8 +310,8 @@ export function leafy(seed: number, detail: Level, season: number, kind: Broadle
           }
         }
       }
-      if (season !== 3)
-        tuft(k, wr, offset, room * 0.673, room * 0.464, tint(c, 0.925), detail === 3 ? 1 : 0, kind, arched)
+      if (detail >= 2)
+        tuft(k, wr, offset, room * 0.673, room * 0.464, tint(c, 0.925), detail === 3 ? 1 : 0, kind, arched, naked)
     }
   }
   return k.geometry()
@@ -369,7 +376,7 @@ export function fir(seed: number, detail: Level, snow: boolean) {
     const reach = width * (1 - 0.883 * t) ** 0.821 * r.n(0.83, 1.24)
     const drop = r.n(0.56, 0.958) * (1 - t * 0.69)
     const up = t ** 3 * 0.086
-    const c = tint(snow ? 0x4a645c : seed % 2 === 0 ? 0x40715b : 0x537846, 0.76 + 0.42 * t + r.n(-0.085, 0.087))
+    const c = tint(snow ? 0x4c625a : seed % 2 === 0 ? 0x4a6c55 : 0x577349, 0.76 + 0.42 * t + r.n(-0.085, 0.087))
     const v = (f: number, s: number, lift = 0): Vec => {
       const px = polar([0, y, 0], a, -drop * Math.sin(f * 1.891) + up * f + lift, reach * f)
       return polar(px, a + Math.PI / 2, -0.17 * Math.abs(s) * (1 - t * 0.77), s * reach)

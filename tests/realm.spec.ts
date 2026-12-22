@@ -129,6 +129,10 @@ test('Anderes Land · erkunden, eine Nummer eintragen und im selben Land weiters
 })
 
 test('Windrose · Pfeile, Norden, rechte Maustaste, Tasten und zwei Finger', async ({ browser, baseURL }) => {
+  test.skip(
+    test.info().project.use.browserName !== 'chromium',
+    'Zwischenablage, Berührung und Dateien nur über Chromium'
+  )
   const p = await browser.newPage({ viewport: { width: 1024, height: 768 }, hasTouch: true, baseURL })
   const yaw = () => p.locator('#needle').evaluate(el => parseFloat(el.style.transform.slice(7)))
   try {
@@ -293,6 +297,10 @@ test('Chronik · mit einer Abschrift weiterspielen und das frühere Lehen wieder
 test('Die Abschrift ersetzt eine vollständig verlorene Chronik, ein anderer Schreiber bleibt unberührt', async ({
   page,
 }) => {
+  test.skip(
+    test.info().project.use.browserName !== 'chromium',
+    'Zwischenablage, Berührung und Dateien nur über Chromium'
+  )
   test.slow()
   const faults: string[] = []
   page.on('pageerror', err => faults.push(err.message))

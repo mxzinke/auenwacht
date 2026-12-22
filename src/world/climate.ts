@@ -245,7 +245,11 @@ export class Climate {
     // Snow builds up over the winter and fastest while it snows. It goes
     // in early spring, last on the shady side and the heaps along the lanes.
     let depth = 0
-    if (frozen) {
+    if (!forecast && sky?.snow !== undefined) {
+      // The rules know how much fell this winter. Whole steps settle softly.
+      const goal = sky.snow / 100
+      depth = jump || dt < 0 ? goal : this.depth + clamp(goal - this.depth, -0.004 * dt, 0.004 * dt)
+    } else if (frozen) {
       depth = 0.7 * smooth(clamp((phase - 0.02) / 0.5))
       if (sky && (sky.kind === 'snow' || sky.kind === 'blizzard'))
         depth += 0.32 * smooth(clamp((tick - sky.since) / 900)) * (sky.kind === 'blizzard' ? 1 : 0.7)
@@ -309,7 +313,8 @@ export class Climate {
     this.flash = flash
     if (flash > 0.3) this.peak = time
     const after = time - this.peak
-    this.dip = calm || after > 2.5 ? 0 : 0.85 * Math.exp(-after * 1.7) * (1 - Math.min(1, flash * 2.5))
+    // A clock set back must not turn the dazzle into a glare below zero.
+    this.dip = calm || after < 0 || after > 2.5 ? 0 : 0.85 * Math.exp(-after * 1.7) * (1 - Math.min(1, flash * 2.5))
     // Distant lightning flickers inside the clouds between the strokes.
     let glow = 0
     if (this.kind === 'thunder' || (sky.ahead === 'thunder' && tick - sky.since > 150)) {

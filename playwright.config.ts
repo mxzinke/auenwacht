@@ -7,6 +7,8 @@ const port = process.env.PORT || '4173'
 const simple = JSON.stringify({ quality: 'low', auto: false })
 // A busy machine needs more of it.
 const patience = Number(process.env.PATIENCE || 1)
+// BROWSER=webkit tries the engine of Safari, iPad and the Mac window.
+const browserName = (process.env.BROWSER || 'chromium') as 'chromium' | 'webkit' | 'firefox'
 const local = 'http://127.0.0.1:' + port + '/'
 
 export default defineConfig({
@@ -28,10 +30,15 @@ export default defineConfig({
         },
       ],
     },
-    launchOptions: {
-      executablePath: process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
-      args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-dev-shm-usage'],
-    },
+    browserName,
+    launchOptions:
+      browserName === 'chromium'
+        ? {
+            executablePath:
+              process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+            args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-dev-shm-usage'],
+          }
+        : {},
   },
   webServer: process.env.DEMO_URL
     ? undefined

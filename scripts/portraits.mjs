@@ -15,14 +15,13 @@ try {
   await page.route('**/src/main.ts', route => route.fulfill({ contentType: 'text/javascript', body: '' }))
   await page.goto('http://127.0.0.1:5194')
   const url = await page.evaluate(async () => {
-    const [T, { house, sails, construction }, { castle, fort, watchtower, bridge }, { paintKit }] = await Promise.all(
-      [
+    const [T, { house, sails, construction }, { castle, fort, watchtower, bridge }, { paintKit, surfacesOf }] =
+      await Promise.all([
         import('/node_modules/three/build/three.module.js'),
         import('/src/world/houses.ts'),
         import('/src/world/castle.ts'),
         import('/src/world/materials.ts'),
-      ]
-    )
+      ])
     const { cavalry, LANCE_GRIP } = await import('/src/world/cavalry.ts')
     function knight() {
       const k = cavalry(0, true)
@@ -57,6 +56,7 @@ try {
     render.setSize(res * 4, res * 6)
     render.setScissorTest(true)
     const mat = paintKit()
+    await surfacesOf(mat).ready
     const types = [
       'woodcutter',
       'quarry',

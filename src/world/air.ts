@@ -206,6 +206,11 @@ export class Air {
     uWind: { value: new T.Vector4(1, 0, 0.15, 0) },
     /** Wheel ruts and trodden lanes, in the layout of the land's map. */
     uRuts: { value: null as T.Texture | null },
+    /** The same for the town alone, finer, and where that sheet lies. */
+    uLanes: { value: null as T.Texture | null },
+    uClose: { value: new T.Vector4(0, 0, 1, 1) },
+    /** Corner of the land. */
+    uField: { value: new T.Vector4() },
     /** The first surface seen from above, see Roofline. */
     uTop: { value: null as T.Texture | null },
     uTopMatrix: { value: new T.Matrix4() },
@@ -342,7 +347,12 @@ export class Air {
     // In the morning a low fog lies over the meadows and the lake, most
     // after a wet night; it burns off as the sun climbs.
     const morning = evening ? 0 : warm * (1 - smooth(clamp((night - 0.3) / 0.3)))
-    const dawn = morning * (0.5 + 0.5 * Math.min(1, this.wet * 2)) * (1 - this.cloud * 0.4)
+    // Autumn is its season. On a summer morning the town stays in sight.
+    const dawn =
+      morning *
+      (0.5 + 0.5 * Math.min(1, this.wet * 2)) *
+      (1 - this.cloud * 0.4) *
+      ([0.55, 0.35, 0.9, 0.5][season] ?? 1)
     u.uValley.value.set(
       valley * autumn * (1 + 1.6 * this.rain) + 0.075 * this.fog + 0.02 * this.snow + 0.045 * dawn,
       1.55 + 1.1 * this.fog - 0.5 * dawn

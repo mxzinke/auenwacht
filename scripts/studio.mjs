@@ -1,5 +1,5 @@
 // Run from the repository root with Vite running. See docs/LEISTUNG.md.
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 import { existsSync } from 'node:fs'
 import { writeFile, readFile } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
@@ -29,10 +29,13 @@ export const plates = {
 }
 export async function studio(width, height, work) {
   const start = Date.now()
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
-    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
-  })
+  // BROWSER=webkit shows the picture as Safari and the Mac window draw it.
+  const browser = await (process.env.BROWSER === 'webkit'
+    ? webkit.launch()
+    : chromium.launch({
+        executablePath: process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+        args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
+      }))
   try {
     const page = await browser.newPage({ viewport: { width, height } })
     page.on('pageerror', e => console.error(e))

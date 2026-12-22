@@ -18,6 +18,62 @@ const mix = (x: number, y: number, t: number) => x + (y - x) * t
  * an ordinary house, more for an empty one. Read when a roof is laid. */
 export const wear = { value: 1 }
 
+/** A blanket of snow for one slope. It lies flat under the shingles until
+ * the winter lifts it, see the vertices of paintKit: the first number of
+ * the sheet, one sheet further right, says how far. */
+function snowCap(m: Kit, point: Surface, width: number, pitch: number) {
+  // Thin at the verge and the eaves, full within a hand's breadth.
+  const stops = (length: number, both: boolean) => {
+    const rim = Math.min(0.2, 0.11 / length),
+      n = Math.max(2, Math.round(length / 0.5))
+    const inner = Array.from({ length: n }, (_, i) => rim + ((i + 1) / n) * (1 - (both ? 2 : 1) * rim))
+    return [0.004, rim * 0.35, rim, ...inner, ...(both ? [1 - rim * 0.35, 0.996] : [])]
+  }
+  const us = stops(width, true),
+    vs = stops(pitch, false)
+  const spot = (i: number, j: number) => {
+    const u = us[i],
+      v = vs[j]
+    const p = point(u, v, 0)
+    const [x, y, z] = m.world(p)
+    const side = Math.min(i, us.length - 1 - i)
+    const lift = [0, 0.72, 1][Math.min(2, side)] * [0, 0.72, 1][Math.min(2, j)]
+    const lumps = 0.84 + 0.4 * noise3([x, y, z], 1.3, 5)
+    return { p: [p[0], p[1] - 0.025, p[2]] as Vec, lift: lift * lumps }
+  }
+  const normal = (i: number, j: number): Vec => {
+    const p = point(us[i], vs[j], 0),
+      q = point(us[i], vs[j], 1)
+    const n: Vec = [q[0] - p[0], q[1] - p[1] + 0.35, q[2] - p[2]]
+    // Lean outwards over the rounded edge.
+    const [l, r, foot] = [point(0, vs[j], 0), point(1, vs[j], 0), point(us[i], 1, 0)]
+    const out = i < 2 ? -0.7 / (i + 1) : i > us.length - 3 ? 0.7 / (us.length - i) : 0
+    const down = j < 2 ? 0.8 / (j + 1) : 0
+    for (let k = 0; k < 3; k++)
+      n[k] += ((r[k] - l[k]) / width) * out + ((p[k] - foot[k]) / Math.max(0.1, pitch * (1 - vs[j]))) * down
+    const d = Math.hypot(...n)
+    return [n[0] / d, n[1] / d, n[2] / d]
+  }
+  for (let i = 0; i + 1 < us.length; i++)
+    for (let j = 0; j + 1 < vs.length; j++) {
+      const ids = [
+        [i, j],
+        [i + 1, j],
+        [i + 1, j + 1],
+        [i, j + 1],
+      ]
+      const spots = ids.map(([a, b]) => spot(a, b))
+      m.face(
+        spots.map(s => s.p),
+        0xffffff,
+        Skin.Plain,
+        spots.map((s, k) => [(4 + 0.8 * s.lift - 0.009) / 0.982, 1.4 + 0.01 * k]),
+        undefined,
+        ids.map(([a, b]) => normal(a, b))
+      )
+    }
+}
+
 /** Fit the same overlapping courses to a half-hip, an eave or a whole
  * roof slope. Width follows the taper from the eaves (a,b) to (d,c). */
 export function roofPlane(m: Kit, a: Vec, b: Vec, c: Vec, d: Vec, colour: number, skin: Skin, seed = 1) {
@@ -36,6 +92,7 @@ export function roofPlane(m: Kit, a: Vec, b: Vec, c: Vec, d: Vec, colour: number
     mix(mix(a[1], b[1], u), mix(d[1], c[1], u), v) + ny * h,
     mix(mix(a[2], b[2], u), mix(d[2], c[2], u), v) + nz * h,
   ]
+  snowCap(m, point, width, pitch)
   const worn = wear.value
   m.finish((k, royal) => {
     const random = new Random(Math.round(width * 511 + pitch * 379 + seed * 939 + b[2] * 383))

@@ -4,6 +4,10 @@ const patience = Number(process.env.PATIENCE || 1)
 const button = (p: Page, id: string) => p.locator('[data-do="' + id + '"]:visible').first()
 
 test('Zwei Briefe, zwei Burgen und ein gemeinsamer Ausgang ohne Vermittler', async ({ browser, baseURL }) => {
+  test.skip(
+    test.info().project.use.browserName !== 'chromium',
+    'Zwischenablage, Berührung und Dateien nur über Chromium'
+  )
   test.slow()
   const blue = await browser.newPage({ viewport: { width: 1060, height: 700 } })
   const red = await browser.newPage({
