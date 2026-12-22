@@ -1,6 +1,7 @@
 import { roofPlane, ridge as ridgeCap } from './shingles'
 import { church } from './church'
 import { gable } from './gable'
+import { works } from './pits'
 import { stable } from './stable'
 import { Kit, type Vec } from './kit'
 import {
@@ -17,7 +18,7 @@ import {
   lantern,
   wheel,
 } from './details'
-import { Wood, Dark, Oak, Stone, Cream, Gold, Metal, Plaster, Ink, tint, banner } from './palette'
+import { Wood, Dark, Oak, Stone, Cream, Gold, Metal, Plaster, tint, banner } from './palette'
 import { Skin } from './materials'
 import { Random, tau } from './random'
 import type { Kind } from '../state'
@@ -295,31 +296,6 @@ export function sails() {
   m.blob(0, 0, 0.094, 0.234, 0.235, 0.18, 0x744024)
   m.blob(0, 0, 0.253, 0.099, 0.098, 0.06, Metal)
   return m
-}
-function works(m: HouseKit, mine: boolean) {
-  const rng = new Random(mine ? 24 : 67)
-  for (let i = 0; i < 18; i++) {
-    const x = rng.n(-1.6, 1.6),
-      z = rng.n(-1.23, 0.31)
-    m.blob(x, 0.34, z, rng.n(0.51, 0.91), rng.n(0.59, 1.93), 0.87, tint(Stone, rng.n(0.71, 1.1)), 0.6, 0.19)
-  }
-  if (mine) {
-    m.box(0, 0.68, 0.94, 1.24, 1.42, 0.34, Ink)
-    for (const s of [-1, 1]) {
-      m.box(0.62 * s, 0.73, 1.17, 0.146, 1.51, 0.157, Wood)
-      m.box(0.281 * s, 0.059, 1.63, 0.045, 0.064, 1.5, Metal)
-      lantern(m, 0.79 * s, 1.21, 1.26)
-    }
-    m.box(0, 1.43, 1.21, 1.76, 0.18, 0.194, Oak)
-    m.box(0.04, 0.283, 1.64, 0.71, 0.35, 0.64, Metal, Skin.Board)
-  } else {
-    m.box(-0.8, 1.59, 1.33, 0.16, 3.21, 0.16, Oak)
-    m.beam([-0.85, 1.86, 1.35], [0.36, 2.95, 1.35], 0.114, Wood)
-    m.box(0, 2.97, 1.33, 2.6, 0.165, 0.161, Wood)
-    m.box(1, 2.211, 1.33, 0.026, 1.46, 0.026, Dark)
-    m.box(1, 1.35, 1.33, 0.59, 0.43, 0.44, Stone)
-    crate(m, 0.24, 0, 1.74)
-  }
 }
 export function house(kind: Kind, id: number, side: number, ornate = true, ends?: number[], shop = false) {
   if (kind === 'gable') return gable(id, ornate, ends, shop)

@@ -2,12 +2,12 @@ import * as T from 'three'
 import type { Level } from './quality'
 import { Kit, type Vec } from './kit'
 import { Random, noise, tau, hash } from './random'
-import { Bark, Wood, Gold, Stone, tint } from './palette'
+import { Bark, Wood, Gold, tint } from './palette'
 import { dist, mirror, radius, segment, type State, type Point } from '../state'
 import { fence, cart } from './details'
 import { Land, type Road } from './land'
 import { district, Groves } from './groves'
-import { crag } from './crag'
+import { boulders, crag } from './crag'
 import { leafy, fir, hedgerow } from './boughs'
 import type { FloraPaint } from './canopy'
 import { Stand, type Instance, type Aperture } from './stands'
@@ -30,15 +30,6 @@ export class Instances {
   add(x: number, y: number, z: number, yaw: number, scale: number, sy = scale, color = 0xffffff) {
     this.items.push({ tile: this.grove.tile ?? 'yard' + district(x, z), x, y, z, yaw, scale, sy, color })
   }
-}
-
-function rock(seed: number, col = Stone) {
-  const k = new Kit(),
-    r = new Random(seed)
-  k.blob(0, 0, 0, 1.046, 0.925, 0.81, col, 0.51, 0.28, Skin.Rock)
-  k.blob(-0.68, 0.016, 0.41, 0.615, 0.54, 0.631, tint(col, r.n(0.72, 1.14)), 0.56, 0.14, Skin.Rock)
-  k.blob(0.57, -0.06, 0.5, 0.456, 0.37, 0.627, tint(col, r.n(0.74, 1.12)), 0.48, 0.21, Skin.Rock)
-  return k.geometry()
 }
 
 function reeds() {
@@ -202,6 +193,14 @@ function species(
     if (level > 0) b.distant = maker(0)
     return b
   }
+  function rocks(maker: (detail: number) => T.BufferGeometry) {
+    const b = make(maker(level > 0 ? 1 : 0))
+    if (level > 0) {
+      b.distant = maker(0)
+      b.nearby = [0, 13, 19, 27][level]
+    }
+    return b
+  }
   const pines = [32, 85].map(seed => treeModels(l => fir(seed, l, winter)))
   const oaks = (['oak', 'beech', 'birch', 'oak'] as const).map((kind, i) =>
     treeModels(l => {
@@ -210,10 +209,10 @@ function species(
     })
   )
   const clump = make(hedgerow(113, level, winter), !software, trees),
-    stones = make(rock(38, 0x928e7e)),
-    ledge = make(crag(816, 'shelf')),
-    outcrop = make(crag(22, 'stone')),
-    ore = make(crag(31, 'lode'))
+    stones = rocks(d => boulders(38, 0x99917f, d)),
+    ledge = rocks(d => crag(816, 'shelf', d)),
+    outcrop = rocks(d => crag(22, 'stone', d)),
+    ore = rocks(d => crag(31, 'lode', d))
   function stalks(geometry: (fine: boolean) => T.BufferGeometry) {
     const b = make(geometry(level >= 2), false, paint.meadow)
     if (level >= 2) {

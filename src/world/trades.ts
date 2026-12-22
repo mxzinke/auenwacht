@@ -3,7 +3,7 @@ import { flowers, HouseKit, lantern, crate } from './details'
 import { type Vec } from './kit'
 import { Skin } from './materials'
 import { banner, Cream, Dark, Gold, Leaf, Metal, Oak, Stone, Wood, tint } from './palette'
-import { Random, tau } from './random'
+import { tau } from './random'
 
 function tradesign(m: HouseKit, k: Kind, front: number) {
   const red = 0x9d3021
@@ -124,18 +124,7 @@ export function fittings(m: HouseKit, k: Kind, id: number, side: number, deluxe:
     }
     return
   }
-  if (k === 'quarry' || k === 'mine') {
-    const rnd = new Random(471)
-    for (let i = 0; i < 9; i++) {
-      const x = rnd.n(-1.026, 1.027),
-        y = rnd.n(0.547, 1.432)
-      m.blob(x, y, 0.435, 0.229, 0.173, 0.166, k === 'mine' ? 0xb56338 : 0xc2b7a5, 0.547, 0.21, Skin.Rock)
-    }
-    if (k === 'mine') for (let i = 0; i < 5; i++) m.box(0, 0.039, 1.179 + i * 0.252, 0.838, 0.067, 0.108, Dark)
-    else
-      for (let j = 0; j < 3; j++) m.box(-1.37, 0.164 + j * 0.31, 1.12, 0.406, 0.296, 0.566, Stone, Skin.Stone, 0.67)
-    return
-  }
+  if (k === 'quarry' || k === 'mine') return
   const farm = k === 'farm',
     smith = k === 'smithy',
     home = k === 'house',

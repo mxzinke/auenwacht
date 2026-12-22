@@ -14,6 +14,7 @@ const cross = (a: Vec, b: Vec): Vec => [
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0],
 ]
+const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const unit = (a: Vec) => times(a, 1 / (Math.hypot(...a) || 1))
 export function radial(x: number, y: number, z: number, r: number, a: number): Vec {
   return [x + Math.sin(a) * r, y, z + Math.cos(a) * r]
@@ -449,6 +450,53 @@ export class Kit {
         ids.map(j => f(points[j])),
         ids.map(j => normals[j])
       )
+    }
+  }
+  /** Modelled surfaces: every point carries its own pigment, neighbouring
+   * faces share a normal unless they meet at a sharper angle than `crease`
+   * (a cosine). Hewn stone keeps its arrises, fleece and sackcloth flow. */
+  patch(points: Vec[], index: number[], pigment: Vec[], skin = Skin.Plain, crease = -1, uvs?: UV[]) {
+    const count = index.length / 3
+    const flat: Vec[] = []
+    const fans: number[][] = points.map(() => [])
+    for (let i = 0; i < count; i++) {
+      const [a, b, c] = [index[3 * i], index[3 * i + 1], index[3 * i + 2]]
+      flat.push(cross(delta(points[b], points[a]), delta(points[c], points[a])))
+      fans[a].push(i)
+      fans[b].push(i)
+      fans[c].push(i)
+    }
+    const facing = flat.map(unit)
+    const tx = skin % cells,
+      ty = Math.floor(skin / cells)
+    const fold = (n: number) => Math.abs((((n % 2) + 2) % 2) - 1)
+    const corners = points.map((): { n: Vec; id: number }[] => [])
+    const corner = (at: number, face: number) => {
+      const known = corners[at]
+      if (crease <= -1 && known.length) return known[0].id
+      let sum: Vec = [0, 0, 0]
+      for (const f of fans[at])
+        if (f === face || crease <= -1 || dot(facing[f], facing[face]) > crease) sum = plus(sum, flat[f])
+      const n = unit(sum)
+      for (const k of known) if (dot(k.n, n) > 0.996) return k.id
+      const id = this.coords.length / 3
+      known.push({ n, id })
+      const [x, y, z] = this.world(points[at])
+      this.coords.push(x, y, z)
+      this.normal.push(n[0] * this.cos + n[2] * this.sin, n[1], n[2] * this.cos - n[0] * this.sin)
+      const p = pigment[at]
+      this.colors.push(...p.map(v => Math.max(0, v) ** 2.2))
+      const [u, v] = uvs
+        ? uvs[at]
+        : skin === Skin.Plain
+          ? [0.5, 0.5]
+          : [fold((x + z * 0.62) / 1.3), fold((y + z * 0.41 - x * 0.13) / 1.3)]
+      this.tex.push((tx + 0.009 + 0.982 * u) / cells, (ty + 0.009 + 0.982 * v) / cells)
+      return id
+    }
+    for (let i = 0; i < count; i++) {
+      if (dot(flat[i], flat[i]) < 1e-16) continue
+      for (let j = 0; j < 3; j++) this.indices.push(corner(index[3 * i + j], i))
     }
   }
   geometry() {
