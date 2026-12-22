@@ -1,0 +1,61 @@
+/* Fingers cannot hover, and they need more room than a pointer. Loaded last,
+ * so it wins over the sheets without heavier selectors. */
+@media (pointer: coarse) {
+  .choice,
+  .tab,
+  .quiet,
+  .chip,
+  .route,
+  .ware-line,
+  .banner,
+  .links button,
+  .speaking .task,
+  input[type='range'] {
+    min-height: 44px;
+  }
+  .fold.icon-button {
+    width: 44px;
+    height: 44px;
+    opacity: 1;
+  }
+  #hud.collapsed .fold {
+    right: 52px;
+    bottom: 0;
+  }
+  #inventory {
+    height: 44px;
+  }
+  .rose-pin {
+    right: -5px;
+    top: -5px;
+  }
+  #needle {
+    inset: 8px;
+  }
+}
+@media (pointer: coarse) and (max-width: 900px) {
+  #quest,
+  #post,
+  #status,
+  #almanac {
+    top: calc(var(--top) + var(--head) + 64px);
+  }
+  #hud.has-panel.building #map-box,
+  #almanac:not(:empty) ~ #status {
+    display: none;
+  }
+  #stores {
+    top: calc(var(--top) + var(--head) + 64px);
+  }
+}
+@media (pointer: coarse) {
+  #hud :is(button, summary, input[type='range']) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  #hud [data-tip] {
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}

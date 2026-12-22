@@ -1,0 +1,116 @@
+import { fold } from './folio'
+import type { App } from '../app'
+import { built, length, time, type Building, type Plan, type Recipe } from '../state'
+import { action, cost, goodIcon, goods, svg, stat, stats, hint } from './icons'
+import { metals } from './field'
+import { room } from './granary'
+import { lawful } from './linden'
+
+const seconds = (ticks: number, master = false) => Math.round((ticks * (master ? 0.8 : 1)) / 10) + ' Sek.'
+/** What one round of work makes, as the sign shows it. */
+const yieldOf = (r: Recipe) =>
+  '<span class="cost"><span ' +
+  hint(r.batch + ' ' + goods[r.output]) +
+  '>' +
+  goodIcon(r.output) +
+  r.batch +
+  '</span></span>'
+
+/** The recipe a mine can follow is the one its vein allows. */
+export const recipeOf = (p: Plan, b: Building) =>
+  p.kind === 'mine' ? p.recipes[b.vein ?? 0] : (p.recipes[b.craft ?? b.doing] ?? p.recipes[0])
+/** The recipes as the guild letter has them. */
+const lawfully = (a: App, p: Plan) => p.recipes.map((r, j) => lawful(a, p.kind, j, r))
+/** The recipe in hand, as the guild letter has it. */
+const current = (a: App, p: Plan, b: Building) => {
+  const r = recipeOf(p, b)
+  return r && lawful(a, p.kind, p.recipes.indexOf(r), r)
+}
+
+/** Why a workshop stands still, in the words of its master. */
+export function idleReason(a: App, p: Plan, b: Building) {
+  if (b.phase !== 'waiting' || !b.on) return ''
+  const r = current(a, p, b)
+  if (!r) return ''
+  const t = a.town
+  if (t.stock[r.output] + r.batch > room(a, r.output)) return 'Lager voll'
+  const missing = r.input.findIndex((n, i) => n > t.stock[i])
+  if (missing >= 0) return 'Wartet auf ' + goods[missing]
+  if (b.craft === undefined && p.recipes.length > 1 && p.recipes.every(x => t.stock[x.output] >= x.enough))
+    return 'Genug auf Lager'
+  return ''
+}
+
+export function routeDetails(b: Building, work: number) {
+  const values = stats(
+    stat('path', 'Lieferweg', length(b.path).toFixed(1).replace('.', ',') + ' Schritt'),
+    stat('time', 'Einfacher Weg', time(b.travel)),
+    stat('chest', 'Bisher geliefert', b.made)
+  )
+  return !b.travel || 2 * b.travel > work ? values : fold('route', 'Lieferweg', values, 'path')
+}
+
+/** In, out, the master's choice and the time that remains. */
+export function workshop(a: App, b: Building, site: number) {
+  const p = a.catalog.plans.find(p => p.kind === b.kind)
+  if (!p || !p.recipes.length || !built(b)) return ''
+  const t = a.town,
+    now = current(a, p, b),
+    recipes = lawfully(a, p)
+  const head = b.kind === 'mine' && b.vein != null ? '<h3>' + metals[b.vein] + 'ader</h3>' : ''
+  const route = routeDetails(b, now.work)
+  if (p.recipes.length === 1 || b.kind === 'mine')
+    return (
+      head +
+      '<div class="recipe single">' +
+      (now.input.some(n => n) ? cost(now.input, t.stock) + svg('arrow') : '') +
+      yieldOf(now) +
+      '<small>' +
+      seconds(now.work, b.master) +
+      ' · Lager ' +
+      t.stock[now.output] +
+      '</small></div>' +
+      route
+    )
+  const master = b.craft === undefined || b.craft === null
+  const choices = recipes
+    .map((r, j) => {
+      const lit = b.craft === j
+      return action(
+        'craft:' + site + ':' + j,
+        r.name + ' festlegen',
+        cost(r.input, t.stock) +
+          svg('arrow') +
+          yieldOf(r) +
+          '<span class="what"><b>' +
+          r.name +
+          (r.output === now.output && b.phase === 'working' ? stat('hammer', 'In Arbeit') : '') +
+          '</b><small>' +
+          seconds(r.work, b.master) +
+          ' · Lager ' +
+          t.stock[r.output] +
+          '</small></span>',
+        'recipe' + (lit ? ' lit' : ''),
+        false,
+        lit ? 'Festgelegt. Nochmal wählen gibt die Wahl dem Meister zurück.' : 'Nur noch ' + r.name
+      )
+    })
+    .join('')
+  return (
+    head +
+    '<div class="recipes" role="group" aria-label="Was hier entsteht">' +
+    choices +
+    action(
+      'craft:' + site + ':-1',
+      'Der Meister entscheidet',
+      svg('quill') +
+        '<span class="what"><b>Meisterwahl</b></span>bis ' +
+        cost(t.stock.map((_, i) => p.recipes.find(r => r.output === i)?.enough ?? 0)),
+      'recipe automatic' + (master ? ' lit' : ''),
+      false,
+      'Der Meister entscheidet. Er füllt den Vorrat bis zur angegebenen Menge.'
+    ) +
+    '</div>' +
+    route
+  )
+}

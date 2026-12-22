@@ -1,0 +1,735 @@
+/* Crafts, great works and feuds of the march. */
+
+/* A new house wears an older picture and the sign of its ware. */
+.model {
+  position: relative;
+}
+.model > .badge {
+  position: absolute;
+  right: -8%;
+  bottom: -6%;
+  width: 54%;
+  height: 54%;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.55));
+}
+
+/* The drawer beside the daily wares. */
+.stock.drawer {
+  gap: 3px;
+  margin-left: 2px;
+  border-radius: 18px;
+}
+.stock.drawer .sign {
+  width: 13px;
+  height: 13px;
+  color: var(--soft);
+}
+.stock.drawer.active {
+  background: var(--veil-2);
+}
+#stores {
+  position: absolute;
+  z-index: 6;
+  top: calc(var(--top) + var(--head) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, calc(100vw - 2 * var(--edge)));
+  max-height: calc(var(--tall) - var(--top) - var(--head) - 40px);
+  overflow-y: auto;
+  padding: 12px 14px 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px 14px;
+  animation: settle var(--ease);
+}
+/* Without the frosted glass the pill below would read through. */
+#hud:not(.frosted) #stores {
+  --glass: rgb(17 24 26 / 0.95);
+}
+#stores[hidden] {
+  display: none;
+}
+/* When the inventory covers an action, keep that action out of the
+ * keyboard and touch order until the inventory closes. */
+#stores:not([hidden]) ~ #status {
+  visibility: hidden;
+}
+@media (max-width: 1260px) {
+  #stores:not([hidden]) ~ #quest {
+    visibility: hidden;
+  }
+}
+#stores h3 {
+  margin: 4px 0 4px;
+  font: 600 14px/1.2 var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+#stores p {
+  margin: 4px 2px;
+  color: var(--soft);
+}
+.ware-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 2px 6px;
+  border-radius: var(--r-s);
+  text-align: left;
+}
+.ware-line:hover,
+.ware-line:focus-visible {
+  background: var(--veil);
+}
+.ware-line .relic {
+  width: 26px;
+  height: 26px;
+}
+.ware-line span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ware-line b {
+  font-weight: 620;
+}
+.ware-line.full b {
+  color: var(--accent);
+}
+@media (max-width: 900px) {
+  #stores {
+    top: calc(var(--top) + var(--head) + 58px);
+  }
+}
+@media (max-height: 480px) {
+  #stores {
+    top: calc(var(--top) + 48px);
+    left: auto;
+    right: calc(var(--right) + 70px);
+    transform: none;
+    max-height: calc(var(--tall) - var(--top) - 60px);
+  }
+}
+
+/* A great work that waits says so in the menu. */
+.ware small.wait {
+  color: var(--alarm);
+  font-size: 14px;
+  white-space: normal;
+  line-height: 1.15;
+}
+
+/* The workshop: what goes in, what comes out. */
+.recipes {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 10px;
+}
+.recipe {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: var(--r-s);
+  background: var(--veil);
+  text-align: left;
+}
+.recipe > .sign {
+  width: 14px;
+  height: 14px;
+  color: var(--soft);
+  flex: none;
+}
+.recipe .what {
+  display: grid;
+  flex: 1;
+  min-width: 120px;
+  margin-left: 4px;
+}
+.recipe .what small {
+  color: var(--soft);
+}
+.recipe.lit {
+  background: var(--veil-2);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.recipe.automatic > .sign {
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+}
+.recipe:hover:enabled {
+  background: var(--veil-2);
+}
+.recipe.single {
+  margin: 8px 0;
+  cursor: default;
+}
+.recipe.single small {
+  margin-left: auto;
+  color: var(--soft);
+}
+
+/* The master builder at work. */
+.builder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+.builder img {
+  width: 44px;
+  height: 55px;
+  object-fit: cover;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1.5px var(--line);
+}
+.builder span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.builder small {
+  color: var(--soft);
+}
+.stages {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.stages li {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  align-items: center;
+  gap: 2px 8px;
+  color: var(--soft);
+}
+.stages li .sign {
+  width: 15px;
+  height: 15px;
+}
+.stages li.done {
+  color: var(--text);
+}
+.stages li.done .sign {
+  color: #9bd27c;
+}
+.stages li.now {
+  color: var(--text);
+  font-weight: 620;
+}
+.stages li.now .sign {
+  color: var(--accent);
+}
+.stages li .meter {
+  grid-column: 2 / -1;
+}
+
+/* Three masters, one appointment. */
+#dialog.d-masters {
+  width: min(920px, 100%);
+}
+.masters-lead {
+  margin: -4px 0 14px;
+  color: var(--soft);
+}
+.masters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.master {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--veil);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.master.serving {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.master img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3.4;
+  object-fit: cover;
+  object-position: 50% 18%;
+}
+.master-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px 14px;
+}
+#dialog .master h3 {
+  margin: 0;
+  font: 700 19px/1.2 var(--serif);
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.master q {
+  font: italic 500 15.5px/1.3 var(--serif);
+  color: var(--accent);
+}
+.master p {
+  flex: 1;
+  font-size: 14.5px;
+  color: var(--soft);
+}
+.master .terms {
+  display: grid;
+  gap: 1px;
+  font-size: 14px;
+  color: var(--soft);
+}
+.master .terms b {
+  color: var(--text);
+}
+.master .choice {
+  width: 100%;
+  margin-top: 4px;
+}
+.master .obstacle {
+  color: var(--alarm);
+}
+@media (max-width: 760px), (max-height: 480px) {
+  .masters {
+    grid-template-columns: 1fr;
+  }
+  .master {
+    grid-template-columns: 96px 1fr;
+    grid-template-rows: none;
+  }
+  .master img {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+  .master p {
+    font-size: 14px;
+  }
+}
+
+/* The feud letter: a face, a seal and as few words as possible. */
+#dialog.d-feud,
+#dialog.d-plot {
+  width: min(760px, 100%);
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+.feud-letter {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(200px, 38%) 1fr;
+  max-height: calc(var(--tall) - 40px);
+  color: var(--ink);
+  background:
+    radial-gradient(120% 90% at 60% 0, rgb(255 250 232 / 0.75), transparent 60%),
+    radial-gradient(140% 120% at 50% 45%, transparent 62%, rgb(142 98 48 / 0.32)), #ead8b0;
+  border-radius: 5px 7px 4px 8px / 7px 4px 8px 5px;
+  box-shadow: 0 14px 44px rgb(6 8 5 / 0.5);
+  animation: unroll 420ms cubic-bezier(0.2, 0.8, 0.25, 1.02);
+}
+@keyframes unroll {
+  from {
+    opacity: 0;
+    transform: translateY(14px) rotate(-1.2deg) scale(0.97);
+  }
+}
+.feud-face {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 5px 0 0 8px / 7px 0 0 5px;
+  box-shadow: inset -6px 0 0 var(--lord);
+  background: #2b1d14;
+}
+.feud-face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+.feud-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 40px rgb(30 15 5 / 0.55);
+}
+.feud-text {
+  min-width: 0;
+  padding: 26px 32px 14px 30px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.feud-text .from {
+  display: block;
+  font: italic 500 16px/1.3 var(--serif);
+  color: #6b4f33;
+}
+.feud-text h2 {
+  margin: 2px 0 10px;
+  font-size: 27px;
+  line-height: 1.12;
+  color: #4a2415;
+}
+.feud-text blockquote {
+  margin: 0 0 14px;
+  font: italic 500 21px/1.34 var(--serif);
+  color: #3a1c10;
+}
+.feud-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 5px 14px;
+  margin: 0;
+  padding: 10px 0 4px;
+  border-top: 1px solid rgb(96 62 28 / 0.25);
+  font-size: 15.5px;
+}
+.feud-facts dt {
+  font: 600 14px/1.6 var(--sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #7a5534;
+}
+.feud-facts dd {
+  margin: 0;
+}
+.feud-facts small {
+  color: #7a5534;
+}
+.feud-facts .cost {
+  color: var(--ink);
+}
+.feud-text .answers {
+  margin: 10px -14px 0;
+}
+.feud-text small {
+  color: #6b4f33;
+}
+.feud-text .obstacle {
+  color: #a12f14;
+}
+.feud-text footer {
+  display: flex;
+  justify-content: flex-end;
+  margin: 4px -14px 0;
+  padding-top: 10px;
+  border-top: 1px solid rgb(96 62 28 / 0.25);
+}
+.feud-text footer .choice.primary {
+  margin: 0 14px 4px;
+}
+.feud-text .quiet {
+  color: #6b4326;
+  padding-inline: 14px;
+}
+.feud-text :focus-visible {
+  outline-color: #7c3415;
+}
+.feud-seal {
+  position: absolute;
+  right: 18px;
+  top: -16px;
+  width: 54px;
+  height: 52px;
+  transform: rotate(-11deg);
+  border-radius: 50% 47% 46% 50% / 49% 50% 45% 48%;
+  background: radial-gradient(circle at 42% 34%, color-mix(in srgb, var(--lord) 55%, #fff), var(--lord) 55%, #2b1a0c);
+  box-shadow:
+    inset 0 0 0 5px rgb(255 240 200 / 0.18),
+    0 3px 6px rgb(40 15 5 / 0.45);
+}
+.feud-seal::after {
+  content: attr(data-initial);
+  position: absolute;
+  inset: 9px;
+  display: grid;
+  place-items: center;
+  border: 2px solid rgb(40 20 8 / 0.35);
+  border-radius: 50%;
+  font: 700 19px/1 var(--roman);
+  color: rgb(40 20 8 / 0.6);
+}
+.feud-letter:not(.tone-declare) .feud-text blockquote {
+  font-size: 19px;
+}
+@media (max-width: 640px), (max-height: 520px) {
+  .feud-letter {
+    grid-template-columns: 34% 1fr;
+  }
+  .feud-text {
+    padding: 16px 18px 10px;
+  }
+  .feud-text h2 {
+    font-size: 21px;
+  }
+  .feud-text blockquote {
+    font-size: 16.5px;
+    margin-bottom: 8px;
+  }
+  .feud-facts {
+    font-size: 14px;
+  }
+  .feud-text .answers .answer {
+    padding: 8px 14px;
+  }
+  .feud-text .answer b {
+    font-size: 16px;
+  }
+  .feud-seal {
+    width: 40px;
+    height: 39px;
+    top: -10px;
+  }
+}
+
+/* The chip under the steward while a feud runs. */
+.feud-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 14px 4px 4px;
+  border-radius: 26px;
+  background: var(--glass);
+  box-shadow:
+    inset 0 0 0 1.5px var(--lord),
+    var(--shadow);
+  text-align: left;
+  animation: settle var(--ease);
+}
+.feud-chip img {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 22%;
+  box-shadow: 0 0 0 2px var(--lord);
+}
+.feud-chip span {
+  display: grid;
+  line-height: 1.15;
+}
+.feud-chip small {
+  color: var(--soft);
+}
+.feud-chip time {
+  margin-left: 4px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.feud-chip.stage-marching time,
+.feud-chip.stage-marching small {
+  color: var(--alarm);
+}
+.map-unit.lord {
+  background: var(--lord);
+}
+.cartouche.feud-camp {
+  color: #2b1a0c;
+  background: var(--lord);
+}
+
+/* Recruiting by arm of service. */
+#panel h4.muster {
+  margin: 14px 0 -4px;
+  font: 600 14px/1.2 var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.order em {
+  display: block;
+  font-style: normal;
+  font-size: 14px;
+  color: var(--soft);
+}
+.row.schools .choice {
+  flex: 1;
+}
+
+/* Trial choice on the arrival page. */
+.trial-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgb(255 240 212 / 0.08);
+}
+.trial-choice button {
+  flex: 1;
+  min-height: 36px;
+  border-radius: 9px;
+  color: #e9dfc6;
+  font: 600 15px var(--sans);
+}
+.trial-choice button:hover {
+  background: rgb(255 240 212 / 0.12);
+}
+.trial-choice button.lit {
+  background: rgb(255 240 212 / 0.2);
+  color: var(--accent);
+}
+.trial-choice small {
+  flex-basis: 100%;
+  padding: 2px 8px 4px;
+  color: #e9dfc6;
+  font: italic 500 15px/1.3 var(--serif);
+}
+@media (max-height: 480px) {
+  .trial-choice {
+    margin-top: 6px;
+  }
+  .trial-choice button {
+    min-height: 30px;
+  }
+  .trial-choice small {
+    display: none;
+  }
+}
+/* Landscape screens of middling height still show the whole prologue. */
+@media (min-height: 481px) and (max-height: 720px) and (min-aspect-ratio: 1/1) {
+  .prologue .crest,
+  .trial-choice small {
+    display: none;
+  }
+  .prologue h1 {
+    margin-top: 0;
+  }
+  .prologue .lead {
+    margin-top: 12px;
+  }
+  .prologue .name-field {
+    margin-top: 12px;
+  }
+}
+
+/* Mischief: the barrel merchant, the ransom note and their chips. */
+.plot-letter .feud-face {
+  background: #3a2716;
+}
+.plot-letter .feud-text .answer:disabled small:not(.obstacle) {
+  opacity: 0.7;
+}
+.plot-sign {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 8px;
+  border-radius: 50%;
+  color: #2b1a0c;
+  background: var(--lord);
+}
+.plot-chip.plot-convoy img + .plot-sign {
+  width: 22px;
+  height: 22px;
+  margin-left: -20px;
+  margin-top: 18px;
+  padding: 3px;
+  box-shadow: 0 0 0 2px var(--glass);
+}
+.plot-chip.plot-fire .plot-sign,
+.plot-chip.plot-torches .plot-sign {
+  animation: flicker 1.6s ease-in-out infinite alternate;
+}
+@keyframes flicker {
+  to {
+    background: color-mix(in srgb, var(--lord) 70%, #ffd27a);
+  }
+}
+.plot-chip .heat {
+  position: relative;
+  width: 54px;
+  height: 7px;
+  margin-left: 4px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.14);
+  overflow: hidden;
+}
+.plot-chip .heat::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--heat);
+  background: linear-gradient(90deg, #f2b04a, #e2663f 60%, #b8321d);
+}
+.plot-chip.plot-fire small,
+.plot-chip.plot-fire b {
+  color: #ffd2b8;
+}
+.meter.heat i {
+  background: linear-gradient(90deg, #f2b04a, #e2663f 60%, #b8321d);
+}
+.plot-word img {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 22%;
+}
+.plot-word p {
+  margin-bottom: 0;
+}
+.cartouche.plot-mark {
+  color: #2b1a0c;
+  background: var(--lord);
+}
+.cartouche.plot-mark .plot-sign {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: none;
+}
+.cartouche.plot-hostage img {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plot-chip .plot-sign {
+    animation: none;
+  }
+}
+
+/* The town wall: long reasons wrap, two lines at most, the bar stays put. */
+#tools .ring-plan {
+  min-width: 0;
+  max-width: 330px;
+}
+#tools .ring-plan small {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.25;
+}
+@media (max-width: 640px) {
+  /* On a phone the wall kinds and the plan take the first row, the buttons the next. */
+  #tools .ring-plan {
+    flex: 1 1 calc(100% - 110px);
+    max-width: none;
+  }
+  #tools .ring-plan ~ .choice {
+    flex: 1 1 auto;
+  }
+}

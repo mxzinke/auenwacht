@@ -1,14 +1,14 @@
 import { stronghold, landName, houseMember } from './names'
 import type { App } from '../app'
 import { estimate } from '../engine'
-import { built, dist, homes, time, type Kind, type Point, type Squad } from '../state'
+import { built, dist, engine, homes, ranged, time, type Kind, type Point, type Squad } from '../state'
 import { onGrid, snap } from './field'
 import {
+  masonry,
   crop,
   plants,
   harvest,
   buildingTime,
-  masonry,
   domains,
   rankName,
   seats,
@@ -20,53 +20,49 @@ import {
   type Deed,
   type Gift,
 } from '../realm'
-import { action, art, can, cost, escape, iconBtn, svg } from './icons'
-import { btn, row, note, band, meter, card, paid } from './folio'
-import { seals, estate, strip, capacity, errandLink } from './diet'
+import { action, art, can, cost, escape, iconBtn, svg, stat, stats, help, describe } from './icons'
+import { btn, row, note, band, meter, card, paid, fold } from './folio'
+import { seals, estate, strip, capacity, errandLink, wax } from './diet'
 import { pile } from './post'
 import { office } from './doors'
 import { today, yearOf } from './calendar'
+import { trialName } from './trial'
+import { greatWork, material, castleLabour } from './works'
+import { greatIssue } from './build'
 
 type Page = 'guide' | 'requests' | 'houses' | 'court' | 'parish' | 'annals'
 export type Leaf = Page | 'seals' | 'estate'
 const guides: [string, string, Point][] = [
-  [
-    'Das erste Holz',
-    'Ein Forsthaus am Waldrand liefert die Stämme für alle weiteren Bauten. Die Träger gehen zunächst zum Burgtor.',
-    [-14, -5],
-  ],
+  ['Das erste Holz', 'Ein Forsthaus am Waldrand liefert die Stämme für alles Weitere.', [-14, -5]],
   [
     'Ein festes Fundament',
-    'Steine brauchen wir für Häuser und Mauern. Legt den Steinbruch nah an einen Felsen.',
+    'Legt den Steinbruch nah an einen Felsen. Ohne Stein keine Häuser und keine Mauern.',
     [-13, -15],
   ],
   [
     'Unter einem Dach',
-    'Ein Wohnhaus bietet vier Menschen Platz. Dann können sich weitere Handwerker niederlassen.',
+    'Ein Wohnhaus bietet vier Menschen Platz. Erst dann ziehen weitere Handwerker zu.',
     [-6.5, 0.5],
   ],
-  [
-    'Die erste Saat',
-    'Auf den goldenen Wiesen wächst das Korn rascher. Bald brauchen wir eine Mühle, um es zu mahlen.',
-    [-11, 5],
-  ],
-  ['Im Wind', 'Ein Sack Korn wird in der Windmühle zu zwei Säcken Mehl. Haltet die Wege kurz.', [-1, 4]],
+  ['Die erste Saat', 'Auf den goldenen Wiesen wächst das Korn rascher. Danach braucht es eine Mühle.', [-11, 5]],
+  ['Im Wind', 'Die Windmühle macht aus einem Sack Korn zwei Säcke Mehl. Haltet die Wege kurz.', [-1, 4]],
   [
     'Brot für die Wache',
-    'Die Backstube backt zwei Laibe aus einem Sack Mehl. Das ist Speise für die Familien und die Wache.',
+    'Die Backstube backt zwei Laibe aus einem Sack Mehl. Davon leben Familien und Wache.',
     [-1, -8],
   ],
+  ['Ein Platz für Händler', 'Auf dem Markt tauscht Ihr Vorräte. Die Höfe ringsum lagern dort auch.', [-6, 6]],
+  ['Behauener Stein', 'Der Steinmetz macht aus Bruchstein Quader. Bergwerk und Schmiede wollen beides.', [-9, -11]],
   [
-    'Ein Platz für Händler',
-    'Auf dem Markt tauscht Ihr Vorräte. Er dient auch den umliegenden Höfen als Lager.',
-    [-6, 6],
+    'Erz aus dem Berg',
+    'Setzt das Bergwerk an eine Eisenader. Kupfer und Silber haben Zeit, der Schmied nicht.',
+    [4, -10],
   ],
-  ['Erz aus dem Berg', 'Baut die Eisenmine höchstens sieben Schritt von den rötlichen Erzadern entfernt.', [4, -10]],
-  [
-    'Hammer und Amboss',
-    'Die Schmiede liefert Waffen und Rüstzeug. Für einen Bogentrupp braucht Ihr außerdem drei freie Wohnplätze.',
-    [5, 5],
-  ],
+  ['Rauch im Wald', 'Der Köhler brennt Holz zu Kohle oder kocht Pech. Ohne Kohle schmilzt kein Erz.', [-16, -1]],
+  ['Feuer und Erz', 'Die Schmelzhütte macht aus Erz und Kohle Eisen, Kupfer oder Taler.', [2, -6]],
+  ['Hammer und Amboss', 'Der Schmied schmiedet aus Eisen Waffen und Rüstzeug für die Wache.', [5, 5]],
+  ['Drill', 'Auf dem Übungsplatz lernen Eure Leute Schwert und Hellebarde. Und wo vorn ist.', [8, 0]],
+  ['Glocken über dem Tal', 'Ernennt einen Baumeister und baut die Dorfkirche. Sie wächst Stufe um Stufe.', [-4, 9]],
 ]
 export const errands: Record<Errand, [string, string]> = {
   beams: ['Ein Dach vor dem Regen', 'Für das undichte Dach der Herberge fehlen Balken.'],
@@ -119,12 +115,12 @@ export function readyCompany(a: App, at: Point): Squad | undefined {
     dist(u.at, at) +
     (u.station !== null ? 120 : 0) +
     (a.state.realm!.wagons.some(w => w.guard === u.id) ? 120 : 0) +
-    (u.kind === 'bow' ? 5 : 0)
-  return a.units.filter(u => u.hp > 0 && u.kind !== 'ram').sort((u, v) => rank(u) - rank(v))[0]
+    (ranged(u.kind) ? 5 : 0)
+  return a.units.filter(u => u.hp > 0 && !engine(u.kind)).sort((u, v) => rank(u) - rank(v))[0]
 }
 function within(a: App, i: number) {
   return a.units.some(
-    u => u.hp > 0 && u.kind !== 'ram' && !u.entrance && dist(u.at, a.catalog.march!.places[i].at) < 8.5
+    u => u.hp > 0 && !engine(u.kind) && !u.entrance && dist(u.at, a.catalog.march!.places[i].at) < 8.5
   )
 }
 export function housingAdvice(a: App) {
@@ -156,7 +152,11 @@ export function firstNeed(a: App) {
   const kind = m.guide[r.chapter]
   if (!kind) return
   const plan = a.catalog.plans.find(p => p.kind === kind)!
-  const index = a.town.buildings.findIndex(b => b?.kind === kind || (kind === 'house' && b?.kind === 'gable'))
+  const index = a.town.buildings.findIndex(
+    b =>
+      (b?.kind === kind && (kind !== 'mine' || b.vein == null || b.vein === 0)) ||
+      (kind === 'house' && b?.kind === 'gable')
+  )
   const step = guides[r.chapter]
   const worker = kind !== 'market' && kind !== 'house'
   const noBeds = worker && a.town.homes <= a.town.residents
@@ -186,7 +186,7 @@ export function nextNeed(a: App) {
 }
 function answering(u: Squad, goal: Point) {
   return (
-    u.hp > 0 && u.kind !== 'ram' && (dist(u.at, goal) < 6 || (u.path.length > 0 && dist(u.path.at(-1)!, goal) < 5))
+    u.hp > 0 && !engine(u.kind) && (dist(u.at, goal) < 6 || (u.path.length > 0 && dist(u.path.at(-1)!, goal) < 5))
   )
 }
 export function reinforcements(a: App) {
@@ -201,19 +201,17 @@ export function reliefOrder(a: App) {
   const post = a.units.filter(u => answering(u, to)).length
   const sent = a.state.realm!.wagons.map(w => w.guard)
   const ready = a.units.filter(
-    u => u.hp && u.kind !== 'ram' && u.station === null && !sent.includes(u.id) && !answering(u, to)
+    u => u.hp && !engine(u.kind) && u.station === null && !sent.includes(u.id) && !answering(u, to)
   )
   const rank = (u: Squad) =>
-    dist(u.at, to) / (u.kind === 'rider' ? 1.5 : 1) +
-    (u.kind === 'bow' ? 5 : 0) +
-    (u.target || u.path.length ? 140 : 0)
+    dist(u.at, to) / (u.kind === 'rider' ? 1.5 : 1) + (ranged(u.kind) ? 5 : 0) + (u.target || u.path.length ? 140 : 0)
   return ready
     .sort((l, r) => rank(l) - rank(r))
     .slice(0, Math.max(1, raid.bands - post))
     .map(u => u.id)
 }
 
-function alert(a: App) {
+function alert(a: App, primary = false) {
   const r = a.state.realm!,
     s = a.state,
     m = a.catalog.march!
@@ -227,22 +225,30 @@ function alert(a: App) {
   const origin = raid.camp === null ? null : m.places[raid.camp]
   const bands = early ? raid.bands : s.squads.filter(u => raid.attackers.includes(u.id) && u.hp).length
   return card(
-    escape(name) + ' braucht Hilfe',
-    (origin ? band('Aus ' + escape(origin.name), bands === 1 ? 'Ein Trupp' : bands + ' Trupps') : '') +
-      note(
+    escape(name) +
+      ' braucht Hilfe ' +
+      help(
         early
-          ? 'Die Räuber sammeln sich noch ' + time(raid.arrives - s.tick) + ' lang. Eilt ihnen zuvor!'
+          ? 'Die Räuber sammeln sich noch. Eilt ihnen zuvor!'
           : raid.place === null
             ? 'Haltet den Feind vom Tor fern, bis das Horn ihn zum Rückzug ruft.'
             : 'Haltet die Räuber von den Häusern fern. Bleiben sie allein im Dorf, plündern sie die Vorräte.'
-      ) +
-      (raid.place === null && !early ? band('Bis zum Rückzug', time(raid.until - s.tick)) : '') +
+      ),
+    stats(
+      stat('sword', 'Feindliche Trupps', bands),
+      origin ? stat('map', 'Herkunft', origin.name) : '',
+      early
+        ? stat('time', 'Bis zum Angriff', 'Angriff · ' + time(raid.arrives - s.tick))
+        : raid.place === null
+          ? stat('time', 'Bis zum Rückzug', 'Rückzug · ' + time(raid.until - s.tick))
+          : ''
+    ) +
       (raid.place !== null && !early
         ? band('Plünderung', time(raid.plunder) + ' / ' + time(raid.limit)) + meter(raid.plunder / raid.limit)
         : '') +
-      row(guard ? btn('follow:' + guard.id, 'Mit der Wache ziehen', true) : '', btn('look-raid', 'Zum Überfall')) +
+      row(guard ? btn('follow:' + guard.id, 'Mit der Wache ziehen', primary) : '', btn('look-raid', 'Zum Überfall')) +
       row(
-        available.length ? btn('relief', command + ' · ' + available.length, !guard) : '',
+        available.length ? btn('relief', command + ' · ' + available.length, primary && !guard) : '',
         btn('panel:army', 'Trupps wählen')
       ) +
       (early && origin && r.visits[raid.camp!].known ? row(btn('visit:' + raid.camp, 'Zum Räuberlager')) : ''),
@@ -260,25 +266,26 @@ function guide(a: App) {
       step[0] + ' · ' + (r.chapter + 1) + ' von ' + m.guide.length,
       '<div class="commission">' +
         art(plan.kind) +
-        note(step[1]) +
+        '<b>' +
+        plan.name +
+        '</b>' +
+        help(step[1]) +
         '</div>' +
         band('Lohn', cost(m.welcome[r.chapter]) + ' + 1 Ansehen') +
         (index !== -1
           ? row(btn('site:' + index, plan.name + ' im Bau', true))
-          : reason
-            ? note(reason) +
-              (noBeds && can(a.catalog.plans.find(p => p.kind === 'house')!.price, a.town.stock)
-                ? row(btn('tool:house', 'Wohnhaus planen', true), btn('panel:build', 'Gebäude'))
-                : row(btn('panel:build', 'Gebäude'), btn('panel:trade', 'Markt')))
-            : paid(a, 'suggest', 'Bauplatz zeigen', plan.price) +
-              row(btn('tool:' + kind, 'Selbst einen Platz wählen')))
+          : kind === 'church' && r.works.master === null
+            ? row(btn('dialog:masters', 'Baumeister ernennen', true), btn('tool:' + kind, 'Bauplatz wählen'))
+            : reason
+              ? note(reason) +
+                (noBeds && can(a.catalog.plans.find(p => p.kind === 'house')!.price, a.town.stock)
+                  ? row(btn('tool:house', 'Wohnhaus planen', true), btn('panel:build', 'Gebäude'))
+                  : row(btn('panel:build', 'Gebäude'), btn('panel:trade', 'Markt')))
+              : paid(a, 'suggest', 'Bauplatz zeigen', plan.price) +
+                row(btn('tool:' + kind, 'Selbst einen Platz wählen')))
     )
   } else {
-    first = card(
-      'Der Grundstein ist gelegt',
-      note('Die Höfe versorgen Eure Leute. Wie es weitergeht, bestimmt Ihr. Kehrt jederzeit hierher zurück.') +
-        row(btn('book:requests', 'Zu den Briefen', true))
-    )
+    first = card('Grundstein ' + svg('check'), row(btn('book:requests', 'Briefe', true)))
   }
   const camps = m.places.flatMap((p, i) => (p.kind === 'camp' ? [i] : []))
   const posts = camps.filter(i => r.visits[i].claimed)
@@ -287,7 +294,7 @@ function guide(a: App) {
     uncovered !== undefined || posts.length
       ? card(
           'Die Grenzwachen · ' + posts.length + '/' + camps.length,
-          note(
+          help(
             posts.length === camps.length
               ? 'Alle fünf Lager sind geräumt. Die Dörfer der Mark haben Frieden.'
               : 'Nehmt ein Lager und setzt dort eine Wache ein. Die Orte dieses Hauses sind dann vor neuen Überfällen sicher.'
@@ -299,18 +306,15 @@ function guide(a: App) {
       : ''
   const points = m.places.map((p, i) => ({ p, i })).filter(({ i }) => !r.visits[i].claimed)
   const task = (i: number, headline: string, how: string) =>
-    card(
-      headline,
-      note(how) + row(btn('visit:' + i, r.visits[i].known ? m.places[i].name + ' zeigen' : 'Auf der Karte suchen'))
-    )
+    row(action('visit:' + i, headline, svg('map') + headline, 'choice', false, how))
   const village = points.find(({ p }) => p.kind === 'hamlet')
   const fort = points.find(({ p }) => p.kind === 'ruin')
   const t = r.standing
   return (
-    band(escape(t.name), 'Ansehen ' + r.renown) +
+    band(escape(t.name), 'Ansehen ' + r.renown + ' · ' + trialName(a.state.trial)) +
     (t.next
       ? card(
-          'Der nächste Titel · ' + escape(t.next),
+          svg('crown') + ' ' + escape(t.next),
           t.goals
             .map(g => {
               const done = g.have >= g.need
@@ -329,42 +333,67 @@ function guide(a: App) {
         )
       : '') +
     first +
-    (village
-      ? task(
-          village.i,
-          'Nachbarn in Not',
-          'Folgt den Wegen zu den Dörfern. Helft gegen Räuber oder schickt den Leuten Güter. So gewinnt Ihr Vertrauen.'
-        )
-      : '') +
-    watch +
-    (fort
-      ? task(
-          fort.i,
-          'Von Burg zu Burg',
-          'Sucht eine alte Burgstelle. Eine Wache vor Ort und Vorräte für den Aufbau sichern Euch ein eigenes Lehen.'
-        )
-      : '')
+    fold(
+      'expeditions',
+      'Erkundung',
+      (village
+        ? task(
+            village.i,
+            'Nachbarn in Not',
+            'Folgt den Wegen zu den Dörfern. Helft gegen Räuber oder schickt den Leuten Güter. So gewinnt Ihr Vertrauen.'
+          )
+        : '') +
+        watch +
+        (fort
+          ? task(
+              fort.i,
+              'Von Burg zu Burg',
+              'Sucht eine alte Burgstelle. Eine Wache vor Ort und Vorräte für den Aufbau sichern Euch ein eigenes Lehen.'
+            )
+          : ''),
+      'map'
+    )
   )
 }
 function request(a: App, q: Petition) {
   const p = a.catalog.march!.places[q.place],
     r = a.state.realm!
   const [name, tale] = errands[q.task]
-  const reward = band('Lohn', cost(q.reward))
-  const price =
-    q.task === 'watch'
-      ? row(btn('serve:accept:' + q.id, 'Wache zusagen', true, r.wagons.length >= capacity(r)))
-      : paid(a, 'serve:accept:' + q.id, 'Fuhre senden', q.price, r.wagons.length < capacity(r))
-  return card(
-    name + ' · ' + escape(landName(a.town, p)),
-    note(tale) +
-      reward +
-      note('+' + q.fame + ' Ansehen · +' + (q.task === 'escort' ? 2 : 1) + ' Vertrauen') +
-      price +
-      '<div class="links">' +
-      action('visit:' + q.place, 'Ort zeigen', svg('map') + 'Ort zeigen', '', false, '') +
-      action('serve:decline:' + q.id, 'Bitte ablehnen', 'Ablehnen', '', false, 'In Kürze kommt eine neue Bitte.') +
-      '</div>'
+  const busy = r.wagons.length >= capacity(r)
+  const watch = q.task === 'watch'
+  return fold(
+    'petition-' + q.id,
+    name,
+    band(escape(landName(a.town, p)), help(tale)) +
+      stats(
+        cost(q.price, a.town.stock),
+        svg('arrow'),
+        cost(q.reward),
+        stat('spark', 'Ansehen', '+' + q.fame),
+        stat('heart', 'Vertrauen', '+' + (q.task === 'escort' ? 2 : 1))
+      ) +
+      row(
+        action('visit:' + q.place, 'Ort zeigen', svg('map'), 'icon-button'),
+        action(
+          'serve:accept:' + q.id,
+          watch ? 'Wache zusagen' : 'Fuhre senden',
+          (watch ? 'Wache zusagen' : 'Senden') +
+            (busy ? stat('time', 'Fuhrleute und Wachen beschäftigt', r.wagons.length + '/' + capacity(r), true) : ''),
+          'choice',
+          busy || (!watch && !can(q.price, a.town.stock)),
+          tale
+        ),
+        action(
+          'serve:decline:' + q.id,
+          'Bitte ablehnen',
+          'Ablehnen',
+          'quiet',
+          false,
+          'In Kürze kommt eine neue Bitte.'
+        )
+      ),
+    watch ? 'shield' : 'letter',
+    wax(p.house, r.houses[p.house].ally)
   )
 }
 function journey(a: App, w: Wagon) {
@@ -386,21 +415,24 @@ function journey(a: App, w: Wagon) {
     band(wait, time(w.left)) +
       meter(1 - w.left / w.duration) +
       (w.guard
-        ? note(
-            'Trupp ' +
-              w.guard +
-              (w.quest.task === 'watch' ? ' hält Wache.' : ' hat das Geleit.') +
-              ' Ein anderer Marschbefehl löst ihn ab.'
+        ? stats(
+            stat('shield', w.quest.task === 'watch' ? 'Hält Wache' : 'Geleit', 'Trupp ' + w.guard),
+            help('Ein anderer Marschbefehl löst den Trupp ab.')
           )
         : '') +
       row(
         btn('locate-wagon:' + w.quest.id, w.quest.task === 'watch' ? 'Zum Ort' : 'Mitfahren'),
-        btn(
-          w.guard ? 'follow:' + w.guard : 'escort:' + w.quest.id,
-          w.guard ? 'Zur Wache' : w.quest.task === 'watch' ? 'Wache senden' : 'Geleit geben',
-          true,
-          !u
-        ),
+        w.guard
+          ? btn('follow:' + w.guard, 'Zur Wache')
+          : action(
+              'escort:' + w.quest.id,
+              w.quest.task === 'watch' ? 'Wache senden' : 'Geleit geben',
+              (w.quest.task === 'watch' ? 'Wache senden' : 'Geleit geben') +
+                (u ? '' : stat('shield', 'Kein Trupp bereit', '0/1', true)),
+              'choice',
+              !u,
+              u ? 'Trupp ' + u.id : 'Kein Trupp bereit'
+            ),
         btn('serve:recall:' + w.quest.id, 'Abbrechen', false, false, 'Ihr erhaltet die Hälfte des Einsatzes zurück.')
       )
   )
@@ -421,16 +453,13 @@ function requests(a: App) {
           : '') +
         row(btn('family:' + i, 'Zum Haus'), btn('seal:' + i, 'Zum Siegel'))
   return (
-    (i === null ? alert(a) + pile(a) + office(a, 'court') : '') +
+    (i === null ? alert(a, true) + pile(a) + office(a, 'court') : '') +
     filter +
     active.map(w => journey(a, w)).join('') +
     (i === null && !r.petitions.length
-      ? note(
-          'Im Augenblick liegen keine weiteren Bitten vor. Entdeckt ein Dorf, eine Abtei oder einen Hafen. Der Schreiber trägt neue Gesuche nach.'
-        ) + row(btn('dialog:map', 'Zur Landkarte', true))
-      : '') +
-    (r.wagons.length >= capacity(r)
-      ? note('Alle Fuhrleute und Wachen sind beschäftigt. Vollendet erst eine Bitte.')
+      ? row(
+          btn('dialog:map', 'Dorf erkunden', !r.attack, false, 'Neue Bitten kommen aus Dörfern, Abteien und Häfen.')
+        )
       : '') +
     offer.map(q => request(a, q)).join('')
   )
@@ -450,10 +479,10 @@ function houses(a: App) {
         action(
           'family:' + j,
           v.name,
-          svg(r.houses[j].ally ? 'shield' : 'home') + v.name,
+          wax(j, r.houses[j].ally),
           'tab' + (j === i ? ' active' : ''),
           false,
-          ''
+          v.name + (r.houses[j].ally ? ' · Verbündet' : '')
         )
       )
       .join('') +
@@ -463,15 +492,19 @@ function houses(a: App) {
       head +
       card(
         'Haus ' + p.name,
-        note(
+        help(
           'Seine Boten haben Euch noch nicht empfangen. Schickt eine Wache zu den Höfen, um ihre Bewohner kennenzulernen.'
         ) + row(btn('visit:' + p.home, 'Weg erkunden', true))
       )
     )
   const intro =
-    band('Vertrauen ' + h.trust + ' · ' + h.missions + ' Bitten', h.ally ? 'Verbündet' : 'Nachbarn') +
+    stats(
+      stat('heart', 'Vertrauen', h.trust),
+      stat('letter', 'Erfüllte Bitten', h.missions),
+      stat('bond', 'Bündnis', h.ally ? 'Verbündet' : 'Nachbarn'),
+      help('Eine Lieferung an einen Ort dieses Hauses oder die Rettung seiner Höfe stärkt den Bund.')
+    ) +
     meter(h.trust / 5) +
-    note('Eine Lieferung an einen Ort dieses Hauses oder die Rettung seiner Höfe stärkt den Bund.') +
     row(btn('visit:' + p.home, 'Zum Dorf'), btn(...errandLink(a, i))) +
     (h.trust < 5 || home.burnt > a.state.tick
       ? paid(
@@ -479,32 +512,39 @@ function houses(a: App) {
           'serve:reconcile:' + i,
           h.letter > a.state.tick ? 'Bote · ' + time(h.letter - a.state.tick) : 'Gaben senden',
           n.letter,
-          h.letter <= a.state.tick
+          h.letter <= a.state.tick,
+          '',
+          h.trust < 2 && !h.ally
         )
       : '')
   const ally = card(
-    h.ally ? 'Der Bund mit ' + p.name : 'Ein Bund mit ' + p.name,
-    note(
-      h.ally
-        ? 'Die Schützen halten einzelne Räuber auf. Gegen größere Scharen brauchen sie Eure Hilfe.'
-        : 'Zweimal Vertrauen genügt für einen Bund. Die Schützen helfen im Dorf gegen Überfälle.'
-    ) +
-      band('Alle zwei Minuten', cost(p.tribute)) +
+    'Bündnis ' +
+      help(
+        'Zweimal Vertrauen genügt. Die Schützen des Hauses wehren einzelne Räuber ab. Gegen größere Scharen brauchen sie Eure Hilfe.'
+      ),
+    band('Je 2 min', cost(p.tribute)) +
       (h.ally
         ? row(btn('seal:' + i, r.diet.seals[i] === null ? 'Brief lesen' : 'Siegel ansehen', true))
-        : paid(a, 'serve:alliance:' + i, 'Bund schließen', n.oath, h.trust >= 2))
+        : paid(
+            a,
+            'serve:alliance:' + i,
+            'Bund schließen',
+            n.oath,
+            h.trust >= 2,
+            h.trust < 2 ? stat('heart', 'Vertrauen', h.trust + '/2', true) : ''
+          ))
   )
   const gate = a.town.buildings[0]!
   const reason = !h.ally
-    ? 'Besiegelt zuerst den Bund.'
+    ? stat('bond', 'Bündnis nötig', 'Bund', true)
     : h.trust < 5
-      ? 'Fünfmal Vertrauen ist nötig.'
+      ? stat('heart', 'Vertrauen', h.trust + '/5', true)
       : !h.missions
-        ? 'Erfüllt eine Bitte des Hauses.'
+        ? stat('letter', 'Bitte erfüllen', '0/1', true)
         : gate.rank < 1
-          ? 'Baut die Stammburg zur Ringburg aus.'
+          ? stat('home', 'Festsaal nötig', 'Palas', true)
           : r.next_feast > a.state.tick
-            ? 'Der Hof ruht noch ' + time(r.next_feast - a.state.tick) + '.'
+            ? stat('time', 'Ruhe am Hof', time(r.next_feast - a.state.tick), true)
             : ''
   const gifts: Gift[] = ['fields', 'forge', 'trade']
   const gift = h.gift ?? a.gift
@@ -526,21 +566,18 @@ function houses(a: App) {
       '</div>'
   return (
     head +
-    card('Haus ' + p.name, intro) +
+    card('Haus ' + p.name + ' ' + help(p.tale), intro) +
     ally +
-    card(
-      h.gift ? 'Ehebund' : 'Eine Hochzeit',
-      note(p.tale) +
-        note(
-          h.gift
-            ? houseMember(a, p.kin) + ' und ' + p.spouse + ' sind vermählt.'
-            : reason ||
-                houseMember(a, p.kin) + ' und ' + p.spouse + ' wünschen die Hochzeit. Wählt gemeinsam die Morgengabe.'
-        ) +
+    fold(
+      'wedding-' + i,
+      h.gift ? 'Ehebund' : 'Hochzeit',
+      band(houseMember(a, p.kin), p.spouse) +
         options +
-        band('Alle zwei Minuten', cost(n.gifts[gifts.indexOf(gift)])) +
-        (h.gift ? '' : paid(a, 'serve:marry:' + i, 'Hochzeit feiern', n.wedding, !reason)) +
-        (gate.rank < 1 ? row(btn('panel:castle', 'Zum Festsaal')) : '')
+        band('Je 2 min', cost(n.gifts[gifts.indexOf(gift)])) +
+        (h.gift ? '' : paid(a, 'serve:marry:' + i, 'Hochzeit', n.wedding, !reason, reason, false)) +
+        (gate.rank < 1 ? row(btn('panel:castle', 'Zum Festsaal')) : ''),
+      'heart',
+      h.gift ? svg('check') : ''
     )
   )
 }
@@ -553,31 +590,33 @@ function court(a: App) {
   const next = m.year / 4 - (s.tick % (m.year / 4))
   const judgment =
     s.tick < 900
-      ? note('Die erste Bitte um Euer Urteil trifft in ' + time(900 - s.tick) + ' ein.')
+      ? stat('time', 'Erstes Urteil', time(900 - s.tick))
       : card(
-          c.title,
-          note(c.tale) +
-            c.options
-              .map((o, i) =>
-                r.decree !== null && r.decree !== i
-                  ? ''
-                  : (r.decree === null
-                      ? paid(a, 'serve:charter:' + i, o.name, o.price)
-                      : band('Euer Urteil', o.name)) + band('Ertrag', cost(o.income) + ' · +' + o.glory + ' Ansehen')
-              )
-              .join('') +
-            note('Der Ertrag kommt alle zwei Minuten bis zum Ende dieser Jahreszeit. Euer Ansehen wächst einmalig.')
+          c.title + ' ' + help(c.tale),
+          c.options
+            .map((o, i) =>
+              r.decree !== null && r.decree !== i
+                ? ''
+                : (r.decree === null
+                    ? paid(a, 'serve:charter:' + i, o.name, o.price, true, '', false)
+                    : band('Euer Urteil', o.name)) +
+                  stats(
+                    stat('reset', 'Ertrag bis zum Ende dieser Jahreszeit', '2 min'),
+                    cost(o.income),
+                    stat('spark', 'Ansehen einmalig', '+' + o.glory)
+                  )
+            )
+            .join('')
         )
   const feast = r.feast?.house
-  const troops = a.units.filter(u => u.hp && u.kind !== 'ram' && dist(u.at, homes[0]) < 14).length
-  const blocked =
-    a.town.buildings[0]!.rank === 0
-      ? 'Für den Festsaal fehlt noch die Ringburg.'
-      : s.tick < r.next_feast
-        ? 'Ruhe am Hof · ' + time(r.next_feast - s.tick)
-        : troops < 2
-          ? 'Ruft zwei kampfbereite Trupps an die Stammburg.'
-          : ''
+  const troops = a.units.filter(u => u.hp && !engine(u.kind) && dist(u.at, homes[0]) < 14).length
+  const blocked = !a.town.buildings[0]!.rank
+    ? stat('home', 'Festsaal nötig', 'Palas', true)
+    : s.tick < r.next_feast
+      ? stat('time', 'Ruhe am Hof', time(r.next_feast - s.tick), true)
+      : troops < 2
+        ? stat('shield', 'Trupps an der Stammburg', troops + '/2', true)
+        : ''
   const festival = r.feast
     ? card(
         feast == null ? 'Das Turnier' : 'Die Hochzeit',
@@ -590,13 +629,14 @@ function court(a: App) {
           row(btn('celebrate', 'Zum Fest', true))
       )
     : card(
-        'Turnier am Hof',
-        note(
-          blocked ||
-            'Zwei Trupps genügen. Mehr Teilnehmer bringen ein höheres Preisgeld. Der Hof gewinnt vier Ansehen.'
-        ) + paid(a, 'serve:tourney:0', 'Turnier ausrufen', n.tourney, !blocked)
+        'Turnier ' + help('Zwei Trupps an der Stammburg genügen. Mehr Teilnehmer bringen ein höheres Preisgeld.'),
+        stats(
+          stat('shield', 'Trupps am Hof', troops),
+          stat('time', 'Dauer', time(n.duration)),
+          stat('spark', 'Ansehen', '+4')
+        ) + paid(a, 'serve:tourney:0', 'Ausrufen', n.tourney, !blocked, blocked)
       )
-  return band(season(s, m), 'Wechsel in ' + time(next)) + note(harvest(s, m).split(' · ')[1]) + judgment + festival
+  return band(season(s, m), stat('time', 'Wechsel', time(next)) + help(harvest(s, m))) + judgment + festival
 }
 const charity = [
   [
@@ -659,11 +699,12 @@ function parish(a: App) {
               : paid(a, 'tool:church', 'Dorfkirche bauen', parishPrice))
         )
       : card(
-          'Die Pfarrei von ' + escape(a.homeName),
-          band('Wallfahrten', String(f.walks)) +
-            band('Verschiedene Pilgerzeichen', visited + ' von ' + stop.length) +
-            note('Eine kirchliche Trauung bringt drei Ansehen und ein Vertrauen zusätzlich.') +
-            row(btn('site:' + site, 'Zur Kirche'), btn('book:houses', 'Trauung planen'))
+          'Pfarrei · ' + escape(a.homeName),
+          stats(
+            stat('path', 'Wallfahrten', f.walks),
+            stat('spark', 'Pilgerzeichen', visited + '/' + stop.length),
+            help('Eine kirchliche Trauung bringt drei Ansehen und ein Vertrauen zusätzlich.')
+          ) + row(btn('site:' + site, 'Zur Kirche'), btn('book:houses', 'Trauung planen'))
         )
   const works =
     site < 0
@@ -676,32 +717,34 @@ function parish(a: App) {
               meter(1 - (f.until - s.tick) / prices.duration)
           )
         : card(
-            'Ein Werk für die Gemeinde',
-            note('Wählt eine Aufgabe für die nächsten vier Minuten. Ihr zahlt einmalig.') +
-              charity
-                .map(([name, desc], i) => {
-                  const need =
-                    i === 2 && !abbey
-                      ? 'Zieht zuerst zu einer Abtei.'
-                      : i === 0 && !village
-                        ? 'Besucht zuerst ein Dorf.'
-                        : ''
-                  return (
-                    '<div class="parish-work"><b>' +
+            'Stiftung · ' + time(prices.duration),
+            charity
+              .map(([name, desc], i) => {
+                const need = i === 2 && !abbey ? 'Abtei' : i === 0 && !village ? 'Dorf' : ''
+                return (
+                  '<div class="parish-work">' +
+                  action(
+                    'serve:found:' + i,
+                    name,
                     name +
-                    '</b>' +
-                    note(desc) +
-                    paid(a, 'serve:found:' + i, 'Stiften', prices.works[i], !need) +
-                    (need ? note(need) : '') +
-                    '</div>'
-                  )
-                })
-                .join('')
+                      cost(prices.works[i], a.town.stock) +
+                      (need ? stat('map', 'Zuerst besuchen', need, true) : ''),
+                    'choice',
+                    !!need || !can(prices.works[i], a.town.stock),
+                    desc
+                  ) +
+                  '<small>' +
+                  ['+2 Vertrauen · +3 Ansehen · Dorfhilfe', 'Heilung ×2', '+2 Taler je Bitte'][i] +
+                  '</small></div>'
+                )
+              })
+              .join('')
           )
   const unknown =
     stop.find(({ i, p }) => !r.visits[i].known && p.kind === 'abbey') ?? stop.find(({ i }) => !r.visits[i].known)
-  const trips = card(
-    'Die Pilgerstraße',
+  const trips = fold(
+    'trips',
+    'Pilgerstraße',
     note(
       'Jedes Ziel steht Euch einmal im Jahr offen. Beim ersten Besuch gewinnt Ihr fünf Ansehen, später zwei. Das Haus dankt mit einem Vertrauen.'
     ) +
@@ -717,7 +760,7 @@ function parish(a: App) {
             ) +
             row(btn('visit:' + i, 'Ort zeigen'), f.badges[i] === year ? '<small>Wieder im Frühjahr</small>' : '') +
             (site >= 0 && !w && f.badges[i] !== year
-              ? paid(a, 'serve:pilgrimage:' + i, 'Aufbrechen', prices.price)
+              ? paid(a, 'serve:pilgrimage:' + i, 'Aufbrechen', prices.price, true, '', false)
               : '') +
             '</div>'
         )
@@ -726,28 +769,16 @@ function parish(a: App) {
         ? row(btn('visit:' + unknown.i, unknown.p.kind === 'abbey' ? 'Eine Abtei suchen' : 'Ein Wegkreuz suchen'))
         : '')
   )
-  return road + first + (site >= 0 ? works + trips : trips)
+  return road + first + works + trips
 }
 
 function annals(a: App) {
   const r = a.state.realm!,
     m = a.catalog.march!
-  return (
-    note(
-      r.visits.filter(v => v.visited).length +
-        ' von ' +
-        m.places.length +
-        ' Orten besucht · ' +
-        seats(a.state).length +
-        ' Burgen · ' +
-        r.quests +
-        ' Bitten erfüllt · ' +
-        r.rescued +
-        ' Überfälle abgewehrt'
-    ) +
+  const entries = [...r.annals].reverse()
+  const records = (events: typeof entries) =>
     '<div class="records">' +
-    [...r.annals]
-      .reverse()
+    events
       .map(
         e =>
           '<p><small>' +
@@ -760,13 +791,22 @@ function annals(a: App) {
       )
       .join('') +
     '</div>'
+  return (
+    stats(
+      stat('map', 'Besuchte Orte', r.visits.filter(v => v.visited).length + '/' + m.places.length),
+      stat('home', 'Burgen', seats(a.state).length),
+      stat('letter', 'Erfüllte Bitten', r.quests),
+      stat('shield', 'Abgewehrte Überfälle', r.rescued)
+    ) +
+    records(entries.slice(0, 2)) +
+    (entries.length > 2 ? fold('history', 'Ältere Einträge', records(entries.slice(2))) : '')
   )
 }
 export function book(a: App) {
   const page = a.leaf
   return (
     (page === 'requests' ? '' : alert(a)) +
-    (page === 'houses' || page === 'court' ? strip(a) : '') +
+    (page === 'houses' ? strip(a) : '') +
     (page === 'seals' ? seals(a, journey) : { guide, requests, houses, court, parish, annals, estate }[page](a))
   )
 }
@@ -783,14 +823,21 @@ export function placePage(a: App) {
   const unknown = !v.known
   const here = a.party.filter(id => a.units.some(u => u.id === id && u.hp))
   const canVisit = here.length > 0 || !!readyCompany(a, p.door)
-  const escort = btn('send:' + i, here.length ? 'Schar entsenden' : 'Wache entsenden', true, !canVisit)
+  const escort = action(
+    'send:' + i,
+    'Wache entsenden',
+    (here.length ? 'Schar' : 'Wache') +
+      ' entsenden' +
+      (canVisit ? '' : stat('shield', 'Kein Trupp bereit', '0/1', true)),
+    'choice primary',
+    !canVisit,
+    'Zur Erkundung einen kampfbereiten Trupp entsenden'
+  )
   const movements = row(escort, btn('dialog:map', 'Landkarte'))
   if (unknown)
     return (
-      title('Ein unerkundeter Ort') +
-      note(
-        'Ihr habt von diesem Ort gehört. Erst eine Wache in seiner Nähe kann Euch berichten, was sich hier verbirgt.'
-      ) +
+      title('Unbekannter Ort') +
+      stats(stat('map', 'Unbekannter Ort', 'Erkundung'), stat('shield', 'Benötigte Trupps', 1)) +
       movements
     )
   const isRuin = p.kind === 'ruin'
@@ -806,13 +853,12 @@ export function placePage(a: App) {
           ? 'Besucht'
           : 'Entdeckt'
   const label = p.kind === 'camp' && v.claimed ? 'Grenzwache' : isRuin && v.claimed ? 'Burg' : placeNames[p.kind]
-  const desc = title(escape(landName(a.town, p))) + band(label, condition) + note(p.tale)
+  const desc = title(escape(landName(a.town, p))) + band(label, condition + help(p.tale + ' ' + effects[p.kind]))
   const due = p.yield.slice()
   const fields = p.kind === 'hamlet' ? m.crofts.filter(f => f.place === i) : []
   if (fields.length) due[2] = crop(a.state, m)
   if (p.kind === 'port' && r.diet.seals[4] === 1) due[6] += 3
   const reward =
-    note(effects[p.kind]) +
     (p.kind === 'camp' ? band('Schützt die Orte von', escape(house.name)) : '') +
     (fields.length ? band('Auf der Flur', [...new Set(fields.map(f => plants[f.crop]))].join(' · ')) : '') +
     (isRuin ? '' : band('Alle zwei Minuten', cost(due)))
@@ -828,8 +874,14 @@ export function placePage(a: App) {
     hostile.length > 0
       ? card(
           'Räuber vor Ort',
-          note('Besiegt die feindlichen Trupps. Schützen und Wachtürme helfen aus der Ferne.') +
-            row(btn('repel:' + hostile[0].id, 'Angreifen', true, !canVisit), btn('panel:army', 'Zur Wache'))
+          stats(
+            stat('sword', 'Feindliche Trupps', hostile.length),
+            help('Schützen und Wachtürme helfen aus der Ferne.')
+          ) +
+            row(
+              btn('repel:' + hostile[0].id, 'Angreifen', close && !press, !canVisit),
+              btn('panel:army', 'Zur Wache')
+            )
         )
       : ''
   const deed =
@@ -837,17 +889,15 @@ export function placePage(a: App) {
       ? ''
       : close
         ? paid(a, 'serve:claim:' + i, deeds[p.kind], p.price, !hostile.length && !press && v.visited)
-        : note('Schickt einen Trupp zum Ort, um hier tätig zu werden.')
+        : stats(stat('shield', 'Trupp vor Ort nötig', '0/1', true), cost(p.price, a.town.stock))
   return (
     desc +
-    (press ? alert(a) : '') +
+    (press ? alert(a, true) : '') +
     war +
     (p.kind === 'abbey' || p.kind === 'shrine' ? row(btn('book:parish', 'Pilger empfangen')) : '') +
     reward +
     deed +
-    (v.burnt > a.state.tick
-      ? note('Bringt Vorräte. Ohne Hilfe ruht die Arbeit noch ' + time(v.burnt - a.state.tick) + '.')
-      : '') +
+    (v.burnt > a.state.tick ? stat('time', 'Ruht ohne Vorräte', time(v.burnt - a.state.tick), true) : '') +
     (close || press ? row(btn('dialog:map', 'Zur Landkarte'), btn('panel:army', 'Zur Wache')) : movements) +
     row(btn('family:' + p.house, 'Haus ' + house.name), btn('book:requests', 'Bitten'))
   )
@@ -871,39 +921,63 @@ export function castlePage(a: App) {
           )
           .join('') +
         '</div>'
-  const heading = escape(stronghold(a.state, a.side, i)) + ' · ' + rankName[j]
-  const change = row(btn('rename:' + i, 'Name ändern'))
+  const heading =
+    '<div class="castle-title">' +
+    art('castle') +
+    '<span>' +
+    escape(stronghold(a.state, a.side, i)) +
+    ' · ' +
+    rankName[j] +
+    '</span>' +
+    iconBtn('rename:' + i, 'Name ändern', 'quill') +
+    '</div>'
   if (!built(b))
     return (
-      switcher +
-      card(
-        heading,
-        note('Die Baumeister sind unterwegs. Danach richten sie den Wohnturm auf.') +
-          band('Noch', time(buildingTime(a.state, b, 250))) +
-          meter(1 - b.left / b.duration) +
-          change
-      )
+      switcher + card(heading, band('Wohnturm', time(buildingTime(a.state, b, 250))) + meter(1 - b.left / b.duration))
     )
-  const benefit = note('Bauland im Umkreis von ' + m.reach[j] + ' Schritt. Wachen erholen sich vor dem Tor.')
-  if (j === 2) return switcher + card(heading, benefit + note('Die Steinburg ist vollendet.') + change)
-  const missing = m.prestige[j] - r.renown
-  const req =
-    missing > 0
-      ? 'Noch ' + missing + ' Ansehen nötig.'
+  const radius = stat('aim', 'Bauland in Schritt', m.reach[j] + (j < 2 ? ' → ' + m.reach[j + 1] : ''))
+  if (j === 2) return switcher + card(heading, stats(radius, stat('check', 'Voll ausgebaut', 'Vollendet')))
+  if (b.masons) return switcher + card(heading, greatWork(a, i))
+  const price = material(a, m.upgrade[j])
+  const need =
+    r.renown < m.prestige[j]
+      ? stat('spark', 'Ansehen', r.renown + '/' + m.prestige[j], true)
       : j === 1 && !r.houses.some(h => h.ally)
-        ? 'Schließt zuerst ein Bündnis.'
+        ? stat('bond', 'Bündnis nötig', 'Bündnis', true)
         : ''
-  const raise = b.masons
-    ? band('Ausbau zur ' + rankName[j + 1], time(masonry(a.state, b.masons))) + meter(1 - b.masons / m.work[j])
-    : note(
-        'Nächste Stufe · ' +
-          m.reach[j + 1] +
-          ' Schritt Bauland, zwei Wohnplätze mehr und stärkere Schützen.' +
-          (j === 0 && i === 0 ? ' Im Saal könnt Ihr Feste feiern.' : '')
-      ) +
-      paid(a, 'serve:raise:' + i, rankName[j + 1] + ' bauen', m.upgrade[j], !req) +
-      (req ? note(req) : '')
-  return switcher + card(heading, benefit + raise + change)
+  const master = greatIssue(a, 'raise')
+  const hire = master === 'Baumeister nötig' && !need
+  const label = rankName[j + 1] + ' bauen'
+  const info =
+    'Mehr Bauland, zwei Wohnplätze mehr und stärkere Schützen. Wachen erholen sich vor dem Tor.' +
+    (j === 0 && i === 0 ? ' Im Palas könnt Ihr Feste feiern.' : '')
+  const benefit = stats(
+    radius,
+    stat('bed', 'Wohnplätze', '+2'),
+    stat('time', 'Bauzeit', time(masonry(a.state, castleLabour(a, m.work[j])))),
+    help(info)
+  )
+  const why = need || (master && !hire ? stat('hammer', master, 'Belegt', true) : '')
+  return (
+    switcher +
+    card(
+      heading,
+      benefit +
+        '<div class="payment">' +
+        cost(price, t.stock) +
+        (hire
+          ? btn('dialog:masters', 'Baumeister ernennen', true)
+          : action(
+              'serve:raise:' + i,
+              label,
+              label + why,
+              'choice primary',
+              !!why || !can(price, t.stock),
+              label + ' · ' + describe(price) + ' · ' + info
+            )) +
+        '</div>'
+    )
+  )
 }
 
 /** Places beside the nearest wood, rock, ore or meadow. No two lands keep
@@ -935,6 +1009,10 @@ export async function suggest(a: App) {
     return
   }
   const { kind, step, reason } = current
+  if (kind === 'church' && a.state.realm?.works.master === null) {
+    await a.act('dialog:masters')
+    return
+  }
   if (reason) {
     a.hud.notify(reason, true)
     return
@@ -954,6 +1032,16 @@ export async function suggest(a: App) {
       ])
     }
   }
+  // The commission wants iron. Copper and silver can wait, the smith cannot.
+  const iron = kind === 'mine' ? (a.catalog.ground.veins ?? []).filter(v => v.metal === 0) : []
+  const beside = iron
+    .sort((x, y) => dist(x.at, homes[0]) - dist(y.at, homes[0]))
+    .flatMap(v => {
+      const far = Math.max(1, dist(v.at, homes[0])),
+        k = Math.min(1, 3 / far)
+      return [snap([v.at[0] + (homes[0][0] - v.at[0]) * k, v.at[1] + (homes[0][1] - v.at[1]) * k]), snap(v.at)]
+    })
+  if (beside.length) choices.unshift(...beside)
   const near = outcrops(a, kind),
     wants = near.length > 0
   choices.push(...near)
@@ -963,6 +1051,10 @@ export async function suggest(a: App) {
     try {
       const p = await estimate(a.state, 0, { type: 'build', kind, at })
       if (!p.building || p.blocked.length) continue
+      if (iron.length && p.building.vein !== 0) {
+        fallback ??= at
+        continue
+      }
       if (wants && !p.building.rich) {
         fallback ??= at
         continue

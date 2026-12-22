@@ -1,5 +1,5 @@
 import type { Shot } from './recordings'
-import { outfits } from './folk/props'
+import { outfits } from './folk/outfits'
 import { built, clamp, type Point, type State } from './state'
 import { seasonIndex } from './realm'
 import type { World } from './world/world'
@@ -23,6 +23,8 @@ export interface Surroundings {
   /** Rain and snow, both 0 to 1. Snow makes no sound of its own, it takes some away. */
   rain: number
   snow: number
+  /** 0 to 1, a gale from about 0.7. Null where the rules know no weather. */
+  wind: number | null
   /** 0 with the nose in the grass, 1 up with the hawks. */
   height: number
 }
@@ -186,6 +188,7 @@ export function hearing(world: World, s: State, tick = s.tick, pace = 1, angle =
     lake: !land.river && wet / samples > 0.14,
     rain: winter ? 0 : falling,
     snow: winter ? falling : 0,
+    wind: realm?.sky ? realm.sky.wind / 100 : null,
     height: clamp((distance - 14) / 70),
   }
   return { near, river, battle, around }

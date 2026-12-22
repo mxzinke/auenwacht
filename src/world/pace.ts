@@ -4,6 +4,7 @@ import { clamp } from '../state'
  * number of pixels in small steps. It returns to full sharpness when there
  * is room again, but not to a size that has just proved too heavy. */
 export class Pace {
+  fixed = false
   scale = 1
   /** Even the smallest picture is slow: the look itself is too rich. */
   exhausted = false
@@ -22,7 +23,7 @@ export class Pace {
   /** Returns true when the size of the picture should change. */
   observe(dt: number) {
     // A hidden tab or a loading pause says nothing about the machine.
-    if (dt <= 0 || dt > 0.25) return false
+    if (this.fixed || dt <= 0 || dt > 0.25) return false
     this.mean += (dt - this.mean) * 0.06
     this.slow = this.mean > 0.0215 ? this.slow + dt : 0
     this.easy = this.mean < 0.0178 ? this.easy + dt : 0

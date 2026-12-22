@@ -186,7 +186,13 @@ impl Steward {
         self.sorties.iter().any(|s| s.cause == Errantry::Escort)
     }
     /// One line about the outcome of a raid, for the chronicle.
-    pub(super) fn verdict(&self, name: &str, won: bool, home: bool) -> Option<String> {
+    pub(super) fn verdict(
+        &self,
+        name: &str,
+        won: bool,
+        home: bool,
+        spoils: &str,
+    ) -> Option<String> {
         if !self.guard {
             return None;
         }
@@ -194,14 +200,12 @@ impl Steward {
         let led = troops(n);
         Some(match (won, home) {
             (true, false) if n > 0 => format!(
-                "{name} ist gerettet. Der Vogt führte {led} ins Feld und bringt 3 Speise, 2 Eisen und 5 Taler heim."
+                "{name} ist gerettet. Der Vogt führte {led} ins Feld und bringt {spoils} heim."
             ),
             (true, true) if n > 0 => format!(
-                "{name} hat standgehalten. Der Vogt stellte {led} ans Tor und nahm den Räubern 3 Speise, 2 Eisen und 5 Taler ab."
+                "{name} hat standgehalten. Der Vogt stellte {led} ans Tor und nahm den Räubern {spoils} ab."
             ),
-            (true, _) => format!(
-                "{name} ist gerettet. Der Vogt sammelt 3 Speise, 2 Eisen und 5 Taler vom Feld."
-            ),
+            (true, _) => format!("{name} ist gerettet. Der Vogt sammelt {spoils} vom Feld."),
             (false, _) if n > 0 => format!(
                 "{name} wurde geplündert. Der Vogt hatte {led} gegen die Räuber geführt. Eine Lieferung hilft dem Ort wieder auf die Beine."
             ),
@@ -388,8 +392,14 @@ impl Realm {
         self.steward.sorties = left;
     }
 
+    /// Robbers are his business. A feud he leads only once, to show how it is
+    /// done, or for lords who want a leisurely game.
+    pub(super) fn leads(&self, trial: u8) -> bool {
+        trial == 0 || self.feuds.foes.iter().all(|f| f.beaten == 0 && !f.smug)
+    }
     fn raid_watch(&mut self, game: &mut Game) {
-        let Some(a) = self.attack.clone().or_else(|| self.siege(game.tick)) else {
+        let host = self.siege(game.tick).filter(|_| self.leads(game.trial));
+        let Some(a) = self.attack.clone().or(host) else {
             return;
         };
         let home = a.place.is_none();
@@ -468,7 +478,8 @@ impl Realm {
             .iter()
             .filter(|w| w.wait == Some(Delay::Danger))
             .map(|w| w.at);
-        self.plots.trouble(game).or_else(|| {
+        let wolves = || self.wild.trouble();
+        self.plots.trouble(game).or_else(wolves).or_else(|| {
             wagons.chain(people).find(|&p| {
                 game.squads
                     .iter()

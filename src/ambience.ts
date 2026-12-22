@@ -111,7 +111,10 @@ export class Ambience {
       brook: a.lake ? 0 : river ** 1.4 * (winter ? 0.6 : 1),
       lake: a.lake ? river ** 1.3 * (winter ? 0.4 : 1) : 0,
       wind: (0.35 + 0.55 * height) * (winter ? 0.5 : 1),
-      gale: winter ? (0.5 + 0.4 * height) * (1 - 0.5 * snow) : rain * 0.4,
+      gale: Math.max(
+        winter ? (0.5 + 0.4 * height) * (1 - 0.5 * snow) : rain * 0.4,
+        clamp(((a.wind ?? 0) - 0.45) / 0.5)
+      ),
       leaves: winter ? 0 : wood * (autumn ? 1 : 0.8) * (1 - 0.6 * height),
       dawn: early * life * low * calm * clamp(1.4 - night) * (1 - rain),
       birds: (1 - early) * day * life * low * calm * (0.45 + 0.55 * wood) * (1 - 0.8 * rain),
@@ -139,7 +142,8 @@ export class Ambience {
       this.set(bed, want[bed] * LEVEL[bed] * dim, pans[bed] ?? 0, now, pans[bed] === undefined ? 1.6 : 0.5)
     this.recordings.keep(new Set(this.layers.keys()))
     if (!battle) this.call(a, night, now, low * (1 - 0.7 * rain) * (1 - 0.6 * snow), !!near.hens)
-    this.storm(rain, now)
+    // Where the rules know the weather, thunder follows its own lightning.
+    if (a.wind === null) this.storm(rain, now)
   }
 
   /** Re-enter a different stretch of the same recording before a full round.

@@ -93,15 +93,20 @@ export class Hearths extends T.Mesh<T.InstancedBufferGeometry, T.MeshBasicMateri
     }
     this.show(i)
   }
-  smoke(chimneys: Hearth[], t: number, breeze: number, view?: Aperture) {
+  smoke(chimneys: Hearth[], t: number, breeze: number, view?: Aperture, wind?: T.Vector4) {
     if (!this.reserve(chimneys.length * 6)) return
     let i = 0
+    // The shared wind, if given: its direction, and a gale tears the plume
+    // off the chimney flat and fast.
+    const ax = wind ? wind.x * 1.048 : 1,
+      az = wind ? wind.y * 1.048 : 0.315
+    const flat = wind ? smooth(clamp((wind.z - 0.35) / 0.5)) : 0
     for (const { at, home, work, size = 1 } of chimneys) {
       if (home.lowered || (work && !home.busy) || !seen(at, 4.6, view)) continue
       const { x, y, z } = at
       const seed = x * 0.439 + z * 0.268
       for (let j = 0; j < 6; j++) {
-        const v = (t * 0.219 + j / 6 + seed) % 1
+        const v = (t * 0.219 * (1 + 1.4 * flat) + j / 6 + seed) % 1
         const rise = v < 0 ? v + 1 : v
         // Sample an earlier gust higher up the plume. All chimneys share
         // the direction and frequency of the wind that bends the treetops.
@@ -115,16 +120,17 @@ export class Hearths extends T.Mesh<T.InstancedBufferGeometry, T.MeshBasicMateri
               1.49
           )
         )
-        const drift = rise * rise * (1.09 + (0.39 + gust * 1.27) * breeze)
+        const drift =
+          (rise * rise + flat * (rise * 2.6 - rise * rise)) * (1.09 + (0.39 + gust * 1.27) * Math.max(breeze, flat))
         const roll = rise * Math.sin(1.84 * t + seed + j) * 0.128
         this.center.setXYZW(
           i,
-          x + drift + roll,
-          y + rise * 2.33 * Math.sqrt(size),
-          z + 0.315 * drift + 0.145 * Math.sin(seed + rise * tau) - roll,
-          (0.371 + rise * 1.02) * size
+          x + ax * drift + roll,
+          y + rise * 2.33 * Math.sqrt(size) * (1 - 0.72 * flat),
+          z + az * drift + 0.145 * Math.sin(seed + rise * tau) - roll,
+          (0.371 + rise * 1.02 * (1 + 0.9 * flat)) * size
         )
-        this.strength.setX(i++, 0.469 * (1 - rise) * Math.min(1.3, 0.6 + 0.4 * size))
+        this.strength.setX(i++, 0.469 * (1 - rise) * Math.min(1.3, 0.6 + 0.4 * size) * (1 - 0.3 * flat))
       }
     }
     this.show(i)

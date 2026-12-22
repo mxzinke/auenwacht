@@ -1,4 +1,5 @@
 import type { App } from '../app'
+import { dialSky, skyNote, skyOf } from './weather'
 import { harvest } from '../realm'
 import { escape } from './icons'
 
@@ -103,6 +104,14 @@ function outside(a: App, { season }: Day) {
   if (wet > 0.3 && season !== 3) return 'Der Regen ist abgezogen.'
   return a.night > 0.5 ? 'Die Nacht ist klar.' : 'Der Himmel ist klar.'
 }
+/** The peasants' rule for a year out of the ordinary. */
+function cropSaying(a: App) {
+  const c = a.state.realm?.diet.crop
+  if (!c) return ''
+  return c < 0
+    ? '<p class="crop lean"><b>Ein mageres Jahr.</b> Ist der Mai recht heiß und trocken, kriegt der Bauer kleine Brocken.</p>'
+    : '<p class="crop fat"><b>Ein fettes Jahr.</b> Ist der Mai kühl und nass, füllt\'s dem Bauern Scheun und Fass.</p>'
+}
 export function almanac(a: App) {
   const d = today(a.state.tick, yearOf(a)),
     f = feast(d),
@@ -111,9 +120,10 @@ export function almanac(a: App) {
   return (
     '<h3>' +
     names[d.season] +
-    '</h3><p>' +
-    (outside(a, d) + ' ' + escape(crops)) +
-    '</p>' +
+    '</h3>' +
+    // Where the rules know the weather, they speak for it.
+    (skyOf(a) ? skyNote(a) + '<p>' + escape(crops) + '</p>' : '<p>' + outside(a, d) + ' ' + escape(crops) + '</p>') +
+    cropSaying(a) +
     (f
       ? '<p class="feast"><b>' +
         (f.gap === 0 ? 'Heute ist ' : f.gap === 1 ? 'Morgen ist ' : 'In ' + f.gap + ' Tagen ist ') +
@@ -140,6 +150,9 @@ export const dial = `<svg id="dial" viewBox="0 0 48 48" aria-hidden="true">
     <g id="sky-hand"><circle class="sun" cx="24" cy="13.4" r="4.4"/><path class="moon" d="M27.6 37.4a4.6 4.6 0 1 1-5.4-6 5.4 5.4 0 0 0 5.4 6Z"/></g>
     <path class="cloud" d="M12 27a5 5 0 0 1 1-9.900 7.500 7.500 0 0 1 14.200-1.600A5.900 5.900 0 0 1 33.500 27Z"/>
     <path class="rain" d="M15 30l-1.500 4M21.500 30l-1.500 4M28 30l-1.500 4"/>
+    <path class="bolt" d="M24 25.500l-3 5h3l-2 5 5-6.500h-3l2-3.500Z"/>
+    <path class="gust" d="M7 14h14q3 0 3-2.500M9 19h18q3.500 0 3.500 3M6 23.500h9"/>
+    <path class="mist" d="M6 22h36M4 26h40M8 30h32"/>
     <path class="hills" d="M4 29q8-6 15-2.4T32 26q6-2.6 12 1v18H4Z"/>
   </g>
   ${[0, 1, 2, 3].map(ring).join('')}
@@ -153,9 +166,12 @@ export class Dial {
     const angle = Math.round(a.sun * 57.29578),
       night = Math.round(a.night * 20) / 20,
       turn = Math.round(d.turn * 360)
+    const rules = dialSky(a)
     const { cloud, rain } = a.world.air,
-      gray = Math.round(cloud * 10) / 10
-    const key = [angle, night, turn, gray, rain > 0.06].join('/')
+      gray = Math.round((rules ? rules.cloud : cloud) * 10) / 10,
+      wet = rules ? rules.rain : rain > 0.06,
+      snow = rules ? rules.snow : wet && d.season === 3
+    const key = [angle, night, turn, gray, wet, snow, rules?.kind, rules?.dark].join('/')
     if (key === this.shown) return
     this.shown = key
     const at = (id: string) => document.getElementById(id)!
@@ -163,8 +179,10 @@ export class Dial {
     at('year-hand').setAttribute('transform', `rotate(${turn} 24 24)`)
     const face = at('dial')
     face.style.setProperty('--cloud', String(gray > 0.35 ? gray : 0))
-    face.classList.toggle('raining', rain > 0.06)
-    face.classList.toggle('snowing', rain > 0.06 && d.season === 3)
+    face.classList.toggle('raining', wet)
+    face.classList.toggle('snowing', snow)
+    face.dataset.air = rules?.kind ?? ''
+    face.classList.toggle('brooding', !!rules?.dark)
     const dusk = Math.sin(Math.PI * night)
     at('sky').style.fill =
       `hsl(${205 - dusk * 175} ${(48 - night * 12) * (1 - gray * 0.5)}% ${70 - night * 55 - dusk * 6}%)`

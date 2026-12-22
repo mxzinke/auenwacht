@@ -11,9 +11,11 @@ mod march;
 mod navigation;
 mod realm;
 pub use realm::{
-    Advance, Blaze, Convoy, Deed, Duty, Errand, Favour, Feud, Feuds, Gift, Goal, Missive, Mood,
-    Move, Petition, Plot, Plots, Realm, Ruse, Standing, Steward, Tone, Works,
+    Advance, Air, Blaze, Bolt, Convoy, Deed, Duty, Errand, Errantry, Favour, Feud, Feuds, Gift,
+    Goal, Missive, Mood, Move, Pack, Petition, Plot, Plots, Prowl, Realm, Ruse, Sky, Standing,
+    Steward, Tone, Wild, Works,
 };
+mod ring;
 mod rules;
 mod terrain;
 mod town;
@@ -26,6 +28,7 @@ pub use crafts::{Charters, PROOF, REFIT, SIGN};
 pub use fortification::Work;
 use map::network;
 use navigation::{Grid, Travel};
+pub use ring::{Stake, Survey};
 pub use rules::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -385,6 +388,13 @@ impl Game {
                 })
                 || town.buildings.len() > if town.march { 180 } else { 64 }
                 || town.walls.len() > if town.march { 1200 } else { 240 }
+                || town.survey.stakes.len() > 400
+                || town.survey.lacks.is_some_and(|g| g >= WARES)
+                || town
+                    .survey
+                    .stakes
+                    .iter()
+                    .any(|s| g.index(s.a).is_none() || g.index(s.b).is_none())
                 || town.stock.iter().any(|&v| v > LIMIT)
                 || town.buildings.iter().flatten().any(|b| {
                     g.index(b.at).is_none()
@@ -397,7 +407,7 @@ impl Game {
                         || b.rank > 2
                         || b.masons > 60 * HZ
                         || b.refit > crafts::REFIT
-                        || b.catch.is_some() != (b.kind == Kind::Fisher)
+                        || b.catch.is_some() != b.kind.roams()
                         || b.catch.is_some_and(|n| !(1..=100).contains(&n))
                         || b.bearing
                             .is_some_and(|r| !r.is_finite() || r.abs() > std::f32::consts::TAU)
@@ -634,6 +644,13 @@ impl Game {
             }
             Command::Wall { a, b, kind } => {
                 self.fortify(side, a, b, kind)?;
+                reroute = true;
+            }
+            Command::Ring { points, kind } => self.gird(side, &points, kind)?,
+            Command::Petrify => self.petrify(side)?,
+            Command::Halt => self.towns[side].survey = Survey::default(),
+            Command::Raze { id } => {
+                self.raze(side, id)?;
                 reroute = true;
             }
             Command::Rework { id, work } => {
@@ -1150,6 +1167,9 @@ impl Game {
                     self.invade();
                 }
             }
+            for side in 0..2 {
+                self.masonry(side);
+            }
             let walls = [self.towns[0].walls.len(), self.towns[1].walls.len()];
             self.battle();
             self.change_watch();
@@ -1274,9 +1294,10 @@ pub fn forecast(mut state: Game, side: usize, order: Command) -> Result<String, 
                 .position(Option::is_none)
                 .unwrap_or(own.buildings.len()),
         ),
-        Command::Road { .. } | Command::Wall { .. } => None,
+        Command::Road { .. } | Command::Wall { .. } | Command::Ring { .. } => None,
         _ => return Err("Kein Bauauftrag.".into()),
     };
+    let ring = matches!(order, Command::Ring { .. });
     let stock = own.stock;
     let supplied: Vec<_> = own
         .buildings
@@ -1290,14 +1311,21 @@ pub fn forecast(mut state: Game, side: usize, order: Command) -> Result<String, 
         .collect();
     state.command(side, order)?;
     let own = &state.towns[side];
-    let price: Goods = std::array::from_fn(|i| stock[i].saturating_sub(own.stock[i]));
+    let mut price: Goods = std::array::from_fn(|i| stock[i].saturating_sub(own.stock[i]));
+    // A ring is paid for length by length, but the lord wants to know the sum.
+    for s in own.survey.stakes.iter().filter(|_| ring) {
+        for (sum, n) in price.iter_mut().zip(s.kind.price(distance(s.a, s.b))) {
+            *sum += n;
+        }
+    }
     let blocked: Vec<_> = supplied
         .into_iter()
         .filter(|&i| own.buildings[i].as_ref().is_some_and(|b| b.travel == 0))
         .collect();
     Ok(json!({
         "price": price, "blocked": blocked, "slot": slot,
-        "building": slot.and_then(|i| own.buildings[i].as_ref())
+        "building": slot.and_then(|i| own.buildings[i].as_ref()),
+        "stakes": ring.then_some(&own.survey.stakes)
     })
     .to_string())
 }

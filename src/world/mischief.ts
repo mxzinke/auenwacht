@@ -6,7 +6,7 @@ import { Dark, Oak, Wood, tint } from './palette'
 import { Skin } from './materials'
 import { tau } from './random'
 import { barrel, bucket, sack } from './props'
-import { caravan } from './caravan'
+import { wagonBed } from './caravan'
 
 const rag = 0x3a2a1e,
   rope = 0xa88c5c,
@@ -137,7 +137,7 @@ export function rafters() {
 export const ox = 1.58
 /** An ox cart: the cart of the caravan and a yoke on the ox's neck. */
 export function wagon(pennon: number) {
-  const { cart, sacks } = caravan(pennon)
+  const { cart, sacks } = wagonBed(pennon)
   const yoke = new Kit()
   yoke.beam([-0.26, 0.8, ox + 0.38], [0.26, 0.8, ox + 0.38], 0.06, Oak, 0.08)
   for (const x of [-0.14, 0.14])

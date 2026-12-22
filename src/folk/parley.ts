@@ -64,7 +64,7 @@ export class Parley {
   private glance = 0
   private victory = -1e9
   private pride = -1e9
-  private last?: { raid: boolean; attack: boolean; rank: number; owner: unknown }
+  private last?: { raid: boolean; attack: boolean; rank: number; scene: number }
   constructor(private a: App) {
     this.root.id = 'folk'
     this.root.innerHTML = `<div class="speech" role="status" aria-live="polite" hidden><p></p></div><div class="villager" hidden></div>`
@@ -155,7 +155,7 @@ export class Parley {
     const land = this.land
     const person = (this.person = identify(p.key, p.look, land))
     people.humans.focus = p.key
-    const line = choose(person.voice, person.craft, this.occasions(person), clicks)
+    const line = choose(person.voice, person.craft, this.occasions(person, [p.x, p.z]), clicks)
     const span = Math.max(
       1500 + line.text.split(' ').length * 330,
       1000 * ((durations as Record<string, number>)[line.id] ?? 0) + 120
@@ -167,7 +167,7 @@ export class Parley {
     // Take the right place at once, before anything is painted.
     this.frame()
   }
-  private occasions(p: Person) {
+  private occasions(p: Person, at?: [number, number]) {
     const now = performance.now(),
       land = this.a.world.landscape
     return occasions(
@@ -175,7 +175,8 @@ export class Parley {
       this.land,
       now - this.victory < 150000,
       now - this.pride < 240000,
-      (land.air?.rain ?? 0) > 0.15
+      (land.air?.rain ?? 0) > 0.15,
+      at
     )
   }
   private perform(p: Person, line: Line, clicks: number, span: number) {
@@ -230,11 +231,11 @@ export class Parley {
   }
   watch(s: State) {
     const attack = !!s.realm?.attack && s.realm.attack.arrives <= s.tick
-    const raid = s.raid || attack
+    const raid = s.raid || attack || s.realm?.feuds?.current?.stage === 'marching'
     const rank = s.towns[this.a.side].buildings.reduce((n, b) => n + (b?.kind === 'castle' ? b.rank + 1 : 0), 0)
     const old = this.last
     const owner = this.a.world
-    if (old && old.owner === owner) {
+    if (old && old.scene === owner.scene.id) {
       if (old.raid && !raid && s.winner === null) {
         this.victory = performance.now()
         owner.people.cheering = owner.people.clock + 9
@@ -244,7 +245,7 @@ export class Parley {
         owner.people.cheering = owner.people.clock + 5
       }
     } else if (old) this.close()
-    this.last = { raid, attack, rank, owner }
+    this.last = { raid, attack, rank, scene: owner.scene.id }
   }
   /** Runs after the world has been painted, so the parchment sticks to the head. */
   frame() {

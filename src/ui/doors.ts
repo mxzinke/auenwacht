@@ -15,8 +15,16 @@ export interface Desk {
   read: string[]
   /** Chapters of the foundation the steward has already remarked upon. */
   told: number
+  /** The last feud letter laid on the table. */
+  feud: number
+  /** What the last lord demanded, for the receipt. */
+  demand?: number[]
+  /** The last barrel merchant or ransom note laid on the table. */
+  plot?: number
+  /** Leaves on the linden when it was last looked at. */
+  leaves?: number
 }
-export const newDesk = (): Desk => ({ doors: [], read: [], told: -1 })
+export const newDesk = (): Desk => ({ doors: [], read: [], told: -1, feud: 0 })
 export function readDesk(raw: unknown): Desk | undefined {
   const d = raw as Partial<Desk> | undefined
   if (!d || !Array.isArray(d.doors) || !Array.isArray(d.read)) return
@@ -24,12 +32,16 @@ export function readDesk(raw: unknown): Desk | undefined {
     doors: doors.filter(k => d.doors!.includes(k)),
     read: d.read.filter(k => typeof k === 'string').slice(-200),
     told: Number.isInteger(d.told) ? d.told! : 99,
+    feud: Number.isInteger(d.feud) ? d.feud! : 0,
+    demand: Array.isArray(d.demand) && d.demand.every(n => Number.isInteger(n)) ? d.demand : undefined,
+    plot: Number.isInteger(d.plot) ? d.plot : undefined,
+    leaves: Number.isInteger(d.leaves) ? d.leaves : undefined,
   }
 }
 
 const labels: Record<Door, [string, Sign, string]> = {
   build: ['Bauen', 'hammer', 'Bauen · B'],
-  folk: ['Volk', 'people', 'Leute, Vorräte, Markt und Zünfte'],
+  folk: ['Volk', 'people', 'Leute, Vorräte, Markt und Bürgerfamilien'],
   guard: ['Wache', 'shield', 'Trupps und Rüstzeug'],
   court: ['Hof', 'letter', 'Briefe, Häuser und Burg · L'],
   map: ['Karte', 'map', 'Die Hirschmark · M'],
@@ -115,7 +127,7 @@ export function tabs(a: App) {
       ['panel:trade', 'Markt', p === 'trade' || p === 'pact'],
       ...(realm
         ? ([
-            ['panel:guilds', 'Zünfte', p === 'guilds'],
+            ['panel:guilds', 'Familien', p === 'guilds'],
             ['book:parish', 'Kirche', p === 'goal'],
           ] as Tab[])
         : []),
@@ -123,12 +135,11 @@ export function tabs(a: App) {
   else if (door === 'court')
     list = realm
       ? [
-          ['book:guide', 'Rat', p === 'goal' && leaf === 'guide'],
+          ['book:guide', 'Rat', p === 'journal' || (p === 'goal' && (leaf === 'guide' || leaf === 'annals'))],
           ['book:requests', 'Briefe', p === 'goal' && leaf === 'requests'],
           ['book:houses', 'Häuser', p === 'goal' && ['houses', 'seals', 'estate'].includes(leaf)],
           ['book:court', 'Feste', p === 'goal' && leaf === 'court'],
           ['panel:castle', 'Burg', p === 'castle'],
-          ['book:annals', 'Chronik', p === 'journal' || (p === 'goal' && leaf === 'annals')],
         ]
       : [
           ['panel:goal', 'Auftrag', p === 'goal'],
@@ -146,7 +157,7 @@ export const knows = (a: App, k: Kind) => a.state.realm?.known.includes(k) ?? tr
 
 /** What the steward does unasked, offered where the work is done. */
 const duties: Record<Duty, [string, string]> = {
-  guard: ['Der Vogt führt die Wache', 'Bei Überfällen schickt er Trupps. Er lässt Mauern flicken und wirbt mit Maß.'],
+  guard: ['Der Vogt führt die Wache', 'Gegen Räuber schickt er Trupps. Er lässt Mauern flicken und wirbt mit Maß.'],
   court: [
     'Der Vogt beantwortet Bitten',
     'Einfache Fuhren erledigt er allein. Urteile, Bündnisse und Siegel bleiben bei Euch.',
@@ -155,5 +166,16 @@ const duties: Record<Duty, [string, string]> = {
 }
 export function office(a: App, duty: Duty) {
   const steward = a.state.realm?.steward
-  return steward ? toggle('duty:' + duty, ...duties[duty], steward[duty]) : ''
+  if (!steward) return ''
+  const [name, info] = duties[duty]
+  const own = a.state.trial ? ' In einer Fehde führt Ihr selbst.' : ''
+  return toggle(
+    'duty:' + duty,
+    name,
+    duty === 'guard' ? info + own : info,
+    steward[duty],
+    svg(duty === 'guard' ? 'shield' : duty === 'court' ? 'letter' : 'people') +
+      ' Vogt · ' +
+      { guard: 'Wache', court: 'Bitten', table: 'Tafel' }[duty]
+  )
 }

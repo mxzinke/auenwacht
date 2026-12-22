@@ -16,7 +16,9 @@ import {
   type Fort,
 } from '../state'
 import { hash, tau } from '../world/random'
-import { time, bannerNames } from '../state'
+import { time, bannerNames, engine, ranged } from '../state'
+import { lordColours } from './feud'
+import { blazeAt, plotDots, unseen } from './plots'
 
 export const fortType = (t: Tool): t is Fort => t === 'timber' || t === 'stone' || t === 'gate'
 export const lineTool = (t: Tool) => t === 'road' || fortType(t)
@@ -45,13 +47,13 @@ export class Minimap {
   private bg = document.createElement('canvas')
   private n = 400
   private last = ''
+  private tracks?: number[]
   private fog = document.createElement('canvas')
   constructor(
     readonly node: HTMLCanvasElement,
     private a: App
   ) {
     this.bg.width = this.bg.height = node.width = node.height = this.n
-    this.paintBase()
     let down = false
     const focus = (e: PointerEvent) => {
       const r = node.getBoundingClientRect()
@@ -84,34 +86,41 @@ export class Minimap {
     if (this.a.state.realm) return [this.n * (0.5 + x / SPAN), this.n * (0.5 + z / SPAN)]
     return [this.n * (0.5 + (x - 16) / 140), this.n * (0.5 + (z - 2.5) / 124)]
   }
-  private paintBase() {
+  async paintBase() {
     const b = this.bg.getContext('2d')!,
       n = this.n
     const img = b.createImageData(n, n),
       pix = img.data,
       g = this.a.catalog.ground
     const land = this.a.world.landscape
-    for (let y = 0, i = 0; y < n; y++)
+    const palette = [
+      [158, 172, 87],
+      [67, 114, 58],
+      [139, 138, 103],
+      [185, 117, 63],
+      [76, 159, 165],
+      [206, 178, 77],
+      [124, 130, 111],
+      [171, 147, 101],
+    ]
+    let start = performance.now()
+    for (let y = 0, i = 0; y < n; y++) {
+      if (y % 8 === 0 && performance.now() - start > 16) {
+        await new Promise(resolve => setTimeout(resolve, 0))
+        start = performance.now()
+      }
       for (let x = 0; x < n; x++, i += 4) {
         const p = mirror(this.coords(x / n, y / n), this.a.side)
         const z = land.zone(...p),
           l = land.y(...p)
         const height = (l - land.y(p[0] - 1, p[1] - 1)) * 36
-        const palette = [
-          [158, 172, 87],
-          [67, 114, 58],
-          [139, 138, 103],
-          [185, 117, 63],
-          [76, 159, 165],
-          [206, 178, 77],
-          [124, 130, 111],
-          [171, 147, 101],
-        ]
         const c = palette[z]
         const tint = 12 * hash(x, y) + height + (z === 1 ? hash(x >> 2, y >> 2) * 23 : 1)
-        for (let j = 0; j < 3; j++) pix[i + j] = onGrid(p, g) ? c[j] + tint : beyond[j] + 6 * hash(x, y)
+        const inside = onGrid(p, g)
+        for (let j = 0; j < 3; j++) pix[i + j] = inside ? c[j] + tint : beyond[j] + 6 * hash(x, y)
         pix[i + 3] = 255
       }
+    }
     b.putImageData(img, 0, 0)
     b.strokeStyle = '#c2a764'
     b.lineCap = 'round'
@@ -149,12 +158,16 @@ export class Minimap {
       const w = Math.ceil(g.w / 4) + 2,
         h = Math.ceil(g.h / 4) + 2,
         fog = this.fog.getContext('2d')!
-      this.fog.width = w
-      this.fog.height = h
-      fog.fillStyle = '#1b2a2b'
-      for (let z = 0; z < h; z++)
-        for (let x = 0; x < w; x++)
-          if (!explored(s.realm, g, g.x0 + (x - 1) * 4, g.z0 + (z - 1) * 4)) fog.fillRect(x, z, 1, 1)
+      const tracks = s.realm.tracks
+      if (!this.tracks || tracks.length !== this.tracks.length || tracks.some((n, i) => this.tracks![i] !== n)) {
+        this.tracks = tracks.slice()
+        this.fog.width = w
+        this.fog.height = h
+        fog.fillStyle = '#1b2a2b'
+        for (let z = 0; z < h; z++)
+          for (let x = 0; x < w; x++)
+            if (!explored(s.realm, g, g.x0 + (x - 1) * 4, g.z0 + (z - 1) * 4)) fog.fillRect(x, z, 1, 1)
+      }
       const [left, top] = this.xy([g.x0 - 6, g.z0 - 6])
       const cell = (this.n * 4) / SPAN
       b.globalAlpha = 0.74
@@ -207,11 +220,32 @@ export class Minimap {
       b.fillRect(-9, -9, 18, 18)
       b.restore()
     })
+    const feud = s.realm?.feuds.current
+    const banner = feud ? lordColours[a.catalog.march!.feuds.lords[feud.lord].key] : ''
+    if (feud?.camp && feud.stage !== 'marching') {
+      const [x, y] = this.xy(feud.camp)
+      b.beginPath()
+      b.moveTo(x, y - 13)
+      b.lineTo(x - 12, y + 9)
+      b.lineTo(x + 12, y + 9)
+      b.closePath()
+      b.fillStyle = '#2a1a10'
+      b.fill()
+      b.beginPath()
+      b.moveTo(x, y - 9)
+      b.lineTo(x - 8, y + 6)
+      b.lineTo(x + 8, y + 6)
+      b.closePath()
+      b.fillStyle = banner
+      b.fill()
+    }
+    const hidden = unseen(s)
+    plotDots(a, p => this.xy(p), b)
     for (const u of s.squads)
-      if (u.hp) {
+      if (u.hp && !hidden.has(u.id)) {
         const [x, y] = this.xy(u.at)
         circle(b, x, y, 6, '#3b241b')
-        circle(b, x, y, 4.2, col[u.side])
+        circle(b, x, y, 4.2, feud?.attackers.includes(u.id) ? banner : col[u.side])
       }
     const w = innerWidth,
       h = innerHeight
@@ -242,9 +276,19 @@ export class Minimap {
 
 const zoneNames = ['Wiese', 'Wald', 'Steinvorkommen', 'Erzader', 'Wasser', 'Ackerboden', 'Fels', 'Brücke']
 export function labelAt(a: App, at: Point) {
-  return zoneNames[a.world.landscape.zone(...at)]
+  const zone = a.world.landscape.zone(...at)
+  return zone === 3 ? veinName(a.catalog.ground, at) : zoneNames[zone]
 }
 
+/** The march names the metal of each ore body. */
+export const metals = ['Eisen', 'Kupfer', 'Silber']
+export function veinName(g: Ground, p: Point) {
+  const near = g.veins?.reduce<{ at: Point; metal: number } | undefined>(
+    (best, v) => (!best || dist(v.at, p) < dist(best.at, p) ? v : best),
+    undefined
+  )
+  return near && dist(near.at, p) < 9 ? metals[near.metal] + 'ader' : zoneNames[3]
+}
 export class Overlay {
   private ctx: CanvasRenderingContext2D
   private scale = 1
@@ -359,7 +403,7 @@ export class Overlay {
           if ((!march && mirror(p, a.side)[0] > 16) || placed.some(q => dist(p, q) < (zone === 1 ? 11 : 7))) continue
           placed.push(p)
           this.ring(p, zone === 3 || zone === 2 ? 7 : zone === 1 ? 5 : 4, '#ffe07ba9', '#e8c9521f', 1.3)
-          this.label(p, zoneNames[zone], '#d6b45e', 0.7)
+          this.label(p, zone === 3 ? veinName(n, p) : zoneNames[zone], '#d6b45e', 0.7)
         }
     }
     if (a.panel === 'paths' || a.tool === 'road') {
@@ -394,8 +438,15 @@ export class Overlay {
           )
           this.label(b.at, seconds, '#ebc668', 2.4)
         } else if (b.masons) this.label(b.at, 'Ausbau · ' + time(masonry(s, b.masons)), '#e2cb8e', 6.9)
-        else if (b.disruption) this.label(b.at, 'Überfall · ' + time(b.disruption), '#ff8760', 3)
-        else if (!b.travel) this.label(b.at, 'Kein Weg', '#ed8c69', 3)
+        else if (b.disruption) {
+          const blaze = blazeAt(s, b.at)
+          this.label(
+            b.at,
+            blaze ? 'Es brennt · ' + blaze.heat + ' %' : 'Überfall · ' + time(b.disruption),
+            '#ff8760',
+            3
+          )
+        } else if (!b.travel) this.label(b.at, 'Kein Weg', '#ed8c69', 3)
       }
     for (const town of s.towns)
       for (const b of town.buildings)
@@ -492,10 +543,12 @@ export class Overlay {
     const ids = a.ids
     const showArmy =
       a.panel === 'army' || a.panel === 'squads' || s.raid || s.mode === 'duel' || s.mode === 'skirmish'
+    const hidden = unseen(s)
     for (const u of s.squads)
-      // Beyond the mist there is nothing left to mark.
+      // Beyond the mist there is nothing left to mark. Nor what nobody has seen yet.
       if (
         u.hp &&
+        !hidden.has(u.id) &&
         a.world.facing(u.at) &&
         dist(u.at, [a.world.view.x, a.world.view.z]) < 12 + a.world.view.distance * 0.7
       ) {
@@ -527,14 +580,21 @@ export class Overlay {
           }
           if (u.kind === 'spear' && !u.holding && !u.target && (!u.path.length || u.post))
             this.ring(u.post ?? u.at, 6.5, '#b3edbe87', '#91ed9110', 1.2)
-          if (u.kind === 'bow') this.ring(u.at, u.entrance ? 11 : 8, '#fce5a499', '#ffdc7f10', 1.2)
+          if (ranged(u.kind))
+            this.ring(
+              u.at,
+              (u.kind === 'gun' ? 14 : u.kind === 'crossbow' ? 9.5 : 8) + (u.entrance ? 3 : 0),
+              '#fce5a499',
+              '#ffdc7f10',
+              1.2
+            )
         }
         if (showArmy || selected || u.side !== a.side) {
           const [x, y] = a.world.screen(u.at, u.kind === 'rider' ? 2.42 : 1.54, a.world.landscape.soldierY(u))
           c.fillStyle = '#11212c'
           c.fillRect(x - 17, y - 5, 34, 6)
           c.fillStyle = selected ? '#ffe38b' : col
-          c.fillRect(x - 16, y - 4, (32 * u.hp) / (u.kind === 'ram' ? 150 : 120), 3.7)
+          c.fillRect(x - 16, y - 4, (32 * u.hp) / (engine(u.kind) ? 150 : 120), 3.7)
           if (u.charge) {
             c.fillStyle = u.charge >= 600 ? '#ffb431' : '#f8ead2'
             c.fillRect(x - 16, y + 2, (32 * u.charge) / 600, 2.4)
@@ -552,7 +612,21 @@ export class Overlay {
           }
         }
       }
-    if (a.tool && a.pointer) {
+    if (a.tool === 'ring') {
+      const { corners, closed, plan } = a.girdle
+      if (corners?.length && !plan) {
+        const p = a.pointer && !closed ? [snap(a.pointer)] : []
+        const line = [...corners, ...p, ...(closed || corners.length > 1 ? [corners[0]] : [])]
+        this.line(line, '#f5c66da8', 7)
+        this.line(line, '#edffad', 2, [4, 5])
+        corners.forEach((c, i) => this.ring(c, i ? 0.3 : 0.55, '#edffad', '#edffad66'))
+      }
+      const { spot, issue } = a.girdle
+      if (spot) {
+        this.ring(spot, 1.3, '#ff8b67', '#ff3e1a55')
+        this.label(spot, issue, '#ff8b67', 1.8)
+      }
+    } else if (a.tool && a.pointer) {
       const p = snap(a.pointer),
         reason = a.planIssue,
         plan = a.plan

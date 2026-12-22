@@ -95,7 +95,7 @@
   width: 12px;
   color: var(--soft);
 }
-.g7 {
+.residents {
   margin-left: 6px;
 }
 @keyframes worry {
@@ -529,18 +529,20 @@
 }
 .glyph {
   position: relative;
-  display: block;
+  display: grid;
+  place-items: center;
+  width: 44px;
 }
 .door .count {
   position: absolute;
-  left: 60%;
+  right: 0;
   top: -7px;
   min-width: 18px;
   padding: 0 5px;
   border-radius: 9px;
   background: #a93a25;
   color: #fff2e2;
-  font: 700 12px/18px var(--sans);
+  font: 700 14px/18px var(--sans);
 }
 .door:hover {
   background: var(--veil);
@@ -741,6 +743,16 @@
   #almanac {
     top: calc(var(--top) + var(--head) + 58px);
   }
+  /* Upright, the places reach under the chart. It moves above them. */
+  #hud.touch #map-box {
+    bottom: calc(var(--bottom) + var(--dock) + 14px);
+  }
+  /* Advice and pages reach past the middle. The badge steps aside. */
+  #status {
+    left: auto;
+    right: 118px;
+    transform: none;
+  }
 }
 @media (max-width: 640px) {
   #hud {
@@ -777,7 +789,7 @@
     text-decoration: none;
   }
   #date small {
-    font-size: 12.5px;
+    font-size: 14px;
   }
   #clock .icon-button {
     width: 38px;
@@ -813,7 +825,7 @@
   .stock b {
     font-size: 14.5px;
   }
-  .g7 {
+  .residents {
     margin-left: 0;
   }
   .stock:nth-child(n + 6) b small,
@@ -916,7 +928,7 @@
     height: 54px;
     min-width: 0;
     padding: 0;
-    font-size: 12.5px;
+    font-size: 14px;
     gap: 1px;
   }
   .door .sign {

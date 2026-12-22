@@ -58,10 +58,19 @@ function billows() {
  * uCover and uNight from the surrounding shader. */
 export const skyDome = `
 uniform vec3 uZenith;
+uniform float uBow;
+// Where the cloud deck ends: low on the horizon, on the side of the sun.
+float stripe(vec3 ray){
+  vec2 toward=normalize(uSun.xz+vec2(.31,.17)*(1.-length(uSun.xz)));
+  float side=max(0.,dot(normalize(ray.xz+vec2(1e-4)),toward));
+  return side*side*smoothstep(.16,.0,abs(ray.y-.02));
+}
 vec3 heaven(vec3 ray,float time){
   float up=clamp(ray.y,0.,1.);
   vec3 c=mix(uMist,uZenith,pow(up,.52));
   float facing=max(0.,dot(ray,uSun));
+  float gap=uCover.w>.001?stripe(ray):0.;
+  c+=vec3(.95,.86,.62)*uCover.w*gap*.5;
   c+=uSunlight*(.16*pow(facing,6.)+.5*pow(facing,90.)+(uNight>.5?2.4:7.)*smoothstep(.99955,.9998,facing));
   if(ray.y>.012){
     vec2 q=ray.xz/(ray.y+.16);
@@ -76,7 +85,20 @@ vec3 heaven(vec3 ray,float time){
     float cloud=smoothstep(edge,edge+.24,d)*smoothstep(.01,.17,ray.y);
     float ahead=texture2D(uClouds,g+uSun.xz*.021).r;
     float lit=clamp(.62+1.7*(d-ahead)+.5*pow(facing,4.),.18,1.35);
-    c=mix(c,uMist*.62+uSunlight*.34*lit,cloud*.86);
+    c=mix(c,uMist*.62+uSunlight*.34*lit,cloud*.86*(1.-.75*uCover.w*gap));
+    // A bow at 42 degrees around the point opposite the sun, red outside.
+    if(uBow>.001){
+      float x=(acos(clamp(dot(ray,-uSun),-1.,1.))-.733)/.035;
+      if(abs(x)<1.2){
+        vec3 bow=clamp(vec3(1.-abs(x-.6)*1.6,1.-abs(x)*1.6,1.-abs(x+.6)*1.6),0.,1.);
+        c+=bow*uBow*.16*(1.-cloud*.7);
+      }
+    }
+    // Lightning lights the billows from within, strongest in their bellies.
+    if(uCover.z>.001){
+      float billow=smoothstep(.35,.75,texture2D(uClouds,q*.05+floor(time*.33)*.371).g);
+      c+=vec3(.6,.64,.86)*uCover.z*cloud*(.3+.9*smoothstep(.3,.8,d))*(.25+1.5*billow);
+    }
   }
   return c;
 }
@@ -178,6 +200,28 @@ export class Air {
     uRain: { value: 0 },
     /** How soaked the ground still is. Dries long after the last drop. */
     uWet: { value: 0 },
+    /** x puddles, y snow on the ground, z fallen leaves, w drops falling now. */
+    uGround: { value: new T.Vector4() },
+    /** Wind towards x, z, strength 0..1 and the clock of the gust fronts. */
+    uWind: { value: new T.Vector4(1, 0, 0.15, 0) },
+    /** Wheel ruts and trodden lanes, in the layout of the land's map. */
+    uRuts: { value: null as T.Texture | null },
+    /** The same for the town alone, finer, and where that sheet lies. */
+    uLanes: { value: null as T.Texture | null },
+    uClose: { value: new T.Vector4(0, 0, 1, 1) },
+    /** Corner of the land. */
+    uField: { value: new T.Vector4() },
+    /** The first surface seen from above, see Roofline. */
+    uTop: { value: null as T.Texture | null },
+    uTopMatrix: { value: new T.Matrix4() },
+    uTopRange: { value: new T.Vector3() },
+    /** One metre in the texture space of the landscape. */
+    uSpan: { value: new T.Vector2(1 / 300, 1 / 240) },
+    /** A rainbow opposite the sun, 0 to 1. */
+    uBow: { value: 0 },
+    /** How dark it is outside, 0 to 1, from the hour and the weather.
+     * Windows and lanterns are lit by it, also under a thunderhead. */
+    uGloom: { value: 0 },
     uExposure: { value: 1 },
     uBrush: { value: 0.6 },
   }
@@ -186,6 +230,16 @@ export class Air {
   cloud = 0
   rain = 0
   wet = 0
+  /** Storm clouds swallowing the light, valley fog, falling snow. */
+  dark = 0
+  fog = 0
+  snow = 0
+  /** A stroke lights the scene; distant lightning only the clouds. */
+  flash = 0
+  glow = 0
+  /** The dazzled eye right after a stroke. */
+  dip = 0
+  bow = 0
   readonly sky = new T.Color()
   readonly soil = new T.Color()
   power = 1
@@ -236,9 +290,12 @@ export class Air {
       exposure += mood.exposure * weight
       valley += mood.valley * weight
     }
-    // A closed sky takes the sun away and spreads its light evenly.
-    this.power = power * (1 - 0.72 * gray)
-    this.ambient = ambient * (1 + 0.12 * gray)
+    // A closed sky takes the sun away and spreads its light evenly. Storm
+    // clouds swallow it; the lit windows keep the town readable underneath.
+    const dark = this.dark
+    this.power = power * (1 - 0.72 * gray) * (1 - 0.9 * dark)
+    this.ambient = ambient * (1 + 0.12 * gray) * (1 - 0.55 * dark) * (1 - 0.45 * this.dip) + 0.15 * this.flash
+    exposure *= 1 - 0.18 * this.dip
     const dull = (c: T.Color, k: number) => {
       const l = 0.21 * c.r + 0.72 * c.g + 0.07 * c.b
       c.lerp(pick.setRGB(l * 0.94, l * 0.99, l * 1.06), k)
@@ -249,13 +306,65 @@ export class Air {
     into.zenith.lerp(into.mist, gray * 0.6)
     into.mist.multiplyScalar(1 - 0.2 * this.rain)
     if (season === 3) into.mist.lerp(pick.setHex(0xdfe9f2).multiplyScalar(mix(1, 0.12, night)), 0.3)
+    // A gathering thunderhead is leaden green; once it pours, black-blue.
+    // Driving snow is white, fog pearl.
+    const late = mix(1, 0.25, night),
+      wet = 0.7 * smooth(clamp(this.rain / 0.8))
+    const lead = pick.setRGB(mix(0.3, 0.16, wet), mix(0.37, 0.19, wet), mix(0.31, 0.26, wet))
+    into.mist.lerp(lead.multiplyScalar(late), dark * 0.92)
+    into.zenith.lerp(
+      pick.setRGB(mix(0.13, 0.05, wet), mix(0.17, 0.07, wet), mix(0.15, 0.12, wet)).multiplyScalar(late),
+      dark
+    )
+    into.sky.lerp(pick.setRGB(mix(0.5, 0.4, wet), mix(0.6, 0.46, wet), mix(0.52, 0.6, wet)), dark * 0.7)
+    into.soil.lerp(pick.setRGB(0.24, 0.25, 0.2), dark * 0.5)
+    into.sun.lerp(pick.setRGB(0.78, 0.86, 0.74), dark * 0.6)
+    into.mist.lerp(
+      pick.setRGB(0.78, 0.82, 0.86).multiplyScalar(mix(1, 0.15, night)),
+      this.snow * 0.45 + this.fog * 0.4
+    )
+    into.sun.multiplyScalar(1 - 0.3 * this.fog)
+    if (this.flash > 0) {
+      const f = Math.min(1, this.flash)
+      // Lightning is cold and comes from one place. The ground light turns
+      // blue-white, the far distance stays dark, so it reads as a flash.
+      into.sky.lerp(pick.setRGB(0.5, 0.58, 0.95), f)
+      into.soil.lerp(pick.setRGB(0.2, 0.22, 0.36), f)
+      into.mist.lerp(pick.setRGB(0.42, 0.47, 0.72), f * 0.45)
+      into.zenith.lerp(pick.setRGB(0.3, 0.33, 0.52), f * 0.4)
+      into.lights.lerp(pick.setRGB(0.84, 0.9, 1.1), f)
+      into.shadows.lerp(pick.setRGB(0.82, 0.86, 1.05), f)
+    }
+    // Lamps are lit at dusk, and in the middle of the day under a storm.
+    const gloom = clamp(0.82 * dark + 0.12 * this.rain * this.cloud + 0.1 * this.fog)
+    u.uGloom.value = Math.max(clamp((night - 0.09) * 1.38), gloom * (1 - 0.6 * Math.min(1, this.flash * 2)))
     u.uNight.value = night
     u.uExposure.value = exposure
     u.uRain.value = this.rain
     u.uWet.value = season === 3 ? 0 : this.wet
     const autumn = [1, 0.8, 1.6, 1.35][season] ?? 1
-    u.uValley.value.set(valley * autumn * (1 + 1.6 * this.rain), 1.55)
-    u.uCover.value.set(mix(0.6, 0.3, this.cloud), 0.62 * (1 - night * 0.6) * (1 - gray * 0.7), 0, 0)
+    // Fog rises from the meadows and lies low over the water.
+    // In the morning a low fog lies over the meadows and the lake, most
+    // after a wet night; it burns off as the sun climbs.
+    const morning = evening ? 0 : warm * (1 - smooth(clamp((night - 0.3) / 0.3)))
+    // Autumn is its season. On a summer morning the town stays in sight.
+    const dawn =
+      morning *
+      (0.5 + 0.5 * Math.min(1, this.wet * 2)) *
+      (1 - this.cloud * 0.4) *
+      ([0.55, 0.35, 0.9, 0.5][season] ?? 1)
+    u.uValley.value.set(
+      valley * autumn * (1 + 1.6 * this.rain) + 0.075 * this.fog + 0.02 * this.snow + 0.045 * dawn,
+      1.55 + 1.1 * this.fog - 0.5 * dawn
+    )
+    u.uBow.value = this.bow * (1 - night) * smooth(clamp((0.8 - height) / 0.35)) * (1 - 0.8 * this.rain)
+    u.uCover.value.set(
+      mix(0.6, 0.3, this.cloud),
+      0.62 * (1 - night * 0.6) * (1 - gray * 0.7),
+      this.glow + this.flash * 0.6,
+      // A strip of light left at the horizon under the thunderhead.
+      dark * (1 - night) * (1 - 0.6 * this.fog)
+    )
     this.threshold = mix(1.05, 0.5, night)
   }
   dispose() {

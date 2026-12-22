@@ -2,8 +2,8 @@ import type { App } from '../app'
 import type { Need, Realm, Wagon } from '../realm'
 import { built, dist, time } from '../state'
 import { landName, houseMember } from './names'
-import { action, cost, escape, svg } from './icons'
-import { btn, row, note, band, meter, card, paid } from './folio'
+import { action, cost, escape, svg, stat, stats, help } from './icons'
+import { btn, row, note, band, meter, card, paid, fold } from './folio'
 
 export const capacity = (r: Realm) => (r.diet.seals[4] === 0 ? 5 : 3)
 export const sealCount = (r: Realm) => r.diet.seals.filter(v => v !== null).length
@@ -33,18 +33,18 @@ export function strip(a: App) {
   if (a.leaf === 'seals' || a.leaf === 'estate') return ''
   if (r.chapter < 6 && !r.houses.some(h => h.ally) && a.leaf !== 'houses' && a.leaf !== 'court') return ''
   const to = r.houses.findIndex((h, i) => h.ally && r.diet.seals[i] === null)
-  const label = count === 5 ? 'Die fünf Siegel' : 'Siegel der Häuser · ' + count + '/5'
+  const label = 'Siegel · ' + count + '/5'
   return (
     '<div class="seal-strip">' +
     action(
       'seal:' + (to < 0 ? a.family : to),
       'Die fünf Siegel',
-      '<span>' + r.diet.seals.map((v, i) => wax(i, v !== null)).join('') + '</span><b>' + label + '</b>',
+      svg('letter') + '<b>' + label + '</b>',
       'register',
       false,
       'Die fünf Siegel der Häuser'
     ) +
-    (count >= 3 ? btn('book:estate', 'Landtag', !r.diet.charge) : '') +
+    (count >= 3 ? btn('book:estate', 'Landtag') : '') +
     '</div>'
   )
 }
@@ -139,7 +139,7 @@ export function seals(a: App, journey: (a: App, w: Wagon) => string) {
       'Die fünf Siegel · ' + count + '/5',
       '<span class="seal-nav">' +
         btn('book:houses', 'Häuser') +
-        btn('book:estate', 'Zum Landtag', count >= 3 && !d.charge) +
+        btn('book:estate', 'Zum Landtag', count >= 3 && !d.charge && grant !== null) +
         '</span>'
     ) + tabs
   const disclosure = grant !== null ? t.choices[grant] : null
@@ -150,11 +150,10 @@ export function seals(a: App, journey: (a: App, w: Wagon) => string) {
       bar +
       card(
         'Haus ' + p.name,
-        note(p.tale) +
-          note(
-            'Besucht das Dorf und schließt einen Bund. Dann vertraut Euch das Haus sein Anliegen an. Drei Siegel öffnen Euch den Landtag.'
-          ) +
-          row(btn('family:' + i, 'Zum Haus', true), btn('visit:' + p.home, 'Zum Dorf'))
+        stats(
+          stat('bond', 'Bündnis nötig', 'Bündnis', true),
+          help(p.tale + ' Besucht das Dorf und schließt einen Bund. Drei Siegel öffnen Euch den Landtag.')
+        ) + row(btn('family:' + i, 'Zum Haus', true), btn('visit:' + p.home, 'Zum Dorf'))
       )
     )
   if (disclosure)
@@ -165,7 +164,7 @@ export function seals(a: App, journey: (a: App, w: Wagon) => string) {
         '<div class="waxed">' + wax(i, true) + note(disclosure.effect) + '</div>' + address,
         'charter'
       ) +
-      note('Dieses Versprechen gilt für alle kommenden Jahre. Jede weitere Wahl liegt bei einem anderen Haus.')
+      stat('check', 'Dauerhaft besiegelt', 'Dauerhaft')
     )
   if (trip)
     return (
@@ -191,7 +190,7 @@ export function seals(a: App, journey: (a: App, w: Wagon) => string) {
       card(
         'Eure Antwort an ' + author,
         band('Das Siegel von ' + p.name, wax(i, true)) +
-          note('Ihr wählt <b>' + option.name + '</b>. ' + option.effect) +
+          note('<b>' + option.name + '</b> · ' + option.effect) +
           note(
             'Eine Fuhre bringt den Brief von ' +
               escape(a.homeName) +
@@ -238,7 +237,7 @@ export function seals(a: App, journey: (a: App, w: Wagon) => string) {
               'propose:' + j,
               choice.name + ' wählen',
               'Antwort verfassen',
-              'choice primary',
+              'choice',
               !ready,
               'Für ' + choice.name + ' entscheiden'
             ) +
@@ -247,7 +246,11 @@ export function seals(a: App, journey: (a: App, w: Wagon) => string) {
       )
       .join('') +
     '</div>' +
-    note('Nur eines der beiden Werke kann entstehen. Jede Wahl bringt acht Ansehen und ein Siegel.') +
+    stats(
+      stat('spark', 'Ansehen', '+8'),
+      stat('letter', 'Siegel', '+1'),
+      help('Nur eines der beiden Werke kann entstehen.')
+    ) +
     address
   )
 }
@@ -271,8 +274,9 @@ export function estate(a: App) {
     '<span class="seal-nav">' + btn('book:court', 'Hof') + btn('seal:' + a.family, 'Siegel · ' + n + '/5') + '</span>'
   )
   const total = d.honours.reduce((x, y) => x + y, 0)
-  const register = card(
-    'Die Ehren Eures Hauses · ' + total,
+  const register = fold(
+    'honours',
+    'Ehren · ' + total,
     m.diet.duties.map((duty, i) => band(duty.name, String(d.honours[i]))).join('')
   )
   if (c) {
@@ -307,7 +311,7 @@ export function estate(a: App) {
       card(
         duty.name,
         band('Amtsjahr ' + d.rounds, 'Noch ' + time(c.until - a.state.tick)) +
-          note(duty.tale) +
+          help(duty.tale) +
           band(['Häuser', 'Abwehr und Wachbesuche', 'Heilige Stätten', 'Urteile'][c.kind], score + ' / ' + target) +
           meter(score / target) +
           (progress ? note(progress) : '') +
@@ -338,23 +342,27 @@ export function estate(a: App) {
   }
   return (
     top +
-    note(
-      n < 3
-        ? 'Bringt die Siegel dreier verbündeter Häuser mit. Dann könnt Ihr eines der vier Ämter übernehmen. Für jedes Amt habt Ihr vier Jahreszeiten Zeit.'
-        : 'Wählt ein Amt für die nächsten vier Jahreszeiten. Ab Eurer Zusage zählen Eure Taten. Haltet Ihr Wort, erhaltet Ihr die Gabe des Landtags und zwölf Ansehen.'
+    stats(
+      stat('letter', 'Siegel für ein Amt', n + '/3', n < 3),
+      stat('time', 'Amtsdauer', '1 Jahr'),
+      stat('spark', 'Ansehen bei Erfolg', '+12')
     ) +
     m.diet.duties
       .map((duty, i) => {
         const ring = i === 3 && !a.town.buildings[0]!.rank
-        return card(
+        return fold(
+          'duty-' + i,
           duty.name,
           note(duty.tale) +
-            band('Gabe', cost(duty.prize)) +
             (n < 3
               ? ''
               : ring
-                ? row(btn('panel:castle', 'Zuerst zur Ringburg ausbauen'))
-                : row(btn('serve:pledge:' + i, 'Amt übernehmen', true, false, duty.name + ' · Für ein Jahr zusagen')))
+                ? row(btn('panel:castle', 'Palas bauen'))
+                : row(
+                    btn('serve:pledge:' + i, 'Amt übernehmen', false, false, duty.name + ' · Für ein Jahr zusagen')
+                  )),
+          (['home', 'shield', 'book', 'mark'] as const)[i],
+          cost(duty.prize)
         )
       })
       .join('') +

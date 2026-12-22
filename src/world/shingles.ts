@@ -14,6 +14,66 @@ type Surface = (x: number, y: number, lift: number) => Vec
 const edge = (p: Vec, q: Vec) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
 const mix = (x: number, y: number, t: number) => x + (y - x) * t
 
+/** How worn the roofs built next are: 0 for a master's fresh roof, 1 for
+ * an ordinary house, more for an empty one. Read when a roof is laid. */
+export const wear = { value: 1 }
+
+/** A blanket of snow for one slope. It lies flat under the shingles until
+ * the winter lifts it, see the vertices of paintKit: the first number of
+ * the sheet, one sheet further right, says how far. */
+function snowCap(m: Kit, point: Surface, width: number, pitch: number) {
+  // Thin at the verge and the eaves, full within a hand's breadth.
+  const stops = (length: number, both: boolean) => {
+    const rim = Math.min(0.2, 0.11 / length),
+      n = Math.max(2, Math.round(length / 0.5))
+    const inner = Array.from({ length: n }, (_, i) => rim + ((i + 1) / n) * (1 - (both ? 2 : 1) * rim))
+    return [0.004, rim * 0.35, rim, ...inner, ...(both ? [1 - rim * 0.35, 0.996] : [])]
+  }
+  const us = stops(width, true),
+    vs = stops(pitch, false)
+  const spot = (i: number, j: number) => {
+    const u = us[i],
+      v = vs[j]
+    const p = point(u, v, 0)
+    const [x, y, z] = m.world(p)
+    const side = Math.min(i, us.length - 1 - i)
+    const lift = [0, 0.72, 1][Math.min(2, side)] * [0, 0.72, 1][Math.min(2, j)]
+    const lumps = 0.84 + 0.4 * noise3([x, y, z], 1.3, 5)
+    return { p: [p[0], p[1] - 0.025, p[2]] as Vec, lift: lift * lumps }
+  }
+  const normal = (i: number, j: number): Vec => {
+    const p = point(us[i], vs[j], 0),
+      q = point(us[i], vs[j], 1)
+    const n: Vec = [q[0] - p[0], q[1] - p[1] + 0.35, q[2] - p[2]]
+    // Lean outwards over the rounded edge.
+    const [l, r, foot] = [point(0, vs[j], 0), point(1, vs[j], 0), point(us[i], 1, 0)]
+    const out = i < 2 ? -0.7 / (i + 1) : i > us.length - 3 ? 0.7 / (us.length - i) : 0
+    const down = j < 2 ? 0.8 / (j + 1) : 0
+    for (let k = 0; k < 3; k++)
+      n[k] += ((r[k] - l[k]) / width) * out + ((p[k] - foot[k]) / Math.max(0.1, pitch * (1 - vs[j]))) * down
+    const d = Math.hypot(...n)
+    return [n[0] / d, n[1] / d, n[2] / d]
+  }
+  for (let i = 0; i + 1 < us.length; i++)
+    for (let j = 0; j + 1 < vs.length; j++) {
+      const ids = [
+        [i, j],
+        [i + 1, j],
+        [i + 1, j + 1],
+        [i, j + 1],
+      ]
+      const spots = ids.map(([a, b]) => spot(a, b))
+      m.face(
+        spots.map(s => s.p),
+        0xffffff,
+        Skin.Plain,
+        spots.map((s, k) => [(4 + 0.8 * s.lift - 0.009) / 0.982, 1.4 + 0.01 * k]),
+        undefined,
+        ids.map(([a, b]) => normal(a, b))
+      )
+    }
+}
+
 /** Fit the same overlapping courses to a half-hip, an eave or a whole
  * roof slope. Width follows the taper from the eaves (a,b) to (d,c). */
 export function roofPlane(m: Kit, a: Vec, b: Vec, c: Vec, d: Vec, colour: number, skin: Skin, seed = 1) {
@@ -32,6 +92,8 @@ export function roofPlane(m: Kit, a: Vec, b: Vec, c: Vec, d: Vec, colour: number
     mix(mix(a[1], b[1], u), mix(d[1], c[1], u), v) + ny * h,
     mix(mix(a[2], b[2], u), mix(d[2], c[2], u), v) + nz * h,
   ]
+  snowCap(m, point, width, pitch)
+  const worn = wear.value
   m.finish((k, royal) => {
     const random = new Random(Math.round(width * 511 + pitch * 379 + seed * 939 + b[2] * 383))
     if (skin === Skin.Straw) {
@@ -47,17 +109,27 @@ export function roofPlane(m: Kit, a: Vec, b: Vec, c: Vec, d: Vec, colour: number
       for (let j = 0; j < columns + offset; j++) {
         const l = Math.max(0.006, (j - offset + 0.012) / columns)
         const r = Math.min(0.994, (j - offset + 0.989) / columns)
-        const v = (i + random.n(-0.114, -0.019)) / rows
-        const rise = random.n(0.03, 0.043),
-          skew = random.n(-0.004, 0.004)
+        let v = (i + random.n(-0.114, -0.019)) / rows
+        // Hand-made pieces: each lies at its own pitch and roll, a little
+        // twisted in its course, with a lip that is never quite straight.
+        const rise = random.n(0.027, 0.049),
+          skew = random.n(-0.011, 0.011),
+          twist = random.n(-0.035, 0.035),
+          lip = [random.n(-0.04, 0.04), random.n(-0.04, 0.04), random.n(-0.03, 0.03)]
         const w = r - l
         const uv: [number, number][] = [],
           face: Vec[] = [],
           base: Vec[] = []
         const [px, py, pz] = k.world(point((l + r) / 2, (i + 0.5) / rows, 0))
         const damp = noise3([px, py * 0.7, pz], 1.15, seed + 2) + 0.07 * (1 - i / rows)
-        // A slipped tile leaves the dark battens open.
-        if (i > 0 && i < rows - 1 && random.chance(0.006 + 0.03 * clamp((damp - 0.62) * 4))) {
+        // An odd tile: on a kept roof a newer, paler one or one slipped a
+        // little down its course; on an empty house the battens show.
+        const odd =
+          worn > 0 &&
+          i > 0 &&
+          i < rows - 1 &&
+          random.chance((0.006 + 0.03 * clamp((damp - 0.62) * 4)) * (worn > 1 ? worn : 0.55))
+        if (odd && worn > 1 && random.chance(0.7)) {
           k.quad(
             point(l, (i - 0.1) / rows, 0.006),
             point(r, (i - 0.1) / rows, 0.006),
@@ -68,8 +140,9 @@ export function roofPlane(m: Kit, a: Vec, b: Vec, c: Vec, d: Vec, colour: number
           )
           continue
         }
-        const old = tint(colour, random.n(0.9, 1.17) * (i === 0 ? 0.955 : 1))
-        const hue = lichen(old, clamp((damp - 0.55) * 3.4) * random.n(0.35, 0.8))
+        if (odd && random.chance(0.5)) v -= 0.3 / rows
+        const old = tint(colour, odd ? random.n(1.22, 1.36) : random.n(0.9, 1.17) * (i === 0 ? 0.955 : 1))
+        const hue = odd ? old : lichen(old, clamp((damp - 0.55) * 3.4) * random.n(0.35, 0.8))
         const cols = slate ? 13 : 15,
           bands = slate ? 15 : 13
         const band = Math.floor(random.n(1, bands - 1)),
@@ -77,8 +150,9 @@ export function roofPlane(m: Kit, a: Vec, b: Vec, c: Vec, d: Vec, colour: number
         // Sample an individual tile in the painted sheet. Its wear, colour
         // and grain stay with the same piece as the viewer moves closer.
         const add = (x: number, y: number) => {
-          const u = l + x * w
-          const height = mix(v, Math.min(1, (i + 1.12) / rows), y)
+          const low = y < 0.3 ? 1 - y / 0.3 : 0
+          const u = l + (x + twist * (1 - y)) * w
+          const height = mix(v, Math.min(1, (i + 1.12) / rows), y) + (low * lip[x < 0.3 ? 0 : x > 0.7 ? 1 : 2]) / rows
           const crown = slate ? 0 : 0.007 * (1 - 4 * (x - 0.5) ** 2)
           const h = mix(rise, 0.009, y) + skew * x + crown
           face.push(point(u, height, h))
@@ -210,15 +284,32 @@ export function ridge(k: Kit, start: Vec, end: Vec, colour: number) {
   ]
   k.finish((m, royal) => {
     const slices = royal ? 7 : 4
+    const random = new Random(Math.round(start[0] * 311 + start[2] * 577 + end[0] * 131))
     for (let i = 0; i < count; i++) {
       const u = i / count,
         v = (i + 1.05) / count
-      const tile = tint(colour, 1.02 + 0.075 * Math.cos(i * 65.52 + 1))
+      // Fired ridge tiles: each its own shade, set a little crooked, all
+      // grained like the tiles of the slopes.
+      const tile = tint(colour, random.n(0.84, 1.02))
+      const roll = random.n(-0.12, 0.12),
+        lift = random.n(-0.006, 0.006)
+      const band = Math.floor(random.n(1, 12)),
+        col = Math.floor(random.n(1, 13))
+      const sheet = (x: number, y: number): [number, number] => [
+        ((col + 0.125 + 0.75 * x) / 15 - 0.009) / 0.982,
+        ((band + 0.824 - 0.82 * y) / 13 - 0.009) / 0.982,
+      ]
       for (let j = 0; j < slices; j++) {
-        const a = (j * 3.48) / slices - 1.74,
+        const a = (j * 3.48) / slices - 1.74 + roll,
           b = a + 3.48 / slices
-        m.quad(p(u, a, 0.113), p(v, a, 0.093), p(v, b, 0.093), p(u, b, 0.113), tile, Skin.Plain, [1, 0.72, 0.72, 1])
-        m.quad(p(u, a, 0.112), p(u, b, 0.112), p(u, b, 0.091), p(u, a, 0.091), tint(tile, 0.66))
+        m.face(
+          [p(u, a, 0.113 + lift), p(v, a, 0.093 + lift), p(v, b, 0.093 + lift), p(u, b, 0.113 + lift)],
+          tile,
+          Skin.Tile,
+          [sheet(j / slices, 0), sheet(j / slices, 1), sheet((j + 1) / slices, 1), sheet((j + 1) / slices, 0)],
+          [1, 0.72, 0.72, 1]
+        )
+        m.quad(p(u, a, 0.112 + lift), p(u, b, 0.112 + lift), p(u, b, 0.091), p(u, a, 0.091), tint(tile, 0.6))
       }
     }
   })

@@ -1,7 +1,7 @@
-import { built, length, type Building, type Kind, type State } from '../state'
+import { built, dist, length, type Building, type Kind, type Point, type State } from '../state'
 import type { March } from '../realm'
 import { seasonIndex } from '../realm'
-import { outfits } from './props'
+import { outfits } from './outfits'
 import { Group, groupOf, ownerOf, personKey, slotOf } from './roster'
 
 export type Voice =
@@ -110,9 +110,27 @@ const kinds: Partial<Record<string, [string, string, Voice, Voice]>> = {
   bakery: ['Bäcker', 'Bäckerin', 'craftsman', 'baker_f'],
   mine: ['Bergknappe', 'Bergfrau', 'craftsman', 'farmer_f'],
   smithy: ['Schmied', 'Schmiedin', 'craftsman', 'farmer_f'],
+  mason: ['Steinmetz', 'Steinmetzin', 'craftsman', 'farmer_f'],
+  kiln: ['Köhler', 'Köhlerin', 'craftsman', 'farmer_f'],
+  smelter: ['Schmelzer', 'Schmelzerin', 'craftsman', 'farmer_f'],
+  armoury: ['Waffenschmied', 'Waffenschmiedin', 'craftsman', 'farmer_f'],
+  powder: ['Pulvermacher', 'Pulvermacherin', 'craftsman', 'farmer_f'],
+  drill: ['Waffenmeister', 'Waffenmeisterin', 'guard', 'farmer_f'],
+  minster: ['Dombaumeister', 'Dombaumeisterin', 'monk', 'farmer_f'],
   stable: ['Stallknecht', 'Stallmagd', 'farmer_m', 'farmer_f'],
+  hunter: ['Jäger', 'Jägerin', 'farmer_m', 'farmer_f'],
   fisher: ['Fischer', 'Fischerin', 'fisher', 'farmer_f'],
   market: ['Händler', 'Händlerin', 'merchant', 'farmer_f'],
+  sawmill: ['Sägemüller', 'Sägemüllerin', 'craftsman', 'farmer_f'],
+  hops: ['Hopfenbauer', 'Hopfenbäuerin', 'farmer_m', 'farmer_f'],
+  brewery: ['Brauer', 'Brauerin', 'craftsman', 'baker_f'],
+  tavern: ['Schankwirt', 'Schankwirtin', 'merchant', 'baker_f'],
+  vineyard: ['Winzer', 'Winzerin', 'farmer_m', 'farmer_f'],
+  press: ['Kellermeister', 'Kellermeisterin', 'craftsman', 'farmer_f'],
+  sheepfold: ['Schäfer', 'Schäferin', 'farmer_m', 'farmer_f'],
+  tannery: ['Gerber', 'Gerberin', 'craftsman', 'farmer_f'],
+  weaver: ['Weber', 'Weberin', 'craftsman', 'farmer_f'],
+  barn: ['Speicherknecht', 'Speichermagd', 'farmer_m', 'farmer_f'],
 }
 const settlers: [string, string, Voice, Voice][] = [
   ['Knecht', 'Magd', 'farmer_m', 'farmer_f'],
@@ -125,7 +143,7 @@ const settlers: [string, string, Voice, Voice][] = [
   ['Küfer', 'Wäscherin', 'craftsman', 'farmer_f'],
 ]
 const guilds: [string, string][] = [
-  ['Schankwirt', 'innkeeper'],
+  ['Metzger', 'butcher'],
   ['Wagner', 'wagoner'],
   ['Steinmetz', 'quarry'],
 ]
@@ -327,21 +345,30 @@ export function identify(key: number, look: number, land: Land): Person {
       female = false
       voice = 'guard'
       foe = !!u && u.side !== land.side
-      if (foe && s.realm) {
+      const soldier =
+        {
+          spear: 'Spießträger',
+          bow: 'Bogenschütze',
+          rider: 'Reiter',
+          ram: 'Rammbock',
+          sword: 'Schwertknecht',
+          halberd: 'Hellebardier',
+          crossbow: 'Armbrustschütze',
+          gun: 'Büchsenmeister',
+        }[u?.kind ?? 'spear'] ?? 'Kriegsknecht'
+      const feud = s.realm?.feuds?.current
+      const lord = feud && u && feud.attackers.includes(u.id) ? land.march?.feuds.lords[feud.lord]?.key : undefined
+      if (foe && lord) {
+        // A feud is a lord's business. His men are no common robbers.
+        trade = soldier + ' von ' + lord[0].toUpperCase() + lord.slice(1)
+        craft = u!.kind
+      } else if (foe && s.realm) {
         trade = 'Räuber'
         craft = 'bandit'
-      } else
-        trade =
-          {
-            spear: 'Spießträger',
-            bow: 'Bogenschütze',
-            rider: 'Reiter',
-            ram: 'Rammbock',
-            sword: 'Schwertknecht',
-            halberd: 'Hellebardier',
-            crossbow: 'Armbrustschütze',
-            gun: 'Büchsenmeister',
-          }[u?.kind ?? 'spear'] + (foe ? ' des Gegners' : ' im Trupp ' + owner)
+      } else {
+        trade = soldier + (foe ? ' des Gegners' : ' im Trupp ' + owner)
+        craft = u ? (u.lesson ? 'drill' : u.kind) : ''
+      }
       home = -1
       break
     }
@@ -371,6 +398,11 @@ const wants: Partial<Record<Kind, string>> = {
   mill: 'Wartet auf Korn und zählt derweil die Flügel.',
   bakery: 'Wartet auf Mehl. Der Ofen gähnt schon.',
   smithy: 'Wartet auf Eisen und hämmert auf dem Tisch herum.',
+  mason: 'Wartet auf Bruchstein und klopft so lange die Wand ab.',
+  kiln: 'Wartet auf Holz. Ein Köhler ohne Rauch ist nur ein Mann im Wald.',
+  smelter: 'Wartet auf Erz und Kohle. Der Ofen wird schon kalt.',
+  armoury: 'Wartet auf Eisen und schärft derweil die eigene Zunge.',
+  powder: 'Wartet auf Kohle und Taler. Beides brennt ihm unter den Nägeln.',
 }
 const goTo: Partial<Record<string, string>> = {
   woodcutter: 'Zum Forsthaus',
@@ -380,8 +412,16 @@ const goTo: Partial<Record<string, string>> = {
   bakery: 'Zur Backstube',
   mine: 'Zum Bergwerk',
   smithy: 'Zur Schmiede',
+  mason: 'Zur Steinmetzhütte',
+  kiln: 'Zur Köhlerei',
+  smelter: 'Zur Schmelzhütte',
+  armoury: 'Zur Waffenschmiede',
+  powder: 'Zur Pulvermühle',
+  drill: 'Zum Übungsplatz',
+  minster: 'Zum Münster',
   stable: 'Zum Marstall',
   fisher: 'Zur Fischerhütte',
+  hunter: 'Zum Jagdhaus',
 }
 export interface Mood {
   text: string
@@ -525,12 +565,27 @@ export function mood(p: Person, land: Land): Mood {
 }
 
 /** Which situations the spoken lines may refer to right now. */
-export function occasions(p: Person, land: Land, victory: boolean, proud: boolean, rain: boolean): Set<string> {
+export function occasions(
+  p: Person,
+  land: Land,
+  victory: boolean,
+  proud: boolean,
+  rain: boolean,
+  at?: Point
+): Set<string> {
   const { state: s, march } = land
   const set = new Set<string>()
   const own = !p.foe
+  // Mischief nearby: a roof on fire, a talking barrel, a sack of somebody else's flour.
+  const plots = s.realm?.plots,
+    plot = plots?.current
+  const near = (q: Point) => !at || dist(q, at) < 20
+  if (own && plots && (plots.blazes.some(b => near(b.at)) || (plot?.kind === 'torches' && plot.seen))) set.add('fire')
+  if (own && plot?.kind === 'casks' && near(plot.at)) set.add('casks')
+  if (!own && plot?.seen && plot.step !== 'asking' && plot.sack.some(n => n > 0)) set.add('sack')
   if (own && s.realm?.attack && s.realm.attack.arrives <= s.tick) set.add('raid')
   if (own && s.raid) set.add('raid')
+  if (own && s.realm?.feuds?.current?.stage === 'marching') set.add('raid')
   if (own && victory) set.add('victory')
   if (s.realm?.borough?.short) set.add('hungry')
   if (s.realm?.borough?.cold) set.add('cold')
@@ -544,6 +599,8 @@ export function occasions(p: Person, land: Land, victory: boolean, proud: boolea
   if (land.night > 0.6) set.add('night')
   if (rain) set.add('rain')
   if (own && proud) set.add('proud')
+  // A new sign over the door, and the whole family stands taller.
+  if (own && p.site >= 0 && s.towns[p.side]?.buildings[p.site]?.master) set.add('master')
   const stock = s.towns[land.side].stock.reduce((a, b) => a + b, 0)
   if (own && stock > 720) set.add('rich')
   if (own && stock < 26 && s.tick > 3000) set.add('poor')

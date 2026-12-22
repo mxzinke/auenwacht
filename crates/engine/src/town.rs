@@ -183,6 +183,10 @@ impl SiteState {
     }
     fn bench_time(&self, winter: bool, march: bool, law: &Charters) -> u32 {
         if march && let Some(r) = law.recipe(self.kind, self.vein.unwrap_or(self.doing)) {
+            // The rarer the deer, the longer the way after them.
+            if self.kind == Kind::Hunter {
+                return r.work * 100 / self.catch.unwrap_or(100).max(1);
+            }
             return if self.rich { r.work * 2 / 3 } else { r.work };
         }
         match self.catch {
@@ -242,6 +246,8 @@ pub struct Town {
     pub buildings: Vec<Option<SiteState>>,
     pub paving: Vec<Vec<Point>>,
     pub walls: Vec<Wall>,
+    #[serde(default)]
+    pub survey: crate::Survey,
     pub queue: Vec<Task>,
     pub castle: u32,
     #[serde(default)]
@@ -328,6 +334,7 @@ impl Town {
             buildings: vec![None; map.sites.len()],
             paving: vec![],
             walls: vec![],
+            survey: crate::Survey::default(),
             queue: Vec::new(),
             castle: CASTLE_HP,
             under_fire: 0,
@@ -486,6 +493,11 @@ impl Town {
         Ok(())
     }
 
+    /// Has the first castle grown into walls, towers and a gatehouse?
+    pub fn stronghold(&self) -> bool {
+        let first = self.buildings.first().and_then(Option::as_ref);
+        first.is_some_and(|b| b.kind == Kind::Castle && b.rank >= 2)
+    }
     pub fn has(&self, kind: Kind) -> bool {
         self.buildings
             .iter()
@@ -528,6 +540,9 @@ impl Town {
         };
         if kind == Kind::Fisher && !ground.landing(at, bearing) {
             return Err("Der Steg muss aufs Wasser zeigen.".into());
+        }
+        if kind == Kind::Hunter && !ground.near(at, WOODS, 6) {
+            return Err("Jäger brauchen Wald binnen sechs Schritt.".into());
         }
         if kind == Kind::Mine && !rich {
             return Err("Wählt einen Platz binnen sieben Schritt um eine Erzader.".into());
@@ -574,7 +589,7 @@ impl Town {
         let mut b = SiteState::new(kind, at, path, rich);
         b.vein = vein;
         b.bearing = Some(bearing);
-        b.catch = (kind == Kind::Fisher).then_some(100);
+        b.catch = kind.roams().then_some(100);
         b.travel = travel_time(&b.path, &self.paving);
         b.set(Phase::Arriving, b.travel);
         if slot == self.buildings.len() {
@@ -750,6 +765,10 @@ impl Town {
             Job::Keep if busy || self.keep => {
                 return Err("Der Wehrgang steht oder ist in Arbeit.".into());
             }
+            // The tower and the hall have a door, but no gatehouse yet.
+            Job::Cauldron if !self.stronghold() => {
+                return Err("Erst das Torhaus der Steinburg trägt einen Pechkessel.".into());
+            }
             Job::Cauldron if busy || self.cauldron => {
                 return Err("Der Kessel hängt schon über dem Tor oder ist beim Schmied.".into());
             }
@@ -891,6 +910,13 @@ impl Town {
                 Phase::Working => realm.map_or(0, |r| r.favour.labour(tick)),
                 _ => 0,
             });
+            // The weather has its own opinion, but cannot stop finished work.
+            let pace = pace.saturating_add_signed(realm.map_or(0, |r| match b.phase {
+                Phase::Arriving | Phase::Building => r.sky.masons(),
+                Phase::Returning | Phase::Delivering => r.sky.carriers(tick),
+                Phase::Working => r.sky.labour(tick, b.kind),
+                _ => 0,
+            }));
             if b.left > pace {
                 self.buildings[i].as_mut().unwrap().left = b.left - pace;
                 continue;
@@ -992,6 +1018,12 @@ impl Town {
                         self.stock[good] += batch;
                         b.made += batch;
                         b.loads += 1;
+                        if b.kind == Kind::Hunter {
+                            b.catch = b.catch.map(|n| {
+                                n.saturating_sub(crate::realm::BAG)
+                                    .max(crate::realm::SCARCE)
+                            });
+                        }
                         self.produced[good] += batch;
                         b.set(Phase::Waiting, 1);
                     }
@@ -1056,10 +1088,12 @@ pub fn can_place(
         return Err("Baut innerhalb Eurer Grenzen.".into());
     }
     if ground.large() {
+        // A wall may run along the edge of the building land.
+        let fringe = if road { 4. } else { 0. };
         if !towns[side].buildings.iter().flatten().any(|b| {
             b.kind == Kind::Castle
                 && b.built()
-                && distance(b.at, at) + radius <= crate::realm::radius(b.rank)
+                && distance(b.at, at) + radius <= crate::realm::radius(b.rank) + fringe
         }) {
             return Err(
                 "Baut im Umkreis Eurer Burgen. Eine neue Burg erschließt weiteres Land.".into(),
@@ -1078,7 +1112,12 @@ pub fn can_place(
         }
     }
     let h = ground.level(at);
-    for i in ground.area(at, radius.max(0.75)) {
+    // A wall may run right down to the bank, or raiders slip past its end.
+    if road && matches!(ground.zone(at), CLIFF | WATER | BRIDGE) {
+        return Err("Zu steil oder zu nah am Wasser.".into());
+    }
+    let soil = if road { 0. } else { radius.max(0.75) };
+    for i in ground.area(at, soil) {
         if matches!(ground.biome[i], CLIFF | WATER | BRIDGE) || (ground.cm[i] - h).abs() > 105 {
             return Err("Zu steil oder zu nah am Wasser.".into());
         }
@@ -1126,6 +1165,10 @@ pub fn can_place(
             .any(|w| segment_dist(at, w.a, w.b) < radius + 0.2)
         {
             return Err("Hier verläuft bereits eine Mauer.".into());
+        }
+        let staked = |s: &crate::Stake| segment_dist(at, s.a, s.b) < radius + 0.2;
+        if !road && t.survey.stakes.iter().any(staked) {
+            return Err("Hier ist schon die Mauer abgesteckt.".into());
         }
         if !road
             && t.paving.iter().any(|route| {
@@ -1216,5 +1259,5 @@ pub(crate) fn from_depot(
         .filter_map(SiteState::dock)
         .collect();
     starts.sort_by(|a, b| distance(*a, at).total_cmp(&distance(*b, at)));
-    starts.into_iter().find_map(|p| grid.route(p, at))
+    starts.into_iter().find_map(|p| grid.visit(p, at))
 }

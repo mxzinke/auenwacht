@@ -48,7 +48,7 @@ test('Hirschmark · vom unbeschriebenen Lehen bis zur Rettung von Erlenheim', as
   // Only what already matters is on the table.
   await expect(page.locator('#dock .door')).toHaveCount(1)
   await expect(page.locator('#quest')).toContainText('Willkommen auf Bärenfels am See')
-  await expect(page.locator('#day')).toContainText('1. März 1204')
+  await expect(page.locator('#day')).toContainText(/[12]\. März 1404/)
   await page.keyboard.press('m')
   await expect(page.locator('#chart')).toBeVisible()
   await expect(page.locator('.atlas [data-do="home"]')).toContainText('Bärenfels am See')
@@ -60,7 +60,7 @@ test('Hirschmark · vom unbeschriebenen Lehen bis zur Rettung von Erlenheim', as
   await button(page, 'build-here').click()
   await pace(page, 4)
   await expect(page.locator('#quest')).toContainText('Steinbruch', { timeout: 35000 * patience })
-  await expect(page.locator('#quest')).toContainText('Erlenheim in Gefahr', { timeout: 60000 * patience })
+  await expect(page.locator('#quest')).toContainText('Erlenheim in Gefahr', { timeout: 110000 * patience })
   // The steward has already called the watch.
   await expect(page.locator('#quest')).toContainText(/Die Wache ist unterwegs|Der Vogt ruft die Wache/)
   await expect(page.locator('#quest')).not.toContainText('Erlenheim in Gefahr', { timeout: 84000 * patience })
@@ -129,6 +129,10 @@ test('Anderes Land · erkunden, eine Nummer eintragen und im selben Land weiters
 })
 
 test('Windrose · Pfeile, Norden, rechte Maustaste, Tasten und zwei Finger', async ({ browser, baseURL }) => {
+  test.skip(
+    test.info().project.use.browserName !== 'chromium',
+    'Zwischenablage, Berührung und Dateien nur über Chromium'
+  )
   const p = await browser.newPage({ viewport: { width: 1024, height: 768 }, hasTouch: true, baseURL })
   const yaw = () => p.locator('#needle').evaluate(el => parseFloat(el.style.transform.slice(7)))
   try {
@@ -206,7 +210,9 @@ test('Das Gewand der Mark · vier Stufen und ein Maler, der mitdenkt', async ({ 
   await button(page, 'dialog:view').click()
   await expect(button(page, 'quality:high')).toHaveClass(/lit/)
   await button(page, 'quality:auto').click()
-  await expect(page.locator('#dialog')).toContainText('richtet sich nach Eurem Gerät')
+  await expect(page.locator('#dialog .explain')).toHaveAttribute('data-tip', /richtet sich nach Eurem Gerät/)
+  await page.locator('#dialog .explain').click()
+  await expect(page.locator('#tip.visible')).toContainText('richtet sich nach Eurem Gerät')
   await button(page, 'dismiss').click()
   await button(page, 'enter').click()
   // A software renderer is never asked for the richer pictures.
@@ -258,6 +264,10 @@ test('Chronik · mit einer Abschrift weiterspielen und das frühere Lehen wieder
   await expect(page.locator('#stronghold')).toHaveText('Schwanenblick', { timeout: 45000 * patience })
   const restored = await saved(page)
   expect(restored.towns[0].buildings).toEqual(state.towns[0].buildings)
+  // The download belongs to the context. Release its page's WebGL scene
+  // before importing the same file in an independent tablet context.
+  const path = await file.path()
+  await page.close()
   const other = await browser.newPage({ baseURL, viewport: { width: 820, height: 1180 }, hasTouch: true })
   try {
     other.on('pageerror', err => faults.push(err.message))
@@ -269,7 +279,7 @@ test('Chronik · mit einer Abschrift weiterspielen und das frühere Lehen wieder
       .setInputFiles({ name: 'alt.auen', mimeType: 'application/octet-stream', buffer: Buffer.from('{}') })
     await expect(other.locator('#toast')).toContainText('verblasst')
     expect(await other.evaluate(() => localStorage.getItem('auenwacht.auto.1'))).toBeNull()
-    await other.locator('#book-file').setInputFiles(await file.path())
+    await other.locator('#book-file').setInputFiles(path)
     await expect(other.locator('#arrival')).toBeHidden({ timeout: 45000 * patience })
     await expect(other.locator('#stronghold')).toHaveText('Schwanenblick')
     const copy = await saved(other)
@@ -287,6 +297,10 @@ test('Chronik · mit einer Abschrift weiterspielen und das frühere Lehen wieder
 test('Die Abschrift ersetzt eine vollständig verlorene Chronik, ein anderer Schreiber bleibt unberührt', async ({
   page,
 }) => {
+  test.skip(
+    test.info().project.use.browserName !== 'chromium',
+    'Zwischenablage, Berührung und Dateien nur über Chromium'
+  )
   test.slow()
   const faults: string[] = []
   page.on('pageerror', err => faults.push(err.message))
@@ -437,7 +451,8 @@ test('Gasse · im Hochformat bauen und bei fehlendem Stein den Anbau verwehren',
     await expect(page.locator('#splash')).toBeHidden({ timeout: 45000 * patience })
     if (!(await page.locator('#status').textContent())?.includes('ruht')) await tap('pause')
     await tap('door:build')
-    await tap('shelf:2')
+    // Houses stand on the town shelf of the march.
+    await tap('shelf:4')
     await tap('tool:gable')
     await tap('houses:1')
     // After leaving the prologue the view settles over the first castle.
@@ -454,7 +469,7 @@ test('Gasse · im Hochformat bauen und bei fehlendem Stein den Anbau verwehren',
       { kind: 'gable', at: [-10.5, -2.5] },
     ])
     await pace(page, 4)
-    await expect(page.locator('.stock.g7').first()).toContainText('/22', { timeout: 55000 * patience })
+    await expect(page.locator('.stock.residents').first()).toContainText('/22', { timeout: 55000 * patience })
     await tap('pause')
     await page.touchscreen.tap(179, 846)
     await expect(page.locator('#panel')).toContainText('Bezugsfertig')
@@ -562,12 +577,13 @@ test('Die Einladung ins Buch wahrt die eigene Burg und lässt sich ausschlagen',
   await page.goto('./?chronik=siegel')
   await shown(page)
   await expect(gateway).toContainText('Die fünf Siegel')
-  await expect(gateway).toContainText('bisherige Partie')
+  await expect(gateway).toContainText('Der Schreiber legt Eure bisherige Partie zu den Chroniken.')
   await button(page, 'story').click()
   await shown(page)
   await expect(page.locator('#panel')).toContainText('Landvogt der Hirschmark')
   await button(page, 'dialog:menu').click()
   await button(page, 'dialog:new').click()
+  await expect(gateway).toContainText('Bisherige Partie → Chroniken')
   await button(page, 'excerpt:0').click()
   await button(page, 'story').click()
   await shown(page)

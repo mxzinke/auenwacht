@@ -74,6 +74,9 @@
 .answer small {
   grid-column: 1 / -1;
 }
+.answer .stat .sign {
+  color: #79451d;
+}
 .answer .cost {
   color: var(--ink);
 }
@@ -278,7 +281,7 @@
 }
 /* The chart of the march */
 #dialog.d-map {
-  width: min(100%, calc((var(--tall) - 150px) * 1.246 + 28px), 1180px);
+  width: min(100%, calc((var(--tall) - 168px) * 1.246 + 28px), 1180px);
   padding: 12px 14px 14px;
 }
 .d-map .dialog-top {
@@ -420,7 +423,7 @@
   border-radius: 4px;
   background: rgb(250 238 206 / 0.82);
   color: #382211;
-  font: 700 clamp(12px, 1.5vh, 17px)/1.15 var(--serif);
+  font: 700 clamp(14px, 1.5vh, 17px)/1.15 var(--serif);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -452,7 +455,7 @@
     width: 22px;
   }
   .cartouche span {
-    font-size: 10.5px;
+    font-size: 14px;
     padding: 0 3px;
   }
 }
@@ -488,4 +491,12 @@
   .map-hint {
     display: none;
   }
+}
+.feud-letter .answer .stat.short,
+.feud-letter .answer .stat.short .sign,
+.feud-letter .cost .short {
+  color: #952810;
+}
+.feud-letter .answer .stat:not(.short) .sign {
+  color: var(--ink);
 }

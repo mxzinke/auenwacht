@@ -4,7 +4,7 @@ use super::*;
 
 /// Completed commissions, the building and the words that introduce it.
 /// The kind asked for by the next commission is always among the known.
-const STAGES: [(usize, Kind, &str); 31] = [
+const STAGES: [(usize, Kind, &str); 32] = [
     (0, Kind::Woodcutter, ""),
     (0, Kind::Quarry, ""),
     (0, Kind::House, ""),
@@ -12,6 +12,11 @@ const STAGES: [(usize, Kind, &str); 31] = [
         1,
         Kind::Fisher,
         "Der alte Fährmann kennt gute Plätze am Ufer. Gebt ihm ein paar Balken für einen Steg.",
+    ),
+    (
+        2,
+        Kind::Hunter,
+        "Ein Jäger grüßt vom Waldrand. Er schießt gut, redet wenig und teilt sein Wildbret.",
     ),
     (
         3,

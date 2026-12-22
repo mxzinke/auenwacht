@@ -1,7 +1,13 @@
+import { fold } from './folio'
+import { landNames, offers } from './herald'
 import { stories } from '../stories'
 import { nameField, stronghold } from './names'
 import { grades } from '../world/quality'
 import { letterCard } from './post'
+import { feudLetter } from './feud'
+import { plotLetter } from './plots'
+import { charterPage, lindenPage } from './lindenPages'
+import { mastersDialog } from './works'
 import { version } from '../../package.json'
 import { mapView } from './cartography'
 import { landTitle } from './lands'
@@ -9,12 +15,11 @@ import qr from 'qrcode-generator'
 import type { App } from '../app'
 import { desktop } from '../engine'
 import { canExchange } from '../letters'
-import { time, type Land } from '../state'
-import { action, escape, iconBtn, svg, symbol, toggle, type Sign } from './icons'
+import { time } from '../state'
+import { action, escape, iconBtn, svg, symbol, toggle, help as info, type Sign } from './icons'
 import { books, canBind, summary } from '../chronicle'
 
 const releases = 'https://github.com/mxzinke/auenwacht/releases/latest'
-const landNames = { march: 'Hirschmark', aue: 'Flussaue', forst: 'Königsforst' }
 const modeNames = {
   realm: 'Das eigene Lehen',
   campaign: 'Die Grenzwacht',
@@ -22,7 +27,6 @@ const modeNames = {
   duel: 'Zweikampf',
   skirmish: 'Die Bannerwacht',
 }
-export const landscapeName = (s: Land) => landNames[s]
 const button = (act: string, t: string, accent = false, icon?: Sign, disabled = false) =>
   action(act, t, (icon ? svg(icon) : '') + t, 'choice' + (accent ? ' primary' : ''), disabled, '')
 const title = (t: string, prev: boolean | string = false, canClose = true) =>
@@ -44,16 +48,10 @@ function mapChoice(a: App) {
         action(
           'land:' + l,
           landNames[l],
-          '<i class="map-image ' +
-            l +
-            '"></i><b>' +
-            landNames[l] +
-            '</b><small>' +
-            (i ? 'Weite Lichtungen und Waldflanken' : 'Eine Brücke und zwei Pässe') +
-            '</small>',
+          '<i class="map-image ' + l + '"></i><b>' + landNames[l] + '</b>',
           'map-option ' + (a.settings.startLand === l ? 'lit' : ''),
           false,
-          ''
+          i ? 'Weite Lichtungen und Waldflanken' : 'Eine Brücke und zwei Pässe'
         )
       )
       .join('') +
@@ -124,37 +122,6 @@ function library(a: App) {
     '</p>'
   )
 }
-const offers = {
-  mac: ['Für Euren Mac', 'Ausgabe für daheim laden'],
-  linux: ['Für daheim', 'Ausgabe für Linux laden'],
-  computer: ['Für daheim', 'Auf Mac und Linux spielen'],
-  ipad: ['Auf dem iPad behalten', 'Zum Home-Bildschirm'],
-  tablet: ['Für unterwegs', 'Zum Startbildschirm'],
-}
-
-export function heraldBanner(a: App) {
-  const e = a.edition
-  if (a.net || a.room || a.modal || !a.intro) return ''
-  const note = e.ready
-    ? !e.later && ['Neue Ausgabe', 'Botschaft des Herolds']
-    : !e.hidden && e.suggest && offers[e.suggest]
-  if (!note) return ''
-  const [name, text] = note
-  return (
-    '<div class="herald">' +
-    action(
-      e.ready ? 'dialog:herald' : 'dialog:install',
-      name + ' · ' + text,
-      svg(e.ready ? 'mark' : 'download') + '<span><b>' + name + '</b><small>' + text + '</small></span>',
-      'news',
-      false,
-      ''
-    ) +
-    iconBtn('edition:later', 'Hinweis schließen', 'close', 'tiny') +
-    '</div>'
-  )
-}
-
 function installation(a: App) {
   const e = a.edition
   let body: string
@@ -250,7 +217,7 @@ const channels: [string, string][] = [
   ['song', 'Saitenspiel'],
   ['land', 'Welt'],
   ['voices', 'Stimmen'],
-  ['signals', 'Befehle und Kampf'],
+  ['signals', 'Kampf'],
 ]
 function settings(a: App) {
   const s = a.settings
@@ -263,13 +230,21 @@ function settings(a: App) {
         option('quality:' + v, i ? styles[i - 1] : 'Automatisch', i ? !s.auto && s.quality === v : s.auto)
       )
       .join('') +
-    '</div><p class="fine">' +
-    (s.auto
-      ? 'Der Maler richtet sich nach Eurem Gerät. Zurzeit malt er ' +
-        styles[grades.indexOf(s.quality)].toLowerCase() +
-        '.'
-      : 'Stockt das Bild, genügt oft eine Stufe weniger.') +
-    '</p><h3>Klang</h3>' +
+    '</div>' +
+    '<div class="spread">' +
+    (s.auto ? '<b>' + styles[grades.indexOf(s.quality)] + '</b>' : '') +
+    info(s.auto ? 'Der Maler richtet sich nach Eurem Gerät.' : 'Stockt das Bild, genügt oft eine Stufe weniger.') +
+    (a.net
+      ? ''
+      : action(
+          'probe',
+          'Bild messen',
+          svg('time') + ' Bild messen · ≈ 3 min',
+          'choice',
+          false,
+          'Sichert die Partie und ermittelt die passende Stufe.'
+        )) +
+    '</div>' +
     toggle('sound', 'Klang', '', s.sound) +
     '<div class="tuning' +
     (s.sound ? '' : ' off') +
@@ -293,6 +268,9 @@ function settings(a: App) {
       .join('') +
     '</div><h3>Bedienung</h3>' +
     toggle('tips', 'Hinweise', 'Der Vogt nennt Euch den nächsten Schritt.', s.tips) +
+    (a.world && 'calm' in a.world
+      ? toggle('calm', 'Ruhige Bewegung', 'Trupps schwanken und schwenken weniger.', s.calm)
+      : '') +
     (document.fullscreenEnabled ? toggle('full', 'Vollbild', '', !!document.fullscreenElement) : '')
   )
 }
@@ -321,7 +299,7 @@ function menu(a: App) {
       : entry('dialog:new', 'mark', 'Neue Partie') +
         entry('dialog:lan', 'people', 'Zu zweit') +
         entry('dialog:restore', 'book', 'Chroniken')) +
-    (named && !a.net ? entry('hide', 'eye', 'Nur zuschauen', 'Antippen holt die Tafeln zurück') : '') +
+    (named && !a.net ? entry('hide', 'eye', 'Nur zuschauen', '') : '') +
     entry('dialog:view', 'menu', 'Einstellungen') +
     (a.edition.ready && !a.net ? entry('dialog:herald', 'spark', 'Neue Ausgabe', 'Liegt bereit') : '') +
     entry('dialog:about', 'info', 'Über das Spiel') +
@@ -329,10 +307,10 @@ function menu(a: App) {
     (a.net
       ? 'Der Zweikampf geht derweil weiter.'
       : a.savedAt
-        ? 'Zuletzt gesichert um ' +
+        ? 'Gesichert · ' +
           new Date(a.savedAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) +
           ' Uhr'
-        : 'Der Schreiber sichert Euer Spiel von allein.') +
+        : 'Automatische Sicherung') +
     '</p>'
   )
 }
@@ -365,7 +343,7 @@ function about(a: App) {
       : '') +
     '<details class="entry"><summary>' +
     svg('tablet') +
-    '<span><b>Lizenzen</b><small>Von wem wir uns etwas geliehen haben</small></span></summary><div>' +
+    '<span><b>Lizenzen</b></span></summary><div>' +
     Object.entries(licences)
       .map(([file, name]) => '<a href="./licenses/' + file + '.txt" target="_blank" rel="noopener">' + name + '</a>')
       .join('') +
@@ -376,26 +354,19 @@ function about(a: App) {
 }
 function fresh(a: App) {
   const tale = (act: string, name: string, note: string, picture: number) =>
-    action(
-      act,
-      name,
-      symbol(picture) + '<span><b>' + name + '</b><small>' + note + '</small></span>' + svg('right'),
-      'item',
-      false,
-      ''
-    )
+    action(act, name, symbol(picture) + '<span><b>' + name + '</b></span>' + svg('right'), 'item', false, note)
   return (
     title('Neue Partie', !a.intro) +
-    '<div class="scenarios">' +
+    '<div class="scenarios main-story">' +
     tale(
       'start:realm',
       'Das eigene Lehen',
       'Ein Wohnturm, die weite Hirschmark und so viel Zeit, wie Ihr wollt.',
       12
     ) +
-    '</div><h3>Mitten im Geschehen</h3><div class="scenarios">' +
+    '</div><h3>Chroniken</h3><div class="scenarios">' +
     stories.map((s, i) => tale('excerpt:' + i, s.name, s.short, i ? 13 : 2)).join('') +
-    '</div><h3>Kurze Partien im Tal</h3>' +
+    '</div><h3>Tal</h3>' +
     mapChoice(a) +
     '<div class="scenarios">' +
     tale(
@@ -406,7 +377,7 @@ function fresh(a: App) {
     ) +
     tale('start:skirmish', 'Die Bannerwacht', 'Streitet mit dem Vogt von Rotenfels um drei Banner.', 7) +
     tale('start:free', 'Freies Spiel', 'Volle Speicher, kein Feind. Nur Euer eigenes Horn ruft zur Schlacht.', 8) +
-    '</div><p class="fine">Eure bisherige Partie liegt danach bei den Chroniken.</p>'
+    '</div><p class="fine">Bisherige Partie → Chroniken</p>'
   )
 }
 
@@ -429,7 +400,7 @@ function help(a: App) {
     writ(
       'An die Herrschaft von ' + escape(a.homeName),
       a.state.realm
-        ? '<p>Am Anfang steht nur Euer Wohnturm. Oben links findet Ihr meinen ersten Auftrag. Wählt <b>Forsthaus planen</b>, prüft meinen Vorschlag am Waldrand und gebt den Bau frei. Ihr könnt auch selbst einen anderen Ort wählen.</p><p>Ruft ein Dorf um Hilfe, schicke ich die Wache von allein. Wollt Ihr sie selbst führen, so sagt es mir bei der <b>Wache</b>.</p>'
+        ? '<p>Mein Rat? Erst ein Forsthaus am Waldrand. Von schöner Aussicht allein wird kein Balken gerade.</p>'
         : a.state.mode === 'campaign'
           ? '<p>Am Tor steht die Wache, doch der Schmied fehlt uns noch. Weist ihm die Wiese östlich der Burg zu. Gebt ihm Eisen und Eichenholz für die ersten Schilde.</p><p>In der Grenzwacht bleiben uns vier Minuten, bis der Vogt von Rotenfels seine Schar entsendet.</p>'
           : a.state.mode === 'free'
@@ -441,18 +412,36 @@ function help(a: App) {
       a.homeName
     ) +
     '<div class="guide">' +
+    fold(
+      'input',
+      'Handgriffe',
+      '<p>Symbole mit der Maus überfahren oder lange drücken. Ein Tipp auf das Fragezeichen erklärt die Tafel.</p><dl><dt>Über das Land</dt><dd>Ziehen oder W A S D</dd><dt>Blick wenden</dt><dd>Q und E, rechte Maustaste ziehen oder zwei Finger drehen</dd><dt>Blick neigen</dt><dd>Windrose auf und ab ziehen oder Bild auf und Bild ab</dd><dt>Nach Norden</dt><dd>Windrose antippen oder N</dd><dt>Näher heran</dt><dd>Rad oder zwei Finger</dd><dt>Mit der Schar ziehen</dt><dd>Trupp wählen und F drücken. F erneut oder ziehen, um den Blick zu lösen.</dd><dt>Mehrere Trupps</dt><dd>Wache und Schar bilden oder Umschalt und wählen</dd><dt>Schar einteilen</dt><dd>Umschalt und 7, 8 oder 9</dd><dt>Schar rufen</dt><dd>7, 8 oder 9</dd><dt>Weiteres Ziel</dt><dd>Marschweg verlängern oder Umschalt und rechte Taste</dd><dt>Bauplan drehen</dt><dd>R</dd><dt>Weiterbauen</dt><dd>Umschalt halten</dd><dt>Bauen, Volk, Wache, Hof, Karte</dt><dd>1 bis 5</dd><dt>Alle zur Wacht</dt><dd>G</dd><dt>Zeit anhalten</dt><dd>Leertaste · nur allein</dd><dt>Zum Burghof</dt><dd>Pos1</dd><dt>Zurück</dt><dd>Esc oder rechte Taste</dd><dt>Freie Sicht</dt><dd>H</dd></dl>',
+      'menu'
+    ) +
+    fold(
+      'building',
+      'Bauen & Versorgung',
+      '<h3>Vom Korn zum Laib</h3><p>Die Bauern bringen Korn, der Müller mahlt Mehl, die Backstube liefert Brot. Am Ufer bringen die Fischer Speise ohne Umweg. Wählt ein Haus, um den Weg seiner Träger zu sehen. Pflaster spart Zeit. Bei einer Erzader lohnt sich eine Mine.</p><h3>Vom Baugrund</h3><p>Weist dem Bauherrn mit dem Finger eine Stelle zu. Vor dem ersten Spatenstich zeigt er Euch Haus und Weg. Dreht den Bauplan mit dem runden Pfeil oder mit R. Tippt auf „Bauen“ oder noch einmal auf denselben Grund.</p><h3>Von Mauern und Toren</h3><p>Zieht die Mauer von einem Pfosten zum nächsten. Wählt das Torhaus, setzt das Tor und führt die Mauer am selben Pfosten weiter. Wählt ein Mauerstück, um ein Tor einzusetzen oder es auszubessern. Der Schmied liefert das Fallgitter. Eure Träger dürfen auch bei geschlossenem Tor zum Markt.</p>',
+      'hammer'
+    ) +
+    fold(
+      'fighting',
+      'Wache',
+      '<h3>Vom Schmied</h3><p>Wählt einen Trupp, dann Schild oder Kettenhemd. Schilde fangen Pfeile ab, Kettenhemden mildern jeden Treffer und machen den Marsch mühsamer. Liegt schon ein Stück auf dem Amboss, könnt Ihr es einem Trupp zuteilen.</p><h3>Von Speeren und Bögen</h3><p>Ruft Eure Wache. Ein Wink mit der rechten Taste oder ein Fingertipp schickt sie an ihr Ziel. Weist Eurer Schar einen Gegner, ein Tor oder eine Werkstatt als Ziel. Schützen sehen vom Hügel weiter. Im Wald bieten die Bäume Deckung.</p><p>Auf Wache fangen Speerträger Feinde binnen sechseinhalb Schritt ab. Mit „Halten“ bleiben sie an Ort und Stelle. Beim Wechsel der Schlachtordnung ruhen die Waffen kurz. Ein Überfall bringt bis zu sechs Waren und legt die Arbeit für 45 Sekunden lahm.</p><h3>Auf den Zinnen</h3><p>Wählt einen fertigen Wachturm oder den ausgebauten Wehrgang und ruft die Bogenschützen hinauf. Ein Trupp findet Deckung und schießt drei Schritt weiter. Fällt der Turm, sind die Männer verwundet. Ein neuer Marschbefehl ruft sie ins Feld zurück.</p>' +
+        (a.state.realm
+          ? ''
+          : '<h3>Die Bannerwacht</h3><p>Haltet zwei der drei Banner für insgesamt zwei Minuten. Speere und Bögen brauchen acht ungestörte Sekunden, um ein Banner zu hissen. Umkämpfte Banner zählen für niemanden. Auch das Tor der Gegenburg bringt den Sieg.</p>'),
+      'shield'
+    ) +
     (a.state.realm
-      ? '<h3>Über die Hirschmark</h3><p>Die Karte zeigt Euch Sterne. Wählt einen davon und entsendet die Wache, um den Ort zu erkunden. An einer Ruine könnt Ihr eine weitere Burg gründen. Gebt jeder Burg unter „Burg“ ihren eigenen Namen.</p><h3>Vom Hof und von den Häusern</h3><p>Am Hof liegen Eure Briefe. Was eilt, kommt mit rotem Siegel an den Rand des Tisches. Erfüllt Bitten, rettet Dörfer und schließt Bündnisse. Wo Ihr nicht selbst entscheiden wollt, entscheidet der Vogt. Baut den Wohnturm zur Ringburg aus, damit der Saal ein Hochzeitsfest aufnehmen kann.</p><h3>Vom Herzen des Volkes</h3><p>Das Herz neben den Vorräten zeigt, wie die Leute von Euch denken. Volle Teller, warme Stuben, sichere Wege und gerechte Urteile öffnen es. Dann ziehen Familien rascher zu, und die Arbeit geht leichter von der Hand. Unter „Volk“ erfahrt Ihr die Gründe.</p><h3>Vom Ritter zum Fürsten</h3><p>Am Hof steht unter „Rat“, was zum nächsten Titel fehlt. Einen Titel nimmt Euch niemand wieder ab.</p>'
+      ? fold(
+          'realm',
+          'Hirschmark & Hof',
+          '<h3>Über die Hirschmark</h3><p>Die Karte zeigt Euch Sterne. Wählt einen davon und entsendet die Wache, um den Ort zu erkunden. An einer Ruine könnt Ihr eine weitere Burg gründen. Gebt jeder Burg unter „Burg“ ihren eigenen Namen.</p><h3>Vom Hof und von den Häusern</h3><p>Am Hof liegen Eure Briefe. Was eilt, kommt mit rotem Siegel an den Rand des Tisches. Erfüllt Bitten, rettet Dörfer und schließt Bündnisse. Wo Ihr nicht selbst entscheiden wollt, entscheidet der Vogt. Baut den Wohnturm zum Palas aus, damit der Saal ein Hochzeitsfest aufnehmen kann.</p><h3>Vom Herzen des Volkes</h3><p>Das Herz neben den Vorräten zeigt, wie die Leute von Euch denken. Volle Teller, warme Stuben, sichere Wege und gerechte Urteile öffnen es. Dann ziehen Familien rascher zu, und die Arbeit geht leichter von der Hand. Unter „Volk“ erfahrt Ihr die Gründe.</p><h3>Vom Ritter zum Fürsten</h3><p>Am Hof steht unter „Rat“, was zum nächsten Titel fehlt. Einen Titel nimmt Euch niemand wieder ab.</p><h3>Vom Erz zum Schwert</h3><p>Der Steinmetz haut Quader. Ein Bergwerk an einer Ader fördert Eisen-, Kupfer- oder Silbererz, der Köhler brennt Kohle, die Schmelzhütte macht Metall daraus. Wählt eine Werkstatt, um ihr Werk festzulegen. Sonst entscheidet der Meister nach dem Lager.</p><h3>Vom Baumeister</h3><p>Kirche, Münster und Burgausbau brauchen einen Baumeister. Er nimmt Handgeld und alle zwei Minuten Lohn und holt jeden Abschnitt erst aus dem Lager, wenn er beginnt. Fehlt etwas, ruht der Bau. Mitten im Bau wechselt man ihn nicht.</p><h3>Von Fehden</h3><p>Ein Fehdebrief nennt Tag, Forderung und Heer. Zahlt Ihr, ist Ruhe bis zum nächsten Brief. Sonst lagert das Heer sichtbar an der Straße und lässt sich dort stellen, ehe es marschiert. Beim ersten Mal führt der Vogt die Wache vor, danach steht Ihr selbst am Tor. Wer oft genug verliert, schwört Urfehde.</p><h3>Von Sold und Drill</h3><p>Alle zwei Minuten will die Wache Sold. Bleibt er aus, kämpft sie schlechter, und beim zweiten Mal zieht ein Trupp ab. Auf dem Übungsplatz lernt jeder Trupp eine Schule. Über dem Tor hilft ein Pechkessel, jeder Guss kostet ein Pech.</p>',
+          'crown'
+        )
       : '') +
-    '<h3>Vom Korn zum Laib</h3><p>Die Bauern bringen Korn, der Müller mahlt Mehl, die Backstube liefert Brot. Am Ufer bringen die Fischer Speise ohne Umweg. Wählt ein Haus, um den Weg seiner Träger zu sehen. Pflaster spart Zeit. Bei einer Erzader lohnt sich eine Mine.</p>' +
-    '<h3>Vom Baugrund</h3><p>Weist dem Bauherrn mit dem Finger eine Stelle zu. Vor dem ersten Spatenstich zeigt er Euch Haus und Weg. Dreht den Bauplan mit dem runden Pfeil oder mit R. Tippt auf „Bauen“ oder noch einmal auf denselben Grund.</p><h3>Von Mauern und Toren</h3><p>Zieht die Mauer von einem Pfosten zum nächsten. Wählt das Torhaus, setzt das Tor und führt die Mauer am selben Pfosten weiter. Wählt ein Mauerstück, um ein Tor einzusetzen oder es auszubessern. Der Schmied liefert das Fallgitter. Eure Träger dürfen auch bei geschlossenem Tor zum Markt.</p>' +
-    '<h3>Vom Schmied</h3><p>Wählt einen Trupp, dann Schild oder Kettenhemd. Schilde fangen Pfeile ab, Kettenhemden mildern jeden Treffer und machen den Marsch mühsamer. Liegt schon ein Stück auf dem Amboss, könnt Ihr es einem Trupp zuteilen.</p><h3>Von Speeren und Bögen</h3><p>Ruft Eure Wache. Ein Wink mit der rechten Taste oder ein Fingertipp schickt sie an ihr Ziel. Weist Eurer Schar einen Gegner, ein Tor oder eine Werkstatt als Ziel. Schützen sehen vom Hügel weiter. Im Wald bieten die Bäume Deckung.</p>' +
-    '<p>Auf Wache fangen Speerträger Feinde binnen sechseinhalb Schritt ab. Mit „Halten“ bleiben sie an Ort und Stelle. Beim Wechsel der Schlachtordnung ruhen die Waffen kurz. Ein Überfall bringt bis zu sechs Waren und legt die Arbeit für 45 Sekunden lahm.</p>' +
-    '<h3>Auf den Zinnen</h3><p>Wählt einen fertigen Wachturm oder den ausgebauten Wehrgang und ruft die Bogenschützen hinauf. Ein Trupp findet Deckung und schießt drei Schritt weiter. Fällt der Turm, sind die Männer verwundet. Ein neuer Marschbefehl ruft sie ins Feld zurück.</p>' +
-    (a.state.realm
-      ? ''
-      : '<h3>Die Bannerwacht</h3><p>Haltet zwei der drei Banner für insgesamt zwei Minuten. Speere und Bögen brauchen acht ungestörte Sekunden, um ein Banner zu hissen. Umkämpfte Banner zählen für niemanden. Auch das Tor der Gegenburg bringt den Sieg.</p>') +
-    '<h3>Handgriffe</h3><dl><dt>Über das Land</dt><dd>Ziehen oder W A S D</dd><dt>Blick wenden</dt><dd>Q und E, rechte Maustaste ziehen oder zwei Finger drehen</dd><dt>Blick neigen</dt><dd>Windrose auf und ab ziehen oder Bild auf und Bild ab</dd><dt>Nach Norden</dt><dd>Windrose antippen oder N</dd><dt>Näher heran</dt><dd>Rad oder zwei Finger</dd><dt>Mit der Schar ziehen</dt><dd>Trupp wählen und F drücken. F erneut oder ziehen, um den Blick zu lösen.</dd><dt>Mehrere Trupps</dt><dd>Wache und Schar bilden oder Umschalt und wählen</dd><dt>Schar einteilen</dt><dd>Umschalt und 7, 8 oder 9</dd><dt>Schar rufen</dt><dd>7, 8 oder 9</dd><dt>Weiteres Ziel</dt><dd>Marschweg verlängern oder Umschalt und rechte Taste</dd><dt>Bauplan drehen</dt><dd>R</dd><dt>Weiterbauen</dt><dd>Umschalt halten</dd><dt>Bauen, Volk, Wache, Hof, Karte</dt><dd>1 bis 5</dd><dt>Alle zur Wacht</dt><dd>G</dd><dt>Zeit anhalten</dt><dd>Leertaste · nur allein</dd><dt>Zum Burghof</dt><dd>Pos1</dd><dt>Zurück</dt><dd>Esc oder rechte Taste</dd><dt>Freie Sicht</dt><dd>H</dd></dl></div>' +
+    '</div>' +
     '<div class="row">' +
     button('dismiss', a.intro ? 'Zurück' : a.state.realm ? 'Ins Land' : 'Ins Tal', true, 'check') +
     '</div>'
@@ -766,6 +755,16 @@ export function dialog(a: App) {
       return about(a)
     case 'post':
       return letterCard(a)
+    case 'feud':
+      return feudLetter(a)
+    case 'plot':
+      return plotLetter(a)
+    case 'linden':
+      return lindenPage(a)
+    case 'charter':
+      return charterPage(a)
+    case 'masters':
+      return mastersDialog(a)
     case 'new':
       return fresh(a)
     case 'help':
@@ -855,6 +854,16 @@ export function dialog(a: App) {
         button('confirm-farewell', 'Ziehen lassen', true) +
         '</div>'
       )
+    case 'raze': {
+      const sel = a.selected
+      return (
+        title('Ganzen Zug abtragen?') +
+        '<p>Alle verbundenen Abschnitte und Tore kommen weg. Die Hälfte des Materials kehrt zurück, bei beschädigten Stücken weniger.</p><div class="row">' +
+        button('dismiss', 'Stehen lassen') +
+        (sel?.type === 'wall' ? button('raze:' + sel.id, 'Abtragen', true) : '') +
+        '</div>'
+      )
+    }
     case 'erase':
       return (
         title('Gebäude abreißen?') +

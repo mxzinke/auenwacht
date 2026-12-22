@@ -32,8 +32,13 @@ export function floor(
   const body = points.map((v): Vec => {
     const f = 0.84 + 0.3 * noise3(v, 1.7, seed)
     const r = Math.min(1, Math.hypot(v[0], v[2]))
-    const y =
-      v[1] > 0 ? (0.035 * (0.4 + noise3(v, 3.1, seed)) + lift) * (1 - r * r) - (0.085 + lift) * r ** 4 : v[1] * 0.14
+    if (v[1] < 0 && r > 0.01) {
+      // On a slope the lower edge runs out as a bank of earth, not as the
+      // dark underside of a plate.
+      const out = (1 + 0.3 * (1 - r)) / r
+      return [x + v[0] * out * w * f, -0.085 - lift - 0.55 * (1 - r), z + v[2] * out * d * f]
+    }
+    const y = v[1] > 0 ? (0.035 * (0.4 + noise3(v, 3.1, seed)) + lift) * (1 - r * r) - (0.085 + lift) * r ** 4 : -0.6
     return [x + v[0] * w * f, y, z + v[2] * d * f]
   })
   const inner = paint(tone),

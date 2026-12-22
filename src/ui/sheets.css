@@ -1034,3 +1034,332 @@ input:not([type]) {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Gold line drawings mark a value. Painted goods are always quantities. */
+.stats,
+.stat,
+.castle-title,
+.foldout > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stats {
+  gap: 6px 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 6px 0;
+  margin-top: 4px;
+  font-weight: 550;
+}
+.stat {
+  display: inline-flex;
+  gap: 5px;
+  line-height: 1.2;
+  font-size: 15px;
+}
+.stat .sign,
+.castle-title .sign,
+.explain .sign,
+.foldout > summary > .sign:first-child,
+.toggle .sign {
+  color: var(--accent);
+}
+.stat.short,
+.stat.short .sign {
+  color: var(--alarm);
+}
+.stat .sign {
+  width: 18px;
+  height: 18px;
+}
+.explain {
+  width: 32px;
+  height: 32px;
+}
+.foldout {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+}
+.foldout > summary {
+  list-style: none;
+  min-height: 46px;
+  cursor: pointer;
+  border-radius: var(--r-s);
+}
+.foldout > summary::-webkit-details-marker {
+  display: none;
+}
+.foldout > summary:hover {
+  background: var(--veil);
+}
+.foldout > summary > b,
+.castle-title > span {
+  flex: 1;
+}
+.foldout[open] > summary > .sign:last-child {
+  transform: rotate(180deg);
+}
+#panel .toggle {
+  margin: 6px 0;
+  min-height: 44px;
+  border-block: 1px solid var(--line);
+}
+.toggle .sign {
+  margin-right: 5px;
+}
+#panel .army-entry {
+  padding: 7px 10px;
+  min-width: 0;
+}
+.army-entry small,
+.order small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 7px;
+  margin-top: 3px;
+  min-height: 18px;
+  font-size: 14px;
+}
+.army-entry .meter {
+  margin-top: 5px;
+}
+.army-entry .stat,
+.order small .stat {
+  font-size: 14px;
+  gap: 2px;
+}
+.army-entry .stat .sign,
+.order .stat .sign {
+  width: 15px;
+  height: 15px;
+}
+.army-entry:disabled,
+.choice:disabled:has(.short),
+.item:disabled:has(.short),
+.deal:disabled:has(.short) {
+  opacity: 1;
+  color: var(--soft);
+}
+.item.order,
+.army-entry {
+  background: var(--veil);
+}
+.item.order {
+  padding: 8px;
+  gap: 6px;
+}
+.item.order > :is(.model, .relic) {
+  width: 30px;
+  height: 30px;
+}
+#panel .choice.primary:disabled {
+  color: var(--soft);
+  background: var(--veil);
+  opacity: 1;
+}
+.order > span > .stat.short {
+  display: flex;
+  margin-top: 3px;
+}
+#panel .choice {
+  padding-inline: 10px;
+}
+#panel .build-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.order .cost {
+  gap: 2px 6px;
+}
+.order .cost .relic {
+  width: 18px;
+  height: 18px;
+}
+.item.order b {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.castle-title .model {
+  width: 54px;
+  height: 54px;
+}
+.army-entry:not(:disabled):hover,
+.foldout > summary:hover {
+  background: var(--veil-2);
+}
+#toast .sign {
+  margin-right: 7px;
+  color: var(--accent);
+}
+#toast.warning .sign {
+  color: var(--alarm);
+}
+#panel:not(.p-build) .panel-top {
+  background: linear-gradient(180deg, #1d2223 75%, transparent);
+  padding-bottom: 4px;
+  margin-inline: -10px;
+  padding-inline: 10px 3px;
+}
+#panel:not(.p-build) .panel-top h2 {
+  overflow-wrap: anywhere;
+}
+#panel:not(.p-build) {
+  --glass: rgb(18 24 26 / 0.94);
+}
+.guild-heading small {
+  margin-left: auto;
+  font-family: var(--sans);
+  font-weight: 550;
+}
+#panel.p-guilds .choice {
+  font-size: 15px;
+  gap: 6px;
+  padding-inline: 6px;
+}
+#panel.p-guilds .edict {
+  margin-top: 12px;
+  padding-top: 10px;
+}
+#panel .tabs:not(.shelf-top .tabs) .tab {
+  flex: 1;
+  padding-inline: 7px;
+}
+.exchange {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.exchange .deal {
+  padding-inline: 6px;
+}
+.exchange .deal .stat {
+  gap: 0;
+}
+#panel .route-list {
+  margin-top: 4px;
+}
+#panel .route {
+  min-width: 0;
+}
+#panel .route .model {
+  width: 40px;
+  height: 40px;
+}
+#panel .edict > h3:has(.explain) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#panel .army-entry {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 0 6px;
+  align-items: center;
+}
+.army-entry > :is(.model, .relic) {
+  width: 30px;
+  height: 30px;
+}
+.army-entry > .meter {
+  grid-column: 1/-1;
+}
+.army-entry b {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.army-entry small:empty {
+  display: none;
+}
+#panel .house-tabs .tab:has(.wax) {
+  flex: 1;
+  justify-content: center;
+  padding: 4px;
+}
+#panel .house-tabs .wax {
+  width: 38px;
+}
+.foldout .wax {
+  width: 34px;
+}
+.foldout > summary .cost {
+  max-width: 48%;
+}
+.foldout .row .choice {
+  flex: 1;
+}
+#panel .parish-work {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+}
+#dialog.d-new .scenarios:not(.main-story) {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 5px;
+}
+.d-new .item {
+  background: var(--veil);
+  gap: 8px;
+}
+.d-new .scenarios .relic {
+  width: 36px;
+  height: 36px;
+}
+.d-new .item > .sign {
+  display: none;
+}
+#dialog.d-new h3,
+#dialog.d-view h3 {
+  margin-top: 14px;
+}
+#panel .choice.ration.primary:disabled {
+  background: var(--accent);
+  color: var(--ink);
+}
+#panel .foldout[open] > summary {
+  color: #ffdf9d;
+}
+#panel .army-entry .stat .sign {
+  width: 14px;
+  height: 14px;
+}
+#panel .army-entry small {
+  gap: 3px 6px;
+}
+#panel .army-entry .stat {
+  gap: 1px;
+}
+.recipe.automatic .what {
+  min-width: 94px;
+}
+.recipe.automatic .cost {
+  gap: 4px;
+}
+
+/* The longest workshop names share their header with three controls. */
+#panel .panel-top:has([data-do^='demolish:']) {
+  gap: 5px;
+}
+#panel .panel-top:has([data-do^='demolish:']) h2 {
+  font-size: 21px;
+  hyphens: auto;
+}
+@media (min-width: 641px) and (max-width: 900px) {
+  .shelf:has(> :nth-child(6)) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .shelf:has(> :nth-child(6)) .ware {
+    max-width: none;
+  }
+}
+@media (pointer: coarse) and (min-width: 901px) and (max-width: 1240px) and (max-height: 850px) {
+  #panel:not(.p-build) {
+    padding-block: 10px 12px;
+  }
+  #panel:not(.p-build) .panel-top {
+    top: -10px;
+  }
+  #panel.p-guilds .edict {
+    margin-top: 8px;
+    padding-top: 6px;
+  }
+}

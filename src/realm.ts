@@ -95,6 +95,35 @@ export interface Linden {
   trusted: boolean[]
 }
 
+export type AirKind = 'clear' | 'clouds' | 'rain' | 'thunder' | 'gale' | 'fog' | 'snow' | 'blizzard'
+/** The weather by the rules. See crates/engine/src/realm/sky.rs. */
+export interface Sky {
+  kind: AirKind
+  since: number
+  until: number
+  /** 0 to 100. */
+  wind: number
+  /** Wetness of the ground, 0 to 100. */
+  wet?: number
+  /** Snow on the ground, 0 to 100. */
+  snow?: number
+  /** What the gathering clouds will bring. */
+  ahead: AirKind | null
+  bolts: { tick: number; at: Point; hit: number | null }[]
+}
+
+/** Wolves on their way to a fold. See crates/engine/src/realm/wild.rs. */
+export interface Pack {
+  count: number
+  step: 'stalking' | 'feeding' | 'fleeing'
+  at: Point
+  /** From the edge of the woods to the fold, and how far they have come. */
+  road: Point[]
+  gone: number
+  site: number
+  until: number
+}
+
 /** Mischief without a letter. See crates/engine/src/realm/plots.rs. */
 export interface Plot {
   id: number
@@ -245,6 +274,8 @@ export interface March {
     tuition: Goods
     lesson: number
   }
+  sky: { kinds: AirKind[]; effects: string[]; spire: number }
+  wild: { trot: number; flight: number }
   plots: { clues: string[]; patience: number; nerves: number; bounty: number }
   feuds: {
     lords: { key: LordKey; name: string; pride: number }[]
@@ -375,13 +406,15 @@ export interface Realm {
     lacks: number | null
   }
   feuds: {
-    foes: { met: number; beaten: number; paid: number; sworn: boolean }[]
+    foes: { met: number; beaten: number; paid: number; sworn: boolean; smug: boolean }[]
     current: Feud | null
     next: number
     count: number
     letter: { id: number; lord: number; tone: Tone; tick: number; spoils: Goods } | null
   }
   plots: Plots
+  sky: Sky
+  wild?: { pack: Pack | null; driven: number; lost: number }
   /** Buildings introduced so far. A hint for the menu, never a lock. */
   known: Kind[]
   linden: Linden
@@ -446,7 +479,7 @@ export const seasons = ['Frühling', 'Sommer', 'Herbst', 'Winter']
 export const seasonIndex = (s: State, m: March) => Math.floor(s.tick / (m.year / 4))
 export const season = (s: State, m: March) =>
   seasons[seasonIndex(s, m) % 4] + ' ' + (1404 + Math.floor(s.tick / m.year))
-export const rankName = ['Wohnturm', 'Ringburg', 'Steinburg']
+export const rankName = ['Wohnturm', 'Palas', 'Steinburg']
 
 export const masonry = (s: State, ticks: number) => (s.realm?.diet.seals[3] === 1 ? Math.ceil(ticks / 2) : ticks)
 export function buildingTime(s: State, b: Building, building = 0) {

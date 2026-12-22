@@ -1,4 +1,4 @@
-import { type Kind } from '../state'
+import { type Kind, radius } from '../state'
 import { HouseKit, planter, windowBox } from './details'
 import { type Kit, type Vec } from './kit'
 import { Skin } from './materials'
@@ -17,6 +17,7 @@ const guilds: Partial<Record<Kind, number>> = {
   mill: 0,
   bakery: 0,
   fisher: 0,
+  hunter: 0,
   woodcutter: 1,
   quarry: 1,
   mason: 1,
@@ -58,6 +59,7 @@ const housed: Kind[] = [
   'stable',
   'fisher',
   'barn',
+  'hunter',
 ]
 
 /** Where a sign hangs: the front corner of the body, or a post in the yard. */
@@ -65,7 +67,9 @@ function corner(kind: Kind): { x: number; z: number; y: number; wall: boolean } 
   const b = body(kind)
   if (b && housed.includes(kind))
     return { x: b[0] + 0.02, z: b[1] + 0.02, y: Math.min(b[2] - 0.15, 1.55), wall: true }
-  return { x: 1.25, z: 1.35, y: 1.25, wall: false }
+  // Yards: the outer front corner of the plot, clear of roofs and rows.
+  const q = radius(kind) * 0.72
+  return { x: q, z: q * 1.04, y: 1.25, wall: false }
 }
 
 /** The guild's mark in gold on a painted board. */
@@ -232,8 +236,10 @@ export function master(m: HouseKit, kind: Kind, seed: number) {
         planter(m, 0, 0.1, 0.52)
         roof(m, 0, 0.57, 0.15, 0.74, 0.58, 0.26, 0xa3452a, Skin.Tile)
       })
-    pennant(m, -w - 0.3, d + 0.3, e + 1.3, g, seed, -1)
-  } else pennant(m, -c.x, c.z * 0.8, 2.4, g, seed)
+    // The mill's sails sweep the front, so its banner stands behind.
+    if (kind === 'mill') pennant(m, -w - 0.3, -d - 0.3, e + 1.3, g, seed, -1)
+    else pennant(m, -w - 0.3, d + 0.3, e + 1.3, g, seed, -1)
+  } else pennant(m, -c.x, c.z, 2.4, g, seed, -1)
 }
 
 /** A ripe workshop: a raw board with a burnt mark by the door. */
@@ -282,15 +288,23 @@ export function abandon(m: HouseKit, kind: Kind, seed: number) {
   m.fires.length = 0
   const b = body(kind) ?? [1.2, 1.0, 1.4]
   m.finish(k => {
-    for (let i = 0; i < 9; i++)
-      tussock(k, r.n(-b[0], b[0]), 0, b[1] + r.n(0.12, 0.5), r.n(0.12, 0.22), seed + i, 0x6d7f3a)
-    implement(k, 'broom', [b[0] * 0.3, 0.02, b[1] + 0.5], [b[0] * 0.3 + 0.7, 0.03, b[1] + 0.62])
-    rope(k, [-b[0] * 0.4, 0.03, b[1] + 0.35], [-b[0] * 0.1, 0.03, b[1] + 0.55], 0.01)
+    // Weeds come up before the door, a broom lies where it was dropped.
+    const d = m.doors[0] ?? { at: [-b[0] * 0.4, 0, b[1]] as Vec, yaw: 0, w: 0.6, h: 1 }
+    k.at(d.at[0], 0, d.at[2], d.yaw, () => {
+      for (let i = 0; i < 9; i++)
+        tussock(k, r.n(-d.w - 0.3, d.w + 0.3), 0, r.n(0.18, 0.55), r.n(0.12, 0.22), seed + i, 0x6d7f3a)
+      implement(k, 'broom', [d.w * 0.6, 0.02, 0.45], [d.w * 0.6 + 0.7, 0.03, 0.6])
+      rope(k, [-d.w * 0.8, 0.03, 0.3], [-d.w * 0.2, 0.03, 0.55], 0.01)
+    })
   })
-  // Two boards nailed across the door.
-  const x = -b[0] * 0.415
-  for (const s of [-1, 1])
-    m.beam([x + s * 0.27, 0.22, b[1] + 0.07], [x - s * 0.27, 0.98, b[1] + 0.07], 0.09, 0x7a5a3a, 0.025)
+  // Boards nailed across every door the house has.
+  for (const d of m.doors)
+    m.at(d.at[0], d.at[1], d.at[2], d.yaw, () => {
+      const x = d.w * 0.46
+      for (const s of [-1, 1])
+        m.beam([s * x, d.h * 0.12, 0.15], [-s * x, d.h * 0.88, 0.15], 0.085, tint(0x7a5a3a, s > 0 ? 1 : 0.9), 0.025)
+      m.beam([-x - 0.06, d.h * 0.5, 0.17], [x + 0.06, d.h * 0.5, 0.17], 0.08, 0x6e5034, 0.022)
+    })
 }
 
 /** The castle kitchen in hard times: a kettle over the fire, bowls on a

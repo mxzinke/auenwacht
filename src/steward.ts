@@ -1,13 +1,76 @@
 import type { App } from './app'
 import { speak } from './audio'
 import { counsel, type Line } from './folk/lines'
-import type { State } from './state'
+import { built, type State } from './state'
+import { greatSite } from './ui/works'
 import { today } from './ui/calendar'
 import { nextNeed } from './ui/fief'
+import { plotNews, plotStand, type PlotStand } from './ui/plots'
+import { asking, openedCount } from './ui/linden'
+import { brim, mealsLeft } from './ui/granary'
 
-const steps = ['woodcutter', 'quarry', 'house', 'farm', 'mill', 'bakery', 'market', 'mine', 'smithy']
+const steps = [
+  'woodcutter',
+  'quarry',
+  'house',
+  'farm',
+  'mill',
+  'bakery',
+  'market',
+  'mason',
+  'mine',
+  'kiln',
+  'smelter',
+  'smithy',
+  'drill',
+  'church',
+]
 /** What cannot wait, the most pressing first. The rest is small talk. */
-const news = ['raid', 'raid_lost', 'raid_won', 'hungry', 'cold', 'wedding', 'feast', 'title', 'proud']
+const news = [
+  'feud_march',
+  'feud_camp',
+  'feud_declare',
+  'feud_lost',
+  'feud_won',
+  'feud_oath',
+  'toast',
+  'raid',
+  'raid_lost',
+  'raid_won',
+  'plot_fire',
+  'plot_hostage',
+  'plot_torches',
+  'plot_thieves',
+  'plot_casks',
+  'convoy',
+  'convoy_won',
+  'plot_foiled',
+  'plot_escaped',
+  'starving',
+  'fed_again',
+  'meals_low',
+  'hungry',
+  'cold',
+  'wages',
+  'builder_lacks',
+  'stench',
+  'tavern_dry',
+  'lean_year',
+  'fat_year',
+  'letter_ready',
+  'master',
+  'leaf',
+  'store_full',
+  'vault_full',
+  'wedding',
+  'feast',
+  'title',
+  'minster',
+  'proud',
+]
+/** Minutes before the same thing may be said again. Full barns and an empty
+ * pot come and go with every meal, and he is no chatterbox. */
+const rare: Record<string, number> = { meals_low: 10, starving: 6, store_full: 30, vault_full: 30, leaf: 4 }
 const gossip = ['first_snow', 'winter_coming', 'harvest', 'letter', 'poor', 'rich', 'night']
 const minute = 60000
 
@@ -17,14 +80,29 @@ export class Vogt {
   /** The words on his lips, and the counsel for the present chapter. */
   remark?: Line
   step?: Line
-  private world?: unknown
+  // The next game may stay paused before its first observation. Never
+  // keep an entire disposed scene alive during that time.
+  private scene?: number
   private seen = new Set<string>()
   private due = new Map<string, number>()
   private said = new Map<string, number>()
   private quiet = 0
   private ends = 0
   private chapter = -1
-  private stands = { castles: 0, standing: '', rescued: 0, raid: false, letter: '' }
+  private stands: {
+    castles: number
+    standing: string
+    rescued: number
+    raid: boolean
+    letter: string
+    minsters: number
+    plots?: PlotStand
+    hunger?: number
+    leaves?: number
+    asking?: number
+    masters?: number
+    crop?: number
+  } = { castles: 0, standing: '', rescued: 0, raid: false, letter: '', minsters: 0 }
 
   watch(a: App) {
     const s = a.state,
@@ -32,10 +110,10 @@ export class Vogt {
       now = performance.now()
     if (!r || a.net) return
     this.hush(now)
-    const fresh = this.world !== a.world
+    const fresh = this.scene !== a.world.scene.id
     const active = this.conditions(a, s)
     if (fresh) {
-      this.world = a.world
+      this.scene = a.world.scene.id
       this.due.clear()
       this.said.clear()
       this.remark = this.step = undefined
@@ -57,9 +135,9 @@ export class Vogt {
       if (since === undefined) continue
       const pressing = news.includes(when)
       if (now - since > (pressing ? minute / 2 : 8000)) this.due.delete(when)
-      else if (when.startsWith('raid') || (now > this.quiet && (pressing || !a.tool))) {
+      else if (/^(raid|feud|plot|convoy)/.test(when) || (now > this.quiet && (pressing || !a.tool))) {
         this.due.delete(when)
-        if (now - (this.said.get(when) ?? -1e9) < (pressing ? 2 : 20) * minute) continue
+        if (now - (this.said.get(when) ?? -1e9) < (rare[when] ?? (pressing ? 2 : 20)) * minute) continue
         this.said.set(when, now)
         this.tell(counsel(when), now, !pressing)
         return
@@ -108,15 +186,66 @@ export class Vogt {
       rescued: r.rescued,
       raid: !!r.attack,
       letter: a.unread?.id ?? '',
+      minsters: s.towns[0].buildings.filter(b => b?.kind === 'minster' && built(b)).length,
+      plots: plotStand(r),
+      hunger: s.towns[0].hunger,
+      leaves: r.linden ? openedCount(a) : 0,
+      asking: r.linden ? (a.catalog.march?.linden?.guilds.filter((_, g) => asking(a, g)).length ?? 0) : 0,
+      masters: s.towns[0].buildings.filter(b => b?.master).length,
+      crop: r.diet.crop,
     }
     this.stands = stands
-    if (stands.raid) on.add('raid')
+    // He calls for the watch only where he does not send it himself.
+    if (stands.raid && !r.steward.guard) on.add('raid')
     if (old.raid && !stands.raid) on.add(stands.rescued > old.rescued ? 'raid_won' : 'raid_lost')
     if (r.borough.short) on.add('hungry')
     if (r.borough.cold) on.add('cold')
     if (r.feast) on.add(r.feast.house === null ? 'feast' : 'wedding')
     if (stands.standing !== old.standing) on.add('title')
     if (stands.castles > old.castles) on.add('proud')
+    if (stands.minsters > old.minsters) on.add('minster')
+    for (const cue of plotNews(a, stands.plots, old.plots)) on.add(cue)
+    // Feuds speak for themselves first. The steward comments once the letter is put away.
+    const feud = r.feuds?.current,
+      letter = r.feuds?.letter
+    // Only when the letter could not open itself, say behind another dialog.
+    if (
+      feud?.stage === 'declared' &&
+      !feud.defied &&
+      letter &&
+      a.desk.feud !== letter.id &&
+      a.modal &&
+      a.modal !== 'feud'
+    )
+      on.add('feud_declare')
+    if (feud?.stage === 'gathered') on.add('feud_camp')
+    if (feud?.stage === 'marching') on.add('feud_march')
+    if (letter && !feud && a.modal !== 'feud') {
+      const tone = ({ beaten: 'feud_won', triumph: 'feud_lost', oath: 'feud_oath' } as Record<string, string>)[
+        letter.tone
+      ]
+      if (tone) on.add(tone)
+    }
+    if (s.towns[0].arrears > 0) on.add('wages')
+    // The present for the enemy camp, once it is on its way.
+    if (feud?.tipsy) on.add('toast')
+    if (r.favour.reasons.some(x => x.key === 'stench')) on.add('stench')
+    const tavern = s.towns[0].buildings.some(b => b?.kind === 'tavern' && built(b) && b.on && b.travel)
+    if (tavern && r.borough.round === 0 && s.towns[0].stock[20] < 2 && s.towns[0].stock[22] < 2) on.add('tavern_dry')
+    // The pantry, the barns and the chest.
+    const hunger = a.catalog.march?.store.hunger ?? [3, 6]
+    if (stands.hunger >= hunger[0]) on.add('starving')
+    else if (mealsLeft(a) < 2 && s.tick > 600) on.add('meals_low')
+    if ((old.hunger ?? 0) >= hunger[0] && stands.hunger === 0) on.add('fed_again')
+    if ([0, 1, 2, 4].some(i => brim(a, i))) on.add('store_full')
+    if (brim(a, 6)) on.add('vault_full')
+    // The linden, the letters and the signs: only what has just happened.
+    if (old.leaves !== undefined && stands.leaves > old.leaves) on.add('leaf')
+    if (old.asking !== undefined && stands.asking > old.asking) on.add('letter_ready')
+    if (old.masters !== undefined && stands.masters > old.masters) on.add('master')
+    if (old.crop !== undefined && stands.crop !== old.crop && stands.crop)
+      on.add(stands.crop < 0 ? 'lean_year' : 'fat_year')
+    if (r.works?.lacks != null && greatSite(a) >= 0) on.add('builder_lacks')
     if (stands.letter && stands.letter !== old.letter) on.add('letter')
     if (day.season === 3) on.add('first_snow')
     if (day.season === 2) on.add(day.month === 10 ? 'winter_coming' : 'harvest')

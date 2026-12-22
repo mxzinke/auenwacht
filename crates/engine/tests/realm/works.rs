@@ -232,6 +232,9 @@ fn weapons_come_before_the_men_who_carry_them() {
     finish(&mut g);
     g.towns[0].stock[SWORDS] = 0;
     refuse(&mut g, Command::Order { job: Job::Sword });
+    // No gatehouse, no kettle.
+    refuse(&mut g, Command::Order { job: Job::Cauldron });
+    g.towns[0].buildings[0].as_mut().unwrap().rank = 2;
     for job in [Job::Halberd, Job::Crossbow, Job::Gun, Job::Cauldron] {
         g.towns[0].stock = [90; WARES];
         bid(&mut g, Command::Order { job });

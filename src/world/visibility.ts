@@ -6,7 +6,9 @@ import type { Land } from './land'
 export const sunLayer = 3,
   mirrorLayer = 4,
   eyeLayer = 5,
-  actorLayer = 6
+  actorLayer = 6,
+  /** Solid things a company can hide behind: houses, walls, rocks, trees. */
+  occluderLayer = 7
 
 interface Patch {
   limits: T.Box3
@@ -64,6 +66,33 @@ class VisiblePatches {
   }
 }
 
+// The same grid order is used by the renderer and landscape worker.
+// Compute heights there so the first frame after a build just copies Y.
+function patchSpan(g: Land['terrain']['geometry']) {
+  return g.parameters.width < 160 ? 16 : 8
+}
+export function patchHeights(g: Land['terrain']['geometry']) {
+  const { widthSegments: w, heightSegments: h } = g.parameters
+  const span = patchSpan(g)
+  const pos = g.attributes.position.array
+  const result = new Float32Array(Math.ceil(w / span) * Math.ceil(h / span) * 2)
+  let i = 0
+  for (let z = 0; z < h; z += span)
+    for (let x = 0; x < w; x += span) {
+      let low = Infinity,
+        high = -Infinity
+      for (let row = z; row <= Math.min(h, z + span); row++)
+        for (let col = x; col <= Math.min(w, x + span); col++) {
+          const y = pos[(row * (w + 1) + col) * 3 + 1]
+          low = Math.min(low, y)
+          high = Math.max(high, y)
+        }
+      result[i++] = low
+      result[i++] = high
+    }
+  return result
+}
+
 export class GroundPatches extends T.Group {
   private readonly list: Patch[] = []
   private readonly indices: Uint32Array
@@ -77,7 +106,8 @@ export class GroundPatches extends T.Group {
     const { widthSegments: w, heightSegments: h } = g.parameters
     const src = g.index!.array
     this.indices = new Uint32Array(src.length)
-    const span = g.parameters.width < 160 ? 16 : 8
+    const span = patchSpan(g)
+    const pos = g.attributes.position
     let i = 0
     for (let z = 0; z < h; z += span)
       for (let x = 0; x < w; x += span) {
@@ -88,25 +118,29 @@ export class GroundPatches extends T.Group {
           this.indices.set(row, i)
           i += row.length
         }
-        this.list.push({ limits: new T.Box3(), start, stop: i })
+        const a = this.indices[start],
+          b = this.indices[i - 2]
+        const limits = new T.Box3(
+          new T.Vector3(pos.getX(a), 0, pos.getZ(a)),
+          new T.Vector3(pos.getX(b), 0, pos.getZ(b))
+        )
+        this.list.push({ limits, start, stop: i })
       }
     this.direct = new VisiblePatches(this, terrain, eyeLayer, this.list.length)
     this.shadow = new VisiblePatches(this, terrain, sunLayer, this.list.length)
     this.reflection = new VisiblePatches(this, terrain, mirrorLayer, this.list.length)
   }
+  accept(heights: Float32Array) {
+    this.version = (this.terrain.geometry.attributes.position as T.BufferAttribute).version
+    let i = 0
+    for (const p of this.list) {
+      p.limits.min.y = heights[i++]
+      p.limits.max.y = heights[i++]
+    }
+  }
   range(view: T.Frustum, sunlight: T.Frustum, reflection?: T.Frustum) {
     const pos = this.terrain.geometry.getAttribute('position') as T.BufferAttribute
-    if (this.version !== pos.version) {
-      this.version = pos.version
-      const point = new T.Vector3()
-      for (const p of this.list) {
-        p.limits.makeEmpty()
-        for (let i = p.start; i < p.stop; i += 6) {
-          // A cell has the same b--d diagonal as the walkable surface.
-          for (const j of [0, 1, 2, 4]) p.limits.expandByPoint(point.fromBufferAttribute(pos, this.indices[i + j]))
-        }
-      }
-    }
+    if (this.version !== pos.version) this.accept(patchHeights(this.terrain.geometry))
     this.direct.show(this.list, this.indices, view)
     this.shadow.show(this.list, this.indices, this.terrain.castShadow ? sunlight : undefined)
     this.reflection.show(this.list, this.indices, reflection)

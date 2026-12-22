@@ -1,16 +1,19 @@
 import type { App } from '../app'
 import type { Goods, Kind, State } from '../state'
 import { seasonIndex, type Standing } from '../realm'
-import { action, art, can, cost, describe, escape, goods, svg, symbol } from './icons'
+import { action, art, can, cost, describe, escape, goods, svg, symbol, stat } from './icons'
 import { descriptions } from './panels'
 import { houseMember, landName } from './names'
 import { errands, reliefOrder, reinforcements } from './fief'
+import { arrival, face } from './feud'
 import { answerable, capacity, sealCount, wax } from './diet'
 
 interface Answer {
   label: string
   effect: string
   act: string
+  income?: Goods
+  glory?: number
   price?: Goods
   /** Why this answer cannot be given yet. */
   off?: string
@@ -37,6 +40,15 @@ export const settled = ({ realm: r }: State) =>
 export function heralded(a: App, { tick, text }: State['log'][number]) {
   const r = a.state.realm
   if (!r) return false
+  const letter = r.feuds.letter
+  const key = letter && a.catalog.march!.feuds.lords[letter.lord].key
+  if (letter && key && tick === letter.tick && text.toLowerCase().includes(key)) return true
+  // The barrel merchant and the ransom note lay themselves on the table.
+  const plot = r.plots?.current
+  if (plot?.step === 'asking' && tick === plot.begun && /Fässern steht vor dem Tor|Zettel am Tor/.test(text))
+    return true
+  // A plain new leaf gets its own line that leads to the tree.
+  if (r.linden && /^Die Linde treibt aus: [^.]*\.$/.test(text)) return true
   return (
     (tick === r.standing.since && r.standing.rank > 0 && text.includes('Ihr')) ||
     a.catalog.march!.unlocks.some(u => u.text && text.endsWith(' · ' + u.text))
@@ -58,7 +70,8 @@ export function matters(a: App): Matter[] {
     r = s.realm,
     m = a.catalog.march
   if (!r || !m || a.net) return []
-  const list: Matter[] = []
+  const list: Matter[] = [],
+    advice: Matter[] = []
   const lord = escape(a.homeName)
   if (r.attack && !r.steward.guard && !reinforcements(a)) {
     const raid = r.attack,
@@ -90,6 +103,37 @@ export function matters(a: App): Matter[] {
       ],
     })
   }
+  const feud = r.feuds.current
+  if (feud?.stage === 'declared' && !feud.defied) {
+    const lordship = m.feuds.lords[feud.lord]
+    list.push({
+      id: 'feud:' + feud.declared,
+      from: escape(lordship.name),
+      title: 'Ein Fehdebrief',
+      story:
+        'Gefordert: ' +
+        describe(feud.demand).replaceAll(' · ', ', ') +
+        '. Sonst steht ein Heer ' +
+        arrival(a, feud) +
+        ' am Tor.',
+      picture: '<img src="' + face(lordship.key, 'declare') + '" alt="">',
+      urgent: true,
+      answers: [
+        { label: 'Brief lesen', effect: 'Zahlen oder es darauf ankommen lassen.', act: 'dialog:feud', worth: 1 },
+      ],
+    })
+  }
+  if (a.town.arrears > 0)
+    list.push({
+      id: 'wages:' + Math.floor(s.tick / m.tithe),
+      from: 'Der Hauptmann der Wache',
+      title: 'Der Sold ist überfällig',
+      story:
+        'Die Leute murren und kämpfen schlechter. Fehlt er noch einmal, zieht ein Trupp ab und nimmt die Spieße mit.',
+      picture: relic(6),
+      urgent: true,
+      answers: [{ label: 'Zur Wache', effect: 'Dort steht, wer wie viel bekommt.', act: 'panel:army', worth: 1 }],
+    })
   // News is read once and then belongs to the annals.
   const fresh = (id: string) => a.matter === id || !a.desk.read.includes(id)
   const { rank, since, name, next, goals } = r.standing
@@ -116,7 +160,7 @@ export function matters(a: App): Matter[] {
     const id = craft(kind)
     if (!text || !r.known.includes(kind) || kind === m.guide[r.chapter] || !fresh(id)) continue
     if (a.town.buildings.some(b => b?.kind === kind)) continue
-    list.push({
+    advice.push({
       id,
       from: 'Der Vogt empfiehlt',
       title: a.catalog.plans.find(p => p.kind === kind)!.name,
@@ -135,7 +179,7 @@ export function matters(a: App): Matter[] {
     })
   }
   // A young household has enough to learn without the quarrels of others.
-  if (r.chapter < 3) return list
+  if (r.chapter < 3) return [...list, ...advice]
   if (r.decree === null && s.tick >= 900) {
     const turn = seasonIndex(s, m),
       c = m.nobles.cases[turn % m.nobles.cases.length]
@@ -148,6 +192,8 @@ export function matters(a: App): Matter[] {
       answers: c.options.map((o, i) => ({
         label: o.name,
         effect: yearly(o.income) + ' bis zum Ende der Jahreszeit. Ansehen +' + o.glory + '.',
+        income: o.income,
+        glory: o.glory,
         act: 'serve:charter:' + i,
         price: o.price,
         worth: o.glory * 3 + sum(o.income) - sum(o.price) * 0.3,
@@ -205,7 +251,7 @@ export function matters(a: App): Matter[] {
       list.push({
         id: 'wed:' + i,
         from: 'Haus ' + p.name,
-        title: 'Zwei, die sich einig sind',
+        title: 'Eine Hochzeit mit ' + p.name,
         story:
           escape(p.tale) +
           ' ' +
@@ -234,7 +280,7 @@ export function matters(a: App): Matter[] {
         label: d.name,
         effect: d.tale,
         act: 'serve:pledge:' + i,
-        off: i === 3 && !a.town.buildings[0]!.rank ? 'Dafür braucht Ihr eine Ringburg.' : '',
+        off: i === 3 && !a.town.buildings[0]!.rank ? 'Dafür braucht Ihr einen Palas.' : '',
         worth: 4 - i,
       })),
     })
@@ -265,7 +311,8 @@ export function matters(a: App): Matter[] {
       ],
     })
   }
-  return list
+  // What presses comes first, what the steward would like comes last.
+  return [...list, ...advice]
 }
 
 export function obstacle(a: App, answer: Answer) {
@@ -278,7 +325,7 @@ export const entrusted = (a: App, m: Matter) =>
   m.answers.filter(o => !obstacle(a, o)).sort((x, y) => y.worth - x.worth)[0]
 
 export function envelope(a: App) {
-  const m = a.modal || a.hidden || a.tool ? undefined : a.unread
+  const m = a.modal || a.hidden || a.tool || a.almanac || a.stores ? undefined : a.unread
   if (!m) return ''
   return action(
     'letter:' + m.id,
@@ -297,23 +344,44 @@ export function envelope(a: App) {
   )
 }
 
-/** The list at court. Letters that were laid aside can be taken up again. */
+export const isAdvice = (m: Matter) => m.id.startsWith('craft:')
+let unfolded = false
+export const unfoldAdvice = () => (unfolded = !unfolded)
+/** The list at court. Letters that were laid aside can be taken up again.
+ * Suggestions for new houses share one line until somebody asks for them. */
 export function pile(a: App) {
   if (!a.open.length) return ''
+  const item = (m: Matter) =>
+    action(
+      'letter:' + m.id,
+      m.title,
+      svg('letter') + '<span><b>' + m.title + '</b><small>' + m.from + '</small></span>' + svg('right'),
+      'item' + (m.urgent ? ' urgent' : ''),
+      false,
+      ''
+    )
+  const advice = a.open.filter(isAdvice)
+  const few = advice.length < 2
   return (
     '<div class="pile">' +
     a.open
-      .map(m =>
-        action(
-          'letter:' + m.id,
-          m.title,
-          svg('letter') + '<span><b>' + m.title + '</b><small>' + m.from + '</small></span>' + svg('right'),
-          'item' + (m.urgent ? ' urgent' : ''),
+      .filter(m => few || !isAdvice(m))
+      .map(item)
+      .join('') +
+    (few
+      ? ''
+      : action(
+          'advice',
+          'Vorschläge des Vogts',
+          svg('quill') +
+            '<span><b>Vorschläge des Vogts</b><small>' +
+            advice.length +
+            ' neue Bauten</small></span>' +
+            svg(unfolded ? 'down' : 'right'),
+          'item advice',
           false,
           ''
-        )
-      )
-      .join('') +
+        ) + (unfolded ? advice.map(item).join('') : '')) +
     '</div>'
   )
 }
@@ -348,18 +416,20 @@ export function letterCard(a: App) {
             '</b>' +
             (o.price ? cost(o.price, a.town.stock) : '') +
             '<small>' +
-            o.effect +
+            (o.income
+              ? cost(o.income) + ' / 2 min bis Saisonende · ' + stat('spark', 'Ansehen', '+' + o.glory)
+              : o.effect) +
             '</small>' +
-            (no ? '<small class="obstacle">' + no + '</small>' : ''),
+            (o.off ? '<small class="obstacle">' + o.off + '</small>' : ''),
           'answer',
           !!no,
-          ''
+          no || o.effect
         )
       })
       .join('') +
     '</div><footer>' +
     (best && m.answers.length > 1
-      ? action('entrust', 'Der Vogt soll entscheiden', svg('quill') + 'Der Vogt soll entscheiden', 'quiet', false, '')
+      ? action('entrust', 'Der Vogt soll entscheiden', svg('quill') + 'Vogt entscheidet', 'quiet', false, '')
       : '') +
     (m.id.startsWith('title:')
       ? ''
