@@ -1,7 +1,15 @@
 import * as T from 'three'
 import { actorLayer, eyeLayer } from './visibility'
+import { skyDome, type Air } from './air'
 import type { Detail } from './quality'
 
+/** From the bare scene to the finished picture. Everything is measured in
+ * linear light until the last pass:
+ *   plate  scene colour and depth, multisampled
+ *   haze   half size: contact shade (r) and sunbeams through the mist (g)
+ *   lit    shade, drifting clouds, mist, sky
+ *   glow   four shrinking copies, for windows, water and the evening sun
+ *   screen brushwork, lens, tone and grain */
 const vertexShader = `
 varying vec2 vUV;
 void main(){
@@ -9,58 +17,235 @@ void main(){
   gl_Position=vec4(position.xy,0.,1.);
 }`
 
-// The landscape, architecture and trees keep their *depth* when the camera
-// stops. Moving people still pass behind towers and in front of trees.
-const finish = `
-uniform sampler2D plate;
+const depthTools = `
 uniform sampler2D zMap;
-uniform vec2 px;
 uniform vec2 range;
-uniform float lens;
-uniform float detail;
+uniform mat4 uUnproject;
 varying vec2 vUV;
-float zAt(vec2 uv) {
-  float z=texture2D(zMap,uv).r;
-  return range.x*range.y / (range.y - z*(range.y-range.x));
+float metres(float z){return range.x*range.y/(range.y-z*(range.y-range.x));}
+vec3 place(vec2 uv,float z){
+  vec4 p=uUnproject*vec4(uv*2.-1.,z*2.-1.,1.);
+  return p.xyz/p.w;
 }
-void main() {
-  vec2 uv=vUV;
-  float d=zAt(uv);
-  vec3 c=texture2D(plate,uv).rgb;
-  float ao=0.;
-  float radius=clamp(.004/d*54.,.002,.013);
-  if(detail>.5){
-    vec2 sampleDir=vec2(1.,0.);
-    int taps=detail>2.5?22:detail>1.5?16:10;
-    for(int i=0;i<22;i++) {
-      if(i>=taps)break;
-      float u=(float(i)+1.)/float(taps);
-      vec2 offset=sampleDir*radius*(.29+u)*vec2(px.x/px.y,1.);
-      float gradient=(d-zAt(uv+offset));
-      float rangeWeight=1.-smoothstep(.26,2.1,abs(gradient));
-      ao+=smoothstep(.074,.36,gradient)*rangeWeight*10./float(taps);
-      sampleDir=mat2(-.737,.675,-.675,-.737)*sampleDir;
+float grainAt(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+`
+
+const haze = `
+precision highp sampler2DShadow;
+${depthTools}
+uniform vec2 px;
+uniform vec3 uEye,uSun;
+uniform float uFocal;
+#ifdef BEAMS
+uniform sampler2DShadow uShadow;
+uniform mat4 uShadowMatrix;
+#endif
+void main(){
+  float z=texture2D(zMap,vUV).r;
+  if(z>=.99999){gl_FragColor=vec4(1.,1.,0.,1.);return;}
+  vec3 p=place(vUV,z);
+  float d=metres(z);
+  // The flattest pair of neighbours gives the surface, also along an edge.
+  vec2 dx=vec2(px.x,0.),dy=vec2(0.,px.y);
+  vec3 r=place(vUV+dx,texture2D(zMap,vUV+dx).r)-p,l=p-place(vUV-dx,texture2D(zMap,vUV-dx).r);
+  vec3 u=place(vUV+dy,texture2D(zMap,vUV+dy).r)-p,b=p-place(vUV-dy,texture2D(zMap,vUV-dy).r);
+  vec3 n=normalize(cross(dot(r,r)<dot(l,l)?r:l,dot(u,u)<dot(b,b)?u:b));
+  float turn=grainAt(gl_FragCoord.xy);
+  float shade=0.;
+  float reach=mix(.62,1.9,clamp((d-9.)/45.,0.,1.));
+  float radius=min(.13,reach*uFocal/d);
+  for(int i=0;i<TAPS;i++){
+    float t=(float(i)+turn)/float(TAPS);
+    float a=t*6.2831853*5.+turn*6.2831853;
+    vec2 uv=vUV+vec2(cos(a)*px.x/px.y,sin(a))*radius*(.06+.94*t);
+    vec3 v=place(uv,texture2D(zMap,uv).r)-p;
+    float vv=dot(v,v);
+    float f=max(0.,1.-vv/(reach*reach));
+    shade+=f*f*max(0.,dot(v,n)-.012*d*.12-.018)/(sqrt(vv)+.05);
+  }
+  float ao=clamp(1.-shade*2.35/float(TAPS),0.,1.);
+  float beam=1.;
+  #ifdef BEAMS
+  vec3 ray=uEye-p;
+  float len=min(length(ray),46.);
+  ray=normalize(ray);
+  // Mist lies low. Spend the samples where a crown can still break a beam.
+  if(ray.y>.02)len=min(len,max(1.,(10.5-p.y)/ray.y));
+  beam=0.;
+  for(int i=0;i<BEAMS;i++){
+    vec3 q=p+ray*len*(float(i)+turn)/float(BEAMS);
+    vec3 s=(uShadowMatrix*vec4(q,1.)).xyz;
+    vec2 e=abs(s.xy-.5);
+    beam+=max(e.x,e.y)>.497?1.:texture(uShadow,vec3(s.xy,s.z-.0011));
+  }
+  beam/=float(BEAMS);
+  #endif
+  gl_FragColor=vec4(ao,beam,0.,1.);
+}`
+
+// A cross-shaped filter that never crosses the outline of a roof.
+const soften = `
+${depthTools}
+uniform sampler2D plate;
+uniform vec2 px,uAxis;
+void main(){
+  float d=metres(texture2D(zMap,vUV).r);
+  vec2 sum=texture2D(plate,vUV).rg;
+  float total=1.;
+  for(int i=-3;i<=3;i++){
+    if(i==0)continue;
+    vec2 uv=vUV+uAxis*px*float(i)*1.35;
+    float w=exp(-float(i*i)*.17)*max(0.,1.-abs(metres(texture2D(zMap,uv).r)-d)/(.05*d+.12));
+    sum+=texture2D(plate,uv).rg*w;
+    total+=w;
+  }
+  gl_FragColor=vec4(sum/total,0.,1.);
+}`
+
+const lighten = `
+${depthTools}
+uniform sampler2D plate,uHaze,uClouds;
+uniform vec3 uEye,uSun,uSunlight,uMist;
+uniform vec4 uCover;
+uniform vec2 uValley;
+uniform float uTime,uNight,uRain;
+${skyDome}
+void main(){
+  float z=texture2D(zMap,vUV).r;
+  vec3 c=texture2D(plate,vUV).rgb;
+  vec3 p=place(vUV,z);
+  vec3 ray=p-uEye;
+  float len=length(ray);
+  ray/=len;
+  if(z>=.99999){
+    gl_FragColor=vec4(heaven(ray,uTime),1.);
+    return;
+  }
+  vec2 air=vec2(1.);
+  #ifdef HAZE
+  air=texture2D(uHaze,vUV).rg;
+  float bright=dot(c,vec3(.3,.6,.1));
+  // Shade the crevices most and sunlit faces least, tinted by the sky.
+  float ao=mix(air.r,1.,.36*smoothstep(.12,.7,bright));
+  c*=mix(vec3(.17,.155,.21),vec3(1.),ao*ao*.55+ao*.45);
+  #endif
+  #ifdef SKYLARK
+  // Fair-weather clouds pass over the whole valley.
+  vec2 g=p.xz-uSun.xz/max(.25,uSun.y)*p.y;
+  vec2 wind=vec2(.92,.39)*uTime;
+  float cover=texture2D(uClouds,(g-wind*1.1)*.0061).r*.66+texture2D(uClouds,(g-wind*1.5)*.0173).g*.34;
+  float shadow=smoothstep(uCover.x,uCover.x+.17,cover)*uCover.y;
+  c*=mix(vec3(1.),vec3(.53,.59,.72),shadow);
+  #endif
+  // Mist settles in the hollows and thins out quickly above the roofs.
+  float h=uValley.y;
+  float dy=abs(ray.y)<.002?.002:ray.y;
+  float column=h/dy*(exp(-max(0.,uEye.y)/h)-exp(-max(0.,p.y)/h));
+  #ifdef SKYLARK
+  float wisps=.42+1.16*texture2D(uClouds,p.xz*.0131+uTime*vec2(.0021,.0011)).g;
+  #else
+  float wisps=1.;
+  #endif
+  float mist=1.-exp(-uValley.x*max(0.,column)*wisps);
+  float facing=max(0.,dot(ray,uSun));
+  float glare=.055+.42*pow(facing,3.)+.9*pow(facing,24.);
+  vec3 veil=uMist*(.72+.28*air.g)+uSunlight*glare*air.g;
+  c=mix(c,veil,mist);
+  gl_FragColor=vec4(max(c,vec3(0.)),1.);
+}`
+
+const shrink = `
+varying vec2 vUV;
+uniform sampler2D plate;
+uniform vec2 px;
+uniform float uThreshold;
+void main(){
+  vec3 s=vec3(0.);
+  float total=0.;
+  for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
+    vec3 c=texture2D(plate,vUV+vec2(float(i),float(j))*px).rgb;
+    // One glittering wave must not flare up the whole lake.
+    float peak=max(c.r,max(c.g,c.b));
+    float w=1./(1.+peak);
+    if(uThreshold>0.)c*=smoothstep(uThreshold,uThreshold*2.1,peak);
+    s+=min(c,vec3(9.))*w;
+    total+=w;
+  }
+  gl_FragColor=vec4(s/total,1.);
+}`
+const grow = `
+varying vec2 vUV;
+uniform sampler2D plate,uFine;
+uniform vec2 px;
+void main(){
+  vec3 s=texture2D(plate,vUV).rgb*4.;
+  for(int i=-1;i<=1;i+=2){
+    s+=texture2D(plate,vUV+vec2(float(i),0.)*px).rgb*2.+texture2D(plate,vUV+vec2(0.,float(i))*px).rgb*2.;
+    s+=texture2D(plate,vUV+vec2(float(i),float(i))*px).rgb+texture2D(plate,vUV+vec2(float(i),-float(i))*px).rgb;
+  }
+  gl_FragColor=vec4(texture2D(uFine,vUV).rgb+s/16.*.92,1.);
+}`
+
+const finish = `
+${depthTools}
+uniform sampler2D plate,uGlow,uSoft;
+uniform vec2 px;
+uniform float lens,uExposure,uBrush,uNight,uTime;
+uniform vec3 uShadows,uLights;
+// A filmic curve with a straight middle. Colours of the paint stay true,
+// the sun on limewash rolls off gently and dark corners keep their depth.
+vec3 film(vec3 x){
+  const float a=1.02,m=.24,l=.36,c=1.09;
+  float l0=(1.-m)*l/a;
+  float S0=m+l0,S1=m+a*l0,C2=a/(1.-S1);
+  vec3 w0=1.-smoothstep(vec3(0.),vec3(m),x),w2=step(vec3(S0),x),w1=1.-w0-w2;
+  vec3 toe=m*pow(max(x,vec3(0.))/m,vec3(c)),mid=m+a*(x-m),shoulder=1.-(1.-S1)*exp(-C2*(x-S0));
+  return toe*w0+mid*w1+shoulder*w2;
+}
+#ifdef BRUSH
+// Four overlapping dabs. The calmest one wins, so leaves and shingles
+// merge into strokes while every outline stays crisp.
+vec3 paint(vec2 uv,vec3 own){
+  vec3 result=vec3(0.);
+  float total=0.;
+  for(int k=0;k<4;k++){
+    vec2 s=vec2(k<2?-1.:1.,(k==0||k==2)?-1.:1.);
+    vec3 mean=vec3(0.),square=vec3(0.);
+    for(int i=0;i<=BRUSH;i++)for(int j=0;j<=BRUSH;j++){
+      vec3 c=min(texture2D(plate,uv+s*vec2(float(i),float(j))*px).rgb,vec3(4.));
+      mean+=c;square+=c*c;
     }
+    const float n=1./float((BRUSH+1)*(BRUSH+1));
+    mean*=n;
+    vec3 v=abs(square*n-mean*mean);
+    float w=1./(.00004+pow(dot(v,vec3(1.))/(.02+dot(mean,mean)),2.)*28.);
+    result+=mean*w;total+=w;
   }
-  c*=1.-min(.29,ao*.045);
-  float blur=clamp(smoothstep(lens*1.18,lens*1.65,d)*1.6+smoothstep(lens*.28,lens*.66,lens-d)*1.44,0.,1.45);
-  if(blur>.01 && detail>.5) {
-    vec2 q=px*(.63+blur*.84);
-    vec3 neighbours=texture2D(plate,uv+q).rgb+texture2D(plate,uv-q).rgb+
-      texture2D(plate,uv+vec2(-q.x,q.y)).rgb+texture2D(plate,uv+vec2(q.x,-q.y)).rgb;
-    c=mix(c,neighbours*.25,min(.76,blur*.58));
-  }
-  if(detail>1.5&&blur<.18) {
-    vec3 sides=texture2D(plate,uv+vec2(px.x,0.)).rgb+texture2D(plate,uv-vec2(px.x,0.)).rgb+
-       texture2D(plate,uv+vec2(0.,px.y)).rgb+texture2D(plate,uv-vec2(0.,px.y)).rgb;
-    c+=clamp(c-sides*.25,-.052,.052)*.205;
-  }
+  return result/total;
+}
+#endif
+void main(){
+  float d=metres(texture2D(zMap,vUV).r);
+  vec3 c=texture2D(plate,vUV).rgb;
+  #ifdef BRUSH
+  c=mix(c,paint(vUV,c),uBrush);
+  #endif
+  #ifdef GLOW
+  float blur=clamp(smoothstep(lens*1.25,lens*2.5,d)*.72+smoothstep(lens*.3,lens*.7,lens-d)*.9,0.,.85);
+  c=mix(c,texture2D(uSoft,vUV).rgb,blur*blur);
+  vec3 glow=texture2D(uGlow,vUV).rgb;
+  c+=glow*(.052+.062*uNight);
+  #endif
+  c*=uExposure;
   float luma=dot(c,vec3(.21,.72,.07));
-  c=mix(vec3(luma),c,1.067);
-  // Golden highlights, cooler shadows, gentle lens falloff.
-  c=mix(c*vec3(.97,1.,1.067)+vec3(.007,.009,.012),c*vec3(1.122,1.063,.99),smoothstep(.01,.46,luma));
-  c*=1.061-.39*dot(uv-.5,uv-.5);
-  gl_FragColor=sRGBTransferOETF(vec4(max(c,vec3(0.)),1.));
+  c=mix(vec3(luma),c,1.09);
+  c=mix(c*uShadows,c*uLights,smoothstep(.02,.55,luma));
+  c=film(max(c,vec3(0.)));
+  c*=1.045-.33*dot(vUV-.5,vUV-.5);
+  // The faint tooth of primed canvas also hides banding in the night sky.
+  float tooth=grainAt(gl_FragCoord.xy+fract(uTime)*61.)-.5;
+  c=sRGBTransferOETF(vec4(max(c,vec3(0.)),1.)).rgb;
+  gl_FragColor=vec4(c+tooth*.011,1.);
 }`
 const blit = `
 varying vec2 vUV;
@@ -71,18 +256,36 @@ void main(){
   gl_FragDepth=texture2D(zMap,vUV).r;
 }`
 
+type Uniforms = Record<string, T.IUniform>
+const target = (depth = false, type: T.TextureDataType = T.HalfFloatType) => {
+  const t = new T.WebGLRenderTarget(1, 1, {
+    type,
+    depthBuffer: depth,
+    ...(depth ? { depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType) } : {}),
+  })
+  t.texture.generateMipmaps = false
+  return t
+}
+
 export class Composite {
-  private base: T.WebGLRenderTarget
-  private colour: T.WebGLRenderTarget
-  private quad: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>
+  private readonly base = target(true)
+  private readonly stage = target(true)
+  private readonly haze = [target(false, T.UnsignedByteType), target(false, T.UnsignedByteType)]
+  private readonly lit = target()
+  private readonly down = Array.from({ length: 5 }, () => target())
+  private readonly up = Array.from({ length: 4 }, () => target())
+  private readonly quad: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>
   private readonly lens = new T.Camera()
-  private post: T.ShaderMaterial
-  private copy: T.ShaderMaterial
+  private readonly passes = new Map<string, T.ShaderMaterial>()
   private readonly scene = new T.Scene()
+  private readonly shared: Uniforms
   private key = ''
   private readonly resolution = new T.Vector2()
   readonly software: boolean
-  constructor(private r: T.WebGLRenderer) {
+  constructor(
+    private r: T.WebGLRenderer,
+    private air: Air
+  ) {
     const gl = r.getContext()
     let device = gl.getParameter(gl.RENDERER) as string
     if (/^(WebKit WebGL|WebGL)$/i.test(device)) {
@@ -90,35 +293,43 @@ export class Composite {
       if (extension) device = gl.getParameter(extension.UNMASKED_RENDERER_WEBGL)
     }
     this.software = /swiftshader|llvmpipe|softpipe|software/i.test(device)
-    this.base = new T.WebGLRenderTarget(1, 1, { depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType) })
-    this.base.texture.colorSpace = T.SRGBColorSpace
-    this.colour = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
-    this.post = new T.ShaderMaterial({
-      vertexShader,
-      fragmentShader: finish,
-      depthTest: false,
-      depthWrite: false,
-      uniforms: {
-        plate: { value: this.base.texture },
-        zMap: { value: this.base.depthTexture },
-        px: { value: new T.Vector2() },
-        range: { value: new T.Vector2() },
-        lens: { value: 40 },
-        detail: { value: 1 },
-      },
-    })
-    this.copy = new T.ShaderMaterial({
-      vertexShader,
-      fragmentShader: blit,
-      depthWrite: true,
-      depthTest: true,
-      depthFunc: T.AlwaysDepth,
-      uniforms: { plate: { value: this.colour.texture }, zMap: { value: this.base.depthTexture } },
-    })
-    this.quad = new T.Mesh(new T.PlaneGeometry(2, 2), this.post)
+    gl.getExtension('EXT_color_buffer_float')
+    gl.getExtension('EXT_color_buffer_half_float')
+    this.shared = {
+      zMap: { value: null },
+      range: { value: new T.Vector2() },
+      uUnproject: { value: new T.Matrix4() },
+      uEye: { value: new T.Vector3() },
+      ...air.uniforms,
+    }
+    this.quad = new T.Mesh(new T.PlaneGeometry(2, 2))
     this.quad.frustumCulled = false
     this.scene.add(this.quad)
     r.autoClear = false
+  }
+  private pass(name: string, fragmentShader: string, defines: Record<string, number>, uniforms: Uniforms) {
+    const key = name + JSON.stringify(defines)
+    let m = this.passes.get(key)
+    if (!m) {
+      const copy = name === 'copy'
+      m = new T.ShaderMaterial({
+        vertexShader,
+        fragmentShader,
+        defines,
+        depthTest: copy,
+        depthWrite: copy,
+        depthFunc: copy ? T.AlwaysDepth : T.LessEqualDepth,
+        uniforms: { ...this.shared, ...Object.fromEntries(Object.keys(uniforms).map(k => [k, { value: null }])) },
+      })
+      this.passes.set(key, m)
+    }
+    for (const k in uniforms) m.uniforms[k].value = uniforms[k].value
+    return m
+  }
+  private paint(material: T.ShaderMaterial, into: T.WebGLRenderTarget | null) {
+    this.quad.material = material
+    this.r.setRenderTarget(into)
+    this.r.render(this.scene, this.lens)
   }
   invalidate() {
     this.key = ''
@@ -139,64 +350,191 @@ export class Composite {
     scene.background = sky
     camera.layers.enableAll()
   }
-  render(scene: T.Scene, camera: T.PerspectiveCamera, zoom: number, look: Detail, moving: boolean) {
+  render(
+    scene: T.Scene,
+    camera: T.PerspectiveCamera,
+    zoom: number,
+    look: Detail,
+    moving: boolean,
+    sun: T.DirectionalLight
+  ) {
     const r = this.r
     r.getDrawingBufferSize(this.resolution)
     const live = this.animated(look)
     const factor = moving && this.software ? 0.49 : 1
     const width = Math.round(this.resolution.x * factor),
       height = Math.round(this.resolution.y * factor)
-    const key =
-      camera.matrixWorld.elements.join(',') +
-      ',' +
-      width +
-      ',' +
-      height +
-      ',' +
-      look.shade +
-      look.clarity +
-      ',' +
-      camera.fov
+    const key = [
+      camera.matrixWorld.elements.join(),
+      width,
+      height,
+      look.shade,
+      look.clarity,
+      camera.fov,
+      camera.aspect,
+    ].join(':')
     if (live || this.key !== key) {
       this.key = key
-      const msaa = !moving || !this.software
       const count = width * height
       const allow =
         look.clarity > 0 && (!this.software || look.clarity >= 2) && count <= (this.software ? 2200000 : 6200000)
-      const samples = msaa && allow ? Math.min(r.capabilities.maxSamples, count > 4300000 ? 2 : 4) : 0
+      const samples =
+        (!moving || !this.software) && allow ? Math.min(r.capabilities.maxSamples, count > 4300000 ? 2 : 4) : 0
       if (this.base.samples !== samples) {
         this.base.dispose()
         this.base.samples = samples
       }
       this.base.setSize(width, height)
-      if (!live) this.colour.setSize(width, height)
-      const u = this.post.uniforms
-      u.px.value.set(1 / width, 1 / height)
-      u.range.value.set(camera.near, camera.far)
-      u.lens.value = zoom
-      u.detail.value = this.software && moving ? 0 : look.shade
       camera.layers.set(0)
       camera.layers.enable(eyeLayer)
       r.setRenderTarget(this.base)
       r.clear()
       r.render(scene, camera)
       if (live) this.actors(scene, camera)
-      this.quad.material = this.post
-      r.setRenderTarget(live ? null : this.colour)
-      r.render(this.scene, this.lens)
-      if (live) return
-      r.setRenderTarget(null)
     }
-    this.quad.material = this.copy
-    r.clear()
-    r.render(this.scene, this.lens)
-    this.actors(scene, camera)
+    let plate = this.base
+    if (!live) {
+      // The land rests. Moving people still pass behind towers and in
+      // front of trees, on a copy of its colour and depth.
+      this.stage.setSize(width, height)
+      this.paint(
+        this.pass('copy', blit, {}, { plate: { value: this.base.texture }, zMap: { value: this.base.depthTexture } }),
+        this.stage
+      )
+      this.actors(scene, camera)
+      plate = this.stage
+    }
+    this.develop(plate, camera, zoom, look, moving, sun)
+  }
+  private develop(
+    plate: T.WebGLRenderTarget,
+    camera: T.PerspectiveCamera,
+    zoom: number,
+    look: Detail,
+    moving: boolean,
+    sun: T.DirectionalLight
+  ) {
+    const { width, height } = plate
+    const u = this.shared
+    const zMap = { value: plate.depthTexture }
+    u.range.value.set(camera.near, camera.far)
+    u.uUnproject.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
+    u.uEye.value.copy(camera.position)
+    const texel = (t: { width: number; height: number }) => ({ value: new T.Vector2(1 / t.width, 1 / t.height) })
+    const quick = this.software && moving
+    const level = quick ? 0 : look.shade
+    const half = (n: number) => Math.max(1, Math.ceil(n / 2))
+    const hazy = level > 0
+    if (hazy) {
+      for (const t of this.haze) t.setSize(half(width), half(height))
+      const defines: Record<string, number> = { TAPS: [0, 7, 11, 16][level] }
+      const map = sun.shadow?.map?.depthTexture
+      const beams = level > 1 && map?.compareFunction === T.LessEqualCompare
+      if (beams) defines.BEAMS = level > 2 ? 18 : 10
+      this.paint(
+        this.pass('haze', haze, defines, {
+          zMap,
+          px: texel(this.haze[0]),
+          uFocal: { value: camera.projectionMatrix.elements[5] * 0.5 },
+          ...(beams ? { uShadow: { value: map }, uShadowMatrix: { value: sun.shadow!.matrix } } : {}),
+        }),
+        this.haze[0]
+      )
+      for (const i of [0, 1])
+        this.paint(
+          this.pass(
+            'soften',
+            soften,
+            {},
+            {
+              zMap,
+              plate: { value: this.haze[i].texture },
+              px: texel(this.haze[0]),
+              uAxis: { value: new T.Vector2(1 - i, i) },
+            }
+          ),
+          this.haze[1 - i]
+        )
+    }
+    this.lit.setSize(width, height)
+    this.paint(
+      this.pass(
+        'light',
+        lighten,
+        { ...(hazy ? { HAZE: 1 } : {}), ...(quick ? {} : { SKYLARK: 1 }) },
+        {
+          zMap,
+          plate: { value: plate.texture },
+          uHaze: { value: this.haze[0].texture },
+        }
+      ),
+      this.lit
+    )
+    const glowing = !quick && look.clarity > 0
+    if (glowing) {
+      let source = this.lit,
+        w = width,
+        h = height
+      for (let i = 0; i < 5; i++) {
+        this.down[i].setSize((w = half(w)), (h = half(h)))
+        this.paint(
+          this.pass(
+            'shrink' + (i === 1),
+            shrink,
+            {},
+            {
+              plate: { value: source.texture },
+              px: texel(source),
+              uThreshold: { value: i === 1 ? this.air.threshold : 0 },
+            }
+          ),
+          this.down[i]
+        )
+        source = this.down[i]
+      }
+      for (let i = 3; i > 0; i--) {
+        this.up[i].setSize(this.down[i].width, this.down[i].height)
+        this.paint(
+          this.pass(
+            'grow',
+            grow,
+            {},
+            {
+              plate: { value: source.texture },
+              uFine: { value: this.down[i].texture },
+              px: texel(source),
+            }
+          ),
+          this.up[i]
+        )
+        source = this.up[i]
+      }
+    }
+    // Strokes follow the size of the picture, not that of the pixels.
+    const brush = quick || look.shade < 2 ? 0 : height > 1500 && look.clarity === 3 ? 3 : 2
+    this.paint(
+      this.pass(
+        'finish',
+        finish,
+        { ...(brush ? { BRUSH: brush } : {}), ...(glowing ? { GLOW: 1 } : {}) },
+        {
+          zMap,
+          plate: { value: this.lit.texture },
+          uGlow: { value: this.up[1].texture },
+          uSoft: { value: this.down[0].texture },
+          px: texel(this.lit),
+          lens: { value: zoom },
+        }
+      ),
+      null
+    )
   }
   dispose() {
     this.quad.geometry.dispose()
-    this.post.dispose()
-    this.copy.dispose()
-    this.base.dispose()
-    this.colour.dispose()
+    for (const m of this.passes.values()) m.dispose()
+    for (const t of [this.base, this.stage, this.lit, ...this.haze, ...this.down, ...this.up]) {
+      t.depthTexture?.dispose()
+      t.dispose()
+    }
   }
 }

@@ -36,6 +36,7 @@ import { People } from './people'
 import { Blueprint } from './blueprint'
 
 import { sunbeam } from './sunlight'
+import { Air } from './air'
 import { resolution, type Detail } from './quality'
 export const nearestView = 4.25
 export type Hit =
@@ -147,7 +148,8 @@ export class World {
   private readonly frost = { value: 0 }
   private readonly candlelight = Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, 0))
   private readonly candleRange = new Float32Array(8)
-  readonly material = paintKit(this.lamplight, this.frost, this.candlelight)
+  readonly air = new Air()
+  readonly material = paintKit(this.lamplight, this.frost, this.candlelight, this.air.uniforms.uClouds.value)
   private readonly plinth = cutaway(this.material)
   private relief?: T.DataTexture
   private readonly paints = new FloraPaint(this.material)
@@ -179,7 +181,6 @@ export class World {
   private shadowAngle = Infinity
   private shadowZoom = 0
   private windFrame = -1
-  private day = 0
   private lastNight = -1
   private width = 0
   private height = 0
@@ -202,7 +203,7 @@ export class World {
       alpha: false,
       powerPreference: 'high-performance',
     })
-    this.pass = new Composite(this.renderer)
+    this.pass = new Composite(this.renderer, this.air)
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = T.PCFShadowMap
     this.renderer.shadowMap.autoUpdate = false
@@ -598,29 +599,28 @@ export class World {
     this.refresh(state)
     this.resize(true)
   }
-  setNight(night: number) {
-    this.day = clamp(night)
-    if (this.lastNight === this.day) return
-    this.pass.invalidate()
-    const n = this.day
+  private lastLight = ''
+  setNight(night: number, angle: number) {
+    const n = clamp(night)
+    const season = this.landscape.season.value
+    const { cloud, rain } = this.air
+    const key = [n.toFixed(4), angle.toFixed(3), season, cloud.toFixed(3), rain.toFixed(3)].join()
+    if (this.lastLight === key && this.lastNight === n) return
+    this.lastLight = key
     this.lastNight = n
-    const sunset = Math.sin(Math.PI * n)
-    this.sun.color
-      .setHex(0xffebca)
-      .lerp(new T.Color(0x9ac4ff), n)
-      .lerp(new T.Color(0xffad6a), sunset * 0.77)
-    this.sky.color.setHex(0xe1ecff).lerp(new T.Color(0x7493ca), n)
-    this.sky.groundColor.setHex(0x99928a).lerp(new T.Color(0x464863), n)
-    this.sky.intensity = mix(1.674, 0.84, n)
-    this.sun.intensity = mix(2.791, 1.06, n) + sunset * 0.57
-    this.mist.color
-      .setHex(0xc3dce3)
-      .lerp(new T.Color(0x1e3259), n)
-      .lerp(new T.Color(0xefa682), sunset * 0.54)
+    this.pass.invalidate()
+    const air = this.air
+    air.paint(angle, n, season)
+    this.sun.color.copy(air.uniforms.uSunlight.value)
+    this.sun.intensity = air.power
+    this.sky.color.copy(air.sky)
+    this.sky.groundColor.copy(air.soil)
+    this.sky.intensity = air.ambient
+    this.mist.color.copy(air.uniforms.uMist.value)
     ;(this.scene.background as T.Color).copy(this.mist.color)
-    this.terrainWater.material.uniforms.uLight.value = mix(1, 0.32, n)
+    this.terrainWater.material.uniforms.uLight.value = mix(1, 0.26, n) * (1 - 0.3 * cloud)
     this.lamplight.value = clamp((n - 0.09) * 1.38)
-    this.landscape.terrain.material.emissiveIntensity = this.lamplight.value * 0.32
+    this.landscape.terrain.material.emissiveIntensity = this.lamplight.value * 0.5
   }
   arrive(on: boolean) {
     this.entrance = on
@@ -835,7 +835,9 @@ export class World {
       this.renderer.shadowMap.needsUpdate = true
       this.pass.invalidate()
     }
-    this.setNight(live ? night : Math.round(night * 36) / 36)
+    this.air.uniforms.uTime.value = t
+    this.air.uniforms.uSun.value.copy(this.sun.position).sub(this.sun.target.position).normalize()
+    this.setNight(live ? night : Math.round(night * 36) / 36, turn)
   }
   lookAt(p: Point, zoom?: number) {
     this.goal.x = p[0]
@@ -1008,7 +1010,7 @@ export class World {
       this.glass.render(this.renderer, this.scene)
       this.paints.focus.value = focus
     }
-    this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating)
+    this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating, this.sun)
   }
   dispose() {
     this.blueprint.dispose()
@@ -1029,6 +1031,7 @@ export class World {
     this.landscape.terrain.geometry.dispose()
     this.people.dispose()
     this.pass.dispose()
+    this.air.dispose()
     this.sun.shadow.dispose()
     this.trails.material.dispose()
     this.halos.material.dispose()
