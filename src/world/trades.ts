@@ -273,6 +273,7 @@ function roofwork(m: HouseKit, w: number, d: number, h: number, high: boolean, c
 }
 
 export function fittings(m: HouseKit, k: Kind, id: number, side: number, deluxe: boolean) {
+  if (k === 'fisher') return
   if (k === 'market') {
     for (let i = 0; i < 3; i++) {
       const a = (i * tau) / 3 - 0.54

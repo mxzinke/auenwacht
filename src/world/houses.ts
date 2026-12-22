@@ -2,6 +2,7 @@ import { roofPlane, ridge as ridgeCap } from './shingles'
 import { church } from './church'
 import { gable } from './gable'
 import { works } from './pits'
+import { fisher } from './fisher'
 import { stable } from './stable'
 import { Kit, type Vec } from './kit'
 import {
@@ -578,8 +579,17 @@ export function sails() {
   m.tube([0, 0, 0.2], [0, 0, 0.235], 0.07, 0.04, 0x5e5954, Skin.Plain, 10)
   return m
 }
-export function house(kind: Kind, id: number, side: number, ornate = true, ends?: number[], shop = false) {
+export function house(
+  kind: Kind,
+  id: number,
+  side: number,
+  ornate = true,
+  ends?: number[],
+  shop = false,
+  drop?: number
+) {
   if (kind === 'gable') return gable(id, ornate, ends, shop)
+  if (kind === 'fisher') return fisher(ornate, drop)
   if (kind === 'church') return church(side, ornate)
   if (kind === 'stable') return stable(side, ornate)
   const m = new HouseKit()

@@ -71,6 +71,17 @@ const clearSight = `
   }
   #endif
 `
+/** Sun through a leaf is warmer than sun on a leaf. Light that arrives
+ * from behind glows towards the viewer, so autumn crowns catch fire. */
+const translucent = T.ShaderChunk.lights_lambert_pars_fragment.replace(
+  /float dotNL = [^;]+;\s*vec3 irradiance = dotNL \* directLight\.color;/,
+  `float facing=dot(geometryNormal,directLight.direction);
+   vec3 irradiance=saturate(facing)*directLight.color;
+   if(LEAF){
+     float ahead=pow(saturate(-dot(geometryViewDir,directLight.direction)),3.);
+     irradiance+=directLight.color*vec3(1.3,1.12,.52)*(.36*saturate(-facing)+.13+.85*ahead);
+   }`
+)
 const sampleSpray = `
   if(vCluster>1.5 && uReady>.5) {
     vec4 leaf=texture2D(uBranches,vSpray);
@@ -123,14 +134,16 @@ export class FloraPaint {
         #endif
       `
         )
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <normal_fragment_begin>',
-        `
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <lights_lambert_pars_fragment>', translucent.replace('LEAF', 'true'))
+        .replace(
+          '#include <normal_fragment_begin>',
+          `
         #include <normal_fragment_begin>
         if(!gl_FrontFacing)normal=-normal;
         normal=normalize(normal*.48+mat3(viewMatrix)*vec3(0.,.86,0.));
       `
-      )
+        )
     }
     this.twigs.flipY = false
     this.twigs.anisotropy = 2
@@ -161,13 +174,15 @@ export class FloraPaint {
           'uniform sampler2D uBranches,uBark;uniform float uReady;\n' +
           shader.fragmentShader.replace('#include <map_fragment>', sampleSpray)
         if (!shadow)
-          shader.fragmentShader = shader.fragmentShader.replace(
-            '#include <normal_fragment_begin>',
-            `
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <lights_lambert_pars_fragment>', translucent.replace('LEAF', 'vCluster>.5'))
+            .replace(
+              '#include <normal_fragment_begin>',
+              `
           #include <normal_fragment_begin>
           if(vCluster>.5 && !gl_FrontFacing)normal=-normal;
         `
-          )
+            )
       }
     }
   }

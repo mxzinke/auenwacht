@@ -49,7 +49,8 @@ test('Hirschmark · vom unbeschriebenen Lehen bis zur Rettung von Erlenheim', as
   await button(page, 'speed:4').click()
   await expect(page.locator('#quest')).toContainText('Steinbruch', { timeout: 35000 })
   await expect(page.locator('#quest')).toContainText('Erlenheim in Gefahr', { timeout: 60000 })
-  await button(page, 'relief').click()
+  // The steward has already called the watch.
+  await expect(page.locator('#quest')).toContainText(/Wache unterwegs|Zur Wache/)
   await expect(page.locator('#quest')).not.toContainText('Erlenheim in Gefahr', { timeout: 84000 })
   await button(page, 'pause').click()
   const result = await saved(page)
@@ -432,7 +433,8 @@ test('Die fünf Siegel · eine Antwort nach Erlenheim und ein Amt auf dem Landta
         await choose('pause')
         const game = await saved(page)
         expect(game.realm?.diet.seals).toEqual([0, null, null, null, null])
-        expect(game.realm?.wagons).toHaveLength(0)
+        // Any other cart on the road belongs to the steward.
+        expect(game.realm?.wagons.filter(w => w.quest.seal !== undefined)).toHaveLength(0)
       } else {
         await panel.locator('[data-do="book:estate"]').click()
         await expect(panel).toContainText('Landvogt der Hirschmark')

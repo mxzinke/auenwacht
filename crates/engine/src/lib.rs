@@ -9,7 +9,7 @@ mod map;
 mod march;
 mod navigation;
 mod realm;
-pub use realm::{Deed, Errand, Gift, Petition, Realm};
+pub use realm::{Deed, Duty, Errand, Favour, Gift, Goal, Mood, Petition, Realm, Standing, Steward};
 mod rules;
 mod terrain;
 mod town;
@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 pub use terrain::Landscape;
 use terrain::*;
-use town::{Phase, Town, Wall, can_place, supply_route};
+use town::{Phase, Town, Wall, can_place, share_waters, supply_route};
 
 pub const SAVE_VERSION: u32 = 2;
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -325,6 +325,8 @@ impl Game {
                         || b.guild.as_ref().is_some_and(|w| !town.march || !w.valid(b))
                         || b.rank > 2
                         || b.masons > 60 * HZ
+                        || b.catch.is_some() != (b.kind == Kind::Fisher)
+                        || b.catch.is_some_and(|n| !(1..=100).contains(&n))
                         || b.bearing
                             .is_some_and(|r| !r.is_finite() || r.abs() > std::f32::consts::TAU)
                         || b.path.is_empty()
@@ -335,6 +337,13 @@ impl Game {
             {
                 return Err("In der Chronik fehlen Seiten.".into());
             }
+        }
+        // Older chronicles know neither titles nor introductions. They open
+        // on complete pages and climb the ladder from there.
+        if let Some(mut r) = state.realm.take_if(|r| r.unfinished()) {
+            r.proclaim(&state);
+            r.learn(&mut state, false);
+            state.realm = Some(r);
         }
         Ok(state)
     }
@@ -376,7 +385,7 @@ impl Game {
                 | Command::Waypoint { ids, .. }
                 | Command::Hold { ids }
                 | Command::Guard { ids } => ids.clone(),
-                Command::Station { id, .. } => vec![*id],
+                Command::Station { id, .. } | Command::Withdraw { id } => vec![*id],
                 _ => vec![],
             }
         } else {
@@ -448,6 +457,7 @@ impl Game {
                 let bearing = match facing {
                     Some(n @ 0..=7) => f32::from(n) * std::f32::consts::FRAC_PI_4,
                     Some(_) => return Err("Es gibt acht Himmelsrichtungen.".into()),
+                    None if kind == Kind::Fisher => g.shore(at).unwrap_or_default(),
                     None if kind == Kind::Mill => 0.194 + side as f32 * std::f32::consts::PI,
                     None => {
                         let near = path.get(path.len().saturating_sub(2)).unwrap_or(&at);
@@ -651,6 +661,9 @@ impl Game {
             self.next_wave = self.tick + 240 * HZ;
         }
         if let Some(r) = &mut self.realm {
+            if !recall.is_empty() {
+                r.steward.release(&recall, self.tick);
+            }
             if reroute && let Some(walk) = &mut r.parish.people {
                 walk.redraw = true;
             }
@@ -664,6 +677,7 @@ impl Game {
             }
         }
         if reroute {
+            share_waters(&mut self.towns, g);
             self.reconnect(side);
             self.reroute();
         }
@@ -940,7 +954,11 @@ impl Game {
                 if let Some(task) = self.towns[side].tick(self.tick, army, &mut finished, realm) {
                     let job = task.job;
                     self.muster_for(side, job, task.recipient);
-                    self.note(side, format!("{} bereit.", job.order().name), "ready");
+                    if job != Job::Repair || !self.realm.as_ref().is_some_and(|r| r.steward.guard) {
+                        self.note(side, format!("{} bereit.", job.order().name), "ready");
+                    } else if self.towns[side].castle == self.towns[side].max_hp() {
+                        self.note(side, "Das Burgtor ist wieder heil.", "ready");
+                    }
                 }
                 for kind in finished {
                     self.note(
