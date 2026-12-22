@@ -589,8 +589,10 @@ impl Game {
                 self.dismantle(side, |w| old.contains(&w.id));
                 self.reconnect(side);
             }
-            let text = if closed {
+            let text = if closed && old.is_empty() {
                 "Der Mauerring ist geschlossen. Der Nachtwächter läuft ihn schon zum dritten Mal ab, aus Freude."
+            } else if closed {
+                "Der neue Ring steht, der alte ist abgetragen. Der Nachtwächter braucht jetzt längere Beine."
             } else {
                 "Die Mauer steht."
             };
