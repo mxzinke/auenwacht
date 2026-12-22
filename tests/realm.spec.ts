@@ -283,6 +283,12 @@ test('Die Abschrift ersetzt eine vollständig verlorene Chronik, ein anderer Sch
   await expect
     .poll(async () => JSON.parse(await readFile()).tick, { timeout: 30000 * patience })
     .toBeGreaterThan(s.tick)
+  // Whichever backup comes first notices the other hand.
+  const warning = page.waitForFunction(
+    () => document.getElementById('toast')!.textContent!.includes('nicht fortführen'),
+    null,
+    { timeout: 45000 * patience }
+  )
   await page.evaluate(async () => {
     const dir = await navigator.storage.getDirectory()
     const file = await dir.getFileHandle('Rabenburg.auen')
@@ -290,8 +296,9 @@ test('Die Abschrift ersetzt eine vollständig verlorene Chronik, ein anderer Sch
     await writer.write('Die andere Handschrift.')
     await writer.close()
   })
-  await saved(page)
-  await expect(page.locator('#toast')).toContainText('nicht fortführen')
+  await button(page, 'dialog:menu').click()
+  await warning
+  await button(page, 'dismiss').click()
   expect(await readFile()).toBe('Die andere Handschrift.')
   const ctrl = page.waitForEvent('download')
   await page.keyboard.press('Control+s')

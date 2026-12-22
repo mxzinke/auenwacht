@@ -48,7 +48,7 @@ Wer den Frieden sucht, lässt früh eine Mine abstecken. Beim Händler gekauftes
 
 ## In der Hirschmark
 
-**Der Vogt** nimmt Euch die tägliche Mühe ab. Er hat drei Ämter, und jedes könnt Ihr ihm wieder entziehen.
+**Der Vogt** nimmt Euch die tägliche Mühe ab. Er hat drei Ämter, und jedes könnt Ihr ihm wieder entziehen. Die Schalter dazu liegen dort, wo die Arbeit anfällt: bei der **Wache**, am **Hof** bei den **Briefen** und unter **Volk** bei den **Leuten**.
 
 | Amt | Was er tut | Was er Euch überlässt |
 | --- | --- | --- |
