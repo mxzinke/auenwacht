@@ -21,7 +21,6 @@ import {
   Dark,
   Gold,
   Ink,
-  Leaf,
   Metal,
   Oak,
   Plaster,
@@ -436,33 +435,31 @@ function ivy(m: Kit, wall: Surface, u: number, y0: number, y1: number, seed: num
     if (i % 3 === 0) {
       const [x, h, z] = wall(p, y, 0.015),
         s = 0.21 - t * 0.09
-      m.blob(x, h, z, s, s * 1.2, s, tint(Leaf, r.n(0.8, 1.15)), 0.5, 0.2, Skin.Leaves)
+      m.blob(x, h, z, s, s * 1.2, s * 0.8, tint(0x40592c, r.n(0.8, 1.1)), 0.5, 0.2, Skin.Leaves)
     }
-    for (let l = 0; l < 3; l++) {
-      const a = p + r.n(-sway, sway) * (1.15 - t),
-        b = y + r.n(-0.09, 0.12),
-        s = r.n(0.06, 0.115)
-      m.quad(
-        wall(a, b - s * 1.3, 0.13),
-        wall(a + s, b, 0.07),
-        wall(a, b + s, 0.03),
-        wall(a - s, b, 0.07),
-        tint(0x6d8f36, r.n(0.7, 1.25)),
-        Skin.Leaves,
-        [1.15, 0.95, 0.7, 0.95]
-      )
+    for (let l = 0; l < 7; l++) {
+      const a = p + r.n(-sway, sway) * (1.1 - t),
+        b = y + r.n(-0.1, 0.14),
+        s = r.n(0.045, 0.078)
+      // Three-lobed leaves lie over one another like shingles and hang down.
+      const c = tint(0x68893a, r.n(0.62, 1.3)),
+        root = wall(a, b + s, 0.1),
+        tip = wall(a + r.n(-0.4, 0.4) * s, b - s * 1.1, 0.17)
+      for (const d of [-1, 1])
+        m.tri(root, tip, wall(a + d * s, b + s * 0.15, 0.115), tint(c, 1 + d * 0.13), Skin.Plain)
     }
   }
 }
 function crown(m: Kit, x: number, y: number, z: number, s: number, seed: number, n: number, color = 0x7c9c40) {
-  const parts = n < 8 ? 2 : 5
+  const parts = n < 8 ? 3 : 8
   for (let i = 0; i < parts; i++) {
     const a = i * 2.4 + seed,
-      q = i ? s * 0.42 : 0
-    shrub(m, x + Math.sin(a) * q, y - s * (0.75 - 0.16 * i), z + Math.cos(a) * q, s * 0.62, s * 1.05, {
-      tone: tint(color, 0.68 + 0.05 * i),
+      q = i ? s * (0.44 + 0.16 * (i % 2)) : 0
+    shrub(m, x + Math.sin(a) * q, y - s * (0.7 - 0.2 * (i % 4)), z + Math.cos(a) * q, s * 0.45, s * 0.74, {
+      tone: tint(color, 0.6 + 0.07 * (i % 4)),
       seed: seed + i,
-      leaves: 0.8,
+      leaves: 0.85,
+      blade: 1.9,
     })
   }
 }
@@ -912,14 +909,7 @@ function ruin(m: HouseKit, claimed: boolean, rich: boolean) {
       s = rng.n(0.15, 0.32)
     const [x, , z] = radial(0, 0, 0, r, a)
     const b = rng.n(0, tau)
-    m.beam(
-      [x - Math.sin(b) * s * 0.7, s * 0.15, z - Math.cos(b) * s * 0.7],
-      [x + Math.sin(b) * s * 0.7, s * rng.n(0.3, 0.9), z + Math.cos(b) * s * 0.7],
-      s,
-      tint(old, rng.n(0.86, 1.12)),
-      s * 0.9,
-      Skin.Rock
-    )
+    hewn(m, x, -0.05, z, s * 1.7, s * rng.n(0.7, 1.15), s * 1.15, b, tint(old, rng.n(0.86, 1.12)), i + 11)
   }
   const wall: Surface = (u, y, o) => radial(0, y, 0, radius(y) + o, u / 1.36)
   const vines: [number, number][] = claimed

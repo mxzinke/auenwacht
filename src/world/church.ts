@@ -4,7 +4,7 @@ import { HouseKit, flowers, lantern } from './details'
 import { Bark, Dark, Gold, Ink, Metal, Oak, Stone, Wood, banner, tint } from './palette'
 import { Skin } from './materials'
 import { Random, tau } from './random'
-import { creeper, shrub } from './props'
+import { creeper, shrub, tussock } from './props'
 
 /* Small Romanesque parish church, about 1200. Local layout, entrance to +Z:
  *
@@ -1078,28 +1078,16 @@ function churchyard(m: HouseKit, rich: boolean) {
   for (let i = 0; i < green; i++) {
     const a = 0.3 + ((tau - 0.6) * i) / green,
       k = close - rng.n(0.16, 0.26)
-    m.blob(
+    tussock(
+      m,
       Math.sin(a) * k,
       yard,
       Math.cos(a) * k,
-      rng.n(0.1, 0.2),
-      rng.n(0.04, 0.1),
-      0.12,
-      tint(0x7d9a45, rng.n(0.8, 1.15)),
-      0.7,
-      0.16,
-      Skin.Leaves
+      rng.n(0.13, 0.2),
+      i,
+      tint(0x68863a, rng.n(0.8, 1.15)),
+      rich && i % 3 === 0 ? rng.pick([0xfcf1c1, 0xf5c445, 0xd95a40, 0xb48fd6]) : undefined
     )
-    if (rich && i % 3 === 0)
-      m.blob(
-        Math.sin(a) * k,
-        yard + 0.09,
-        Math.cos(a) * k,
-        0.025,
-        0.025,
-        0.025,
-        rng.pick([0xfcf1c1, 0xf5c445, 0xd95a40, 0xb48fd6])
-      )
   }
   for (const [x, z] of [
     [-0.6, 1.25],

@@ -203,12 +203,16 @@ export function basket(m: Kit, x: number, y: number, z: number, s = 1, handle = 
     ],
     n,
     (row, i) =>
-      row > 6 ? scaled(wicker[0], row > 7 ? 0.5 : 1.1) : scaled(wicker[(row + i) % 2 ? 2 : 1], 0.6 + row * 0.08),
+      row > 6
+        ? scaled(wicker[0], row > 7 ? 0.6 : 1.25)
+        : scaled(wicker[row % 2 ? 2 : i % 3 ? 0 : 1], 0.8 + row * 0.08),
     {
-      crease: -0.1,
+      crease: 0.93,
+      skin: Skin.Fabric,
       cap: true,
       warp: ([a, b, c], row, t) => {
-        const w = row < 7 ? 1 + ((row + Math.round((t * n) / tau)) % 2 ? 0.035 : -0.035) : 1
+        // Withies lie in rings, the stakes press through every third time.
+        const w = row < 7 ? 1 + (row % 2 ? 0.05 : -0.035) + (Math.round((t * n) / tau) % 3 ? 0 : 0.02) : 1
         return [a * w, b, c * w]
       },
     }
@@ -1077,9 +1081,9 @@ export function shrub(
   z: number,
   w: number,
   h: number,
-  o: { tone?: number; seed?: number; bloom?: number; leaves?: number } = {}
+  o: { tone?: number; seed?: number; bloom?: number; leaves?: number; blade?: number } = {}
 ) {
-  const { tone = 0x5b7a35, seed = Math.round(x * 71 + z * 37), bloom, leaves = 1 } = o
+  const { tone = 0x5b7a35, seed = Math.round(x * 71 + z * 37), bloom, leaves = 1, blade = 1 } = o
   const { points, index } = ball(w > 0.12 ? 3 : 2)
   const base = paint(tone)
   const shape = (v: Vec): Vec => {
@@ -1108,7 +1112,7 @@ export function shrub(
         a = r.n(0, tau),
         q = Math.sqrt(1 - v * v)
       const p = shape([Math.sin(a) * q, v, Math.cos(a) * q])
-      const l = r.n(0.045, 0.085)
+      const l = r.n(0.045, 0.085) * blade
       leaf(
         k,
         [x + (p[0] - x) * 0.95, p[1], z + (p[2] - z) * 0.95],
@@ -1130,6 +1134,40 @@ export function shrub(
         )
     }
   })
+}
+/** A tuft of low leaves at the foot of a wall, with a flower or two. */
+export function tussock(
+  m: Kit,
+  x: number,
+  y: number,
+  z: number,
+  s: number,
+  seed: number,
+  tone: number,
+  bloom?: number
+) {
+  const r = new Random(seed * 97 + 5)
+  const n = 9
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4 + r.n(-0.3, 0.3),
+      l = s * r.n(0.75, 1.2)
+    leaf(
+      m,
+      [x + Math.sin(a) * s * 0.18, y, z + Math.cos(a) * s * 0.18],
+      a,
+      r.n(0.35, 1.2),
+      l,
+      l * 0.24,
+      tint(tone, r.n(0.7, 1.35))
+    )
+  }
+  if (bloom)
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.1 + seed,
+        p: Vec = [x + Math.sin(a) * s * 0.45, y + s * r.n(0.65, 0.95), z + Math.cos(a) * s * 0.4]
+      m.tube([x, y, z], p, 0.004, 0.003, 0x55702f, Skin.Plain, 3, false)
+      blossom(m, p, 0.034, bloom, 0xe8b23c, 5, i)
+    }
 }
 /** Leaves, stalks and blossom growing out of a trough of earth. */
 export function bed(

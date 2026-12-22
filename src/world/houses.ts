@@ -100,20 +100,20 @@ function forge(m: HouseKit) {
         r.pick([0x7b716a, 0x6c645f, 0x857a70]),
         i + j * 9
       )
-  m.box(0.02, 0.62, 1.56, 1.1, 0.06, 0.52, 0x2f2825, Skin.Rock)
+  m.box(0.02, 0.62, 1.56, 1.1, 0.06, 0.52, 0x37302c)
   for (let i = 0; i < 16; i++) {
     const hot = i % 3
     m.blob(
       r.n(-0.28, 0.32),
-      0.665,
+      hot === 2 ? 0.65 : 0.665,
       1.56 + r.n(-0.16, 0.16),
       0.055,
       0.035,
       0.05,
-      [0x3a2d28, 0xff6a1e, 0xb8300c][hot],
+      [0x2b2320, 0xff6a1e, 0xd2380e][hot],
       0.8,
       0.2,
-      hot === 2 ? Skin.Glass : hot ? Skin.Plain : Skin.Rock
+      hot ? Skin.Plain : Skin.Rock
     )
   }
   m.lamp(0, 1, 1.71)

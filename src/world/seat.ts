@@ -6,7 +6,18 @@ import { Random, tau } from './random'
 import { roofPlane, ridge as ridgeCap } from './shingles'
 import { roof } from './houses'
 import { fowls, statue } from './animals'
-import { apple as fruit, cabbageHead, creeper, haystack, implement, log, pumpkin, sack, shrub } from './props'
+import {
+  apple as fruit,
+  cabbageHead,
+  creeper,
+  haystack,
+  implement,
+  log,
+  pumpkin,
+  sack,
+  shrub,
+  tussock,
+} from './props'
 
 const pale = 0xd2c7af,
   trim = 0xe5d6b7,
@@ -619,29 +630,16 @@ function ground(m: Kit, r: number, gate: number, ornate: boolean) {
   for (let i = 0; i < n; i++) {
     const a = 0.36 + ((tau - 0.72) * i) / n,
       k = r - rng.n(0.42, 0.56)
-    m.blob(
+    tussock(
+      m,
       Math.sin(a) * k,
       yard,
       Math.cos(a) * k,
-      rng.n(0.12, 0.25),
-      rng.n(0.035, 0.095),
-      0.15,
-      tint(0x789344, rng.n(0.82, 1.2)),
-      0.72,
-      0.16,
-      Skin.Leaves
+      rng.n(0.13, 0.21),
+      i,
+      tint(0x64813a, rng.n(0.8, 1.2)),
+      ornate && i % 4 === 0 ? [0xfcf1c1, 0xf5c445, 0xd95a40][(i / 4) % 3] : undefined
     )
-    if (ornate && i % 4 === 0)
-      for (let j = 0; j < 3; j++)
-        m.blob(
-          Math.sin(a) * k + rng.n(-0.13, 0.13),
-          yard + 0.105,
-          Math.cos(a) * k + rng.n(-0.1, 0.1),
-          0.025,
-          0.025,
-          0.025,
-          [0xfcf1c1, 0xf5c445, 0xd95a40][j]
-        )
   }
 }
 
