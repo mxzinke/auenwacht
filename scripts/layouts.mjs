@@ -2,7 +2,7 @@
 // overlaps, leaves the screen, hides a button or is too small for a finger.
 // Usage: PORT=5201 node scripts/layouts.mjs <folder for pictures> [size ...]
 // with `npx vite --port 5201` running.
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
@@ -161,10 +161,12 @@ function measure({ act, goods }) {
 
 const counts = []
 const report = []
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
-  args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
-})
+const browser = await (process.env.BROWSER === 'webkit'
+  ? webkit.launch()
+  : chromium.launch({
+      executablePath: process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+      args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
+    }))
 try {
   for (const name of wanted.length ? wanted : Object.keys(sizes)) {
     const { touch = false, ...viewport } = sizes[name]
