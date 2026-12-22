@@ -3,6 +3,11 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+  /* A card may cover the quest, but never an open panel. */
+  z-index: 1;
+}
+body:has(#hud.has-panel) #folk {
+  z-index: auto;
 }
 #view[data-folk] {
   cursor: pointer;

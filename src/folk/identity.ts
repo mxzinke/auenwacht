@@ -231,8 +231,8 @@ export function identify(key: number, look: number, land: Land): Person {
     }
     case Group.steward:
       female = false
-      name = pick(['Balduin', 'Ansgar', 'Leopold', 'Eberhard'], seed) + ' von der Feder'
-      trade = 'Euer Vogt'
+      name = pick(['Balduin', 'Ansgar', 'Leopold', 'Eberhard'], seed + side) + ' von der Feder'
+      trade = side === land.side ? 'Euer Vogt' : 'Vogt der Gegenseite'
       voice = 'steward'
       age = 'grown'
       break

@@ -130,6 +130,7 @@ Ein guter erster Versuch ist die Teilung der Wache. Schickt je einen Speertrupp 
 | Näher heran oder weiter fort | Rad, zwei Finger oder die Zeichen bei der Karte |
 | Zur Burg | Pos1 oder das kleine Burgtor bei der Karte |
 | Bauen, Wege, Markt, Wache, Burg, Vorräte | 1 bis 6 |
+| Mit den Leuten reden | Auf jemanden zeigen und klicken oder tippen. Jeder hat einen Namen und etwas zu sagen. |
 | Mehrere Trupps | Umschalt halten und wählen oder einen Rahmen ziehen |
 | Alle zur Wache | G |
 | Den Bauplan um eine Achteldrehung wenden | R |
