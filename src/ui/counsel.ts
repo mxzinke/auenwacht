@@ -113,8 +113,8 @@ function speech(a: App): (Word & { rest: string }) | undefined {
     r = s.realm,
     remark = !a.net && a.vogt.remark?.text
   if (r && remark) {
-    const stop = remark.search(/[.?!] /) + 1
-    return { ...lines(a), say: remark.slice(0, stop), rest: remark.slice(stop + 1) }
+    const stop = remark.search(/[.?!] /) + 1 || remark.length
+    return { ...lines(a), say: remark.slice(0, stop), rest: remark.slice(stop).trim() }
   }
   if (!r || !a.settings.tips || r.attack || r.chapter > 9) return
   const first = a.town.buildings.find(b => b?.kind === 'woodcutter')
