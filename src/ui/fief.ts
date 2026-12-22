@@ -151,7 +151,11 @@ export function firstNeed(a: App) {
   const kind = m.guide[r.chapter]
   if (!kind) return
   const plan = a.catalog.plans.find(p => p.kind === kind)!
-  const index = a.town.buildings.findIndex(b => b?.kind === kind || (kind === 'house' && b?.kind === 'gable'))
+  const index = a.town.buildings.findIndex(
+    b =>
+      (b?.kind === kind && (kind !== 'mine' || b.vein == null || b.vein === 0)) ||
+      (kind === 'house' && b?.kind === 'gable')
+  )
   const step = guides[r.chapter]
   const worker = kind !== 'market' && kind !== 'house'
   const noBeds = worker && a.town.homes <= a.town.residents
@@ -956,6 +960,16 @@ export async function suggest(a: App) {
       ])
     }
   }
+  // The commission wants iron. Copper and silver can wait, the smith cannot.
+  const iron = kind === 'mine' ? (a.catalog.ground.veins ?? []).filter(v => v.metal === 0) : []
+  const beside = iron
+    .sort((x, y) => dist(x.at, homes[0]) - dist(y.at, homes[0]))
+    .flatMap(v => {
+      const far = Math.max(1, dist(v.at, homes[0])),
+        k = Math.min(1, 3 / far)
+      return [snap([v.at[0] + (homes[0][0] - v.at[0]) * k, v.at[1] + (homes[0][1] - v.at[1]) * k]), snap(v.at)]
+    })
+  if (beside.length) choices.unshift(...beside)
   const near = outcrops(a, kind),
     wants = near.length > 0
   choices.push(...near)
@@ -965,6 +979,10 @@ export async function suggest(a: App) {
     try {
       const p = await estimate(a.state, 0, { type: 'build', kind, at })
       if (!p.building || p.blocked.length) continue
+      if (iron.length && p.building.vein !== 0) {
+        fallback ??= at
+        continue
+      }
       if (wants && !p.building.rich) {
         fallback ??= at
         continue

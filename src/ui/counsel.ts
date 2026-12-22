@@ -17,7 +17,7 @@ const calls = [
   'Das Mehl wartet auf eine Backstube.',
   'Händler ziehen vorbei. Gebt ihnen einen Platz.',
   'Bruchstein ist schief. Ein Steinmetz macht Quader daraus.',
-  'Im Berg schimmert Erz. Setzt das Bergwerk an die Ader.',
+  'Im Berg schimmert Eisen. Setzt das Bergwerk an die Ader.',
   'Erz schmilzt nur mit Kohle. Ein Köhler gehört in den Wald.',
   'Erz und Kohle sind da. Nun eine Schmelzhütte.',
   'Eisen haben wir. Nun fehlt der Schmied.',

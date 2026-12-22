@@ -5,10 +5,29 @@ import { knows } from './doors'
 import { action, can, cost, describe, svg } from './icons'
 import { band, card, note, row } from './folio'
 
-/** Ashlar, charcoal and copper come to market with their makers. */
-const crafted: Kind[] = ['mason', 'kiln', 'smelter']
-/** The engine's sell deals: coins are the reward. */
-const sells = (i: number) => i < 4 || (i >= 8 && i < 11)
+/** New wares come to market with their makers. */
+const makers: Partial<Record<number, Kind>> = {
+  7: 'mason',
+  8: 'mine',
+  9: 'mine',
+  10: 'mine',
+  11: 'kiln',
+  12: 'smelter',
+  13: 'kiln',
+  14: 'powder',
+  15: 'armoury',
+  16: 'armoury',
+  17: 'armoury',
+  18: 'sawmill',
+  19: 'hops',
+  20: 'brewery',
+  21: 'vineyard',
+  22: 'press',
+  23: 'sheepfold',
+  24: 'sheepfold',
+  25: 'tannery',
+  26: 'weaver',
+}
 
 const interest = [
   'Im Frühling bieten Bauleute mehr für Stein.',
@@ -42,7 +61,15 @@ export function exchange(a: App) {
       full ? 'Das Lager ist voll.' : label
     )
   }
-  const offered = a.catalog.trades.map((_, i) => i).filter(i => !b || i < 8 || knows(a, crafted[(i - 8) % 3]))
+  const trades = a.catalog.trades
+  // The engine pays coins for every deal that only rewards coins.
+  const sells = (i: number) => trades[i].reward.every((n, j) => (j === 6 ? n > 0 : !n))
+  const known = (i: number) =>
+    trades[i].price.every((n, j) => {
+      const maker = makers[j]
+      return !(n || trades[i].reward[j]) || !maker || knows(a, maker)
+    })
+  const offered = trades.map((_, i) => i).filter(i => !b || known(i))
   const deals =
     b && offered.length > 8
       ? '<h4 class="muster">Verkaufen</h4>' +

@@ -6,9 +6,9 @@ import { mood } from './panels'
  * drawer until it has been seen once. */
 export const daily = [0, 1, 4, 6]
 export const drawers: [string, number[]][] = [
-  ['Rohstoffe', [8, 9, 10]],
-  ['Werkstoffe', [7, 11, 5, 12, 13]],
-  ['Speise', [2, 3]],
+  ['Rohstoffe', [8, 9, 10, 19, 21, 23, 24]],
+  ['Werkstoffe', [7, 18, 11, 5, 12, 13, 25, 26]],
+  ['Speise und Trank', [2, 3, 20, 22]],
   ['Waffen', [15, 16, 17, 14]],
 ]
 /** A ware counts once it was in hand. */

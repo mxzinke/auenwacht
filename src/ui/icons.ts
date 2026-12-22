@@ -110,6 +110,29 @@ const painted: Record<number, string> = {
   14: `<path d="M10 7q-3 12 0 24h17q3-12 0-24Z" fill="#a8703f" ${ink}/><path d="M9.2 13h18.6M9.2 25h18.6" stroke="#4b3320" stroke-width="2"/><ellipse cx="18.5" cy="7" rx="8.5" ry="2.6" fill="#7b4f2b" ${ink}/><path d="M24 34q2-6 6-6 4 1 5 6Z" fill="#1f1b19"/><circle cx="31" cy="25" r="1" fill="#1f1b19"/>`,
   15: '<path d="M8 34 27 6" stroke="#6b4423" stroke-width="2.8" stroke-linecap="round"/><path d="M23 12q9 0 11 9-6-4-13-2Z" fill="#d4dbe1" stroke="#432919" stroke-width="1.4" stroke-linejoin="round"/><path d="M22 13l-5-2 2-3Z" fill="#aab3bb" stroke="#432919" stroke-width="1.2"/><path d="M26 7l5-5-1 7Z" fill="#e6ebef" stroke="#432919" stroke-width="1.2" stroke-linejoin="round"/>',
   16: '<path d="M17 9h4v24h-4Z" fill="#8b5a32" stroke="#432919" stroke-width="1.5"/><path d="M4 16Q19 5 34 16" stroke="#5c3a1e" stroke-width="3.2" stroke-linecap="round"/><path d="M4.500 16 19 23l14.500-7" stroke="#efe5cd" stroke-width="1.1"/><path d="M15.500 6h7l-1 3h-5Z" fill="#9aa3ab" stroke="#432919" stroke-width="1.2"/><path d="M19 23v6" stroke="#2f241c" stroke-width="1.4"/>',
+  18: `<path d="M4 24l26-8 4 3-26 8Z" fill="#d9a468" ${ink}/><path d="M4 24l4 3v4l-4-3Z" fill="#a8743f" ${ink}/><path d="M8 27l26-8v4L8 31Z" fill="#c08a52" ${ink}/><path d="M6 16l24-7 4 3-24 7Z" fill="#e3b57b" ${ink}/><path d="M10 19l24-7v4l-24 7Z" fill="#c99659" ${ink}/><path d="M14 22l14-4M12 13l12-3.5" stroke="#8a5a2e" stroke-width="1"/>`,
+  19: `<path d="M19 4q9 5 8 16-1 10-8 14-7-4-8-14-1-11 8-16Z" fill="#8cc152" ${ink}/><path d="M12 13q7 3 14 0M11 20q8 4 16 0M13 27q6 3 12 0" stroke="#5d8a2f" stroke-width="1.5" fill="none"/><path d="M19 4q2-3 5-2" stroke="#5d8a2f" stroke-width="1.6" fill="none"/>`,
+  20: `<path d="M8 12h18v20q-9 3-18 0Z" fill="#c9862f" ${ink}/><path d="M26 15h3q4 0 4 5t-4 6h-3" stroke="#432919" stroke-width="2.4" fill="none"/><path d="M7 12q0-6 5-5 2-4 7-2 5-3 8 2 3 1 1 5Z" fill="#fff6e2" ${ink}/><path d="M12 17v12M17 17v13M22 17v12" stroke="#a96a22" stroke-width="1.3"/>`,
+  21: `<path d="M19 6q3-3 7-2" stroke="#5d8a2f" stroke-width="1.8" fill="none"/><path d="M21 5q6-1 8 4-5 1-8-4Z" fill="#7fb24a" stroke="#432919" stroke-width="1"/>${[
+    [13, 11],
+    [19, 11],
+    [25, 11],
+    [16, 17],
+    [22, 17],
+    [13, 23],
+    [19, 23],
+    [25, 23],
+    [16, 29],
+    [22, 29],
+    [19, 34],
+  ]
+    .map(([x, y]) => `<circle cx="${x}" cy="${y - 1}" r="3.6" fill="#7d3f8f" stroke="#3a1c43" stroke-width="1"/>`)
+    .join('')}`,
+  22: `<path d="M15 4h8v7q6 4 6 11v12H9V22q0-7 6-11Z" fill="#6b1f2e" ${ink}/><path d="M9 22h20v7H9Z" fill="#efe5cd" stroke="#432919" stroke-width="1.2"/><path d="M14.500 2h9v3h-9Z" fill="#8b5a32" ${ink}/><path d="M13 14q-2 3-2 6" stroke="#b9506a" stroke-width="1.5" fill="none"/>`,
+  23: `<path d="M9 26q-5-1-4-6 0-5 5-5 1-6 7-6 5-3 9 1 6 0 6 6 4 2 3 6-1 5-6 5-3 4-9 3-5 2-9-1Z" fill="#f4efe3" ${ink}/><path d="M12 19q3-3 6 0t6 0M11 25q4-3 8 0t7-1" stroke="#c9bfa8" stroke-width="1.4" fill="none"/>`,
+  24: `<path d="M10 6q4 3 9 1 5 2 9-1 1 6 4 8-3 5-1 10-3 5-3 11-5-2-9 0-4-2-9 0 0-6-3-11 2-5-1-10 3-2 4-8Z" fill="#a06a3d" ${ink}/><path d="M14 14q5 3 10 0M13 24q6 3 12 0" stroke="#7a4b26" stroke-width="1.3" fill="none"/>`,
+  25: `<path d="M6 13q13-6 26 0v14q-13-6-26 0Z" fill="#8a4e26" ${ink}/><ellipse cx="6" cy="20" rx="3.6" ry="7" fill="#6e3b1b" ${ink}/><path d="M6 15q2 5 0 10" stroke="#a96a3c" stroke-width="1.3" fill="none"/><path d="M14 11v15M22 11v15" stroke="#c9a368" stroke-width="2"/>`,
+  26: `<path d="M5 14l22-6 6 4-22 6Z" fill="#6f8fc2" ${ink}/><path d="M5 14l6 4v14l-6-4Z" fill="#41608f" ${ink}/><path d="M11 18l22-6v14l-22 6Z" fill="#557ab0" ${ink}/><path d="M14 21l16-4.500M14 26l16-4.500" stroke="#a9c1e4" stroke-width="1.2"/>`,
   17: '<g transform="rotate(38 19 19)"><path d="M17.200 3h3.600v21h-3.600Z" fill="#e2e7eb" stroke="#432919" stroke-width="1.4"/><path d="M17.200 3 19 .5 20.800 3Z" fill="#e2e7eb"/><path d="M19 4v19" stroke="#aab4bd" stroke-width="1"/><path d="M11.500 23.500h15v3h-15Z" fill="#c08f34" stroke="#432919" stroke-width="1.3"/><path d="M17.700 26.500h2.600v6h-2.600Z" fill="#5b3720"/><circle cx="19" cy="34" r="2.100" fill="#c08f34" stroke="#432919" stroke-width="1.2"/></g>',
 }
 /** Pieces of the drill ground and the gun founders that are no wares. */
@@ -129,6 +152,15 @@ const badged: Partial<Record<Kind, [Kind, string]>> = {
   drill: ['timber' as Kind, painted[15]],
   powder: ['mill', painted[14]],
   minster: ['church', gear.cross],
+  sawmill: ['woodcutter', painted[18]],
+  hops: ['farm', painted[19]],
+  brewery: ['bakery', painted[20]],
+  tavern: ['gable', painted[22]],
+  vineyard: ['farm', painted[21]],
+  press: ['mill', painted[22]],
+  sheepfold: ['farm', painted[23]],
+  tannery: ['house', painted[25]],
+  weaver: ['house', painted[26]],
 }
 const sheet = [
   'woodcutter',
@@ -182,6 +214,15 @@ export const goods = [
   'Hellebarden',
   'Armbrüste',
   'Schwerter',
+  'Bretter',
+  'Hopfen',
+  'Bier',
+  'Trauben',
+  'Wein',
+  'Wolle',
+  'Häute',
+  'Leder',
+  'Tuch',
 ]
 export function cost(amounts: Goods, stock?: Goods) {
   return `<span class="cost">${amounts.map((n, i) => (n ? `<span class="${stock && stock[i] < n ? 'short' : ''}" aria-label="${n} ${goods[i]}">${goodIcon(i)}${n}</span>` : '')).join('')}</span>`

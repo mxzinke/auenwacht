@@ -24,6 +24,11 @@ const realmPlaces: Partial<Record<Kind, number>> = {
   smithy: 1,
   armoury: 1,
   powder: 1,
+  sawmill: 1,
+  brewery: 1,
+  press: 1,
+  tannery: 1,
+  weaver: 1,
   mine: 2,
   kiln: 2,
   smelter: 2,
@@ -35,6 +40,7 @@ const realmPlaces: Partial<Record<Kind, number>> = {
   market: 4,
   church: 4,
   minster: 4,
+  tavern: 4,
 }
 const WALLS = 3
 const lines: Record<Fort | 'road', string> = {
