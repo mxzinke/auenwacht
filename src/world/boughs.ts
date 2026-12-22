@@ -376,7 +376,7 @@ export function fir(seed: number, detail: Level, snow: boolean) {
     const reach = width * (1 - 0.883 * t) ** 0.821 * r.n(0.83, 1.24)
     const drop = r.n(0.56, 0.958) * (1 - t * 0.69)
     const up = t ** 3 * 0.086
-    const c = tint(snow ? 0x4a645c : seed % 2 === 0 ? 0x40715b : 0x537846, 0.76 + 0.42 * t + r.n(-0.085, 0.087))
+    const c = tint(snow ? 0x4c625a : seed % 2 === 0 ? 0x4a6c55 : 0x577349, 0.76 + 0.42 * t + r.n(-0.085, 0.087))
     const v = (f: number, s: number, lift = 0): Vec => {
       const px = polar([0, y, 0], a, -drop * Math.sin(f * 1.891) + up * f + lift, reach * f)
       return polar(px, a + Math.PI / 2, -0.17 * Math.abs(s) * (1 - t * 0.77), s * reach)

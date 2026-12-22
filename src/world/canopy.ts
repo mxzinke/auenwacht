@@ -164,13 +164,16 @@ const seasons = `
 `
 const sampleSpray = `
   if(vCluster>1.5 && uReady>.5) {
-    vec4 leaf=texture2D(uBranches,vSpray);
+    // A touch sharper than the filter would have it: needles stay needles.
+    vec4 leaf=texture2D(uBranches,vSpray,-.8);
     // The branch tint comes from the season and species. Retain the fine
     // value structure, ridges of the needles and the dark wood of the twigs.
     float value=.069+1.583*leaf.g;
-    if(vCluster==3.)value*=1.16;
+    float hue=.35;
+    // Dark between the needles, light on their young tips.
+    if(vCluster==3.){value=.1+3.7*leaf.g*leaf.g;hue=1.1;}
     if(vCluster>4.5)value*=.786;
-    diffuseColor*=vec4(vec3(value)*(1.+.35*(leaf.rgb-leaf.g)),leaf.a);
+    diffuseColor*=vec4(vec3(value)*(1.+hue*(leaf.rgb-leaf.g)),leaf.a);
   } else if(vCluster<-.5){
     vec3 ribs=texture2D(uBark,vSpray).rgb;
     float grain=vCluster < -2.5?.24+.77*ribs.g:vCluster< -1.5?ribs.b*ribs.b:.064+1.26*ribs.r;
