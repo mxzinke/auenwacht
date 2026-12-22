@@ -240,6 +240,7 @@ export class App {
         if (this.story >= 0) this.modal = 'story'
       }
     }
+    await this.world.prepare(this.state, this.catalog)
     this.applySound()
     // A finger only counts as a gesture once it lifts.
     for (const ev of ['pointerdown', 'pointerup', 'keydown'])
@@ -362,6 +363,7 @@ export class App {
       splash.hidden = false
       await nextPaint()
       await task()
+      await this.world.prepare(this.state, this.catalog)
       this.lastTime = performance.now()
     } catch (e) {
       this.fail(e)
@@ -623,7 +625,7 @@ export class App {
       if (!sel.ids.length) this.clear()
     }
     if (this.gather) this.gather = this.gather.filter(id => this.units.some(u => u.id === id && u.hp))
-    this.world.refresh(s)
+    this.world.refresh(s, true)
     this.folk.watch(s)
     this.vogt.watch(this)
     watchFeud(this)
@@ -756,6 +758,7 @@ export class App {
     if (this.modal && !this.net) {
       const signature = [
         this.generation,
+        w.revision,
         innerWidth,
         innerHeight,
         s.tick,

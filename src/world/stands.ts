@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Point } from '../state'
+import { strip, restore } from './transfer'
 import type { Level } from './quality'
 import { eyeLayer, mirrorLayer, occluderLayer, sunLayer } from './visibility'
 
@@ -17,6 +18,7 @@ export interface Planting {
   items: Instance[]
   geometry: T.BufferGeometry
   distant?: T.BufferGeometry
+  hull?: T.BufferGeometry
   nearby?: number
   material: T.Material
   casts: boolean
@@ -28,6 +30,7 @@ export interface Aperture {
   reflected?: T.Frustum
   far: number
   level: Level
+  winter?: boolean
   focal: Point
   plot?: { point: Point; sin: number; cos: number; span: number }
 }
@@ -48,7 +51,7 @@ const near = (x: number, y: number, z: number, r: number, volume: T.Frustum) => 
  * landscape sectors. Idle views reuse the uploaded instance list. */
 class Batch {
   private used = 0
-  private changed = false
+  private first = Infinity
   private indices: number[] = []
   private blocks: Float32Array[] = []
   private readonly mesh: T.InstancedMesh
@@ -71,11 +74,15 @@ class Batch {
     if (shadow && depth) this.mesh.customDepthMaterial = depth
     parent.add(this.mesh)
   }
+  replace(geo: T.BufferGeometry) {
+    this.mesh.geometry.dispose()
+    this.mesh.geometry = geo
+  }
   add(block: Float32Array, i: number) {
     if (this.indices[this.used] !== i || this.blocks[this.used] !== block) {
       this.blocks[this.used] = block
       this.indices[this.used] = i
-      this.changed = true
+      this.first = Math.min(this.first, this.used)
     }
     this.used++
   }
@@ -83,15 +90,17 @@ class Batch {
     const n = this.used
     this.used = 0
     const m = this.mesh
-    if (!this.changed && m.count === n) return
-    this.changed = false
+    let first = this.first
+    this.first = Infinity
+    if (first >= n && m.count === n) return
     m.visible = n > 0
     m.count = n
     this.blocks.length = n
-    if (!n) return
+    if (first >= n) return
     if (m.instanceMatrix.count < n) {
       // Release the two small per-instance buffers before growing. The
       // underlying geometry is shared by the sun and the main camera.
+      first = 0
       m.dispose()
       const capacity = Math.max(16, 2 ** Math.ceil(Math.log2(n)))
       m.instanceMatrix = new T.InstancedBufferAttribute(new Float32Array(capacity * 16), 16).setUsage(
@@ -101,15 +110,16 @@ class Batch {
     }
     const a = m.instanceMatrix,
       b = m.instanceColor!
-    for (let i = 0; i < n; i++) {
+    for (let i = first; i < n; i++) {
       const source = this.blocks[i],
         index = this.indices[i] * 19
       for (let j = 0; j < 16; j++) a.array[i * 16 + j] = source[index + j]
       b.setXYZ(i, source[index + 16], source[index + 17], source[index + 18])
     }
     for (const attr of [a, b]) {
+      const start = Math.min(first * attr.itemSize, attr.updateRanges[0]?.start ?? Infinity)
       attr.clearUpdateRanges()
-      attr.addUpdateRange(0, n * attr.itemSize)
+      attr.addUpdateRange(start, n * attr.itemSize - start)
       attr.needsUpdate = true
     }
   }
@@ -126,7 +136,7 @@ interface Cell {
  * against the view and the shadow frustum separately. A tree behind the
  * eye may still throw its shadow into the scene. */
 export class Stand {
-  private readonly cells = new Map<number | string, Cell>()
+  private cells = new Map<number | string, Cell>()
   private readonly bounds: T.Sphere
   private readonly trees: boolean
   private readonly nearby?: number
@@ -134,12 +144,13 @@ export class Stand {
   private readonly far?: Batch
   private readonly sun?: Batch
   private readonly penumbra?: Batch
+  private readonly hull?: Batch
   private readonly reflection: Batch
   private readonly diffuse?: Batch
   private readonly proxy?: Batch
   constructor(
     parent: T.Group,
-    batch: Planting,
+    private batch: Planting,
     private cutoff: number,
     depth?: T.Material,
     crown = false,
@@ -159,6 +170,7 @@ export class Stand {
       this.diffuse = new Batch(parent, distant, material, mirrorLayer)
     }
     if (casts) {
+      if (batch.hull) this.hull = new Batch(parent, batch.hull, material, sunLayer)
       this.sun = new Batch(parent, geometry, material, sunLayer, depth)
       if (distant) this.penumbra = new Batch(parent, distant, material, sunLayer, depth)
     }
@@ -212,6 +224,65 @@ export class Stand {
       })
     }
   }
+  // One packed array per species, even if an entire season changed.
+  // Empty cells are removed by the shared list of changed districts.
+  pack(dirty?: Set<number>, seasonal = true) {
+    const cells = [...this.cells].filter(([key]) => !dirty || typeof key === 'string' || dirty.has(key))
+    const data = new Float32Array(cells.reduce((n, [, c]) => n + 6 + c.source.length + c.volumes.length, 0))
+    let i = 0
+    for (const [key, c] of cells) {
+      data[i++] = typeof key === 'string' ? 100000 + Number(key.slice(4)) : key
+      data[i++] = c.detail.length
+      c.sphere.center.toArray(data, i)
+      i += 3
+      data[i++] = c.sphere.radius
+      data.set(c.source, i)
+      i += c.source.length
+      data.set(c.volumes, i)
+      i += c.volumes.length
+    }
+    const { geometry, distant } = this.batch
+    return {
+      data,
+      geometry: dirty || !seasonal ? undefined : strip(geometry),
+      distant: !dirty && seasonal && distant ? strip(distant) : undefined,
+    }
+  }
+  stage(packet: ReturnType<Stand['pack']>, dirty?: Set<number>) {
+    const cells = dirty ? new Map(this.cells) : new Map<number | string, Cell>()
+    if (dirty) for (const key of cells.keys()) if (typeof key === 'string' || dirty.has(key)) cells.delete(key)
+    const { data, geometry, distant } = packet
+    const g = geometry && restore(geometry)
+    const d = distant && restore(distant)
+    for (let i = 0; i < data.length;) {
+      const key = data[i++],
+        n = data[i++]
+      const sphere = new T.Sphere(new T.Vector3().fromArray(data, i), data[i + 3])
+      i += 4
+      const source = data.subarray(i, i + n * 19)
+      i += n * 19
+      const volumes = data.subarray(i, i + n * 4)
+      i += n * 4
+      cells.set(key > 50000 ? 'yard' + (key - 100000) : key, { sphere, source, volumes, detail: new Uint8Array(n) })
+    }
+
+    return () => {
+      this.cells = cells
+      if (g) {
+        this.batch.geometry = g
+        this.near.replace(g)
+        this.reflection.replace(g)
+        this.sun?.replace(g)
+      }
+      if (d) {
+        this.batch.distant = d
+        this.far?.replace(d)
+        this.diffuse?.replace(d)
+        this.penumbra?.replace(d)
+        this.proxy?.replace(d)
+      }
+    }
+  }
   draw(a: Aperture) {
     const { eye, view, sunlight, level, plot, reflected } = a
     const limit = Math.min(a.far, this.cutoff)
@@ -251,6 +322,14 @@ export class Stand {
           batch.add(source, i)
         }
         if (sun && near(x, y, z, r, sunlight)) {
+          if (
+            this.hull &&
+            !(a.winter && this.batch.hull instanceof T.IcosahedronGeometry) &&
+            d > (level ? 27 : 21) ** 2
+          ) {
+            this.hull.add(source, i)
+            continue
+          }
           const distant = this.penumbra && (x - a.focal[0]) ** 2 + (z - a.focal[1]) ** 2 > cast * cast
           ;(distant ? this.penumbra! : this.sun!).add(source, i)
         }
@@ -261,6 +340,7 @@ export class Stand {
     this.proxy?.upload()
     this.reflection.upload()
     this.diffuse?.upload()
+    this.hull?.upload()
     this.sun?.upload()
     this.penumbra?.upload()
   }

@@ -70,3 +70,79 @@ test('Mauerzellen überleben lokale Umbauten und die Auswahl trifft den ursprün
   expect(cells.children).toEqual([unchanged])
   expect(walls[2].visible).toBe(true)
 })
+
+test('Fernmodelle teilen die Vertices und geben die volle Auswahlgeometrie zurück', async () => {
+  const { MeshoptSimplifier } = await import('three/addons/libs/meshopt_simplifier.module.js')
+  const { distanceModel, rigidParts } = await import('../src/world/distance')
+  const { strip, restore } = await import('../src/world/transfer')
+  const { actorLayer } = await import('../src/world/visibility')
+  await MeshoptSimplifier.ready
+  const g = new T.SphereGeometry(1, 36, 24)
+  const n = g.index!.count
+  const face = new T.Mesh(g)
+  distanceModel(face, 0)
+  const copy = restore(structuredClone(strip(g)))
+  const mesh = new T.Mesh(copy)
+  distanceModel(mesh, 0)
+  const camera = new T.PerspectiveCamera()
+  const draw = (m: T.Mesh, z: number) => {
+    camera.position.z = z
+    const args = [
+      {} as T.WebGLRenderer,
+      new T.Scene(),
+      camera,
+      m.geometry,
+      m.material as T.Material,
+      new T.Group(),
+    ] as const
+    m.onBeforeRender(...args)
+    const result = m.geometry.drawRange.count
+    m.onAfterRender(...args)
+    return result
+  }
+  expect(draw(mesh, 13)).toEqual(n)
+  expect(draw(mesh, 78)).toBeLessThan(n)
+  expect(copy.drawRange).toEqual({ start: 0, count: n })
+  expect(copy.attributes.position.count).toEqual(g.attributes.position.count)
+  const group = new T.Group()
+  const part = new T.InstancedMesh(new T.SphereGeometry(1, 36, 24), new T.MeshBasicMaterial(), 2)
+  part.geometry.setAttribute('color', part.geometry.attributes.normal.clone())
+  group.add(part)
+  part.layers.set(actorLayer)
+  part.setMatrixAt(0, new T.Matrix4())
+  part.setMatrixAt(1, new T.Matrix4().makeTranslation(0, 0, 74))
+  rigidParts(group, part.material as T.Material, 0)
+  expect(draw(part, 78)).toEqual(n)
+  part.count = 1
+  expect(draw(part, 78)).toBeLessThan(n)
+  rigidParts(group, part.material as T.Material, 2)
+  expect(draw(part, 78)).toEqual(n)
+})
+
+test('Pflanzbezirke wechseln atomar und leere Bezirke verschwinden', async () => {
+  const { Stand } = await import('../src/world/stands')
+  const group = new T.Group()
+  const create = (parent: T.Group) =>
+    new Stand(
+      parent,
+      { items: [], geometry: new T.BoxGeometry(), material: new T.MeshBasicMaterial(), casts: false },
+      Infinity
+    )
+  const from = create(new T.Group()),
+    to = create(group)
+  const plant = (tile: number, x: number) => ({ tile, x, y: 0, z: -5, yaw: 0, scale: 1, sy: 1, color: 0xffffff })
+  const volume = new T.Frustum().setFromProjectionMatrix(new T.PerspectiveCamera(60, 1, 0.1, 100).projectionMatrix)
+  const draw = () => {
+    to.draw({ eye: new T.Vector3(), view: volume, sunlight: volume, far: 100, level: 0, focal: [0, 0] })
+    return (group.children[0] as T.InstancedMesh).count
+  }
+  from.plant([plant(0, 0), plant(-1, 1)])
+  to.stage(structuredClone(from.pack()))()
+  expect(draw()).toBe(2)
+  const dirty = new Set([0])
+  from.plant([], dirty)
+  const change = to.stage(structuredClone(from.pack(dirty)), dirty)
+  expect(draw()).toBe(2)
+  change()
+  expect(draw()).toBe(1)
+})

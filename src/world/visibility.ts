@@ -100,13 +100,33 @@ export class GroundPatches extends T.Group {
     const pos = this.terrain.geometry.getAttribute('position') as T.BufferAttribute
     if (this.version !== pos.version) {
       this.version = pos.version
-      const point = new T.Vector3()
+      const stride = this.terrain.geometry.parameters.widthSegments + 1
       for (const p of this.list) {
-        p.limits.makeEmpty()
-        for (let i = p.start; i < p.stop; i += 6) {
-          // A cell has the same b--d diagonal as the walkable surface.
-          for (const j of [0, 1, 2, 4]) p.limits.expandByPoint(point.fromBufferAttribute(pos, this.indices[i + j]))
+        if (
+          !p.limits.isEmpty() &&
+          pos.updateRanges.length &&
+          !pos.updateRanges.some(
+            ({ start, count }) =>
+              this.indices[p.start] * 3 < start + count && this.indices[p.stop - 2] * 3 + 3 >= start
+          )
+        )
+          continue
+        // The grid remains regular in X/Z. Visit each height once, not
+        // four repeated corners for each pair of triangles.
+        const a = this.indices[p.start],
+          b = this.indices[p.stop - 2]
+        let low = Infinity,
+          high = -Infinity
+        const columns = (b % stride) - (a % stride)
+        for (let row = a; row <= b; row += stride) {
+          for (let index = row; index <= row + columns; index++) {
+            const h = pos.array[index * 3 + 1]
+            low = Math.min(low, h)
+            high = Math.max(high, h)
+          }
         }
+        p.limits.min.set(pos.getX(a), low, pos.getZ(a))
+        p.limits.max.set(pos.getX(b), high, pos.getZ(b))
       }
     }
     this.direct.show(this.list, this.indices, view)

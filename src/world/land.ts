@@ -18,6 +18,7 @@ import {
 import { Random, noise, smooth, tau } from './random'
 import { bridgeY } from './castle'
 import { groundDetail, cover, rise, sheen, swardHead } from './sward'
+import { Pastures } from './pastures'
 import type { Air } from './air'
 import { planks, stageEnd, waterline } from './fisher'
 import type { Fair } from './fair'
@@ -33,29 +34,36 @@ export interface Road {
 }
 const sizeX = 2048,
   sizeY = 1720
+// OffscreenCanvas uses the same 2D calls here as the main document.
+function sheet() {
+  return typeof document === 'undefined'
+    ? (new OffscreenCanvas(1, 1) as unknown as HTMLCanvasElement)
+    : document.createElement('canvas')
+}
 const sq = (a: number) => a * a
 export class Land {
   readonly detail = { value: 1 }
   readonly season = { value: 0 }
-  readonly fine = groundDetail()
+  readonly fine = typeof document === 'undefined' ? new T.DataTexture() : groundDetail()
   fair?: Fair
   readonly posts: Point[]
   readonly march: Catalog['march']
-  private readonly sectors = new Map<number, Road[]>()
+  private sectors = new Map<number, Road[]>()
   readonly g: Ground
-  readonly roads: Road[] = []
+  roads: Road[] = []
   lanes: Lane[] = []
   /** Set by the world before the first picture. */
   air?: Air
   private stages: { at: Point; yaw: number }[] = []
+  readonly pastures: Pastures
   readonly terrain: T.Mesh<T.PlaneGeometry, T.MeshLambertMaterial>
-  private canvas = document.createElement('canvas')
-  private glow = document.createElement('canvas')
+  private canvas = sheet()
+  private glow = sheet()
   private readonly canopy = new Uint8Array(1024 * 860 * 2)
   private readonly woodland = new Uint8Array(this.canopy.length)
   private gardens: [number, number, number][] = []
   readonly shore = new T.DataTexture(this.canopy, 1024, 860, T.RGFormat)
-  private base = document.createElement('canvas')
+  private base = sheet()
   private readonly brush = new Map<string, HTMLCanvasElement>()
   private readonly meadow?: ImageData
   private readonly field: Float32Array
@@ -64,7 +72,7 @@ export class Land {
   readonly c: CanvasRenderingContext2D
   private readonly baseRoads: Road[] = []
   readonly river: boolean
-  constructor(cat: Catalog, state: State, software = false) {
+  constructor(cat: Catalog, state: State, software = false, seed?: ImageData) {
     this.march = cat.march
     this.posts = cat.posts
     const g = (this.g = cat.ground)
@@ -95,14 +103,13 @@ export class Land {
     this.canvas.width = this.base.width = sizeX
     this.canvas.height = this.base.height = sizeY
     this.c = this.canvas.getContext('2d', { willReadFrequently: true })!
-    this.grass()
+    if (seed) this.base.getContext('2d')!.putImageData(seed, 0, 0)
+    else this.grass()
     if (software) {
       this.meadow = this.base.getContext('2d')!.getImageData(0, 0, sizeX, sizeY)
       this.base.width = this.base.height = 1
     }
-    const texture = this.meadow
-      ? new T.DataTexture(new Uint8Array(0), sizeX, sizeY)
-      : new T.CanvasTexture(this.canvas)
+    const texture = new T.DataTexture(new Uint8Array(0), sizeX, sizeY)
     texture.magFilter = T.LinearFilter
     texture.minFilter = T.LinearMipmapLinearFilter
     texture.generateMipmaps = true
@@ -140,6 +147,10 @@ export class Land {
     }
     geo.setAttribute('relief', new T.BufferAttribute(relief, 2))
     geo.computeVertexNormals()
+    // The initial WebGL buffer allocation uploads all rows. Do not retain
+    // startup ranges and reprocess those rows on the first local edit.
+    for (const a of [geo.attributes.position, geo.attributes.normal] as T.BufferAttribute[])
+      a.onUpload(() => a.clearUpdateRanges())
     this.shore.minFilter = this.shore.magFilter = T.LinearFilter
     this.glow.width = 1024
     this.glow.height = 860
@@ -180,6 +191,7 @@ export class Land {
     }
     this.terrain = new T.Mesh(geo, mat)
     this.terrain.receiveShadow = true
+    this.pastures = new Pastures(this)
   }
   /** Does a solid ridge hide this entire patch of water? Check slices
    * through the pyramid from the eye to the patch. A positive result
@@ -230,7 +242,14 @@ export class Land {
       c.fillStyle = grad
       c.fillRect(x - r, z - r, 2 * r, 2 * r)
     }
-    this.terrain.material.emissiveMap!.needsUpdate = true
+    const texture = this.terrain.material.emissiveMap!
+    if (texture.image instanceof ImageBitmap) texture.image.close()
+    texture.image = this.glow
+    texture.needsUpdate = true
+  }
+  lightMap(lights: T.Vector3[]) {
+    this.lanterns(lights)
+    return (this.glow as unknown as OffscreenCanvas).transferToImageBitmap()
   }
   zone(x: number, z: number) {
     const g = this.g
@@ -288,9 +307,13 @@ export class Land {
     }
     return d
   }
+  seed() {
+    if (this.meadow) return new ImageData(this.meadow.data.slice(), sizeX, sizeY)
+    return this.base.getContext('2d')!.getImageData(0, 0, sizeX, sizeY)
+  }
   private grass() {
     const g = this.g
-    const tmp = document.createElement('canvas')
+    const tmp = sheet()
     tmp.width = sizeX / 2
     tmp.height = sizeY / 2
     const ctx = tmp.getContext('2d')!
@@ -361,7 +384,7 @@ export class Land {
     const key = color + ':' + power
     let blot = this.brush.get(key)
     if (!blot) {
-      blot = document.createElement('canvas')
+      blot = sheet()
       blot.width = blot.height = 96
       const c = blot.getContext('2d', { willReadFrequently: true })!
       const grad = c.createRadialGradient(48, 48, 0, 48, 48, 48)
@@ -540,6 +563,29 @@ export class Land {
     normal.needsUpdate = true
     geometry.boundingSphere = geometry.boundingBox = null
   }
+  private indexRoads() {
+    this.sectors.clear()
+    // Candidate plants query thousands of road distances. Each district
+    // includes the three-metre verge used by the vegetation sampler.
+    for (const road of this.roads) {
+      const { a, b } = road
+      for (
+        let i = Math.floor((Math.min(a[0], b[0]) - 4) / 10);
+        i <= Math.floor((Math.max(a[0], b[0]) + 4) / 10);
+        i++
+      ) {
+        for (
+          let j = Math.floor((Math.min(a[1], b[1]) - 4) / 10);
+          j <= Math.floor((Math.max(a[1], b[1]) + 4) / 10);
+          j++
+        ) {
+          const key = i * 100 + j
+          if (!this.sectors.has(key)) this.sectors.set(key, [])
+          this.sectors.get(key)!.push(road)
+        }
+      }
+    }
+  }
   paint(state: State) {
     this.terraces(state)
     const c = this.c,
@@ -617,27 +663,7 @@ export class Land {
         c.restore()
       }
     for (const t of state.towns) for (const path of t.paving) add(path, true)
-    this.sectors.clear()
-    // Candidate plants query thousands of road distances. Each district
-    // includes the three-metre verge used by the vegetation sampler.
-    for (const road of this.roads) {
-      const { a, b } = road
-      for (
-        let i = Math.floor((Math.min(a[0], b[0]) - 4) / 10);
-        i <= Math.floor((Math.max(a[0], b[0]) + 4) / 10);
-        i++
-      ) {
-        for (
-          let j = Math.floor((Math.min(a[1], b[1]) - 4) / 10);
-          j <= Math.floor((Math.max(a[1], b[1]) + 4) / 10);
-          j++
-        ) {
-          const key = i * 100 + j
-          if (!this.sectors.has(key)) this.sectors.set(key, [])
-          this.sectors.get(key)!.push(road)
-        }
-      }
-    }
+    this.indexRoads()
     if (this.march) {
       for (const place of this.march.places) {
         const [x, z] = place.at
@@ -684,12 +710,116 @@ export class Land {
     }
   }
   finish() {
-    if (this.meadow) {
-      const field = this.c.getImageData(0, 0, sizeX, sizeY)
-      const map = this.terrain.material.map! as T.DataTexture
-      map.image.data = new Uint8Array(field.data.buffer)
+    const field = this.c.getImageData(0, 0, sizeX, sizeY)
+    const map = this.terrain.material.map! as T.DataTexture
+    map.image.data = new Uint8Array(field.data.buffer)
+    map.clearUpdateRanges()
+    map.needsUpdate = true
+  }
+  // Delta against the last delivered ground. Rows contain only changed
+  // texels, with both ends aligned to a complete RGBA pixel.
+  heights() {
+    const { position, normal } = this.terrain.geometry.attributes
+    const changes = (attr: T.BufferAttribute) => {
+      const ranges = attr.updateRanges.map(({ start, count }) => ({
+        start,
+        data: attr.array.slice(start, start + count),
+      }))
+      attr.clearUpdateRanges()
+      return ranges
     }
-    this.terrain.material.map!.needsUpdate = true
+    return { position: changes(position as T.BufferAttribute), normal: changes(normal as T.BufferAttribute) }
+  }
+  ground() {
+    return new Uint32Array((this.terrain.material.map as T.DataTexture).image.data!.buffer)
+  }
+  // Three supports row updates on RGBA textures only. Send the bounding
+  // rectangle of changed RG texels for the separate canopy height map.
+  private canopyPatch(previous: Uint8Array) {
+    let l = 1024,
+      t = 860,
+      r = 0,
+      b = 0
+    const a = new Uint16Array(previous.buffer)
+    const v = new Uint16Array(this.canopy.buffer)
+    for (let i = 0; i < v.length; i++) {
+      if (a[i] === v[i]) continue
+      const x = i % 1024,
+        z = i >> 10
+      l = Math.min(l, x)
+      r = Math.max(r, x + 1)
+      t = Math.min(t, z)
+      b = Math.max(b, z + 1)
+    }
+    if (l >= r) return
+    const w = r - l,
+      h = b - t,
+      data = new Uint8Array(w * h * 2)
+    for (let z = 0; z < h; z++) {
+      const index = ((t + z) * 1024 + l) * 2
+      data.set(this.canopy.subarray(index, index + w * 2), z * w * 2)
+    }
+    return { l, t, w, h, data }
+  }
+  changes(before: Uint32Array, previous: Uint8Array) {
+    const heights = this.heights()
+    const pixels = this.ground()
+    const rows: { offset: number; pixels: Uint32Array }[] = []
+    for (let i = 0; i < pixels.length; i += sizeX) {
+      let start = i,
+        end = i + sizeX
+      while (start < end && pixels[start] === before[start]) start++
+      if (start === end) continue
+      while (pixels[end - 1] === before[end - 1]) end--
+      rows.push({ offset: start, pixels: pixels.slice(start, end) })
+    }
+    return {
+      rows,
+      heights,
+      field: heights.position.length ? this.field : undefined,
+      terraceKey: this.terraceKey,
+      roads: this.roads,
+      sectors: this.sectors,
+      lanes: this.lanes,
+      stages: this.stages,
+      fair: this.fair,
+      canopy: this.canopyPatch(previous),
+    }
+  }
+  accept(packet: ReturnType<Land['changes']>, renderer: T.WebGLRenderer) {
+    if (packet.field) {
+      this.field.set(packet.field)
+      const g = this.terrain.geometry
+      for (const name of ['position', 'normal'] as const) {
+        const attr = g.attributes[name] as T.BufferAttribute
+        for (const { start, data } of packet.heights[name]) {
+          attr.array.set(data, start)
+          attr.addUpdateRange(start, data.length)
+        }
+        attr.needsUpdate = true
+      }
+      g.boundingBox = g.boundingSphere = null
+    }
+    this.terraceKey = packet.terraceKey
+    this.roads = packet.roads
+    this.sectors = packet.sectors
+    this.lanes = packet.lanes
+    this.stages = packet.stages
+    this.fair = packet.fair
+    const map = this.terrain.material.map!
+    const ground = this.ground()
+    for (const { offset, pixels } of packet.rows) {
+      ground.set(pixels, offset)
+      map.addUpdateRange(offset * 4, pixels.length * 4)
+    }
+    if (packet.rows.length) map.needsUpdate = true
+    if (packet.canopy) {
+      const { l, t, w, h, data } = packet.canopy
+      for (let z = 0; z < h; z++) this.canopy.set(data.subarray(z * w * 2, (z + 1) * w * 2), ((t + z) * 1024 + l) * 2)
+      const patch = new T.DataTexture(data, w, h, T.RGFormat)
+      renderer.copyTextureToTexture(patch, this.shore, null, new T.Vector2(l, t))
+      patch.dispose()
+    }
   }
   /** Low-frequency hills beyond the playable area keep the horizon continuous. */
   horizon() {
