@@ -91,7 +91,10 @@ export function roof(
         })),
         8,
         Array.from({ length: n + 1 }, (_, i) =>
-          scaled(blend(paint(color), paint(0x767a3e), 0.42 + 0.2 * Math.sin(i * 1.3 + w * 5)), 0.82 + 0.07 * Math.sin(i * 4.1))
+          scaled(
+            blend(paint(color), paint(0x767a3e), 0.42 + 0.2 * Math.sin(i * 1.3 + w * 5)),
+            0.82 + 0.07 * Math.sin(i * 4.1)
+          )
         ),
         Skin.Straw
       )

@@ -3,7 +3,7 @@ import { time, built } from '../state'
 import { buildingTime } from '../realm'
 import { action, escape, svg, type Sign } from './icons'
 import { objective } from './panels'
-import { firstNeed, reinforcements, reliefOrder } from './fief'
+import { nextNeed, reinforcements, reliefOrder } from './fief'
 import { sealCount } from './diet'
 
 /** What the steward says when a chapter of the foundation begins. */
@@ -18,6 +18,7 @@ const calls = [
   'Im Berg schimmert Erz.',
   'Eisen haben wir. Nun fehlt der Schmied.',
 ]
+const roof = 'Für neue Leute fehlt noch ein Dach.'
 const thanks = [
   'Die ersten Stämme liegen am Tor. Sie duften, und die Leute reden von Euch.',
   'Der Fels gibt nach. Die ersten Steine rollen herein.',
@@ -67,7 +68,7 @@ function lines(a: App): Word {
       label: 'Zum Fest',
       act: 'celebrate',
     }
-  const need = firstNeed(a)
+  const need = nextNeed(a)
   if (need) {
     const { plan, index, reason } = need
     if (index >= 0)
@@ -76,8 +77,9 @@ function lines(a: App): Word {
         label: 'Noch ' + time(buildingTime(s, a.town.buildings[index]!, plan.build)),
         act: 'site:' + index,
       }
-    if (reason) return { say: calls[r.chapter], label: 'Woran es fehlt', act: 'suggest' }
-    return { say: calls[r.chapter], label: plan.name + ' planen', act: 'suggest' }
+    const say = need.roof ? roof : calls[r.chapter]
+    if (reason) return { say, label: 'Woran es fehlt', act: 'suggest' }
+    return { say, label: plan.name + ' planen', act: 'suggest' }
   }
   if (!r.visits[1].visited)
     return { say: 'Jenseits des Waldes steht eine alte Ruine.', label: 'Hinreiten', act: 'visit:1' }
@@ -129,15 +131,21 @@ function speech(a: App): (Word & { rest: string }) | undefined {
       }
     if (first && !built(first)) return { say: 'Gut gewählt.', rest: look, label: 'Verstanden', act: 'heard' }
   }
-  const need = firstNeed(a)
+  const need = nextNeed(a)
   if (r.chapter > 0 && a.desk.told < r.chapter && !a.tool && !need?.reason && (need?.index ?? -1) < 0) {
-    const [, say, more] = thanks[r.chapter - 1].match(/^(.+?[.?]) (.+)$/)!
+    const line = thanks[r.chapter - 1],
+      stop = line.search(/[.?!] /) + 1 || line.length
+    const say = line.slice(0, stop),
+      more = line.slice(stop).trim()
     return {
       say,
       rest:
-        more +
-        ' ' +
-        (r.chapter < calls.length ? calls[r.chapter] : 'Auf der Karte warten Nachbarn, Ruinen und allerlei Gerede.'),
+        (more && more + ' ') +
+        (need?.roof
+          ? roof
+          : r.chapter < calls.length
+            ? calls[r.chapter]
+            : 'Auf der Karte warten Nachbarn, Ruinen und allerlei Gerede.'),
       label: need ? need.plan.name + ' planen' : 'Danke, Vogt',
       act: need ? 'suggest' : 'heard',
     }
