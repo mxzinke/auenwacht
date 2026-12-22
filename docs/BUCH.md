@@ -64,6 +64,29 @@ Ein satter Ort will irgendwann mehr als Brot. Diese Betriebe stellen sich nach u
 
 Was übrig bleibt, nimmt der Markt. Und wenn ein Heer vor der Mark lagert, schickt ihm zwanzig Fass Bier oder zehn Fass Wein. Mit Kopfschmerzen kämpft es sich schlecht.
 
+## Volle Kammern, leere Schüsseln
+
+Im Keller der Burg ist Platz für 50 Stück von jeder Ware. Jeder **Speicher** gibt 50 dazu, drei davon genügen für alles. Eure Taler liegen in der Schatzkammer. Sie fasst 60, mit Ringmauer 120 und in der ganzen Burg 200. Ist etwas voll, warten die Träger vor der Tür. Geschenke und Beute stapeln sich so lange im Hof.
+
+Der Vogt sagt Euch, für wie viele Mahlzeiten die Speise reicht. Hört auf ihn.
+
+* **Knapp:** Reicht eine Mahlzeit nicht für alle, arbeiten die Betriebe langsamer, und die Gunst sinkt.
+* **Hunger:** Nach drei solchen Mahlzeiten zieht niemand mehr zu. Die Wache erholt sich nicht und schlägt schwächer zu.
+* **Not:** Nach sechs zahlt keiner mehr Steuern, und eine Familie nach der anderen packt ihren Karren.
+
+Schmale Kost, ein Kauf am Markt und ein Fischer helfen am schnellsten. Bauern, Müller, Bäcker, Fischer und Holzfäller bleiben immer. Ist der Tisch wieder gedeckt, kommen auch die anderen zurück.
+
+Im späten Frühling lesen die Bauern das Wetter. Heißt es *Ist der Mai recht heiß und trocken, kriegt der Bauer kleine Brocken*, dann füllt die Kammern, solange Speise billig ist.
+
+## Die Linde
+
+**Arbeit bringt Können, Können bringt Blätter, Blätter bringen Rechte.** Mehr müsst Ihr Euch nicht merken.
+
+* **Meisterbetrieb.** Nach zwölf Lieferungen darf ein Betrieb sein Meisterschild aushängen. Das kostet 4 Bretter, 2 Quader und 4 Taler. Danach geht die Arbeit ein Viertel schneller.
+* **Die Linde.** Sie hat sechs Äste, einen für jede Zunft, und jeder Ast trägt fünf Blätter. Ein Blatt geht auf, wenn seine Zahl erreicht ist. Die Reihenfolge ist Euch überlassen. Ein paar Blätter liegen verdeckt am Boden. Wie man sie findet, steht hier nicht.
+* **Zunftbrief.** Drei Blätter an einem Ast, und die Zunft bittet um ihren Brief. Ihr wählt eines von zwei Vorrechten. Beide haben ihren Preis, und Euer Titel bestimmt, wie viele Briefe Ihr siegeln dürft: als Ritter einen, als Fürst alle sechs.
+* **Von selbst.** Eine Zunft mit Brief kann ihre Meisterschilde selbst aushängen, wenn Ihr es erlaubt. Sie nimmt dafür nur, was übrig ist.
+
 ## Der Baumeister
 
 Eine Kirche, ein Münster und jeder Ausbau einer Burg brauchen jemanden, der den Kopf hinhält. Ernennt ihn, ehe Ihr beginnt. Er führt immer nur einen Bau und bekommt an jedem Zahltag seinen Lohn.
