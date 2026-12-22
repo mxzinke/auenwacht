@@ -17,9 +17,9 @@ import {
 } from '../state'
 import { Random, noise, smooth, tau } from './random'
 import { bridgeY } from './castle'
-import { planks, stageEnd, waterline } from './fisher'
 import { groundDetail, cover, rise, sheen } from './sward'
 import type { Air } from './air'
+import { planks, stageEnd, waterline } from './fisher'
 import type { Fair } from './fair'
 import { furrow } from '../realm'
 import { project, streets, type Lane } from './streets'
@@ -45,9 +45,9 @@ export class Land {
   readonly g: Ground
   readonly roads: Road[] = []
   lanes: Lane[] = []
-  private stages: { at: Point; yaw: number }[] = []
   /** Set by the world before the first picture. */
   air?: Air
+  private stages: { at: Point; yaw: number }[] = []
   readonly terrain: T.Mesh<T.PlaneGeometry, T.MeshLambertMaterial>
   private canvas = document.createElement('canvas')
   private glow = document.createElement('canvas')

@@ -36,7 +36,7 @@ void main(){
     vec2 fall=normalize((mat3(viewMatrix)*normalize(uWind)).xy+vec2(0.,-1e-4));
     eye.xy+=vec2(-fall.y,fall.x)*position.x*.021*uSize+fall*position.y*(.5+.5*seed.w)*uSize;
   }else if(uKind<2.5){
-    eye.xy+=position.xy*(.05+.07*seed.w*seed.w)*uSize;
+    eye.xy+=position.xy*(.035+.045*seed.w*seed.w)*uSize;
   }else if(uKind<3.5){
     vec3 q=spin(uTime*(1.1+seed.x)+phase,uTime*(1.6+seed.z*1.4)+phase*2.)*vec3(position.x*.1,position.y*.155,0.);
     eye=viewMatrix*vec4(p+q*(.7+.6*seed.w)*sqrt(uSize),1.);
@@ -44,7 +44,7 @@ void main(){
   }else{
     float beat=pow(max(0.,sin(uTime*(.8+seed.x)+phase)),3.);
     vTint.a*=beat*step(p.y,uCentre.y+1.5);
-    eye.xy+=position.xy*.3*sqrt(uSize);
+    eye.xy+=position.xy*.13*sqrt(uSize);
   }
   gl_Position=projectionMatrix*eye;
 }`
@@ -121,7 +121,7 @@ export class Weather extends T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial>
       count = 95 * (1 + air.cloud)
     } else if (level > 1 && season === 1 && night > 0.35) {
       kind = 4
-      count = 130
+      count = 260
       strength = smooth(clamp((night - 0.35) / 0.3))
     }
     this.visible = count >= 1

@@ -471,7 +471,7 @@ export function paintKit(
           '#include <begin_vertex>',
           `#include <begin_vertex>
         #ifdef USE_INSTANCING
-          vPlace=vec4(0.);
+          vPlace=vec4(position,-1.);
         #else
           vPlace=vec4((modelMatrix*vec4(position,1.)).xyz,.5+.5*normal.y);
         #endif`
@@ -503,6 +503,12 @@ export function paintKit(
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.15,.045)*(.6+close.g),moss*.62);
           gloss=mix(gloss,.2+.5*uWet,shingle)*(1.-moss*.8);
           diffuseColor.rgb*=1.-.24*uWet*(1.-.5*mineral);
+        }
+        else if(vPlace.w<-.5){
+          // Worn cloth, leather and skin are never one flat colour.
+          vec4 weave=texture2D(uStains,vec2(vPlace.x+vPlace.z*.8,vPlace.y-vPlace.z*.3)*.83);
+          vec4 fold=texture2D(uStains,vec2(vPlace.x-vPlace.z,vPlace.y*.22)*.41+.3);
+          diffuseColor.rgb*=vec3(.74,.73,.72)+.32*weave.g+vec3(.3,.29,.27)*fold.r;
         }
         if(uSnow>.5 && vRoof>.16){
           float frost=clamp(.541+.428*sampledDiffuseColor.g,.491,.921);

@@ -3,10 +3,10 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  /* A card may cover the quest, but never an open panel. */
+  /* A card may cover the quest, but never an open panel or dialog. */
   z-index: 1;
 }
-body:has(#hud.has-panel) #folk {
+body:has(#hud.has-panel, #shade.visible) #folk {
   z-index: auto;
 }
 #view[data-folk] {

@@ -175,7 +175,7 @@ export class FloraPaint {
           shader.fragmentShader.replace('#include <map_fragment>', sampleSpray)
         if (!shadow)
           shader.fragmentShader = shader.fragmentShader
-            .replace('#include <lights_lambert_pars_fragment>', translucent.replace('LEAF', 'vCluster>1.5'))
+            .replace('#include <lights_lambert_pars_fragment>', translucent.replace('LEAF', 'vCluster>.5'))
             .replace(
               '#include <normal_fragment_begin>',
               `
