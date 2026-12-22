@@ -130,6 +130,52 @@ impl<'g> Grid<'g> {
     pub fn open(&self, p: Point) -> bool {
         self.g.index(p).is_some_and(|i| self.costs[i] != STOP)
     }
+    /// The way to a house. When the nearest spot beside it is a walled-in
+    /// corner, the carriers come from another side.
+    pub fn visit(&self, start: Point, end: Point) -> Option<Vec<Point>> {
+        if let Some(way) = self.route(start, end) {
+            return Some(way);
+        }
+        let s = self.g.index(start)?;
+        let mut seen = vec![false; self.costs.len()];
+        let mut open = vec![s];
+        seen[s] = true;
+        while let Some(i) = open.pop() {
+            let (x, z) = (i % self.g.w, i / self.g.w);
+            let beside = [
+                (x > 0).then(|| i - 1),
+                (x + 1 < self.g.w).then_some(i + 1),
+                (z > 0).then(|| i - self.g.w),
+                (z + 1 < self.g.h).then_some(i + self.g.w),
+            ];
+            for j in beside.into_iter().flatten() {
+                if !seen[j] && self.costs[j] != STOP {
+                    seen[j] = true;
+                    open.push(j);
+                }
+            }
+        }
+        let mut sides: Vec<_> = self
+            .g
+            .area(end, 4.8)
+            .filter(|&i| self.costs[i] != STOP)
+            .collect();
+        sides.sort_by_key(|&i| ((distance(self.g.point(i), end) * 100.) as u32, self.rank(i)));
+        let nearest = distance(self.g.point(*sides.first()?), end);
+        // Nothing but the house itself may lie between the cart and its door.
+        let faces = |p: Point| {
+            let n = (distance(p, end) * 3.).ceil() as u32;
+            let mut walls = (1..=n).map(|k| self.open(lerp(p, end, k as f32 / n as f32)));
+            walls.find(|open| !open);
+            walls.all(|open| !open)
+        };
+        sides
+            .into_iter()
+            .filter(|&i| seen[i])
+            .map(|i| self.g.point(i))
+            .find(|&p| distance(p, end) < nearest + 1.2 && faces(p))
+            .and_then(|p| self.route(start, p))
+    }
     pub fn route(&self, start: Point, end: Point) -> Option<Vec<Point>> {
         let s = self.g.index(start)?;
         let d = self.g.index(end)?;

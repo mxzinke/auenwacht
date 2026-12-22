@@ -575,7 +575,11 @@ impl Game {
                     b: stake.b,
                 });
                 self.next_id += 1;
+                let before = self.cut_off(side);
                 self.reconnect(side);
+                if stake.kind != Fort::Gate && self.cut_off(side) > before {
+                    self.postern(side);
+                }
             }
         }
         if self.towns[side].survey.stakes.is_empty() {
@@ -592,6 +596,62 @@ impl Game {
             };
             self.note(side, text, "ready");
         }
+    }
+
+    fn cut_off(&self, side: usize) -> usize {
+        let all = self.towns[side].buildings.iter().flatten();
+        all.filter(|b| b.travel == 0 && (b.kind.needs_worker() || b.kind.beds() > 0))
+            .count()
+    }
+    /// The last length of wall has shut somebody out. The masons turn it and
+    /// its neighbour into a gate before the shouting starts.
+    fn postern(&mut self, side: usize) {
+        let t = &mut self.towns[side];
+        let Some(last) = t.walls.pop() else { return };
+        let (mut a, mut b) = (last.a, last.b);
+        let meets = |p: Point, q: Point| distance(p, q) < 0.05;
+        let mut spent = last.kind.price(distance(a, b));
+        while distance(a, b) < 3.1 {
+            let beside = t.walls.iter().position(|w| {
+                w.kind != Fort::Gate && [w.a, w.b].iter().any(|&p| meets(p, a) || meets(p, b))
+            });
+            let ahead = t.survey.stakes.iter().position(|s| {
+                s.kind != Fort::Gate
+                    && s.over.is_none()
+                    && [s.a, s.b].iter().any(|&p| meets(p, a) || meets(p, b))
+            });
+            let (p, q) = if let Some(k) = beside {
+                let w = t.walls.remove(k);
+                for (n, m) in spent.iter_mut().zip(w.kind.price(distance(w.a, w.b))) {
+                    *n += m;
+                }
+                (w.a, w.b)
+            } else if let Some(k) = ahead {
+                let s = t.survey.stakes.remove(k);
+                (s.a, s.b)
+            } else {
+                break;
+            };
+            match () {
+                _ if meets(p, a) => a = q,
+                _ if meets(q, a) => a = p,
+                _ if meets(p, b) => b = q,
+                _ => b = p,
+            }
+        }
+        // They use the material at hand and ask for no more than there is.
+        let price = Fort::Gate.price(distance(a, b));
+        for (have, (gate, wall)) in t.stock.iter_mut().zip(price.iter().zip(spent)) {
+            *have = (*have + wall).saturating_sub(*gate);
+        }
+        t.walls.push(Wall {
+            kind: Fort::Gate,
+            hp: Fort::Gate.hp(),
+            a,
+            b,
+            ..last
+        });
+        self.reconnect(side);
     }
 
     /// Does a wall go all the way round most of the settlement?

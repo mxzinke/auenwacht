@@ -384,6 +384,8 @@ function recruit(a: App, job: Job) {
     units.filter(u => u[job]).length + count(job) >= units.length + pending
   )
     reason = 'Alle gerüstet'
+  // Tower and hall have a door, but no gatehouse for a kettle yet.
+  if (!reason && job === 'cauldron' && (t.buildings[firstCastle(a)]?.rank ?? 0) < 2) reason = 'Erst auf der Steinburg'
   if (!reason && !can(o.price, t.stock)) reason = realm ? missing(a, o.price) : 'Baustoffe fehlen'
   if (!reason && t.queue.length >= 5) reason = 'Wartet ab'
   const img =
