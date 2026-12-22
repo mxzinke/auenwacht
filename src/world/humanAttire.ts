@@ -120,6 +120,7 @@ const men: Record<string, Rule> = {
   mill: { outer: ['tunic'], heads: ['coif', 'cap'] },
   bakery: { outer: ['tunic'], heads: ['coif', 'cap'] },
   stable: { outer: ['wams'], heads: ['hood', 'hair', 'felt'] },
+  hunter: { outer: ['wams'], heads: ['felt', 'hood', 'cap'] },
   fisher: { outer: ['wams'], heads: ['cap', 'hood', 'felt'] },
   market: { outer: ['tunic'], heads: ['felt', 'cap', 'hood'] },
   innkeeper: { outer: ['tunic'], smock: 0.5, heads: ['hair', 'cap'] },
