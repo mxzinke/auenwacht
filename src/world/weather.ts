@@ -129,30 +129,6 @@ void main(){
   vCorner=vec2(position.x*2.,straw>.5?9.+position.y:position.y*2.);
   gl_Position=projectionMatrix*eye;
 }`,
-  /** Veils of dust or powder snow, torn off the ground in the gusts and
-   * streaming low along the wind. Big and faint, so they read from afar. */
-  dust: `
-uniform float uLow;
-void main(){
-  vCorner=position.xy*2.;
-  float pace=.7+.6*seed.w;
-  vec3 p=wrap(seed.xyz*uRoom+uDrift*pace);
-  float ground=surface(p.xz);
-  if(ground<-90.)ground=uLow;
-  float g=gustAt(p.xz);
-  p.y=ground+(.12+1.9*seed.y*seed.y)*(.7+.3*uSize)+.6*g*seed.y;
-  vec4 eye=viewMatrix*vec4(p,1.);
-  vec3 v=mat3(viewMatrix)*vec3(uWind.x,0.,uWind.y);
-  vec2 along=normalize(v.xy+vec2(1e-3,0.));
-  float stretch=.35+.65*length(v.xy);
-  float grow=sqrt(uSize);
-  float len=(1.6+3.4*seed.x)*(.6+.6*g)*grow*stretch,tall=(.3+.45*seed.z)*grow;
-  // Rise slightly towards the leading edge, like a blown veil.
-  eye.xy+=along*position.x*len+vec2(-along.y,along.x)*(position.y+.25*position.x)*tall;
-  float rise=smoothstep(.0,.3,seed.y)*.5+.5;
-  vTint=vec4(seed.w,0.,0.,rim(p)*smoothstep(2.,7.,-eye.z)*smoothstep(.15,.8,g)*rise*step(ground-.5,p.y));
-  gl_Position=projectionMatrix*eye;
-}`,
   fireflies: `
 uniform float uLow;
 void main(){
@@ -222,18 +198,6 @@ void main(){
   }
   if(vTint.a*uStrength<.4)discard;
   gl_FragColor=vec4(col,1.);
-}`,
-  dust: `
-uniform vec3 uShine;
-uniform float uStrength;
-void main(){
-  vec2 c=vCorner;
-  float body=(1.-c.x*c.x)*(1.-c.y*c.y);
-  // Fine streaks along the wind.
-  float streak=.55+.45*sin(c.y*7.+vTint.x*40.+c.x*1.3);
-  float a=vTint.a*uStrength*body*body*streak;
-  if(a<.004)discard;
-  gl_FragColor=vec4(uShine,a);
 }`,
   fireflies: `
 uniform float uStrength;
@@ -316,8 +280,6 @@ const autumn = [new T.Color(0xb8451c), new T.Color(0xd98a22), new T.Color(0xc9a8
 const blossom = [new T.Color(0xfff1f4), new T.Color(0xf6c9d6), new T.Color(0xfffbe8)]
 const chaff = [new T.Color(0xa8925e), new T.Color(0x6e5638), new T.Color(0x8a7e4e)]
 const torn = [new T.Color(0x5f7f2c), new T.Color(0xb09a5c), new T.Color(0x7c8a36)]
-const dusty = new T.Color(0.7, 0.62, 0.5),
-  powder = new T.Color(0.93, 0.96, 1)
 
 export class Weather extends T.Group {
   private readonly shared = {
@@ -352,12 +314,11 @@ export class Weather extends T.Group {
     { uColours: { value: autumn }, uShape: { value: 1.1 }, uScale: { value: 1 } },
     3317
   )
-  private readonly dust = new Layer('dust', 160, this.shared, { uLow: { value: 0 } }, 4421)
   private readonly fireflies = new Layer('fireflies', 260, this.shared, { uLow: { value: 0 } }, 9133)
   private last = -1
   constructor() {
     super()
-    this.add(this.rain, this.splash, this.snow, this.leaves, this.dust, this.fireflies)
+    this.add(this.rain, this.splash, this.snow, this.leaves, this.fireflies)
     this.layers.set(1)
   }
   /** Read the roofs and the ground below every drop. */
@@ -418,7 +379,7 @@ export class Weather extends T.Group {
       shine(this.snow.u.uShine.value, 0.5).multiplyScalar(mix(1.15, 0.6, night))
     }
     // Leaves let go in autumn and in every gust; a gale tears up green
-    // leaves and straw, and lifts dust or powder snow off the ground.
+    // leaves and straw.
     const gale = smooth(clamp((wind - 0.55) / 0.35))
     const leafy = sky.leafFall * (0.35 + 0.65 * wind)
     const dry = (1 - smooth(clamp(rain * 3))) * (1 - smooth(clamp(snow * 3)))
@@ -429,24 +390,13 @@ export class Weather extends T.Group {
       const blooming = petals * 140 > leafy * 380 && petals > gale
       l.uColours.value = blooming ? blossom : leafy > gale * 0.5 ? autumn : sky.season === 1 ? torn : chaff
       l.uShape.value = leafy > 0.01 && gale < 0.3 ? 1.1 : blooming ? 1.1 : 0.55
-      l.uScale.value = blooming ? 0.55 : 1 + 0.35 * gale
+      l.uScale.value = blooming ? 0.55 : 1
       const across = 0.4 + wind * 4 + wind * wind * 6
       this.leaves.move(dt, wx * across, -mix(0.75, 0.3, wind), wz * across)
       shine(l.uShine.value, 0.42)
         .lerp(air.uniforms.uSunlight.value, 0.5)
         .multiplyScalar(mix(1.6, 0.5, night))
       l.uStrength.value = 1
-    }
-    const snowy = smooth(clamp((sky.depth - 0.15) / 0.3))
-    const raised = gale * Math.max(snowy, (1 - smooth(clamp(sky.wet * 3))) * (1 - snowy))
-    if (level > 0 && this.dust.show(this.dust.most * share * raised)) {
-      const across = 3 + wind * 9
-      this.dust.move(dt, wx * across, 0, wz * across)
-      this.dust.u.uLow.value = at.y
-      this.dust.u.uStrength.value = (0.3 + 0.1 * snowy) * Math.min(1, raised * 1.5)
-      shine(this.dust.u.uShine.value, 0.75)
-        .multiply(snowy > 0.5 ? powder : dusty)
-        .lerp(air.uniforms.uSunlight.value, 0.2)
     }
     const warm = smooth(clamp((night - 0.35) / 0.3)) * (1 - smooth(clamp(rain * 4))) * (1 - wind)
     if (level > 1 && this.fireflies.show(sky.season === 1 && warm > 0.01 ? 260 : 0)) {
@@ -455,6 +405,6 @@ export class Weather extends T.Group {
     }
   }
   dispose() {
-    for (const layer of [this.rain, this.splash, this.snow, this.leaves, this.dust, this.fireflies]) layer.dispose()
+    for (const layer of [this.rain, this.splash, this.snow, this.leaves, this.fireflies]) layer.dispose()
   }
 }

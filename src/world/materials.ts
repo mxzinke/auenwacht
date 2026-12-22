@@ -465,6 +465,9 @@ export function paintKit(
     shader.uniforms.uWind = air?.uniforms.uWind ?? { value: new T.Vector4() }
     shader.uniforms.uTime = air?.uniforms.uTime ?? { value: 0 }
     shader.uniforms.uGround = air?.uniforms.uGround ?? { value: new T.Vector4() }
+    shader.uniforms.uTop = air?.uniforms.uTop ?? { value: null }
+    shader.uniforms.uTopMatrix = air?.uniforms.uTopMatrix ?? { value: new T.Matrix4() }
+    shader.uniforms.uTopRange = air?.uniforms.uTopRange ?? { value: new T.Vector3() }
     // Pick the pane at the vertices. At an antialiased edge the interpolated
     // fragment UV may extrapolate into another cell of the texture atlas.
     shader.vertexShader =
@@ -484,9 +487,15 @@ export function paintKit(
           '#include <uv_vertex>\n vPlain=all(equal(floor(uv*4.),vec2(0.)))?1.:0.; vPane = all(equal(floor(uv*4.), vec2(1.,3.))) ? 1. : 0.; vRoof=(uv.y>.25 && uv.y<.5 && uv.x<.75)?abs(normal.y):0.;'
         )
     shader.fragmentShader =
-      'uniform vec4 uCandles[8],uWind,uGround; uniform sampler2D uStains; uniform float uLamplight,uSnow,uWet,uTime; float gloss; varying float vPane,vRoof,vPlain; varying vec4 vPlace;\n' +
+      'uniform vec4 uCandles[8],uWind,uGround; uniform sampler2D uStains; uniform float uLamplight,uSnow,uWet,uTime; float gloss,snowy=0.; varying float vPane,vRoof,vPlain; varying vec4 vPlace;\n' +
+      'uniform sampler2D uTop; uniform mat4 uTopMatrix; uniform vec3 uTopRange;\n' +
       shader.fragmentShader
         .replace('#include <envmap_fragment>', glints)
+        // Under snow the shingles lose their relief: one soft, even surface.
+        .replace(
+          '#include <normal_fragment_maps>',
+          '#include <normal_fragment_maps>\n normal=normalize(mix(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz),snowy*.95));'
+        )
         .replace(
           '#include <color_fragment>',
           `
@@ -521,22 +530,37 @@ export function paintKit(
         }
         // uSnow is the depth of snow, 0 to 1. It settles on roofs and on
         // the tops of walls in patches first.
+        // Which way the visible side faces: many roof sheets are wound
+        // downwards and only drawn from above thanks to the double side.
+        float facing=vPlace.w>0.?(gl_FrontFacing?vPlace.w:1.-vPlace.w):-1.;
         // Fallen leaves catch on roofs, wall tops and ledges in autumn.
         if(uGround.z>.03 && vPlace.w>0. && uSnow<.05){
-          float ledge=max(vRoof,smoothstep(.8,.97,vPlace.w));
+          float ledge=max(vRoof,smoothstep(.8,.97,facing));
           vec4 lf=texture2D(uStains,vPlace.xz*1.9+vPlace.y*.37);
           float leaf=step(1.-uGround.z*.16*ledge,lf.r*.6+lf.g*.4+.12*ledge);
           diffuseColor.rgb=mix(diffuseColor.rgb,fract(lf.g*9.)>.5?vec3(.5,.17,.04):vec3(.6,.38,.07),leaf*.85);
         }
-        // A closed, soft blanket: the tiles disappear under it. Gentle slopes
-        // like awnings, fence rails and barrel lids hold it too.
-        float up=max(vRoof,vPlace.w>0.?smoothstep(.84,.96,vPlace.w):0.);
-        if(uSnow>.005 && up>.16){
-          float edge=smoothstep(.12,.75,up);
-          float lie=vPlace.w>0.?texture2D(uStains,vPlace.xz*.19+vPlace.y*.07).r:.5;
+        // Roofs carry a soft blanket with the tiles faintly showing through;
+        // the tops of small things, walls and stones only a patchy dusting.
+        float roof=vRoof>0.?step(.4,facing):0.;
+        float top=vPlace.w>0.?smoothstep(.72,.86,facing):vRoof;
+        // The lips of the tiles at the top as seen from the sky blend in.
+        if(uSnow>.005 && uTopRange.z>.5 && vPlace.w>0. && facing>.3){
+          vec4 t=texture2D(uTop,(uTopMatrix*vec4(vPlace.x,0.,vPlace.z,1.)).xy*.5+.5);
+          float gap=uTopRange.x-dot(t,vec4(255./256.,255./65536.,255./16777216.,1./16777216.))*uTopRange.y-vPlace.y;
+          top=max(top,.6*(1.-smoothstep(.1,.2,abs(gap))));
+        }
+        if(uSnow>.005 && max(roof,top)>.05){
+          vec2 at=vPlace.w>0.?vPlace.xz:vec2(0.);
+          float lie=texture2D(uStains,at*.19+vPlace.y*.07).r;
           float settled=smoothstep(.0,.18,uSnow*1.5-lie*.7+.1);
-          float lumps=vPlace.w>0.?texture2D(uStains,vPlace.xz*.61+vPlace.y*.13).g:.5;
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.7,.78,.88)*(.93+.1*lumps),edge*settled);
+          float lumps=texture2D(uStains,at*.61+vPlace.y*.13).g;
+          float fine=texture2D(uStains,at*1.7+vPlace.y*.31).r*.6+lumps*.4;
+          // A thin veil, thicker in soft patches; the thing shows through.
+          float dusting=(.2+.28*smoothstep(.3,.75,fine))*min(1.,uSnow*1.6);
+          float blanket=roof*(.8+.2*smoothstep(.25,.6,lumps));
+          snowy=settled*max(blanket,top*dusting*(1.-roof));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.69,.64)*(.95+.08*lumps),snowy);
         }
       `
         )
@@ -544,6 +568,8 @@ export function paintKit(
           '#include <emissivemap_fragment>',
           `
       #include <emissivemap_fragment>
+      // Snow throws light into its own shadows: less contrast, less blue.
+      totalEmissiveRadiance += diffuseColor.rgb*snowy*.18*(1.-uLamplight);
       vec2 pane = vMapUv * 4. - vec2(1.,3.);
       if(vPane>.5){
         float core = max(.42,.92-.68*length(pane-.5));

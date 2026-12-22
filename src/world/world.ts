@@ -1384,6 +1384,8 @@ export class World {
         this.drift,
         this.bolts,
         this.eaves,
+        ...this.windmills,
+        ...this.engines,
         this.trails,
         this.halos,
         this.blueprint.group,
@@ -1403,8 +1405,8 @@ export class World {
       u.uTop.value = this.roofline.texture
       u.uTopMatrix.value = this.roofline.matrix
       u.uTopRange.value = this.roofline.range
-      this.eaves.read(this.roofline, (x, z) => this.landscape.y(x, z))
     }
+    this.eaves.read(this.roofline, (x, z) => this.landscape.y(x, z), this.underRoof)
     this.drift.follow(ahead, this.view.distance, t, night, level, this.air, this.climate)
     const pixel = this.pixel()
     this.bolts.update(this.climate.strokes, this.strikeAt, level, pixel)
@@ -1418,6 +1420,17 @@ export class World {
     }
     this.pass.marks = this.people.outlined
     this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating, this.sun)
+  }
+  /** Whether a point lies on the shell of a building, not on a crane,
+   * a pole or a cart standing about. */
+  private readonly underRoof = (x: number, y: number, z: number) => {
+    for (const model of this.models.values()) {
+      const b = model.boundary
+      if (!model.baseRadius || b.isEmpty()) continue
+      if (x > b.min.x - 0.3 && x < b.max.x + 0.3 && z > b.min.z - 0.3 && z < b.max.z + 0.3 && y < b.max.y + 0.2)
+        return model
+    }
+    return null
   }
   /** Lightning seeks the highest roof, tower or wall walk close to where
    * the rules let it strike, and otherwise the ground. */

@@ -72,11 +72,17 @@ export const swardHead = `
 uniform vec4 uGround,uCover;
 uniform vec2 uSpan;
 uniform vec3 uSunlight;
-uniform float uTime;
+uniform float uTime,uGloom;
 uniform sampler2D uRuts,uTop;
 uniform mat4 uTopMatrix;
 uniform vec3 uTopRange;
 float deep;
+/** Height of the first surface from above, as packed by the roof map. */
+float roofAt(vec2 xz){
+  vec4 c=uTopMatrix*vec4(xz.x,0.,xz.y,1.);
+  vec4 v=texture2D(uTop,c.xy*.5+.5);
+  return uTopRange.x-dot(v,vec4(255./256.,255./65536.,255./16777216.,1./16777216.))*uTopRange.y;
+}
 ${gustField}
 /** Rings where drops hit a puddle: xy bend the mirror, z lights the crest. */
 vec3 drops(vec2 p,float t){
@@ -244,12 +250,17 @@ export const cover = `
     float lie=clamp(.19+leaves*.63+(blade.a+gravel.r-1.)*.37+.061*vMeadow.y-.52*rock,.11,.95);
     float drift=texture2D(uClouds,ground*.041+.37).r*.62+gravel.a*.38;
     snowed=smoothstep(.0,.22,depth*1.45-(1.-lie)*.75-drift*.55+.3);
+    // Bare under the eaves.
+    if(uTopRange.z>.5)snowed*=1.-.85*smoothstep(.7,1.4,roofAt(vMeadow.xz)-vMeadow.y);
     float lane=(1.-leaves)*(1.-bluff)*(1.-rock);
     float trodden=smoothstep(.12,.5,track.g+(blade.g-.5)*.25)*lane;
     float rut=smoothstep(.2,.6,track.r+(gravel.g-.5)*.3);
-    vec3 fresh=vec3(.79,.85,.91)*(.9+.34*stroke);
-    vec3 slush=mix(vec3(.31,.27,.22),vec3(.52,.53,.55),.35+.3*blade.r)*(.85+.3*stroke);
-    slush=mix(slush,vec3(.2,.17,.14)*(.9+.2*gravel.r),rut*.8);
+    vec3 fresh=vec3(.74,.72,.68)*(.93+.14*stroke);
+    // Brown, wet and trodden, grey where old snow is mixed in.
+    // Patches of grey, packed snow stay between the trodden places.
+    float packed=smoothstep(.42,.72,texture2D(uClouds,ground*.23+.11).g*.7+blade.r*.3+.25*(1.-track.g));
+    vec3 slush=mix(vec3(.27,.19,.12)*(.85+.3*gravel.r),vec3(.58,.6,.62),packed*.85)*(.82+.3*stroke);
+    slush=mix(slush,vec3(.17,.11,.07)*(.9+.2*gravel.r),rut*.9);
     // Heaped snow on the shoulders of a lane, where the feet push it.
     float shoulder=lane*smoothstep(.02,.14,track.g)*(1.-smoothstep(.2,.45,track.g));
     float muddy=max(trodden*smoothstep(.3,.62,blade.g*.45+gravel.r*.35+.25+.2*track.g),rut*lane)*(1.-shoulder*.8);
@@ -266,7 +277,7 @@ export const cover = `
   vec4 pit=texture2D(uClouds,ground.yx*.47+.23);
   float pool=uGround.x;
   float hollow=dip.r*.55+pit.g*.45+clamp(-vRelief.y*1.6,0.,.12)+track.r*.2+track.g*.04-.07*leaves+(blade.b-.5)*.025;
-  float level=.86-.1*pool;
+  float level=.85-.13*pool;
   float lay=step(.01,pool)*(1.-leaves*(.9-.4*pool))*(1.-bluff)*(1.-smoothstep(.02,.06,steep))*step(.12,vMeadow.y)*(1.-snowed);
   float soaked=lay*smoothstep(level-.07,level,hollow);
   puddle=lay*smoothstep(level,level+.012,hollow);
@@ -289,6 +300,8 @@ export const rise = `
   }
 `
 export const sheen = `
+  // Snow lights its own shadows a little: less contrast, less blue.
+  totalEmissiveRadiance+=diffuseColor.rgb*snowed*.24*(1.-uGloom);
   if(puddle>.01){
     // Still water mirrors the sky; roofs and walls nearby stand dark in it.
     // Falling drops ring it. The shallow edge only darkens.
@@ -303,13 +316,11 @@ export const sheen = `
     if(uTopRange.z>.5&&uRich>.5){
       for(int i=1;i<=6;i++){
         vec3 p=vMeadow+ray*(float(i*i)*.42);
-        vec4 c=uTopMatrix*vec4(p.x,0.,p.z,1.);
-        float top=uTopRange.x-unpackRGBAToDepth(texture2D(uTop,c.xy*.5+.5))*uTopRange.y;
-        wall=max(wall,step(p.y,top-.05)*(1.-float(i)*.1));
+        wall=max(wall,step(p.y,roofAt(p.xz)-.05)*(1.-float(i)*.1));
       }
     }
     sky=mix(sky,uMist*.22+uSunlight*.05,wall*.85);
-    float fresnel=.1+.9*pow(1.-clamp(-look.y,0.,1.),4.);
-    totalEmissiveRadiance+=sky*deep*fresnel*.55+uMist*ring.z*.25*puddle;
+    float fresnel=.18+.82*pow(1.-clamp(-look.y,0.,1.),3.);
+    totalEmissiveRadiance+=sky*deep*fresnel*.6+uMist*ring.z*.25*puddle;
   }
 `
