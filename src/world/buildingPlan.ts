@@ -7,6 +7,7 @@ import { Kit, type Vec } from './kit'
 import { detail as prepareDetail } from './distance'
 import { HouseKit } from './details'
 import { strip, restore, type Shape } from './transfer'
+import { Skin } from './materials'
 import { seat } from './seat'
 import { church } from './church'
 import { minster } from './minster'
@@ -86,6 +87,8 @@ export function raise(b: Building, i: number, side: number, state: State, { mann
     if (!built(b)) site(m, b.kind, step(b), b.waits, i)
   }
   if (b.guild) storefront(m, b.guild.trade, i, b.kind === 'gable')
+  // A warmer pane tells the glass that a busy taproom lies behind it.
+  if (b.kind === 'tavern' && built(b)) m.reskin(Skin.Glass, Skin.Glass, 1, 0x3a414d)
   if (b.kind === 'castle' && built(b)) {
     const over = heap(t)
     if (over >= 0) {

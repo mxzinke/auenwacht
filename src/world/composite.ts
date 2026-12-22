@@ -193,9 +193,30 @@ void main(){
   gl_FragColor=vec4(texture2D(uFine,vUV).rgb+s/16.*.92,1.);
 }`
 
+// The eye settles slowly: a quiet measure of the light of the picture,
+// weighted to the middle, eases the exposure by at most half a stop.
+const meter = `
+varying vec2 vUV;
+uniform sampler2D plate,uLast;
+uniform float uRate,uNight;
+void main(){
+  float sum=0.,total=0.;
+  for(int j=0;j<5;j++)for(int i=0;i<7;i++){
+    vec2 uv=vec2((float(i)+.5)/7.,(float(j)+.5)/5.);
+    float w=1.2-length(uv-.5);
+    float l=dot(texture2D(plate,uv).rgb,vec3(.21,.72,.07));
+    sum+=log(max(l,.002))*w;
+    total+=w;
+  }
+  float key=exp(sum/total);
+  float want=mix(clamp(pow(.3/max(key,.01),.4),.72,1.36),1.,uNight*.7);
+  float last=texture2D(uLast,vec2(.5)).r;
+  gl_FragColor=vec4(mix(last>0.?last:want,want,uRate),0.,0.,1.);
+}`
+
 const finish = `
 ${depthTools}
-uniform sampler2D plate,uGlow,uSoft;
+uniform sampler2D plate,uGlow,uSoft,uAdapt;
 uniform vec2 px;
 uniform float lens,uExposure,uBrush,uNight,uTime;
 uniform vec3 uShadows,uLights;
@@ -235,7 +256,9 @@ void main(){
   float d=metres(texture2D(zMap,vUV).r);
   vec3 c=texture2D(plate,vUV).rgb;
   #ifdef BRUSH
-  c=mix(c,paint(vUV,c),uBrush);
+  // The brush steps back near the eye, where grain, cracks and straw must
+  // stay legible, and paints freely over the distant roofs.
+  c=mix(c,paint(vUV,c),uBrush*mix(.12,1.,smoothstep(4.5,26.,d)));
   #endif
   #ifdef GLOW
   float blur=clamp(smoothstep(lens*1.25,lens*2.5,d)*.72+smoothstep(lens*.3,lens*.7,lens-d)*.9,0.,.85);
@@ -244,6 +267,9 @@ void main(){
   c+=glow*(.052+.062*uNight);
   #endif
   c*=uExposure;
+  #ifdef ADAPT
+  c*=texture2D(uAdapt,vec2(.5)).r;
+  #endif
   float luma=dot(c,vec3(.21,.72,.07));
   c=mix(vec3(luma),c,1.09);
   c=mix(c*uShadows,c*uLights,smoothstep(.02,.55,luma));
@@ -282,6 +308,10 @@ export class Composite {
   private readonly lit = target()
   private readonly down = Array.from({ length: 5 }, () => target())
   private readonly up = Array.from({ length: 4 }, () => target())
+  private readonly eye = [target(), target()]
+  private flip = 0
+  private settled = 0
+  private readonly last = new T.Vector3(Infinity, 0, 0)
   /** Depth of the occluders alone, and the marked soldiers. See outline.ts. */
   private readonly solid = target(true, T.UnsignedByteType)
   private readonly mask = new T.WebGLRenderTarget(1, 1, {
@@ -595,17 +625,44 @@ export class Composite {
         source = this.up[i]
       }
     }
+    // Measure the light of the picture and let the eye follow, calmly. A
+    // jump of the camera to another place settles at once.
+    const adapt = glowing && look.shade >= 2
+    if (adapt) {
+      const now = performance.now()
+      const leap = this.last.distanceTo(camera.position) > 0.3 * Math.max(4, zoom)
+      const dt = Math.min(0.25, (now - this.settled) / 1000)
+      this.settled = now
+      this.last.copy(camera.position)
+      const from = this.eye[this.flip]
+      this.flip = 1 - this.flip
+      for (const t of this.eye) t.setSize(1, 1)
+      this.paint(
+        this.pass(
+          'meter',
+          meter,
+          {},
+          {
+            plate: { value: this.down[0].texture },
+            uLast: { value: from.texture },
+            uRate: { value: leap ? 1 : 1 - Math.exp(-dt * 0.9) },
+          }
+        ),
+        this.eye[this.flip]
+      )
+    }
     // Strokes follow the size of the picture, not that of the pixels.
     const brush = quick || look.shade < (this.software ? 2 : 1) ? 0 : height > 1500 && look.clarity === 3 ? 3 : 2
     this.paint(
       this.pass(
         'finish',
         finish,
-        { ...(brush ? { BRUSH: brush } : {}), ...(glowing ? { GLOW: 1 } : {}) },
+        { ...(brush ? { BRUSH: brush } : {}), ...(glowing ? { GLOW: 1 } : {}), ...(adapt ? { ADAPT: 1 } : {}) },
         {
           zMap,
           plate: { value: this.lit.texture },
           uGlow: { value: this.up[1].texture },
+          uAdapt: { value: this.eye[this.flip].texture },
           uSoft: { value: this.down[0].texture },
           px: texel(this.lit),
           lens: { value: zoom },
@@ -626,6 +683,7 @@ export class Composite {
       ...this.haze,
       ...this.down,
       ...this.up,
+      ...this.eye,
     ]) {
       t.depthTexture?.dispose()
       t.dispose()

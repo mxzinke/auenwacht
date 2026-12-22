@@ -273,7 +273,13 @@ function settings(a: App) {
         styles[grades.indexOf(s.quality)].toLowerCase() +
         '.'
       : 'Stockt das Bild, genügt oft eine Stufe weniger.') +
-    '</p><h3>Klang</h3>' +
+    '</p>' +
+    (a.net
+      ? ''
+      : '<div class="row">' +
+        button('probe', 'Bild messen', false) +
+        '</div><p class="fine">Dauert etwa drei Minuten und findet die Stufe, die auf diesem Gerät flüssig läuft. Eure Partie wird vorher gesichert.</p>') +
+    '<h3>Klang</h3>' +
     toggle('sound', 'Klang', '', s.sound) +
     '<div class="tuning' +
     (s.sound ? '' : ' off') +

@@ -8,6 +8,11 @@ export class WallCells extends T.Group {
   update(walls: T.Mesh[]) {
     const groups = new Map<string, T.Mesh[]>()
     for (const mesh of walls) {
+      // A guardroom with panes is painted in two materials and stands alone.
+      if (Array.isArray(mesh.material)) {
+        mesh.visible = true
+        continue
+      }
       const { x, z } = mesh.parent!.position
       const key = Math.floor(x / 9) + ',' + Math.floor(z / 9)
       const group = groups.get(key)

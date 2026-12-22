@@ -12,7 +12,7 @@ import {
   mix,
   radius,
 } from '../state'
-import { paintKit, heraldry, surfaceRelief } from './materials'
+import { paintKit, heraldry, surfaceLevel, surfacesOf, glassOf } from './materials'
 import { bridge, fort, boundary } from './castle'
 import { landmark } from './landmarks'
 import { fairground, feastHall } from './fair'
@@ -38,7 +38,7 @@ import { People } from './people'
 import { Blueprint } from './blueprint'
 import { Stakes } from './stakes'
 
-import { sunbeam } from './sunlight'
+import { sunbeam, grade } from './sunlight'
 import { Air, weather } from './air'
 import { Weather } from './weather'
 import { Climate } from './climate'
@@ -167,7 +167,8 @@ export class World {
   readonly material = paintKit(this.lamplight, this.frost, this.candlelight, this.air)
   private readonly plinth = cutaway(this.material)
   private readonly solidDepth = new T.MeshDepthMaterial({ side: T.DoubleSide, map: this.material.map })
-  private relief?: T.DataTexture
+  readonly surfaces = surfacesOf(this.material)
+  private surfaceVersion = 0
   private readonly paints = new FloraPaint(this.material, this.air.uniforms.uWind)
   private branchState = -1
   readonly puffs = plumeTexture()
@@ -899,15 +900,7 @@ export class World {
     this.shadowAngle = Infinity
     this.material.map!.anisotropy = this.pass.software ? 1 : [1, 2, 4, 8][this.detail.craft]
     this.material.map!.needsUpdate = true
-    if (this.detail.craft >= 2) this.relief ??= surfaceRelief(this.material.map!)
-    for (const paint of [this.material, this.plinth]) {
-      const normalMap = this.detail.craft >= 2 ? this.relief! : null
-      if (paint.normalMap !== normalMap) {
-        paint.normalMap = normalMap
-        paint.needsUpdate = true
-      }
-      paint.normalScale.setScalar(this.detail.craft === 3 ? 1 : 0.695)
-    }
+    surfaceLevel(this.material, this.detail.craft, this.pass.software, this.plinth)
     this.landscape.detail.value = this.detail.flora
     this.landscape.fine.anisotropy = this.pass.software ? 1 : [1, 2, 4, 8][this.detail.flora]
     this.landscape.fine.needsUpdate = true
@@ -945,6 +938,7 @@ export class World {
     this.sky.color.copy(air.sky)
     this.sky.groundColor.copy(air.soil)
     this.sky.intensity = air.ambient
+    grade(this.sun, this.sky, n, cloud)
     this.mist.color.copy(air.uniforms.uMist.value)
     ;(this.scene.background as T.Color).copy(this.mist.color)
     this.terrainWater.material.uniforms.uLight.value = mix(1, 0.26, n) * (1 - 0.3 * cloud)
@@ -1078,7 +1072,8 @@ export class World {
       b.lowered = cut
       if (b.trim) b.trim.visible = !cut
       const body = b.faces[0]
-      body.material = cut ? this.plinth : this.material
+      body.userData.paint ??= body.material
+      body.material = cut ? this.plinth : body.userData.paint
       if (cut) body.layers.disable(occluderLayer)
       else body.layers.enable(occluderLayer)
       // Hidden above ground in the colour pass only. Shadow casters and
@@ -1379,8 +1374,9 @@ export class World {
       this.pass.invalidate()
     }
     this.clearRoofs(following)
-    if (this.branchState !== this.paints.ready.value) {
+    if (this.branchState !== this.paints.ready.value || this.surfaceVersion !== this.surfaces.version) {
       this.branchState = this.paints.ready.value
+      this.surfaceVersion = this.surfaces.version
       this.pass.invalidate()
       this.renderer.shadowMap.needsUpdate = true
     }
@@ -1497,7 +1493,8 @@ export class World {
     this.stakes.dispose()
     this.paints.dispose()
     release(this.scene)
-    this.relief?.dispose()
+    this.surfaces.dispose()
+    glassOf(this.material)?.dispose()
     this.material.map?.dispose()
     this.solidDepth.dispose()
     this.plinth.dispose()
