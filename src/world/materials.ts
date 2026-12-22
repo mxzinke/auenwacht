@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Random, noise, smooth, tau } from './random'
 import { clamp } from '../state'
+import type { Air } from './air'
 
 /** One continuous atlas per device. The textures describe relief, individual
  * buildings and even different beams get their colour from vertex paint. */
@@ -437,8 +438,8 @@ const glints = `
    float strength=max(polished,vPane);
    float lustre=pow(max(0.,dot(halfView,normal)),mix(15.,52.,strength));
    vec3 sun=reflectedLight.directDiffuse/max(diffuseColor.rgb,vec3(.09));
-   outgoingLight+=sun*lustre*(.013+.044*vRoof+strength*.668);
-   outgoingLight+=vec3(.114,.162,.196)*strength*(.078+rim*rim);
+   outgoingLight+=sun*lustre*(.013+.044*vRoof+gloss*.34+strength*1.5);
+   outgoingLight+=vec3(.114,.162,.196)*(strength+gloss*uWet*1.6)*(.078+rim*rim);
    if(vPane>.5){
      vec3 reflected=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
      outgoingLight+=vec3(.085,.143,.178)*smoothstep(-.17,.54,reflected.y)*(.74+.26*rim)*(1.-uLamplight);
@@ -450,7 +451,7 @@ export function paintKit(
   lamplight = { value: 0 },
   frost = { value: 0 },
   candles = Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, 0)),
-  clouds?: T.Texture
+  air?: Air
 ) {
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, map: paintAtlas() })
   // The pane shares one buffer and shader with the rest of the house. The
@@ -459,7 +460,8 @@ export function paintKit(
     shader.uniforms.uLamplight = lamplight
     shader.uniforms.uSnow = frost
     shader.uniforms.uCandles = { value: candles }
-    shader.uniforms.uStains = { value: clouds }
+    shader.uniforms.uStains = air?.uniforms.uClouds ?? { value: null }
+    shader.uniforms.uWet = air?.uniforms.uWet ?? { value: 0 }
     // Pick the pane at the vertices. At an antialiased edge the interpolated
     // fragment UV may extrapolate into another cell of the texture atlas.
     shader.vertexShader =
@@ -479,13 +481,14 @@ export function paintKit(
           '#include <uv_vertex>\n vPlain=all(equal(floor(uv*4.),vec2(0.)))?1.:0.; vPane = all(equal(floor(uv*4.), vec2(1.,3.))) ? 1. : 0.; vRoof=(uv.y>.25 && uv.y<.5 && uv.x<.75)?abs(normal.y):0.;'
         )
     shader.fragmentShader =
-      'uniform vec4 uCandles[8]; uniform sampler2D uStains; uniform float uLamplight,uSnow; varying float vPane,vRoof,vPlain; varying vec4 vPlace;\n' +
+      'uniform vec4 uCandles[8]; uniform sampler2D uStains; uniform float uLamplight,uSnow,uWet; float gloss; varying float vPane,vRoof,vPlain; varying vec4 vPlace;\n' +
       shader.fragmentShader
         .replace('#include <envmap_fragment>', glints)
         .replace(
           '#include <color_fragment>',
           `
         #include <color_fragment>
+        gloss=.05+.3*uWet;
         if(vPlace.w>0.){
           // Rain, soot and sun have worked on every wall for years.
           vec2 across=vPlace.xz+vPlace.zx*vec2(.31,-.27);
@@ -498,6 +501,8 @@ export function paintKit(
           float shingle=float(sheet.y==1.&&sheet.x<3.);
           float moss=smoothstep(.56,.8,broad.g*.62+close.r*.5)*(shingle*.6+mineral*smoothstep(.62,.95,vPlace.w));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.15,.045)*(.6+close.g),moss*.62);
+          gloss=mix(gloss,.2+.5*uWet,shingle)*(1.-moss*.8);
+          diffuseColor.rgb*=1.-.24*uWet*(1.-.5*mineral);
         }
         if(uSnow>.5 && vRoof>.16){
           float frost=clamp(.541+.428*sampledDiffuseColor.g,.491,.921);

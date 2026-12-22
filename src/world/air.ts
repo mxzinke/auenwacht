@@ -95,7 +95,7 @@ const moods: Record<'noon' | 'gold' | 'rose' | 'dusk' | 'night', Mood> = {
   noon: {
     sun: 0xfff0d4,
     power: 3.55,
-    sky: 0xaccaff,
+    sky: 0xb9cdf6,
     soil: 0x9a8a63,
     ambient: 1.85,
     mist: 0xb7d0de,
@@ -176,6 +176,8 @@ export class Air {
     uTime: { value: 0 },
     uNight: { value: 0 },
     uRain: { value: 0 },
+    /** How soaked the ground still is. Dries long after the last drop. */
+    uWet: { value: 0 },
     uExposure: { value: 1 },
     uBrush: { value: 0.6 },
   }
@@ -183,6 +185,7 @@ export class Air {
   /** 0 clear, 1 overcast. Rain only falls from a closed sky. */
   cloud = 0
   rain = 0
+  wet = 0
   readonly sky = new T.Color()
   readonly soil = new T.Color()
   power = 1
@@ -235,7 +238,7 @@ export class Air {
     }
     // A closed sky takes the sun away and spreads its light evenly.
     this.power = power * (1 - 0.72 * gray)
-    this.ambient = ambient * (1 + 0.38 * gray)
+    this.ambient = ambient * (1 + 0.12 * gray)
     const dull = (c: T.Color, k: number) => {
       const l = 0.21 * c.r + 0.72 * c.g + 0.07 * c.b
       c.lerp(pick.setRGB(l * 0.94, l * 0.99, l * 1.06), k)
@@ -249,6 +252,7 @@ export class Air {
     u.uNight.value = night
     u.uExposure.value = exposure
     u.uRain.value = this.rain
+    u.uWet.value = season === 3 ? 0 : this.wet
     const autumn = [1, 0.8, 1.6, 1.35][season] ?? 1
     u.uValley.value.set(valley * autumn * (1 + 1.6 * this.rain), 1.55)
     u.uCover.value.set(mix(0.6, 0.3, this.cloud), 0.62 * (1 - night * 0.6) * (1 - gray * 0.7), 0, 0)
@@ -261,6 +265,12 @@ export class Air {
 
 /** Repeatable weather for a tick. Spells last for minutes and never jump. */
 export function weather(tick: number, season: number, seed = 0) {
+  const now = spell(tick, season, seed)
+  let wet = now.rain
+  for (let i = 1; i <= 4; i++) wet = Math.max(wet, spell(tick - i * 90, season, seed).rain * (1 - i * 0.2))
+  return { ...now, wet }
+}
+function spell(tick: number, season: number, seed: number) {
   const t = tick / 1500 + seed * 0.37
   const wave =
     Math.sin(t * 1.03 + 0.4) * 0.5 + Math.sin(t * 0.613 + 2.1) * 0.34 + Math.sin(t * 1.77 + (seed % 7) * tau) * 0.24
