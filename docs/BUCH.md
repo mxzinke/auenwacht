@@ -95,7 +95,22 @@ Räuber kommen, wie sie wollen. Ein Herr dagegen schreibt vorher. So verlangt es
 3. **Der Angriff** gilt dem Burgtor. Ein Teil der Leute sieht sich unterwegs nach leichter Beute um.
 4. **Danach** schreibt er noch einmal. Wer oft genug verliert, schwört **Urfehde**: Er kommt nie wieder und lässt etwas da.
 
+Ehe ein Heer aufbricht, will es frühstücken. Kundschafter melden Euch den **Proviantzug** des Gegners. Nur zwei Trupps begleiten ihn. Fangt Ihr ihn ab, gehört die Ladung Euch, und zwei Trupps seines Heeres kehren um.
+
 Fällt das Tor, leert der Sieger einen Teil der Kammern. Verloren ist die Partie damit nicht. Er kommt beim nächsten Mal sogar mit weniger Leuten, weil er Euch unterschätzt.
+
+## Gesindel ohne Brief
+
+Sobald Eure Kammern etwas hergeben, spricht sich das auch bei Leuten herum, die nicht schreiben.
+
+<img src="../public/portraits/fass.webp" width="150" align="right" alt="Der Fasshändler, dahinter ein Fass mit Auge">
+
+* **Speicherdiebe** schleichen zu dem Betrieb mit den vollsten Vorräten, füllen ihre Säcke und rennen. Mit der Beute sind sie langsam. Reiter holen sie ein, Fußvolk schneidet ihnen besser den Weg ab. Was Ihr ihnen abnehmt, kommt zurück in die Kammer.
+* **Nachtbrenner** kommen im Dunkeln und suchen das Haus, das am weitesten von jeder Wache steht. Wer genau hinsieht, entdeckt ihre Fackeln noch vor dem Alarm. Türme und Posten sehen sie früher als der Hund des Müllers. Brennt es doch, löscht ein Trupp in der Nähe das Dach in Sekunden.
+* **Der Fasshändler** steht mit zwölf Fässern vor dem Tor. Meist verrät eine Kleinigkeit, was darin ist. Ihr könnt ihn hereinlassen, weiterschicken oder in die Fässer schauen. Dafür braucht es einen Trupp am Tor.
+* **Entführer** nehmen Euren Baumeister mit, und jeder Großbau ruht. Zahlt das Lösegeld, befreit ihn aus dem Lager oder wartet ab. Er wird den Räubern erklären, was an ihrer Hütte schief ist, und der Preis fällt mit jeder Stunde.
+
+Eine geschlossene Mauer mit Toren hält Diebe und Nachtbrenner von allem fern, was dahinter steht. Wer ihre Lager übernimmt, hat dort Ruhe. Hat der Vogt die Wache, schickt er bei Alarm selbst einen Trupp.
 
 Wie hart das alles wird, wählt Ihr beim Aufbruch in ein neues Land: **Gemächlich**, **Ritterlich** oder **Eisern**.
 
