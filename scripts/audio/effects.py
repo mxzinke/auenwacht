@@ -145,7 +145,7 @@ def babble():
     return out
 
 
-def applause(seed, seconds=3.8, hands=15):
+def applause(seed, seconds=3.8, hands=36):
     """Bare hands in the open: every pair claps at its own pace and with its own hollow."""
     random = np.random.default_rng(seed)
     out = np.zeros((int(seconds * RATE), 1))
