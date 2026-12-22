@@ -147,6 +147,7 @@ export class Parley {
         p.z,
       ])
       this.say(sounds[(clicks - 1) % sounds.length], 2400)
+      this.frame()
       return
     }
     const land = this.land
@@ -157,6 +158,8 @@ export class Parley {
     this.say(line.text, span)
     a.voice(line.id, [p.x, p.z])
     this.introduce(person, compact)
+    // Take the right place at once, before anything is painted.
+    this.frame()
   }
   private occasions(p: Person) {
     const now = performance.now(),
