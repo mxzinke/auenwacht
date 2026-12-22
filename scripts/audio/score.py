@@ -25,7 +25,8 @@ BAND = {
     'organ': lambda: Instrument(PIPES + "Renaissance Organ/8'", attack=0.25, release=0.6, gain=0.5, sustain=True),
     'fiddle': lambda: Instrument('vsco/Strings/Solo Violin/Arco Vib', soft='_p', attack=0.05, release=0.14, gain=0.55, sustain=True, octave=0),
     'violins': lambda: Instrument('vsco/Strings/Violin Section/susVib', soft='_v1', attack=0.5, release=0.8, gain=0.5, sustain=True),
-    'violas': lambda: Instrument('vsco/Strings/Viola Section/susvib', soft='_v1_', attack=0.45, release=0.8, gain=0.6, sustain=True),
+    # The players' low E sings almost only its fifth overtone, so their D takes its place.
+    'violas': lambda: Instrument('vsco/Strings/Viola Section/susvib', 'susvib_(?!E2)', soft='_v1_', attack=0.45, release=0.8, gain=0.6, sustain=True),
     'cellos': lambda: Instrument('vsco/Strings/Cello Section/susvib', soft='_v1_', attack=0.35, release=0.7, gain=0.75, sustain=True),
     'bowed': lambda: Instrument('vsco/Strings/Cello Section/susvib', soft='_v1_', attack=0.03, release=0.12, gain=0.8, sustain=True),
     'bass': lambda: Instrument('vsco/Strings/Solo Contrabass/SusVib', soft='_v1_', attack=0.3, release=0.7, gain=0.8, sustain=True),

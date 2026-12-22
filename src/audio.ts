@@ -118,6 +118,11 @@ const degreeToMidi = (degree: number): number => 62 + 12 * Math.floor(degree / 7
 
 type Graph = ReturnType<typeof createGraph>
 
+let present: Soundscape | null = null
+/** Für alle, die keinen Soundscape zur Hand haben: `void speak('steward_03')`. */
+export const speak = (id: string, manner?: Manner): Promise<number> =>
+  present?.speak(id, manner) ?? Promise.resolve(0)
+
 export class Soundscape {
   private graph: Graph | null = null
   private sources?: Soundings
@@ -159,6 +164,7 @@ export class Soundscape {
         this.sources = new Soundings(ctx, graph.village, recordings, () => score.dance)
         recordings.family('signals')
         this.graph = graph
+        present = this
         this.mix(this.volume)
       } catch {
         // Ohne Audiogerät bleibt das Spiel stumm; die nächste Geste versucht es erneut.
@@ -267,6 +273,7 @@ export class Soundscape {
 
   dispose(): void {
     this.disposed = true
+    if (present === this) present = null
     document.removeEventListener('visibilitychange', this.sync)
     window.clearInterval(this.tickTimer)
     window.clearInterval(this.localTimer)
