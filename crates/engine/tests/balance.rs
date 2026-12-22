@@ -252,6 +252,10 @@ fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) 
             (Kind::Tower, p.count(Kind::Tower) < 2),
             (Kind::Stable, p.count(Kind::Stable) < 1),
             (Kind::Powder, p.count(Kind::Powder) < 1),
+            (
+                Kind::Minster,
+                p.count(Kind::Minster) < 1 && p.g.tick > 9600 * 2,
+            ),
         ];
         if let Some((kind, _)) = want.into_iter().find(|w| w.1) {
             p.build(kind);
@@ -315,6 +319,9 @@ fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) 
             .map(|f| (f.met, f.beaten, f.paid, f.sworn))
             .collect::<Vec<_>>()
     ));
+    if let Ok(file) = std::env::var("SAVE") {
+        std::fs::write(file, p.g.snapshot()).unwrap();
+    }
     format!(
         "Land {seed} Härte {trial} Eifer {eager}: Aufträge {} · Ende {:?} {:.1} min · Fehden {} · Stock {:?} · Burg {} · Trupps {} · Gunst {} · hergestellt {:?} · {}",
         marks.join(" "),

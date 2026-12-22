@@ -275,7 +275,7 @@ impl Realm {
         let size = (l.least
             + foe.beaten as usize * 2
             + foe.met.min(2) as usize
-            + trial
+            + trial.min(1) * 2
             + (years * (trial + 1) / 3).min(5))
         .saturating_sub(if foe.smug { 4 } else { 1 })
         .max(2);
