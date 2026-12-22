@@ -206,6 +206,8 @@ export interface Strata {
   turf?: boolean
   /** Seams of ore, 0 to 1. */
   vein?: number
+  /** How deep the bedding planes are weathered out, 0 to 1. */
+  groove?: number
   /** Blocks per bed. */
   joints?: number
   /** Do not carry the rock deeper than this. */
@@ -214,7 +216,7 @@ export interface Strata {
 /** Layered rock. Each bed has its own depth and is split into blocks by
  * upright joints, so a wall gets ledges, fissures and overhangs. */
 export function strata(k: Kit, s: Strata) {
-  const { seed, at, reach, height, beds, jut = 0.11, dip = [0, 0], moss = 0.5, vein = 0, joints = 9 } = s
+  const { seed, at, reach, height, beds, jut = 0.11, dip = [0, 0], moss = 0.5, vein = 0, joints = 9, groove = 1 } = s
   const cols = Kit.soft ? s.columns : Math.round(s.columns * 0.6)
   const r = new Random(seed * 6151)
   const rings: Vec[][] = [],
@@ -240,7 +242,7 @@ export function strata(k: Kit, s: Strata) {
       const rough = noise3([Math.sin(a) * base, y * 1.7, Math.cos(a) * base], 4.7, seed + 2)
       const l = Math.max(
         0.02,
-        base + (lift[block] - 0.5) * 2 * jut + (wave - 0.5) * 0.24 + (rough - 0.5) * 0.09 - inset - crack * 0.075
+        base + (lift[block] - 0.5) * 2 * jut + (wave - 0.5) * 0.24 + (rough - 0.5) * 0.09 - inset - crack * 0.115
       )
       const x = Math.sin(a) * l,
         z = Math.cos(a) * l
@@ -266,11 +268,11 @@ export function strata(k: Kit, s: Strata) {
       t = (b + 0.5) / beds
     const j = joint(),
       lift = j.map((_, i) => 0.55 * r.next() + 0.45 * column[i])
-    row(y + h * 0.05, t, b, j, lift, 0.05, 0.62)
+    row(y + h * 0.05, t, b, j, lift, 0.05 * groove, 1 - 0.38 * groove)
     row(y + h * 0.24, t, b, j, lift, 0, 0.96)
     if (h > 0.2) row(y + h * 0.6, t, b, j, lift, -0.014, 1)
     row(y + h * 0.9, t, b, j, lift, 0.006, 1.07)
-    row(y + h * 0.99, t, b, j, lift, 0.05, 0.96)
+    row(y + h * 0.99, t, b, j, lift, 0.05 * groove, 0.96)
     y += h
   }
   // The crown closes a hand below the arris. Soil and turf lie on it.

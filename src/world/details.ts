@@ -520,7 +520,7 @@ export function cargo(m: Kit, load: Load, l: number, w: number, y: number) {
     ])
       sack(m, a * l, y, b * w, s, { lean, yaw: a * 9 + b * 5 })
   } else if (load === 'hay') {
-    hayload(m, y, l * 1.06, w * 1.08, 0.62)
+    hayload(m, y, l * 1.06, w * 1.08, 0.47)
   } else if (load === 'barrels') {
     for (const [a, b] of [
       [-0.52, -0.44],

@@ -572,8 +572,7 @@ export function hayload(m: Kit, y: number, l: number, w: number, h: number, seed
     index,
     body.map((p, i) => scaled(straw, (0.62 + 0.4 * (points[i][1] * 0.5 + 0.5)) * (0.75 + 0.5 * noise3(p, 6, seed)))),
     Skin.Straw,
-    -0.3,
-    body.map(p => [zigzag(p[0] * 1.4 + p[2] * 0.6), zigzag(p[1] * 1.3 + p[2] * 1.2)])
+    -0.3
   )
   const r = new Random(seed * 13)
   for (let i = 0; i < 90; i++) {

@@ -928,8 +928,8 @@ function chicken(kind: number): Fowl {
   }
 }
 function goose(): Fowl {
-  const white = paint(0xf3eee2),
-    grey = paint(0xb9b2a6)
+  const white = paint(0xfffaf0),
+    grey = paint(0xcfc8bb)
   return {
     neck: [0.25, 0.115],
     leg: [0.045, 0.115, -0.01],
