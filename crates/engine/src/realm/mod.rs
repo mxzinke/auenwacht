@@ -11,7 +11,7 @@ mod raids;
 use crate::{
     Game,
     battle::Squad,
-    march::{PLACES, PlaceKind::*},
+    march::{self, PLACES, Place, PlaceKind::*},
     navigation::{Grid, Travel},
     rules::*,
     terrain::*,
@@ -60,10 +60,10 @@ const WELCOME: [Goods; 9] = [
 pub fn radius(rank: u8) -> f32 {
     REACH[usize::from(rank.min(2))]
 }
-fn place_name(town: &Town, i: usize) -> &str {
-    let p = PLACES[i];
+fn place_name(game: &Game, i: usize) -> &str {
+    let p = game.place(i);
     if p.kind == Ruin
-        && let Some(b) = town
+        && let Some(b) = game.towns[0]
             .buildings
             .iter()
             .flatten()
@@ -97,8 +97,10 @@ fn yield_of(i: usize) -> Goods {
     }
 }
 
-pub(crate) fn catalog() -> serde_json::Value {
-    let places: Vec<_> = PLACES
+pub(crate) fn catalog(seed: u32) -> serde_json::Value {
+    let land = march::atlas(seed);
+    let places: Vec<_> = land
+        .places
         .iter()
         .enumerate()
         .map(|(i, p)| {
@@ -109,7 +111,7 @@ pub(crate) fn catalog() -> serde_json::Value {
             v
         })
         .collect();
-    json!({"places":places,"crofts":crate::march::CROFTS,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
+    json!({"places":places,"crofts":land.crofts,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
         "tithe":TITHE,"harvest":HARVEST,"work":WALL_TIME,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog()})
 }
 
@@ -198,7 +200,7 @@ impl Game {
         u.shield = true;
         self.next_id += 1;
         self.squads.push(u);
-        let g = ground(self.land);
+        let g = self.ground();
         let (w, h) = chart(g);
         self.next_wave = 55 * HZ;
         let mut realm = Realm {
@@ -305,7 +307,7 @@ impl Game {
 
 impl Realm {
     pub(crate) fn valid(&self, state: &Game) -> bool {
-        let g = ground(state.land);
+        let g = state.ground();
         let (w, h) = chart(g);
         self.chapter <= GUIDE.len()
             && self.tracks.len() == (w * h).div_ceil(32)
@@ -344,7 +346,7 @@ impl Realm {
                                 .buildings
                                 .iter()
                                 .flatten()
-                                .any(|b| b.kind == Kind::Castle && b.at == PLACES[i].at))
+                                .any(|b| b.kind == Kind::Castle && b.at == g.places[i].at))
             })
     }
 
@@ -390,10 +392,10 @@ impl Realm {
         }
     }
     fn know(&mut self, game: &mut Game, i: usize) {
-        let place = PLACES[i];
+        let place = game.place(i);
         if !self.visits[i].known {
             self.visits[i].known = true;
-            self.reveal(place.at, 10., ground(game.land));
+            self.reveal(place.at, 10., game.ground());
             self.record(
                 game,
                 format!("{} ist auf Eurer Karte verzeichnet.", place.name),
@@ -411,7 +413,7 @@ impl Realm {
                 && u.hp > 0
                 && u.kind != Job::Ram
                 && u.entrance.is_none()
-                && distance(u.at, PLACES[i].at) < 8.5
+                && distance(u.at, game.place(i).at) < 8.5
         })
     }
     fn unsafe_place(&self, game: &Game, i: usize) -> bool {
@@ -419,10 +421,10 @@ impl Realm {
             || game
                 .squads
                 .iter()
-                .any(|u| u.side == 1 && u.hp > 0 && distance(u.at, PLACES[i].at) < 10.)
+                .any(|u| u.side == 1 && u.hp > 0 && distance(u.at, game.place(i).at) < 10.)
     }
     fn explore(&mut self, game: &mut Game) {
-        let g = ground(game.land);
+        let g = game.ground();
         for u in game.squads.iter().filter(|u| u.side == 0 && u.hp > 0) {
             self.reveal(u.at, self.diet.sight(), g);
         }
@@ -434,7 +436,7 @@ impl Realm {
         {
             self.reveal(b.at, radius(b.rank) + 3., g);
         }
-        for (i, p) in PLACES.iter().enumerate() {
+        for (i, p) in g.places.iter().enumerate() {
             if !self.visits[i].known
                 && game
                     .squads
@@ -456,7 +458,8 @@ impl Realm {
         }
     }
     fn claim(&mut self, game: &mut Game, i: usize) -> Result<bool, String> {
-        let p = *PLACES.get(i).ok_or("Unbekannter Ort.")?;
+        let places = game.ground().places;
+        let p = *places.get(i).ok_or("Unbekannter Ort.")?;
         if self.visits[i].claimed {
             return Err("Dieser Ort steht bereits unter Eurem Schutz.".into());
         }
@@ -468,7 +471,7 @@ impl Realm {
         }
         let mut seat = None;
         if p.kind == Ruin {
-            let g = ground(game.land);
+            let g = game.ground();
             let grid = Grid::new(g, &game.towns, 0, Travel::Supply);
             let mut path = town::from_depot(&grid, &game.towns[0], 0, g, p.door())
                 .ok_or("Der Weg zur Ruine ist versperrt.")?;
@@ -507,7 +510,7 @@ impl Realm {
             self.secured(game, i);
         }
         if p.kind == Shrine {
-            if let Some((j, _)) = PLACES
+            if let Some((j, _)) = places
                 .iter()
                 .enumerate()
                 .filter(|(j, o)| !self.visits[*j].known && o.kind != Camp)
@@ -556,7 +559,7 @@ impl Realm {
             }
         }
         for (at, rank, name) in works {
-            let place = PLACES.iter().position(|p| p.at == at);
+            let place = game.ground().places.iter().position(|p| p.at == at);
             self.renown += 3;
             self.record(
                 game,

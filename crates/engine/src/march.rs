@@ -5,6 +5,7 @@ use crate::{
     terrain::*,
 };
 use serde::Serialize;
+use std::sync::Mutex;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -18,6 +19,17 @@ pub enum PlaceKind {
     Shrine,
 }
 
+/// Who lives in the march. Kinds, houses, names and tales are the same in
+/// every game, so their indices may be used without knowing the land.
+#[derive(Clone, Copy, Debug)]
+pub struct Entry {
+    pub kind: PlaceKind,
+    pub name: &'static str,
+    pub house: usize,
+    pub tale: &'static str,
+}
+
+/// An entry of the roster on the ground of one particular land.
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct Place {
     pub kind: PlaceKind,
@@ -48,249 +60,217 @@ impl Place {
     }
 }
 
-const fn place(
-    kind: PlaceKind,
-    name: &'static str,
-    x: i16,
-    z: i16,
-    house: usize,
-    tale: &'static str,
-) -> Place {
-    Place {
+const fn entry(kind: PlaceKind, name: &'static str, house: usize, tale: &'static str) -> Entry {
+    Entry {
         kind,
         name,
-        at: [x as f32, z as f32],
         house,
         tale,
     }
 }
 
 use PlaceKind::*;
-pub const PLACES: [Place; 28] = [
-    place(
+pub const PLACES: [Entry; 28] = [
+    entry(
         Hamlet,
         "Erlenheim",
-        22,
-        2,
         0,
         "Unter drei Erlen schworen die ersten Siedler, einander bei Feuer und Fehde beizustehen.",
     ),
-    place(
+    entry(
         Ruin,
         "Hohenrain",
-        -39,
-        -36,
         0,
         "Über den Weiden steht der leere Turm der alten Vögte. Sein Brunnen führt noch Wasser.",
     ),
-    place(
+    entry(
         Abbey,
         "Sankt Anselm",
-        -43,
-        15,
         0,
         "Ein kleines Spital an der Pilgerstraße. Im Winter teilen die Brüder ihren letzten Laib.",
     ),
-    place(
+    entry(
         Camp,
         "Wolfsschlucht",
-        32,
-        -32,
         0,
         "Die Wölfe führen schwarze Wimpel und kennen jeden Schleichweg nach Erlenheim.",
     ),
-    place(
+    entry(
         Shrine,
         "Kreuzbuche",
-        -5,
-        -48,
         3,
         "Der alte Buchenstamm trägt die Kerben der Reisenden, die den Nordpass überlebten.",
     ),
-    place(
+    entry(
         Quarry,
         "Silberhang",
-        5,
-        38,
         2,
         "Wo früher Silber gesucht wurde, bauen Steinmetze hellen Kalkstein für die Kirchen der Mark ab.",
     ),
-    place(
+    entry(
         Hamlet,
         "Rabenau",
-        -70,
-        -55,
         1,
         "Die Schafhirten treiben ihre Tiere im Herbst über den alten Karrenweg zum See.",
     ),
-    place(
+    entry(
         Ruin,
         "Falkenstein",
-        -97,
-        -28,
         1,
         "Ein Blitz fuhr einst in den hohen Saal. Von hier überblickt man beide Ufer.",
     ),
-    place(
+    entry(
         Camp,
         "Krähenholz",
-        -120,
-        -74,
         1,
         "Im schwarzen Tann warten Wegelagerer auf die Tuchhändler von Rabenau.",
     ),
-    place(
+    entry(
         Shrine,
         "Adlersattel",
-        -90,
-        -96,
         1,
         "Noch heute legen Kaufleute einen Kiesel an den Fuß der steinernen Säule.",
     ),
-    place(
+    entry(
         Port,
         "Blauwasser",
-        -105,
-        9,
         1,
         "Die Fischer kennen die tiefen Stellen im See. Bei Windstille setzen sie die Pilger über.",
     ),
-    place(
+    entry(
         Hamlet,
         "Grünau",
-        -61,
-        69,
         2,
         "In guten Jahren reicht das Korn der Grünauer bis weit über den See hinaus.",
     ),
-    place(
+    entry(
         Ruin,
         "Birkeneck",
-        -112,
-        74,
         2,
         "Birken sprengen das Tor der einstigen Zollburg. Der Schlüssel ruht noch beim Fährmann.",
     ),
-    place(
+    entry(
         Port,
         "Abendsee",
-        -93,
-        42,
         2,
         "Mit dem Abendwind kommen die Lastkähne vom Nordufer. Sie bringen Salz und grobes Tuch.",
     ),
-    place(
+    entry(
         Abbey,
         "Sankt Veit",
-        -23,
-        87,
         2,
         "Eine Äbtissin ließ hier die ersten Obstgärten der Mark anlegen. Die alten Sorten tragen noch.",
     ),
-    place(
+    entry(
         Camp,
         "Dornhag",
-        -129,
-        30,
         2,
         "Hinter dem Dornwall teilen die Strandräuber ihre Beute aus den Überfällen am See.",
     ),
-    place(
+    entry(
         Hamlet,
         "Nordhalde",
-        17,
-        -88,
         3,
         "Selbst im Hochsommer liegt Schnee auf den Gipfeln über den Köhlerhütten.",
     ),
-    place(
+    entry(
         Quarry,
         "Schiefergrat",
-        59,
-        -77,
         3,
         "Schwarze Platten für die Dächer der Burgen und schweres Erz aus dem Innern des Berges.",
     ),
-    place(
+    entry(
         Ruin,
         "Grimmenfels",
-        98,
-        -87,
         3,
         "Die letzte Feuerwache des Passes ist seit einem Menschenalter erloschen.",
     ),
-    place(
+    entry(
         Camp,
         "Eisenklamm",
-        107,
-        -45,
         3,
         "Vom Pass herab ziehen die eisernen Reiter und fordern Zoll, wo ihnen keiner zusteht.",
     ),
-    place(
+    entry(
         Abbey,
         "Sankt Jost",
-        62,
-        -12,
         4,
         "Die Schreiber des Stifts halten die alten Marktbriefe der Oststraße unter Verschluss.",
     ),
-    place(
+    entry(
         Hamlet,
         "Auenfels",
-        92,
-        22,
         4,
         "Auf der alten Heerstraße tauschen die Töpfer ihre rot glasierten Krüge gegen Korn.",
     ),
-    place(
+    entry(
         Shrine,
         "Dreibuchen",
-        128,
-        4,
         4,
         "An der östlichen Grenze brennt jede Nacht eine Lampe für die, die noch unterwegs sind.",
     ),
-    place(
+    entry(
         Port,
         "Grafenhafen",
-        113,
-        78,
         4,
         "Am Ufer des großen Sees wird jedes Fass gewogen. Ein Anteil geht an die Waisen der Schiffer.",
     ),
-    place(
+    entry(
         Ruin,
         "Riedburg",
-        50,
-        53,
         4,
         "Aus den Gräben der verfallenen Wasserburg rufen die Frösche. Ihre Mauern hüten die Oststraße.",
     ),
-    place(
+    entry(
         Camp,
         "Fuchswald",
-        34,
-        95,
         4,
         "In der Dämmerung steigen die Füchse zu den Salzkarren am Südufer hinab.",
     ),
-    place(
+    entry(
         Shrine,
         "Pilgerstein",
-        6,
-        94,
         2,
         "Der Wegweiser ist älter als die Burgen. Wer ihn liest, findet selbst bei Nebel nach Sankt Veit.",
     ),
-    place(
+    entry(
         Quarry,
         "Roter Bruch",
-        132,
-        -28,
         4,
         "Der rote Sandstein bricht in geraden Blöcken. Die Steinmetze schneiden daraus ihre schönsten Bögen.",
     ),
+];
+
+/// The first land, exactly as it was drawn before the maps could vary.
+const SITES: [[i16; 2]; 28] = [
+    [22, 2],
+    [-39, -36],
+    [-43, 15],
+    [32, -32],
+    [-5, -48],
+    [5, 38],
+    [-70, -55],
+    [-97, -28],
+    [-120, -74],
+    [-90, -96],
+    [-105, 9],
+    [-61, 69],
+    [-112, 74],
+    [-93, 42],
+    [-23, 87],
+    [-129, 30],
+    [17, -88],
+    [59, -77],
+    [98, -87],
+    [107, -45],
+    [62, -12],
+    [92, 22],
+    [128, 4],
+    [113, 78],
+    [50, 53],
+    [34, 95],
+    [6, 94],
+    [132, -28],
 ];
 
 const WIDE: usize = 305;
@@ -325,7 +305,7 @@ impl Croft {
     }
 }
 
-pub const CROFTS: [Croft; 15] = [
+const CROFTS: [Croft; 15] = [
     Croft::new(0, 16.5, -2.5, 45., "spelt"),
     Croft::new(0, 14., 5.5, 45., "cabbage"),
     Croft::new(0, 28., 10.5, 45., "flax"),
@@ -343,14 +323,55 @@ pub const CROFTS: [Croft; 15] = [
     Croft::new(21, 101., 21.5, 75., "apple"),
 ];
 
-pub fn croft_at(at: Point, r: f32) -> Option<&'static str> {
-    CROFTS
-        .iter()
-        .find(|f| distance(f.at, at) <= r + 3.6 && f.gap(at) <= r)
-        .map(|f| PLACES[f.place].name)
+/// Everything about one land that does not change during a game.
+pub struct Atlas {
+    pub places: &'static [Place],
+    pub crofts: &'static [Croft],
+    pub ground: Ground,
 }
 
-pub fn make() -> Ground {
+impl Ground {
+    pub fn croft_at(&self, at: Point, r: f32) -> Option<&'static str> {
+        self.crofts
+            .iter()
+            .find(|f| distance(f.at, at) <= r + 3.6 && f.gap(at) <= r)
+            .map(|f| PLACES[f.place].name)
+    }
+}
+
+/// Each land is drawn once and stays for the life of the process, because
+/// grids and games borrow it. A session only ever visits a handful.
+pub fn atlas(seed: u32) -> &'static Atlas {
+    static LANDS: Mutex<Vec<(u32, &'static Atlas)>> = Mutex::new(vec![]);
+    let find = |lands: &[(u32, &'static Atlas)]| lands.iter().find(|l| l.0 == seed).map(|l| l.1);
+    if let Some(land) = find(&LANDS.lock().unwrap()) {
+        return land;
+    }
+    // Draw without holding the lock. Whoever finishes first is kept.
+    let made = make();
+    let mut lands = LANDS.lock().unwrap();
+    find(&lands).unwrap_or_else(|| {
+        let land: &'static Atlas = Box::leak(Box::new(made));
+        lands.push((seed, land));
+        land
+    })
+}
+
+fn make() -> Atlas {
+    let places: &'static [Place] = Box::leak(
+        PLACES
+            .iter()
+            .zip(SITES)
+            .map(|(e, at)| Place {
+                kind: e.kind,
+                name: e.name,
+                at: at.map(f32::from),
+                house: e.house,
+                tale: e.tale,
+            })
+            .collect(),
+    );
+    let crofts: &'static [Croft] = &CROFTS;
     let n = WIDE * HIGH;
     let mut g = Ground {
         w: WIDE,
@@ -361,16 +382,18 @@ pub fn make() -> Ground {
         biome: Vec::with_capacity(n),
         roads: vec![false; n],
         ways: vec![],
+        places,
+        crofts,
     };
     for i in 0..n {
-        let (y, k) = land(g.point(i));
+        let (y, k) = land(g.point(i), places);
         g.cm.push(y);
         g.biome.push(k);
     }
     // Reserve the foundations, including the final size of each keep.
     // Wagons stop by the door, never in the middle of a building.
     let mut reserved = vec![];
-    for (p, r) in std::iter::once((castle(0), 5.)).chain(PLACES.iter().map(|p| (p.at, p.radius())))
+    for (p, r) in std::iter::once((castle(0), 5.)).chain(places.iter().map(|p| (p.at, p.radius())))
     {
         for i in g.area(p, r - 0.1) {
             reserved.push(i)
@@ -391,7 +414,7 @@ pub fn make() -> Ground {
     ];
     for line in lines {
         for e in line.windows(2) {
-            let at = |i: usize| PLACES.get(i).map_or_else(|| gate(0), |p| p.door());
+            let at = |i: usize| places.get(i).map_or_else(|| gate(0), |p| p.door());
             if let Some(path) = Grid::new(&g, &[], 0, Travel::Supply).route(at(e[0]), at(e[1])) {
                 for part in path.windows(2) {
                     let cells: Vec<_> = g.strip(part[0], part[1], 0.8).collect();
@@ -407,17 +430,21 @@ pub fn make() -> Ground {
     for i in reserved {
         g.biome[i] = 0;
     }
-    for f in CROFTS {
+    for f in crofts {
         for i in g.area(f.at, 3.8).collect::<Vec<_>>() {
             if f.gap(g.point(i)) < 0.21 {
                 g.biome[i] = FIELD;
             }
         }
     }
-    g
+    Atlas {
+        places,
+        crofts,
+        ground: g,
+    }
 }
 
-fn land(p: Point) -> (i16, u8) {
+fn land(p: Point, places: &[Place]) -> (i16, u8) {
     let [x, z] = p;
     let soft = (x * 0.139 + z * 0.106).sin()
         + (x * 0.178 - z * 0.15).cos() * 0.66
@@ -547,7 +574,7 @@ fn land(p: Point) -> (i16, u8) {
     if y < 0.08 {
         zone = WATER;
     }
-    for site in &PLACES {
+    for site in places {
         let d = distance(p, site.at);
         if d < site.radius() + 3.8 {
             let h = match site.kind {
@@ -579,9 +606,15 @@ mod tests {
     use super::*;
     #[test]
     fn village_strips_keep_the_old_roads_and_wagon_turns_open() {
-        let g = ground(Landscape::March);
-        for (i, p) in PLACES.iter().enumerate().filter(|(_, p)| p.kind == Hamlet) {
-            let strips: Vec<_> = CROFTS.iter().filter(|f| f.place == i).collect();
+        let land = atlas(0);
+        let g = &land.ground;
+        for (i, p) in land
+            .places
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.kind == Hamlet)
+        {
+            let strips: Vec<_> = land.crofts.iter().filter(|f| f.place == i).collect();
             assert_eq!(strips.len(), 3);
             assert!(strips.iter().any(|f| matches!(f.crop, "oats" | "spelt")));
             for f in strips {
@@ -589,12 +622,13 @@ mod tests {
                     f.gap(p.door()) > 4.3 && f.gap(p.at) > p.radius() + 0.75,
                     "{f:?}"
                 );
-                assert_eq!(croft_at(f.at, 0.), Some(p.name));
+                assert_eq!(g.croft_at(f.at, 0.), Some(p.name));
                 for j in g.area(f.at, 4.) {
                     if f.gap(g.point(j)) <= 0.2 {
                         assert!(!g.roads[j] && g.cm[j] > 35 && g.biome[j] == FIELD, "{f:?}");
                         assert!(
-                            !CROFTS
+                            !land
+                                .crofts
                                 .iter()
                                 .any(|q| q.at != f.at && q.gap(g.point(j)) <= 0.4),
                             "{f:?}"
@@ -604,12 +638,28 @@ mod tests {
             }
         }
     }
+    /// Old chronicles store paths across this very ground.
+    #[test]
+    fn the_first_land_stays_as_it_was_drawn() {
+        let g = &atlas(0).ground;
+        let mut print = 0xcbf2_9ce4_8422_2325_u64;
+        let mut mix = |n: i64| print = (print ^ n as u64).wrapping_mul(0x100_0000_01b3);
+        g.cm.iter().for_each(|&n| mix(n.into()));
+        g.biome.iter().for_each(|&n| mix(n.into()));
+        g.roads.iter().for_each(|&n| mix(n.into()));
+        for p in g.ways.iter().flatten() {
+            mix((p[0] * 100.) as i64);
+            mix((p[1] * 100.) as i64);
+        }
+        assert_eq!(print, 0x7ba248270d9a1462);
+    }
     #[test]
     fn roads_and_sites_can_be_reached() {
-        let g = ground(Landscape::March);
+        let land = atlas(0);
+        let g = &land.ground;
         let grid = Grid::new(g, &[], 0, Travel::March);
         assert!(g.w * g.h > 6 * W * H);
-        for p in PLACES {
+        for p in land.places {
             assert!(grid.route(gate(0), p.door()).is_some(), "{}", p.name);
             assert!(!matches!(g.zone(p.door()), CLIFF | WATER), "{}", p.name);
         }

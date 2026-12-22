@@ -1,6 +1,9 @@
 //! Shared metre grid for navigation, tactical cover, building checks and the
 //! render mesh. The two duel maps are symmetric about [16, 2.5].
-use crate::map::network;
+use crate::{
+    map::network,
+    march::{self, Croft, Place},
+};
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
@@ -81,6 +84,11 @@ pub struct Ground {
     pub biome: Vec<u8>,
     pub roads: Vec<bool>,
     pub ways: Vec<Vec<Point>>,
+    /// Villages and strips of the march. The short maps have none.
+    #[serde(skip)]
+    pub places: &'static [Place],
+    #[serde(skip)]
+    pub crofts: &'static [Croft],
 }
 
 fn generate(p: Point, land: Landscape) -> (i16, u8) {
@@ -236,9 +244,6 @@ impl Ground {
     }
 
     fn new(land: Landscape) -> Self {
-        if land == Landscape::March {
-            return crate::march::make();
-        }
         let net = network();
         let mut g = Self {
             w: W,
@@ -249,6 +254,8 @@ impl Ground {
             biome: vec![],
             roads: vec![],
             ways: vec![],
+            places: &[],
+            crofts: &[],
         };
         for i in 0..N {
             let p = g.point(i);
@@ -289,14 +296,14 @@ impl Ground {
     }
 }
 
-pub fn ground(land: Landscape) -> &'static Ground {
+/// Only the march varies. The short maps ignore the seed.
+pub fn ground(land: Landscape, seed: u32) -> &'static Ground {
     static AUE: OnceLock<Ground> = OnceLock::new();
     static FORST: OnceLock<Ground> = OnceLock::new();
-    static MARCH: OnceLock<Ground> = OnceLock::new();
     let cell = match land {
         Landscape::Aue => &AUE,
         Landscape::Forst => &FORST,
-        Landscape::March => &MARCH,
+        Landscape::March => return &march::atlas(seed).ground,
     };
     cell.get_or_init(|| Ground::new(land))
 }

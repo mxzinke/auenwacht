@@ -33,11 +33,11 @@ fn spawn(game: &mut Game, at: Point, kind: Job, hp: u32, garrison: bool) -> u32 
 /// Pick ground on the road from the announced camp. Local walls
 /// can slow or redirect an attack. They never spawn an enemy inside a keep.
 fn approach(game: &Game, camp: usize, goal: Point, reach: f32) -> Option<(Point, Vec<Point>)> {
-    let g = ground(game.land);
+    let g = game.ground();
     let nav = Grid::new(g, &game.towns, 1, Travel::March);
-    let mut way = nav.route(PLACES[camp].door(), goal)?;
+    let mut way = nav.route(game.place(camp).door(), goal)?;
     let Some(j) = way.iter().rposition(|&q| distance(q, goal) >= reach) else {
-        return Some((PLACES[camp].door(), way));
+        return Some((game.place(camp).door(), way));
     };
     let a = way[j];
     let b = way[j + 1];
@@ -57,7 +57,7 @@ fn warning(game: &Game, goal: Point) -> u32 {
     if distance(gate(0), goal) < 40. {
         return WARNING;
     }
-    let grid = Grid::new(ground(game.land), &game.towns, 0, Travel::March);
+    let grid = Grid::new(game.ground(), &game.towns, 0, Travel::March);
     let Some(path) = grid.route(gate(0), goal) else {
         return WARNING;
     };
@@ -73,9 +73,9 @@ impl Realm {
             .enumerate()
             .filter_map(|(i, p)| (p.kind == Camp && !self.visits[i].claimed).then_some(i))
     }
-    fn nearest_camp(&self, goal: Point) -> Option<usize> {
+    fn nearest_camp(&self, places: &[Place], goal: Point) -> Option<usize> {
         self.camps()
-            .min_by_key(|&i| (distance(PLACES[i].at, goal) * 100.) as u32)
+            .min_by_key(|&i| (distance(places[i].at, goal) * 100.) as u32)
     }
     fn district_camp(&self, place: usize) -> Option<usize> {
         self.camps()
@@ -144,11 +144,11 @@ impl Realm {
                     && a.attackers.len() <= 6
                     && a.limit == PILLAGE
                     && a.plunder <= a.limit
-                    && ground(game.land).index(a.goal).is_some()
+                    && game.ground().index(a.goal).is_some()
             })
     }
     pub(super) fn summon_guards(&self, game: &mut Game, i: usize) {
-        let p = PLACES[i];
+        let p = game.place(i);
         if self.visits[i].claimed || game.squads.len() >= 52 {
             return;
         }
@@ -161,7 +161,7 @@ impl Realm {
         if game.squads.iter().filter(|u| u.side == 1).count() > 14 {
             return;
         }
-        let Some(camp) = self.nearest_camp(at) else {
+        let Some(camp) = self.nearest_camp(game.ground().places, at) else {
             return;
         };
         if let Some((origin, path)) = approach(game, camp, at, 5.) {
@@ -178,7 +178,7 @@ impl Realm {
         if !game.tick.is_multiple_of(25) {
             return;
         }
-        for (i, p) in PLACES.iter().enumerate() {
+        for (i, p) in game.ground().places.iter().enumerate() {
             if !self.visits[i].known || self.visits[i].burnt > game.tick {
                 continue;
             }
@@ -209,7 +209,7 @@ impl Realm {
         }
     }
     fn alarm(&mut self, game: &mut Game) {
-        let Some(nearest) = self.nearest_camp(gate(0)) else {
+        let Some(nearest) = self.nearest_camp(game.ground().places, gate(0)) else {
             game.next_wave = 0;
             return;
         };
@@ -236,7 +236,7 @@ impl Realm {
         if let Some(i) = place {
             self.know(game, i);
         }
-        let goal = place.map_or(gate(0), |i| PLACES[i].door());
+        let goal = place.map_or(gate(0), |i| game.place(i).door());
         // The size of an escort is the player's advantage, not a budget for
         // spawning its enemies. Older and richer estates draw larger bands.
         let wealthy =
@@ -344,7 +344,9 @@ impl Realm {
         };
         if game.tick >= a.arrives {
             if a.attackers.is_empty() {
-                let origin = a.camp.or_else(|| self.nearest_camp(a.goal));
+                let origin = a
+                    .camp
+                    .or_else(|| self.nearest_camp(game.ground().places, a.goal));
                 let Some(camp) = origin.filter(|&i| !self.visits[i].claimed) else {
                     self.defend(game, a, true);
                     return;
