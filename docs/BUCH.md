@@ -33,6 +33,72 @@ Gegen Räuber hilft er nur mit den Leuten, die er hat. Für jeden neuen Trupp br
 
 Neue Gewerke stellen sich nach und nach vor, sobald Ihr die Aufträge des Vogts erledigt.
 
+## Vom Fels zum Schwert
+
+In der Hirschmark wächst kein Eisen auf dem Markt. Es liegt im Berg, und bis es zum Schwert wird, geht es durch viele Hände. Die Grenzwacht und die Zweikämpfe bleiben beim kurzen Weg mit der Eisenmine.
+
+| Am Werk | Was hineingeht | Was herauskommt |
+| --- | --- | --- |
+| Steinmetzhütte | 2 Stein | 1 Quader |
+| Bergwerk | Schweiß | Eisenerz, Kupfererz oder Silbererz, je nach Ader |
+| Köhlerei | 2 Holz | 3 Holzkohle oder 2 Pech |
+| Schmelzhütte | Erz und 1 Holzkohle | Eisen, Kupfer oder 4 Taler aus Silber |
+| Waffenschmiede | Eisen, dazu Holz oder Kohle | Hellebarden, Armbrüste, Schwerter |
+| Pulvermühle | 1 Holzkohle, 1 Taler für Salpeter | 2 Pulver |
+
+Rostrote Streifen im Fels heißen Eisen, grüne Kupfer, helle Silber. Die nächste Ader an der Burg führt immer Eisen. Silber liegt weiter draußen.
+
+Wer nichts festlegt, überlässt die Wahl dem Meister. Er macht, was am dringendsten fehlt, und hört auf, wenn genug da ist. Wollt Ihr etwas Bestimmtes, wählt es am Haus.
+
+Bauen dauert. Zwei Bautrupps habt Ihr am Anfang, mit jedem Titel kommt einer dazu. Ist keiner frei, wartet die Baustelle.
+
+## Der Baumeister
+
+Eine Kirche, ein Münster und jeder Ausbau einer Burg brauchen jemanden, der den Kopf hinhält. Ernennt ihn, ehe Ihr beginnt. Er führt immer nur einen Bau und bekommt an jedem Zahltag seinen Lohn.
+
+| | Meister | Eigenart | Handgeld |
+| --- | --- | --- | --- |
+| <img src="../public/portraits/ulrich.webp" width="90" alt="Ulrich Lot"> | Ulrich Lot | spart ein Fünftel aller Steine, braucht ein Viertel länger | 6 Taler |
+| <img src="../public/portraits/gerlind.webp" width="90" alt="Gerlind Kranz"> | Gerlind Kranz | baut in zwei Dritteln der Zeit, verbraucht ein Zehntel mehr | 10 Taler |
+| <img src="../public/portraits/anselm.webp" width="90" alt="Anselm Fiale"> | Anselm Fiale | seine Kirchen bringen mehr Ansehen, an Burgen baut er langsam | 8 Taler |
+
+Große Bauten wachsen in Abschnitten: die Kirche in drei, das Münster in fünf. Das Material eines Abschnitts holt der Meister erst, wenn er ihn beginnt. Fehlen Quader, ruht der Bau. Ein Münster steht erst einem Freiherrn zu. Es kostet sehr viel Stein, dazu Kupfer für die Glocken, und bringt mehr Ansehen als jede gewonnene Fehde.
+
+## Wache, Waffen und Sold
+
+| Trupp | Braucht | Stark gegen | Schwach gegen |
+| --- | --- | --- | --- |
+| Speerträger | nichts Besonderes | Reiter | Schwerter |
+| Bogenschützen | Schmiede | leichtes Fußvolk | Schilde |
+| Schwertknechte | Übungsplatz, 1 Schwerter | alles Fußvolk | Hellebarden, Reiter |
+| Hellebardiere | Übungsplatz, 1 Hellebarden | Reiter, Rüstungen, Schwertknechte | Pfeile und Bolzen |
+| Armbrustschützen | Übungsplatz, 1 Armbrüste | Rüstungen, auch auf Türmen | Reiter, langsames Laden |
+| Lanzenreiter | Marstall, Schmiede | Schützen und Büchsen | Speere, Hellebarden |
+| Steinbüchse | Übungsplatz, Schmiede, Kupfer | dichte Haufen, Mauern | jeden, der nahe herankommt |
+
+Auf dem **Übungsplatz** lernt jeder Trupp eine Schule. Standfeste leiden weniger, Eilmärsche gehen schneller, Waffenmeister schlagen härter. Nach zwei besiegten Trupps gilt eine Schar als bewährt, nach fünf als Veteranen.
+
+Der **Pechkessel** hängt über dem Tor. Stehen Feinde darunter, kippt er von selbst und verbraucht je Guss ein Fass Pech. Die Steinbüchse braucht je Schuss ein Fass Pulver.
+
+Zwei Trupps gehören zum Haushalt. Alle weiteren wollen alle zwei Minuten **Sold**. Steuern bringen einen Teil davon. Bleibt er aus, kämpfen die Leute lustlos, und beim zweiten Mal geht nachts ein Trupp nach Hause.
+
+## Fehdebriefe
+
+Räuber kommen, wie sie wollen. Ein Herr dagegen schreibt vorher. So verlangt es das Recht, und die meisten lassen sich die Gelegenheit zu einer Frechheit nicht entgehen.
+
+| <img src="../public/portraits/kunz_droht.webp" width="120" alt="Kunz Kahlfuß"> | <img src="../public/portraits/wulf_droht.webp" width="120" alt="Wulf von Krähenstein"> | <img src="../public/portraits/adelgund_droht.webp" width="120" alt="Adelgund von Dornach"> | <img src="../public/portraits/pankraz_droht.webp" width="120" alt="Abt Pankraz"> | <img src="../public/portraits/ottokar_droht.webp" width="120" alt="Herzog Ottokar"> |
+| --- | --- | --- | --- | --- |
+| Kunz Kahlfuß | Wulf von Krähenstein | Adelgund von Dornach | Abt Pankraz | Ottokar der Eiserne |
+
+1. **Der Brief** nennt Tag, Forderung und Heer. Zahlt Ihr, bleibt der Absender daheim. Das nächste Mal verlangt er mehr, und Eure Leute merken sich, dass Ihr nachgegeben habt.
+2. **Das Lager.** Kurz vor dem Tag schlägt das Heer an der Straße seine Zelte auf. Dort könnt Ihr es überfallen, solange noch niemand marschiert.
+3. **Der Angriff** gilt dem Burgtor. Ein Teil der Leute sieht sich unterwegs nach leichter Beute um.
+4. **Danach** schreibt er noch einmal. Wer oft genug verliert, schwört **Urfehde**: Er kommt nie wieder und lässt etwas da.
+
+Fällt das Tor, leert der Sieger einen Teil der Kammern. Verloren ist die Partie damit nicht. Er kommt beim nächsten Mal sogar mit weniger Leuten, weil er Euch unterschätzt.
+
+Wie hart das alles wird, wählt Ihr beim Aufbruch in ein neues Land: **Gemächlich**, **Ritterlich** oder **Eisern**.
+
 ## Die Grenzwacht: die ersten vier Minuten
 
 1. **Die Schmiede.** Wählt links oben den Rat des Vogts **Schmiede errichten**. Östlich der Burg liegt eine freie Wiese vor dem Fluss. Dort weist Euch der Baumeister Grund und Weg. Dreht den Plan mit **R** oder dem runden Pfeil, bis die Tür in die gewünschte Himmelsrichtung weist. Steht das Haus grün vor Euch, gebt den Bau frei. Mit dem Finger tippt Ihr ein zweites Mal auf dieselbe Stelle oder auf **Bauen**.

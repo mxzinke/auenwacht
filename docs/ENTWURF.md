@@ -51,6 +51,12 @@ Ein Rammbock bricht ein Tor rasch, ist aber gegen Speere schwach. Ein Eichenschi
 
 Eine Palisade lässt sich Stück für Stück durch Stein ersetzen. Wer eine Straße eingeschlossen hat, kann ein Tor einsetzen und es später durch ein Fallgitter sichern. Eigene Leute kommen hindurch. Nur in einer Kampfpause können Handwerker Schäden ausbessern. Schützen auf dem ausgebauten Wehrgang oder im Wachturm stehen in Deckung. Sie fehlen dafür draußen bei den Bannern. Das Lazarett verkürzt die Zeit, bis Verwundete wieder marschieren können.
 
+### Handwerk und Fehde in der Hirschmark
+
+Die kurzen Karten leben von wenigen Waren und schnellen Entscheidungen. Die Hirschmark hat Zeit, deshalb geht dort jedes Eisen durch Bergwerk, Köhlerei und Schmelzhütte. Entwurf und Zahlen stehen unter [Handwerk und Fehde](HANDWERK-UND-FEHDE.md).
+
+Das Jahr ist 1404. Steinbüchsen gab es, sie waren langsam und teuer, und wer eine Fehde wollte, musste sie nach dem Landfrieden drei Tage vorher schriftlich ansagen. Das gibt dem Spieler Zeit, und es gibt dem Gegner eine Stimme.
+
 ## Wie aus wenigen Formen ein reiches Bild wird
 
 1. **Von Weitem zählt der Umriss.** Die Windmühle erkennt Ihr an ihren Flügeln, die Backstube am Ofen, den Bergfried am blauen Schieferdach. Überhöhte Dächer und kräftige Wappen helfen im Gedränge.
@@ -68,7 +74,6 @@ Alle Orte, Wappen, Figuren und Regeln dieser Fassung sind für Auenwacht entstan
 | Beide Seiten verschanzen sich | Außenlager und Versorgungskarren mit eigenem Weg | Kann der Verteidiger eine unterbrochene Lieferung rechtzeitig umleiten? |
 | Ein einziger großer Trupp gewinnt immer | Kundschafter, verdeckte Märsche im Wald und Angriffe von der Seite | Hat die Form des Waldes Folgen für die Aufstellung? |
 | Die Höfe liefern immer im gleichen Takt | Brauhaus und Kloster als zweite Verwendung für Korn, dazu eine Wahl zwischen Feldwirtschaft und Bogenkunst | Lässt sich eine neue Fähigkeit durch Verzicht in der eigenen Wirtschaft verdienen? |
-| Eisen bleibt im Überfluss | Köhlerei und Schmelze, Werkzeuge oder Waffen aus derselben Esse | Wird der Waldrand auch spät im Spiel noch umkämpft? |
 | Die äußere Mauer entscheidet alles | Begehbare Mauerkronen, Leitern, Pfeilvorräte und ein zweiter Burghof | Lohnt sich der Rückzug auf die innere Linie? |
 | Alle Angriffe nehmen denselben Weg | Wechselnde Furten und das Ausbessern von Brücken | Bleiben zwei gangbare Wege zum Sieg? |
 
