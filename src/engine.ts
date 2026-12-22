@@ -1,5 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
-import type { State, Catalog, Command, Land, Mode, Building, Goods } from './state'
+import type { State, Catalog, Command, Land, Mode, Building, Goods, Stake } from './state'
 
 export const desktop = isTauri()
 export interface Host {
@@ -22,6 +22,8 @@ export interface Estimate {
   building: Building | null
   price: Goods
   blocked: number[]
+  /** The line of a town wall. */
+  stakes?: Stake[] | null
 }
 
 /** Authoritative construction checks on a private copy. In a duel every

@@ -42,6 +42,7 @@ import { tau, smooth } from './random'
 import { Composite } from './composite'
 import { People } from './people'
 import { Blueprint } from './blueprint'
+import { Stakes } from './stakes'
 
 import { sunbeam } from './sunlight'
 import { Air, weather } from './air'
@@ -177,6 +178,7 @@ export class World {
   readonly pace = new Pace()
   private readonly drift = new Weather()
   readonly blueprint: Blueprint
+  readonly stakes: Stakes
   readonly people: People
   private poses?: { state: State; tick: number; dt: number }
   private visibility?: Aperture
@@ -259,6 +261,8 @@ export class World {
     }
     this.people = new People(this.landscape, this.material, this.puffs, catalog.envoyTicks)
     this.blueprint = new Blueprint(this.material, this.landscape, side)
+    this.stakes = new Stakes(this.material, this.landscape, side)
+    this.scene.add(this.stakes.group)
     this.scene.add(this.people.group, this.blueprint.group, this.trails, this.halos, this.drift)
     this.actors(state, state.tick, 0.016)
     this.terrainWater = water(this.landscape, this.air)
@@ -441,6 +445,7 @@ export class World {
   }
   refresh(state: State) {
     this.seatRank = state.towns[0].buildings[0]?.rank ?? 0
+    this.stakes.mark(state.towns.flatMap(t => t.survey?.stakes ?? []))
     const month = state.realm ? Math.floor((state.tick * 4) / this.landscape.march!.year) % 4 : 0
     this.landscape.season.value = month
     almanac.season = month
@@ -1235,6 +1240,7 @@ export class World {
   }
   dispose() {
     this.blueprint.dispose()
+    this.stakes.dispose()
     this.paints.dispose()
     release(this.scene)
     this.relief?.dispose()

@@ -502,7 +502,7 @@ function houses(a: App) {
       : !h.missions
         ? 'Erfüllt eine Bitte des Hauses.'
         : gate.rank < 1
-          ? 'Baut die Stammburg zur Ringburg aus.'
+          ? 'Baut die Stammburg zum Palas aus.'
           : r.next_feast > a.state.tick
             ? 'Der Hof ruht noch ' + time(r.next_feast - a.state.tick) + '.'
             : ''
@@ -572,7 +572,7 @@ function court(a: App) {
   const troops = a.units.filter(u => u.hp && u.kind !== 'ram' && dist(u.at, homes[0]) < 14).length
   const blocked =
     a.town.buildings[0]!.rank === 0
-      ? 'Für den Festsaal fehlt noch die Ringburg.'
+      ? 'Für den Festsaal fehlt noch der Palas.'
       : s.tick < r.next_feast
         ? 'Ruhe am Hof · ' + time(r.next_feast - s.tick)
         : troops < 2

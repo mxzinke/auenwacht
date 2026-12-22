@@ -212,6 +212,10 @@ fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) 
         while p.realm().chapter <= n && idle < 600 {
             p.wait(1);
             idle += 1;
+            // A fire may take the one workshop the great work cannot do without.
+            if *kind == Kind::Church && idle % 20 == 0 && p.count(Kind::Mason) == 0 {
+                p.build(Kind::Mason);
+            }
         }
         if idle == 600 {
             return format!(
@@ -275,6 +279,17 @@ fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) 
         }
         if p.g.towns[0].buildings[0].as_ref().unwrap().rank < 2 && turn % 6 == 0 {
             p.act(Deed::Raise { site: 0 });
+        }
+        let t = &p.g.towns[0];
+        if turn > 40 && turn % 10 == 0 && t.survey.stakes.is_empty() && !p.g.girded(0) {
+            let r = p.g.command(
+                0,
+                Command::Ring {
+                    points: vec![],
+                    kind: Fort::Timber,
+                },
+            );
+            p.say(format!("Stadtmauer {r:?}"));
         }
         if p.realm().works.master.is_none() {
             p.act(Deed::Appoint { master: 0 });

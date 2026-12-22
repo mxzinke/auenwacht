@@ -42,7 +42,7 @@ export type Dialog =
   | 'erase'
   | 'farewell'
   | 'exit'
-export type Tool = 'road' | Kind | Fort
+export type Tool = 'road' | 'ring' | Kind | Fort
 export type Selection = Hit | { type: 'troops'; ids: number[] }
 export type Picked = { at: Point; reason: string }
 export interface Settings {

@@ -1155,5 +1155,7 @@ mod table;
 
 #[path = "realm/linden.rs"]
 mod linden;
+#[path = "realm/ring.rs"]
+mod ring;
 #[path = "realm/sky.rs"]
 mod sky;

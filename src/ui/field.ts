@@ -552,7 +552,16 @@ export class Overlay {
           }
         }
       }
-    if (a.tool && a.pointer) {
+    if (a.tool === 'ring') {
+      const { corners, closed, plan } = a.girdle
+      if (corners?.length && !plan) {
+        const p = a.pointer && !closed ? [snap(a.pointer)] : []
+        const line = [...corners, ...p, ...(closed || corners.length > 1 ? [corners[0]] : [])]
+        this.line(line, '#f5c66da8', 7)
+        this.line(line, '#edffad', 2, [4, 5])
+        corners.forEach((c, i) => this.ring(c, i ? 0.3 : 0.55, '#edffad', '#edffad66'))
+      }
+    } else if (a.tool && a.pointer) {
       const p = snap(a.pointer),
         reason = a.planIssue,
         plan = a.plan

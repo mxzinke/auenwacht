@@ -1082,7 +1082,7 @@ export class People {
         this.kit.distantArm.emit(0.144 * d, shoulderHeight, 0, -0.139 - d * stride * 1.79)
         this.kit.distantLeg.emit(0.063 * d, hipHeight, 0, -d * stride * (clothes.skirt ? 0.78 : 2.25))
       }
-      if (load !== undefined) this.loads[load].emit()
+      if (load !== undefined) this.burden(load).emit()
       return
     }
     const walking = Math.min(1, pace)

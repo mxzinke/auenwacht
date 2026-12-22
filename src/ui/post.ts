@@ -234,7 +234,7 @@ export function matters(a: App): Matter[] {
         label: d.name,
         effect: d.tale,
         act: 'serve:pledge:' + i,
-        off: i === 3 && !a.town.buildings[0]!.rank ? 'Dafür braucht Ihr eine Ringburg.' : '',
+        off: i === 3 && !a.town.buildings[0]!.rank ? 'Dafür braucht Ihr einen Palas.' : '',
         worth: 4 - i,
       })),
     })
