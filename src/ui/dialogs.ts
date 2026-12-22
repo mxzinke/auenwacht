@@ -352,13 +352,13 @@ function menu(a: App) {
     '</div>' +
     (s.sound
       ? '<div class="tuning">' +
-        (['land', 'song', 'signals'] as const)
+        (['voices', 'song', 'land', 'signals'] as const)
           .map(
             (name, i) =>
               '<label><span>' +
-              ['Dorf und Land', 'Saitenspiel', 'Befehle und Gefecht'][i] +
+              ['Stimmen', 'Musik', 'Dorf und Land', 'Befehle und Gefecht'][i] +
               '</span><input aria-label="' +
-              ['Dorf und Land', 'Saitenspiel', 'Befehle und Gefecht'][i] +
+              ['Stimmen', 'Musik', 'Dorf und Land', 'Befehle und Gefecht'][i] +
               '" type="range" min="0" max="100" step="1" value="' +
               s.mix[name] +
               '" data-tune="' +

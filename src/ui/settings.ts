@@ -81,8 +81,8 @@ export function preferences(): Settings {
     quality: 'normal',
     detail: appearance(),
     mix: { ...levels },
-    sound: false,
-    music: false,
+    sound: true,
+    music: true,
     light: 'cycle',
     tips: true,
     startLand: 'aue',
@@ -92,6 +92,8 @@ export function preferences(): Settings {
   }
   try {
     const s: Settings = { ...fallback, ...JSON.parse(read(PREFS) || '{}') }
+    // Until the valley got its voices, silence was the default and not a choice.
+    if (s.mix?.voices === undefined) s.sound = s.music = true
     const volume = s.mix
     s.mix = { ...levels }
     for (const key of Object.keys(levels) as (keyof Mix)[]) {
