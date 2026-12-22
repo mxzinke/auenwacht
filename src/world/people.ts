@@ -1082,7 +1082,11 @@ export class People {
         this.kit.distantArm.emit(0.144 * d, shoulderHeight, 0, -0.139 - d * stride * 1.79)
         this.kit.distantLeg.emit(0.063 * d, hipHeight, 0, -d * stride * (clothes.skirt ? 0.78 : 2.25))
       }
-      if (load !== undefined) this.burden(load).emit()
+      // From afar the hand cart does without its turning wheels.
+      if (load === 12 || load === 13) {
+        this.war.cart.emit()
+        if (load === 12) this.war.block.emit()
+      } else if (load !== undefined) this.burden(load).emit()
       return
     }
     const walking = Math.min(1, pace)
