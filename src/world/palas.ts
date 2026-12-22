@@ -201,3 +201,55 @@ export function flag(m: Kit, g: Random, x: number, y: number, z: number, s: numb
     pts.map((_, k) => 0.9 + 0.1 * (k % 2))
   )
 }
+
+/** A level round floor of radius r at height y, its texture laid flat in x
+ * and z. Cylinder caps fan their texture out from the middle like boards. */
+export function floor(m: Kit, r: number, y: number, col: number, skin: Skin, n = 24, cell = 0.85) {
+  const rim: [number, number][] = Array.from({ length: n }, (_, i) => [
+    Math.sin((i * tau) / n) * r,
+    Math.cos((i * tau) / n) * r,
+  ])
+  const k = Math.ceil(r / cell)
+  for (let i = -k; i < k; i++)
+    for (let j = -k; j < k; j++) {
+      const x0 = i * cell,
+        z0 = j * cell
+      // Clip the square to the rim, one edge of the polygon at a time.
+      let poly: [number, number][] = [
+        [x0, z0],
+        [x0, z0 + cell],
+        [x0 + cell, z0 + cell],
+        [x0 + cell, z0],
+      ]
+      for (let e = 0; e < n && poly.length > 2; e++) {
+        const [ax, az] = rim[e],
+          [bx, bz] = rim[(e + 1) % n]
+        const side = (p: [number, number]) => (bx - ax) * (p[1] - az) - (bz - az) * (p[0] - ax)
+        const next: [number, number][] = []
+        for (let q = 0; q < poly.length; q++) {
+          const p = poly[q],
+            o = poly[(q + 1) % poly.length]
+          const sp = side(p),
+            so = side(o)
+          if (sp <= 0) next.push(p)
+          if (sp * so < 0) {
+            const t = sp / (sp - so)
+            next.push([p[0] + (o[0] - p[0]) * t, p[1] + (o[1] - p[1]) * t])
+          }
+        }
+        poly = next
+      }
+      if (poly.length < 3) continue
+      const du = (((i * 7 + j * 13) % 4) + 4) % 4,
+        su = 1.7,
+        sv = 1.55
+      const ou = (du % 2) * 0.45,
+        ov = Math.floor(du / 2) * 0.4
+      m.face(
+        poly.map(([x, z]): Vec => [x, y, z]),
+        col,
+        skin,
+        poly.map(([x, z]) => [ou + (x - x0) / su, ov + (z - z0) / sv])
+      )
+    }
+}

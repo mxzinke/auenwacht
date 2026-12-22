@@ -6,6 +6,7 @@ import { tau } from './random'
 import { roof } from './houses'
 import type { Wall } from '../state'
 import { lengthModel } from './rampart'
+import { floor } from './palas'
 
 const pale = 0xd2c7af,
   trim = 0xe5d6b7,
@@ -45,7 +46,8 @@ function turret(m: HouseKit, x: number, z: number, r: number, h: number, cap: nu
     m.cylinder(0, 0.75, 0, r, r * 0.973, h - 0.75, pale, n, Skin.Stone, 0.77)
     m.cylinder(0, h - 1.42, 0, r * 1.035, r * 1.02, 0.107, 0xc4b89f, n, Skin.Stone, 0.7, false)
     m.cylinder(0, h - 0.51, 0, r * 0.98, r * 1.149, 0.38, Stone, n, Skin.Stone, 0.67, false)
-    m.cylinder(0, h - 0.155, 0, r * 1.16, r * 1.16, 0.19, 0xaea38c, n, Skin.Stone, 0.79)
+    m.cylinder(0, h - 0.155, 0, r * 1.16, r * 1.16, 0.19, 0xaea38c, n, Skin.Stone, 0.79, false)
+    floor(m, r * 1.16, h + 0.035, 0xaea38c, Skin.Stone, n)
     for (let i = 0; i < 8; i++) {
       m.at(0, 0, 0, (i * tau) / 8, () => {
         if (i % 2 === 0 && r > 0.78) windowBox(m, 0, h - 0.93, r * 0.961, 0.197, 0.395, 0, true)
@@ -125,7 +127,8 @@ export function castle(side: number, keep: boolean, infirmary: boolean) {
   const m = new HouseKit()
   // Low retaining ring, curtain wall and narrow timber fighting platform.
   m.cylinder(0, -1.87, 0, 5.55, 4.78, 1.9, 0x958a77, 24, Skin.Stone, 0.58)
-  m.cylinder(0, -0.04, 0, 4.73, 4.69, 0.122, 0xbca888, 24, Skin.Stone)
+  m.cylinder(0, -0.04, 0, 4.73, 4.69, 0.122, 0xbca888, 24, Skin.Stone, 0.84, false)
+  floor(m, 4.69, 0.082, 0xbca888, Skin.Stone, 24)
   const towers = [
     [-1.81, 3.83],
     [-3.92, 1.85],

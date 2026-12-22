@@ -6,7 +6,7 @@ import { Random, tau } from './random'
 import { roofPlane, ridge as ridgeCap } from './shingles'
 import { roof } from './houses'
 import { fowls, statue } from './animals'
-import { courtWall, flag, palas, paving, wattle } from './palas'
+import { courtWall, flag, floor, palas, paving, wattle } from './palas'
 import {
   apple as fruit,
   cabbageHead,
@@ -614,18 +614,7 @@ function ground(m: Kit, r: number, gate: number, ornate: boolean, court: boolean
     m.cylinder(0, -1.45, 0, r + 0.7, r + 0.05, 1.46, 0x6f8a3a, 26, Skin.Plain, 0.6, false)
     m.cylinder(0, 0.005, 0, r + 0.05, r - 0.045, yard - 0.005, 0x7c8f45, 26, Skin.Plain, 0.9, false)
   }
-  m.cylinder(
-    0,
-    yard - 0.012,
-    0,
-    r - 0.045,
-    r - 0.05,
-    0.012,
-    court ? 0xb5aa94 : earth,
-    26,
-    court ? Skin.Stone : Skin.Rock,
-    1
-  )
+  floor(m, r - 0.05, yard, court ? 0xb5aa94 : earth, court ? Skin.Stone : Skin.Rock, 26)
   const slab = (x: number, z: number, s: number) =>
     flag(m, rng, x, yard - 0.004, z, s * 1.1, tint(court ? 0xa89d87 : 0x9d927e, rng.n(0.85, 1.05)))
   if (!court)
