@@ -416,8 +416,8 @@ impl Realm {
             self.record(
                 game,
                 match p.kind {
-                    Torches => format!("Feuer in der Nacht! Fackeln schleichen auf {name} zu."),
-                    _ => format!("Ein Hund schlägt an. {name} bekommt ungebetenen Besuch."),
+                    Torches => format!("Fackeln in der Nacht! Ihr Ziel: {name}."),
+                    _ => format!("Ein Hund schlägt an. Ungebetener Besuch: {name}."),
                 },
                 None,
                 "warning",
@@ -495,9 +495,7 @@ impl Realm {
     fn prey_name(&self, game: &Game, p: &Plot) -> String {
         p.site
             .and_then(|i| game.towns[0].buildings.get(i)?.as_ref())
-            .map_or("Die Burg".into(), |b| {
-                format!("„{}“", b.kind.plan_in(true).name)
-            })
+            .map_or("Die Burg".into(), |b| b.kind.plan_in(true).name.to_string())
     }
 
     fn strike_and_run(&mut self, game: &mut Game, p: &mut Plot) {
@@ -518,7 +516,7 @@ impl Realm {
                 });
                 self.record(
                     game,
-                    format!("{name} brennt! Alle Eimer zum Dach!"),
+                    format!("Es brennt: {name}! Alle Eimer her!"),
                     None,
                     "warning",
                 );
@@ -546,7 +544,7 @@ impl Realm {
                 if list.is_empty() {
                     "Die Diebe fanden nur Mäuse und ziehen beleidigt ab.".into()
                 } else {
-                    format!("Haltet die Diebe! Sie rennen mit {list} davon.")
+                    format!("Haltet die Diebe! Sie rennen davon. In den Säcken: {list}.")
                 },
                 None,
                 "warning",
@@ -613,7 +611,7 @@ impl Realm {
         }
         if gone.iter().any(|&n| n > 0) {
             let text = format!(
-                "Die Diebe sind mit {} entkommen. Ihre Spur führt zum Lager {}.",
+                "Die Diebe sind entkommen. Es fehlen {}. Ihre Spur führt zum Lager {}.",
                 listing(gone),
                 p.place.map_or("im Wald", |i| PLACES[i].name)
             );
@@ -647,7 +645,7 @@ impl Realm {
                 self.record(
                     game,
                     format!(
-                        "{} ist gelöscht. Es riecht noch tagelang nach nassem Hund.",
+                        "{}: Das Feuer ist aus. Es riecht noch tagelang nach nassem Hund.",
                         kind.plan_in(true).name
                     ),
                     None,
@@ -695,10 +693,10 @@ impl Realm {
             game,
             if game.trial == 1 {
                 format!(
-                    "{name} ist niedergebrannt. Balken und Steine reichen für einen halben Neubau."
+                    "{name}: niedergebrannt. Balken und Steine reichen für einen halben Neubau."
                 )
             } else {
-                format!("{name} ist bis auf den Grund niedergebrannt.")
+                format!("{name}: bis auf den Grund niedergebrannt.")
             },
             None,
             "warning",
@@ -998,7 +996,7 @@ impl Realm {
         self.record(
             game,
             format!(
-                "Kundschafter melden: Der Proviantzug für {} ist unterwegs. Nur zwei Trupps begleiten ihn.",
+                "Kundschafter melden: {} lässt Proviant kommen. Nur zwei Trupps begleiten den Wagen.",
                 feud::name(lord)
             ),
             None,
