@@ -8,7 +8,7 @@ const PRESTIGE: u32 = 9;
 const STEP: u32 = 12;
 const WORK: u32 = 60 * HZ;
 const CAP: u32 = 24;
-const TITLES: [&str; 3] = ["Brauer", "Wagner", "Steinmetze"];
+const TITLES: [&str; 3] = ["Metzger", "Wagner", "Steinmetze"];
 const RECIPES: [Goods; 3] = [
     basic([1, 0, 3, 0, 0, 0, 0]),
     basic([4, 0, 0, 0, 0, 1, 0]),
@@ -98,7 +98,7 @@ impl Guilds {
         self.wares[i] -= PRICE;
         self.until[i] = game.tick + TERM;
         game.note(0, [
-         "Die Schenke gibt Dünnbier aus. Die Köchin spart bei jeder Mahlzeit eine Portion, solange noch eine bleibt.",
+         "Die Metzger räuchern, was in den Rauch passt. Die Köchin spart bei jeder Mahlzeit eine Portion, solange noch eine bleibt.",
          "Die Wagner rüsten die Karren aus. Eure Träger legen ihren Weg rascher zurück.",
          "Die Steinmetze verstärken Tor, Türme und Mauern für die nächsten vier Minuten."
         ][i], "ready");

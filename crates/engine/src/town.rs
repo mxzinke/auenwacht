@@ -419,7 +419,9 @@ impl Town {
             Kind::Mine => ground.near(at, ORE, 7),
             Kind::Woodcutter => ground.near(at, WOODS, 5),
             Kind::Quarry => ground.near(at, ROCK, 7),
-            Kind::Farm => ground.near(at, FIELD, 4),
+            Kind::Farm | Kind::Hops | Kind::Sheepfold => ground.near(at, FIELD, 4),
+            Kind::Sawmill | Kind::Brewery => ground.near(at, WATER, 7),
+            Kind::Vineyard => ground.sunny(at),
             _ => false,
         };
         if kind == Kind::Fisher && !ground.landing(at, bearing) {
@@ -427,6 +429,9 @@ impl Town {
         }
         if kind == Kind::Mine && !rich {
             return Err("Wählt einen Platz binnen sieben Schritt um eine Erzader.".into());
+        }
+        if kind == Kind::Tannery && !ground.near(at, WATER, 9) {
+            return Err("Gerber brauchen Wasser binnen neun Schritt. Die Nachbarn wünschen sich noch mehr davon.".into());
         }
         if kind == Kind::Stable && self.buildings.iter().flatten().any(|b| b.kind == kind) {
             return Err("Ein Marstall versorgt alle Reiter.".into());
@@ -665,7 +670,11 @@ impl Town {
         }
         (0..list.len())
             .filter(|&i| ready(i) && self.stock[list[i].output] < list[i].enough)
-            .min_by_key(|&i| (self.stock[list[i].output] * 100 / list[i].enough, i))
+            .min_by_key(|&i| {
+                // Of two empty chests the one he did not fill last time.
+                let share = self.stock[list[i].output] * 100 / list[i].enough;
+                (share, b.made > 0 && i == b.doing, i)
+            })
     }
 
     pub fn tick(
@@ -685,6 +694,7 @@ impl Town {
         let hungry = self.stock[BREAD] == 0;
         let winter = realm.is_some() && crate::realm::frozen(tick);
         let march = self.march;
+        let season = crate::realm::season(tick);
         // Masons finish a house before they begin the next one.
         let mut busy = self
             .buildings
@@ -704,6 +714,11 @@ impl Town {
                 continue;
             }
             if b.phase == Phase::Working && (!b.on || hungry && tick.is_multiple_of(3)) {
+                continue;
+            }
+            // Nothing to pick in winter, whatever the bailiff says.
+            let picked = b.kind.seasons().map(|y| y[season]);
+            if b.phase == Phase::Working && picked == Some(0) {
                 continue;
             }
             // The master builder keeps his own time.
@@ -740,7 +755,7 @@ impl Town {
             let batch = if b.kind == Kind::Farm {
                 diet.map_or(plan.batch, |d| d.harvest(tick))
             } else {
-                b.yields(march).map_or(plan.batch, |y| y.1)
+                picked.unwrap_or_else(|| b.yields(march).map_or(plan.batch, |y| y.1))
             };
             match b.phase {
                 Phase::Arriving if march && b.kind.great() => {

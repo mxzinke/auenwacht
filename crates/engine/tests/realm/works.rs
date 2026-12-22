@@ -16,6 +16,8 @@ fn wealthy() -> Game {
     }
     finish(&mut g);
     g.towns[0].stock = [90; WARES];
+    // New coats would please the people so much that volunteers turn up.
+    g.towns[0].stock[CLOTH] = 0;
     g
 }
 fn bid(g: &mut Game, order: Command) {

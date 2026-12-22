@@ -249,7 +249,8 @@ impl Game {
         }
         let mut old: serde_json::Value =
             serde_json::from_str(data).map_err(|_| "Die Schrift ist verblasst.")?;
-        if old["version"].as_u64().is_some_and(|v| v < 3) {
+        let wares = old["towns"][0]["stock"].as_array().map_or(0, Vec::len);
+        if wares < WARES {
             widen(&mut old);
         }
         let mut state: Self =

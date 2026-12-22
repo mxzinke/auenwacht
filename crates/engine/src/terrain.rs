@@ -293,6 +293,10 @@ impl Ground {
     pub fn level(&self, p: Point) -> i16 {
         self.index(p).map_or(0, |i| self.cm[i])
     }
+    /// A slope that falls to the south, where the grapes ripen first.
+    pub fn sunny(&self, p: Point) -> bool {
+        self.level([p[0], p[1] - 2.5]) - self.level([p[0], p[1] + 2.5]) >= 18
+    }
     pub fn near(&self, p: Point, kind: u8, r: i32) -> bool {
         let Some(p) = self.index(p).map(|i| self.point(i)) else {
             return false;

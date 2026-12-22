@@ -48,7 +48,7 @@ const RATIONS: [u32; 3] = [5, 4, 3];
 const REACH: [f32; 3] = [26., 34., 42.];
 const RAISE: [Goods; 2] = [
     with(basic([12, 4, 0, 0, 0, 0, 3]), ASHLAR, 7),
-    with(basic([24, 10, 0, 0, 0, 5, 8]), ASHLAR, 24),
+    with(with(basic([10, 10, 0, 0, 0, 5, 8]), ASHLAR, 24), PLANKS, 14),
 ];
 const PRESTIGE: [u32; 2] = [6, 24];
 const GUIDE: [Kind; 14] = [
@@ -84,6 +84,10 @@ const WELCOME: [Goods; 14] = [
     basic([0, 0, 0, 0, 8, 0, 8]),
 ];
 
+/// Spring, summer, autumn, winter.
+pub(crate) fn season(tick: u32) -> usize {
+    (tick / (YEAR / 4) % 4) as usize
+}
 /// Ice slows the fishers in the last season of the year.
 pub(crate) fn frozen(tick: u32) -> bool {
     tick / (YEAR / 4) % 4 == 3
@@ -145,7 +149,7 @@ pub(crate) fn catalog(seed: u32) -> serde_json::Value {
         })
         .collect();
     json!({"places":places,"crofts":land.ground.crofts,"character":land.character.name,"outlook":land.character.note,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
-        "tithe":TITHE,"harvest":HARVEST,"work":works::RAISING,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog(),"titles":standing::catalog(),"unlocks":unlocks::catalog(),"works":works::catalog(),"feuds":feud::catalog(),"plots":plots::catalog(),"rations":RATIONS})
+        "tithe":TITHE,"seasons":{"hops":Kind::Hops.seasons(),"vineyard":Kind::Vineyard.seasons()},"harvest":HARVEST,"work":works::RAISING,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog(),"titles":standing::catalog(),"unlocks":unlocks::catalog(),"works":works::catalog(),"feuds":feud::catalog(),"plots":plots::catalog(),"rations":RATIONS})
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -225,6 +229,10 @@ pub enum Deed {
     /// Pay the lord who has declared a feud, or let him come.
     Answer {
         pay: bool,
+    },
+    /// Send the enemy's camp something to drink.
+    Toast {
+        wine: bool,
     },
     /// A word to the man with the barrels or to the kidnappers.
     Parley {
@@ -380,6 +388,7 @@ impl Game {
             Deed::Appoint { master } => r.appoint(self, master).map(|_| false),
             Deed::Dismiss => r.dismiss(self).map(|_| false),
             Deed::Answer { pay } => r.answer(self, pay).map(|_| false),
+            Deed::Toast { wine } => r.toast(self, wine).map(|_| false),
             Deed::Parley { choice } => r.parley(self, choice).map(|_| false),
             Deed::Return => r.call_back(self).map(|_| false),
             _ => r.court(self, deed).map(|_| false),

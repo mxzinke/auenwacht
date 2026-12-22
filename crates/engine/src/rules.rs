@@ -29,7 +29,18 @@ pub const POWDER: usize = 14;
 pub const HALBERDS: usize = 15;
 pub const CROSSBOWS: usize = 16;
 pub const SWORDS: usize = 17;
-pub const WARES: usize = 18;
+/// Boards, drink, leather and cloth. A town lives without them, only
+/// not as well.
+pub const PLANKS: usize = 18;
+pub const HOPS: usize = 19;
+pub const BEER: usize = 20;
+pub const GRAPES: usize = 21;
+pub const WINE: usize = 22;
+pub const WOOL: usize = 23;
+pub const HIDES: usize = 24;
+pub const LEATHER: usize = 25;
+pub const CLOTH: usize = 26;
+pub const WARES: usize = 27;
 pub type Goods = [u32; WARES];
 pub const EMPTY: Goods = [0; WARES];
 pub const GOODS: [&str; WARES] = [
@@ -51,6 +62,15 @@ pub const GOODS: [&str; WARES] = [
     "Hellebarden",
     "Armbrüste",
     "Schwerter",
+    "Bretter",
+    "Hopfen",
+    "Bier",
+    "Trauben",
+    "Wein",
+    "Wolle",
+    "Häute",
+    "Leder",
+    "Tuch",
 ];
 /// Timber, stone, grain, flour, food, iron, coins. Nothing of the rest.
 pub const fn basic(first: [u32; 7]) -> Goods {
@@ -93,6 +113,15 @@ pub enum Kind {
     Drill,
     Powder,
     Minster,
+    Sawmill,
+    Hops,
+    Brewery,
+    Tavern,
+    Vineyard,
+    Press,
+    Sheepfold,
+    Tannery,
+    Weaver,
 }
 
 /// One thing a workshop can make. Places with several recipes choose by
@@ -175,7 +204,7 @@ const MINSTER: [Stage; 5] = [
     stage("Chor", with(basic([12, 6, 0, 0, 0, 3, 0]), ASHLAR, 18), 130),
     stage(
         "Langhaus",
-        with(basic([24, 8, 0, 0, 0, 5, 0]), ASHLAR, 26),
+        with(with(basic([8, 8, 0, 0, 0, 5, 0]), ASHLAR, 26), PLANKS, 24),
         160,
     ),
     stage("Turm", with(basic([18, 4, 0, 0, 0, 6, 0]), ASHLAR, 26), 160),
@@ -202,7 +231,7 @@ pub const BUILDINGS: [Kind; 12] = [
 ];
 
 /// Only the open march has room for these trades.
-pub const CRAFTS: [Kind; 9] = [
+pub const CRAFTS: [Kind; 18] = [
     Kind::Market,
     Kind::Church,
     Kind::Mason,
@@ -212,6 +241,15 @@ pub const CRAFTS: [Kind; 9] = [
     Kind::Drill,
     Kind::Powder,
     Kind::Minster,
+    Kind::Sawmill,
+    Kind::Hops,
+    Kind::Brewery,
+    Kind::Tavern,
+    Kind::Vineyard,
+    Kind::Press,
+    Kind::Sheepfold,
+    Kind::Tannery,
+    Kind::Weaver,
 ];
 
 impl Kind {
@@ -267,7 +305,36 @@ impl Kind {
             24,
             12,
         )];
+        const SAWMILL: [Recipe; 1] = [recipe("Bretter", from(WOOD, 2), PLANKS, 3, 14, 40)];
+        const BREWERY: [Recipe; 1] = [recipe(
+            "Bier",
+            with(from(GRAIN, 2), HOPS, 1),
+            BEER,
+            4,
+            26,
+            40,
+        )];
+        const PRESS: [Recipe; 1] = [recipe("Wein", from(GRAPES, 3), WINE, 2, 34, 40)];
+        const SHEEPFOLD: [Recipe; 2] = [
+            recipe("Wolle", EMPTY, WOOL, 2, 22, 24),
+            recipe("Häute", EMPTY, HIDES, 2, 26, 16),
+        ];
+        const TANNERY: [Recipe; 1] = [recipe(
+            "Leder",
+            with(from(HIDES, 2), WOOD, 1),
+            LEATHER,
+            2,
+            30,
+            24,
+        )];
+        const WEAVER: [Recipe; 1] = [recipe("Tuch", from(WOOL, 2), CLOTH, 2, 24, 24)];
         match self {
+            Kind::Sawmill => &SAWMILL,
+            Kind::Brewery => &BREWERY,
+            Kind::Press => &PRESS,
+            Kind::Sheepfold => &SHEEPFOLD,
+            Kind::Tannery => &TANNERY,
+            Kind::Weaver => &WEAVER,
             Kind::Mine => &MINE,
             Kind::Mason => &MASON,
             Kind::Kiln => &KILN,
@@ -275,6 +342,15 @@ impl Kind {
             Kind::Armoury => &ARMOURY,
             Kind::Powder => &POWDER_MILL,
             _ => &[],
+        }
+    }
+    /// What the seasons leave on the vines and the poles, from spring to
+    /// winter. The gardener rests when there is nothing to pick.
+    pub fn seasons(self) -> Option<[u32; 4]> {
+        match self {
+            Kind::Hops => Some([1, 2, 4, 0]),
+            Kind::Vineyard => Some([0, 1, 5, 0]),
+            _ => None,
         }
     }
     pub fn stages(self) -> &'static [Stage] {
@@ -309,9 +385,21 @@ impl Kind {
             Tower => (5, 42),
             Armoury => (6, 46),
             Powder => (4, 44),
+            Hops => (0, 18),
+            Sheepfold => (0, 20),
+            Vineyard => (0, 26),
+            Tannery => (0, 28),
+            Sawmill | Weaver => (0, 30),
+            Tavern => (0, 34),
+            Brewery | Press => (2, 36),
             _ => (0, 20),
         };
         plan.price[ASHLAR] = dressed;
+        plan.price[PLANKS] = match self {
+            Tavern => 4,
+            Press => 3,
+            _ => 0,
+        };
         plan.build = time * HZ;
         plan.recipes = self.recipes();
         plan.stages = self.stages();
@@ -351,6 +439,15 @@ impl Kind {
             Drill => ("Übungsplatz", 10, 3, 0, None, None, 0),
             Powder => ("Pulvermühle", 8, 5, 0, None, None, 0),
             Minster => ("Münster", 8, 8, 0, None, None, 0),
+            Sawmill => ("Sägemühle", 7, 3, 0, None, None, 0),
+            Hops => ("Hopfengarten", 5, 0, 18, None, Some(HOPS), 2),
+            Brewery => ("Brauhaus", 6, 5, 0, None, None, 0),
+            Tavern => ("Schenke", 4, 4, 0, None, None, 0),
+            Vineyard => ("Weinberg", 6, 2, 24, None, Some(GRAPES), 2),
+            Press => ("Kelterei", 5, 4, 0, None, None, 0),
+            Sheepfold => ("Weidehof", 6, 0, 0, None, None, 0),
+            Tannery => ("Gerberei", 6, 3, 0, None, None, 0),
+            Weaver => ("Weberei", 4, 3, 0, None, None, 0),
         };
         Plan {
             kind: self,
@@ -372,8 +469,9 @@ impl Kind {
             Self::Market => 2.1,
             Self::Tower => 1.15,
             Self::Gable | Self::Fisher => 1.65,
-            Self::Stable | Self::Church => 2.45,
-            Self::Mill | Self::Farm | Self::Drill => 2.25,
+            Self::Stable | Self::Church | Self::Vineyard | Self::Sheepfold => 2.45,
+            Self::Mill | Self::Farm | Self::Drill | Self::Hops => 2.25,
+            Self::Tavern | Self::Brewery => 2.,
             Self::Minster => 4.4,
             _ => 1.85,
         }
@@ -524,9 +622,17 @@ impl Job {
             wage: self.wage(),
         }
     }
-    /// Lessons in the march take half as long again.
+    /// Lessons in the march take half as long again, and nobody there rides
+    /// without a saddle.
     pub fn order_in(self, march: bool) -> Order {
         let mut order = self.order();
+        if march {
+            order.price[LEATHER] = match self {
+                Self::Rider => 2,
+                Self::Mail => 1,
+                _ => 0,
+            };
+        }
         if march && self.recruit() {
             order.duration = order.duration * 3 / 2;
         }
@@ -552,8 +658,9 @@ pub struct Deal {
     pub price: Goods,
     pub reward: Goods,
 }
-/// The first four sell, the next four buy. The march adds three of each.
-pub const TRADES: [Deal; 14] = [
+/// The first four sell, the next four buy. The march adds three of each
+/// for the builders and five for the table and the wardrobe.
+pub const TRADES: [Deal; 24] = [
     Deal {
         price: basic([6, 0, 0, 0, 0, 0, 0]),
         reward: basic([0, 0, 0, 0, 0, 0, 2]),
@@ -610,11 +717,51 @@ pub const TRADES: [Deal; 14] = [
         price: from(COINS, 8),
         reward: from(COPPER, 2),
     },
+    Deal {
+        price: from(PLANKS, 5),
+        reward: from(COINS, 3),
+    },
+    Deal {
+        price: from(BEER, 3),
+        reward: from(COINS, 4),
+    },
+    Deal {
+        price: from(WINE, 2),
+        reward: from(COINS, 6),
+    },
+    Deal {
+        price: from(LEATHER, 2),
+        reward: from(COINS, 4),
+    },
+    Deal {
+        price: from(CLOTH, 2),
+        reward: from(COINS, 5),
+    },
+    Deal {
+        price: from(COINS, 5),
+        reward: from(PLANKS, 5),
+    },
+    Deal {
+        price: from(COINS, 6),
+        reward: from(BEER, 3),
+    },
+    Deal {
+        price: from(COINS, 9),
+        reward: from(WINE, 2),
+    },
+    Deal {
+        price: from(COINS, 6),
+        reward: from(LEATHER, 2),
+    },
+    Deal {
+        price: from(COINS, 7),
+        reward: from(CLOTH, 2),
+    },
 ];
 /// Deals known to the short games.
 pub const PLAIN_TRADES: usize = 8;
 pub const fn sells(deal: usize) -> bool {
-    deal < 4 || deal >= 8 && deal < 11
+    deal < 4 || deal >= 8 && deal < 11 || deal >= 14 && deal < 19
 }
 // The three seals provide a peaceful route to victory in the solo scenario.
 pub const PACT: [Goods; 3] = [

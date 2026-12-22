@@ -8,6 +8,9 @@ const ROUNDS: u8 = 3;
 const AUTUMN: u32 = 2;
 const WINTER: u32 = 3;
 const TURN: u32 = YEAR / 4;
+/// Guests who share one cask, and people who share one bale.
+const CUPS: u32 = 14;
+const COATS: u32 = 12;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Borough {
@@ -18,6 +21,12 @@ pub struct Borough {
     pub cold: bool,
     pub short: bool,
     pub trades: [u8; TRADES.len()],
+    /// What the tavern poured last evening: 0 nothing, 1 beer, 2 wine.
+    #[serde(default)]
+    pub round: u8,
+    /// Everybody has a warm coat this winter.
+    #[serde(default)]
+    pub coats: bool,
 }
 impl Default for Borough {
     fn default() -> Self {
@@ -27,12 +36,16 @@ impl Default for Borough {
             cold: false,
             short: false,
             trades: [0; TRADES.len()],
+            round: 0,
+            coats: false,
         }
     }
 }
 
 fn tariffs(season: u32, pressure: u8) -> [u32; TRADES.len()] {
-    let costs = [2, 2, 3, 3, 2, 2, 3, 4, 3, 2, 5, 5, 3, 8];
+    let costs = [
+        2, 2, 3, 3, 2, 2, 3, 4, 3, 2, 5, 5, 3, 8, 3, 4, 6, 4, 5, 5, 6, 9, 6, 7,
+    ];
     std::array::from_fn(|i| {
         let interest: i32 = match (season, if i < PLAIN_TRADES { i % 4 } else { 9 }) {
             (0, 1) | (1, 3) | (WINTER, 0 | 2) => 1,
@@ -49,12 +62,15 @@ pub(super) fn catalog() -> serde_json::Value {
     let seasons: Vec<_> = (0..4)
         .map(|s| [tariffs(s, 0), tariffs(s, 1), tariffs(s, 2)])
         .collect();
-    json!({"meal":MEAL,"rounds":ROUNDS,"prices":seasons})
+    json!({"cups":CUPS,"coats":COATS,"meal":MEAL,"rounds":ROUNDS,"prices":seasons})
 }
 
 impl Borough {
     pub(super) fn valid(&self) -> bool {
-        self.serving < 3 && self.next < 3 && self.trades.iter().all(|&n| n <= 2 * ROUNDS)
+        self.serving < 3
+            && self.next < 3
+            && self.round < 3
+            && self.trades.iter().all(|&n| n <= 2 * ROUNDS)
     }
     pub(super) fn fare(&mut self, n: usize) -> Result<(), String> {
         if n > 2 {
@@ -104,7 +120,13 @@ impl Borough {
             _ => regular,
         } + if winter { t.residents.div_ceil(10) } else { 0 };
         let bread = bread.saturating_sub(u32::from(drink)).max(1);
-        let wood = if winter { t.residents.div_ceil(3) } else { 0 };
+        let bales = t.residents.div_ceil(COATS);
+        self.coats = winter && t.pay(with(EMPTY, CLOTH, bales)).is_ok();
+        let wood = match (winter, self.coats) {
+            (false, _) => 0,
+            (true, true) => t.residents.div_ceil(6),
+            (true, false) => t.residents.div_ceil(3),
+        };
         let eaten = bread.min(t.stock[BREAD]);
         // Never burn the last building timbers when no forester can work.
         let reserve = if t.has(Kind::Woodcutter) {
@@ -136,6 +158,32 @@ impl Borough {
         self.cold = cold;
         self.short = short;
         self.serving = self.next;
+        self.pour(game, army);
+    }
+    /// The evening in the tavern. A rich table asks for wine.
+    fn pour(&mut self, game: &mut Game, army: u32) {
+        let t = &mut game.towns[0];
+        let open = t.buildings.iter().flatten().any(|b| {
+            b.kind == Kind::Tavern && b.built() && b.on && b.travel > 0 && b.disruption == 0
+        });
+        self.round = 0;
+        if !open {
+            return;
+        }
+        let casks = (t.residents + army).div_ceil(CUPS);
+        let mut list = [(1, BEER, 1), (2, WINE, 2)];
+        if self.serving == 2 {
+            list.reverse();
+        }
+        for (round, good, toll) in list {
+            if t.pay(with(EMPTY, good, casks)).is_ok() {
+                self.round = round;
+                let coins = (casks * toll).min(LIMIT - t.stock[COINS]);
+                t.stock[COINS] += coins;
+                t.produced[COINS] += coins;
+                return;
+            }
+        }
     }
 }
 
@@ -165,6 +213,7 @@ mod tests {
                 for (i, j) in (0..4)
                     .map(|i| (i, i + 4))
                     .chain((8..11).map(|i| (i, i + 3)))
+                    .chain((14..19).map(|i| (i, i + 5)))
                 {
                     let buy = TRADES[j].reward.iter().sum::<u32>();
                     let sell = TRADES[i].price.iter().sum::<u32>();

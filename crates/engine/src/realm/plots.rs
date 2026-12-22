@@ -386,7 +386,12 @@ impl Realm {
                     Thieves => t.stock[good] as f32 * WORTH[good],
                     _ if matches!(
                         b.kind,
-                        Kind::Quarry | Kind::Mine | Kind::Woodcutter | Kind::Fisher
+                        Kind::Quarry
+                            | Kind::Mine
+                            | Kind::Woodcutter
+                            | Kind::Fisher
+                            | Kind::Vineyard
+                            | Kind::Tannery
                     ) =>
                     {
                         return None;
@@ -1007,7 +1012,8 @@ impl Realm {
 
 /// How gladly a thief carries it.
 const WORTH: [f32; WARES] = [
-    0.4, 0.2, 0.7, 1., 1.4, 2., 3., 0.2, 0.3, 0.5, 1.5, 0.3, 1.5, 0.6, 2., 3., 3., 3.,
+    0.4, 0.2, 0.7, 1., 1.4, 2., 3., 0.2, 0.3, 0.5, 1.5, 0.3, 1.5, 0.6, 2., 3., 3., 3., 0.4, 0.5,
+    2.5, 0.8, 3., 0.8, 0.8, 2., 2.,
 ];
 fn listing(goods: Goods) -> String {
     let parts: Vec<_> = goods
