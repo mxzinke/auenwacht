@@ -54,6 +54,7 @@ class Instrument:
         self.takes = []
         self.attack, self.release, self.gain, self.sustain = attack, release, gain, sustain
         self.used = {}
+        self.random = np.random.default_rng(42)
         for path in sorted(HOME.glob(folder + '/*.wav')):
             if not re.search(pattern, path.name):
                 continue
@@ -73,8 +74,15 @@ class Instrument:
         assert self.takes, folder
 
     def note(self, note, seconds, force):
-        layer = [t for t in self.takes if t['soft'] == (force < 0.5)] or self.takes
-        take = min(layer, key=lambda t: abs(t['pitch'] - note) + 0.01 * self.used.get(t['name'], 0))
+        # Pick an articulation, never two simultaneous attacks. Use only real
+        # round robins of the closest nominal pitch, regardless of earlier pieces.
+        quiet = self.random.random() < np.clip((0.63 - force) / 0.26, 0, 1)
+        layer = [t for t in self.takes if t['soft'] == quiet] or self.takes
+        nearest = min(layer, key=lambda t: abs(t['pitch'] - note))
+        if abs(note - nearest['pitch']) > 3.2:
+            raise ValueError(f"{nearest['name']} too far from MIDI {note}")
+        choices = [t for t in layer if round(t['pitch']) == round(nearest['pitch'])]
+        take = min(choices, key=lambda t: (self.used.get(t['name'], 0), self.random.random()))
         self.used[take['name']] = self.used.get(take['name'], 0) + 1
         ratio = 2 ** ((note - take['pitch']) / 12)
         wave, count = take['wave'], int((seconds + self.release * 2.2) * RATE)
@@ -88,6 +96,10 @@ class Instrument:
             rise = min(int(self.attack * RATE), len(out))
             shape[:rise] = np.sin(np.linspace(0, np.pi / 2, rise)) ** 2
         hold = int(seconds * RATE)
+        if self.sustain and seconds > 0.65:
+            # One breath or bow. Ease off before the next articulation.
+            t = np.minimum(np.arange(len(out)) / hold, 1)
+            shape *= 0.84 + 0.19 * np.sin(t * np.pi) - 0.11 * t
         if hold < len(out):
             shape[hold:] *= np.exp(-np.arange(len(out) - hold) / (self.release * RATE / 2.2))
         tail = min(400, len(out))
@@ -100,6 +112,13 @@ def longer(wave, count):
     low, high = int(len(wave) * 0.3), int(len(wave) * 0.72)
     middle, fade = wave[low:high], min(RATE // 2, (high - low) // 3)
     ramp = np.sin(np.linspace(0, np.pi / 2, fade))[:, None]
+    # Align a nearby cycle instead of repeatedly crossfading opposite phases.
+    search = min(1600, fade // 2)
+    if search > 32:
+        ref = wave[high - fade:high].mean(axis=1)
+        probe = wave[low - search:low + fade + search].mean(axis=1)
+        offset = np.argmax(fftconvolve(probe, ref[::-1], mode='valid')) - search
+        middle = wave[low + offset:high]
     out = wave[:high].copy()
     while len(out) < count:
         joined = out[-fade:] * ramp[::-1] + middle[:fade] * ramp

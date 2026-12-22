@@ -4,13 +4,39 @@
  * entstehen kurze Klänge im Browser und erneuern sich nach und nach. `listen` plant höchstens eine neue Szene
  * je Aufruf und nur nach der Audiouhr; nach Pausen staut sich daher nichts auf.
  */
-import type { Recordings, Shot } from './recordings'
+import { Takes, type Recordings, type Shot } from './recordings'
 
+// Each heard scene is a short phrase. Keep the workshop silent until its first recording is ready.
+const WORK = {
+  mason: 'stoneCut',
+  quarry: 'chisel',
+  mine: 'chisel',
+  powder: 'clunk',
+  kiln: 'coal',
+  smelter: 'bellows',
+  armoury: 'grind',
+  bakery: 'dough',
+  fisher: 'splash',
+  sawmill: 'frameSaw',
+  brewery: 'mash',
+  weaver: 'loom',
+  sheepfold: 'flockBell',
+  tavern: 'taproom',
+  press: 'splash',
+  tannery: 'splash',
+  harvest: 'knock',
+  crane: 'wheel',
+  drill: 'command',
+  camp: 'coal',
+  march: 'march',
+  steps: 'thud',
+} as const satisfies Record<string, Shot>
+type Workshop = keyof typeof WORK
 export type Voice =
-  'bell' | 'market' | 'forge' | 'hooves' | 'mill' | 'fest' | 'cart' | 'axe' | 'pick' | 'site' | 'hens' | 'herd'
+  Workshop | 'bell' | 'market' | 'forge' | 'hooves' | 'mill' | 'fest' | 'cart' | 'axe' | 'site' | 'hens' | 'herd'
 /** `beat` names the next visible blow on the clock of the page and the time between two. */
 export type Source = { gain: number; pan: number; beat?: { at: number; every: number } }
-export type Near = Partial<Record<Voice, Source>>
+export type Near = Partial<Record<Voice | 'fire' | 'lean', Source>>
 
 type Life = Exclude<Voice, 'bell'>
 type Job = Kind | 'pipe'
@@ -85,7 +111,7 @@ const LIFE: readonly Life[] = [
   'cart',
   'mill',
   'axe',
-  'pick',
+  ...(Object.keys(WORK) as Workshop[]),
   'site',
   'hens',
   'herd',
@@ -93,6 +119,7 @@ const LIFE: readonly Life[] = [
 const VOICES: readonly Voice[] = ['bell', ...LIFE]
 
 /** Rang, Pausen in Sekunden und wie stark die Nacht die Pausen verlängert. */
+const shift = { weight: 0.7, rest: [4, 12] as [number, number], night: 5, tire: 0.2 }
 const PLAN: Record<Life, { weight: number; rest: [number, number]; night: number; tire: number }> = {
   market: { weight: 1, rest: [2, 9], night: 5, tire: 0.08 },
   fest: { weight: 0.95, rest: [10, 28], night: 0.6, tire: 0.2 },
@@ -101,13 +128,34 @@ const PLAN: Record<Life, { weight: number; rest: [number, number]; night: number
   cart: { weight: 0.6, rest: [10, 36], night: 5, tire: 0.35 },
   mill: { weight: 0.5, rest: [4, 14], night: 0.4, tire: 0.25 },
   axe: { weight: 0.7, rest: [4, 12], night: 9, tire: 0.2 },
-  pick: { weight: 0.65, rest: [4, 13], night: 9, tire: 0.2 },
+  mason: shift,
+  quarry: shift,
+  mine: shift,
+  powder: shift,
+  kiln: shift,
+  smelter: shift,
+  armoury: shift,
+  bakery: shift,
+  fisher: shift,
+  sawmill: shift,
+  brewery: shift,
+  weaver: shift,
+  sheepfold: { ...shift, rest: [12, 31], weight: 0.5 },
+  tavern: { ...shift, rest: [9, 24], night: 0.3 },
+  press: shift,
+  tannery: shift,
+  harvest: { ...shift, rest: [10, 25], weight: 0.43 },
+  crane: shift,
+  drill: shift,
+  camp: { ...shift, night: 0.2 },
+  steps: { ...shift, night: 0, rest: [2, 6] },
+  march: { ...shift, night: 0, rest: [8, 17], weight: 1.1 },
   site: { weight: 0.7, rest: [3, 10], night: 9, tire: 0.2 },
   hens: { weight: 0.45, rest: [4, 15], night: 12, tire: 0.2 },
   herd: { weight: 0.4, rest: [14, 48], night: 4, tire: 0.4 },
 }
 /** Works whose blows follow the tool in the worker's hand. */
-const BLOWS: readonly Life[] = ['forge', 'axe', 'pick']
+const BLOWS: readonly Life[] = ['forge', 'axe', 'mine', 'mason', 'quarry', 'powder']
 
 /** Recorded takes that replace the synthesised ones as soon as they are there. */
 const RECORDED: Partial<Record<Kind, Shot>> = {
@@ -118,7 +166,7 @@ const RECORDED: Partial<Record<Kind, Shot>> = {
   heavy: 'anvil',
   tap: 'anvilTap',
   bellows: 'bellows',
-  quench: 'quench',
+  quench: 'forgeQuench',
   hoof: 'hoof',
   snort: 'neigh',
   creak: 'creak',
@@ -132,7 +180,7 @@ const RECORDED: Partial<Record<Kind, Shot>> = {
 
 /** Spitzenpegel je normiertem Klang vor dem Master aus audio.ts (dort 0.6). */
 const LEVEL = {
-  bell: 0.16,
+  bell: 0.132,
   voice: 0.06,
   cheer: 0.05,
   heavy: 0.055,
@@ -160,7 +208,7 @@ const LEVEL = {
   wood: 0.035,
   hen: 0.036,
   rooster: 0.045,
-  band: 0.3,
+  band: 0.32,
   sheep: 0.04,
   goose: 0.03,
 }
@@ -180,7 +228,10 @@ export class Soundings {
   private readonly channels: Partial<Record<Voice, Channel>> = {}
   private readonly voices = {} as Record<Voice, VoiceState>
   private readonly banks: Partial<Record<Kind, AudioBuffer[]>> = {}
-  private readonly recent: Partial<Record<Kind | Shot, number[]>> = {}
+  private readonly bags = new Map<Kind | Shot, Takes>()
+  private readonly music: GainNode
+  private readonly bandLevel: GainNode
+  private readonly bandPan: StereoPannerNode
   private readonly jobs: Job[] = []
   private readonly warm = new Set<Voice>()
   private task: { kind: Kind; index: number; steps: Steps } | null = null
@@ -202,17 +253,27 @@ export class Soundings {
     output: AudioNode,
     private readonly recordings: Recordings,
     /** The minstrels' dance for the feast, once it has arrived. */
-    private readonly dance: () => AudioBuffer | undefined = () => undefined
+    private readonly dance: () => AudioBuffer | undefined = () => undefined,
+    musicOutput: AudioNode = output
   ) {
     this.ctx = ctx
     this.out = new GainNode(ctx, { gain: 1 })
     this.out.connect(output)
+    this.music = new GainNode(ctx, { gain: 0 })
     // Gemeinsamer Hall: ferne Quellen bekommen anteilig mehr davon und wirken dadurch weiter weg.
     this.reverb = new ConvolverNode(ctx, { buffer: renderRoom(ctx) })
     this.reverb.connect(new GainNode(ctx, { gain: 0.5 })).connect(this.out)
+    // The local band follows the listener, but its volume belongs to the music slider.
+    this.bandLevel = new GainNode(ctx, { gain: 0 })
+    this.bandPan = new StereoPannerNode(ctx)
+    this.music.connect(this.bandLevel).connect(this.bandPan).connect(musicOutput)
     for (const voice of VOICES) this.voices[voice] = { gain: 0, pan: 0, next: 0, end: 0, fatigue: 0, mood: 1 }
     this.timbre = { anvil: random(1180, 1420), tabor: random(96, 118) }
     this.nextHush = ctx.currentTime + random(180, 420)
+  }
+
+  setMusic(gain: number) {
+    this.music.gain.setTargetAtTime(gain, this.ctx.currentTime, 0.09)
   }
 
   /** Etwa alle 0.3 Sekunden aufrufen, solange das Spiel sichtbar und der Klang an ist. */
@@ -241,7 +302,9 @@ export class Soundings {
       if (gain > 0 && !this.warm.has(voice)) {
         // Vorrat vorab erzeugen, je Aufruf nur ein Klang.
         this.warm.add(voice)
-        for (const job of WARM[voice])
+        if (voice in WORK) this.recordings.takes(WORK[voice as Workshop])
+        if (voice === 'sheepfold') this.recordings.takes('sheep')
+        for (const job of WARM[voice] ?? [])
           if (job !== 'pipe' && RECORDED[job] && this.recordings.takes(RECORDED[job])) continue
           else if (job === 'pipe' ? !this.pipes.every(Boolean) : !this.banks[job]?.length && !this.jobs.includes(job))
             this.jobs.push(job)
@@ -326,6 +389,7 @@ export class Soundings {
     if (this.disposed) return
     this.disposed = true
     const now = this.ctx.currentTime
+    this.setMusic(0)
     this.out.gain.cancelScheduledValues(now)
     this.out.gain.setTargetAtTime(0, now, 0.02)
     for (const source of this.sources) {
@@ -362,7 +426,6 @@ export class Soundings {
       case 'mill':
         return (battle ? 0.7 : 1) * (1 - 0.25 * n)
       case 'axe':
-      case 'pick':
       case 'site':
         return battle ? 0.3 : 1
       case 'hens':
@@ -407,6 +470,10 @@ export class Soundings {
     if (voice === 'bell' && now < this.bellUntil) {
       gain = Math.max(gain, 0.6)
       if (this.tollPan !== null) pan = this.tollPan
+    }
+    if (voice === 'fest') {
+      this.bandLevel.gain.setTargetAtTime(gain, now, 0.28)
+      this.bandPan.pan.setTargetAtTime(pan, now, 0.12)
     }
     let channel = this.channels[voice]
     if (!channel) {
@@ -465,14 +532,14 @@ export class Soundings {
         return this.cart(start)
       case 'axe':
         return this.blows('axe', start, 'chop', LEVEL.chop)
-      case 'pick':
-        return this.blows('pick', start, 'chisel', LEVEL.chisel)
       case 'site':
         return this.site(start)
       case 'hens':
         return this.yard(start)
       case 'herd':
         return this.pasture(start)
+      default:
+        return this.workshop(voice, start)
     }
   }
 
@@ -480,7 +547,8 @@ export class Soundings {
 
   /** Ob der Grundvorrat einer Quelle schon erzeugt ist; vorher bleibt sie still, statt zu ruckeln. */
   private ready(voice: Voice): boolean {
-    return WARM[voice].every(job =>
+    if (voice in WORK) return !!this.recordings.takes(WORK[voice as Workshop])
+    return (WARM[voice] ?? []).every(job =>
       job === 'pipe' ? this.pipes.every(Boolean) : !!this.recorded(job)?.length || !!this.banks[job]?.length
     )
   }
@@ -503,14 +571,9 @@ export class Soundings {
   }
   /** Any take but the ones heard last. */
   private choose(kind: Kind | Shot, bank: AudioBuffer[]): AudioBuffer {
-    const recent = (this.recent[kind] ??= [])
-    const keep = Math.min(recent.length, bank.length - 1, 3)
-    let choice = Math.floor(Math.random() * bank.length)
-    for (let tries = 0; tries < 6 && keep > 0 && recent.slice(-keep).includes(choice); tries++)
-      choice = Math.floor(Math.random() * bank.length)
-    recent.push(choice)
-    if (recent.length > 6) recent.shift()
-    return bank[choice]
+    const bag = this.bags.get(kind) ?? new Takes()
+    this.bags.set(kind, bag)
+    return bag.pick(bank)
   }
   /** One recorded sound on the channel of a voice; returns its end, or `at` while it is missing. */
   private play(voice: Voice, name: Shot, at: number, gain: number, rate = 1, spread?: number): number {
@@ -539,10 +602,8 @@ export class Soundings {
     const bank = (this.banks[kind] ??= [])
     let index = bank.length
     if (index >= BANKS[kind].cap) {
-      // Vorrat voll: einen nicht zuletzt gehörten Klang durch einen frischen ersetzen.
-      const recent = this.recent[kind] ?? []
+      // Vorrat voll: einen Klang durch einen frischen ersetzen.
       index = Math.floor(Math.random() * bank.length)
-      if (index === recent[recent.length - 1]) index = (index + 1) % bank.length
     }
     const result = BANKS[kind].render(this.timbre, index)
     if (result instanceof Float32Array) this.place(kind, index, result)
@@ -587,7 +648,15 @@ export class Soundings {
   // ——— Wiedergabe ———
 
   /** Spielt einen Klang einmal auf dem Kanal der Stimme; liefert das Ende. */
-  private shot(voice: Voice, buffer: AudioBuffer, at: number, gain: number, rate = 1, spread?: number): number {
+  private shot(
+    voice: Voice,
+    buffer: AudioBuffer,
+    at: number,
+    gain: number,
+    rate = 1,
+    spread?: number,
+    music = false
+  ): number {
     const { ctx } = this
     const source = new AudioBufferSourceNode(ctx, { buffer, playbackRate: rate })
     const level = new GainNode(ctx, { gain })
@@ -597,7 +666,7 @@ export class Soundings {
     if (spread !== undefined) {
       panner = new StereoPannerNode(ctx, { pan: clamp(spread, -1, 1) })
       level.connect(panner).connect(target.tone)
-    } else level.connect(target.tone)
+    } else level.connect(music ? this.music : target.tone)
     this.track(source, level, panner)
     source.start(at)
     return at + buffer.duration / rate
@@ -613,7 +682,9 @@ export class Soundings {
     level.gain.linearRampToValueAtTime(gain, at + 0.018)
     level.gain.setValueAtTime(gain, hold)
     level.gain.linearRampToValueAtTime(0, hold + 0.05)
-    source.connect(level).connect((this.channels[voice] ?? this.channel(voice, 0, 0)).tone)
+    source
+      .connect(level)
+      .connect(voice === 'fest' ? this.music : (this.channels[voice] ?? this.channel(voice, 0, 0)).tone)
     this.track(source, level, null)
     source.start(at)
     source.stop(hold + 0.06)
@@ -679,7 +750,7 @@ export class Soundings {
     const beat = this.next('forge', start)
     if (beat) {
       let end = start
-      const count = 3 + Math.floor(random(0, 3))
+      const count = 2 + Math.floor(random(0, 3))
       for (let i = 0; i < count; i++) {
         const at = beat.at + i * beat.every
         end = this.shot('forge', this.take('heavy'), at, LEVEL.heavy * random(0.8, 1), random(0.995, 1.005))
@@ -733,11 +804,113 @@ export class Soundings {
   private blows(voice: Life, start: number, name: Shot, level: number): number {
     if (!this.recordings.takes(name)) return start + 1
     const beat = this.next(voice, start) ?? { at: start, every: random(1.1, 1.5) }
-    const count = 3 + Math.floor(random(0, 4))
+    const count = 2 + Math.floor(random(0, 3))
     for (let i = 0; i < count; i++)
       this.play(voice, name, beat.at + i * beat.every, level * random(0.75, 1), random(0.96, 1.04))
     if (voice === 'axe' && chance(0.25)) this.play(voice, 'logs', beat.at + count * beat.every, LEVEL.wood)
     return beat.at + (count - 0.5) * beat.every
+  }
+
+  private workshop(voice: Workshop, start: number): number {
+    let end = start
+    const play = (shot: Shot, delay: number, gain: number, rate = 1) => {
+      end = Math.max(end, this.play(voice, shot, start + delay, gain * random(0.82, 1), rate * random(0.97, 1.03)))
+    }
+    switch (voice) {
+      case 'mine':
+      case 'mason':
+      case 'quarry':
+        end = this.blows(voice, start, WORK[voice], LEVEL.chisel)
+        if (chance(0.32)) play(voice === 'mine' ? 'ore' : 'stone', end - start, 0.059, 0.84)
+        break
+      case 'powder': {
+        const beat = this.next(voice, start) ?? { at: start, every: 0.85 }
+        for (let i = 0; i < 3; i++) {
+          const at = beat.at - start + i * beat.every
+          play('clunk', at, 0.06, 0.72)
+          play('knock', at + beat.every * 0.45, 0.036, 0.86)
+        }
+        break
+      }
+      case 'kiln':
+      case 'camp':
+        play('coal', 0, 0.044)
+        if (chance(0.6)) play(voice === 'camp' ? 'shield' : 'logs', random(0.6, 1.4), 0.025)
+        if (voice === 'camp' && chance(0.15)) play('command', 1.8, 0.035)
+        break
+      case 'smelter':
+        play('bellows', 0, 0.066, 0.68)
+        play('bellows', 1.65, 0.049, 0.72)
+        if (chance(0.56)) {
+          play('pour', 3.1, 0.04, 0.78)
+          play('forgeQuench', 3.35, 0.034, 0.81)
+        }
+        break
+      case 'armoury':
+        play('grind', 0, 0.04)
+        if (chance(0.68)) play('swipe', end - start + 0.24, 0.043)
+        break
+      case 'drill':
+        if (chance(0.29)) play('command', 0, 0.054)
+        for (let i = 0; i < 3; i++) {
+          const at = 1.1 + i * 0.77
+          play('swipe', at - 0.1, 0.028)
+          play('thud', at, 0.065)
+        }
+        break
+      case 'bakery':
+        play(chance(0.65) ? 'dough' : 'oven', 0, 0.048)
+        break
+      case 'fisher':
+        play('splash', 0, 0.046)
+        break
+      case 'sawmill':
+        play('frameSaw', 0, 0.05)
+        break
+      case 'brewery':
+        play('mash', 0, 0.044, 0.91)
+        if (chance(0.52)) play('roll', random(1.3, 2.4), 0.039)
+        break
+      case 'weaver': {
+        const pace = random(0.77, 0.91)
+        const rows = chance(0.45) ? 3 : 4
+        for (let i = 0; i < rows; i++) play('loom', pace * i, 0.042, i % 2 ? 0.97 : 1.03)
+        break
+      }
+      case 'sheepfold':
+        play('flockBell', 0, 0.033, 0.94)
+        play('flockBell', random(0.13, 0.36), 0.021, 0.88)
+        if (chance(0.72)) play('sheep', random(0.16, 1.05), 0.044)
+        break
+      case 'tavern':
+        play('mugs', 0, 0.038)
+        if (chance(0.57)) play('taproom', random(0.03, 0.67), 0.042)
+        break
+      case 'press':
+        play('splash', 0, 0.036, 0.73)
+        play('creak', 0.4, 0.042, 0.77)
+        break
+      case 'tannery':
+        play('splash', 0, 0.036)
+        play('plane', 1.15, 0.029, 0.74)
+        break
+      case 'harvest':
+        play('knock', 0, 0.023, 0.82)
+        play('creak', 0.32, 0.019, 1.25)
+        break
+      case 'crane':
+        play('wheel', 0, 0.055)
+        play('creak', 0.53, 0.038, 0.71)
+        if (chance(0.5)) play('stone', end - start, 0.06, 0.78)
+        break
+      case 'march':
+        for (const delay of [0, 0.65, 0.99, 1.31, 1.97])
+          play('march', delay, delay === 0 || delay === 1.31 ? 0.092 : 0.048, 0.78)
+        break
+      case 'steps':
+        for (let i = 0; i < 5; i++) play('thud', i * 0.37 + random(0, 0.04), 0.021, random(0.75, 0.94))
+    }
+    return end
   }
 
   /** Carpenters: nails go in with three to six blows, in between they saw or plane. */
@@ -860,7 +1033,7 @@ export class Soundings {
   private fest(start: number): number {
     const band = this.dance()
     if (band) {
-      const end = this.shot('fest', band, start, LEVEL.band)
+      const end = this.shot('fest', band, start, LEVEL.band, 1, undefined, true)
       this.shot('fest', this.take('applause'), end - 1.2, LEVEL.applause, random(0.96, 1.04))
       this.shot('fest', this.take('cheer'), end - random(0.4, 0.9), LEVEL.cheer, 1, random(-0.3, 0.3))
       return end + 1
@@ -873,7 +1046,15 @@ export class Soundings {
     }
     for (const { at, heavy, accent } of tune.drums) {
       const level = (heavy ? LEVEL.taborBass : LEVEL.taborLight) * accent
-      this.shot('fest', this.take(heavy ? 'taborBass' : 'taborLight'), start + at, level, random(0.98, 1.02))
+      this.shot(
+        'fest',
+        this.take(heavy ? 'taborBass' : 'taborLight'),
+        start + at,
+        level,
+        random(0.98, 1.02),
+        undefined,
+        true
+      )
     }
     let end = start + tune.length
     if (chance(0.55)) {
@@ -1167,7 +1348,7 @@ function complete(result: Float32Array | Steps): Float32Array {
 const VOICE_KINDS = ['chat', 'chat', 'chat', 'chat', 'call', 'call', 'laugh', 'laugh', 'hum', 'exclaim'] as const
 
 /** Was eine Quelle zuerst braucht; wird gleich beim Auftauchen nach und nach erzeugt. */
-const WARM: Record<Voice, Job[]> = {
+const WARM: Partial<Record<Voice, Job[]>> = {
   bell: ['bellBig', 'bellSmall'],
   market: ['voice'],
   forge: ['heavy', 'tap', 'bellows', 'quench'],
@@ -1176,7 +1357,6 @@ const WARM: Record<Voice, Job[]> = {
   fest: ['pipe', 'taborBass', 'taborLight', 'applause', 'cheer'],
   cart: ['rumble', 'squeak', 'clunk', 'hoof'],
   axe: [],
-  pick: [],
   site: [],
   hens: [],
   herd: [],
@@ -1468,7 +1648,7 @@ function plan(kind: Utterance): Syllable[] {
     }
     case 'laugh': {
       const vowel = pick(['a', 'ae', 'e'] as const)
-      const count = 3 + Math.floor(random(0, 4))
+      const count = 2 + Math.floor(random(0, 3))
       const top = random(4, 7)
       return Array.from({ length: count * 2 - 1 }, (_, i) => {
         const k = i >> 1

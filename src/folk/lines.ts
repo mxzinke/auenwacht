@@ -1,5 +1,5 @@
 import type { Voice } from './identity'
-import book from './lines.json'
+import book from './lines.json' with { type: 'json' }
 
 export interface Line {
   id: string
@@ -23,8 +23,10 @@ export function choose(voice: Voice, trade: string, now: Set<string>, clicks: nu
   const repertoire = byVoice.get(voice)!
   const fits = (l: Line) => !l.trade || l.trade === trade
   if (clicks > 3) {
-    const weary = repertoire.filter(l => l.when[0] === 'tired' && fits(l))
-    return tell(weary[(clicks - 4) % weary.length])
+    const all = repertoire.filter(l => l.when[0] === 'tired' && fits(l))
+    const specific = all.filter(l => l.trade === trade)
+    const weary = specific.length ? specific : all
+    if (weary.length) return tell(weary[(clicks - 4) % weary.length])
   }
   const danger = now.has('raid')
   let best = repertoire[0],

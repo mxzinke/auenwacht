@@ -578,15 +578,13 @@ export class App {
       if (parish && s.realm.feast?.house != null && !old.realm.feast) this.sound.toll(true)
       if (s.realm.parish.walks > old.realm.parish.walks) this.sound.toll(false)
     }
+    this.sound.events(old, s, this.world.view, this.catalog.march?.tithe, this.net ? 1 : this.speed)
     for (const n of s.log.slice(cut))
       if (n.side === 2 || n.side === this.side) {
         // What arrives as a letter need not be shouted as well.
         if (!heralded(this, n)) this.hud.notify(n.text)
         this.sound.cue(n.cue)
       }
-    for (const e of s.strikes)
-      if (e.at > old.tick && dist(e.to, [this.world.view.x, this.world.view.z]) < this.world.view.distance * 0.6)
-        this.sound.cue(e.ranged ? 'bow' : 'hit')
     if (s.winner !== null && old.winner === null) {
       this.modal = 'finish'
       this.sound.cue(s.winner === 2 ? 'click' : s.winner === this.side ? 'win' : 'lose')

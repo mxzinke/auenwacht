@@ -76,11 +76,60 @@ WWS FloatingmillgrindingstonesIslandofLove
 WWS Fireoftheforge
   by Work With Sounds / La Fonderie
   https://commons.wikimedia.org/wiki/File:WWS_Fireoftheforge.ogg
+WWS FloatingmillwaterwheelIslandofLove.ogg
+  by Work With Sounds / Technical Museum of Slovenia
+  https://commons.wikimedia.org/wiki/File:WWS_FloatingmillwaterwheelIslandofLove.ogg
+WWS Woodenwagon.ogg
+  by Work With Sounds / Museum of Municipal Engineering
+  https://commons.wikimedia.org/wiki/File:WWS_Woodenwagon.ogg
+WWS Bakery8211kneadingthedoughinapot1.ogg
+  by Work With Sounds / Museum of Municipal Engineering
+  https://commons.wikimedia.org/wiki/File:WWS_Bakery8211kneadingthedoughinapot1.ogg
+WWS Bakeryputtingbreadintothebreadoven4.ogg
+  by Work With Sounds / Museum of Municipal Engineering
+  https://commons.wikimedia.org/wiki/File:WWS_Bakeryputtingbreadintothebreadoven4.ogg
+
+The following sound was trimmed, filtered and pitched for the game under
+Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
+
+Pig grunt - Erdie.ogg
+  by erdie
+  https://commons.wikimedia.org/wiki/File:Pig_grunt_-_Erdie.ogg
+
+Additional public domain recordings, cut and mixed for Auenwacht
+
+Laughter and clearing voice.ogg
+  by ezwa
+  https://commons.wikimedia.org/wiki/File:Laughter_and_clearing_voice.ogg
+Coins dropped on wooden floor.ogg
+  by ezwa
+  https://commons.wikimedia.org/wiki/File:Coins_dropped_on_wooden_floor.ogg
+Herd of goats bleating.ogg
+  by stephan
+  https://commons.wikimedia.org/wiki/File:Herd_of_goats_bleating.ogg
+Meow of a pleading cat.oga
+  by Heismark
+  https://commons.wikimedia.org/wiki/File:Meow_of_a_pleading_cat.oga
+01 Salute Cannon Reveille.ogg
+  by US Military Academy, The Hellcats
+  https://commons.wikimedia.org/wiki/File:01_Salute_Cannon_Reveille.ogg
+Cattle Market, St Joseph, MO, USA - Cows mooing in a stockyard in St Joseph, Missouri, USA.
+  by Felix BLUME
+  https://archive.org/details/aporee_38610_44123
+Colonel's House (south side), Kłodzko, Poland - 940 dog barking
+  by Piotrek Zyla
+  https://archive.org/details/aporee_60407_69381
+Siegburg, Deutschland - Rundgang über den mittelalterlichen Weihnachtsmarkt / Stroll through the medieval Christmas market
+  by Matthes
+  https://archive.org/details/aporee_26642_30743
+La Coursonnière, 35140 Saint-Ouen-des-Alleux, France - Crickets Chorus near the Couesnon.
+  by Guillaume Capsowl Voisin
+  https://archive.org/details/aporee_50831_57991
 
 The remaining recordings are in the public domain. docs/ASSETS.md in the source
 code names every one of them.
 
-Instruments: Versilian Community Sample Library and VSCO 2 Community Edition by
+Instruments, including the sheep bell: Versilian Community Sample Library and VSCO 2 Community Edition by
 Versilian Studios, CC0 1.0. The music itself is part of Auenwacht (MIT).
 
 Voices: invented and spoken by Qwen3-TTS (Apache License 2.0). They belong to
