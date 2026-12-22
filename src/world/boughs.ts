@@ -5,7 +5,7 @@ import { Random, tau } from './random'
 import { trunk } from './bark'
 import type { Level } from './quality'
 
-type Broadleaf = 'oak' | 'beech' | 'birch'
+export type Broadleaf = 'oak' | 'beech' | 'birch'
 const polar = (p: Vec, angle: number, h: number, l: number): Vec => [
   p[0] + Math.sin(angle) * l,
   p[1] + h,
@@ -24,7 +24,7 @@ const corners: [number, number][] = [
 
 /** A tapered, angled bole. Paired rings can overlap at knots, avoiding the
  * abrupt square section of a roof timber at each fork. */
-function shoot(k: Kit, a: Vec, b: Vec, r: number, s: number, c: number, n = 5) {
+export function shoot(k: Kit, a: Vec, b: Vec, r: number, s: number, c: number, n = 5) {
   const [x, y, z] = norm(b[0] - a[0], b[1] - a[1], b[2] - a[2])
   const [i, j, l] = Math.abs(x) < 0.68 ? norm(0, z, -y) : norm(y, -x, 0)
   const u = y * l - z * j,
@@ -53,7 +53,16 @@ function shoot(k: Kit, a: Vec, b: Vec, r: number, s: number, c: number, n = 5) {
 /** A rounded clump with a single continuous wrap, shared lighting between
  * the centre and outer sprays and darker, cooler lower twigs. Small gaps
  * between clumps let the sky through and expose branches from below. */
-function tuft(k: Kit, r: Random, p: Vec, width: number, h: number, color: number, detail: Level, species: Broadleaf) {
+export function tuft(
+  k: Kit,
+  r: Random,
+  p: Vec,
+  width: number,
+  h: number,
+  color: number,
+  detail: Level,
+  species: Broadleaf
+) {
   const droop = species === 'birch'
   const spray = droop ? Skin.Birch : species === 'beech' ? Skin.Beech : Skin.Spray
   const n = [5, 5, 6, 7][detail]

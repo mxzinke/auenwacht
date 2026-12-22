@@ -699,3 +699,27 @@
     animation: none;
   }
 }
+
+/* The town wall: long reasons wrap, two lines at most, the bar stays put. */
+#tools .ring-plan {
+  min-width: 0;
+  max-width: 330px;
+}
+#tools .ring-plan small {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.25;
+}
+@media (max-width: 640px) {
+  /* On a phone the wall kinds and the plan take the first row, the buttons the next. */
+  #tools .ring-plan {
+    flex: 1 1 calc(100% - 110px);
+    max-width: none;
+  }
+  #tools .ring-plan ~ .choice {
+    flex: 1 1 auto;
+  }
+}

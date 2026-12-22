@@ -625,17 +625,21 @@ export function vegetation(
         b === outcrop ||
         (b.material === paint.meadow && b !== tuft && b !== poppy && b !== daisy)
       const small = b === tuft || b === poppy || b === daisy
+      const crown = b.material === trees && b !== clump
+      const rock = b === stones || ore.includes(b) || b === ledge || b === outcrop
       group.catalogue.push(
         new Stand(
           fixed ? group : group.detail,
           b,
           small ? [21, 32, 42, 55][level] : b === clump ? 66 : Infinity,
           b.material === trees ? paint.depth : undefined,
-          b.material === trees && b !== clump
+          crown,
+          crown || rock
         )
       )
     }
-    for (const b of silhouettes ?? []) group.catalogue.push(new Stand(group.distant, b, Infinity, undefined, true))
+    for (const b of silhouettes ?? [])
+      group.catalogue.push(new Stand(group.distant, b, Infinity, undefined, true, true))
   }
   let index = 0
   for (const b of [...bundles, ...(silhouettes ?? [])]) {

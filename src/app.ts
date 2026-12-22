@@ -763,6 +763,8 @@ export class App {
     this.night = sun.night
     this.sun = sun.angle
     this.blueprint()
+    // Chosen companies keep a clearer outline behind houses and trees.
+    w.people.chosen = this.ids
     w.actors(s, this.intro ? this.elapsed * 10 : tick, dt, !this.intro && !this.hidden)
     w.render(
       this.elapsed,
@@ -875,6 +877,7 @@ export class App {
   }
   inspect(hit: Hit) {
     this.clear()
+    if (hit.type === 'linden') return this.show('linden')
     this.selected = hit
     if (hit.type === 'place') {
       this.placeIndex = hit.index
@@ -1465,7 +1468,9 @@ export class App {
         this.clear()
         this.tool = v as Tool
         if (this.tool === 'gable') this.facing = this.side * 4
-        if (v === 'ring') this.world.lookAt(this.town.buildings[0]!.at, Math.max(62, this.world.goal.distance))
+        // A narrow phone needs a wider view to see the whole ring.
+        if (v === 'ring')
+          this.world.lookAt(this.town.buildings[0]!.at, Math.max(this.touch ? 84 : 62, this.world.goal.distance))
         this.from = from
         break
       }
@@ -1664,7 +1669,8 @@ export class App {
       case 'open':
       case 'raze':
       case 'remove':
-        await this.command({ type: key, id: n })
+        if (key === 'raze' && this.modal) this.dismiss()
+        if ((await this.command({ type: key, id: n })) && key === 'raze') this.clear()
         break
       case 'trade':
         await this.command({ type: 'trade', deal: n })

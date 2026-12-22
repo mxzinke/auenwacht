@@ -872,6 +872,16 @@ export function dialog(a: App) {
         button('confirm-farewell', 'Ziehen lassen', true) +
         '</div>'
       )
+    case 'raze': {
+      const sel = a.selected
+      return (
+        title('Ganzen Zug abtragen?') +
+        '<p>Alle verbundenen Abschnitte und Tore kommen weg. Die Hälfte des Materials kehrt zurück, bei beschädigten Stücken weniger.</p><div class="row">' +
+        button('dismiss', 'Stehen lassen') +
+        (sel?.type === 'wall' ? button('raze:' + sel.id, 'Abtragen', true) : '') +
+        '</div>'
+      )
+    }
     case 'erase':
       return (
         title('Gebäude abreißen?') +

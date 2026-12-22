@@ -75,6 +75,7 @@ export class Girdle {
       this.corners = []
     } else if (what === 'propose') this.reset()
     else if (what === 'close') this.closed = true
+    else if (what === 'open') this.closed = false
     else if (what === 'halt') await a.command({ type: 'halt' })
     else if (what === 'build') {
       const order = this.order()
@@ -84,8 +85,9 @@ export class Girdle {
   bar() {
     const a = this.a
     const close = iconBtn('close', 'Abbrechen', 'close')
+    // Long reasons from the rules wrap into two lines and keep the bar narrow.
     const plan = (name: string, info: string, bad = false) =>
-      `<span class="plan"><b>${name}</b><small${bad ? ' class="short"' : ''}>${info}</small></span>`
+      `<span class="plan ring-plan"><b>${name}</b><small${bad ? ' class="short" data-tip="' + info + '"' : ''}>${info}</small></span>`
     if (this.busy) {
       const { stakes, lacks } = a.town.survey!
       const wait = lacks == null ? 'Die Maurer sind an der Arbeit' : 'Es fehlt an ' + goods[lacks]
@@ -125,15 +127,24 @@ export class Girdle {
       )
     }
     const gates = this.plan?.stakes?.filter(s => s.kind === 'gate').length ?? 0
-    const info = this.issue
-      ? escape(this.issue)
-      : this.plan
-        ? cost(this.plan.price) + ' · ' + gates + (gates === 1 ? ' Tor' : ' Tore')
-        : 'Der Baumeister schreitet die Linie ab'
+    // A finished ring is no fault: say how to extend it.
+    const done = !this.corners && /schon alles/.test(this.issue)
+    const info = done
+      ? 'Der Ring steht. Zum Erweitern zieht selbst eine Linie.'
+      : this.issue
+        ? escape(this.issue)
+        : this.plan
+          ? cost(this.plan.price) + ' · ' + gates + (gates === 1 ? ' Tor' : ' Tore')
+          : 'Der Baumeister schreitet die Linie ab'
+    // A ring drawn by hand and closed: change it, or go back to the proposal.
+    const own = this.corners
+      ? action('ring:open', 'Linie ändern', 'Ändern', 'choice', false, 'Die letzte Ecke wieder lösen.') +
+        action('ring:propose', 'Vorschlag zeigen', 'Vorschlag', 'choice', false, 'Was der Baumeister rät.')
+      : action('ring:draw', 'Selbst ziehen', 'Selbst ziehen', 'choice', false, 'Ecke um Ecke, wie es Euch gefällt.')
     return (
       kinds +
-      plan('Stadtmauer', info, !!this.issue) +
-      action('ring:draw', 'Selbst ziehen', 'Selbst ziehen', 'choice', false, 'Ecke um Ecke, wie es Euch gefällt.') +
+      plan('Stadtmauer', info, !!this.issue && !done) +
+      own +
       action(
         'ring:build',
         'Mauer bauen',

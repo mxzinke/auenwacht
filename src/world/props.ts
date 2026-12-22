@@ -4,6 +4,7 @@ import { Dark, Gold, Metal, Oak, Straw, Wood, tint } from './palette'
 import { Random, tau } from './random'
 import { ball, blend, limb, noise3, paint, relief, scaled, turned, weave } from './sculpt'
 import { clamp } from '../state'
+import { wear } from './shingles'
 
 // Things that stand, lean and lie about in a yard. Everything keeps a
 // recognisable outline from afar. Stalks, stitches and chips are `finish`
@@ -1182,6 +1183,9 @@ export function bed(
 ) {
   const r = new Random(seed * 131 + 9)
   const main = r.pick(petals)
+  // An empty house: the box has dried out, nothing flowers.
+  const dry = wear.value > 1
+  if (dry) n = 0
   // A low cushion keeps the box green from the far side of the valley.
   const cols = 7
   const pts: Vec[] = [],
@@ -1196,7 +1200,7 @@ export function bed(
         y + (j % 3 ? 0.075 : 0.004) * (0.7 + 0.6 * r.next()),
         z + v * d * 0.52,
       ])
-      tone.push(scaled(paint(0x4e6e2e), r.n(0.55, 1.15) * (j % 3 ? 1 : 0.7)))
+      tone.push(scaled(paint(dry ? 0x6e5a36 : 0x4e6e2e), r.n(0.55, 1.15) * (j % 3 ? 1 : 0.7)))
       if (i && j) {
         const a = j * cols + i
         index.push(a - cols - 1, a - 1, a, a - cols - 1, a, a - cols)
@@ -1211,12 +1215,12 @@ export function bed(
   }
   m.finish((k, rich) => {
     const q = new Random(seed * 37 + 1)
-    const many = Math.round((rich ? 130 : 60) * w)
+    const many = Math.round((rich ? 130 : 60) * w * (dry ? 0.3 : 1))
     for (let i = 0; i < many; i++) {
       const a = q.n(0, tau),
         l = q.n(0.06, 0.13)
       const p: Vec = [x + q.n(-0.49, 0.49) * w, y + q.n(0.03, 0.09), z + q.n(-0.45, 0.45) * d]
-      leaf(k, p, a, q.n(-0.2, 1), l, l * 0.27, tint(0x5b7f33, q.n(0.7, 1.45)))
+      leaf(k, p, a, q.n(-0.2, 1), l, l * 0.27, tint(dry ? 0x7a6438 : 0x5b7f33, q.n(0.7, 1.45)))
     }
     if (rich)
       heads.forEach(({ p, c }, i) => {

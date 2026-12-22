@@ -9,6 +9,7 @@ import { hewn, limb, rubble } from './sculpt'
 import { roof } from './houses'
 import { floor, lean, post } from './crafts'
 import { almanac } from './rising'
+import { hopBine, vineBush } from './vines'
 
 // Kitchen, cellar and cloth: sawmill to weaver. Front is +Z.
 
@@ -192,12 +193,13 @@ function sawmill(m: HouseKit, ornate: boolean) {
 // ------------------------------------------------------------------ hops
 
 /** One bine on its string: a climbing stem in clumps of leaves, cones in autumn. */
-function bine(m: Kit, a: Vec, b: Vec, grow: number, season: number, seed: number, rich: boolean) {
+function bine(m: HouseKit, a: Vec, b: Vec, grow: number, season: number, seed: number, rich: boolean) {
   const r = new Random(seed)
   const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * grow
   const n = Math.max(2, Math.round(len / (rich ? 0.2 : 0.34)))
   const tone = season === 0 ? 0x86b14c : season === 1 ? 0x4c7a2c : 0x6f8a34
   rope(m, a, b, 0.006, 0, 0xc2a878)
+  if (rich) return hopBine(m, a, b, grow, season, seed)
   for (let i = 0; i < n; i++) {
     const t = ((i + 0.5) / n) * grow
     const p: Vec = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
@@ -460,7 +462,7 @@ function tavern(m: HouseKit, ornate: boolean, side: number) {
 // -------------------------------------------------------------- vineyard
 
 /** A vine stock on its stake, dressed for the season. */
-function vine(m: Kit, x: number, y: number, z: number, season: number, seed: number, rich: boolean) {
+function vine(m: HouseKit, x: number, y: number, z: number, season: number, seed: number, rich: boolean) {
   const r = new Random(seed)
   m.beam([x + 0.06, y - 0.1, z], [x + 0.06, y + 0.85, z], 0.03, 0x8a6a48)
   const head: Vec = [x + r.n(-0.03, 0.03), y + 0.42, z + r.n(-0.03, 0.03)]
@@ -490,6 +492,7 @@ function vine(m: Kit, x: number, y: number, z: number, season: number, seed: num
     }
     return
   }
+  if (rich) return vineBush(m, head, y + 0.62, season, seed)
   const tones = [
     [0x9ac25a, 0x86b14c],
     [0x4c7a2c, 0x5d8a34],
@@ -1033,36 +1036,100 @@ function barn(m: HouseKit, ornate: boolean) {
 }
 
 /** What the barns cannot hold: a heap under a tarred sheet. */
-export function stockpile(m: HouseKit, x: number, z: number, size: number) {
+export function stockpile(m: HouseKit, x: number, z: number, size: number, yaw = 0.3, scale = 1) {
   const r = new Random(3)
-  m.at(x, 0, z, 0.3, () => {
-    for (let i = 0; i < 3 + size * 3; i++) barrel(m, -0.5 + (i % 3) * 0.36, 0, -0.35 + Math.floor(i / 3) * 0.36, 0.85)
-    const w = 0.75,
-      d = 0.45 + size * 0.18,
-      top = 0.75
-    const n = 6
-    for (let i = 0; i < n; i++) {
-      const p = (t: number, s: number): Vec => {
-        const u = -w + 2 * w * t
-        const y = top * Math.cos((u / w) * 1.3) + 0.05 * Math.sin(t * 9 + s)
-        return [u * 1.05, Math.max(0.05, y), s * d]
+  m.at(
+    x,
+    0,
+    z,
+    yaw,
+    () => {
+      const w = 0.62 + size * 0.16
+      // Barrels at the back, crates at the end, sacks piled in front.
+      const across = 3 + size
+      for (let i = 0; i < across; i++) barrel(m, -w + 0.2 + ((2 * w - 0.4) * i) / (across - 1), 0, -0.22, 0.85)
+      if (size > 0)
+        for (let i = 0; i < across - 1; i++)
+          barrel(m, -w + 0.38 + ((2 * w - 0.76) * i) / (across - 2 || 1), 0, 0.1, 0.8)
+      crate(m, w + 0.12, 0, -0.15, 0.9)
+      if (size > 1) crate(m, w + 0.1, 0.32, -0.12, 0.8)
+      for (let i = 0; i < 3 + size * 2; i++)
+        sack(m, -w + 0.25 + (i % (3 + size)) * 0.3, Math.floor(i / (3 + size)) * 0.2, 0.42 + (i % 2) * 0.05, 0.8, {
+          tone: r.pick([0xd8c69a, 0xcdb88a, 0xe0d0a8]),
+        })
+      // The canvas lies over the back and is turned up off the front, its
+      // roll resting on top, so the goods show from the yard.
+      // Sacks lie on the back barrels so the cover keeps a full hump.
+      const step = (2 * w - 0.4) / (across - 1)
+      for (let i = 0; i < across; i++) sack(m, -w + 0.2 + step * i, 0.36, -0.3, 0.6, { tone: 0xcdb88a, yaw: i * 1.3 })
+      const tone = 0xb3a27a,
+        top = 0.6,
+        back = -0.5
+      const profile: [number, number][] = [
+        [back - 0.14, 0.03],
+        [back - 0.1, top * 0.55],
+        [back - 0.03, top - 0.05],
+        [-0.32, top],
+        [-0.2, top - 0.05],
+        [-0.13, top - 0.13],
+      ]
+      // The cloth sags between the barrels and creases where it was folded.
+      const cloth = (u: number, k: number): Vec => {
+        const [pz, py] = profile[k]
+        const lift = Math.min(1, py / top)
+        const gap = 0.5 - 0.5 * Math.cos(((u + w - 0.2) / step) * Math.PI * 2)
+        return [
+          u,
+          py - gap * 0.08 * lift + 0.012 * Math.sin(u * 23 + k * 3),
+          pz + 0.03 * Math.sin(u * 9 + k * 1.7) + gap * 0.02 * lift,
+        ]
       }
-      m.quad(
-        p(i / n, -1),
-        p((i + 1) / n, -1),
-        p((i + 1) / n, 1),
-        p(i / n, 1),
-        tint(0x5a5a4a, r.n(0.9, 1.08)),
-        Skin.Fabric
-      )
-    }
-    for (const s of [-1, 1]) {
-      rope(m, [-w, 0.25, s * (d + 0.02)], [-w - 0.25, 0, s * (d + 0.25)], 0.01)
-      rope(m, [w, 0.25, s * (d + 0.02)], [w + 0.25, 0, s * (d + 0.25)], 0.01)
-    }
-    for (let i = 0; i < 2 + size * 2; i++)
-      sack(m, 0.95 + (i % 2) * 0.25, Math.floor(i / 2) * 0.22, -0.3 + (i % 3) * 0.2, 0.8)
-  })
+      const n = 4 * across
+      const edge = (t: number) => -w - 0.1 + (2 * w + 0.2) * t
+      for (let j = 0; j < profile.length - 1; j++)
+        for (let i = 0; i < n; i++)
+          m.quad(
+            cloth(edge(i / n), j),
+            cloth(edge((i + 1) / n), j),
+            cloth(edge((i + 1) / n), j + 1),
+            cloth(edge(i / n), j + 1),
+            tint(tone, r.n(0.9, 1.06) * (j === 0 ? 0.82 : j === 4 ? 0.9 : 1)),
+            Skin.Fabric
+          )
+      // The fold lying back on itself and the roll at its edge.
+      for (let i = 0; i < n; i++) {
+        const a = cloth(edge(i / n), 4),
+          b = cloth(edge((i + 1) / n), 4)
+        m.quad(
+          [a[0], a[1] + 0.03, a[2] + 0.07],
+          [b[0], b[1] + 0.03, b[2] + 0.07],
+          [b[0], b[1] + 0.1, b[2] - 0.11],
+          [a[0], a[1] + 0.1, a[2] - 0.11],
+          tint(tone, r.n(1.04, 1.14)),
+          Skin.Fabric
+        )
+      }
+      for (let i = 0; i < across; i++) {
+        const u0 = -w - 0.1 + ((2 * w + 0.2) * i) / across,
+          u1 = -w - 0.1 + ((2 * w + 0.2) * (i + 1)) / across
+        const a = cloth(u0, 4),
+          b = cloth(u1, 4)
+        m.beam(
+          [u0, a[1] + 0.02, a[2] + 0.06],
+          [u1, b[1] + 0.02, b[2] + 0.06],
+          0.07,
+          tint(tone, 0.94),
+          0.07,
+          Skin.Fabric
+        )
+      }
+      for (const s of [-1, 1]) {
+        rope(m, [s * (w + 0.1), 0.3, back - 0.08], [s * (w + 0.35), 0, back - 0.3], 0.01)
+        rope(m, [s * (w * 0.5), 0.05, back - 0.12], [s * (w * 0.5), 0, back - 0.4], 0.01)
+      }
+    },
+    scale
+  )
 }
 
 export const cellars: Kind[] = [
