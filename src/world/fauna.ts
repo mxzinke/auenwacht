@@ -71,6 +71,7 @@ const paces: Partial<Record<Kind, [number, number, number]>> = {
   duck: [0.21, 2, 9],
 }
 const chick: [number, number, number] = [0.33, 1.1, 5]
+const draught = { kind: 'heifer', seed: 2.3, size: 1.12 } as Soul
 const turn = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t
 
 export class Fauna {
@@ -871,6 +872,11 @@ export class Fauna {
     })
   }
 
+  /** A draught ox in front of a cart: the brown cow walking `walked` metres. */
+  ox(x: number, y: number, z: number, yaw: number, walked: number, gait: number, near: boolean, t: number) {
+    this.t = t
+    this.quadruped(draught, x, y, z, yaw, gait, walked, 0, 0, near)
+  }
   update(state: State, t: number, dt: number, eye: T.Vector3, craft: number, crowd: number[], yard?: Yard) {
     this.yard = yard
     this.settle(state)

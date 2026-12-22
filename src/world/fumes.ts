@@ -16,7 +16,9 @@ interface Puff {
   life: number
   from: number
   to: number
-  colour: T.Color
+  r: number
+  g: number
+  b: number
   alpha: number
   drag: number
   drift: number
@@ -24,13 +26,17 @@ interface Puff {
   hot: boolean
 }
 const probe = new T.Sphere(),
-  centre = new T.Vector3()
+  centre = new T.Vector3(),
+  tone = new T.Color(),
+  still: [number, number, number] = [0, 0, 0]
 
 /** Soft quads facing the lens: smoke, dust and steam blend over the scene,
  * flashes and flames add light. Every puff lives on the painter's clock,
  * so a shot keeps smoking after the strike has left the simulation. */
 export class Fumes extends T.Group {
   private readonly puffs: Puff[] = []
+  /** Spent puffs wait here to be used again, so nothing is allocated per frame. */
+  private readonly spare: Puff[] = []
   private readonly layers2: T.Mesh<T.InstancedBufferGeometry, T.MeshBasicMaterial>[]
   /** Strength of the shake the view should feel, set by impacts near it. */
   tremor = 0
@@ -92,24 +98,27 @@ export class Fumes extends T.Group {
     drift = 0
   ) {
     if (this.puffs.length > 900) return
-    this.puffs.push({
-      x,
-      y,
-      z,
-      vx: v[0],
-      vy: v[1],
-      vz: v[2],
-      born: clock,
-      life,
-      from,
-      to,
-      colour: new T.Color(c),
-      alpha,
-      drag,
-      drift,
-      spin: Math.random() * tau,
-      hot,
-    })
+    const p = this.spare.pop() ?? ({} as Puff)
+    tone.set(c)
+    p.x = x
+    p.y = y
+    p.z = z
+    p.vx = v[0]
+    p.vy = v[1]
+    p.vz = v[2]
+    p.born = clock
+    p.life = life
+    p.from = from
+    p.to = to
+    p.r = tone.r
+    p.g = tone.g
+    p.b = tone.b
+    p.alpha = alpha
+    p.drag = drag
+    p.drift = drift
+    p.spin = Math.random() * tau
+    p.hot = hot
+    this.puffs.push(p)
   }
   /** Muzzle flash and a slow bank of powder smoke rolling off downwind. */
   shot(clock: number, x: number, y: number, z: number, dx: number, dz: number) {
@@ -231,7 +240,7 @@ export class Fumes extends T.Group {
     this.puff(clock, x, y, z, [0, 0.32, 0], 2.2, 0.12, 0.55, 0xf4f1ea, 0.5, false, 0.4, 0.12)
   }
   glow(clock: number, x: number, y: number, z: number, size: number, c = 0xff8a32, alpha = 0.6) {
-    this.puff(clock, x, y, z, [0, 0, 0], 0.001, size, size, c, alpha, true)
+    this.puff(clock, x, y, z, still, 0.001, size, size, c, alpha, true)
   }
   update(clock: number, dt: number, view?: T.Frustum) {
     const list = this.puffs
@@ -242,8 +251,9 @@ export class Fumes extends T.Group {
     let n = 0
     for (const p of list) {
       const age = Math.max(0, clock - p.born)
+      if (age > p.life + 0.05 || p.life < 0.01) this.spare.push(p)
+      else list[n++] = p
       if (age > p.life + 0.05 && p.life >= 0.01) continue
-      if (p.life >= 0.01) list[n++] = p
       if (clock < p.born) continue
       const f = clamp(age / Math.max(p.life, 0.001))
       // Exponential drag on the initial push, then a slow rise downwind.
@@ -259,7 +269,7 @@ export class Fumes extends T.Group {
       if (!a) continue
       const i = at[j]++
       a.center.setXYZW(i, x, y, z, size)
-      a.paint.setXYZW(i, p.colour.r, p.colour.g, p.colour.b, p.alpha * fade)
+      a.paint.setXYZW(i, p.r, p.g, p.b, p.alpha * fade)
       a.spin.setX(i, p.spin + age * (p.hot ? 2 : 0.3))
     }
     list.length = n

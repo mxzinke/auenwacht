@@ -26,6 +26,14 @@ const wardrobe: Record<string, number[]> = {
   powder: [5],
   drill: [3],
   minster: [4, 9, 0],
+  sawmill: [2, 4],
+  hops: [0, 6],
+  brewery: [3, 8],
+  tavern: [8, 1],
+  vineyard: [6, 0],
+  sheepfold: [2, 4],
+  tannery: [2, 8],
+  weaver: [1, 7],
 }
 export const outfits = (kind: string, i: number) => {
   const w = wardrobe[kind] ?? [6, 0]

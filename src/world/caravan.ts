@@ -8,7 +8,8 @@ import { hewn, limb, stone } from './sculpt'
 import { Skin } from './materials'
 import { steed } from './horse'
 export const wheelRadius = 0.34
-export function caravan() {
+/** `pennon` is the colour of the little flag over the bed. */
+export function caravan(pennon = banner(0)) {
   const cart = new Kit(),
     rim = new Kit(),
     sacks = new Kit(),
@@ -114,7 +115,7 @@ export function caravan() {
   bucket(cart, 0.02, 0.08, -0.42, 0.9, false)
   cart.tube([0.02, 0.22, -0.42], [0.02, deck - 0.05, -0.44], 0.006, 0.006, 0x4f4a47)
   cart.cylinder(0.4, 0.66, -0.56, 0.018, 0.013, 0.8, Oak, 6)
-  cart.tri([0.4, 1.44, -0.56], [0.4, 1.246, -0.56], [0.36, 1.326, -0.9], banner(0), Skin.Fabric)
+  cart.tri([0.4, 1.44, -0.56], [0.4, 1.246, -0.56], [0.36, 1.326, -0.9], pennon, Skin.Fabric)
   cart.tri([0.4, 1.427, -0.573], [0.4, 1.386, -0.573], [0.36, 1.326, -0.9], Gold)
   cart.box(0, deck + 0.3, -l - 0.03, 0.18, 0.03, 0.02, leather)
   rim.at(0, 0, 0, Math.PI / 2, () => wheel(rim, 0, 0, 0, wheelRadius))

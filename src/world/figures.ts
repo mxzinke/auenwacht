@@ -1375,7 +1375,8 @@ export function headgear(k: Kit, hat: Hat, c: number, i: number) {
 }
 
 export type Garb = 'sword' | 'quilt' | 'jack' | 'gunner' | 'robber'
-const rags = [0x5a6b35, 0x6e5434, 0x5d5a4c, 0x4c5e3b, 0x7c6440]
+const rags = [0x5a6b35, 0x6e5434, 0x5d5a4c, 0x4c5e3b, 0x7c6440],
+  soot = [0x2e2925, 0x3a3029, 0x27292b, 0x342b24, 0x2b2622]
 /** Clothes of a company, built on the plain tunic or the guard's surcote. */
 export function uniform(k: Kit, garb: Garb, herald: number, i: number) {
   const l = heralds[herald]
@@ -1405,7 +1406,8 @@ export function uniform(k: Kit, garb: Garb, herald: number, i: number) {
     return
   }
   if (garb === 'gunner' || garb === 'robber') {
-    const c = garb === 'robber' ? rags[i % rags.length] : tint(l.coat, 0.82)
+    const cloth = l.dark ? soot : rags
+    const c = garb === 'robber' ? cloth[i % cloth.length] : tint(l.coat, 0.82)
     garment(k, 'citizen', c, i % 2 ? i + 1 : i, k, herald)
     if (garb === 'gunner') {
       // A scorched leather apron, a bag of match cord and a powder horn.
@@ -1446,7 +1448,7 @@ export function uniform(k: Kit, garb: Garb, herald: number, i: number) {
             [0.035, -0.032, 0],
             [0.032, 0.03, 0],
             [-0.03, 0.033, 0],
-            rags[(i + n + 2) % 5],
+            cloth[(i + n + 2) % 5],
             Skin.Fabric
           )
         )

@@ -420,6 +420,7 @@ export class World {
       for (const p of group.smoke) this.chimneys.push({ at: p.clone().applyMatrix4(group.matrix), home: group })
       for (const p of group.lamps) this.lights.push({ at: p.clone().applyMatrix4(group.matrix), home: group })
     }
+    this.people.roofs.clear()
     state.towns.forEach((t, s) => {
       t.buildings.forEach((b, i) => {
         if (!b) return
@@ -448,6 +449,7 @@ export class World {
           upgrade,
         ].join(':')
         add(id, () => this.building(b, i, s, state, manned, ends))
+        this.people.roofs.set(s * 1000 + i, this.models.get(id)!)
       })
       t.walls.forEach(w =>
         add(
