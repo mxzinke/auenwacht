@@ -271,6 +271,7 @@ impl Game {
         }
         if self.tick.is_multiple_of(HZ) {
             r.explore(self);
+            r.patrol(self);
             r.court_step(self);
         }
         r.raid_step(self);
@@ -480,6 +481,9 @@ impl Realm {
             Quarry => "Der erste Stollen ist offen. Eisen und Stein folgen.",
         };
         self.record(game, format!("{} · {deed}", p.name), Some(i), "build");
+        if p.kind == Camp {
+            self.secured(game, i);
+        }
         if p.kind == Shrine {
             if let Some((j, _)) = PLACES
                 .iter()

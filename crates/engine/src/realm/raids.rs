@@ -6,6 +6,12 @@ const PILLAGE: u32 = 22 * HZ;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Incursion {
+    /// The announced band has an actual home. Owning it before they set
+    /// out stops the raid. Older chronicles did not record the origin.
+    #[serde(default)]
+    pub camp: Option<usize>,
+    #[serde(default)]
+    pub bands: u8,
     pub place: Option<usize>,
     pub goal: Point,
     pub arrives: u32,
@@ -24,43 +30,117 @@ fn spawn(game: &mut Game, at: Point, kind: Job, hp: u32, garrison: bool) -> u32 
     game.squads.push(u);
     id
 }
-/// Pick open ground on the road to the nearest outlaw camp. Local walls
+/// Pick ground on the road from the announced camp. Local walls
 /// can slow or redirect an attack. They never spawn an enemy inside a keep.
-fn approach(game: &Game, goal: Point, reach: f32) -> Option<(Point, Vec<Point>)> {
+fn approach(game: &Game, camp: usize, goal: Point, reach: f32) -> Option<(Point, Vec<Point>)> {
     let g = ground(game.land);
     let nav = Grid::new(g, &game.towns, 1, Travel::March);
-    let mut choices = PLACES
-        .iter()
-        .filter(|p| p.kind == Camp && distance(p.at, goal) > reach)
-        .collect::<Vec<_>>();
-    choices.sort_by_key(|p| distance(p.at, goal) as i32);
-    for p in choices {
-        let Some(mut way) = nav.route(p.door(), goal) else {
-            continue;
-        };
-        let Some(j) = way.iter().rposition(|&q| distance(q, goal) >= reach) else {
-            continue;
-        };
-        let a = way[j];
-        let b = way[j + 1];
-        let mut start = a;
-        for i in 0..=distance(a, b).ceil() as u32 {
-            let here = lerp(a, b, (i as f32 / distance(a, b).max(0.1)).min(1.));
-            if distance(here, goal) >= reach {
-                start = here
-            }
+    let mut way = nav.route(PLACES[camp].door(), goal)?;
+    let Some(j) = way.iter().rposition(|&q| distance(q, goal) >= reach) else {
+        return Some((PLACES[camp].door(), way));
+    };
+    let a = way[j];
+    let b = way[j + 1];
+    let mut start = a;
+    for i in 0..=distance(a, b).ceil() as u32 {
+        let here = lerp(a, b, (i as f32 / distance(a, b).max(0.1)).min(1.));
+        if distance(here, goal) >= reach {
+            start = here
         }
-        let rest = way.split_off(j + 1);
-        return Some((start, rest));
     }
-    None
+    Some((start, way.split_off(j + 1)))
+}
+
+/// Give an ordinary column a chance to reach a distant parish. This uses
+/// the actual friendly march, so a detour around a lake counts as well.
+fn warning(game: &Game, goal: Point) -> u32 {
+    if distance(gate(0), goal) < 40. {
+        return WARNING;
+    }
+    let grid = Grid::new(ground(game.land), &game.towns, 0, Travel::March);
+    let Some(path) = grid.route(gate(0), goal) else {
+        return WARNING;
+    };
+    let length: f32 = path.windows(2).map(|p| distance(p[0], p[1])).sum();
+    let march = (length / 1.33).ceil() as u32;
+    WARNING.max(march.saturating_sub(18) * HZ)
 }
 
 impl Realm {
+    fn camps(&self) -> impl Iterator<Item = usize> + '_ {
+        PLACES
+            .iter()
+            .enumerate()
+            .filter_map(|(i, p)| (p.kind == Camp && !self.visits[i].claimed).then_some(i))
+    }
+    fn nearest_camp(&self, goal: Point) -> Option<usize> {
+        self.camps()
+            .min_by_key(|&i| (distance(PLACES[i].at, goal) * 100.) as u32)
+    }
+    fn district_camp(&self, place: usize) -> Option<usize> {
+        self.camps()
+            .find(|&i| PLACES[i].house == PLACES[place].house)
+    }
+    pub(super) fn secured(&mut self, game: &mut Game, i: usize) {
+        if self
+            .attack
+            .as_ref()
+            .is_some_and(|a| a.camp == Some(i) && a.attackers.is_empty())
+        {
+            let a = self.attack.take().unwrap();
+            self.defend(game, a, true);
+        }
+        if self.camps().next().is_none() {
+            game.next_wave = 0;
+            self.record(
+                game,
+                "Fünf Grenzwachen hüten die Mark. Aus den Lagern ziehen keine Räuber mehr aus.",
+                Some(i),
+                "ready",
+            );
+        }
+    }
+    // A force already on the road must still be faced in the field.
+    // In peaceful years the Landfriede can be kept by visiting two posts.
+    pub(super) fn patrol(&mut self, game: &mut Game) {
+        if !self
+            .diet
+            .charge
+            .as_ref()
+            .is_some_and(|c| c.kind == 1 && !c.done)
+        {
+            return;
+        }
+        for (i, p) in PLACES.iter().enumerate() {
+            if p.kind != Camp || !self.visits[i].claimed || !Self::here(game, i) {
+                continue;
+            }
+            let Some(c) = self.diet.ongoing(game.tick) else {
+                return;
+            };
+            let bit = 1 << i;
+            if c.posts & bit == 0 && c.defended < 2 {
+                c.posts |= bit;
+                c.defended += 1;
+                self.record(
+                    game,
+                    format!(
+                        "{} · Die Grenzwache hat vor Eurem Hauptmann Bericht erstattet.",
+                        p.name
+                    ),
+                    Some(i),
+                    "ready",
+                );
+            }
+        }
+    }
     pub(super) fn valid_raid(&self, game: &Game) -> bool {
         game.raid == self.attack.is_some()
             && self.attack.as_ref().is_none_or(|a| {
                 a.place.is_none_or(|i| i < PLACES.len())
+                    && a.camp
+                        .is_none_or(|i| PLACES.get(i).is_some_and(|p| p.kind == Camp))
+                    && a.bands <= 5
                     && a.attackers.len() <= 6
                     && a.limit == PILLAGE
                     && a.plunder <= a.limit
@@ -81,7 +161,10 @@ impl Realm {
         if game.squads.iter().filter(|u| u.side == 1).count() > 14 {
             return;
         }
-        if let Some((origin, path)) = approach(game, at, 5.) {
+        let Some(camp) = self.nearest_camp(at) else {
+            return;
+        };
+        if let Some((origin, path)) = approach(game, camp, at, 5.) {
             spawn(game, origin, Job::Spear, 60, true);
             game.squads.last_mut().unwrap().path = path;
             game.note(
@@ -92,7 +175,7 @@ impl Realm {
         }
     }
     pub(crate) fn village_watch(&self, game: &Game, hits: &mut Vec<Strike>) {
-        if !game.tick.is_multiple_of(5 * HZ) {
+        if !game.tick.is_multiple_of(25) {
             return;
         }
         for (i, p) in PLACES.iter().enumerate() {
@@ -120,34 +203,59 @@ impl Realm {
                     ranged: true,
                     side: 0,
                     hit: Target::Squad { id: u.id },
-                    damage: 13,
+                    damage: if self.visits[i].claimed { 20 } else { 16 },
                 });
             }
         }
     }
     fn alarm(&mut self, game: &mut Game) {
-        let mut threatened = vec![0];
-        for (i, v) in self.visits.iter().enumerate().skip(1) {
-            if v.visited && matches!(PLACES[i].kind, Hamlet | Port | Abbey | Quarry) {
-                threatened.push(i)
-            }
+        let Some(nearest) = self.nearest_camp(gate(0)) else {
+            game.next_wave = 0;
+            return;
+        };
+        let mut threatened = self
+            .visits
+            .iter()
+            .enumerate()
+            .filter_map(|(i, v)| {
+                ((i == 0 || v.visited)
+                    && matches!(PLACES[i].kind, Hamlet | Port | Abbey | Quarry)
+                    && self.district_camp(i).is_some())
+                .then_some(i)
+            })
+            .collect::<Vec<_>>();
+        // Once the local district is pacified, a rider from the next
+        // threatened village can ask for help before its first visit.
+        if threatened.is_empty() {
+            threatened.push(court::HEARTH[PLACES[nearest].house]);
         }
         let home = game.wave % 3 == 2;
         let place = (!home)
             .then(|| threatened[(game.wave as usize + game.wave as usize / 3) % threatened.len()]);
+        let origin = place.and_then(|i| self.district_camp(i)).unwrap_or(nearest);
         if let Some(i) = place {
             self.know(game, i);
         }
         let goal = place.map_or(gate(0), |i| PLACES[i].door());
+        // The size of an escort is the player's advantage, not a budget for
+        // spawning its enemies. Older and richer estates draw larger bands.
+        let wealthy =
+            self.visits.iter().filter(|v| v.claimed).count() >= 5 || self.diet.count() >= 3;
+        let bands = 1
+            + ((game.wave + 1) / 4).min(2) as u8
+            + u8::from(home)
+            + u8::from(wealthy && game.wave >= 4);
         game.raid = true;
         game.next_wave = 0;
         game.wave += 1;
-        let warning = WARNING + self.diet.advance_warning();
+        let warning = warning(game, goal) + self.diet.advance_warning();
         self.attack = Some(Incursion {
+            camp: Some(origin),
+            bands,
             place,
             goal,
             arrives: game.tick + warning,
-            until: game.tick + warning + 120 * HZ,
+            until: game.tick + warning + if home { 52 * HZ } else { 120 * HZ },
             attackers: vec![],
             plunder: 0,
             limit: PILLAGE,
@@ -155,7 +263,7 @@ impl Realm {
         let target = place.map_or(game.towns[0].home_name(), |i| PLACES[i].name);
         self.record(
             game,
-            format!("{target} ruft um Hilfe! Räuber sammeln sich. Schickt die Wache."),
+            format!("{target} ruft um Hilfe! In der Gegend von {} sammeln sich Räuber. Schickt die Wache.",PLACES[origin].name),
             place,
             "warning",
         );
@@ -163,16 +271,23 @@ impl Realm {
     fn defend(&mut self, game: &mut Game, a: Incursion, won: bool) {
         game.raid = false;
         game.squads.retain(|u| !a.attackers.contains(&u.id));
-        game.next_wave = game.tick
-            + if game.wave == 1 {
-                215 * HZ
-            } else {
-                (160 + ((game.wave * 37) % 85)) * HZ
-            };
+        game.next_wave = if self.camps().next().is_none() {
+            0
+        } else {
+            game.tick
+                + if game.wave == 1 {
+                    215 * HZ
+                } else {
+                    (160 + ((game.wave * 37) % 85)) * HZ
+                }
+        };
         let name = a
             .place
             .map_or(game.towns[0].home_name(), |i| PLACES[i].name)
             .to_owned();
+        if let Some(i) = a.camp {
+            self.know(game, i);
+        }
         if won {
             self.renown += 3;
             self.rescued += 1;
@@ -192,6 +307,8 @@ impl Realm {
             );
         } else if let Some(i) = a.place {
             self.visits[i].burnt = game.tick + self.diet.recovery();
+            let bond = &mut self.houses[PLACES[i].house];
+            bond.trust = bond.trust.saturating_sub(1);
             self.record(
                 game,
                 format!(
@@ -202,14 +319,20 @@ impl Realm {
             );
         } else {
             let t = &mut game.towns[0];
-            t.castle = t.max_hp() / 2;
+            // The broken gate stays broken. A subsequent attack must
+            // physically reach and hit it again, even with no strength left.
             t.under_fire = 0;
-            for k in [BREAD, WOOD, COINS] {
-                let lost = (t.stock[k] / 3).min(9);
+            for k in 0..t.stock.len() {
+                let lost = t.stock[k]
+                    / if matches!(k, WOOD | BREAD | COINS) {
+                        3
+                    } else {
+                        5
+                    };
                 t.stock[k] -= lost;
                 t.spent[k] += lost;
             }
-            self.record(game,"Das Tor fiel. Die Räuber zogen mit Beute ab. Eure Leute haben das Tor notdürftig geflickt.",None,"warning");
+            self.record(game,"Das Tor fiel. Die Räuber nahmen ein Drittel des Holzes, Brotes und Geldes und ein Fünftel der übrigen Waren. Bessert das Tor unter „Burg“ aus.",None,"warning");
         }
     }
     pub(super) fn raid_step(&mut self, game: &mut Game) {
@@ -221,19 +344,15 @@ impl Realm {
         };
         if game.tick >= a.arrives {
             if a.attackers.is_empty() {
-                let muster = game
-                    .squads
-                    .iter()
-                    .filter(|s| s.side == 0 && s.kind != Job::Ram)
-                    .count();
-                let n = if game.wave == 1 {
-                    1
-                } else {
-                    let cap = (game.wave / 2 + 1).min(5) as usize;
-                    (muster + usize::from(a.place.is_none())).min(cap).max(1)
+                let origin = a.camp.or_else(|| self.nearest_camp(a.goal));
+                let Some(camp) = origin.filter(|&i| !self.visits[i].claimed) else {
+                    self.defend(game, a, true);
+                    return;
                 };
-                for j in 0..n {
-                    if let Some((origin, path)) = approach(game, a.goal, 18. + j as f32 * 2.7) {
+                for j in 0..a.bands.max(1) {
+                    if let Some((origin, path)) =
+                        approach(game, camp, a.goal, 18. + f32::from(j) * 2.7)
+                    {
                         let kind = if j == 1 && a.place.is_none() {
                             Job::Ram
                         } else if j == 0 && game.wave >= 7 && game.wave % 2 == 1 {
@@ -290,7 +409,8 @@ impl Realm {
                     a.plunder = a.plunder.saturating_sub(1);
                 }
             }
-            let lost = a.plunder >= a.limit || game.towns[0].castle == 0;
+            let lost = a.plunder >= a.limit
+                || (a.place.is_none() && game.towns[0].castle == 0 && game.towns[0].under_fire > 0);
             if !alive || lost || game.tick >= a.until {
                 self.defend(game, a, !lost);
                 return;

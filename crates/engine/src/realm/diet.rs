@@ -160,7 +160,7 @@ const DUTIES: [Duty; 4] = [
     },
     Duty {
         name: "Der Landfriede",
-        tale: "Wehrt zwei Überfälle ab. Auch der Schutz Eurer Stammburg zählt.",
+        tale: "Wehrt zwei Überfälle ab. Auch der Besuch einer eigenen Grenzwache zählt, jede Wache einmal im Amtsjahr.",
         prize: [0, 16, 0, 0, 5, 12, 10],
     },
     Duty {
@@ -190,6 +190,8 @@ pub struct Charge {
     pub until: u32,
     pub houses: u8,
     pub defended: u8,
+    #[serde(default)]
+    pub posts: u32,
     pub holy: u32,
     pub alms: bool,
     pub judgments: u8,
@@ -251,7 +253,7 @@ impl Diet {
         if self.seals[4] == Some(1) { 3 } else { 0 }
     }
 
-    fn count(&self) -> usize {
+    pub(super) fn count(&self) -> usize {
         self.seals.iter().flatten().count()
     }
     pub(super) fn ongoing(&mut self, tick: u32) -> Option<&mut Charge> {
@@ -310,6 +312,11 @@ impl Realm {
                     && c.holy < 1 << PLACES.len()
                     && c.judgments <= 3
                     && c.defended <= 2
+                    && c.posts.count_ones() <= u32::from(c.defended)
+                    && c.posts < 1 << PLACES.len()
+                    && PLACES.iter().enumerate().all(|(i, p)| {
+                        c.posts & (1 << i) == 0 || p.kind == Camp && self.visits[i].claimed
+                    })
                     && c.done == c.fulfilled()
             })
     }
@@ -430,6 +437,7 @@ impl Realm {
             until: game.tick + YEAR,
             houses: 0,
             defended: 0,
+            posts: 0,
             holy: 0,
             alms: false,
             judgments: 0,

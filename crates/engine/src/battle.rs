@@ -327,7 +327,9 @@ fn destination(t: Target, enemy: usize, units: &[Squad], town: &Town) -> Option<
             .iter()
             .find(|q| q.id == id && q.side == enemy && q.hp > 0)
             .map(|q| q.at),
-        Target::Castle if town.castle > 0 && !town.buildings.is_empty() => Some(gate(enemy)),
+        Target::Castle if (town.march || town.castle > 0) && !town.buildings.is_empty() => {
+            Some(gate(enemy))
+        }
         Target::Wall { id } => town
             .walls
             .iter()
@@ -881,7 +883,12 @@ impl Game {
                                 && s.entrance.is_none()
                                 && distance(b.at, s.at) < r
                         })
-                        .min_by_key(|s| (distance(b.at, s.at) * 100.) as u32)
+                        .min_by_key(|s| {
+                            (
+                                town.march && s.kind != Job::Ram,
+                                (distance(b.at, s.at) * 100.) as u32,
+                            )
+                        })
                     {
                         hits.push(Strike {
                             from: b.at,
@@ -896,6 +903,8 @@ impl Game {
                                 22
                             } else if keep {
                                 14
+                            } else if town.march {
+                                18
                             } else {
                                 11
                             },

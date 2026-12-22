@@ -71,6 +71,7 @@ interface Charge {
   until: number
   houses: number
   defended: number
+  posts: number
   holy: number
   alms: boolean
   judgments: number
@@ -169,6 +170,8 @@ export interface Realm {
   petitions: Petition[]
   wagons: Wagon[]
   attack: {
+    camp: number | null
+    bands: number
     place: number | null
     goal: Point
     arrives: number

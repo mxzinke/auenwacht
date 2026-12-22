@@ -593,6 +593,11 @@ function fortifications(a: App) {
       ? castlePage(a)
       : '<div class="spread"><b>' + escape(a.homeName) + '</b>' + button('rename:0', 'Name ändern') + '</div>') +
     `<div class="spread"><b>Burgtor</b><span>${t.castle} / ${max}</span></div>${meter(t.castle / max, 'life')}` +
+    (a.state.realm && t.castle === 0
+      ? tip(
+          'Das Tor liegt in Trümmern. Jeder neue Hieb kann das Lager öffnen. Mit Holz und Stein bessert Ihr es aus.'
+        )
+      : '') +
     (t.under_fire ? tip('Unter Beschuss · ' + time(t.under_fire) + ' bis die Zimmerleute ans Werk gehen.') : '') +
     `<div class="build-grid">${(['timber', 'stone', 'gate'] as Fort[]).map(k => action('tool:' + k, forts[k], `${art(k)}<span><b>${forts[k]}</b><small>${fortText[k]}</small></span>`, 'item', false, 'Zieht die Mauer über das Land.')).join('')}</div>` +
     tip(

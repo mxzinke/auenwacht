@@ -746,7 +746,8 @@ fn the_five_estates_convene_and_keep_their_word_in_a_second_year() {
     }
     council.step(120 * HZ);
     assert!(!council.raid);
-    for _ in 0..3 {
+    // A gate left in ruins takes six visits from the carpenters.
+    for _ in 0..council.towns[0].max_hp().div_ceil(90) {
         if council.towns[0].castle == council.towns[0].max_hp() {
             break;
         }
@@ -837,6 +838,28 @@ fn three_households_and_the_games_pay_once_per_term() {
         g.command(0, Command::Order { job: Job::Bow }).unwrap();
     }
     g.step(40 * HZ);
+    for _ in 0..120 {
+        if !g.raid && g.towns[0].under_fire == 0 {
+            break;
+        }
+        g.step(HZ);
+    }
+    assert_eq!(g.towns[0].under_fire, 0);
+    // Let wounded competitors leave the infirmary before calling the lists.
+    let home = g.towns[0].buildings[0].as_ref().unwrap().at;
+    for _ in 0..65 {
+        if g.squads
+            .iter()
+            .filter(|u| {
+                u.side == 0 && u.hp > 0 && (u.at[0] - home[0]).hypot(u.at[1] - home[1]) < 14.
+            })
+            .count()
+            >= 2
+        {
+            break;
+        }
+        g.step(HZ);
+    }
     deed(g, Deed::Tourney);
     for _ in 0..3 {
         deed(g, Deed::Charter { option: 0 });
@@ -1020,3 +1043,6 @@ fn without_a_free_bed_the_families_also_gather_the_fifth_log() {
     assert_eq!(g.towns[0].stock[WOOD], 4);
     order(&mut g, Kind::Woodcutter, [-14., -5.]);
 }
+
+#[path = "realm/defence.rs"]
+mod defence;

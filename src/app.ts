@@ -28,7 +28,7 @@ import {
   type Formation,
   type Mode,
 } from './state'
-import { suggest, lookupCompany, law, readyCompany, type Leaf } from './ui/fief'
+import { suggest, lookupCompany, reliefOrder, law, readyCompany, type Leaf } from './ui/fief'
 import type { Gift } from './realm'
 import { Hud } from './ui/hud'
 import { propose, stronghold } from './ui/names'
@@ -1041,7 +1041,7 @@ export class App {
         const at = key === 'send' ? this.catalog.march?.places[n]?.door : key === 'repel' ? inField?.at : attack?.goal
         if (!at) break
         if (key !== 'look-raid') {
-          const ids = this.ids.length ? this.ids : lookupCompany(this, at)
+          const ids = key === 'relief' ? reliefOrder(this) : this.ids.length ? this.ids : lookupCompany(this, at)
           if (!ids.length) {
             this.hud.notify('Die Wache erholt sich am Tor.', true)
             break

@@ -273,7 +273,7 @@ export function estate(a: App) {
   if (c) {
     const links = [
       ['book:houses', 'Zu den Häusern'],
-      ['panel:army', 'Zur Wache'],
+      ['book:guide', 'Zu den Grenzwachen'],
       ['book:parish', 'Zur Kirche'],
       ['book:court', 'Zum Hof'],
     ]
@@ -286,21 +286,35 @@ export function estate(a: App) {
             .filter((_, i) => c.houses & (1 << i))
             .map(v => v.name)
             .join(' · ')
-        : c.kind === 2
+        : c.kind === 1
           ? m.places
-              .filter((_, i) => c.holy & (1 << i))
+              .filter((_, i) => c.posts & (1 << i))
               .map(v => v.name)
               .join(' · ')
-          : ''
+          : c.kind === 2
+            ? m.places
+                .filter((_, i) => c.holy & (1 << i))
+                .map(v => v.name)
+                .join(' · ')
+            : ''
     return (
       top +
       card(
         duty.name,
         band('Amtsjahr ' + d.rounds, 'Noch ' + time(c.until - a.state.tick)) +
           note(duty.tale) +
-          band(['Häuser', 'Abgewehrte Überfälle', 'Heilige Stätten', 'Urteile'][c.kind], score + ' / ' + target) +
+          band(['Häuser', 'Abwehr und Wachbesuche', 'Heilige Stätten', 'Urteile'][c.kind], score + ' / ' + target) +
           meter(score / target) +
           (progress ? note(progress) : '') +
+          (c.kind === 1 && !c.done
+            ? row(
+                ...m.places.flatMap((place, i) =>
+                  place.kind === 'camp' && r.visits[i].claimed && !(c.posts & (1 << i))
+                    ? [btn('visit:' + i, place.name)]
+                    : []
+                )
+              )
+            : '') +
           (c.kind === 2
             ? check(c.alms, 'Armenbrot stiften', 'book:parish', 'Zur Pfarrei')
             : c.kind === 3

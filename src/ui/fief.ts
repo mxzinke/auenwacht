@@ -92,7 +92,7 @@ const errands: Record<Errand, [string, string]> = {
 const effects = {
   abbey: 'Das Kloster unterstützt Eure Backstuben.',
   quarry: 'Die Stollen liefern Baustoffe und Eisen.',
-  camp: 'Eigene Bogenschützen sichern das Umland.',
+  camp: 'Eine Grenzwache vertreibt die Räuber. Von hier brechen keine neuen Scharen auf. Eure Schützen halten Wache.',
   shrine: 'Pilger weisen Euch den Weg zu einem weiteren Ort.',
   hamlet: 'Die Bauern liefern Brot und Getreide.',
   ruin: 'Hier könnt Ihr eine weitere Burg gründen und ringsum ein neues Dorf bauen.',
@@ -179,15 +179,33 @@ function firstNeed(a: App) {
       : ''
   return { kind, plan, index, step, reason, noBeds }
 }
+function answering(u: Squad, goal: Point) {
+  return (
+    u.hp > 0 && u.kind !== 'ram' && (dist(u.at, goal) < 6 || (u.path.length > 0 && dist(u.path.at(-1)!, goal) < 5))
+  )
+}
 export function reinforcements(a: App) {
   const raid = a.state.realm?.attack
-  if (!raid) return
-  return a.units.find(
-    u =>
-      u.hp > 0 &&
-      u.kind !== 'ram' &&
-      (dist(u.at, raid.goal) < 6 || (u.path.length && dist(u.path.at(-1)!, raid.goal) < 3.5))
+  return raid && a.units.find(u => answering(u, raid.goal))
+}
+export function reliefOrder(a: App) {
+  const raid = a.state.realm?.attack
+  if (!raid) return []
+  if (a.ids.length) return a.ids
+  const to = raid.goal
+  const post = a.units.filter(u => answering(u, to)).length
+  const sent = a.state.realm!.wagons.map(w => w.guard)
+  const ready = a.units.filter(
+    u => u.hp && u.kind !== 'ram' && u.station === null && !sent.includes(u.id) && !answering(u, to)
   )
+  const rank = (u: Squad) =>
+    dist(u.at, to) / (u.kind === 'rider' ? 1.5 : 1) +
+    (u.kind === 'bow' ? 5 : 0) +
+    (u.target || u.path.length ? 140 : 0)
+  return ready
+    .sort((l, r) => rank(l) - rank(r))
+    .slice(0, Math.max(1, raid.bands - post))
+    .map(u => u.id)
 }
 
 function assignment(a: App): [string, string, string] {
@@ -200,6 +218,7 @@ function assignment(a: App): [string, string, string] {
     const guard = reinforcements(a)
     if (guard)
       return [name + ' in Gefahr', dist(guard.at, raid.goal) < 6 ? 'Zur Wache' : 'Wache unterwegs', 'look-raid']
+    if (!reliefOrder(a).length) return [name + ' in Gefahr', 'Wache wählen', 'panel:army']
     return [name + ' in Gefahr', countdown > 0 ? 'Hilfe senden · ' + time(countdown) : 'Hilfe senden', 'relief']
   }
   if (r.feast)
@@ -262,21 +281,31 @@ function alert(a: App) {
   const raid = r.attack,
     name = raid.place === null ? a.homeName : m.places[raid.place].name
   const early = raid.arrives > s.tick
+  const guard = reinforcements(a)
+  const available = reliefOrder(a)
+  const command = guard ? 'Verstärken' : 'Wache entsenden'
+  const origin = raid.camp === null ? null : m.places[raid.camp]
+  const bands = early ? raid.bands : s.squads.filter(u => raid.attackers.includes(u.id) && u.hp).length
   return card(
     escape(name) + ' braucht Hilfe',
-    note(
-      early
-        ? 'Die Räuber sammeln sich noch ' + time(raid.arrives - s.tick) + ' lang. Eilt ihnen zuvor!'
-        : raid.place === null
-          ? 'Schützt das Tor und besiegt die Räuber.'
-          : 'Haltet die Räuber von den Häusern fern. Bleiben sie allein im Dorf, plündern sie die Vorräte.'
-    ) +
+    (origin ? band('Aus ' + escape(origin.name), bands === 1 ? 'Ein Trupp' : bands + ' Trupps') : '') +
+      note(
+        early
+          ? 'Die Räuber sammeln sich noch ' + time(raid.arrives - s.tick) + ' lang. Eilt ihnen zuvor!'
+          : raid.place === null
+            ? 'Haltet den Feind vom Tor fern, bis das Horn ihn zum Rückzug ruft.'
+            : 'Haltet die Räuber von den Häusern fern. Bleiben sie allein im Dorf, plündern sie die Vorräte.'
+      ) +
+      (raid.place === null && !early ? band('Bis zum Rückzug', time(raid.until - s.tick)) : '') +
       (raid.place !== null && !early
         ? band('Plünderung', time(raid.plunder) + ' / ' + time(raid.limit)) + meter(raid.plunder / raid.limit)
         : '') +
-      (reinforcements(a)
-        ? row(btn('follow:' + reinforcements(a)!.id, 'Mit der Wache ziehen', true), btn('look-raid', 'Zum Überfall'))
-        : row(btn('relief', 'Wache entsenden', true, !readyCompany(a, raid.goal)), btn('look-raid', 'Zum Überfall'))),
+      row(guard ? btn('follow:' + guard.id, 'Mit der Wache ziehen', true) : '', btn('look-raid', 'Zum Überfall')) +
+      row(
+        available.length ? btn('relief', command + ' · ' + available.length, !guard) : '',
+        btn('panel:army', 'Trupps wählen')
+      ) +
+      (early && origin && r.visits[raid.camp!].known ? row(btn('visit:' + raid.camp, 'Zum Räuberlager')) : ''),
     'raid-card'
   )
 }
@@ -315,6 +344,23 @@ function guide(a: App) {
         )
     )
   }
+  const camps = m.places.flatMap((p, i) => (p.kind === 'camp' ? [i] : []))
+  const posts = camps.filter(i => r.visits[i].claimed)
+  const uncovered = camps.find(i => r.visits[i].known && !r.visits[i].claimed)
+  const watch =
+    uncovered !== undefined || posts.length
+      ? card(
+          'Die Grenzwachen · ' + posts.length + '/' + camps.length,
+          note(
+            posts.length === camps.length
+              ? 'Alle fünf Lager sind geräumt. Die Dörfer der Mark haben Frieden.'
+              : 'Nehmt ein Lager und setzt dort eine Wache ein. Die Orte dieses Hauses sind dann vor neuen Überfällen sicher.'
+          ) +
+            (uncovered !== undefined
+              ? row(btn('visit:' + uncovered, m.places[uncovered].name + ' zeigen'), btn('panel:army', 'Zur Wache'))
+              : '')
+        )
+      : ''
   const points = m.places.map((p, i) => ({ p, i })).filter(({ i }) => !r.visits[i].claimed)
   const task = (i: number, headline: string, how: string) =>
     card(
@@ -337,6 +383,7 @@ function guide(a: App) {
           'Folgt den Wegen zu den Dörfern. Helft gegen Räuber oder schickt den Leuten Güter. So gewinnt Ihr Vertrauen.'
         )
       : '') +
+    watch +
     (fort
       ? task(
           fort.i,
@@ -486,8 +533,8 @@ function houses(a: App) {
     h.ally ? 'Der Bund mit ' + p.name : 'Ein Bund mit ' + p.name,
     note(
       h.ally
-        ? 'Die Schützen des Hauses wachen über das Dorf.'
-        : 'Zweimal Vertrauen genügt für einen Bund. Die Schützen des Hauses helfen bei Überfällen.'
+        ? 'Die Schützen halten einzelne Räuber auf. Gegen größere Scharen brauchen sie Eure Hilfe.'
+        : 'Zweimal Vertrauen genügt für einen Bund. Die Schützen helfen im Dorf gegen Überfälle.'
     ) +
       band('Alle zwei Minuten', cost(p.tribute)) +
       (h.ally
@@ -836,6 +883,7 @@ export function placePage(a: App) {
   if (p.kind === 'port' && r.diet.seals[4] === 1) due[6] += 3
   const reward =
     note(effects[p.kind]) +
+    (p.kind === 'camp' ? band('Schützt die Orte von', escape(house.name)) : '') +
     (fields.length ? band('Auf der Flur', [...new Set(fields.map(f => plants[f.crop]))].join(' · ')) : '') +
     (isRuin ? '' : band('Alle zwei Minuten', cost(due)))
   if (isRuin && v.claimed)
