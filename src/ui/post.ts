@@ -5,6 +5,7 @@ import { action, art, can, cost, describe, escape, goods, svg, symbol } from './
 import { descriptions } from './panels'
 import { houseMember, landName } from './names'
 import { errands, reliefOrder, reinforcements } from './fief'
+import { arrival, face } from './feud'
 import { answerable, capacity, sealCount, wax } from './diet'
 
 interface Answer {
@@ -37,6 +38,9 @@ export const settled = ({ realm: r }: State) =>
 export function heralded(a: App, { tick, text }: State['log'][number]) {
   const r = a.state.realm
   if (!r) return false
+  const letter = r.feuds.letter
+  const key = letter && a.catalog.march!.feuds.lords[letter.lord].key
+  if (letter && key && tick === letter.tick && text.toLowerCase().includes(key)) return true
   return (
     (tick === r.standing.since && r.standing.rank > 0 && text.includes('Ihr')) ||
     a.catalog.march!.unlocks.some(u => u.text && text.endsWith(' · ' + u.text))
@@ -90,6 +94,30 @@ export function matters(a: App): Matter[] {
       ],
     })
   }
+  const feud = r.feuds.current
+  if (feud?.stage === 'declared' && !feud.defied) {
+    const lordship = m.feuds.lords[feud.lord]
+    list.push({
+      id: 'feud:' + feud.declared,
+      from: escape(lordship.name),
+      title: 'Ein Fehdebrief',
+      story: 'Er will ' + describe(feud.demand).replaceAll(' · ', ', ') + ' oder kommt ' + arrival(a, feud) + '.',
+      picture: '<img src="' + face(lordship.key, 'declare') + '" alt="">',
+      urgent: true,
+      answers: [{ label: 'Brief lesen', effect: 'Zahlen oder ihn kommen lassen.', act: 'dialog:feud', worth: 1 }],
+    })
+  }
+  if (a.town.arrears > 0)
+    list.push({
+      id: 'wages:' + Math.floor(s.tick / m.tithe),
+      from: 'Der Hauptmann der Wache',
+      title: 'Der Sold ist überfällig',
+      story:
+        'Die Leute murren und kämpfen schlechter. Fehlt er noch einmal, zieht ein Trupp ab und nimmt die Spieße mit.',
+      picture: relic(6),
+      urgent: true,
+      answers: [{ label: 'Zur Wache', effect: 'Dort steht, wer wie viel bekommt.', act: 'panel:army', worth: 1 }],
+    })
   // News is read once and then belongs to the annals.
   const fresh = (id: string) => a.matter === id || !a.desk.read.includes(id)
   const { rank, since, name, next, goals } = r.standing

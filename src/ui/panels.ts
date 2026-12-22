@@ -1,3 +1,5 @@
+import { greatWork } from './works'
+import { daily, drawers } from './stores'
 import { crop, harvest, forging, buildingTime } from '../realm'
 import { stronghold } from './names'
 import { guildhall, citizenship } from './guilds'
@@ -19,12 +21,17 @@ import {
   strength,
   type Work,
   type Fort,
+  engine,
+  ranged,
 } from '../state'
-import { action, art, can, cost, describe, escape, goodIcon, goods, iconBtn, svg, symbol } from './icons'
+import { action, art, can, cost, describe, escape, gearIcon, goodIcon, goods, iconBtn, svg, symbol } from './icons'
+import { companyNote, companyPage, groupHead, isTroop, missing, musters, needs, rollCall, strengths } from './army'
 import { band, paths } from './build'
 import { doorOf, office, tabs } from './doors'
 import { today, yearOf } from './calendar'
 import { book, castlePage, placePage, firstCastle, housingAdvice } from './fief'
+import { idleReason, workshop } from './craft'
+import { waiting } from './works'
 
 export const batch = (a: App, p: Plan) =>
   a.state.realm && p.kind === 'farm' ? crop(a.state, a.catalog.march!) : p.batch
@@ -125,9 +132,14 @@ function mine(t: Town, k: Kind) {
 function workState(b: Building, a: App) {
   const p = a.catalog.plans.find(p => p.kind === b.kind)
   if (b.disruption) return 'Überfallen · Arbeit ruht'
+  if (b.waits && !built(b)) return waiting(a, b)
   if (!b.travel) return a.state.realm ? 'Weg zum Lager versperrt' : 'Weg zum Markt versperrt'
   if (!b.on) return 'Arbeit angehalten'
-  if (b.phase === 'waiting' && p?.input != null && a.town.stock[p.input] === 0) return 'Wartet auf ' + goods[p.input]
+  if (p?.recipes.length) {
+    const idle = idleReason(a, p, b)
+    if (idle) return idle
+  } else if (b.phase === 'waiting' && p?.input != null && a.town.stock[p.input] === 0)
+    return 'Wartet auf ' + goods[p.input]
   if (
     (b.phase === 'waiting' || b.phase === 'delivering') &&
     p?.output != null &&
@@ -158,7 +170,7 @@ function watch(a: App, site: number) {
       '</div>'
     )
   const available = a.units
-    .filter(u => u.kind === 'bow' && u.hp && u.station === null)
+    .filter(u => ranged(u.kind) && u.kind !== 'gun' && u.hp && u.station === null)
     .sort((u, v) => dist(u.at, at) - dist(v.at, at))
   return (
     '<div class="row">' +
@@ -170,7 +182,7 @@ function watch(a: App, site: number) {
           false,
           'Schützen ' + available[0].id + ' erhalten Deckung und drei Schritt mehr Reichweite.'
         )
-      : button('panel:army', 'Bogenschützen anwerben')) +
+      : button('panel:army', a.state.realm ? 'Schützen anwerben' : 'Bogenschützen anwerben')) +
     '</div>'
   )
 }
@@ -249,10 +261,12 @@ function site(a: App) {
   html += tip(descriptions[k])
   if (k === 'farm' && a.state.realm) html += tip(harvest(a.state, a.catalog.march!))
   if (!plan) return html + button('panel:' + (k === 'castle' ? 'castle' : 'trade'), 'Öffnen', true)
+  if (a.state.realm && plan.stages.length && b.phase === 'building') return html + greatWork(a, sel.index)
   html += `<div class="spread"><b>${workState(b, a)}</b><span>${b.disruption ? time(b.disruption) : b.left > 1 ? time(buildingTime(a.state, b)) : ''}</span></div>`
   if (b.disruption) html += meter(1 - b.disruption / 450)
   else if (b.phase !== 'ready') html += meter(b.phase === 'waiting' ? 0 : 1 - b.left / b.duration)
-  if (plan.output !== null) {
+  if (plan.recipes.length) html += workshop(a, b, sel.index)
+  else if (plan.output !== null) {
     const icy = a.state.realm && Math.floor((a.state.tick * 4) / a.catalog.march!.year) % 4 === 3
     const pace = b.catch ? (100 / b.catch) * (icy ? 1.5 : 1) : b.rich ? 2 / 3 : 1
     const sec = Math.round((plan.work * pace + b.travel * 2) / 10)
@@ -311,16 +325,21 @@ function recruit(a: App, job: Job) {
     o = a.catalog.orders.find(o => o.job === job)!
   const units = a.units
   const count = (j: Job) => t.queue.filter(q => q.job === j).length
-  const pending = count('spear') + count('bow') + count('ram') + count('rider')
-  const troop = ['spear', 'bow', 'ram', 'rider'].includes(job)
-  let reason = ''
-  if (o.forge && !has(t, 'smithy')) reason = 'Schmiede nötig'
-  else if (job === 'rider' && !has(t, 'stable')) reason = 'Marstall nötig'
-  else if (troop) {
+  const pending = t.queue.filter(q => isTroop(q.job)).length
+  const troop = isTroop(job)
+  const realm = !!a.state.realm
+  let reason = needs(a, job)
+  if (reason) {
+    // The order of the checks follows the rules.
+  } else if (troop) {
     if (t.residents + 3 > t.homes) reason = '3 Plätze nötig'
     else if (units.length + pending >= a.catalog.maxArmy) reason = 'Garnison voll'
-  } else if ((job === 'keep' && (t.keep || count(job))) || (job === 'infirmary' && (t.infirmary || count(job))))
-    reason = count(job) ? 'Beauftragt' : 'Ausgebaut'
+  } else if (
+    (job === 'keep' && (t.keep || count(job))) ||
+    (job === 'infirmary' && (t.infirmary || count(job))) ||
+    (job === 'cauldron' && (t.cauldron || count(job)))
+  )
+    reason = count(job) ? 'Beauftragt' : job === 'cauldron' ? 'Hängt über dem Tor' : 'Ausgebaut'
   else if (job === 'repair' && t.under_fire) reason = 'Unter Beschuss'
   else if (job === 'repair' && (t.castle >= gateMax(a) || count('repair')))
     reason = count('repair') ? 'In Arbeit' : 'Tor intakt'
@@ -329,7 +348,7 @@ function recruit(a: App, job: Job) {
     units.filter(u => u[job]).length + count(job) >= units.length + pending
   )
     reason = 'Alle gerüstet'
-  if (!reason && !can(o.price, t.stock)) reason = 'Baustoffe fehlen'
+  if (!reason && !can(o.price, t.stock)) reason = realm ? missing(a, o.price) : 'Baustoffe fehlen'
   if (!reason && t.queue.length >= 5) reason = 'Wartet ab'
   const img =
     job === 'keep' || job === 'repair'
@@ -340,11 +359,23 @@ function recruit(a: App, job: Job) {
           ? art('rider')
           : job === 'ram'
             ? art('timber')
-            : symbol(job === 'shield' ? 11 : job === 'spear' || job === 'mail' ? 7 : 8)
+            : job === 'gun'
+              ? gearIcon('gun')
+              : job === 'cauldron'
+                ? goodIcon(13)
+                : job === 'sword' || job === 'halberd' || job === 'crossbow'
+                  ? goodIcon(job === 'sword' ? 17 : job === 'halberd' ? 15 : 16)
+                  : symbol(job === 'shield' ? 11 : job === 'spear' || job === 'mail' ? 7 : 8)
+  const terms =
+    realm && troop
+      ? '<em>' + (strengths[job] ?? '') + (o.wage ? ' · Sold ' + o.wage : '') + '</em>'
+      : realm && strengths[job]
+        ? '<em>' + strengths[job] + '</em>'
+        : ''
   return action(
     'job:' + job,
     o.name,
-    `${img}<span><b>${o.name}</b><small>${reason || time(forging(a.state, o.forge, o.duration)) + (troop ? ' · 3 Bewohner' : '')}</small>${cost(o.price, t.stock)}</span>`,
+    `${img}<span><b>${o.name}</b><small>${reason || time(forging(a.state, o.forge, o.duration)) + (troop ? ' · 3 Bewohner' : '')}</small>${terms}${cost(o.price, t.stock)}</span>`,
     'item order',
     !!reason,
     (job === 'keep' && a.state.realm
@@ -383,7 +414,9 @@ function groups(a: App, assign: boolean) {
 
 function army(a: App) {
   return (
-    `<div class="spread"><b>${a.units.length} von ${a.catalog.maxArmy} Trupps</b><span>${a.town.homes - a.town.residents} Schlafplätze frei</span></div>` +
+    (a.state.realm
+      ? rollCall(a)
+      : `<div class="spread"><b>${a.units.length} von ${a.catalog.maxArmy} Trupps</b><span>${a.town.homes - a.town.residents} Schlafplätze frei</span></div>`) +
     `<div class="army-list">${a.units.map(u => unitButton(a, u)).join('')}</div>` +
     office(a, 'guard') +
     (a.gather
@@ -405,10 +438,19 @@ function army(a: App) {
     (a.state.realm && a.town.homes - a.town.residents < 3 && a.units.length < a.catalog.maxArmy
       ? tip('Ein Trupp braucht drei freie Plätze. ' + housingAdvice(a)) +
         '<div class="row">' +
-        button('shelf:2', 'Wohnraum schaffen') +
+        button('shelf:4', 'Wohnraum schaffen') +
         '</div>'
       : '') +
-    `<div class="build-grid">${(['spear', 'bow', 'rider', 'ram', 'shield', 'mail'] as Job[]).map(j => recruit(a, j)).join('')}` +
+    (a.state.realm
+      ? musters
+          .map(([name, jobs]) => {
+            const list = jobs.filter(j => a.catalog.orders.some(o => o.job === j))
+            return list.length
+              ? groupHead(name) + '<div class="build-grid">' + list.map(j => recruit(a, j)).join('') + '</div>'
+              : ''
+          })
+          .join('') + '<div class="build-grid">'
+      : `<div class="build-grid">${(['spear', 'bow', 'rider', 'ram', 'shield', 'mail'] as Job[]).map(j => recruit(a, j)).join('')}`) +
     (!has(a.town, 'smithy')
       ? action(
           mine(a.town, 'smithy') === -1 ? 'tool:smithy' : 'site:' + mine(a.town, 'smithy'),
@@ -434,13 +476,13 @@ function unitButton(a: App, u: Squad) {
   return action(
     'unit:' + u.id,
     'Trupp ' + u.id + ' · ' + text,
-    `<b>${text}</b><small>${u.wounded ? 'Verwundet · ' + time(u.wounded) : u.entrance ? 'Auf den Zinnen' : u.station !== null ? 'Zur Treppe' : '№ ' + u.id + (u.shield ? ' · Schild' : '') + (u.mail ? ' · Kette' : '')}</small>${meter(u.hp / (u.kind === 'ram' ? 150 : 120), 'life')}`,
+    `<b>${text}</b><small>${a.state.realm ? companyNote(u) : u.wounded ? 'Verwundet · ' + time(u.wounded) : u.entrance ? 'Auf den Zinnen' : u.station !== null ? 'Zur Treppe' : '№ ' + u.id + (u.shield ? ' · Schild' : '') + (u.mail ? ' · Kette' : '')}</small>${meter(u.hp / (engine(u.kind) ? 150 : 120), 'life')}`,
     'army-entry' + (a.gather?.includes(u.id) ? ' lit' : ''),
     !u.hp
   )
 }
 function armour(a: App, u: Squad) {
-  if (!has(a.town, 'smithy') || (u.mail && u.shield)) return ''
+  if (!has(a.town, 'smithy') || (u.mail && u.shield) || engine(u.kind)) return ''
   return (
     '<div class="row armour">' +
     (['shield', 'mail'] as const)
@@ -484,7 +526,7 @@ function commands(a: App) {
   return (
     title(single ? jobName(a, main.kind) : selected.length + ' Trupps') +
     (single
-      ? `<div class="spread"><b>Trupp ${main.id}${main.shield ? ' · Schild' : ''}${main.mail ? ' · Kettenhemd' : ''}</b><span>${main.hp} / ${main.kind === 'ram' ? 150 : 120}</span></div>${meter(main.hp / (main.kind === 'ram' ? 150 : 120), 'life')}`
+      ? `<div class="spread"><b>Trupp ${main.id}${main.shield ? ' · Schild' : ''}${main.mail ? ' · Kettenhemd' : ''}</b><span>${main.hp} / ${engine(main.kind) ? 150 : 120}</span></div>${meter(main.hp / (engine(main.kind) ? 150 : 120), 'life')}`
       : '') +
     `<div class="row forms">${(['line', 'shield', 'wedge'] as const).map((f, i) => action('form:' + f, ['Linie', 'Schildwall', 'Keil'][i], `<em class="form form-${i}"><i></i><i></i><i></i></em>${['Linie', 'Schildwall', 'Keil'][i]}`, 'choice ' + (form === f ? 'lit' : ''), false, ['In Reih und Glied', 'Langsamer Vormarsch. Eigene und fremde Hiebe verlieren ein Viertel ihrer Wucht.', 'Rascher Vorstoß mit offenen Flanken'][i])).join('')}</div>` +
     (reform ? tip('Neu ordnen · ' + time(reform)) + meter(1 - reform / 18) : '') +
@@ -502,7 +544,8 @@ function commands(a: App) {
       ? tip('Die Speerträger fangen einen Sturmritt ab.')
       : '') +
     (single ? armour(a, main) : '') +
-    (single && main.kind === 'bow' ? watchOrders(a, main) : '') +
+    (single && a.state.realm ? companyPage(a, main) : '') +
+    (single && ranged(main.kind) && main.kind !== 'gun' ? watchOrders(a, main) : '') +
     '<div class="row">' +
     action(
       'extend',
@@ -551,7 +594,8 @@ function fortifications(a: App) {
         )
       : '') +
     (t.under_fire ? tip('Unter Beschuss · ' + time(t.under_fire) + ' bis die Zimmerleute ans Werk gehen.') : '') +
-    `<div class="build-grid">${(['keep', 'infirmary', 'repair'] as Job[]).map(j => recruit(a, j)).join('')}</div>` +
+    `<div class="build-grid">${(['keep', 'infirmary', 'repair', ...(a.state.realm ? ['cauldron'] : [])] as Job[]).map(j => recruit(a, j)).join('')}</div>` +
+    (t.cauldron ? tip('Über dem Burgtor hängt der Pechkessel. Jeder Guss kostet ein Pech.') : '') +
     (t.keep && (!a.state.realm || t.buildings[firstCastle(a)]?.rank === 2) ? watch(a, firstCastle(a)) : '') +
     `<div class="row">${button('shelf:3', 'Mauern und Tore')}${button('go:home', 'Burg zeigen')}</div>` +
     queue(a)
@@ -567,12 +611,14 @@ function wall(a: App) {
   const wait = w.quiet_after - a.state.tick
   const head =
     title(w.iron ? 'Tor mit Fallgitter' : forts[w.kind], art(w.kind)) +
-    tip(`${w.hp} / ${max} Stärke${gate ? ' · ' + (w.open ? 'Alle dürfen passieren' : 'Für Gegner gesperrt') : ''}`) +
+    tip(
+      `${w.hp} / ${max} Stärke${gate ? ' · ' + (w.open ? 'Alle dürfen passieren' : 'Für Gegner gesperrt') : ''}${w.cauldron ? ' · Pechkessel' : ''}`
+    ) +
     meter(w.hp / max, 'life')
   if (sel.side !== a.side) return head + tip('Wählt Eure Schar und weist ihr diesen Abschnitt als Ziel.')
   const work = (kind: Work, name: string) => {
     const price = kind === 'mend' ? a.catalog.mend[w.kind] : a.catalog.work[kind]
-    const forge = kind === 'iron' && !has(a.town, 'smithy')
+    const forge = (kind === 'iron' || kind === 'cauldron') && !has(a.town, 'smithy')
     const blocked = wait > 0 || forge || !can(price, a.town.stock)
     const tip = forge ? 'Schmiede nötig' : cost(price, a.town.stock)
     const note = forge ? 'Baut zuerst eine Schmiede.' : name + ' · ' + describe(price)
@@ -585,6 +631,7 @@ function wall(a: App) {
     (w.hp < max ? work('mend', 'Ausbessern') : '') +
     (w.kind === 'timber' ? work('stone', 'Mit Stein ersetzen') : '') +
     (gate ? (w.iron ? '' : work('iron', 'Fallgitter')) : work('gate', 'Tor einsetzen')) +
+    (gate && a.state.realm && !w.cauldron ? work('cauldron', 'Pechkessel') : '') +
     '</div>' +
     `<div class="row">${gate ? button('open:' + w.id, w.open ? 'Tor schließen' : 'Tor öffnen') : ''}${button('remove:' + w.id, 'Abreißen')}${button('shelf:3', 'Weiterbauen')}</div>`
   )
@@ -642,6 +689,8 @@ function folk(a: App) {
     f = a.state.realm?.favour,
     free = t.homes - t.residents
   const seen = t.stock.flatMap((v, i) => (v || t.produced[i] || t.spent[i] ? [i] : []))
+  const shelf = (list: number[]) =>
+    `<div class="stores">${list.map(i => `<span data-tip="${t.produced[i]} erzeugt · ${t.spent[i]} verbraucht">${goodIcon(i)}<b>${t.stock[i]}</b>${goods[i]}</span>`).join('')}</div>`
   return (
     `<div class="spread"><b>${t.residents} Einwohner</b><span>${free > 0 ? free + ' Schlafplätze frei' : 'Alle Betten belegt'}</span></div>` +
     (f
@@ -653,7 +702,13 @@ function folk(a: App) {
           `Dorf und Wache verzehren zusammen rund ${Math.ceil((t.residents + a.units.length) / 9)} Speise alle 45 Sekunden. Hunger lähmt Hand und Schwert.`
         )) +
     sub('In den Speichern') +
-    `<div class="stores">${seen.map(i => `<span data-tip="${t.produced[i]} erzeugt · ${t.spent[i]} verbraucht">${goodIcon(i)}<b>${t.stock[i]}</b>${goods[i]}</span>`).join('')}</div>` +
+    (a.state.realm
+      ? [['Alltag', daily] as [string, number[]], ...drawers]
+          .map(([name, list]) => [name, list.filter(i => seen.includes(i))] as const)
+          .filter(([, list]) => list.length)
+          .map(([name, list], n) => (n ? '<h4 class="muster">' + name + '</h4>' : '') + shelf(list))
+          .join('')
+      : shelf(seen)) +
     tip('Von jeder Ware passen ' + a.catalog.limit + ' ins Lager.')
   )
 }

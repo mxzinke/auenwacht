@@ -15,8 +15,12 @@ export interface Desk {
   read: string[]
   /** Chapters of the foundation the steward has already remarked upon. */
   told: number
+  /** The last feud letter laid on the table. */
+  feud: number
+  /** What the last lord demanded, for the receipt. */
+  demand?: number[]
 }
-export const newDesk = (): Desk => ({ doors: [], read: [], told: -1 })
+export const newDesk = (): Desk => ({ doors: [], read: [], told: -1, feud: 0 })
 export function readDesk(raw: unknown): Desk | undefined {
   const d = raw as Partial<Desk> | undefined
   if (!d || !Array.isArray(d.doors) || !Array.isArray(d.read)) return
@@ -24,6 +28,8 @@ export function readDesk(raw: unknown): Desk | undefined {
     doors: doors.filter(k => d.doors!.includes(k)),
     read: d.read.filter(k => typeof k === 'string').slice(-200),
     told: Number.isInteger(d.told) ? d.told! : 99,
+    feud: Number.isInteger(d.feud) ? d.feud! : 0,
+    demand: Array.isArray(d.demand) && d.demand.every(n => Number.isInteger(n)) ? d.demand : undefined,
   }
 }
 

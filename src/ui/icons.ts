@@ -71,38 +71,118 @@ export const svg = (name: Sign) =>
 export function symbol(i: number, klass = 'relic') {
   return `<i class="${klass}" aria-hidden="true" style="background-position:${((i % 4) * 100) / 3}% ${(Math.floor(i / 4) * 100) / (klass === 'model' ? 5 : 3)}%"></i>`
 }
-export const art = (kind: Kind | Fort | 'road' | 'building' | 'rider') =>
-  symbol(
-    [
-      'woodcutter',
-      'quarry',
-      'farm',
-      'mill',
-      'bakery',
-      'mine',
-      'house',
-      'smithy',
-      'tower',
-      'castle',
-      'market',
-      'timber',
-      'stone',
-      'gate',
-      'road',
-      'building',
-      'stable',
-      'rider',
-      'church',
-      'gable',
-      'fisher',
-    ].indexOf(kind),
-    'model'
-  )
-export const goodIcon = (i: number) =>
-  i === 3
-    ? '<svg class="relic" viewBox="0 0 38 38" aria-hidden="true"><path d="M17 11 11 4Q20 2 26 4L22 11Q43 34 21 35T17 11" fill="#dbba80" stroke="#432919" stroke-width="1.6"/><path d="M16 12Q3 33 19 33L23 27 20 12" fill="#efe9c9"/><path d="M14 11H24L25 16" stroke="#784221" stroke-width="3"/><path d="M11 29q5-6 13-4t11 6H11Z" fill="#fff6e2"/></svg>'
-    : symbol([0, 1, 2, -1, 3, 4, 5, 6, 7][i])
-export const goods = ['Holz', 'Stein', 'Korn', 'Mehl', 'Speise', 'Eisen', 'Taler', 'Einwohner', 'Wache']
+const ink = 'stroke="#432919" stroke-width="1.6" stroke-linejoin="round"'
+const rock = (fill: string, shine: string, flecks: string) =>
+  `<path d="M5 27Q4 18 11 14q5-7 13-5 9 2 10 11 2 9-7 12-11 3-18 0-4-2-4-5Z" fill="${fill}" ${ink}/><path d="M9 17q4-6 12-6 7 0 10 6-8-3-12 1-5-2-10-1Z" fill="${shine}"/>${flecks}`
+const dot = (x: number, y: number, r: number, c: string) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`
+/** Painted wares of the crafts, drawn like the flour sack. The first seven
+ * live in the atlas. */
+const painted: Record<number, string> = {
+  3: '<path d="M17 11 11 4Q20 2 26 4L22 11Q43 34 21 35T17 11" fill="#dbba80" stroke="#432919" stroke-width="1.6"/><path d="M16 12Q3 33 19 33L23 27 20 12" fill="#efe9c9"/><path d="M14 11H24L25 16" stroke="#784221" stroke-width="3"/><path d="M11 29q5-6 13-4t11 6H11Z" fill="#fff6e2"/>',
+  7: `<path d="M5 15 19 8l14 7-14 7Z" fill="#e4dccb" ${ink}/><path d="M5 15l14 7v12L5 27Z" fill="#b9ae99" ${ink}/><path d="M19 22l14-7v12l-14 7Z" fill="#938775" ${ink}/><path d="M8 21l3 1.5M9 25l4 2M23 26l6-3M24 30l4-2M12 13l5 2.5" stroke="#6e6252" stroke-width="1.1"/>`,
+  8: rock(
+    '#7a6f63',
+    '#978b7d',
+    dot(14, 22, 2.4, '#b9542c') +
+      dot(23, 18, 2, '#9a3f22') +
+      dot(26, 26, 2.6, '#c4643a') +
+      dot(17, 29, 1.6, '#9a3f22')
+  ),
+  9: rock(
+    '#6f6a5f',
+    '#8d8778',
+    dot(13, 23, 2.4, '#3fae8f') +
+      dot(23, 17, 1.9, '#7fd8bb') +
+      dot(25, 26, 2.6, '#2f8f74') +
+      dot(17, 29, 1.6, '#c77a3c')
+  ),
+  10: rock(
+    '#55525c',
+    '#76727e',
+    dot(14, 22, 2.2, '#f2f5f8') +
+      dot(24, 17, 1.6, '#cfd6df') +
+      dot(26, 26, 2.5, '#e7ecf2') +
+      dot(17, 29, 1.4, '#b9c2ce')
+  ),
+  11: '<path d="M4 29l4-9 8-2 4 6-2 8-9 1Z" fill="#2b2523" stroke="#120d0b" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 17l7-8 9 3 2 10-7 5-8-3Z" fill="#332c29" stroke="#120d0b" stroke-width="1.5" stroke-linejoin="round"/><path d="M17 33l3-8 9-1 5 5-3 5-10 1Z" fill="#241f1d" stroke="#120d0b" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 21l4 3m11-14 2 7 7 1M21 26l4 4" stroke="#5f5752" stroke-width="1.3"/>',
+  12: `<path d="M9 15l14-4 8 5-14 4Z" fill="#f2ad70" ${ink}/><path d="M9 15l8 5-1 8-9-6Z" fill="#b8652f" ${ink}/><path d="M17 20l14-4-1 7-14 5Z" fill="#d9864a" ${ink}/><path d="M13 15l9-2.5" stroke="#ffe0bd" stroke-width="1.4"/>`,
+  13: `<path d="M8 13h22l-3 20H11Z" fill="#8b5b33" ${ink}/><path d="M9.5 20h19M10.5 28h17" stroke="#3d2a1b" stroke-width="1.8"/><ellipse cx="19" cy="13" rx="11" ry="3.6" fill="#161110" ${ink}/><path d="M27 14q1 6-.5 9t-1.8-2q0-4 2.3-7Z" fill="#161110"/><path d="M8 13Q19-1 30 13" stroke="#5a4334" stroke-width="1.5"/>`,
+  14: `<path d="M10 7q-3 12 0 24h17q3-12 0-24Z" fill="#a8703f" ${ink}/><path d="M9.2 13h18.6M9.2 25h18.6" stroke="#4b3320" stroke-width="2"/><ellipse cx="18.5" cy="7" rx="8.5" ry="2.6" fill="#7b4f2b" ${ink}/><path d="M24 34q2-6 6-6 4 1 5 6Z" fill="#1f1b19"/><circle cx="31" cy="25" r="1" fill="#1f1b19"/>`,
+  15: '<path d="M8 34 27 6" stroke="#6b4423" stroke-width="2.8" stroke-linecap="round"/><path d="M23 12q9 0 11 9-6-4-13-2Z" fill="#d4dbe1" stroke="#432919" stroke-width="1.4" stroke-linejoin="round"/><path d="M22 13l-5-2 2-3Z" fill="#aab3bb" stroke="#432919" stroke-width="1.2"/><path d="M26 7l5-5-1 7Z" fill="#e6ebef" stroke="#432919" stroke-width="1.2" stroke-linejoin="round"/>',
+  16: '<path d="M17 9h4v24h-4Z" fill="#8b5a32" stroke="#432919" stroke-width="1.5"/><path d="M4 16Q19 5 34 16" stroke="#5c3a1e" stroke-width="3.2" stroke-linecap="round"/><path d="M4.500 16 19 23l14.500-7" stroke="#efe5cd" stroke-width="1.1"/><path d="M15.500 6h7l-1 3h-5Z" fill="#9aa3ab" stroke="#432919" stroke-width="1.2"/><path d="M19 23v6" stroke="#2f241c" stroke-width="1.4"/>',
+  17: '<g transform="rotate(38 19 19)"><path d="M17.200 3h3.600v21h-3.600Z" fill="#e2e7eb" stroke="#432919" stroke-width="1.4"/><path d="M17.200 3 19 .5 20.800 3Z" fill="#e2e7eb"/><path d="M19 4v19" stroke="#aab4bd" stroke-width="1"/><path d="M11.500 23.500h15v3h-15Z" fill="#c08f34" stroke="#432919" stroke-width="1.3"/><path d="M17.700 26.500h2.600v6h-2.600Z" fill="#5b3720"/><circle cx="19" cy="34" r="2.100" fill="#c08f34" stroke="#432919" stroke-width="1.2"/></g>',
+}
+/** Pieces of the drill ground and the gun founders that are no wares. */
+const gear = {
+  gun: `<path d="M5 17 27 9l3 7-22 8Z" fill="#5e6167" ${ink}/><path d="M27 9l5-1 1 6-3 2Z" fill="#43464b" ${ink}/><circle cx="13" cy="27" r="6" fill="#8b5a32" ${ink}/><circle cx="13" cy="27" r="1.6" fill="#432919"/><path d="M13 21v12M7 27h12" stroke="#5c3a1e" stroke-width="1.2"/>`,
+  cross:
+    '<path d="M16 3h6v9h9v6h-9v17h-6V18H7v-6h9Z" fill="#e0b54a" stroke="#5a3c12" stroke-width="1.6" stroke-linejoin="round"/>',
+}
+const picture = (body: string, klass = 'relic') =>
+  `<svg class="${klass}" viewBox="0 0 38 38" aria-hidden="true">${body}</svg>`
+/** New houses wear the picture of an older one with the sign of their ware. */
+const badged: Partial<Record<Kind, [Kind, string]>> = {
+  mason: ['house', painted[7]],
+  kiln: ['woodcutter', painted[11]],
+  smelter: ['smithy', painted[12]],
+  armoury: ['smithy', painted[17]],
+  drill: ['timber' as Kind, painted[15]],
+  powder: ['mill', painted[14]],
+  minster: ['church', gear.cross],
+}
+const sheet = [
+  'woodcutter',
+  'quarry',
+  'farm',
+  'mill',
+  'bakery',
+  'mine',
+  'house',
+  'smithy',
+  'tower',
+  'castle',
+  'market',
+  'timber',
+  'stone',
+  'gate',
+  'road',
+  'building',
+  'stable',
+  'rider',
+  'church',
+  'gable',
+  'fisher',
+]
+export const art = (kind: Kind | Fort | 'road' | 'building' | 'rider') => {
+  const b = badged[kind as Kind]
+  const tile = symbol(sheet.indexOf(b ? b[0] : kind), 'model')
+  return b ? tile.replace('></i>', '>' + picture(b[1], 'badge') + '</i>') : tile
+}
+export const goodIcon = (i: number) => (painted[i] ? picture(painted[i]) : symbol([0, 1, 2, -1, 3, 4, 5][i] ?? 15))
+export const gearIcon = (k: keyof typeof gear) => picture(gear[k])
+/** Residents and the watch, which the HUD counts beside the wares. */
+export const folkIcon = () => symbol(6)
+export const helmIcon = () => symbol(7)
+export const goods = [
+  'Holz',
+  'Stein',
+  'Korn',
+  'Mehl',
+  'Speise',
+  'Eisen',
+  'Taler',
+  'Quader',
+  'Eisenerz',
+  'Kupfererz',
+  'Silbererz',
+  'Holzkohle',
+  'Kupfer',
+  'Pech',
+  'Pulver',
+  'Hellebarden',
+  'Armbrüste',
+  'Schwerter',
+]
 export function cost(amounts: Goods, stock?: Goods) {
   return `<span class="cost">${amounts.map((n, i) => (n ? `<span class="${stock && stock[i] < n ? 'short' : ''}" aria-label="${n} ${goods[i]}">${goodIcon(i)}${n}</span>` : '')).join('')}</span>`
 }

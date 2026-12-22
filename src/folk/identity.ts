@@ -110,6 +110,13 @@ const kinds: Partial<Record<string, [string, string, Voice, Voice]>> = {
   bakery: ['Bäcker', 'Bäckerin', 'craftsman', 'baker_f'],
   mine: ['Bergknappe', 'Bergfrau', 'craftsman', 'farmer_f'],
   smithy: ['Schmied', 'Schmiedin', 'craftsman', 'farmer_f'],
+  mason: ['Steinmetz', 'Steinmetzin', 'craftsman', 'farmer_f'],
+  kiln: ['Köhler', 'Köhlerin', 'craftsman', 'farmer_f'],
+  smelter: ['Schmelzer', 'Schmelzerin', 'craftsman', 'farmer_f'],
+  armoury: ['Waffenschmied', 'Waffenschmiedin', 'craftsman', 'farmer_f'],
+  powder: ['Pulvermacher', 'Pulvermacherin', 'craftsman', 'farmer_f'],
+  drill: ['Waffenmeister', 'Waffenmeisterin', 'guard', 'farmer_f'],
+  minster: ['Dombaumeister', 'Dombaumeisterin', 'monk', 'farmer_f'],
   stable: ['Stallknecht', 'Stallmagd', 'farmer_m', 'farmer_f'],
   fisher: ['Fischer', 'Fischerin', 'fisher', 'farmer_f'],
   market: ['Händler', 'Händlerin', 'merchant', 'farmer_f'],
@@ -327,21 +334,30 @@ export function identify(key: number, look: number, land: Land): Person {
       female = false
       voice = 'guard'
       foe = !!u && u.side !== land.side
-      if (foe && s.realm) {
+      const soldier =
+        {
+          spear: 'Spießträger',
+          bow: 'Bogenschütze',
+          rider: 'Reiter',
+          ram: 'Rammbock',
+          sword: 'Schwertknecht',
+          halberd: 'Hellebardier',
+          crossbow: 'Armbrustschütze',
+          gun: 'Büchsenmeister',
+        }[u?.kind ?? 'spear'] ?? 'Kriegsknecht'
+      const feud = s.realm?.feuds?.current
+      const lord = feud && u && feud.attackers.includes(u.id) ? land.march?.feuds.lords[feud.lord]?.key : undefined
+      if (foe && lord) {
+        // A feud is a lord's business. His men are no common robbers.
+        trade = soldier + ' von ' + lord[0].toUpperCase() + lord.slice(1)
+        craft = u!.kind
+      } else if (foe && s.realm) {
         trade = 'Räuber'
         craft = 'bandit'
-      } else
-        trade =
-          {
-            spear: 'Spießträger',
-            bow: 'Bogenschütze',
-            rider: 'Reiter',
-            ram: 'Rammbock',
-            sword: 'Schwertknecht',
-            halberd: 'Hellebardier',
-            crossbow: 'Armbrustschütze',
-            gun: 'Büchsenmeister',
-          }[u?.kind ?? 'spear'] + (foe ? ' des Gegners' : ' im Trupp ' + owner)
+      } else {
+        trade = soldier + (foe ? ' des Gegners' : ' im Trupp ' + owner)
+        craft = u ? (u.lesson ? 'drill' : u.kind) : ''
+      }
       home = -1
       break
     }
@@ -371,6 +387,11 @@ const wants: Partial<Record<Kind, string>> = {
   mill: 'Wartet auf Korn und zählt derweil die Flügel.',
   bakery: 'Wartet auf Mehl. Der Ofen gähnt schon.',
   smithy: 'Wartet auf Eisen und hämmert auf dem Tisch herum.',
+  mason: 'Wartet auf Bruchstein und klopft so lange die Wand ab.',
+  kiln: 'Wartet auf Holz. Ein Köhler ohne Rauch ist nur ein Mann im Wald.',
+  smelter: 'Wartet auf Erz und Kohle. Der Ofen wird schon kalt.',
+  armoury: 'Wartet auf Eisen und schärft derweil die eigene Zunge.',
+  powder: 'Wartet auf Kohle und Taler. Beides brennt ihm unter den Nägeln.',
 }
 const goTo: Partial<Record<string, string>> = {
   woodcutter: 'Zum Forsthaus',
@@ -380,6 +401,13 @@ const goTo: Partial<Record<string, string>> = {
   bakery: 'Zur Backstube',
   mine: 'Zum Bergwerk',
   smithy: 'Zur Schmiede',
+  mason: 'Zur Steinmetzhütte',
+  kiln: 'Zur Köhlerei',
+  smelter: 'Zur Schmelzhütte',
+  armoury: 'Zur Waffenschmiede',
+  powder: 'Zur Pulvermühle',
+  drill: 'Zum Übungsplatz',
+  minster: 'Zum Münster',
   stable: 'Zum Marstall',
   fisher: 'Zur Fischerhütte',
 }
@@ -531,6 +559,7 @@ export function occasions(p: Person, land: Land, victory: boolean, proud: boolea
   const own = !p.foe
   if (own && s.realm?.attack && s.realm.attack.arrives <= s.tick) set.add('raid')
   if (own && s.raid) set.add('raid')
+  if (own && s.realm?.feuds?.current?.stage === 'marching') set.add('raid')
   if (own && victory) set.add('victory')
   if (s.realm?.borough?.short) set.add('hungry')
   if (s.realm?.borough?.cold) set.add('cold')

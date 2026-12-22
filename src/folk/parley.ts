@@ -224,7 +224,7 @@ export class Parley {
   }
   watch(s: State) {
     const attack = !!s.realm?.attack && s.realm.attack.arrives <= s.tick
-    const raid = s.raid || attack
+    const raid = s.raid || attack || s.realm?.feuds?.current?.stage === 'marching'
     const rank = s.towns[this.a.side].buildings.reduce((n, b) => n + (b?.kind === 'castle' ? b.rank + 1 : 0), 0)
     const old = this.last
     const owner = this.a.world

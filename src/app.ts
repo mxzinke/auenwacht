@@ -27,6 +27,7 @@ import {
   type Target,
   type Formation,
   type Mode,
+  type School,
 } from './state'
 import { suggest, lookupCompany, reliefOrder, law, readyCompany, type Leaf } from './ui/fief'
 import type { Duty, Gift } from './realm'
@@ -53,6 +54,10 @@ import { describe } from './ui/icons'
 import { doorOf, newDesk, readDesk, type Desk, type Door } from './ui/doors'
 import { entrusted, heralded, settled, type Matter } from './ui/post'
 import { Parley } from './folk/parley'
+import { hostAt, watchFeud } from './ui/feud'
+import { greatIssue } from './ui/build'
+import { metals } from './ui/field'
+import { speak } from './audio'
 import { Vogt } from './steward'
 
 const error = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -76,6 +81,8 @@ export class App {
   room = false
   intro = false
   hasChronicle = false
+  /** Difficulty for the next fresh realm: 0 gemächlich, 1 ritterlich, 2 eisern. */
+  trial = 1
   story = -1
   ledger?: Ledger
   private volume = newVolume()
@@ -93,6 +100,8 @@ export class App {
   sun = 0.694
   touch = matchMedia('(pointer: coarse)').matches
   almanac = false
+  /** The drawer with the wares beyond the daily four. */
+  stores = false
   chartOpen = true
   savedAt = 0
   /** Which building shelf the player pulled out last. */
@@ -256,7 +265,7 @@ export class App {
     const fresh = mode === 'realm' && !save
     const seed = fresh ? (land ?? this.invited ?? newLand()) : undefined
     if (fresh) this.invited = undefined
-    const game = await LocalGame.create(mode, this.settings.startLand, save, seed)
+    const game = await LocalGame.create(mode, this.settings.startLand, save, seed, fresh ? this.trial : 1)
     const s = await game.frame()
     const c = await game.catalog(s.land, s.seed)
     this.replace(game, c, s, 0)
@@ -318,7 +327,7 @@ export class App {
     this.speed = 1
     this.desk = newDesk()
     this.fresh.clear()
-    this.greeted = this.almanac = false
+    this.greeted = this.almanac = this.stores = false
     this.open = []
     this.matter = ''
     this.shelf = undefined
@@ -602,6 +611,7 @@ export class App {
     this.world.refresh(s)
     this.folk.watch(s)
     this.vogt.watch(this)
+    watchFeud(this)
     const now = performance.now()
     if (now - this.lastUi >= 170 || s.tick === old.tick || this.paused || s.winner !== null || s.raid !== old.raid) {
       this.hud.draw()
@@ -999,7 +1009,13 @@ export class App {
       return (
         buildingName(this, b.kind) +
         ' · ' +
-        (b.catch ? shoal(b.catch) + ' · ' : b.rich ? 'Guter Grund · ' : '') +
+        (b.vein != null
+          ? metals[b.vein] + 'ader · '
+          : b.catch
+            ? shoal(b.catch) + ' · '
+            : b.rich
+              ? 'Guter Grund · '
+              : '') +
         Math.ceil(b.travel / 10) +
         (this.state.realm ? ' Sek. zum Lager' : ' Sek. zum Markt')
       )
@@ -1097,9 +1113,19 @@ export class App {
     this.sound.cue('click')
     if (key !== 'hide') this.hidden = false
     if (key !== 'almanac') this.almanac = false
+    if (key !== 'stores') this.stores = false
     switch (key) {
+      case 'stores':
+        this.stores = !this.stores
+        break
       case 'explore':
         await this.explore(landNumber(v))
+        break
+      case 'trial':
+        if (n >= 0 && n <= 2 && n !== this.state.trial && this.intro && !this.hasChronicle && this.state.realm) {
+          this.trial = n
+          await this.explore(this.state.seed)
+        }
         break
       case 'inspire':
         propose(this, v)
@@ -1408,6 +1434,10 @@ export class App {
         if (this.mark) await this.place(this.mark, false)
         break
       case 'tool': {
+        if (greatIssue(this, v as Kind) === 'Baumeister nötig') {
+          this.show('masters')
+          break
+        }
         this.layAside()
         const from = this.tool && fortType(this.tool) && fortType(v as Tool) ? this.from : null
         this.clear()
@@ -1498,6 +1528,49 @@ export class App {
       case 'confirm-erase':
         this.dismiss()
         if (await this.command({ type: 'demolish', site: this.erase })) this.clear()
+        break
+      case 'appoint': {
+        const master = this.catalog.march?.works.masters[n]
+        if (!master || !(await this.command({ type: 'deed', deed: { act: 'appoint', master: n } }))) break
+        void speak(master.key + '_01')
+        this.dismiss()
+        break
+      }
+      case 'dismiss-master':
+        if (await this.command({ type: 'deed', deed: { act: 'dismiss' } })) this.dismiss()
+        break
+      case 'answer': {
+        if (!(await this.command({ type: 'deed', deed: { act: 'answer', pay: v === 'pay' } }))) break
+        if (v !== 'pay') {
+          this.dismiss()
+          this.hud.notify('Der Bote reitet mit Eurer Antwort davon. Sie ist kurz.')
+        }
+        break
+      }
+      case 'feud-look': {
+        const f = this.state.realm?.feuds.current
+        if (!f) break
+        if (f.stage === 'declared') {
+          this.show('feud')
+          break
+        }
+        const at = hostAt(this, f)
+        if (!at) break
+        if (this.modal) this.dismiss()
+        this.clear()
+        this.world.lookAt(at, 30)
+        this.world.goal.tilt = Math.max(this.world.goal.tilt, 0.62)
+        break
+      }
+      case 'craft': {
+        const recipe = Number(id.split(':')[2])
+        const b = this.town.buildings[n]
+        if (!b) break
+        await this.command({ type: 'craft', site: n, recipe: recipe < 0 || b.craft === recipe ? null : recipe })
+        break
+      }
+      case 'teach':
+        await this.command({ type: 'teach', id: n, school: id.split(':')[2] as School })
         break
       case 'rework':
         await this.command({ type: 'rework', id: n, work: id.split(':')[2] as Work })

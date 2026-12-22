@@ -95,7 +95,7 @@
   width: 12px;
   color: var(--soft);
 }
-.g7 {
+.residents {
   margin-left: 6px;
 }
 @keyframes worry {
@@ -813,7 +813,7 @@
   .stock b {
     font-size: 14.5px;
   }
-  .g7 {
+  .residents {
     margin-left: 0;
   }
   .stock:nth-child(n + 6) b small,

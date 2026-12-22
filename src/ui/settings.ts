@@ -42,6 +42,8 @@ export type Dialog =
   | 'erase'
   | 'farewell'
   | 'exit'
+  | 'masters'
+  | 'feud'
 export type Tool = 'road' | Kind | Fort
 export type Selection = Hit | { type: 'troops'; ids: number[] }
 export type Picked = { at: Point; reason: string }

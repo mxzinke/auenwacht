@@ -1,13 +1,48 @@
 import type { App } from './app'
 import { speak } from './audio'
 import { counsel, type Line } from './folk/lines'
-import type { State } from './state'
+import { built, type State } from './state'
+import { greatSite } from './ui/works'
 import { today } from './ui/calendar'
 import { nextNeed } from './ui/fief'
 
-const steps = ['woodcutter', 'quarry', 'house', 'farm', 'mill', 'bakery', 'market', 'mine', 'smithy']
+const steps = [
+  'woodcutter',
+  'quarry',
+  'house',
+  'farm',
+  'mill',
+  'bakery',
+  'market',
+  'mason',
+  'mine',
+  'kiln',
+  'smelter',
+  'smithy',
+  'drill',
+  'church',
+]
 /** What cannot wait, the most pressing first. The rest is small talk. */
-const news = ['raid', 'raid_lost', 'raid_won', 'hungry', 'cold', 'wedding', 'feast', 'title', 'proud']
+const news = [
+  'feud_march',
+  'feud_camp',
+  'feud_declare',
+  'feud_lost',
+  'feud_won',
+  'feud_oath',
+  'raid',
+  'raid_lost',
+  'raid_won',
+  'hungry',
+  'cold',
+  'wages',
+  'builder_lacks',
+  'wedding',
+  'feast',
+  'title',
+  'minster',
+  'proud',
+]
 const gossip = ['first_snow', 'winter_coming', 'harvest', 'letter', 'poor', 'rich', 'night']
 const minute = 60000
 
@@ -24,7 +59,7 @@ export class Vogt {
   private quiet = 0
   private ends = 0
   private chapter = -1
-  private stands = { castles: 0, standing: '', rescued: 0, raid: false, letter: '' }
+  private stands = { castles: 0, standing: '', rescued: 0, raid: false, letter: '', minsters: 0 }
 
   watch(a: App) {
     const s = a.state,
@@ -57,7 +92,7 @@ export class Vogt {
       if (since === undefined) continue
       const pressing = news.includes(when)
       if (now - since > (pressing ? minute / 2 : 8000)) this.due.delete(when)
-      else if (when.startsWith('raid') || (now > this.quiet && (pressing || !a.tool))) {
+      else if (/^(raid|feud)/.test(when) || (now > this.quiet && (pressing || !a.tool))) {
         this.due.delete(when)
         if (now - (this.said.get(when) ?? -1e9) < (pressing ? 2 : 20) * minute) continue
         this.said.set(when, now)
@@ -108,6 +143,7 @@ export class Vogt {
       rescued: r.rescued,
       raid: !!r.attack,
       letter: a.unread?.id ?? '',
+      minsters: s.towns[0].buildings.filter(b => b?.kind === 'minster' && built(b)).length,
     }
     this.stands = stands
     if (stands.raid) on.add('raid')
@@ -117,6 +153,30 @@ export class Vogt {
     if (r.feast) on.add(r.feast.house === null ? 'feast' : 'wedding')
     if (stands.standing !== old.standing) on.add('title')
     if (stands.castles > old.castles) on.add('proud')
+    if (stands.minsters > old.minsters) on.add('minster')
+    // Feuds speak for themselves first. The steward comments once the letter is put away.
+    const feud = r.feuds?.current,
+      letter = r.feuds?.letter
+    // Only when the letter could not open itself, say behind another dialog.
+    if (
+      feud?.stage === 'declared' &&
+      !feud.defied &&
+      letter &&
+      a.desk.feud !== letter.id &&
+      a.modal &&
+      a.modal !== 'feud'
+    )
+      on.add('feud_declare')
+    if (feud?.stage === 'gathered') on.add('feud_camp')
+    if (feud?.stage === 'marching') on.add('feud_march')
+    if (letter && !feud && a.modal !== 'feud') {
+      const tone = ({ beaten: 'feud_won', triumph: 'feud_lost', oath: 'feud_oath' } as Record<string, string>)[
+        letter.tone
+      ]
+      if (tone) on.add(tone)
+    }
+    if (s.towns[0].arrears > 0) on.add('wages')
+    if (r.works?.lacks != null && greatSite(a) >= 0) on.add('builder_lacks')
     if (stands.letter && stands.letter !== old.letter) on.add('letter')
     if (day.season === 3) on.add('first_snow')
     if (day.season === 2) on.add(day.month === 10 ? 'winter_coming' : 'harvest')

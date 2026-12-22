@@ -1,0 +1,174 @@
+import type { App } from '../app'
+import { built, engine, time, valour, type Job, type School, type Squad, type Troop } from '../state'
+import { action, can, describe, goods } from './icons'
+import { btn, meter, note, row } from './folio'
+
+export const troopKinds: Troop[] = ['spear', 'bow', 'rider', 'ram', 'sword', 'halberd', 'crossbow', 'gun']
+export const isTroop = (j: Job): j is Troop => (troopKinds as Job[]).includes(j)
+/** The recruiting page of the march, by arm of service. */
+export const musters: [string, Job[]][] = [
+  ['Fußvolk', ['spear', 'sword', 'halberd']],
+  ['Schützen', ['bow', 'crossbow']],
+  ['Reiter', ['rider']],
+  ['Gerät', ['ram', 'gun']],
+  ['Rüstung', ['shield', 'mail']],
+]
+/** Strengths in a few words, for the list and for the tooltip. */
+export const strengths: Partial<Record<Job, string>> = {
+  spear: 'gut gegen Reiter',
+  sword: 'gut gegen Fußvolk',
+  halberd: 'gut gegen Reiter und Rüstung',
+  bow: 'trifft weit, schwach im Nahkampf',
+  crossbow: 'durchschlägt Schild und Ring',
+  rider: 'schnell, stark im Anlauf',
+  ram: 'bricht Tore und Mauern',
+  gun: 'zerschlägt Mauern, braucht Pulver',
+  shield: 'fängt Pfeile ab',
+  mail: 'mildert jeden Hieb',
+}
+export const schools: Record<School, [string, string]> = {
+  wall: ['Standfest', 'Nimmt ein Fünftel weniger Schaden.'],
+  pace: ['Eilmarsch', 'Marschiert ein Viertel schneller.'],
+  blade: ['Waffenmeister', 'Schlägt ein Fünftel härter zu.'],
+}
+export const valourNames = ['', 'Bewährt', 'Veteranen']
+
+/** Coins all companies beyond the household ask for on each pay day. */
+export function wages(a: App) {
+  const m = a.catalog.march
+  if (!m) return 0
+  const pay = a.units
+    .map(u => a.catalog.orders.find(o => o.job === u.kind)?.wage ?? 0)
+    .sort((x, y) => x - y)
+    .slice(m.works.household)
+    .reduce((n, w) => n + w, 0)
+  return a.state.trial === 0 ? Math.ceil(pay / 2) : pay
+}
+/** The building a company or a piece of armour waits for. */
+export function needs(a: App, job: Job) {
+  const o = a.catalog.orders.find(o => o.job === job)!
+  const has = (k: 'drill' | 'smithy' | 'stable') => a.town.buildings.some(b => b?.kind === k && built(b))
+  if (o.march && isTroop(job) && !engine(job) && !has('drill')) return 'Übungsplatz nötig'
+  if (o.forge && !has('smithy')) return 'Schmiede nötig'
+  if (job === 'rider' && !has('stable')) return 'Marstall nötig'
+  return ''
+}
+/** The first ware of the price that the stores cannot give. */
+export function missing(a: App, price: number[]) {
+  const i = price.findIndex((n, j) => n > a.town.stock[j])
+  return i < 0 ? '' : 'Es fehlen ' + goods[i]
+}
+
+/** One line in the army list: name, number, state and life. */
+export function companyNote(u: Squad) {
+  if (u.wounded) return 'Verwundet · ' + time(u.wounded)
+  if (u.routed) return 'Auf der Flucht'
+  if (u.entrance) return 'Auf den Zinnen'
+  if (u.station !== null) return 'Zur Treppe'
+  if (u.lesson) return 'Übt ' + schools[u.lesson.school][0]
+  const marks = [
+    valourNames[valour(u)],
+    u.school ? schools[u.school][0] : '',
+    u.shield ? 'Schild' : '',
+    u.mail ? 'Kette' : '',
+  ].filter(Boolean)
+  return '№ ' + u.id + (marks.length ? ' · ' + marks.join(' · ') : '')
+}
+
+/** Drill, valour and pay of one company of the march. */
+export function companyPage(a: App, u: Squad) {
+  const m = a.catalog.march
+  if (!m) return ''
+  const lines: string[] = []
+  const v = valour(u)
+  lines.push(
+    '<div class="spread"><b>' +
+      (v ? valourNames[v] : 'Unerprobt') +
+      '</b><span>' +
+      (u.feats === 1 ? 'Ein Sieg' : u.feats ? u.feats + ' Siege' : 'Noch kein Sieg') +
+      '</span></div>' +
+      (v < 2
+        ? note(
+            v
+              ? 'Ab fünf Siegen Veteranen. Jede Stufe trifft härter und hält mehr aus.'
+              : 'Zwei Siege machen einen Trupp bewährt. Jede Stufe trifft härter und hält mehr aus.'
+          )
+        : '')
+  )
+  if (u.routed) lines.push(note('Der Trupp flieht zur Burg. Gebt ihm Zeit und Luft.'))
+  if (a.town.arrears > 0)
+    lines.push(
+      note(
+        'Der Sold ist offen. Ohne Lohn schlägt die Wache ein Fünftel schwächer zu, beim zweiten Mal geht ein Trupp.'
+      )
+    )
+  if (!engine(u.kind)) {
+    const ground = a.town.buildings.findIndex(b => b?.kind === 'drill' && built(b))
+    if (u.school)
+      lines.push(
+        '<div class="spread"><b>' + schools[u.school][0] + '</b><span>' + schools[u.school][1] + '</span></div>'
+      )
+    else if (u.lesson)
+      lines.push(
+        '<div class="spread"><b>Übt ' +
+          schools[u.lesson.school][0] +
+          '</b><span>' +
+          time(u.lesson.left) +
+          '</span></div>' +
+          meter(1 - u.lesson.left / m.works.lesson) +
+          note('Die Übung zählt nur auf dem Platz. Wer abberufen wird, macht später weiter.')
+      )
+    else {
+      const busy = a.units.some(w => w.lesson && w.lesson.site === ground)
+      const off =
+        ground < 0
+          ? 'Baut zuerst einen Übungsplatz.'
+          : busy
+            ? 'Auf dem Übungsplatz übt schon ein Trupp.'
+            : !can(m.works.tuition, a.town.stock)
+              ? missing(a, m.works.tuition) + '.'
+              : ''
+      lines.push(
+        '<h3>Übungsplatz · ' +
+          describe(m.works.tuition) +
+          '</h3>' +
+          '<div class="row schools">' +
+          (Object.keys(schools) as School[])
+            .map(k =>
+              action(
+                'teach:' + u.id + ':' + k,
+                schools[k][0] + ' lernen',
+                schools[k][0],
+                'choice',
+                !!off,
+                off || schools[k][1]
+              )
+            )
+            .join('') +
+          '</div>' +
+          (off ? note(off) : note('Eine Schule je Trupp. Die Übung dauert ' + time(m.works.lesson) + '.'))
+      )
+    }
+  }
+  return lines.join('')
+}
+
+/** Overview line for the garrison: count, sleeping places and pay. */
+export function rollCall(a: App) {
+  const pay = wages(a)
+  return (
+    '<div class="spread"><b>' +
+    a.units.length +
+    ' von ' +
+    a.catalog.maxArmy +
+    ' Trupps</b><span>' +
+    (pay ? 'Sold ' + pay + ' Taler je Zahltag' : 'Die Hauswache dient ohne Sold') +
+    '</span></div>' +
+    (a.town.arrears > 0
+      ? note('Der Sold ist ' + (a.town.arrears === 1 ? 'einmal' : a.town.arrears + '-mal') + ' ausgeblieben.') +
+        row(btn('panel:trade', 'Zum Markt'))
+      : '')
+  )
+}
+
+export const groupHead = (name: string) => '<h4 class="muster">' + name + '</h4>'

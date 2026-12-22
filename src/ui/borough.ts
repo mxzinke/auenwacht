@@ -1,8 +1,14 @@
 import type { App } from '../app'
 import { seasonIndex, season } from '../realm'
-import { time } from '../state'
+import { time, type Kind } from '../state'
+import { knows } from './doors'
 import { action, can, cost, describe, svg } from './icons'
 import { band, card, note, row } from './folio'
+
+/** Ashlar, charcoal and copper come to market with their makers. */
+const crafted: Kind[] = ['mason', 'kiln', 'smelter']
+/** The engine's sell deals: coins are the reward. */
+const sells = (i: number) => i < 4 || (i >= 8 && i < 11)
 
 const interest = [
   'Im Frühling bieten Bauleute mehr für Stein.',
@@ -16,27 +22,37 @@ export function exchange(a: App) {
     s = a.state,
     b = s.realm?.borough
   const quarter = m ? seasonIndex(s, m) % 4 : 0
-  const deals = a.catalog.trades
-    .map((d, i) => {
-      const price = [...d.price],
-        reward = [...d.reward]
-      if (m && b) {
-        const rates = m.borough.prices[quarter][Math.floor(b.trades[i] / m.borough.rounds)]
-        if (i < 4) reward[6] = rates[i]
-        else price[6] = rates[i]
-      }
-      const full = reward.some((n, j) => n + a.town.stock[j] > a.catalog.limit)
-      const label = describe(price) + ' gegen ' + describe(reward)
-      return action(
-        'trade:' + i,
-        label,
-        cost(price, a.town.stock) + svg('arrow') + cost(reward),
-        'deal',
-        full || !can(price, a.town.stock),
-        full ? 'Das Lager ist voll.' : label
-      )
-    })
-    .join('')
+  const deal = (i: number) => {
+    const d = a.catalog.trades[i]
+    const price = [...d.price],
+      reward = [...d.reward]
+    if (m && b) {
+      const rates = m.borough.prices[quarter][Math.floor(b.trades[i] / m.borough.rounds)]
+      if (sells(i)) reward[6] = rates[i]
+      else price[6] = rates[i]
+    }
+    const full = reward.some((n, j) => n + a.town.stock[j] > a.catalog.limit)
+    const label = describe(price) + ' gegen ' + describe(reward)
+    return action(
+      'trade:' + i,
+      label,
+      cost(price, a.town.stock) + svg('arrow') + cost(reward),
+      'deal',
+      full || !can(price, a.town.stock),
+      full ? 'Das Lager ist voll.' : label
+    )
+  }
+  const offered = a.catalog.trades.map((_, i) => i).filter(i => !b || i < 8 || knows(a, crafted[(i - 8) % 3]))
+  const deals =
+    b && offered.length > 8
+      ? '<h4 class="muster">Verkaufen</h4>' +
+        offered.filter(sells).map(deal).join('') +
+        '<h4 class="muster">Einkaufen</h4>' +
+        offered
+          .filter(i => !sells(i))
+          .map(deal)
+          .join('')
+      : offered.map(deal).join('')
   return (
     '<div class="exchange">' +
     deals +
@@ -60,7 +76,7 @@ export function kitchen(a: App) {
   const toMeal = m.borough.meal - (s.tick % m.borough.meal)
   const when = s.tick + toMeal,
     winter = Math.floor(when / (m.year / 4)) % 4 === 3
-  const basic = Math.ceil((t.residents + a.units.length) / (when < m.year / 4 ? 9 : 4))
+  const basic = Math.ceil((t.residents + a.units.length) / (when < m.year / 4 ? 9 : (m.rations[s.trial] ?? 4)))
   const fuel = winter ? Math.ceil(t.residents / 3) : 0
   const bread = [Math.ceil(basic / 2), basic, basic + Math.ceil(basic / 2)].map(n =>
     Math.max(1, n + (winter ? Math.ceil(t.residents / 10) : 0) - (s.realm!.guilds.until[0] > when ? 1 : 0))

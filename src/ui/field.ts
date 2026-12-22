@@ -16,7 +16,8 @@ import {
   type Fort,
 } from '../state'
 import { hash, tau } from '../world/random'
-import { time, bannerNames } from '../state'
+import { time, bannerNames, engine, ranged } from '../state'
+import { lordColours } from './feud'
 
 export const fortType = (t: Tool): t is Fort => t === 'timber' || t === 'stone' || t === 'gate'
 export const lineTool = (t: Tool) => t === 'road' || fortType(t)
@@ -207,11 +208,30 @@ export class Minimap {
       b.fillRect(-9, -9, 18, 18)
       b.restore()
     })
+    const feud = s.realm?.feuds.current
+    const banner = feud ? lordColours[a.catalog.march!.feuds.lords[feud.lord].key] : ''
+    if (feud?.camp && feud.stage !== 'marching') {
+      const [x, y] = this.xy(feud.camp)
+      b.beginPath()
+      b.moveTo(x, y - 13)
+      b.lineTo(x - 12, y + 9)
+      b.lineTo(x + 12, y + 9)
+      b.closePath()
+      b.fillStyle = '#2a1a10'
+      b.fill()
+      b.beginPath()
+      b.moveTo(x, y - 9)
+      b.lineTo(x - 8, y + 6)
+      b.lineTo(x + 8, y + 6)
+      b.closePath()
+      b.fillStyle = banner
+      b.fill()
+    }
     for (const u of s.squads)
       if (u.hp) {
         const [x, y] = this.xy(u.at)
         circle(b, x, y, 6, '#3b241b')
-        circle(b, x, y, 4.2, col[u.side])
+        circle(b, x, y, 4.2, feud?.attackers.includes(u.id) ? banner : col[u.side])
       }
     const w = innerWidth,
       h = innerHeight
@@ -242,9 +262,19 @@ export class Minimap {
 
 const zoneNames = ['Wiese', 'Wald', 'Steinvorkommen', 'Erzader', 'Wasser', 'Ackerboden', 'Fels', 'Brücke']
 export function labelAt(a: App, at: Point) {
-  return zoneNames[a.world.landscape.zone(...at)]
+  const zone = a.world.landscape.zone(...at)
+  return zone === 3 ? veinName(a.catalog.ground, at) : zoneNames[zone]
 }
 
+/** The march names the metal of each ore body. */
+export const metals = ['Eisen', 'Kupfer', 'Silber']
+export function veinName(g: Ground, p: Point) {
+  const near = g.veins?.reduce<{ at: Point; metal: number } | undefined>(
+    (best, v) => (!best || dist(v.at, p) < dist(best.at, p) ? v : best),
+    undefined
+  )
+  return near && dist(near.at, p) < 9 ? metals[near.metal] + 'ader' : zoneNames[3]
+}
 export class Overlay {
   private ctx: CanvasRenderingContext2D
   private scale = 1
@@ -359,7 +389,7 @@ export class Overlay {
           if ((!march && mirror(p, a.side)[0] > 16) || placed.some(q => dist(p, q) < (zone === 1 ? 11 : 7))) continue
           placed.push(p)
           this.ring(p, zone === 3 || zone === 2 ? 7 : zone === 1 ? 5 : 4, '#ffe07ba9', '#e8c9521f', 1.3)
-          this.label(p, zoneNames[zone], '#d6b45e', 0.7)
+          this.label(p, zone === 3 ? veinName(n, p) : zoneNames[zone], '#d6b45e', 0.7)
         }
     }
     if (a.panel === 'paths' || a.tool === 'road') {
@@ -527,14 +557,21 @@ export class Overlay {
           }
           if (u.kind === 'spear' && !u.holding && !u.target && (!u.path.length || u.post))
             this.ring(u.post ?? u.at, 6.5, '#b3edbe87', '#91ed9110', 1.2)
-          if (u.kind === 'bow') this.ring(u.at, u.entrance ? 11 : 8, '#fce5a499', '#ffdc7f10', 1.2)
+          if (ranged(u.kind))
+            this.ring(
+              u.at,
+              (u.kind === 'gun' ? 14 : u.kind === 'crossbow' ? 9.5 : 8) + (u.entrance ? 3 : 0),
+              '#fce5a499',
+              '#ffdc7f10',
+              1.2
+            )
         }
         if (showArmy || selected || u.side !== a.side) {
           const [x, y] = a.world.screen(u.at, u.kind === 'rider' ? 2.42 : 1.54, a.world.landscape.soldierY(u))
           c.fillStyle = '#11212c'
           c.fillRect(x - 17, y - 5, 34, 6)
           c.fillStyle = selected ? '#ffe38b' : col
-          c.fillRect(x - 16, y - 4, (32 * u.hp) / (u.kind === 'ram' ? 150 : 120), 3.7)
+          c.fillRect(x - 16, y - 4, (32 * u.hp) / (engine(u.kind) ? 150 : 120), 3.7)
           if (u.charge) {
             c.fillStyle = u.charge >= 600 ? '#ffb431' : '#f8ead2'
             c.fillRect(x - 16, y + 2, (32 * u.charge) / 600, 2.4)
