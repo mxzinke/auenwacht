@@ -1,0 +1,525 @@
+{
+  "adelgund_01": { "take": 0, "kbps": 31 },
+  "adelgund_02": { "take": 0, "kbps": 31 },
+  "adelgund_03": { "take": 0, "kbps": 31 },
+  "adelgund_04": { "take": 0, "kbps": 31 },
+  "adelgund_05": { "take": 0, "kbps": 31 },
+  "adelgund_06": { "take": 0, "kbps": 31 },
+  "adelgund_07": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Mein Hauptmann sucht ab heute eine neue Stelle ... Als Zielscheibe."
+  },
+  "adelgund_08": { "take": 0, "kbps": 31 },
+  "adelgund_09": { "take": 0, "kbps": 31 },
+  "anselm_01": { "take": 0, "kbps": 31 },
+  "anselm_02": { "take": 0, "kbps": 31 },
+  "anselm_03": { "take": 0, "kbps": 48 },
+  "anselm_04": { "take": 0, "kbps": 31 },
+  "baker_f_08": {
+    "take": 30,
+    "kbps": 31,
+    "style": "crowd_03",
+    "delivery": "Wer in meine Backstube einbricht, lernt mein Nudelholz kennen!"
+  },
+  "baker_f_09": {
+    "take": 30,
+    "kbps": 31,
+    "style": "crowd_03",
+    "delivery": "Gewonnen! Die Wache hat mit meinen alten Semmeln geworfen!"
+  },
+  "baker_f_11": { "take": 20, "kbps": 31, "style": "crowd_03" },
+  "baker_f_13": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Riecht Ihr das?! So duftet es, wenn Korn in den Himmel kommt!"
+  },
+  "baker_f_14": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Hier wird nicht gerauft! Erst austrinken, dann raufen! Und zwar draußen!"
+  },
+  "child_05": { "take": 20, "kbps": 31, "style": "crowd_06" },
+  "child_06": { "take": 10, "kbps": 31, "delivery": "Schnee! Darf ich dem Vogt welchen in den Kragen stecken?!" },
+  "child_08": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Ich habe keine Angst! Ich halte Mutter nur fest ... damit sie bleibt."
+  },
+  "child_11": { "take": 10, "kbps": 31, "delivery": "Hihihi! Noch einmal! Nein, wartet ... Jetzt!" },
+  "child_14": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Ich habe die Fackeln zuerst gesehen! Ich war gar nicht im Bett! ... Aber das verrate ich nicht!"
+  },
+  "craftsman_01": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Der Baum war hundert Jahre alt ... Ich habe mich vorher entschuldigt."
+  },
+  "craftsman_04": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Ich schmiede mein Glück selbst! ... Heute ist es ein Hufeisen geworden."
+  },
+  "craftsman_05": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Zwei heiße Eisen im Feuer ... und eines davon ist mein Ärmel!"
+  },
+  "craftsman_13": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Holt meinen Hammer! Nein, den großen! Nein, den mit dem Namen!"
+  },
+  "craftsman_17": { "take": 44, "kbps": 31, "delivery": "Weiter so! Und ich stelle Euch die Boilen in Rechnung!" },
+  "craftsman_18": { "take": 0, "kbps": 31 },
+  "craftsman_19": { "take": 0, "kbps": 31 },
+  "craftsman_20": { "take": 0, "kbps": 31 },
+  "craftsman_21": { "take": 0, "kbps": 31 },
+  "craftsman_22": { "take": 0, "kbps": 31 },
+  "craftsman_23": { "take": 0, "kbps": 31 },
+  "craftsman_24": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Korn, Hopfen, Wasser! Und Geduld! Die Geduld trinke ich meistens schon vorher aus!"
+  },
+  "craftsman_25": { "take": 0, "kbps": 31, "delivery": "Ja! Ich habe mir die Füße gewaschen! Ostern erst!" },
+  "craftsman_26": { "take": 0, "kbps": 31 },
+  "craftsman_27": { "take": 0, "kbps": 31 },
+  "craftsman_28": {
+    "take": 42,
+    "kbps": 31,
+    "delivery": "Fragt, lieber nicht, was in der Wurst ist! Ich frage auch nicht, was in Euren Briefen steht."
+  },
+  "craftsman_29": { "take": 0, "kbps": 31 },
+  "craftsman_30": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Seht Ihr mein Schild?! Meister! Meine Frau sagt trotzdem, ich soll die Füße abputzen!"
+  },
+  "craftsman_31": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Meister zu sein ist wie früher. Nur schauen jetzt alle zu ... wenn ich mir auf den Daumen haue."
+  },
+  "farmer_f_02": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Mein Mann führt den Pflug. Und ich führe meinen Mann! So bleibt die Furche gerade."
+  },
+  "farmer_f_04": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Aus einer Rübe koche ich drei Suppen ... Für die vierte brauche ich Hoffnung."
+  },
+  "farmer_f_05": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Daheim ist es so kalt! Die Ziege schläft jetzt in der Mitte."
+  },
+  "farmer_f_12": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Schön ... Wenn Ihr schon dasteht ... dort drüben ist der Melkschemel!"
+  },
+  "farmer_f_13": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Zehn Finger! Alle noch da! In diesem Beruf ist das ein Meisterbrief!"
+  },
+  "farmer_f_14": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Sieben Schritt hoch, die Stangen! Mein Mann hält unten fest ... und gibt oben Ratschläge!"
+  },
+  "farmer_f_15": { "take": 0, "kbps": 31, "delivery": "Die Stare haben schon gekostet! Sie sagen, noch eine Woche!" },
+  "farmer_f_16": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Treten! Treten! Treten! Und wer hinfällt, kommt eben ins nächste Fass!"
+  },
+  "farmer_f_17": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Das da ist Berta! Sie führt die Herde. Eigentlich führt sie auch den Hof!"
+  },
+  "farmer_f_18": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Mein Mann küsst mich nur bei Westwind! Bei Ostwind küsst mich keiner!"
+  },
+  "farmer_f_19": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Blau ist teuer, Rot ist teurer! Grau gibt es umsonst! Das macht das Schaf!"
+  },
+  "farmer_f_20": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Ich zähle die Säcke jeden Abend. Einer fehlt immer! Es ist jedes Mal der, auf dem ich sitze!"
+  },
+  "farmer_m_12": { "take": 10, "kbps": 31, "delivery": "Wenn Ihr mich weiter so stupst ... fange ich an zu keimen!" },
+  "farmer_m_13": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Hopfen zupfen macht müde! Ich ruhe mich deshalb schon vorher aus!"
+  },
+  "farmer_m_14": { "take": 0, "kbps": 31 },
+  "farmer_m_15": { "take": 0, "kbps": 31 },
+  "farmer_m_16": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Im Speicher wohnen neun Mäuse und eine Katze. Seit dem Winter ... sind alle zehn befreundet."
+  },
+  "fisher_01": { "take": 10, "kbps": 31, "delivery": "Leise ... Der Hecht glaubt, ich sei eine Weide." },
+  "fisher_02": { "take": 0 },
+  "fisher_11": { "take": 10, "kbps": 31, "delivery": "Zappelt nicht so ... sonst kommt Ihr mit ins Netz!" },
+  "gerlind_01": { "take": 0, "kbps": 31 },
+  "gerlind_02": { "take": 0, "kbps": 31 },
+  "gerlind_03": { "take": 0, "kbps": 31 },
+  "gerlind_04": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Da bin ich wieder! Die Räuber haben jetzt einen Dienstplan! Und einen Abort! Himmel noch mal!"
+  },
+  "guard_04": { "take": 0 },
+  "guard_07": {
+    "take": 20,
+    "kbps": 31,
+    "style": "shout_06",
+    "delivery": "Haltet die Reihe! Und wer hat schon wieder meinen linken Handschuh?!"
+  },
+  "guard_08": {
+    "take": 30,
+    "kbps": 31,
+    "style": "shout_06",
+    "delivery": "Sie sind in der Überzahl?! Gut! Dann trifft man sie leichter!"
+  },
+  "guard_09": {
+    "take": 20,
+    "kbps": 31,
+    "style": "shout_06",
+    "delivery": "Gewonnen! Morgen erzähle ich es größer! Übermorgen stimmt kaum noch etwas!"
+  },
+  "guard_19": { "take": 0, "kbps": 31 },
+  "guard_20": { "take": 0, "kbps": 31 },
+  "guard_21": { "take": 0, "kbps": 31 },
+  "guard_22": { "take": 0, "kbps": 31 },
+  "guard_23": {
+    "take": 20,
+    "kbps": 48,
+    "style": "shout_06",
+    "delivery": "Was?! Ihr müsst LAUTER reden! Ich stehe neben der Büchse!"
+  },
+  "guard_24": {
+    "take": 0,
+    "kbps": 31,
+    "style": "shout_06",
+    "delivery": "FEUER am Dach! Wer einen Eimer hat, läuft! Wer keinen hat, läuft auch!"
+  },
+  "guard_25": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Ein sprechendes Fass?! Zwanzig Jahre Dienst ... und dann ein sprechendes Fass!"
+  },
+  "guard_26": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Der Sack?! Das ist Wäsche. Sehr schwere Wäsche! Sie riecht nur zufällig nach Brot!"
+  },
+  "guard_27": {
+    "take": 30,
+    "kbps": 31,
+    "style": "shout_03",
+    "delivery": "Lasst mich los! Ich wollte das Mehl nur spazieren tragen!!"
+  },
+  "kunz_01": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "He! Ihr da in der Burg! Ich bin Kunz! Ich nehme alles, was glänzt ... und den Käse!"
+  },
+  "kunz_02": { "take": 0, "kbps": 31 },
+  "kunz_03": { "take": 0, "kbps": 31 },
+  "kunz_04": { "take": 0, "kbps": 31, "delivery": "Männer, vorwärts! Nein! Die andere Richtung!" },
+  "kunz_05": { "take": 0, "kbps": 31 },
+  "kunz_06": { "take": 0, "kbps": 31 },
+  "kunz_07": { "take": 0, "kbps": 31 },
+  "kunz_08": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Gewonnen?! Ich habe noch nie gewonnen! Was macht man denn da jetzt?!"
+  },
+  "kunz_09": { "take": 0, "kbps": 31 },
+  "kunz_10": { "take": 0, "kbps": 31 },
+  "kunz_11": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Er sagt, mein Lager ist schief! Er hat es ausgemessen! Mach, dass er aufhört! Ich gehe runter mit dem Preis!"
+  },
+  "kunz_12": { "take": 0, "kbps": 31 },
+  "merchant_03": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Ein Händler braucht gute Ware, gute Beine ... und ein schlechtes Gedächtnis."
+  },
+  "merchant_14": {
+    "take": 20,
+    "kbps": 31,
+    "style": "wulf",
+    "delivery": "Zwölf Fässer! Bester Inhalt! Was drin ist?! Überraschung! ... Ich meine Wein!"
+  },
+  "merchant_15": {
+    "take": 31,
+    "kbps": 31,
+    "style": "wulf",
+    "delivery": "Ge niest? Das Fass?! Ach! Das Holz arbeitet! Gutes Holz, sehr gesund!"
+  },
+  "merchant_16": {
+    "take": 20,
+    "kbps": 31,
+    "style": "wulf",
+    "delivery": "Macht auf, werte Herrschaft! Die Ware wird unruhig! Ich meine, warm!"
+  },
+  "merchant_17": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Anschreiben?! Gern! Ich schreibe Euren Namen gleich an die Wand! Ganz groß!"
+  },
+  "miller_01": { "take": 10, "kbps": 31, "delivery": "Der Wind macht die Arbeit ... ich mache das Gesicht dazu!" },
+  "miller_06": { "take": 0 },
+  "miller_09": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Der Speicher ist voller Säcke! Der älteste davon ... steht vor Euch!"
+  },
+  "monk_03": { "take": 10, "kbps": 31, "delivery": "Gott sieht alles! Und den Rest sieht der Abt!" },
+  "monk_04": { "take": 0 },
+  "monk_07": { "take": 0 },
+  "monk_14": { "take": 0, "kbps": 31 },
+  "old_m_01": { "take": 11, "kbps": 31 },
+  "old_m_02": { "take": 11, "kbps": 31 },
+  "old_m_03": { "take": 11, "kbps": 31 },
+  "old_m_04": { "take": 11, "kbps": 31 },
+  "old_m_05": { "take": 11, "kbps": 31 },
+  "old_m_06": { "take": 11, "kbps": 31 },
+  "old_m_07": { "take": 11, "kbps": 31 },
+  "old_m_08": { "take": 11, "kbps": 31 },
+  "old_m_09": { "take": 11, "kbps": 31 },
+  "old_m_10": { "take": 11, "kbps": 31 },
+  "old_m_11": { "take": 11, "kbps": 31 },
+  "old_m_12": { "take": 11, "kbps": 31 },
+  "ottokar_01": { "take": 0, "kbps": 31 },
+  "ottokar_02": { "take": 0, "kbps": 31 },
+  "ottokar_03": { "take": 0, "kbps": 48 },
+  "ottokar_04": { "take": 0, "kbps": 48 },
+  "ottokar_05": { "take": 0, "kbps": 31 },
+  "ottokar_06": { "take": 0, "kbps": 48 },
+  "ottokar_07": { "take": 0, "kbps": 31 },
+  "ottokar_08": { "take": 0, "kbps": 31 },
+  "ottokar_09": { "take": 0, "kbps": 31 },
+  "pankraz_01": { "take": 0, "kbps": 31 },
+  "pankraz_02": { "take": 0, "kbps": 31 },
+  "pankraz_03": { "take": 0, "kbps": 31 },
+  "pankraz_04": { "take": 0, "kbps": 31 },
+  "pankraz_05": { "take": 0, "kbps": 31 },
+  "pankraz_06": { "take": 0, "kbps": 31, "delivery": "Halt! Halt! Ich bin ein Mann des Friedens! ... Seit eben!" },
+  "pankraz_07": { "take": 0, "kbps": 31 },
+  "pankraz_08": { "take": 0, "kbps": 31 },
+  "pankraz_09": { "take": 0, "kbps": 31 },
+  "steward_03": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Fangen wir mit Holz an! Der Wald steht herum ... und zahlt keine Steuern."
+  },
+  "steward_05": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Die Leute brauchen ein Haus. Unter freiem Himmel ... schläft nur der Dichter gern."
+  },
+  "steward_09": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Baut einen Markt. Wo gehandelt wird, wird nicht gerauft ... Meistens."
+  },
+  "steward_12": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Der See ist voller Fische! Eine Fischerhütte ... und der Freitag ist gerettet!"
+  },
+  "steward_13": {
+    "take": 20,
+    "kbps": 31,
+    "style": "shout_06",
+    "delivery": "Räuber im Anmarsch! Ruft die Wache! Sie ist wach! Ich habe nachgesehen!"
+  },
+  "steward_14": {
+    "take": 20,
+    "kbps": 31,
+    "style": "shout_06",
+    "delivery": "Sie laufen! Einer hat sogar seinen Stiefel dagelassen! ... Er passt mir leider nicht!"
+  },
+  "steward_18": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Das Brot geht zur Neige ... Die Leute grüßen noch. Aber schon etwas kürzer."
+  },
+  "steward_21": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Man erhebt Euch im Rang! Ich verneige mich also ab heute ... ein Stück tiefer."
+  },
+  "steward_23": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Es wird geheiratet! Zwei Häuser, ein Bund ... und mindestens drei beleidigte Tanten!"
+  },
+  "steward_33": {
+    "take": 10,
+    "kbps": 31,
+    "delivery": "Der letzte Vogt wurde auch so oft gerufen ... Er züchtet jetzt Bienen."
+  },
+  "steward_34": { "take": 0, "kbps": 31 },
+  "steward_35": { "take": 0, "kbps": 31 },
+  "steward_36": { "take": 0, "kbps": 31 },
+  "steward_37": { "take": 0, "kbps": 31 },
+  "steward_38": { "take": 0, "kbps": 31 },
+  "steward_39": { "take": 0, "kbps": 48 },
+  "steward_40": {
+    "take": 20,
+    "kbps": 31,
+    "style": "shout_06",
+    "delivery": "Sie lagern an der Straße! Wer jetzt ausrückt, trifft sie noch in Unterhosen!"
+  },
+  "steward_41": {
+    "take": 20,
+    "kbps": 31,
+    "style": "shout_06",
+    "delivery": "Sie kommen! Alle ans Tor! Der Koch auch! Er hat die größten Messer!"
+  },
+  "steward_42": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Gesiegt! Ich habe die Lage die ganze Zeit ... vom Keller aus geleitet."
+  },
+  "steward_43": { "take": 0, "kbps": 31 },
+  "steward_44": { "take": 0, "kbps": 31 },
+  "steward_45": { "take": 0, "kbps": 31 },
+  "steward_46": { "take": 0, "kbps": 31 },
+  "steward_47": { "take": 0, "kbps": 31 },
+  "steward_48": {
+    "take": 0,
+    "kbps": 31,
+    "style": "shout_06",
+    "delivery": "DIEBE! Einer trägt unser Mehl, der andere meinen Mantel! Haltet zuerst den Mantel auf!"
+  },
+  "steward_49": {
+    "take": 0,
+    "kbps": 31,
+    "style": "shout_06",
+    "delivery": "FEUER! Eimer her! Leute her! Und jemand rettet bitte die Rechnungsbücher!"
+  },
+  "steward_50": {
+    "take": 0,
+    "kbps": 31,
+    "style": "shout_06",
+    "delivery": "Da unten schleichen Leute mit Fackeln herum! Pilger sind das nicht. Die singen immer!"
+  },
+  "steward_51": { "take": 0, "kbps": 31 },
+  "steward_52": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Sie haben unseren Baumeister entführt! Die armen Räuber wissen noch nicht ... was sie da haben!"
+  },
+  "steward_53": { "take": 0, "kbps": 31 },
+  "steward_54": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Ihre Würste gehören uns! Ein Heer ohne Frühstück ... ist nur ein sehr langer Spaziergang!"
+  },
+  "steward_55": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Alles wieder da! Sogar ein Sack mehr als vorher! Fragt nicht. Zählt einfach weiter!"
+  },
+  "steward_56": { "take": 0, "kbps": 31 },
+  "steward_57": { "take": 0, "kbps": 31 },
+  "steward_58": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Bier fürs feindliche Lager! Morgen greifen sie an, sagen sie! Oder übermorgen? Oder wen noch gleich?"
+  },
+  "steward_59": {
+    "take": 57,
+    "kbps": 31,
+    "delivery": "Die Gerberei steht im Wind! Drei Familien haben gefragt, ob wir auch Burgen ... weiter weg haben!"
+  },
+  "steward_60": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Zwei Mahlzeiten noch ... dann kratzen wir am Topf. Und der Topf ist auch schon alt."
+  },
+  "steward_61": {
+    "take": 0,
+    "kbps": 31,
+    "style": "shout_06",
+    "delivery": "Der Ort hungert, Herrschaft! Fisch! Markt! Schmale Kost! Egal was! Nur bitte sofort!"
+  },
+  "steward_62": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Alle satt! Der Kleine vom Müller hat zum ersten Mal seit Wochen wieder gerülpst!"
+  },
+  "steward_63": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Die Kammern sind randvoll! Ich habe heute eine Rübe im Bett gefunden!"
+  },
+  "steward_64": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Die Truhe geht nicht mehr zu! Ich sitze gerade darauf. Baut die Burg aus! Bitte!"
+  },
+  "steward_65": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Seht nur! Die Linde treibt aus! Da oben hängt jetzt etwas, worauf wir stolz sein dürfen!"
+  },
+  "steward_66": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Eine Zunft bittet um ihren Brief! Zwei Vorrechte zur Wahl! Lest auch das Kleingedruckte ... Ich habe es geschrieben!"
+  },
+  "steward_67": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Ein neues Meisterschild! Der Meister grüßt jetzt nur noch halb so tief!"
+  },
+  "steward_68": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Es wird ein mageres Jahr. Legt Korn zurück ... solange der Markt noch lächelt."
+  },
+  "steward_69": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Ein fettes Jahr steht ins Haus! Wir brauchen mehr Dach, mehr Säcke ... und mehr Katzen!"
+  },
+  "ulrich_01": { "take": 0, "kbps": 31 },
+  "ulrich_02": { "take": 0, "kbps": 31 },
+  "ulrich_03": { "take": 0, "kbps": 31 },
+  "ulrich_04": { "take": 0, "kbps": 31 },
+  "wulf_01": { "take": 0, "kbps": 31 },
+  "wulf_02": { "take": 0, "kbps": 31 },
+  "wulf_03": { "take": 0, "kbps": 31 },
+  "wulf_04": { "take": 0, "kbps": 31 },
+  "wulf_05": { "take": 0, "kbps": 31 },
+  "wulf_06": {
+    "take": 0,
+    "kbps": 31,
+    "delivery": "Schlamm?! In meinem Bart?! Das werdet Ihr bereuen ... sobald ich gebadet habe!"
+  },
+  "wulf_07": { "take": 0, "kbps": 31 },
+  "wulf_08": { "take": 0, "kbps": 31 },
+  "wulf_09": { "take": 0, "kbps": 31 }
+}

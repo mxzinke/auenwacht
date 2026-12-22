@@ -13,7 +13,8 @@
   },
   "craftsman": {
     "instruct": "German master craftsman, man around fifty. Deep, rough, resonant bass voice, low and even pitch throughout, dry and proud, gruff but friendly, never raises his voice, speaks slowly with weight.",
-    "text": "Gutes Holz erkennt man am Klang. Schlechte Kundschaft übrigens auch, die klopft nämlich nie an."
+    "text": "Gutes Holz erkennt man am Klang. Schlechte Kundschaft übrigens auch, die klopft nämlich nie an.",
+    "reference": 1
   },
   "miller": {
     "instruct": "German miller, stout jovial man in his fifties. Round, chubby, breathy tenor-baritone voice, chuckling, cosy, a bit dusty, unhurried.",
@@ -28,12 +29,13 @@
     "text": "Die Nacht war ruhig. Ein Fuchs, zwei Betrunkene, und einer davon war mein Hauptmann."
   },
   "old_f": {
-    "instruct": "Very old German village woman, around eighty. Thin, creaky, slightly trembling high voice, mischievous and wise, slow pace, warm grandmotherly.",
+    "instruct": "Frail German village grandmother, eighty-five years old. Audibly elderly, papery thin, gently wavering and creaking, short uneven breaths. A sharp little smile at the end. Clear, intimate speech.",
     "text": "Ach, mein Kind, ich habe schon drei Burgherren überlebt. Der erste war der höflichste."
   },
   "old_m": {
-    "instruct": "Very old German man, around eighty. Hoarse, raspy, brittle voice, slow and thoughtful with small sighs, stubborn and humorous.",
-    "text": "Früher war der Winter länger, der Weg steiler und das Bier dünner. Ihr habt es gut, glaubt mir."
+    "instruct": "Very old German man of ninety, weathered and hoarse. Brittle gravel in a faded, airy voice, slow and stubborn. Audible age, pauses to catch his breath, amused by his own joke.",
+    "text": "Früher war der Winter länger, der Weg steiler und das Bier dünner. Ihr habt es gut, glaubt mir.",
+    "reference": 3
   },
   "child": {
     "instruct": "German child, a cheeky girl about eight years old. High, bright, clear childlike voice, curious and excited, playful, natural.",
@@ -58,5 +60,43 @@
   "bandit": {
     "instruct": "German highway robber, man in his forties. Very rough, gravelly, rasping low voice, scruffy and surly, menacing in a comical way, drawling, a rogue with humour.",
     "text": "Ihr geht hier nicht vorbei, ohne etwas dazulassen. Ein Beutel wäre schön. Eine Wurst tut es auch."
+  },
+  "kunz": {
+    "instruct": "A rowdy German male bandit chief of forty. Loud hoarse rasp with a huge goofy grin, boisterous and thick-headed, gleefully shouting to a castle across a ditch. Big jumps in pitch and an explosive laugh.",
+    "text": "He, ihr da oben! Her mit dem Geld! Und dem Schinken! Ha!"
+  },
+  "wulf": {
+    "instruct": "Male adult German man around thirty, unmistakably masculine ringing stage tenor with elegant precise diction. An unbearably self-satisfied aristocrat. Warm resonant chest voice, languid boast, laughs delightedly at his own wit.",
+    "text": "Ich bin Ritter Wulf! Der schönste Mann im ganzen Land. Ha!",
+    "reference": 3
+  },
+  "adelgund": {
+    "instruct": "German countess, woman of sixty, dark low contralto, icy measured disdain. Cutting precise consonants, close, very calm and dangerous. Delighted at a cruel joke, never loud.",
+    "text": "Wie reizend. Ihr habt eine Burg. Noch habt Ihr sie."
+  },
+  "pankraz": {
+    "instruct": "German male baritone of sixty, heavy round warm plummy vowels, rich throaty old monk singing a blessing. Slow, oily and self-important, with a satisfied little lip smack.",
+    "text": "Ach, mein Kind! Gesegnet sei der Braten. Und die Soße!",
+    "reference": 2
+  },
+  "ottokar": {
+    "instruct": "German man aged sixty, massive iron duke, very deep resonant basso profondo, dark gravel and steel, ominously slow. Clipped commands with long silences. Real menace without shouting.",
+    "text": "Öffnet das Tor. Ich sage es nur einmal. Dann fällt es.",
+    "reference": 1
+  },
+  "ulrich": {
+    "instruct": "Old German man of seventy-five. Dry reedy weathered voice, precise clipped diction. A deliberate master craftsman, slow, dryly amused by fools.",
+    "text": "Zwei Finger breit. Haargenau. Ich habe nachgemessen.",
+    "reference": 1
+  },
+  "gerlind": {
+    "instruct": "German woman foreman of forty, chesty bright carrying voice. Fast energetic commands in the open air, earthy warm laugh, cheeky and confident.",
+    "text": "Hoch damit! Noch ein Stück! Ha, geht doch, meine Herren!",
+    "reference": 1
+  },
+  "anselm": {
+    "instruct": "Young German man in his early twenties. Light airy tender tenor, soft, dreamy and awestruck, a smile of sudden enthusiasm bursting into his voice.",
+    "text": "Seht nur, wie das Licht dort fällt! Genau so soll es sein.",
+    "reference": 1
   }
 }

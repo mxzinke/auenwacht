@@ -1,8 +1,9 @@
 /** Klangkulisse von Auenwacht: Aufnahmen, eine eigene Partitur und gesprochene Zeilen. Alles davon lädt erst,
  * wenn es gebraucht wird; bis dahin und ohne Netz springen im Browser erzeugte Klänge ein. */
 
+import type { State, Point, Arm } from './state'
 import { Ambience } from './ambience'
-import type { Surroundings } from './hearing'
+import { mischief, weapon, type Surroundings } from './hearing'
 import { Recordings, type Shot } from './recordings'
 import { Score } from './score'
 import { Soundings, type Near } from './soundings'
@@ -17,7 +18,20 @@ export interface Mix {
 export const levels: Mix = { land: 85, song: 65, signals: 80, voices: 85 }
 
 export type Cue =
-  'leaf' | 'letter' | 'click' | 'build' | 'ready' | 'trade' | 'warning' | 'bow' | 'hit' | 'win' | 'lose'
+  | 'quench'
+  | 'barrel'
+  | 'alarmdog'
+  | 'leaf'
+  | 'letter'
+  | 'click'
+  | 'build'
+  | 'ready'
+  | 'trade'
+  | 'warning'
+  | 'bow'
+  | 'hit'
+  | 'win'
+  | 'lose'
 
 type Sound = [at: number, from: number, to: number, decay: number, gain: number, attack?: number]
 interface CueSound {
@@ -31,11 +45,10 @@ interface CueSound {
 }
 
 const CUES: Record<Cue, CueSound> = {
-  click: {
-    gap: 0.05,
-    tones: [[0, 520, 330, 0.05, 0.07]],
-    puffs: [[0, 1400, 900, 0.025, 0.05]],
-  },
+  quench: { gap: 0.45 },
+  barrel: { gap: 0.65 },
+  alarmdog: { gap: 3 },
+  click: { gap: 0.05, tones: [[0, 520, 330, 0.05, 0.07]], puffs: [[0, 1400, 900, 0.025, 0.05]] },
   build: {
     // drei ungleiche Hammerschläge
     gap: 0.25,
@@ -86,22 +99,19 @@ const CUES: Record<Cue, CueSound> = {
       [0.42, 217, 220, 0.75, 0.09, 0.09],
     ],
   }, // fernes Horn
-  bow: {
-    gap: 0.11,
-    tones: [[0, 200, 120, 0.09, 0.08]],
-    puffs: [[0.015, 2600, 900, 0.14, 0.06]],
-  },
-  hit: {
-    gap: 0.09,
-    tones: [[0, 150, 70, 0.12, 0.16]],
-    puffs: [[0, 900, 350, 0.07, 0.13]],
-  },
+  bow: { gap: 0.11, tones: [[0, 200, 120, 0.09, 0.08]], puffs: [[0.015, 2600, 900, 0.14, 0.06]] },
+  hit: { gap: 0.09, tones: [[0, 150, 70, 0.12, 0.16]], puffs: [[0, 900, 350, 0.07, 0.13]] },
   win: { gap: 3, plucks: [50, 57, 62, 66, 69, 74, 78], spacing: 0.14 },
   lose: { gap: 3, plucks: [65, 64, 60, 57, 50], spacing: 0.34 },
 }
 
 /** Aufnahmen für dieselben Anlässe: Klang, Lautstärke, Einsätze in Sekunden. */
 const STRUCK: Partial<Record<Cue, { shots: Shot[]; gain: number; at?: number[] }>> = {
+  leaf: { shots: ['leaf'], gain: 0.118 },
+  letter: { shots: ['letter'], gain: 0.163 },
+  quench: { shots: ['quench'], gain: 0.145 },
+  barrel: { shots: ['barrel'], gain: 0.14 },
+  alarmdog: { shots: ['alarmdog'], gain: 0.128 },
   click: { shots: ['tap'], gain: 0.075 },
   build: { shots: ['hammer'], gain: 0.11, at: [0, 0.21, 0.4] },
   warning: { shots: ['horn'], gain: 0.2 },
@@ -110,6 +120,12 @@ const STRUCK: Partial<Record<Cue, { shots: Shot[]; gain: number; at?: number[] }
 }
 /** Vieh antwortet mit einer Aufnahme: Name, Lautstärke, Tonhöhe. */
 const CALLS: Record<string, [Shot, number, number]> = {
+  dog: ['dog', 0.21, 1],
+  cat: ['cat', 0.22, 1],
+  goat: ['goat', 0.23, 1],
+  pig: ['pig', 0.27, 1],
+  cow: ['cow', 0.25, 0.97],
+  heifer: ['cow', 0.24, 1.14],
   hen: ['hen', 0.3, 1],
   rooster: ['rooster', 0.22, 1],
   goose: ['geese', 0.22, 1],
@@ -119,6 +135,7 @@ const CALLS: Record<string, [Shot, number, number]> = {
 const CALM: Surroundings = {
   season: null,
   raid: false,
+  feud: false,
   angle: 0.7,
   wood: 0.3,
   lake: false,
@@ -186,6 +203,9 @@ export class Soundscape {
   private phraseEnd = 0
   private progression = PROGRESSIONS[0]
   private readonly strings = new Map<number, AudioBuffer>()
+  private readonly lastArm = new Map<Arm, number>()
+  private readonly lastPrank = new Map<Shot, number>()
+  private callUntil = 0
   private readonly lastCue = new Map<Cue, number>()
 
   /** Aus einer Nutzergeste aufrufen; mehrfache Aufrufe sind unschädlich. */
@@ -198,10 +218,13 @@ export class Soundscape {
         const graph = createGraph(ctx)
         const recordings = (this.recordings = new Recordings(ctx))
         const score = (this.score = new Score(ctx, graph.volume))
-        this.ambience = new Ambience(ctx, recordings, graph.landscape, graph.birdsong)
-        this.speech = new Speech(ctx, graph.voices, graph.reverb, speaking => this.duck(speaking))
-        this.sources = new Soundings(ctx, graph.village, recordings, () => score.dance)
+        this.ambience = new Ambience(ctx, recordings, graph.landscape, graph.village, graph.birdsong)
+        this.speech = new Speech(ctx, graph.voices, graph.speechRoom, speaking => this.duck(speaking))
+        this.sources = new Soundings(ctx, graph.village, recordings, () => score.dance, graph.musicians)
         recordings.family('signals')
+        recordings.family('herald')
+        recordings.family('siege')
+        recordings.family('raids')
         this.graph = graph
         present = this
         this.mix(this.volume)
@@ -222,6 +245,7 @@ export class Soundscape {
     glide(ctx, landscape, values.land * 0.012, 0.16)
     glide(ctx, birdsong, values.land * 0.012, 0.16)
     glide(ctx, volume, values.song * 0.013, 0.19)
+    this.band()
     glide(ctx, voices, values.voices * 0.006, 0.09)
   }
   /** Lässt jemanden eine Zeile aus voices.json sagen. Liefert die Dauer in Sekunden, 0 wenn es still bleibt.
@@ -233,6 +257,7 @@ export class Soundscape {
     return this.speech.say(id, manner)
   }
   private async call(id: string, { pan = 0, distance = 0 }: Manner = {}): Promise<number> {
+    if (!this.graph || this.graph.ctx.currentTime < this.callUntil || this.speech?.busy) return 0
     const [shot, gain, rate] = CALLS[id]
     let takes = this.recordings?.takes(shot)
     if (!takes) {
@@ -240,19 +265,23 @@ export class Soundscape {
       await new Promise(done => setTimeout(done, 600))
       takes = this.recordings?.takes(shot)
     }
-    if (!takes?.length || !this.graph) return 0
+    if (
+      !takes?.length ||
+      !this.graph ||
+      !this.enabled ||
+      document.hidden ||
+      this.speech?.busy ||
+      this.graph.ctx.currentTime < this.callUntil
+    )
+      return 0
     const { ctx, voices } = this.graph,
-      buffer = pick(takes)
-    const source = new AudioBufferSourceNode(ctx, {
-      buffer,
-      playbackRate: rate * random(0.95, 1.05),
-    })
-    const level = new GainNode(ctx, {
-      gain: (gain * 1.6) / (1 + (distance / 30) ** 1.5),
-    })
+      buffer = this.recordings!.pick(shot, takes)
+    const source = new AudioBufferSourceNode(ctx, { buffer, playbackRate: rate * random(0.95, 1.05) })
+    const level = new GainNode(ctx, { gain: (gain * 1.6) / (1 + (distance / 30) ** 1.5) })
     const side = new StereoPannerNode(ctx, { pan })
     source.connect(level).connect(side).connect(voices)
     source.onended = () => side.disconnect()
+    this.callUntil = ctx.currentTime + buffer.duration / source.playbackRate.value
     source.start()
     return buffer.duration
   }
@@ -260,8 +289,13 @@ export class Soundscape {
   private duck(speaking: boolean) {
     const { graph } = this
     if (!graph) return
-    this.score?.duck(speaking ? 0.62 : 0, speaking ? 0.12 : 0.7)
-    glide(graph.ctx, graph.ground, speaking ? 0.6 : 1, speaking ? 0.15 : 0.7)
+    const time = speaking ? 0.055 : 0.7
+    this.score?.duck(speaking ? 0.62 : 0, time)
+    glide(graph.ctx, graph.musicians, speaking ? 0.48 : 1, time)
+    glide(graph.ctx, graph.ground, speaking ? 0.81 : 1, time)
+    glide(graph.ctx, graph.village, speaking ? 0.65 : 1, time)
+    glide(graph.ctx, graph.wildlife, speaking ? 0.67 : 1, time)
+    glide(graph.ctx, graph.impacts, speaking ? 0.68 : 1, time)
   }
   toll(festive: boolean) {
     if (this.enabled && !this.disposed && !document.hidden) this.sources?.toll(festive, this.near.bell?.pan)
@@ -276,9 +310,14 @@ export class Soundscape {
     this.sync()
   }
 
+  private band() {
+    this.sources?.setMusic(this.musicEnabled && !this.around.raid ? 1 : 0)
+  }
+
   setMusic(enabled: boolean): void {
     if (this.musicEnabled === enabled) return
     this.musicEnabled = enabled
+    this.band()
     if (!this.graph) return
     // Eine bereits geplante Phrase läuft stumm aus; die nächste darf sie nicht überlagern.
     if (enabled) this.nextPhrase = Math.max(this.phraseEnd, this.graph.ctx.currentTime) + 1
@@ -289,12 +328,93 @@ export class Soundscape {
   /** Merkt sich nur die Werte; der Sekundentakt blendet sie weich ein. */
   setScene(river: number, battle: boolean, night: number, near: Near = {}, around: Surroundings = CALM): void {
     this.near = near
+    const changed = around.raid !== this.around.raid
     this.around = around
-    this.scene = {
-      river: clamp01(river),
-      battle,
-      night: clamp01(night),
-      feast: (near.fest?.gain ?? 0) > 0.16,
+    if (changed) this.band()
+    this.scene = { river: clamp01(river), battle, night: clamp01(night), feast: (near.fest?.gain ?? 0) > 0.16 }
+  }
+
+  /** One edge per change of state. Project release and impact separately, so a
+   * bolt can enter the view from the left and strike a wall on the right. */
+  events(
+    old: State,
+    state: State,
+    view: { x: number; z: number; yaw: number; distance: number },
+    tithe = 1200,
+    pace = 1
+  ) {
+    if (!this.graph || !this.recordings || !this.enabled || document.hidden || state.tick < old.tick) return
+    const { ctx, impacts, signals } = this.graph
+    const recordings = this.recordings,
+      now = ctx.currentTime
+    const { x, z, yaw, distance } = view
+    function play(name: Shot, gain: number, delay = 0, point?: Point, reach = 33) {
+      let pan = 0
+      if (point) {
+        const a = point[0] - x,
+          b = point[1] - z
+        const range = Math.hypot(a, b, Math.max(0, distance - 18) * 0.293)
+        if (range >= reach) return
+        gain *= (1 - range / reach) ** 1.3
+        pan = Math.max(-0.88, Math.min(0.88, (a * Math.cos(yaw) - b * Math.sin(yaw)) / Math.max(4, distance * 0.37)))
+      }
+      const bank = recordings.takes(name)
+      if (!bank?.length) return
+      const source = new AudioBufferSourceNode(ctx, {
+        buffer: recordings.pick(name, bank),
+        playbackRate: random(0.96, 1.04),
+      })
+      const level = new GainNode(ctx, { gain })
+      const side = new StereoPannerNode(ctx, { pan })
+      source
+        .connect(level)
+        .connect(side)
+        .connect(point ? impacts : signals)
+      source.onended = () => side.disconnect()
+      source.start(now + 0.01 + delay)
+    }
+    const before = old.realm?.feuds,
+      after = state.realm?.feuds
+    if (after?.letter && after.letter.id !== before?.letter?.id) {
+      const rider = after.letter.tone === 'declare'
+      if (rider) play('rider', 0.15)
+      play('seal', 0.145, rider ? 1.82 : 0)
+      if (recordings.takes('seal')) this.lastCue.set('warning', now)
+    }
+    if (after?.current?.stage === 'marching' && before?.current?.stage !== 'marching') {
+      for (const at of [0, 0.67, 1, 1.33]) play('march', at === 1 ? 0.076 : 0.14, at)
+    }
+    if (
+      state.realm &&
+      Math.floor(state.tick / tithe) > Math.floor(old.tick / tithe) &&
+      state.towns[0].spent[6] > old.towns[0].spent[6]
+    )
+      play('coins', 0.083)
+    state.towns.forEach((town, i) => {
+      for (const gate of town.walls) {
+        if (gate.kind !== 'gate') continue
+        const prior = old.towns[i].walls.find(w => w.id === gate.id)
+        if (!prior || prior.open === gate.open) continue
+        const at: Point = [(gate.a[0] + gate.b[0]) / 2, (gate.a[1] + gate.b[1]) / 2]
+        play('groan', 0.074, 0, at, 20)
+        play('knock', 0.062, 0.55, at, 20)
+      }
+    })
+    for (const [name, gain, at, reach, gap] of mischief(old, state)) {
+      if (now - (this.lastPrank.get(name) ?? -Infinity) < gap) continue
+      this.lastPrank.set(name, now)
+      play(name, gain, 0, at, reach)
+    }
+    for (const hit of state.strikes) {
+      if (hit.at <= old.tick) continue
+      const { arm, gap, sounds } = weapon(hit, state.tick, pace)
+      if (now - (this.lastArm.get(arm) ?? -Infinity) < gap) continue
+      const audible = sounds.some(
+        ([, , , [a, b], reach = 33]) => Math.hypot(a - x, b - z, Math.max(0, distance - 18) * 0.293) < reach
+      )
+      if (!audible) continue
+      this.lastArm.set(arm, now)
+      for (const sound of sounds) play(...sound)
     }
   }
 
@@ -313,17 +433,10 @@ export class Soundscape {
       playTone(ctx, master, start + at, from, to, decay, gain, attack, 'triangle')
     }
     for (const [at, from, to, decay, gain] of puffs) {
-      const filter = new BiquadFilterNode(ctx, {
-        type: 'bandpass',
-        frequency: from,
-        Q: 0.8,
-      })
+      const filter = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: from, Q: 0.8 })
       filter.frequency.setValueAtTime(from, start + at)
       filter.frequency.exponentialRampToValueAtTime(to, start + at + decay)
-      const source = new AudioBufferSourceNode(ctx, {
-        buffer: noise,
-        playbackRate: random(0.8, 1.2),
-      })
+      const source = new AudioBufferSourceNode(ctx, { buffer: noise, playbackRate: random(0.8, 1.2) })
       source.connect(filter)
       playVoice(ctx, source, filter, master, start + at, 0.004, decay, gain)
     }
@@ -333,18 +446,17 @@ export class Soundscape {
   /** Spielt die Aufnahme zum Anlass, falls sie schon da ist. */
   private strike(c: Cue, start: number): boolean {
     const sample = STRUCK[c]
-    const takes = sample && this.recordings?.takes(pick(sample.shots))
-    if (!sample || !takes?.length || !this.graph) return false
+    const name = sample && pick(sample.shots)
+    const takes = name && this.recordings?.takes(name)
+    if (!sample || !name || !takes?.length || !this.graph) return false
     const { ctx, signals } = this.graph
     for (const at of sample.at ?? [0]) {
       const source = new AudioBufferSourceNode(ctx, {
-        buffer: pick(takes),
-        playbackRate: random(0.95, 1.05),
+        buffer: this.recordings!.pick(name, takes),
+        playbackRate: c === 'leaf' ? 1 : random(0.95, 1.05),
       })
       const level = new GainNode(ctx, { gain: sample.gain * random(0.75, 1) })
-      const side = new StereoPannerNode(ctx, {
-        pan: c === 'hit' || c === 'bow' ? random(-0.5, 0.5) : 0,
-      })
+      const side = new StereoPannerNode(ctx, { pan: c === 'hit' || c === 'bow' ? random(-0.5, 0.5) : 0 })
       source.connect(level).connect(side).connect(signals)
       source.onended = () => side.disconnect()
       source.start(start + at)
@@ -403,6 +515,7 @@ export class Soundscape {
         battle,
         night,
         feast,
+        feud: this.around.feud,
         raid: this.around.raid,
         angle: this.around.angle,
         season: this.around.season,
@@ -449,10 +562,7 @@ export class Soundscape {
   private pluck(ctx: AudioContext, output: AudioNode, midi: number, at: number, gain: number): void {
     let buffer = this.strings.get(midi)
     if (!buffer) this.strings.set(midi, (buffer = renderString(ctx, midi)))
-    const source = new AudioBufferSourceNode(ctx, {
-      buffer,
-      playbackRate: stringRate(midi),
-    })
+    const source = new AudioBufferSourceNode(ctx, { buffer, playbackRate: stringRate(midi) })
     const level = new GainNode(ctx, { gain })
     source.connect(level).connect(output)
     source.onended = () => level.disconnect()
@@ -465,10 +575,7 @@ export class Soundscape {
     const note = (degree: number, at: number, gain: number): void =>
       this.pluck(ctx, music, degreeToMidi(degree), at + random(0, 0.018), gain * random(0.85, 1.1))
     const createMotif = (): { length: number; step: number }[] =>
-      pick(RHYTHMS).map(length => ({
-        length,
-        step: pick([-2, -1, -1, 1, 1, 2]),
-      }))
+      pick(RHYTHMS).map(length => ({ length, step: pick([-2, -1, -1, 1, 1, 2]) }))
     const motif = createMotif()
     const answer = createMotif()
     this.progression = pick(PROGRESSIONS.filter(candidate => candidate !== this.progression))
@@ -603,30 +710,29 @@ function createGraph(ctx: AudioContext) {
     // Tritt zurück, solange jemand spricht.
     ground = bus(1, master),
     landscape = bus(1, ground)
-  const village = bus(1, landscape)
+  const village = bus(1, landscape),
+    impacts = bus(1, signals)
 
   // Kurzer, warmer Nachhall für Musik und Vögel.
   const room = renderNoise(ctx.sampleRate * 1.3)
   room.forEach((value, i) => {
     room[i] = value * (1 - i / room.length) ** 4
   })
-  const reverb = new ConvolverNode(ctx, {
-    buffer: toBuffer(ctx, room, ctx.sampleRate),
-  })
+  const reverb = new ConvolverNode(ctx, { buffer: toBuffer(ctx, room, ctx.sampleRate) })
   reverb.connect(master)
-  const warmth = new BiquadFilterNode(ctx, {
-    type: 'lowpass',
-    frequency: 3400,
-    Q: 0.3,
-  })
+  const speechRoom = new ConvolverNode(ctx, { buffer: reverb.buffer })
+  speechRoom.connect(voices)
+  const warmth = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 3400, Q: 0.3 })
   // Die Partitur bringt ihren Raum mit; nur die gezupften Saiten brauchen Wärme und Hall.
   const volume = bus(1, master)
+  const musicians = bus(1, volume)
   const echo = new ConvolverNode(ctx, { buffer: reverb.buffer })
-  warmth.connect(volume)
+  warmth.connect(musicians)
   warmth.connect(bus(0.3, echo))
-  echo.connect(volume)
+  echo.connect(musicians)
   const music = bus(0, warmth)
-  const birdsong = bus(1, ground)
+  const wildlife = bus(1, ground),
+    birdsong = bus(1, wildlife)
   birdsong.connect(bus(0.7, reverb))
   const birds = bus(1, birdsong)
   const perches = [-0.6, 0.1, 0.65].map(pan => new StereoPannerNode(ctx, { pan }))
@@ -636,11 +742,7 @@ function createGraph(ctx: AudioContext) {
   const noise = toBuffer(ctx, renderNoise(RATE * 9))
   const wind = bus(0, landscape)
   const gusts = bus(0.65, wind)
-  const windFilter = new BiquadFilterNode(ctx, {
-    type: 'lowpass',
-    frequency: 380,
-    Q: 0.3,
-  })
+  const windFilter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 380, Q: 0.3 })
   windFilter.connect(gusts)
   loop(noise, windFilter)
   for (const [rate, depth] of [
@@ -654,11 +756,7 @@ function createGraph(ctx: AudioContext) {
   }
   // Bach: gedämpftes Rauschen unter vielen kleinen Luftblasen.
   const water = bus(0, landscape)
-  const current = new BiquadFilterNode(ctx, {
-    type: 'bandpass',
-    frequency: 650,
-    Q: 0.5,
-  })
+  const current = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 650, Q: 0.5 })
   loop(noise, current)
   current.connect(bus(0.12, water))
   loop(toBuffer(ctx, renderBubbles()), water)
@@ -679,7 +777,10 @@ function createGraph(ctx: AudioContext) {
     village,
     voices,
     ground,
-    reverb,
+    musicians,
+    speechRoom,
+    wildlife,
+    impacts,
   }
 }
 

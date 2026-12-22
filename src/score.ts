@@ -2,11 +2,25 @@ import { clamp } from './state'
 import { decode, retrieve } from './recordings'
 
 type Piece =
-  'morgen' | 'werktag' | 'wanderung' | 'abend' | 'nacht' | 'winter' | 'gefahr' | 'kampf' | 'fest' | 'sieg' | 'fall'
+  | 'morgen'
+  | 'werktag'
+  | 'wanderung'
+  | 'abend'
+  | 'nacht'
+  | 'winter'
+  | 'gefahr'
+  | 'kampf'
+  | 'fest'
+  | 'sieg'
+  | 'fall'
+  | 'fehde'
+  | 'wache'
+  | 'bach'
 /** What the music has to follow. */
 export interface Situation {
   battle: boolean
   raid: boolean
+  feud: boolean
   /** The minstrels in front of the castle play themselves; see Soundings. */
   feast: boolean
   night: number
@@ -16,7 +30,7 @@ export interface Situation {
 
 /** Pieces without an end: seconds until the first bar returns. Their last notes ring into it. */
 const LOOP: Partial<Record<Piece, number>> = { gefahr: (14 * 4 * 60) / 72, kampf: (32 * 4 * 60) / 126 }
-const LEVEL: Partial<Record<Piece, number>> = { gefahr: 0.42, kampf: 0.42, sieg: 0.6, fall: 0.6 }
+const LEVEL: Partial<Record<Piece, number>> = { gefahr: 0.42, kampf: 0.36, sieg: 0.6, fall: 0.6 }
 /** Loudness of the calm pieces: they accompany, they do not perform. */
 const CALM = 0.38
 
@@ -35,7 +49,7 @@ export class Score {
   private readonly buffers = new Map<Piece, AudioBuffer>()
   private readonly failed = new Map<Piece, number>()
   private loading: Piece | null = null
-  private mode: 'calm' | 'raid' | 'battle' | 'feast' = 'calm'
+  private mode: 'calm' | 'raid' | 'battle' | 'feast' | 'feud' = 'calm'
   private next: number
   private queued: Piece | null = null
   private heard: Piece[] = []
@@ -66,16 +80,16 @@ export class Score {
       else this.fade(0.8)
     }
     if (!enabled) return
-    const mode = now.battle ? 'battle' : now.raid ? 'raid' : now.feast ? 'feast' : 'calm'
+    const mode = now.battle ? 'battle' : now.raid ? 'raid' : now.feast ? 'feast' : now.feud ? 'feud' : 'calm'
     if (mode !== this.mode) {
       // Swords break in, everything else takes its leave slowly.
       this.fade(mode === 'battle' ? 1.2 : mode === 'raid' ? 3 : 5)
-      this.next = time + { battle: 0.2, raid: 1.5, feast: 0, calm: this.mode === 'feast' ? 30 : 14 }[mode]
+      this.next = time + { battle: 0.2, raid: 1.5, feud: 3, feast: 0, calm: this.mode === 'feast' ? 30 : 14 }[mode]
       this.mode = mode
       this.queued = null
     }
     const steady: Piece | null = mode === 'battle' ? 'kampf' : mode === 'raid' ? 'gefahr' : null
-    if (mode === 'raid') void this.fetch('kampf')
+    if (mode === 'raid' && this.buffers.has('gefahr')) void this.fetch('kampf')
     if (mode === 'feast') void this.fetch('fest')
     if (steady) {
       const buffer = this.buffers.get(steady)
@@ -88,7 +102,9 @@ export class Score {
       return
     }
     if (mode === 'feast' || time < this.next - 6) return
-    this.queued ??= this.choose(now)
+    if (!this.queued) {
+      this.queued = mode === 'feud' && this.heard[0] !== 'fehde' ? 'fehde' : this.choose(now)
+    }
     const buffer = this.buffers.get(this.queued)
     if (!buffer) return void this.fetch(this.queued)
     if (time < this.next) return
@@ -118,15 +134,15 @@ export class Score {
     const early = Math.sin(angle) < 0
     let choice: Piece[] =
       night > 0.62
-        ? ['nacht']
+        ? ['nacht', 'wache']
         : night > 0.12
           ? early
-            ? ['morgen']
-            : ['abend']
+            ? ['morgen', 'bach']
+            : ['abend', 'wache']
           : early
-            ? ['morgen', 'werktag', 'wanderung']
-            : ['werktag', 'wanderung', 'abend']
-    if (season === 3) choice = night > 0.62 ? ['nacht', 'winter'] : ['winter', ...choice.slice(0, 1)]
+            ? ['morgen', 'werktag', 'wanderung', 'bach']
+            : ['werktag', 'wanderung', 'abend', 'bach']
+    if (season === 3) choice = night > 0.62 ? ['nacht', 'winter', 'wache'] : ['winter', ...choice.slice(0, 1)]
     const fresh = choice.filter(piece => !this.heard.includes(piece))
     const from = fresh.length ? fresh : choice.filter(piece => piece !== this.heard[0] || choice.length === 1)
     return from[Math.floor(Math.random() * from.length)]

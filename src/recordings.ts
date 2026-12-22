@@ -1,6 +1,6 @@
 /** Recorded sounds. Everything is fetched when it is first wanted and simply missing until then,
  * so that callers keep their synthesised stand-ins. `sounds.json` comes from scripts/audio/effects.py. */
-import index from './sounds.json'
+import index from './sounds.json' with { type: 'json' }
 
 export type Shot = keyof typeof index.shots
 export type Bed = keyof typeof index.beds
@@ -32,11 +32,41 @@ export async function decode(data: ArrayBuffer | null, rate = RATE): Promise<Aud
   }
 }
 
+// A full cycle before a repeat. At the join, never start with the previous last take.
+export class Takes {
+  private remaining: number[] = []
+  private last = -1
+  private count = 0
+
+  pick<T>(bank: readonly T[]): T {
+    if (!this.remaining.length || this.count !== bank.length) {
+      this.count = bank.length
+      this.remaining = Array.from(bank.keys())
+      for (let i = bank.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        const swap = this.remaining[i]
+        this.remaining[i] = this.remaining[j]
+        this.remaining[j] = swap
+      }
+      if (bank.length > 1 && this.remaining.at(-1) === this.last) this.remaining.unshift(this.remaining.pop()!)
+    }
+    this.last = this.remaining.pop()!
+    return bank[this.last]
+  }
+}
+
 export class Recordings {
   private readonly shots = new Map<Shot, AudioBuffer[]>()
   private readonly beds = new Map<Bed, AudioBuffer>()
   private readonly asked = new Map<string, number>()
   private busy = 0
+  private bags = new Map<Shot, Takes>()
+  private readonly pending = new Map<string, () => void>()
+  pick(name: Shot, bank: AudioBuffer[]) {
+    const bag = this.bags.get(name) ?? new Takes()
+    this.bags.set(name, bag)
+    return bag.pick(bank)
+  }
   constructor(private readonly ctx: BaseAudioContext) {}
 
   /** All takes of a short sound, or nothing while its family is still on the way. */
@@ -55,6 +85,7 @@ export class Recordings {
     for (const name of this.beds.keys()) if (!wanted.has(name)) this.beds.delete(name)
   }
   family(file: string) {
+    if ([...this.shots.keys()].some(name => index.shots[name].file === file)) return
     void this.load('sound/' + file + '.mp3', buffer => {
       for (const [name, shot] of Object.entries(index.shots))
         if (shot.file === file)
@@ -66,11 +97,20 @@ export class Recordings {
   }
   private async load(path: string, store: (buffer: AudioBuffer) => void) {
     // Two at a time, and a failed one again after a minute.
-    if (this.busy >= 2 || performance.now() < (this.asked.get(path) ?? 0)) return
+    if (performance.now() < (this.asked.get(path) ?? 0)) return
+    if (this.busy >= 2) {
+      this.pending.set(path, () => void this.load(path, store))
+      return
+    }
     this.asked.set(path, performance.now() + 60000)
     this.busy++
     const buffer = await decode(await retrieve(path))
     this.busy--
+    const next = this.pending.entries().next().value
+    if (next) {
+      this.pending.delete(next[0])
+      next[1]()
+    }
     if (buffer) {
       this.asked.delete(path)
       store(buffer)

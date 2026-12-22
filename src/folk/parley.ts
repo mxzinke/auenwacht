@@ -1,4 +1,5 @@
 import './folk.css'
+import durations from '../voices.json'
 import type { App } from '../app'
 import { clamp, dist, type Point, type State } from '../state'
 import { escape } from '../ui/icons'
@@ -153,7 +154,10 @@ export class Parley {
     const land = this.land
     const person = (this.person = identify(p.key, p.look, land))
     const line = choose(person.voice, person.craft, this.occasions(person), clicks)
-    const span = 1500 + line.text.split(' ').length * 330
+    const span = Math.max(
+      1500 + line.text.split(' ').length * 330,
+      1000 * ((durations as Record<string, number>)[line.id] ?? 0) + 120
+    )
     this.perform(person, line, clicks, span)
     this.say(line.text, span)
     a.voice(line.id, [p.x, p.z])
