@@ -49,7 +49,8 @@ test('Hirschmark · vom unbeschriebenen Lehen bis zur Rettung von Erlenheim', as
   await button(page, 'speed:4').click()
   await expect(page.locator('#quest')).toContainText('Steinbruch', { timeout: 35000 })
   await expect(page.locator('#quest')).toContainText('Erlenheim in Gefahr', { timeout: 60000 })
-  await button(page, 'relief').click()
+  // The steward has already called the watch.
+  await expect(page.locator('#quest')).toContainText(/Wache unterwegs|Zur Wache/)
   await expect(page.locator('#quest')).not.toContainText('Erlenheim in Gefahr', { timeout: 84000 })
   await button(page, 'pause').click()
   const result = await saved(page)
