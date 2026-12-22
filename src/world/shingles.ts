@@ -14,6 +14,10 @@ type Surface = (x: number, y: number, lift: number) => Vec
 const edge = (p: Vec, q: Vec) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
 const mix = (x: number, y: number, t: number) => x + (y - x) * t
 
+/** How worn the roofs built next are: 0 for a master's fresh roof, 1 for
+ * an ordinary house, more for an empty one. Read when a roof is laid. */
+export const wear = { value: 1 }
+
 /** Fit the same overlapping courses to a half-hip, an eave or a whole
  * roof slope. Width follows the taper from the eaves (a,b) to (d,c). */
 export function roofPlane(m: Kit, a: Vec, b: Vec, c: Vec, d: Vec, colour: number, skin: Skin, seed = 1) {
@@ -32,6 +36,7 @@ export function roofPlane(m: Kit, a: Vec, b: Vec, c: Vec, d: Vec, colour: number
     mix(mix(a[1], b[1], u), mix(d[1], c[1], u), v) + ny * h,
     mix(mix(a[2], b[2], u), mix(d[2], c[2], u), v) + nz * h,
   ]
+  const worn = wear.value
   m.finish((k, royal) => {
     const random = new Random(Math.round(width * 511 + pitch * 379 + seed * 939 + b[2] * 383))
     if (skin === Skin.Straw) {
@@ -47,7 +52,7 @@ export function roofPlane(m: Kit, a: Vec, b: Vec, c: Vec, d: Vec, colour: number
       for (let j = 0; j < columns + offset; j++) {
         const l = Math.max(0.006, (j - offset + 0.012) / columns)
         const r = Math.min(0.994, (j - offset + 0.989) / columns)
-        const v = (i + random.n(-0.114, -0.019)) / rows
+        let v = (i + random.n(-0.114, -0.019)) / rows
         const rise = random.n(0.03, 0.043),
           skew = random.n(-0.004, 0.004)
         const w = r - l
@@ -56,8 +61,14 @@ export function roofPlane(m: Kit, a: Vec, b: Vec, c: Vec, d: Vec, colour: number
           base: Vec[] = []
         const [px, py, pz] = k.world(point((l + r) / 2, (i + 0.5) / rows, 0))
         const damp = noise3([px, py * 0.7, pz], 1.15, seed + 2) + 0.07 * (1 - i / rows)
-        // A slipped tile leaves the dark battens open.
-        if (i > 0 && i < rows - 1 && random.chance(0.006 + 0.03 * clamp((damp - 0.62) * 4))) {
+        // An odd tile: on a kept roof a newer, paler one or one slipped a
+        // little down its course; on an empty house the battens show.
+        const odd =
+          worn > 0 &&
+          i > 0 &&
+          i < rows - 1 &&
+          random.chance((0.006 + 0.03 * clamp((damp - 0.62) * 4)) * (worn > 1 ? worn : 0.55))
+        if (odd && worn > 1 && random.chance(0.7)) {
           k.quad(
             point(l, (i - 0.1) / rows, 0.006),
             point(r, (i - 0.1) / rows, 0.006),
@@ -68,8 +79,9 @@ export function roofPlane(m: Kit, a: Vec, b: Vec, c: Vec, d: Vec, colour: number
           )
           continue
         }
-        const old = tint(colour, random.n(0.9, 1.17) * (i === 0 ? 0.955 : 1))
-        const hue = lichen(old, clamp((damp - 0.55) * 3.4) * random.n(0.35, 0.8))
+        if (odd && random.chance(0.5)) v -= 0.3 / rows
+        const old = tint(colour, odd ? random.n(1.22, 1.36) : random.n(0.9, 1.17) * (i === 0 ? 0.955 : 1))
+        const hue = odd ? old : lichen(old, clamp((damp - 0.55) * 3.4) * random.n(0.35, 0.8))
         const cols = slate ? 13 : 15,
           bands = slate ? 15 : 13
         const band = Math.floor(random.n(1, bands - 1)),

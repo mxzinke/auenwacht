@@ -522,10 +522,15 @@ export function paintKit(
           vec4 fold=texture2D(uStains,vec2(vPlace.x-vPlace.z,vPlace.y*.22)*.41+.3);
           diffuseColor.rgb*=vec3(.74,.73,.72)+.32*weave.g+vec3(.3,.29,.27)*fold.r;
         }
-        if(uSnow>.5 && vRoof>.16){
+        // uSnow is the depth of snow, 0 to 1. It settles on roofs and on
+        // the tops of walls in patches first.
+        float up=max(vRoof,vPlace.w>0.?smoothstep(.93,.99,vPlace.w):0.);
+        if(uSnow>.005 && up>.16){
           float frost=clamp(.541+.428*sampledDiffuseColor.g,.491,.921);
-          float edge=smoothstep(.12,.75,vRoof);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.67,.756,.86)*(.69+.31*sampledDiffuseColor.g),edge*frost);
+          float edge=smoothstep(.12,.75,up);
+          float lie=vPlace.w>0.?texture2D(uStains,vPlace.xz*.19+vPlace.y*.07).r:.5;
+          float settled=smoothstep(.0,.18,uSnow*1.5-lie*.7+.1)*mix(frost,1.,uSnow*.5);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.67,.756,.86)*(.69+.31*sampledDiffuseColor.g),edge*settled);
         }
       `
         )

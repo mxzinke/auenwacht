@@ -1,13 +1,32 @@
 import * as T from 'three'
 import { barkMap } from './bark'
 import boughs from '../art/boughs.png'
+import { gustField } from './climate'
+import { Random } from './random'
+
+/** Soft value noise for leaves letting go, one patch of the crown at a time. */
+function speckle() {
+  const n = 64,
+    r = new Random(4417)
+  const data = new Uint8Array(n * n * 4)
+  for (let i = 0; i < data.length; i++) data[i] = r.n(0, 255)
+  const t = new T.DataTexture(data, n, n)
+  t.wrapS = t.wrapT = T.RepeatWrapping
+  t.magFilter = T.LinearFilter
+  t.minFilter = T.LinearFilter
+  t.needsUpdate = true
+  return t
+}
 
 // A single spray sheet supplies both the visible branches and the precise
 // cutout shadows. The four quadrants use the same local leaf coordinates.
 const foliage = `
   varying float vCluster;
   varying vec2 vSpray;
+  varying float vTree;
+  varying vec3 vLocal;
   uniform float uBreeze,uSway;
+  uniform vec4 uLeaf;
 `
 const bend = `
   #include <begin_vertex>
@@ -27,25 +46,31 @@ const bend = `
     vCluster=-section.x;
     vSpray=local;
   }
+  vTree=.5;
+  vLocal=position;
   #ifdef USE_INSTANCING
+    vTree=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);
     if(uSway>.0 && position.y>.0){
-      // A broad gust front passes over neighbouring trees. Local flex
-      // trails behind the trunk, and the finer twigs flutter independently.
+      // A broad gust front passes over neighbouring trees along the wind.
+      // Local flex trails behind the trunk, the finer twigs flutter. In a
+      // gale the whole crown leans over and stays there.
       vec3 world=mat3(instanceMatrix)*position;
       vec2 foot=instanceMatrix[3].xz;
       float time=uBreeze;
+      float strength=uWind.z;
+      vec3 along=vec3(uWind.x,0.,uWind.y),across=vec3(-uWind.y,0.,uWind.x);
       float phase=dot(foot,vec2(.254,.107))-time*2.35;
       float rise=clamp(position.y*.207,0.,1.3);
-      float gust=smoothstep(-.53,.96,sin(phase+.19*sin(foot.y*.39-time))+.55*sin(.54*phase+foot.y*.162-time*.72));
-      float air=(.24+.765*gust);
-      float tilt=sin(.61*dot(foot,vec2(.61,.458))-time*2.+rise*.83);
-      float sway=air*rise*rise*(.213+.119*tilt);
-      vec3 motion=vec3(sway,-sway*.061,sway*.315+.062*rise*sin(phase*1.41+position.y*.7));
+      float gust=gustAt(foot);
+      float air=(.24+.765*gust)*(.45+1.6*strength);
+      float tilt=sin(.61*dot(foot,vec2(.61,.458))-time*(1.6+2.2*strength)+rise*.83);
+      float sway=air*rise*rise*(.213+.119*tilt)+strength*strength*rise*rise*(.2+.25*gust);
+      vec3 motion=along*sway-vec3(0.,sway*.061,0.)+across*(.062*rise*sin(phase*1.41+position.y*.7)*(.6+strength));
       if(vCluster>1.5){
-        float flick=sin(dot(world,vec3(3.47,1.51,-3.76))-time*6.379+phase);
+        float flick=sin(dot(world,vec3(3.47,1.51,-3.76))-time*(6.379+5.*strength)+phase);
         float soften=smoothstep(.04,.77,vCluster==3.?local.y:1.-local.y);
         float tip=soften*air*(.032*rise+.076);
-        motion+=tip*vec3(.39+.61*flick,.88*flick,.69*cos(phase*2.-time*3.1+world.x*4.3));
+        motion+=tip*(along*(.39+.61*flick)+vec3(0.,.88*flick,0.)+across*.69*cos(phase*2.-time*3.1+world.x*4.3));
       }
       // Inverse rotation: all trees face a common wind regardless of yaw.
       vec3 localWind=vec3(dot(normalize(instanceMatrix[0].xyz),motion),
@@ -82,6 +107,46 @@ const translucent = T.ShaderChunk.lights_lambert_pars_fragment.replace(
      irradiance+=directLight.color*vec3(1.3,1.12,.52)*(.36*saturate(-facing)+.13+.85*ahead);
    }`
 )
+/** Seasons of the crown. Runs after the vertex and instance colours. */
+const seasons = `
+  // Deciduous crowns: they turn, brown and let go in autumn, tree by
+  // tree; in spring they bud sparsely and fill out.
+  bool broadleaf=(vCluster>.5&&vCluster<2.5)||vCluster>3.5;
+  if(broadleaf&&(uLeaf.x>=0.||uLeaf.y>=0.)){
+    float h=vTree;
+    vec3 c=diffuseColor.rgb;
+    float lum=dot(c,vec3(.3,.59,.11));
+    float n=texture2D(uSpeck,vLocal.xz*.83+vLocal.y*.31+h*7.).r*.62+texture2D(uSpeck,vLocal.zy*2.1+h*3.).g*.38;
+    if(uLeaf.x>=0.){
+      float turn=smoothstep(0.,1.,(uLeaf.x+.12-.36*h)/.32);
+      float drop=smoothstep(0.,1.,(uLeaf.x-.26-.26*h)/.55)*.98;
+      float k=fract(h*7.13);
+      vec3 hue=c;
+      hue=mix(hue,lum*vec3(1.9,.52,.24),step(k,.24)*.85);
+      hue=mix(hue,lum*vec3(1.45,1.02,.3),step(.78,k)*.7);
+      // Leaves do not all turn at once: the sunny side of the crown first.
+      // Patch by patch, so a turning crown is green and gold, not brown.
+      float ripe=smoothstep(.42,.58,turn+.55*(n-.5)+.06*(vLocal.y-3.));
+      vec3 green=lum*vec3(.66,1.16,.38);
+      c=mix(green,hue,ripe);
+      c=mix(c,lum*vec3(1.06,.74,.46)*.82,drop*.55);
+      if(n<drop)discard;
+    }
+    if(uLeaf.y>=0.){
+      float grown=smoothstep(0.,1.,(uLeaf.y-.03-.14*h)/.32);
+      c=mix(lum*vec3(1.08,1.26,.5)*1.12,c,.25+.75*grown);
+      if(n>.2+.85*grown)discard;
+    }
+    diffuseColor.rgb=c;
+  }
+  #ifdef BOUGH_COLOUR
+  // Snow on the fir boughs comes with the winter, not all at once.
+  if(abs(vCluster-3.)<.5&&vColor.b>.68&&vColor.r>.6){
+    float n=texture2D(uSpeck,vLocal.xz*1.3+vLocal.y*.7).r;
+    if(n>uLeaf.z*1.25-.05)discard;
+  }
+  #endif
+`
 const sampleSpray = `
   if(vCluster>1.5 && uReady>.5) {
     vec4 leaf=texture2D(uBranches,vSpray);
@@ -106,6 +171,11 @@ export class FloraPaint {
   readonly ready = { value: 0 }
   readonly breeze = { value: 0 }
   readonly sway = { value: 0 }
+  /** Shared with the air: wind towards x, z, strength and gust clock. */
+  readonly wind: { value: T.Vector4 }
+  /** Autumn phase or -1, spring phase or -1, snow on the boughs. */
+  readonly leaf = { value: new T.Vector4(-1, -1, 0, 0) }
+  private readonly speck = speckle()
   readonly depth: T.MeshDepthMaterial
   readonly simple = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   readonly meadow = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
@@ -113,28 +183,34 @@ export class FloraPaint {
   private readonly twigs = new T.TextureLoader().load(boughs, () => {
     this.ready.value = 1
   })
-  constructor(mat: T.MeshLambertMaterial) {
+  constructor(mat: T.MeshLambertMaterial, wind = { value: new T.Vector4(1, 0, 0.15, 0) }) {
+    this.wind = wind
     this.meadow.onBeforeCompile = shader => {
       shader.uniforms.uBreeze = this.breeze
       shader.uniforms.uSway = this.sway
+      shader.uniforms.uWind = this.wind
       shader.vertexShader =
-        'uniform float uBreeze,uSway;\n' +
+        'uniform float uBreeze,uSway;varying float vGust;\n' +
+        gustField +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
           `
         #include <begin_vertex>
+        vGust=0.;
         #ifdef USE_INSTANCING
           vec2 foot=instanceMatrix[3].xz;
           float p=dot(foot,vec2(.254,.107))-uBreeze*2.35;
-          float gust=smoothstep(-.53,.96,sin(p+.19*sin(foot.y*.39-uBreeze))+.55*sin(.54*p+foot.y*.162-uBreeze*.72));
+          float gust=gustAt(foot);
+          vGust=gust*uWind.z;
           float flex=clamp(position.y*1.4,0.,1.);
-          float across=uSway*flex*flex*(.031+gust*.156)*(.71+.29*sin(p*3.+foot.y*.49-uBreeze*2.2));
-          vec3 delta=vec3(across,-across*.16,across*.32);
+          float across=uSway*flex*flex*(.031+gust*.156)*(.45+1.5*uWind.z)*(.71+.29*sin(p*3.+foot.y*.49-uBreeze*2.2));
+          vec3 delta=vec3(uWind.x*across,-across*.16,uWind.y*across);
           transformed+=vec3(dot(normalize(instanceMatrix[0].xyz),delta),delta.y,dot(normalize(instanceMatrix[2].xyz),delta));
         #endif
       `
         )
-      shader.fragmentShader = shader.fragmentShader
+      shader.fragmentShader = ('varying float vGust;\n' + shader.fragmentShader)
+        .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb*=1.+.3*vGust;')
         .replace('#include <lights_lambert_pars_fragment>', translucent.replace('LEAF', 'true'))
         .replace(
           '#include <normal_fragment_begin>',
@@ -164,15 +240,24 @@ export class FloraPaint {
         shader.uniforms.uReady = this.ready
         shader.uniforms.uBreeze = this.breeze
         shader.uniforms.uSway = this.sway
+        shader.uniforms.uWind = this.wind
+        shader.uniforms.uLeaf = this.leaf
+        shader.uniforms.uSpeck = { value: this.speck }
         if (!shadow) shader.uniforms.uFocus = this.focus
         shader.vertexShader =
           foliage +
+          gustField +
           (shadow ? '' : 'uniform float uFocus;\n') +
           shader.vertexShader.replace('#include <begin_vertex>', bend + (shadow ? '' : clearSight))
         shader.fragmentShader =
+          (shadow ? '' : '#define BOUGH_COLOUR\n') +
           foliage +
-          'uniform sampler2D uBranches,uBark;uniform float uReady;\n' +
-          shader.fragmentShader.replace('#include <map_fragment>', sampleSpray)
+          'uniform sampler2D uBranches,uBark,uSpeck;uniform float uReady;\n' +
+          (shadow
+            ? shader.fragmentShader.replace('#include <map_fragment>', sampleSpray + seasons)
+            : shader.fragmentShader
+                .replace('#include <map_fragment>', sampleSpray)
+                .replace('#include <color_fragment>', '#include <color_fragment>\n' + seasons))
         if (!shadow)
           shader.fragmentShader = shader.fragmentShader
             .replace('#include <lights_lambert_pars_fragment>', translucent.replace('LEAF', 'vCluster>.5'))
@@ -188,6 +273,7 @@ export class FloraPaint {
   }
   dispose() {
     this.bark.dispose()
+    this.speck.dispose()
     this.twigs.dispose()
     this.leaves.dispose()
     this.depth.dispose()

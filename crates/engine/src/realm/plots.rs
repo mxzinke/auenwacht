@@ -664,7 +664,8 @@ impl Realm {
             house.disruption = house.disruption.max(3 * HZ);
             let kind = house.kind;
             let neighbours = u32::from(t.residents >= 10);
-            let help = neighbours + 5 * guard_near(game, b.at, 8.).min(2) as u32;
+            let rain = self.sky.quench(usize::from(game.trial.min(2)));
+            let help = neighbours + rain + 5 * guard_near(game, b.at, 8.).min(2) as u32;
             b.heat = (b.heat + 2).saturating_sub(help).min(100);
             if b.heat == 0 {
                 let t = &mut game.towns[0];

@@ -192,6 +192,10 @@ impl Realm {
             game.towns[0].buildings[i].as_mut().unwrap().waits = true;
             return;
         }
+        // Nobody climbs a minster in a gale.
+        if self.sky.masons() < 0 {
+            return;
+        }
         let (kind, stages, k) = (b.kind, b.kind.stages(), b.doing);
         let t = &mut game.towns[0];
         if !self.works.stocked {

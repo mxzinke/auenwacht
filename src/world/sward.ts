@@ -1,5 +1,31 @@
 import * as T from 'three'
 import { Random, tau } from './random'
+import { gustField } from './climate'
+
+/** Declarations the ground chunks below need beyond those of the land. */
+export const swardHead = `
+uniform vec4 uGround,uCover;
+uniform vec2 uSpan;
+uniform vec3 uSunlight;
+uniform float uTime;
+${gustField}
+/** Rings where drops hit a puddle: xy bend the mirror, z lights the crest. */
+vec3 drops(vec2 p,float t){
+  vec3 r=vec3(0.);
+  for(int i=0;i<2;i++){
+    vec2 q=p*(2.7+float(i)*1.3)+float(i)*7.3;
+    vec2 cell=floor(q),f=fract(q)-.5;
+    float h=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);
+    float k=fract(t*1.35+h);
+    f-=(vec2(h,fract(h*17.))-.5)*.5;
+    float d=length(f);
+    float w=(1.-smoothstep(.0,.07,abs(d-k*.44)))*(1.-k)*(1.-k);
+    r.xy+=f/max(d,.01)*w*.6;
+    r.z+=w;
+  }
+  return r;
+}
+`
 
 /** One small, seamless texture shared by all landscapes. Red stores
  * meadow strokes and green holds stones and grit. Two independent grain
@@ -93,10 +119,6 @@ export const cover = `
      float brown=leaves*clamp(.65+(gravel.r-.45)*.83+.18*vRelief.y,0.,1.);
      colour*=mix(vec3(1.),vec3(1.262,.901,.72),brown);
   }
-  if(annual>2.5){
-     float frost=clamp(.19+leaves*.63+(blade.a+gravel.r-1.)*.37+.061*vMeadow.y-.52*rock,.11,.95);
-     colour=mix(colour*.74,vec3(.71,.81,.87)*(.88+.43*stroke),frost);
-  }
   // Broad drifts of drier and lusher grass, as wide as a house.
   vec4 broad=texture2D(uClouds,ground*.0121+.2);
   colour*=mix(vec3(1.),mix(vec3(.80,.95,.98),vec3(1.21,1.07,.80),broad.r),leaves*(annual>2.5?.2:.8));
@@ -117,15 +139,54 @@ export const cover = `
   shelf*=(1.-cleft*.6)*(.8+gravel.g*.42+stroke*.55);
   colour=mix(colour,shelf,bluff);
   colour*=1.+vRelief.y*vec3(.26,.178,.081)-vRelief.x*vec3(.38,.275,.154);
+  // A gust front runs over the meadows as a paler wave of bent blades.
+  colour*=1.+leaves*uWind.z*.32*(gustAt(ground)-.4)*(1.-bluff);
+  // Fallen leaves gather under the crowns and drift over the lanes.
+  float shade=texture2D(uFoliage,vMapUv).g;
+  if(uGround.z>.01){
+    // Single leaves at a few centimetres, ragged drifts at a few metres.
+    vec4 lf=texture2D(uSward,ground*.067+.13);
+    vec4 heap=texture2D(uSward,ground.yx*.021+.71);
+    // The wind blows the leaves off the round shadow of the crown, in
+    // tongues along the lee side.
+    vec2 lee=uWind.xy*.9;
+    float under=max(shade,texture2D(uFoliage,vMapUv-lee*uSpan).g*.8);
+    float ragged=(broad.g-.5)*1.2+(heap.a-.5)*1.4+(gravel.a-.5)*.5;
+    float spread=under*1.15+ragged*.75-.12;
+    float carpet=smoothstep(.05,.8,spread*uGround.z*1.6)*smoothstep(.28,.6,lf.b*.55+heap.r*.25+uGround.z*.3);
+    carpet*=(1.-bluff)*(1.-rock);
+    float k=fract(lf.r*3.7+lf.a*2.3);
+    vec3 leaf=k<.33?vec3(.5,.11,.035):k<.7?vec3(.68,.27,.04):vec3(.66,.43,.07);
+    leaf*=.48+.6*lf.a/.8;
+    leaf=mix(leaf,vec3(.36,.25,.14)*(.8+.4*lf.a),annual<1.5||annual>2.5?.75:0.);
+    colour=mix(colour,leaf,carpet*.82);
+  }
+  // Snow lies first in the grass, last on the stones and in the lanes,
+  // which turn to slush and ruts instead.
+  float depth=uGround.y;
+  float snowed=0.;
+  if(depth>.002){
+    float lie=clamp(.19+leaves*.63+(blade.a+gravel.r-1.)*.37+.061*vMeadow.y-.52*rock,.11,.95);
+    float drift=texture2D(uClouds,ground*.041+.37).r*.62+gravel.a*.38;
+    snowed=smoothstep(.0,.22,depth*1.45-(1.-lie)*.75-drift*.55+.3);
+    float lane=(1.-leaves)*(1.-bluff)*(1.-rock);
+    vec3 fresh=vec3(.79,.85,.91)*(.9+.34*stroke);
+    vec3 slush=mix(colour*.55,vec3(.47,.46,.44),.5)*(.82+.4*stroke+.25*(gravel.g-.5));
+    float muddy=lane*smoothstep(.35,.6,blade.g*.5+gravel.r*.5+.2-depth*.25);
+    colour=mix(colour*(1.-.24*min(1.,depth*3.)),mix(fresh,slush,muddy),snowed);
+  }
   // Old snow survives on the highest, upward-facing ridges.
   float snow=smoothstep(9.54,13.4,vMeadow.y+(gravel.a-.5)*2.1)*(1.-rock*.76);
   diffuseColor.rgb=mix(colour,vec3(.764,.808,.85)*(.9+.52*stroke),snow);
   diffuseColor.rgb*=1.-texture2D(uFoliage,vMapUv).g*vec3(.547,.478,.359);
-  // Rain soaks the earth and stands in the ruts of the lanes.
+  // Rain soaks the earth; puddles grow slowly in the ruts of the lanes and
+  // in the hollows, and shrink again long after the last drop.
   vec4 dip=texture2D(uClouds,ground*.093+.61);
-  puddle=uWet*(1.-leaves)*(1.-bluff)*(1.-smoothstep(.02,.06,steep))*smoothstep(.73,.79,dip.r*.7+dip.g*.3+.05*uWet)*step(.12,vMeadow.y);
-  diffuseColor.rgb*=1.-uWet*(.2+.17*(1.-leaves))*(1.-snow);
-  diffuseColor.rgb*=1.-.62*puddle;
+  float pool=uGround.x;
+  float hollow=dip.r*.7+dip.g*.3+.05*pool-.035*leaves;
+  puddle=step(.01,pool)*(1.-leaves*(.9-.4*pool))*(1.-bluff)*(1.-smoothstep(.02,.06,steep))*smoothstep(.8-.085*pool,.83-.085*pool,hollow+(blade.b-.5)*.03)*step(.12,vMeadow.y)*(1.-snowed);
+  diffuseColor.rgb*=1.-uWet*(.2+.17*(1.-leaves))*(1.-snow)*(1.-snowed);
+  diffuseColor.rgb*=1.-.8*puddle;
 `
 /** Real relief under the painted ground: ledges in the rock, soft tussocks
  * in the grass. The sun reads it like any other surface. */
@@ -143,8 +204,16 @@ export const rise = `
 `
 export const sheen = `
   if(puddle>.01){
-    vec3 look=normalize(vViewPosition);
-    float grazing=pow(1.-clamp(dot(look,normal),0.,1.),2.5);
-    totalEmissiveRadiance+=mix(uMist,uZenith,.35)*puddle*(.1+.6*grazing)*(.85+.3*texture2D(uClouds,vMeadow.xz*.05).r);
+    // Still water mirrors the sky and its clouds; falling drops ring it.
+    vec3 look=normalize(vMeadow-cameraPosition);
+    vec3 ring=uGround.w>.02&&uRich>.5?drops(vMeadow.xz,uTime)*uGround.w:vec3(0.);
+    vec3 ray=reflect(look,normalize(vec3(ring.x*.35,1.,ring.y*.35)));
+    vec3 sky=mix(uMist,uZenith,pow(clamp(ray.y,0.,1.),.5));
+    vec2 q=ray.xz/(ray.y+.16);
+    float cloud=texture2D(uClouds,q*.115+uTime*vec2(.0021,.0009)).r*.62+texture2D(uClouds,q*.31+.31).g*.38;
+    sky=mix(sky,uMist*.66+uSunlight*.3,smoothstep(uCover.x,uCover.x+.24,cloud)*.85);
+    float fresnel=.12+.88*pow(1.-clamp(-look.y,0.,1.),4.);
+    float edge=smoothstep(.0,.5,puddle);
+    totalEmissiveRadiance+=sky*edge*fresnel*.62+uMist*ring.z*.3*edge;
   }
 `

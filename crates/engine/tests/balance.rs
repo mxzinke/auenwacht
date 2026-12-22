@@ -12,6 +12,10 @@ struct Player {
     note: Vec<String>,
     letter: u32,
     host: usize,
+    /// The storm under way: its start, both strengths and the walls standing.
+    storm: Option<[u32; 5]>,
+    /// Seconds each trade stood without a way to the keep.
+    cut: std::collections::BTreeMap<String, u32>,
     /// Kinds without a place, and when to look again.
     tried: Vec<(Kind, u32)>,
 }
@@ -37,6 +41,8 @@ impl Player {
             note: vec![],
             letter: 0,
             host: 0,
+            storm: None,
+            cut: Default::default(),
             tried: vec![],
         }
     }
@@ -73,7 +79,31 @@ impl Player {
             for n in news {
                 self.say(format!("   {n}"));
             }
+            for b in self.g.towns[0].buildings.iter().flatten() {
+                if b.travel == 0 && b.kind != Kind::Castle && b.built() {
+                    let key = format!("{:?}@{:?}", b.kind, b.at);
+                    *self.cut.entry(key).or_default() += 1;
+                }
+            }
             let f = self.realm().feuds.clone();
+            let marching = f.current.as_ref().filter(|f| f.stage == Advance::Marching);
+            let t = &self.g.towns[0];
+            let walls = t.walls.len() as u32;
+            let scars = t.walls.iter().map(|w| w.max_hp() - w.hp).sum::<u32>();
+            if let Some(f) = marching {
+                let foes = self.g.squads.iter().filter(|u| f.attackers.contains(&u.id));
+                let foes = foes.map(|u| u.hp).sum::<u32>();
+                let (tick, own) = (self.g.tick, self.strength());
+                let s = self.storm.get_or_insert([tick, foes, own, walls, 0]);
+                s[4] = s[4].max(scars);
+            } else if let Some([start, foes, own, before, scars]) = self.storm.take() {
+                self.note.push(format!(
+                    "[{}s Feind {foes} Eigene {own}>{} Mauern {before}>{walls} Schaden {scars}{}]",
+                    (self.g.tick - start) / HZ,
+                    self.strength(),
+                    if self.g.girded(0) { " Ring" } else { "" }
+                ));
+            }
             let id = f.letter.as_ref().map_or(0, |l| l.id);
             if id > self.letter {
                 self.letter = id;
@@ -209,11 +239,15 @@ fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) 
             return format!("Land {seed} Härte {trial}: hängt bei {kind:?}");
         }
         let mut idle = 0;
-        while p.realm().chapter <= n && idle < 600 {
+        while p.realm().chapter <= n && idle < 1500 {
             p.wait(1);
             idle += 1;
+            // A fire may take the one workshop the great work cannot do without.
+            if *kind == Kind::Church && idle % 20 == 0 && p.count(Kind::Mason) == 0 {
+                p.build(Kind::Mason);
+            }
         }
-        if idle == 600 {
+        if idle == 1500 {
             return format!(
                 "Land {seed} Härte {trial}: {kind:?} nie fertig, {:?}",
                 p.g.towns[0].stock
@@ -275,6 +309,17 @@ fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) 
         }
         if p.g.towns[0].buildings[0].as_ref().unwrap().rank < 2 && turn % 6 == 0 {
             p.act(Deed::Raise { site: 0 });
+        }
+        let t = &p.g.towns[0];
+        if turn > 40 && turn % 10 == 0 && t.survey.stakes.is_empty() && !p.g.girded(0) {
+            let r = p.g.command(
+                0,
+                Command::Ring {
+                    points: vec![],
+                    kind: Fort::Timber,
+                },
+            );
+            p.say(format!("Stadtmauer {r:?}"));
         }
         if p.realm().works.master.is_none() {
             p.act(Deed::Appoint { master: 0 });
@@ -341,6 +386,7 @@ fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) 
             .map(|f| (f.met, f.beaten, f.paid, f.sworn))
             .collect::<Vec<_>>()
     ));
+    p.note.push(format!("Abgeschnitten {:?}", p.cut));
     if let Ok(file) = std::env::var("SAVE") {
         std::fs::write(file, p.g.snapshot()).unwrap();
     }

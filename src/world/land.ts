@@ -17,7 +17,7 @@ import {
 } from '../state'
 import { Random, noise, smooth, tau } from './random'
 import { bridgeY } from './castle'
-import { groundDetail, cover, rise, sheen } from './sward'
+import { groundDetail, cover, rise, sheen, swardHead } from './sward'
 import type { Air } from './air'
 import { planks, stageEnd, waterline } from './fisher'
 import type { Fair } from './fair'
@@ -169,6 +169,7 @@ export class Land {
       shader.fragmentShader =
         varying +
         'uniform sampler2D uSward,uFoliage,uClouds;uniform vec3 uMist,uZenith;uniform float uRich,uSeason,uWet;float puddle,crag,bluff;vec3 side;\n' +
+        swardHead +
         shader.fragmentShader
           .replace('#include <map_fragment>', cover)
           .replace('#include <normal_fragment_begin>', rise)
@@ -303,10 +304,13 @@ export class Land {
       [184, 182, 174],
     ]
     const veins = g.veins ?? []
-    for (let j = 0, k = 0; j < tmp.height; j++)
+    // A vein only stains a disc 4.2 m across. Cull rows before sampling
+    // texels, keeping the original blending order where discs overlap.
+    for (let j = 0, k = 0; j < tmp.height; j++) {
+      const z = g.z0 + (j / tmp.height) * (g.h - 1)
+      const row = veins.filter(v => Math.abs(z - v.at[1]) < 4.2)
       for (let i = 0; i < tmp.width; i++, k += 4) {
-        const x = g.x0 + (i / tmp.width) * (g.w - 1),
-          z = g.z0 + (j / tmp.height) * (g.h - 1)
+        const x = g.x0 + (i / tmp.width) * (g.w - 1)
         const y = this.y(x, z),
           zone = this.zone(x, z)
         const steep = Math.hypot(this.y(x + 0.45, z) - this.y(x - 0.45, z), this.y(x, z + 0.45) - this.y(x, z - 0.45))
@@ -329,7 +333,8 @@ export class Land {
         data[k + 1] = mix(mix(gg * forest, 126, mountain), 150 + wet * 25, coast) + d * 0.86
         data[k + 2] = mix(mix(bb * forest, 112, mountain), 105 + wet * 19, coast) + d * 0.63
         data[k + 3] = 255
-        for (const v of veins) {
+        for (const v of row) {
+          if (Math.abs(x - v.at[0]) >= 4.2) continue
           const near = 1 - Math.hypot(x - v.at[0], z - v.at[1]) / 4.2
           if (near <= 0) continue
           const c = stains[Math.min(2, Math.max(0, v.metal))]
@@ -340,6 +345,7 @@ export class Land {
           data[k + 2] = mix(data[k + 2], ochre ? 64 : c[2], f)
         }
       }
+    }
     ctx.putImageData(out, 0, 0)
     const base = this.base.getContext('2d', { willReadFrequently: true })!
     base.drawImage(tmp, 0, 0, sizeX, sizeY)

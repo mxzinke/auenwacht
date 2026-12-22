@@ -130,9 +130,18 @@ fn titles_come_one_at_a_time_and_stay() {
     assert_eq!(title(&g).rank, 0);
     let open = title(&g).goals.iter().filter(|g| g.have < g.need);
     assert_eq!(open.map(|g| g.key.as_str()).collect::<Vec<_>>(), ["ring"]);
-    g.towns[0].buildings[0].as_mut().unwrap().rank = 1;
     set(&mut g, 80);
     let coins = g.towns[0].stock[COINS];
+    let ring = Command::Ring {
+        points: vec![],
+        kind: Fort::Timber,
+    };
+    g.command(0, ring).unwrap();
+    while !g.towns[0].survey.stakes.is_empty() {
+        g.towns[0].stock[WOOD] = 60;
+        g.towns[0].stock[STONE] = 60;
+        g.step(1);
+    }
     g.step(HZ);
     assert_eq!(title(&g).name, "Burgherr");
     assert!(g.towns[0].stock[COINS] > coins);

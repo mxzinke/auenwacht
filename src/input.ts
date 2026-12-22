@@ -1,7 +1,7 @@
 import type { App } from './app'
 import { doors } from './ui/doors'
 import { lineTool, snap } from './ui/field'
-import { built, dist, clamp, type Point, type Target } from './state'
+import { built, dist, clamp, ranged, type Point, type Target } from './state'
 import { nearestView, type Hit } from './world/world'
 import { withinCroft } from './realm'
 import { Group, groupOf, ownerOf } from './folk/roster'
@@ -257,7 +257,7 @@ export class Input {
       if (hit?.type === 'building' && hit.side === a.side && a.ids.length === 1) {
         const u = a.units.find(u => u.id === a.ids[0])
         const k = a.town.buildings[hit.index]?.kind
-        if (u?.kind === 'bow' && (k === 'tower' || k === 'castle')) {
+        if (u && ranged(u.kind) && u.kind !== 'gun' && (k === 'tower' || k === 'castle')) {
           void a.station(u.id, hit.index)
           return
         }
