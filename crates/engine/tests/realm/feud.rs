@@ -1,0 +1,144 @@
+//! Letters, camps, sieges and oaths.
+use super::*;
+
+fn challenged() -> Game {
+    let mut g = village();
+    endow(&mut g);
+    go(&mut g, [-6., -5.]);
+    // The bandits keep out of a quarrel between lords.
+    g.next_wave = u32::MAX;
+    g.realm.as_mut().unwrap().feuds.next = g.tick + 1;
+    for _ in 0..200 {
+        if chart(&g).feuds.current.is_some() {
+            break;
+        }
+        g.step(HZ);
+        g.next_wave = u32::MAX;
+    }
+    let f = chart(&g).feuds.current.as_ref().unwrap();
+    assert_eq!((f.lord, f.stage, f.defied), (0, Advance::Declared, false));
+    assert_eq!(chart(&g).feuds.letter.as_ref().unwrap().tone, Tone::Declare);
+    g
+}
+fn until(g: &mut Game, stage: Advance) {
+    for _ in 0..400 {
+        if chart(g).feuds.current.as_ref().unwrap().stage == stage {
+            assert_eq!(Game::restore(&g.snapshot()).unwrap(), *g);
+            return;
+        }
+        g.step(HZ);
+    }
+    panic!("no {stage:?}");
+}
+fn letter(g: &Game) -> Tone {
+    chart(g).feuds.letter.as_ref().unwrap().tone
+}
+
+#[test]
+fn a_paid_lord_stays_at_home_and_asks_for_more_the_next_time() {
+    let mut g = challenged();
+    let demand = chart(&g).feuds.current.as_ref().unwrap().demand;
+    let before = g.towns[0].stock;
+    deed(&mut g, Deed::Answer { pay: true });
+    assert_eq!(before[COINS] - g.towns[0].stock[COINS], demand[COINS]);
+    assert_eq!(letter(&g), Tone::Paid);
+    assert!(chart(&g).feuds.current.is_none());
+    let pay = Command::Deed {
+        deed: Deed::Answer { pay: true },
+    };
+    assert!(g.command(0, pay).is_err());
+    endow(&mut g);
+    let wait = chart(&g).feuds.next - g.tick;
+    assert!(wait > 300 * HZ);
+    g.step(wait + 60 * HZ);
+    g.towns[0].stock[COINS] = 0;
+    let f = chart(&g).feuds.current.as_ref().unwrap();
+    assert!(f.demand[COINS] > 14);
+    let broke = Command::Deed {
+        deed: Deed::Answer { pay: true },
+    };
+    assert!(g.command(0, broke).is_err());
+}
+
+#[test]
+fn a_host_can_be_surprised_in_its_own_camp() {
+    let mut g = challenged();
+    deed(&mut g, Deed::Answer { pay: false });
+    until(&mut g, Advance::Gathered);
+    assert!(!g.raid);
+    let f = chart(&g).feuds.current.clone().unwrap();
+    assert_eq!(f.attackers.len(), f.host.len());
+    let camp = f.camp.unwrap();
+    for id in &f.attackers {
+        let u = g.squads.iter_mut().find(|u| u.id == *id).unwrap();
+        assert!((u.at[0] - camp[0]).hypot(u.at[1] - camp[1]) < 10.);
+        // Half asleep, for the sake of a short test.
+        u.hp = 12;
+    }
+    let renown = chart(&g).renown;
+    go(&mut g, camp);
+    for _ in 0..90 {
+        g.step(HZ);
+        if chart(&g).feuds.current.is_none() {
+            break;
+        }
+    }
+    assert_eq!(letter(&g), Tone::Beaten);
+    assert_eq!(chart(&g).feuds.foes[0].beaten, 1);
+    assert!(chart(&g).renown > renown);
+    assert!(g.squads.iter().any(|u| u.routed) && !g.raid);
+    assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
+    g.step(20 * HZ);
+    assert!(
+        g.squads
+            .iter()
+            .all(|u| !u.routed && !f.attackers.contains(&u.id))
+    );
+}
+
+#[test]
+fn an_open_gate_costs_the_treasury_and_a_kettle_of_pitch_costs_the_enemy() {
+    let mut g = challenged();
+    until(&mut g, Advance::Marching);
+    assert!(g.raid);
+    g.squads.retain(|u| u.side == 1);
+    for u in g.squads.iter_mut().filter(|u| !u.garrison) {
+        u.hp = 120;
+    }
+    g.towns[0].castle = 90;
+    let mut armed = g.clone();
+    armed.towns[0].cauldron = true;
+    armed.towns[0].castle = 480;
+    armed.towns[0].stock[PITCH] = 40;
+    for t in [&mut g, &mut armed] {
+        for _ in 0..230 {
+            t.step(HZ);
+            if chart(t).feuds.current.is_none() {
+                break;
+            }
+        }
+        assert!(chart(t).feuds.current.is_none() && !t.raid);
+    }
+    assert_eq!(letter(&g), Tone::Triumph);
+    assert!(g.towns[0].stock[COINS] < 90 && chart(&g).feuds.foes[0].smug);
+    assert_eq!(letter(&armed), Tone::Beaten);
+    assert!(armed.towns[0].spent[PITCH] > 0);
+}
+
+#[test]
+fn two_defeats_make_a_neighbour_of_a_robber() {
+    let mut g = challenged();
+    for tone in [Tone::Beaten, Tone::Oath] {
+        until(&mut g, Advance::Marching);
+        let men = chart(&g).feuds.current.clone().unwrap().attackers;
+        for u in g.squads.iter_mut().filter(|u| men.contains(&u.id)) {
+            u.hp = 1;
+        }
+        g.step(HZ);
+        assert_eq!(letter(&g), tone);
+        g.realm.as_mut().unwrap().feuds.next = g.tick + 30 * HZ;
+        g.step(31 * HZ);
+    }
+    assert!(chart(&g).feuds.foes[0].sworn);
+    assert_eq!(chart(&g).feuds.current.as_ref().unwrap().lord, 1);
+}

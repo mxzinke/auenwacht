@@ -536,7 +536,7 @@ impl Town {
     }
 
     pub fn trade(&mut self, deal: usize) -> Result<(), String> {
-        self.exchange(*TRADES.get(deal).ok_or("Kein Angebot.")?)
+        self.exchange(*TRADES[..PLAIN_TRADES].get(deal).ok_or("Kein Angebot.")?)
     }
 
     pub(crate) fn exchange(&mut self, d: Deal) -> Result<(), String> {
@@ -660,7 +660,7 @@ impl Town {
             self.stock[r.output] + r.batch <= LIMIT
                 && r.input.iter().zip(self.stock).all(|(&n, have)| have >= n)
         };
-        if let Some(i) = b.vein.or(b.craft).or((list.len() == 1).then_some(0)) {
+        if let Some(i) = b.vein.or(b.craft) {
             return ready(i).then_some(i);
         }
         (0..list.len())

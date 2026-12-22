@@ -110,6 +110,8 @@ pub struct Foe {
     pub beaten: u32,
     pub paid: u32,
     pub sworn: bool,
+    /// He took the keep last time and comes with fewer men.
+    pub smug: bool,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -268,16 +270,24 @@ impl Realm {
         };
         let l = &LORDS[lord];
         let foe = &self.feuds.foes[lord];
-        let size = (l.least + foe.beaten as usize * 2 + foe.met.min(2) as usize + trial)
-            .saturating_sub(1)
-            .max(2);
-        let host: Vec<_> = l.host.iter().copied().cycle().take(size.min(13)).collect();
+        // Every year the stakes rise with the walls.
+        let years = (game.tick / YEAR) as usize;
+        let size = (l.least
+            + foe.beaten as usize * 2
+            + foe.met.min(2) as usize
+            + trial
+            + (years * (trial + 1) / 3).min(5))
+        .saturating_sub(if foe.smug { 4 } else { 1 })
+        .max(2);
+        let host: Vec<_> = l.host.iter().copied().cycle().take(size.min(16)).collect();
         let claims = self.visits.iter().filter(|v| v.claimed).count() as u32;
-        let coins = 8 + 6 * lord as u32 + 5 * foe.paid + claims;
+        // Word of a full treasury travels faster than any messenger.
+        let hoard = &game.towns[0].stock;
+        let coins = 8 + 6 * lord as u32 + 6 * foe.paid + claims + hoard[COINS] / 3;
         let demand = with(
             with(EMPTY, COINS, coins.min(90)),
             BREAD,
-            4 + 4 * lord as u32,
+            4 + 4 * lord as u32 + hoard[BREAD] / 6,
         );
         let arrives = game.tick + NOTICE[trial];
         self.feuds.foes[lord].met += 1;
@@ -371,7 +381,7 @@ impl Realm {
         }
         spots.resize(host.len().max(spots.len()), camp);
         let beaten = self.feuds.foes[lord].beaten;
-        let hp = ([68, 88, 108][trial] + 6 * lord as u32 + 6 * beaten).min(120);
+        let hp = ([68, 94, 110][trial] + 6 * lord as u32 + 6 * beaten).min(120);
         let mut ids = vec![];
         for (k, &kind) in host.iter().enumerate() {
             let hp = if kind == Ram { 140 } else { hp };
@@ -467,7 +477,8 @@ impl Realm {
         let trial = usize::from(game.trial.min(2));
         let name = LORDS[f.lord].name;
         game.raid = self.attack.is_some();
-        self.feuds.next = game.tick + REST[trial];
+        self.feuds.next = game.tick + if won { REST[trial] } else { REST[0] };
+        self.feuds.foes[f.lord].smug = !won;
         let home = f.camp.unwrap_or(gate(0));
         self.feuds.routed = vec![];
         self.feuds.gone = game.tick + ROUT;

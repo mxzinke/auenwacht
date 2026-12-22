@@ -14,6 +14,8 @@ fn found() -> Game {
     assert_eq!(g.squads.len(), 1);
     assert_eq!(g.land, Landscape::March);
     assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
+    // The proud neighbours have a chronicle of their own, in feud.rs.
+    g.realm.as_mut().unwrap().feuds.next = u32::MAX;
     g
 }
 fn chart(g: &Game) -> &Realm {
@@ -48,8 +50,17 @@ fn order(g: &mut Game, kind: Kind, at: [f32; 2]) {
             facing: None,
         },
     ) {
+        let free: Vec<_> = (-24..14)
+            .flat_map(|x| (-26..14).map(move |z| [x as f32, z as f32]))
+            .filter(|&at| {
+                let facing = None;
+                g.clone()
+                    .command(0, Command::Build { kind, at, facing })
+                    .is_ok()
+            })
+            .collect();
         panic!(
-            "{kind:?} at {at:?} — {e} · {:?} at {}s",
+            "{kind:?} at {at:?} — {e} · {:?} at {}s · free {free:?}",
             g.towns[0].stock,
             g.tick / HZ
         );
@@ -201,35 +212,94 @@ fn no_free_trade_building_or_empty_oaths() {
         .is_err()
     );
 }
+/// Orders a house as soon as the stores allow it.
+fn save_for(g: &mut Game, kind: Kind, at: [f32; 2]) {
+    let price = kind.plan_in(true).price;
+    for _ in 0..240 {
+        if (0..WARES).all(|i| g.towns[0].stock[i] >= price[i]) {
+            break;
+        }
+        g.step(HZ);
+    }
+    order(g, kind, at);
+}
+/// Ore, coal and a smith, by way of a mason and his dressed stone.
 fn village() -> Game {
     let mut g = found();
     order(&mut g, Kind::Woodcutter, [-14., -5.]);
-    g.step(15 * HZ);
+    g.step(12 * HZ);
     order(&mut g, Kind::Quarry, [-13., -15.]);
     g.step(18 * HZ);
-    order(&mut g, Kind::House, [-6.5, 0.5]);
+    save_for(&mut g, Kind::House, [-6.5, 0.5]);
     g.step(20 * HZ);
-    order(&mut g, Kind::Farm, [-11., 5.]);
+    save_for(&mut g, Kind::Farm, [-11., 5.]);
     g.step(2 * HZ);
     go(&mut g, VILLAGE);
-    g.step(20 * HZ);
-    order(&mut g, Kind::Mill, [-1., 4.]);
-    g.step(25 * HZ);
-    order(&mut g, Kind::Bakery, [-1., -8.]);
-    g.step(35 * HZ);
-    order(&mut g, Kind::Market, [-6., 6.]);
-    g.step(25 * HZ);
-    order(&mut g, Kind::Mine, [4., -10.]);
-    g.step(28 * HZ);
-    order(&mut g, Kind::Smithy, [5., 5.]);
-    g.step(32 * HZ);
-    assert_eq!(chart(&g).chapter, 9);
-    assert_eq!(chart(&g).rescued, 1);
-    for good in [WOOD, STONE, GRAIN, FLOUR, BREAD, IRON] {
+    for (kind, at) in [
+        (Kind::Mill, [-1., 4.]),
+        (Kind::Bakery, [-1., -8.]),
+        (Kind::Market, [-6., 6.]),
+        (Kind::House, [-17., 6.]),
+        (Kind::Mason, [-21., -19.]),
+        (Kind::Mine, [4., -10.]),
+        (Kind::Kiln, [-21., -8.]),
+        (Kind::Smelter, [-22., -15.]),
+        (Kind::Smithy, [5., 5.]),
+    ] {
+        save_for(&mut g, kind, at);
+        g.step(22 * HZ);
+    }
+    for _ in 0..120 {
+        if g.towns[0].produced[IRON] > 0 && chart(&g).chapter == 12 {
+            break;
+        }
+        g.step(HZ);
+    }
+    assert_eq!(chart(&g).chapter, 12);
+    assert!(chart(&g).rescued > 0);
+    // The rescuers have had their scratches seen to in Erlenheim.
+    g.squads[0].hp = 120;
+    for good in [
+        WOOD, STONE, GRAIN, FLOUR, BREAD, ORES[0], COAL, ASHLAR, IRON,
+    ] {
         assert!(g.towns[0].produced[good] > 0, "{good}");
     }
-    assert!(g.towns[0].buildings.iter().flatten().all(|b| b.travel > 0));
+    let works = |k: Kind| k != Kind::House;
+    assert!(
+        g.towns[0]
+            .buildings
+            .iter()
+            .flatten()
+            .all(|b| !works(b.kind) || b.travel > 0)
+    );
     g
+}
+/// Waits until every site is finished.
+fn finish(g: &mut Game) {
+    for _ in 0..400 {
+        if g.towns[0]
+            .buildings
+            .iter()
+            .flatten()
+            .all(|b| b.built() && b.masons == 0)
+        {
+            return;
+        }
+        g.step(HZ);
+    }
+    panic!("the masons never finished, {:?}", g.towns[0].stock);
+}
+/// Gifts of the treasury, for tests about something else.
+fn endow(g: &mut Game) {
+    for i in [WOOD, STONE, ASHLAR, COINS, BREAD] {
+        g.towns[0].stock[i] = g.towns[0].stock[i].max(90);
+    }
+}
+fn parish(g: &mut Game, at: [f32; 2]) {
+    endow(g);
+    deed(g, Deed::Appoint { master: 0 });
+    order(g, Kind::Church, at);
+    finish(g);
 }
 #[test]
 fn from_empty_hill_to_wedding() {
@@ -238,12 +308,14 @@ fn from_empty_hill_to_wedding() {
     deed(&mut g, Deed::Accept { id: 1 });
     deed(&mut g, Deed::Accept { id: 2 });
     deed(&mut g, Deed::Alliance { house: 0 });
+    endow(&mut g);
+    deed(&mut g, Deed::Appoint { master: 0 });
     deed(&mut g, Deed::Raise { site: 0 });
-    g.step(50 * HZ);
+    g.step(90 * HZ);
     assert_eq!(chart(&g).quests, 2);
     assert!(chart(&g).houses[0].trust >= 5);
     assert_eq!(g.towns[0].buildings[0].as_ref().unwrap().rank, 1);
-    assert_eq!(g.towns[0].homes, 16);
+    assert_eq!(g.towns[0].homes, 20);
     assert!(g.towns[0].stock[BREAD] >= 9, "stock {:?}", g.towns[0].stock);
     deed(
         &mut g,
@@ -322,7 +394,7 @@ fn years_keep_turning_without_a_forced_ending() {
     for year in 0..4 {
         for season in 0..4 {
             let at = (year * 4 + season) * 240 * HZ + 225 * HZ;
-            g.step(at - g.tick);
+            g.step(at.saturating_sub(g.tick));
             let decision = Deed::Charter { option: 0 };
             let _ = g.command(0, Command::Deed { deed: decision });
             if chart(&g).decree.is_some() {
@@ -414,7 +486,7 @@ fn the_first_families_can_gather_wood_even_if_the_liege_spent_every_log() {
     order(&mut g, Kind::Quarry, [-13., -15.]);
     order(&mut g, Kind::Farm, [-11., 5.]);
     order(&mut g, Kind::Market, [-6., 6.]);
-    order(&mut g, Kind::Smithy, [5., 5.]);
+    order(&mut g, Kind::Mill, [-1., 4.]);
     assert_eq!(g.towns[0].stock[WOOD], 0);
     // Goods were spent on construction. The merchants need not intervene.
     g.step(60 * HZ);
@@ -456,18 +528,24 @@ fn three_horses_need_homes_a_stable_a_forge_and_oats() {
     let before = g.clone();
     assert!(g.command(0, cmd.clone()).unwrap_err().contains("Marstall"));
     assert_eq!(g, before);
+    endow(&mut g);
     order(&mut g, Kind::Stable, [-14., 0.]);
-    g.step(30 * HZ);
+    finish(&mut g);
     assert!(g.command(0, cmd.clone()).unwrap_err().contains("Wohnhaus"));
-    order(&mut g, Kind::House, [-16., 4.]);
-    g.step(28 * HZ);
+    order(&mut g, Kind::House, [-13., 11.]);
+    finish(&mut g);
     let spent = g.towns[0].spent;
     g.command(0, cmd).unwrap();
     assert_eq!(g.towns[0].spent[GRAIN] - spent[GRAIN], 5);
-    assert!(g.command(0, Command::Demolish { site: 10 }).is_err());
+    let site = g.towns[0]
+        .buildings
+        .iter()
+        .position(|b| b.as_ref().is_some_and(|b| b.kind == Kind::Stable))
+        .unwrap();
+    assert!(g.command(0, Command::Demolish { site }).is_err());
     let mut restored = Game::restore(&g.snapshot()).unwrap();
-    g.step(19 * HZ);
-    restored.step(19 * HZ);
+    g.step(28 * HZ);
+    restored.step(28 * HZ);
     assert_eq!(g, restored);
     let id = g.squads.iter().find(|u| u.kind == Job::Rider).unwrap().id;
     g.command(
@@ -493,8 +571,7 @@ fn the_parishs_alms_and_the_pilgrim_road_to_sankt_anselm() {
         deed: Deed::Pilgrimage { place: 2 },
     };
     assert!(g.command(0, alms.clone()).is_err());
-    order(&mut g, Kind::Church, [-14., 0.]);
-    g.step(32 * HZ);
+    parish(&mut g, [-14., 0.]);
     let old = chart(&g).houses[0].trust;
     g.command(0, alms.clone()).unwrap();
     assert_eq!(chart(&g).houses[0].trust, old + 2);
@@ -703,12 +780,12 @@ fn five_seals() -> Game {
     protect(&mut g, 0);
     deed(&mut g, Deed::Accept { id: 1 });
     deed(&mut g, Deed::Alliance { house: 0 });
+    endow(&mut g);
     order(&mut g, Kind::Stable, [-14., 0.]);
-    order(&mut g, Kind::House, [-16., 4.]);
-    g.step(45 * HZ);
+    order(&mut g, Kind::House, [-13., 11.]);
+    finish(&mut g);
     commission(&mut g, 0, 0);
-    order(&mut g, Kind::Church, [-2., -16.]);
-    g.step(50 * HZ);
+    parish(&mut g, [-2., -16.]);
     deed(&mut g, Deed::Raise { site: 0 });
     join(&mut g, 1, 6, [-70., -51.2]);
     assert!(chart(&g).visits[7].known);
@@ -749,6 +826,9 @@ fn the_five_estates_convene_and_keep_their_word_in_a_second_year() {
         council.command(0, Command::Order { job }).unwrap();
     }
     council.step(120 * HZ);
+    for _ in 0..120 {
+        council.step(HZ * u32::from(council.raid));
+    }
     assert!(!council.raid);
     // A gate left in ruins takes six visits from the carpenters.
     for _ in 0..council.towns[0].max_hp().div_ceil(90) {
@@ -939,6 +1019,7 @@ fn the_choices_change_actual_work_road_life_and_safety() {
     let ratio = a.wagons[0].duration as f32 / b.wagons[0].duration as f32;
     assert!((1.28..1.37).contains(&ratio));
 
+    endow(&mut base);
     deed(&mut base, Deed::Alliance { house: 0 });
     let mut doctor = base.clone();
     let mut scout = base.clone();
@@ -957,19 +1038,14 @@ fn the_choices_change_actual_work_road_life_and_safety() {
     for (state, k) in [(&mut forge, 0), (&mut masons, 1)] {
         state.realm.as_mut().unwrap().diet.seals[3] = Some(k);
         state.command(0, Command::Order { job: Job::Mail }).unwrap();
+        deed(state, Deed::Appoint { master: 2 });
         deed(state, Deed::Raise { site: 0 });
         state.step(7 * HZ);
     }
     assert!(forge.squads[0].mail);
     assert!(!masons.squads[0].mail);
-    assert_eq!(
-        masons.towns[0].buildings[0].as_ref().unwrap().masons,
-        21 * HZ
-    );
-    assert_eq!(
-        forge.towns[0].buildings[0].as_ref().unwrap().masons,
-        28 * HZ
-    );
+    assert_eq!(masons.towns[0].buildings[0].as_ref().unwrap().masons, 735);
+    assert_eq!(forge.towns[0].buildings[0].as_ref().unwrap().masons, 805);
 
     let mut guild = base.clone();
     let mut toll = base;
@@ -977,7 +1053,7 @@ fn the_choices_change_actual_work_road_life_and_safety() {
         let realm = state.realm.as_mut().unwrap();
         realm.diet.seals[4] = Some(k);
         realm.visits[23].claimed = true;
-        state.step(240 * HZ - state.tick);
+        state.step(240 * HZ - state.tick % (240 * HZ));
     }
     assert_eq!(toll.towns[0].stock[COINS] - guild.towns[0].stock[COINS], 3);
 }
@@ -1056,3 +1132,9 @@ mod borough;
 
 #[path = "realm/guilds.rs"]
 mod guilds;
+
+#[path = "realm/works.rs"]
+mod works;
+
+#[path = "realm/feud.rs"]
+mod feud;

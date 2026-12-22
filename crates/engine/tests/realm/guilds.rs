@@ -13,7 +13,7 @@ fn avenue() -> Game {
         },
     )
     .unwrap();
-    g.step(35 * HZ);
+    finish(&mut g);
     for option in 0..3 {
         deed(
             &mut g,
@@ -84,8 +84,9 @@ fn three_trades_pay_duty_in_one_lane_and_do_not_work_through_a_closed_door() {
                 .is_err()
         );
         let food = state.towns[0].spent[BREAD];
-        state.step(10 * HZ);
-        assert_eq!(state.towns[0].spent[BREAD] - food, 1);
+        // Exactly one meal lies ahead.
+        state.step(45 * HZ - state.tick % (45 * HZ));
+        assert_eq!(state.towns[0].spent[BREAD] - food, 3);
     }
     assert_eq!(g, restored);
     assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
@@ -95,10 +96,12 @@ fn a_new_family_needs_a_home_and_three_places_and_can_earn_its_first_coin_withou
     let mut g = village();
     let offer = Deed::Settle { site: 3, option: 1 };
     assert!(g.command(0, Command::Deed { deed: offer }).is_err());
-    order(&mut g, Kind::House, [-16., 4.]);
-    g.step(35 * HZ);
+    endow(&mut g);
+    order(&mut g, Kind::House, [-13., 11.]);
+    finish(&mut g);
+    let people = g.towns[0].residents;
     deed(&mut g, offer);
-    assert_eq!(g.towns[0].residents, 16);
+    assert_eq!(g.towns[0].residents, people + 3);
     g.step(60 * HZ);
     assert_eq!(chart(&g).guilds.wares, [0, 1, 0]);
     assert_eq!(chart(&g).guilds.taxes, 1);
@@ -129,7 +132,8 @@ fn better_wheels_increase_throughput_and_the_stone_cladding_holds_the_gate() {
     for g in [&mut bare, &mut clad] {
         g.step(42 * HZ);
         assert!(g.raid);
-        while g.raid && g.tick < 500 * HZ {
+        let end = g.tick + 300 * HZ;
+        while g.raid && g.tick < end {
             g.step(HZ)
         }
         assert!(!g.raid);

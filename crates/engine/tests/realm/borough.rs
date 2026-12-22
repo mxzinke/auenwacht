@@ -3,6 +3,8 @@ use super::*;
 #[test]
 fn the_next_caravan_brings_fresh_offers_and_only_paid_trades_set_a_price() {
     let mut g = village();
+    // Iron fetches its plain price in spring.
+    g.step(960 * HZ - g.tick);
     g.towns[0].stock[IRON] = 0;
     assert!(g.command(0, Command::Trade { deal: 3 }).is_err());
     assert_eq!(chart(&g).borough.trades, [0; TRADES.len()]);
@@ -20,7 +22,7 @@ fn the_next_caravan_brings_fresh_offers_and_only_paid_trades_set_a_price() {
         g.command(0, Command::Trade { deal }).unwrap();
         assert_eq!(g.towns[0].stock[COINS] as i32 - cash as i32, diff);
     }
-    g.step(240 * HZ - g.tick);
+    g.step(240 * HZ - g.tick % (240 * HZ));
     assert_eq!(chart(&g).borough.trades, [0; TRADES.len()]);
     let cash = g.towns[0].stock[COINS];
     g.command(0, Command::Trade { deal: 3 }).unwrap();
@@ -37,6 +39,7 @@ fn the_kitchen_charges_for_winter_meals_and_preserves_a_way_out_of_the_cold() {
     for seat in [&mut g, &mut town] {
         seat.tick = 720 * HZ - 1;
         seat.towns[0].stock[WOOD] = 6;
+        seat.squads.retain(|u| u.id == 1);
         seat.towns[0].stock[BREAD] = 20;
         seat.next_wave = 850 * HZ;
         // Beloved lords receive a basket at this very hour.
@@ -48,7 +51,15 @@ fn the_kitchen_charges_for_winter_meals_and_preserves_a_way_out_of_the_cold() {
     assert_eq!(g.towns[0].stock[WOOD], 5);
     assert!(chart(&g).borough.cold);
     assert_eq!(g.towns[0].spent[BREAD] - spent[BREAD], 3);
-    for (option, wanted) in [(0, 4), (1, 6), (2, 8)] {
+    // Four mouths share a portion. Frost asks for a little more, and wood.
+    let people = town.towns[0].residents;
+    let whole = (people + 1).div_ceil(4);
+    for (option, share) in [
+        (0, whole.div_ceil(2)),
+        (1, whole),
+        (2, whole + whole.div_ceil(2)),
+    ] {
+        let wanted = share + people.div_ceil(10);
         let mut branch = town.clone();
         deed(&mut branch, Deed::Fare { option });
         assert_eq!(chart(&branch).borough.serving, 1);
@@ -56,7 +67,10 @@ fn the_kitchen_charges_for_winter_meals_and_preserves_a_way_out_of_the_cold() {
         branch.step(1);
         assert_eq!(chart(&branch).borough.serving, option as u8);
         assert_eq!(branch.towns[0].spent[BREAD] - ledgers[BREAD], wanted);
-        assert_eq!(branch.towns[0].spent[WOOD] - ledgers[WOOD], 5);
+        assert_eq!(
+            branch.towns[0].spent[WOOD] - ledgers[WOOD],
+            people.div_ceil(3)
+        );
         assert!(!chart(&branch).borough.cold);
         assert!(!chart(&branch).borough.short);
         assert_eq!(Game::restore(&branch.snapshot()).unwrap(), branch);
@@ -80,7 +94,7 @@ fn the_kitchen_charges_for_winter_meals_and_preserves_a_way_out_of_the_cold() {
 #[test]
 fn only_a_meal_already_served_changes_the_workers_pace() {
     let mut g = village();
-    g.step(270 * HZ - 1 - g.tick);
+    g.step(45 * HZ - 1 - g.tick % (45 * HZ));
     let mut deliveries = vec![];
     for option in 0..3 {
         let mut branch = g.clone();

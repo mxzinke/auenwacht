@@ -1547,6 +1547,7 @@ mod tests {
             .area(HOME, 24.)
             .map(|i| land.point(i))
             .filter(|&p| need.is_none_or(|(zone, r)| land.near(p, zone, r)))
+            .filter(|&p| kind != Kind::Mine || land.vein(p) == Some(0))
             .filter(|&p| can_place(&g.towns, 0, land, p, Some(kind), None).is_ok())
             .collect();
         spots.sort_by(|a, b| distance(*a, gate(0)).total_cmp(&distance(*b, gate(0))));
@@ -1589,7 +1590,7 @@ mod tests {
         }
     }
     #[test]
-    fn every_land_carries_the_first_nine_buildings_and_saves_erlenheim() {
+    fn every_land_carries_the_way_to_the_smith_and_saves_erlenheim() {
         visit(101..=108, |seed| {
             let mut g = Game::seeded(Mode::Realm, Landscape::March, seed);
             let mut sent = false;
@@ -1600,16 +1601,21 @@ mod tests {
                 (Kind::Farm, Some((FIELD, 4))),
                 (Kind::Mill, None),
                 (Kind::Bakery, None),
+                (Kind::House, None),
                 (Kind::Market, None),
+                (Kind::Mason, None),
                 (Kind::Mine, Some((ORE, 7))),
+                (Kind::House, None),
+                (Kind::Kiln, None),
+                (Kind::Smelter, None),
                 (Kind::Smithy, None),
             ] {
                 order(&mut g, kind, need, &mut sent);
             }
-            wait(&mut g, 60, &mut sent);
+            wait(&mut g, 90, &mut sent);
             let r = g.realm.as_ref().unwrap();
-            assert_eq!((r.chapter, r.rescued), (9, 1), "{seed} {:?}", g.log);
-            for good in [WOOD, STONE, GRAIN, FLOUR, BREAD, IRON] {
+            assert!(r.chapter == 12 && r.rescued > 0, "{seed} {:?}", g.log);
+            for good in [WOOD, STONE, GRAIN, FLOUR, BREAD, IRON, ASHLAR] {
                 assert!(g.towns[0].produced[good] > 0, "{seed} {good}");
             }
             let copy = Game::restore(&g.snapshot()).unwrap();

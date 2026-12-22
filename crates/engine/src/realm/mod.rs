@@ -718,7 +718,16 @@ impl Realm {
             } else {
                 stage
             };
-            if !game.towns[0].has(kind) {
+            // The smith waits for iron, whatever else the hills may hold.
+            let done = match kind {
+                Kind::Mine => game.towns[0]
+                    .buildings
+                    .iter()
+                    .flatten()
+                    .any(|b| b.kind == kind && b.built() && b.vein == Some(0)),
+                _ => game.towns[0].has(kind),
+            };
+            if !done {
                 break;
             }
             credit(&mut game.towns[0].stock, WELCOME[self.chapter]);

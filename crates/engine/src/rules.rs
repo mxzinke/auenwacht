@@ -223,7 +223,7 @@ impl Kind {
             recipe("Kupfererz", EMPTY, ORES[1], 2, 22, LIMIT),
             recipe("Silbererz", EMPTY, ORES[2], 1, 26, LIMIT),
         ];
-        const MASON: [Recipe; 1] = [recipe("Quader", from(STONE, 2), ASHLAR, 1, 11, LIMIT)];
+        const MASON: [Recipe; 1] = [recipe("Quader", from(STONE, 2), ASHLAR, 1, 11, 60)];
         const KILN: [Recipe; 2] = [
             recipe("Holzkohle", from(WOOD, 2), COAL, 3, 20, 18),
             recipe("Pech", from(WOOD, 2), PITCH, 2, 24, 8),
@@ -265,7 +265,7 @@ impl Kind {
             POWDER,
             2,
             24,
-            LIMIT,
+            12,
         )];
         match self {
             Kind::Mine => &MINE,

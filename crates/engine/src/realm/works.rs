@@ -208,7 +208,11 @@ impl Realm {
         self.works.stocked = false;
         if b.doing < stages.len() {
             b.left = 1;
-            let text = format!("{} · {} ist vollendet.", kind.plan().name, stages[k].name);
+            let text = format!(
+                "{} · Abschnitt fertig: {}.",
+                kind.plan().name,
+                stages[k].name
+            );
             game.note(0, text, "build");
             return;
         }

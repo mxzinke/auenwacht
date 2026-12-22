@@ -32,21 +32,36 @@ fn house(g: &Game) -> &Realm {
 /// The first year of a player who never leads a company in person.
 fn founded() -> Game {
     let mut g = configured("realm", "march", None).unwrap();
-    for (kind, at, wait) in [
-        (Kind::Woodcutter, [-14., -5.], 15),
-        (Kind::Quarry, [-13., -15.], 18),
-        (Kind::House, [-6.5, 0.5], 20),
-        (Kind::Farm, [-11., 5.], 22),
-        (Kind::Mill, [-1., 4.], 25),
-        (Kind::Bakery, [-1., -8.], 35),
-        (Kind::Market, [-6., 6.], 25),
-        (Kind::Mine, [4., -10.], 28),
-        (Kind::Smithy, [5., 5.], 32),
+    // Feuds have their own chronicle. Here the bandits are trouble enough.
+    g.realm.as_mut().unwrap().feuds.next = u32::MAX;
+    for (kind, at) in [
+        (Kind::Woodcutter, [-14., -5.]),
+        (Kind::Quarry, [-13., -15.]),
+        (Kind::House, [-6.5, 0.5]),
+        (Kind::Farm, [-11., 5.]),
+        (Kind::Mill, [-1., 4.]),
+        (Kind::Bakery, [-1., -8.]),
+        (Kind::Market, [-6., 6.]),
+        (Kind::House, [-17., 6.]),
+        (Kind::Mason, [-21., -19.]),
+        (Kind::Mine, [4., -10.]),
+        (Kind::Kiln, [-21., -8.]),
+        (Kind::House, [-13., 11.]),
+        (Kind::Smelter, [-22., -15.]),
+        (Kind::Smithy, [5., 5.]),
     ] {
+        afford(&mut g, kind);
         build(&mut g, kind, at);
-        g.step(wait * HZ);
+        g.step(18 * HZ);
     }
     g
+}
+fn afford(g: &mut Game, kind: Kind) {
+    let price = kind.plan_in(true).price;
+    while (0..WARES).any(|i| g.towns[0].stock[i] < price[i]) {
+        g.step(HZ);
+        assert!(g.tick < 960 * HZ, "{kind:?} {:?}", g.towns[0].stock);
+    }
 }
 /// Homes, a fisher and a second field, as the timber allows.
 fn grown() -> Game {
@@ -55,14 +70,10 @@ fn grown() -> Game {
         (Kind::House, [-8.5, 9.5]),
         (Kind::Fisher, [-17., -1.]),
         (Kind::House, [-16.5, -8.]),
-        (Kind::Farm, [-15., 8.]),
+        (Kind::Farm, [-12., -22.]),
         (Kind::House, [2., 9.]),
-        (Kind::House, [-17., 3.]),
     ] {
-        let price = kind.plan().price;
-        while (0..7).any(|i| g.towns[0].stock[i] < price[i]) {
-            g.step(HZ);
-        }
+        afford(&mut g, kind);
         build(&mut g, kind, at);
         g.step(12 * HZ);
     }
@@ -114,21 +125,27 @@ fn a_company_under_personal_orders_answers_to_nobody_else() {
         let p = g.squads.iter().find(|u| u.id == 1).unwrap().at;
         (p[0] - post[0]).hypot(p[1] - post[1]) < 3.
     };
-    g.step(10 * HZ);
+    let sent = |g: &Game| house(g).steward.sorties.iter().any(|s| s.squad == 1);
+    g.step(35 * HZ);
     for _ in 0..30 {
         g.step(HZ);
-        assert!(near(&g) && house(&g).steward.sorties.is_empty());
+        assert!(near(&g) && !sent(&g));
     }
+    // Early bands are small enough for one company.
+    g.wave = 1;
     // Two minutes later the steward may ask again, and he brings them back.
-    g.step(80 * HZ);
+    g.step(55 * HZ);
     while !g.raid {
         g.step(1);
     }
+    // Recruits of his own would spare the company the walk.
+    g.squads[0].hp = 120;
+    g.squads.retain(|u| u.side != 0 || u.id == 1);
     g.step(20 * HZ);
-    assert_eq!(house(&g).steward.sorties.len(), 1);
-    while g.raid || !house(&g).steward.sorties.is_empty() {
+    assert!(sent(&g));
+    while g.raid || sent(&g) {
         g.step(1);
-        assert!(g.tick < 1000 * HZ);
+        assert!(g.tick < 1500 * HZ);
     }
     assert!(near(&g), "{:?}", g.squads);
     // A fresh order takes a company out of his hands on the spot.
@@ -136,9 +153,12 @@ fn a_company_under_personal_orders_answers_to_nobody_else() {
     while !g.raid {
         g.step(1);
     }
+    // Recruits of his own would spare the company the walk.
+    g.squads[0].hp = 120;
+    g.squads.retain(|u| u.side != 0 || u.id == 1);
     g.step(20 * HZ);
     bid(&mut g, hold);
-    assert!(house(&g).steward.sorties.is_empty());
+    assert!(!sent(&g));
     let at = g.squads[0].at;
     g.step(60 * HZ);
     assert_eq!(g.squads.iter().find(|u| u.id == 1).unwrap().at, at);

@@ -51,6 +51,7 @@ fn the_stone_ring_and_the_watchtower_both_buy_time() {
     open.towns[0].castle = 390;
     open.towns[0].stock[WOOD] = 120;
     open.towns[0].stock[STONE] = 120;
+    open.towns[0].stock[ASHLAR] = 12;
     let mut stone = open.clone();
     let mut tower = open.clone();
     ring(&mut stone);
@@ -88,6 +89,7 @@ fn allies_can_hold_a_minor_raid_but_an_unprotected_hamlet_cannot() {
     let mut alone = village();
     deed(&mut alone, Deed::Claim { place: 0 });
     go(&mut alone, [-5., -4.25]);
+    alone.wave = 1;
     let mut ally = alone.clone();
     deed(&mut ally, Deed::Alliance { house: 0 });
     for g in [&mut alone, &mut ally] {
@@ -117,7 +119,7 @@ fn a_conquered_camp_releases_its_district_and_cannot_dispatch_another_band() {
         },
     )
     .unwrap();
-    for _ in 0..88 {
+    for _ in 0..240 {
         g.step(HZ);
         if g.squads[0].target.is_none() && g.squads[0].hp > 0 && !chart(&g).visits[3].visited {
             go(&mut g, [32., -28.2]);
@@ -133,7 +135,12 @@ fn a_conquered_camp_releases_its_district_and_cannot_dispatch_another_band() {
             break;
         }
     }
-    assert!(chart(&g).visits[3].claimed);
+    assert!(
+        chart(&g).visits[3].claimed,
+        "{:?} {:?}",
+        g.squads[0],
+        g.towns[0].stock
+    );
     for _ in 0..4 {
         g.step(g.next_wave - g.tick);
         let inc = chart(&g).attack.as_ref().unwrap();

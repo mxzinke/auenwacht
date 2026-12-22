@@ -125,7 +125,8 @@ fn twenty_six_houses_with_a_working_bread_route_and_a_free_lane() {
         )
         .is_err()
     );
-    g.step(45 * HZ);
+    // Two gangs of masons need a while for a town.
+    g.step(480 * HZ);
     assert_eq!(g.towns[0].homes, 166);
     assert!(g.towns[0].buildings.iter().flatten().all(|b| b.built()));
     let mut restored = Game::restore(&g.snapshot()).unwrap();
