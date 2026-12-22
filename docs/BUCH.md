@@ -52,6 +52,18 @@ Wer nichts festlegt, überlässt die Wahl dem Meister. Er macht, was am dringend
 
 Bauen dauert. Zwei Bautrupps habt Ihr am Anfang, mit jedem Titel kommt einer dazu. Ist keiner frei, wartet die Baustelle.
 
+## Bier, Wein und warme Kleider
+
+Ein satter Ort will irgendwann mehr als Brot. Diese Betriebe stellen sich nach und nach vor, wenn Euer Lehen wächst.
+
+* **Bier.** Der **Hopfengarten** trägt vom Frühling bis zum Herbst und ruht im Winter. Das **Brauhaus** macht aus zwei Korn und einem Hopfen vier Fass. Die **Schenke** schenkt sie nach jeder Mahlzeit aus. Das hebt die Gunst und bringt Zapfgeld. Das Korn fehlt dann der Mühle, also baut rechtzeitig ein Feld dazu.
+* **Wein.** Der **Weinberg** trägt fast nur im Herbst und am besten am Südhang. Die **Kelterei** macht aus drei Trauben zwei Fass. An Tagen mit reicher Kost trinkt der Ort Wein. Steht das Münster, nimmt es zu jedem Zahltag ein Fass und bringt Taler und Ansehen.
+* **Tuch.** Der **Weidehof** gibt Wolle oder Häute, je nachdem, was fehlt. Die **Weberei** macht aus Wolle Tuch. Wer im Winter warm angezogen ist, verheizt nur halb so viel Holz.
+* **Leder.** Die **Gerberei** braucht Wasser in der Nähe und stinkt. Haltet zehn Schritt Abstand zu den Wohnhäusern, sonst hört Ihr davon. Leder braucht Ihr für Reiter und Kettenhemden.
+* **Bretter.** Die **Sägemühle** schneidet aus zwei Holz drei Bretter, am Wasser schneller. Schenke, Kelterei, Steinburg und Münster brauchen sie.
+
+Was übrig bleibt, nimmt der Markt. Und wenn ein Heer vor der Mark lagert, schickt ihm zwanzig Fass Bier oder zehn Fass Wein. Mit Kopfschmerzen kämpft es sich schlecht.
+
 ## Der Baumeister
 
 Eine Kirche, ein Münster und jeder Ausbau einer Burg brauchen jemanden, der den Kopf hinhält. Ernennt ihn, ehe Ihr beginnt. Er führt immer nur einen Bau und bekommt an jedem Zahltag seinen Lohn.
