@@ -5,6 +5,7 @@ import {
   type State,
   type Building,
   type Wall,
+  type Town,
   built,
   beside,
   clamp,
@@ -35,6 +36,7 @@ import { fittings } from './trades'
 import { waterline } from './fisher'
 import { storefront } from './guilds'
 import { FloraPaint } from './canopy'
+import { wear } from './shingles'
 import { vegetation, Flora } from './nature'
 import { Kit, type FineWork, type Vec } from './kit'
 import { HouseKit, type Motor } from './details'
@@ -99,6 +101,11 @@ function release(obj: T.Object3D) {
   })
   for (const g of unique) g.dispose()
   obj.removeFromParent()
+}
+/** How much lies beyond the cellars, as a stack size from -1 (none) to 2. */
+function heap(t: Town) {
+  const over = t.stock.reduce((a, n) => a + Math.max(0, n - t.space), 0)
+  return over > 60 ? 2 : over > 20 ? 1 : over > 0 ? 0 : -1
 }
 const angles = [0.153, 0, 0.235, 0.44, 0.407, -0.281, 0.446, 1.065, -1.741, 0.16]
 
@@ -302,6 +309,15 @@ export class World {
       group.add(cloth)
       group.flags.push({ geo, size: f.size })
     }
+    if (m.leaves && !m.leaves.empty) {
+      // One instance, so the trees' paint sways it with the wind.
+      const o = new T.InstancedMesh(m.leaves.geometry(), this.paints.leaves, 1)
+      o.customDepthMaterial = this.paints.depth
+      o.castShadow = o.receiveShadow = true
+      if (hit) o.userData.hit = hit
+      o.layers.set(hit ? 1 : 0)
+      group.add(o)
+    }
     for (const p of m.smoke) group.smoke.push(new T.Vector3(...p))
     for (const p of m.lights) group.lamps.push(new T.Vector3(...p))
     for (const f of m.fumes) group.fumes.push({ p: new T.Vector3(...f.p), size: f.size })
@@ -328,6 +344,8 @@ export class World {
     let soup: Vec[] = []
     const t = state.towns[side]
     const ornate = this.detail.craft >= 2
+    // A master keeps a fresh roof; an empty house loses its tiles.
+    wear.value = built(b) && b.master ? 0 : b.gone ? 3 : 1
     let m: HouseKit
     if (!built(b) && b.kind === 'castle') m = state.realm ? landmark('ruin', true, ornate) : construction()
     else if (great(b.kind) && b.phase === 'building')
@@ -345,12 +363,16 @@ export class World {
     }
     if (b.guild) storefront(m, b.guild.trade, i, b.kind === 'gable')
     if (b.kind === 'castle' && built(b)) {
-      const over = t.stock.reduce((a, n) => a + Math.max(0, n - t.space), 0)
-      if (over > 0) {
-        const at = state.realm && b.rank < 2 ? (b.rank ? [1.2, 2.45] : [-2.0, -1.9]) : [-2.2, 1.6]
-        m.at(0, state.realm && b.rank < 2 ? 0.07 : 0, 0, 0, () =>
-          stockpile(m, at[0], at[1], over > 60 ? 2 : over > 20 ? 1 : 0)
-        )
+      const over = heap(t)
+      if (over >= 0) {
+        // A free corner of each yard, in sight of the usual view.
+        const [x, z, yaw, scale] =
+          state.realm && b.rank < 2
+            ? b.rank
+              ? [0.78, 1.3, -1.45, 0.85]
+              : [-2.0, -1.9, 0.3, 0.8]
+            : [-2.2, 1.6, 0.3, 1]
+        m.at(0, state.realm && b.rank < 2 ? 0.07 : 0, 0, 0, () => stockpile(m, x, z, over, yaw, scale))
       }
       // Hunger: the kitchen ladles out soup before the gate.
       if (t.hunger >= 3) soup = soupline(m, -1.7, 4.35, 0.2)
@@ -385,6 +407,7 @@ export class World {
       yaw = Math.atan2(v[0] - x, v[1] - z)
       if (b.kind === 'mill') yaw = 0.194 + side * Math.PI
     }
+    wear.value = 1
     const group = this.structure(m, b.at, this.landscape.y(x, z) + 0.035, b.bearing ?? yaw, {
       type: 'building',
       side,
@@ -425,12 +448,12 @@ export class World {
       this.landscape.season.value,
       ribbons.map(Number).join(''),
       letters.map(Number).join(''),
-      this.detail.craft,
+      this.detail.flora,
     ].join(':')
   }
   private lindenTree(state: State) {
     const { stage, ribbons, letters } = this.boughs(state)
-    return linden(stage, this.landscape.season.value, ribbons, letters, this.detail.craft >= 2)
+    return linden(stage, this.landscape.season.value, ribbons, letters, this.detail.flora)
   }
   private wall(w: Wall, side: number) {
     const p = between(w.a, w.b, 0.5),
@@ -488,7 +511,7 @@ export class World {
               .map(b => b && [built(b), b.rank, b.masons > 0, b.guild?.trade, look(b, s), busy(b)])
               .join('/') +
             '-' +
-            t.stock.reduce((a, n) => a + Math.max(0, n - t.space), 0) +
+            heap(t) +
             '-' +
             t.keep +
             t.infirmary +
@@ -546,18 +569,9 @@ export class World {
     state.towns.forEach((t, s) => {
       t.buildings.forEach((b, i) => {
         if (!b) return
-        const over = t.stock.reduce((a, n) => a + Math.max(0, n - t.space), 0)
         const upgrade =
           b.kind === 'castle'
-            ? [
-                t.keep,
-                t.infirmary,
-                b.rank,
-                b.masons > 0,
-                this.detail.craft,
-                over > 60 ? 2 : over > 20 ? 1 : over > 0 ? 0 : -1,
-                t.hunger >= 3,
-              ]
+            ? [t.keep, t.infirmary, b.rank, b.masons > 0, this.detail.craft, heap(t), t.hunger >= 3]
             : null
         const manned = watches.has(s + '-' + i)
         const ends =

@@ -35,6 +35,17 @@ export class HouseKit extends Kit {
   ground?: { v: number; i: number }
   sails?: Vec
   wheel?: Vec
+  /** Every door built, in house space, for boards over an empty home. */
+  doors: { at: Vec; yaw: number; w: number; h: number }[] = []
+  /** Leaves drawn with the trees' paint: cut-out sprays, wind and shadow. */
+  leaves?: Kit
+  /** Build into the leaves in the current frame of this kit. */
+  foliage(build: (k: Kit) => void) {
+    const o = this.world([0, 0, 0]),
+      e = this.world([1, 0, 0])
+    const k = (this.leaves ??= new Kit())
+    k.at(o[0], o[1], o[2], this.heading, () => build(k), Math.hypot(e[0] - o[0], e[1] - o[1], e[2] - o[2]))
+  }
   /** Build a moving part around its own pivot at (x, y, z). */
   motor(
     x: number,
@@ -212,6 +223,7 @@ const stud = (k: Kit, x: number, y: number, z: number, c: number, r = 0.011) =>
 /** A recessed plank door. Vertical grain, iron straps with flared ends and
  * the knocker are visible from the path. Depth stays inside the doorstep. */
 export function door(m: HouseKit, x: number, y: number, z: number, w = 0.65, h = 1.02, color = Oak) {
+  m.doors.push({ at: m.world([x, y, z]), yaw: m.heading, w, h })
   m.at(x, y, z, 0, () => {
     const post = tint(Wood, 0.92)
     m.box(0, h / 2, 0.017, w + 0.147, h + 0.076, 0.119, Dark, Skin.Wood, 0.61)
