@@ -60,6 +60,7 @@ export type Hit =
   | { type: 'building'; side: number; index: number }
   | { type: 'wall'; side: number; id: number }
   | { type: 'squad'; side: number; id: number }
+  | { type: 'linden'; side: 0 }
 export interface View {
   x: number
   z: number
@@ -645,7 +646,10 @@ export class World {
     if (this.linden && state.realm) {
       const p = this.linden
       add(this.lindenKey(state), () =>
-        this.structure(this.lindenTree(state), p, this.landscape.y(...p) + 0.02, (p[0] * 7 + p[1] * 3) % tau)
+        this.structure(this.lindenTree(state), p, this.landscape.y(...p) + 0.02, (p[0] * 7 + p[1] * 3) % tau, {
+          type: 'linden',
+          side: 0,
+        })
       )
     }
     if (state.realm && this.landscape.march) {

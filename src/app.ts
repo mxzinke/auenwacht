@@ -875,6 +875,7 @@ export class App {
   }
   inspect(hit: Hit) {
     this.clear()
+    if (hit.type === 'linden') return this.show('linden')
     this.selected = hit
     if (hit.type === 'place') {
       this.placeIndex = hit.index
