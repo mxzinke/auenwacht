@@ -195,7 +195,7 @@ function status(a: App) {
   if (a.paused && !a.net) return action('pause', 'Weiter', svg('play') + '<b>Pause</b>', 'banner')
   const town = a.state.realm?.borough
   if (town && (town.short || town.cold) && a.panel !== 'ledger' && !a.state.raid) {
-    const cry = town.short ? 'Das Brot ist knapp' : 'Die Stuben sind kalt'
+    const cry = town.short ? 'Die Speise ist knapp' : 'Die Stuben sind kalt'
     return action('panel:ledger', cry, goodIcon(town.short ? 4 : 0) + '<b>' + cry + '</b>' + svg('right'), 'banner')
   }
   return ''

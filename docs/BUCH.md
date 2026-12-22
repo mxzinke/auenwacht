@@ -12,7 +12,7 @@ Die Brücke gehört uns noch. Die Kornspeicher sind gefüllt, doch die Wache tr�
 
 1. **Die Schmiede.** Wählt links oben die Schriftrolle **Schmiede errichten**. Östlich der Burg liegt eine freie Wiese vor dem Fluss. Dort weist Euch der Baumeister Grund und Weg. Dreht den Plan mit **R** oder dem runden Pfeil, bis die Tür in die gewünschte Himmelsrichtung weist. Steht das Haus grün vor Euch, gebt den Bau frei. Mit dem Finger tippt Ihr ein zweites Mal auf dieselbe Stelle oder auf **Bauen**.
 2. **Die Wache.** Sobald die Esse brennt, wählt einen Speertrupp vor der Brücke und bestellt ihm einen **Schild**. Lasst ihn **Auf Wache** stehen. Stellt die Bögen so weit hinter die Speere, dass ihre Pfeile die Brücke erreichen.
-3. **Der Markt.** Wählt die Mühle. Seht nach, wie lange ihr Träger unterwegs ist. Nützt sein Weg auch anderen, lohnt sich **Pflastern** besonders. Behaltet etwas Brot für den Waffendienst und den Gesandten.
+3. **Der Markt.** Wählt die Mühle. Seht nach, wie lange ihr Träger unterwegs ist. Nützt sein Weg auch anderen, lohnt sich **Pflastern** besonders. Behaltet etwas Speise für den Waffendienst und den Gesandten.
 4. **Das Tor.** Öffnet **Burg**. Zieht zwei kurze Palisaden und verbindet sie mit einem **Torhaus**. Ihr könnt auch einen bestehenden Abschnitt wählen und dort **Tor einsetzen** befehlen. Eine Mauer quer über dem einzigen Weg hält die eigenen Träger auf.
 5. **Die Entscheidung.** Nach vier Minuten bricht die erste Schar von Rotenfels auf. Wehrt Ihr alle drei Angriffe ab, ist die Fehde gewonnen. Ihr könnt ebenso das Tor der Gegenburg brechen oder Euch die drei Siegel des Rates verdienen.
 
@@ -27,9 +27,12 @@ Wollt Ihr erst das Land kennenlernen, wählt oben rechts die Krone des **Hofrats
 | Eisenmine | zwei Eisen | an einer Erzader |
 | Kornhof | drei Korn | auf fruchtbarer Erde |
 | Windmühle | aus einem Korn werden zwei Mehl | nahe am Markt |
-| Backstube | aus einem Mehl werden zwei Brote | an einem kurzen, guten Weg |
+| Backstube | aus einem Mehl werden zwei Speise | an einem kurzen, guten Weg |
+| Fischerhütte | zwei Speise, ganz ohne Korn | am Ufer, mit viel offenem Wasser |
 
 Das Warenlager liegt am Markt. Der Träger muss die Fracht abliefern und den Rückweg schaffen. Wählt ein Haus, wenn Ihr wissen wollt, worauf es wartet. Bei **Vorräte** seht Ihr auch das Mehl. Gehen Euch die Hände aus, baut ein Wohnhaus. Sind die Speicher leer, erlahmt auch der Arm des Schwertkämpfers.
+
+Der Fischer braucht keinen Müller, dafür Geduld. Eine gut versorgte Backstube liefert deutlich mehr. Sein Steg zeigt von selbst aufs Wasser. Teilen sich zwei Hütten denselben Teich, teilen sie auch die Fische, und in der Hirschmark macht ihnen im Winter das Eis zu schaffen. Den Fang nennt Euch der Bauplan, bevor Ihr bezahlt.
 
 ### Drei Siegel für den Frieden
 
@@ -37,11 +40,36 @@ Das Warenlager liegt am Markt. Der Träger muss die Fracht abliefern und den Rü
 
 | Siegel | Gebt dem Gesandten mit | Verlangt der Rat obendrein |
 | --- | --- | --- |
-| Erstes | 6 Holz, 4 Brot und 2 Taler | freie Straße |
-| Zweites | 6 Stein, 3 Korn, 5 Brot, 4 Eisen und 4 Taler | wenigstens 4 Eisen aus Euren eigenen Minen |
-| Drittes | 10 Holz, 3 Korn, 14 Brot, 5 Eisen und 10 Taler | zwei arbeitende Backstuben mit Weg zum Markt |
+| Erstes | 6 Holz, 4 Speise und 2 Taler | freie Straße |
+| Zweites | 6 Stein, 3 Korn, 5 Speise, 4 Eisen und 4 Taler | wenigstens 4 Eisen aus Euren eigenen Minen |
+| Drittes | 10 Holz, 3 Korn, 14 Speise, 5 Eisen und 10 Taler | zwei arbeitende Backstuben mit Weg zum Markt |
 
 Wer den Frieden sucht, lässt früh eine Mine abstecken. Beim Händler gekauftes Eisen könnt Ihr dem Gesandten mitgeben. Als Beweis für die Arbeit Eurer Bergleute zählt es freilich nicht.
+
+## In der Hirschmark
+
+**Der Vogt** nimmt Euch die tägliche Mühe ab. Er hat drei Ämter, und jedes könnt Ihr ihm wieder entziehen.
+
+| Amt | Was er tut | Was er Euch überlässt |
+| --- | --- | --- |
+| Wache | schickt bei Überfällen genug Trupps los, holt sie wieder heim, wirbt und rüstet maßvoll nach, lässt Tor und Mauern flicken | jeden Trupp, dem Ihr selbst befohlen habt |
+| Hof | erfüllt einfache Bitten, eine nach der anderen, sofern die Vorräte es leicht hergeben | Urteile, Bündnisse, Hochzeiten und Siegel |
+| Tafel | wählt die Kost, kauft vor dem Winter Speise und Holz, verkauft Überfluss | Eure eigene Wahl der Kost, eine Jahreszeit lang |
+
+Gegen Räuber hilft er nur mit den Leuten, die er hat. Für jeden neuen Trupp braucht er freie Betten.
+
+**Die Gunst des Volkes** reicht von 0 bis 100 und bewegt sich langsam. Volle Kammern, warme Stuben, freie Häuser, abgewehrte Räuber, Feste, Urteile und Almosen heben sie. Hunger, Kälte, geplünderte Dörfer und ein stummes Hofgericht drücken sie. Ab 70 ziehen Familien rascher zu, und die Arbeit geht leichter von der Hand. Ab 75 stehen bisweilen Freiwillige am Tor. Wer zu Beginn des Winters 65 erreicht, bekommt einen Korb zum Erntedank. Unter 30 geht alles etwas zäher. Verloren ist damit nichts.
+
+**Vom Ritter zum Fürsten** führen vier Stufen. Einen Titel nimmt Euch niemand wieder ab.
+
+| Titel | Ansehen | Dazu |
+| --- | --- | --- |
+| Burgherr | 10 | eine Ringmauer |
+| Freiherr | 30 | ein verbündetes Haus, Gunst 50 |
+| Graf | 80 | zwei Burgen, drei verbündete Häuser, Gunst 55 |
+| Fürst der Hirschmark | 160 | drei Burgen, alle fünf Häuser, Gunst 65 |
+
+Neue Gewerke stellen sich nach und nach vor, sobald Ihr die Aufträge im Hofbuch erledigt.
 
 ## Von Mauern und Zinnen
 
