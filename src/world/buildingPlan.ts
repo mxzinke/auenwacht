@@ -139,7 +139,7 @@ export function raise(b: Building, i: number, side: number, state: State, { mann
 // highest craft levels. Plain houses travel as finished typed arrays.
 export function packHouse({ m, soup, yaw }: ReturnType<typeof raise>) {
   const { flags, smoke, lights, fumes, fires, sails } = m
-  const body = m.geometry()
+  const body = m.geometry(Skin.Glass)
   prepareDetail(body, false)
   return {
     soup,
@@ -152,7 +152,10 @@ export function packHouse({ m, soup, yaw }: ReturnType<typeof raise>) {
     sails,
     body: strip(body),
     leaves: m.leaves && !m.leaves.empty ? strip(m.leaves.geometry()) : undefined,
-    motors: m.motors.map(({ kit, ...motor }) => ({ ...motor, shape: strip(kit.geometry()) })),
+    motors: m.motors.map(({ kit, ...motor }) => ({
+      ...motor,
+      shape: strip(kit.geometry(motor.motion === 'glow' ? undefined : Skin.Glass)),
+    })),
   }
 }
 export type PackedHouse = ReturnType<typeof packHouse>

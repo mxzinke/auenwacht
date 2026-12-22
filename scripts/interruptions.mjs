@@ -63,6 +63,10 @@ await studio(1920, 1080, async (page, load) => {
           const duration = now() - start
           parts[key] = (parts[key] || 0) + duration
           if (key === 'stage') parts.largestStage = Math.max(parts.largestStage || 0, duration)
+          if (key === 'receive') {
+            parts.gardensReused = args[0].gardens.filter(g => !g).length
+            parts.gardens = args[0].gardens.length
+          }
           if (key === 'accept') {
             parts.groundBytes = args[0].rows.reduce((n, r) => n + r.pixels.byteLength, 0)
             parts.canopyBytes = args[0].canopy?.data.byteLength ?? 0
@@ -75,6 +79,29 @@ await studio(1920, 1080, async (page, load) => {
     for (const key of ['accept', 'terraces', 'lanterns', 'paint']) watch(world.landscape, key)
     watch(world.flora.catalogue[0].constructor.prototype, 'stage')
     const info = world.renderer.info
+    // Install once, before warmup. Replacing hot methods immediately
+    // before the measured frame invalidates optimized code in V8.
+    let extra = {}
+    const gl = world.renderer.getContext()
+    for (const [owner, key] of [
+      [world.flora, 'range'],
+      [world.patches, 'range'],
+      [world.people, 'update'],
+      [world.pass, 'render'],
+      ...['texSubImage2D', 'texImage2D', 'generateMipmap', 'bufferData', 'bufferSubData', 'getProgramParameter'].map(
+        key => [gl, key]
+      ),
+    ]) {
+      const original = owner[key]
+      owner[key] = function (...args) {
+        const start = now()
+        const value = original.apply(this, args)
+        if (key === 'bufferData') extra.bufferBytes = (extra.bufferBytes || 0) + (args[1].byteLength ?? args[1])
+        const section = owner === world.patches ? 'patches' : key
+        extra[section] = (extra[section] || 0) + now() - start
+        return value
+      }
+    }
     for (let i = 0; i < 5; i++) {
       await frame()
       render()
@@ -98,35 +125,10 @@ await studio(1920, 1080, async (page, load) => {
         }
       }
       const elapsed = now() - start
-      const extra = {}
-      const calls = []
-      const gl = world.renderer.getContext()
-      for (const [owner, key] of [
-        [world.flora, 'range'],
-        [world.patches, 'range'],
-        [world.people, 'update'],
-        [world.pass, 'render'],
-        ...[
-          'texSubImage2D',
-          'texImage2D',
-          'generateMipmap',
-          'bufferData',
-          'bufferSubData',
-          'getProgramParameter',
-        ].map(key => [gl, key]),
-      ]) {
-        const original = owner[key]
-        owner[key] = function (...args) {
-          const start = now()
-          const value = original.apply(this, args)
-          const section = owner === world.patches ? 'patches' : key
-          extra[section] = (extra[section] || 0) + now() - start
-          return value
-        }
-        calls.push(() => (owner[key] = original))
-      }
+      extra = {}
       const next = render()
-      for (const revert of calls) revert()
+      const measured = extra
+      extra = {}
       for (const pr of info.programs.slice(programs)) console.log('New', pr.cacheKey.slice(0, 200))
       active = false
       if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) throw Error('WebGL-Fehler')
@@ -139,17 +141,25 @@ await studio(1920, 1080, async (page, load) => {
         frames,
         slow,
         next,
-        extra,
+        extra: measured,
         programs: info.programs.length - programs,
       }
       console.log(JSON.stringify(row))
       rows.push(row)
     }
     const refresh = () => world.refresh(city, !sync)
+    await event('Ruhe', () => {
+      world.renderer.shadowMap.needsUpdate = true
+    })
     await event('Bau', () => {
       city.towns[0].buildings.push(house)
       refresh()
     })
+    const n = city.towns[0].buildings.length - 1
+    const model = world.people.roofs.get(n).faces[0].geometry
+    const [body, pane] = model.groups
+    if (!pane || !pane.count || !body.count || body.count + pane.count !== model.drawRange.count)
+      throw Error('Haus ohne Fenster oder Hülle')
     await event('Jahreszeit', () => {
       city.tick += Math.ceil(world.landscape.march.year / 4)
       refresh()
@@ -162,7 +172,35 @@ await studio(1920, 1080, async (page, load) => {
       city.squads = attack.squads
       refresh()
     })
-    await event('Speichern', () => localStorage.setItem('test-save', game.pack()))
+    await event('Schatten im Angriff', () => {
+      world.pass.invalidate()
+      world.renderer.shadowMap.needsUpdate = true
+    })
+    const { AUTO } = await import('/src/ui/settings.ts')
+    localStorage.removeItem(AUTO)
+    let written = 0
+    const save = game.autosave.bind(game)
+    game.autosave = () => {
+      const start = now()
+      save()
+      written = now() - start
+    }
+    await event('Speichern', () => {
+      game.scheduleSave()
+      if (!game.pendingSave) throw Error('Autosave blockiert die Spielschleife')
+    })
+    const deadline = now() + 5000
+    while (game.pendingSave && now() < deadline) await frame()
+    if (JSON.parse(localStorage.getItem(AUTO))?.tick !== city.tick) throw Error('Autosave fehlt')
+    rows.at(-1).parts.idle = written
+    localStorage.removeItem(AUTO)
+    game.scheduleSave()
+    // The visibilitychange and pagehide handlers call this synchronously.
+    game.autosave()
+    rows.at(-1).parts.exit = written
+    game.autosave = save
+    if (game.pendingSave || JSON.parse(localStorage.getItem(AUTO))?.tick !== city.tick)
+      throw Error('Sichern beim Verlassen fehlgeschlagen')
     if (!sync) {
       // Two pending revisions must leave exactly the newest snapshot on screen.
       const absent = structuredClone(city)
@@ -174,7 +212,6 @@ await studio(1920, 1080, async (page, load) => {
         await frame()
         if (now() - start > 30000) throw Error('Worker timeout')
       }
-      const n = city.towns[0].buildings.length - 1
       if (
         !world.people.roofs.has(n) ||
         world.landscape.season.value !== Math.floor((city.tick * 4) / world.landscape.march.year) % 4

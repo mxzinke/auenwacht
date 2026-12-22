@@ -3,7 +3,7 @@ import * as T from 'three'
 import { InkWindow } from '../src/world/inkWindow'
 import { blocksSight } from '../src/world/roofSight'
 import { WallCells } from '../src/world/wallCells'
-import { occluderLayer } from '../src/world/visibility'
+import { occluderLayer, patchHeights } from '../src/world/visibility'
 
 test('Umrisse behalten nur Hindernisse vor den Soldaten und stellen die Ebenen wieder her', () => {
   const scene = new T.Scene()
@@ -132,8 +132,16 @@ test('Pflanzbezirke wechseln atomar und leere Bezirke verschwinden', async () =>
     to = create(group)
   const plant = (tile: number, x: number) => ({ tile, x, y: 0, z: -5, yaw: 0, scale: 1, sy: 1, color: 0xffffff })
   const volume = new T.Frustum().setFromProjectionMatrix(new T.PerspectiveCamera(60, 1, 0.1, 100).projectionMatrix)
+  const view = {
+    eye: new T.Vector3(),
+    view: volume,
+    sunlight: volume,
+    far: 100,
+    level: 0 as const,
+    focal: [0, 0] as [number, number],
+  }
   const draw = () => {
-    to.draw({ eye: new T.Vector3(), view: volume, sunlight: volume, far: 100, level: 0, focal: [0, 0] })
+    to.draw(view)
     return (group.children[0] as T.InstancedMesh).count
   }
   from.plant([plant(0, 0), plant(-1, 1)])
@@ -141,8 +149,140 @@ test('Pflanzbezirke wechseln atomar und leere Bezirke verschwinden', async () =>
   expect(draw()).toBe(2)
   const dirty = new Set([0])
   from.plant([], dirty)
-  const change = to.stage(structuredClone(from.pack(dirty)), dirty)
+  const change = to.stage(structuredClone(from.pack(dirty)), dirty, view)
   expect(draw()).toBe(2)
   change()
   expect(draw()).toBe(1)
+  from.plant([plant(1, -1)])
+  const next = to.stage(structuredClone(from.pack()), undefined, view)
+  // Moving the camera before commit must discard the pending selection.
+  to.draw({ ...view, far: 0 })
+  expect((group.children[0] as T.InstancedMesh).count).toBe(0)
+  next()
+  expect(draw()).toBe(2)
+  const ready = to.stage(structuredClone(from.pack()), undefined, view)
+  ready()
+  expect(draw()).toBe(2)
+  const matrix = (group.children[0] as T.InstancedMesh).instanceMatrix
+  matrix.clearUpdateRanges()
+  const changed = new Set([-1])
+  from.plant([plant(-1, 0.8)], changed)
+  to.stage(structuredClone(from.pack(changed)), changed, view)()
+  expect(draw()).toBe(2)
+  expect(matrix.updateRanges).toEqual([{ start: 0, count: 16 }])
+})
+
+test('Geländegrenzen berücksichtigen gemeinsame Kanten und unvollständige Randbezirke', () => {
+  const g = new T.PlaneGeometry(19, 17, 19, 17)
+  const positions = g.attributes.position
+  for (let i = 0; i < positions.count; i++) positions.setY(i, 0)
+  positions.setY(16 * 20 + 16, -3)
+  positions.setY(17 * 20 + 19, 7)
+  expect(Array.from(patchHeights(g))).toEqual([-3, 0, -3, 0, -3, 0, -3, 7])
+})
+
+test('Hülle und alle Scheiben bleiben im selben Bereich, direkt und über den Worker', async () => {
+  const { MeshoptSimplifier } = await import('three/addons/libs/meshopt_simplifier.module.js')
+  const { distanceModel, detail, levels } = await import('../src/world/distance')
+  const { strip, restore } = await import('../src/world/transfer')
+  await MeshoptSimplifier.ready
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera()
+  const renderer = {} as T.WebGLRenderer
+  for (const worker of [false, true]) {
+    const g = new T.SphereGeometry(3, 32, 24)
+    const n = g.index!.count
+    const windows = Array.from(g.index!.array.slice(-24))
+    const fabric = new Set<string>()
+    for (let i = 0; i < n - 24; i += 3) {
+      const v = g.index!.getX(i)
+      const u = g.attributes.uv.getX(v),
+        t = g.attributes.uv.getY(v)
+      if (u >= 0.75 && t >= 0.25 && t < 0.5) fabric.add(g.index!.array.slice(i, i + 3).join())
+    }
+    expect(fabric.size).toBeGreaterThan(0)
+    g.addGroup(0, n - windows.length, 0)
+    g.addGroup(n - windows.length, windows.length, 1)
+    if (worker) detail(g, false)
+    const shape = worker ? restore(structuredClone(strip(g))) : g
+    const paint = [0, 1].map(() => new T.MeshBasicMaterial({ side: T.DoubleSide }))
+    const mesh = new T.Mesh(shape, paint)
+    distanceModel(mesh, 1)
+    const [shell, pane] = shape.groups
+    const offsets = levels.get(shape)!
+    expect(offsets).toHaveLength(5)
+    const check = (level: number) => {
+      const start = offsets[level],
+        end = offsets[level + 1]
+      expect(shape.drawRange).toEqual({ start, count: end - start })
+      expect(shell.start).toBe(start)
+      expect(shell.count).toBeGreaterThan(0)
+      expect(shell.start + shell.count).toBe(pane.start)
+      expect(pane.start + pane.count).toBe(end)
+      expect(Array.from(shape.index!.array.slice(pane.start, end))).toEqual(windows)
+      if (level === 1 || level === 2) {
+        const missing = new Set(fabric)
+        for (let i = start; i < pane.start; i += 3) missing.delete(shape.index!.array.slice(i, i + 3).join())
+        expect(missing.size).toBe(0)
+      }
+      expect(shape.groups[0]).toBe(shell)
+      expect(shape.groups[1]).toBe(pane)
+    }
+    const original = new T.Mesh(new T.SphereGeometry(3, 32, 24), paint[0])
+    for (const [level, z] of [15, 39, 65, 75].entries()) {
+      camera.position.z = z
+      camera.layers.set(level === 3 ? occluderLayer : 0)
+      for (const group of shape.groups) {
+        const args = [renderer, scene, camera, shape, paint[group.materialIndex!], group] as const
+        mesh.onBeforeRender(...args)
+        check(level)
+        mesh.onAfterRender(...args)
+        check(0)
+      }
+      const ray = new T.Raycaster(camera.position, new T.Vector3(0, 0, -1), 0, z)
+      expect(blocksSight(mesh, ray.ray, z)).toBe(true)
+      expect(ray.intersectObject(mesh)[0].distance).toBeCloseTo(ray.intersectObject(original)[0].distance)
+    }
+    const sun = new T.OrthographicCamera()
+    for (const group of shape.groups) {
+      const args = [renderer, mesh, camera, sun, shape, new T.MeshDepthMaterial(), group] as const
+      mesh.onBeforeShadow(...args)
+      check(3)
+      mesh.onAfterShadow(...args)
+      check(0)
+    }
+    // A cutaway uses one material, as does each house on low.
+    ;(mesh as T.Mesh).material = paint[0]
+    camera.layers.set(0)
+    const args = [renderer, scene, camera, shape, paint[0], null] as const
+    mesh.onBeforeRender(...args)
+    check(2)
+    mesh.onAfterRender(...args)
+    check(0)
+  }
+})
+
+test('Fernstufe und Schatten folgen dem Mittelpunkt einer versetzten Geometrie', async () => {
+  const { MeshoptSimplifier } = await import('three/addons/libs/meshopt_simplifier.module.js')
+  const { distanceModel, levels } = await import('../src/world/distance')
+  await MeshoptSimplifier.ready
+  const g = new T.SphereGeometry(3, 32, 24).translate(60, 0, 0)
+  const mesh = new T.Mesh(g)
+  mesh.rotation.y = Math.PI / 2
+  mesh.updateMatrixWorld()
+  const camera = new T.PerspectiveCamera()
+  const renderer = {} as T.WebGLRenderer
+  distanceModel(mesh, 1)
+  const offsets = levels.get(g)!
+  for (const z of [0, -60]) {
+    camera.position.z = z
+    const args = [renderer, new T.Scene(), camera, g, mesh.material, null] as const
+    mesh.onBeforeRender(...args)
+    expect(g.drawRange.start).toBe(offsets[z === 0 ? 2 : 0])
+    mesh.onAfterRender(...args)
+    const sun = [renderer, mesh, camera, new T.OrthographicCamera(), g, new T.MeshDepthMaterial(), null] as const
+    mesh.onBeforeShadow(...sun)
+    expect(g.drawRange.start).toBe(offsets[z === 0 ? 3 : 0])
+    mesh.onAfterShadow(...sun)
+  }
 })

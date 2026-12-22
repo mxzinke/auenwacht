@@ -121,6 +121,8 @@ export class Flora extends T.Group {
   private view = new T.Frustum()
   private light = new T.Frustum()
   private signature = ''
+  private current?: Aperture
+  staged = false
   private combined = new T.Matrix4()
   changed?: Set<number>
   court: Point | null = null
@@ -168,8 +170,16 @@ export class Flora extends T.Group {
       ':' +
       sun.shadow.camera.layers.mask +
       ':' +
-      Number(!!reflected)
-    if (key === this.signature) return
+      Number(!!reflected) +
+      ':' +
+      Number(this.season === 3)
+    const staged = this.staged
+    this.staged = false
+    if (key === this.signature && this.current) {
+      if (!staged) return
+      for (const stand of this.catalogue) stand.draw(this.current)
+      return this.current
+    }
     this.signature = key
     sun.updateMatrixWorld()
     sun.target.updateMatrixWorld()
@@ -189,6 +199,7 @@ export class Flora extends T.Group {
       plot: this.selection,
       reflected,
     }
+    this.current = visible
     for (const stand of this.catalogue) stand.draw(visible)
     return visible
   }

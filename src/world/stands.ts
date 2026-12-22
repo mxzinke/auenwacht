@@ -52,6 +52,7 @@ const near = (x: number, y: number, z: number, r: number, volume: T.Frustum) => 
 class Batch {
   private used = 0
   private first = Infinity
+  private end = 0
   private indices: number[] = []
   private blocks: Float32Array[] = []
   private readonly mesh: T.InstancedMesh
@@ -83,24 +84,33 @@ class Batch {
       this.blocks[this.used] = block
       this.indices[this.used] = i
       this.first = Math.min(this.first, this.used)
+      this.end = Math.max(this.end, this.used + 1)
     }
     this.used++
+  }
+  // A camera move can supersede a prepared list before it reaches the GPU.
+  // Keep the earliest dirty slot so the replacement uploads every change.
+  restart() {
+    this.used = 0
   }
   upload() {
     const n = this.used
     this.used = 0
     const m = this.mesh
-    let first = this.first
+    let first = this.first,
+      end = Math.min(n, this.end)
     this.first = Infinity
+    this.end = 0
+    this.blocks.length = n
     if (first >= n && m.count === n) return
     m.visible = n > 0
     m.count = n
-    this.blocks.length = n
     if (first >= n) return
     if (m.instanceMatrix.count < n) {
       // Release the two small per-instance buffers before growing. The
       // underlying geometry is shared by the sun and the main camera.
       first = 0
+      end = n
       m.dispose()
       const capacity = Math.max(16, 2 ** Math.ceil(Math.log2(n)))
       m.instanceMatrix = new T.InstancedBufferAttribute(new Float32Array(capacity * 16), 16).setUsage(
@@ -110,19 +120,26 @@ class Batch {
     }
     const a = m.instanceMatrix,
       b = m.instanceColor!
-    for (let i = first; i < n; i++) {
+    for (let i = first; i < end; i++) {
       const source = this.blocks[i],
         index = this.indices[i] * 19
       for (let j = 0; j < 16; j++) a.array[i * 16 + j] = source[index + j]
       b.setXYZ(i, source[index + 16], source[index + 17], source[index + 18])
     }
     for (const attr of [a, b]) {
-      const start = Math.min(first * attr.itemSize, attr.updateRanges[0]?.start ?? Infinity)
+      const pending = attr.updateRanges[0]
+      const start = Math.min(first * attr.itemSize, pending?.start ?? Infinity)
+      const stop = Math.max(end * attr.itemSize, pending ? pending.start + pending.count : 0)
       attr.clearUpdateRanges()
-      attr.addUpdateRange(start, n * attr.itemSize - start)
+      attr.addUpdateRange(start, stop - start)
       attr.needsUpdate = true
     }
   }
+}
+
+function equalSource(a: Float32Array, b: Float32Array) {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
 }
 
 interface Cell {
@@ -137,6 +154,7 @@ interface Cell {
  * eye may still throw its shadow into the scene. */
 export class Stand {
   private cells = new Map<number | string, Cell>()
+  private prepared?: { cells: Map<number | string, Cell>; view: Aperture }
   private readonly bounds: T.Sphere
   private readonly trees: boolean
   private readonly nearby?: number
@@ -248,9 +266,12 @@ export class Stand {
       distant: !dirty && seasonal && distant ? strip(distant) : undefined,
     }
   }
-  stage(packet: ReturnType<Stand['pack']>, dirty?: Set<number>) {
+  stage(packet: ReturnType<Stand['pack']>, dirty?: Set<number>, view?: Aperture) {
     const cells = dirty ? new Map(this.cells) : new Map<number | string, Cell>()
-    if (dirty) for (const key of cells.keys()) if (typeof key === 'string' || dirty.has(key)) cells.delete(key)
+    // Keep insertion order: moving a single updated district to the back
+    // would invalidate the packed instance offsets for an entire forest.
+    const removed = new Set<number | string>()
+    if (dirty) for (const key of cells.keys()) if (typeof key === 'string' || dirty.has(key)) removed.add(key)
     const { data, geometry, distant } = packet
     const g = geometry && restore(geometry)
     const d = distant && restore(distant)
@@ -263,9 +284,20 @@ export class Stand {
       i += n * 19
       const volumes = data.subarray(i, i + n * 4)
       i += n * 4
-      cells.set(key > 50000 ? 'yard' + (key - 100000) : key, { sphere, source, volumes, detail: new Uint8Array(n) })
+      const id = key > 50000 ? 'yard' + (key - 100000) : key
+      removed.delete(id)
+      const old = cells.get(id)
+      if (old && old.source.length === source.length && equalSource(old.source, source)) continue
+      cells.set(id, { sphere, source, volumes, detail: new Uint8Array(n) })
     }
+    for (const key of removed) cells.delete(key)
 
+    // Build the next list in the CPU scratch arrays while the old scene
+    // still draws from the instance buffers. Only draw() may publish it.
+    if (view && !this.prepared) {
+      this.select(view, cells)
+      this.prepared = { cells, view }
+    }
     return () => {
       this.cells = cells
       if (g) {
@@ -283,12 +315,12 @@ export class Stand {
       }
     }
   }
-  draw(a: Aperture) {
+  private select(a: Aperture, cells: Map<number | string, Cell>) {
     const { eye, view, sunlight, level, plot, reflected } = a
     const limit = Math.min(a.far, this.cutoff)
     const close = this.nearby ?? [0, 24, 33, 45][level]
     const cast = [0, 13, 16, 22][level]
-    for (const c of this.cells.values()) {
+    for (const c of cells.values()) {
       const s = c.sphere
       if (s.center.distanceToSquared(eye) > (limit + s.radius) ** 2) continue
       const direct = view.intersectsSphere(s)
@@ -334,6 +366,23 @@ export class Stand {
           ;(distant ? this.penumbra! : this.sun!).add(source, i)
         }
       }
+    }
+  }
+  draw(a: Aperture) {
+    const ready = this.prepared
+    this.prepared = undefined
+    if (!ready || ready.view !== a || ready.cells !== this.cells) {
+      if (ready) {
+        this.near.restart()
+        this.far?.restart()
+        this.proxy?.restart()
+        this.reflection.restart()
+        this.diffuse?.restart()
+        this.hull?.restart()
+        this.sun?.restart()
+        this.penumbra?.restart()
+      }
+      this.select(a, this.cells)
     }
     this.near.upload()
     this.far?.upload()

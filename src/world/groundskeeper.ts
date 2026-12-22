@@ -8,6 +8,7 @@ import { vegetation, type Flora } from './nature'
 import { fairground } from './fair'
 import type { Detail } from './quality'
 import { strip } from './transfer'
+import { patchHeights } from './visibility'
 
 export interface PlantRequest {
   state: State
@@ -27,6 +28,22 @@ const paint = {
   meadow: new T.MeshLambertMaterial(),
   depth: new T.MeshDepthMaterial(),
 }
+// Garden meshes consist of static indexed kits. Keep a mesh already on
+// the GPU when its positions, paint, atlas and triangles are identical.
+function sameGarden(old: T.Object3D | undefined, mesh: T.Mesh) {
+  if (!(old instanceof T.Mesh) || old.castShadow !== mesh.castShadow) return false
+  const a = old.geometry as T.BufferGeometry
+  const b = mesh.geometry
+  function equal(left: T.TypedArray, right: T.TypedArray) {
+    if (left.length !== right.length) return false
+    for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return false
+    return true
+  }
+  return (
+    equal(a.index!.array, b.index!.array) &&
+    Object.keys(b.attributes).every(name => equal(a.attributes[name].array, b.attributes[name].array))
+  )
+}
 let land: Land, flora: Flora
 function plant({ catalog, state, detail, month, software, models, base }: PlantRequest) {
   Kit.soft = detail.craft > 0
@@ -37,6 +54,7 @@ function plant({ catalog, state, detail, month, software, models, base }: PlantR
   almanac.crop = state.realm?.diet.crop ?? 0
   land.paint(state)
   land.fair = fairground(land, state, land.fair)
+  const gardens = flora?.gardens.children.slice()
   flora = vegetation(
     land,
     state,
@@ -74,8 +92,10 @@ function plant({ catalog, state, detail, month, software, models, base }: PlantR
     })
   }
   const dirty = flora.changed
+  const ground = land.changes(before, previous)
   return {
-    ground: land.changes(before, previous),
+    ground,
+    bounds: ground.field ? patchHeights(land.terrain.geometry) : undefined,
     dirty,
     court: flora.court,
     houses,
@@ -87,10 +107,14 @@ function plant({ catalog, state, detail, month, software, models, base }: PlantR
       const species = flora.types.bundles[i]
       return stand.pack(dirty, species === flora.types.corn || species?.material === paint.leaves)
     }),
-    gardens: flora.gardens.children.map(child => ({
-      cast: child.castShadow,
-      shape: strip((child as T.Mesh).geometry),
-    })),
+    gardens: flora.gardens.children.map((child, i) =>
+      sameGarden(gardens?.[i], child as T.Mesh)
+        ? null
+        : {
+            cast: child.castShadow,
+            shape: strip((child as T.Mesh).geometry),
+          }
+    ),
   }
 }
 export type PlantResult = NonNullable<ReturnType<typeof plant>>

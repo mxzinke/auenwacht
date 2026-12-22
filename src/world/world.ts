@@ -127,6 +127,7 @@ const sight = new T.Ray(),
 
 class Structure extends T.Group {
   trim?: T.Mesh
+  windows?: T.Material[]
   work?: FineWork[]
   /** The craft inside is at work. */
   busy = true
@@ -291,7 +292,15 @@ export class World {
     group.rotation.y = rotation
     if (this.detail.craft >= 2 && m.work.length) group.work = m.work
     const model = m.mesh(this.material)
-    if (hit?.type === 'building' || hit?.type === 'place') distanceModel(model, this.detail.craft)
+    if (hit?.type === 'building' || hit?.type === 'place') {
+      distanceModel(model, this.detail.craft)
+      // Both paints have identical defines on low. Keep the panes and
+      // their lit atlas texels, without a second submission per house.
+      if (Array.isArray(model.material)) {
+        if (!this.detail.craft) model.material = this.material
+        else if (this.detail.craft === 1) group.windows = model.material
+      }
+    }
     // Companies behind a house or a wall keep a thin outline.
     model.layers.enable(occluderLayer)
     if (hit) {
@@ -475,14 +484,14 @@ export class World {
   private stage(packet: PlantResult, worker: Worker) {
     const flora = this.flora!
     const changes: (() => void)[] = []
-    const gardens: T.Mesh[] = []
+    const gardens = flora.gardens.children.slice(0, packet.gardens.length)
     let garden = 0
     let index = 0
     const advance = () => {
       if (worker !== this.gardener) return
       const start = performance.now()
       while (index < packet.stands.length) {
-        changes.push(flora.catalogue[index].stage(packet.stands[index], packet.dirty))
+        changes.push(flora.catalogue[index].stage(packet.stands[index], packet.dirty, this.visibility))
         index++
         if (performance.now() - start > 2) {
           requestAnimationFrame(advance)
@@ -491,18 +500,23 @@ export class World {
       }
       while (garden < packet.gardens.length) {
         const g = packet.gardens[garden++]
+        if (!g) continue
         const mesh = new T.Mesh(restore(g.shape), this.material)
         mesh.geometry.computeBoundingSphere()
         mesh.castShadow = g.cast
         mesh.receiveShadow = true
-        gardens.push(mesh)
+        gardens[garden - 1] = mesh
         if (performance.now() - start > 2) {
           requestAnimationFrame(advance)
           return
         }
       }
       changes.push(() => {
-        for (const mesh of [...flora.gardens.children]) release(mesh)
+        const old = flora.gardens.children
+        if (old.length === gardens.length && old.every((mesh, i) => mesh === gardens[i])) return
+        // Match the worker order even if a changed strip precedes a reused one.
+        for (let i = old.length - 1; i >= 0; i--) if (gardens[i] !== old[i]) release(old[i])
+        flora.gardens.clear()
         for (const mesh of gardens) flora.gardens.add(mesh)
       })
       requestAnimationFrame(() => {
@@ -574,7 +588,15 @@ export class World {
       wall.layers.set(occluderLayer)
       tree.layers.set(occluderLayer)
       tree.setColorAt(0, new T.Color())
-      stage.add(mark, wall, tree)
+      // Three submits shadows before updating the light list. Right after
+      // the mask it is empty, while the new pass already has a shadow map.
+      // Exercise that exact pair of depth programs under the loading screen.
+      const light = new T.DirectionalLight()
+      light.castShadow = wall.castShadow = tree.castShadow = true
+      light.shadow.camera.layers.set(occluderLayer)
+      light.shadow.mapSize.set(4, 4)
+      this.renderer.shadowMap.needsUpdate = true
+      stage.add(mark, wall, tree, light)
       const size = this.renderer.getSize(new T.Vector2())
       this.renderer.setSize(32, 32, false)
       this.pass.marks = 1
@@ -582,6 +604,7 @@ export class World {
       this.pass.marks = 0
       this.pass.invalidate()
       this.renderer.setSize(size.x, size.y, false)
+      light.dispose()
       mark.dispose()
       tree.dispose()
       geometry.dispose()
@@ -680,9 +703,10 @@ export class World {
       this.landKey = landKey
       if (packet && this.flora) {
         this.landscape.accept(packet.ground, this.renderer)
+        if (packet.bounds) this.patches.accept(packet.bounds)
         this.landscape.pastures.herds = packet.herds
         this.landscape.pastures.rooks = packet.rooks
-        this.flora.invalidate()
+        this.flora.staged = true
         this.flora.season = month
         this.flora.court = packet.court
 
@@ -1041,6 +1065,16 @@ export class World {
     this.camera.getWorldDirection(sight.direction)
     const far = Math.min(10.5, v.distance * 0.836)
     for (const b of this.models.values()) {
+      if (b.windows && !b.lowered) {
+        const body = b.faces[0]
+        // A small dead band prevents windows toggling when orbiting.
+        const limit = body.material === this.material ? 57 : 61
+        const paint = eye.distanceToSquared(b.position) > limit * limit ? this.material : b.windows
+        if (body.material !== paint) {
+          body.material = paint
+          this.pass.invalidate()
+        }
+      }
       if (!b.baseRadius) {
         this.finishBuilding(b, eye)
         continue
@@ -1072,7 +1106,7 @@ export class World {
       b.lowered = cut
       if (b.trim) b.trim.visible = !cut
       const body = b.faces[0]
-      body.userData.paint ??= body.material
+      if (cut) body.userData.paint = body.material
       body.material = cut ? this.plinth : body.userData.paint
       if (cut) body.layers.disable(occluderLayer)
       else body.layers.enable(occluderLayer)

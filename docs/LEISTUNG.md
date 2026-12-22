@@ -69,11 +69,11 @@ Chromium auf der geteilten VM, 1920 × 1080, Pixeldichte 1. Das Skript wählt de
 | 46 m | 1421 → 658 | 2301 → 787 | 2130 → 862 | 3709 → 1043 | 3,98 % |
 | 78 m | 2129 → 767 | 4014 → 963 | 3157 → 936 | 6599 → 1215 | 3,64 % |
 
-Bei 78 m auf niedrig sinken die Dreiecke für Gebäudeschatten von 553.000 auf 44.000, für sonstige Natur im Schatten von 943.000 auf 75.000. Die Figuren einschließlich Ausrüstung und Tieren sinken von 724.000 auf 218.000. Meshoptimizer aus Three erzeugt zusätzliche Indexlisten für dieselben Vertices. Nahe Häuser und Auswahlstrahlen sehen das Original. Kleine Unterschiede in fernen Dächern und Schatten sind sichtbar. Die Schwellen sind über die Straße verteilt. Standbilder können Aufploppen in Bewegung nicht ausschließen.
+Bei 78 m auf niedrig sinken die Dreiecke für Gebäudeschatten von 553.000 auf 44.000, für sonstige Natur im Schatten von 943.000 auf 75.000. Die Figuren einschließlich Ausrüstung und Tieren sinken von 724.000 auf 218.000. Meshoptimizer aus Three erzeugt zusätzliche Indexlisten für dieselben Vertices. Nahe Häuser und Auswahlstrahlen sehen das Original. Kleine Unterschiede in fernen Dächern und Schatten sind sichtbar. Die Schwellen sind über die Straße verteilt. Die anschließende Kamerafahrt und die korrigierten Stoffkanten sind unten beschrieben.
 
 ### Umbauten im laufenden Bild
 
-`node scripts/interruptions.mjs .local/wechsel.json` fährt die Renderer-Snapshots auf normal zwischen Browserbildern ab. Für den Vergleich mit dem ursprünglichen Stand das Skript dort mit `SYNC=1` starten. Ein Haus wird ergänzt, die Uhr springt um ein Quartal, dann folgen Regen, 16 Trupps und Speichern mit dem Spielserializer in einen Testschlüssel. Die Simulation ist aus. Einzelne Bauphasen bei unveränderter Grundstücksbelegung und neue Mauergruppen entstehen weiterhin auf dem Hauptfaden. `request` misst die direkte Sperre, `parts.receive` den späteren Tausch, `elapsed` die Wartezeit bis zur Übernahme. `next` enthält das gesamte folgende Bild einschließlich Three und GL-Aufrufen, ohne Rasterung. Die Werte sind Einzelmessungen in ms auf der geteilten VM.
+`node scripts/interruptions.mjs .local/wechsel.json` fährt die Renderer-Snapshots auf normal zwischen Browserbildern ab. Für den synchronen Pfad im aktuellen Stand `SYNC=1` setzen. Ein Haus wird ergänzt, die Uhr springt um ein Quartal, dann folgen Regen, 16 Trupps und Speichern im isolierten Browserprofil. Die Simulation ist aus. Einzelne Bauphasen bei unveränderter Grundstücksbelegung und neue Mauergruppen entstehen weiterhin auf dem Hauptfaden. `request` misst die direkte Sperre, `parts.receive` den späteren Tausch, `elapsed` die Wartezeit bis zur Übernahme. `next` enthält das gesamte folgende Bild einschließlich Three und GL-Aufrufen, ohne Rasterung. Die Werte sind Einzelmessungen in ms auf der geteilten VM.
 
 | Ereignis | Direkte Sperre vorher → jetzt | Tausch | Folgebild vorher → jetzt | Neue Programme vorher → jetzt |
 |---|---:|---:|---:|---:|
@@ -83,7 +83,7 @@ Bei 78 m auf niedrig sinken die Dreiecke für Gebäudeschatten von 553.000 auf 4
 | Angriff | 0,7 → 0,5 | – | 246,8 → 37,7 | 3 → 0 |
 | Speichern | 22,2 → 11,3 | – | 46,2 → 19,9 | 0 → 0 |
 
-**Das 8-ms-Ziel bleibt offen.** Für Bau und Jahreszeit dauerte die Übergabe an den Worker separat 0,9 und 1,8 ms. Der längste gemessene Pflanzenblock dauerte 2,1 und 7,7 ms. Bis zum Tausch vergingen 2,28 und 2,33 Sekunden bei 94 und 93 weitergerechneten Bildern. Der teuerste Rest beim Bau ist das erste Folgebild mit 51 ms Renderer, 42 ms Sichtprüfung und 27 ms Figuren. Der Regenaufruf war in diesem Lauf langsamer, im vorigen Lauf lag er bei 0,8 ms. Speichern bleibt synchron. Schwankungen der VM sind groß, eine Obergrenze ist damit nicht belegt.
+**Das 8-ms-Ziel bleibt offen.** Für Bau und Jahreszeit dauerte die Übergabe an den Worker separat 0,9 und 1,8 ms. Der längste gemessene Pflanzenblock dauerte 2,1 und 7,7 ms. Bis zum Tausch vergingen 2,28 und 2,33 Sekunden bei 94 und 93 weitergerechneten Bildern. Der teuerste Rest beim Bau ist das erste Folgebild mit 51 ms Renderer, 42 ms Sichtprüfung und 27 ms Figuren. Der Regenaufruf war in diesem Lauf langsamer, im vorigen Lauf lag er bei 0,8 ms. In dieser ersten Messung lief auch das regelmäßige Speichern synchron. Schwankungen der VM sind groß, eine Obergrenze ist damit nicht belegt.
 
 Unter dem Ladebild starten Worker und `compileAsync` samt einer kleinen Szene für Kampfumrisse. Das kostete hier zusätzlich 6,2 s einschließlich des ersten Pflanzplans. SwiftShader bot kein `KHR_parallel_shader_compile`. Im letzten Lauf kam nach dem ersten Stadtbild kein neues Programm hinzu. Weitere Kameras, Wetterzustände und echte Geräte sind separat zu prüfen.
 
@@ -92,3 +92,36 @@ Der Worker berechnet Gelände, Pflanzbezirke, Gebäude auf niedrig und normal so
 ### Vorgaben für die Skelettfiguren
 
 Für 60 Bilder/s auf hoch sollten Figuren inklusive Ausrüstung und Tieren zusammen höchstens etwa 3–4 ms CPU belegen. Die 9.500 Dreiecke nur in unmittelbarer Nähe, 1.600 für mittlere Entfernung, 340 für die Übersicht. 200 ferne Figuren kosten damit 68.000 Dreiecke pro Durchlauf. Vor dem Posieren nach Kamera, Spiegel und anstehenden Schatten filtern. Ferne Posen zeitlich versetzt mit 10–15 Hz berechnen, Bewegung dazwischen im Shader interpolieren. Auswahl, Fußpunkte und Namensregister weiter pro Bild aktualisieren. Nur belegte und geänderte Matrix- bzw. Knochenbereiche hochladen. Die bisherige Vereinfachung gilt für starre Instanzen ohne Skelett. Nach der Zusammenführung Figurenzahlen und CPU-Profil neu messen.
+
+## Glas und Sicht nach einem Bau
+
+In jeder Fernstufe folgen auf die Hülle alle ursprünglichen Scheiben. Dasselbe gilt für den Worker. Auf niedrig nutzen Glas und Hülle denselben Shader. Auf normal bleiben bis 61 m die Zimmer sichtbar. Dahinter zeichnet das Grundmaterial die Scheiben mit Glasverlauf und nächtlichem Fensterlicht. Bei der Rückfahrt erscheinen die Zimmer ab 57 m. Hoch und königlich behalten das eigene Glasmaterial.
+
+`SEPARATE=1 node scripts/distances.mjs .local/getrennt` zeichnet die Scheiben immer getrennt. Ohne `SEPARATE` gilt die normale Umschaltung. Die Tabelle zählt Aufrufe in der Stadt mit 150 Häusern einschließlich Kanten und einer Schattenaktualisierung, ohne Nachbearbeitung.
+
+| Abstand | Niedrig getrennt → zusammen | Normal getrennt → nach Entfernung |
+|---|---:|---:|
+| 13 m | 470 → 309 | 492 → 492 |
+| 24 m | 501 → 317 | 539 → 538 |
+| 46 m | 788 → 483 | 790 → 724 |
+| 78 m | 908 → 555 | 908 → 555 |
+
+Die Übersicht spart je 196 Aufrufe in Szene und Kanten sowie 157 im Schatten. Mit aktualisiertem Schatten bleiben 1,00 Mio. Dreiecke auf niedrig und 1,25 Mio. auf normal. Die Werte gelten für die bisherige Mauer. Das Mischen der Materialien ändert die Indexzahl nicht.
+
+`PAN=1 Q=low,normal node scripts/distances.mjs .local/fahrt` nimmt je 17 Bilder von 20 bis 60 m auf. Mit `DISTANCES=41,42,44` lassen sich einzelne Abstände wiederholen. Auf beiden Stufen bleiben Häuser und rote und blaue Markisen sichtbar. Die Stoffbahnen sind im Farbdurchgang von der Vereinfachung ausgenommen. Einzelne Dachdetails und Schatten wechseln noch sichtbar. Die Stichproben bei 448 × 252 CSS-Pixeln ersetzen keine flüssige Fahrt bei voller Auflösung.
+
+Beim Bauen berechnet der Worker zusätzlich die Höhengrenzen des Geländes und vergleicht Gartenmodelle. Bei der Erweiterung von 149 auf 150 Häuser blieben alle 16 Gartenmodelle erhalten. Die Sichtprüfung der Pflanzen beginnt in den Vorbereitungsschritten. Eine Kamerabewegung verwirft veraltete Listen. Nur der geänderte Abschnitt der Instanzpuffer wird hochgeladen.
+
+Einzelmessungen des ersten Bildes nach einem Bau auf normal, in ms. Alle Läufe nutzen die neuen Materialien und dieselbe Kamera. Die Messhaken sind schon beim Vorlauf aktiv.
+
+| Stand | Sicht inkl. Gelände | Figuren | Renderer | Ganzes Folgebild |
+|---|---:|---:|---:|---:|
+| Vor dem gestaffelten Sichttest | 58,6 | 26,7 | 73,3 | 160,8 |
+| Mit Vorbereitung und Gartencache | 0,6 | 13,5 | 26,0 | 43,8 |
+| Wiederholung mit vorgewärmtem Schatten | 1,8 | 14,1 | 31,6 | 49,2 |
+
+Beim zweiten Lauf dauerte ein unverändertes Bild mit Schatten 46,4 ms. Die Bauanfrage kostete 0,8 ms, der spätere Tausch separat 18 ms. Bis zur Übernahme vergingen 2,64 s, währenddessen liefen 103 Bilder weiter. Die Pflanzenvorbereitung beanspruchte insgesamt 25,6 ms verteilt auf mehrere Bilder. Beim Jahreszeitenwechsel brauchte das Folgebild noch 62,5 ms. Die VM schwankt stark. Der Figurencode blieb gleich, seine Differenz ist kein belegter Gewinn.
+
+Regelmäßiges Speichern belegte 0,3 bis 0,4 ms in der Spielschleife. Der eigentliche Schreibvorgang dauerte 3,8 bis 16,3 ms. Er läuft in einer freien Browserphase, bei fehlender Gelegenheit nach spätestens rund 1,8 s im aktiven Tab. Ohne Idle-API wird nach dem nächsten Bild geschrieben. Ausblenden, Verlassen und manuelles Speichern bleiben synchron. Das Skript prüft den geschriebenen Tick und das Verwerfen des ausstehenden Auftrags beim Verlassen.
+
+Der letzte Lauf erzwang auch im Angriff eine neue Schattenkarte. Zuvor konnten direkt nach der Umrissmaske zwei Tiefenprogramme hinzukommen. Das Ladebild stellt diese Reihenfolge mit einer 4 × 4 Pixel großen Schattenkarte nach. Bei Bau, Jahreszeit, Regen, Angriff und Speichern kamen im Kontrolllauf keine Programme mehr hinzu. Die Spitzen bleiben relevant, etwa 90 ms im ersten Regenbild und 117 ms während der Vorbereitung eines Jahreszeitenwechsels. Das 8-ms-Ziel ist nicht belegt.

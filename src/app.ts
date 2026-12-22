@@ -160,6 +160,7 @@ export class App {
   private lastPoll = 0
   private lastChange = 0
   private lastSave = 0
+  private pendingSave?: () => void
   private lastUi = 0
   private fractional = 0
   private polling = false
@@ -313,6 +314,7 @@ export class App {
   private replace(local: LocalGame, c: Catalog, s: State, side: number, net?: Match) {
     this.intro = false
     this.generation++
+    this.pendingSave = undefined
     this.ledger?.stop()
     this.ledger = undefined
     this.saveWarning = false
@@ -484,7 +486,37 @@ export class App {
       this.saveWarning = true
     }
   }
+  // Only the periodic save may wait. Serialize the latest snapshot once
+  // there is room between frames, or after a bounded wait under load.
+  private scheduleSave() {
+    if (this.pendingSave) return
+    const generation = this.generation
+    const save = () => {
+      if (this.pendingSave !== save) return
+      this.pendingSave = undefined
+      if (this.generation === generation) this.autosave()
+    }
+    this.pendingSave = save
+    if (typeof requestIdleCallback === 'function') {
+      const by = performance.now() + 1800
+      const idle = (slot: IdleDeadline) => {
+        if (this.pendingSave !== save) return
+        const left = by - performance.now()
+        if (slot.didTimeout || left <= 0 || slot.timeRemaining() >= 5) save()
+        else requestIdleCallback(idle, { timeout: Math.ceil(left) })
+      }
+      requestIdleCallback(idle, { timeout: 1800 })
+    } else {
+      // WebKit without idle callbacks. Let the next paint finish first.
+      const timeout = setTimeout(save, 1800)
+      requestAnimationFrame(() => {
+        clearTimeout(timeout)
+        setTimeout(save, 0)
+      })
+    }
+  }
   private autosave() {
+    this.pendingSave = undefined
     if (!this.intro && !this.net && !this.room && !this.busy && this.state && this.state.winner === null) {
       const raw = this.pack()
       if (write(AUTO, raw)) this.savedAt = Date.now()
@@ -684,8 +716,8 @@ export class App {
         this.fractional -= ticks
         const s = await this.local.frame(ticks)
         if (gen === this.generation && s.tick >= this.state.tick) this.accept(s)
-        if (now - this.lastSave > 12000) {
-          this.autosave()
+        if (gen === this.generation && now - this.lastSave > 12000) {
+          this.scheduleSave()
           this.lastSave = now
         }
       }
