@@ -1,7 +1,7 @@
 import { built, dist, length, type Building, type Kind, type Point, type State } from '../state'
 import type { March } from '../realm'
 import { seasonIndex } from '../realm'
-import { outfits } from './props'
+import { outfits } from './outfits'
 import { Group, groupOf, ownerOf, personKey, slotOf } from './roster'
 
 export type Voice =
