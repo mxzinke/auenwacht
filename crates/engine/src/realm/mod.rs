@@ -246,24 +246,27 @@ impl Game {
             return;
         };
         r.buildings(self);
-        // A forester is the one building needed to restart production. Even
-        // after a raid there is always a slow way back to those four logs.
-        if self.tick.is_multiple_of(15 * HZ)
-            && self.towns[0].stock[WOOD] < Kind::Woodcutter.plan().price[WOOD]
-            && !self.towns[0]
-                .buildings
-                .iter()
-                .flatten()
-                .any(|b| b.kind == Kind::Woodcutter)
-        {
-            self.towns[0].stock[WOOD] += 1;
-            self.towns[0].produced[WOOD] += 1;
-            if self.towns[0].stock[WOOD] == Kind::Woodcutter.plan().price[WOOD] {
-                self.note(
-                    0,
-                    "Die Familien haben genug Holz für ein Forsthaus gesammelt.",
-                    "ready",
-                );
+        if self.tick.is_multiple_of(15 * HZ) {
+            // With a full keep, even the forester or quarry needs a bed.
+            // Collect only enough loose timber and fieldstones to restart.
+            let full = self.towns[0].residents >= self.towns[0].homes;
+            let source = if full { Kind::House } else { Kind::Woodcutter };
+            for (material, workshop) in [(WOOD, Kind::Woodcutter), (STONE, Kind::Quarry)] {
+                let town = &mut self.towns[0];
+                let goal = source.plan().price[material];
+                if town.stock[material] < goal
+                    && !town.buildings.iter().flatten().any(|b| b.kind == workshop)
+                {
+                    town.stock[material] += 1;
+                    town.produced[material] += 1;
+                    if town.stock[material] == goal {
+                        self.note(0, match (material, full) {
+                            (STONE, _) => "Die Familien haben genug Feldsteine für ein Wohnhaus gesammelt.",
+                            (_, true) => "Die Familien haben genug Holz für ein Wohnhaus gesammelt.",
+                            _ => "Die Familien haben genug Holz für ein Forsthaus gesammelt.",
+                        }, "ready");
+                    }
+                }
             }
         }
         if self.tick.is_multiple_of(HZ) {

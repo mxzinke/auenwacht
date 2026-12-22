@@ -954,3 +954,69 @@ fn the_choices_change_actual_work_road_life_and_safety() {
     }
     assert_eq!(toll.towns[0].stock[COINS] - guild.towns[0].stock[COINS], 3);
 }
+
+#[test]
+fn the_early_gate_cannot_lock_the_last_worker_out_of_the_quarry() {
+    let mut g = found();
+    for (kind, at) in [
+        (Kind::Woodcutter, [-14., -5.]),
+        (Kind::Farm, [-11., 5.]),
+        (Kind::Mill, [-1., 4.]),
+        (Kind::Bakery, [-1., -8.]),
+    ] {
+        order(&mut g, kind, at);
+        g.step(30 * HZ);
+    }
+    g.command(
+        0,
+        Command::Wall {
+            a: [-9., -1.],
+            b: [-6., -1.],
+            kind: Fort::Gate,
+        },
+    )
+    .unwrap();
+    let t = &g.towns[0];
+    assert_eq!((t.residents, t.homes, t.stock[STONE]), (10, 10, 1));
+    let err = g
+        .command(
+            0,
+            Command::Build {
+                kind: Kind::Quarry,
+                at: [-13., -15.],
+                facing: None,
+            },
+        )
+        .unwrap_err();
+    assert!(err.contains("Wohnhaus") && err.contains("Stein"), "{err}");
+    g.step(45 * HZ);
+    // No passive income beyond the two fieldstones for a cottage.
+    assert_eq!(g.towns[0].stock[STONE], 2);
+    order(&mut g, Kind::House, [-6.5, 2.5]);
+    g.step(32 * HZ);
+    assert_eq!(g.towns[0].homes, 14);
+    order(&mut g, Kind::Quarry, [-13., -15.]);
+    g.step(65 * HZ);
+    assert!(g.towns[0].stock[STONE] >= 4);
+    assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
+}
+
+#[test]
+fn without_a_free_bed_the_families_also_gather_the_fifth_log() {
+    let mut g = found();
+    for (kind, at) in [
+        (Kind::Quarry, [-13., -15.]),
+        (Kind::Farm, [-11., 5.]),
+        (Kind::Mill, [-1., 4.]),
+        (Kind::Bakery, [-1., -8.]),
+    ] {
+        order(&mut g, kind, at);
+    }
+    assert_eq!(g.towns[0].residents, 10);
+    g.step(90 * HZ);
+    assert_eq!(g.towns[0].stock[WOOD], 5);
+    order(&mut g, Kind::House, [-6.5, 0.5]);
+    g.step(60 * HZ);
+    assert_eq!(g.towns[0].stock[WOOD], 4);
+    order(&mut g, Kind::Woodcutter, [-14., -5.]);
+}

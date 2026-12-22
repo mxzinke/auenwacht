@@ -334,6 +334,13 @@ impl Town {
             return Err("Dieses Haus könnt Ihr hier nicht errichten.".into());
         }
         if kind.needs_worker() && self.residents >= self.homes {
+            let price = Kind::House.plan().price;
+            if self.march && self.stock[STONE] < price[STONE] {
+                return Err("Für ein Wohnhaus fehlt Stein.".into());
+            }
+            if self.march && self.stock[WOOD] < price[WOOD] {
+                return Err("Für ein Wohnhaus fehlt Holz.".into());
+            }
             return Err("Baut zuerst ein Wohnhaus.".into());
         }
         let rich = match kind {

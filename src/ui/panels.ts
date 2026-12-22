@@ -21,7 +21,7 @@ import {
 } from '../state'
 import { action, art, can, cost, describe, escape, goodIcon, goods, iconBtn, svg, symbol } from './icons'
 import { lineTool, fortType } from './field'
-import { book, castlePage, placePage, firstCastle } from './fief'
+import { book, castlePage, placePage, firstCastle, housingAdvice } from './fief'
 import type { Panel } from './settings'
 
 const batch = (a: App, p: Plan) => (a.state.realm && p.kind === 'farm' ? crop(a.state, a.catalog.march!) : p.batch)
@@ -170,6 +170,7 @@ function plans(a: App) {
         ? 'Baut im goldenen Grenzkreis. Die Träger suchen den nächsten Markt oder das Burgtor.'
         : 'Wählt ein Haus und weist ihm freien Grund zu. Die Träger bahnen sich den Weg zum Markt.'
     ) +
+    (a.state.realm && town.residents >= town.homes ? tip(housingAdvice(a)) : '') +
     `<div class="build-grid">${items.join('')}</div>` +
     `<div class="foot"><span>${goodIcon(7)}${town.homes - town.residents} freie Wohnplätze</span>${button('panel:castle', 'Mauern & Tore')}</div>`
   )
@@ -393,7 +394,11 @@ function recruit(a: App, job: Job) {
     `${img}<span><b>${o.name}</b><small>${reason || time(forging(a.state, o.forge, o.duration)) + (troop ? ' · 3 Bewohner' : '')}</small>${cost(o.price, t.stock)}</span>`,
     'item order',
     !!reason,
-    roleText[job] + ' · ' + describe(o.price)
+    (job === 'keep' && a.state.realm
+      ? 'Das Tor hält die Hälfte mehr aus. Die Schützen der Steinburg treffen auf vierzehn statt zwölf Schritt.'
+      : roleText[job]) +
+      ' · ' +
+      describe(o.price)
   )
 }
 function groups(a: App, assign: boolean) {
@@ -444,6 +449,12 @@ function army(a: App) {
           ? '<div class="row">' + button('horn', 'Horn blasen', false, a.state.raid || a.town.envoy > 0) + '</div>'
           : '')) +
     sub('Rekruten und Rüstzeug') +
+    (a.state.realm && a.town.homes - a.town.residents < 3 && a.units.length < a.catalog.maxArmy
+      ? tip('Ein Trupp braucht drei freie Plätze. ' + housingAdvice(a)) +
+        '<div class="row">' +
+        button('panel:build', 'Wohnraum schaffen') +
+        '</div>'
+      : '') +
     `<div class="build-grid">${(['spear', 'bow', 'rider', 'ram', 'shield', 'mail'] as Job[]).map(j => recruit(a, j)).join('')}` +
     (!has(a.town, 'smithy')
       ? action(

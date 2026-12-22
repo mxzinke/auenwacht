@@ -68,7 +68,7 @@ const guides: [string, string, Point][] = [
   ['Erz aus dem Berg', 'Baut die Eisenmine höchstens sieben Schritt von den rötlichen Erzadern entfernt.', [4, -10]],
   [
     'Hammer und Amboss',
-    'In der Schmiede entstehen Waffen und Rüstzeug. Bei der Wache könnt Ihr dann einen Bogentrupp anwerben.',
+    'Die Schmiede liefert Waffen und Rüstzeug. Für einen Bogentrupp braucht Ihr außerdem drei freie Wohnplätze.',
     [5, 5],
   ],
 ]
@@ -137,6 +137,29 @@ function within(a: App, i: number) {
     u => u.hp > 0 && u.kind !== 'ram' && !u.entrance && dist(u.at, a.catalog.march!.places[i].at) < 8.5
   )
 }
+export function housingAdvice(a: App) {
+  const town = a.town
+  if (town.buildings.some(b => b && !built(b) && (b.kind === 'house' || b.kind === 'gable')))
+    return 'Ein Haus ist im Bau. Wenn es bezugsfertig ist, können die neuen Leute einziehen.'
+  const price = a.catalog.plans.find(p => p.kind === 'house')!.price
+  for (const mat of [1, 0]) {
+    const n = price[mat] - town.stock[mat]
+    if (n <= 0) continue
+    const missing = mat ? (n === 1 ? 'ein Stein' : n + ' Steine') : n === 1 ? 'ein Stamm' : n + ' Stämme'
+    const workshop = mat ? 'quarry' : 'woodcutter'
+    const gathering = a.state.realm && town.homes <= town.residents && !town.buildings.some(b => b?.kind === workshop)
+    return (
+      'Für das Wohnhaus ' +
+      (n === 1 ? 'fehlt ' : 'fehlen ') +
+      missing +
+      '. ' +
+      (gathering
+        ? 'Die Familien sammeln alle 15 Sekunden ' + (mat ? 'einen Feldstein.' : 'einen Stamm.')
+        : 'Prüft die Lieferung aus dem ' + (mat ? 'Steinbruch.' : 'Forsthaus.'))
+    )
+  }
+  return 'Baut ein Wohnhaus für vier oder ein Giebelhaus für sechs weitere Menschen.'
+}
 function firstNeed(a: App) {
   const r = a.state.realm!,
     m = a.catalog.march!
@@ -146,14 +169,15 @@ function firstNeed(a: App) {
   const index = a.town.buildings.findIndex(b => b?.kind === kind || (kind === 'house' && b?.kind === 'gable'))
   const step = guides[r.chapter]
   const worker = kind !== 'market' && kind !== 'house'
-  const reason = !can(plan.price, a.town.stock)
-    ? kind === 'woodcutter'
-      ? 'Die Familien sammeln alle 15 Sekunden einen Stamm, bis das Holz für ein Forsthaus reicht.'
-      : 'Die Träger sammeln noch Vorräte.'
-    : worker && a.town.homes <= a.town.residents
-      ? 'Baut erst ein Wohnhaus für die neuen Leute.'
+  const noBeds = worker && a.town.homes <= a.town.residents
+  const reason = noBeds
+    ? housingAdvice(a)
+    : !can(plan.price, a.town.stock)
+      ? kind === 'woodcutter'
+        ? 'Die Familien sammeln alle 15 Sekunden einen Stamm, bis das Holz für ein Forsthaus reicht.'
+        : 'Die Träger sammeln noch Vorräte.'
       : ''
-  return { kind, plan, index, step, reason }
+  return { kind, plan, index, step, reason, noBeds }
 }
 export function reinforcements(a: App) {
   const raid = a.state.realm?.attack
@@ -262,7 +286,7 @@ function guide(a: App) {
   const item = firstNeed(a)
   let first = ''
   if (item) {
-    const { plan, index, step, reason, kind } = item
+    const { plan, index, step, reason, kind, noBeds } = item
     first = card(
       step[0] + ' · ' + (r.chapter + 1) + ' von ' + m.guide.length,
       '<div class="commission">' +
@@ -273,7 +297,10 @@ function guide(a: App) {
         (index !== -1
           ? row(btn('site:' + index, plan.name + ' im Bau', true))
           : reason
-            ? note(reason) + row(btn('panel:build', 'Gebäude'), btn('panel:trade', 'Markt'))
+            ? note(reason) +
+              (noBeds && can(a.catalog.plans.find(p => p.kind === 'house')!.price, a.town.stock)
+                ? row(btn('tool:house', 'Wohnhaus planen', true), btn('panel:build', 'Gebäude'))
+                : row(btn('panel:build', 'Gebäude'), btn('panel:trade', 'Markt')))
             : paid(a, 'suggest', 'Bauplatz zeigen', plan.price) +
               row(btn('tool:' + kind, 'Selbst einen Platz wählen')))
     )
