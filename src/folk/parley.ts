@@ -78,7 +78,8 @@ export class Parley {
     const { state, catalog, side, homeName, night } = this.a
     return { state, march: catalog.march, side, homeName, night }
   }
-  /** Distance in pixels between the pointer and a drawn person. */
+  /** Distance in pixels between the pointer and a drawn person, their size,
+   * and the spot on their body nearest to the pointer. */
   private reach(p: Presence, x: number, y: number) {
     const w = this.a.world
     const [ax, ay] = w.screen([p.x, p.z], 0, p.y),
@@ -88,7 +89,7 @@ export class Parley {
       size = Math.hypot(dx, dy)
     const f = clamp(((x - ax) * dx + (y - ay) * dy) / Math.max(1, size * size))
     const d = Math.hypot(x - ax - dx * f, y - ay - dy * f) - size * 0.17
-    return [d, size]
+    return [d, size, ax + dx * f, ay + dy * f]
   }
   at(x: number, y: number, touch: boolean): Presence | undefined {
     const w = this.a.world,
@@ -99,17 +100,18 @@ export class Parley {
     for (let i = 0; i < size; i++) {
       const p = list[i]
       if (!w.facing([p.x, p.z])) continue
-      const [d, height] = this.reach(p, x, y)
+      const [d, height, bx, by] = this.reach(p, x, y)
       if (height < (touch ? 9 : 7)) continue
       // A house keeps its clicks unless the finger is right on somebody.
       const wide = touch ? 21 : 9
       if (d > Math.min(wide, height * 0.9) || d >= closest) continue
       // Only look for walls once there is somebody to look for.
       if (wall < 0) wall = w.obstacle(x, y)
-      const slack = wall < Infinity ? (touch ? 7 : 3) : wide
+      const slack = wall < Infinity ? (touch ? 13 : 3) : wide
       if (d > slack) continue
       const away = w.camera.position.distanceTo(w.probe(p.x, p.y + p.height * 0.5, p.z))
-      if (wall < away - 0.75) continue
+      // A finger is wide: beside somebody in plain sight still means them.
+      if (wall < away - 0.75 && (!touch || w.obstacle(bx, by) < away - 0.75)) continue
       closest = d
       best = p
     }
