@@ -158,7 +158,7 @@ export const knows = (a: App, k: Kind) => a.state.realm?.known.includes(k) ?? tr
 
 /** What the steward does unasked, offered where the work is done. */
 const duties: Record<Duty, [string, string]> = {
-  guard: ['Der Vogt führt die Wache', 'Bei Überfällen schickt er Trupps. Er lässt Mauern flicken und wirbt mit Maß.'],
+  guard: ['Der Vogt führt die Wache', 'Gegen Räuber schickt er Trupps. Er lässt Mauern flicken und wirbt mit Maß.'],
   court: [
     'Der Vogt beantwortet Bitten',
     'Einfache Fuhren erledigt er allein. Urteile, Bündnisse und Siegel bleiben bei Euch.',
@@ -167,5 +167,8 @@ const duties: Record<Duty, [string, string]> = {
 }
 export function office(a: App, duty: Duty) {
   const steward = a.state.realm?.steward
-  return steward ? toggle('duty:' + duty, ...duties[duty], steward[duty]) : ''
+  if (!steward) return ''
+  const [name, info] = duties[duty]
+  const own = a.state.trial ? ' In einer Fehde führt Ihr selbst.' : ''
+  return toggle('duty:' + duty, name, duty === 'guard' ? info + own : info, steward[duty])
 }

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { actorLayer, eyeLayer, occluderLayer } from './visibility'
+import { InkWindow } from './inkWindow'
 import { line, shared as inkShared } from './outline'
 import { skyDome, type Air } from './air'
 import type { Detail } from './quality'
@@ -193,9 +194,30 @@ void main(){
   gl_FragColor=vec4(texture2D(uFine,vUV).rgb+s/16.*.92,1.);
 }`
 
+// The eye settles slowly: a quiet measure of the light of the picture,
+// weighted to the middle, eases the exposure by at most half a stop.
+const meter = `
+varying vec2 vUV;
+uniform sampler2D plate,uLast;
+uniform float uRate,uNight;
+void main(){
+  float sum=0.,total=0.;
+  for(int j=0;j<5;j++)for(int i=0;i<7;i++){
+    vec2 uv=vec2((float(i)+.5)/7.,(float(j)+.5)/5.);
+    float w=1.2-length(uv-.5);
+    float l=dot(texture2D(plate,uv).rgb,vec3(.21,.72,.07));
+    sum+=log(max(l,.002))*w;
+    total+=w;
+  }
+  float key=exp(sum/total);
+  float want=mix(clamp(pow(.3/max(key,.01),.4),.72,1.36),1.,uNight*.7);
+  float last=texture2D(uLast,vec2(.5)).r;
+  gl_FragColor=vec4(mix(last>0.?last:want,want,uRate),0.,0.,1.);
+}`
+
 const finish = `
 ${depthTools}
-uniform sampler2D plate,uGlow,uSoft;
+uniform sampler2D plate,uGlow,uSoft,uAdapt;
 uniform vec2 px;
 uniform float lens,uExposure,uBrush,uNight,uTime;
 uniform vec3 uShadows,uLights;
@@ -235,7 +257,9 @@ void main(){
   float d=metres(texture2D(zMap,vUV).r);
   vec3 c=texture2D(plate,vUV).rgb;
   #ifdef BRUSH
-  c=mix(c,paint(vUV,c),uBrush);
+  // The brush steps back near the eye, where grain, cracks and straw must
+  // stay legible, and paints freely over the distant roofs.
+  c=mix(c,paint(vUV,c),uBrush*mix(.12,1.,smoothstep(4.5,26.,d)));
   #endif
   #ifdef GLOW
   float blur=clamp(smoothstep(lens*1.25,lens*2.5,d)*.72+smoothstep(lens*.3,lens*.7,lens-d)*.9,0.,.85);
@@ -244,8 +268,15 @@ void main(){
   c+=glow*(.052+.062*uNight);
   #endif
   c*=uExposure;
+  #ifdef ADAPT
+  c*=texture2D(uAdapt,vec2(.5)).r;
+  #endif
   float luma=dot(c,vec3(.21,.72,.07));
   c=mix(vec3(luma),c,1.09);
+  // One palette for the whole picture: acid greens settle towards sage and
+  // olive, so the warm clay and oak carry the colour of the town.
+  float acid=clamp((c.g-max(c.r,c.b))/(c.g+.02)*2.4,0.,1.);
+  c=mix(c,mix(vec3(luma)*vec3(1.07,1.,.78),c,.74),acid*.55)*(1.-.05*acid*smoothstep(.3,.8,luma));
   c=mix(c*uShadows,c*uLights,smoothstep(.02,.55,luma));
   c=film(max(c,vec3(0.)));
   c*=1.045-.33*dot(vUV-.5,vUV-.5);
@@ -282,6 +313,10 @@ export class Composite {
   private readonly lit = target()
   private readonly down = Array.from({ length: 5 }, () => target())
   private readonly up = Array.from({ length: 4 }, () => target())
+  private readonly eye = [target(), target()]
+  private flip = 0
+  private settled = 0
+  private readonly last = new T.Vector3(Infinity, 0, 0)
   /** Depth of the occluders alone, and the marked soldiers. See outline.ts. */
   private readonly solid = target(true, T.UnsignedByteType)
   private readonly mask = new T.WebGLRenderTarget(1, 1, {
@@ -298,6 +333,7 @@ export class Composite {
   private readonly inks = [new T.Color(0x8ccaff), new T.Color(0xff9c84)]
   private readonly reach = [new T.Vector2(1, 0), new T.Vector2(0.5, 0)]
   private solidKey = ''
+  private readonly ink = new InkWindow()
   private masked = false
   private fineMask = true
   /** Marked soldiers in this frame, counted by the people. None: no extra pass. */
@@ -381,7 +417,12 @@ export class Composite {
     camera.layers.set(occluderLayer)
     this.r.setRenderTarget(this.solid)
     this.r.clear()
-    this.r.render(scene, camera)
+    this.ink.narrow(scene, camera)
+    try {
+      this.r.render(scene, camera)
+    } finally {
+      this.ink.restore()
+    }
     scene.overrideMaterial = override
     scene.background = sky
     camera.layers.enableAll()
@@ -435,11 +476,11 @@ export class Composite {
       camera.fov,
       camera.aspect,
     ].join(':')
-    this.masked = this.marks > 0
+    this.masked = this.marks > 0 && this.ink.fit(scene, camera, width, height)
     this.fineMask = look.clarity > 0 && !(moving && this.software)
     if (this.masked) {
       inkShared.range.value.set(camera.near, camera.far)
-      this.occluders(scene, camera, key, width, height)
+      this.occluders(scene, camera, key + this.ink.key, width, height)
     }
     if (live || this.key !== key) {
       this.key = key
@@ -537,6 +578,7 @@ export class Composite {
             ? {
                 uMask: { value: this.mask.texture },
                 uSolid: { value: this.solid.depthTexture },
+                uInkBounds: { value: this.ink.uv },
                 uMaskPx: texel(this.mask),
                 uReach: { value: this.reach[this.fineMask ? 0 : 1] },
                 uInkA: { value: this.inks[0] },
@@ -588,17 +630,44 @@ export class Composite {
         source = this.up[i]
       }
     }
+    // Measure the light of the picture and let the eye follow, calmly. A
+    // jump of the camera to another place settles at once.
+    const adapt = glowing && look.shade >= 2
+    if (adapt) {
+      const now = performance.now()
+      const leap = this.last.distanceTo(camera.position) > 0.3 * Math.max(4, zoom)
+      const dt = Math.min(0.25, (now - this.settled) / 1000)
+      this.settled = now
+      this.last.copy(camera.position)
+      const from = this.eye[this.flip]
+      this.flip = 1 - this.flip
+      for (const t of this.eye) t.setSize(1, 1)
+      this.paint(
+        this.pass(
+          'meter',
+          meter,
+          {},
+          {
+            plate: { value: this.down[0].texture },
+            uLast: { value: from.texture },
+            uRate: { value: leap ? 1 : 1 - Math.exp(-dt * 0.9) },
+          }
+        ),
+        this.eye[this.flip]
+      )
+    }
     // Strokes follow the size of the picture, not that of the pixels.
     const brush = quick || look.shade < (this.software ? 2 : 1) ? 0 : height > 1500 && look.clarity === 3 ? 3 : 2
     this.paint(
       this.pass(
         'finish',
         finish,
-        { ...(brush ? { BRUSH: brush } : {}), ...(glowing ? { GLOW: 1 } : {}) },
+        { ...(brush ? { BRUSH: brush } : {}), ...(glowing ? { GLOW: 1 } : {}), ...(adapt ? { ADAPT: 1 } : {}) },
         {
           zMap,
           plate: { value: this.lit.texture },
           uGlow: { value: this.up[1].texture },
+          uAdapt: { value: this.eye[this.flip].texture },
           uSoft: { value: this.down[0].texture },
           px: texel(this.lit),
           lens: { value: zoom },
@@ -619,6 +688,7 @@ export class Composite {
       ...this.haze,
       ...this.down,
       ...this.up,
+      ...this.eye,
     ]) {
       t.depthTexture?.dispose()
       t.dispose()

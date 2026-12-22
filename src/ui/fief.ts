@@ -26,7 +26,7 @@ import { pile } from './post'
 import { office } from './doors'
 import { today, yearOf } from './calendar'
 import { trialName } from './trial'
-import { greatWork } from './works'
+import { greatWork, material } from './works'
 import { greatIssue } from './build'
 
 type Page = 'guide' | 'requests' | 'houses' | 'court' | 'parish' | 'annals'
@@ -738,7 +738,7 @@ function annals(a: App) {
         m.places.length +
         ' Orten besucht · ' +
         seats(a.state).length +
-        ' Burgen · ' +
+        (seats(a.state).length === 1 ? ' Burg · ' : ' Burgen · ') +
         r.quests +
         ' Bitten erfüllt · ' +
         r.rescued +
@@ -902,8 +902,8 @@ export function castlePage(a: App) {
           (j === 0 && i === 0 ? ' Im Saal könnt Ihr Feste feiern.' : '')
       ) +
       (master === 'Baumeister nötig' && !req
-        ? row(btn('dialog:masters', 'Baumeister ernennen', true)) + note('Ohne Baumeister wächst keine Mauer.')
-        : paid(a, 'serve:raise:' + i, rankName[j + 1] + ' bauen', m.upgrade[j], !req && !master) +
+        ? row(btn('dialog:masters', 'Baumeister ernennen', true)) + note('Ohne Baumeister wächst keine Burg.')
+        : paid(a, 'serve:raise:' + i, rankName[j + 1] + ' bauen', material(a, m.upgrade[j]), !req && !master) +
           (req || master ? note(req || master) : ''))
   return switcher + card(heading, benefit + raise + change)
 }

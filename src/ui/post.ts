@@ -68,7 +68,8 @@ export function matters(a: App): Matter[] {
     r = s.realm,
     m = a.catalog.march
   if (!r || !m || a.net) return []
-  const list: Matter[] = []
+  const list: Matter[] = [],
+    advice: Matter[] = []
   const lord = escape(a.homeName)
   if (r.attack && !r.steward.guard && !reinforcements(a)) {
     const raid = r.attack,
@@ -107,10 +108,17 @@ export function matters(a: App): Matter[] {
       id: 'feud:' + feud.declared,
       from: escape(lordship.name),
       title: 'Ein Fehdebrief',
-      story: 'Er will ' + describe(feud.demand).replaceAll(' · ', ', ') + ' oder kommt ' + arrival(a, feud) + '.',
+      story:
+        'Gefordert: ' +
+        describe(feud.demand).replaceAll(' · ', ', ') +
+        '. Sonst steht ein Heer ' +
+        arrival(a, feud) +
+        ' am Tor.',
       picture: '<img src="' + face(lordship.key, 'declare') + '" alt="">',
       urgent: true,
-      answers: [{ label: 'Brief lesen', effect: 'Zahlen oder ihn kommen lassen.', act: 'dialog:feud', worth: 1 }],
+      answers: [
+        { label: 'Brief lesen', effect: 'Zahlen oder es darauf ankommen lassen.', act: 'dialog:feud', worth: 1 },
+      ],
     })
   }
   if (a.town.arrears > 0)
@@ -150,7 +158,7 @@ export function matters(a: App): Matter[] {
     const id = craft(kind)
     if (!text || !r.known.includes(kind) || kind === m.guide[r.chapter] || !fresh(id)) continue
     if (a.town.buildings.some(b => b?.kind === kind)) continue
-    list.push({
+    advice.push({
       id,
       from: 'Der Vogt empfiehlt',
       title: a.catalog.plans.find(p => p.kind === kind)!.name,
@@ -169,7 +177,7 @@ export function matters(a: App): Matter[] {
     })
   }
   // A young household has enough to learn without the quarrels of others.
-  if (r.chapter < 3) return list
+  if (r.chapter < 3) return [...list, ...advice]
   if (r.decree === null && s.tick >= 900) {
     const turn = seasonIndex(s, m),
       c = m.nobles.cases[turn % m.nobles.cases.length]
@@ -239,7 +247,7 @@ export function matters(a: App): Matter[] {
       list.push({
         id: 'wed:' + i,
         from: 'Haus ' + p.name,
-        title: 'Zwei, die sich einig sind',
+        title: 'Eine Hochzeit mit ' + p.name,
         story:
           escape(p.tale) +
           ' ' +
@@ -299,7 +307,8 @@ export function matters(a: App): Matter[] {
       ],
     })
   }
-  return list
+  // What presses comes first, what the steward would like comes last.
+  return [...list, ...advice]
 }
 
 export function obstacle(a: App, answer: Answer) {
@@ -331,23 +340,44 @@ export function envelope(a: App) {
   )
 }
 
-/** The list at court. Letters that were laid aside can be taken up again. */
+export const isAdvice = (m: Matter) => m.id.startsWith('craft:')
+let unfolded = false
+export const unfoldAdvice = () => (unfolded = !unfolded)
+/** The list at court. Letters that were laid aside can be taken up again.
+ * Suggestions for new houses share one line until somebody asks for them. */
 export function pile(a: App) {
   if (!a.open.length) return ''
+  const item = (m: Matter) =>
+    action(
+      'letter:' + m.id,
+      m.title,
+      svg('letter') + '<span><b>' + m.title + '</b><small>' + m.from + '</small></span>' + svg('right'),
+      'item' + (m.urgent ? ' urgent' : ''),
+      false,
+      ''
+    )
+  const advice = a.open.filter(isAdvice)
+  const few = advice.length < 2
   return (
     '<div class="pile">' +
     a.open
-      .map(m =>
-        action(
-          'letter:' + m.id,
-          m.title,
-          svg('letter') + '<span><b>' + m.title + '</b><small>' + m.from + '</small></span>' + svg('right'),
-          'item' + (m.urgent ? ' urgent' : ''),
+      .filter(m => few || !isAdvice(m))
+      .map(item)
+      .join('') +
+    (few
+      ? ''
+      : action(
+          'advice',
+          'Vorschläge des Vogts',
+          svg('quill') +
+            '<span><b>Vorschläge des Vogts</b><small>' +
+            advice.length +
+            ' neue Bauten</small></span>' +
+            svg(unfolded ? 'down' : 'right'),
+          'item advice',
           false,
           ''
-        )
-      )
-      .join('') +
+        ) + (unfolded ? advice.map(item).join('') : '')) +
     '</div>'
   )
 }

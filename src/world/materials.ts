@@ -2,6 +2,8 @@ import * as T from 'three'
 import { Random, noise, smooth, tau } from './random'
 import { clamp } from '../state'
 import type { Air } from './air'
+import { Surfaces, surface } from './surface'
+import { glassPars } from './glass'
 
 /** One continuous atlas per device. The textures describe relief, individual
  * buildings and even different beams get their colour from vertex paint. */
@@ -199,30 +201,68 @@ export function paintAtlas() {
       }
     }
   })
+  /** Fired clay and split slate, texel by texel: every piece has its own
+   * firing, flashed darker at one end, pitted with pores, chipped at the
+   * lip and spotted with pale crusts of lichen. The relief of the roof is
+   * read from the same picture, so the pores and chips catch the light. */
   for (const type of [Skin.Slate, Skin.Tile])
     tile(type, () => {
       const slate = type === Skin.Slate
       const h = cell / (slate ? 15 : 13),
         w = cell / (slate ? 13 : 15)
-      for (let y = cell; y >= -1; y -= h) {
-        for (let x = -w * (Math.round(y / h) % 2) * 0.5; x < cell; x += w) {
-          const v = rng.chance(0.1) ? rng.n(150, 180) : rng.n(192, 258)
-          const grad = slate ? g.createLinearGradient(x, y, x, y + h) : g.createLinearGradient(x, y, x + w, y)
-          grad.addColorStop(0, gray(v - 55))
-          grad.addColorStop(0.22, gray(v + 5))
-          grad.addColorStop(0.82, gray(v - 6))
-          grad.addColorStop(1, gray(v - 42))
-          g.fillStyle = grad
-          g.strokeStyle = '#645954'
-          g.lineWidth = 1.3
-          g.beginPath()
-          g.roundRect(x, y - 6, w, h + 6, [1, 1, slate ? 8 : 3, slate ? 8 : 3])
-          g.fill()
-          g.stroke()
-          g.fillStyle = 'rgba(255,255,239,.5)'
-          g.fillRect(x + 3, y + h - 4, w - 6, 1.3)
-        }
+      const hash = (a: number, b: number) => {
+        const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453
+        return x - Math.floor(x)
       }
+      pixels((u, v) => {
+        const px = u * cell,
+          py = v * cell
+        const k = Math.ceil((cell - py) / h - 1e-6),
+          top = cell - k * h
+        const shift = -w * (Math.round(top / h) % 2) * 0.5
+        const c = Math.floor((px - shift) / w)
+        const x = (px - shift) / w - c,
+          y = (py - top) / h
+        const id = hash(k, c),
+          id2 = hash(c + 7, k - 3)
+        let value = id < 0.14 ? 0.62 + 0.12 * id2 : id > 0.9 ? 1.04 + 0.08 * id2 : 0.84 + 0.2 * id2
+        let warm = (hash(k + 3, c * 2) - 0.5) * 0.9 + (slate ? 0 : 0.12)
+        // The rounded back of a clay tile, the split face of a slate.
+        if (slate) {
+          value *= 1 - 0.22 * (1 - y) ** 3 - 0.18 * y ** 6
+          value *= 0.93 + 0.07 * Math.sin(py * 1.7 + 3 * noise(px * 0.05, py * 0.4 + id * 9))
+          warm -= 0.4
+        } else {
+          const across = 2 * x - 1
+          value *= 1 - 0.2 * across * across - 0.16 * (1 - y) ** 4
+        }
+        // Flashed in the kiln: one end darker and browner.
+        const flash = noise(x * 2.2 + id * 13, y * 1.6 + id2 * 7)
+        value *= 0.9 + 0.2 * flash
+        warm += slate ? 0 : (0.5 - flash) * 0.9
+        // Pores and grit.
+        const grain = hash(px, py)
+        if (grain < (slate ? 0.02 : 0.035)) value *= 0.84 + 0.1 * hash(py, px)
+        else value *= 0.96 + 0.08 * grain
+        // Chipped lip, and the dark line where the piece above overlaps.
+        if (y > 0.9 && hash(Math.floor(px / 3), k) < 0.25) value *= 1.12
+        if (y < 0.05 || x < 0.02 || x > 0.98) value *= 0.72
+        // Crusts of lichen, pale and cool, a few to a tile.
+        const lx = x * w,
+          ly = y * h
+        for (let j = 0; j < 2; j++) {
+          if (hash(id * 31 + j, id2) > 0.22) continue
+          const cx = hash(j, id * 17) * w,
+            cy = (0.35 + 0.6 * hash(id2 * 13, j)) * h,
+            r = 1.5 + 5 * hash(id + j, 3)
+          const d = Math.hypot(lx - cx, ly - cy) / r + 0.35 * (noise(px * 0.6, py * 0.6) - 0.5)
+          if (d < 1) {
+            value = value * 0.6 + 0.36 * (d > 0.7 ? 1.03 : 0.95)
+            warm = warm * 0.4 - 0.5
+          }
+        }
+        return [value, warm]
+      })
     })
   tile(Skin.Straw, () => {
     for (let i = 0; i < 2600; i++) {
@@ -369,49 +409,27 @@ export function paintAtlas() {
   return texture
 }
 
-/** A second sheet is made only for the two closest views. Different
- * materials need different depths, but share the albedo's exact seams. */
-export function surfaceRelief(texture: T.Texture) {
-  const sheet = texture.image as HTMLCanvasElement
-  const n = sheet.width,
-    cell = n / cells
-  const data = sheet.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, n, n).data
-  const result = new Uint8Array(n * n * 4)
-  const weights = [0, 1.05, 0.9, 1.35, 1.29, 1.15, 0.62, 0.19, 1.1, 0, 0, 0, 1.25, 0.08, 0, 0]
-  for (let j = 0; j < cells * cells; j++) {
-    const k = weights[j] * 0.0036
-    const x0 = (j % cells) * cell,
-      y0 = Math.floor(j / cells) * cell
-    for (let y = y0; y < y0 + cell; y++)
-      for (let x = x0; x < x0 + cell; x++) {
-        const i = (y * n + x) * 4
-        let dx = 0,
-          dy = 0
-        if (k && x > x0 + 1 && y > y0 + 1 && x < x0 + cell - 2 && y < y0 + cell - 2) {
-          dx = (data[i - 4] - data[i + 4] + 0.54 * (data[i - 8] - data[i + 8])) * k
-          dy = (data[i - 4 * n] - data[i + 4 * n] + 0.54 * (data[i - 8 * n] - data[i + 8 * n])) * k
-        }
-        const l = 127.5 / Math.sqrt(1 + dx * dx + dy * dy)
-        result[i] = 128 + dx * l
-        result[i + 1] = 128 + dy * l
-        result[i + 2] = 128 + Math.min(127, l)
-        result[i + 3] = 255
-      }
-  }
-  const map = new T.DataTexture(result, n, n, T.RGBAFormat)
-  map.magFilter = T.LinearFilter
-  map.minFilter = T.LinearMipmapLinearFilter
-  map.anisotropy = texture.anisotropy
-  map.generateMipmaps = true
-  map.needsUpdate = true
-  return map
-}
-
 const glints = `
   #include <envmap_fragment>
-  // Light from the nearest windows reaches the actual surfaces of a
-  // passer-by, hinge or roof. Other windows use the baked pool below.
-  #ifdef USE_NORMALMAP
+  #ifdef RELIEF
+  {
+    // Specular light from the sun, and the sky and the ground mirrored in
+    // smooth, wet and metal surfaces. Rough limewash barely takes any.
+    outgoingLight+=reflectedLight.directSpecular;
+    #if NUM_HEMI_LIGHTS > 0
+    vec3 eye=normalize(vViewPosition);
+    float nv=saturate(dot(normal,eye));
+    vec3 rw=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
+    vec3 env=mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,smoothstep(-.25,.55,rw.y));
+    float sm=(1.-sRough)*(1.-sRough);
+    vec3 fresnel=sF0+(max(vec3(sm),sF0)-sF0)*pow(1.-nv,5.);
+    outgoingLight+=env*fresnel*sm*sCavity*sCavity*(.3+.4*uWet);
+    #endif
+  }
+  #endif
+  #if defined(RELIEF) && RELIEF > 1
+    // Light from the nearest windows reaches the actual surfaces of a
+    // passer-by, hinge or roof. Other windows use the baked pool below.
     if(uLamplight>.016 && dot(vViewPosition,vViewPosition)<1600.){
       vec3 here=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
       vec3 N=normalize((vec4(normal,0.)*viewMatrix).xyz);
@@ -427,33 +445,49 @@ const glints = `
       outgoingLight+=uLamplight*min(warmth,2.4)*vec3(.853,.398,.129)*(diffuseColor.rgb+vec3(.022));
     }
   #endif
-  #if NUM_DIR_LIGHTS > 0 && defined(USE_NORMALMAP)
-   // Light reflected from the clear sky and the sun. Direct light already
-   // accounts for the sun's shadow, including a moving canopy overhead.
-   vec3 eye=normalize(vViewPosition);
-   vec3 halfView=normalize(eye+directionalLights[0].direction);
-   float rim=1.-clamp(dot(eye,normal),.0,1.);
-   float silver=clamp(1.-11.*(max(diffuseColor.g,diffuseColor.b)-min(diffuseColor.g,diffuseColor.r)),0.,1.);
-   float polished=vPlain*silver*smoothstep(.102,.25,diffuseColor.b);
-   float strength=max(polished,vPane);
-   float lustre=pow(max(0.,dot(halfView,normal)),mix(15.,52.,strength));
-   vec3 sun=reflectedLight.directDiffuse/max(diffuseColor.rgb,vec3(.09));
-   outgoingLight+=sun*lustre*(.013+.044*vRoof+gloss*.34+strength*1.5);
-   outgoingLight+=vec3(.114,.162,.196)*(strength+gloss*uWet*1.6)*(.078+rim*rim);
-   if(vPane>.5){
-     vec3 reflected=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
-     outgoingLight+=vec3(.085,.143,.178)*smoothstep(-.17,.54,reflected.y)*(.74+.26*rim)*(1.-uLamplight);
-   }
+  #ifdef WINDOWS
+  if(vPane>.5 && vColor.g>vColor.r && vColor.b>vColor.r && vColor.b<.12){
+    vec2 lu=(fract(vMapUv*4.)-.009)/.982;
+    vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition);
+    vec2 st0=dFdx(vMapUv),st1=dFdy(vMapUv);
+    float det=st0.x*st1.y-st0.y*st1.x;
+    if(abs(det)>1e-14){
+      vec3 Tg=(st1.y*q0-st0.y*q1)/det,Bg=(st0.x*q1-st1.x*q0)/det;
+      vec3 n=dot(normal,vViewPosition)<0.?-normal:normal;
+      vec3 centre=-vViewPosition-Tg*(.2455*(lu.x-.5))+Bg*(.2455*(.5-lu.y));
+      vec3 world=cameraPosition+(vec4(centre,0.)*viewMatrix).xyz;
+      float seed=gHash(floor(world.xz*2.5+.5)+floor(world.y*2.5+.5)*vec2(7.13,3.71));
+      outgoingLight=gWindow(lu,Tg,Bg,n,normalize(-vViewPosition),smoothstep(.033,.04,vColor.r),seed,uLamplight);
+    }
+  }
   #endif
 `
 
+const kits = new WeakMap<
+  T.Material,
+  { surfaces: Surfaces; relief: { value: T.Texture | null }; glass: T.MeshLambertMaterial }
+>()
+export const surfacesOf = (material: T.Material) => kits.get(material)!.surfaces
+/** Panes are drawn as a second group with their own program, so only the
+ * glass pays for the rooms behind it. */
+export const glassOf = (material: T.Material) => kits.get(material)?.glass
+
+/** Scanned and painted surfaces, relief, the answer of every skin to the
+ * light and the glass of the windows share one material. */
 export function paintKit(
   lamplight = { value: 0 },
   frost = { value: 0 },
   candles = Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, 0)),
   air?: Air
 ) {
-  const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, map: paintAtlas() })
+  const atlas = paintAtlas()
+  const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, map: atlas })
+  const surfaces = new Surfaces(atlas)
+  const relief = { value: null as T.Texture | null }
+  const wet = air?.uniforms.uWet ?? { value: 0 }
+  const glass = material.clone()
+  kits.set(material, { surfaces, relief, glass })
+  material.defines = {}
   // The pane shares one buffer and shader with the rest of the house. The
   // window bars and frames still occlude the light at every camera angle.
   material.onBeforeCompile = shader => {
@@ -461,21 +495,22 @@ export function paintKit(
     shader.uniforms.uSnow = frost
     shader.uniforms.uCandles = { value: candles }
     shader.uniforms.uStains = air?.uniforms.uClouds ?? { value: null }
-    shader.uniforms.uWet = air?.uniforms.uWet ?? { value: 0 }
     shader.uniforms.uWind = air?.uniforms.uWind ?? { value: new T.Vector4() }
-    shader.uniforms.uTime = air?.uniforms.uTime ?? { value: 0 }
     shader.uniforms.uGround = air?.uniforms.uGround ?? { value: new T.Vector4() }
     shader.uniforms.uTop = air?.uniforms.uTop ?? { value: null }
     shader.uniforms.uTopMatrix = air?.uniforms.uTopMatrix ?? { value: new T.Matrix4() }
     shader.uniforms.uTopRange = air?.uniforms.uTopRange ?? { value: new T.Vector3() }
+    for (const k of ['uTime', 'uSun', 'uSunlight', 'uMist', 'uZenith', 'uNight'] as const)
+      shader.uniforms[k] = air?.uniforms[k] ?? { value: k === 'uTime' || k === 'uNight' ? 0 : new T.Color() }
     // Pick the pane at the vertices. At an antialiased edge the interpolated
     // fragment UV may extrapolate into another cell of the texture atlas.
     shader.vertexShader =
-      'varying float vPane,vRoof,vPlain; varying vec4 vPlace;\n' +
+      'varying float vPane,vRoof,vPlain,vBase; varying vec4 vPlace;\n' +
       shader.vertexShader
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
+        vBase=position.y;
         #ifdef USE_INSTANCING
           vPlace=vec4(position,-1.);
         #else
@@ -487,7 +522,8 @@ export function paintKit(
           '#include <uv_vertex>\n vPlain=all(equal(floor(uv*4.),vec2(0.)))?1.:0.; vPane = all(equal(floor(uv*4.), vec2(1.,3.))) ? 1. : 0.; vRoof=(uv.y>.25 && uv.y<.5 && uv.x<.75)?abs(normal.y):0.;'
         )
     shader.fragmentShader =
-      'uniform vec4 uCandles[8],uWind,uGround; uniform sampler2D uStains; uniform float uLamplight,uSnow,uWet,uTime; float gloss,snowy=0.; varying float vPane,vRoof,vPlain; varying vec4 vPlace;\n' +
+      'uniform vec4 uCandles[8],uWind,uGround; uniform sampler2D uStains; uniform float uLamplight,uSnow,uTime,uNight; uniform vec3 uSun,uSunlight,uMist,uZenith; float gloss,snowy=0.; varying float vPane,vRoof,vPlain,vBase; varying vec4 vPlace;\n' +
+      glassPars +
       'uniform sampler2D uTop; uniform mat4 uTopMatrix; uniform vec3 uTopRange;\n' +
       shader.fragmentShader
         .replace('#include <envmap_fragment>', glints)
@@ -501,6 +537,14 @@ export function paintKit(
           `
         #include <color_fragment>
         gloss=.05+.3*uWet;
+        {
+          // Oak weathers to a grey brown. Keep its warmth, lose the orange.
+          vec2 sheet=floor(vMapUv*4.);
+          if(sheet==vec2(1.,0.)||sheet==vec2(0.,2.)){
+            float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(l)*vec3(1.1,.97,.8),.2)*vec3(1.05,1.,.92);
+          }
+        }
         if(vPlace.w>0.){
           // Rain, soot and sun have worked on every wall for years.
           vec2 across=vPlace.xz+vPlace.zx*vec2(.31,-.27);
@@ -510,17 +554,37 @@ export function paintKit(
           float mineral=float(sheet==vec2(3.,0.)||sheet==vec2(0.,3.)||sheet==vec2(2.,0.));
           float worn=(broad.r-.5)*.34+(close.g-.5)*.3;
           diffuseColor.rgb*=1.+worn*vec3(1.,.93,.82);
+          #if defined(RELIEF) && RELIEF > 1
+          // Rain runs down limewash and stone in long grey streaks, thickest
+          // under the eaves and the sills.
+          float run=texture2D(uStains,vec2((across.x+across.y)*1.9,vPlace.y*.05+broad.b*.2)).b;
+          float streak=smoothstep(.58,.8,run)*float(sheet==vec2(2.,0.)||sheet==vec2(3.,0.))*(.5+.5*smoothstep(.3,.9,vPlace.w));
+          diffuseColor.rgb*=1.-streak*vec3(.2,.19,.16);
+          #endif
           float shingle=float(sheet.y==1.&&sheet.x<3.);
-          float moss=smoothstep(.56,.8,broad.g*.62+close.r*.5)*(shingle*.6+mineral*smoothstep(.62,.95,vPlace.w));
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.15,.045)*(.6+close.g),moss*.62);
+          // Moss on stone only where it faces the sky, dull olive, ragged.
+          // Ridge tiles lie flat on top and shed the water: little moss there.
+          float up=1.,crest=0.;
+          #ifndef FLAT_SHADED
+          float facing=dot(normalize(vNormal),(viewMatrix*vec4(0.,1.,0.,0.)).xyz);
+          up=smoothstep(.3,.8,facing);
+          crest=smoothstep(.86,.97,facing);
+          #endif
+          float moss=smoothstep(.5,.85,broad.g*.62+close.r*.5)*(shingle*.6*(1.-.8*crest)+mineral*up*smoothstep(.55,.95,vPlace.w));
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.1,.095,.04),vec3(.112,.148,.045),shingle)*(.6+close.g),moss*.6);
           gloss=mix(gloss,.2+.5*uWet,shingle)*(1.-moss*.8);
-          diffuseColor.rgb*=1.-.24*uWet*(1.-.5*mineral);
+          diffuseColor.rgb*=1.-(.24+.14*shingle)*uWet*(1.-.5*mineral);
           // Awnings, laundry and banners ripple in a strong wind.
           if(sheet==vec2(3.,1.) && uWind.z>.45){
             float flap=sin(dot(vPlace.xz,uWind.xy)*5.3+vPlace.y*3.1-uTime*(9.+8.*uWind.z))
               +.5*sin(dot(vPlace.xz,vec2(-uWind.y,uWind.x))*7.-uTime*13.);
             diffuseColor.rgb*=1.+.55*(uWind.z-.45)*flap;
           }
+          // Splashed earth and the scuff of feet along the foot of every
+          // wall, barrel and post. Soaked darker after rain.
+          float foot=(1.-smoothstep(.02,.42+.25*close.r,vBase))*smoothstep(.15,.5,1.-abs(vPlace.w*2.-1.));
+          vec3 earth=vec3(.33,.26,.18)*(.8+.4*broad.g);
+          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.55+earth*.35,foot*(.55+.25*uWet));
         }
         else if(vPlace.w<-.5){
           // Worn cloth, leather and skin are never one flat colour.
@@ -576,8 +640,31 @@ export function paintKit(
         totalEmissiveRadiance += vec3(3.3,1.42,.35)*core*uLamplight;
       }`
         )
+    surface(shader, relief, wet)
   }
+  glass.onBeforeCompile = material.onBeforeCompile
   return material
+}
+
+/** Relief, specular light and the painted rooms behind the windows grow
+ * with the level of craft. The lowest level keeps the plain shader. */
+export function surfaceLevel(material: T.Material, craft: number, software: boolean, ...copies: T.Material[]) {
+  const { surfaces, relief, glass } = kits.get(material)!
+  const level = craft >= 2 ? 2 : craft >= 1 && !software ? 1 : 0
+  if (level) relief.value = surfaces.relief()
+  const defines: Record<string, number | string> = {}
+  if (level) {
+    defines.RELIEF = level
+    defines.RELIEF_DEPTH = craft === 3 ? '1.' : craft === 2 ? '.8' : '.6'
+  }
+  const panes = craft >= 1 ? { ...defines, WINDOWS: 1 } : defines
+  for (const m of [material, glass, ...copies]) {
+    const want = m === glass ? panes : defines
+    if (JSON.stringify(want) !== JSON.stringify(m.defines)) {
+      m.defines = { ...want }
+      m.needsUpdate = true
+    }
+  }
 }
 
 /** Woven pennants for the stag, the red keep and an unclaimed passage. */

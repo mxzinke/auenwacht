@@ -64,7 +64,7 @@ export class Parley {
   private glance = 0
   private victory = -1e9
   private pride = -1e9
-  private last?: { raid: boolean; attack: boolean; rank: number; owner: unknown }
+  private last?: { raid: boolean; attack: boolean; rank: number; scene: number }
   constructor(private a: App) {
     this.root.id = 'folk'
     this.root.innerHTML = `<div class="speech" role="status" aria-live="polite" hidden><p></p></div><div class="villager" hidden></div>`
@@ -233,7 +233,7 @@ export class Parley {
     const rank = s.towns[this.a.side].buildings.reduce((n, b) => n + (b?.kind === 'castle' ? b.rank + 1 : 0), 0)
     const old = this.last
     const owner = this.a.world
-    if (old && old.owner === owner) {
+    if (old && old.scene === owner.scene.id) {
       if (old.raid && !raid && s.winner === null) {
         this.victory = performance.now()
         owner.people.cheering = owner.people.clock + 9
@@ -243,7 +243,7 @@ export class Parley {
         owner.people.cheering = owner.people.clock + 5
       }
     } else if (old) this.close()
-    this.last = { raid, attack, rank, owner }
+    this.last = { raid, attack, rank, scene: owner.scene.id }
   }
   /** Runs after the world has been painted, so the parchment sticks to the head. */
   frame() {

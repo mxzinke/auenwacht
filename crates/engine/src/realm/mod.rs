@@ -41,7 +41,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 pub use sky::{Air, Bolt, Sky};
 pub use standing::{Goal, Standing};
-pub use steward::{Duty, Steward};
+pub use steward::{Duty, Errantry, Steward};
 pub use works::Works;
 
 pub(crate) const HARVEST: [u32; 4] = [3, 4, 5, 1];
@@ -483,6 +483,10 @@ impl Game {
     }
 }
 
+/// The same event need not be told in the same words every time.
+fn vary(tick: u32, lines: &[&'static str]) -> &'static str {
+    lines[(tick / HZ) as usize % lines.len()]
+}
 impl Realm {
     pub(crate) fn valid(&self, state: &Game) -> bool {
         let g = state.ground();

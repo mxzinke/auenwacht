@@ -21,6 +21,12 @@ fn found() -> Game {
     g.realm.as_mut().unwrap().sky.until = u32::MAX;
     g
 }
+/// The first four commissions are done, so the robbers may come.
+fn settled() -> Game {
+    let mut g = found();
+    g.realm.as_mut().unwrap().chapter = 4;
+    g
+}
 fn chart(g: &Game) -> &Realm {
     g.realm.as_ref().unwrap()
 }
@@ -72,8 +78,22 @@ fn order(g: &mut Game, kind: Kind, at: [f32; 2]) {
 const VILLAGE: [f32; 2] = [22., 5.8];
 
 #[test]
-fn the_first_lean_winter_is_recoverable() {
+fn robbers_wait_until_the_first_family_has_eaten() {
     let mut g = found();
+    g.step(235 * HZ);
+    assert!(!g.raid);
+    g.step(10 * HZ);
+    assert!(g.raid, "a player who dawdles is not spared for ever");
+    let mut g = found();
+    g.step(100 * HZ);
+    g.realm.as_mut().unwrap().chapter = 4;
+    g.step(5 * HZ);
+    assert!(g.raid);
+}
+
+#[test]
+fn the_first_lean_winter_is_recoverable() {
+    let mut g = settled();
     g.step(54 * HZ);
     assert!(!g.raid);
     g.step(HZ);
@@ -137,7 +157,7 @@ fn erlenheim_keeps_its_fields_and_pays_a_seasonal_share() {
 
 #[test]
 fn first_rescue_and_alliance() {
-    let mut g = found();
+    let mut g = settled();
     g.step(55 * HZ);
     go(&mut g, VILLAGE);
     g.step(85 * HZ);
@@ -338,7 +358,7 @@ fn from_empty_hill_to_wedding() {
 }
 #[test]
 fn entourage_and_wagon_share_the_road() {
-    let mut g = found();
+    let mut g = settled();
     g.step(55 * HZ);
     deed(&mut g, Deed::Accept { id: 3 });
     deed(&mut g, Deed::Escort { id: 3, squad: 1 });

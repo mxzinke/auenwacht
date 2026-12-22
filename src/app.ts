@@ -3,11 +3,12 @@ import { requestedStory, stories } from './stories'
 import { hearing } from './hearing'
 import { Soundscape, type Mix } from './audio'
 import { LocalGame, LanGame, inRoom, estimate, type Estimate, type Frame, type Match } from './engine'
-import { DirectGame, Letter } from './letters'
+import type { DirectGame, Letter } from './letters'
 import { Edition } from './edition'
 import { Input } from './input'
 import { daylight } from './world/sunlight'
 import { World, type Hit, type View } from './world/world'
+import { remember } from './world/device'
 import { appearance, grades, type Quality } from './world/quality'
 import {
   beside,
@@ -28,6 +29,7 @@ import {
   type Formation,
   type Mode,
   type School,
+  engine,
 } from './state'
 import { suggest, lookupCompany, reliefOrder, law, readyCompany, type Leaf } from './ui/fief'
 import type { Duty, Gift } from './realm'
@@ -53,9 +55,9 @@ import { fortType, lineTool, anchorIssue, labelAt, snap } from './ui/field'
 import { buildingName, shoal } from './ui/panels'
 import { describe } from './ui/icons'
 import { doorOf, newDesk, readDesk, type Desk, type Door } from './ui/doors'
-import { entrusted, heralded, settled, type Matter } from './ui/post'
+import { entrusted, heralded, isAdvice, settled, unfoldAdvice, type Matter } from './ui/post'
 import { Parley } from './folk/parley'
-import { hostAt, watchFeud } from './ui/feud'
+import { hostAt, rallyPoint, watchFeud } from './ui/feud'
 import { groundNote, stenchNote } from './ui/cellar'
 import { lindenPick, lindenSeen, readCharter } from './ui/linden'
 import { shelfOf } from './ui/build'
@@ -70,6 +72,11 @@ const nextPaint = () =>
   new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
 const splash = document.querySelector<HTMLElement>('#splash')!
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!
+const progress = (step: number, title: string) => {
+  const meter = document.querySelector<HTMLProgressElement>('#load-progress')!
+  meter.value = step
+  document.querySelector<HTMLElement>('#loading')!.textContent = title + ' …'
+}
 
 export class App {
   state!: State
@@ -94,7 +101,15 @@ export class App {
   private returnView?: View
   private invited = requestedLand()
   private saveWarning = false
-  busy = true
+  private booted = false
+  private working = true
+  private graphicsLost = false
+  get busy() {
+    return this.working || this.graphicsLost
+  }
+  set busy(value: boolean) {
+    this.working = value
+  }
   settings = preferences()
   readonly edition = new Edition()
   paused = false
@@ -159,6 +174,7 @@ export class App {
   private lastPoll = 0
   private lastChange = 0
   private lastSave = 0
+  private pendingSave?: () => void
   private lastUi = 0
   private fractional = 0
   private polling = false
@@ -187,7 +203,7 @@ export class App {
     return best
   }
   get letters() {
-    return this.open.length
+    return this.open.filter(m => !isAdvice(m)).length
   }
   get unread(): Matter | undefined {
     const waiting = this.open.filter(m => !this.desk.read.includes(m.id))
@@ -210,7 +226,45 @@ export class App {
     return !this.intro && !this.paused && !this.modal && !document.hidden && this.state.winner === null
   }
 
+  private watchGraphics() {
+    const label = document.querySelector<HTMLElement>('#loading')!
+    const original = label.textContent
+    let timeout: number | undefined
+    canvas.addEventListener('webglcontextlost', event => {
+      event.preventDefault()
+      if (this.graphicsLost) return
+      const saved = this.autosave()
+      this.graphicsLost = true
+      this.input.clear()
+      label.textContent = 'Die Landkarte wird wiederhergestellt …'
+      splash.hidden = false
+      // Only a successful local checkpoint allows an unattended reload.
+      // Keep an unsaved session alive even if the driver is slow to return.
+      if (saved)
+        timeout = window.setTimeout(() => {
+          if (this.graphicsLost) location.reload()
+        }, 15000)
+    })
+    canvas.addEventListener('webglcontextrestored', () => {
+      clearTimeout(timeout)
+      // Finish Three's own context restoration first, including after a
+      // chapter change that registered the new renderer after this listener.
+      setTimeout(() => {
+        if (!this.world || this.world.renderer.getContext().isContextLost()) return
+        this.world.restoreGraphics()
+        this.stillLife = ''
+        this.lastFrame = this.lastTime = performance.now()
+        this.graphicsLost = false
+        label.textContent = original
+        splash.hidden = !this.busy
+      })
+    })
+  }
   async boot() {
+    this.booted = true
+    this.watchGraphics()
+    progress(1, 'Die Chronik wird geöffnet')
+    await nextPaint()
     this.room = await inRoom()
     const prev = this.room ? LanGame.resume() : null
     if (prev) {
@@ -239,6 +293,11 @@ export class App {
         if (this.story >= 0) this.modal = 'story'
       }
     }
+    progress(8, 'Das Licht wird gesetzt')
+    await nextPaint()
+    await this.world.prepare(this.state, this.catalog)
+    progress(9, 'Die Wacht bezieht Stellung')
+    await nextPaint()
     this.applySound()
     // A finger only counts as a gesture once it lifts.
     for (const ev of ['pointerdown', 'pointerup', 'keydown'])
@@ -258,8 +317,12 @@ export class App {
     this.busy = false
     this.hud.draw()
     this.draw(performance.now())
-    splash.hidden = true
+    splash.hidden = !this.graphicsLost
     window.setInterval(this.pump, 36)
+    setTimeout(() => {
+      this.hud.openPages()
+      void import('./letters').catch(() => {})
+    }, 1500)
     if (import.meta.env.DEV) Object.assign(window, { game: this })
   }
   private arrival(resume: boolean) {
@@ -274,7 +337,7 @@ export class App {
     const game = await LocalGame.create(mode, this.settings.startLand, save, seed, fresh ? this.trial : 1)
     const s = await game.frame()
     const c = await game.catalog(s.land, s.seed)
-    this.replace(game, c, s, 0)
+    await this.replace(game, c, s, 0)
     if (save) {
       // Control groups belong to the local player. The simulation neither
       // needs nor publishes them to the opposing side in a duel.
@@ -302,15 +365,16 @@ export class App {
     const s = frame.state
     const game = await LocalGame.create('duel', s.land)
     const c = await game.catalog(s.land)
-    this.replace(game, c, s, frame.side, net)
+    await this.replace(game, c, s, frame.side, net)
     this.status = frame.status
     this.claimIn = frame.claim_in
     if (s.winner !== null) this.modal = 'finish'
     else if (this.status === 'waiting') this.modal = 'match'
   }
-  private replace(local: LocalGame, c: Catalog, s: State, side: number, net?: Match) {
+  private async replace(local: LocalGame, c: Catalog, s: State, side: number, net?: Match) {
     this.intro = false
     this.generation++
+    this.pendingSave = undefined
     this.ledger?.stop()
     this.ledger = undefined
     this.saveWarning = false
@@ -341,9 +405,12 @@ export class App {
     this.matter = ''
     this.shelf = undefined
     this.spoke = { chapter: -1, tick: 0 }
-    this.world = new World(canvas, c, s, side, this.settings.detail)
+    // Studio and scene probes explicitly control when their worker starts.
+    this.world = this.booted
+      ? await World.load(canvas, c, s, side, this.settings.detail, progress, this.world)
+      : new World(canvas, c, s, side, this.settings.detail)
     this.calm()
-    this.hud.bind()
+    await this.hud.bind()
     this.fractional = 0
     this.elapsed = s.tick * 0.1
     this.lastFrame = this.lastTime = this.lastChange = this.lastSave = performance.now()
@@ -359,15 +426,21 @@ export class App {
     this.busy = true
     try {
       splash.hidden = false
+      progress(1, 'Die Chronik wird geöffnet')
       await nextPaint()
       await task()
+      progress(8, 'Das Licht wird gesetzt')
+      await nextPaint()
+      await this.world.prepare(this.state, this.catalog)
+      progress(9, 'Die Wacht bezieht Stellung')
+      await nextPaint()
       this.lastTime = performance.now()
     } catch (e) {
       this.fail(e)
     } finally {
       this.busy = false
       this.hud.draw()
-      splash.hidden = true
+      splash.hidden = !this.graphicsLost
     }
   }
   async join(code: string) {
@@ -397,7 +470,7 @@ export class App {
       const existing = this.letter
       if (existing && text !== undefined) await existing.receive(text)
       const { startLand: land, truce, banners } = this.settings
-      const letter = existing ?? (await Letter.prepare({ land, truce, banners }, text))
+      const letter = existing ?? (await (await import('./letters')).Letter.prepare({ land, truce, banners }, text))
       if (draft !== this.draft) {
         if (!existing) letter.close()
         return
@@ -426,7 +499,7 @@ export class App {
     await this.transition(async () => {
       let game: DirectGame | undefined
       try {
-        game = await DirectGame.create(letter)
+        game = await (await import('./letters')).DirectGame.create(letter)
         await this.connect(game)
       } catch {
         if (game) await game.close()
@@ -481,10 +554,41 @@ export class App {
       this.saveWarning = true
     }
   }
+  // Only the periodic save may wait. Serialize the latest snapshot once
+  // there is room between frames, or after a bounded wait under load.
+  private scheduleSave() {
+    if (this.pendingSave) return
+    const generation = this.generation
+    const save = () => {
+      if (this.pendingSave !== save) return
+      this.pendingSave = undefined
+      if (this.generation === generation) this.autosave()
+    }
+    this.pendingSave = save
+    if (typeof requestIdleCallback === 'function') {
+      const by = performance.now() + 1800
+      const idle = (slot: IdleDeadline) => {
+        if (this.pendingSave !== save) return
+        const left = by - performance.now()
+        if (slot.didTimeout || left <= 0 || slot.timeRemaining() >= 5) save()
+        else requestIdleCallback(idle, { timeout: Math.ceil(left) })
+      }
+      requestIdleCallback(idle, { timeout: 1800 })
+    } else {
+      // WebKit without idle callbacks. Let the next paint finish first.
+      const timeout = setTimeout(save, 1800)
+      requestAnimationFrame(() => {
+        clearTimeout(timeout)
+        setTimeout(save, 0)
+      })
+    }
+  }
   private autosave() {
+    this.pendingSave = undefined
     if (!this.intro && !this.net && !this.room && !this.busy && this.state && this.state.winner === null) {
       const raw = this.pack()
-      if (write(AUTO, raw)) this.savedAt = Date.now()
+      const saved = write(AUTO, raw)
+      if (saved) this.savedAt = Date.now()
       else this.warnScribe()
       const ledger = this.ledger
       if (ledger)
@@ -494,7 +598,9 @@ export class App {
           this.fail('Die Abschrift lässt sich nicht fortführen. Sichert bei den Chroniken eine neue.')
           this.hud.draw()
         })
+      return saved
     }
+    return false
   }
 
   private async changeChapter(mode: Mode, save?: string, land?: number) {
@@ -582,7 +688,8 @@ export class App {
     this.sound.setMusic(this.settings.music)
   }
   private accept(s: State) {
-    const old = this.state
+    const old = this.state,
+      page = this.modal
     if (s.tick !== old.tick) this.lastChange = performance.now()
     this.remember(s)
     const last = old.log.at(-1)
@@ -621,13 +728,21 @@ export class App {
       if (!sel.ids.length) this.clear()
     }
     if (this.gather) this.gather = this.gather.filter(id => this.units.some(u => u.id === id && u.hp))
-    this.world.refresh(s)
+    this.world.refresh(s, true)
     this.folk.watch(s)
     this.vogt.watch(this)
     watchFeud(this)
     watchPlots(this)
     const now = performance.now()
-    if (now - this.lastUi >= 170 || s.tick === old.tick || this.paused || s.winner !== null || s.raid !== old.raid) {
+    // A letter halts the clock. No later step would come to lay it on the table.
+    if (
+      now - this.lastUi >= 170 ||
+      this.modal !== page ||
+      s.tick === old.tick ||
+      this.paused ||
+      s.winner !== null ||
+      s.raid !== old.raid
+    ) {
       this.hud.draw()
       this.lastUi = now
     }
@@ -672,8 +787,8 @@ export class App {
         this.fractional -= ticks
         const s = await this.local.frame(ticks)
         if (gen === this.generation && s.tick >= this.state.tick) this.accept(s)
-        if (now - this.lastSave > 12000) {
-          this.autosave()
+        if (gen === this.generation && now - this.lastSave > 12000) {
+          this.scheduleSave()
           this.lastSave = now
         }
       }
@@ -718,6 +833,7 @@ export class App {
     else this.releaseView()
   }
   private paint(quality: Quality) {
+    if (this.settings.auto) remember(quality)
     this.settings.quality = quality
     this.settings.detail = appearance(quality)
     this.world.setQuality(this.settings.detail, this.state)
@@ -745,6 +861,7 @@ export class App {
     if (this.modal && !this.net) {
       const signature = [
         this.generation,
+        w.revision,
         innerWidth,
         innerHeight,
         s.tick,
@@ -795,7 +912,9 @@ export class App {
   async command(cmd: Command): Promise<boolean> {
     if (this.busy) return false
     if (this.net) {
-      if (this.status !== 'playing' && !(this.status === 'paused' && cmd.type === 'surrender')) {
+      // When only the line falters, orders wait in the pouch and leave with the next rider.
+      const falters = this.status === 'paused' && (this.net.direct || cmd.type === 'surrender')
+      if (this.status !== 'playing' && !falters) {
         this.fail('Wartet, bis beide Burgherren zugegen sind.')
         return false
       }
@@ -1212,6 +1331,7 @@ export class App {
         await this.act('serve:marry:' + n)
         break
       case 'book':
+        if (this.modal) this.dismiss()
         this.clear()
         this.leaf = v as Leaf
         this.panel = 'goal'
@@ -1394,6 +1514,7 @@ export class App {
         this.world.reset()
         break
       case 'panel':
+        if (this.modal) this.dismiss()
         this.openPanel(v as Panel)
         break
       case 'dialog':
@@ -1419,6 +1540,7 @@ export class App {
       case 'site': {
         const b = this.town.buildings[n]
         if (b) {
+          if (this.modal) this.dismiss()
           this.inspect({ type: 'building', side: this.side, index: n })
           this.world.lookAt(b.at, Math.min(38, this.world.goal.distance))
         }
@@ -1580,6 +1702,15 @@ export class App {
         }
         break
       }
+      case 'rally': {
+        const ids = this.units.filter(u => u.hp && !engine(u.kind) && u.station === null).map(u => u.id)
+        if (!ids.length) this.hud.notify('Die Wache erholt sich am Tor.', true)
+        else if (await this.command({ type: 'march', ids, at: rallyPoint })) this.hud.notify('Alle Mann ans Tor!')
+        break
+      }
+      case 'advice':
+        unfoldAdvice()
+        break
       case 'feud-look': {
         const f = this.state.realm?.feuds.current
         if (!f) break
@@ -1741,7 +1872,7 @@ export class App {
           break
         }
         await this.transition(async () => {
-          await this.solo('realm', sample.book)
+          await this.solo('realm', await sample.book())
           this.panel = 'goal'
           this.leaf = sample.leaf
           this.world.lookAt([-6.3, -4.4], 39)
@@ -1772,6 +1903,11 @@ export class App {
         break
       case 'read-book':
         document.getElementById('book-file')?.click()
+        break
+      case 'probe':
+        if (this.net) break
+        this.autosave()
+        location.assign('?probe')
         break
       case 'edition':
         if (v === 'later') this.edition.hide()

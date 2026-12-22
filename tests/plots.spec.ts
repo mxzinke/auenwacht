@@ -116,6 +116,8 @@ test('Diebe und Feuer · nichts zeigt sich, bevor jemand sie sieht, dann höchst
   await expect(fire).toBeVisible({ timeout: 60000 * patience })
   await expect(fire.locator('.heat')).toBeVisible()
   await expect(fire).toHaveAttribute('data-tip', 'Ein Trupp in der Nähe löscht mit.')
+  // On a slow machine the roof may be saved, or gone, before the page is read.
+  await button(page, 'pause').click()
   // The chip redraws with the heat. A plain click event is enough.
   await fire.dispatchEvent('click')
   await visit(page, 39)

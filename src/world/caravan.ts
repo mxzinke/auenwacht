@@ -8,17 +8,15 @@ import { hewn, limb, stone } from './sculpt'
 import { Skin } from './materials'
 import { steed } from './horse'
 export const wheelRadius = 0.34
-/** `pennon` is the colour of the little flag over the bed. */
-export function caravan(pennon = banner(0)) {
+// The military supply wagon uses the same bed and load as the caravan.
+// Fit only the pennon when a new lord appears during a battle.
+const beds = new Map<boolean, { cart: Kit; sacks: Kit }>()
+const deck = 0.4,
+  l = 0.6
+function bed() {
   const cart = new Kit(),
-    rim = new Kit(),
     sacks = new Kit(),
-    logs = new Kit(),
-    rocks = new Kit()
-  const leather = 0x4d2c1c,
-    deck = 0.4,
-    w = 0.34,
-    l = 0.6
+    w = 0.34
   rough(() => {
     for (let i = 0; i < 6; i++)
       cart.box(
@@ -88,6 +86,27 @@ export function caravan(pennon = banner(0)) {
   }
   sack(sacks, 0.02, deck + 0.24, -0.16, 0.92, { lean: 0.09, yaw: 1.3 })
   sack(sacks, -0.03, deck + 0.23, 0.2, 0.9, { lean: -0.07, yaw: 4.2 })
+  // Pail and drag shoe swing under the bed, a small pennon flies above it.
+  bucket(cart, 0.02, 0.08, -0.42, 0.9, false)
+  cart.tube([0.02, 0.22, -0.42], [0.02, deck - 0.05, -0.44], 0.006, 0.006, 0x4f4a47)
+  cart.cylinder(0.4, 0.66, -0.56, 0.018, 0.013, 0.8, Oak, 6)
+  return { cart, sacks }
+}
+export function wagonBed(pennon: number) {
+  let base = beds.get(Kit.soft)
+  if (!base) beds.set(Kit.soft, (base = bed()))
+  const cart = base.cart.copyFaces(),
+    sacks = base.sacks
+  cart.tri([0.4, 1.44, -0.56], [0.4, 1.246, -0.56], [0.36, 1.326, -0.9], pennon, Skin.Fabric)
+  cart.tri([0.4, 1.427, -0.573], [0.4, 1.386, -0.573], [0.36, 1.326, -0.9], Gold)
+  cart.box(0, deck + 0.3, -l - 0.03, 0.18, 0.03, 0.02, 0x4d2c1c)
+  return { cart, sacks }
+}
+export function caravan(pennon = banner(0)) {
+  const { cart, sacks } = wagonBed(pennon)
+  const rim = new Kit(),
+    logs = new Kit(),
+    rocks = new Kit()
   for (let j = 0; j < 3; j++)
     for (let i = 0; i < 3 - j; i++) {
       const x = (i - (2 - j) / 2) * 0.206,
@@ -111,13 +130,6 @@ export function caravan(pennon = banner(0)) {
   ])
     hewn(rocks, x, deck + 0.02 + y, z, 0.31, 0.21, k, a, [0xb9ad97, 0xa89d8a, 0xc4b89f][t % 3], t + 2)
   stone(rocks, [0.04, deck + 0.1, 0.45], [0.13, 0.1, 0.09], 0xa89d8a, { seed: 3, detail: 2, moss: 0 })
-  // Pail and drag shoe swing under the bed, a small pennon flies above it.
-  bucket(cart, 0.02, 0.08, -0.42, 0.9, false)
-  cart.tube([0.02, 0.22, -0.42], [0.02, deck - 0.05, -0.44], 0.006, 0.006, 0x4f4a47)
-  cart.cylinder(0.4, 0.66, -0.56, 0.018, 0.013, 0.8, Oak, 6)
-  cart.tri([0.4, 1.44, -0.56], [0.4, 1.246, -0.56], [0.36, 1.326, -0.9], pennon, Skin.Fabric)
-  cart.tri([0.4, 1.427, -0.573], [0.4, 1.386, -0.573], [0.36, 1.326, -0.9], Gold)
-  cart.box(0, deck + 0.3, -l - 0.03, 0.18, 0.03, 0.02, leather)
   rim.at(0, 0, 0, Math.PI / 2, () => wheel(rim, 0, 0, 0, wheelRadius))
   return { cart, rim, ...steed(), sacks, logs, rocks, canopy: livery() }
 }

@@ -17,13 +17,13 @@ export const lordColours: Record<LordKey, string> = {
   ottokar: '#f2d24b',
 }
 const troops: Record<Troop, [string, string]> = {
-  spear: ['Speerträger', 'Speerträger'],
-  bow: ['Bogenschützen', 'Bogenschützen'],
-  rider: ['Reiter', 'Reiter'],
+  spear: ['Trupp Speerträger', 'Trupps Speerträger'],
+  bow: ['Trupp Bogenschützen', 'Trupps Bogenschützen'],
+  rider: ['Trupp Reiter', 'Trupps Reiter'],
   ram: ['Rammbock', 'Rammböcke'],
-  sword: ['Schwertknechte', 'Schwertknechte'],
-  halberd: ['Hellebardiere', 'Hellebardiere'],
-  crossbow: ['Armbrustschützen', 'Armbrustschützen'],
+  sword: ['Trupp Schwertknechte', 'Trupps Schwertknechte'],
+  halberd: ['Trupp Hellebardiere', 'Trupps Hellebardiere'],
+  crossbow: ['Trupp Armbrustschützen', 'Trupps Armbrustschützen'],
   gun: ['Steinbüchse', 'Steinbüchsen'],
 }
 interface Taunt {
@@ -34,6 +34,14 @@ interface Taunt {
 }
 const taunts = (book as Taunt[]).filter(l => l.voice in lordColours)
 
+/** Robbers are the steward's business. A feud he leads once, to show how it
+ * is done, or in a leisurely game. The same rule as in steward.rs. */
+export const stewardLeads = (a: App) => {
+  const r = a.state.realm!
+  return r.steward.guard && (a.state.trial === 0 || r.feuds.foes.every(f => !f.beaten && !f.smug))
+}
+/** In front of the main gate. */
+export const rallyPoint: Point = [-6, -3.8]
 export const lordOf = (a: App, i: number) => a.catalog.march!.feuds.lords[i]
 export const face = (key: LordKey, tone: Tone | 'march') =>
   './portraits/' + key + (tone === 'beaten' || tone === 'oath' ? '_verliert' : '_droht') + '.webp'
@@ -43,7 +51,7 @@ export function taunt(key: LordKey, tone: Tone | 'march', id: number) {
   const fit = taunts.filter(l => l.voice === key && l.when.includes(tone))
   return fit.length ? fit[id % fit.length] : undefined
 }
-/** "3 Reiter · 2 Speerträger · 1 Rammbock", the largest share first. */
+/** "3 Trupps Reiter · 1 Trupp Speerträger · 1 Rammbock", the largest share first. */
 export function hostLine(host: Troop[]) {
   const count = new Map<Troop, number>()
   for (const k of host) count.set(k, (count.get(k) ?? 0) + 1)
@@ -153,6 +161,7 @@ export function feudLetter(a: App) {
   const line = taunt(lord.key, l.tone, l.id)
   const open = l.tone === 'declare' && f && f.lord === l.lord && f.stage === 'declared' && !f.defied
   let answers: string
+  const dare = lord.key === 'adelgund' ? 'Die soll nur kommen' : 'Der soll nur kommen'
   if (open) {
     const short = f.demand.flatMap((n, i) => (n > a.town.stock[i] ? [n - a.town.stock[i] + ' ' + goods[i]] : []))
     answers =
@@ -162,7 +171,7 @@ export function feudLetter(a: App) {
         'Zahlen',
         '<b>Zahlen</b>' +
           cost(f.demand, a.town.stock) +
-          '<small>Er bleibt daheim. Beim nächsten Brief verlangt er mehr.</small>' +
+          '<small>Das Heer bleibt daheim. Der nächste Brief verlangt mehr.</small>' +
           (short.length ? '<small class="obstacle">Es fehlen ' + short.join(' und ') + '.</small>' : ''),
         'answer',
         !can(f.demand, a.town.stock),
@@ -170,8 +179,10 @@ export function feudLetter(a: App) {
       ) +
       action(
         'answer:defy',
-        'Der soll nur kommen',
-        '<b>Der soll nur kommen</b><small>Sein Heer lagert erst an der Straße. Wer früh ausrückt, trifft es noch ungeordnet.</small>',
+        dare,
+        '<b>' +
+          dare +
+          '</b><small>Das Heer lagert erst an der Straße. Wer früh ausrückt, trifft es noch ungeordnet.</small>',
         'answer',
         false,
         ''
@@ -187,7 +198,7 @@ export function feudLetter(a: App) {
       action(
         'dismiss',
         l.tone === 'declare' ? 'Schließen' : result[l.tone][1],
-        l.tone === 'declare' ? (f?.defied ? 'Er weiß Bescheid' : 'Zu spät') : result[l.tone][1],
+        l.tone === 'declare' ? (f?.defied ? 'Die Antwort ist unterwegs' : 'Zu spät') : result[l.tone][1],
         'choice primary',
         false,
         ''
@@ -260,9 +271,9 @@ export function feudChip(a: App) {
     'feud-chip stage-' + f.stage,
     false,
     f.stage === 'declared'
-      ? 'Sein Heer sammelt sich, dann lagert es an der Straße.'
+      ? 'Das Heer sammelt sich, dann lagert es an der Straße.'
       : f.stage === 'gathered'
         ? 'Ein Überfall im Lager trifft sie, ehe sie in Reih und Glied stehen.'
-        : 'Hält das Tor bis zum Ende der Frist, zieht er ab.'
+        : 'Hält das Tor bis zum Ende der Frist, zieht das Heer ab.'
   ).replace('class="feud-chip', 'style="--lord:' + lordColours[lord.key] + '" class="feud-chip')
 }

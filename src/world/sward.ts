@@ -105,7 +105,8 @@ vec3 drops(vec2 p,float t){
 /** One small, seamless texture shared by all landscapes. Red stores
  * meadow strokes and green holds stones and grit. Two independent grain
  * fields break up repetition. No landscape-sized close-up image. */
-export function groundDetail() {
+export function groundDetail(prepared?: Uint8Array) {
+  if (prepared) return detailMap(prepared, 512)
   const N = 512,
     r = new Random(739029)
   const data = new Uint8ClampedArray(N * N * 4)
@@ -161,7 +162,10 @@ export function groundDetail() {
         data[p + 1] += q * c * 0.155
       }
   }
-  const tex = new T.DataTexture(new Uint8Array(data.buffer), N, N, T.RGBAFormat)
+  return detailMap(new Uint8Array(data.buffer), N)
+}
+function detailMap(data: Uint8Array, N: number) {
+  const tex = new T.DataTexture(data, N, N, T.RGBAFormat)
   tex.magFilter = T.LinearFilter
   tex.minFilter = T.LinearMipmapLinearFilter
   tex.wrapS = tex.wrapT = T.RepeatWrapping

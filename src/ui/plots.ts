@@ -102,7 +102,8 @@ interface Stand {
   ransom: number
   foiled: number
 }
-let world: unknown
+// A paused chapter must not retain the previous landscape and renderer.
+let scene: number | undefined
 let last: Stand | undefined
 let paid = 0
 
@@ -113,8 +114,8 @@ export function watchPlots(a: App) {
   if (!r?.plots || a.net || a.intro) return
   const p = r.plots.current
   const now: Stand = { id: p?.id ?? 0, kind: p?.kind ?? '', ransom: p?.ransom ?? 0, foiled: r.plots.foiled }
-  const old = world === a.world ? last : undefined
-  world = a.world
+  const old = scene === a.world.scene.id ? last : undefined
+  scene = a.world.scene.id
   last = now
   const kunz = a.catalog.march!.feuds.lords[kunzAt(a)]
   const robber = './portraits/kunz_droht.webp'
@@ -313,7 +314,7 @@ export function plotLetter(a: App) {
 /** The answer to "Abwarten": a hint, no deed. */
 export function waitWord(a: App) {
   const name = captive(a)?.name ?? 'Euer Baumeister'
-  return name + ' wartet auch. Und vermisst derweil ihre Hütte. Sie ist schief.'
+  return name + ' wartet auch. Und bemängelt derweil die Hütte. Sie ist schief.'
 }
 
 /** Where the camera goes for a chip or a marker. */

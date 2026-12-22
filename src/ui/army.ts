@@ -56,7 +56,7 @@ export function needs(a: App, job: Job) {
 /** The first ware of the price that the stores cannot give. */
 export function missing(a: App, price: number[]) {
   const i = price.findIndex((n, j) => n > a.town.stock[j])
-  return i < 0 ? '' : 'Es fehlen ' + goods[i]
+  return i < 0 ? '' : 'Nicht genug ' + goods[i]
 }
 
 /** One line in the army list: name, number, state and life. */

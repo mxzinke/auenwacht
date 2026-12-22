@@ -53,8 +53,12 @@ export function roofPlane(m: Kit, a: Vec, b: Vec, c: Vec, d: Vec, colour: number
         const l = Math.max(0.006, (j - offset + 0.012) / columns)
         const r = Math.min(0.994, (j - offset + 0.989) / columns)
         let v = (i + random.n(-0.114, -0.019)) / rows
-        const rise = random.n(0.03, 0.043),
-          skew = random.n(-0.004, 0.004)
+        // Hand-made pieces: each lies at its own pitch and roll, a little
+        // twisted in its course, with a lip that is never quite straight.
+        const rise = random.n(0.027, 0.049),
+          skew = random.n(-0.011, 0.011),
+          twist = random.n(-0.035, 0.035),
+          lip = [random.n(-0.04, 0.04), random.n(-0.04, 0.04), random.n(-0.03, 0.03)]
         const w = r - l
         const uv: [number, number][] = [],
           face: Vec[] = [],
@@ -89,8 +93,9 @@ export function roofPlane(m: Kit, a: Vec, b: Vec, c: Vec, d: Vec, colour: number
         // Sample an individual tile in the painted sheet. Its wear, colour
         // and grain stay with the same piece as the viewer moves closer.
         const add = (x: number, y: number) => {
-          const u = l + x * w
-          const height = mix(v, Math.min(1, (i + 1.12) / rows), y)
+          const low = y < 0.3 ? 1 - y / 0.3 : 0
+          const u = l + (x + twist * (1 - y)) * w
+          const height = mix(v, Math.min(1, (i + 1.12) / rows), y) + (low * lip[x < 0.3 ? 0 : x > 0.7 ? 1 : 2]) / rows
           const crown = slate ? 0 : 0.007 * (1 - 4 * (x - 0.5) ** 2)
           const h = mix(rise, 0.009, y) + skew * x + crown
           face.push(point(u, height, h))
@@ -222,15 +227,32 @@ export function ridge(k: Kit, start: Vec, end: Vec, colour: number) {
   ]
   k.finish((m, royal) => {
     const slices = royal ? 7 : 4
+    const random = new Random(Math.round(start[0] * 311 + start[2] * 577 + end[0] * 131))
     for (let i = 0; i < count; i++) {
       const u = i / count,
         v = (i + 1.05) / count
-      const tile = tint(colour, 1.02 + 0.075 * Math.cos(i * 65.52 + 1))
+      // Fired ridge tiles: each its own shade, set a little crooked, all
+      // grained like the tiles of the slopes.
+      const tile = tint(colour, random.n(0.84, 1.02))
+      const roll = random.n(-0.12, 0.12),
+        lift = random.n(-0.006, 0.006)
+      const band = Math.floor(random.n(1, 12)),
+        col = Math.floor(random.n(1, 13))
+      const sheet = (x: number, y: number): [number, number] => [
+        ((col + 0.125 + 0.75 * x) / 15 - 0.009) / 0.982,
+        ((band + 0.824 - 0.82 * y) / 13 - 0.009) / 0.982,
+      ]
       for (let j = 0; j < slices; j++) {
-        const a = (j * 3.48) / slices - 1.74,
+        const a = (j * 3.48) / slices - 1.74 + roll,
           b = a + 3.48 / slices
-        m.quad(p(u, a, 0.113), p(v, a, 0.093), p(v, b, 0.093), p(u, b, 0.113), tile, Skin.Plain, [1, 0.72, 0.72, 1])
-        m.quad(p(u, a, 0.112), p(u, b, 0.112), p(u, b, 0.091), p(u, a, 0.091), tint(tile, 0.66))
+        m.face(
+          [p(u, a, 0.113 + lift), p(v, a, 0.093 + lift), p(v, b, 0.093 + lift), p(u, b, 0.113 + lift)],
+          tile,
+          Skin.Tile,
+          [sheet(j / slices, 0), sheet(j / slices, 1), sheet((j + 1) / slices, 1), sheet((j + 1) / slices, 0)],
+          [1, 0.72, 0.72, 1]
+        )
+        m.quad(p(u, a, 0.112 + lift), p(u, b, 0.112 + lift), p(u, b, 0.091), p(u, a, 0.091), tint(tile, 0.6))
       }
     }
   })

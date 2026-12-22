@@ -538,6 +538,11 @@ impl Realm {
         self.feuds.next = game.tick + if won { REST[trial] } else { REST[0] };
         self.feuds.foes[f.lord].smug = !won;
         let home = f.camp.unwrap_or(gate(0));
+        let foes = game
+            .squads
+            .iter()
+            .filter(|u| u.hp > 0 && f.attackers.contains(&u.id));
+        let foes = foes.count();
         self.feuds.routed = vec![];
         self.feuds.gone = game.tick + ROUT;
         for id in f.attackers {
@@ -549,11 +554,18 @@ impl Realm {
             }
         }
         if !won {
+            let near = |u: &&Squad| u.hp > 0 && distance(u.at, gate(0)) < 16.;
+            let own = game.squads.iter().filter(near).filter(|u| u.side == 0);
+            let stood = match own.count() {
+                0 => "Vor dem Tor stand niemand mehr.".to_string(),
+                1 => format!("Ein einziger Trupp hielt noch gegen {foes}."),
+                n => format!("{n} Trupps hielten gegen {foes}."),
+            };
             self.sack(game);
             self.feuds.write(game.tick, f.lord, Tone::Triumph, EMPTY);
             self.record(
                 game,
-                format!("{name} hat das Tor gebrochen und Eure Kammern geleert."),
+                format!("{name} hat das Tor gebrochen und Eure Kammern geleert. {stood}"),
                 None,
                 "warning",
             );

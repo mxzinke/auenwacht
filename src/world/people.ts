@@ -70,7 +70,8 @@ import { Fumes } from './fumes'
 import { growth } from './linden'
 import { tourneySword } from './fair'
 import { bend, bounce, gesture as pose, Group, personKey, Roster, type Mime } from '../folk/roster'
-import { bench, dog, halo, lamp, outfits } from '../folk/props'
+import { outfits } from '../folk/outfits'
+import { bench, dog, halo, lamp } from '../folk/props'
 import { smooth } from './random'
 import type { Pilgrims, Plots, Realm, Wagon } from '../realm'
 
@@ -1151,6 +1152,20 @@ export class People {
     if (lit) {
       this.halo.emit(0, 0.05, 0.32, 0, 0, 0, 3.4, 1, 3.4)
       this.props.lamp.emit(-0.183, 0.4, 0.08)
+    }
+    // Keep the roster, crowd, shadow disc and lamps above. Skip the
+    // individual joints and loads if no pass can see even a handcart.
+    if (!soldier && !wield && !tool) {
+      const { view, sunlight, mirror } = this.group
+      bounds.center.set(p[0], y + 0.55, p[1])
+      bounds.radius = 3.5 * Math.max(1, scale)
+      if (
+        view &&
+        !view.intersectsSphere(bounds) &&
+        !sunlight?.intersectsSphere(bounds) &&
+        !mirror?.intersectsSphere(bounds)
+      )
+        return
     }
     if (distant) {
       distant.emit()

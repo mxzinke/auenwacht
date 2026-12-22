@@ -489,6 +489,11 @@ impl Town {
         Ok(())
     }
 
+    /// Has the first castle grown into walls, towers and a gatehouse?
+    pub fn stronghold(&self) -> bool {
+        let first = self.buildings.first().and_then(Option::as_ref);
+        first.is_some_and(|b| b.kind == Kind::Castle && b.rank >= 2)
+    }
     pub fn has(&self, kind: Kind) -> bool {
         self.buildings
             .iter()
@@ -752,6 +757,10 @@ impl Town {
             }
             Job::Keep if busy || self.keep => {
                 return Err("Der Wehrgang steht oder ist in Arbeit.".into());
+            }
+            // The tower and the hall have a door, but no gatehouse yet.
+            Job::Cauldron if !self.stronghold() => {
+                return Err("Erst das Torhaus der Steinburg trägt einen Pechkessel.".into());
             }
             Job::Cauldron if busy || self.cauldron => {
                 return Err("Der Kessel hängt schon über dem Tor oder ist beim Schmied.".into());
@@ -1237,5 +1246,5 @@ pub(crate) fn from_depot(
         .filter_map(SiteState::dock)
         .collect();
     starts.sort_by(|a, b| distance(*a, at).total_cmp(&distance(*b, at)));
-    starts.into_iter().find_map(|p| grid.route(p, at))
+    starts.into_iter().find_map(|p| grid.visit(p, at))
 }

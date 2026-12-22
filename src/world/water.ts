@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { strip, restore } from './transfer'
 import type { Land } from './land'
 import { mirrorLayer } from './visibility'
 import { tau, Random } from './random'
@@ -6,7 +7,7 @@ import { skyDome, type Air } from './air'
 
 /** One seamless field of wave derivatives. Two rotated readings at distinct
  * speeds give a changing normal without evaluating a noise stack per pixel. */
-function waves() {
+function waveField() {
   const n = 256,
     mask = n - 1
   const waves = new Float32Array(n * n)
@@ -30,7 +31,10 @@ function waves() {
       bytes[p * 4 + 2] = 128 + waves[p] * 28
       bytes[p * 4 + 3] = r.n(0, 255)
     }
-  const t = new T.DataTexture(new Uint8Array(bytes.buffer), n, n)
+  return new Uint8Array(bytes.buffer)
+}
+function waves(data: Uint8Array) {
+  const t = new T.DataTexture(data, 256, 256)
   t.wrapS = t.wrapT = T.RepeatWrapping
   t.magFilter = T.LinearFilter
   t.minFilter = T.LinearMipmapLinearFilter
@@ -39,7 +43,7 @@ function waves() {
   return t
 }
 
-export function water(land: Land, air: Air) {
+function waterShape(land: Land) {
   const { w, h, x0, z0 } = land.g
   const factor = land.march ? 1 : 2
   const geo = new T.PlaneGeometry(w - 1, h - 1, (w - 1) * factor, (h - 1) * factor)
@@ -56,13 +60,21 @@ export function water(land: Land, air: Air) {
       indices.push(idx[i], idx[i + 1], idx[i + 2])
   }
   geo.setIndex(indices)
+  return geo
+}
+export function waterSeed(land: Land) {
+  return { shape: strip(waterShape(land)), waves: waveField() }
+}
+export function water(land: Land, air: Air, seed?: ReturnType<typeof waterSeed>) {
+  const { w, h, x0, z0 } = land.g
+  const geo = seed ? restore(seed.shape) : waterShape(land)
   const mat = new T.ShaderMaterial({
     uniforms: {
       ...air.uniforms,
       uTime: { value: 0 },
       uDetail: { value: 1 },
       uLight: { value: 1 },
-      uWaves: { value: waves() },
+      uWaves: { value: waves(seed?.waves ?? waveField()) },
       uGlass: { value: null },
       uMirror: { value: new T.Matrix4() },
       uReflect: { value: 0 },
@@ -227,6 +239,13 @@ export class WaterMirror {
   private readonly crop = new T.Matrix4()
   private last = -10
   private facing = ''
+  private lastEye = new T.Vector3()
+  private lastRotation = new T.Quaternion()
+  private projection = new T.Matrix4()
+  private reused = false
+  invalidate() {
+    this.facing = ''
+  }
   private repaint = false
   constructor(
     private mesh: ReturnType<typeof water>,
@@ -342,6 +361,30 @@ export class WaterMirror {
       u.uReflect.value = 1
       return this.frame
     }
+    // During gentle motion, reproject the previous mirror for one frame.
+    // Keep uMirror paired with its texture. A cut, resize, changed shore,
+    // fast turn or close pass over water always draws a fresh reflection.
+    if (
+      !software &&
+      !this.reused &&
+      this.facing &&
+      this.target.scissorTest &&
+      t > this.last &&
+      t - this.last < 0.035 &&
+      width === this.target.width &&
+      height === this.target.height &&
+      cam.projectionMatrix.equals(this.projection) &&
+      cam.position.distanceToSquared(this.lastEye) < Math.min(0.09, 0.0009 * cam.position.y ** 2) &&
+      Math.abs(cam.quaternion.dot(this.lastRotation)) > 0.99999
+    ) {
+      this.reused = true
+      u.uReflect.value = 1
+      return
+    }
+    this.reused = false
+    this.lastEye.copy(cam.position)
+    this.lastRotation.copy(cam.quaternion)
+    this.projection.copy(cam.projectionMatrix)
     this.frame.setFromProjectionMatrix(this.combined.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
     this.facing = signature
     this.target.scissorTest = false
