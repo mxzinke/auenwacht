@@ -483,6 +483,10 @@ impl Game {
     }
 }
 
+/// The same event need not be told in the same words every time.
+fn vary(tick: u32, lines: &[&'static str]) -> &'static str {
+    lines[(tick / HZ) as usize % lines.len()]
+}
 impl Realm {
     pub(crate) fn valid(&self, state: &Game) -> bool {
         let g = state.ground();

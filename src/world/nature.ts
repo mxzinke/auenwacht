@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { outcrop as reduceRock } from './distance'
 import type { Level } from './quality'
 import { Kit, type Vec } from './kit'
 import { Random, noise, tau, hash } from './random'
@@ -23,6 +24,7 @@ import { Skin } from './materials'
 export class Instances {
   items: Instance[] = []
   distant?: T.BufferGeometry
+  hull?: T.BufferGeometry
   nearby?: number
   constructor(
     private readonly grove: Groves,
@@ -119,11 +121,15 @@ export class Flora extends T.Group {
   private view = new T.Frustum()
   private light = new T.Frustum()
   private signature = ''
+  private current?: Aperture
+  staged = false
   private combined = new T.Matrix4()
+  changed?: Set<number>
+  court: Point | null = null
   readonly gardens = new T.Group()
   constructor(
     readonly level: Level,
-    readonly season: number,
+    public season: number,
     readonly groves: Groves,
     readonly types: ReturnType<typeof species>
   ) {
@@ -164,8 +170,16 @@ export class Flora extends T.Group {
       ':' +
       sun.shadow.camera.layers.mask +
       ':' +
-      Number(!!reflected)
-    if (key === this.signature) return
+      Number(!!reflected) +
+      ':' +
+      Number(this.season === 3)
+    const staged = this.staged
+    this.staged = false
+    if (key === this.signature && this.current) {
+      if (!staged) return
+      for (const stand of this.catalogue) stand.draw(this.current)
+      return this.current
+    }
     this.signature = key
     sun.updateMatrixWorld()
     sun.target.updateMatrixWorld()
@@ -181,9 +195,11 @@ export class Flora extends T.Group {
       far,
       level,
       focal,
+      winter: this.season === 3,
       plot: this.selection,
       reflected,
     }
+    this.current = visible
     for (const stand of this.catalogue) stand.draw(visible)
     return visible
   }
@@ -206,7 +222,7 @@ function species(
   march: boolean,
   software: boolean,
   mat: T.Material,
-  paint: FloraPaint
+  paint: Pick<FloraPaint, 'simple' | 'leaves' | 'meadow' | 'depth'>
 ) {
   const winter = season === 3
   const bundles: Instances[] = []
@@ -216,20 +232,28 @@ function species(
     bundles.push(b)
     return b
   }
-  function treeModels(maker: (level: Level) => T.BufferGeometry) {
+  function treeModels(maker: (level: Level) => T.BufferGeometry, pine = false) {
     const b = make(maker(level), !software || level >= 2, trees)
     if (level > 0) b.distant = maker(0)
+    if (level < 2 && !software)
+      b.hull = pine
+        ? new T.ConeGeometry(1.13, 4.52, 6).translate(0, 2.7, 0)
+        : new T.IcosahedronGeometry(1, 0).scale(1.64, 1.53, 1.62).translate(0, 2.49, 0)
     return b
   }
   function rocks(maker: (detail: number) => T.BufferGeometry) {
     const b = make(maker(level > 0 ? 1 : 0))
-    if (level > 0) {
+    if (level < 2) {
+      b.distant = reduceRock(maker(0), level ? 0.21 : 0.12, 0.19)
+      b.hull = reduceRock(maker(0), 0.052, 0.32)
+      b.nearby = level ? 19 : 16
+    } else {
       b.distant = maker(0)
       b.nearby = [0, 13, 19, 27][level]
     }
     return b
   }
-  const pines = [32, 85].map(seed => treeModels(l => fir(seed, l, winter)))
+  const pines = [32, 85].map(seed => treeModels(l => fir(seed, l, winter), true))
   const oaks = (['oak', 'beech', 'birch', 'oak'] as const).map((kind, i) =>
     treeModels(l => {
       const seed = [127, 56, 639, 371][i]
@@ -288,7 +312,7 @@ export function vegetation(
   land: Land,
   state: State,
   mat: T.Material,
-  paint: FloraPaint,
+  paint: Pick<FloraPaint, 'simple' | 'leaves' | 'meadow' | 'depth'>,
   level: Level = 1,
   software = false,
   previous?: Flora
@@ -349,7 +373,7 @@ export function vegetation(
   const areas: { p: Point; r: number; rank?: number }[] = state.towns.flatMap(t =>
     t.buildings.flatMap(b => (b ? [{ p: b.at, r: radius(b.kind), rank: b.rank }] : []))
   )
-  const court = lindenSpot(state, land)
+  const court = (group.court = lindenSpot(state, land))
   if (court) areas.push({ p: court, r: 3 })
   // The landing stage and the skiff stay clear of willows and reeds.
   for (const t of state.towns)
@@ -488,6 +512,7 @@ export function vegetation(
     versions.set(k, JSON.stringify([v.lots, v.dense, v.crops, v.walls.map(w => [w.a, w.b]), v.roads]))
   }
   const dirty = groves.changed(versions)
+  group.changed = dirty
   let shade: number[] = []
   const shadow = (x: number, z: number, r: number, h = 0) => shade.push(x, z, r, h)
   function tree(x: number, z: number, scale: number, evergreen: boolean, near: boolean) {

@@ -397,7 +397,7 @@ impl Realm {
                 continue;
             }
             let more = if i < OPEN && self.linden.leaves(bough) == ASKING {
-                format!(" {} bitten um einen Zunftbrief.", NAMES[bough])
+                format!(" Die Zunft {} bittet um einen Zunftbrief.", NAMES[bough])
             } else if full {
                 format!(" Der Ast steht in vollem Laub: {CROWN} Ansehen.")
             } else {
@@ -479,9 +479,19 @@ impl Realm {
             }
         }
         for name in news {
+            let line = vary(
+                game.tick,
+                &[
+                    "Das neue Schild hängt fast gerade.",
+                    "Der Meister trägt nun auch sonntags seine Schürze.",
+                    "Zwei Lehrlinge haben sich schon beworben, einer davon freiwillig.",
+                    "Die Nachbarn grüßen jetzt zuerst.",
+                    "Gefeiert wurde bis zum Morgen, gearbeitet wird ab Mittag.",
+                ],
+            );
             game.note(
                 0,
-                format!("{name}: jetzt ein Meisterbetrieb. Das neue Schild hängt fast gerade."),
+                format!("{name}: jetzt ein Meisterbetrieb. {line}"),
                 "ready",
             );
         }
