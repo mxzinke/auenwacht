@@ -693,6 +693,21 @@
   right: 46px;
   bottom: 3px;
 }
+/* Fingers cannot hover, and they need more room than a pointer. */
+@media (pointer: coarse) {
+  .fold.icon-button {
+    width: 44px;
+    height: 44px;
+    opacity: 1;
+  }
+  #hud.collapsed .fold {
+    right: 52px;
+    bottom: 0;
+  }
+  .speaking .task {
+    min-height: 44px;
+  }
+}
 
 @media (max-width: 1180px) {
   #hud.touch.building #windrose > .icon-button:first-child,

@@ -2,11 +2,10 @@ import * as T from 'three'
 import scans from '../art/surfaces.webp'
 import reliefSheet from '../art/relief.webp'
 
-/** Scanned CC0 surfaces, prepared as painted cells (see .local/tools in the
- * workshop notes): old oak, planks, lime plaster, rubble, rock, thatch and
- * wool. Their order in both sheets. */
-// Skin.Wood, Board, Plaster, Stone, Rock, Straw and Fabric. Numbers, so the
-// atlas module may import this one.
+// Scanned CC0 surfaces, prepared as painted cells by scripts/surfaces.sh:
+// old oak, planks, lime plaster, rubble, rock, thatch and wool. In this
+// order they stand for Skin.Wood, Board, Plaster, Stone, Rock, Straw and
+// Fabric. Numbers, so the atlas module may import this one.
 /** Atlas cell of each sheet slot; -1 leaves the painted cell (the dressed
  * ashlar of the plinths reads better than any scan). */
 const scanned = [1, 8, 2, -1, 12, 6, 7]

@@ -20,6 +20,8 @@ Ein Turm, ein paar treue Leute und viel Wald: Mehr gibt es am Anfang nicht. Der 
 
 Gegen Räuber hilft er nur mit den Leuten, die er hat. Für jeden neuen Trupp braucht er freie Betten.
 
+Eine Fehde führt Ihr selbst. Beim ersten Mal stellt der Vogt die Leute ans Tor und zeigt Euch, wie es geht. Danach genügt **Alle Mann ans Tor**, und den Rest befehlt Ihr. Nur auf „Gemächlich“ nimmt er Euch auch das weiterhin ab.
+
 **Die Gunst des Volkes** reicht von 0 bis 100 und bewegt sich langsam. Volle Kammern, warme Stuben, freie Häuser, abgewehrte Räuber, Feste, Urteile und Almosen heben sie. Hunger, Kälte, geplünderte Dörfer und ein stummes Hofgericht drücken sie. Ab 70 ziehen Familien rascher zu, und die Arbeit geht leichter von der Hand. Ab 75 stehen bisweilen Freiwillige am Tor. Wer zu Beginn des Winters 65 erreicht, bekommt einen Korb zum Erntedank. Unter 30 geht alles etwas zäher. Verloren ist damit nichts.
 
 **Vom Ritter zum Fürsten** führen vier Stufen. Einen Titel nimmt Euch niemand wieder ab.
