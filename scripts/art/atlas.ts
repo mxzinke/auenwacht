@@ -33,7 +33,7 @@ function paintAtlas() {
     g.fillStyle = 'white'
     g.fillRect(0, 0, cell, cell)
     brush()
-    if (i !== Skin.Plain && i !== Skin.Fir && i !== Skin.Spray) {
+    if (i !== Skin.Plain && ![Skin.Fir, Skin.Spray, Skin.Beech, Skin.Birch].includes(i)) {
       for (let j = 0; j < 5200; j++) {
         g.fillStyle = rng.chance(0.5) ? 'rgba(47,32,14,.06)' : 'rgba(255,255,255,.09)'
         g.fillRect(rng.n(0, cell), rng.n(0, cell), rng.n(1, 5), rng.n(1, 3))
@@ -309,42 +309,58 @@ function paintAtlas() {
       }
     }
   })
-  tile(Skin.Spray, () => {
-    g.clearRect(0, 0, cell, cell)
-    const branch = (px: number, py: number, angle: number, d: number, depth: number, lum: number) => {
-      const x = px + Math.sin(angle) * d,
-        y = py - Math.cos(angle) * d
-      if (x < 12 || x > cell - 12 || y < 8 || y > cell - 6) return
-      g.strokeStyle = gray(depth > 1 ? 117 : 151)
-      g.lineWidth = depth * 1.52 + 1
-      g.beginPath()
-      g.moveTo(px, py)
-      g.quadraticCurveTo(px + (x - px) * 0.53, py + (y - py) * 0.38, x, y)
-      g.stroke()
-      if (depth > 0) {
-        const n = depth === 2 ? 6 : 5
-        for (let i = 0; i < n; i++) {
-          const t = 0.259 + ((i + 0.63) * 0.74) / n
-          const a = angle + (i % 2 === 0 ? -1 : 1) * rng.n(0.304, 1.076)
-          branch(px + (x - px) * t, py + (y - py) * t, a, d * rng.n(0.45, 0.65), depth - 1, lum + rng.n(-13, 15))
+  // What is left when the leaves are down: the same sprays as in
+  // boughs.webp, stalk at the foot, as bare twigs. Oak zigzags, beech
+  // reaches out straight with long buds, birch hangs in fine strands.
+  const bare = (skin: Skin, seed: number, wood: number[], crook: number, droop: number, fine: number) =>
+    tile(skin, () => {
+      g.clearRect(0, 0, cell, cell)
+      g.lineCap = 'round'
+      const r = new Random(seed)
+      const grow = (x: number, y: number, angle: number, length: number, width: number, depth: number) => {
+        const steps = 7
+        for (let i = 0; i < steps; i++) {
+          angle += r.n(-crook, crook) + (depth < 3 ? Math.sin(angle) * droop : 0)
+          const u = x + (Math.sin(angle) * length) / steps,
+            v = y - (Math.cos(angle) * length) / steps
+          if (u < 8 || u > cell - 8 || v < 8 || v > cell - 4) return
+          const w = width * (1 - (0.55 * i) / steps)
+          // Lit from above: a dark line below, a pale one on top.
+          for (const [dy, k, thick] of [
+            [0.6, 0.62, 1],
+            [-w * 0.2, 1.12, 0.55],
+          ]) {
+            const l = k * r.n(0.9, 1.1)
+            g.strokeStyle = 'rgb(' + wood.map(c => Math.min(255, Math.round(c * l))).join(' ') + ')'
+            g.lineWidth = Math.max(1.6, w * thick)
+            g.beginPath()
+            g.moveTo(x, y + dy)
+            g.lineTo(u, v + dy)
+            g.stroke()
+          }
+          x = u
+          y = v
+          if (depth && i > 0 && i < steps - 1) {
+            const side = i % 2 ? 1 : -1
+            grow(x, y, angle + side * r.n(0.45, 0.95), length * r.n(0.42, 0.66), w * 0.62, depth - 1)
+          }
+          if (!depth && i % 2) {
+            // Buds wait for spring.
+            const a = angle + (i % 4 === 1 ? 0.7 : -0.7)
+            g.lineWidth = fine
+            g.beginPath()
+            g.moveTo(x, y)
+            g.lineTo(x + Math.sin(a) * 5, y - Math.cos(a) * 5)
+            g.stroke()
+          }
         }
       }
-      if (depth <= 1) {
-        const n = depth === 1 ? 10 : 17
-        for (let j = 0; j < n; j++) {
-          const t = rng.n(0.26, 1.1),
-            u = rng.n(-17, 17),
-            v = rng.n(-18, 10)
-          const bx = px + (x - px) * t + u,
-            by = py + (y - py) * t + v
-          if (bx < 14 || by < 15 || bx > cell - 14 || by > cell - 16) continue
-          leaflet(bx, by, rng.n(5.3, 14), angle - 1.55 + u * 0.068, lum + rng.n(-31, 11) + j * 0.815 - v * 0.74)
-        }
-      }
-    }
-    for (const s of [-1, 1]) branch(cell * 0.494, cell * 0.917, s * 0.761, cell * 0.377, 2, 188)
-    branch(cell * 0.51, cell * 0.9, 0.079, cell * 0.507, 2, 213)
-  })
+      grow(cell / 2, cell - 6, 0, cell * 0.86, 11, 3)
+      for (const s of [-1, 1]) grow(cell / 2, cell * 0.83, s * 0.72, cell * 0.6, 8, 2)
+    })
+  bare(Skin.Spray, 71, [128, 104, 84], 0.24, 0, 3.4)
+  bare(Skin.Beech, 72, [134, 116, 102], 0.12, 0.02, 2.8)
+  bare(Skin.Birch, 73, [118, 84, 74], 0.1, 0.1, 2.2)
   tile(Skin.Fir, () => {
     g.clearRect(0, 0, cell, cell)
     // An axial spruce branch with drooping lateral twigs.

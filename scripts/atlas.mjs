@@ -18,7 +18,7 @@ try {
   const sheets = await page.evaluate(async () => (await import('/scripts/art/atlas.ts')).bake())
   // Leaves need clean edges, slopes need their colour channels unblurred.
   const quality = {
-    surfaces: ['-quality', '90', '-define', 'webp:alpha-quality=95,webp:method=6'],
+    surfaces: ['-quality', '90', '-define', 'webp:alpha-quality=95,webp:exact=true,webp:method=6'],
     relief: ['-quality', '90', '-define', 'webp:use-sharp-yuv=1,webp:method=6'],
   }
   for (const [name, url] of Object.entries(sheets)) {

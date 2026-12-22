@@ -34,7 +34,8 @@ export default defineConfig({
     launchOptions:
       browserName === 'chromium'
         ? {
-            executablePath: process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+            executablePath:
+              process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
             args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-dev-shm-usage'],
           }
         : {},

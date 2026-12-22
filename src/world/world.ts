@@ -1697,7 +1697,7 @@ export class World {
     this.air.uniforms.uWind.value.copy(c.breeze)
     this.air.uniforms.uGround.value.set(c.pools, c.depth, c.litter, c.rain)
     this.air.uniforms.uWet.value = season === 3 ? 0 : c.wet
-    this.paints.leaf.value.set(c.autumn, c.spring, c.depth, 0)
+    this.paints.leaf.value.set(season === 3 ? 2 : c.autumn, c.spring, c.depth, 0)
     this.frost.value = c.depth
     // A resting picture is only redrawn when leaves, snow or puddles change.
     const ground = [c.autumn * 300, c.spring * 300, c.depth * 120, c.pools * 60, c.litter * 60, c.wet * 40]
