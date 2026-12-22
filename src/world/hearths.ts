@@ -5,7 +5,10 @@ import type { Aperture } from './stands'
 
 export interface Hearth {
   at: T.Vector3
-  home: { lowered: boolean }
+  home: { lowered: boolean; busy?: boolean }
+  /** Belongs to the craft and goes out when the work stops. */
+  work?: boolean
+  size?: number
 }
 
 const reach = new T.Sphere()
@@ -82,8 +85,8 @@ export class Hearths extends T.Mesh<T.InstancedBufferGeometry, T.MeshBasicMateri
   light(lamps: Hearth[], t: number, bright: number, view?: Aperture) {
     if (!this.reserve(bright > 0 ? lamps.length : 0)) return
     let i = 0
-    for (const { at, home } of lamps) {
-      if (home.lowered || !seen(at, 0.77, view)) continue
+    for (const { at, home, work } of lamps) {
+      if (home.lowered || (work && !home.busy) || !seen(at, 0.77, view)) continue
       const pulse = 1 + 0.061 * Math.sin(t * 7.31 + at.x * 4.86) + 0.034 * Math.sin(t * 16.72 + at.z * 6.327)
       this.center.setXYZW(i, at.x, at.y, at.z, 0.866 * pulse)
       this.strength.setX(i++, bright * 0.14 * pulse)
@@ -93,8 +96,8 @@ export class Hearths extends T.Mesh<T.InstancedBufferGeometry, T.MeshBasicMateri
   smoke(chimneys: Hearth[], t: number, breeze: number, view?: Aperture) {
     if (!this.reserve(chimneys.length * 6)) return
     let i = 0
-    for (const { at, home } of chimneys) {
-      if (home.lowered || !seen(at, 4.6, view)) continue
+    for (const { at, home, work, size = 1 } of chimneys) {
+      if (home.lowered || (work && !home.busy) || !seen(at, 4.6, view)) continue
       const { x, y, z } = at
       const seed = x * 0.439 + z * 0.268
       for (let j = 0; j < 6; j++) {
@@ -117,11 +120,11 @@ export class Hearths extends T.Mesh<T.InstancedBufferGeometry, T.MeshBasicMateri
         this.center.setXYZW(
           i,
           x + drift + roll,
-          y + rise * 2.33,
+          y + rise * 2.33 * Math.sqrt(size),
           z + 0.315 * drift + 0.145 * Math.sin(seed + rise * tau) - roll,
-          0.371 + rise * 1.02
+          (0.371 + rise * 1.02) * size
         )
-        this.strength.setX(i++, 0.469 * (1 - rise))
+        this.strength.setX(i++, 0.469 * (1 - rise) * Math.min(1.3, 0.6 + 0.4 * size))
       }
     }
     this.show(i)

@@ -24,13 +24,20 @@ import { GroundPatches, sunLayer } from './visibility'
 import type { Aperture } from './stands'
 import { water, WaterMirror } from './water'
 import { house, construction, sails } from './houses'
+import { church } from './church'
+import { minster } from './minster'
+import { site, look, busy, step, great, almanac } from './rising'
+import { crafts } from './crafts'
+import { cellars, stockpile } from './cellar'
+import { abandon, master, refit, ripe, soupline } from './marks'
+import { growth, linden, lindenSpot } from './linden'
 import { fittings } from './trades'
 import { waterline } from './fisher'
 import { storefront } from './guilds'
 import { FloraPaint } from './canopy'
 import { vegetation, Flora } from './nature'
-import { Kit, type FineWork } from './kit'
-import { HouseKit } from './details'
+import { Kit, type FineWork, type Vec } from './kit'
+import { HouseKit, type Motor } from './details'
 import { tau, smooth } from './random'
 import { Composite } from './composite'
 import { People } from './people'
@@ -124,6 +131,10 @@ const crossings: T.Intersection[] = []
 class Structure extends T.Group {
   trim?: T.Mesh
   work?: FineWork[]
+  /** The craft inside is at work. */
+  busy = true
+  /** Where the hungry wait, in world space. Castles only. */
+  queue: Point[] = []
   baseRadius = 0
   top = 0
   lowered = false
@@ -132,6 +143,9 @@ class Structure extends T.Group {
   readonly flags: { geo: T.PlaneGeometry; size: number }[] = []
   readonly smoke: T.Vector3[] = []
   readonly lamps: T.Vector3[] = []
+  readonly fumes: { p: T.Vector3; size: number }[] = []
+  readonly fires: T.Vector3[] = []
+  readonly motors: { mesh: T.Mesh; motor: Motor; y: number }[] = []
   readonly sails: T.Mesh[] = []
 }
 
@@ -178,6 +192,12 @@ export class World {
   private readonly chimneys: Hearth[] = []
   private readonly lights: Hearth[] = []
   private readonly windmills: T.Mesh[] = []
+  private readonly engines: Structure[] = []
+  /** Where the court linden stands, for the click. Null before the realm has one. */
+  linden: Point | null = null
+  /** Places before the castle kitchen where the hungry queue with their bowls. Empty when all are fed. */
+  breadline: Point[] = []
+  private readonly ember = new T.MeshBasicMaterial({ vertexColors: true })
   private readonly cloth = [0, 1, 2].map(heraldry)
   private readonly flagPaint = [0, 1, 2, 2, 2].map(
     i => new T.MeshLambertMaterial({ map: this.cloth[i], side: T.DoubleSide })
@@ -284,25 +304,57 @@ export class World {
     }
     for (const p of m.smoke) group.smoke.push(new T.Vector3(...p))
     for (const p of m.lights) group.lamps.push(new T.Vector3(...p))
+    for (const f of m.fumes) group.fumes.push({ p: new T.Vector3(...f.p), size: f.size })
+    for (const p of m.fires) group.fires.push(new T.Vector3(...p))
+    for (const motor of m.motors) {
+      const glow = motor.motion === 'glow'
+      const o = motor.kit.mesh(glow ? this.ember : this.material, !glow, !glow)
+      o.position.set(...motor.at)
+      o.rotation.order = 'YXZ'
+      o.rotation.y = motor.yaw
+      o.layers.set(1)
+      if (hit && !glow) {
+        o.userData.hit = hit
+        group.faces.push(o)
+      }
+      group.add(o)
+      group.motors.push({ mesh: o, motor, y: motor.at[1] })
+    }
     this.structures.add(group)
     return group
   }
   private building(b: Building, i: number, side: number, state: State, manned: boolean, ends?: number[]) {
     const [x, z] = b.at
+    let soup: Vec[] = []
     const t = state.towns[side]
     const ornate = this.detail.craft >= 2
-    const m = !built(b)
-      ? b.kind === 'castle' && state.realm
-        ? landmark('ruin', true, ornate)
-        : construction()
-      : b.kind === 'castle'
-        ? state.realm && b.rank < 2
-          ? seat(side, b.rank as 0 | 1, ornate)
-          : castle(side, t.keep, t.infirmary)
-        : b.kind === 'tower'
-          ? watchtower(side, manned)
-          : house(b.kind, i, side, ornate, ends, !!b.guild, this.landscape.y(x, z) + 0.035 - waterline)
+    let m: HouseKit
+    if (!built(b) && b.kind === 'castle') m = state.realm ? landmark('ruin', true, ornate) : construction()
+    else if (great(b.kind) && b.phase === 'building')
+      m = (b.kind === 'minster' ? minster : church)(side, ornate, { done: b.doing, step: step(b), idle: b.waits })
+    else {
+      m =
+        b.kind === 'castle'
+          ? state.realm && b.rank < 2
+            ? seat(side, b.rank as 0 | 1, ornate)
+            : castle(side, t.keep, t.infirmary)
+          : b.kind === 'tower'
+            ? watchtower(side, manned)
+            : house(b.kind, i, side, ornate, ends, !!b.guild, this.landscape.y(x, z) + 0.035 - waterline, b.vein)
+      if (!built(b)) site(m, b.kind, step(b), b.waits, i)
+    }
     if (b.guild) storefront(m, b.guild.trade, i, b.kind === 'gable')
+    if (b.kind === 'castle' && built(b)) {
+      const over = t.stock.reduce((a, n) => a + Math.max(0, n - t.space), 0)
+      if (over > 0) {
+        const at = state.realm && b.rank < 2 ? (b.rank ? [1.2, 2.45] : [-2.0, -1.9]) : [-2.2, 1.6]
+        m.at(0, state.realm && b.rank < 2 ? 0.07 : 0, 0, 0, () =>
+          stockpile(m, at[0], at[1], over > 60 ? 2 : over > 20 ? 1 : 0)
+        )
+      }
+      // Hunger: the kitchen ladles out soup before the gate.
+      if (t.hunger >= 3) soup = soupline(m, -1.7, 4.35, 0.2)
+    }
     if (
       ornate &&
       built(b) &&
@@ -310,9 +362,23 @@ export class World {
       b.kind !== 'castle' &&
       b.kind !== 'stable' &&
       b.kind !== 'church' &&
-      b.kind !== 'gable'
+      b.kind !== 'gable' &&
+      !crafts.includes(b.kind) &&
+      !cellars.includes(b.kind) &&
+      b.kind !== 'minster'
     )
       fittings(m, b.kind, i, side, this.detail.craft === 3)
+    if (built(b) && b.kind !== 'castle') {
+      if (b.refit > 0) refit(m, b.kind, i)
+      else if (b.master) master(m, b.kind, i)
+      else if (b.loads >= 12) ripe(m, b.kind)
+      if (b.gone) abandon(m, b.kind, i)
+      // In hunger a bakery smokes only while there is flour to bake.
+      if (b.kind === 'bakery' && almanac.hunger[side] >= 3) {
+        m.fumes.push(...m.smoke.map(p => ({ p, size: 1 })))
+        m.smoke.length = 0
+      }
+    }
     let yaw = (angles[i] ?? 0.184) + side * Math.PI
     if (i > 9 && b.path.length > 1) {
       const v = b.path[b.path.length - 2]
@@ -325,9 +391,46 @@ export class World {
       index: i,
     })
     group.baseRadius = b.kind === 'castle' && state.realm && b.rank < 2 ? 3.2 + b.rank * 0.8 : radius(b.kind)
-    if (b.kind === 'gable' && !built(b)) group.scale.set(0.735, 0.851, 0.724)
+    if (soup.length) {
+      group.updateMatrix()
+      group.queue = soup.map(p => {
+        const v = new T.Vector3(...p).applyMatrix4(group.matrix)
+        return [v.x, v.z] as Point
+      })
+    }
     if (b.kind === 'castle' && (!state.realm || b.rank === 2)) group.scale.y = 0.902
     return group
+  }
+  /** Ribbons of guilds with three open leaves, and the guilds holding a letter. */
+  private boughs(state: State) {
+    const book = this.landscape.march?.linden
+    const leaves = state.realm!.linden.opened.map(t => t > 0)
+    const ribbons = [0, 1, 2, 3, 4, 5].map(
+      g => leaves.filter((o, i) => o && book?.leaves[i]?.guild === g).length >= 3
+    )
+    const letters = [0, 1, 2, 3, 4, 5].map(g => {
+      const c = state.towns[0].charters[g]
+      return c !== null && c !== undefined
+    })
+    return { stage: growth(leaves.filter(Boolean).length), ribbons, letters }
+  }
+  /** Everything the court linden shows, as part of the model key. */
+  private lindenKey(state: State) {
+    if (!state.realm?.linden) return ''
+    const { stage, ribbons, letters } = this.boughs(state)
+    return [
+      'linden',
+      this.linden?.map(v => v.toFixed(2)),
+      stage,
+      this.landscape.season.value,
+      ribbons.map(Number).join(''),
+      letters.map(Number).join(''),
+      this.detail.craft,
+    ].join(':')
+  }
+  private lindenTree(state: State) {
+    const { stage, ribbons, letters } = this.boughs(state)
+    return linden(stage, this.landscape.season.value, ribbons, letters, this.detail.craft >= 2)
   }
   private wall(w: Wall, side: number) {
     const p = between(w.a, w.b, 0.5),
@@ -338,9 +441,19 @@ export class World {
     this.seatRank = state.towns[0].buildings[0]?.rank ?? 0
     const month = state.realm ? Math.floor((state.tick * 4) / this.landscape.march!.year) % 4 : 0
     this.landscape.season.value = month
+    almanac.season = month
+    almanac.crop = state.realm?.diet.crop ?? 0
+    state.towns.forEach((t, i) => {
+      const room = t.space * t.stock.length
+      const held = t.stock.reduce((a, n) => a + Math.min(n, t.space), 0)
+      almanac.fill[i] = room > 0 ? Math.min(2, Math.floor((held / room) * 3)) : 0
+      almanac.hunger[i] = t.hunger
+    })
     this.frost.value = month === 3 ? 1 : 0
     const landKey =
       month +
+      'c' +
+      (month === 1 || month === 2 ? almanac.crop : 0) +
       String(this.detail.flora) +
       (state.realm?.feast?.until ?? '') +
       (this.landscape.march?.nobles.houses
@@ -367,10 +480,15 @@ export class World {
       (state.realm?.visits.map(v => (v.claimed ? '2' : v.known ? '1' : '0')).join('') ?? '') +
       [...watches].join('/') +
       '#' +
+      this.lindenKey(state) +
       state.towns
         .map(
-          t =>
-            t.buildings.map(b => b && [built(b), b.rank, b.masons > 0, b.guild?.trade]).join('/') +
+          (t, s) =>
+            t.buildings
+              .map(b => b && [built(b), b.rank, b.masons > 0, b.guild?.trade, look(b, s), busy(b)])
+              .join('/') +
+            '-' +
+            t.stock.reduce((a, n) => a + Math.max(0, n - t.space), 0) +
             '-' +
             t.keep +
             t.infirmary +
@@ -403,6 +521,7 @@ export class World {
       if (!this.flora.parent) this.scene.add(this.flora)
     }
     this.pickables.length = this.flags.length = this.chimneys.length = this.lights.length = this.windmills.length = 0
+    this.engines.length = 0
     const used = new Set<string>()
     const add = (id: string, make: () => Structure) => {
       used.add(id)
@@ -417,11 +536,29 @@ export class World {
       group.updateMatrix()
       for (const p of group.smoke) this.chimneys.push({ at: p.clone().applyMatrix4(group.matrix), home: group })
       for (const p of group.lamps) this.lights.push({ at: p.clone().applyMatrix4(group.matrix), home: group })
+      for (const f of group.fumes)
+        this.chimneys.push({ at: f.p.clone().applyMatrix4(group.matrix), home: group, work: true, size: f.size })
+      for (const p of group.fires)
+        this.lights.push({ at: p.clone().applyMatrix4(group.matrix), home: group, work: true })
+      if (group.motors.length) this.engines.push(group)
+      return group
     }
     state.towns.forEach((t, s) => {
       t.buildings.forEach((b, i) => {
         if (!b) return
-        const upgrade = b.kind === 'castle' ? [t.keep, t.infirmary, b.rank, b.masons > 0, this.detail.craft] : null
+        const over = t.stock.reduce((a, n) => a + Math.max(0, n - t.space), 0)
+        const upgrade =
+          b.kind === 'castle'
+            ? [
+                t.keep,
+                t.infirmary,
+                b.rank,
+                b.masons > 0,
+                this.detail.craft,
+                over > 60 ? 2 : over > 20 ? 1 : over > 0 ? 0 : -1,
+                t.hunger >= 3,
+              ]
+            : null
         const manned = watches.has(s + '-' + i)
         const ends =
           b.kind === 'gable'
@@ -444,8 +581,11 @@ export class World {
           b.bearing ?? b.path.at(-2),
           b.guild?.trade,
           upgrade,
+          look(b, s),
         ].join(':')
-        add(id, () => this.building(b, i, s, state, manned, ends))
+        const group = add(id, () => this.building(b, i, s, state, manned, ends))
+        group.busy = busy(b)
+        if (b.kind === 'castle' && s === 0) this.breadline = group.queue
       })
       t.walls.forEach(w =>
         add(
@@ -464,6 +604,14 @@ export class World {
         )
       )
     })
+    // The court linden, grown by the leaves that have opened.
+    this.linden = lindenSpot(state, this.landscape)
+    if (this.linden && state.realm) {
+      const p = this.linden
+      add(this.lindenKey(state), () =>
+        this.structure(this.lindenTree(state), p, this.landscape.y(...p) + 0.02, (p[0] * 7 + p[1] * 3) % tau)
+      )
+    }
     if (state.realm && this.landscape.march) {
       const ornate = this.detail.craft >= 2
       const fair = this.landscape.fair
@@ -661,7 +809,7 @@ export class World {
     const room = this.candleRange
     room.fill(Infinity)
     for (const light of this.lights) {
-      if (light.home.lowered) continue
+      if (light.home.lowered || (light.work && !light.home.busy)) continue
       const p = light.at
       const score = p.distanceToSquared(ahead) + 0.48 * p.distanceToSquared(this.camera.position)
       if (score >= room[7]) continue
@@ -771,6 +919,25 @@ export class World {
       // the ground underneath still define the line of the street.
       for (const item of b.children) if (item !== body && item !== b.trim) item.layers.set(cut ? 3 : 1)
       this.pass.invalidate()
+    }
+  }
+  /** Bellows, wheels and stamps move while the craft works, fire glows. */
+  private turn(g: Structure, t: number) {
+    for (const { mesh, motor, y } of g.motors) {
+      const { motion, axis, rate, reach, phase } = motor
+      const turn = t * rate + phase
+      if (motion === 'glow') {
+        mesh.visible = g.busy
+        mesh.scale.setScalar(1 + 0.07 * Math.sin(turn * 11.3) + 0.04 * Math.sin(turn * 27.1 + 1.3))
+      } else if (motion === 'lift') {
+        const f = (((turn % 1) + 1) % 1) * 1
+        mesh.position.y = y + (g.busy ? reach * (f < 0.72 ? f / 0.72 : (1 - f) / 0.28) : 0)
+      } else {
+        const a = !g.busy ? (motion === 'rock' ? 0 : null) : motion === 'spin' ? turn : Math.sin(turn) * reach
+        if (a === null) continue
+        if (axis === 1) mesh.rotation.y = motor.yaw + a
+        else mesh.rotation[axis ? 'z' : 'x'] = a
+      }
     }
   }
   updateCamera(dt: number, snap = false) {
@@ -1012,6 +1179,7 @@ export class World {
     }
     this.flora?.coarse(software && navigating && !following && this.detail.flora < 2)
     for (let i = 0; i < this.windmills.length; i++) this.windmills[i].rotation.z = 0.528 + t * 0.439 + i
+    for (const g of this.engines) this.turn(g, t)
     for (let j = 0; j < this.flags.length; j++) {
       const { geo, size } = this.flags[j]
       const p = geo.attributes.position

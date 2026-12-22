@@ -171,6 +171,7 @@ function quarry(m: HouseKit) {
     [0.35, -1.84, 0.32],
     [-1.78, -0.72, 0.26],
   ])
+  m.ground = m.mark()
   apron(m, 1.02, 1.62, 0.72, 0xcdbf9f, 5)
   stone(m, [1.68, 0.14, 0.12], [0.27, 0.24, 0.24], 0xab9f86, { seed: 5, moss: 0.4 })
   derrick(m)
@@ -180,6 +181,18 @@ function quarry(m: HouseKit) {
   hewn(m, 1.45, 0.1, 1.2, 0.37, 0.24, 0.42, -0.05, 0xc0b291, 2)
   hewn(m, 1.24, 0.335, 1.2, 0.42, 0.22, 0.38, 0.12, 0xd0c3a5, 3)
   hewn(m, 0.62, 0, 1.68, 0.4, 0.23, 0.3, 0.5, 0xc7b998, 7)
+  // A stone sledge: two runners turned up in front, slats, a block lashed on.
+  m.at(-0.02, 0, 1.5, -0.25, () => {
+    for (const q of [-1, 1]) {
+      m.box(q * 0.17, 0.045, -0.04, 0.06, 0.07, 0.62, Oak, Skin.Wood)
+      m.beam([q * 0.17, 0.05, 0.27], [q * 0.17, 0.15, 0.36], 0.06, Oak, 0.07)
+    }
+    for (let i = 0; i < 5; i++)
+      m.box(0, 0.1, -0.3 + i * 0.13, 0.44, 0.03, 0.08, tint(Wood, 0.9 + 0.05 * (i % 2)), Skin.Wood)
+    hewn(m, 0, 0.115, -0.04, 0.34, 0.2, 0.4, 0.08, 0xd2c4a4, 11)
+    rope(m, [-0.17, 0.15, 0.36], [0.1, 0.02, 0.62], 0.012)
+    rope(m, [0.17, 0.15, 0.36], [0.1, 0.02, 0.62], 0.012)
+  })
   m.finish(k => {
     rubble(k, 1.32, 0, 0.72, 0.42, 0.34, 15, 0xb9ab8c, 3)
     rubble(k, -1.62, 0, 0.42, 0.24, 0.3, 8, 0xb0a386, 9)
@@ -262,7 +275,15 @@ function hutch(m: Kit, z: number, ore: number) {
 
 /** A timbered adit driven into a slope of dark, tilted rock. Behind the
  * second frame the light gives out. */
-function adit(m: HouseKit) {
+/** Ore by vein: iron rust, copper green and ochre, silver grey with glints. */
+const ores = [
+  { lump: 0xa0583a, rust: 0x7e3f2a, spoil: 0x9a6a4a, glint: 0 },
+  { lump: 0x4f9a7a, rust: 0xb08a3e, spoil: 0x7f8a62, glint: 0 },
+  { lump: 0xc9c8c2, rust: 0x8d8f94, spoil: 0x9c9a96, glint: 0xf4f1e6 },
+]
+
+function adit(m: HouseKit, vein: number) {
+  const ore = ores[vein] ?? ores[0]
   strata(m, {
     seed: 23,
     at: [0, 0, -0.62],
@@ -294,6 +315,7 @@ function adit(m: HouseKit) {
     [1.78, -0.46, 0.3],
     [-0.42, -1.9, 0.34],
   ])
+  m.ground = m.mark()
   apron(m, 1.12, 1.35, 0.82, 0x94836b, 12)
   // The passage, painted from dusk to black.
   const depth = [0.98, 0.62, 0.26],
@@ -352,13 +374,13 @@ function adit(m: HouseKit) {
       tussock(k, sod.n(-0.72, 0.72), 1.485, 0.56 + sod.n(0, 0.22) ** 1.4, sod.n(0.09, 0.15), i, 0x66803a)
   })
   rails(m, 0.5, 2.05)
-  hutch(m, 1.6, 0xa06a47)
+  hutch(m, 1.6, ore.lump)
   lantern(m, 0.42, 1.06, 1.36)
   // Spoil from the drift, with the better pieces sorted out.
   stone(m, [1.38, 0.06, 0.98], [0.5, 0.26, 0.42], 0x8b7f74, { seed: 9, detail: 4, facets: 12, moss: 0.1 })
   m.finish(k => {
     rubble(k, 1.38, 0.08, 1.06, 0.58, 0.46, 26, 0x8d8176, 14)
-    rubble(k, 1.06, 0, 1.52, 0.22, 0.2, 9, 0x9a6a4a, 15)
+    rubble(k, 1.06, 0, 1.52, 0.22, 0.2, 9, ore.spoil, 15)
     rubble(k, -1.36, 0, 0.92, 0.34, 0.26, 10, 0x90867b, 16)
     stone(k, [-1.62, 0.16, 0.62], [0.3, 0.28, 0.26], 0x8d8479, { seed: 4, moss: 0.5 })
     // Pit props lie ready, the smith has sharpened the picks.
@@ -379,7 +401,7 @@ function adit(m: HouseKit) {
     rubble(k, 0.1, 0.02, 1.62, 1.2, 0.5, 30, 0x94887b, 40)
     const r = new Random(3)
     for (let i = 0; i < 7; i++)
-      stone(k, [0.88 + r.n(-0.08, 0.08), 0.17, 1.86 + r.n(-0.08, 0.08)], [0.05, 0.045, 0.05], 0xa06a47, {
+      stone(k, [0.88 + r.n(-0.08, 0.08), 0.17, 1.86 + r.n(-0.08, 0.08)], [0.05, 0.045, 0.05], ore.lump, {
         seed: i,
         detail: 1,
         facets: 6,
@@ -388,7 +410,7 @@ function adit(m: HouseKit) {
   })
 }
 
-export function works(m: HouseKit, mine: boolean) {
-  if (mine) adit(m)
+export function works(m: HouseKit, mine: boolean, vein = 0) {
+  if (mine) adit(m, vein)
   else quarry(m)
 }

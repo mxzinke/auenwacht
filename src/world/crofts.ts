@@ -8,6 +8,7 @@ import { Skin } from './materials'
 import { Bark, Oak, tint, Wood } from './palette'
 import { apple, stook } from './props'
 import { Random, tau } from './random'
+import { harvest } from './rising'
 
 interface Crops {
   grain: Instances
@@ -58,7 +59,8 @@ export function farmStrip(f: Croft, land: Land, crops: Crops, rich: boolean, sac
         c = g
       }
       if (sacked || winter || (!garden && j === 4)) continue
-      const number = garden ? 10 : 19
+      const crop = harvest()
+      const number = garden ? 10 : crop > 0 ? 25 : 19
       for (let i = 0; i < number; i++) {
         const u = -2.84 + (5.68 * (i + 0.5)) / number
         const [x, y, z] = pos(u + r.n(-0.026, 0.026), v + r.n(-0.029, 0.026), 0.059)
@@ -69,7 +71,8 @@ export function farmStrip(f: Croft, land: Land, crops: Crops, rich: boolean, sac
         } else if (f.crop === 'flax' && season < 2) {
           crops.flax.add(x, y, z, r.n(-1, 1), 1.12, r.n(0.84, 1.16) * (season === 0 ? 0.81 : 1))
         } else {
-          const cut = autumn && (f.crop === 'flax' || (j < 3 && i < 14))
+          const cut = autumn && (f.crop === 'flax' || (j < 3 && i < Math.round(number * 0.737)))
+          if (crop < 0 && r.next() < 0.35) continue
           const shade =
             season === 0
               ? f.crop === 'oats'
@@ -86,8 +89,8 @@ export function farmStrip(f: Croft, land: Land, crops: Crops, rich: boolean, sac
             z,
             r.n(-0.353, 0.288),
             1.16,
-            r.n(0.854, 1.116) * (cut ? 0.17 : season === 0 ? 0.74 : 1),
-            shade
+            r.n(0.854, 1.116) * (cut ? 0.17 : season === 0 ? 0.74 : crop < 0 ? 0.6 : crop > 0 ? 1.12 : 1),
+            crop < 0 ? 0xd8d4c0 : crop > 0 ? 0xffe09a : shade
           )
         }
       }
