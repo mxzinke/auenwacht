@@ -79,6 +79,8 @@ export class Fauna {
   private readonly rings: Part[]
   private key = ''
   private herds: Herd[] = []
+  private wild: Herd[] = []
+  private forest = -1
   private rooks: Rook[] = []
   private ponds: { at: Point; cells: Point[] }[] = []
   private readonly eye = new T.Vector3()
@@ -211,7 +213,7 @@ export class Fauna {
       if (x < x0 + 1 || z < z0 + 1 || x > x0 + w - 2 || z > z0 + h - 2) return false
       const y = land.y(x, z)
       if (y < 0.15 || y > 5) return false
-      if (Math.abs(land.y(x + 0.4, z) - y) + Math.abs(land.y(x, z + 0.4) - y) > 0.36) return false
+      if (Math.abs(land.y(x + 0.4, z) - y) + Math.abs(land.y(x, z + 0.4) - y) > 0.4) return false
       const i = Math.floor(((x - x0) * 1024) / (w - 1)),
         j = Math.floor(((z - z0) * 860) / (h - 1))
       if (canopy[(j * 1024 + i) * 2 + 1] > shade) return false
@@ -362,63 +364,79 @@ export class Fauna {
           open
         )
     })
-    shores.forEach((at, i) => {
-      const rnd = seeded(at, 5)
-      const wet = ([x, z]: Point) =>
-        [0, 1, 2, 3, 4, 5].some(
-          j => land.y(x + 1.5 * Math.cos((j * tau) / 6), z + 1.5 * Math.sin((j * tau) / 6)) < -0.12
+    const wet = ([x, z]: Point) =>
+      [0, 1, 2, 3, 4, 5].some(
+        j => land.y(x + 1.6 * Math.cos((j * tau) / 6), z + 1.6 * Math.sin((j * tau) / 6)) < -0.1
+      )
+    const near = new Set<(typeof this.ponds)[number]>()
+    for (const at of shores) {
+      // Geese keep to the bank of the pond next to their village.
+      const waters = this.ponds.filter(q => dist(q.at, at) < 27).sort((a, b) => dist(a.at, at) - dist(b.at, at))
+      if (waters[0]) near.add(waters[0])
+      const test = (p: Point) => open(p, 0.12, 130) && land.y(...p) < 1.5
+      for (const pond of waters.slice(0, 3)) {
+        const rnd = seeded(pond.at, 5)
+        const edge = pond.cells.filter(c => !pond.cells.some(q => q[0] === c[0] + 1 && q[1] === c[1]))
+        const bank = [0, 1, 2, 3].reduce<Point | undefined>(
+          (found, _) => found ?? seat(rnd.pick(edge), 0.8, 5, rnd, 0.45, p => test(p) && wet(p)),
+          undefined
         )
-      const bank = seat(at, 4, i ? 9 : 17, rnd, 0.6, p => open(p, 0.2, 110) && land.y(...p) < 1.4 && wet(p))
-      if (bank)
-        herd(
-          bank,
-          ['goose', 'goose', 'goose', 'goose', 'goose'],
-          1.05,
-          rnd,
-          p => open(p, 0.12, 120) && land.y(...p) < 1.6
-        )
-    })
+        if (!bank) continue
+        herd(bank, ['goose', 'goose', 'goose', 'goose', 'goose'], 1, rnd, test)
+        break
+      }
+    }
     if (!winter)
       for (const pond of this.ponds) {
         const rnd = seeded(pond.at, 7)
-        if (!rnd.chance(0.52)) continue
+        if (!rnd.chance(0.45) && !near.has(pond)) continue
         const deep = ([x, z]: Point) => land.y(x, z) < -0.13 && land.walk(x, z) < 0
         const at = rnd.pick(pond.cells)
         const flock = herd(at, ['drake', 'duck', 'duck', 'drake'], 1.5, rnd, deep, { swims: true, reach: 3 })
         // The brood of the first duck paddles behind her in a line.
         flock.souls[1].lag = rnd.chance(0.6) ? 4 + Math.floor(rnd.n(0, 2.9)) : 0
       }
-    // Deer stand where the forest gives way to grass, far from any hearth.
-    for (let gx = x0 + 6; gx < x0 + w - 6; gx += 13)
-      for (let gz = z0 + 6; gz < z0 + h - 6; gz += 13) {
-        const rnd = seeded([gx, gz], 11)
-        if (!rnd.chance(m ? 0.44 : 0.8)) continue
-        for (let i = 0; i < 16; i++) {
-          const p: Point = [gx + rnd.n(-5, 5), gz + rnd.n(-5, 5)]
-          if (land.zone(...p) === 1 || !open(p, 0.8, 96)) continue
-          const a = rnd.n(0, tau)
-          const wood = [0, 1, 2, 3, 4, 5, 6, 7]
-            .map((j): Point => [p[0] + 4.6 * Math.cos(a + (j * tau) / 8), p[1] + 4.6 * Math.sin(a + (j * tau) / 8)])
-            .find(q => land.zone(...q) === 1 && land.y(...q) > 0.3)
-          if (!wood || homes.some(q => dist(p, q) < 13) || buildings.some(b => dist(b.at, p) < 7)) continue
-          if (m?.places.some(q => dist(q.at, p) < 7)) continue
-          const family = herd(
-            p,
-            rnd.chance(0.6) ? ['stag', 'doe', 'doe', 'doe'] : ['doe', 'doe', 'doe'],
-            1.5,
-            rnd,
-            q => open(q, 0.6, 120)
-          )
-          family.souls.forEach((s, j) => {
-            s.wild = [
-              wood[0] + (wood[0] - p[0]) * 0.5 + rnd.n(-1, 1),
-              wood[1] + (wood[1] - p[1]) * 0.5 + rnd.n(-1, 1),
-            ]
-            if (j === family.souls.length - 1) s.size = 0.66
-          })
-          break
+    // The forest does not change when a house goes up, so its deer are
+    // looked for once a season and only step back from new neighbours.
+    if (this.forest !== land.season.value) {
+      this.forest = land.season.value
+      this.wild = []
+      const farm = herds.splice(0)
+      // Deer stand where the forest gives way to grass, far from any hearth.
+      for (let gx = x0 + 6; gx < x0 + w - 6; gx += 13)
+        for (let gz = z0 + 6; gz < z0 + h - 6; gz += 13) {
+          const rnd = seeded([gx, gz], 11)
+          if (!rnd.chance(m ? 0.24 : 0.8)) continue
+          for (let i = 0; i < 16; i++) {
+            const p: Point = [gx + rnd.n(-5, 5), gz + rnd.n(-5, 5)]
+            if (land.zone(...p) === 1 || !open(p, 0.8, 96)) continue
+            const a = rnd.n(0, tau)
+            const wood = [0, 1, 2, 3, 4, 5, 6, 7]
+              .map((j): Point => [p[0] + 4.6 * Math.cos(a + (j * tau) / 8), p[1] + 4.6 * Math.sin(a + (j * tau) / 8)])
+              .find(q => land.zone(...q) === 1 && land.y(...q) > 0.3)
+            if (!wood || homes.some(q => dist(p, q) < 13)) continue
+            if (m?.places.some(q => dist(q.at, p) < 7)) continue
+            const family = herd(
+              p,
+              rnd.chance(0.6) ? ['stag', 'doe', 'doe', 'doe'] : ['doe', 'doe', 'doe'],
+              1.5,
+              rnd,
+              q => open(q, 0.6, 120)
+            )
+            family.souls.forEach((s, j) => {
+              s.wild = [
+                wood[0] + (wood[0] - p[0]) * 0.5 + rnd.n(-1, 1),
+                wood[1] + (wood[1] - p[1]) * 0.5 + rnd.n(-1, 1),
+              ]
+              if (j === family.souls.length - 1) s.size = 0.66
+            })
+            break
+          }
         }
-      }
+      this.wild = herds.splice(0)
+      herds.push(...farm)
+    }
+    herds.push(...this.wild.filter(h => !buildings.some(b => dist(b.at, h.at) < 7)))
     this.herds = herds
     this.rooks = []
     const perch = (at: Point, n: number, rnd: Random) => {

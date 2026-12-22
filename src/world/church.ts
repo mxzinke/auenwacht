@@ -1,10 +1,10 @@
 import { roofPlane } from './shingles'
 import { Kit, type Vec } from './kit'
 import { HouseKit, flowers, lantern } from './details'
-import { Bark, Dark, Gold, Ink, Leaf, Metal, Oak, Stone, Wood, banner, tint } from './palette'
+import { Bark, Dark, Gold, Ink, Metal, Oak, Stone, Wood, banner, tint } from './palette'
 import { Skin } from './materials'
 import { Random, tau } from './random'
-import { shrub } from './props'
+import { creeper, shrub } from './props'
 
 /* Small Romanesque parish church, about 1200. Local layout, entrance to +Z:
  *
@@ -1114,21 +1114,7 @@ function churchyard(m: HouseKit, rich: boolean) {
     flowers(m, -0.75, yard, 1.08, 6, 7)
     flowers(m, 0.88, yard, 1.08, 6, 9)
     // Ivy climbing the tower corner and a bench in the sun.
-    for (let i = 0; i < 16; i++) {
-      const t = i / 16
-      m.blob(
-        tower.x - tower.half + 0.1 + Math.sin(i * 1.7) * 0.07 + t * 0.06,
-        0.15 + t * 2.2,
-        tower.half + 0.02,
-        0.11 * (1 - t * 0.5),
-        0.13 * (1 - t * 0.4),
-        0.05,
-        tint(Leaf, rng.n(0.85, 1.25)),
-        0.55,
-        0.2,
-        Skin.Leaves
-      )
-    }
+    creeper(m, tower.x - tower.half + 0.14, 0.05, tower.half + 0.005, 2.5, 0.2, 4)
     m.at(-1.3, yard, 1.05, 0.05, () => {
       m.box(0, 0.2, 0, 0.62, 0.05, 0.18, Oak, Skin.Wood)
       for (const s of [-1, 1]) m.box(s * 0.25, 0.09, 0, 0.06, 0.18, 0.15, Stone, Skin.Rock)

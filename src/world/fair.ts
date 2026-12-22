@@ -2,7 +2,8 @@ import type { Land } from './land'
 import { dist, homes, radius, segment, type Point, type State } from '../state'
 import { arch, barrel, fence, HouseKit, lantern } from './details'
 import type { Vec } from './kit'
-import { banner, Cream, Dark, Gold, Leaf, Metal, Oak, tint, Wood } from './palette'
+import { banner, Cream, Dark, Gold, Metal, Oak, tint, Wood } from './palette'
+import { apple, blossom, cheese, leaf, loaf } from './props'
 import { Random, tau } from './random'
 import { Skin } from './materials'
 
@@ -98,7 +99,20 @@ function table(m: HouseKit, x: number, z: number, angle: number, colour: number,
     for (let j = 0; j < 5; j++) {
       const u = (j - 2) * 0.538
       m.cylinder(u, 0.578, 0, 0.148, 0.161, 0.025, Gold, 10)
-      m.blob(u, 0.637, 0, 0.138, 0.093, 0.106, j % 2 === 0 ? 0xb96424 : 0x822c25)
+      if (j % 3 === 0)
+        for (const q of [-1, 1]) loaf(m, u + q * 0.05, 0.63 + (q > 0 ? 0.03 : 0), q * 0.03, 0.78, q * 0.5)
+      else if (j % 3 === 1) cheese(m, u, 0.6, 0, 0.11, true)
+      else
+        for (let q = 0; q < 7; q++)
+          apple(
+            m,
+            u + (q ? 0.075 * Math.sin(q) : 0),
+            q ? 0.605 : 0.655,
+            q ? 0.075 * Math.cos(q) : 0,
+            0.042,
+            [0xb8402c, 0xc99a3a, 0x9a3a2c][q % 3],
+            q
+          )
       for (const d of [-1, 1]) {
         m.cylinder(u, 0.566, d * 0.267, 0.088, 0.096, 0.019, Cream, 10)
         m.cylinder(u - 0.168, 0.568, d * 0.242, 0.034, 0.051, 0.098, Gold, 7)
@@ -128,9 +142,27 @@ function bower(m: HouseKit, rich: boolean) {
     const x = Math.cos(a) * 1.084,
       y = 1.5 + Math.sin(a) * 0.936
     const dz = r.n(0.032, 0.16)
-    m.blob(x, y, z + dz, 0.143, 0.123, 0.122, tint(Leaf, r.n(0.71, 1.49)), 0.51)
+    m.blob(x, y, z + dz * 0.6, 0.1, 0.09, 0.07, 0x3d5530, 0.6, 0.2, Skin.Leaves)
+    for (let q = 0; q < (rich ? 7 : 4); q++)
+      leaf(
+        m,
+        [x + r.n(-0.07, 0.07), y + r.n(-0.07, 0.07), z + dz * 0.6 + 0.05],
+        r.n(-1.4, 1.4),
+        r.n(-0.5, 0.8),
+        r.n(0.08, 0.13),
+        0.034,
+        tint(0x64833a, r.n(0.7, 1.35))
+      )
     const rose = r.pick([0xffdf8d, 0xbc1635, 0xeca5aa, 0xfffcf4, 0xe3385d])
-    m.blob(x + r.n(-0.067, 0.067), y + r.n(-0.068, 0.068), z + dz + 0.121, 0.057, 0.061, 0.06, rose)
+    blossom(
+      m,
+      [x + r.n(-0.067, 0.067), y + r.n(-0.068, 0.068), z + dz * 0.6 + 0.11],
+      r.n(0.04, 0.062),
+      rose,
+      0xd9a544,
+      5,
+      j
+    )
   }
   for (const d of [-1, 1]) {
     const x = d * 0.105,

@@ -1192,3 +1192,57 @@ export function bed(
 /** Iron that has seen rain. */
 export const iron = tint(Metal, 0.78)
 export { Dark }
+
+/** Ivy on a wall that faces +Z: a woody stem, a dark cushion of growth and
+ * single leaves that overlap like scales and turn to the light. */
+export function creeper(m: Kit, x: number, y: number, z: number, h: number, w: number, seed = 1, drift = 0.1) {
+  const rows = Math.max(5, Math.round(h / 0.17)),
+    cols = 5
+  const middle = (t: number) => x + drift * t + w * 0.42 * Math.sin(t * 5.3 + seed) * (1 - 0.4 * t)
+  const half = (t: number) => w * (1 - 0.72 * t) * (0.72 + 0.5 * noise3([t * 6, seed, 0], 1, 3))
+  const points: Vec[] = [],
+    index: number[] = [],
+    tones: Vec[] = []
+  const deep = paint(0x33482a),
+    fresh = paint(0x64813a)
+  for (let j = 0; j <= rows; j++)
+    for (let i = 0; i < cols; i++) {
+      const t = j / rows,
+        u = (i / (cols - 1)) * 2 - 1
+      const n = noise3([u * 2, t * h * 5, seed], 1.6, 2)
+      const swell = (1 - u * u) * (j === rows ? 0 : 1)
+      points.push([
+        middle(t) + u * half(t) * (0.82 + 0.4 * n),
+        y + t * h,
+        z + 0.004 + swell * (0.025 + 0.05 * n) * (1 - 0.5 * t),
+      ])
+      tones.push(scaled(blend(deep, fresh, n * 0.7), 0.65 + 0.35 * swell))
+      if (i && j) {
+        const a = j * cols + i
+        index.push(a - cols - 1, a - cols, a, a - cols - 1, a, a - 1)
+      }
+    }
+  m.patch(points, index, tones, Skin.Leaves, -0.5)
+  m.finish((k, rich) => {
+    const r = new Random(seed * 53 + 9)
+    const n = Math.round(h * w * (rich ? 620 : 260))
+    for (let i = 0; i < n; i++) {
+      const t = r.next() ** 1.15,
+        u = r.n(-1.15, 1.15)
+      const l = r.n(0.05, 0.09) * (1 - 0.25 * t)
+      const p: Vec = [middle(t) + u * half(t), y + t * h, z + 0.02 + 0.055 * (1 - u * u * 0.7) * (1 - 0.4 * t)]
+      const a = r.n(-0.9, 0.9)
+      const tip: Vec = [p[0] + Math.sin(a) * l, p[1] - Math.cos(a) * l, p[2] + 0.022]
+      const side = l * 0.46
+      k.quad(
+        [p[0], p[1], p[2]],
+        [p[0] - Math.cos(a) * side, p[1] - 0.35 * l, p[2] + 0.004],
+        tip,
+        [p[0] + Math.cos(a) * side, p[1] - 0.35 * l, p[2] + 0.004],
+        tint(0x5c7a35, r.n(0.62, 1.4)),
+        Skin.Plain,
+        [0.7, 0.92, 1.2, 1]
+      )
+    }
+  })
+}

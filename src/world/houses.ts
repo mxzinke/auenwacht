@@ -109,10 +109,10 @@ function forge(m: HouseKit) {
       0.055,
       0.035,
       0.05,
-      hot ? 0xe2662a : 0x3a2d28,
+      [0x3a2d28, 0xff6a1e, 0xb8300c][hot],
       0.8,
       0.2,
-      hot ? Skin.Glass : Skin.Rock
+      hot === 2 ? Skin.Glass : hot ? Skin.Plain : Skin.Rock
     )
   }
   m.lamp(0, 1, 1.71)

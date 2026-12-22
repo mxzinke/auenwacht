@@ -6,7 +6,7 @@ import { Random, tau } from './random'
 import { roofPlane, ridge as ridgeCap } from './shingles'
 import { roof } from './houses'
 import { fowls, statue } from './animals'
-import { apple as fruit, cabbageHead, haystack, implement, log, pumpkin, sack, shrub } from './props'
+import { apple as fruit, cabbageHead, creeper, haystack, implement, log, pumpkin, sack, shrub } from './props'
 
 const pale = 0xd2c7af,
   trim = 0xe5d6b7,
@@ -533,25 +533,6 @@ function apple(m: Kit, x: number, z: number, s: number, ornate: boolean) {
     s
   )
 }
-function ivy(m: Kit, x: number, z: number, h: number, seed: number, n: number) {
-  const rng = new Random(seed)
-  for (let i = 0; i < n; i++) {
-    const t = i / n,
-      s = 0.13 * (1 - t * 0.55)
-    m.blob(
-      x + Math.sin(i * 2.1) * 0.19 * (1 - t * 0.5) + t * 0.12,
-      0.05 + t * h,
-      z,
-      s * rng.n(0.8, 1.2),
-      s,
-      0.052,
-      tint(Leaf, rng.n(0.8, 1.28)),
-      0.6,
-      0.13,
-      Skin.Leaves
-    )
-  }
-}
 function garden(m: Kit, x: number, z: number, yaw: number, ornate: boolean) {
   m.at(x, 0, z, yaw, () => {
     m.box(0, 0.045, 0, 0.92, 0.09, 0.58, 0x67462f, Skin.Rock)
@@ -759,8 +740,8 @@ function towerHouse(m: HouseKit, side: number, raised: boolean, ornate: boolean)
   // House colours below the overhang, left of the stair.
   if (!raised) cloth(m, -0.77, s - 0.41, d / 2 + 0.06, 0.31, 0.46, side)
   if (ornate) {
-    m.at(0, 0, 0, -Math.PI / 2, () => ivy(m, -0.78, w / 2 + 0.03, raised ? 2.7 : 1.95, 12, 19))
-    m.at(0, 0, 0, Math.PI, () => ivy(m, 0.7, d / 2 + 0.03, 1.8, 5, 15))
+    m.at(0, 0, 0, -Math.PI / 2, () => creeper(m, -0.74, 0, w / 2 + 0.01, raised ? 2.8 : 2.05, 0.24, 12))
+    m.at(0, 0, 0, Math.PI, () => creeper(m, 0.7, 0, d / 2 + 0.01, 1.9, 0.2, 5))
   }
 }
 

@@ -7,6 +7,7 @@ import { Cream, Dark, Gold, Ink, Metal, Oak, Wood, banner, tint } from './palett
 import { Skin } from './materials'
 import { horseLoft as tube } from './horse'
 import { Random } from './random'
+import { stone } from './sculpt'
 
 type P2 = [number, number]
 /** Rectangle in a wall's local XY plane: x0, x1, y0, y1. */
@@ -759,7 +760,12 @@ export function stable(side: number, ornate: boolean): HouseKit {
       const x = -1.27 + (i % 5) * 0.21 + (Math.floor(i / 5) % 2) * 0.1,
         z = 0.08 + Math.floor(i / 5) * 0.15
       if (x > -0.4) continue
-      m.blob(x, 0.0, z, 0.1, 0.045, 0.07, tint(stoneCol, rng.n(0.82, 1.02)), 0.8, 0.1, Skin.Rock)
+      stone(m, [x, 0, z], [0.095, 0.045, 0.07], tint(stoneCol, rng.n(0.78, 0.98)), {
+        seed: i,
+        detail: 1,
+        facets: 6,
+        moss: 0,
+      })
     }
     // The open gate leaves.
     m.at(-1.35, 0.06, 0.035, -2.6, () => leaf(m, 0.5, 1.24, 1))

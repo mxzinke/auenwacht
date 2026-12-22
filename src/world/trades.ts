@@ -3,41 +3,151 @@ import { HouseKit, lantern, crate, planter } from './details'
 import { type Vec } from './kit'
 import { Skin } from './materials'
 import { basket, bolt, firewood, implement, log, rope, rough, sack, shrub, skep } from './props'
-import { hewn, limb, paint, scaled } from './sculpt'
-import { banner, Cream, Dark, Gold, Metal, Oak, Wood, tint } from './palette'
+import { hewn, limb, paint, scaled, weave } from './sculpt'
+import { banner, Oak, Wood, tint } from './palette'
 import { tau } from './random'
 
 function tradesign(m: HouseKit, k: Kind, front: number) {
-  const red = 0x9d3021
-  const shade = k === 'bakery' ? red : k === 'smithy' ? 0x365374 : 0x416540
+  const shade = k === 'bakery' ? 0x7c3126 : k === 'smithy' ? 0x34506a : 0x40583c
+  const gilt = 0xc99644,
+    iron = 0x3f3d40
   m.at(1.158, 1.197, front, 0, () => {
-    m.beam([0, 0.077, 0.023], [0, 0.307, 0.477], 0.046, Metal)
-    m.box(0, 0.307, 0.337, 0.072, 0.077, 0.884, Wood)
-    m.blob(0, 0.307, 0.793, 0.048, 0.077, 0.048, Gold)
+    // A wrought bracket ends in a scroll, the board swings from two rings.
+    m.box(0, 0.307, 0.04, 0.09, 0.26, 0.03, iron)
+    limb(
+      m,
+      [
+        { p: [0, 0.38, 0.05], r: 0.017 },
+        { p: [0, 0.385, 0.5], r: 0.016 },
+        { p: [0, 0.385, 0.82], r: 0.014 },
+        { p: [0, 0.43, 0.88], r: 0.012 },
+        { p: [0, 0.46, 0.83], r: 0.01 },
+        { p: [0, 0.43, 0.79], r: 0.007 },
+      ],
+      6,
+      iron
+    )
+    limb(
+      m,
+      [
+        { p: [0, 0.2, 0.05], r: 0.013 },
+        { p: [0, 0.21, 0.2], r: 0.012 },
+        { p: [0, 0.3, 0.33], r: 0.011 },
+        { p: [0, 0.38, 0.36], r: 0.01 },
+      ],
+      6,
+      iron
+    )
     m.at(0, 0, 0.61, -0.87, () => {
-      for (const i of [-1, 1]) {
-        m.box(0.114 * i, 0.224, 0.015, 0.022, 0.175, 0.023, Metal)
-        m.blob(0.141 * i, 0.145, 0.063, 0.029, 0.029, 0.027, Gold)
+      for (const i of [-1, 1]) m.tube([0.15 * i, 0.17, 0], [0.1 * i, 0.375, 0], 0.007, 0.007, iron, Skin.Plain, 4)
+      // A shaped oak board: arched shoulders, a raised and painted field.
+      const outline = (g: number): Vec[] =>
+        [
+          [-0.25, -0.13],
+          [-0.17, -0.19],
+          [0, -0.22],
+          [0.17, -0.19],
+          [0.25, -0.13],
+          [0.24, 0.1],
+          [0.17, 0.155],
+          [0, 0.185],
+          [-0.17, 0.155],
+          [-0.24, 0.1],
+        ].map(([u, v]): Vec => [u * g, v * g, 0])
+      const layer = (g: number, z0: number, z1: number, tone: number, skin: Skin) => {
+        const rim = outline(g),
+          n = rim.length,
+          c = paint(tone)
+        const rings = [
+          rim.map((p): Vec => [p[0], p[1], z0]),
+          rim.map((p): Vec => [p[0], p[1], z1 - 0.006]),
+          rim.map((p): Vec => [p[0] * 0.965, p[1] * 0.955, z1]),
+        ]
+        const { points, index } = weave(rings)
+        points.push([0, 0, z1])
+        for (let i = 0; i < n; i++) index.push(2 * n + i, 2 * n + ((i + 1) % n), 3 * n)
+        m.patch(
+          points,
+          index,
+          points.map((p, i) => scaled(c, i < n ? 0.6 : i < 2 * n ? 0.85 : 1 + p[1] * 0.4)),
+          skin,
+          0.7
+        )
       }
-      m.box(0, 0, 0, 0.497, 0.373, 0.068, Gold)
-      m.box(0, 0, 0, 0.455, 0.332, 0.094, shade, Skin.Board)
-      if (k === 'bakery') {
-        m.blob(0, 0, 0.062, 0.157, 0.093, 0.063, Gold)
-        for (let i = -1; i <= 1; i++)
-          m.beam([i * 0.061 - 0.026, 0.055, 0.12], [i * 0.061 + 0.025, 0.003, 0.121], 0.016, Cream)
-      } else if (k === 'smithy') {
-        for (let i = 0; i < 8; i++) {
-          const p = (j: number): Vec => [Math.sin((j - 4) * 0.52) * 0.108, -Math.cos((j - 4) * 0.52) * 0.108, 0.066]
-          m.beam(p(i), p(i + 1), 0.04, Gold)
-        }
+      m.at(0, 0, 0, Math.PI, () => layer(1, 0, 0.034, tint(Wood, 1.1), Skin.Wood))
+      layer(1, 0, 0.034, tint(Wood, 1.2), Skin.Wood)
+      layer(0.88, 0.034, 0.04, gilt, Skin.Plain)
+      layer(0.84, 0.04, 0.046, shade, Skin.Board)
+      const curve = (path: [number, number][], r: number, tone = gilt) =>
+        limb(
+          m,
+          path.map(([u, v], i) => ({
+            p: [u, v, 0.056 + 0.006 * (i % 2)] as Vec,
+            r: r * (0.75 + 0.25 * Math.sin((Math.PI * i) / (path.length - 1))),
+          })),
+          6,
+          tone
+        )
+      if (k === 'bakery')
+        curve(
+          // The baker's pretzel: two wide loops, the arms crossed and laid on the foot.
+          [
+            [-0.052, -0.088],
+            [-0.024, -0.05],
+            [0.022, -0.006],
+            [0.072, 0.055],
+            [0.118, 0.062],
+            [0.142, 0.012],
+            [0.124, -0.056],
+            [0.07, -0.102],
+            [0, -0.117],
+            [-0.07, -0.102],
+            [-0.124, -0.056],
+            [-0.142, 0.012],
+            [-0.118, 0.062],
+            [-0.072, 0.055],
+            [-0.022, -0.006],
+            [0.024, -0.05],
+            [0.052, -0.088],
+          ].map(([u, v]): [number, number] => [u, v + 0.012]),
+          0.021,
+          0xc08a45
+        )
+      else if (k === 'smithy') {
+        curve(
+          Array.from({ length: 11 }, (_, i): [number, number] => {
+            const t = (i - 5) * 0.49
+            return [Math.sin(t) * 0.1, -Math.cos(t) * 0.115 + 0.01]
+          }),
+          0.026,
+          0xa8adb0
+        )
+        for (const t of [-1.5, -0.9, 0.9, 1.5])
+          m.box(Math.sin(t) * 0.1, -Math.cos(t) * 0.115 + 0.01, 0.082, 0.014, 0.014, 0.008, iron)
       } else if (k === 'woodcutter') {
-        m.beam([-0.102, -0.106, 0.061], [0.088, 0.114, 0.061], 0.041, Cream)
-        m.quad([0.042, 0.045, 0.086], [0.106, 0.124, 0.086], [0.181, 0.044, 0.086], [0.137, -0.047, 0.086], Gold)
+        curve(
+          [
+            [-0.12, -0.12],
+            [0, 0],
+            [0.1, 0.11],
+          ],
+          0.017,
+          0xb98a58
+        )
+        m.quad([0.03, 0.03, 0.074], [0.085, 0.1, 0.074], [0.17, 0.03, 0.062], [0.12, -0.055, 0.062], 0xa8adb0)
       } else {
-        m.box(0, -0.021, 0.067, 0.021, 0.236, 0.024, Cream)
+        curve(
+          [
+            [0, -0.15],
+            [0.004, 0],
+            [0, 0.12],
+          ],
+          0.011
+        )
         for (const i of [-1, 1])
-          for (let n = 0; n < 3; n++)
-            m.beam([0, n * 0.056 - 0.059, 0.076], [i * 0.076, n * 0.056, 0.071], 0.035, Gold)
+          for (let n = 0; n < 4; n++)
+            m.blob(i * 0.03, n * 0.047 - 0.045, 0.062, 0.017, 0.034, 0.014, n % 2 ? gilt : 0xdcb668, 0.8, 0)
+        m.blob(0, 0.14, 0.062, 0.016, 0.034, 0.014, gilt, 0.8, 0)
       }
     })
   })
@@ -222,12 +332,38 @@ export function fittings(m: HouseKit, k: Kind, id: number, side: number, deluxe:
     firewood(m, -0.5, 0, -1.3, 0.92, 0.72, 0.34, 9)
   }
   if (k === 'smithy') {
-    for (const i of [-1, 1]) {
-      m.box(w * 0.5 + 0.146, 0.834, 0.53 * i, 0.078, 1.78, 0.086, Wood)
-      m.box(w * 0.5 + 0.215, 0.725, 0.34 * i, 0.042, 1.017, 0.082, Metal)
-      m.box(w * 0.5 + 0.225, 1.169, 0.34 * i, 0.054, 0.072, 0.326, Gold)
-      m.box(w * 0.5 + 0.221, 1.292, 0.34 * i, 0.053, 0.202, 0.064, Dark)
+    // The rack by the gable: two swords, a hayfork and a row of shoes.
+    const x = w * 0.5 + 0.2,
+      steel = 0x9ba1a6
+    for (const i of [-1, 1]) m.box(w * 0.5 + 0.146, 0.834, 0.53 * i, 0.078, 1.78, 0.086, Wood)
+    for (const z of [-0.36, -0.12]) {
+      const at = (y: number, u: number, d: number): Vec => [x + d, y, z + u]
+      for (const d of [-1, 1]) {
+        m.quad(at(1.02, -0.026, 0), at(1.02, 0, 0.009 * d), at(0.4, 0, 0.007 * d), at(0.4, -0.018, 0), steel)
+        m.quad(
+          at(1.02, 0, 0.009 * d),
+          at(1.02, 0.026, 0),
+          at(0.4, 0.018, 0),
+          at(0.4, 0, 0.007 * d),
+          tint(steel, 1.16)
+        )
+        m.tri(at(0.4, -0.018, 0), at(0.4, 0.018, 0), at(0.32, 0, 0), tint(steel, 1.05))
+      }
+      m.tube(at(1.035, -0.085, 0), at(1.035, 0.085, 0), 0.012, 0.012, 0x4a484c, Skin.Plain, 6)
+      m.tube(at(1.04, 0, 0), at(1.17, 0, 0), 0.013, 0.012, 0x4a2c1d, Skin.Fabric, 6)
+      m.blob(...at(1.19, 0, 0), 0.024, 0.024, 0.024, 0x8f7a4c, 0.8, 0)
     }
+    implement(m, 'fork', [x + 0.05, 0.02, 0.2], [x - 0.02, 1.4, 0.18])
+    for (const z of [0.36, 0.47])
+      limb(
+        m,
+        [-2.3, -1.5, -0.7, 0, 0.7, 1.5, 2.3].map(t => ({
+          p: [x - 0.02, 0.98 - Math.cos(t) * 0.05, z + Math.sin(t) * 0.042] as Vec,
+          r: 0.01,
+        })),
+        5,
+        0x5e5c60
+      )
     m.box(w * 0.5 + 0.149, 1.114, 0, 0.091, 0.108, 1.132, Oak)
   }
   // Box and briar at the back of the house, a tub of flowers between.

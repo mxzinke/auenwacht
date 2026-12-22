@@ -36,23 +36,48 @@ export class Instances {
 function reeds() {
   const k = new Kit(),
     r = new Random(859)
-  for (let i = 0; i < 13; i++) {
+  for (let i = 0; i < 17; i++) {
     const a = r.n(0, tau),
       dx = Math.sin(a),
       dz = Math.cos(a)
-    const x = dx * r.n(0.03, 0.24),
-      z = dz * r.n(0.04, 0.23),
-      h = r.n(0.34, 0.71)
-    const c = tint(0x9ba543, r.n(0.71, 1.14))
-    k.tri(
-      [x - 0.056 * dz, -0.14, z + 0.056 * dx],
-      [x + 0.056 * dz, -0.14, z - 0.056 * dx],
-      [x + dx * 0.27, h, z + dz * 0.27],
-      c
-    )
-    if (i % 5 === 0) {
-      k.cylinder(x, -0.1, z, 0.018, 0.014, h + 0.29, c, 4, Skin.Plain, 0.6, false)
-      k.cylinder(x, h + 0.064, z, 0.033, 0.026, 0.173, 0x874325, 5)
+    const x = dx * r.n(0.02, 0.24),
+      z = dz * r.n(0.02, 0.23),
+      h = r.n(0.36, 0.76),
+      lean = r.n(0.08, 0.24),
+      w = r.n(0.017, 0.028)
+    const c = tint(0x8d9a45, r.n(0.72, 1.12))
+    // A blade stands up, bows over and narrows to nothing.
+    const lo: Vec[] = [-1, 1].map(s => [x - s * w * dz, -0.14, z + s * w * dx]),
+      hi: Vec[] = [-1, 1].map(s => [
+        x + dx * lean * 0.36 - s * w * 0.8 * dz,
+        h * 0.62,
+        z + dz * lean * 0.36 + s * w * 0.8 * dx,
+      ])
+    k.quad(lo[0], lo[1], hi[1], hi[0], tint(c, 0.8))
+    k.tri(hi[0], hi[1], [x + dx * lean, h * (i % 3 ? 1 : 0.9), z + dz * lean], tint(c, 1.12))
+    if (i % 6 === 0) {
+      const top = h + 0.2
+      const sway = (t: number): Vec => [x + dx * 0.09 * t * t, -0.1 + (top + 0.1) * t, z + dz * 0.09 * t * t]
+      k.tube(sway(0), sway(0.72), 0.008, 0.007, c, Skin.Plain, 3)
+      // The cob is a velvety roll with rounded ends and a thin spike above.
+      const cob: [number, number][] = [
+        [0.72, 0.008],
+        [0.735, 0.021],
+        [0.79, 0.025],
+        [0.87, 0.023],
+        [0.895, 0.007],
+        [1, 0.003],
+      ]
+      for (let j = 1; j < cob.length; j++)
+        k.tube(
+          sway(cob[j - 1][0]),
+          sway(cob[j][0]),
+          cob[j - 1][1],
+          cob[j][1],
+          j === 5 ? 0xa89458 : tint(0x5f3d26, 0.9 + j * 0.05),
+          Skin.Plain,
+          6
+        )
     }
   }
   return k.geometry()
