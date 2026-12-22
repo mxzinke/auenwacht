@@ -110,6 +110,9 @@ export class Land {
       this.base.width = this.base.height = 1
     }
     const texture = new T.DataTexture(new Uint8Array(0), sizeX, sizeY)
+    texture.onUpdate = () => {
+      this.fullUpload = false
+    }
     texture.magFilter = T.LinearFilter
     texture.minFilter = T.LinearMipmapLinearFilter
     texture.generateMipmaps = true
@@ -709,12 +712,20 @@ export class Land {
       }
     }
   }
+  private fullUpload = true
+  // A delta arriving before the first frame must never narrow an outstanding
+  // full upload. This also applies when the driver has just lost the map.
+  reupload() {
+    this.fullUpload = true
+    const map = this.terrain.material.map!
+    map.clearUpdateRanges()
+    map.needsUpdate = true
+  }
   finish() {
     const field = this.c.getImageData(0, 0, sizeX, sizeY)
     const map = this.terrain.material.map! as T.DataTexture
     map.image.data = new Uint8Array(field.data.buffer)
-    map.clearUpdateRanges()
-    map.needsUpdate = true
+    this.reupload()
   }
   // Delta against the last delivered ground. Rows contain only changed
   // texels, with both ends aligned to a complete RGBA pixel.
@@ -810,12 +821,13 @@ export class Land {
     const ground = this.ground()
     for (const { offset, pixels } of packet.rows) {
       ground.set(pixels, offset)
-      map.addUpdateRange(offset * 4, pixels.length * 4)
+      if (!this.fullUpload) map.addUpdateRange(offset * 4, pixels.length * 4)
     }
     if (packet.rows.length) map.needsUpdate = true
     if (packet.canopy) {
       const { l, t, w, h, data } = packet.canopy
       for (let z = 0; z < h; z++) this.canopy.set(data.subarray(z * w * 2, (z + 1) * w * 2), ((t + z) * 1024 + l) * 2)
+      if (renderer.getContext().isContextLost()) return
       const patch = new T.DataTexture(data, w, h, T.RGFormat)
       renderer.copyTextureToTexture(patch, this.shore, null, new T.Vector2(l, t))
       patch.dispose()

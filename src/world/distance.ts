@@ -54,7 +54,9 @@ const center = new T.Vector3()
 function distance(mesh: T.Mesh, eye: T.Vector3) {
   const g = mesh.geometry
   if (!g.boundingSphere) g.computeBoundingSphere()
-  return center.copy(g.boundingSphere!.center).applyMatrix4(mesh.matrixWorld).distanceTo(eye)
+  const d = center.copy(g.boundingSphere!.center).applyMatrix4(mesh.matrixWorld).distanceTo(eye)
+  // A run spans up to 16 lengths. Keep the end next to the camera intact.
+  return mesh.name === 'wall' ? d - g.boundingSphere!.radius : d
 }
 const scheduled = new WeakMap<T.Mesh, Level>()
 export const levels = new WeakMap<T.BufferGeometry, number[]>()

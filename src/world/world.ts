@@ -3,6 +3,7 @@ import { type Catalog, type Point, type State, type Building, built, clamp, dist
 import { paintKit, heraldry, surfaceLevel, surfacesOf, glassOf } from './materials'
 import { bridge, boundary } from './castle'
 import { ramparts, type Rampart } from './rampart'
+import { wallPick } from './wallPicks'
 import { landmark } from './landmarks'
 import { fairground, feastHall } from './fair'
 import type { PlantRequest, PlantResult } from './groundskeeper'
@@ -76,8 +77,6 @@ function plumeTexture() {
   p.fillRect(0, 0, 64, 64)
   return new T.CanvasTexture(c)
 }
-/** Shared shape of the hidden boxes that let the pointer find a length of wall. */
-const pickBox = new T.BoxGeometry(1, 1, 1)
 function release(obj: T.Object3D) {
   const unique = new Set<T.BufferGeometry>()
   obj.traverse(node => {
@@ -401,8 +400,9 @@ export class World {
   }
   /** A run of town wall or a gate. The run draws as one, and every length in
    * it keeps a hidden box of its own for the pointer. */
-  private rampart(part: Rampart, side: number) {
-    const { kit, picks } = part.build()
+  private rampart(part: Rampart | NonNullable<PlantResult['walls']>[number][number], side: number) {
+    // A cached key never calls the factory in refresh().
+    const { kit, picks } = 'build' in part ? part.build() : { kit: unpackHouse(part.shape!).m, picks: part.picks! }
     const group = this.structure(
       kit,
       [0, 0],
@@ -410,13 +410,11 @@ export class World {
       0,
       part.gate === undefined ? undefined : { type: 'wall', side, id: part.gate }
     )
+    const body = group.children[0] as T.Mesh
+    body.name = 'wall'
+    distanceModel(body, this.detail.craft)
     for (const p of picks) {
-      const box = new T.Mesh(pickBox, this.material)
-      box.visible = false
-      box.position.set(p.at[0], p.y + p.high / 2, p.at[1])
-      box.rotation.y = p.yaw
-      box.scale.set(p.len, p.high, 0.8)
-      box.userData.hit = { type: 'wall', side, id: p.id }
+      const box = wallPick(p, side, this.material)
       group.add(box)
       group.faces.push(box)
     }
@@ -691,7 +689,8 @@ export class World {
             '-' +
             t.keep +
             t.infirmary +
-            t.walls.map(w => [w.id, w.kind, w.open, w.iron].join(':')).join('|')
+            t.walls.map(w => [w.id, w.kind, w.open, w.iron].join(':')).join('|') +
+            JSON.stringify(t.survey?.stakes[0] ?? null)
         )
         .join('#')
     if (key === this.geometryKey) return
@@ -781,8 +780,9 @@ export class World {
       })
       const home = t.buildings[0]?.at ?? [0, 0]
       const next = t.survey?.stakes[0]
-      for (const part of ramparts(t.walls, home, s, (x, z) => this.landscape.y(x, z), this.detail.craft, next))
-        add(part.key, () => this.rampart(part, s))
+      const runs =
+        packet?.walls?.[s] ?? ramparts(t.walls, home, s, (x, z) => this.landscape.y(x, z), this.detail.craft, next)
+      for (const part of runs) add(part.key, () => this.rampart(part, s))
     })
     // The court linden, grown by the leaves that have opened.
     this.linden = this.flora?.court ?? null
@@ -1526,6 +1526,17 @@ export class World {
     this.bolts.update(this.climate.strokes, p => this.landscape.walk(...p), level)
     this.pass.marks = this.people.outlined
     this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating, this.sun)
+  }
+  // Three restores programs and buffers lazily. Cached render targets
+  // have lost their contents, even if the camera has not moved at all.
+  restoreGraphics() {
+    this.pass.invalidate()
+    this.glass.invalidate()
+    this.roofsDirty = true
+    this.renderer.shadowMap.needsUpdate = true
+    this.landscape.reupload()
+    this.landscape.shore.needsUpdate = true
+    this.revision++
   }
   dispose() {
     this.stopGardener()

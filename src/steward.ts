@@ -80,7 +80,9 @@ export class Vogt {
   /** The words on his lips, and the counsel for the present chapter. */
   remark?: Line
   step?: Line
-  private world?: unknown
+  // The next game may stay paused before its first observation. Never
+  // keep an entire disposed scene alive during that time.
+  private scene?: number
   private seen = new Set<string>()
   private due = new Map<string, number>()
   private said = new Map<string, number>()
@@ -108,10 +110,10 @@ export class Vogt {
       now = performance.now()
     if (!r || a.net) return
     this.hush(now)
-    const fresh = this.world !== a.world
+    const fresh = this.scene !== a.world.scene.id
     const active = this.conditions(a, s)
     if (fresh) {
-      this.world = a.world
+      this.scene = a.world.scene.id
       this.due.clear()
       this.said.clear()
       this.remark = this.step = undefined

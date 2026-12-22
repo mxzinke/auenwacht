@@ -7,8 +7,9 @@ import { almanac } from './rising'
 import { vegetation, type Flora } from './nature'
 import { fairground } from './fair'
 import type { Detail } from './quality'
-import { strip } from './transfer'
+import { strip, type Shape } from './transfer'
 import { patchHeights } from './visibility'
+import { ramparts } from './rampart'
 
 export interface PlantRequest {
   state: State
@@ -90,6 +91,25 @@ function plant({ catalog, state, detail, month, software, models, base }: PlantR
       })
     })
   }
+  // Only plain kits are transferable. Rich joinery can retain closures.
+  const walls =
+    detail.craft < 2
+      ? state.towns.map((t, side) =>
+          ramparts(
+            t.walls,
+            t.buildings[0]?.at ?? [0, 0],
+            side,
+            (x, z) => land.y(x, z),
+            detail.craft,
+            t.survey?.stakes[0]
+          ).map(part => {
+            const { key, gate } = part
+            if (models.has(key)) return { key, gate }
+            const { kit, picks } = part.build()
+            return { key, gate, picks, shape: packHouse({ m: kit, soup: [], yaw: 0 }) }
+          })
+        )
+      : undefined
   const dirty = flora.changed
   const ground = land.changes(before, previous)
   return {
@@ -97,6 +117,7 @@ function plant({ catalog, state, detail, month, software, models, base }: PlantR
     bounds: ground.field ? patchHeights(land.terrain.geometry) : undefined,
     dirty,
     court: flora.court,
+    walls,
     houses,
     plans,
     herds: land.pastures.herds,
@@ -123,9 +144,22 @@ self.onmessage = ({ data }: MessageEvent<PlantRequest | { lights: T.Vector3[] }>
     return
   }
   const result = plant(data)
-  // Geometry is retained for later edits. Only the newly packed cells
-  // and shadow data relinquish their backing stores.
+  // Never detach retained vegetation or garden geometry. Houses and wall
+  // runs are built from scratch on a cache miss and have no worker owner.
   const buffers = result ? result.stands.map(s => s.data.buffer) : []
   if (result?.ground.canopy) buffers.push(result.ground.canopy.data.buffer)
-  self.postMessage(result, { transfer: buffers })
+  function send(shape: Shape) {
+    for (const a of shape.attributes) buffers.push(a.array.buffer as ArrayBuffer)
+    if (shape.index) buffers.push(shape.index.buffer as ArrayBuffer)
+  }
+  function model(p: PackedHouse) {
+    send(p.body)
+    if (p.leaves) send(p.leaves)
+    for (const m of p.motors) send(m.shape)
+  }
+  if (result) {
+    for (const house of result.houses.values()) model(house)
+    for (const runs of result.walls ?? []) for (const part of runs) if (part.shape) model(part.shape)
+  }
+  self.postMessage(result, { transfer: [...new Set(buffers)] })
 }

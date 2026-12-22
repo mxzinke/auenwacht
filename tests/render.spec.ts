@@ -264,3 +264,18 @@ test('Fernstufe und Schatten folgen dem Mittelpunkt einer versetzten Geometrie',
     mesh.onAfterShadow(...sun)
   }
 })
+
+test('Einzelne Mauerstücke bleiben unter einem gemeinsamen Fernmodell anwählbar', async () => {
+  const { wallPick } = await import('../src/world/wallPicks')
+  const mat = new T.MeshBasicMaterial({ side: T.DoubleSide })
+  const run = new T.Group()
+  const pieces = [41, 42, 43].map((id, i) =>
+    wallPick({ id, at: [0, 2 * i], high: 2, len: 2, yaw: Math.PI / 2, y: 1 }, 1, mat)
+  )
+  run.add(...pieces)
+  run.updateMatrixWorld()
+  const ray = new T.Raycaster(new T.Vector3(10, 2, 2), new T.Vector3(-1, 0, 0))
+  expect(ray.intersectObject(run)[0].object.userData.hit).toEqual({ type: 'wall', side: 1, id: 42 })
+  run.remove(pieces[1])
+  expect(ray.intersectObject(run)).toHaveLength(0)
+})

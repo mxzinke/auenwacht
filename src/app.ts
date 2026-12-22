@@ -95,7 +95,14 @@ export class App {
   private returnView?: View
   private invited = requestedLand()
   private saveWarning = false
-  busy = true
+  private working = true
+  private graphicsLost = false
+  get busy() {
+    return this.working || this.graphicsLost
+  }
+  set busy(value: boolean) {
+    this.working = value
+  }
   settings = preferences()
   readonly edition = new Edition()
   paused = false
@@ -212,7 +219,42 @@ export class App {
     return !this.intro && !this.paused && !this.modal && !document.hidden && this.state.winner === null
   }
 
+  private watchGraphics() {
+    const label = document.querySelector<HTMLElement>('#loading')!
+    const original = label.textContent
+    let timeout: number | undefined
+    canvas.addEventListener('webglcontextlost', event => {
+      event.preventDefault()
+      if (this.graphicsLost) return
+      const saved = this.autosave()
+      this.graphicsLost = true
+      this.input.clear()
+      label.textContent = 'Die Landkarte wird wiederhergestellt …'
+      splash.hidden = false
+      // Only a successful local checkpoint allows an unattended reload.
+      // Keep an unsaved session alive even if the driver is slow to return.
+      if (saved)
+        timeout = window.setTimeout(() => {
+          if (this.graphicsLost) location.reload()
+        }, 15000)
+    })
+    canvas.addEventListener('webglcontextrestored', () => {
+      clearTimeout(timeout)
+      // Finish Three's own context restoration first, including after a
+      // chapter change that registered the new renderer after this listener.
+      setTimeout(() => {
+        if (!this.world || this.world.renderer.getContext().isContextLost()) return
+        this.world.restoreGraphics()
+        this.stillLife = ''
+        this.lastFrame = this.lastTime = performance.now()
+        this.graphicsLost = false
+        label.textContent = original
+        splash.hidden = !this.busy
+      })
+    })
+  }
   async boot() {
+    this.watchGraphics()
     this.room = await inRoom()
     const prev = this.room ? LanGame.resume() : null
     if (prev) {
@@ -261,7 +303,7 @@ export class App {
     this.busy = false
     this.hud.draw()
     this.draw(performance.now())
-    splash.hidden = true
+    splash.hidden = !this.graphicsLost
     window.setInterval(this.pump, 36)
     if (import.meta.env.DEV) Object.assign(window, { game: this })
   }
@@ -372,7 +414,7 @@ export class App {
     } finally {
       this.busy = false
       this.hud.draw()
-      splash.hidden = true
+      splash.hidden = !this.graphicsLost
     }
   }
   async join(code: string) {
@@ -519,7 +561,8 @@ export class App {
     this.pendingSave = undefined
     if (!this.intro && !this.net && !this.room && !this.busy && this.state && this.state.winner === null) {
       const raw = this.pack()
-      if (write(AUTO, raw)) this.savedAt = Date.now()
+      const saved = write(AUTO, raw)
+      if (saved) this.savedAt = Date.now()
       else this.warnScribe()
       const ledger = this.ledger
       if (ledger)
@@ -529,7 +572,9 @@ export class App {
           this.fail('Die Abschrift lässt sich nicht fortführen. Sichert bei den Chroniken eine neue.')
           this.hud.draw()
         })
+      return saved
     }
+    return false
   }
 
   private async changeChapter(mode: Mode, save?: string, land?: number) {

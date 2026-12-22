@@ -125,3 +125,17 @@ Beim zweiten Lauf dauerte ein unverändertes Bild mit Schatten 46,4 ms. Die Baua
 Regelmäßiges Speichern belegte 0,3 bis 0,4 ms in der Spielschleife. Der eigentliche Schreibvorgang dauerte 3,8 bis 16,3 ms. Er läuft in einer freien Browserphase, bei fehlender Gelegenheit nach spätestens rund 1,8 s im aktiven Tab. Ohne Idle-API wird nach dem nächsten Bild geschrieben. Ausblenden, Verlassen und manuelles Speichern bleiben synchron. Das Skript prüft den geschriebenen Tick und das Verwerfen des ausstehenden Auftrags beim Verlassen.
 
 Der letzte Lauf erzwang auch im Angriff eine neue Schattenkarte. Zuvor konnten direkt nach der Umrissmaske zwei Tiefenprogramme hinzukommen. Das Ladebild stellt diese Reihenfolge mit einer 4 × 4 Pixel großen Schattenkarte nach. Bei Bau, Jahreszeit, Regen, Angriff und Speichern kamen im Kontrolllauf keine Programme mehr hinzu. Die Spitzen bleiben relevant, etwa 90 ms im ersten Regenbild und 117 ms während der Vorbereitung eines Jahreszeitenwechsels. Das 8-ms-Ziel ist nicht belegt.
+
+## Dauerprobe im Spiel
+
+Nach dem WASM-Bau startet `node scripts/endurance.mjs years` einmalig Vite und Chromium mit einem eigenen Speicher. Der zweite Parameter ist optional der JSON-Ausgabepfad, sonst gilt `.local/endurance-<Modus>.json`. Nacheinander ausführen.
+
+| Modus | Ablauf |
+| --- | --- |
+| `years` | Vier Jahre in „Die letzte Saat“ mit Kamerafahrten, Wetter, Bränden und Angriffen. Jährlich einen Mauerring bauen, ein Stück anklicken, alles abreißen und auf den Worker warten. `YEARS` ändert die Dauer. |
+| `input` | Zwei Stunden beschleunigte Spielzeit mit Maus, Rad, Tasten, Menüs, Fenstergrößen und Tabwechsel. `GAME_SECONDS` und `SEED` ändern Dauer und Zufallsfolge. Falls Chromium beim Einfrieren die Sichtbarkeit beibehält, simuliert das Skript zusätzlich den Sichtbarkeitswechsel. |
+| `old` | Beide Chroniken aus 0.3 jeweils ein Jahr weiterspielen. |
+| `reload` | Zwanzigmal dieselbe Partie laden. Noch vor dem ersten Zug darf keine frühere Welt mehr erreichbar sein. `LOADS` ändert die Zahl der Durchgänge. |
+| `context` | Mit `WEBGL_lose_context` die Grafik verlieren und wiederherstellen. Sicherung, Spieluhr und WebGL-Fehler prüfen. `RASTER=1` prüft zusätzlich Bildinhalt und speichert zwei PNGs. Mit `RELOAD=1` bleibt der Kontext verloren und der Test prüft stattdessen den automatischen Neustart aus der Sicherung. |
+
+Die Probe nutzt den Hardwarepfad auf Stufe `low` (änderbar mit `Q`). Ohne `RASTER=1` entfallen Zeichenbefehle und Rasterung. Hauptthread und Landschaftsworker melden nach erzwungener Speicherbereinigung V8-Heap und externen Pufferspeicher in KiB. `gl` zählt Erzeugungen abzüglich expliziter Freigaben, `reachable` nur die danach noch erreichbaren WebGL-Objekte. Letzteres ist beim Neuladen aussagekräftiger, da Three interne Objekte auch der Speicherbereinigung überlässt. `tasks.max` erfasst die längste Hauptthread-Aufgabe ab 50 ms, inklusive der beschleunigten Simulationsschritte mit bis zu 400 Ticks. Die Werte sind keine Bildzeiten. Wetter- und Gefechtszähler zählen Beobachtungen, keine einzelnen Ereignisse.
