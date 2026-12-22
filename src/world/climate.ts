@@ -309,7 +309,8 @@ export class Climate {
     this.flash = flash
     if (flash > 0.3) this.peak = time
     const after = time - this.peak
-    this.dip = calm || after > 2.5 ? 0 : 0.85 * Math.exp(-after * 1.7) * (1 - Math.min(1, flash * 2.5))
+    // A clock set back must not turn the dazzle into a glare below zero.
+    this.dip = calm || after < 0 || after > 2.5 ? 0 : 0.85 * Math.exp(-after * 1.7) * (1 - Math.min(1, flash * 2.5))
     // Distant lightning flickers inside the clouds between the strokes.
     let glow = 0
     if (this.kind === 'thunder' || (sky.ahead === 'thunder' && tick - sky.since > 150)) {
