@@ -462,6 +462,8 @@ export class World {
       this.landscape.terrain.material.map!.anisotropy = 1
     }
     this.people = prepared?.people ?? new People(this.landscape, this.material, this.puffs, catalog.envoyTicks)
+    this.people.humans.lights(this.lamplight, this.candlelight)
+    this.people.humans.prepare = () => this.prepareHumans()
     this.blueprint = new Blueprint(this.material, this.landscape, side)
     this.stakes = new Stakes(this.material, this.landscape, side)
     this.scene.add(this.stakes.group)
@@ -805,6 +807,61 @@ export class World {
         this.waiting = undefined
         this.refresh(next, true)
       })
+    }
+  }
+  /** Compile against the same linear target and lights as the scene. The
+   * batches are still empty. A tiny first use also binds their buffers and
+   * exercises the custom depth shader that compileAsync alone misses. */
+  private async prepareHumans() {
+    const { humans } = this.people
+    const stage = new T.Scene()
+    stage.fog = this.mist
+    const light = this.sun.clone()
+    light.shadow.mapSize.set(4, 4)
+    stage.add(this.sky.clone(), light, light.target)
+    const textures = new Set<T.Texture>()
+    for (const child of humans.group.children) {
+      if (!(child instanceof T.Mesh)) continue
+      const copy = child.clone()
+      copy.visible = true
+      copy.customDepthMaterial = child.customDepthMaterial
+      stage.add(copy)
+      const m = child.material as T.MeshLambertMaterial
+      if (m.map) textures.add(m.map)
+      if (m.normalMap) textures.add(m.normalMap)
+    }
+    const camera = new T.PerspectiveCamera()
+    camera.layers.enableAll()
+    const r = this.renderer
+    const target = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType })
+    // Never leave a temporary render target bound across an await.
+    const offscreen = <A>(work: () => A) => {
+      const saved = r.getRenderTarget(),
+        shadow = r.shadowMap.needsUpdate
+      try {
+        r.setRenderTarget(target)
+        return work()
+      } finally {
+        r.setRenderTarget(saved)
+        r.shadowMap.needsUpdate = shadow
+      }
+    }
+    try {
+      await offscreen(() => r.compileAsync(stage, camera))
+      for (const texture of textures) {
+        await pause()
+        if (!humans.prepare) return
+        r.initTexture(texture)
+      }
+      await pause()
+      if (!humans.prepare) return
+      offscreen(() => {
+        r.shadowMap.needsUpdate = this.detail.shade >= 2
+        r.render(stage, camera)
+      })
+    } finally {
+      target.dispose()
+      light.dispose()
     }
   }
   /** Start once under the loading screen. Compile against a linear target

@@ -1,5 +1,5 @@
 import type { App } from '../app'
-import type { LordKey, Plot, Realm } from '../realm'
+import type { LordKey, Pack, Plot, Realm } from '../realm'
 import { dist, engine, time, type Point, type State } from '../state'
 import { speak } from '../audio'
 import book from '../folk/lines.json'
@@ -24,7 +24,8 @@ const gate: Point = [-6.6, -5.4]
 const COINS = 6
 const fire = '#e2663f',
   thief = '#c9a27a',
-  cask = '#b98a4b'
+  cask = '#b98a4b',
+  wolf = '#8d99a6'
 
 const plotOf = (r: Realm | null | undefined) => r?.plots?.current ?? null
 const asking = (p: Plot | null): p is Plot =>
@@ -327,6 +328,7 @@ export function waitWord(a: App) {
 export function plotSpot(a: App, what: string, n: number): Point | undefined {
   const s = a.state,
     plots = s.realm?.plots
+  if (what === 'wolves') return s.realm?.wild?.pack?.at
   if (!plots) return
   if (what === 'fire') return plots.blazes.find(b => b.site === n)?.at ?? plots.blazes[0]?.at
   if (what === 'convoy') return plots.convoy?.at
@@ -340,12 +342,20 @@ const icons = {
   sack: '<path d="M9 4h6l-1.500 3q6 3 5.500 9-.5 5-7 5t-7-5q-.5-6 5.500-9Z"/><path d="M9.500 7h5"/>',
   torch: '<path d="m9 21 4-11M11 10h4M13 10q-4-3 0-8 1 3 3 4 1 3-3 4"/>',
   fire: '<path d="M12 22q-7 0-7-7 0-5 5-9 0 4 3 5 0-5 2-8 5 5 5 12 0 7-8 7Z"/><path d="M12 22q-3 0-3-3t3-5q3 2 3 5t-3 3"/>',
+  paw: '<path d="M12 12q-5 0-6 5 0 4 3.500 3.500 2.500-1 5 0 3.500.5 3.500-3.500-1-5-6-5Z"/><path d="M5 11q-2-1-1.500-3M9.500 8q-2-2-.5-4M14.500 8q2-2 .5-4M19 11q2-1 1.500-3"/>',
   wagon: '<path d="M3 14h14l2-5H5Zm14 0h3M7 18a2 2 0 1 0 0 .1M15 18a2 2 0 1 0 0 .1M8 9V6h8v3"/>',
 }
 const sign = (k: keyof typeof icons) =>
   '<svg class="plot-sign" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
   icons[k] +
   '</svg>'
+
+/** The whole way of a pack, from the woods to the fold. */
+function prowl(p: Pack) {
+  let way = 0
+  for (let i = 1; i < p.road.length; i++) way += dist(p.road[i - 1], p.road[i])
+  return way
+}
 
 interface Chip {
   urgency: number
@@ -399,6 +409,27 @@ function plotChips(a: App): Chip[] {
         'fire',
         fire,
         'Ein Trupp in der Nähe löscht mit.'
+      ),
+    })
+  }
+  const wolves = r?.wild?.pack
+  if (wolves) {
+    const name = siteName(a, wolves.site)
+    const what =
+      wolves.step === 'fleeing' ? 'fliehen' : (wolves.step === 'feeding' ? 'reißen Vieh: ' : 'schleichen zu: ') + name
+    const left = wolves.step === 'stalking' ? time(((prowl(wolves) - wolves.gone) / m.wild.trot) * 10) : ''
+    out.push({
+      urgency: wolves.step === 'fleeing' ? 40 : 84,
+      html: chip(
+        'plot-look:wolves',
+        'Wölfe ' + what + (left ? ' · ' + left : '') + ' · Hinsehen',
+        sign('paw'),
+        wolves.count + ' Wölfe',
+        escape(what),
+        left ? '<time>' + left + '</time>' : '',
+        'wolves',
+        wolf,
+        'Ein Trupp vertreibt sie. Ein Jagdhaus oder Wachturm am Hof tut es auch.'
       ),
     })
   }
@@ -532,6 +563,8 @@ export function plotMarks(a: App, pct: (p: Point) => string) {
   let html = plots.blazes
     .map(b => mark(b.at, 'plot-look:fire:' + b.site, 'Es brennt: ' + siteName(a, b.site), 'fire', fire, sign('fire')))
     .join('')
+  const wolves = s.realm?.wild?.pack
+  if (wolves) html += mark(wolves.at, 'plot-look:wolves', 'Wölfe', 'wolves', wolf, sign('paw'))
   const p = plots.current
   if (p?.seen && p.step !== 'asking') {
     const at = menAt(s, p)
@@ -587,6 +620,7 @@ export function plotDots(a: App, xy: (p: Point) => [number, number], b: CanvasRe
     b.fill()
   }
   for (const f of plots.blazes) ring(f.at, fire, 8)
+  if (s.realm?.wild?.pack) ring(s.realm.wild.pack.at, wolf)
   const c = plots.convoy
   if (c) {
     const [x, y] = xy(c.at)

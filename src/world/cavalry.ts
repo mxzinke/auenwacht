@@ -182,7 +182,7 @@ function horse(k: Kit, side: number) {
   }
 }
 
-function rider(k: Kit, side: number, portrait: boolean) {
+function rider(k: Kit, legs: Kit, side: number, portrait: boolean) {
   const c = heralds[side].coat
   const deep = tint(c, 0.72)
   // A static pose for the inventory painting. In the battle the rider
@@ -230,20 +230,21 @@ function rider(k: Kit, side: number, portrait: boolean) {
   }
   flap(1)
   flap(-1)
-  // Legs astride the barrel, boots in the stirrups, gilded spurs.
+  // Legs astride the barrel, boots in the stirrups, gilded spurs. The legs
+  // are their own part: a skinned rider brings his own.
   for (const s of [-1, 1]) {
     const hip: Vec = [s * 0.085, 1.19, -0.01],
       knee: Vec = [s * 0.31, 1.035, 0.12],
       ankle: Vec = [s * 0.35, 0.82, 0.04]
-    k.tube(hip, knee, 0.068, 0.059, hose, Skin.Plain)
-    k.blob(knee[0], knee[1], knee[2], 0.062, 0.062, 0.062, hose)
-    k.tube(knee, lerp(knee, ankle, 0.45), 0.049, 0.055, hose, Skin.Plain)
-    k.tube(lerp(knee, ankle, 0.4), ankle, 0.057, 0.042, Dark, Skin.Plain)
-    k.tube(lerp(knee, ankle, 0.38), lerp(knee, ankle, 0.46), 0.065, 0.063, Oak, Skin.Plain)
-    k.blob(s * 0.355, 0.795, 0.1, 0.052, 0.047, 0.098, 0x6c351d, 0.72, 0.01, Skin.Plain, true)
+    legs.tube(hip, knee, 0.068, 0.059, hose, Skin.Plain)
+    legs.blob(knee[0], knee[1], knee[2], 0.062, 0.062, 0.062, hose)
+    legs.tube(knee, lerp(knee, ankle, 0.45), 0.049, 0.055, hose, Skin.Plain)
+    legs.tube(lerp(knee, ankle, 0.4), ankle, 0.057, 0.042, Dark, Skin.Plain)
+    legs.tube(lerp(knee, ankle, 0.38), lerp(knee, ankle, 0.46), 0.065, 0.063, Oak, Skin.Plain)
+    legs.blob(s * 0.355, 0.795, 0.1, 0.052, 0.047, 0.098, 0x6c351d, 0.72, 0.01, Skin.Plain, true)
     k.box(s * 0.355, 0.758, 0.1, 0.09, 0.02, 0.17, 0x34211b)
-    k.beam([s * 0.355, 0.8, 0.0], [s * 0.36, 0.79, -0.07], 0.012, Gold, 0.012, Skin.Plain)
-    k.blob(s * 0.36, 0.79, -0.075, 0.018, 0.018, 0.018, Gold)
+    legs.beam([s * 0.355, 0.8, 0.0], [s * 0.36, 0.79, -0.07], 0.012, Gold, 0.012, Skin.Plain)
+    legs.blob(s * 0.36, 0.79, -0.075, 0.018, 0.018, 0.018, Gold)
   }
   // Right arm brings the lance fist forward, the left holds the reins.
   if (portrait)
@@ -365,13 +366,14 @@ export function cavalry(side: number, portrait = false) {
   const parts = {
     ...steed(side < 2 ? side : 1, heralds[side].coat),
     rider: new Kit(),
+    legs: new Kit(),
     lance: new Kit(),
     shield: new Kit(),
     mail: new Kit(),
   }
   const s = side
   horse(parts.horse, s)
-  rider(parts.rider, s, portrait)
+  rider(parts.rider, parts.legs, s, portrait)
   lance(parts.lance, s)
   shield(parts.shield, s)
   mail(parts.mail, portrait)

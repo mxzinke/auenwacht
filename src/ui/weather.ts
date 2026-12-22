@@ -65,6 +65,7 @@ export function weatherHold(a: App, b: Building) {
   if (!sky) return ''
   const stormy = sky.kind === 'thunder' || sky.kind === 'gale' || sky.kind === 'blizzard'
   if (b.kind === 'fisher' && stormy) return names[sky.kind] + ' · kein Boot fährt hinaus'
+  if (b.kind === 'hunter' && stormy) return names[sky.kind] + ' · niemand jagt'
   if (b.phase === 'building' && (sky.kind === 'gale' || sky.kind === 'blizzard'))
     return names[sky.kind] + ' · die Bauleute warten ab'
   return ''

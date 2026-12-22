@@ -125,6 +125,7 @@ export class Parley {
   close() {
     this.person = undefined
     this.key = 0
+    this.a.world.people.humans.focus = 0
     this.bubble.hidden = this.card.hidden = true
   }
   greet(p: Presence, compact = false) {
@@ -153,6 +154,7 @@ export class Parley {
     }
     const land = this.land
     const person = (this.person = identify(p.key, p.look, land))
+    people.humans.focus = p.key
     const line = choose(person.voice, person.craft, this.occasions(person, [p.x, p.z]), clicks)
     const span = Math.max(
       1500 + line.text.split(' ').length * 330,

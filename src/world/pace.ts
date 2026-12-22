@@ -9,6 +9,7 @@ export class Pace {
   /** Even the smallest picture is slow: the look itself is too rich. */
   exhausted = false
   private mean = 1 / 60
+  private longFrame = false
   private slow = 0
   private easy = 0
   private ceiling = 1
@@ -17,20 +18,27 @@ export class Pace {
     this.scale = this.ceiling = 1
     this.exhausted = false
     this.mean = 1 / 60
+    this.longFrame = false
     this.slow = this.easy = 0
     this.patience = 8
   }
   /** Returns true when the size of the picture should change. */
   observe(dt: number) {
     // A hidden tab or a loading pause says nothing about the machine.
-    if (this.fixed || dt <= 0 || dt > 0.25) return false
-    this.mean += (dt - this.mean) * 0.06
+    if (this.fixed || dt <= 0) return false
+    // One long task (a newly loaded pack) is transient. A series of
+    // quarter-second frames in a battle still needs to lower resolution.
+    const previous = this.longFrame
+    this.longFrame = dt > 0.25
+    if (this.longFrame && !previous) return false
+    dt = Math.min(0.06, dt)
+    this.mean += (dt - this.mean) * 0.08
     this.slow = this.mean > 0.0215 ? this.slow + dt : 0
     this.easy = this.mean < 0.0178 ? this.easy + dt : 0
-    if (this.slow > 1.1) {
+    if (this.slow > (this.mean > 0.028 ? 0.45 : 0.85)) {
       this.slow = 0
       if (this.scale <= 0.6) {
-        this.exhausted = this.mean > 0.029
+        this.exhausted = this.mean > 0.023
         return false
       }
       this.ceiling = this.scale

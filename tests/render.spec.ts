@@ -279,3 +279,75 @@ test('Einzelne Mauerstücke bleiben unter einem gemeinsamen Fernmodell anwählba
   run.remove(pieces[1])
   expect(ray.intersectObject(run)).toHaveLength(0)
 })
+
+test('Prächtig zeichnet die Schneedecke der nahen Stadt ohne Shaderfehler', async ({ page }) => {
+  test.slow()
+  const { readFile } = await import('node:fs/promises')
+  const s = JSON.parse(await readFile('docs/chroniken/Die-fuenf-Siegel.auen', 'utf8'))
+  s.realm.sky = { kind: 'snow', snow: 90, since: s.tick - 1100, until: s.tick + 1500, wind: 25 }
+  const faults: string[] = []
+  page.on('pageerror', e => faults.push(e.message))
+  page.on('console', m => {
+    if (m.type() === 'error') faults.push(m.text())
+  })
+  await page.setViewportSize({ width: 544, height: 306 })
+  await page.addInitScript(save => {
+    localStorage.setItem('auenwacht.auto.1', save)
+    localStorage.setItem('auenwacht.settings.1', JSON.stringify({ quality: 'high', auto: false }))
+    // Observe actual draws even on a production build without window.world.
+    const gl = WebGL2RenderingContext.prototype
+    const source = gl.shaderSource,
+      attach = gl.attachShader,
+      use = gl.useProgram,
+      draw = gl.drawElements
+    const shaders = new WeakSet<WebGLShader>(),
+      programs = new WeakSet<WebGLProgram>()
+    let active = false
+    gl.shaderSource = function (shader, code) {
+      if (code.includes('uHeights') && code.includes('vSnow')) shaders.add(shader)
+      source.call(this, shader, code)
+    }
+    gl.attachShader = function (program, shader) {
+      if (shaders.has(shader)) programs.add(program)
+      attach.call(this, program, shader)
+    }
+    gl.useProgram = function (program) {
+      active = !!program && programs.has(program)
+      use.call(this, program)
+    }
+    gl.drawElements = function (mode, count, type, offset) {
+      draw.call(this, mode, count, type, offset)
+      if (active && count > 0) document.documentElement.dataset.snow = 'drawn'
+    }
+  }, JSON.stringify(s))
+  await page.goto('./')
+  await expect(page.locator('#splash')).toBeHidden({ timeout: 150000 })
+  expect(faults).toEqual([])
+  await expect(page.locator('html')).toHaveAttribute('data-snow', 'drawn')
+  expect(faults).toEqual([])
+})
+
+test('Ein einzelner Ladehänger bleibt folgenlos, dauernde Überlast senkt die Stufe', async () => {
+  const { Pace } = await import('../src/world/pace')
+  const pace = new Pace()
+  const run = (n: number, dt: number) => {
+    for (let i = 0; i < n; i++) pace.observe(dt)
+  }
+  for (const pause of [0.2, 0.4]) {
+    pace.observe(pause)
+    run(120, 1 / 60)
+    expect(pace.scale).toBe(1)
+  }
+  for (const dt of [1 / 30, 0.4]) {
+    pace.reset()
+    run(Math.ceil(0.9 / dt) + 2, dt)
+    if (dt < 0.25) expect(pace.scale).toBeLessThan(1)
+    run(75, dt)
+    expect(pace.exhausted).toBe(true)
+  }
+  pace.reset()
+  pace.fixed = true
+  run(240, 0.04)
+  expect(pace.scale).toBe(1)
+  expect(pace.exhausted).toBe(false)
+})

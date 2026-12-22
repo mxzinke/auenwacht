@@ -90,11 +90,11 @@ const EFFECTS: [&str; 8] = [
     "",
     "",
     "Felder, Reben und Hopfen gedeihen um ein Fünftel schneller. Meiler schwelen langsamer.",
-    "Kein Fischer fährt hinaus. Der Blitz sucht sich ein Dach, es sei denn, ein steinerner Turm steht in der Nähe.",
-    "Die Mühlen mahlen um ein Drittel schneller. Fischer und Bauleute warten ab.",
+    "Kein Fischer fährt hinaus, kein Jäger geht in den Wald. Der Blitz sucht sich ein Dach, es sei denn, ein steinerner Turm steht in der Nähe.",
+    "Die Mühlen mahlen um ein Drittel schneller. Fischer, Jäger und Bauleute warten ab.",
     "",
-    "Alle Träger brauchen etwas länger.",
-    "Träger kommen nur mühsam voran, Bauleute und Fischer bleiben in der Stube.",
+    "Alle Träger brauchen etwas länger. Der Jäger liest jede Spur.",
+    "Träger kommen nur mühsam voran, Bauleute, Fischer und Jäger bleiben in der Stube.",
 ];
 pub(super) fn catalog() -> serde_json::Value {
     json!({"kinds":KINDS,"effects":EFFECTS,"spire":SPIRE})
@@ -118,7 +118,8 @@ impl Sky {
             (Rain, Kind::Farm | Kind::Vineyard | Kind::Hops) => every(5),
             (Rain, Kind::Kiln) => -every(5),
             (Gale, Kind::Mill) => every(3),
-            (Thunder | Gale | Blizzard, Kind::Fisher) => -1,
+            (Snow, Kind::Hunter) => every(5),
+            (Thunder | Gale | Blizzard, Kind::Fisher | Kind::Hunter) => -1,
             _ => 0,
         }
     }
@@ -185,7 +186,7 @@ impl Sky {
 
 /// How hard the winter of a year is: 0 mild, 1 usual, 2 hard. The first is
 /// always a usual one, nobody should learn the trade in a snowdrift.
-fn winter(seed: u32, tick: u32) -> usize {
+pub(super) fn winter(seed: u32, tick: u32) -> usize {
     let year = tick / YEAR;
     if year == 0 {
         return 1;

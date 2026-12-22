@@ -33,6 +33,7 @@ export type Kind =
   | 'tannery'
   | 'weaver'
   | 'barn'
+  | 'hunter'
 /** The kinds of company that march, and the pieces the smith makes for them. */
 export type Troop = 'spear' | 'bow' | 'rider' | 'ram' | 'sword' | 'halberd' | 'crossbow' | 'gun'
 export type Job = Troop | 'shield' | 'mail' | 'keep' | 'infirmary' | 'repair' | 'cauldron'
@@ -83,7 +84,7 @@ export interface Building {
   at: Point
   path: Point[]
   rich: boolean
-  /** Fishers only: percentage of a full catch in the shared water. */
+  /** Percentage of a full catch in the shared water, or of the deer left around a hunter. */
   catch?: number
   duration: number
   left: number

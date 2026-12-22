@@ -183,6 +183,10 @@ impl SiteState {
     }
     fn bench_time(&self, winter: bool, march: bool, law: &Charters) -> u32 {
         if march && let Some(r) = law.recipe(self.kind, self.vein.unwrap_or(self.doing)) {
+            // The rarer the deer, the longer the way after them.
+            if self.kind == Kind::Hunter {
+                return r.work * 100 / self.catch.unwrap_or(100).max(1);
+            }
             return if self.rich { r.work * 2 / 3 } else { r.work };
         }
         match self.catch {
@@ -537,6 +541,9 @@ impl Town {
         if kind == Kind::Fisher && !ground.landing(at, bearing) {
             return Err("Der Steg muss aufs Wasser zeigen.".into());
         }
+        if kind == Kind::Hunter && !ground.near(at, WOODS, 6) {
+            return Err("Jäger brauchen Wald binnen sechs Schritt.".into());
+        }
         if kind == Kind::Mine && !rich {
             return Err("Wählt einen Platz binnen sieben Schritt um eine Erzader.".into());
         }
@@ -582,7 +589,7 @@ impl Town {
         let mut b = SiteState::new(kind, at, path, rich);
         b.vein = vein;
         b.bearing = Some(bearing);
-        b.catch = (kind == Kind::Fisher).then_some(100);
+        b.catch = kind.roams().then_some(100);
         b.travel = travel_time(&b.path, &self.paving);
         b.set(Phase::Arriving, b.travel);
         if slot == self.buildings.len() {
@@ -1011,6 +1018,12 @@ impl Town {
                         self.stock[good] += batch;
                         b.made += batch;
                         b.loads += 1;
+                        if b.kind == Kind::Hunter {
+                            b.catch = b.catch.map(|n| {
+                                n.saturating_sub(crate::realm::BAG)
+                                    .max(crate::realm::SCARCE)
+                            });
+                        }
                         self.produced[good] += batch;
                         b.set(Phase::Waiting, 1);
                     }

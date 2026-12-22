@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Land } from './land'
 import { snowGlow, snowNormal, snowPars } from './snow'
-import { swardHead } from './sward'
+import { snowHead } from './sward'
 
 const cell = 14
 
@@ -26,7 +26,7 @@ export class Snowfield extends T.Group {
         uFine: { value: land.fine },
         uRich: this.rich,
       })
-      const lead = 'uniform sampler2D uClouds;\n' + swardHead
+      const lead = 'uniform sampler2D uClouds;\n' + snowHead
       shader.vertexShader =
         'varying vec3 vSnow;uniform highp sampler2D uHeights;\n#define LOOK(s,p) textureLod(s,p,0.)\n' +
         lead +
@@ -72,7 +72,8 @@ export class Snowfield extends T.Group {
             `
             vec2 ground=vSnow.xz;
             float grain=texture2D(uFine,ground*.134).a-.5;
-            vec4 lies=snowAt(ground,uGround.y,false);
+            vec4 lies=snowAt(ground,uGround.y,vViewPosition.z<30.);
+            snowHeight=lies.x;
             diffuseColor.rgb=snowTint(lies,ground,grain);`
           )
           .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' + snowNormal('vSnow'))

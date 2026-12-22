@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Air } from './air'
 import { Surfaces, surface } from './surface'
 import { glassPars } from './glass'
+import { fallen } from './litter'
 
 export { Skin } from './skin'
 
@@ -131,6 +132,7 @@ export function paintKit(
         )
     shader.fragmentShader =
       'uniform vec4 uCandles[8],uWind,uGround; uniform sampler2D uStains; uniform float uLamplight,uSnow,uTime,uNight; uniform vec3 uSun,uSunlight,uMist,uZenith; float gloss,snowy=0.; varying float vPane,vRoof,vPlain,vBase,vCap; varying vec4 vPlace;\n' +
+      fallen +
       glassPars +
       'uniform sampler2D uTop; uniform mat4 uTopMatrix; uniform vec3 uTopRange;\n' +
       shader.fragmentShader
@@ -211,9 +213,21 @@ export function paintKit(
         // They slide off the taut cloth of the stalls.
         if(uGround.z>.03 && vPlace.w>0. && uSnow<.05 && floor(vMapUv*4.)!=vec2(3.,1.)){
           float ledge=max(vRoof,.75*smoothstep(.8,.97,facing));
-          vec4 lf=texture2D(uStains,vPlace.xz*1.9+vPlace.y*.37);
-          float leaf=step(1.-uGround.z*.16*ledge,lf.r*.6+lf.g*.4+.12*ledge);
-          diffuseColor.rgb=mix(diffuseColor.rgb,fract(lf.g*9.)>.5?vec3(.5,.17,.04):vec3(.6,.38,.07),leaf*.85);
+          // They gather in hollows of the wind, single ones lie further out.
+          if(ledge>.0){
+            vec4 lf=texture2D(uStains,vPlace.xz*.31+vPlace.y*.11);
+            float heap=clamp(ledge*uGround.z*(2.3*lf.r-.85),0.,1.);
+            if(heap>.01){
+              vec2 q=vPlace.xz*10.;
+              float far=smoothstep(.35,1.1,length(fwidth(q)));
+              diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.23,.07),heap*mix(.25,.6,far));
+              if(far<1.){
+                vec4 one=fallen(q,heap*1.2,false),two=fallen(mat2(.8,.6,-.6,.8)*q*1.27+7.3,heap*1.2,false);
+                diffuseColor.rgb=mix(diffuseColor.rgb,two.rgb*.8,two.a*(1.-far));
+                diffuseColor.rgb=mix(diffuseColor.rgb,one.rgb,one.a*(1.-far));
+              }
+            }
+          }
         }
         // Roofs carry a soft blanket with the tiles faintly showing through;
         // the tops of small things, walls and stones only a patchy dusting.
@@ -227,12 +241,22 @@ export function paintKit(
         }
         if(uSnow>.005 && max(roof,top)>.05){
           vec2 at=vPlace.w>0.?vPlace.xz:vec2(0.);
-          float lie=texture2D(uStains,at*.19+vPlace.y*.07).r;
-          float settled=smoothstep(.0,.18,uSnow*1.5-lie*.7+.1);
+          float settled=1.;
+          if(uSnow<.75){
+            // What is left of a thin fall clings to the joints between the
+            // tiles and frays along them; a soft edge would look like fog.
+            float lie=texture2D(uStains,at*.19+vPlace.y*.07).r*.7;
+            lie+=(texture2D(uStains,at*2.3+vPlace.y*1.1).g-.5)*.34;
+            lie+=(dot(diffuseColor.rgb,vec3(.5,.35,.15))-.12)*.9*step(.01,roof);
+            settled=smoothstep(.0,.07,uSnow*1.6-lie+.04);
+          }
           float lumps=texture2D(uStains,at*.61+vPlace.y*.13).g;
-          float fine=texture2D(uStains,at*1.7+vPlace.y*.31).r*.6+lumps*.4;
-          // A thin veil, thicker in soft patches; the thing shows through.
-          float dusting=(.2+.28*smoothstep(.3,.75,fine))*min(1.,uSnow*1.6);
+          float dusting=0.;
+          if(roof<1.){
+            float fine=texture2D(uStains,at*1.7+vPlace.y*.31).r*.6+lumps*.4;
+            // A thin veil, thicker in soft patches; the thing shows through.
+            dusting=(.2+.28*smoothstep(.3,.75,fine))*min(1.,uSnow*1.6);
+          }
           float blanket=roof*(.8+.2*smoothstep(.25,.6,lumps));
           snowy=settled*max(blanket,top*dusting*(1.-roof));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.665,.675,.69)*(.95+.08*lumps),snowy);

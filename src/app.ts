@@ -52,7 +52,7 @@ import {
 } from './ui/settings'
 import { Girdle } from './ui/ring'
 import { fortType, lineTool, anchorIssue, labelAt, snap } from './ui/field'
-import { buildingName, shoal } from './ui/panels'
+import { buildingName, deer, shoal } from './ui/panels'
 import { describe } from './ui/icons'
 import { doorOf, newDesk, readDesk, type Desk, type Door } from './ui/doors'
 import { entrusted, heralded, isAdvice, settled, unfoldAdvice, type Matter } from './ui/post'
@@ -1153,7 +1153,7 @@ export class App {
         (b.vein != null
           ? metals[b.vein] + 'ader · '
           : b.catch
-            ? shoal(b.catch) + ' · '
+            ? (b.kind === 'hunter' ? deer : shoal)(b.catch) + ' · '
             : groundNote(b.kind, b.rich)
               ? groundNote(b.kind, b.rich).split(' · ')[0] + ' · '
               : '') +

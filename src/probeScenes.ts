@@ -11,6 +11,7 @@ export const views = [
   { name: 'See', x: 4, z: -15, distance: 17, yaw: 0.6, tilt: 0.36 },
   { name: 'Angriff', x: -6, z: 26, distance: 26, yaw: 0.25, tilt: 0.6 },
   { name: 'Regen', x: -6, z: 13, distance: 46, yaw: 0.35, tilt: 0.53 },
+  { name: 'Tiefschnee', x: -6, z: 3, distance: 13, yaw: 0.5, tilt: 0.42 },
 ]
 export function village(s: State): State {
   const small = structuredClone(s)
@@ -94,10 +95,28 @@ export function attack(s: State): State {
   }
 }
 
+export function winter(s: State): State {
+  const realm = s.realm!
+  return {
+    ...s,
+    realm: {
+      ...realm,
+      sky: { ...realm.sky!, kind: 'snow', snow: 90, wet: 0, since: s.tick - 1100, until: s.tick + 1500 },
+    },
+  }
+}
+
 export function prepare(world: World, index: number) {
   const { name, ...camera } = views[index]
   Object.assign(world.goal, camera)
   world.updateCamera(0, true)
+  if (name === 'Tiefschnee') {
+    // Start with snow already settled, without the studio forecast that
+    // bypasses the chronicle's sky. Otherwise it takes 22 s to accumulate.
+    world.forecast = undefined
+    world.climate.depth = 0.9
+    return
+  }
   world.forecast = name === 'Regen' ? { cloud: 1, rain: 1, wet: 1 } : { cloud: 0.1, rain: 0, wet: 0 }
 }
 

@@ -68,6 +68,8 @@ export const descriptions: Record<Kind, string> = {
   bakery: 'Backt aus einem Sack Mehl zwei Brote. Das gibt zwei Speise für Dorf und Wache.',
   fisher:
     'Fängt Speise ohne Korn und Mehl. Baut ans Ufer. Hütten am selben Wasser teilen sich den Fang, im Winter bremst das Eis.',
+  hunter:
+    'Bringt Wildbret oder Felle aus dem Wald. Wird zu viel gejagt, werden die Wege länger. Hält Wölfe von den Herden fern.',
   house: 'Schafft Platz für vier weitere Bewohner.',
   gable: 'Sechs Wohnplätze auf zwei Geschossen. Setzt bis zu acht Häuser Wand an Wand. Die Türen zeigen zur Gasse.',
   woodcutter: 'Liefert vier Stämme pro Fuhre. In Waldnähe geht das Fällen schneller.',
@@ -196,6 +198,8 @@ function workState(b: Building, a: App) {
 /** The same words on the plan and at the finished hut. */
 export const shoal = (n: number) =>
   n >= 100 ? 'Reiches Fischwasser' : n >= 60 ? `Guter Fang · ${n} von 100` : `Karger Fang · ${n} von 100`
+/** What is left of the deer around a lodge. */
+export const deer = (n: number) => (n >= 85 ? 'Reicher Wald' : (n >= 50 ? 'Wild ' : 'Wenig Wild · ') + n + ' von 100')
 function watch(a: App, site: number) {
   const at = a.town.buildings[site]!.at
   const guard = a.units.find(u => u.station === site)
@@ -327,7 +331,9 @@ function site(a: App) {
   if (workState(b, a) === 'Lager voll' && a.state.realm) html += fullWay(a)
   html += masterLine(a, b, sel.index)
   if (plan.recipes.length) {
-    const place = [groundNote(k, b.rich), stenchNote(a, k, b.at)].filter(Boolean).join(' · ')
+    const place = [b.catch ? deer(b.catch) : groundNote(k, b.rich), stenchNote(a, k, b.at)]
+      .filter(Boolean)
+      .join(' · ')
     if (place && k !== 'farm') html += `<div class="detail"><strong>${place}</strong></div>`
     html += workshop(a, b, sel.index)
   } else if (plan.output !== null) {

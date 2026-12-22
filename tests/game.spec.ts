@@ -125,7 +125,11 @@ test('PWA behält Spiel, Engine und Schriften bei einem Offline-Neustart', async
   expect(failures).toEqual([])
 })
 
-test('iPad mit Schreibtischansicht · Wappen, Hochformat, Querformat und Hausbau', async ({ browser, baseURL }) => {
+test('iPad mit Schreibtischansicht · Wappen, Hochformat, Querformat und Hausbau', async ({
+  browser,
+  browserName,
+  baseURL,
+}) => {
   const ctx = await browser.newContext({
     hasTouch: true,
     viewport: { width: 820, height: 1180 },
@@ -169,13 +173,15 @@ test('iPad mit Schreibtischansicht · Wappen, Hochformat, Querformat und Hausbau
     // A long touch explains the plan without selecting it on release.
     const plan = button(page, 'tool:house')
     const box = (await plan.boundingBox())!
-    const finger = await page.context().newCDPSession(page)
-    await finger.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [{ x: box.x + box.width / 2, y: box.y + 32 }],
-    })
+    const at = { x: box.x + box.width / 2, y: box.y + 32 }
+    // Only Chromium can hold a real finger down.
+    const finger = browserName === 'chromium' ? await page.context().newCDPSession(page) : null
+    const touch = { pointerType: 'touch', isPrimary: true, bubbles: true, clientX: at.x, clientY: at.y }
+    if (finger) await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] })
+    else await plan.dispatchEvent('pointerdown', touch)
     await expect(page.locator('#tip.visible')).toHaveText('Vier Wohnplätze.')
-    await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    if (finger) await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    else await plan.dispatchEvent('pointerup', touch)
     await expect(page.locator('#tools')).toBeHidden()
     await plan.tap()
     await expect(page.locator('#tools')).toContainText('Wohnhaus')

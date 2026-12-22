@@ -147,6 +147,8 @@ const painted: Record<number, string> = {
 /** Pieces of the drill ground and the gun founders that are no wares. */
 const gear = {
   gun: `<path d="M5 17 27 9l3 7-22 8Z" fill="#5e6167" ${ink}/><path d="M27 9l5-1 1 6-3 2Z" fill="#43464b" ${ink}/><circle cx="13" cy="27" r="6" fill="#8b5a32" ${ink}/><circle cx="13" cy="27" r="1.6" fill="#432919"/><path d="M13 21v12M7 27h12" stroke="#5c3a1e" stroke-width="1.2"/>`,
+  antlers:
+    '<path d="M19 33V21M19 23Q9 22 8 8M9.500 16Q5 15 4 10M12 20Q7 21 5 18M19 23Q29 22 30 8M28.500 16Q33 15 34 10M26 20Q31 21 33 18" fill="none" stroke="#5a3c12" stroke-width="5" stroke-linecap="round"/><path d="M19 33V21M19 23Q9 22 8 8M9.500 16Q5 15 4 10M12 20Q7 21 5 18M19 23Q29 22 30 8M28.500 16Q33 15 34 10M26 20Q31 21 33 18" fill="none" stroke="#e8c88e" stroke-width="2.4" stroke-linecap="round"/>',
   cross:
     '<path d="M16 3h6v9h9v6h-9v17h-6V18H7v-6h9Z" fill="#e0b54a" stroke="#5a3c12" stroke-width="1.6" stroke-linejoin="round"/>',
 }
@@ -171,6 +173,7 @@ const badged: Partial<Record<Kind, [Kind, string]>> = {
   tannery: ['house', painted[25]],
   weaver: ['house', painted[26]],
   barn: ['gable', painted[2]],
+  hunter: ['woodcutter', gear.antlers],
 }
 const sheet = [
   'woodcutter',

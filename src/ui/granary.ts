@@ -134,8 +134,8 @@ export function hungerCard(a: App) {
     action('panel:trade', 'Speise kaufen', 'Speise kaufen', 'choice', false, 'Zum Markt') +
     action(
       'build-at:' + (fishers ? 'fisher' : 'farm'),
-      'Fischer oder Kornhof bauen',
-      'Fischer oder Kornhof',
+      'Fischer, Jäger oder Kornhof bauen',
+      'Fischer oder Jäger',
       'choice',
       false,
       'Zum Baumenü'

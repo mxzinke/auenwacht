@@ -67,6 +67,10 @@ import * as W from './weapons'
 import * as S from './smocks'
 import { marker } from './outline'
 import { Fumes } from './fumes'
+import { Humans } from './human'
+import type { Stance } from './humanPose'
+import { attire, type Attire } from './humanAttire'
+import { identify } from '../folk/identity'
 import { growth } from './linden'
 import { tourneySword } from './fair'
 import { bend, bounce, gesture as pose, Group, personKey, Roster, type Mime } from '../folk/roster'
@@ -132,9 +136,16 @@ const into = (since: number, a: number, b: number, w = 5) =>
 const CASTLE_GATE = 2.6
 /** Ticks a missile is in the air. */
 const flight = (arm: string) => (arm === 'arrow' ? 6 : arm === 'bolt' ? 4 : arm === 'ball' ? 5 : 1)
-const off = new T.Object3D(),
+// Compose joints directly. Object3D would convert every joint quaternion
+// back to Euler angles, although only its matrix goes to the instance.
+const offsetMatrix = new T.Matrix4(),
+  offsetPosition = new T.Vector3(),
+  offsetScale = new T.Vector3(),
+  offsetRotation = new T.Quaternion(),
+  offsetAngles = new T.Euler(),
   base = new T.Object3D(),
-  matrix = new T.Matrix4()
+  matrix = new T.Matrix4(),
+  seat = new T.Vector3()
 
 /** Articulated parts are re-used, one instanced draw per distinct part. */
 const down = new T.Vector3(0, -1, 0),
@@ -196,8 +207,8 @@ export class Part {
     m.setMatrixAt(m.count++, matrix)
   }
   private put() {
-    off.updateMatrix()
-    matrix.multiplyMatrices(base.matrix, off.matrix)
+    offsetMatrix.compose(offsetPosition, offsetRotation, offsetScale)
+    matrix.multiplyMatrices(base.matrix, offsetMatrix)
     bounds.copy(this.geometry.boundingSphere!).applyMatrix4(matrix)
     const { view, sunlight, mirror } = this.parent
     if (!view || view.intersectsSphere(bounds)) this.insert(this.mesh)
@@ -205,18 +216,18 @@ export class Part {
     if (mirror?.intersectsSphere(bounds)) this.insert((this.reflected ??= this.batch(mirrorLayer)))
   }
   emit(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1, sy = s, sz = s) {
-    off.position.set(x, y, z)
-    off.rotation.set(rx, ry, rz)
-    off.scale.set(s, sy, sz)
+    offsetPosition.set(x, y, z)
+    offsetRotation.setFromEuler(offsetAngles.set(rx, ry, rz))
+    offsetScale.set(s, sy, sz)
     this.put()
   }
   joint(x: number, y: number, z: number, endX: number, endY: number, endZ: number, length: number) {
-    off.position.set(x, y, z)
+    offsetPosition.set(x, y, z)
     const v = bone.set(endX - x, endY - y, endZ - z)
     const d = v.length()
     if (d < 1e-5) return
-    off.scale.set(1, d / length, 1)
-    off.quaternion.setFromUnitVectors(down, v.multiplyScalar(1 / d))
+    offsetScale.set(1, d / length, 1)
+    offsetRotation.setFromUnitVectors(down, v.multiplyScalar(1 / d))
     this.put()
   }
 }
@@ -443,6 +454,7 @@ const freight: Partial<Record<Building['kind'], number>> = {
   vineyard: S.Load.Grapes,
   press: S.Load.Wine,
   sheepfold: S.Load.Wool,
+  hunter: S.Load.Hides,
   tannery: S.Load.Leather,
   weaver: S.Load.Cloth,
 }
@@ -464,6 +476,7 @@ const smocks: Partial<Record<Kind, { c: number; n: [number, number]; apron?: num
   tavern: { c: 0x7a2e2a, n: [8, 1], apron: 0xf1e6cc },
   vineyard: { c: 0x5e4660, n: [6, 0] },
   sheepfold: { c: 0x8a7b64, n: [2, 4], head: 'pilgrim' },
+  hunter: { c: 0x3f5232, n: [2, 0] },
   tannery: { c: 0x5f5446, n: [2, 8], apron: 0x5a3520 },
   weaver: { c: 0x3e5a7a, n: [1, 7] },
 }
@@ -632,6 +645,9 @@ function settle(state: State) {
   return spots
 }
 
+/** Skinned people posed per frame by quality; past it only the near ones. */
+const HUMAN_BUDGET = [0, 60, 110, 160]
+
 export class People {
   group = new Cast()
   readonly colours = new T.Group()
@@ -740,6 +756,17 @@ export class People {
   private readonly outfits = new Map<string, Wardrobe>()
   private readonly dyed = new Map<string, Part>()
   readonly fumes: Fumes
+  /** Skinned people from scripts/people, once loaded; the parts below stay for
+   * the lowest quality and until then. */
+  readonly humans: Humans
+  private rec?: Stance
+  private useHumans = false
+  private humansAsked = false
+  private humanBudget = 0
+  /** on the plainer qualities only the near become skinned people */
+  private humansFar = false
+  private readonly folk = new Map<number, Attire | null>()
+  private card?: Parameters<typeof identify>[2]
   private war: Record<string, Part>
   /** The models of the houses, by town * 1000 + site, for roofs on fire. */
   readonly roofs = new Map<number, T.Object3D>()
@@ -789,6 +816,7 @@ export class People {
       return part
     }
     this.make = make
+    this.humans = new Humans(this.group)
     this.fumes = new Fumes(plume)
     this.group.add(this.fumes)
     this.shade = new T.MeshBasicMaterial({
@@ -1039,6 +1067,7 @@ export class People {
   // bend points out and back, then gets projected perpendicular to the arm.
   // This keeps a hand on its shaft or basket even halfway through a blow.
   private armouredLimb(armoured: boolean, d: number, x: number, y: number, z: number) {
+    if (this.rec) return this.rec.hand(d, x, y, z)
     const kit = this.limbs[armoured ? 1 : 0]
     const sx = d * 0.139,
       sy = shoulderHeight,
@@ -1065,6 +1094,7 @@ export class People {
     const x = d * 0.061
     const z = d * stride
     const vertical = 0.047 + lift + drop + slant - hipHeight
+    if (this.rec) return this.rec.foot(d, x, hipHeight + vertical, z, -z * lift * 21 + pitch, lift)
     const length = Math.hypot(vertical, z)
     const bend = Math.sqrt(Math.max(0, strideLength ** 2 - length * length * 0.25))
     // The knee is in front of the hip–ankle line. Lift the heel before
@@ -1126,6 +1156,21 @@ export class People {
     this.crowd.push(...p)
     const scale = size * (small ? 0.64 : 1) * (soldier ? 1.071 + 0.021 * (n % 3) : 0.923 + 0.029 * (n % 4))
     if (who) this.roster.add(who, p[0], y, p[1], yaw, scale * (seated ? 0.79 : small ? 1.06 : 1), n)
+    // Keep selection and avoidance live. Cull before choosing attire,
+    // solving limbs or building even the shadow disc. A wield callback
+    // may also emit particles at a distant fire and must still run.
+    if (!wield && !lit && !tool) {
+      const { view, sunlight, mirror } = this.group
+      bounds.center.set(p[0], y + 0.55, p[1])
+      bounds.radius = 3.5 * Math.max(1, scale)
+      if (
+        view &&
+        !view.intersectsSphere(bounds) &&
+        !sunlight?.intersectsSphere(bounds) &&
+        !mirror?.intersectsSphere(bounds)
+      )
+        return
+    }
     if (!mime && !soldier && this.clock < this.cheering && !seated && load === undefined && !tool) {
       mime = 'cheer'
       t = this.clock + n * 0.37
@@ -1143,29 +1188,17 @@ export class People {
     const stride = reach * pace * (Math.asin(step) * 0.525 + step * 0.175)
     const drop = 1.169 * stride * stride + crouch
     const swing = tool ? Math.max(0, Math.sin(t * 4.8 + n)) ** 0.45 : 0
-    const distant = distance > this.finery && !guest && !seated && clothes.distant
+    const rec = (this.rec = this.humane(who, n, clothes, soldier, costume, small, distance))
+    const distant = !rec && distance > this.finery && !guest && !seated && clothes.distant
     frame(p[0], y + 0.034, p[1], yaw)
     this.shadow.emit(0, 0, 0, 0, 0, 0, 0.607, 0.6, 0.495)
     const hop = mime ? bounce(mime, t) : 0
     frame(p[0], y - drop * scale + hop * scale - (seated ? 0.187 : 0) + fall * 0.06, p[1], yaw, scale, -fall)
+    if (rec) Object.assign(rec, { x: p[0], y, z: p[1], yaw, scale, fall, hop, look: n, seated, distance })
     if (soldier) this.outline(soldier, clothes.body)
     if (lit) {
       this.halo.emit(0, 0.05, 0.32, 0, 0, 0, 3.4, 1, 3.4)
       this.props.lamp.emit(-0.183, 0.4, 0.08)
-    }
-    // Keep the roster, crowd, shadow disc and lamps above. Skip the
-    // individual joints and loads if no pass can see even a handcart.
-    if (!soldier && !wield && !tool) {
-      const { view, sunlight, mirror } = this.group
-      bounds.center.set(p[0], y + 0.55, p[1])
-      bounds.radius = 3.5 * Math.max(1, scale)
-      if (
-        view &&
-        !view.intersectsSphere(bounds) &&
-        !sunlight?.intersectsSphere(bounds) &&
-        !mirror?.intersectsSphere(bounds)
-      )
-        return
     }
     if (distant) {
       distant.emit()
@@ -1181,7 +1214,8 @@ export class People {
       return
     }
     const walking = Math.min(1, pace)
-    if (seated)
+    if (seated && rec) for (const d of [1, -1]) rec.foot(d, 0.085 * d, 0.047 + drop, 0.231, 0, 0)
+    else if (seated)
       for (const d of [1, -1]) {
         this.kit.thigh.joint(0.064 * d, hipHeight, 0, 0.081 * d, hipHeight - 0.013, 0.199, strideLength)
         this.kit.boot.joint(0.081 * d, hipHeight - 0.013, 0.199, 0.085 * d, hipHeight - 0.208, 0.231, 0.199)
@@ -1206,7 +1240,7 @@ export class People {
       }
     // Swing the hem independently of the blouse. Keep the waistband
     // level, let the leading foot draw cloth over its shin and toe.
-    if (clothes.skirt && !seated) {
+    if (clothes.skirt && !seated && !rec) {
       const step = Math.abs(stride)
       clothes.skirt.emit(0, drop, 0, -0.074 * step, -stride * 1.35, 0, 1, 1 - drop / 0.533, 1 + step * 1.12)
     }
@@ -1241,37 +1275,45 @@ export class People {
     base.matrix.multiply(matrix.makeRotationZ(sway))
     base.matrix.multiply(matrix.makeTranslation(0, -waist, 0))
     if (soldier?.kind === 'bow') this.gear.quiver.emit()
-    // A hood or a cloth over the head against rain and snow.
+    // A hood or a cloth over the head against rain and snow. The new people
+    // bring their own.
     const sheltered = this.wet > 0.35 && !soldier && (!costume || costume.role === 'citizen')
-    if (!soldier && !costume && (this.land.season.value === 3 || (sheltered && n % 2 === 0))) this.gear.hood.emit()
-    else if (sheltered) this.craft.shawls[n % 3].emit()
-    if (this.coats && !soldier && (!costume || costume.role === 'citizen')) this.cloaks[n % 3].emit()
-    clothes.body.emit(0, 0, 0, 0, 0, 0, 1, 1 + breathing * 0.0045, 1 + breathing * 0.006)
+    if (!rec) {
+      if (!soldier && !costume && (this.land.season.value === 3 || (sheltered && n % 2 === 0))) this.gear.hood.emit()
+      else if (sheltered) this.craft.shawls[n % 3].emit()
+      if (this.coats && !soldier && (!costume || costume.role === 'citizen')) this.cloaks[n % 3].emit()
+      clothes.body.emit(0, 0, 0, 0, 0, 0, 1, 1 + breathing * 0.0045, 1 + breathing * 0.006)
+    }
     const look = 0.146 * Math.sin(t * 0.86 + n * 4.708) + 0.049 * Math.sin(t * 1.24 + n)
     const nod =
         0.041 * breathing - 0.74 * lean + (tool ? 0.126 : 0) + (mime ? 0.055 * Math.sin(t * 7.1) * settle : 0) - gaze,
       turn = look * (guard ? 0.79 : 1) * (1 - 0.7 * settle),
       tip = -sway * 0.46 + (mime === 'think' ? 0.13 * settle : 0)
-    clothes.heads[n % clothes.heads.length].emit(
-      0,
-      neckHeight + 0.003 * breathing,
-      0.005,
-      nod,
-      turn,
-      tip,
-      small ? 1.31 : 1
-    )
-    crest?.emit(0, neckHeight + 0.003 * breathing, 0.005, nod, turn, tip)
+    if (rec) Object.assign(rec, { nod, turn, tip, lean, sway, breathing, drop, walking })
+    else
+      clothes.heads[n % clothes.heads.length].emit(
+        0,
+        neckHeight + 0.003 * breathing,
+        0.005,
+        nod,
+        turn,
+        tip,
+        small ? 1.31 : 1
+      )
+    if (!rec) crest?.emit(0, neckHeight + 0.003 * breathing, 0.005, nod, turn, tip)
     if (load !== undefined && load !== 12 && load !== 13) this.burden(load).emit()
     // Whoever carries a weapon or a tool talks with the other hand.
     const free = tool || soldier || lit ? -1 : 1
-    if (soldier?.mail) this.kit.mail.emit()
+    if (soldier?.mail && !rec) this.kit.mail.emit()
     const hands = wield?.(strike, breathing, step * pace, lean, drop, distance > this.finery)
     for (const d of [1, -1]) {
       const advance = step * pace
       let x = d * 0.173,
         y = 0.388 + 0.024 * advance * advance,
         z = 0.041 - d * 0.118 * advance
+      const x0 = x,
+        y0 = y,
+        z0 = z
       const held = hands?.[d === 1 ? 0 : 1]
       if (held) [x, y, z] = held
       else if (hands) {
@@ -1362,6 +1404,8 @@ export class People {
         y = 0.591 + 0.095 * strike
         z = 0.086 + 0.101 * strike
       }
+      // a hand sent somewhere by a tool, weapon or shield grips
+      const grip = x !== x0 || y !== y0 || z !== z0
       if (gesture > 0 && !tourney) {
         x = d * (0.191 + 0.081 * Math.sin(gesture))
         z = (costume ? 0.28 : 0.242) * Math.sin(gesture)
@@ -1401,8 +1445,64 @@ export class People {
         y = mix(y, h.y, settle)
         z = mix(z, h.z, settle)
       }
+      if (rec) rec.held[d > 0 ? 0 : 1] = !!(held || load !== undefined || (d === 1 && (tool || lit)) || grip)
       this.armouredLimb(guard, d, x, y, z)
     }
+    if (rec) {
+      this.humans.commit(this.eye)
+      this.rec = undefined
+    }
+  }
+  /** Ordinary grown townsfolk become skinned people: the card decides
+   * whether it is a man or a woman, children and the old stay as they were. */
+  private humane(
+    who: number,
+    n: number,
+    clothes: Wardrobe,
+    soldier?: Squad,
+    costume?: Wardrobe,
+    small = false,
+    distance = 0
+  ) {
+    if (!this.useHumans) return undefined
+    // a whole army far off would cost too much: past the budget the distant
+    // stay the old small figures (docs/LEISTUNG.md)
+    if (distance > this.finery && (!this.humansFar || this.humans.used >= this.humanBudget)) return undefined
+    if (this.humans.used >= this.humanBudget && distance > 144) return undefined
+    const vogt = !!costume && costume === this.vogt,
+      master = !!costume && this.masters.includes(costume)
+    if (!soldier && !vogt && !master && (clothes.role !== 'citizen' || clothes.armoured)) return undefined
+    // soldiers by livery and place in the company, not by the townsfolk's key
+    const id = soldier ? -100000 - this.herald * 1000 - n : who || -1 - n
+    let dress = this.folk.get(id)
+    if (dress === undefined && soldier) {
+      const h = heralds[this.herald]
+      // robbers and night visitors in what they have, the rest in padded coats
+      dress = attire(n, false, '', id, 'grown', h.ragged || h.dark ? undefined : 'soldier', h.coat)
+      this.folk.set(id, dress)
+    } else if (dress === undefined && (vogt || master)) {
+      const female = master && this.masters.indexOf(costume!) === 3
+      dress = attire(n, female, '', who || n, 'grown', vogt ? 'vogt' : 'master', vogt ? 0x5a2a5c : undefined)
+      this.folk.set(id, dress)
+    } else if (dress === undefined) {
+      let p: ReturnType<typeof identify> | undefined
+      try {
+        p = who && this.card ? identify(who, n, this.card) : undefined
+      } catch {
+        p = undefined
+      }
+      const age =
+        small || p?.age === 'child' ? 'child' : p?.age === 'old' || this.elders.includes(costume!) ? 'old' : 'grown'
+      dress = attire(n, p ? p.female : n % 2 === 1, p?.craft, who, age)
+      this.folk.set(id, dress)
+    }
+    if (!dress) return undefined
+    const s = this.humans.stance
+    s.reset()
+    s.kind = dress.female ? 1 : 0
+    s.attire = dress
+    s.key = who
+    return s
   }
 
   private walk(
@@ -1458,11 +1558,20 @@ export class People {
       nose = this.land.walk(p[0] + f, p[1] + b)
     const pitch = clamp(Math.atan2(rear - nose, 0.96), -0.405, 0.405)
     frame(p[0], (nose + rear) * 0.5 + 0.017 + rise, p[1], yaw, 1, pitch)
+    const dy = stride * 0.015 * Math.sin(phase)
+    // the rider as a skinned person: pelvis in the saddle, his own legs
+    const ground = (nose + rear) * 0.5 + 0.017 + rise
+    const distance = (this.eye.x - p[0]) ** 2 + (this.eye.z - p[1]) ** 2 + (this.eye.y - ground - 1.2) ** 2
+    const rec = this.humane(0, rank, this.outfit('rider', l), u, undefined, false, distance)
+    const sc = 1.088,
+      pelvis = 0.5,
+      root = 1.19 + dy - pelvis * sc
+    if (rec) seat.set(0, root, 0).applyMatrix4(base.matrix)
     this.shadow.emit(0, 0.025 - rise, 0, 0, 0, 0, 1.08, 1, 1.98)
     gait(h, this.land, t + offset, phase, stride, fast ? 'canter' : 'trot')
-    const dy = stride * 0.015 * Math.sin(phase)
     h.rider.emit(0, dy)
-    if (u.mail) h.mail.emit(0, dy)
+    if (!rec) h.legs.emit(0, dy)
+    if (u.mail && !rec) h.mail.emit(0, dy)
     if (u.shield) h.shield.emit(0, dy)
     h.lance.emit(
       LANCE_GRIP[0],
@@ -1475,6 +1584,18 @@ export class People {
     // Lean from the hip, leaving boots in stirrups and both hands on
     // their real grips. Transform targets back through the same rotation.
     const lean = 0.035 + couch * 0.294 + stride * 0.033 * Math.sin(phase + 0.2)
+    const turn = (0.097 * Math.sin(t * 0.86 + offset) + 0.081 * (rank === 1 ? -1 : rank === 2 ? 1 : 0)) * (1 - couch)
+    if (rec) {
+      Object.assign(rec, { x: seat.x, y: seat.y + pitch * 0.06, z: seat.z, yaw, scale: sc, fall: -pitch, look: rank })
+      Object.assign(rec, { mount: pelvis, lean, turn, nod: -lean * 0.76, walking: 0, drop: 0, distance })
+      // boots in the stirrups, the lance fist and the rein hand, in the
+      // rider's own frame
+      for (const d of [1, -1]) rec.foot(d, (d * 0.35) / sc, (0.82 - root) / sc, 0.04 / sc, 0, 0)
+      rec.hand(1, LANCE_GRIP[0] / sc, (LANCE_GRIP[1] + dy - root) / sc, LANCE_GRIP[2] / sc)
+      rec.hand(-1, -0.07 / sc, (1.2 + dy - root) / sc, 0.2 / sc)
+      rec.held[0] = rec.held[1] = true
+      this.humans.commit(this.eye)
+    }
     const hip = 1.183 + dy,
       scale = 1.088,
       waist = 0.453
@@ -1483,9 +1604,9 @@ export class People {
     base.matrix.multiply(matrix.makeScale(scale, scale, scale))
     base.matrix.multiply(matrix.makeTranslation(0, -waist, 0))
     const clothes = this.outfit('rider', l)
-    clothes.body.emit()
     this.outline(u, clothes.body)
-    const turn = (0.097 * Math.sin(t * 0.86 + offset) + 0.081 * (rank === 1 ? -1 : rank === 2 ? 1 : 0)) * (1 - couch)
+    if (rec) return
+    clothes.body.emit()
     clothes.heads[rank % clothes.heads.length].emit(
       0,
       neckHeight,
@@ -3244,6 +3365,7 @@ export class People {
       .join('|')
     if (key === this.lastPaths) return
     this.lastPaths = key
+    this.folk.clear()
     this.wander = []
     this.spots = settle(state)
     this.steps = state.towns.map(t => t.buildings.map(b => (b ? doorstep(b) : [])))
@@ -3709,6 +3831,21 @@ export class People {
     this.range = (far + 3) ** 2
     this.finery = [17, 26, 38, 53][craft] ** 2
     for (const part of this.parts) part.reset()
+    this.useHumans = craft > 0 && this.humans.active
+    // the people's pack only once a quality shows them, and when idle, so
+    // the cold start is no longer and the plainest quality never loads it
+    if (craft > 0 && !this.humansAsked) {
+      this.humansAsked = true
+      const go = () => void this.humans.load().catch(e => console.warn('people', e))
+      setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 4000 }) : go()), 1500)
+    }
+    this.humanBudget = HUMAN_BUDGET[craft]
+    this.humansFar = craft >= 2
+    this.card = { state, march: this.land.march ?? null, side: 0, homeName: '', night: 0 }
+    this.humans.view = visibility?.view
+    this.humans.sunlight = cast ? visibility?.sunlight : undefined
+    this.humans.mirror = visibility?.reflected
+    this.humans.begin(Math.max(dt, Math.abs(tick - this.lastTick) * 0.1))
     for (const m of this.outlines) m.mesh.count = 0
     this.crowd.length = 0
     const t = tick * 0.1
@@ -3947,6 +4084,7 @@ export class People {
     this.ring()
     this.fumes.update(this.clock, this.span, this.group.view)
     for (const part of this.parts) part.finish()
+    this.humans.finish()
     for (const m of this.outlines) m.finish()
   }
   dispose() {
@@ -3954,6 +4092,7 @@ export class People {
     this.glow.dispose()
     for (const m of this.outlines) (m.mesh.material as T.Material).dispose()
     this.form.dispose()
+    this.humans.dispose()
     this.fumes.dispose()
   }
 }
