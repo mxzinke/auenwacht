@@ -187,7 +187,8 @@ export class App {
       }
     }
     this.applySound()
-    for (const ev of ['pointerdown', 'keydown'])
+    // A finger only counts as a gesture once it lifts.
+    for (const ev of ['pointerdown', 'pointerup', 'keydown'])
       window.addEventListener(
         ev,
         () => {
@@ -483,7 +484,7 @@ export class App {
     this.sound.cue('warning')
   }
   balance(name: string, value: number) {
-    if (!['land', 'signals', 'song'].includes(name) || !Number.isFinite(value)) return
+    if (!['land', 'signals', 'song', 'voices'].includes(name) || !Number.isFinite(value)) return
     this.settings.mix[name as keyof Mix] = clamp(Math.round(value), 0, 100)
     this.sound.mix(this.settings.mix)
     persist(this.settings)
@@ -658,9 +659,9 @@ export class App {
     )
     this.hud.paint()
     if (this.settings.sound && now - this.lastListen > 245) {
-      const { near, river, battle } = hearing(w, s)
+      const { near, river, battle, around } = hearing(w, s, tick, speed, sun.angle)
       this.lastListen = now
-      this.sound.setScene(river, battle, this.night, near)
+      this.sound.setScene(river, battle, this.night, near, around)
     }
   }
   private async command(cmd: Command): Promise<boolean> {

@@ -162,7 +162,6 @@ const LEVEL = {
   rooster: 0.045,
   band: 0.16,
   sheep: 0.04,
-  cow: 0.04,
   goose: 0.03,
 }
 
@@ -788,18 +787,10 @@ export class Soundings {
   }
 
   private pasture(start: number): number {
-    const cow = chance(0.4)
     let end = start
-    for (let i = 1 + Math.floor(random(0, cow ? 1.3 : 2.6)); i > 0; i--) {
-      const level = (cow ? LEVEL.cow : LEVEL.sheep) * random(0.5, 1)
-      end = this.play(
-        'herd',
-        cow ? 'cow' : 'sheep',
-        end + random(0, 1.4),
-        level,
-        random(0.92, 1.08),
-        random(-0.7, 0.7)
-      )
+    for (let i = 1 + Math.floor(random(0, 2.6)); i > 0; i--) {
+      const level = LEVEL.sheep * random(0.5, 1)
+      end = this.play('herd', 'sheep', end + random(0, 1.4), level, random(0.92, 1.08), random(-0.7, 0.7))
     }
     return end
   }

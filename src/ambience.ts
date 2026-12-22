@@ -71,6 +71,7 @@ export class Ambience {
   private readonly far: BiquadFilterNode
   private last = 0
   private nextCall = 0
+  private nextThunder = 0
   /** Layers that have arrived; the synthesised wind and water step back for them. */
   readonly present = new Set<Bed>()
   constructor(
@@ -85,7 +86,7 @@ export class Ambience {
 
   /** Call about once a second. */
   update(near: Near, a: Surroundings, river: number, night: number, battle: boolean) {
-    const { season, height, wood, rain } = a
+    const { season, height, wood, rain, snow } = a
     const winter = season === 3,
       autumn = season === 2
     const day = 1 - clamp(night * 1.6),
@@ -93,20 +94,21 @@ export class Ambience {
       // High above, single birds blur into air.
       low = 1 - 0.7 * height
     const life = [1, 0.8, 0.35, 0.08][season ?? 0]
-    const dim = winter ? 0.75 : 1
+    // Snow swallows sound, and falling snow most of all.
+    const dim = (winter ? 0.75 : 1) * (1 - 0.4 * snow)
     const early = morning(a) && night > 0.03 ? 1 : 0
     const want: Record<Bed, number> = {
       brook: a.lake ? 0 : river ** 1.4 * (winter ? 0.6 : 1),
       lake: a.lake ? river ** 1.3 * (winter ? 0.4 : 1) : 0,
       wind: (0.35 + 0.55 * height) * (winter ? 0.5 : 1),
-      gale: winter ? 0.55 + 0.45 * height : rain * 0.35,
+      gale: winter ? (0.5 + 0.4 * height) * (1 - 0.5 * snow) : rain * 0.4,
       leaves: winter ? 0 : wood * (autumn ? 1 : 0.8) * (1 - 0.6 * height),
       dawn: early * life * low * calm * clamp(1.4 - night) * (1 - rain),
       birds: (1 - early) * day * life * low * calm * (0.45 + 0.55 * wood) * (1 - 0.8 * rain),
       crickets: clamp(night * 1.5 - 0.35) * [0.4, 1, 0.45, 0][season ?? 1] * low * calm * (1 - rain),
       frogs: a.lake || river > 0.5 ? clamp(night * 2 - 0.8) * [1, 0.7, 0, 0][season ?? 1] * river * calm : 0,
-      rain,
-      murmur: (near.market?.gain ?? 0) * (1 - 0.9 * clamp(night)) * calm,
+      rain: rain ** 0.8 * (1 - 0.35 * height),
+      murmur: (near.market?.gain ?? 0) * (1 - 0.9 * clamp(night)) * (1 - 0.6 * rain) * calm,
       millstones: near.mill?.gain ?? 0,
       forgefire: near.forge?.gain ?? 0,
       bonfire: near.fest?.gain ?? 0,
@@ -122,7 +124,8 @@ export class Ambience {
     for (const bed of Object.keys(LEVEL) as Bed[])
       this.set(bed, want[bed] * LEVEL[bed] * dim, pans[bed] ?? 0, now, pans[bed] === undefined ? 1.6 : 0.5)
     this.recordings.keep(new Set(this.layers.keys()))
-    if (!battle) this.call(a, night, now, low * (1 - 0.7 * rain))
+    if (!battle) this.call(a, night, now, low * (1 - 0.7 * rain) * (1 - 0.6 * snow))
+    this.storm(rain, now)
   }
 
   private set(bed: Bed, level: number, pan: number, now: number, slow: number) {
@@ -183,6 +186,17 @@ export class Ambience {
       this.nextCall = end + 2 + 5 * Math.random()
       return
     }
+  }
+
+  /** Thunder far beyond the hills, once in several minutes of heavy rain. */
+  private storm(rain: number, now: number) {
+    if (rain < 0.6 || now < this.nextThunder) return
+    const takes = this.recordings.takes('thunder')
+    if (!takes?.length) return
+    // Never with the first drops: the first strong rain only sets the clock.
+    if (this.nextThunder)
+      this.sing(takes[Math.floor(Math.random() * takes.length)], now + 0.1, 0.09, Math.random() - 0.5)
+    this.nextThunder = now + 80 + 260 * Math.random()
   }
 
   private sing(buffer: AudioBuffer, at: number, gain: number, pan: number): number {

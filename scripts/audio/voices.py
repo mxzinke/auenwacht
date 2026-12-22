@@ -1,12 +1,13 @@
 """Speak the townsfolk's lines with Qwen3-TTS (Apache-2.0) on the CPU.
 
   voices.py design [role ...]      invent one speaking voice per role from roles.json
-  voices.py speak lines.json       speak every line with the invented voices, in the order given
+  voices.py speak lines.json       speak every line with the invented voices, the steward's first
 
 The voices are described in words and synthesised; no recording of a person is involved.
 AUDIO_HOME points at the model cache and work folder (default ~/.cache/auenwacht-audio).
-WORKERS processes share one copy of the weights. Each runs on a single thread, because the
-many small steps of the model spend more time waiting for helpers than they gain from them.
+WORKERS processes share one copy of the weights. Each runs on a single thread and speaks BATCH lines
+at once: reading the weights from memory is the bottleneck, and a batch reads them only once. Eight-bit
+weights would be smaller, but this model answers them with gibberish.
 """
 import os
 
@@ -34,11 +35,7 @@ MODEL, PROMPTS = None, {}
 def load(kind):
     kinds = dict(design='VoiceDesign', speak='Base')
     path = snapshot_download(f'Qwen/Qwen3-TTS-12Hz-1.7B-{kinds[kind]}', local_files_only=True)
-    model = Qwen3TTSModel.from_pretrained(path, device_map='cpu', dtype=torch.float32)
-    # Reading the weights from memory is the bottleneck, so a quarter of the bytes helps a lot.
-    each = {torch.nn.Linear: torch.ao.quantization.per_channel_dynamic_qconfig}
-    torch.ao.quantization.quantize_dynamic(model.model.talker, each, dtype=torch.qint8, inplace=True)
-    return model
+    return Qwen3TTSModel.from_pretrained(path, device_map='cpu', dtype=torch.float32)
 
 
 def limit(text):
@@ -46,16 +43,19 @@ def limit(text):
     return int(12.5 * (2.5 + 0.13 * len(text)))
 
 
-def voice(job):
+def voice(batch):
     begin = time.time()
-    torch.manual_seed(zlib.crc32(job['name'].encode()) + 7919 * job['take'])
-    text, length = job['text'], dict(language='German', max_new_tokens=limit(job['text']))
-    if 'instruct' in job:
-        waves, rate = MODEL.generate_voice_design(text=text, instruct=job['instruct'], **length)
+    torch.manual_seed(zlib.crc32(batch[0]['name'].encode()) + 7919 * batch[0]['take'])
+    text = [job['text'] for job in batch]
+    same = dict(language=['German'] * len(batch), max_new_tokens=max(map(limit, text)))
+    if 'instruct' in batch[0]:
+        waves, rate = MODEL.generate_voice_design(text=text, instruct=[job['instruct'] for job in batch], **same)
     else:
-        waves, rate = MODEL.generate_voice_clone(text=text, voice_clone_prompt=[PROMPTS[job['voice']]], **length)
-    sf.write(job['path'], np.asarray(waves[0]), rate)
-    return f"{job['name']}.{job['take']}: {len(waves[0]) / rate:.1f}s of speech in {time.time() - begin:.0f}s"
+        waves, rate = MODEL.generate_voice_clone(text=text, voice_clone_prompt=[PROMPTS[job['voice']] for job in batch], **same)
+    for job, wave in zip(batch, waves):
+        sf.write(job['path'], np.asarray(wave), rate)
+    told = ' '.join(f"{job['name']}.{job['take']}:{len(wave) / rate:.1f}s" for job, wave in zip(batch, waves))
+    return f'{told} in {time.time() - begin:.0f}s'
 
 
 def run(kind, jobs):
@@ -69,8 +69,10 @@ def run(kind, jobs):
         for role in {job['voice'] for job in jobs}:
             reference = dict(ref_audio=str(HOME / 'cast' / cast[role]), ref_text=ROLES[role]['text'])
             PROMPTS[role] = MODEL.create_voice_clone_prompt(**reference)[0]
+    size = int(os.environ.get('BATCH', '4'))
+    batches = [jobs[i : i + size] for i in range(0, len(jobs), size)]
     with multiprocessing.get_context('fork').Pool(int(os.environ.get('WORKERS', '4'))) as pool:
-        for done in pool.imap_unordered(voice, jobs):
+        for done in pool.imap_unordered(voice, batches):
             print(done, flush=True)
 
 
@@ -85,5 +87,7 @@ if __name__ == '__main__':
         for line in json.loads(Path(sys.argv[2]).read_text()):
             role, take = 'bandit' if line.get('trade') == 'bandit' else line['voice'], line.get('take', 0)
             jobs.append(dict(name=line['id'], voice=role, text=line['text'], take=take, path=str(out / f"{line['id']}.{take}.wav")))
+        # Lines of similar length finish together. The steward tells the story, so he goes first.
+        jobs.sort(key=lambda job: (job['voice'] != 'steward', len(job['text'])))
     out.mkdir(parents=True, exist_ok=True)
     run(sys.argv[1], jobs)

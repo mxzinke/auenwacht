@@ -17,7 +17,9 @@ export interface Surroundings {
   wood: number
   /** Still water instead of a running stream. */
   lake: boolean
+  /** Rain and snow, both 0 to 1. Snow makes no sound of its own, it takes some away. */
   rain: number
+  snow: number
   /** 0 with the nose in the grass, 1 up with the hawks. */
   height: number
 }
@@ -128,13 +130,17 @@ export function hearing(world: World, s: State, tick = s.tick, pace = 1, angle =
     s.strikes.some(hit => close(hit.to)) ||
     s.squads.some(u => u.hp > 0 && u.last > 0 && s.tick - u.last < 55 && close(u.at))
   const march = land.march
+  const season = march ? seasonIndex(s, march) % 4 : null
+  const winter = land.season.value === 3,
+    falling = clamp(world.air.rain)
   const around: Surroundings = {
-    season: march ? seasonIndex(s, march) % 4 : null,
+    season,
     raid: !!realm?.attack,
     angle,
     wood: clamp((trees / samples) * 1.8),
     lake: !land.river && wet / samples > 0.14,
-    rain: clamp((world as { air?: { rain?: number } }).air?.rain ?? 0),
+    rain: winter ? 0 : falling,
+    snow: winter ? falling : 0,
     height: clamp((distance - 14) / 70),
   }
   return { near, river, battle, around }
