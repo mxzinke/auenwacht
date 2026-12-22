@@ -151,8 +151,10 @@ export class Hud {
   private lastDialog = ''
   private pages?: typeof import('./dialogs')
   private opening = false
-  private openPages() {
-    if (this.opening) return
+  /** Fetched early, so that the first letter opens at once and an update of
+   * the offline copy cannot take the pages away from a running game. */
+  openPages() {
+    if (this.opening || this.pages) return
     this.opening = true
     import('./dialogs').then(
       pages => {

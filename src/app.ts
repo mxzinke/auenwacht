@@ -318,6 +318,10 @@ export class App {
     this.draw(performance.now())
     splash.hidden = !this.graphicsLost
     window.setInterval(this.pump, 36)
+    setTimeout(() => {
+      this.hud.openPages()
+      void import('./letters').catch(() => {})
+    }, 1500)
     if (import.meta.env.DEV) Object.assign(window, { game: this })
   }
   private arrival(resume: boolean) {
