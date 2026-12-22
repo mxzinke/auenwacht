@@ -66,6 +66,9 @@ import * as M from './mischief'
 import * as W from './weapons'
 import * as S from './smocks'
 import { Fumes } from './fumes'
+import { Humans } from './human'
+import type { Stance } from './humanPose'
+import { identify } from '../folk/identity'
 import { tourneySword } from './fair'
 import { bend, bounce, gesture as pose, Group, personKey, Roster, type Mime } from '../folk/roster'
 import { bench, dog, halo, lamp, outfits } from '../folk/props'
@@ -666,6 +669,13 @@ export class People {
   private readonly outfits = new Map<string, Wardrobe>()
   private readonly dyed = new Map<string, Part>()
   readonly fumes: Fumes
+  /** Skinned people from scripts/people, once loaded; the parts below stay for
+   * the lowest quality and until then. */
+  readonly humans: Humans
+  private rec?: Stance
+  private useHumans = false
+  private readonly folk = new Map<number, number>()
+  private card?: Parameters<typeof identify>[2]
   private war: Record<string, Part>
   /** The models of the houses, by town * 1000 + site, for roofs on fire. */
   readonly roofs = new Map<number, T.Object3D>()
@@ -713,6 +723,8 @@ export class People {
       return part
     }
     this.make = make
+    this.humans = new Humans(this.group)
+    setTimeout(() => void this.humans.load().catch(e => console.warn('people', e)), 1500)
     this.fumes = new Fumes(plume)
     this.group.add(this.fumes)
     this.shade = new T.MeshBasicMaterial({
@@ -965,6 +977,7 @@ export class People {
   // bend points out and back, then gets projected perpendicular to the arm.
   // This keeps a hand on its shaft or basket even halfway through a blow.
   private armouredLimb(armoured: boolean, d: number, x: number, y: number, z: number) {
+    if (this.rec) return this.rec.hand(d, x, y, z)
     const kit = this.limbs[armoured ? 1 : 0]
     const sx = d * 0.139,
       sy = shoulderHeight,
@@ -997,6 +1010,7 @@ export class People {
     // take-off, lead with the toes through the swing and land on the heel.
     const kneeY = hipHeight + vertical * 0.5 + (z * bend) / length
     const kneeZ = z * 0.5 - (vertical * bend) / length
+    if (this.rec) return this.rec.foot(d, x, hipHeight + vertical, z, -z * lift * 21 + pitch, lift)
     if (!dress) this.kit.thigh.joint(x, hipHeight, 0, x, kneeY, kneeZ, strideLength)
     if (!dress) this.kit.boot.joint(x, kneeY, kneeZ, x, hipHeight + vertical, z, 0.199)
     this.kit.shoe.emit(x, hipHeight + vertical, z, -z * lift * 21 + pitch, d * 0.117)
@@ -1067,11 +1081,13 @@ export class People {
     const stride = reach * pace * (Math.asin(step) * 0.525 + step * 0.175)
     const drop = 1.169 * stride * stride + crouch
     const swing = tool ? Math.max(0, Math.sin(t * 4.8 + n)) ** 0.45 : 0
-    const distant = distance > this.finery && !guest && !seated && clothes.distant
+    const rec = (this.rec = this.humane(who, n, clothes, soldier, costume, small))
+    const distant = !rec && distance > this.finery && !guest && !seated && clothes.distant
     frame(p[0], y + 0.034, p[1], yaw)
     this.shadow.emit(0, 0, 0, 0, 0, 0, 0.607, 0.6, 0.495)
     const hop = mime ? bounce(mime, t) : 0
     frame(p[0], y - drop * scale + hop * scale - (seated ? 0.187 : 0) + fall * 0.06, p[1], yaw, scale, -fall)
+    if (rec) Object.assign(rec, { x: p[0], y, z: p[1], yaw, scale, fall, hop, look: n, seated, distance })
     if (lit) {
       this.halo.emit(0, 0.05, 0.32, 0, 0, 0, 3.4, 1, 3.4)
       this.props.lamp.emit(-0.183, 0.4, 0.08)
@@ -1086,7 +1102,8 @@ export class People {
       return
     }
     const walking = Math.min(1, pace)
-    if (seated)
+    if (seated && rec) for (const d of [1, -1]) rec.foot(d, 0.085 * d, 0.047 + drop, 0.231, 0, 0)
+    else if (seated)
       for (const d of [1, -1]) {
         this.kit.thigh.joint(0.064 * d, hipHeight, 0, 0.081 * d, hipHeight - 0.013, 0.199, strideLength)
         this.kit.boot.joint(0.081 * d, hipHeight - 0.013, 0.199, 0.085 * d, hipHeight - 0.208, 0.231, 0.199)
@@ -1111,7 +1128,7 @@ export class People {
       }
     // Swing the hem independently of the blouse. Keep the waistband
     // level, let the leading foot draw cloth over its shin and toe.
-    if (clothes.skirt && !seated) {
+    if (clothes.skirt && !seated && !rec) {
       const step = Math.abs(stride)
       clothes.skirt.emit(0, drop, 0, -0.074 * step, -stride * 1.35, 0, 1, 1 - drop / 0.533, 1 + step * 1.12)
     }
@@ -1145,24 +1162,26 @@ export class People {
     base.matrix.multiply(matrix.makeRotationZ(sway))
     base.matrix.multiply(matrix.makeTranslation(0, -waist, 0))
     if (soldier?.kind === 'bow') this.gear.quiver.emit()
-    if (!soldier && !costume && this.land.season.value === 3) this.gear.hood.emit()
-    if (this.coats && !soldier && (!costume || costume.role === 'citizen')) this.cloaks[n % 3].emit()
-    clothes.body.emit(0, 0, 0, 0, 0, 0, 1, 1 + breathing * 0.0045, 1 + breathing * 0.006)
+    if (!soldier && !costume && this.land.season.value === 3 && !rec) this.gear.hood.emit()
+    if (this.coats && !soldier && (!costume || costume.role === 'citizen') && !rec) this.cloaks[n % 3].emit()
+    if (!rec) clothes.body.emit(0, 0, 0, 0, 0, 0, 1, 1 + breathing * 0.0045, 1 + breathing * 0.006)
     const look = 0.146 * Math.sin(t * 0.86 + n * 4.708) + 0.049 * Math.sin(t * 1.24 + n)
     const nod =
         0.041 * breathing - 0.74 * lean + (tool ? 0.126 : 0) + (mime ? 0.055 * Math.sin(t * 7.1) * settle : 0),
       turn = look * (guard ? 0.79 : 1) * (1 - 0.7 * settle),
       tip = -sway * 0.46 + (mime === 'think' ? 0.13 * settle : 0)
-    clothes.heads[n % clothes.heads.length].emit(
-      0,
-      neckHeight + 0.003 * breathing,
-      0.005,
-      nod,
-      turn,
-      tip,
-      small ? 1.31 : 1
-    )
-    crest?.emit(0, neckHeight + 0.003 * breathing, 0.005, nod, turn, tip)
+    if (rec) Object.assign(rec, { nod, turn, tip, lean, sway, breathing, drop, walking })
+    else
+      clothes.heads[n % clothes.heads.length].emit(
+        0,
+        neckHeight + 0.003 * breathing,
+        0.005,
+        nod,
+        turn,
+        tip,
+        small ? 1.31 : 1
+      )
+    if (!rec) crest?.emit(0, neckHeight + 0.003 * breathing, 0.005, nod, turn, tip)
     if (load !== undefined && load !== 12 && load !== 13) this.burden(load).emit()
     // Whoever carries a weapon or a tool talks with the other hand.
     const free = tool || soldier || lit ? -1 : 1
@@ -1302,8 +1321,36 @@ export class People {
         y = mix(y, h.y, settle)
         z = mix(z, h.z, settle)
       }
+      if (rec) rec.held[d > 0 ? 0 : 1] = !!(held || load !== undefined || (d === 1 && (tool || lit)))
       this.armouredLimb(guard, d, x, y, z)
     }
+    if (rec) {
+      this.humans.commit(this.eye)
+      this.rec = undefined
+    }
+  }
+  /** Ordinary grown townsfolk become skinned people: the card decides
+   * whether it is a man or a woman, children and the old stay as they were. */
+  private humane(who: number, n: number, clothes: Wardrobe, soldier?: Squad, costume?: Wardrobe, small = false) {
+    if (!this.useHumans || soldier || small || clothes.role !== 'citizen' || clothes.armoured) return undefined
+    if (costume && (this.elders.includes(costume) || costume === this.vogt || this.masters.includes(costume)))
+      return undefined
+    let kind = this.folk.get(who || -1 - n)
+    if (kind === undefined) {
+      let p: ReturnType<typeof identify> | undefined
+      try {
+        p = who && this.card ? identify(who, n, this.card) : undefined
+      } catch {
+        p = undefined
+      }
+      kind = p && (p.age === 'old' || p.age === 'child') ? -1 : (p ? p.female : n % 2 === 1) ? 1 : 0
+      this.folk.set(who || -1 - n, kind)
+    }
+    if (kind < 0) return undefined
+    const s = this.humans.stance
+    s.reset()
+    s.kind = kind
+    return s
   }
 
   private walk(
@@ -2906,6 +2953,7 @@ export class People {
       .join('|')
     if (key === this.lastPaths) return
     this.lastPaths = key
+    this.folk.clear()
     this.wander = []
     this.spots = settle(state)
     this.steps = state.towns.map(t => t.buildings.map(b => (b ? doorstep(b) : [])))
@@ -3356,6 +3404,12 @@ export class People {
     this.range = (far + 3) ** 2
     this.finery = [17, 26, 38, 53][craft] ** 2
     for (const part of this.parts) part.reset()
+    this.useHumans = craft > 0 && this.humans.active
+    this.card = { state, march: this.land.march ?? null, side: 0, homeName: '', night: 0 }
+    this.humans.view = visibility?.view
+    this.humans.sunlight = cast ? visibility?.sunlight : undefined
+    this.humans.mirror = visibility?.reflected
+    this.humans.begin()
     this.crowd.length = 0
     const t = tick * 0.1
     this.frameNo++
@@ -3589,6 +3643,7 @@ export class People {
     this.ring()
     this.fumes.update(this.clock, this.span, this.group.view)
     for (const part of this.parts) part.finish()
+    this.humans.finish()
     for (const { mark, part } of this.obscured) {
       mark.instanceMatrix = part.mesh.instanceMatrix
       mark.count = part.mesh.count

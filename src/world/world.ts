@@ -258,6 +258,7 @@ export class World {
       this.landscape.terrain.material.map!.anisotropy = 1
     }
     this.people = new People(this.landscape, this.material, this.puffs, catalog.envoyTicks)
+    this.people.humans.lights(this.lamplight, this.candlelight)
     this.blueprint = new Blueprint(this.material, this.landscape, side)
     this.scene.add(this.people.group, this.blueprint.group, this.trails, this.halos, this.drift)
     this.actors(state, state.tick, 0.016)
