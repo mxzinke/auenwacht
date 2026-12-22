@@ -463,10 +463,12 @@ impl Realm {
             .iter()
             .filter(|w| w.wait == Some(Delay::Danger))
             .map(|w| w.at);
-        wagons.chain(people).find(|&p| {
-            game.squads
-                .iter()
-                .any(|u| u.side == 1 && u.hp > 0 && distance(u.at, p) < 9.)
+        self.plots.trouble(game).or_else(|| {
+            wagons.chain(people).find(|&p| {
+                game.squads
+                    .iter()
+                    .any(|u| u.side == 1 && u.hp > 0 && distance(u.at, p) < 9.)
+            })
         })
     }
     fn road_watch(&mut self, game: &mut Game) {
@@ -483,7 +485,8 @@ impl Realm {
             .filter(|u| u.side == 1 && u.hp > 0 && distance(u.at, at) < 11.)
             .map(|u| (u.id, u.at, worth(u)))
             .collect();
-        let threat: f32 = foes.iter().map(|f| f.2).sum();
+        // A burning roof wants hands as well.
+        let threat = foes.iter().map(|f| f.2).sum::<f32>().max(0.4);
         let beside: f32 = game
             .squads
             .iter()

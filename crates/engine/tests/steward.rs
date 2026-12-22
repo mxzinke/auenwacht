@@ -34,6 +34,7 @@ fn founded() -> Game {
     let mut g = configured("realm", "march", None).unwrap();
     // Feuds have their own chronicle. Here the bandits are trouble enough.
     g.realm.as_mut().unwrap().feuds.next = u32::MAX;
+    g.realm.as_mut().unwrap().plots.next = u32::MAX;
     for (kind, at) in [
         (Kind::Woodcutter, [-14., -5.]),
         (Kind::Quarry, [-13., -15.]),

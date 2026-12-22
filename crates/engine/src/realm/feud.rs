@@ -72,10 +72,13 @@ const REST: [u32; 3] = [430 * HZ, 310 * HZ, 220 * HZ];
 /// Letter to march.
 const NOTICE: [u32; 3] = [220 * HZ, 165 * HZ, 125 * HZ];
 /// How long the host stands in its camp before it marches.
-const MUSTER: u32 = 55 * HZ;
+pub(super) const MUSTER: u32 = 55 * HZ;
 const SIEGE: u32 = 210 * HZ;
 const ROUT: u32 = 16 * HZ;
 
+pub(super) fn name(lord: usize) -> &'static str {
+    LORDS[lord].name
+}
 pub(super) fn catalog() -> serde_json::Value {
     json!({"lords":LORDS,"notice":NOTICE,"muster":MUSTER})
 }

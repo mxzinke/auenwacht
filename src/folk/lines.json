@@ -2007,5 +2007,168 @@
     "mood": "warm",
     "when": ["any"],
     "trade": "minster"
+  },
+  {
+    "id": "steward_48",
+    "voice": "steward",
+    "text": "Diebe! Einer trägt unser Mehl, der andere meinen Mantel. Haltet zuerst den Mantel auf!",
+    "mood": "urgent",
+    "when": ["plot_thieves"]
+  },
+  {
+    "id": "steward_49",
+    "voice": "steward",
+    "text": "Feuer! Eimer her, Leute her, und jemand rettet bitte die Rechnungsbücher!",
+    "mood": "urgent",
+    "when": ["plot_fire"]
+  },
+  {
+    "id": "steward_50",
+    "voice": "steward",
+    "text": "Da unten schleichen Leute mit Fackeln herum. Pilger sind das nicht, die singen immer.",
+    "mood": "urgent",
+    "when": ["plot_torches"]
+  },
+  {
+    "id": "steward_51",
+    "voice": "steward",
+    "text": "Ein Händler mit zwölf Fässern. Er lächelt mir zu viel, aber das tun sie alle.",
+    "mood": "sly",
+    "when": ["plot_casks"]
+  },
+  {
+    "id": "steward_52",
+    "voice": "steward",
+    "text": "Sie haben unseren Baumeister entführt! Die armen Räuber wissen noch nicht, was sie da haben.",
+    "mood": "amused",
+    "when": ["plot_hostage"]
+  },
+  {
+    "id": "steward_53",
+    "voice": "steward",
+    "text": "Der Proviantzug des Feindes rollt vorbei. Ich sage nichts. Ich lasse nur die Karte hier liegen.",
+    "mood": "sly",
+    "when": ["convoy"]
+  },
+  {
+    "id": "steward_54",
+    "voice": "steward",
+    "text": "Ihre Würste gehören uns! Ein Heer ohne Frühstück ist nur ein sehr langer Spaziergang.",
+    "mood": "cheerful",
+    "when": ["convoy_won"]
+  },
+  {
+    "id": "steward_55",
+    "voice": "steward",
+    "text": "Alles wieder da! Sogar ein Sack mehr als vorher. Fragt nicht, zählt einfach weiter.",
+    "mood": "proud",
+    "when": ["plot_foiled"]
+  },
+  {
+    "id": "steward_56",
+    "voice": "steward",
+    "text": "Sie sind weg, und die Vorräte auch. Ich habe ihnen sehr streng nachgesehen.",
+    "mood": "annoyed",
+    "when": ["plot_escaped"]
+  },
+  {
+    "id": "merchant_14",
+    "voice": "merchant",
+    "text": "Zwölf Fässer, bester Inhalt! Was drin ist? Überraschung! Ich meine: Wein!",
+    "mood": "sly",
+    "when": ["casks"]
+  },
+  {
+    "id": "merchant_15",
+    "voice": "merchant",
+    "text": "Geniest? Das Fass? Ach, das Holz arbeitet. Gutes Holz, sehr gesund!",
+    "mood": "worried",
+    "when": ["casks"]
+  },
+  {
+    "id": "merchant_16",
+    "voice": "merchant",
+    "text": "Macht auf, werte Herrschaft! Die Ware wird unruhig. Ich meine: warm!",
+    "mood": "sly",
+    "when": ["casks"]
+  },
+  {
+    "id": "kunz_10",
+    "voice": "kunz",
+    "text": "Ich habe Euren Baumeister! Geld her, dann kriegt Ihr ihn zurück! Unversehrt! Fast alles dran!",
+    "mood": "proud",
+    "when": ["hostage"]
+  },
+  {
+    "id": "kunz_11",
+    "voice": "kunz",
+    "text": "Er sagt, mein Lager ist schief. Er hat es ausgemessen! Mach, dass er aufhört! Ich gehe runter mit dem Preis!",
+    "mood": "annoyed",
+    "when": ["hostage_low"]
+  },
+  {
+    "id": "kunz_12",
+    "voice": "kunz",
+    "text": "Nehmt ihn zurück! Bitte! Hier, sechs Taler! Er hat meinen Männern Winkelmaße geschnitzt!",
+    "mood": "worried",
+    "when": ["hostage_done"]
+  },
+  {
+    "id": "ulrich_04",
+    "voice": "ulrich",
+    "text": "Zwei Tage im Räuberlager. Kein einziger rechter Winkel. Mir war ganz schwindlig.",
+    "mood": "dry",
+    "when": ["freed"]
+  },
+  {
+    "id": "gerlind_04",
+    "voice": "gerlind",
+    "text": "Da bin ich wieder! Die Räuber haben jetzt einen Dienstplan. Und einen Abort, Himmel noch mal!",
+    "mood": "cheerful",
+    "when": ["freed"]
+  },
+  {
+    "id": "anselm_04",
+    "voice": "anselm",
+    "text": "Sie haben geweint, als ich ging! Ich hatte ihnen gerade die Fenster für die Höhle erklärt.",
+    "mood": "warm",
+    "when": ["freed"]
+  },
+  {
+    "id": "guard_24",
+    "voice": "guard",
+    "text": "Feuer am Dach! Wer einen Eimer hat, läuft! Wer keinen hat, läuft auch!",
+    "mood": "urgent",
+    "when": ["fire"]
+  },
+  {
+    "id": "guard_25",
+    "voice": "guard",
+    "text": "Ein sprechendes Fass. Zwanzig Jahre Dienst, und dann ein sprechendes Fass.",
+    "mood": "dry",
+    "when": ["casks"]
+  },
+  {
+    "id": "child_14",
+    "voice": "child",
+    "text": "Ich habe die Fackeln zuerst gesehen! Ich war gar nicht im Bett. Aber das verrate ich nicht.",
+    "mood": "proud",
+    "when": ["fire"]
+  },
+  {
+    "id": "guard_26",
+    "voice": "guard",
+    "text": "Der Sack? Das ist Wäsche. Sehr schwere Wäsche. Sie riecht nur zufällig nach Brot!",
+    "mood": "worried",
+    "when": ["sack"],
+    "trade": "bandit"
+  },
+  {
+    "id": "guard_27",
+    "voice": "guard",
+    "text": "Lasst mich los! Ich wollte das Mehl nur spazieren tragen!",
+    "mood": "annoyed",
+    "when": ["sack"],
+    "trade": "bandit"
   }
 ]

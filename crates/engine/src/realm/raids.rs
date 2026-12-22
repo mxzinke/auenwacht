@@ -374,7 +374,7 @@ impl Realm {
     }
     pub(super) fn raid_step(&mut self, game: &mut Game) {
         if game.next_wave > 0 && game.tick >= game.next_wave && self.attack.is_none() {
-            if self.overshadowed(game.tick) {
+            if self.overshadowed(game.tick) || self.plots.trouble(game).is_some() {
                 game.next_wave = game.tick + 40 * HZ;
             } else {
                 self.alarm(game);

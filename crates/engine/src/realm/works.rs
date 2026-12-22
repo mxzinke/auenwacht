@@ -45,6 +45,9 @@ const TAX: u32 = 6;
 const HOUSEHOLD: usize = 2;
 pub(super) const RAISING: [u32; 2] = [70 * HZ, 130 * HZ];
 
+pub(super) fn name(master: usize) -> &'static str {
+    MASTERS[master].name
+}
 pub(super) fn catalog() -> serde_json::Value {
     let masters: Vec<_> = MASTERS
         .iter()
@@ -110,6 +113,9 @@ impl Realm {
         if self.works.master.is_none() {
             return Err("Ernennt zuerst einen Baumeister.".into());
         }
+        if self.plots.captive() {
+            return Err("Euer Baumeister sitzt im Räuberlager.".into());
+        }
         if site(&game.towns[0]).is_some() {
             return Err("Euer Baumeister führt schon einen Bau.".into());
         }
@@ -125,6 +131,9 @@ impl Realm {
     }
     pub(super) fn appoint(&mut self, game: &mut Game, i: usize) -> Result<(), String> {
         let m = MASTERS.get(i).ok_or("Diesen Baumeister kennt niemand.")?;
+        if self.plots.captive() {
+            return Err("Holt erst den alten Meister aus dem Räuberlager.".into());
+        }
         if self.works.master == Some(i) {
             return Err("Er steht bereits in Euren Diensten.".into());
         }
@@ -146,6 +155,9 @@ impl Realm {
         let Some(m) = self.works.master else {
             return Err("Es ist kein Baumeister im Dienst.".into());
         };
+        if self.plots.captive() {
+            return Err("Holt den Meister erst aus dem Räuberlager.".into());
+        }
         if site(&game.towns[0]).is_some() {
             return Err("Mitten im Bau wechselt man den Meister nicht.".into());
         }
@@ -176,7 +188,7 @@ impl Realm {
         if b.masons > 0 || b.phase != town::Phase::Building || b.travel == 0 {
             return;
         }
-        if self.works.master.is_none() || self.works.unpaid {
+        if self.works.master.is_none() || self.works.unpaid || self.plots.captive() {
             game.towns[0].buildings[i].as_mut().unwrap().waits = true;
             return;
         }

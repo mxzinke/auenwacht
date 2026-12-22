@@ -16,6 +16,7 @@ fn found() -> Game {
     assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
     // The proud neighbours have a chronicle of their own, in feud.rs.
     g.realm.as_mut().unwrap().feuds.next = u32::MAX;
+    g.realm.as_mut().unwrap().plots.next = u32::MAX;
     g
 }
 fn chart(g: &Game) -> &Realm {
@@ -1138,3 +1139,6 @@ mod works;
 
 #[path = "realm/feud.rs"]
 mod feud;
+
+#[path = "realm/plots.rs"]
+mod plots;

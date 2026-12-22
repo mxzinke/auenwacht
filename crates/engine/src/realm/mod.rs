@@ -8,6 +8,7 @@ mod favour;
 mod feud;
 mod guilds;
 mod parish;
+mod plots;
 mod raids;
 mod standing;
 mod steward;
@@ -31,6 +32,7 @@ pub use favour::{Favour, Mood};
 pub use feud::{Advance, Feud, Feuds, Missive, Tone};
 pub use guilds::{Guilds, Workshop};
 pub use parish::Parish;
+pub use plots::{Blaze, Convoy, Move, Plot, Plots, Ruse};
 pub use raids::Incursion;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -143,7 +145,7 @@ pub(crate) fn catalog(seed: u32) -> serde_json::Value {
         })
         .collect();
     json!({"places":places,"crofts":land.ground.crofts,"character":land.character.name,"outlook":land.character.note,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
-        "tithe":TITHE,"harvest":HARVEST,"work":works::RAISING,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog(),"titles":standing::catalog(),"unlocks":unlocks::catalog(),"works":works::catalog(),"feuds":feud::catalog(),"rations":RATIONS})
+        "tithe":TITHE,"harvest":HARVEST,"work":works::RAISING,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog(),"titles":standing::catalog(),"unlocks":unlocks::catalog(),"works":works::catalog(),"feuds":feud::catalog(),"plots":plots::catalog(),"rations":RATIONS})
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -224,6 +226,10 @@ pub enum Deed {
     Answer {
         pay: bool,
     },
+    /// A word to the man with the barrels or to the kidnappers.
+    Parley {
+        choice: usize,
+    },
 }
 
 #[derive(Default, Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -260,6 +266,8 @@ pub struct Realm {
     pub works: Works,
     #[serde(default)]
     pub feuds: Feuds,
+    #[serde(default)]
+    pub plots: Plots,
     /// Buildings the player has been introduced to, for the build menu.
     #[serde(default)]
     pub known: Vec<Kind>,
@@ -311,6 +319,7 @@ impl Game {
             standing: Standing::default(),
             works: Works::default(),
             feuds: Feuds::default(),
+            plots: Plots::default(),
             known: vec![],
             renown: 0,
             chapter: 0,
@@ -371,6 +380,7 @@ impl Game {
             Deed::Appoint { master } => r.appoint(self, master).map(|_| false),
             Deed::Dismiss => r.dismiss(self).map(|_| false),
             Deed::Answer { pay } => r.answer(self, pay).map(|_| false),
+            Deed::Parley { choice } => r.parley(self, choice).map(|_| false),
             Deed::Return => r.call_back(self).map(|_| false),
             _ => r.court(self, deed).map(|_| false),
         };
@@ -421,6 +431,7 @@ impl Game {
         r.works_step(self);
         r.raid_step(self);
         r.feud_step(self);
+        r.plot_step(self);
         r.parish_step(self);
         r.petition_step(self);
         if self.tick.is_multiple_of(HZ) {
@@ -463,6 +474,7 @@ impl Realm {
             && self.standing.valid(state.tick)
             && self.works.valid()
             && self.feuds.valid(state)
+            && self.plots.valid(state)
             && self.valid_known()
             && self.valid_diet(state)
             && self.valid_court()
