@@ -1,6 +1,6 @@
 #!/bin/bash
-# Turns seven CC0 scans into painterly cells for src/art/surfaces.webp and
-# relief.webp. Sources and names in docs/ASSETS.md. Needs ImageMagick 7.
+# Turns seven CC0 scans into painterly cells for scripts/art/scans.webp and
+# scans-relief.webp, which scripts/atlas.mjs lays over the painted atlas. Sources and names in docs/ASSETS.md. Needs ImageMagick 7.
 # Usage: scripts/surfaces.sh <folder with one folder per scan> <output folder>
 # The oak's maps are expected as ph_rough_wood_x/x_Color.jpg and so on.
 
@@ -66,7 +66,7 @@ magick $O/cells/plaster-albedo.png \( +clone -fill 'rgb(222,216,204)' -colorize 
 cd $O/cells
 magick wood-albedo.png board-albedo.png plaster-albedo.png stone-albedo.png +append $W/row1.png
 magick rock-albedo.png straw-albedo.png fabric-albedo.png -size 512x512 xc:white +append $W/row2.png
-magick $W/row1.png $W/row2.png -append -quality 82 $O/surfaces.webp
+magick $W/row1.png $W/row2.png -append -quality 82 $O/scans.webp
 magick wood-relief.png board-relief.png plaster-relief.png stone-relief.png +append $W/rrow1.png
 magick rock-relief.png straw-relief.png fabric-relief.png \( -size 512x512 xc:'rgb(128,128,255)' \) +append $W/rrow2.png
-magick $W/rrow1.png $W/rrow2.png -append -alpha off -quality 90 $O/relief.webp
+magick $W/rrow1.png $W/rrow2.png -append -alpha off -quality 90 $O/scans-relief.webp

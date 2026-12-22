@@ -1,165 +1,57 @@
 import * as T from 'three'
-import scans from '../art/surfaces.webp'
-import reliefSheet from '../art/relief.webp'
+import colours from '../art/surfaces.webp'
+import relief from '../art/relief.webp'
 
-// Scanned CC0 surfaces, prepared as painted cells by scripts/surfaces.sh:
-// old oak, planks, lime plaster, rubble, rock, thatch and wool. In this
-// order they stand for Skin.Wood, Board, Plaster, Stone, Rock, Straw and
-// Fabric. Numbers, so the atlas module may import this one.
-/** Atlas cell of each sheet slot; -1 leaves the painted cell (the dressed
- * ashlar of the plinths reads better than any scan). */
-const scanned = [1, 8, 2, -1, 12, 6, 7]
-const cells = 4
-/** How each skin answers the light: base roughness, and how deep the
- * relief of a painted cell is taken from its brightness. */
+/** How each skin answers the light: its base roughness. Hollows add to it. */
 const roughness = [0.62, 0.8, 0.93, 0.74, 0.44, 0.6, 0.86, 0.97, 0.78, 0.6, 0.6, 0.66, 0.72, 0.08, 0.6, 0.6]
-const depth = [0, 1.05, 0.9, 1.35, 1.0, 0.85, 0.62, 0.19, 1.1, 0, 0, 0, 1.25, 0, 0, 0]
 
-function picture(src: string) {
+async function picture(src: string) {
   const image = new Image()
   image.decoding = 'async'
   image.src = src
-  return image.decode().then(() => image)
+  await image.decode()
+  // Decoded beside the main thread. Uploading an <img> would decode it again.
+  return createImageBitmap(image, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => image)
 }
 
-/** The scanned cells replace the painted ones in the colour atlas as soon
- * as they are decoded. Relief, cavity and roughness share one sheet with
- * the exact seams of the atlas. */
+/** The two finished sheets with a cell per skin: colour, and relief with
+ * the shade of the hollows. scripts/atlas.mjs paints them from formulas
+ * and scans, which took a second and a half at every start before. */
 export class Surfaces {
-  readonly ready: Promise<void>
-  /** Counts finished changes of the atlas, so the picture can be redrawn. */
+  private readonly loads: Promise<void>[]
+  /** Counts finished changes of the sheets, so the picture can be redrawn. */
   version = 0
-  private sheet?: Uint8ClampedArray
-  private map?: T.DataTexture
-  constructor(private readonly atlas: T.CanvasTexture) {
-    this.ready = Promise.all([picture(scans), picture(reliefSheet)])
-      .then(([colour, relief]) => {
-        const canvas = atlas.image as HTMLCanvasElement
-        const g = canvas.getContext('2d', { willReadFrequently: true })!
-        const cell = canvas.width / cells
-        scanned.forEach((skin, i) => {
-          if (skin < 0) return
-          // Limewash keeps most of its painted calm; the scan only adds grain.
-          g.globalAlpha = skin === 2 ? 0.55 : 1
-          g.drawImage(
-            colour,
-            (i % 4) * 512,
-            Math.floor(i / 4) * 512,
-            512,
-            512,
-            (skin % cells) * cell,
-            Math.floor(skin / cells) * cell,
-            cell,
-            cell
-          )
-        })
-        g.globalAlpha = 1
-        atlas.needsUpdate = true
-        const c = document.createElement('canvas')
-        c.width = relief.width
-        c.height = relief.height
-        const r = c.getContext('2d', { willReadFrequently: true })!
-        r.drawImage(relief, 0, 0)
-        this.sheet = r.getImageData(0, 0, c.width, c.height).data
-        if (this.map) this.fill(this.map)
-        this.version++
-      })
-      .catch(() => {})
+  private map?: T.Texture
+  constructor(private readonly atlas: T.Texture) {
+    this.loads = [this.load(atlas, colours)]
   }
-  /** Built on first use, only for the levels that show relief. */
+  /** Settles when every sheet asked for so far is in place. */
+  get ready() {
+    return Promise.all(this.loads)
+  }
+  /** What the graphics card has to hold before the first full draw. */
+  get sheets() {
+    return this.map ? [this.atlas, this.map] : [this.atlas]
+  }
+  private async load(texture: T.Texture, src: string) {
+    const image = await picture(src)
+    // The storage on the graphics card is as large as the first picture.
+    texture.dispose()
+    texture.image = image
+    texture.needsUpdate = true
+    this.version++
+  }
+  /** Fetched on first use, only for the levels that show relief. */
   relief() {
     if (this.map) return this.map
-    const n = (this.atlas.image as HTMLCanvasElement).width
-    const map = new T.DataTexture(new Uint8Array(n * n * 4), n, n, T.RGBAFormat)
-    map.magFilter = T.LinearFilter
-    map.minFilter = T.LinearMipmapLinearFilter
-    map.generateMipmaps = true
+    const map = new T.Texture()
+    map.flipY = false
     map.anisotropy = this.atlas.anisotropy
-    this.fill(map)
-    return (this.map = map)
-  }
-  private fill(map: T.DataTexture) {
-    const sheet = this.atlas.image as HTMLCanvasElement
-    const n = sheet.width,
-      cell = n / cells
-    const data = sheet.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, n, n).data
-    const out = map.image.data as Uint8Array
-    const blur = new Float32Array(cell * cell),
-      line = new Float32Array(cell * cell)
-    for (let j = 0; j < cells * cells; j++) {
-      const x0 = (j % cells) * cell,
-        y0 = Math.floor(j / cells) * cell
-      const scan = this.sheet ? scanned.indexOf(j) : -1
-      const rough = roughness[j] * 255
-      if (scan >= 0) {
-        // 512 texels per scanned cell. Stretch when the atlas is larger.
-        const sx = (scan % 4) * 512,
-          sy = Math.floor(scan / 4) * 512,
-          k = 512 / cell
-        for (let y = 0; y < cell; y++)
-          for (let x = 0; x < cell; x++) {
-            const s = ((sy + Math.floor(y * k)) * 2048 + sx + Math.floor(x * k)) * 4
-            const i = ((y0 + y) * n + x0 + x) * 4
-            const ao = this.sheet![s + 2]
-            out[i] = this.sheet![s]
-            out[i + 1] = this.sheet![s + 1]
-            out[i + 2] = ao
-            out[i + 3] = Math.min(255, rough + (255 - ao) * 0.25)
-          }
-        continue
-      }
-      // Painted cells: brightness stands in for height. A wide blur tells
-      // the hollows, where dust and shade gather, from the ridges.
-      const value = (x: number, y: number) => data[((y0 + y) * n + x0 + x) * 4 + 1]
-      // The painted speckle is colour, not relief: take slopes from a
-      // lightly smoothed height so it does not turn into pockmarks.
-      const soft = new Float32Array(cell * cell)
-      for (let y = 0; y < cell; y++)
-        for (let x = 0; x < cell; x++) {
-          let sum = 0
-          for (let v = -1; v <= 1; v++)
-            for (let u = -1; u <= 1; u++)
-              sum += value(Math.min(cell - 1, Math.max(0, x + u)), Math.min(cell - 1, Math.max(0, y + v)))
-          soft[y * cell + x] = sum / 9
-        }
-      const r = 5
-      for (let y = 0; y < cell; y++) {
-        let sum = 0
-        for (let x = -r; x <= r; x++) sum += value(Math.min(cell - 1, Math.max(0, x)), y)
-        for (let x = 0; x < cell; x++) {
-          line[y * cell + x] = sum / (2 * r + 1)
-          sum += value(Math.min(cell - 1, x + r + 1), y) - value(Math.max(0, x - r), y)
-        }
-      }
-      for (let x = 0; x < cell; x++) {
-        let sum = 0
-        for (let y = -r; y <= r; y++) sum += line[Math.min(cell - 1, Math.max(0, y)) * cell + x]
-        for (let y = 0; y < cell; y++) {
-          blur[y * cell + x] = sum / (2 * r + 1)
-          sum += line[Math.min(cell - 1, y + r + 1) * cell + x] - line[Math.max(0, y - r) * cell + x]
-        }
-      }
-      const k = depth[j] * 0.0036
-      for (let y = 0; y < cell; y++)
-        for (let x = 0; x < cell; x++) {
-          const i = ((y0 + y) * n + x0 + x) * 4
-          let dx = 0,
-            dy = 0
-          if (k && x > 1 && y > 1 && x < cell - 2 && y < cell - 2) {
-            const c = y * cell + x
-            dx = (soft[c - 1] - soft[c + 1] + 0.54 * (soft[c - 2] - soft[c + 2])) * k * 1.3
-            dy = (soft[c + cell] - soft[c - cell] + 0.54 * (soft[c + 2 * cell] - soft[c - 2 * cell])) * k * 1.3
-          }
-          const l = 127.5 / Math.sqrt(1 + dx * dx + dy * dy)
-          const hollow = k ? Math.max(0, blur[y * cell + x] - data[i + 1]) : 0
-          const ao = 255 - Math.min(150, hollow * 2.2 * depth[j])
-          out[i] = 128 + dx * l
-          out[i + 1] = 128 + dy * l
-          out[i + 2] = ao
-          out[i + 3] = Math.min(255, rough + (255 - ao) * 0.3)
-        }
-    }
+    // Flat until it arrives.
+    map.image = new ImageData(new Uint8ClampedArray([128, 128, 255, 255]), 1, 1)
     map.needsUpdate = true
+    this.loads.push(this.load(map, relief))
+    return (this.map = map)
   }
   dispose() {
     this.map?.dispose()
@@ -169,6 +61,7 @@ export class Surfaces {
 /** Declarations for any Lambert shader that is extended by surface(). */
 export const surfacePars = `
 uniform sampler2D uRelief;
+const float ROUGH[16]=float[16](${roughness.map(r => r.toFixed(2)).join()});
 uniform float uWet;
 float sRough=.8,sSheen=0.,sMetal=0.,sWrap=0.,sSkin=0.,sCavity=1.,sFine=1.;
 vec3 sF0=vec3(.04);
@@ -211,7 +104,7 @@ void RE_IndirectDiffuse_Lambert(const in vec3 irradiance,const in vec3 geometryP
 /** Relief from the sheet, with a tangent frame from the derivatives of
  * the view position and the atlas coordinates, so no extra attribute is
  * needed. Fine relief fades before a texel gets smaller than a pixel. */
-const relief = `
+const carved = `
 #include <normal_fragment_maps>
 #ifdef RELIEF
 {
@@ -231,7 +124,7 @@ const relief = `
   nxy*=min(1.,.98/max(.001,length(nxy)));
   normal=normalize(Tg*(s*nxy.x)-Bg*(s*nxy.y)+N*sqrt(max(0.,1.-dot(nxy,nxy))));
   sCavity=mix(1.,rel.z,(.55+.45*sFine)*(id==2.?.45:1.));
-  sRough=rel.w;
+  sRough=min(1.,ROUGH[int(id)]+(1.-rel.z)*.3);
   // Wet surfaces gloss over, slate the most. Faces open to the sky first.
   float open=saturate(.35+.65*(vec4(normal,0.)*viewMatrix).y);
   float soak=uWet*open;
@@ -268,5 +161,5 @@ export function surface(
     shader.fragmentShader = '#define vPlace vec4(0.,0.,0.,-1.)\n' + shader.fragmentShader
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <lights_lambert_pars_fragment>', surfacePars + direct)
-    .replace('#include <normal_fragment_maps>', relief)
+    .replace('#include <normal_fragment_maps>', carved)
 }

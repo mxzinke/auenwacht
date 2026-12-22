@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { barkMap } from './bark'
-import boughs from '../art/boughs.png'
+import boughs from '../art/boughs.webp'
 import { gustField } from './climate'
 import { Random } from './random'
 

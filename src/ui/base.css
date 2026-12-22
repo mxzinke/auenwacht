@@ -168,7 +168,7 @@ i.relic,
   background-repeat: no-repeat;
 }
 i.relic {
-  background-image: url(../art/atlas.png);
+  background-image: url(../art/atlas.webp);
 }
 .model {
   background-size: 400% 600%;

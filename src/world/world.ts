@@ -368,7 +368,7 @@ export class World {
     await Promise.all([world.paints.decoded, world.surfaces.ready])
     // Upload the largest maps before the first full draw. Yield between
     // allocations, especially when the driver emulates mip generation.
-    for (const texture of [world.material.map, land.terrain.material.map, land.fine, land.shore]) {
+    for (const texture of [...world.surfaces.sheets, land.terrain.material.map, land.fine, land.shore]) {
       await pause()
       if (texture) world.renderer.initTexture(texture)
     }
