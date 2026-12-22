@@ -206,6 +206,11 @@ export class Air {
     uWind: { value: new T.Vector4(1, 0, 0.15, 0) },
     /** Wheel ruts and trodden lanes, in the layout of the land's map. */
     uRuts: { value: null as T.Texture | null },
+    /** The same for the town alone, finer, and where that sheet lies. */
+    uLanes: { value: null as T.Texture | null },
+    uClose: { value: new T.Vector4(0, 0, 1, 1) },
+    /** Corner of the land. */
+    uField: { value: new T.Vector4() },
     /** The first surface seen from above, see Roofline. */
     uTop: { value: null as T.Texture | null },
     uTopMatrix: { value: new T.Matrix4() },

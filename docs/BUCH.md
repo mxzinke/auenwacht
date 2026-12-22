@@ -158,7 +158,7 @@ Wie hart das alles wird, wählt Ihr beim Aufbruch in ein neues Land: **Gemächli
 * **Landregen** freut Felder, Reben und Hopfen. Dem Köhler macht er das Holz nass, dafür löschen sich Brände leichter.
 * **Sturm** treibt die Mühlen an. Maurer und Fischer bleiben im Haus.
 * **Gewitter** kündigen sich an. In einer größeren Siedlung schlägt der Blitz mitunter in ein Dach. Kirchen und Wachtürme ziehen ihn auf sich, ihre Nachbarn haben Ruhe.
-* **Schnee** macht die Träger langsam, ein Schneesturm noch mehr.
+* **Schnee** macht die Träger langsam, ein Schneesturm noch mehr. Jeder Winter ist anders: mild, üblich oder hart. Der Vogt ahnt es im Spätherbst. Reicht der Schnee bis zum Knie, waten die Träger auch bei klarem Himmel.
 
 ## Die Grenzwacht: die ersten vier Minuten
 

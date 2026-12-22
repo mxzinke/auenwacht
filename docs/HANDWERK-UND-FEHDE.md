@@ -127,7 +127,7 @@ Vor jeder Fehde rollt der Proviantzug (`convoy`) des Gegners über die Straße. 
 
 ## Wetter
 
-Zustand in `realm.sky`, Regeln in `sky.rs`, Zahlen für die Anzeige im Katalog unter `march.sky`. Stürme, Gewitter und Schneestürme stehen 40 Sekunden vorher als `ahead` fest. Die ersten 300 Sekunden bleiben klar. Blitze liegen mit Ort und Zeit in `bolts`. Ab Kapitel 7 können sie zünden, außer im Umkreis von zehn Schritt um Turm, Kirche oder Münster.
+Zustand in `realm.sky`, Regeln in `sky.rs`, Zahlen für die Anzeige im Katalog unter `march.sky`. Stürme, Gewitter und Schneestürme stehen 40 Sekunden vorher als `ahead` fest. `snow` zählt den liegenden Schnee von 0 bis 100. Was mindestens liegt, würfelt jedes Jahr der Landessamen (`COVER`), ab `DEEP` bremst er die Träger. Die ersten 300 Sekunden bleiben klar. Blitze liegen mit Ort und Zeit in `bolts`. Ab Kapitel 7 können sie zünden, außer im Umkreis von zehn Schritt um Turm, Kirche oder Münster.
 
 ## Stadtmauer
 

@@ -35,6 +35,8 @@ pub struct Sky {
     pub wind: u8,
     /// How wet the ground is, from 0 to 100. It dries more slowly than it soaks.
     pub wet: u8,
+    /// Snow on the ground, 0 to 100, about a hand to a knee deep.
+    pub snow: u8,
     /// What the gathering clouds will bring.
     pub ahead: Option<Air>,
     pub bolts: Vec<Bolt>,
@@ -71,6 +73,10 @@ const WIND: [[u32; 2]; 8] = [
     [8, 32],
     [75, 98],
 ];
+/// What lies anyway in a mild, a usual and a hard winter.
+const COVER: [u32; 3] = [16, 42, 64];
+/// From here on, whoever carries something wades.
+const DEEP: u8 = 70;
 /// Every lord arrives in friendly weather.
 const CALM: u32 = 300 * HZ;
 const NOTICE: u32 = 40 * HZ;
@@ -123,6 +129,7 @@ impl Sky {
         match self.kind {
             Snow => -i32::from(tick.is_multiple_of(6)),
             Blizzard => -i32::from(tick.is_multiple_of(3)),
+            _ if self.snow >= DEEP => -i32::from(tick.is_multiple_of(8)),
             _ => 0,
         }
     }
@@ -136,6 +143,7 @@ impl Sky {
     pub(super) fn valid(&self, game: &Game) -> bool {
         self.wind <= 100
             && self.wet <= 100
+            && self.snow <= 100
             && self.since <= game.tick
             && self.spells < 10_000_000
             && self.bolts.len() <= 8
@@ -175,13 +183,65 @@ impl Sky {
     }
 }
 
+/// How hard the winter of a year is: 0 mild, 1 usual, 2 hard. The first is
+/// always a usual one, nobody should learn the trade in a snowdrift.
+fn winter(seed: u32, tick: u32) -> usize {
+    let year = tick / YEAR;
+    if year == 0 {
+        return 1;
+    }
+    let mut n = seed ^ year.wrapping_mul(0x9e37_79b9) ^ 0x51ed_270b;
+    n = (n ^ (n >> 16)).wrapping_mul(0x7feb_352d);
+    n = (n ^ (n >> 15)).wrapping_mul(0x846c_a68b);
+    [0, 1, 1, 2][((n ^ (n >> 16)) % 4) as usize]
+}
+
 impl Realm {
+    /// Snow gathers while it falls and settles afterwards, never below what
+    /// this winter keeps lying. In spring it is gone within a minute.
+    fn snow_step(&mut self, game: &mut Game) {
+        let second = game.tick / HZ;
+        let since = game.tick % YEAR;
+        let start = YEAR / 4 * 3;
+        let hard = winter(game.seed, game.tick);
+        if game.tick >= YEAR && since == start - YEAR / 16 {
+            let text = [
+                "Die Eichhörnchen trödeln. Der Vogt erwartet einen milden Winter.",
+                "",
+                "Die Zwiebeln tragen drei Röcke übereinander. Das wird ein harter Winter, sagt der Vogt, und tief der Schnee.",
+            ][hard];
+            if !text.is_empty() {
+                game.note(0, text, "storm");
+            }
+        }
+        let snow = self.sky.snow;
+        if !frozen(game.tick) {
+            self.sky.snow = snow.saturating_sub(2);
+            return;
+        }
+        let floor = (COVER[hard] * (since - start).min(YEAR / 24) / (YEAR / 24)) as u8;
+        let next = match self.sky.kind {
+            Snow => snow + u8::from(second.is_multiple_of(2)),
+            Blizzard => snow + 1,
+            _ => snow - u8::from(snow > 0 && second.is_multiple_of(10)),
+        };
+        self.sky.snow = next.clamp(floor, 100);
+        if snow < DEEP && self.sky.snow >= DEEP {
+            game.note(
+                0,
+                "Der Schnee reicht bis zum Knie. Wer trägt, der watet, und wer watet, der flucht.",
+                "storm",
+            );
+        }
+    }
+
     /// Once a second.
     pub(super) fn sky_step(&mut self, game: &mut Game) {
         self.sky.bolts.retain(|b| game.tick - b.tick < 6 * HZ);
         if self.sky.kind == Thunder && game.tick >= self.sky.next_bolt {
             self.bolt(game);
         }
+        self.snow_step(game);
         let wet = self.sky.wet;
         self.sky.wet = match self.sky.kind {
             Rain => (wet + 3).min(80),

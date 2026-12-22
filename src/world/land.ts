@@ -18,6 +18,7 @@ import {
 import { Random, noise, smooth, tau } from './random'
 import { bridgeY } from './castle'
 import { groundDetail, cover, rise, sheen, swardHead } from './sward'
+import { snowPars } from './snow'
 import { Pastures } from './pastures'
 import { strip, restore, type Shape } from './transfer'
 import type { Air } from './air'
@@ -86,6 +87,10 @@ export class Land {
   private terraceKey?: string
   readonly c: CanvasRenderingContext2D
   private readonly baseRoads: Road[] = []
+  /** Where the roads of the towns begin in the list of all. */
+  get ownRoads() {
+    return this.baseRoads.length
+  }
   readonly river: boolean
   constructor(cat: Catalog, state: State, software = false, seed?: ImageData, prepared?: TerrainSeed) {
     this.fine = prepared
@@ -182,8 +187,9 @@ export class Land {
         )
       shader.fragmentShader =
         varying +
-        'uniform sampler2D uSward,uFoliage,uClouds;uniform vec3 uMist,uZenith;uniform float uRich,uSeason,uWet;float puddle,crag,bluff;vec3 side;\n' +
+        'uniform sampler2D uSward,uFoliage,uClouds;uniform vec3 uMist,uZenith;uniform float uRich,uSeason,uWet;float puddle,crag,bluff,snowed;vec3 side;\n#define LOOK(s,p) texture2D(s,p)\n' +
         swardHead +
+        snowPars +
         shader.fragmentShader
           .replace('#include <map_fragment>', cover)
           .replace('#include <normal_fragment_begin>', rise)

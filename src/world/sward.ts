@@ -2,59 +2,112 @@ import * as T from 'three'
 import { Random, tau } from './random'
 import { gustField } from './climate'
 import type { Road } from './land'
+import { snowGlow, snowNormal } from './snow'
 
-/** Wheel ruts in red, the trodden middle of every lane in green, painted
- * in the layout of the land's own map. Puddles gather in the ruts, and in
- * winter the lanes turn to slush there first. */
+type Field = { x0: number; z0: number; w: number; h: number }
+
+/** Wheel ruts in red, the trodden middle of every lane in green, and in
+ * blue a slope that rises towards the lanes, for the heaps along them.
+ * One sheet in the layout of the land's own map, and a second, far finer
+ * one of the town, where the eye is. */
 export class Ruts {
-  private readonly canvas = document.createElement('canvas')
-  readonly texture = new T.CanvasTexture(this.canvas)
+  readonly texture: T.CanvasTexture
+  readonly close: T.CanvasTexture
+  /** Corner of the finer sheet and one over its size. */
+  readonly window = new T.Vector4(0, 0, 1, 1)
   private key = ''
-  constructor() {
-    this.canvas.width = 1024
-    this.canvas.height = 860
-    this.texture.flipY = false
-    this.texture.minFilter = T.LinearFilter
-    this.texture.generateMipmaps = false
+  constructor(size = 2048) {
+    this.texture = this.sheet(1024, 860)
+    this.close = this.sheet(size, size)
   }
-  draw(roads: Road[], g: { x0: number; z0: number; w: number; h: number }) {
+  private sheet(w: number, h: number) {
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const t = new T.CanvasTexture(canvas)
+    t.flipY = false
+    t.minFilter = T.LinearFilter
+    t.generateMipmaps = false
+    return t
+  }
+  /** The first roads belong to the land, the others to its towns. */
+  draw(roads: Road[], own: number, g: Field) {
     let key = g.x0 + ',' + g.z0 + ':' + roads.length
     for (const r of roads) key += ',' + (r.a[0] + r.b[1] * 3 + r.width * 7).toFixed(2)
     if (key === this.key) return
     this.key = key
-    const c = this.canvas.getContext('2d')!
+    this.paint(this.texture, roads, { x0: g.x0, z0: g.z0, w: g.w - 1, h: g.h - 1 })
+    const ends = roads.slice(own).flatMap(r => [r.a, r.b])
+    const xs = ends.map(p => p[0]),
+      zs = ends.map(p => p[1])
+    // Room for a few more houses, so that not every one moves the window.
+    const low = (v: number[]) => Math.floor((Math.min(...v, 1e3) - 6) / 10) * 10,
+      high = (v: number[]) => Math.ceil((Math.max(...v, -1e3) + 6) / 10) * 10
+    const near = ends.length
+      ? { x0: low(xs), z0: low(zs), w: Math.min(130, high(xs) - low(xs)), h: Math.min(130, high(zs) - low(zs)) }
+      : { x0: 0, z0: 0, w: 1, h: 1 }
+    this.window.set(near.x0, near.z0, 1 / near.w, 1 / near.h)
+    this.paint(this.close, roads, near)
+  }
+  private paint(sheet: T.CanvasTexture, roads: Road[], g: Field) {
+    const canvas = sheet.image as HTMLCanvasElement
+    const c = canvas.getContext('2d')!
     c.resetTransform()
+    c.globalCompositeOperation = 'source-over'
     c.fillStyle = '#000'
-    c.fillRect(0, 0, this.canvas.width, this.canvas.height)
-    const sx = this.canvas.width / (g.w - 1),
-      sz = this.canvas.height / (g.h - 1)
+    c.fillRect(0, 0, canvas.width, canvas.height)
+    const sx = canvas.width / g.w,
+      sz = canvas.height / g.h
     c.setTransform(sx, 0, 0, sz, -g.x0 * sx, -g.z0 * sz)
     c.lineCap = c.lineJoin = 'round'
-    c.globalCompositeOperation = 'lighter'
-    for (const { a, b, width: w, paved } of roads) {
-      const d = Math.hypot(b[0] - a[0], b[1] - a[1])
-      if (d < 0.002) continue
+    // Where lanes meet, the stronger one counts: no blots at the joints.
+    c.globalCompositeOperation = 'lighten'
+    const seen = roads.filter(
+      ({ a, b }) =>
+        Math.max(a[0], b[0]) > g.x0 - 3 &&
+        Math.max(a[1], b[1]) > g.z0 - 3 &&
+        Math.min(a[0], b[0]) < g.x0 + g.w + 3 &&
+        Math.min(a[1], b[1]) < g.z0 + g.h + 3 &&
+        Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.002
+    )
+    const hex = (n: number) => Math.round(n).toString(16).padStart(2, '0')
+    for (const { a, b, width: w, paved } of seen) {
+      const steps = 10
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps
+        c.strokeStyle = '#0000' + hex(255 * t)
+        c.lineWidth = Math.max(0.1, w * 0.8 + 1.5 * (1 - t))
+        this.line(c, a, b, 0, 0)
+      }
       // Feet tread the whole middle of the lane.
-      c.strokeStyle = paved ? '#003000' : '#006000'
-      c.lineWidth = w * 0.9
-      this.line(c, a, b, 0, 0)
-      c.strokeStyle = paved ? '#002000' : '#005000'
-      c.lineWidth = w * 0.55
-      this.line(c, a, b, 0, 0)
-      if (paved || w <= 1.01) continue
-      // Two wheel tracks, soft at the sides.
-      const ux = -(a[1] - b[1]) / d,
-        uz = (a[0] - b[0]) / d
-      for (const s of [-0.305, 0.305]) {
-        c.strokeStyle = '#500000'
-        c.lineWidth = 0.34
-        this.line(c, a, b, ux * s, uz * s)
-        c.strokeStyle = '#900000'
-        c.lineWidth = 0.16
-        this.line(c, a, b, ux * s, uz * s)
+      for (const [wide, k] of [
+        [0.9, 0.4],
+        [0.72, 0.55],
+        [0.5, 0.7],
+      ]) {
+        c.strokeStyle = '#00' + hex(255 * k * (paved ? 0.5 : 1)) + '00'
+        c.lineWidth = w * wide
+        this.line(c, a, b, 0, 0)
       }
     }
-    this.texture.needsUpdate = true
+    for (const { a, b, width: w, paved } of seen) {
+      if (paved || w <= 1.01) continue
+      // Two wheel tracks, soft at the sides.
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1])
+      const ux = -(a[1] - b[1]) / d,
+        uz = (a[0] - b[0]) / d
+      for (const s of [-0.305, 0.305])
+        for (const [wide, k] of [
+          [0.3, 0.3],
+          [0.21, 0.6],
+          [0.12, 0.9],
+        ]) {
+          c.strokeStyle = '#' + hex(255 * k) + '0000'
+          c.lineWidth = wide
+          this.line(c, a, b, ux * s, uz * s)
+        }
+    }
+    sheet.needsUpdate = true
   }
   private line(c: CanvasRenderingContext2D, a: Road['a'], b: Road['b'], ox: number, oz: number) {
     c.beginPath()
@@ -64,16 +117,17 @@ export class Ruts {
   }
   dispose() {
     this.texture.dispose()
+    this.close.dispose()
   }
 }
 
 /** Declarations the ground chunks below need beyond those of the land. */
 export const swardHead = `
-uniform vec4 uGround,uCover;
+uniform vec4 uGround,uCover,uField,uClose;
 uniform vec2 uSpan;
 uniform vec3 uSunlight;
 uniform float uTime,uGloom;
-uniform sampler2D uRuts,uTop;
+uniform sampler2D uRuts,uLanes,uTop;
 uniform mat4 uTopMatrix;
 uniform vec3 uTopRange;
 float deep;
@@ -244,16 +298,16 @@ export const cover = `
     leaf=mix(leaf,vec3(.36,.25,.14)*(.8+.4*lf.a),annual<1.5||annual>2.5?.75:0.);
     colour=mix(colour,leaf,carpet*.82);
   }
-  // Snow lies first in the grass, last on the stones. The lanes are
-  // trodden to brown slush in the middle and in the wheel ruts, with the
-  // snow pushed up along their edges.
-  vec2 track=texture2D(uRuts,vMapUv).rg;
+  // Snow lies first in the grass, last on the stones. The lanes stay earth
+  // in a mild winter; in a hard one they are packed white and grey, with
+  // the snow heaped along their edges.
+  vec3 track=lanesAt(ground);
   float depth=uGround.y;
-  float snowed=0.;
+  snowed=0.;
   if(depth>.002){
     float lie=clamp(.19+leaves*.63+(blade.a+gravel.r-1.)*.37+.061*vMeadow.y-.52*rock,.11,.95);
     float drift=texture2D(uClouds,ground*.041+.37).r*.62+gravel.a*.38;
-    snowed=smoothstep(.0,.22,depth*1.45-(1.-lie)*.75-drift*.55+.3);
+    snowed=smoothstep(.0,.22,depth*1.45-(1.-max(lie,.75*smoothstep(.35,.6,depth)*(1.-rock)))*.75-drift*.55+.3);
     // Bare under the eaves.
     // Four ragged looks upwards, or the edge shows the texels of the map.
     if(uTopRange.z>.5){
@@ -262,19 +316,13 @@ export const cover = `
                      roofAt(ground+frayed+vec2(-arm.y,arm.x)),roofAt(ground+frayed+vec2(arm.y,-arm.x)));
       snowed*=1.-.8*dot(smoothstep(vec4(.7),vec4(1.4),over-vMeadow.y),vec4(.25));
     }
-    float lane=(1.-leaves)*(1.-bluff)*(1.-rock);
-    float trodden=smoothstep(.12,.5,track.g+(blade.g-.5)*.25)*lane;
-    float rut=smoothstep(.2,.6,track.r+(gravel.g-.5)*.3);
-    vec3 fresh=vec3(.74,.72,.68)*(.93+.14*stroke);
-    // Brown, wet and trodden, grey where old snow is mixed in.
-    // Patches of grey, packed snow stay between the trodden places.
-    float packed=smoothstep(.42,.72,texture2D(uClouds,ground*.23+.11).g*.7+blade.r*.3+.25*(1.-track.g));
-    vec3 slush=mix(vec3(.27,.19,.12)*(.85+.3*gravel.r),vec3(.58,.6,.62),packed*.85)*(.82+.3*stroke);
-    slush=mix(slush,vec3(.17,.11,.07)*(.9+.2*gravel.r),rut*.9);
-    // Heaped snow on the shoulders of a lane, where the feet push it.
-    float shoulder=lane*smoothstep(.02,.14,track.g)*(1.-smoothstep(.2,.45,track.g));
-    float muddy=max(trodden*smoothstep(.3,.62,blade.g*.45+gravel.r*.35+.25+.2*track.g),rut*lane)*(1.-shoulder*.8);
-    colour=mix(colour*(1.-.24*min(1.,depth*3.)),mix(fresh*(1.+.06*shoulder),slush,muddy),snowed);
+    vec4 lies=snowAt(ground,depth,false);
+    float bare=snowBare(lies,depth,ground);
+    snowed*=1.-bare;
+    // What looks through is trodden, wet earth.
+    colour*=1.-min(1.,depth*3.)*.2;
+    colour=mix(colour,vec3(.2,.145,.095)*(.75+.6*gravel.r),bare*min(1.,depth*3.)*.6);
+    colour=mix(colour,snowTint(lies,ground,blade.a-.5),snowed);
   }
   // Old snow survives on the highest, upward-facing ridges.
   float snow=smoothstep(9.54,13.4,vMeadow.y+(gravel.a-.5)*2.1)*(1.-rock*.76);
@@ -286,7 +334,7 @@ export const cover = `
   vec4 dip=texture2D(uClouds,ground*.17+.61);
   vec4 pit=texture2D(uClouds,ground.yx*.47+.23);
   float pool=uGround.x;
-  float hollow=dip.r*.55+pit.g*.45+clamp(-vRelief.y*1.6,0.,.12)+track.r*.2+track.g*.04-.07*leaves+(blade.b-.5)*.025;
+  float hollow=dip.r*.55+pit.g*.45+clamp(-vRelief.y*1.6,0.,.12)+track.x*.2+track.y*.04-.07*leaves+(blade.b-.5)*.025;
   float level=.85-.13*pool;
   float lay=step(.01,pool)*(1.-leaves*(.9-.4*pool))*(1.-bluff)*(1.-smoothstep(.02,.06,steep))*step(.12,vMeadow.y)*(1.-snowed);
   float soaked=lay*smoothstep(level-.07,level,hollow);
@@ -297,7 +345,8 @@ export const cover = `
 `
 /** Real relief under the painted ground: ledges in the rock, soft tussocks
  * in the grass. The sun reads it like any other surface. */
-export const rise = `
+export const rise =
+  `
   #include <normal_fragment_begin>
   if(uRich>.5&&bluff>.02&&vViewPosition.z<95.){
     vec3 up=normalize(vUp),along=normalize(cross(up,vec3(.31,.17,.93))),over=cross(up,along);
@@ -308,10 +357,10 @@ export const rise = `
     vec3 slope=along*(LEDGE(p+along*e)-here)+over*(LEDGE(p+over*e)-here);
     normal=normalize(normal-mat3(viewMatrix)*slope*bluff*4.2*(1.-smoothstep(60.,95.,vViewPosition.z)));
   }
-`
-export const sheen = `
-  // Snow lights its own shadows a little: less contrast, less blue.
-  totalEmissiveRadiance+=diffuseColor.rgb*snowed*.24*(1.-uGloom);
+` + snowNormal('vMeadow', 'snowed')
+export const sheen =
+  snowGlow('snowed', 'vMeadow', 'uGloom') +
+  `
   if(puddle>.01){
     // Still water mirrors the sky; roofs and walls nearby stand dark in it.
     // Falling drops ring it. The shallow edge only darkens.

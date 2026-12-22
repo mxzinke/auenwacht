@@ -152,3 +152,36 @@ fn puddles_come_quickly_and_dry_slowly() {
     dry.step(200 * HZ);
     assert_eq!(sky(&dry).wet, 0);
 }
+
+#[test]
+fn no_two_winters_are_alike_and_snow_outlasts_the_storm() {
+    let depth = |seed: u32, kind: Air| {
+        let mut g = town();
+        g.seed = seed;
+        // The second winter, half a minute after it began.
+        g.tick = 960 * HZ + 720 * HZ;
+        let mut g = under(&g, kind);
+        g.step(30 * HZ);
+        sky(&g).snow
+    };
+    let mut lying: Vec<u8> = (0..40).map(|s| depth(s, Air::Clear)).collect();
+    lying.sort_unstable();
+    lying.dedup();
+    assert!(lying.len() == 3, "mild, usual and hard: {lying:?}");
+    assert!(depth(1, Air::Blizzard) > depth(1, Air::Clear));
+    // A storm lasts, then the snow settles slowly and melts in spring.
+    let mut g = town();
+    g.tick = 720 * HZ;
+    let mut g = under(&g, Air::Blizzard);
+    g.step(80 * HZ);
+    let deep = sky(&g).snow;
+    assert!(deep >= 70, "{deep}");
+    let calm = under(&g, Air::Clear);
+    let mut g = calm;
+    g.step(20 * HZ);
+    assert!((60..=deep).contains(&sky(&g).snow));
+    g.tick = 960 * HZ;
+    let mut g = under(&g, Air::Clear);
+    g.step(60 * HZ);
+    assert_eq!(sky(&g).snow, 0);
+}

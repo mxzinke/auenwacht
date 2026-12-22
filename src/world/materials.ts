@@ -105,11 +105,17 @@ export function paintKit(
     // Pick the pane at the vertices. At an antialiased edge the interpolated
     // fragment UV may extrapolate into another cell of the texture atlas.
     shader.vertexShader =
-      'varying float vPane,vRoof,vPlain,vBase; varying vec4 vPlace;\n' +
+      'uniform float uSnow; varying float vPane,vRoof,vPlain,vBase,vCap; varying vec4 vPlace;\n' +
       shader.vertexShader
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
+        // Blankets of snow on the roofs, see shingles.ts.
+        vCap=step(1.,uv.x);
+        if(vCap>.5){
+          if(uSnow<.36)transformed=vec3(0.);
+          else transformed.y+=(uv.x-1.)*5.*(.05+.045*smoothstep(.36,.46,uSnow)+.16*smoothstep(.46,1.,uSnow));
+        }
         vBase=position.y;
         #ifdef USE_INSTANCING
           vPlace=vec4(position,-1.);
@@ -122,7 +128,7 @@ export function paintKit(
           '#include <uv_vertex>\n vPlain=all(equal(floor(uv*4.),vec2(0.)))?1.:0.; vPane = all(equal(floor(uv*4.), vec2(1.,3.))) ? 1. : 0.; vRoof=(uv.y>.25 && uv.y<.5 && uv.x<.75)?abs(normal.y):0.;'
         )
     shader.fragmentShader =
-      'uniform vec4 uCandles[8],uWind,uGround; uniform sampler2D uStains; uniform float uLamplight,uSnow,uTime,uNight; uniform vec3 uSun,uSunlight,uMist,uZenith; float gloss,snowy=0.; varying float vPane,vRoof,vPlain,vBase; varying vec4 vPlace;\n' +
+      'uniform vec4 uCandles[8],uWind,uGround; uniform sampler2D uStains; uniform float uLamplight,uSnow,uTime,uNight; uniform vec3 uSun,uSunlight,uMist,uZenith; float gloss,snowy=0.; varying float vPane,vRoof,vPlain,vBase,vCap; varying vec4 vPlace;\n' +
       glassPars +
       'uniform sampler2D uTop; uniform mat4 uTopMatrix; uniform vec3 uTopRange;\n' +
       shader.fragmentShader
@@ -130,7 +136,7 @@ export function paintKit(
         // Under snow the shingles lose their relief: one soft, even surface.
         .replace(
           '#include <normal_fragment_maps>',
-          '#include <normal_fragment_maps>\n normal=normalize(mix(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz),snowy*.95));'
+          '#include <normal_fragment_maps>\n normal=vCap>.5?normalize(vNormal):normalize(mix(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz),snowy*.95));'
         )
         .replace(
           '#include <color_fragment>',
@@ -210,7 +216,7 @@ export function paintKit(
         float roof=vRoof>0.?step(.4,facing):0.;
         float top=vPlace.w>0.?smoothstep(.72,.86,facing):vRoof;
         // The lips of the tiles at the top as seen from the sky blend in.
-        if(uSnow>.005 && uTopRange.z>.5 && vPlace.w>0. && facing>.3){
+        if(uSnow>.005 && uTopRange.z>.5 && vPlace.w>0. && facing>.3 && vMapUv.x<.75 && floor(vMapUv.y*4.)==1.){
           vec4 t=texture2D(uTop,(uTopMatrix*vec4(vPlace.x,0.,vPlace.z,1.)).xy*.5+.5);
           float gap=uTopRange.x-dot(t,vec4(255./256.,255./65536.,255./16777216.,1./16777216.))*uTopRange.y-vPlace.y;
           top=max(top,.6*(1.-smoothstep(.1,.2,abs(gap))));
@@ -225,7 +231,12 @@ export function paintKit(
           float dusting=(.2+.28*smoothstep(.3,.75,fine))*min(1.,uSnow*1.6);
           float blanket=roof*(.8+.2*smoothstep(.25,.6,lumps));
           snowy=settled*max(blanket,top*dusting*(1.-roof));
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.69,.64)*(.95+.08*lumps),snowy);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.665,.675,.69)*(.95+.08*lumps),snowy);
+        }
+        if(vCap>.5){
+          float soft=texture2D(uStains,(vPlace.xz+vPlace.zx*vec2(.43,-.38))*.113+vPlace.y*.057).g-.5;
+          diffuseColor.rgb=vec3(.665,.675,.69)*(1.+.1*soft);
+          snowy=1.;gloss=0.;
         }
       `
         )
@@ -234,7 +245,7 @@ export function paintKit(
           `
       #include <emissivemap_fragment>
       // Snow throws light into its own shadows: less contrast, less blue.
-      totalEmissiveRadiance += diffuseColor.rgb*snowy*.18*(1.-uLamplight);
+      totalEmissiveRadiance += diffuseColor.rgb*vec3(.15,.165,.19)*snowy*(1.-uLamplight);
       vec2 pane = vMapUv * 4. - vec2(1.,3.);
       if(vPane>.5){
         float core = max(.42,.92-.68*length(pane-.5));

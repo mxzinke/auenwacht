@@ -46,6 +46,7 @@ import { Lightning } from './lightning'
 import { blocksSight } from './roofSight'
 import { Roofline } from './roofline'
 import { Ruts } from './sward'
+import { Snowfield } from './snowfield'
 import { Eaves } from './eaves'
 import { resolution, type Detail } from './quality'
 import { Pace } from './pace'
@@ -255,7 +256,8 @@ export class World {
   readonly climate = new Climate()
   private readonly bolts = new Lightning()
   private readonly roofline = new Roofline()
-  private readonly ruts = new Ruts()
+  private readonly ruts: Ruts
+  private readonly snowfield: Snowfield
   private readonly eaves = new Eaves()
   private readonly dripShine = new T.Color()
   private roofsDirty = true
@@ -446,7 +448,13 @@ export class World {
     this.goal = { ...this.view }
     this.landscape = prepared?.land ?? new Land(catalog, state, this.pass.software)
     this.landscape.air = this.air
+    this.ruts = new Ruts(this.pass.software || !this.detail.flora ? 1024 : 2048)
+    this.snowfield = new Snowfield(this.landscape)
+    this.scene.add(this.snowfield)
     this.air.uniforms.uRuts.value = this.ruts.texture
+    this.air.uniforms.uLanes.value = this.ruts.close
+    this.air.uniforms.uClose.value = this.ruts.window
+    this.air.uniforms.uField.value.set(this.landscape.g.x0, this.landscape.g.z0, 0, 0)
     this.air.uniforms.uSpan.value.set(1 / (this.landscape.g.w - 1), 1 / (this.landscape.g.h - 1))
     this.patches = new GroundPatches(this.landscape.terrain)
     if (this.pass.software) {
@@ -1146,7 +1154,8 @@ export class World {
         group.top = shape.boundingBox!.max.y
         group.boundary.copy(shape.boundingBox!).applyMatrix4(group.matrixWorld)
       }
-    this.ruts.draw(this.landscape.roads, this.landscape.g)
+    this.ruts.draw(this.landscape.roads, this.landscape.ownRoads, this.landscape.g)
+    this.snowfield.level()
     const lights = this.lights.map(s => s.at)
     const lampKey = [...lights, ...this.panes.map(p => p.at)].map(v => [v.x, v.y, v.z].join()).join('/')
     if (lampKey !== this.lampKey) {
@@ -1818,6 +1827,7 @@ export class World {
       this.paints.focus.value = focus
     }
     const level = Math.max(this.detail.flora, this.detail.shade)
+    this.snowfield.follow(ahead.x, ahead.z, this.view.distance, this.climate.depth, level)
     // The roof map only pays for splashes and dry eaves on the finer settings.
     if (this.roofsDirty && level >= 2) {
       this.roofsDirty = false
@@ -1827,6 +1837,7 @@ export class World {
         this.people.group,
         this.drift,
         this.motes,
+        this.snowfield,
         this.bolts,
         this.eaves,
         ...this.windmills,
@@ -1941,6 +1952,7 @@ export class World {
     this.bolts.dispose()
     this.roofline.dispose()
     this.ruts.dispose()
+    this.snowfield.dispose()
     this.eaves.dispose()
     this.air.dispose()
     this.sun.shadow.dispose()
