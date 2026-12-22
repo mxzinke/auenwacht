@@ -216,7 +216,7 @@ export function identify(key: number, look: number, land: Land): Person {
       const kind = calling(s.towns[side].buildings[site]?.kind ?? '')
       settle(kinds[kind] ?? families, kind)
       if (kind === 'church') {
-        trade = 'Mesner'
+        trade = 'Mönch'
         voice = 'monk'
       }
       at = site
@@ -267,7 +267,7 @@ export function identify(key: number, look: number, land: Land): Person {
     case Group.croft: {
       const place = group === Group.croft ? march?.crofts[owner]?.place : owner
       const village = march?.places[place ?? 0]?.name ?? 'der Mark'
-      if (group === Group.hamlet && slot === 3) trade = 'Verwalter'
+      if (group === Group.hamlet && slot === 3) trade = female ? 'Verwalterin' : 'Verwalter'
       else
         trade =
           group === Group.croft ? (female ? 'Schnitterin' : 'Ackermann') : pick(settlers, h >>> 5)[female ? 1 : 0]
@@ -340,6 +340,7 @@ export function identify(key: number, look: number, land: Land): Person {
       break
     }
   }
+  if (trade === 'Mönch') name = 'Bruder ' + christen(key, seed, false, 'grown', false).split(' ')[0]
   return {
     key,
     name: name || christen(key, seed, female, age, foe && !!s.realm),
@@ -352,7 +353,8 @@ export function identify(key: number, look: number, land: Land): Person {
       group === Group.steward
         ? 'hat immer recht'
         : pick(traits[age], hash(h, 5)).replace('Kennerin', female ? 'Kennerin' : 'Kenner'),
-    kin: home >= 0 && group !== Group.steward ? relative(key, seed, land, home, female, age) : '',
+    kin:
+      home >= 0 && group !== Group.steward && trade !== 'Mönch' ? relative(key, seed, land, home, female, age) : '',
     site: at,
     side,
     foe,
@@ -410,7 +412,18 @@ export function mood(p: Person, land: Land): Mood {
     const u = s.squads.find(u => u.id === ownerOf(p.key))
     if (u && u.hp < 60) return { text: 'Ist verwundet und behauptet, es sei nur ein Kratzer.', action: follow }
     return {
-      text: u?.path.length ? 'Marschiert und denkt ans Mittagessen.' : 'Steht gut und denkt an Suppe.',
+      text: u?.path.length
+        ? 'Marschiert und denkt ans Mittagessen.'
+        : pick(
+            [
+              'Steht gut und denkt an Suppe.',
+              'Hat den Schild poliert. Man soll es bitte bemerken.',
+              'Würfelt nie im Dienst. Fragt lieber nicht nach.',
+              'Hofft auf ruhige Nächte und bekommt Nachtwache.',
+              'Hat der Mutter versprochen, warme Socken zu tragen.',
+            ],
+            p.key % 97
+          ),
       action: follow,
     }
   }
@@ -454,9 +467,19 @@ export function mood(p: Person, land: Land): Mood {
   const season = march ? seasonIndex(s, march) % 4 : 1
   const chatter = [
     ...(p.age === 'child'
-      ? ['Hat heute schon zweimal gewonnen und einmal geschummelt.', 'Weiß genau, wo die Bäckerin die Krapfen kühlt.']
+      ? [
+          'Hat heute schon zweimal gewonnen und einmal geschummelt.',
+          'Weiß genau, wo die Krapfen auskühlen.',
+          'Soll seit einer Stunde daheim sein.',
+          'Hat eine Schnecke in der Tasche. Sie heißt Hildebrand.',
+        ]
       : p.age === 'old'
-        ? ['Genießt die Sonne und das Mitreden.', 'Wartet auf jemanden, der zuhört. Nun seid Ihr da.']
+        ? [
+            'Genießt die Sonne und das Mitreden.',
+            'Wartet auf jemanden, der zuhört. Nun seid Ihr da.',
+            'Hat gestern ein Wetter vorhergesagt und recht behalten.',
+            'Zählt die Enkel und kommt jedes Mal auf eine andere Zahl.',
+          ]
         : [
             'Ist zufrieden, würde es aber nie laut sagen.',
             'Hat gut geschlafen und erzählt es jedem.',
@@ -464,6 +487,15 @@ export function mood(p: Person, land: Land): Mood {
             'Wünscht sich einen Feiertag. Irgendeinen.',
             'Hält Euch für streng, aber gerecht. Meistens.',
             'Schuldet dem Müller ein Huhn und hofft, er vergisst es.',
+            'Hat ein Lied im Kopf und nur die erste Zeile davon.',
+            'Spart auf eine Ziege. Den Strick gibt es schon.',
+            'Ist verliebt und stößt darum gegen Türen.',
+            'Wollte heute pünktlich sein. Morgen vielleicht.',
+            'Hat beim Kegeln gewonnen und kauft jetzt neue Freunde.',
+            'Denkt über das Leben nach und über Käse.',
+            'Hat Streit mit dem Nachbarn. Es geht um einen Zaun. Es geht immer um einen Zaun.',
+            'Findet, die Burg könnte ruhig noch einen Turm vertragen.',
+            'Erzählt daheim gewiss, dass Ihr gegrüßt habt.',
           ]),
     ...(season === 3 ? ['Sehnt sich nach dem Frühling und trockenen Socken.'] : []),
     ...(season === 0 ? ['Hat Frühlingsluft geschnuppert und pfeift jetzt.'] : []),

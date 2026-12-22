@@ -14,7 +14,7 @@ const wardrobe: Record<string, number[]> = {
   mine: [2],
   smithy: [8],
   stable: [0],
-  market: [9],
+  market: [8],
   church: [4],
   house: [3, 6, 9, 2],
   gable: [7, 0, 3, 8, 9],

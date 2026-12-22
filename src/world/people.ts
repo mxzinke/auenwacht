@@ -464,7 +464,7 @@ function gait(h: Mount, land: Land, t: number, phase: number, stride: number, ga
 /** Children of the right age for a wooden sword, that is without a beard. */
 const beardless = [3, 2, 7, 8, 9, 1]
 interface Spot {
-  kind: 'steward' | 'bench' | 'gossip' | 'play'
+  kind: 'steward' | 'bench' | 'gossip' | 'trader' | 'abbey' | 'play'
   owner: number
   at: Point
   yaw: number
@@ -492,8 +492,8 @@ function settle(state: State) {
         if (play++ % 2 === 0) add('play', 2.75, 0.2, 1.57, [1, 0])
       }
       if (b.kind === 'gable' && i % 5 === 0) add('play', 0, 3.1, 0, [i % 2, 0])
-      if (b.kind === 'market') add('gossip', 2.35, 1.2, 1.1, [i * 10 + 9, i * 10 + 8])
-      if (b.kind === 'church') add('gossip', -1.2, 3.3, 0.2, [i * 10 + 3, i * 10 + 5])
+      if (b.kind === 'market') add('trader', 2.35, 1.2, 1.1, [i * 10 + 9, i * 10 + 8])
+      if (b.kind === 'church') add('abbey', -1.2, 3.3, 0.2, [i * 10 + 5, i * 10 + 4])
     })
   }
   return spots
@@ -593,7 +593,7 @@ export class People {
     ) as typeof this.gear
     this.bodies = liveries.map((c, i) => tailor(make, 'citizen', c, i))
     this.elders = [tailor(make, 'citizen', 0x6b5a4a, 104), tailor(make, 'citizen', 0x4c4560, 105)]
-    this.vogt = tailor(make, 'groom', 0x46264c, 104)
+    this.vogt = tailor(make, 'citizen', 0x5a2a5c, 108)
     const [body, tail, paw] = dog()
     this.props = {
       bench: make(bench(), 24),
@@ -1269,7 +1269,20 @@ export class People {
         this.lit = night > 0.5
         const look = 0.5 * Math.sin(t * 0.17)
         this.mime = Math.sin(t * 0.13) > 0.1 ? 'think' : undefined
-        this.draw(s.at, s.yaw + look, t, 0, 8, undefined, undefined, 0, this.vogt, 1.07)
+        this.draw(
+          s.at,
+          s.yaw + look,
+          t,
+          0,
+          8,
+          undefined,
+          undefined,
+          0,
+          this.vogt,
+          1.07,
+          0,
+          this.pilgrims ? 'staff' : undefined
+        )
       } else if (s.kind === 'bench') {
         frame(x, this.land.walk(x, z), z, s.yaw)
         this.props.bench.emit()
@@ -1305,15 +1318,27 @@ export class People {
           0,
           undefined
         )
-      } else if (s.kind === 'gossip') {
+      } else if (s.kind !== 'play') {
         if (hunted || night > 0.62) continue
         // Two people take turns: one talks, the other nods or laughs.
         for (let j = 0; j < 2; j++) {
           const side = j * 2 - 1,
             turn = Math.sin(t * 0.43 + s.owner) * side > 0
-          this.who = personKey(Group.gossip, s.owner, j)
+          // The trader and the monk are at home here, the other one is visiting.
+          const host = j === 1 && s.kind !== 'gossip'
+          this.who = host ? personKey(Group.worker, s.owner) : personKey(Group.gossip, s.owner, j)
           this.mime = turn ? 'talk' : Math.sin(t * 0.29 + s.owner * 2) > 0.62 ? 'laugh' : j ? 'hips' : 'think'
-          this.draw(project(s.at, s.yaw, side * 0.36, 0), s.yaw - side * 1.571, t, 0, s.look[j])
+          this.draw(
+            project(s.at, s.yaw, side * 0.36, 0),
+            s.yaw - side * 1.571,
+            t,
+            0,
+            s.look[j],
+            undefined,
+            undefined,
+            0,
+            host && s.kind === 'abbey' ? this.pilgrims?.folk[0] : undefined
+          )
         }
       } else {
         if (hunted || night > 0.36) continue
