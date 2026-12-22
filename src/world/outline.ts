@@ -62,8 +62,10 @@ export function marker(side: number, chosen: boolean) {
   })
 }
 
-/** For the light pass in composite.ts, with OUTLINE defined. Samples two
- * rings around the pixel: a soft line of about one and a half pixels. */
+/** For the light pass in composite.ts, with OUTLINE defined. Rings of
+ * taps around a pixel outside the mask: a light line of about 2 px (2.5 px
+ * for chosen companies) and a very thin dark seam beyond it, so the line
+ * carries on bright meadow and dark timber alike. Inside stays empty. */
 export const line = `
 #ifdef OUTLINE
 uniform sampler2D uMask,uSolid;
@@ -72,27 +74,38 @@ uniform vec3 uInkA,uInkB;
 uniform float uInkFade;
 const vec2 ring[8]=vec2[8](vec2(1.,0.),vec2(.7071,.7071),vec2(0.,1.),vec2(-.7071,.7071),
   vec2(-1.,0.),vec2(-.7071,-.7071),vec2(0.,-1.),vec2(.7071,-.7071));
+float maskNear(vec4 m){return m.a>0.?m.a:1e5;}
 vec4 outline(float z){
   vec4 here=texture2D(uMask,vUV);
   if(here.a>0.)return vec4(0.);
-  vec3 tag=vec3(0.);
+  // core: within 2 px, 2.5 px when chosen; seam: the ring just beyond.
+  vec3 core=vec3(0.),seam=vec3(0.);
   float near=1e5;
+  vec2 px=uMaskPx*uReach.x;
   for(int i=0;i<8;i++){
-    vec4 a=texture2D(uMask,vUV+ring[i]*uMaskPx*uReach.x);
-    vec4 b=texture2D(uMask,vUV+ring[i]*uMaskPx*uReach.y);
-    tag=max(tag,max(a.rgb,b.rgb*vec3(.45,.45,1.)));
-    near=min(near,min(a.a>0.?a.a:1e5,b.a>0.?b.a:1e5));
+    vec4 a=texture2D(uMask,vUV+ring[i]*px);
+    vec4 b=texture2D(uMask,vUV+ring[i]*px*2.);
+    vec4 c=texture2D(uMask,vUV+ring[i]*px*2.6);
+    vec4 d=texture2D(uMask,vUV+ring[i]*px*3.3);
+    core=max(core,max(a.rgb,b.rgb));
+    core=max(core,c.rgb*c.b);
+    seam=max(seam,max(c.rgb*(1.-c.b),d.rgb));
+    near=min(near,min(min(maskNear(a),maskNear(b)),min(maskNear(c),maskNear(d))));
   }
-  float strength=max(tag.r,tag.g);
-  if(strength<=0.)return vec4(0.);
+  float strength=max(core.r,core.g),edge=max(seam.r,seam.g);
+  if(strength+edge<=0.)return vec4(0.);
   // A solid stands in front of the figure here, and nothing clearly
   // nearer: no line over a bush or a soldier in front of the wall. Leaves
   // sway in the picture but not in the solid depth, hence the margin.
   float solid=metres(texture2D(uSolid,vUV).r),front=metres(z);
-  float hidden=step(solid,near-.3)*step(solid-1.,front);
-  vec3 ink=tag.r>=tag.g?uInkA:uInkB;
-  ink=mix(ink,vec3(1.),.22*tag.b);
-  return vec4(ink,strength*hidden*mix(.5,.95,tag.b)*uInkFade);
+  float hidden=step(solid,near-.3)*step(solid-1.,front)*uInkFade;
+  if(strength>0.){
+    float chosen=core.b;
+    vec3 ink=core.r>=core.g?uInkA:uInkB;
+    ink=mix(ink,vec3(1.),.18+.22*chosen);
+    return vec4(ink,strength*hidden*mix(.82,.97,chosen));
+  }
+  return vec4(vec3(.025,.03,.045),edge*hidden*.55);
 }
 #endif
 `

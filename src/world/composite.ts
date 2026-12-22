@@ -294,8 +294,8 @@ export class Composite {
   // Leaves are cards, seen from both sides.
   private readonly blank = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide })
   private readonly clearing = new T.Color()
-  private readonly inks = [new T.Color(0x6aa8e0), new T.Color(0xe07a62)]
-  private readonly reach = [new T.Vector2(1.1, 2.1), new T.Vector2(0.6, 1.1)]
+  private readonly inks = [new T.Color(0x8ccaff), new T.Color(0xff9c84)]
+  private readonly reach = [new T.Vector2(1, 0), new T.Vector2(0.5, 0)]
   private solidKey = ''
   private masked = false
   private fineMask = true

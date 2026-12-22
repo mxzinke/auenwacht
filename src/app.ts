@@ -739,6 +739,8 @@ export class App {
     this.night = sun.night
     this.sun = sun.angle
     this.blueprint()
+    // Chosen companies keep a clearer outline behind houses and trees.
+    w.people.chosen = this.ids
     w.actors(s, this.intro ? this.elapsed * 10 : tick, dt, !this.intro && !this.hidden)
     w.render(
       this.elapsed,

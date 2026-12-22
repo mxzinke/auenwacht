@@ -326,3 +326,75 @@ export function cloak(colour: number) {
   k.blob(0, 0.73, 0.06, 0.02, 0.02, 0.012, Gold)
   return k
 }
+/** A cloth pulled over the head against rain and wind, down to the
+ * shoulders. Open in front, so the face stays visible. */
+export function shawl(colour: number) {
+  const k = new Kit()
+  const rows: [number, number, number][] = [
+    [0.992, 0.02, 0.02],
+    [0.962, 0.092, 0.098],
+    [0.9, 0.124, 0.126],
+    [0.81, 0.128, 0.122],
+    [0.735, 0.185, 0.15],
+    [0.69, 0.205, 0.16],
+  ]
+  const n = 12
+  for (let j = 1; j < rows.length; j++)
+    for (let i = 0; i < n; i++) {
+      const p = (a: number, b: number): Vec => {
+        const t = -1 + (b / n) * 2,
+          [h, w, d] = rows[a]
+        const ang = t * Math.PI * (a < 3 ? 0.74 : 0.8)
+        return [Math.sin(ang) * w, h, -Math.cos(ang) * d + 0.005 + 0.006 * Math.sin(b * 2.1) * (a > 3 ? 1 : 0)]
+      }
+      k.quad(p(j, i), p(j, i + 1), p(j - 1, i + 1), p(j - 1, i), tint(colour, 0.86 + 0.04 * j), Skin.Fabric)
+    }
+  return k
+}
+/** A turned wooden bowl, with soup when `full`. Held at the origin. */
+export function bowl(full = true) {
+  const k = new Kit()
+  k.cylinder(0, -0.025, 0, 0.038, 0.062, 0.045, 0x8a6240, 12, Skin.Wood)
+  k.cylinder(0, 0.012, 0, 0.056, 0.056, 0.006, full ? 0xb07a3a : 0x4a3020, 12)
+  return k
+}
+/** An iron ladle: grip at the origin, the cup at the lower end. */
+export function ladle() {
+  const k = new Kit()
+  k.cylinder(0, -0.4, 0, 0.008, 0.008, 0.42, 0x3a3634, 5, Skin.Plain)
+  k.cylinder(0, -0.45, 0.02, 0.03, 0.046, 0.045, 0x46423e, 10, Skin.Plain)
+  return k
+}
+/** One round loaf, held in the hand. */
+export function loaf() {
+  const k = new Kit()
+  k.blob(0, 0, 0, 0.065, 0.04, 0.06, 0xb07a3a, 0.9, 0.25)
+  k.blob(0, 0.02, 0, 0.05, 0.025, 0.045, 0xc48d4a, 0.9, 0.2)
+  return k
+}
+/** The parish's trestle table with two baskets of bread. */
+export function breadTable() {
+  const k = new Kit()
+  k.box(0, 0.64, 0, 1.0, 0.05, 0.46, tint(Oak, 1.05), Skin.Board)
+  for (const s of [-1, 1]) {
+    k.beam([s * 0.4, 0, -0.17], [s * 0.4, 0.62, 0.13], 0.05, Oak)
+    k.beam([s * 0.4, 0, 0.17], [s * 0.4, 0.62, -0.13], 0.05, Oak)
+  }
+  for (const s of [-1, 1]) {
+    const x = s * 0.24
+    k.cylinder(x, 0.665, 0, 0.13, 0.17, 0.1, wicker, 12, Skin.Straw)
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.7 + s
+      k.blob(x + Math.sin(a) * 0.07, 0.775, Math.cos(a) * 0.06, 0.06, 0.035, 0.055, 0xb47e3e, 0.9, 0.25)
+    }
+  }
+  k.box(0, 0.68, 0.14, 0.2, 0.02, 0.12, Cream, Skin.Fabric)
+  return k
+}
+/** A wooden spoon: grip at the origin, the bowl at the upper end. */
+export function spoon() {
+  const k = new Kit()
+  k.cylinder(0, -0.03, 0, 0.006, 0.007, 0.12, 0x9a6a40, 5, Skin.Wood)
+  k.blob(0, 0.1, 0.008, 0.016, 0.022, 0.008, 0x9a6a40)
+  return k
+}

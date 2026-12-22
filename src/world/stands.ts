@@ -136,6 +136,7 @@ export class Stand {
   private readonly penumbra?: Batch
   private readonly reflection: Batch
   private readonly diffuse?: Batch
+  private readonly proxy?: Batch
   constructor(
     parent: T.Group,
     batch: Planting,
@@ -148,7 +149,10 @@ export class Stand {
     const { geometry, distant, material, casts } = batch
     this.trees = crown
     this.nearby = batch.nearby
-    this.near = new Batch(parent, geometry, material, eyeLayer, undefined, solid)
+    this.near = new Batch(parent, geometry, material, eyeLayer, undefined, solid && !distant)
+    // Near trees hide companies with their plain distant model: a fraction
+    // of the leaves, drawn only into the solid depth (outline.ts).
+    if (solid && distant) this.proxy = new Batch(parent, distant, material, occluderLayer)
     this.reflection = new Batch(parent, geometry, material, mirrorLayer)
     if (distant) {
       this.far = new Batch(parent, distant, material, eyeLayer, undefined, solid)
@@ -240,6 +244,7 @@ export class Stand {
           detail[i] = Number(d < (close + r * 0.19 + 2 * detail[i]) ** 2)
           const draw = this.far && !detail[i] ? this.far : this.near
           draw.add(source, i)
+          if (this.proxy && draw === this.near) this.proxy.add(source, i)
         }
         if (mirror && near(x, y, z, r, reflected!)) {
           const batch = this.diffuse && (!seen || !detail[i]) ? this.diffuse : this.reflection
@@ -253,6 +258,7 @@ export class Stand {
     }
     this.near.upload()
     this.far?.upload()
+    this.proxy?.upload()
     this.reflection.upload()
     this.diffuse?.upload()
     this.sun?.upload()

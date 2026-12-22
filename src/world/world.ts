@@ -1189,6 +1189,9 @@ export class World {
     if (this.poses) {
       const { state, tick, dt: delta } = this.poses
       this.people.night = night
+      this.people.rain = this.air.rain
+      this.people.linden = this.linden
+      this.people.breadline = this.breadline
       this.people.update(
         state,
         tick,
