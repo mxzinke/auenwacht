@@ -7,6 +7,7 @@ mod errands;
 mod guilds;
 mod parish;
 mod raids;
+mod steward;
 
 use crate::{
     Game,
@@ -26,6 +27,7 @@ pub use parish::Parish;
 pub use raids::Incursion;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+pub use steward::{Duty, Steward};
 
 pub(crate) const HARVEST: [u32; 4] = [3, 4, 5, 1];
 pub(crate) const YEAR: u32 = 16 * 60 * HZ;
@@ -142,6 +144,7 @@ pub enum Deed {
     Settle { site: usize, option: usize },
     Leave { site: usize },
     Grant { option: usize },
+    Steward { duty: Duty, on: bool },
 }
 
 #[derive(Default, Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -168,6 +171,8 @@ pub struct Realm {
     pub borough: Borough,
     #[serde(default)]
     pub guilds: Guilds,
+    #[serde(default)]
+    pub steward: Steward,
     pub renown: u32,
     pub chapter: usize,
     pub quests: u32,
@@ -211,6 +216,7 @@ impl Game {
             diet: Diet::default(),
             borough: Borough::default(),
             guilds: Guilds::default(),
+            steward: Steward::default(),
             renown: 0,
             chapter: 0,
             quests: 0,
@@ -242,7 +248,10 @@ impl Game {
         let result = match deed {
             Deed::Claim { place } => r.claim(self, place),
             Deed::Raise { site } => r.raise(self, site).map(|_| false),
-            Deed::Escort { id, squad } => r.escort(self, id, squad).map(|_| false),
+            Deed::Escort { id, squad } => r.escort(self, id, squad).map(|_| {
+                r.steward.release(&[squad], self.tick);
+                false
+            }),
             Deed::Hear { house } => r.hear(self, house).map(|_| false),
             Deed::Accept { id } => r.accept(self, id).map(|_| false),
             Deed::Recall { id } => r.recall(self, id).map(|_| false),
@@ -251,7 +260,14 @@ impl Game {
             Deed::Settle { site, option } => r.settle(self, site, option).map(|_| false),
             Deed::Leave { site } => r.leave(self, site).map(|_| false),
             Deed::Grant { option } => r.guilds.grant(self, option).map(|_| false),
-            Deed::Fare { option } => r.borough.fare(option).map(|_| false),
+            Deed::Fare { option } => {
+                r.steward.own_fare(self.tick);
+                r.borough.fare(option).map(|_| false)
+            }
+            Deed::Steward { duty, on } => {
+                r.steward.assign(duty, on);
+                Ok(false)
+            }
             Deed::Pledge { option } => r.pledge(self, option).map(|_| false),
             Deed::Found { option } => r.fund(self, option).map(|_| false),
             Deed::Pilgrimage { place } => r.pilgrim(self, place).map(|_| false),
@@ -302,6 +318,9 @@ impl Game {
         r.raid_step(self);
         r.parish_step(self);
         r.petition_step(self);
+        if self.tick.is_multiple_of(HZ) {
+            r.steward_step(self);
+        }
         r.healers(self);
         r.check_pledge(self);
         self.realm = Some(r);
@@ -334,6 +353,7 @@ impl Realm {
             && self.valid_missions(g)
             && self.borough.valid()
             && self.guilds.valid(state.tick)
+            && self.steward.valid(g, state.tick)
             && self.valid_diet(state)
             && self.valid_court()
             && self.valid_raid(state)

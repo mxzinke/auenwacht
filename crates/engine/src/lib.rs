@@ -9,7 +9,7 @@ mod map;
 mod march;
 mod navigation;
 mod realm;
-pub use realm::{Deed, Errand, Gift, Petition, Realm};
+pub use realm::{Deed, Duty, Errand, Gift, Petition, Realm, Steward};
 mod rules;
 mod terrain;
 mod town;
@@ -378,7 +378,7 @@ impl Game {
                 | Command::Waypoint { ids, .. }
                 | Command::Hold { ids }
                 | Command::Guard { ids } => ids.clone(),
-                Command::Station { id, .. } => vec![*id],
+                Command::Station { id, .. } | Command::Withdraw { id } => vec![*id],
                 _ => vec![],
             }
         } else {
@@ -654,6 +654,9 @@ impl Game {
             self.next_wave = self.tick + 240 * HZ;
         }
         if let Some(r) = &mut self.realm {
+            if !recall.is_empty() {
+                r.steward.release(&recall, self.tick);
+            }
             if reroute && let Some(walk) = &mut r.parish.people {
                 walk.redraw = true;
             }
@@ -944,7 +947,11 @@ impl Game {
                 if let Some(task) = self.towns[side].tick(self.tick, army, &mut finished, realm) {
                     let job = task.job;
                     self.muster_for(side, job, task.recipient);
-                    self.note(side, format!("{} bereit.", job.order().name), "ready");
+                    if job != Job::Repair || !self.realm.as_ref().is_some_and(|r| r.steward.guard) {
+                        self.note(side, format!("{} bereit.", job.order().name), "ready");
+                    } else if self.towns[side].castle == self.towns[side].max_hp() {
+                        self.note(side, "Das Burgtor ist wieder heil.", "ready");
+                    }
                 }
                 for kind in finished {
                     self.note(
