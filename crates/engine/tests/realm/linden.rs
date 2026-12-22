@@ -23,7 +23,7 @@ fn stand(g: &Game, kind: Kind) -> usize {
 }
 fn leaves(g: &mut Game, goods: &[usize]) {
     for &i in goods {
-        g.towns[0].produced[i] = 60;
+        g.towns[0].produced[i] = 200;
     }
     fed(g, 2);
 }
@@ -226,13 +226,47 @@ fn a_trusted_guild_refits_its_own_houses() {
 #[test]
 fn an_older_chronicle_finds_its_deeds_in_leaf() {
     let mut g = town(&[]);
-    g.towns[0].produced[WOOD] = 90;
+    g.towns[0].produced[WOOD] = 190;
     let mut old: serde_json::Value = serde_json::from_str(&g.snapshot()).unwrap();
     old["realm"].as_object_mut().unwrap().remove("linden");
+    old["realm"]["diet"].as_object_mut().unwrap().remove("crop");
     for key in ["space", "vault", "hunger", "charters"] {
         old["towns"][0].as_object_mut().unwrap().remove(key);
     }
     let new = Game::restore(&old.to_string()).unwrap();
     assert!(chart(&new).linden.opened[5] > 0);
     assert_eq!(new.log.len(), g.log.len());
+}
+
+#[test]
+fn storks_and_cocks_foretell_the_harvest() {
+    let mut seen = [0; 3];
+    for seed in 0..40 {
+        let mut g = founded(seed, 1);
+        for year in 1..3 {
+            let old = chart(&g).diet.crop;
+            g.tick = year * 960 * HZ + 59 * HZ;
+            g.next_wave = u32::MAX;
+            g.step(2 * HZ);
+            let crop = chart(&g).diet.crop;
+            assert!(crop >= 0 || old >= 0, "two lean years in a row");
+            seen[(crop + 1) as usize] += 1;
+        }
+    }
+    assert!(seen.iter().all(|&n| n >= 8), "{seen:?}");
+    // The merchants read the same sky.
+    let mut g = town(&[]);
+    turn(&mut g, 1);
+    for (crop, price) in [(0, 0), (-1, 2)] {
+        let mut g = g.clone();
+        g.realm.as_mut().unwrap().diet.crop = crop;
+        g.towns[0].stock[BREAD] = 10;
+        g.towns[0].stock[COINS] = 40;
+        let mut plain = g.clone();
+        plain.realm.as_mut().unwrap().diet.crop = 0;
+        for g in [&mut g, &mut plain] {
+            g.command(0, Command::Trade { deal: 6 }).unwrap();
+        }
+        assert_eq!(plain.towns[0].stock[COINS] - g.towns[0].stock[COINS], price);
+    }
 }

@@ -178,7 +178,7 @@ impl SiteState {
 
     /// Fishers work through ice in winter and longer in crowded waters.
     fn work_time(&self, winter: bool, march: bool, law: &Charters) -> u32 {
-        let time = law.time(self.kind, self.master);
+        let time = law.time(self.kind, self.master, self.rich);
         self.bench_time(winter, march, law) * time / 100
     }
     fn bench_time(&self, winter: bool, march: bool, law: &Charters) -> u32 {
@@ -869,7 +869,7 @@ impl Town {
             if b.phase == Phase::Working && picked == Some(0) {
                 continue;
             }
-            if b.phase == Phase::Working && law.rests(b.kind, b.rich, season) {
+            if b.phase == Phase::Working && law.rests(b.kind, season) {
                 continue;
             }
             // The master builder keeps his own time.

@@ -81,11 +81,19 @@ impl Borough {
         self.next = n as u8;
         Ok(())
     }
-    pub(crate) fn bargain(&mut self, town: &mut Town, i: usize, tick: u32) -> Result<(), String> {
+    pub(crate) fn bargain(
+        &mut self,
+        town: &mut Town,
+        i: usize,
+        tick: u32,
+        lean: bool,
+    ) -> Result<(), String> {
         let mut d = *TRADES.get(i).ok_or("Kein Angebot.")?;
         let pressure = self.trades[i] / ROUNDS;
         let strong = d.price[BEER] > 0 && town.charters.holds(BREWERS, 1);
-        let rate = tariffs(tick / TURN % 4, pressure)[i] + 2 * u32::from(strong);
+        // In a lean year the merchants know what a loaf is worth.
+        let dear = d.reward[BREAD] > 0 && lean;
+        let rate = tariffs(tick / TURN % 4, pressure)[i] + 2 * u32::from(strong || dear);
         if sells(i) {
             d.reward[COINS] = rate;
         } else {

@@ -151,7 +151,7 @@ pub(crate) fn catalog(seed: u32) -> serde_json::Value {
         })
         .collect();
     json!({"places":places,"crofts":land.ground.crofts,"character":land.character.name,"outlook":land.character.note,"reach":REACH,"upgrade":RAISE,"prestige":PRESTIGE,"year":YEAR,
-        "tithe":TITHE,"seasons":{"hops":Kind::Hops.seasons(),"vineyard":Kind::Vineyard.seasons()},"harvest":HARVEST,"work":works::RAISING,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"linden":linden::catalog(),"store":{"cellar":CELLAR,"loft":LOFT,"barns":BARNS,"vault":VAULT,"hunger":HUNGER},"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog(),"titles":standing::catalog(),"unlocks":unlocks::catalog(),"works":works::catalog(),"feuds":feud::catalog(),"plots":plots::catalog(),"rations":RATIONS})
+        "tithe":TITHE,"seasons":{"hops":Kind::Hops.seasons(),"vineyard":Kind::Vineyard.seasons()},"harvest":HARVEST,"crops":diet::CROPS,"work":works::RAISING,"guide":GUIDE,"welcome":WELCOME,"nobles":court::catalog(),"guilds":guilds::catalog(),"linden":linden::catalog(),"store":{"cellar":CELLAR,"loft":LOFT,"barns":BARNS,"vault":VAULT,"hunger":HUNGER},"borough":borough::catalog(),"diet":diet::catalog(),"parish":parish::catalog(),"titles":standing::catalog(),"unlocks":unlocks::catalog(),"works":works::catalog(),"feuds":feud::catalog(),"plots":plots::catalog(),"rations":RATIONS})
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -450,6 +450,7 @@ impl Game {
             }
         }
         if self.tick.is_multiple_of(HZ) {
+            r.omens(self);
             r.provisions(self);
             r.explore(self);
             r.patrol(self);

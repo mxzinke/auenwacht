@@ -771,12 +771,13 @@ impl Realm {
 
     fn trade(&mut self, game: &mut Game, deal: usize, purse: u32) -> bool {
         let before = game.towns[0].stock;
+        let lean = self.diet.lean(game.tick);
         if !game.towns[0].has(Kind::Market) || !sells(deal) && before[COINS] < purse {
             return false;
         }
         if self
             .borough
-            .bargain(&mut game.towns[0], deal, game.tick)
+            .bargain(&mut game.towns[0], deal, game.tick, lean)
             .is_err()
         {
             return false;

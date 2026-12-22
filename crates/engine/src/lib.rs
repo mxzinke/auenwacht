@@ -710,7 +710,9 @@ impl Game {
                     return Err("Errichtet einen Marktplatz, um Waren zu tauschen.".into());
                 }
                 if let Some(r) = &mut self.realm {
-                    r.borough.bargain(&mut self.towns[side], deal, self.tick)?;
+                    let lean = r.diet.lean(self.tick);
+                    r.borough
+                        .bargain(&mut self.towns[side], deal, self.tick, lean)?;
                 } else {
                     self.towns[side].trade(deal)?;
                 }

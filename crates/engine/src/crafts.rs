@@ -71,21 +71,18 @@ impl Charters {
         Some(r)
     }
     /// Time at the bench in percent, for guild and master together.
-    pub fn time(&self, kind: Kind, master: bool) -> u32 {
+    pub fn time(&self, kind: Kind, master: bool, near: bool) -> u32 {
         let own = match kind {
             Kind::Bakery if self.holds(FARMERS, 0) => 150,
             Kind::Farm if self.holds(FARMERS, 1) => 80,
+            Kind::Sawmill if self.holds(MASONS, 1) && !near => 200,
             _ => 100,
         };
         own * if master { MASTERY } else { 100 } / 100
     }
-    /// The raft needs a river, and an early harvest leaves nothing for winter.
-    pub fn rests(&self, kind: Kind, near: bool, season: usize) -> bool {
-        match kind {
-            Kind::Sawmill => self.holds(MASONS, 1) && !near,
-            Kind::Farm => self.holds(FARMERS, 1) && season == 3,
-            _ => false,
-        }
+    /// An early harvest leaves nothing for the winter.
+    pub fn rests(&self, kind: Kind, season: usize) -> bool {
+        kind == Kind::Farm && self.holds(FARMERS, 1) && season == 3
     }
     pub fn loaf(&self) -> u32 {
         u32::from(self.holds(FARMERS, 0))
