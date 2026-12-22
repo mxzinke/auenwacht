@@ -2,7 +2,7 @@ import * as T from 'three'
 import { type Catalog, type Point, type State, type Building, built, clamp, dist, mix, radius } from '../state'
 import { paintKit, heraldry, surfaceLevel, surfacesOf, glassOf } from './materials'
 import { bridge, boundary } from './castle'
-import { ramparts, type Rampart } from './rampart'
+import { ramparts, wearOf, type Rampart } from './rampart'
 import { wallPick } from './wallPicks'
 import { landmark } from './landmarks'
 import { fairground, feastHall } from './fair'
@@ -689,7 +689,7 @@ export class World {
             '-' +
             t.keep +
             t.infirmary +
-            t.walls.map(w => [w.id, w.kind, w.open, w.iron].join(':')).join('|') +
+            t.walls.map(w => [w.id, w.kind, w.open, w.iron, wearOf(w)].join(':')).join('|') +
             JSON.stringify(t.survey?.stakes[0] ?? null)
         )
         .join('#')

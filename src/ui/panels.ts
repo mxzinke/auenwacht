@@ -23,6 +23,7 @@ import {
   strength,
   type Work,
   type Fort,
+  type Wall,
   engine,
   ranged,
 } from '../state'
@@ -639,6 +640,11 @@ function fortifications(a: App) {
     queue(a)
   )
 }
+/** A gate needs a length of 1.4 to 4.5, as in the rules. */
+const roomy = (w: Wall) => {
+  const d = dist(w.a, w.b)
+  return d >= 1.4 && d <= 4.5
+}
 function wall(a: App) {
   const sel = a.selected
   if (sel?.type !== 'wall') return ''
@@ -668,7 +674,7 @@ function wall(a: App) {
     '<div class="row">' +
     (w.hp < max ? work('mend', 'Ausbessern') : '') +
     (w.kind === 'timber' ? work('stone', 'Mit Stein ersetzen') : '') +
-    (gate ? (w.iron ? '' : work('iron', 'Fallgitter')) : work('gate', 'Tor einsetzen')) +
+    (gate ? (w.iron ? '' : work('iron', 'Fallgitter')) : roomy(w) ? work('gate', 'Tor einsetzen') : '') +
     (gate && a.state.realm && !w.cauldron ? work('cauldron', 'Pechkessel') : '') +
     '</div>' +
     `<div class="row">${gate ? button('open:' + w.id, w.open ? 'Tor schließen' : 'Tor öffnen') : ''}${button('remove:' + w.id, 'Abreißen')}${button('shelf:3', 'Weiterbauen')}</div>` +
