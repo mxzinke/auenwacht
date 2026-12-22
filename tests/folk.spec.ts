@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import lines from '../src/folk/lines.json' with { type: 'json' }
+const patience = Number(process.env.PATIENCE || 1)
 
 const button = (page: Page, id: string) => page.locator('[data-do="' + id + '"]:visible').first()
 const spoken = new Map(lines.map(l => [l.text, l]))
@@ -9,11 +10,11 @@ const card = (page: Page) => page.locator('#folk .villager')
 /** A town full of people, seen from close by. */
 async function town(page: Page) {
   await page.goto('./')
-  await expect(page.locator('#splash')).toBeHidden({ timeout: 60000 })
-  await button(page, 'dialog:restore').click({ timeout: 60000 })
+  await expect(page.locator('#splash')).toBeHidden({ timeout: 60000 * patience })
+  await button(page, 'dialog:restore').click({ timeout: 60000 * patience })
   await page.locator('#book-file').setInputFiles('docs/chroniken/Die-fuenf-Siegel.auen')
-  await expect(page.locator('#arrival')).toBeHidden({ timeout: 60000 })
-  await expect(page.locator('#splash')).toBeHidden({ timeout: 60000 })
+  await expect(page.locator('#arrival')).toBeHidden({ timeout: 60000 * patience })
+  await expect(page.locator('#splash')).toBeHidden({ timeout: 60000 * patience })
   await page.keyboard.press('Space')
   await page.mouse.move(560, 380)
   for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -260)
@@ -35,7 +36,7 @@ async function search(page: Page, avoid = ''): Promise<[number, number]> {
 }
 
 test('Leute · Anklicken, Sprüche, Karte, Geduld und Begleiten', async ({ page }) => {
-  test.setTimeout(400000)
+  test.slow()
   const faults: string[] = []
   page.on('pageerror', e => faults.push(e.message))
   await town(page)
@@ -62,7 +63,7 @@ test('Leute · Anklicken, Sprüche, Karte, Geduld und Begleiten', async ({ page 
 })
 
 test('Leute · Baupläne haben Vorrang vor Gesprächen', async ({ page }) => {
-  test.setTimeout(400000)
+  test.slow()
   await town(page)
   const [x, y] = await search(page)
   await page.keyboard.press('b')
@@ -76,7 +77,7 @@ test('Leute · Baupläne haben Vorrang vor Gesprächen', async ({ page }) => {
 })
 
 test('Leute · Ein Finger genügt', async ({ browser, baseURL }) => {
-  test.setTimeout(400000)
+  test.slow()
   const page = await browser.newPage({ viewport: { width: 1024, height: 768 }, hasTouch: true, baseURL })
   try {
     await town(page)

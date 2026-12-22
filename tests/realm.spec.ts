@@ -88,7 +88,7 @@ test('Hirschmark · vom unbeschriebenen Lehen bis zur Rettung von Erlenheim', as
 })
 
 test('Anderes Land · erkunden, eine Nummer eintragen und im selben Land weiterspielen', async ({ page }) => {
-  test.setTimeout(210000)
+  test.slow()
   const faults: string[] = []
   page.on('pageerror', err => faults.push(err.message))
   await page.goto('./?land=4711')
@@ -100,11 +100,11 @@ test('Anderes Land · erkunden, eine Nummer eintragen und im selben Land weiters
   const label = await page.locator('.land-choice label').textContent()
   await name.fill('Moorfels')
   await button(page, 'explore').click()
-  await expect(number).not.toHaveValue('4 711', { timeout: 45000 })
+  await expect(number).not.toHaveValue('4 711', { timeout: 45000 * patience })
   await expect(name).toHaveValue('Moorfels')
   await number.fill('4711')
   await number.press('Enter')
-  await expect(number).toHaveValue('4 711', { timeout: 45000 })
+  await expect(number).toHaveValue('4 711', { timeout: 45000 * patience })
   await expect(page.locator('.land-choice label')).toHaveText(label!)
   await expect(name).toHaveValue('Moorfels')
   await button(page, 'enter').click()
@@ -423,6 +423,21 @@ test('Gasse · im Hochformat bauen und bei fehlendem Stein den Anbau verwehren',
     await shown(page)
     await tap('enter')
     await tap('pause')
+    // The carpenters introduce their gables much later. Bring the news forward.
+    const early = await saved(page)
+    early.realm!.known.push('gable', 'farm', 'mill', 'market')
+    await tap('dialog:menu')
+    await tap('dialog:restore')
+    await page
+      .locator('#book-file')
+      .setInputFiles({
+        name: 'giebel.auen',
+        mimeType: 'application/octet-stream',
+        buffer: Buffer.from(JSON.stringify(early)),
+      })
+    await expect(page.locator('#dialog')).toBeHidden({ timeout: 45000 * patience })
+    await expect(page.locator('#splash')).toBeHidden({ timeout: 45000 * patience })
+    if (!(await page.locator('#status').textContent())?.includes('ruht')) await tap('pause')
     await tap('door:build')
     await tap('shelf:2')
     await tap('tool:gable')
