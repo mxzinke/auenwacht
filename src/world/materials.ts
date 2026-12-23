@@ -94,7 +94,7 @@ const weathered = `
     vec4 close=texture2D(uStains,vec2(across.x+across.y,vPlace.y*.62)*.41);
     float mineral=float(id==2.||id==3.||id==12.),shingle=float(id>3.&&id<7.);
     vec3 c=diffuseColor.rgb*(1.+((broad.r-.5)*.34+(close.g-.5)*.3)*vec3(1.,.93,.82));
-    #if RELIEF > 1
+    #if defined(RELIEF) && RELIEF > 1
     // Rain runs down limewash and stone in long grey streaks, thickest
     // under the eaves and the sills.
     float run=texture2D(uStains,vec2((across.x+across.y)*1.9,vPlace.y*.05+broad.b*.2)).b;

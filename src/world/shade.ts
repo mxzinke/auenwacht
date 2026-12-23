@@ -24,6 +24,7 @@ const weight = (o: T.Object3D) => {
   return 200 + n * ((o as T.InstancedMesh).isInstancedMesh ? (o as T.InstancedMesh).count : 1)
 }
 
+const idle = { shadow: { autoUpdate: false, needsUpdate: false } }
 export class SunShade {
   /** Which layers hold the casters that stand still. */
   readonly layers = new T.Layers()
@@ -181,9 +182,18 @@ export class SunShade {
     this.share = total / Math.max(1, this.slices)
     this.next = 0
   }
+  private kind?: T.ShadowMapType
   private draw(scene: T.Object3D, camera: T.Camera) {
     this.due = false
     const r = this.r
+    if (this.kind !== r.shadowMap.type) {
+      // A new way of filtering: three repaints all materials on this
+      // occasion, for which it has to see the whole scene, not our stage.
+      this.kind = r.shadowMap.type
+      r.shadowMap.needsUpdate = true
+      this.direct([idle as unknown as T.Light], scene, camera)
+      r.shadowMap.needsUpdate = false
+    }
     this.frame ??= this.target()
     this.front.map ??= this.target()
     this.back.map ??= this.target()
