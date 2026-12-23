@@ -750,7 +750,7 @@
   /* Advice and pages reach past the middle. The badge steps aside. */
   #status {
     left: auto;
-    right: 118px;
+    right: calc(var(--right) + 138px);
     transform: none;
   }
 }

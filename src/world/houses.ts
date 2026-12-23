@@ -439,7 +439,8 @@ function market(m: HouseKit, side: number) {
     const a = (i * tau) / 3 - 0.54
     m.at(Math.sin(a) * 1.69, 0, Math.cos(a) * 1.69, a + Math.PI, () => stall(m, i, side))
   }
-  m.flag(-0.71, 0, -0.37, 0.91, side)
+  // Lash the pennant above the ridge of the well, clear of the awnings.
+  m.flag(-0.56, 1.64, 0, 0.76, side)
   m.finish(k => {
     // Cobbles that stand proud of the trodden square.
     const r = new Random(71)

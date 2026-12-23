@@ -28,7 +28,7 @@ import {
   engine,
   ranged,
 } from '../state'
-import { action, art, can, cost, describe, escape, gearIcon, goodIcon, goods, iconBtn, svg, symbol } from './icons'
+import { action, art, can, cost, describe, escape, goodIcon, goods, iconBtn, jobImage, svg } from './icons'
 import {
   companyNote,
   insignia,
@@ -386,23 +386,6 @@ function queue(a: App) {
   </div>`
 }
 const gateMax = (a: App) => a.catalog.castleHp + (a.town.keep ? a.catalog.keepGain : 0)
-function jobImage(job: Job) {
-  return job === 'keep' || job === 'repair'
-    ? symbol(12)
-    : job === 'infirmary'
-      ? art('house')
-      : job === 'rider'
-        ? art('rider')
-        : job === 'ram'
-          ? art('timber')
-          : job === 'gun'
-            ? gearIcon('gun')
-            : job === 'cauldron'
-              ? goodIcon(13)
-              : job === 'sword' || job === 'halberd' || job === 'crossbow'
-                ? goodIcon(job === 'sword' ? 17 : job === 'halberd' ? 15 : 16)
-                : symbol(job === 'shield' ? 11 : job === 'spear' || job === 'mail' ? 7 : 8)
-}
 function recruit(a: App, job: Job) {
   const t = a.town,
     o = a.catalog.orders.find(o => o.job === job)!
@@ -584,7 +567,11 @@ function armour(a: App, u: Squad) {
             ? 'Der Schmied ist am Werk.'
             : ready
               ? 'Das nächste Stück von der Esse ist für diesen Trupp.'
-              : roleText[job]
+              : !can(o.price, a.town.stock)
+                ? missing(a, o.price) + '. ' + roleText[job]
+                : a.town.queue.length >= 5
+                  ? 'Die Schmiede hat genug Aufträge.'
+                  : roleText[job]
         )
       })
       .join('') +
@@ -795,6 +782,7 @@ function folk(a: App) {
       beds(free),
       f ? stat('heart', mood(f.value), Math.round(f.value)) : ''
     ) +
+    (free < 0 && a.state.realm ? '<div class="row">' + button('build-at:house', 'Wohnhaus bauen') + '</div>' : '') +
     (f
       ? meter(f.value / 100) +
         fold(

@@ -286,3 +286,82 @@ Auf trockenem ebenem Gelände entfallen sieben Felsabfragen und bis zu vier Abfr
 Zwölf WebKit-Bildpaare, Fein 800 × 450 und Prächtig 1024 × 576. Elf Paare zeigen keine auffällige Verschlechterung und höchstens 0,263 % normierte Farbabweichung (RMSE). In der verschneiten Gasse auf Prächtig sind es 4,59 %. Dort erscheint jetzt die räumliche Schicht. Die Blattfunktion mit `fwidth` war vorher auch im Vertexshader enthalten und verhinderte dessen Übersetzung. Der WebKit-Test prüft einen tatsächlichen Zeichenaufruf des Schneefelds und die Fehlerkonsole. Die Standbilder zeigen keine zeitlichen Übergänge.
 
 **Die Geräteziele sind offen.** Für Intel UHD 620, A12, Steam Deck, M1 und eine mittlere Grafikkarte fehlen Messungen am Gerät. Besonders die Schlacht mit aktualisierten Schatten, der erste Einsatz eines Programms und der Speicherbedarf auf hohen Stufen bleiben relevant.
+
+## Angriff mit 16 und 32 Trupps
+
+**2ffbc3c → optimiert.** Der direkte Vergleich verwendet auf beiden Seiten die neuen Tiere und denselben Dachschnee. In der vollen Stadt mit 16 Trupps liegen die drei CPU-Mediane im Zielbereich. Mit 32 Trupps liegt Fein bei den Figuren 0,2 ms darüber. Die VM hat keine Hardware-GPU. Schon die Ausgangsmessung der Figuren auf Prächtig schwankte zwischen 6,7 ms hier, 7,9 ms im ersten Profillauf und 9,5 ms beim vorigen Umbau. Das erlaubt keine Zusage für die Bildrate auf dem Büro-Laptop.
+
+| Ansicht auf 1920 × 1080 | Trupps | `people.update` in ms | Bild ohne Renderer in ms |
+|---|---:|---:|---:|
+| Fein | 16 | 3,8 → 2,4 | 5,3 → 4,0 |
+| Fein | 32 | 4,0 → 2,7 | 5,2 → 4,3 |
+| Prächtig | 16 | 6,7 → 3,4 | 8,4 → 5,2 |
+| Prächtig | 32 | 7,0 → 4,0 | 8,6 → 5,9 |
+
+`battle` ist die Studiokamera in 26 m Entfernung. Die Chronik „Die fünf Siegel“ wird für das Bild auf 150 Häuser und 200 zusätzliche Mauerstücke erweitert. Zwei Reihen von je acht Speertrupps mit Schilden liefern 48 Soldaten, bei `double` kommen jeweils 2 m dahinter zwei weitere Reihen dazu. Die Uhr läuft innerhalb jeder Serie, Truppenverluste und neue Geschosse simuliert das Studio dabei nicht. Die Siedlung bleibt belebt. Bei einem vom Spiel gemeldeten Überfall gehen einige Umstehende ins Haus.
+
+Chromium, fester Hardwarepfad, 1920 × 1080 auf Fein und 2457 × 1382 auf Prächtig. Vergleichsläufe nacheinander. Zwei Vorläufe mit je 44 Bildern, dazwischen einmal synchroner Pixelabruf. Danach der Median von sieben Serienmedianen mit je zwölf Aufwärm- und 32 Messbildern. Der gesamte Bildcode umfasst `actors` und die Weltaktualisierung in `render`. Die Aufrufe von Three für Zeichnen, Zielwechsel und Löschen sind für diese Messung ausgesetzt. Die Schattenlisten werden trotzdem gefüllt. Die Zeiten enthalten weder Simulation noch Benutzeroberfläche.
+
+### Wo die Zeit bleibt
+
+Stichproben des Chromium-Profilers mit 250 µs Sollabstand über separat aufgenommene 220 Bilder je Fall. Anteil an allen Stichproben in `people.update` bei 16 Trupps, einschließlich aufgerufener Funktionen. Die Zeilen überlappen sich. Kleine oder eingebettete Funktionen lassen sich so nur eingeschränkt trennen.
+
+| Bereich | Fein | Prächtig |
+|---|---:|---:|
+| Bänke, spielende Kinder, Gespräche und Hunde | 35,5 % → 36,2 % | 60,1 % → 53,1 % |
+| Trupps einschließlich Ausrüstung | 20,9 % → 19,6 % | 8,5 % → 9,4 % |
+| Wege der Bewohner einschließlich Zeichenvorbereitung | 17,7 % → 15,0 % | 15,5 % → 15,2 % |
+| Übrige Tiere | 10,9 % → 15,1 % | 7,1 % → 11,1 % |
+| Skeletthaltungen | 6,9 % → 4,6 % | 17,0 % → 9,4 % |
+| Davon Arme und Beine mit inverser Kinematik | 3,2 % → 2,1 % | 8,9 % → 4,7 % |
+| Knochenmatrizen | 2,3 % → 1,4 % | 9,1 % → 3,5 % |
+| Aufbau starrer Teile mit `emit` | 28,9 % → 13,6 % | 24,6 % → 16,4 % |
+| Wiederverwendung starrer Teile | 0,0 % → 16,3 % | 0,0 % → 14,7 % |
+| Personenregister | 0,2 % → 0,1 % | 0,2 % → 0,1 % |
+| Umrisse in der Figurenroutine | 0,0 % → 0,4 % | 0,2 % → 0,1 % |
+| Rauch und Partikel | 0,3 % → 0,2 % | 0,1 % → 0,1 % |
+
+Auf Prächtig sind die 110 regulären Skelettplätze in dieser Ansicht bereits vor den Trupps durch Bewohner belegt. Die Soldaten tragen hier hauptsächlich starre Teile. Der Profiler erfasste bei ihnen auf Prächtig keine Skelettpose. Auf Fein liegt ein Teil der Trupps innerhalb der kleineren Reichweite für Skelettfiguren. Waffen und Rüstungen nutzen dieselbe Ausgabe wie andere starre Teile. Für die Kombination aus Sichttest und Kopieren in Kamera-, Schatten- und Spiegelinstanzen entfallen nach dem Umbau rund 20 % auf `Part.submit` auf Prächtig. Die anschließende Verarbeitung der Umrisse im Renderer liegt außerhalb von `people.update`.
+
+### Änderungen
+
+- Unter 20 m und für die Person im Fokus wird die Haltung in jedem Bild berechnet. In der Ferne erhalten Bewegung und Kampf ab 20, 32 und 48 m gestaffelt 20, 15 und 12 neue Haltungen je Spielsekunde. Für ruhende Bewohner reichen 10. Das Personenregister, die Bewegungsrichtung und die Position bleiben aktuell. Vom Spieler angesprochene Personen, Werkzeug, Laternen, Geschütze, Reiter und Sonderaktionen bleiben bei ihrer bisherigen Behandlung.
+- Die letzte Haltung gehört dem einzelnen Menschen. Ein Wechsel der sichtbaren Instanzzeile kann sie dadurch nicht jemand anderem zuordnen. Hand, Waffe und Rüstung erhalten dieselbe Verschiebung und Drehung. Neu sichtbare Körperteile gehen auch in einen erst später benötigten Schatten- oder Spiegelpass ein. Es gibt keine neuen Shader oder Übertragungsformate. Die gespeicherten Haltungen kosten zusätzliche CPU-Daten, pro belegter Skelettkopie 1.728 Byte plus Transformationsmatrizen für starre Teile.
+- Ein Sichttest für die gesamte Figur spart Einzeltests bei vollständiger Abdeckung. Dasselbe gilt für Pflanzbezirke. Weglängen werden einmal je Route berechnet. Mehrere Bilder desselben Zustands teilen die Prüfung der Wege. Die Schatten der Skelettfiguren nutzten schon vor dem Umbau ab 9 m die einfachste Geometrie.
+
+### Was beim ersten Angriff hochgeladen wird
+
+Im Studio ersetzt `battle` die bisherige Stadt auf einmal. Das kostet auf Prächtig 1.293 Zeichenaufrufe und 145,39 MB, auf Fein 438 und 65,77 MB. Allein der Aufbau derselben Stadt **ohne Trupps** braucht bereits 144,60 bzw. 65,03 MB. Im Spiel löst der Marsch über freies Gelände diesen Neuaufbau nicht aus. Änderungen an Bauwerken und die Besetzung von Stationen können weiterhin Geometrie ändern.
+
+Für die zweite Messung steht die Stadt schon. Nach einem Bild ohne Soldaten erscheinen erstmals 16 Trupps, dann weitere 16. Das Studio prüft über `world.refresh(s, true)` jeweils den Bauzustand und erzwingt die Aktualisierung von Schatten und Hintergrund. Gemessen sind übertragene Pufferdaten und Knochenzeilen in dezimalen MB. Die Aufrufe zählt Three, die Rasterisierung ist in diesem Lauf abgestellt. Der Messwert umfasst auch alle Bewohner und die Umgebung.
+
+| Wechsel | Zeichenaufrufe | Dreiecke ohne Vorladen | MB ohne Vorladen | MB mit Vorladen | MB im Folgebild |
+|---|---:|---:|---:|---:|---:|
+| Fein, 0 → 16 | 439 | 1.080.496 | 1,749 | 0,332 | 0,243 |
+| Fein, 16 → 32 | 439 | 1.265.830 | 0,382 | 0,382 | 0,304 |
+| Prächtig, 0 → 16 | 928 | 6.198.943 | 2,506 | 1,139 | 0,382 |
+| Prächtig, 16 → 32 | 928 | 6.866.451 | 1,360 | 1,360 | 0,435 |
+
+Die bestehende Probebühne im Ladebild zeichnet einmal 16 zusätzliche, außerhalb des Bildes liegende Objekte mit dem vorhandenen Tiefenmaterial. So gelangen die Geometrien für beide Wachenfarben, Köpfe, Arme, Speere, Schilde und die Umrissform früh auf die Grafikkarte. Der isolierte Upload umfasst 1,406 MB auf Prächtig und 1,455 MB auf Fein. Das kostet auch in friedlichen Partien Speicher. Individuelle Wappen und andere Waffen können später eigene Geometrie benötigen. Für den Vergleich isoliert `PRIME=1` diese Geometrie auf einer eigenen Bühne, weil das Studio den Ladebildschirm überspringt. Die Messung belegt die verschobenen Bytes. Wie lang der Ladevorgang auf echter Hardware dauert, bleibt offen.
+
+Bei beiden Wechseln gibt es keine neuen Programmverknüpfungen. Die Zahl der Zeichenaufrufe bleibt gleich. Auf Fein lag die Dreieckszahl im Lauf mit Vorladen durchgehend um 7.226 höher, auch in der Stadt ohne Soldaten. Die Ursache dafür ist offen. Auf Prächtig kommen bei 16 Trupps 2.414 starre Instanzen für die Kamera, 2.304 für die Sonne und 3.599 für die Spiegelung zusammen. Das Folgebild kommt mit 2.196 für die Kamera aus und behält Schatten und Spiegelung. Die 271 Zeichenaufrufe im Folgebild entsprechen dem Ausgangsstand. Für eine frische Spiegelung, Umrisse und Schatten bleibt der Zeichenaufwand hoch.
+
+### Sichtkontrolle und Tests
+
+Die sechs Bildpaare in `.helfer/schlacht.png` zeigen jeweils das dritte Bild in WebKit. Damit sind bereits gespeicherte Posen im Einsatz. Normierte Farbabweichung (RMSE) im Originalbild auf Fein und Prächtig bei 6 m Entfernung 0,004 % und 0,011 %, bei 26 m 0,498 % und 0,525 %, bei 54 m 0,241 % und 0,236 %. In der Nähe bleiben die Speere an den Händen. An Standbildern lässt sich die Flüssigkeit der Bewegungen nicht beurteilen. Der Test für die Griffposition vergleicht die Verschiebung und Drehung gepackter Hand- und Armknochen mit der Matrixrechnung für starre Teile. Ein zweiter Test prüft den Sichttest an den Grenzen des Kameravolumens.
+
+Alle zwölf Render-Tests mit WebKit, die Typprüfung, die Formatprüfung und der Vite-Build liefen erfolgreich. Die acht Chromium-Profile, die Mediane beider Stände und die Zähler der Übertragungsläufe liegen in `.helfer/schlacht-profile.zip`. Die Änderungen betreffen die Figuren in `people.ts`, `human.ts` und `humanPose.ts`, die Sichttests in `visibility.ts` und `stands.ts`, das Ladebild in `world.ts` und die Messungen und Tests in `scripts/seasons.mjs` und `tests/render.spec.ts`. Die Klasse `Batch`, die Knochentextur und die Shader bleiben unverändert.
+
+### Wiederholen
+
+Jeweils den Vite-Port des zu prüfenden Stands angeben. Das aktuelle Skript läuft gegen beide Stände, die Option `PRIME=1` setzt den Umbau voraus. Bei knappen Ressourcen die Browserläufe einzeln ausführen.
+
+```sh
+export PORT=5331 Q=high,normal SIEGE=1
+CPU_ONLY=1 PROFILE=1 node scripts/seasons.mjs .local/profil
+node scripts/seasons.mjs .local/wechsel
+COLD=1 node scripts/seasons.mjs .local/erster-angriff
+# Nur im optimierten Stand
+COLD=1 PRIME=1 node scripts/seasons.mjs .local/vorgeladen
+PICTURES=1 BROWSER=webkit node scripts/seasons.mjs .local/bilder
+```

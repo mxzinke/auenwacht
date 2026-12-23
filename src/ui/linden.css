@@ -11,6 +11,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(306px, 29%, 336px);
   grid-template-rows: auto 1fr;
+  min-height: min(calc(var(--tall) - 32px), 680px);
 }
 .linden .dialog-top {
   justify-content: space-between;
@@ -32,9 +33,11 @@
   position: relative;
   container-type: inline-size;
   isolation: isolate;
-  aspect-ratio: 4 / 3;
+  /* The bough beside it decides the height. A tree with a say of its own
+   * grows past the edge of the page. */
+  contain: size;
   width: 100%;
-  min-height: 100%;
+  height: 100%;
   overflow: hidden;
   background: #394537;
 }
@@ -334,7 +337,6 @@
 }
 .linden-bough footer {
   display: grid;
-  margin-top: auto;
   border-top: 1px solid #c9ab665c;
   gap: 10px;
   padding-top: 15px;
@@ -469,7 +471,8 @@
     font-size: 21px;
   }
   .linden-tree {
-    min-height: 0;
+    contain: none;
+    height: auto;
     aspect-ratio: 1.2;
     flex: none;
   }

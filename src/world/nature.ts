@@ -62,7 +62,7 @@ function reeds() {
     if (i % 6 === 0) {
       const top = h + 0.2
       const sway = (t: number): Vec => [x + dx * 0.09 * t * t, -0.1 + (top + 0.1) * t, z + dz * 0.09 * t * t]
-      k.tube(sway(0), sway(0.72), 0.008, 0.007, c, Skin.Plain, 3)
+      k.tube(sway(0), sway(0.72), 0.008, 0.007, c, Skin.Plain, 3, false)
       // The cob is a velvety roll with rounded ends and a thin spike above.
       const cob: [number, number][] = [
         [0.72, 0.008],
@@ -80,7 +80,8 @@ function reeds() {
           cob[j][1],
           j === 5 ? 0xa89458 : tint(0x5f3d26, 0.9 + j * 0.05),
           Skin.Plain,
-          6
+          5,
+          false
         )
     }
   }
@@ -88,7 +89,7 @@ function reeds() {
 }
 // Reuse a low-poly canopy for the shadow pass and for navigation when
 // graphics are software-rendered. Every trunk keeps its exact position.
-function silhouette(pine: boolean) {
+function silhouette(pine: boolean, winter = false) {
   const b = new Kit()
   b.cylinder(0, -0.08, 0, 0.146, 0.11, 1.9, Bark, 4, Skin.Plain, 0.8, false)
   if (pine) {
@@ -106,6 +107,17 @@ function silhouette(pine: boolean) {
         0.54,
         false
       )
+  } else if (winter) {
+    // Two crossed triangles per bare bough keep the complete winter
+    // shadow within the twenty faces of the summer hull.
+    for (let i = 0; i < 6; i++) {
+      const a = i * 2.4,
+        r = 1.49 - i * 0.19,
+        h = 1.1 + i * 0.13
+      const tip: Vec = [r * Math.sin(a), 2.45 + i * 0.32, r * Math.cos(a)]
+      b.tri([-0.098, h, 0], [0.098, h, 0], tip, Bark)
+      b.tri([0, h, -0.098], [0, h, 0.098], tip, Bark)
+    }
   } else {
     b.blob(0, 2.17, 0, 1.81, 1.45, 1.72, 0x87a538, 0.44, 0.17)
     b.blob(0.08, 3.01, 0.07, 1.14, 1.05, 1.08, 0x99b144, 0.62, 0.18)
@@ -193,7 +205,6 @@ export class Woodland extends T.Group {
       far,
       level,
       focal,
-      winter: this.season === 3,
       plot: this.selection,
       reflected,
     }
@@ -247,7 +258,9 @@ function species(
     if (level < 2 && !software)
       b.hull = pine
         ? new T.ConeGeometry(1.13, 4.52, 6).translate(0, 2.7, 0)
-        : new T.IcosahedronGeometry(1, 0).scale(1.64, 1.53, 1.62).translate(0, 2.49, 0)
+        : winter
+          ? silhouette(false, true)
+          : new T.IcosahedronGeometry(1, 0).scale(1.64, 1.53, 1.62).translate(0, 2.49, 0)
     return b
   }
   function rocks(maker: (detail: number) => T.BufferGeometry) {
@@ -257,8 +270,10 @@ function species(
       b.hull = reduceRock(maker(0), 0.052, 0.32)
       b.nearby = level ? 19 : 16
     } else {
-      b.distant = maker(0)
-      b.nearby = [0, 13, 19, 27][level]
+      // Keep the full face at the mine and save the small cuts on distant
+      // rocks, including the copies in the lake and the shadow map.
+      b.distant = reduceRock(maker(0), level === 2 ? 0.39 : 0.62, level === 2 ? 0.12 : 0.085)
+      b.nearby = level === 2 ? 19 : 27
     }
     return b
   }
@@ -295,7 +310,7 @@ function species(
     software && level < 2
       ? [
           new Instances(groves, silhouette(true), simple, level < 2),
-          new Instances(groves, silhouette(false), simple, level < 2),
+          new Instances(groves, silhouette(false, winter), simple, level < 2),
         ]
       : null
   return {
@@ -539,8 +554,14 @@ export function vegetation(
     const sy = scale * rnd.n(0.953, 1.23)
     ;(evergreen ? pines : oaks)[variant].add(x, y - 0.05, z, angle, scale, sy, color)
     silhouettes?.[evergreen ? 0 : 1].add(x, y - 0.05, z, angle, scale, sy, color)
-    if (y < 3.12) shadow(x, z, scale * (evergreen ? 1.31 : 1.75), y + sy * (evergreen || variant === 2 ? 5.26 : 4.65))
-    shadow(x, z, scale * (evergreen ? 1.97 : 2.43))
+    if (y < 3.12)
+      shadow(
+        x,
+        z,
+        scale * (evergreen ? 1.31 : winter ? 0.57 : 1.75),
+        y + sy * (evergreen || variant === 2 ? 5.26 : 4.65)
+      )
+    shadow(x, z, scale * (evergreen ? 1.97 : winter ? 0.91 : 2.43))
     if (near && rnd.chance(0.41))
       clump.add(
         x + 0.55,
@@ -625,17 +646,18 @@ export function vegetation(
         z = land.march ? rnd.n(g.z0 + 7, g.z0 + g.h - 7) : rnd.n(-31, 36),
         zone = land.zone(x, z)
       const y = land.y(x, z)
-      if (y < -0.19 || zone === 7 || field(x, z) || !clear(x, z, 0.021)) continue
+      if (y < -0.24 || (zone === 7 && (!land.march || y > 0.25)) || field(x, z) || !clear(x, z, 0.021)) continue
       const road = land.pathDistance([x, z], 1.3)
       const a = rnd.n(0, tau),
         s = rnd.n(0.45, 1.13)
       if (y < 0.37 && road > 0.18) {
-        if (y < 0.24 && noise(x * 0.51, z * 0.57) > 0.416 && rnd.chance(0.79)) {
-          rushes.add(x, y, z, a, s * 1.12, 1.13 * s + 0.18)
-        } else if (rnd.chance(0.42)) {
-          stones.add(x, y - 0.062, z, a, s * 0.39, s * 0.33)
+        const bank = noise(x * 0.38, z * 0.42)
+        if (y < 0.25 && bank > 0.49 && rnd.chance(0.83)) {
+          rushes.add(x, y, z, a, s * 1.31, s + 0.22)
+        } else if (y > -0.085 && bank < 0.43 && rnd.chance(0.48)) {
+          stones.add(x, y - 0.033, z, a, s * 0.43, s * 0.23)
           shadow(x, z, s * 0.6)
-        } else tuft.add(x, y, z, a, s, s * 2.31)
+        } else if (y > 0.04) tuft.add(x, y, z, a, s, s * 2.31)
         continue
       }
       if (road < 0.036 || zone === 6) continue

@@ -109,7 +109,8 @@ ${depthTools}
 uniform sampler2D plate,uHaze,uClouds;
 uniform vec3 uEye,uSun,uSunlight,uMist;
 uniform vec4 uCover;
-uniform vec2 uValley;
+uniform vec2 uValley,uFogRange;
+uniform vec3 uGate;
 uniform float uTime,uNight,uRain;
 ${skyDome}
 ${line}
@@ -127,6 +128,15 @@ void main(){
   if(z>=.99999){
     gl_FragColor=vec4(heaven(ray,uTime),1.);
     return;
+  }
+  float clearing=0.;
+  if(uGate.z>0.){
+    vec2 delta=p.xz-uGate.xy;
+    clearing=uGate.z*(1.-smoothstep(36.,400.,dot(delta,delta)));
+    // Restore some contrast lost to distance fog before lighting the valley.
+    // Limit the gain where very little of the original colour survives.
+    float veil=smoothstep(uFogRange.x,uFogRange.y,metres(z));
+    c=max(vec3(0.),c+(c-uMist)*clearing*.82*veil/max(.28,1.-veil));
   }
   vec2 air=vec2(1.);
   #ifdef HAZE
@@ -154,6 +164,7 @@ void main(){
   float wisps=1.;
   #endif
   float mist=1.-exp(-uValley.x*max(0.,column)*wisps);
+  mist*=1.-.94*clearing;
   float facing=max(0.,dot(ray,uSun));
   float glare=.055+.42*pow(facing,3.)+.9*pow(facing,24.);
   vec3 veil=uMist*(.72+.28*air.g)+uSunlight*glare*air.g;

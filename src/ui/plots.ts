@@ -328,6 +328,7 @@ export function waitWord(a: App) {
 export function plotSpot(a: App, what: string, n: number): Point | undefined {
   const s = a.state,
     plots = s.realm?.plots
+  if (what === 'breach') return s.realm?.feuds.letter?.toll?.breach?.[1]
   if (what === 'wolves') return s.realm?.wild?.pack?.at
   if (!plots) return
   if (what === 'fire') return plots.blazes.find(b => b.site === n)?.at ?? plots.blazes[0]?.at

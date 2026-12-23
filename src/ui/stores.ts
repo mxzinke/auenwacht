@@ -1,7 +1,7 @@
 import type { App } from '../app'
 import { action, folkIcon, goodIcon, goods, svg, symbol, hint } from './icons'
 import { mood } from './panels'
-import { brim, fill, fillTip, heaped, roomLine } from './granary'
+import { brim, fill, fillTip, heaped, roomLine, stuck } from './granary'
 
 /** The wares a lord asks about every morning. Everything else waits in the
  * drawer until it has been seen once. */
@@ -50,9 +50,13 @@ function people(a: App) {
     'panel:ledger',
     'Einwohner ' + town.residents + ' von ' + town.homes,
     folkIcon() + '<b>' + town.residents + '<small>/' + town.homes + '</small></b>',
-    'stock residents',
+    'stock residents' + (free < 0 ? ' short' : ''),
     false,
-    free > 0 ? 'Einwohner · ' + free + ' Schlafplätze frei' : 'Einwohner · Alle Betten belegt'
+    free > 0
+      ? 'Einwohner · ' + free + ' Schlafplätze frei'
+      : free < 0
+        ? 'Einwohner · ' + -free + ' schlafen im Stroh, bis ein Haus für sie steht'
+        : 'Einwohner · Alle Betten belegt'
   )
 }
 function heart(a: App) {
@@ -112,16 +116,34 @@ export function storeroom(a: App) {
         name +
         '</h3>' +
         seen
-          .map(i =>
-            action(
-              'panel:ledger',
+          .map(i => {
+            // Only where somebody waits is a full chest worth a look.
+            const waits = stuck(a, i)
+            return action(
+              waits.length ? 'site:' + waits[0] : 'panel:ledger',
               goods[i] + ' ' + t.stock[i],
-              goodIcon(i) + '<span>' + goods[i] + '</span><b>' + t.stock[i] + '</b>' + fill(a, i),
-              'ware-line' + (heaped(a, i) ? ' over' : brim(a, i) ? ' full' : ''),
+              goodIcon(i) +
+                '<span>' +
+                goods[i] +
+                '</span>' +
+                (waits.length ? '<i class="waits">' + svg('stop') + waits.length + '</i>' : '') +
+                '<b>' +
+                t.stock[i] +
+                '</b>' +
+                fill(a, i),
+              'ware-line' + (waits.length ? ' stuck' : heaped(a, i) ? ' over' : brim(a, i) ? ' full' : ''),
               false,
-              fillTip(a, i) + ' · ' + t.produced[i] + ' erzeugt · ' + t.spent[i] + ' verbraucht'
+              (waits.length
+                ? waits.length + (waits.length === 1 ? ' Betrieb wartet' : ' Betriebe warten') + ' auf Platz · '
+                : '') +
+                fillTip(a, i) +
+                ' · ' +
+                t.produced[i] +
+                ' erzeugt · ' +
+                t.spent[i] +
+                ' verbraucht'
             )
-          )
+          })
           .join('') +
         '</section>'
       )

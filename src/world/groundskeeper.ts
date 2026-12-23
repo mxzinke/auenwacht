@@ -159,7 +159,12 @@ function plant({ catalog, state, detail, month, software, models, base, initial 
     rooks: land.pastures.rooks,
     stands: flora.catalogue.map((stand, i) => {
       const species = flora.types.bundles[i]
-      return stand.pack(dirty, !initial && (species === flora.types.corn || species?.material === paint.leaves))
+      // The software shadow silhouettes follow the regular species in the
+      // catalogue. Replace their crowns together with the trees each season.
+      return stand.pack(
+        dirty,
+        !initial && (!species || species === flora.types.corn || species.material === paint.leaves)
+      )
     }),
     gardens: flora.gardens.children.map((child, i) =>
       sameGarden(gardens?.[i], child as T.Mesh)

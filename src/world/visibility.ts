@@ -10,6 +10,19 @@ export const sunLayer = 3,
   /** Solid things a company can hide behind: houses, walls, rocks, trees. */
   occluderLayer = 7
 
+/** -1 outside, 0 touching a plane, 1 wholly inside. Only the middle
+ * case needs individual tests for the members of a bounded group. */
+export function classifySphere(frustum: T.Frustum, x: number, y: number, z: number, r: number) {
+  let side = 1
+  for (let i = 0; i < 6; i++) {
+    const p = frustum.planes[i]
+    const d = p.normal.x * x + p.normal.y * y + p.normal.z * z + p.constant
+    if (d < -r) return -1
+    if (d < r) side = 0
+  }
+  return side
+}
+
 interface Patch {
   limits: T.Box3
   start: number

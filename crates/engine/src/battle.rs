@@ -479,7 +479,7 @@ fn destination(t: Target, enemy: usize, units: &[Squad], town: &Town) -> Option<
 
 fn path(grid: &Grid, start: Point, to: Point) -> Result<Vec<Point>, String> {
     let mut route = grid
-        .route(start, to)
+        .march(start, to)
         .ok_or("Das Ziel ist abgeschnitten. Öffnet einen Weg.")?;
     route.remove(0);
     Ok(route)
@@ -727,6 +727,60 @@ impl Game {
             unit.holding = false;
         }
         Ok(())
+    }
+
+    /// Two companies sent to the same place end up on each other's toes. The
+    /// later one takes a step to the side as soon as nothing else is on.
+    pub(crate) fn make_room(&mut self) {
+        let idle = |u: &Squad| {
+            u.side == 0
+                && u.hp > 0
+                && u.path.is_empty()
+                && u.trail.is_empty()
+                && u.target.is_none()
+                && u.post.is_none()
+                && u.station.is_none()
+                && u.entrance.is_none()
+                && u.lesson.is_none()
+                && !u.routed
+        };
+        let taken: Vec<_> = self
+            .squads
+            .iter()
+            .filter(|u| u.side == 0 && u.hp > 0 && u.entrance.is_none())
+            .map(|u| (u.id, u.path.last().copied().unwrap_or(u.at)))
+            .collect();
+        let clear = |id: u32, p: Point, gap: f32| {
+            taken.iter().all(|t| t.0 == id || distance(t.1, p) >= gap)
+        };
+        let Some(i) = self.squads.iter().position(|u| {
+            idle(u)
+                && taken
+                    .iter()
+                    .any(|t| t.0 < u.id && distance(t.1, u.at) < 1.2)
+        }) else {
+            return;
+        };
+        let (id, at) = (self.squads[i].id, self.squads[i].at);
+        let grid = Grid::new(self.ground(), &self.towns, 0, Travel::March);
+        let step = (1..=4).find_map(|ring| {
+            (0..8).find_map(|k| {
+                let a = (k as f32 + 0.5 * (ring % 2) as f32) * std::f32::consts::FRAC_PI_4;
+                let r = 1.65 * ring as f32;
+                let p = [at[0] + r * a.sin(), at[1] + r * a.cos()];
+                (clear(id, p, 1.6) && grid.open(p))
+                    .then(|| grid.route(at, p))
+                    .flatten()
+                    // Around a wall is no step to the side.
+                    .filter(|way| {
+                        way.windows(2).map(|e| distance(e[0], e[1])).sum::<f32>() < 2. * r
+                    })
+            })
+        });
+        if let Some(mut way) = step {
+            way.remove(0);
+            self.squads[i].path = way;
+        }
     }
 
     pub fn reroute(&mut self) {
@@ -1235,6 +1289,8 @@ impl Game {
         if let Some(r) = &mut self.realm {
             for w in self.towns[0].walls.iter().filter(|w| w.hp == 0) {
                 r.steward.breached(w.a, w.b, w.kind);
+                let middle = [(w.a[0] + w.b[0]) / 2., (w.a[1] + w.b[1]) / 2.];
+                r.feuds.burst(w.kind, middle, tick);
             }
         }
         for town in &mut self.towns {

@@ -81,7 +81,8 @@ test('Fehdebrief · Bildnis, Spruch, Forderung und eine kurze Antwort', async ({
   await page.waitForTimeout(1500)
   expect(await letter.locator('.feud-facts').innerText()).toBe(facts)
   expect(await letter.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThan(2)
-  await letter.locator('[data-do="answer:defy"]').click()
+  await expect(letter.locator('.feud-facts')).toContainText('Wache')
+  await letter.locator('[data-do="answer:gate"]').click()
   await expect(letter).toBeHidden()
   const chip = page.locator('.feud-chip')
   await expect(chip).toBeVisible()
@@ -89,6 +90,12 @@ test('Fehdebrief · Bildnis, Spruch, Forderung und eine kurze Antwort', async ({
   await button(page, 'pause').click()
   const state = await saved(page)
   expect(state.realm?.feuds.current?.defied).toBe(true)
+  expect(state.realm?.feuds.current?.plan).toBe('gate')
+  // The deadline stays in view beside an open page.
+  await button(page, 'door:guard').click()
+  await expect(chip).toBeInViewport()
+  const [card, sheet] = [await chip.boundingBox(), await page.locator('#panel').boundingBox()]
+  expect(card!.x).toBeGreaterThan(sheet!.x + sheet!.width)
   expect(faults).toEqual([])
 })
 
@@ -138,5 +145,31 @@ test('Werkstatt · der Köhler brennt, was der Herr will, oder was der Meister m
   await expect(button(page, 'craft:' + kiln + ':-1')).toHaveClass(/lit/)
   state = await saved(page)
   expect(state.towns[0].buildings[kiln]?.craft ?? null).toBeNull()
+  expect(faults).toEqual([])
+})
+
+test('Vogt · für das Eisen schlägt er in jedem Land eine Eisenader vor', async ({ page }) => {
+  test.slow()
+  const faults: string[] = []
+  page.on('pageerror', err => faults.push(err.message))
+  // In this land copper lies nearer to the castle than iron.
+  await page.goto('./?land=479183')
+  await shown(page)
+  await page.locator('#inheritance').fill('Erzfels')
+  await button(page, 'enter').click()
+  await button(page, 'pause').click()
+  const state = await saved(page)
+  state.realm!.chapter = 8
+  state.towns[0].homes = 40
+  state.towns[0].stock = state.towns[0].stock.map(() => 60)
+  await button(page, 'dialog:menu').click()
+  await button(page, 'dialog:restore').click()
+  await page
+    .locator('#book-file')
+    .setInputFiles({ name: 'erz.auen', mimeType: 'text/plain', buffer: Buffer.from(JSON.stringify(state)) })
+  await expect(page.locator('#shade')).toBeHidden({ timeout: 45000 * patience })
+  await button(page, 'suggest').click()
+  await expect(page.locator('#tools')).toContainText('Eisenbergwerk', { timeout: 20000 * patience })
+  await expect(page.locator('#tools [data-do="build-here"]')).toBeEnabled()
   expect(faults).toEqual([])
 })

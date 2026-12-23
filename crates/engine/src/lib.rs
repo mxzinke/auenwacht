@@ -13,7 +13,7 @@ mod realm;
 pub use realm::{
     Advance, Air, Blaze, Bolt, Convoy, Deed, Duty, Errand, Errantry, Favour, Feud, Feuds, Gift,
     Goal, Missive, Mood, Move, Pack, Petition, Plot, Plots, Prowl, Realm, Ruse, Sky, Standing,
-    Steward, Tone, Wild, Works,
+    Steward, Tactic, Toll, Tone, Wild, Works,
 };
 mod ring;
 mod rules;
@@ -1177,6 +1177,9 @@ impl Game {
             if self.mode == Mode::Realm {
                 if self.towns[0].walls.len() != walls[0] {
                     self.reconnect(0);
+                }
+                if self.tick.is_multiple_of(2 * HZ) {
+                    self.make_room();
                 }
                 self.realm_step();
                 continue;

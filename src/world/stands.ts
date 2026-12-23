@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { Point } from '../state'
 import { strip, restore } from './transfer'
 import type { Level } from './quality'
-import { eyeLayer, mirrorLayer, occluderLayer, sunLayer } from './visibility'
+import { classifySphere, eyeLayer, mirrorLayer, occluderLayer, sunLayer } from './visibility'
 
 export type Instance = {
   tile: number | string
@@ -30,7 +30,6 @@ export interface Aperture {
   reflected?: T.Frustum
   far: number
   level: Level
-  winter?: boolean
   focal: Point
   plot?: { point: Point; sin: number; cos: number; span: number }
 }
@@ -307,9 +306,10 @@ export class Stand {
       data.set(c.volumes, i)
       i += c.volumes.length
     }
-    const { geometry, distant } = this.batch
+    const { geometry, distant, hull } = this.batch
     return {
       data,
+      hull: !dirty && seasonal && hull ? strip(hull) : undefined,
       geometry: dirty || !seasonal ? undefined : strip(geometry),
       distant: !dirty && seasonal && distant ? strip(distant) : undefined,
     }
@@ -320,7 +320,8 @@ export class Stand {
     // would invalidate the packed instance offsets for an entire forest.
     const removed = new Set<number | string>()
     if (dirty) for (const key of cells.keys()) if (typeof key === 'string' || dirty.has(key)) removed.add(key)
-    const { data, geometry, distant } = packet
+    const { data, geometry, distant, hull } = packet
+    const h = hull && restore(hull)
     const g = geometry && restore(geometry)
     const d = distant && restore(distant)
     for (let i = 0; i < data.length;) {
@@ -348,6 +349,10 @@ export class Stand {
     }
     return () => {
       this.cells = cells
+      if (h) {
+        this.batch.hull = h
+        this.hull?.replace(h)
+      }
       if (g) {
         this.batch.geometry = g
         this.near.replace(g)
@@ -371,10 +376,11 @@ export class Stand {
     for (const c of cells.values()) {
       const s = c.sphere
       if (s.center.distanceToSquared(eye) > (limit + s.radius) ** 2) continue
-      const direct = view.intersectsSphere(s)
-      const mirror = reflected && reflected.intersectsSphere(s)
-      const sun = !!this.sun && sunlight.intersectsSphere(s)
-      if (!direct && !mirror && !sun) continue
+      const { x, y, z } = s.center
+      const direct = classifySphere(view, x, y, z, s.radius)
+      const mirror = reflected ? classifySphere(reflected, x, y, z, s.radius) : -1
+      const sun = this.sun ? classifySphere(sunlight, x, y, z, s.radius) : -1
+      if (direct < 0 && mirror < 0 && sun < 0) continue
       const { source, volumes: b, detail } = c
       for (let i = 0; i < detail.length; i++) {
         const x = b[4 * i],
@@ -390,23 +396,19 @@ export class Stand {
           if (dx * dx + dz * dz < 10.7 || (v > 0 && v < plot.span && Math.abs(dz * plot.sin - dx * plot.cos) < 3.12))
             continue
         }
-        const seen = direct && near(x, y, z, r, view)
+        const seen = direct > 0 || (direct === 0 && near(x, y, z, r, view))
         if (seen) {
           detail[i] = Number(d < (close + r * 0.19 + 2 * detail[i]) ** 2)
           const draw = this.far && !detail[i] ? this.far : this.near
           draw.add(source, i)
           if (this.proxy && draw === this.near) this.proxy.add(source, i)
         }
-        if (mirror && near(x, y, z, r, reflected!)) {
+        if (mirror > 0 || (mirror === 0 && near(x, y, z, r, reflected!))) {
           const batch = this.diffuse && (!seen || !detail[i]) ? this.diffuse : this.reflection
           batch.add(source, i)
         }
-        if (sun && near(x, y, z, r, sunlight)) {
-          if (
-            this.hull &&
-            !(a.winter && this.batch.hull instanceof T.IcosahedronGeometry) &&
-            d > (level ? 27 : 21) ** 2
-          ) {
+        if (sun > 0 || (sun === 0 && near(x, y, z, r, sunlight))) {
+          if (this.hull && d > (level ? 27 : 21) ** 2) {
             this.hull.add(source, i)
             continue
           }

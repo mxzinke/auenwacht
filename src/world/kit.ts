@@ -550,6 +550,22 @@ export class Kit {
     // Without its own chart a face takes the sheet from the side it looks to,
     // so the grain is never drawn out into streaks.
     const charted = !!uvs || skin === Skin.Plain
+    // Keep stone projections in the same frame as the normals. A mirrored
+    // repeat can fold back inside a triangle and pinch the grain to a line.
+    let rock: Vec[] | undefined
+    if (!charted && skin === Skin.Rock) {
+      const bounds = new T.Box3()
+      const v = new T.Vector3()
+      for (const point of points) bounds.expandByPoint(v.fromArray(point))
+      const size = bounds.getSize(v)
+      const scale = 1 / Math.max(1.3, size.x, size.y, size.z)
+      const centre = bounds.getCenter(v)
+      rock = points.map(([x, y, z]) => [
+        0.5 + (x - centre.x) * scale,
+        0.5 + (y - centre.y) * scale,
+        0.5 + (z - centre.z) * scale,
+      ])
+    }
     const sides = facing.map(n => (charted ? 0 : Math.abs(n[1]) > 0.74 ? 1 : Math.abs(n[0]) > Math.abs(n[2]) ? 0 : 2))
     const corners = points.map((): { n: Vec; id: number; side: number }[] => [])
     const corner = (at: number, face: number) => {
@@ -574,11 +590,13 @@ export class Kit {
       this.colors.push(...p.map(v => Math.max(0, v) ** 2.2))
       const [u, v] = uvs
         ? uvs[at]
-        : skin === Skin.Plain
-          ? [0.3 + 0.4 * fold(x + 0.37 * y), 0.3 + 0.4 * fold(z + 0.53 * y)]
-          : side === 1
-            ? [fold((x + 0.4) / 1.3), fold((z + 0.7) / 1.3)]
-            : [fold(((side ? x : z + 0.55) + y * 0.07) / 1.3), fold(y / 1.3)]
+        : rock
+          ? [rock[at][side === 0 ? 2 : 0], rock[at][side === 1 ? 2 : 1]]
+          : skin === Skin.Plain
+            ? [0.3 + 0.4 * fold(x + 0.37 * y), 0.3 + 0.4 * fold(z + 0.53 * y)]
+            : side === 1
+              ? [fold((x + 0.4) / 1.3), fold((z + 0.7) / 1.3)]
+              : [fold(((side ? x : z + 0.55) + y * 0.07) / 1.3), fold(y / 1.3)]
       this.tex.push((tx + 0.009 + 0.982 * u) / cells, (ty + 0.009 + 0.982 * v) / cells)
       return id
     }

@@ -351,3 +351,27 @@ test('Ein einzelner Ladehänger bleibt folgenlos, dauernde Überlast senkt die S
   expect(pace.scale).toBe(1)
   expect(pace.exhausted).toBe(false)
 })
+
+test('Bei einer Drehung bleiben die gespeicherten Hände am Griff der Waffe', async () => {
+  const { moveBones } = await import('../src/world/humanPose')
+  const hand = new T.Matrix4().makeRotationZ(0.65).setPosition(3, 0.6, -7)
+  const arm = new T.Matrix4().makeRotationX(0.3).setPosition(3.2, 0.4, -7.1)
+  const pack = (m: T.Matrix4) => m.clone().transpose().elements.slice(0, 12)
+  const packed = new Float32Array([42, ...pack(arm), ...pack(hand), 37])
+  for (const yaw of [0, -0.5, Math.PI]) {
+    const delta = new T.Matrix4().makeRotationY(yaw).setPosition(-2, 0.35, 0.4)
+    const row = packed.slice()
+    moveBones(row, 1, 2, delta)
+    const expected = [42, ...pack(arm.clone().premultiply(delta)), ...pack(hand.clone().premultiply(delta)), 37]
+    for (let i = 0; i < row.length; i++) expect(row[i]).toBeCloseTo(expected[i], 5)
+  }
+})
+
+test('Der Sichttest ganzer Gruppen behält Figuren und Bäume am Bildrand', async () => {
+  const { classifySphere } = await import('../src/world/visibility')
+  const view = new T.Frustum().setFromProjectionMatrix(new T.Matrix4())
+  expect(classifySphere(view, 0, 0, 0, 0.5)).toBe(1)
+  expect(classifySphere(view, 1, 0, 0, 0.5)).toBe(0)
+  expect(classifySphere(view, 0, 0, -1.5, 0.5)).toBe(0)
+  expect(classifySphere(view, 0, 1.51, 0, 0.5)).toBe(-1)
+})

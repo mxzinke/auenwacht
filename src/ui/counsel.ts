@@ -2,6 +2,7 @@ import type { App } from '../app'
 import { time, built } from '../state'
 import { buildingTime } from '../realm'
 import { action, escape, svg, type Sign } from './icons'
+import { greatSite } from './works'
 import { objective } from './panels'
 import { nextNeed, reinforcements, reliefOrder } from './fief'
 import { sealCount } from './diet'
@@ -146,14 +147,53 @@ function lines(a: App): Word {
   return { say: 'Die Mark ist einig. Das hat lange niemand gesagt.', label: 'Zum Hof', act: 'book:requests' }
 }
 
+/** Where a remark leads. Small talk has no button. */
+function errand(a: App, about: string): Pick<Word, 'label' | 'act'> {
+  const site = greatSite(a)
+  const doors: Record<string, [string, string]> = {
+    feud_declare: ['Zum Brief', 'feud-look'],
+    feud_camp: ['Zum Lager', 'feud-look'],
+    feud_march: ['Hinsehen', 'feud-look'],
+    feud_lost: ['Zum Bericht', 'dialog:feud'],
+    convoy: ['Zum Wagen', 'plot-look:convoy'],
+    wolves: ['Zu den Wölfen', 'plot-look:wolves'],
+    plot_fire: ['Zum Feuer', 'plot-look:fire'],
+    plot_thieves: ['Hinsehen', 'plot-look:men'],
+    plot_torches: ['Hinsehen', 'plot-look:men'],
+    plot_casks: ['Antworten', 'dialog:plot'],
+    plot_hostage: ['Zettel lesen', 'dialog:plot'],
+    starving: ['Zur Küche', 'panel:ledger'],
+    meals_low: ['Zur Küche', 'panel:ledger'],
+    hungry: ['Zur Küche', 'panel:ledger'],
+    cold: ['Zur Küche', 'panel:ledger'],
+    wages: ['Zum Markt', 'panel:trade'],
+    leaf: ['Zur Linde', 'dialog:linden'],
+    letter_ready: ['Zur Linde', 'dialog:linden'],
+    store_full: ['Zum Lager', 'stores'],
+    vault_full: ['Zum Lager', 'stores'],
+  }
+  if (about === 'builder_lacks' && site >= 0) return { label: 'Zum Bau', act: 'site:' + site }
+  const door = doors[about]
+  return door ? { label: door[0], act: door[1] } : {}
+}
+
 /** The first steps are spoken in full. A word of thanks closes each one. */
-function speech(a: App): (Word & { rest: string }) | undefined {
+function speech(a: App): (Word & { rest: string; remark?: boolean }) | undefined {
   const s = a.state,
     r = s.realm,
     remark = !a.net && a.vogt.remark?.text
   if (r && remark) {
     const stop = remark.search(/[.?!] /) + 1 || remark.length
-    return { ...lines(a), say: remark.slice(0, stop), rest: remark.slice(stop).trim() }
+    const now = lines(a),
+      about = a.vogt.about
+    // Nobody wants to hear about the weather while the gate is under attack.
+    if (now.urgent && !/^(raid|feud|plot)/.test(about)) return
+    return {
+      ...(now.urgent ? now : errand(a, about)),
+      say: remark.slice(0, stop),
+      rest: remark.slice(stop).trim(),
+      remark: true,
+    }
   }
   if (!r || !a.settings.tips || r.attack || r.chapter > calls.length) return
   const first = a.town.buildings.find(b => b?.kind === 'woodcutter')
@@ -204,8 +244,13 @@ export function counsel(a: App) {
   if (a.net && !s.banners) return ''
   const words = speech(a)
   const hunger = hungerCard(a)
-  const chip = plotWord(a) + chips(a) + hunger + (hunger ? '' : leafLine(a))
-  if (words)
+  const alarms = chips(a)
+  const chip = plotWord(a) + alarms + hunger + (hunger ? '' : leafLine(a))
+  if (words) {
+    // A remark leads to what it speaks of. The next building waits below it,
+    // and not at all while something has a deadline.
+    const next =
+      words.remark && !words.urgent && !alarms && !hunger && a.settings.tips && !a.tool ? lines(a) : undefined
     return (
       chip +
       '<div class="counsel speaking">' +
@@ -216,8 +261,19 @@ export function counsel(a: App) {
       escape(words.rest) +
       '</p>' +
       (words.act ? action(words.act, words.label!, words.label! + svg('right'), 'task', false, '') : '') +
-      '</div></div>'
+      '</div></div>' +
+      (next?.act && next.act !== words.act
+        ? action(
+            next.act,
+            next.say + ' ' + next.label,
+            next.label! + svg('right'),
+            'counsel next-task',
+            false,
+            next.say
+          )
+        : '')
     )
+  }
   const counter =
     s.next_wave > 0 && !s.raid && s.mode === 'campaign'
       ? action(

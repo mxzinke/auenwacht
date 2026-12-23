@@ -146,12 +146,15 @@ export function housingAdvice(a: App) {
   }
   return 'Baut ein Wohnhaus für vier oder ein Giebelhaus für sechs weitere Menschen.'
 }
+/** The commission asks for iron, so the button says so. */
+const wanted = (kind: Kind, name: string) => (kind === 'mine' ? 'Eisenbergwerk' : name)
 export function firstNeed(a: App) {
   const r = a.state.realm!,
     m = a.catalog.march!
   const kind = m.guide[r.chapter]
   if (!kind) return
-  const plan = a.catalog.plans.find(p => p.kind === kind)!
+  const found = a.catalog.plans.find(p => p.kind === kind)!
+  const plan = { ...found, name: wanted(kind, found.name) }
   const index = a.town.buildings.findIndex(
     b =>
       (b?.kind === kind && (kind !== 'mine' || b.vein == null || b.vein === 0)) ||
@@ -1001,6 +1004,18 @@ function outcrops(a: App, kind: Kind): Point[] {
   return found.filter(([, p], i) => i % 3 === 0 && onGrid(p, g)).map(f => f[1])
 }
 
+/** Every second step around an ore body, the side towards the castle first. */
+function around(a: App, at: Point): Point[] {
+  const spots: Point[] = []
+  for (let z = -8; z <= 8; z += 2)
+    for (let x = -8; x <= 8; x += 2) {
+      const p = snap([at[0] + x, at[1] + z])
+      if (Math.hypot(x, z) <= 9 && a.world.landscape.zone(...p) !== 3) spots.push(p)
+    }
+  const far = (p: Point) => dist(p, homes[0]) + dist(p, at)
+  return spots.filter(p => onGrid(p, a.catalog.ground)).sort((p, q) => far(p) - far(q))
+}
+
 export async function suggest(a: App) {
   const current = nextNeed(a)
   if (!current) return
@@ -1034,13 +1049,8 @@ export async function suggest(a: App) {
   }
   // The commission wants iron. Copper and silver can wait, the smith cannot.
   const iron = kind === 'mine' ? (a.catalog.ground.veins ?? []).filter(v => v.metal === 0) : []
-  const beside = iron
-    .sort((x, y) => dist(x.at, homes[0]) - dist(y.at, homes[0]))
-    .flatMap(v => {
-      const far = Math.max(1, dist(v.at, homes[0])),
-        k = Math.min(1, 3 / far)
-      return [snap([v.at[0] + (homes[0][0] - v.at[0]) * k, v.at[1] + (homes[0][1] - v.at[1]) * k]), snap(v.at)]
-    })
+  iron.sort((x, y) => dist(x.at, homes[0]) - dist(y.at, homes[0]))
+  const beside = iron.flatMap(v => around(a, v.at))
   if (beside.length) choices.unshift(...beside)
   const near = outcrops(a, kind),
     wants = near.length > 0
@@ -1052,7 +1062,7 @@ export async function suggest(a: App) {
       const p = await estimate(a.state, 0, { type: 'build', kind, at })
       if (!p.building || p.blocked.length) continue
       if (iron.length && p.building.vein !== 0) {
-        fallback ??= at
+        // Another metal would leave the commission open and the goods spent.
         continue
       }
       if (wants && !p.building.rich) {
@@ -1071,6 +1081,9 @@ export async function suggest(a: App) {
     a.world.goal.tilt = 0.83
     a.world.lookAt(fallback, 32)
     a.hud.notify('Der Vogt schlägt diesen Platz vor.')
+  } else if (iron.length) {
+    a.world.lookAt(iron[0].at, 32)
+    a.hud.notify('Hier liegt die nächste Eisenader. Schafft Platz oder baut eine Burg in der Nähe.', true)
   } else a.hud.notify('Sucht einen freien Platz im Umkreis Eurer Burgen.', true)
 }
 

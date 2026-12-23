@@ -2502,7 +2502,7 @@
   {
     "id": "farmer_f_23",
     "voice": "farmer_f",
-    "text": "Wölfe! Holt die Schafe rein, und die Kinder. In dieser Reihenfolge laufen sie nämlich weg.",
+    "text": "Da sind Wölfe! Holt die Schafe rein, und die Kinder. In dieser Reihenfolge laufen sie nämlich weg.",
     "mood": "urgent",
     "when": ["wolves"]
   },
@@ -2530,7 +2530,7 @@
   {
     "id": "steward_70",
     "voice": "steward",
-    "text": "Wölfe schleichen ums Dorf! Schickt eine Wache hinaus, ehe die Schafe von selbst weniger werden.",
+    "text": "Die Wölfe schleichen ums Dorf! Schickt eine Wache hinaus, ehe die Schafe von selbst weniger werden.",
     "mood": "urgent",
     "when": ["wolves"]
   },

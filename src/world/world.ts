@@ -288,6 +288,8 @@ export class World {
   private readonly engines: Structure[] = []
   /** Where the court linden stands, for the click. Null before the realm has one. */
   linden: Point | null = null
+  private court?: Structure
+  private gateClear = 0
   /** Places before the castle kitchen where the hungry queue with their bowls. Empty when all are fed. */
   breadline: Point[] = []
   private readonly ember = new T.MeshBasicMaterial({ vertexColors: true })
@@ -921,6 +923,7 @@ export class World {
       light.shadow.mapSize.set(4, 4)
       this.renderer.shadowMap.needsUpdate = true
       stage.add(mark, wall, tree, light)
+      this.people.primeInfantry(stage, this.solidDepth)
       const size = this.renderer.getSize(new T.Vector2())
       this.renderer.setSize(32, 32, false)
       this.pass.marks = 1
@@ -1152,10 +1155,11 @@ export class World {
       }
     }
     // The court linden, grown by the leaves that have opened.
+    this.court = undefined
     this.linden = this.flora?.court ?? null
     if (this.linden && state.realm) {
       const p = this.linden
-      add(this.lindenKey(state), () =>
+      this.court = add(this.lindenKey(state), () =>
         this.structure(this.lindenTree(state), p, this.landscape.y(...p) + 0.02, (p[0] * 7 + p[1] * 3) % tau, {
           type: 'linden',
           side: 0,
@@ -1205,6 +1209,8 @@ export class World {
         this.models.delete(id)
       }
     this.structures.updateMatrixWorld()
+    // The crown and bole sit in a separate wind-animated mesh above the bench.
+    if (this.court?.boundary.isEmpty()) this.court.boundary.setFromObject(this.court)
     for (const group of this.models.values())
       if (group.baseRadius && group.top === 0) {
         const shape = group.faces[0].geometry
@@ -1587,6 +1593,7 @@ export class World {
     const veil = 1 - 0.42 * fog - 0.3 * snow * snow - 0.12 * rain
     this.mist.near *= veil
     this.mist.far = Math.max(distance + 12, this.mist.far * veil)
+    this.air.uniforms.uFogRange.value.set(this.mist.near, this.mist.far)
   }
   private sunshine(t: number, angle: number, night: number) {
     const { x, z, distance } = this.view
@@ -1679,12 +1686,12 @@ export class World {
   pick(x: number, y: number): Hit | undefined {
     return this.pointRay(x, y)
       .intersectObjects(this.pickables, false)
-      .find(h => !(h.object.parent as Structure)?.lowered)?.object.userData.hit
+      .find(h => h.object.parent?.visible && !(h.object.parent as Structure).lowered)?.object.userData.hit
   }
   /** How far away the first house under the pointer stands. */
   obstacle(x: number, y: number) {
     const hits = this.pointRay(x, y).intersectObjects(this.pickables, false)
-    return hits.find(h => !(h.object.parent as Structure)?.lowered)?.distance ?? Infinity
+    return hits.find(h => h.object.parent?.visible && !(h.object.parent as Structure).lowered)?.distance ?? Infinity
   }
   probe(x: number, y: number, z: number) {
     return clip.set(x, y, z)
@@ -1739,6 +1746,11 @@ export class World {
     const year = this.landscape.march?.year
     const phase = year ? ((((tick * 4) / year) % 1) + 1) % 1 : 0.5
     const sky = state.realm?.sky
+    const fighting = state.realm
+      ? state.realm.feuds.current?.stage === 'marching' || state.realm.attack?.place === null
+      : state.raid
+    this.gateClear = clamp(this.gateClear + dt * (fighting ? 0.8 : -0.5))
+    this.air.uniforms.uGate.value.z = smooth(this.gateClear)
     const c = this.climate
     c.update(
       tick,
@@ -1803,7 +1815,19 @@ export class World {
       this.renderer.shadowMap.needsUpdate = true
     }
     this.paints.focus.value = this.entrance ? 0 : following ? -this.view.distance : this.view.distance
-    if (this.flora?.clearView(plot, this.view.yaw, this.view.tilt)) {
+    // The court tree is a separate, pickable model outside the forest batches.
+    const tree = this.court
+    let hidden = false
+    if (tree && plot && !this.blueprint.group.visible) {
+      const eye = this.camera.position
+      sight.origin.set(plot[0], this.landscape.y(...plot) + 1.25, plot[1])
+      const distance = sight.direction.subVectors(eye, sight.origin).length()
+      sight.direction.normalize()
+      hidden = !!sight.intersectBox(tree.boundary, obstruction) && obstruction.distanceTo(sight.origin) < distance
+    }
+    const changed = tree && tree.visible === hidden
+    if (tree) tree.visible = !hidden
+    if (this.flora?.clearView(plot, this.view.yaw, this.view.tilt) || changed) {
       this.pass.invalidate()
       this.renderer.shadowMap.needsUpdate = true
     }

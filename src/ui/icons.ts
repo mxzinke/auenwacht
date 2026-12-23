@@ -1,4 +1,4 @@
-import type { Kind, Fort, Goods } from '../state'
+import type { Kind, Fort, Goods, Job } from '../state'
 
 export function escape(text: unknown) {
   return String(text)
@@ -78,7 +78,11 @@ export type Sign = keyof typeof signs
 export const svg = (name: Sign) =>
   `<svg class="sign" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${signs[name]}</svg>`
 export function symbol(i: number, klass = 'relic') {
-  return `<i class="${klass}" aria-hidden="true" style="background-position:${((i % 4) * 100) / 3}% ${(Math.floor(i / 4) * 100) / (klass === 'model' ? 5 : 3)}%"></i>`
+  // The painted wares lie four by four, the houses seven by six.
+  const [columns, rows] = klass === 'model' ? [7, 6] : [4, 4]
+  const x = ((i % columns) * 100) / (columns - 1),
+    y = (Math.floor(i / columns) * 100) / (rows - 1)
+  return `<i class="${klass}" aria-hidden="true" style="background-position:${x}% ${y}%"></i>`
 }
 const ink = 'stroke="#432919" stroke-width="1.6" stroke-linejoin="round"'
 const rock = (fill: string, shine: string, flecks: string) =>
@@ -154,27 +158,7 @@ const gear = {
 }
 const picture = (body: string, klass = 'relic') =>
   `<svg class="${klass}" viewBox="0 0 38 38" aria-hidden="true">${body}</svg>`
-/** New houses wear the picture of an older one with the sign of their ware. */
-const badged: Partial<Record<Kind, [Kind, string]>> = {
-  mason: ['house', painted[7]],
-  kiln: ['woodcutter', painted[11]],
-  smelter: ['smithy', painted[12]],
-  armoury: ['smithy', painted[17]],
-  drill: ['timber' as Kind, painted[15]],
-  powder: ['mill', painted[14]],
-  minster: ['church', gear.cross],
-  sawmill: ['woodcutter', painted[18]],
-  hops: ['farm', painted[19]],
-  brewery: ['bakery', painted[20]],
-  tavern: ['gable', painted[22]],
-  vineyard: ['farm', painted[21]],
-  press: ['mill', painted[22]],
-  sheepfold: ['farm', painted[23]],
-  tannery: ['house', painted[25]],
-  weaver: ['house', painted[26]],
-  barn: ['gable', painted[2]],
-  hunter: ['woodcutter', gear.antlers],
-}
+/** Rendered from the houses themselves by scripts/portraits.mjs, in this order. */
 const sheet = [
   'woodcutter',
   'quarry',
@@ -197,19 +181,52 @@ const sheet = [
   'church',
   'gable',
   'fisher',
+  'mason',
+  'kiln',
+  'smelter',
+  'armoury',
+  'drill',
+  'powder',
+  'minster',
+  'sawmill',
+  'hops',
+  'brewery',
+  'tavern',
+  'vineyard',
+  'press',
+  'sheepfold',
+  'tannery',
+  'weaver',
+  'barn',
+  'hunter',
 ]
 export const art = (kind: Kind | Fort | 'road' | 'building' | 'rider') => {
-  const b = badged[kind as Kind]
-  // Kinds without a picture of their own borrow the plain house.
-  const at = sheet.indexOf(b ? b[0] : kind)
-  const tile = symbol(at < 0 ? sheet.indexOf('building') : at, 'model')
-  return b ? tile.replace('></i>', '>' + picture(b[1], 'badge') + '</i>') : tile
+  const at = sheet.indexOf(kind)
+  return symbol(at < 0 ? sheet.indexOf('building') : at, 'model')
 }
 export const goodIcon = (i: number) => (painted[i] ? picture(painted[i]) : symbol([0, 1, 2, -1, 3, 4, 5][i] ?? 15))
 export const gearIcon = (k: keyof typeof gear) => picture(gear[k])
 /** Residents and the watch, which the HUD counts beside the wares. */
 export const folkIcon = () => symbol(6)
 export const helmIcon = () => symbol(7)
+/** Every company and every order of the castle, as a small picture. */
+export function jobImage(job: Job) {
+  return job === 'keep' || job === 'repair'
+    ? symbol(12)
+    : job === 'infirmary'
+      ? art('house')
+      : job === 'rider'
+        ? art('rider')
+        : job === 'ram'
+          ? art('timber')
+          : job === 'gun'
+            ? gearIcon('gun')
+            : job === 'cauldron'
+              ? goodIcon(13)
+              : job === 'sword' || job === 'halberd' || job === 'crossbow'
+                ? goodIcon(job === 'sword' ? 17 : job === 'halberd' ? 15 : 16)
+                : symbol(job === 'shield' ? 11 : job === 'spear' || job === 'mail' ? 7 : 8)
+}
 export const goods = [
   'Holz',
   'Stein',
@@ -257,6 +274,13 @@ export const stat = (icon: Sign, label: string, value: string | number = '', sho
   `<span class="stat${short ? ' short' : ''}" ${hint(label + (value !== '' ? ' · ' + value : ''))}>${svg(icon)}${escape(value)}</span>`
 export const stats = (...parts: string[]) => '<div class="stats">' + parts.join('') + '</div>'
 export const beds = (free: number, need = 0) =>
-  stat('bed', 'Freie Wohnplätze' + (need ? ' / benötigt' : ''), need ? free + '/' + need : free, free < need)
+  !need && free < 0
+    ? stat(
+        'bed',
+        'Schlafen im Stroh und ziehen niemandem das Bett weg. Neue Familien kommen erst mit neuen Häusern',
+        -free + ' ohne Bett',
+        true
+      )
+    : stat('bed', 'Freie Wohnplätze' + (need ? ' / benötigt' : ''), need ? free + '/' + need : free, free < need)
 export const toggle = (act: string, label: string, hintText: string, on: boolean, caption = label) =>
   `<button type="button" class="toggle" role="switch" aria-checked="${on}" data-do="${act}" aria-label="${escape(label)}" data-tip="${escape([label, hintText].filter(Boolean).join(' · '))}"><b>${caption}</b><i></i></button>`

@@ -6,6 +6,7 @@ import {
   type State,
   type Kind,
   type Goods,
+  type Fort,
   type Building,
   type Ground,
 } from './state'
@@ -30,7 +31,8 @@ export type Deed =
   | { act: 'steward'; duty: Duty; on: boolean }
   | { act: 'appoint'; master: number }
   | { act: 'dismiss' }
-  | { act: 'answer'; pay: boolean }
+  /** Without a `plan` the lord leads the watch himself. */
+  | { act: 'answer'; pay: boolean; plan?: Tactic }
   /** 0 lets the barrels in or pays the ransom, 1 looks closer, 2 declines. */
   | { act: 'parley'; choice: number }
   /** Twenty casks of beer or ten of wine for the enemy, before he marches. */
@@ -44,6 +46,17 @@ export type Deed =
 export type LordKey = 'kunz' | 'wulf' | 'adelgund' | 'pankraz' | 'ottokar'
 /** Which letter an enemy writes. The words are in folk/lines.json. */
 export type Tone = 'declare' | 'paid' | 'beaten' | 'triumph' | 'oath'
+/** Hold the gate, or take the supply train first. */
+export type Tactic = 'gate' | 'train'
+/** The bill of a battle. `breach`: what fell first, where and how soon. */
+export interface Toll {
+  stood: number[]
+  fallen: number[]
+  foes: number
+  slain: number
+  breach: [Fort, Point, number] | null
+  lost: Goods
+}
 export interface Feud {
   lord: number
   stage: 'declared' | 'gathered' | 'marching'
@@ -57,6 +70,8 @@ export interface Feud {
   attackers: number[]
   /** They have had the lord's present and fight a quarter worse. */
   tipsy: boolean
+  plan: Tactic | null
+  toll: Toll
 }
 
 /** The court linden: what every guild has shown, and what it may ask for. */
@@ -410,7 +425,7 @@ export interface Realm {
     current: Feud | null
     next: number
     count: number
-    letter: { id: number; lord: number; tone: Tone; tick: number; spoils: Goods } | null
+    letter: { id: number; lord: number; tone: Tone; tick: number; spoils: Goods; toll: Toll } | null
   }
   plots: Plots
   sky: Sky

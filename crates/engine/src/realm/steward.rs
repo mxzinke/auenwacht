@@ -29,6 +29,8 @@ pub enum Errantry {
     Raid,
     Road,
     Escort,
+    /// Out to surprise the supplies of an enemy.
+    Train,
     Return,
 }
 
@@ -151,6 +153,7 @@ impl Steward {
         self.sorties.retain(|s| match s.cause {
             Errantry::Raid | Errantry::Road => guard,
             Errantry::Escort => court,
+            Errantry::Train => true,
             Errantry::Return => guard || court,
         });
     }
@@ -337,7 +340,8 @@ impl Realm {
 
     pub(super) fn steward_step(&mut self, game: &mut Game) {
         let s = &mut self.steward;
-        if !(s.guard || s.court || s.table) {
+        let sent = self.feuds.current.as_ref().and_then(|f| f.plan);
+        if !(s.guard || s.court || s.table || sent.is_some()) {
             return;
         }
         s.reserved.retain(|r| r.1 > game.tick);
@@ -347,8 +351,13 @@ impl Realm {
                 .any(|u| u.id == o.squad && u.side == 0 && u.hp > 0)
         });
         self.come_home(game);
-        if self.steward.guard {
+        if self.steward.guard || sent.is_some() {
             self.raid_watch(game);
+        }
+        if sent == Some(Tactic::Train) {
+            self.train_watch(game);
+        }
+        if self.steward.guard {
             self.road_watch(game);
             self.masonry(game);
             if game.tick.is_multiple_of(5 * HZ) {
@@ -370,6 +379,7 @@ impl Realm {
             let done = match o.cause {
                 Errantry::Raid => self.attack.is_none() && self.siege(game.tick).is_none(),
                 Errantry::Road => self.peril(game).is_none() && u.target.is_none(),
+                Errantry::Train => self.plots.convoy.is_none() && u.target.is_none(),
                 Errantry::Escort => !self.wagons.iter().any(|w| w.guard == Some(o.squad)),
                 Errantry::Return => {
                     if u.path.is_empty() && u.target.is_none() && u.post.is_none() {
@@ -393,13 +403,20 @@ impl Realm {
     }
 
     /// Robbers are his business. A feud he leads only once, to show how it is
-    /// done, or for lords who want a leisurely game.
+    /// done, for lords who want a leisurely game, or because he was told to.
     pub(super) fn leads(&self, trial: u8) -> bool {
-        trial == 0 || self.feuds.foes.iter().all(|f| f.beaten == 0 && !f.smug)
+        trial == 0
+            || self
+                .feuds
+                .current
+                .as_ref()
+                .is_some_and(|f| f.plan.is_some())
+            || self.feuds.foes.iter().all(|f| f.beaten == 0 && !f.smug)
     }
     fn raid_watch(&mut self, game: &mut Game) {
         let host = self.siege(game.tick).filter(|_| self.leads(game.trial));
-        let Some(a) = self.attack.clone().or(host) else {
+        let raid = self.attack.clone().filter(|_| self.steward.guard);
+        let Some(a) = raid.or(host) else {
             return;
         };
         let home = a.place.is_none();
@@ -461,6 +478,45 @@ impl Realm {
                 let _ = game.march(0, &[o.squad], at, Some(Target::Squad { id }));
             } else if distance(u.at, rally) > 7. && u.post.is_none() {
                 let _ = game.march(0, &[o.squad], rally, None);
+            }
+        }
+    }
+
+    /// Two guards, one wagon. He goes only with enough men to win, and never
+    /// while robbers want the same companies.
+    fn train_watch(&mut self, game: &mut Game) {
+        if self.attack.is_some() || self.besieged() || !game.tick.is_multiple_of(HZ) {
+            return;
+        }
+        let Some((at, guards)) = self.plots.convoy.as_ref().map(|c| (c.at, c.guards.clone()))
+        else {
+            return;
+        };
+        let foes: Vec<_> = game
+            .squads
+            .iter()
+            .filter(|u| u.hp > 0 && guards.contains(&u.id))
+            .map(|u| (u.id, u.at, worth(u)))
+            .collect();
+        let threat = foes.iter().map(|f| f.2).sum::<f32>().max(0.4);
+        if self.force(game, Errantry::Train) == 0. {
+            let ids = self.column(game, at, threat * 1.5, 0., threat);
+            self.dispatch(game, &ids, at, Errantry::Train);
+            return;
+        }
+        for o in self.steward.sorties.clone() {
+            let u = game.squads.iter().find(|u| u.id == o.squad).unwrap();
+            if o.cause != Errantry::Train || u.target.is_some() {
+                continue;
+            }
+            let near = foes
+                .iter()
+                .min_by_key(|f| (distance(f.1, u.at) * 100.) as u32)
+                .filter(|f| distance(f.1, u.at) < 9.);
+            if let Some(&(id, p, _)) = near {
+                let _ = game.march(0, &[o.squad], p, Some(Target::Squad { id }));
+            } else if u.path.is_empty() && u.post.is_none() && distance(u.at, at) > 3. {
+                let _ = game.march(0, &[o.squad], at, None);
             }
         }
     }

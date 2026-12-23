@@ -132,5 +132,8 @@ code names every one of them.
 Instruments, including the sheep bell: Versilian Community Sample Library and VSCO 2 Community Edition by
 Versilian Studios, CC0 1.0. The music itself is part of Auenwacht (MIT).
 
+Wolves: NPS & MSU Acoustic Atlas / Jennifer Jerrett, Yellowstone National Park
+Sound Library, public domain. https://archive.org/details/nps-yell-sounds-wolves
+
 Voices: invented and spoken by Qwen3-TTS (Apache License 2.0). They belong to
 no real person.

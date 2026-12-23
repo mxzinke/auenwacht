@@ -105,6 +105,8 @@ Am Tor hilft der Pechkessel. Jeder Guss verbraucht ein Pech.
 
 Fünf Herren schreiben Fehdebriefe. Der Brief nennt Tag, Ziel und Forderung. Man zahlt oder antwortet. Danach sammelt sich das Heer sichtbar an der Straße und kann dort überfallen werden, ehe es marschiert. Wer oft genug verliert, schwört Urfehde.
 
+Im Brief stehen Heer und eigene Wache untereinander. Neben Zahlen gibt es zwei Aufträge an den Vogt: `gate` sammelt alle freien Trupps am Tor, sobald das Heer losmarschiert, `train` schickt vorher genug Trupps gegen den Proviantzug. Wer beides ausschlägt, führt selbst. Nach der Schlacht nennt der Brief die erste Bresche mit Ort und Zeit, die Verluste beider Seiten, den Raub und einen Rat (`Toll` in `realm/feud.rs`).
+
 | Nr. | Schlüssel  | Name                        | Heer                      |
 | --- | ---------- | --------------------------- | ------------------------- |
 | 0   | `kunz`     | Kunz Kahlfuß                | Räuber mit Spießen        |

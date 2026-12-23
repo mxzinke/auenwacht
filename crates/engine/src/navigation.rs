@@ -136,25 +136,7 @@ impl<'g> Grid<'g> {
         if let Some(way) = self.route(start, end) {
             return Some(way);
         }
-        let s = self.g.index(start)?;
-        let mut seen = vec![false; self.costs.len()];
-        let mut open = vec![s];
-        seen[s] = true;
-        while let Some(i) = open.pop() {
-            let (x, z) = (i % self.g.w, i / self.g.w);
-            let beside = [
-                (x > 0).then(|| i - 1),
-                (x + 1 < self.g.w).then_some(i + 1),
-                (z > 0).then(|| i - self.g.w),
-                (z + 1 < self.g.h).then_some(i + self.g.w),
-            ];
-            for j in beside.into_iter().flatten() {
-                if !seen[j] && self.costs[j] != STOP {
-                    seen[j] = true;
-                    open.push(j);
-                }
-            }
-        }
+        let seen = self.reachable(start)?;
         let mut sides: Vec<_> = self
             .g
             .area(end, 4.8)
@@ -175,6 +157,45 @@ impl<'g> Grid<'g> {
             .map(|i| self.g.point(i))
             .find(|&p| distance(p, end) < nearest + 1.2 && faces(p))
             .and_then(|p| self.route(start, p))
+    }
+    /// A company sent to a building may have to stand on another side of it
+    /// when the nearest spot is a corner between two houses.
+    pub fn march(&self, start: Point, end: Point) -> Option<Vec<Point>> {
+        if let Some(way) = self.route(start, end) {
+            return Some(way);
+        }
+        if self.open(end) {
+            return None;
+        }
+        let seen = self.reachable(start)?;
+        let spot = self
+            .g
+            .area(end, 4.6)
+            .filter(|&i| seen[i])
+            .min_by_key(|&i| ((distance(self.g.point(i), end) * 100.) as u32, self.rank(i)))?;
+        self.route(start, self.g.point(spot))
+    }
+    fn reachable(&self, start: Point) -> Option<Vec<bool>> {
+        let s = self.g.index(start)?;
+        let mut seen = vec![false; self.costs.len()];
+        let mut open = vec![s];
+        seen[s] = true;
+        while let Some(i) = open.pop() {
+            let (x, z) = (i % self.g.w, i / self.g.w);
+            let beside = [
+                (x > 0).then(|| i - 1),
+                (x + 1 < self.g.w).then_some(i + 1),
+                (z > 0).then(|| i - self.g.w),
+                (z + 1 < self.g.h).then_some(i + self.g.w),
+            ];
+            for j in beside.into_iter().flatten() {
+                if !seen[j] && self.costs[j] != STOP {
+                    seen[j] = true;
+                    open.push(j);
+                }
+            }
+        }
+        Some(seen)
     }
     pub fn route(&self, start: Point, end: Point) -> Option<Vec<Point>> {
         let s = self.g.index(start)?;

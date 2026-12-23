@@ -229,10 +229,15 @@ export function weapon(hit: State['strikes'][number], tick: number, pace: number
  * the seconds until the same thing may be heard again. Nothing here may give
  * away a plot nobody has noticed yet. */
 export function mischief(old: State, s: State): [Shot, number, Point, number, number][] {
+  const out: ReturnType<typeof mischief> = []
+  // Wolves make no secret of it. The dogs answer once they are at the fold.
+  const pack = s.realm?.wild?.pack,
+    last = old.realm?.wild?.pack
+  if (pack && !last) out.push(['howl', 0.13, pack.at, 95, 20])
+  else if (pack?.step === 'feeding' && last?.step === 'stalking') out.push(['alarmdog', 0.14, pack.at, 60, 3])
   const now = s.realm?.plots,
     before = old.realm?.plots
-  if (!now || !before) return []
-  const out: ReturnType<typeof mischief> = []
+  if (!now || !before) return out
   for (const was of before.blazes) {
     const fire = now.blazes.find(b => b.site === was.site)
     const stands = s.towns[0].buildings[was.site]
