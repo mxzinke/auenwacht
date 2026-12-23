@@ -18,7 +18,7 @@ use tokio::time::MissedTickBehavior;
 use axum::serve::ListenerExt;
 use room::Room;
 use server::SharedRoom;
-pub use server::{website_file, website_paths};
+pub use server::use_pages;
 
 /// Bevorzugter Port, damit eine einmal erteilte Firewall-Freigabe weiter passt.
 const PREFERRED_PORT: u16 = 28470;

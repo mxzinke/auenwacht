@@ -6,6 +6,19 @@ import { tau } from './random'
 export type Vec = [number, number, number]
 type UV = [number, number]
 export type FineWork = (target: Kit, royal: boolean) => void
+/** The outline of one loose thing: its centre in the frame of the whole kit,
+ * the half sizes along its own axes, turned by `yaw`, and its lowest and
+ * highest point. clearance.ts checks them against walls, ways and ground. */
+export interface Thing {
+  kind: string
+  at: Vec
+  yaw: number
+  half: [number, number]
+  lo: number
+  hi: number
+  /** Where it meets the ground: its lowest point, or 0 for a post driven in. */
+  foot: number
+}
 export const plus = (a: Vec, b: Vec): Vec => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 const delta = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 const times = (a: Vec, k: number): Vec => [a[0] * k, a[1] * k, a[2] * k]
@@ -84,6 +97,18 @@ const still = (uvs: UV[]) => uvs.every(q => q[0] === uvs[0][0] && q[1] === uvs[0
 
 /** Small construction kit. Geometry is written straight into a single draw
  * buffer, including windows, beams, roof tiles, arches and their local frames. */
+type Door = { at: Vec; yaw: number; w: number }
+/** Ways to move a thing that does not fit: towards the house, then along it. */
+const nudges = [
+  [0, 0],
+  [0.07, 0],
+  [0.14, 0],
+  [0.21, 0],
+  [0, 0.15],
+  [0, -0.15],
+  [0.1, 0.3],
+  [0.1, -0.3],
+]
 export class Kit {
   private coords: number[] = []
   private normal: number[] = []
@@ -101,6 +126,31 @@ export class Kit {
   private scale = 1
   /** Worn edges on beams and ashlar, finer turned work. */
   static soft = true
+  /** While set, every outermost `thing` leaves its outline here. */
+  static tally: Thing[] | null = null
+  /** Height of the ground over the floor of the kit at a point of it, NaN
+   * where the house itself stands. Set while a house is raised. */
+  static ground: ((x: number, z: number) => number) | null = null
+  /** How far a point of the kit lies from the nearest way, while set. A
+   * house's own way counts only outside its doorstep: nobody walks the rest. */
+  static lane: ((x: number, z: number) => number) | null = null
+  /** Fittings a house can do without where a way runs through their place. */
+  static readonly spare = new Set(['table', 'timber', 'firewood', 'trough', 'haystack', 'stook', 'stall', 'anvil'])
+  /** Small things nobody leaves standing on a way. */
+  static readonly loose = new Set(['barrel', 'crate', 'sack', 'basket', 'bucket', 'tool', 'ladder', 'bale', 'block'])
+  /** Decks and stages built so far in this house: what stands on them
+   * keeps its height and may stand over water. */
+  static decks: Thing[] = []
+  /** What already stands on the floor of this house: a thing moved to fit
+   * must not move into one of them. */
+  static placed: Thing[] = []
+  /** Of those, the ones moved to fit: nothing may be built into them later. */
+  private static moved = new WeakSet<Thing>()
+  /** The doors of the house whose fine work is being done. */
+  private static doors: Door[] | null = null
+  /** Things that follow the ground by themselves, post by post. */
+  static readonly follows = new Set(['fence'])
+  private static within = false
   readonly work: FineWork[] = []
   /** Lets an old house settle: moves finished vertices, never the frames. */
   bend?: (p: Vec) => Vec
@@ -110,12 +160,188 @@ export class Kit {
     const origin = this.origin,
       angle = Math.atan2(this.sin, this.cos),
       scale = this.scale,
-      bend = this.bend
+      bend = this.bend,
+      // Fine work inside a thing moves with it; loose fine work finds the ground itself.
+      ground = Kit.within ? null : Kit.ground,
+      lane = Kit.within ? null : Kit.lane,
+      placed = Kit.placed,
+      doors = (this as { doors?: Door[] }).doors ?? Kit.doors
     this.work.push((k, royal) => {
+      const was = [Kit.ground, Kit.lane, Kit.placed, Kit.doors] as const
       k.bend = bend
-      k.at(...origin, angle, () => work(k, royal), scale)
-      k.bend = undefined
+      Kit.ground = ground
+      Kit.lane = lane
+      Kit.placed = placed
+      Kit.doors = doors
+      try {
+        k.at(...origin, angle, () => work(k, royal), scale)
+      } finally {
+        ;[Kit.ground, Kit.lane, Kit.placed, Kit.doors] = was
+        k.bend = undefined
+      }
     })
+  }
+  /** Build one loose thing, a cart or a barrel, along the current axes.
+   * With `Kit.ground` set, a thing on the floor of the yard is let down
+   * onto the ground, or left out where it would hang over a bank. */
+  thing(kind: string, build: () => void) {
+    if ((!Kit.tally && !Kit.ground && !Kit.lane) || Kit.within) return build()
+    const from = this.coords.length,
+      faces = this.indices.length,
+      jobs = this.work.length
+    Kit.within = true
+    try {
+      build()
+    } finally {
+      Kit.within = false
+    }
+    if (this.coords.length === from) return
+    const o = this.origin,
+      c = this.cos,
+      s = this.sin,
+      lo = [Infinity, Infinity, Infinity],
+      hi = [-Infinity, -Infinity, -Infinity]
+    for (let i = from; i < this.coords.length; i += 3) {
+      const dx = this.coords[i] - o[0],
+        dz = this.coords[i + 2] - o[2]
+      const p = [dx * c - dz * s, this.coords[i + 1], dx * s + dz * c]
+      for (let a = 0; a < 3; a++) {
+        lo[a] = Math.min(lo[a], p[a])
+        hi[a] = Math.max(hi[a], p[a])
+      }
+    }
+    const u = (lo[0] + hi[0]) / 2,
+      v = (lo[2] + hi[2]) / 2
+    const half: [number, number] = [(hi[0] - lo[0]) / 2, (hi[2] - lo[2]) / 2]
+    const at = (x: number, z: number): [number, number] => [o[0] + x * c + z * s, o[2] + z * c - x * s]
+    let foot = Math.max(lo[1], 0)
+    const drop = () => {
+      this.coords.length = this.normal.length = from
+      this.colors.length = from
+      this.tex.length = (from / 3) * 2
+      this.anchors.length = Math.min(this.anchors.length, (from / 3) * 4)
+      this.indices.length = faces
+      this.work.length = jobs
+    }
+    const [x0, z0] = at(u, v)
+    const decked = Kit.decks.some(
+      d => lo[1] > d.lo - 0.02 && Math.abs(x0 - d.at[0]) < d.half[0] && Math.abs(z0 - d.at[2]) < d.half[1]
+    )
+    const way = decked || kind === 'deck' ? null : Kit.loose.has(kind) || Kit.spare.has(kind) ? Kit.lane : null
+    const ground =
+      decked || kind === 'deck' || !(lo[1] < 0.03 && lo[1] > -0.2) || Kit.follows.has(kind) ? null : Kit.ground
+    // How far the thing must be raised where it stands moved by (ox, oz),
+    // or null where it cannot stand: on a way, over a bank, in a wall.
+    const settle = (ox: number, oz: number, moved: boolean): number | null => {
+      const point = (a: number, b: number): [number, number] => {
+        const [px, pz] = at(u + a * half[0], v + b * half[1])
+        return [px + ox, pz + oz]
+      }
+      // Moved, it keeps out of the others and of the way in at a door; even
+      // where it was put, it keeps out of one moved there before.
+      const doors = moved && lo[1] < 0.5 ? ((this as { doors?: Door[] }).doors ?? Kit.doors ?? []) : []
+      const blocks = [
+        ...(lo[1] < 0.03 ? Kit.placed.filter(t => moved || Kit.moved.has(t)) : []),
+        ...doors.map(d => ({
+          at: [d.at[0] + 0.32 * Math.sin(d.yaw), 0, d.at[2] + 0.32 * Math.cos(d.yaw)],
+          yaw: d.yaw,
+          half: [d.w / 2 + 0.03, 0.27],
+        })),
+      ]
+      if (blocks.length)
+        for (const t of blocks) {
+          const tc = Math.cos(t.yaw),
+            ts = Math.sin(t.yaw)
+          for (const a of [-1, 0, 1])
+            for (const b of [-1, 0, 1]) {
+              const [px, pz] = point(a, b),
+                dx = px - t.at[0],
+                dz = pz - t.at[2]
+              if (Math.abs(dx * tc - dz * ts) < t.half[0] && Math.abs(dx * ts + dz * tc) < t.half[1]) return null
+            }
+        }
+      if (way && lo[1] < 0.03) {
+        let on = 0
+        // A stall or a pile needs a finer net than a bucket: a way may cross its corner.
+        const net = half[0] + half[1] > 0.5 ? [-0.7, -0.35, 0, 0.35, 0.7] : [-0.7, 0, 0.7]
+        for (const a of net) for (const b of net) if (way(...point(a, b)) < -0.04) on++
+        if (on >= 2) return null
+      }
+      if (!ground) return 0
+      const all = [
+        [0, 0],
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ].map(([a, b]) => ground(...point(a * 0.85, b * 0.85)))
+      const under = all.filter(h => !Number.isNaN(h))
+      // Moved, it must not go in at a wall.
+      if (moved && under.length < 5) return null
+      // Against the wall of an open shed only the samples outside count.
+      if (under.length < 3) return 0
+      const low = Math.min(...under),
+        high = Math.max(...under),
+        // A thing may sink into a slope by a third of its height, hang over it by a finger.
+        sink = Math.max(0.06, 0.28 * (hi[1] - Math.max(lo[1], 0)))
+      // Over a bank or against a step: better not there at all.
+      if (high - low > sink + 0.035 || low < -0.3 || low > 0.16) return null
+      // The grid rounds off the edges of a terrace: never far below the middle either.
+      const middle = under.length === 5 ? under[0] - 0.03 - 0.1 * (half[0] + half[1]) : low,
+        base = Math.min(low + 0.035, Math.max(low, high - sink, middle))
+      // The floor of the house lies a little over the ground, its yard on it.
+      return base - Math.max(lo[1], 0)
+    }
+    // Where it does not fit, it moves up to a hand's breadth towards the
+    // house, or a little along its wall.
+    const reach = Math.hypot(x0, z0),
+      ux = reach > 0.3 ? -x0 / reach : 0,
+      uz = reach > 0.3 ? -z0 / reach : 0
+    let ox = 0,
+      oz = 0,
+      lift: number | null = null
+    for (const [r, t] of reach > 0.3 ? nudges : [[0, 0]]) {
+      const dx = ux * r - uz * t,
+        dz = uz * r + ux * t
+      lift = settle(dx, dz, r > 0 || t !== 0)
+      if (lift === null) continue
+      ox = dx
+      oz = dz
+      break
+    }
+    if (lift === null) return drop()
+    if (Math.abs(lift) <= 0.015) lift = 0
+    if (lift || ox || oz) {
+      const dy = lift
+      const shift = (k: Kit, start: number) => {
+        for (let j = start; j < k.coords.length; j += 3) {
+          k.coords[j] += ox
+          k.coords[j + 1] += dy
+          k.coords[j + 2] += oz
+        }
+      }
+      shift(this, from)
+      for (let i = jobs; i < this.work.length; i++) {
+        const job = this.work[i]
+        this.work[i] = (k, royal) => {
+          const start = k.coords.length
+          job(k, royal)
+          shift(k, start)
+        }
+      }
+      lo[1] += lift
+      hi[1] += lift
+      foot += lift
+    }
+    const x = x0 + ox,
+      z = z0 + oz
+    const outline: Thing = { kind, at: [x, 0, z], yaw: Math.atan2(s, c), half, lo: lo[1], hi: hi[1], foot }
+    Kit.tally?.push(outline)
+    if (kind === 'deck') Kit.decks.push(outline)
+    else if (outline.lo < 0.03 && !Kit.follows.has(kind)) {
+      Kit.placed.push(outline)
+      if (ox || oz) Kit.moved.add(outline)
+    }
   }
   /** Copy finished faces only. No pending detail work or transform state. */
   copyFaces() {

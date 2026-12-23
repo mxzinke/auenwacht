@@ -1,6 +1,5 @@
 import { passage } from './chronicle'
-import { invoke } from '@tauri-apps/api/core'
-import { desktop } from './engine'
+import { desktop, invoke } from './engine'
 import { read, write } from './ui/settings'
 
 type Place = 'mac' | 'linux' | 'computer' | 'ipad' | 'tablet'

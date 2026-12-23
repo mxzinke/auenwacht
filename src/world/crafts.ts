@@ -436,7 +436,7 @@ function kiln(m: HouseKit, ornate: boolean) {
     }
     k.blob(0, 0.875, 0, 0.07, 0.025, 0.07, 0xff8a30, 1, 0.1)
   })
-  ladder(m, [0.55, 0, 0.62], [0.08, 0.78, 0.12], 0.26)
+  ladder(m, [0.55, 0, 0.62], [0.08, 0.78, 0.12])
   pile(m, 1.12, 0.72, 0.5, 0.62, 9)
   hut(m, 1.05, -1.0, -0.7)
   firewood(m, -0.55, 0, -1.55, 1.5, 0.52, 0.34, 7)
@@ -984,12 +984,14 @@ function bank(m: Kit, r: number, h: number, seed: number) {
   )
 }
 function keg(m: Kit, x: number, y: number, z: number, lying: boolean) {
-  if (!lying) return barrel(m, x, y, z, 0.55, 0x5a3f2a)
-  m.at(x, y + 0.14, z, 0, () => {
-    m.at(0, 0, 0, 0, () => {
-      m.tube([-0.14, 0, 0], [0.14, 0, 0], 0.12, 0.12, 0x5e4430, Skin.Wood, 10)
-      for (const t of [-0.1, 0.1]) m.tube([t - 0.012, 0, 0], [t + 0.012, 0, 0], 0.128, 0.128, Metal, Skin.Plain, 10)
-      m.tube([-0.145, 0, 0], [-0.14, 0, 0], 0.11, 0.11, 0x2a1d14, Skin.Plain, 10)
+  m.thing('barrel', () => {
+    if (!lying) return barrel(m, x, y, z, 0.55, 0x5a3f2a)
+    m.at(x, y + 0.14, z, 0, () => {
+      m.at(0, 0, 0, 0, () => {
+        m.tube([-0.14, 0, 0], [0.14, 0, 0], 0.12, 0.12, 0x5e4430, Skin.Wood, 10)
+        for (const t of [-0.1, 0.1]) m.tube([t - 0.012, 0, 0], [t + 0.012, 0, 0], 0.128, 0.128, Metal, Skin.Plain, 10)
+        m.tube([-0.145, 0, 0], [-0.14, 0, 0], 0.11, 0.11, 0x2a1d14, Skin.Plain, 10)
+      })
     })
   })
 }
@@ -1069,25 +1071,28 @@ function powder(m: HouseKit, ornate: boolean) {
   // Kegs under a little cover, out of the sun and the sparks.
   const kx = 1.05,
     kz = 0.95
-  for (const [x, z] of [
-    [kx - 0.38, kz - 0.25],
-    [kx + 0.38, kz - 0.25],
-    [kx - 0.38, kz + 0.25],
-    [kx + 0.38, kz + 0.25],
-  ])
-    post(m, x, z, 0.8, 0.06)
-  lean(
-    m,
-    [kx - 0.5, 0.78, kz + 0.38],
-    [kx + 0.5, 0.78, kz + 0.38],
-    [kx + 0.5, 0.95, kz - 0.38],
-    [kx - 0.5, 0.95, kz - 0.38],
-    0x8a5a3a,
-    Skin.Board
-  )
-  for (let i = 0; i < 3; i++) keg(m, kx - 0.2 + i * 0.2, 0, kz, i === 1)
-  keg(m, kx, 0.27, kz, true)
-  keg(m, kx - 0.1, 0, kz + 0.2, false)
+  // One shelter: it settles on the ground, or is left out, as a whole.
+  m.thing('shelter', () => {
+    for (const [x, z] of [
+      [kx - 0.38, kz - 0.25],
+      [kx + 0.38, kz - 0.25],
+      [kx - 0.38, kz + 0.25],
+      [kx + 0.38, kz + 0.25],
+    ])
+      post(m, x, z, 0.8, 0.06)
+    lean(
+      m,
+      [kx - 0.5, 0.78, kz + 0.38],
+      [kx + 0.5, 0.78, kz + 0.38],
+      [kx + 0.5, 0.95, kz - 0.38],
+      [kx - 0.5, 0.95, kz - 0.38],
+      0x8a5a3a,
+      Skin.Board
+    )
+    for (let i = 0; i < 3; i++) keg(m, kx - 0.2 + i * 0.2, 0, kz, i === 1)
+    keg(m, kx, 0.27, kz, true)
+    keg(m, kx - 0.1, 0, kz + 0.2, false)
+  })
   // Water stands ready against fire.
   barrel(m, -1.35, 0, 0.65, 0.95)
   bucket(m, -1.1, 0, 0.95, 1)
@@ -1096,8 +1101,8 @@ function powder(m: HouseKit, ornate: boolean) {
       k.cylinder(0, 0.3, 0, 0.2, 0.2, 0.06, 0xa27b52, 14)
       k.cylinder(0, 0.33, 0, 0.18, 0.18, 0.005, 0x6a6058, 14)
     })
-    sack(k, 0.55, 0, 0.85, 0.75, { tone: 0xe6e0d2 })
-    sack(k, 0.3, 0, 0.95, 0.7, { tone: 0x3a3530 })
+    sack(k, 0.3, 0, 0.88, 0.75, { tone: 0xe6e0d2 })
+    sack(k, 0.04, 0, 0.98, 0.7, { tone: 0x3a3530 })
     if (ornate) basket(k, -1.25, 0, -0.1, 0.9)
   })
 }

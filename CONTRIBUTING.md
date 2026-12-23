@@ -17,7 +17,7 @@ npm run dev
 
 Open the printed address and the valley is there. After a change in `src/`, the page reloads on its own. After a change in `crates/engine`, run `npm run wasm` once more.
 
-The desktop app needs a few system libraries on top. They are listed in [docs/AUSGABEN.md](docs/AUSGABEN.md), together with packaging and releases. Most changes never need it, because browser and desktop share all of their code.
+The desktop app is a small Electron shell around the same build; `npm run desktop` opens `dist/` in it. Packaging and releases are described in [docs/AUSGABEN.md](docs/AUSGABEN.md). Most changes never need it, because browser and desktop share all of their code.
 
 ## Where things live
 
@@ -32,7 +32,7 @@ The desktop app needs a few system libraries on top. They are listed in [docs/AU
 | `src/ui` | Panels, letters, maps and the steward's words. |
 | `src/folk` | The people you can click on, and their lines. |
 | `src/app.ts` | Ties the three together: input, commands, saving. |
-| `src-tauri` | The desktop window, save files and updates. |
+| `desktop` | The Electron window, save files, the local host and updates. |
 | `tests` | Playwright tests that play the built game. |
 | `scripts` | Pictures, measurements, sound, models and packaging. |
 

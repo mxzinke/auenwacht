@@ -66,7 +66,7 @@ export class Parley {
   private glance = 0
   private victory = -1e9
   private pride = -1e9
-  private last?: { raid: boolean; attack: boolean; rank: number; scene: number }
+  private last?: { raid: boolean; attack: boolean; rank: number; scene: number; wins: number }
   constructor(private a: App) {
     this.root.id = 'folk'
     this.root.innerHTML = `<div class="speech" role="status" aria-live="polite" hidden><p></p></div><div class="villager" hidden></div>`
@@ -178,6 +178,7 @@ export class Parley {
       now - this.victory < 150000,
       now - this.pride < 240000,
       (land.air?.rain ?? 0) > 0.15,
+      this.a.world.climate.depth > 0.1,
       at
     )
   }
@@ -235,10 +236,12 @@ export class Parley {
     const attack = !!s.realm?.attack && s.realm.attack.arrives <= s.tick
     const raid = s.raid || attack || s.realm?.feuds?.current?.stage === 'marching'
     const rank = s.towns[this.a.side].buildings.reduce((n, b) => n + (b?.kind === 'castle' ? b.rank + 1 : 0), 0)
+    const wins = s.realm ? s.realm.rescued + (s.realm.feuds?.foes.reduce((n, f) => n + f.beaten, 0) ?? 0) : 0
     const old = this.last
     const owner = this.a.world
     if (old && old.scene === owner.scene.id) {
-      if (old.raid && !raid && s.winner === null) {
+      // Nobody cheers over an empty pantry.
+      if (old.raid && !raid && s.winner === null && (!s.realm || wins > old.wins)) {
         this.victory = performance.now()
         owner.people.cheering = owner.people.clock + 9
       }
@@ -247,7 +250,7 @@ export class Parley {
         owner.people.cheering = owner.people.clock + 5
       }
     } else if (old) this.close()
-    this.last = { raid, attack, rank, scene: owner.scene.id }
+    this.last = { raid, attack, rank, scene: owner.scene.id, wins }
   }
   /** Already hidden elements stay untouched, or every picture would ask
    * the browser for a new style. */

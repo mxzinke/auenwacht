@@ -1,8 +1,10 @@
-import { invoke, isTauri } from '@tauri-apps/api/core'
 import { patched, type Patch } from './patch'
 import type { State, Catalog, Command, Land, Mode, Building, Goods, Kind, Point, Stake } from './state'
 
-export const desktop = isTauri()
+/** The narrow bridge of the desktop app (desktop/preload.cjs). A browser has none. */
+const bridge = (globalThis as { auenwacht?: { invoke(command: string, args?: object): Promise<unknown> } }).auenwacht
+export const desktop = !!bridge
+export const invoke = <T>(command: string, args?: object) => bridge!.invoke(command, args) as Promise<T>
 /** The window of the native game. A browser has its own ways for both. */
 export const frameOf = {
   shown: false,
@@ -46,9 +48,7 @@ export interface Estimate {
 /** Authoritative construction checks on a private copy. In a duel every
  * cursor movement stays on the client. Only the confirmed order goes out. */
 export async function estimate(snapshot: State, side: number, command: Command): Promise<Estimate> {
-  const data = desktop
-    ? await invoke<string>('game_preview', { snapshot, side, command })
-    : (await import('./wasm/engine')).preview(JSON.stringify(snapshot), side, JSON.stringify(command))
+  const data = (await import('./wasm/engine')).preview(JSON.stringify(snapshot), side, JSON.stringify(command))
   return JSON.parse(data)
 }
 
@@ -69,41 +69,30 @@ export async function places(
   kind: Kind,
   facing?: number
 ): Promise<{ lots: Lot[]; why: string }> {
-  const data = desktop
-    ? await invoke<string>('game_places', { snapshot, side, kind, facing: facing ?? null })
-    : (await import('./wasm/engine')).places(JSON.stringify(snapshot), side, JSON.stringify(kind), facing)
+  const data = (await import('./wasm/engine')).places(JSON.stringify(snapshot), side, JSON.stringify(kind), facing)
   return JSON.parse(data)
 }
 
 export class LocalGame {
-  private constructor(private wasm?: import('./wasm/engine').Engine) {}
+  private constructor(private wasm: import('./wasm/engine').Engine) {}
   private static init?: Promise<unknown>
   /** Only a new march reads the seed. A chronicle brings its own. */
   static async create(mode: Mode, land: Land, save?: string, seed?: number, calm = false) {
-    if (desktop) {
-      await invoke('new_game', { mode, land, save: save ?? null, seed: seed ?? null, calm })
-      return new LocalGame()
-    }
     const module = await import('./wasm/engine')
     await (this.init ??= module.default())
     return new LocalGame(new module.Engine(mode, land, save, seed, calm))
   }
 
-  async catalog(land: Land, seed?: number): Promise<Catalog> {
-    return JSON.parse(
-      this.wasm ? this.wasm.catalog() : await invoke<string>('game_catalog', { land, seed: seed ?? null })
-    )
+  async catalog(_land: Land, _seed?: number): Promise<Catalog> {
+    return JSON.parse(this.wasm.catalog())
   }
   async frame(ticks = 0, command?: Command): Promise<State> {
-    if (this.wasm) {
-      if (command) this.wasm.command(0, JSON.stringify(command))
-      if (ticks > 0) this.wasm.advance(ticks)
-      return JSON.parse(this.wasm.snapshot())
-    }
-    return JSON.parse(await invoke<string>('game_frame', { ticks, input: command ? JSON.stringify(command) : null }))
+    if (command) this.wasm.command(0, JSON.stringify(command))
+    if (ticks > 0) this.wasm.advance(ticks)
+    return JSON.parse(this.wasm.snapshot())
   }
   dispose() {
-    this.wasm?.free()
+    this.wasm.free()
   }
 }
 

@@ -1,6 +1,8 @@
-import { type Building, type Town, type State, beside, dist, built } from '../state'
+import { type Building, type Point, type Town, type State, beside, dist, built, radius, clamp } from '../state'
+import type { Land } from './land'
+import { body as siteBody, round, sheds } from './siteplan'
 import { castle, watchtower } from './castle'
-import { landmark } from './landmarks'
+import { landmark, type LandmarkKind } from './landmarks'
 import { house, construction } from './houses'
 import { site, step, great, look, almanac } from './rising'
 import { Kit, type Vec } from './kit'
@@ -32,7 +34,8 @@ export function buildingPlan(
   b: Building,
   watches: Set<string>,
   craft: number,
-  y: number
+  y: number,
+  land?: Ground
 ) {
   const upgrade =
     b.kind === 'castle' ? [t.keep, t.infirmary, b.rank, b.masons > 0, craft, heap(t), t.hunger >= 3] : null
@@ -59,12 +62,131 @@ export function buildingPlan(
     b.guild?.trade,
     upgrade,
     look(b, s),
-  ].join(':')
-
-  return { id, manned, ends, y }
+  ]
+  const lie = land ? yard(b, i, s, y, land) : undefined
+  if (lie) id.push(lie.key)
+  return { id: id.join(':'), manned, ends, y, lie }
+}
+/** What a house needs to know of the land around it. */
+export type Ground = Pick<Land, 'y' | 'roads'>
+/** How far from its middle the walkers leave a house's own way for the
+ * doorstep; the same measures as people.ts, doorstep. */
+export const doorGap = (kind: Building['kind']) =>
+  kind === 'house' ? 1.502 : kind === 'market' ? 1.113 : radius(kind) * 0.958
+/** Step of the grid on which the ground of a yard is handed to the model. */
+const pace = 0.25
+/** The ground of the yard in the frame of the house, over its floor, so the
+ * barrels and carts at its edge stand on it (`Kit.ground`), and how far each
+ * point lies from the nearest way, so nothing is left standing on one. */
+function yard(b: Building, i: number, side: number, y: number, land: Ground) {
+  return survey(b.at, facing(b, i, side), y + 0.035, radius(b.kind), land, { path: b.path, gap: doorGap(b.kind) })
+}
+/** The ground and the ways around a place of the march, which stands unturned. */
+export function placeLie(at: Point, land: Ground) {
+  return survey(at, 0, land.y(...at) + 0.018, 3, land)
+}
+function survey(
+  at: Point,
+  turn: number,
+  floor: number,
+  r: number,
+  land: Ground,
+  own?: { path: Point[]; gap: number }
+) {
+  const reach = Math.ceil((r + 0.75) / pace),
+    n = 2 * reach + 1,
+    c = Math.cos(turn),
+    s = Math.sin(turn)
+  const heights: number[] = []
+  // The ways near the yard in its own frame: a, b, width, and whether it is
+  // the house's own, whose last stretch nobody walks (see `lanes`).
+  const far = reach * pace * 1.5 + 1,
+    mine = (q: Point) => !!own && own.path.some(o => dist(o, q) < 0.01),
+    local = (q: Point) => {
+      const dx = q[0] - at[0],
+        dz = q[1] - at[1]
+      return [Math.round((dx * c - dz * s) * 1000) / 1000, Math.round((dx * s + dz * c) * 1000) / 1000]
+    }
+  const ways: number[] = []
+  let key = 0
+  for (const r of land.roads) {
+    const dx = r.b[0] - r.a[0],
+      dz = r.b[1] - r.a[1],
+      t = clamp(((at[0] - r.a[0]) * dx + (at[1] - r.a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1)
+    if (dist([r.a[0] + dx * t, r.a[1] + dz * t], at) >= far) continue
+    const way = [...local(r.a), ...local(r.b), r.width, mine(r.a) && mine(r.b) ? 1 : 0]
+    ways.push(...way)
+    for (const w of way) key = (Math.imul(key, 31) + Math.round(w * 20)) | 0
+  }
+  for (let j = 0; j < n; j++)
+    for (let k = 0; k < n; k++) {
+      const u = (k - reach) * pace,
+        v = (j - reach) * pace,
+        p: Point = [at[0] + u * c + v * s, at[1] + v * c - u * s]
+      const h = Math.round((land.y(...p) - floor) * 1000) / 1000
+      heights.push(h)
+      key = (Math.imul(key, 31) + Math.round(h * 50)) | 0
+    }
+  return { reach, heights, ways, gap: own?.gap ?? 0, key: key >>> 0 }
+}
+/** How far a point of the yard lies from the nearest way, by the ways of
+ * `survey`. The house's own way ends at its middle, but the walkers turn
+ * off at the doorstep: within `gap` it is nobody's lane. clearance.ts
+ * measures the same. */
+function lanes({ ways, gap }: { ways: number[]; gap: number }) {
+  return (x: number, z: number) => {
+    let d = 1
+    const door = Math.hypot(x, z) < gap
+    for (let i = 0; i < ways.length; i += 6) {
+      if (door && ways[i + 5]) continue
+      const [ax, az, bx, bz, width] = ways.slice(i, i + 5)
+      const dx = bx - ax,
+        dz = bz - az,
+        t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1)
+      d = Math.min(d, Math.hypot(ax + dx * t - x, az + dz * t - z) - width / 2)
+    }
+    return d
+  }
+}
+/** A value of the yard grid at a point of the house, between its samples. */
+function sample(reach: number, values: number[]) {
+  const n = 2 * reach + 1
+  return (x: number, z: number) => {
+    const p = clamp(x / pace + reach, 0, n - 1.001),
+      q = clamp(z / pace + reach, 0, n - 1.001)
+    const i = Math.floor(p),
+      j = Math.floor(q),
+      a = p - i,
+      e = q - j,
+      h = (k: number, l: number) => values[(j + l) * n + i + k]
+    return (h(0, 0) * (1 - a) + h(1, 0) * a) * (1 - e) + (h(0, 1) * (1 - a) + h(1, 1) * a) * e
+  }
+}
+/** Height of the ground at a point of the house, NaN inside its walls. */
+function lying({ reach, heights }: NonNullable<Plan['lie']>, kind: Building['kind']) {
+  const inner = sheds.has(kind) ? null : siteBody(kind),
+    ring = round[kind],
+    height = sample(reach, heights)
+  const within = (x: number, z: number) =>
+    ring ? Math.hypot(x, z) < ring + 0.02 : !!inner && Math.abs(x) < inner[0] + 0.02 && Math.abs(z) < inner[1] + 0.02
+  return (x: number, z: number) => (within(x, z) ? NaN : height(x, z))
 }
 export type Plan = ReturnType<typeof buildingPlan>
-export function raise(b: Building, i: number, side: number, state: State, { manned, ends, y }: Plan, craft: number) {
+export function raise(b: Building, i: number, side: number, state: State, plan: Plan, craft: number) {
+  Kit.ground = plan.lie ? lying(plan.lie, b.kind) : null
+  // On a square the ways all end among the stalls; there they stay.
+  Kit.lane = plan.lie && b.kind !== 'market' ? lanes(plan.lie) : null
+  Kit.decks = []
+  Kit.placed = []
+  try {
+    return raised(b, i, side, state, plan, craft)
+  } finally {
+    Kit.ground = Kit.lane = null
+    Kit.decks = []
+    Kit.placed = []
+  }
+}
+function raised(b: Building, i: number, side: number, state: State, { manned, ends, y }: Plan, craft: number) {
   let soup: Vec[] = []
   const t = state.towns[side]
   const ornate = craft >= 2
@@ -145,9 +267,33 @@ function turned(b: Building, i: number, side: number) {
 }
 /** Which way a house stands in the world, as the world turns its model. */
 export const facing = (b: Building, i: number, side: number) => b.bearing ?? turned(b, i, side)
-export function placeKey(state: State, i: number, craft: number) {
+export function placeKey(state: State, i: number, craft: number, lie?: Lie) {
   const v = state.realm!.visits[i]
-  return ['place', i, v.claimed, v.burnt > state.tick, craft].join(':')
+  return ['place', i, v.claimed, v.burnt > state.tick, craft, lie?.key ?? 0].join(':')
+}
+export type Lie = ReturnType<typeof survey>
+/** A place of the march, its loose things set on the ground around it. */
+export function raisePlace(
+  kind: LandmarkKind,
+  claimed: boolean,
+  ornate: boolean,
+  district: number,
+  burnt: boolean,
+  lie?: Lie
+) {
+  if (lie) {
+    Kit.ground = sample(lie.reach, lie.heights)
+    Kit.lane = lanes(lie)
+  }
+  Kit.decks = []
+  Kit.placed = []
+  try {
+    return landmark(kind, claimed, ornate, district, burnt)
+  } finally {
+    Kit.ground = Kit.lane = null
+    Kit.decks = []
+    Kit.placed = []
+  }
 }
 // Resolve captured coordinate frames in the worker. Keep the fine joinery
 // separate so the same near-distance visibility and disposal rules apply.

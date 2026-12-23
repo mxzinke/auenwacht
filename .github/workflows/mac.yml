@@ -20,12 +20,13 @@ jobs:
           grep Auenwacht-Mac.zip SHA256SUMS | shasum -a 256 -c
           unzip -q Auenwacht-Mac.zip
           codesign --verify --deep --strict --verbose=2 Auenwacht.app
-          lipo -archs Auenwacht.app/Contents/MacOS/auenwacht
+          lipo -archs Auenwacht.app/Contents/MacOS/Auenwacht
+          lipo -archs Auenwacht.app/Contents/MacOS/auenwacht-lan
           spctl --assess --verbose Auenwacht.app || echo 'Ohne Beglaubigung durch Apple erwartet.'
       - name: Starten und ansehen
         run: |
           mkdir views
-          Auenwacht.app/Contents/MacOS/auenwacht > views/log.txt 2>&1 &
+          Auenwacht.app/Contents/MacOS/Auenwacht > views/log.txt 2>&1 &
           pid=$!
           for i in 1 2 3; do
             sleep 25

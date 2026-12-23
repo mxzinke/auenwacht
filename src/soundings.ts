@@ -5,6 +5,8 @@
  * je Aufruf und nur nach der Audiouhr; nach Pausen staut sich daher nichts auf.
  */
 import { Takes, type Recordings, type Shot } from './recordings'
+import type { Point } from './state'
+import type { Emitter, Space } from './space'
 
 // Each heard scene is a short phrase. Keep the workshop silent until its first recording is ready.
 const WORK = {
@@ -37,8 +39,13 @@ export type Voice =
 /** `beat` names the next visible blow on the clock of the page and the time between two,
  * `until` when that worker puts the hammer down. `work` is what a site's crew does in view. */
 export type Source = {
+  /** Loudness at the ear, 0 to 1, for choosing what to play. */
   gain: number
   pan: number
+  /** Where it sounds, how far it carries and how loud it is at its own place. */
+  at?: Point
+  reach?: number
+  loud?: number
   beat?: { at: number; every: number; until?: number }
   work?: 'hammer' | 'mallet' | 'hew' | 'saw' | 'still'
 }
@@ -77,19 +84,17 @@ interface Timbre {
 }
 
 interface Channel {
-  tone: BiquadFilterNode
-  level: GainNode
-  pan: StereoPannerNode
-  send: GainNode
+  emitter: Emitter
   gain: number
-  panning: number
-  cutoff: number
-  wet: number
 }
 
 interface VoiceState {
   gain: number
   pan: number
+  /** Loudness at its own place after night and battle, and that place; the space adds the distance. */
+  level: number
+  at: Point | null
+  reach: number
   /** Frühester Beginn der nächsten Szene nach der Audiouhr. */
   next: number
   /** Ende der laufenden Szene. */
@@ -101,6 +106,9 @@ interface VoiceState {
   beat?: Source['beat']
   work?: Source['work']
 }
+
+/** Height of the sound above the ground: the bell hangs in its tower. */
+const HEIGHT: Partial<Record<Voice, number>> = { bell: 12, crane: 7, mill: 6 }
 
 /** Abtastraten: weiche Klänge brauchen weniger, das spart Speicher und Rechenzeit. */
 const RATE = 22050
@@ -230,8 +238,8 @@ const midiFrequency = (midi: number): number => 440 * 2 ** ((midi - 69) / 12)
 
 export class Soundings {
   private readonly ctx: AudioContext
-  private readonly out: GainNode
-  private readonly reverb: ConvolverNode
+  /** Everything the village plays; audio.ts lets the room follow the slider of the land here too. */
+  readonly out: GainNode
   private readonly channels: Partial<Record<Voice, Channel>> = {}
   private readonly voices = {} as Record<Voice, VoiceState>
   private readonly banks: Partial<Record<Kind, AudioBuffer[]>> = {}
@@ -261,20 +269,20 @@ export class Soundings {
     private readonly recordings: Recordings,
     /** The minstrels' dance for the feast, once it has arrived. */
     private readonly dance: () => AudioBuffer | undefined = () => undefined,
-    musicOutput: AudioNode = output
+    musicOutput: AudioNode = output,
+    /** Places every voice in the valley; its room replaces a reverb of our own. */
+    private readonly space?: Space
   ) {
     this.ctx = ctx
     this.out = new GainNode(ctx, { gain: 1 })
     this.out.connect(output)
     this.music = new GainNode(ctx, { gain: 0 })
-    // Gemeinsamer Hall: ferne Quellen bekommen anteilig mehr davon und wirken dadurch weiter weg.
-    this.reverb = new ConvolverNode(ctx, { buffer: renderRoom(ctx) })
-    this.reverb.connect(new GainNode(ctx, { gain: 0.5 })).connect(this.out)
     // The local band follows the listener, but its volume belongs to the music slider.
     this.bandLevel = new GainNode(ctx, { gain: 0 })
     this.bandPan = new StereoPannerNode(ctx)
     this.music.connect(this.bandLevel).connect(this.bandPan).connect(musicOutput)
-    for (const voice of VOICES) this.voices[voice] = { gain: 0, pan: 0, next: 0, end: 0, fatigue: 0, mood: 1 }
+    for (const voice of VOICES)
+      this.voices[voice] = { gain: 0, pan: 0, level: 0, at: null, reach: 30, next: 0, end: 0, fatigue: 0, mood: 1 }
     this.timbre = { anvil: random(1180, 1420), tabor: random(96, 118) }
     this.nextHush = ctx.currentTime + random(180, 420)
   }
@@ -300,8 +308,15 @@ export class Soundings {
     for (const voice of VOICES) {
       const state = this.voices[voice]
       const source = near[voice]
-      const gain = source ? clamp01(source.gain) * this.presence(voice) : 0
+      const presence = this.presence(voice)
+      const gain = source ? clamp01(source.gain) * presence : 0
       if (source && Number.isFinite(source.pan)) state.pan = clamp(source.pan, -1, 1)
+      // Without a place the old way stands: the loudness at the ear, panned.
+      state.level = source ? clamp01(source.at ? (source.loud ?? 1) : source.gain) * presence : 0
+      if (source) {
+        state.at = source.at ?? null
+        state.reach = source.reach ?? state.reach
+      }
       const appeared = state.gain < 0.02 && gain >= 0.02
       state.gain = gain
       state.beat = source?.beat
@@ -359,11 +374,12 @@ export class Soundings {
   }
 
   /** Einmaliges Geläut, etwa zur Hochzeit (festlich) oder zu ernsten Anlässen. */
-  toll(festive: boolean, pan?: number): void {
+  toll(festive: boolean, pan?: number, at?: Point): void {
     if (this.disposed) return
     const now = this.ctx.currentTime
     if (now < this.bellUntil - 5) return
     this.tollPan = typeof pan === 'number' && Number.isFinite(pan) ? clamp(pan, -1, 1) : null
+    if (at) this.voices.bell.at = at
     const start = now + 0.05
     let end = start
     if (festive) {
@@ -412,8 +428,12 @@ export class Soundings {
     this.task = null
     for (const kind of Object.keys(this.banks) as Kind[]) delete this.banks[kind]
     this.pipes = []
-    const out = this.out
-    setTimeout(() => out.disconnect(), 250)
+    const out = this.out,
+      channels = Object.values(this.channels)
+    setTimeout(() => {
+      out.disconnect()
+      for (const channel of channels) this.space?.drop(channel.emitter)
+    }, 250)
   }
 
   // ——— Planung ———
@@ -473,53 +493,48 @@ export class Soundings {
 
   private steer(voice: Voice, now: number): void {
     const state = this.voices[voice]
-    let gain = state.gain
+    let level = this.space ? state.level : state.gain
     let pan = state.pan
-    if (voice === 'bell' && now < this.bellUntil) {
-      gain = Math.max(gain, 0.6)
+    let reach = state.reach
+    const tolling = voice === 'bell' && now < this.bellUntil
+    if (tolling) {
+      level = Math.max(level, 0.6)
       if (this.tollPan !== null) pan = this.tollPan
+      // A tolled bell carries over the whole valley.
+      reach = Math.max(reach, 110)
     }
     if (voice === 'fest') {
-      this.bandLevel.gain.setTargetAtTime(gain, now, 0.28)
+      this.bandLevel.gain.setTargetAtTime(state.gain, now, 0.28)
       this.bandPan.pan.setTargetAtTime(pan, now, 0.12)
     }
     let channel = this.channels[voice]
     if (!channel) {
-      if (gain <= 0) return
-      channel = this.channel(voice, gain, pan)
+      if (level <= 0) return
+      channel = this.channel(voice, level, pan)
     }
-    if (Math.abs(gain - channel.gain) > 0.004) {
-      channel.level.gain.setTargetAtTime(gain, now, gain > channel.gain ? 0.25 : 0.5)
-      channel.gain = gain
+    const { emitter } = channel
+    if (Math.abs(level - channel.gain) > 0.004) {
+      emitter.input.gain.setTargetAtTime(level, now, level > channel.gain ? 0.25 : 0.5)
+      channel.gain = level
     }
-    if (Math.abs(pan - channel.panning) > 0.01) {
-      channel.pan.pan.setTargetAtTime(pan, now, 0.12)
-      channel.panning = pan
-    }
-    // Ferne Quellen klingen dumpfer und halliger, nachts etwas gedämpfter.
-    const cutoff = (900 + 8500 * gain ** 1.4) * (1 - 0.25 * Math.max(0, this.night))
-    if (Math.abs(cutoff / channel.cutoff - 1) > 0.05) {
-      channel.tone.frequency.setTargetAtTime(cutoff, now, 0.3)
-      channel.cutoff = cutoff
-    }
-    const wet = 0.18 + 0.6 * (1 - gain)
-    if (Math.abs(wet - channel.wet) > 0.02) {
-      channel.send.gain.setTargetAtTime(wet, now, 0.3)
-      channel.wet = wet
-    }
+    emitter.reach = reach
+    // Without a known place, a bell out of sight rings from straight ahead and far.
+    emitter.move(state.at, HEIGHT[voice])
   }
 
   private channel(voice: Voice, gain: number, pan: number): Channel {
     const { ctx } = this
-    const cutoff = 900 + 8500 * gain ** 1.4
-    const wet = 0.18 + 0.6 * (1 - gain)
-    const tone = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: cutoff, Q: -3 })
-    const level = new GainNode(ctx, { gain })
-    const panner = new StereoPannerNode(ctx, { pan })
-    const send = new GainNode(ctx, { gain: wet })
-    tone.connect(level).connect(panner).connect(this.out)
-    level.connect(send).connect(this.reverb)
-    const channel = { tone, level, pan: panner, send, gain, panning: pan, cutoff, wet }
+    let emitter: Emitter
+    if (this.space) emitter = this.space.emitter(this.out, this.voices[voice].reach, voice === 'bell' ? 1.4 : 1)
+    else {
+      // Without a space, a plain stereo channel: tests of the scenes need nothing more.
+      const panner = new StereoPannerNode(ctx, { pan })
+      panner.connect(this.out)
+      emitter = { input: new GainNode(ctx), move() {}, hold() {}, reach: 0 } as unknown as Emitter
+      emitter.input.connect(panner)
+    }
+    emitter.input.gain.value = gain
+    const channel = { emitter, gain }
     this.channels[voice] = channel
     return channel
   }
@@ -668,16 +683,22 @@ export class Soundings {
     const { ctx } = this
     const source = new AudioBufferSourceNode(ctx, { buffer, playbackRate: rate })
     const level = new GainNode(ctx, { gain })
-    const target = this.channels[voice] ?? this.channel(voice, this.voices[voice].gain, this.voices[voice].pan)
     source.connect(level)
+    const end = at + buffer.duration / rate
     let panner: StereoPannerNode | null = null
-    if (spread !== undefined) {
-      panner = new StereoPannerNode(ctx, { pan: clamp(spread, -1, 1) })
-      level.connect(panner).connect(target.tone)
-    } else level.connect(music ? this.music : target.tone)
+    if (music) level.connect(this.music)
+    else {
+      const target = this.target(voice)
+      target.hold(end)
+      // A placed voice is one point; a spread only widens the old stereo channels.
+      if (spread !== undefined && !this.space) {
+        panner = new StereoPannerNode(ctx, { pan: clamp(spread, -1, 1) })
+        level.connect(panner).connect(target.input)
+      } else level.connect(target.input)
+    }
     this.track(source, level, panner)
     source.start(at)
-    return at + buffer.duration / rate
+    return end
   }
 
   /** Ein Ton mit eigener Dauer und weichem Ein- und Absetzen, etwa für die Flöte. */
@@ -690,9 +711,12 @@ export class Soundings {
     level.gain.linearRampToValueAtTime(gain, at + 0.018)
     level.gain.setValueAtTime(gain, hold)
     level.gain.linearRampToValueAtTime(0, hold + 0.05)
-    source
-      .connect(level)
-      .connect(voice === 'fest' ? this.music : (this.channels[voice] ?? this.channel(voice, 0, 0)).tone)
+    if (voice === 'fest') source.connect(level).connect(this.music)
+    else {
+      const target = this.target(voice)
+      target.hold(hold + 0.06)
+      source.connect(level).connect(target.input)
+    }
     this.track(source, level, null)
     source.start(at)
     source.stop(hold + 0.06)
@@ -708,10 +732,17 @@ export class Soundings {
     level.gain.linearRampToValueAtTime(gain, at + fade)
     level.gain.setValueAtTime(gain, at + length - fade)
     level.gain.linearRampToValueAtTime(0, at + length)
-    source.connect(level).connect((this.channels[voice] ?? this.channel(voice, 0, 0)).tone)
+    const target = this.target(voice)
+    target.hold(at + length + 0.02)
+    source.connect(level).connect(target.input)
     this.track(source, level, null)
     source.start(at, random(0, buffer.duration))
     source.stop(at + length + 0.02)
+  }
+
+  private target(voice: Voice): Emitter {
+    const state = this.voices[voice]
+    return (this.channels[voice] ?? this.channel(voice, this.space ? state.level : state.gain, state.pan)).emitter
   }
 
   private track(source: AudioScheduledSourceNode, level: GainNode, panner: StereoPannerNode | null): void {
@@ -1540,27 +1571,6 @@ function finish(data: Float32Array, rate: number, peak = 1, fade = 0.02): Float3
 function toBuffer(ctx: AudioContext, data: Float32Array, rate: number): AudioBuffer {
   const buffer = ctx.createBuffer(1, data.length, rate)
   buffer.getChannelData(0).set(data)
-  return buffer
-}
-
-/** Kurzer, dunkler Hall mit zwei unabhängigen Kanälen; muss in der Rate des Kontexts vorliegen. */
-function renderRoom(ctx: AudioContext): AudioBuffer {
-  const rate = ctx.sampleRate
-  const length = Math.floor(rate * 1.5)
-  const buffer = ctx.createBuffer(2, length, rate)
-  for (let channel = 0; channel < 2; channel++) {
-    const data = buffer.getChannelData(channel)
-    const start = Math.floor(rate * 0.014)
-    const fall = Math.exp(-1 / (rate * 0.3))
-    let level = Math.exp(-start / (rate * 0.3))
-    let low = 0
-    for (let i = start; i < length; i++) {
-      // Mit der Zeit dunkler: der einfache Tiefpass schließt sich.
-      low += (0.75 - (0.6 * i) / length) * (noise() - low)
-      data[i] = low * level
-      level *= fall
-    }
-  }
   return buffer
 }
 

@@ -102,7 +102,10 @@ def main():
     lines = json.loads(Path(sys.argv[1]).read_text())
     book = HOME / 'judged.json'
     judged = json.loads(book.read_text()) if book.exists() else {}
-    model, lengths, spoken, again = None, {}, [], []
+    # Lines that are not in the list keep their recording, among them the steward's (steward.py).
+    voices = ROOT / 'src/voices.json'
+    lengths = json.loads(voices.read_text()) if voices.exists() else {}
+    model, spoken, again = None, [], []
     out = ROOT / 'public/voice'
     out.mkdir(parents=True, exist_ok=True)
     for line in lines:
@@ -127,12 +130,12 @@ def main():
             continue
         lengths[line['id']] = encode(best, choice if approved else {}, out / f"{line['id']}.mp3")
         spoken.append(dict(file=best.name, voice=line['voice']))
-    (ROOT / 'src/voices.json').write_text(json.dumps(lengths, indent=2) + '\n')
+    voices.write_text(json.dumps(lengths, indent=2) + '\n')
     (HOME / 'spoken.json').write_text(json.dumps(spoken))
     if '--again' in sys.argv:
         (HOME / 'again.json').write_text(json.dumps(again, ensure_ascii=False))
     size = sum(path.stat().st_size for path in out.glob('*.mp3')) / 1048576
-    print(f'{len(lengths)} of {len(lines)} lines, {sum(lengths.values()):.0f} s, {size:.1f} MiB, {len(again)} to repeat')
+    print(f'{len(spoken)} of {len(lines)} lines, {sum(lengths.values()):.0f} s, {size:.1f} MiB, {len(again)} to repeat')
 
 
 if __name__ == '__main__':

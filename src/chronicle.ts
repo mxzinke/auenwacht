@@ -1,6 +1,5 @@
 import { temperName } from './ui/temper'
-import { invoke } from '@tauri-apps/api/core'
-import { desktop } from './engine'
+import { desktop, invoke } from './engine'
 import { AUTO, SAVE, read, write } from './ui/settings'
 import { stronghold } from './ui/names'
 import { time, type State } from './state'

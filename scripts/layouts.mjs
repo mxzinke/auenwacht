@@ -12,6 +12,7 @@ const sizes = {
   tablet: { width: 1180, height: 820, touch: true },
   small: { width: 1024, height: 768, touch: true },
   laptop: { width: 1366, height: 768 },
+  narrow: { width: 900, height: 600 },
   desktop: { width: 1920, height: 1080 },
 }
 const book = name => 'tests/chroniken/' + name + '.auen'
@@ -182,6 +183,7 @@ try {
     await page.routeWebSocket(/.*/, () => {})
     await page.goto('http://localhost:' + (process.env.PORT || 5201) + '/')
     await page.evaluate(async touch => {
+      await (await import('/src/gpu/device.ts')).openCard()
       const { App } = await import('/src/app.ts')
       window.game = new App()
       // App.draw schedules itself. Keep one still frame per paused game,

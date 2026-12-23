@@ -544,7 +544,7 @@ function garden(m: Kit, x: number, z: number, yaw: number, ornate: boolean) {
         b = (Math.floor(i / 4) - 1) * 0.175,
         row = Math.floor(i / 4)
       if (row === 2) pumpkin(m, a, 0.08, b, 0.074 + 0.008 * (i % 2), i % 3 ? 0xcf7230 : 0xb98a3c)
-      else cabbageHead(m, a, 0.13, b, 0.08, i + 1, row === 0)
+      else cabbageHead(m, a, 0.11, b, 0.06, i + 1, row === 0)
     }
     if (ornate)
       for (const s of [-1, 1]) {
@@ -556,51 +556,55 @@ function garden(m: Kit, x: number, z: number, yaw: number, ornate: boolean) {
   })
 }
 function choppingBlock(m: Kit, x: number, z: number) {
-  log(m, [x, -0.03, z], [x, 0.25, z], 0.17, 4, 12)
-  implement(m, 'axe', [x + 0.03, 0.24, z], [x + 0.27, 0.56, z + 0.05])
-  for (let i = 0; i < 6; i++) {
-    const a = i * 2.4,
-      l = 0.27 + 0.04 * (i % 2)
-    log(
-      m,
-      [x + Math.sin(a) * l, 0.03, z + Math.cos(a) * l],
-      [x + Math.sin(a) * l + 0.13 * Math.cos(i), 0.035, z + Math.cos(a) * l + 0.13 * Math.sin(i)],
-      0.03,
-      i,
-      6
-    )
-  }
+  m.thing('block', () => {
+    log(m, [x, -0.03, z], [x, 0.25, z], 0.17, 4, 12)
+    implement(m, 'axe', [x + 0.03, 0.24, z], [x + 0.27, 0.56, z + 0.05])
+    for (let i = 0; i < 6; i++) {
+      const a = i * 2.4,
+        l = 0.27 + 0.04 * (i % 2)
+      log(
+        m,
+        [x + Math.sin(a) * l, 0.03, z + Math.cos(a) * l],
+        [x + Math.sin(a) * l + 0.13 * Math.cos(i), 0.035, z + Math.cos(a) * l + 0.13 * Math.sin(i)],
+        0.03,
+        i,
+        6
+      )
+    }
+  })
 }
 function laundry(m: Kit, a: Vec, b: Vec) {
-  for (const p of [a, b]) m.beam([p[0], 0, p[2]], [p[0], p[1] + 0.05, p[2]], 0.045, Oak)
-  const sag = (t: number): Vec => {
-    const p = lerp(a, b, t)
-    return [p[0], p[1] - 0.09 * 4 * t * (1 - t), p[2]]
-  }
-  for (let i = 0; i < 6; i++) m.beam(sag(i / 6), sag((i + 1) / 6), 0.012, Cream, 0.012, Skin.Plain)
-  const cols = [0xe6dcc6, 0x6d8ea6, 0xe2d6bd, 0xb97f50]
-  cols.forEach((c, i) => {
-    const p = sag(0.12 + i * 0.205),
-      q = sag(0.27 + i * 0.205),
-      h = 0.27 + (i % 2) * 0.12
-    const fold = (u: number, v: number): Vec => {
-      const o = lerp(p, q, u)
-      return [
-        o[0] + 0.012 * Math.sin(u * 9 + i) * v,
-        o[1] - h * v * (1 - 0.06 * u),
-        o[2] + (0.035 + 0.022 * Math.sin(u * 11 + i * 2)) * v,
-      ]
+  m.thing('laundry', () => {
+    for (const p of [a, b]) m.beam([p[0], 0, p[2]], [p[0], p[1] + 0.05, p[2]], 0.045, Oak)
+    const sag = (t: number): Vec => {
+      const p = lerp(a, b, t)
+      return [p[0], p[1] - 0.09 * 4 * t * (1 - t), p[2]]
     }
-    for (let a = 0; a < 5; a++)
-      for (let b = 0; b < 2; b++)
-        m.quad(
-          fold(a / 5, (b + 1) / 2),
-          fold((a + 1) / 5, (b + 1) / 2),
-          fold((a + 1) / 5, b / 2),
-          fold(a / 5, b / 2),
-          tint(c, a % 2 ? 0.88 : 1),
-          Skin.Fabric
-        )
+    for (let i = 0; i < 6; i++) m.beam(sag(i / 6), sag((i + 1) / 6), 0.012, Cream, 0.012, Skin.Plain)
+    const cols = [0xe6dcc6, 0x6d8ea6, 0xe2d6bd, 0xb97f50]
+    cols.forEach((c, i) => {
+      const p = sag(0.12 + i * 0.205),
+        q = sag(0.27 + i * 0.205),
+        h = 0.27 + (i % 2) * 0.12
+      const fold = (u: number, v: number): Vec => {
+        const o = lerp(p, q, u)
+        return [
+          o[0] + 0.012 * Math.sin(u * 9 + i) * v,
+          o[1] - h * v * (1 - 0.06 * u),
+          o[2] + (0.035 + 0.022 * Math.sin(u * 11 + i * 2)) * v,
+        ]
+      }
+      for (let a = 0; a < 5; a++)
+        for (let b = 0; b < 2; b++)
+          m.quad(
+            fold(a / 5, (b + 1) / 2),
+            fold((a + 1) / 5, (b + 1) / 2),
+            fold((a + 1) / 5, b / 2),
+            fold(a / 5, b / 2),
+            tint(c, a % 2 ? 0.88 : 1),
+            Skin.Fabric
+          )
+    })
   })
 }
 /** Raised yard, paved approach and grass along its rim. */
@@ -880,7 +884,7 @@ export function seat(side: number, stage: 0 | 1, ornate: boolean): HouseKit {
     hayrick(m, grown ? -1.58 : -1.98, grown ? 1.08 : 1.02, 0.42, grown ? 0.66 : 0.74, ornate)
     apple(m, grown ? -2.45 : -2.2, grown ? -1.0 : -0.5, 0.86, ornate)
     garden(m, grown ? -1.62 : -1.18, grown ? 2.17 : 2.08, grown ? -0.5 : -0.42, ornate)
-    choppingBlock(m, -0.93, 1.02)
+    choppingBlock(m, -1.12, 1.12)
     barrel(m, 1.3, 0, 0.98, 0.72)
     if (grown) {
       // An open court: the hall, a byre, paving and a low wall on two sides.

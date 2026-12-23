@@ -20,90 +20,99 @@ export function rough(build: () => void) {
 
 /** Coopered staves with a belly, a sunken head and four iron hoops. */
 export function barrel(m: Kit, x: number, y: number, z: number, s = 1, tone = Oak) {
-  const seed = Math.sin(x * 31 + z * 17 + y * 5) * 9
-  const wood = paint(tone),
-    dark = scaled(wood, 0.45)
-  const r = (h: number) => 0.158 + 0.04 * (1 - (2 * h - 1) ** 2)
-  const h = 0.462
-  const rows = [0, 0.16, 0.5, 0.84, 1]
-  const n = 14
-  turned(
-    m,
-    [x, y, z],
-    [
-      ...rows.map((t): [number, number] => [r(t) * s, t * h * s]),
-      [r(1) * 0.87 * s, h * s],
-      [r(1) * 0.85 * s, (h - 0.028) * s],
-    ],
-    n,
-    (row, i) => {
-      const stave = 0.86 + 0.24 * zigzag(i * 0.37 + seed)
-      const c = scaled(wood, stave * [0.62, 0.9, 1.04, 1.02, 1.12, 1.2, 0.72][row])
-      return row === 5 ? blend(c, dark, 0.15) : c
-    },
-    {
-      skin: Skin.Board,
-      crease: 0.6,
-      cap: true,
-      uv: (row, i) => [0.1 + 0.8 * [0, 0.16, 0.5, 0.84, 1, 0.98, 0.9][row], zigzag(1 + i / 7)],
-    }
-  )
-  for (const [t, w] of [
-    [0.055, 0.032],
-    [0.25, 0.022],
-    [0.75, 0.022],
-    [0.945, 0.032],
-  ]) {
-    const a = r(t - w / 2) + 0.007,
-      b = r(t + w / 2) + 0.007
+  m.thing('barrel', () => {
+    const seed = Math.sin(x * 31 + z * 17 + y * 5) * 9
+    const wood = paint(tone),
+      dark = scaled(wood, 0.45)
+    const r = (h: number) => 0.146 + 0.026 * (1 - (2 * h - 1) ** 2)
+    const h = 0.462
+    const rows = [0, 0.16, 0.5, 0.84, 1]
+    const n = 14
     turned(
       m,
       [x, y, z],
       [
-        [a * s, (t * h - w / 2) * s],
-        [b * s, (t * h + w / 2) * s],
+        ...rows.map((t): [number, number] => [r(t) * s, t * h * s]),
+        [r(1) * 0.87 * s, h * s],
+        [r(1) * 0.85 * s, (h - 0.028) * s],
       ],
       n,
-      (row, i) => scaled(paint(0x59524c), (row ? 1.16 : 0.8) * (0.9 + 0.2 * zigzag(i * 0.71 + seed)))
+      (row, i) => {
+        const stave = 0.86 + 0.24 * zigzag(i * 0.37 + seed)
+        const c = scaled(wood, stave * [0.62, 0.9, 1.04, 1.02, 1.12, 1.2, 0.72][row])
+        return row === 5 ? blend(c, dark, 0.15) : c
+      },
+      {
+        skin: Skin.Board,
+        crease: 0.6,
+        cap: true,
+        uv: (row, i) => [0.1 + 0.8 * [0, 0.16, 0.5, 0.84, 1, 0.98, 0.9][row], zigzag(1 + i / 7)],
+      }
     )
-  }
+    for (const [t, w] of [
+      [0.055, 0.032],
+      [0.25, 0.022],
+      [0.75, 0.022],
+      [0.945, 0.032],
+    ]) {
+      const a = r(t - w / 2) + 0.007,
+        b = r(t + w / 2) + 0.007
+      turned(
+        m,
+        [x, y, z],
+        [
+          [a * s, (t * h - w / 2) * s],
+          [b * s, (t * h + w / 2) * s],
+        ],
+        n,
+        (row, i) => scaled(paint(0x59524c), (row ? 1.16 : 0.8) * (0.9 + 0.2 * zigzag(i * 0.71 + seed)))
+      )
+    }
+  })
 }
 
 /** A crate of rough slats around a dark hollow. */
 export function crate(m: Kit, x: number, y: number, z: number, s = 1) {
-  const r = new Random(Math.abs(Math.round(x * 877 + z * 311 + s * 97)) + 3)
-  const w = 0.46 * s,
-    h = 0.36 * s,
-    d = 0.41 * s
-  m.at(x, y, z, r.n(-0.03, 0.03), () =>
-    rough(() => {
-      m.box(0, h * 0.5, 0, w * 0.9, h * 0.94, d * 0.9, 0x2f2018, Skin.Plain, 0.6)
-      for (const a of [-1, 1]) {
-        for (let i = 0; i < 3; i++) {
-          const v = h * (0.17 + i * 0.33) + r.n(-0.006, 0.006) * s,
-            t = 0.105 * s * r.n(0.93, 1.06)
-          m.box(0, v, a * d * 0.485, w * r.n(0.98, 1.03), t, 0.022 * s, tint(Oak, r.n(0.82, 1.2)), Skin.Wood, 0.86)
-          m.box(a * w * 0.475, v, 0, 0.022 * s, t, d * r.n(0.94, 0.99), tint(Oak, r.n(0.82, 1.2)), Skin.Wood, 0.86)
+  m.thing('crate', () => {
+    const r = new Random(Math.abs(Math.round(x * 877 + z * 311 + s * 97)) + 3)
+    const w = 0.36 * s,
+      h = 0.26 * s,
+      d = 0.28 * s
+    m.at(x, y, z, r.n(-0.03, 0.03), () =>
+      rough(() => {
+        m.box(0, h * 0.5, 0, w * 0.9, h * 0.94, d * 0.9, 0x2f2018, Skin.Plain, 0.6)
+        for (const a of [-1, 1]) {
+          for (let i = 0; i < 3; i++) {
+            const v = h * (0.17 + i * 0.33) + r.n(-0.006, 0.006) * s,
+              t = h * 0.29 * r.n(0.93, 1.06)
+            m.box(0, v, a * d * 0.485, w * r.n(0.98, 1.03), t, 0.013 * s, tint(Oak, r.n(0.82, 1.2)), Skin.Wood, 0.86)
+            m.box(a * w * 0.475, v, 0, 0.013 * s, t, d * r.n(0.94, 0.99), tint(Oak, r.n(0.82, 1.2)), Skin.Wood, 0.86)
+          }
+          for (const b of [-1, 1])
+            m.box(a * w * 0.45, h * 0.51, b * d * 0.505, 0.034 * s, h * 1.03, 0.018 * s, Wood, Skin.Wood, 0.8)
         }
-        for (const b of [-1, 1])
-          m.box(a * w * 0.44, h * 0.51, b * d * 0.51, 0.055 * s, h * 1.03, 0.028 * s, Wood, Skin.Wood, 0.8)
-      }
-      for (let i = 0; i < 3; i++)
-        m.box(
-          0,
-          h + r.n(0.006, 0.013) * s,
-          d * (i - 1) * 0.345,
-          w * r.n(1, 1.05),
-          0.024 * s,
-          d * 0.3,
-          tint(Oak, r.n(0.9, 1.22)),
-          Skin.Wood
-        )
-    })
-  )
+        for (let i = 0; i < 3; i++)
+          m.box(
+            0,
+            h + r.n(0.006, 0.013) * s,
+            d * (i - 1) * 0.345,
+            w * r.n(1, 1.05),
+            0.013 * s,
+            d * 0.3,
+            tint(Oak, r.n(0.9, 1.22)),
+            Skin.Wood
+          )
+      })
+    )
+  })
 }
 
-/** A filled sack, slumped to one side, with a tied neck and a ruffle. */
+/** A filled sack, slumped to one side, with a tied neck and a ruffle: 0.75 m
+ * tall and half a metre across, what a man still carries on his back. */
+const girth = 0.66,
+  tall = 0.82
+/** Height of the tied neck of a full sack, where a fist takes hold of it. */
+export const neck = 0.383 * tall
 export function sack(
   m: Kit,
   x: number,
@@ -112,150 +121,162 @@ export function sack(
   s = 1,
   o: { tone?: number; lean?: number; yaw?: number; open?: number } = {}
 ) {
-  const { tone = 0xc9b083, lean = 0.05, yaw = x * 7 + z * 13, open } = o
-  const cloth = paint(tone)
-  const seed = x * 3.7 + z * 5.1
-  const rows: [number, number][] = open
-    ? [
-        [0.13, 0],
-        [0.178, 0.05],
-        [0.19, 0.15],
-        [0.172, 0.27],
-        [0.166, 0.34],
-        [0.186, 0.365],
-        [0.18, 0.335],
-        [0.15, 0.325],
-      ]
-    : [
-        [0.12, 0],
-        [0.176, 0.045],
-        [0.192, 0.14],
-        [0.172, 0.25],
-        [0.12, 0.335],
-        [0.052, 0.385],
-        [0.04, 0.402],
-        [0.075, 0.45],
-        [0.062, 0.462],
-      ]
-  const fold = (row: number, a: number) =>
-    (open ? 0.012 : [0.012, 0.012, 0.014, 0.028, 0.044, 0.02, 0.014, 0.036, 0.034][row]) *
-    Math.sin(a * 6 + seed * 4 + Math.sin(a * 2) * 1.3)
-  const c = Math.cos(yaw),
-    q = Math.sin(yaw)
-  turned(
-    m,
-    [x, y, z],
-    rows,
-    16,
-    (row, i) => {
-      const a = (i * tau) / 16
-      const crease = fold(row, a) * 7
-      const light = [0.52, 0.8, 0.98, 1, 0.97, 0.8, 0.62, 1.05, 0.7][row]
-      if (open && row === 7) return scaled(paint(open), 1)
-      return scaled(cloth, light * (0.95 + crease) * (0.9 + 0.18 * noise3([a, row, seed], 1.3)))
-    },
-    {
-      skin: Skin.Fabric,
-      crease: -0.2,
-      cap: true,
-      uv: (row, i) => [zigzag(i / 8), 0.06 + (row / rows.length) * 0.85],
-      warp: ([px, py, pz], row, a) => {
-        const l = 1 + fold(row, a) / 0.17,
-          t = py / 0.42
-        const u = px * l * 1.08 + lean * t * t * 1.6,
-          v = pz * l * 0.86 + 0.02 * t * Math.sin(seed)
-        const h = py * (1 - 0.1 * Math.sin(a + seed)) - (row > 1 ? Math.abs(u) * 0.06 : 0)
-        return [(u * c + v * q) * s, h * s, (v * c - u * q) * s]
+  m.thing('sack', () => {
+    const { tone = 0xc9b083, lean = 0.05, yaw = x * 7 + z * 13, open } = o
+    const cloth = paint(tone)
+    const seed = x * 3.7 + z * 5.1
+    const rows = (
+      open
+        ? [
+            [0.13, 0],
+            [0.178, 0.05],
+            [0.19, 0.15],
+            [0.172, 0.27],
+            [0.166, 0.34],
+            [0.186, 0.365],
+            [0.18, 0.335],
+            [0.15, 0.325],
+          ]
+        : [
+            [0.12, 0],
+            [0.176, 0.045],
+            [0.192, 0.14],
+            [0.172, 0.25],
+            [0.12, 0.335],
+            [0.052, 0.385],
+            [0.04, 0.402],
+            [0.075, 0.45],
+            [0.062, 0.462],
+          ]
+    ).map(([r, h]): [number, number] => [r * girth, h * tall])
+    const fold = (row: number, a: number) =>
+      girth *
+      (open ? 0.012 : [0.012, 0.012, 0.014, 0.028, 0.044, 0.02, 0.014, 0.036, 0.034][row]) *
+      Math.sin(a * 6 + seed * 4 + Math.sin(a * 2) * 1.3)
+    const c = Math.cos(yaw),
+      q = Math.sin(yaw)
+    turned(
+      m,
+      [x, y, z],
+      rows,
+      16,
+      (row, i) => {
+        const a = (i * tau) / 16
+        const crease = fold(row, a) * 7
+        const light = [0.52, 0.8, 0.98, 1, 0.97, 0.8, 0.62, 1.05, 0.7][row]
+        if (open && row === 7) return scaled(paint(open), 1)
+        return scaled(cloth, light * (0.95 + crease) * (0.9 + 0.18 * noise3([a, row, seed], 1.3)))
       },
-    }
-  )
-  if (open) return
-  const t = 0.392 / 0.42
-  const u = lean * t * t * 1.6
-  turned(
-    m,
-    [x + u * c * s, y + 0.383 * s, z - u * q * s],
-    [
-      [0.05 * s, 0],
-      [0.05 * s, 0.02 * s],
-    ],
-    9,
-    0x6e4a2b
-  )
+      {
+        skin: Skin.Fabric,
+        crease: -0.2,
+        cap: true,
+        uv: (row, i) => [zigzag(i / 8), 0.06 + (row / rows.length) * 0.85],
+        warp: ([px, py, pz], row, a) => {
+          const l = 1 + fold(row, a) / (0.17 * girth),
+            t = py / (0.42 * tall)
+          const u = px * l * 1.08 + lean * girth * t * t * 1.6,
+            v = pz * l * 0.86 + 0.02 * t * Math.sin(seed)
+          const h = py * (1 - 0.1 * Math.sin(a + seed)) - (row > 1 ? Math.abs(u) * 0.06 : 0)
+          return [(u * c + v * q) * s, h * s, (v * c - u * q) * s]
+        },
+      }
+    )
+    if (open) return
+    const t = 0.392 / 0.42
+    const u = lean * girth * t * t * 1.6
+    turned(
+      m,
+      [x + u * c * s, y + neck * s, z - u * q * s],
+      [
+        [0.034 * s, 0],
+        [0.034 * s, 0.018 * s],
+      ],
+      9,
+      0x6e4a2b
+    )
+  })
 }
 
 const wicker = [paint(0xa9743f), paint(0x7c4f2b), paint(0xc79a5c)]
-/** Woven willow. Neighbouring rods pass in front and behind the stakes. */
-export function basket(m: Kit, x: number, y: number, z: number, s = 1, handle = true) {
-  const rows = 6,
-    n = 18
-  turned(
-    m,
-    [x, y, z],
-    [
-      ...Array.from({ length: rows }, (_, i): [number, number] => [
-        (0.115 + 0.055 * Math.sin((i / rows) * 1.7)) * s,
-        i * 0.034 * s,
-      ]),
-      [0.182 * s, 0.182 * s],
-      [0.176 * s, 0.2 * s],
-      [0.155 * s, 0.185 * s],
-      [0.12 * s, 0.09 * s],
-    ],
-    n,
-    (row, i) =>
-      row > 6
-        ? scaled(wicker[0], row > 7 ? 0.6 : 1.25)
-        : scaled(wicker[row % 2 ? 2 : i % 3 ? 0 : 1], 0.8 + row * 0.08),
-    {
-      crease: 0.93,
-      skin: Skin.Fabric,
-      cap: true,
-      warp: ([a, b, c], row, t) => {
-        // Withies lie in rings, the stakes press through every third time.
-        const w = row < 7 ? 1 + (row % 2 ? 0.05 : -0.035) + (Math.round((t * n) / tau) % 3 ? 0 : 0.02) : 1
-        return [a * w, b, c * w]
-      },
-    }
-  )
-  if (handle)
-    limb(
-      m,
-      Array.from({ length: 7 }, (_, i) => {
-        const a = (i * Math.PI) / 6
-        return { p: [x + Math.cos(a) * 0.17 * s, y + (0.17 + Math.sin(a) * 0.17) * s, z], r: 0.012 * s }
-      }),
-      5,
-      0x94622f
-    )
-}
-
-export function bucket(m: Kit, x: number, y: number, z: number, s = 1, water = true) {
-  turned(
-    m,
-    [x, y, z],
-    [
-      [0.078 * s, 0],
-      [0.108 * s, 0.17 * s],
-      [0.094 * s, 0.17 * s],
-      [0.088 * s, 0.13 * s],
-    ],
-    12,
-    (row, i) =>
-      scaled(paint(row === 3 && water ? 0x4a6a78 : Oak), [0.6, 1.05, 1.2, 0.8][row] * (0.92 + 0.16 * (i % 2))),
-    { cap: true, skin: Skin.Wood, uv: (row, i) => [0.2 + 0.2 * row, zigzag(i / 6)] }
-  )
-  for (const h of [0.03, 0.13])
+/** Woven willow, 0.45 m across. Neighbouring rods pass in front and behind
+ * the stakes. */
+export function basket(m: Kit, x: number, y: number, z: number, size = 1, handle = true) {
+  const s = size * 0.62
+  m.thing('basket', () => {
+    const rows = 6,
+      n = 18
     turned(
       m,
-      [x, y + h * s, z],
+      [x, y, z],
       [
-        [(0.084 + h * 0.18) * s, 0],
-        [(0.087 + h * 0.18) * s, 0.016 * s],
+        ...Array.from({ length: rows }, (_, i): [number, number] => [
+          (0.115 + 0.055 * Math.sin((i / rows) * 1.7)) * s,
+          i * 0.034 * s,
+        ]),
+        [0.182 * s, 0.182 * s],
+        [0.176 * s, 0.2 * s],
+        [0.155 * s, 0.185 * s],
+        [0.12 * s, 0.09 * s],
+      ],
+      n,
+      (row, i) =>
+        row > 6
+          ? scaled(wicker[0], row > 7 ? 0.6 : 1.25)
+          : scaled(wicker[row % 2 ? 2 : i % 3 ? 0 : 1], 0.8 + row * 0.08),
+      {
+        crease: 0.93,
+        skin: Skin.Fabric,
+        cap: true,
+        warp: ([a, b, c], row, t) => {
+          // Withies lie in rings, the stakes press through every third time.
+          const w = row < 7 ? 1 + (row % 2 ? 0.05 : -0.035) + (Math.round((t * n) / tau) % 3 ? 0 : 0.02) : 1
+          return [a * w, b, c * w]
+        },
+      }
+    )
+    if (handle)
+      limb(
+        m,
+        Array.from({ length: 7 }, (_, i) => {
+          const a = (i * Math.PI) / 6
+          return { p: [x + Math.cos(a) * 0.17 * s, y + (0.17 + Math.sin(a) * 0.17) * s, z], r: 0.016 * s }
+        }),
+        5,
+        0x94622f
+      )
+  })
+}
+
+/** A coopered pail, 0.3 m across and as tall, two iron hoops. */
+export function bucket(m: Kit, x: number, y: number, z: number, s = 1, water = true) {
+  m.thing('bucket', () => {
+    turned(
+      m,
+      [x, y, z],
+      [
+        [0.056 * s, 0],
+        [0.076 * s, 0.15 * s],
+        [0.068 * s, 0.15 * s],
+        [0.064 * s, 0.115 * s],
       ],
       12,
-      0x5b5651
+      (row, i) =>
+        scaled(paint(row === 3 && water ? 0x4a6a78 : Oak), [0.6, 1.05, 1.2, 0.8][row] * (0.92 + 0.16 * (i % 2))),
+      { cap: true, skin: Skin.Wood, uv: (row, i) => [0.2 + 0.2 * row, zigzag(i / 6)] }
     )
+    for (const h of [0.025, 0.11])
+      turned(
+        m,
+        [x, y + h * s, z],
+        [
+          [(0.0585 + h * 0.135) * s, 0],
+          [(0.0605 + h * 0.135) * s, 0.012 * s],
+        ],
+        12,
+        0x5b5651
+      )
+  })
 }
 
 /** Rope between two points. The slack is measured in metres. */
@@ -273,139 +294,144 @@ export function rope(m: Kit, a: Vec, b: Vec, r = 0.013, slack = 0, tone = 0xb79a
     tone
   )
 }
-export function ladder(m: Kit, foot: Vec, head: Vec, w = 0.3, tone = 0x8d6a41) {
-  const dx = head[0] - foot[0],
-    dz = head[2] - foot[2],
-    l = Math.hypot(...head.map((v, i) => v - foot[i]))
-  const flat = Math.hypot(dx, dz) || 1
-  const sx = (dz / flat) * w * 0.5,
-    sz = (-dx / flat) * w * 0.5
-  for (const q of [-1, 1])
-    limb(
-      m,
-      [0, 0.5, 1].map(t => ({
-        p: [
-          foot[0] + dx * t + sx * q * (1.08 - 0.16 * t),
-          foot[1] + (head[1] - foot[1]) * t,
-          foot[2] + dz * t + sz * q * (1.08 - 0.16 * t) + 0.012 * Math.sin(t * 5 + q),
-        ],
-        r: 0.026 - 0.005 * t,
-      })),
-      6,
-      tint(tone, q > 0 ? 1 : 0.88),
-      Skin.Wood
-    )
-  const n = Math.max(3, Math.round(l / 0.21))
-  for (let i = 1; i < n; i++) {
-    const t = i / n,
-      k = 1.2 - 0.12 * t
-    const p: Vec = [foot[0] + dx * t, foot[1] + (head[1] - foot[1]) * t, foot[2] + dz * t]
-    m.tube(
-      [p[0] - sx * k, p[1], p[2] - sz * k],
-      [p[0] + sx * k, p[1] + 0.006, p[2] + sz * k],
-      0.014,
-      0.014,
-      tint(tone, 1.15),
-      Skin.Wood,
-      5
-    )
-  }
+/** A ladder of two split poles, 0.45 m wide, rungs a foot apart. */
+export function ladder(m: Kit, foot: Vec, head: Vec, w = 0.22, tone = 0x8d6a41) {
+  m.thing('ladder', () => {
+    const dx = head[0] - foot[0],
+      dz = head[2] - foot[2],
+      l = Math.hypot(...head.map((v, i) => v - foot[i]))
+    const flat = Math.hypot(dx, dz) || 1
+    const sx = (dz / flat) * w * 0.5,
+      sz = (-dx / flat) * w * 0.5
+    for (const q of [-1, 1])
+      limb(
+        m,
+        [0, 0.5, 1].map(t => ({
+          p: [
+            foot[0] + dx * t + sx * q * (1.08 - 0.16 * t),
+            foot[1] + (head[1] - foot[1]) * t,
+            foot[2] + dz * t + sz * q * (1.08 - 0.16 * t) + 0.012 * Math.sin(t * 5 + q),
+          ],
+          r: 0.022 - 0.004 * t,
+        })),
+        6,
+        tint(tone, q > 0 ? 1 : 0.88),
+        Skin.Wood
+      )
+    const n = Math.max(3, Math.round(l / 0.15))
+    for (let i = 1; i < n; i++) {
+      const t = i / n,
+        k = 1.2 - 0.12 * t
+      const p: Vec = [foot[0] + dx * t, foot[1] + (head[1] - foot[1]) * t, foot[2] + dz * t]
+      m.tube(
+        [p[0] - sx * k, p[1], p[2] - sz * k],
+        [p[0] + sx * k, p[1] + 0.006, p[2] + sz * k],
+        0.011,
+        0.011,
+        tint(tone, 1.15),
+        Skin.Wood,
+        5
+      )
+    }
+  })
 }
 
 export type Implement = 'pick' | 'shovel' | 'rake' | 'fork' | 'scythe' | 'broom' | 'axe' | 'hammer'
 /** A tool that somebody has leaned against a wall or left in the grass. */
 export function implement(m: Kit, kind: Implement, foot: Vec, head: Vec) {
-  const at = (t: number, dx = 0, dy = 0, dz = 0): Vec => {
-    const p = blend(foot, head, t)
-    return [p[0] + dx, p[1] + dy, p[2] + dz]
-  }
-  const ash = 0xa07c4e,
-    steel = 0x7d7f80
-  limb(
-    m,
-    [0, 0.45, 1].map((t, i) => ({ p: at(t, i === 1 ? 0.007 : 0), r: 0.015 })),
-    6,
-    ash,
-    Skin.Wood
-  )
-  if (kind === 'pick') {
+  m.thing('tool', () => {
+    const at = (t: number, dx = 0, dy = 0, dz = 0): Vec => {
+      const p = blend(foot, head, t)
+      return [p[0] + dx, p[1] + dy, p[2] + dz]
+    }
+    const ash = 0xa07c4e,
+      steel = 0x7d7f80
     limb(
       m,
-      [
-        { p: at(1, -0.2, -0.06), r: 0.006 },
-        { p: at(1, -0.09, 0), r: 0.02 },
-        { p: at(1, 0, 0.018), r: 0.028 },
-        { p: at(1, 0.09, 0), r: 0.02 },
-        { p: at(1, 0.2, -0.06), r: 0.01, s: 0.024 },
-      ],
+      [0, 0.45, 1].map((t, i) => ({ p: at(t, i === 1 ? 0.007 : 0), r: 0.015 })),
       6,
-      steel
+      ash,
+      Skin.Wood
     )
-  } else if (kind === 'axe') {
-    m.box(...at(0.97), 0.05, 0.06, 0.03, 0x55565a)
-    m.quad(
-      at(0.97, 0.02, -0.03, 0.012),
-      at(0.97, 0.12, -0.065, 0.002),
-      at(0.97, 0.12, 0.055, 0.002),
-      at(0.97, 0.02, 0.03, 0.012),
-      steel
-    )
-    m.quad(
-      at(0.97, 0.02, -0.03, -0.012),
-      at(0.97, 0.12, -0.065, 0.002),
-      at(0.97, 0.12, 0.055, 0.002),
-      at(0.97, 0.02, 0.03, -0.012),
-      steel
-    )
-  } else if (kind === 'hammer') m.box(...at(1), 0.17, 0.075, 0.075, 0x5c5d61)
-  else if (kind === 'shovel') {
-    limb(
-      m,
-      [
-        { p: at(1, 0, -0.03), r: 0.018 },
-        { p: at(1, 0, 0.04), r: 0.072, s: 0.013 },
-        { p: at(1, 0, 0.15), r: 0.078, s: 0.01 },
-        { p: at(1, 0, 0.21), r: 0.03, s: 0.006 },
-      ],
-      8,
-      steel
-    )
-  } else if (kind === 'broom') {
-    for (let i = 0; i < 9; i++) {
-      const a = (i * tau) / 9
-      m.tube(
-        at(1, 0, -0.05),
-        at(1, Math.sin(a) * 0.06, 0.24 + 0.03 * Math.cos(i * 5), Math.cos(a) * 0.045),
-        0.02,
-        0.009,
-        tint(0x8f6a33, 0.85 + 0.05 * (i % 5)),
-        Skin.Plain,
-        4,
-        false
+    if (kind === 'pick') {
+      limb(
+        m,
+        [
+          { p: at(1, -0.2, -0.06), r: 0.006 },
+          { p: at(1, -0.09, 0), r: 0.02 },
+          { p: at(1, 0, 0.018), r: 0.028 },
+          { p: at(1, 0.09, 0), r: 0.02 },
+          { p: at(1, 0.2, -0.06), r: 0.01, s: 0.024 },
+        ],
+        6,
+        steel
       )
+    } else if (kind === 'axe') {
+      m.box(...at(0.97), 0.05, 0.06, 0.03, 0x55565a)
+      m.quad(
+        at(0.97, 0.02, -0.03, 0.012),
+        at(0.97, 0.12, -0.065, 0.002),
+        at(0.97, 0.12, 0.055, 0.002),
+        at(0.97, 0.02, 0.03, 0.012),
+        steel
+      )
+      m.quad(
+        at(0.97, 0.02, -0.03, -0.012),
+        at(0.97, 0.12, -0.065, 0.002),
+        at(0.97, 0.12, 0.055, 0.002),
+        at(0.97, 0.02, 0.03, -0.012),
+        steel
+      )
+    } else if (kind === 'hammer') m.box(...at(1), 0.17, 0.075, 0.075, 0x5c5d61)
+    else if (kind === 'shovel') {
+      limb(
+        m,
+        [
+          { p: at(1, 0, -0.03), r: 0.018 },
+          { p: at(1, 0, 0.04), r: 0.072, s: 0.013 },
+          { p: at(1, 0, 0.15), r: 0.078, s: 0.01 },
+          { p: at(1, 0, 0.21), r: 0.03, s: 0.006 },
+        ],
+        8,
+        steel
+      )
+    } else if (kind === 'broom') {
+      for (let i = 0; i < 9; i++) {
+        const a = (i * tau) / 9
+        m.tube(
+          at(1, 0, -0.05),
+          at(1, Math.sin(a) * 0.06, 0.24 + 0.03 * Math.cos(i * 5), Math.cos(a) * 0.045),
+          0.02,
+          0.009,
+          tint(0x8f6a33, 0.85 + 0.05 * (i % 5)),
+          Skin.Plain,
+          4,
+          false
+        )
+      }
+    } else if (kind === 'scythe') {
+      limb(
+        m,
+        [0, 1, 2, 3, 4].map(i => ({
+          p: at(1, 0.11 * i, 0.012 * i - 0.011 * i * i, 0.01 * i * i),
+          r: 0.004,
+          s: 0.026 - 0.0055 * i,
+        })),
+        5,
+        0x9a9c9d
+      )
+      m.tube(at(0.55), at(0.55, 0.09, 0.02, 0.04), 0.012, 0.012, ash, Skin.Wood, 5)
+    } else {
+      const n = kind === 'rake' ? 7 : 3,
+        w = kind === 'rake' ? 0.17 : 0.07
+      m.tube(at(1, -w), at(1, w), 0.014, 0.014, kind === 'rake' ? ash : steel, Skin.Plain, 6)
+      for (let i = 0; i < n; i++) {
+        const u = ((i / (n - 1)) * 2 - 1) * w * 0.94
+        if (kind === 'rake') m.tube(at(1, u), at(1, u, 0, 0.07), 0.008, 0.005, ash, Skin.Plain, 4)
+        else m.tube(at(1, u), at(1, u * 0.9, 0.2, 0.02), 0.009, 0.004, steel, Skin.Plain, 5)
+      }
     }
-  } else if (kind === 'scythe') {
-    limb(
-      m,
-      [0, 1, 2, 3, 4].map(i => ({
-        p: at(1, 0.11 * i, 0.012 * i - 0.011 * i * i, 0.01 * i * i),
-        r: 0.004,
-        s: 0.026 - 0.0055 * i,
-      })),
-      5,
-      0x9a9c9d
-    )
-    m.tube(at(0.55), at(0.55, 0.09, 0.02, 0.04), 0.012, 0.012, ash, Skin.Wood, 5)
-  } else {
-    const n = kind === 'rake' ? 7 : 3,
-      w = kind === 'rake' ? 0.17 : 0.07
-    m.tube(at(1, -w), at(1, w), 0.014, 0.014, kind === 'rake' ? ash : steel, Skin.Plain, 6)
-    for (let i = 0; i < n; i++) {
-      const u = ((i / (n - 1)) * 2 - 1) * w * 0.94
-      if (kind === 'rake') m.tube(at(1, u), at(1, u, 0, 0.07), 0.008, 0.005, ash, Skin.Plain, 4)
-      else m.tube(at(1, u), at(1, u * 0.9, 0.2, 0.02), 0.009, 0.004, steel, Skin.Plain, 5)
-    }
-  }
+  })
 }
 
 /** A felled trunk with bark, a slight bend and yearly rings on its ends. */
@@ -457,102 +483,106 @@ export function log(m: Kit, a: Vec, b: Vec, r: number, seed = 1, sides = 9, pale
 }
 /** Split billets stacked between two stakes, end grain to the front. */
 export function firewood(m: Kit, x: number, y: number, z: number, w: number, h: number, d = 0.34, seed = 4) {
-  const r = new Random(Math.round(seed * 77 + 11))
-  const s = 0.105,
-    rows = Math.max(1, Math.round(h / (s * 0.86)))
-  rough(() => {
-    m.box(x, y + h * 0.48, z, w * 0.97, h * 0.92, d * 0.86, 0x2c1d14, Skin.Plain, 0.7)
-    for (const q of [-1, 1])
-      m.beam([x + q * (w / 2 + 0.03), y - 0.05, z], [x + q * (w / 2 + 0.045), y + h * 1.12, z], 0.045, Wood)
-  })
-  for (let j = 0; j < rows; j++) {
-    const n = Math.round(w / s) - (j % 2)
-    for (let i = 0; i < n; i++) {
-      const cx = x + (i - (n - 1) / 2) * s + r.n(-0.008, 0.008),
-        cy = y + (j + 0.52) * s * 0.86
-      const sides = r.pick([3, 4, 5, 6]),
-        a = r.n(0, tau),
-        size = s * r.n(0.47, 0.58),
-        front = z + d * r.n(0.46, 0.55)
-      const p = (k: number, f: number, dz: number): Vec => [
-        cx + Math.cos(a + (k * tau) / sides) * size * f,
-        cy + Math.sin(a + (k * tau) / sides) * size * f,
-        dz,
-      ]
-      const face = tint(r.pick([0xd6a96c, 0xc8975b, 0xe0ba83, 0xb9834c]), r.n(0.88, 1.08))
-      const shell = weave([
-        Array.from({ length: sides }, (_, k) => p(k, 1.05, z)),
-        Array.from({ length: sides }, (_, k) => p(k, 1, front)),
-        Array.from({ length: sides }, (_, k) => p(k, 0.8, front + 0.004)),
-      ])
-      const id = shell.points.length
-      shell.points.push([cx, cy, front + 0.004])
-      for (let k = 0; k < sides; k++) shell.index.push(2 * sides + k, 2 * sides + ((k + 1) % sides), id)
-      const bark = paint(tint(0x6d4c31, r.n(0.8, 1.2)))
-      m.patch(
-        shell.points,
-        shell.index,
-        shell.points.map((_, k) => (k < sides ? scaled(bark, 0.7) : k < 2 * sides ? bark : paint(face))),
-        Skin.Plain,
-        0.5
-      )
+  m.thing('firewood', () => {
+    const r = new Random(Math.round(seed * 77 + 11))
+    const s = 0.105,
+      rows = Math.max(1, Math.round(h / (s * 0.86)))
+    rough(() => {
+      m.box(x, y + h * 0.48, z, w * 0.97, h * 0.92, d * 0.86, 0x2c1d14, Skin.Plain, 0.7)
+      for (const q of [-1, 1])
+        m.beam([x + q * (w / 2 + 0.03), y - 0.05, z], [x + q * (w / 2 + 0.045), y + h * 1.12, z], 0.045, Wood)
+    })
+    for (let j = 0; j < rows; j++) {
+      const n = Math.round(w / s) - (j % 2)
+      for (let i = 0; i < n; i++) {
+        const cx = x + (i - (n - 1) / 2) * s + r.n(-0.008, 0.008),
+          cy = y + (j + 0.52) * s * 0.86
+        const sides = r.pick([3, 4, 5, 6]),
+          a = r.n(0, tau),
+          size = s * r.n(0.47, 0.58),
+          front = z + d * r.n(0.46, 0.55)
+        const p = (k: number, f: number, dz: number): Vec => [
+          cx + Math.cos(a + (k * tau) / sides) * size * f,
+          cy + Math.sin(a + (k * tau) / sides) * size * f,
+          dz,
+        ]
+        const face = tint(r.pick([0xd6a96c, 0xc8975b, 0xe0ba83, 0xb9834c]), r.n(0.88, 1.08))
+        const shell = weave([
+          Array.from({ length: sides }, (_, k) => p(k, 1.05, z)),
+          Array.from({ length: sides }, (_, k) => p(k, 1, front)),
+          Array.from({ length: sides }, (_, k) => p(k, 0.8, front + 0.004)),
+        ])
+        const id = shell.points.length
+        shell.points.push([cx, cy, front + 0.004])
+        for (let k = 0; k < sides; k++) shell.index.push(2 * sides + k, 2 * sides + ((k + 1) % sides), id)
+        const bark = paint(tint(0x6d4c31, r.n(0.8, 1.2)))
+        m.patch(
+          shell.points,
+          shell.index,
+          shell.points.map((_, k) => (k < sides ? scaled(bark, 0.7) : k < 2 * sides ? bark : paint(face))),
+          Skin.Plain,
+          0.5
+        )
+      }
     }
-  }
+  })
 }
 
 /** Hay around a pole. Loose stalks hang out of it when seen up close. */
 export function haystack(m: Kit, x: number, y: number, z: number, r: number, h: number, pole = true, seed = 3) {
-  const straw = paint(0xd8a84a)
-  const rows = [
-    [0.86, 0],
-    [1.02, 0.1],
-    [1.05, 0.28],
-    [0.95, 0.5],
-    [0.72, 0.72],
-    [0.4, 0.9],
-    [0.1, 1],
-  ]
-  const shape = (t: number, a: number) =>
-    1 + 0.16 * (noise3([Math.sin(a), t * 2.4, Math.cos(a)], 1.9, seed) - 0.5) + 0.03 * Math.sin(a * 9 + t * 6)
-  turned(
-    m,
-    [x, y, z],
-    rows.map(([a, b]) => [a * r, b * h]),
-    18,
-    (row, i) =>
-      scaled(
-        straw,
-        (0.6 + 0.07 * row) *
-          (0.82 + 0.4 * noise3([Math.sin((i * tau) / 18) * 3, row, Math.cos((i * tau) / 18) * 3], 1.7, seed))
-      ),
-    {
-      skin: Skin.Straw,
-      crease: -0.2,
-      cap: true,
-      uv: (row, i) => [zigzag(i / 6), 0.95 - row * 0.13],
-      warp: ([a, b, c], row, t) => {
-        const k = shape(rows[row][1], t)
-        return [a * k, b * (1 + 0.06 * Math.sin(t * 2 + seed)), c * k]
-      },
-    }
-  )
-  if (pole) m.tube([x, y + h * 0.9, z], [x + 0.03, y + h * 1.18, z], 0.024, 0.017, Wood, Skin.Wood, 6)
-  m.finish((k, rich) => {
-    const rnd = new Random(seed * 31)
-    for (let i = 0; i < (rich ? 130 : 60); i++) {
-      const a = rnd.n(0, tau),
-        t = rnd.next() ** 1.3 * 0.93
-      const at = rows.findIndex(q => q[1] >= t),
-        [r1, t1] = rows[Math.max(1, at)],
-        [r0, t0] = rows[Math.max(1, at) - 1]
-      const l = (r0 + ((r1 - r0) * (t - t0)) / (t1 - t0)) * r * shape(t, a)
-      const p: Vec = [x + Math.sin(a) * l, y + t * h, z + Math.cos(a) * l]
-      const s = rnd.n(0.07, 0.17),
-        b = a + rnd.n(-0.9, 0.9)
-      const e: Vec = [p[0] + Math.sin(b) * s * 0.55, p[1] - s * rnd.n(0.3, 0.9), p[2] + Math.cos(b) * s * 0.55]
-      if (e[1] < y) e[1] = y + 0.008
-      k.tri([p[0] - 0.006, p[1], p[2]], [p[0] + 0.006, p[1] + 0.006, p[2]], e, tint(Straw, rnd.n(0.62, 1.2)))
-    }
+  m.thing('haystack', () => {
+    const straw = paint(0xd8a84a)
+    const rows = [
+      [0.86, 0],
+      [1.02, 0.1],
+      [1.05, 0.28],
+      [0.95, 0.5],
+      [0.72, 0.72],
+      [0.4, 0.9],
+      [0.1, 1],
+    ]
+    const shape = (t: number, a: number) =>
+      1 + 0.16 * (noise3([Math.sin(a), t * 2.4, Math.cos(a)], 1.9, seed) - 0.5) + 0.03 * Math.sin(a * 9 + t * 6)
+    turned(
+      m,
+      [x, y, z],
+      rows.map(([a, b]) => [a * r, b * h]),
+      18,
+      (row, i) =>
+        scaled(
+          straw,
+          (0.6 + 0.07 * row) *
+            (0.82 + 0.4 * noise3([Math.sin((i * tau) / 18) * 3, row, Math.cos((i * tau) / 18) * 3], 1.7, seed))
+        ),
+      {
+        skin: Skin.Straw,
+        crease: -0.2,
+        cap: true,
+        uv: (row, i) => [zigzag(i / 6), 0.95 - row * 0.13],
+        warp: ([a, b, c], row, t) => {
+          const k = shape(rows[row][1], t)
+          return [a * k, b * (1 + 0.06 * Math.sin(t * 2 + seed)), c * k]
+        },
+      }
+    )
+    if (pole) m.tube([x, y + h * 0.9, z], [x + 0.03, y + h * 1.18, z], 0.024, 0.017, Wood, Skin.Wood, 6)
+    m.finish((k, rich) => {
+      const rnd = new Random(seed * 31)
+      for (let i = 0; i < (rich ? 130 : 60); i++) {
+        const a = rnd.n(0, tau),
+          t = rnd.next() ** 1.3 * 0.93
+        const at = rows.findIndex(q => q[1] >= t),
+          [r1, t1] = rows[Math.max(1, at)],
+          [r0, t0] = rows[Math.max(1, at) - 1]
+        const l = (r0 + ((r1 - r0) * (t - t0)) / (t1 - t0)) * r * shape(t, a)
+        const p: Vec = [x + Math.sin(a) * l, y + t * h, z + Math.cos(a) * l]
+        const s = rnd.n(0.07, 0.17),
+          b = a + rnd.n(-0.9, 0.9)
+        const e: Vec = [p[0] + Math.sin(b) * s * 0.55, p[1] - s * rnd.n(0.3, 0.9), p[2] + Math.cos(b) * s * 0.55]
+        if (e[1] < y) e[1] = y + 0.008
+        k.tri([p[0] - 0.006, p[1], p[2]], [p[0] + 0.006, p[1] + 0.006, p[2]], e, tint(Straw, rnd.n(0.62, 1.2)))
+      }
+    })
   })
 }
 /** Hay pitched onto a wagon, higher than its sides and hanging over them. */
@@ -591,65 +621,71 @@ export function hayload(m: Kit, y: number, l: number, w: number, h: number, seed
 }
 /** Bound sheaves leaning against each other in a stubble field. */
 export function stook(m: Kit, x: number, y: number, z: number, s = 1, seed = 1) {
-  for (let i = 0; i < 5; i++) {
-    const a = (i * tau) / 5 + seed,
-      lean = 0.2
-    const c = Math.cos(a),
-      q = Math.sin(a)
-    const tone = paint(tint(0xdcab50, 0.9 + 0.2 * zigzag(i * 0.7 + seed)))
-    turned(
-      m,
-      [x + q * lean * s, y, z + c * lean * s],
-      [
-        [0.13, 0],
-        [0.095, 0.2],
-        [0.062, 0.36],
-        [0.066, 0.4],
-        [0.12, 0.52],
-        [0.05, 0.62],
-      ].map(([r, h]) => [r * s, h * s]),
-      9,
-      (row, k) =>
-        row === 2 ? paint(0x8a5f2c) : scaled(tone, [0.6, 0.85, 1, 0.9, 1.12, 1.2][row] * (0.85 + 0.3 * (k % 2))),
-      {
-        skin: Skin.Straw,
-        crease: -0.2,
-        cap: true,
-        uv: (row, k) => [zigzag(k / 4.5), 0.9 - row * 0.15],
-        warp: ([u, v, w], _, t) => {
-          const k = 1 + 0.12 * Math.sin(t * 5 + i)
-          return [u * k - q * v * 0.42, v * (1 + 0.05 * Math.sin(t * 3)), w * k - c * v * 0.42]
-        },
-      }
-    )
-  }
+  m.thing('stook', () => {
+    for (let i = 0; i < 5; i++) {
+      const a = (i * tau) / 5 + seed,
+        lean = 0.2
+      const c = Math.cos(a),
+        q = Math.sin(a)
+      const tone = paint(tint(0xdcab50, 0.9 + 0.2 * zigzag(i * 0.7 + seed)))
+      turned(
+        m,
+        [x + q * lean * s, y, z + c * lean * s],
+        [
+          [0.13, 0],
+          [0.095, 0.2],
+          [0.062, 0.36],
+          [0.066, 0.4],
+          [0.12, 0.52],
+          [0.05, 0.62],
+        ].map(([r, h]) => [r * s, h * s]),
+        9,
+        (row, k) =>
+          row === 2 ? paint(0x8a5f2c) : scaled(tone, [0.6, 0.85, 1, 0.9, 1.12, 1.2][row] * (0.85 + 0.3 * (k % 2))),
+        {
+          skin: Skin.Straw,
+          crease: -0.2,
+          cap: true,
+          uv: (row, k) => [zigzag(k / 4.5), 0.9 - row * 0.15],
+          warp: ([u, v, w], _, t) => {
+            const k = 1 + 0.12 * Math.sin(t * 5 + i)
+            return [u * k - q * v * 0.42, v * (1 + 0.05 * Math.sin(t * 3)), w * k - c * v * 0.42]
+          },
+        }
+      )
+    }
+  })
 }
 
 /** Coils of straw rope sewn into a dome. */
 export function skep(m: Kit, x: number, y: number, z: number, s = 1) {
-  const coils = 8,
-    n = 14
-  const profile: [number, number][] = []
-  for (let i = 0; i < coils; i++) {
-    const r = 0.2 * Math.sqrt(1 - (i / coils) ** 2.6)
-    profile.push([(r - 0.007) * s, i * 0.038 * s], [(r + 0.011) * s, (i * 0.038 + 0.019) * s])
-  }
-  profile.push([0.03 * s, coils * 0.038 * s])
-  turned(
-    m,
-    [x, y, z],
-    profile,
-    n,
-    (row, i) => scaled(paint(0xd2a04a), (row % 2 ? 1.08 : 0.55) * (0.9 + 0.2 * ((i + (row >> 1)) % 2))),
-    {
-      crease: -0.4,
-      cap: true,
-      skin: Skin.Straw,
-      uv: (row, i) => [zigzag(i / 7), 0.3 + 0.02 * row],
+  m.thing('skep', () => {
+    // 0.4 m across and as tall: eight coils of straw rope, 5 cm each.
+    const coils = 8,
+      n = 14,
+      step = 0.025
+    const profile: [number, number][] = []
+    for (let i = 0; i < coils; i++) {
+      const r = 0.104 * Math.sqrt(1 - (i / coils) ** 2.6)
+      profile.push([(r - 0.004) * s, i * step * s], [(r + 0.006) * s, (i * step + step / 2) * s])
     }
-  )
-  m.blob(x, y + coils * 0.038 * s, z, 0.03 * s, 0.025 * s, 0.03 * s, 0xb98438)
-  m.box(x, y + 0.03 * s, z + 0.197 * s, 0.075 * s, 0.05 * s, 0.02 * s, 0x2a1a10)
+    profile.push([0.016 * s, coils * step * s])
+    turned(
+      m,
+      [x, y, z],
+      profile,
+      n,
+      (row, i) => scaled(paint(0xd2a04a), (row % 2 ? 1.08 : 0.55) * (0.9 + 0.2 * ((i + (row >> 1)) % 2))),
+      {
+        crease: -0.4,
+        cap: true,
+        skin: Skin.Straw,
+        uv: (row, i) => [zigzag(i / 7), 0.3 + 0.02 * row],
+      }
+    )
+    m.blob(x, y + coils * step * s, z, 0.017 * s, 0.014 * s, 0.017 * s, 0xb98438)
+    m.box(x, y + 0.016 * s, z + 0.104 * s, 0.04 * s, 0.026 * s, 0.012 * s, 0x2a1a10)
+  })
 }
 
 /* Food --------------------------------------------------------------- */
@@ -673,7 +709,7 @@ export function apple(m: Kit, x: number, y: number, z: number, r: number, tone: 
       [0.88 * r, 0.52 * r],
       [0.34 * r, 0.84 * r],
     ],
-    7,
+    r < 0.025 ? 5 : r < 0.03 ? 6 : 7,
     (row, i) =>
       scaled(blend(red, sun, clamp(0.3 + 0.7 * Math.sin(i * 0.9 + seed)) * 0.6), [0.5, 0.86, 1.08, 0.9][row]),
     { crease: -0.5, cap: true }
@@ -819,8 +855,8 @@ export function loaf(m: Kit, x: number, y: number, z: number, s = 1, yaw = 0, ro
     pale = paint(0xd99a4e)
   const c = Math.cos(yaw),
     q = Math.sin(yaw)
-  const l = round ? 0.105 : 0.145,
-    w = round ? 0.105 : 0.072
+  const l = round ? 0.062 : 0.076,
+    w = round ? 0.062 : 0.045
   lump(
     m,
     2,
@@ -829,7 +865,7 @@ export function loaf(m: Kit, x: number, y: number, z: number, s = 1, yaw = 0, ro
       const cut = Math.max(0, v[1]) * clamp(1 - Math.abs(Math.sin((v[0] * 1.3 + v[2] * 0.7) * 3.6)) * 3.2)
       const u = v[0] * l * s,
         t = v[2] * w * s
-      return [u * c + t * q, (Math.max(-0.5, v[1]) * 0.082 - cut * 0.014) * s, t * c - u * q]
+      return [u * c + t * q, (Math.max(-0.5, v[1]) * 0.05 - cut * 0.008) * s, t * c - u * q]
     },
     v => {
       const cut = Math.max(0, v[1]) * clamp(1 - Math.abs(Math.sin((v[0] * 1.3 + v[2] * 0.7) * 3.6)) * 2)
@@ -885,8 +921,8 @@ export type Fare = 'apple' | 'cabbage' | 'turnip' | 'onion' | 'pumpkin' | 'loaf'
 export function tray(m: Kit, x: number, y: number, z: number, w: number, d: number, fare: Fare, seed = 1) {
   rough(() => {
     for (const q of [-1, 1]) {
-      m.box(x + q * w * 0.49, y + 0.035, z, 0.016, 0.085, d, tint(Oak, 1.05), Skin.Wood, 0.75)
-      m.box(x, y + 0.03, z + q * d * 0.49, w, 0.075, 0.016, tint(Oak, 0.92), Skin.Wood, 0.75)
+      m.box(x + q * w * 0.49, y + 0.03, z, 0.011, 0.065, d, tint(Oak, 1.05), Skin.Wood, 0.75)
+      m.box(x, y + 0.026, z + q * d * 0.49, w, 0.056, 0.011, tint(Oak, 0.92), Skin.Wood, 0.75)
     }
   })
   const r = new Random(Math.round(seed * 613 + 5))
@@ -906,13 +942,13 @@ export function tray(m: Kit, x: number, y: number, z: number, w: number, d: numb
   const pts: Vec[] = [],
     index: number[] = [],
     tone: Vec[] = []
-  const height = (u: number, v: number) => 0.03 + 0.055 * (1 - u ** 4) * (1 - v ** 4)
+  const height = (u: number, v: number) => 0.022 + 0.034 * (1 - u ** 4) * (1 - v ** 4)
   for (let j = 0; j < nz; j++)
     for (let i = 0; i < nx; i++) {
       const u = (i / (nx - 1)) * 2 - 1,
         v = (j / (nz - 1)) * 2 - 1
       const bump = i % 2 && j % 2 ? 1 : 0
-      pts.push([x + u * w * 0.47, y + height(u, v) + bump * 0.016 - 0.012, z + v * d * 0.47])
+      pts.push([x + u * w * 0.47, y + height(u, v) + bump * 0.01 - 0.01, z + v * d * 0.47])
       tone.push(scaled(paint(tones[fare]), bump ? 1 : 0.42))
       if (i && j) {
         const a = j * nx + i
@@ -921,28 +957,31 @@ export function tray(m: Kit, x: number, y: number, z: number, w: number, d: numb
     }
   m.patch(pts, index, tone, Skin.Plain, -0.4)
   m.finish(k => {
+    // Radii in units of two metres: an apple is 8 cm, a cabbage 25 cm.
     const size = {
-      apple: 0.036,
-      pear: 0.036,
-      cabbage: 0.074,
-      turnip: 0.04,
-      onion: 0.034,
-      pumpkin: 0.085,
-      loaf: 0.8,
-      cheese: 0.085,
+      apple: 0.021,
+      pear: 0.021,
+      cabbage: 0.05,
+      turnip: 0.027,
+      onion: 0.019,
+      pumpkin: 0.075,
+      loaf: 1,
+      cheese: 0.075,
     }[fare]
     const step = {
-      apple: 0.093,
-      pear: 0.093,
-      cabbage: 0.15,
-      turnip: 0.1,
-      onion: 0.09,
-      pumpkin: 0.17,
-      loaf: 0.13,
-      cheese: 0.17,
+      apple: 0.05,
+      pear: 0.05,
+      cabbage: 0.11,
+      turnip: 0.065,
+      onion: 0.048,
+      pumpkin: 0.15,
+      loaf: 0.1,
+      cheese: 0.15,
     }[fare]
-    const cols = Math.max(1, Math.floor((w * 0.95) / step)),
-      rows = Math.max(1, Math.floor((d * 0.95) / step))
+    // Small fruit only on top of the heap, some thirty to a tray: the mound shows between.
+    const spread = Math.max(step, Math.sqrt((w * d * 0.9) / 30))
+    const cols = Math.max(1, Math.floor((w * 0.95) / spread)),
+      rows = Math.max(1, Math.floor((d * 0.95) / spread))
     for (let j = 0; j < rows; j++)
       for (let i = 0; i < cols; i++) {
         const u = ((i + 0.5) / cols) * 2 - 1,
@@ -952,16 +991,16 @@ export function tray(m: Kit, x: number, y: number, z: number, w: number, d: numb
         const py = y + height(u, v)
         const id = r.n(0, 9)
         if (fare === 'apple')
-          apple(k, px, py + 0.02, pz, size * r.n(0.9, 1.1), r.pick([0xb52a1c, 0xa3231c, 0xc4502a, 0x9aa23a]), id)
-        else if (fare === 'pear') apple(k, px, py + 0.02, pz, size, r.pick([0xb8a83e, 0xa9a744, 0xc6a03c]), id)
-        else if (fare === 'cabbage') cabbageHead(k, px, py + 0.03, pz, size, id, seed % 3 === 0 && i === 0)
-        else if (fare === 'turnip') turnip(k, px, py + 0.02, pz, size, r.n(-0.5, 0.5) + (j % 2 ? 0 : 0.4))
+          apple(k, px, py + 0.012, pz, size * r.n(0.9, 1.1), r.pick([0xb52a1c, 0xa3231c, 0xc4502a, 0x9aa23a]), id)
+        else if (fare === 'pear') apple(k, px, py + 0.012, pz, size, r.pick([0xb8a83e, 0xa9a744, 0xc6a03c]), id)
+        else if (fare === 'cabbage') cabbageHead(k, px, py + 0.02, pz, size, id, seed % 3 === 0 && i === 0)
+        else if (fare === 'turnip') turnip(k, px, py + 0.012, pz, size, r.n(-0.5, 0.5) + (j % 2 ? 0 : 0.4))
         else if (fare === 'onion')
-          onion(k, px, py + 0.02, pz, size * r.n(0.85, 1.15), r.pick([0xc98440, 0xb8622f, 0xd79a53]))
+          onion(k, px, py + 0.01, pz, size * r.n(0.85, 1.15), r.pick([0xc98440, 0xb8622f, 0xd79a53]))
         else if (fare === 'pumpkin')
-          pumpkin(k, px, py - 0.03, pz, size * r.n(0.8, 1.05), r.pick([0xd9772b, 0xc9641f, 0xc58a34]))
+          pumpkin(k, px, py - 0.02, pz, size * r.n(0.8, 1.05), r.pick([0xd9772b, 0xc9641f, 0xc58a34]))
         else if (fare === 'cheese') cheese(k, px, py - 0.02, pz, size, id > 5)
-        else loaf(k, px, py + 0.02, pz, size, r.n(-0.3, 0.3) + 1.4, id > 6)
+        else loaf(k, px, py + 0.012, pz, size, r.n(-0.3, 0.3) + 1.4, id > 6)
       }
   })
 }

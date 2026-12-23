@@ -238,13 +238,15 @@ function clothes(m: HouseKit, col: number) {
   })
 }
 function beehive(m: HouseKit, x: number, z: number) {
-  rough(() => {
-    m.box(x, 0.2, z, 0.5, 0.035, 0.44, Oak, Skin.Wood, 0.8)
-    for (const a of [-1, 1])
-      for (const b of [-1, 1])
-        m.beam([x + a * 0.2, -0.04, z + b * 0.17], [x + a * 0.17, 0.19, z + b * 0.14], 0.045, Wood)
+  m.thing('beehive', () => {
+    rough(() => {
+      m.box(x, 0.2, z, 0.5, 0.035, 0.44, Oak, Skin.Wood, 0.8)
+      for (const a of [-1, 1])
+        for (const b of [-1, 1])
+          m.beam([x + a * 0.2, -0.04, z + b * 0.17], [x + a * 0.17, 0.19, z + b * 0.14], 0.045, Wood)
+    })
+    skep(m, x, 0.218, z, 0.94)
   })
-  skep(m, x, 0.218, z, 0.94)
 }
 function roofwork(m: HouseKit, w: number, d: number, h: number, high: boolean, colour: number) {
   const f = d * 0.5 + 0.214 + (high ? 0.09 : 0.046)

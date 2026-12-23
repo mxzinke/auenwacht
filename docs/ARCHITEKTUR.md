@@ -7,7 +7,7 @@
         src/ui (panels)
 ```
 
-The engine is a Rust library that runs ten steps per game second. In the browser it is WebAssembly, on the desktop it is linked into the app through [Tauri](https://v2.tauri.app), and in a duel it runs only on the host's machine. The client never changes the state. It sends a `Command` and draws whatever comes back.
+The engine is a Rust library that runs ten steps per game second. It runs as WebAssembly in the browser and in the desktop app alike, and in a duel only on the host's machine. The client never changes the state. It sends a `Command` and draws whatever comes back.
 
 ## From a click to a house
 
@@ -57,3 +57,9 @@ All shaders share one set of uniforms, `air.uniforms`. Wind, wetness, snow and t
 ## Saves
 
 A game is one JSON text. The browser keeps it in local storage, the desktop also writes a file, and `.auen` files are the same text with a name. `Game::restore` checks every number, because a save may come from anywhere.
+
+## The desktop app
+
+`desktop/` is a thin Electron shell around the same `dist/`. `main.mjs` serves the pages from `app://auenwacht` with the strict CSP, blocks navigation and new windows, and answers a short list of commands from `preload.cjs` (`window.auenwacht.invoke`): saves under `io.github.mxzinke.auenwacht/Chroniken`, full screen, quitting, the herald and the local host. `src/engine.ts` checks for that bridge and nothing else.
+
+For a duel the app starts the bundled `auenwacht-lan --json --seiten web`. The host prints one line with its addresses and stays up until its standard input closes, so it ends with the app. It serves the very same `web` folder, so the game ships once. `update.mjs` and `minisign.mjs` read `latest.json`, check the minisign signature and the signed version, and swap the `.app` or install the `.deb`, as the Tauri updater did. `build.mjs` assembles the packages for Linux, Mac and Windows from Linux.

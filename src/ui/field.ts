@@ -304,38 +304,10 @@ export class Overlay {
     this.ctx = canvas.getContext('2d')!
   }
   private line(path: Point[], color: string, width = 2, dashes: number[] = []) {
-    const c = this.ctx
-    c.strokeStyle = color
-    c.lineWidth = width
-    c.setLineDash(dashes)
-    c.beginPath()
-    let draw = false
-    for (const p of path) {
-      if (!this.a.world.facing(p)) {
-        draw = false
-        continue
-      }
-      const q = this.a.world.screen(p, 0.08)
-      if (draw) c.lineTo(...q)
-      else c.moveTo(...q)
-      draw = true
-    }
-    c.stroke()
-    c.setLineDash([])
+    this.a.world.marks.line(path, color, width, dashes)
   }
-  private ring(at: Point, r: number, color: string, fill: string, stroke = 2, level?: number) {
-    const c = this.ctx
-    c.beginPath()
-    for (let i = 0; i <= 40; i++) {
-      const t = (i * tau) / 40
-      c.lineTo(...this.a.world.screen([at[0] + Math.cos(t) * r, at[1] + Math.sin(t) * r], 0.068, level))
-    }
-    c.closePath()
-    c.strokeStyle = color
-    c.fillStyle = fill
-    c.lineWidth = stroke
-    c.fill()
-    c.stroke()
+  private ring(at: Point, r: number, color: string, fill: string, stroke = 2, level?: number, strength = 1) {
+    this.a.world.marks.ring(at, r, color, fill, stroke, level, strength)
   }
   private label(p: Point, text: string, color: string, dy = 0) {
     if (!this.a.world.facing(p)) return
@@ -357,13 +329,13 @@ export class Overlay {
    * texture too. Anything under the hand is drawn every picture. */
   private unchanged() {
     const a = this.a
-    if (a.tool || a.box || a.ping || a.from) {
+    if (a.tool || a.box || a.ping || a.from || a.state.squads.some(u => u.hp > 0 && u.path.length)) {
       this.seen = []
       return false
     }
     const now = performance.now(),
       camera = a.world.camera
-    const next = [a.state, a.selected, a.ids, a.panel, a.leaf, a.placeIndex, a.side, innerWidth, innerHeight]
+    const next = [a.state, a.world, a.selected, a.ids, a.panel, a.leaf, a.placeIndex, a.side, innerWidth, innerHeight]
     let same = now - this.drawnAt < 1000 && next.every((v, i) => v === this.seen[i])
     const m = camera.matrixWorld.elements,
       p = camera.projectionMatrix.elements
@@ -377,14 +349,18 @@ export class Overlay {
     if (!same) this.drawnAt = now
     return same
   }
+  /** Labels go on the canvas, everything that lies on the ground into the world. */
   draw() {
+    const scale = Math.min(2, devicePixelRatio)
+    if (this.unchanged() && this.scale === scale) return
+    this.a.world.chalk(() => this.paint(scale))
+  }
+  private paint(scale: number) {
     const c = this.ctx,
       a = this.a,
       s = a.state,
       w = innerWidth,
       h = innerHeight
-    const scale = Math.min(2, devicePixelRatio)
-    if (this.unchanged() && this.scale === scale) return
     if (this.canvas.width !== w * scale || this.canvas.height !== h * scale || this.scale !== scale) {
       this.scale = scale
       this.canvas.width = w * scale
@@ -585,18 +561,20 @@ export class Overlay {
         a.world.facing(u.at) &&
         dist(u.at, [a.world.view.x, a.world.view.z]) < 12 + a.world.view.distance * 0.7
       ) {
+        // Where the men are seen, not where the rules last put them.
+        const at = a.world.people.stand(u)
         const selected = ids.includes(u.id)
         const col = u.side === 0 ? '#9bddff' : '#ff875a'
         if (selected) {
           this.ring(
-            u.at,
+            at,
             u.kind === 'rider' ? 1.76 : 1.1,
             '#ffe076',
             '#f8df7357',
             2,
             u.entrance ? a.world.landscape.soldierY(u) : undefined
           )
-          if (u.path.length) this.line([u.at, ...u.path], '#ffe076', 2, [6, 6])
+          if (u.path.length) this.line([at, ...u.path], '#ffe076', 3, [7, 6])
           if (u.trail.length) {
             const ends = [u.path.at(-1) ?? u.at, ...u.trail.map(step => step.at)]
             let from = ends[0]
@@ -612,10 +590,10 @@ export class Overlay {
               })
           }
           if (u.kind === 'spear' && !u.holding && !u.target && (!u.path.length || u.post))
-            this.ring(u.post ?? u.at, 6.5, '#b3edbe87', '#91ed9110', 1.2)
+            this.ring(u.post ?? at, 6.5, '#b3edbe87', '#91ed9110', 1.2)
           if (ranged(u.kind))
             this.ring(
-              u.at,
+              at,
               (u.kind === 'gun' ? 14 : u.kind === 'crossbow' ? 9.5 : 8) + (u.entrance ? 3 : 0),
               '#fce5a499',
               '#ffdc7f10',
@@ -623,7 +601,7 @@ export class Overlay {
             )
         }
         if (showArmy || selected || u.side !== a.side) {
-          const [x, y] = a.world.screen(u.at, u.kind === 'rider' ? 2.42 : 1.54, a.world.landscape.soldierY(u))
+          const [x, y] = a.world.screen(at, u.kind === 'rider' ? 2.42 : 1.54, a.world.landscape.soldierY(u))
           c.fillStyle = '#11212c'
           c.fillRect(x - 17, y - 5, 34, 6)
           c.fillStyle = selected ? '#ffe38b' : col
@@ -708,9 +686,7 @@ export class Overlay {
       const d = (performance.now() - a.ping.ts) / 691
       if (d >= 1) a.ping = null
       else {
-        c.globalAlpha = 1 - d
-        this.ring(a.ping.at, 0.54 + d * 0.9, '#ffec92', '#ffe35d49', 3)
-        c.globalAlpha = 1
+        this.ring(a.ping.at, 0.54 + d * 0.9, '#ffec92', '#ffe35d49', 3, undefined, 1 - d)
       }
     }
     if (a.from && a.tool && a.pointer && lineTool(a.tool))

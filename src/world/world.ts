@@ -16,7 +16,6 @@ import { Renderer } from '../gpu/renderer'
 import { bridge, boundary } from './castle'
 import { ramparts, wearOf, type Rampart } from './rampart'
 import { wallPick } from './wallPicks'
-import { landmark } from './landmarks'
 import { fairground, feastHall } from './fair'
 import type { PlantRequest, PlantResult, WallRequest, WallResult } from './groundskeeper'
 import { restore } from './transfer'
@@ -24,6 +23,8 @@ import {
   heap,
   raise,
   placeKey,
+  placeLie,
+  raisePlace,
   buildingPlan,
   unpackHouse,
   packHouse,
@@ -50,6 +51,7 @@ import { prefetchHumans } from './human'
 import { Blueprint } from './blueprint'
 import { Stakes } from './stakes'
 import { LotMarks } from './lotmarks'
+import { Chalk } from './chalk'
 
 import { sunbeam, aim, depthOfShade, grade } from './sunlight'
 import { SunShade } from './shade'
@@ -285,6 +287,7 @@ export class World {
   readonly blueprint: Blueprint
   readonly stakes: Stakes
   readonly lots: LotMarks
+  readonly marks: Chalk
   readonly people: People
   private poses?: { state: State; tick: number; dt: number }
   private visibility?: Aperture
@@ -511,7 +514,8 @@ export class World {
     this.stakes = new Stakes(this.material, this.landscape, side)
     this.scene.add(this.stakes.group)
     this.lots = new LotMarks(this.landscape)
-    this.scene.add(this.lots.group)
+    this.marks = new Chalk(this.landscape)
+    this.scene.add(this.lots.group, this.marks.mesh)
     this.scene.add(
       this.people.group,
       this.blueprint.group,
@@ -1168,7 +1172,7 @@ export class World {
         if (!b) continue
         const plan =
           packet?.plans.get(s * 1000 + i) ??
-          buildingPlan(t, s, i, b, watches, this.detail.craft, this.landscape.y(...b.at))
+          buildingPlan(t, s, i, b, watches, this.detail.craft, this.landscape.y(...b.at), this.landscape)
         const group = add(plan.id, () => this.building(b, i, s, state, plan, packet?.houses.get(plan.id)))
         group.busy = busy(b)
         if (b.kind === 'castle' && s === 0) this.breadline = group.queue
@@ -1210,13 +1214,21 @@ export class World {
       for (const [i, place] of this.landscape.march.places.entries()) {
         const v = state.realm!.visits[i]
         if (!v.known || (place.kind === 'ruin' && v.claimed)) continue
-        const id = placeKey(state, i, this.detail.craft)
+        const lie = packet?.places.has(i) ? undefined : placeLie(place.at, this.landscape)
+        const id = packet?.places.get(i) ?? placeKey(state, i, this.detail.craft, lie)
         const packed = packet?.houses.get(id)
         add(id, () =>
           this.structure(
             packed
               ? unpackHouse(packed).m
-              : landmark(place.kind, v.claimed, ornate, place.house, v.burnt > state.tick),
+              : raisePlace(
+                  place.kind,
+                  v.claimed,
+                  ornate,
+                  place.house,
+                  v.burnt > state.tick,
+                  lie ?? placeLie(place.at, this.landscape)
+                ),
             place.at,
             this.landscape.y(...place.at) + 0.018,
             0,
@@ -2059,6 +2071,7 @@ export class World {
       this.shade.touch()
     }
     for (const o of [this.snowfield, this.drift, this.motes, this.bolts, this.eaves]) o.updateMatrixWorld()
+    this.marks.sketch?.()
     this.shade.draw(this.scene, this.camera)
     if (reflected) {
       const focus = this.paints.focus.value
@@ -2107,6 +2120,17 @@ export class World {
   private pixel() {
     return (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, this.drawn().y)
   }
+  /** Size of one pixel of the page on the ground in the middle of the view, in metres. */
+  get fineness() {
+    return (2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.view.distance) / Math.max(1, this.height)
+  }
+  /** Redraw the marks of the player on the ground. */
+  chalk(draw?: () => void) {
+    if (!draw) return this.marks.clear()
+    this.marks.begin(this.fineness, this.people.night)
+    draw()
+    this.marks.end()
+  }
   /** Size of the picture before it is gathered to that of the screen. */
   drawn() {
     const k = this.pass.temporal ? this.pass.scale : 1
@@ -2130,6 +2154,7 @@ export class World {
     this.blueprint.dispose()
     this.stakes.dispose()
     this.lots.dispose()
+    this.marks.dispose()
     this.paints.dispose()
     release(this.scene)
     this.surfaces.dispose()

@@ -1,7 +1,15 @@
 import * as T from 'three'
 import type { State, Catalog, Point, Town } from '../state'
-import { landmark } from './landmarks'
-import { type Plan, placeKey, buildingPlan, raise, packHouse, type PackedHouse } from './buildingPlan'
+import {
+  type Plan,
+  placeKey,
+  placeLie,
+  raisePlace,
+  buildingPlan,
+  raise,
+  packHouse,
+  type PackedHouse,
+} from './buildingPlan'
 import { waterSeed } from './water'
 import { Land, type Pane } from './land'
 import { simplifier } from './distance'
@@ -98,6 +106,7 @@ function plant({ catalog, state, detail, month, software, models, base, initial 
   if (initial) self.postMessage('wood')
   const houses = new Map<string, PackedHouse>()
   const plans = new Map<number, Plan>()
+  const places = new Map<number, string>()
   {
     const watches = new Set(
       state.squads.filter(u => u.entrance && u.station !== 0).map(u => u.side + '-' + u.station)
@@ -109,7 +118,7 @@ function plant({ catalog, state, detail, month, software, models, base, initial 
       almanac.hunger[side] = town.hunger
       town.buildings.forEach((b, i) => {
         if (!b) return
-        const plan = buildingPlan(town, side, i, b, watches, detail.craft, land.y(...b.at))
+        const plan = buildingPlan(town, side, i, b, watches, detail.craft, land.y(...b.at), land)
         plans.set(side * 1000 + i, plan)
         if (!models.has(plan.id))
           houses.set(plan.id, packHouse(raise(b, i, side, state, plan, detail.craft), detail.craft))
@@ -120,12 +129,18 @@ function plant({ catalog, state, detail, month, software, models, base, initial 
     for (const [i, p] of land.march.places.entries()) {
       const v = state.realm.visits[i]
       if (!v.known || (p.kind === 'ruin' && v.claimed)) continue
-      const key = placeKey(state, i, detail.craft)
+      const lie = placeLie(p.at, land),
+        key = placeKey(state, i, detail.craft, lie)
+      places.set(i, key)
       if (!models.has(key))
         houses.set(
           key,
           packHouse(
-            { m: landmark(p.kind, v.claimed, detail.craft >= 2, p.house, v.burnt > state.tick), soup: [], yaw: 0 },
+            {
+              m: raisePlace(p.kind, v.claimed, detail.craft >= 2, p.house, v.burnt > state.tick, lie),
+              soup: [],
+              yaw: 0,
+            },
             detail.craft
           )
         )
@@ -155,6 +170,7 @@ function plant({ catalog, state, detail, month, software, models, base, initial 
     walls,
     houses,
     plans,
+    places,
     herds: land.pastures.herds,
     rooks: land.pastures.rooks,
     stands: flora.catalogue.map((stand, i) => {
