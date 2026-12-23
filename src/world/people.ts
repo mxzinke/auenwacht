@@ -7,7 +7,6 @@ import {
   between,
   clamp,
   length,
-  along,
   segment,
   dist,
   mix,
@@ -21,7 +20,7 @@ import {
   type Kind,
 } from '../state'
 import { Kit } from './kit'
-import { actorLayer, mirrorLayer, sunLayer } from './visibility'
+import { actorLayer, mirrorLayer, sunLayer, classifySphere } from './visibility'
 import type { Aperture } from './stands'
 import { furrow } from '../realm'
 import { entrance } from './gable'
@@ -150,7 +149,83 @@ const offsetMatrix = new T.Matrix4(),
 /** Articulated parts are re-used, one instanced draw per distinct part. */
 const down = new T.Vector3(0, -1, 0),
   bone = new T.Vector3()
+/** Distant figures keep the whole pose together, including hands, armour
+ * and weapons. Capture before culling so a newly visible pass has all parts. */
+class Figure {
+  x = 0
+  y = 0
+  z = 0
+  yaw = 0
+  scale = 1
+  drop = 0
+  frame = -1
+  phase = -1
+  valid = false
+  skin?: Float32Array
+  clothes?: Wardrobe
+  dress?: Attire
+  load?: number
+  seated = false
+  far = false
+  flags = 0
+  count = 0
+  readonly delta = new T.Matrix4()
+  readonly parts: Part[] = []
+  readonly transforms: T.Matrix4[] = []
+  save(part: Part) {
+    const i = this.count++
+    this.parts[i] = part
+    ;(this.transforms[i] ??= new T.Matrix4()).copy(matrix)
+  }
+  play(x: number, y: number, z: number, yaw: number) {
+    if (yaw !== this.yaw) {
+      // Moving children and a turning column keep their current heading.
+      const turn = this.delta.makeRotationY(yaw - this.yaw)
+      turn.setPosition(
+        offsetPosition
+          .set(-this.x, -this.y, -this.z)
+          .applyMatrix4(turn)
+          .add(offsetScale.set(x, y, z))
+      )
+      for (let i = 0; i < this.count; i++) {
+        matrix.multiplyMatrices(turn, this.transforms[i])
+        this.parts[i].submit()
+      }
+      return
+    }
+    const dx = x - this.x,
+      dy = y - this.y,
+      dz = z - this.z
+    this.delta.makeTranslation(dx, dy, dz)
+    for (let i = 0; i < this.count; i++) {
+      const e = matrix.copy(this.transforms[i]).elements
+      e[12] += dx
+      e[13] += dy
+      e[14] += dz
+      this.parts[i].submit()
+    }
+  }
+}
+
 export class Cast extends T.Group {
+  recording?: Figure
+  direct = 0
+  shade = 0
+  reflected = 0
+
+  figure(x: number, y: number, z: number, r: number) {
+    this.direct = this.view ? classifySphere(this.view, x, y, z, r) : 1
+    this.shade = this.sunlight ? classifySphere(this.sunlight, x, y, z, r) : -1
+    this.reflected = this.mirror ? classifySphere(this.mirror, x, y, z, r) : -1
+    if (this.direct >= 0 || this.shade >= 0 || this.reflected >= 0) return true
+    this.endFigure()
+    return false
+  }
+  endFigure() {
+    this.recording = undefined
+    this.direct = this.shade = this.reflected = 0
+  }
+
   view?: T.Frustum
   sunlight?: T.Frustum
   mirror?: T.Frustum
@@ -208,14 +283,31 @@ export class Part {
   }
   private put() {
     offsetMatrix.compose(offsetPosition, offsetRotation, offsetScale)
+    this.place()
+  }
+  private place() {
     matrix.multiplyMatrices(base.matrix, offsetMatrix)
-    bounds.copy(this.geometry.boundingSphere!).applyMatrix4(matrix)
-    const { view, sunlight, mirror } = this.parent
-    if (!view || view.intersectsSphere(bounds)) this.insert(this.mesh)
-    if (this.casts && sunlight?.intersectsSphere(bounds)) this.insert((this.sunlight ??= this.batch(sunLayer)))
-    if (mirror?.intersectsSphere(bounds)) this.insert((this.reflected ??= this.batch(mirrorLayer)))
+    this.parent.recording?.save(this)
+    this.submit()
+  }
+  submit() {
+    const { view, sunlight, mirror, direct, shade, reflected } = this.parent
+    if (direct === 0 || shade === 0 || reflected === 0)
+      bounds.copy(this.geometry.boundingSphere!).applyMatrix4(matrix)
+    if (direct > 0 || (direct === 0 && (!view || view.intersectsSphere(bounds)))) this.insert(this.mesh)
+    if (this.casts && (shade > 0 || (shade === 0 && sunlight?.intersectsSphere(bounds))))
+      this.insert((this.sunlight ??= this.batch(sunLayer)))
+    if (reflected > 0 || (reflected === 0 && mirror?.intersectsSphere(bounds)))
+      this.insert((this.reflected ??= this.batch(mirrorLayer)))
   }
   emit(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1, sy = s, sz = s) {
+    if (!ry && !rz) {
+      const c = rx ? Math.cos(rx) : 1,
+        a = rx ? Math.sin(rx) : 0
+      offsetMatrix.set(s, 0, 0, x, 0, sy * c, -sz * a, y, 0, sy * a, sz * c, z, 0, 0, 0, 1)
+      this.place()
+      return
+    }
     offsetPosition.set(x, y, z)
     offsetRotation.setFromEuler(offsetAngles.set(rx, ry, rz))
     offsetScale.set(s, sy, sz)
@@ -302,6 +394,12 @@ function tailor(make: Make, role: Role, c: number, n: number, herald?: number) {
 }
 
 export function frame(x: number, y: number, z: number, yaw: number, s = 1, tilt = 0) {
+  if (!tilt) {
+    const c = Math.cos(yaw) * s,
+      a = Math.sin(yaw) * s
+    base.matrix.set(c, 0, a, x, 0, s, 0, y, -a, 0, c, z, 0, 0, 0, 1)
+    return
+  }
   base.position.set(x, y, z)
   base.rotation.set(tilt, yaw, 0, 'YXZ')
   base.scale.setScalar(s)
@@ -715,6 +813,7 @@ export class People {
   private party?: { at: Point; yaw: number; id: number }
   private wander: { path: Point[]; distance: number; speed: number; offset: number }[] = []
   private lastPaths = ''
+  private lastSnapshot?: State
   private steps: Point[][][] = []
   readonly roster = new Roster()
   /** Seconds on the painter's clock. It also runs while the game is paused. */
@@ -738,6 +837,8 @@ export class People {
   private span = 0
   private pulse = 0
   private lastTick = 0
+  private poseClock = 0
+  private readonly figures = new Map<number, Figure>()
   // What the next figure is about to be. Cleared again by every draw.
   private who = 0
   private small = false
@@ -989,6 +1090,22 @@ export class People {
       sausages: make(M.sausages(), 2),
     })
   }
+  /** Upload shared geometry on the loading stage. Keep all live instance
+   * buffers untouched and clip these temporary meshes before rasterization. */
+  primeInfantry(stage: T.Scene, depth: T.Material) {
+    const parts = [
+      ...this.guards.flatMap(g => [g.body, ...g.heads]),
+      ...this.pikes,
+      ...this.shields,
+      ...Object.values(this.limbs[1]),
+    ]
+    for (const geometry of [this.form, ...parts.map(p => p.mesh.geometry)]) {
+      const mesh = new T.Mesh(geometry, depth)
+      mesh.frustumCulled = false
+      mesh.position.y = -20
+      stage.add(mesh)
+    }
+  }
   /** How many soldiers went into the outline mask this frame. */
   get outlined() {
     let n = 0
@@ -1118,7 +1235,8 @@ export class People {
     size = 1,
     gesture = 0,
     tool?: Tool,
-    travelled?: number
+    travelled?: number,
+    infantry = false
   ) {
     const { who, small, seated, lit, wield, crouch, stoop, fall, crest, gaze } = this
     let mime = this.mime,
@@ -1127,7 +1245,7 @@ export class People {
     this.small = this.seated = this.lit = false
     this.mime = this.wield = this.crest = undefined
     this.crouch = this.stoop = this.fall = this.gaze = 0
-    const guest = who ? this.roster.guest(who) : undefined
+    const guest = who && this.roster.guests.length ? this.roster.guest(who) : undefined
     if (guest) {
       guest.seen = this.frameNo
       const talking = this.clock < guest.until
@@ -1150,26 +1268,17 @@ export class People {
         travelled = guest.walked
       }
     }
-    const y = soldier?.entrance ? this.land.soldierY(soldier) : this.land.walk(...p)
+    const y = soldier?.entrance ? this.land.soldierY(soldier) : this.land.walk(p[0], p[1])
     const distance = (this.eye.x - p[0]) ** 2 + (this.eye.z - p[1]) ** 2 + (this.eye.y - y - 0.53) ** 2
     if (distance > this.range) return
-    this.crowd.push(...p)
+    this.crowd.push(p[0], p[1])
     const scale = size * (small ? 0.64 : 1) * (soldier ? 1.071 + 0.021 * (n % 3) : 0.923 + 0.029 * (n % 4))
     if (who) this.roster.add(who, p[0], y, p[1], yaw, scale * (seated ? 0.79 : small ? 1.06 : 1), n)
     // Keep selection and avoidance live. Cull before choosing attire,
     // solving limbs or building even the shadow disc. A wield callback
     // may also emit particles at a distant fire and must still run.
-    if (!wield && !lit && !tool) {
-      const { view, sunlight, mirror } = this.group
-      bounds.center.set(p[0], y + 0.55, p[1])
-      bounds.radius = 3.5 * Math.max(1, scale)
-      if (
-        view &&
-        !view.intersectsSphere(bounds) &&
-        !sunlight?.intersectsSphere(bounds) &&
-        !mirror?.intersectsSphere(bounds)
-      )
-        return
+    if ((!wield || infantry) && !lit && !tool) {
+      if (!this.group.figure(p[0], y + 0.55, p[1], 3.5 * Math.max(1, scale))) return
     }
     if (!mime && !soldier && this.clock < this.cheering && !seated && load === undefined && !tool) {
       mime = 'cheer'
@@ -1178,6 +1287,71 @@ export class People {
     const clothes = costume ?? (soldier ? this.guards[soldier.side] : this.bodies[n % this.bodies.length])
     const tourney = clothes.role === 'champion'
     const guard = clothes.armoured ?? (!!soldier || tourney)
+    const rec = this.humane(who, n, clothes, soldier, costume, small, distance)
+    let sample: Figure | undefined
+    if (
+      distance >= 20 ** 2 &&
+      who &&
+      who !== this.humans.focus &&
+      !guest &&
+      !fall &&
+      !tool &&
+      !lit &&
+      (!wield || infantry)
+    ) {
+      sample = this.figures.get(who)
+      if (!sample) this.figures.set(who, (sample = new Figure()))
+      // Fast beats and weapon swings retain the higher rate. At rest
+      // breathing and gestures need fewer fresh poses than a running gait.
+      const rate = soldier || pace > 0 ? (distance < 32 ** 2 ? 20 : distance < 48 ** 2 ? 15 : 12) : 10
+      const phase = Math.floor(this.poseClock * rate + ((who * 17) % 31) / 31)
+      const far = distance > this.finery
+      const flags = soldier ? (soldier.mail ? 1 : 0) | (soldier.shield ? 2 : 0) | (soldier.routed ? 4 : 0) : 0
+      const previous = sample.frame
+      sample.frame = this.frameNo
+      if (
+        sample.valid &&
+        previous === this.frameNo - 1 &&
+        sample.phase === phase &&
+        sample.scale === scale &&
+        sample.clothes === clothes &&
+        sample.dress === rec?.attire &&
+        sample.load === load &&
+        sample.seated === seated &&
+        sample.far === far &&
+        sample.flags === flags
+      ) {
+        sample.play(p[0], y, p[1], yaw)
+        this.group.endFigure()
+        if (soldier) {
+          frame(p[0], y - sample.drop * scale, p[1], yaw, scale)
+          this.outline(soldier, clothes.body)
+        }
+        if (rec) {
+          rec.x = p[0]
+          rec.y = y
+          rec.z = p[1]
+          rec.scale = scale
+          this.humans.commit(this.eye, sample)
+        }
+        return
+      }
+      sample.valid = !rec
+      sample.phase = phase
+      sample.x = p[0]
+      sample.y = y
+      sample.z = p[1]
+      sample.yaw = yaw
+      sample.scale = scale
+      sample.clothes = clothes
+      sample.dress = rec?.attire
+      sample.load = load
+      sample.seated = seated
+      sample.far = far
+      sample.flags = flags
+      sample.count = 0
+      this.group.recording = sample
+    }
     const breathing = Math.sin(t * 2.9 + n * 1.72)
     // In rain and storm people hurry: shorter, quicker steps, head down.
     const hurry = this.wet > 0.35 && !soldier && !seated && pace > 0.3 && clothes.role !== 'guard' ? 1 : 0
@@ -1188,7 +1362,8 @@ export class People {
     const stride = reach * pace * (Math.asin(step) * 0.525 + step * 0.175)
     const drop = 1.169 * stride * stride + crouch
     const swing = tool ? Math.max(0, Math.sin(t * 4.8 + n)) ** 0.45 : 0
-    const rec = (this.rec = this.humane(who, n, clothes, soldier, costume, small, distance))
+    this.rec = rec
+    if (sample) sample.drop = drop
     const distant = !rec && distance > this.finery && !guest && !seated && clothes.distant
     frame(p[0], y + 0.034, p[1], yaw)
     this.shadow.emit(0, 0, 0, 0, 0, 0, 0.607, 0.6, 0.495)
@@ -1211,6 +1386,7 @@ export class People {
         this.war.cart.emit()
         if (load === 12) this.war.block.emit()
       } else if (load !== undefined) this.burden(load).emit()
+      this.group.endFigure()
       return
     }
     const walking = Math.min(1, pace)
@@ -1448,8 +1624,9 @@ export class People {
       if (rec) rec.held[d > 0 ? 0 : 1] = !!(held || load !== undefined || (d === 1 && (tool || lit)) || grip)
       this.armouredLimb(guard, d, x, y, z)
     }
+    this.group.endFigure()
     if (rec) {
-      this.humans.commit(this.eye)
+      this.humans.commit(this.eye, sample)
       this.rec = undefined
     }
   }
@@ -1505,6 +1682,9 @@ export class People {
     return s
   }
 
+  // These are the painter's routes, replaced by refreshPaths after a build.
+  // Position, facing, lane offset and step phase share the same distances.
+  private readonly routes = new WeakMap<Point[], number[]>()
   private walk(
     path: Point[],
     d: number,
@@ -1515,13 +1695,28 @@ export class People {
     scale = 1,
     costume?: Wardrobe
   ) {
-    const p = [...along(path, d)] as Point,
-      q = along(path, clamp(d + (back ? -0.024 : 0.024)))
+    let lengths = this.routes.get(path)
+    if (!lengths) {
+      lengths = [0]
+      for (let i = 1; i < path.length; i++) lengths.push(lengths[i - 1] + dist(path[i - 1], path[i]))
+      this.routes.set(path, lengths)
+    }
+    const distance = lengths[lengths.length - 1]
+    const point = (t: number): Point => {
+      const u = clamp(t) * distance
+      for (let i = 1; i < path.length; i++) {
+        if (u <= lengths[i])
+          return between(path[i - 1], path[i], (u - lengths[i - 1]) / Math.max(0.0001, lengths[i] - lengths[i - 1]))
+      }
+      return [...path[path.length - 1]]
+    }
+    const p = point(d),
+      q = point(d + (back ? -0.024 : 0.024))
     const yaw = Math.atan2(q[0] - p[0], q[1] - p[1])
-    const lane = (n % 2 === 0 ? 0.266 : 0.141) * smooth(clamp((Math.min(d, 1 - d) * length(path)) / 0.869))
+    const lane = (n % 2 === 0 ? 0.266 : 0.141) * smooth(clamp((Math.min(d, 1 - d) * distance) / 0.869))
     p[0] += Math.cos(yaw) * lane
     p[1] -= Math.sin(yaw) * lane
-    this.draw(p, yaw, t, scale, n, undefined, load, 0, costume, 1, 0, undefined, (back ? 1 - d : d) * length(path))
+    this.draw(p, yaw, t, scale, n, undefined, load, 0, costume, 1, 0, undefined, (back ? 1 - d : d) * distance)
   }
   private rider(
     u: Squad,
@@ -1800,7 +1995,7 @@ export class People {
         continue
       }
       if (mounted) {
-        this.roster.add(this.who, p[0], this.land.walk(...p), p[1], pose.yaw, 2.05, u.id * 3 + i)
+        this.roster.add(this.who, p[0], this.land.walk(p[0], p[1]), p[1], pose.yaw, 2.05, u.id * 3 + i)
         this.who = 0
         this.rider(u, p, pose.yaw, t, i, pose.walk, walking ? 1 : 0, pose.couch, l)
         continue
@@ -1836,7 +2031,7 @@ export class People {
         const a = Math.atan2(p[0] - fire[0], p[1] - fire[1])
         p = [fire[0] + Math.sin(a + i * 0.4) * 0.95, fire[1] + Math.cos(a + i * 0.4) * 0.95]
         face = a + i * 0.4 + Math.PI
-        const y = this.land.walk(...p)
+        const y = this.land.walk(p[0], p[1])
         frame(p[0], y, p[1], face + Math.PI / 2)
         this.war.log.emit(0, 0, -0.05)
         this.seated = true
@@ -1863,7 +2058,8 @@ export class People {
         1,
         0,
         undefined,
-        gun ? undefined : pose.walk
+        gun ? undefined : pose.walk,
+        !fire && !camp && !drill && !gun && !lift
       )
     }
   }
@@ -2333,7 +2529,7 @@ export class People {
     if ((this.eye.x - f.camp[0]) ** 2 + (this.eye.z - f.camp[1]) ** 2 > this.range + 900) return
     const l = 2 + f.lord,
       c = this.layout(f.camp, l)
-    const ground = (p: Point) => this.land.walk(...p)
+    const ground = (p: Point) => this.land.walk(p[0], p[1])
     frame(c.heart[0], ground(c.heart), c.heart[1], c.yaw)
     this.dye('pavilion' + l, () => W.pavilion(l), 2).emit()
     this.dye('standard' + l, () => W.standard(l), 2).emit(1.7, 0, 0.6, 0, 0.6 + 0.08 * Math.sin(t * 0.9), 0)
@@ -2933,7 +3129,7 @@ export class People {
     const c = this.craft,
       r = radius(b.kind),
       beat = t + n * 0.7,
-      ground = (p: Point) => this.land.walk(...p)
+      ground = (p: Point) => this.land.walk(p[0], p[1])
     if ((this.eye.x - b.at[0]) ** 2 + (this.eye.z - b.at[1]) ** 2 > this.range) return
     let at: Point,
       yaw = face + Math.PI
@@ -3360,12 +3556,16 @@ export class People {
     )
   }
   private refreshPaths(state: State) {
+    // A snapshot is presented several times between simulation ticks.
+    if (this.lastSnapshot === state) return
+    this.lastSnapshot = state
     const key = state.towns
       .map(t => t.buildings.map(b => (b ? [b.kind, b.bearing, built(b), b.path].join(':') : '')).join(';'))
       .join('|')
     if (key === this.lastPaths) return
     this.lastPaths = key
     this.folk.clear()
+    this.figures.clear()
     this.wander = []
     this.spots = settle(state)
     this.steps = state.towns.map(t => t.buildings.map(b => (b ? doorstep(b) : [])))
@@ -3422,6 +3622,7 @@ export class People {
     const y = this.land.walk(x, z),
       leap = g?.key ? 0.09 * Math.abs(Math.sin(t * 9)) : 0
     this.roster.add(who, x, y, z, yaw, 0.42, 0)
+    if (!this.group.figure(x, y + 0.22, z, 1)) return
     frame(x, y + 0.02, z, yaw)
     this.shadow.emit(0, 0, 0, 0, 0, 0, 0.34, 0.6, 0.72)
     frame(x, y + leap, z, yaw, 0.92, -leap * 2.2)
@@ -3430,6 +3631,7 @@ export class People {
     for (const s of [-1, 1])
       for (const e of [-1, 1])
         this.props.paw.emit(s * 0.058, 0.226, e * 0.158, pace * 0.67 * Math.sin(t * 15.5 + (s * e > 0 ? 0 : Math.PI)))
+    this.group.endFigure()
   }
   /** Benches, playing children and neighbours with news. Everything is a
    * pure function of time and the houses, so a reload finds them again. */
@@ -3538,13 +3740,14 @@ export class People {
           return project(s.at, s.yaw, 0.94 * Math.sin(a), 0.44 * Math.sin(a * 2))
         }
         for (let j = 0; j < 3; j++) {
-          const p = run(j)
           const a = t * 1.31 - j * 0.83 + 0.42 * Math.sin(t * 0.7 + j * 1.9)
-          const next = project(s.at, s.yaw, 0.94 * Math.sin(a + 0.04), 0.44 * Math.sin((a + 0.04) * 2))
+          const p = project(s.at, s.yaw, 0.94 * Math.sin(a), 0.44 * Math.sin(a * 2))
+          const dx = 0.94 * (Math.sin(a + 0.04) - Math.sin(a))
+          const dz = 0.44 * (Math.sin((a + 0.04) * 2) - Math.sin(a * 2))
           this.who = personKey(Group.child, s.owner, j)
           this.small = true
           this.mime = j === 0 && Math.sin(t * 0.9) > 0.3 ? 'cheer' : undefined
-          this.draw(p, Math.atan2(next[0] - p[0], next[1] - p[1]), t, 1.16, beardless[(s.owner + j) % 6])
+          this.draw(p, s.yaw + Math.atan2(dx, dz), t, 1.16, beardless[(s.owner + j) % 6])
         }
         if (s.look[0]) {
           const p = run(3.4),
@@ -3680,7 +3883,7 @@ export class People {
     const xy = (x: number, z: number): Point => [at[0] + x * sz + z * sx, at[1] + z * sz - x * sx]
     const p = xy(0, 1.58),
       y = this.land.walk(...at),
-      front = this.land.walk(...p)
+      front = this.land.walk(p[0], p[1])
     const pitch = Math.atan2(y - front, 1.58)
     frame(at[0], y + 0.022, at[1], yaw, 1, pitch)
     this.shadow.emit(0, 0.026, 0, 0, 0, 0, 1.66, 1, 1.56)
@@ -3845,7 +4048,10 @@ export class People {
     this.humans.view = visibility?.view
     this.humans.sunlight = cast ? visibility?.sunlight : undefined
     this.humans.mirror = visibility?.reflected
-    this.humans.begin(Math.max(dt, Math.abs(tick - this.lastTick) * 0.1))
+    this.poseClock += Math.max(dt, Math.abs(tick - this.lastTick) * 0.1)
+    if (this.frameNo % 120 === 0)
+      for (const [key, f] of this.figures) if (f.frame < this.frameNo - 1) this.figures.delete(key)
+    this.humans.begin()
     for (const m of this.outlines) m.mesh.count = 0
     this.crowd.length = 0
     const t = tick * 0.1

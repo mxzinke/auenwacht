@@ -7,6 +7,9 @@ const prefix = process.argv[2] || '.local/seasons'
 const pictures = process.env.PICTURES === '1'
 const cpuOnly = !pictures && process.env.CPU_ONLY === '1'
 const qualities = (process.env.Q || (pictures ? 'normal,high' : 'normal,high,low,royal')).split(',')
+const siege = process.env.SIEGE === '1'
+const profile = process.env.PROFILE === '1' && cpuOnly
+const cold = siege && !pictures && !cpuOnly && process.env.COLD === '1'
 const raw = await readFile(plates.town.save, 'utf8')
 await mkdir(dirname(prefix), { recursive: true })
 const views = {
@@ -18,7 +21,15 @@ const views = {
   snow: plates.street,
 }
 
-async function start({ q, raw, pictures }) {
+const attacks = pictures
+  ? { battle: views.battle, near: { at: [-7, 27], d: 6, yaw: 0.45, tilt: 0.32 }, far: { ...views.battle, d: 54 } }
+  : cpuOnly
+    ? { battle: views.battle, double: views.battle }
+    : cold
+      ? { build: views.battle, quiet: views.battle, assault: views.battle, double: views.battle }
+      : { battle: views.battle, quiet: views.battle, assault: views.battle, double: views.battle }
+
+async function start({ q, raw, pictures, prime }) {
   const proto = WebGL2RenderingContext.prototype,
     get = proto.getParameter
   proto.getParameter = function (p) {
@@ -97,13 +108,44 @@ async function start({ q, raw, pictures }) {
       return fn(...a)
     }
   }
-  let s = game.state,
+  // Studio bypasses World.prepare. Isolate the same shared geometry upload.
+  let infantry
+  if (prime) {
+    const stage = world.scene.clone(false)
+    stage.background = null
+    const camera = world.camera.clone()
+    camera.layers.set(0)
+    camera.position.set(0, 0, 3)
+    camera.rotation.set(0, 0, 0)
+    people.primeInfantry(stage, world.solidDepth)
+    r.render(stage, camera)
+    infantry = { ...m, calls: r.info.render.calls }
+  }
+  let army,
+    s = game.state,
     yaw
   window.setup = (name, p) => {
-    if (name === 'battle') {
+    if (name === 'battle' || name === 'build') {
       s = attack(city(structuredClone(game.state), world))
+      army = s.squads
+      if (name === 'build') s.squads = []
       world.refresh(s)
     }
+    // Change the squads on an existing town. Game updates ask refresh()
+    // to check the geometry key before rendering the new snapshot.
+    if (name === 'quiet') s = { ...s, squads: [] }
+    if (name === 'assault') s.squads = army
+    if (name === 'double') {
+      s.squads = army.concat(
+        army.map(u => ({
+          ...u,
+          id: u.id + 16,
+          at: [u.at[0], u.at[1] + (u.side ? 2 : -2)],
+          target: { ...u.target, id: u.target.id + 16 },
+        }))
+      )
+    }
+    if (name === 'quiet' || name === 'assault' || name === 'double') world.refresh(s, true)
     if (name === 'snow') {
       s = structuredClone(s)
       Object.assign(s.realm.sky, { snow: 90, kind: 'snow', since: s.tick - 1100, until: s.tick + 1500, wet: 0 })
@@ -142,6 +184,21 @@ async function start({ q, raw, pictures }) {
       triangles,
       programs: r.info.programs.length,
       rows: h?.used || 0,
+      ...(pictures || !calls
+        ? {}
+        : {
+            roster: people.roster.size,
+            outlined: people.outlined,
+            rigid: people.parts.reduce(
+              (n, part) => {
+                n.eye += part.mesh.count
+                n.sun += part.sunlight?.count || 0
+                n.mirror += part.reflected?.count || 0
+                return n
+              },
+              { eye: 0, sun: 0, mirror: 0 }
+            ),
+          }),
       depth: world.climate.depth,
       ...r.info.memory,
     }
@@ -184,11 +241,16 @@ async function start({ q, raw, pictures }) {
       frame: med('total'),
     }
   }
-  return { boot, size: [canvas.width, canvas.height], parallel: !!gl.getExtension('KHR_parallel_shader_compile') }
+  return {
+    boot,
+    infantry,
+    size: [canvas.width, canvas.height],
+    parallel: !!gl.getExtension('KHR_parallel_shader_compile'),
+  }
 }
 for (const q of qualities)
   await studio(pictures ? 800 : 1920, pictures ? 450 : 1080, async page => {
-    const result = await page.evaluate(start, { q, raw, pictures })
+    const result = await page.evaluate(start, { q, raw, pictures, prime: cold && process.env.PRIME === '1' })
     console.log(q, result)
     if (cpuOnly) {
       // Run this mode in sequence on each revision to limit VM contention.
@@ -200,29 +262,51 @@ for (const q of qualities)
           await h.load()
         }
       }, q)
-      for (const [name, p] of Object.entries(views)) {
+
+      for (const [name, p] of Object.entries(siege ? attacks : views)) {
         result[name] = await page.evaluate(
-          ({ name, p }) => {
+          ({ name, p, siege }) => {
             setup(name, p)
             sample()
-            const runs = Array.from({ length: 3 }, () => sample())
+            if (siege) {
+              // Wait for outstanding texture uploads before profiling JS.
+              const gl = world.renderer.getContext()
+              gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+              sample()
+            }
+            const runs = Array.from({ length: siege ? 7 : 3 }, () => sample())
             return Object.fromEntries(
-              Object.keys(runs[0]).map(k => [k, runs.map(r => r[k]).sort((a, b) => a - b)[1]])
+              Object.keys(runs[0]).map(k => [k, runs.map(r => r[k]).sort((a, b) => a - b)[runs.length >> 1]])
             )
           },
-          { name, p }
+          { name, p, siege }
         )
         console.log(q, name, result[name])
+        if (profile) {
+          const cdp = await page.context().newCDPSession(page)
+          await cdp.send('Profiler.enable')
+          await cdp.send('Profiler.setSamplingInterval', { interval: 250 })
+          await cdp.send('Profiler.start')
+          await page.evaluate(() => {
+            for (let i = 0; i < 5; i++) sample()
+          })
+          const { profile: trace } = await cdp.send('Profiler.stop')
+          await cdp.detach()
+          await writeFile(prefix + '-' + q + '-' + name + '.cpuprofile', JSON.stringify(trace))
+        }
       }
       await writeFile(prefix + '-' + q + '.json', JSON.stringify(result, null, 2))
       return
     }
     if (!pictures) {
-      result.plain = await page.evaluate(p => {
-        setup('street', p)
-        frameAt()
-        return frameAt(1)
-      }, views.street)
+      result.plain = await page.evaluate(
+        ({ p, cold }) => {
+          setup(cold ? 'quiet' : 'street', p)
+          frameAt()
+          return frameAt(1)
+        },
+        { p: views.street, cold }
+      )
     }
     result.pack = await page.evaluate(() => activate())
     if (!pictures) {
@@ -232,16 +316,23 @@ for (const q of qualities)
       })
       console.log('pack', result.pack, result.first)
     }
-    for (const [name, p] of Object.entries(views)) {
+    for (const [name, p] of Object.entries(siege ? attacks : views)) {
       const row = await page.evaluate(
-        ({ name, p, pictures }) => {
+        ({ name, p, pictures, siege }) => {
           setup(name, p)
-          const first = frameAt()
+          if (pictures && siege) {
+            // Exercise a staggered update as well as a fresh pose.
+            frameAt(0)
+            frameAt(1)
+            world.renderer.shadowMap.needsUpdate = true
+            world.pass.invalidate()
+          }
+          const first = frameAt(pictures && siege ? 2 : 0)
           if (pictures) return { first, png: world.canvas.toDataURL().split(',')[1] }
           const warm = frameAt(1)
           return { first, warm, cpu: sample() }
         },
-        { name, p, pictures }
+        { name, p, pictures, siege }
       )
       if (row.png) await writeFile(prefix + '-' + q + '-' + name + '.png', Buffer.from(row.png, 'base64'))
       delete row.png

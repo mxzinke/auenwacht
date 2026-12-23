@@ -521,3 +521,28 @@ export class Rig {
     }
   }
 }
+
+/** Left-multiply the packed 3x4 bone matrices by the same yaw and
+ * displacement as the equipment. Leave the colours at the row end alone. */
+export function moveBones(data: Float32Array, start: number, count: number, delta: T.Matrix4) {
+  const e = delta.elements
+  const dx = e[12],
+    dy = e[13],
+    dz = e[14],
+    c = e[0],
+    a = e[8]
+  if (c === 1 && a === 0 && !dx && !dy && !dz) return
+  for (let i = 0, o = start; i < count; i++, o += 12) {
+    if (c !== 1 || a !== 0) {
+      for (let k = o; k < o + 4; k++) {
+        const x = data[k],
+          z = data[k + 8]
+        data[k] = c * x + a * z
+        data[k + 8] = c * z - a * x
+      }
+    }
+    data[o + 3] += dx
+    data[o + 7] += dy
+    data[o + 11] += dz
+  }
+}

@@ -920,6 +920,7 @@ export class World {
       light.shadow.mapSize.set(4, 4)
       this.renderer.shadowMap.needsUpdate = true
       stage.add(mark, wall, tree, light)
+      this.people.primeInfantry(stage, this.solidDepth)
       const size = this.renderer.getSize(new T.Vector2())
       this.renderer.setSize(32, 32, false)
       this.pass.marks = 1

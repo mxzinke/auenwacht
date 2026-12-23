@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { actorLayer, mirrorLayer, sunLayer } from './visibility'
-import { Rig, Stance, type Bone } from './humanPose'
+import { Rig, Stance, moveBones, type Bone } from './humanPose'
 import { attire, PARTS, type Attire } from './humanAttire'
 
 /** Skinned townspeople from the workshop in scripts/people. One draw per
@@ -338,6 +338,14 @@ function palette(out: Float32Array, o: number, dress: Attire, blink: number) {
   out[o + EXTRA2 * 4 + 2] = dress.stubble
 }
 
+/** A sampled pose belongs to the actor even if frustum culling or a shadow
+ * update changes their instance row. Rigid items share this same origin. */
+export interface PoseSample {
+  delta: T.Matrix4
+  skin?: Float32Array
+  valid: boolean
+}
+
 export class Humans {
   ready = false
   /** Switched off on the lowest quality and for comparisons. */
@@ -435,19 +443,7 @@ export class Humans {
   kindOf(female: boolean) {
     return female ? 1 : 0
   }
-  private time = 0
-  private readonly poses: {
-    key: number
-    dress?: Attire
-    phase: number
-    yaw: number
-    scale: number
-    x: number
-    y: number
-    z: number
-  }[] = []
-  begin(delta = 1) {
-    this.time += delta
+  begin() {
     this.used = 0
   }
   private row() {
@@ -460,7 +456,7 @@ export class Humans {
     return this.used++
   }
   /** Pose and queue the person described by this.stance. */
-  commit(eye: T.Vector3) {
+  commit(eye: T.Vector3, sample?: PoseSample) {
     const s = this.stance
     const kind = this.kinds[s.kind]
     if (!kind) return
@@ -478,7 +474,11 @@ export class Humans {
       dress = this.fallback.get(k)
       if (!dress) this.fallback.set(k, (dress = attire(s.look, s.kind === 1)))
     }
-    if (!this.reuse(s, row, d, dress, kind.rig.count)) {
+    const start = row * ROW * 4
+    if (sample?.valid && sample.skin) {
+      this.data.set(sample.skin, start)
+      moveBones(this.data, start, kind.rig.count, sample.delta)
+    } else {
       if (s.key && s.key === this.focus) this.look(s, eye)
       if (dress.age === 'old') {
         // the old walk a little bent, the head forward
@@ -495,7 +495,12 @@ export class Humans {
         const phase = (performance.now() * 0.001 + s.look * 1.37) % (3.1 + (s.look % 5) * 0.55)
         if (phase < 0.16) blink = Math.sin((Math.PI * phase) / 0.16)
       }
-      palette(this.data, row * ROW * 4, dress, blink)
+      palette(this.data, start, dress, blink)
+      if (sample) {
+        sample.skin ??= new Float32Array(ROW * 4)
+        sample.skin.set(this.data.subarray(start, start + ROW * 4))
+        sample.valid = true
+      }
     }
     if (seen) {
       let lod = 0
@@ -510,50 +515,6 @@ export class Humans {
     }
     if (shade) kind.sun[d < 9 ? 0 : 1].push(row, 1)
     if (mirrored) kind.mirror.push(row, 1)
-  }
-  /** At a distance, stagger free poses at 20 or 15 Hz. Track the feet in
-   * world space every frame. Any change in row ownership, heading, dress
-   * or a hand gripping an object immediately goes through the full rig. */
-  private reuse(s: Stance, row: number, d: number, dress: Attire, count: number) {
-    const old = this.poses[row]
-    if (
-      d < 32 ||
-      !s.key ||
-      s.key === this.focus ||
-      s.held[0] ||
-      s.held[1] ||
-      s.seated ||
-      s.mount ||
-      s.fall ||
-      s.hop
-    ) {
-      if (old) old.key = 0
-      return false
-    }
-    const phase = Math.floor(this.time * (d < 48 ? 20 : 15) + (row % 7) / 7)
-    const { x, y, z, yaw, scale, key } = s
-    if (
-      !old ||
-      old.key !== key ||
-      old.dress !== dress ||
-      old.yaw !== yaw ||
-      old.scale !== scale ||
-      old.phase !== phase
-    ) {
-      this.poses[row] = { key, dress, phase, yaw, scale, x, y, z }
-      return false
-    }
-    if (x !== old.x || y !== old.y || z !== old.z) {
-      for (let i = 0, o = row * ROW * 4; i < count; i++, o += 12) {
-        this.data[o + 3] += x - old.x
-        this.data[o + 7] += y - old.y
-        this.data[o + 11] += z - old.z
-      }
-      old.x = x
-      old.y = y
-      old.z = z
-    }
-    return true
   }
   /** Turn the head towards the onlooker, eased in over half a second. */
   private look(s: Stance, eye: T.Vector3) {
