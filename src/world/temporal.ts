@@ -44,14 +44,17 @@ layout(location=0) out highp vec4 middle;
 layout(location=1) out highp vec4 spread;
 void main(){
   ivec2 here=ivec2(gl_FragCoord.xy),edge=ivec2(uGrid.xy)-1;
-  mediump vec3 mean=vec3(0.),square=vec3(0.),low=vec3(9.),high=vec3(-9.);
+  // Half precision would drown the variance of a calm wall in noise.
+  highp vec3 mean=vec3(0.),square=vec3(0.);
+  mediump vec3 low=vec3(9.),high=vec3(-9.);
   mediump float still=1.;
   ivec2 front=here;
   float z=1.;
   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
     ivec2 cell=clamp(here+ivec2(i,j),ivec2(0),edge);
     mediump vec4 s=texelFetch(plate,cell,0);
-    mean+=s.rgb;square+=s.rgb*s.rgb;
+    highp vec3 c=s.rgb;
+    mean+=c;square+=c*c;
     low=min(low,s.rgb);high=max(high,s.rgb);
     still=min(still,s.a);
     float depth=texelFetch(zMap,cell,0).r;
