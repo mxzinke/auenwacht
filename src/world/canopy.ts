@@ -390,7 +390,7 @@ export class FloraPaint {
     this.first.colorWrite = false
     this.first.polygonOffset = true
     this.first.polygonOffsetFactor = 0.5
-    this.first.polygonOffsetUnits = 2
+    this.first.polygonOffsetUnits = 32
     for (const paint of [this.leaves, this.depth, this.first]) {
       const shadow = paint !== this.leaves,
         seen = paint !== this.depth

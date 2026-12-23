@@ -5,6 +5,7 @@ import { line, shared as inkShared } from './outline'
 import { skyDome, type Air } from './air'
 import type { Detail } from './quality'
 import { gather, gauge, halton, packing } from './temporal'
+import { finite } from './finite'
 
 /** From the bare scene to the finished picture. Everything is measured in
  * linear light until the last pass:
@@ -68,7 +69,10 @@ void main(){
   // The flattest pair of neighbours gives the surface, also along an edge.
   vec2 dx=vec2(px.x,0.),dy=vec2(0.,px.y);
   vec3 r=ahead(vUV+dx)-p,l=p-ahead(vUV-dx),u=ahead(vUV+dy)-p,b=p-ahead(vUV-dy);
-  vec3 n=normalize(cross(abs(u.z)<abs(b.z)?u:b,abs(r.z)<abs(l.z)?r:l));
+  vec3 n=cross(abs(u.z)<abs(b.z)?u:b,abs(r.z)<abs(l.z)?r:l);
+  // Neighbours can share a point: then the surface faces the eye.
+  float area=dot(n,n);
+  n=area>1e-20?n*inversesqrt(area):vec3(0.,0.,-1.);
   float turn=fract(52.9829189*fract(dot(gl_FragCoord.xy+uPhase,vec2(.06711056,.00583715))));
   float shade=0.;
   float reach=mix(.62,1.9,clamp((d-9.)/45.,0.,1.));
@@ -125,6 +129,7 @@ void main(){
 
 const lighten = `
 ${depthTools}
+${finite}
 uniform sampler2D plate,uHaze,uClouds;
 uniform vec3 uEye,uSun,uSunlight,uMist;
 uniform vec4 uCover;
@@ -144,9 +149,8 @@ void main(){
   vec4 own=texture2D(plate,vUV);
   vec3 c=own.rgb;
   // One broken pixel would spread through the glow and leave the whole
-  // picture black. The bits tell it apart even where the compiler assumes
-  // that every number is finite.
-  if(any(equal(floatBitsToUint(c)&uvec3(0x7f800000u),uvec3(0x7f800000u))))c=uMist*.3;
+  // picture black.
+  if(broken(own)){own.a=1.;c=uMist*.6;}
   vec3 p=place(vUV,z);
   vec3 ray=p-uEye;
   float len=length(ray);
@@ -208,7 +212,8 @@ void main(){
   c=mix(c,o.rgb,o.a*(1.-.55*mist));
   own.a*=1.-.7*o.a;
   #endif
-  gl_FragColor=vec4(SHOW(max(c,vec3(0.))),own.a);
+  c=broken(vec4(c,1.))?uMist*.6:max(c,vec3(0.));
+  gl_FragColor=vec4(SHOW(c),own.a);
 }`
 
 const shrink = `
@@ -246,6 +251,7 @@ void main(){
 // The eye settles slowly: a quiet measure of the light of the picture,
 // weighted to the middle, eases the exposure by at most half a stop.
 const meter = `
+${finite}
 varying vec2 vUV;
 uniform sampler2D plate,uLast;
 uniform float uRate,uNight;
@@ -261,7 +267,9 @@ void main(){
   float key=exp(sum/total);
   float want=mix(clamp(pow(.3/max(key,.01),.4),.72,1.36),1.,uNight*.7);
   float last=texture2D(uLast,vec2(.5)).r;
-  gl_FragColor=vec4(clamp(mix(last>.5?last:want,want,uRate),.6,1.5),0.,0.,1.);
+  float now=mix(last>.5?last:want,want,uRate);
+  // It remembers itself for ever, so it must never remember nonsense.
+  gl_FragColor=vec4(broken(vec4(now))?1.:clamp(now,.6,1.5),0.,0.,1.);
 }`
 
 const dabs = `

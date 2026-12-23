@@ -58,7 +58,7 @@ vec3 gWindow(vec2 lu,vec3 Tg,vec3 Bg,vec3 N,vec3 V,float lively,float seed,float
     vec2 q=vec2(p.x/.09+p.y/.13,-p.x/.09+p.y/.13);
     vec2 id=floor(q),f=fract(q)-.5;
     float e=(.5-max(abs(f.x),abs(f.y)))*.075;
-    float w=fwidth(e);
+    float w=fwidth(e)+1e-6;
     lead=1.-smoothstep(.0035-w,.0035+w,e);
     cover=.18;
     tilt=(vec2(gHash(id+seed),gHash(id.yx+seed*1.7))-.5)*vec2(.1,.14)+f*.06;
@@ -68,7 +68,7 @@ vec3 gWindow(vec2 lu,vec3 Tg,vec3 Bg,vec3 N,vec3 V,float lively,float seed,float
     vec2 c=dot(a,a)<dot(b,b)?a:b;
     vec2 id=floor((p.xy-c)*27.+.5);
     float r=length(c);
-    float w=fwidth(r);
+    float w=fwidth(r)+1e-6;
     // a thin came round each roundel; the little gaps between are glass too
     lead=1.-smoothstep(.0026-w,.0026+w,abs(r-.0352));
     cover=.24;

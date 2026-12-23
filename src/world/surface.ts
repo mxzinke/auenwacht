@@ -116,7 +116,8 @@ const carved = `
   vec3 q1perp=cross(q1,N),q0perp=cross(N,q0);
   vec3 Tg=q1perp*st0.x+q0perp*st1.x,Bg=q1perp*st0.y+q0perp*st1.y;
   float det=max(dot(Tg,Tg),dot(Bg,Bg));
-  float s=det==0.?0.:inversesqrt(det);
+  // Seen from the side the frame can collapse to almost nothing.
+  float s=det>1e-24?inversesqrt(det):0.;
   float texel=max(length(st0),length(st1))*2048.;
   sFine=1.-smoothstep(1.2,7.,texel);
   vec2 nxy=(rel.xy*2.-1.)*RELIEF_DEPTH*(.35+.65*sFine)*(id==2.?.55:1.);

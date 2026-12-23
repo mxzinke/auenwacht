@@ -311,7 +311,7 @@ export function primer(frost: { value: number }) {
     side: T.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: 0.5,
-    polygonOffsetUnits: 2,
+    polygonOffsetUnits: 32,
   })
   m.onBeforeCompile = shader => {
     shader.uniforms.uSnow = frost

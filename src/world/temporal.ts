@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { finite } from './finite'
 
 /** Many cheap pictures make one fine one. The scene is drawn small, each
  * time shifted by a fraction of a pixel, and gathered at the size of the
@@ -76,6 +77,7 @@ void main(){
 }`
 
 export const gather = `
+${finite}
 varying vec2 vUV;
 uniform mediump sampler2D plate,uHistory;
 uniform highp sampler2D uMiddle,uSpread;
@@ -112,6 +114,8 @@ void main(){
   vec2 back=vUV+spread.zw;
   float known=uFresh>.5||any(lessThan(back,vec2(0.)))||any(greaterThan(back,vec2(1.)))?0.:1.;
   mediump vec4 old=past(back);
+  // A broken past would never heal by itself.
+  if(broken(old)){old=middle;known=0.;}
   mediump float count=old.a*known;
   mediump vec3 off=old.rgb-middle.rgb,unit=abs(off/spread.xyy);
   mediump float over=max(1.,max(unit.x,max(unit.y,unit.z)));
