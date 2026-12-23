@@ -50,11 +50,12 @@ export function annual(table: readonly number[], at: number) {
   return mix(table[i], table[(i + 1) % 4], smooth(x - i))
 }
 /** How cold the ground is at a continuous point of the year (as annual):
- * 1 through the winter. It turns around the first days of winter and of
- * spring, so rain becomes sleet before snow and puddles freeze over a while. */
+ * 1 through the winter. It turns over some four weeks around the first day
+ * of winter and of spring (a day is about 26 ticks, a season 2400), so rain
+ * becomes sleet before snow and puddles freeze over a while. */
 export function frost(at: number) {
   const x = at < 1.5 ? at + 4 : at
-  return smooth(clamp((x - 2.88) / 0.24)) * (1 - smooth(clamp((x - 3.88) / 0.24)))
+  return smooth(clamp((x - 2.84) / 0.32)) * (1 - smooth(clamp((x - 3.84) / 0.32)))
 }
 /** Share of the broadleaf crowns in leaf at a fraction of the year: they
  * fill out over the first weeks of spring and are bare by early winter.
@@ -287,7 +288,8 @@ export class Climate {
       // Puddles need a soaked ground.
       const goal = clamp(sky.wet / 100) * open
       this.wet = jump || dt < 0 ? goal : this.wet + clamp(goal - this.wet, -0.004 * dt, 0.004 * dt)
-      this.pools = smooth(clamp((this.wet - 0.3) / 0.65))
+      const pools = smooth(clamp((this.wet - 0.3) / 0.65))
+      this.pools = jump || dt < 0 ? pools : this.pools + clamp(pools - this.pools, -0.004 * dt, 0.006 * dt)
     } else if (!forecast) {
       if (jump) {
         // Nothing remembered: soak the ground as far as this spell got.
@@ -316,21 +318,26 @@ export class Climate {
     // in early spring, last on the shady side and the heaps along the lanes.
     let depth = 0
     if (!forecast && sky?.snow !== undefined) {
-      // The rules know how much fell this winter.
-      depth = sky.snow / 100
+      // The rules know how much fell this winter. It begins to sink in the
+      // last weeks of winter, though the rules keep it until spring.
+      const x = season === 0 ? 4 + phase : season + phase
+      depth = (sky.snow / 100) * (1 - 0.45 * smooth(clamp((x - 3.8) / 0.2)))
     } else if (season === 3) {
       depth = 0.7 * smooth(clamp((phase - 0.02) / 0.5))
       if (sky && (sky.kind === 'snow' || sky.kind === 'blizzard'))
         depth += 0.32 * smooth(clamp((tick - sky.since) / 900)) * (sky.kind === 'blizzard' ? 1 : 0.7)
       depth = Math.min(1, depth + 0.12 * smooth(clamp(phase / 0.08)) * this.snow)
-    } else if (season === 0) depth = 0.7 * (1 - smooth(clamp(phase / 0.16)))
-    // Whole steps settle softly: it settles quickly and thaws slowly, the
-    // hollows and the shade last. A loaded game shows its snow at once.
-    if (!jump && dt >= 0) depth = this.depth + clamp(depth - this.depth, -0.0011 * dt, 0.0025 * dt)
+    } else if (season === 0) depth = 0.7 * (1 - smooth(clamp(phase / 0.35)))
+    // Whole steps settle softly: it settles quickly and thaws over some
+    // weeks, the hollows and the shade last. A loaded game shows its snow
+    // at once.
+    if (!jump && dt >= 0) depth = this.depth + clamp(depth - this.depth, -0.0005 * dt, 0.0025 * dt)
     this.depth = depth
     // The thaw: melting snow soaks the ground and fills the hollows, as
-    // the frost goes out of it.
-    const melt = open * smooth(clamp(depth / 0.25)) * smooth(clamp(depth / 0.03))
+    // the frost goes out of it towards spring. (In midwinter the ground is
+    // frozen, so the gate there shows nothing.)
+    const thaw = season === 0 || (season === 3 && phase > 0.5) ? open : 0
+    const melt = thaw * smooth(clamp(depth / 0.25)) * smooth(clamp(depth / 0.08))
     if (melt > 0) {
       this.wet = Math.max(this.wet, (0.35 + 0.4 * melt) * smooth(clamp(melt / 0.2)))
       this.pools = Math.max(this.pools, 0.55 * melt)
@@ -351,7 +358,7 @@ export class Climate {
         : season === 3
           ? thawed * (1 - 0.4 * smooth(phase))
           : season === 0
-            ? Math.min(0.6, thawed) * (1 - smooth(clamp(phase / 0.3)))
+            ? 0.6 * thawed * (1 - smooth(clamp(phase / 0.3)))
             : 0
     this.petals = season === 0 ? Math.sin(Math.PI * clamp((phase - 0.12) / 0.5)) : 0
   }

@@ -5,7 +5,8 @@
 // PORT=5342 node scripts/wetterlauf.mjs [out.json]
 // HOUR=0.5 time of day (0.5 noon, 0.3 morning), SEED=1, LIMIT=0.015 the
 // visible step per tick, EVERY=1 ticks between samples, SNOW=42 cover of the
-// winter, YEARS=4 years of weather.
+// winter, YEARS=4 years of weather, TRACE=38640-38680 prints the values of
+// these ticks.
 import { studio, plates } from './studio.mjs'
 import { writeFile } from 'node:fs/promises'
 
@@ -14,7 +15,7 @@ const out = process.argv[2]
 await studio(320, 200, async (page, load) => {
   await load(plates.town.save, 'normal', 1)
   const report = await page.evaluate(
-    async ({ hour, seed, every, cover, years }) => {
+    async ({ hour, seed, every, cover, years, trace }) => {
       const { daylight } = await import('/src/world/sunlight.ts')
       const s = game.state,
         w = world,
@@ -135,6 +136,7 @@ await studio(320, 200, async (page, load) => {
       }
       const worst = {},
         context = (t, cal) => ({ tick: t, calendar: +cal.toFixed(4), kind: sky.kind, age: t - sky.since })
+      const traced = []
       let prev = null,
         season = -1,
         lastKind = ''
@@ -168,8 +170,18 @@ await studio(320, 200, async (page, load) => {
             if (!(k in worst) || d > worst[k].step) worst[k] = { step: d, ...context(t, calendar) }
           }
         prev = v
+        if (t >= trace[0] && t <= trace[1])
+          traced.push([t, sky.kind, sky.wet, sky.snow, ...Object.values(v).slice(0, 16)])
       }
-      return { year, every, ms: Math.round(performance.now() - t0), kinds: [...kinds], pairs: pairs.size, worst }
+      return {
+        year,
+        every,
+        ms: Math.round(performance.now() - t0),
+        kinds: [...kinds],
+        pairs: pairs.size,
+        worst,
+        traced,
+      }
     },
     {
       hour: +(env.HOUR ?? 0.5),
@@ -177,8 +189,10 @@ await studio(320, 200, async (page, load) => {
       every: +(env.EVERY ?? 1),
       cover: +(env.SNOW ?? 42),
       years: +(env.YEARS ?? 4),
+      trace: (env.TRACE ?? '0-0').split('-').map(Number),
     }
   )
+  for (const row of report.traced) console.log(row.map(x => (typeof x === 'number' ? +x.toFixed(4) : x)).join(' '))
   const limit = +(env.LIMIT ?? 0.015)
   const rows = Object.entries(report.worst).sort((a, b) => b[1].step - a[1].step)
   console.log(
