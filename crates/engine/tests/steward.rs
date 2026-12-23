@@ -200,8 +200,9 @@ fn the_masons_close_the_breach_and_report_once() {
 #[test]
 fn the_larder_is_filled_before_the_frost_and_the_choice_of_fare_respected() {
     let mut g = grown();
+    // Autumn, or a few seconds into it when the masons took longer.
     let autumn = 2 * 240 * HZ + HZ;
-    g.step(autumn - g.tick);
+    g.step(autumn.saturating_sub(g.tick).max(1));
     g.towns[0].stock[BREAD] = 12;
     g.towns[0].stock[COINS] = 60;
     let mut alone = g.clone();

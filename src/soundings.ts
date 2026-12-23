@@ -34,8 +34,14 @@ const WORK = {
 type Workshop = keyof typeof WORK
 export type Voice =
   Workshop | 'bell' | 'market' | 'forge' | 'hooves' | 'mill' | 'fest' | 'cart' | 'axe' | 'site' | 'hens' | 'herd'
-/** `beat` names the next visible blow on the clock of the page and the time between two. */
-export type Source = { gain: number; pan: number; beat?: { at: number; every: number } }
+/** `beat` names the next visible blow on the clock of the page and the time between two,
+ * `until` when that worker puts the hammer down. `work` is what a site's crew does in view. */
+export type Source = {
+  gain: number
+  pan: number
+  beat?: { at: number; every: number; until?: number }
+  work?: 'hammer' | 'mallet' | 'hew' | 'saw' | 'still'
+}
 export type Near = Partial<Record<Voice | 'fire' | 'lean', Source>>
 
 type Life = Exclude<Voice, 'bell'>
@@ -93,6 +99,7 @@ interface VoiceState {
   /** Langsam wandernde Geschäftigkeit, damit die Dichte nicht gleichförmig bleibt. */
   mood: number
   beat?: Source['beat']
+  work?: Source['work']
 }
 
 /** Abtastraten: weiche Klänge brauchen weniger, das spart Speicher und Rechenzeit. */
@@ -298,6 +305,7 @@ export class Soundings {
       const appeared = state.gain < 0.02 && gain >= 0.02
       state.gain = gain
       state.beat = source?.beat
+      state.work = source?.work
       if (resumed || appeared) state.next = Math.max(state.next, now + random(voice === 'fest' ? 3 : 1.2, 5))
       if (gain > 0 && !this.warm.has(voice)) {
         // Vorrat vorab erzeugen, je Aufruf nur ein Klang.
@@ -795,9 +803,10 @@ export class Soundings {
   private next(voice: Life, start: number) {
     const beat = this.voices[voice].beat
     if (!beat || beat.every < 0.3) return null
-    let at = this.ctx.currentTime + (beat.at - performance.now()) / 1000
+    const clock = this.ctx.currentTime - performance.now() / 1000
+    let at = clock + beat.at / 1000
     while (at < start) at += beat.every
-    return { at, every: beat.every }
+    return { at, every: beat.every, until: beat.until === undefined ? Infinity : clock + beat.until / 1000 }
   }
 
   /** Axe or pick: a few strokes with the worker, or a short distant series on their own. */
@@ -913,8 +922,33 @@ export class Soundings {
     return end
   }
 
-  /** Carpenters: nails go in with three to six blows, in between they saw or plane. */
+  /** Carpenters: what the crew in view does is what is heard. A hammer rings
+   * on its visible blows, a saw or an adze while one of them works on the
+   * trestle; carrying and climbing are nearly silent. Out of sight, nails go
+   * in with three to six blows, in between they saw or plane. */
   private site(start: number): number {
+    const { work } = this.voices.site
+    const beat = this.next('site', start)
+    if (beat) {
+      const spread = random(-0.3, 0.3),
+        rate = random(0.9, 1.1)
+      let at = beat.at,
+        count = 0
+      const [name, level, pitch] =
+        work === 'hew'
+          ? (['chop', LEVEL.chop * 0.7, 1.1] as const)
+          : work === 'mallet'
+            ? (['hammer', LEVEL.hammer * 0.8, 0.72] as const)
+            : (['hammer', LEVEL.hammer, 1] as const)
+      for (; count < 6 && at < beat.until - beat.every * 0.4; count++, at += beat.every)
+        this.play('site', name, at, level * random(0.7, 1), pitch * rate * random(0.985, 1.02), spread)
+      return count ? at - beat.every * 0.5 : start + 0.4
+    }
+    if (work === 'saw') return this.play('site', 'saw', start, LEVEL.saw * random(0.8, 1), random(0.94, 1.04))
+    if (work === 'still') {
+      if (chance(0.35)) return this.play('site', 'logs', start, LEVEL.wood * random(0.5, 0.8), random(0.9, 1.05))
+      return start + random(1, 2.5)
+    }
     const kind = Math.random()
     if (kind < 0.3) return this.play('site', 'saw', start, LEVEL.saw * random(0.8, 1), random(0.94, 1.04))
     if (kind < 0.42) return this.play('site', 'plane', start, LEVEL.plane, random(0.95, 1.05))

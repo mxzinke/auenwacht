@@ -77,6 +77,10 @@ import { outfits } from '../folk/outfits'
 import { bench, dog, halo, lamp, lampGlass } from '../folk/props'
 import { smooth } from './random'
 import type { Pilgrims, Plots, Realm, Wagon } from '../realm'
+import { crew, mason, type Pose, type Task } from './masons'
+import { plot, progress } from './rising'
+import { facing } from './buildingPlan'
+import * as K from './sitekit'
 
 const iron = 0xa7adb2
 type V3 = [number, number, number]
@@ -632,6 +636,156 @@ function doorstep(b: Building): Point[] {
   return points
 }
 
+/** What a mason has in his arms at this moment of his task. */
+function shown(q: Pose) {
+  const u = q.since / Math.max(0.01, q.length)
+  if (q.task === 'lift') return u > 0.5 ? q.load : 'none'
+  if (q.task === 'set') return u < 0.5 ? q.load : 'none'
+  if (q.task === 'lay') return u > 0.15 && u < 0.6 ? 'stone' : 'none'
+  return q.load
+}
+/** Where the hands carry a load, in the upright frame of the figure, y above the feet. */
+function carrying(load: string): [V3 | null, V3 | null] {
+  if (load === 'stone')
+    return [
+      [0.1, 0.47, 0.2],
+      [-0.1, 0.47, 0.2],
+    ]
+  if (load === 'beam') return [[0.13, 0.78, 0.1], null]
+  if (load === 'shingles') return [null, [-0.13, 0.8, 0.05]]
+  if (load === 'bucket') return [[0.19, 0.33, 0.06], null]
+  return [null, null]
+}
+interface Body {
+  stoop: number
+  crouch: number
+  gaze: number
+  right: V3 | null
+  left: V3 | null
+}
+/** The body of a mason at his task: how far he bends and crouches, where he
+ * looks and where his hands go, before the lean of the body is applied. */
+function stance(task: Task, q: Pose, t: number, n: number): Body {
+  const u = clamp(q.since / Math.max(0.01, q.length))
+  const swing = Math.max(0, Math.sin(t * 4.8 + n)) ** 0.45
+  // The work is given in the world above his feet; the figure is a little smaller.
+  const aim = q.aim / 0.95
+  // Low work is done bent and crouched, high work upright with the head back.
+  const bend = (a: number) => ({
+    stoop: a < 0.5 ? 0.62 - a * 0.9 : a > 0.75 ? -0.06 : 0.12,
+    crouch: a < 0.3 ? 0.14 : 0,
+    gaze: a > 0.7 ? Math.min(0.45, (a - 0.7) * 1.2) : 0,
+  })
+  const [cr, cl] = carrying(q.load)
+  switch (task) {
+    case 'walk': {
+      const [r, l] = carrying(shown(q))
+      return { stoop: q.load === 'stone' ? -0.05 : 0, crouch: 0, gaze: 0, right: r, left: l }
+    }
+    case 'climb': {
+      const a = q.rungs * Math.PI
+      const rail = (d: number, f: number): V3 => [0.13 * d, 0.74 + 0.1 * Math.sin(a + f), 0.15]
+      // A load rides on the left shoulder, the right hand keeps to the rails.
+      return {
+        stoop: 0.05,
+        crouch: 0,
+        gaze: 0.15,
+        right: rail(1, 0),
+        left: q.load === 'none' ? rail(-1, Math.PI) : [-0.12, 0.8, 0.05],
+      }
+    }
+    case 'peg':
+      return {
+        stoop: 0.55,
+        crouch: 0.16,
+        gaze: 0,
+        right: [0.05, 0.2 + 0.2 * swing, 0.14 - 0.06 * swing],
+        left: [-0.02, 0.2, 0.3],
+      }
+    case 'sight':
+      return { stoop: 0.3, crouch: 0.18, gaze: -0.05, right: [0.1, 0.27, 0.3], left: [-0.11, 0.33, 0.13] }
+    case 'lift':
+    case 'set': {
+      // Down to the stack or the boards, a moment's hold, and up again.
+      const depth = u < 0.42 ? smooth(u / 0.42) : u < 0.58 ? 1 : 1 - smooth((u - 0.58) / 0.42)
+      const low: V3 = [0.1, aim + 0.1, 0.32],
+        lowL: V3 = [-0.1, aim + 0.1, 0.32]
+      const [hr, hl] = carrying(q.load)
+      return {
+        stoop: 0.72 * depth,
+        crouch: 0.13 * depth,
+        gaze: 0,
+        right: lerp3(hr ?? [0.17, 0.39, 0.04], low, depth),
+        left: lerp3(hl ?? [-0.17, 0.39, 0.04], lowL, depth),
+      }
+    }
+    case 'lay': {
+      // Takes a stone from the foot of the wall, sets it, then the trowel.
+      const b = bend(aim)
+      const top: V3 = [0.09, aim + 0.06, 0.34]
+      if (u < 0.3) {
+        const k = smooth(u / 0.3)
+        return {
+          ...b,
+          stoop: mix(b.stoop, 0.7, Math.sin(k * Math.PI)),
+          right: lerp3([0.15, 0.4, 0.15], [0.1, 0.22, 0.3], k),
+          left: lerp3([-0.15, 0.4, 0.15], [-0.1, 0.22, 0.3], k),
+        }
+      }
+      if (u < 0.6) {
+        const k = smooth((u - 0.3) / 0.3)
+        return {
+          ...b,
+          right: lerp3([0.1, 0.24, 0.3], top, k),
+          left: lerp3([-0.1, 0.24, 0.3], [-0.09, aim + 0.06, 0.34], k),
+        }
+      }
+      return {
+        ...b,
+        right: [0.1 + 0.06 * Math.sin(t * 3.1 + n), aim + 0.07, 0.33],
+        left: [-0.08, aim + 0.05, 0.3],
+      }
+    }
+    case 'tap':
+      return {
+        ...bend(aim),
+        right: [0.07, aim + 0.1 + 0.2 * swing, 0.14 - 0.05 * swing],
+        left: [-0.08, aim + 0.05, 0.32],
+      }
+    case 'nail':
+      return {
+        stoop: -0.08,
+        crouch: 0,
+        gaze: 0.4,
+        right: [0.08, Math.min(0.98, aim + 0.04 + 0.12 * swing), 0.2 - 0.04 * swing],
+        left: [-0.09, Math.min(0.95, aim), 0.3],
+      }
+    case 'stir': {
+      const a = t * 1.7 + n
+      return {
+        stoop: 0.18,
+        crouch: 0,
+        gaze: 0,
+        right: [0.06, 0.66, 0.16 + 0.07 * Math.cos(a)],
+        left: [-0.03, 0.52, 0.24 + 0.07 * Math.cos(a)],
+      }
+    }
+    case 'saw': {
+      const stroke = Math.sin(t * 5.2 + n)
+      return { stoop: 0.24, crouch: 0, gaze: 0, right: [0.05, 0.6, 0.16 + 0.11 * stroke], left: [-0.17, 0.56, 0.32] }
+    }
+    case 'hew':
+      return {
+        stoop: 0.22,
+        crouch: 0,
+        gaze: 0,
+        right: [0.06, 0.5 + 0.28 * swing, 0.22 - 0.06 * swing],
+        left: [0.0, 0.46 + 0.22 * swing, 0.16],
+      }
+    default:
+      return { stoop: 0, crouch: 0, gaze: aim > 0.8 ? 0.3 : 0, right: cr, left: cl }
+  }
+}
 type Mounted = Record<keyof ReturnType<typeof cavalry>, Part>
 type Mount = Pick<Mounted, 'neck' | 'tail' | 'haunch' | 'fore' | 'horse' | 'leg' | 'hoof'>
 type Gait = 'walk' | 'trot' | 'canter'
@@ -887,6 +1041,11 @@ export class People {
   private wield?: Wield
   private crouch = 0
   private stoop = 0
+  /** Feet on boards or a ladder at this height instead of the ground, for the next figure only. */
+  private perch = NaN
+  /** Rungs climbed: both feet on the ladder, lifted in turn. Negative on the ground. */
+  private climbing = -1
+  private tools?: Record<'hammer' | 'mallet' | 'trowel' | 'peg' | 'block' | 'beam' | 'shingles' | 'mortar', Part>
   /** Head raised (positive) or lowered for the next figure only. */
   private gaze = 0
   private fall = 0
@@ -1016,6 +1175,16 @@ export class People {
       table: make(S.breadTable(), 2),
     }
     this.cloaks = [0x7a2e2a, 0x3e5a7a, 0x6b5a3a].map(c => make(S.cloak(c), 80))
+    this.tools = {
+      hammer: make(K.hammer(), 16),
+      mallet: make(K.mallet(), 8),
+      trowel: make(K.trowel(), 16),
+      peg: make(K.peg(), 8),
+      block: make(K.block(), 16),
+      beam: make(K.beam(), 16),
+      shingles: make(K.shingles(), 16),
+      mortar: make(K.mortar(), 16),
+    }
     const arrow = new Kit()
     arrow.box(0, 0, 0, 0.028, 0.028, 0.776, Dark)
     arrow.box(0, 0, -0.334, 0.071, 0.036, 0.107, Cream)
@@ -1255,13 +1424,16 @@ export class People {
     travelled?: number,
     infantry = false
   ) {
-    const { who, small, seated, lit, wield, crouch, stoop, fall, crest, gaze } = this
+    const { who, small, seated, lit, wield, crouch, stoop, fall, crest, gaze, perch, climbing } = this
     let mime = this.mime,
       since = 9
     this.who = 0
     this.small = this.seated = this.lit = false
     this.mime = this.wield = this.crest = undefined
     this.crouch = this.stoop = this.fall = this.gaze = 0
+    this.perch = NaN
+    this.climbing = -1
+    const perched = !Number.isNaN(perch)
     const guest = who && this.roster.guests.length ? this.roster.guest(who) : undefined
     if (guest) {
       guest.seen = this.frameNo
@@ -1285,7 +1457,7 @@ export class People {
         travelled = guest.walked
       }
     }
-    const y = soldier?.entrance ? this.land.soldierY(soldier) : this.land.walk(p[0], p[1])
+    const y = perched ? perch : soldier?.entrance ? this.land.soldierY(soldier) : this.land.walk(p[0], p[1])
     const distance = (this.eye.x - p[0]) ** 2 + (this.eye.z - p[1]) ** 2 + (this.eye.y - y - 0.53) ** 2
     if (distance > this.range) return
     this.crowd.push(p[0], p[1])
@@ -1415,12 +1587,24 @@ export class People {
         this.kit.boot.joint(0.081 * d, hipHeight - 0.013, 0.199, 0.085 * d, hipHeight - 0.208, 0.231, 0.199)
         this.kit.shoe.emit(0.085 * d, hipHeight - 0.208, 0.231, 0, d * 0.21)
       }
+    else if (climbing >= 0)
+      // On the rungs: both feet ahead, lifted one after the other.
+      for (const d of [1, -1])
+        this.plant(
+          d,
+          d * 0.085,
+          0.1 * (0.5 + 0.5 * Math.sin(climbing * Math.PI + (d > 0 ? 0 : Math.PI))),
+          drop,
+          0,
+          !!clothes.skirt,
+          0
+        )
     else
       for (const d of [1, -1]) {
         const up = 0.069 * walking * Math.max(0, d * lift) ** 1.39
         let slant = 0,
           pitch = 0
-        if (!soldier?.entrance && distance < 22 * 22) {
+        if (!soldier?.entrance && !perched && distance < 22 * 22) {
           const x = p[0] + scale * d * (0.061 * Math.cos(yaw) + stride * Math.sin(yaw))
           const z = p[1] + scale * d * (stride * Math.cos(yaw) - 0.061 * Math.sin(yaw))
           const height = this.land.walk(x, z)
@@ -3265,6 +3449,122 @@ export class People {
     } else return
     this.draw(at, yaw, t, 0, n, undefined, undefined, 0, garb)
   }
+  /** The masons on a building site, each where masons.ts puts him at this
+   * moment of the build: body, hands, tool and load from his task. */
+  private builders(b: Building, side: number, i: number, t: number, subtick: number, n0: number) {
+    if ((this.eye.x - b.at[0]) ** 2 + (this.eye.z - b.at[1]) ** 2 > this.range) return
+    if (b.waits) return
+    const done = clamp(progress(b) + subtick / Math.max(1, b.duration))
+    const yaw = facing(b, i, side)
+    const floor = this.land.y(b.at[0], b.at[1]) + 0.035
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw)
+    // Where the one who walked here came onto the site, in the house's frame.
+    const road = this.steps[side]?.[i]
+    const end = road?.length ? road[road.length - 1] : undefined
+    const entry: [number, number] | undefined = end && [
+      c * (end[0] - b.at[0]) - s * (end[1] - b.at[1]),
+      s * (end[0] - b.at[0]) + c * (end[1] - b.at[1]),
+    ]
+    const p = plot(b.kind)
+    // The sawhorse with its log stands at the back of every site.
+    const horse = project(b.at, yaw, p.horse[0], p.horse[1])
+    frame(horse[0], this.land.walk(horse[0], horse[1]), horse[1], yaw)
+    this.craft.horse.emit()
+    for (let j = 0; j < crew(b.kind); j++) {
+      const q = mason(b, i, j, done, entry)
+      const at = project(b.at, yaw, q.x, q.z)
+      const n = n0 + j * 4
+      const height = q.perched ? floor + q.y : this.land.walk(at[0], at[1])
+      if (!this.group.figure(at[0], height + 0.55, at[1], 1.6)) continue
+      if (q.perched) this.perch = floor + q.y
+      this.who = j === 0 ? personKey(Group.worker, side * 1000 + i) : 0
+      // The swing follows masons.ts (q.n), so hearing.ts strikes with it.
+      const tool = this.work(q, t, q.n)
+      this.draw(
+        at,
+        yaw + q.yaw,
+        t,
+        q.pace,
+        n,
+        undefined,
+        undefined,
+        0,
+        this.garb('mason', i + j) ?? undefined,
+        1,
+        0,
+        tool,
+        q.task === 'walk' ? q.travelled : undefined
+      )
+    }
+  }
+  /** Body and hands for a task. Sets stoop, crouch, gaze and the wield for
+   * the next figure; returns a tool the figure code holds by itself. */
+  private work(q: Pose, t: number, n: number): Tool | undefined {
+    const T = this.tools!
+    const k = smooth(clamp(q.since / 0.35))
+    const now = stance(q.task, q, t, n),
+      was = k < 1 ? stance(q.before, { ...q, since: 99, length: 1 }, t, n) : now
+    this.stoop = mix(was.stoop, now.stoop, k)
+    this.crouch = mix(was.crouch, now.crouch, k)
+    this.gaze = mix(was.gaze, now.gaze, k)
+    if (q.task === 'climb') this.climbing = q.rungs
+    if (q.task === 'measure') return 'measure'
+    if (q.task === 'look') {
+      this.mime = Math.sin(t * 0.3 + n) > 0.2 ? 'hips' : 'think'
+      return undefined
+    }
+    const load = shown(q)
+    if (q.task === 'walk' && load === 'none' && q.tool === 'none') return undefined
+    const lw = (x: number, y: number, z: number, lean: number, drop: number): V3 => {
+      // From the figure's own upright frame into the leaned one the hands use.
+      const h = y + drop - 0.458,
+        cl = Math.cos(lean),
+        sl = Math.sin(lean)
+      return [x, h * cl + z * sl + 0.458, -h * sl + z * cl]
+    }
+    this.wield = (_strike, _breathing, advance, lean, drop) => {
+      const target = (v: V3 | null) => v && lw(v[0], v[1], v[2], lean, drop)
+      let right = now.right,
+        left = now.left
+      if (k < 1) {
+        right = right && was.right ? lerp3(was.right, right, k) : right
+        left = left && was.left ? lerp3(was.left, left, k) : left
+      }
+      // Walking with nothing but a tool: the arms swing, the tool in the right hand.
+      if (q.task === 'walk' && load === 'none') right = [0.173, 0.388, 0.041 - 0.118 * advance]
+      const r = target(right),
+        l = target(left)
+      // Loads sit between the hands or on the shoulder.
+      if (load === 'stone' && r && l && (q.task !== 'climb' || !l)) {
+        const m = lerp3(r, l, 0.5)
+        T.block.emit(m[0], m[1] + 0.02, m[2] + 0.03, -lean)
+      } else if (load === 'stone' && l) T.block.emit(l[0] + 0.02, l[1] + 0.08, l[2] - 0.03, -lean)
+      if (load === 'beam' && r) {
+        const across =
+          q.task === 'lift' || q.task === 'set' ? 1 - smooth(clamp(Math.abs(q.since / q.length - 0.5) * 4 - 0.6)) : 0
+        T.beam.emit(r[0] - 0.03, r[1] + 0.06, r[2] - 0.08, -lean, (Math.PI / 2) * across)
+      }
+      if (load === 'shingles' && l) T.shingles.emit(l[0] + 0.03, l[1] + 0.07, l[2] - 0.04, -lean)
+      if (load === 'bucket' && r) T.mortar.emit(r[0], r[1], r[2], -lean)
+      if (r && load !== 'beam' && load !== 'bucket') {
+        const swing = Math.max(0, Math.sin(t * 4.8 + n)) ** 0.45
+        const held = q.task === 'climb' ? 'none' : q.tool
+        if (held === 'hammer' || held === 'mallet') {
+          const striking = q.task === 'tap' || q.task === 'peg' || q.task === 'nail'
+          const rx = striking ? (q.task === 'nail' ? 1.35 : 1.75) - 1.9 * swing : 0.35
+          ;(held === 'hammer' ? T.hammer : T.mallet).emit(r[0], r[1], r[2], rx - lean)
+        } else if (held === 'trowel') T.trowel.emit(r[0], r[1], r[2], 1.2 - lean)
+        else if (held === 'axe')
+          this.gear.axe.emit(r[0], r[1], r[2], (q.task === 'hew' ? 1.9 - 2.2 * swing : 0.3) - lean)
+        else if (held === 'saw') this.craft.saw.emit(r[0], r[1], r[2], 0.06 - lean * 0.3)
+        else if (held === 'hoe') this.craft.paddle.emit(r[0], r[1], r[2], -0.75 - lean)
+        if (q.task === 'peg' && l) T.peg.emit(l[0], l[1], l[2], -lean)
+      }
+      return [r, l]
+    }
+    return undefined
+  }
   /** Rain from the painter, snow and storms by the rules (`realm.sky`). */
   private weather(state: State) {
     const r = state.realm,
@@ -4153,26 +4453,23 @@ export class People {
           )
         }
         this.who = who
-        if (b.phase === 'building') {
-          const a = t * 0.95
-          if (b.kind === 'gable') {
-            const yaw = b.bearing ?? 0
-            this.draw(
-              project(b.at, yaw, 0.49 * Math.sin(a), 1.52),
-              yaw + Math.PI,
-              t,
-              0.25,
-              n,
-              undefined,
-              undefined,
-              0,
-              undefined,
-              1,
-              0,
-              'hammer'
-            )
-          } else this.draw([b.at[0] + Math.cos(a) * 1.851, b.at[1] + Math.sin(a) * 1.84], -a, t, 1, n)
-        }
+        if (b.phase === 'building' && b.kind === 'gable') {
+          const yaw = b.bearing ?? 0
+          this.draw(
+            project(b.at, yaw, 0.49 * Math.sin(t * 0.95), 1.52),
+            yaw + Math.PI,
+            t,
+            0.25,
+            n,
+            undefined,
+            undefined,
+            0,
+            undefined,
+            1,
+            0,
+            'hammer'
+          )
+        } else if (b.phase === 'building') this.builders(b, side, i, t, tick - state.tick, n)
         // Without grain or orders the hands go to the hips.
         const idle = b.phase === 'waiting' || (b.phase === 'working' && !b.on)
         if (idle && b.kind !== 'house' && b.kind !== 'gable') {

@@ -423,18 +423,20 @@ fn years_keep_turning_without_a_forced_ending() {
             if chart(&g).decree.is_some() {
                 assert!(g.command(0, Command::Deed { deed: decision }).is_err());
             }
-            let q = chart(&g)
+            // Some seasons only the watch and the escorts ask for help.
+            if let Some(q) = chart(&g)
                 .petitions
                 .iter()
                 .find(|q| q.task != Errand::Watch && q.task != Errand::Escort)
-                .unwrap()
-                .clone();
-            let _ = g.command(
-                0,
-                Command::Deed {
-                    deed: Deed::Accept { id: q.id },
-                },
-            );
+                .cloned()
+            {
+                let _ = g.command(
+                    0,
+                    Command::Deed {
+                        deed: Deed::Accept { id: q.id },
+                    },
+                );
+            }
             assert!(g.winner.is_none());
             g = Game::restore(&g.snapshot()).unwrap();
         }
@@ -821,7 +823,13 @@ fn five_seals() -> Game {
     join(&mut g, 2, 11, [-61., 72.8]);
     assert!(chart(&g).visits[14].known);
     deed(&mut g, Deed::Pilgrimage { place: 14 });
-    g.step(155 * HZ);
+    // The pilgrims are home with their badge in about two and a half minutes.
+    for _ in 0..240 {
+        if chart(&g).parish.badges[14] > 0 {
+            break;
+        }
+        g.step(HZ);
+    }
     assert!(chart(&g).parish.badges[14] > 0);
     g.towns[0].stock[COINS] = 40;
     for _ in 0..15 {
@@ -1124,7 +1132,7 @@ fn the_early_gate_cannot_lock_the_last_worker_out_of_the_quarry() {
     // No passive income beyond the two fieldstones for a cottage.
     assert_eq!(g.towns[0].stock[STONE], 2);
     order(&mut g, Kind::House, [-6.5, 2.5]);
-    g.step(32 * HZ);
+    g.step(48 * HZ);
     assert_eq!(g.towns[0].homes, 14);
     order(&mut g, Kind::Quarry, [-13., -15.]);
     g.step(65 * HZ);
@@ -1144,7 +1152,7 @@ fn without_a_free_bed_the_families_also_gather_the_fifth_log() {
         order(&mut g, kind, at);
     }
     assert_eq!(g.towns[0].residents, 10);
-    g.step(90 * HZ);
+    g.step(110 * HZ);
     assert_eq!(g.towns[0].stock[WOOD], 5);
     order(&mut g, Kind::House, [-6.5, 0.5]);
     g.step(60 * HZ);

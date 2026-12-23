@@ -65,7 +65,13 @@ fn every_commission_introduces_what_the_next_one_needs() {
             g.command(0, Command::Deed { deed }).unwrap();
         }
         build(&mut g, kind, at);
-        for _ in 0..wait {
+        // The masons take their time: wait as long as planned, and on until
+        // the last site is done.
+        let busy = |g: &Game| g.towns[0].buildings.iter().flatten().any(|b| !b.built());
+        for k in 0..wait + 240 {
+            if k >= wait && !busy(&g) {
+                break;
+            }
             g.step(HZ);
             let news = g.log.iter().filter(|n| n.tick > seen);
             told.extend(news.map(|n| n.text.clone()));

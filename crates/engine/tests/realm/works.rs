@@ -181,6 +181,8 @@ fn a_church_needs_a_master_and_the_material_for_every_stage() {
 #[test]
 fn a_watch_beyond_the_household_wants_its_wages() {
     let mut g = wealthy();
+    // No raid keeps the watch at its post on pay day.
+    g.next_wave = u32::MAX;
     for _ in 0..3 {
         bid(&mut g, Command::Order { job: Job::Spear });
     }
@@ -198,6 +200,7 @@ fn a_watch_beyond_the_household_wants_its_wages() {
             t.step(120 * HZ - 1 - t.tick % (120 * HZ));
             t.towns[0].stock[COINS] = coins;
             t.realm.as_mut().unwrap().feuds.next = u32::MAX;
+            t.next_wave = u32::MAX;
             t.step(1);
         }
     }

@@ -134,7 +134,9 @@ fn hunger_comes_in_steps_and_there_is_a_way_back() {
         .unwrap_err();
     assert!(e.contains("Magen"), "{e}");
     assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
-    fed(&mut g, 45 * 7);
+    // One family comes back at a time, the last some while after the
+    // hunger has gone.
+    fed(&mut g, 45 * 8);
     assert_eq!((g.towns[0].hunger, gone(&g)), (0, 0));
     assert_eq!(g.towns[0].residents, people);
 }
