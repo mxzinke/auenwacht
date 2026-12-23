@@ -94,6 +94,10 @@ export class SunShade {
     this.touched = true
     this.running = false
   }
+  /** A map is being drawn, a slice in every picture. */
+  get busy() {
+    return this.running
+  }
   get wanting() {
     return this.touched && !this.running
   }

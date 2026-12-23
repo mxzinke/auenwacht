@@ -187,7 +187,7 @@ test('Hülle und alle Scheiben bleiben im selben Bereich, direkt und über den W
     distanceModel(mesh, 1)
     const [shell, pane] = shape.groups
     const offsets = levels.get(shape)!
-    expect(offsets).toHaveLength(5)
+    expect(offsets).toHaveLength(6)
     const check = (level: number) => {
       const start = offsets[level],
         end = offsets[level + 1]

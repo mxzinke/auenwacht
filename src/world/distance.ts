@@ -51,7 +51,7 @@ export function outcrop(g: T.BufferGeometry, fraction: number, error: number) {
   return g
 }
 const center = new T.Vector3()
-function distance(mesh: T.Mesh, eye: T.Vector3) {
+export function distance(mesh: T.Mesh, eye: T.Vector3) {
   const g = mesh.geometry
   if (!g.boundingSphere) g.computeBoundingSphere()
   const d = center.copy(g.boundingSphere!.center).applyMatrix4(mesh.matrixWorld).distanceTo(eye)
@@ -62,7 +62,7 @@ function distance(mesh: T.Mesh, eye: T.Vector3) {
 }
 /** Metres up to which a house shows all of its faces, about half and about
  * a quarter. A step must stay below the size of a drawn pixel. */
-const reach = [
+export const reach = [
   [24, 41, 66],
   [28, 47, 75],
   [32, 54, 86],
@@ -125,7 +125,7 @@ export function detail(g: T.BufferGeometry, part: boolean) {
   return ranges
 }
 /** The lake shows a small, rippled picture: coarse models do. */
-const mirrored = (mask: number) => (mask & (1 << mirrorLayer)) !== 0 && !(mask & (1 << eyeLayer))
+export const mirrored = (mask: number) => (mask & (1 << mirrorLayer)) !== 0 && !(mask & (1 << eyeLayer))
 function follow(mesh: T.Mesh, ranges: number[]) {
   const g = mesh.geometry
   const [body, pane] = g.groups

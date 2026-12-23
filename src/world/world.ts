@@ -1,6 +1,17 @@
 import * as T from 'three'
 import { type Catalog, type Point, type State, type Building, built, clamp, mix, radius } from '../state'
-import { paintKit, primer, heraldry, surfaceLevel, surfacesOf, glassOf, wardrobe, type Cover } from './materials'
+import {
+  paintKit,
+  primer,
+  heraldry,
+  surfaceLevel,
+  surfacesOf,
+  glassOf,
+  townPaint,
+  wardrobe,
+  type Cover,
+} from './materials'
+import { Quarters } from './quarters'
 import { bridge, boundary } from './castle'
 import { ramparts, wearOf, type Rampart } from './rampart'
 import { wallPick } from './wallPicks'
@@ -21,7 +32,7 @@ import {
 import { distanceModel, prepareParts } from './distance'
 import { Land, type Pane } from './land'
 import { Hearths, type Hearth } from './hearths'
-import { GroundPatches, bodyLayer, occluderLayer, sunLayer } from './visibility'
+import { GroundPatches, bodyLayer, ghostLayer, occluderLayer, sunLayer } from './visibility'
 import { Stand, type Aperture } from './stands'
 import { water, WaterMirror } from './water'
 import { sails } from './houses'
@@ -79,6 +90,7 @@ const ahead = new T.Vector3(),
 const ndc = new T.Vector2()
 const drawing = new T.Vector2()
 const ray = new T.Raycaster()
+ray.layers.enable(ghostLayer)
 
 function plumeTexture() {
   const c = document.createElement('canvas')
@@ -246,6 +258,8 @@ export class World {
   readonly air: Air
   readonly material: ReturnType<typeof paintKit>
   private readonly plinth: ReturnType<typeof cutaway>
+  private readonly town: T.Material
+  readonly quarters: Quarters
   private readonly solidDepth: T.MeshDepthMaterial
   readonly surfaces: ReturnType<typeof surfacesOf>
   private surfaceVersion = 0
@@ -378,6 +392,7 @@ export class World {
     progress(7, 'Die Ortschaften werden bezogen')
     await pause()
     await slices(world.rebuild(state, false, first?.packet))
+    await slices(world.quarters.ready())
     await Promise.all([world.paints.decoded, world.surfaces.ready])
     // Upload the largest maps before the first full draw. Yield between
     // allocations, especially when the driver emulates mip generation.
@@ -429,6 +444,9 @@ export class World {
     this.candlelight = this.ink.candlelight
     this.material = this.ink.material
     this.plinth = cutaway(this.material)
+    this.town = townPaint(this.material)
+    this.quarters = new Quarters(this.material, this.town)
+    this.structures.add(this.quarters)
     this.solidDepth = new T.MeshDepthMaterial({ side: T.DoubleSide, map: this.material.map })
     this.surfaces = surfacesOf(this.material)
     this.paints = new FloraPaint(this.material, this.air.uniforms.uWind)
@@ -1227,6 +1245,7 @@ export class World {
         this.models.delete(id)
       }
     this.structures.updateMatrixWorld()
+    if (!this.pass.software) this.quarters.sync([...this.models.values()].map(m => m.children[0] as T.Mesh))
     // The crown and bole sit in a separate wind-animated mesh above the bench.
     if (this.court?.boundary.isEmpty()) this.court.boundary.setFromObject(this.court)
     for (const group of this.models.values())
@@ -1338,7 +1357,7 @@ export class World {
   private flooded = false
   private dress() {
     this.landscape.dress(this.cover, this.flooded)
-    surfaceLevel(this.material, this.detail.craft, this.pass.software, this.cover, this.plinth)
+    surfaceLevel(this.material, this.detail.craft, this.pass.software, this.cover, this.plinth, this.town)
   }
   private seasons?: T.Group
   private rehearse() {
@@ -1920,6 +1939,8 @@ export class World {
       this.pass.invalidate()
       this.shade.touch()
     }
+    // Only between two maps of the shadows, or a house could be missing in one.
+    if (!software && !this.shade.busy) this.quarters.update(this.camera.position, this.detail.craft)
     const navigating = software ? changes || performance.now() < this.movingUntil : changes
     this.sunshine(t, angle, night)
     this.candles(t)
@@ -2108,6 +2129,7 @@ export class World {
     this.undress()
     this.solidDepth.dispose()
     this.plinth.dispose()
+    this.town.dispose()
     this.material.dispose()
     this.horizon.material.dispose()
     this.landscape.shore.dispose()

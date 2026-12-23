@@ -110,6 +110,7 @@ export function prepare(world: World, index: number) {
   const { name, ...camera } = views[index]
   Object.assign(world.goal, camera)
   world.updateCamera(0, true)
+  for (const _ of world.quarters.ready());
   if (name === 'Tiefschnee') {
     // Start with snow already settled, without the studio forecast that
     // bypasses the chronicle's sky. Otherwise it takes 22 s to accumulate.

@@ -237,13 +237,18 @@ export function paintKit(
     // Pick the pane at the vertices. At an antialiased edge the interpolated
     // fragment UV may extrapolate into another cell of the texture atlas.
     shader.vertexShader =
+      '#ifdef TOWN\nattribute float aBase;\n#endif\n' +
       'uniform vec4 uCandles[8]; uniform float uSnow,uLamplight; varying float vPane,vRoof,vBase,vCap,vWarm; varying vec4 vPlace;\n' +
       shader.vertexShader
         .replace(
           '#include <begin_vertex>',
           `${blanket}
         vCap=step(1.,uv.x);
-        vBase=position.y;
+        #ifdef TOWN
+          vBase=aBase;
+        #else
+          vBase=position.y;
+        #endif
         #ifdef USE_INSTANCING
           vPlace=vec4(position,-1.);
         #else
@@ -341,12 +346,20 @@ export function surfaceLevel(
   const { house, pane } = programs(craft, software, cover)
   if (house.RELIEF) relief.value = surfaces.relief()
   for (const m of [material, glass, ...copies]) {
-    const want = m === glass ? pane : house
+    const want = m === glass ? pane : m.userData.town ? { ...house, TOWN: 1 } : house
     if (JSON.stringify(want) !== JSON.stringify(m.defines)) {
       m.defines = { ...want }
       m.needsUpdate = true
     }
   }
+}
+/** The same paint for whole quarters, whose houses share one mesh: how high
+ * above its own ground a corner lies then comes with the corner. */
+export function townPaint(material: T.Material) {
+  const copy = material.clone()
+  copy.onBeforeCompile = material.onBeforeCompile
+  copy.userData.town = true
+  return copy
 }
 /** Small stand-ins that keep the programs of the other seasons compiled. The
  * first snow must not stop the picture. */
@@ -359,13 +372,14 @@ export function wardrobe(material: T.Material, craft: number, software: boolean)
     const { house, pane } = programs(craft, software, cover)
     for (const [from, defines] of [
       [material, house],
+      [material, { ...house, TOWN: 1 }],
       [glass, pane],
     ] as const) {
       const copy = from.clone()
       copy.onBeforeCompile = from.onBeforeCompile
       copy.defines = { ...defines }
       const things = [new T.Mesh(block, copy)]
-      if (from === material) {
+      if (defines === house) {
         const plain = new T.InstancedMesh(block, copy, 1),
           tinted = new T.InstancedMesh(block, copy, 1)
         tinted.setColorAt(0, new T.Color())

@@ -12,7 +12,9 @@ export const sunLayer = 3,
   /** The bodies of the houses, whose depth is drawn ahead of their colour. */
   bodyLayer = 8,
   /** Crowns: many cards of leaves behind each other. Their depth goes first too. */
-  crownLayer = 9
+  crownLayer = 9,
+  /** Never drawn, only met by the pointer: a house shown by its quarter. */
+  ghostLayer = 10
 
 /** -1 outside, 0 touching a plane, 1 wholly inside. Only the middle
  * case needs individual tests for the members of a bounded group. */
