@@ -11,6 +11,7 @@ import {
   lastCopy,
   passage,
   recover,
+  volumes,
 } from './chronicle'
 import { requestedStory, stories } from './stories'
 import { hearing } from './hearing'
@@ -27,6 +28,7 @@ import {
   desktop,
 } from './engine'
 import type { DirectGame, Letter } from './letters'
+import { portray } from './portraits'
 import { Gate, forget, invitation, type Ticket } from './gate'
 import { Edition } from './edition'
 import { Cadence } from './cadence'
@@ -221,6 +223,7 @@ export class App {
   readonly lots = new Lots(this)
   private erase = -1
   private reconnectSince = 0
+  private portrayed = { volume: '', at: 0 }
   /** The player knows that the host has been silent for long. */
   stranded = false
   get town() {
@@ -1027,6 +1030,7 @@ export class App {
       !!this.following,
       sun.angle
     )
+    this.portray(now)
     this.folk.frame()
     if (this.vogt.hush(now) || plotHush(now)) this.hud.draw()
     this.hud.paint()
@@ -1037,6 +1041,17 @@ export class App {
       this.lastListen = now
       this.sound.setScene(river, battle, this.night, near, around)
     }
+  }
+  /** A picture for the shelf now and then, and a fresh one when a book opens. */
+  private portray(now: number) {
+    if (this.intro || this.net || this.room || this.tool || this.graphicsLost || !this.savedAt) return
+    if (this.portrayed.volume !== this.volume) this.portrayed = { volume: this.volume, at: now - 170000 }
+    if (now - this.portrayed.at < (this.modal ? 20000 : 180000)) return
+    this.portrayed.at = now
+    void portray(this.world.canvas, this.volume, volumes()).then(
+      () => this.modal === 'restore' && this.hud.draw(),
+      () => {}
+    )
   }
   /** Villagers speak where they stand. */
   voice(id: string, at: Point) {

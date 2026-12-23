@@ -66,6 +66,8 @@ export function discard(slot: number) {
   else if (slot > 1) write(SHELF, JSON.stringify(archives().filter((_, i) => i !== slot - 2)))
   if (desktop && id && !books().some(b => annotated(b) === id)) void invoke('forget_chronicle', { volume: id })
 }
+/** The volumes that still lie somewhere on the shelf. */
+export const volumes = () => new Set(books().flatMap(b => annotated(b) ?? []))
 const annotated = (raw: string | null) => {
   try {
     return raw ? annotations(raw).id : undefined
@@ -142,7 +144,7 @@ export function summary(
       date && !Number.isNaN(date.valueOf())
         ? date.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })
         : ''
-    return { name: stronghold(s), detail: state + ' · ' + time(s.tick), stamp }
+    return { id: annotations(data).id, name: stronghold(s), detail: state + ' · ' + time(s.tick), stamp }
   } catch {
     return
   }

@@ -20,6 +20,7 @@ import { canExchange } from '../letters'
 import { time } from '../state'
 import { action, escape, iconBtn, svg, symbol, toggle, help as info, type Sign } from './icons'
 import { books, canBind, SHELVES, summary } from '../chronicle'
+import { portrait } from '../portraits'
 
 const releases = 'https://github.com/mxzinke/auenwacht/releases/latest'
 const modeNames = {
@@ -74,12 +75,13 @@ function library(a: App) {
         button('drop-book:' + i, 'Löschen', true, 'trash') +
         '</div>'
       )
+    const view = portrait(page.id)
     return (
       '<div class="volume">' +
       action(
         'load:' + i,
         page.name + ' · ' + caption,
-        svg('book') +
+        (view ? '<img class="view" src="' + view + '" alt="">' : '<i class="view">' + svg('book') + '</i>') +
           '<span><b>' +
           escape(page.name) +
           '</b><small>' +

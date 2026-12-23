@@ -803,8 +803,16 @@ input[type='range']::-moz-range-thumb {
   display: flex;
   align-items: center;
 }
-.volume .item > .sign:first-child {
+.volume .view {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 96px;
+  height: 60px;
+  border-radius: 8px;
   color: var(--accent);
+  background: var(--veil);
+  object-fit: cover;
 }
 .scenarios .relic {
   width: 46px;
