@@ -26,11 +26,11 @@ fn new_game(
     land: String,
     save: Option<String>,
     seed: Option<u32>,
-    trial: Option<u8>,
+    calm: Option<bool>,
 ) -> Result<String, String> {
     let seed = seed.unwrap_or_default();
     let game = if mode == "realm" && save.is_none() {
-        founded(seed, trial.unwrap_or(1))
+        founded(seed, calm.unwrap_or_default())
     } else {
         configured_with(&mode, &land, seed, save.as_deref())?
     };
@@ -136,6 +136,9 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             chronicle::save_chronicle,
+            chronicle::keep_chronicle,
+            chronicle::kept_chronicles,
+            chronicle::forget_chronicle,
             new_game,
             game_catalog,
             game_frame,

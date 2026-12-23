@@ -313,7 +313,7 @@ impl Realm {
         let year = game.tick / YEAR;
         let dice = (game.seed ^ year.wrapping_mul(0x9e37_79b9)).wrapping_mul(0x85eb_ca6b);
         let dice = (dice ^ (dice >> 15)) % 100;
-        let lean = LEAN[usize::from(game.trial.min(2))];
+        let lean = self.tide.of(LEAN);
         let old = self.diet.crop;
         self.diet.crop = match dice {
             n if n < lean && old >= 0 => -1,

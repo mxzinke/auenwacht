@@ -89,7 +89,6 @@ fn a_new_barn_spares_the_carriers_the_long_way() {
 #[test]
 fn hunger_comes_in_steps_and_there_is_a_way_back() {
     let mut g = town(&[Kind::Mason, Kind::Farm]);
-    g.trial = 1;
     g.tick += 960 * HZ;
     let people = g.towns[0].residents;
     let open = spot(&g, Kind::Weaver);
@@ -242,7 +241,7 @@ fn an_older_chronicle_finds_its_deeds_in_leaf() {
 fn storks_and_cocks_foretell_the_harvest() {
     let mut seen = [0; 3];
     for seed in 0..40 {
-        let mut g = founded(seed, 1);
+        let mut g = founded(seed, false);
         for year in 1..3 {
             let old = chart(&g).diet.crop;
             g.tick = year * 960 * HZ + 59 * HZ;

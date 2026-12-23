@@ -19,6 +19,8 @@ fn found() -> Game {
     g.realm.as_mut().unwrap().plots.next = u32::MAX;
     // So does the weather, in sky.rs.
     g.realm.as_mut().unwrap().sky.until = u32::MAX;
+    // A proven lord meets the usual measure from the first day on.
+    g.realm.as_mut().unwrap().tide = hard_times();
     g
 }
 /// The first four commissions are done, so the robbers may come.
@@ -29,6 +31,14 @@ fn settled() -> Game {
 }
 fn chart(g: &Game) -> &Realm {
     g.realm.as_ref().unwrap()
+}
+/// A lord who has won everything lately. Even a mild winter bites him.
+fn hard_times() -> Tide {
+    Tide {
+        skill: 100,
+        streak: 6,
+        ..Tide::default()
+    }
 }
 fn go(g: &mut Game, to: [f32; 2]) {
     g.command(
@@ -802,6 +812,8 @@ fn dispatch(g: &mut Game, house: usize, option: usize) {
 }
 fn five_seals() -> Game {
     let mut g = village();
+    // Two years on the road. Hard times would tell another story.
+    g.realm.as_mut().unwrap().tide = Tide::default();
     protect(&mut g, 0);
     deed(&mut g, Deed::Accept { id: 1 });
     deed(&mut g, Deed::Alliance { house: 0 });
@@ -972,6 +984,8 @@ fn three_households_and_the_games_pay_once_per_term() {
     }
     deed(g, Deed::Tourney);
     for _ in 0..3 {
+        // What the kitchen has left depends on two years of robbers.
+        g.towns[0].stock[BREAD] = g.towns[0].stock[BREAD].max(20);
         deed(g, Deed::Charter { option: 0 });
         g.step(240 * HZ);
         assert_eq!(Game::restore(&g.snapshot()).unwrap(), *g);

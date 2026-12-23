@@ -26,7 +26,7 @@ import { seals, estate, strip, capacity, errandLink, wax } from './diet'
 import { pile } from './post'
 import { office } from './doors'
 import { today, yearOf } from './calendar'
-import { trialName } from './trial'
+import { temperName } from './temper'
 import { greatWork, material, castleLabour } from './works'
 import { greatIssue } from './build'
 
@@ -314,7 +314,7 @@ function guide(a: App) {
   const fort = points.find(({ p }) => p.kind === 'ruin')
   const t = r.standing
   return (
-    band(escape(t.name), 'Ansehen ' + r.renown + ' · ' + trialName(a.state.trial)) +
+    band(escape(t.name), 'Ansehen ' + r.renown + temperName(a.state)) +
     (t.next
       ? card(
           svg('crown') + ' ' + escape(t.next),

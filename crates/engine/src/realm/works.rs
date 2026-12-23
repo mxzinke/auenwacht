@@ -283,11 +283,7 @@ impl Realm {
             .collect();
         pay.sort();
         let due: u32 = pay.iter().skip(HOUSEHOLD).sum();
-        if game.trial == 0 {
-            due.div_ceil(2)
-        } else {
-            due
-        }
+        if game.calm { due.div_ceil(2) } else { due }
     }
     fn payday(&mut self, game: &mut Game) {
         // The canons need a cask for the altar. They are generous about it.

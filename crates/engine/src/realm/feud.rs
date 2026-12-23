@@ -67,7 +67,7 @@ const LORDS: [Lord; 5] = [
         oath: "Herzog Ottokar legt sein Schwert vor Euch nieder. Die Mark hat keinen Feind mehr, der schreiben kann.",
     },
 ];
-/// Letter to letter, by severity.
+/// Letter to letter, in quiet, usual and hard times.
 const REST: [u32; 3] = [430 * HZ, 310 * HZ, 220 * HZ];
 /// Letter to march.
 const NOTICE: [u32; 3] = [220 * HZ, 165 * HZ, 125 * HZ];
@@ -76,7 +76,7 @@ pub(super) const MUSTER: u32 = 55 * HZ;
 /// Beer or wine enough for a whole camp.
 const TOAST: [(usize, u32); 2] = [(BEER, 20), (WINE, 10)];
 /// What is left of a man the morning after, in percent.
-const SOBER: [u32; 3] = [75, 75, 85];
+const SOBER: u32 = 75;
 const SIEGE: u32 = 210 * HZ;
 const ROUT: u32 = 16 * HZ;
 
@@ -276,7 +276,6 @@ impl Realm {
 
     pub(super) fn feud_step(&mut self, game: &mut Game) {
         self.rout(game);
-        let trial = usize::from(game.trial.min(2));
         if self.feuds.current.is_none() {
             if self.feuds.foes.iter().all(|f| f.sworn) {
                 self.feuds.next = 0;
@@ -285,18 +284,18 @@ impl Realm {
             if self.feuds.next == 0 {
                 // Fame travels slowly. Nobody robs a man without a market.
                 if self.chapter >= 8 || game.tick >= YEAR + YEAR / 4 {
-                    self.feuds.next = game.tick + [120, 75, 40][trial] * HZ;
+                    self.feuds.next = game.tick + self.tide.of([120, 75, 40]) * HZ;
                 }
                 return;
             }
             if game.tick >= self.feuds.next && self.attack.is_none() {
-                self.declare(game, trial);
+                self.declare(game);
             }
             return;
         }
         let f = self.feuds.current.as_ref().unwrap();
         match f.stage {
-            Advance::Declared if game.tick + MUSTER >= f.arrives => self.gather(game, trial),
+            Advance::Declared if game.tick + MUSTER >= f.arrives => self.gather(game),
             Advance::Gathered => {
                 let fallen = self.broken(game);
                 if fallen {
@@ -322,7 +321,35 @@ impl Realm {
         }
     }
 
-    fn declare(&mut self, game: &mut Game, trial: usize) {
+    /// From one letter to the next.
+    fn peace(&self, game: &Game) -> u32 {
+        self.tide.of(REST) * (1 + u32::from(game.calm))
+    }
+    /// The lord changes his mind about what kind of march this is. A feud
+    /// that is still a piece of paper is forgotten along the way.
+    pub(super) fn ease(&mut self, game: &mut Game, on: bool) {
+        if game.calm == on {
+            return;
+        }
+        game.calm = on;
+        self.tide.afresh();
+        self.tide.turn(game.tick, on);
+        let f = &mut self.feuds;
+        if on && let Some(c) = f.current.take_if(|f| f.stage == Advance::Declared) {
+            f.next = game.tick + 2 * REST[0];
+            self.record(
+                game,
+                format!(
+                    "Landfriede! {} bläst die Fehde ab und tut, als sei es seine Idee gewesen.",
+                    LORDS[c.lord].name
+                ),
+                None,
+                "ready",
+            );
+        }
+    }
+
+    fn declare(&mut self, game: &mut Game) {
         // Two of them are always at odds with you, the milder one first.
         let open: Vec<_> = (0..LORDS.len())
             .filter(|&i| !self.feuds.foes[i].sworn)
@@ -338,16 +365,20 @@ impl Realm {
         // Every year the stakes rise with the walls.
         let years = (game.tick / YEAR) as usize;
         // A neighbour who drills many companies makes the others call up more.
-        let envy = trial.min(1) * (game.army(0).0.saturating_sub(6) / 3).min(4);
+        let heat = self.tide.heat as usize;
+        let envy = (game.army(0).0.saturating_sub(5) * heat / 150).min(6);
         let size = (l.least
             + foe.beaten as usize * 2
             + foe.met.min(2) as usize
-            + trial.min(1) * 2
+            + self.tide.of([0, 2, 3]) as usize
             + envy
-            + (years * (trial + 1) / 3).min(5))
+            + (years * (50 + heat) / 150).min(5))
         .saturating_sub(if foe.smug { 4 } else { 1 })
         .max(2);
-        let host: Vec<_> = l.host.iter().copied().cycle().take(size.min(16)).collect();
+        let most = if game.calm { 3 + lord / 2 } else { 16 };
+        let men = l.host.iter().copied();
+        let men = men.filter(|k| !game.calm || !k.engine());
+        let host: Vec<_> = men.cycle().take(size.min(most)).collect();
         let claims = self.visits.iter().filter(|v| v.claimed).count() as u32;
         // Word of a full treasury travels faster than any messenger.
         let hoard = &game.towns[0].stock;
@@ -357,7 +388,7 @@ impl Realm {
             BREAD,
             4 + 4 * lord as u32 + hoard[BREAD] / 6,
         );
-        let arrives = game.tick + NOTICE[trial];
+        let arrives = game.tick + self.tide.of(NOTICE);
         self.feuds.foes[lord].met += 1;
         self.feuds.count += 1;
         self.feuds.current = Some(Feud {
@@ -409,7 +440,8 @@ impl Realm {
         let lord = f.lord;
         self.feuds.current = None;
         self.feuds.foes[lord].paid += 1;
-        self.feuds.next = game.tick + REST[usize::from(game.trial.min(2))] * 5 / 4;
+        self.tide.note(game.tick, Turn::Ransomed);
+        self.feuds.next = game.tick + self.peace(game) * 5 / 4;
         self.favour.yielded = Some(game.tick);
         self.feuds.write(game.tick, lord, Tone::Paid, EMPTY);
         self.record(
@@ -441,7 +473,6 @@ impl Realm {
         if !wine {
             self.linden.mark(linden::Event::Toast);
         }
-        let share = SOBER[usize::from(game.trial.min(2))];
         if f.stage == Advance::Gathered {
             f.arrives += 15 * HZ;
             f.until += 15 * HZ;
@@ -450,7 +481,7 @@ impl Realm {
                 .iter_mut()
                 .filter(|u| f.attackers.contains(&u.id) && !u.kind.engine())
             {
-                u.hp = (u.hp * share / 100).max(1);
+                u.hp = (u.hp * SOBER / 100).max(1);
             }
         }
         let name = LORDS[f.lord].name;
@@ -463,7 +494,7 @@ impl Realm {
         Ok(())
     }
 
-    fn gather(&mut self, game: &mut Game, trial: usize) {
+    fn gather(&mut self, game: &mut Game) {
         let f = self.feuds.current.as_ref().unwrap();
         let (lord, host) = (f.lord, f.host.clone());
         let from = if lord == 0 {
@@ -501,8 +532,8 @@ impl Realm {
         }
         spots.resize(host.len().max(spots.len()), camp);
         let beaten = self.feuds.foes[lord].beaten;
-        let hp = ([68, 94, 110][trial] + 6 * lord as u32 + 6 * beaten).min(120);
-        let drunk = if f.tipsy { hp * SOBER[trial] / 100 } else { hp };
+        let hp = (self.tide.of([68, 94, 110]) + 6 * lord as u32 + 6 * beaten).min(120);
+        let drunk = if f.tipsy { hp * SOBER / 100 } else { hp };
         let mut ids = vec![];
         for (k, &kind) in host.iter().enumerate() {
             let hp = match kind {
@@ -613,10 +644,23 @@ impl Realm {
 
     fn conclude(&mut self, game: &mut Game, won: bool) {
         let f = self.feuds.current.take().unwrap();
-        let trial = usize::from(game.trial.min(2));
         let name = LORDS[f.lord].name;
         game.raid = self.attack.is_some();
-        self.feuds.next = game.tick + if won { REST[trial] } else { REST[0] };
+        self.tide.note(
+            game.tick,
+            if won {
+                let (stood, fell) = (f.toll.stood.len(), f.toll.fallen.len());
+                Turn::Repelled((fell * 10).div_ceil(stood.max(1)) as u32)
+            } else {
+                Turn::Broken
+            },
+        );
+        self.feuds.next = game.tick
+            + if won {
+                self.peace(game)
+            } else {
+                REST[0].max(self.peace(game))
+            };
         self.feuds.foes[f.lord].smug = !won;
         let home = f.camp.unwrap_or(gate(0));
         let foes = game

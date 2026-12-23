@@ -39,7 +39,7 @@ const taunts = (book as Taunt[]).filter(l => l.voice in lordColours)
 export const stewardLeads = (a: App) => {
   const r = a.state.realm!
   if (r.feuds.current?.plan) return true
-  return r.steward.guard && (a.state.trial === 0 || r.feuds.foes.every(f => !f.beaten && !f.smug))
+  return r.steward.guard && (a.state.calm || r.feuds.foes.every(f => !f.beaten && !f.smug))
 }
 /** In front of the main gate. */
 export const rallyPoint: Point = [-6, -3.8]

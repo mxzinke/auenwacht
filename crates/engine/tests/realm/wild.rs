@@ -11,7 +11,7 @@ fn wild(g: &Game) -> &Wild {
 }
 /// Severe enough that even a mild winter brings them once.
 fn deep_winter(g: &mut Game) {
-    g.trial = 2;
+    g.realm.as_mut().unwrap().tide = hard_times();
     let winter = 7200;
     g.tick = g.tick / 9600 * 9600 + 9600 + winter + 60 * HZ;
     g.next_wave = u32::MAX;

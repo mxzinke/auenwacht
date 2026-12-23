@@ -259,11 +259,12 @@ impl Realm {
         // spawning its enemies. Older and richer estates draw larger bands.
         let wealthy =
             self.visits.iter().filter(|v| v.claimed).count() >= 5 || self.diet.count() >= 3;
-        let bands = 1u8
+        let bands = (1u8
             + ((game.wave + 1) / 4).min(2) as u8
             + u8::from(home)
             + u8::from(wealthy && game.wave >= 4)
-            + u8::from(game.trial == 2 && game.wave >= 2);
+            + u8::from(self.tide.hard(85) && game.wave >= 2))
+        .min(if game.calm { 2 } else { 5 });
         game.raid = true;
         game.next_wave = 0;
         game.wave += 1;
@@ -298,15 +299,24 @@ impl Realm {
     fn defend(&mut self, game: &mut Game, a: Incursion, won: bool) {
         game.raid = false;
         game.squads.retain(|u| !a.attackers.contains(&u.id));
+        self.tide.note(
+            game.tick,
+            match (won, a.place) {
+                (true, _) => Turn::Rescued,
+                (false, Some(_)) => Turn::Plundered,
+                (false, None) => Turn::Sacked,
+            },
+        );
         game.next_wave = if self.camps().next().is_none() {
             0
         } else {
-            game.tick
-                + if game.wave == 1 {
-                    215 * HZ
-                } else {
-                    (160 + ((game.wave * 37) % 85)) * HZ
-                }
+            let pause = if game.wave == 1 {
+                215
+            } else {
+                160 + ((game.wave * 37) % 85)
+            };
+            let pause = pause * self.tide.of([115, 100, 85]) / 100;
+            game.tick + pause * HZ * (1 + u32::from(game.calm))
         };
         let name = a
             .place
@@ -421,7 +431,7 @@ impl Realm {
                         } else {
                             (80 + game.wave * 4).min(120)
                         };
-                        let hp = if game.trial == 0 { hp * 4 / 5 } else { hp };
+                        let hp = self.tide.of([hp * 4 / 5, hp, hp * 21 / 20]);
                         let id = spawn(game, origin, kind, hp, false);
                         let u = game.squads.last_mut().unwrap();
                         u.path = path;

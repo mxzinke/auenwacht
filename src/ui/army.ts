@@ -42,7 +42,7 @@ export function wages(a: App) {
     .sort((x, y) => x - y)
     .slice(m.works.household)
     .reduce((n, w) => n + w, 0)
-  return a.state.trial === 0 ? Math.ceil(pay / 2) : pay
+  return a.state.calm ? Math.ceil(pay / 2) : pay
 }
 /** The building a company or a piece of armour waits for. */
 export function needs(a: App, job: Job) {

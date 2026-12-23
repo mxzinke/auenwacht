@@ -118,15 +118,12 @@ impl Borough {
     fn supper(&mut self, game: &mut Game, drink: bool) {
         let now = game.tick;
         let army = game.army(0).0 as u32;
+        let share = ration(game);
         let t = &mut game.towns[0];
         let winter = now / TURN % 4 == WINTER;
         // The small founding household eats from the bequest in the first
         // spring. Later meals must sustain workers and their families.
-        let regular = (t.residents + army).div_ceil(if now < TURN {
-            9
-        } else {
-            RATIONS[usize::from(game.trial.min(2))]
-        });
+        let regular = (t.residents + army).div_ceil(if now < TURN { 9 } else { share });
         let bread = match self.next {
             0 => regular.div_ceil(2),
             2 => regular + regular.div_ceil(2),
@@ -206,7 +203,7 @@ impl Borough {
 /// the others always stay, so there is a way back from any winter.
 fn famine(game: &mut Game, short: bool) {
     let army = game.army(0).0;
-    let gentle = game.trial == 0;
+    let gentle = game.calm;
     let t = &mut game.towns[0];
     let old = t.hunger;
     t.hunger = if short {
@@ -273,7 +270,19 @@ impl Realm {
             self.borough.trades = [0; TRADES.len()];
         }
         if game.tick.is_multiple_of(MEAL) {
+            let moved = |g: &Game| {
+                g.towns[0]
+                    .buildings
+                    .iter()
+                    .flatten()
+                    .filter(|b| b.gone)
+                    .count()
+            };
+            let before = moved(game);
             self.borough.supper(game, self.guilds.cellar(game.tick));
+            if moved(game) > before {
+                self.tide.note(game.tick, Turn::Deserted);
+            }
             let table = &self.borough;
             let winter = game.tick / TURN % 4 == WINTER;
             for (event, yes) in [

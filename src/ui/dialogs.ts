@@ -11,13 +11,14 @@ import { mastersDialog } from './works'
 import { version } from '../../package.json'
 import { mapView } from './cartography'
 import { landTitle } from './lands'
+import { temperSwitch } from './temper'
 import qr from 'qrcode-generator'
 import type { App } from '../app'
 import { desktop, frameOf } from '../engine'
 import { canExchange } from '../letters'
 import { time } from '../state'
 import { action, escape, iconBtn, svg, symbol, toggle, help as info, type Sign } from './icons'
-import { books, canBind, summary } from '../chronicle'
+import { books, canBind, SHELVES, summary } from '../chronicle'
 
 const releases = 'https://github.com/mxzinke/auenwacht/releases/latest'
 const modeNames = {
@@ -63,6 +64,15 @@ function library(a: App) {
   const row = (i: number, caption: string) => {
     const page = summary(list[i], modeNames, landNames)
     if (!page) return ''
+    if (i === a.doomed)
+      return (
+        '<div class="volume doomed"><b>' +
+        escape(page.name) +
+        ' löschen?</b>' +
+        button('drop-book:-1', 'Behalten') +
+        button('drop-book:' + i, 'Löschen', true, 'trash') +
+        '</div>'
+      )
     return (
       '<div class="volume">' +
       action(
@@ -80,6 +90,7 @@ function library(a: App) {
         page.stamp ? 'Geschrieben am ' + page.stamp : ''
       ) +
       iconBtn('copy-book:' + i, 'Abschrift mitnehmen · ' + page.name, 'download', 'copy-item') +
+      (i === 1 ? '' : iconBtn('drop-book:' + i, 'Löschen · ' + page.name, 'trash', 'copy-item')) +
       '</div>'
     )
   }
@@ -118,7 +129,12 @@ function library(a: App) {
     '<p class="fine">' +
     (a.ledger
       ? 'Der Schreiber führt „' + escape(a.ledger.name) + '“ mit, solange Ihr in dieser Partie bleibt.'
-      : 'Der Schreiber sichert von allein und hebt die drei letzten Partien auf. Eine Abschrift gehört Euch und überdauert auch einen Umzug.') +
+      : 'Der Schreiber sichert von allein und hebt die letzten ' +
+        SHELVES +
+        ' Partien auf. ' +
+        (desktop
+          ? 'Jede liegt auch als Datei bei den Daten des Spiels.'
+          : 'Eine Abschrift gehört Euch und überdauert auch einen Umzug.')) +
     '</p>'
   )
 }
@@ -267,6 +283,7 @@ function settings(a: App) {
       )
       .join('') +
     '</div><h3>Bedienung</h3>' +
+    (a.net ? '' : temperSwitch(a)) +
     toggle('tips', 'Hinweise', 'Der Vogt nennt Euch den nächsten Schritt.', s.tips) +
     (a.world && 'calm' in a.world
       ? toggle('calm', 'Ruhige Bewegung', 'Trupps schwanken und schwenken weniger.', s.calm)
@@ -283,6 +300,13 @@ const entry = (act: string, sign: Sign, label: string, note = '') =>
     false,
     ''
   )
+const clock = (at: number) => {
+  const d = new Date(at)
+  const today = d.toDateString() === new Date().toDateString()
+  return today
+    ? d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr'
+    : d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })
+}
 function menu(a: App) {
   const named = !a.intro && (!a.net || a.status === 'playing')
   return (
@@ -299,6 +323,14 @@ function menu(a: App) {
       : entry('dialog:new', 'mark', 'Neue Partie') +
         entry('dialog:lan', 'people', 'Zu zweit') +
         entry('dialog:restore', 'book', 'Chroniken')) +
+    (named && !a.net && !desktop
+      ? entry(
+          'copy-book:-1',
+          'download',
+          'Als Datei sichern',
+          a.ledger ? 'Läuft mit' : a.copiedAt ? 'Zuletzt ' + clock(a.copiedAt) : 'Noch keine Datei'
+        )
+      : '') +
     (named && !a.net ? entry('hide', 'eye', 'Nur zuschauen', '') : '') +
     entry('dialog:view', 'menu', 'Einstellungen') +
     (a.edition.ready && !a.net ? entry('dialog:herald', 'spark', 'Neue Ausgabe', 'Liegt bereit') : '') +
@@ -308,9 +340,7 @@ function menu(a: App) {
     (a.net
       ? 'Der Zweikampf geht derweil weiter.'
       : a.savedAt
-        ? 'Gesichert · ' +
-          new Date(a.savedAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) +
-          ' Uhr'
+        ? 'Gesichert · ' + clock(a.savedAt)
         : 'Automatische Sicherung') +
     '</p>'
   )
@@ -803,6 +833,15 @@ export function dialog(a: App) {
     }
     case 'restore':
       return library(a)
+    case 'parting':
+      return (
+        title('Nehmt die Chronik mit') +
+        '<p>Der Browser bewahrt sie auf, bis jemand ihn aufräumt. Als Datei gehört sie Euch.</p><div class="row wide">' +
+        button('copy-book:-1', 'Als Datei sichern', true, 'download') +
+        (canBind ? button('bind-book', 'Laufend mitschreiben', false, 'book') : '') +
+        button('dismiss', 'Weiterspielen') +
+        '</div>'
+      )
     case 'answer':
     case 'exchange':
       return letters(a)

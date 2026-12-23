@@ -1,8 +1,30 @@
-import { annotations, books, carry, Ledger, newVolume, shelve } from './chronicle'
+import {
+  annotations,
+  books,
+  carry,
+  Ledger,
+  newVolume,
+  shelve,
+  discard,
+  keep,
+  lastCopy,
+  passage,
+  recover,
+} from './chronicle'
 import { requestedStory, stories } from './stories'
 import { hearing } from './hearing'
 import { Soundscape, type Mix } from './audio'
-import { LocalGame, LanGame, frameOf, inRoom, estimate, type Estimate, type Frame, type Match } from './engine'
+import {
+  LocalGame,
+  LanGame,
+  frameOf,
+  inRoom,
+  estimate,
+  type Estimate,
+  type Frame,
+  type Match,
+  desktop,
+} from './engine'
 import type { DirectGame, Letter } from './letters'
 import { Edition } from './edition'
 import { Input } from './input'
@@ -94,8 +116,10 @@ export class App {
   room = false
   intro = false
   hasChronicle = false
-  /** Difficulty for the next fresh realm: 0 gemächlich, 1 ritterlich, 2 eisern. */
-  trial = 1
+  /** Whether the next fresh realm is a quiet one. */
+  private still = false
+  /** The book that waits for a second word before it is thrown away. */
+  doomed = -1
   story = -1
   ledger?: Ledger
   private volume = newVolume()
@@ -243,6 +267,7 @@ export class App {
       // Keep an unsaved session alive even if the driver is slow to return.
       if (saved)
         timeout = window.setTimeout(() => {
+          passage.free = true
           if (this.graphicsLost) location.reload()
         }, 15000)
     })
@@ -277,6 +302,7 @@ export class App {
         this.modal = 'join'
       }
     } else {
+      if (!this.room) await recover()
       const latest = read(AUTO)
       if (!this.room && latest) {
         try {
@@ -315,6 +341,13 @@ export class App {
       if (document.hidden) this.autosave()
     })
     window.addEventListener('pagehide', () => this.autosave())
+    window.addEventListener('beforeunload', event => {
+      if (passage.free || this.net || this.unkept < 1800) return
+      this.autosave()
+      event.preventDefault()
+      // Whoever stays after all finds the pen ready.
+      setTimeout(() => this.show('parting'), 300)
+    })
     this.busy = false
     this.hud.draw()
     this.draw(performance.now())
@@ -335,7 +368,7 @@ export class App {
     const fresh = mode === 'realm' && !save
     const seed = fresh ? (land ?? this.invited ?? newLand()) : undefined
     if (fresh) this.invited = undefined
-    const game = await LocalGame.create(mode, this.settings.startLand, save, seed, fresh ? this.trial : 1)
+    const game = await LocalGame.create(mode, this.settings.startLand, save, seed, fresh && this.still)
     const s = await game.frame()
     const c = await game.catalog(s.land, s.seed)
     await this.replace(game, c, s, 0)
@@ -591,6 +624,11 @@ export class App {
       const saved = write(AUTO, raw)
       if (saved) this.savedAt = Date.now()
       else this.warnScribe()
+      void keep(raw, this.volume)
+      if (this.unkept > 18000 && !this.reminded) {
+        this.reminded = true
+        this.hud.notify('Diese Chronik liegt nur in Eurem Browser. Im Menü könnt Ihr sie als Datei sichern.')
+      }
       const ledger = this.ledger
       if (ledger)
         void ledger.save(raw).catch(() => {
@@ -636,7 +674,7 @@ export class App {
     }
   }
   private async bindBook() {
-    if (this.net || this.room || this.intro || this.modal !== 'restore') return
+    if (this.net || this.room || this.intro || !['restore', 'parting'].includes(this.modal ?? '')) return
     if (this.ledger) {
       this.ledger.stop()
       this.ledger = undefined
@@ -661,6 +699,8 @@ export class App {
     if (!raw) return
     try {
       this.hud.notify(await carry(raw))
+      if (this.modal === 'parting') this.dismiss()
+      this.hud.draw()
     } catch {
       this.fail('Der Schreiber konnte die Abschrift nicht anfertigen.')
     }
@@ -980,6 +1020,16 @@ export class App {
     this.almanac = false
     this.hud.draw()
   }
+  /** Ticks played since the book last left the browser as a file. */
+  get unkept() {
+    const playing = !this.intro && !this.net && !this.room && this.state?.winner === null
+    if (desktop || !playing || this.ledger) return 0
+    return this.state.tick - (lastCopy(this.volume)?.tick ?? 0)
+  }
+  get copiedAt() {
+    return lastCopy(this.volume)?.at
+  }
+  private reminded = false
   private mayLose = false
   /** Close the native window. An unsaved game asks for a second click. */
   private async quit() {
@@ -989,6 +1039,7 @@ export class App {
       this.fail('Der Schreiber kann Eure Chronik nicht sichern. Noch einmal, und das Spiel endet trotzdem.')
       return
     }
+    if (playing) await keep(this.pack(), this.volume, true)
     this.foldLetters()
     await this.net?.close().catch(() => {})
     // Let the page hand its last notes to the disk.
@@ -1286,9 +1337,9 @@ export class App {
       case 'explore':
         await this.explore(landNumber(v))
         break
-      case 'trial':
-        if (n >= 0 && n <= 2 && n !== this.state.trial && this.intro && !this.hasChronicle && this.state.realm) {
-          this.trial = n
+      case 'temper':
+        if (!!n !== !!this.state.calm && this.intro && !this.hasChronicle && this.state.realm) {
+          this.still = !!n
           await this.explore(this.state.seed)
         }
         break
@@ -1449,6 +1500,9 @@ export class App {
           this.world.lookAt(this.catalog.march.places[i].at, 29)
         break
       }
+      case 'ease':
+        await this.command({ type: 'deed', deed: { act: 'ease', on: !this.state.calm } })
+        break
       case 'duty':
         await this.command({
           type: 'deed',
@@ -1940,6 +1994,13 @@ export class App {
       case 'copy-book':
         await this.copyBook(n)
         break
+      case 'drop-book':
+        // The first tap asks, the second one does it.
+        if (this.doomed === n) {
+          discard(n)
+          this.doomed = -1
+        } else this.doomed = n
+        break
       case 'read-book':
         document.getElementById('book-file')?.click()
         break
@@ -1949,6 +2010,7 @@ export class App {
       case 'probe':
         if (this.net) break
         this.autosave()
+        passage.free = true
         location.assign('?probe')
         break
       case 'edition':

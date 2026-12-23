@@ -1,4 +1,4 @@
-import { trialName } from './ui/trial'
+import { temperName } from './ui/temper'
 import { invoke } from '@tauri-apps/api/core'
 import { desktop } from './engine'
 import { AUTO, SAVE, read, write } from './ui/settings'
@@ -7,6 +7,9 @@ import { time, type State } from './state'
 import type { View } from './world/world'
 
 const SHELF = 'auenwacht.shelf.1'
+/** How many earlier realms the scribe keeps besides the current one. */
+export const SHELVES = 12
+const COPIES = 'auenwacht.copies.1'
 type Volume = State & { volume?: string; groups?: number[][]; view?: View; written?: number; desk?: unknown }
 
 export const newVolume = () =>
@@ -28,14 +31,14 @@ export function annotations(raw: string) {
 function archives(): string[] {
   try {
     const a = JSON.parse(read(SHELF) || '[]')
-    return Array.isArray(a) ? a.filter(s => typeof s === 'string').slice(0, 3) : []
+    return Array.isArray(a) ? a.filter(s => typeof s === 'string').slice(0, SHELVES) : []
   } catch {
     return []
   }
 }
 
 // Slots 0 and 1 retain the original seal and autosave keys. Store the
-// three most recently played other realms as one atomic replacement.
+// most recently played other realms as one atomic replacement.
 export function books() {
   return [read(SAVE), read(AUTO), ...archives()]
 }
@@ -49,12 +52,62 @@ export function shelve(previous: string, active?: string) {
       return false
     }
   })
-  const history = [previous, ...rest].slice(0, 3)
+  const history = [previous, ...rest].slice(0, SHELVES)
   while (history.length) {
     if (write(SHELF, JSON.stringify(history))) return true
     history.pop()
   }
   return false
+}
+
+/** Take one book off the shelf for good. The current one is not on it. */
+export function discard(slot: number) {
+  const id = annotated(books()[slot])
+  if (slot === 0) localStorage.removeItem(SAVE)
+  else if (slot > 1) write(SHELF, JSON.stringify(archives().filter((_, i) => i !== slot - 2)))
+  if (desktop && id && !books().some(b => annotated(b) === id)) void invoke('forget_chronicle', { volume: id })
+}
+const annotated = (raw: string | null) => {
+  try {
+    return raw ? annotations(raw).id : undefined
+  } catch {
+    return
+  }
+}
+
+/** The last copy a player took out of the browser, by volume. */
+type Copies = Record<string, { tick: number; at: number }>
+const copies = (): Copies => {
+  try {
+    return JSON.parse(read(COPIES) || '{}') ?? {}
+  } catch {
+    return {}
+  }
+}
+export const lastCopy = (volume: string) => copies()[volume]
+function copied(raw: string) {
+  const v: Volume = JSON.parse(raw)
+  if (!v.volume) return
+  const all = Object.entries({ ...copies(), [v.volume]: { tick: v.tick, at: Date.now() } })
+  write(COPIES, JSON.stringify(Object.fromEntries(all.slice(-20))))
+}
+/** The page is about to load itself again. Nobody needs to be asked. */
+export const passage = { free: false }
+
+/** The native edition also keeps every volume as a file, without a word. */
+let kept = 0
+export async function keep(raw: string, volume: string, now = false) {
+  if (!desktop || (!now && Date.now() - kept < 60000)) return
+  kept = Date.now()
+  await invoke('keep_chronicle', { volume, book: raw }).catch(() => (kept = 0))
+}
+/** They come back if the web view has lost its memory. */
+export async function recover() {
+  if (!desktop || read(AUTO)) return
+  const found = await invoke<string[]>('kept_chronicles').catch(() => [])
+  if (!found.length) return
+  write(AUTO, found[0])
+  for (const book of found.slice(1, SHELVES + 1).reverse()) shelve(book)
 }
 
 export function summary(
@@ -83,8 +136,7 @@ export function summary(
         ' · ' +
         r.quests +
         (r.quests === 1 ? ' Bitte' : ' Bitten') +
-        ' · ' +
-        trialName(s.trial)
+        temperName(s)
       : modes[s.mode] + ' · ' + lands[s.land]
     const date = typeof s.written === 'number' && Number.isFinite(s.written) ? new Date(s.written) : undefined
     const stamp =
@@ -112,6 +164,7 @@ export async function carry(book: string) {
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 60000)
+  copied(book)
   return 'Bewahrt ' + link.download + ' gut auf. „Chroniken“ und „Abschrift lesen“ bringen Euch zurück.'
 }
 
@@ -174,6 +227,7 @@ export class Ledger {
         await writer.write(raw)
         await writer.close()
         this.last = raw
+        copied(raw)
       } catch (e) {
         await writer.abort().catch(() => undefined)
         throw e

@@ -163,9 +163,9 @@ fn two_defeats_make_a_neighbour_of_a_robber() {
 
 #[test]
 fn the_steward_shows_once_how_a_siege_is_met() {
-    let led = |trial: u8, seasoned: bool| {
+    let led = |calm: bool, seasoned: bool| {
         let mut g = challenged();
-        g.trial = trial;
+        g.calm = calm;
         g.realm.as_mut().unwrap().feuds.foes[1].beaten = seasoned.into();
         until(&mut g, Advance::Marching);
         let r = g.realm.as_mut().unwrap();
@@ -174,8 +174,8 @@ fn the_steward_shows_once_how_a_siege_is_met() {
         let sorties = &chart(&g).steward.sorties;
         sorties.iter().any(|s| s.cause == Errantry::Raid)
     };
-    assert!(led(1, false) && led(0, true));
-    assert!(!led(1, true) && !led(2, true));
+    assert!(led(false, false) && led(true, true));
+    assert!(!led(false, true));
 }
 
 #[test]
@@ -218,7 +218,6 @@ fn the_letter_after_a_lost_siege_tells_where_the_wall_gave_way() {
 #[test]
 fn the_steward_takes_the_supply_train_when_told_to_and_then_holds_the_gate() {
     let mut g = challenged();
-    g.trial = 1;
     // Seasoned lords fight for themselves, unless they say otherwise.
     g.realm.as_mut().unwrap().feuds.foes[1].beaten = 1;
     deed(
@@ -250,4 +249,31 @@ fn the_steward_takes_the_supply_train_when_told_to_and_then_holds_the_gate() {
     let sorties = &chart(&g).steward.sorties;
     assert!(sorties.iter().any(|s| s.cause == Errantry::Raid));
     assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
+}
+
+#[test]
+fn a_quiet_march_forgets_the_letter_and_older_severities_find_their_place() {
+    let mut g = challenged();
+    let ease = |on| Deed::Ease { on };
+    deed(&mut g, ease(true));
+    assert!(g.calm && chart(&g).feuds.current.is_none());
+    assert!(chart(&g).feuds.next > g.tick + 600 * HZ && chart(&g).tide.heat == 0);
+    // The next one comes all the same, only later and with a handful of men.
+    g.realm.as_mut().unwrap().feuds.next = g.tick + 1;
+    g.step(2 * HZ);
+    let f = chart(&g).feuds.current.clone().unwrap();
+    assert!(f.host.len() <= 5 && f.host.iter().all(|j| !j.engine()));
+    assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
+    deed(&mut g, ease(false));
+    g.step(HZ);
+    assert!(!g.calm && chart(&g).tide.heat > 0);
+
+    let aged = |trial: u8| {
+        let mut old: serde_json::Value = serde_json::from_str(&g.snapshot()).unwrap();
+        old["trial"] = trial.into();
+        old["realm"].as_object_mut().unwrap().remove("tide");
+        Game::restore(&old.to_string()).unwrap()
+    };
+    assert!(aged(0).calm && !aged(1).calm && !aged(2).calm);
+    assert!(chart(&aged(2)).tide.skill > chart(&aged(1)).tide.skill);
 }

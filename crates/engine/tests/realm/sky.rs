@@ -32,7 +32,7 @@ fn storms_announce_themselves_and_every_season_has_its_own() {
         Air::Blizzard,
     ];
     for seed in 0..6 {
-        let mut g = founded(seed, 1);
+        let mut g = founded(seed, false);
         g.realm.as_mut().unwrap().feuds.next = u32::MAX;
         g.realm.as_mut().unwrap().plots.next = u32::MAX;
         let mut before = sky(&g).clone();
@@ -114,7 +114,7 @@ fn lightning_prefers_a_tower_of_stone() {
         g.step(1);
     }
     let strike = |mut g: Game| {
-        g.trial = 2;
+        g.realm.as_mut().unwrap().tide = hard_times();
         g.realm.as_mut().unwrap().chapter = 14;
         for k in 0..200 {
             let mut h = under(&g, Air::Thunder);

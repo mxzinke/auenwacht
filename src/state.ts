@@ -212,8 +212,8 @@ export interface State {
   seed?: number
   tick: number
   truce: number
-  /** 0 gentle, 1 knightly, 2 iron. */
-  trial: number
+  /** A quiet march, for building. */
+  calm?: boolean
   towns: [Town, Town]
   squads: Squad[]
   strikes: {

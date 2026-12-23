@@ -128,7 +128,7 @@ export function bread(a: App) {
     m = a.catalog.march!,
     t = a.town
   const { when, winter } = nextMeal(a)
-  const basic = Math.ceil((t.residents + a.units.length) / (when < m.year / 4 ? 9 : (m.rations[s.trial] ?? 4)))
+  const basic = Math.ceil((t.residents + a.units.length) / (when < m.year / 4 ? 9 : m.rations[Number(!!s.calm)]))
   return [Math.ceil(basic / 2), basic, basic + Math.ceil(basic / 2)].map(n =>
     Math.max(1, n + (winter ? Math.ceil(t.residents / 10) : 0) - (s.realm!.guilds.until[0] > when ? 1 : 0))
   )

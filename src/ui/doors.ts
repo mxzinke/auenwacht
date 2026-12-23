@@ -168,7 +168,7 @@ export function office(a: App, duty: Duty) {
   const steward = a.state.realm?.steward
   if (!steward) return ''
   const [name, info] = duties[duty]
-  const own = a.state.trial ? ' In einer Fehde führt Ihr selbst.' : ''
+  const own = a.state.calm ? '' : ' In einer Fehde führt Ihr selbst.'
   return toggle(
     'duty:' + duty,
     name,

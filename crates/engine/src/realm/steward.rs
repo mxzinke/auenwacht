@@ -404,17 +404,16 @@ impl Realm {
 
     /// Robbers are his business. A feud he leads only once, to show how it is
     /// done, for lords who want a leisurely game, or because he was told to.
-    pub(super) fn leads(&self, trial: u8) -> bool {
-        trial == 0
-            || self
-                .feuds
-                .current
-                .as_ref()
-                .is_some_and(|f| f.plan.is_some())
+    pub(super) fn leads(&self, calm: bool) -> bool {
+        calm || self
+            .feuds
+            .current
+            .as_ref()
+            .is_some_and(|f| f.plan.is_some())
             || self.feuds.foes.iter().all(|f| f.beaten == 0 && !f.smug)
     }
     fn raid_watch(&mut self, game: &mut Game) {
-        let host = self.siege(game.tick).filter(|_| self.leads(game.trial));
+        let host = self.siege(game.tick).filter(|_| self.leads(game.calm));
         let raid = self.attack.clone().filter(|_| self.steward.guard);
         let Some(a) = raid.or(host) else {
             return;
@@ -730,7 +729,7 @@ impl Realm {
             .div_ceil(if game.tick < YEAR / 4 {
                 9
             } else {
-                RATIONS[usize::from(game.trial.min(2))]
+                ration(game)
             })
             .max(1)
     }

@@ -23,7 +23,7 @@ fn far(a: [f32; 2], b: [f32; 2]) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 impl Player {
-    fn new(seed: u32, trial: u8, pays: bool, talk: bool) -> Self {
+    fn new(seed: u32, calm: bool, pays: bool, talk: bool) -> Self {
         let mut spots: Vec<_> = (-46..=46)
             .flat_map(|x| {
                 (-46..=46).map(move |z| [HOME[0] + x as f32 * 0.75, HOME[1] + z as f32 * 0.75])
@@ -33,7 +33,7 @@ impl Player {
         spots.dedup();
         spots.sort_by(|a, b| far(*a, HOME).total_cmp(&far(*b, HOME)));
         Self {
-            g: founded(seed, trial),
+            g: founded(seed, calm),
             spots,
             talk,
             pays,
@@ -116,13 +116,15 @@ impl Player {
                         .filter(|u| u.side == 0 && u.hp > 0)
                         .count();
                     let text = format!(
-                        "{:.0}m L{} {:?} {}gg{} Burg{}",
+                        "{:.0}m L{} {:?} {}gg{} Burg{} Glut{}/{}",
                         self.g.tick as f32 / 600.,
                         l.lord,
                         l.tone,
                         self.host,
                         own,
-                        self.g.towns[0].castle
+                        self.g.towns[0].castle,
+                        self.realm().tide.heat,
+                        self.realm().tide.skill
                     );
                     self.note.push(text);
                 }
@@ -251,8 +253,8 @@ impl Player {
 }
 
 /// The commissions one after another, then a town, a watch and a church.
-fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) -> String {
-    let mut p = Player::new(seed, trial, pays, talk);
+fn play(eager: usize, seed: u32, calm: bool, pays: bool, years: u32, talk: bool) -> String {
+    let mut p = Player::new(seed, calm, pays, talk);
     let guide: Vec<Kind> = {
         let c: serde_json::Value = serde_json::from_str(&catalog(Landscape::March, seed)).unwrap();
         serde_json::from_value(c["march"]["guide"].clone()).unwrap()
@@ -277,7 +279,7 @@ fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) 
             }
         }
         if !p.must(*kind) {
-            return format!("Land {seed} Härte {trial}: hängt bei {kind:?}");
+            return format!("Land {seed} Ruhe {calm}: hängt bei {kind:?}");
         }
         let mut idle = 0;
         while p.realm().chapter <= n && idle < 1500 {
@@ -290,7 +292,7 @@ fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) 
         }
         if idle == 1500 {
             return format!(
-                "Land {seed} Härte {trial}: {kind:?} nie fertig, {:?}",
+                "Land {seed} Ruhe {calm}: {kind:?} nie fertig, {:?}",
                 p.g.towns[0].stock
             );
         }
@@ -433,7 +435,7 @@ fn play(eager: usize, seed: u32, trial: u8, pays: bool, years: u32, talk: bool) 
         std::fs::write(file, p.g.snapshot()).unwrap();
     }
     format!(
-        "Land {seed} Härte {trial} Eifer {eager}: Hunger {}s Speicher {} Truhe {} Blätter {} am {:?} Briefe {:?} Meister {} · Aufträge {} · Ende {:?} {:.1} min · Fehden {} · Stock {:?} · Burg {} · Trupps {} · Gunst {} · hergestellt {:?} · {}",
+        "Land {seed} Ruhe {calm} Eifer {eager}: Hunger {}s Speicher {} Truhe {} Blätter {} am {:?} Briefe {:?} Meister {} · Aufträge {} · Ende {:?} {:.1} min · Fehden {} · Stock {:?} · Burg {} · Trupps {} · Gunst {} · hergestellt {:?} · {}",
         hungry * 5,
         p.g.towns[0].space,
         p.g.towns[0].vault,
@@ -477,7 +479,7 @@ fn story() {
         play(
             read("EAGER", 2) as usize,
             read("SEED", 0),
-            read("TRIAL", 1) as u8,
+            read("CALM", 0) == 1,
             read("PAY", 0) == 1,
             read("YEARS", 4),
             true
@@ -488,9 +490,9 @@ fn story() {
 #[ignore = "prints a table of many games"]
 fn table() {
     let mut runs = vec![];
-    for trial in 0..=2u8 {
+    for calm in [false, true] {
         for eager in [1, 3] {
-            runs.extend([0, 101].map(|seed| (eager, seed, trial)));
+            runs.extend([0, 101].map(|seed| (eager, seed, calm)));
         }
     }
     std::thread::scope(|s| {

@@ -55,14 +55,14 @@ export class LocalGame {
   private constructor(private wasm?: import('./wasm/engine').Engine) {}
   private static init?: Promise<unknown>
   /** Only a new march reads the seed. A chronicle brings its own. */
-  static async create(mode: Mode, land: Land, save?: string, seed?: number, trial = 1) {
+  static async create(mode: Mode, land: Land, save?: string, seed?: number, calm = false) {
     if (desktop) {
-      await invoke('new_game', { mode, land, save: save ?? null, seed: seed ?? null, trial })
+      await invoke('new_game', { mode, land, save: save ?? null, seed: seed ?? null, calm })
       return new LocalGame()
     }
     const module = await import('./wasm/engine')
     await (this.init ??= module.default())
-    return new LocalGame(new module.Engine(mode, land, save, seed, trial))
+    return new LocalGame(new module.Engine(mode, land, save, seed, calm))
   }
 
   async catalog(land: Land, seed?: number): Promise<Catalog> {

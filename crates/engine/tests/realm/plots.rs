@@ -95,12 +95,12 @@ fn a_fire_is_fought_by_whoever_is_near_and_costs_a_roof_otherwise() {
     until(&mut saved, 30, |g| chart(g).plots.blazes.is_empty());
     assert!(saved.towns[0].buildings[site].is_some());
     let mut gentle = g.clone();
-    gentle.trial = 0;
+    gentle.calm = true;
     gentle.towns[0].residents = 0;
     until(&mut gentle, 120, |g| chart(g).plots.blazes.is_empty());
     let b = gentle.towns[0].buildings[site].as_ref().unwrap();
     assert!(b.disruption > 60 * HZ);
-    g.trial = 2;
+    g.realm.as_mut().unwrap().tide = hard_times();
     until(&mut g, 120, |g| chart(g).plots.blazes.is_empty());
     assert!(g.towns[0].buildings[site].is_none());
 }

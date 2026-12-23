@@ -14,6 +14,7 @@ mod raids;
 mod sky;
 mod standing;
 mod steward;
+mod tide;
 mod unlocks;
 mod wild;
 mod works;
@@ -43,6 +44,8 @@ use serde_json::json;
 pub use sky::{Air, Bolt, Sky};
 pub use standing::{Goal, Standing};
 pub use steward::{Duty, Errantry, Steward};
+pub use tide::Tide;
+pub(crate) use tide::Turn;
 pub(crate) use wild::{BAG, SCARCE};
 pub use wild::{Pack, Prowl, Wild};
 pub use works::Works;
@@ -50,8 +53,11 @@ pub use works::Works;
 pub(crate) const HARVEST: [u32; 4] = [3, 4, 5, 1];
 pub(crate) const YEAR: u32 = 16 * 60 * HZ;
 const TITHE: u32 = 120 * HZ;
-/// People fed by one portion, by severity.
-const RATIONS: [u32; 3] = [5, 4, 3];
+/// People fed by one portion, usually and in a quiet march.
+const RATIONS: [u32; 2] = [4, 5];
+pub(crate) fn ration(game: &Game) -> u32 {
+    RATIONS[usize::from(game.calm)]
+}
 const REACH: [f32; 3] = [26., 34., 42.];
 const RAISE: [Goods; 2] = [
     with(basic([12, 4, 0, 0, 0, 0, 3]), ASHLAR, 7),
@@ -257,6 +263,10 @@ pub enum Deed {
     Refine {
         site: usize,
     },
+    /// Turn the march into a quiet one for building, or back.
+    Ease {
+        on: bool,
+    },
     /// A word to the man with the barrels or to the kidnappers.
     Parley {
         choice: usize,
@@ -305,6 +315,8 @@ pub struct Realm {
     pub sky: Sky,
     #[serde(default)]
     pub wild: Wild,
+    #[serde(default)]
+    pub tide: Tide,
     /// Buildings the player has been introduced to, for the build menu.
     #[serde(default)]
     pub known: Vec<Kind>,
@@ -360,6 +372,7 @@ impl Game {
             linden: Linden::planted(),
             sky: Sky::default(),
             wild: Wild::default(),
+            tide: Tide::default(),
             known: vec![],
             renown: 0,
             chapter: 0,
@@ -425,6 +438,10 @@ impl Game {
             Deed::Bestow { guild, option } => r.bestow(self, guild, option).map(|_| false),
             Deed::Entrust { guild, on } => r.entrust(self, guild, on).map(|_| false),
             Deed::Refine { site } => self.towns[0].refine(site).map(|_| false),
+            Deed::Ease { on } => {
+                r.ease(self, on);
+                Ok(false)
+            }
             Deed::Return => r.call_back(self).map(|_| false),
             _ => r.court(self, deed).map(|_| false),
         };
@@ -463,6 +480,7 @@ impl Game {
             }
         }
         if self.tick.is_multiple_of(HZ) {
+            r.tide.turn(self.tick, self.calm);
             r.sky_step(self);
             r.wild_step(self);
             r.omens(self);
@@ -532,6 +550,7 @@ impl Realm {
             && self.valid_known()
             && self.sky.valid(state)
             && self.wild.valid(state)
+            && self.tide.valid(state.tick)
             && self.valid_diet(state)
             && self.valid_court()
             && self.valid_raid(state)

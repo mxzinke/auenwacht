@@ -1,3 +1,4 @@
+import { passage } from './chronicle'
 import { invoke } from '@tauri-apps/api/core'
 import { desktop } from './engine'
 import { read, write } from './ui/settings'
@@ -142,6 +143,7 @@ export class Edition {
       }
       const pending = this.registration?.waiting
       if (!pending) {
+        passage.free = true
         location.reload()
         return
       }
@@ -167,6 +169,7 @@ export class Edition {
         }
         pending.postMessage('auenwacht:adopt', [channel.port2])
       })
+      passage.free = true
       location.reload()
     } catch (e) {
       if (desktop) this.ready = false

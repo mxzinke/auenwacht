@@ -28,6 +28,8 @@ export type Deed =
   | { act: 'charter' | 'found' | 'pledge' | 'fare' | 'grant'; option: number }
   | { act: 'pilgrimage'; place: number }
   | { act: 'return' }
+  /** Turn the march into a quiet one, or back. */
+  | { act: 'ease'; on: boolean }
   | { act: 'steward'; duty: Duty; on: boolean }
   | { act: 'appoint'; master: number }
   | { act: 'dismiss' }
@@ -298,7 +300,7 @@ export interface March {
     muster: number
     toast: [number, number][]
     /** What is left of a drinker's strength, in percent, by severity. */
-    sober: number[]
+    sober: number
   }
   linden: LindenBook
   /** Room in the keep and per barn, the most barns, coins by castle rank, meals until hunger and flight. */

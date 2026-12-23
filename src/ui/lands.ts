@@ -1,4 +1,4 @@
-import { trialName } from './trial'
+import { temperName } from './temper'
 import type { App } from '../app'
 import type { State } from '../state'
 import { action, escape, svg } from './icons'
@@ -28,7 +28,7 @@ export function requestedLand() {
 const digits = (seed: number) => String(seed).replace(/\B(?=(\d{3})+$)/g, ' ')
 /** For the council and the library: "Seenland № 482 913". */
 export const landTitle = (a: App, s: State = a.state) =>
-  escape((a.catalog.march?.character ?? '') + ' № ' + digits(s.seed ?? 0) + ' · ' + trialName(s.trial))
+  escape((a.catalog.march?.character ?? '') + ' № ' + digits(s.seed ?? 0) + temperName(s))
 
 /** The land below the name field on the first page of a new game. */
 export function landChoice(a: App) {

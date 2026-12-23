@@ -1382,3 +1382,11 @@ input:not([type]) {
     padding-top: 6px;
   }
 }
+.volume.doomed {
+  gap: 8px;
+  padding: 6px 10px;
+}
+.volume.doomed b {
+  flex: 1;
+  color: var(--accent);
+}

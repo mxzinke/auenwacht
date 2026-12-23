@@ -134,10 +134,10 @@ impl Sky {
             _ => 0,
         }
     }
-    /// Rain helps with the buckets, less so in hard times.
-    pub(super) fn quench(&self, trial: usize) -> u32 {
+    /// Rain helps with the buckets.
+    pub(super) fn quench(&self) -> u32 {
         match self.kind {
-            Rain | Thunder | Snow | Blizzard => [2, 1, 0][trial],
+            Rain | Thunder | Snow | Blizzard => 1,
             _ => 0,
         }
     }
@@ -301,7 +301,6 @@ impl Realm {
     }
 
     fn bolt(&mut self, game: &mut Game) {
-        let trial = usize::from(game.trial.min(2));
         let salt = game.tick;
         let turn = (self.sky.dice(game, salt) % 628) as f32 / 100.;
         let far = 14. + (self.sky.dice(game, salt ^ 1) % 26) as f32;
@@ -313,7 +312,7 @@ impl Realm {
         let aimed = self.chapter >= 7
             && self.plots.blazes.is_empty()
             && !self.sky.bolts.iter().any(|b| b.hit.is_some())
-            && self.sky.dice(game, salt ^ 2) % 100 < AIM[trial];
+            && self.sky.dice(game, salt ^ 2) % 100 < self.tide.of(AIM);
         if aimed {
             let roofs: Vec<_> = (1..b.len())
                 .filter(|&i| {

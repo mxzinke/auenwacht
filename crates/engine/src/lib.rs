@@ -13,7 +13,7 @@ mod realm;
 pub use realm::{
     Advance, Air, Blaze, Bolt, Convoy, Deed, Duty, Errand, Errantry, Favour, Feud, Feuds, Gift,
     Goal, Missive, Mood, Move, Pack, Petition, Plot, Plots, Prowl, Realm, Ruse, Sky, Standing,
-    Steward, Tactic, Toll, Tone, Wild, Works,
+    Steward, Tactic, Tide, Toll, Tone, Wild, Works,
 };
 mod ring;
 mod rules;
@@ -67,9 +67,9 @@ pub struct Game {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub realm: Option<Realm>,
     pub truce: u32,
-    /// How hard the march is: 0 gentle, 1 knightly, 2 iron.
-    #[serde(default = "knightly")]
-    pub trial: u8,
+    /// A quiet march is for building. Its enemies are few and half asleep.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub calm: bool,
     #[serde(default)]
     pub banners: Option<Banners>,
     pub towns: [Town; 2],
@@ -84,9 +84,6 @@ pub struct Game {
     next_id: u32,
 }
 
-fn knightly() -> u8 {
-    1
-}
 fn is_zero(n: &u32) -> bool {
     *n == 0
 }
@@ -160,7 +157,7 @@ impl Game {
             land,
             seed: if land == Landscape::March { seed } else { 0 },
             tick: 0,
-            trial: 1,
+            calm: false,
             truce: if mode.two_towns() { 60 * HZ } else { 0 },
             banners: (mode == Mode::Skirmish).then(Banners::default),
             towns: [Town::new(0), Town::new(1)],
@@ -258,8 +255,14 @@ impl Game {
         if wares < WARES {
             widen(&mut old);
         }
+        // Older chronicles chose one of three severities for good.
+        let trial = old["trial"].as_u64();
         let mut state: Self =
             serde_json::from_value(old).map_err(|_| "Die Schrift ist verblasst.")?;
+        if let (Some(trial), Some(r)) = (trial, &mut state.realm) {
+            state.calm = trial == 0;
+            r.tide = realm::Tide::from_trial(trial);
+        }
         if state.version == 1 {
             for t in &mut state.towns {
                 let old = if t.keep { 340 } else { 200 };
@@ -325,7 +328,7 @@ impl Game {
             || state.tick > 1_000_000_000
             || state.next_id > 1_000_000_000
             || state.wave > 10_000
-            || state.trial > 2
+            || state.calm && state.mode != Mode::Realm
             || state.squads.len() > 64
             || state.squads.iter().any(|u| {
                 u.side > 1
@@ -1244,10 +1247,10 @@ fn widen(v: &mut serde_json::Value) {
     }
 }
 
-/// A new march with its severity. A chronicle brings its own.
-pub fn founded(seed: u32, trial: u8) -> Game {
+/// A new march, a quiet one if so desired. A chronicle knows by itself.
+pub fn founded(seed: u32, calm: bool) -> Game {
     let mut game = Game::seeded(Mode::Realm, Landscape::March, seed);
-    game.trial = trial.min(2);
+    game.calm = calm;
     game
 }
 
@@ -1355,11 +1358,11 @@ mod web {
             land: &str,
             save: Option<String>,
             seed: Option<u32>,
-            trial: Option<u8>,
+            calm: Option<bool>,
         ) -> Result<Self, String> {
             let seed = seed.unwrap_or_default();
             if mode == "realm" && save.is_none() {
-                return Ok(Self(founded(seed, trial.unwrap_or(1))));
+                return Ok(Self(founded(seed, calm.unwrap_or_default())));
             }
             Ok(Self(configured_with(mode, land, seed, save.as_deref())?))
         }

@@ -243,15 +243,14 @@ impl Realm {
             return;
         }
         self.fire_step(game);
-        let trial = usize::from(game.trial.min(2));
         if self.plots.current.is_some() {
-            self.pursue(game, trial);
+            self.pursue(game);
             return;
         }
         if self.plots.next == 0 {
             // An empty barn attracts nobody.
             if self.chapter >= 7 && game.tick >= 300 * HZ {
-                self.plots.next = game.tick + [150, 100, 60][trial] * HZ;
+                self.plots.next = game.tick + self.tide.of([150, 100, 60]) * HZ;
             }
             return;
         }
@@ -266,7 +265,11 @@ impl Realm {
         let turn = self.plots.count as usize;
         let list = (0..TURNS.len()).map(|k| TURNS[(turn + k) % TURNS.len()]);
         for kind in list {
-            if self.hatch(game, kind, trial) {
+            // Nobody sets fire to a quiet march.
+            if game.calm && kind == Torches {
+                continue;
+            }
+            if self.hatch(game, kind) {
                 self.plots.count += 1;
                 return;
             }
@@ -274,7 +277,7 @@ impl Realm {
         self.plots.next = game.tick + 30 * HZ;
     }
 
-    fn hatch(&mut self, game: &mut Game, kind: Ruse, trial: usize) -> bool {
+    fn hatch(&mut self, game: &mut Game, kind: Ruse) -> bool {
         let mut p = Plot {
             id: self.plots.count + 1,
             kind,
@@ -303,8 +306,9 @@ impl Realm {
                 let Some(den) = self.den(game, at) else {
                     return false;
                 };
-                let band = 2 + u32::from(trial == 2 || trial == 1 && game.tick > 2 * YEAR);
-                let hp = [42, 54, 64][trial];
+                let band =
+                    2 + u32::from(self.tide.hard(80) || self.tide.hard(40) && game.tick > 2 * YEAR);
+                let hp = self.tide.of([42, 54, 64]);
                 for k in 0..band {
                     // A house behind closed walls is left in peace.
                     let Some((from, path)) = approach(game, den, at, 25. + k as f32 * 1.6) else {
@@ -362,7 +366,7 @@ impl Realm {
                 p.seen = true;
                 p.place = Some(den);
                 p.at = spot.door();
-                p.ransom = 14 + 5 * trial as i32;
+                p.ransom = 14 + self.tide.of([0, 5, 10]) as i32;
                 p.until = game.tick + ((p.ransom + BOUNTY) as u32).div_ceil(4) * NERVES;
                 self.record(
                     game,
@@ -432,15 +436,15 @@ impl Realm {
             .map(|b| (b.0, b.1))
     }
 
-    fn pursue(&mut self, game: &mut Game, trial: usize) {
+    fn pursue(&mut self, game: &mut Game) {
         let mut p = self.plots.current.take().unwrap();
         if p.step == Move::Asking {
-            self.wait_for_word(game, p, trial);
+            self.wait_for_word(game, p);
             return;
         }
         let left = alive(game, &p.men);
         if left == 0 {
-            self.foil(game, p, trial);
+            self.foil(game, p);
             return;
         }
         if !p.seen && self.noticed(game, &p) {
@@ -505,12 +509,12 @@ impl Realm {
                 if trapped && !safe {
                     if game.tick >= p.until {
                         game.squads.retain(|u| !p.men.contains(&u.id));
-                        self.foil(game, p, trial);
+                        self.foil(game, p);
                         return;
                     }
                     self.head_home(game, &p);
                 } else if safe || game.tick >= p.until {
-                    self.escape(game, p, trial);
+                    self.escape(game, p);
                     return;
                 }
             }
@@ -613,10 +617,13 @@ impl Realm {
             }
         }
     }
-    fn close(&mut self, game: &mut Game, trial: usize) {
-        self.plots.next = game.tick + LULL[trial] + self.plots.count * 37 % 60 * HZ;
+    fn close(&mut self, game: &mut Game) {
+        self.plots.next = game.tick
+            + self.tide.of(LULL) * (1 + u32::from(game.calm))
+            + self.plots.count * 37 % 60 * HZ;
     }
-    fn foil(&mut self, game: &mut Game, p: Plot, trial: usize) {
+    fn foil(&mut self, game: &mut Game, p: Plot) {
+        self.tide.note(game.tick, Turn::Foiled);
         credit(&mut game.towns[0].stock, p.sack);
         let purse = with(EMPTY, COINS, 2 + p.band);
         credit(&mut game.towns[0].stock, purse);
@@ -647,9 +654,9 @@ impl Realm {
             None,
             "ready",
         );
-        self.close(game, trial);
+        self.close(game);
     }
-    fn escape(&mut self, game: &mut Game, p: Plot, trial: usize) {
+    fn escape(&mut self, game: &mut Game, p: Plot) {
         // Whatever the slow ones dropped on the road comes home.
         let away = alive(game, &p.men);
         let back = p
@@ -662,6 +669,7 @@ impl Realm {
             *g -= b;
         }
         if gone.iter().any(|&n| n > 0) {
+            self.tide.note(game.tick, Turn::Robbed);
             let text = format!(
                 "Die Diebe sind entkommen. Es fehlen {}. Ihre Spur führt zum Lager {}.",
                 listing(gone),
@@ -674,7 +682,7 @@ impl Realm {
         } else if p.kind != Torches {
             game.note(0, "Die Diebe machen sich mit leeren Säcken davon.", "ready");
         }
-        self.close(game, trial);
+        self.close(game);
     }
 
     /// Every helping hand counts. A company at the well counts most.
@@ -688,7 +696,7 @@ impl Realm {
             house.disruption = house.disruption.max(3 * HZ);
             let kind = house.kind;
             let neighbours = u32::from(t.residents >= 10);
-            let rain = self.sky.quench(usize::from(game.trial.min(2)));
+            let rain = self.sky.quench();
             let help = neighbours + rain + 5 * guard_near(game, b.at, 8.).min(2) as u32;
             b.heat = (b.heat + 2).saturating_sub(help).min(100);
             if b.heat == 0 {
@@ -725,8 +733,9 @@ impl Realm {
     fn burn_down(&mut self, game: &mut Game, site: usize, kind: Kind) {
         let name = kind.plan_in(true).name;
         self.favour.sacked = Some(game.tick);
+        self.tide.note(game.tick, Turn::Burnt);
         let t = &mut game.towns[0];
-        // Gentle years spare the walls, and nobody loses his last forester.
+        // Easy times spare the walls, and nobody loses his last forester.
         let only = t
             .buildings
             .iter()
@@ -735,7 +744,8 @@ impl Realm {
             .count()
             == 1;
         let sworn = t.buildings[site].as_ref().unwrap().guild.is_some();
-        if game.trial == 0 || sworn || only && kind == Kind::Smithy {
+        let spared = !self.tide.hard(25);
+        if spared || sworn || only && kind == Kind::Smithy {
             t.buildings[site].as_mut().unwrap().disruption = 120 * HZ;
             self.record(
                 game,
@@ -747,29 +757,21 @@ impl Realm {
         }
         t.buildings[site] = None;
         let half = kind.plan_in(true).price.map(|n| n / 2);
-        if game.trial == 1 {
-            credit(&mut t.stock, half);
-        }
+        credit(&mut t.stock, half);
         self.record(
             game,
-            if game.trial == 1 {
-                format!(
-                    "{name}: niedergebrannt. Balken und Steine reichen für einen halben Neubau."
-                )
-            } else {
-                format!("{name}: bis auf den Grund niedergebrannt.")
-            },
+            format!("{name}: niedergebrannt. Balken und Steine reichen für einen halben Neubau."),
             None,
             "warning",
         );
         game.reroute();
     }
 
-    fn wait_for_word(&mut self, game: &mut Game, mut p: Plot, trial: usize) {
+    fn wait_for_word(&mut self, game: &mut Game, mut p: Plot) {
         if p.kind == Casks {
             if game.tick >= p.until {
                 game.note(0, "Der Fasshändler ist weitergezogen.", "trade");
-                self.close(game, trial);
+                self.close(game);
             } else {
                 self.plots.current = Some(p);
             }
@@ -783,7 +785,7 @@ impl Realm {
                 None,
                 "ready",
             );
-            self.close(game, trial);
+            self.close(game);
             return;
         }
         let den = p.place.unwrap();
@@ -804,7 +806,7 @@ impl Realm {
                 Some(den),
                 "ready",
             );
-            self.close(game, trial);
+            self.close(game);
             return;
         }
         if (game.tick - p.begun).is_multiple_of(NERVES) && game.tick > p.begun {
@@ -819,7 +821,7 @@ impl Realm {
                 None,
                 "ready",
             );
-            self.close(game, trial);
+            self.close(game);
             return;
         }
         self.plots.current = Some(p);
@@ -827,7 +829,6 @@ impl Realm {
 
     /// 0 accepts, 1 looks closer, 2 declines.
     pub(super) fn parley(&mut self, game: &mut Game, choice: usize) -> Result<(), String> {
-        let trial = usize::from(game.trial.min(2));
         let p = self
             .plots
             .current
@@ -848,7 +849,7 @@ impl Realm {
                 None,
                 "ready",
             );
-            self.close(game, trial);
+            self.close(game);
             return Ok(());
         }
         let false_barrels = CLUES[p.clue].1;
@@ -890,7 +891,11 @@ impl Realm {
                 p.site = None;
                 p.place = self.den(game, gate(0));
                 p.band = if open { 3 } else { 2 };
-                let hp = if open { [66, 84, 100][trial] } else { 46 };
+                let hp = if open {
+                    self.tide.of([66, 84, 100])
+                } else {
+                    46
+                };
                 for k in 0..p.band {
                     let at = [gate(0)[0] + k as f32 * 0.9 - 0.9, gate(0)[1] + 1.];
                     p.men.push(spawn(game, at, Job::Sword, hp, true));
@@ -920,7 +925,7 @@ impl Realm {
             _ => return Err("Diese Antwort versteht hier keiner.".into()),
         }
         self.plots.current = None;
-        self.close(game, trial);
+        self.close(game);
         Ok(())
     }
 
@@ -1037,7 +1042,7 @@ impl Realm {
         // Skip the far end of a long road. It must arrive before the host.
         let mut road = road;
         let length = |r: &[Point]| r.windows(2).map(|p| distance(p[0], p[1])).sum::<f32>();
-        while road.len() > 2 && length(&road) > [95., 80., 58.][usize::from(game.trial.min(2))] {
+        while road.len() > 2 && length(&road) > self.tide.of([95, 80, 58]) as f32 {
             road.remove(0);
         }
         let time = self
@@ -1052,7 +1057,7 @@ impl Realm {
             .into_iter()
             .enumerate()
             .map(|(k, job)| {
-                let hp = 58 + 6 * l + 8 * u32::from(game.trial.min(2));
+                let hp = 58 + 6 * l + 8 * self.tide.of([0, 1, 2]);
                 spawn(game, [at[0] + k as f32 * 0.8, at[1]], job, hp, true)
             })
             .collect();

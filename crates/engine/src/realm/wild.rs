@@ -111,15 +111,15 @@ impl Realm {
         if !frozen(game.tick) || self.sky.snow < 14 {
             return false;
         }
-        let trial = usize::from(game.trial.min(2));
         if self.wild.year != year {
             self.wild.year = year;
             self.wild.visits = 0;
             self.wild.next = game.tick + 25 * HZ;
         }
-        // Nobody should lose a flock in the first winter of a gentle game.
-        let visits = VISITS[trial][sky::winter(game.seed, game.tick)];
-        let green = game.tick < YEAR && trial < 2;
+        // Nobody should lose a flock in the first winter.
+        let fierce = usize::from(self.tide.hard(30)) + usize::from(self.tide.hard(75));
+        let visits = VISITS[fierce][sky::winter(game.seed, game.tick)];
+        let green = game.tick < YEAR;
         !green
             && self.wild.visits < visits
             && game.tick >= self.wild.next
@@ -151,7 +151,7 @@ impl Realm {
             "warning",
         );
         self.wild.pack = Some(Pack {
-            count: 3 + u32::from(game.trial.min(2)) + u32::from(self.sky.snow >= 60),
+            count: 3 + self.tide.of([0, 1, 2]) + u32::from(self.sky.snow >= 60),
             step: Prowl::Stalking,
             at: road[0],
             road,
@@ -194,6 +194,7 @@ impl Realm {
     fn driven_off(&mut self, game: &mut Game, p: &mut Pack, who: Guard) {
         p.step = Prowl::Fleeing;
         self.wild.driven += 1;
+        self.tide.note(game.tick, Turn::Foiled);
         self.renown += 1;
         let text = match who {
             Guard::Hunter => {
@@ -208,6 +209,7 @@ impl Realm {
 
     fn bereave(&mut self, game: &mut Game, p: &Pack) {
         self.wild.lost += 1;
+        self.tide.note(game.tick, Turn::Robbed);
         let town = &mut game.towns[0];
         let mut fold = false;
         if let Some(b) = town.buildings[p.site].as_mut().filter(|b| b.built()) {
