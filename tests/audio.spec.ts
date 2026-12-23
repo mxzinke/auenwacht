@@ -12,6 +12,7 @@ import { Takes } from '../src/recordings'
 import { choose } from '../src/folk/lines'
 import type { World } from '../src/world/world'
 import type { State } from '../src/state'
+import { doing, postures, rounds, smithing } from '../src/world/labours'
 
 test('Klang · Jede Aufnahme kommt einmal vor, auch an der Grenze keine Wiederholung', () => {
   const takes = new Takes()
@@ -119,6 +120,23 @@ test('Klang · Auf der Baustelle klingt der Hammer, wenn er sichtbar trifft', ()
   expect([...heard].sort()).toEqual(['hammer', 'mallet', 'still'])
   house.waits = true
   expect(hearing(world, state).near.site).toBeUndefined()
+})
+
+test('Klang · Die Schläge der Handwerker fallen, wenn das Werkzeug unten ist', () => {
+  const heard = new Set<string>()
+  for (const shop of [smithing([1.6, 1.5]), rounds.woodcutter!, rounds.quarry!, rounds.mason!])
+    for (let t = 0; t < 200; t += 0.37) {
+      const job = doing(shop, t, 1.3)
+      if (!job.every || job.next! >= job.left) continue
+      heard.add(job.act)
+      const height = (at: number) => postures[job.act](0, at + 1.3).right![1]
+      const blow = t + job.next!
+      // Down when it sounds, still high a moment before.
+      expect(height(blow)).toBeLessThan(height(blow - job.every * 0.08))
+      expect(height(blow)).toBeLessThan(height(blow + job.every * 0.06))
+      expect(job.next!).toBeLessThanOrEqual(job.every)
+    }
+  expect([...heard].sort()).toEqual(['chop', 'dress', 'forge', 'hew'])
 })
 
 test('Klang · Geschosse treffen nach sechs Schritten und am Ziel ein', () => {

@@ -1,8 +1,7 @@
 import { type Kind, radius } from '../state'
 import type { V3 } from './crowd/common'
-import { lerp3 } from './crowd/common'
 import { smooth } from './random'
-import type { Body, Step } from './routine'
+import { type Body, type Step, follow } from './routine'
 
 /** The trades as data: postures with the tools they hold, and the round of
  * each workplace as a list of steps (routine.ts). Coordinates of hands and
@@ -57,9 +56,20 @@ export interface Pose extends Body {
 }
 export type Posture = (u: number, t: number) => Pose
 
+const lerp3 = (a: V3, b: V3, k: number): V3 => [
+  a[0] + (b[0] - a[0]) * k,
+  a[1] + (b[1] - a[1]) * k,
+  a[2] + (b[2] - a[2]) * k,
+]
 const wave = (t: number, period: number, offset = 0) => (((t / period + offset) % 1) + 1) % 1
-/** 0 at rest, up to 1 and back, with a quick fall: the shape of a blow. */
-const blow = (p: number, rise = 0.6) => (p < rise ? smooth(p / rise) : 1 - smooth((p - rise) / (1 - rise)) ** 0.5)
+/** The height of a tool over its blow, 0 to 1: raised with care, down in a
+ * moment, landing at `hit` with a small bounce, and a breath before the next. */
+const blow = (p: number, hit = 0.6) => {
+  const top = hit - 0.15
+  if (p < top) return smooth(p / top)
+  if (p < hit) return 1 - ((p - top) / 0.15) ** 2
+  return p < hit + 0.12 ? 0.09 * Math.sin((Math.PI * (p - hit)) / 0.12) : 0
+}
 const upright: Pose = { stoop: 0, crouch: 0, gaze: 0, right: null, left: null }
 
 export const postures: Record<string, Posture> = {
@@ -820,6 +830,26 @@ export const rounds: Partial<Record<Kind, Workshop>> = {
       { at: [1.0, 1.82, PI + 0.3], act: 'grind', for: 5.4, every: 2 },
     ],
   },
+}
+/** The blows that can be heard: seconds from one to the next and the moment of
+ * the swing in which they land, as the postures above swing them. */
+const strokes: Record<string, readonly [number, number]> = {
+  chop: [1.35, 0.58],
+  forge: [0.62, 0.62],
+  hew: [1.3, 0.6],
+  dress: [0.5, 0.6],
+}
+/** What a worker does at a moment, for the ear (hearing.ts): `next` seconds
+ * until the blow lands, one every `every`, for another `left` seconds. */
+export function doing(shop: Workshop, t: number, seed: number) {
+  const m = follow(shop.steps, t, seed),
+    step = shop.steps[m.i]
+  const act = m.walk >= 0 ? 'by' : step.act,
+    left = step.for - m.since
+  const stroke = strokes[act]
+  if (!stroke) return { act, left }
+  const [every, moment] = stroke
+  return { act, left, every, next: ((moment - wave(t + seed, every) + 1) % 1) * every }
 }
 /** The trades that work in front of the house towards the road. */
 const yard = (k: Kind, w: (r: number) => Omit<Workshop, 'door'>): Workshop => ({ door: true, ...w(radius(k)) })

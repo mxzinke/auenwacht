@@ -6,7 +6,7 @@ import { smooth } from '../random'
 import type { Land } from '../land'
 import { tackle } from '../implements'
 import { FIELD, YEAR, fieldOf, front, share, type Work } from '../fieldyear'
-import { type Gear, type Hold, type Pose, type Workshop, postures, rounds, smithing } from '../labours'
+import { type Gear, type Hold, type Pose, type Workshop, doing, postures, rounds, smithing } from '../labours'
 import { type Step, follow, shift } from '../routine'
 import { type Part, type Wardrobe, frame } from './parts'
 import { type V3, door, lerp3 } from './common'
@@ -219,6 +219,14 @@ export abstract class Daily extends Feasts {
     this.lit = lit
     this.draw(p, yaw, t, 0, n, undefined, undefined, 0, costume)
     return p
+  }
+  /** What the worker of a house does now, for the ear: null at home, at
+   * table or under the eaves, undefined for trades without a round. */
+  stint(b: Building, t: number, n: number) {
+    const shop = b.kind === 'smithy' ? this.smithy(b) : rounds[b.kind]
+    if (!shop) return undefined
+    if (shift(t, n, shop.hours) !== 'work' || (this.wet > 0.35 && !shop.roofed)) return null
+    return doing(shop, t, n * 0.37)
   }
   protected near(p: Point) {
     return (this.eye.x - p[0]) ** 2 + (this.eye.z - p[1]) ** 2 < this.finery
