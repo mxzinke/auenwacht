@@ -6,7 +6,7 @@ export function graphics(gl: WebGLRenderingContext | WebGL2RenderingContext) {
 }
 
 function key() {
-  return 'auenwacht.probe.2.' + Math.round((innerWidth * innerHeight * devicePixelRatio ** 2) / 500000)
+  return 'auenwacht.probe.3.' + Math.round((innerWidth * innerHeight * devicePixelRatio ** 2) / 500000)
 }
 
 // Store only the choice for this display size. The hardware name and
@@ -53,13 +53,18 @@ export function effort(gl: WebGL2RenderingContext) {
     return (performance.now() - start) / times
   }
   // The first draws compile, wake the chip and raise its clock.
+  run(1)
+  // Some browsers round their clock to a millisecond. Only a stretch many
+  // times as long says anything, or the slowest chip would look infinitely fast.
   let times = 2,
-    best = run(1)
-  const until = performance.now() + 160
-  while (performance.now() < until) {
+    best = Infinity
+  const start = performance.now()
+  for (let turn = 0; turn < 40; turn++) {
     const each = run(times)
-    best = Math.min(best, each)
-    if (each * times < 14) times *= 2
+    if (each * times >= 12) best = Math.min(best, each)
+    else times *= each * times < 4 ? 4 : 2
+    const spent = performance.now() - start
+    if (spent > (best < Infinity ? 160 : 600)) break
   }
   return best
 }

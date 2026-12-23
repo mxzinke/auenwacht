@@ -406,6 +406,7 @@ pub(crate) fn sheet() -> Ground {
         veins: vec![],
         places: vec![],
         crofts: vec![],
+        surveys: Default::default(),
     }
 }
 

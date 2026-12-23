@@ -55,7 +55,9 @@ export class SunShade {
   constructor(
     private readonly r: T.WebGLRenderer,
     private readonly sun: T.DirectionalLight,
-    scene: T.Scene
+    scene: T.Scene,
+    /** Drawn before anything else, so that a shadow never interrupts a picture. */
+    early: T.Object3D
   ) {
     const shot = (): Shot => {
       const light = new T.DirectionalLight()
@@ -69,6 +71,10 @@ export class SunShade {
     const maps = r.shadowMap as unknown as { render: Hook }
     this.direct = maps.render.bind(r.shadowMap)
     maps.render = (lights, s, camera) => {
+      if (s === early) {
+        if (this.due) this.draw(scene, camera)
+        return
+      }
       // Stages for warming up shaders bring their own small sun.
       if (s !== scene) return this.direct(lights, s, camera)
       if (this.due && lights.includes(sun)) this.draw(s, camera)

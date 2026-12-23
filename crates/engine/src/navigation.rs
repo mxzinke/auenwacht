@@ -25,45 +25,60 @@ pub struct Grid<'g> {
     side: usize,
 }
 
-impl<'g> Grid<'g> {
-    pub fn new(ground: &'g Ground, towns: &[Town], side: usize, travel: Travel) -> Self {
-        let mut costs: Vec<u16> = ground
-            .biome
-            .iter()
-            .enumerate()
-            .map(|(i, &zone)| {
-                if matches!(zone, WATER | CLIFF) {
-                    STOP
-                } else if ground.roads[i] {
-                    ROAD
-                } else {
-                    match zone {
-                        WOODS => 24,
-                        ORE | ROCK => 22,
-                        _ => 15,
-                    }
-                }
-            })
-            .collect();
-
-        if ground.large() && !towns.is_empty() {
-            // Travellers prefer the headlands. A company can still take
-            // a shortcut through standing grain to intercept a raid.
-            if matches!(travel, Travel::Supply) {
-                for f in &ground.crofts {
-                    for i in ground.area(f.at, 4.1) {
-                        if f.gap(ground.point(i)) < 0.65 && costs[i] != STOP && !ground.roads[i] {
-                            costs[i] = 90;
-                        }
-                    }
+/// What the land alone costs to cross. Settled lands add crofts and places.
+fn land_costs(ground: &Ground, settled: bool, supply: bool) -> Vec<u16> {
+    let mut costs: Vec<u16> = ground
+        .biome
+        .iter()
+        .enumerate()
+        .map(|(i, &zone)| {
+            if matches!(zone, WATER | CLIFF) {
+                STOP
+            } else if ground.roads[i] {
+                ROAD
+            } else {
+                match zone {
+                    WOODS => 24,
+                    ORE | ROCK => 22,
+                    _ => 15,
                 }
             }
-            for p in &ground.places {
-                for i in ground.area(p.at, p.radius() - 0.3) {
-                    costs[i] = STOP;
+        })
+        .collect();
+
+    if ground.large() && settled {
+        // Travellers prefer the headlands. A company can still take
+        // a shortcut through standing grain to intercept a raid.
+        if supply {
+            for f in &ground.crofts {
+                for i in ground.area(f.at, 4.1) {
+                    if f.gap(ground.point(i)) < 0.65 && costs[i] != STOP && !ground.roads[i] {
+                        costs[i] = 90;
+                    }
                 }
             }
         }
+        for p in &ground.places {
+            for i in ground.area(p.at, p.radius() - 0.3) {
+                costs[i] = STOP;
+            }
+        }
+    }
+    costs
+}
+
+impl<'g> Grid<'g> {
+    pub fn new(ground: &'g Ground, towns: &[Town], side: usize, travel: Travel) -> Self {
+        let supply = matches!(travel, Travel::Supply);
+        // Surveys without towns belong to drawing the land, which may still
+        // change. In play the land part is kept and only copied.
+        let mut costs = if towns.is_empty() {
+            land_costs(ground, false, supply)
+        } else {
+            ground.surveys.0[supply as usize]
+                .get_or_init(|| land_costs(ground, true, supply))
+                .clone()
+        };
         for (owner, t) in towns.iter().enumerate() {
             for b in t.buildings.iter().flatten() {
                 if b.kind == Kind::Market {

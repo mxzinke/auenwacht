@@ -100,6 +100,21 @@ pub struct Ground {
     pub places: Vec<Place>,
     #[serde(skip)]
     pub crofts: Vec<Croft>,
+    /// Path costs of the land itself, filled by the first survey in play.
+    #[serde(skip)]
+    pub(crate) surveys: Surveys,
+}
+
+/// The ground never changes once a game runs, so terrain, crofts and
+/// places cost the same in every survey of one kind. A copy of a ground
+/// is still being drawn and starts without, so nothing stale survives.
+#[derive(Default)]
+pub(crate) struct Surveys(pub(crate) [OnceLock<Vec<u16>>; 2]);
+
+impl Clone for Surveys {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
 }
 
 fn generate(p: Point, land: Landscape) -> (i16, u8) {
@@ -268,6 +283,7 @@ impl Ground {
             veins: vec![],
             places: vec![],
             crofts: vec![],
+            surveys: Surveys::default(),
         };
         for i in 0..N {
             let p = g.point(i);

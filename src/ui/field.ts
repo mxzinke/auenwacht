@@ -293,6 +293,10 @@ export function veinName(g: Ground, p: Point) {
 export class Overlay {
   private ctx: CanvasRenderingContext2D
   private scale = 1
+  /** What the last picture depended on, besides the camera. */
+  private seen: unknown[] = []
+  private readonly lens = new Float64Array(32)
+  private drawnAt = 0
   constructor(
     private canvas: HTMLCanvasElement,
     private a: App
@@ -348,6 +352,31 @@ export class Overlay {
     c.fillStyle = '#fff1d0'
     c.fillText(text, x, y + 0.5)
   }
+  /** Labels move only with the camera, a new step or a choice. Between two
+   * steps a still camera keeps the canvas, so the compositor keeps its
+   * texture too. Anything under the hand is drawn every picture. */
+  private unchanged() {
+    const a = this.a
+    if (a.tool || a.box || a.ping || a.from) {
+      this.seen = []
+      return false
+    }
+    const now = performance.now(),
+      camera = a.world.camera
+    const next = [a.state, a.selected, a.ids, a.panel, a.leaf, a.placeIndex, a.side, innerWidth, innerHeight]
+    let same = now - this.drawnAt < 1000 && next.every((v, i) => v === this.seen[i])
+    const m = camera.matrixWorld.elements,
+      p = camera.projectionMatrix.elements
+    for (let i = 0; i < 32; i++) {
+      const value = i < 16 ? m[i] : p[i - 16]
+      if (this.lens[i] === value) continue
+      this.lens[i] = value
+      same = false
+    }
+    this.seen = next
+    if (!same) this.drawnAt = now
+    return same
+  }
   draw() {
     const c = this.ctx,
       a = this.a,
@@ -355,6 +384,7 @@ export class Overlay {
       w = innerWidth,
       h = innerHeight
     const scale = Math.min(2, devicePixelRatio)
+    if (this.unchanged() && this.scale === scale) return
     if (this.canvas.width !== w * scale || this.canvas.height !== h * scale || this.scale !== scale) {
       this.scale = scale
       this.canvas.width = w * scale

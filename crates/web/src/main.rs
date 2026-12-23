@@ -60,6 +60,9 @@ fn main() -> Result<()> {
         .input_path(input)
         .out_name("engine")
         .web(true)?
+        // Function names are a third of the module. Players download and
+        // keep them for nothing, the release profile strips symbols anyway.
+        .remove_name_section(true)
         .typescript(true)
         .omit_default_module_path(false)
         .generate(output)?;

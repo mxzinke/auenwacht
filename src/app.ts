@@ -28,6 +28,7 @@ import {
 } from './engine'
 import type { DirectGame, Letter } from './letters'
 import { Edition } from './edition'
+import { Cadence } from './cadence'
 import { Input } from './input'
 import { daylight } from './world/sunlight'
 import { World, type Hit, type View } from './world/world'
@@ -191,6 +192,7 @@ export class App {
   readonly vogt = new Vogt()
   private input = new Input(this, canvas)
   private sound = new Soundscape()
+  private cadence = new Cadence()
   private lastListen = -1000
   private lastFrame = 0
   private spoke = { chapter: -1, tick: 0 }
@@ -204,6 +206,7 @@ export class App {
   private lastUi = 0
   private fractional = 0
   private polling = false
+  private pumping?: number
   private generation = 0
   /** Counts the worlds opened in this window. */
   get round() {
@@ -345,6 +348,12 @@ export class App {
       this.stillLife = ''
       this.lastTime = this.lastFrame = performance.now()
       if (document.hidden) this.autosave()
+      // A hidden solo game stands still, so its clock need not wake the
+      // machine. A duel keeps answering, or the host would call it a loss.
+      if (document.hidden && !this.net) {
+        clearInterval(this.pumping)
+        this.pumping = undefined
+      } else this.pumping ??= window.setInterval(this.pump, 36)
     })
     window.addEventListener('pagehide', () => this.autosave())
     window.addEventListener('beforeunload', event => {
@@ -358,7 +367,7 @@ export class App {
     this.hud.draw()
     this.draw(performance.now())
     splash.hidden = !this.graphicsLost
-    window.setInterval(this.pump, 36)
+    this.pumping = window.setInterval(this.pump, 36)
     setTimeout(() => {
       this.hud.openPages()
       void import('./letters').catch(() => {})
@@ -902,11 +911,18 @@ export class App {
     requestAnimationFrame(this.draw)
     if (this.busy || document.hidden) return
     const dt = clamp((now - this.lastFrame) / 1000, 0, 0.4)
-    if (dt < 0.0068) return
-    this.adapt()
-    this.lastFrame = now
     const s = this.state,
       w = this.world
+    const interval = this.cadence.interval(now, {
+      calm: this.paused && !this.intro,
+      intro: this.intro,
+      lively: !!this.following || s.raid || s.squads.some(u => u.hp > 0 && u.target),
+      settled: w.settled,
+    })
+    if (dt < interval) return
+    w.pace.resting = Cadence.resting(interval)
+    this.adapt()
+    this.lastFrame = now
     // A book pauses a solo game. Keep the last painted background until
     // the reader changes the view or closes the book. Duels keep moving.
     if (this.modal && !this.net) {

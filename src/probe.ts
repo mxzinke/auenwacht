@@ -75,8 +75,19 @@ export async function probe() {
     'Auenwacht · Leistungsprobe WebGL 2',
     graphics(gl) + ' · Rechenmaß ' + work,
     'Fenster ' + innerWidth + ' × ' + innerHeight + ' · Pixeldichte ' + devicePixelRatio,
-    'Stufe\tSzene\tPixel\tgemalt\tBilder\tFPS\tMittel ms\tP95 ms\tP99 ms\t>50 ms\tProzessor ms\tGrafik ms',
+    'Stufe\tSzene\tPixel\tgemalt\tBilder\tFPS\tMittel ms\tP95 ms\tP99 ms\t>50 ms\tProzessor ms\tGrafik ms\tam Stück ms',
   ]
+  const calm: number[] = []
+  for (let i = 0, last = await next(); i < 40; i++) {
+    const now = await next()
+    calm.push(now - last)
+    last = now
+  }
+  calm.sort((a, b) => a - b)
+  lines[1] += ' · Anzeige ' + Math.round(1000 / calm[calm.length >> 1]) + ' Hz'
+  // Several pictures in a row, without waiting for the display.
+  const pixel = new Uint8Array(4)
+  const finished = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
   let choice: Quality = 'low',
     done = 0
   let interrupted = false
@@ -95,7 +106,7 @@ export async function probe() {
   splash.hidden = true
   try {
     for (const q of grades) {
-      let smooth = true
+      const pace: number[] = []
       for (const [index, view] of views.entries()) {
         const s = view.name === 'Tiefschnee' ? snow : index === 0 ? small : index < 5 ? large : battle
         status.textContent =
@@ -129,7 +140,13 @@ export async function probe() {
           last = now
         }
         const { mean, p95, p99, stalls } = stats(ms)
-        if (mean > 1000 / 55 || p95 > 33.5 || p99 > 50) smooth = false
+        pace.push(mean)
+        finished()
+        const begun = performance.now(),
+          run = 12
+        for (let i = 0; i < run; i++) frame(world, s, index, (duration + warmup) / 1000 + i / 60, 1 / 60)
+        finished()
+        const row = (performance.now() - begun) / run
         const drawn = world.drawn()
         lines.push(
           [
@@ -142,10 +159,13 @@ export async function probe() {
             stalls,
             stats(cpu).mean.toFixed(1),
             watch.times.length ? stats(watch.times).mean.toFixed(1) : '–',
+            row.toFixed(1),
           ].join('\t')
         )
       }
-      if (smooth) choice = q
+      // The game gives up some pixels in the heaviest moments. A grade fits
+      // if it is fluid on the whole, not only if it never misses a picture.
+      if (pace.reduce((a, b) => a + b, 0) / pace.length < 22) choice = q
     }
   } catch (e) {
     // Report what was measured so far. A tablet that runs out of memory on

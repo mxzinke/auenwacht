@@ -441,7 +441,7 @@ export class Hud {
     this.root.classList.toggle('touch', a.touch)
     this.root.classList.toggle('collapsed', !a.chartOpen)
     patch(select('arrival'), a.intro ? arrival(a) : '')
-    select('arrival').inert = !!a.modal
+    if (select('arrival').inert !== !!a.modal) select('arrival').inert = !!a.modal
     this.root.classList.toggle('hidden', a.hidden && !a.modal)
     if (!a.intro) this.open()
     this.root.querySelector('.crown')!.classList.toggle('tidings', a.edition.ready && !a.net)
@@ -461,10 +461,10 @@ export class Hud {
         seasonLine(day) +
         '</small>'
     )
-    select('date').setAttribute('aria-expanded', String(a.almanac))
+    if (select('date').ariaExpanded !== String(a.almanac)) select('date').ariaExpanded = String(a.almanac)
     patch(select('almanac'), a.almanac ? almanac(a) : '')
     patch(select('stores'), storeroom(a))
-    select('stores').hidden = !a.stores || !s.realm
+    if (select('stores').hidden !== (!a.stores || !s.realm)) select('stores').hidden = !a.stores || !s.realm
     patch(select('tempo'), pacing(a))
     patch(select('dock'), dock(a))
     patch(select('quest'), counsel(a))
@@ -487,7 +487,7 @@ export class Hud {
             ? a.placeIndex
             : '')
     this.root.classList.toggle('march', !!a.state.realm)
-    p.className = 'glass p-' + (a.panel || '')
+    if (p.className !== 'glass p-' + (a.panel || '')) p.className = 'glass p-' + (a.panel || '')
     patch(p, panel(a))
     if (this.lastPanel !== key) {
       this.hideTip()
@@ -534,7 +534,8 @@ export class Hud {
       }
     }
     const canvas = a.world.canvas
-    canvas.className = a.tool ? 'placing' : a.ids.length ? 'moving' : ''
+    const cursor = a.tool ? 'placing' : a.ids.length ? 'moving' : ''
+    if (canvas.className !== cursor) canvas.className = cursor
   }
   paint() {
     if (!this.a.hidden && !this.a.intro) {
@@ -543,6 +544,8 @@ export class Hud {
       this.overlay.draw()
       this.dial.draw(this.a)
     }
-    select('markers').hidden = this.a.hidden || this.a.intro
+    const markers = select('markers'),
+      hidden = this.a.hidden || this.a.intro
+    if (markers.hidden !== hidden) markers.hidden = hidden
   }
 }

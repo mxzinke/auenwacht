@@ -502,6 +502,13 @@ export class Composite {
   private paint(material: T.ShaderMaterial, into: T.WebGLRenderTarget | null) {
     this.quad.material = material
     this.r.setRenderTarget(into)
+    // Every pixel is new. Chips that work in tiles need not read the old ones.
+    if (into) {
+      const gl = this.r.getContext() as WebGL2RenderingContext
+      const all: number[] = into.textures.map((_, i) => gl.COLOR_ATTACHMENT0 + i)
+      if (material.depthWrite) all.push(gl.DEPTH_ATTACHMENT)
+      gl.invalidateFramebuffer(gl.FRAMEBUFFER, all)
+    }
     this.r.render(this.scene, this.lens)
   }
   invalidate() {

@@ -128,7 +128,7 @@ export class Parley {
     this.person = undefined
     this.key = 0
     this.a.world.people.humans.focus = 0
-    this.bubble.hidden = this.card.hidden = true
+    this.conceal()
   }
   greet(p: Presence, compact = false) {
     const { a } = this,
@@ -249,6 +249,12 @@ export class Parley {
     } else if (old) this.close()
     this.last = { raid, attack, rank, scene: owner.scene.id }
   }
+  /** Already hidden elements stay untouched, or every picture would ask
+   * the browser for a new style. */
+  private conceal() {
+    if (!this.bubble.hidden) this.bubble.hidden = true
+    if (!this.card.hidden) this.card.hidden = true
+  }
   /** Runs after the world has been painted, so the parchment sticks to the head. */
   frame() {
     const { a } = this,
@@ -281,14 +287,14 @@ export class Parley {
     }
     if (!this.key || (now > this.leaves && !following) || a.intro || a.modal || a.hidden) {
       people.speaker = following ? this.key : 0
-      this.bubble.hidden = this.card.hidden = true
+      this.conceal()
       if (now > this.leaves && !following) this.key = 0
       return
     }
     const p = people.roster.find(this.key)
     const [fx, fy] = p ? w.screen([p.x, p.z], 0, p.y) : [0, 0]
     if (!p || !w.facing([p.x, p.z]) || fx < 0 || fx > innerWidth || fy < 70 || fy > innerHeight + 30) {
-      this.bubble.hidden = this.card.hidden = true
+      this.conceal()
       return
     }
     people.speaker = now < this.leaves ? this.key : 0

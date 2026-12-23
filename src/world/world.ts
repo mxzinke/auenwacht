@@ -12,6 +12,7 @@ import {
   type Cover,
 } from './materials'
 import { Quarters } from './quarters'
+import { Uploads } from './uploads'
 import { bridge, boundary } from './castle'
 import { ramparts, wearOf, type Rampart } from './rampart'
 import { wallPick } from './wallPicks'
@@ -326,6 +327,7 @@ export class World {
   private shadowTime = 0
   private sunAngle = 0
   private readonly struck = new T.Vector3()
+  private readonly uploads: Uploads
   private readonly shade: SunShade
   private shadowZoom = 0
   private windFrame = -1
@@ -476,8 +478,16 @@ export class World {
     this.scene.fog = this.mist
     this.sky.layers.enable(1)
     this.sun.layers.enable(1)
+    // The outline mask (layer 2) and the occluder pass draw unlit. Without
+    // the lights there, three sees a new light setup twice a picture and
+    // looks up the program of every lit material again, with fresh keys.
+    for (const layer of [2, occluderLayer]) {
+      this.sky.layers.enable(layer)
+      this.sun.layers.enable(layer)
+    }
     this.pass.first = primer(this.frost)
-    this.shade = new SunShade(this.renderer, this.sun, this.scene)
+    this.uploads = new Uploads(this.renderer, this.scene)
+    this.shade = new SunShade(this.renderer, this.sun, this.scene, this.uploads.stage)
     this.scene.add(this.sky, this.sun, this.sun.target)
     this.view = state.realm ? realmView() : opening(side)
     this.goal = { ...this.view }
@@ -1434,6 +1444,12 @@ export class World {
       this.lamplight.value * 0.14
     )
   }
+  /** The camera rests where it was sent. */
+  get settled() {
+    const v = this.view,
+      g = this.goal
+    return v.x === g.x && v.z === g.z && v.yaw === g.yaw && v.tilt === g.tilt && v.distance === g.distance
+  }
   /** Ride down into the valley instead of jumping there. */
   glide() {
     this.haste = 0.4
@@ -2017,15 +2033,6 @@ export class World {
     this.halos.light(this.lights, t, this.lamplight.value > 0.05 ? this.lamplight.value : 0, this.visibility)
     // Once for all passes of this picture, not once for each of them.
     this.scene.updateMatrixWorld()
-    if (reflected) {
-      const focus = this.paints.focus.value
-      this.paints.focus.value = 0
-      // Rain and snow are not mirrored in the panes, but must come back.
-      this.drift.visible = this.motes.visible = false
-      this.glass.render(this.renderer, this.scene)
-      this.drift.visible = true
-      this.paints.focus.value = focus
-    }
     const level = Math.max(this.detail.flora, this.detail.shade)
     this.snowfield.follow(ahead.x, ahead.z, this.view.distance, this.climate.depth, level)
     this.turf?.follow(this.camera, this.detail.flora, this.pixel(), this.climate.depth)
@@ -2078,6 +2085,16 @@ export class World {
       this.shade.touch()
     }
     for (const o of [this.snowfield, this.drift, this.motes, this.bolts, this.eaves]) o.updateMatrixWorld()
+    this.uploads.send()
+    if (reflected) {
+      const focus = this.paints.focus.value
+      this.paints.focus.value = 0
+      // Rain and snow are not mirrored in the panes, but must come back.
+      this.drift.visible = this.motes.visible = false
+      this.glass.render(this.renderer, this.scene)
+      this.drift.visible = true
+      this.paints.focus.value = focus
+    }
     this.pass.crowns = this.flora
     this.pass.marks = this.people.outlined
     this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating, this.sun)
@@ -2160,6 +2177,7 @@ export class World {
     this.landscape.terrain.geometry.dispose()
     this.people.dispose()
     this.pass.dispose()
+    this.uploads.dispose()
     this.drift.dispose()
     this.motes.dispose()
     this.bolts.dispose()

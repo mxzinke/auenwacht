@@ -379,3 +379,9 @@ COLD=1 node scripts/seasons.mjs .local/erster-angriff
 COLD=1 PRIME=1 node scripts/seasons.mjs .local/vorgeladen
 PICTURES=1 BROWSER=webkit node scripts/seasons.mjs .local/bilder
 ```
+
+## Verbrauch je Lage
+
+`PORT=4273 node scripts/verbrauch.mjs .local/verbrauch.json` misst in „Voll“ (Jahr 5, 53 Gebäude) acht Lagen nacheinander: Spiel bei 1× und 4×, Schwenk, Pause, Dialog, Leerlauf, verborgener Tab und Startbildschirm. Zeichenbefehle sind abgefangen. Gemeldet werden CPU aller Chromium-Prozesse, Hauptthread, Bilder je Sekunde, Teile des Bildes, Stilneuberechnungen, DOM-Änderungen und die Übergabe der Simulation. `ALLOC=1` ergänzt Allokationen, `PROFILE=1` ein CPU-Profil mit inklusiven Zeiten. `Q`, `SECONDS`, `SAVE` und `STATES` begrenzen den Lauf.
+
+Nach 0.5.0 regelt `src/cadence.ts` die Bildrate. Während einer Eingabe, einer Kamerafahrt, eines Gefechts oder einer Verfolgung gilt die Rate des Bildschirms. Pause, Startbildschirm und 45 s ohne Eingabe (auf Akku 15 s) zeichnen 30 Bilder. Meldet der Browser den Akku, bleiben es höchstens 60. In diesen Lagen misst `pace.ts` nicht mit. Auf der VM sank die Prozess-CPU in Pause und Leerlauf von rund 0,95 auf 0,53 Kerne. Der Bericht samt Rohdaten liegt in `.helfer/verbrauch.md`.
