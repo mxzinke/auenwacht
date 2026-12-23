@@ -81,48 +81,50 @@ function pennants(m: HouseKit, a: Vec, b: Vec, colour: number, n: number) {
   }
 }
 function table(m: HouseKit, x: number, z: number, angle: number, colour: number, rich: boolean) {
-  m.at(x, 0, z, angle, () => {
-    for (const d of [-1, 1]) {
-      for (const e of [-1, 1]) {
-        m.box(1.13 * d, 0.161, e * 0.268, 0.091, 0.734, 0.088, Dark, Skin.Wood)
-        m.box(1.11 * d, 0.076, e * 0.697, 0.117, 0.434, 0.126, Wood)
-      }
-      m.box(0, 0.29, d * 0.697, 2.77, 0.091, 0.179, Oak, Skin.Board)
-    }
-    m.box(0, 0.5, 0, 2.83, 0.083, 0.792, Oak, Skin.Board)
-    m.box(0, 0.549, 0, 2.861, 0.037, 0.817, Cream)
-    for (const d of [-1, 1]) {
-      m.box(0, 0.456, 0.41 * d, 2.87, 0.201, 0.019, Cream)
-      m.box(0, 0.403, 0.422 * d, 2.87, 0.038, 0.018, colour)
-    }
-    m.box(0, 0.573, 0, 2.865, 0.013, 0.234, colour)
-    for (let j = 0; j < 5; j++) {
-      const u = (j - 2) * 0.538
-      m.cylinder(u, 0.578, 0, 0.148, 0.161, 0.025, Gold, 10)
-      if (j % 3 === 0)
-        for (const q of [-1, 1]) loaf(m, u + q * 0.05, 0.63 + (q > 0 ? 0.03 : 0), q * 0.03, 0.78, q * 0.5)
-      else if (j % 3 === 1) cheese(m, u, 0.6, 0, 0.11, true)
-      else
-        for (let q = 0; q < 7; q++)
-          apple(
-            m,
-            u + (q ? 0.075 * Math.sin(q) : 0),
-            q ? 0.605 : 0.655,
-            q ? 0.075 * Math.cos(q) : 0,
-            0.042,
-            [0xb8402c, 0xc99a3a, 0x9a3a2c][q % 3],
-            q
-          )
+  m.at(x, 0, z, angle, () =>
+    m.thing('table', () => {
       for (const d of [-1, 1]) {
-        m.cylinder(u, 0.566, d * 0.267, 0.088, 0.096, 0.019, Cream, 10)
-        m.cylinder(u - 0.168, 0.568, d * 0.242, 0.034, 0.051, 0.098, Gold, 7)
-        if (rich) {
-          m.cylinder(u - 0.168, 0.667, d * 0.242, 0.038, 0.038, 0.005, scarlet, 7)
-          m.box(u + 0.132, 0.575, d * 0.257, 0.016, 0.018, 0.116, Metal)
+        for (const e of [-1, 1]) {
+          m.box(1.13 * d, 0.161, e * 0.268, 0.091, 0.734, 0.088, Dark, Skin.Wood)
+          m.box(1.11 * d, 0.076, e * 0.697, 0.117, 0.434, 0.126, Wood)
+        }
+        m.box(0, 0.29, d * 0.697, 2.77, 0.091, 0.179, Oak, Skin.Board)
+      }
+      m.box(0, 0.5, 0, 2.83, 0.083, 0.792, Oak, Skin.Board)
+      m.box(0, 0.549, 0, 2.861, 0.037, 0.817, Cream)
+      for (const d of [-1, 1]) {
+        m.box(0, 0.456, 0.41 * d, 2.87, 0.201, 0.019, Cream)
+        m.box(0, 0.403, 0.422 * d, 2.87, 0.038, 0.018, colour)
+      }
+      m.box(0, 0.573, 0, 2.865, 0.013, 0.234, colour)
+      for (let j = 0; j < 5; j++) {
+        const u = (j - 2) * 0.538
+        m.cylinder(u, 0.578, 0, 0.148, 0.161, 0.025, Gold, 10)
+        if (j % 3 === 0)
+          for (const q of [-1, 1]) loaf(m, u + q * 0.06, 0.63 + (q > 0 ? 0.03 : 0), q * 0.035, 1, q * 0.5)
+        else if (j % 3 === 1) cheese(m, u, 0.6, 0, 0.11, true)
+        else
+          for (let q = 0; q < 7; q++)
+            apple(
+              m,
+              u + (q ? 0.045 * Math.sin(q) : 0),
+              q ? 0.612 : 0.645,
+              q ? 0.045 * Math.cos(q) : 0,
+              0.021,
+              [0xb8402c, 0xc99a3a, 0x9a3a2c][q % 3],
+              q
+            )
+        for (const d of [-1, 1]) {
+          m.cylinder(u, 0.566, d * 0.267, 0.088, 0.096, 0.019, Cream, 10)
+          m.cylinder(u - 0.168, 0.568, d * 0.242, 0.034, 0.051, 0.098, Gold, 7)
+          if (rich) {
+            m.cylinder(u - 0.168, 0.667, d * 0.242, 0.038, 0.038, 0.005, scarlet, 7)
+            m.box(u + 0.132, 0.575, d * 0.257, 0.016, 0.018, 0.116, Metal)
+          }
         }
       }
-    }
-  })
+    })
+  )
 }
 function bower(m: HouseKit, rich: boolean) {
   const r = new Random(193)

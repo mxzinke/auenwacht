@@ -45,7 +45,7 @@ function frame(
       }
       if (skip.includes(j)) return
       if (j === 0) {
-        door(m, at, 0.016, front + 0.037, 0.6, 1.05, shutter)
+        door(m, at, 0.016, front + 0.037, 0.54, 1.0, shutter)
         for (let i = 0; i < panes; i++) windowBox(m, at + 0.75 + i * 0.6, 0.85, front + 0.031, 0.42, 0.5, shutter)
       } else windowBox(m, 0, 0.82, front + 0.034, 0.42, 0.52, j % 2 ? shutter : 0)
     })
@@ -62,10 +62,12 @@ function pool(m: Kit, x: number, z: number, w: number, d: number, tone: number, 
 }
 /** An open tub on the ground, filled to the brim. */
 function tub(m: Kit, x: number, z: number, r: number, h: number, fill: number) {
-  m.cylinder(x, 0, z, r, r * 1.08, h, tint(Oak, 0.9), 14, Skin.Wood, 0.8, false)
-  for (const y of [0.18, 0.75])
-    m.cylinder(x, h * y, z, r * 1.07 + 0.012, r * 1.07 + 0.012, 0.03, iron, 14, Skin.Plain, 1, false)
-  m.cylinder(x, h - 0.04, z, r * 0.96, r * 0.96, 0.012, fill, 14)
+  m.thing('tub', () => {
+    m.cylinder(x, 0, z, r, r * 1.08, h, tint(Oak, 0.9), 14, Skin.Wood, 0.8, false)
+    for (const y of [0.18, 0.75])
+      m.cylinder(x, h * y, z, r * 1.07 + 0.008, r * 1.07 + 0.008, 0.02, iron, 14, Skin.Plain, 1, false)
+    m.cylinder(x, h - 0.04, z, r * 0.96, r * 0.96, 0.012, fill, 14)
+  })
 }
 
 // --------------------------------------------------------------- sawmill
@@ -261,7 +263,7 @@ function hops(m: HouseKit, ornate: boolean) {
         bine(m, foot, top, seed++, ornate)
       }
   // Ladder and baskets for the pickers stay at hand all year.
-  ladder(m, [1.85, 0, 0.3], [1.55, 2.3, 0.0], 0.3)
+  ladder(m, [1.85, 0, 0.3], [1.55, 2.3, 0.0])
   basket(m, -1.85, 0, 0.4, 1.1)
   basket(m, -1.75, 0, 0.0, 1)
   m.finish(k => {
@@ -305,19 +307,19 @@ function brewery(m: HouseKit, ornate: boolean) {
   m.fire(lx + 0.32, 0.4, 0.5)
   m.fume(lx + 0.4, 1.7, 0.2, 0.7)
   tub(m, lx + 0.42, -0.5, 0.2, 0.36, 0xa0702e)
-  // Casks on chocks and stacked, a cart of malt sacks at the door.
-  m.at(-0.55, 0, 1.25, 0, () => {
+  // Casks on chocks beside the door, malt sacks and a crate on its other side.
+  m.at(0.4, 0, 1.28, 0, () => {
     for (const s of [-1, 1]) m.box(0, 0.04, s * 0.18, 0.95, 0.08, 0.08, tint(Oak, 0.8), Skin.Wood)
     for (let i = 0; i < 3; i++)
       m.at(-0.3 + i * 0.3, 0.2, 0, Math.PI / 2, () => m.at(0, 0, 0, 0, () => barrel(m, 0, -0.18, 0, 0.82)))
     barrel(m, 0.6, 0, 0.0, 0.9)
   })
-  crate(m, 0.55, 0, 1.3, 0.8)
+  crate(m, -0.98, 0, 1.32, 0.8)
   m.finish(k => {
-    sack(k, 0.9, 0, 1.25, 0.8, { tone: 0xd2bf8a })
-    sack(k, 1.05, 0, 1.05, 0.75, { tone: 0xc9b07a, lean: -0.1 })
+    sack(k, -1.32, 0, 1.22, 0.8, { tone: 0xd2bf8a })
+    sack(k, 1.36, 0, 1.28, 0.75, { tone: 0xc9b07a, lean: -0.1 })
     bucket(k, lx + 0.7, 0, 0.75, 0.9)
-    if (ornate) implement(k, 'shovel', [lx + 0.6, 0.02, -0.75], [lx + 0.5, 0.75, -0.6])
+    if (ornate) implement(k, 'shovel', [lx + 0.8, 0.02, -0.92], [lx + 0.7, 0.75, -0.72])
   })
 }
 
@@ -345,24 +347,28 @@ function inn(m: HouseKit, x: number, y: number, z: number, side: number) {
 /** A trestle table with two benches, tankards and a jug. */
 function table(m: HouseKit, x: number, z: number, yaw: number, seed: number) {
   const r = new Random(seed)
-  m.at(x, 0, z, yaw, () => {
-    m.box(0, 0.5, 0, 1.0, 0.05, 0.4, tint(Oak, 1.05), Skin.Board)
-    for (const s of [-1, 1]) {
-      m.beam([s * 0.38, 0, -0.14], [s * 0.38, 0.48, 0.1], 0.05, Oak)
-      m.beam([s * 0.38, 0, 0.14], [s * 0.38, 0.48, -0.1], 0.05, Oak)
-      m.box(0, 0.3, s * 0.42, 1.0, 0.04, 0.16, tint(Oak, 0.95), Skin.Board)
-      for (const q of [-0.4, 0.4]) m.box(q, 0.15, s * 0.42, 0.05, 0.3, 0.12, Wood)
-    }
-    m.finish(k => {
-      for (let i = 0; i < 3; i++) {
-        const tx = r.n(-0.4, 0.4),
-          tz = r.n(-0.12, 0.12)
-        k.cylinder(tx, 0.525, tz, 0.04, 0.045, 0.11, 0x8a6440, 8, Skin.Wood)
-        k.cylinder(tx, 0.635, tz, 0.04, 0.04, 0.01, 0xf2e6c8, 8)
+  m.at(x, 0, z, yaw, () =>
+    m.thing('table', () => {
+      // 0.75 m board on crossed trestles, benches at 0.45 m.
+      m.box(0, 0.362, 0, 0.9, 0.026, 0.36, tint(Oak, 1.05), Skin.Board)
+      for (const s of [-1, 1]) {
+        m.beam([s * 0.34, 0, -0.13], [s * 0.34, 0.35, 0.09], 0.032, Oak)
+        m.beam([s * 0.34, 0, 0.13], [s * 0.34, 0.35, -0.09], 0.032, Oak)
+        m.box(0, 0.215, s * 0.36, 0.9, 0.02, 0.12, tint(Oak, 0.95), Skin.Board)
+        for (const q of [-0.36, 0.36]) m.box(q, 0.102, s * 0.36, 0.03, 0.205, 0.09, Wood)
       }
-      k.cylinder(0.1, 0.525, 0.05, 0.05, 0.065, 0.16, 0x9a6a4a, 10)
+      m.beam([-0.34, 0.12, 0], [0.34, 0.12, 0], 0.022, Wood)
+      m.finish(k => {
+        for (let i = 0; i < 3; i++) {
+          const tx = r.n(-0.36, 0.36),
+            tz = r.n(-0.1, 0.1)
+          k.cylinder(tx, 0.375, tz, 0.022, 0.025, 0.065, 0x8a6440, 8, Skin.Wood)
+          k.cylinder(tx, 0.441, tz, 0.022, 0.022, 0.006, 0xf2e6c8, 8)
+        }
+        k.cylinder(0.1, 0.375, 0.04, 0.026, 0.038, 0.11, 0x9a6a4a, 10)
+      })
     })
-  })
+  )
 }
 
 function tavern(m: HouseKit, ornate: boolean, side: number) {
@@ -404,18 +410,19 @@ function tavern(m: HouseKit, ornate: boolean, side: number) {
   lantern(m, 1.05, 1.1, d / 2 + 0.18)
   m.lamp(0.3, 0.9, 1.4)
   // Benches and tables in front, a barrel for those who stand.
-  table(m, 0.45, 1.42, 0, 3)
-  table(m, -1.25, 1.2, 0.5, 7)
-  barrel(m, 1.5, 0, 1.0, 1.05)
-  m.box(1.5, 0.66, 1.0, 0.32, 0.02, 0.32, Oak, Skin.Board)
-  barrel(m, -1.55, 0, -0.55, 1.1)
-  barrel(m, -1.6, 0, -0.05, 1.0)
+  // The door at -0.5 stays free; a full barrel serves as a standing table.
+  table(m, 0.5, 1.4, 0, 3)
+  table(m, -1.4, 1.42, 0.12, 7)
+  barrel(m, 1.62, 0, 1.12, 1.05)
+  m.box(1.62, 0.494, 1.12, 0.3, 0.018, 0.3, Oak, Skin.Board)
+  barrel(m, -1.62, 0, -0.55, 1.05)
+  barrel(m, -1.66, 0, -0.12, 0.95)
   m.finish(k => {
-    k.cylinder(1.45, 0.68, 0.95, 0.04, 0.045, 0.11, 0x8a6440, 8, Skin.Wood)
-    k.cylinder(1.45, 0.79, 0.95, 0.04, 0.04, 0.01, 0xf2e6c8, 8)
+    k.cylinder(1.57, 0.503, 1.07, 0.022, 0.025, 0.065, 0x8a6440, 8, Skin.Wood)
+    k.cylinder(1.57, 0.569, 1.07, 0.022, 0.022, 0.006, 0xf2e6c8, 8)
     if (ornate) {
-      bucket(k, -0.95, 0, 1.0, 0.8)
-      basket(k, 1.35, 0, 0.55, 0.8)
+      bucket(k, -1.62, 0, 0.32, 0.8)
+      basket(k, 1.66, 0, 0.42, 0.8)
     }
   })
 }
@@ -590,8 +597,9 @@ function press(m: HouseKit, ornate: boolean) {
   m.box(-0.35, 0.47, 0, 0.62, 0.22, 0.62, 0x6a3a4a, Skin.Plain)
   for (let i = 0; i < 4; i++)
     m.box(-0.35, 0.6 + i * 0.1, 0, 0.66 - i * 0.08, 0.08, 0.66, tint(Oak, 1.05 - i * 0.04), Skin.Board)
-  m.box(-0.35, 0.04, 0.55, 0.1, 0.06, 0.2, Oak)
-  tub(m, -0.35, 0.82, 0.2, 0.26, 0x5a2a4a)
+  // The spout runs the must over the rim of the catch tub.
+  m.box(-0.35, 0.25, 0.56, 0.08, 0.04, 0.22, Oak)
+  tub(m, -0.35, 0.68, 0.15, 0.2, 0x5a2a4a)
   // The screw at the far end, its stone weight and the turning bar.
   const sx = 1.15
   m.cylinder(sx, 0, 0, 0.32, 0.3, 0.42, 0xb3a68e, 10, Skin.Rock, 0.8)
@@ -995,7 +1003,7 @@ function goods(m: HouseKit, x: number, z: number, fill: number, seed: number) {
   }
   const casks = [1, 2, 4][fill]
   for (let i = 0; i < casks; i++)
-    barrel(m, x + 1.0 + (i % 2) * 0.36, Math.floor(i / 2) * 0.0, z - 0.2 + Math.floor(i / 2) * 0.36, 0.9)
+    barrel(m, x + 1.25 + (i % 2) * 0.36, Math.floor(i / 2) * 0.0, z - 0.2 + Math.floor(i / 2) * 0.36, 0.9)
   if (fill === 2) {
     crate(m, x - 0.9, 0, z + 0.05, 0.85)
     crate(m, x - 0.88, 0.3, z + 0.05, 0.7)

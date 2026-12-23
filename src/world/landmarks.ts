@@ -475,20 +475,23 @@ function stall(
   rich: boolean,
   y = 0
 ) {
-  m.at(x, y, z, yaw, () => {
-    for (const s of [-1, 1]) m.beam([(s * w) / 2, -0.3, -0.36], [(s * w) / 2, 1.54, -0.36], 0.065, Wood)
-    awning(m, 0, 1.52, -0.38, w * 1.12, rich ? 0.98 : 0.94, color)
-    rough(() => {
-      m.box(0, 0.29, 0.12, w * 0.94, 0.56, 0.48, Oak, Skin.Board, 0.62)
-      m.box(0, 0.58, 0.12, w, 0.045, 0.56, tint(Oak, 1.12), Skin.Wood)
+  m.at(x, y, z, yaw, () =>
+    m.thing('stall', () => {
+      // A boarded counter at 0.85 m, the cloth at 2.3 m over the seller.
+      for (const s of [-1, 1]) m.beam([(s * w) / 2, -0.3, -0.36], [(s * w) / 2, 1.2, -0.36], 0.05, Wood)
+      awning(m, 0, 1.18, -0.38, w * 1.12, rich ? 0.98 : 0.94, color)
+      rough(() => {
+        m.box(0, 0.2, 0.12, w * 0.94, 0.4, 0.44, Oak, Skin.Board, 0.62)
+        m.box(0, 0.413, 0.12, w, 0.025, 0.5, tint(Oak, 1.12), Skin.Wood)
+      })
+      if (!stocked) return
+      const k = Math.round(w / 0.32),
+        goods: Fare[] = ['apple', 'cabbage', 'loaf', 'onion']
+      for (let i = 0; i < k; i++)
+        tray(m, ((i + 0.5) / k - 0.5) * w * 0.94, 0.426, 0.13, 0.27, 0.4, goods[(i + Math.round(w * 5)) % 4], i + 2)
+      if (rich) sack(m, w * 0.5 + 0.2, 0, 0.1, 0.8, { open: 0xe2d3ae })
     })
-    if (!stocked) return
-    const k = Math.round(w / 0.32),
-      goods: Fare[] = ['apple', 'cabbage', 'loaf', 'onion']
-    for (let i = 0; i < k; i++)
-      tray(m, ((i + 0.5) / k - 0.5) * w * 0.94, 0.61, 0.13, 0.29, 0.44, goods[(i + Math.round(w * 5)) % 4], i + 2)
-    if (rich) sack(m, w * 0.5 + 0.2, 0, 0.1, 0.8, { open: 0xe2d3ae })
-  })
+  )
 }
 function campfire(m: HouseKit, x: number, z: number, rich: boolean) {
   m.at(x, 0, z, 0, () => {
@@ -1350,7 +1353,7 @@ function camp(m: HouseKit, claimed: boolean, rich: boolean) {
       m.tri([0.42, 4.92, 0.09], [0.76, 4.93, -0.02], [0.44, 5.08, 0.09], 0x3b3134, Skin.Fabric)
       m.tri([0.44, 5.05, 0.09], [0.7, 5.16, -0.02], [0.47, 5.2, 0.1], 0x3b3134, Skin.Fabric)
     }
-    ladder(m, [0.12, -0.15, 1.18], [0.12, deck + 0.25, 0.6], 0.34)
+    ladder(m, [0.12, -0.15, 1.18], [0.12, deck + 0.25, 0.6], 0.24)
     lantern(m, 0.5, deck + 0.95, 0.52)
   })
   m.at(1.22, 0, -0.72, -0.22, () => {
@@ -1853,7 +1856,7 @@ function quarry(m: HouseKit, claimed: boolean, rich: boolean) {
       )
     for (let i = 0; i < (rich ? 6 : 3); i++) tuft(m, -0.95 + i * 0.32, 1.15 + (i % 2) * 0.8, 0.26, 80 + i)
   }
-  ladder(m, [1.16, -0.1, 0.42], [1.0, 1.55, -0.2], 0.27)
+  ladder(m, [1.16, -0.1, 0.42], [1.0, 1.55, -0.2])
   if (rich)
     // Pick and shovel by the lodge.
     m.at(-1.02, 0, 0.98, 0.4, () => {

@@ -952,7 +952,7 @@ export function minster(side: number, ornate: boolean, stage?: Stage) {
         )
   })
   if (!idle) {
-    ladder(m, [2.05, 0, 2.2], [1.95, 1.6, 1.95], 0.28)
+    ladder(m, [2.05, 0, 2.2], [1.95, 1.6, 1.95])
     bucket(m, 2.3, 0, 1.7, 1)
   }
   return m

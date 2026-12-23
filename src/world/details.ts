@@ -349,17 +349,20 @@ export function flowers(m: Kit, x: number, y: number, z: number, n: number, seed
 /** Nobody hangs out flowers before there is a roof. */
 export const shell = { bare: false }
 export function planter(m: Kit, x: number, y: number, z: number) {
-  if (shell.bare) return
-  const seed = Math.floor((m.world([x, y, z])[2] + 0.216 + z + y) * 179)
-  rough(() => {
-    m.box(x, y, z, 0.72, 0.14, 0.2, 0x7d4a2a, Skin.Wood, 0.62)
-    m.box(x, y + 0.062, z + 0.101, 0.745, 0.028, 0.024, Oak, Skin.Wood)
-    for (const d of [-1, 1]) {
-      m.box(x + 0.363 * d, y + 0.062, z, 0.022, 0.028, 0.2, Oak, Skin.Wood)
-      m.box(x + 0.27 * d, y - 0.005, z + 0.104, 0.024, 0.15, 0.012, 0x4c4947)
-    }
+  m.thing('planter', () => {
+    if (shell.bare) return
+    const seed = Math.floor((m.world([x, y, z])[2] + 0.216 + z + y) * 179)
+    // A box of a metre under the sill, a hand and a half deep, on two irons.
+    rough(() => {
+      m.box(x, y, z - 0.03, 0.5, 0.1, 0.14, 0x7d4a2a, Skin.Wood, 0.62)
+      m.box(x, y + 0.044, z + 0.041, 0.52, 0.02, 0.018, Oak, Skin.Wood)
+      for (const d of [-1, 1]) {
+        m.box(x + 0.252 * d, y + 0.044, z - 0.03, 0.018, 0.02, 0.14, Oak, Skin.Wood)
+        m.box(x + 0.18 * d, y - 0.01, z + 0.043, 0.018, 0.11, 0.01, 0x4c4947)
+      }
+    })
+    bed(m, x, y + 0.04, z - 0.03, 0.47, 0.12, 6, seed)
   })
-  bed(m, x, y + 0.055, z, 0.68, 0.17, 7, seed)
 }
 export function chimney(m: HouseKit, x: number, y: number, z: number, h: number, smoke = true) {
   // Built up in lifts, so the stack leans and never stands quite true.
@@ -409,53 +412,63 @@ export function chimney(m: HouseKit, x: number, y: number, z: number, h: number,
   if (smoke) m.smoke.push(m.world([x, y + h, z]))
 }
 /** Hewn posts driven in by eye, split rails that sag between them. */
-export function fence(m: Kit, a: Vec, b: Vec, h = 0.58) {
-  const l = Math.hypot(a[0] - b[0], a[2] - b[2])
-  const n = Math.max(1, Math.round(l / 1.18))
-  const r = new Random(Math.round(Math.abs(a[0] * 131 + a[2] * 77 + b[0] * 17)) + 5)
-  const ux = (b[2] - a[2]) / (l || 1),
-    uz = -(b[0] - a[0]) / (l || 1)
-  const p = (t: number, dh: number, out = 0): Vec => [
-    a[0] + (b[0] - a[0]) * t + ux * out,
-    a[1] + (b[1] - a[1]) * t + dh,
-    a[2] + (b[2] - a[2]) * t + uz * out,
-  ]
-  const rows = [0.36, 0.82].map(v => Array.from({ length: n + 1 }, () => h * v + r.n(-0.035, 0.035)))
-  for (let i = 0; i <= n; i++) {
-    const t = i / n,
-      lean = r.n(-0.035, 0.035),
-      top = h * r.n(0.98, 1.2),
-      w = r.n(0.036, 0.048)
-    limb(
-      m,
-      [
-        { p: p(t, -0.12), r: w * 1.1 },
-        { p: p(t, top * 0.6, lean * 0.6), r: w },
-        { p: p(t, top, lean), r: w * 0.92 },
-        { p: p(t, top + 0.05, lean * 1.1), r: 0.008 },
-      ],
-      6,
-      tint(Wood, r.n(0.84, 1.24)),
-      Skin.Wood
-    )
-    if (i === n) continue
-    for (const row of rows) {
-      const over = 0.09 / l
-      const tone = tint(Oak, r.n(0.78, 1.12)),
-        q = r.n(0.024, 0.032)
+export function fence(m: Kit, a: Vec, b: Vec, h = 0.52) {
+  m.thing('fence', () => {
+    const l = Math.hypot(a[0] - b[0], a[2] - b[2])
+    const n = Math.max(1, Math.round(l / 1.18))
+    const r = new Random(Math.round(Math.abs(a[0] * 131 + a[2] * 77 + b[0] * 17)) + 5)
+    const ux = (b[2] - a[2]) / (l || 1),
+      uz = -(b[0] - a[0]) / (l || 1)
+    // In a yard on a slope each post is driven into the ground where it stands.
+    const ground = Kit.ground
+    const rise = (x: number, z: number) => {
+      if (!ground) return 0
+      const q = m.world([x, 0, z]),
+        g = ground(q[0], q[2])
+      return Number.isNaN(g) ? 0 : g
+    }
+    const p = (t: number, dh: number, out = 0): Vec => {
+      const x = a[0] + (b[0] - a[0]) * t + ux * out,
+        z = a[2] + (b[2] - a[2]) * t + uz * out
+      return [x, a[1] + (b[1] - a[1]) * t + dh + rise(x, z), z]
+    }
+    const rows = [0.36, 0.82].map(v => Array.from({ length: n + 1 }, () => h * v + r.n(-0.035, 0.035)))
+    for (let i = 0; i <= n; i++) {
+      const t = i / n,
+        lean = r.n(-0.035, 0.035),
+        top = h * r.n(0.98, 1.1),
+        w = r.n(0.036, 0.048)
       limb(
         m,
         [
-          { p: p(t - over, row[i] + r.n(-0.01, 0.014), 0.045), r: q * 0.8, s: q * 1.1 },
-          { p: p(t + 0.5 / n, (row[i] + row[i + 1]) / 2 - r.n(0.005, 0.03), 0.05), r: q * 0.85, s: q * 1.3 },
-          { p: p(t + 1 / n + over, row[i + 1], 0.045), r: q * 0.7, s: q },
+          { p: p(t, -0.12), r: w * 1.1 },
+          { p: p(t, top * 0.6, lean * 0.6), r: w },
+          { p: p(t, top, lean), r: w * 0.92 },
+          { p: p(t, top + 0.05, lean * 1.1), r: 0.008 },
         ],
-        5,
-        tone,
+        6,
+        tint(Wood, r.n(0.84, 1.24)),
         Skin.Wood
       )
+      if (i === n) continue
+      for (const row of rows) {
+        const over = 0.09 / l
+        const tone = tint(Oak, r.n(0.78, 1.12)),
+          q = r.n(0.024, 0.032)
+        limb(
+          m,
+          [
+            { p: p(t - over, row[i] + r.n(-0.01, 0.014), 0.045), r: q * 0.8, s: q * 1.1 },
+            { p: p(t + 0.5 / n, (row[i] + row[i + 1]) / 2 - r.n(0.005, 0.03), 0.05), r: q * 0.85, s: q * 1.3 },
+            { p: p(t + 1 / n + over, row[i + 1], 0.045), r: q * 0.7, s: q },
+          ],
+          5,
+          tone,
+          Skin.Wood
+        )
+      }
     }
-  }
+  })
 }
 
 /** Six ash felloes under an iron tyre, tapered spokes, a turned nave with
@@ -627,216 +640,229 @@ export function cargo(m: Kit, load: Load, l: number, w: number, y: number) {
 /** A two-wheeled cart at rest on its shafts, sides held by ash stakes. */
 export function cart(m: Kit, x: number, y: number, z: number, a: number, load: boolean | Load = true) {
   const kind: Load | null = load === true ? 'sacks' : load || null
-  m.at(x, y, z, a, () => {
-    const r = 0.3,
-      deck = 0.4,
-      w = 0.33,
-      l = 0.62
-    rough(() => {
-      for (let i = 0; i < 5; i++)
-        m.box(
-          0,
-          deck,
-          (i - 2) * 0.132,
-          l * 2 * (0.99 + 0.02 * (i % 2)),
-          0.035,
-          0.124,
-          tint(Oak, 0.8 + 0.09 * ((i * 3) % 4)),
-          Skin.Wood,
-          0.8
-        )
-      for (const i of [-1, 0, 1]) m.box(i * l * 0.8, deck - 0.045, 0, 0.07, 0.06, w * 2.05, Wood, Skin.Wood)
-      for (const s of [-1, 1]) {
-        for (let i = 0; i < 2; i++)
+  m.at(x, y, z, a, () =>
+    m.thing('cart', () => {
+      // Wheels of 1.1 m, a bed 1.2 m wide at knee height, 1.6 m track.
+      const r = 0.28,
+        deck = 0.4,
+        w = 0.3,
+        l = 0.62
+      rough(() => {
+        for (let i = 0; i < 5; i++)
           m.box(
             0,
+            deck,
+            (i - 2) * 0.132,
+            l * 2 * (0.99 + 0.02 * (i % 2)),
+            0.035,
+            0.124,
+            tint(Oak, 0.8 + 0.09 * ((i * 3) % 4)),
+            Skin.Wood,
+            0.8
+          )
+        for (const i of [-1, 0, 1]) m.box(i * l * 0.8, deck - 0.045, 0, 0.07, 0.06, w * 2.05, Wood, Skin.Wood)
+        for (const s of [-1, 1]) {
+          for (let i = 0; i < 2; i++)
+            m.box(
+              0,
+              deck + 0.11 + i * 0.125,
+              s * (w + 0.018 + i * 0.022),
+              l * 2.03,
+              0.105,
+              0.022,
+              tint(Oak, 0.94 + 0.13 * ((i + s) & 1)),
+              Skin.Wood,
+              0.86
+            )
+          for (const i of [-0.86, -0.06, 0.8])
+            m.beam([i * l, deck - 0.05, s * (w + 0.034)], [i * l, deck + 0.35, s * (w + 0.085)], 0.04, Wood)
+          // A long shaft runs from under the deck and curves down to rest.
+          limb(
+            m,
+            [
+              { p: [-l, deck - 0.06, s * 0.24], r: 0.03 },
+              { p: [l, deck - 0.05, s * 0.25], r: 0.032 },
+              { p: [l + 0.5, deck - 0.03, s * 0.27], r: 0.028 },
+              { p: [l + 1.02, deck + 0.055, s * 0.235], r: 0.02 },
+            ],
+            6,
+            0x7b5030,
+            Skin.Wood
+          )
+          m.tube([l * 0.86, deck - 0.05, s * 0.2], [l * 0.98, 0, s * 0.2], 0.022, 0.019, Wood, Skin.Wood, 6)
+        }
+        for (let i = 0; i < 2; i++)
+          m.box(
+            -l - 0.012,
             deck + 0.11 + i * 0.125,
-            s * (w + 0.018 + i * 0.022),
-            l * 2.03,
-            0.105,
+            0,
             0.022,
-            tint(Oak, 0.94 + 0.13 * ((i + s) & 1)),
+            0.105,
+            w * 2 + i * 0.04,
+            tint(Oak, 1.02 - i * 0.12),
             Skin.Wood,
             0.86
           )
-        for (const i of [-0.86, -0.06, 0.8])
-          m.beam([i * l, deck - 0.05, s * (w + 0.034)], [i * l, deck + 0.35, s * (w + 0.085)], 0.04, Wood)
-        // A long shaft runs from under the deck and curves down to rest.
-        limb(
-          m,
-          [
-            { p: [-l, deck - 0.06, s * 0.24], r: 0.03 },
-            { p: [l, deck - 0.05, s * 0.25], r: 0.032 },
-            { p: [l + 0.5, deck - 0.03, s * 0.27], r: 0.028 },
-            { p: [l + 1.02, deck + 0.055, s * 0.235], r: 0.02 },
-          ],
-          6,
-          0x7b5030,
-          Skin.Wood
-        )
-        m.tube([l * 0.86, deck - 0.05, s * 0.2], [l * 0.98, 0, s * 0.2], 0.022, 0.019, Wood, Skin.Wood, 6)
-      }
-      for (let i = 0; i < 2; i++)
-        m.box(
-          -l - 0.012,
-          deck + 0.11 + i * 0.125,
-          0,
-          0.022,
-          0.105,
-          w * 2 + i * 0.04,
-          tint(Oak, 1.02 - i * 0.12),
-          Skin.Wood,
-          0.86
-        )
-      m.box(l + 0.01, deck + 0.1, 0, 0.022, 0.1, w * 2, tint(Oak, 0.9), Skin.Wood, 0.86)
-      m.box(-0.06, r, 0, 0.075, 0.075, w * 2 + 0.2, 0x5d3b22, Skin.Wood)
+        m.box(l + 0.01, deck + 0.1, 0, 0.022, 0.1, w * 2, tint(Oak, 0.9), Skin.Wood, 0.86)
+        m.box(-0.06, r, 0, 0.07, 0.07, w * 2 + 0.2, 0x5d3b22, Skin.Wood)
+      })
+      for (const s of [-1, 1]) wheel(m, -0.06, r, s * (w + 0.1), r, 12, s)
+      if (kind) cargo(m, kind, l, w, deck + 0.02)
     })
-    for (const s of [-1, 1]) wheel(m, -0.06, r, s * (w + 0.13), r, 12, s)
-    if (kind) cargo(m, kind, l, w, deck + 0.02)
-  })
+  )
 }
 
 /** Felled trunks, held by two stakes at each side of the pile. */
 export function timber(m: Kit, x: number, y: number, z: number, num = 3) {
-  const r = new Random(num * 17 + Math.round(Math.abs(x * 31)))
-  for (let j = 0; j < num; j++)
-    for (let i = 0; i < num - j; i++) {
-      const h = y + 0.106 + j * 0.186,
-        px = x + i * 0.231 + j * 0.116
-      const a = r.n(-0.07, 0.07)
-      log(m, [px, h, z - 0.67 + a], [px, h, z + 0.67 + a], 0.109 * r.n(0.9, 1.05), i * 5 + j * 11 + num, 9)
-    }
-  for (const s of [-1, 1])
-    for (const e of [0, 1])
-      m.beam(
-        [x + (e ? (num - 1) * 0.231 + 0.13 : -0.13), y - 0.05, z + s * 0.42],
-        [x + (e ? (num - 1) * 0.231 + 0.16 : -0.16), y + 0.33, z + s * 0.42],
-        0.05,
-        Oak
-      )
+  m.thing('timber', () => {
+    const r = new Random(num * 17 + Math.round(Math.abs(x * 31)))
+    for (let j = 0; j < num; j++)
+      for (let i = 0; i < num - j; i++) {
+        const h = y + 0.106 + j * 0.186,
+          px = x + i * 0.231 + j * 0.116
+        const a = r.n(-0.07, 0.07)
+        log(m, [px, h, z - 0.67 + a], [px, h, z + 0.67 + a], 0.109 * r.n(0.9, 1.05), i * 5 + j * 11 + num, 9)
+      }
+    for (const s of [-1, 1])
+      for (const e of [0, 1])
+        m.beam(
+          [x + (e ? (num - 1) * 0.231 + 0.13 : -0.13), y - 0.05, z + s * 0.42],
+          [x + (e ? (num - 1) * 0.231 + 0.16 : -0.16), y + 0.33, z + s * 0.42],
+          0.05,
+          Oak
+        )
+  })
 }
 export function lantern(m: HouseKit, x: number, y: number, z: number) {
-  m.box(x, y, z, 0.125, 0.203, 0.125, 0xffc15a, Skin.Glass)
-  m.cylinder(x, y + 0.092, z, 0.136, 0.03, 0.09, Dark, 4)
-  m.cylinder(x, y - 0.15, z, 0.052, 0.11, 0.07, Metal, 4)
-  m.finish(k => {
-    for (const d of [-1, 1])
-      for (const q of [-1, 1]) k.cylinder(x + 0.061 * d, y - 0.091, z + 0.061 * q, 0.009, 0.009, 0.192, Dark, 5)
-    for (const d of [-1, 1])
-      k.tube(
-        [x - 0.062 * d, y - 0.082, z + 0.064],
-        [x + 0.062 * d, y + 0.082, z + 0.064],
-        0.005,
-        0.005,
-        Metal,
-        Skin.Plain,
-        5
-      )
-    k.tube([x, y + 0.161, z], [x, y + 0.19, z - 0.171], 0.016, 0.016, Metal)
+  // A lantern of 0.3 m glass on an arm that still reaches the wall.
+  m.thing('lantern', () => {
+    m.at(
+      x,
+      y,
+      z,
+      0,
+      () => {
+        m.box(0, 0, 0, 0.125, 0.203, 0.125, 0xffc15a, Skin.Glass)
+        m.cylinder(0, 0.092, 0, 0.136, 0.03, 0.09, Dark, 4)
+        m.cylinder(0, -0.15, 0, 0.052, 0.11, 0.07, Metal, 4)
+        m.finish(k => {
+          for (const d of [-1, 1])
+            for (const q of [-1, 1]) k.cylinder(0.061 * d, -0.091, 0.061 * q, 0.009, 0.009, 0.192, Dark, 5)
+          for (const d of [-1, 1])
+            k.tube([-0.062 * d, -0.082, 0.064], [0.062 * d, 0.082, 0.064], 0.005, 0.005, Metal, Skin.Plain, 5)
+        })
+      },
+      0.74
+    )
+    m.finish(k => k.tube([x, y + 0.119, z], [x, y + 0.15, z - 0.171], 0.012, 0.012, Metal))
+    m.lamp(x, y, z)
   })
-  m.lamp(x, y, z)
 }
 /** A dry-stone ring with a worn coping, a winch on two crutches and a
  * bucket on its rope over real water. */
 export function well(m: Kit) {
-  const r = new Random(77)
-  const n = 15
-  for (let j = 0; j < 4; j++) {
-    const lift = j * 0.118
-    for (let i = 0; i < n; i++) {
-      if (j === 3) continue
-      const a = ((i + (j % 2) * 0.5) * tau) / n,
-        w = (tau * 0.6) / n
-      const l = 0.6 + r.n(-0.016, 0.016)
+  m.thing('well', () => {
+    const r = new Random(77)
+    const n = 15
+    for (let j = 0; j < 4; j++) {
+      const lift = j * 0.118
+      for (let i = 0; i < n; i++) {
+        if (j === 3) continue
+        const a = ((i + (j % 2) * 0.5) * tau) / n,
+          w = (tau * 0.6) / n
+        const l = 0.6 + r.n(-0.016, 0.016)
+        hewn(
+          m,
+          Math.sin(a) * l,
+          lift - 0.035,
+          Math.cos(a) * l,
+          w * r.n(0.93, 1.02),
+          0.126,
+          0.17,
+          a,
+          r.pick([0xaaa190, 0x99907f, 0xb6ac98, 0x8f8a7e]),
+          i + j * 31
+        )
+      }
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = ((i + 0.3) * tau) / 10
       hewn(
         m,
-        Math.sin(a) * l,
-        lift - 0.035,
-        Math.cos(a) * l,
-        w * r.n(0.93, 1.02),
-        0.126,
-        0.17,
+        Math.sin(a) * 0.585,
+        0.33,
+        Math.cos(a) * 0.585,
+        0.375,
+        0.085,
+        0.215,
         a,
-        r.pick([0xaaa190, 0x99907f, 0xb6ac98, 0x8f8a7e]),
-        i + j * 31
+        r.pick([0xc0b6a2, 0xb0a792, 0xa9a08e]),
+        i + 200
       )
     }
-  }
-  for (let i = 0; i < 10; i++) {
-    const a = ((i + 0.3) * tau) / 10
-    hewn(
+    turned(
       m,
-      Math.sin(a) * 0.585,
-      0.33,
-      Math.cos(a) * 0.585,
-      0.375,
-      0.085,
-      0.215,
-      a,
-      r.pick([0xc0b6a2, 0xb0a792, 0xa9a08e]),
-      i + 200
+      [0, 0, 0],
+      [
+        [0.51, -0.05],
+        [0.51, 0.34],
+      ],
+      16,
+      row => paint(row ? 0x6d675c : 0x2e2f2c),
+      { skin: Skin.Rock }
     )
-  }
-  turned(
-    m,
-    [0, 0, 0],
-    [
-      [0.51, -0.05],
-      [0.51, 0.34],
-    ],
-    16,
-    row => paint(row ? 0x6d675c : 0x2e2f2c),
-    { skin: Skin.Rock }
-  )
-  // The surface lies deep in the shaft, dark at the rim and bright inside.
-  turned(
-    m,
-    [0, 0.13, 0],
-    [
-      [0.51, 0],
-      [0.3, 0.004],
-    ],
-    16,
-    row => paint(row ? 0x4c6f7c : 0x1d2b31),
-    { cap: true }
-  )
-  for (const i of [-1, 1]) {
-    m.beam([i * 0.6, 0.2, 0], [i * 0.56, 1.5, 0], 0.1, Wood)
-    m.beam([i * 0.58, 1.12, 0], [i * 0.57, 1.42, 0.3], 0.055, Oak)
-    m.beam([i * 0.58, 1.12, 0], [i * 0.57, 1.42, -0.3], 0.055, Oak)
-    const eave = 0.6
-    const corner: Vec[] = [
-      [-0.86, 1.31, eave * i],
-      [0.86, 1.31, eave * i],
-      [0.84, 1.74, 0],
-      [-0.84, 1.74, 0],
-    ]
-    m.quad(corner[0], corner[1], corner[2], corner[3], 0x8a4a2c, Skin.Tile, [0.72, 0.8, 1.05, 1])
-    roofPlane(m, corner[0], corner[1], corner[2], corner[3], 0xa2512f, Skin.Tile, 3 + i)
-    m.beam(corner[0], corner[1], 0.045, Wood)
-    for (const q of [-1, 1]) m.beam([q * 0.83, 1.29, eave * 1.02 * i], [q * 0.83, 1.75, 0], 0.055, Wood)
-  }
-  ridge(m, [-0.88, 1.735, 0], [0.88, 1.735, 0], 0xa2512f)
-  m.box(0, 1.72, 0, 1.74, 0.06, 0.07, 0x8a4a2c)
-  // Winch, crank and the turns of rope on it.
-  m.tube([-0.66, 1.02, 0], [0.74, 1.02, 0], 0.03, 0.03, Oak, Skin.Wood, 8)
-  log(m, [-0.3, 1.02, 0], [0.34, 1.02, 0], 0.075, 4, 10, true)
-  m.tube([0.74, 1.02, 0], [0.75, 0.86, 0.11], 0.018, 0.018, 0x4f4b49, Skin.Plain, 6)
-  m.tube([0.75, 0.86, 0.11], [0.87, 0.86, 0.11], 0.018, 0.02, Oak, Skin.Wood, 6)
-  for (let i = 0; i < 5; i++) turnedRope(m, -0.03 + i * 0.026)
-  rope(m, [0.03, 1.02, 0.088], [0.03, 0.77, 0.088], 0.012)
-  m.tube([-0.055, 0.67, 0.088], [0.03, 0.78, 0.088], 0.007, 0.007, 0x55504b, Skin.Plain, 4)
-  m.tube([0.115, 0.67, 0.088], [0.03, 0.78, 0.088], 0.007, 0.007, 0x55504b, Skin.Plain, 4)
-  bucket(m, 0.03, 0.5, 0.088, 1)
+    // The surface lies deep in the shaft, dark at the rim and bright inside.
+    turned(
+      m,
+      [0, 0.13, 0],
+      [
+        [0.51, 0],
+        [0.3, 0.004],
+      ],
+      16,
+      row => paint(row ? 0x4c6f7c : 0x1d2b31),
+      { cap: true }
+    )
+    for (const i of [-1, 1]) {
+      m.beam([i * 0.6, 0.2, 0], [i * 0.56, 1.5, 0], 0.1, Wood)
+      m.beam([i * 0.58, 1.12, 0], [i * 0.57, 1.42, 0.3], 0.055, Oak)
+      m.beam([i * 0.58, 1.12, 0], [i * 0.57, 1.42, -0.3], 0.055, Oak)
+      const eave = 0.6
+      const corner: Vec[] = [
+        [-0.86, 1.31, eave * i],
+        [0.86, 1.31, eave * i],
+        [0.84, 1.74, 0],
+        [-0.84, 1.74, 0],
+      ]
+      m.quad(corner[0], corner[1], corner[2], corner[3], 0x8a4a2c, Skin.Tile, [0.72, 0.8, 1.05, 1])
+      roofPlane(m, corner[0], corner[1], corner[2], corner[3], 0xa2512f, Skin.Tile, 3 + i)
+      m.beam(corner[0], corner[1], 0.045, Wood)
+      for (const q of [-1, 1]) m.beam([q * 0.83, 1.29, eave * 1.02 * i], [q * 0.83, 1.75, 0], 0.055, Wood)
+    }
+    ridge(m, [-0.88, 1.735, 0], [0.88, 1.735, 0], 0xa2512f)
+    m.box(0, 1.72, 0, 1.74, 0.06, 0.07, 0x8a4a2c)
+    // Winch at 1.25 m, the crank at the height of a hand, the bucket half
+    // down in the shaft.
+    const axle = 0.62
+    m.tube([-0.66, axle, 0], [0.74, axle, 0], 0.03, 0.03, Oak, Skin.Wood, 8)
+    log(m, [-0.3, axle, 0], [0.34, axle, 0], 0.075, 4, 10, true)
+    m.tube([0.74, axle, 0], [0.75, axle - 0.16, 0.11], 0.018, 0.018, 0x4f4b49, Skin.Plain, 6)
+    m.tube([0.75, axle - 0.16, 0.11], [0.87, axle - 0.16, 0.11], 0.018, 0.02, Oak, Skin.Wood, 6)
+    for (let i = 0; i < 5; i++) turnedRope(m, -0.03 + i * 0.026, axle)
+    rope(m, [0.03, axle, 0.088], [0.03, 0.47, 0.088], 0.012)
+    m.tube([-0.055, 0.37, 0.088], [0.03, 0.48, 0.088], 0.007, 0.007, 0x55504b, Skin.Plain, 4)
+    m.tube([0.115, 0.37, 0.088], [0.03, 0.48, 0.088], 0.007, 0.007, 0x55504b, Skin.Plain, 4)
+    bucket(m, 0.03, 0.2, 0.088, 1)
+  })
 }
-function turnedRope(m: Kit, x: number) {
+function turnedRope(m: Kit, x: number, y: number) {
   const n = 9,
     { points, index } = weave(
       [-1, 0, 1].map(d =>
         Array.from({ length: n }, (_, i): Vec => {
           const a = (-i * tau) / n,
             l = d ? 0.078 : 0.092
-          return [x + d * 0.013, 1.02 + Math.sin(a) * l, Math.cos(a) * l]
+          return [x + d * 0.013, y + Math.sin(a) * l, Math.cos(a) * l]
         })
       )
     )

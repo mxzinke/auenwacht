@@ -417,17 +417,35 @@ function horse(m: Kit, coat: number, body: boolean) {
   m.at(0, 0.88, -0.27, 0, () => horseHead(m, coats[coat]))
 }
 
+/** A bundle of straw as it was tied by hand: 0.9 m long, 0.4 thick, two
+ * bands, frayed ends. Bundles stack `bundle` high. */
+const bundle = 0.2
 function bale(m: Kit, x: number, y: number, z: number, yaw: number, s = 1) {
-  m.at(x, y, z, yaw, () => {
-    m.box(0, 0.15 * s, 0, 0.5 * s, 0.3 * s, 0.32 * s, vary(hay), Skin.Straw, 0.72)
-    for (const i of [-1, 1]) m.box(i * 0.13 * s, 0.15 * s, 0, 0.025 * s, 0.308 * s, 0.33 * s, 0xa2805a)
-    for (let i = 0; i < 4; i++)
-      m.beam(
-        [rng.n(-0.2, 0.2) * s, 0.3 * s, rng.n(-0.13, 0.13) * s],
-        [rng.n(-0.24, 0.24) * s, rng.n(0.3, 0.33) * s, rng.n(-0.16, 0.16) * s],
-        0.012,
-        tint(hay, 1.1)
-      )
+  m.thing('bale', () => {
+    m.at(x, y, z, yaw, () => {
+      const r = (bundle / 2) * s,
+        l = 0.2 * s
+      m.tube([-l, r * 0.96, 0], [l, r * 0.96, 0], r, r * 0.97, vary(hay), Skin.Straw, 9)
+      for (const e of [-1, 1]) {
+        m.blob(e * l, r * 0.96, 0, 0.035 * s, r * 0.92, r * 0.95, tint(hay, 0.9), 0.75, 0.35, Skin.Straw)
+        m.tube(
+          [e * 0.1 * s, r * 0.96, 0],
+          [e * 0.1 * s + 0.012, r * 0.96, 0],
+          r * 1.04,
+          r * 1.04,
+          0xa2805a,
+          Skin.Plain,
+          9
+        )
+      }
+      for (let i = 0; i < 4; i++)
+        m.beam(
+          [rng.n(-0.18, 0.18) * s, r * 1.9, rng.n(-0.04, 0.04) * s],
+          [rng.n(-0.24, 0.24) * s, r * rng.n(1.75, 1.95), rng.n(-0.08, 0.08) * s],
+          0.008,
+          tint(hay, 1.1)
+        )
+    })
   })
 }
 function heap(m: Kit, x: number, z: number, n = 10, r = 0.27) {
@@ -456,18 +474,20 @@ function heap(m: Kit, x: number, z: number, n = 10, r = 0.27) {
   }
 }
 function trough(m: Kit, x: number, z: number) {
-  const w = 0.84,
-    d = 0.32
-  m.at(x, 0, z, 0, () => {
-    for (const s of [-1, 1]) {
-      m.box(0, 0.19, s * (d / 2 - 0.022), w, 0.23, 0.044, vary(Oak), Skin.Board, 0.78)
-      m.box(s * (w / 2 - 0.022), 0.19, 0, 0.044, 0.23, d - 0.088, vary(Oak), Skin.Board, 0.78)
-      m.box(s * (w / 2 - 0.11), 0.045, 0, 0.075, 0.09, d + 0.1, Wood)
-      for (const t of [-1, 1]) m.box(s * (w / 2 - 0.15), 0.19, t * (d / 2 + 0.006), 0.032, 0.235, 0.012, Metal)
-    }
-    m.box(0, 0.09, 0, w - 0.06, 0.03, d - 0.06, Wood)
-    m.box(0, 0.262, 0, w - 0.088, 0.012, d - 0.088, water)
-    m.quad([-0.22, 0.27, 0.02], [0.12, 0.27, 0.05], [0.13, 0.27, 0.03], [-0.21, 0.27, 0.0], 0x9fc6d2)
+  m.thing('trough', () => {
+    const w = 0.84,
+      d = 0.32
+    m.at(x, 0, z, 0, () => {
+      for (const s of [-1, 1]) {
+        m.box(0, 0.19, s * (d / 2 - 0.022), w, 0.23, 0.044, vary(Oak), Skin.Board, 0.78)
+        m.box(s * (w / 2 - 0.022), 0.19, 0, 0.044, 0.23, d - 0.088, vary(Oak), Skin.Board, 0.78)
+        m.box(s * (w / 2 - 0.11), 0.045, 0, 0.075, 0.09, d + 0.1, Wood)
+        for (const t of [-1, 1]) m.box(s * (w / 2 - 0.15), 0.19, t * (d / 2 + 0.006), 0.032, 0.235, 0.012, Metal)
+      }
+      m.box(0, 0.09, 0, w - 0.06, 0.03, d - 0.06, Wood)
+      m.box(0, 0.262, 0, w - 0.088, 0.012, d - 0.088, water)
+      m.quad([-0.22, 0.27, 0.02], [0.12, 0.27, 0.05], [0.13, 0.27, 0.03], [-0.21, 0.27, 0.0], 0x9fc6d2)
+    })
   })
 }
 
@@ -779,7 +799,7 @@ export function stable(side: number, ornate: boolean): HouseKit {
     m.beam([0, 2.88, nose - jetty + 0.03], [0, 1.95, nose - jetty + 0.03], 0.016, rope)
     m.beam([0, 2.88, nose - jetty - 0.11], [0.42, 1.95, 0.05], 0.014, rope)
     m.box(0.42, 1.92, 0.035, 0.1, 0.03, 0.04, Metal)
-    bale(m, 0, 1.64, nose - jetty + 0.03, 0.3, 0.72)
+    bale(m, 0, 1.71, nose - jetty + 0.03, 0.3, 0.72)
     for (const s of [-1, 1])
       m.beam([s * 0.12, 1.89, nose - jetty + 0.03], [0, 1.96, nose - jetty + 0.03], 0.012, rope)
   })
@@ -850,7 +870,7 @@ export function stable(side: number, ornate: boolean): HouseKit {
   }
   // Bales stacked in the hayloft behind the door.
   for (let i = 0; i < 5; i++)
-    bale(m, -0.42 + (i % 3) * 0.4, loft + 0.01 + Math.floor(i / 3) * 0.3, 0.16, 0.08 * (i % 2), 0.9)
+    bale(m, -0.42 + (i % 3) * 0.4, loft + 0.01 + Math.floor(i / 3) * bundle * 0.85, 0.16, 0.08 * (i % 2), 0.9)
   // Lining under the cross gable, seen through the hayloft door.
   {
     const z = 0.25,
@@ -964,10 +984,10 @@ export function stable(side: number, ornate: boolean): HouseKit {
   for (const t of [-1, 0, 1])
     m.beam([-1.5 + t * 0.035, 0.22, 1.2 - t * 0.02], [-1.53 + t * 0.045, 0.05, 1.17 - t * 0.03], 0.013, Metal)
   bale(m, -1.96, 0, 0.3, Math.PI / 2)
-  bale(m, -1.93, 0.3, 0.27, Math.PI / 2 + 0.12, 0.92)
+  bale(m, -1.93, bundle * 0.85, 0.27, Math.PI / 2 + 0.12, 0.92)
   if (ornate) {
     // A saddle with a team-coloured cloth, left to air on the bales.
-    m.at(-1.93, 0.6, 0.27, Math.PI / 2, () => {
+    m.at(-1.93, bundle * 1.78, 0.27, Math.PI / 2, () => {
       m.box(0, 0.0, 0, 0.36, 0.02, 0.34, banner(side), Skin.Fabric)
       m.box(0, -0.004, 0, 0.38, 0.012, 0.36, Gold)
       m.blob(0, 0.05, 0, 0.16, 0.05, 0.14, leather, 0.7)
