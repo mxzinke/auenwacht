@@ -1,7 +1,6 @@
 import { type State, type Point, type Building, clamp, dist, mix, built, radius, type Kind } from '../../state'
 import { project } from '../streets'
 import { heralds } from '../liveries'
-import * as S from '../smocks'
 import { Group, personKey } from '../../folk/roster'
 import { smooth } from '../random'
 import { crew, mason, type Pose } from '../masons'
@@ -60,129 +59,29 @@ export abstract class Labour extends Troops {
   protected garb(kind: Kind) {
     return trades.has(kind) ? this.workwear : undefined
   }
-  /** The work of the new trades in front of their houses: sawing, cutting,
-   * stirring, scraping, winding yarn, minding sheep and pouring. */
+  /** The host of the tavern in the door; the other trades of the yard walk
+   * their rounds (crowd/daily.ts). */
   protected labour(b: Building, face: number, t: number, n: number, garb: Wardrobe) {
-    const c = this.craft,
-      r = radius(b.kind),
-      beat = t + n * 0.7,
-      ground = (p: Point) => this.land.walk(p[0], p[1])
+    if (b.kind !== 'tavern') return
     if ((this.eye.x - b.at[0]) ** 2 + (this.eye.z - b.at[1]) ** 2 > this.range) return
-    let at: Point,
-      yaw = face + Math.PI
-    if (b.kind === 'sawmill') {
-      const p = project(b.at, face, 0.95, r + 0.8)
-      frame(p[0], ground(p), p[1], face)
-      c.horse.emit()
-      const stroke = Math.sin(beat * 5.2)
-      this.wield = () => {
-        const g: V3 = [0.05, 0.6, 0.16 + 0.11 * stroke]
-        c.saw.emit(g[0], g[1], g[2], 0.06)
-        return [g, [-0.17, 0.56, 0.32]]
+    const r = radius(b.kind),
+      beat = t + n * 0.7
+    // The host waits in the door with a full jug and greets whoever comes.
+    const at = project(b.at, face, 0.6, r + 0.45)
+    let yaw = face + 0.3 * Math.sin(t * 0.21 + n)
+    if (this.tapping)
+      for (let j = 0; j < 3; j++) {
+        const v = this.visitor(b, j, t)
+        if (!v || dist(v.p, at) > 1.7) continue
+        yaw = Math.atan2(v.p[0] - at[0], v.p[1] - at[1])
+        this.mime = 'talk'
       }
-      this.stoop = 0.22
-      // On the side of the log away from the house.
-      const near = project(p, face, 0.3, 0.55),
-        far = project(p, face, 0.3, -0.55),
-        out = dist(near, b.at) > dist(far, b.at)
-      at = out ? near : far
-      yaw = out ? face + Math.PI : face
-    } else if (b.kind === 'brewery') {
-      const p = project(b.at, face, -0.85, r + 0.75)
-      frame(p[0], ground(p), p[1], face)
-      c.vat.emit()
-      const a = beat * 1.6,
-        x = 0.02 + 0.07 * Math.cos(a),
-        z = 0.34 + 0.06 * Math.sin(a)
-      this.wield = () => {
-        c.paddle.emit(x, 0.78, z, -0.5, 0, 0.12 * Math.cos(a))
-        return [
-          [x + 0.03, 0.8, z],
-          [x - 0.02, 0.64, z + 0.08],
-        ]
-      }
-      this.stoop = 0.1
-      at = project(p, face, 0, 0.62)
-    } else if (b.kind === 'tannery') {
-      const p = project(b.at, face, 0.9, r + 0.65),
-        side = face + Math.PI / 2
-      frame(p[0], ground(p), p[1], side)
-      c.beam.emit()
-      const s = 0.5 + 0.5 * Math.sin(beat * 2.4),
-        y = 0.6 - 0.14 * s,
-        z = 0.26 + 0.2 * s
-      this.wield = () => {
-        c.scraper.emit(0, y, z, 0.55)
-        return [
-          [0.14, y, z],
-          [-0.14, y, z],
-        ]
-      }
-      this.stoop = 0.28
-      yaw = side
-      at = project(p, side, 0, -0.3)
-    } else if (b.kind === 'weaver') {
-      const p = project(b.at, face, -0.9, r + 0.5)
-      frame(p[0], ground(p), p[1], face)
-      this.props.bench.emit()
-      const q = project(p, face, 0.62, 0.05)
-      frame(q[0], ground(q), q[1], face)
-      c.skeins.emit()
-      const a = beat * 3.1
-      this.wield = () => {
-        c.yarn.emit(-0.06, 0.48, 0.24)
-        return [
-          [0.03 + 0.05 * Math.cos(a), 0.5 + 0.05 * Math.sin(a), 0.26],
-          [-0.06, 0.48, 0.24],
-        ]
-      }
-      this.seated = true
-      // on the bench, wherever the slope puts her feet
-      this.perch = ground(p)
-      yaw = face
-      at = project(p, face, -0.21, 0.02)
-    } else if (b.kind === 'vineyard' || b.kind === 'hops') {
-      // Along the rows, stopping at every stock.
-      const a = face + 0.7 * Math.sin(t * 0.045 + n)
-      at = project(b.at, a, 0, r * 0.8)
-      yaw = a + 0.6
-      const snip = Math.sin(beat * 3.3),
-        vine = b.kind === 'vineyard'
-      this.wield = () => {
-        if (vine) this.goods[S.Load.Grapes - S.Load.Boards].emit()
-        const g: V3 = [0.08 + 0.03 * snip, 0.5 + 0.03 * snip, 0.3]
-        c.knife.emit(g[0], g[1], g[2], 1.2 + 0.3 * snip)
-        return [g, [-0.1, 0.62, 0.33]]
-      }
-      this.stoop = 0.3
-    } else if (b.kind === 'sheepfold') {
-      const a = face + 0.5 * Math.sin(t * 0.07 + n)
-      at = project(b.at, a, 0.4, r + 0.7)
-      yaw = a + 0.4 * Math.sin(t * 0.23 + n)
-      this.wield = () => {
-        const g: V3 = [0.19, 0.56, 0.2]
-        c.crook.emit(g[0], g[1], g[2], 0.08)
-        return [g, null]
-      }
-      this.mime = Math.sin(t * 0.19 + n) > 0.6 ? 'think' : undefined
-    } else if (b.kind === 'tavern') {
-      // The host waits in the door with a full jug and greets whoever comes.
-      at = project(b.at, face, 0.6, r + 0.45)
-      yaw = face + 0.3 * Math.sin(t * 0.21 + n)
-      if (this.tapping)
-        for (let j = 0; j < 3; j++) {
-          const v = this.visitor(b, j, t)
-          if (!v || dist(v.p, at) > 1.7) continue
-          yaw = Math.atan2(v.p[0] - at[0], v.p[1] - at[1])
-          this.mime = 'talk'
-        }
-      const lift = Math.max(0, Math.sin(beat * 0.6)) ** 3
-      this.wield = () => {
-        const g: V3 = [0.17, 0.42 + 0.2 * lift, 0.12 + 0.18 * lift]
-        c.jug.emit(g[0], g[1], g[2])
-        return [g, null]
-      }
-    } else return
+    const lift = Math.max(0, Math.sin(beat * 0.6)) ** 3
+    this.wield = () => {
+      const g: V3 = [0.17, 0.42 + 0.2 * lift, 0.12 + 0.18 * lift]
+      this.craft.jug.emit(g[0], g[1], g[2])
+      return [g, null]
+    }
     this.draw(at, yaw, t, 0, n, undefined, undefined, 0, garb)
   }
   /** The masons on a building site, each where masons.ts puts him at this

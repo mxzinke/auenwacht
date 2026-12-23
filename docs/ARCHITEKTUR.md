@@ -44,6 +44,7 @@ three.js keeps the scene graph and the mathematics. The drawing itself is ours a
 | ground and plants | `land.ts`, `surface.ts`, `turf.ts`, `nature.ts`, `canopy.ts` |
 | houses | `houses.ts`, `gable.ts`, `church.ts`, `castle.ts`, `quarters.ts` (merges far districts) |
 | people and animals | `people.ts` and `crowd/` (scenes by topic), `human*.ts`, `headwear.ts`, `beasts.ts`, `pastures.ts` |
+| working day | `routine.ts` (steps, walking between them, the hours of the day), `labours.ts` (postures and the round of every trade as data), `implements.ts` (tools), `fieldyear.ts` (the farm field through the year, shared with the meadow shader), `crowd/daily.ts` (draws them) |
 | weather | `weather.ts`, `snowfield.ts`, `water.ts` |
 | grades | `quality.ts` (what each grade draws), `device.ts` (which one fits) |
 

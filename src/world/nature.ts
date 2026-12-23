@@ -4,7 +4,7 @@ import type { Level } from './quality'
 import { Kit, type Vec } from './kit'
 import { Random, noise, tau, hash } from './random'
 import { Bark, tint } from './palette'
-import { haystack } from './props'
+import { haystack, stook } from './props'
 import { dist, mirror, radius, segment, type State, type Point } from '../state'
 import { fence, cart } from './details'
 import { Land, type Road } from './land'
@@ -17,6 +17,7 @@ import type { FloraPaint } from './canopy'
 import { Stand, type Instance, type Aperture } from './stands'
 import { grass, grain, cabbage, flax } from './meadow'
 import { farmStrip } from './crofts'
+import { FIELD, YEAR, order, stalk } from './fieldyear'
 import { project, verge } from './streets'
 import { withinCroft, type Croft } from '../realm'
 import { Skin } from './materials'
@@ -445,8 +446,8 @@ export function vegetation(
   const sides = state.mode === 'duel' || state.mode === 'skirmish' ? [0, 1] : [0]
   // The earth of the cornfields: green with the young corn, gold, stubble
   // and bare under the frost, by the year in the meadow shader.
-  const soil = new Kit()
-  soil.anchor = { at: [0, 0, 0], kind: 13 }
+  const soil = new Kit(),
+    straw = new Kit()
 
   for (const s of sides) {
     for (const f of state.towns[s].buildings) {
@@ -456,12 +457,15 @@ export function vegetation(
       const p = mirror([center[0] + 1.15, center[1] + 4.43], s)
       register(p, p, 5.75, b => b.crops.push(p))
       const [x, z] = p
-      const fw = 2.868,
-        fd = 1.996
+      const { w: fw, d: fd, step, cells } = FIELD
+      // The anchor tells the shader where the field lies (fieldyear.ts).
+      soil.anchor = { at: [x, land.y(x, z), z], kind: 13.5 }
       const start = (a: number, b: number): Vec => [x + a, land.y(x + a, z + b), z + b]
       const end = (a: number, b: number): Vec => [x + a, land.y(x + a, z + b) + 0.026, z + b]
-      for (let j = -fd; j < fd; j += 0.289) {
-        for (let i = -fw; i < fw; i += 0.29) {
+      for (let cj = 0; cj < cells[1]; cj++) {
+        for (let ci = 0; ci < cells[0]; ci++) {
+          const i = -fw + ci * step[0],
+            j = -fd + cj * step[1]
           const a = x + i,
             b = z + j,
             y = land.y(a, b)
@@ -484,7 +488,7 @@ export function vegetation(
               y,
               b + rnd.n(-0.043, 0.044) + q * 0.12,
               rnd.n(-0.21, 0.23),
-              1.04,
+              stalk(ci, cj),
               rnd.n(0.86, 1.32) * (crop < 0 ? 0.6 : crop > 0 ? 1.12 : 1),
               crop < 0
                 ? rnd.pick([0xd8d4c0, 0xcfd0b8])
@@ -494,17 +498,33 @@ export function vegetation(
             )
         }
       }
-      for (const q of [-1, 1]) {
-        if (clear(x + fw * q, z, 0.38)) fence(extras, start(q * fw, -fd), start(q * fw, fd))
+      // Fences along the field only: the plough team turns on the headlands.
+      for (const q of [-1, 1])
         if (clear(x, z + q * fd, 0.38)) fence(extras, start(-fw, q * fd), start(fw - 0.84, q * fd))
-      }
+      // Last year's ricks stand beside the field, not in the plough's way.
       for (const a of [-1, 1]) {
-        const px = x - 0.62 * a,
-          pz = z + 1.26,
+        const px = x - 1.1 * a,
+          pz = z + fd + 0.78,
           y = land.y(px, pz)
-        if (!clear(px, pz, 0.5)) continue
+        if (!clear(px, pz, 0.5) || land.pathDistance([px, pz], 1) < 0.5) continue
         haystack(extras, px, y - 0.03, pz, a > 0 ? 0.5 : 0.44, a > 0 ? 0.98 : 0.84, true, 3 + a)
       }
+      // The stooks of this year, three to a pass; the shader binds and carts
+      // them away in the order of the work.
+      const { lanes } = YEAR.bind
+      for (let lane = 0; lane < lanes; lane++)
+        for (const k of [0.16, 0.5, 0.84]) {
+          const u = -fw + 2 * fw * k,
+            v = -fd + ((lane + 0.5) * 2 * fd) / lanes
+          const sx = x + u,
+            sz = z + v,
+            y = land.y(sx, sz)
+          if (y < 0.45 || !clear(sx, sz, 0.2)) continue
+          straw.at(sx, y - 0.02, sz, rnd.n(0, tau), () => {
+            straw.anchor = { at: [0, 0, 0], kind: 14.01 + 0.98 * order(u, v, 'bind') }
+            stook(straw, 0, 0, 0, 0.82, rnd.n(0, 5))
+          })
+        }
     }
     const [x, z] = mirror([-4.78, 2.06], s)
     if (!land.march && clear(x, z, 0.13)) cart(extras, x, land.y(x, z), z, -0.178 + s * Math.PI)
@@ -666,5 +686,6 @@ export function vegetation(
   }
   group.gardens.add(extras.mesh(mat))
   if (!soil.empty) group.gardens.add(soil.mesh(paint.meadow, false))
+  if (!straw.empty) group.gardens.add(straw.mesh(paint.meadow, false))
   return group
 }

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { barkMap } from './bark'
 import boughs from '../art/boughs.webp'
 import { gustField } from './climate'
+import { fieldGlsl, SPREAD, STALK } from './fieldyear'
 
 // A single spray sheet supplies both the visible branches and the precise
 // cutout shadows. The four quadrants use the same local leaf coordinates.
@@ -195,7 +196,7 @@ const sampleSpray = `
  * one, the corn rises green, turns gold, is cut in a front across each
  * field and the stubble waits under the snow for the new sowing. */
 const meadowYear = `
-  vSoil=0.;vField=vec4(0.);
+  vSoil=0.;vField=vec4(0.);vTurn=0.;
   float kind=floor(anchor.w+.01);
   if(kind>6.5){
     float lead=anchor.w-kind;
@@ -231,6 +232,21 @@ const meadowYear = `
       }
     } else if(kind<10.5){
       float tall=f<.5?.14+.61*smoothstep(0.,.25,f)+.25*smoothstep(.22,.32,f):1.;
+      #ifdef USE_INSTANCING
+        // A farm stalk knows its cell (fieldyear.ts): the plough takes last
+        // year's stubble, the corn comes up behind the harrow and falls to
+        // the scythe where the farmhands are.
+        float sx=length(instanceMatrix[0].xyz);
+        if(sx<${(STALK + SPREAD + 0.004).toFixed(4)}){
+          vec2 cell=fieldCell(sx);
+          float sown=fieldWhen(HARROW,cell)+.012;
+          float up=smoothstep(sown,sown+.025,f);
+          float turned=step(fieldWhen(PLOUGH,cell),f);
+          tall=f<.5?mix(1.,up*(.12+.63*smoothstep(sown,.27,f))+.25*smoothstep(.24,.34,f),turned):1.;
+          cut=f<.5?1.-turned:clamp((f-fieldWhen(MOW,cell))/.002,0.,1.);
+          ripe=f<.5?max(ripe,1.-turned):1.;
+        }
+      #endif
       size=vec2(1.,mix(tall,.15,cut));
       c=mix(lum*vec3(.36,.74,.2),c,ripe);
       c=mix(c,lum*vec3(1.25,1.1,.8),cut*ripe*.7);
@@ -240,9 +256,27 @@ const meadowYear = `
     } else if(kind<13.5){
       vSoil=1.;
       vField=vec4(position.xz,cut*ripe,1.-smoothstep(.05,.2,spring)*(1.-cut*ripe));
+      if(lead>.25){
+        // The farm's field, its middle at the anchor: last year's stubble
+        // until the plough comes, dark fresh furrows, the harrow's crumb.
+        vec2 p=-anchor.xz;
+        float turned=step(fieldWhen(PLOUGH,p),f),harrowed=step(fieldWhen(HARROW,p),f);
+        float sown=fieldWhen(HARROW,p)+.012;
+        cut=f<.5?1.-turned:clamp((f-fieldWhen(MOW,p))/.002,0.,1.);
+        // Green only under the young corn, never on the bare tilth.
+        ripe=f<.5?1.-smoothstep(sown,sown+.12,f)*(1.-ripe):1.;
+        float bare=f<.5?mix(mix(.35,1.,turned),.6,harrowed)*(1.-smoothstep(sown+.02,sown+.14,f)):1.-smoothstep(.05,.2,spring)*(1.-cut*ripe);
+        vField=vec4(p,cut*ripe,bare);
+        vTurn=f<.5?turned*(1.-smoothstep(fieldWhen(PLOUGH,p),fieldWhen(PLOUGH,p)+.07,f))*(1.-.5*harrowed):0.;
+      }
       c=mix(vec3(.205,.314,.036),c,ripe);
       c=mix(c,vec3(.42,.34,.21),cut*ripe*.8);
       c=mix(c,vec3(.39,.31,.24),rest*(1.-ripe));
+    } else if(lead>.005){
+      // A stook on the farm's field: bound behind the scythe, carted away.
+      float o=(lead-.01)/.98;
+      float when=BIND.x+(BIND.y-BIND.x)*o,gone=CART.x+(CART.y-CART.x)*o;
+      size=vec2(step(.5,f)*smoothstep(when,when+.002,f)*(1.-smoothstep(gone,gone+.002,f)));
     } else {
       size=vec2(f>.5?smoothstep(.6,.64,f):1.-smoothstep(0.,.04,f));
     }
@@ -268,11 +302,14 @@ const tilth = `
     float wave=lane*6.2832,high=(.5+.5*cos(wave))*clear+.5*(1.-clear);
     ridge=-sin(wave)*clear*.5*bare+(clod-.5)*.5*clear;
     c*=mix(1.,.62+.5*high,bare)*(.78+.44*clod)*(.88+.24*broad);
+    // Freshly turned earth is dark and damp until the wind dries it.
+    c*=1.-.4*vTurn*(.7+.3*high);
     // Stubble stands on the ridges in short broken strokes.
     float stalk=smoothstep(.5,.8,grit(vec2(p.x*34.,floor(lane+.5)*7.+p.y*9.)))*smoothstep(.45,.85,high);
     c=mix(c,vec3(.62,.47,.2)*(.75+.5*broad),stalk*cut*.75);
     float lies=smoothstep(.0,.35,uLeaf.z*1.5-(high*.45+clod*.35+broad*.2)*.9);
-    return mix(c,vec3(.86,.9,.97),lies*step(.01,uLeaf.z));
+    // The plough buries the snow; it settles on the new furrows only later.
+    return mix(c,vec3(.86,.9,.97),lies*step(.01,uLeaf.z)*(1.-.9*vTurn));
   }
 `
 export class FloraPaint {
@@ -333,8 +370,9 @@ export class FloraPaint {
       shader.uniforms.uWind = this.wind
       shader.uniforms.uLeaf = this.leaf
       shader.vertexShader =
-        'uniform float uBreeze,uSway;uniform vec4 uLeaf;attribute vec4 anchor;varying float vGust,vSoil;varying vec4 vField;\n' +
+        'uniform float uBreeze,uSway;uniform vec4 uLeaf;attribute vec4 anchor;varying float vGust,vSoil,vTurn;varying vec4 vField;\n' +
         gustField +
+        fieldGlsl +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
           `
@@ -354,7 +392,7 @@ export class FloraPaint {
       `
         )
       shader.fragmentShader = (
-        'uniform vec4 uLeaf;varying float vGust,vSoil;varying vec4 vField;\n' +
+        'uniform vec4 uLeaf;varying float vGust,vSoil,vTurn;varying vec4 vField;\n' +
         tilth +
         shader.fragmentShader
       )
