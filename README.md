@@ -6,6 +6,8 @@
 
 [![Das Dorf unter der Burg im Herbst](docs/auenwacht.jpg)](https://mxzinke.github.io/auenwacht/)
 
+*A medieval settlement builder set in a painted valley. The game speaks German, the code and [the contributor guide](CONTRIBUTING.md) speak English.*
+
 Kein Konto, keine Installation. Die Browserfassung lässt sich als App ablegen und läuft danach auch ohne Netz.
 
 ## Was Euch erwartet
@@ -60,8 +62,13 @@ Die Mac-App ist nicht von Apple beglaubigt. Beim ersten Start müsst Ihr sie unt
 
 Die Spielregeln laufen in einer eigenen Engine in Rust, im Browser als WebAssembly und auf dem Rechner direkt. Das Bild zeichnet Three.js mit eigenem Licht, eigener Farbgebung und Modellen, die fast alle im Code entstehen. Die Menschen beruhen auf dem freien Grundkörper von MakeHuman. Stimmen und Musik sind für Auenwacht entstanden.
 
-* [Mitwirken](CONTRIBUTING.md): Aufbau, Bauen und Prüfen
+* [Mitwirken](CONTRIBUTING.md): in fünf Minuten zum laufenden Spiel, dazu Regeln und gute erste Aufgaben (englisch)
+* [Aufbau](docs/ARCHITEKTUR.md): vom Klick zum fertigen Haus (englisch)
+* [Ausgaben](docs/AUSGABEN.md): Pakete für Mac und Linux, Proben und Veröffentlichung
+* [Leistung](docs/LEISTUNG.md): was ein Bild kostet und wie man es misst
 * [Bilder und Klänge](docs/ASSETS.md): Herkunft und Lizenzen
-* [Entwurf](docs/ENTWURF.md): Vorbilder und offene Ideen
+* [Entwurf](docs/ENTWURF.md) und [Handwerk und Fehde](docs/HANDWERK-UND-FEHDE.md): Vorbilder, Regeln und offene Ideen
+
+Fehler und Ideen gern als [Issue](https://github.com/mxzinke/auenwacht/issues), auf Deutsch oder Englisch.
 
 Der Quelltext steht unter der [MIT-Lizenz](LICENSE). Für Schriften, Aufnahmen und Bibliotheken gelten die [beiliegenden Lizenzen](public/licenses).

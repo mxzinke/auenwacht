@@ -1,0 +1,56 @@
+# How Auenwacht is built
+
+```
+ pointer, keys ──► src/input.ts ──► src/app.ts ──► command ──► crates/engine
+                                        ▲                          │
+        src/world (picture) ◄───────────┴──── state (JSON) ◄───────┘
+        src/ui (panels)
+```
+
+The engine is a Rust library that runs ten steps per game second. In the browser it is WebAssembly, on the desktop it is linked into the app through [Tauri](https://v2.tauri.app), and in a duel it runs only on the host's machine. The client never changes the state. It sends a `Command` and draws whatever comes back.
+
+## From a click to a house
+
+1. The player picks a house. `src/lots.ts` asks the engine for every place where it could stand (`survey` in `lots.rs`) and marks them on the ground.
+2. While the pointer moves, `estimate` in `src/engine.ts` runs the order on a private copy (`forecast`). It returns the price, the path to the store and anything it would block.
+3. The click sends `Command::Build`. `Game::command` checks everything again, takes the goods and starts the site.
+4. `Game::step` walks the builders there, fetches material and counts down.
+5. The next state reaches `World.update`. `masons.ts` and `rising.ts` show the scaffolding, later `houses.ts` the finished house.
+
+## The engine
+
+| File | Contents |
+| --- | --- |
+| `lib.rs` | `Game`, `Command`, saving, checking and stepping |
+| `rules.rs` | goods, prices, recipes, soldiers. Start here for balance. |
+| `town.rs` | buildings, workers, stores, deliveries |
+| `terrain.rs`, `march.rs`, `wilds.rs` | the ground, the first march, and every march after it from a seed |
+| `navigation.rs` | path search for carts, patrols and hosts |
+| `battle.rs`, `watch.rs`, `ring.rs` | companies, archers on walls, the town wall |
+| `realm/` | the long game: food, favour, titles, feuds, plots, guilds, court, weather |
+| `realm/tide.rs` | how hard the valley is just now. All numbers that depend on it are asked for there. |
+| `realm/steward.rs` | what the steward does without being told. He uses ordinary commands. |
+
+## The picture
+
+`src/world/world.ts` owns the scene. Most models are built in code from the bricks in `kit.ts`. Only people and larger animals come from files, made by the scripts in `scripts/people` and `scripts/beasts`.
+
+| Topic | Files |
+| --- | --- |
+| light, fog, sky | `air.ts`, `sunlight.ts`, `shade.ts` (shadows), `climate.ts` |
+| final image | `composite.ts` (glow, colour, sunbeams), `temporal.ts` (a small picture gathered over several frames) |
+| ground and plants | `land.ts`, `surface.ts`, `turf.ts`, `nature.ts`, `canopy.ts` |
+| houses | `houses.ts`, `gable.ts`, `church.ts`, `castle.ts`, `quarters.ts` (merges far districts) |
+| people and animals | `people.ts`, `human*.ts`, `beasts.ts`, `pastures.ts` |
+| weather | `weather.ts`, `snowfield.ts`, `water.ts` |
+| grades and pace | `quality.ts` (what each grade draws), `device.ts` (which one fits), `pace.ts` |
+
+All shaders share one set of uniforms, `air.uniforms`. Wind, wetness, snow and the season are therefore the same everywhere.
+
+## The panels
+
+`src/ui/hud.ts` redraws the frame when the state changes. Every panel is a function from the app to a string of HTML. Buttons carry their order in `data-do`, and `App.act` in `src/app.ts` carries it out. Text that comes from a player goes through `escape`.
+
+## Saves
+
+A game is one JSON text. The browser keeps it in local storage, the desktop also writes a file, and `.auen` files are the same text with a name. `Game::restore` checks every number, because a save may come from anywhere.

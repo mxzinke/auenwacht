@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Handbuch
+    url: https://github.com/mxzinke/auenwacht/blob/main/docs/BUCH.md
+    about: Alle Handgriffe und Regeln

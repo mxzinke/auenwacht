@@ -1,0 +1,28 @@
+name: Fehler · Bug
+description: Etwas geht schief, hängt oder sieht falsch aus
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Was ist passiert, und was habt Ihr erwartet?
+      description: What happened, and what did you expect? English is fine.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Wie kommt man dorthin?
+      description: Am meisten hilft ein Spielstand. Im Menü „Als Datei sichern“ wählen, die .auen-Datei in eine ZIP-Datei legen und hier hineinziehen.
+  - type: input
+    id: where
+    attributes:
+      label: Ausgabe und Gerät
+      placeholder: 0.6.0, Firefox 140, Windows 11, Intel UHD 620
+    validations:
+      required: true
+  - type: textarea
+    id: picture
+    attributes:
+      label: Bild oder „Bild messen“-Bericht
+      description: Bei Rucklern bitte den Bericht aus Einstellungen → Bild messen einfügen.
