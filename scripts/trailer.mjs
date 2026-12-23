@@ -5,7 +5,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { shots } from './trailer/shots.mjs'
+const { shots } = await import(process.env.SHOTS || './trailer/shots.mjs')
 import { chromium } from 'playwright'
 
 const [out = '.local/trailer/', ...names] = process.argv.slice(2)
@@ -109,16 +109,21 @@ try {
             const due = Math.floor(clock) - state.tick
             if (due > 0) {
               state = await film.wait(due)
-              world.refresh(state)
+              // Another time of the year, for the eye alone.
+              world.refresh(shot.later ? { ...state, tick: state.tick + shot.later } : state)
             }
-            film.clock = clock
+            if (shot.later) state = { ...state, tick: state.tick + shot.later }
+            film.clock = clock + (shot.later ?? 0)
           }
           if (shot.sky) world.forecast = shot.sky
           const place = {
             linden: () => world.linden,
-            plot: () => state.realm.plots.current?.at ?? film.place,
+            // The hand behind a plot, wherever it creeps.
+            thief: () =>
+              state.squads.find(q => state.realm.plots.current?.men.includes(q.id))?.at ??
+              state.realm.plots.current?.at,
           }[shot.at]
-          const [x, z] = place ? (film.place = place()) : key(shot.at)
+          const [x, z] = place ? (film.place ??= place()) : key(shot.at)
           Object.assign(world.goal, { x, z, distance: key(shot.d), yaw: key(shot.yaw), tilt: key(shot.tilt) })
           world.updateCamera(0, true)
           for (const _ of world.quarters.ready());
