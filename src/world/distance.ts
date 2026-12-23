@@ -60,13 +60,13 @@ function distance(mesh: T.Mesh, eye: T.Vector3) {
   const r = g.boundingSphere!.radius
   return mesh.name === 'wall' ? d - r : d - Math.max(0, r - 2.4)
 }
-/** Metres up to which a house shows all of its faces, and about half. A
- * step must stay below the size of a drawn pixel. */
+/** Metres up to which a house shows all of its faces, about half and about
+ * a quarter. A step must stay below the size of a drawn pixel. */
 const reach = [
-  [24, 41],
-  [28, 47],
-  [32, 54],
-  [38, 64],
+  [24, 41, 66],
+  [28, 47, 75],
+  [32, 54, 86],
+  [38, 64, 98],
 ]
 const scheduled = new WeakMap<T.Mesh, Level>()
 export const levels = new WeakMap<T.BufferGeometry, number[]>()
@@ -107,6 +107,11 @@ export function detail(g: T.BufferGeometry, part: boolean) {
     const shadow = reduce(g, 0.075, 0.19, shell)
     chunks.push(shadow, glass)
     ranges.push(ranges.at(-1)! + shadow.length + glass.length)
+    // For the view over the whole country, last so that it moves nothing above.
+    const faint = reduce(g, 0.11, 0.085, source),
+      cloth = panels?.cloth ?? faint.subarray(0, 0)
+    chunks.push(faint, cloth, glass)
+    ranges.push(ranges.at(-1)! + faint.length + cloth.length + glass.length)
   }
   const all = indices instanceof Uint16Array ? new Uint16Array(ranges.at(-1)!) : new Uint32Array(ranges.at(-1)!)
   let start = 0
@@ -153,10 +158,10 @@ export function distanceModel(mesh: T.Mesh, craft: Level) {
     if (camera instanceof T.OrthographicCamera) return
     const d = distance(mesh, camera.position) - bias
     const { mask } = camera.layers
-    const [near, far] = reach[scheduled.get(mesh)!]
+    const [near, far, faint] = reach[scheduled.get(mesh)!]
     if (mask === 1 << occluderLayer) draw(3)
     else if (mirrored(mask)) draw(d > near ? 3 : 2)
-    else draw(d > far ? 2 : d > near ? 1 : 0)
+    else draw(d > faint ? 4 : d > far ? 2 : d > near ? 1 : 0)
   }
   mesh.onAfterRender = () => draw(0)
   mesh.onBeforeShadow = (_, __, camera) => {
