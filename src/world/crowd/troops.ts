@@ -40,6 +40,10 @@ export abstract class Troops extends Raids {
       a = Math.atan2(...u.facing) + ((k - 1) % 6) * (Math.PI / 3) + ring * 0.5
     return [u.at[0] + Math.sin(a) * 1.5 * ring, u.at[1] + Math.cos(a) * 1.5 * ring]
   }
+  /** Where a company is seen right now. */
+  stand(u: Squad): Point {
+    return this.poses.get(u.id)?.at ?? u.at
+  }
   protected company(u: Squad, t: number, dt: number, s: State) {
     const pose = this.poses.get(u.id) ?? {
       at: u.at,

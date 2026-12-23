@@ -50,6 +50,7 @@ import { prefetchHumans } from './human'
 import { Blueprint } from './blueprint'
 import { Stakes } from './stakes'
 import { LotMarks } from './lotmarks'
+import { Chalk } from './chalk'
 
 import { sunbeam, aim, depthOfShade, grade } from './sunlight'
 import { SunShade } from './shade'
@@ -285,6 +286,7 @@ export class World {
   readonly blueprint: Blueprint
   readonly stakes: Stakes
   readonly lots: LotMarks
+  readonly marks: Chalk
   readonly people: People
   private poses?: { state: State; tick: number; dt: number }
   private visibility?: Aperture
@@ -511,7 +513,8 @@ export class World {
     this.stakes = new Stakes(this.material, this.landscape, side)
     this.scene.add(this.stakes.group)
     this.lots = new LotMarks(this.landscape)
-    this.scene.add(this.lots.group)
+    this.marks = new Chalk(this.landscape)
+    this.scene.add(this.lots.group, this.marks.mesh)
     this.scene.add(
       this.people.group,
       this.blueprint.group,
@@ -2059,6 +2062,7 @@ export class World {
       this.shade.touch()
     }
     for (const o of [this.snowfield, this.drift, this.motes, this.bolts, this.eaves]) o.updateMatrixWorld()
+    this.marks.sketch?.()
     this.shade.draw(this.scene, this.camera)
     if (reflected) {
       const focus = this.paints.focus.value
@@ -2107,6 +2111,17 @@ export class World {
   private pixel() {
     return (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, this.drawn().y)
   }
+  /** Size of one pixel of the page on the ground in the middle of the view, in metres. */
+  get fineness() {
+    return (2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.view.distance) / Math.max(1, this.height)
+  }
+  /** Redraw the marks of the player on the ground. */
+  chalk(draw?: () => void) {
+    if (!draw) return this.marks.clear()
+    this.marks.begin(this.fineness, this.people.night)
+    draw()
+    this.marks.end()
+  }
   /** Size of the picture before it is gathered to that of the screen. */
   drawn() {
     const k = this.pass.temporal ? this.pass.scale : 1
@@ -2130,6 +2145,7 @@ export class World {
     this.blueprint.dispose()
     this.stakes.dispose()
     this.lots.dispose()
+    this.marks.dispose()
     this.paints.dispose()
     release(this.scene)
     this.surfaces.dispose()

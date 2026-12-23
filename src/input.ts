@@ -185,7 +185,11 @@ export class Input {
       const ids = a.units
         .filter(s => {
           if (!s.hp) return false
-          const [px, py] = a.world.screen(s.at, s.kind === 'rider' ? 1.1 : 0.6, a.world.landscape.soldierY(s))
+          const [px, py] = a.world.screen(
+            a.world.people.stand(s),
+            s.kind === 'rider' ? 1.1 : 0.6,
+            a.world.landscape.soldierY(s)
+          )
           return (px - x) * (px - u) <= 0 && (py - y) * (py - v) <= 0
         })
         .map(s => s.id)
@@ -211,7 +215,11 @@ export class Input {
     let closest = Math.max(touch ? 28 : 17, (innerHeight * 0.72) / a.world.view.distance)
     for (const u of a.state.squads)
       if (u.hp) {
-        const p = a.world.screen(u.at, u.kind === 'rider' ? 1.1 : 0.66, a.world.landscape.soldierY(u))
+        const p = a.world.screen(
+          a.world.people.stand(u),
+          u.kind === 'rider' ? 1.1 : 0.66,
+          a.world.landscape.soldierY(u)
+        )
         const d = dist([x, y], p)
         if (d < closest) {
           closest = d

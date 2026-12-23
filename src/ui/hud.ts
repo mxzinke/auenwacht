@@ -537,12 +537,17 @@ export class Hud {
     const cursor = a.tool ? 'placing' : a.ids.length ? 'moving' : ''
     if (canvas.className !== cursor) canvas.className = cursor
   }
+  private mark() {
+    if (this.a.hidden || this.a.intro) this.a.world.chalk()
+    else this.overlay.draw()
+  }
   paint() {
+    // The marks belong to the picture, so the world asks for them once its camera stands.
+    this.a.world.marks.sketch ??= () => this.mark()
     if (!this.a.hidden && !this.a.intro) {
       this.root.classList.toggle('voiced', performance.now() < this.a.vogt.speakingUntil)
       this.rose.draw()
       this.mini.draw()
-      this.overlay.draw()
       this.dial.draw(this.a)
     }
     const markers = select('markers'),

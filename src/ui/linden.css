@@ -450,7 +450,7 @@
     width: 80%;
   }
 }
-@media (max-width: 900px) {
+@media (max-width: 760px), (max-width: 900px) and (orientation: portrait) {
   #dialog.d-linden {
     width: min(650px, 100%);
   }
