@@ -1,8 +1,8 @@
 import { steward } from './steward'
 import type { App } from '../app'
-import type { Goods, Kind, State } from '../state'
-import { seasonIndex, type Standing } from '../realm'
-import { action, can, cost, describe, escape, goods, svg, symbol, stat } from './icons'
+import { built, type Goods, type Kind, type State } from '../state'
+import { seasonIndex, type March, type Standing } from '../realm'
+import { action, can, cost, describe, escape, goods, svg, symbol, stat, stats } from './icons'
 import { descriptions } from './panels'
 import { houseMember, landName } from './names'
 import { errands, reliefOrder, reinforcements } from './fief'
@@ -31,6 +31,8 @@ export interface Matter {
   urgent?: boolean
   /** Read once, nothing waits for an answer. */
   news?: boolean
+  /** Figures below the text. */
+  tally?: string
 }
 /** A trade that offers its services for the first time. */
 export const craft = (kind: Kind) => 'craft:' + kind
@@ -63,6 +65,22 @@ const wanting = (goals: Standing['goals']) =>
 const relic = (i: number) => symbol(i, 'relic picture')
 const sum = (g: Goods) => g.reduce((x, y) => x + y, 0)
 const yearly = (g: Goods) => 'Alle zwei Minuten ' + describe(g).replaceAll(' · ', ', ')
+
+/** What the scribe adds up when there is no higher title left. */
+function reign(s: State, m: March) {
+  const r = s.realm!,
+    t = s.towns[0]
+  const years = Math.max(1, Math.floor(s.tick / m.year))
+  const beaten = r.feuds.foes.reduce((n, f) => n + f.beaten, 0)
+  return stats(
+    stat('time', 'Jahre auf der Burg', years + (years === 1 ? ' Jahr' : ' Jahre')),
+    stat('people', 'Bewohner', t.residents),
+    stat('home', 'Gebäude', t.buildings.filter(b => b && built(b)).length),
+    stat('book', 'Erfüllte Bitten', r.quests),
+    stat('sword', 'Gewonnene Fehden', beaten),
+    stat('spark', 'Ansehen', r.renown)
+  )
+}
 
 /** Everything that waits for a word from the lord, the most pressing first.
  * Nothing here grants anything. Each answer is an ordinary order. */
@@ -144,11 +162,12 @@ export function matters(a: App): Matter[] {
       from: 'Im Namen der Mark',
       title: name,
       story: escape(r.annals.find(e => e.tick === since)?.text ?? 'Ihr seid nun ' + name + '.'),
+      tally: next ? '' : reign(s, m),
       picture: '<img src="./crest.svg" alt="">',
       news: true,
       answers: [
         {
-          label: 'So sei es',
+          label: next ? 'So sei es' : 'Weiter regieren',
           effect: next
             ? 'Der nächste Titel heißt ' + next + '. Es fehlt: ' + wanting(goals) + '.'
             : 'Höher hinauf führt nur noch die Turmtreppe.',
@@ -407,7 +426,9 @@ export function letterCard(a: App) {
     m.title +
     '</h2><p>' +
     m.story +
-    '</p><div class="answers">' +
+    '</p>' +
+    (m.tally ?? '') +
+    '<div class="answers">' +
     m.answers
       .map(o => {
         const no = obstacle(a, o)

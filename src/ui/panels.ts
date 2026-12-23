@@ -283,7 +283,9 @@ function site(a: App) {
     ? 'Zuerst die Familie ziehen lassen'
     : a.units.some(u => u.station === sel.index)
       ? 'Zuerst die Wache abziehen'
-      : ''
+      : k === 'woodcutter' && t.buildings.filter(o => o?.kind === k).length === 1
+        ? 'Das letzte Forsthaus bleibt stehen'
+        : ''
   const demolish =
     !enemy && plan && built(b)
       ? action(

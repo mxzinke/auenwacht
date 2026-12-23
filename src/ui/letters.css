@@ -81,6 +81,9 @@
   color: var(--ink);
 }
 .answer .obstacle,
+.parchment .stats svg {
+  color: #7a4a1e;
+}
 .parchment .short {
   color: #a12f14;
 }
