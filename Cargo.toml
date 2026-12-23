@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/engine", "crates/lan", "crates/shader", "crates/web", "src-tauri"]
+members = ["crates/engine", "crates/lan", "crates/shader", "crates/web"]
 default-members = ["crates/engine"]
 resolver = "2"
 

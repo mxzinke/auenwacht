@@ -350,7 +350,7 @@ const licences = {
   Auenwacht: 'Auenwacht',
   Three: 'Three.js',
   Rust: 'Rust',
-  Tauri: 'Tauri',
+  Electron: 'Electron',
   QRCodeGenerator: 'QR Code Generator',
   Alegreya: 'Alegreya',
   Cinzel: 'Cinzel',

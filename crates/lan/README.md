@@ -22,6 +22,17 @@ Strg+C beendet die Partie. Ist Port 28470 belegt, wählt das System einen freien
 
 ## In der Desktop-App
 
+Die Desktop-App liefert `auenwacht-lan` neben ihrem Programm mit und startet es erst auf Einladung.
+
+```sh
+auenwacht-lan --karte aue --modus burg --ruhe 60 --seiten web --json
+```
+
+* `--json` schreibt eine Zeile `{"urls":[...],"code":"...","hostKey":"...","hint":"...","local":"http://127.0.0.1:<port>/"}` oder `{"error":"Meldung"}`. Der Gastgeber endet, sobald seine Standardeingabe schließt, also auch mit der App.
+* `--seiten DIR` liefert die Webausgabe aus einem Ordner statt aus dem eingebetteten Stand. So liegt das Spiel nur einmal im Paket. Ohne das Merkmal `embed` (`--no-default-features`) sucht das Programm von selbst `web/` neben sich.
+
+In Rust lässt sich der Gastgeber auch direkt einbinden.
+
 ```rust
 let host = auenwacht_lan::Host::with_rules(land, seconds, banners)?; // erst auf Einladung
 let info = host.info();                   // {"urls":[...],"code":"...","hostKey":"...","hint":"..."}

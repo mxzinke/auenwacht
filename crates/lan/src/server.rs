@@ -2,7 +2,8 @@
 
 use std::borrow::Cow;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::{Arc, Mutex};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use axum::extract::rejection::StringRejection;
@@ -13,6 +14,7 @@ use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+#[cfg(feature = "embed")]
 use rust_embed::RustEmbed;
 use serde::Deserialize;
 use tower_http::timeout::TimeoutLayer;
@@ -26,22 +28,60 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 pub type SharedRoom = Arc<Mutex<Room>>;
 
 /// Die gebaute Webseite. Ohne `dist/` bleibt sie leer und der Build läuft durch.
+#[cfg(feature = "embed")]
 #[derive(RustEmbed)]
 #[folder = "../../dist/"]
 #[allow_missing = true]
 struct Website;
 
-/// Eine Datei der eingebetteten Webseite, benannt ab ihrer Wurzel.
-pub fn website_file(path: &str) -> Option<Cow<'static, [u8]>> {
-    Website::get(path).map(|file| file.data)
+/// Pages from a folder named at start. The desktop app ships them only once.
+static PAGES: OnceLock<PathBuf> = OnceLock::new();
+
+/// Serve the web pages from `dir` instead of the embedded ones.
+pub fn use_pages(dir: &std::path::Path) -> Result<(), String> {
+    let dir = dir
+        .canonicalize()
+        .map_err(|_| "Der Einladungsbrief fehlt. Holt Euch eine vollständige Ausgabe.")?;
+    PAGES
+        .set(dir)
+        .map_err(|_| "Die Seiten sind schon gewählt.".to_owned())
 }
 
-pub fn website_paths() -> impl Iterator<Item = Cow<'static, str>> {
-    Website::iter()
+/// A file of the web pages by its path from their root, and its media type.
+fn page(path: &str) -> Option<(Cow<'static, [u8]>, String)> {
+    if let Some(root) = PAGES.get() {
+        return from_folder(root, path);
+    }
+    #[cfg(feature = "embed")]
+    return Website::get(path).map(|file| (file.data, file.metadata.mimetype().to_owned()));
+    #[cfg(not(feature = "embed"))]
+    None
+}
+
+/// Only plain names below the root. No dot files, no `..`, no drive letters,
+/// and no link that leads outside.
+fn from_folder(root: &std::path::Path, path: &str) -> Option<(Cow<'static, [u8]>, String)> {
+    let plain = |part: &str| {
+        !part.is_empty()
+            && !part.starts_with('.')
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._-@".contains(&b))
+    };
+    if !path.split('/').all(plain) {
+        return None;
+    }
+    let file = root.join(path).canonicalize().ok()?;
+    if !file.starts_with(root) || !file.is_file() {
+        return None;
+    }
+    let data = std::fs::read(&file).ok()?;
+    let mime = mime_guess::from_path(&file).first_or_octet_stream();
+    Some((Cow::Owned(data), mime.essence_str().to_owned()))
 }
 
 pub fn has_website() -> bool {
-    Website::get("index.html").is_some()
+    page("index.html").is_some()
 }
 
 pub fn router(room: SharedRoom) -> Router {
@@ -135,10 +175,10 @@ async fn file(Path(path): Path<String>) -> Response {
     serve(&path)
 }
 
-/// Sucht nur in der eingebetteten Dateiliste. Das Dateisystem ist nie beteiligt,
+/// Sucht in der eingebetteten Dateiliste oder unter den gewählten Seiten,
 /// also führt auch `..` nirgendwohin.
 fn serve(path: &str) -> Response {
-    let Some(file) = Website::get(path) else {
+    let Some((data, mime)) = page(path) else {
         return ApiError::new(StatusCode::NOT_FOUND, "Diese Schrift fehlt.").into_response();
     };
     // Vite schreibt einen Inhalts-Hash in die Namen unter `assets/`.
@@ -148,10 +188,10 @@ fn serve(path: &str) -> Response {
         "no-cache"
     };
     let headers = [
-        (header::CONTENT_TYPE, file.metadata.mimetype()),
+        (header::CONTENT_TYPE, mime.as_str()),
         (header::CACHE_CONTROL, caching),
     ];
-    (headers, file.data).into_response()
+    (headers, data).into_response()
 }
 
 /// Lässt nur Geräte aus lokalen Netzen und Anfragen der eigenen Seite durch.
@@ -237,5 +277,33 @@ mod tests {
         let check = |peer: &str| check_request(peer.parse().unwrap(), &Method::GET, &headers);
         assert!(check("192.168.0.7").is_ok());
         assert_eq!(check("8.8.8.8").unwrap_err().status, StatusCode::FORBIDDEN);
+    }
+
+    #[test]
+    fn pages_from_a_folder_stay_inside() {
+        let base = std::env::temp_dir().join(format!("auenwacht-pages-{}", std::process::id()));
+        let root = base.join("web");
+        std::fs::create_dir_all(root.join("assets")).unwrap();
+        std::fs::write(root.join("index.html"), "<p>").unwrap();
+        std::fs::write(root.join("assets/a-1.js"), "1").unwrap();
+        std::fs::write(root.join(".hidden"), "x").unwrap();
+        std::fs::write(base.join("secret.txt"), "x").unwrap();
+        let root = root.canonicalize().unwrap();
+        let (data, mime) = from_folder(&root, "assets/a-1.js").unwrap();
+        assert_eq!((&*data, mime.as_str()), (&b"1"[..], "text/javascript"));
+        assert!(from_folder(&root, "index.html").is_some());
+        for path in [
+            "../secret.txt",
+            ".hidden",
+            "assets/../../secret.txt",
+            "",
+            "assets/",
+            "/etc/passwd",
+            "C:x",
+            "a\\b",
+        ] {
+            assert!(from_folder(&root, path).is_none(), "{path}");
+        }
+        std::fs::remove_dir_all(base).unwrap();
     }
 }

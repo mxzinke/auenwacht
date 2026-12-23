@@ -1,5 +1,4 @@
 dist/
 target/
 src/wasm/
-src-tauri/gen/
 .local/

@@ -12,11 +12,17 @@ auenwacht-engine = { path = "../engine" }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 getrandom = "0.4"
 if-addrs = "0.16"
-rust-embed = { version = "8.14", features = ["debug-embed", "mime-guess"] }
+mime_guess = "2"
+rust-embed = { version = "8.14", features = ["debug-embed", "mime-guess"], optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 tokio = { version = "1", features = ["macros", "net", "rt", "signal", "sync", "time"] }
 tower-http = { version = "0.6", features = ["timeout"] }
+
+[features]
+# The standalone program carries the web pages. The desktop app passes its own with --seiten.
+default = ["embed"]
+embed = ["dep:rust-embed"]
 
 [dev-dependencies]
 ureq = { version = "3", default-features = false }
