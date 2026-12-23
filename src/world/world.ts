@@ -2005,7 +2005,7 @@ export class World {
     this.scene.updateMatrixWorld()
     const level = Math.max(this.detail.flora, this.detail.shade)
     this.snowfield.follow(ahead.x, ahead.z, this.view.distance, this.climate.depth, level)
-    this.turf?.follow(this.camera, this.detail.flora, this.pixel(), this.climate.depth)
+    this.turf?.follow(this.renderer, this.camera, this.detail.flora, this.pixel(), this.climate.depth)
     // The roof map only pays for splashes and dry eaves on the finer settings.
     if (this.roofsDirty && level >= 2) {
       this.roofsDirty = false

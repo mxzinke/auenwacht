@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Arena, Buffers, type Bundle, type Stream } from './buffers'
+import { Arena, Buffers, type Tally, type Bundle, type Stream } from './buffers'
 import { theCard, type Card } from './device'
 import { Trait } from './compose'
 import { depthFormat, Textures, type Plate } from './textures'
@@ -402,10 +402,12 @@ export class Renderer {
     reads: T.Texture[],
     values: Values,
     writes: T.RenderTarget[] = [],
-    stores: Stream[] = []
+    notes: T.BufferAttribute[] = []
   ) {
     if (this.card.lost) return
     if (this.arena.full) this.flush()
+    // New contents first: they may have to send off what is written.
+    const stores = notes.map(a => this.buffers.stream(a, 'notes'))
     const k = kernelFor(this.card, recipe)
     if (this.waits && !k.ready()) return void this.waits.push(k.prepare())
     this.close()
@@ -690,6 +692,7 @@ export class Renderer {
     g.removeEventListener('dispose', this.release)
     this.shapes.delete(g)
     this.buffers.drop(g.index)
+    this.buffers.drop(g.indirect as unknown as T.BufferAttribute)
     for (const a of Object.values(g.attributes)) this.buffers.drop(a as T.BufferAttribute)
     const b = this.bundles.get(g)
     if (b) this.buffers.trash.push(b.stream.buffer)
@@ -720,6 +723,7 @@ export class Renderer {
     const instanced = o.isInstancedMesh,
       many = g as T.InstancedBufferGeometry
     const instances = instanced ? o.count! : many.isInstancedBufferGeometry ? Math.min(many.instanceCount, 1e9) : 1
+    const tally = many.indirect as unknown as Tally | null
     if (!instances) return
     const { index } = g,
       range = g.drawRange
@@ -779,7 +783,11 @@ export class Renderer {
       list.used = this.batch
       if (this.index !== list.buffer)
         pass.setIndexBuffer((this.index = list.buffer), index!.array instanceof Uint32Array ? 'uint32' : 'uint16')
-      pass.drawIndexed(count, instances, first)
+      if (tally) {
+        const s = this.buffers.stream(tally, 'tally')
+        s.used = this.batch
+        pass.drawIndexedIndirect(s.buffer, 0)
+      } else pass.drawIndexed(count, instances, first)
     } else pass.draw(count, instances, first)
     this.info.render.calls++
     this.info.render.triangles += (count / 3) * instances

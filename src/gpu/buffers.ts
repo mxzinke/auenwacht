@@ -26,6 +26,21 @@ const letters = new Map<unknown, string>([
   [Int16Array, 'snorm16'],
   [Uint16Array, 'unorm16'],
 ])
+/** Room on the graphics card that the card itself fills, four numbers to an
+ * entry. A draw reads one entry per copy. */
+export class Pool extends T.InstancedBufferAttribute {
+  constructor(readonly room: number) {
+    super(new Float32Array(0), 4)
+  }
+}
+/** How often to draw, counted by the card itself. */
+export class Tally extends T.BufferAttribute {
+  constructor(indices: number) {
+    super(new Uint32Array([indices, 0, 0, 0, 0]), 1)
+  }
+}
+/** What a computation reads and the game writes. */
+export class Notes extends T.BufferAttribute {}
 /** Directions need no more than a byte per axis, colours and small shifts no
  * more than half a float. Reading vertices is what crowds and woods cost, so
  * whatever does not change goes up in the smaller form. */
@@ -113,17 +128,36 @@ export class Buffers {
   }
   /** The buffer of this attribute with its latest contents. */
   stream(a: T.BufferAttribute, name: string): Stream {
-    const index = name === 'index'
-    const held = a as Held
+    const index = name === 'index',
+      held = a as Held
     let s = held.stream
     if (s && s.version === a.version && s.card === this.card) return s
+    if (a instanceof Pool)
+      return (held.stream = {
+        id: ids++,
+        buffer: this.make(a.room * 16, GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE),
+        version: a.version,
+        format: 'float32x4',
+        stride: 16,
+        card: this.card,
+        used: -1,
+      })
     const { format, stride, plain } = index
       ? { format: 'uint32' as const, stride: 4, plain: !(a.array instanceof Uint8Array) }
-      : shape(a, name)
+      : a instanceof Tally || a instanceof Notes
+        ? { format: 'uint32' as const, stride: 4, plain: true }
+        : shape(a, name)
     const data = (plain ? a.array : index ? new Uint16Array(a.array) : written(a, format)) as Numbers
     if (!s || s.card !== this.card || s.buffer.size < data.byteLength) {
       if (s && s.card === this.card) this.drop(a)
-      const usage = index ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX
+      const usage =
+        a instanceof Tally
+          ? GPUBufferUsage.INDIRECT | GPUBufferUsage.STORAGE
+          : a instanceof Notes
+            ? GPUBufferUsage.STORAGE
+            : index
+              ? GPUBufferUsage.INDEX
+              : GPUBufferUsage.VERTEX
       s = held.stream = {
         id: ids++,
         buffer: this.make((data.byteLength + 3) & ~3, usage),

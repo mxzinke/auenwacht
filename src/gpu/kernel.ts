@@ -7,14 +7,15 @@ import { writer, type Write } from './program'
  * computations, in WGSL. Bindings are declared here once and arrive in the
  * shader under their names. */
 
-type Kind = 'f32' | 'i32' | 'vec2f' | 'vec3f' | 'vec4f' | 'mat4x4f'
-const kinds: Record<Kind, { glsl: string; size: number; align: number }> = {
+type Kind = 'f32' | 'i32' | 'vec2f' | 'vec3f' | 'vec4f' | 'mat4x4f' | 'array<vec4f,16>'
+const kinds: Record<Kind, { glsl: string; size: number; align: number; count?: number }> = {
   f32: { glsl: 'float', size: 4, align: 4 },
   i32: { glsl: 'int', size: 4, align: 4 },
   vec2f: { glsl: 'vec2', size: 8, align: 8 },
   vec3f: { glsl: 'vec3', size: 12, align: 16 },
   vec4f: { glsl: 'vec4', size: 16, align: 16 },
   mat4x4f: { glsl: 'mat4', size: 64, align: 16 },
+  'array<vec4f,16>': { glsl: 'vec4', size: 256, align: 16, count: 16 },
 }
 /** `smooth` may be read between the points, `exact` may not, `shade` is a
  * shadow map that compares. */
@@ -77,7 +78,7 @@ export class Kernel {
       for (const [name, kind] of Object.entries(recipe.values)) {
         const k = kinds[kind]
         at = Math.ceil(at / k.align) * k.align
-        this.slots.push({ name, at: at / 4, write: writer({ name, kind: k.glsl, count: 0, at }) })
+        this.slots.push({ name, at: at / 4, write: writer({ name, kind: k.glsl, count: k.count ?? 0, at }) })
         members += `${name}:${kind},`
         at += k.size
       }
@@ -175,4 +176,4 @@ export function kernelFor(card: Card, recipe: Recipe) {
   if (!k) all.set(recipe, (k = new Kernel(card, recipe)))
   return k
 }
-export type Values = Record<string, number | T.Vector2 | T.Vector3 | T.Vector4 | T.Color | T.Matrix4>
+export type Values = Record<string, number | T.Vector2 | T.Vector3 | T.Vector4 | T.Color | T.Matrix4 | T.Vector3[]>
