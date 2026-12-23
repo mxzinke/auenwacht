@@ -1,4 +1,4 @@
-/** GPU time of every pass on real hardware, by timer queries.
+/** GPU time of every pass on real hardware, by timestamps.
  * node scripts/gpu.mjs <out-prefix>   (Vite running, see docs/LEISTUNG.md)
  * Q=royal VIEWS=Stadt,Gasse W=1920 H=1080 PIXELS=2.07 (megapixels, default: the grade's own)
  * PROFILE=1 lists where the processor spends each frame.
@@ -11,9 +11,12 @@ const env = process.env
 const browser = await chromium.launch({
   executablePath: env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
   args: [
-    '--use-angle=gl-egl',
+    '--enable-unsafe-webgpu',
+    '--enable-features=Vulkan',
+    '--use-angle=vulkan',
     '--ignore-gpu-blocklist',
-    '--enable-webgl-developer-extensions',
+    // Without this, timestamps are rounded to a tenth of a millisecond.
+    '--disable-dawn-features=timestamp_quantization',
     '--disable-gpu-vsync',
     '--disable-frame-rate-limit',
     '--disable-dev-shm-usage',
@@ -33,7 +36,9 @@ try {
   await page.goto('http://localhost:' + (env.PORT || 5201) + '/')
   const save = await readFile('docs/chroniken/Die-fuenf-Siegel.auen', 'utf8')
   const info = await page.evaluate(
-    async ({ save, q, run, draws }) => {
+    async ({ save, q, run }) => {
+      const { measure } = await import('/src/world/device.ts')
+      await measure()
       const [{ LocalGame }, scenes, { World }, { appearance }] = await Promise.all([
         import('/src/engine.ts'),
         import('/src/probeScenes.ts'),
@@ -66,103 +71,13 @@ try {
       await world.people.humans.load()
       await world.people.fauna.beasts.load()
       if (run) await (0, eval)('(async()=>{' + run + '})()')
-      const gl = world.renderer.getContext(),
-        ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
-      window.stamps = null
-      const r = world.renderer,
-        render = r.render.bind(r),
-        shadow = r.shadowMap.render.bind(r.shadowMap)
-      let open = false
-      const timed = (name, work) => {
-        if (!window.stamps || open) return work()
-        const query = gl.createQuery()
-        gl.beginQuery(ext.TIME_ELAPSED_EXT, query)
-        open = true
-        const start = performance.now(),
-          calls = r.info.render.calls,
-          tri = r.info.render.triangles
-        try {
-          return work()
-        } finally {
-          gl.endQuery(ext.TIME_ELAPSED_EXT)
-          open = false
-          window.stamps.push({
-            name,
-            query,
-            cpu: performance.now() - start,
-            calls: r.info.render.calls - calls,
-            tri: r.info.render.triangles - tri,
-          })
-        }
-      }
-      const pass = world.pass
-      r.render = (s, c) => {
-        const target = r.getRenderTarget()
-        let name = 'other'
-        if (s === pass.scene)
-          name = [...pass.passes].find(([, m]) => m === pass.quad.material)?.[0].replace(/\{.*/, '') ?? 'quad'
-        else if (target === pass.base)
-          name = c.layers.mask & 1 ? 'scene' : c.layers.mask === 256 || c.layers.mask === 512 ? 'prime' : 'actors'
-        else if (target === pass.stage) name = 'actors'
-        else if (target === pass.solid) name = 'solid'
-        else if (target === pass.mask) name = 'mask'
-        else if (target) name = 'mirror/roof ' + target.width
-        return timed(name, () => render(s, c))
-      }
-      r.info.autoReset = false
-      // DRAWS=1: one query per draw call instead, summed by pass and object.
-      if (draws) {
-        r.render = (s, c) => {
-          const target = r.getRenderTarget()
-          window.stage =
-            s === pass.scene
-              ? 'post'
-              : target === pass.base
-                ? c.layers.mask & 1
-                  ? 'scene'
-                  : 'actors'
-                : target === pass.solid
-                  ? 'solid'
-                  : target === pass.mask
-                    ? 'mask'
-                    : 'mirror'
-          return render(s, c)
-        }
-        r.shadowMap.render = (...a) => {
-          const was = window.stage
-          window.stage = 'shadow'
-          try {
-            shadow(...a)
-          } finally {
-            window.stage = was
-          }
-        }
-        const direct = r.renderBufferDirect.bind(r)
-        const label = (o, m) => {
-          let p = o,
-            names = []
-          while (p && names.length < 3) {
-            if (
-              p.name ||
-              (p.constructor.name !== 'Mesh' &&
-                p.constructor.name !== 'Group' &&
-                p.constructor.name !== 'Object3D' &&
-                p.constructor.name !== 'InstancedMesh')
-            )
-              names.push(p.name || p.constructor.name)
-            p = p.parent
-          }
-          return window.stage + ' · ' + (m.name || m.type) + '#' + m.id + ' · ' + names.join('<')
-        }
-        r.renderBufferDirect = (c, s, g, m, o, group) =>
-          timed(window.stage === 'post' ? 'post' : label(o, m), () => direct(c, s, g, m, o, group))
-      } else r.shadowMap.render = (...a) => shadow(...a)
-      return {
-        gpu: gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),
-        timer: !!ext,
-      }
+      const { Stopwatch } = await import('/src/gpu/stopwatch.ts')
+      const { card, info } = world.renderer
+      window.Stopwatch = Stopwatch
+      info.autoReset = false
+      return { gpu: card.name, timer: card.timed, features: [...card.device.features] }
     },
-    { save, q: env.Q || 'royal', run: env.RUN || '', draws: !!env.DRAWS }
+    { save, q: env.Q || 'royal', run: env.RUN || '' }
   )
   console.log(JSON.stringify(info))
   const all = {}
@@ -170,9 +85,7 @@ try {
     const result = await page.evaluate(
       async ({ name, pixels, frames }) => {
         const { scenes, states, world } = window,
-          r = world.renderer,
-          gl = r.getContext(),
-          ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
+          r = world.renderer
         const index = Math.max(
             0,
             scenes.views.findIndex(v => v.name === (name === 'Echt' ? 'Gasse' : name))
@@ -186,59 +99,55 @@ try {
         }
         scenes.prepare(world, index)
         const draw = k => scenes.frame(world, s, index, k / 60, 1 / 60)
-        const tick = () => new Promise(done => setTimeout(done))
         for (let k = 0; k < 40; k++) {
           draw(k)
-          if (k % 4 === 3) {
-            gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
-            await tick()
-          }
+          if (k % 4 === 3) await r.finished()
         }
-        const sum = {}
+        const watch = (r.watch = new Stopwatch(r.card))
         let cpu = 0
-        const wall = performance.now()
+        r.info.reset()
         for (let k = 40; k < 40 + frames; k++) {
-          window.stamps = []
-          r.info.reset()
           const t = performance.now()
           draw(k)
           cpu += performance.now() - t
-          const stamps = window.stamps
-          window.stamps = null
-          gl.flush()
-          for (const x of stamps) {
-            while (!gl.getQueryParameter(x.query, gl.QUERY_RESULT_AVAILABLE)) await tick()
-            const e = (sum[x.name] ??= { gpu: 0, cpu: 0, calls: 0, tri: 0 })
-            e.gpu += gl.getQueryParameter(x.query, gl.QUERY_RESULT) / 1e6
-            e.cpu += x.cpu
-            e.calls += x.calls
-            e.tri += x.tri / 1000
-            gl.deleteQuery(x.query)
-          }
+          await r.finished()
+          await watch.last
         }
-        for (const e of Object.values(sum)) for (const k in e) e[k] = +(e[k] / frames).toFixed(2)
+        const { calls, triangles } = r.info.render,
+          { passes, splits } = r.info
+        r.watch = undefined
+        const sum = {}
+        for (const [name, times] of watch.times)
+          if (name) sum[name] = +(times.reduce((a, b) => a + b, 0) / frames).toFixed(2)
+        watch.dispose()
         const plain = performance.now()
         for (let k = 0; k < 30; k++) draw(100 + k)
-        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+        await r.finished()
         const frame = (performance.now() - plain) / 30
         return {
-          size: r.domElement.width + '×' + r.domElement.height,
+          size: r.canvas.width + '×' + r.canvas.height,
           frame: +frame.toFixed(1),
           gpu: +Object.values(sum)
-            .reduce((a, e) => a + e.gpu, 0)
+            .reduce((a, e) => a + e, 0)
             .toFixed(1),
           cpu: +(cpu / frames).toFixed(1),
+          calls: Math.round(calls / frames),
+          ktri: Math.round(triangles / frames / 1000),
+          passes: passes / frames,
+          splits: splits / frames,
+          mb: Math.round((r.buffers.bytes + r.textures.bytes) / 1e6),
           sum,
         }
       },
       { name, pixels: +(env.PIXELS || 0), frames: +(env.FRAMES || 24) }
     )
     all[name] = result
-    console.log('\n' + name, result.size, 'frame', result.frame, 'ms · GPU', result.gpu, '· CPU', result.cpu)
-    for (const [k, e] of Object.entries(result.sum)
-      .sort((a, b) => b[1].gpu - a[1].gpu)
+    const { size, frame, gpu, cpu, sum, ...rest } = result
+    console.log('\n' + name, size, 'frame', frame, 'ms · GPU', gpu, '· CPU', cpu, '·', JSON.stringify(rest))
+    for (const [k, ms] of Object.entries(sum)
+      .sort((a, b) => b[1] - a[1])
       .slice(0, +(env.TOP || 40)))
-      console.log('  ' + k.padEnd(16), String(e.gpu).padStart(7), 'ms  cpu', e.cpu, ' calls', e.calls, ' ktri', e.tri)
+      console.log('  ' + k.padEnd(16), ms.toFixed(2).padStart(7), 'ms')
     if (env.PROFILE) {
       const cdp = await page.context().newCDPSession(page)
       await cdp.send('Profiler.enable')
@@ -248,17 +157,13 @@ try {
       await page.evaluate(
         async ({ name, frames }) => {
           const i = Math.max(
-              0,
-              scenes.views.findIndex(v => v.name === (name === 'Echt' ? 'Gasse' : name))
-            ),
-            gl = world.renderer.getContext()
+            0,
+            scenes.views.findIndex(v => v.name === (name === 'Echt' ? 'Gasse' : name))
+          )
           for (let k = 0; k < frames; k++) {
             scenes.frame(world, states[name], i, (200 + k) / 60, 1 / 60)
             // Waiting for the graphics chip must not count as work.
-            const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
-            gl.flush()
-            do await new Promise(done => setTimeout(done, 4))
-            while (gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED)
+            await world.renderer.finished()
           }
         },
         { name, frames }

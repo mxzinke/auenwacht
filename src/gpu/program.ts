@@ -222,7 +222,11 @@ export function writer({ kind, count }: Field): Write {
       for (let i = 0; i < Math.min(count, list.length); i++, at += wide) {
         const v = list[i]
         if (v.elements) f.set(v.elements, at)
-        else {
+        else if (v.r !== undefined) {
+          f[at] = v.r
+          f[at + 1] = v.g
+          f[at + 2] = v.b
+        } else {
           f[at] = v.x
           f[at + 1] = v.y
           f[at + 2] = v.z
