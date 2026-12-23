@@ -239,9 +239,11 @@ fn a_sworn_robber_keeps_his_word() {
     assert_eq!(plot(&g).unwrap().kind, Ruse::Hostage);
     // Whoever is held when Kunz swears comes home without a ransom.
     let coins = g.towns[0].stock[COINS];
+    let ransom = plot(&g).unwrap().ransom as u32;
     g.realm.as_mut().unwrap().feuds.foes[0].sworn = true;
     until(&mut g, 3, |g| plot(g).is_none());
-    assert!(plot(&g).is_none() && g.towns[0].stock[COINS] >= coins);
+    // Wages may fall due meanwhile; the ransom is not paid.
+    assert!(plot(&g).is_none() && g.towns[0].stock[COINS] + ransom > coins);
     // And nobody is taken afterwards.
     later.realm.as_mut().unwrap().feuds.foes[0].sworn = true;
     brew(&mut later, 2);

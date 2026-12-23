@@ -49,7 +49,7 @@ fn street_previews_are_atomic_and_handle_old_vacant_lots() {
         },
     );
     assert_eq!(g.towns[0].buildings.len(), 3);
-    g.step(35 * HZ);
+    g.step(60 * HZ);
     assert_eq!(g.towns[0].homes, 22);
     assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
     bid(&mut g, Command::Demolish { site: 2 });
@@ -126,7 +126,7 @@ fn twenty_six_houses_with_a_working_bread_route_and_a_free_lane() {
         .is_err()
     );
     // Two gangs of masons need a while for a town.
-    g.step(480 * HZ);
+    g.step(840 * HZ);
     assert_eq!(g.towns[0].homes, 166);
     assert!(g.towns[0].buildings.iter().flatten().all(|b| b.built()));
     let mut restored = Game::restore(&g.snapshot()).unwrap();

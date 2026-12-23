@@ -65,7 +65,6 @@ export function buildingPlan(
 }
 export type Plan = ReturnType<typeof buildingPlan>
 export function raise(b: Building, i: number, side: number, state: State, { manned, ends, y }: Plan, craft: number) {
-  const [x, z] = b.at
   let soup: Vec[] = []
   const t = state.towns[side]
   const ornate = craft >= 2
@@ -127,17 +126,24 @@ export function raise(b: Building, i: number, side: number, state: State, { mann
       m.smoke.length = 0
     }
   }
-  let yaw = (angles[i] ?? 0.184) + side * Math.PI
-  if (i > 9 && b.path.length > 1) {
-    const v = b.path[b.path.length - 2]
-    yaw = Math.atan2(v[0] - x, v[1] - z)
-    if (b.kind === 'mill') yaw = 0.194 + side * Math.PI
-  }
+  const yaw = turned(b, i, side)
   wear.value = 1
 
   return { m, soup, yaw }
 }
 
+/** Which way a model is turned before a bearing of the player's own. */
+function turned(b: Building, i: number, side: number) {
+  let yaw = (angles[i] ?? 0.184) + side * Math.PI
+  if (i > 9 && b.path.length > 1) {
+    const v = b.path[b.path.length - 2]
+    yaw = Math.atan2(v[0] - b.at[0], v[1] - b.at[1])
+    if (b.kind === 'mill') yaw = 0.194 + side * Math.PI
+  }
+  return yaw
+}
+/** Which way a house stands in the world, as the world turns its model. */
+export const facing = (b: Building, i: number, side: number) => b.bearing ?? turned(b, i, side)
 export function placeKey(state: State, i: number, craft: number) {
   const v = state.realm!.visits[i]
   return ['place', i, v.claimed, v.burnt > state.tick, craft].join(':')

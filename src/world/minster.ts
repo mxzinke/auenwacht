@@ -7,7 +7,7 @@ import { Random, tau } from './random'
 import { hewn, limb } from './sculpt'
 import { roofPlane } from './shingles'
 import { bell, type Stage } from './church'
-import { scaffold, yard } from './rising'
+import { STEPS, scaffold, yard } from './rising'
 import { mix } from '../state'
 
 /* Gothic minster, the great work of the march. Local layout, west front to +Z:
@@ -843,15 +843,15 @@ export function minster(side: number, ornate: boolean, stage?: Stage) {
     step = stage?.step ?? 0,
     idle = stage?.idle ?? false
   front(m, ornate, side)
-  for (const s of [-1, 1]) westTower(m, s, ornate, side, done >= 5 || (done === 4 && step >= 2))
+  for (const s of [-1, 1]) westTower(m, s, ornate, side, done >= 5 || (done === 4 && step >= 4))
   body(m, ornate)
   choirPart(m, ornate)
   if (!stage) return m
   // What the master builder has finished stands, the rest is cut back to
   // the height his masons have reached.
-  const f = step / 3,
+  const f = Math.min(STEPS, step) / STEPS,
     base = 0.3
-  const found = done === 0 ? [0.02, 0.12, 0.2, base][step] : base
+  const found = done === 0 ? mix(0.02, base, f) : base
   const choirTop = done >= 2 ? 99 : done === 1 ? mix(base, choir.ridge + 0.3, f) : found
   const naveTop = done >= 3 ? 99 : done === 2 ? mix(base, nave.ridge + 0.6, f) : found
   const towerTop =

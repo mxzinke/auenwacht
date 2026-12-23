@@ -3,10 +3,20 @@ import { outfits } from './folk/outfits'
 import { built, clamp, type Point, type State } from './state'
 import { seasonIndex } from './realm'
 import type { World } from './world/world'
-import type { Near, Voice } from './soundings'
+import type { Near, Source, Voice } from './soundings'
+import { din, type Task } from './world/masons'
+import { progress } from './world/siteplan'
 
 /** Tools in people.ts swing with sin(t * 4.8 + n) and strike where the sine falls through zero. */
 const SWING = 4.8
+/** The sound of each task of the masons in masons.ts. */
+const BUSY: Partial<Record<Task, Source['work']>> = {
+  tap: 'hammer',
+  nail: 'hammer',
+  peg: 'mallet',
+  hew: 'hew',
+  saw: 'saw',
+}
 /** What the camera can hear beyond the single sources. */
 export interface Surroundings {
   /** 0 spring to 3 winter; null in the lands without a calendar. */
@@ -40,18 +50,27 @@ export function hearing(world: World, s: State, tick = s.tick, pace = 1, angle =
   const height = Math.max(0, distance - 18) * 0.293
   const near: Near = {}
   const now = performance.now()
-  const add = (voice: Voice | 'fire' | 'lean', p: Point, reach: number, volume = 1, worker = -1) => {
+  const add = (
+    voice: Voice | 'fire' | 'lean',
+    p: Point,
+    reach: number,
+    volume = 1,
+    worker = -1,
+    work?: Source['work'],
+    left = Infinity
+  ) => {
     const a = p[0] - x,
       b = p[1] - z
     const radius = Math.hypot(a, b, height)
     if (radius > reach) return
     const gain = volume * (1 - clamp((radius - 1.6) / (reach - 1.6))) ** 1.44
     if (gain < 0.012 || (near[voice]?.gain ?? 0) >= gain) return
-    near[voice] = { gain, pan: clamp((side * a - front * b) / Math.max(4, distance * 0.37), -0.9, 0.9) }
+    near[voice] = { gain, pan: clamp((side * a - front * b) / Math.max(4, distance * 0.37), -0.9, 0.9), work }
     if (worker < 0 || pace <= 0) return
     const turn = 2 * Math.PI
     const phase = (((Math.PI - tick * 0.1 * SWING - worker) % turn) + turn) % turn
     near[voice].beat = { at: now + (phase / SWING / pace) * 1000, every: turn / SWING / pace }
+    if (left < Infinity) near[voice].beat.until = now + (left / pace) * 1000
   }
   s.towns.forEach((town, owner) =>
     town.buildings.forEach((b, i) => {
@@ -60,7 +79,13 @@ export function hearing(world: World, s: State, tick = s.tick, pace = 1, angle =
         kind: string = b.kind,
         working = pace > 0 && b.phase === 'working' && b.on
       if (b.phase === 'building') {
-        if (pace > 0 && !b.waits) add(kind === 'church' || kind === 'minster' ? 'crane' : 'site', b.at, 21)
+        if (pace <= 0 || b.waits) return
+        if (kind === 'church' || kind === 'minster') return add('crane', b.at, 21)
+        // What the masons are doing right now, as people.ts shows them.
+        const job = din(b, i, clamp(progress(b) + (tick - s.tick) / Math.max(1, b.duration)))
+        const work = job ? BUSY[job.task] : undefined
+        const blow = work === 'hammer' || work === 'mallet' || work === 'hew'
+        add('site', b.at, 21, 1, blow ? job!.n : -1, work ?? 'still', blow ? job!.left : Infinity)
         return
       }
       if (!built(b)) return

@@ -85,6 +85,32 @@ test('Klang · Werkzeug, Kran, Übungsplatz und Lager folgen der sichtbaren Arbe
   expect(hearing(world, state).near).toEqual({})
 })
 
+test('Klang · Auf der Baustelle klingt der Hammer, wenn er sichtbar trifft', () => {
+  const world = {
+    view: { x: 0, z: 0, distance: 18, yaw: 0 },
+    landscape: { zone: () => 0, season: { value: 0 } },
+    air: { rain: 0 },
+  } as unknown as World
+  const duration = 300
+  const house = { kind: 'house', at: [2, 0], phase: 'building', on: true, travel: 1, waits: false, duration, left: 0 }
+  const state = { tick: 20, towns: [{ buildings: [house] }], squads: [], strikes: [] } as unknown as State
+  const heard = new Set<string>()
+  for (let left = duration; left > 0; left -= 2) {
+    house.left = left
+    const site = hearing(world, state).near.site!
+    heard.add(site.work!)
+    // A beat only while a hammer, a mallet or an adze is swung, and only for as long.
+    if (site.beat) {
+      expect(['hammer', 'mallet', 'hew']).toContain(site.work)
+      expect(site.beat.every).toBeCloseTo((2 * Math.PI) / 4.8)
+      expect((site.beat.until! - site.beat.at) / 1000).toBeGreaterThan(-site.beat.every)
+    } else expect(['saw', 'still']).toContain(site.work)
+  }
+  expect([...heard].sort()).toEqual(['hammer', 'mallet', 'still'])
+  house.waits = true
+  expect(hearing(world, state).near.site).toBeUndefined()
+})
+
 test('Klang · Geschosse treffen nach sechs Schritten und am Ziel ein', () => {
   const hit = { at: 100, from: [-5, 0], to: [4, 0] } as State['strikes'][number]
   for (const arm of ['ball', 'bolt', 'pitch', 'arrow'] as const) {

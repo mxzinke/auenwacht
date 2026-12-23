@@ -5,7 +5,7 @@ import { Bark, Dark, Gold, Ink, Metal, Oak, Stone, Wood, banner, tint } from './
 import { Skin } from './materials'
 import { Random, tau } from './random'
 import { creeper, shrub, tussock } from './props'
-import { scaffold, yard as stores } from './rising'
+import { STEPS, scaffold, yard as stores } from './rising'
 import { hoist } from './minster'
 
 /* Small Romanesque parish church, about 1200. Local layout, entrance to +Z:
@@ -1132,11 +1132,15 @@ export function church(side: number, ornate: boolean, stage?: Stage): HouseKit {
 }
 /** Foundations, walls, then roof and tower: what the master builder has done. */
 function raise(m: ChurchKit, { done, step, idle }: Stage) {
-  const level = [
+  const row = [
     [0.02, 0.08, 0.16, 0.24],
     [0.26, 0.75, 1.35, 1.96],
     [1.97, 2.75, 3.6, 4.3],
-  ][Math.min(2, done)][step]
+  ][Math.min(2, done)]
+  // Six steps per stage, so the walls climb half a row at a time.
+  const at = (Math.min(STEPS, step) / STEPS) * 3,
+    k = Math.min(2, Math.floor(at))
+  const level = row[k] + (row[k + 1] - row[k]) * (at - k)
   m.clip(() => level)
   const work = m.work.splice(0)
   for (const w of work)
