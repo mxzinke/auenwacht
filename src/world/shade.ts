@@ -117,6 +117,9 @@ export class SunShade {
     const depth = new T.DepthTexture(this.size, this.size)
     depth.compareFunction = T.LessEqualCompare
     depth.minFilter = depth.magFilter = T.LinearFilter
+    // Steps of a few millimetres at half the bytes. Chips with a memory of
+    // their own are quicker with whole words.
+    if (this.r.card.tiles) depth.userData.format = 'depth16unorm'
     map.depthTexture = depth
     return map
   }

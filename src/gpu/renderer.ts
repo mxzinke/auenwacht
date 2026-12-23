@@ -2,7 +2,7 @@ import * as T from 'three'
 import { Arena, Buffers, type Tally, type Bundle, type Stream } from './buffers'
 import { theCard, type Card } from './device'
 import { Trait } from './compose'
-import { depthFormat, Textures, type Plate } from './textures'
+import { Textures, type Plate } from './textures'
 import { Program, programFor, stateOf, writer, type Frame, type Layout, type State, type Write } from './program'
 import { Stopwatch } from './stopwatch'
 import { kernelFor, type Kernel, type Recipe, type Values } from './kernel'
@@ -249,7 +249,7 @@ export class Renderer {
   private frameOf(target: T.RenderTarget | null, beside?: T.RenderTarget): Frame {
     const formats = (o: T.RenderTarget) => o.textures.map(t => this.textures.sheet(o, t).format)
     const colours = [...(target ? formats(target) : [this.card.screen]), ...(beside ? formats(beside) : [])]
-    const depth = target?.depthBuffer || target?.depthTexture ? depthFormat : undefined
+    const depth = target && (target.depthBuffer || target.depthTexture) ? this.depthOf(target).format : undefined
     const key = colours.join() + depth + !target
     let f = this.frames.get(key)
     if (!f) this.frames.set(key, (f = { id: this.frames.size, colours, depth, screen: !target }))
@@ -287,7 +287,8 @@ export class Renderer {
             depthStencilAttachment: {
               view: this.depthOf(target!).view,
               depthLoadOp: load,
-              depthStoreOp: 'store',
+              // What nobody reads later never has to leave the chip.
+              depthStoreOp: target!.depthTexture ? 'store' : 'discard',
               depthClearValue: 1,
             },
           }

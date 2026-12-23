@@ -454,10 +454,13 @@ export class Composite {
   private prime(scene: T.Scene, camera: T.PerspectiveCamera) {
     const { mask } = camera.layers
     // A stage of its own that borrows the houses, so that nothing else is visited.
-    this.shell.children = this.bodies && scene.children.includes(this.bodies) ? [this.bodies] : scene.children
-    this.shell.overrideMaterial = this.first!
-    camera.layers.set(bodyLayer)
-    this.r.render(this.shell, camera)
+    // Chips that work in tiles find out by themselves what is hidden.
+    if (!this.r.card.tiles) {
+      this.shell.children = this.bodies && scene.children.includes(this.bodies) ? [this.bodies] : scene.children
+      this.shell.overrideMaterial = this.first!
+      camera.layers.set(bodyLayer)
+      this.r.render(this.shell, camera)
+    }
     if (this.crowns && this.leaves) {
       this.shell.children = [this.crowns]
       this.shell.overrideMaterial = this.leaves

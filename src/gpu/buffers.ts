@@ -237,7 +237,11 @@ export class Buffers {
     }
     const buffer = this.make(all.byteLength, GPUBufferUsage.VERTEX)
     this.write(buffer, 0, all, 0, all.byteLength)
-    return { stream: { id: ids++, buffer, version: 0, format: 'float32', stride, card: this.card, used: -1 }, at, sources }
+    return {
+      stream: { id: ids++, buffer, version: 0, format: 'float32', stride, card: this.card, used: -1 },
+      at,
+      sources,
+    }
   }
   sweep() {
     for (const t of this.trash) t.destroy()
