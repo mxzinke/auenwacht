@@ -155,7 +155,7 @@ const clearSight = `
 `
 /** Sun through a leaf is warmer than sun on a leaf. Light that arrives
  * from behind glows towards the viewer, so autumn crowns catch fire. */
-const translucent = T.ShaderChunk.lights_lambert_pars_fragment.replace(
+export const translucent = T.ShaderChunk.lights_lambert_pars_fragment.replace(
   /float dotNL = [^;]+;\s*vec3 irradiance = dotNL \* directLight\.color;/,
   `float facing=dot(geometryNormal,directLight.direction);
    vec3 irradiance=saturate(facing)*directLight.color;
@@ -195,7 +195,7 @@ const sampleSpray = `
  * one, the corn rises green, turns gold, is cut in a front across each
  * field and the stubble waits under the snow for the new sowing. */
 const meadowYear = `
-  vSoil=0.;
+  vSoil=0.;vField=vec4(0.);
   float kind=floor(anchor.w+.01);
   if(kind>6.5){
     float lead=anchor.w-kind;
@@ -239,6 +239,7 @@ const meadowYear = `
       size=vec2(spring<0.?0.:smoothstep(0.,.06,spring)*mix(.4,1.,smoothstep(0.,.2,spring))*(1.-clamp((f-.6-.15*hi)/.01,0.,1.)));
     } else if(kind<13.5){
       vSoil=1.;
+      vField=vec4(position.xz,cut*ripe,1.-smoothstep(.05,.2,spring)*(1.-cut*ripe));
       c=mix(vec3(.205,.314,.036),c,ripe);
       c=mix(c,vec3(.42,.34,.21),cut*ripe*.8);
       c=mix(c,vec3(.39,.31,.24),rest*(1.-ripe));
@@ -247,6 +248,31 @@ const meadowYear = `
     }
     transformed=pivot+(transformed-pivot)*size.xyx;
     vColor.rgb=c;
+  }
+`
+/** The ploughland up close: furrows along the field, clods, pale rows of
+ * cut stalks after the harvest, and snow that fills the furrows first. */
+const tilth = `
+  float grit(vec2 p){
+    vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);
+    vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1.,0.),vec2(127.1,311.7)),dot(i+vec2(0.,1.),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.5453);
+    return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
+  }
+  vec3 tilled(vec3 c,out float ridge){
+    vec2 p=vField.xy;
+    float bare=vField.w,cut=vField.z;
+    float broad=grit(p*1.3),clod=grit(p*9.)*.6+grit(p*23.)*.4;
+    // Furrows never run quite straight behind an ox.
+    float lane=(p.y+.05*(broad-.5))/.24;
+    float clear=1.-smoothstep(.25,.7,fwidth(lane));
+    float wave=lane*6.2832,high=(.5+.5*cos(wave))*clear+.5*(1.-clear);
+    ridge=-sin(wave)*clear*.5*bare+(clod-.5)*.5*clear;
+    c*=mix(1.,.62+.5*high,bare)*(.78+.44*clod)*(.88+.24*broad);
+    // Stubble stands on the ridges in short broken strokes.
+    float stalk=smoothstep(.5,.8,grit(vec2(p.x*34.,floor(lane+.5)*7.+p.y*9.)))*smoothstep(.45,.85,high);
+    c=mix(c,vec3(.62,.47,.2)*(.75+.5*broad),stalk*cut*.75);
+    float lies=smoothstep(.0,.35,uLeaf.z*1.5-(high*.45+clod*.35+broad*.2)*.9);
+    return mix(c,vec3(.86,.9,.97),lies*step(.01,uLeaf.z));
   }
 `
 export class FloraPaint {
@@ -307,7 +333,7 @@ export class FloraPaint {
       shader.uniforms.uWind = this.wind
       shader.uniforms.uLeaf = this.leaf
       shader.vertexShader =
-        'uniform float uBreeze,uSway;uniform vec4 uLeaf;attribute vec4 anchor;varying float vGust,vSoil;\n' +
+        'uniform float uBreeze,uSway;uniform vec4 uLeaf;attribute vec4 anchor;varying float vGust,vSoil;varying vec4 vField;\n' +
         gustField +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
@@ -327,10 +353,17 @@ export class FloraPaint {
         #endif
       `
         )
-      shader.fragmentShader = ('varying float vGust,vSoil;\n' + shader.fragmentShader)
+      shader.fragmentShader = (
+        'uniform vec4 uLeaf;varying float vGust,vSoil;varying vec4 vField;\n' +
+        tilth +
+        shader.fragmentShader
+      )
         .replace(
           '#include <color_fragment>',
-          '#include <color_fragment>\n diffuseColor.rgb*=1.+.3*vGust+.25*vGust*vGust;'
+          `#include <color_fragment>
+          diffuseColor.rgb*=1.+.3*vGust+.25*vGust*vGust;
+          float ridge=0.;
+          if(vSoil>.5)diffuseColor.rgb=tilled(diffuseColor.rgb,ridge);`
         )
         .replace('#include <lights_lambert_pars_fragment>', translucent.replace('LEAF', 'vSoil<.5'))
         .replace(
@@ -338,7 +371,7 @@ export class FloraPaint {
           `
         #include <normal_fragment_begin>
         if(!gl_FrontFacing)normal=-normal;
-        normal=normalize(normal*.48+mat3(viewMatrix)*vec3(0.,.86,0.));
+        normal=normalize(normal*.48+mat3(viewMatrix)*vec3(0.,.86,ridge));
       `
         )
     }

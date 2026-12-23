@@ -59,6 +59,7 @@ import { blocksSight } from './roofSight'
 import { Roofline } from './roofline'
 import { Ruts } from './sward'
 import { Snowfield } from './snowfield'
+import { Turf } from './turf'
 import { Eaves } from './eaves'
 import { furnished, resolution, type Detail } from './quality'
 import { Pace } from './pace'
@@ -276,6 +277,8 @@ export class World {
   private readonly roofline = new Roofline()
   private readonly ruts: Ruts
   private readonly snowfield: Snowfield
+  /** Not for machines that paint in software. */
+  private readonly turf?: Turf
   private readonly eaves = new Eaves()
   private readonly dripShine = new T.Color()
   private roofsDirty = true
@@ -481,6 +484,7 @@ export class World {
     this.ruts = new Ruts(this.pass.software || !detail.flora ? 1024 : 2048)
     this.snowfield = new Snowfield(this.landscape)
     this.scene.add(this.snowfield)
+    if (!this.pass.software) this.scene.add((this.turf = new Turf(this.landscape, this.snowfield, this.paints)))
     this.air.uniforms.uRuts.value = this.ruts.texture
     this.air.uniforms.uLanes.value = this.ruts.close
     this.air.uniforms.uClose.value = this.ruts.window
@@ -2016,6 +2020,7 @@ export class World {
     }
     const level = Math.max(this.detail.flora, this.detail.shade)
     this.snowfield.follow(ahead.x, ahead.z, this.view.distance, this.climate.depth, level)
+    this.turf?.follow(this.camera, this.detail.flora, this.pixel(), this.climate.depth)
     // The roof map only pays for splashes and dry eaves on the finer settings.
     if (this.roofsDirty && level >= 2) {
       this.roofsDirty = false
@@ -2026,6 +2031,7 @@ export class World {
         this.drift,
         this.motes,
         this.snowfield,
+        ...(this.turf ? [this.turf] : []),
         this.bolts,
         this.eaves,
         ...this.windmills,
@@ -2151,6 +2157,7 @@ export class World {
     this.roofline.dispose()
     this.ruts.dispose()
     this.snowfield.dispose()
+    this.turf?.dispose()
     this.eaves.dispose()
     this.air.dispose()
     this.shade.dispose()

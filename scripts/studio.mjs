@@ -34,7 +34,11 @@ export async function studio(width, height, work) {
     ? webkit.launch()
     : chromium.launch({
         executablePath: process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
-        args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
+        // GPU=<shared object> draws on the real chip, like scripts/gpu.mjs.
+        args: process.env.GPU
+          ? ['--use-angle=gl-egl', '--ignore-gpu-blocklist']
+          : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
+        env: { ...process.env, ...(process.env.GPU ? { LD_PRELOAD: process.env.GPU } : {}) },
       }))
   try {
     const page = await browser.newPage({ viewport: { width, height } })
@@ -145,7 +149,10 @@ async function shoot() {
           renderer.info.reset()
           const start = performance.now()
           world.actors(game.state, game.state.tick + 0.6, 0.1, !!p.ui)
-          world.render(7.2, 0.1, p.night ?? 0, null, false, p.angle ?? 0.45)
+          // On a real chip the picture gathers over some thirty frames.
+          const last = world.pass.temporal ? 36 : 0
+          for (let i = 0; i <= last; i++)
+            world.render(7.2 - (last - i) / 60, last ? 1 / 60 : 0.1, p.night ?? 0, null, false, p.angle ?? 0.45)
           const submitted = performance.now()
           if (p.ui) {
             game.hud.draw()

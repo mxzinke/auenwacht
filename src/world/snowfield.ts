@@ -5,12 +5,28 @@ import { snowHead } from './sward'
 
 const cell = 14
 
+/** Needs uField and uSpan. */
+export const soil = `
+uniform highp sampler2D uHeights;
+float soil(ivec2 p){return texelFetch(uHeights,clamp(p,ivec2(0),textureSize(uHeights,0)-1),0).r;}
+/** The ground exactly as its triangles run. */
+float soilAt(vec2 p){
+  vec2 q=(p-uField.xy)*uSpan*vec2(textureSize(uHeights,0)-1);
+  ivec2 c=ivec2(floor(q));
+  vec2 f=fract(q);
+  float b=soil(c+ivec2(0,1)),e=soil(c+ivec2(1,0));
+  if(f.x+f.y<1.){float a=soil(c);return a+(e-a)*f.x+(b-a)*f.y;}
+  float o=soil(c+ivec2(1));
+  return o+(b-o)*(1.-f.x)+(e-o)*(1.-f.y);
+}
+`
+
 /** A real layer of snow around the view on the finer settings: up to the
  * knee in the open, trodden down on the lanes, heaped along their edges
  * and thin under the eaves. The ground below it is painted to match, so
  * the layer may end anywhere without a seam. */
 export class Snowfield extends T.Group {
-  private readonly heights: T.DataTexture
+  readonly heights: T.DataTexture
   private readonly material = new T.MeshLambertMaterial()
   private geometry?: T.PlaneGeometry
   private spacing = 0
@@ -28,22 +44,10 @@ export class Snowfield extends T.Group {
       })
       const lead = 'uniform sampler2D uClouds;\n' + snowHead
       shader.vertexShader =
-        'varying vec3 vSnow;uniform highp sampler2D uHeights;\n#define LOOK(s,p) textureLod(s,p,0.)\n' +
+        'varying vec3 vSnow;\n#define LOOK(s,p) textureLod(s,p,0.)\n' +
         lead +
         snowPars +
-        `
-        float soil(ivec2 p){return texelFetch(uHeights,clamp(p,ivec2(0),textureSize(uHeights,0)-1),0).r;}
-        /** The ground exactly as its triangles run. */
-        float soilAt(vec2 p){
-          vec2 q=(p-uField.xy)*uSpan*vec2(textureSize(uHeights,0)-1);
-          ivec2 c=ivec2(floor(q));
-          vec2 f=fract(q);
-          float b=soil(c+ivec2(0,1)),e=soil(c+ivec2(1,0));
-          if(f.x+f.y<1.){float a=soil(c);return a+(e-a)*f.x+(b-a)*f.y;}
-          float o=soil(c+ivec2(1));
-          return o+(b-o)*(1.-f.x)+(e-o)*(1.-f.y);
-        }
-        ` +
+        soil +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>

@@ -475,7 +475,7 @@ export function vegetation(
             end(i + 0.29, j),
             end(i + 0.29, j + 0.29),
             end(i, j + 0.29),
-            crop < 0 ? 0xa8946a : 0xbd922e
+            crop < 0 ? 0x8d7c58 : 0x94783f
           )
           const stand = crop > 0 && rnd.chance(0.45) ? 2 : crop >= 0 || rnd.chance(0.65) ? 1 : 0
           for (let q = 0; q < stand; q++)

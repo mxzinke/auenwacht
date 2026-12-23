@@ -763,6 +763,16 @@ export class Land {
         this.roads.push({ a, b, width: paved ? 1.26 : 0.78, paved, path: pathOnly })
       }
     }
+    state.towns.forEach((town, side) => {
+      // No grass between the corn: nature.ts lays the field on this earth.
+      for (const b of town.buildings) {
+        if (b?.kind !== 'farm') continue
+        const centre = mirror(b.at, side)
+        const [x, z] = mirror([centre[0] + 1.15, centre[1] + 4.43], side)
+        c.fillStyle = '#8f7347'
+        c.fillRect(x - 2.95, z - 2.08, 5.9, 4.16)
+      }
+    })
     for (const town of state.towns) {
       for (const b of town.buildings) {
         if (!b) continue
