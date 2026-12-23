@@ -1,7 +1,8 @@
 import { clamp } from './state'
 import type { Surroundings } from './hearing'
-import type { Near } from './soundings'
+import type { Near, Source } from './soundings'
 import type { Bed, Recordings, Shot } from './recordings'
+import type { Emitter, Space } from './space'
 
 /** How loud a layer is at its fullest, before the slider of the land. The files share one loudness. */
 const LEVEL: Record<Bed, number> = {
@@ -71,9 +72,21 @@ interface Strand {
 interface Layer {
   strand: Strand
   gain: GainNode
-  pan: StereoPannerNode
+  pan?: StereoPannerNode
+  /** Beds with a place, like the murmur of the market, sound from there. */
+  emitter?: Emitter
   level: number
   quietSince: number
+}
+/** Beds that belong to one source, and how much farther than its scenes they carry: the murmur of a
+ * market is still there, faintly, when single voices are long lost. */
+const PLACED: Partial<Record<Bed, number>> = {
+  murmur: 2,
+  lean: 1.6,
+  millstones: 1.2,
+  forgefire: 1,
+  fire: 1.3,
+  bonfire: 1.3,
 }
 
 /** Everything without a precise place: wind, birds, water, crickets, rain and the murmur of many. */
@@ -90,7 +103,8 @@ export class Ambience {
     private readonly recordings: Recordings,
     private readonly out: AudioNode,
     private readonly detail: AudioNode,
-    wildlife: AudioNode
+    wildlife: AudioNode,
+    private readonly space?: Space
   ) {
     this.far = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 5200, Q: -3 })
     this.far.connect(wildlife)
@@ -131,17 +145,22 @@ export class Ambience {
       bonfire: (near.fest ?? near.camp)?.gain ?? 0,
       din: battle ? 0.6 : 0,
     }
-    const pans: Partial<Record<Bed, number>> = {
-      lean: near.lean?.pan,
-      murmur: near.market?.pan,
-      millstones: near.mill?.pan,
-      forgefire: (near.forge ?? near.smelter ?? near.kiln)?.pan,
-      fire: near.fire?.pan,
-      bonfire: (near.fest ?? near.camp)?.pan,
+    const owners: Partial<Record<Bed, Source>> = {
+      lean: near.lean,
+      murmur: near.market,
+      millstones: near.mill,
+      forgefire: near.forge ?? near.smelter ?? near.kiln,
+      fire: near.fire,
+      bonfire: near.fest ?? near.camp,
     }
     const now = this.ctx.currentTime
-    for (const bed of Object.keys(LEVEL) as Bed[])
-      this.set(bed, want[bed] * LEVEL[bed] * dim, pans[bed] ?? 0, now, pans[bed] === undefined ? 1.6 : 0.5)
+    for (const bed of Object.keys(LEVEL) as Bed[]) {
+      const owner = owners[bed]
+      let level = want[bed] * LEVEL[bed] * dim
+      // A placed bed takes its loudness at the source; the space adds the way to the ear.
+      if (owner?.at && this.space && owner.gain > 0) level *= (owner.loud ?? 1) / owner.gain
+      this.set(bed, level, owner, now, owner ? 0.5 : 1.6)
+    }
     this.recordings.keep(new Set(this.layers.keys()))
     if (!battle) this.call(a, night, now, low * (1 - 0.7 * rain) * (1 - 0.6 * snow), !!near.hens)
     // Where the rules know the weather, thunder follows its own lightning.
@@ -168,7 +187,7 @@ export class Ambience {
     return { source, fade, offset, at: now, change: now + length * (0.51 + 0.21 * Math.random()) }
   }
 
-  private set(bed: Bed, level: number, pan: number, now: number, slow: number) {
+  private set(bed: Bed, level: number, owner: Source | undefined, now: number, slow: number) {
     let layer = this.layers.get(bed)
     if (level < 0.002) {
       if (!layer) return
@@ -179,22 +198,33 @@ export class Ambience {
       } else if (now - layer.quietSince > 25) {
         layer.strand.source.stop()
         layer.strand.source.disconnect()
-        layer.pan.disconnect()
+        layer.pan?.disconnect()
+        if (layer.emitter) this.space?.drop(layer.emitter)
         this.layers.delete(bed)
         this.present.delete(bed)
       }
+      layer.emitter?.release()
       return
     }
+    const foreground = ['birds', 'dawn', 'crickets', 'murmur', 'lean', 'din', 'millstones'].includes(bed)
     if (!layer) {
       const buffer = this.recordings.bed(bed)
       if (!buffer) return
-      const gain = new GainNode(this.ctx, { gain: 0 }),
-        panner = new StereoPannerNode(this.ctx, { pan })
-      const foreground = ['birds', 'dawn', 'crickets', 'murmur', 'lean', 'din', 'millstones'].includes(bed)
-      gain.connect(panner).connect(foreground ? this.detail : this.out)
-      layer = { strand: this.strand(buffer, gain, now), gain, pan: panner, level: 0, quietSince: now }
+      const gain = new GainNode(this.ctx, { gain: 0 })
+      const output = foreground ? this.detail : this.out
+      const reach = PLACED[bed]
+      layer = { strand: this.strand(buffer, gain, now), gain, level: 0, quietSince: now }
+      if (reach && this.space) {
+        layer.emitter = this.space.emitter(output, 30 * reach, 0.7)
+        gain.connect(layer.emitter.input)
+      } else gain.connect((layer.pan = new StereoPannerNode(this.ctx, { pan: owner?.pan ?? 0 }))).connect(output)
       this.layers.set(bed, layer)
       this.present.add(bed)
+    }
+    if (layer.emitter && owner?.at) {
+      layer.emitter.reach = (owner.reach ?? 30) * (PLACED[bed] ?? 1)
+      layer.emitter.move(owner.at)
+      layer.emitter.hold(Infinity)
     }
     if (now >= layer.strand.change && layer.strand.source.buffer) {
       layer.strand = this.strand(layer.strand.source.buffer, layer.gain, now, layer.strand)
@@ -203,7 +233,7 @@ export class Ambience {
       layer.gain.gain.setTargetAtTime(level, now, slow)
       layer.level = level
     }
-    layer.pan.pan.setTargetAtTime(pan, now, 0.3)
+    layer.pan?.pan.setTargetAtTime(owner?.pan ?? 0, now, 0.3)
   }
 
   /** At most one caller at a time, now and then a second one answers from the other side. */
@@ -249,9 +279,10 @@ export class Ambience {
   }
 
   dispose() {
-    for (const { strand, pan } of this.layers.values()) {
+    for (const { strand, pan, emitter } of this.layers.values()) {
       strand.source.stop()
-      pan.disconnect()
+      pan?.disconnect()
+      if (emitter) this.space?.drop(emitter)
     }
     this.layers.clear()
     this.far.disconnect()

@@ -62,6 +62,8 @@ export interface Settings {
   mix: Mix
   sound: boolean
   music: boolean
+  /** Headphones: the nearest sources go through a model of the head. */
+  phones: boolean
   tips: boolean
   startLand: Land
   truce: number
@@ -96,6 +98,7 @@ export function preferences(): Settings {
     mix: { ...levels },
     sound: true,
     music: true,
+    phones: false,
     tips: true,
     startLand: 'aue',
     truce: 60,

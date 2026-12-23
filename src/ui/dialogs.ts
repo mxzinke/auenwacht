@@ -282,7 +282,10 @@ function settings(a: App) {
           '></label>'
       )
       .join('') +
-    '</div><h3>Bedienung</h3>' +
+    '<div class="segments">' +
+    option('ear:speakers', 'Lautsprecher', !s.phones) +
+    option('ear:phones', 'Kopfhörer', s.phones) +
+    '</div></div><h3>Bedienung</h3>' +
     (a.net ? '' : temperSwitch(a)) +
     toggle('tips', 'Hinweise', 'Der Vogt nennt Euch den nächsten Schritt.', s.tips) +
     (a.world && 'calm' in a.world
