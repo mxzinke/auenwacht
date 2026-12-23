@@ -100,7 +100,7 @@ try {
         let name = 'other'
         if (s === pass.scene)
           name = [...pass.passes].find(([, m]) => m === pass.quad.material)?.[0].replace(/\{.*/, '') ?? 'quad'
-        else if (target === pass.base) name = c.layers.mask === 2 || !(c.layers.mask & 1) ? 'actors' : 'scene'
+        else if (target === pass.base) name = c.layers.mask & 1 ? 'scene' : c.layers.mask === 256 ? 'prime' : 'actors'
         else if (target === pass.stage) name = 'actors'
         else if (target === pass.solid) name = 'solid'
         else if (target === pass.mask) name = 'mask'

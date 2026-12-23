@@ -8,7 +8,9 @@ export const sunLayer = 3,
   eyeLayer = 5,
   actorLayer = 6,
   /** Solid things a company can hide behind: houses, walls, rocks, trees. */
-  occluderLayer = 7
+  occluderLayer = 7,
+  /** The bodies of the houses, whose depth is drawn ahead of their colour. */
+  bodyLayer = 8
 
 /** -1 outside, 0 touching a plane, 1 wholly inside. Only the middle
  * case needs individual tests for the members of a bounded group. */

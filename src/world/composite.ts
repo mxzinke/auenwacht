@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { actorLayer, eyeLayer, occluderLayer } from './visibility'
+import { actorLayer, bodyLayer, eyeLayer, occluderLayer } from './visibility'
 import { InkWindow } from './inkWindow'
 import { line, shared as inkShared } from './outline'
 import { skyDome, type Air } from './air'
@@ -490,6 +490,16 @@ export class Composite {
     camera.layers.enableAll()
     inkShared.uSolid.value = this.solid.depthTexture
   }
+  /** Paint for the depth of the houses, drawn before anything else. */
+  first?: T.Material
+  private prime(scene: T.Scene, camera: T.PerspectiveCamera) {
+    const { mask } = camera.layers
+    scene.overrideMaterial = this.first!
+    camera.layers.set(bodyLayer)
+    this.r.render(scene, camera)
+    scene.overrideMaterial = null
+    camera.layers.mask = mask
+  }
   private actors(scene: T.Scene, camera: T.PerspectiveCamera) {
     const sky = scene.background
     scene.background = null
@@ -558,8 +568,17 @@ export class Composite {
       camera.layers.set(0)
       camera.layers.enable(eyeLayer)
       r.setRenderTarget(this.base)
+      // Three clears once more for a background, and with it the first depth.
+      const sky = scene.background as T.Color
+      r.getClearColor(this.clearing)
+      const alpha = r.getClearAlpha()
+      r.setClearColor(sky, 1)
       r.clear()
+      r.setClearColor(this.clearing, alpha)
+      scene.background = null
+      if (this.first && !this.software) this.prime(scene, camera)
       r.render(scene, camera)
+      scene.background = sky
       if (live) this.actors(scene, camera)
     }
     let plate = this.base
@@ -820,5 +839,6 @@ export class Composite {
       t.dispose()
     }
     this.blank.dispose()
+    this.first?.dispose()
   }
 }

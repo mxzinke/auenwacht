@@ -167,6 +167,13 @@ const snowed = `
     }
   }
 `
+/** Blankets of snow on the roofs, see shingles.ts. */
+const blanket = `#include <begin_vertex>
+        if(uv.x>=1.){
+          if(uSnow<.36)transformed=vec3(0.);
+          else transformed.y+=(uv.x-1.)*5.*(.05+.045*smoothstep(.36,.46,uSnow)+.16*smoothstep(.46,1.,uSnow));
+        }
+`
 const kits = new WeakMap<
   T.Material,
   { surfaces: Surfaces; relief: { value: T.Texture | null }; glass: T.MeshLambertMaterial }
@@ -216,13 +223,8 @@ export function paintKit(
       shader.vertexShader
         .replace(
           '#include <begin_vertex>',
-          `#include <begin_vertex>
-        // Blankets of snow on the roofs, see shingles.ts.
+          `${blanket}
         vCap=step(1.,uv.x);
-        if(vCap>.5){
-          if(uSnow<.36)transformed=vec3(0.);
-          else transformed.y+=(uv.x-1.)*5.*(.05+.045*smoothstep(.36,.46,uSnow)+.16*smoothstep(.46,1.,uSnow));
-        }
         vBase=position.y;
         #ifdef USE_INSTANCING
           vPlace=vec4(position,-1.);
@@ -276,6 +278,23 @@ export function paintKit(
   }
   glass.onBeforeCompile = material.onBeforeCompile
   return material
+}
+
+/** Depth of the houses alone. Their paint is dear, so nothing may be
+ * painted that another wall hides afterwards. */
+export function primer(frost: { value: number }) {
+  const m = new T.MeshBasicMaterial({
+    colorWrite: false,
+    side: T.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: 0.5,
+    polygonOffsetUnits: 2,
+  })
+  m.onBeforeCompile = shader => {
+    shader.uniforms.uSnow = frost
+    shader.vertexShader = 'uniform float uSnow;\n' + shader.vertexShader.replace('#include <begin_vertex>', blanket)
+  }
+  return m
 }
 
 /** 0 bare, 1 leaves lie on the roofs, 2 snow. Each has a program of its own,

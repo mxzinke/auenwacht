@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { type Catalog, type Point, type State, type Building, built, clamp, mix, radius } from '../state'
-import { paintKit, heraldry, surfaceLevel, surfacesOf, glassOf, wardrobe, type Cover } from './materials'
+import { paintKit, primer, heraldry, surfaceLevel, surfacesOf, glassOf, wardrobe, type Cover } from './materials'
 import { bridge, boundary } from './castle'
 import { ramparts, wearOf, type Rampart } from './rampart'
 import { wallPick } from './wallPicks'
@@ -21,7 +21,7 @@ import {
 import { rigidParts, distanceModel } from './distance'
 import { Land, type Pane } from './land'
 import { Hearths, type Hearth } from './hearths'
-import { GroundPatches, occluderLayer, sunLayer } from './visibility'
+import { GroundPatches, bodyLayer, occluderLayer, sunLayer } from './visibility'
 import { Stand, type Aperture } from './stands'
 import { water, WaterMirror } from './water'
 import { sails } from './houses'
@@ -453,6 +453,7 @@ export class World {
     this.scene.fog = this.mist
     this.sky.layers.enable(1)
     this.sun.layers.enable(1)
+    this.pass.first = primer(this.frost)
     this.shade = new SunShade(this.renderer, this.sun, this.scene)
     this.scene.add(this.sky, this.sun, this.sun.target)
     this.view = state.realm ? realmView() : opening(side)
@@ -519,6 +520,7 @@ export class World {
     }
     // Companies behind a house or a wall keep a thin outline.
     model.layers.enable(occluderLayer)
+    model.layers.enable(bodyLayer)
     if (hit) {
       model.userData.hit = hit
       group.faces.push(model)
@@ -1529,8 +1531,9 @@ export class World {
       const body = b.faces[0]
       if (cut) body.userData.paint = body.material
       body.material = cut ? this.plinth : body.userData.paint
-      if (cut) body.layers.disable(occluderLayer)
-      else body.layers.enable(occluderLayer)
+      for (const layer of [occluderLayer, bodyLayer])
+        if (cut) body.layers.disable(layer)
+        else body.layers.enable(layer)
       // Hidden above ground in the colour pass only. Shadow casters and
       // the ground underneath still define the line of the street.
       for (const item of b.children) if (item !== body && item !== b.trim) item.layers.set(cut ? 3 : 1)
