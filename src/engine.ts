@@ -1,4 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import { patched, type Patch } from './patch'
 import type { State, Catalog, Command, Land, Mode, Building, Goods, Kind, Point, Stake } from './state'
 
 export const desktop = isTauri()
@@ -136,7 +137,9 @@ export async function inRoom() {
 }
 
 type LanCommand = Command | { type: 'claim' }
+type Reply = Omit<Frame, 'state'> & { version: number; state?: State; patch?: Patch }
 export interface Match {
+  readonly eager?: boolean
   readonly host?: Host
   readonly direct?: boolean
   send(order: LanCommand): void
@@ -148,6 +151,8 @@ export class LanGame implements Match {
   private seq = 0
   private pending?: { seq: number; commands: LanCommand[] }
   private queue: LanCommand[] = []
+  /** The last state and its number. The host then only tells what changed. */
+  private known?: { version: number; state: State }
   private constructor(
     private key: string,
     readonly host?: Host
@@ -173,12 +178,19 @@ export class LanGame implements Match {
   send(c: LanCommand) {
     if (this.queue.length < 32) this.queue.push(c)
   }
+  /** An order waits. It should not wait for the next regular question. */
+  get eager() {
+    return this.queue.length > 0
+  }
   async poll(): Promise<Frame> {
     if (!this.pending && this.queue.length) this.pending = { seq: this.seq + 1, commands: this.queue.splice(0, 8) }
-    const request = { key: this.key, ...(this.pending ?? { seq: 0, commands: [] }) }
-    const frame: Frame = this.host
+    const request = { key: this.key, have: this.known?.version, ...(this.pending ?? { seq: 0, commands: [] }) }
+    const reply: Reply = this.host
       ? JSON.parse(await invoke<string>('host_frame', { request: JSON.stringify(request) }))
-      : await post<Frame>('frame', request)
+      : await post<Reply>('frame', request)
+    const state = reply.state ?? (reply.patch ? patched(this.known!.state, reply.patch) : this.known!.state)
+    this.known = { version: reply.version, state }
+    const frame: Frame = { ...reply, state }
     this.seq = frame.ack
     if (this.pending && frame.ack >= this.pending.seq) this.pending = undefined
     else if (!this.pending) frame.errors = []

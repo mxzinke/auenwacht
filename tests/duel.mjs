@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
+import { patched } from '../src/patch.ts'
 
 assert(process.env.GUEST_EXEC && process.env.GUEST_PID, 'Use scripts/test-duel.sh')
 const binary =
@@ -52,7 +53,10 @@ async function seat(i, url) {
   page.on('response', async reply => {
     if (!reply.ok() || !reply.url().endsWith('/api/frame')) return
     const f = await reply.json().catch(() => null)
-    if (f) frames[i] = f
+    if (!f) return
+    // The host only sends what has changed since the answer before.
+    const state = f.state ?? (f.patch ? patched(frames[i].state, f.patch) : frames[i].state)
+    frames[i] = { ...f, state }
   })
   await page.addInitScript(() => localStorage.setItem('auenwacht.settings.1', JSON.stringify({ quality: 'low' })))
   await page.goto(url)

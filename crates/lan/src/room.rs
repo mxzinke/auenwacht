@@ -1,7 +1,7 @@
 //! Spielregeln der Sitzung: Plätze, Anmeldung, Pausen und Befehlspakete. Kennt
 //! weder HTTP noch die Systemzeit, jede Methode bekommt den Zeitpunkt übergeben.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::net::IpAddr;
 use std::time::{Duration, Instant};
 
@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use serde_json::value::RawValue;
 
+use crate::delta::delta;
 use crate::error::ApiError;
 use crate::secret;
 
@@ -68,11 +69,18 @@ struct FrameRequest {
     key: String,
     seq: u64,
     commands: Vec<Value>,
+    /// Der Stand, den der Spieler schon hat. Ohne ihn kommt der ganze.
+    have: Option<u64>,
 }
 
 #[derive(Serialize)]
 struct FrameReply<'a> {
-    state: Box<RawValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    state: Option<&'a RawValue>,
+    /// Was sich seit `have` geändert hat, leer ohne Änderung.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    patch: Option<Value>,
+    version: u64,
     side: usize,
     status: Status,
     ack: u64,
@@ -121,8 +129,55 @@ struct FailedJoins {
     since: Instant,
 }
 
+/// Der letzte Spielstand als Text und die Stände der letzten Sekunden, gegen
+/// die sich ein Unterschied bilden lässt.
+struct Ledger {
+    stale: bool,
+    text: Box<RawValue>,
+    versions: VecDeque<(u64, Value)>,
+}
+
+/// So viele Stände bleiben liegen. Bei zehn Ticks je Sekunde drei Sekunden.
+const KEPT: usize = 30;
+
+impl Ledger {
+    fn new() -> Self {
+        Self {
+            stale: true,
+            text: RawValue::NULL.to_owned(),
+            versions: VecDeque::new(),
+        }
+    }
+
+    fn refresh(&mut self, game: &dyn Simulation) -> serde_json::Result<()> {
+        if !self.stale {
+            return Ok(());
+        }
+        let text = RawValue::from_string(game.snapshot())?;
+        self.stale = false;
+        if !self.versions.is_empty() && text.get() == self.text.get() {
+            return Ok(());
+        }
+        let next = self.versions.back().map_or(1, |(version, _)| version + 1);
+        self.versions
+            .push_back((next, serde_json::from_str(text.get())?));
+        self.text = text;
+        if self.versions.len() > KEPT {
+            self.versions.pop_front();
+        }
+        Ok(())
+    }
+
+    fn since(&self, have: u64) -> Option<Option<Value>> {
+        let (_, newest) = self.versions.back()?;
+        let (_, old) = self.versions.iter().find(|(version, _)| *version == have)?;
+        Some(delta(old, newest))
+    }
+}
+
 pub struct Room {
     game: Box<dyn Simulation>,
+    ledger: Ledger,
     code: String,
     /// Platz 0 gehört dem Gastgeber und ist immer belegt.
     seats: [Option<Seat>; SEATS],
@@ -136,6 +191,7 @@ impl Room {
         seats[0] = Some(Seat::new(host_key, now));
         Self {
             game,
+            ledger: Ledger::new(),
             code,
             seats,
             started: false,
@@ -147,6 +203,7 @@ impl Room {
     pub fn tick(&mut self, now: Instant) {
         if self.status(now) == Status::Playing {
             self.game.step();
+            self.ledger.stale = true;
         }
     }
 
@@ -221,6 +278,7 @@ impl Room {
             &seat.errors
         } else if request.seq == seat.ack + 1 {
             seat.errors = run_commands(&mut *self.game, side, status, claim_in, request.commands);
+            self.ledger.stale = true;
             seat.ack = request.seq;
             &seat.errors
         } else {
@@ -232,9 +290,16 @@ impl Room {
             &gap
         };
 
-        let state = RawValue::from_string(self.game.snapshot()).map_err(internal)?;
+        self.ledger.refresh(&*self.game).map_err(internal)?;
+        let change = request.have.and_then(|have| self.ledger.since(have));
         serde_json::to_string(&FrameReply {
-            state,
+            state: change.is_none().then_some(&*self.ledger.text),
+            patch: change.flatten(),
+            version: self
+                .ledger
+                .versions
+                .back()
+                .map_or(0, |(version, _)| *version),
             side,
             status,
             ack: seat.ack,
@@ -447,6 +512,34 @@ mod tests {
         f.room.tick(f.now);
         assert_eq!(f.poll(HOST)["state"], f.poll(&guest.key)["state"]);
         assert_eq!(f.poll(HOST)["state"]["ticks"], 1);
+    }
+
+    #[test]
+    fn a_known_state_is_answered_with_its_changes() {
+        use crate::delta::apply;
+        let (mut f, guest) = Fixture::playing();
+        let ask = |f: &mut Fixture, have: Value| -> Value {
+            let request = json!({ "key": guest, "seq": 0, "commands": [], "have": have });
+            serde_json::from_str(&f.room.frame(&request.to_string(), f.now).unwrap()).unwrap()
+        };
+        let first = ask(&mut f, Value::Null);
+        let same = ask(&mut f, first["version"].clone());
+        assert_eq!(same["version"], first["version"]);
+        assert!(same.get("state").is_none() && same.get("patch").is_none());
+
+        f.room.tick(f.now);
+        f.send(HOST, 1, json!(["bauen"]));
+        let later = ask(&mut f, first["version"].clone());
+        assert!(later.get("state").is_none());
+        let whole = ask(&mut f, Value::Null);
+        assert_eq!(apply(&first["state"], &later["patch"]), whole["state"]);
+
+        // Wer zu lange geschwiegen hat, bekommt wieder alles.
+        for _ in 0..KEPT + 1 {
+            f.room.tick(f.now);
+            f.poll(HOST);
+        }
+        assert!(ask(&mut f, first["version"].clone())["state"].is_object());
     }
 
     #[test]

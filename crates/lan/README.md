@@ -37,7 +37,9 @@ drop(host);                               // schließt Port, Verbindungen und Th
 | --- | --- | --- |
 | `GET /api/room` | | `{"lan":true}` |
 | `POST /api/join` | `{"code":"ABC234"}` | `{"key":"...","side":1}` |
-| `POST /api/frame` | `{"key":"...","seq":0,"commands":[]}` | `{"state":{...},"side":1,"status":"playing","ack":0,"claim_in":null,"errors":[]}` |
+| `POST /api/frame` | `{"key":"...","seq":0,"commands":[],"have":41}` | `{"patch":{...},"version":42,"side":1,"status":"playing","ack":0,"claim_in":null,"errors":[]}` |
+
+`have` nennt den Stand, den der Spieler schon hat. Die Antwort bringt dann nur die Änderungen als `patch` (Aufbau in `src/delta.rs`, Gegenstück `src/patch.ts`), ohne Neuigkeiten gar nichts. Ohne `have` oder nach mehr als 30 verpassten Ständen kommt der ganze Stand als `state`. Zu Beginn eines Zweikampfs sind das 348 statt 9.562 Byte je Tick.
 
 POST-Anfragen brauchen `Content-Type: application/json`. Fehler haben die Form `{"error":"Meldung"}`:
 

@@ -822,7 +822,10 @@ export class App {
     if (this.busy) return
     if (!this.net && this.running) this.fractional += dt * this.speed * this.catalog.hz
     if (this.polling) return
-    if (this.net && now - this.lastPoll < (this.status === 'disconnected' ? 850 : 88)) return
+    // The host counts ten steps a second. Asking a little faster keeps each
+    // of them fresh, and an answer without news is only a few bytes.
+    const pause = this.status === 'disconnected' ? 850 : this.net?.eager ? 0 : 60
+    if (this.net && now - this.lastPoll < pause) return
     const ticks = Math.min(100, Math.floor(this.fractional))
     if (!this.net && (!this.running || !ticks)) return
     this.polling = true

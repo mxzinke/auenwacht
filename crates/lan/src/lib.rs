@@ -1,5 +1,6 @@
 //! Gastgeber für Auenwacht-Partien im lokalen Netzwerk. Siehe `README.md`.
 
+mod delta;
 mod error;
 mod network;
 mod room;
@@ -14,6 +15,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 use tokio::time::MissedTickBehavior;
 
+use axum::serve::ListenerExt;
 use room::Room;
 use server::SharedRoom;
 pub use server::{website_file, website_paths};
@@ -155,6 +157,10 @@ fn listen() -> std::io::Result<(TcpListener, u16)> {
 async fn serve(listener: TcpListener, room: SharedRoom) -> std::io::Result<()> {
     let listener = tokio::net::TcpListener::from_std(listener)?;
     let app = server::router(room).into_make_service_with_connect_info::<SocketAddr>();
+    // Kleine Briefe sollen nicht auf den nächsten warten.
+    let listener = listener.tap_io(|stream| {
+        let _ = stream.set_nodelay(true);
+    });
     axum::serve(listener, app).await
 }
 
