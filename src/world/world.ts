@@ -42,7 +42,7 @@ import { SunShade } from './shade'
 import { Air, weather } from './air'
 import { Weather } from './weather'
 import { Motes } from './motes'
-import { Climate } from './climate'
+import { Climate, annual } from './climate'
 import { Lightning } from './lightning'
 import { blocksSight } from './roofSight'
 import { Roofline } from './roofline'
@@ -403,7 +403,7 @@ export class World {
     }
     for (const garden of packet.gardens) {
       if (!garden) continue
-      const mesh = new T.Mesh(restore(garden.shape), this.material)
+      const mesh = new T.Mesh(restore(garden.shape), garden.meadow ? this.paints.meadow : this.material)
       mesh.geometry.computeBoundingSphere()
       mesh.castShadow = garden.cast
       mesh.receiveShadow = true
@@ -633,7 +633,6 @@ export class World {
       'linden',
       this.linden?.map(v => v.toFixed(2)),
       stage,
-      this.landscape.season.value,
       ribbons.map(Number).join(''),
       letters.map(Number).join(''),
       this.detail.flora,
@@ -641,7 +640,7 @@ export class World {
   }
   private lindenTree(state: State) {
     const { stage, ribbons, letters } = this.boughs(state)
-    return linden(stage, this.landscape.season.value, ribbons, letters, this.detail.flora)
+    return linden(stage, ribbons, letters, this.detail.flora)
   }
   /** A run of town wall or a gate. The run draws as one, and every length in
    * it keeps a hidden box of its own for the pointer. */
@@ -789,7 +788,7 @@ export class World {
       while (garden < packet.gardens.length) {
         const g = packet.gardens[garden++]
         if (!g) continue
-        const mesh = new T.Mesh(restore(g.shape), this.material)
+        const mesh = new T.Mesh(restore(g.shape), g.meadow ? this.paints.meadow : this.material)
         mesh.geometry.computeBoundingSphere()
         mesh.castShadow = g.cast
         mesh.receiveShadow = true
@@ -985,7 +984,7 @@ export class World {
       preparedKey ??
       month +
         'c' +
-        (month === 1 || month === 2 ? almanac.crop : 0) +
+        almanac.crop +
         '#' +
         String(this.detail.flora) +
         (state.realm?.feast?.until ?? '') +
@@ -1363,14 +1362,17 @@ export class World {
   private lastLight = ''
   /** Fixed weather for pictures and tests. */
   forecast?: { cloud: number; rain: number; wet: number }
+  /** The season as a continuous number: 0 on the first day of spring, 4 a
+   * year later. Light, haze and ground follow it without a step. */
+  calendar = 0.5
   setNight(night: number, angle: number) {
     const n = clamp(night)
-    const season = this.landscape.season.value
+    const season = this.calendar
     const { cloud, rain, dark, fog, snow, flash, glow, dip, bow, wet } = this.air
     const key = [
       n.toFixed(4),
       angle.toFixed(3),
-      season,
+      season.toFixed(3),
       ...[cloud, rain, dark, fog, snow, flash, glow, dip, bow].map(v => v.toFixed(3)),
       Math.round(wet * 20),
     ].join()
@@ -1637,7 +1639,7 @@ export class World {
     const { shade, flora } = this.detail,
       { software } = this.pass,
       live = this.pass.animated(this.detail)
-    const season = this.landscape.season.value
+    const season = this.calendar
     const limit = software ? 0.049 : 0.01
     const winding = flora > 0 && !(software && !live)
     const wind = winding ? Math.floor(t * (live ? 60 : 6)) : 0
@@ -1814,6 +1816,7 @@ export class World {
     const season = this.landscape.season.value
     const year = this.landscape.march?.year
     const phase = year ? ((((tick * 4) / year) % 1) + 1) % 1 : 0.5
+    const calendar = (this.calendar = season + phase)
     const sky = state.realm?.sky
     const fighting = state.realm
       ? state.realm.feuds.current?.stage === 'marching' || state.realm.attack?.place === null
@@ -1844,8 +1847,14 @@ export class World {
     })
     this.air.uniforms.uWind.value.copy(c.breeze)
     this.air.uniforms.uGround.value.set(c.pools, c.depth, c.litter, c.rain)
-    this.air.uniforms.uWet.value = season === 3 ? 0 : c.wet
-    this.paints.leaf.value.set(season === 3 ? 2 : c.autumn, c.spring, c.depth, 0)
+    this.air.uniforms.uWet.value = c.wet
+    this.paints.leaf.value.set(c.year, c.leaves, c.depth, 0)
+    this.landscape.year.value.set(
+      annual([0, 1, 0, 0], calendar),
+      annual([0, 0, 1, 0], calendar),
+      annual([0, 0, 0, 1], calendar),
+      c.leaves
+    )
     this.frost.value = c.depth
     const cover = c.depth > 0.005 ? 2 : c.litter > 0.03 ? 1 : 0
     const flooded = c.pools >= 0.01
@@ -1855,9 +1864,7 @@ export class World {
       this.dress()
     }
     // A resting picture is only redrawn when leaves, snow or puddles change.
-    const ground = [c.autumn * 300, c.spring * 300, c.depth * 120, c.pools * 60, c.litter * 60, c.wet * 40]
-      .map(Math.round)
-      .join()
+    const ground = [c.year * 1200, c.depth * 120, c.pools * 60, c.litter * 60, c.wet * 40].map(Math.round).join()
     if (ground !== this.groundKey) {
       this.groundKey = ground
       this.pass.invalidate()

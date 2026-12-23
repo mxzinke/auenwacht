@@ -877,7 +877,7 @@ export class App {
     const speed = this.net ? (this.status === 'playing' ? 1 : 0) : this.running ? this.speed : 0
     const tick = s.tick + clamp((now - this.lastChange) * 0.01 * speed)
     this.elapsed += dt * (this.intro ? 1 : Math.max(0.25, speed))
-    const sun = daylight(tick, w.landscape.season.value)
+    const sun = daylight(tick, w.calendar)
     this.night = sun.night
     this.sun = sun.angle
     this.blueprint()

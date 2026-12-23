@@ -54,12 +54,14 @@ export function lindenSpot(state: State, land: Land): Point | null {
 /** How many leaves have opened, as a stage of growth from 0 to 3. */
 export const growth = (opened: number) => (opened < 4 ? 0 : opened < 12 ? 1 : opened < 22 ? 2 : 3)
 
-const leafage = [0x8fb556, 0x66913c, 0xc9a23a]
+const leafage = 0x66913c
 
 /** The linden itself: a broad heart-shaped crown of real sprays on six guild
  * boughs, a ribbon at the rim for every guild with three leaves, a tablet on
- * the trunk for every letter, the round bench and the stone table. */
-export function linden(stage: number, season: number, ribbons: boolean[], letters: boolean[], detail: Level) {
+ * the trunk for every letter, the round bench and the stone table. Its
+ * leaves come and go with the year like those of the forest (canopy.ts);
+ * the fine bare outline stays inside them all year. */
+export function linden(stage: number, ribbons: boolean[], letters: boolean[], detail: Level) {
   const m = new HouseKit()
   const r = new Random(17 + stage)
   // The crown sits high on a short, stout bole, so bench and trunk show
@@ -193,7 +195,7 @@ export function linden(stage: number, season: number, ribbons: boolean[], letter
       const twig = girth * 0.07 + 0.01
       shoot(k, near, elbow, twig, twig * 0.7, wood, 4)
       shoot(k, elbow, p, twig * 0.7, 0.008, wood, 3)
-      if (season === 3) {
+      {
         // Bare: the twig splits again and again into a fine outline.
         const fan = (from: Vec, a: number, len: number, w: number, depth: number) => {
           for (const e of depth > 1 ? [-1, 1] : [-1, 0, 1]) {
@@ -208,10 +210,9 @@ export function linden(stage: number, season: number, ribbons: boolean[], letter
           }
         }
         fan(p, Math.atan2(p[0], p[2]), s * 0.42, 0.009, detail > 1 ? 2 : detail > 0 ? 1 : 0)
-      } else {
-        const tone = tint(leafage[season], r.n(0.86, 1.08) * (0.86 + (0.18 * (p[1] - base)) / tall))
-        tuft(k, r, p, s * (season === 0 ? 0.85 : 1), s * 0.72, tone, detail, 'beech')
       }
+      const tone = tint(leafage, r.n(0.86, 1.08) * (0.86 + (0.18 * (p[1] - base)) / tall))
+      tuft(k, r, p, s, s * 0.72, tone, detail, 'beech', detail === 0, 0.5)
     }
     // Ribbons hang from the tips of the lowest twigs, out past the leaves,
     // so they show against the ground from the game's camera.

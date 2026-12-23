@@ -51,9 +51,21 @@ export function shoot(k: Kit, a: Vec, b: Vec, r: number, s: number, c: number, n
   }
 }
 
+/** When the buds of a kind break in spring, 0 first (canopy.ts). */
+export const lead: Record<Broadleaf, number> = { birch: 0, beech: 0.35, oak: 0.7 }
+const toward = (p: Vec, q: Vec, f: number): Vec => [
+  p[0] + (q[0] - p[0]) * f,
+  p[1] + (q[1] - p[1]) * f,
+  p[2] + (q[2] - p[2]) * f,
+]
+
 /** A rounded clump with a single continuous wrap, shared lighting between
  * the centre and outer sprays and darker, cooler lower twigs. Small gaps
- * between clumps let the sky through and expose branches from below. */
+ * between clumps let the sky through and expose branches from below.
+ * With `timing` (0 early to 0.9 late) every spray grows from its stalk in
+ * spring and goes again in autumn (canopy.ts); `twigs` then adds the bare
+ * sprays that show while the leaves are out of the way. `kind` 7 makes a
+ * climber's leaves, which come out up the string over the spring. */
 export function tuft(
   k: Kit,
   r: Random,
@@ -64,7 +76,9 @@ export function tuft(
   detail: Level,
   species: Broadleaf,
   arched = detail === 0,
-  bare = false
+  timing = -1,
+  twigs = false,
+  kind = 2
 ) {
   const droop = species === 'birch'
   const spray = droop ? Skin.Birch : species === 'beech' ? Skin.Beech : Skin.Spray
@@ -92,7 +106,9 @@ export function tuft(
       return { v, normal: lighting(v), light }
     })
   })
-  if (detail === 0 && !arched && !bare)
+  const seasonal = timing >= 0
+  if (seasonal) k.anchor = { at: p, kind: kind + timing }
+  if (detail === 0 && !arched)
     for (let i = 0; i < n; i++)
       for (let j = 0; j < sections; j++) {
         const l = (i + 1) % n
@@ -134,8 +150,7 @@ export function tuft(
   // At the lowest flora setting spend the 20 opaque core triangles and
   // 16 flat card triangles on nine curved sprays instead. Keep higher
   // settings' distant meshes unchanged.
-  // Bare twigs hide nothing behind them, a third of the sprays will do.
-  const sprays = bare ? [3, 5, 7, 9][detail] : arched ? 9 : [8, 14, 20, 26][detail]
+  const sprays = arched ? 9 : [8, 14, 20, 26][detail]
   for (let j = 0; j < sprays; j++) {
     // The stalk runs outward along the branch. Blades curl over in a
     // loose arch and end below the ridge. Birch tips trail in long garlands.
@@ -162,25 +177,41 @@ export function tuft(
     const lit = 0.907 + 0.243 * v
     const paint = tint(color, r.n(1.014, 1.174))
     // One sheet further right: this spray is gone without its leaves.
-    const at = bare || j % 3 === 0 ? corners : fleeting
+    // Every third keeps its twigs; with `twigs` they are a card of their
+    // own, a little inside, so the young leaves lie in front of them.
+    const bare = j % 3 === 0
+    const at = bare ? corners : fleeting
     const middle = (at[0][0] + at[1][0]) / 2
     const shades = [lit * 0.7, lit * 0.754, lit * 1.17, lit * 1.1]
-    if (detail > 0 || arched) {
-      const hub = edge(0, 0.486)
-      for (let i = 0; i < 4; i++) {
-        const next = (i + 1) % 4
-        const part = [points[i], points[next], hub]
-        k.face(
-          part,
-          paint,
-          spray,
-          [at[i], at[next], [middle, 0.51]],
-          [shades[i], shades[next], lit],
-          part.map(lighting)
-        )
-      }
-    } else k.face(points, paint, spray, at, shades, points.map(lighting))
+    const stalk = toward(points[0], points[1], 0.5)
+    const hub = detail > 0 || arched ? edge(0, 0.486) : undefined
+    const card = (corner: Vec[], centre: Vec | undefined) => {
+      if (centre)
+        for (let i = 0; i < 4; i++) {
+          const next = (i + 1) % 4
+          const part = [corner[i], corner[next], centre]
+          k.face(
+            part,
+            paint,
+            spray,
+            [at[i], at[next], [middle, 0.51]],
+            [shades[i], shades[next], lit],
+            part.map(lighting)
+          )
+        }
+      else k.face(corner, paint, spray, at, shades, corner.map(lighting))
+    }
+    if (seasonal) k.anchor = { at: stalk, kind: kind + timing }
+    card(points, hub)
+    if (seasonal && twigs && bare) {
+      k.anchor = { at: stalk, kind: kind + 1 + timing }
+      card(
+        points.map(q => toward(p, q, 0.97)),
+        hub && toward(p, hub, 0.97)
+      )
+    }
   }
+  k.anchor = undefined
 }
 
 const foliage: Record<Broadleaf, number[]> = {
@@ -191,11 +222,12 @@ const foliage: Record<Broadleaf, number[]> = {
 
 // A fruit spur shares the branch's geometry, material and wind displacement.
 // Anchoring the stalk to a real fork keeps the apple with the tree as it bends.
-function spur(k: Kit, tip: Vec, season: number, a: number) {
-  if (season === 3) return
+// Blossom in spring and the fruit after it come and go with the year.
+function spur(k: Kit, tip: Vec, a: number) {
   const end = polar(tip, a, -0.126, 0.048)
   shoot(k, tip, end, 0.019, 0.012, Bark, 4)
-  if (!season) {
+  k.anchor = { at: end, kind: 4.25 }
+  {
     for (let i = 0; i < 5; i++) {
       const phi = a + (i * tau) / 5
       k.quad(
@@ -209,20 +241,23 @@ function spur(k: Kit, tip: Vec, season: number, a: number) {
       )
     }
     k.blob(...end, 0.035, 0.038, 0.033, 0xf4cd5d)
-  } else {
-    const color = season === 1 ? 0xa9c743 : Math.sin(a * 7) > 0 ? 0xd33c22 : 0xd85f30
-    k.blob(...polar(end, a, -0.071, 0.002), 0.097, 0.104, 0.096, color, 0.58, 0.021, Skin.Plain, true)
   }
+  const apple = polar(end, a, -0.071, 0.002)
+  k.anchor = { at: apple, kind: 5 }
+  k.blob(...apple, 0.097, 0.104, 0.096, Math.sin(a * 7) > 0 ? 0xd33c22 : 0xd85f30, 0.58, 0.021, Skin.Plain, true)
+  k.anchor = undefined
 }
 
-export function leafy(seed: number, detail: Level, season: number, kind: Broadleaf, orchard = false, arched = false) {
+/** A broadleaf tree for every season: its leaves, twigs and fruit follow
+ * the calendar in the shader, so the model never changes with the year. */
+export function leafy(seed: number, detail: Level, kind: Broadleaf, orchard = false, arched = false) {
   const k = new Kit(),
     r = new Random(seed)
   const birch = kind === 'birch',
-    oak = kind === 'oak',
-    naked = season === 3
+    oak = kind === 'oak'
   const wood = birch ? 0xe2dbca : oak ? 0x806046 : 0x836953
-  const canopy = naked ? wood : orchard ? [0x98b466, 0x709445, 0xa49936][season] : foliage[kind][season]
+  const canopy = orchard ? 0x709445 : foliage[kind][1]
+  const timing = orchard ? 0.25 : lead[kind]
   const track = r.n(-2, 2)
   const girth = birch ? 0.122 : oak ? 0.214 : 0.166
   const count = oak ? 7 : birch ? 10 : 8
@@ -270,15 +305,27 @@ export function leafy(seed: number, detail: Level, season: number, kind: Broadle
     const wr = new Random(seed + i * 38939)
     const shootSide = polar(knuckle, a + (i % 2 === 0 ? -1.27 : 1.157), wr.n(0.134, 0.614), room * 0.784)
     const base = polar(root, a + bend, -0.03, -0.061)
-    if (detail > 0 || season === 3) {
+    if (detail > 0) {
       shoot(k, base, elbow, size, size * 0.71, wood, detail > 1 ? 7 : 5)
       shoot(k, elbow, knuckle, size * 0.779, size * 0.413, wood)
       shoot(k, knuckle, twig, size * 0.519, 0.019, wood, 4)
       shoot(k, knuckle, shootSide, size * 0.38, 0.015, wood, 4)
     } else shoot(k, root, twig, size, 0.033, wood, 3)
-    if (orchard && detail === 1) spur(k, twig, season, a)
+    if (orchard && detail === 1) spur(k, twig, a)
     const crownScale = detail === 0 ? 1.19 : 1
-    tuft(k, wr, twig, room * crownScale, room * (birch ? 0.82 : oak ? 0.676 : 0.796), c, detail, kind, arched, naked)
+    tuft(
+      k,
+      wr,
+      twig,
+      room * crownScale,
+      room * (birch ? 0.82 : oak ? 0.676 : 0.796),
+      c,
+      detail,
+      kind,
+      arched,
+      timing,
+      true
+    )
     if (detail > 0)
       tuft(
         k,
@@ -290,34 +337,44 @@ export function leafy(seed: number, detail: Level, season: number, kind: Broadle
         detail >= 2 ? 1 : 0,
         kind,
         arched,
-        naked
+        timing,
+        true
       )
-    if (detail >= 2 || season === 3) {
-      // Fine side forks break the outline. In winter the same skeleton
-      // remains, with small frost highlights on its upper branches.
+    if (detail >= 2) {
+      // Fine side forks break the outline and stay as a fine skeleton in
+      // winter, with the bare sprays around them.
       const offset = polar(elbow, a - (i % 2 === 0 ? -1.013 : 1.174), wr.n(0.338, 0.656), room * 0.819)
       shoot(k, elbow, offset, size * 0.417, 0.018, wood, 4)
       for (const end of [twig, shootSide, offset]) {
         for (const m of [-1, 1]) {
           const tip = polar(end, a + m * wr.n(0.296, 1.08), wr.n(-0.062, 0.279), room * wr.n(0.34, 0.713))
           shoot(k, end, tip, 0.023, 0.0068, wood, 3)
-          if (orchard && (m > 0 || end === shootSide)) spur(k, tip, season, a + m)
-          if (season === 3 && detail > 0) {
-            const ch = polar(tip, a - m * 0.57, birch ? -0.232 : 0.121, 0.21)
-            shoot(k, tip, ch, 0.013, 0.0039, wood, 3)
-            if (m > 0)
-              shoot(k, [end[0], end[1] + 0.014, end[2]], [tip[0], tip[1] + 0.014, tip[2]], 0.016, 0.005, 0xe5e2d9, 3)
-          }
+          if (orchard && (m > 0 || end === shootSide)) spur(k, tip, a + m)
+          const ch = polar(tip, a - m * 0.57, birch ? -0.232 : 0.121, 0.21)
+          shoot(k, tip, ch, 0.013, 0.0039, wood, 3)
         }
       }
       if (detail >= 2)
-        tuft(k, wr, offset, room * 0.673, room * 0.464, tint(c, 0.925), detail === 3 ? 1 : 0, kind, arched, naked)
+        tuft(
+          k,
+          wr,
+          offset,
+          room * 0.673,
+          room * 0.464,
+          tint(c, 0.925),
+          detail === 3 ? 1 : 0,
+          kind,
+          arched,
+          timing,
+          true
+        )
     }
   }
   return k.geometry()
 }
 
-export function hedgerow(seed: number, detail: Level, winter: boolean) {
+/** Early to leaf, with berries from late summer (canopy.ts). */
+export function hedgerow(seed: number, detail: Level) {
   const k = new Kit(),
     r = new Random(seed)
   for (let i = 0; i < 4; i++) {
@@ -325,30 +382,34 @@ export function hedgerow(seed: number, detail: Level, winter: boolean) {
       radius = r.n(0.19, 0.43)
     const p = polar([0, 0, 0], a, r.n(0.237, 0.526), r.n(0.15, 0.43))
     shoot(k, [p[0] * 0.37, -0.225, p[2] * 0.37], p, 0.036, 0.012, 0x765633, 3)
-    if (!winter || i < 2)
-      tuft(
-        k,
-        r,
-        p,
-        radius,
-        radius * 0.795,
-        tint(0x739547, r.n(0.83, 1.14)),
-        detail === 3 ? 1 : 0,
-        'beech',
-        detail === 0
-      )
-    if (detail > 1 && i === 1 && !winter)
+    tuft(
+      k,
+      r,
+      p,
+      radius,
+      radius * 0.795,
+      tint(0x739547, r.n(0.83, 1.14)),
+      detail === 3 ? 1 : 0,
+      'beech',
+      detail === 0,
+      0.1,
+      true
+    )
+    if (detail > 1 && i === 1)
       for (let j = 0; j < 7; j++) {
         const leaf = polar(p, j * 0.663, 0.121, radius * 0.824)
+        k.anchor = { at: leaf, kind: 5 }
         k.blob(...leaf, 0.031, 0.029, 0.03, 0x9b3836)
+        k.anchor = undefined
       }
   }
   return k.geometry()
 }
 
 /** Curved, individually staggered boughs. Each spray follows the same
- * ridge from upright leader over an elbow to the hanging needles. */
-export function fir(seed: number, detail: Level, snow: boolean) {
+ * ridge from upright leader over an elbow to the hanging needles. The
+ * snow on them settles and goes with the snow on the ground (canopy.ts). */
+export function fir(seed: number, detail: Level) {
   const k = new Kit(),
     r = new Random(seed)
   const height = seed % 2 === 0 ? 5.27 : 4.71
@@ -376,7 +437,7 @@ export function fir(seed: number, detail: Level, snow: boolean) {
     const reach = width * (1 - 0.883 * t) ** 0.821 * r.n(0.83, 1.24)
     const drop = r.n(0.56, 0.958) * (1 - t * 0.69)
     const up = t ** 3 * 0.086
-    const c = tint(snow ? 0x4c625a : seed % 2 === 0 ? 0x4a6c55 : 0x577349, 0.76 + 0.42 * t + r.n(-0.085, 0.087))
+    const c = tint(seed % 2 === 0 ? 0x4a6c55 : 0x577349, 0.76 + 0.42 * t + r.n(-0.085, 0.087))
     const v = (f: number, s: number, lift = 0): Vec => {
       const px = polar([0, y, 0], a, -drop * Math.sin(f * 1.891) + up * f + lift, reach * f)
       return polar(px, a + Math.PI / 2, -0.17 * Math.abs(s) * (1 - t * 0.77), s * reach)
@@ -402,6 +463,7 @@ export function fir(seed: number, detail: Level, snow: boolean) {
         v(f0, m - side * 0.82, yoff),
       ]
       const normals = [ring(f1, m - 0.35), ring(f1, m + 0.35), ring(f0, m + 0.3, 0.31), ring(f0, m - 0.3, 0.31)]
+      if (flake) k.anchor = { at: toward(vs[0], vs[2], 0.5), kind: 6 }
       k.face(
         vs,
         flake ? 0xd4e3e5 : tint(c, shade),
@@ -415,6 +477,7 @@ export function fir(seed: number, detail: Level, snow: boolean) {
         [1.07, 1.12, 0.79, 0.69],
         normals
       )
+      k.anchor = undefined
     }
     if (detail >= 1) {
       if (detail >= 2 && j % 2 === 0)
@@ -441,19 +504,12 @@ export function fir(seed: number, detail: Level, snow: boolean) {
         }
       }
     } else facet(0.025, 1.138, 0, 1, 0, 0.016, 1.066)
-    if (snow && j % 3 !== 0) facet(0.133, 0.907, 0.042, 0.98, 0, 0.024, 1.1, true)
+    if (j % 3 !== 0) facet(0.133, 0.907, 0.042, 0.98, 0, 0.024, 1.1, true)
   }
   for (let j = 0; j < 4; j++) {
     const a = j * 0.785
     const pt = (h: number, r: number) => polar([0, height, 0], a, h, r)
-    k.quad(
-      pt(0.124, -0.23),
-      pt(0.124, 0.23),
-      pt(-0.683, 0.29),
-      pt(-0.683, -0.29),
-      snow ? 0xc1d5df : 0x6e9a5d,
-      Skin.Fir
-    )
+    k.quad(pt(0.124, -0.23), pt(0.124, 0.23), pt(-0.683, 0.29), pt(-0.683, -0.29), 0x6e9a5d, Skin.Fir)
   }
   return k.geometry()
 }

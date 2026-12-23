@@ -255,16 +255,15 @@ export const cover = `
   }
   diffuseColor.rgb*=max(vec3(.33),1.+amount*(vec3(stroke)*vec3(1.13,.983,.809)
         +leaves*(blade.a-.5)*vec3(.385,.189,-.16)));
-  float annual=uSeason;
+  // uYear: weight of summer, autumn and winter, each handing over to the
+  // next smoothly; w the share of the crowns in leaf.
   vec3 colour=diffuseColor.rgb;
-  if(annual>.5&&annual<1.5)colour*=mix(vec3(1.),vec3(.94,.976,.93),leaves);
-  if(annual>1.5&&annual<2.5){
-     float brown=leaves*clamp(.65+(gravel.r-.45)*.83+.18*vRelief.y,0.,1.);
-     colour*=mix(vec3(1.),vec3(1.262,.901,.72),brown);
-  }
+  colour*=mix(vec3(1.),vec3(.94,.976,.93),leaves*uYear.x);
+  float brown=leaves*clamp(.65+(gravel.r-.45)*.83+.18*vRelief.y,0.,1.)*uYear.y;
+  colour*=mix(vec3(1.),vec3(1.262,.901,.72),brown);
   // Broad drifts of drier and lusher grass, as wide as a house.
   vec4 broad=texture2D(uClouds,ground*.0121+.2);
-  colour*=mix(vec3(1.),mix(vec3(.80,.95,.98),vec3(1.21,1.07,.80),broad.r),leaves*(annual>2.5?.2:.8));
+  colour*=mix(vec3(1.),mix(vec3(.80,.95,.98),vec3(1.21,1.07,.80),broad.r),leaves*mix(.8,.2,uYear.z));
   // Weathered limestone breaks through on steep, exposed faces.
   // Each face reads the stone along its own plane, so nothing stretches.
   // Even the brightest slab contributes at most .12 to the slope.
@@ -311,10 +310,10 @@ export const cover = `
     float carpet=smoothstep(.05,.8,spread*uGround.z*1.6)*smoothstep(.28,.6,lf.b*.55+heap.r*.25+uGround.z*.3);
     carpet*=(1.-bluff)*(1.-rock);
     if(carpet>.01){
-      bool dry=annual<1.5||annual>2.5;
+      float dry=smoothstep(.75,.25,uYear.y);
       // Rotting leaves of the last weeks lie below, whole ones on top. From
       // far off both melt into the mean colour of the carpet.
-      vec3 mould=dry?vec3(.3,.22,.13):vec3(.47,.24,.06);
+      vec3 mould=mix(vec3(.47,.24,.06),vec3(.3,.22,.13),dry);
       mould*=.7+.5*lf.a;
       vec2 q=ground*9.;
       float far=smoothstep(.35,1.1,length(fwidth(q)));
@@ -359,7 +358,8 @@ export const cover = `
   // Old snow survives on the highest, upward-facing ridges.
   float snow=smoothstep(9.54,13.4,vMeadow.y+(gravel.a-.5)*2.1)*(1.-rock*.76);
   diffuseColor.rgb=mix(colour,vec3(.764,.808,.85)*(.9+.52*stroke),snow);
-  diffuseColor.rgb*=1.-shade*vec3(.547,.478,.359);
+  // Bare crowns shade the ground less than full ones.
+  diffuseColor.rgb*=1.-shade*mix(.45,1.,uYear.w)*vec3(.547,.478,.359);
   // Rain soaks the earth; puddles grow slowly in the wheel ruts and the
   // hollows, small at first, and shrink again long after the last drop.
   // A rim of dark, soaked earth surrounds each; only its middle mirrors.

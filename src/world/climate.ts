@@ -26,11 +26,42 @@ const looks: Record<AirKind, Look> = {
   blizzard: { cloud: 1, rain: 0, heavy: 0.2, dark: 0.32, snow: 1, fog: 0.62 },
 }
 const fields = ['cloud', 'rain', 'heavy', 'dark', 'snow', 'fog'] as const
-/** Ticks over which one kind of weather gives way to the next. */
-const blend = 200
+/** Ticks over which one kind of weather gives way to the next. Clouds
+ * gather before the rain and clear after it; fog comes and lifts slowly. */
+const blend: Record<(typeof fields)[number], number> = {
+  cloud: 300,
+  rain: 220,
+  heavy: 200,
+  dark: 280,
+  snow: 260,
+  fog: 420,
+}
 const noise = (n: number) => {
   const s = Math.sin(n * 12.9898) * 43758.5453
   return s - Math.floor(s)
+}
+
+/** A value kept per season, read at a continuous point of the year: 0 is
+ * the first day of spring, 4 the next. Each season holds its own value in
+ * its middle and hands over to the next one smoothly, never on a day. */
+export function annual(table: readonly number[], at: number) {
+  const x = (((at - 0.5) % 4) + 4) % 4,
+    i = Math.floor(x)
+  return mix(table[i], table[(i + 1) % 4], smooth(x - i))
+}
+/** How cold the ground is at a continuous point of the year (as annual):
+ * 1 through the winter. It turns around the first days of winter and of
+ * spring, so rain becomes sleet before snow and puddles freeze over a while. */
+export function frost(at: number) {
+  const x = at < 1.5 ? at + 4 : at
+  return smooth(clamp((x - 2.88) / 0.24)) * (1 - smooth(clamp((x - 3.88) / 0.24)))
+}
+/** Share of the broadleaf crowns in leaf at a fraction of the year: they
+ * fill out over the first weeks of spring and are bare by early winter.
+ * The crowns follow the same calendar tree by tree (canopy.ts). */
+export function foliage(year: number) {
+  const spring = year < 0.85 ? year : year - 1
+  return smooth(clamp((spring - 0.01) / 0.11)) * (1 - smooth(clamp((year - 0.58) / 0.22)))
 }
 
 /** A visible stroke of lightning: where, when, and how bright now. */
@@ -83,6 +114,8 @@ export class Climate {
   /** Ground darkened by rain, and the size of the puddles. Both dry slowly. */
   wet = 0
   pools = 0
+  /** Cold of the season, 0 to 1: frozen ground, sleet near the turn. */
+  frost = 0
   /** Snow lying on the ground and roofs, 0 to 1. */
   depth = 0
   /** Fallen leaves on the ground. */
@@ -90,6 +123,10 @@ export class Climate {
   /** Phase of autumn, or -1; phase of spring, or -1. */
   autumn = -1
   spring = -1
+  /** Fraction of the year since the first day of spring, and the share of
+   * broadleaf crowns in leaf. Both run without a step at the seasons. */
+  year = 0
+  leaves = 1
   /** Leaves let go per second, relative. */
   leafFall = 0
   /** Petals in the air in spring. */
@@ -110,6 +147,8 @@ export class Climate {
   private from: Look = { ...looks.clear }
   private target: Look = { ...looks.clear }
   private fromWind = 0.15
+  /** Rain and snow as the kind of weather brings them, before the sleet. */
+  private readonly fall = { rain: 0, snow: 0 }
   private since = -1
   private last = -1
   private pulses = [-99, -99]
@@ -142,6 +181,9 @@ export class Climate {
           this.fromWind = before === kind ? sky.wind / 100 : 0.4
         } else {
           for (const f of fields) this.from[f] = this[f]
+          // Blend on from the rain and snow before they turned to sleet.
+          this.from.rain = this.fall.rain
+          this.from.snow = this.fall.snow
           this.fromWind = this.wind
         }
         this.since = sky.since
@@ -164,25 +206,35 @@ export class Climate {
       windTarget = sky.wind / 100
       // A cold front: the first gust runs ahead of the storm.
       if (kind === 'thunder') windTarget += 0.32 * smooth(clamp(age / 120)) * (1 - smooth(clamp((age - 260) / 300)))
-      const w = smooth(clamp(age / blend))
-      for (const f of fields) this[f] = mix(this.from[f], this.target[f], w)
+      for (const f of fields) {
+        // Drops wait for the clouds when they come and stop before they go.
+        const rising = this.target[f] > this.from[f]
+        const wait = f === 'rain' || f === 'snow' ? (rising ? 60 : 0) : f === 'cloud' && !rising ? 80 : 0
+        this[f] = mix(this.from[f], this.target[f], smooth(clamp((age - wait) / blend[f])))
+      }
       // Heavy drops arrive first, the curtain thickens behind them.
-      if (kind === 'thunder') this.heavy = 1
+      if (kind === 'thunder') this.heavy = mix(this.from.heavy, 1, smooth(clamp(age / 120)))
       this.wind = mix(this.fromWind, windTarget, smooth(clamp(age / 120)))
       this.lightning(sky, tick, time, calm)
       const fair = kind === 'clear' || kind === 'clouds'
-      this.bow =
-        fair && (sky.wet ?? 0) > 30 && noise(sky.since * 0.71 + 0.3) < 0.35
-          ? smooth(clamp((age - 40) / 120)) * (1 - smooth(clamp((age - 600) / 400))) * (kind === 'clear' ? 1 : 0.6)
+      // The soaking the spell began with: the rules dry it a step in two
+      // seconds. A bow fades when the weather turns, never at once.
+      const bow =
+        fair && !sky.ahead && (sky.wet ?? 0) + age / 20 > 30 && noise(sky.since * 0.71 + 0.3) < 0.35
+          ? smooth(clamp((age - 40) / 120)) *
+            (1 - smooth(clamp((age - 600) / 400))) *
+            (kind === 'clear' ? 1 : 0.6) *
+            (1 - this.frost)
           : 0
+      this.bow = jump ? bow : this.bow + clamp(bow - this.bow, -dt / 150, dt / 150)
     } else {
       this.bow = 0
       const f = forecast ?? { cloud: 0.1, rain: 0, wet: 0 }
-      const frozen = season === 3
+      const frozen = frost(season + phase) > 0.5
       this.kind = f.rain > 0.05 ? (frozen ? 'snow' : 'rain') : f.cloud > 0.5 ? 'clouds' : 'clear'
       this.cloud = f.cloud
-      this.rain = frozen ? 0 : f.rain
-      this.snow = frozen ? f.rain : 0
+      this.rain = f.rain
+      this.snow = 0
       this.heavy = 0.4
       this.dark = 0.16 * f.rain
       this.fog = 0.1 * f.rain
@@ -191,6 +243,17 @@ export class Climate {
       this.strokes.length = 0
       this.flash = this.glow = this.dip = 0
     }
+    // Around the turn of winter rain comes down as sleet, and the first and
+    // last snow is wet: the rules' kind of weather changes on a day.
+    const cold = frost(season + phase)
+    this.fall.rain = this.rain
+    this.fall.snow = this.snow
+    if (cold > 0) {
+      const fall = this.rain + this.snow
+      this.snow = fall * cold * mix(0.85, 1, this.snow / Math.max(fall, 1e-6))
+      this.rain = fall * (1 - cold)
+    }
+    this.frost = cold
     // Direction drifts slowly; gust fronts pass faster in a strong wind.
     const turn = 0.5 + 0.55 * Math.sin(tick / 7300) + 0.3 * Math.sin(tick / 2100 + 1.3)
     this.breeze.set(Math.cos(turn), Math.sin(turn), this.wind, this.breeze.w)
@@ -216,18 +279,21 @@ export class Climate {
     forecast: unknown
   ) {
     this.season = season
-    const frozen = season === 3
-    const raining = frozen ? 0 : this.rain
+    // Frozen ground takes no rain, and the puddles freeze over some days.
+    const open = 1 - this.frost
+    const raining = this.rain
     if (!forecast && sky?.wet !== undefined) {
-      // The rules keep the soaking in the save; puddles need a soaked ground.
-      this.wet = frozen ? 0 : clamp(sky.wet / 100)
-      this.pools = frozen ? 0 : smooth(clamp((this.wet - 0.3) / 0.65))
+      // The rules keep the soaking in the save, in whole steps each second.
+      // Puddles need a soaked ground.
+      const goal = clamp(sky.wet / 100) * open
+      this.wet = jump || dt < 0 ? goal : this.wet + clamp(goal - this.wet, -0.004 * dt, 0.004 * dt)
+      this.pools = smooth(clamp((this.wet - 0.3) / 0.65))
     } else if (!forecast) {
       if (jump) {
         // Nothing remembered: soak the ground as far as this spell got.
         const age = sky ? tick - sky.since : 0
         this.wet = raining * smooth(clamp(age / 250))
-        this.pools = frozen ? 0 : clamp((raining * (0.4 + 0.6 * this.heavy) * age) / 1400)
+        this.pools = open * clamp((raining * (0.4 + 0.6 * this.heavy) * age) / 1400)
       } else {
         const s = dt / 10
         const sun = 1 - this.cloud
@@ -239,40 +305,53 @@ export class Climate {
           raining > 0.02
             ? Math.min(1, this.pools + s * raining * (0.4 + 0.6 * this.heavy) * 0.0085)
             : Math.max(0, this.pools - s * (0.004 + 0.012 * sun))
-        if (frozen) this.pools = Math.max(0, this.pools - s * 0.05)
+        this.pools = Math.max(0, this.pools - s * 0.05 * this.frost)
       }
-    } else this.pools = (forecast as { wet: number }).wet * 0.8
+      this.wet = Math.min(this.wet, open)
+    } else {
+      this.wet = (forecast as { wet: number }).wet * open
+      this.pools = this.wet * 0.8
+    }
     // Snow builds up over the winter and fastest while it snows. It goes
     // in early spring, last on the shady side and the heaps along the lanes.
     let depth = 0
     if (!forecast && sky?.snow !== undefined) {
-      // The rules know how much fell this winter. Whole steps settle softly.
-      const goal = sky.snow / 100
-      depth = jump || dt < 0 ? goal : this.depth + clamp(goal - this.depth, -0.004 * dt, 0.004 * dt)
-    } else if (frozen) {
+      // The rules know how much fell this winter.
+      depth = sky.snow / 100
+    } else if (season === 3) {
       depth = 0.7 * smooth(clamp((phase - 0.02) / 0.5))
       if (sky && (sky.kind === 'snow' || sky.kind === 'blizzard'))
         depth += 0.32 * smooth(clamp((tick - sky.since) / 900)) * (sky.kind === 'blizzard' ? 1 : 0.7)
       depth = Math.min(1, depth + 0.12 * smooth(clamp(phase / 0.08)) * this.snow)
-    } else if (season === 0) depth = 0.55 * (1 - smooth(clamp(phase / 0.16)))
+    } else if (season === 0) depth = 0.7 * (1 - smooth(clamp(phase / 0.16)))
+    // Whole steps settle softly: it settles quickly and thaws slowly, the
+    // hollows and the shade last. A loaded game shows its snow at once.
+    if (!jump && dt >= 0) depth = this.depth + clamp(depth - this.depth, -0.0011 * dt, 0.0025 * dt)
     this.depth = depth
-    // The thaw: melting snow soaks the ground and fills the hollows.
-    if (season === 0 && depth > 0.02) {
-      const melt = smooth(clamp(depth / 0.25))
-      this.wet = Math.max(this.wet, 0.35 + 0.4 * melt)
+    // The thaw: melting snow soaks the ground and fills the hollows, as
+    // the frost goes out of it.
+    const melt = open * smooth(clamp(depth / 0.25)) * smooth(clamp(depth / 0.03))
+    if (melt > 0) {
+      this.wet = Math.max(this.wet, (0.35 + 0.4 * melt) * smooth(clamp(melt / 0.2)))
       this.pools = Math.max(this.pools, 0.55 * melt)
     }
     this.autumn = season === 2 ? phase : -1
     this.spring = season === 0 ? phase : -1
-    // Leaves come down from early to late autumn, most of them in between.
-    this.leafFall = season === 2 ? Math.sin(Math.PI * clamp((phase - 0.08) / 0.92)) ** 1.3 : 0
+    const year = (this.year = (season + phase) / 4)
+    this.leaves = foliage(year)
+    // Leaves come down from early autumn into the first weeks of winter,
+    // as the crowns let them go (canopy.ts).
+    this.leafFall = Math.sin(Math.PI * clamp((year - 0.56) / 0.27)) ** 1.3
+    // The leaves settle over the winter, show again where the snow goes
+    // and rot by summer.
+    const thawed = 1 - smooth(clamp(depth / 0.35))
     this.litter =
       season === 2
         ? smooth(clamp((phase - 0.1) / 0.6))
         : season === 3
-          ? 1 - smooth(clamp(depth / 0.35))
+          ? thawed * (1 - 0.4 * smooth(phase))
           : season === 0
-            ? 0.6 * (1 - smooth(clamp(phase / 0.3)))
+            ? Math.min(0.6, thawed) * (1 - smooth(clamp(phase / 0.3)))
             : 0
     this.petals = season === 0 ? Math.sin(Math.PI * clamp((phase - 0.12) / 0.5)) : 0
   }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { clamp } from '../state'
 import { tau } from './random'
+import { annual } from './climate'
 
 /** The filter of the sun's shadow, a few samples turned from pixel to pixel
  * and, where pictures are gathered over time, from picture to picture: the
@@ -39,9 +40,10 @@ T.ShaderChunk.shadowmap_pars_fragment = chunk.replace(
 )
 
 /** The passage of the sun and the bells are measured in game time. The
- * first arrival is in warm early afternoon light, with longer summer days. */
+ * first arrival is in warm early afternoon light, with longer summer days.
+ * `season` runs on through the year (0 first day of spring, 4 the next). */
 export function daylight(tick: number, season: number) {
-  const seasonShift = [0, 0.114, 0, -0.116][season] || 0
+  const seasonShift = annual([0, 0.114, 0, -0.116], season)
   const angle = 0.694 + ((tick % 6000) / 6000) * tau
   return { angle, night: clamp(-Math.cos(angle) * 1.391 - 0.052 - seasonShift) }
 }
@@ -53,7 +55,7 @@ const vertical = new T.Vector3(0, 1, 0)
 /** Turn the sun to its place in the sky, looking at x, z. */
 export function aim(sun: T.DirectionalLight, angle: number, x: number, z: number, season: number, step = 0) {
   const high = Math.cos(angle)
-  const elevation = 0.245 + 0.813 * Math.abs(high) ** 1.39 + [0, 0.14, 0, -0.107][season]
+  const elevation = 0.245 + 0.813 * Math.abs(high) ** 1.39 + annual([0, 0.14, 0, -0.107], season)
   const ray = sun.position.set(-Math.sin(angle), Math.max(0.209, elevation), 0.45 + 0.096 * high).normalize()
   focus.set(x, 2, z)
   if (step) {

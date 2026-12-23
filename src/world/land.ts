@@ -60,6 +60,9 @@ export interface Pane {
 export class Land {
   readonly detail = { value: 1 }
   readonly season = { value: 0 }
+  /** Weights of summer, autumn and winter at this point of the year, and
+   * the share of the crowns in leaf; they change without a step (sward.ts). */
+  readonly year = { value: new T.Vector4(0, 0, 0, 1) }
   readonly fine: T.DataTexture
   fair?: Fair
   readonly posts: Point[]
@@ -190,7 +193,7 @@ export class Land {
       // Lanterns reveal the underlying path, cobbles and grass.
       shader.uniforms.uFoliage = { value: this.shore }
       shader.uniforms.uSward = { value: this.fine }
-      shader.uniforms.uSeason = this.season
+      shader.uniforms.uYear = this.year
       shader.uniforms.uPools = this.pools
       if (this.air) Object.assign(shader.uniforms, this.air.uniforms)
       const varying = 'varying vec2 vRelief; varying vec3 vMeadow; varying vec3 vUp;\n'
@@ -203,7 +206,7 @@ export class Land {
         )
       shader.fragmentShader =
         varying +
-        'uniform sampler2D uSward,uFoliage,uClouds;uniform vec3 uMist,uZenith;uniform vec3 uPools[16];uniform float uSeason,uWet;float puddle,crag,bluff,snowed;vec3 side;\n#define LOOK(s,p) texture2D(s,p)\n' +
+        'uniform sampler2D uSward,uFoliage,uClouds;uniform vec3 uMist,uZenith;uniform vec3 uPools[16];uniform float uWet;uniform vec4 uYear;float puddle,crag,bluff,snowed;vec3 side;\n#define LOOK(s,p) texture2D(s,p)\n' +
         swardHead +
         snowPars +
         shader.fragmentShader

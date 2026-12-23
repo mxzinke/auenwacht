@@ -5,35 +5,45 @@ import { shoot, tuft } from './boughs'
 import { tint } from './palette'
 
 // Hop bines and vine stocks in the trees' own sprays, for high quality.
-// Cones and grapes stay in the house kit; leaves sway with the wind.
+// One model for the whole year: the leaves come out up the string in
+// spring, the cones and grapes swell and ripen and are picked in autumn,
+// all in the shader of the crowns (canopy.ts, kinds 7 and 5).
 
-const hopLeaf = [0x7fae48, 0x4f7f30, 0x6f8a36]
-const vineLeaf = [[0x9ac25a], [0x4f7f2e, 0x5d8a34], [0xc9a03a, 0xb5602e, 0x8a9a3a, 0xd47a2e]]
+const hopLeaf = 0x4f7f30
+const vineLeaf = [0x4f7f2e, 0x5d8a34]
 
-/** A small clump of sprays at p, lit as if it were its own little tree. */
-function sprig(k: Kit, r: Random, p: Vec, w: number, color: number) {
-  k.at(p[0], p[1] - 3, p[2], r.n(0, tau), () => tuft(k, r, [0, 3, 0], w, w * 0.7, color, 1, 'beech'))
+/** A small clump of sprays at p, lit as if it were its own little tree.
+ * `late` (0 to 0.9) is how far into the spring its leaves come out. */
+function sprig(k: Kit, r: Random, p: Vec, w: number, color: number, late: number) {
+  k.at(p[0], p[1] - 3, p[2], r.n(0, tau), () =>
+    tuft(k, r, [0, 3, 0], w, w * 0.7, color, 1, 'beech', false, late, false, 7)
+  )
+}
+/** Fruit that swells over the summer and is picked in autumn. */
+export function fruit(k: Kit, p: Vec, w: number, h: number, color: number, ao = 0.75, rough = 0.25) {
+  k.anchor = { at: p, kind: 5 }
+  k.blob(p[0], p[1], p[2], w, h, w, color, ao, rough)
+  k.anchor = undefined
 }
 
 /** Leaves up the string of a hop bine, two shoots trailing from the wire,
  * and the cones hanging under them from midsummer. */
-export function hopBine(m: HouseKit, a: Vec, b: Vec, grow: number, season: number, seed: number) {
+export function hopBine(m: HouseKit, a: Vec, b: Vec, seed: number) {
   const r = new Random(seed)
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * grow
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])
   const n = Math.max(2, Math.round(len / 0.22))
   const at = (t: number): Vec => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
   const cones: Vec[] = []
   m.foliage(k => {
     for (let i = 0; i < n; i++) {
-      const t = ((i + 0.5) / n) * grow,
+      const t = (i + 0.5) / n,
         p = at(t),
         ang = i * 2.2 + seed
-      const w = (season === 0 ? 0.11 : 0.17) * r.n(0.85, 1.15) * (1 - 0.25 * (i / n))
+      const w = 0.17 * r.n(0.85, 1.15) * (1 - 0.25 * (i / n))
       const q: Vec = [p[0] + Math.sin(ang) * 0.04, p[1], p[2] + Math.cos(ang) * 0.04]
-      sprig(k, r, q, w, tint(hopLeaf[season], r.n(0.85, 1.1)))
-      if (season > 0 && i > n * 0.35 && r.chance(season === 2 ? 0.8 : 0.4)) cones.push(q)
+      sprig(k, r, q, w, tint(hopLeaf, r.n(0.85, 1.1)), t * 0.8)
+      if (i > n * 0.35 && r.chance(0.8)) cones.push(q)
     }
-    if (grow < 0.9) return
     // Above the wire the bine runs on and hangs down again.
     for (const s of [-1, 1]) {
       const from = at(1),
@@ -48,30 +58,30 @@ export function hopBine(m: HouseKit, a: Vec, b: Vec, grow: number, season: numbe
           bend[1] + (end[1] - bend[1]) * t,
           bend[2] + (end[2] - bend[2]) * t,
         ]
-        sprig(k, r, p, 0.14 * (1 - 0.3 * t), tint(hopLeaf[season], r.n(0.8, 1.05)))
-        if (season > 0 && j > 0) cones.push(p)
+        sprig(k, r, p, 0.14 * (1 - 0.3 * t), tint(hopLeaf, r.n(0.8, 1.05)), 0.85)
+        if (j > 0) cones.push(p)
       }
     }
+    // Cones: small pale catkins of scales.
+    for (const p of cones)
+      for (let j = 0; j < 2; j++) {
+        const c = r.n(0, tau)
+        const x = p[0] + Math.sin(c) * 0.07,
+          z = p[2] + Math.cos(c) * 0.07,
+          y = p[1] - 0.06 - j * 0.04
+        const tone = tint(0xe4e29a, r.n(0.92, 1.06))
+        fruit(k, [x, y, z], 0.034, 0.056, tone)
+        fruit(k, [x, y - 0.045, z], 0.022, 0.032, tint(tone, 0.95), 0.75, 0.2)
+      }
   })
-  // Cones: small pale catkins of scales.
-  const tone = season === 2 ? 0xe4e29a : 0xc6de82
-  for (const p of cones)
-    for (let j = 0; j < 2; j++) {
-      const c = r.n(0, tau)
-      const x = p[0] + Math.sin(c) * 0.07,
-        z = p[2] + Math.cos(c) * 0.07,
-        y = p[1] - 0.06 - j * 0.04
-      m.blob(x, y, z, 0.034, 0.056, 0.034, tint(tone, r.n(0.92, 1.06)), 0.75, 0.25)
-      m.blob(x, y - 0.045, z, 0.022, 0.032, 0.022, tint(tone, 0.95), 0.75, 0.2)
-    }
 }
 
 /** A vine stock trained on its stake: a bush of leaves from the head along
  * the wire, and bunches of grapes hanging under it from midsummer. */
-export function vineBush(m: HouseKit, head: Vec, wire: number, season: number, seed: number) {
+export function vineBush(m: HouseKit, head: Vec, wire: number, seed: number) {
   const r = new Random(seed)
   const spots: Vec[] = []
-  const n = season === 0 ? 3 : 7
+  const n = 7
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1)
     const side = i % 2 ? 1 : -1
@@ -82,36 +92,35 @@ export function vineBush(m: HouseKit, head: Vec, wire: number, season: number, s
     ])
   }
   m.foliage(k => {
-    for (const p of spots) {
+    spots.forEach((p, i) => {
       shoot(k, head, p, 0.012, 0.006, 0x5a3c28, 3)
-      sprig(k, r, p, (season === 0 ? 0.08 : 0.15) * r.n(0.85, 1.15), tint(r.pick(vineLeaf[season]), r.n(0.88, 1.08)))
+      sprig(k, r, p, 0.15 * r.n(0.85, 1.15), tint(r.pick(vineLeaf), r.n(0.88, 1.08)), 0.2 + (0.5 * i) / n)
+    })
+    // Bunches: a tapering cone of berries on a short stalk.
+    for (let b = 0; b < 3; b++) {
+      const a = b * 2.1 + seed
+      const top: Vec = [head[0] + Math.sin(a) * 0.1, head[1] + 0.02 - b * 0.03, head[2] + Math.cos(a) * 0.09]
+      k.tube(top, [top[0], top[1] - 0.03, top[2]], 0.004, 0.003, 0x5a6a2a)
+      k.anchor = { at: top, kind: 5 }
+      for (let row = 0; row < 4; row++) {
+        const count = 4 - row,
+          ring = 0.035 - row * 0.008
+        for (let j = 0; j < count; j++) {
+          const c = (j / count) * tau + row
+          k.blob(
+            top[0] + Math.sin(c) * ring,
+            top[1] - 0.04 - row * 0.032,
+            top[2] + Math.cos(c) * ring,
+            0.02,
+            0.022,
+            0.02,
+            tint(0x4a2a5a, r.n(0.88, 1.1)),
+            0.6,
+            0.05
+          )
+        }
+      }
+      k.anchor = undefined
     }
   })
-  if (season === 0) return
-  // Bunches: a tapering cone of berries on a short stalk.
-  const berry = season === 2 ? 0x4a2a5a : 0x9ab04a,
-    size = season === 2 ? 1 : 0.75
-  for (let b = 0; b < 3; b++) {
-    const a = b * 2.1 + seed
-    const top: Vec = [head[0] + Math.sin(a) * 0.1, head[1] + 0.02 - b * 0.03, head[2] + Math.cos(a) * 0.09]
-    m.tube(top, [top[0], top[1] - 0.03, top[2]], 0.004, 0.003, 0x5a6a2a)
-    for (let row = 0; row < 4; row++) {
-      const count = 4 - row,
-        ring = (0.035 - row * 0.008) * size
-      for (let j = 0; j < count; j++) {
-        const c = (j / count) * tau + row
-        m.blob(
-          top[0] + Math.sin(c) * ring,
-          top[1] - 0.04 - row * 0.032 * size,
-          top[2] + Math.cos(c) * ring,
-          0.02 * size,
-          0.022 * size,
-          0.02 * size,
-          tint(berry, r.n(0.88, 1.1)),
-          0.6,
-          0.05
-        )
-      }
-    }
-  }
 }

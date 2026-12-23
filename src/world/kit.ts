@@ -90,6 +90,11 @@ export class Kit {
   private colors: number[] = []
   private tex: number[] = []
   private indices: number[] = []
+  /** Per vertex: offset to the point a part grows from, and its kind. */
+  private anchors: number[] = []
+  /** While set, every face grows from this point of the current frame:
+   * leaves, blossom and snow that come and go with the year (canopy.ts). */
+  anchor?: { at: Vec; kind: number }
   private origin: Vec = [0, 0, 0]
   private sin = 0
   private cos = 1
@@ -120,6 +125,7 @@ export class Kit {
     k.colors = this.colors.slice()
     k.tex = this.tex.slice()
     k.indices = this.indices.slice()
+    k.anchors = this.anchors.slice()
     return k
   }
   /** Repaint every vertex of one skin: glass behind boards, plaster made fresh. */
@@ -210,10 +216,21 @@ export class Kit {
     const r = linear[(color >> 16) & 255],
       g = linear[(color >> 8) & 255],
       b = linear[color & 255]
+    const anchor = this.anchor
+    let pivot: Vec | undefined
+    if (anchor || this.anchors.length) {
+      for (let n = this.anchors.length / 4; n < fi; n++) this.anchors.push(0, 0, 0, 1)
+      if (anchor) {
+        const q = this.world(anchor.at)
+        pivot = this.bend?.(q) ?? q
+      }
+    }
     for (let i = 0; i < points.length; i++) {
       const p = this.world(points[i])
       const [x, y, z] = this.bend?.(p) ?? p
       this.coords.push(x, y, z)
+      if (pivot) this.anchors.push(pivot[0] - x, pivot[1] - y, pivot[2] - z, anchor!.kind)
+      else if (this.anchors.length) this.anchors.push(0, 0, 0, 1)
       const normal = normals?.[i] ?? n
       this.normal.push(
         normal[0] * this.cos + normal[2] * this.sin,
@@ -567,6 +584,15 @@ export class Kit {
       ])
     }
     const sides = facing.map(n => (charted ? 0 : Math.abs(n[1]) > 0.74 ? 1 : Math.abs(n[0]) > Math.abs(n[2]) ? 0 : 2))
+    const anchor = this.anchor
+    let pivot: Vec | undefined
+    if (anchor || this.anchors.length) {
+      for (let n = this.anchors.length / 4; n < this.coords.length / 3; n++) this.anchors.push(0, 0, 0, 1)
+      if (anchor) {
+        const q = this.world(anchor.at)
+        pivot = this.bend?.(q) ?? q
+      }
+    }
     const corners = points.map((): { n: Vec; id: number; side: number }[] => [])
     const corner = (at: number, face: number) => {
       const known = corners[at]
@@ -585,6 +611,8 @@ export class Kit {
       const spot = this.world(points[at])
       const [x, y, z] = this.bend?.(spot) ?? spot
       this.coords.push(x, y, z)
+      if (pivot) this.anchors.push(pivot[0] - x, pivot[1] - y, pivot[2] - z, anchor!.kind)
+      else if (this.anchors.length) this.anchors.push(0, 0, 0, 1)
       this.normal.push(n[0] * this.cos + n[2] * this.sin, n[1], n[2] * this.cos - n[0] * this.sin)
       const p = pigment[at]
       this.colors.push(...p.map(v => Math.max(0, v) ** 2.2))
@@ -711,6 +739,10 @@ export class Kit {
     g.setAttribute('normal', new T.Float32BufferAttribute(this.normal, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3))
     g.setAttribute('uv', new T.Float32BufferAttribute(this.tex, 2))
+    if (this.anchors.length) {
+      for (let n = this.anchors.length / 4; n < this.coords.length / 3; n++) this.anchors.push(0, 0, 0, 1)
+      g.setAttribute('anchor', new T.Float32BufferAttribute(this.anchors, 4))
+    }
     let index = this.indices
     if (apart !== undefined) {
       const fx = apart % cells,
