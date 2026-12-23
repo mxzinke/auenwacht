@@ -445,13 +445,12 @@ function cargo(kind: number) {
   const k = new Kit()
   const leather = 0x66371f,
     twine = 0xd4a265
-  if (kind !== 4 && kind !== 6)
-    for (const d of [-1, 1]) {
-      k.tube([d * 0.096, 0.536, 0.057], [d * 0.091, 0.718, 0.061], 0.013, 0.014, leather)
-      k.tube([d * 0.091, 0.718, 0.061], [d * 0.089, 0.753, -0.016], 0.014, 0.014, leather)
-      k.tube([d * 0.089, 0.753, -0.016], [d * 0.116, 0.691, -0.15], 0.014, 0.013, leather)
-      k.tube([d * 0.091, 0.576, 0.06], [d * 0.09, 0.597, 0.06], 0.018, 0.017, Gold)
-    }
+  for (const d of [-1, 1]) {
+    k.tube([d * 0.096, 0.536, 0.057], [d * 0.091, 0.718, 0.061], 0.013, 0.014, leather, Skin.Plain, 4, false)
+    k.tube([d * 0.091, 0.718, 0.061], [d * 0.089, 0.753, -0.016], 0.014, 0.014, leather, Skin.Plain, 4, false)
+    k.tube([d * 0.089, 0.753, -0.016], [d * 0.091, 0.587, -0.121], 0.014, 0.013, leather, Skin.Plain, 4, false)
+    k.tube([d * 0.091, 0.576, 0.06], [d * 0.09, 0.597, 0.06], 0.018, 0.017, Gold, Skin.Plain, 4, false)
+  }
   if (kind === 0) {
     for (let i = 0; i < 3; i++) {
       const y = 0.473 + i * 0.084,
@@ -463,62 +462,62 @@ function cargo(kind: number) {
     for (const d of [-1, 1]) k.tube([d * 0.137, 0.683, -0.235], [d * 0.136, 0.683, -0.089], 0.01, 0.01, twine)
   } else if (kind === 1 || kind === 5) {
     for (const d of [-1, 1]) {
-      k.box(0.153 * d, 0.535, -0.195, 0.021, 0.185, 0.236, Oak, Skin.Wood)
-      k.box(d * 0.106, 0.534, -0.318, 0.023, 0.213, 0.023, Wood, Skin.Wood)
+      k.box(0.117 * d, 0.51, -0.155, 0.018, 0.17, 0.15, Oak, Skin.Wood)
+      k.box(d * 0.084, 0.51, -0.243, 0.021, 0.19, 0.023, Wood, Skin.Wood)
     }
-    for (let i = 0; i < 3; i++) k.box(0, 0.466 + i * 0.07, -0.307, 0.303, 0.063, 0.021, Oak, Skin.Wood)
-    k.box(0, 0.443, -0.184, 0.321, 0.023, 0.244, Wood, Skin.Board)
+    for (let i = 0; i < 3; i++) k.box(0, 0.452 + i * 0.06, -0.23, 0.24, 0.055, 0.021, Oak, Skin.Wood)
+    k.box(0, 0.421, -0.156, 0.25, 0.022, 0.162, Wood, Skin.Board)
     for (let i = 0; i < 4; i++)
       k.blob(
-        Math.sin(4.2 * i) * 0.082,
-        0.628 + 0.027 * Math.cos(i),
-        -0.178 - 0.041 * Math.sin(i),
-        0.068,
-        0.059,
-        0.069,
+        Math.sin(4.2 * i) * 0.063,
+        0.59 + 0.027 * Math.cos(i),
+        -0.155 - 0.02 * Math.sin(i),
+        0.051,
+        0.047,
+        0.052,
         kind === 5 ? iron : Stone,
         0.64,
         0.117,
         Skin.Rock
       )
   } else if (kind === 2) {
-    for (let i = 0; i < 21; i++) {
-      const x = Math.sin(6.7 * i) * 0.107,
-        z = -0.153 - 0.061 * Math.cos(i * 3.4)
-      const end: [number, number, number] = [x * 1.234, 0.819 + 0.077 * Math.cos(i * 2.7), z - 0.04]
+    for (let i = 0; i < 15; i++) {
+      const x = Math.sin(6.7 * i) * 0.078,
+        z = -0.134 - 0.039 * Math.cos(i * 3.4)
+      const end: [number, number, number] = [x * 1.2, 0.667 + 0.038 * Math.cos(i * 2.7), z - 0.019]
       k.tube([x * 0.81, 0.416, z], end, 0.006, 0.003, Straw, Skin.Plain, 4)
-      k.blob(...end, 0.016, 0.047, 0.016, i % 3 ? Straw : Gold)
+      k.blob(...end, 0.014, 0.036, 0.014, i % 3 ? Straw : Gold)
     }
-    for (const h of [0.504, 0.675]) k.cylinder(0, h, -0.175, 0.118, 0.123, 0.032, leather, 12)
+    for (const h of [0.477, 0.595]) k.cylinder(0, h, -0.144, 0.081, 0.084, 0.023, leather, 12)
   } else if (kind === 4 || kind === 6) {
-    // The flat wicker basket fits both palms. Long scoring marks catch
+    // The wicker basket hangs from the straps. Long scoring marks catch
     // the light on the loaves, separate from the woven rim.
     for (let j = 0; j < 4; j++)
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < 11; i++) {
         const p = (n: number): [number, number, number] => {
-          const a = (n * tau) / 14
-          return [Math.sin(a) * (0.157 + j * 0.011), 0.462 + 0.029 * j, 0.229 + Math.cos(a) * (0.103 + j * 0.007)]
+          const a = (n * tau) / 11
+          return [Math.sin(a) * (0.12 + j * 0.009), 0.462 + 0.029 * j, -0.163 + Math.cos(a) * (0.064 + j * 0.006)]
         }
         k.tube(p(i), p(i + 1), 0.015, 0.015, (i + j) % 2 ? Oak : 0xa46531, Skin.Plain, 5, false)
         if (j === 0) k.tube(p(i), [p(i)[0] * 1.2, 0.557, p(i)[2]], 0.006, 0.007, twine, Skin.Plain, 5, false)
       }
-    k.box(0, 0.466, 0.229, 0.264, 0.021, 0.149, Wood, Skin.Board)
+    k.box(0, 0.466, -0.163, 0.214, 0.021, 0.114, Wood, Skin.Board)
     if (kind === 6) {
       for (let i = 0; i < 6; i++) {
-        const x = 0.085 * Math.sin(i * 2.6),
-          z = 0.229 + 0.052 * Math.cos(i * 1.9),
+        const x = 0.046 * Math.sin(i * 2.6),
+          z = -0.163 + 0.036 * Math.cos(i * 1.9),
           c = i % 2 ? 0xaab8bd : 0x8fa2a8
         k.blob(x, 0.544 + i * 0.006, z, 0.098, 0.027, 0.037, c, 0.7, 0.03, Skin.Plain, true)
-        k.tri([x + 0.085, 0.548, z], [x + 0.152, 0.571, z + 0.034], [x + 0.152, 0.571, z - 0.034], 0x7b8d93)
+        k.tri([x + 0.085, 0.548, z], [x + 0.124, 0.571, z + 0.034], [x + 0.124, 0.571, z - 0.034], 0x7b8d93)
       }
       return k
     }
     for (const d of [-1, 1]) {
-      k.blob(0.076 * d, 0.548, 0.224, 0.081, 0.063, 0.108, 0xe49948, 0.81, 0.01, Skin.Plain, true)
+      k.blob(0.064 * d, 0.548, -0.163, 0.065, 0.06, 0.074, 0xe49948, 0.81, 0.01, Skin.Plain, true)
       for (let i = 0; i < 3; i++)
         k.tube(
-          [0.076 * d - 0.046, 0.594, 0.181 + i * 0.037],
-          [0.076 * d + 0.042, 0.595, 0.198 + i * 0.037],
+          [0.064 * d - 0.046, 0.594, -0.198 + i * 0.028],
+          [0.064 * d + 0.042, 0.595, -0.181 + i * 0.028],
           0.006,
           0.005,
           Cream,
@@ -1430,7 +1429,7 @@ export class People {
             : tool && tool !== 'staff' && tool !== 'rod'
               ? 0.118 * (1 - swing)
               : 0.039 * walking)
-        : load === 4 || load === 6 || load === 12 || load === 13 || load === S.Load.Cloth
+        : load === 12 || load === 13 || load === S.Load.Cloth
           ? 0.013
           : load === S.Load.Boards || load === S.Load.Wool || load === S.Load.Leather
             ? 0.06
@@ -1587,9 +1586,9 @@ export class People {
         z = (costume ? 0.28 : 0.242) * Math.sin(gesture)
         y = 0.717 - 0.274 * Math.cos(gesture * 1.24)
       } else if (load === 4 || load === 6) {
-        x = 0.184 * d
-        y = 0.471
-        z = 0.225
+        x = 0.096 * d
+        y = 0.605
+        z = 0.092
       } else if (load === 12 || load === 13) {
         x = 0.19 * d
         y = 0.44 + drop
@@ -1713,7 +1712,9 @@ export class People {
     const p = point(d),
       q = point(d + (back ? -0.024 : 0.024))
     const yaw = Math.atan2(q[0] - p[0], q[1] - p[1])
-    const lane = (n % 2 === 0 ? 0.266 : 0.141) * smooth(clamp((Math.min(d, 1 - d) * distance) / 0.869))
+    // Keep back loads on the outside of the lane, tapering into each doorway.
+    const offset = load !== undefined && load < 7 ? 0.36 : n % 2 === 0 ? 0.266 : 0.141
+    const lane = offset * smooth(clamp((Math.min(d, 1 - d) * distance) / 0.869))
     p[0] += Math.cos(yaw) * lane
     p[1] -= Math.sin(yaw) * lane
     this.draw(p, yaw, t, scale, n, undefined, load, 0, costume, 1, 0, undefined, (back ? 1 - d : d) * distance)

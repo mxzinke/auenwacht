@@ -888,7 +888,11 @@ export class App {
       this.elapsed,
       dt,
       this.night,
-      w.blueprint.group.visible && this.tool && !lineTool(this.tool) ? this.mark : null,
+      w.blueprint.group.visible && this.tool && !lineTool(this.tool)
+        ? this.mark
+        : this.selected?.type === 'building'
+          ? (s.towns[this.selected.side].buildings[this.selected.index]?.at ?? null)
+          : null,
       !!this.following,
       sun.angle
     )

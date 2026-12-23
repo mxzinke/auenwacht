@@ -194,6 +194,8 @@ export class Air {
     uShadows: { value: new T.Color(1, 1, 1) },
     uLights: { value: new T.Color(1, 1, 1) },
     uCover: { value: new T.Vector4(0.56, 0.5, 0, 0) },
+    uFogRange: { value: new T.Vector2() },
+    uGate: { value: new T.Vector3(-6.6, -5.4, 0) },
     uValley: { value: new T.Vector2(0.01, 2) },
     uTime: { value: 0 },
     uNight: { value: 0 },

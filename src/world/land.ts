@@ -103,6 +103,19 @@ export class Land {
     const g = (this.g = cat.ground)
     this.river = state.land === 'aue'
     this.field = Float32Array.from(g.cm, h => h * 0.01)
+    // Shingle shelves alternate with deeper inlets. Keep each sample on
+    // its original side of the waterline and leave river crossings intact.
+    if (this.march) {
+      for (let i = 0; i < this.field.length; i++) {
+        const h = this.field[i] - 0.05
+        if (h >= 0.6 || h <= -1.6) continue
+        const x = g.x0 + (i % g.w),
+          z = g.z0 + Math.floor(i / g.w)
+        const shelf = smooth(clamp((noise(x * 0.27, z * 0.29) - 0.28) * 2.2))
+        const weight = 1 - smooth(clamp(h > 0 ? h / 0.6 : -h / 1.6))
+        this.field[i] += h * weight * (h > 0 ? 0.36 - 0.91 * shelf : 0.21 - 1.03 * shelf)
+      }
+    }
     this.original = this.field.slice()
     const { lanes, nodes } = cat.net
     for (const way of g.ways)
@@ -424,16 +437,16 @@ export class Land {
         const autumn = clamp((patch - 0.55) * 3.1 + 0.36 * q)
         const mountain = smooth(clamp((steep - 0.43) * 1.51 + clamp((y - 5.3) * 0.255) * 0.58 + local * 0.318))
         const gravel = clamp(0.24 + (steep - 0.26) * 2.62 + local * 0.43 + (zone === 2 || zone === 3 ? 0.34 : 0))
-        const coast = 1 - smooth(clamp((y - 0.14 + 0.24 * (q - 0.5) + 0.2 * (local - 0.5)) / 0.52))
+        const coast = 1 - smooth(clamp((y - 0.09 + 0.52 * (q - 0.5) + 0.28 * (local - 0.5)) / 0.46))
         const forest = zone === 1 ? 0.93 : 1
         const gold = zone === 5 ? 15 : 0
         const rr = mix(94 + autumn * 39 + gold, 143, gravel * 0.48)
         const gg = mix(153 + autumn * 14, 140, gravel * 0.48)
         const bb = mix(74 - autumn * 6, 80, gravel * 0.48)
         const wet = clamp((y + 0.24) * 2)
-        data[k] = mix(mix(rr * forest, 126, mountain), 153 + wet * 50, coast) + d
-        data[k + 1] = mix(mix(gg * forest, 126, mountain), 150 + wet * 25, coast) + d * 0.86
-        data[k + 2] = mix(mix(bb * forest, 112, mountain), 105 + wet * 19, coast) + d * 0.63
+        data[k] = mix(mix(rr * forest, 126, mountain), 116 + wet * 43, coast) + d
+        data[k + 1] = mix(mix(gg * forest, 126, mountain), 124 + wet * 21, coast) + d * 0.86
+        data[k + 2] = mix(mix(bb * forest, 112, mountain), 90 + wet * 19, coast) + d * 0.63
         data[k + 3] = 255
         for (const v of row) {
           if (Math.abs(x - v.at[0]) >= 4.2) continue
@@ -946,9 +959,18 @@ export class Land {
     return geo
   }
   horizon(seed?: Shape) {
-    return new T.Mesh(
-      seed ? restore(seed) : this.skyline(),
-      new T.MeshLambertMaterial({ vertexColors: true, flatShading: true })
-    )
+    const material = new T.MeshLambertMaterial({ vertexColors: true })
+    material.onBeforeCompile = shader => {
+      // Only the backdrop gains extra atmospheric distance, fading the
+      // high ridges into the same changing sky as the foreground.
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <fog_vertex>',
+        `#include <fog_vertex>
+        #ifdef USE_FOG
+          vFogDepth += 32. * smoothstep(7., 32., position.y);
+        #endif`
+      )
+    }
+    return new T.Mesh(seed ? restore(seed) : this.skyline(), material)
   }
 }

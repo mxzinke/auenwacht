@@ -30,7 +30,6 @@ export interface Aperture {
   reflected?: T.Frustum
   far: number
   level: Level
-  winter?: boolean
   focal: Point
   plot?: { point: Point; sin: number; cos: number; span: number }
 }
@@ -307,9 +306,10 @@ export class Stand {
       data.set(c.volumes, i)
       i += c.volumes.length
     }
-    const { geometry, distant } = this.batch
+    const { geometry, distant, hull } = this.batch
     return {
       data,
+      hull: !dirty && seasonal && hull ? strip(hull) : undefined,
       geometry: dirty || !seasonal ? undefined : strip(geometry),
       distant: !dirty && seasonal && distant ? strip(distant) : undefined,
     }
@@ -320,7 +320,8 @@ export class Stand {
     // would invalidate the packed instance offsets for an entire forest.
     const removed = new Set<number | string>()
     if (dirty) for (const key of cells.keys()) if (typeof key === 'string' || dirty.has(key)) removed.add(key)
-    const { data, geometry, distant } = packet
+    const { data, geometry, distant, hull } = packet
+    const h = hull && restore(hull)
     const g = geometry && restore(geometry)
     const d = distant && restore(distant)
     for (let i = 0; i < data.length;) {
@@ -348,6 +349,10 @@ export class Stand {
     }
     return () => {
       this.cells = cells
+      if (h) {
+        this.batch.hull = h
+        this.hull?.replace(h)
+      }
       if (g) {
         this.batch.geometry = g
         this.near.replace(g)
@@ -403,11 +408,7 @@ export class Stand {
           batch.add(source, i)
         }
         if (sun > 0 || (sun === 0 && near(x, y, z, r, sunlight))) {
-          if (
-            this.hull &&
-            !(a.winter && this.batch.hull instanceof T.IcosahedronGeometry) &&
-            d > (level ? 27 : 21) ** 2
-          ) {
+          if (this.hull && d > (level ? 27 : 21) ** 2) {
             this.hull.add(source, i)
             continue
           }

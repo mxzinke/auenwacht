@@ -14,14 +14,17 @@ export function fieldkit() {
     line = new Kit()
   const steel = 0xceced2,
     hide = 0x6a3320
-  quiver.beam([0.053, 0.286, -0.182], [-0.115, 0.686, -0.19], 0.131, hide)
-  quiver.beam([-0.102, 0.641, -0.19], [-0.12, 0.688, -0.19], 0.148, Gold)
-  for (let i = 0; i < 5; i++) {
-    const h = 0.812 + (i % 2) * 0.049,
-      x = -0.202 + 0.021 * i
-    const z = -0.181 + 0.047 * Math.sin(2.4 * i)
-    quiver.beam([x + 0.081, 0.625, z], [x, h, z], 0.011, Oak)
-    quiver.tri([x, h, z], [x + 0.026, h - 0.065, z], [x - 0.025, h - 0.018, z], Cream)
+  // The leather lip turns in towards a recessed, dark mouth.
+  quiver.tube([0.038, 0.337, -0.145], [-0.093, 0.666, -0.145], 0.04, 0.054, hide, Skin.Plain, 7, false)
+  quiver.tube([-0.088, 0.654, -0.145], [-0.094, 0.669, -0.145], 0.056, 0.057, Oak, Skin.Plain, 7, false)
+  quiver.tube([-0.094, 0.669, -0.145], [-0.091, 0.661, -0.145], 0.057, 0.046, 0x321f18, Skin.Plain, 7, false)
+  quiver.tube([-0.091, 0.661, -0.145], [-0.064, 0.593, -0.145], 0.046, 0, 0x100b08, Skin.Plain, 7, false)
+  for (let i = 0; i < 4; i++) {
+    const h = 0.794 + (i % 2) * 0.042,
+      x = -0.18 + 0.019 * i
+    const z = -0.145 + 0.024 * Math.sin(2.4 * i)
+    quiver.tube([x + 0.074, 0.617, z], [x, h, z], 0.0036, 0.0032, Oak, Skin.Plain, 3, false)
+    quiver.tri([x, h, z], [x + 0.02, h - 0.048, z], [x - 0.011, h - 0.014, z], Cream)
   }
   for (const tool of [axe, pick, hammer, sickle]) {
     tool.cylinder(0, -0.116, 0, 0.022, 0.021, 0.473, Wood, 6)

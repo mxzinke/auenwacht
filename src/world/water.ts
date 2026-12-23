@@ -187,7 +187,7 @@ export function water(land: Land, air: Air, seed?: ReturnType<typeof waterSeed>)
       vec2 bottom=(p-uBounds.xy+(drift*2.1-.22*eye.xz)*min(depth,1.))/uBounds.zw;
       vec3 gravel=texture2D(uGround,bottom).rgb;
       float keel=texture2D(uCanopy,bottom).g;
-      vec3 shoal=mix(gravel*vec3(.819,.934,.898),vec3(.052,.168,.128),smoothstep(.0,.617,depth));
+      vec3 shoal=mix(gravel*vec3(.696,.862,.81),vec3(.052,.168,.128),smoothstep(.0,.74,depth));
       vec3 deep=vec3(.009,.062,.076)*(.817+.217*a.z+.159*b.b);
       vec3 body=mix(shoal,deep,smoothstep(.31,1.569,depth))*(1.-keel*.33);
       if(uDetail>1.5){
@@ -204,13 +204,11 @@ export function water(land: Land, air: Air, seed?: ReturnType<typeof waterSeed>)
       float gleam=max(0.,dot(reflect(-eye,facet),uSun));
       float road=pow(gleam,340.)*5.5+pow(gleam,38.)*.3;
       colour+=uSunlight*road*(.35+.65*clear)*(1.-uNight*.55)*(.3+.7*uLight);
-      // Two thin, torn hems of foam run up the beach and dry out.
-      vec4 lace=texture2D(uClouds,p*.31+drift*.4+t*vec2(.006,-.004));
-      float torn=smoothstep(.42,.62,lace.g*.6+lace.r*.4+.12*(a.z-.5));
-      float swell=sin(1.05*t+dot(p,vec2(.63,.97))+3.*texture2D(uClouds,p*.02).r);
-      float hem=1.-smoothstep(.0,.045,abs(depth-.075-.05*swell));
-      float second=1.-smoothstep(.0,.03,abs(depth-.21-.05*swell));
-      colour=mix(colour,vec3(.62,.66,.63)*uLight,clamp(hem*torn*torn*.6+second*torn*torn*.24,0.,.85));
+      // Small scraps of foam survive on exposed gravel, never a full ring.
+      float lace=texture2D(uClouds,p*.107+drift*.29).g;
+      float torn=smoothstep(.57,.76,lace+.18*(a.z-.5));
+      float hem=1.-smoothstep(.0,.061,abs(depth-.09-.08*(b.z-.5)));
+      colour=mix(colour,vec3(.46,.51,.45)*uLight,hem*torn*.34);
       if(uRain>.02)colour+=uMist*rings(p,t)*uRain*.34*clear;
       colour=mix(colour,uMist,smoothstep(uFar.x,uFar.y,distanceToEye));
       gl_FragColor=vec4(colour,1.);
