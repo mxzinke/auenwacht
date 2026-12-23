@@ -25,6 +25,8 @@ interface Puff {
   drift: number
   spin: number
   hot: boolean
+  /** Smoke that a fire lights from below brings its own colour. */
+  own: boolean
 }
 const probe = new T.Sphere(),
   centre = new T.Vector3(),
@@ -41,6 +43,12 @@ export class Fumes extends T.Group {
   private readonly layers2: T.Mesh<T.InstancedBufferGeometry, T.MeshBasicMaterial>[]
   /** Strength of the shake the view should feel, set by impacts near it. */
   tremor = 0
+  /** Light of the open sky and of the sun on a cloud of dust, set with the time of day. */
+  readonly light = {
+    uShade: { value: new T.Color(0.4, 0.42, 0.45) },
+    uGleam: { value: new T.Color(0.6, 0.55, 0.45) },
+    uSunward: { value: new T.Vector3(0, 1, 0) },
+  }
   constructor(texture: T.Texture) {
     super()
     this.layers2 = [false, true].map(glow => {
@@ -56,21 +64,33 @@ export class Fumes extends T.Group {
         blending: glow ? T.AdditiveBlending : T.NormalBlending,
       })
       material.onBeforeCompile = shader => {
+        if (!glow) Object.assign(shader.uniforms, this.light)
         shader.vertexShader =
-          'attribute vec4 centerSize; attribute vec4 paint; attribute float spin; varying vec4 vPaint;\n' +
+          'attribute vec4 centerSize; attribute vec4 paint; attribute float spin; varying vec4 vPaint; varying vec2 vBall;\n' +
           shader.vertexShader.replace(
             '#include <project_vertex>',
             `vec4 mvPosition=modelViewMatrix*vec4(centerSize.xyz,1.);
            float c=cos(spin),s=sin(spin);
-           mvPosition.xy+=mat2(c,s,-s,c)*position.xy*centerSize.w;
+           vBall=mat2(c,s,-s,c)*position.xy;
+           mvPosition.xy+=vBall*centerSize.w;
            gl_Position=projectionMatrix*mvPosition;
            vPaint=paint;`
           )
         shader.fragmentShader =
+          (glow ? '' : 'uniform vec3 uShade,uGleam,uSunward; varying vec2 vBall;\n') +
           'varying vec4 vPaint;\n' +
           shader.fragmentShader.replace(
             '#include <map_fragment>',
-            '#include <map_fragment>\n diffuseColor.rgb*=vPaint.rgb; diffuseColor.a*=vPaint.a;'
+            '#include <map_fragment>\n diffuseColor.rgb*=vPaint.rgb; diffuseColor.a*=mod(vPaint.a,2.);' +
+              // Each puff is a small ball: bright towards the sun, dull beneath.
+              (glow
+                ? ''
+                : `
+            if(vPaint.a<1.5){
+              vec3 ball=vec3(vBall*2.6,0.); ball.z=sqrt(max(.04,1.-dot(ball,ball)));
+              vec3 ray=(viewMatrix*vec4(uSunward,0.)).xyz,up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;
+              diffuseColor.rgb*=uShade*(.86+.3*dot(ball,up))+uGleam*(.42+.95*max(0.,dot(ball,ray)));
+            }`)
           )
       }
       const m = new T.Mesh(geometry, fleeting(material))
@@ -96,7 +116,8 @@ export class Fumes extends T.Group {
     alpha: number,
     hot = false,
     drag = 1.5,
-    drift = 0
+    drift = 0,
+    own = false
   ) {
     if (this.puffs.length > 900) return
     const p = this.spare.pop() ?? ({} as Puff)
@@ -119,6 +140,7 @@ export class Fumes extends T.Group {
     p.drift = drift
     p.spin = Math.random() * tau
     p.hot = hot
+    p.own = own
     this.puffs.push(p)
   }
   /** Muzzle flash and a slow bank of powder smoke rolling off downwind. */
@@ -271,6 +293,7 @@ export class Fumes extends T.Group {
       const i = at[j]++
       a.center.setXYZW(i, x, y, z, size)
       a.paint.setXYZW(i, p.r, p.g, p.b, p.alpha * fade)
+      if (p.own) a.paint.setW(i, 2 + p.alpha * fade)
       a.spin.setX(i, p.spin + age * (p.hot ? 2 : 0.3))
     }
     list.length = n

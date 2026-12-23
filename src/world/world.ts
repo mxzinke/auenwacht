@@ -1422,6 +1422,10 @@ export class World {
       .copy(air.sky)
       .multiplyScalar(air.ambient * 0.27)
       .add(tinge.copy(air.uniforms.uSunlight.value).multiplyScalar(air.power * 0.125))
+    const { uShade, uGleam, uSunward } = this.people.fumes.light
+    uShade.value.copy(air.sky).multiplyScalar(air.ambient * 0.27)
+    uGleam.value.copy(tinge)
+    uSunward.value.copy(air.uniforms.uSun.value)
     // Windows glow by how dark it is outside, at night or under a storm.
     this.lamplight.value = air.uniforms.uGloom.value
     // The pools of lamplight on the lanes belong to the night.

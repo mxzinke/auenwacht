@@ -114,7 +114,11 @@ try {
             film.clock = clock
           }
           if (shot.sky) world.forecast = shot.sky
-          const [x, z] = key(shot.at)
+          const place = {
+            linden: () => world.linden,
+            plot: () => state.realm.plots.current?.at ?? film.place,
+          }[shot.at]
+          const [x, z] = place ? (film.place = place()) : key(shot.at)
           Object.assign(world.goal, { x, z, distance: key(shot.d), yaw: key(shot.yaw), tilt: key(shot.tilt) })
           world.updateCamera(0, true)
           for (const _ of world.quarters.ready());

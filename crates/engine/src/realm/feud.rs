@@ -522,8 +522,9 @@ impl Realm {
             court::HEARTH[lord]
         };
         // Neither beside a village with a watch of its own nor on top of
-        // companies that wait there by chance.
-        let quiet = |p: Point, village: f32, watch: f32| {
+        // companies that wait there by chance, and out of range of the town:
+        // his guns would open fire in the middle of the night.
+        let quiet = |p: Point, village: f32, watch: f32, town: f32| {
             game.ground().index(p).is_some()
                 && PLACES.iter().enumerate().all(|(i, q)| {
                     q.kind == Camp || i == from || distance(game.place(i).at, p) >= village
@@ -532,22 +533,41 @@ impl Realm {
                     .squads
                     .iter()
                     .any(|u| u.side == 0 && u.hp > 0 && distance(u.at, p) < watch)
+                && !game.towns[0]
+                    .walls
+                    .iter()
+                    .flat_map(|w| [w.a, w.b])
+                    .chain(game.towns[0].buildings.iter().flatten().map(|b| b.at))
+                    .any(|q| distance(q, p) < town)
         };
-        let road: Vec<_> = [38., 35., 32., 29., 26., 23., 20.]
+        let road: Vec<_> = [38., 41., 44., 47., 35., 32., 29., 26., 23., 20.]
             .into_iter()
             .filter_map(|reach| approach(game, from, gate(0), reach).map(|a| a.0))
             .collect();
-        let camp = [(15., 11.), (12., 8.), (0., 6.), (0., 0.)]
-            .into_iter()
-            .find_map(|(village, watch)| road.iter().copied().find(|&p| quiet(p, village, watch)))
-            .unwrap_or_else(|| game.place(from).door());
+        let camp = [
+            (15., 11., 17.),
+            (12., 8., 17.),
+            (8., 8., 17.),
+            (12., 8., 11.),
+            (0., 6., 0.),
+            (0., 0., 0.),
+        ]
+        .into_iter()
+        .find_map(|(village, watch, town)| {
+            road.iter()
+                .copied()
+                .find(|&p| quiet(p, village, watch, town))
+        })
+        .unwrap_or_else(|| game.place(from).door());
         let g = game.ground();
         let mut spots: Vec<Point> = vec![];
         let mut cells: Vec<_> = g.area(camp, 9.).collect();
         cells.sort_by_key(|&i| ((distance(g.point(i), camp) * 100.) as u32, i));
+        // Nobody pitches his tent behind rocks he cannot come out of.
+        let walk = Grid::new(g, &game.towns, 1, Travel::March).flood(&[camp]);
         for i in cells {
             let p = g.point(i);
-            if !matches!(g.zone(p), WATER | CLIFF)
+            if walk[i] != u32::MAX
                 && !game.towns[0]
                     .buildings
                     .iter()

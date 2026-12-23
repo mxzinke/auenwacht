@@ -3006,7 +3006,8 @@ export class People {
         lit ? 0.6 : 0.85,
         false,
         0.5,
-        0.45
+        0.45,
+        lit
       )
     }
     for (r.spark += dt * (3 + 12 * h); r.spark >= 1; r.spark--) {
@@ -3065,7 +3066,7 @@ export class People {
         soot ? 4 : 3,
         0.2,
         soot ? 0.7 : 1.1,
-        soot ? 0x2a2420 : this.night > 0.3 ? 0x86817c : 0xe8e6e0,
+        soot ? 0x2a2420 : 0xe8e6e0,
         soot ? 0.5 : 0.45,
         false,
         0.6,
