@@ -31,6 +31,9 @@ export interface Soul {
   dx: number
   dz: number
   wing: number
+  /** How far the neighbours have nudged this one aside, and where it stood last. */
+  shove: Point
+  stood?: Point
 }
 export interface Herd {
   at: Point
@@ -245,6 +248,7 @@ export class Pastures {
           dx: 0,
           dz: 0,
           wing: 0,
+          shove: [0, 0],
         })
       })
       const entry: Herd = { at, reach: spread, souls, ...o }

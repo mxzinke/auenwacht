@@ -65,6 +65,7 @@ export class Fauna {
     dx: 0,
     dz: 0,
     wing: 0,
+    shove: [0, 0],
   }))
   /** The skinned beasts from the pack; the rigid ones stay for the plainest
    * quality and until the pack has arrived. */
@@ -383,13 +384,57 @@ export class Fauna {
     if (f >= 1) g.key = 0
     return f > 0 && f < 1 ? f : 0
   }
+  /** Nobody stands inside another: whoever walks gives way, those at rest
+   * barely budge. Works on last frame's places. */
+  private jostle(h: Herd) {
+    const { souls } = h,
+      { dt, t } = this
+    for (const s of souls) {
+      if (!s.stood) continue
+      const mine = this.girth(s),
+        give = this.place(s.round, t + s.seed).gait ? 5 : 1.6
+      let px = 0,
+        pz = 0
+      for (const o of souls) {
+        if (o === s || !o.stood) continue
+        const x = s.stood[0] - o.stood[0],
+          z = s.stood[1] - o.stood[1],
+          d = Math.hypot(x, z),
+          deep = mine + this.girth(o) - d
+        if (deep <= 0) continue
+        // Two on the very same spot part along their own seeds.
+        px += d > 0.01 ? (x / d) * deep : Math.sin(s.seed) * deep
+        pz += d > 0.01 ? (z / d) * deep : Math.cos(s.seed) * deep
+      }
+      const ease = Math.exp(-dt * 0.12),
+        k = Math.min(0.5, dt * give)
+      let x = s.shove[0] * ease + px * k,
+        z = s.shove[1] * ease + pz * k
+      const far = Math.hypot(x, z),
+        room = mine * 1.8
+      if (far > room) {
+        x *= room / far
+        z *= room / far
+      }
+      s.shove[0] = x
+      s.shove[1] = z
+    }
+  }
+  private girth(s: Soul) {
+    const legs = this.beast[s.kind as keyof typeof models.beasts]?.a.legs
+    return legs ? (legs[0][2] - legs[1][2]) * 0.62 * s.size : 0.1
+  }
   private herd(h: Herd, near: number, index: number) {
     const { land, t, dt } = this
+    if (!h.swims && h.souls.length > 1) this.jostle(h)
     h.souls.forEach((s, n) => {
       if (h.swims) return this.paddle(s, near)
       const p = this.place(s.round, t + s.seed)
       const fowl = s.kind in this.fowl
       let { x, z, yaw, gait, walked } = p
+      x += s.shove[0]
+      z += s.shove[1]
+      s.stood = [x, z]
       if (s.wild) {
         // Deer bolt into the wood and return once the path is quiet again.
         const hx = mix(x, s.wild[0], s.flight),

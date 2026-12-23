@@ -46,7 +46,7 @@ export interface Coat {
 export const coats: Record<string, Coat> = {
   cow: { model: 'cow', tint: [1, 1, 1], white: 0.52, patch: [0.86, 0.82, 0.74], lum: 0.1 },
   heifer: { model: 'cow', tint: [0.78, 0.98, 1.25], white: 1.2, patch: [0.86, 0.82, 0.74], lum: 0.1 },
-  sheep: { model: 'sheep', tint: [1, 1, 1], white: 2, patch: [1, 1, 1], lum: 1 },
+  sheep: { model: 'sheep', tint: [1.45, 1.36, 1.18], white: 2, patch: [1, 1, 1], lum: 1 },
   blackSheep: { model: 'sheep', tint: [0.3, 0.25, 0.22], white: 2, patch: [1, 1, 1], lum: 1 },
   goat: { model: 'goat', tint: [1, 1, 1], white: 2, patch: [1, 1, 1], lum: 1, marks: [0.9, 0.86, 0.78] },
   pig: { model: 'pig', tint: [1, 1, 1], white: 0.55, patch: [0.12, 0.1, 0.09], lum: 0.48, horns: false },
