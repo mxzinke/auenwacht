@@ -1,8 +1,8 @@
-// What the new trades carry and wear: boards, hops, casks, grapes, wool,
-// hides, leather and cloth; aprons, cloaks and the tools of the craft.
+// What the new trades carry: boards, hops, casks, grapes, wool, hides,
+// leather and cloth, and the tools of the craft.
 // Loads sit in the carrier's body frame, tools have their grip at the origin.
 import { Kit, type Vec } from './kit'
-import { Cream, Dark, Gold, Metal, Oak, Wood, tint } from './palette'
+import { Cream, Dark, Metal, Oak, Wood, tint } from './palette'
 import { Skin } from './materials'
 import { bolt } from './props'
 
@@ -278,77 +278,6 @@ export function bench(kind: 'horse' | 'vat' | 'beam' | 'skeins') {
       k.blob(Math.sin(a) * 0.07, 0.21, Math.cos(a) * 0.07, 0.05, 0.04, 0.05, tones[i % 4], 0.8, 0.15, Skin.Fabric)
     }
   }
-  return k
-}
-/** A working apron: linen for the brewer and the host, leather for the tanner. */
-export function apron(k: Kit, colour: number, dress: boolean) {
-  const z = dress ? 0.15 : 0.118,
-    top = 0.6,
-    hem = dress ? 0.14 : 0.27
-  const rows: [number, number, number][] = [
-    [hem, dress ? 0.13 : 0.125, z + 0.035],
-    [0.45, 0.1, z],
-    [top, 0.075, 0.085],
-  ]
-  for (let j = 1; j < rows.length; j++)
-    for (let n = 0; n < 8; n++) {
-      const p = (a: number, b: number): Vec => {
-        const x = (b - 4) / 4,
-          [h, w, d] = rows[a]
-        return [x * w, h, d * (1 - 0.3 * x * x) + 0.008 * Math.sin(b * 2.7)]
-      }
-      k.quad(p(j - 1, n), p(j - 1, n + 1), p(j, n + 1), p(j, n), colour, Skin.Fabric)
-    }
-  for (const s of [-1, 1]) k.beam([s * 0.07, top, 0.085], [s * 0.085, 0.71, 0.06], 0.018, colour, 0.008, Skin.Fabric)
-  k.beam([-0.1, 0.5, 0.07], [0.1, 0.5, 0.07], 0.012, tint(colour, 0.7), 0.012, Skin.Plain)
-}
-/** A wool cloak over the shoulders, open in front. */
-export function cloak(colour: number) {
-  const k = new Kit()
-  const rows: [number, number, number][] = [
-    [0.3, 0.2, 0.17],
-    [0.5, 0.17, 0.14],
-    [0.68, 0.15, 0.115],
-    [0.74, 0.08, 0.07],
-  ]
-  const n = 14
-  for (let j = 1; j < rows.length; j++)
-    for (let i = 0; i < n; i++) {
-      // From one side of the chest round the back to the other.
-      const p = (a: number, b: number): Vec => {
-        const t = -0.8 + (b / n) * 1.6,
-          [h, w, d] = rows[a]
-        const ang = t * Math.PI * 0.62
-        return [Math.sin(ang) * w, h, -Math.cos(ang) * d + 0.012 * Math.sin(b * 2.3) * (3 - a)]
-      }
-      k.quad(p(j, i), p(j, i + 1), p(j - 1, i + 1), p(j - 1, i), tint(colour, 0.9 + 0.04 * j), Skin.Fabric)
-    }
-  k.blob(0, 0.73, 0.06, 0.02, 0.02, 0.012, Gold)
-  return k
-}
-/** A cloth pulled over the head against rain and wind, down to the
- * shoulders. Open in front, so the face stays visible. */
-export function shawl(colour: number) {
-  const k = new Kit()
-  const rows: [number, number, number][] = [
-    [0.992, 0.02, 0.02],
-    [0.962, 0.092, 0.098],
-    [0.9, 0.124, 0.126],
-    [0.81, 0.128, 0.122],
-    [0.735, 0.185, 0.15],
-    [0.69, 0.205, 0.16],
-  ]
-  const n = 12
-  for (let j = 1; j < rows.length; j++)
-    for (let i = 0; i < n; i++) {
-      const p = (a: number, b: number): Vec => {
-        const t = -1 + (b / n) * 2,
-          [h, w, d] = rows[a]
-        const ang = t * Math.PI * (a < 3 ? 0.74 : 0.8)
-        return [Math.sin(ang) * w, h, -Math.cos(ang) * d + 0.005 + 0.006 * Math.sin(b * 2.1) * (a > 3 ? 1 : 0)]
-      }
-      k.quad(p(j, i), p(j, i + 1), p(j - 1, i + 1), p(j - 1, i), tint(colour, 0.86 + 0.04 * j), Skin.Fabric)
-    }
   return k
 }
 /** A turned wooden bowl, with soup when `full`. Held at the origin. */

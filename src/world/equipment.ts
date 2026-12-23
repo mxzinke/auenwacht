@@ -9,7 +9,6 @@ export function fieldkit() {
     hammer = new Kit(),
     pick = new Kit(),
     sickle = new Kit(),
-    hood = new Kit(),
     rod = new Kit(),
     line = new Kit()
   const steel = 0xceced2,
@@ -42,14 +41,11 @@ export function fieldkit() {
   sickle.beam([0, 0.343, 0], [0, 0.444, 0.157], 0.04, steel)
   sickle.beam([0, 0.444, 0.157], [0, 0.417, 0.312], 0.033, steel)
   sickle.tri([0, 0.423, 0.291], [0, 0.414, 0.332], [0, 0.347, 0.389], steel)
-  hood.cylinder(0, 0.689, 0, 0.174, 0.071, 0.074, 0x58402f, 12, Skin.Fabric)
-  hood.blob(0, 0.725, -0.066, 0.133, 0.079, 0.09, 0x634731, 0.74, 0.042, Skin.Plain, true)
-  hood.blob(0, 0.72, 0.126, 0.016, 0.018, 0.012, Gold)
   // A hazel rod with whipped joints. The line is a separate part, so it
   // hangs plumb from the tip however the angler lifts his arm.
   rod.tube([0, -0.2, 0], [0, 0.52, 0], 0.017, 0.013, Oak, Skin.Wood, 6)
   rod.tube([0, 0.52, 0], [0, rodLength, 0], 0.012, 0.004, Wood, Skin.Wood, 5)
   for (const y of [0.03, 0.51, 1]) rod.cylinder(0, y, 0, 0.018 - y * 0.006, 0.018 - y * 0.006, 0.03, Cream, 6)
   line.tube([0, 0, 0], [0, -1, 0], 0.0035, 0.0035, Cream, Skin.Plain, 3, false)
-  return { quiver, axe, hammer, pick, sickle, hood, rod, line }
+  return { quiver, axe, hammer, pick, sickle, rod, line }
 }

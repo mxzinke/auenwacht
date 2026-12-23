@@ -5,16 +5,202 @@ import { Kit, type Vec } from './kit'
 import { Cream, Dark, Gold, Metal, Oak, Stone, Wood, tint } from './palette'
 import { Skin } from './materials'
 import { tau } from './random'
-import { arms } from './figures'
 import { wheel } from './details'
 import { heralds } from './liveries'
 
 const steel = 0xb9c2c7,
+  // the older arms of the two houses: grey iron, gilt and dark leather
+  blade = 0x9ca9af,
+  silver = 0xd4ddda,
+  goldleaf = 0xffce6e,
+  leather = 0x59311d,
   bright = 0xdfe5e6,
   iron = 0x55585b,
   hide = 0x5b3420,
   hemp = 0xc9a66b,
   canvas = 0xe9dcbd
+
+/** A recognisable three-pronged tine and lowered muzzle or the red house's
+ * crenellated keep, or the sign of one of the five lords. The plane follows
+ * the curvature of the shield. */
+export function arms(k: Kit, side: number, y: number, z: number, size: number, ink = goldleaf) {
+  const p = (x: number, h: number): Vec => [x * size, y + h * size, z - x * x * size * 0.165]
+  const line = (x: number, h: number, a: number, b: number, w: number, c = ink) =>
+    k.beam(p(x, h), p(a, b), w * size, c, 0.035 * size, Skin.Plain)
+  const poly = (c: number, ...uv: number[]) => {
+    const pts: Vec[] = []
+    for (let i = 0; i < uv.length; i += 2) pts.push(p(uv[i], uv[i + 1]))
+    k.face(
+      pts,
+      c,
+      Skin.Plain,
+      pts.map(() => [0.5, 0.5])
+    )
+  }
+  const disc = (x: number, h: number, rx: number, ry: number, c: number, n = 9, a0 = 0, a1 = tau) => {
+    for (let i = 0; i < n; i++) {
+      const a = a0 + ((a1 - a0) * i) / n,
+        b = a0 + ((a1 - a0) * (i + 1)) / n
+      poly(c, x, h, x + rx * Math.cos(a), h + ry * Math.sin(a), x + rx * Math.cos(b), h + ry * Math.sin(b))
+    }
+  }
+  const sign = heralds[side]?.sign ?? (side ? 'keep' : 'stag')
+  if (sign === 'keep') {
+    for (const s of [-1, 1]) {
+      k.quad(p(s * 0.11, -0.54), p(s * 0.55, -0.49), p(s * 0.55, 0.39), p(s * 0.11, 0.39), ink)
+      line(s * 0.22, 0.31, s * 0.22, 0.6, 0.18)
+      line(s * 0.49, 0.3, s * 0.49, 0.6, 0.18)
+    }
+    k.quad(p(-0.14, 0.02), p(0.14, 0.02), p(0.14, 0.47), p(-0.14, 0.47), ink)
+    line(0, 0.29, 0, 0.77, 0.124)
+  } else if (sign === 'stag') {
+    for (const s of [-1, 1]) {
+      const a = s
+      line(0.09 * a, 0.077, 0.522 * a, 0.31, 0.111)
+      line(0.5 * a, 0.28, 0.711 * a, 0.641, 0.079)
+      line(0.27 * a, 0.184, 0.333 * a, 0.585, 0.074)
+      line(0.473 * a, 0.264, 0.437 * a, 0.74, 0.075)
+      k.tri(p(0, -0.153), p(0.423 * a, 0.009), p(0.17 * a, -0.23), ink)
+      k.quad(p(0.17 * a, -0.067), p(0, 0.051), p(0, -0.71), p(0.151 * a, -0.603), ink)
+    }
+  } else if (sign === 'spoon') {
+    // A wooden ladle, set askew like everything in the robbers' camp.
+    disc(-0.16, 0.22, 0.22, 0.29, ink, 10)
+    disc(-0.16, 0.22, 0.13, 0.19, tint(ink, 0.8), 8)
+    line(-0.03, 0.02, 0.42, -0.62, 0.11)
+  } else if (sign === 'raven') {
+    disc(0, -0.05, 0.36, 0.2, ink, 10)
+    disc(0.3, 0.2, 0.14, 0.13, ink, 8)
+    poly(ink, 0.4, 0.24, 0.62, 0.17, 0.41, 0.15)
+    poly(ink, -0.28, -0.02, -0.66, -0.3, -0.6, -0.12)
+    poly(ink, -0.25, 0.02, 0.18, 0.04, -0.06, 0.56, -0.38, 0.5)
+    poly(ink, 0.05, -0.22, 0.13, -0.24, 0.08, -0.55, 0.02, -0.53)
+    poly(ink, -0.11, -0.22, -0.03, -0.24, -0.08, -0.55, -0.14, -0.53)
+    disc(0.33, 0.23, 0.03, 0.03, heralds[3].field, 5)
+  } else if (sign === 'thorn') {
+    // A briar bent like a chevron, thorns on both edges, a rose at the head.
+    const stem: [number, number][] = [
+      [-0.55, -0.55],
+      [-0.28, -0.05],
+      [0, 0.36],
+      [0.28, -0.05],
+      [0.55, -0.55],
+    ]
+    for (let i = 1; i < stem.length; i++) {
+      const [a, b] = stem[i - 1],
+        [c, d] = stem[i]
+      line(a, b, c, d, 0.1)
+      const mx = (a + c) / 2,
+        my = (b + d) / 2,
+        nx = -(d - b),
+        ny = c - a
+      for (const s of [-1, 1]) poly(ink, mx - 0.05, my, mx + 0.05, my, mx + s * nx * 0.32, my + s * ny * 0.32)
+    }
+    disc(0, 0.46, 0.17, 0.17, ink, 10)
+    disc(0, 0.46, 0.07, 0.07, 0xd9a13a, 6)
+  } else if (sign === 'ham') {
+    disc(-0.08, -0.08, 0.34, 0.42, ink, 12)
+    poly(ink, 0.06, 0.24, 0.24, 0.47, 0.14, 0.55, -0.12, 0.28)
+    disc(-0.1, -0.12, 0.2, 0.26, tint(ink, 1.35), 10)
+    disc(0.24, 0.55, 0.09, 0.08, 0xf2e6cc, 6)
+    line(0.08, 0.28, 0.21, 0.52, 0.08, 0xf2e6cc)
+  } else {
+    // The iron crown: a heavy band with three points and studs.
+    poly(ink, -0.46, -0.32, 0.46, -0.32, 0.46, -0.06, -0.46, -0.06)
+    for (const x of [-0.38, 0, 0.38]) poly(ink, x - 0.12, -0.07, x + 0.12, -0.07, x, 0.42)
+    for (const x of [-0.38, 0, 0.38]) disc(x, 0.46, 0.06, 0.06, ink, 6)
+    for (const x of [-0.25, 0, 0.25]) disc(x, -0.19, 0.05, 0.05, 0xd9a13a, 5)
+  }
+}
+export function shield(side: number) {
+  const k = new Kit(),
+    { field, charge } = heralds[side]
+  const outline = [
+    [-0.153, 0.076],
+    [-0.148, 0.165],
+    [-0.117, 0.181],
+    [0, 0.194],
+    [0.117, 0.181],
+    [0.148, 0.165],
+    [0.153, 0.076],
+    [0.144, -0.023],
+    [0.126, -0.099],
+    [0.085, -0.157],
+    [0, -0.224],
+    [-0.085, -0.157],
+    [-0.126, -0.099],
+    [-0.144, -0.023],
+  ]
+  const p = (j: number, r: number, d: number): Vec => {
+    const [x, y] = outline[j % outline.length]
+    return [x * r, y * r, d - x * x * r * r * 0.99]
+  }
+  for (let i = 0; i < outline.length; i++) {
+    k.quad(p(i, 1, 0), p(i + 1, 1, 0), p(i + 1, 1, 0.024), p(i, 1, 0.024), Dark, Skin.Wood)
+    k.quad(p(i, 1, 0.024), p(i + 1, 1, 0.024), p(i + 1, 0.925, 0.029), p(i, 0.925, 0.029), Gold)
+    k.quad(p(i, 0.922, 0.028), p(i + 1, 0.922, 0.028), p(i + 1, 0.47, 0.031), p(i, 0.47, 0.031), field, Skin.Fabric)
+    k.tri(p(i, 0.47, 0.031), p(i + 1, 0.47, 0.031), [0, 0, 0.032], field, Skin.Fabric)
+    k.tri(p(i, 1, 0.002), p(i + 1, 1, 0.002), [0, 0, 0.003], Oak, Skin.Wood)
+    k.blob(...p(i, 0.958, 0.028), 0.004, 0.004, 0.004, goldleaf, 0.79, 0.011, Skin.Plain, true)
+  }
+  k.beam([0, 0.086, -0.013], [0, -0.083, -0.013], 0.023, leather, 0.027, Skin.Plain)
+  arms(k, side, 0.021, 0.039, 0.152, charge)
+  return k
+}
+
+export function pike(side: number) {
+  const k = new Kit()
+  k.cylinder(0, -0.541, 0, 0.014, 0.011, 1.481, Wood, 8, Skin.Wood)
+  k.cylinder(0, -0.555, 0, 0.008, 0.019, 0.062, Metal, 8)
+  k.cylinder(0, -0.085, 0, 0.017, 0.017, 0.144, leather, 8)
+  k.cylinder(0, 0.84, 0, 0.018, 0.02, 0.13, blade, 8)
+  for (const y of [-0.087, 0.052, 0.831, 0.911]) k.cylinder(0, y, 0, 0.021, 0.021, 0.013, Gold, 8)
+  for (const a of [-1, 1])
+    for (const b of [-1, 1]) {
+      k.quad(
+        [0, 0.916, 0.014 * a],
+        [b * 0.04, 0.965, 0],
+        [0, 1.148, 0],
+        [0, 0.977, 0.014 * a],
+        a * b === 1 ? silver : blade
+      )
+    }
+  for (let j = 0; j < 4; j++) {
+    const p = (i: number, h: number): Vec => [
+      -i * 0.044,
+      0.812 - h - 0.006 * i - 0.008 * Math.sin(1.43 * i),
+      0.021 * Math.sin(i * 1.52),
+    ]
+    k.quad(
+      p(j, 0),
+      p(j, 0.079 * (1 - j / 5)),
+      p(j + 1, 0.079 * (1 - (j + 1) / 5)),
+      p(j + 1, 0),
+      j === 1 ? heralds[side].trim : heralds[side].coat,
+      Skin.Fabric
+    )
+  }
+  return k
+}
+export function longbow() {
+  const k = new Kit()
+  for (const s of [-1, 1]) {
+    const curve: Vec[] = [
+      [0, 0, 0],
+      [0, 0.146 * s, -0.013],
+      [0, 0.246 * s, -0.045],
+      [0, 0.341 * s, -0.111],
+      [0, 0.444 * s, -0.168],
+      [0, 0.47 * s, -0.158],
+    ]
+    for (let i = 1; i < curve.length; i++)
+      k.beam(curve[i - 1], curve[i], 0.023 - i * 0.0021, Oak, 0.026 - i * 0.002, Skin.Wood)
+    k.beam([0, s * 0.439, -0.165], [0, 0, -0.165], 0.004, Cream, 0.004, Skin.Plain)
+    k.cylinder(0, 0.06 * s, 0, 0.018, 0.018, 0.015, Gold, 7)
+  }
+  k.cylinder(0, -0.055, 0, 0.017, 0.016, 0.118, leather, 8)
+  return k
+}
 
 export function sword() {
   const k = new Kit()
@@ -346,7 +532,8 @@ export function flag(l: number) {
   return k
 }
 /** Marks of the drill ground on a captain: a crest feather for the fast
- * march, a sash for the weapon masters, a gilt gorget for the shield wall. */
+ * march, a sash for the weapon masters, a gilt gorget for the shield wall.
+ * The feather sits on the head (headwear.ts), the others on the body. */
 export function badges() {
   const pace = new Kit(),
     blade = new Kit(),
@@ -354,8 +541,8 @@ export function badges() {
   for (let i = 0; i < 4; i++) {
     const a = i / 4,
       b = (i + 1) / 4
-    const p = (t: number): Vec => [0.01, 0.27 + 0.11 * Math.sin(t * 2.2), -0.02 - 0.16 * t]
-    pace.beam(p(a), p(b), 0.034 - i * 0.006, i % 2 ? 0xf3eee0 : 0xffffff, 0.006, Skin.Plain)
+    const p = (t: number): Vec => [0.008, 0.112 + 0.075 * Math.sin(t * 2.2), -0.012 - 0.1 * t]
+    pace.beam(p(a), p(b), 0.022 - i * 0.004, i % 2 ? 0xf3eee0 : 0xffffff, 0.004, Skin.Plain)
   }
   blade.beam([-0.12, 0.72, 0.07], [0.12, 0.47, 0.11], 0.04, 0xb22c28, 0.012, Skin.Fabric)
   blade.beam([-0.12, 0.72, -0.07], [0.12, 0.47, -0.11], 0.04, 0xb22c28, 0.012, Skin.Fabric)

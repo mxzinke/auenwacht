@@ -5,7 +5,7 @@ import { Kit, type Vec } from './kit'
 import { Cream, Dark, Gold, Oak, tint } from './palette'
 import { Skin } from './materials'
 import { tau } from './random'
-import { arms as sign, garment, visage, neckHeight, tailor } from './figures'
+import { arms as sign } from './weapons'
 import { heralds } from './liveries'
 
 /** The rider's right fist in horse space. Emit the lance here. */
@@ -13,10 +13,7 @@ export const LANCE_GRIP: [number, number, number] = [0.3, 1.245, 0.215]
 
 const steel = 0xc5cacf,
   leather = 0x4f2c1b,
-  saddle = 0x6a3a22,
-  quilt = 0xc2a57a,
-  hose = 0x5a4130,
-  ring = 0x8a8c92
+  saddle = 0x6a3a22
 const flat = (n: number) => Array.from({ length: n }, (): [number, number] => [0.5, 0.5])
 function poly(k: Kit, pts: Vec[], col: number) {
   k.face(pts, col, Skin.Plain, flat(pts.length))
@@ -182,27 +179,11 @@ function horse(k: Kit, side: number) {
   }
 }
 
-function rider(k: Kit, legs: Kit, side: number, portrait: boolean) {
+/** What the knight brings to the saddle besides himself: the split hem of
+ * his surcoat over the cantle, stirrups, reins and sword. */
+function rider(k: Kit, side: number) {
   const c = heralds[side].coat
   const deep = tint(c, 0.72)
-  // A static pose for the inventory painting. In the battle the rider
-  // uses the same articulated shoulders, arms, helmets and faces as on foot.
-  if (portrait)
-    k.at(
-      0,
-      0.69,
-      -0.03,
-      0,
-      () => {
-        garment(k, 'guard', c, side * 3, k, side)
-        k.at(0, neckHeight, 0.005, 0, () => visage(k, 'guard', c, side * 3))
-        for (const d of [-1, 1]) {
-          k.blob(d * 0.154, 0.691, 0, 0.071, 0.071, 0.076, steel, 0.74, 0.01, Skin.Plain, true)
-          k.blob(d * 0.166, 0.677, 0.072, 0.017, 0.017, 0.012, Gold)
-        }
-      },
-      1.088
-    )
   // The split back hem flows around the cantle in overlapping folds.
   function flap(d: number) {
     const seam = (i: number, j: number): Vec => {
@@ -230,32 +211,10 @@ function rider(k: Kit, legs: Kit, side: number, portrait: boolean) {
   }
   flap(1)
   flap(-1)
-  // Legs astride the barrel, boots in the stirrups, gilded spurs. The legs
-  // are their own part: a skinned rider brings his own.
-  for (const s of [-1, 1]) {
-    const hip: Vec = [s * 0.085, 1.19, -0.01],
-      knee: Vec = [s * 0.31, 1.035, 0.12],
-      ankle: Vec = [s * 0.35, 0.82, 0.04]
-    legs.tube(hip, knee, 0.068, 0.059, hose, Skin.Plain)
-    legs.blob(knee[0], knee[1], knee[2], 0.062, 0.062, 0.062, hose)
-    legs.tube(knee, lerp(knee, ankle, 0.45), 0.049, 0.055, hose, Skin.Plain)
-    legs.tube(lerp(knee, ankle, 0.4), ankle, 0.057, 0.042, Dark, Skin.Plain)
-    legs.tube(lerp(knee, ankle, 0.38), lerp(knee, ankle, 0.46), 0.065, 0.063, Oak, Skin.Plain)
-    legs.blob(s * 0.355, 0.795, 0.1, 0.052, 0.047, 0.098, 0x6c351d, 0.72, 0.01, Skin.Plain, true)
-    k.box(s * 0.355, 0.758, 0.1, 0.09, 0.02, 0.17, 0x34211b)
-    legs.beam([s * 0.355, 0.8, 0.0], [s * 0.36, 0.79, -0.07], 0.012, Gold, 0.012, Skin.Plain)
-    legs.blob(s * 0.36, 0.79, -0.075, 0.018, 0.018, 0.018, Gold)
-  }
-  // Right arm brings the lance fist forward, the left holds the reins.
-  if (portrait)
-    for (const [shoulder, elbow, hand] of arms) {
-      k.tube(shoulder, elbow, 0.064, 0.043, quilt, Skin.Plain)
-      k.blob(elbow[0], elbow[1], elbow[2], 0.052, 0.052, 0.052, quilt)
-      k.tube(elbow, lerp(elbow, hand, 0.86), 0.045, 0.036, quilt, Skin.Plain)
-      k.tube(lerp(elbow, hand, 0.44), lerp(elbow, hand, 0.872), 0.047, 0.042, leather, Skin.Plain)
-      k.blob(hand[0], hand[1], hand[2], 0.045, 0.048, 0.043, leather, 0.71, 0.01, Skin.Plain, true)
-    }
-  const [, , rein] = arms[1]
+  // the treads of the stirrups
+  for (const s of [-1, 1]) k.box(s * 0.355, 0.758, 0.1, 0.09, 0.02, 0.17, 0x34211b)
+  // the rein hand, where the skinned rider's left fist goes
+  const rein: Vec = [-0.07, 1.2, 0.2]
   for (const s of [-1, 1]) k.beam(rein, [s * 0.1, 1.15, 0.28], 0.016, leather, 0.016, Skin.Plain)
   // Sword at the left hip, hilt forward.
   k.beam([-0.205, 1.17, 0.05], [-0.33, 0.86, -0.25], 0.045, deep, 0.03, Skin.Plain)
@@ -264,15 +223,6 @@ function rider(k: Kit, legs: Kit, side: number, portrait: boolean) {
   k.beam([-0.205, 1.17, 0.05], [-0.19, 1.24, 0.08], 0.024, leather, 0.024, Skin.Plain)
   k.blob(-0.188, 1.25, 0.083, 0.022, 0.022, 0.022, Gold)
 }
-const arms: [Vec, Vec, Vec][] = [
-  [[0.181, 1.441, -0.017], [0.255, 1.215, 0.02], LANCE_GRIP],
-  [
-    [-0.181, 1.441, -0.017],
-    [-0.255, 1.22, 0.03],
-    [-0.07, 1.2, 0.2],
-  ],
-]
-
 function lance(k: Kit, side: number) {
   const c = heralds[side].coat
   k.cylinder(0, -0.3, 0, 0.032, 0.03, 0.045, Gold, 6)
@@ -331,51 +281,16 @@ function shield(k: Kit, side: number) {
   k.beam(map(-0.13, 0.13, -0.03), [-0.15, 1.44, -0.03], 0.02, leather, 0.012, Skin.Plain)
 }
 
-/** Hauberk sleeves, coif shawl and chausses, worn over the rider's baseline. */
-function mail(k: Kit, portrait: boolean) {
-  if (portrait)
-    k.at(0, 1.42, -0.03, 0, () =>
-      tailor(
-        k,
-        [
-          [-0.067, 0.153, 0.127],
-          [-0.026, 0.174, 0.123],
-          [0.036, 0.143, 0.11],
-          [0.107, 0.086, 0.084],
-        ],
-        ring,
-        14,
-        Skin.Stone
-      )
-    )
-  if (portrait)
-    for (const [shoulder, elbow, hand] of arms) {
-      k.tube(shoulder, elbow, 0.068, 0.057, ring, Skin.Stone)
-      k.tube(elbow, lerp(elbow, hand, 0.54), 0.056, 0.05, tint(ring, 0.92), Skin.Stone)
-    }
-  for (const s of [-1, 1]) {
-    const hip: Vec = [s * 0.085, 1.19, -0.01],
-      knee: Vec = [s * 0.31, 1.035, 0.12],
-      ankle: Vec = [s * 0.35, 0.82, 0.04]
-    k.tube(lerp(hip, knee, 0.3), knee, 0.071, 0.068, ring, Skin.Stone)
-    k.tube(knee, lerp(knee, ankle, 0.42), 0.059, 0.063, tint(ring, 0.92), Skin.Stone)
-  }
-}
-
-export function cavalry(side: number, portrait = false) {
+export function cavalry(side: number) {
   const parts = {
     ...steed(side < 2 ? side : 1, heralds[side].coat),
     rider: new Kit(),
-    legs: new Kit(),
     lance: new Kit(),
     shield: new Kit(),
-    mail: new Kit(),
   }
-  const s = side
-  horse(parts.horse, s)
-  rider(parts.rider, parts.legs, s, portrait)
-  lance(parts.lance, s)
-  shield(parts.shield, s)
-  mail(parts.mail, portrait)
+  horse(parts.horse, side)
+  rider(parts.rider, side)
+  lance(parts.lance, side)
+  shield(parts.shield, side)
   return parts
 }

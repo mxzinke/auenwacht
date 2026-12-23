@@ -1,5 +1,3 @@
-import { liveries } from './figures'
-
 /** What a skinned townsperson wears: which parts of the one body mesh are
  * shown, the dyes per material slot, face shape and build. A pure function
  * of the person, so the person card and the figure always agree. */
@@ -32,13 +30,13 @@ export const PARTS = [
   'skirt',
 ] as const
 export type Part = (typeof PARTS)[number]
-export const SLOTS = ['skin', 'hair', 'eye', 'cloth1', 'cloth2', 'cloth3', 'leather', 'linen', 'hose', 'hat'] as const
 
 export interface Attire {
   female: boolean
   mask: number
   parts: Part[]
-  /** rgb per slot, linear multipliers of the painted atlas */
+  /** rgb per slot (skin, hair, eye, cloth1, cloth2, cloth3, leather, linen,
+   * hose, hat), linear multipliers of the painted atlas */
   dyes: [number, number, number][]
   /** weights of the face shapes: two faces, nose and chin, age */
   face: [number, number, number, number]
@@ -53,7 +51,10 @@ export interface Attire {
   stubble: number
 }
 export type Age = 'child' | 'young' | 'grown' | 'old'
-export type Role = 'soldier' | 'vogt' | 'master'
+export type Role = 'soldier' | 'vogt' | 'master' | 'pilgrim' | 'bride' | 'groom' | 'champion'
+
+/** Main colours of the townsfolk, one per look. */
+const liveries = [0x9d462d, 0x346953, 0x285e85, 0xa53d45, 0x9b6227, 0x544574, 0x395b4e, 0x366973, 0x833938, 0x88713d]
 
 function hash(n: number, k: number) {
   let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(k + 0x632be5ab, 0xc2b2ae35)
@@ -96,8 +97,8 @@ const linens = [0xf6efe0, 0xefe6d2, 0xf2e8d6, 0xeae0ca]
 const hosen = [0x2e2620, 0x283040, 0x40241e, 0x2e3426, 0x3a3028, 0x24242a]
 const leathers = [0xb08868, 0x9c7656, 0xc09a74, 0x8a6a50]
 const felts = [0x5a4632, 0x3a3634, 0x6e5a40, 0x2f3a4e, 0x5e2a22]
-// Hair and complexion as the old figures and the person card have them
-// (figures.ts), so a villager keeps their looks.
+// Hair and complexion as the person card has them, so a villager keeps
+// their looks.
 const hairs = [0x5b3220, 0x6a391e, 0x9c5e2e, 0x432719, 0x907861, 0x492c1b, 0x472e26, 0xcd8341, 0x73402b, 0x693819]
 const faces = [0xd78d5a, 0xe5a071, 0xca8053, 0xe1a679, 0xc17c52, 0xc68659, 0xaf6943, 0xf2bd87, 0xdaa16c, 0xcf8e5e]
 const faceMean = [0, 1, 2].map(k => faces.reduce((a, c) => a + rgb(c)[k], 0) / faces.length)
@@ -155,11 +156,32 @@ export function attire(
   let head: Head
   const child = age === 'child',
     old = age === 'old'
-  if (role === 'soldier') {
+  if (role === 'champion') {
+    // the padded coat in his colours; the great helm (headwear.ts) hides the head
+    parts.push('gambeson', 'thighs')
+    head = 'hair'
+  } else if (role === 'soldier') {
     // padded coat in the colour of the side, an iron hat
     parts.push('gambeson', 'thighs', 'helm')
     head = 'hair'
     if (r(3) < 0.5) parts.push('beard')
+  } else if (role === 'pilgrim') {
+    // a long travelling coat over the tunic, the scrip, a wide felt hat or a hood
+    parts.push('tunic', 'gown', 'pouch')
+    if (!female) parts.push('thighs')
+    head = female ? (r(2) < 0.5 ? 'veil' : 'hood') : r(2) < 0.67 ? 'felt' : 'hood'
+    parts.push(head)
+    if (head === 'felt') parts.push('hair')
+    if (!female && r(3) < 0.7) parts.push('beard')
+  } else if (role === 'bride') {
+    // a light dress and the maiden's open hair under the wreath
+    parts.push('tunic', 'hair', 'braid')
+    head = 'braid'
+  } else if (role === 'groom') {
+    // his best coat to the ankles, bare-headed for the wreath
+    parts.push('tunic', 'gown', 'pouch', 'thighs', 'hair')
+    head = 'hair'
+    if (r(3) < 0.4) parts.push('beard')
   } else if (role && female) {
     // a mistress of the works: a good dress and a veil
     parts.push('tunic')
@@ -214,19 +236,29 @@ export function attire(
   let mask = 0
   for (const p of parts) mask |= 1 << PARTS.indexOf(p)
 
-  // Dyes: the old figure's livery as the main colour, a little richer, and
-  // a second dye of another hue for bands, hoods and kerchiefs.
+  // Dyes: the livery as the main colour, a little richer, and a second dye
+  // of another hue for bands, hoods and kerchiefs.
   const own = rgb(livery ?? liveries[look % liveries.length])
-  // plant dyes, duller than the old liveries; the side of a soldier still
+  // plant dyes, duller than the liveries; the side of a soldier still
   // shows, and every piece of cloth is a little lighter or darker
   const cloth = 0.93 + 0.14 * r(22)
-  const main = saturate(own, role === 'soldier' ? 0.92 : 0.72, 1.06 * cloth)
+  const main =
+    role === 'bride'
+      ? ([1.04, 1.0, 0.92] as [number, number, number])
+      : role === 'pilgrim'
+        ? saturate(own, 0.45, 0.95 * cloth)
+        : saturate(own, role === 'soldier' || role === 'champion' ? 0.92 : 0.72, 1.06 * cloth)
   const h0 = hue(own)
   const others = accents.map(rgb).filter(c => {
     const d = Math.abs(hue(c) - h0)
     return Math.min(d, 360 - d) > 50
   })
-  const second = saturate(others[Math.floor(r(6) * others.length)], 0.78, 1.06 * (0.93 + 0.14 * r(23)))
+  // undyed wool on the road, a good madder or woad band on the wedding clothes
+  const second = saturate(
+    others[Math.floor(r(6) * others.length)],
+    role === 'pilgrim' ? 0.35 : 0.78,
+    (role === 'pilgrim' ? 0.85 : 1.06) * (0.93 + 0.14 * r(23))
+  )
   const third = rgb(r(7) < 0.7 ? linens[Math.floor(r(8) * linens.length)] : 0xe6d29a)
   const skin = rgb(faces[i]).map((c, k) => Math.max(0.86, Math.min(1.12, c / faceMean[k]))) as [
     number,
@@ -237,7 +269,7 @@ export function attire(
   const grey = old || (!child && age !== 'young' && r(19) < 0.125)
   const hairC = rgb(grey ? 0xd9d3c6 : hairs[i]).map(c => Math.min(1.5, c * 1.6)) as [number, number, number]
   const hat =
-    role === 'soldier'
+    role === 'soldier' || role === 'champion'
       ? ([0.82, 0.85, 0.9] as [number, number, number])
       : head === 'cap' && (r(9) < 0.6 || role)
         ? saturate(rgb(accents[Math.floor(r(10) * accents.length)]), 0.8, 1.2)
@@ -279,4 +311,26 @@ export function attire(
     gown: parts.includes('gown'),
     stubble: female || child ? 0 : age === 'young' ? 0.5 : 1,
   }
+}
+
+const HOOD = 1 << PARTS.indexOf('hood'),
+  GOWN = 1 << PARTS.indexOf('gown'),
+  SKIRT = 1 << PARTS.indexOf('skirt'),
+  // everything a hood goes over or replaces
+  HATS = ['felt', 'straw', 'cap', 'coif', 'veil', 'kerchief', 'braid'].reduce(
+    (m, p) => m | (1 << PARTS.indexOf(p as Part)),
+    0
+  )
+
+/** The same person against the weather: a hood over the shoulders in rain,
+ * in a hard winter also the long coat. Iron hats stay. A pure function, so
+ * cache it with the person. */
+export function weathered(a: Attire, coat: boolean, hood: boolean): Attire {
+  if (!coat && !hood) return a
+  if (a.mask & (1 << PARTS.indexOf('helm'))) return a
+  let mask = a.mask | HOOD
+  if (!a.parts.includes('hood')) mask &= ~HATS
+  if (coat && a.age !== 'child') mask = (mask | GOWN) & ~SKIRT
+  if (mask === a.mask) return a
+  return { ...a, mask, parts: PARTS.filter((_, i) => mask & (1 << i)), gown: !!(mask & GOWN) }
 }

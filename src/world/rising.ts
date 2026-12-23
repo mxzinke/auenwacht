@@ -2,21 +2,7 @@ import { type Building, type Kind, built } from '../state'
 import { HouseKit } from './details'
 import { Kit, type Vec } from './kit'
 import { LIFT, type Plot, great, lift, lifts, plot, rise, step } from './siteplan'
-export {
-  LIFT,
-  STEPS,
-  body,
-  great,
-  lift,
-  lifts,
-  plot,
-  progress,
-  rise,
-  step,
-  stepAt,
-  stepStart,
-  type Plot,
-} from './siteplan'
+export { STEPS, body, great, plot, progress, step } from './siteplan'
 import { Skin } from './materials'
 import { Oak, Wood, tint } from './palette'
 import { bucket, implement, ladder, rough } from './props'

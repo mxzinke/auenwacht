@@ -43,7 +43,7 @@ three.js keeps the scene graph and the mathematics. The drawing itself is ours a
 | final image | `passes.ts` (strokes, gathering and tone in WGSL), `composite.ts` (glow, colour, sunbeams), `temporal.ts` (a small picture gathered over several frames) |
 | ground and plants | `land.ts`, `surface.ts`, `turf.ts`, `nature.ts`, `canopy.ts` |
 | houses | `houses.ts`, `gable.ts`, `church.ts`, `castle.ts`, `quarters.ts` (merges far districts) |
-| people and animals | `people.ts`, `human*.ts`, `beasts.ts`, `pastures.ts` |
+| people and animals | `people.ts` and `crowd/` (scenes by topic), `human*.ts`, `headwear.ts`, `beasts.ts`, `pastures.ts` |
 | weather | `weather.ts`, `snowfield.ts`, `water.ts` |
 | grades | `quality.ts` (what each grade draws), `device.ts` (which one fits) |
 

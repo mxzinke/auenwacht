@@ -3,8 +3,63 @@
 import { Kit, type Vec } from './kit'
 import { Skin } from './materials'
 import { banner, Cream, Gold, Ink, tint } from './palette'
-import { tailor } from './figures'
 import { tau } from './random'
+
+// Elliptical sections, from the ground up. Centres can drift to suggest a
+// jaw, bent neck, toe, calf or chin. A fold carries across every section,
+// including the contrasting band sewn into the hem.
+type Section = [height: number, width: number, depth: number, front?: number, pleat?: number, offset?: number]
+function tailor(k: Kit, rows: Section[], colour: number, n = 12, fabric = Skin.Plain, folds = 0) {
+  const ring = rows.map(([y, w, d, z = 0, f = 0, x = 0]) =>
+    Array.from({ length: n }, (_, i): Vec => {
+      const a = (i * tau) / n
+      const l = 1 + f * (0.67 * Math.sin(folds * a) + 0.19 * Math.sin(a * 3 + 1.6) + 0.14 * Math.sin(a * 5))
+      return [x + Math.sin(a) * w * l, y, z + Math.cos(a) * d * l]
+    })
+  )
+  const pos = (i: number, j: number) => ring[Math.max(0, Math.min(rows.length - 1, i))][(j + n) % n]
+  const norm = ring.map((r, i) =>
+    r.map((_, j): Vec => {
+      const l = pos(i, j - 1),
+        h = pos(i, j + 1),
+        lo = pos(i - 1, j),
+        hi = pos(i + 1, j)
+      const dx = h[0] - l[0],
+        dz = h[2] - l[2],
+        dy = hi[1] - lo[1]
+      const x = -dz * dy,
+        y = dz * (hi[0] - lo[0]) - dx * (hi[2] - lo[2]),
+        z = dx * dy
+      const w = 1 / (Math.hypot(x, y, z) || 1)
+      return [x * w, y * w, z * w]
+    })
+  )
+  const denom = rows.at(-1)![0] - rows[0][0] || 1
+  for (let i = 1; i < rows.length; i++) {
+    const v0 = (rows[i - 1][0] - rows[0][0]) / denom,
+      v1 = (rows[i][0] - rows[0][0]) / denom
+    for (let j = 0; j < n; j++) {
+      const b = (j + 1) % n,
+        u0 = j / n,
+        u1 = (j + 1) / n
+      const ao = 0.69 + 0.31 * Math.sqrt(v0),
+        light = 0.69 + 0.31 * Math.sqrt(v1)
+      k.face(
+        [ring[i - 1][j], ring[i - 1][b], ring[i][b], ring[i][j]],
+        colour,
+        fabric,
+        [
+          [u0, 1 - v0],
+          [u1, 1 - v0],
+          [u1, 1 - v1],
+          [u0, 1 - v1],
+        ],
+        [ao, ao, light, light],
+        [norm[i - 1][j], norm[i - 1][b], norm[i][b], norm[i][j]]
+      )
+    }
+  }
+}
 
 const leather = 0x4d291b
 export const coats = [

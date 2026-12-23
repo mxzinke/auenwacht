@@ -230,14 +230,3 @@ export function feastHall(wedding: boolean, rich: boolean) {
   else lists(m)
   return m
 }
-
-export function tourneySword() {
-  const m = new HouseKit()
-  m.box(0, -0.076, 0, 0.039, 0.249, 0.042, Oak)
-  m.box(0, 0.05, 0, 0.26, 0.047, 0.067, Gold)
-  m.box(0, 0.395, 0, 0.072, 0.647, 0.04, 0xd4e7ef)
-  m.tri([-0.038, 0.699, 0.02], [0.038, 0.699, 0.02], [0, 0.839, 0.012], 0xd4e7ef)
-  m.box(0, 0.38, 0.023, 0.011, 0.59, 0.011, Metal)
-  m.blob(0, -0.205, 0, 0.05, 0.05, 0.05, Gold)
-  return m
-}
