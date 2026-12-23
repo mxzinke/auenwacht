@@ -1308,7 +1308,7 @@ export class World {
     this.pitchBias = clamp(1.13 - w / h) * 0.111
     const { shade } = this.detail,
       { software } = this.pass
-    const sizes = software ? [1024, 1536, 2048, 3072] : tablet ? [1024, 1536, 2048, 2048] : [1536, 2048, 2048, 3072]
+    const sizes = software ? [1024, 1536, 2048, 3072] : tablet ? [1024, 1536, 2048, 2048] : [1536, 2048, 2048, 2560]
     this.shade.configure(Math.min(max, sizes[shade]), software && shade < 2)
     this.shade.touch()
   }
@@ -1869,6 +1869,8 @@ export class World {
   render(t: number, dt: number, night = 0, plot: Point | null = null, following = false, angle = 0.694) {
     const software = this.pass.software
     if (!software && this.pace.observe(dt)) this.resize(true)
+    // A new map of the shadows every tenth of a second, however fast we paint.
+    if (!software && dt > 0) this.shade.slices = Math.round(clamp(0.1 / dt, 6, 12))
     const changes = (Object.keys(this.goal) as (keyof View)[]).some(k => this.view[k] !== this.goal[k])
     if (software && changes) this.movingUntil = performance.now() + 118
     this.updateCamera(dt, software)

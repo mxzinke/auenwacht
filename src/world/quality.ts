@@ -38,6 +38,6 @@ export function resolution(w: number, h: number, level: Level, software: boolean
     return { ratio: Math.min(wish, fit([1.6, 2.4, 2.85, 3.8][level]), maxSize / Math.max(w, h)), scale: 1 }
   }
   const ratio = Math.min(Math.max(1, native), fit(tablet ? 5.8 : 9), maxSize / Math.max(w, h))
-  const drawn = (tablet ? [0.9, 1.35, 1.8, 2.4] : [1, 1.5, 2.2, 3.1])[level]
+  const drawn = (tablet ? [0.9, 1.35, 1.8, 2.2] : [1, 1.5, 2.1, 2.7])[level]
   return { ratio, scale: Math.max(0.4, Math.min([0.55, 0.67, 0.75, 0.85][level], fit(drawn) / ratio)) }
 }
