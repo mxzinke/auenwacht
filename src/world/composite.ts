@@ -447,6 +447,7 @@ export class Composite {
     this.quad.frustumCulled = false
     this.scene.add(this.quad)
     r.autoClear = false
+    this.shell.matrixWorldAutoUpdate = false
   }
   private pass(name: string, fragmentShader: string, defines: Record<string, number | string>, uniforms: Uniforms) {
     const key = name + JSON.stringify(defines)
@@ -509,12 +510,16 @@ export class Composite {
   }
   /** Paint for the depth of the houses, drawn before anything else. */
   first?: T.Material
+  /** The group of everything built, the only one with such houses. */
+  bodies?: T.Object3D
+  private readonly shell = new T.Scene()
   private prime(scene: T.Scene, camera: T.PerspectiveCamera) {
     const { mask } = camera.layers
-    scene.overrideMaterial = this.first!
+    // A stage of its own that borrows the houses, so that nothing else is visited.
+    this.shell.children = this.bodies && scene.children.includes(this.bodies) ? [this.bodies] : scene.children
+    this.shell.overrideMaterial = this.first!
     camera.layers.set(bodyLayer)
-    this.r.render(scene, camera)
-    scene.overrideMaterial = null
+    this.r.render(this.shell, camera)
     camera.layers.mask = mask
   }
   private actors(scene: T.Scene, camera: T.PerspectiveCamera) {

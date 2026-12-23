@@ -498,6 +498,8 @@ export class World {
     this.terrainWater.layers.set(1)
     this.horizon = this.landscape.horizon(prepared?.horizon)
     this.scene.add(this.patches, this.horizon, this.terrainWater, this.structures)
+    this.scene.matrixWorldAutoUpdate = false
+    this.pass.bodies = this.structures
     if (!prepared) this.refresh(state)
     this.resize()
   }
@@ -1963,6 +1965,8 @@ export class World {
     }
     this.trails.smoke(this.chimneys, t, this.paints.sway.value, this.visibility, this.climate.breeze)
     this.halos.light(this.lights, t, this.lamplight.value > 0.05 ? this.lamplight.value : 0, this.visibility)
+    // Once for all passes of this picture, not once for each of them.
+    this.scene.updateMatrixWorld()
     if (reflected) {
       const focus = this.paints.focus.value
       this.paints.focus.value = 0
@@ -2021,6 +2025,7 @@ export class World {
       this.pass.invalidate()
       this.shade.touch()
     }
+    for (const o of [this.snowfield, this.drift, this.motes, this.bolts, this.eaves]) o.updateMatrixWorld()
     this.pass.marks = this.people.outlined
     this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating, this.sun)
   }

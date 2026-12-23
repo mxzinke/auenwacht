@@ -4,6 +4,21 @@ import { Surfaces, surface } from './surface'
 import { glassPars } from './glass'
 import { fallen } from './litter'
 
+// Three tells programs apart by the whole text of this hook, and compares
+// that text whenever single and repeated models take turns. A number does.
+const hooks = new Map<string, string>()
+const known = new WeakMap<object, string>()
+T.Material.prototype.customProgramCacheKey = function () {
+  let key = known.get(this.onBeforeCompile)
+  if (!key) {
+    const text = this.onBeforeCompile.toString()
+    key = hooks.get(text) ?? String(hooks.size)
+    hooks.set(text, key)
+    known.set(this.onBeforeCompile, key)
+  }
+  return key
+}
+
 export { Skin } from './skin'
 
 export const cells = 4

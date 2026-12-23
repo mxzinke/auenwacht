@@ -1,6 +1,7 @@
 /** GPU time of every pass on real hardware, by timer queries.
  * node scripts/gpu.mjs <out-prefix>   (Vite running, see docs/LEISTUNG.md)
  * Q=royal VIEWS=Stadt,Gasse W=1920 H=1080 PIXELS=2.07 (megapixels, default: the grade's own)
+ * PROFILE=1 lists where the processor spends each frame.
  * SHOT=1 writes pictures, PAN=<metres per second> with a moving camera. GPU=<shared object> is preloaded, RUN=<js> runs in the page first. */
 import { chromium } from 'playwright'
 import { existsSync } from 'node:fs'
@@ -237,6 +238,60 @@ try {
       .sort((a, b) => b[1].gpu - a[1].gpu)
       .slice(0, +(env.TOP || 40)))
       console.log('  ' + k.padEnd(16), String(e.gpu).padStart(7), 'ms  cpu', e.cpu, ' calls', e.calls, ' ktri', e.tri)
+    if (env.PROFILE) {
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Profiler.enable')
+      await cdp.send('Profiler.setSamplingInterval', { interval: 250 })
+      await cdp.send('Profiler.start')
+      const frames = 60
+      await page.evaluate(
+        async ({ name, frames }) => {
+          const i = Math.max(
+              0,
+              scenes.views.findIndex(v => v.name === (name === 'Echt' ? 'Gasse' : name))
+            ),
+            gl = world.renderer.getContext()
+          for (let k = 0; k < frames; k++) {
+            scenes.frame(world, states[name], i, (200 + k) / 60, 1 / 60)
+            // Waiting for the graphics chip must not count as work.
+            const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+            gl.flush()
+            do await new Promise(done => setTimeout(done, 4))
+            while (gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED)
+          }
+        },
+        { name, frames }
+      )
+      const { profile } = await cdp.send('Profiler.stop')
+      const nodes = new Map(profile.nodes.map(n => [n.id, n])),
+        self = new Map()
+      profile.samples.forEach((id, i) => self.set(id, (self.get(id) ?? 0) + profile.timeDeltas[i] / 1000 / frames))
+      const own = {},
+        whole = {}
+      const walk = (n, above) => {
+        const f = n.callFrame,
+          key = (f.functionName || '·') + ' ' + f.url.split('/').pop().split('?')[0] + ':' + f.lineNumber
+        let sum = self.get(n.id) ?? 0
+        own[key] = (own[key] ?? 0) + sum
+        for (const c of n.children ?? []) sum += walk(nodes.get(c), new Set(above).add(key))
+        if (!above.has(key)) whole[key] = (whole[key] ?? 0) + sum
+        return sum
+      }
+      walk(profile.nodes[0], new Set())
+      for (const [title, list] of [
+        ['self', own],
+        ['total', whole],
+      ])
+        console.log(
+          title +
+            '\n' +
+            Object.entries(list)
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, +(env.TOP || 40))
+              .map(([k, v]) => '  ' + v.toFixed(2).padStart(6) + ' ms  ' + k)
+              .join('\n')
+        )
+    }
     if (env.SHOT) {
       const png = await page.evaluate(
         ({ name, pan }) => {
