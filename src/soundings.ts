@@ -196,14 +196,14 @@ const RECORDED: Partial<Record<Kind, Shot>> = {
 /** Spitzenpegel je normiertem Klang vor dem Master aus audio.ts (dort 0.6). */
 const LEVEL = {
   bell: 0.132,
-  voice: 0.06,
+  voice: 0.044,
   cheer: 0.05,
-  heavy: 0.055,
-  tap: 0.03,
+  heavy: 0.042,
+  tap: 0.023,
   bellows: 0.018,
   quench: 0.02,
   hoof: 0.06,
-  jingle: 0.014,
+  jingle: 0.01,
   snort: 0.022,
   creak: 0.04,
   groan: 0.034,
