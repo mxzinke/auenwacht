@@ -1131,7 +1131,12 @@ pub fn can_place(
     let soil = if road { 0. } else { radius.max(0.75) };
     for i in ground.area(at, soil) {
         if matches!(ground.biome[i], CLIFF | WATER | BRIDGE) || (ground.cm[i] - h).abs() > 105 {
-            return Err("Zu steil oder zu nah am Wasser.".into());
+            return Err(if plot == Some(Kind::Fisher) {
+                "Hier fällt das Ufer zu steil ab. Sucht eine flache Stelle."
+            } else {
+                "Zu steil oder zu nah am Wasser."
+            }
+            .into());
         }
         if !road && ground.roads[i] {
             return Err("Haltet die Straße frei.".into());

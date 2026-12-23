@@ -108,6 +108,11 @@ fn quietly<T>(game: &mut Game, f: impl FnOnce(&mut Game) -> T) -> T {
     out
 }
 
+/// Where the watch gathers before the gate.
+fn rally() -> Point {
+    [gate(0)[0] + 0.6, gate(0)[1] + 1.6]
+}
+
 fn worth(u: &Squad) -> f32 {
     let arm = match u.kind {
         Job::Bow => 0.95,
@@ -223,6 +228,13 @@ impl Realm {
     /// Fit companies the steward may command, the nearest first.
     fn on_call(&self, game: &Game, to: Point, escorts: bool) -> Vec<u32> {
         let s = &self.steward;
+        // Told to hold the gate, he fetches everyone, wherever they stand.
+        let every = to == rally()
+            && self
+                .feuds
+                .current
+                .as_ref()
+                .is_some_and(|f| f.plan == Some(Tactic::Gate));
         let mut list: Vec<_> = game
             .squads
             .iter()
@@ -233,7 +245,7 @@ impl Realm {
                     && !u.kind.engine()
                     && u.station.is_none()
                     && u.entrance.is_none()
-                    && !u.holding
+                    && (every || !u.holding)
                     && u.target.is_none()
                     && !s.reserved.iter().any(|r| r.0 == u.id)
                     && match duty {
@@ -241,13 +253,13 @@ impl Realm {
                             // Whoever keeps a distant post may be needed
                             // there. Only an alarm calls him away.
                             (escorts || self.at_home(game, u.at))
-                                && u.path.is_empty()
-                                && u.trail.is_empty()
+                                && (every || u.path.is_empty() && u.trail.is_empty())
                                 && !self.wagons.iter().any(|w| w.guard == Some(u.id))
                         }
                         Some(Errantry::Return) => true,
                         Some(Errantry::Escort) => escorts,
-                        _ => false,
+                        Some(Errantry::Road | Errantry::Train) => every,
+                        Some(Errantry::Raid) => false,
                     }
             })
             .collect();
@@ -446,11 +458,7 @@ impl Realm {
             threat = (threat - 0.6).max(0.4);
         }
         let had = self.force(game, Errantry::Raid);
-        let rally = if home {
-            [gate(0)[0] + 0.6, gate(0)[1] + 1.6]
-        } else {
-            a.goal
-        };
+        let rally = if home { rally() } else { a.goal };
         // Everyone defends the keep. A village receives as many as it needs.
         let need = if home { f32::MAX } else { threat * 1.4 };
         if had < need {

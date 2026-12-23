@@ -979,11 +979,12 @@ export class Renderer {
     return Promise.all(waits).then(() => {})
   }
   private ready(o: Mesh, m: T.Material) {
-    if (this.card.blind) return
     if (this.arena.full) this.flush()
     const g = o.geometry
     if (!g.attributes.position) return
     const p = this.paint(m, this.traits(o, g, m))
+    // Translated, and thereby checked. That is all a test wants to know.
+    if (this.card.blind) return
     if (p.stamp !== this.stamp) this.fill(p)
     let wires = p.layouts.get(g)
     if (!wires) p.layouts.set(g, (wires = this.wire(p, o, g)))

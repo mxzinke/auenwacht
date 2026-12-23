@@ -105,6 +105,7 @@ test('Einzug einer neuen Ausgabe erhält Chronik, zweite Tafel und Rückkehr ohn
   const addr = server.address()
   if (!addr || typeof addr === 'string') throw Error()
   const base = 'http://127.0.0.1:' + addr.port + '/auenwacht/'
+  await context.addInitScript(() => localStorage.setItem('auenwacht.blind', '1'))
   try {
     await page.goto(base)
     await shown(page)

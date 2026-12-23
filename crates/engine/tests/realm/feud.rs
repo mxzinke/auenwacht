@@ -277,6 +277,41 @@ fn the_steward_takes_the_supply_train_when_told_to_and_then_holds_the_gate() {
 }
 
 #[test]
+fn an_order_to_hold_the_gate_fetches_those_on_the_road_and_on_watch_elsewhere() {
+    let mut g = challenged();
+    let own: Vec<u32> = (0..3)
+        .map(|_| {
+            g.muster(0, Job::Sword);
+            g.squads.last().unwrap().id
+        })
+        .collect();
+    deed(
+        &mut g,
+        Deed::Answer {
+            pay: false,
+            plan: Some(Tactic::Gate),
+        },
+    );
+    until(&mut g, Advance::Marching);
+    // One was told to stay put, one is on his way to somewhere else.
+    g.realm.as_mut().unwrap().steward.sorties.clear();
+    let at = g.squads.iter().find(|u| u.id == own[1]).unwrap().at;
+    g.march(0, &[own[1]], [at[0] - 6., at[1] - 2.], None)
+        .unwrap();
+    let posted = g.squads.iter_mut().find(|u| u.id == own[0]).unwrap();
+    posted.holding = true;
+    g.step(HZ);
+    let sorties = &chart(&g).steward.sorties;
+    for id in own {
+        assert!(
+            sorties
+                .iter()
+                .any(|s| s.squad == id && s.cause == Errantry::Raid)
+        );
+    }
+}
+
+#[test]
 fn a_quiet_march_forgets_the_letter_and_older_severities_find_their_place() {
     let mut g = challenged();
     let ease = |on| Deed::Ease { on };

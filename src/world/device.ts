@@ -70,12 +70,13 @@ export async function effort({ device }: Card) {
 }
 
 /** The most `effort` a grade allows on a Full HD screen. An Intel HD 530
- * needs 2.0 and takes 24, 32, 43 and 56 ms for the heaviest view of the four
- * grades (scripts/gpu.mjs). The pace may still give up some pixels. */
-const allowance = [Infinity, 1.38, 1, 0.56]
+ * needs 2.0 and takes 26, 36, 50 and 68 ms for the heaviest view of the four
+ * grades (scripts/gpu.mjs). Nothing gives up pixels later, so the first guess
+ * leaves some room. */
+const allowance = [Infinity, 1.15, 0.8, 0.46]
 export function suitable(effort: number, screen: number): Quality {
-  // About a third of a picture is work for every pixel of the screen.
-  const load = effort * (0.65 + 0.35 * Math.min(3, screen / 2.07))
+  // About half of a picture is work for every pixel of the screen.
+  const load = effort * (0.5 + 0.5 * Math.min(4.3, screen / 2.07))
   let best: Quality = 'low'
   for (const [i, q] of grades.entries()) if (load <= allowance[i]) best = q
   return best

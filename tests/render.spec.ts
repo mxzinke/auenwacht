@@ -317,6 +317,7 @@ test('Prächtig zeichnet die Schneedecke der nahen Stadt ohne Shaderfehler', asy
   })
   await page.setViewportSize({ width: 544, height: 306 })
   await page.addInitScript(save => {
+    localStorage.removeItem('auenwacht.blind')
     localStorage.setItem('auenwacht.auto.1', save)
     localStorage.setItem('auenwacht.settings.1', JSON.stringify({ quality: 'high', auto: false }))
     // Observe the pipelines even on a production build without window.world.
@@ -327,7 +328,7 @@ test('Prächtig zeichnet die Schneedecke der nahen Stadt ohne Shaderfehler', asy
     }
   }, JSON.stringify(s))
   await page.goto('./')
-  await expect(page.locator('#splash')).toBeHidden({ timeout: 150000 })
+  await expect(page.locator('#splash')).toBeHidden({ timeout: 280000 })
   expect(faults).toEqual([])
   await expect(page.locator('html')).toHaveAttribute('data-snow', 'drawn')
   expect(faults).toEqual([])

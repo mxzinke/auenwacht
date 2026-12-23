@@ -22,7 +22,10 @@ test('Zwei getrennte Browser spielen über den eingebetteten LAN-Gastgeber', asy
   const errors: string[] = []
   for (const p of [blue, red]) {
     p.on('pageerror', err => errors.push(err.message))
-    await p.addInitScript(() => localStorage.setItem('auenwacht.settings.1', JSON.stringify({ quality: 'low' })))
+    await p.addInitScript(() => {
+      localStorage.setItem('auenwacht.settings.1', JSON.stringify({ quality: 'low' }))
+      localStorage.setItem('auenwacht.blind', '1')
+    })
   }
   try {
     let output = ''

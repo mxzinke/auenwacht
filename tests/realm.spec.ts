@@ -319,6 +319,7 @@ test('Die Abschrift ersetzt eine vollständig verlorene Chronik, ein anderer Sch
   // Supply an actual writable handle in place of the system file picker.
   // Downloads still use the ordinary browser path, including the keyboard shortcut.
   await page.addInitScript(() => {
+    if (location.protocol === 'http:') localStorage.setItem('auenwacht.blind', '1')
     Object.defineProperty(window, 'showSaveFilePicker', {
       value: async () => {
         const dir = await navigator.storage.getDirectory()
