@@ -255,10 +255,10 @@ Ein guter erster Versuch ist die Teilung der Wache. Schickt je einen Speertrupp 
 
 1. Beide spielen am selben Hausanschluss und müssen einander dort erreichen können. Einer von Euch nimmt [Auenwacht für daheim](https://github.com/mxzinke/auenwacht/releases/latest) und wählt bei der Krone **Zu zweit**. Der Gast braucht vorab keine eigene Ausgabe.
 2. Wählt Flussaue oder Königsforst, **Burgduell** oder **Bannerwacht**. Gewährt einander nach Belieben eine, drei oder fünf Minuten Burgfrieden. Mit **Keiner** könnt Ihr sofort ausrücken.
-3. Mit **Gast einladen** öffnet der Gastgeber sein Tor. Zeigt dem Gast den Einladungsbrief. Er folgt der Anschrift auf dem Brief. Die sechs Zeichen der Losung nennt er am Tor von Rotenfels und wählt **Eintritt erbitten**.
-4. Sobald beide Banner wehen, beginnt das Spiel. Auch bei offenem Menü läuft im Zweikampf die Zeit weiter. Geht der Kontakt verloren, ruhen nach fünf Sekunden die Waffen. Euer Gast kann mit derselben Losung zurückkehren. Bleibt die Gegenseite fort, könnt Ihr nach zwei Minuten ununterbrochener Anwesenheit den Sieg beanspruchen.
+3. Mit **Gast einladen** öffnet der Gastgeber sein Tor. Zeigt dem Gast den Einladungsbrief. Er öffnet das Zeichen mit der Kamera und steht im Tal. Ohne Kamera tippt er die kurze Anschrift ab, nennt die sechs Zeichen der Losung und wählt **Eintritt erbitten**. Antwortet die Burg nicht, lasst Auenwacht durch die Firewall des Gastgebers.
+4. Sobald beide Banner wehen, beginnt das Spiel. Auch bei offenem Menü läuft im Zweikampf die Zeit weiter. Geht der Kontakt verloren, ruhen nach fünf Sekunden die Waffen. Lädt Euer Gast die Seite neu, ist er sogleich zurück. Sonst bringen ihn Zeichen oder Losung wieder ans Tor. Bleibt die Gegenseite fort, könnt Ihr nach zwei Minuten ununterbrochener Anwesenheit den Sieg beanspruchen.
 
-**Behaltet den Brief im vertrauten Kreis.** Wer den Zugang mit Euch teilt, kann die Botschaften mitlesen. Schließt der Gastgeber das Tor endgültig, endet die Partie für beide. Der Schreiber hält Zweikämpfe nicht fest. Für Spieler in verschiedenen Häusern gibt es noch keinen gemeinsamen Treffpunkt.
+**Behaltet den Brief im vertrauten Kreis.** Wer das Zeichen sieht, kann eintreten. Der Weg über das Zeichen ist verschlüsselt, die getippte Anschrift nicht: Wer den Zugang mit Euch teilt, kann dort mitlesen. Schließt der Gastgeber das Tor endgültig, endet die Partie für beide. Der Schreiber hält Zweikämpfe nicht fest. Für Spieler in verschiedenen Häusern gibt es noch keinen gemeinsamen Treffpunkt.
 
 ## Handgriffe
 

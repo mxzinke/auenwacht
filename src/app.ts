@@ -27,6 +27,7 @@ import {
   desktop,
 } from './engine'
 import type { DirectGame, Letter } from './letters'
+import { Gate, forget, invitation, type Ticket } from './gate'
 import { Edition } from './edition'
 import { Cadence } from './cadence'
 import { Input } from './input'
@@ -117,6 +118,10 @@ export class App {
   status: Frame['status'] | 'disconnected' = 'waiting'
   side = 0
   room = false
+  /** The invitation from the link of a host in the same house. */
+  ticket?: Ticket
+  /** Why the way to that host failed, in one sentence. */
+  gateError = ''
   intro = false
   hasChronicle = false
   /** Whether the next fresh realm is a quiet one. */
@@ -216,6 +221,8 @@ export class App {
   readonly lots = new Lots(this)
   private erase = -1
   private reconnectSince = 0
+  /** The player knows that the host has been silent for long. */
+  stranded = false
   get town() {
     return this.state.towns[this.side]
   }
@@ -298,8 +305,19 @@ export class App {
     progress(1, 'Die Chronik wird geöffnet')
     await nextPaint()
     this.room = await inRoom()
-    const prev = this.room ? LanGame.resume() : null
-    if (prev) {
+    const invited = this.room ? null : invitation()
+    if (invited) this.room = true
+    const prev = this.room && !invited ? LanGame.resume() : null
+    if (invited) {
+      try {
+        if ('error' in invited) throw Error(invited.error)
+        this.ticket = invited.ticket
+        await this.enterGate()
+      } catch (e) {
+        await this.solo('campaign')
+        this.turnedAway(e)
+      }
+    } else if (prev) {
       try {
         await this.connect(prev)
       } catch {
@@ -353,6 +371,13 @@ export class App {
       } else this.pumping ??= window.setInterval(this.pump, 36)
     })
     window.addEventListener('pagehide', () => this.autosave())
+    // An invitation pasted into a tab where the game already runs.
+    window.addEventListener('hashchange', () => {
+      if (!location.hash.startsWith('#gast=')) return
+      this.autosave()
+      passage.free = true
+      location.reload()
+    })
     window.addEventListener('beforeunload', event => {
       if (passage.free || this.net || this.unkept < 1800) return
       this.autosave()
@@ -461,6 +486,7 @@ export class App {
     this.elapsed = s.tick * 0.1
     this.lastFrame = this.lastTime = this.lastChange = this.lastSave = performance.now()
     this.reconnectSince = this.lastPoll = 0
+    this.stranded = false
     if (import.meta.env.DEV) Object.assign(window, { world: this.world, sim: local, s, cat: c })
   }
   /** Quiet troops, if the renderer knows the wish. Older worlds simply do not. */
@@ -500,6 +526,35 @@ export class App {
         throw e
       }
     })
+  }
+  private async enterGate() {
+    const gate = new Gate(this.ticket!)
+    try {
+      await this.connect(await LanGame.enter(gate))
+    } catch (e) {
+      gate.close()
+      throw e
+    }
+  }
+  private async retryGate() {
+    if (!this.ticket || this.busy || this.net) return
+    await this.transition(async () => {
+      try {
+        await this.enterGate()
+      } catch (e) {
+        this.turnedAway(e)
+      }
+    })
+  }
+  private turnedAway(e: unknown) {
+    this.gateError = error(e)
+    this.modal = 'gate'
+  }
+  /** Back to the ordinary game of this browser, with its own chronicle. */
+  private home() {
+    forget()
+    passage.free = true
+    location.replace(location.pathname + location.search)
   }
   private foldLetters() {
     this.draft++
@@ -578,6 +633,10 @@ export class App {
     })
   }
   private async leave() {
+    if (this.ticket) {
+      await this.net?.close()
+      return this.home()
+    }
     await this.transition(async () => {
       await this.net?.close()
       await this.solo('realm', read(AUTO) ?? undefined)
@@ -841,6 +900,7 @@ export class App {
         this.claimIn = f.claim_in
         this.status = f.status
         this.reconnectSince = 0
+        this.stranded = false
         if (f.state.tick !== this.state.tick || changed || f.state.winner !== this.state.winner) this.accept(f.state)
         if (changed || claimChanged) this.hud.draw()
         for (const e of f.errors) this.fail(e)
@@ -860,6 +920,20 @@ export class App {
         if (this.status !== 'disconnected') {
           this.status = 'disconnected'
           this.hud.draw()
+        }
+        // The seat is taken or the host runs another edition. Asking again would not help.
+        if (this.net.refused) {
+          const why = this.net.refused
+          await this.transition(async () => {
+            await this.net?.close()
+            await this.solo('campaign')
+            this.turnedAway(Error(why))
+          })
+          return
+        }
+        if (!this.net.host && now - this.reconnectSince > 30000 && !this.modal && !this.stranded) {
+          this.stranded = true
+          this.show('match')
         }
         if (error(e).includes('Geleitbrief') && !this.net.host) {
           await this.leave()
@@ -2087,6 +2161,18 @@ export class App {
         break
       case 'host':
         await this.host()
+        break
+      case 'gate':
+        if (v === 'retry') await this.retryGate()
+        else this.home()
+        break
+      case 'link':
+        try {
+          await navigator.clipboard.writeText(this.net?.host?.link ?? '')
+          this.hud.notify('Der Link ist abgeschrieben. Schickt ihn Eurem Gast.')
+        } catch {
+          this.hud.notify('Die Abschrift misslang. Zeigt dem Gast das Zeichen.', true)
+        }
         break
       case 'leave':
         await this.leave()

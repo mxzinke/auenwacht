@@ -10,7 +10,7 @@ import { once } from 'node:events'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { extname, join, normalize, sep } from 'node:path'
 import assert from 'node:assert/strict'
 import { publicKeyText, signText } from '../desktop/minisign.mjs'
 import { Edition, FILES, RELEASES, compare, pick, verifyFile } from '../desktop/update.mjs'
@@ -92,9 +92,24 @@ async function seal() {
   console.log('Siegel geprüft: gut, fremd, falsche Version, abgeschnitten, Kommentar, Feed und Zwischenspeicher.')
 }
 
+// --- The game's https page, here from localhost, which is a secure origin too.
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' }
+const site = createServer((req, res) => {
+  const root = join(process.cwd(), 'dist')
+  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname)
+  const file = normalize(join(root, path.endsWith('/') ? path + 'index.html' : path))
+  if (!file.startsWith(root + sep) || !existsSync(file)) return res.writeHead(404).end()
+  res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' })
+  res.end(readFileSync(file))
+}).listen(0, '127.0.0.1')
+await once(site, 'listening')
+const pages = 'http://127.0.0.1:' + site.address().port + '/'
+
 // --- The program itself.
 
 const env = {
+  AUENWACHT_SEITE: pages,
   ...process.env,
   HOME: join(work, 'home'),
   XDG_DATA_HOME: join(work, 'share'),
@@ -176,22 +191,23 @@ async function duel(book) {
   await button(page, 'truce:0').click()
   await button(page, 'host').click()
   await expect(page.locator('#dialog')).toContainText('Einladungsbrief', opts)
-  const url = (await page.locator('#dialog .address b').first().textContent()).trim()
+  const short = (await page.locator('#dialog .address b').first().textContent()).trim()
+  const link = await page.locator('#dialog .cipher.wide').getAttribute('data-link')
   const code = (await page.locator('#dialog .password b').textContent()).trim()
-  assert.match(url, /^http:\/\/[\d.]+:\d+\/$/)
+  assert.match(short, /^[\d.]+:\d+$/)
+  assert(link.startsWith(pages + '#gast='), link)
   assert.notEqual(hosts(), '')
-  // WebGPU wants a secure context, and http://<address> is none.
-  const guest = await chromium.launch({
-    executablePath: chrome,
-    args: [...software, '--disable-dev-shm-usage', '--unsafely-treat-insecure-origin-as-secure=' + url.slice(0, -1)],
-  })
+  // The guest types the short address, names the code and continues on the
+  // https page, from where the data channel leads back to the host.
+  const guest = await chromium.launch({ executablePath: chrome, args: [...software, '--disable-dev-shm-usage'] })
   try {
     const red = await guest.newPage({ viewport: { width: 960, height: 620 } })
     await red.addInitScript(() => localStorage.setItem('auenwacht.blind', '1'))
-    await red.goto(url)
-    await expect(red.locator('#splash')).toBeHidden(opts)
+    await red.goto('http://' + short + '/')
     await red.getByLabel('Losung', { exact: true }).fill(code)
     await red.getByRole('button', { name: 'Eintritt erbitten' }).click()
+    await red.waitForURL(pages, opts)
+    await expect(red.locator('#splash')).toBeHidden(opts)
     await expect(red.locator('#dialog')).toBeHidden(opts)
     await expect(page.locator('#dialog')).toBeHidden(opts)
     await expect(red.locator('#realm')).toContainText('Rot')
@@ -200,7 +216,7 @@ async function duel(book) {
     await button(red, 'troops').click()
     await button(red, 'form:shield').click()
     await expect(button(red, 'form:shield')).toHaveClass(/lit/, opts)
-    console.log('Zweikampf über', url, '· der Gast aus dem zweiten Browser ist eingetreten.')
+    console.log('Zweikampf über', short, '· der Gast kam über die https-Seite und den Datenkanal.')
   } finally {
     await guest.close()
   }
@@ -229,6 +245,7 @@ try {
   await tauri(book)
   console.log('Die Fassung für daheim hat alle Proben bestanden.')
 } finally {
+  site.close()
   for (const child of running) child.kill('SIGKILL')
   rmSync(work, { recursive: true, force: true })
 }

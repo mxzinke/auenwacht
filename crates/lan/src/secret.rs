@@ -16,6 +16,30 @@ pub fn new_code() -> Result<String, String> {
         .collect())
 }
 
+/// ICE-Zugang für den Link: `ufrag` mit 8 und `pwd` mit 24 Zeichen, also 120
+/// Bit. Der Browser zeigt `pwd` nie im Netz, er signiert damit nur.
+pub fn new_ice() -> Result<(String, String), String> {
+    let text = |bytes: &[u8]| -> String {
+        bytes
+            .iter()
+            .map(|b| char::from(ICE_ALPHABET[usize::from(b % 32)]))
+            .collect()
+    };
+    Ok((text(&random::<8>()?), text(&random::<24>()?)))
+}
+
+/// Klein geschrieben, damit niemand den Link mit der Losung verwechselt.
+const ICE_ALPHABET: &[u8; 32] = b"abcdefghijkmnpqrstuvwxyz23456789";
+
+/// Vergleicht ohne früh abzubrechen, damit die Dauer nichts verrät.
+pub fn same(a: &str, b: &str) -> bool {
+    a.len() == b.len()
+        && a.bytes()
+            .zip(b.bytes())
+            .fold(0, |acc, (x, y)| acc | (x ^ y))
+            == 0
+}
+
 /// Gleicht Eingaben wie `abc-def` oder `ABC DEF` an die erzeugte Form an.
 pub fn normalize_code(input: &str) -> String {
     input

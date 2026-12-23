@@ -16,12 +16,12 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 #[cfg(feature = "embed")]
 use rust_embed::RustEmbed;
-use serde::Deserialize;
 use tower_http::timeout::TimeoutLayer;
 
+use crate::api::{self, Route};
 use crate::error::ApiError;
 use crate::network;
-use crate::room::{JoinReply, MAX_REQUEST_BYTES, Room};
+use crate::room::{MAX_REQUEST_BYTES, Room};
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -89,6 +89,7 @@ pub fn router(room: SharedRoom) -> Router {
         .route("/api/room", get(room_info))
         .route("/api/join", post(join))
         .route("/api/frame", post(frame))
+        .route("/api/invite", post(invite))
         .route("/api/{*rest}", get(unknown_api).post(unknown_api))
         .route("/", get(index))
         .route("/{*path}", get(file))
@@ -101,49 +102,44 @@ pub fn router(room: SharedRoom) -> Router {
         .layer(middleware::from_fn(guard))
 }
 
-/// Führt `action` auf der Sitzung aus. Ein Absturz der Engine vergiftet die
-/// Sperre, danach bekommt jeder Spieler diese Meldung statt eines Hängers.
-pub fn with_room<T>(
-    room: &Mutex<Room>,
-    action: impl FnOnce(&mut Room) -> Result<T, ApiError>,
-) -> Result<T, ApiError> {
-    let mut room = room.lock().map_err(|_| {
-        ApiError::new(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "Der Bote ist ausgeblieben. Ladet Euren Gast erneut ein.",
-        )
-    })?;
-    action(&mut room)
-}
-
 async fn room_info() -> Json<serde_json::Value> {
     Json(serde_json::json!({ "lan": true }))
-}
-
-#[derive(Deserialize)]
-struct JoinRequest {
-    code: String,
 }
 
 async fn join(
     State(room): State<SharedRoom>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     body: Result<String, StringRejection>,
-) -> Result<Json<JoinReply>, ApiError> {
-    let request: JoinRequest = serde_json::from_str(&body.map_err(unreadable)?)
-        .map_err(|_| ApiError::new(StatusCode::BAD_REQUEST, "Nennt die Losung."))?;
-    with_room(&room, |room| {
-        room.join(&request.code, peer.ip(), Instant::now())
-    })
-    .map(Json)
+) -> Result<Response, ApiError> {
+    call(&room, Route::Join, peer, body)
 }
 
 async fn frame(
     State(room): State<SharedRoom>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    body: Result<String, StringRejection>,
+) -> Result<Response, ApiError> {
+    call(&room, Route::Frame, peer, body)
+}
+
+/// For a guest who typed the short address: the code buys the link to the
+/// https page, where WebGPU works.
+async fn invite(
+    State(room): State<SharedRoom>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    body: Result<String, StringRejection>,
+) -> Result<Response, ApiError> {
+    call(&room, Route::Invite, peer, body)
+}
+
+fn call(
+    room: &SharedRoom,
+    route: Route,
+    peer: SocketAddr,
     body: Result<String, StringRejection>,
 ) -> Result<Response, ApiError> {
     let body = body.map_err(unreadable)?;
-    let reply = with_room(&room, |room| room.frame(&body, Instant::now()))?;
+    let reply = api::answer(room, route, &body, peer.ip(), Instant::now())?;
     Ok(([(header::CONTENT_TYPE, "application/json")], reply).into_response())
 }
 

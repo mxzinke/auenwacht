@@ -1,6 +1,9 @@
 //! Gastgeber für Auenwacht-Partien im lokalen Netzwerk. Siehe `README.md`.
 
+mod api;
+mod crypto;
 mod delta;
+mod direct;
 mod error;
 mod network;
 mod room;
@@ -15,7 +18,8 @@ use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 use tokio::time::MissedTickBehavior;
 
-use axum::serve::ListenerExt;
+pub use api::{PROTOCOL, edition};
+use axum::{http::Uri, serve::ListenerExt};
 use room::Room;
 use server::SharedRoom;
 pub use server::use_pages;
@@ -25,6 +29,36 @@ const PREFERRED_PORT: u16 = 28470;
 const TICK: Duration = Duration::from_millis(100);
 const HINT: &str =
     "Spielt daheim im vertrauten Kreis. Wer mit Euch den Zugang teilt, kann die Briefe mitlesen.";
+/// The game's https page. Guests open it with the room in the fragment.
+const PAGES: &str = "https://mxzinke.github.io/auenwacht/";
+
+/// Base address of the game's pages for guest links. `AUENWACHT_SEITE` points
+/// elsewhere for tests, for example to `http://localhost:4173/`, which
+/// browsers also count as a secure origin.
+pub fn pages() -> String {
+    std::env::var("AUENWACHT_SEITE")
+        .ok()
+        .and_then(|given| page(&given))
+        .unwrap_or_else(|| PAGES.to_owned())
+}
+
+/// A secure origin without credentials, query or fragment.
+fn page(given: &str) -> Option<String> {
+    if given.len() > 200 || given.contains('#') {
+        return None;
+    }
+    let uri: Uri = given.parse().ok()?;
+    let authority = uri.authority()?;
+    let secure = match uri.scheme_str()? {
+        "https" => true,
+        "http" => matches!(authority.host(), "localhost" | "127.0.0.1"),
+        _ => false,
+    };
+    if !secure || authority.as_str().contains('@') || uri.query().is_some() {
+        return None;
+    }
+    Some(format!("{}/", given.trim_end_matches('/')))
+}
 
 /// Eine offene Partie. `Drop` schließt den Port und beendet den Server-Thread.
 pub struct Host {
@@ -32,6 +66,8 @@ pub struct Host {
     port: u16,
     code: String,
     host_key: String,
+    /// The guest's link to the https page, if a UDP port could be opened.
+    link: Option<String>,
     stop: Option<oneshot::Sender<()>>,
     thread: Option<JoinHandle<()>>,
 }
@@ -58,16 +94,23 @@ impl Host {
         let code = secret::new_code()?;
         let host_key = secret::new_key()?;
         let game = auenwacht_engine::Game::duel_with(land, seconds, banners);
-        let room = Room::new(
+        let mut room = Room::new(
             Box::new(game),
             code.clone(),
             host_key.clone(),
             Instant::now(),
         );
-        let room = Arc::new(Mutex::new(room));
 
         let (listener, port) = listen()
             .map_err(|_| "Der Bote findet keinen Weg. Prüft den Zugang daheim.".to_owned())?;
+        let gate = direct::Gate::open(&network::lan_addresses(), port)?;
+        let link = gate
+            .as_ref()
+            .map(|gate| format!("{}#gast={}", pages(), gate.token()));
+        if let (Some(gate), Some(link)) = (&gate, &link) {
+            room.admit(gate.password().to_owned(), link.clone());
+        }
+        let room = Arc::new(Mutex::new(room));
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -82,6 +125,7 @@ impl Host {
                     tokio::select! {
                         _ = stopped => {}
                         () = run_clock(&shared) => {}
+                        () = open_gate(gate, shared.clone()) => {}
                         result = serve(listener, shared.clone()) => {
                             if result.is_err() {
                                 eprintln!("Der Herold musste den Zweikampf abbrechen.");
@@ -97,13 +141,14 @@ impl Host {
             port,
             code,
             host_key,
+            link,
             stop: Some(stop),
             thread: Some(thread),
         })
     }
 
-    /// Zugangsdaten als JSON: `{urls, code, hostKey, hint}`. Ohne Netzwerk ist
-    /// `urls` leer.
+    /// Zugangsdaten als JSON: `{urls, code, hostKey, hint, link}`. Ohne
+    /// Netzwerk ist `urls` leer und `link` null.
     pub fn info(&self) -> String {
         let urls: Vec<String> = network::lan_addresses()
             .into_iter()
@@ -114,13 +159,22 @@ impl Host {
             "code": self.code,
             "hostKey": self.host_key,
             "hint": HINT,
+            "link": self.link,
         })
         .to_string()
     }
 
+    /// Link zur https-Seite für den Gastgeber selbst, mit seinem Schlüssel.
+    /// So spielt auch der erste Platz über den Datenkanal, von jedem Gerät im Haus.
+    pub fn host_link(&self) -> Option<String> {
+        self.link
+            .as_ref()
+            .map(|link| format!("{link}:{}", self.host_key))
+    }
+
     /// Wie `POST /api/frame`, nur ohne Umweg über das Netzwerk.
     pub fn frame(&self, request: &str) -> Result<String, String> {
-        server::with_room(&self.room, |room| room.frame(request, Instant::now()))
+        api::with_room(&self.room, |room| room.frame(request, Instant::now()))
             .map_err(|error| error.message)
     }
 
@@ -164,6 +218,15 @@ async fn serve(listener: TcpListener, room: SharedRoom) -> std::io::Result<()> {
     axum::serve(listener, app).await
 }
 
+/// The data channel for guests on the https page. Should it ever end, HTTP
+/// and the clock carry on.
+async fn open_gate(gate: Option<direct::Gate>, room: SharedRoom) {
+    if let Some(gate) = gate {
+        gate.run(room).await;
+    }
+    std::future::pending().await
+}
+
 /// Taktet die Partie. Nach einem Aussetzer, etwa im Ruhezustand, holt sie die
 /// verpasste Zeit nicht nach.
 async fn run_clock(room: &Mutex<Room>) {
@@ -173,6 +236,37 @@ async fn run_clock(room: &Mutex<Room>) {
         interval.tick().await;
         if let Ok(mut room) = room.lock() {
             room.tick(Instant::now());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::page;
+
+    #[test]
+    fn guests_are_only_sent_to_secure_pages() {
+        for (given, address) in [
+            ("https://burg.example/spiel", "https://burg.example/spiel/"),
+            ("https://burg.example/", "https://burg.example/"),
+            ("http://localhost:4173", "http://localhost:4173/"),
+            ("http://127.0.0.1:4173/", "http://127.0.0.1:4173/"),
+        ] {
+            assert_eq!(page(given).as_deref(), Some(address), "{given}");
+        }
+        for given in [
+            "",
+            "burg.example",
+            "http://burg.example/",
+            "http://localhost:4173@burg.example/",
+            "http://localhost.burg.example/",
+            "https://ich@burg.example/",
+            "https://burg.example/?a=1",
+            "https://burg.example/#gast=1",
+            "ftp://localhost/",
+            "https://burg example/",
+        ] {
+            assert_eq!(page(given), None, "{given}");
         }
     }
 }

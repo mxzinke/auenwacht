@@ -1,4 +1,5 @@
 import { patched, type Patch } from './patch'
+import type { ChannelError, Gate } from './gate'
 import type { State, Catalog, Command, Land, Mode, Building, Goods, Kind, Point, Stake } from './state'
 
 /** The narrow bridge of the desktop app (desktop/preload.cjs). A browser has none. */
@@ -26,6 +27,8 @@ export interface Host {
   urls: string[]
   hostKey: string
   hint: string
+  /** The guest's link to the game's https page, if the host found a network. */
+  link?: string | null
 }
 export interface Frame {
   side: number
@@ -131,6 +134,10 @@ export interface Match {
   readonly eager?: boolean
   readonly host?: Host
   readonly direct?: boolean
+  /** Over the data channel from the game's https page. */
+  readonly gated?: boolean
+  /** Why the host will not answer this seat again, if it said so. */
+  readonly refused?: string
   send(order: LanCommand): void
   poll(): Promise<Frame>
   close(): Promise<void>
@@ -142,9 +149,12 @@ export class LanGame implements Match {
   private queue: LanCommand[] = []
   /** The last state and its number. The host then only tells what changed. */
   private known?: { version: number; state: State }
+  /** Orders went down with an old seat key. */
+  private dropped = false
   private constructor(
     private key: string,
-    readonly host?: Host
+    readonly host?: Host,
+    private gate?: Gate
   ) {}
   static async open(land: Land, seconds: number, banners: boolean) {
     const info: Host = JSON.parse(await invoke<string>('host_start', { land, seconds, banners }))
@@ -154,6 +164,23 @@ export class LanGame implements Match {
     const { key } = await post<{ key: string }>('join', { code })
     sessionStorage.setItem('auen.room', key)
     return new LanGame(key)
+  }
+  /** The same requests as over HTTP, through the data channel. The seat key
+   * stays in the tab, so a reload returns to the same seat. */
+  static async enter(gate: Gate) {
+    const key = gate.ticket.key ?? (await LanGame.sit(gate))
+    return new LanGame(key, undefined, gate)
+  }
+  private static async sit(gate: Gate) {
+    const { key } = await gate.request<{ key: string }>('join', { code: gate.ticket.pwd })
+    gate.keep(key)
+    return key
+  }
+  get gated() {
+    return !!this.gate
+  }
+  get refused() {
+    return this.gate?.refused
   }
   static resume() {
     const secret = new URLSearchParams(location.hash.slice(1)).get('host')
@@ -176,17 +203,44 @@ export class LanGame implements Match {
     const request = { key: this.key, have: this.known?.version, ...(this.pending ?? { seq: 0, commands: [] }) }
     const reply: Reply = this.host
       ? JSON.parse(await invoke<string>('host_frame', { request: JSON.stringify(request) }))
-      : await post<Reply>('frame', request)
+      : this.gate
+        ? await this.through(this.gate, request)
+        : await post<Reply>('frame', request)
     const state = reply.state ?? (reply.patch ? patched(this.known!.state, reply.patch) : this.known!.state)
     this.known = { version: reply.version, state }
     const frame: Frame = { ...reply, state }
     this.seq = frame.ack
     if (this.pending && frame.ack >= this.pending.seq) this.pending = undefined
     else if (!this.pending) frame.errors = []
+    if (this.dropped) frame.errors = ['Der letzte Befehl ging mit dem Boten verloren. Gebt ihn neu.']
+    this.dropped = false
     return frame
+  }
+  /** A seat lost after a long absence is taken again with the link's password.
+   * Orders sent under the old key may have been carried out already, so they
+   * are not sent twice. */
+  private async through(gate: Gate, request: object) {
+    try {
+      return await gate.request<Reply>('frame', request)
+    } catch (e) {
+      if ((e as ChannelError).status !== 401) throw e
+      this.known = undefined
+      this.dropped ||= !!this.pending
+      this.pending = undefined
+      gate.keep(undefined)
+      try {
+        this.key = await LanGame.sit(gate)
+      } catch (taken) {
+        if ((taken as ChannelError).status === 409) gate.refuse((taken as Error).message)
+        throw taken
+      }
+      this.seq = 0
+      return gate.request<Reply>('frame', { key: this.key, seq: 0, commands: [] })
+    }
   }
   async close() {
     if (this.host) await invoke('host_close')
+    else if (this.gate) this.gate.close()
     else sessionStorage.removeItem('auen.room')
   }
 }

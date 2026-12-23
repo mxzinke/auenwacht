@@ -25,7 +25,7 @@ scripts/windows-bundle.sh    # .zip für Windows x64, braucht gcc-mingw-w64-x86-
 xvfb-run -a node tests/desktop.mjs
 ```
 
-Die Probe startet die gebaute App mit SwiftShader, beginnt eine Partie, speichert, beendet und öffnet sie wieder. Sie eröffnet einen Zweikampf, lässt einen zweiten Browser beitreten und prüft, dass der Gastgeber mit der App endet. Dazu kommen die Siegel des Herolds mit einem eigenen Probeschlüssel. Ein Pfad als Argument prüft eine andere Datei, etwa `/usr/bin/auenwacht` nach dem Einrichten des `.deb`. Die Windows-Fassung ist ungeprüft.
+Die Probe startet die gebaute App mit SwiftShader, beginnt eine Partie, speichert, beendet und öffnet sie wieder. Sie eröffnet einen Zweikampf, lässt einen zweiten Browser über die kurze Anschrift, die Losung und den Datenkanal beitreten und prüft, dass der Gastgeber mit der App endet. Dazu kommen die Siegel des Herolds mit einem eigenen Probeschlüssel. Ein Pfad als Argument prüft eine andere Datei, etwa `/usr/bin/auenwacht` nach dem Einrichten des `.deb`. Die Windows-Fassung ist ungeprüft.
 
 ### Gemeinsames Mac-Paket für Intel und Apple Silicon
 
@@ -65,7 +65,7 @@ scripts/linux-bundle.sh && xvfb-run -a node tests/desktop.mjs
 * Der gesonderte Langtest vergleicht 191 520 Paarungen gespiegelter Bauplätze in beiden Landschaften. Für mögliche Regeln zu Land, Sieg und Nachschub siehe [crates/engine/tests](../crates/engine/tests).
 * Die Prüfungen im Browser reichen vom ersten Bauauftrag bis zur Wiederkehr ohne Netz. Sie benutzen die gebaute Fassung. Wenn die Datei für den Gastgeber fehlt, wird die Zweikampfprobe übersprungen.
 * Der Test mit zwei getrennten Netzen läuft unter Linux mit unprivilegierten Benutzer- und Netzwerk-Namensräumen, iproute2 und util-linux. Ruft nach dem Bau **`scripts/test-duel.sh`** auf. Zwei Chromium-Prozesse spielen die Bannerwacht über ein isoliertes Leitungspaar ohne Weg ins Internet bis zum Sieg. Die Probe unterbricht unterwegs die Verbindung und vergleicht am Ende beide Chroniken. Sie verändert die Anschlüsse des Rechners nicht.
-* Mit `DEMO_URL=https://mxzinke.github.io/auenwacht/ npx playwright test tests/game.spec.ts` lässt sich dieselbe Einzelspielerprobe auf der veröffentlichten Ausgabe ausführen. Für lokale Proben kann `CHROMIUM` den Pfad zum Browser und `AUENWACHT_HOST` die Datei des Gastgebers vorgeben.
+* Mit `DEMO_URL=https://mxzinke.github.io/auenwacht/ npx playwright test tests/game.spec.ts` lässt sich dieselbe Einzelspielerprobe auf der veröffentlichten Ausgabe ausführen. Für lokale Proben kann `CHROMIUM` den Pfad zum Browser und `AUENWACHT_HOST` die Datei des Gastgebers vorgeben. `AUENWACHT_SEITE` lenkt die Links des Gastgebers von GitHub Pages auf eine andere Seite, etwa `http://127.0.0.1:4173/`.
 
 ## Bilder und Belege
 
