@@ -196,6 +196,13 @@ void main(){
   vec3 veil=uMist*(.72+.28*air.g)+uSunlight*glare*air.g;
   veil+=vec3(.9,.82,.6)*uCover.w*.3*stripe(vec3(ray.x,.02,ray.z))*smoothstep(40.,160.,len);
   c=mix(c,veil,mist);
+  #ifdef HAZE
+  // A low sun finds dust in the driest air. Crowns and gables cut it into
+  // shafts, clearest when looking towards the light.
+  float slant=smoothstep(.66,.26,uSun.y)*smoothstep(.0,.08,uSun.y)*(1.-uNight)*(1.-.75*uCover.y);
+  float dust=(1.-exp(-min(len,70.)*.012))*slant*(1.-.8*clearing);
+  c=c*(1.-.16*dust)+uSunlight*dust*air.g*(.028+.3*pow(facing,3.)+.35*pow(facing,16.));
+  #endif
   #ifdef OUTLINE
   vec4 o=outline(z);
   c=mix(c,o.rgb,o.a*(1.-.55*mist));

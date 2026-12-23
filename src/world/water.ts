@@ -4,6 +4,7 @@ import type { Land } from './land'
 import { mirrorLayer } from './visibility'
 import { tau, Random } from './random'
 import { skyDome, type Air } from './air'
+import { gustField } from './climate'
 
 /** One seamless field of wave derivatives. Two rotated readings at distinct
  * speeds give a changing normal without evaluating a noise stack per pixel. */
@@ -87,12 +88,13 @@ export function water(land: Land, air: Air, seed?: ReturnType<typeof waterSeed>)
     vertexShader: `
     attribute float depth;
     uniform float uTime,uDetail;
+    uniform vec4 uWind;
     varying float vDepth;
     varying vec3 vSurface;
     void main(){
       vSurface=position;
       float breeze=sin(position.x*1.217+position.z*2.7-uTime*1.43)+.58*sin(position.z*4.77-uTime*1.7);
-      float y=.014*breeze*smoothstep(.03,.87,depth)*min(1.,uDetail*.53);
+      float y=(.008+.022*uWind.z)*breeze*smoothstep(.03,.87,depth)*min(1.,uDetail*.53);
       vSurface.y+=y;
       vDepth=depth+y;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(vSurface,1.);
@@ -102,6 +104,7 @@ export function water(land: Land, air: Air, seed?: ReturnType<typeof waterSeed>)
     uniform mat4 uMirror;
     uniform vec4 uBounds;
     uniform vec4 uCover;
+    ${gustField}
     uniform vec3 uSun,uSunlight,uMist;
     uniform vec2 uFar;
     uniform float uLight,uTime,uDetail,uReflect,uNight,uRain;
@@ -156,7 +159,12 @@ export function water(land: Land, air: Air, seed?: ReturnType<typeof waterSeed>)
       eye=normalize(eye);
       float t=uTime;
       vec2 current=vec2(1.,.32);
-      float gust=.43+.57*smoothstep(-.77,.91,sin(dot(p,vec2(.254,.107))-2.35*t));
+      // Cat's paws: the wind roughens the lake in patches that travel with it.
+      // Between them, and on a still morning, it lies smooth like glass.
+      float blow=smoothstep(.05,.75,uWind.z);
+      // The front is the one that bends the grass; the noise frays its edge.
+      float front=gustAt(p),paws=max(front*.8,pawsAt(p,front))+.7*(texture2D(uClouds,p*.031-current*t*.004).g-.5);
+      float gust=mix(.14,.7,blow)+(.35+.75*blow)*smoothstep(.42,.72,paws);
       float relief=smoothstep(.01,.71,vDepth);
       float clear=1.-smoothstep(27.,98.,distanceToEye);
       vec4 a=texture2D(uWaves,mat2(.79,.613,-.613,.79)*(p*.065-current*.046*t));
@@ -165,8 +173,13 @@ export function water(land: Land, air: Air, seed?: ReturnType<typeof waterSeed>)
       if(uDetail>1.5){
         vec4 c=texture2D(uWaves,p*vec2(.274,.346)-vec2(.131,.072)*t+(a.xy-.5)*.032);
         ripples+=(c.rg-.5)*.321*clear;
+        // Short chop runs before the wind, its crests lying across it.
+        vec2 run=vec2(dot(p,uWind.xy),dot(p,vec2(-uWind.y,uWind.x)));
+        vec4 chop=texture2D(uWaves,run*vec2(.62,.21)-vec2(uWind.w*.21,0.)+(b.xy-.5)*.06);
+        vec2 shove=(chop.rg-.5)*clear*smoothstep(.3,1.3,gust)*1.3;
+        ripples+=uWind.xy*shove.x+vec2(-uWind.y,uWind.x)*shove.y;
       }
-      vec2 drift=ripples*(.068+.073*gust)*(.56+.44*relief);
+      vec2 drift=ripples*(.045+.12*gust)*(.56+.44*relief);
       vec3 normal=normalize(vec3(drift.x,1.,drift.y));
       vec3 ray=reflect(-eye,normal);
       float fresnel=pow(1.-clamp(dot(eye,normal),.0,1.),3.);
@@ -204,11 +217,14 @@ export function water(land: Land, air: Air, seed?: ReturnType<typeof waterSeed>)
       float gleam=max(0.,dot(reflect(-eye,facet),uSun));
       float road=pow(gleam,340.)*5.5+pow(gleam,38.)*.3;
       colour+=uSunlight*road*(.35+.65*clear)*(1.-uNight*.55)*(.3+.7*uLight);
-      // Small scraps of foam survive on exposed gravel, never a full ring.
+      // Small waves run up the gravel and leave a torn seam of foam behind.
       float lace=texture2D(uClouds,p*.107+drift*.29).g;
-      float torn=smoothstep(.57,.76,lace+.18*(a.z-.5));
-      float hem=1.-smoothstep(.0,.061,abs(depth-.09-.08*(b.z-.5)));
-      colour=mix(colour,vec3(.46,.51,.45)*uLight,hem*torn*.34);
+      float torn=smoothstep(.5,.72,lace+.18*(a.z-.5));
+      float swash=fract(t*.16+lace*1.7);
+      float reach=mix(.24,.035,smoothstep(0.,.7,swash));
+      float hem=(1.-smoothstep(.0,.05,abs(depth-reach-.05*(b.z-.5))))*(1.-smoothstep(.55,1.,swash));
+      hem=max(hem*(.35+.65*blow),(1.-smoothstep(.0,.05,abs(depth-.05)))*.5);
+      colour=mix(colour,vec3(.62,.68,.66)*uLight,hem*torn*.62);
       if(uRain>.02)colour+=uMist*rings(p,t)*uRain*.34*clear;
       colour=mix(colour,uMist,smoothstep(uFar.x,uFar.y,distanceToEye));
       gl_FragColor=vec4(colour,.92);

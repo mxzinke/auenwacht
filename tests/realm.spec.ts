@@ -614,3 +614,28 @@ test('Die Einladung ins Buch wahrt die eigene Burg und lässt sich ausschlagen',
   await expect(page.locator('#shade')).toBeHidden()
   expect(faults).toEqual([])
 })
+
+test('Bauplatz · der Vogt findet das Wasser, und ein ungenauer Klick rastet ein', async ({ page }) => {
+  await page.goto('./?land=415397')
+  await shown(page)
+  await button(page, 'enter').click()
+  await button(page, 'pause').click()
+  // The hut is not on the shelf yet. The hunger card would offer the same order.
+  await page.evaluate(() => {
+    const b = document.createElement('button')
+    b.dataset.do = 'build-at:fisher'
+    b.id = 'probe'
+    document.querySelector('#dock')!.append(b)
+  })
+  await page.locator('#probe').dispatchEvent('click')
+  await expect(page.locator('#tools')).toContainText('Fischer')
+  await expect(button(page, 'build-here')).toBeEnabled({ timeout: 20000 * patience })
+  const plan = await page.locator('#tools').textContent()
+  // Another tap goes on to another bank.
+  await button(page, 'lead').click()
+  await expect(button(page, 'build-here')).toBeEnabled({ timeout: 20000 * patience })
+  expect(await page.locator('#tools').textContent()).toBe(plan)
+  await button(page, 'build-here').click()
+  const s = await saved(page)
+  expect(s.towns[0].buildings.map(b => b?.kind)).toEqual(['castle', 'fisher'])
+})

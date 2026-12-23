@@ -54,7 +54,7 @@ import { SunShade } from './shade'
 import { Air, weather } from './air'
 import { Weather } from './weather'
 import { Motes } from './motes'
-import { Climate, annual } from './climate'
+import { Climate, annual, type Forecast } from './climate'
 import { Lightning } from './lightning'
 import { blocksSight } from './roofSight'
 import { Roofline } from './roofline'
@@ -1388,7 +1388,7 @@ export class World {
   }
   private lastLight = ''
   /** Fixed weather for pictures and tests. */
-  forecast?: { cloud: number; rain: number; wet: number }
+  forecast?: Forecast
   /** The season as a continuous number: 0 on the first day of spring, 4 a
    * year later. Light, haze and ground follow it without a step. */
   calendar = 0.5

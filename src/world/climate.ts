@@ -99,6 +99,9 @@ export function gustAt(wind: T.Vector4, x: number, z: number) {
   return smooth(clamp((v + 0.6) / 1.7))
 }
 
+/** A sky set by hand, for duels and pictures. */
+export type Forecast = { cloud: number; rain: number; wet: number; wind?: number }
+
 /** The weather of the scene, derived from the rules' sky and the calendar.
  * Everything except the slow drying of the ground follows from the state
  * alone, so a game loaded in deep winter shows its snow at once. */
@@ -162,7 +165,7 @@ export class Climate {
     season: number,
     phase: number,
     sky: Sky | undefined,
-    forecast: { cloud: number; rain: number; wet: number } | undefined,
+    forecast: Forecast | undefined,
     time: number,
     calm: boolean
   ) {
@@ -230,7 +233,7 @@ export class Climate {
       this.bow = jump ? bow : this.bow + clamp(bow - this.bow, -dt / 150, dt / 150)
     } else {
       this.bow = 0
-      const f = forecast ?? { cloud: 0.1, rain: 0, wet: 0 }
+      const f: Forecast = forecast ?? { cloud: 0.1, rain: 0, wet: 0 }
       const frozen = frost(season + phase) > 0.5
       this.kind = f.rain > 0.05 ? (frozen ? 'snow' : 'rain') : f.cloud > 0.5 ? 'clouds' : 'clear'
       this.cloud = f.cloud
@@ -239,7 +242,7 @@ export class Climate {
       this.heavy = 0.4
       this.dark = 0.16 * f.rain
       this.fog = 0.1 * f.rain
-      this.wind = 0.15 + 0.2 * f.rain
+      this.wind = f.wind ?? 0.15 + 0.2 * f.rain
       if (forecast) this.wet = f.wet
       this.strokes.length = 0
       this.flash = this.glow = this.dip = 0

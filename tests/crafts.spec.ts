@@ -95,7 +95,7 @@ test('Fehdebrief · Bildnis, Spruch, Forderung und eine kurze Antwort', async ({
   await expect(letter).toBeHidden()
   const chip = page.locator('.feud-chip')
   await expect(chip).toBeVisible()
-  await expect(chip).toContainText(/rüstet zur Fehde|lagert an der Straße/)
+  await expect(chip).toContainText(/Lager in|Aufbruch in/)
   await button(page, 'pause').click()
   const state = await saved(page)
   expect(state.realm?.feuds.current?.defied).toBe(true)
