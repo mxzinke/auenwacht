@@ -14,7 +14,7 @@ Kein Konto, keine Installation. Die Browserfassung lässt sich als App ablegen u
 
 * **Jede Partie ein eigenes Land.** Ein Same zeichnet Seen, Berge, Wälder und Wege neu, vom Seenland bis zur Felsenmark. Gefällt Euch eine Mark, gebt ihre Nummer an Freunde weiter.
 * **Ein Land, das lebt.** Tage und Jahreszeiten ziehen von selbst vorbei. Es regnet, schneit und dampft morgens über dem See. Das Datum steht oben, mehr müsst Ihr darüber nicht wissen.
-* **Leute mit Namen.** Klickt jemanden an. Der Müller, die Marktfrau und der Wachmann haben eigene Berufe, eigene Launen und eine eigene Stimme. Die Hühner auch.
+* **Leute mit Namen.** Klickt jemanden an. Der Müller, die Marktfrau und der Wachmann haben eigene Berufe, eigene Launen und immer etwas zu sagen. Die Hühner auch.
 * **Ein Vogt, der Euch den Alltag abnimmt.** Er stellt die Wache auf, erledigt einfache Bitten und kauft vor dem Winter ein. Euch bleiben die Entscheidungen, die zählen: Urteile, Bündnisse, Hochzeiten und der Bau.
 * **Vom Fels zum Schwert.** Steinmetze hauen Quader, Bergleute folgen der Ader, Köhler und Schmelzer machen daraus Eisen, Kupfer und Silber. Für Kirche und Münster ernennt Ihr einen Baumeister und seht dem Bau beim Wachsen zu.
 * **Bier, Wein und warme Kleider.** Hopfen, Reben und Schafe folgen den Jahreszeiten. Brauer, Winzer, Gerber und Weberinnen machen daraus, was Schenke, Reiter und Winter brauchen. Ein Teil davon darf auch der Feind trinken, am besten kurz vor dem Angriff.
