@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { type Catalog, type Point, type State, type Building, built, clamp, mix, radius } from '../state'
-import { paintKit, heraldry, surfaceLevel, surfacesOf, glassOf } from './materials'
+import { paintKit, heraldry, surfaceLevel, surfacesOf, glassOf, wardrobe, type Cover } from './materials'
 import { bridge, boundary } from './castle'
 import { ramparts, wearOf, type Rampart } from './rampart'
 import { wallPick } from './wallPicks'
@@ -897,6 +897,7 @@ export class World {
     const programs = Promise.all([
       this.renderer.compileAsync(this.scene, this.camera),
       this.renderer.compileAsync(empty, this.camera),
+      this.rehearse(),
     ])
     block.dispose()
     instanced.dispose()
@@ -1317,17 +1318,32 @@ export class World {
     this.shade.layers.enable(sunLayer)
     if (this.detail.shade >= 2 || !this.pass.software) this.shade.layers.enable(1)
     this.shade.casting = this.detail.shade >= 2 || !this.pass.software
+    this.shade.restless = this.pass.temporal
     this.shade.slices = this.pass.software ? 1 : 6
     this.landscape.terrain.castShadow = this.detail.shade > 1
     this.paints.sway.value = [0, 0.32, 0.71, 1][this.detail.flora]
     this.shade.touch(true)
     this.material.map!.anisotropy = this.pass.software ? 1 : [1, 2, 4, 8][this.detail.craft]
     this.material.map!.needsUpdate = true
-    surfaceLevel(this.material, this.detail.craft, this.pass.software, this.plinth)
+    this.dress()
     this.landscape.detail.value = this.detail.flora
     this.landscape.fine.anisotropy = this.pass.software ? 1 : [1, 2, 4, 8][this.detail.flora]
     this.landscape.fine.needsUpdate = true
     this.pass.invalidate()
+  }
+  private cover: Cover = 0
+  private dress() {
+    surfaceLevel(this.material, this.detail.craft, this.pass.software, this.cover, this.plinth)
+  }
+  private seasons?: T.Group
+  private rehearse() {
+    this.undress()
+    this.seasons = wardrobe(this.material, this.detail.craft, this.pass.software)
+    return this.renderer.compileAsync(this.seasons, this.camera, this.scene)
+  }
+  private undress() {
+    for (const o of this.seasons?.children ?? []) ((o as T.Mesh).material as T.Material).dispose()
+    this.seasons = undefined
   }
   setQuality(q: Detail, state: State) {
     this.stopGardener()
@@ -1823,6 +1839,11 @@ export class World {
     this.air.uniforms.uWet.value = season === 3 ? 0 : c.wet
     this.paints.leaf.value.set(season === 3 ? 2 : c.autumn, c.spring, c.depth, 0)
     this.frost.value = c.depth
+    const cover = c.depth > 0.005 ? 2 : c.litter > 0.03 ? 1 : 0
+    if (cover !== this.cover) {
+      this.cover = cover
+      this.dress()
+    }
     // A resting picture is only redrawn when leaves, snow or puddles change.
     const ground = [c.autumn * 300, c.spring * 300, c.depth * 120, c.pools * 60, c.litter * 60, c.wet * 40]
       .map(Math.round)
@@ -2066,6 +2087,7 @@ export class World {
     this.surfaces.dispose()
     glassOf(this.material)?.dispose()
     this.material.map?.dispose()
+    this.undress()
     this.solidDepth.dispose()
     this.plinth.dispose()
     this.material.dispose()

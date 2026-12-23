@@ -2,36 +2,41 @@ import * as T from 'three'
 import { clamp } from '../state'
 import { tau } from './random'
 
-/** Contact hardening for the sun's shadow at the highest level. The shadow
- * map only answers comparisons, so the distance to the occluder is probed
- * at a few depths above the receiver: a post casts a sharp foot and a soft
- * tip, an eave a soft edge far down the wall. Encoded in the radius as
+/** The filter of the sun's shadow, a few samples turned from pixel to pixel
+ * and, where pictures are gathered over time, from picture to picture: the
+ * second size of the map carries that turn, see shade.ts.
+ *
+ * At the highest level the edge hardens towards the contact. The map only
+ * answers comparisons, so the distance to the occluder is probed at a few
+ * depths above the receiver: a post casts a sharp foot and a soft tip, an
+ * eave a soft edge far down the wall. Encoded in the radius as
  * 100 x (texels per metre x 10) + base radius. */
-const pcf =
-  /shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy \+ vogelDiskSample\( 0, 5, phi \) \* radius, shadowCoord\.z \) \) \+[\s\S]*?\) \* 0\.2;/
+const pcf = /vec2 texelSize = vec2\( 1\.0 \) \/ shadowMapSize;\s*vec2 radius = [\s\S]*?\) \* 0\.2;/
 const chunk = T.ShaderChunk.shadowmap_pars_fragment
-if (pcf.test(chunk))
-  T.ShaderChunk.shadowmap_pars_fragment = chunk.replace(
-    pcf,
-    match => `if(shadowRadius>99.5){
-      float spread=floor(shadowRadius/100.)*.1,base=shadowRadius-floor(shadowRadius/100.)*100.;
-      vec2 probe=vogelDiskSample(0,4,phi)*texelSize*(base+2.5*spread);
-      float n0=0.,n1=0.,n2=0.;
-      for(int i=0;i<2;i++){
-        vec2 at=shadowCoord.xy+(i==0?probe:-probe);
-        n0+=1.-texture(shadowMap,vec3(at,shadowCoord.z));
-        n1+=1.-texture(shadowMap,vec3(at,shadowCoord.z-.006));
-        n2+=1.-texture(shadowMap,vec3(at,shadowCoord.z-.02));
+if (!pcf.test(chunk)) throw new Error('shadow filter')
+T.ShaderChunk.shadowmap_pars_fragment = chunk.replace(
+  pcf,
+  `float texel=1./shadowMapSize.x;
+    float phi=interleavedGradientNoise(gl_FragCoord.xy+shadowMapSize.y)*PI2;
+    vec2 turn=vec2(cos(phi),sin(phi))*texel;
+    #define SHADE(A,B,R,Z) textureLod(shadowMap,vec3(shadowCoord.xy+vec2(A*turn.x-(B)*turn.y,A*turn.y+(B)*turn.x)*(R),Z),0.)
+    float wide=shadowRadius,lit=0.;
+    if(shadowRadius>99.5){
+      float spread=floor(shadowRadius*.01),base=shadowRadius-spread*100.;
+      spread*=.1;
+      float probe=base+2.5*spread;
+      lit=SHADE(.42,0.,probe,shadowCoord.z)+SHADE((-.8),.12,probe,shadowCoord.z);
+      wide=base;
+      if(lit<1.99){
+        float n0=2.001-lit;
+        float n1=2.-SHADE(.42,0.,probe,shadowCoord.z-.006)-SHADE((-.8),.12,probe,shadowCoord.z-.006);
+        float n2=2.-SHADE(.42,0.,probe,shadowCoord.z-.02)-SHADE((-.8),.12,probe,shadowCoord.z-.02);
+        wide+=spread*(.35+(1.6*n1+4.*n2)/n0);
       }
-      float far=n0>0.?.35+1.6*n1/n0+4.*n2/n0:1.;
-      vec2 wide=(base+spread*far)*texelSize;
-      shadow=0.;
-      for(int i=0;i<8;i++)shadow+=texture(shadowMap,vec3(shadowCoord.xy+vogelDiskSample(i,8,phi)*wide,shadowCoord.z));
-      shadow*=.125;
-    } else {
-      ${match}
-    }`
-  )
+    }
+    shadow=lit>1.99?1.:.25*(SHADE(.3536,0.,wide,shadowCoord.z)+SHADE((-.4516),.4136,wide,shadowCoord.z)
+      +SHADE(.0692,-.7876,wide,shadowCoord.z)+SHADE(.569,.7424,wide,shadowCoord.z));`
+)
 
 /** The passage of the sun and the bells are measured in game time. The
  * first arrival is in warm early afternoon light, with longer summer days. */

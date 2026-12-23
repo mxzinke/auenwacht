@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js'
-import { actorLayer, occluderLayer } from './visibility'
+import { actorLayer, eyeLayer, mirrorLayer, occluderLayer } from './visibility'
 import type { Level } from './quality'
 
 let ready = false
@@ -55,9 +55,19 @@ function distance(mesh: T.Mesh, eye: T.Vector3) {
   const g = mesh.geometry
   if (!g.boundingSphere) g.computeBoundingSphere()
   const d = center.copy(g.boundingSphere!.center).applyMatrix4(mesh.matrixWorld).distanceTo(eye)
-  // A run spans up to 16 lengths. Keep the end next to the camera intact.
-  return mesh.name === 'wall' ? d - g.boundingSphere!.radius : d
+  // A run spans up to 16 lengths. Keep the end next to the camera intact,
+  // and count large halls from their near side as well.
+  const r = g.boundingSphere!.radius
+  return mesh.name === 'wall' ? d - r : d - Math.max(0, r - 2.4)
 }
+/** Metres up to which a house shows all of its faces, and about half. A
+ * step must stay below the size of a drawn pixel. */
+const reach = [
+  [24, 41],
+  [28, 47],
+  [32, 54],
+  [38, 64],
+]
 const scheduled = new WeakMap<T.Mesh, Level>()
 export const levels = new WeakMap<T.BufferGeometry, number[]>()
 export function detail(g: T.BufferGeometry, part: boolean) {
@@ -115,7 +125,6 @@ export function distanceModel(mesh: T.Mesh, craft: Level, part = false) {
     scheduled.set(mesh, craft)
     return
   }
-  if (craft > 1) return
   const ranges = detail(g, part)
   if (!ranges) return
   scheduled.set(mesh, craft)
@@ -137,7 +146,7 @@ export function distanceModel(mesh: T.Mesh, craft: Level, part = false) {
   const bias = ((mesh.id * 0.61803398875) % 1) * 3
   mesh.onBeforeRender = (_, __, camera) => {
     const grade = scheduled.get(mesh)!
-    if (grade > 1 || camera instanceof T.OrthographicCamera) return
+    if (camera instanceof T.OrthographicCamera) return
     const eye = camera.position
     let d = Infinity
     if (part && mesh instanceof T.InstancedMesh) {
@@ -151,14 +160,18 @@ export function distanceModel(mesh: T.Mesh, craft: Level, part = false) {
       d = distance(mesh, eye)
     }
     d -= bias
-    const behind = camera.layers.mask === 1 << occluderLayer
-    draw(behind && !part ? 3 : d > (grade ? 49 : 41) ? 2 : d > (grade ? 30 : 24) ? 1 : 0)
+    const { mask } = camera.layers
+    const behind = mask === 1 << occluderLayer
+    // Ripples and a small picture hide the rest in the lake.
+    const mirrored = (mask & (1 << mirrorLayer)) !== 0 && !(mask & (1 << eyeLayer))
+    const [near, far] = reach[grade]
+    draw(part ? (d > far ? 2 : d > near ? 1 : 0) : behind ? 3 : mirrored ? (d > near ? 3 : 2) : d > far ? 2 : d > near ? 1 : 0)
   }
   mesh.onAfterRender = () => draw(0)
   if (!part) {
     mesh.onBeforeShadow = (_, __, camera) => {
       const d = distance(mesh, camera.position)
-      draw(d > (craft ? 32 : 24) ? 3 : d > (craft ? 18 : 14) ? 2 : 0)
+      draw(d > (craft ? 32 : 24) ? 3 : d > (craft ? 18 : 14) ? 2 : d > 9 ? 1 : 0)
     }
     mesh.onAfterShadow = () => draw(0)
   }

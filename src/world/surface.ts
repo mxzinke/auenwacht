@@ -65,13 +65,13 @@ const float ROUGH[16]=float[16](${roughness.map(r => r.toFixed(2)).join()});
 uniform float uWet;
 float sRough=.8,sSheen=0.,sMetal=0.,sWrap=0.,sSkin=0.,sCavity=1.,sFine=1.;
 vec3 sF0=vec3(.04);
-vec3 sGGX(vec3 L,vec3 V,vec3 N,vec3 f0,float rough){
-  float a=max(rough*rough,.003),a2=a*a;
+// Specular light of a rough surface, the short form for small machines.
+vec3 sGloss(vec3 L,vec3 V,vec3 N,vec3 f0,float rough){
+  float a2=max(rough*rough,.003);a2*=a2;
   vec3 H=normalize(L+V);
-  float nl=saturate(dot(N,L)),nv=saturate(dot(N,V))+1e-4,nh=saturate(dot(N,H)),vh=saturate(dot(V,H));
-  float d=nh*nh*(a2-1.)+1.;
-  float k=a*.5;
-  return (f0+(1.-f0)*pow(1.-vh,5.))*(a2/(PI*d*d))*(.25/((nl*(1.-k)+k)*(nv*(1.-k)+k)));
+  float nh=saturate(dot(N,H)),vh=saturate(dot(V,H)),d=nh*nh*(a2-1.)+1.,f=1.-vh;
+  f*=f;f*=f;
+  return (f0+(1.-f0)*f*.8)*min(30.,a2/(4.*PI*d*d*max(.1,vh*vh)*(rough+.5)));
 }
 `
 
@@ -89,9 +89,10 @@ void RE_Direct_Lambert(const in IncidentLight directLight,const in vec3 geometry
   irradiance+=directLight.color*vec3(.3,.11,.05)*sSkin*saturate(1.-abs(nl+.1)*1.6);
   reflectedLight.directDiffuse+=irradiance*BRDF_Lambert(material.diffuseColor)*mix(1.,sCavity,.4)*(1.-.72*sMetal);
   #ifdef RELIEF
-  reflectedLight.directSpecular+=directLight.color*lit*sCavity*sGGX(directLight.direction,geometryViewDir,geometryNormal,sF0,sRough);
-  float nv=saturate(dot(geometryNormal,geometryViewDir));
-  reflectedLight.directSpecular+=directLight.color*material.diffuseColor*sSheen*pow(1.-nv,4.)*saturate(nl*.6+.4)*.55;
+  float rim=1.-saturate(dot(geometryNormal,geometryViewDir));
+  rim*=rim;
+  reflectedLight.directSpecular+=directLight.color*(lit*sCavity*sGloss(directLight.direction,geometryViewDir,geometryNormal,sF0,sRough)
+    +material.diffuseColor*(sSheen*rim*rim*saturate(nl*.6+.4)*.55));
   #endif
 }
 void RE_IndirectDiffuse_Lambert(const in vec3 irradiance,const in vec3 geometryPosition,const in vec3 geometryNormal,const in vec3 geometryViewDir,const in vec3 geometryClearcoatNormal,const in LambertMaterial material,inout ReflectedLight reflectedLight){
@@ -106,10 +107,8 @@ void RE_IndirectDiffuse_Lambert(const in vec3 irradiance,const in vec3 geometryP
  * needed. Fine relief fades before a texel gets smaller than a pixel. */
 const carved = `
 #include <normal_fragment_maps>
-#ifdef RELIEF
+#if defined(RELIEF) && !defined(WINDOWS)
 {
-  vec2 cell=floor(vMapUv*4.);
-  float id=cell.y*4.+cell.x;
   vec4 rel=texture2D(uRelief,vMapUv);
   vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition);
   vec2 st0=dFdx(vMapUv),st1=dFdy(vMapUv);
@@ -126,7 +125,7 @@ const carved = `
   sCavity=mix(1.,rel.z,(.55+.45*sFine)*(id==2.?.45:1.));
   sRough=min(1.,ROUGH[int(id)]+(1.-rel.z)*.3);
   // Wet surfaces gloss over, slate the most. Faces open to the sky first.
-  float open=saturate(.35+.65*(vec4(normal,0.)*viewMatrix).y);
+  float open=saturate(.35+.65*dot(normal,zenith));
   float soak=uWet*open;
   sRough=mix(sRough,id==4.?.1:id==5.?.24:.42,soak*(id==7.||id==6.?.25:.85));
   if(id==7.){sWrap=.32;sSheen=.85;}
@@ -136,19 +135,21 @@ const carved = `
     float hi=max(c.r,max(c.g,c.b)),lo=min(c.r,min(c.g,c.b));
     float grey=1.-smoothstep(.015,.06,hi-lo);
     sMetal=grey*smoothstep(.012,.05,hi)*(1.-smoothstep(.2,.42,hi));
-    float skin=smoothstep(.06,.14,c.r-c.b)*smoothstep(.15,.3,c.r)*(1.-smoothstep(.35,.62,c.g/max(c.r,.001)-.15))*step(c.g,c.r);
-    sSkin=vPlace.w<-.5?skin:0.;
-    sWrap=mix(vPlace.w<-.5?.28:0.,.5,sSkin);
-    sSheen=vPlace.w<-.5?.5*(1.-sSkin)*(1.-sMetal):0.;
-    sRough=mix(mix(.62,.5,sSkin),.36,sMetal);
+    sRough=mix(.62,.36,sMetal);
+    if(FIGURE){
+      sSkin=smoothstep(.06,.14,c.r-c.b)*smoothstep(.15,.3,c.r)*(1.-smoothstep(.35,.62,c.g/max(c.r,.001)-.15))*step(c.g,c.r);
+      sWrap=mix(.28,.5,sSkin);
+      sSheen=.5*(1.-sSkin)*(1.-sMetal);
+      sRough=mix(mix(.62,.5,sSkin),.36,sMetal);
+    }
     sF0=mix(vec3(.04),c*2.2+.05,sMetal);
   }
 }
 #endif
 `
 
-/** Adds relief, roughness and the cloth and skin answers to any Lambert
- * shader. Skinned or instanced figures may call this on their own copy. */
+/** Adds relief, roughness and the cloth and skin answers to a Lambert shader
+ * that knows its skin (`id`), the `zenith` and whether it is a FIGURE. */
 export function surface(
   shader: T.WebGLProgramParametersWithUniforms,
   map: { value: T.Texture | null },
@@ -156,9 +157,6 @@ export function surface(
 ) {
   shader.uniforms.uRelief = map
   shader.uniforms.uWet = wet
-  // Figures without a placed wall are treated as cloth, leather and skin.
-  if (!shader.fragmentShader.includes('vPlace'))
-    shader.fragmentShader = '#define vPlace vec4(0.,0.,0.,-1.)\n' + shader.fragmentShader
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <lights_lambert_pars_fragment>', surfacePars + direct)
     .replace('#include <normal_fragment_maps>', carved)

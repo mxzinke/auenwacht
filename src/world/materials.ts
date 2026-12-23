@@ -9,39 +9,23 @@ export { Skin } from './skin'
 export const cells = 4
 const glints = `
   #include <envmap_fragment>
-  #ifdef RELIEF
+  #if defined(RELIEF) && !defined(WINDOWS)
   {
     // Specular light from the sun, and the sky and the ground mirrored in
     // smooth, wet and metal surfaces. Rough limewash barely takes any.
-    outgoingLight+=reflectedLight.directSpecular;
-    #if NUM_HEMI_LIGHTS > 0
-    vec3 eye=normalize(vViewPosition);
-    float nv=saturate(dot(normal,eye));
-    vec3 rw=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
-    vec3 env=mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,smoothstep(-.25,.55,rw.y));
+    float nv=saturate(dot(normal,geometryViewDir));
+    float up=2.*nv*dot(normal,zenith)-dot(geometryViewDir,zenith);
+    vec3 env=mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,smoothstep(-.25,.55,up));
     float sm=(1.-sRough)*(1.-sRough);
-    vec3 fresnel=sF0+(max(vec3(sm),sF0)-sF0)*pow(1.-nv,5.);
-    outgoingLight+=env*fresnel*sm*sCavity*sCavity*(.3+.4*uWet);
-    #endif
+    float edge=1.-nv;edge*=edge*edge*edge;
+    vec3 fresnel=sF0+(max(vec3(sm),sF0)-sF0)*edge;
+    outgoingLight+=reflectedLight.directSpecular+env*fresnel*(sm*sCavity*sCavity*(.3+.4*uWet));
   }
   #endif
   #if defined(RELIEF) && RELIEF > 1
     // Light from the nearest windows reaches the actual surfaces of a
     // passer-by, hinge or roof. Other windows use the baked pool below.
-    if(uLamplight>.016 && dot(vViewPosition,vViewPosition)<1600.){
-      vec3 here=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
-      vec3 N=normalize((vec4(normal,0.)*viewMatrix).xyz);
-      float warmth=0.;
-      for(int i=0;i<8;i++){
-        vec3 toFire=uCandles[i].xyz-here;
-        float d2=dot(toFire,toFire);
-        if(d2<5.24){
-          float incidence=clamp(dot(N,toFire)*inversesqrt(d2+.0001)+.09,0.,1.);
-          warmth+=uCandles[i].w*incidence*(1.-smoothstep(.64,5.24,d2))/(.41+d2);
-        }
-      }
-      outgoingLight+=uLamplight*min(warmth,2.4)*vec3(.853,.398,.129)*(diffuseColor.rgb+vec3(.022));
-    }
+    outgoingLight+=vWarm*vec3(.853,.398,.129)*(diffuseColor.rgb+vec3(.022));
   #endif
   #ifdef WINDOWS
   if(vPane>.5 && vColor.g>vColor.r && vColor.b>vColor.r && vColor.b<.12){
@@ -61,6 +45,128 @@ const glints = `
   #endif
 `
 
+/** Light of the eight nearest windows, soft enough to be taken at the corners. */
+const candlelight = `
+  vWarm=0.;
+  #if defined(RELIEF) && RELIEF > 1
+  if(uLamplight>.016 && -mvPosition.z<40.){
+    vec3 here=(vec4(mvPosition.xyz,0.)*viewMatrix).xyz+cameraPosition,N=(vec4(transformedNormal,0.)*viewMatrix).xyz;
+    for(int i=0;i<8;i++){
+      vec3 toFire=uCandles[i].xyz-here;
+      float d2=dot(toFire,toFire);
+      if(d2<5.24)vWarm+=uCandles[i].w*clamp(dot(N,toFire)*inversesqrt(d2+.0001)+.09,0.,1.)*(1.-smoothstep(.64,5.24,d2))/(.41+d2);
+    }
+    vWarm=uLamplight*min(vWarm,2.4);
+  }
+  #endif
+`
+/** Rain, soot, sun, moss and splashed earth on everything that stands still. */
+const weathered = `
+  float id=floor(vMapUv.y*4.)*4.+floor(vMapUv.x*4.);
+  vec3 zenith=viewMatrix[1].xyz;
+  if(id==1.||id==8.){
+    // Oak weathers to a grey brown. Keep its warmth, lose the orange.
+    float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+    diffuseColor.rgb=mix(diffuseColor.rgb,l*vec3(1.1,.97,.8),.2)*vec3(1.05,1.,.92);
+  }
+  // Which way the visible side faces: many roof sheets are wound
+  // downwards and only drawn from above thanks to the double side.
+  float facing=gl_FrontFacing?vPlace.w:1.-vPlace.w;
+  #ifndef WINDOWS
+  {
+    vec2 across=vPlace.xz+vPlace.zx*vec2(.31,-.27);
+    vec4 broad=texture2D(uStains,across*.083+vPlace.y*vec2(.047,.061));
+    vec4 close=texture2D(uStains,vec2(across.x+across.y,vPlace.y*.62)*.41);
+    float mineral=float(id==2.||id==3.||id==12.),shingle=float(id>3.&&id<7.);
+    vec3 c=diffuseColor.rgb*(1.+((broad.r-.5)*.34+(close.g-.5)*.3)*vec3(1.,.93,.82));
+    #if RELIEF > 1
+    // Rain runs down limewash and stone in long grey streaks, thickest
+    // under the eaves and the sills.
+    float run=texture2D(uStains,vec2((across.x+across.y)*1.9,vPlace.y*.05+broad.b*.2)).b;
+    c*=1.-smoothstep(.58,.8,run)*float(id==2.||id==3.)*(.5+.5*smoothstep(.3,.9,vPlace.w))*vec3(.2,.19,.16);
+    #endif
+    // Moss on stone only where it faces the sky, dull olive, ragged.
+    // Ridge tiles lie flat on top and shed the water: little moss there.
+    float moss=smoothstep(.5,.85,broad.g*.62+close.r*.5)*(shingle*.6*(1.-.8*smoothstep(.93,.985,vPlace.w))+mineral*smoothstep(.65,.95,vPlace.w));
+    c=mix(c,mix(vec3(.1,.095,.04),vec3(.112,.148,.045),shingle)*(.6+close.g),moss*.6);
+    c*=1.-(.24+.14*shingle)*uWet*(1.-.5*mineral);
+    // Splashed earth and the scuff of feet along the foot of every
+    // wall, barrel and post. Soaked darker after rain.
+    float foot=(1.-smoothstep(.02,.42+.25*close.r,vBase))*smoothstep(.15,.5,1.-abs(vPlace.w*2.-1.));
+    diffuseColor.rgb=mix(c,c*.55+vec3(.115,.091,.063)*(.8+.4*broad.g),foot*(.55+.25*uWet));
+    // Awnings, laundry and banners ripple in a strong wind.
+    if(id==7. && uWind.z>.45)
+      diffuseColor.rgb*=1.+.55*(uWind.z-.45)*(sin(dot(vPlace.xz,uWind.xy)*5.3+vPlace.y*3.1-uTime*(9.+8.*uWind.z))
+        +.5*sin(dot(vPlace.xz,vec2(-uWind.y,uWind.x))*7.-uTime*13.));
+  }
+  #endif
+`
+/** Worn cloth, leather and skin are never one flat colour. */
+const worn = `
+  float id=floor(vMapUv.y*4.)*4.+floor(vMapUv.x*4.);
+  vec3 zenith=viewMatrix[1].xyz;
+  float facing=-1.;
+  if(id==1.||id==8.){
+    float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+    diffuseColor.rgb=mix(diffuseColor.rgb,l*vec3(1.1,.97,.8),.2)*vec3(1.05,1.,.92);
+  }
+  {
+    vec4 weave=texture2D(uStains,vec2(vPlace.x+vPlace.z*.8,vPlace.y-vPlace.z*.3)*.83);
+    vec4 fold=texture2D(uStains,vec2(vPlace.x-vPlace.z,vPlace.y*.22)*.41+.3);
+    diffuseColor.rgb*=vec3(.74,.73,.72)+.32*weave.g+vec3(.3,.29,.27)*fold.r;
+    // Hair and fur: a soft sheen at the rim and light that wraps round.
+    if(id==6.){sSheen=.6;sWrap=.24;}
+  }
+`
+/** Fallen leaves catch on roofs, wall tops and ledges in autumn. They
+ * slide off the taut cloth of the stalls. */
+const littered = `
+  if(id!=7.){
+    float ledge=max(vRoof,.75*smoothstep(.8,.97,facing));
+    // They gather in hollows of the wind, single ones lie further out.
+    float heap=clamp(ledge*uGround.z*(2.3*texture2D(uStains,vPlace.xz*.31+vPlace.y*.11).r-.85),0.,1.);
+    vec2 q=vPlace.xz*10.;
+    float far=smoothstep(.35,1.1,length(fwidth(q)));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.23,.07),heap*mix(.25,.6,far));
+    if(heap>.01&&far<1.){
+      vec4 one=fallen(q,heap*1.9,false);
+      diffuseColor.rgb=mix(diffuseColor.rgb,one.rgb,one.a*(1.-far));
+    }
+  }
+`
+/** uSnow is the depth of snow, 0 to 1. It settles on roofs and on the tops
+ * of walls in patches first. Roofs carry a soft blanket with the tiles
+ * faintly showing through; the tops of small things, walls and stones only
+ * a patchy dusting. */
+const snowed = `
+  {
+    float roof=vRoof>0.?step(.4,facing):0.;
+    float top=FIGURE?vRoof:smoothstep(.72,.86,facing);
+    vec2 at=FIGURE?vec2(0.):vPlace.xz;
+    // The lips of the tiles at the top as seen from the sky blend in.
+    if(!FIGURE && uTopRange.z>.5 && facing>.3 && id>3. && id<7.){
+      vec4 t=texture2D(uTop,(uTopMatrix*vec4(vPlace.x,0.,vPlace.z,1.)).xy*.5+.5);
+      float gap=uTopRange.x-dot(t,vec4(255./256.,255./65536.,255./16777216.,1./16777216.))*uTopRange.y-vPlace.y;
+      top=max(top,.6*(1.-smoothstep(.1,.2,abs(gap))));
+    }
+    vec4 fine=texture2D(uStains,at*2.1+vPlace.y*.9);
+    float lumps=texture2D(uStains,at*.61+vPlace.y*.13).g;
+    // What is left of a thin fall clings to the joints between the
+    // tiles and frays along them; a soft edge would look like fog.
+    float lie=texture2D(uStains,at*.19+vPlace.y*.07).r*.7+(fine.g-.5)*.34
+      +(dot(diffuseColor.rgb,vec3(.5,.35,.15))-.12)*.9*step(.01,roof);
+    float settled=uSnow<.75?smoothstep(.0,.07,uSnow*1.6-lie+.04):1.;
+    // A thin veil, thicker in soft patches; the thing shows through.
+    float dusting=(.2+.28*smoothstep(.3,.75,fine.r*.6+lumps*.4))*min(1.,uSnow*1.6);
+    snowy=settled*max(roof*(.8+.2*smoothstep(.25,.6,lumps)),top*dusting*(1.-roof));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.665,.675,.69)*(.95+.08*lumps),snowy);
+    if(vCap>.5){
+      float soft=texture2D(uStains,(vPlace.xz+vPlace.zx*vec2(.43,-.38))*.113+vPlace.y*.057).g-.5;
+      diffuseColor.rgb=vec3(.665,.675,.69)*(1.+.1*soft);
+      snowy=1.;
+    }
+  }
+`
 const kits = new WeakMap<
   T.Material,
   { surfaces: Surfaces; relief: { value: T.Texture | null }; glass: T.MeshLambertMaterial }
@@ -106,7 +212,7 @@ export function paintKit(
     // Pick the pane at the vertices. At an antialiased edge the interpolated
     // fragment UV may extrapolate into another cell of the texture atlas.
     shader.vertexShader =
-      'uniform float uSnow; varying float vPane,vRoof,vPlain,vBase,vCap; varying vec4 vPlace;\n' +
+      'uniform vec4 uCandles[8]; uniform float uSnow,uLamplight; varying float vPane,vRoof,vBase,vCap,vWarm; varying vec4 vPlace;\n' +
       shader.vertexShader
         .replace(
           '#include <begin_vertex>',
@@ -126,12 +232,16 @@ export function paintKit(
         )
         .replace(
           '#include <uv_vertex>',
-          '#include <uv_vertex>\n vPlain=all(equal(floor(uv*4.),vec2(0.)))?1.:0.; vPane = all(equal(floor(uv*4.), vec2(1.,3.))) ? 1. : 0.; vRoof=(uv.y>.25 && uv.y<.5 && uv.x<.75)?abs(normal.y):0.;' +
+          '#include <uv_vertex>\n vPane = all(equal(floor(uv*4.), vec2(1.,3.))) ? 1. : 0.; vRoof=(uv.y>.25 && uv.y<.5 && uv.x<.75)?abs(normal.y):0.;' +
             // Hair and straw hats on figures take snow on top only, never underneath.
             '\n #ifdef USE_INSTANCING\n vRoof*=step(0.,normal.y);\n #endif'
         )
+        .replace('#include <fog_vertex>', '#include <fog_vertex>\n' + candlelight)
+    const figure = !!(shader as unknown as { instancing: boolean }).instancing
+    const season = (shader.defines as Record<string, number> | undefined)?.SEASON ?? 0
     shader.fragmentShader =
-      'uniform vec4 uCandles[8],uWind,uGround; uniform sampler2D uStains; uniform float uLamplight,uSnow,uTime,uNight; uniform vec3 uSun,uSunlight,uMist,uZenith; float gloss,snowy=0.; varying float vPane,vRoof,vPlain,vBase,vCap; varying vec4 vPlace;\n' +
+      `#define FIGURE ${figure}\n` +
+      'uniform vec4 uWind,uGround; uniform sampler2D uStains; uniform float uLamplight,uSnow,uTime,uNight; uniform vec3 uSun,uSunlight,uMist,uZenith; float snowy=0.; varying float vPane,vRoof,vBase,vCap,vWarm; varying vec4 vPlace;\n' +
       fallen +
       glassPars +
       'uniform sampler2D uTop; uniform mat4 uTopMatrix; uniform vec3 uTopRange;\n' +
@@ -140,133 +250,15 @@ export function paintKit(
         // Under snow the shingles lose their relief: one soft, even surface.
         .replace(
           '#include <normal_fragment_maps>',
-          '#include <normal_fragment_maps>\n normal=vCap>.5?normalize(vNormal):normalize(mix(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz),snowy*.95));'
+          season === 2
+            ? '#include <normal_fragment_maps>\n normal=vCap>.5?normalize(vNormal):normalize(mix(normal,zenith,snowy*.95));'
+            : '#include <normal_fragment_maps>'
         )
         .replace(
           '#include <color_fragment>',
-          `
-        #include <color_fragment>
-        gloss=.05+.3*uWet;
-        {
-          // Oak weathers to a grey brown. Keep its warmth, lose the orange.
-          vec2 sheet=floor(vMapUv*4.);
-          if(sheet==vec2(1.,0.)||sheet==vec2(0.,2.)){
-            float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));
-            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(l)*vec3(1.1,.97,.8),.2)*vec3(1.05,1.,.92);
-          }
-        }
-        if(vPlace.w>0.){
-          // Rain, soot and sun have worked on every wall for years.
-          vec2 across=vPlace.xz+vPlace.zx*vec2(.31,-.27);
-          vec4 broad=texture2D(uStains,across*.083+vPlace.y*vec2(.047,.061));
-          vec4 close=texture2D(uStains,vec2(across.x+across.y,vPlace.y*.62)*.41);
-          vec2 sheet=floor(vMapUv*4.);
-          float mineral=float(sheet==vec2(3.,0.)||sheet==vec2(0.,3.)||sheet==vec2(2.,0.));
-          float worn=(broad.r-.5)*.34+(close.g-.5)*.3;
-          diffuseColor.rgb*=1.+worn*vec3(1.,.93,.82);
-          #if defined(RELIEF) && RELIEF > 1
-          // Rain runs down limewash and stone in long grey streaks, thickest
-          // under the eaves and the sills.
-          float run=texture2D(uStains,vec2((across.x+across.y)*1.9,vPlace.y*.05+broad.b*.2)).b;
-          float streak=smoothstep(.58,.8,run)*float(sheet==vec2(2.,0.)||sheet==vec2(3.,0.))*(.5+.5*smoothstep(.3,.9,vPlace.w));
-          diffuseColor.rgb*=1.-streak*vec3(.2,.19,.16);
-          #endif
-          float shingle=float(sheet.y==1.&&sheet.x<3.);
-          // Moss on stone only where it faces the sky, dull olive, ragged.
-          // Ridge tiles lie flat on top and shed the water: little moss there.
-          float up=1.,crest=0.;
-          #ifndef FLAT_SHADED
-          float facing=dot(normalize(vNormal),(viewMatrix*vec4(0.,1.,0.,0.)).xyz);
-          up=smoothstep(.3,.8,facing);
-          crest=smoothstep(.86,.97,facing);
-          #endif
-          float moss=smoothstep(.5,.85,broad.g*.62+close.r*.5)*(shingle*.6*(1.-.8*crest)+mineral*up*smoothstep(.55,.95,vPlace.w));
-          diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.1,.095,.04),vec3(.112,.148,.045),shingle)*(.6+close.g),moss*.6);
-          gloss=mix(gloss,.2+.5*uWet,shingle)*(1.-moss*.8);
-          diffuseColor.rgb*=1.-(.24+.14*shingle)*uWet*(1.-.5*mineral);
-          // Awnings, laundry and banners ripple in a strong wind.
-          if(sheet==vec2(3.,1.) && uWind.z>.45){
-            float flap=sin(dot(vPlace.xz,uWind.xy)*5.3+vPlace.y*3.1-uTime*(9.+8.*uWind.z))
-              +.5*sin(dot(vPlace.xz,vec2(-uWind.y,uWind.x))*7.-uTime*13.);
-            diffuseColor.rgb*=1.+.55*(uWind.z-.45)*flap;
-          }
-          // Splashed earth and the scuff of feet along the foot of every
-          // wall, barrel and post. Soaked darker after rain.
-          float foot=(1.-smoothstep(.02,.42+.25*close.r,vBase))*smoothstep(.15,.5,1.-abs(vPlace.w*2.-1.));
-          vec3 earth=vec3(.33,.26,.18)*(.8+.4*broad.g);
-          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.55+earth*.35,foot*(.55+.25*uWet));
-        }
-        else if(vPlace.w<-.5){
-          // Worn cloth, leather and skin are never one flat colour.
-          vec4 weave=texture2D(uStains,vec2(vPlace.x+vPlace.z*.8,vPlace.y-vPlace.z*.3)*.83);
-          vec4 fold=texture2D(uStains,vec2(vPlace.x-vPlace.z,vPlace.y*.22)*.41+.3);
-          diffuseColor.rgb*=vec3(.74,.73,.72)+.32*weave.g+vec3(.3,.29,.27)*fold.r;
-          // Hair and fur: a soft sheen at the rim and light that wraps round.
-          if(floor(vMapUv*4.)==vec2(2.,1.)){sSheen=.6;sWrap=.24;}
-        }
-        // uSnow is the depth of snow, 0 to 1. It settles on roofs and on
-        // the tops of walls in patches first.
-        // Which way the visible side faces: many roof sheets are wound
-        // downwards and only drawn from above thanks to the double side.
-        float facing=vPlace.w>0.?(gl_FrontFacing?vPlace.w:1.-vPlace.w):-1.;
-        // Fallen leaves catch on roofs, wall tops and ledges in autumn.
-        // They slide off the taut cloth of the stalls.
-        if(uGround.z>.03 && vPlace.w>0. && uSnow<.05 && floor(vMapUv*4.)!=vec2(3.,1.)){
-          float ledge=max(vRoof,.75*smoothstep(.8,.97,facing));
-          // They gather in hollows of the wind, single ones lie further out.
-          if(ledge>.0){
-            vec4 lf=texture2D(uStains,vPlace.xz*.31+vPlace.y*.11);
-            float heap=clamp(ledge*uGround.z*(2.3*lf.r-.85),0.,1.);
-            if(heap>.01){
-              vec2 q=vPlace.xz*10.;
-              float far=smoothstep(.35,1.1,length(fwidth(q)));
-              diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.23,.07),heap*mix(.25,.6,far));
-              if(far<1.){
-                vec4 one=fallen(q,heap*1.2,false),two=fallen(mat2(.8,.6,-.6,.8)*q*1.27+7.3,heap*1.2,false);
-                diffuseColor.rgb=mix(diffuseColor.rgb,two.rgb*.8,two.a*(1.-far));
-                diffuseColor.rgb=mix(diffuseColor.rgb,one.rgb,one.a*(1.-far));
-              }
-            }
-          }
-        }
-        // Roofs carry a soft blanket with the tiles faintly showing through;
-        // the tops of small things, walls and stones only a patchy dusting.
-        float roof=vRoof>0.?step(.4,facing):0.;
-        float top=vPlace.w>0.?smoothstep(.72,.86,facing):vRoof;
-        // The lips of the tiles at the top as seen from the sky blend in.
-        if(uSnow>.005 && uTopRange.z>.5 && vPlace.w>0. && facing>.3 && vMapUv.x<.75 && floor(vMapUv.y*4.)==1.){
-          vec4 t=texture2D(uTop,(uTopMatrix*vec4(vPlace.x,0.,vPlace.z,1.)).xy*.5+.5);
-          float gap=uTopRange.x-dot(t,vec4(255./256.,255./65536.,255./16777216.,1./16777216.))*uTopRange.y-vPlace.y;
-          top=max(top,.6*(1.-smoothstep(.1,.2,abs(gap))));
-        }
-        if(uSnow>.005 && max(roof,top)>.05){
-          vec2 at=vPlace.w>0.?vPlace.xz:vec2(0.);
-          float settled=1.;
-          if(uSnow<.75){
-            // What is left of a thin fall clings to the joints between the
-            // tiles and frays along them; a soft edge would look like fog.
-            float lie=texture2D(uStains,at*.19+vPlace.y*.07).r*.7;
-            lie+=(texture2D(uStains,at*2.3+vPlace.y*1.1).g-.5)*.34;
-            lie+=(dot(diffuseColor.rgb,vec3(.5,.35,.15))-.12)*.9*step(.01,roof);
-            settled=smoothstep(.0,.07,uSnow*1.6-lie+.04);
-          }
-          float lumps=texture2D(uStains,at*.61+vPlace.y*.13).g;
-          float dusting=0.;
-          if(roof<1.){
-            float fine=texture2D(uStains,at*1.7+vPlace.y*.31).r*.6+lumps*.4;
-            // A thin veil, thicker in soft patches; the thing shows through.
-            dusting=(.2+.28*smoothstep(.3,.75,fine))*min(1.,uSnow*1.6);
-          }
-          float blanket=roof*(.8+.2*smoothstep(.25,.6,lumps));
-          snowy=settled*max(blanket,top*dusting*(1.-roof));
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.665,.675,.69)*(.95+.08*lumps),snowy);
-        }
-        if(vCap>.5){
-          float soft=texture2D(uStains,(vPlace.xz+vPlace.zx*vec2(.43,-.38))*.113+vPlace.y*.057).g-.5;
-          diffuseColor.rgb=vec3(.665,.675,.69)*(1.+.1*soft);
-          snowy=1.;gloss=0.;
-        }
-      `
+          '#include <color_fragment>\n' +
+            (figure ? worn : weathered) +
+            (season === 2 ? snowed : season === 1 && !figure ? littered : '')
         )
         .replace(
           '#include <emissivemap_fragment>',
@@ -286,25 +278,67 @@ export function paintKit(
   return material
 }
 
-/** Relief, specular light and the painted rooms behind the windows grow
- * with the level of craft. The lowest level keeps the plain shader. */
-export function surfaceLevel(material: T.Material, craft: number, software: boolean, ...copies: T.Material[]) {
-  const { surfaces, relief, glass } = kits.get(material)!
+/** 0 bare, 1 leaves lie on the roofs, 2 snow. Each has a program of its own,
+ * so that summer does not carry the weight of winter in every pixel. */
+export type Cover = 0 | 1 | 2
+function programs(craft: number, software: boolean, cover: Cover) {
   const level = craft >= 2 ? 2 : craft >= 1 && !software ? 1 : 0
-  if (level) relief.value = surfaces.relief()
   const defines: Record<string, number | string> = {}
   if (level) {
     defines.RELIEF = level
     defines.RELIEF_DEPTH = craft === 3 ? '1.' : craft === 2 ? '.8' : '.6'
   }
-  const panes = craft >= 1 ? { ...defines, WINDOWS: 1 } : defines
+  if (cover) defines.SEASON = cover
+  return { house: defines, pane: craft >= 1 ? { ...defines, WINDOWS: 1 } : defines }
+}
+/** Relief, specular light and the painted rooms behind the windows grow
+ * with the level of craft. The lowest level keeps the plain shader. */
+export function surfaceLevel(
+  material: T.Material,
+  craft: number,
+  software: boolean,
+  cover: Cover,
+  ...copies: T.Material[]
+) {
+  const { surfaces, relief, glass } = kits.get(material)!
+  const { house, pane } = programs(craft, software, cover)
+  if (house.RELIEF) relief.value = surfaces.relief()
   for (const m of [material, glass, ...copies]) {
-    const want = m === glass ? panes : defines
+    const want = m === glass ? pane : house
     if (JSON.stringify(want) !== JSON.stringify(m.defines)) {
       m.defines = { ...want }
       m.needsUpdate = true
     }
   }
+}
+/** Small stand-ins that keep the programs of the other seasons compiled. The
+ * first snow must not stop the picture. */
+export function wardrobe(material: T.Material, craft: number, software: boolean) {
+  const group = new T.Group(),
+    { glass } = kits.get(material)!,
+    block = new T.BoxGeometry()
+  block.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(72), 3))
+  for (const cover of [0, 1, 2] as const) {
+    const { house, pane } = programs(craft, software, cover)
+    for (const [from, defines] of [
+      [material, house],
+      [glass, pane],
+    ] as const) {
+      const copy = from.clone()
+      copy.onBeforeCompile = from.onBeforeCompile
+      copy.defines = { ...defines }
+      const things = [new T.Mesh(block, copy)]
+      if (from === material) {
+        const plain = new T.InstancedMesh(block, copy, 1),
+          tinted = new T.InstancedMesh(block, copy, 1)
+        tinted.setColorAt(0, new T.Color())
+        things.push(plain, tinted)
+      }
+      for (const m of things) m.receiveShadow = true
+      group.add(...things)
+    }
+  }
+  return group
 }
 
 /** Woven pennants for the stag, the red keep and an unclaimed passage. */

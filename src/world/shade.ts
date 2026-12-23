@@ -31,6 +31,8 @@ export class SunShade {
   actors?: T.Object3D
   casting = true
   slices = 1
+  /** Pictures are gathered over time, so the grain may change with each. */
+  restless = false
   size = 2048
   private basic = false
   private front: Shot
@@ -201,7 +203,6 @@ export class SunShade {
         const { shadow } = this.front.light,
           own = this.sun.shadow
         own.matrix.copy(shadow.matrix)
-        own.mapSize.copy(shadow.mapSize)
         own.radius = shadow.radius
         own.bias = shadow.bias
         own.normalBias = shadow.normalBias
@@ -210,6 +211,8 @@ export class SunShade {
     }
     if (!this.ready) return
     const own = this.sun.shadow
+    // The filter reads the first size only; the second turns its samples.
+    own.mapSize.set(this.size, this.restless ? (r.info.render.frame % 32) * 5.588238 : 0)
     const actors: T.Object3D[] = []
     if (this.casting) {
       this.actors?.traverseVisible(o => {
