@@ -104,8 +104,10 @@ export async function probe() {
     world.surfaces.ready,
   ]).catch(e => console.warn('probe', e))
   splash.hidden = true
+  // ?probe=webgpu only compares the two doors to the graphics chip.
+  const brief = new URLSearchParams(location.search).get('probe') === 'webgpu'
   try {
-    for (const q of grades) {
+    for (const q of brief ? [] : grades) {
       const pace: number[] = []
       for (const [index, view] of views.entries()) {
         const s = view.name === 'Tiefschnee' ? snow : index === 0 ? small : index < 5 ? large : battle
@@ -167,6 +169,24 @@ export async function probe() {
       // if it is fluid on the whole, not only if it never misses a picture.
       if (pace.reduce((a, b) => a + b, 0) / pace.length < 22) choice = q
     }
+    status.textContent = 'Leistungsprobe · WebGL und WebGPU im Vergleich'
+    await next()
+    const street = views.findIndex(v => v.name === 'Gasse')
+    world.refresh(large)
+    prepare(world, street)
+    for (let i = 0; i < 20; i++) frame(world, large, street, i / 60, 1 / 60)
+    finished()
+    const { rows, draws, triangles } = await (await import('./compare')).compare(world)
+    lines.push(
+      '',
+      'Vergleich · 1920×1080 · ' +
+        draws.join(' + ') +
+        ' Aufrufe · ' +
+        (triangles / 1e6).toFixed(1) +
+        ' Mio. Dreiecke',
+      'Aufgabe\tProzessor ms\tfertiges Bild ms',
+      ...rows.map(r => [r.name, ...[r.cpu, r.whole].map(n => (n >= 0 ? n.toFixed(2) : '–'))].join('\t'))
+    )
   } catch (e) {
     // Report what was measured so far. A tablet that runs out of memory on
     // the richest grade has still told us everything about the others.
@@ -188,8 +208,10 @@ export async function probe() {
     }
     splash.hidden = false
   }
-  remember(choice)
-  lines.push('Automatische Startstufe · ' + labels[choice])
+  if (!brief) {
+    remember(choice)
+    lines.push('', 'Automatische Startstufe · ' + labels[choice])
+  }
   const output = document.createElement('textarea')
   output.readOnly = true
   output.setAttribute('aria-label', 'Messbericht')
@@ -215,7 +237,9 @@ export async function probe() {
   back.style.cssText = 'margin-left:1rem;color:#ecbf69'
   splash.style.cssText = 'padding:5dvh 5vw;overflow:auto'
   splash.replaceChildren(
-    'Leistungsprobe · Automatische Startstufe ' + labels[choice] + ' · Alle Daten bleiben auf diesem Gerät.',
+    'Leistungsprobe · ' +
+      (brief ? '' : 'Automatische Startstufe ' + labels[choice] + ' · ') +
+      'Alle Daten bleiben auf diesem Gerät.',
     output,
     copy,
     back
