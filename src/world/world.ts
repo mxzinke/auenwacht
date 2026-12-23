@@ -249,7 +249,7 @@ export class World {
   private readonly solidDepth: T.MeshDepthMaterial
   readonly surfaces: ReturnType<typeof surfacesOf>
   private surfaceVersion = 0
-  private readonly paints: FloraPaint
+  readonly paints: FloraPaint
   private branchState = -1
   readonly puffs: T.CanvasTexture
   readonly pass: Composite
@@ -2069,7 +2069,7 @@ export class World {
     return (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, this.drawn().y)
   }
   /** Size of the picture before it is gathered to that of the screen. */
-  private drawn() {
+  drawn() {
     const k = this.pass.temporal ? this.pass.scale : 1
     return this.renderer.getDrawingBufferSize(drawing).multiplyScalar(k).round()
   }

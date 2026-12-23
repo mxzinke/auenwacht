@@ -344,8 +344,7 @@ export class Beasts {
     this.sphere.radius = 2.2 * h
     const seen = !this.view || this.view.intersectsSphere(this.sphere)
     const shade = !!this.sunlight?.intersectsSphere(this.sphere)
-    const mirrored =
-      (eye.x - s.x) ** 2 + (eye.z - s.z) ** 2 < 900 && !!this.mirror?.intersectsSphere(this.sphere)
+    const mirrored = (eye.x - s.x) ** 2 + (eye.z - s.z) ** 2 < 900 && !!this.mirror?.intersectsSphere(this.sphere)
     if (!seen && !shade && !mirrored) return
     const row = this.sheet.row()
     const o = row * ROW * 4

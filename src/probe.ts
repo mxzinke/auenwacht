@@ -1,7 +1,7 @@
 import chronicle from '../docs/chroniken/Die-fuenf-Siegel.auen?raw'
 import { LocalGame } from './engine'
 import { attack, city, frame, prepare, views, village, winter } from './probeScenes'
-import { graphics, remember } from './world/device'
+import { effort, graphics, remember } from './world/device'
 import { appearance, grades, type Quality } from './world/quality'
 import { World } from './world/world'
 
@@ -17,6 +17,33 @@ export function stats(ms: number[]) {
   return { mean, p95: pct(0.95), p99: pct(0.99), stalls: ms.filter(t => t > 50).length }
 }
 
+/** How long the graphics chip itself works on a picture. Tells how much room
+ * is left where the display holds every picture back. Not all browsers do. */
+class Stopwatch {
+  private readonly ext
+  private readonly open: WebGLQuery[] = []
+  readonly times: number[] = []
+  constructor(private gl: WebGL2RenderingContext) {
+    this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
+  }
+  time(work: () => void) {
+    const { gl, ext } = this
+    // A few pictures at once are enough; the results come late.
+    const query = ext && this.open.length < 8 ? gl.createQuery() : null
+    if (query) gl.beginQuery(ext!.TIME_ELAPSED_EXT, query)
+    work()
+    if (query) {
+      gl.endQuery(ext!.TIME_ELAPSED_EXT)
+      this.open.push(query)
+    }
+    while (this.open.length && gl.getQueryParameter(this.open[0], gl.QUERY_RESULT_AVAILABLE)) {
+      const done = this.open.shift()!
+      if (!gl.getParameter(ext!.GPU_DISJOINT_EXT)) this.times.push(gl.getQueryParameter(done, gl.QUERY_RESULT) / 1e6)
+      gl.deleteQuery(done)
+    }
+  }
+}
+
 export async function probe() {
   const loading = document.querySelector<HTMLElement>('#loading')!
   loading.textContent = 'Leistungsprobe · Die Hirschmark wird vorbereitet …'
@@ -26,9 +53,16 @@ export async function probe() {
   sim.dispose()
   const small = village(state)
   const canvas = document.querySelector<HTMLCanvasElement>('#view')!
+  let lost = false
+  canvas.addEventListener('webglcontextlost', () => {
+    lost = true
+  })
+  const chip = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' }),
+    work = chip ? effort(chip).toFixed(2) + ' ms' : '–'
+  chip?.getExtension('WEBGL_lose_context')?.loseContext()
   const world = new World(canvas, catalog, small, 0, appearance('low'))
   world.pace.fixed = true
-  const gl = world.renderer.getContext()
+  const gl = world.renderer.getContext() as WebGL2RenderingContext
   const large = city(state, world)
   const battle = attack(large)
   const snow = winter(battle)
@@ -37,12 +71,11 @@ export async function probe() {
     'position:fixed;left:1rem;bottom:1rem;padding:.7rem 1rem;background:#112030ee;border-radius:.5rem;z-index:30'
   document.body.append(status)
   const splash = document.querySelector<HTMLElement>('#splash')!
-  splash.hidden = true
   const lines = [
     'Auenwacht · Leistungsprobe WebGL 2',
-    graphics(gl),
+    graphics(gl) + ' · Rechenmaß ' + work,
     'Fenster ' + innerWidth + ' × ' + innerHeight + ' · Pixeldichte ' + devicePixelRatio,
-    'Stufe\tSzene\tPixel\tBilder\tFPS\tMittel ms\tP95 ms\tP99 ms\t>50 ms',
+    'Stufe\tSzene\tPixel\tgemalt\tBilder\tFPS\tMittel ms\tP95 ms\tP99 ms\t>50 ms\tProzessor ms\tGrafik ms',
   ]
   let choice: Quality = 'low',
     done = 0
@@ -52,6 +85,14 @@ export async function probe() {
   }
   document.addEventListener('visibilitychange', pause)
   window.addEventListener('resize', pause)
+  // The same people, beasts and trees as in the game, from the first scene.
+  await Promise.all([
+    world.people.humans.load(),
+    world.people.fauna.beasts.load(),
+    world.paints.decoded,
+    world.surfaces.ready,
+  ]).catch(e => console.warn('probe', e))
+  splash.hidden = true
   try {
     for (const q of grades) {
       let smooth = true
@@ -62,46 +103,69 @@ export async function probe() {
         await next()
         if (index === 0 && q !== 'low') world.setQuality(appearance(q), s)
         else if (index === 1 || index === 5) world.refresh(s)
-        // Include the actual skinning cost in every measured grade that uses it.
-        if (index === 0 && q !== 'low') await world.people.humans.load()
         prepare(world, index)
-        const ms: number[] = []
+        const ms: number[] = [],
+          cpu: number[] = []
+        const watch = new Stopwatch(gl)
         let last = await next(),
           start = last
         // Measure complete presented intervals. Never count the frame that
         // straddles the warm-up boundary, a resize or a hidden tab.
         while (last - start < warmup + duration || !ms.length) {
-          if (gl.isContextLost()) throw Error('WebGL context lost')
-          const elapsed = last - start
-          frame(world, s, index, elapsed / 1000, Math.min(0.25, (ms.at(-1) ?? 16.67) / 1000))
+          if (lost || gl.isContextLost()) throw Error('WebGL context lost')
+          const elapsed = last - start,
+            begun = performance.now()
+          watch.time(() => frame(world, s, index, elapsed / 1000, Math.min(0.25, (ms.at(-1) ?? 16.67) / 1000)))
+          const busy = performance.now() - begun
           const now = await next()
           if (interrupted) {
-            ms.length = 0
+            ms.length = cpu.length = watch.times.length = 0
             start = now
             interrupted = false
-          } else if (elapsed >= warmup) ms.push(now - last)
+          } else if (elapsed >= warmup) {
+            ms.push(now - last)
+            cpu.push(busy)
+          } else watch.times.length = 0
           last = now
         }
         const { mean, p95, p99, stalls } = stats(ms)
-        if (mean > 1000 / (q === 'normal' ? 45 : 55) || p95 > 33.5 || p99 > 50) smooth = false
+        if (mean > 1000 / 55 || p95 > 33.5 || p99 > 50) smooth = false
+        const drawn = world.drawn()
         lines.push(
           [
             labels[q],
             view.name,
             canvas.width + '×' + canvas.height,
+            Math.round(drawn.x) + '×' + Math.round(drawn.y),
             ms.length,
             ...[1000 / mean, mean, p95, p99].map(n => n.toFixed(1)),
             stalls,
+            stats(cpu).mean.toFixed(1),
+            watch.times.length ? stats(watch.times).mean.toFixed(1) : '–',
           ].join('\t')
         )
       }
       if (smooth) choice = q
     }
+  } catch (e) {
+    // Report what was measured so far. A tablet that runs out of memory on
+    // the richest grade has still told us everything about the others.
+    console.warn('probe', e)
+    lines.push(
+      'Abgebrochen bei ' +
+        (status.textContent ?? '').split(' · ').slice(1, 3).join(' · ') +
+        ' · ' +
+        (lost || gl.isContextLost() ? 'Das Gerät hat die Grafik beendet (Speicher).' : String(e))
+    )
   } finally {
     document.removeEventListener('visibilitychange', pause)
     window.removeEventListener('resize', pause)
     status.remove()
-    world.dispose()
+    try {
+      world.dispose()
+    } catch (e) {
+      console.warn('probe', e)
+    }
     splash.hidden = false
   }
   remember(choice)

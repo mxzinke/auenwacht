@@ -154,12 +154,7 @@ export class Woodland extends T.Group {
       : undefined
     return true
   }
-  range(
-    camera: T.PerspectiveCamera,
-    far: number,
-    level: Level,
-    reflected?: T.Frustum
-  ) {
+  range(camera: T.PerspectiveCamera, far: number, level: Level, reflected?: T.Frustum) {
     const key =
       this.plot +
       ':' +
