@@ -55,7 +55,7 @@ Wer lieber kämpft, findet im Menü unter **Neue Partie** die Grenzwacht, die Ba
 | **Browser** | Chrome oder Edge, Safari ab Version 26, ein neues Firefox. Gebraucht wird WebGPU. |
 | **Linux** | x86-64, als `.deb` und als `.tar.gz` |
 | **Mac** | ab macOS 13, ein Paket für Apple Silicon und Intel |
-| **Windows** | x64 als `.zip`, noch unerprobt |
+| **Windows** | im Browser. Eine eigene Fassung lässt sich bauen, ist aber noch unerprobt. |
 
 Die Mac-App ist nicht von Apple beglaubigt. Beim ersten Start müsst Ihr sie unter *Systemeinstellungen → Datenschutz & Sicherheit* freigeben. Ruckelt das Bild, wählt in den Einstellungen eine schlichtere Stufe. Von selbst nimmt Auenwacht nie Schärfe weg.
 

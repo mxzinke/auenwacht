@@ -534,7 +534,7 @@
   {
     "id": "steward_78",
     "voice": "steward",
-    "text": "Feuerholz, Herrschaft! Schnell! Eben hat einer meinen Stuhl verheizt! Ich sass noch drauf!",
+    "text": "Feuerholz, Herrschaft! Schnell! Eben hat einer meinen Stuhl verheizt! Ich saß noch drauf!",
     "mood": "worried",
     "when": ["cold"]
   },
