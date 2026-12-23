@@ -159,10 +159,14 @@ test('Klang · Textbuch, Laufzeiten und Aufnahmen sind vollständig', () => {
       .filter(file => file.endsWith('.mp3'))
       .map(file => file.slice(0, -4))
       .sort()
-  const voices = script.map(line => line.id).sort()
-  expect(Object.keys(durations).sort()).toEqual(voices)
+  // The steward speaks every line of his. The villagers may have lines that
+  // nobody has recorded yet: they stay a speech bubble.
+  const recorded = Object.keys(durations).sort()
+  const lines = script.map(line => line.id)
+  expect(recorded.filter(id => !lines.includes(id))).toEqual([])
+  expect(lines.filter(id => id.startsWith('steward_') && !recorded.includes(id))).toEqual([])
   expect(Object.values(durations).every(seconds => seconds > 0)).toBe(true)
-  expect(names('voice')).toEqual(voices)
+  expect(names('voice')).toEqual(recorded)
   const families = new Set(Object.values(sounds.shots).map(shot => shot.file))
   expect(names('sound')).toEqual([...Object.keys(sounds.beds), ...families].sort())
 })
