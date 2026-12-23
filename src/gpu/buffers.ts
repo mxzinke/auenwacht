@@ -1,8 +1,8 @@
 import * as T from 'three'
 import type { Card } from './device'
 
-/** Vertices, indices and instances on the graphics card. */
 let ids = 1
+/** Vertices, indices and instances on the graphics card. */
 export interface Stream {
   /** Tells bindings apart. */
   id: number
@@ -26,18 +26,42 @@ const letters = new Map<unknown, string>([
   [Int16Array, 'snorm16'],
   [Uint16Array, 'unorm16'],
 ])
+/** Directions need no more than a byte per axis, colours and small shifts no
+ * more than half a float. Reading vertices is what crowds and woods cost, so
+ * whatever does not change goes up in the smaller form. */
+const dense = (name: string, a: T.BufferAttribute): 'snorm8x4' | 'float16x4' | undefined =>
+  a.itemSize < 3 || !(a.array instanceof Float32Array) || a.usage !== T.StaticDrawUsage
+    ? undefined
+    : name === 'normal'
+      ? 'snorm8x4'
+      : name === 'color' || name.startsWith('aMorph')
+        ? 'float16x4'
+        : undefined
 /** Whole numbers the shader wants as floats, or three bytes, which no
  * format knows, are written out as floats once. */
-function shape(a: T.BufferAttribute): { format: GPUVertexFormat; stride: number; plain: boolean } {
+function shape(a: T.BufferAttribute, name: string): { format: GPUVertexFormat; stride: number; plain: boolean } {
   const { array, itemSize: n } = a
+  const small = dense(name, a)
+  if (small) return { format: small, stride: small === 'snorm8x4' ? 4 : 8, plain: false }
   const word = letters.get(array.constructor)
   const plain = !!word && (word === 'float32' || a.normalized) && (array.BYTES_PER_ELEMENT * n) % 4 === 0
   if (plain)
     return { format: (word + (n > 1 ? 'x' + n : '')) as GPUVertexFormat, stride: array.BYTES_PER_ELEMENT * n, plain }
   return { format: (n > 1 ? 'float32x' + n : 'float32') as GPUVertexFormat, stride: 4 * n, plain }
 }
-function floats(a: T.BufferAttribute) {
+function written(a: T.BufferAttribute, format: GPUVertexFormat) {
   const { array, itemSize: n, count } = a
+  if (format === 'snorm8x4' || format === 'float16x4') {
+    const tiny = format === 'snorm8x4',
+      out = tiny ? new Int8Array(count * 4) : new Uint16Array(count * 4)
+    const { toHalfFloat } = T.DataUtils
+    for (let i = 0; i < count; i++)
+      for (let k = 0; k < 4; k++) {
+        const v = k < n ? array[i * n + k] : tiny ? 0 : 1
+        out[i * 4 + k] = tiny ? Math.round(Math.max(-1, Math.min(1, v)) * 127) : toHalfFloat(v)
+      }
+    return out
+  }
   const out = new Float32Array(count * n)
   const top = a.normalized
     ? 2 ** (8 * array.BYTES_PER_ELEMENT - (array.constructor.name.startsWith('Int') ? 1 : 0)) - 1
@@ -88,14 +112,15 @@ export class Buffers {
     }
   }
   /** The buffer of this attribute with its latest contents. */
-  stream(a: T.BufferAttribute, index = false): Stream {
+  stream(a: T.BufferAttribute, name: string): Stream {
+    const index = name === 'index'
     const held = a as Held
     let s = held.stream
     if (s && s.version === a.version && s.card === this.card) return s
     const { format, stride, plain } = index
       ? { format: 'uint32' as const, stride: 4, plain: !(a.array instanceof Uint8Array) }
-      : shape(a)
-    const data = (plain ? a.array : index ? new Uint16Array(a.array) : floats(a)) as Numbers
+      : shape(a, name)
+    const data = (plain ? a.array : index ? new Uint16Array(a.array) : written(a, format)) as Numbers
     if (!s || s.card !== this.card || s.buffer.size < data.byteLength) {
       if (s && s.card === this.card) this.drop(a)
       const usage = index ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX
@@ -152,8 +177,8 @@ export class Buffers {
     let stride = 0
     const parts = names.map(n => {
       const a = g.attributes[n] as T.BufferAttribute,
-        s = shape(a)
-      const data = s.plain ? a.array : floats(a)
+        s = shape(a, n)
+      const data = s.plain ? a.array : written(a, s.format)
       at.set(n, { offset: stride, format: s.format })
       sources.set(n, { a, version: a.version })
       const part = {

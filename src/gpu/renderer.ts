@@ -646,7 +646,7 @@ export class Renderer {
           arrayStride: 0,
           attributes: parts.map(e => ({ shaderLocation: e.slot, offset: 0, format: 'float32x4' as const })),
         }
-      const s = this.buffers.stream(a)
+      const s = this.buffers.stream(a, n!)
       return {
         arrayStride: s.stride,
         stepMode: (a as T.InstancedBufferAttribute).isInstancedBufferAttribute ? 'instance' : 'vertex',
@@ -746,9 +746,9 @@ export class Renderer {
     const streams = wires.names.map(n =>
       n === null
         ? this.bundle(g, wires.bundled).stream
-        : ((a = this.source(o, g, n)) => (a ? this.buffers.stream(a) : null))()
+        : ((a = this.source(o, g, n)) => (a ? this.buffers.stream(a, n) : null))()
     )
-    const list = index ? this.buffers.stream(index, true) : null
+    const list = index ? this.buffers.stream(index, 'index') : null
     if (p.stamp !== this.stamp) this.fill(p)
 
     const turned = o.matrixWorld.determinant() < 0,
