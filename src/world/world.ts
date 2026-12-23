@@ -1685,15 +1685,20 @@ export class World {
     ray.setFromCamera(ndc, this.camera)
     return ray
   }
+  /** Hidden boxes of the walls do count, a crown that stepped aside does not. */
+  private inSight(o: T.Object3D) {
+    const home = o.parent as Structure | null
+    return !!home && !home.lowered && (home !== this.court || o.visible)
+  }
   pick(x: number, y: number): Hit | undefined {
     return this.pointRay(x, y)
       .intersectObjects(this.pickables, false)
-      .find(h => h.object.visible && !(h.object.parent as Structure).lowered)?.object.userData.hit
+      .find(h => this.inSight(h.object))?.object.userData.hit
   }
   /** How far away the first house under the pointer stands. */
   obstacle(x: number, y: number) {
     const hits = this.pointRay(x, y).intersectObjects(this.pickables, false)
-    return hits.find(h => h.object.visible && !(h.object.parent as Structure).lowered)?.distance ?? Infinity
+    return hits.find(h => this.inSight(h.object))?.distance ?? Infinity
   }
   probe(x: number, y: number, z: number) {
     return clip.set(x, y, z)

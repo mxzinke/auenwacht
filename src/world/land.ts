@@ -75,6 +75,8 @@ export class Land {
   readonly terrain: T.Mesh<T.PlaneGeometry, T.MeshLambertMaterial>
   private canvas = sheet()
   private glow = sheet()
+  /** Lanterns, torches and fires on the move: x, z and one over the reach squared. */
+  readonly pools = { value: Array.from({ length: 16 }, () => new T.Vector3()) }
   private readonly canopy = new Uint8Array(1024 * 860 * 2)
   private readonly woodland = new Uint8Array(this.canopy.length)
   private gardens: [number, number, number][] = []
@@ -189,6 +191,7 @@ export class Land {
       shader.uniforms.uSward = { value: this.fine }
       shader.uniforms.uRich = this.detail
       shader.uniforms.uSeason = this.season
+      shader.uniforms.uPools = this.pools
       if (this.air) Object.assign(shader.uniforms, this.air.uniforms)
       const varying = 'varying vec2 vRelief; varying vec3 vMeadow; varying vec3 vUp;\n'
       shader.vertexShader =
@@ -200,7 +203,7 @@ export class Land {
         )
       shader.fragmentShader =
         varying +
-        'uniform sampler2D uSward,uFoliage,uClouds;uniform vec3 uMist,uZenith;uniform float uRich,uSeason,uWet;float puddle,crag,bluff,snowed;vec3 side;\n#define LOOK(s,p) texture2D(s,p)\n' +
+        'uniform sampler2D uSward,uFoliage,uClouds;uniform vec3 uMist,uZenith;uniform vec3 uPools[16];uniform float uRich,uSeason,uWet;float puddle,crag,bluff,snowed;vec3 side;\n#define LOOK(s,p) texture2D(s,p)\n' +
         swardHead +
         snowPars +
         shader.fragmentShader
@@ -208,7 +211,16 @@ export class Land {
           .replace('#include <normal_fragment_begin>', rise)
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\n totalEmissiveRadiance *= .095 + diffuseColor.rgb * 1.36;' + sheen
+        `#include <emissivemap_fragment>
+        float torch=0.;
+        for(int i=0;i<16;i++){
+          if(uPools[i].z<=0.)break;
+          vec2 off=vMeadow.xz-uPools[i].xy;
+          float lit=max(0.,1.-dot(off,off)*uPools[i].z);
+          torch+=lit*lit;
+        }
+        totalEmissiveRadiance+=vec3(1.,.36,.07)*torch*.62/(1.+.55*torch);
+        totalEmissiveRadiance *= .095 + diffuseColor.rgb * 1.36;` + sheen
       )
     }
     this.terrain = new T.Mesh(geo, mat)
