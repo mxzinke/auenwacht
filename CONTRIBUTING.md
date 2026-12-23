@@ -6,7 +6,7 @@ Thanks for looking behind the curtain. Issues and pull requests are welcome in E
 
 ## Up and running
 
-You need Git, a stable [Rust toolchain](https://rustup.rs) (edition 2024), Node.js 24 and a browser with WebGL 2.
+You need Git, a stable [Rust toolchain](https://rustup.rs) (edition 2024), Node.js 24 and a browser with WebGPU (Chrome or Edge, Safari 26, a recent Firefox).
 
 ```sh
 git clone https://github.com/mxzinke/auenwacht && cd auenwacht
@@ -25,7 +25,9 @@ The desktop app needs a few system libraries on top. They are listed in [docs/AU
 | --- | --- |
 | `crates/engine` | All rules: economy, paths, battles, feuds, weather. No pictures, no input. |
 | `crates/lan` | The small server for duels in a home network. |
+| `crates/shader` | Turns the GLSL of the materials into WGSL, in the browser. |
 | `crates/web` | Builds the WebAssembly package into `src/wasm`. |
+| `src/gpu` | The WebGPU renderer: buffers, textures, pipelines, passes. |
 | `src/world` | Everything drawn: terrain, houses, people, light, water. |
 | `src/ui` | Panels, letters, maps and the steward's words. |
 | `src/folk` | The people you can click on, and their lines. |

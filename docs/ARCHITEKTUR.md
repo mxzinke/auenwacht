@@ -35,15 +35,17 @@ The engine is a Rust library that runs ten steps per game second. In the browser
 
 `src/world/world.ts` owns the scene. Most models are built in code from the bricks in `kit.ts`. Only people and larger animals come from files, made by the scripts in `scripts/people` and `scripts/beasts`.
 
+three.js keeps the scene graph and the mathematics. The drawing itself is ours and lives in `src/gpu`: `renderer.ts` turns visible objects into render passes, `buffers.ts` and `textures.ts` keep what lies on the card, `program.ts` builds pipelines. Materials are written in GLSL and become WGSL on the first start (`crates/shader`, cached afterwards). Work for the whole picture and for thousands of blades at once is written in WGSL directly and runs through `kernel.ts`.
+
 | Topic | Files |
 | --- | --- |
 | light, fog, sky | `air.ts`, `sunlight.ts`, `shade.ts` (shadows), `climate.ts` |
-| final image | `composite.ts` (glow, colour, sunbeams), `temporal.ts` (a small picture gathered over several frames) |
+| final image | `passes.ts` (strokes, gathering and tone in WGSL), `composite.ts` (glow, colour, sunbeams), `temporal.ts` (a small picture gathered over several frames) |
 | ground and plants | `land.ts`, `surface.ts`, `turf.ts`, `nature.ts`, `canopy.ts` |
 | houses | `houses.ts`, `gable.ts`, `church.ts`, `castle.ts`, `quarters.ts` (merges far districts) |
 | people and animals | `people.ts`, `human*.ts`, `beasts.ts`, `pastures.ts` |
 | weather | `weather.ts`, `snowfield.ts`, `water.ts` |
-| grades and pace | `quality.ts` (what each grade draws), `device.ts` (which one fits), `pace.ts` |
+| grades | `quality.ts` (what each grade draws), `device.ts` (which one fits) |
 
 All shaders share one set of uniforms, `air.uniforms`. Wind, wetness, snow and the season are therefore the same everywhere.
 

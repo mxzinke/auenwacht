@@ -52,15 +52,15 @@ Wer lieber kämpft, findet im Menü unter **Neue Partie** die Grenzwacht, die Ba
 
 | | |
 | --- | --- |
-| **Browser** | Chrome, Edge, Firefox oder Safari mit WebGL 2 |
+| **Browser** | Chrome oder Edge, Safari ab Version 26, ein neues Firefox. Gebraucht wird WebGPU. |
 | **Linux** | x86-64, als Paket und als `.deb` |
 | **Mac** | ab macOS 13, für Apple Silicon und Intel |
 
-Die Mac-App ist nicht von Apple beglaubigt. Beim ersten Start müsst Ihr sie unter *Systemeinstellungen → Datenschutz & Sicherheit* freigeben. Ruckelt das Bild, passt Auenwacht die Schärfe selbst an. Mehr regeln die Einstellungen.
+Die Mac-App ist nicht von Apple beglaubigt. Beim ersten Start müsst Ihr sie unter *Systemeinstellungen → Datenschutz & Sicherheit* freigeben. Ruckelt das Bild, wählt in den Einstellungen eine schlichtere Stufe. Von selbst nimmt Auenwacht nie Schärfe weg.
 
 ## Werkstatt
 
-Die Spielregeln laufen in einer eigenen Engine in Rust, im Browser als WebAssembly und auf dem Rechner direkt. Das Bild zeichnet Three.js mit eigenem Licht, eigener Farbgebung und Modellen, die fast alle im Code entstehen. Die Menschen beruhen auf dem freien Grundkörper von MakeHuman. Stimmen und Musik sind für Auenwacht entstanden.
+Die Spielregeln laufen in einer eigenen Engine in Rust, im Browser als WebAssembly und auf dem Rechner direkt. Das Bild zeichnet ein eigener WebGPU-Renderer mit eigenem Licht, eigener Farbgebung und Modellen, die fast alle im Code entstehen. Die Menschen beruhen auf dem freien Grundkörper von MakeHuman. Stimmen und Musik sind für Auenwacht entstanden.
 
 * [Mitwirken](CONTRIBUTING.md): in fünf Minuten zum laufenden Spiel, dazu Regeln und gute erste Aufgaben (englisch)
 * [Aufbau](docs/ARCHITEKTUR.md): vom Klick zum fertigen Haus (englisch)
