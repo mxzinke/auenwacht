@@ -6,6 +6,8 @@ import { clamp } from '../state'
  * A display of 120 Hz deserves some pixels too, but never many. */
 export class Pace {
   fixed = false
+  /** Pictures are held back on purpose, their pace says nothing. */
+  resting = false
   scale = 1
   /** Even the smallest picture is slow: the look itself is too rich. */
   exhausted = false
@@ -32,7 +34,7 @@ export class Pace {
   /** Returns true when the size of the picture should change. */
   observe(dt: number) {
     // A hidden tab or a loading pause says nothing about the machine.
-    if (this.fixed || dt <= 0) return false
+    if (this.fixed || this.resting || dt <= 0) return false
     // One long task (a newly loaded pack) is transient. A series of
     // quarter-second frames in a battle still needs to lower resolution.
     const previous = this.longFrame

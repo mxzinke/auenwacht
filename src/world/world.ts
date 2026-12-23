@@ -471,6 +471,13 @@ export class World {
     this.scene.fog = this.mist
     this.sky.layers.enable(1)
     this.sun.layers.enable(1)
+    // The outline mask (layer 2) and the occluder pass draw unlit. Without
+    // the lights there, three sees a new light setup twice a picture and
+    // looks up the program of every lit material again, with fresh keys.
+    for (const layer of [2, occluderLayer]) {
+      this.sky.layers.enable(layer)
+      this.sun.layers.enable(layer)
+    }
     this.pass.first = primer(this.frost)
     this.shade = new SunShade(this.renderer, this.sun, this.scene)
     this.scene.add(this.sky, this.sun, this.sun.target)
@@ -1421,6 +1428,12 @@ export class World {
       clamp((n - 0.09) * 1.38) * 0.42,
       this.lamplight.value * 0.14
     )
+  }
+  /** The camera rests where it was sent. */
+  get settled() {
+    const v = this.view,
+      g = this.goal
+    return v.x === g.x && v.z === g.z && v.yaw === g.yaw && v.tilt === g.tilt && v.distance === g.distance
   }
   /** Ride down into the valley instead of jumping there. */
   glide() {
