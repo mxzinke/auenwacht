@@ -461,6 +461,8 @@ FAMILIES = {
         woodpecker=lambda: cuts('34945', [(36.78, 0.75), (5.05, 0.85), (23.48, 0.8), (55.19, 0.85)], 300, 7000, denoise=0.92, release=0.2),
         thunder=lambda: cuts('4aca0f3754', [(66.2, 9.0), (81.0, 6.5), (93.2, 6.5)], 25, 900, attack=0.4, release=2.5),
     ),
+    # The pack of Yellowstone: one alone, then the choir, which never sings together.
+    'howl': dict(howl=lambda: cuts('yell/02', [(41.75, 3.3), (63.7, 8.9), (75.0, 7.9), (13.2, 6.9)], 330, 3200, denoise=0.8, attack=0.12, release=0.9)),
     'bells': dict(
         bell=lambda: peal(0.75),
         bellSmall=lambda: peal(1.25),
