@@ -48,9 +48,14 @@ function blossom(k: Kit, [x, y, z]: Vec, a: number, r: number, n: number, col: n
   }
 }
 
+const ground: Vec = [0, 0, 0]
+/** Every part carries its kind for the year in the shader (canopy.ts):
+ * 7 grass, 8 a flower head, 9 its stalk (with the flower's lateness), 10
+ * corn, 12 cabbage. */
 export function grass(seed: number, flower: 'daisy' | 'poppy' | null, fine: boolean) {
   const k = new Kit(),
     r = new Random(seed)
+  k.anchor = { at: ground, kind: 7 }
   for (let i = 0; i < (fine ? 17 : 8); i++) {
     const x = r.n(-0.192, 0.18),
       z = r.n(-0.191, 0.206),
@@ -76,8 +81,11 @@ export function grass(seed: number, flower: 'daisy' | 'poppy' | null, fine: bool
         z = Math.cos(a) * 0.13,
         h = (poppy ? 0.29 : 0.218) + 0.024 * j + 0.024 * Math.sin(a),
         top: Vec = [x * 1.315, h, z * 1.32]
+      const late = poppy ? 0.5 : 0
+      k.anchor = { at: ground, kind: 9 + late }
       if (fine) k.tube([x, -0.045, z], top, 0.006, 0.0038, 0x80952e, Skin.Plain, 3, false)
       else k.tri([x - 0.009, -0.01, z - 0.008], [x + 0.009, -0.01, z + 0.008], top, 0x7f9b36)
+      k.anchor = { at: top, kind: 8 + late }
       blossom(
         k,
         top,
@@ -95,6 +103,7 @@ export function grass(seed: number, flower: 'daisy' | 'poppy' | null, fine: bool
 export function grain(seed: number, fine: boolean, young = false) {
   const k = new Kit(),
     r = new Random(seed)
+  k.anchor = { at: ground, kind: 10 }
   for (let i = 0; i < 8; i++) {
     const x = r.n(-0.135, 0.145),
       z = r.n(-0.147, 0.156),
@@ -154,8 +163,10 @@ export function flax(fine: boolean) {
       h = r.n(0.32, 0.54)
     const top: Vec = [x + 0.069, h, z + 0.018]
     const green = tint(0x819c31, r.n(0.81, 1.17))
+    k.anchor = { at: ground, kind: 9.3 }
     k.tri([x - 0.02, -0.05, z + 0.012], [x + 0.019, -0.05, z - 0.012], top, green, Skin.Plain, [0.25, 0.25, 1])
     blade(k, x, z, i, 0.018, h * 0.77, 0.09, green, fine)
+    k.anchor = { at: top, kind: 8.3 }
     blossom(k, top, i, 0.061, fine ? 5 : 3, i % 2 ? 0x85aafa : 0x6882e2, 0xf6e4a5, fine)
   }
   return k.geometry()
@@ -163,6 +174,7 @@ export function flax(fine: boolean) {
 
 export function cabbage(fine: boolean) {
   const k = new Kit()
+  k.anchor = { at: ground, kind: 12 }
   for (let i = 0; i < (fine ? 18 : 8); i++) {
     const a = 2.4 * i,
       r = 0.235 - 0.008 * i,

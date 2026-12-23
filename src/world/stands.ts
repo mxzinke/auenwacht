@@ -187,7 +187,15 @@ export class Stand {
       this.diffuse = new Batch(parent, distant, material, mirrorLayer)
     }
     if (casts) {
-      if (batch.hull) this.hull = new Batch(parent, batch.hull, material, sunLayer)
+      // A crown hull that follows the year casts with the crowns' own depth.
+      if (batch.hull)
+        this.hull = new Batch(
+          parent,
+          batch.hull,
+          material,
+          sunLayer,
+          batch.hull.getAttribute('anchor') ? depth : undefined
+        )
       this.sun = new Batch(parent, geometry, material, sunLayer, depth)
       if (distant) this.penumbra = new Batch(parent, distant, material, sunLayer, depth)
     }

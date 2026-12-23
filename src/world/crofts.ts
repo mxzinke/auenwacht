@@ -8,7 +8,7 @@ import { Skin } from './materials'
 import { Bark, Oak, tint, Wood } from './palette'
 import { apple, stook } from './props'
 import { Random, tau } from './random'
-import { harvest } from './rising'
+import { almanac } from './rising'
 
 interface Crops {
   grain: Instances
@@ -20,18 +20,19 @@ interface Crops {
 
 /** Project every furrow on the same triangles that carry the workers.
  * The fallow strip, bundled sheaves and willows keep the plot identifiable
- * in winter, even after the last crop has been carted away. */
+ * in winter, even after the last crop has been carted away. The crops are
+ * planted for the whole year: they sprout, ripen and are cut in the meadow
+ * shader, and the sheaves in `straw` stand from the harvest to the spring. */
 export function farmStrip(f: Croft, land: Land, crops: Crops, rich: boolean, sacked: boolean) {
-  const season = land.season.value,
-    winter = season === 3,
-    autumn = season === 2
   const k = new Kit(),
+    straw = new Kit(),
     r = new Random(f.at[0] * 17191 + f.at[1] * 8491)
+  straw.anchor = { at: [0, 0, 0], kind: 14 }
   const height = ([x, z]: Point, h = 0): Vec => [x, land.y(x, z) + h, z]
   const pos = (u: number, v: number, h = 0) => height(furrow(f, u, v), h)
   const garden = f.crop === 'cabbage',
     orchard = f.crop === 'apple'
-  const soil = sacked ? 0x503824 : winter ? 0xbaa48a : garden ? 0x834f2c : 0x986237
+  const soil = sacked ? 0x503824 : garden ? 0x834f2c : 0x986237
   const rows = garden ? 6 : 9,
     span = 3.36 / rows
   // Each ridge has a lit side and a hollow instead of lying flat on the
@@ -58,38 +59,27 @@ export function farmStrip(f: Croft, land: Land, crops: Crops, rich: boolean, sac
         b = e
         c = g
       }
-      if (sacked || winter || (!garden && j === 4)) continue
-      const crop = harvest()
+      if (sacked || (!garden && j === 4)) continue
+      const crop = almanac.crop
       const number = garden ? 10 : crop > 0 ? 25 : 19
       for (let i = 0; i < number; i++) {
         const u = -2.84 + (5.68 * (i + 0.5)) / number
         const [x, y, z] = pos(u + r.n(-0.026, 0.026), v + r.n(-0.029, 0.026), 0.059)
         if (garden) {
-          const scale = r.n(0.87, 1.12) * (season === 0 ? 0.78 : 1)
-          if (!autumn || j > 0)
-            crops.cabbage.add(x, y, z, r.n(-3, 3), scale, scale, r.pick([0xedffdf, 0xe9f9ff, 0xdbeeff, 0xfffcde]))
-        } else if (f.crop === 'flax' && season < 2) {
-          crops.flax.add(x, y, z, r.n(-1, 1), 1.12, r.n(0.84, 1.16) * (season === 0 ? 0.81 : 1))
+          const scale = r.n(0.87, 1.12)
+          crops.cabbage.add(x, y, z, r.n(-3, 3), scale, scale, r.pick([0xedffdf, 0xe9f9ff, 0xdbeeff, 0xfffcde]))
+        } else if (f.crop === 'flax') {
+          crops.flax.add(x, y, z, r.n(-1, 1), 1.12, r.n(0.84, 1.16))
         } else {
-          const cut = autumn && (f.crop === 'flax' || (j < 3 && i < Math.round(number * 0.737)))
           if (crop < 0 && r.next() < 0.35) continue
-          const shade =
-            season === 0
-              ? f.crop === 'oats'
-                ? 0xbee9b7
-                : 0xd3f7cd
-              : season === 1
-                ? f.crop === 'oats'
-                  ? 0xdaf6c4
-                  : 0xfff0cb
-                : 0xfff2db
+          const shade = f.crop === 'oats' ? 0xdaf6c4 : 0xfff0cb
           crops.grain.add(
             x,
             y,
             z,
             r.n(-0.353, 0.288),
             1.16,
-            r.n(0.854, 1.116) * (cut ? 0.17 : season === 0 ? 0.74 : crop < 0 ? 0.6 : crop > 0 ? 1.12 : 1),
+            r.n(0.854, 1.116) * (crop < 0 ? 0.6 : crop > 0 ? 1.12 : 1),
             crop < 0 ? 0xd8d4c0 : crop > 0 ? 0xffe09a : shade
           )
         }
@@ -100,23 +90,15 @@ export function farmStrip(f: Croft, land: Land, crops: Crops, rich: boolean, sac
       for (let j = 0; j < 2; j++) {
         const [x, y, z] = pos(-1.9 + i * 1.9, j * 1.79 - 0.87)
         const s = r.n(0.412, 0.514)
-        ;(sacked ? crops.barren : crops.trees)[(i + j) % 2].add(
-          x,
-          y - 0.025,
-          z,
-          r.n(-3, 3),
-          s,
-          s * 1.1,
-          autumn ? 0xffefa8 : 0xfffef5
-        )
+        ;(sacked ? crops.barren : crops.trees)[(i + j) % 2].add(x, y - 0.025, z, r.n(-3, 3), s, s * 1.1, 0xfffef5)
         land.orchard(x, z, 1.12)
-        if (autumn && !sacked && rich)
+        if (!sacked && rich)
           for (let m = 0; m < 3; m++) {
             const a = i * 4.391 + j * 3.481 + (m * tau) / 3,
               d = 0.284 + 0.126 * m
             const px = x + d * Math.cos(a),
               pz = z + d * Math.sin(a)
-            apple(k, px, land.y(px, pz), pz, 0.042, m % 2 ? 0xb8402c : 0xc28a35)
+            straw.at(px, land.y(px, pz), pz, 0, () => apple(straw, 0, 0, 0, 0.042, m % 2 ? 0xb8402c : 0xc28a35))
           }
       }
   }
@@ -146,17 +128,15 @@ export function farmStrip(f: Croft, land: Land, crops: Crops, rich: boolean, sac
   hurdle(-2.956, edge * 1.84, 0, -edge * 3.43, 8)
   if (garden || orchard) hurdle(2.956, edge * 1.84, 0, -edge * 2.99, 7)
   if (!sacked) {
-    if (autumn && !garden && !orchard) {
+    if (!garden && !orchard)
       for (let i = 0; i < 3; i++) {
         const [x, y, z] = pos(-2.04 + i * 0.87, -1.11 + 0.18 * Math.sin(i * 9), 0.064)
-        stook(k, x, y - 0.02, z, rich ? 1 : 0.96, i + 1)
+        straw.at(x, y - 0.02, z, 0, () => stook(straw, 0, 0, 0, rich ? 1 : 0.96, i + 1))
       }
-    } else {
-      const x = garden ? 2.45 : 2.55,
-        v = -edge * 1.454
-      if (garden || orchard) crate(k, ...pos(x, v, 0.035), 0.962)
-      else barrel(k, ...pos(x, v, 0.04), 0.82)
-    }
+    const x = garden ? 2.45 : 2.55,
+      v = -edge * 1.454
+    if (garden || orchard) crate(k, ...pos(x, v, 0.035), 0.962)
+    else barrel(k, ...pos(x, v, 0.04), 0.82)
   }
-  return k
+  return { ground: k, straw }
 }

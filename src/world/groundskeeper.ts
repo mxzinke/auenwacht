@@ -171,6 +171,7 @@ function plant({ catalog, state, detail, month, software, models, base, initial 
         ? null
         : {
             cast: child.castShadow,
+            meadow: (child as T.Mesh).material === paint.meadow,
             shape: strip((child as T.Mesh).geometry),
           }
     ),

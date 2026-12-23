@@ -11,8 +11,8 @@ import { Land, type Road } from './land'
 import { district, Groves } from './groves'
 import { boulders, crag } from './crag'
 import { lindenSpot } from './linden'
-import { harvest } from './rising'
-import { leafy, fir, hedgerow } from './boughs'
+import { almanac } from './rising'
+import { leafy, fir, hedgerow, lead, type Broadleaf } from './boughs'
 import type { FloraPaint } from './canopy'
 import { Stand, type Instance, type Aperture } from './stands'
 import { grass, grain, cabbage, flax } from './meadow'
@@ -87,41 +87,45 @@ function reeds() {
   }
   return k.geometry()
 }
-// Reuse a low-poly canopy for the shadow pass and for navigation when
+// Reuse a low-poly fir for the shadow pass and for navigation when
 // graphics are software-rendered. Every trunk keeps its exact position.
-function silhouette(pine: boolean, winter = false) {
+function silhouette() {
   const b = new Kit()
   b.cylinder(0, -0.08, 0, 0.146, 0.11, 1.9, Bark, 4, Skin.Plain, 0.8, false)
-  if (pine) {
-    for (let i = 0; i < 3; i++)
-      b.cylinder(
-        0,
-        0.41 + i * 1.14,
-        0,
-        1.18 - i * 0.269,
-        0.01,
-        2.13,
-        [0x315832, 0x3c723b, 0x4e8e44][i],
-        6,
-        Skin.Plain,
-        0.54,
-        false
-      )
-  } else if (winter) {
-    // Two crossed triangles per bare bough keep the complete winter
-    // shadow within the twenty faces of the summer hull.
-    for (let i = 0; i < 6; i++) {
-      const a = i * 2.4,
-        r = 1.49 - i * 0.19,
-        h = 1.1 + i * 0.13
-      const tip: Vec = [r * Math.sin(a), 2.45 + i * 0.32, r * Math.cos(a)]
-      b.tri([-0.098, h, 0], [0.098, h, 0], tip, Bark)
-      b.tri([0, h, -0.098], [0, h, 0.098], tip, Bark)
-    }
-  } else {
-    b.blob(0, 2.17, 0, 1.81, 1.45, 1.72, 0x87a538, 0.44, 0.17)
-    b.blob(0.08, 3.01, 0.07, 1.14, 1.05, 1.08, 0x99b144, 0.62, 0.18)
+  for (let i = 0; i < 3; i++)
+    b.cylinder(
+      0,
+      0.41 + i * 1.14,
+      0,
+      1.18 - i * 0.269,
+      0.01,
+      2.13,
+      [0x315832, 0x3c723b, 0x4e8e44][i],
+      6,
+      Skin.Plain,
+      0.54,
+      false
+    )
+  return b.geometry()
+}
+/** The far shadow of a broadleaf tree: two crossed triangles per bare
+ * bough and a twenty-sided crown that fills and empties with the leaves,
+ * on the calendar of the crowns themselves (canopy.ts). */
+function hull(timing: number) {
+  const b = new Kit()
+  for (let i = 0; i < 6; i++) {
+    const a = i * 2.4,
+      r = 1.49 - i * 0.19,
+      h = 1.1 + i * 0.13
+    const tip: Vec = [r * Math.sin(a), 2.45 + i * 0.32, r * Math.cos(a)]
+    b.tri([-0.098, h, 0], [0.098, h, 0], tip, Bark)
+    b.tri([0, h, -0.098], [0, h, 0.098], tip, Bark)
   }
+  const crown = new T.IcosahedronGeometry(1, 0).getAttribute('position')
+  const at = (i: number): Vec => [crown.getX(i) * 1.64, 2.49 + crown.getY(i) * 1.53, crown.getZ(i) * 1.62]
+  b.anchor = { at: [0, 2.49, 0], kind: 2 + timing }
+  for (let i = 0; i < crown.count; i += 3) b.tri(at(i), at(i + 1), at(i + 2), 0x87a538)
+  b.anchor = undefined
   return b.geometry()
 }
 export class Woodland extends T.Group {
@@ -238,13 +242,11 @@ export class Flora extends Woodland {
 function species(
   groves: Groves,
   level: Level,
-  season: number,
   march: boolean,
   software: boolean,
   mat: T.Material,
   paint: Pick<FloraPaint, 'simple' | 'leaves' | 'meadow' | 'depth'>
 ) {
-  const winter = season === 3
   const bundles: Instances[] = []
   const { leaves: trees, simple } = paint
   function make(geo: T.BufferGeometry, casts = true, material = mat) {
@@ -252,15 +254,11 @@ function species(
     bundles.push(b)
     return b
   }
-  function treeModels(maker: (level: Level) => T.BufferGeometry, pine = false) {
+  function treeModels(maker: (level: Level) => T.BufferGeometry, timing = -1) {
     const b = make(maker(level), !software || level >= 2, trees)
     if (level > 0) b.distant = maker(0)
     if (level < 2 && !software)
-      b.hull = pine
-        ? new T.ConeGeometry(1.13, 4.52, 6).translate(0, 2.7, 0)
-        : winter
-          ? silhouette(false, true)
-          : new T.IcosahedronGeometry(1, 0).scale(1.64, 1.53, 1.62).translate(0, 2.49, 0)
+      b.hull = timing < 0 ? new T.ConeGeometry(1.13, 4.52, 6).translate(0, 2.7, 0) : hull(timing)
     return b
   }
   function rocks(maker: (detail: number) => T.BufferGeometry) {
@@ -277,14 +275,14 @@ function species(
     }
     return b
   }
-  const pines = [32, 85].map(seed => treeModels(l => fir(seed, l, winter), true))
+  // Crowns, hedges and firs keep one model all year; leaves, blossom and
+  // snow come and go in the shader (canopy.ts), so a new season never
+  // swaps a visible tree.
+  const pines = [32, 85].map(seed => treeModels(l => fir(seed, l)))
   const oaks = (['oak', 'beech', 'birch', 'oak'] as const).map((kind, i) =>
-    treeModels(l => {
-      const seed = [127, 56, 639, 371][i]
-      return leafy(seed, l, season, kind, false, level === 0)
-    })
+    treeModels(l => leafy([127, 56, 639, 371][i], l, kind, false, level === 0), lead[kind])
   )
-  const clump = make(hedgerow(113, level, winter), !software, trees),
+  const clump = make(hedgerow(113, level), !software, trees),
     stones = rocks(d => boulders(38, 0x99917f, d)),
     ledge = rocks(d => crag(816, 'shelf', d)),
     outcrop = rocks(d => crag(22, 'stone', d)),
@@ -300,18 +298,17 @@ function species(
   const tuft = stalks(d => grass(48, null, d)),
     daisy = stalks(d => grass(49, 'daisy', d)),
     poppy = stalks(d => grass(50, 'poppy', d))
-  const corn = stalks(d => grain(43, d, season === 0)),
+  const corn = stalks(d => grain(43, d)),
     rushes = make(reeds(), false, paint.meadow)
   const fruit = march
-    ? [327, 831].map((seed, i) => treeModels(d => leafy(seed, d, season, i ? 'beech' : 'oak', true, level === 0)))
+    ? [327, 831].map((seed, i) =>
+        treeModels(d => leafy(seed, d, (i ? 'beech' : 'oak') as Broadleaf, true, level === 0), 0.25)
+      )
     : oaks
   const crops = { grain: corn, cabbage: stalks(cabbage), flax: stalks(flax), trees: fruit, barren: oaks }
   const silhouettes =
     software && level < 2
-      ? [
-          new Instances(groves, silhouette(true), simple, level < 2),
-          new Instances(groves, silhouette(false, winter), simple, level < 2),
-        ]
+      ? [new Instances(groves, silhouette(), simple, level < 2), new Instances(groves, hull(0.35), simple, level < 2)]
       : null
   return {
     bundles,
@@ -341,8 +338,7 @@ export function vegetation(
   software = false,
   previous?: Flora
 ) {
-  const season = land.season.value,
-    winter = season === 3
+  const season = land.season.value
   const rnd = new Random(1451),
     g = land.g
   const metal = (x: number, z: number) => {
@@ -356,7 +352,7 @@ export function vegetation(
   }
   const groves = previous?.groves ?? new Groves(land, level)
   const group =
-    previous ?? new Flora(level, season, groves, species(groves, level, season, !!land.march, software, mat, paint))
+    previous ?? new Flora(level, season, groves, species(groves, level, !!land.march, software, mat, paint))
   const {
     bundles,
     silhouettes,
@@ -386,12 +382,15 @@ export function vegetation(
       if (place.kind !== 'hamlet' || !state.realm!.visits[i].known) return
       const x = place.at[0] + 0.13,
         z = place.at[1] - 2.843
-      oaks[1].add(x, land.y(x, z) - 0.06, z, 0.37 + i, 0.737, 1.075, season === 2 ? 0xffd871 : 0xf5ebd7)
+      oaks[1].add(x, land.y(x, z) - 0.06, z, 0.37 + i, 0.737, 1.075, 0xf5ebd7)
       land.orchard(x, z, 1.51)
     })
     for (const f of strips) {
       const v = state.realm.visits[f.place]
-      if (v.known) group.gardens.add(farmStrip(f, land, crops, level >= 2, v.burnt > state.tick).mesh(mat))
+      if (!v.known) continue
+      const { ground, straw } = farmStrip(f, land, crops, level >= 2, v.burnt > state.tick)
+      group.gardens.add(ground.mesh(mat))
+      if (!straw.empty) group.gardens.add(straw.mesh(paint.meadow, false))
     }
   }
   const areas: { p: Point; r: number; rank?: number }[] = state.towns.flatMap(t =>
@@ -460,6 +459,10 @@ export function vegetation(
     return true
   }
   const sides = state.mode === 'duel' || state.mode === 'skirmish' ? [0, 1] : [0]
+  // The earth of the cornfields: green with the young corn, gold, stubble
+  // and bare under the frost, by the year in the meadow shader.
+  const soil = new Kit()
+  soil.anchor = { at: [0, 0, 0], kind: 13 }
 
   for (const s of sides) {
     for (const f of state.towns[s].buildings) {
@@ -479,14 +482,16 @@ export function vegetation(
             b = z + j,
             y = land.y(a, b)
           if (y < 0.45 || !clear(a, b, 0.12) || land.pathDistance([a, b], 1) < 0.23) continue
-          // A lean year leaves gaps and pale, short stalks; a fat one stands dense and golden.
-          const crop = harvest()
-          extras.quad(
+          // A lean year leaves gaps and pale, short stalks; a fat one stands
+          // dense and golden. The stalks keep their summer height and colour
+          // here; the shader lets them grow, ripen and fall to the scythe.
+          const crop = almanac.crop
+          soil.quad(
             end(i, j),
             end(i + 0.29, j),
             end(i + 0.29, j + 0.29),
             end(i, j + 0.29),
-            winter ? 0xa89885 : season === 0 ? 0x7d9835 : crop < 0 ? 0xa8946a : 0xbd922e
+            crop < 0 ? 0xa8946a : 0xbd922e
           )
           const stand = crop > 0 && rnd.chance(0.45) ? 2 : crop >= 0 || rnd.chance(0.65) ? 1 : 0
           for (let q = 0; q < stand; q++)
@@ -496,16 +501,12 @@ export function vegetation(
               b + rnd.n(-0.043, 0.044) + q * 0.12,
               rnd.n(-0.21, 0.23),
               1.04,
-              rnd.n(0.86, 1.32) * (winter ? 0.143 : season === 0 ? 0.71 : crop < 0 ? 0.6 : crop > 0 ? 1.12 : 1),
-              winter
-                ? 0xb5b7c9
-                : season === 0
-                  ? 0xb9fa9f
-                  : crop < 0
-                    ? rnd.pick([0xd8d4c0, 0xcfd0b8])
-                    : crop > 0
-                      ? rnd.pick([0xffe09a, 0xffd88a])
-                      : rnd.pick([0xfffec3, 0xffeff2, 0xffffef])
+              rnd.n(0.86, 1.32) * (crop < 0 ? 0.6 : crop > 0 ? 1.12 : 1),
+              crop < 0
+                ? rnd.pick([0xd8d4c0, 0xcfd0b8])
+                : crop > 0
+                  ? rnd.pick([0xffe09a, 0xffd88a])
+                  : rnd.pick([0xfffec3, 0xffeff2, 0xffffef])
             )
         }
       }
@@ -544,34 +545,19 @@ export function vegetation(
       angle = rnd.n(0, tau)
     const id = hash(Math.floor(2 * x), Math.floor(z * 2))
     const variant = evergreen ? Number(id < 0.48) : id < 0.16 ? 2 : id < 0.5 ? 1 : id < 0.78 ? 0 : 3
-    const color = winter
-      ? rnd.pick([0xf5ebdf, 0xe5f2fb, 0xfffcf5])
-      : !evergreen && season === 2
-        ? rnd.pick([0xfffdb5, 0xfff3ca, 0xffce98, 0xf3cb87, 0xfffbde, 0xf2aca1, 0xd4e1b5])
-        : evergreen
-          ? rnd.pick([0xf3f4ed, 0xc9dfee, 0xe6f3ff, 0xdbe7ca, 0xffffdb])
-          : rnd.pick([0xfff3e8, 0xe3f7de, 0xf1ffea, 0xffebce, 0xf6ffd1, 0xc8eed2, 0xd6e8ed])
+    // The same tint all year: autumn colour and bare winter wood come
+    // from the shader, tree by tree.
+    const color = evergreen
+      ? rnd.pick([0xf3f4ed, 0xc9dfee, 0xe6f3ff, 0xdbe7ca, 0xffffdb])
+      : rnd.pick([0xfff3e8, 0xe3f7de, 0xf1ffea, 0xffebce, 0xf6ffd1, 0xc8eed2, 0xd6e8ed])
     const sy = scale * rnd.n(0.953, 1.23)
     ;(evergreen ? pines : oaks)[variant].add(x, y - 0.05, z, angle, scale, sy, color)
     silhouettes?.[evergreen ? 0 : 1].add(x, y - 0.05, z, angle, scale, sy, color)
-    if (y < 3.12)
-      shadow(
-        x,
-        z,
-        scale * (evergreen ? 1.31 : winter ? 0.57 : 1.75),
-        y + sy * (evergreen || variant === 2 ? 5.26 : 4.65)
-      )
-    shadow(x, z, scale * (evergreen ? 1.97 : winter ? 0.91 : 2.43))
-    if (near && rnd.chance(0.41))
-      clump.add(
-        x + 0.55,
-        y,
-        z - 0.3,
-        angle,
-        0.93,
-        winter ? 0.56 : 0.93,
-        winter ? 0x8c949d : season === 2 ? 0xffbc70 : 0xffffff
-      )
+    // The shade under a crown is drawn at its summer size; the ground
+    // shader lets it fade with the leaves (sward.ts).
+    if (y < 3.12) shadow(x, z, scale * (evergreen ? 1.31 : 1.75), y + sy * (evergreen || variant === 2 ? 5.26 : 4.65))
+    shadow(x, z, scale * (evergreen ? 1.97 : 2.43))
+    if (near && rnd.chance(0.41)) clump.add(x + 0.55, y, z - 0.3, angle, 0.93, 0.93, 0xffffff)
   }
   for (const plot of groves.work(dirty)) {
     shade = plot.shade
@@ -628,15 +614,7 @@ export function vegetation(
         }
       } else if (rnd.chance(0.22)) {
         const s = rnd.n(0.349, 1.13)
-        clump.add(
-          x,
-          y,
-          z,
-          rnd.n(-3, 3),
-          s,
-          winter ? s * 0.581 : s,
-          winter ? 0x98b3b8 : season === 2 ? 0xe99d65 : rnd.pick([0xd8f48f, 0xe9f7bb, 0xffce73, 0xcdffd1])
-        )
+        clump.add(x, y, z, rnd.n(-3, 3), s, s, rnd.pick([0xd8f48f, 0xe9f7bb, 0xffce73, 0xcdffd1]))
         shadow(x, z, s * 1.25)
       }
     }
@@ -661,13 +639,10 @@ export function vegetation(
         continue
       }
       if (road < 0.036 || zone === 6) continue
-      if (winter) {
-        if (rnd.chance(0.263)) tuft.add(x, y, z, a, s * 0.69, s * 0.51, 0xefaf7d)
-        continue
-      }
+      // One meadow all year: the shader thins and bleaches it for the
+      // winter and opens and closes the flowers (canopy.ts).
       if (road < 0.26 && rnd.chance(0.36)) stones.add(x, y - 0.003, z, a, s * 0.13, s * 0.066)
-      else if (rnd.chance(season === 2 ? 0.046 : 0.19) && zone === 0)
-        (rnd.chance(0.7) ? daisy : poppy).add(x, y, z, a, s, s * 0.86)
+      else if (rnd.chance(0.19) && zone === 0) (rnd.chance(0.7) ? daisy : poppy).add(x, y, z, a, s, s * 0.86)
       else if (zone !== 1 && rnd.chance(0.71)) tuft.add(x, y, z, a, s, s)
     }
   }
@@ -694,8 +669,11 @@ export function vegetation(
         )
       )
     }
+    // The broadleaf silhouette follows the leaves in the crowns' own depth.
     for (const b of silhouettes ?? [])
-      group.catalogue.push(new Stand(group.distant, b, Infinity, undefined, true, true))
+      group.catalogue.push(
+        new Stand(group.distant, b, Infinity, b.geometry.getAttribute('anchor') ? paint.depth : undefined, true, true)
+      )
   }
   let index = 0
   for (const b of [...bundles, ...(silhouettes ?? [])]) {
@@ -703,5 +681,6 @@ export function vegetation(
     b.items = []
   }
   group.gardens.add(extras.mesh(mat))
+  if (!soil.empty) group.gardens.add(soil.mesh(paint.meadow, false))
   return group
 }

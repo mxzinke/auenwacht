@@ -9,7 +9,7 @@ import { hewn, limb, rubble } from './sculpt'
 import { roof } from './houses'
 import { floor, lean, post } from './crafts'
 import { almanac } from './rising'
-import { hopBine, vineBush } from './vines'
+import { fruit, hopBine, vineBush } from './vines'
 
 // Kitchen, cellar and cloth: sawmill to weaver. Front is +Z.
 
@@ -192,50 +192,43 @@ function sawmill(m: HouseKit, ornate: boolean) {
 
 // ------------------------------------------------------------------ hops
 
-/** One bine on its string: a climbing stem in clumps of leaves, cones in autumn. */
-function bine(m: HouseKit, a: Vec, b: Vec, grow: number, season: number, seed: number, rich: boolean) {
+/** One bine on its string: a climbing stem in clumps of leaves that come
+ * out up the string in spring, and cones that ripen for the autumn. Built
+ * for the whole year, the shader shows the season (canopy.ts). */
+function bine(m: HouseKit, a: Vec, b: Vec, seed: number, rich: boolean) {
   const r = new Random(seed)
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * grow
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])
   const n = Math.max(2, Math.round(len / (rich ? 0.2 : 0.34)))
-  const tone = season === 0 ? 0x86b14c : season === 1 ? 0x4c7a2c : 0x6f8a34
   rope(m, a, b, 0.006, 0, 0xc2a878)
-  if (rich) return hopBine(m, a, b, grow, season, seed)
-  for (let i = 0; i < n; i++) {
-    const t = ((i + 0.5) / n) * grow
-    const p: Vec = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
-    const s = (season === 0 ? 0.07 : 0.12) * r.n(0.8, 1.2) * (1 - 0.35 * (i / n))
-    const ang = i * 2.2 + seed
-    m.blob(
-      p[0] + Math.sin(ang) * s * 0.4,
-      p[1],
-      p[2] + Math.cos(ang) * s * 0.4,
-      s,
-      s * 0.8,
-      s,
-      tint(tone, r.n(0.85, 1.12)),
-      0.8,
-      0.25
-    )
-    if (season === 2 && i > 1)
-      for (let j = 0; j < 3; j++) {
-        const c = ang + j * 2.1
-        m.blob(
-          p[0] + Math.sin(c) * s * 0.9,
-          p[1] - s * 0.5,
-          p[2] + Math.cos(c) * s * 0.9,
-          0.035,
-          0.05,
-          0.035,
-          tint(0xc8cf78, r.n(0.9, 1.1)),
-          0.9,
-          0.1
-        )
-      }
-  }
+  if (rich) return hopBine(m, a, b, seed)
+  m.foliage(k => {
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n
+      const p: Vec = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+      const s = 0.12 * r.n(0.8, 1.2) * (1 - 0.35 * (i / n))
+      const ang = i * 2.2 + seed
+      const leaf: Vec = [p[0] + Math.sin(ang) * s * 0.4, p[1], p[2] + Math.cos(ang) * s * 0.4]
+      k.anchor = { at: leaf, kind: 7 + t * 0.8 }
+      k.blob(...leaf, s, s * 0.8, s, tint(0x4c7a2c, r.n(0.85, 1.12)), 0.8, 0.25)
+      k.anchor = undefined
+      if (i > 1)
+        for (let j = 0; j < 3; j++) {
+          const c = ang + j * 2.1
+          fruit(
+            k,
+            [p[0] + Math.sin(c) * s * 0.9, p[1] - s * 0.5, p[2] + Math.cos(c) * s * 0.9],
+            0.035,
+            0.05,
+            tint(0xc8cf78, r.n(0.9, 1.1)),
+            0.9,
+            0.1
+          )
+        }
+    }
+  })
 }
 
 function hops(m: HouseKit, ornate: boolean) {
-  const season = almanac.season
   floor(m, 0, 0, 2.15, 2.05, 0x7a6448, 41, 0x6f6a45)
   const xs = [-1.5, -0.5, 0.5, 1.5],
     zs = [-1.25, -0.2, 0.85],
@@ -243,35 +236,6 @@ function hops(m: HouseKit, ornate: boolean) {
   const r = new Random(8)
   // Hilled rows where the bines come up.
   for (const z of zs) m.blob(0, 0, z, 1.75, 0.07, 0.16, 0x6d553a, 0.8, 0.2)
-  if (season === 3) {
-    // Winter: the poles stand together in tents, the wires are down.
-    for (const [cx, cz, seed] of [
-      [-0.9, -0.4, 1],
-      [0.8, 0.25, 2],
-    ]) {
-      const n = 7
-      for (let i = 0; i < n; i++) {
-        const a = (i * tau) / n + seed
-        limb(
-          m,
-          [
-            { p: [cx + Math.sin(a) * 0.62, -0.05, cz + Math.cos(a) * 0.62], r: 0.04 },
-            { p: [cx - Math.sin(a) * 0.08, h * 0.9, cz - Math.cos(a) * 0.08], r: 0.025 },
-          ],
-          5,
-          tint(0x8a6a48, r.n(0.85, 1.1)),
-          Skin.Wood
-        )
-      }
-      rope(m, [cx - 0.12, h * 0.78, cz], [cx + 0.12, h * 0.78, cz + 0.05], 0.015)
-    }
-    for (const x of xs) for (const z of zs) m.blob(x, 0, z, 0.06, 0.03, 0.06, 0x5a4632)
-    m.finish(k => {
-      rope(k, [-1.6, 0.03, 1.4], [-0.6, 0.03, 1.55], 0.01, 0, 0x9a8a6a)
-      k.blob(1.4, 0.02, -1.3, 0.25, 0.08, 0.2, 0x6b5a3e)
-    })
-    return
-  }
   const tops: Vec[][] = zs.map(z => xs.map(x => [x + r.n(-0.05, 0.05), h, z + r.n(-0.05, 0.05)] as Vec))
   for (const row of tops)
     for (const t of row) {
@@ -288,24 +252,21 @@ function hops(m: HouseKit, ornate: boolean) {
     }
   for (const row of tops) for (let i = 0; i < row.length - 1; i++) rope(m, row[i], row[i + 1], 0.008, 0.04, 0x7a7a78)
   // Two strings per bay from the hill to the wire, a bine on each.
-  const grow = season === 0 ? 0.28 : season === 1 ? 0.95 : 1
   let seed = 3
   for (const row of tops)
     for (let i = 0; i < row.length - 1; i++)
       for (const f of [0.3, 0.7]) {
         const top: Vec = [row[i][0] + (row[i + 1][0] - row[i][0]) * f, h - 0.05, row[i][2]]
         const foot: Vec = [top[0] + (f < 0.5 ? -0.15 : 0.15), 0.05, top[2] + 0.12]
-        bine(m, foot, top, grow, season, seed++, ornate)
+        bine(m, foot, top, seed++, ornate)
       }
-  // Ladder and basket for the pickers when the cones are ripe.
-  if (season === 2) {
-    ladder(m, [1.85, 0, 0.3], [1.55, 2.3, 0.0], 0.3)
-    basket(m, -1.85, 0, 0.4, 1.1)
-    basket(m, -1.75, 0, 0.0, 1)
-  }
+  // Ladder and baskets for the pickers stay at hand all year.
+  ladder(m, [1.85, 0, 0.3], [1.55, 2.3, 0.0], 0.3)
+  basket(m, -1.85, 0, 0.4, 1.1)
+  basket(m, -1.75, 0, 0.0, 1)
   m.finish(k => {
     implement(k, 'rake', [1.9, 0.02, -0.8], [1.95, 0.9, -0.95])
-    if (season === 2) sack(k, -1.9, 0, -0.45, 0.85, { tone: 0xcdbf8a })
+    sack(k, -1.9, 0, -0.45, 0.85, { tone: 0xcdbf8a })
   })
 }
 
@@ -461,8 +422,9 @@ function tavern(m: HouseKit, ornate: boolean, side: number) {
 
 // -------------------------------------------------------------- vineyard
 
-/** A vine stock on its stake, dressed for the season. */
-function vine(m: HouseKit, x: number, y: number, z: number, season: number, seed: number, rich: boolean) {
+/** A vine stock on its stake. Its canes stay all year; leaves and grapes
+ * come and go with the year in the shader (canopy.ts). */
+function vine(m: HouseKit, x: number, y: number, z: number, seed: number, rich: boolean) {
   const r = new Random(seed)
   m.beam([x + 0.06, y - 0.1, z], [x + 0.06, y + 0.85, z], 0.03, 0x8a6a48)
   const head: Vec = [x + r.n(-0.03, 0.03), y + 0.42, z + r.n(-0.03, 0.03)]
@@ -477,56 +439,38 @@ function vine(m: HouseKit, x: number, y: number, z: number, season: number, seed
     0x4e3424,
     Skin.Wood
   )
-  if (season === 3) {
-    for (let i = 0; i < 3; i++) {
-      const a = r.n(0, tau)
-      m.tube(
-        head,
-        [head[0] + Math.sin(a) * 0.15, head[1] + 0.18, head[2] + Math.cos(a) * 0.1],
-        0.008,
-        0.005,
-        0x5a3c28,
-        Skin.Wood,
-        4
-      )
-    }
-    return
-  }
-  if (rich) return vineBush(m, head, y + 0.62, season, seed)
-  const tones = [
-    [0x9ac25a, 0x86b14c],
-    [0x4c7a2c, 0x5d8a34],
-    [0xc9a03a, 0xb5502e, 0x8a9a3a, 0xd47a2e],
-  ][season]
-  const n = season === 0 ? 3 : rich ? 7 : 4
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * tau + seed
-    const s = (season === 0 ? 0.06 : 0.13) * r.n(0.8, 1.2)
-    m.blob(
-      head[0] + Math.sin(a) * 0.12,
-      head[1] + 0.12 + r.n(0, 0.3),
-      head[2] + Math.cos(a) * 0.09,
-      s,
-      s * 0.75,
-      s,
-      r.pick(tones),
-      0.8,
-      0.25
+  for (let i = 0; i < 3; i++) {
+    const a = r.n(0, tau)
+    m.tube(
+      head,
+      [head[0] + Math.sin(a) * 0.15, head[1] + 0.18, head[2] + Math.cos(a) * 0.1],
+      0.008,
+      0.005,
+      0x5a3c28,
+      Skin.Wood,
+      4
     )
   }
-  if (season >= 1)
-    for (let i = 0; i < (rich ? 3 : 2); i++) {
+  if (rich) return vineBush(m, head, y + 0.62, seed)
+  m.foliage(k => {
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * tau + seed
+      const s = 0.13 * r.n(0.8, 1.2)
+      const leaf: Vec = [head[0] + Math.sin(a) * 0.12, head[1] + 0.12 + r.n(0, 0.3), head[2] + Math.cos(a) * 0.09]
+      k.anchor = { at: leaf, kind: 7.2 + i * 0.1 }
+      k.blob(...leaf, s, s * 0.75, s, r.pick([0x4c7a2c, 0x5d8a34]), 0.8, 0.25)
+      k.anchor = undefined
+    }
+    for (let i = 0; i < 2; i++) {
       const a = r.n(0, tau)
       const p: Vec = [head[0] + Math.sin(a) * 0.12, head[1] + r.n(0, 0.15), head[2] + Math.cos(a) * 0.12]
-      const c = season === 2 ? 0x4a2a5a : 0x9ab04a
-      const g = season === 2 ? 1 : 0.6
-      m.blob(p[0], p[1], p[2], 0.04 * g, 0.07 * g, 0.04 * g, c, 0.7, 0.3)
-      m.blob(p[0], p[1] - 0.05 * g, p[2], 0.028 * g, 0.04 * g, 0.028 * g, tint(c, 0.9), 0.7, 0.3)
+      fruit(k, p, 0.04, 0.07, 0x4a2a5a, 0.7, 0.3)
+      fruit(k, [p[0], p[1] - 0.05, p[2]], 0.028, 0.04, tint(0x4a2a5a, 0.9), 0.7, 0.3)
     }
+  })
 }
 
 function vineyard(m: HouseKit, ornate: boolean) {
-  const season = almanac.season
   const r = new Random(12)
   // Terraces climb towards the back, each held by dry stone walls that
   // return down the sides, so the slope reads from every direction.
@@ -543,16 +487,7 @@ function vineyard(m: HouseKit, ornate: boolean) {
     const half = Math.min(span(z), span(back)) - 0.1
     const mid = (z + back) / 2
     m.box(0, (y - 0.5) / 2, mid, half * 2, y + 0.5, z - back, 0xa89c86, Skin.Stone, 0.7)
-    m.box(
-      0,
-      y + 0.012,
-      mid - 0.02,
-      half * 2 - 0.08,
-      0.02,
-      z - back - 0.1,
-      season === 3 ? 0xdde4ec : 0x6d6a3c,
-      Skin.Plain
-    )
+    m.box(0, y + 0.012, mid - 0.02, half * 2 - 0.08, 0.02, z - back - 0.1, 0x6d6a3c, Skin.Plain)
     // A capping of flat stones along the front and down both sides.
     const n = Math.round((half * 2) / 0.32)
     for (let k = 0; k < n; k++) {
@@ -580,7 +515,7 @@ function vineyard(m: HouseKit, ornate: boolean) {
     const m2 = Math.round((half * 2 - 0.4) / (ornate ? 0.36 : 0.5))
     for (let k = 0; k <= m2; k++) {
       const x = -half + 0.2 + (k * (half * 2 - 0.4)) / m2
-      vine(m, x, y, row, season, i * 31 + k, ornate)
+      vine(m, x, y, row, i * 31 + k, ornate)
     }
     rope(m, [-half + 0.2, y + 0.62, row], [half - 0.2, y + 0.62, row], 0.006, 0.03, 0x8a8a7a)
   }
@@ -605,21 +540,18 @@ function vineyard(m: HouseKit, ornate: boolean) {
     m.box(0, 0.32, 0.245, 0.3, 0.62, 0.02, 0x2a221c)
     roof(m, 0, 0.8, 0, 0.82, 0.6, 0.38, 0x9a4a32, Skin.Tile, 0xc9bfa6)
   })
-  if (season === 2) {
-    basket(m, 0.4, steps[1].y, steps[1].z - 0.15, 1.05)
-    basket(m, -0.6, steps[0].y, steps[0].z - 0.2, 1)
-    tub(m, 1.2, 1.82, 0.22, 0.32, 0x4a2a4a)
-  }
+  basket(m, 0.4, steps[1].y, steps[1].z - 0.15, 1.05)
+  basket(m, -0.6, steps[0].y, steps[0].z - 0.2, 1)
+  tub(m, 1.2, 1.82, 0.22, 0.32, 0x4a2a4a)
   m.finish(k => {
     implement(k, 'shovel', [0.6, top.y, top.z - 0.1], [0.55, top.y + 0.7, top.z - 0.35])
-    if (season === 3)
-      for (let i = 0; i < 4; i++)
-        k.beam(
-          [0.1 + i * 0.12, top.y + 0.04, top.z - 0.1],
-          [0.15 + i * 0.12, top.y + 0.04, top.z - 0.45],
-          0.03,
-          0x8a6a48
-        )
+    for (let i = 0; i < 4; i++)
+      k.beam(
+        [0.1 + i * 0.12, top.y + 0.04, top.z - 0.1],
+        [0.15 + i * 0.12, top.y + 0.04, top.z - 0.45],
+        0.03,
+        0x8a6a48
+      )
   })
 }
 

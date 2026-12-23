@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { clamp } from '../state'
 import { tau } from './random'
+import { annual } from './climate'
 
 /** Contact hardening for the sun's shadow at the highest level. The shadow
  * map only answers comparisons, so the distance to the occluder is probed
@@ -34,9 +35,10 @@ if (pcf.test(chunk))
   )
 
 /** The passage of the sun and the bells are measured in game time. The
- * first arrival is in warm early afternoon light, with longer summer days. */
+ * first arrival is in warm early afternoon light, with longer summer days.
+ * `season` runs on through the year (0 first day of spring, 4 the next). */
 export function daylight(tick: number, season: number) {
-  const seasonShift = [0, 0.114, 0, -0.116][season] || 0
+  const seasonShift = annual([0, 0.114, 0, -0.116], season)
   const angle = 0.694 + ((tick % 6000) / 6000) * tau
   return { angle, night: clamp(-Math.cos(angle) * 1.391 - 0.052 - seasonShift) }
 }
@@ -63,7 +65,7 @@ export function sunbeam(
   const extent = Math.max(level === 3 ? 17 : 24, Math.min(78, Math.ceil((distance * 0.858) / 5) * 5))
   const step = (2 * extent) / shadow.mapSize.x
   const high = Math.cos(angle)
-  const elevation = 0.245 + 0.813 * Math.abs(high) ** 1.39 + [0, 0.14, 0, -0.107][season]
+  const elevation = 0.245 + 0.813 * Math.abs(high) ** 1.39 + annual([0, 0.14, 0, -0.107], season)
   const ray = sun.position.set(-Math.sin(angle), Math.max(0.209, elevation), 0.45 + 0.096 * high).normalize()
   right.crossVectors(vertical, ray).normalize()
   top.crossVectors(ray, right)

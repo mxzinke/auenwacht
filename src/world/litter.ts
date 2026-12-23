@@ -2,7 +2,7 @@
 export const fallen = `
 /** One fallen leaf in every square of a grid, each turned and tinted its own
  * way. Returns the tint and how much of the ground it hides. */
-vec4 fallen(vec2 p,float much,bool dry){
+vec4 fallen(vec2 p,float much,float dry){
   vec2 cell=floor(p);
   float h=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);
   float k=fract(h*57.31),a=h*6.283,c=cos(a),s=sin(a);
@@ -15,7 +15,11 @@ vec4 fallen(vec2 p,float much,bool dry){
   vec3 tint=k<.18?vec3(.44,.11,.04):k<.48?vec3(.58,.25,.05):k<.68?vec3(.58,.38,.09):vec3(.31,.18,.08);
   tint*=.62+.5*fract(h*7.7);
   tint*=1.+.35*(1.-smoothstep(.0,.035,abs(f.y)));
-  if(dry)tint=mix(tint,vec3(.36,.25,.14)*(.7+.5*k),.75);
+  // Last year's leaves, grey-brown, take over from the fresh ones.
+  tint=mix(tint,vec3(.36,.25,.14)*(.7+.5*k),.75*dry);
   return vec4(tint,lies);
+}
+vec4 fallen(vec2 p,float much,bool dry){
+  return fallen(p,much,dry?1.:0.);
 }
 `

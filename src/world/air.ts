@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { clamp, mix } from '../state'
 import { smooth, tau } from './random'
+import { annual } from './climate'
 
 /** Seamless billows. Red and green hold two independent layers. */
 function billows() {
@@ -246,8 +247,10 @@ export class Air {
   readonly soil = new T.Color()
   power = 1
   ambient = 1
-  /** Mix the palette for an hour of the day and a degree of darkness. */
+  /** Mix the palette for an hour of the day and a degree of darkness.
+   * `season` runs on through the year: 0 first day of spring, 4 the next. */
   paint(angle: number, night: number, season: number) {
+    const winter = annual([0, 0, 0, 1], season)
     const evening = Math.sin(angle) > 0
     const low = moods[evening ? 'gold' : 'rose']
     // night runs 0 in daylight, about 0.4 at the horizon, 1 after dark.
@@ -307,7 +310,7 @@ export class Air {
     dull(into.zenith, gray * 0.75)
     into.zenith.lerp(into.mist, gray * 0.6)
     into.mist.multiplyScalar(1 - 0.2 * this.rain)
-    if (season === 3) into.mist.lerp(pick.setHex(0xdfe9f2).multiplyScalar(mix(1, 0.12, night)), 0.3)
+    into.mist.lerp(pick.setHex(0xdfe9f2).multiplyScalar(mix(1, 0.12, night)), 0.3 * winter)
     // A gathering thunderhead is leaden green; once it pours, black-blue.
     // Driving snow is white, fog pearl.
     const late = mix(1, 0.25, night),
@@ -343,8 +346,9 @@ export class Air {
     u.uNight.value = night
     u.uExposure.value = exposure
     u.uRain.value = this.rain
-    u.uWet.value = season === 3 ? 0 : this.wet
-    const autumn = [1, 0.8, 1.6, 1.35][season] ?? 1
+    // Frozen ground is dry already (climate.ts).
+    u.uWet.value = this.wet
+    const autumn = annual([1, 0.8, 1.6, 1.35], season)
     // Fog rises from the meadows and lies low over the water.
     // In the morning a low fog lies over the meadows and the lake, most
     // after a wet night; it burns off as the sun climbs.
@@ -354,7 +358,7 @@ export class Air {
       morning *
       (0.5 + 0.5 * Math.min(1, this.wet * 2)) *
       (1 - this.cloud * 0.4) *
-      ([0.55, 0.35, 0.9, 0.5][season] ?? 1)
+      annual([0.55, 0.35, 0.9, 0.5], season)
     u.uValley.value.set(
       valley * autumn * (1 + 1.6 * this.rain) + 0.075 * this.fog + 0.02 * this.snow + 0.045 * dawn,
       1.55 + 1.1 * this.fog - 0.5 * dawn

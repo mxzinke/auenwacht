@@ -2,7 +2,7 @@ import * as T from 'three'
 import { clamp, mix } from '../state'
 import { Random, smooth } from './random'
 import type { Air } from './air'
-import { gustField, type Climate } from './climate'
+import { annual, gustField, type Climate } from './climate'
 import type { Roofline } from './roofline'
 
 /** What drifts through the valley: rain with its splashes, snow, leaves,
@@ -398,8 +398,13 @@ export class Weather extends T.Group {
         .multiplyScalar(mix(1.6, 0.5, night))
       l.uStrength.value = 1
     }
-    const warm = smooth(clamp((night - 0.35) / 0.3)) * (1 - smooth(clamp(rain * 4))) * (1 - wind)
-    if (level > 1 && this.fireflies.show(sky.season === 1 && warm > 0.01 ? 260 : 0)) {
+    // Fireflies through the summer nights, fewer at its edges.
+    const warm =
+      smooth(clamp((night - 0.35) / 0.3)) *
+      (1 - smooth(clamp(rain * 4))) *
+      (1 - wind) *
+      smooth(clamp(annual([0, 1, 0, 0], sky.year * 4) * 1.6 - 0.3))
+    if (level > 1 && this.fireflies.show(warm > 0.01 ? 260 : 0)) {
       this.fireflies.u.uStrength.value = warm
       this.fireflies.u.uLow.value = at.y + 1.5
     }

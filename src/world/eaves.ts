@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { clamp } from '../state'
+import { clamp, mix } from '../state'
 import { smooth } from './random'
 import type { Roofline } from './roofline'
 import type { Climate } from './climate'
@@ -143,10 +143,10 @@ export class Eaves extends T.Group {
    * still picture must be drawn again. */
   follow(sky: Climate, time: number, level: number, shine: T.Color, pixel: number) {
     let changed = false
-    const frozen = sky.season === 3
+    // Ice grows in the frost and hangs on while the snow thaws.
     const depth = sky.depth
-    const melting = sky.season === 0 && depth > 0.05
-    const icy = frozen ? smooth(clamp((depth - 0.3) / 0.4)) : melting ? smooth(clamp(depth / 0.3)) : 0
+    const melting = (1 - sky.frost) * smooth(clamp((depth - 0.02) / 0.06))
+    const icy = mix(melting * smooth(clamp(depth / 0.3)), smooth(clamp((depth - 0.3) / 0.4)), sky.frost)
     let cut = 0
     for (let i = 0; i < this.shells.length; i++) if (this.shells[i].lowered) cut = (cut * 31 + i + 1) | 0
     const key = level < 2 ? -1 : Math.round(icy * 8) + cut * 1000
@@ -155,7 +155,7 @@ export class Eaves extends T.Group {
       this.lay(level < 2 ? 0 : icy)
       changed = true
     }
-    const wet = frozen ? 0 : Math.max(sky.rain, sky.wet * 0.7, melting ? 0.6 : 0)
+    const wet = (1 - sky.frost) * Math.max(sky.rain, sky.wet * 0.7, 0.6 * melting)
     const n =
       level < 2
         ? 0
