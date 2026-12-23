@@ -45,6 +45,8 @@ const news = [
   'convoy',
   'convoy_won',
   'plot_foiled',
+  'plot_foiled_torches',
+  'plot_foiled_casks',
   'plot_escaped',
   'wolves',
   'wolves_fed',
@@ -269,11 +271,11 @@ export class Vogt {
       on.add(stands.crop < 0 ? 'lean_year' : 'fat_year')
     if (r.works?.lacks != null && greatSite(a) >= 0) on.add('builder_lacks')
     if (stands.letter && stands.letter !== old.letter) on.add('letter')
-    if (day.season === 3) on.add('first_snow')
+    if (a.world.climate.depth > 0.1) on.add('first_snow')
     if (day.season === 2) on.add(day.month === 10 ? 'winter_coming' : 'harvest')
     if (a.night > 0.6) on.add('night')
     if (stock > 720) on.add('rich')
-    if (stock < 26 && s.tick > 3000) on.add('poor')
+    if (s.towns[0].stock[6] < 3 && s.tick > 3000) on.add('poor')
     return on
   }
 }

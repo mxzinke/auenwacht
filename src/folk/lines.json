@@ -2,247 +2,655 @@
   {
     "id": "steward_01",
     "voice": "steward",
-    "text": "Willkommen, Herrschaft. Das Tal gehört nun Euch. Die Mäuse im Kornspeicher leider auch.",
-    "mood": "warm",
+    "text": "Ah! Die neue Herrschaft! Ich hatte eine Rede vorbereitet … Die Gans hat sie gefressen.",
+    "mood": "cheerful",
     "when": ["welcome"]
   },
   {
     "id": "steward_02",
     "voice": "steward",
-    "text": "Ich bin Euer Vogt. Ich rate, Ihr entscheidet, und hinterher war es meine Idee.",
-    "mood": "dry",
+    "text": "Wendelin, Euer Vogt! Ich mache hier alles! … Also, ich stehe dabei.",
+    "mood": "proud",
     "when": ["welcome"]
   },
   {
     "id": "steward_03",
     "voice": "steward",
-    "text": "Fangen wir mit Holz an. Der Wald steht herum und zahlt keine Steuern.",
-    "mood": "dry",
+    "text": "Zuerst brauchen wir Holz! Ich würde ja selbst hacken, aber mein Rücken …",
+    "mood": "cheerful",
     "when": ["step_woodcutter"]
   },
   {
     "id": "steward_04",
     "voice": "steward",
-    "text": "Nun ein Steinbruch. Steine laufen nicht weg, holen muss man sie trotzdem.",
-    "mood": "dry",
+    "text": "Jetzt ein Steinbruch! Holt kräftige Leute! Guckt nicht mich an!",
+    "mood": "urgent",
     "when": ["step_quarry"]
   },
   {
     "id": "steward_05",
     "voice": "steward",
-    "text": "Die Leute brauchen ein Haus. Unter freiem Himmel schläft nur der Dichter gern.",
-    "mood": "warm",
+    "text": "Baut den Leuten ein Haus! Die schlafen sonst wieder alle bei mir!",
+    "mood": "annoyed",
     "when": ["step_house"]
   },
   {
     "id": "steward_06",
     "voice": "steward",
-    "text": "Ein Bauernhof muss her. Vom schönen Blick ins Tal wurde noch keiner satt.",
-    "mood": "dry",
+    "text": "Ein Bauernhof muss her! Hört Ihr das Knurren? Das ist kein Hund. Das bin ich.",
+    "mood": "cheerful",
     "when": ["step_farm"]
   },
   {
     "id": "steward_07",
     "voice": "steward",
-    "text": "Das Korn ist da. Jetzt eine Mühle, sonst kauen wir bis Ostern.",
-    "mood": "dry",
+    "text": "Wir haben Korn! Ich hab gleich reingebissen! Baut eine Mühle! … Und sucht meinen Zahn.",
+    "mood": "cheerful",
     "when": ["step_mill"]
   },
   {
     "id": "steward_08",
     "voice": "steward",
-    "text": "Mehl haben wir. Noch eine Backstube, dann riecht es hier endlich nach Zukunft.",
+    "text": "Mehl haben wir! Jetzt eine Backstube! Ich rieche schon das Brot … Nein. Das ist der Ochse.",
     "mood": "warm",
     "when": ["step_bakery"]
   },
   {
     "id": "steward_09",
     "voice": "steward",
-    "text": "Baut einen Markt. Wo gehandelt wird, wird nicht gerauft. Meistens.",
-    "mood": "dry",
+    "text": "Baut einen Markt! Ich feilsche nämlich gut. Gestern von drei Talern runter … auf fünf.",
+    "mood": "sly",
     "when": ["step_market"]
   },
   {
     "id": "steward_10",
     "voice": "steward",
-    "text": "Im Berg liegt Eisen. Es wartet seit der Schöpfung, ich warte ungern so lang.",
-    "mood": "dry",
+    "text": "Im Berg liegt Eisen! Baut ein Bergwerk! Ich halte die Laterne. Von draußen.",
+    "mood": "proud",
     "when": ["step_mine"]
   },
   {
     "id": "steward_11",
     "voice": "steward",
-    "text": "Eine Schmiede wäre recht. Mit bloßen Fäusten wirkt unsere Wache etwas bescheiden.",
-    "mood": "dry",
+    "text": "Wir brauchen eine Schmiede! Die Wache kämpft mit Kochlöffeln! Und verliert.",
+    "mood": "annoyed",
     "when": ["step_smithy"]
-  },
-  {
-    "id": "steward_12",
-    "voice": "steward",
-    "text": "Der See ist voller Fische. Eine Fischerhütte, und der Freitag ist gerettet.",
-    "mood": "cheerful",
-    "when": ["step_fishing"]
   },
   {
     "id": "steward_13",
     "voice": "steward",
-    "text": "Räuber im Anmarsch! Ruft die Wache. Sie ist wach, ich habe nachgesehen.",
+    "text": "Räuber! Alle ans Tor! Los! Ich komme gleich nach! … Fangt ruhig ohne mich an.",
     "mood": "urgent",
-    "when": ["raid"]
+    "when": ["raid", "robbers"]
   },
   {
     "id": "steward_14",
     "voice": "steward",
-    "text": "Sie laufen! Einer hat sogar seinen Stiefel dagelassen. Er passt mir leider nicht.",
+    "text": "Gewonnen! Habt Ihr gesehen, wie die gerannt sind? Ich war ganz vorne dabei! … Beim Rennen.",
     "mood": "cheerful",
     "when": ["raid_won", "victory"]
   },
   {
     "id": "steward_15",
     "voice": "steward",
-    "text": "Der Sieg ist Euer. Die Schreiber runden die Zahl der Feinde bereits auf.",
+    "text": "Sind sie weg? Wirklich? Ha! Und lasst Euch hier nie wieder blicken!",
     "mood": "proud",
     "when": ["raid_won", "victory"]
   },
   {
     "id": "steward_16",
     "voice": "steward",
-    "text": "Sie nahmen, was sie tragen konnten. Wir stehen noch. Also bauen wir auf.",
+    "text": "Sie haben genommen, was sie tragen konnten. Aber wir sind alle noch da. Das zählt.",
     "mood": "solemn",
     "when": ["raid_lost"]
   },
   {
     "id": "steward_17",
     "voice": "steward",
-    "text": "Der Winter kommt. Zählt das Brennholz, ehe es Eure Tage zählt.",
+    "text": "Der Winter kommt! Stapelt Holz! Ich trage schon drei Hosen. Ich kann mich nicht mehr setzen.",
     "mood": "worried",
     "when": ["winter_coming"]
   },
   {
     "id": "steward_18",
     "voice": "steward",
-    "text": "Das Brot geht zur Neige. Die Leute grüßen noch, aber schon etwas kürzer.",
+    "text": "Das Brot wird knapp! Die Leute gucken alle auf meinen Bauch. Das ist Wolle!",
     "mood": "worried",
     "when": ["hungry"]
   },
   {
     "id": "steward_19",
     "voice": "steward",
-    "text": "In den Stuben friert man. Ein Stoß Feuerholz wäre heute beliebter als jede Rede.",
+    "text": "Den Leuten ist kalt! Wir brauchen Feuerholz! Ich hab schon mit dem Ofen gekuschelt. Der war aus!",
     "mood": "worried",
     "when": ["cold"]
   },
   {
     "id": "steward_20",
     "voice": "steward",
-    "text": "Der erste Schnee. Die Kinder jubeln, die Dächer ächzen, ich suche meine Handschuhe.",
+    "text": "Es schneit! Wie schön! Wie friedlich … Au! Wer hat da geworfen?!",
     "mood": "warm",
-    "when": ["first_snow", "winter"]
+    "when": ["first_snow", "snow"]
   },
   {
     "id": "steward_21",
     "voice": "steward",
-    "text": "Man erhebt Euch im Rang. Ich verneige mich also ab heute ein Stück tiefer.",
+    "text": "Ihr seid aufgestiegen! Ich verneige mich! … Und jetzt hilft mir bitte einer hoch.",
     "mood": "proud",
     "when": ["title"]
   },
   {
     "id": "steward_22",
     "voice": "steward",
-    "text": "Die Ernte ist reif. Heute hilft jede Hand, nur meine hat leider Gicht.",
+    "text": "Die Ernte ist reif! Alle aufs Feld! Ich bewache solange den Schatten.",
     "mood": "cheerful",
     "when": ["harvest"]
   },
   {
     "id": "steward_23",
     "voice": "steward",
-    "text": "Es wird geheiratet! Zwei Häuser, ein Bund und mindestens drei beleidigte Tanten.",
-    "mood": "cheerful",
+    "text": "Eine Hochzeit! Ich weine nicht! Ich hab was im Auge! In beiden!",
+    "mood": "warm",
     "when": ["wedding"]
   },
   {
     "id": "steward_24",
     "voice": "steward",
-    "text": "Ein Brief ist gekommen. Das Siegel ist groß, also will jemand etwas.",
-    "mood": "dry",
+    "text": "Post, Herrschaft! Ich hab nicht reingeguckt. Aber setzt Euch lieber hin.",
+    "mood": "sly",
     "when": ["letter"]
   },
   {
     "id": "steward_25",
     "voice": "steward",
-    "text": "Die Burg ist gewachsen. Ich habe mich heute früh schon zweimal darin verlaufen.",
+    "text": "Die Burg ist größer geworden! Prachtvoll! Hallo?! Wo geht es hier raus?!",
     "mood": "proud",
     "when": ["proud"]
   },
   {
     "id": "steward_26",
     "voice": "steward",
-    "text": "Es wird Nacht. Die Wache wacht, der Müller schnarcht, alles hat seine Ordnung.",
+    "text": "Schlaft ruhig, Herrschaft. Ich halte Wache. Mir entgeht nichts. Gar nichts …",
     "mood": "calm",
     "when": ["night"]
   },
   {
     "id": "steward_27",
     "voice": "steward",
-    "text": "Da seid Ihr ja wieder. Es brennt nichts. Ich wollte nur, dass Ihr das wisst.",
-    "mood": "warm",
+    "text": "Ihr seid zurück! Es ist nichts passiert! Gar nichts! … Wieso, was habt Ihr gehört?",
+    "mood": "worried",
     "when": ["back"]
   },
   {
     "id": "steward_28",
     "voice": "steward",
-    "text": "Die Truhe ist leer. Das Echo darin klingt allerdings sehr vornehm.",
-    "mood": "dry",
+    "text": "Die Truhe ist leer, Herrschaft. Da wohnt jetzt eine Maus drin, und selbst die will ausziehen.",
+    "mood": "annoyed",
     "when": ["poor"]
   },
   {
     "id": "steward_29",
     "voice": "steward",
-    "text": "Die Kammern sind voll. So sieht Glück aus, wenn man es stapelt.",
-    "mood": "proud",
+    "text": "Unsere Kammern sind voll! Ich bin vor Freude reingesprungen! … Es war der Steinhaufen.",
+    "mood": "cheerful",
     "when": ["rich"]
   },
   {
     "id": "steward_30",
     "voice": "steward",
-    "text": "Das Fest beginnt. Ich trinke nur einen Becher. Er wird eben öfter gefüllt.",
+    "text": "Das Fest beginnt! Ich trinke nur einen Becher! … So. Das war der fünfte.",
     "mood": "cheerful",
     "when": ["feast"]
   },
   {
     "id": "steward_31",
     "voice": "steward",
-    "text": "Gute Herrschaft kennt ihr Tal. Kluge Herrschaft kennt auch die Namen darin.",
+    "text": "Läuft doch gut hier, oder? Sagt nichts! Lasst mir das kurz!",
     "mood": "warm",
     "when": ["any"]
   },
   {
     "id": "steward_32",
     "voice": "steward",
-    "text": "Ja, ich bin noch da. Ein Vogt entfernt sich nur mit Erlaubnis.",
-    "mood": "dry",
+    "text": "Was? Wer? Ich schlafe nicht! Ich denke! Mit den Augen zu.",
+    "mood": "tired",
     "when": ["tired"]
   },
   {
     "id": "steward_33",
     "voice": "steward",
-    "text": "Der letzte Vogt wurde auch so oft gerufen. Er züchtet jetzt Bienen.",
-    "mood": "dry",
+    "text": "Ja? Ja?! … Ihr wollt gar nichts. Ihr drückt nur gern auf mir herum.",
+    "mood": "tired",
     "when": ["tired"]
+  },
+  {
+    "id": "steward_34",
+    "voice": "steward",
+    "text": "Wir brauchen einen Steinmetz! Krumme Steine haben wir genug. Ich bin über jeden gestolpert.",
+    "mood": "dry",
+    "when": ["step_mason"]
+  },
+  {
+    "id": "steward_35",
+    "voice": "steward",
+    "text": "Jetzt Holzkohle! Baut einen Meiler! Der qualmt und stinkt. Dann merkt keiner, dass ich koche.",
+    "mood": "sly",
+    "when": ["step_kiln"]
+  },
+  {
+    "id": "steward_36",
+    "voice": "steward",
+    "text": "Eine Schmelzhütte muss her! Aus dem Dreck da wird Eisen! Und ich hab ihn weggefegt!",
+    "mood": "urgent",
+    "when": ["step_smelter"]
+  },
+  {
+    "id": "steward_37",
+    "voice": "steward",
+    "text": "Baut einen Übungsplatz! Die Wache hat gestern gegen eine Vogelscheuche gekämpft. Es war knapp.",
+    "mood": "worried",
+    "when": ["step_drill"]
+  },
+  {
+    "id": "steward_38",
+    "voice": "steward",
+    "text": "Die Leute wollen eine Kirche! Ernennt einen Baumeister! Mich hat ja wieder keiner gefragt!",
+    "mood": "annoyed",
+    "when": ["step_church"]
+  },
+  {
+    "id": "steward_39",
+    "voice": "steward",
+    "text": "Ein Brief vom Nachbarn. Sehr höflich. Schöne Schrift … Er will uns überfallen!",
+    "mood": "worried",
+    "when": ["feud_declare"]
+  },
+  {
+    "id": "steward_40",
+    "voice": "steward",
+    "text": "Der Feind lagert an der Straße! Ich hab sie gezählt! Bis zwei. Dann hat einer hergeguckt.",
+    "mood": "urgent",
+    "when": ["feud_camp"]
+  },
+  {
+    "id": "steward_41",
+    "voice": "steward",
+    "text": "Sie kommen! Alle ans Tor! Und wer im Keller sitzt, rückt ein Stück! Ich komme!",
+    "mood": "urgent",
+    "when": ["feud_march"]
+  },
+  {
+    "id": "steward_42",
+    "voice": "steward",
+    "text": "Gesiegt! Ich habe jeden Hieb gesehen! Durchs Schlüsselloch.",
+    "mood": "proud",
+    "when": ["feud_won"]
+  },
+  {
+    "id": "steward_43",
+    "voice": "steward",
+    "text": "Das Tor ist hin. Die Kammer ist leer. Aber Ihr steht noch, Herrschaft. Dann steh ich auch.",
+    "mood": "solemn",
+    "when": ["feud_lost"]
+  },
+  {
+    "id": "steward_44",
+    "voice": "steward",
+    "text": "Er hat Frieden geschworen! Mit Siegel! Ich hab ihn umarmt! … Er mich nicht.",
+    "mood": "cheerful",
+    "when": ["feud_oath"]
+  },
+  {
+    "id": "steward_45",
+    "voice": "steward",
+    "text": "Die Wache will ihren Sold! Sie haben ganz freundlich gefragt. Zu sechst. Mit Spießen. Nachts.",
+    "mood": "worried",
+    "when": ["wages"]
+  },
+  {
+    "id": "steward_46",
+    "voice": "steward",
+    "text": "Dem Baumeister fehlt Material! Jetzt steht er vor meinem Fenster und guckt. Seit dem Frühstück!",
+    "mood": "annoyed",
+    "when": ["builder_lacks"]
+  },
+  {
+    "id": "steward_47",
+    "voice": "steward",
+    "text": "Schaut mal hoch, Herrschaft … Das haben unsere Leute gebaut.",
+    "mood": "solemn",
+    "when": ["minster"]
+  },
+  {
+    "id": "steward_48",
+    "voice": "steward",
+    "text": "Diebe! Haltet sie! Die haben unsere Vorräte! Und meinen Mantel! Da ist mein Geld drin!",
+    "mood": "urgent",
+    "when": ["plot_thieves"]
+  },
+  {
+    "id": "steward_49",
+    "voice": "steward",
+    "text": "Feuer! Wasser her! Gebt mir einen Eimer! … Einen mit Boden!",
+    "mood": "urgent",
+    "when": ["plot_fire"]
+  },
+  {
+    "id": "steward_50",
+    "voice": "steward",
+    "text": "Da schleichen welche mit Fackeln! Ich hab Halt gerufen! Ungefähr so laut.",
+    "mood": "urgent",
+    "when": ["plot_torches"]
+  },
+  {
+    "id": "steward_51",
+    "voice": "steward",
+    "text": "Ein Händler mit zwölf Fässern. In elf ist Wein. Und eins hat eben geniest.",
+    "mood": "sly",
+    "when": ["plot_casks"]
+  },
+  {
+    "id": "steward_52",
+    "voice": "steward",
+    "text": "Die haben unseren Baumeister entführt! Die armen Räuber! Der misst ihnen jetzt das ganze Lager aus!",
+    "mood": "amused",
+    "when": ["plot_hostage"]
+  },
+  {
+    "id": "steward_53",
+    "voice": "steward",
+    "text": "Da fährt der Proviant vom Feind! Kaum bewacht! Würste, Herrschaft. Würste!",
+    "mood": "sly",
+    "when": ["convoy"]
+  },
+  {
+    "id": "steward_54",
+    "voice": "steward",
+    "text": "Wir haben ihre Würste! Zwanzig Stück! … Neunzehn.",
+    "mood": "cheerful",
+    "when": ["convoy_won"]
+  },
+  {
+    "id": "steward_55",
+    "voice": "steward",
+    "text": "Erwischt! Alles wieder da! Sogar mein Mantel! … Den können sie behalten.",
+    "mood": "proud",
+    "when": ["plot_foiled"]
+  },
+  {
+    "id": "steward_56",
+    "voice": "steward",
+    "text": "Sie sind weg! Ich bin ihnen nach! Bis zum Zaun! Der ist … viel weiter weg, als man denkt!",
+    "mood": "annoyed",
+    "when": ["plot_escaped"]
+  },
+  {
+    "id": "steward_57",
+    "voice": "steward",
+    "text": "Das Bier ist alle! Die Leute sind nüchtern, Herrschaft! Die stellen mir Fragen!",
+    "mood": "urgent",
+    "when": ["tavern_dry"]
+  },
+  {
+    "id": "steward_58",
+    "voice": "steward",
+    "text": "Das feindliche Lager ist betrunken! Einer hat mich umarmt! Vorhin wollte der mich noch erstechen!",
+    "mood": "cheerful",
+    "when": ["toast"]
+  },
+  {
+    "id": "steward_59",
+    "voice": "steward",
+    "text": "Die Gerberei stinkt bis ins Dorf! Ich hab das Fenster aufgemacht, um zu lüften. Großer Fehler.",
+    "mood": "annoyed",
+    "when": ["stench"]
+  },
+  {
+    "id": "steward_60",
+    "voice": "steward",
+    "text": "Noch zwei Mahlzeiten, dann ist Schluss! Ich esse ja schon nur noch … fünfmal am Tag.",
+    "mood": "worried",
+    "when": ["meals_low"]
+  },
+  {
+    "id": "steward_61",
+    "voice": "steward",
+    "text": "Die Leute hungern, Herrschaft. Kauft Korn, schickt die Fischer raus. Irgendwas. Bitte.",
+    "mood": "worried",
+    "when": ["starving"]
+  },
+  {
+    "id": "steward_62",
+    "voice": "steward",
+    "text": "Alle satt! Der Kleine vom Müller hat gerülpst! Das ganze Dorf hat geklatscht!",
+    "mood": "cheerful",
+    "when": ["fed_again"]
+  },
+  {
+    "id": "steward_63",
+    "voice": "steward",
+    "text": "Das Lager ist voll! Die stapeln schon alles vor meiner Tür! … Könnt Ihr mich rauslassen?",
+    "mood": "annoyed",
+    "when": ["store_full"]
+  },
+  {
+    "id": "steward_64",
+    "voice": "steward",
+    "text": "Die Truhe geht nicht mehr zu! Ich sitze schon drauf! Baut die Burg aus! Mein Bein schläft ein!",
+    "mood": "cheerful",
+    "when": ["vault_full"]
+  },
+  {
+    "id": "steward_65",
+    "voice": "steward",
+    "text": "Schaut, die Linde treibt aus! Genau an dem Ast, den ich absägen wollte.",
+    "mood": "warm",
+    "when": ["leaf"]
+  },
+  {
+    "id": "steward_66",
+    "voice": "steward",
+    "text": "Eine Zunft will ihren Brief! Sucht ein Vorrecht aus! Ich hab beide gelesen. Ich versteh keins.",
+    "mood": "cheerful",
+    "when": ["letter_ready"]
+  },
+  {
+    "id": "steward_67",
+    "voice": "steward",
+    "text": "Wir haben einen neuen Meister! Ich durfte sein Meisterstück halten! … Jetzt sind es zwei Stücke.",
+    "mood": "proud",
+    "when": ["master"]
+  },
+  {
+    "id": "steward_68",
+    "voice": "steward",
+    "text": "Das wird ein mageres Jahr. Legt Korn zurück! Ich nehme schon mal Abschied von meinem Bauch.",
+    "mood": "worried",
+    "when": ["lean_year"]
+  },
+  {
+    "id": "steward_69",
+    "voice": "steward",
+    "text": "Das wird ein fettes Jahr! Wir brauchen mehr Speicher! Und ich einen längeren Gürtel!",
+    "mood": "cheerful",
+    "when": ["fat_year"]
+  },
+  {
+    "id": "steward_70",
+    "voice": "steward",
+    "text": "Wölfe am Dorf! Schickt einen Mutigen raus! Nicht mich! Einen Mutigen!",
+    "mood": "urgent",
+    "when": ["wolves"]
+  },
+  {
+    "id": "steward_71",
+    "voice": "steward",
+    "text": "Die Wölfe sind fort! Mein Schrei hat sie vertrieben! … Ich wollte eigentlich um Hilfe rufen.",
+    "mood": "proud",
+    "when": ["wolves_driven"]
+  },
+  {
+    "id": "steward_72",
+    "voice": "steward",
+    "text": "Die Wölfe waren schneller. Uns fehlen Schafe, Herrschaft. Die hatten alle einen Namen.",
+    "mood": "solemn",
+    "when": ["wolves_fed"]
+  },
+  {
+    "id": "steward_73",
+    "voice": "steward",
+    "text": "Der Brandstifter sitzt! Ich hab ihm die Meinung gesagt! Durch die Tür. Als er schlief.",
+    "mood": "proud",
+    "when": ["plot_foiled_torches"]
+  },
+  {
+    "id": "steward_74",
+    "voice": "steward",
+    "text": "Im Fass saß ein Räuber! Ich sag: Gesundheit! Und der Trottel sagt: Danke!",
+    "mood": "amused",
+    "when": ["plot_foiled_casks"]
+  },
+  {
+    "id": "steward_75",
+    "voice": "steward",
+    "text": "Hihi! Nicht da! Da bin ich kitzlig! … Ich meine: Herrschaft!",
+    "mood": "tired",
+    "when": ["tired"]
+  },
+  {
+    "id": "steward_76",
+    "voice": "steward",
+    "text": "Räuber! Ich halte sie auf! … Wo ist mein Schwert? Wer hat mein Schwert?",
+    "mood": "urgent",
+    "when": ["raid", "robbers"]
+  },
+  {
+    "id": "steward_77",
+    "voice": "steward",
+    "text": "Das Brot wird knapp, Herrschaft. Eben hat einer an meinem Gürtel geknabbert.",
+    "mood": "worried",
+    "when": ["hungry"]
+  },
+  {
+    "id": "steward_78",
+    "voice": "steward",
+    "text": "Feuerholz, Herrschaft! Schnell! Eben hat einer meinen Stuhl verheizt! Ich sass noch drauf!",
+    "mood": "worried",
+    "when": ["cold"]
+  },
+  {
+    "id": "steward_79",
+    "voice": "steward",
+    "text": "Alles ruhig, Herrschaft. Was war das?! … Ach so. Das war ich.",
+    "mood": "calm",
+    "when": ["night"]
+  },
+  {
+    "id": "steward_80",
+    "voice": "steward",
+    "text": "Da seid Ihr ja! Ich hatte alles im Griff! Geht bloß nicht in die Küche!",
+    "mood": "warm",
+    "when": ["back"]
+  },
+  {
+    "id": "steward_81",
+    "voice": "steward",
+    "text": "Ein Brief! Mit Siegel! Rechnungen haben kein Siegel, oder? … Oder?",
+    "mood": "sly",
+    "when": ["letter"]
+  },
+  {
+    "id": "steward_82",
+    "voice": "steward",
+    "text": "Das Korn ist reif! Ich hab auch eine Sense! Wo ist bei der vorne?",
+    "mood": "cheerful",
+    "when": ["harvest"]
+  },
+  {
+    "id": "steward_83",
+    "voice": "steward",
+    "text": "Schnee! Guckt mal, wie ich rutschen kann! Aaah! … Nichts passiert.",
+    "mood": "warm",
+    "when": ["first_snow", "snow"]
+  },
+  {
+    "id": "steward_84",
+    "voice": "steward",
+    "text": "Das Lager ist voll! Ich wollte nur kurz die Tür zumachen. Jetzt klemme ich fest!",
+    "mood": "annoyed",
+    "when": ["store_full"]
+  },
+  {
+    "id": "steward_85",
+    "voice": "steward",
+    "text": "Da heult ein Wolf. Schickt jemanden raus! Zwei Wölfe! Zwei!",
+    "mood": "urgent",
+    "when": ["wolves"]
+  },
+  {
+    "id": "steward_86",
+    "voice": "steward",
+    "text": "Herrschaft, zahlt bitte die Wache. Die haben heute mich bewacht. Ganz eng.",
+    "mood": "worried",
+    "when": ["wages"]
+  },
+  {
+    "id": "steward_87",
+    "voice": "steward",
+    "text": "Heute hab ich schon drei Sachen geschafft! Aufstehen. Frühstück. … Und das hier!",
+    "mood": "proud",
+    "when": ["any"]
+  },
+  {
+    "id": "steward_88",
+    "voice": "steward",
+    "text": "Ich hab eine Liste gemacht, was heute zu tun ist. Erstens: Liste suchen.",
+    "mood": "sly",
+    "when": ["any"]
+  },
+  {
+    "id": "steward_89",
+    "voice": "steward",
+    "text": "Herrschaft, ich hab nur zwei Ohren. Und Ihr seid in beiden!",
+    "mood": "tired",
+    "when": ["tired"]
+  },
+  {
+    "id": "steward_90",
+    "voice": "steward",
+    "text": "Musik! Tanz! Ich kann das auch! … Oh. Das war nicht mein Fuß. Verzeihung, gute Frau!",
+    "mood": "cheerful",
+    "when": ["feast"]
+  },
+  {
+    "id": "steward_92",
+    "voice": "steward",
+    "text": "Kein Taler mehr! Ich hab die Truhe umgedreht und geschüttelt! Jetzt brauchen wir auch eine neue Truhe.",
+    "mood": "worried",
+    "when": ["poor"]
+  },
+  {
+    "id": "steward_93",
+    "voice": "steward",
+    "text": "Das Essen reicht noch für zwei Mahlzeiten! Und ich war nicht in der Speisekammer! … Nicht lange.",
+    "mood": "worried",
+    "when": ["meals_low"]
   },
   {
     "id": "farmer_m_01",
     "voice": "farmer_m",
     "text": "Der Boden ist schwer, mein Rücken auch. Aber der Boden klagt weniger.",
     "mood": "dry",
-    "when": ["any"]
+    "when": ["any"],
+    "trade": ["farm", "hops", "vineyard", "servant"]
   },
   {
     "id": "farmer_m_02",
     "voice": "farmer_m",
     "text": "Mein Ochse hört aufs Wort. Nur leider nie auf meines.",
     "mood": "dry",
-    "when": ["any"]
+    "when": ["any"],
+    "trade": ["farm"]
   },
   {
     "id": "farmer_m_03",
@@ -256,49 +664,56 @@
     "voice": "farmer_m",
     "text": "Ich baue Korn an und träume von Brot. Da stimmt doch etwas nicht.",
     "mood": "worried",
-    "when": ["hungry"]
+    "when": ["hungry"],
+    "trade": ["farm"]
   },
   {
     "id": "farmer_m_05",
     "voice": "farmer_m",
     "text": "Im Winter ruht der Acker. Warum der und nicht ich?",
     "mood": "grumpy",
-    "when": ["winter", "cold"]
+    "when": ["winter", "cold"],
+    "trade": ["farm"]
   },
   {
     "id": "farmer_m_06",
     "voice": "farmer_m",
     "text": "Die Ernte steht gut. Sagt es leise, sonst hört es der Hagel.",
     "mood": "sly",
-    "when": ["harvest"]
+    "when": ["harvest"],
+    "trade": ["farm", "hops", "vineyard"]
   },
   {
     "id": "farmer_m_07",
     "voice": "farmer_m",
     "text": "Regen ist gut fürs Korn. Das sage ich mir seit drei nassen Hemden.",
     "mood": "dry",
-    "when": ["rain"]
+    "when": ["rain"],
+    "trade": ["farm"]
   },
   {
     "id": "farmer_m_08",
     "voice": "farmer_m",
     "text": "Ich habe eine Mistgabel und schlechte Laune. Sollen sie nur kommen.",
     "mood": "grumpy",
-    "when": ["raid"]
+    "when": ["raid"],
+    "trade": ["farm", "stable", "sheepfold", "servant", "herder"]
   },
   {
     "id": "farmer_m_09",
     "voice": "farmer_m",
     "text": "Seit die Burg so hoch ist, schämt sich meine Scheune.",
     "mood": "proud",
-    "when": ["proud"]
+    "when": ["proud"],
+    "trade": ["farm", "barn"]
   },
   {
     "id": "farmer_m_10",
     "voice": "farmer_m",
     "text": "Noch eine Frage? Das Feld pflügt sich inzwischen nicht von selbst.",
     "mood": "amused",
-    "when": ["tired"]
+    "when": ["tired"],
+    "trade": ["farm"]
   },
   {
     "id": "farmer_m_11",
@@ -326,7 +741,8 @@
     "voice": "farmer_f",
     "text": "Mein Mann führt den Pflug, und ich führe meinen Mann. So bleibt die Furche gerade.",
     "mood": "sly",
-    "when": ["any"]
+    "when": ["any"],
+    "trade": ["farm"]
   },
   {
     "id": "farmer_f_03",
@@ -366,7 +782,7 @@
   {
     "id": "farmer_f_08",
     "voice": "farmer_f",
-    "text": "Die Räuber sind fort, und meine Gans ist noch da. Ein guter Tag.",
+    "text": "Sie sind fort, und meine Gans ist noch da. Ein guter Tag.",
     "mood": "cheerful",
     "when": ["victory"]
   },
@@ -396,7 +812,8 @@
     "voice": "farmer_f",
     "text": "Schön. Wenn Ihr schon dasteht, dort drüben ist der Melkschemel.",
     "mood": "annoyed",
-    "when": ["tired"]
+    "when": ["tired"],
+    "trade": ["farm", "stable", "sheepfold", "servant", "herder"]
   },
   {
     "id": "craftsman_01",
@@ -443,7 +860,8 @@
     "voice": "craftsman",
     "text": "Gut Ding will Weile haben. Und Nägel. Vor allem Nägel.",
     "mood": "dry",
-    "when": ["any"]
+    "when": ["any"],
+    "trade": ["carpenter", "wagoner", "sawmill", "cooper"]
   },
   {
     "id": "craftsman_07",
@@ -482,28 +900,32 @@
     "voice": "craftsman",
     "text": "Mit leerem Magen trifft man jeden Nagel. Leider den am Daumen.",
     "mood": "grumpy",
-    "when": ["hungry"]
+    "when": ["hungry"],
+    "trade": ["smithy", "armoury", "mason", "quarry", "mine", "carpenter", "cooper", "wagoner"]
   },
   {
     "id": "craftsman_12",
     "voice": "craftsman",
     "text": "Es ist so kalt, sogar meine Säge klappert mit den Zähnen.",
     "mood": "grumpy",
-    "when": ["cold", "winter"]
+    "when": ["cold", "winter"],
+    "trade": ["woodcutter", "sawmill", "carpenter", "cooper", "wagoner"]
   },
   {
     "id": "craftsman_13",
     "voice": "craftsman",
     "text": "Holt meinen Hammer. Nein, den großen. Nein, den mit dem Namen.",
     "mood": "urgent",
-    "when": ["raid"]
+    "when": ["raid"],
+    "trade": ["smithy", "armoury", "mason", "quarry", "mine", "carpenter", "cooper", "wagoner"]
   },
   {
     "id": "craftsman_14",
     "voice": "craftsman",
     "text": "In Eurer Burg steckt ein Stein von mir. Ich grüße ihn jeden Morgen.",
     "mood": "proud",
-    "when": ["proud"]
+    "when": ["proud"],
+    "trade": ["mason", "quarry"]
   },
   {
     "id": "craftsman_15",
@@ -559,7 +981,7 @@
     "voice": "miller",
     "text": "Ist das Schnee oder Mehl? Kostet lieber, ehe Ihr damit backt.",
     "mood": "dry",
-    "when": ["winter", "cold"]
+    "when": ["snow"]
   },
   {
     "id": "miller_06",
@@ -580,7 +1002,7 @@
     "voice": "miller",
     "text": "Räuber? Ich stelle mich weiß ins Mehl, da findet mich keiner.",
     "mood": "sly",
-    "when": ["raid"]
+    "when": ["robbers"]
   },
   {
     "id": "miller_09",
@@ -615,7 +1037,8 @@
     "voice": "baker_f",
     "text": "Frisch aus dem Ofen! Das Brot, nicht ich. Ich bin schon länger wach.",
     "mood": "cheerful",
-    "when": ["any"]
+    "when": ["any"],
+    "trade": ["bakery"]
   },
   {
     "id": "baker_f_02",
@@ -629,70 +1052,80 @@
     "voice": "baker_f",
     "text": "Der Müller sagt, sein Mehl sei fein. Fein gelogen, sage ich.",
     "mood": "sly",
-    "when": ["any"]
+    "when": ["any"],
+    "trade": ["bakery"]
   },
   {
     "id": "baker_f_04",
     "voice": "baker_f",
-    "text": "Kein Mehl heute. Ich knete aus Gewohnheit schon die Tischdecke.",
+    "text": "Die Schlange reicht bis zum Brunnen. Das Brot reicht bis zum Dritten.",
     "mood": "dry",
-    "when": ["hungry"]
+    "when": ["hungry"],
+    "trade": ["bakery"]
   },
   {
     "id": "baker_f_05",
     "voice": "baker_f",
     "text": "Kommt herein, am Ofen ist es warm. Das haben schon elf andere gemerkt.",
     "mood": "warm",
-    "when": ["cold", "winter"]
+    "when": ["cold", "winter"],
+    "trade": ["bakery"]
   },
   {
     "id": "baker_f_06",
     "voice": "baker_f",
     "text": "Der Festkuchen ist fertig. Zum zweiten Mal. Den ersten fand der Hund.",
     "mood": "cheerful",
-    "when": ["wedding", "feast"]
+    "when": ["wedding", "feast"],
+    "trade": ["bakery"]
   },
   {
     "id": "baker_f_07",
     "voice": "baker_f",
     "text": "Zu Ehren der neuen Burg backe ich ein großes Brot. Mit Zinnen.",
     "mood": "proud",
-    "when": ["proud"]
+    "when": ["proud"],
+    "trade": ["bakery"]
   },
   {
     "id": "baker_f_08",
     "voice": "baker_f",
     "text": "Wer in meine Backstube einbricht, lernt mein Nudelholz kennen.",
     "mood": "grumpy",
-    "when": ["raid"]
+    "when": ["raid"],
+    "trade": ["bakery"]
   },
   {
     "id": "baker_f_09",
     "voice": "baker_f",
     "text": "Gewonnen! Die Wache hat mit meinen alten Semmeln geworfen.",
     "mood": "cheerful",
-    "when": ["victory"]
+    "when": ["victory"],
+    "trade": ["bakery"]
   },
   {
     "id": "baker_f_10",
     "voice": "baker_f",
     "text": "Vorsicht, ich bin frisch bestrichen. Mit Butter.",
     "mood": "amused",
-    "when": ["tired"]
+    "when": ["tired"],
+    "trade": ["bakery"]
   },
   {
     "id": "baker_f_11",
     "voice": "baker_f",
     "text": "Wer so oft stupst, prüft sonst, ob der Kuchen gar ist.",
     "mood": "dry",
-    "when": ["tired"]
+    "when": ["tired"],
+    "trade": ["bakery"]
   },
   {
     "id": "baker_f_12",
     "voice": "baker_f",
     "text": "Noch einmal, und Ihr bekommt das Brot vom vorletzten Dienstag.",
     "mood": "annoyed",
-    "when": ["tired"]
+    "when": ["tired"],
+    "trade": ["bakery"]
   },
   {
     "id": "guard_01",
@@ -760,7 +1193,7 @@
   {
     "id": "guard_10",
     "voice": "guard",
-    "text": "Neue Türme! Also mehr Treppen. Viel mehr Treppen. Ich freue mich, Herrschaft.",
+    "text": "Die Burg ist größer! Also mehr Treppen. Viel mehr Treppen. Ich freue mich, Herrschaft.",
     "mood": "dry",
     "when": ["proud"]
   },
@@ -878,7 +1311,7 @@
     "voice": "old_f",
     "text": "Räuber? Ich gehe ans Tor und erzähle ihnen von meinem Rücken.",
     "mood": "grumpy",
-    "when": ["raid"]
+    "when": ["robbers"]
   },
   {
     "id": "old_f_09",
@@ -955,7 +1388,7 @@
     "voice": "old_m",
     "text": "Zu meiner Zeit kamen die Räuber noch pünktlich und grüßten.",
     "mood": "grumpy",
-    "when": ["raid"]
+    "when": ["robbers"]
   },
   {
     "id": "old_m_08",
@@ -1032,7 +1465,7 @@
     "voice": "child",
     "text": "Schnee! Darf ich dem Vogt welchen in den Kragen stecken?",
     "mood": "cheerful",
-    "when": ["winter"]
+    "when": ["snow"]
   },
   {
     "id": "child_07",
@@ -1088,21 +1521,24 @@
     "voice": "monk",
     "text": "Schweigen ist Gold. Darum sind wir im Kloster auch so arm.",
     "mood": "dry",
-    "when": ["any"]
+    "when": ["any"],
+    "trade": ["church"]
   },
   {
     "id": "monk_02",
     "voice": "monk",
     "text": "Ich faste bis zum Abend. Es ist doch schon Abend, oder?",
     "mood": "sly",
-    "when": ["any"]
+    "when": ["any"],
+    "trade": ["church", "pilgrim"]
   },
   {
     "id": "monk_03",
     "voice": "monk",
     "text": "Gott sieht alles. Und den Rest sieht der Abt.",
     "mood": "dry",
-    "when": ["any"]
+    "when": ["any"],
+    "trade": ["church"]
   },
   {
     "id": "monk_04",
@@ -1116,19 +1552,20 @@
     "voice": "monk",
     "text": "Im Kreuzgang friert das Weihwasser. Wir segnen jetzt in Brocken.",
     "mood": "dry",
-    "when": ["winter", "cold"]
+    "when": ["winter", "cold"],
+    "trade": ["church"]
   },
   {
     "id": "monk_06",
     "voice": "monk",
     "text": "Ich bete für die Räuber. Und für einen sehr festen Riegel.",
     "mood": "worried",
-    "when": ["raid"]
+    "when": ["robbers"]
   },
   {
     "id": "monk_07",
     "voice": "monk",
-    "text": "Ein Wunder! Nun ja, ein Wunder und vierzig Speere.",
+    "text": "Ein Wunder! Nun ja, ein Wunder und sehr viele Speere.",
     "mood": "cheerful",
     "when": ["victory"]
   },
@@ -1137,7 +1574,8 @@
     "voice": "monk",
     "text": "Ich habe sie getraut. Den Rest müssen sie sich selbst zutrauen.",
     "mood": "warm",
-    "when": ["wedding"]
+    "when": ["wedding"],
+    "trade": ["church"]
   },
   {
     "id": "monk_09",
@@ -1181,91 +1619,104 @@
     "voice": "merchant",
     "text": "Für Euch mache ich einen besonderen Preis. Er ist besonders hoch.",
     "mood": "sly",
-    "when": ["any"]
+    "when": ["any"],
+    "trade": ["market", "pedlar", "tavern"]
   },
   {
     "id": "merchant_02",
     "voice": "merchant",
     "text": "Dieses Tuch kommt von weit her. Ich hatte mich verlaufen.",
     "mood": "sly",
-    "when": ["any"]
+    "when": ["any"],
+    "trade": ["market", "pedlar"]
   },
   {
     "id": "merchant_03",
     "voice": "merchant",
     "text": "Ein Händler braucht gute Ware, gute Beine und ein schlechtes Gedächtnis.",
     "mood": "dry",
-    "when": ["any"]
+    "when": ["any"],
+    "trade": ["market", "pedlar", "tavern"]
   },
   {
     "id": "merchant_04",
     "voice": "merchant",
     "text": "Brot ist heute teurer. Gestern wusste ich noch nichts von Eurem Hunger.",
     "mood": "sly",
-    "when": ["hungry"]
+    "when": ["hungry"],
+    "trade": ["market", "pedlar", "tavern"]
   },
   {
     "id": "merchant_05",
     "voice": "merchant",
     "text": "Eure Truhe ist leer? Truhen hätte ich auch im Angebot.",
     "mood": "sly",
-    "when": ["poor"]
+    "when": ["poor"],
+    "trade": ["market", "pedlar", "tavern"]
   },
   {
     "id": "merchant_06",
     "voice": "merchant",
     "text": "Bei so vollen Speichern wird mir warm ums Herz. Meinen Preisen auch.",
     "mood": "cheerful",
-    "when": ["rich"]
+    "when": ["rich"],
+    "trade": ["market", "pedlar", "tavern"]
   },
   {
     "id": "merchant_07",
     "voice": "merchant",
     "text": "Nasse Wolle wiegt mehr. Ein herrliches Wetter für ehrliche Leute.",
     "mood": "sly",
-    "when": ["rain"]
+    "when": ["rain"],
+    "trade": ["market", "pedlar"]
   },
   {
     "id": "merchant_08",
     "voice": "merchant",
     "text": "Räuber sind auch nur Händler. Sie sparen sich bloß das Feilschen.",
     "mood": "grumpy",
-    "when": ["raid"]
+    "when": ["robbers"],
+    "trade": ["market", "pedlar", "tavern"]
   },
   {
     "id": "merchant_09",
     "voice": "merchant",
     "text": "Ein Fest! Da sitzt der Beutel locker und der Verstand noch lockerer.",
     "mood": "cheerful",
-    "when": ["feast", "wedding"]
+    "when": ["feast", "wedding"],
+    "trade": ["market", "pedlar", "tavern"]
   },
   {
     "id": "merchant_10",
     "voice": "merchant",
     "text": "Eine schöne Burg. Habt Ihr dabei schon an Teppiche gedacht?",
     "mood": "sly",
-    "when": ["proud"]
+    "when": ["proud"],
+    "trade": ["market", "pedlar"]
   },
   {
     "id": "merchant_11",
     "voice": "merchant",
     "text": "Anfassen kostet nichts. Noch nicht.",
     "mood": "sly",
-    "when": ["tired"]
+    "when": ["tired"],
+    "trade": ["market", "pedlar"]
   },
   {
     "id": "merchant_12",
     "voice": "merchant",
     "text": "Wer so oft hinlangt, muss die Ware auch nehmen.",
     "mood": "dry",
-    "when": ["tired"]
+    "when": ["tired"],
+    "trade": ["market", "pedlar", "tavern"]
   },
   {
     "id": "merchant_13",
     "voice": "merchant",
     "text": "Gut, ich verkaufe mich. Ein Ochse, zwei Hühner, letztes Wort.",
     "mood": "amused",
-    "when": ["tired"]
+    "when": ["tired"],
+    "trade": ["market", "pedlar"]
   },
   {
     "id": "noble_f_01",
@@ -1321,7 +1772,7 @@
     "voice": "noble_f",
     "text": "Räuber, noch vor dem Mittagsmahl? Haben diese Leute keine Erziehung?",
     "mood": "proud",
-    "when": ["raid"]
+    "when": ["robbers"]
   },
   {
     "id": "noble_f_09",
@@ -1391,9 +1842,9 @@
   {
     "id": "fisher_05",
     "voice": "fisher",
-    "text": "Der See ist zugefroren. Ich klopfe an, aber keiner macht auf.",
+    "text": "Der See ist so kalt, die Fische kommen freiwillig heraus.",
     "mood": "dry",
-    "when": ["winter", "cold"]
+    "when": ["winter"]
   },
   {
     "id": "fisher_06",
@@ -1414,7 +1865,7 @@
     "voice": "fisher",
     "text": "Sollen die Räuber nur kommen. Ich habe ein Netz und viel Geduld.",
     "mood": "dry",
-    "when": ["raid"]
+    "when": ["robbers"]
   },
   {
     "id": "fisher_09",
@@ -1443,104 +1894,6 @@
     "text": "Ich bin kein Fisch. Vom Stupsen werde ich nicht frischer.",
     "mood": "annoyed",
     "when": ["tired"]
-  },
-  {
-    "id": "steward_34",
-    "voice": "steward",
-    "text": "Nun ein Steinmetz. Er haut so lange auf den Stein, bis der gerade wird.",
-    "mood": "dry",
-    "when": ["step_mason"]
-  },
-  {
-    "id": "steward_35",
-    "voice": "steward",
-    "text": "Wir brauchen Holzkohle. Der Köhler verbrennt Wald und nennt es Handwerk.",
-    "mood": "dry",
-    "when": ["step_kiln"]
-  },
-  {
-    "id": "steward_36",
-    "voice": "steward",
-    "text": "Eine Schmelzhütte fehlt. Dann wird aus dem schweren Dreck endlich Eisen.",
-    "mood": "warm",
-    "when": ["step_smelter"]
-  },
-  {
-    "id": "steward_37",
-    "voice": "steward",
-    "text": "Baut einen Übungsplatz. Unsere Wache grüßt schon tadellos, nun soll sie noch kämpfen.",
-    "mood": "dry",
-    "when": ["step_drill"]
-  },
-  {
-    "id": "steward_38",
-    "voice": "steward",
-    "text": "Die Leute wünschen sich eine Kirche. Ernennt einen Baumeister, sonst bete ich für das Dach.",
-    "mood": "solemn",
-    "when": ["step_church"]
-  },
-  {
-    "id": "steward_39",
-    "voice": "steward",
-    "text": "Ein Brief, Herrschaft. Dem Siegel nach keine Einladung.",
-    "mood": "worried",
-    "when": ["feud_declare"]
-  },
-  {
-    "id": "steward_40",
-    "voice": "steward",
-    "text": "Sie lagern an der Straße. Wer jetzt ausrückt, trifft sie noch in Unterhosen.",
-    "mood": "urgent",
-    "when": ["feud_camp"]
-  },
-  {
-    "id": "steward_41",
-    "voice": "steward",
-    "text": "Sie kommen! Alle ans Tor. Der Koch auch, er hat die größten Messer.",
-    "mood": "urgent",
-    "when": ["feud_march"]
-  },
-  {
-    "id": "steward_42",
-    "voice": "steward",
-    "text": "Gesiegt! Ich habe die Lage die ganze Zeit vom Keller aus geleitet.",
-    "mood": "proud",
-    "when": ["feud_won"]
-  },
-  {
-    "id": "steward_43",
-    "voice": "steward",
-    "text": "Das Tor ist hin und die Kammer leer. Wir leben. Der Rest ist Arbeit.",
-    "mood": "solemn",
-    "when": ["feud_lost"]
-  },
-  {
-    "id": "steward_44",
-    "voice": "steward",
-    "text": "Eine Urfehde, mit Siegel und Zeugen. Darauf öffne ich das gute Fass.",
-    "mood": "proud",
-    "when": ["feud_oath"]
-  },
-  {
-    "id": "steward_45",
-    "voice": "steward",
-    "text": "Der Sold ist überfällig. Eine hungrige Wache bewacht vor allem die Küche.",
-    "mood": "worried",
-    "when": ["wages"]
-  },
-  {
-    "id": "steward_46",
-    "voice": "steward",
-    "text": "Euer Baumeister wartet auf Material. Er seufzt sehr laut, man hört es bis hier.",
-    "mood": "dry",
-    "when": ["builder_lacks"]
-  },
-  {
-    "id": "steward_47",
-    "voice": "steward",
-    "text": "Seht nach oben, Herrschaft. Davon erzählen sie noch, wenn uns längst keiner mehr kennt.",
-    "mood": "proud",
-    "when": ["minster"]
   },
   {
     "id": "kunz_01",
@@ -1931,7 +2284,7 @@
   {
     "id": "craftsman_19",
     "voice": "craftsman",
-    "text": "Schwarz? Ich bin nicht schwarz. Ihr seid nur alle sehr hell.",
+    "text": "Das ist kein Dreck, Herrschaft. Das ist Berufskleidung.",
     "mood": "cheerful",
     "when": ["any"],
     "trade": "kiln"
@@ -2009,88 +2362,28 @@
     "trade": "minster"
   },
   {
-    "id": "steward_48",
-    "voice": "steward",
-    "text": "Diebe! Einer trägt unser Mehl, der andere meinen Mantel. Haltet zuerst den Mantel auf!",
-    "mood": "urgent",
-    "when": ["plot_thieves"]
-  },
-  {
-    "id": "steward_49",
-    "voice": "steward",
-    "text": "Feuer! Eimer her, Leute her, und jemand rettet bitte die Rechnungsbücher!",
-    "mood": "urgent",
-    "when": ["plot_fire"]
-  },
-  {
-    "id": "steward_50",
-    "voice": "steward",
-    "text": "Da unten schleichen Leute mit Fackeln herum. Pilger sind das nicht, die singen immer.",
-    "mood": "urgent",
-    "when": ["plot_torches"]
-  },
-  {
-    "id": "steward_51",
-    "voice": "steward",
-    "text": "Ein Händler mit zwölf Fässern. Er lächelt mir zu viel, aber das tun sie alle.",
-    "mood": "sly",
-    "when": ["plot_casks"]
-  },
-  {
-    "id": "steward_52",
-    "voice": "steward",
-    "text": "Sie haben unseren Baumeister entführt! Die armen Räuber wissen noch nicht, was sie da haben.",
-    "mood": "amused",
-    "when": ["plot_hostage"]
-  },
-  {
-    "id": "steward_53",
-    "voice": "steward",
-    "text": "Der Proviantzug des Feindes rollt vorbei. Ich sage nichts. Ich lasse nur die Karte hier liegen.",
-    "mood": "sly",
-    "when": ["convoy"]
-  },
-  {
-    "id": "steward_54",
-    "voice": "steward",
-    "text": "Ihre Würste gehören uns! Ein Heer ohne Frühstück ist nur ein sehr langer Spaziergang.",
-    "mood": "cheerful",
-    "when": ["convoy_won"]
-  },
-  {
-    "id": "steward_55",
-    "voice": "steward",
-    "text": "Alles wieder da! Sogar ein Sack mehr als vorher. Fragt nicht, zählt einfach weiter.",
-    "mood": "proud",
-    "when": ["plot_foiled"]
-  },
-  {
-    "id": "steward_56",
-    "voice": "steward",
-    "text": "Sie sind weg, und die Vorräte auch. Ich habe ihnen sehr streng nachgesehen.",
-    "mood": "annoyed",
-    "when": ["plot_escaped"]
-  },
-  {
     "id": "merchant_14",
     "voice": "merchant",
     "text": "Zwölf Fässer, bester Inhalt! Was drin ist? Überraschung! Ich meine: Wein!",
     "mood": "sly",
-    "when": ["casks"]
+    "when": ["casks"],
+    "trade": "casks"
   },
   {
     "id": "merchant_15",
     "voice": "merchant",
     "text": "Geniest? Das Fass? Ach, das Holz arbeitet. Gutes Holz, sehr gesund!",
     "mood": "worried",
-    "when": ["casks"]
+    "when": ["casks"],
+    "trade": "casks"
   },
   {
     "id": "merchant_16",
     "voice": "merchant",
     "text": "Macht auf, werte Herrschaft! Die Ware wird unruhig. Ich meine: warm!",
     "mood": "sly",
-    "when": ["casks"]
+    "when": ["casks"],
+    "trade": "casks"
   },
   {
     "id": "kunz_10",
@@ -2228,12 +2521,44 @@
     "trade": "tavern"
   },
   {
+    "id": "merchant_18",
+    "voice": "merchant",
+    "text": "Ich bin nur der Bote, Herrschaft. Angeschrien wird bitte der Absender.",
+    "mood": "dry",
+    "when": ["any"],
+    "trade": "envoy"
+  },
+  {
+    "id": "merchant_19",
+    "voice": "merchant",
+    "text": "Drei Tage im Sattel. Das Pferd darf jetzt sitzen. Ich noch nicht.",
+    "mood": "tired",
+    "when": ["any"],
+    "trade": "envoy"
+  },
+  {
+    "id": "merchant_20",
+    "voice": "merchant",
+    "text": "Mein Herr hat mir Geduld mitgegeben. Sie war knapp bemessen.",
+    "mood": "annoyed",
+    "when": ["tired"],
+    "trade": "envoy"
+  },
+  {
     "id": "baker_f_14",
     "voice": "baker_f",
     "text": "Hier wird nicht gerauft! Erst austrinken, dann raufen, und zwar draußen!",
     "mood": "cheerful",
     "when": ["any"],
     "trade": "tavern"
+  },
+  {
+    "id": "baker_f_15",
+    "voice": "baker_f",
+    "text": "Noch einmal, und Ihr spült heute die Krüge!",
+    "mood": "annoyed",
+    "when": ["tired"],
+    "trade": ["tavern", "brewery"]
   },
   {
     "id": "farmer_m_14",
@@ -2332,97 +2657,6 @@
     "trade": "butcher"
   },
   {
-    "id": "steward_57",
-    "voice": "steward",
-    "text": "Die Schenke ist trocken, Herrschaft. Die Leute reden schon über Politik.",
-    "mood": "worried",
-    "when": ["tavern_dry"]
-  },
-  {
-    "id": "steward_58",
-    "voice": "steward",
-    "text": "Bier fürs feindliche Lager! Morgen greifen sie an, sagen sie. Oder übermorgen. Oder wen noch gleich?",
-    "mood": "cheerful",
-    "when": ["toast"]
-  },
-  {
-    "id": "steward_59",
-    "voice": "steward",
-    "text": "Die Gerberei steht im Wind. Drei Familien haben gefragt, ob wir auch Burgen weiter weg haben.",
-    "mood": "annoyed",
-    "when": ["stench"]
-  },
-  {
-    "id": "steward_60",
-    "voice": "steward",
-    "text": "Zwei Mahlzeiten noch, dann kratzen wir am Topf. Und der Topf ist auch schon alt.",
-    "mood": "worried",
-    "when": ["meals_low"]
-  },
-  {
-    "id": "steward_61",
-    "voice": "steward",
-    "text": "Der Ort hungert, Herrschaft! Fisch, Markt, schmale Kost, egal was. Nur bitte sofort!",
-    "mood": "worried",
-    "when": ["starving"]
-  },
-  {
-    "id": "steward_62",
-    "voice": "steward",
-    "text": "Alle satt! Der Kleine vom Müller hat zum ersten Mal seit Wochen wieder gerülpst.",
-    "mood": "proud",
-    "when": ["fed_again"]
-  },
-  {
-    "id": "steward_63",
-    "voice": "steward",
-    "text": "Die Kammern sind randvoll. Ich habe heute eine Rübe im Bett gefunden.",
-    "mood": "annoyed",
-    "when": ["store_full"]
-  },
-  {
-    "id": "steward_64",
-    "voice": "steward",
-    "text": "Die Truhe geht nicht mehr zu. Ich sitze gerade darauf. Baut die Burg aus, bitte!",
-    "mood": "cheerful",
-    "when": ["vault_full"]
-  },
-  {
-    "id": "steward_65",
-    "voice": "steward",
-    "text": "Seht nur, die Linde treibt aus! Da oben hängt jetzt etwas, worauf wir stolz sein dürfen.",
-    "mood": "proud",
-    "when": ["leaf"]
-  },
-  {
-    "id": "steward_66",
-    "voice": "steward",
-    "text": "Eine Zunft bittet um ihren Brief. Zwei Vorrechte zur Wahl. Lest auch das Kleingedruckte, ich habe es geschrieben.",
-    "mood": "cheerful",
-    "when": ["letter_ready"]
-  },
-  {
-    "id": "steward_67",
-    "voice": "steward",
-    "text": "Ein neues Meisterschild! Der Meister grüßt jetzt nur noch halb so tief.",
-    "mood": "cheerful",
-    "when": ["master"]
-  },
-  {
-    "id": "steward_68",
-    "voice": "steward",
-    "text": "Es wird ein mageres Jahr. Legt Korn zurück, solange der Markt noch lächelt.",
-    "mood": "worried",
-    "when": ["lean_year"]
-  },
-  {
-    "id": "steward_69",
-    "voice": "steward",
-    "text": "Ein fettes Jahr steht ins Haus! Wir brauchen mehr Dach, mehr Säcke und mehr Katzen.",
-    "mood": "cheerful",
-    "when": ["fat_year"]
-  },
-  {
     "id": "farmer_m_16",
     "voice": "farmer_m",
     "text": "Im Speicher wohnen neun Mäuse und eine Katze. Seit dem Winter sind alle zehn befreundet.",
@@ -2450,7 +2684,70 @@
     "voice": "craftsman",
     "text": "Meister zu sein ist wie früher. Nur schauen jetzt alle zu, wenn ich mir auf den Daumen haue.",
     "mood": "dry",
-    "when": ["master"]
+    "when": ["master"],
+    "trade": ["smithy", "armoury", "mason", "quarry", "mine", "carpenter", "cooper", "wagoner"]
+  },
+  {
+    "id": "craftsman_32",
+    "voice": "craftsman",
+    "text": "Ich nehme nur kurz Maß, Herrschaft. Oh. Der Winter war gut zu Euch.",
+    "mood": "sly",
+    "when": ["any"],
+    "trade": "tailor"
+  },
+  {
+    "id": "craftsman_33",
+    "voice": "craftsman",
+    "text": "Der Krug hat keinen Sprung. Der Krug hat einen zweiten Ausguss.",
+    "mood": "proud",
+    "when": ["any"],
+    "trade": "potter"
+  },
+  {
+    "id": "craftsman_34",
+    "voice": "craftsman",
+    "text": "Alle meine Fässer sind dicht. Der Wirt ist es meistens auch.",
+    "mood": "cheerful",
+    "when": ["any"],
+    "trade": "cooper"
+  },
+  {
+    "id": "craftsman_35",
+    "voice": "craftsman",
+    "text": "Zweimal gemessen, einmal gesägt, trotzdem zu kurz. Dann wird es eben ein Hocker.",
+    "mood": "dry",
+    "when": ["any"],
+    "trade": "carpenter"
+  },
+  {
+    "id": "craftsman_36",
+    "voice": "craftsman",
+    "text": "Ich backe kleine Brötchen. Die großen passen nicht durch die Ofentür.",
+    "mood": "cheerful",
+    "when": ["any"],
+    "trade": "bakery"
+  },
+  {
+    "id": "craftsman_37",
+    "voice": "craftsman",
+    "text": "Feierabend? Davon habe ich gehört. Das soll es im Nachbardorf geben.",
+    "mood": "dry",
+    "when": ["any"]
+  },
+  {
+    "id": "craftsman_38",
+    "voice": "craftsman",
+    "text": "Ich bin gleich fertig! Das sage ich meiner Frau auch. Seit Montag.",
+    "mood": "sly",
+    "when": ["any"]
+  },
+  {
+    "id": "craftsman_39",
+    "voice": "craftsman",
+    "text": "Nicht drängeln, Herrschaft. Ich habe heute schon genug versprochen.",
+    "mood": "amused",
+    "when": ["tired"],
+    "trade": "groom"
   },
   {
     "id": "farmer_m_17",
@@ -2500,6 +2797,22 @@
     "when": ["wolves"]
   },
   {
+    "id": "farmer_m_21",
+    "voice": "farmer_m",
+    "text": "Ich habe zwei linke Hände. Deshalb brauche ich für alles einen Knecht. Der bin leider ich.",
+    "mood": "cheerful",
+    "when": ["any"],
+    "trade": "servant"
+  },
+  {
+    "id": "farmer_m_22",
+    "voice": "farmer_m",
+    "text": "Die Tiere hören aufs Wort. Das Wort heißt Futter.",
+    "mood": "dry",
+    "when": ["any"],
+    "trade": ["herder", "stable", "sheepfold"]
+  },
+  {
     "id": "farmer_f_23",
     "voice": "farmer_f",
     "text": "Da sind Wölfe! Holt die Schafe rein, und die Kinder. In dieser Reihenfolge laufen sie nämlich weg.",
@@ -2528,24 +2841,27 @@
     "when": ["wolves"]
   },
   {
-    "id": "steward_70",
-    "voice": "steward",
-    "text": "Die Wölfe schleichen ums Dorf! Schickt eine Wache hinaus, ehe die Schafe von selbst weniger werden.",
-    "mood": "urgent",
-    "when": ["wolves"]
+    "id": "guard_29",
+    "voice": "guard",
+    "text": "Nichts Persönliches, Herrschaft. Ich werde nach Tagen bezahlt.",
+    "mood": "sly",
+    "when": ["any"],
+    "trade": "foe"
   },
   {
-    "id": "steward_71",
-    "voice": "steward",
-    "text": "Die Wölfe sind fort. Eine Fackel, ein Spieß, viel Geschrei. Das Geschrei war von mir.",
-    "mood": "proud",
-    "when": ["wolves_driven"]
+    "id": "guard_30",
+    "voice": "guard",
+    "text": "Unser Herr bleibt lieber hinten. Von da sieht er besser, wie mutig wir sind.",
+    "mood": "amused",
+    "when": ["any"],
+    "trade": "foe"
   },
   {
-    "id": "steward_72",
-    "voice": "steward",
-    "text": "Die Wölfe sind satt, Herrschaft. Auf der Weide ist es jetzt sehr still. Sogar der Hund flüstert.",
-    "mood": "solemn",
-    "when": ["wolves_fed"]
+    "id": "guard_31",
+    "voice": "guard",
+    "text": "Ich belagere Euch gerade. Könntet Ihr das bitte ernst nehmen?",
+    "mood": "annoyed",
+    "when": ["tired"],
+    "trade": "foe"
   }
 ]

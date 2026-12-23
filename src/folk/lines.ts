@@ -7,7 +7,8 @@ export interface Line {
   text: string
   mood: string
   when: string[]
-  trade?: string
+  /** Only these crafts say it. Whoever has lines of his own trade prefers them. */
+  trade?: string | string[]
 }
 const lines: Line[] = book
 /** Remember the last few jokes, nobody laughs at them twice in a row. */
@@ -21,10 +22,11 @@ for (const l of lines) {
 
 export function choose(voice: Voice, trade: string, now: Set<string>, clicks: number): Line {
   const repertoire = byVoice.get(voice)!
-  const fits = (l: Line) => !l.trade || l.trade === trade
+  const own = (l: Line) => !!l.trade && (l.trade === trade || (Array.isArray(l.trade) && l.trade.includes(trade)))
+  const fits = (l: Line) => !l.trade || own(l)
   if (clicks > 3) {
     const all = repertoire.filter(l => l.when[0] === 'tired' && fits(l))
-    const specific = all.filter(l => l.trade === trade)
+    const specific = all.filter(own)
     const weary = specific.length ? specific : all
     if (weary.length) return tell(weary[(clicks - 4) % weary.length])
   }
@@ -33,12 +35,12 @@ export function choose(voice: Voice, trade: string, now: Set<string>, clicks: nu
     score = -1
   for (const l of repertoire) {
     if (!fits(l)) continue
-    // Bandits and wedding couples only speak for themselves.
-    if (!l.trade && ['bandit', 'bride', 'groom', 'pilgrim'].includes(trade) && voice !== 'monk') continue
+    // Strangers and wedding couples only speak for themselves.
+    if (!l.trade && ['bandit', 'foe', 'envoy', 'bride', 'groom'].includes(trade)) continue
     const apt = l.when.some(w => now.has(w))
     if (!apt && l.when[0] !== 'any') continue
     let v = Math.random() + (apt ? 0.62 : 0) + (l.trade ? 0.47 : 0)
-    if (apt && danger && l.when.includes('raid')) v += 2
+    if (apt && danger && (l.when.includes('raid') || l.when.includes('robbers'))) v += 2
     const age = told.lastIndexOf(l.id)
     if (age >= 0) v -= 3 * ((age + 1) / told.length)
     if (v > score || score === -1) {
@@ -50,11 +52,13 @@ export function choose(voice: Voice, trade: string, now: Set<string>, clicks: nu
 }
 function tell(l: Line) {
   told.push(l.id)
-  if (told.length > 14) told.shift()
+  if (told.length > 40) told.shift()
   return l
 }
 /** A line for the narrator, for example `step_mill` or `raid_won`. */
 export function counsel(when: string) {
   const fitting = byVoice.get('steward')!.filter(l => l.when.includes(when))
-  return fitting.length ? tell(fitting[Math.floor(Math.random() * fitting.length)]) : undefined
+  // What was said longest ago comes first, so that no two evenings sound alike.
+  const age = (l: Line) => told.lastIndexOf(l.id) + Math.random() * 0.9
+  return fitting.length ? tell(fitting.reduce((a, b) => (age(b) < age(a) ? b : a))) : undefined
 }

@@ -147,6 +147,7 @@ export function answered(a: App, choice: number) {
 /** What the steward remarks on. Compared with the last look, like the rest of his news. */
 export interface PlotStand {
   id: number
+  kind: string
   seen: boolean
   blazes: number
   convoy: boolean
@@ -157,6 +158,7 @@ export function plotStand(r: Realm): PlotStand {
   const p = r.plots?.current
   return {
     id: p?.id ?? 0,
+    kind: p?.kind ?? '',
     seen: !!p?.seen && p.step !== 'asking',
     blazes: r.plots?.blazes.length ?? 0,
     convoy: !!r.plots?.convoy,
@@ -181,7 +183,9 @@ export function plotNews(a: App, now: PlotStand, old: PlotStand | undefined): st
   if (now.convoy && !old.convoy) on.push('convoy')
   if (old.convoy && !now.convoy && now.foiled > old.foiled) on.push('convoy_won')
   else if (old.id && old.id !== now.id) {
-    if (now.foiled > old.foiled) on.push('plot_foiled')
+    if (now.foiled > old.foiled)
+      // An empty barrel or a doused torch brings nothing back.
+      on.push('plot_foiled' + (old.kind === 'torches' || old.kind === 'casks' ? '_' + old.kind : ''))
     else if (old.loot > 0) on.push('plot_escaped')
   }
   return on

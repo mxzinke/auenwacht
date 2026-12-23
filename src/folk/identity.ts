@@ -132,15 +132,16 @@ const kinds: Partial<Record<string, [string, string, Voice, Voice]>> = {
   weaver: ['Weber', 'Weberin', 'craftsman', 'farmer_f'],
   barn: ['Speicherknecht', 'Speichermagd', 'farmer_m', 'farmer_f'],
 }
-const settlers: [string, string, Voice, Voice][] = [
-  ['Knecht', 'Magd', 'farmer_m', 'farmer_f'],
-  ['Schneider', 'Näherin', 'craftsman', 'farmer_f'],
-  ['Töpfer', 'Töpferin', 'craftsman', 'farmer_f'],
-  ['Weber', 'Weberin', 'craftsman', 'farmer_f'],
-  ['Hirte', 'Gänsemagd', 'farmer_m', 'farmer_f'],
-  ['Krämer', 'Kräuterfrau', 'merchant', 'farmer_f'],
-  ['Zimmermann', 'Korbflechterin', 'craftsman', 'farmer_f'],
-  ['Küfer', 'Wäscherin', 'craftsman', 'farmer_f'],
+/** The last word is the craft their lines go by. */
+const settlers: [string, string, Voice, Voice, string][] = [
+  ['Knecht', 'Magd', 'farmer_m', 'farmer_f', 'servant'],
+  ['Schneider', 'Näherin', 'craftsman', 'farmer_f', 'tailor'],
+  ['Töpfer', 'Töpferin', 'craftsman', 'farmer_f', 'potter'],
+  ['Weber', 'Weberin', 'craftsman', 'farmer_f', 'weaver'],
+  ['Hirte', 'Gänsemagd', 'farmer_m', 'farmer_f', 'herder'],
+  ['Krämer', 'Kräuterfrau', 'merchant', 'farmer_f', 'pedlar'],
+  ['Zimmermann', 'Korbflechterin', 'craftsman', 'farmer_f', 'carpenter'],
+  ['Küfer', 'Wäscherin', 'craftsman', 'farmer_f', 'cooper'],
 ]
 const guilds: [string, string][] = [
   ['Metzger', 'butcher'],
@@ -221,7 +222,7 @@ export function identify(key: number, look: number, land: Land): Person {
     foe = false,
     home = side,
     at = -1
-  const settle = (t: [string, string, Voice, Voice], kind = '') => {
+  const settle = (t: readonly [string, string, Voice, Voice, ...string[]], kind = '') => {
     trade = t[female ? 1 : 0]
     voice = t[female ? 3 : 2]
     craft = kind
@@ -249,7 +250,8 @@ export function identify(key: number, look: number, land: Land): Person {
     }
     case Group.steward:
       female = false
-      name = pick(['Balduin', 'Ansgar', 'Leopold', 'Eberhard'], seed + side) + ' von der Feder'
+      name =
+        (side === land.side ? 'Wendelin' : pick(['Balduin', 'Ansgar', 'Eberhard'], seed + side)) + ' von der Feder'
       trade = side === land.side ? 'Euer Vogt' : 'Vogt der Gegenseite'
       voice = 'steward'
       age = 'grown'
@@ -265,10 +267,10 @@ export function identify(key: number, look: number, land: Land): Person {
         age = 'old'
         voice = 'old_m'
         trade = pick(['Altbauer', 'Alter Müller', 'Austragsbauer'], h)
-      } else settle(families)
+      } else settle(families, families[4])
       break
     case Group.walker:
-      settle(families)
+      settle(families, families[4])
       if (owner % 5 === 3) {
         female = (owner >> 2) % 2 === 1
         age = 'old'
@@ -292,7 +294,7 @@ export function identify(key: number, look: number, land: Land): Person {
       break
     }
     case Group.guest:
-      settle(families)
+      settle(families, families[4])
       break
     case Group.couple: {
       const f = march?.nobles.houses[s.realm?.feast?.house ?? 0]
@@ -332,13 +334,14 @@ export function identify(key: number, look: number, land: Land): Person {
     case Group.envoy:
       trade = 'Gesandter'
       voice = 'merchant'
+      craft = 'envoy'
       home = -1
       break
     case Group.gossip:
-      settle(families)
+      settle(families, families[4])
       break
     case Group.neighbour:
-      settle(families)
+      settle(families, families[4])
       break
     case Group.soldier: {
       const u = s.squads.find(u => u.id === owner)
@@ -361,13 +364,13 @@ export function identify(key: number, look: number, land: Land): Person {
       if (foe && lord) {
         // A feud is a lord's business. His men are no common robbers.
         trade = soldier + ' von ' + lord[0].toUpperCase() + lord.slice(1)
-        craft = u!.kind
+        craft = 'foe'
       } else if (foe && s.realm) {
         trade = 'Räuber'
         craft = 'bandit'
       } else {
         trade = soldier + (foe ? ' des Gegners' : ' im Trupp ' + owner)
-        craft = u ? (u.lesson ? 'drill' : u.kind) : ''
+        craft = foe ? 'foe' : u ? (u.lesson ? 'drill' : u.kind) : ''
       }
       home = -1
       break
@@ -571,6 +574,7 @@ export function occasions(
   victory: boolean,
   proud: boolean,
   rain: boolean,
+  snow: boolean,
   at?: Point
 ): Set<string> {
   const { state: s, march } = land
@@ -585,7 +589,8 @@ export function occasions(
   if (!own && plot?.seen && plot.step !== 'asking' && plot.sack.some(n => n > 0)) set.add('sack')
   const pack = s.realm?.wild?.pack
   if (own && pack && pack.step !== 'fleeing' && near(pack.at)) set.add('wolves')
-  if (own && s.realm?.attack && s.realm.attack.arrives <= s.tick) set.add('raid')
+  // Robbers are robbers, a feud is the neighbour's men at arms.
+  if (own && s.realm?.attack && s.realm.attack.arrives <= s.tick) set.add('raid').add('robbers')
   if (own && s.raid) set.add('raid')
   if (own && s.realm?.feuds?.current?.stage === 'marching') set.add('raid')
   if (own && victory) set.add('victory')
@@ -600,11 +605,12 @@ export function occasions(
   }
   if (land.night > 0.6) set.add('night')
   if (rain) set.add('rain')
+  if (snow) set.add('snow')
   if (own && proud) set.add('proud')
   // A new sign over the door, and the whole family stands taller.
   if (own && p.site >= 0 && s.towns[p.side]?.buildings[p.site]?.master) set.add('master')
   const stock = s.towns[land.side].stock.reduce((a, b) => a + b, 0)
   if (own && stock > 720) set.add('rich')
-  if (own && stock < 26 && s.tick > 3000) set.add('poor')
+  if (own && s.realm && s.towns[land.side].stock[6] < 3 && s.tick > 3000) set.add('poor')
   return set
 }
