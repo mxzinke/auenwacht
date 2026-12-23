@@ -12,6 +12,8 @@ import './ui/touch.css'
 async function start() {
   // A typed address of a host leads to http://, where WebGPU never works.
   if (!window.isSecureContext && location.protocol === 'http:' && (await (await import('./gate')).porch())) return
+  // Read the invitation first: whatever fails later, the key leaves the address bar.
+  if (location.hash.startsWith('#gast=')) (await import('./gate')).invitation()
   await (await import('./world/device')).measure()
   if (new URLSearchParams(location.search).has('probe')) return (await import('./probe')).probe()
   const { App } = await import('./app')

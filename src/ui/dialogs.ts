@@ -649,16 +649,6 @@ function seal(text: string) {
   }
   return seals.get(text)!
 }
-function address(url: string) {
-  // The mark contains only the address. It never includes a seat key or the invitation word.
-  return (
-    '<div class="address"><span class="cipher" aria-hidden="true">' +
-    seal(url) +
-    '</span><span>Zur Gegenburg<b>' +
-    escape(url) +
-    '</b></span></div>'
-  )
-}
 /** The guest's camera opens the game's https page with the way here in the
  * fragment. The mark is the invitation itself. Typed, the short address and
  * the code lead to the same page. */
@@ -715,13 +705,7 @@ function match(a: App) {
             '<div class="row">' +
             button('link:copy', 'Link abschreiben', false, 'book') +
             '</div>'
-        : host.urls.length
-          ? '<p>Folgt der Anschrift und nennt dem Torwächter die Losung.</p>' +
-            host.urls.map(address).join('') +
-            '<p class="password">Die Losung lautet <b>' +
-            escape(host.code) +
-            '</b></p>'
-          : '<p>Der Bote findet keinen Weg. Prüft, ob Ihr beide daheim denselben Zugang nutzt. Öffnet die Burg dann aufs Neue.</p>',
+        : '<p>Der Bote findet keinen Weg. Prüft, ob Ihr beide daheim denselben Zugang nutzt. Öffnet die Burg dann aufs Neue.</p>',
       true,
       a.homeName
     )
@@ -745,7 +729,9 @@ function match(a: App) {
         ) +
         '</div>'
   } else if (a.status === 'disconnected')
-    html += '<p>Der Bote hat die Gegenburg noch nicht erreicht. Er versucht es erneut.</p>'
+    html += a.stranded
+      ? '<p>Der Gastgeber antwortet nicht mehr. Hat er seine Burg geschlossen, ist der Zweikampf vorbei.</p>'
+      : '<p>Der Bote hat die Gegenburg noch nicht erreicht. Er versucht es erneut.</p>'
   else if (!waiting)
     html +=
       '<p>' +
@@ -902,8 +888,8 @@ export function dialog(a: App) {
         title('Am Tor von Rotenfels', false, false) +
         writ('Der Bote kehrt um', '<p>' + escape(a.gateError) + '</p>', false) +
         '<div class="row">' +
-        button('gate:retry', 'Erneut versuchen', true) +
-        button('gate:home', 'Alleine spielen') +
+        (a.ticket ? button('gate:retry', 'Erneut versuchen', true) : '') +
+        button('gate:home', 'Alleine spielen', !a.ticket) +
         '</div>'
       )
     case 'finish':

@@ -463,3 +463,60 @@ fn fingerprints_are_written_without_padding() {
     assert_eq!(base64url(&[0x61]), "YQ");
     assert_eq!(decode(&base64url(&[9; 32])), [9; 32]);
 }
+
+#[test]
+fn the_porter_counts_every_device_on_its_own() {
+    let start = Instant::now();
+    let mut porter = Porter::new(start);
+    let loud: IpAddr = "192.168.1.7".parse().unwrap();
+    let calm: IpAddr = "192.168.1.8".parse().unwrap();
+    let passed = (0..5000).filter(|_| porter.admits(loud, start)).count();
+    assert_eq!(passed, DEVICE.1 as usize);
+    assert!(porter.admits(calm, start));
+    let later = start + Duration::from_secs(1);
+    let passed = (0..5000).filter(|_| porter.admits(loud, later)).count();
+    assert_eq!(passed, DEVICE.0 as usize);
+
+    // Invented senders fill the list but not the memory, and leave it again.
+    for i in 0..2000u32 {
+        porter.admits(IpAddr::V4(Ipv4Addr::from(0x0a00_0000 + i)), later);
+    }
+    assert_eq!(porter.devices.len(), MAX_DEVICES);
+    let much_later = later + SILENCE_LIMIT;
+    assert!(porter.admits("10.9.9.9".parse().unwrap(), much_later));
+    assert_eq!(porter.devices.len(), 1);
+}
+
+/// Ein anderes Gerät flutet den Port, während ein Gast spielt.
+#[test]
+#[cfg(target_os = "linux")]
+fn a_flood_from_elsewhere_does_not_end_a_match() {
+    let table = Table::open();
+    let mut guest = table.greeted();
+    let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flood = std::thread::spawn({
+        let (done, address, ufrag) = (done.clone(), table.address, table.ufrag.clone());
+        move || {
+            let noise = Socket::bind("127.0.0.2:0").unwrap();
+            let mut stun = vec![0x00, 0x01, 0x00, 0x20, 0x21, 0x12, 0xa4, 0x42];
+            stun.extend([7; 12]);
+            stun.extend([0x00, 0x06, 0x00, 0x0d]);
+            stun.extend(format!("{ufrag}:abcd").bytes());
+            stun.extend([0; 3]);
+            stun.extend([0x00, 0x08, 0x00, 0x14]);
+            stun.extend([1; 20]);
+            while !done.load(std::sync::atomic::Ordering::Relaxed) {
+                for _ in 0..20 {
+                    let _ = noise.send_to(&stun, address);
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+    });
+    std::thread::sleep(Duration::from_millis(300));
+    for _ in 0..20 {
+        assert_eq!(guest.frame(HOST_KEY)["side"], 0);
+    }
+    done.store(true, std::sync::atomic::Ordering::Relaxed);
+    flood.join().unwrap();
+}

@@ -85,8 +85,7 @@ impl DtlsProvider for Dimpl {
         version: DtlsVersion,
         mtu: Option<usize>,
     ) -> Result<Box<dyn DtlsInstance>, CryptoError> {
-        // ICE has already proven the return path, so a server cookie adds nothing.
-        let mut builder = dimpl::Config::builder().use_server_cookie(false);
+        let mut builder = dimpl::Config::builder();
         if let Some(mtu) = mtu {
             builder = builder.mtu(mtu);
         }

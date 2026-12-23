@@ -221,6 +221,8 @@ export class App {
   readonly lots = new Lots(this)
   private erase = -1
   private reconnectSince = 0
+  /** The player knows that the host has been silent for long. */
+  stranded = false
   get town() {
     return this.state.towns[this.side]
   }
@@ -313,8 +315,7 @@ export class App {
         await this.enterGate()
       } catch (e) {
         await this.solo('campaign')
-        this.gateError = error(e)
-        this.modal = 'gate'
+        this.turnedAway(e)
       }
     } else if (prev) {
       try {
@@ -370,6 +371,13 @@ export class App {
       } else this.pumping ??= window.setInterval(this.pump, 36)
     })
     window.addEventListener('pagehide', () => this.autosave())
+    // An invitation pasted into a tab where the game already runs.
+    window.addEventListener('hashchange', () => {
+      if (!location.hash.startsWith('#gast=')) return
+      this.autosave()
+      passage.free = true
+      location.reload()
+    })
     window.addEventListener('beforeunload', event => {
       if (passage.free || this.net || this.unkept < 1800) return
       this.autosave()
@@ -478,6 +486,7 @@ export class App {
     this.elapsed = s.tick * 0.1
     this.lastFrame = this.lastTime = this.lastChange = this.lastSave = performance.now()
     this.reconnectSince = this.lastPoll = 0
+    this.stranded = false
     if (import.meta.env.DEV) Object.assign(window, { world: this.world, sim: local, s, cat: c })
   }
   /** Quiet troops, if the renderer knows the wish. Older worlds simply do not. */
@@ -533,10 +542,13 @@ export class App {
       try {
         await this.enterGate()
       } catch (e) {
-        this.gateError = error(e)
-        this.modal = 'gate'
+        this.turnedAway(e)
       }
     })
+  }
+  private turnedAway(e: unknown) {
+    this.gateError = error(e)
+    this.modal = 'gate'
   }
   /** Back to the ordinary game of this browser, with its own chronicle. */
   private home() {
@@ -888,6 +900,7 @@ export class App {
         this.claimIn = f.claim_in
         this.status = f.status
         this.reconnectSince = 0
+        this.stranded = false
         if (f.state.tick !== this.state.tick || changed || f.state.winner !== this.state.winner) this.accept(f.state)
         if (changed || claimChanged) this.hud.draw()
         for (const e of f.errors) this.fail(e)
@@ -907,6 +920,20 @@ export class App {
         if (this.status !== 'disconnected') {
           this.status = 'disconnected'
           this.hud.draw()
+        }
+        // The seat is taken or the host runs another edition. Asking again would not help.
+        if (this.net.refused) {
+          const why = this.net.refused
+          await this.transition(async () => {
+            await this.net?.close()
+            await this.solo('campaign')
+            this.turnedAway(Error(why))
+          })
+          return
+        }
+        if (!this.net.host && now - this.reconnectSince > 30000 && !this.modal && !this.stranded) {
+          this.stranded = true
+          this.show('match')
         }
         if (error(e).includes('Geleitbrief') && !this.net.host) {
           await this.leave()

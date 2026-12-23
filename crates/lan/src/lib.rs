@@ -19,7 +19,7 @@ use tokio::sync::oneshot;
 use tokio::time::MissedTickBehavior;
 
 pub use api::{PROTOCOL, edition};
-use axum::serve::ListenerExt;
+use axum::{http::Uri, serve::ListenerExt};
 use room::Room;
 use server::SharedRoom;
 pub use server::use_pages;
@@ -36,18 +36,28 @@ const PAGES: &str = "https://mxzinke.github.io/auenwacht/";
 /// elsewhere for tests, for example to `http://localhost:4173/`, which
 /// browsers also count as a secure origin.
 pub fn pages() -> String {
-    let given = std::env::var("AUENWACHT_SEITE").unwrap_or_default();
-    let secure = given.starts_with("https://")
-        || given.starts_with("http://localhost:")
-        || given.starts_with("http://127.0.0.1:");
-    if !secure || given.contains(['#', '?', ' ']) || given.len() > 200 {
-        return PAGES.to_owned();
+    std::env::var("AUENWACHT_SEITE")
+        .ok()
+        .and_then(|given| page(&given))
+        .unwrap_or_else(|| PAGES.to_owned())
+}
+
+/// A secure origin without credentials, query or fragment.
+fn page(given: &str) -> Option<String> {
+    if given.len() > 200 || given.contains('#') {
+        return None;
     }
-    if given.ends_with('/') {
-        given
-    } else {
-        given + "/"
+    let uri: Uri = given.parse().ok()?;
+    let authority = uri.authority()?;
+    let secure = match uri.scheme_str()? {
+        "https" => true,
+        "http" => matches!(authority.host(), "localhost" | "127.0.0.1"),
+        _ => false,
+    };
+    if !secure || authority.as_str().contains('@') || uri.query().is_some() {
+        return None;
     }
+    Some(format!("{}/", given.trim_end_matches('/')))
 }
 
 /// Eine offene Partie. `Drop` schließt den Port und beendet den Server-Thread.
@@ -226,6 +236,37 @@ async fn run_clock(room: &Mutex<Room>) {
         interval.tick().await;
         if let Ok(mut room) = room.lock() {
             room.tick(Instant::now());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::page;
+
+    #[test]
+    fn guests_are_only_sent_to_secure_pages() {
+        for (given, address) in [
+            ("https://burg.example/spiel", "https://burg.example/spiel/"),
+            ("https://burg.example/", "https://burg.example/"),
+            ("http://localhost:4173", "http://localhost:4173/"),
+            ("http://127.0.0.1:4173/", "http://127.0.0.1:4173/"),
+        ] {
+            assert_eq!(page(given).as_deref(), Some(address), "{given}");
+        }
+        for given in [
+            "",
+            "burg.example",
+            "http://burg.example/",
+            "http://localhost:4173@burg.example/",
+            "http://localhost.burg.example/",
+            "https://ich@burg.example/",
+            "https://burg.example/?a=1",
+            "https://burg.example/#gast=1",
+            "ftp://localhost/",
+            "https://burg example/",
+        ] {
+            assert_eq!(page(given), None, "{given}");
         }
     }
 }

@@ -136,6 +136,8 @@ export interface Match {
   readonly direct?: boolean
   /** Over the data channel from the game's https page. */
   readonly gated?: boolean
+  /** Why the host will not answer this seat again, if it said so. */
+  readonly refused?: string
   send(order: LanCommand): void
   poll(): Promise<Frame>
   close(): Promise<void>
@@ -147,6 +149,8 @@ export class LanGame implements Match {
   private queue: LanCommand[] = []
   /** The last state and its number. The host then only tells what changed. */
   private known?: { version: number; state: State }
+  /** Orders went down with an old seat key. */
+  private dropped = false
   private constructor(
     private key: string,
     readonly host?: Host,
@@ -174,6 +178,9 @@ export class LanGame implements Match {
   }
   get gated() {
     return !!this.gate
+  }
+  get refused() {
+    return this.gate?.refused
   }
   static resume() {
     const secret = new URLSearchParams(location.hash.slice(1)).get('host')
@@ -205,28 +212,35 @@ export class LanGame implements Match {
     this.seq = frame.ack
     if (this.pending && frame.ack >= this.pending.seq) this.pending = undefined
     else if (!this.pending) frame.errors = []
+    if (this.dropped) frame.errors = ['Der letzte Befehl ging mit dem Boten verloren. Gebt ihn neu.']
+    this.dropped = false
     return frame
   }
   /** A seat lost after a long absence is taken again with the link's password.
-   * Orders of the old key are queued once more under the new one. */
+   * Orders sent under the old key may have been carried out already, so they
+   * are not sent twice. */
   private async through(gate: Gate, request: object) {
     try {
       return await gate.request<Reply>('frame', request)
     } catch (e) {
       if ((e as ChannelError).status !== 401) throw e
-      this.key = await LanGame.sit(gate)
       this.known = undefined
-      if (this.pending) this.queue.unshift(...this.pending.commands)
+      this.dropped ||= !!this.pending
       this.pending = undefined
+      gate.keep(undefined)
+      try {
+        this.key = await LanGame.sit(gate)
+      } catch (taken) {
+        if ((taken as ChannelError).status === 409) gate.refuse((taken as Error).message)
+        throw taken
+      }
       this.seq = 0
       return gate.request<Reply>('frame', { key: this.key, seq: 0, commands: [] })
     }
   }
   async close() {
     if (this.host) await invoke('host_close')
-    else if (this.gate) {
-      this.gate.close()
-      ;(await import('./gate')).forget()
-    } else sessionStorage.removeItem('auen.room')
+    else if (this.gate) this.gate.close()
+    else sessionStorage.removeItem('auen.room')
   }
 }

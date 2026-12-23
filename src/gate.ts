@@ -18,6 +18,7 @@ const offline = 'Euer Gerät ist ohne Netz. Verbindet es mit dem Netz daheim.'
 const silent =
   'Die Burg des Gastgebers antwortet nicht. Seid Ihr im selben Netz? Sonst lasst Auenwacht durch seine Firewall.'
 const lost = 'Der Bote ist ausgeblieben.'
+const foreign = 'Dieser Browser versteht den Brief nicht. Chrome, Edge oder Safari öffnen das Tor.'
 const torn = 'Der Link ist unvollständig. Lasst Euch den Einladungsbrief neu zeigen.'
 
 export interface Ticket {
@@ -33,7 +34,15 @@ export interface Ticket {
   key?: string
 }
 
-const ipv4 = (s: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(s) && s.split('.').every(n => Number(n) < 256)
+/** The ranges a host puts in its links (`Gate::open` in crates/lan). A forged
+ * link must not send this browser to its own machine or out of the house. */
+function atHome(ip: string) {
+  const parts = ip.split('.').map(Number)
+  if (parts.length !== 4 || parts.join('.') !== ip || !parts.every(n => Number.isInteger(n) && n >= 0 && n < 256))
+    return false
+  const [a, b] = parts
+  return a === 10 || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b < 128)
+}
 
 /** `ip[,ip]:port:fingerprint:losung[:key]` as crates/lan writes it. */
 export function readTicket(text: string): Ticket | null {
@@ -44,7 +53,7 @@ export function readTicket(text: string): Ticket | null {
   const bytes = fromBase64url(print)
   if (
     ips.length > 8 ||
-    !ips.every(ipv4) ||
+    !ips.every(atHome) ||
     !/^\d{1,5}$/.test(port) ||
     +port < 1 ||
     +port > 65535 ||
@@ -62,9 +71,13 @@ function fromBase64url(text: string) {
   return Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/') + '='), c => c.charCodeAt(0))
 }
 
+type Invitation = { ticket: Ticket } | { error: string }
+let found: Invitation | null = null
 /** The invitation of this tab. A link in the address bar is read once and
  * removed from it, so it stays out of the history. A reload finds it here. */
-export function invitation(): { ticket: Ticket } | { error: string } | null {
+export const invitation = () => (found ??= read())
+
+function read(): Invitation | null {
   const given = new URLSearchParams(location.hash.slice(1)).get('gast')
   if (given !== null) {
     history.replaceState(null, '', location.pathname + location.search)
@@ -149,7 +162,13 @@ export class Gate {
     window.addEventListener('offline', this.cut)
   }
 
-  keep(key: string) {
+  /** The seat went to someone else. Only the player decides to knock again. */
+  refuse(reason: string) {
+    this.refused = reason
+    this.drop()
+  }
+
+  keep(key?: string) {
     this.ticket.key = key
     sessionStorage.setItem(STORE, JSON.stringify({ text: this.ticket.text, key }))
   }
@@ -183,10 +202,12 @@ export class Gate {
       channel.onclose = () => this.channel === channel && this.drop()
       await pc.setLocalDescription(await pc.createOffer())
       const mid = /^a=mid:(\S+)/m.exec(pc.localDescription?.sdp ?? '')?.[1] ?? '0'
-      await pc.setRemoteDescription({ type: 'answer', sdp: answer(this.ticket, mid) })
-    } catch {
+      await pc
+        .setRemoteDescription({ type: 'answer', sdp: answer(this.ticket, mid) })
+        .catch(() => Promise.reject(Error(foreign)))
+    } catch (e) {
       this.drop()
-      throw Error(blocked)
+      throw e instanceof Error && e.message === foreign ? e : Error(blocked)
     }
     await new Promise<void>((resolve, reject) => {
       const fail = () => {

@@ -142,7 +142,64 @@ test('Ein Gast erfährt in einem Satz, warum er nicht eintreten kann', async ({ 
     const page = await context.newPage()
     await page.goto(old.guest!.replace(/#.*/, '') + '#gast=' + 'kaputt')
     await expect(page.locator('#dialog')).toContainText('unvollständig', { timeout: 30000 * patience })
+    await expect(page.locator('[data-do="gate:retry"]')).toHaveCount(0)
+    // An invitation pasted into the running game opens it. One that leads out
+    // of the house or to this very machine is turned down.
+    const [, port2, print, word] = old.guest!.split('#gast=')[1].split(':')
+    for (const place of ['127.0.0.1', '8.8.8.8', '192.168.010.1', '172.32.0.1']) {
+      const loaded = page.waitForEvent('load')
+      await page.evaluate(hash => void (location.hash = hash), 'gast=' + [place, port2, print, word].join(':'))
+      await loaded
+      await expect(page.locator('#dialog')).toContainText('unvollständig', { timeout: 30000 * patience })
+      expect(page.url()).not.toContain('gast')
+    }
+    // Without WebGPU nothing starts, but the key is out of the address bar.
+    const plain = await context.newPage()
+    await plain.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }))
+    await plain.goto(old.guest!)
+    await expect(plain.locator('#retry')).toBeVisible({ timeout: 30000 * patience })
+    expect(plain.url()).not.toContain('gast')
   } finally {
     await context.close()
+  }
+})
+
+test('Ein vergebener Platz und ein verschwundener Gastgeber werden erklärt', async ({ browser, baseURL }) => {
+  test.skip(!existsSync(bin), 'Zuerst npm run build und cargo build --release -p auenwacht-lan')
+  const host = await open(baseURL!)
+  test.skip(!host.guest, 'Dieser Rechner hat keine Adresse im lokalen Netz.')
+  const options = { viewport: { width: 960, height: 620 } }
+  const contexts = await Promise.all([0, 1, 2].map(() => browser.newContext(options)))
+  try {
+    const [blue, first, second] = await Promise.all(contexts.map(c => c.newPage()))
+    for (const p of [blue, first, second])
+      await p.addInitScript(() => {
+        localStorage.setItem('auenwacht.settings.1', JSON.stringify({ quality: 'low' }))
+        localStorage.setItem('auenwacht.blind', '1')
+      })
+    await blue.goto(host.own!)
+    await ready(blue)
+    await first.goto(host.guest!)
+    await ready(first)
+    await expect(first.locator('#dialog')).toBeHidden({ timeout: 40000 * patience })
+    // The first guest drops out, another device takes the seat.
+    await contexts[1].setOffline(true)
+    await expect(blue.locator('#status')).toContainText('Der Gegner fehlt', { timeout: 30000 * patience })
+    await second.goto(host.guest!)
+    await ready(second)
+    await expect(second.locator('#realm')).toContainText('Rot')
+    await contexts[1].setOffline(false)
+    await expect(first.locator('#dialog')).toContainText('hat bereits einen Herrn', { timeout: 60000 * patience })
+    await expect(button(first, 'gate:retry')).toBeVisible()
+    await expect(second.locator('#dialog')).toBeHidden({ timeout: 40000 * patience })
+    // The host closes the castle for good.
+    const ended = once(host.child, 'exit')
+    host.child.kill('SIGINT')
+    await ended
+    await expect(second.locator('#dialog')).toContainText('antwortet nicht mehr', { timeout: 90000 * patience })
+    await button(second, 'dialog:exit').click()
+    await expect(button(second, 'leave')).toBeVisible()
+  } finally {
+    await Promise.all(contexts.map(c => c.close()))
   }
 })

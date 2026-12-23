@@ -9,6 +9,7 @@
 //! Platz bekommt. Wer also die erste DTLS-Nachricht von fremder Adresse
 //! vorwegnimmt, kommt trotzdem nicht ins Spiel.
 
+use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
@@ -50,8 +51,18 @@ const SILENCE_LIMIT: Duration = Duration::from_secs(15);
 /// Nach einer Absage, damit die Antwort noch hinausgeht.
 const LINGER: Duration = Duration::from_secs(1);
 /// Nachrichten je Sekunde und Vorrat. Ein Spieler fragt etwa 16-mal.
-const RATE: f64 = 30.0;
-const BURST: f64 = 60.0;
+const QUESTIONS: (f64, f64) = (30.0, 60.0);
+/// Pakete je Sekunde und Vorrat für ein Gerät. Ein Spieler schickt unter 100.
+const DEVICE: (f64, f64) = (400.0, 800.0);
+/// Dasselbe für alle Geräte zusammen und für Pakete ohne offene Verbindung.
+const HOUSE: (f64, f64) = (3000.0, 4000.0);
+const KNOCKS: (f64, f64) = (60.0, 120.0);
+/// So viele Geräte zählt der Torwächter einzeln, alle weiteren gemeinsam.
+const MAX_DEVICES: usize = 64;
+/// Pakete am Stück, bevor die Verbindungen rechnen.
+const BATCH: usize = 32;
+/// So viele Adressen nimmt ein Link auf (`readTicket` in src/gate.ts).
+const MAX_ADDRESSES: usize = 8;
 /// Größtes UDP-Paket, das angenommen wird. WebRTC bleibt unter 1500 Byte.
 const MAX_DATAGRAM: usize = 2048;
 
@@ -72,6 +83,9 @@ impl Gate {
         let mut sockets = Vec::new();
         let mut chosen = port;
         for ip in ips.iter().filter(|ip| !ip.is_link_local()) {
+            if sockets.len() == MAX_ADDRESSES {
+                break;
+            }
             let socket = std::net::UdpSocket::bind((*ip, chosen))
                 .or_else(|e| {
                     if sockets.is_empty() {
@@ -146,12 +160,76 @@ impl Gate {
             let wake = doors.drive(Instant::now(), &outs, &room);
             tokio::select! {
                 datagram = rx.recv() => match datagram {
-                    Some(datagram) => doors.receive(datagram),
+                    Some(datagram) => {
+                        doors.receive(datagram);
+                        for datagram in std::iter::from_fn(|| rx.try_recv().ok()).take(BATCH) {
+                            doors.receive(datagram);
+                        }
+                    }
                     None => return,
                 },
                 () = tokio::time::sleep_until(wake.into()) => {}
             }
         }
+    }
+}
+
+/// Ein Vorrat, der sich mit der Zeit wieder füllt.
+struct Bucket {
+    left: f64,
+    filled: Instant,
+}
+
+impl Bucket {
+    fn new(burst: f64, now: Instant) -> Self {
+        Self {
+            left: burst,
+            filled: now,
+        }
+    }
+
+    fn take(&mut self, (rate, burst): (f64, f64), now: Instant) -> bool {
+        let seconds = now.saturating_duration_since(self.filled).as_secs_f64();
+        self.left = (self.left + seconds * rate).min(burst);
+        self.filled = now;
+        let enough = self.left >= 1.0;
+        if enough {
+            self.left -= 1.0;
+        }
+        enough
+    }
+}
+
+/// Zählt Pakete, bevor jemand sie liest. Wer das Haus überflutet, verliert
+/// seine Pakete, und Uhr und Webseite laufen weiter.
+struct Porter {
+    house: Bucket,
+    devices: HashMap<IpAddr, Bucket>,
+    strangers: Bucket,
+}
+
+impl Porter {
+    fn new(now: Instant) -> Self {
+        Self {
+            house: Bucket::new(HOUSE.1, now),
+            devices: HashMap::new(),
+            strangers: Bucket::new(DEVICE.1, now),
+        }
+    }
+
+    fn admits(&mut self, peer: IpAddr, now: Instant) -> bool {
+        if !self.devices.contains_key(&peer) && self.devices.len() >= MAX_DEVICES {
+            self.devices
+                .retain(|_, b| now.saturating_duration_since(b.filled) < SILENCE_LIMIT);
+        }
+        let device = if self.devices.contains_key(&peer) || self.devices.len() < MAX_DEVICES {
+            self.devices
+                .entry(peer)
+                .or_insert_with(|| Bucket::new(DEVICE.1, now))
+        } else {
+            &mut self.strangers
+        };
+        device.take(DEVICE, now) && self.house.take(HOUSE, now)
     }
 }
 
@@ -166,6 +244,7 @@ struct Datagram {
 /// Paket weg, wie jedes UDP-Paket wegfallen darf.
 async fn listen(socket: Arc<UdpSocket>, local: SocketAddr, tx: mpsc::Sender<Datagram>) {
     let mut buf = vec![0; MAX_DATAGRAM + 1];
+    let mut porter = Porter::new(Instant::now());
     loop {
         let (n, remote) = match socket.recv_from(&mut buf).await {
             Ok(got) => got,
@@ -176,14 +255,15 @@ async fn listen(socket: Arc<UdpSocket>, local: SocketAddr, tx: mpsc::Sender<Data
             }
         };
         let near = matches!(remote.ip(), IpAddr::V4(ip) if network::is_local(ip));
-        if !near || n > MAX_DATAGRAM {
+        let now = Instant::now();
+        if !near || n > MAX_DATAGRAM || !porter.admits(remote.ip(), now) {
             continue;
         }
         let datagram = Datagram {
             local,
             remote,
             data: buf[..n].to_vec(),
-            at: Instant::now(),
+            at: now,
         };
         if tx.try_send(datagram).is_err() && tx.is_closed() {
             return;
@@ -198,6 +278,7 @@ struct Doors {
     ufrag: String,
     pwd: String,
     sessions: Vec<Session>,
+    knocks: Bucket,
 }
 
 impl Doors {
@@ -228,6 +309,7 @@ impl Doors {
             ufrag,
             pwd,
             sessions: Vec::new(),
+            knocks: Bucket::new(KNOCKS.1, Instant::now()),
         }
     }
 
@@ -249,6 +331,9 @@ impl Doors {
             let session = &mut self.sessions[i];
             session.heard = datagram.at;
             session.feed(input);
+            return;
+        }
+        if !self.knocks.take(KNOCKS, datagram.at) {
             return;
         }
         let Some(remote) = self.knock(&datagram.data) else {
@@ -318,8 +403,7 @@ impl Doors {
             heard: now,
             channel: None,
             stage: Stage::Opening,
-            tokens: BURST,
-            filled: now,
+            questions: Bucket::new(QUESTIONS.1, now),
             alive: true,
         })
     }
@@ -392,8 +476,7 @@ struct Session {
     heard: Instant,
     channel: Option<ChannelId>,
     stage: Stage,
-    tokens: f64,
-    filled: Instant,
+    questions: Bucket,
     alive: bool,
 }
 
@@ -434,12 +517,10 @@ impl Session {
     /// Eine Anfrage `{"id","op","body"}`. Die Antwort trägt dieselbe `id` und
     /// entweder `ok` mit dem JSON wie über HTTP oder `error` und `status`.
     fn message(&mut self, binary: bool, data: &[u8], now: Instant, room: &Mutex<Room>) {
-        let seconds = now.saturating_duration_since(self.filled).as_secs_f64();
-        self.tokens = (self.tokens + seconds * RATE).min(BURST) - 1.0;
-        self.filled = now;
+        let patient = self.questions.take(QUESTIONS, now);
         let text = std::str::from_utf8(data).ok();
         let envelope = text.and_then(|t| serde_json::from_str::<Envelope>(t).ok());
-        let (Some(envelope), false, true) = (envelope, binary, self.tokens >= 0.0) else {
+        let (Some(envelope), false, true) = (envelope, binary, patient) else {
             self.alive = false;
             return;
         };
