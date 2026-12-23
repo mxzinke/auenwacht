@@ -796,3 +796,7 @@
 .feud-facts .sign {
   color: #7a5534;
 }
+.feud-facts .stat.short,
+.feud-facts .stat.short .sign {
+  color: #952810;
+}
