@@ -68,7 +68,7 @@ Der Zähler `Town.hunger` steigt mit jeder zu kleinen Mahlzeit um eins und fäll
 | -------------- | ----------------------------------------------------------------------------------------------------- |
 | 1 bis 2, knapp | Betriebe arbeiten ein Viertel langsamer, die Gunst sinkt                                              |
 | ab 3, Hunger   | niemand zieht zu, keine Rekruten, keine Genesung an der Burg, Trupps schlagen ein Viertel schwächer   |
-| ab 6, Not      | keine Steuern, und mit jeder Mahlzeit zieht eine Familie fort (`gone`). Auf „Gemächlich“ bleiben alle |
+| ab 6, Not      | keine Steuern, und mit jeder Mahlzeit zieht eine Familie fort (`gone`). In der stillen Mark bleiben alle |
 
 Kornhof, Mühle, Backstube, Fischer und Forsthaus arbeiten immer voll weiter und bleiben bewohnt. So gibt es aus jeder Not einen Weg. Wer fortzog, kommt zurück, sobald der Zähler wieder null ist.
 
@@ -151,4 +151,15 @@ Für den Titel Burgherr zählt nicht mehr der Ausbau der Burg, sondern `girded`:
 
 ## Härte
 
-Beim Aufbruch in ein neues Land wählt man `trial`: 0 gemächlich, 1 ritterlich, 2 eisern. Das ändert Stärke und Abstand der Angriffe sowie den Verbrauch.
+Niemand stellt sie ein. `realm.tide.heat` (0 bis 120) sagt jederzeit, wie rau es gerade zugeht, berechnet in `tide.rs`:
+
+| Anteil    | Woher                                                                                                      |
+| --------- | ---------------------------------------------------------------------------------------------------------- |
+| `skill`   | 0 bis 100. Bewegt sich mit Siegen, Verlusten, Diebstahl, Brand und Hunger, mit jeder Jahreszeit zur Mitte   |
+| Atem      | ± 16 über anderthalb Jahre                                                                                 |
+| `streak`  | 3 je gewonnener Fehde in Folge, höchstens 18                                                               |
+| `loss`    | nach gebrochenem Tor 26 weniger, im Lauf eines halben Jahres verblassend                                   |
+
+Im ersten Jahr endet die Skala bei 50. Alle Regeln fragen `Tide::of([ruhig, üblich, hart])`: Größe und Kraft der Heere, Abstand der Briefe, Räuber, Diebe, Wölfe, Blitz und magere Jahre. Verbrauch und Sold hängen nicht davon ab, damit man damit rechnen kann. Ob die Zahlen stimmen, zeigt ein Probespieler: `cargo test --release --test balance table -- --ignored --nocapture`, mit `LAZY=1` ohne eigene Führung.
+
+`calm` macht daraus eine stille Mark (`Deed::Ease`): `heat` bleibt 0, Fehden und Überfälle kommen halb so oft und klein, niemand legt Feuer, halber Sold, fünf statt vier Leute je Portion. Alte Chroniken mit `trial` 0 werden still, die anderen beginnen bei einem passenden `skill`.

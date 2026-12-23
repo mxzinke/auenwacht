@@ -20,9 +20,9 @@ Im zweiten Fall bleibt Chromium ohne laufende Spielschleife offen. Pro Zeile ein
 
 ## Auf dem Gerät
 
-Die Spieladresse mit `?probe` öffnet die Leistungsprobe. Sie zeigt acht Kamerafahrten je Stufe, jeweils 0,6 s Vorlauf und 4,5 s Messzeit. Das ergibt rund 163 s plus Ladezeiten. Fensterwechsel und Größenänderungen starten die laufende Messung neu. Die Auflösung bleibt je Stufe fest. Der kopierbare Bericht enthält Grafikchip, Pixelmaße, mittlere Bildzeit, P95, P99 und die Zahl der Intervalle über 50 ms. Gemessen wird der Abstand der Browserbilder per `requestAnimationFrame`, einschließlich Wartezeit auf die Grafik. Simulation, Netz und Spieloberfläche sind aus.
+Die Spieladresse mit `?probe` öffnet die Leistungsprobe, in den Einstellungen heißt sie **Bild messen**. Sie zeigt acht Kamerafahrten je Stufe mit dem Renderer, den Figuren, Bäumen und Jahreszeiten des Spiels, jeweils 0,6 s Vorlauf und 4,5 s Messzeit. Fensterwechsel und Größenänderungen starten die laufende Messung neu. Der kopierbare Bericht enthält Grafikchip, Pixelmaße, mittlere Bildzeit, P95, P99 und die Zahl der Intervalle über 50 ms. Simulation, Netz und Spieloberfläche sind aus. Die Probe versendet nichts und speichert nur ihre Empfehlung.
 
-Nur die Empfehlung pro Displaygröße bleibt lokal gespeichert. Die Probe ändert keinen Spielstand und versendet keine Ergebnisse. Die Automatik nimmt die höchste Stufe, die in jeder Szene mindestens 55 Bilder/s erreicht (normal 45), P95 ≤ 33,5 ms und P99 ≤ 50 ms. Sonst startet sie niedrig. Ohne Probe starten Intel UHD, Software und unbekannte Geräte niedrig, bekannte schnellere Grafikchips normal oder hoch. Die laufende Anpassung darf weiter absenken. Eine manuelle Wahl geht vor.
+Ohne Probe entscheidet beim ersten Start ein kurzer Rechentest (`effort` in `src/world/device.ts`), welche Stufe das Gerät bei seiner Pixelzahl schafft. Danach regelt `pace.ts` die Schärfe nach der gemessenen Bildzeit. Auf Bildschirmen mit 120 Hz gibt sie bis auf 80 % je Achse nach, wenn das dafür doppelt so viele Bilder bringt, und nimmt die Schärfe zurück, wenn es nichts nützt. Eine manuelle Wahl der Stufe geht vor.
 
 ## Erste Messung · Vergleichsbasis vor den Fernmodellen
 

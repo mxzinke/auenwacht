@@ -20,7 +20,7 @@ Ein Turm, ein paar treue Leute und viel Wald: Mehr gibt es am Anfang nicht. Der 
 
 Gegen Räuber hilft er nur mit den Leuten, die er hat. Für jeden neuen Trupp braucht er freie Betten.
 
-Eine Fehde führt Ihr selbst. Beim ersten Mal stellt der Vogt die Leute ans Tor und zeigt Euch, wie es geht. Danach genügt **Alle Mann ans Tor**, und den Rest befehlt Ihr. Nur auf „Gemächlich“ nimmt er Euch auch das weiterhin ab.
+Eine Fehde führt Ihr selbst. Beim ersten Mal stellt der Vogt die Leute ans Tor und zeigt Euch, wie es geht. Danach genügt **Alle Mann ans Tor**, und den Rest befehlt Ihr. Nur in der stillen Mark nimmt er Euch auch das weiterhin ab.
 
 **Die Gunst des Volkes** reicht von 0 bis 100 und bewegt sich langsam. Volle Kammern, warme Stuben, freie Häuser, abgewehrte Räuber, Feste, Urteile und Almosen heben sie. Hunger, Kälte, geplünderte Dörfer und ein stummes Hofgericht drücken sie. Ab 70 ziehen Familien rascher zu, und die Arbeit geht leichter von der Hand. Ab 75 stehen bisweilen Freiwillige am Tor. Wer zu Beginn des Winters 65 erreicht, bekommt einen Korb zum Erntedank. Unter 30 geht alles etwas zäher. Verloren ist damit nichts.
 
@@ -142,7 +142,7 @@ Ehe ein Heer aufbricht, will es frühstücken. Kundschafter melden Euch den **Pr
 
 Fällt das Tor, leert der Sieger einen Teil der Kammern. Verloren ist die Partie damit nicht. Er kommt beim nächsten Mal sogar mit weniger Leuten, weil er Euch unterschätzt.
 
-Auf „Ritterlich“ und „Eisern“ schauen die Nachbarn genau hin: Haltet Ihr mehr als acht Trupps, bringt der nächste Angreifer mehr Leute mit.
+Die Nachbarn schauen genau hin: Haltet Ihr viele Trupps oder habt Ihr zuletzt oft gewonnen, bringt der nächste Angreifer mehr Leute mit.
 
 ## Gesindel ohne Brief
 
@@ -158,7 +158,11 @@ Sobald Eure Kammern etwas hergeben, spricht sich das auch bei Leuten herum, die 
 
 Eine geschlossene Mauer mit Toren hält Diebe, Nachtbrenner und Wölfe von allem fern, was dahinter steht. Wer die Lager der Räuber übernimmt, hat dort Ruhe. Hat der Vogt die Wache, schickt er bei Alarm selbst einen Trupp.
 
-Wie hart das alles wird, wählt Ihr beim Aufbruch in ein neues Land: **Gemächlich**, **Ritterlich** oder **Eisern**.
+## Mal rau, mal still
+
+Wie hart das Tal ist, wählt niemand aus. Es atmet von allein, und es sieht zu, wie Ihr zurechtkommt. Wer eine Schlacht nach der anderen gewinnt, weckt Neid. Wem das Tor gebrochen wurde, der hat danach ein halbes Jahr lang mehr Ruhe. Eine verlorene Fehde kostet Vorräte, nie die Partie.
+
+Wollt Ihr vor allem bauen, wählt **In Ruhe bauen**, beim Aufbruch oder später in den Einstellungen. In der stillen Mark kommt selten eine Fehde und nie ein großes Heer. Niemand legt Feuer, die Leute essen weniger und verlangen den halben Sold.
 
 ### Wind und Wetter
 
