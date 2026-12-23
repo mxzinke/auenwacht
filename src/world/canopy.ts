@@ -384,16 +384,22 @@ export class FloraPaint {
           'uniform sampler2D uBranches,uBark;uniform float uReady;\n' +
           shader.fragmentShader.replace('#include <map_fragment>', sampleSpray)
         // Depth alone needs to know where a leaf ends, and nothing else.
+        // Shapes without leaves lend this paint their own missing picture.
         const least = paint.alphaTest.toFixed(3)
         if (shadow)
           shader.fragmentShader =
             foliage +
-            `uniform sampler2D map,uBranches;uniform float uReady;varying vec2 vMapUv;
+            `uniform sampler2D map,uBranches;uniform float uReady;
+            #ifdef USE_MAP
+            varying vec2 vMapUv;
+            #endif
             void main(){
+              #ifdef USE_MAP
               if(vCluster>1.5&&uReady>.5){
                 if(vBare.x>0.){if(texture2D(map,vMapUv).a<.32)discard;}
                 else if(texture2D(uBranches,vSpray${seen ? ',-.8' : ''}).a<${least})discard;
               } else if(vCluster>-.5&&texture2D(map,vMapUv).a<${least})discard;
+              #endif
               gl_FragColor=vec4(1.);
             }`
         if (!shadow)

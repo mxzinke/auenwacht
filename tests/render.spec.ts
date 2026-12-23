@@ -51,7 +51,7 @@ test('Dachschnitt entspricht dem vollständigen Strahltest auch bei gedrehten un
 
 test('Fernmodelle teilen die Vertices und geben die volle Auswahlgeometrie zurück', async () => {
   const { MeshoptSimplifier } = await import('three/addons/libs/meshopt_simplifier.module.js')
-  const { distanceModel, rigidParts } = await import('../src/world/distance')
+  const { distanceModel, distanceParts } = await import('../src/world/distance')
   const { strip, restore } = await import('../src/world/transfer')
   const { actorLayer } = await import('../src/world/visibility')
   await MeshoptSimplifier.ready
@@ -89,12 +89,11 @@ test('Fernmodelle teilen die Vertices und geben die volle Auswahlgeometrie zurü
   part.layers.set(actorLayer)
   part.setMatrixAt(0, new T.Matrix4())
   part.setMatrixAt(1, new T.Matrix4().makeTranslation(0, 0, 74))
-  rigidParts(group, part.material as T.Material, 0)
+  // The nearest copy decides for all of them.
+  distanceParts(part)
   expect(draw(part, 78)).toEqual(n)
   part.count = 1
   expect(draw(part, 78)).toBeLessThan(n)
-  rigidParts(group, part.material as T.Material, 2)
-  expect(draw(part, 78)).toEqual(n)
 })
 
 test('Pflanzbezirke wechseln atomar und leere Bezirke verschwinden', async () => {
