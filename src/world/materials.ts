@@ -182,11 +182,14 @@ const snowed = `
     }
   }
 `
-/** Blankets of snow on the roofs, see shingles.ts. */
+/** Blankets of snow on the roofs, see shingles.ts. They rise out of the
+ * tiles in patches, thick places first, and sink back the same way: no roof
+ * turns white or bare from one day to the next. */
 const blanket = `#include <begin_vertex>
         if(uv.x>=1.){
-          if(uSnow<.36)transformed=vec3(0.);
-          else transformed.y+=(uv.x-1.)*5.*(.05+.045*smoothstep(.36,.46,uSnow)+.16*smoothstep(.46,1.,uSnow));
+          float lift=(uv.x-1.)*5.,first=.17+.27*(1.-clamp((lift-.72)*2.,0.,1.));
+          if(uSnow<.17)transformed=vec3(0.);
+          else transformed.y+=lift*(.095*smoothstep(first,first+.09,uSnow)+.16*smoothstep(.46,1.,uSnow));
         }
 `
 const kits = new WeakMap<
