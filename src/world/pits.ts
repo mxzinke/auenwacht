@@ -200,7 +200,7 @@ function quarry(m: HouseKit) {
     // A block that is just being split: wedges stand in a drilled line.
     hewn(k, -0.28, 0.03, 0.92, 0.52, 0.27, 0.34, -0.12, 0xc9bb99, 8)
     for (let i = 0; i < 5; i++) k.box(-0.45 + i * 0.085, 0.325, 0.94 - i * 0.012, 0.022, 0.07, 0.03, 0x56524f)
-    ladder(k, [-0.5, 0, 0.92], [-0.42, 1.3, 0.12], 0.28)
+    ladder(k, [-0.5, 0, 0.92], [-0.42, 1.3, 0.12])
     implement(k, 'pick', [0.72, 0.02, 0.98], [0.84, 0.62, 0.66])
     implement(k, 'hammer', [0.95, 0.02, 1.68], [1.05, 0.5, 1.4])
     basket(k, -0.62, 0.02, 1.78, 0.95)

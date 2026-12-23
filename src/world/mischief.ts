@@ -5,7 +5,7 @@ import { Kit, type Vec } from './kit'
 import { Dark, Oak, Wood, tint } from './palette'
 import { Skin } from './materials'
 import { tau } from './random'
-import { barrel, bucket, sack } from './props'
+import { barrel, bucket, neck, sack } from './props'
 import { wagonBed } from './caravan'
 
 const rag = 0x3a2a1e,
@@ -32,7 +32,7 @@ export function loot() {
     empty.blob(0.1, 0, 0, 0.03, 0.045, 0.04, 0xa68b62)
   })
   // The bulging sack hangs from the shoulder, its neck in the fist.
-  sack(full, 0, -0.42, -0.02, 1.25, { tone: 0xb8996a, lean: 0.12 })
+  sack(full, 0, 0.06 - neck * 1.25, -0.02, 1.25, { tone: 0xb8996a, lean: 0.12 })
   full.tube([0, -0.06, -0.02], [0, 0.03, 0.02], 0.02, 0.015, 0xa68b62, Skin.Fabric, 6)
   return { empty, full }
 }

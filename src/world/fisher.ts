@@ -54,7 +54,7 @@ function basket(m: Kit, x: number, y: number, z: number, r: number, seed: number
   const s = r / 0.178
   creel(m, x, y, z, s, false)
   for (let i = 0; i < 7; i++)
-    fish(m, x + rnd.n(-0.26, 0.26) * r, y + 0.15 * s + 0.014 * i, z + rnd.n(-0.26, 0.26) * r, rnd.n(0, tau), 0.8, i)
+    fish(m, x + rnd.n(-0.26, 0.26) * r, y + 0.085 * s + 0.008 * i, z + rnd.n(-0.26, 0.26) * r, rnd.n(0, tau), 0.45, i)
 }
 
 /** A clinker-built skiff. Each strake is a ring of quads between stations. */
@@ -184,21 +184,23 @@ export function fisher(ornate = true, drop = 0.75) {
   // The landing stage, one plank after another over paired piles.
   const step = 0.142,
     count = Math.floor((stageEnd - start) / step)
-  for (let i = 0; i < count; i++) {
-    const z = start + (i + 0.5) * step,
-      y = planks(z, drop)
-    const wide = 0.98 + 0.075 * Math.sin(i * 7.3)
-    m.box(
-      0.016 * Math.sin(i * 11),
-      y - 0.026,
-      z,
-      wide,
-      0.048,
-      step - 0.017,
-      tint(Oak, 0.88 + 0.15 * Math.sin(i * 4.1)),
-      Skin.Wood
-    )
-  }
+  m.thing('deck', () => {
+    for (let i = 0; i < count; i++) {
+      const z = start + (i + 0.5) * step,
+        y = planks(z, drop)
+      const wide = 0.98 + 0.075 * Math.sin(i * 7.3)
+      m.box(
+        0.016 * Math.sin(i * 11),
+        y - 0.026,
+        z,
+        wide,
+        0.048,
+        step - 0.017,
+        tint(Oak, 0.88 + 0.15 * Math.sin(i * 4.1)),
+        Skin.Wood
+      )
+    }
+  })
   for (const x of [-0.36, 0.36])
     for (let i = 0; i < 8; i++) {
       const a = start + ((stageEnd - start - 0.05) * i) / 8,
@@ -225,7 +227,7 @@ export function fisher(ornate = true, drop = 0.75) {
   basket(m, -0.33, planks(4.42, drop), 4.38, 0.16, 17)
   // The day's catch hangs to dry below the eaves.
   m.beam([0.16, 1.42, front + 0.19], [0.98, 1.42, front + 0.19], 0.02, Straw)
-  for (let i = 0; i < 6; i++) fish(m, 0.24 + i * 0.13, 1.41, front + 0.19, 0.5 * Math.sin(i * 4), 0.95, i, true)
+  for (let i = 0; i < 6; i++) fish(m, 0.24 + i * 0.13, 1.41, front + 0.19, 0.5 * Math.sin(i * 4), 0.62, i, true)
   if (ornate) {
     for (const x of [-0.93, -0.83]) {
       m.tube([x - 0.1, floor, front + 0.33], [x, 1.71, front + 0.07], 0.018, 0.018, Oak, Skin.Wood, 6)

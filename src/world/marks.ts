@@ -185,7 +185,7 @@ export function refit(m: HouseKit, kind: Kind, seed: number) {
   const [w, d, e] = b ?? [1.2, 1.0, 1.4]
   scaffold(m, -w - 0.1, w + 0.1, d + 0.42, e + 0.1, 0.12, seed)
   m.at(0, 0, 0, Math.PI / 2, () => scaffold(m, -d, d, w + 0.42, e + 0.1, 0.12, seed + 3))
-  ladder(m, [w * 0.4, 0, d + 0.75], [w * 0.35, e, d + 0.5], 0.3)
+  ladder(m, [w * 0.4, 0, d + 0.75], [w * 0.35, e, d + 0.5])
   m.finish(k => {
     for (let i = 0; i < 4; i++)
       k.box(
@@ -293,8 +293,8 @@ export function abandon(m: HouseKit, kind: Kind, seed: number) {
     k.at(d.at[0], 0, d.at[2], d.yaw, () => {
       for (let i = 0; i < 9; i++)
         tussock(k, r.n(-d.w - 0.3, d.w + 0.3), 0, r.n(0.18, 0.55), r.n(0.12, 0.22), seed + i, 0x6d7f3a)
-      implement(k, 'broom', [d.w * 0.6, 0.02, 0.45], [d.w * 0.6 + 0.7, 0.03, 0.6])
-      rope(k, [-d.w * 0.8, 0.03, 0.3], [-d.w * 0.2, 0.03, 0.55], 0.01)
+      implement(k, 'broom', [-d.w * 0.62, 0.02, 0.48], [-d.w * 0.62 - 0.6, 0.03, 0.6])
+      rope(k, [d.w * 0.2, 0.03, 0.3], [d.w * 0.8, 0.03, 0.55], 0.01)
     })
   })
   // Boards nailed across every door the house has.

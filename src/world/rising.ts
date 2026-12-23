@@ -286,8 +286,7 @@ export function site(m: HouseKit, kind: Kind, stage: number, idle: boolean, seed
     m.at(0, 0, 0, Math.PI / 2, () => scaffold(m, -d + 0.1, d - 0.1, w, reach, 0.12, seed + 3))
     // Nearly upright against the outer poles (masons.ts, ladderZ), above the top boards.
     const head = lift(n) + 0.55
-    if (!idle)
-      ladder(m, [p.ladder[0], 0, d + 0.74], [p.ladder[0], head, d + 0.74 - 0.17 * Math.min(1, head / 1.9)], 0.28)
+    if (!idle) ladder(m, [p.ladder[0], 0, d + 0.74], [p.ladder[0], head, d + 0.74 - 0.17 * Math.min(1, head / 1.9)])
   }
   // What is still to be built lies ready, less with every step.
   stones(m, p.stones[0], p.stones[1], [5, 5, 5, 4, 2, 1, 0][stage], seed)
@@ -305,7 +304,7 @@ export function site(m: HouseKit, kind: Kind, stage: number, idle: boolean, seed
     // A sheet over the stone, tools lie where they were dropped, the ladder is down.
     implement(m, 'pick', [-w * 0.2, 0.02, d + 0.7], [-w * 0.2 + 0.55, 0.05, d + 0.42])
     implement(m, 'hammer', [w * 0.4, 0.02, d + 0.62], [w * 0.4 + 0.35, 0.04, d + 0.75])
-    if (stage > 0) ladder(m, [-w * 0.6, 0.03, d + 0.5], [w * 0.2, 0.05, d + 0.62], 0.28)
+    if (stage > 0) ladder(m, [-w * 0.6, 0.03, d + 0.5], [w * 0.2, 0.05, d + 0.62])
   } else {
     implement(m, 'shovel', [-w - 0.5, 0.12, -d - 0.48], [-w - 0.34, 0.74, -d - 0.3])
     bucket(m, -w - 0.22, 0, p.tub[1], 0.9, false)

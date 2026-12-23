@@ -16,7 +16,6 @@ import { Renderer } from '../gpu/renderer'
 import { bridge, boundary } from './castle'
 import { ramparts, wearOf, type Rampart } from './rampart'
 import { wallPick } from './wallPicks'
-import { landmark } from './landmarks'
 import { fairground, feastHall } from './fair'
 import type { PlantRequest, PlantResult, WallRequest, WallResult } from './groundskeeper'
 import { restore } from './transfer'
@@ -24,6 +23,8 @@ import {
   heap,
   raise,
   placeKey,
+  placeLie,
+  raisePlace,
   buildingPlan,
   unpackHouse,
   packHouse,
@@ -1161,7 +1162,7 @@ export class World {
         if (!b) continue
         const plan =
           packet?.plans.get(s * 1000 + i) ??
-          buildingPlan(t, s, i, b, watches, this.detail.craft, this.landscape.y(...b.at))
+          buildingPlan(t, s, i, b, watches, this.detail.craft, this.landscape.y(...b.at), this.landscape)
         const group = add(plan.id, () => this.building(b, i, s, state, plan, packet?.houses.get(plan.id)))
         group.busy = busy(b)
         if (b.kind === 'castle' && s === 0) this.breadline = group.queue
@@ -1203,13 +1204,21 @@ export class World {
       for (const [i, place] of this.landscape.march.places.entries()) {
         const v = state.realm!.visits[i]
         if (!v.known || (place.kind === 'ruin' && v.claimed)) continue
-        const id = placeKey(state, i, this.detail.craft)
+        const lie = packet?.places.has(i) ? undefined : placeLie(place.at, this.landscape)
+        const id = packet?.places.get(i) ?? placeKey(state, i, this.detail.craft, lie)
         const packed = packet?.houses.get(id)
         add(id, () =>
           this.structure(
             packed
               ? unpackHouse(packed).m
-              : landmark(place.kind, v.claimed, ornate, place.house, v.burnt > state.tick),
+              : raisePlace(
+                  place.kind,
+                  v.claimed,
+                  ornate,
+                  place.house,
+                  v.burnt > state.tick,
+                  lie ?? placeLie(place.at, this.landscape)
+                ),
             place.at,
             this.landscape.y(...place.at) + 0.018,
             0,

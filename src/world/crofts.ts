@@ -98,7 +98,7 @@ export function farmStrip(f: Croft, land: Land, crops: Crops, rich: boolean, sac
               d = 0.284 + 0.126 * m
             const px = x + d * Math.cos(a),
               pz = z + d * Math.sin(a)
-            straw.at(px, land.y(px, pz), pz, 0, () => apple(straw, 0, 0, 0, 0.042, m % 2 ? 0xb8402c : 0xc28a35))
+            straw.at(px, land.y(px, pz), pz, 0, () => apple(straw, 0, 0, 0, 0.021, m % 2 ? 0xb8402c : 0xc28a35))
           }
       }
   }
