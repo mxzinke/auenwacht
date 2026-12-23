@@ -196,8 +196,8 @@ export const postures: Record<string, Posture> = {
       stoop: 0.22,
       crouch: 0.03,
       gaze: 0,
-      right: [0.12, 0.44 + 0.34 * k, 0.32 - 0.12 * k],
-      left: [-0.1, 0.42, 0.3],
+      right: [0.1, 0.45 + 0.3 * k, 0.23 - 0.08 * k],
+      left: [-0.12, 0.42, 0.24],
       hold: [
         { one: 'hammer', hand: 'r', rx: 1.55 - 1.5 * k },
         { one: 'glowing', hand: 'l', rx: 1.5, ry: 0.5 },
