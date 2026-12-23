@@ -148,6 +148,8 @@ class Structure extends T.Group {
   readonly fires: T.Vector3[] = []
   readonly motors: { mesh: T.Mesh; motor: Motor; y: number }[] = []
   readonly sails: T.Mesh[] = []
+  /** The leafy part, which steps aside for a chosen house behind it. */
+  crown?: T.Object3D
 }
 
 export type Progress = (step: number, title: string) => void
@@ -543,6 +545,7 @@ export class World {
       if (hit) o.userData.hit = hit
       o.layers.set(hit ? 1 : 0)
       group.add(o)
+      group.crown = o
     }
     for (const p of m.smoke) group.smoke.push(new T.Vector3(...p))
     for (const p of m.lights) group.lamps.push(new T.Vector3(...p))
@@ -1685,12 +1688,12 @@ export class World {
   pick(x: number, y: number): Hit | undefined {
     return this.pointRay(x, y)
       .intersectObjects(this.pickables, false)
-      .find(h => h.object.parent?.visible && !(h.object.parent as Structure).lowered)?.object.userData.hit
+      .find(h => h.object.visible && !(h.object.parent as Structure).lowered)?.object.userData.hit
   }
   /** How far away the first house under the pointer stands. */
   obstacle(x: number, y: number) {
     const hits = this.pointRay(x, y).intersectObjects(this.pickables, false)
-    return hits.find(h => h.object.parent?.visible && !(h.object.parent as Structure).lowered)?.distance ?? Infinity
+    return hits.find(h => h.object.visible && !(h.object.parent as Structure).lowered)?.distance ?? Infinity
   }
   probe(x: number, y: number, z: number) {
     return clip.set(x, y, z)
@@ -1824,8 +1827,12 @@ export class World {
       sight.direction.normalize()
       hidden = !!sight.intersectBox(tree.boundary, obstruction) && obstruction.distanceTo(sight.origin) < distance
     }
-    const changed = tree && tree.visible === hidden
-    if (tree) tree.visible = !hidden
+    // Bench, table and a stump stay for the people who sit there.
+    const changed = tree?.crown?.visible === hidden
+    if (tree?.crown && changed) {
+      tree.crown.visible = !hidden
+      for (const { mesh } of tree.motors) mesh.visible = !hidden
+    }
     if (this.flora?.clearView(plot, this.view.yaw, this.view.tilt) || changed) {
       this.pass.invalidate()
       this.renderer.shadowMap.needsUpdate = true
