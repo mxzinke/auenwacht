@@ -7,15 +7,13 @@
 import { chromium } from 'playwright'
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
+import { hardware } from './browser.mjs'
 const prefix = process.argv[2] || '.local/gpu/lauf-'
 const env = process.env
 const browser = await chromium.launch({
   executablePath: env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
   args: [
-    '--enable-unsafe-webgpu',
-    '--enable-features=Vulkan',
-    '--use-angle=vulkan',
-    '--ignore-gpu-blocklist',
+    ...hardware,
     // Without this, timestamps are rounded to a tenth of a millisecond.
     '--disable-dawn-features=timestamp_quantization',
     ...(env.DAWN ? ['--enable-dawn-features=' + env.DAWN] : []),
@@ -52,7 +50,6 @@ try {
         state = await sim.frame(),
         catalog = await sim.catalog(state.land, state.seed)
       const world = (window.world = new World(document.querySelector('#view'), catalog, state, 0, appearance(q)))
-      world.pace.fixed = true
       const city = scenes.city(structuredClone(state), world),
         battle = scenes.attack(city),
         snow = scenes.winter(battle)

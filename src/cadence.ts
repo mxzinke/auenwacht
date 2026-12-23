@@ -60,8 +60,4 @@ export class Cadence {
     if (scene.intro || quiet > (mobile ? IDLE_MOBILE : IDLE)) return mobile ? THIRTY : SIXTY
     return ceiling
   }
-  /** The reduced rate says nothing about what the machine could do. */
-  static resting(interval: number) {
-    return interval >= THIRTY
-  }
 }

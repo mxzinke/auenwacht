@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { writeFile, readFile } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
+import { hardware, software } from './browser.mjs'
 
 const DAY = { angle: 0.45, night: 0 },
   DUSK = { angle: 1.75, night: 0.4 },
@@ -35,16 +36,14 @@ export async function studio(width, height, work) {
     : chromium.launch({
         executablePath: process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
         // GPU=<shared object> draws on the real chip, like scripts/gpu.mjs.
-        args: process.env.GPU
-          ? ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--ignore-gpu-blocklist']
-          : ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-unsafe-swiftshader'],
+        args: process.env.GPU ? hardware : software,
         env: { ...process.env, ...(process.env.GPU ? { LD_PRELOAD: process.env.GPU } : {}) },
       }))
   try {
     const page = await browser.newPage({ viewport: { width, height } })
     page.on('pageerror', e => console.error(e))
     page.on('console', m => {
-      if (m.type() === 'error') console.error(m.text().slice(0, 1200))
+      if (m.type() === 'error' || m.type() === 'warning') console.error(m.text().slice(0, 1200))
     })
     // Keep the game's HTML and styles. No boot, autosave, HMR or animation loop.
     await page.route('**/src/main.ts*', route => route.fulfill({ contentType: 'text/javascript', body: '' }))

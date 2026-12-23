@@ -243,11 +243,15 @@ export class Textures {
     } else {
       // A finished bitmap keeps its own direction, as it does in WebGL.
       const flipY = t.flipY && !(typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap)
-      queue.copyExternalImageToTexture(
-        { source: image as GPUCopyExternalImageSource, flipY },
-        { texture: p!.texture, premultipliedAlpha: t.premultiplyAlpha },
-        [w, h]
-      )
+      const into = { texture: p!.texture, premultipliedAlpha: t.premultiplyAlpha }
+      try {
+        queue.copyExternalImageToTexture({ source: image as GPUCopyExternalImageSource, flipY }, into, [w, h])
+      } catch {
+        // Browsers without a graphics card cannot pass a picture on directly.
+        const pen = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })!
+        pen.drawImage(image as CanvasImageSource, 0, 0)
+        queue.copyExternalImageToTexture({ source: pen.getImageData(0, 0, w, h), flipY }, into, [w, h])
+      }
     }
     if (levels > 1) this.shrink(p!)
     p!.version = t.version

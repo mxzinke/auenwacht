@@ -65,14 +65,7 @@ test('Fernmodelle teilen die Vertices und geben die volle Auswahlgeometrie zurü
   const camera = new T.PerspectiveCamera()
   const draw = (m: T.Mesh, z: number) => {
     camera.position.z = z
-    const args = [
-      {} as T.WebGLRenderer,
-      new T.Scene(),
-      camera,
-      m.geometry,
-      m.material as T.Material,
-      new T.Group(),
-    ] as const
+    const args = [{} as never, new T.Scene(), camera, m.geometry, m.material as T.Material, new T.Group()] as const
     m.onBeforeRender(...args)
     const result = m.geometry.drawRange.count
     m.onAfterRender(...args)
@@ -165,7 +158,7 @@ test('Hülle und alle Scheiben bleiben im selben Bereich, direkt und über den W
   await MeshoptSimplifier.ready
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera()
-  const renderer = {} as T.WebGLRenderer
+  const renderer = {} as never
   for (const worker of [false, true]) {
     const g = new T.SphereGeometry(3, 32, 24)
     const n = g.index!.count
@@ -248,7 +241,7 @@ test('Fernstufe und Schatten folgen dem Mittelpunkt einer versetzten Geometrie',
   mesh.rotation.y = Math.PI / 2
   mesh.updateMatrixWorld()
   const camera = new T.PerspectiveCamera()
-  const renderer = {} as T.WebGLRenderer
+  const renderer = {} as never
   distanceModel(mesh, 1)
   const offsets = levels.get(g)!
   for (const z of [0, -60]) {
@@ -326,30 +319,11 @@ test('Prächtig zeichnet die Schneedecke der nahen Stadt ohne Shaderfehler', asy
   await page.addInitScript(save => {
     localStorage.setItem('auenwacht.auto.1', save)
     localStorage.setItem('auenwacht.settings.1', JSON.stringify({ quality: 'high', auto: false }))
-    // Observe actual draws even on a production build without window.world.
-    const gl = WebGL2RenderingContext.prototype
-    const source = gl.shaderSource,
-      attach = gl.attachShader,
-      use = gl.useProgram,
-      draw = gl.drawElements
-    const shaders = new WeakSet<WebGLShader>(),
-      programs = new WeakSet<WebGLProgram>()
-    let active = false
-    gl.shaderSource = function (shader, code) {
-      if (code.includes('uHeights') && code.includes('vSnow')) shaders.add(shader)
-      source.call(this, shader, code)
-    }
-    gl.attachShader = function (program, shader) {
-      if (shaders.has(shader)) programs.add(program)
-      attach.call(this, program, shader)
-    }
-    gl.useProgram = function (program) {
-      active = !!program && programs.has(program)
-      use.call(this, program)
-    }
-    gl.drawElements = function (mode, count, type, offset) {
-      draw.call(this, mode, count, type, offset)
-      if (active && count > 0) document.documentElement.dataset.snow = 'drawn'
+    // Observe the pipelines even on a production build without window.world.
+    const { createShaderModule } = GPUDevice.prototype
+    GPUDevice.prototype.createShaderModule = function (d) {
+      if (d.code.includes('uHeights') && d.code.includes('vSnow')) document.documentElement.dataset.snow = 'drawn'
+      return createShaderModule.call(this, d)
     }
   }, JSON.stringify(s))
   await page.goto('./')
@@ -357,43 +331,6 @@ test('Prächtig zeichnet die Schneedecke der nahen Stadt ohne Shaderfehler', asy
   expect(faults).toEqual([])
   await expect(page.locator('html')).toHaveAttribute('data-snow', 'drawn')
   expect(faults).toEqual([])
-})
-
-test('Ein einzelner Ladehänger bleibt folgenlos, dauernde Überlast senkt die Stufe', async () => {
-  const { Pace } = await import('../src/world/pace')
-  const pace = new Pace()
-  const run = (n: number, dt: number) => {
-    for (let i = 0; i < n; i++) pace.observe(dt)
-  }
-  for (const pause of [0.2, 0.4]) {
-    pace.observe(pause)
-    run(120, 1 / 60)
-    expect(pace.scale).toBe(1)
-  }
-  for (const dt of [1 / 30, 0.4]) {
-    pace.reset()
-    run(Math.ceil(0.9 / dt) + 2, dt)
-    if (dt < 0.25) expect(pace.scale).toBeLessThan(1)
-    run(75, dt)
-    expect(pace.exhausted).toBe(true)
-  }
-  // A display of 120 Hz: a little less is fine, a lot is not, and where it
-  // does not help the picture keeps all its pixels.
-  pace.reset()
-  run(400, 1 / 120)
-  expect(pace.scale).toBe(1)
-  for (let i = 0; i < 900; i++) pace.observe((pace.scale > 0.9 ? [1, 2] : [1])[i % (pace.scale > 0.9 ? 2 : 1)] / 120)
-  expect(pace.scale).toBeGreaterThanOrEqual(0.8)
-  expect(pace.scale).toBeLessThan(1)
-  pace.reset()
-  run(400, 1 / 120)
-  run(900, 1 / 65)
-  expect(pace.scale).toBe(1)
-  pace.reset()
-  pace.fixed = true
-  run(240, 0.04)
-  expect(pace.scale).toBe(1)
-  expect(pace.exhausted).toBe(false)
 })
 
 test('Bei einer Drehung bleiben die gespeicherten Hände am Griff der Waffe', async () => {

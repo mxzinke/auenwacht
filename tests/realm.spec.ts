@@ -193,7 +193,7 @@ test('Das Gewand der Mark · vier Stufen und ein Maler, der mitdenkt', async ({ 
   const faults: string[] = []
   page.on('pageerror', e => faults.push(e.message))
   page.on('console', m => {
-    if (m.type() === 'error' && /WebGL|shader/i.test(m.text())) faults.push(m.text())
+    if (m.type() === 'error' && /WebGPU|WGSL|shader/i.test(m.text())) faults.push(m.text())
   })
   // Small enough for a renderer without a graphics card.
   await page.setViewportSize({ width: 760, height: 560 })
@@ -276,7 +276,7 @@ test('Chronik · mit einer Abschrift weiterspielen und das frühere Lehen wieder
   await expect(page.locator('#stronghold')).toHaveText('Schwanenblick', { timeout: 45000 * patience })
   const restored = await saved(page)
   expect(restored.towns[0].buildings).toEqual(state.towns[0].buildings)
-  // The download belongs to the context. Release its page's WebGL scene
+  // The download belongs to the context. Release its page's scene
   // before importing the same file in an independent tablet context.
   const path = await file.path()
   await page.close()

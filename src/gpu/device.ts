@@ -61,6 +61,7 @@ async function open(): Promise<Card> {
   void device.lost.then(async info => {
     next.lost = true
     if (info.reason === 'destroyed' && card !== next) return
+    console.warn('WebGPU verloren:', info.reason, info.message)
     for (const tell of waiting) tell(null)
     for (let wait = 200; ; wait = Math.min(4000, wait * 2)) {
       await new Promise(done => setTimeout(done, wait))

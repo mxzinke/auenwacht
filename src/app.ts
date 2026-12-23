@@ -34,7 +34,7 @@ import { daylight } from './world/sunlight'
 import { World, type Hit, type View } from './world/world'
 import { remember } from './world/device'
 import { watchCard } from './gpu/device'
-import { appearance, grades, type Quality } from './world/quality'
+import { appearance, type Quality } from './world/quality'
 import {
   beside,
   built,
@@ -899,14 +899,6 @@ export class App {
     this.world.setQuality(this.settings.detail, this.state)
     persist(this.settings)
   }
-  /** Follow the machine until the player makes a choice. The world first
-   * gives up a few pixels by itself, and only then the richer look. */
-  private adapt() {
-    if (!this.settings.auto) return
-    const level = grades.indexOf(this.settings.quality)
-    if (this.world.pass.software && level > 1) this.paint('normal')
-    else if (this.world.pace.exhausted && level > 0) this.paint(grades[level - 1])
-  }
   private draw = (now: number) => {
     requestAnimationFrame(this.draw)
     if (this.busy || document.hidden) return
@@ -920,8 +912,6 @@ export class App {
       settled: w.settled,
     })
     if (dt < interval) return
-    w.pace.resting = Cadence.resting(interval)
-    this.adapt()
     this.lastFrame = now
     // A book pauses a solo game. Keep the last painted background until
     // the reader changes the view or closes the book. Duels keep moving.

@@ -25,9 +25,11 @@ export function furnished(d: Detail, software: boolean): Detail {
 }
 
 /** Pixels of the screen (`ratio`), always as many as it has, and the part of
- * each side that is really drawn (`scale`). The rest is gathered over time,
- * see temporal.ts. Only very large displays get less than their own size.
- * Software rendering draws every pixel itself, and fewer of them. */
+ * each side that is really drawn (`scale`); the rest is gathered over time,
+ * see temporal.ts. „Königlich“ draws every single one. The share belongs to
+ * the grade the player chose and never changes by itself. Only displays
+ * beyond 4K get less than their own size. Software rendering draws every
+ * pixel itself, and fewer of them. */
 export function resolution(w: number, h: number, level: Level, software: boolean, maxSize: number, tablet: boolean) {
   const native = window.devicePixelRatio || 1
   const fit = (millions: number) => Math.sqrt((millions * 1e6) / (w * h))
@@ -37,7 +39,6 @@ export function resolution(w: number, h: number, level: Level, software: boolean
     const wish = Math.min(upper, Math.max(lower, native * [0.75, 1, 1.09, 1.26][level]))
     return { ratio: Math.min(wish, fit([1.6, 2.4, 2.85, 3.8][level]), maxSize / Math.max(w, h)), scale: 1 }
   }
-  const ratio = Math.min(Math.max(1, native), fit(tablet ? 5.8 : 9), maxSize / Math.max(w, h))
-  const drawn = (tablet ? [0.9, 1.35, 1.8, 2.2] : [1, 1.5, 2.1, 2.7])[level]
-  return { ratio, scale: Math.max(0.4, Math.min([0.55, 0.67, 0.75, 0.85][level], fit(drawn) / ratio)) }
+  const ratio = Math.min(Math.max(1, native), fit(tablet ? 7 : 9), maxSize / Math.max(w, h))
+  return { ratio, scale: [0.6, 0.72, 0.86, 1][level] }
 }

@@ -64,7 +64,6 @@ import { Snowfield } from './snowfield'
 import { Turf } from './turf'
 import { Eaves } from './eaves'
 import { furnished, resolution, type Detail } from './quality'
-import { Pace } from './pace'
 export const nearestView = 4.25
 export type Hit =
   | { type: 'place'; side: 0; index: number }
@@ -265,7 +264,6 @@ export class World {
   private branchState = -1
   readonly puffs: T.CanvasTexture
   readonly pass: Composite
-  readonly pace = new Pace()
   private readonly drift = new Weather()
   private readonly motes = new Motes()
   /** The weather as the scene shows it, from the rules' sky and the calendar. */
@@ -1305,8 +1303,8 @@ export class World {
     const max = this.renderer.capabilities.maxTextureSize
     const tablet = navigator.maxTouchPoints > 1 && matchMedia('(pointer:coarse)').matches
     const { ratio, scale } = resolution(w, h, this.detail.clarity, this.pass.software, max, tablet)
-    // The screen keeps its size. Only the drawn picture shrinks under load.
-    this.pass.scale = scale * this.pace.scale
+    // A slow machine draws fewer pictures, never blurred ones.
+    this.pass.scale = scale
     this.renderer.setPixelRatio(ratio)
     this.renderer.setSize(w, h, false)
     this.flora?.invalidate()
@@ -1322,7 +1320,6 @@ export class World {
   }
   private applyDetail() {
     Kit.soft = this.detail.craft > 0
-    this.pace.reset()
     this.terrainWater.material.uniforms.uDetail.value = this.detail.water
     this.shade.layers.set(0)
     this.shade.layers.enable(sunLayer)
@@ -1894,7 +1891,6 @@ export class World {
   }
   render(t: number, dt: number, night = 0, plot: Point | null = null, following = false, angle = 0.694) {
     const software = this.pass.software
-    if (!software && this.pace.observe(dt)) this.resize(true)
     // A new map of the shadows every tenth of a second, however fast we paint.
     if (!software && dt > 0) this.shade.slices = Math.round(clamp(0.1 / dt, 6, 12))
     const changes = (Object.keys(this.goal) as (keyof View)[]).some(k => this.view[k] !== this.goal[k])

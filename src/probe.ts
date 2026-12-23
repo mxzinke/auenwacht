@@ -33,7 +33,6 @@ export async function probe() {
   watchCard(() => (lost = true))
   const work = (await effort(card)).toFixed(2) + ' ms'
   const world = new World(canvas, catalog, small, 0, appearance('low'))
-  world.pace.fixed = true
   const { renderer } = world
   const large = city(state, world)
   const battle = attack(large)

@@ -1,14 +1,13 @@
 import { defineConfig } from '@playwright/test'
 import { existsSync } from 'node:fs'
+import { software } from './scripts/browser.mjs'
 
 const port = process.env.PORT || '4173'
-// Rules and pages are on trial here. Paint them simply on machines without a
-// graphics card. One test in realm.spec.ts looks at the finer pictures.
+// Rules and pages are on trial here, so the valley itself stays unpainted.
+// Tests that look at the picture take `auenwacht.blind` back.
 const simple = JSON.stringify({ quality: 'low', auto: false })
 // A busy machine needs more of it.
 const patience = Number(process.env.PATIENCE || 1)
-// BROWSER=webkit tries the engine of Safari, iPad and the Mac window.
-const browserName = (process.env.BROWSER || 'chromium') as 'chromium' | 'webkit' | 'firefox'
 const local = 'http://127.0.0.1:' + port + '/'
 
 export default defineConfig({
@@ -26,19 +25,18 @@ export default defineConfig({
       origins: [
         {
           origin: (process.env.DEMO_URL || local).replace(/^(https?:\/\/[^/]+).*/, '$1'),
-          localStorage: [{ name: 'auenwacht.settings.1', value: simple }],
+          localStorage: [
+            { name: 'auenwacht.settings.1', value: simple },
+            { name: 'auenwacht.blind', value: '1' },
+          ],
         },
       ],
     },
-    browserName,
-    launchOptions:
-      browserName === 'chromium'
-        ? {
-            executablePath:
-              process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
-            args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-dev-shm-usage'],
-          }
-        : {},
+    browserName: 'chromium',
+    launchOptions: {
+      executablePath: process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+      args: [...software, '--disable-dev-shm-usage'],
+    },
   },
   webServer: process.env.DEMO_URL
     ? undefined
