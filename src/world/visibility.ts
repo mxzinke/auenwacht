@@ -151,11 +151,17 @@ export class GroundPatches extends T.Group {
       p.limits.max.y = heights[i++]
     }
   }
-  range(view: T.Frustum, sunlight: T.Frustum, reflection?: T.Frustum) {
+  private refresh() {
     const pos = this.terrain.geometry.getAttribute('position') as T.BufferAttribute
     if (this.version !== pos.version) this.accept(patchHeights(this.terrain.geometry))
-    this.direct.show(this.list, this.indices, view)
+  }
+  cast(sunlight: T.Frustum) {
+    this.refresh()
     this.shadow.show(this.list, this.indices, this.terrain.castShadow ? sunlight : undefined)
+  }
+  range(view: T.Frustum, reflection?: T.Frustum) {
+    this.refresh()
+    this.direct.show(this.list, this.indices, view)
     this.reflection.show(this.list, this.indices, reflection)
   }
 }

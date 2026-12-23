@@ -26,12 +26,27 @@ export interface Planting {
 export interface Aperture {
   eye: T.Vector3
   view: T.Frustum
-  sunlight: T.Frustum
   reflected?: T.Frustum
   far: number
   level: Level
-  focal: Point
   plot?: { point: Point; sin: number; cos: number; span: number }
+}
+/** What the sun sees. Its lists are only made for a new shadow map. */
+export interface Sunbath {
+  eye: T.Vector3
+  sunlight: T.Frustum
+  far: number
+  level: Level
+  focal: Point
+  plot?: Aperture['plot']
+}
+type Clearing = NonNullable<Aperture['plot']>
+/** Trees that step aside for the plot being built on. */
+function inTheWay(source: Float32Array, i: number, plot: Clearing) {
+  const dx = source[i * 19 + 12] - plot.point[0],
+    dz = source[i * 19 + 14] - plot.point[1]
+  const v = dx * plot.sin + dz * plot.cos
+  return dx * dx + dz * dz < 10.7 || (v > 0 && v < plot.span && Math.abs(dz * plot.sin - dx * plot.cos) < 3.12)
 }
 
 const down = new T.Vector3(),
@@ -149,8 +164,7 @@ interface Cell {
 }
 
 /** The broad phase uses small spatial cells. Then test the actual crown
- * against the view and the shadow frustum separately. A tree behind the
- * eye may still throw its shadow into the scene. */
+ * against the view, and separately against the frustum of the sun. */
 export class Stand {
   private cells = new Map<number | string, Cell>()
   private prepared?: { cells: Map<number | string, Cell>; view: Aperture }
@@ -369,18 +383,16 @@ export class Stand {
     }
   }
   private select(a: Aperture, cells: Map<number | string, Cell>) {
-    const { eye, view, sunlight, level, plot, reflected } = a
+    const { eye, view, level, plot, reflected } = a
     const limit = Math.min(a.far, this.cutoff)
     const close = this.nearby ?? [0, 24, 33, 45][level]
-    const cast = [0, 13, 16, 22][level]
     for (const c of cells.values()) {
       const s = c.sphere
       if (s.center.distanceToSquared(eye) > (limit + s.radius) ** 2) continue
       const { x, y, z } = s.center
       const direct = classifySphere(view, x, y, z, s.radius)
       const mirror = reflected ? classifySphere(reflected, x, y, z, s.radius) : -1
-      const sun = this.sun ? classifySphere(sunlight, x, y, z, s.radius) : -1
-      if (direct < 0 && mirror < 0 && sun < 0) continue
+      if (direct < 0 && mirror < 0) continue
       const { source, volumes: b, detail } = c
       for (let i = 0; i < detail.length; i++) {
         const x = b[4 * i],
@@ -389,13 +401,7 @@ export class Stand {
           r = b[4 * i + 3]
         const d = (x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2
         if (d > (limit + r) ** 2) continue
-        if (plot && this.trees) {
-          const dx = source[i * 19 + 12] - plot.point[0],
-            dz = source[i * 19 + 14] - plot.point[1]
-          const v = dx * plot.sin + dz * plot.cos
-          if (dx * dx + dz * dz < 10.7 || (v > 0 && v < plot.span && Math.abs(dz * plot.sin - dx * plot.cos) < 3.12))
-            continue
-        }
+        if (plot && this.trees && inTheWay(source, i, plot)) continue
         const seen = direct > 0 || (direct === 0 && near(x, y, z, r, view))
         if (seen) {
           detail[i] = Number(d < (close + r * 0.19 + 2 * detail[i]) ** 2)
@@ -407,16 +413,35 @@ export class Stand {
           const batch = this.diffuse && (!seen || !detail[i]) ? this.diffuse : this.reflection
           batch.add(source, i)
         }
-        if (sun > 0 || (sun === 0 && near(x, y, z, r, sunlight))) {
-          if (this.hull && d > (level ? 27 : 21) ** 2) {
-            this.hull.add(source, i)
-            continue
-          }
-          const distant = this.penumbra && (x - a.focal[0]) ** 2 + (z - a.focal[1]) ** 2 > cast * cast
-          ;(distant ? this.penumbra! : this.sun!).add(source, i)
-        }
       }
     }
+  }
+  /** A tree behind the eye may still throw its shadow into the scene. */
+  cast({ eye, sunlight, level, plot, focal, far }: Sunbath) {
+    if (!this.sun) return
+    const limit = Math.min(far, this.cutoff)
+    const crisp = [0, 13, 16, 22][level] ** 2
+    for (const { sphere: s, source, volumes: b, detail } of this.cells.values()) {
+      if (s.center.distanceToSquared(eye) > (limit + s.radius) ** 2) continue
+      const sun = classifySphere(sunlight, s.center.x, s.center.y, s.center.z, s.radius)
+      if (sun < 0) continue
+      for (let i = 0; i < detail.length; i++) {
+        const x = b[4 * i],
+          y = b[4 * i + 1],
+          z = b[4 * i + 2],
+          r = b[4 * i + 3]
+        const d = (x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2
+        if (d > (limit + r) ** 2) continue
+        if (plot && this.trees && inTheWay(source, i, plot)) continue
+        if (sun === 0 && !near(x, y, z, r, sunlight)) continue
+        if (this.hull && d > (level ? 27 : 21) ** 2) this.hull.add(source, i)
+        else if (this.penumbra && (x - focal[0]) ** 2 + (z - focal[1]) ** 2 > crisp) this.penumbra.add(source, i)
+        else this.sun.add(source, i)
+      }
+    }
+    this.hull?.upload()
+    this.sun.upload()
+    this.penumbra?.upload()
   }
   draw(a: Aperture) {
     const ready = this.prepared
@@ -428,9 +453,6 @@ export class Stand {
         this.proxy?.restart()
         this.reflection.restart()
         this.diffuse?.restart()
-        this.hull?.restart()
-        this.sun?.restart()
-        this.penumbra?.restart()
       }
       this.select(a, this.cells)
     }
@@ -439,9 +461,6 @@ export class Stand {
     this.proxy?.upload()
     this.reflection.upload()
     this.diffuse?.upload()
-    this.hull?.upload()
-    this.sun?.upload()
-    this.penumbra?.upload()
   }
 }
 const cover = new T.Box3()

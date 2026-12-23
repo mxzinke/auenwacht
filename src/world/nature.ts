@@ -131,7 +131,6 @@ export class Woodland extends T.Group {
   private plot = ''
   private selection?: Aperture['plot']
   private view = new T.Frustum()
-  private light = new T.Frustum()
   private signature = ''
   private current?: Aperture
   staged = false
@@ -157,10 +156,8 @@ export class Woodland extends T.Group {
   }
   range(
     camera: T.PerspectiveCamera,
-    sun: T.DirectionalLight,
     far: number,
     level: Level,
-    focal: Point,
     reflected?: T.Frustum
   ) {
     const key =
@@ -174,12 +171,6 @@ export class Woodland extends T.Group {
       ':' +
       far +
       ':' +
-      sun.position.toArray().join(',') +
-      ':' +
-      sun.shadow.camera.right +
-      ':' +
-      sun.shadow.camera.layers.mask +
-      ':' +
       Number(!!reflected) +
       ':' +
       Number(this.season === 3)
@@ -191,26 +182,24 @@ export class Woodland extends T.Group {
       return this.current
     }
     this.signature = key
-    sun.updateMatrixWorld()
-    sun.target.updateMatrixWorld()
-    sun.shadow.updateMatrices(sun)
-    this.light.copy(sun.shadow.getFrustum())
     this.view.setFromProjectionMatrix(
       this.combined.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     )
     const visible: Aperture = {
       view: this.view,
-      sunlight: this.light,
       eye: camera.position,
       far,
       level,
-      focal,
       plot: this.selection,
       reflected,
     }
     this.current = visible
     for (const stand of this.catalogue) stand.draw(visible)
     return visible
+  }
+  /** Lists of the trees that throw a shadow into this light. */
+  cast(sunlight: T.Frustum, eye: T.Vector3, far: number, level: Level, focal: Point) {
+    for (const stand of this.catalogue) stand.cast({ sunlight, eye, far, level, focal, plot: this.selection })
   }
   invalidate() {
     this.signature = ''

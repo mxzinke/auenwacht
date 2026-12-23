@@ -4044,10 +4044,10 @@ export class People {
     far: number,
     craft: number,
     visibility?: Aperture,
-    cast = false
+    sunlight?: T.Frustum
   ) {
     this.group.view = visibility?.view
-    this.group.sunlight = cast ? visibility?.sunlight : undefined
+    this.group.sunlight = sunlight
     this.group.mirror = visibility?.reflected
     this.eye.copy(eye)
     this.range = (far + 3) ** 2
@@ -4065,7 +4065,7 @@ export class People {
     this.humansFar = craft >= 2
     this.card = { state, march: this.land.march ?? null, side: 0, homeName: '', night: 0 }
     this.humans.view = visibility?.view
-    this.humans.sunlight = cast ? visibility?.sunlight : undefined
+    this.humans.sunlight = sunlight
     this.humans.mirror = visibility?.reflected
     this.poseClock += Math.max(dt, Math.abs(tick - this.lastTick) * 0.1)
     if (this.frameNo % 120 === 0)

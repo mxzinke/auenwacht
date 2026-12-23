@@ -45,6 +45,25 @@ const focus = new T.Vector3(),
   right = new T.Vector3(),
   top = new T.Vector3()
 const vertical = new T.Vector3(0, 1, 0)
+/** Turn the sun to its place in the sky, looking at x, z. */
+export function aim(sun: T.DirectionalLight, angle: number, x: number, z: number, season: number, step = 0) {
+  const high = Math.cos(angle)
+  const elevation = 0.245 + 0.813 * Math.abs(high) ** 1.39 + [0, 0.14, 0, -0.107][season]
+  const ray = sun.position.set(-Math.sin(angle), Math.max(0.209, elevation), 0.45 + 0.096 * high).normalize()
+  focus.set(x, 2, z)
+  if (step) {
+    right.crossVectors(vertical, ray).normalize()
+    top.crossVectors(ray, right)
+    for (const axis of [right, top]) {
+      const f = focus.dot(axis)
+      focus.addScaledVector(axis, Math.round(f / step) * step - f)
+    }
+  }
+  sun.target.position.copy(focus)
+  sun.position.multiplyScalar(86).add(focus)
+}
+/** How deep a shadow is by day, at dusk and at night. */
+export const depthOfShade = (night: number) => 0.94 - 0.24 * night - 0.165 * Math.sin(night * Math.PI)
 /** Centre the shadow on a whole shadow texel in the plane perpendicular
  * to the sun. Recentring while riding no longer slides a shadow across
  * the timberwork or causes distant merlons to crawl. */
@@ -62,22 +81,10 @@ export function sunbeam(
     camera = shadow.camera
   const extent = Math.max(level === 3 ? 17 : 24, Math.min(78, Math.ceil((distance * 0.858) / 5) * 5))
   const step = (2 * extent) / shadow.mapSize.x
-  const high = Math.cos(angle)
-  const elevation = 0.245 + 0.813 * Math.abs(high) ** 1.39 + [0, 0.14, 0, -0.107][season]
-  const ray = sun.position.set(-Math.sin(angle), Math.max(0.209, elevation), 0.45 + 0.096 * high).normalize()
-  right.crossVectors(vertical, ray).normalize()
-  top.crossVectors(ray, right)
-  focus.set(x, 2, z)
-  for (const axis of [right, top]) {
-    const f = focus.dot(axis)
-    focus.addScaledVector(axis, Math.round(f / step) * step - f)
-  }
-  sun.target.position.copy(focus)
-  sun.position.multiplyScalar(86).add(focus)
+  aim(sun, angle, x, z, season, step)
   const soft = 1.04 + 1.86 * (1 - rayHeight(sun)) + 0.73 * night
   shadow.radius = soft
   if (level === 3) shadow.radius += 100 * Math.max(1, Math.round((10 * 0.021) / step))
-  shadow.intensity = 0.94 - 0.24 * night - 0.165 * Math.sin(night * Math.PI)
   // The soft edge reads a few texels to every side. Lift the surface by as
   // much, or round backs and shoulders shade themselves in a woven pattern.
   shadow.normalBias = clamp(step * (0.4 + 0.95 * soft), 0.009, 0.075)
