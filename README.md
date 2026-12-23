@@ -14,7 +14,7 @@ Kein Konto, keine Installation. Die Browserfassung lässt sich als App ablegen u
 
 * **Jede Partie ein eigenes Land.** Ein Same zeichnet Seen, Berge, Wälder und Wege neu, vom Seenland bis zur Felsenmark. Gefällt Euch eine Mark, gebt ihre Nummer an Freunde weiter.
 * **Ein Land, das lebt.** Tage und Jahreszeiten ziehen von selbst vorbei. Es regnet, schneit und dampft morgens über dem See. Das Datum steht oben, mehr müsst Ihr darüber nicht wissen.
-* **Leute mit Namen.** Klickt jemanden an. Der Müller, die Marktfrau und der Wachmann haben eigene Berufe, eigene Launen und eine eigene Stimme. Die Hühner auch.
+* **Leute mit Namen.** Klickt jemanden an. Der Müller, die Marktfrau und der Wachmann haben eigene Berufe, eigene Launen und immer etwas zu sagen. Die Hühner auch.
 * **Ein Vogt, der Euch den Alltag abnimmt.** Er stellt die Wache auf, erledigt einfache Bitten und kauft vor dem Winter ein. Euch bleiben die Entscheidungen, die zählen: Urteile, Bündnisse, Hochzeiten und der Bau.
 * **Vom Fels zum Schwert.** Steinmetze hauen Quader, Bergleute folgen der Ader, Köhler und Schmelzer machen daraus Eisen, Kupfer und Silber. Für Kirche und Münster ernennt Ihr einen Baumeister und seht dem Bau beim Wachsen zu.
 * **Bier, Wein und warme Kleider.** Hopfen, Reben und Schafe folgen den Jahreszeiten. Brauer, Winzer, Gerber und Weberinnen machen daraus, was Schenke, Reiter und Winter brauchen. Ein Teil davon darf auch der Feind trinken, am besten kurz vor dem Angriff.
@@ -31,7 +31,7 @@ Kein Konto, keine Installation. Die Browserfassung lässt sich als App ablegen u
 | **Nacht über der Burg** | **Am Markt** |
 | ![Laternen und helle Fenster bei Nacht](docs/nacht.jpg) | ![Marktstände, Brunnen und Mühle aus der Nähe](docs/markt.jpg) |
 | **Schafe auf der Weide** | **Wölfe in einem harten Winter** |
-| ![Schafe und Hütehund neben dem Kornfeld](docs/weide.jpg) | ![Ein Rudel zieht am verschneiten Dorf vorbei](docs/woelfe.jpg) |
+| ![Schafe neben dem Kornfeld](docs/weide.jpg) | ![Ein Rudel zieht am verschneiten Dorf vorbei](docs/woelfe.jpg) |
 
 ## Loslegen
 
@@ -46,7 +46,7 @@ Kein Konto, keine Installation. Die Browserfassung lässt sich als App ablegen u
 
 Das Spiel sichert von selbst. Im Browser gehört der Spielstand zu diesem einen Browser, deshalb legt Ihr ihn im Menü mit **Als Datei sichern** zusätzlich ab. Auf Mac und Linux schreibt das Spiel diese Datei selbst.
 
-Wer lieber kämpft, findet im Menü unter **Neue Partie** die Grenzwacht, die Bannerwacht und das Duell zu zweit im eigenen Hausnetz.
+Wer lieber kämpft, findet im Menü unter **Neue Partie** die Grenzwacht, die Bannerwacht und das Duell zu zweit, das über einen Einladungsbrief zustande kommt.
 
 ## Fassungen
 
@@ -55,7 +55,7 @@ Wer lieber kämpft, findet im Menü unter **Neue Partie** die Grenzwacht, die Ba
 | **Browser** | Chrome oder Edge, Safari ab Version 26, ein neues Firefox. Gebraucht wird WebGPU. |
 | **Linux** | x86-64, als `.deb` und als `.tar.gz` |
 | **Mac** | ab macOS 13, ein Paket für Apple Silicon und Intel |
-| **Windows** | x64 als `.zip`, noch unerprobt |
+| **Windows** | im Browser. Eine eigene Fassung lässt sich bauen, ist aber noch unerprobt. |
 
 Die Mac-App ist nicht von Apple beglaubigt. Beim ersten Start müsst Ihr sie unter *Systemeinstellungen → Datenschutz & Sicherheit* freigeben. Ruckelt das Bild, wählt in den Einstellungen eine schlichtere Stufe. Von selbst nimmt Auenwacht nie Schärfe weg.
 

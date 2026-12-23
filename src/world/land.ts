@@ -639,13 +639,16 @@ export class Land {
       field = this.field
     const former = field.slice()
     const weights = new Float32Array(base.length),
-      platform = new Float32Array(base.length)
+      platform = new Float32Array(base.length),
+      choice = new Float32Array(base.length)
     field.set(base)
     for (const b of buildings) {
       const [x, z] = b.at
       const r = this.march && b.kind === 'castle' ? [3.12, 4, 5][b.rank] : radius(b.kind)
       const floor = this.y(x, z)
-      const width = r + 1.48
+      // One cell of the grid wider than the lot, so a barrel at its edge
+      // does not stand on a face that already leans down the bank.
+      const width = r + 2.18
       for (let j = Math.max(z0, Math.floor(z - width)); j < z + width && j < z0 + h; j++) {
         for (let i = Math.max(x0, Math.floor(x - width)); i < x + width && i < x0 + w; i++) {
           const index = (j - z0) * w + i - x0
@@ -654,14 +657,17 @@ export class Land {
           const d = Math.hypot(i - x, j - z)
           if (d >= width) continue
           const f = smooth(clamp((width - d) / 1.44)) * smooth(clamp((base[index] - 0.19) / 0.23))
-          const weight = f * (1 + 7 * clamp((r + 0.23 - d) / 0.69))
-          platform[index] += weight * floor
-          weights[index] += weight
+          weights[index] += f * (1 + 7 * clamp((r + 0.93 - d) / 0.69))
+          // Between two yards the nearer edge decides, so each stays level
+          // out to its barrels and carts and the step lies between them.
+          const near = f * Math.exp(-6 * Math.max(-1, d - r))
+          platform[index] += near * floor
+          choice[index] += near
         }
       }
     }
     for (let i = 0; i < base.length; i++)
-      if (weights[i] > 0) field[i] = mix(base[i], platform[i] / weights[i], clamp(weights[i]))
+      if (weights[i] > 0) field[i] = mix(base[i], platform[i] / choice[i], clamp(weights[i]))
     let start = 0,
       stop = base.length - 1
     while (start <= stop && former[start] === field[start]) start++

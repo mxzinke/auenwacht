@@ -12,6 +12,7 @@ import { Takes } from '../src/recordings'
 import { choose } from '../src/folk/lines'
 import type { World } from '../src/world/world'
 import type { State } from '../src/state'
+import { doing, postures, rounds, smithing } from '../src/world/labours'
 
 test('Klang · Jede Aufnahme kommt einmal vor, auch an der Grenze keine Wiederholung', () => {
   const takes = new Takes()
@@ -27,7 +28,13 @@ test('Klang · Jede Aufnahme kommt einmal vor, auch an der Grenze keine Wiederho
 })
 
 test('Klang · Ein genervter Räuber bleibt ein Räuber', () => {
-  for (let i = 1; i <= 9; i++) expect(choose('guard', 'bandit', new Set(['raid']), i).trade).toBe('bandit')
+  for (const trade of ['bandit', 'foe'])
+    for (let i = 1; i <= 9; i++) {
+      const line = choose('bandit_m', trade, new Set(['raid']), i)
+      expect(line.voice).toBe('bandit_m')
+      // His own trade's lines or those of any rogue, never the other's.
+      expect([undefined, trade]).toContain([line.trade].flat()[0])
+    }
 })
 
 test('Klang · Werkzeug, Kran, Übungsplatz und Lager folgen der sichtbaren Arbeit', () => {
@@ -115,6 +122,23 @@ test('Klang · Auf der Baustelle klingt der Hammer, wenn er sichtbar trifft', ()
   expect(hearing(world, state).near.site).toBeUndefined()
 })
 
+test('Klang · Die Schläge der Handwerker fallen, wenn das Werkzeug unten ist', () => {
+  const heard = new Set<string>()
+  for (const shop of [smithing([1.6, 1.5]), rounds.woodcutter!, rounds.quarry!, rounds.mason!])
+    for (let t = 0; t < 200; t += 0.37) {
+      const job = doing(shop, t, 1.3)
+      if (!job.every || job.next! >= job.left) continue
+      heard.add(job.act)
+      const height = (at: number) => postures[job.act](0, at + 1.3).right![1]
+      const blow = t + job.next!
+      // Down when it sounds, still high a moment before.
+      expect(height(blow)).toBeLessThan(height(blow - job.every * 0.08))
+      expect(height(blow)).toBeLessThan(height(blow + job.every * 0.06))
+      expect(job.next!).toBeLessThanOrEqual(job.every)
+    }
+  expect([...heard].sort()).toEqual(['chop', 'dress', 'forge', 'hew'])
+})
+
 test('Klang · Geschosse treffen nach sechs Schritten und am Ziel ein', () => {
   const hit = { at: 100, from: [-5, 0], to: [4, 0] } as State['strikes'][number]
   for (const arm of ['ball', 'bolt', 'pitch', 'arrow'] as const) {
@@ -159,10 +183,14 @@ test('Klang · Textbuch, Laufzeiten und Aufnahmen sind vollständig', () => {
       .filter(file => file.endsWith('.mp3'))
       .map(file => file.slice(0, -4))
       .sort()
-  const voices = script.map(line => line.id).sort()
-  expect(Object.keys(durations).sort()).toEqual(voices)
+  // The steward speaks every line of his. The villagers may have lines that
+  // nobody has recorded yet: they stay a speech bubble.
+  const recorded = Object.keys(durations).sort()
+  const lines = script.map(line => line.id)
+  expect(recorded.filter(id => !lines.includes(id))).toEqual([])
+  expect(lines.filter(id => id.startsWith('steward_') && !recorded.includes(id))).toEqual([])
   expect(Object.values(durations).every(seconds => seconds > 0)).toBe(true)
-  expect(names('voice')).toEqual(voices)
+  expect(names('voice')).toEqual(recorded)
   const families = new Set(Object.values(sounds.shots).map(shot => shot.file))
   expect(names('sound')).toEqual([...Object.keys(sounds.beds), ...families].sort())
 })

@@ -9,16 +9,23 @@ export type Voice =
   | 'farmer_m'
   | 'farmer_f'
   | 'craftsman'
+  | 'craftsman_f'
+  | 'apprentice_f'
   | 'miller'
+  | 'miller_f'
   | 'baker_f'
   | 'guard'
+  | 'bandit_m'
   | 'old_f'
   | 'old_m'
   | 'child'
+  | 'child_m'
   | 'monk'
   | 'merchant'
+  | 'merchant_f'
   | 'noble_f'
   | 'fisher'
+  | 'hunter_f'
 export type Age = 'child' | 'young' | 'grown' | 'old'
 
 export interface Person {
@@ -67,81 +74,84 @@ const outlaws =
   )
 const traits: Record<Age, string[]> = {
   child: [
-    'drei Käse hoch',
-    'mit aufgeschürften Knien',
-    'nie dort, wo man sucht',
-    'Kennerin aller Pfützen',
-    'auf Drachenjagd',
+    'tauscht Knöpfe',
+    'mit Schorf am Knie',
+    'versteckt sich gern',
+    'kennt jeden Schleichweg',
+    'übt das Pfeifen',
   ],
   young: [
-    'bis über beide Ohren verliebt',
-    'mit großen Plänen',
-    'schnell mit der Zunge',
-    'immer in Eile',
-    'träumt vom Meer',
+    'heimlich verlobt',
+    'spart für ein Pferd',
+    'fällt anderen ins Wort',
+    'kann schlecht warten',
+    'möchte zur See',
   ],
   grown: [
-    'wortkarg',
-    'stur wie ein Ochse',
-    'gutmütig',
-    'weiß alles besser',
-    'zählt gern nach',
-    'singt bei der Arbeit',
-    'glaubt an den Mond',
-    'niemals schuld',
-    'schläft im Stehen',
-    'fürchtet nur Gänse',
-    'lacht über eigene Scherze',
-    'großzügig mit Rat',
+    'spricht wenig',
+    'bleibt beim ersten Gebot',
+    'teilt das letzte Stück',
+    'zupft am Ärmel',
+    'zählt zweimal nach',
+    'summt bei der Arbeit',
+    'kennt die Sternbilder',
+    'pfeift beim Lügen',
+    'braucht einen Mittagsschlaf',
+    'geht Gänsen aus dem Weg',
+    'lacht schon beim Erzählen',
+    'leiht jedem Werkzeug',
   ],
   old: [
-    'älter als die Mühle',
-    'hat alles schon gesehen',
-    'hört nur, was gefällt',
-    'dreimal totgesagt',
-    'mit Meinung zu allem',
+    'kennt drei Fassungen vom selben Lied',
+    'mit steifem Knie',
+    'liest von den Lippen',
+    'kennt noch den alten Grenzweg',
+    'sitzt gern in der Tür',
   ],
 }
-const kinds: Partial<Record<string, [string, string, Voice, Voice]>> = {
-  woodcutter: ['Holzfäller', 'Holzfällerin', 'craftsman', 'farmer_f'],
-  quarry: ['Steinbrecher', 'Steinbrecherin', 'craftsman', 'farmer_f'],
-  farm: ['Bauer', 'Bäuerin', 'farmer_m', 'farmer_f'],
-  mill: ['Müller', 'Müllerin', 'miller', 'farmer_f'],
-  bakery: ['Bäcker', 'Bäckerin', 'craftsman', 'baker_f'],
-  mine: ['Bergknappe', 'Bergfrau', 'craftsman', 'farmer_f'],
-  smithy: ['Schmied', 'Schmiedin', 'craftsman', 'farmer_f'],
-  mason: ['Steinmetz', 'Steinmetzin', 'craftsman', 'farmer_f'],
-  kiln: ['Köhler', 'Köhlerin', 'craftsman', 'farmer_f'],
-  smelter: ['Schmelzer', 'Schmelzerin', 'craftsman', 'farmer_f'],
-  armoury: ['Waffenschmied', 'Waffenschmiedin', 'craftsman', 'farmer_f'],
-  powder: ['Pulvermacher', 'Pulvermacherin', 'craftsman', 'farmer_f'],
-  drill: ['Waffenmeister', 'Waffenmeisterin', 'guard', 'farmer_f'],
-  minster: ['Dombaumeister', 'Dombaumeisterin', 'monk', 'farmer_f'],
-  stable: ['Stallknecht', 'Stallmagd', 'farmer_m', 'farmer_f'],
-  hunter: ['Jäger', 'Jägerin', 'farmer_m', 'farmer_f'],
-  fisher: ['Fischer', 'Fischerin', 'fisher', 'farmer_f'],
-  market: ['Händler', 'Händlerin', 'merchant', 'farmer_f'],
-  sawmill: ['Sägemüller', 'Sägemüllerin', 'craftsman', 'farmer_f'],
-  hops: ['Hopfenbauer', 'Hopfenbäuerin', 'farmer_m', 'farmer_f'],
-  brewery: ['Brauer', 'Brauerin', 'craftsman', 'baker_f'],
-  tavern: ['Schankwirt', 'Schankwirtin', 'merchant', 'baker_f'],
-  vineyard: ['Winzer', 'Winzerin', 'farmer_m', 'farmer_f'],
-  press: ['Kellermeister', 'Kellermeisterin', 'craftsman', 'farmer_f'],
-  sheepfold: ['Schäfer', 'Schäferin', 'farmer_m', 'farmer_f'],
-  tannery: ['Gerber', 'Gerberin', 'craftsman', 'farmer_f'],
-  weaver: ['Weber', 'Weberin', 'craftsman', 'farmer_f'],
+/** What they are called and how they sound: him, her, and a young her if the
+ * trade has apprentices. */
+type Calling = readonly [string, string, Voice, Voice, Voice?]
+const kinds: Partial<Record<string, Calling>> = {
+  woodcutter: ['Holzfäller', 'Holzfällerin', 'craftsman', 'craftsman_f', 'apprentice_f'],
+  quarry: ['Steinbrecher', 'Steinbrecherin', 'craftsman', 'craftsman_f'],
+  farm: ['Bauer', 'Bäuerin', 'farmer_m', 'farmer_f', 'apprentice_f'],
+  mill: ['Müller', 'Müllerin', 'miller', 'miller_f'],
+  bakery: ['Bäcker', 'Bäckerin', 'craftsman', 'baker_f', 'apprentice_f'],
+  mine: ['Bergknappe', 'Bergfrau', 'craftsman', 'craftsman_f', 'apprentice_f'],
+  smithy: ['Schmied', 'Schmiedin', 'craftsman', 'craftsman_f', 'apprentice_f'],
+  mason: ['Steinmetz', 'Steinmetzin', 'craftsman', 'craftsman_f'],
+  kiln: ['Köhler', 'Köhlerin', 'craftsman', 'craftsman_f', 'apprentice_f'],
+  smelter: ['Schmelzer', 'Schmelzerin', 'craftsman', 'craftsman_f', 'apprentice_f'],
+  armoury: ['Waffenschmied', 'Waffenschmiedin', 'craftsman', 'craftsman_f', 'apprentice_f'],
+  powder: ['Pulvermacher', 'Pulvermacherin', 'craftsman', 'craftsman_f', 'apprentice_f'],
+  drill: ['Waffenmeister', 'Waffenmeisterin', 'guard', 'craftsman_f'],
+  minster: ['Dombaumeister', 'Dombaumeisterin', 'monk', 'craftsman_f'],
+  stable: ['Stallknecht', 'Stallmagd', 'farmer_m', 'farmer_f', 'apprentice_f'],
+  hunter: ['Jäger', 'Jägerin', 'farmer_m', 'hunter_f'],
+  fisher: ['Fischer', 'Fischerin', 'fisher', 'hunter_f'],
+  market: ['Händler', 'Händlerin', 'merchant', 'merchant_f'],
+  sawmill: ['Sägemüller', 'Sägemüllerin', 'craftsman', 'craftsman_f', 'apprentice_f'],
+  hops: ['Hopfenbauer', 'Hopfenbäuerin', 'farmer_m', 'farmer_f', 'apprentice_f'],
+  brewery: ['Brauer', 'Brauerin', 'craftsman', 'baker_f', 'apprentice_f'],
+  tavern: ['Schankwirt', 'Schankwirtin', 'merchant', 'baker_f', 'apprentice_f'],
+  vineyard: ['Winzer', 'Winzerin', 'farmer_m', 'farmer_f', 'apprentice_f'],
+  press: ['Kellermeister', 'Kellermeisterin', 'craftsman', 'farmer_f', 'apprentice_f'],
+  sheepfold: ['Schäfer', 'Schäferin', 'farmer_m', 'farmer_f', 'apprentice_f'],
+  tannery: ['Gerber', 'Gerberin', 'craftsman', 'craftsman_f'],
+  weaver: ['Weber', 'Weberin', 'craftsman', 'craftsman_f', 'apprentice_f'],
   barn: ['Speicherknecht', 'Speichermagd', 'farmer_m', 'farmer_f'],
 }
-/** The last word is the craft their lines go by. */
-const settlers: [string, string, Voice, Voice, string][] = [
-  ['Knecht', 'Magd', 'farmer_m', 'farmer_f', 'servant'],
-  ['Schneider', 'Näherin', 'craftsman', 'farmer_f', 'tailor'],
-  ['Töpfer', 'Töpferin', 'craftsman', 'farmer_f', 'potter'],
-  ['Weber', 'Weberin', 'craftsman', 'farmer_f', 'weaver'],
-  ['Hirte', 'Gänsemagd', 'farmer_m', 'farmer_f', 'herder'],
-  ['Krämer', 'Kräuterfrau', 'merchant', 'farmer_f', 'pedlar'],
-  ['Zimmermann', 'Korbflechterin', 'craftsman', 'farmer_f', 'carpenter'],
-  ['Küfer', 'Wäscherin', 'craftsman', 'farmer_f', 'cooper'],
+/** Families without a workshop, with the craft their lines go by. */
+const settlers: [craft: string, calling: Calling][] = [
+  ['servant', ['Knecht', 'Magd', 'farmer_m', 'farmer_f', 'apprentice_f']],
+  ['tailor', ['Schneider', 'Näherin', 'craftsman', 'craftsman_f', 'apprentice_f']],
+  ['potter', ['Töpfer', 'Töpferin', 'craftsman', 'craftsman_f']],
+  ['weaver', ['Weber', 'Weberin', 'craftsman', 'craftsman_f', 'apprentice_f']],
+  ['herder', ['Hirte', 'Gänsemagd', 'farmer_m', 'farmer_f', 'apprentice_f']],
+  ['pedlar', ['Krämer', 'Kräuterfrau', 'merchant', 'merchant_f']],
+  ['carpenter', ['Zimmermann', 'Korbflechterin', 'craftsman', 'craftsman_f']],
+  ['cooper', ['Küfer', 'Wäscherin', 'craftsman', 'craftsman_f', 'apprentice_f']],
 ]
 const guilds: [string, string][] = [
   ['Metzger', 'butcher'],
@@ -222,16 +232,17 @@ export function identify(key: number, look: number, land: Land): Person {
     foe = false,
     home = side,
     at = -1
-  const settle = (t: readonly [string, string, Voice, Voice, ...string[]], kind = '') => {
+  const settle = (t: Calling, kind: string) => {
     trade = t[female ? 1 : 0]
-    voice = t[female ? 3 : 2]
+    voice = (female && age === 'young' && t[4]) || t[female ? 3 : 2]
     craft = kind
   }
-  const families = pick(settlers, h >>> 5)
+  const [work, family] = pick(settlers, h >>> 5)
   switch (group) {
     case Group.worker: {
       const kind = s.towns[side].buildings[site]?.kind ?? ''
-      settle(kinds[kind] ?? families, kind)
+      const own = kinds[kind]
+      settle(own ?? family, own ? kind : work)
       if (kind === 'church') {
         trade = 'Mönch'
         voice = 'monk'
@@ -259,7 +270,7 @@ export function identify(key: number, look: number, land: Land): Person {
     case Group.child:
       age = 'child'
       trade = female ? 'Mädchen aus dem Dorf' : 'Bub aus dem Dorf'
-      voice = 'child'
+      voice = female ? 'child' : 'child_m'
       break
     case Group.elder:
       female = false
@@ -267,10 +278,10 @@ export function identify(key: number, look: number, land: Land): Person {
         age = 'old'
         voice = 'old_m'
         trade = pick(['Altbauer', 'Alter Müller', 'Austragsbauer'], h)
-      } else settle(families, families[4])
+      } else settle(family, work)
       break
     case Group.walker:
-      settle(families, families[4])
+      settle(family, work)
       if (owner % 5 === 3) {
         female = (owner >> 2) % 2 === 1
         age = 'old'
@@ -285,16 +296,19 @@ export function identify(key: number, look: number, land: Land): Person {
     case Group.croft: {
       const place = group === Group.croft ? march?.crofts[owner]?.place : owner
       const village = march?.places[place ?? 0]?.name ?? 'der Mark'
-      if (group === Group.hamlet && slot === 3) trade = female ? 'Verwalterin' : 'Verwalter'
-      else
-        trade =
-          group === Group.croft ? (female ? 'Schnitterin' : 'Ackermann') : pick(settlers, h >>> 5)[female ? 1 : 0]
+      if (group === Group.croft) {
+        trade = female ? 'Schnitterin' : 'Ackermann'
+        craft = 'farm'
+      } else if (slot === 3) {
+        trade = female ? 'Verwalterin' : 'Verwalter'
+        voice = female ? 'noble_f' : 'merchant'
+      } else settle(family, work)
       trade += ' in ' + village
       home = -1
       break
     }
     case Group.guest:
-      settle(families, families[4])
+      settle(family, work)
       break
     case Group.couple: {
       const f = march?.nobles.houses[s.realm?.feast?.house ?? 0]
@@ -332,22 +346,23 @@ export function identify(key: number, look: number, land: Land): Person {
       craft = 'wagoner'
       break
     case Group.envoy:
-      trade = 'Gesandter'
-      voice = 'merchant'
+      trade = female ? 'Gesandte' : 'Gesandter'
+      voice = female ? 'merchant_f' : 'merchant'
       craft = 'envoy'
       home = -1
       break
     case Group.gossip:
-      settle(families, families[4])
+      settle(family, work)
       break
     case Group.neighbour:
-      settle(families, families[4])
+      settle(family, work)
       break
     case Group.soldier: {
       const u = s.squads.find(u => u.id === owner)
       female = false
       voice = 'guard'
       foe = !!u && u.side !== land.side
+      if (foe) voice = 'bandit_m'
       const soldier =
         {
           spear: 'Spießträger',
@@ -385,10 +400,7 @@ export function identify(key: number, look: number, land: Land): Person {
     voice,
     craft,
     trade,
-    trait:
-      group === Group.steward
-        ? 'hat immer recht'
-        : pick(traits[age], hash(h, 5)).replace('Kennerin', female ? 'Kennerin' : 'Kenner'),
+    trait: group === Group.steward ? 'verlegt oft den Federkiel' : pick(traits[age], hash(h, 5)),
     kin:
       home >= 0 && group !== Group.steward && trade !== 'Mönch' ? relative(key, seed, land, home, female, age) : '',
     site: at,
@@ -398,14 +410,14 @@ export function identify(key: number, look: number, land: Land): Person {
 }
 
 const wants: Partial<Record<Kind, string>> = {
-  mill: 'Wartet auf Korn und zählt derweil die Flügel.',
-  bakery: 'Wartet auf Mehl. Der Ofen gähnt schon.',
-  smithy: 'Wartet auf Eisen und hämmert auf dem Tisch herum.',
-  mason: 'Wartet auf Bruchstein und klopft so lange die Wand ab.',
-  kiln: 'Wartet auf Holz. Ein Köhler ohne Rauch ist nur ein Mann im Wald.',
-  smelter: 'Wartet auf Erz und Kohle. Der Ofen wird schon kalt.',
-  armoury: 'Wartet auf Eisen und schärft derweil die eigene Zunge.',
-  powder: 'Wartet auf Kohle und Taler. Beides brennt ihm unter den Nägeln.',
+  mill: 'Wartet auf Korn.',
+  bakery: 'Wartet auf Mehl.',
+  smithy: 'Wartet auf Eisen.',
+  mason: 'Wartet auf Bruchstein.',
+  kiln: 'Wartet auf Holz.',
+  smelter: 'Wartet auf Erz und Kohle.',
+  armoury: 'Wartet auf Eisen.',
+  powder: 'Wartet auf Kohle und Taler.',
 }
 const goTo: Partial<Record<string, string>> = {
   woodcutter: 'Zum Forsthaus',
@@ -443,126 +455,116 @@ export function mood(p: Person, land: Land): Mood {
   const own = p.side === side && !p.foe && ![Group.couple, Group.knight, Group.envoy].includes(group as never)
   if (p.foe)
     return {
-      text: s.realm
-        ? 'Hätte lieber einen anderen Beruf, sagt er. Vielleicht.'
-        : 'Mustert Euer Wams mit fachkundiger Verachtung.',
+      text: s.realm ? 'Hält nach einem Fluchtweg Ausschau.' : 'Prägt sich die Wege ein.',
     }
   if (group === Group.couple)
-    return { text: p.female ? 'Hat ihr Ja bisher nicht bereut.' : 'Sucht seit dem Ja seine Handschuhe.' }
+    return { text: p.female ? 'Sucht in der Menge ihre Mutter.' : 'Zupft an seinem Kragen.' }
   if (s.realm?.attack && s.realm.attack.arrives <= s.tick)
     return {
-      text:
-        group === Group.soldier
-          ? 'Hat den Schild am Arm und das Herz in der Hose.'
-          : 'Hat Angst vor den Räubern und will es nicht zugeben.',
+      text: group === Group.soldier ? 'Wartet auf den ersten Befehl.' : 'Sucht Deckung vor den Räubern.',
       action: { label: 'Zum Überfall', act: 'look-raid' },
     }
   if (group === Group.soldier) {
     const u = s.squads.find(u => u.id === ownerOf(p.key))
-    if (u && u.hp < 60) return { text: 'Ist verwundet und behauptet, es sei nur ein Kratzer.', action: follow }
+    if (u && u.hp < 60) return { text: 'Braucht einen frischen Verband.', action: follow }
     return {
       text: u?.path.length
-        ? 'Marschiert und denkt ans Mittagessen.'
+        ? 'Hält Schritt mit dem Trupp.'
         : pick(
             [
-              'Steht gut und denkt an Suppe.',
-              'Hat den Schild poliert. Man soll es bitte bemerken.',
-              'Würfelt nie im Dienst. Fragt lieber nicht nach.',
-              'Hofft auf ruhige Nächte und bekommt Nachtwache.',
-              'Hat der Mutter versprochen, warme Socken zu tragen.',
+              'Späht den Weg entlang.',
+              'Lockert den Kinnriemen.',
+              'Hat die Würfel noch in der Faust.',
+              'Wartet auf die Ablösung.',
+              'Trägt ein Band von daheim am Arm.',
             ],
             p.key % 97
           ),
       action: follow,
     }
   }
-  if (group === Group.driver) return { text: 'Kennt jedes Schlagloch beim Vornamen.', action: follow }
-  if (group === Group.pilgrim) return { text: 'Hat Blasen an den Füßen und Frieden im Gemüt.', action: follow }
+  if (group === Group.driver) return { text: 'Hört ein Rad quietschen.', action: follow }
+  if (group === Group.pilgrim) return { text: 'Schont die wund gelaufene Ferse.', action: follow }
   const b = p.site >= 0 ? s.towns[p.side].buildings[p.site] : null
   const kind = b ? b.kind : ''
   if (own && b && group === Group.worker) {
     const visit = goTo[kind] ? { label: goTo[kind]!, act: 'folk:visit:' + p.site } : undefined
     if (b.phase === 'building' || b.phase === 'arriving')
-      return { text: 'Baut noch am eigenen Arbeitsplatz und lobt jeden Balken.', action: visit }
-    if (!b.on) return { text: 'Hat frei auf Befehl und weiß nicht, wohin mit den Händen.', action: visit }
-    if (stuck(b))
-      return { text: wants[kind as 'mill'] ?? 'Hat alles getan und keinen Platz mehr für die Ware.', action: visit }
+      return { text: 'Hilft noch auf der Baustelle.', action: visit }
+    if (!b.on) return { text: 'Die Arbeit ruht.', action: visit }
+    if (stuck(b)) return { text: wants[kind as 'mill'] ?? 'Hier stockt die Arbeit.', action: visit }
   }
   if (own && borough?.short)
     return {
-      text: 'Hat heute dünn gefrühstückt. Mittag fällt aus.',
+      text: 'Hat zu wenig zu essen.',
       action: { label: 'Zu den Vorräten', act: 'panel:ledger' },
     }
   if (own && borough?.cold)
-    return { text: 'Friert daheim und schläft im Mantel.', action: { label: 'Zu den Vorräten', act: 'panel:ledger' } }
-  if (s.realm?.feast) return { text: 'Hat getanzt und spürt jetzt jeden Knochen. Es war es wert.', action: follow }
+    return { text: 'Friert auch im Haus.', action: { label: 'Zu den Vorräten', act: 'panel:ledger' } }
+  if (s.realm?.feast) return { text: 'Würde gern noch einmal tanzen.', action: follow }
   if (own && b && group === Group.worker && length(b.path) > 17)
     return {
-      text: 'Läuft weit bis zum Vorrat. Ein Markt in der Nähe wäre ein Segen.',
+      text: 'Weiter Weg zum Vorrat. Ein Markt in der Nähe würde helfen.',
       action: { label: 'Zu Fuß begleiten', act: 'folk:follow' },
     }
   const heart = own ? s.realm?.favour?.mood : undefined
   if (heart === 'sore' && group !== Group.steward && hash(p.key % 1e6, 11) % 2)
     return {
-      text: p.female
-        ? 'Grüßt Euch, aber nur mit einer Augenbraue.'
-        : 'Zieht den Hut vor Euch, aber nur einen Finger breit.',
+      text: p.female ? 'Sieht weg, als Ihr grüßt.' : 'Lässt den Hut auf.',
       action: { label: 'Was den Leuten fehlt', act: 'panel:ledger' },
     }
   const day = Math.floor(s.tick / 3000)
   const h = hash(p.key % 1e6, day)
   if (own && town.residents >= town.homes && h % 3 === 0 && p.age !== 'child')
     return {
-      text: 'Teilt das Bett mit zwei Vettern. Neue Häuser wären recht.',
+      text: 'Im Ort wird der Wohnraum knapp.',
       action: { label: 'Häuser bauen', act: 'panel:build' },
     }
   if (land.night > 0.6)
     return {
-      text: pick(['Gehört längst ins Bett und weiß es.', 'Sucht den Heimweg und lobt den Mond.'], h),
+      text: pick(['Gähnt und reibt sich die Augen.', 'Tastet nach dem Hausschlüssel.'], h),
       action: follow,
     }
   const season = march ? seasonIndex(s, march) % 4 : 1
   const chatter = [
     ...(p.age === 'child'
       ? [
-          'Hat heute schon zweimal gewonnen und einmal geschummelt.',
-          'Weiß genau, wo die Krapfen auskühlen.',
-          'Soll seit einer Stunde daheim sein.',
-          'Hat eine Schnecke in der Tasche. Sie heißt Hildebrand.',
+          'Will noch mal um die Murmeln spielen.',
+          'Hat die Finger voller Teig.',
+          'Soll längst zu Hause sein.',
+          'Trägt eine Schnecke namens Hildebrand mit sich herum.',
         ]
       : p.age === 'old'
         ? [
-            'Genießt die Sonne und das Mitreden.',
-            'Wartet auf jemanden, der zuhört. Nun seid Ihr da.',
-            'Hat gestern ein Wetter vorhergesagt und recht behalten.',
-            'Zählt die Enkel und kommt jedes Mal auf eine andere Zahl.',
+            'Würde gern die Füße hochlegen.',
+            'Hat von früher zu erzählen.',
+            'Beschwert sich über die neue Mode.',
+            'Will den Enkeln das Würfeln beibringen.',
           ]
         : [
-            'Ist zufrieden, würde es aber nie laut sagen.',
-            'Hat gut geschlafen und erzählt es jedem.',
-            'Sucht seit gestern einen Schuh.',
-            'Wünscht sich einen Feiertag. Irgendeinen.',
-            'Hält Euch für streng, aber gerecht. Meistens.',
-            'Schuldet dem Müller ein Huhn und hofft, er vergisst es.',
-            'Hat ein Lied im Kopf und nur die erste Zeile davon.',
-            'Spart auf eine Ziege. Den Strick gibt es schon.',
-            'Ist verliebt und stößt darum gegen Türen.',
-            'Wollte heute pünktlich sein. Morgen vielleicht.',
-            'Hat beim Kegeln gewonnen und kauft jetzt neue Freunde.',
-            'Denkt über das Leben nach und über Käse.',
-            'Hat Streit mit dem Nachbarn. Es geht um einen Zaun. Es geht immer um einen Zaun.',
-            'Findet, die Burg könnte ruhig noch einen Turm vertragen.',
-            'Erzählt daheim gewiss, dass Ihr gegrüßt habt.',
+            'Hat noch einen Splitter im Daumen.',
+            'Fragt nach dem Weg zum Brunnen.',
+            'Vermisst einen Schuh.',
+            'Bräuchte einen freien Nachmittag.',
+            'Hat eine Bitte an Euch.',
+            'Schuldet der Nachbarin ein Huhn.',
+            'Kriegt die zweite Strophe nicht zusammen.',
+            'Legt Geld für eine Ziege beiseite.',
+            'Hat einen Liebesbrief in der Tasche.',
+            'Muss noch einen Schlüssel zurückbringen.',
+            'Hat beim Kegeln den Krug gewonnen.',
+            'Überlegt, wer den Käse angeschnitten hat.',
+            'Streitet um eine Handbreit Land am Zaun.',
+            'Würde gern einmal auf die Burg.',
+            'Klopft sich den Staub vom Ärmel.',
           ]),
-    ...(heart === 'fond'
-      ? ['Hat Euch ins Abendgebet aufgenommen, gleich nach der Kuh.', 'Will das nächste Kind nach Euch benennen.']
-      : []),
-    ...(season === 3 ? ['Sehnt sich nach dem Frühling und trockenen Socken.'] : []),
-    ...(season === 0 ? ['Hat Frühlingsluft geschnuppert und pfeift jetzt.'] : []),
-    ...(season === 2 ? ['Riecht nach Äpfeln und ist stolz darauf.'] : []),
+    ...(heart === 'fond' ? ['Erzählt daheim von Eurem Besuch.', 'Winkt Euch schon von Weitem zu.'] : []),
+    ...(season === 3 ? ['Stopft Stroh in die Schuhe.'] : []),
+    ...(season === 0 ? ['Hält Ausschau nach den ersten Schwalben.'] : []),
+    ...(season === 2 ? ['Hat die Taschen voller Äpfel.'] : []),
   ]
   return {
-    text: group === Group.steward ? 'Führt Buch über alles, auch über dieses Gespräch.' : pick(chatter, h >>> 3),
+    text: group === Group.steward ? 'Sucht die Liste mit Euren Aufträgen.' : pick(chatter, h >>> 3),
     action: group === Group.steward ? { label: 'Rat einholen', act: 'dialog:help' } : follow,
   }
 }
@@ -589,6 +591,7 @@ export function occasions(
   if (!own && plot?.seen && plot.step !== 'asking' && plot.sack.some(n => n > 0)) set.add('sack')
   const pack = s.realm?.wild?.pack
   if (own && pack && pack.step !== 'fleeing' && near(pack.at)) set.add('wolves')
+  if (!own && s.realm?.attack && s.realm.attack.arrives <= s.tick) set.add('raid')
   // Robbers are robbers, a feud is the neighbour's men at arms.
   if (own && s.realm?.attack && s.realm.attack.arrives <= s.tick) set.add('raid').add('robbers')
   if (own && s.raid) set.add('raid')

@@ -107,56 +107,70 @@ export function roof(
   })
 }
 /** Hearth under a hood, anvil on its block, bellows and the slack tub. */
+/** The open hearth before the smithy, waist high and clear of the door, and
+ * the anvil on its block, its face at the height of the smith's knuckles. */
 function forge(m: HouseKit) {
   const r = new Random(41)
-  for (let j = 0; j < 3; j++)
-    for (let i = 0; i < 4; i++)
-      hewn(
-        m,
-        -0.4 + i * 0.29 + (j % 2) * 0.06,
-        j * 0.2,
-        1.56,
-        0.3,
-        0.195,
-        0.6,
-        0,
-        r.pick([0x7b716a, 0x6c645f, 0x857a70]),
-        i + j * 9
+  m.thing('hearth', () => {
+    // Its footing goes down into the ground, so on a slope it stands on a plinth.
+    m.box(0.22, -0.13, 1.4, 0.88, 0.3, 0.5, 0x6c645f, Skin.Stone)
+    for (let j = 0; j < 3; j++)
+      for (let i = 0; i < 3; i++)
+        hewn(
+          m,
+          -0.1 + i * 0.29 + (j % 2) * 0.06,
+          j * 0.14 - 0.04,
+          1.4,
+          0.3,
+          0.15,
+          0.5,
+          0,
+          r.pick([0x7b716a, 0x6c645f, 0x857a70]),
+          i + j * 9
+        )
+    m.box(0.22, 0.41, 1.4, 0.86, 0.05, 0.42, 0x37302c)
+    for (let i = 0; i < 14; i++) {
+      const hot = i % 3
+      m.blob(
+        r.n(-0.06, 0.48),
+        hot === 2 ? 0.435 : 0.45,
+        1.4 + r.n(-0.13, 0.13),
+        0.055,
+        0.035,
+        0.05,
+        [0x2b2320, 0xff6a1e, 0xd2380e][hot],
+        0.8,
+        0.2,
+        hot ? Skin.Plain : Skin.Rock
       )
-  m.box(0.02, 0.62, 1.56, 1.1, 0.06, 0.52, 0x37302c)
-  for (let i = 0; i < 16; i++) {
-    const hot = i % 3
-    m.blob(
-      r.n(-0.28, 0.32),
-      hot === 2 ? 0.65 : 0.665,
-      1.56 + r.n(-0.16, 0.16),
-      0.055,
-      0.035,
-      0.05,
-      [0x2b2320, 0xff6a1e, 0xd2380e][hot],
-      0.8,
-      0.2,
-      hot ? Skin.Plain : Skin.Rock
-    )
-  }
-  m.lamp(0, 1, 1.71)
-  log(m, [-1.28, -0.02, 1.54], [-1.28, 0.4, 1.54], 0.19, 6, 11)
-  const steel = 0x55565a
-  m.box(-1.28, 0.43, 1.54, 0.26, 0.05, 0.17, steel)
-  m.box(-1.28, 0.485, 1.54, 0.13, 0.07, 0.1, steel)
-  m.box(-1.29, 0.56, 1.54, 0.36, 0.09, 0.15, 0x66686b)
-  limb(
-    m,
-    [
-      { p: [-1.12, 0.57, 1.54], r: 0.06, s: 0.042 },
-      { p: [-1.02, 0.58, 1.54], r: 0.045, s: 0.034 },
-      { p: [-0.91, 0.605, 1.54], r: 0.008 },
-    ],
-    8,
-    0x66686b
+    }
+  })
+  m.lamp(0.2, 0.8, 1.55)
+  // The anvil left of the door, or right of the barrel where there is more
+  // room and level ground; with a way on both sides it is left out (kit.ts).
+  const room = (x: number, z: number) => Math.min(Kit.lane?.(x, z) ?? 1, 0.2 - Math.abs(Kit.ground?.(x, z) || 0) * 2)
+  const ax = room(1.61, 1.54) > room(-1.28, 1.54) + 0.05 ? 2.89 : 0
+  m.at(ax, 0, 0, 0, () =>
+    m.thing('anvil', () => {
+      log(m, [-1.28, -0.25, 1.54], [-1.28, 0.27, 1.54], 0.13, 6, 11)
+      const steel = 0x55565a
+      m.box(-1.28, 0.29, 1.54, 0.17, 0.035, 0.11, steel)
+      m.box(-1.28, 0.33, 1.54, 0.085, 0.05, 0.065, steel)
+      m.box(-1.29, 0.385, 1.54, 0.24, 0.06, 0.1, 0x66686b)
+      limb(
+        m,
+        [
+          { p: [-1.18, 0.39, 1.54], r: 0.04, s: 0.028 },
+          { p: [-1.11, 0.395, 1.54], r: 0.03, s: 0.022 },
+          { p: [-1.04, 0.41, 1.54], r: 0.006 },
+        ],
+        8,
+        0x66686b
+      )
+    })
   )
-  implement(m, 'hammer', [-0.72, 0.02, 1.9], [-0.66, 0.52, 1.74])
-  bucket(m, -0.98, 0, 1.9, 1.15)
+  implement(m, 'hammer', [ax - 1.1, 0.02, 1.8], [ax - 1.05, 0.36, 1.66])
+  bucket(m, ax - 1.62, 0, 1.68, 1.1)
 }
 function cottage(m: HouseKit, k: Kind, id: number, side: number, shop: boolean) {
   const rng = new Random(67 * id + 121)
@@ -243,7 +257,7 @@ function cottage(m: HouseKit, k: Kind, id: number, side: number, shop: boolean) 
         spall(m, width * (j % 2 ? -0.33 : 0.35), 0.62, front, 0.17, shade, id * 5 + j)
       if (!wood && !high && (j + id) % 5 === 1) spall(m, width * -0.36, h - 0.34, front, 0.13, shade, id * 3 + j)
       if (j === 0) {
-        door(m, -width * 0.212, 0.016, front + 0.037, 0.63, 1.09, wood ? Oak : shutter)
+        door(m, -width * 0.212, 0.016, front + 0.037, 0.54, 1.0, wood ? Oak : shutter)
         windowBox(m, 0.43, 0.85, front + 0.031, 0.45, 0.53, shutter)
         if (!baker && !shop) planter(m, 0.44, 0.55, front + 0.17)
         if (!high) {
@@ -270,51 +284,73 @@ function cottage(m: HouseKit, k: Kind, id: number, side: number, shop: boolean) 
   if (baker || smith) {
     const c = baker ? 0x9e3b24 : banner(side)
     awning(m, -0.24, 1.43, d * 0.5, 1.92, 0.93, c)
-    barrel(m, 1.14, 0, 1.43)
+    barrel(m, 1.12, 0, d * 0.5 + 0.3)
     if (smith) {
       chimney(m, -0.86, 1.36, -0.16, 2.4)
       forge(m)
     } else {
-      rough(() => {
-        m.box(0.13, 0.42, 1.57, 1.24, 0.74, 0.5, tint(Oak, 0.9), Skin.Board, 0.55)
-        m.box(0.13, 0.8, 1.58, 1.36, 0.04, 0.6, tint(Oak, 1.12), Skin.Wood)
-      })
-      tray(m, -0.24, 0.82, 1.58, 0.52, 0.5, 'loaf', 3)
-      tray(m, 0.42, 0.82, 1.58, 0.52, 0.5, 'loaf', 5)
-      sack(m, 0.94, 0, 1.82, 0.86, { open: 0xf0e6cf })
+      // The lower shutter of the shop window folds down into the counter.
+      const f = d * 0.5 + 0.07
+      m.thing('counter', () =>
+        rough(() => {
+          m.box(0.43, 0.43, f + 0.22, 0.62, 0.026, 0.44, tint(Oak, 1.08), Skin.Wood)
+          m.box(0.43, 0.405, f + 0.43, 0.62, 0.03, 0.03, tint(Oak, 0.85), Skin.Wood)
+          for (const s of [-1, 1]) {
+            m.beam([0.43 + s * 0.27, 0.2, f + 0.01], [0.43 + s * 0.27, 0.415, f + 0.36], 0.026, Wood)
+            m.tube(
+              [0.43 + s * 0.29, 0.75, f],
+              [0.43 + s * 0.29, 0.445, f + 0.42],
+              0.004,
+              0.004,
+              0x3a3634,
+              Skin.Plain,
+              4
+            )
+          }
+        })
+      )
+      tray(m, 0.29, 0.445, f + 0.22, 0.26, 0.36, 'loaf', 3)
+      tray(m, 0.57, 0.445, f + 0.22, 0.26, 0.36, 'loaf', 5)
+      sack(m, 1.12, 0, f + 0.62, 0.9, { open: 0xf0e6cf })
     }
   }
   if (farm || wood) {
-    timber(m, -1.69, 0, -0.16, wood ? 5 : 3)
-    if (farm) cart(m, 1.01, 0, 1.84, 0.16, 'hay')
+    // Trunks wait behind the house, the hay cart stands along the barn end
+    // with its shafts to the yard, a spare wheel leans by the woodcutter's door.
+    m.at(wood ? 0.1 : -0.2, 0, -d * 0.5 - 0.26, Math.PI / 2, () => timber(m, 0, 0, 0, wood ? 3 : 2))
+    if (farm) cart(m, w * 0.5 + 0.66, 0, -0.32, -Math.PI / 2, 'hay')
     else {
-      wheel(m, 0.5, 0.36, 1.3, 0.35, 12, 1, -0.06)
-      implement(m, 'axe', [0.98, 0.02, 1.42], [1.02, 0.62, 1.14])
+      m.thing('wheel', () => wheel(m, 0.92, 0.29, d * 0.5 + 0.16, 0.28, 12, 1, -0.06))
+      implement(m, 'axe', [1.22, 0.02, d * 0.5 + 0.34], [1.24, 0.42, d * 0.5 + 0.13])
     }
   } else {
-    crate(m, -1.46, 0, 0.77, 0.94)
-    barrel(m, -1.64, 0.01, 0.25, 1.22)
-    if (house && !shop) barrel(m, 1.23, 0.02, 1.31)
+    crate(m, -w * 0.5 - 0.26, 0, 0.78, 0.94)
+    barrel(m, -w * 0.5 - 0.27, 0, 0.26, 1.1)
+    if (house && !shop) barrel(m, 1.16, 0, d * 0.5 + 0.3)
   }
 }
 /** Sailcloth over two poles. It sags between them, is laced to the front
- * rail and ends in a scalloped valance that has seen a few summers. */
+ * rail and ends in a scalloped valance that has seen a few summers. The
+ * cloth falls a fifth of its depth, poles and rails are as thick as a wrist. */
 export function awning(m: Kit, x: number, y: number, z: number, w: number, d: number, c: number) {
   const bands = 8,
     deep = 4,
-    drop = 0.3
+    drop = 0.21 * d,
+    pole = 0.024 + 0.012 * w
   const at = (u: number, v: number): Vec => [
     u * w,
-    -drop * v - 0.075 * Math.sin(Math.PI * v) * (0.7 + 0.3 * Math.cos(u * 6.28)) - 0.03 * Math.cos(u * Math.PI) * v,
+    -drop * v -
+      0.07 * d * Math.sin(Math.PI * v) * (0.7 + 0.3 * Math.cos(u * 6.28)) -
+      0.03 * d * Math.cos(u * Math.PI) * v,
     v * d,
   ]
   m.at(x, y, z, 0, () => {
     for (const s of [-1, 1]) {
-      m.beam([s * w * 0.475, -y, d * 0.97], [s * w * 0.468, -drop + 0.05, d * 0.95], 0.058, Wood)
-      m.beam([s * w * 0.49, -0.06, 0], [s * w * 0.482, -drop - 0.02, d], 0.052, Oak)
-      m.beam([s * w * 0.475, -0.72, d * 0.96], [s * w * 0.33, -drop - 0.03, d * 0.98], 0.036, Wood)
+      m.beam([s * w * 0.475, -y, d * 0.97], [s * w * 0.468, -drop + 0.05, d * 0.95], pole, Wood)
+      m.beam([s * w * 0.49, -0.06, 0], [s * w * 0.482, -drop - 0.02, d], pole * 0.85, Oak)
+      m.beam([s * w * 0.475, -y * 0.5, d * 0.96], [s * w * 0.33, -drop - 0.03, d * 0.98], pole * 0.6, Wood)
     }
-    m.tube([-w * 0.53, -drop - 0.04, d], [w * 0.53, -drop - 0.035, d], 0.03, 0.026, Wood, Skin.Wood, 7)
+    m.tube([-w * 0.53, -drop - 0.04, d], [w * 0.53, -drop - 0.035, d], pole * 0.55, pole * 0.48, Wood, Skin.Wood, 7)
     // Each stripe is its own breadth of cloth, sewn along a shaded seam.
     for (let i = 0; i < bands; i++) {
       const a = i / bands - 0.5,
@@ -329,11 +365,11 @@ export function awning(m: Kit, x: number, y: number, z: number, w: number, d: nu
           points.push(at(a + ((b - a) * k) / 2, v))
           tones.push(scaled(cloth, (k === 1 ? 1.04 : 0.9) * (1.05 - 0.2 * Math.sin(Math.PI * v))))
         }
-      const hem = drop + 0.13 + 0.012 * Math.sin(i * 5)
+      const hem = drop + 0.1 * d + 0.012 * Math.sin(i * 5)
       for (const [q, e] of [
-        [0, hem - 0.02],
-        [0.5, hem + 0.05],
-        [1, hem - 0.02],
+        [0, hem - 0.02 * d],
+        [0.5, hem + 0.05 * d],
+        [1, hem - 0.02 * d],
       ]) {
         points.push([(a + (b - a) * q) * w, -e, d * 1.02 + 0.018 * Math.sin(i * 3 + q * 4)])
         tones.push(scaled(cloth, q === 0.5 ? 0.98 : 0.82))
@@ -356,7 +392,7 @@ export function awning(m: Kit, x: number, y: number, z: number, w: number, d: nu
       for (let i = 0; i <= bands; i++) {
         const u = (i / bands - 0.5) * w
         k.tube(
-          [u, -drop - 0.075, d * 1.02],
+          [u, -drop - 0.07 * d, d * 1.02],
           [u, -drop + 0.012, d * 0.985],
           0.007,
           0.007,
@@ -366,9 +402,9 @@ export function awning(m: Kit, x: number, y: number, z: number, w: number, d: nu
           false
         )
       }
-      for (const s of [-1, 1]) rope(k, [s * w * 0.5, -drop, d], [s * w * 0.56, -y + 0.02, d * 1.3], 0.008)
+      for (const s of [-1, 1]) rope(k, [s * w * 0.5, -drop, d], [s * w * 0.54, -y + 0.02, d * 1.16], 0.006)
       for (const s of [-1, 1])
-        k.beam([s * w * 0.56, -y - 0.05, d * 1.3], [s * w * 0.565, -y + 0.09, d * 1.34], 0.025, Wood)
+        k.beam([s * w * 0.54, -y - 0.04, d * 1.16], [s * w * 0.545, -y + 0.06, d * 1.19], 0.018, Wood)
     })
   })
 }
@@ -377,60 +413,97 @@ const fare: Fare[][] = [
   ['loaf', 'cheese', 'onion', 'loaf'],
   ['turnip', 'cabbage', 'apple', 'onion'],
 ]
+/** Where the trader stands behind the counter of a stall and the buyer in
+ * front of it, along the stall's own z. people.ts keeps them 1.92 and 1.12
+ * from the middle of the market, the stalls stand at 1.69. */
+export const stallPlaces = { trader: -0.23, buyer: 0.57 }
+/** A market stall of 2.5 m: trestles with a counter at 0.85 m, two posts at
+ * the back and an awning whose valance stays above a tall buyer's head. */
 function stall(m: Kit, i: number, side: number) {
-  for (const sign of [-1, 1]) m.beam([sign * 0.69, -0.03, -0.42], [sign * 0.68, 1.58, -0.42], 0.06, Wood)
-  m.beam([-0.76, 1.5, -0.42], [0.76, 1.51, -0.42], 0.05, Oak)
-  awning(m, 0, 1.56, -0.42, 1.62, 1.04, [0xa93a28, banner(side), 0xcf9434][i])
-  // The counter: boards on trestles, tilted towards the customer.
-  rough(() => {
-    for (const s of [-1, 1]) {
-      m.beam([s * 0.58, 0, 0.02], [s * 0.54, 0.62, 0.12], 0.05, Wood)
-      m.beam([s * 0.58, 0, 0.44], [s * 0.54, 0.58, 0.34], 0.05, Wood)
-      m.beam([s * 0.57, 0.24, 0.02], [s * 0.57, 0.24, 0.42], 0.035, Wood)
-    }
-    for (let j = 0; j < 4; j++)
-      m.box(
-        0,
-        0.625 - j * 0.014,
-        -0.02 + j * 0.155,
-        1.5 + 0.03 * (j % 2),
-        0.034,
-        0.148,
-        tint(Oak, 0.86 + 0.09 * ((j * 3) % 4)),
-        Skin.Wood,
-        0.8
-      )
-  })
-  for (let k = 0; k < 4; k++) tray(m, k * 0.356 - 0.534, 0.645, 0.21, 0.335, 0.52, fare[i][k], i * 4 + k + 1)
-  if (i === 1) {
-    for (let k = 0; k < 3; k++)
-      bolt(m, -0.46 + k * 0.44, 1.02, -0.4, 0.062, 0.36, [0x3f5f86, 0x9b3428, 0x6d7a3a][k], 0, 0.3)
-    m.tube([-0.7, 0.96, -0.4], [0.7, 0.96, -0.4], 0.016, 0.016, Wood, Skin.Wood, 5)
-  }
-  barrel(m, -0.96, 0, -0.08, i === 0 ? 0.94 : 1.04)
-  crate(m, 0.92, 0, -0.38, 0.92)
-  sack(m, [-0.42, 0.34, -0.36][i], 0, -0.16, 0.84, { open: [0xd9b870, 0xefe3cb, 0xa9743a][i] })
-  sack(m, [0.02, 0.0, 0.1][i], 0, -0.3, 0.9, { lean: -0.05 })
-  m.finish(k => {
-    basket(k, [0.98, -0.95, 0.96][i], 0, 0.36, 0.95)
-    for (let q = 0; q < 7; q++) {
-      const a = q * 2.4,
-        l = 0.022 * Math.sqrt(q) * 1.6
-      apple(
-        k,
-        [0.98, -0.95, 0.96][i] + Math.sin(a) * l * 1.8,
-        0.185 - q * 0.003,
-        0.36 + Math.cos(a) * l * 1.8,
-        0.036,
-        i === 1 ? 0xc09a3c : 0xa62c1e,
-        q
-      )
-    }
-    // Onions plaited into strings under the front rail.
-    if (i !== 1)
-      for (let q = 0; q < 7; q++) {
-        onion(k, 0.5 + 0.018 * (q % 2 ? 1 : -1), 1.14 - q * 0.042, 0.56, 0.026, q % 3 ? 0xb8703a : 0xcf9a5c)
+  const colour = [0xa93a28, banner(side), 0xcf9434][i],
+    back = -0.42,
+    top = 0.425
+  m.thing('stall', () => {
+    for (const s of [-1, 1]) m.beam([s * 0.6, -0.03, back], [s * 0.595, 1.3, back], 0.042, Wood)
+    m.beam([-0.64, 1.24, back], [0.64, 1.245, back], 0.032, Oak)
+    awning(m, 0, 1.3, back, 1.3, 0.95, colour)
+    // The counter: three boards on two trestles, tilted a little towards the buyer.
+    rough(() => {
+      for (const s of [-1, 1]) {
+        m.beam([s * 0.5, 0, 0.22], [s * 0.47, top - 0.02, 0.16], 0.03, Wood)
+        m.beam([s * 0.5, 0, -0.1], [s * 0.47, top - 0.015, -0.04], 0.03, Wood)
+        m.beam([s * 0.485, 0.14, -0.08], [s * 0.485, 0.14, 0.2], 0.022, Wood)
+        m.beam([s * 0.47, top - 0.035, -0.09], [s * 0.47, top - 0.04, 0.25], 0.026, Wood)
       }
+      for (let j = 0; j < 3; j++)
+        m.box(
+          0.01 * (j - 1),
+          top - j * 0.006,
+          -0.04 + j * 0.118,
+          1.22 + 0.025 * (j % 2),
+          0.018,
+          0.114,
+          tint(Oak, 0.86 + 0.09 * ((j * 3) % 4)),
+          Skin.Wood,
+          0.8
+        )
+    })
+    // A cloth hung along the front of the counter, in the colour of the awning.
+    for (let q = 0; q < 6; q++) {
+      const u0 = -0.6 + q * 0.2,
+        u1 = u0 + 0.2,
+        z = 0.262 + 0.006 * Math.sin(q * 2.1)
+      m.quad(
+        [u0, top - 0.12, z + 0.008],
+        [u1, top - 0.12, z + 0.008],
+        [u1, top - 0.01, z],
+        [u0, top - 0.01, z],
+        tint(colour, q % 2 ? 0.86 : 1),
+        Skin.Fabric
+      )
+    }
+    for (let k = 0; k < 4; k++) tray(m, k * 0.29 - 0.435, top + 0.006, 0.08, 0.27, 0.27, fare[i][k], i * 4 + k + 1)
+    // Stock under and behind the counter; the trader's place stays free.
+    crate(m, -0.28, 0, 0.06, 0.96)
+    sack(m, -0.44, 0, -0.28, 0.9, { open: [0xd9b870, 0xefe3cb, 0xa9743a][i] })
+    sack(m, 0.4, 0, -0.3, 0.95, { lean: -0.05 })
+    barrel(m, -0.83, 0, 0.0, 0.92)
+    if (i === 1) {
+      // Cloth hangs over a pole between the posts.
+      m.tube([-0.6, 0.66, back + 0.05], [0.6, 0.66, back + 0.05], 0.012, 0.012, Wood, Skin.Wood, 5)
+      for (let k = 0; k < 3; k++)
+        bolt(m, -0.36 + k * 0.36, 0.66 + 0.035, back + 0.05, 0.034, 0.3, [0x3f5f86, 0x9b3428, 0x6d7a3a][k], 0, 0.24)
+    }
+    m.finish(k => {
+      const bx = [0.52, -0.5, 0.5][i]
+      basket(k, bx, 0, 0.44, 0.95)
+      for (let q = 0; q < 9; q++) {
+        const a = q * 2.4,
+          l = 0.026 * Math.sqrt(q)
+        apple(
+          k,
+          bx + Math.sin(a) * l,
+          0.112 - q * 0.002,
+          0.44 + Math.cos(a) * l,
+          0.021,
+          i === 1 ? 0xc09a3c : 0xa62c1e,
+          q
+        )
+      }
+      // Onions plaited into a string under the front rail.
+      if (i !== 1) {
+        k.tube([0.5, 1.07, 0.52], [0.5, 0.8, 0.52], 0.003, 0.003, 0xb79a68, Skin.Plain, 4, false)
+        for (let q = 0; q < 8; q++)
+          onion(
+            k,
+            0.5 + 0.012 * (q % 2 ? 1 : -1),
+            1.03 - q * 0.03,
+            0.52 + 0.006 * (q % 3),
+            0.018,
+            q % 3 ? 0xb8703a : 0xcf9a5c
+          )
+      }
+    })
   })
 }
 function market(m: HouseKit, side: number) {

@@ -238,13 +238,15 @@ function clothes(m: HouseKit, col: number) {
   })
 }
 function beehive(m: HouseKit, x: number, z: number) {
-  rough(() => {
-    m.box(x, 0.2, z, 0.5, 0.035, 0.44, Oak, Skin.Wood, 0.8)
-    for (const a of [-1, 1])
-      for (const b of [-1, 1])
-        m.beam([x + a * 0.2, -0.04, z + b * 0.17], [x + a * 0.17, 0.19, z + b * 0.14], 0.045, Wood)
+  m.thing('beehive', () => {
+    rough(() => {
+      m.box(x, 0.2, z, 0.5, 0.035, 0.44, Oak, Skin.Wood, 0.8)
+      for (const a of [-1, 1])
+        for (const b of [-1, 1])
+          m.beam([x + a * 0.2, -0.04, z + b * 0.17], [x + a * 0.17, 0.19, z + b * 0.14], 0.045, Wood)
+    })
+    skep(m, x, 0.218, z, 0.94)
   })
-  skep(m, x, 0.218, z, 0.94)
 }
 function roofwork(m: HouseKit, w: number, d: number, h: number, high: boolean, colour: number) {
   const f = d * 0.5 + 0.214 + (high ? 0.09 : 0.046)
@@ -324,7 +326,8 @@ export function fittings(m: HouseKit, k: Kind, id: number, side: number, deluxe:
   }
   if (k === 'woodcutter') {
     log(m, [1.123, -0.03, -1.45], [1.123, 0.44, -1.45], 0.24, 5, 12)
-    implement(m, 'axe', [1.42, 0.86, -1.48], [1.09, 0.45, -1.48])
+    // The spare axe against the back wall; the block is for the one in use.
+    implement(m, 'axe', [0.62, 0.6, -1.1], [0.7, 0.04, -1.3])
     firewood(m, -0.35, 0, -1.3, 1.25, 0.62, 0.36, 7)
   }
   if (k === 'bakery') {

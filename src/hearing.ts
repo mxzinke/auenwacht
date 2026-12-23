@@ -1,6 +1,6 @@
 import type { Shot } from './recordings'
 import { outfits } from './folk/outfits'
-import { built, clamp, type Point, type State } from './state'
+import { built, clamp, type Building, type Point, type State } from './state'
 import { seasonIndex } from './realm'
 import type { World } from './world/world'
 import type { Near, Source, Voice } from './soundings'
@@ -71,6 +71,24 @@ export function hearing(world: World, s: State, tick = s.tick, pace = 1, angle =
     near[voice].beat = { at: now + (phase / SWING / pace) * 1000, every: turn / SWING / pace }
     if (left < Infinity) near[voice].beat.until = now + (left / pace) * 1000
   }
+  /** A trade that is heard by its blows: only while its worker strikes, and
+   * then with him (labours.ts). The smithy also breathes and hisses. */
+  const strike = (voice: Voice, b: Building, reach: number, volume: number, n: number) => {
+    const job = world.people?.stint(b, tick * 0.1, n)
+    if (job === undefined) return add(voice, b.at, reach, volume, n)
+    if (!job) return
+    const work = job.act === 'bellows' || job.act === 'quench' ? job.act : undefined
+    if (!work && !job.every) return
+    const louder = near[voice]?.gain ?? 0
+    add(voice, b.at, reach, volume, -1, work)
+    const source = near[voice]
+    if (job.every && source && source.gain > louder)
+      source.beat = {
+        at: now + (job.next / pace) * 1000,
+        every: job.every / pace,
+        until: now + (job.left / pace) * 1000,
+      }
+  }
   s.towns.forEach((town, owner) =>
     town.buildings.forEach((b, i) => {
       if (!b || b.disruption) return
@@ -97,7 +115,7 @@ export function hearing(world: World, s: State, tick = s.tick, pace = 1, angle =
           add('bell', b.at, 57)
           break
         case 'smithy':
-          if (working) add('forge', b.at, 21, 1, n)
+          if (working) strike('forge', b, 21, 1, n)
           break
         case 'mill':
           if (working) add('mill', b.at, 23)
@@ -106,30 +124,32 @@ export function hearing(world: World, s: State, tick = s.tick, pace = 1, angle =
           add('hooves', b.at, 13, 0.266)
           break
         case 'woodcutter':
-          if (working) add('axe', b.at, 20, 1, n)
+          if (working) strike('axe', b, 20, 1, n)
           break
         case 'quarry':
         case 'mine':
         case 'mason':
         case 'powder':
-          if (working) add(kind, b.at, 20, kind === 'mine' ? 0.8 : 1, n)
+          if (working) strike(kind, b, 20, kind === 'mine' ? 0.8 : 1, n)
           break
         case 'kiln':
         case 'smelter':
+        case 'sheepfold':
+          if (working) add(kind, b.at, 16)
+          break
         case 'armoury':
         case 'bakery':
         case 'sawmill':
         case 'brewery':
         case 'weaver':
-        case 'sheepfold':
         case 'press':
         case 'tannery':
         case 'fisher':
-          if (working) add(kind, b.at, 16)
+          if (working && world.people?.stint(b, tick * 0.1, n) !== null) add(kind, b.at, 16)
           break
         case 'hops':
         case 'vineyard':
-          if (working) add('harvest', b.at, 12)
+          if (working && world.people?.stint(b, tick * 0.1, n) !== null) add('harvest', b.at, 12)
           break
         case 'tavern':
           // Like Borough.pour, require a road and a drink in the house.

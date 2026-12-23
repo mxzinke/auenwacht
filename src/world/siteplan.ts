@@ -36,6 +36,10 @@ export function body(kind: Kind): [number, number, number] | null {
   return b ? [b[0], b[1], eaves[kind] ?? 1.55] : null
 }
 
+/** Open sheds and yards: their body is only the box of the scaffold. */
+export const sheds = new Set<Kind>(['kiln', 'press', 'powder', 'drill', 'quarry', 'mine'])
+/** Radius at the ground of a round house; its body is the square around it. */
+export const round: Partial<Record<Kind, number>> = { mill: 1.27 }
 /** Half sizes of the house body, so the scaffold stands clear of it. */
 const bodies: Partial<Record<Kind, [number, number]>> = {
   house: [1.36, 1.1],

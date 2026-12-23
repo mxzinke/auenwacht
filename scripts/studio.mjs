@@ -123,8 +123,10 @@ async function shoot() {
               : typeof s === 'string'
                 ? await game.act(s)
                 : await game.command(s)
-          if (p.tick !== undefined) {
-            game.state.tick = p.tick
+          // A snippet that stages the scene in the painter's copy of the state.
+          if (p.run) await (0, eval)('(async()=>{' + p.run + '})()')
+          if (p.tick !== undefined || p.run) {
+            if (p.tick !== undefined) game.state.tick = p.tick
             world.refresh(game.state)
           }
           world.forecast = p.sky ?? { cloud: 0.1, rain: 0, wet: 0 }

@@ -35,8 +35,8 @@ export function choose(voice: Voice, trade: string, now: Set<string>, clicks: nu
     score = -1
   for (const l of repertoire) {
     if (!fits(l)) continue
-    // Strangers and wedding couples only speak for themselves.
-    if (!l.trade && ['bandit', 'foe', 'envoy', 'bride', 'groom'].includes(trade)) continue
+    // Wedding couples only speak for themselves.
+    if (!l.trade && (trade === 'bride' || trade === 'groom')) continue
     const apt = l.when.some(w => now.has(w))
     if (!apt && l.when[0] !== 'any') continue
     let v = Math.random() + (apt ? 0.62 : 0) + (l.trade ? 0.47 : 0)

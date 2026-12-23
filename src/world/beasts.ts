@@ -56,6 +56,7 @@ export const coats: Record<string, Coat> = {
     white: 0.7,
     patch: [0.86, 0.82, 0.75],
     lum: 0.46,
+    size: 0.84,
     breeds: [
       { tint: [1, 1, 1], white: 0.75 },
       { tint: [0.24, 0.21, 0.2], white: 0.62 },

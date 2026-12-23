@@ -16,7 +16,7 @@ Im zweiten Fall bleibt Chromium ohne laufende Spielschleife offen. Pro Zeile ein
 {"name":"tor","at":[-7.5,-10.9],"d":15,"yaw":0.2,"tilt":0.4,"crop":[320,150,480,320]}
 ```
 
-`W` und `H` bestimmen das volle Bild (1280 × 800), `CROP=x,y,w,h` in dessen Pixeln begrenzt schon die Kamera. Effekte am Rand und die Spiegelung können abweichen. Für Vergleiche das Vollbild nutzen. `DRAFT=1` wählt 640 × 400 und normal. Sonst gilt königlich, jeweils mit Klarheit 1. `Q`, `PLATES` und `CHROMIUM` überschreiben Stufe, Motive und Browser. Für `ui:true` das volle Bild verwenden. `submit` misst die Übergabe an die Grafik, `read` das Warten auf sie samt PNG-Kodierung, jeweils in ms. Ohne `GPU` malt der Prozessor. Das erste Bild dauert dann ein bis drei Minuten.
+`run` führt vor dem Bild ein Stück JavaScript in der Seite aus, etwa um Betriebe in die Malkopie des Spielstands zu stellen oder die Kamera auf ein Feld zu richten. `W` und `H` bestimmen das volle Bild (1280 × 800), `CROP=x,y,w,h` in dessen Pixeln begrenzt schon die Kamera. Effekte am Rand und die Spiegelung können abweichen. Für Vergleiche das Vollbild nutzen. `DRAFT=1` wählt 640 × 400 und normal. Sonst gilt königlich, jeweils mit Klarheit 1. `Q`, `PLATES` und `CHROMIUM` überschreiben Stufe, Motive und Browser. Für `ui:true` das volle Bild verwenden. `submit` misst die Übergabe an die Grafik, `read` das Warten auf sie samt PNG-Kodierung, jeweils in ms. Ohne `GPU` malt der Prozessor. Das erste Bild dauert dann ein bis drei Minuten.
 
 ## Auf dem Gerät
 
@@ -58,6 +58,23 @@ Auf dem Rechner liefen nebenher andere Arbeiten, einzelne Werte schwanken um etw
 - Ein Tiefenbild vorab spart auf gewöhnlichen Karten rund 10 ms. Chips, die in Kacheln malen (Apple, Handys, Tablets), verdecken selbst und lassen es aus.
 - Halb so genaue Zahlen (`f16`) beschleunigen die vollen Durchgänge um rund ein Viertel, wo die Karte sie kann.
 - Rechenschatten mit eigenem Arbeitsspeicher waren hier langsamer als gewöhnliche Durchgänge.
+
+## Leute bei der Arbeit
+
+`node scripts/crowd.mjs` (Vite auf `PORT`) misst die Prozessorzeit von `people.update`, also aller Leute, Tiere und ihrer Teile, je Bild und zählt die Instanzen, die sie der Grafik übergeben. Gemessen wird nur zur Arbeitszeit (8 bis 14 Uhr nach `sunlight.ts`) über vier Tage und damit an mehreren Stellen des Feldjahres: nah am Hof (6 m), in der Gasse (13 m) und über der ganzen Stadt (78 m), jeweils in „Die fünf Siegel“ und in der Probestadt mit 150 Häusern. Vor jedem Bild wartet das Skript, bis die Grafik fertig ist, sonst misst es den Software-Renderer mit.
+
+Alltag mit Feldjahr und Berufsrunden gegenüber dem Stand davor, Mittel aus zwei abwechselnden Läufen mit je 30 Bildern, Software-Grafik in einer VM mit zwei Kernen. Die Werte schwanken um etwa 20 %:
+
+| Ansicht | vorher ms | nachher ms | Instanzen vorher | nachher |
+| --- | --- | --- | --- | --- |
+| Fünf Siegel, Hof 6 m | 4,5 | 5,8 | 27 | 31 |
+| Fünf Siegel, Gasse 13 m | 7,3 | 3,9 | 82 | 83 |
+| Fünf Siegel, Stadt 78 m | 3,2 | 2,9 | 136 | 136 |
+| 150 Häuser, Hof 6 m | 5,5 | 5,0 | 129 | 132 |
+| 150 Häuser, Gasse 13 m | 9,9 | 7,9 | 257 | 259 |
+| 150 Häuser, Stadt 78 m | 18,3 | 17,4 | 1180 | 1181 |
+
+Nah am Hof kosten Knecht, Magd, Bauer und Ochse rund 1 ms mehr; das Profil zeigt `farmstead` mit etwa 1 ms je Bild samt den drei Figuren. In Gasse und Stadt liegt der Unterschied innerhalb der Schwankung; nachts und im Regen arbeitet ohnehin weniger Volk im Freien. Werkzeuge, Ofen, Trog und Brett zeichnet nur, wer näher als die feine Grenze (`finery`) steht. Das Feld selbst rechnet der Wiesenschatten: je Halm drei Kalenderabfragen im Eckpunkt, kein neuer Durchgang und keine neue Textur.
 
 ## Dauerprobe im Spiel
 

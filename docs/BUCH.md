@@ -283,7 +283,7 @@ Ein guter erster Versuch ist die Teilung der Wache. Schickt je einen Speertrupp 
 
 ## Die Chronik
 
-Der Schreiber sichert von allein. Wann er zuletzt die Feder führte, steht unter der Krone. Bei den **Chroniken** liegen Eure jüngste Partie und die drei davor. Mit **Diesen Stand festhalten** legt Ihr ein Lesezeichen ein, das nächste ersetzt das alte. Alle Bücher bleiben an dem Ort, an dem Ihr gespielt habt. Eine **Abschrift** könnt Ihr mitnehmen und anderswo aufschlagen.
+Der Schreiber sichert von allein. Wann er zuletzt die Feder führte, steht unter der Krone. Bei den **Chroniken** liegen Eure jüngste Partie und bis zu zwölf davor. Mit **Diesen Stand festhalten** legt Ihr ein Lesezeichen ein, das nächste ersetzt das alte. Alle Bücher bleiben an dem Ort, an dem Ihr gespielt habt. Eine **Abschrift** könnt Ihr mitnehmen und anderswo aufschlagen.
 
 ![Laternen am Markt bei Nacht](nacht.jpg)
 

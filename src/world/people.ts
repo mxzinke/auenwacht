@@ -10,11 +10,12 @@ import { outfits } from '../folk/outfits'
 import { smooth } from './random'
 import { frame } from './crowd/parts'
 import { beardless, door, doorstep, fetches, freight, labour, settle } from './crowd/common'
-import { Feasts } from './crowd/feasts'
+import { Daily } from './crowd/daily'
+import { yearAt } from './fieldyear'
 
 /** Everyone in the valley, frame by frame: the common day of the townsfolk,
  * neighbours and village life on top of the scenes below (crowd/). */
-export class People extends Feasts {
+export class People extends Daily {
   /** Rain from the painter, snow and storms by the rules (`realm.sky`). */
   protected weather(state: State) {
     const r = state.realm,
@@ -27,6 +28,7 @@ export class People extends Feasts {
     // Out of doors in spring, summer and early autumn only.
     const late = season === 3 || (season === 2 && !!m && (state.tick % (m.year / 4)) / (m.year / 4) > 0.5)
     const cold = late || sky === 'snow' || sky === 'blizzard'
+    this.frost = season === 3 || sky === 'snow' || sky === 'blizzard'
     this.indoors = this.wet > 0.15 || storm || cold || this.night > 0.35
     const meal = m?.borough.meal ?? 450
     this.tapping =
@@ -424,9 +426,12 @@ export class People extends Feasts {
       const old = i % 5 === 3
       this.walk(path, way, t, i, phase > 1, undefined, old ? 0.8 : 1, old ? this.elders[(i >> 2) % 2] : undefined)
     })
+    const year = yearAt(tick, this.land.march?.year, this.land.season.value)
     state.towns.forEach((town, side) => {
       town.buildings.forEach((b, i) => {
         if (!b || b.disruption || !b.travel || b.path.length < 2) return
+        const toiling = b.phase === 'working' && b.on
+        if (b.kind === 'farm' && !b.gone) this.farmstead(b, side, i, t, year, i * 10 + outfits(b.kind, i), toiling)
         const n = i * 10 + outfits(b.kind, i)
         const who = personKey(Group.worker, side * 1000 + i)
         this.who = who
@@ -522,23 +527,8 @@ export class People extends Feasts {
             'hammer'
           )
         }
-        if (b.phase === 'working' && b.on && b.kind === 'fisher') {
-          const yaw = b.bearing ?? 0
-          const turn = 0.24 * Math.sin(t * 0.13 + n)
-          this.draw(
-            project(b.at, yaw, 0.12, 4.47),
-            yaw + turn,
-            t,
-            0,
-            n,
-            undefined,
-            undefined,
-            0,
-            undefined,
-            1,
-            0,
-            'rod'
-          )
+        if (toiling && (b.kind === 'farm' || this.toil(b, face, t, n, garb))) {
+          // At the round of the trade (crowd/daily.ts), the farmer on his field.
         } else if ((b.phase === 'working' || (b.phase === 'ready' && b.kind === 'tavern')) && b.on && garb) {
           this.labour(b, door(b), t, n, garb)
         } else if (b.phase === 'working' && b.on && b.kind !== 'house') {

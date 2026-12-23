@@ -47,7 +47,7 @@ export type Source = {
   reach?: number
   loud?: number
   beat?: { at: number; every: number; until?: number }
-  work?: 'hammer' | 'mallet' | 'hew' | 'saw' | 'still'
+  work?: 'hammer' | 'mallet' | 'hew' | 'saw' | 'still' | 'bellows' | 'quench'
 }
 export type Near = Partial<Record<Voice | 'fire' | 'lean', Source>>
 
@@ -196,14 +196,14 @@ const RECORDED: Partial<Record<Kind, Shot>> = {
 /** Spitzenpegel je normiertem Klang vor dem Master aus audio.ts (dort 0.6). */
 const LEVEL = {
   bell: 0.132,
-  voice: 0.06,
+  voice: 0.044,
   cheer: 0.05,
-  heavy: 0.055,
-  tap: 0.03,
+  heavy: 0.042,
+  tap: 0.023,
   bellows: 0.018,
   quench: 0.02,
   hoof: 0.06,
-  jingle: 0.014,
+  jingle: 0.01,
   snort: 0.022,
   creak: 0.04,
   groan: 0.034,
@@ -470,7 +470,7 @@ export class Soundings {
     // Gelegentlich eine deutlich längere Stille.
     let pause = random(min, max) * (chance(0.15) ? random(2, 3.5) : 1)
     // Close by, nearly every blow the player sees is also heard.
-    if (state.beat && state.gain > 0.35) return pause * 0.06
+    if ((state.beat || (voice === 'forge' && state.work)) && state.gain > 0.35) return pause * 0.06
     if (BLOWS.includes(voice)) pause *= 1.2 - state.gain
     return (
       (pause * (1 + PLAN[voice].tire * state.fatigue) * (1 + PLAN[voice].night * Math.max(0, this.night))) /
@@ -792,6 +792,7 @@ export class Soundings {
       const count = 2 + Math.floor(random(0, 3))
       for (let i = 0; i < count; i++) {
         const at = beat.at + i * beat.every
+        if (at > beat.until) return end
         end = this.shot('forge', this.take('heavy'), at, LEVEL.heavy * random(0.8, 1), random(0.995, 1.005))
         // The hammer bounces on the bare anvil while the smith turns the iron.
         if (chance(0.35)) {
@@ -799,10 +800,11 @@ export class Soundings {
           this.shot('forge', this.take('tap'), tap, LEVEL.tap * random(0.5, 0.9), random(0.998, 1.002))
         }
       }
-      if (chance(0.16)) this.shot('forge', this.take('bellows'), beat.at + beat.every * 1.5, LEVEL.bellows)
-      if (chance(0.06)) this.shot('forge', this.take('quench'), end, LEVEL.quench)
       return beat.at + (count - 0.5) * beat.every
     }
+    const { work } = this.voices.forge
+    if (work === 'bellows') return this.shot('forge', this.take('bellows'), start, LEVEL.bellows) + 0.5
+    if (work === 'quench') return this.shot('forge', this.take('quench'), start, LEVEL.quench) + 2
     let at = start
     let end = start
     if (chance(0.25)) {
@@ -843,8 +845,10 @@ export class Soundings {
   /** Axe or pick: a few strokes with the worker, or a short distant series on their own. */
   private blows(voice: Life, start: number, name: Shot, level: number): number {
     if (!this.recordings.takes(name)) return start + 1
-    const beat = this.next(voice, start) ?? { at: start, every: random(1.1, 1.5) }
-    const count = 2 + Math.floor(random(0, 3))
+    const beat = this.next(voice, start) ?? { at: start, every: random(1.1, 1.5), until: Infinity }
+    if (beat.at > beat.until) return start + 0.3
+    let count = 2 + Math.floor(random(0, 3))
+    if (beat.until < Infinity) count = Math.min(count, 1 + Math.floor((beat.until - beat.at) / beat.every))
     for (let i = 0; i < count; i++)
       this.play(voice, name, beat.at + i * beat.every, level * random(0.75, 1), random(0.96, 1.04))
     if (voice === 'axe' && chance(0.25)) this.play(voice, 'logs', beat.at + count * beat.every, LEVEL.wood)

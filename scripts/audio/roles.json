@@ -1,98 +1,114 @@
 {
   "farmer_m": {
-    "instruct": "German farmer, man in his forties. Earthy, broad, sturdy low voice, rustic and good-natured, a little hoarse from fresh air. Relaxed pace, plain speaking, amused.",
-    "text": "Der Acker fragt nicht, ob ich Rückenschmerzen habe. Der Acker fragt nur, wann ich endlich wiederkomme."
+    "instruct": "Native German man, age 44. Unhurried chest baritone with a broad Hessian vowel here and there, worn edges and soft consonants. He talks across a fence and often saves half his breath for the next lift. Natural spoken German, close dry recording, one voice.",
+    "text": "Habt Ihr den Hannes gesehen? Der wollte doch mit anfassen. Ah, da seid Ihr. Hab Euch gar nicht kommen hören. Bei der Kälte brauch ich zwei Paar Strümpfe."
   },
   "farmer_f": {
-    "instruct": "German farm woman in her thirties. Warm, bright mezzo voice, lively, hearty and down to earth, a smile in the voice, practical and quick-witted, relaxed pace.",
-    "text": "Die Hühner legen, die Kinder essen, und mein Mann redet. So hat hier jeder seine Arbeit."
+    "instruct": "Native German woman, age 37. Direct strong middle register, open rural Franconian vowels, very little air. She launches into a question at speed and waits impatiently on a level pitch. Natural spoken German, close dry recording, one voice.",
+    "text": "Wo ist denn die Hacke hin? Veit, die hatte ich dir eben noch gegeben! Gebt mal die Hände her. Ach du liebe Zeit, sind die kalt!"
   },
   "craftsman": {
-    "instruct": "German master craftsman, man around fifty. Deep, rough, resonant bass voice, low and even pitch throughout, dry and proud, gruff but friendly, never raises his voice, speaks slowly with weight.",
-    "text": "Gutes Holz erkennt man am Klang. Schlechte Kundschaft übrigens auch, die klopft nämlich nie an.",
-    "reference": 1
+    "instruct": "Native German man, age 49. Compact, low, slightly uneven chest voice with a gravelly onset. Faint Saxon colour. Speaks in short groups timed to a manual task, barely moves his jaw, consonants still distinct. Natural spoken German, close dry recording, one voice.",
+    "text": "Halt mal das Rad fest. So. Jetzt seh ich, wo es klemmt. Sagt mir Bescheid, wenn Ihr die Trude seht. Im Winter wird mir der Daumen ganz steif."
+  },
+  "craftsman_f": {
+    "instruct": "Native German woman, age 43. Dark dry contralto, a grainy low creak when thinking, a hard clean attack when warning. Restrained Lower Rhine inflection. Measures a gap by eye, half to herself. Natural spoken German, close dry recording, one voice.",
+    "text": "Da fehlt noch ein Fingerbreit. Geh mal weg, ich mach das. Mein Zeichen da oben hat die Kleine nachgeschnitzt. Gebt mir die Hand. Ihr habt da einen Splitter."
   },
   "miller": {
-    "instruct": "German miller, stout jovial man in his fifties. Round, chubby, breathy tenor-baritone voice, chuckling, cosy, a bit dusty, unhurried.",
-    "text": "Solange der Wind weht, mahle ich. Und wenn er nicht weht, denke ich über das Mahlen nach."
+    "instruct": "Native German man, age 54. Round hollow upper baritone, slightly blocked nose and short inhalations. Goes up in pitch when checking what he heard, then talks too loudly out of habit. Light Swabian cadence. Natural spoken German, close dry recording, one voice.",
+    "text": "Wie viel Korn habt Ihr gebracht? Wartet, ich halt das Rad an! Wie viel habt Ihr denn hergebracht? Dann wiegen wir’s halt noch mal."
+  },
+  "miller_f": {
+    "instruct": "Native German woman, age 51. Low rounded mezzo with flour-dry throat, strong s and short vowels, a trace of northern German. Matter-of-fact and quick at counting, then slow and reassuring to one person. Natural spoken German, close dry recording, one voice.",
+    "text": "Zwei Säcke für den Hof, der kleine für die Else. Hier ist es trocken. Ist das hier von Euch? Das liegt mir dauernd im Weg. Die Schnur mit dem roten Knoten gehört der Else."
   },
   "baker_f": {
-    "instruct": "German baker woman in her forties. Rich, warm, motherly alto voice, cheerful and cosy, energetic but not loud, a little teasing.",
-    "text": "Frisches Brot, noch warm vom Ofen! Wer zu spät kommt, der bekommt die Kruste und einen guten Rat."
+    "instruct": "Native German woman, age 46. Full warm alto with a little smoke in the middle, broad Bavarian vowels kept easy to follow. Calls past someone, then leans in to offer food with a softer onset. Natural spoken German, close dry recording, one voice.",
+    "text": "Lasst die Tür offen! Hier, nehmt ein Stück für unterwegs. Vor dem ersten Hahn bin ich auf den Beinen. Den Becher könnt Ihr zum Wärmen behalten."
   },
   "guard": {
-    "instruct": "German castle guard, man in his late twenties. Firm, clear baritone, dutiful and dry, slightly bored after a long night watch, crisp articulation.",
-    "text": "Die Nacht war ruhig. Ein Fuchs, zwei Betrunkene, und einer davon war mein Hauptmann."
+    "instruct": "Native German man, age 27. Lean high baritone with forward hard consonants, clipped Berlin rhythm, alert and never breathy. Sounds bored answering a superior and suddenly loud warning a friend. Natural spoken German, close dry recording, one voice.",
+    "text": "Halt, wer da? Ach, Ihr seid es. Ich mach gleich auf. Gebt die Handschuhe weiter, wenn ihr abgelöst werdet. Ein Stück für die da vorn, wenn Ihr noch eins habt."
+  },
+  "bandit_m": {
+    "instruct": "Native German man, age 35. Narrow reedy tenor with vocal fry on stressed vowels, noticeable Rhineland lilt. Talks fast through gritted teeth, a wary man with an escape route in mind. Natural spoken German, close dry recording, one voice.",
+    "text": "Geht aus dem Weg. Ich will hier genauso schnell weg wie Ihr. Hinten rum! Los, bevor sie uns sehen! Ich hab doch gesagt, ich geh vor."
   },
   "old_f": {
-    "instruct": "Frail German village grandmother, eighty-five years old. Audibly elderly, papery thin, gently wavering and creaking, short uneven breaths. A sharp little smile at the end. Clear, intimate speech.",
-    "text": "Ach, mein Kind, ich habe schon drei Burgherren überlebt. Der erste war der höflichste."
+    "instruct": "Native German woman, age 81. Thin dry elderly alto with uneven tremor, gaps to collect breath inside clauses and startlingly sharp final consonants. A hint of Thuringia. Discreet, intimate gossip told to a single listener. Natural spoken German, close dry recording, one voice.",
+    "text": "Den Peter hätt ich fast nicht erkannt. Wo hat er denn den Bart gelassen? Von wem wisst Ihr denn das? Ach, von der Trude. Kommt, setzt Euch einen Augenblick zu mir."
   },
   "old_m": {
-    "instruct": "Very old German man of ninety, weathered and hoarse. Brittle gravel in a faded, airy voice, slow and stubborn. Audible age, pauses to catch his breath, amused by his own joke.",
-    "text": "Früher war der Winter länger, der Weg steiler und das Bier dünner. Ihr habt es gut, glaubt mir.",
-    "reference": 3
+    "instruct": "Native German man, age 78. Faded chest resonance, cracked upward attacks, breath leaking around a coarse low note. Mild Westphalian vowels, slow to start and stubbornly precise on names. Natural spoken German, close dry recording, one voice.",
+    "text": "Lasst mal, ich komm schon hoch. Wo hab ich denn den Stock? Was ist aus dem alten Weg geworden, wisst Ihr das? Die Wölfe kommen nah ran. Wo sind die Kinder?"
   },
   "child": {
-    "instruct": "German child, a cheeky girl about eight years old. High, bright, clear childlike voice, curious and excited, playful, natural.",
-    "text": "Ich habe einen Frosch gefangen! Er heißt jetzt Konrad, und er darf in meinem Schuh wohnen."
+    "instruct": "Native German girl, age 8. Young girl's clear bell-like speaking voice, small breaths and loose consonants, slight central German colour. Curious, sometimes whispers a secret then forgets to whisper. Natural playground pitch. Natural spoken German, close dry recording, one voice.",
+    "text": "Darf ich mal Eure Hand halten? Bloß bis da vorn. Wenn ich groß bin, werd ich Vogt. Dann schlaf ich auch im Dienst. Mein Frosch sitzt in Vaters Stiefel. Soll ich’s ihm sagen?"
+  },
+  "child_m": {
+    "instruct": "Native German boy, age 10. Boy before voice change, compact low child register, slight nasal buzz and rushed unstressed syllables. Northern intonation. Tries to sound grown up and runs out of breath during explanations. Natural spoken German, close dry recording, one voice.",
+    "text": "Das war schon so, als ich kam! Fragt die Else, die war vor mir da. Ich soll bei meiner Schwester bleiben. Habt Ihr sie gesehen?"
   },
   "monk": {
-    "instruct": "German monk, man in his fifties. Soft, gentle, mellow low voice, serene and patient, speaks slowly and quietly with subtle irony.",
-    "text": "Geduld ist eine Tugend, mein Sohn. Der Klosterkäse braucht auch sechs Monate und beschwert sich nicht."
+    "instruct": "Native German man, age 56. Distinct male soft bass with fine breath noise above a firm low core. Slight southern German long vowels, murmurs almost on one note, gentle upward turns for requests. Private conversation after a long walk. Natural spoken German, close dry recording, one voice.",
+    "text": "Darf ich hier kurz sitzen? Den Weg zurück geh ich allein. Warten wir mit dem Läuten, bis wir wissen, wer fehlt. Ich bräuchte noch einen zweiten Mantel."
   },
   "merchant": {
-    "instruct": "German travelling merchant, man in his forties. Smooth, charming, elegant tenor voice, persuasive, slightly sly, lively melody, medium pace.",
-    "text": "Ein ehrlicher Preis für ehrliche Ware. Und für Euch, weil Ihr so freundlich schaut, sogar noch etwas teurer."
+    "instruct": "Native German man, age 32. Bright thin tenor, quick Viennese vowel slides, cuts off his own questions with a lower confidential offer. Slightly breathless from walking and eager to get an answer. Natural spoken German, close dry recording, one voice.",
+    "text": "Für die Hälfte? Gut, wenn Ihr die Ware selber holt. Könnt Ihr mir ein Stück Brot abtreten? Darf ich fragen, wo Ihr herkommt? Hoffentlich bleibt der Weg offen."
+  },
+  "merchant_f": {
+    "instruct": "Native German woman, age 34. Firm cool mezzo with a small nasal ring and level northern vowels. Low volume, brisk and exact, leaves a conspicuous silence before a number. Looks the listener in the eye. Natural spoken German, close dry recording, one voice.",
+    "text": "Ich geb Euch zwei dafür. Überlegt es Euch, ich bin gleich wieder weg. Erst wüsst ich gern, wer Euch zu mir geschickt hat. Habt Ihr noch was übrig? Ich kenn da eine Familie."
   },
   "noble_f": {
-    "instruct": "German noblewoman in her thirties. Refined, clear, composed mezzo-soprano voice, elegant and self-assured, cool politeness with quiet warmth and wit, measured pace.",
-    "text": "Ihr habt eine bescheidene Burg, mein Herr. Aber bescheidene Burgen haben oft die besseren Köche."
+    "instruct": "Native German woman, age 26. Light upper mezzo with a delicate catching breath and long clear vowels. Careful court German with a faint southern inflection. Speaks politely, then rushes a slightly improper question. Natural spoken German, close dry recording, one voice.",
+    "text": "Dürfte ich kurz mit Euch sprechen? Lieber draußen, wenn es geht. Wenn die Nachtigall anfängt, schlaf ich kein Auge mehr. Und die Verwundeten? Wer kümmert sich um die?"
   },
   "fisher": {
-    "instruct": "German fisherman, man around sixty. Weathered, husky, low voice, laconic and very relaxed, long quiet breaths, dry humour.",
-    "text": "Der See gibt, der See nimmt. Heute hat er meinen Hut genommen. Morgen hole ich mir einen Hecht dafür."
+    "instruct": "Native German man, age 61. Low sandpapery baritone with long quiet gaps and muted attacks. Noticeable coastal German vowel length, sparse almost murmured speech close to the ear, alert to the smallest noise. Natural spoken German, close dry recording, one voice.",
+    "text": "Sachte. Seht Ihr die Kreise da am Ufer? Wenn mir was ins Netz geht, bring ich’s gleich rauf. Sind die Maschen steif, leg ich das Netz ins Wasser."
   },
-  "bandit": {
-    "instruct": "German highway robber, man in his forties. Very rough, gravelly, rasping low voice, scruffy and surly, menacing in a comical way, drawling, a rogue with humour.",
-    "text": "Ihr geht hier nicht vorbei, ohne etwas dazulassen. Ein Beutel wäre schön. Eine Wurst tut es auch."
+  "hunter_f": {
+    "instruct": "Native German woman, age 30. Low close, agile female chest voice, husky edges, restrained breath through the nose. Slight Bavarian consonants, switches from hushed instructions to a single carrying call. Natural spoken German, close dry recording, one voice.",
+    "text": "Still mal. Da drüben, wo das Gras so hoch steht. Seht Ihr den Hasen? Im Frühjahr geh ich oft schon vor dem ersten Vogelruf los."
+  },
+  "apprentice_f": {
+    "instruct": "Native German woman, age 20. Bright high speaking placement with a little rasp as she takes a breath. Fast loose Upper Saxon rhythm. Interrupts herself to correct a detail, candid and eager to be trusted. Natural spoken German, close dry recording, one voice.",
+    "text": "Wartet, ich kann das schon! Ich hab’s gestern mit der Else gemacht. Die Stiefel sind mir zu eng mit den dicken Socken. Die Else hat’s mir gezeigt. Wollt Ihr auch mal?"
   },
   "kunz": {
-    "instruct": "A rowdy German male bandit chief of forty. Loud hoarse rasp with a huge goofy grin, boisterous and thick-headed, gleefully shouting to a castle across a ditch. Big jumps in pitch and an explosive laugh.",
-    "text": "He, ihr da oben! Her mit dem Geld! Und dem Schinken! Ha!"
+    "instruct": "Native German man, age 41. Stocky hoarse upper baritone with blunt open vowels, Franconian colouring. Loud impulses followed by uncertain, lower questions to an accomplice. He means the threat and has lost track of the plan. Natural spoken German, close dry recording, one voice.",
+    "text": "Macht auf! Veit, du hast denen doch gesagt, dass wir kommen? Meine Leute bauen jetzt das Lager um! Nehmt die Geisel zurück, ich verlang auch weniger!"
   },
   "wulf": {
-    "instruct": "Male adult German man around thirty, unmistakably masculine ringing stage tenor with elegant precise diction. An unbearably self-satisfied aristocrat. Warm resonant chest voice, languid boast, laughs delightedly at his own wit.",
-    "text": "Ich bin Ritter Wulf! Der schönste Mann im ganzen Land. Ha!",
-    "reference": 3
+    "instruct": "Native German man, age 31. Ringing clear male tenor, lengthens his name, careful soft r and a poised Austrian lilt. Anxious to be overheard, narrowly avoids sounding hurt when conceding a point. Natural spoken German, close dry recording, one voice.",
+    "text": "Schreibt meinen Namen bitte aus. Ich hab es nicht eilig. Der Schreiber soll her. Wie ich da durch bin, das will ich in der Chronik haben."
   },
   "adelgund": {
-    "instruct": "German countess, woman of sixty, dark low contralto, icy measured disdain. Cutting precise consonants, close, very calm and dangerous. Delighted at a cruel joke, never loud.",
-    "text": "Wie reizend. Ihr habt eine Burg. Noch habt Ihr sie."
+    "instruct": "Native German woman, age 60. Very low female contralto with hard dry onset, no breathy tail, cool high German diction with northern vowels. Speaks quietly at an even pace and cuts short the last word of a decision. Natural spoken German, close dry recording, one voice.",
+    "text": "Lasst mich durch. Ich will die Verwundeten sehen. Ich erkläre Euch die Fehde. Schickt mir jemanden, der für Euch sprechen darf."
   },
   "pankraz": {
-    "instruct": "German male baritone of sixty, heavy round warm plummy vowels, rich throaty old monk singing a blessing. Slow, oily and self-important, with a satisfied little lip smack.",
-    "text": "Ach, mein Kind! Gesegnet sei der Braten. Und die Soße!",
-    "reference": 2
+    "instruct": "Native German man, age 58. Soft thick baritone, rounded cheeks audible in the vowels, slight southern rolling r. Measured ecclesiastical stress interrupted by sudden ordinary, hungry curiosity, a little out of breath. Natural spoken German, close dry recording, one voice.",
+    "text": "Das Geld nehmen wir mit. Ist von dem Braten noch etwas da? Nicht mal einen Platz an Eurer Tafel? Gut, dann bring ich mein Gefolge mit."
   },
   "ottokar": {
-    "instruct": "German man aged sixty, massive iron duke, very deep resonant basso profondo, dark gravel and steel, ominously slow. Clipped commands with long silences. Real menace without shouting.",
-    "text": "Öffnet das Tor. Ich sage es nur einmal. Dann fällt es.",
-    "reference": 1
+    "instruct": "Native German man, age 57. Low iron-edged bass with a dry scrape as the note starts, tight short vowels and spare Brandenburg diction. Very still, speaks in one breath and expects obedience without projecting. Natural spoken German, close dry recording, one voice.",
+    "text": "Ihr habt gut gezielt. Nehmt die Toten mit. Wo Eure Wachen abgelöst werden, weiß ich schon. Wollt Ihr zahlen? Ottokar. Schickt mir die Schlüssel. Ich warte auf Euren Boten."
   },
   "ulrich": {
-    "instruct": "Old German man of seventy-five. Dry reedy weathered voice, precise clipped diction. A deliberate master craftsman, slow, dryly amused by fools.",
-    "text": "Zwei Finger breit. Haargenau. Ich habe nachgemessen.",
-    "reference": 1
+    "instruct": "Native German man, age 72. Narrow papery older male tenor with a small crack as he inhales, dry Swabian consonants. Gives measurements one beat at a time with the mild impatience of an expert. Natural spoken German, close dry recording, one voice.",
+    "text": "Haltet die Schnur straff. So, jetzt schaut an der Kante hoch. Mir fehlt Material. Soll ich Euch noch mal aufschreiben, was?"
   },
   "gerlind": {
-    "instruct": "German woman foreman of forty, chesty bright carrying voice. Fast energetic commands in the open air, earthy warm laugh, cheeky and confident.",
-    "text": "Hoch damit! Noch ein Stück! Ha, geht doch, meine Herren!",
-    "reference": 1
+    "instruct": "Native German woman, age 42. Strong carrying chest mezzo with a rough smile and broadly open Rhineland vowels. Fast practical calls that travel across scaffolding. Warm quiet asides to a trusted worker. Natural spoken German, close dry recording, one voice.",
+    "text": "Mit den Seilen zu mir! Gut, jetzt lasst ihr mich mal ran. Bei den Räubern gibt’s jetzt einen Abort. Darauf hab ich bestanden."
   },
   "anselm": {
-    "instruct": "Young German man in his early twenties. Light airy tender tenor, soft, dreamy and awestruck, a smile of sudden enthusiasm bursting into his voice.",
-    "text": "Seht nur, wie das Licht dort fällt! Genau so soll es sein.",
-    "reference": 1
+    "instruct": "Native German man, age 22. Light airy young male tenor, soft onsets, faint southern vowels and a small pitch break on excitement. Hesitates while picturing the building, then suddenly draws someone into his discovery. Natural spoken German, close dry recording, one voice.",
+    "text": "Stellt Euch mal hierhin, genau hier. Jetzt schaut hoch! Ich glaub, einer von den Räubern wär gern mit auf den Bau gekommen. Darf ich den Plan hier ausbreiten? Wartet, ich halt die Ecke."
   }
 }
