@@ -78,6 +78,8 @@ Der Vogt sagt Euch, für wie viele Mahlzeiten die Speise reicht. Hört auf ihn.
 
 Schmale Kost, ein Kauf am Markt und ein Fischer helfen am schnellsten. Bauern, Müller, Bäcker, Fischer und Holzfäller bleiben immer. Ist der Tisch wieder gedeckt, kommen auch die anderen zurück.
 
+Am Waldrand hilft auch das **Jagdhaus**. Es bringt Wildbret und Felle. Jede Strecke lichtet den Bestand rundum, und je seltener das Wild, desto länger bleibt der Jäger fort. Zwei Jagdhäuser im selben Revier teilen sich dieselben Hirsche. Lasst Ihr den Wald in Ruhe, füllt er sich wieder, im Winter am langsamsten.
+
 Im späten Frühling lesen die Bauern das Wetter. Heißt es *Ist der Mai recht heiß und trocken, kriegt der Bauer kleine Brocken*, dann füllt die Kammern, solange Speise billig ist.
 
 ## Die Linde
@@ -127,10 +129,14 @@ Räuber kommen, wie sie wollen. Ein Herr dagegen schreibt vorher. So verlangt es
 | --- | --- | --- | --- | --- |
 | Kunz Kahlfuß | Wulf von Krähenstein | Adelgund von Dornach | Abt Pankraz | Ottokar der Eiserne |
 
-1. **Der Brief** nennt Tag, Forderung und Heer. Zahlt Ihr, bleibt der Absender daheim. Das nächste Mal verlangt er mehr, und Eure Leute merken sich, dass Ihr nachgegeben habt.
+1. **Der Brief** nennt Tag, Forderung und beide Heere. Vier Antworten sind möglich:
+   * **Zahlen.** Der Absender bleibt daheim. Das nächste Mal verlangt er mehr, und Eure Leute merken sich, dass Ihr nachgegeben habt.
+   * **Tor halten.** Der Vogt ruft rechtzeitig alle Trupps ans Tor.
+   * **Proviantzug abfangen.** Der Vogt schickt Leute auf die Straße, sobald der Zug unterwegs ist.
+   * **Der soll nur kommen.** Ihr sagt nichts zu und führt die Wache selbst. Hat der Vogt sie, stellt er sich trotzdem ans Tor.
 2. **Das Lager.** Kurz vor dem Tag schlägt das Heer an der Straße seine Zelte auf. Dort könnt Ihr es überfallen, solange noch niemand marschiert.
 3. **Der Angriff** gilt dem Burgtor. Ein Teil der Leute sieht sich unterwegs nach leichter Beute um.
-4. **Danach** schreibt er noch einmal. Wer oft genug verliert, schwört **Urfehde**: Er kommt nie wieder und lässt etwas da.
+4. **Danach** schreibt er noch einmal. Der Brief zeigt, wo die Mauer brach, wer gefallen ist, was fehlt und was beim nächsten Mal hülfe. Wer oft genug verliert, schwört **Urfehde**: Er kommt nie wieder und lässt etwas da.
 
 Ehe ein Heer aufbricht, will es frühstücken. Kundschafter melden Euch den **Proviantzug** des Gegners. Nur zwei Trupps begleiten ihn. Fangt Ihr ihn ab, gehört die Ladung Euch, und zwei Trupps seines Heeres kehren um.
 
@@ -148,8 +154,9 @@ Sobald Eure Kammern etwas hergeben, spricht sich das auch bei Leuten herum, die 
 * **Nachtbrenner** kommen im Dunkeln und suchen das Haus, das am weitesten von jeder Wache steht. Wer genau hinsieht, entdeckt ihre Fackeln noch vor dem Alarm. Türme und Posten sehen sie früher als der Hund des Müllers. Brennt es doch, löscht ein Trupp in der Nähe das Dach in Sekunden.
 * **Der Fasshändler** steht mit zwölf Fässern vor dem Tor. Meist verrät eine Kleinigkeit, was darin ist. Ihr könnt ihn hereinlassen, weiterschicken oder in die Fässer schauen. Dafür braucht es einen Trupp am Tor.
 * **Entführer** nehmen Euren Baumeister mit, und jeder Großbau ruht. Zahlt das Lösegeld, befreit ihn aus dem Lager oder wartet ab. Er wird den Räubern erklären, was an ihrer Hütte schief ist, und der Preis fällt mit jeder Stunde.
+* **Wölfe** kommen in schneereichen Wintern aus dem Wald und wollen zu Weidehof oder Kornhof. Ein Trupp vertreibt sie überall, ein Jagdhaus oder ein Wachturm in der Nähe des Stalls ebenso. Der Jäger behält zwei Pelze. Kommt niemand, fehlen danach Vorräte, und der Hof steht eine Minute still.
 
-Eine geschlossene Mauer mit Toren hält Diebe und Nachtbrenner von allem fern, was dahinter steht. Wer ihre Lager übernimmt, hat dort Ruhe. Hat der Vogt die Wache, schickt er bei Alarm selbst einen Trupp.
+Eine geschlossene Mauer mit Toren hält Diebe, Nachtbrenner und Wölfe von allem fern, was dahinter steht. Wer die Lager der Räuber übernimmt, hat dort Ruhe. Hat der Vogt die Wache, schickt er bei Alarm selbst einen Trupp.
 
 Wie hart das alles wird, wählt Ihr beim Aufbruch in ein neues Land: **Gemächlich**, **Ritterlich** oder **Eisern**.
 
