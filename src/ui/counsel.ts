@@ -1,7 +1,8 @@
+import { steward } from './steward'
 import type { App } from '../app'
 import { time, built } from '../state'
 import { buildingTime } from '../realm'
-import { action, can, escape, svg, type Sign } from './icons'
+import { action, can, escape, svg } from './icons'
 import { knows } from './doors'
 import { greatSite, waiting } from './works'
 import { objective } from './panels'
@@ -53,6 +54,8 @@ interface Word {
   label?: string
   act?: string
   urgent?: boolean
+  success?: boolean
+  remark?: boolean
   detail?: string
 }
 
@@ -209,7 +212,7 @@ function errand(a: App, about: string): Pick<Word, 'label' | 'act'> {
 }
 
 /** The first steps are spoken in full. A word of thanks closes each one. */
-function speech(a: App): (Word & { rest: string; remark?: boolean }) | undefined {
+function speech(a: App): (Word & { rest: string }) | undefined {
   const s = a.state,
     r = s.realm,
     remark = !a.net && a.vogt.remark?.text
@@ -244,7 +247,8 @@ function speech(a: App): (Word & { rest: string; remark?: boolean }) | undefined
         label: 'Zeigt mir einen Platz',
         act: 'suggest',
       }
-    if (first && !built(first)) return { say: 'Gut gewählt.', rest: look, label: 'Verstanden', act: 'heard' }
+    if (first && !built(first))
+      return { success: true, say: 'Gut gewählt.', rest: look, label: 'Verstanden', act: 'heard' }
   }
   const need = nextNeed(a)
   if (r.chapter > 0 && a.desk.told < r.chapter && !a.tool && !need?.reason && (need?.index ?? -1) < 0) {
@@ -253,6 +257,7 @@ function speech(a: App): (Word & { rest: string; remark?: boolean }) | undefined
     const say = line.slice(0, stop),
       more = line.slice(stop).trim()
     return {
+      success: true,
       say,
       rest:
         (more && more + ' ') +
@@ -267,14 +272,22 @@ function speech(a: App): (Word & { rest: string; remark?: boolean }) | undefined
   }
 }
 
-const face =
-  '<svg class="steward" viewBox="0 0 44 44" aria-hidden="true"><path class="cap" d="M8 20Q6 8 20 6q15-2 17 9l2 5-9-2q-12-2-18 3Z"/><path class="plume" d="M33 12q8-8 7-10-9 1-13 8Z"/><path class="skin" d="M13 19q8-4 18 0v7q0 9-9 10-9-1-9-10Z"/><path class="beard" d="M13 25q0 14 9 15 9-1 9-15-2 4-5 3-4-2-8 0-3 1-5-3Z"/><path class="ink" d="M17.500 22v1.500M26.500 22v1.500M20 31q2 1.300 4 0"/></svg>'
+/** Match the recorded line while it lasts. The last remark's subject
+ * can linger long after the steward has moved on to the next task. */
+function expression(a: App, word: Word) {
+  const mood = word.remark ? a.vogt.remark?.mood : undefined
+  if (mood === 'solemn' || (word.remark && a.vogt.about === 'plot_escaped')) return 'sad'
+  if (word.urgent || mood === 'urgent' || mood === 'worried' || mood === 'annoyed') return 'stern'
+  if (mood === 'cheerful' || mood === 'proud' || a.state.realm?.feast || word.success) return 'pleased'
+  return 'calm'
+}
 
 export function counsel(a: App) {
   const s = a.state
   if (a.net && !s.banners) return ''
   const words = speech(a)
-  const hunger = hungerCard(a)
+  const word = words ?? lines(a)
+  const hunger = hungerCard(a, !words && (!word.urgent || !!s.realm?.borough.short))
   const alarms = chips(a)
   const chip = plotWord(a) + alarms + hunger + (hunger ? '' : leafLine(a))
   if (words) {
@@ -285,7 +298,7 @@ export function counsel(a: App) {
     return (
       chip +
       '<div class="counsel speaking">' +
-      face +
+      steward(hunger ? 'stern' : expression(a, words)) +
       '<div><b>' +
       escape(words.say) +
       '</b><p>' +
@@ -330,17 +343,14 @@ export function counsel(a: App) {
         .join('') +
       '</div>'
     : ''
-  const word = lines(a)
   if (hunger && (!word.urgent || s.realm?.borough.short)) return chip + counter + score
   if ((!a.settings.tips && !word.urgent) || (a.tool && !word.urgent)) return chip + counter + score
-  const sign: Sign = word.urgent ? 'sword' : 'quill'
   return (
     action(
       word.act!,
       word.say + ' ' + word.label,
-      '<span class="mark">' +
-        svg(sign) +
-        '</span><span class="words"><b>' +
+      steward(expression(a, word)) +
+        '<span class="words"><b>' +
         escape(word.say) +
         '</b> <span>' +
         word.label +

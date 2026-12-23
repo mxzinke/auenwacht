@@ -93,6 +93,7 @@ export class Vogt {
   private said = new Map<string, number>()
   private quiet = 0
   private ends = 0
+  speakingUntil = 0
   private chapter = -1
   private stands: {
     castles: number
@@ -109,6 +110,12 @@ export class Vogt {
     crop?: number
     wild?: { pack: boolean; driven: number; lost: number }
   } = { castles: 0, standing: '', rescued: 0, raid: false, letter: '', minsters: 0 }
+
+  private async say(id: string) {
+    // The recording may start late, be queued or stay silent.
+    const seconds = await speak(id)
+    if (seconds) this.speakingUntil = performance.now() + seconds * 1000
+  }
 
   watch(a: App) {
     const s = a.state,
@@ -131,7 +138,7 @@ export class Vogt {
     if (fresh && r.chapter === 0 && a.desk.told < 0) {
       this.chapter = 0
       this.step = counsel('step_woodcutter')
-      void speak('steward_01').then(() => speak('steward_03'))
+      void this.say('steward_01').then(() => this.say('steward_03'))
       return
     }
     if (fresh && s.tick > 600 && !r.attack && a.desk.told >= r.chapter) return this.tell(counsel('back'), now)
@@ -171,7 +178,7 @@ export class Vogt {
     this.chapter = chapter
     this.step = counsel('step_' + steps[chapter])
     this.remark = undefined
-    if (this.step) void speak(this.step.id)
+    if (this.step) void this.say(this.step.id)
     this.quiet = now + 20000
   }
   private tell(line: Line | undefined, now: number, chat = false) {
@@ -180,7 +187,7 @@ export class Vogt {
     this.about = ''
     this.ends = now + 3500 + line.text.split(' ').length * 380
     this.quiet = this.ends + (chat ? 3 * minute : 6000)
-    void speak(line.id)
+    void this.say(line.id)
   }
   private conditions(a: App, s: State) {
     const r = s.realm!,

@@ -1,3 +1,4 @@
+import { steward } from './steward'
 import type { App } from '../app'
 import { built, type Building } from '../state'
 import { action, cost, goodIcon } from './icons'
@@ -95,7 +96,7 @@ export function goneNote(a: App, b: Building) {
 }
 
 /** A clear card while the place goes hungry, with three ways out that work. */
-export function hungerCard(a: App) {
+export function hungerCard(a: App, showSteward: boolean) {
   const r = a.state.realm,
     m = a.catalog.march
   if (!r || !m || a.net) return ''
@@ -118,7 +119,7 @@ export function hungerCard(a: App) {
     '" role="alert" aria-label="' +
     head +
     '"><header>' +
-    goodIcon(BREAD) +
+    (showSteward ? steward('stern') : goodIcon(BREAD)) +
     '<b>' +
     head +
     '</b><small>' +

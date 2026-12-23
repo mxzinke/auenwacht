@@ -539,6 +539,7 @@ export class Hud {
   }
   paint() {
     if (!this.a.hidden && !this.a.intro) {
+      this.root.classList.toggle('voiced', performance.now() < this.a.vogt.speakingUntil)
       this.rose.draw()
       this.mini.draw()
       this.overlay.draw()

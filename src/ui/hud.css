@@ -277,20 +277,6 @@
   background: var(--glass);
   text-align: left;
 }
-.counsel .mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--veil-2);
-  color: var(--accent);
-}
-.counsel .mark .sign {
-  width: 17px;
-  height: 17px;
-}
 .words b,
 .words span {
   display: block;
@@ -314,7 +300,6 @@
 .counsel.urgent {
   background: rgb(92 34 22 / 0.88);
 }
-.counsel.urgent .mark,
 .counsel.urgent .words span {
   color: #ffd9c4;
 }
@@ -338,30 +323,72 @@
   min-height: 28px;
   font-size: 16px;
 }
+/* Leave room for the building shelf and the orders above it. */
+@media (min-width: 920px) and (min-height: 600px) {
+  #hud:not(.has-panel, .building) #quest {
+    top: auto;
+    bottom: calc(var(--bottom) + var(--dock) + 14px);
+  }
+  #hud:not(.has-panel, .building):has(#quest > *) ~ #toast {
+    left: clamp(50%, 640px, calc(50% + 120px));
+    max-width: min(460px, calc(100vw - 590px));
+  }
+}
+
+/* When he appears in a letter, put his everyday advice away. */
+#quest:has(~ #shade.visible .steward) {
+  visibility: hidden;
+}
+
 .steward {
+  display: inline-block;
   flex: none;
-  width: 52px;
-  height: 52px;
+  width: 44px;
+  aspect-ratio: 1;
+  overflow: hidden;
   border-radius: 50%;
-  background: #3d4c44;
+  border: 2px solid #c8a265;
+  background: #35251a;
+  box-shadow:
+    0 0 0 1px #442e1e,
+    0 2px 6px rgb(23 12 4 / 0.35);
+  vertical-align: middle;
 }
-.steward .cap {
-  fill: #8d3f2c;
+/* The eyes sit near the top quarter of the full bust. */
+.steward > img {
+  display: block;
+  width: 142%;
+  height: 100%;
+  margin-left: -23%;
+  object-fit: cover;
+  object-position: 50% 0;
+  transform-origin: 55% 60%;
 }
-.steward .plume {
-  fill: #f0dfb8;
+.speaking .steward {
+  align-self: flex-start;
+  width: 68px;
 }
-.steward .skin {
-  fill: #e6b88d;
+
+@media (prefers-reduced-motion: no-preference) {
+  .voiced #quest .steward {
+    animation: lamplight 4s ease-in-out infinite;
+  }
+  .voiced #quest .steward img {
+    animation: breathe 4s ease-in-out infinite;
+  }
 }
-.steward .beard {
-  fill: #d9d2c4;
+@keyframes breathe {
+  50% {
+    transform: scale(1.025);
+  }
 }
-.steward .ink {
-  fill: none;
-  stroke: #3b2517;
-  stroke-width: 1.7;
-  stroke-linecap: round;
+@keyframes lamplight {
+  50% {
+    border-color: #efc880;
+    box-shadow:
+      0 0 0 1px #664921,
+      0 0 12px rgb(243 177 80 / 0.48);
+  }
 }
 .countdown {
   display: inline-flex;

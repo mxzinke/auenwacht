@@ -1,3 +1,4 @@
+import { steward } from './steward'
 import { fold } from './folio'
 import { landNames, offers } from './herald'
 import { stories } from '../stories'
@@ -429,7 +430,7 @@ function help(a: App) {
   return (
     title('Rat des Burgvogts', a.intro ? false : 'about') +
     writ(
-      'An die Herrschaft von ' + escape(a.homeName),
+      steward() + 'An die Herrschaft von ' + escape(a.homeName),
       a.state.realm
         ? '<p>Mein Rat? Erst ein Forsthaus am Waldrand. Von schöner Aussicht allein wird kein Balken gerade.</p>'
         : a.state.mode === 'campaign'
@@ -755,7 +756,10 @@ function finish(a: App) {
   }
   return (
     title(draw ? 'Unentschieden' : won ? 'Sieg' : 'Niederlage', false, false) +
-    writ('Der Herold verkündet', '<p>' + escape(story[s.ending]) + '</p>') +
+    writ(
+      steward(draw ? 'calm' : won ? 'pleased' : 'sad') + 'Der Herold verkündet',
+      '<p>' + escape(story[s.ending]) + '</p>'
+    ) +
     '<p class="fine">' +
     modeNames[s.mode] +
     ' · ' +

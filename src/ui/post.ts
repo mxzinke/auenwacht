@@ -1,7 +1,8 @@
+import { steward } from './steward'
 import type { App } from '../app'
 import type { Goods, Kind, State } from '../state'
 import { seasonIndex, type Standing } from '../realm'
-import { action, art, can, cost, describe, escape, goods, svg, symbol, stat } from './icons'
+import { action, can, cost, describe, escape, goods, svg, symbol, stat } from './icons'
 import { descriptions } from './panels'
 import { houseMember, landName } from './names'
 import { errands, reliefOrder, reinforcements } from './fief'
@@ -165,7 +166,7 @@ export function matters(a: App): Matter[] {
       from: 'Der Vogt empfiehlt',
       title: a.catalog.plans.find(p => p.kind === kind)!.name,
       story: text,
-      picture: art(kind),
+      picture: steward(),
       news: true,
       answers: [
         {
@@ -390,7 +391,9 @@ export function letterCard(a: App) {
   const m = a.open.find(m => m.id === a.matter)
   if (!m)
     return (
-      '<div class="parchment"><h2>Schon erledigt</h2><p>Der Vogt legt den Brief zu den Akten.</p><footer>' +
+      '<div class="parchment">' +
+      steward() +
+      '<h2>Schon erledigt</h2><p>Der Vogt legt den Brief zu den Akten.</p><footer>' +
       action('dismiss', 'Weiter', 'Weiter', 'quiet', false, '') +
       '</footer></div>'
     )
@@ -429,7 +432,14 @@ export function letterCard(a: App) {
       .join('') +
     '</div><footer>' +
     (best && m.answers.length > 1
-      ? action('entrust', 'Der Vogt soll entscheiden', svg('quill') + 'Vogt entscheidet', 'quiet', false, '')
+      ? action(
+          'entrust',
+          'Der Vogt soll entscheiden',
+          steward(m.urgent ? 'stern' : 'calm') + 'Vogt entscheidet',
+          'quiet',
+          false,
+          ''
+        )
       : '') +
     (m.id.startsWith('title:')
       ? ''
