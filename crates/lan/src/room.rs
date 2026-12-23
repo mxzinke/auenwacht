@@ -179,6 +179,9 @@ pub struct Room {
     game: Box<dyn Simulation>,
     ledger: Ledger,
     code: String,
+    /// The long password from the guest's link, and that link. The data
+    /// channel joins with it, a typed address trades the code for the link.
+    ticket: Option<(String, String)>,
     /// Platz 0 gehört dem Gastgeber und ist immer belegt.
     seats: [Option<Seat>; SEATS],
     started: bool,
@@ -193,10 +196,31 @@ impl Room {
             game,
             ledger: Ledger::new(),
             code,
+            ticket: None,
             seats,
             started: false,
             failed_joins: HashMap::new(),
         }
+    }
+
+    /// Öffnet den Weg über die https-Seite: `ticket` gilt dann wie die Losung.
+    pub fn admit(&mut self, ticket: String, link: String) {
+        self.ticket = Some((ticket, link));
+    }
+
+    /// Tauscht die getippte Losung gegen den Link zur https-Seite. Zählt
+    /// Fehlversuche wie der Beitritt.
+    pub fn invite(&mut self, code: &str, peer: IpAddr, now: Instant) -> Result<String, ApiError> {
+        self.check_code(code, peer, now)?;
+        self.ticket
+            .as_ref()
+            .map(|(_, link)| link.clone())
+            .ok_or_else(|| {
+                ApiError::new(
+                    StatusCode::NOT_FOUND,
+                    "Der Bote findet keinen Weg. Prüft den Zugang daheim.",
+                )
+            })
     }
 
     /// Rechnet einen Tick weiter, sofern alle Spieler da sind.
@@ -322,7 +346,10 @@ impl Room {
                 "Zu oft die falsche Losung. Wartet eine Minute.",
             ));
         }
-        if secret::normalize_code(code) != self.code {
+        let ticket = self.ticket.as_ref().map(|(ticket, _)| ticket.as_str());
+        let fits = secret::same(&secret::normalize_code(code), &self.code)
+            || ticket.is_some_and(|ticket| secret::same(code, ticket));
+        if !fits {
             let failed = self.failed_joins.entry(peer).or_insert(FailedJoins {
                 count: 0,
                 since: now,
@@ -696,6 +723,30 @@ mod tests {
         assert!(f.room.join(" abc-def ", other, f.now).is_ok());
         f.pass(60);
         assert!(f.join().is_ok());
+    }
+
+    #[test]
+    fn the_link_password_joins_and_a_typed_code_fetches_the_link() {
+        let mut f = Fixture::new();
+        let missing = f.room.invite("ABCDEF", PEER, f.now).unwrap_err();
+        assert_eq!(missing.status, StatusCode::NOT_FOUND);
+        f.room
+            .admit("geheimeslosungswort".into(), "https://x/#gast=1".into());
+        assert_eq!(
+            f.room.invite(" abc-def", PEER, f.now).unwrap(),
+            "https://x/#gast=1"
+        );
+        let wrong = f.room.invite("XXXXXX", PEER, f.now).unwrap_err();
+        assert_eq!(wrong.status, StatusCode::FORBIDDEN);
+        let shouted = f.room.join("GEHEIMESLOSUNGSWORT", PEER, f.now).unwrap_err();
+        assert_eq!(shouted.status, StatusCode::FORBIDDEN);
+        assert_eq!(
+            f.room
+                .join("geheimeslosungswort", PEER, f.now)
+                .unwrap()
+                .side,
+            1
+        );
     }
 
     #[test]

@@ -1,6 +1,9 @@
 //! Gastgeber für Auenwacht-Partien im lokalen Netzwerk. Siehe `README.md`.
 
+mod api;
+mod crypto;
 mod delta;
+mod direct;
 mod error;
 mod network;
 mod room;
@@ -15,6 +18,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 use tokio::time::MissedTickBehavior;
 
+pub use api::{PROTOCOL, edition};
 use axum::serve::ListenerExt;
 use room::Room;
 use server::SharedRoom;
@@ -25,6 +29,26 @@ const PREFERRED_PORT: u16 = 28470;
 const TICK: Duration = Duration::from_millis(100);
 const HINT: &str =
     "Spielt daheim im vertrauten Kreis. Wer mit Euch den Zugang teilt, kann die Briefe mitlesen.";
+/// The game's https page. Guests open it with the room in the fragment.
+const PAGES: &str = "https://mxzinke.github.io/auenwacht/";
+
+/// Base address of the game's pages for guest links. `AUENWACHT_SEITE` points
+/// elsewhere for tests, for example to `http://localhost:4173/`, which
+/// browsers also count as a secure origin.
+pub fn pages() -> String {
+    let given = std::env::var("AUENWACHT_SEITE").unwrap_or_default();
+    let secure = given.starts_with("https://")
+        || given.starts_with("http://localhost:")
+        || given.starts_with("http://127.0.0.1:");
+    if !secure || given.contains(['#', '?', ' ']) || given.len() > 200 {
+        return PAGES.to_owned();
+    }
+    if given.ends_with('/') {
+        given
+    } else {
+        given + "/"
+    }
+}
 
 /// Eine offene Partie. `Drop` schließt den Port und beendet den Server-Thread.
 pub struct Host {
@@ -32,6 +56,8 @@ pub struct Host {
     port: u16,
     code: String,
     host_key: String,
+    /// The guest's link to the https page, if a UDP port could be opened.
+    link: Option<String>,
     stop: Option<oneshot::Sender<()>>,
     thread: Option<JoinHandle<()>>,
 }
@@ -58,16 +84,23 @@ impl Host {
         let code = secret::new_code()?;
         let host_key = secret::new_key()?;
         let game = auenwacht_engine::Game::duel_with(land, seconds, banners);
-        let room = Room::new(
+        let mut room = Room::new(
             Box::new(game),
             code.clone(),
             host_key.clone(),
             Instant::now(),
         );
-        let room = Arc::new(Mutex::new(room));
 
         let (listener, port) = listen()
             .map_err(|_| "Der Bote findet keinen Weg. Prüft den Zugang daheim.".to_owned())?;
+        let gate = direct::Gate::open(&network::lan_addresses(), port)?;
+        let link = gate
+            .as_ref()
+            .map(|gate| format!("{}#gast={}", pages(), gate.token()));
+        if let (Some(gate), Some(link)) = (&gate, &link) {
+            room.admit(gate.password().to_owned(), link.clone());
+        }
+        let room = Arc::new(Mutex::new(room));
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -82,6 +115,7 @@ impl Host {
                     tokio::select! {
                         _ = stopped => {}
                         () = run_clock(&shared) => {}
+                        () = open_gate(gate, shared.clone()) => {}
                         result = serve(listener, shared.clone()) => {
                             if result.is_err() {
                                 eprintln!("Der Herold musste den Zweikampf abbrechen.");
@@ -97,13 +131,14 @@ impl Host {
             port,
             code,
             host_key,
+            link,
             stop: Some(stop),
             thread: Some(thread),
         })
     }
 
-    /// Zugangsdaten als JSON: `{urls, code, hostKey, hint}`. Ohne Netzwerk ist
-    /// `urls` leer.
+    /// Zugangsdaten als JSON: `{urls, code, hostKey, hint, link}`. Ohne
+    /// Netzwerk ist `urls` leer und `link` null.
     pub fn info(&self) -> String {
         let urls: Vec<String> = network::lan_addresses()
             .into_iter()
@@ -114,13 +149,22 @@ impl Host {
             "code": self.code,
             "hostKey": self.host_key,
             "hint": HINT,
+            "link": self.link,
         })
         .to_string()
     }
 
+    /// Link zur https-Seite für den Gastgeber selbst, mit seinem Schlüssel.
+    /// So spielt auch der erste Platz über den Datenkanal, von jedem Gerät im Haus.
+    pub fn host_link(&self) -> Option<String> {
+        self.link
+            .as_ref()
+            .map(|link| format!("{link}:{}", self.host_key))
+    }
+
     /// Wie `POST /api/frame`, nur ohne Umweg über das Netzwerk.
     pub fn frame(&self, request: &str) -> Result<String, String> {
-        server::with_room(&self.room, |room| room.frame(request, Instant::now()))
+        api::with_room(&self.room, |room| room.frame(request, Instant::now()))
             .map_err(|error| error.message)
     }
 
@@ -162,6 +206,15 @@ async fn serve(listener: TcpListener, room: SharedRoom) -> std::io::Result<()> {
         let _ = stream.set_nodelay(true);
     });
     axum::serve(listener, app).await
+}
+
+/// The data channel for guests on the https page. Should it ever end, HTTP
+/// and the clock carry on.
+async fn open_gate(gate: Option<direct::Gate>, room: SharedRoom) {
+    if let Some(gate) = gate {
+        gate.run(room).await;
+    }
+    std::future::pending().await
 }
 
 /// Taktet die Partie. Nach einem Aussetzer, etwa im Ruhezustand, holt sie die

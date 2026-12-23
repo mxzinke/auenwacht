@@ -27,6 +27,7 @@ import {
   desktop,
 } from './engine'
 import type { DirectGame, Letter } from './letters'
+import { Gate, forget, invitation, type Ticket } from './gate'
 import { Edition } from './edition'
 import { Cadence } from './cadence'
 import { Input } from './input'
@@ -117,6 +118,10 @@ export class App {
   status: Frame['status'] | 'disconnected' = 'waiting'
   side = 0
   room = false
+  /** The invitation from the link of a host in the same house. */
+  ticket?: Ticket
+  /** Why the way to that host failed, in one sentence. */
+  gateError = ''
   intro = false
   hasChronicle = false
   /** Whether the next fresh realm is a quiet one. */
@@ -298,8 +303,20 @@ export class App {
     progress(1, 'Die Chronik wird geöffnet')
     await nextPaint()
     this.room = await inRoom()
-    const prev = this.room ? LanGame.resume() : null
-    if (prev) {
+    const invited = this.room ? null : invitation()
+    if (invited) this.room = true
+    const prev = this.room && !invited ? LanGame.resume() : null
+    if (invited) {
+      try {
+        if ('error' in invited) throw Error(invited.error)
+        this.ticket = invited.ticket
+        await this.enterGate()
+      } catch (e) {
+        await this.solo('campaign')
+        this.gateError = error(e)
+        this.modal = 'gate'
+      }
+    } else if (prev) {
       try {
         await this.connect(prev)
       } catch {
@@ -501,6 +518,32 @@ export class App {
       }
     })
   }
+  private async enterGate() {
+    const gate = new Gate(this.ticket!)
+    try {
+      await this.connect(await LanGame.enter(gate))
+    } catch (e) {
+      gate.close()
+      throw e
+    }
+  }
+  private async retryGate() {
+    if (!this.ticket || this.busy || this.net) return
+    await this.transition(async () => {
+      try {
+        await this.enterGate()
+      } catch (e) {
+        this.gateError = error(e)
+        this.modal = 'gate'
+      }
+    })
+  }
+  /** Back to the ordinary game of this browser, with its own chronicle. */
+  private home() {
+    forget()
+    passage.free = true
+    location.replace(location.pathname + location.search)
+  }
   private foldLetters() {
     this.draft++
     this.letter?.close()
@@ -578,6 +621,10 @@ export class App {
     })
   }
   private async leave() {
+    if (this.ticket) {
+      await this.net?.close()
+      return this.home()
+    }
     await this.transition(async () => {
       await this.net?.close()
       await this.solo('realm', read(AUTO) ?? undefined)
@@ -2087,6 +2134,18 @@ export class App {
         break
       case 'host':
         await this.host()
+        break
+      case 'gate':
+        if (v === 'retry') await this.retryGate()
+        else this.home()
+        break
+      case 'link':
+        try {
+          await navigator.clipboard.writeText(this.net?.host?.link ?? '')
+          this.hud.notify('Der Link ist abgeschrieben. Schickt ihn Eurem Gast.')
+        } catch {
+          this.hud.notify('Die Abschrift misslang. Zeigt dem Gast das Zeichen.', true)
+        }
         break
       case 'leave':
         await this.leave()

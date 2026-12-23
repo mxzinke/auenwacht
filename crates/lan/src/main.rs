@@ -75,16 +75,27 @@ fn main() -> Result<(), String> {
     if !host.has_website() {
         println!("Der Einladung fehlen Seiten. Holt Euch eine vollständige Ausgabe.\n");
     }
-    println!(
-        "Für den Herrn von Auenwacht · Behaltet diesen Brief für Euch\n  {}\n",
-        host.local_url()
-    );
-    println!("Für Euren Gast in Rotenfels");
-    for url in info["urls"].as_array().into_iter().flatten() {
-        println!("  {}", url.as_str().unwrap_or_default());
+    // Both seats can play from any device in the house over the https page.
+    // The local address is for a browser on this very machine.
+    println!("Für den Herrn von Auenwacht · Behaltet diesen Brief für Euch");
+    if let Some(link) = host.host_link() {
+        println!("  {link}");
     }
-    if info["urls"].as_array().is_none_or(Vec::is_empty) {
-        println!("  Der Bote findet keine Anschrift. Prüft den Zugang daheim.");
+    println!("  Auf diesem Rechner: {}\n", host.local_url());
+    println!("Für Euren Gast in Rotenfels");
+    match info["link"].as_str() {
+        Some(link) => println!("  {link}"),
+        None => println!("  Der Bote findet keine Anschrift. Prüft den Zugang daheim."),
+    }
+    let typed: Vec<&str> = info["urls"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|url| url.as_str())
+        .map(|url| url.trim_start_matches("http://").trim_end_matches('/'))
+        .collect();
+    if !typed.is_empty() {
+        println!("  Oder getippt: {}", typed.join(" · "));
     }
     println!("  Losung · {}\n", info["code"].as_str().unwrap_or_default());
     println!("{}", info["hint"].as_str().unwrap_or_default());

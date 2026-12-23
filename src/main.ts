@@ -10,6 +10,8 @@ import './ui/weather.css'
 import './ui/touch.css'
 
 async function start() {
+  // A typed address of a host leads to http://, where WebGPU never works.
+  if (!window.isSecureContext && location.protocol === 'http:' && (await (await import('./gate')).porch())) return
   await (await import('./world/device')).measure()
   if (new URLSearchParams(location.search).has('probe')) return (await import('./probe')).probe()
   const { App } = await import('./app')

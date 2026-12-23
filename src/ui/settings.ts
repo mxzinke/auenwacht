@@ -36,6 +36,7 @@ export type Dialog =
   | 'exchange'
   | 'match'
   | 'join'
+  | 'gate'
   | 'finish'
   | 'restore'
   | 'parting'

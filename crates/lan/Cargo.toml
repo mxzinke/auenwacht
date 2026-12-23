@@ -9,13 +9,23 @@ description = "Local network host for Auenwacht duels"
 
 [dependencies]
 auenwacht-engine = { path = "../engine" }
+aes = "0.9"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+# DTLS for the data channel. Only the pure Rust backend: no C code to cross-compile.
+dimpl = { version = "0.9", default-features = false, features = ["rust-crypto"] }
 getrandom = "0.4"
+hmac = "0.13"
 if-addrs = "0.16"
 mime_guess = "2"
+p256 = { version = "0.14", features = ["ecdsa", "pkcs8"] }
 rust-embed = { version = "8.14", features = ["debug-embed", "mime-guess"], optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
+sha1 = "0.11"
+sha2 = "0.11"
+# WebRTC data channels for guests on the game's https page. Its own crypto
+# features pull in aws-lc through dimpl 0.9, so src/rtc/crypto.rs plugs in RustCrypto.
+str0m = { version = "0.26", default-features = false }
 tokio = { version = "1", features = ["macros", "net", "rt", "signal", "sync", "time"] }
 tower-http = { version = "0.6", features = ["timeout"] }
 

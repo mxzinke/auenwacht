@@ -587,7 +587,7 @@ function lan(a: App) {
         '<p>Ihr tragt eine Einladung bei Euch. Nennt dem Torwächter die Losung des Gastgebers.</p>'
       ) +
       '<div class="row">' +
-      button('dialog:join', 'Zum Tor', true) +
+      button(a.ticket ? 'dialog:gate' : 'dialog:join', 'Zum Tor', true) +
       '</div>'
     )
   if (!desktop && a.modal !== 'invite') {
@@ -640,19 +640,37 @@ function lan(a: App) {
 }
 
 const seals = new Map<string, string>()
+function seal(text: string) {
+  if (!seals.has(text)) {
+    const q = qr(0, 'M')
+    q.addData(text)
+    q.make()
+    seals.set(text, q.createSvgTag({ cellSize: 4, margin: 16, scalable: true }))
+  }
+  return seals.get(text)!
+}
 function address(url: string) {
   // The mark contains only the address. It never includes a seat key or the invitation word.
-  if (!seals.has(url)) {
-    const q = qr(0, 'M')
-    q.addData(url)
-    q.make()
-    seals.set(url, q.createSvgTag({ cellSize: 4, margin: 16, scalable: true }))
-  }
   return (
     '<div class="address"><span class="cipher" aria-hidden="true">' +
-    seals.get(url) +
+    seal(url) +
     '</span><span>Zur Gegenburg<b>' +
     escape(url) +
+    '</b></span></div>'
+  )
+}
+/** The guest's camera opens the game's https page with the way here in the
+ * fragment. The mark is the invitation itself. Typed, the short address and
+ * the code lead to the same page. */
+function gateway(link: string, urls: string[]) {
+  const short = urls.map(u => u.replace(/^http:\/\//, '').replace(/\/$/, ''))
+  return (
+    '<div class="address"><span class="cipher wide" aria-hidden="true" data-link="' +
+    escape(link) +
+    '">' +
+    seal(link) +
+    '</span><span>Mit der Kamera öffnen oder tippen<b>' +
+    short.map(escape).join('<br>') +
     '</b></span></div>'
   )
 }
@@ -689,13 +707,21 @@ function match(a: App) {
   if (host && (waiting || a.status === 'paused'))
     html += writ(
       'An den Gast von ' + escape(stronghold(a.state, 1)),
-      host.urls.length
-        ? '<p>Folgt der Anschrift und nennt dem Torwächter die Losung.</p>' +
+      host.link
+        ? gateway(host.link, host.urls) +
+            '<p class="password">Die Losung lautet <b>' +
+            escape(host.code) +
+            '</b></p>' +
+            '<div class="row">' +
+            button('link:copy', 'Link abschreiben', false, 'book') +
+            '</div>'
+        : host.urls.length
+          ? '<p>Folgt der Anschrift und nennt dem Torwächter die Losung.</p>' +
             host.urls.map(address).join('') +
             '<p class="password">Die Losung lautet <b>' +
             escape(host.code) +
             '</b></p>'
-        : '<p>Der Bote findet keinen Weg. Prüft, ob Ihr beide daheim denselben Zugang nutzt. Öffnet die Burg dann aufs Neue.</p>',
+          : '<p>Der Bote findet keinen Weg. Prüft, ob Ihr beide daheim denselben Zugang nutzt. Öffnet die Burg dann aufs Neue.</p>',
       true,
       a.homeName
     )
@@ -871,6 +897,15 @@ export function dialog(a: App) {
         button('dismiss', 'Alleine spielen') +
         '</div>'
       )
+    case 'gate':
+      return (
+        title('Am Tor von Rotenfels', false, false) +
+        writ('Der Bote kehrt um', '<p>' + escape(a.gateError) + '</p>', false) +
+        '<div class="row">' +
+        button('gate:retry', 'Erneut versuchen', true) +
+        button('gate:home', 'Alleine spielen') +
+        '</div>'
+      )
     case 'finish':
       return finish(a)
     case 'surrender':
@@ -884,7 +919,9 @@ export function dialog(a: App) {
     case 'exit':
       return !a.net?.host && !a.net?.direct
         ? title('Burg verlassen?') +
-            '<p>Mit der Losung könnt Ihr zurückkehren, solange die Tore offen stehen.</p><div class="row">' +
+            (a.net?.gated
+              ? '<p>Mit dem Einladungsbrief könnt Ihr zurückkehren, solange die Tore offen stehen.</p><div class="row">'
+              : '<p>Mit der Losung könnt Ihr zurückkehren, solange die Tore offen stehen.</p><div class="row">') +
             button('dismiss', 'Zurück') +
             button('leave', 'Verlassen', true) +
             '</div>'

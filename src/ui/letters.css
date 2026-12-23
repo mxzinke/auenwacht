@@ -171,6 +171,9 @@
   width: 108px;
   mix-blend-mode: multiply;
 }
+.cipher.wide {
+  width: 168px;
+}
 .cipher svg {
   display: block;
   width: 100%;
