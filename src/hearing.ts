@@ -6,6 +6,7 @@ import type { World } from './world/world'
 import type { Near, Source, Voice } from './soundings'
 import { din, type Task } from './world/masons'
 import { progress } from './world/siteplan'
+import { ear, relate } from './space'
 
 /** Tools in people.ts swing with sin(t * 4.8 + n) and strike where the sine falls through zero. */
 const SWING = 4.8
@@ -37,17 +38,17 @@ export interface Surroundings {
   wind: number | null
   /** 0 with the nose in the grass, 1 up with the hawks. */
   height: number
+  /** Snow lies on the ground and swallows the echo. */
+  winter: boolean
 }
 
-/** Sound follows the part of the world the player is looking at. The
- * right-hand direction is the same one as in the camera pan function.
+/** Sound follows the part of the world the player is looking at, heard from the ear in space.ts.
+ * Each kind of source keeps its loudest member, with its place, so the space can put it there.
  * `tick` includes the fraction since the last step and `pace` is the speed of
  * the game, so that hammers ring when they land. */
 export function hearing(world: World, s: State, tick = s.tick, pace = 1, angle = 0.7) {
-  const { x, z, yaw, distance } = world.view
-  const side = Math.cos(yaw),
-    front = Math.sin(yaw)
-  const height = Math.max(0, distance - 18) * 0.293
+  const { x, z, distance } = world.view
+  const listener = ear(world.view)
   const near: Near = {}
   const now = performance.now()
   const add = (
@@ -59,13 +60,11 @@ export function hearing(world: World, s: State, tick = s.tick, pace = 1, angle =
     work?: Source['work'],
     left = Infinity
   ) => {
-    const a = p[0] - x,
-      b = p[1] - z
-    const radius = Math.hypot(a, b, height)
-    if (radius > reach) return
-    const gain = volume * (1 - clamp((radius - 1.6) / (reach - 1.6))) ** 1.44
+    const { r, side } = relate(listener, p)
+    if (r > reach) return
+    const gain = volume * (1 - clamp((r - 1.6) / (reach - 1.6))) ** 1.44
     if (gain < 0.012 || (near[voice]?.gain ?? 0) >= gain) return
-    near[voice] = { gain, pan: clamp((side * a - front * b) / Math.max(4, distance * 0.37), -0.9, 0.9), work }
+    near[voice] = { gain, pan: clamp(side * 1.2, -0.9, 0.9), work, at: p, reach, loud: volume }
     if (worker < 0 || pace <= 0) return
     const turn = 2 * Math.PI
     const phase = (((Math.PI - tick * 0.1 * SWING - worker) % turn) + turn) % turn
@@ -91,7 +90,7 @@ export function hearing(world: World, s: State, tick = s.tick, pace = 1, angle =
       if (!built(b)) return
       switch (kind) {
         case 'market':
-          add(town.hunger >= 3 ? 'lean' : 'market', b.at, 24)
+          add(town.hunger >= 3 ? 'lean' : 'market', b.at, 30)
           break
         case 'church':
         case 'minster':
@@ -179,7 +178,8 @@ export function hearing(world: World, s: State, tick = s.tick, pace = 1, angle =
     }
   // Sample the metre grid on a set of rings. This also covers lakes in
   // the March and ponds in the forest, far from the old bridge.
-  const land = world.landscape
+  const land = world.landscape,
+    height = Math.max(0, distance - 18) * 0.293
   let river = 0,
     trees = 0,
     wet = 0,
@@ -215,6 +215,7 @@ export function hearing(world: World, s: State, tick = s.tick, pace = 1, angle =
     snow: winter ? falling : 0,
     wind: realm?.sky ? realm.sky.wind / 100 : null,
     height: clamp((distance - 14) / 70),
+    winter,
   }
   return { near, river, battle, around }
 }

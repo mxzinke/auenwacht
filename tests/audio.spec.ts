@@ -1,9 +1,13 @@
-import { readdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { build } from 'rolldown'
+import type { Page } from '@playwright/test'
 import script from '../src/folk/lines.json' with { type: 'json' }
 import durations from '../src/voices.json' with { type: 'json' }
 import sounds from '../src/sounds.json' with { type: 'json' }
 import { expect, test } from '@playwright/test'
 import { hearing, mischief, weapon } from '../src/hearing'
+import { CAP, SHARP } from '../src/space'
 import { Takes } from '../src/recordings'
 import { choose } from '../src/folk/lines'
 import type { World } from '../src/world/world'
@@ -161,4 +165,180 @@ test('Klang · Textbuch, Laufzeiten und Aufnahmen sind vollständig', () => {
   expect(names('voice')).toEqual(voices)
   const families = new Set(Object.values(sounds.shots).map(shot => shot.file))
   expect(names('sound')).toEqual([...Object.keys(sounds.beds), ...families].sort())
+})
+
+// ——— Raumklang: scenes rendered offline in the browser, measured without loudspeakers ———
+
+type Stage = typeof import('./klang/stage')
+test.describe('Raumklang', () => {
+  test.describe.configure({ mode: 'serial' })
+  let page: Page
+  const stage = <K extends keyof Stage>(name: K, ...args: Parameters<Stage[K]>) =>
+    page.evaluate(
+      ([name, args]) =>
+        (window as unknown as { Stage: Record<string, (...a: unknown[]) => unknown> }).Stage[name](...args),
+      [name, args] as const
+    ) as Promise<Awaited<ReturnType<Stage[K]>>>
+
+  test.beforeAll(async ({ browser }) => {
+    const { output } = await build({
+      input: 'tests/klang/stage.ts',
+      write: false,
+      logLevel: 'silent',
+      output: { format: 'iife', name: 'Stage' },
+    })
+    page = await browser.newPage()
+    await page.setContent('<!doctype html><title>Klang</title>')
+    await page.addScriptTag({ content: output[0].code })
+    const shots = [
+      'anvil',
+      'anvilTap',
+      'babble',
+      'hammer',
+      'hen',
+      'hoof',
+      'command',
+      'sword',
+      'shield',
+      'thud',
+      'shot',
+    ]
+    const files: Record<string, string> = {}
+    for (const shot of shots) {
+      const file = sounds.shots[shot as keyof typeof sounds.shots].file
+      files[file] ??= readFileSync(`public/sound/${file}.mp3`).toString('base64')
+    }
+    for (const bed of ['wind', 'murmur']) files[bed] = readFileSync(`public/sound/${bed}.mp3`).toString('base64')
+    files.steward_01 = readFileSync('public/voice/steward_01.mp3').toString('base64')
+    await page.evaluate(files => (window as unknown as { Stage: Stage }).Stage.load(files), files)
+  })
+  test.afterAll(() => page?.close())
+
+  test('Links bleibt links und rechts bleibt rechts, mit Kopfhörern wie mit Lautsprechern', async () => {
+    const heard = await stage('sides')
+    console.log('Seiten', JSON.stringify(heard))
+    for (const ear of ['speakers', 'phones']) {
+      const { left, middle, right } = {
+        left: heard[ear + ' left'],
+        middle: heard[ear + ' middle'],
+        right: heard[ear + ' right'],
+      }
+      expect(left.left - left.right).toBeGreaterThan(6)
+      expect(right.right - right.left).toBeGreaterThan(6)
+      expect(Math.abs(middle.left - middle.right)).toBeLessThan(1)
+    }
+  })
+
+  test('Mit der Entfernung leiser und dumpfer', async () => {
+    const steps = await stage('distances')
+    console.log('Entfernung', JSON.stringify(steps))
+    for (let i = 1; i < steps.length; i++) {
+      expect(steps[i].level).toBeLessThanOrEqual(steps[i - 1].level + 0.3)
+      expect(steps[i].bright).toBeLessThan(steps[i - 1].bright)
+    }
+    // From 12 to 24 m the law of a point source, about 6 dB, measured below 1 kHz where air takes nothing.
+    const [, , twelve, twentyFour, far] = steps
+    expect(twelve.low - twentyFour.low).toBeGreaterThan(4.5)
+    expect(twelve.low - twentyFour.low).toBeLessThan(7.5)
+    expect(twelve.level - far.level).toBeGreaterThan(12)
+    expect(steps[0].bright - far.bright).toBeGreaterThan(10)
+  })
+
+  test('Aus der Höhe Wind und Gemurmel, beim Anflug einzelne Stimmen und Hämmer', async () => {
+    const h = await stage('heights')
+    console.log('Anflug', JSON.stringify(h))
+    expect(h.single.bottom - h.single.top).toBeGreaterThan(12)
+    expect(h.murmur.top).toBeGreaterThan(h.single.top + 6)
+    expect(h.murmur.bottom - h.murmur.top).toBeLessThan(12)
+    expect(h.wind.top - h.wind.bottom).toBeGreaterThan(6)
+  })
+
+  test('Hinter der Kamera und hinter einem Haus gedämpft', async () => {
+    const s = await stage('shelter')
+    console.log('Abschirmung', JSON.stringify(s))
+    expect(s.behind.level).toBeLessThan(s.front.level - 1.5)
+    expect(s.behind.bright).toBeLessThan(s.front.bright - 2)
+    expect(s.hidden.muffle).toBeGreaterThan(0.4)
+    expect(s.hidden.level).toBeLessThan(s.open.level - 2.5)
+    expect(s.hidden.bright).toBeLessThan(s.open.bright - 6)
+  })
+
+  test('Hall in der Gasse und im Burghof, keiner auf der Wiese, im Schnee trockener', async () => {
+    const r = await stage('rooms')
+    console.log('Raum', JSON.stringify(r))
+    expect(r.meadow.room).toBe(0)
+    // Energy of the room against the direct knock, in dB.
+    expect(r.meadow.tail).toBeLessThan(-80)
+    expect(r.lane.tail).toBeGreaterThan(-20)
+    expect(r.yard.tail).toBeGreaterThan(r.lane.tail)
+    expect(r['lane in snow'].tail).toBeLessThan(r.lane.tail - 3)
+  })
+
+  test('Spricht der Vogt, tritt der Rest sanft zurück, bei Bauern weniger', async () => {
+    const d = await stage('ducking')
+    console.log('Ducking', JSON.stringify(d))
+    expect(d.lord).toBeGreaterThan(5)
+    expect(d.villager).toBeGreaterThan(1.5)
+    expect(d.villager).toBeLessThan(d.lord - 1.5)
+    expect(Math.abs(d.back)).toBeLessThan(0.5)
+    expect(d.fade).toBeGreaterThan(0.1)
+    expect(d.step).toBeLessThan(1.5)
+  })
+
+  test('Feste Obergrenze, die Nächsten gewinnen, ein Haufen gleicher Hiebe bleibt eine Quelle', async () => {
+    const c = await stage('crowd')
+    console.log('Obergrenze', JSON.stringify(c))
+    expect(c.cap).toBe(CAP)
+    expect(c.most).toBeLessThanOrEqual(CAP)
+    expect(c.heads).toBeLessThanOrEqual(SHARP)
+    expect(c.sharpLasting).toBe(0)
+    expect(c.weakestHeard).toBeGreaterThanOrEqual(c.loudestDropped)
+    expect(c.crowd.started).toBe(1)
+    expect(c.crowd.joined).toBe(29)
+    expect(c.crowd.louder).toBeLessThan(4.5)
+  })
+
+  test('Verdrängen und Zurückkehren ohne Knacken', async () => {
+    const f = await stage('fades')
+    console.log('Blenden', JSON.stringify(f))
+    expect(f.pushed).toBeLessThan(f.open - 30)
+    expect(Math.abs(f.back - f.open)).toBeLessThan(1)
+    // A 330 Hz tone moves at most 4.3 % of its peak per sample; a click jumps by far more.
+    expect(f.jump).toBeLessThan(0.08)
+  })
+
+  test('Die Kamera dreht sich schnell, der Ton knistert nicht', async () => {
+    const t = await stage('turns')
+    console.log('Drehen', JSON.stringify(t))
+    expect(t.speakers).toBeLessThan(0.08)
+    expect(t.phones).toBeLessThan(0.08)
+  })
+
+  test('Kosten je Sekunde Klang', async () => {
+    const ms = await stage('cost')
+    console.log('Kosten (ms je s Klang)', JSON.stringify(ms))
+    // Places set once a frame cost far less than gliding ones; one room far less than four.
+    expect(ms['equalpower live']).toBeLessThan(ms['equalpower glide'])
+    expect(ms['HRTF live']).toBeLessThan(ms['HRTF glide'])
+    expect(ms.room1).toBeLessThan(ms.rooms4)
+  })
+
+  test('Hörproben', async () => {
+    test.setTimeout(300000)
+    const folder = process.env.PROBEN ?? test.info().outputPath()
+    mkdirSync(folder, { recursive: true })
+    const save = (name: string, probe: { wav: string }) =>
+      writeFileSync(join(folder, name + '.wav'), Buffer.from(probe.wav, 'base64'))
+    save('schmied-wandert-kopfhoerer', await stage('smith', true))
+    save('schmied-wandert-lautsprecher', await stage('smith', false))
+    save('anflug-markt-kopfhoerer', await stage('approach', true))
+    save('anflug-markt-lautsprecher', await stage('approach', false))
+    save('reitertrupp-kopfhoerer', await stage('riders', true))
+    save('reitertrupp-lautsprecher', await stage('riders', false))
+    const fight = await stage('battle', true)
+    console.log('Gefecht', JSON.stringify(fight.stats))
+    save('gefecht-kopfhoerer', fight)
+    save('vogt-spricht', await stage('steward'))
+    expect(fight.stats.started).toBeLessThan(fight.stats.joined)
+  })
 })

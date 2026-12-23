@@ -743,6 +743,7 @@ export class App {
     this.sound.mix(this.settings.mix)
     this.sound.setEnabled(this.settings.sound)
     this.sound.setMusic(this.settings.music)
+    this.sound.setPhones(this.settings.phones)
   }
   private accept(s: State) {
     const old = this.state,
@@ -955,6 +956,8 @@ export class App {
     this.folk.frame()
     if (this.vogt.hush(now) || plotHush(now)) this.hud.draw()
     this.hud.paint()
+    // The ear follows look and tilt every frame; what there is to hear is gathered four times a second.
+    if (this.settings.sound) this.sound.hear(w.view)
     if (this.settings.sound && now - this.lastListen > 245) {
       const { near, river, battle, around } = hearing(w, s, tick, speed, sun.angle)
       this.lastListen = now
@@ -968,7 +971,7 @@ export class App {
       x = at[0] - v.x,
       z = at[1] - v.z
     const pan = clamp(((x * Math.cos(v.yaw) - z * Math.sin(v.yaw)) / v.distance) * 1.8, -1, 1)
-    void this.sound.speak(id, { pan, distance: Math.hypot(x, z) + v.distance * 0.5 })
+    void this.sound.speak(id, { pan, distance: Math.hypot(x, z) + v.distance * 0.5, at })
   }
   async command(cmd: Command): Promise<boolean> {
     if (this.busy) return false
@@ -2116,6 +2119,10 @@ export class App {
         this.sound.cue('ready')
         break
       }
+      case 'ear':
+        this.settings.phones = v === 'phones'
+        this.applySound()
+        break
       case 'full':
         try {
           await frameOf.whole(!frameOf.shown)
@@ -2135,7 +2142,8 @@ export class App {
         this.paint(this.settings.auto ? suggested() : (v as Quality))
         break
     }
-    if (['tips', 'calm', 'quality', 'land', 'truce', 'rules', 'sound', 'music'].includes(key)) persist(this.settings)
+    if (['tips', 'calm', 'quality', 'land', 'truce', 'rules', 'sound', 'music', 'ear'].includes(key))
+      persist(this.settings)
     this.hud.draw()
   }
 }

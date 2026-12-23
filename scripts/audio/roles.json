@@ -1,8 +1,4 @@
 {
-  "steward": {
-    "instruct": "Elderly man in his late sixties, native German speaker. Deep, warm, slightly gravelly baritone. Calm, unhurried and kind storyteller, like a trusted old castle steward talking by the fire, with a hint of dry humour. Clear, natural pronunciation, close and intimate.",
-    "text": "Willkommen daheim, Herr. Das Dach ist noch dicht, und der Keller ist noch trocken. Mehr darf man von einem alten Turm nicht verlangen."
-  },
   "farmer_m": {
     "instruct": "German farmer, man in his forties. Earthy, broad, sturdy low voice, rustic and good-natured, a little hoarse from fresh air. Relaxed pace, plain speaking, amused.",
     "text": "Der Acker fragt nicht, ob ich Rückenschmerzen habe. Der Acker fragt nur, wann ich endlich wiederkomme."
