@@ -40,7 +40,7 @@ const POSTS: usize = 400;
 /// Gates closer together than this only invite thieves.
 const APART: f32 = 9.;
 
-fn crosses(a: Point, b: Point, c: Point, d: Point) -> bool {
+pub(crate) fn crosses(a: Point, b: Point, c: Point, d: Point) -> bool {
     let turn = |p: Point, q: Point, r: Point| {
         (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
     };

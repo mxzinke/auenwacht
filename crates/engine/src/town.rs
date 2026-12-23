@@ -526,30 +526,12 @@ impl Town {
             }
             return Err("Baut zuerst ein Wohnhaus.".into());
         }
-        if kind.needs_worker() && !kind.feeds() && self.starving() {
+        // The quarry stays open: without its stone there is no way out of a
+        // hungry first winter.
+        if kind.needs_worker() && !kind.feeds() && kind != Kind::Quarry && self.starving() {
             return Err("In einen hungernden Ort zieht niemand. Sorgt zuerst für Speise.".into());
         }
-        let rich = match kind {
-            Kind::Mine => ground.near(at, ORE, 7),
-            Kind::Woodcutter => ground.near(at, WOODS, 5),
-            Kind::Quarry => ground.near(at, ROCK, 7),
-            Kind::Farm | Kind::Hops | Kind::Sheepfold => ground.near(at, FIELD, 4),
-            Kind::Sawmill | Kind::Brewery => ground.near(at, WATER, 7),
-            Kind::Vineyard => ground.sunny(at),
-            _ => false,
-        };
-        if kind == Kind::Fisher && !ground.landing(at, bearing) {
-            return Err("Der Steg muss aufs Wasser zeigen.".into());
-        }
-        if kind == Kind::Hunter && !ground.near(at, WOODS, 6) {
-            return Err("Jäger brauchen Wald binnen sechs Schritt.".into());
-        }
-        if kind == Kind::Mine && !rich {
-            return Err("Wählt einen Platz binnen sieben Schritt um eine Erzader.".into());
-        }
-        if kind == Kind::Tannery && !ground.near(at, WATER, 9) {
-            return Err("Gerber brauchen Wasser binnen neun Schritt. Die Nachbarn wünschen sich noch mehr davon.".into());
-        }
+        let rich = suits(kind, at, ground, bearing)?;
         if kind == Kind::Stable && self.buildings.iter().flatten().any(|b| b.kind == kind) {
             return Err("Ein Marstall versorgt alle Reiter.".into());
         }
@@ -1072,6 +1054,36 @@ pub fn travel_time(path: &[Point], paving: &[Vec<Point>]) -> u32 {
     ((distance * 2. + unpaved_length(path, paving)) / 3. / 0.16 - 0.0001)
         .ceil()
         .max(1.) as u32
+}
+
+/// What a trade asks of the land around it. Tells whether the work goes
+/// faster here than elsewhere.
+pub(crate) fn suits(kind: Kind, at: Point, ground: &Ground, bearing: f32) -> Result<bool, String> {
+    let rich = match kind {
+        Kind::Mine => ground.near(at, ORE, 7),
+        Kind::Woodcutter => ground.near(at, WOODS, 5),
+        Kind::Quarry => ground.near(at, ROCK, 7),
+        Kind::Farm | Kind::Hops | Kind::Sheepfold => ground.near(at, FIELD, 4),
+        Kind::Sawmill | Kind::Brewery => ground.near(at, WATER, 7),
+        Kind::Vineyard => ground.sunny(at),
+        _ => false,
+    };
+    if kind == Kind::Fisher && !ground.landing(at, bearing) {
+        return Err("Der Steg muss aufs Wasser zeigen.".into());
+    }
+    if kind == Kind::Hunter && !ground.near(at, WOODS, 6) {
+        return Err("Jäger brauchen Wald binnen sechs Schritt.".into());
+    }
+    if kind == Kind::Mine && !rich {
+        return Err("Wählt einen Platz binnen sieben Schritt um eine Erzader.".into());
+    }
+    if kind == Kind::Tannery && !ground.near(at, WATER, 9) {
+        return Err(
+            "Gerber brauchen Wasser binnen neun Schritt. Die Nachbarn wünschen sich noch mehr davon."
+                .into(),
+        );
+    }
+    Ok(rich)
 }
 
 pub fn can_place(

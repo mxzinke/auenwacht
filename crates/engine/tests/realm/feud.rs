@@ -82,6 +82,19 @@ fn a_host_can_be_surprised_in_its_own_camp() {
             plan: None,
         },
     );
+    // Somebody waits exactly where the tents are meant to stand.
+    let mut twin = g.clone();
+    until(&mut twin, Advance::Gathered);
+    let spot = chart(&twin).feuds.current.as_ref().unwrap().camp.unwrap();
+    twin = g.clone();
+    while chart(&twin).feuds.current.as_ref().unwrap().stage == Advance::Declared {
+        let u = twin.squads.iter_mut().find(|u| u.side == 0).unwrap();
+        (u.at, u.path, u.holding) = (spot, vec![], true);
+        twin.step(1);
+    }
+    let moved = chart(&twin).feuds.current.as_ref().unwrap().camp.unwrap();
+    assert!((moved[0] - spot[0]).hypot(moved[1] - spot[1]) > 5.);
+
     until(&mut g, Advance::Gathered);
     assert!(!g.raid);
     let f = chart(&g).feuds.current.clone().unwrap();
@@ -102,6 +115,8 @@ fn a_host_can_be_surprised_in_its_own_camp() {
         }
     }
     assert_eq!(letter(&g), Tone::Beaten);
+    let toll = &chart(&g).feuds.letter.as_ref().unwrap().toll;
+    assert!(!toll.stood.is_empty() && toll.foes as usize == f.host.len());
     assert_eq!(chart(&g).feuds.foes[0].beaten, 1);
     assert!(chart(&g).renown > renown);
     assert!(g.squads.iter().any(|u| u.routed) && !g.raid);
@@ -139,6 +154,9 @@ fn an_open_gate_costs_the_treasury_and_a_kettle_of_pitch_costs_the_enemy() {
     }
     assert_eq!(letter(&g), Tone::Triumph);
     assert!(g.towns[0].stock[COINS] < 90 && chart(&g).feuds.foes[0].smug);
+    // One roof burns, but nobody else comes while the yard is swept.
+    assert_eq!(chart(&g).plots.blazes.len(), 1);
+    assert!(chart(&g).plots.next >= g.tick + 100 * HZ);
     assert_eq!(letter(&armed), Tone::Beaten);
     assert!(armed.towns[0].spent[PITCH] > 0);
 }
@@ -218,8 +236,15 @@ fn the_letter_after_a_lost_siege_tells_where_the_wall_gave_way() {
 #[test]
 fn the_steward_takes_the_supply_train_when_told_to_and_then_holds_the_gate() {
     let mut g = challenged();
-    // Seasoned lords fight for themselves, unless they say otherwise.
-    g.realm.as_mut().unwrap().feuds.foes[1].beaten = 1;
+    // Whoever has fought a feud before takes the train himself.
+    let mut old = g.clone();
+    old.realm.as_mut().unwrap().feuds.foes[1].beaten = 1;
+    for (plan, kept) in [(Tactic::Train, None), (Tactic::Gate, Some(Tactic::Gate))] {
+        let mut t = old.clone();
+        let plan = Some(plan);
+        deed(&mut t, Deed::Answer { pay: false, plan });
+        assert_eq!(chart(&t).feuds.current.as_ref().unwrap().plan, kept);
+    }
     deed(
         &mut g,
         Deed::Answer {

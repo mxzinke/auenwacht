@@ -53,6 +53,16 @@ pub const CLOTH: usize = 26;
 pub const WARES: usize = 27;
 pub type Goods = [u32; WARES];
 pub const EMPTY: Goods = [0; WARES];
+/// One sword, two swords. The other wares are measured, not counted.
+pub fn measure(good: usize, n: u32) -> &'static str {
+    match (n, good) {
+        (1, HALBERDS) => "Hellebarde",
+        (1, CROSSBOWS) => "Armbrust",
+        (1, SWORDS) => "Schwert",
+        (1, PLANKS) => "Brett",
+        _ => GOODS[good],
+    }
+}
 pub const GOODS: [&str; WARES] = [
     "Holz",
     "Stein",

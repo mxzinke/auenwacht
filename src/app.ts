@@ -54,6 +54,7 @@ import {
   type School,
   engine,
 } from './state'
+import { Lots } from './lots'
 import { suggest, lookupCompany, reliefOrder, law, readyCompany, type Leaf } from './ui/fief'
 import type { Duty, Gift } from './realm'
 import { Hud } from './ui/hud'
@@ -83,7 +84,6 @@ import { Parley } from './folk/parley'
 import { hostAt, rallyPoint, watchFeud } from './ui/feud'
 import { groundNote, stenchNote } from './ui/cellar'
 import { lindenPick, lindenSeen, readCharter } from './ui/linden'
-import { shelfOf } from './ui/build'
 import { answered, plotHush, plotSpot, waitWord, watchPlots } from './ui/plots'
 import { greatIssue } from './ui/build'
 import { provisions } from './ui/borough'
@@ -205,6 +205,11 @@ export class App {
   private fractional = 0
   private polling = false
   private generation = 0
+  /** Counts the worlds opened in this window. */
+  get round() {
+    return this.generation
+  }
+  readonly lots = new Lots(this)
   private erase = -1
   private reconnectSince = 0
   get town() {
@@ -1012,7 +1017,8 @@ export class App {
     else if (this.mark) this.pointer = this.mark = null
     else if (this.from) this.from = null
     else if (this.tool || this.panel || this.selected) this.clear()
-    else this.show('menu')
+    // One Escape too many after the last house is no wish for the menu.
+    else if (!this.ping || performance.now() - this.ping.ts > 1600) this.show('menu')
     this.hud.draw()
   }
   private show(m: Dialog) {
@@ -1156,11 +1162,14 @@ export class App {
       ghost = this.world.blueprint
     if (t === 'ring') this.girdle.frame()
     this.world.stakes.propose(t === 'ring' && !this.modal ? (this.girdle.plan?.stakes ?? undefined) : undefined)
+    this.lots.frame()
+    const building = !!t && !lineTool(t) && t !== 'ring' && !this.hidden && !this.modal
+    this.world.lots.show(building ? this.lots.list : undefined, this.pointer, this.night)
     if (t === 'ring' || !this.pointer || !t || this.hidden || this.modal) {
       ghost.hide()
       return
     }
-    const p = snap(this.pointer),
+    const p = lineTool(t) ? snap(this.pointer) : this.lots.settle(this.pointer),
       from = this.from
     const key = [
       this.generation,
@@ -1265,7 +1274,7 @@ export class App {
     else if (this.mark && dist(at, this.mark) < 0.53) void this.place(this.mark, false)
     else {
       this.leftEnd = undefined
-      this.pointer = this.mark = at
+      this.pointer = this.mark = lineTool(this.tool) ? at : this.lots.settle(at)
       this.hud.draw()
     }
   }
@@ -1289,7 +1298,7 @@ export class App {
           if (this.mark === at) this.pointer = this.mark = null
         }
       }
-    } else if (await this.command(this.buildOrder(t as Kind, at))) {
+    } else if (await this.command(this.buildOrder(t as Kind, (at = this.lots.settle(at))))) {
       if (!repeat || t === 'smithy' || t === 'stable') this.clear()
       this.ping = { at, ts: performance.now() }
     }
@@ -1328,6 +1337,8 @@ export class App {
     this.autosave()
   }
   async act(id: string) {
+    // The valley may still be surveyed when somebody moves in. He waits.
+    if (id === 'enter') for (let i = 0; this.busy && i < 200; i++) await new Promise(r => setTimeout(r, 50))
     if (this.busy || this.edition.applying) return
     const [key, v] = id.split(':'),
       n = Number(v)
@@ -1844,11 +1855,16 @@ export class App {
         await this.command({ type: 'deed', deed: { act: 'refine', site: n } })
         break
       case 'build-at':
-        // The drawer where this house is built, with nothing else in the way.
+        // Straight to the best place for this house, with nothing in the way.
+        if (greatIssue(this, v as Kind) === 'Baumeister nötig') {
+          this.show('masters')
+          break
+        }
         if (this.modal) this.dismiss()
-        this.clear()
-        this.panel = 'build'
-        this.shelf = shelfOf(this, v as Kind)
+        await this.lots.lead(v as Kind)
+        break
+      case 'lead':
+        if (this.tool && !lineTool(this.tool)) await this.lots.lead(this.tool as Kind)
         break
       case 'parley':
         // Marked before the deed: the new state arrives before the command returns.

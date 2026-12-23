@@ -297,8 +297,13 @@ impl Realm {
         match f.stage {
             Advance::Declared if game.tick + MUSTER >= f.arrives => self.gather(game),
             Advance::Gathered => {
-                let fallen = self.broken(game);
-                if fallen {
+                self.count_fallen(game);
+                let f = self.feuds.current.as_ref().unwrap();
+                // Who has lost half his men in their sleep does not march.
+                let men = |u: &&Squad| u.hp > 0 && f.attackers.contains(&u.id);
+                let left = game.squads.iter().filter(men).count();
+                let shy = game.tick >= f.arrives && left * 2 <= f.host.len();
+                if shy || self.broken(game) {
                     self.conclude(game, true);
                 } else if game.tick >= self.feuds.current.as_ref().unwrap().arrives {
                     self.advance(game);
@@ -371,6 +376,8 @@ impl Realm {
             + foe.beaten as usize * 2
             + foe.met.min(2) as usize
             + self.tide.of([0, 2, 3]) as usize
+            // Silver buys more men, his as well as yours.
+            + 2 * foe.paid.saturating_sub(1).min(2) as usize
             + envy
             + (years * (50 + heat) / 150).min(5))
         .saturating_sub(if foe.smug { 4 } else { 1 })
@@ -382,11 +389,17 @@ impl Realm {
         let claims = self.visits.iter().filter(|v| v.claimed).count() as u32;
         // Word of a full treasury travels faster than any messenger.
         let hoard = &game.towns[0].stock;
-        let coins = 8 + 6 * lord as u32 + 6 * foe.paid + claims + hoard[COINS] / 3;
+        let coins = 8 + 6 * lord as u32 + claims + hoard[COINS] / 3;
+        // Whoever has paid once is asked for double the next time.
+        let more = 1 + foe.paid.min(3);
         let demand = with(
-            with(EMPTY, COINS, coins.min(90).min(game.towns[0].vault * 3 / 4)),
+            with(
+                EMPTY,
+                COINS,
+                (coins * more).min(150).min(game.towns[0].vault * 9 / 10),
+            ),
             BREAD,
-            4 + 4 * lord as u32 + hoard[BREAD] / 6,
+            4 + 4 * lord as u32 * more.min(2) + hoard[BREAD] / 6,
         );
         let arrives = game.tick + self.tide.of(NOTICE);
         self.feuds.foes[lord].met += 1;
@@ -421,6 +434,7 @@ impl Realm {
         pay: bool,
         plan: Option<Tactic>,
     ) -> Result<(), String> {
+        let green = game.calm || self.green();
         let f = self
             .feuds
             .current
@@ -429,8 +443,10 @@ impl Realm {
             .ok_or("Dafür ist es zu spät.")?;
         if !pay {
             f.defied = true;
-            f.plan = plan;
-            if plan.is_some() {
+            // He shows once how a train is taken. After that, the road is
+            // the lord's own business.
+            f.plan = plan.filter(|&p| p == Tactic::Gate || green);
+            if f.plan.is_some() {
                 // This is a personal order as well, and the latest one.
                 self.steward.reserved.clear();
             }
@@ -441,7 +457,7 @@ impl Realm {
         self.feuds.current = None;
         self.feuds.foes[lord].paid += 1;
         self.tide.note(game.tick, Turn::Ransomed);
-        self.feuds.next = game.tick + self.peace(game) * 5 / 4;
+        self.feuds.next = game.tick + self.peace(game);
         self.favour.yielded = Some(game.tick);
         self.feuds.write(game.tick, lord, Tone::Paid, EMPTY);
         self.record(
@@ -505,13 +521,25 @@ impl Realm {
         } else {
             court::HEARTH[lord]
         };
-        let camp = [38., 32., 26., 20.]
+        // Neither beside a village with a watch of its own nor on top of
+        // companies that wait there by chance.
+        let quiet = |p: Point, village: f32, watch: f32| {
+            game.ground().index(p).is_some()
+                && PLACES.iter().enumerate().all(|(i, q)| {
+                    q.kind == Camp || i == from || distance(game.place(i).at, p) >= village
+                })
+                && !game
+                    .squads
+                    .iter()
+                    .any(|u| u.side == 0 && u.hp > 0 && distance(u.at, p) < watch)
+        };
+        let road: Vec<_> = [38., 35., 32., 29., 26., 23., 20.]
             .into_iter()
-            .find_map(|reach| {
-                approach(game, from, gate(0), reach)
-                    .map(|a| a.0)
-                    .filter(|&p| game.ground().index(p).is_some())
-            })
+            .filter_map(|reach| approach(game, from, gate(0), reach).map(|a| a.0))
+            .collect();
+        let camp = [(15., 11.), (12., 8.), (0., 6.), (0., 0.)]
+            .into_iter()
+            .find_map(|(village, watch)| road.iter().copied().find(|&p| quiet(p, village, watch)))
             .unwrap_or_else(|| game.place(from).door());
         let g = game.ground();
         let mut spots: Vec<Point> = vec![];
@@ -556,10 +584,12 @@ impl Realm {
         f.stage = Advance::Gathered;
         f.camp = Some(camp);
         f.attackers = ids;
+        f.toll.foes = f.host.len() as u32;
+        self.muster(game);
         self.record(
             game,
             format!(
-                "{} schlägt an der Straße sein Lager auf. Noch schlafen dort alle.",
+                "{} lässt an der Straße Zelte aufschlagen. Noch schlafen dort alle.",
                 LORDS[lord].name
             ),
             None,
@@ -571,12 +601,7 @@ impl Realm {
         let f = self.feuds.current.as_mut().unwrap();
         f.stage = Advance::Marching;
         let (lord, ids, camp) = (f.lord, f.attackers.clone(), f.camp.unwrap_or(gate(0)));
-        let own = game
-            .squads
-            .iter()
-            .filter(|u| u.side == 0 && u.hp > 0 && !u.kind.engine());
-        f.toll.stood = own.map(|u| u.id).take(MAX_ARMY).collect();
-        f.toll.foes = f.host.len() as u32;
+        self.muster(game);
         game.raid = true;
         // While the host storms the gate, a troop looks for easier prey.
         let prey = game.towns[0]
@@ -609,12 +634,38 @@ impl Realm {
             "warning",
         );
     }
-    fn count_fallen(&mut self, game: &Game) {
+    /// Everybody fit to fight is on the bill, from the first tent on.
+    fn muster(&mut self, game: &Game) {
         let toll = &mut self.feuds.current.as_mut().unwrap().toll;
+        for u in &game.squads {
+            if u.side == 0
+                && u.hp > 0
+                && !u.kind.engine()
+                && !toll.stood.contains(&u.id)
+                && toll.stood.len() < MAX_ARMY
+            {
+                toll.stood.push(u.id);
+            }
+        }
+    }
+    fn count_fallen(&mut self, game: &mut Game) {
+        let toll = &mut self.feuds.current.as_mut().unwrap().toll;
+        let mut down = vec![];
         for &id in &toll.stood {
             if !toll.fallen.contains(&id) && !game.squads.iter().any(|u| u.id == id && u.hp > 0) {
                 toll.fallen.push(id);
+                down.extend(game.squads.iter().find(|u| u.id == id).map(|u| u.kind));
             }
+        }
+        for kind in down {
+            game.note(
+                0,
+                format!(
+                    "{} außer Gefecht. Die Pfleger holen sie vom Feld.",
+                    kind.order().name
+                ),
+                "warning",
+            );
         }
     }
     fn press_on(&mut self, game: &mut Game) {
@@ -690,6 +741,12 @@ impl Realm {
                 n => format!("{n} Trupps hielten gegen {foes}."),
             };
             toll.lost = self.sack(game);
+            self.torch(game, home);
+            // Whoever sweeps up the yard is left alone for a moment.
+            self.plots.next = self.plots.next.max(game.tick + 120 * HZ);
+            if game.next_wave > 0 {
+                game.next_wave = game.next_wave.max(game.tick + 120 * HZ);
+            }
             // Without a ring the gate of the keep is the first to go.
             toll.breach
                 .get_or_insert((Fort::Gate, gate(0), game.tick.saturating_sub(f.arrives)));
@@ -747,6 +804,32 @@ impl Realm {
             )
         };
         self.record(game, text, None, "ready");
+    }
+    /// On his way home he sets one roof alight, outside the ring if there is
+    /// one. Every bucket still counts.
+    fn torch(&mut self, game: &Game, camp: Point) {
+        let walls = &game.towns[0].walls;
+        let outside = |p: Point| {
+            let mut ring = walls.iter();
+            ring.any(|w| crate::ring::crosses(p, castle(0), w.a, w.b))
+        };
+        let town = game.towns[0].buildings.iter().enumerate();
+        let prey = town
+            .filter_map(|(i, b)| b.as_ref().map(|b| (i, b)))
+            .filter(|(i, b)| {
+                b.built()
+                    && b.yields(true).is_some()
+                    && b.guild.is_none()
+                    && self.plots.blazes.iter().all(|f| f.site != *i)
+            })
+            .min_by_key(|(_, b)| (!outside(b.at), (distance(b.at, camp) * 100.) as u32));
+        if let Some((site, b)) = prey {
+            self.plots.blazes.push(plots::Blaze {
+                site,
+                at: b.at,
+                heat: 35,
+            });
+        }
     }
     fn rout(&mut self, game: &mut Game) {
         if !self.feuds.routed.is_empty()

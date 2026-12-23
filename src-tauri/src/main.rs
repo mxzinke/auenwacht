@@ -5,7 +5,8 @@ mod updates;
 mod window;
 
 use auenwacht_engine::{
-    Command, Game, Landscape, Mode, apply, catalog, configured_with, forecast, founded, landscape,
+    Command, Game, Kind, Landscape, Mode, apply, catalog, configured_with, forecast, founded,
+    landscape, survey,
 };
 use auenwacht_lan::Host;
 use std::{borrow::Cow, sync::Mutex};
@@ -48,6 +49,10 @@ fn game_catalog(land: String, seed: Option<u32>) -> Result<String, String> {
 #[tauri::command]
 fn game_preview(snapshot: Game, side: usize, command: Command) -> Result<String, String> {
     forecast(snapshot, side, command)
+}
+#[tauri::command]
+fn game_places(snapshot: Game, side: usize, kind: Kind, facing: Option<u8>) -> String {
+    survey(&snapshot, side, kind, facing)
 }
 #[tauri::command]
 fn game_frame(state: State<Desktop>, ticks: u32, input: Option<String>) -> Result<String, String> {
@@ -143,6 +148,7 @@ fn main() {
             game_catalog,
             game_frame,
             game_preview,
+            game_places,
             host_start,
             host_frame,
             host_close,

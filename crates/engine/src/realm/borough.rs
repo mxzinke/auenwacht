@@ -29,6 +29,9 @@ pub struct Borough {
     /// Everybody has a warm coat this winter.
     #[serde(default)]
     pub coats: bool,
+    /// The neighbours have already helped out once.
+    #[serde(default)]
+    pub pitied: bool,
 }
 impl Default for Borough {
     fn default() -> Self {
@@ -38,6 +41,7 @@ impl Default for Borough {
             cold: false,
             short: false,
             trades: [0; TRADES.len()],
+            pitied: false,
             round: 0,
             coats: false,
         }
@@ -161,7 +165,11 @@ impl Borough {
         if short && !self.short {
             game.note(
                 0,
-                "Die Speise reicht nicht für alle. Wählt unter „Vorräte“ die schmale Kost.",
+                if self.next == 0 {
+                    "Selbst die schmale Kost reicht nicht für alle. Es fehlt an Fischern, Jägern und Korn."
+                } else {
+                    "Die Speise reicht nicht für alle. Wählt unter „Vorräte“ die schmale Kost."
+                },
                 "warning",
             );
         }
@@ -169,7 +177,30 @@ impl Borough {
         self.short = short;
         self.serving = self.next;
         famine(game, short);
+        self.mercy(game);
         self.pour(game, army);
+    }
+    /// Whoever starves before the first hut stands gets one basket from the
+    /// neighbours. Once.
+    fn mercy(&mut self, game: &mut Game) {
+        let t = &mut game.towns[0];
+        let cooks = |b: &SiteState| {
+            matches!(
+                b.kind,
+                Kind::Fisher | Kind::Hunter | Kind::Bakery | Kind::Market
+            ) && b.built()
+        };
+        if self.pitied || !t.starving() || t.buildings.iter().flatten().any(cooks) {
+            return;
+        }
+        self.pitied = true;
+        credit(&mut t.stock, with(EMPTY, BREAD, 10));
+        t.hunger = 0;
+        game.note(
+            0,
+            "Erlenheim schickt zehn Speise. Der Müller sagt, einmal sei Nachbarschaft, zweimal sei Gewohnheit.",
+            "ready",
+        );
     }
     /// The evening in the tavern. A rich table asks for wine.
     fn pour(&mut self, game: &mut Game, army: u32) {

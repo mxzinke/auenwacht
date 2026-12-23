@@ -3,6 +3,8 @@ import { built, type Building } from '../state'
 import { action, cost, goodIcon } from './icons'
 import { bread, provisions } from './borough'
 import { idleReason } from './craft'
+import { knows } from './doors'
+import { nextNeed } from './fief'
 
 const COINS = 6,
   BREAD = 4
@@ -101,7 +103,7 @@ export function hungerCard(a: App) {
   if (h < m.store.hunger[0]) return ''
   const dire = h >= m.store.hunger[1]
   const gone = a.town.buildings.filter(b => b?.gone).length
-  const fishers = a.catalog.plans.some(p => p.kind === 'fisher')
+  const hunters = knows(a, 'hunter') && !a.town.buildings.some(b => b?.kind === 'hunter')
   const head = dire ? 'Not im Ort' : 'Hunger'
   const line = dire
     ? gone
@@ -134,28 +136,34 @@ export function hungerCard(a: App) {
     ) +
     provide(a) +
     action(
-      'build-at:' + (fishers ? 'fisher' : 'farm'),
-      'Fischer, Jäger oder Kornhof bauen',
-      'Fischer oder Jäger',
+      'build-at:fisher',
+      'Fischerhütte bauen',
+      'Fischer',
       'choice',
       false,
-      'Zum Baumenü'
+      'Der Vogt zeigt einen Platz am Wasser'
     ) +
+    (hunters
+      ? action('build-at:hunter', 'Jagdhütte bauen', 'Jäger', 'choice', false, 'Der Vogt zeigt einen Platz am Wald')
+      : '') +
+    nextStep(a) +
     '</div></section>'
   )
+}
+
+/** The work begun before the hunger goes on, or the way out stays hidden. */
+function nextStep(a: App) {
+  const need = nextNeed(a)
+  if (!need || need.index >= 0 || need.kind === 'fisher' || need.kind === 'hunter') return ''
+  return action('suggest', need.plan.name + ' bauen', need.plan.name, 'choice', !!need.reason, need.reason)
 }
 
 /** Bread for one meal with a single tap, or the way to a market. */
 function provide(a: App) {
   if (!a.town.buildings.some(b => b?.kind === 'market' && built(b)))
-    return action(
-      'build-at:market',
-      'Markt bauen',
-      'Markt bauen',
-      'choice',
-      false,
-      'Ohne Markt verkauft niemand Brot'
-    )
+    return !knows(a, 'market')
+      ? ''
+      : action('build-at:market', 'Markt bauen', 'Markt bauen', 'choice', false, 'Ohne Markt verkauft niemand Brot')
   const p = provisions(a)
   if (!p) return ''
   const coins = (n: number) => Array.from({ length: a.town.stock.length }, (_, i) => (i === COINS ? n : 0))

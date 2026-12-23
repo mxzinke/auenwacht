@@ -284,7 +284,12 @@ impl Realm {
         self.record(
             game,
             format!(
-                "{target} ruft um Hilfe! In der Gegend von {} sammeln sich Räuber. {}",
+                "{} In der Gegend von {} sammeln sich Räuber. {}",
+                if home {
+                    format!("Alarm auf {target}!")
+                } else {
+                    format!("{target} ruft um Hilfe!")
+                },
                 PLACES[origin].name,
                 if self.steward.guard {
                     "Der Vogt ruft die Wache."
@@ -327,7 +332,23 @@ impl Realm {
         }
         // A larger band carries more, and more of it is stolen anyway.
         let n = u32::from(a.bands.max(1));
-        let spoils = basic([0, 0, 0, 0, 2 + n, 1 + n, 3 + 2 * n]);
+        // What they carry depends on whom they met before.
+        let mut spoils = match game.wave % 4 {
+            0 => with(basic([0, 0, 0, 0, 0, n, 2 + n]), HIDES, 1 + n),
+            1 => basic([0, 0, 0, 0, 2 + n, 1 + n, 3 + 2 * n]),
+            2 => with(basic([0, 0, 3 + 2 * n, 0, 3 + n, 0, 1 + n]), BEER, n),
+            _ => basic([0, 0, 0, 0, 1, 2 + 2 * n, 5 + 2 * n]),
+        };
+        let led = won
+            && !game.calm
+            && self.steward.relief() == 0
+            && game
+                .squads
+                .iter()
+                .any(|u| u.side == 0 && u.hp > 0 && distance(u.at, a.goal) < 14.);
+        if led {
+            spoils[COINS] += 2 + n;
+        }
         let listed = plots::listing(spoils);
         let report = self.steward.verdict(&name, won, a.place.is_none(), &listed);
         if won {
@@ -344,9 +365,13 @@ impl Realm {
             credit(&mut game.towns[0].stock, spoils);
             self.record(
                 game,
-                report.unwrap_or_else(|| {
-                    format!("{name} ist gerettet! Die Wache bringt {listed} heim.")
-                }),
+                if led {
+                    format!("{name} ist gerettet, und Ihr wart selbst dabei. Das bringt {listed}, einen Zuschlag für den Herrn eingerechnet.")
+                } else {
+                    report.unwrap_or_else(|| {
+                        format!("{name} ist gerettet! Die Wache bringt {listed} heim.")
+                    })
+                },
                 a.place,
                 "ready",
             );

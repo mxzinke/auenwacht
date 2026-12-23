@@ -197,6 +197,37 @@ impl<'g> Grid<'g> {
         }
         Some(seen)
     }
+    /// The effort to every cell from the nearest of these doors, `u32::MAX`
+    /// where no cart gets through.
+    pub fn flood(&self, starts: &[Point]) -> Vec<u32> {
+        let (w, h) = (self.g.w, self.g.h);
+        let mut best = vec![u32::MAX; self.costs.len()];
+        let mut heap = BinaryHeap::new();
+        for i in starts.iter().filter_map(|&p| self.g.index(p)) {
+            best[i] = 0;
+            heap.push(Reverse((0, i)));
+        }
+        while let Some(Reverse((cost, i))) = heap.pop() {
+            if best[i] != cost {
+                continue;
+            }
+            let (x, z) = (i % w, i / w);
+            let beside = [
+                (x > 0).then(|| i - 1),
+                (x + 1 < w).then_some(i + 1),
+                (z > 0).then(|| i - w),
+                (z + 1 < h).then_some(i + w),
+            ];
+            for j in beside.into_iter().flatten() {
+                let next = cost + self.costs[j] as u32;
+                if self.costs[j] != STOP && next < best[j] {
+                    best[j] = next;
+                    heap.push(Reverse((next, j)));
+                }
+            }
+        }
+        best
+    }
     pub fn route(&self, start: Point, end: Point) -> Option<Vec<Point>> {
         let s = self.g.index(start)?;
         let d = self.g.index(end)?;

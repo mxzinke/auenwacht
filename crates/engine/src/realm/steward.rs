@@ -402,6 +402,10 @@ impl Realm {
         self.steward.sorties = left;
     }
 
+    /// No feud has been fought to its end yet.
+    pub(super) fn green(&self) -> bool {
+        self.feuds.foes.iter().all(|f| f.beaten == 0 && !f.smug)
+    }
     /// Robbers are his business. A feud he leads only once, to show how it is
     /// done, for lords who want a leisurely game, or because he was told to.
     pub(super) fn leads(&self, calm: bool) -> bool {
@@ -410,7 +414,7 @@ impl Realm {
             .current
             .as_ref()
             .is_some_and(|f| f.plan.is_some())
-            || self.feuds.foes.iter().all(|f| f.beaten == 0 && !f.smug)
+            || self.green()
     }
     fn raid_watch(&mut self, game: &mut Game) {
         let host = self.siege(game.tick).filter(|_| self.leads(game.calm));
@@ -876,7 +880,7 @@ impl Realm {
         }
         let calm = |r: &Self, deal: usize| r.borough.trades[deal] < 3;
         // Food first, bought early while the autumn prices are low.
-        let wanted = if late { 9 } else { 3 };
+        let wanted = if late { 5 } else { 2 };
         if days < wanted && (days < 3 || calm(self, 6)) && self.trade(game, 6, 5) {
             return;
         }

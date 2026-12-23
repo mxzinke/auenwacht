@@ -111,7 +111,7 @@ impl Favour {
         self.mood = next;
         match next {
             Mood::Fond if turned => Some(
-                "Auf dem Markt spricht man gut von Euch. Familien ziehen rascher zu, und die Arbeit geht leichter von der Hand.",
+                "Auf dem Markt spricht man gut von Euch. Neue Familien packen rascher an, und die Arbeit geht leichter von der Hand.",
             ),
             Mood::Sore if turned => Some(
                 "Am Brunnen wird gemurrt. Neue Familien lassen sich Zeit, und die Arbeit stockt. Fragt den Vogt, woran es fehlt.",
@@ -272,7 +272,7 @@ impl Realm {
                 self.record(game, text, None, cue);
             }
         }
-        if now % YEAR == 3 * TURN && self.favour.value >= THANKS {
+        if now % YEAR == 2 * TURN + TURN / 3 && self.favour.value >= THANKS {
             credit(&mut game.towns[0].stock, THANKSGIVING);
             self.record(
                 game,

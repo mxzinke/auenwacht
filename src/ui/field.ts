@@ -1,3 +1,4 @@
+import { waiting } from './works'
 import { domains, explored, seats, buildingTime, masonry } from '../realm'
 import type { App } from '../app'
 import type { Tool } from './settings'
@@ -433,9 +434,11 @@ export class Overlay {
     for (const b of a.town.buildings)
       if (b) {
         if (!built(b)) {
-          const seconds = time(
-            buildingTime(s, b, b.kind === 'castle' ? 250 : a.catalog.plans.find(p => p.kind === b.kind)?.build || 0)
-          )
+          const plan = a.catalog.plans.find(p => p.kind === b.kind)
+          const seconds =
+            b.waits && b.left <= 1
+              ? waiting(a, b)
+              : time(buildingTime(s, b, b.kind === 'castle' ? 250 : plan?.build || 0))
           this.label(b.at, seconds, '#ebc668', 2.4)
         } else if (b.masons) this.label(b.at, 'Ausbau · ' + time(masonry(s, b.masons)), '#e2cb8e', 6.9)
         else if (b.disruption) {

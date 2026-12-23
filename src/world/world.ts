@@ -47,6 +47,7 @@ import { Composite } from './composite'
 import { People } from './people'
 import { Blueprint } from './blueprint'
 import { Stakes } from './stakes'
+import { LotMarks } from './lotmarks'
 
 import { sunbeam, aim, depthOfShade, grade } from './sunlight'
 import { SunShade } from './shade'
@@ -288,6 +289,7 @@ export class World {
   private groundKey = ''
   readonly blueprint: Blueprint
   readonly stakes: Stakes
+  readonly lots: LotMarks
   readonly people: People
   private poses?: { state: State; tick: number; dt: number }
   private visibility?: Aperture
@@ -503,6 +505,8 @@ export class World {
     this.blueprint = new Blueprint(this.material, this.landscape, side)
     this.stakes = new Stakes(this.material, this.landscape, side)
     this.scene.add(this.stakes.group)
+    this.lots = new LotMarks(this.landscape)
+    this.scene.add(this.lots.group)
     this.scene.add(
       this.people.group,
       this.blueprint.group,
@@ -2128,6 +2132,7 @@ export class World {
     this.stopGardener()
     this.blueprint.dispose()
     this.stakes.dispose()
+    this.lots.dispose()
     this.paints.dispose()
     release(this.scene)
     this.surfaces.dispose()

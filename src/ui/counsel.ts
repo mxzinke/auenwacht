@@ -1,13 +1,14 @@
 import type { App } from '../app'
 import { time, built } from '../state'
 import { buildingTime } from '../realm'
-import { action, escape, svg, type Sign } from './icons'
-import { greatSite } from './works'
+import { action, can, escape, svg, type Sign } from './icons'
+import { knows } from './doors'
+import { greatSite, waiting } from './works'
 import { objective } from './panels'
 import { nextNeed, reinforcements, reliefOrder } from './fief'
 import { sealCount } from './diet'
 import { chips, plotWord } from './plots'
-import { hungerCard } from './granary'
+import { barns, brim, hungerCard } from './granary'
 import { leafLine } from './linden'
 import { stewardLeads } from './feud'
 
@@ -30,8 +31,8 @@ const calls = [
 ]
 const roof = 'Für neue Leute fehlt noch ein Dach.'
 const thanks = [
-  'Die ersten Stämme liegen am Tor. Sie duften, und die Leute reden von Euch.',
-  'Der Fels gibt nach. Die ersten Steine rollen herein.',
+  'Das Forsthaus steht. Bald duftet es am Tor nach frischem Holz.',
+  'Der Fels gibt nach. Die ersten Steine sind unterwegs.',
   'Rauch aus einem neuen Schornstein. Die Leute grüßen Euch jetzt zuerst.',
   'Das erste Korn steht in Garben. Die Krähen haben Euch bereits bemerkt.',
   'Die Flügel drehen sich. Der Müller behauptet, er habe den Wind bestellt.',
@@ -108,15 +109,20 @@ function lines(a: App): Word {
       label: 'Zum Fest',
       act: 'celebrate',
     }
-  const need = nextNeed(a)
+  const need = nextNeed(a),
+    wish = (need?.index ?? -1) < 0 && ambition(a)
+  if (wish) return wish
   if (need) {
     const { plan, index, reason } = need
-    if (index >= 0)
+    if (index >= 0) {
+      const b = a.town.buildings[index]!
       return {
         say: plan.name + ' im Bau.',
-        label: 'Noch ' + time(buildingTime(s, a.town.buildings[index]!, plan.build)),
+        // The last second of a stage lasts as long as the stone is on its way.
+        label: b.waits && b.left <= 1 ? waiting(a, b) : 'Noch ' + time(buildingTime(s, b, plan.build)),
         act: 'site:' + index,
       }
+    }
     const say = need.roof ? roof : calls[r.chapter]
     if (reason) return { say: plan.name, label: 'Vorräte fehlen', act: 'suggest', detail: reason }
     return { say, label: plan.name + ' planen', act: 'suggest' }
@@ -145,6 +151,31 @@ function lines(a: App): Word {
         }
   }
   return { say: 'Die Mark ist einig. Das hat lange niemand gesagt.', label: 'Zum Hof', act: 'book:requests' }
+}
+
+/** What the place has outgrown: full stores want a barn, and sometimes a
+ * title waits for nothing but the wall. */
+function ambition(a: App): Word | undefined {
+  const t = a.town,
+    s = a.state.realm!.standing
+  const loft = a.catalog.plans.find(p => p.kind === 'barn')
+  if (
+    loft &&
+    knows(a, 'barn') &&
+    [0, 1, 2, 4].filter(i => brim(a, i)).length > 1 &&
+    barns(a) < (a.catalog.march?.store.barns ?? 3) &&
+    !t.buildings.some(b => b?.kind === 'barn' && !built(b)) &&
+    can(loft.price, t.stock)
+  )
+    return { say: 'Die Kammern quellen über.', label: 'Speicher planen', act: 'build-at:barn' }
+  const open = s.goals.filter(g => g.have < g.need)
+  if (s.next && open.length === 1 && open[0].key === 'ring' && !t.survey?.stakes.length)
+    return {
+      say: 'Zum ' + s.next + ' fehlt Euch nur noch die Mauer.',
+      label: 'Ringmauer abstecken',
+      act: 'tool:ring',
+    }
+  return
 }
 
 /** Where a remark leads. Small talk has no button. */

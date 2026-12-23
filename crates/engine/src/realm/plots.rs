@@ -1099,7 +1099,7 @@ pub(super) fn listing(goods: Goods) -> String {
         .iter()
         .enumerate()
         .filter(|g| *g.1 > 0)
-        .map(|(i, n)| format!("{n} {}", GOODS[i]))
+        .map(|(i, &n)| format!("{n} {}", measure(i, n)))
         .collect();
     match parts.split_last() {
         Some((last, rest)) if !rest.is_empty() => format!("{} und {last}", rest.join(", ")),

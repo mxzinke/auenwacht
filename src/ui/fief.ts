@@ -1,15 +1,12 @@
 import { stronghold, landName, houseMember } from './names'
 import type { App } from '../app'
-import { estimate } from '../engine'
 import { built, dist, engine, homes, ranged, time, type Kind, type Point, type Squad } from '../state'
-import { onGrid, snap } from './field'
 import {
   masonry,
   crop,
   plants,
   harvest,
   buildingTime,
-  domains,
   rankName,
   seats,
   season,
@@ -604,8 +601,9 @@ function court(a: App) {
                     ? paid(a, 'serve:charter:' + i, o.name, o.price, true, '', false)
                     : band('Euer Urteil', o.name)) +
                   stats(
-                    stat('reset', 'Ertrag bis zum Ende dieser Jahreszeit', '2 min'),
+                    '<small>Bringt</small>',
                     cost(o.income),
+                    stat('reset', 'Ertrag bis zum Ende dieser Jahreszeit', '2 min'),
                     stat('spark', 'Ansehen einmalig', '+' + o.glory)
                   )
             )
@@ -983,39 +981,6 @@ export function castlePage(a: App) {
   )
 }
 
-/** Places beside the nearest wood, rock, ore or meadow. No two lands keep
- * them on the same side of the castle. */
-function outcrops(a: App, kind: Kind): Point[] {
-  const [zone, step] =
-    { woodcutter: [1, 2], quarry: [2, 4], mine: [3, 4], farm: [5, 1] }[
-      kind as 'woodcutter' | 'quarry' | 'mine' | 'farm'
-    ] ?? []
-  if (!zone) return []
-  const g = a.catalog.ground,
-    found: [number, Point][] = []
-  for (let z = homes[0][1] - 24; z <= homes[0][1] + 24; z++)
-    for (let x = homes[0][0] - 24; x <= homes[0][0] + 24; x++) {
-      const far = dist([x, z], homes[0])
-      if (far > 24 || far < 7 || a.world.landscape.zone(x, z) !== zone) continue
-      const k = 1 - step / far
-      found.push([far, snap([homes[0][0] + (x - homes[0][0]) * k, homes[0][1] + (z - homes[0][1]) * k])])
-    }
-  found.sort((a, b) => a[0] - b[0])
-  return found.filter(([, p], i) => i % 3 === 0 && onGrid(p, g)).map(f => f[1])
-}
-
-/** Every second step around an ore body, the side towards the castle first. */
-function around(a: App, at: Point): Point[] {
-  const spots: Point[] = []
-  for (let z = -8; z <= 8; z += 2)
-    for (let x = -8; x <= 8; x += 2) {
-      const p = snap([at[0] + x, at[1] + z])
-      if (Math.hypot(x, z) <= 9 && a.world.landscape.zone(...p) !== 3) spots.push(p)
-    }
-  const far = (p: Point) => dist(p, homes[0]) + dist(p, at)
-  return spots.filter(p => onGrid(p, a.catalog.ground)).sort((p, q) => far(p) - far(q))
-}
-
 export async function suggest(a: App) {
   const current = nextNeed(a)
   if (!current) return
@@ -1032,59 +997,7 @@ export async function suggest(a: App) {
     a.hud.notify(reason, true)
     return
   }
-  const key = a.state.tick,
-    sim = a.catalog
-  a.clear()
-  a.tool = kind
-  const origin = step[2],
-    choices: Point[] = [origin]
-  for (const d of [1.5, 3, 5, 7, 9, 13]) {
-    for (let j = 0; j < 12; j++) {
-      const angle = (Math.PI * j) / 6
-      choices.push([
-        Math.round(2 * (origin[0] + d * Math.sin(angle))) / 2,
-        Math.round(2 * (origin[1] + d * Math.cos(angle))) / 2,
-      ])
-    }
-  }
-  // The commission wants iron. Copper and silver can wait, the smith cannot.
-  const iron = kind === 'mine' ? (a.catalog.ground.veins ?? []).filter(v => v.metal === 0) : []
-  iron.sort((x, y) => dist(x.at, homes[0]) - dist(y.at, homes[0]))
-  const beside = iron.flatMap(v => around(a, v.at))
-  if (beside.length) choices.unshift(...beside)
-  const near = outcrops(a, kind),
-    wants = near.length > 0
-  choices.push(...near)
-  let fallback: Point | undefined
-  for (const at of choices) {
-    if (!domains(a.state, a.catalog.march!, at, 2)) continue
-    try {
-      const p = await estimate(a.state, 0, { type: 'build', kind, at })
-      if (!p.building || p.blocked.length) continue
-      if (iron.length && p.building.vein !== 0) {
-        // Another metal would leave the commission open and the goods spent.
-        continue
-      }
-      if (wants && !p.building.rich) {
-        fallback ??= at
-        continue
-      }
-      fallback = at
-      break
-    } catch {
-      /* Try the next clearing. */
-    }
-  }
-  if (a.catalog !== sim || a.tool !== kind || a.state.tick < key) return
-  if (fallback) {
-    a.mark = a.pointer = fallback
-    a.world.goal.tilt = 0.83
-    a.world.lookAt(fallback, 32)
-    a.hud.notify('Der Vogt schlägt diesen Platz vor.')
-  } else if (iron.length) {
-    a.world.lookAt(iron[0].at, 32)
-    a.hud.notify('Hier liegt die nächste Eisenader. Schafft Platz oder baut eine Burg in der Nähe.', true)
-  } else a.hud.notify('Sucht einen freien Platz im Umkreis Eurer Burgen.', true)
+  await a.lots.lead(kind, step[2], kind === 'mine' ? 0 : undefined)
 }
 
 export function lookupCompany(a: App, at: Point) {

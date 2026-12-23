@@ -6,6 +6,7 @@ mod battle;
 mod captain;
 mod crafts;
 mod fortification;
+mod lots;
 mod map;
 mod march;
 mod navigation;
@@ -1336,6 +1337,11 @@ pub fn forecast(mut state: Game, side: usize, order: Command) -> Result<String, 
     .to_string())
 }
 
+/// All the places for a house of this kind, for the marks on the ground.
+pub fn survey(state: &Game, side: usize, kind: Kind, facing: Option<u8>) -> String {
+    json!(lots::survey(state, side, kind, facing)).to_string()
+}
+
 #[cfg(target_arch = "wasm32")]
 mod web {
     use super::*;
@@ -1346,6 +1352,18 @@ mod web {
         let game = serde_json::from_str(snapshot).map_err(|_| "Ungültige Karte.")?;
         let order = serde_json::from_str(command).map_err(|_| "Kein Bauauftrag.")?;
         forecast(game, side, order)
+    }
+
+    #[wasm_bindgen]
+    pub fn places(
+        snapshot: &str,
+        side: usize,
+        kind: &str,
+        facing: Option<u8>,
+    ) -> Result<String, String> {
+        let game = serde_json::from_str(snapshot).map_err(|_| "Ungültige Karte.")?;
+        let kind = serde_json::from_str(kind).map_err(|_| "Kein Bauauftrag.")?;
+        Ok(survey(&game, side, kind, facing))
     }
 
     #[wasm_bindgen]

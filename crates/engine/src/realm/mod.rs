@@ -320,6 +320,9 @@ pub struct Realm {
     /// Buildings the player has been introduced to, for the build menu.
     #[serde(default)]
     pub known: Vec<Kind>,
+    /// Tick of the last introductions.
+    #[serde(default)]
+    pub learned: u32,
     pub renown: u32,
     pub chapter: usize,
     pub quests: u32,
@@ -374,6 +377,7 @@ impl Game {
             wild: Wild::default(),
             tide: Tide::default(),
             known: vec![],
+            learned: 0,
             renown: 0,
             chapter: 0,
             quests: 0,
@@ -578,15 +582,15 @@ impl Realm {
         cue: &str,
     ) {
         let text = text.into();
-        self.annals.push(Entry {
-            tick: game.tick,
-            text: text.clone(),
-            place,
-        });
+        self.jot(game.tick, text.clone(), place);
+        game.note(0, text, cue);
+    }
+    /// A line for the annals that nobody calls out.
+    fn jot(&mut self, tick: u32, text: String, place: Option<usize>) {
+        self.annals.push(Entry { tick, text, place });
         if self.annals.len() > 80 {
             self.annals.remove(0);
         }
-        game.note(0, text, cue);
     }
     fn reveal(&mut self, at: Point, r: f32, g: &Ground) {
         let (w, h) = chart(g);

@@ -416,7 +416,12 @@ impl Realm {
                 q.fame
             )
         };
-        self.record(game, text, Some(q.place), "trade");
+        if self.steward.errand == Some(q.id) {
+            // His daily business belongs in the annals and nowhere else.
+            self.jot(game.tick, text, Some(q.place));
+        } else {
+            self.record(game, text, Some(q.place), "trade");
+        }
     }
     pub(super) fn petition_step(&mut self, game: &mut Game) {
         if game.tick >= self.offers_after && game.tick.is_multiple_of(HZ) {

@@ -470,9 +470,9 @@ impl Realm {
             if total != EMPTY {
                 let lost = game.towns[0].income(total);
                 let text = if lost[COINS] > 0 {
-                    "Die Abgaben aus der Mark sind da, aber die Schatzkammer ist voll. Der Rest bleibt bei den Bauern."
+                    "Die Abgaben aus der Mark sind da, aber die Schatzkammer ist voll. Eine größere Burg hat größere Truhen."
                 } else if lost != EMPTY {
-                    "Die Abgaben aus der Mark sind da, aber die Kammern sind voll. Der Rest bleibt bei den Bauern."
+                    "Die Abgaben aus der Mark sind da, aber die Kammern sind voll. Baut einen Speicher."
                 } else {
                     "Die Abgaben aus der Mark treffen in der Burg ein."
                 };

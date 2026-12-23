@@ -155,6 +155,9 @@ const STAGES: [(usize, Kind, &str); 32] = [
     ),
 ];
 
+/// From one round of introductions to the next.
+const BREATHER: u32 = 75 * HZ;
+
 pub(super) fn catalog() -> serde_json::Value {
     let stage = |s: &(usize, Kind, &str)| json!({"kind":s.1,"chapter":s.0,"text":s.2});
     json!(STAGES.iter().map(stage).collect::<Vec<_>>())
@@ -179,6 +182,14 @@ impl Realm {
         if self.known.len() == STAGES.len() {
             return;
         }
+        // Two new faces at a time, then a while to get to know them. Only
+        // the trade the household waits for is let in at once.
+        let wanted = GUIDE.get(self.chapter).copied();
+        let mut room = if game.tick >= self.learned + BREATHER {
+            2
+        } else {
+            0
+        };
         for (chapter, kind, text) in STAGES {
             if self.known.contains(&kind) {
                 continue;
@@ -190,6 +201,13 @@ impl Realm {
                 .any(|b| b.kind == kind);
             if !stands && self.chapter < chapter {
                 continue;
+            }
+            if aloud && !stands && !text.is_empty() && wanted != Some(kind) {
+                if room == 0 {
+                    continue;
+                }
+                room -= 1;
+                self.learned = game.tick;
             }
             self.known.push(kind);
             if aloud && !stands && !text.is_empty() {

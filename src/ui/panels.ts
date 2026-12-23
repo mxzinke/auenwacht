@@ -486,7 +486,7 @@ function army(a: App) {
       : '<div class="row">' +
         button('troops', 'Alle wählen', true, !a.units.some(u => u.hp), 'Alle kampfbereiten Trupps') +
         button('gather', 'Schar bilden') +
-        button('go:home', 'Burgtor') +
+        button('go:home', svg('eye') + 'Burgtor') +
         '</div>' +
         groups(a, false) +
         (a.state.mode === 'free' || a.state.mode === 'campaign'
@@ -645,7 +645,7 @@ function commands(a: App) {
         (a.state.raid ? button('relief', 'Zu Hilfe eilen') : '') +
         '</div>'
       : `<div class="row">${button('attack', 'Gegenburg angreifen', true)}</div>`) +
-    `<div class="row">${button('troops', 'Alle wählen')}${a.state.realm ? button('go:home', 'Burgtor') : button('go:enemy', 'Gegner zeigen')}${button('panel:army', 'Garnison')}</div>` +
+    `<div class="row">${button('troops', 'Alle wählen')}${a.state.realm ? button('go:home', svg('eye') + 'Burgtor') : button('go:enemy', 'Gegner zeigen')}${button('panel:army', 'Garnison')}</div>` +
     fold('groups', 'Schar einteilen', groups(a, true), 'mark')
   )
 }

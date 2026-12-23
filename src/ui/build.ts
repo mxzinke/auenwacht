@@ -344,7 +344,7 @@ export function toolInfo(a: App) {
       : ''
   if (a.mark)
     info = a.planIssue
-      ? escape(a.planIssue.length <= 36 ? a.planIssue : 'Dieser Platz taugt nicht')
+      ? escape(a.planIssue)
       : price.length
         ? describe(price)
         : a.plan
@@ -360,7 +360,10 @@ export function toolInfo(a: App) {
     info +
     '</small></span>' +
     count +
-    (lineTool(t) ? '' : iconBtn('turn', 'Bauplan drehen · R', 'reset', 'turn-site')) +
+    (lineTool(t)
+      ? ''
+      : iconBtn('lead', a.mark ? 'Anderen Platz zeigen' : 'Besten Platz zeigen', 'aim', 'lead-site') +
+        iconBtn('turn', 'Bauplan drehen · R', 'reset', 'turn-site')) +
     (a.mark
       ? action(
           'build-here',
@@ -370,7 +373,8 @@ export function toolInfo(a: App) {
           !!a.planIssue,
           a.planIssue
         )
-      : cost(price, a.town.stock)) +
+      : '') +
+    (a.mark && !a.planIssue ? '' : cost(price, a.town.stock)) +
     iconBtn('close', 'Abbrechen', 'close')
   )
 }

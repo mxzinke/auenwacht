@@ -49,8 +49,10 @@ export const face = (key: LordKey, tone: Tone | 'march') =>
   './portraits/' + key + (tone === 'beaten' || tone === 'oath' ? '_verliert' : '_droht') + '.webp'
 
 /** The same letter always carries the same insult. */
-export function taunt(key: LordKey, tone: Tone | 'march', id: number) {
-  const fit = taunts.filter(l => l.voice === key && l.when.includes(tone))
+export function taunt(key: LordKey, tone: Tone | 'march', id: number, met = 1) {
+  // Nobody introduces himself twice.
+  const known = (l: { text: string }) => met > 1 && /\bIch bin (Kunz|Wulf)/.test(l.text)
+  const fit = taunts.filter(l => l.voice === key && l.when.includes(tone) && !known(l))
   return fit.length ? fit[id % fit.length] : undefined
 }
 /** Every arm with its picture and the number of companies, the largest share
@@ -101,7 +103,7 @@ export function watchFeud(a: App) {
   if (a.modal && a.modal !== 'feud') return
   a.desk.feud = l.id
   a.modal = 'feud'
-  const line = taunt(lordOf(a, l.lord).key, l.tone, l.id)
+  const line = taunt(lordOf(a, l.lord).key, l.tone, l.id, r.feuds.foes[l.lord].met)
   if (line) void speak(line.id)
 }
 
@@ -239,17 +241,19 @@ export function feudLetter(a: App) {
   if (!r || !l) return ''
   const lord = lordOf(a, l.lord),
     f = r.feuds.current
-  const line = taunt(lord.key, l.tone, l.id)
+  const line = taunt(lord.key, l.tone, l.id, r.feuds.foes[l.lord].met)
   const open = l.tone === 'declare' && f && f.lord === l.lord && f.stage === 'declared' && !f.defied
   let answers: string
   const dare = lord.key === 'adelgund' ? 'Die soll nur kommen' : 'Der soll nur kommen'
+  // The steward takes the first train himself. After that it is the lord's turn.
+  const green = !!a.state.calm || r.feuds.foes.every(e => !e.beaten && !e.smug)
   if (open) {
     answers =
       '<div class="answers">' +
       action(
         'answer:pay',
         'Zahlen',
-        '<b>' + svg('chest') + ' Zahlen</b><small>Frieden · nächste Forderung höher</small>',
+        '<b>' + svg('chest') + ' Zahlen</b><small>Frieden · nächstes Mal das Doppelte</small>',
         'answer',
         !can(f.demand, a.town.stock),
         'Das Heer bleibt daheim. Der nächste Brief verlangt mehr.'
@@ -262,19 +266,28 @@ export function feudLetter(a: App) {
         false,
         'Sobald das Heer losmarschiert, sammelt der Vogt jeden freien Trupp am Tor.'
       ) +
-      action(
-        'answer:train',
-        'Proviantzug abfangen',
-        '<b>' +
-          svg('sword') +
-          ' Proviantzug abfangen</b><small>Zwei Trupps weniger im Heer · Risiko auf der Straße</small>',
-        'answer',
-        false,
-        'Der Vogt schickt genug Trupps gegen den Wagen und holt sie danach ans Tor zurück.'
-      ) +
+      (green
+        ? action(
+            'answer:train',
+            'Proviantzug abfangen',
+            '<b>' +
+              svg('sword') +
+              ' Proviantzug abfangen</b><small>Zwei Trupps weniger im Heer · Risiko auf der Straße</small>',
+            'answer',
+            false,
+            'Der Vogt schickt genug Trupps gegen den Wagen und holt sie danach ans Tor zurück.'
+          )
+        : action(
+            'answer:defy',
+            'Selbst führen',
+            '<b>' + svg('sword') + ' Selbst führen</b><small>Zug und Lager sind Eure Beute</small>',
+            'answer',
+            false,
+            'Fangt den Proviantzug ab oder überfallt das Lager bei Nacht. Der Vogt bleibt am Schreibtisch.'
+          )) +
       toastAnswer(a) +
       '</div><footer>' +
-      action('answer:defy', dare, dare, 'quiet', false, 'Ihr führt die Wache selbst.') +
+      (green ? action('answer:defy', dare, dare, 'quiet', false, 'Ihr führt die Wache selbst.') : '') +
       action('dismiss', 'Später antworten', 'Später', 'quiet', false, '').replace('<button ', '<button data-focus ') +
       '</footer>'
   } else
@@ -333,14 +346,14 @@ export function feudChip(a: App) {
   const [stage, left] =
     f.stage === 'declared'
       ? f.defied
-        ? ['rüstet zur Fehde', f.arrives - m.feuds.muster - s.tick]
+        ? ['Lager in', f.arrives - m.feuds.muster - s.tick]
         : ['wartet auf Antwort', f.arrives - m.feuds.muster - s.tick]
       : f.stage === 'gathered'
-        ? ['lagert an der Straße', f.arrives - s.tick]
-        : ['stürmt die Burg', f.until - s.tick]
+        ? ['Aufbruch in', f.arrives - s.tick]
+        : ['Abzug in', f.until - s.tick]
   const name = lord.key[0].toUpperCase() + lord.key.slice(1)
   const label =
-    lord.name + ' ' + stage + ' · ' + time(left) + (f.stage === 'declared' ? ' · Brief lesen' : ' · Hinsehen')
+    lord.name + ' · ' + stage + ' ' + time(left) + (f.stage === 'declared' ? ' · Brief lesen' : ' · Hinsehen')
   return action(
     'feud-look',
     label,

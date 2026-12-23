@@ -1,5 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
-import type { State, Catalog, Command, Land, Mode, Building, Goods, Stake } from './state'
+import type { State, Catalog, Command, Land, Mode, Building, Goods, Kind, Point, Stake } from './state'
 
 export const desktop = isTauri()
 /** The window of the native game. A browser has its own ways for both. */
@@ -48,6 +48,29 @@ export async function estimate(snapshot: State, side: number, command: Command):
   const data = desktop
     ? await invoke<string>('game_preview', { snapshot, side, command })
     : (await import('./wasm/engine')).preview(JSON.stringify(snapshot), side, JSON.stringify(command))
+  return JSON.parse(data)
+}
+
+/** A place where a house of the asked kind could stand. */
+export interface Lot {
+  at: Point
+  /** The work goes faster here, or as fast as it can. */
+  good: boolean
+  /** The metal under a mine. */
+  vein?: number
+  /** The walk to the store, with a surcharge for poor ground. */
+  toil: number
+}
+/** Every such place, the best one first. Without any, the usual reason. */
+export async function places(
+  snapshot: State,
+  side: number,
+  kind: Kind,
+  facing?: number
+): Promise<{ lots: Lot[]; why: string }> {
+  const data = desktop
+    ? await invoke<string>('game_places', { snapshot, side, kind, facing: facing ?? null })
+    : (await import('./wasm/engine')).places(JSON.stringify(snapshot), side, JSON.stringify(kind), facing)
   return JSON.parse(data)
 }
 
