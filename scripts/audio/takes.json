@@ -163,9 +163,9 @@
   "farmer_f_21": { "take": 0, "kbps": 31 },
   "farmer_f_22": { "take": 0, "kbps": 31 },
   "farmer_f_23": {
-    "take": 0,
+    "take": 1,
     "kbps": 31,
-    "delivery": "WÖLFE! Holt die Schafe rein! Und die Kinder! In dieser Reihenfolge laufen sie nämlich weg."
+    "delivery": "Da sind Wölfe! Holt die Schafe rein! Und die Kinder! In dieser Reihenfolge laufen sie nämlich weg."
   },
   "farmer_m_12": { "take": 10, "kbps": 31, "delivery": "Wenn Ihr mich weiter so stupst ... fange ich an zu keimen!" },
   "farmer_m_13": {
@@ -520,10 +520,10 @@
     "delivery": "Ein fettes Jahr steht ins Haus! Wir brauchen mehr Dach, mehr Säcke ... und mehr Katzen!"
   },
   "steward_70": {
-    "take": 0,
+    "take": 1,
     "kbps": 31,
     "style": "shout_06",
-    "delivery": "WÖLFE! Sie schleichen ums Dorf! Schickt eine Wache hinaus, ehe die Schafe von selbst weniger werden!"
+    "delivery": "Die Wölfe schleichen ums Dorf! Schickt eine Wache hinaus, ehe die Schafe von selbst weniger werden!"
   },
   "steward_71": { "take": 0, "kbps": 31 },
   "steward_72": { "take": 0, "kbps": 31 },

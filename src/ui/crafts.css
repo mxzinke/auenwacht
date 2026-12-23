@@ -1,18 +1,5 @@
 /* Crafts, great works and feuds of the march. */
 
-/* A new house wears an older picture and the sign of its ware. */
-.model {
-  position: relative;
-}
-.model > .badge {
-  position: absolute;
-  right: -8%;
-  bottom: -6%;
-  width: 54%;
-  height: 54%;
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.55));
-}
-
 /* The drawer beside the daily wares. */
 .stock.drawer {
   gap: 3px;

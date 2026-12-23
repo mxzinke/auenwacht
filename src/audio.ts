@@ -229,6 +229,7 @@ export class Soundscape {
         recordings.family('herald')
         recordings.family('siege')
         recordings.family('raids')
+        recordings.family('howl')
         this.graph = graph
         present = this
         this.mix(this.volume)
