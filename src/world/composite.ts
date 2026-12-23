@@ -35,53 +35,69 @@ vec3 place(vec2 uv,float z){
 float grainAt(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 `
 
+/** Depth at half size, so that the wide reach of the contact shade reads
+ * neighbours from the cache instead of the whole picture. */
+const sink = `
+varying vec2 vUV;
+uniform sampler2D zMap;
+void main(){
+  gl_FragColor=vec4(0.);
+  gl_FragDepth=texelFetch(zMap,ivec2(gl_FragCoord.xy)*2,0).r;
+}`
 const haze = `
 precision highp sampler2DShadow;
-${depthTools}
-uniform vec2 px;
-uniform vec3 uEye,uSun;
+uniform sampler2D zMap;
+uniform vec2 range;
+varying vec2 vUV;
+uniform vec2 px,uSlope;
+uniform vec3 uEye;
+uniform mat4 uView;
 uniform float uFocal,uPhase;
 #ifdef BEAMS
 uniform sampler2DShadow uShadow;
 uniform mat4 uShadowMatrix;
 #endif
+float metres(float z){return range.x*range.y/(range.y-z*(range.y-range.x));}
+/** Position before the eye, x to the right, y up, z into the picture. */
+vec3 ahead(vec2 uv){return vec3((uv*2.-1.)*uSlope,1.)*metres(texture2D(zMap,uv).r);}
 void main(){
   float z=texture2D(zMap,vUV).r;
   if(z>=.99999){gl_FragColor=vec4(1.,1.,0.,1.);return;}
-  vec3 p=place(vUV,z);
   float d=metres(z);
+  vec3 p=vec3((vUV*2.-1.)*uSlope,1.)*d;
   // The flattest pair of neighbours gives the surface, also along an edge.
   vec2 dx=vec2(px.x,0.),dy=vec2(0.,px.y);
-  vec3 r=place(vUV+dx,texture2D(zMap,vUV+dx).r)-p,l=p-place(vUV-dx,texture2D(zMap,vUV-dx).r);
-  vec3 u=place(vUV+dy,texture2D(zMap,vUV+dy).r)-p,b=p-place(vUV-dy,texture2D(zMap,vUV-dy).r);
-  vec3 n=normalize(cross(dot(r,r)<dot(l,l)?r:l,dot(u,u)<dot(b,b)?u:b));
-  float turn=grainAt(gl_FragCoord.xy+uPhase);
+  vec3 r=ahead(vUV+dx)-p,l=p-ahead(vUV-dx),u=ahead(vUV+dy)-p,b=p-ahead(vUV-dy);
+  vec3 n=normalize(cross(abs(u.z)<abs(b.z)?u:b,abs(r.z)<abs(l.z)?r:l));
+  float turn=fract(52.9829189*fract(dot(gl_FragCoord.xy+uPhase,vec2(.06711056,.00583715))));
   float shade=0.;
   float reach=mix(.62,1.9,clamp((d-9.)/45.,0.,1.));
-  float radius=min(.13,reach*uFocal/d);
+  float radius=min(.13,reach*uFocal/d),near=1./(reach*reach);
+  vec2 arm=vec2(cos(turn*6.2831853),sin(turn*6.2831853));
+  // The golden angle, as a rotation.
+  const mat2 onward=mat2(-.7373688,.6754903,-.6754903,-.7373688);
   for(int i=0;i<TAPS;i++){
     float t=(float(i)+turn)/float(TAPS);
-    float a=t*6.2831853*5.+turn*6.2831853;
-    vec2 uv=vUV+vec2(cos(a)*px.x/px.y,sin(a))*radius*(.06+.94*t);
-    vec3 v=place(uv,texture2D(zMap,uv).r)-p;
-    float vv=dot(v,v);
-    float f=max(0.,1.-vv/(reach*reach));
-    shade+=f*f*max(0.,dot(v,n)-.012*d*.12-.018)/(sqrt(vv)+.05);
+    arm=onward*arm;
+    vec3 v=ahead(vUV+arm*vec2(px.x/px.y,1.)*radius*(.06+.94*t))-p;
+    float vv=dot(v,v),f=max(0.,1.-vv*near);
+    shade+=f*f*max(0.,dot(v,n)-.0012*d-.018)/(sqrt(vv)+.05);
   }
   float ao=clamp(1.-shade*2.35/float(TAPS),0.,1.);
   float beam=1.;
   #ifdef BEAMS
-  vec3 ray=uEye-p;
-  float len=min(length(ray),46.);
-  ray=normalize(ray);
+  vec3 way=mat3(uView)*vec3(p.xy,-p.z);
+  float len=length(way);
+  vec3 ray=-way/len,ground=uEye+way;
+  len=min(len,46.);
   // Mist lies low. Spend the samples where a crown can still break a beam.
-  if(ray.y>.02)len=min(len,max(1.,(10.5-p.y)/ray.y));
+  if(ray.y>.02)len=min(len,max(1.,(10.5-ground.y)/ray.y));
+  vec3 from=(uShadowMatrix*vec4(ground,1.)).xyz-vec3(0.,0.,.0011),along=mat3(uShadowMatrix)*ray*len/float(BEAMS);
   beam=0.;
   for(int i=0;i<BEAMS;i++){
-    vec3 q=p+ray*len*(float(i)+turn)/float(BEAMS);
-    vec3 s=(uShadowMatrix*vec4(q,1.)).xyz;
+    vec3 s=from+along*(float(i)+turn);
     vec2 e=abs(s.xy-.5);
-    beam+=max(e.x,e.y)>.497?1.:texture(uShadow,vec3(s.xy,s.z-.0011));
+    beam+=max(e.x,e.y)>.497?1.:textureLod(uShadow,s,0.);
   }
   beam/=float(BEAMS);
   #endif
@@ -352,6 +368,7 @@ export class Composite {
   private readonly base = target(true)
   private readonly stage = target(true)
   private readonly haze = [target(false, T.UnsignedByteType), target(false, T.UnsignedByteType)]
+  private readonly shallow = target(true, T.UnsignedByteType)
   private readonly lit = target()
   private readonly brushed = target()
   private readonly gathered = [target(), target()]
@@ -435,7 +452,7 @@ export class Composite {
     const key = name + JSON.stringify(defines)
     let m = this.passes.get(key)
     if (!m) {
-      const copy = name === 'copy'
+      const copy = name === 'copy' || name === 'sink'
       m = new T.ShaderMaterial({
         vertexShader,
         fragmentShader,
@@ -635,6 +652,9 @@ export class Composite {
     const level = quick ? 0 : look.shade
     const hazy = level > 0
     if (hazy) {
+      this.shallow.setSize(half(width), half(height))
+      this.paint(this.pass('sink', sink, {}, { zMap }), this.shallow)
+      const zMap2 = { value: this.shallow.depthTexture }
       for (const t of this.haze) t.setSize(half(width), half(height))
       const defines: Record<string, number> = { TAPS: (this.temporal ? [0, 5, 6, 8] : [0, 7, 11, 16])[level] }
       const map = sun.shadow?.map?.depthTexture
@@ -642,9 +662,13 @@ export class Composite {
       if (beams) defines.BEAMS = this.temporal ? (level > 2 ? 7 : 5) : level > 2 ? 18 : 10
       this.paint(
         this.pass('haze', haze, defines, {
-          zMap,
+          zMap: zMap2,
           px: texel(this.haze[0]),
           uFocal: { value: camera.projectionMatrix.elements[5] * 0.5 },
+          uSlope: {
+            value: new T.Vector2(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5]),
+          },
+          uView: { value: camera.matrixWorld },
           uPhase: { value: this.temporal ? (this.phase % 32) * 5.588238 : 0 },
           ...(beams ? { uShadow: { value: map }, uShadowMatrix: { value: sun.shadow!.matrix } } : {}),
         }),
@@ -657,7 +681,7 @@ export class Composite {
             soften,
             {},
             {
-              zMap,
+              zMap: zMap2,
               plate: { value: this.haze[i].texture },
               px: texel(this.haze[0]),
               uAxis: { value: new T.Vector2(1 - i, i) },
@@ -769,7 +793,9 @@ export class Composite {
         finish,
         {
           ...(this.temporal ? { CRISP: '.11' } : brush ? { BRUSH: brush } : {}),
-          ...(glowing ? { GLOW: 1 } : {}), ...(adapt ? { ADAPT: 1 } : {}) },
+          ...(glowing ? { GLOW: 1 } : {}),
+          ...(adapt ? { ADAPT: 1 } : {}),
+        },
         {
           zMap,
           plate: { value: picture.texture },
@@ -826,6 +852,7 @@ export class Composite {
       this.base,
       this.stage,
       this.lit,
+      this.shallow,
       this.brushed,
       ...this.gathered,
       this.solid,

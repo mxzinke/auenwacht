@@ -18,7 +18,7 @@ import {
   type Plan,
   type PackedHouse,
 } from './buildingPlan'
-import { rigidParts, distanceModel } from './distance'
+import { distanceModel, prepareParts } from './distance'
 import { Land, type Pane } from './land'
 import { Hearths, type Hearth } from './hearths'
 import { GroundPatches, bodyLayer, occluderLayer, sunLayer } from './visibility'
@@ -388,9 +388,8 @@ export class World {
     return world
   }
   private *parts() {
-    const children = this.people.group.children
-    for (let i = 0; i < children.length; i++) {
-      rigidParts(this.people.group, this.material, this.detail.craft, i, i + 1)
+    for (const part of this.people.group.children) {
+      prepareParts(part)
       yield
     }
   }
@@ -495,7 +494,7 @@ export class World {
     this.actors(state, state.tick, 0.016)
     this.terrainWater = prepared?.water ?? water(this.landscape, this.air)
     this.glass = new WaterMirror(this.terrainWater, this.landscape)
-    this.applyDetail(!prepared)
+    this.applyDetail()
     this.terrainWater.layers.set(1)
     this.horizon = this.landscape.horizon(prepared?.horizon)
     this.scene.add(this.patches, this.horizon, this.terrainWater, this.structures)
@@ -1310,9 +1309,8 @@ export class World {
     this.shade.configure(Math.min(max, sizes[shade]), software && shade < 2)
     this.shade.touch()
   }
-  private applyDetail(prepareActors = true) {
+  private applyDetail() {
     Kit.soft = this.detail.craft > 0
-    if (prepareActors) rigidParts(this.people.group, this.material, this.detail.craft)
     this.pace.reset()
     this.terrainWater.material.uniforms.uDetail.value = this.detail.water
     this.renderer.shadowMap.type = this.pass.software && this.detail.shade < 2 ? T.BasicShadowMap : T.PCFShadowMap
@@ -1908,12 +1906,7 @@ export class World {
     this.sunshine(t, angle, night)
     this.candles(t)
     const reflected = this.glass.prepare(this.drawn(), this.camera, this.mist, t, software)
-    const visibility = this.flora?.range(
-      this.camera,
-      this.mist.far + 4,
-      this.detail.flora,
-      reflected
-    )
+    const visibility = this.flora?.range(this.camera, this.mist.far + 4, this.detail.flora, reflected)
     if (visibility) {
       this.visibility = visibility
       this.patches.range(visibility.view, reflected)

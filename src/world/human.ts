@@ -352,7 +352,7 @@ export class Humans {
     this.sphere.radius = 0.62 * s.scale
     const seen = !this.view || this.view.intersectsSphere(this.sphere)
     const shade = !!this.sunlight?.intersectsSphere(this.sphere)
-    const mirrored = !!this.mirror?.intersectsSphere(this.sphere)
+    const mirrored = (eye.x - s.x) ** 2 + (eye.z - s.z) ** 2 < 900 && !!this.mirror?.intersectsSphere(this.sphere)
     if (!seen && !shade && !mirrored) return
     const row = this.sheet.row()
     const d = Math.sqrt((eye.x - s.x) ** 2 + (eye.y - s.y - 0.45) ** 2 + (eye.z - s.z) ** 2)

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js'
-import { actorLayer, eyeLayer, mirrorLayer, occluderLayer } from './visibility'
+import { eyeLayer, mirrorLayer, occluderLayer } from './visibility'
 import type { Level } from './quality'
 
 let ready = false
@@ -119,17 +119,12 @@ export function detail(g: T.BufferGeometry, part: boolean) {
   levels.set(g, ranges)
   return ranges
 }
-export function distanceModel(mesh: T.Mesh, craft: Level, part = false) {
+/** The lake shows a small, rippled picture: coarse models do. */
+const mirrored = (mask: number) => (mask & (1 << mirrorLayer)) !== 0 && !(mask & (1 << eyeLayer))
+function follow(mesh: T.Mesh, ranges: number[]) {
   const g = mesh.geometry
-  if (scheduled.has(mesh)) {
-    scheduled.set(mesh, craft)
-    return
-  }
-  const ranges = detail(g, part)
-  if (!ranges) return
-  scheduled.set(mesh, craft)
   const [body, pane] = g.groups
-  const draw = (level: number) => {
+  return (level: number) => {
     const start = ranges[level],
       end = ranges[level + 1]
     g.setDrawRange(start, end - start)
@@ -141,60 +136,69 @@ export function distanceModel(mesh: T.Mesh, craft: Level, part = false) {
       body.count = pane.start - start
     }
   }
+}
+export function distanceModel(mesh: T.Mesh, craft: Level) {
+  if (scheduled.has(mesh)) {
+    scheduled.set(mesh, craft)
+    return
+  }
+  const ranges = detail(mesh.geometry, false)
+  if (!ranges) return
+  scheduled.set(mesh, craft)
+  const draw = follow(mesh, ranges)
   // Stagger the small changes across the street instead of switching an
   // entire row at once. The eye still sees every face at short range.
   const bias = ((mesh.id * 0.61803398875) % 1) * 3
   mesh.onBeforeRender = (_, __, camera) => {
-    const grade = scheduled.get(mesh)!
     if (camera instanceof T.OrthographicCamera) return
-    const eye = camera.position
-    let d = Infinity
-    if (part && mesh instanceof T.InstancedMesh) {
-      const a = mesh.instanceMatrix.array
-      for (let j = 12; j < mesh.count * 16; j += 16) {
-        const dist = (a[j] - eye.x) ** 2 + (a[j + 1] - eye.y) ** 2 + (a[j + 2] - eye.z) ** 2
-        if (dist < d) d = dist
-      }
-      d = Math.sqrt(d)
-    } else {
-      d = distance(mesh, eye)
-    }
-    d -= bias
+    const d = distance(mesh, camera.position) - bias
     const { mask } = camera.layers
-    const behind = mask === 1 << occluderLayer
-    // Ripples and a small picture hide the rest in the lake.
-    const mirrored = (mask & (1 << mirrorLayer)) !== 0 && !(mask & (1 << eyeLayer))
-    const [near, far] = reach[grade]
-    draw(part ? (d > far ? 2 : d > near ? 1 : 0) : behind ? 3 : mirrored ? (d > near ? 3 : 2) : d > far ? 2 : d > near ? 1 : 0)
+    const [near, far] = reach[scheduled.get(mesh)!]
+    if (mask === 1 << occluderLayer) draw(3)
+    else if (mirrored(mask)) draw(d > near ? 3 : 2)
+    else draw(d > far ? 2 : d > near ? 1 : 0)
   }
   mesh.onAfterRender = () => draw(0)
-  if (!part) {
-    mesh.onBeforeShadow = (_, __, camera) => {
-      const d = distance(mesh, camera.position)
-      draw(d > (craft ? 32 : 24) ? 3 : d > (craft ? 18 : 14) ? 2 : d > 9 ? 1 : 0)
-    }
-    mesh.onAfterShadow = () => draw(0)
+  mesh.onBeforeShadow = (_, __, camera) => {
+    const d = distance(mesh, camera.position)
+    draw(d > (craft ? 32 : 24) ? 3 : d > (craft ? 18 : 14) ? 2 : d > 9 ? 1 : 0)
   }
+  mesh.onAfterShadow = () => draw(0)
 }
 
-// Only legacy rigid, painted parts. Skinned actors own their own LODs.
-export function rigidParts(
-  group: T.Group,
-  material: T.Material,
-  craft: Level,
-  start = 0,
-  end = group.children.length
-) {
-  for (let i = start; i < end; i++) {
-    const m = group.children[i]
-    if (
-      (m instanceof T.InstancedMesh &&
-        m.material === material &&
-        m.layers.isEnabled(actorLayer) &&
-        m.onBeforeRender === T.Object3D.prototype.onBeforeRender &&
-        Object.keys(m.geometry.attributes).length === 4) ||
-      (m instanceof T.InstancedMesh && scheduled.has(m))
-    )
-      distanceModel(m, craft, true)
+/** Rigid, painted parts of people, carts and gear, by their nearest copy.
+ * Skinned actors own their own levels. */
+const rigid = new WeakSet<T.Object3D>()
+export function distanceParts(mesh: T.InstancedMesh) {
+  rigid.add(mesh)
+  let draw: ((level: number) => void) | undefined
+  const nearest = (eye: T.Vector3) => {
+    let d = Infinity
+    const a = mesh.instanceMatrix.array
+    for (let j = 12; j < mesh.count * 16; j += 16) {
+      const dist = (a[j] - eye.x) ** 2 + (a[j + 1] - eye.y) ** 2 + (a[j + 2] - eye.z) ** 2
+      if (dist < d) d = dist
+    }
+    return Math.sqrt(d)
   }
+  const choose = (eye: T.Vector3, near: number, far: number) => {
+    if (!draw) {
+      const ranges = detail(mesh.geometry, true)
+      if (!ranges) return
+      draw = follow(mesh, ranges)
+    }
+    const d = nearest(eye)
+    draw(d > far ? 2 : d > near ? 1 : 0)
+  }
+  mesh.onBeforeRender = (_, __, camera) => {
+    if (camera instanceof T.OrthographicCamera) return
+    if (mirrored(camera.layers.mask)) choose(camera.position, 0, 14)
+    else choose(camera.position, 26, 44)
+  }
+  mesh.onBeforeShadow = (_, __, camera) => choose(camera.position, 7, 20)
+  mesh.onAfterRender = mesh.onAfterShadow = () => draw?.(0)
+}
+/** Prepares the coarse shapes while the world loads. */
+export function prepareParts(mesh: T.Object3D) {
+  if (rigid.has(mesh)) detail((mesh as T.Mesh).geometry, true)
 }

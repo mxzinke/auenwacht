@@ -22,6 +22,7 @@ import {
 import { Kit } from './kit'
 import { actorLayer, mirrorLayer, sunLayer, classifySphere } from './visibility'
 import type { Aperture } from './stands'
+import { distanceParts } from './distance'
 import { furrow } from '../realm'
 import { entrance } from './gable'
 import { project } from './streets'
@@ -216,7 +217,11 @@ export class Cast extends T.Group {
   figure(x: number, y: number, z: number, r: number) {
     this.direct = this.view ? classifySphere(this.view, x, y, z, r) : 1
     this.shade = this.sunlight ? classifySphere(this.sunlight, x, y, z, r) : -1
-    this.reflected = this.mirror ? classifySphere(this.mirror, x, y, z, r) : -1
+    // Far off nobody makes out a figure in the ripples.
+    this.reflected =
+      this.mirror && (x - this.eye.x) ** 2 + (z - this.eye.z) ** 2 < 900
+        ? classifySphere(this.mirror, x, y, z, r)
+        : -1
     if (this.direct >= 0 || this.shade >= 0 || this.reflected >= 0) return true
     this.endFigure()
     return false
@@ -229,6 +234,7 @@ export class Cast extends T.Group {
   view?: T.Frustum
   sunlight?: T.Frustum
   mirror?: T.Frustum
+  readonly eye = new T.Vector3()
 }
 const bounds = new T.Sphere()
 export class Part {
@@ -255,6 +261,7 @@ export class Part {
     m.layers.set(layer)
     m.receiveShadow = layer !== sunLayer
     m.castShadow = layer === sunLayer
+    if (this.casts) distanceParts(m)
     this.parent.add(m)
     this.copies.push(m)
     return m
@@ -4050,6 +4057,7 @@ export class People {
     this.group.sunlight = sunlight
     this.group.mirror = visibility?.reflected
     this.eye.copy(eye)
+    this.group.eye.copy(eye)
     this.range = (far + 3) ** 2
     this.finery = [17, 26, 38, 53][craft] ** 2
     for (const part of this.parts) part.reset()
