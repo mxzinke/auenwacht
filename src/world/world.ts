@@ -1328,20 +1328,23 @@ export class World {
     this.shade.touch(true)
     this.material.map!.anisotropy = this.pass.software ? 1 : [1, 2, 4, 8][this.detail.craft]
     this.material.map!.needsUpdate = true
-    this.dress()
     this.landscape.detail.value = this.detail.flora
+    this.dress()
     this.landscape.fine.anisotropy = this.pass.software ? 1 : [1, 2, 4, 8][this.detail.flora]
     this.landscape.fine.needsUpdate = true
     this.pass.invalidate()
   }
   private cover: Cover = 0
+  private flooded = false
   private dress() {
+    this.landscape.dress(this.cover, this.flooded)
     surfaceLevel(this.material, this.detail.craft, this.pass.software, this.cover, this.plinth)
   }
   private seasons?: T.Group
   private rehearse() {
     this.undress()
     this.seasons = wardrobe(this.material, this.detail.craft, this.pass.software)
+    this.seasons.add(...this.landscape.wardrobe())
     return this.renderer.compileAsync(this.seasons, this.camera, this.scene)
   }
   private undress() {
@@ -1844,8 +1847,10 @@ export class World {
     this.paints.leaf.value.set(season === 3 ? 2 : c.autumn, c.spring, c.depth, 0)
     this.frost.value = c.depth
     const cover = c.depth > 0.005 ? 2 : c.litter > 0.03 ? 1 : 0
-    if (cover !== this.cover) {
+    const flooded = c.pools >= 0.01
+    if (cover !== this.cover || flooded !== this.flooded) {
       this.cover = cover
+      this.flooded = flooded
       this.dress()
     }
     // A resting picture is only redrawn when leaves, snow or puddles change.

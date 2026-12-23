@@ -185,11 +185,11 @@ export class Land {
       emissive: 0xffa04a,
       emissiveIntensity: 0,
     })
+    mat.defines = this.programs(0, false)
     mat.onBeforeCompile = shader => {
       // Lanterns reveal the underlying path, cobbles and grass.
       shader.uniforms.uFoliage = { value: this.shore }
       shader.uniforms.uSward = { value: this.fine }
-      shader.uniforms.uRich = this.detail
       shader.uniforms.uSeason = this.season
       shader.uniforms.uPools = this.pools
       if (this.air) Object.assign(shader.uniforms, this.air.uniforms)
@@ -203,7 +203,7 @@ export class Land {
         )
       shader.fragmentShader =
         varying +
-        'uniform sampler2D uSward,uFoliage,uClouds;uniform vec3 uMist,uZenith;uniform vec3 uPools[16];uniform float uRich,uSeason,uWet;float puddle,crag,bluff,snowed;vec3 side;\n#define LOOK(s,p) texture2D(s,p)\n' +
+        'uniform sampler2D uSward,uFoliage,uClouds;uniform vec3 uMist,uZenith;uniform vec3 uPools[16];uniform float uSeason,uWet;float puddle,crag,bluff,snowed;vec3 side;\n#define LOOK(s,p) texture2D(s,p)\n' +
         swardHead +
         snowPars +
         shader.fragmentShader
@@ -226,6 +226,33 @@ export class Land {
     this.terrain = new T.Mesh(geo, mat)
     this.terrain.receiveShadow = true
     this.pastures = new Pastures(this, prepared?.ponds)
+  }
+  /** What the ground has to paint today. Leaves, snow and puddles cost
+   * nothing while there are none. */
+  private programs(cover: number, pools: boolean): Record<string, string | number> {
+    return { uRich: this.detail.value.toFixed(1), SEASON: cover, ...(pools ? { POOLS: 1 } : {}) }
+  }
+  dress(cover: number, pools: boolean) {
+    const mat = this.terrain.material,
+      want = this.programs(cover, pools)
+    if (JSON.stringify(want) === JSON.stringify(mat.defines)) return
+    mat.defines = want
+    mat.needsUpdate = true
+  }
+  /** Stand-ins that keep the programs of the other weathers compiled. */
+  wardrobe() {
+    const { material } = this.terrain,
+      block = new T.PlaneGeometry()
+    return [0, 1, 2].flatMap(cover =>
+      [false, true].map(pools => {
+        const copy = material.clone()
+        copy.onBeforeCompile = material.onBeforeCompile
+        copy.defines = this.programs(cover, pools)
+        const mesh = new T.Mesh(block, copy)
+        mesh.receiveShadow = true
+        return mesh
+      })
+    )
   }
   // Retain the source grid and ground in the worker for later edits.
   terrainSeed(): TerrainSeed {

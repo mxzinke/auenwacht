@@ -297,6 +297,7 @@ export const cover = `
   }
   // Fallen leaves gather under the crowns and drift over the lanes.
   float shade=texture2D(uFoliage,vMapUv).g;
+  #if SEASON > 0
   if(uGround.z>.01){
     // Single leaves at a few centimetres, ragged drifts at a few metres.
     vec4 lf=texture2D(uSward,ground*.067+.13);
@@ -326,11 +327,13 @@ export const cover = `
       colour=floor0;
     }
   }
+  #endif
   // Snow lies first in the grass, last on the stones. The lanes stay earth
   // in a mild winter; in a hard one they are packed white and grey, with
   // the snow heaped along their edges.
-  float depth=uGround.y;
   snowed=0.;
+  #if SEASON > 1
+  float depth=uGround.y;
   if(depth>.002){
     float lie=clamp(.19+leaves*.63+(blade.a+gravel.r-1.)*.37+.061*vMeadow.y-.52*rock,.11,.95);
     float drift=texture2D(uClouds,ground*.041+.37).r*.62+gravel.a*.38;
@@ -352,6 +355,7 @@ export const cover = `
     colour=mix(colour,vec3(.2,.145,.095)*(.75+.6*gravel.r),bare*min(1.,depth*3.)*.6);
     colour=mix(colour,snowTint(lies,ground,blade.a-.5),snowed);
   }
+  #endif
   // Old snow survives on the highest, upward-facing ridges.
   float snow=smoothstep(9.54,13.4,vMeadow.y+(gravel.a-.5)*2.1)*(1.-rock*.76);
   diffuseColor.rgb=mix(colour,vec3(.764,.808,.85)*(.9+.52*stroke),snow);
@@ -361,6 +365,7 @@ export const cover = `
   // A rim of dark, soaked earth surrounds each; only its middle mirrors.
   diffuseColor.rgb*=1.-uWet*(.2+.17*(1.-leaves))*(1.-snow)*(1.-snowed);
   puddle=deep=0.;
+  #ifdef POOLS
   if(uGround.x>=.01){
     vec3 track=lanesAt(ground);
     vec4 dip=texture2D(uClouds,ground*.17+.61);
@@ -374,6 +379,7 @@ export const cover = `
     deep=lay*smoothstep(level+.012,level+.06,hollow);
     diffuseColor.rgb*=(1.-.32*soaked*uWet)*(1.-.45*puddle-.2*deep);
   }
+  #endif
 `
 /** Real relief under the painted ground: ledges in the rock, soft tussocks
  * in the grass. The sun reads it like any other surface. */
@@ -389,10 +395,20 @@ export const rise =
     vec3 slope=along*(LEDGE(p+along*e)-here)+over*(LEDGE(p+over*e)-here);
     normal=normalize(normal-mat3(viewMatrix)*slope*bluff*4.2*(1.-smoothstep(60.,95.,vViewPosition.z)));
   }
-` + snowNormal('vMeadow', 'snowed')
+  #if SEASON > 1
+` +
+  snowNormal('vMeadow', 'snowed') +
+  `
+  #endif
+`
 export const sheen =
+  `
+  #if SEASON > 1
+` +
   snowGlow('snowed', 'vMeadow', 'uGloom') +
   `
+  #endif
+  #ifdef POOLS
   if(puddle>.01){
     // Still water mirrors the sky; roofs and walls nearby stand dark in it.
     // Falling drops ring it. The shallow edge only darkens.
@@ -414,4 +430,5 @@ export const sheen =
     float fresnel=.18+.82*pow(1.-clamp(-look.y,0.,1.),3.);
     totalEmissiveRadiance+=sky*deep*fresnel*.6+uMist*ring.z*.25*puddle;
   }
+  #endif
 `
