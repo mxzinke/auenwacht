@@ -670,7 +670,7 @@ export class People {
   private readonly inked = new Map<Part, number>()
   /** The selected companies, set by the app before every update. */
   chosen: readonly number[] = []
-  private readonly fauna: Fauna
+  readonly fauna: Fauna
   /** Everyone in view, because beasts shy away from people. */
   private readonly crowd: number[] = []
   private shields: Part[]

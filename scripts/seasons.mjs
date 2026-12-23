@@ -9,7 +9,8 @@ const cpuOnly = !pictures && process.env.CPU_ONLY === '1'
 const qualities = (process.env.Q || (pictures ? 'normal,high' : 'normal,high,low,royal')).split(',')
 const raw = await readFile(plates.town.save, 'utf8')
 await mkdir(dirname(prefix), { recursive: true })
-const views = {
+const all = {
+  farm: plates.farm,
   town: plates.town,
   street: plates.street,
   wide: plates.wide,
@@ -17,6 +18,10 @@ const views = {
   rain: plates.rain,
   snow: plates.street,
 }
+// VIEWS=farm,street picks some; the farm is the scene for the beasts
+const views = process.env.VIEWS
+  ? Object.fromEntries(process.env.VIEWS.split(',').map(k => [k, all[k]]))
+  : Object.fromEntries(Object.entries(all).filter(([k]) => k !== 'farm'))
 
 async function start({ q, raw, pictures }) {
   const proto = WebGL2RenderingContext.prototype,
@@ -55,13 +60,15 @@ async function start({ q, raw, pictures }) {
   let m
   const reset = () => {
     r.info.reset()
-    m = { actors: 0, people: 0, uploads: 0, bytes: 0, bones: 0, shader: 0, links: 0 }
+    m = { actors: 0, people: 0, fauna: 0, uploads: 0, bytes: 0, bones: 0, shader: 0, links: 0 }
   }
   reset()
   for (const [owner, key, label] of [
     [world, 'actors', 'actors'],
     [people, 'update', 'people'],
+    [people.fauna, 'update', 'fauna'],
   ]) {
+    if (!owner) continue
     const f = owner[key]
     owner[key] = function (...args) {
       const start = now()
@@ -181,7 +188,9 @@ async function start({ q, raw, pictures }) {
     return {
       actors: frames.reduce((n, f) => n + f.actors, 0) / frames.length,
       people: med('people'),
+      fauna: med('fauna'),
       frame: med('total'),
+      beasts: world.people.fauna?.beasts?.used ?? 0,
     }
   }
   return { boot, size: [canvas.width, canvas.height], parallel: !!gl.getExtension('KHR_parallel_shader_compile') }
@@ -193,13 +202,25 @@ for (const q of qualities)
     if (cpuOnly) {
       // Run this mode in sequence on each revision to limit VM contention.
       // Same poses and frusta. No draw, shader compilation or GPU upload.
-      await page.evaluate(async q => {
-        const h = world.people.humans
-        if (h && q !== 'low') {
-          h.prepare = undefined
-          await h.load()
-        }
-      }, q)
+      await page.evaluate(
+        async ({ q, beasts }) => {
+          const h = world.people.humans
+          if (h && q !== 'low') {
+            h.prepare = undefined
+            await h.load()
+          }
+          // BEASTS=0 keeps the rigid animals, as before the skinned ones
+          const b = world.people.fauna?.beasts
+          if (b && q !== 'low') {
+            b.enabled = beasts
+            if (beasts) {
+              b.prepare = undefined
+              await b.load()
+            }
+          }
+        },
+        { q, beasts: process.env.BEASTS !== '0' }
+      )
       for (const [name, p] of Object.entries(views)) {
         result[name] = await page.evaluate(
           ({ name, p }) => {

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { actorLayer, mirrorLayer, sunLayer } from './visibility'
+import { Batch, Sheet, boneFetch, dither, glow, packTexture } from './skinned'
 import { Rig, Stance, type Bone } from './humanPose'
 import { attire, PARTS, type Attire } from './humanAttire'
 
@@ -48,63 +49,6 @@ interface Header {
   height: number
 }
 
-class Batch {
-  readonly mesh: T.Mesh
-  rows: T.InstancedBufferAttribute
-  fades: T.InstancedBufferAttribute
-  count = 0
-  constructor(parent: T.Object3D, source: T.BufferGeometry, material: T.Material, depth: T.Material, layer: number) {
-    const g = new T.InstancedBufferGeometry()
-    g.index = source.index
-    for (const [k, a] of Object.entries(source.attributes)) g.setAttribute(k, a)
-    this.rows = new T.InstancedBufferAttribute(new Float32Array(64), 1).setUsage(T.DynamicDrawUsage)
-    this.fades = new T.InstancedBufferAttribute(new Float32Array(64), 1).setUsage(T.DynamicDrawUsage)
-    g.setAttribute('aRow', this.rows)
-    g.setAttribute('aFade', this.fades)
-    g.instanceCount = 0
-    g.boundingSphere = new T.Sphere(new T.Vector3(), 1e5)
-    this.mesh = new T.Mesh(g, material)
-    this.mesh.customDepthMaterial = depth
-    this.mesh.frustumCulled = false
-    this.mesh.layers.set(layer)
-    this.mesh.castShadow = layer === sunLayer
-    this.mesh.receiveShadow = layer !== sunLayer
-    this.mesh.visible = false
-    parent.add(this.mesh)
-  }
-  private grow() {
-    const g = this.mesh.geometry as T.InstancedBufferGeometry
-    for (const key of ['aRow', 'aFade'] as const) {
-      const old = g.getAttribute(key) as T.InstancedBufferAttribute
-      const a = new T.InstancedBufferAttribute(new Float32Array(old.count * 2), 1).setUsage(T.DynamicDrawUsage)
-      ;(a.array as Float32Array).set(old.array as Float32Array)
-      g.setAttribute(key, a)
-      if (key === 'aRow') this.rows = a
-      else this.fades = a
-    }
-    g.dispose()
-  }
-  push(row: number, fade: number) {
-    if (this.count >= this.rows.count) this.grow()
-    if (this.rows.getX(this.count) !== row) {
-      this.rows.setX(this.count, row)
-      this.rows.needsUpdate = true
-    }
-    if (this.fades.getX(this.count) !== Math.fround(fade)) {
-      this.fades.setX(this.count, fade)
-      this.fades.needsUpdate = true
-    }
-    this.count++
-  }
-  finish() {
-    const g = this.mesh.geometry as T.InstancedBufferGeometry
-    g.instanceCount = this.count
-    this.mesh.visible = this.count > 0
-
-    this.count = 0
-  }
-}
-
 interface Kind {
   header: Header
   rig: Rig
@@ -133,19 +77,7 @@ varying float vFade;
 varying float vProbe;
 varying float vStubble;
 uniform float uProbe;
-mat4 humanBone(float j) {
-  int r = int(aRow + .5), c = int(j + .5) * 3;
-  vec4 a = texelFetch(uBones, ivec2(c, r), 0), b = texelFetch(uBones, ivec2(c + 1, r), 0), d = texelFetch(uBones, ivec2(c + 2, r), 0);
-  return mat4(a.x, b.x, d.x, 0., a.y, b.y, d.y, 0., a.z, b.z, d.z, 0., a.w, b.w, d.w, 1.);
-}
-mat4 humanSkin() {
-  mat4 skin = aWeight.x * humanBone(aJoint.x);
-  if (aWeight.y > 0.) skin += aWeight.y * humanBone(aJoint.y);
-  if (aWeight.z > 0.) skin += aWeight.z * humanBone(aJoint.z);
-  if (aWeight.w > 0.) skin += aWeight.w * humanBone(aJoint.w);
-  return skin;
-}
-`
+${boneFetch('human')}`
 const place = /* glsl */ `
   #include <begin_vertex>
   int humanRow = int(aRow + .5);
@@ -171,11 +103,6 @@ const place = /* glsl */ `
   vUnder = int(aSlot + .5) == ${HAIR} ? texelFetch(uBones, ivec2(${PALETTE}, humanRow), 0).rgb : tint.rgb;
   vFade = aFade;
 `
-const dither = /* glsl */ `
-  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
-  if (vFade >= 0. ? grain >= vFade : grain < -vFade) discard;
-`
-
 function dress(
   material: T.MeshLambertMaterial,
   bones: { value: T.Texture | null },
@@ -214,23 +141,7 @@ function dress(
         .replace(
           '#include <envmap_fragment>',
           `#include <envmap_fragment>
-          if (uLamplight > .016 && dot(vViewPosition, vViewPosition) < 1600.) {
-            vec3 here = cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz;
-            vec3 N = normalize((vec4(normal, 0.) * viewMatrix).xyz);
-            float warmth = 0.;
-            for (int i = 0; i < 8; i++) {
-              vec3 toFire = uCandles[i].xyz - here;
-              float d2 = dot(toFire, toFire);
-              if (d2 < 5.24) {
-                float incidence = clamp(dot(N, toFire) * inversesqrt(d2 + .0001) + .09, 0., 1.);
-                warmth += uCandles[i].w * incidence * (1. - smoothstep(.64, 5.24, d2)) / (.41 + d2);
-              }
-            }
-            outgoingLight += uLamplight * min(warmth, 2.4) * vec3(.853, .398, .129) * (diffuseColor.rgb + vec3(.022));
-          }
-          // A soft sky rim keeps the figures readable against the ground.
-          float rim = 1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.);
-          outgoingLight += diffuseColor.rgb * vec3(.07, .08, .1) * pow(rim, 3.) * (1. - uLamplight * .7);`
+${glow}`
         )
   }
   material.customProgramCacheKey = () => 'human'
@@ -345,15 +256,14 @@ export class Humans {
   readonly group = new T.Group()
   readonly stance = new Stance()
   private kinds: Kind[] = []
-  private data = new Float32Array(ROW * 4 * 64)
-  // Three uploads one row per update range. Reuse short views of the
-  // same buffer instead, so even a busy street needs just one GL call.
-  private readonly sheets = new Map<number, T.DataTexture>()
-  private readonly bones = { value: null as T.Texture | null }
+  private readonly sheet = new Sheet(ROW)
+  private readonly bones = this.sheet.bones
   private disposed = false
   prepare?: () => Promise<void>
   /** rows filled this frame */
-  used = 0
+  get used() {
+    return this.sheet.used
+  }
   private readonly sphere = new T.Sphere()
   private lamplight = { value: 0 }
   /** For the test of covered layers: skin and shirt under clothing in magenta. */
@@ -382,20 +292,7 @@ export class Humans {
     return (this.loading ??= this.fetch(base))
   }
   private async fetch(base: URL) {
-    const loader = new T.TextureLoader()
-    const tex = (path: string, colour: boolean) =>
-      new Promise<T.Texture>((ok, fail) =>
-        loader.load(
-          new URL(path, base).href,
-          t => {
-            t.colorSpace = colour ? T.SRGBColorSpace : T.NoColorSpace
-            t.anisotropy = 4
-            ok(t)
-          },
-          undefined,
-          fail
-        )
-      )
+    const tex = (path: string, colour: boolean) => packTexture(new URL(path, base).href, colour)
     for (const name of this.names) {
       const [buffer, map, normalMap] = await Promise.all([
         fetch(new URL('people/' + name + '.bin', base)).then(r => {
@@ -448,16 +345,7 @@ export class Humans {
   }[] = []
   begin(delta = 1) {
     this.time += delta
-    this.used = 0
-  }
-  private row() {
-    if (this.used * ROW * 4 >= this.data.length) {
-      const data = new Float32Array(this.data.length * 2)
-      data.set(this.data)
-      this.data = data
-      this.clearSheets()
-    }
-    return this.used++
+    this.sheet.used = 0
   }
   /** Pose and queue the person described by this.stance. */
   commit(eye: T.Vector3) {
@@ -470,7 +358,7 @@ export class Humans {
     const shade = !!this.sunlight?.intersectsSphere(this.sphere)
     const mirrored = !!this.mirror?.intersectsSphere(this.sphere)
     if (!seen && !shade && !mirrored) return
-    const row = this.row()
+    const row = this.sheet.row()
     const d = Math.sqrt((eye.x - s.x) ** 2 + (eye.y - s.y - 0.45) ** 2 + (eye.z - s.z) ** 2)
     let dress = s.attire
     if (!dress) {
@@ -488,14 +376,14 @@ export class Humans {
       // narrower shoulders than the MakeHuman base, children narrower still
       kind.rig.narrow = dress.age === 'child' ? 0.82 : s.kind === 1 ? 0.95 : 0.9
       kind.rig.pose(s)
-      kind.rig.matrices(s, this.data, row * ROW * 4, dress.girth, dress.head)
+      kind.rig.matrices(s, this.sheet.data, row * ROW * 4, dress.girth, dress.head)
       // a blink every few seconds, a little different for everyone
       let blink = 0
       if (d < 12) {
         const phase = (performance.now() * 0.001 + s.look * 1.37) % (3.1 + (s.look % 5) * 0.55)
         if (phase < 0.16) blink = Math.sin((Math.PI * phase) / 0.16)
       }
-      palette(this.data, row * ROW * 4, dress, blink)
+      palette(this.sheet.data, row * ROW * 4, dress, blink)
     }
     if (seen) {
       let lod = 0
@@ -545,9 +433,9 @@ export class Humans {
     }
     if (x !== old.x || y !== old.y || z !== old.z) {
       for (let i = 0, o = row * ROW * 4; i < count; i++, o += 12) {
-        this.data[o + 3] += x - old.x
-        this.data[o + 7] += y - old.y
-        this.data[o + 11] += z - old.z
+        this.sheet.data[o + 3] += x - old.x
+        this.sheet.data[o + 7] += y - old.y
+        this.sheet.data[o + 11] += z - old.z
       }
       old.x = x
       old.y = y
@@ -578,26 +466,12 @@ export class Humans {
       for (const b of k.sun) b.finish()
       k.mirror.finish()
     }
-    if (!this.used) return
-    const step = this.used <= 64 ? 16 : 32
-    const rows = Math.ceil(this.used / step) * step
-    let texture = this.sheets.get(rows)
-    if (!texture) {
-      texture = new T.DataTexture(this.data.subarray(0, rows * ROW * 4), ROW, rows, T.RGBAFormat, T.FloatType)
-      this.sheets.set(rows, texture)
-    }
-    this.bones.value = texture
-    texture.needsUpdate = true
-  }
-  private clearSheets() {
-    for (const t of this.sheets.values()) t.dispose()
-    this.sheets.clear()
-    this.bones.value = null
+    this.sheet.finish()
   }
   dispose() {
     this.disposed = true
     this.prepare = undefined
-    this.clearSheets()
+    this.sheet.clear()
     for (const k of this.kinds) {
       const mesh = k.eye[0].mesh
       const m = mesh.material as T.MeshLambertMaterial

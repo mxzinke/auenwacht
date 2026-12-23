@@ -463,7 +463,9 @@ export class World {
     }
     this.people = prepared?.people ?? new People(this.landscape, this.material, this.puffs, catalog.envoyTicks)
     this.people.humans.lights(this.lamplight, this.candlelight)
-    this.people.humans.prepare = () => this.prepareHumans()
+    this.people.humans.prepare = () => this.prepareSkinned(this.people.humans)
+    this.people.fauna.beasts.lights(this.lamplight, this.candlelight)
+    this.people.fauna.beasts.prepare = () => this.prepareSkinned(this.people.fauna.beasts)
     this.blueprint = new Blueprint(this.material, this.landscape, side)
     this.stakes = new Stakes(this.material, this.landscape, side)
     this.scene.add(this.stakes.group)
@@ -809,11 +811,10 @@ export class World {
       })
     }
   }
-  /** Compile against the same linear target and lights as the scene. The
-   * batches are still empty. A tiny first use also binds their buffers and
+  /** Compile the skinned people or beasts against the same linear target
+   * and lights as the scene. The batches are still empty. A tiny first use also binds their buffers and
    * exercises the custom depth shader that compileAsync alone misses. */
-  private async prepareHumans() {
-    const { humans } = this.people
+  private async prepareSkinned(humans: { group: T.Group; prepare?: () => Promise<void> }) {
     const stage = new T.Scene()
     stage.fog = this.mist
     const light = this.sun.clone()

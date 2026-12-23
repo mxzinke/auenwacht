@@ -2057,23 +2057,25 @@ function plumage(k: Kit, at: Vec, size: Vec, rows: [number, number][], from: Vec
     )
   }
 }
-/** The long, narrow hackles that fall from the nape over the shoulders. */
+/** The long, narrow hackles that fall from the nape over the shoulders:
+ * two staggered rows lying close, longest down the back, shorter towards
+ * the breast, every feather its own length so no hem shows. */
 function hackles(k: Kit, y: number, r: number, l: number, from: Vec, to: Vec) {
-  for (let i = 0; i < 11; i++) {
-    const a = Math.PI * (0.45 + (i / 10) * 1.1)
-    const root: Vec = [Math.sin(a) * r, y, Math.cos(a) * r - 0.006]
-    const tip: Vec = [Math.sin(a) * r * 1.35, y - l, Math.cos(a) * r * 1.3 - l * 0.35]
-    const d = unit(sub(tip, root))
-    blade(
-      k,
-      [root, blend(root, tip, 0.55), tip],
-      unit(cross(d, [Math.sin(a), 0, Math.cos(a)])),
-      [0.007, 0.008, 0.001],
-      from,
-      to,
-      0
-    )
-  }
+  for (let row = 0; row < 2; row++)
+    for (let i = 0; i < 13; i++) {
+      const a = Math.PI * (0.42 + ((i + row * 0.5) / 12.5) * 1.16)
+      const back = 0.5 - 0.5 * Math.cos(a)
+      const jag = 0.5 + 0.5 * Math.sin(i * 12.9898 + row * 78.233)
+      const len = l * (0.45 + 0.45 * back + 0.18 * jag) * (row ? 0.78 : 1)
+      // the roots tucked into the neck, which leans forward up to the head,
+      // so no rim stands off behind it
+      const ry = y + row * l * 0.12
+      const root: Vec = [Math.sin(a) * r * 0.8, ry, Math.cos(a) * r * 0.8 + 0.018]
+      const tip: Vec = [Math.sin(a) * r * 1.12, ry - len, Math.cos(a) * r * 1.08 - len * 0.32]
+      const mid: Vec = [Math.sin(a) * r * 1.1, ry - len * 0.5, Math.cos(a) * r * 1.06 + 0.006 - len * 0.14]
+      const d = unit(sub(tip, root))
+      blade(k, [root, mid, tip], unit(cross(d, [Math.sin(a), 0, Math.cos(a)])), [0.0055, 0.006, 0], from, to, 0)
+    }
 }
 function chicken(kind: number): Fowl {
   // 0 russet hen, 1 pale speckled hen, 2 rooster.

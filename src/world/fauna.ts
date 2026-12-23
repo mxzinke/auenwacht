@@ -7,6 +7,8 @@ import type { Land } from './land'
 import { frame, Part, type Cast } from './people'
 import { hash, smooth, tau } from './random'
 import { Group, personKey, type Roster } from '../folk/roster'
+import { Beasts } from './beasts'
+import { Gait } from './beastRig'
 
 type Kind = keyof typeof models.beasts | keyof typeof models.fowls
 /** Everyone who can be spoken to is listed here, with feathers or without. */
@@ -64,10 +66,18 @@ export class Fauna {
     dz: 0,
     wing: 0,
   }))
+  /** The skinned beasts from the pack; the rigid ones stay for the plainest
+   * quality and until the pack has arrived. */
+  readonly beasts: Beasts
+  private skinned = false
+  /** the pack creeps up on the farm */
+  private stalk = 0
+  private asked = false
   private t = 0
   private dt = 0
   private dusk = false
   private yard?: Yard
+  private readonly group: Cast
 
   constructor(
     private land: Land,
@@ -76,6 +86,8 @@ export class Fauna {
     mat: T.Material,
     private shadow: Part
   ) {
+    this.beasts = new Beasts(group)
+    this.group = group
     const make = (draw: (k: Kit) => void, max = 24, material = mat) => {
       const k = new Kit()
       draw(k)
@@ -215,6 +227,46 @@ export class Fauna {
       1,
       (a.legs[0][2] - a.legs[1][2]) * 2.3
     )
+    if (this.skinned && this.beasts.has(s.kind)) {
+      const p = this.beasts.pose
+      p.reset()
+      p.x = x
+      p.y = y
+      p.z = z
+      p.yaw = yaw
+      p.scale = s.size
+      p.seed = s.seed
+      p.time = t
+      p.walked = walked
+      p.gait = Math.max(gait, leap)
+      p.style = leap ? Gait.lope : style === 'hop' ? Gait.hop : style === 'trot' ? Gait.trot : Gait.walk
+      p.leap = leap
+      p.graze = grazing
+      p.lie = lie
+      p.low = a.low ?? 0
+      p.sleep = this.dusk ? lie : 0
+      const idle = (1 - gait) * (1 - grazing)
+      p.chew =
+        s.kind === 'cow' || s.kind === 'heifer' || s.kind === 'sheep' || s.kind === 'goat'
+          ? idle * smooth(clamp(Math.sin(t * 0.13 + s.seed) * 3))
+          : 0
+      p.look = idle * 0.55 * Math.sin(t * 0.37 + s.seed) * Math.sin(t * 0.13 + s.seed * 3)
+      p.wag = s.kind === 'dog' ? 1 : 0
+      // dogs and cats sit up for a while when nothing is going on
+      p.sit =
+        s.kind === 'dog' || s.kind === 'cat'
+          ? idle * (1 - lie) * smooth(clamp(Math.sin(t * 0.09 + s.seed * 2) * 3))
+          : 0
+      // kids, fawns and piglets: small ones of a kind of grown beasts
+      p.young = s.kind === 'goat' || s.kind === 'doe' || s.kind === 'boar' ? clamp((0.78 - s.size) / 0.3) : 0
+      if (s.kind === 'wolf') {
+        // a wolf creeps up low and tears at the kill
+        p.crouch = this.stalk * (1 - leap)
+        p.tear = grazing
+      }
+      this.beasts.commit(s.kind, this.eye, s)
+      return
+    }
     if (!near) return far.emit()
     const sway = Math.sin(beat) * 0.02 * gait,
       breath = 1 + 0.008 * Math.sin(t * 1.9 + s.seed)
@@ -573,6 +625,7 @@ export class Fauna {
     this.wolves = []
     if (!pack || pack.road.length < 2 || pack.count < 1) return (this.gone = undefined)
     const rate = pack.step === 'stalking' ? 0.62 : pack.step === 'fleeing' ? -1.9 : 0
+    this.stalk = pack.step === 'stalking' ? 1 : 0
     if (this.gone === undefined || this.road !== pack.road) this.gone = pack.gone
     this.road = pack.road
     this.gone += rate * this.dt
@@ -610,6 +663,7 @@ export class Fauna {
   /** A draught ox in front of a cart: the brown cow walking `walked` metres. */
   ox(x: number, y: number, z: number, yaw: number, walked: number, gait: number, near: boolean, t: number) {
     this.t = t
+    if (this.skinned) this.beasts.begin(t)
     this.quadruped(draught, x, y, z, yaw, gait, walked, 0, 0, near)
   }
   update(state: State, t: number, dt: number, eye: T.Vector3, craft: number, crowd: number[], yard?: Yard) {
@@ -621,6 +675,17 @@ export class Fauna {
     this.eye.copy(eye)
     this.dusk = this.land.terrain.material.emissiveIntensity > 0.17
     const rich = [0.55, 0.75, 1, 1.25][craft]
+    // the pack only once a quality shows it, and when the game is idle
+    if (craft > 0 && !this.asked) {
+      this.asked = true
+      const go = () => void this.beasts.load().catch(e => console.warn('beasts', e))
+      setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 4000 }) : go()), 1800)
+    }
+    this.skinned = craft > 0 && this.beasts.active
+    this.beasts.view = this.group.view
+    this.beasts.sunlight = this.group.sunlight
+    this.beasts.mirror = this.group.mirror
+    this.beasts.begin(t)
     this.hunt(state, 25 * rich)
     this.land.pastures.herds.forEach((h, index) => {
       const large = !(h.souls[0].kind in this.fowl)
@@ -629,5 +694,6 @@ export class Fauna {
     })
     this.sky(state)
     this.waters()
+    this.beasts.finish()
   }
 }
