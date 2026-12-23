@@ -1619,8 +1619,8 @@ export class World {
     }
     this.camera.lookAt(ahead)
     this.camera.updateMatrixWorld()
-    this.mist.near = distance * [0.891, 1.036, 1.139, 1.253][this.detail.distance]
-    this.mist.far = distance + [22, 35, 53, 79][this.detail.distance] + distance * 0.276
+    this.mist.near = distance * [1.04, 1.09, 1.16, 1.253][this.detail.distance]
+    this.mist.far = distance + [38, 46, 59, 79][this.detail.distance] + distance * 0.276
     // Fog, driving snow and heavy rain draw the far hills in.
     const { fog, snow, rain } = this.climate
     const veil = 1 - 0.42 * fog - 0.3 * snow * snow - 0.12 * rain

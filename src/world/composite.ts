@@ -4,7 +4,7 @@ import { InkWindow } from './inkWindow'
 import { line, shared as inkShared } from './outline'
 import { skyDome, type Air } from './air'
 import type { Detail } from './quality'
-import { gather, halton } from './temporal'
+import { gather, gauge, halton, packing } from './temporal'
 
 /** From the bare scene to the finished picture. Everything is measured in
  * linear light until the last pass:
@@ -133,6 +133,12 @@ uniform vec3 uGate;
 uniform float uTime,uNight,uRain;
 ${skyDome}
 ${line}
+#ifdef PACKED
+${packing}
+#define SHOW(c) pack(c)
+#else
+#define SHOW(c) (c)
+#endif
 void main(){
   float z=texture2D(zMap,vUV).r;
   vec4 own=texture2D(plate,vUV);
@@ -146,7 +152,7 @@ void main(){
   float len=length(ray);
   ray/=len;
   if(z>=.99999){
-    gl_FragColor=vec4(heaven(ray,uTime),own.a);
+    gl_FragColor=vec4(SHOW(heaven(ray,uTime)),own.a);
     return;
   }
   float clearing=0.;
@@ -195,7 +201,7 @@ void main(){
   c=mix(c,o.rgb,o.a*(1.-.55*mist));
   own.a*=1.-.7*o.a;
   #endif
-  gl_FragColor=vec4(max(c,vec3(0.)),own.a);
+  gl_FragColor=vec4(SHOW(max(c,vec3(0.))),own.a);
 }`
 
 const shrink = `
@@ -279,12 +285,13 @@ ${depthTools}
 uniform sampler2D plate;
 uniform vec2 px;
 uniform float uBrush;
+${packing}
 ${dabs}
 void main(){
   float d=metres(texture2D(zMap,vUV).r);
   vec4 c=texture2D(plate,vUV);
   float strength=uBrush*mix(.12,1.,smoothstep(4.5,26.,d));
-  gl_FragColor=vec4(mix(c.rgb,paint(vUV,c.rgb),strength),c.a);
+  gl_FragColor=vec4(pack(mix(c.rgb,paint(vUV,c.rgb),strength)),c.a);
 }`
 
 const finish = `
@@ -304,6 +311,7 @@ vec3 film(vec3 x){
   return toe*w0+mid*w1+shoulder*w2;
 }
 ${dabs}
+${packing}
 void main(){
   float d=metres(texture2D(zMap,vUV).r);
   vec3 c=texture2D(plate,vUV).rgb;
@@ -317,7 +325,7 @@ void main(){
   vec3 n=texture2D(plate,vUV+vec2(0.,px.y)).rgb,s=texture2D(plate,vUV-vec2(0.,px.y)).rgb,
     e=texture2D(plate,vUV+vec2(px.x,0.)).rgb,w=texture2D(plate,vUV-vec2(px.x,0.)).rgb;
   vec3 low=min(c,min(min(n,s),min(e,w))),high=max(c,max(max(n,s),max(e,w)));
-  c=clamp(c+(c*4.-n-s-e-w)*CRISP,low,high);
+  c=unpack(clamp(c+(c*4.-n-s-e-w)*CRISP,low,high));
   #endif
   #ifdef GLOW
   float blur=clamp(smoothstep(lens*1.25,lens*2.5,d)*.72+smoothstep(lens*.3,lens*.7,lens-d)*.9,0.,.85);
@@ -372,6 +380,13 @@ export class Composite {
   private readonly lit = target()
   private readonly brushed = target()
   private readonly gathered = [target(), target()]
+  private readonly gauged = new T.WebGLRenderTarget(1, 1, {
+    count: 2,
+    type: T.HalfFloatType,
+    depthBuffer: false,
+    minFilter: T.NearestFilter,
+    magFilter: T.NearestFilter,
+  })
   private turn = 0
   private phase = 0
   private fresh = true
@@ -458,6 +473,7 @@ export class Composite {
         vertexShader,
         fragmentShader,
         defines,
+        glslVersion: name === 'gauge' ? T.GLSL3 : null,
         depthTest: copy,
         depthWrite: copy,
         depthFunc: copy ? T.AlwaysDepth : T.LessEqualDepth,
@@ -695,12 +711,22 @@ export class Composite {
           this.haze[1 - i]
         )
     }
+    // Strokes follow the size of the picture, not that of the pixels.
+    const wide = height > 1500 && look.clarity === 3 ? 3 : 2
+    // Without strokes and without glow the light itself goes on packed.
+    const glowing = !quick && look.clarity > 0
+    const brush = quick ? 0 : this.temporal ? (glowing || look.shade ? 1 : 0) : look.shade < 2 ? 0 : wide
     this.lit.setSize(width, height)
     this.paint(
       this.pass(
         'light',
         lighten,
-        { ...(hazy ? { HAZE: 1 } : {}), ...(quick ? {} : { SKYLARK: 1 }), ...(this.masked ? { OUTLINE: 1 } : {}) },
+        {
+          ...(hazy ? { HAZE: 1 } : {}),
+          ...(this.temporal && !brush ? { PACKED: 1 } : {}),
+          ...(quick ? {} : { SKYLARK: 1 }),
+          ...(this.masked ? { OUTLINE: 1 } : {}),
+        },
         {
           zMap,
           plate: { value: plate.texture },
@@ -721,12 +747,8 @@ export class Composite {
       ),
       this.lit
     )
-    // Strokes follow the size of the picture, not that of the pixels.
-    const wide = height > 1500 && look.clarity === 3 ? 3 : 2
-    const brush = quick || look.shade < (this.software ? 2 : 1) ? 0 : wide
     let picture = this.lit
-    if (this.temporal) picture = this.collect(zMap, brush, look)
-    const glowing = !quick && look.clarity > 0
+    if (this.temporal) picture = this.collect(zMap, brush)
     if (glowing) {
       let source = this.lit as T.WebGLRenderTarget,
         w = width,
@@ -815,14 +837,14 @@ export class Composite {
     )
   }
   /** Brush the small picture and add it to the large one. */
-  private collect(zMap: T.IUniform, brush: number, look: Detail) {
+  private collect(zMap: T.IUniform, brush: number) {
     let plate = this.lit
     const { width, height } = plate
     const texel = { value: new T.Vector2(1 / width, 1 / height) }
     if (brush) {
       this.brushed.setSize(width, height)
       const source = { zMap, plate: { value: plate.texture }, px: texel }
-      this.paint(this.pass('brush', strokes, { BRUSH: this.scale > 0.85 ? 2 : 1 }, source), this.brushed)
+      this.paint(this.pass('brush', strokes, { BRUSH: 1 }, source), this.brushed)
       plate = this.brushed
     }
     const { x, y } = this.resolution
@@ -834,18 +856,31 @@ export class Composite {
     this.fresh = false
     this.past.multiplyMatrices(this.before, this.shared.uUnproject.value as T.Matrix4)
     this.before.copy(this.current)
+    const grid = { value: new T.Vector4(width, height, 1 / width, 1 / height) },
+      shift = { value: this.shift },
+      source = { value: plate.texture }
+    this.gauged.setSize(width, height)
     this.paint(
-      this.pass('gather', gather, look.clarity > 1 ? { FINE: 1 } : {}, {
-        zMap,
-        plate: { value: plate.texture },
-        uHistory: { value: from.texture },
-        uGrid: { value: new T.Vector4(width, height, 1 / width, 1 / height) },
-        uScreen: { value: new T.Vector4(x, y, 1 / x, 1 / y) },
-        uShift: { value: this.shift },
-        uPast: { value: this.past },
-        uFresh: { value: Number(fresh) },
-        uKeep: { value: 18 },
-      }),
+      this.pass('gauge', gauge, {}, { zMap, plate: source, uGrid: grid, uShift: shift, uPast: { value: this.past } }),
+      this.gauged
+    )
+    this.paint(
+      this.pass(
+        'gather',
+        gather,
+        {},
+        {
+          plate: source,
+          uMiddle: { value: this.gauged.textures[0] },
+          uSpread: { value: this.gauged.textures[1] },
+          uHistory: { value: from.texture },
+          uGrid: grid,
+          uScreen: { value: new T.Vector4(x, y, 1 / x, 1 / y) },
+          uShift: shift,
+          uFresh: { value: Number(fresh) },
+          uKeep: { value: 18 },
+        }
+      ),
       into
     )
     return into
@@ -860,6 +895,7 @@ export class Composite {
       this.shallow,
       this.brushed,
       ...this.gathered,
+      this.gauged,
       this.solid,
       this.mask,
       ...this.haze,
