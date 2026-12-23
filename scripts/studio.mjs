@@ -36,8 +36,8 @@ export async function studio(width, height, work) {
         executablePath: process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
         // GPU=<shared object> draws on the real chip, like scripts/gpu.mjs.
         args: process.env.GPU
-          ? ['--use-angle=gl-egl', '--ignore-gpu-blocklist']
-          : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
+          ? ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--ignore-gpu-blocklist']
+          : ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-unsafe-swiftshader'],
         env: { ...process.env, ...(process.env.GPU ? { LD_PRELOAD: process.env.GPU } : {}) },
       }))
   try {
@@ -51,6 +51,7 @@ export async function studio(width, height, work) {
     await page.routeWebSocket(/.*/, () => {})
     await page.goto('http://localhost:' + (process.env.PORT || 5201) + '/')
     await page.evaluate(async () => {
+      await (await import('/src/world/device.ts')).measure()
       const { App } = await import('/src/app.ts')
       window.game = new App()
       window.look = (await import('/src/world/quality.ts')).appearance

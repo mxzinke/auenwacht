@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/engine", "crates/lan", "crates/web", "src-tauri"]
+members = ["crates/engine", "crates/lan", "crates/shader", "crates/web", "src-tauri"]
 default-members = ["crates/engine"]
 resolver = "2"
 
@@ -13,6 +13,10 @@ repository = "https://github.com/mxzinke/auenwacht"
 strip = true
 lto = "thin"
 [profile.release.package.auenwacht-engine]
+opt-level = "s"
+[profile.release.package.auenwacht-shader]
+opt-level = "s"
+[profile.release.package.naga]
 opt-level = "s"
 
 [profile.dev]

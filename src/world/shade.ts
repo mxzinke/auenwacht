@@ -1,20 +1,16 @@
 import * as T from 'three'
+import type { Renderer } from '../gpu/renderer'
 
 /** The sun's shadow in two halves. Houses, woods and hills stand still:
  * their map is drawn a slice at a time into a spare one and swapped in when
  * it is complete. People, beasts, sails and flags are drawn on top of a
  * copy of it in every picture. */
 
-const everything = { test: () => false } as unknown as T.Layers
-const whole = new T.Vector4(0, 0, 1, 1)
-const single = new T.Vector2(1, 1)
-
 interface Shot {
   light: T.DirectionalLight
-  map: T.WebGLRenderTarget
+  map: T.RenderTarget
   frustum: T.Frustum
 }
-type Hook = (lights: T.Light[], scene: T.Object3D, camera: T.Camera) => void
 
 const weight = (o: T.Object3D) => {
   const m = o as T.Mesh
@@ -24,7 +20,6 @@ const weight = (o: T.Object3D) => {
   return 200 + n * ((o as T.InstancedMesh).isInstancedMesh ? (o as T.InstancedMesh).count : 1)
 }
 
-const idle = { shadow: { autoUpdate: false, needsUpdate: false } }
 export class SunShade {
   /** Which layers hold the casters that stand still. */
   readonly layers = new T.Layers()
@@ -35,10 +30,9 @@ export class SunShade {
   /** Pictures are gathered over time, so the grain may change with each. */
   restless = false
   size = 2048
-  private basic = false
   private front: Shot
   private back: Shot
-  private frame?: T.WebGLRenderTarget
+  private frame?: T.RenderTarget
   private queue: T.Object3D[] = []
   private movers: T.Object3D[] = []
   private next = 0
@@ -49,36 +43,21 @@ export class SunShade {
   private urgent = true
   private due = false
   private drawn = -1
-  private readonly direct: Hook
   /** Finished maps so far, for the pictures that only follow a change. */
   version = 0
   constructor(
-    private readonly r: T.WebGLRenderer,
-    private readonly sun: T.DirectionalLight,
-    scene: T.Scene,
-    /** Drawn before anything else, so that a shadow never interrupts a picture. */
-    early: T.Object3D
+    private readonly r: Renderer,
+    private readonly sun: T.DirectionalLight
   ) {
     const shot = (): Shot => {
       const light = new T.DirectionalLight()
       light.shadow.camera.near = sun.shadow.camera.near
       light.shadow.camera.far = sun.shadow.camera.far
       light.shadow.camera.layers.enableAll()
-      return { light, map: undefined as unknown as T.WebGLRenderTarget, frustum: new T.Frustum() }
+      return { light, map: undefined as unknown as T.RenderTarget, frustum: new T.Frustum() }
     }
     this.front = shot()
     this.back = shot()
-    const maps = r.shadowMap as unknown as { render: Hook }
-    this.direct = maps.render.bind(r.shadowMap)
-    maps.render = (lights, s, camera) => {
-      if (s === early) {
-        if (this.due) this.draw(scene, camera)
-        return
-      }
-      // Stages for warming up shaders bring their own small sun.
-      if (s !== scene) return this.direct(lights, s, camera)
-      if (this.due && lights.includes(sun)) this.draw(s, camera)
-    }
   }
   /** The frame into which the people of this picture cast their shadow. */
   get frustum() {
@@ -127,54 +106,22 @@ export class SunShade {
     this.due = this.running || this.casting
     return this.due
   }
-  configure(size: number, basic: boolean) {
-    if (size === this.size && basic === this.basic && this.frame) return
+  configure(size: number) {
+    if (size === this.size && this.frame) return
     this.size = size
-    this.basic = basic
     this.release()
     this.touch(true)
   }
   private target() {
-    const map = new T.WebGLRenderTarget(this.size, this.size, { format: T.RedFormat, type: T.UnsignedByteType })
-    const depth = new T.DepthTexture(this.size, this.size, T.UnsignedIntType)
-    depth.format = T.DepthFormat
-    depth.compareFunction = this.basic ? null : T.LessEqualCompare
-    depth.minFilter = depth.magFilter = this.basic ? T.NearestFilter : T.LinearFilter
+    const map = new T.RenderTarget(this.size, this.size, { count: 0 })
+    const depth = new T.DepthTexture(this.size, this.size)
+    depth.compareFunction = T.LessEqualCompare
+    depth.minFilter = depth.magFilter = T.LinearFilter
     map.depthTexture = depth
     return map
   }
-  private readonly stage = { visible: true, layers: everything, children: [] as T.Object3D[] }
-  private submit(shot: Shot, map: T.WebGLRenderTarget, list: T.Object3D[], camera: T.Camera, clear: boolean) {
-    const r = this.r,
-      wipe = r.clear,
-      { light, frustum } = shot
-    if (!list.length && !clear) return
-    this.stage.children = list
-    const proxy = {
-      isDirectionalLight: true,
-      shadow: {
-        autoUpdate: true,
-        needsUpdate: true,
-        mapSize: light.shadow.mapSize,
-        map,
-        camera: light.shadow.camera,
-        getFrameExtents: () => single,
-        getViewportCount: () => 1,
-        getViewport: () => whole,
-        getCamera: () => light.shadow.camera,
-        getFrustum: () => frustum,
-        updateMatrices: () => {},
-      },
-    }
-    if (!clear) r.clear = () => {}
-    r.shadowMap.needsUpdate = true
-    try {
-      this.direct([proxy as unknown as T.Light], this.stage as unknown as T.Object3D, camera)
-    } finally {
-      r.clear = wipe
-      r.shadowMap.needsUpdate = false
-      this.stage.children = []
-    }
+  private submit(shot: Shot, map: T.RenderTarget, list: T.Object3D[], camera: T.Camera, clear: boolean) {
+    if (list.length || clear) this.r.cast(list, shot.light.shadow.camera, shot.frustum, map, clear, camera)
   }
   private collect(scene: T.Object3D) {
     this.queue.length = this.movers.length = 0
@@ -192,18 +139,11 @@ export class SunShade {
     this.share = total / Math.max(1, this.slices)
     this.next = 0
   }
-  private kind?: T.ShadowMapType
-  private draw(scene: T.Object3D, camera: T.Camera) {
+  /** Draw what `prepare` asked for, before anything else of the picture. */
+  draw(scene: T.Object3D, camera: T.Camera) {
+    if (!this.due) return
     this.due = false
-    const r = this.r
-    if (this.kind !== r.shadowMap.type) {
-      // A new way of filtering: three repaints all materials on this
-      // occasion, for which it has to see the whole scene, not our stage.
-      this.kind = r.shadowMap.type
-      r.shadowMap.needsUpdate = true
-      this.direct([idle as unknown as T.Light], scene, camera)
-      r.shadowMap.needsUpdate = false
-    }
+    this.r.label = 'shadow'
     this.frame ??= this.target()
     this.front.map ??= this.target()
     this.back.map ??= this.target()
@@ -232,7 +172,7 @@ export class SunShade {
     if (!this.ready) return
     const own = this.sun.shadow
     // The filter reads the first size only; the second turns its samples.
-    own.mapSize.set(this.size, this.restless ? (r.info.render.frame % 32) * 5.588238 : 0)
+    own.mapSize.set(this.size, this.restless ? (this.r.info.render.frame % 32) * 5.588238 : 0)
     const actors: T.Object3D[] = []
     if (this.casting) {
       this.actors?.traverseVisible(o => {
@@ -242,33 +182,14 @@ export class SunShade {
     }
     // Without anybody on the road the map of the land is the whole shadow.
     if (!this.casting) {
-      own.map = this.front.map
+      own.map = this.front.map as never
       return
     }
     if (!changed && !actors.length && this.drawn === 0) return
-    this.copy(this.front.map, this.frame)
+    this.r.copyDepth(this.front.map, this.frame)
     this.submit(this.front, this.frame, actors, camera, false)
     this.drawn = actors.length
-    own.map = this.frame
-    r.shadowMap.needsUpdate = false
-  }
-  private copy(from: T.WebGLRenderTarget, to: T.WebGLRenderTarget) {
-    const r = this.r,
-      gl = r.getContext() as WebGL2RenderingContext,
-      before = r.getRenderTarget()
-    const buffer = (t: T.WebGLRenderTarget) => {
-      r.setRenderTarget(t)
-      return (r.properties.get(t) as { __webglFramebuffer: WebGLFramebuffer }).__webglFramebuffer
-    }
-    const source = buffer(from),
-      target = buffer(to)
-    r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, source)
-    r.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target)
-    r.state.buffers.depth.setMask(true)
-    r.state.setScissorTest(false)
-    gl.blitFramebuffer(0, 0, this.size, this.size, 0, 0, this.size, this.size, gl.DEPTH_BUFFER_BIT, gl.NEAREST)
-    r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null)
-    r.setRenderTarget(before)
+    own.map = this.frame as never
   }
   private release() {
     for (const map of [this.front.map, this.back.map, this.frame]) {
@@ -276,7 +197,7 @@ export class SunShade {
       map?.dispose()
     }
     this.frame = undefined
-    this.front.map = this.back.map = undefined as unknown as T.WebGLRenderTarget
+    this.front.map = this.back.map = undefined as unknown as T.RenderTarget
     this.sun.shadow.map = null
     this.running = false
     this.drawn = -1

@@ -1,7 +1,9 @@
 import chronicle from '../docs/chroniken/Die-fuenf-Siegel.auen?raw'
 import { LocalGame } from './engine'
 import { attack, city, frame, prepare, views, village, winter } from './probeScenes'
-import { effort, graphics, remember } from './world/device'
+import { openCard, watchCard } from './gpu/device'
+import { Stopwatch } from './gpu/stopwatch'
+import { effort, remember } from './world/device'
 import { appearance, grades, type Quality } from './world/quality'
 import { World } from './world/world'
 
@@ -17,33 +19,6 @@ export function stats(ms: number[]) {
   return { mean, p95: pct(0.95), p99: pct(0.99), stalls: ms.filter(t => t > 50).length }
 }
 
-/** How long the graphics chip itself works on a picture. Tells how much room
- * is left where the display holds every picture back. Not all browsers do. */
-class Stopwatch {
-  private readonly ext
-  private readonly open: WebGLQuery[] = []
-  readonly times: number[] = []
-  constructor(private gl: WebGL2RenderingContext) {
-    this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
-  }
-  time(work: () => void) {
-    const { gl, ext } = this
-    // A few pictures at once are enough; the results come late.
-    const query = ext && this.open.length < 8 ? gl.createQuery() : null
-    if (query) gl.beginQuery(ext!.TIME_ELAPSED_EXT, query)
-    work()
-    if (query) {
-      gl.endQuery(ext!.TIME_ELAPSED_EXT)
-      this.open.push(query)
-    }
-    while (this.open.length && gl.getQueryParameter(this.open[0], gl.QUERY_RESULT_AVAILABLE)) {
-      const done = this.open.shift()!
-      if (!gl.getParameter(ext!.GPU_DISJOINT_EXT)) this.times.push(gl.getQueryParameter(done, gl.QUERY_RESULT) / 1e6)
-      gl.deleteQuery(done)
-    }
-  }
-}
-
 export async function probe() {
   const loading = document.querySelector<HTMLElement>('#loading')!
   loading.textContent = 'Leistungsprobe · Die Hirschmark wird vorbereitet …'
@@ -53,16 +28,13 @@ export async function probe() {
   sim.dispose()
   const small = village(state)
   const canvas = document.querySelector<HTMLCanvasElement>('#view')!
+  const card = await openCard()
   let lost = false
-  canvas.addEventListener('webglcontextlost', () => {
-    lost = true
-  })
-  const chip = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' }),
-    work = chip ? effort(chip).toFixed(2) + ' ms' : '–'
-  chip?.getExtension('WEBGL_lose_context')?.loseContext()
+  watchCard(() => (lost = true))
+  const work = (await effort(card)).toFixed(2) + ' ms'
   const world = new World(canvas, catalog, small, 0, appearance('low'))
   world.pace.fixed = true
-  const gl = world.renderer.getContext() as WebGL2RenderingContext
+  const { renderer } = world
   const large = city(state, world)
   const battle = attack(large)
   const snow = winter(battle)
@@ -72,8 +44,8 @@ export async function probe() {
   document.body.append(status)
   const splash = document.querySelector<HTMLElement>('#splash')!
   const lines = [
-    'Auenwacht · Leistungsprobe WebGL 2',
-    graphics(gl) + ' · Rechenmaß ' + work,
+    'Auenwacht · Leistungsprobe WebGPU',
+    card.name + ' · Rechenmaß ' + work,
     'Fenster ' + innerWidth + ' × ' + innerHeight + ' · Pixeldichte ' + devicePixelRatio,
     'Stufe\tSzene\tPixel\tgemalt\tBilder\tFPS\tMittel ms\tP95 ms\tP99 ms\t>50 ms\tProzessor ms\tGrafik ms\tam Stück ms',
   ]
@@ -86,8 +58,7 @@ export async function probe() {
   calm.sort((a, b) => a - b)
   lines[1] += ' · Anzeige ' + Math.round(1000 / calm[calm.length >> 1]) + ' Hz'
   // Several pictures in a row, without waiting for the display.
-  const pixel = new Uint8Array(4)
-  const finished = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+  const finished = () => renderer.finished()
   let choice: Quality = 'low',
     done = 0
   let interrupted = false
@@ -104,10 +75,8 @@ export async function probe() {
     world.surfaces.ready,
   ]).catch(e => console.warn('probe', e))
   splash.hidden = true
-  // ?probe=webgpu only compares the two doors to the graphics chip.
-  const brief = new URLSearchParams(location.search).get('probe') === 'webgpu'
   try {
-    for (const q of brief ? [] : grades) {
+    for (const q of grades) {
       const pace: number[] = []
       for (const [index, view] of views.entries()) {
         const s = view.name === 'Tiefschnee' ? snow : index === 0 ? small : index < 5 ? large : battle
@@ -119,35 +88,38 @@ export async function probe() {
         prepare(world, index)
         const ms: number[] = [],
           cpu: number[] = []
-        const watch = new Stopwatch(gl)
+        renderer.watch?.dispose()
+        const watch = (renderer.watch = card.timed ? new Stopwatch(card) : undefined)
+        const chip = () => watch?.times.get('') ?? []
         let last = await next(),
           start = last
         // Measure complete presented intervals. Never count the frame that
         // straddles the warm-up boundary, a resize or a hidden tab.
         while (last - start < warmup + duration || !ms.length) {
-          if (lost || gl.isContextLost()) throw Error('WebGL context lost')
+          if (lost) throw Error('Grafikgerät verloren')
           const elapsed = last - start,
             begun = performance.now()
-          watch.time(() => frame(world, s, index, elapsed / 1000, Math.min(0.25, (ms.at(-1) ?? 16.67) / 1000)))
+          frame(world, s, index, elapsed / 1000, Math.min(0.25, (ms.at(-1) ?? 16.67) / 1000))
           const busy = performance.now() - begun
           const now = await next()
           if (interrupted) {
-            ms.length = cpu.length = watch.times.length = 0
+            ms.length = cpu.length = 0
+            watch?.times.clear()
             start = now
             interrupted = false
           } else if (elapsed >= warmup) {
             ms.push(now - last)
             cpu.push(busy)
-          } else watch.times.length = 0
+          } else watch?.times.clear()
           last = now
         }
         const { mean, p95, p99, stalls } = stats(ms)
         pace.push(mean)
-        finished()
+        await finished()
         const begun = performance.now(),
           run = 12
         for (let i = 0; i < run; i++) frame(world, s, index, (duration + warmup) / 1000 + i / 60, 1 / 60)
-        finished()
+        await finished()
         const row = (performance.now() - begun) / run
         const drawn = world.drawn()
         lines.push(
@@ -160,7 +132,7 @@ export async function probe() {
             ...[1000 / mean, mean, p95, p99].map(n => n.toFixed(1)),
             stalls,
             stats(cpu).mean.toFixed(1),
-            watch.times.length ? stats(watch.times).mean.toFixed(1) : '–',
+            chip().length ? stats(chip()).mean.toFixed(1) : '–',
             row.toFixed(1),
           ].join('\t')
         )
@@ -169,24 +141,6 @@ export async function probe() {
       // if it is fluid on the whole, not only if it never misses a picture.
       if (pace.reduce((a, b) => a + b, 0) / pace.length < 22) choice = q
     }
-    status.textContent = 'Leistungsprobe · WebGL und WebGPU im Vergleich'
-    await next()
-    const street = views.findIndex(v => v.name === 'Gasse')
-    world.refresh(large)
-    prepare(world, street)
-    for (let i = 0; i < 20; i++) frame(world, large, street, i / 60, 1 / 60)
-    finished()
-    const { rows, draws, triangles } = await (await import('./compare')).compare(world)
-    lines.push(
-      '',
-      'Vergleich · 1920×1080 · ' +
-        draws.join(' + ') +
-        ' Aufrufe · ' +
-        (triangles / 1e6).toFixed(1) +
-        ' Mio. Dreiecke',
-      'Aufgabe\tProzessor ms\tfertiges Bild ms',
-      ...rows.map(r => [r.name, ...[r.cpu, r.whole].map(n => (n >= 0 ? n.toFixed(2) : '–'))].join('\t'))
-    )
   } catch (e) {
     // Report what was measured so far. A tablet that runs out of memory on
     // the richest grade has still told us everything about the others.
@@ -195,7 +149,7 @@ export async function probe() {
       'Abgebrochen bei ' +
         (status.textContent ?? '').split(' · ').slice(1, 3).join(' · ') +
         ' · ' +
-        (lost || gl.isContextLost() ? 'Das Gerät hat die Grafik beendet (Speicher).' : String(e))
+        (lost ? 'Das Gerät hat die Grafik beendet (Speicher).' : String(e))
     )
   } finally {
     document.removeEventListener('visibilitychange', pause)
@@ -208,10 +162,8 @@ export async function probe() {
     }
     splash.hidden = false
   }
-  if (!brief) {
-    remember(choice)
-    lines.push('', 'Automatische Startstufe · ' + labels[choice])
-  }
+  remember(choice)
+  lines.push('', 'Automatische Startstufe · ' + labels[choice])
   const output = document.createElement('textarea')
   output.readOnly = true
   output.setAttribute('aria-label', 'Messbericht')
@@ -237,9 +189,7 @@ export async function probe() {
   back.style.cssText = 'margin-left:1rem;color:#ecbf69'
   splash.style.cssText = 'padding:5dvh 5vw;overflow:auto'
   splash.replaceChildren(
-    'Leistungsprobe · ' +
-      (brief ? '' : 'Automatische Startstufe ' + labels[choice] + ' · ') +
-      'Alle Daten bleiben auf diesem Gerät.',
+    'Leistungsprobe · ' + 'Automatische Startstufe ' + labels[choice] + ' · Alle Daten bleiben auf diesem Gerät.',
     output,
     copy,
     back

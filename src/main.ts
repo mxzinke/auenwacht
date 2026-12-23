@@ -10,6 +10,7 @@ import './ui/weather.css'
 import './ui/touch.css'
 
 async function start() {
+  await (await import('./world/device')).measure()
   if (new URLSearchParams(location.search).has('probe')) return (await import('./probe')).probe()
   const { App } = await import('./app')
   const game = new App()
@@ -26,8 +27,8 @@ async function start() {
 start().catch(e => {
   console.error(e)
   const el = document.querySelector<HTMLElement>('#loading')!
-  el.textContent = /webgl|context/i.test(String(e))
-    ? 'Die Landkarte bleibt im Nebel. Versucht es von einem anderen Platz aus.'
+  el.textContent = /webgpu/i.test(String(e))
+    ? 'Dieser Browser zeichnet noch nicht mit WebGPU. Chrome, Edge oder Safari ab Version 26 öffnen das Tor.'
     : 'Der Weg in die Hirschmark ist versperrt. Versucht es noch einmal.'
   document.querySelector<HTMLElement>('#retry')!.hidden = false
 })

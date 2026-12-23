@@ -1,12 +1,8 @@
+import { openCard, theCard, type Card } from '../gpu/device'
 import { grades, type Quality } from './quality'
 
-export function graphics(gl: WebGLRenderingContext | WebGL2RenderingContext) {
-  const info = gl.getExtension('WEBGL_debug_renderer_info')
-  return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
-}
-
 function key() {
-  return 'auenwacht.probe.3.' + Math.round((innerWidth * innerHeight * devicePixelRatio ** 2) / 500000)
+  return 'auenwacht.probe.4.' + Math.round((innerWidth * innerHeight * devicePixelRatio ** 2) / 500000)
 }
 
 // Store only the choice for this display size. The hardware name and
@@ -22,50 +18,54 @@ export function remember(q: Quality) {
 /** Milliseconds this graphics chip needs for a fixed, small piece of work.
  * Browsers hide the name of the chip, and “Apple GPU” may be a telephone or
  * a workstation. A moment of real work tells them apart. */
-export function effort(gl: WebGL2RenderingContext) {
-  const program = gl.createProgram()
-  for (const [type, text] of [
-    [gl.VERTEX_SHADER, 'void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0.,1.);}'],
-    [
-      gl.FRAGMENT_SHADER,
-      'precision highp float;out vec4 c;void main(){vec4 a=gl_FragCoord.xyxy*.013;for(int i=0;i<96;i++)a=fract(a.yzwx*a+a.wxyz*1.31+.17);c=a;}',
-    ],
-  ] as const) {
-    const shader = gl.createShader(type)!
-    gl.shaderSource(shader, '#version 300 es\n' + text)
-    gl.compileShader(shader)
-    gl.attachShader(program, shader)
-  }
-  gl.linkProgram(program)
-  gl.useProgram(program)
-  const size = 512,
-    texture = gl.createTexture()
-  gl.bindTexture(gl.TEXTURE_2D, texture)
-  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, size, size)
-  gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer())
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
-  gl.viewport(0, 0, size, size)
-  const pixel = new Uint8Array(4)
-  const run = (times: number) => {
+export async function effort({ device }: Card) {
+  const module = device.createShaderModule({
+    code: `@vertex fn vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  return vec4f(vec2f(f32(i & 1u), f32(i >> 1u)) * 4. - 1., 0., 1.);
+}
+@fragment fn fragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  var a = at.xyxy * .013;
+  for (var i = 0; i < 96; i++) { a = fract(a.yzwx * a + a.wxyz * 1.31 + .17); }
+  return a;
+}`,
+  })
+  const pipeline = await device.createRenderPipelineAsync({
+    layout: 'auto',
+    vertex: { module },
+    fragment: { module, targets: [{ format: 'rgba8unorm' }] },
+  })
+  const texture = device.createTexture({
+    size: [512, 512],
+    format: 'rgba8unorm',
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  })
+  const view = texture.createView()
+  const run = async (times: number) => {
     const start = performance.now()
-    for (let i = 0; i < times; i++) gl.drawArrays(gl.TRIANGLES, 0, 3)
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+    const order = device.createCommandEncoder()
+    const pass = order.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }] })
+    pass.setPipeline(pipeline)
+    for (let i = 0; i < times; i++) pass.draw(3)
+    pass.end()
+    device.queue.submit([order.finish()])
+    await device.queue.onSubmittedWorkDone()
     return (performance.now() - start) / times
   }
   // The first draws compile, wake the chip and raise its clock.
-  run(1)
+  await run(1)
   // Some browsers round their clock to a millisecond. Only a stretch many
   // times as long says anything, or the slowest chip would look infinitely fast.
   let times = 2,
     best = Infinity
   const start = performance.now()
   for (let turn = 0; turn < 40; turn++) {
-    const each = run(times)
+    const each = await run(times)
     if (each * times >= 12) best = Math.min(best, each)
     else times *= each * times < 4 ? 4 : 2
     const spent = performance.now() - start
     if (spent > (best < Infinity ? 160 : 600)) break
   }
+  texture.destroy()
   return best
 }
 
@@ -81,22 +81,24 @@ export function suitable(effort: number, screen: number): Quality {
   return best
 }
 
-export function suggested(): Quality {
+function remembered(): Quality | undefined {
   try {
     const q = localStorage.getItem(key()) as Quality
     if (grades.includes(q)) return q
   } catch {
     /* Storage is optional. */
   }
-  const canvas = document.createElement('canvas')
-  const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' })
-  if (!gl) return 'low'
-  try {
-    if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(graphics(gl))) return 'low'
-    return suitable(effort(gl), (innerWidth * innerHeight * devicePixelRatio ** 2) / 1e6)
-  } catch {
-    return 'low'
-  } finally {
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
-  }
+}
+let measured: Quality = 'low'
+/** Open the graphics device and, on the first visit, see what it can do. */
+export async function measure() {
+  const card = await openCard()
+  if (card.software || remembered()) return
+  const work = await effort(card).catch(() => Infinity)
+  measured = suitable(work, (innerWidth * innerHeight * devicePixelRatio ** 2) / 1e6)
+}
+/** The grade for this device, once `measure` is through. */
+export function suggested(): Quality {
+  if (theCard().software) return 'low'
+  return remembered() ?? measured
 }

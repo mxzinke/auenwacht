@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Renderer } from '../gpu/renderer'
 import { actorLayer, bodyLayer, crownLayer, eyeLayer, occluderLayer } from './visibility'
 import { InkWindow } from './inkWindow'
 import { line, shared as inkShared } from './outline'
@@ -377,13 +378,13 @@ void main(){
 
 type Uniforms = Record<string, T.IUniform>
 const half = (n: number) => Math.max(1, Math.ceil(n / 2))
-const target = (depth = false, type: T.TextureDataType = T.HalfFloatType) => {
-  const t = new T.WebGLRenderTarget(1, 1, {
-    type,
+const target = (depth = false, type: T.TextureDataType | null = T.HalfFloatType) => {
+  const t = new T.RenderTarget(1, 1, {
+    ...(type === null ? { count: 0 } : { type }),
     depthBuffer: depth,
-    ...(depth ? { depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType) } : {}),
+    ...(depth ? { depthTexture: new T.DepthTexture(1, 1) } : {}),
   })
-  t.texture.generateMipmaps = false
+  for (const own of t.textures) own.generateMipmaps = false
   return t
 }
 
@@ -391,11 +392,11 @@ export class Composite {
   private readonly base = target(true)
   private readonly stage = target(true)
   private readonly haze = [target(false, T.UnsignedByteType), target(false, T.UnsignedByteType)]
-  private readonly shallow = target(true, T.UnsignedByteType)
+  private readonly shallow = target(true, null)
   private readonly lit = target()
   private readonly brushed = target()
   private readonly gathered = [target(), target()]
-  private readonly gauged = new T.WebGLRenderTarget(1, 1, {
+  private readonly gauged = new T.RenderTarget(1, 1, {
     count: 2,
     type: T.HalfFloatType,
     depthBuffer: false,
@@ -418,8 +419,8 @@ export class Composite {
   private settled = 0
   private readonly last = new T.Vector3(Infinity, 0, 0)
   /** Depth of the occluders alone, and the marked soldiers. See outline.ts. */
-  private readonly solid = target(true, T.UnsignedByteType)
-  private readonly mask = new T.WebGLRenderTarget(1, 1, {
+  private readonly solid = target(true, null)
+  private readonly mask = new T.RenderTarget(1, 1, {
     type: T.HalfFloatType,
     depthBuffer: true,
     // Exact distances: a blend with the empty background would bring a
@@ -429,7 +430,6 @@ export class Composite {
   })
   // Leaves are cards, seen from both sides.
   private readonly blank = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide })
-  private readonly clearing = new T.Color()
   private readonly inks = [new T.Color(0x8ccaff), new T.Color(0xff9c84)]
   private readonly reach = [new T.Vector2(1, 0), new T.Vector2(0.5, 0)]
   private solidKey = ''
@@ -453,19 +453,11 @@ export class Composite {
     return this.base.height
   }
   constructor(
-    private r: T.WebGLRenderer,
+    private r: Renderer,
     private air: Air
   ) {
-    const gl = r.getContext()
-    let device = gl.getParameter(gl.RENDERER) as string
-    if (/^(WebKit WebGL|WebGL)$/i.test(device)) {
-      const extension = gl.getExtension('WEBGL_debug_renderer_info')
-      if (extension) device = gl.getParameter(extension.UNMASKED_RENDERER_WEBGL)
-    }
-    this.software = /swiftshader|llvmpipe|softpipe|software/i.test(device)
+    this.software = r.card.software
     this.temporal = !this.software
-    gl.getExtension('EXT_color_buffer_float')
-    gl.getExtension('EXT_color_buffer_half_float')
     this.shared = {
       zMap: { value: null },
       range: { value: new T.Vector2() },
@@ -476,7 +468,6 @@ export class Composite {
     this.quad = new T.Mesh(new T.PlaneGeometry(2, 2))
     this.quad.frustumCulled = false
     this.scene.add(this.quad)
-    r.autoClear = false
     this.shell.matrixWorldAutoUpdate = false
   }
   private pass(name: string, fragmentShader: string, defines: Record<string, number | string>, uniforms: Uniforms) {
@@ -485,10 +476,10 @@ export class Composite {
     if (!m) {
       const copy = name === 'copy' || name === 'sink'
       m = new T.ShaderMaterial({
+        name,
         vertexShader,
         fragmentShader,
         defines,
-        glslVersion: name === 'gauge' ? T.GLSL3 : null,
         depthTest: copy,
         depthWrite: copy,
         depthFunc: copy ? T.AlwaysDepth : T.LessEqualDepth,
@@ -499,17 +490,14 @@ export class Composite {
     for (const k in uniforms) m.uniforms[k].value = uniforms[k].value
     return m
   }
-  private paint(material: T.ShaderMaterial, into: T.WebGLRenderTarget | null) {
+  private paint(material: T.ShaderMaterial, into: T.RenderTarget | null) {
     this.quad.material = material
-    this.r.setRenderTarget(into)
+    const r = this.r
+    r.label = material.name
+    r.setRenderTarget(into)
     // Every pixel is new. Chips that work in tiles need not read the old ones.
-    if (into) {
-      const gl = this.r.getContext() as WebGL2RenderingContext
-      const all: number[] = into.textures.map((_, i) => gl.COLOR_ATTACHMENT0 + i)
-      if (material.depthWrite) all.push(gl.DEPTH_ATTACHMENT)
-      gl.invalidateFramebuffer(gl.FRAMEBUFFER, all)
-    }
-    this.r.render(this.scene, this.lens)
+    r.clear()
+    r.render(this.scene, this.lens)
   }
   invalidate() {
     this.key = ''
@@ -528,11 +516,10 @@ export class Composite {
     if (this.solidKey === key) return
     this.solidKey = key
     this.solid.setSize(half(width), half(height))
-    const sky = scene.background,
-      override = scene.overrideMaterial
-    scene.background = null
+    const override = scene.overrideMaterial
     scene.overrideMaterial = this.blank
     camera.layers.set(occluderLayer)
+    this.r.label = 'solid'
     this.r.setRenderTarget(this.solid)
     this.r.clear()
     this.ink.narrow(scene, camera)
@@ -542,7 +529,6 @@ export class Composite {
       this.ink.restore()
     }
     scene.overrideMaterial = override
-    scene.background = sky
     camera.layers.enableAll()
     inkShared.uSolid.value = this.solid.depthTexture
   }
@@ -569,29 +555,22 @@ export class Composite {
     }
     camera.layers.mask = mask
   }
+  /** The marked soldiers alone, before the picture itself, so that nothing
+   * has to interrupt that. */
+  private mark(scene: T.Scene, camera: T.PerspectiveCamera, width: number, height: number) {
+    const { r, fineMask: fine } = this
+    this.mask.setSize(fine ? width : half(width), fine ? height : half(height))
+    r.label = 'mask'
+    r.setRenderTarget(this.mask)
+    r.clear()
+    camera.layers.set(2)
+    r.render(scene, camera)
+    camera.layers.enableAll()
+  }
   private actors(scene: T.Scene, camera: T.PerspectiveCamera) {
-    const sky = scene.background
-    scene.background = null
-    if (this.masked) {
-      const r = this.r,
-        into = r.getRenderTarget(),
-        size = into ?? this.resolution,
-        fine = this.fineMask
-      this.mask.setSize(fine ? size.width : half(size.width), fine ? size.height : half(size.height))
-      r.getClearColor(this.clearing)
-      const alpha = r.getClearAlpha()
-      r.setClearColor(0x000000, 0)
-      r.setRenderTarget(this.mask)
-      r.clear()
-      camera.layers.set(2)
-      r.render(scene, camera)
-      r.setClearColor(this.clearing, alpha)
-      r.setRenderTarget(into)
-    }
     camera.layers.set(1)
     camera.layers.enable(actorLayer)
     this.r.render(scene, camera)
-    scene.background = sky
     camera.layers.enableAll()
   }
   render(
@@ -623,31 +602,18 @@ export class Composite {
     if (this.masked) {
       inkShared.range.value.set(camera.near, camera.far)
       this.occluders(scene, camera, key + this.ink.key, width, height)
+      this.mark(scene, camera, width, height)
     }
     if (live || this.key !== key) {
       this.key = key
-      const count = width * height
-      const allow = !this.temporal && look.clarity >= 2 && count <= 2200000
-      const samples = !moving && allow ? Math.min(r.capabilities.maxSamples, 4) : 0
-      if (this.base.samples !== samples) {
-        this.base.dispose()
-        this.base.samples = samples
-      }
       this.base.setSize(width, height)
       camera.layers.set(0)
       camera.layers.enable(eyeLayer)
       r.setRenderTarget(this.base)
-      // Three clears once more for a background, and with it the first depth.
-      const sky = scene.background as T.Color
-      r.getClearColor(this.clearing)
-      const alpha = r.getClearAlpha()
-      r.setClearColor(sky, 1)
-      r.clear()
-      r.setClearColor(this.clearing, alpha)
-      scene.background = null
+      r.label = 'scene'
+      r.clear(scene.background as T.Color, 1)
       if (this.first && !this.software) this.prime(scene, camera)
       r.render(scene, camera)
-      scene.background = sky
       if (live) this.actors(scene, camera)
     }
     let plate = this.base
@@ -686,7 +652,7 @@ export class Composite {
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
   }
   private develop(
-    plate: T.WebGLRenderTarget,
+    plate: T.RenderTarget,
     camera: T.PerspectiveCamera,
     zoom: number,
     look: Detail,
@@ -710,7 +676,7 @@ export class Composite {
       for (const t of this.haze) t.setSize(half(width), half(height))
       const defines: Record<string, number> = { TAPS: (this.temporal ? [0, 5, 6, 8] : [0, 7, 11, 16])[level] }
       const map = sun.shadow?.map?.depthTexture
-      const beams = level > 1 && map?.compareFunction === T.LessEqualCompare
+      const beams = level > 1 && !!map
       if (beams) defines.BEAMS = this.temporal ? (level > 2 ? 7 : 5) : level > 2 ? 18 : 10
       this.paint(
         this.pass('haze', haze, defines, {
@@ -781,7 +747,7 @@ export class Composite {
     let picture = this.lit
     if (this.temporal) picture = this.collect(zMap, brush)
     if (glowing) {
-      let source = this.lit as T.WebGLRenderTarget,
+      let source = this.lit as T.RenderTarget,
         w = width,
         h = height
       for (let i = 0; i < 5; i++) {

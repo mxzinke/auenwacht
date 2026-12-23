@@ -33,6 +33,7 @@ import { Input } from './input'
 import { daylight } from './world/sunlight'
 import { World, type Hit, type View } from './world/world'
 import { remember } from './world/device'
+import { watchCard } from './gpu/device'
 import { appearance, grades, type Quality } from './world/quality'
 import {
   beside,
@@ -264,35 +265,31 @@ export class App {
     const label = document.querySelector<HTMLElement>('#loading')!
     const original = label.textContent
     let timeout: number | undefined
-    canvas.addEventListener('webglcontextlost', event => {
-      event.preventDefault()
-      if (this.graphicsLost) return
-      const saved = this.autosave()
-      this.graphicsLost = true
-      this.input.clear()
-      label.textContent = 'Die Landkarte wird wiederhergestellt …'
-      splash.hidden = false
-      // Only a successful local checkpoint allows an unattended reload.
-      // Keep an unsaved session alive even if the driver is slow to return.
-      if (saved)
-        timeout = window.setTimeout(() => {
-          passage.free = true
-          if (this.graphicsLost) location.reload()
-        }, 15000)
-    })
-    canvas.addEventListener('webglcontextrestored', () => {
+    watchCard(card => {
+      if (!card) {
+        if (this.graphicsLost) return
+        const saved = this.autosave()
+        this.graphicsLost = true
+        this.input.clear()
+        label.textContent = 'Die Landkarte wird wiederhergestellt …'
+        splash.hidden = false
+        // Only a successful local checkpoint allows an unattended reload.
+        // Keep an unsaved session alive even if the driver is slow to return.
+        if (saved)
+          timeout = window.setTimeout(() => {
+            passage.free = true
+            if (this.graphicsLost) location.reload()
+          }, 15000)
+        return
+      }
       clearTimeout(timeout)
-      // Finish Three's own context restoration first, including after a
-      // chapter change that registered the new renderer after this listener.
-      setTimeout(() => {
-        if (!this.world || this.world.renderer.getContext().isContextLost()) return
-        this.world.restoreGraphics()
-        this.stillLife = ''
-        this.lastFrame = this.lastTime = performance.now()
-        this.graphicsLost = false
-        label.textContent = original
-        splash.hidden = !this.busy
-      })
+      if (!this.world) return
+      this.world.restoreGraphics()
+      this.stillLife = ''
+      this.lastFrame = this.lastTime = performance.now()
+      this.graphicsLost = false
+      label.textContent = original
+      splash.hidden = !this.busy
     })
   }
   async boot() {

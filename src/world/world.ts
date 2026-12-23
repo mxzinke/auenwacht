@@ -12,7 +12,7 @@ import {
   type Cover,
 } from './materials'
 import { Quarters } from './quarters'
-import { Uploads } from './uploads'
+import { Renderer } from '../gpu/renderer'
 import { bridge, boundary } from './castle'
 import { ramparts, wearOf, type Rampart } from './rampart'
 import { wallPick } from './wallPicks'
@@ -173,7 +173,7 @@ export type Progress = (step: number, title: string) => void
 const pause = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 
 // Same shader inputs across chapters. Reuse CPU-side artwork, never keep
-// the previous scene, WebGL renderer, landscape or people alive.
+// the previous scene, renderer, landscape or people alive.
 function palette(air: Air) {
   const lamplight = { value: 0 },
     frost = { value: 0 }
@@ -182,12 +182,7 @@ function palette(air: Air) {
   return { air, material, lamplight, frost, candlelight }
 }
 function display(canvas: HTMLCanvasElement, air: Air) {
-  const renderer = new T.WebGLRenderer({
-    canvas,
-    antialias: false,
-    alpha: false,
-    powerPreference: 'high-performance',
-  })
+  const renderer = new Renderer(canvas)
   return { renderer, pass: new Composite(renderer, air) }
 }
 interface Prepared {
@@ -243,7 +238,7 @@ async function slices(work: Iterable<void>, budget = 20) {
 export class World {
   readonly scene = new T.Scene()
   readonly camera = new T.PerspectiveCamera(36, 1, 0.21, 310)
-  readonly renderer: T.WebGLRenderer
+  readonly renderer: Renderer
   readonly canvas: HTMLCanvasElement
   readonly landscape: Land
   private readonly patches: GroundPatches
@@ -327,7 +322,6 @@ export class World {
   private shadowTime = 0
   private sunAngle = 0
   private readonly struck = new T.Vector3()
-  private readonly uploads: Uploads
   private readonly shade: SunShade
   private shadowZoom = 0
   private windFrame = -1
@@ -464,9 +458,6 @@ export class World {
     this.renderer = screen.renderer
     this.pass = screen.pass
     this.detail = furnished(detail, this.pass.software)
-    this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = T.PCFShadowMap
-    this.renderer.shadowMap.autoUpdate = false
     this.sun.castShadow = true
     this.sun.shadow.normalBias = 0.027
     this.sun.shadow.bias = -0.00019
@@ -486,8 +477,7 @@ export class World {
       this.sun.layers.enable(layer)
     }
     this.pass.first = primer(this.frost)
-    this.uploads = new Uploads(this.renderer, this.scene)
-    this.shade = new SunShade(this.renderer, this.sun, this.scene, this.uploads.stage)
+    this.shade = new SunShade(this.renderer, this.sun)
     this.scene.add(this.sky, this.sun, this.sun.target)
     this.view = state.realm ? realmView() : opening(side)
     this.goal = { ...this.view }
@@ -888,17 +878,15 @@ export class World {
     const camera = new T.PerspectiveCamera()
     camera.layers.enableAll()
     const r = this.renderer
-    const target = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType })
+    const target = new T.RenderTarget(4, 4, { type: T.HalfFloatType })
     // Never leave a temporary render target bound across an await.
     const offscreen = <A>(work: () => A) => {
-      const saved = r.getRenderTarget(),
-        shadow = r.shadowMap.needsUpdate
+      const saved = r.getRenderTarget()
       try {
         r.setRenderTarget(target)
         return work()
       } finally {
         r.setRenderTarget(saved)
-        r.shadowMap.needsUpdate = shadow
       }
     }
     try {
@@ -910,83 +898,66 @@ export class World {
       }
       await pause()
       if (!humans.prepare) return
-      offscreen(() => {
-        r.shadowMap.needsUpdate = this.detail.shade >= 2
-        r.render(stage, camera)
-      })
+      offscreen(() => r.render(stage, camera))
     } finally {
       target.dispose()
       light.dispose()
     }
   }
-  /** Start once under the loading screen. Compile against a linear target
-   * just like the scene pass, including invisible rain and actor meshes. */
+  /** Start once under the loading screen. Builds what the scene needs, also
+   * hidden rain and actors, and goes once through a whole picture with a
+   * first battle on a tiny stage of its own. */
   prepare(state: State, catalog: Catalog) {
     if (this.primed) return this.primed
     this.catalog = catalog
-    const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType })
-    const saved = this.renderer.getRenderTarget()
-    this.renderer.setRenderTarget(target)
-    // A shadow refresh immediately after the marker pass sees an empty
-    // light list. Prepare both rigid and instanced depth variants as well.
-    const empty = new T.Scene()
-    const block = new T.BoxGeometry()
-    const instanced = new T.InstancedMesh(block, this.solidDepth, 1)
-    instanced.setColorAt(0, new T.Color())
-    empty.add(new T.Mesh(block, this.solidDepth), instanced)
-    const programs = Promise.all([
-      this.renderer.compileAsync(this.scene, this.camera),
-      this.renderer.compileAsync(empty, this.camera),
-      this.rehearse(),
-    ])
-    block.dispose()
-    instanced.dispose()
-    this.renderer.setRenderTarget(saved)
+    const r = this.renderer
+    const target = new T.RenderTarget(1, 1, { type: T.HalfFloatType })
+    r.setRenderTarget(target)
+    const programs = Promise.all([r.compileAsync(this.scene, this.camera), this.rehearse()])
+    r.setRenderTarget(null)
     target.dispose()
     return (this.primed = Promise.all([programs, this.beginGardening(state, catalog)]).then(async () => {
       await pause()
-      // Exercise the first battle's solid, marker and composite variants on
-      // a tiny stage. Nothing is attached to the live scene or its shadow.
-      const stage = new T.Scene()
       const camera = new T.PerspectiveCamera(36, 1, 0.21, 310)
       camera.position.z = 3
       camera.updateMatrixWorld()
-      stage.fog = this.mist
       const geometry = new T.BoxGeometry()
+      const stage = new T.Scene()
+      stage.fog = this.mist
+      stage.background = this.scene.background
       const example = this.people.colours.children.find(
         m => m instanceof T.InstancedMesh && m.layers.isEnabled(2)
       ) as T.InstancedMesh | undefined
-      if (!example) {
-        geometry.dispose()
-        return
-      }
-      const mark = new T.InstancedMesh(geometry, example.material, 1)
-      mark.layers.set(2)
       const wall = new T.Mesh(geometry, this.material)
       const tree = new T.InstancedMesh(geometry, this.material, 1)
-      wall.layers.set(occluderLayer)
-      tree.layers.set(occluderLayer)
       tree.setColorAt(0, new T.Color())
-      // Three submits shadows before updating the light list. Right after
-      // the mask it is empty, while the new pass already has a shadow map.
-      // Exercise that exact pair of depth programs under the loading screen.
-      const light = new T.DirectionalLight()
-      light.castShadow = wall.castShadow = tree.castShadow = true
-      light.shadow.camera.layers.set(occluderLayer)
-      light.shadow.mapSize.set(4, 4)
-      this.renderer.shadowMap.needsUpdate = true
-      stage.add(mark, wall, tree, light)
+      for (const o of [wall, tree]) {
+        o.layers.set(occluderLayer)
+        o.castShadow = true
+      }
+      stage.add(wall, tree)
+      if (example) {
+        const mark = new T.InstancedMesh(geometry, example.material, 1)
+        mark.layers.set(2)
+        stage.add(mark)
+      }
       this.people.primeInfantry(stage, this.solidDepth)
-      const size = this.renderer.getSize(new T.Vector2())
-      this.renderer.setSize(32, 32, false)
-      this.pass.marks = 1
-      this.pass.render(stage, camera, 10, this.detail, false, this.sun)
-      this.pass.marks = 0
+      const map = new T.RenderTarget(4, 4, { count: 0 })
+      map.depthTexture = new T.DepthTexture(4, 4)
+      const everything = new T.Camera()
+      everything.layers.enableAll()
+      const casters: T.Object3D[] = []
+      for (const s of [this.scene, stage]) s.traverse(o => (o as T.Mesh).isMesh && o.castShadow && casters.push(o))
+      await r.rehearse(() => {
+        this.pass.render(this.scene, this.camera, 20, this.detail, false, this.sun)
+        this.pass.marks = example ? 1 : 0
+        this.pass.render(stage, camera, 10, this.detail, false, this.sun)
+        this.pass.marks = 0
+        r.cast(casters, everything, new T.Frustum(), map, true, camera)
+      })
       this.pass.invalidate()
       this.pass.forget()
-      this.renderer.setSize(size.x, size.y, false)
-      light.dispose()
-      mark.dispose()
+      map.dispose()
       tree.dispose()
       geometry.dispose()
     }))
@@ -1346,14 +1317,13 @@ export class World {
     const { shade } = this.detail,
       { software } = this.pass
     const sizes = software ? [1024, 1536, 2048, 3072] : tablet ? [1024, 1536, 2048, 2048] : [1536, 2048, 2048, 2560]
-    this.shade.configure(Math.min(max, sizes[shade]), software && shade < 2)
+    this.shade.configure(Math.min(max, sizes[shade]))
     this.shade.touch()
   }
   private applyDetail() {
     Kit.soft = this.detail.craft > 0
     this.pace.reset()
     this.terrainWater.material.uniforms.uDetail.value = this.detail.water
-    this.renderer.shadowMap.type = this.pass.software && this.detail.shade < 2 ? T.BasicShadowMap : T.PCFShadowMap
     this.shade.layers.set(0)
     this.shade.layers.enable(sunLayer)
     if (this.detail.shade >= 2 || !this.pass.software) this.shade.layers.enable(1)
@@ -2085,7 +2055,7 @@ export class World {
       this.shade.touch()
     }
     for (const o of [this.snowfield, this.drift, this.motes, this.bolts, this.eaves]) o.updateMatrixWorld()
-    this.uploads.send()
+    this.shade.draw(this.scene, this.camera)
     if (reflected) {
       const focus = this.paints.focus.value
       this.paints.focus.value = 0
@@ -2098,6 +2068,7 @@ export class World {
     this.pass.crowns = this.flora
     this.pass.marks = this.people.outlined
     this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating, this.sun)
+    this.renderer.flush()
   }
   /** Whether a point lies on the shell of a building, not on a crane,
    * a pole or a cart standing about. */
@@ -2137,9 +2108,10 @@ export class World {
     const k = this.pass.temporal ? this.pass.scale : 1
     return this.renderer.getDrawingBufferSize(drawing).multiplyScalar(k).round()
   }
-  // Three restores programs and buffers lazily. Cached render targets
-  // have lost their contents, even if the camera has not moved at all.
+  // Cached render targets have lost their contents, even if the camera has
+  // not moved at all.
   restoreGraphics() {
+    this.renderer.renew()
     this.pass.invalidate()
     this.pass.forget()
     this.glass.invalidate()
@@ -2177,7 +2149,6 @@ export class World {
     this.landscape.terrain.geometry.dispose()
     this.people.dispose()
     this.pass.dispose()
-    this.uploads.dispose()
     this.drift.dispose()
     this.motes.dispose()
     this.bolts.dispose()
@@ -2193,12 +2164,6 @@ export class World {
     this.puffs.dispose()
     for (const m of this.flagPaint) m.dispose()
     for (const m of this.cloth) m.dispose()
-    // A replacement world reuses the same WebGL context. A previous 2D
-    // sprite upload may leave these flags set, which is invalid for 3D maps.
-    const gl = this.renderer.getContext()
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
-    this.renderer.resetState()
     this.renderer.dispose()
   }
 }

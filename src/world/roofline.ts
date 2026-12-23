@@ -1,15 +1,17 @@
 import * as T from 'three'
+import type { Renderer } from '../gpu/renderer'
 
 const above = 160,
   near = 1,
   far = 260
+const deepest = new T.Color(1, 1, 1)
 
 /** The first surface seen from straight above: roofs, wall walks, the
  * ground and the water. Drawn once whenever the buildings change, so that
  * rain splashes on the roofs, drops stop at the eaves and nothing falls
  * inside a house. Trees, people and the weather itself are left out. */
 export class Roofline {
-  private readonly target: T.WebGLRenderTarget
+  private readonly target: T.RenderTarget
   private readonly camera = new T.OrthographicCamera(-1, 1, 1, -1, near, far)
   private readonly paint = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide })
   /** World xz to the map's clip space. */
@@ -29,7 +31,7 @@ export class Roofline {
   cost = 0
   constructor(size = 1024) {
     this.size = size
-    this.target = new T.WebGLRenderTarget(size, size, {
+    this.target = new T.RenderTarget(size, size, {
       minFilter: T.NearestFilter,
       magFilter: T.NearestFilter,
       generateMipmaps: false,
@@ -42,7 +44,7 @@ export class Roofline {
   get texture() {
     return this.target.texture
   }
-  draw(renderer: T.WebGLRenderer, scene: T.Scene, hide: T.Object3D[], x0: number, z0: number, w: number, h: number) {
+  draw(renderer: Renderer, scene: T.Scene, hide: T.Object3D[], x0: number, z0: number, w: number, h: number) {
     const start = performance.now()
     const c = this.camera
     const cx = x0 + w / 2,
@@ -72,20 +74,13 @@ export class Roofline {
     scene.background = null
     scene.fog = null
     scene.overrideMaterial = this.paint
-    // The sun's shadows must not be redrawn from up here, without trees.
-    const shadows = renderer.shadowMap.needsUpdate
-    renderer.shadowMap.needsUpdate = false
     const before = renderer.getRenderTarget()
-    const clear = renderer.getClearColor(new T.Color()),
-      alpha = renderer.getClearAlpha()
+    renderer.label = 'roofs'
     renderer.setRenderTarget(this.target)
     // Depth 1 unpacks to the deepest point: no surface at all.
-    renderer.setClearColor(0xffffff, 1)
-    renderer.clear()
+    renderer.clear(deepest, 1)
     renderer.render(scene, c)
     renderer.setRenderTarget(before)
-    renderer.setClearColor(clear, alpha)
-    renderer.shadowMap.needsUpdate = shadows
     scene.background = background
     scene.fog = fog
     scene.overrideMaterial = overrideMaterial
@@ -97,7 +92,7 @@ export class Roofline {
   }
   /** Copy the map to the CPU without stalling the picture: the GPU fills a
    * buffer in the background and hands it over a frame or two later. */
-  private fetch(renderer: T.WebGLRenderer) {
+  private fetch(renderer: Renderer) {
     if (this.reading) return
     this.reading = true
     const version = this.version
@@ -109,13 +104,7 @@ export class Roofline {
       this.reading = false
       if (this.version !== version) this.fetch(renderer)
     }
-    renderer
-      .readRenderTargetPixelsAsync(this.target, 0, 0, n, n, into)
-      .then(done)
-      .catch(() => {
-        renderer.readRenderTargetPixels(this.target, 0, 0, n, n, into)
-        done()
-      })
+    renderer.read(this.target, into).then(done, () => (this.reading = false))
   }
   private decode(k: number) {
     const px = this.pixels!

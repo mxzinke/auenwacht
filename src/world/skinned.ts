@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { sunLayer } from './visibility'
-import { sheets } from './uploads'
 
 /** What skinned people and beasts share: one instanced draw per kind and
  * level, every figure a row of a float texture with its bones (three texels
@@ -101,11 +100,9 @@ export class Sheet {
     }
     this.bones.value = texture
     texture.needsUpdate = true
-    sheets.add(texture)
   }
   clear() {
     for (const t of this.sheets.values()) {
-      sheets.delete(t)
       t.dispose()
     }
     this.sheets.clear()

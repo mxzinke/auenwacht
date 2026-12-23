@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Renderer } from '../gpu/renderer'
 import {
   gridIndex,
   type Ground,
@@ -939,7 +940,7 @@ export class Land {
       canopy: this.canopyPatch(previous),
     }
   }
-  accept(packet: ReturnType<Land['changes']>, renderer: T.WebGLRenderer) {
+  accept(packet: ReturnType<Land['changes']>, renderer: Renderer) {
     if (packet.field) {
       this.field.set(packet.field)
       const g = this.terrain.geometry
@@ -969,10 +970,7 @@ export class Land {
     if (packet.canopy) {
       const { l, t, w, h, data } = packet.canopy
       for (let z = 0; z < h; z++) this.canopy.set(data.subarray(z * w * 2, (z + 1) * w * 2), ((t + z) * 1024 + l) * 2)
-      if (packet.initial || renderer.getContext().isContextLost()) return
-      const patch = new T.DataTexture(data, w, h, T.RGFormat)
-      renderer.copyTextureToTexture(patch, this.shore, null, new T.Vector2(l, t))
-      patch.dispose()
+      if (!packet.initial) renderer.textures.patch(this.shore, data, l, t, w, h)
     }
   }
   /** Low-frequency hills beyond the playable area keep the horizon continuous. */

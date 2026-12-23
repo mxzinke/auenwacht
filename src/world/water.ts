@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Renderer } from '../gpu/renderer'
 import { strip, restore } from './transfer'
 import type { Land } from './land'
 import { mirrorLayer } from './visibility'
@@ -239,7 +240,7 @@ export function water(land: Land, air: Air, seed?: ReturnType<typeof waterSeed>)
  * clipping plane rejects the submerged bed. Only spend a mirror pass
  * when a visible piece of water is in front of the current camera. */
 export class WaterMirror {
-  private readonly target = new T.WebGLRenderTarget(1, 1, { depthBuffer: true, type: T.HalfFloatType })
+  private readonly target = new T.RenderTarget(1, 1, { depthBuffer: true, type: T.HalfFloatType })
   private readonly view = new T.PerspectiveCamera()
   private readonly frame = new T.Frustum()
   private readonly combined = new T.Matrix4()
@@ -438,7 +439,7 @@ export class WaterMirror {
       this.combined.multiplyMatrices(m.projectionMatrix, m.matrixWorldInverse)
     )
   }
-  render(renderer: T.WebGLRenderer, scene: T.Scene) {
+  render(renderer: Renderer, scene: T.Scene) {
     if (!this.repaint) return
     this.repaint = false
     this.last = this.mesh.material.uniforms.uTime.value
@@ -446,8 +447,9 @@ export class WaterMirror {
     // itself: there is no recursive reflection or texture feedback.
     this.mesh.visible = false
     this.view.layers.enable(1)
+    renderer.label = 'mirror'
     renderer.setRenderTarget(this.target)
-    renderer.clear()
+    renderer.clear(scene.background as T.Color, 1)
     renderer.render(scene, this.view)
     renderer.setRenderTarget(null)
     this.mesh.visible = true
