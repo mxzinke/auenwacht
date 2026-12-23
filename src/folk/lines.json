@@ -9,7 +9,7 @@
   {
     "id": "steward_02",
     "voice": "steward",
-    "text": "Wendelin, Euer Vogt! Ich mache hier alles! … Also, ich stehe dabei.",
+    "text": "Wendelin, Euer Vogt. Ich mache hier alles! … Also, ich stehe dabei.",
     "mood": "proud",
     "when": ["welcome"]
   },
@@ -65,14 +65,14 @@
   {
     "id": "steward_10",
     "voice": "steward",
-    "text": "Im Berg liegt Eisen! Baut ein Bergwerk! Ich halte die Laterne. Von draußen.",
+    "text": "Baut ein Bergwerk! Ich halte die Laterne. Von draußen.",
     "mood": "proud",
     "when": ["step_mine"]
   },
   {
     "id": "steward_11",
     "voice": "steward",
-    "text": "Wir brauchen eine Schmiede! Die Wache kämpft mit Kochlöffeln! Und verliert.",
+    "text": "Wir brauchen eine Schmiede! Die Wache kämpft mit Kochlöffeln. Der Koch führt!",
     "mood": "annoyed",
     "when": ["step_smithy"]
   },
@@ -331,7 +331,7 @@
   {
     "id": "steward_49",
     "voice": "steward",
-    "text": "Feuer! Wasser her! Gebt mir einen Eimer! … Einen mit Boden!",
+    "text": "Feuer! Wasser her! Einen Eimer! … Einen mit Boden!",
     "mood": "urgent",
     "when": ["plot_fire"]
   },
@@ -345,7 +345,7 @@
   {
     "id": "steward_51",
     "voice": "steward",
-    "text": "Ein Händler mit zwölf Fässern. In elf ist Wein. Und eins hat eben geniest.",
+    "text": "Ein Händler mit zwölf Fässern. In elf ist Wein. Und eins hat eben geniest!",
     "mood": "sly",
     "when": ["plot_casks"]
   },
@@ -408,7 +408,7 @@
   {
     "id": "steward_60",
     "voice": "steward",
-    "text": "Noch zwei Mahlzeiten, dann ist Schluss! Ich esse ja schon nur noch … fünfmal am Tag.",
+    "text": "Noch zwei Mahlzeiten. Ich hab nachgezählt. Es bleiben zwei.",
     "mood": "worried",
     "when": ["meals_low"]
   },
@@ -450,7 +450,7 @@
   {
     "id": "steward_66",
     "voice": "steward",
-    "text": "Eine Zunft will ihren Brief! Sucht ein Vorrecht aus! Ich hab beide gelesen. Ich versteh keins.",
+    "text": "Eine Zunft bittet um ihren Brief. Wählt ein Vorrecht. Die wollten beide.",
     "mood": "cheerful",
     "when": ["letter_ready"]
   },
@@ -478,7 +478,7 @@
   {
     "id": "steward_70",
     "voice": "steward",
-    "text": "Wölfe am Dorf! Schickt einen Mutigen raus! Nicht mich! Einen Mutigen!",
+    "text": "Die Wölfe sind da! Schickt einen Mutigen raus! Nicht mich! Einen Mutigen!",
     "mood": "urgent",
     "when": ["wolves"]
   },
@@ -499,14 +499,14 @@
   {
     "id": "steward_73",
     "voice": "steward",
-    "text": "Der Brandstifter sitzt! Ich hab ihm die Meinung gesagt! Durch die Tür. Als er schlief.",
+    "text": "Der Brandstifter sitzt. Ich hab ihm die Meinung gesagt. Durch die Tür. Als er schlief!",
     "mood": "proud",
     "when": ["plot_foiled_torches"]
   },
   {
     "id": "steward_74",
     "voice": "steward",
-    "text": "Im Fass saß ein Räuber! Ich sag: Gesundheit! Und der Trottel sagt: Danke!",
+    "text": "Im Fass hat einer geniest. Ich sag „Gesundheit“. Sagt der Räuber „Danke“!",
     "mood": "amused",
     "when": ["plot_foiled_casks"]
   },
@@ -576,7 +576,7 @@
   {
     "id": "steward_84",
     "voice": "steward",
-    "text": "Das Lager ist voll! Ich wollte nur kurz die Tür zumachen. Jetzt klemme ich fest!",
+    "text": "Das Lager ist voll. Der Sack muss noch rein. Ha! Wenn ich rausgehe!",
     "mood": "annoyed",
     "when": ["store_full"]
   },
@@ -618,7 +618,7 @@
   {
     "id": "steward_90",
     "voice": "steward",
-    "text": "Musik! Tanz! Ich kann das auch! … Oh. Das war nicht mein Fuß. Verzeihung, gute Frau!",
+    "text": "Tanz! Ich kann das auch! … Oh. Das war nicht mein Fuß. Verzeihung, gute Frau!",
     "mood": "cheerful",
     "when": ["feast"]
   },

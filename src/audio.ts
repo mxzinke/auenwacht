@@ -824,13 +824,13 @@ export function recede(
   when = graph.ctx.currentTime
 ) {
   const depth = speaking ? (lord ? 1 : 0.45) : 0
-  const time = speaking ? 0.08 : 0.6
+  const time = speaking ? 0.08 : 0.35
   for (const [node, low] of [
     [graph.musicians, 0.48],
-    [graph.ground, 0.62],
-    [graph.village, 0.7],
-    [graph.wildlife, 0.75],
-    [graph.impacts, 0.62],
+    [graph.ground, 0.78],
+    [graph.village, 0.82],
+    [graph.wildlife, 0.85],
+    [graph.impacts, 0.72],
   ] as const)
     node.gain.setTargetAtTime(1 - (1 - low) * depth, when, time)
 }

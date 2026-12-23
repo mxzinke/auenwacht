@@ -277,8 +277,8 @@ test.describe('Raumklang', () => {
   test('Spricht der Vogt, tritt der Rest sanft zurück, bei Bauern weniger', async () => {
     const d = await stage('ducking')
     console.log('Ducking', JSON.stringify(d))
-    expect(d.lord).toBeGreaterThan(5)
-    expect(d.villager).toBeGreaterThan(1.5)
+    expect(d.lord).toBeGreaterThan(3)
+    expect(d.villager).toBeGreaterThan(1)
     expect(d.villager).toBeLessThan(d.lord - 1.5)
     expect(Math.abs(d.back)).toBeLessThan(0.5)
     expect(d.fade).toBeGreaterThan(0.1)

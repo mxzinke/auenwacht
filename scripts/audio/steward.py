@@ -23,6 +23,33 @@ GRAVEL = (
     '[a][g]amix=inputs=2:normalize=0:weights=0.9 0.3,'
 )
 
+# What the ear asked for, in seconds of the mastered take: start later, or lift [from, to, dB].
+EDITS = {
+    'steward_10': {'start': 1.3},
+    'steward_14': {'lift': [6.45, 99, 3]},
+    'steward_19': {'start': 0.75},
+    'steward_23': {'lift': [4.75, 6.05, -3]},
+    'steward_32': {'start': 0.66},
+    'steward_49': {'cut': [1.7, 2.24]},
+    'steward_50': {'lift': [3.8, 99, 3]},
+    'steward_56': {'start': 0.69},
+    'steward_67': {'lift': [5.1, 99, 7]},
+    'steward_75': {'lift': [0, 1.3, -4]},
+    'steward_90': {'start': 0.77},
+    'steward_93': {'lift': [5.25, 99, 10]},
+}
+
+
+def edited(edit):
+    if 'start' in edit:
+        return f",atrim=start={edit['start']},asetpts=PTS-STARTPTS,afade=in:d=0.008"
+    if 'cut' in edit:
+        a, b = edit['cut']
+        return f',asplit[p][q];[p]atrim=0:{a}[r];[q]atrim={b},asetpts=PTS-STARTPTS[s];[r][s]concat=n=2:v=0:a=1'
+    a, b, level = edit['lift']
+    ramp = f'min(1,max(0,(t-{a})/0.04))*min(1,max(0,({b}-t)/0.05))'
+    return f",volume='pow(10,{level}/20*{ramp})':eval=frame,alimiter=limit=0.85:level=0"
+
 
 def speak(ids):
     TAKES.mkdir(parents=True, exist_ok=True)
@@ -56,6 +83,8 @@ def finish():
         chain = f'highpass=f=70,{trim},areverse,{trim.replace("0.04", "0.15")},areverse,'
         chain += '' if mood in LOUD else GRAVEL
         chain += f'loudnorm=I={LOUD.get(mood, -19)}:TP=-1.5:LRA=11'
+        if i in EDITS:
+            chain += edited(EDITS[i])
         encode = ['-ac', '1', '-ar', '24000', '-b:a', '48k', '-map_metadata', '-1']
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', take, '-filter_complex', chain, *encode, out], check=True)
         probe = ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out]
