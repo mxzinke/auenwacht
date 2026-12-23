@@ -1,0 +1,123 @@
+# Fahrplan zur ersten spielbaren Version
+
+**Stand: Entwurf vom 23.12.2026.** Was mit „Vorschlag“ markiert ist, wartet auf eine Entscheidung (siehe unten).
+
+Auenwacht 0.6 läuft und kann viel, macht aber noch keinen Spaß: Es ruckelt auf dem MacBook Air, die Zeit rast, die Bedienung ist uneinheitlich, die Oberfläche hat keinen Charme und die Leute bewegen sich hölzern. Deshalb geht es ab jetzt in die Tiefe statt in die Breite.
+
+## Regeln
+
+1. Eine Etappe nach der anderen. Die nächste beginnt erst, wenn alle Punkte der vorigen erfüllt sind.
+2. Jede Etappe endet mit einer Fassung, die der Auftraggeber auf seinem MacBook Air spielt. Erst sein Ja schließt sie ab.
+3. Zahlen werden auf dem MacBook Air gemessen, nicht auf dem Entwicklungsrechner.
+4. Neue Ideen kommen in die Liste „Später“ und nicht in die laufende Etappe.
+
+## Vorschlag: Was für ein Spiel es wird
+
+Ihr baut ein Dorf unter einer Burg auf und seht ihm beim Leben zu. Jeder Bewohner ist ein echter Mensch mit Haus, Beruf und Tagesablauf. Jede Ware ist zu sehen: Der Stamm liegt im Wald, dann auf der Schulter, dann im Lager. Was Ihr baut, müsst Ihr gegen einen Nachbarn mit eigenem Kopf verteidigen.
+
+- Von **Siedler 7**: sichtbare Warenwege, Höfe mit Anbauten, Freude am Zusehen.
+- Von **Stronghold**: die Burg als Bauwerk, der Angriff als Prüfung, Gegner mit Charakter und Humor.
+- **Eigen**: wenige Leute, die man kennt. Fällt der Bäcker auf der Mauer, bleibt der Ofen kalt.
+
+Das bedeutet: ein Tal statt vieler Karten, rund 100 bis 150 Bewohner statt namenloser Mengen, zwölf gute Gebäude statt 33.
+
+## Etappe 0: Technik entscheiden
+
+Dieselbe Probeszene zweimal, einmal mit Bevy (ganz in Rust) und einmal mit Godot, dessen Spielregeln in Rust laufen: 40 Häuser, 150 bewegte Leute, 2000 Bäume, Wasser, Schatten, Tag und Nacht. Beide laufen auf dem MacBook Air und schreiben einen Messbericht.
+
+- [ ] Der Bericht nennt, was das heutige Ruckeln auf dem MacBook Air verursacht (Grafikchip, Prozessor oder Hitze)
+- [ ] Mindestens eine Probe hält 60 Bilder je Sekunde in voller Schärfe des Bildschirms, 99 von 100 Bildern unter 20 ms
+- [ ] Nach 20 Minuten Dauerlauf sinkt die Bildrate um höchstens 10 % (das Air hat keinen Lüfter)
+- [ ] Neben einem Bild aus 0.6 sieht die Probe mindestens gleich gut aus
+- [ ] Beide laufen auch unter Linux
+- [ ] Wahl und Gründe stehen in `docs/ARCHITEKTUR.md`
+
+Schafft es keine der beiden, wird die Szene verkleinert oder der Plan geändert, bevor weitergebaut wird.
+
+## Etappe 1: Schnelle Werkstatt
+
+- [ ] Eine Änderung am Code ist in höchstens 10 Sekunden im laufenden Spiel zu sehen, eine an Werten, Texten oder Materialien in höchstens 2
+- [ ] Ein Befehl liefert in höchstens 10 Sekunden ein Bild einer beliebigen Stelle, zu beliebiger Tageszeit
+- [ ] Ein Befehl zeigt eine einzelne Bewegung als Film und als Bildfolge, ohne das ganze Spiel zu laden
+- [ ] Die schnellen Prüfungen dauern höchstens eine Minute, die vollständigen höchstens zehn
+- [ ] Eine Prüfung schlägt Alarm, wenn ein Bild mehr als 10 % langsamer wird
+- [ ] Ein Befehl baut die Fassungen für Mac und Linux
+
+## Etappe 2: Land, Zeit und Maus
+
+- [ ] Alles lässt sich nur mit der Maus spielen. Die Tastatur braucht man nur für Namen
+- [ ] Linksklick wählt und bestätigt, Rechtsklick befiehlt oder bricht ab. Das gilt überall
+- [ ] Bildschirmrand oder Ziehen verschiebt, das Rad zoomt auf den Mauszeiger, rechts ziehen dreht
+- [ ] Jeder Klick zeigt innerhalb von 100 ms eine Wirkung
+- [ ] Ein Neuling verschiebt, dreht, wählt und baut in fünf Minuten ohne Erklärung von außen
+- [ ] Morgen, Mittag, Abend und Nacht sind auf einem Bild sofort zu unterscheiden, und nachts bleibt alles lesbar
+- [ ] Kalender und Sonne gehen gleich. Vorschlag: ein Tag dauert 18 Minuten, eine Jahreszeit vier Tage, ein Jahr knapp fünf Stunden (heute: ein Kalendertag 2,6 Sekunden, ein Jahr 16 Minuten)
+- [ ] Pause und zwei schnellere Stufen, umschaltbar mit einem Klick
+
+## Etappe 3: Ein Hof, der lebt
+
+Ein kleiner Ausschnitt in der Qualität, die später das ganze Spiel hat: Bauer, Holzfäller, Trägerin, Kind, Ochse, Hühner, Hund, ein Bauernhof, ein Forsthaus, zwei Wohnhäuser.
+
+- [ ] Jeder Bewohner hat einen ganzen Tag: aufstehen, Weg, Arbeit, Essen, Schwatz, Heimweg, Schlaf
+- [ ] Holz und Korn sind von der Quelle bis ins Lager durchgehend zu sehen
+- [ ] Jede Arbeit hat Anfang, Schwung, Wirkung und Ende. Der Baum fällt dort, wo die Axt trifft
+- [ ] Füße rutschen beim Gehen höchstens 2 cm, Hände liegen am Griff, niemand läuft durch Leute, Tiere oder Dinge
+- [ ] Übergänge zwischen Bewegungen springen nicht
+- [ ] Tiere haben Gründe: Hunger, Ruhe, Scheu, Neugier. Das Huhn weicht aus, der Hund läuft mit
+- [ ] Zehn Minuten Zusehen aus 6 bis 10 m Abstand, ohne dass etwas unsinnig wirkt
+- [ ] Der Auftraggeber sagt: So soll das ganze Spiel aussehen
+
+## Etappe 4: Oberfläche mit Charme
+
+- [ ] Drei gemalte Entwürfe liegen vor, einer ist ausgewählt, bevor programmiert wird
+- [ ] Vorschlag: Bauen läuft über eine Leiste am unteren Rand mit gemalten Gebäuden
+- [ ] Jeder häufige Befehl ist in höchstens zwei Klicks erreichbar
+- [ ] Bei jedem Gebäude sieht man ohne Text, ob es arbeitet, wartet oder was ihm fehlt
+- [ ] Schrift und Knöpfe sind auf 13 Zoll ohne Vorbeugen lesbar
+
+## Etappe 5: Das Dorf wirtschaftet
+
+Vorschlag für die zwölf Gebäude: Burg, Lager, Wohnhaus, Forsthaus, Sägewerk, Steinbruch, Bauernhof, Mühle, Backstube, Eisenmine mit Schmelze, Schmiede, Taverne. Dazu Wege, Mauer, Tor und Turm.
+
+- [ ] Alle Betriebe haben die Qualität aus Etappe 3
+- [ ] Jeder Engpass ist im Dorf zu sehen, bevor er in einer Zahl steht
+- [ ] Es gibt mindestens drei sinnvolle Wege, ein Dorf aufzubauen
+- [ ] 150 Bewohner halten auf dem MacBook Air 60 Bilder je Sekunde
+- [ ] Zwei Stunden Spiel ohne Absturz und ohne steckengebliebene Leute, Speichern und Laden inbegriffen
+
+## Etappe 6: Burg und Angriff
+
+- [ ] Mauer, Tor und Turm sind mit der Maus schnell gezogen und schließen immer sauber
+- [ ] Ein Gegner mit Gesicht und eigener Art kündigt sich an und greift aus nachvollziehbaren Gründen an
+- [ ] Schwert und Schild, Spieß, Bogen und Reiter kämpfen als echte Paare: Schlag, Abwehr, Treffer, Sturz
+- [ ] Treffer sitzen im Bild genau dann, wenn die Regeln Schaden zählen
+- [ ] Blut und Tote gehören dazu und lassen sich abschalten
+- [ ] Man versteht nach jedem Kampf, warum man gewonnen oder verloren hat
+- [ ] 60 gegen 60 halten auf dem MacBook Air 60 Bilder je Sekunde
+
+## Etappe 7: Die erste Stunde
+
+- [ ] Vom Start bis zum ersten abgewehrten Angriff führt ein roter Faden, ohne Textwände
+- [ ] Alle Gespräche sind als Text da. Vertont sind höchstens Vogt und Gegner
+- [ ] Der Auftraggeber und zwei weitere Leute spielen eine Stunde und wollen danach weiterspielen
+- [ ] Kein bekannter Fehler, der das Spielen stört
+- [ ] Laden dauert auf dem MacBook Air höchstens fünf Sekunden
+
+**Sind alle Punkte abgehakt, ist das die erste spielbare Version.**
+
+## Was bleibt, was geht
+
+- **Bleibt:** Regeln in Rust (werden vereinfacht), Musik, Geräusche, Bildnisse, Wendelin, Texte. Häuser und Figuren aus 0.6 dienen als Vorlage und werden übernommen, wo sie gut genug sind.
+- **Geht:** Browser, iPad, die eigene Grafikmaschine, die Oberfläche aus HTML. 0.6 bleibt zum Spielen online, bekommt aber nichts Neues mehr.
+
+## Später
+
+Zweikampf im Netz, weitere Länder, Landtag und Siegel, Linde und Zünfte, Fehden mit mehreren Häusern, Kirche und Pilger, Büchsen und Pulver, Wetter mit Folgen, Stimmen der Bewohner, Trailer, Steam.
+
+## Offene Entscheidungen
+
+- [ ] Richtung: Trifft „Was für ein Spiel es wird“ zu?
+- [ ] Umfang: Reichen für den Anfang ein Tal und zwölf Gebäude?
+- [ ] Bewegungen: nur freie Quellen oder auch gekaufte?
+- [ ] Zeit: Passt ein Tag von 18 Minuten?
+- [ ] Zielgerät: Welches MacBook Air genau?
