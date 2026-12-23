@@ -24,6 +24,20 @@ Die Spieladresse mit `?probe` öffnet die Leistungsprobe, in den Einstellungen h
 
 Ohne Probe entscheidet beim ersten Start ein kurzer Rechentest (`effort` in `src/world/device.ts`), welche Stufe das Gerät bei seiner Pixelzahl schafft. Danach regelt `pace.ts` die Schärfe nach der gemessenen Bildzeit. Auf Bildschirmen mit 120 Hz gibt sie bis auf 80 % je Achse nach, wenn das dafür doppelt so viele Bilder bringt, und nimmt die Schärfe zurück, wenn es nichts nützt. Eine manuelle Wahl der Stufe geht vor.
 
+### Gemessen auf Intel HD Graphics P530
+
+Eine schwache Prozessorgrafik von 2015, volles Bild 1920 × 1080, bewegte Szene bei stehender Kamera, Ausgabe 0.5.0. Bildzeit in ms:
+
+| Motiv | Schlicht | Fein | Prächtig | Königlich |
+| --- | --- | --- | --- | --- |
+| Dorf | 17 | 25 | 35 | 51 |
+| Stadt | 24 | 32 | 43 | 56 |
+| Gasse | 24 | 31 | 40 | 49 |
+| Wald | 19 | 26 | 35 | 49 |
+| See | 24 | 30 | 42 | 55 |
+
+Im Spiel gibt `pace.ts` dazu Bildpunkte ab, diese Messung hält sie fest. Aufnehmen mit `Q=normal VIEWS=Stadt PIXELS=2.07 node scripts/gpu.mjs .local/gpu-`. Auf dem Messrechner liefen nebenher andere Arbeiten, einzelne Werte schwanken um etwa 10 %.
+
 ## Erste Messung · Vergleichsbasis vor den Fernmodellen
 
 `PORT=5201 EVENTS=1 node scripts/census.mjs .local/kosten` schreibt JSON und CPU-Profile für den Start und jede Bildschleife. `Q=normal,high`, `W`, `H` und `FRAMES` begrenzen den Lauf. Der alte Ereignistest misst den synchronen Weg. Für den Worker gilt die zweite Messung unten. Die Motive aus `src/probeScenes.ts` nutzen „Die fünf Siegel“. Dorf hat fünf Gebäude. Die künstlich ergänzte Stadt hat 150 Gebäude, 200 Mauerstücke und 200 gemeldete Einwohner. Mit Arbeitern und Besuchern liegen bis zu 648 Figurpositionen in Reichweite. Angriff und Regen setzen 16 Trupps ein. Die Szene dient dem Rendern und ist kein regelgeprüfter Spielstand.

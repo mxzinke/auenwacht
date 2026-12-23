@@ -65,9 +65,9 @@ export function effort(gl: WebGL2RenderingContext) {
 }
 
 /** The most `effort` a grade allows on a Full HD screen. An Intel HD 530
- * needs 2.0 and takes 31, 38, 54 and 79 ms for the heaviest view of the four
+ * needs 2.0 and takes 24, 32, 43 and 56 ms for the heaviest view of the four
  * grades (scripts/gpu.mjs). The pace may still give up some pixels. */
-const allowance = [Infinity, 1.16, 0.8, 0.4]
+const allowance = [Infinity, 1.38, 1, 0.56]
 export function suitable(effort: number, screen: number): Quality {
   // About a third of a picture is work for every pixel of the screen.
   const load = effort * (0.65 + 0.35 * Math.min(3, screen / 2.07))

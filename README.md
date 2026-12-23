@@ -20,6 +20,7 @@ Kein Konto, keine Installation. Die Browserfassung lässt sich als App ablegen u
 * **Vorräte, die zählen.** Speicher und Schatzkammer sind begrenzt, und eine Bauernregel kündigt magere Jahre an. Wer dann nichts zurückgelegt hat, sieht Familien fortziehen.
 * **Überfälle ohne Ansage.** Diebe rennen mit Euren Säcken davon, Nachtbrenner schleichen mit Fackeln durchs Dorf, und eines von zwölf Fässern am Tor hat gerade geniest. Den Proviantzug des Gegners dürft Ihr selbst überfallen.
 * **Fehden mit Ansage.** Fünf unverschämte Nachbarn schreiben Euch, wann sie kommen und was sie fordern. Zahlt, überfallt ihr Lager oder haltet das Tor mit Hellebarden, Armbrüsten, siedendem Pech und einer frühen Steinbüchse.
+* **Mal rau, mal still.** Eine Schwierigkeit müsst Ihr nicht wählen. Wer oft gewinnt, bekommt stärkere Gegner, nach einem gebrochenen Tor wird es eine Weile ruhiger. Wer lieber baut als kämpft, wählt am Anfang „In Ruhe bauen“.
 * **Ein guter Herr sein.** Die Gunst des Volkes entscheidet, wie gern man bei Euch lebt. Vom Ritter steigt Ihr über Burgherr, Freiherr und Graf zum Fürsten der Hirschmark auf.
 
 | Nebel am Abend | Der erste Schnee |
@@ -40,6 +41,8 @@ Kein Konto, keine Installation. Die Browserfassung lässt sich als App ablegen u
 | Bauen | `B` oder das Bauband unten | Bauband unten |
 | Pause | Leertaste | Zeichen neben dem Datum |
 | Nur zuschauen | `H` | im Menü, ein Tippen beendet es |
+
+Das Spiel sichert von selbst. Im Browser gehört der Spielstand zu diesem einen Browser, deshalb legt Ihr ihn im Menü mit **Als Datei sichern** zusätzlich ab. Auf Mac und Linux schreibt das Spiel diese Datei selbst.
 
 Wer lieber kämpft, findet im Menü unter **Neue Partie** die Grenzwacht, die Bannerwacht und das Duell zu zweit im eigenen Hausnetz.
 
