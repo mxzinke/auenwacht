@@ -17,10 +17,15 @@ export function lamp() {
   const k = new Kit()
   k.tube([0, 0, 0], [0, -0.055, 0], 0.006, 0.006, Dark, Skin.Plain, 5)
   k.cylinder(0, -0.083, 0, 0.041, 0.014, 0.036, Metal, 6)
-  k.cylinder(0, -0.171, 0, 0.031, 0.036, 0.09, 0xffe39a, 6)
   k.cylinder(0, -0.194, 0, 0.041, 0.041, 0.021, Metal, 6)
   for (const x of [-1, 1])
     for (const z of [-1, 1]) k.beam([x * 0.027, -0.18, z * 0.027], [x * 0.027, -0.075, z * 0.027], 0.007, Dark)
+  return k
+}
+/** The burning glass of a lantern, which is only carried when lit. */
+export function lampGlass() {
+  const k = new Kit()
+  k.cylinder(0, -0.171, 0, 0.034, 0.039, 0.09, 0xffe39a, 6)
   return k
 }
 /** The village dog: body, tail and one leg. */
@@ -53,16 +58,7 @@ export function dog(): [Kit, Kit, Kit] {
   return [k, tail, paw]
 }
 /** Lantern light on the road and the golden ring around whoever is spoken to. */
-export function halo(plume: T.Texture) {
-  const disc = new T.PlaneGeometry(1, 1).rotateX(-Math.PI * 0.5)
-  const paint = new T.MeshBasicMaterial({
-    map: plume,
-    color: 0xffa640,
-    transparent: true,
-    opacity: 0.44,
-    depthWrite: false,
-    blending: T.AdditiveBlending,
-  })
+export function halo() {
   const ring = new T.RingGeometry(0.297, 0.326, 44).rotateX(-Math.PI * 0.5)
   const gold = new T.MeshBasicMaterial({
     color: Gold,
@@ -73,5 +69,5 @@ export function halo(plume: T.Texture) {
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -4,
   })
-  return { disc, paint, ring, gold, dispose: () => [disc, paint, ring, gold].forEach(o => o.dispose()) }
+  return { ring, gold, dispose: () => [ring, gold].forEach(o => o.dispose()) }
 }

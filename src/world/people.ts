@@ -74,7 +74,7 @@ import { growth } from './linden'
 import { tourneySword } from './fair'
 import { bend, bounce, gesture as pose, Group, personKey, Roster, type Mime } from '../folk/roster'
 import { outfits } from '../folk/outfits'
-import { bench, dog, halo, lamp } from '../folk/props'
+import { bench, dog, halo, lamp, lampGlass } from '../folk/props'
 import { smooth } from './random'
 import type { Pilgrims, Plots, Realm, Wagon } from '../realm'
 
@@ -846,9 +846,9 @@ export class People {
   private mime?: Mime
   private elders: Wardrobe[]
   private vogt: Wardrobe
-  private props: { bench: Part; lamp: Part; dog: Part; tail: Part; paw: Part }
-  private halo: Part
+  private props: { bench: Part; lamp: Part; glass: Part; dog: Part; tail: Part; paw: Part }
   private glow: ReturnType<typeof halo>
+  private flame = new T.MeshBasicMaterial({ color: new T.Color(2.3, 1.2, 0.36) })
   private marks: T.Mesh[]
   private spots: Spot[] = []
   private asleep = new Uint8Array(32)
@@ -938,13 +938,13 @@ export class People {
     this.props = {
       bench: make(bench(), 24),
       lamp: make(lamp(), 16),
+      glass: new Part(this.group, lampGlass().geometry(), this.flame, 16),
       dog: make(body, 4),
       tail: make(tail, 4),
       paw: make(paw, 16),
     }
-    const glow = halo(plume)
-    this.halo = new Part(this.group, glow.disc, glow.paint, 16)
-    this.parts.push(this.halo)
+    this.parts.push(this.props.glass)
+    const glow = halo()
     this.marks = [0, 1].map(() => {
       const m = new T.Mesh(glow.ring, glow.gold)
       m.layers.set(actorLayer)
@@ -1110,6 +1110,24 @@ export class People {
     let n = 0
     for (const m of this.outlines) n += m.mesh.count
     return n
+  }
+  /** Lamplight that moves: where, and how wide it falls. */
+  private readonly torches: [number, number, number][] = []
+  private pool(x: number, z: number, size: number) {
+    this.torches.push([x, z, size])
+  }
+  /** The ground takes the nearest of them into its own paint. */
+  private shine() {
+    const { torches: lit, eye } = this,
+      { pools } = this.land
+    const far = ([x, z]: [number, number, number]) => (x - eye.x) ** 2 + (z - eye.z) ** 2
+    if (lit.length > pools.value.length) lit.sort((a, b) => far(a) - far(b))
+    pools.value.forEach((p, i) => {
+      const l = lit[i]
+      if (l) p.set(l[0], l[1], 4 / l[2] ** 2)
+      else p.set(0, 0, 0)
+    })
+    lit.length = 0
   }
   /** A company's soldier into the outline mask, in the current frame. */
   private outline(u: Squad, body: Part) {
@@ -1371,8 +1389,9 @@ export class People {
     if (rec) Object.assign(rec, { x: p[0], y, z: p[1], yaw, scale, fall, hop, look: n, seated, distance })
     if (soldier) this.outline(soldier, clothes.body)
     if (lit) {
-      this.halo.emit(0, 0.05, 0.32, 0, 0, 0, 3.4, 1, 3.4)
+      this.pool(p[0], p[1], 3.4)
       this.props.lamp.emit(-0.183, 0.4, 0.08)
+      this.props.glass.emit(-0.183, 0.4, 0.08)
     }
     if (distant) {
       distant.emit()
@@ -2809,8 +2828,7 @@ export class People {
     // The fire lights up the yard, flickering, at night much more.
     const flick = 0.8 + 0.2 * Math.sin(c * 13 + r.cx) * Math.sin(c * 7.3 + r.cz)
     if (this.night > 0.3) {
-      frame(r.cx, r.ground, r.cz, 0)
-      this.halo.emit(0, 0.05, 0, 0, 0, 0, (4 + 4 * h) * flick, 1, (4 + 4 * h) * flick)
+      this.pool(r.cx, r.cz, (4 + 4 * h) * flick)
     }
     // Neighbours pass pails from the water, the first throws them.
     const helpers = (this.helpers ??= [0x6a5a3a, 0x7b3f2a, 0x4f5d6b, 0x8a6f3f].map((k, i) =>
@@ -4269,8 +4287,7 @@ export class People {
       const x = this.glows[i * 3],
         z = this.glows[i * 3 + 1],
         g = 2.2 + 0.25 * this.glows[i * 3 + 2]
-      frame(x, this.land.walk(x, z), z, 0)
-      this.halo.emit(0, 0.05, 0, 0, 0, 0, g, 1, g)
+      this.pool(x, z, g)
     }
     this.glowCount = 0
     this.fallen = this.fallen.filter(f => this.clock - f.born < 6)
@@ -4291,12 +4308,14 @@ export class People {
     this.ring()
     this.fumes.update(this.clock, this.span, this.group.view)
     for (const part of this.parts) part.finish()
+    this.shine()
     this.humans.finish()
     for (const m of this.outlines) m.finish()
   }
   dispose() {
     this.shade.dispose()
     this.glow.dispose()
+    this.flame.dispose()
     for (const m of this.outlines) (m.mesh.material as T.Material).dispose()
     this.form.dispose()
     this.humans.dispose()

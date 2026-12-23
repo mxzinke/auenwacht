@@ -302,6 +302,8 @@ export function linden(stage: number, season: number, ribbons: boolean[], letter
       m.box(0, -0.025, 0.015, 0.07, 0.008, 0.004, Cream)
     })
   })
+  // Heartwood inside the bole. It shows as a stump while the crown gives way.
+  m.cylinder(0.01, 0, 0, girth * 1.05, girth * 0.92, fork * 0.6, wood, [6, 9, 12, 16][detail], Skin.Wood)
   // The round bench and the stone table of the court.
   const ring = girth * 1.4 + 0.52
   const n = 14

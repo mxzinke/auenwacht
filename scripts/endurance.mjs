@@ -522,6 +522,14 @@ try {
       }, tick)
     }
     await settle()
+    // The first frames let go of handles from the lost context. That does
+    // nothing but raise the error flag. Anything after them is a real fault.
+    await page.evaluate(() => {
+      const gl = world.renderer.getContext()
+      while (gl.getError() && !gl.isContextLost());
+      game.stillLife = ''
+    })
+    await settle()
     await picture('after')
     await report(
       await page.evaluate(() => ({
