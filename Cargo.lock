@@ -22,7 +22,7 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
 name = "auenwacht-engine"
-version = "0.5.2"
+version = "0.6.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -31,7 +31,7 @@ dependencies = [
 
 [[package]]
 name = "auenwacht-lan"
-version = "0.5.2"
+version = "0.6.0"
 dependencies = [
  "auenwacht-engine",
  "axum",
@@ -48,7 +48,7 @@ dependencies = [
 
 [[package]]
 name = "auenwacht-shader"
-version = "0.5.2"
+version = "0.6.0"
 dependencies = [
  "naga",
  "pp-rs",
@@ -58,7 +58,7 @@ dependencies = [
 
 [[package]]
 name = "auenwacht-web"
-version = "0.5.2"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "serde_json",

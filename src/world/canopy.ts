@@ -47,7 +47,7 @@ const annual = `
     if(kind>2.5&&kind<3.5){
       // Bare twigs stay until the leaves around them have closed up.
       size=1.-smoothstep(.75,1.,leaf);
-      vBare=vec2(.3+.25*r,uLeaf.z*.35*smoothstep(.5,.7,r));
+      vBare=vec2(.17+.15*r,uLeaf.z*.35*smoothstep(.5,.7,r));
     } else if(kind>3.5&&kind<4.5){
       size=sqrt(clamp((spring-burst+.012)/.025,0.,1.)*(1.-clamp((spring-burst-.07)/.03,0.,1.)));
     } else if(kind>4.5&&kind<5.5){

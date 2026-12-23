@@ -27,7 +27,13 @@ test('Klang · Jede Aufnahme kommt einmal vor, auch an der Grenze keine Wiederho
 })
 
 test('Klang · Ein genervter Räuber bleibt ein Räuber', () => {
-  for (let i = 1; i <= 9; i++) expect(choose('bandit_m', 'bandit', new Set(['raid']), i).trade).toBe('bandit')
+  for (const trade of ['bandit', 'foe'])
+    for (let i = 1; i <= 9; i++) {
+      const line = choose('bandit_m', trade, new Set(['raid']), i)
+      expect(line.voice).toBe('bandit_m')
+      // His own trade's lines or those of any rogue, never the other's.
+      expect([undefined, trade]).toContain([line.trade].flat()[0])
+    }
 })
 
 test('Klang · Werkzeug, Kran, Übungsplatz und Lager folgen der sichtbaren Arbeit', () => {

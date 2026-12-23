@@ -31,7 +31,7 @@ Kein Konto, keine Installation. Die Browserfassung lässt sich als App ablegen u
 | **Nacht über der Burg** | **Am Markt** |
 | ![Laternen und helle Fenster bei Nacht](docs/nacht.jpg) | ![Marktstände, Brunnen und Mühle aus der Nähe](docs/markt.jpg) |
 | **Schafe auf der Weide** | **Wölfe in einem harten Winter** |
-| ![Schafe und Hütehund neben dem Kornfeld](docs/weide.jpg) | ![Ein Rudel zieht am verschneiten Dorf vorbei](docs/woelfe.jpg) |
+| ![Schafe neben dem Kornfeld](docs/weide.jpg) | ![Ein Rudel zieht am verschneiten Dorf vorbei](docs/woelfe.jpg) |
 
 ## Loslegen
 
@@ -46,7 +46,7 @@ Kein Konto, keine Installation. Die Browserfassung lässt sich als App ablegen u
 
 Das Spiel sichert von selbst. Im Browser gehört der Spielstand zu diesem einen Browser, deshalb legt Ihr ihn im Menü mit **Als Datei sichern** zusätzlich ab. Auf Mac und Linux schreibt das Spiel diese Datei selbst.
 
-Wer lieber kämpft, findet im Menü unter **Neue Partie** die Grenzwacht, die Bannerwacht und das Duell zu zweit im eigenen Hausnetz.
+Wer lieber kämpft, findet im Menü unter **Neue Partie** die Grenzwacht, die Bannerwacht und das Duell zu zweit, das über einen Einladungsbrief zustande kommt.
 
 ## Fassungen
 
