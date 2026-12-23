@@ -3,7 +3,7 @@ import type { App } from '../app'
 import { built, time, dist, segment, between, type Building, type Fort, type Goods, type Kind } from '../state'
 import { crop } from '../realm'
 import { action, art, cost, describe, escape, goods, iconBtn, svg, beds, help, stat } from './icons'
-import { fortType, lineTool } from './field'
+import { fortType, lineTool, metals } from './field'
 import { knows } from './doors'
 import type { Tool } from './settings'
 import { batch, buildingName, descriptions, forts, fortText } from './panels'
@@ -101,6 +101,10 @@ export function band(a: App) {
   // A handful of plans needs no drawers.
   const flat = plans.length <= 6
   const next = a.state.realm ? guide[a.state.realm.chapter] : undefined
+  // While the place goes hungry, whoever brings food without a field comes first.
+  const hungry = realm && a.town.hunger >= (a.catalog.march?.store.hunger[0] ?? 3)
+  const feeds = (k: Kind) => hungry && ['fisher', 'hunter'].includes(k)
+  if (hungry) plans.sort((l, r) => Number(feeds(r.kind)) - Number(feeds(l.kind)))
   const names: readonly string[] = realm ? realmShelves : shelves
   const home = (k: Kind) => (realm ? realmPlaces : places)[k] ?? 0
   const walls = realm ? WALLS : 3
@@ -128,7 +132,10 @@ export function band(a: App) {
             : issue
               ? '<small class="wait">' + issue + '</small>'
               : cost(p.price, a.town.stock)),
-        'ware' + (p.kind === next && at < 0 && !a.town.buildings.some(b => b?.kind === next) ? ' wanted' : ''),
+        'ware' +
+          ((p.kind === next && at < 0 && !a.town.buildings.some(b => b?.kind === next)) || feeds(p.kind)
+            ? ' wanted'
+            : ''),
         !!issue && !master,
         purpose(a, p.kind) + (master ? ' Wählt zuerst einen Baumeister.' : '')
       )
@@ -298,7 +305,8 @@ export function toolInfo(a: App) {
       (t === 'road' ? '1 Stein je 3 Schritt' : fortText[t as Fort])
   } else {
     const p = a.catalog.plans.find(p => p.kind === t)!
-    name = p.name
+    const vein = a.mark ? a.plan?.building?.vein : null
+    name = vein != null ? metals[vein] + 'bergwerk' : p.name
     price = p.price
     info = a.touch ? 'Tippt auf freien Grund' : 'Wählt freien Grund · R dreht'
     if (t === 'farm' && a.catalog.march && !crop(a.state, a.catalog.march)) info = 'Im Winter ruht das Feld'

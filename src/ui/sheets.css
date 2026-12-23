@@ -22,7 +22,16 @@
     transform: translateX(-14px);
   }
 }
+/* An open page takes the place of the steward. What has a deadline moves
+ * beside it, so that nobody loses sight of it while giving orders. */
 .has-panel:not(.building) #quest {
+  left: calc(var(--left) + 398px);
+  max-width: 300px;
+}
+.has-panel:not(.building) #quest:has(~ #status > *) {
+  top: calc(var(--top) + var(--head) + 62px);
+}
+.has-panel:not(.building) #quest > :not(.feud-chip) {
   display: none;
 }
 .panel-top {
@@ -458,6 +467,15 @@
   overflow-x: auto;
   scrollbar-width: none;
   scroll-snap-type: x proximity;
+}
+.shelf.more-after {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 64px), transparent);
+}
+.shelf.more-before {
+  mask-image: linear-gradient(90deg, transparent, #000 64px);
+}
+.shelf.more-before.more-after {
+  mask-image: linear-gradient(90deg, transparent, #000 64px calc(100% - 64px), transparent);
 }
 .ware {
   position: relative;

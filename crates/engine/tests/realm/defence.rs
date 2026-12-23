@@ -175,3 +175,43 @@ fn the_farthest_port_can_be_reached_by_a_column_leaving_at_the_bell() {
     }
     panic!("The watch never reached the port");
 }
+
+#[test]
+fn companies_sent_to_one_place_do_not_stand_on_each_other() {
+    let mut g = village();
+    g.next_wave = u32::MAX;
+    for _ in 0..5 {
+        g.muster(0, Job::Spear);
+    }
+    for u in &mut g.squads {
+        u.at = [-6., -3.];
+        u.path.clear();
+    }
+    g.step(40 * HZ);
+    let own: Vec<_> = g.squads.iter().filter(|u| u.side == 0).collect();
+    for (k, u) in own.iter().enumerate() {
+        for v in &own[..k] {
+            let gap = (u.at[0] - v.at[0]).hypot(u.at[1] - v.at[1]);
+            assert!(gap >= 1.2, "{} {} {gap}", u.id, v.id);
+        }
+        assert!((u.at[0] + 6.).hypot(u.at[1] + 3.) < 8.);
+    }
+}
+
+#[test]
+fn a_drill_ground_between_houses_is_entered_from_its_open_side() {
+    // The spot nearest to this ground is a corner without a way out.
+    let book = include_str!("../../../../tests/chroniken/Voll.auen");
+    let mut g = Game::restore(book).unwrap();
+    let id = g
+        .squads
+        .iter()
+        .find(|u| u.side == 0 && u.hp > 0 && u.entrance.is_none() && u.school.is_none())
+        .unwrap()
+        .id;
+    let school = School::Wall;
+    g.command(0, Command::Teach { id, school }).unwrap();
+    g.step(140 * HZ);
+    let u = g.squads.iter().find(|u| u.id == id).unwrap();
+    assert!(u.school.is_some(), "{:?} {:?}", u.at, u.lesson);
+}

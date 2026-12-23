@@ -20,12 +20,12 @@
   top: calc(var(--top) + var(--head) + 10px);
   left: 50%;
   transform: translateX(-50%);
-  width: min(520px, calc(100vw - 2 * var(--edge)));
+  width: min(660px, calc(100vw - 2 * var(--edge)));
   max-height: calc(var(--tall) - var(--top) - var(--head) - 40px);
   overflow-y: auto;
   padding: 12px 14px 14px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(178px, 1fr));
   gap: 6px 14px;
   animation: settle var(--ease);
 }
@@ -84,6 +84,22 @@
 }
 .ware-line b {
   font-weight: 620;
+}
+/* Full chests stay quiet. Red is where somebody stands waiting. */
+.ware-line.stuck {
+  background: rgb(150 58 34 / 0.34);
+}
+.ware-line .waits {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-style: normal;
+  font-weight: 650;
+  color: var(--alarm);
+}
+.ware-line .waits .sign {
+  width: 13px;
+  height: 13px;
 }
 .ware-line.full b {
   color: var(--accent);
@@ -719,4 +735,64 @@
   #tools .ring-plan ~ .choice {
     flex: 1 1 auto;
   }
+}
+/* Two hosts side by side, each arm with its picture. */
+.host {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+.host > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.host :is(.relic, .model) {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.feud-facts .none {
+  color: #a12f14;
+}
+.feud-facts .tally {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+}
+.feud-facts .spot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 2px;
+  font-weight: 700;
+  color: #7c3415;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.feud-facts .spot .sign {
+  width: 17px;
+  height: 17px;
+}
+/* The next building steps back while the steward talks about something else. */
+.counsel.next-task {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 4px 14px;
+  border-radius: 18px;
+  background: var(--glass);
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+}
+.next-task .sign {
+  width: 12px;
+  height: 12px;
+}
+.feud-facts .sign {
+  color: #7a5534;
 }

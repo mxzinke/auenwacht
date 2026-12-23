@@ -96,6 +96,30 @@ pub enum Advance {
     Gathered,
     Marching,
 }
+/// What the steward is told to do with the watch until the feud is over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Tactic {
+    /// Everybody to the gate when the host sets out.
+    Gate,
+    /// First the supply train on the road, then the gate.
+    Train,
+}
+/// The bill of a battle, for the letter that follows it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Toll {
+    /// Own companies fit to fight when the host set out.
+    pub stood: Vec<u32>,
+    /// Those carried off the field since.
+    pub fallen: Vec<u32>,
+    pub foes: u32,
+    pub slain: u32,
+    /// The first piece of wall to fall, and how long that took.
+    pub breach: Option<(Fort, Point, u32)>,
+    pub lost: Goods,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Feud {
     pub lord: usize,
@@ -112,6 +136,10 @@ pub struct Feud {
     /// They have had their drink. Some of them have had two.
     #[serde(default)]
     pub tipsy: bool,
+    #[serde(default)]
+    pub plan: Option<Tactic>,
+    #[serde(default)]
+    pub toll: Toll,
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -145,6 +173,16 @@ pub struct Missive {
     pub tone: Tone,
     pub tick: u32,
     pub spoils: Goods,
+    #[serde(default)]
+    pub toll: Toll,
+}
+impl Toll {
+    fn valid(&self, g: &Ground) -> bool {
+        self.stood.len() <= MAX_ARMY
+            && self.fallen.len() <= MAX_ARMY
+            && self.lost.iter().all(|&n| n <= LIMIT)
+            && self.breach.as_ref().is_none_or(|b| g.index(b.1).is_some())
+    }
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -165,7 +203,10 @@ impl Feuds {
         self.count < 1_000_000
             && self.routed.len() <= 16
             && self.letter.as_ref().is_none_or(|l| {
-                l.lord < LORDS.len() && l.tick <= game.tick && l.spoils.iter().all(|&n| n <= LIMIT)
+                l.lord < LORDS.len()
+                    && l.tick <= game.tick
+                    && l.spoils.iter().all(|&n| n <= LIMIT)
+                    && l.toll.valid(g)
             })
             && self.current.as_ref().is_none_or(|f| {
                 f.lord < LORDS.len()
@@ -173,6 +214,7 @@ impl Feuds {
                     && f.host.len() <= 16
                     && f.demand.iter().all(|&n| n <= LIMIT)
                     && f.declared <= game.tick
+                    && f.toll.valid(g)
                     && f.camp.is_none_or(|p| g.index(p).is_some())
             })
     }
@@ -183,7 +225,18 @@ impl Feuds {
             tone,
             tick,
             spoils,
+            toll: Toll::default(),
         });
+    }
+    /// The first gap in the ring decides most sieges, so it is remembered.
+    pub(crate) fn burst(&mut self, kind: Fort, at: Point, tick: u32) {
+        if let Some(f) = self
+            .current
+            .as_mut()
+            .filter(|f| f.stage == Advance::Marching && f.toll.breach.is_none())
+        {
+            f.toll.breach = Some((kind, at, tick.saturating_sub(f.arrives)));
+        }
     }
 }
 
@@ -253,6 +306,8 @@ impl Realm {
                 }
             }
             Advance::Marching => {
+                self.count_fallen(game);
+                let f = self.feuds.current.as_ref().unwrap();
                 let lost = game.towns[0].castle == 0 && game.towns[0].under_fire > 0;
                 let late = game.tick >= f.until;
                 if lost {
@@ -317,6 +372,8 @@ impl Realm {
             camp: None,
             attackers: vec![],
             tipsy: false,
+            plan: None,
+            toll: Toll::default(),
         });
         self.feuds.write(game.tick, lord, Tone::Declare, EMPTY);
         self.record(
@@ -327,7 +384,12 @@ impl Realm {
         );
     }
 
-    pub(super) fn answer(&mut self, game: &mut Game, pay: bool) -> Result<(), String> {
+    pub(super) fn answer(
+        &mut self,
+        game: &mut Game,
+        pay: bool,
+        plan: Option<Tactic>,
+    ) -> Result<(), String> {
         let f = self
             .feuds
             .current
@@ -336,6 +398,11 @@ impl Realm {
             .ok_or("Dafür ist es zu spät.")?;
         if !pay {
             f.defied = true;
+            f.plan = plan;
+            if plan.is_some() {
+                // This is a personal order as well, and the latest one.
+                self.steward.reserved.clear();
+            }
             return Ok(());
         }
         game.towns[0].pay(f.demand)?;
@@ -473,6 +540,12 @@ impl Realm {
         let f = self.feuds.current.as_mut().unwrap();
         f.stage = Advance::Marching;
         let (lord, ids, camp) = (f.lord, f.attackers.clone(), f.camp.unwrap_or(gate(0)));
+        let own = game
+            .squads
+            .iter()
+            .filter(|u| u.side == 0 && u.hp > 0 && !u.kind.engine());
+        f.toll.stood = own.map(|u| u.id).take(MAX_ARMY).collect();
+        f.toll.foes = f.host.len() as u32;
         game.raid = true;
         // While the host storms the gate, a troop looks for easier prey.
         let prey = game.towns[0]
@@ -504,6 +577,14 @@ impl Realm {
             format!("{} rückt an! Alle Mann ans Tor!", LORDS[lord].name),
             "warning",
         );
+    }
+    fn count_fallen(&mut self, game: &Game) {
+        let toll = &mut self.feuds.current.as_mut().unwrap().toll;
+        for &id in &toll.stood {
+            if !toll.fallen.contains(&id) && !game.squads.iter().any(|u| u.id == id && u.hp > 0) {
+                toll.fallen.push(id);
+            }
+        }
     }
     fn press_on(&mut self, game: &mut Game) {
         for id in self.feuds.current.as_ref().unwrap().attackers.clone() {
@@ -543,6 +624,9 @@ impl Realm {
             .iter()
             .filter(|u| u.hp > 0 && f.attackers.contains(&u.id));
         let foes = foes.count();
+        let mut toll = f.toll;
+        toll.foes = f.host.len() as u32;
+        toll.slain = toll.foes.saturating_sub(foes as u32);
         self.feuds.routed = vec![];
         self.feuds.gone = game.tick + ROUT;
         for id in f.attackers {
@@ -561,8 +645,12 @@ impl Realm {
                 1 => format!("Ein einziger Trupp hielt noch gegen {foes}."),
                 n => format!("{n} Trupps hielten gegen {foes}."),
             };
-            self.sack(game);
+            toll.lost = self.sack(game);
+            // Without a ring the gate of the keep is the first to go.
+            toll.breach
+                .get_or_insert((Fort::Gate, gate(0), game.tick.saturating_sub(f.arrives)));
             self.feuds.write(game.tick, f.lord, Tone::Triumph, EMPTY);
+            self.feuds.letter.as_mut().unwrap().toll = toll;
             self.record(
                 game,
                 format!("{name} hat das Tor gebrochen und Eure Kammern geleert. {stood}"),
@@ -605,6 +693,7 @@ impl Realm {
         credit(&mut game.towns[0].stock, spoils);
         let tone = if sworn { Tone::Oath } else { Tone::Beaten };
         self.feuds.write(game.tick, f.lord, tone, spoils);
+        self.feuds.letter.as_mut().unwrap().toll = toll;
         let text = if sworn {
             LORDS[f.lord].oath.to_string()
         } else {

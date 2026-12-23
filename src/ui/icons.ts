@@ -1,4 +1,4 @@
-import type { Kind, Fort, Goods } from '../state'
+import type { Kind, Fort, Goods, Job } from '../state'
 
 export function escape(text: unknown) {
   return String(text)
@@ -209,6 +209,24 @@ export const gearIcon = (k: keyof typeof gear) => picture(gear[k])
 /** Residents and the watch, which the HUD counts beside the wares. */
 export const folkIcon = () => symbol(6)
 export const helmIcon = () => symbol(7)
+/** Every company and every order of the castle, as a small picture. */
+export function jobImage(job: Job) {
+  return job === 'keep' || job === 'repair'
+    ? symbol(12)
+    : job === 'infirmary'
+      ? art('house')
+      : job === 'rider'
+        ? art('rider')
+        : job === 'ram'
+          ? art('timber')
+          : job === 'gun'
+            ? gearIcon('gun')
+            : job === 'cauldron'
+              ? goodIcon(13)
+              : job === 'sword' || job === 'halberd' || job === 'crossbow'
+                ? goodIcon(job === 'sword' ? 17 : job === 'halberd' ? 15 : 16)
+                : symbol(job === 'shield' ? 11 : job === 'spear' || job === 'mail' ? 7 : 8)
+}
 export const goods = [
   'Holz',
   'Stein',
@@ -256,6 +274,13 @@ export const stat = (icon: Sign, label: string, value: string | number = '', sho
   `<span class="stat${short ? ' short' : ''}" ${hint(label + (value !== '' ? ' · ' + value : ''))}>${svg(icon)}${escape(value)}</span>`
 export const stats = (...parts: string[]) => '<div class="stats">' + parts.join('') + '</div>'
 export const beds = (free: number, need = 0) =>
-  stat('bed', 'Freie Wohnplätze' + (need ? ' / benötigt' : ''), need ? free + '/' + need : free, free < need)
+  !need && free < 0
+    ? stat(
+        'bed',
+        'Schlafen im Stroh und ziehen niemandem das Bett weg. Neue Familien kommen erst mit neuen Häusern',
+        -free + ' ohne Bett',
+        true
+      )
+    : stat('bed', 'Freie Wohnplätze' + (need ? ' / benötigt' : ''), need ? free + '/' + need : free, free < need)
 export const toggle = (act: string, label: string, hintText: string, on: boolean, caption = label) =>
   `<button type="button" class="toggle" role="switch" aria-checked="${on}" data-do="${act}" aria-label="${escape(label)}" data-tip="${escape([label, hintText].filter(Boolean).join(' · '))}"><b>${caption}</b><i></i></button>`

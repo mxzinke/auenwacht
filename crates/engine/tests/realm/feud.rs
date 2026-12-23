@@ -39,12 +39,21 @@ fn a_paid_lord_stays_at_home_and_asks_for_more_the_next_time() {
     let mut g = challenged();
     let demand = chart(&g).feuds.current.as_ref().unwrap().demand;
     let before = g.towns[0].stock;
-    deed(&mut g, Deed::Answer { pay: true });
+    deed(
+        &mut g,
+        Deed::Answer {
+            pay: true,
+            plan: None,
+        },
+    );
     assert_eq!(before[COINS] - g.towns[0].stock[COINS], demand[COINS]);
     assert_eq!(letter(&g), Tone::Paid);
     assert!(chart(&g).feuds.current.is_none());
     let pay = Command::Deed {
-        deed: Deed::Answer { pay: true },
+        deed: Deed::Answer {
+            pay: true,
+            plan: None,
+        },
     };
     assert!(g.command(0, pay).is_err());
     endow(&mut g);
@@ -55,7 +64,10 @@ fn a_paid_lord_stays_at_home_and_asks_for_more_the_next_time() {
     let f = chart(&g).feuds.current.as_ref().unwrap();
     assert!(f.demand[COINS] > 14);
     let broke = Command::Deed {
-        deed: Deed::Answer { pay: true },
+        deed: Deed::Answer {
+            pay: true,
+            plan: None,
+        },
     };
     assert!(g.command(0, broke).is_err());
 }
@@ -63,7 +75,13 @@ fn a_paid_lord_stays_at_home_and_asks_for_more_the_next_time() {
 #[test]
 fn a_host_can_be_surprised_in_its_own_camp() {
     let mut g = challenged();
-    deed(&mut g, Deed::Answer { pay: false });
+    deed(
+        &mut g,
+        Deed::Answer {
+            pay: false,
+            plan: None,
+        },
+    );
     until(&mut g, Advance::Gathered);
     assert!(!g.raid);
     let f = chart(&g).feuds.current.clone().unwrap();
@@ -158,4 +176,78 @@ fn the_steward_shows_once_how_a_siege_is_met() {
     };
     assert!(led(1, false) && led(0, true));
     assert!(!led(1, true) && !led(2, true));
+}
+
+#[test]
+fn the_letter_after_a_lost_siege_tells_where_the_wall_gave_way() {
+    let mut g = challenged();
+    g.realm.as_mut().unwrap().steward.guard = false;
+    until(&mut g, Advance::Marching);
+    for u in g.squads.iter_mut().filter(|u| u.side == 1) {
+        u.hp = 120;
+    }
+    let own = chart(&g).feuds.current.as_ref().unwrap().toll.stood.clone();
+    assert!(!own.is_empty());
+    // One company dies early, the ring gives way, the keep follows.
+    g.squads.iter_mut().find(|u| u.id == own[0]).unwrap().hp = 0;
+    g.step(1);
+    g.realm
+        .as_mut()
+        .unwrap()
+        .feuds
+        .current
+        .as_mut()
+        .unwrap()
+        .toll
+        .breach = Some((Fort::Timber, [-3., 2.], 70));
+    g.towns[0].castle = 1;
+    for _ in 0..200 {
+        g.step(HZ);
+        if chart(&g).feuds.current.is_none() {
+            break;
+        }
+    }
+    let l = chart(&g).feuds.letter.clone().unwrap();
+    assert_eq!(l.tone, Tone::Triumph);
+    assert!(l.toll.fallen.contains(&own[0]) && l.toll.stood == own);
+    assert_eq!(l.toll.breach, Some((Fort::Timber, [-3., 2.], 70)));
+    assert!(l.toll.lost[COINS] > 0 && l.toll.foes >= l.toll.slain);
+    assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
+}
+
+#[test]
+fn the_steward_takes_the_supply_train_when_told_to_and_then_holds_the_gate() {
+    let mut g = challenged();
+    g.trial = 1;
+    // Seasoned lords fight for themselves, unless they say otherwise.
+    g.realm.as_mut().unwrap().feuds.foes[1].beaten = 1;
+    deed(
+        &mut g,
+        Deed::Answer {
+            pay: false,
+            plan: Some(Tactic::Train),
+        },
+    );
+    for _ in 0..3 {
+        g.muster(0, Job::Sword);
+    }
+    let foiled = chart(&g).plots.foiled;
+    let mut out = false;
+    for _ in 0..200 {
+        g.step(HZ);
+        out |= chart(&g)
+            .steward
+            .sorties
+            .iter()
+            .any(|s| s.cause == Errantry::Train);
+        if chart(&g).feuds.current.as_ref().unwrap().stage != Advance::Declared {
+            break;
+        }
+    }
+    assert!(out && chart(&g).plots.foiled == foiled + 1);
+    until(&mut g, Advance::Marching);
+    g.step(3 * HZ);
+    let sorties = &chart(&g).steward.sorties;
+    assert!(sorties.iter().any(|s| s.cause == Errantry::Raid));
+    assert_eq!(Game::restore(&g.snapshot()).unwrap(), g);
 }

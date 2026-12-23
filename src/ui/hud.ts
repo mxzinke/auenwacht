@@ -323,7 +323,26 @@ export class Hud {
     this.root.addEventListener('focusout', () => {
       if (!held) this.hideTip()
     })
-    this.root.addEventListener('scroll', () => this.hideTip(), true)
+    this.root.addEventListener(
+      'scroll',
+      () => {
+        this.hideTip()
+        this.brink()
+      },
+      true
+    )
+    // A locked button takes no click. A tap on it tells what is missing.
+    document.addEventListener(
+      'pointerup',
+      e => {
+        if (e.pointerType !== 'touch' || held) return
+        const el = document
+          .elementsFromPoint(e.clientX, e.clientY)[0]
+          ?.closest<HTMLElement>('button[disabled][data-tip]')
+        if (el && this.root.contains(el)) this.showTip(el)
+      },
+      true
+    )
   }
   private showTip(el: HTMLElement) {
     this.hideTip()
@@ -343,6 +362,14 @@ export class Hud {
     this.mini = new Minimap(select<HTMLCanvasElement>('mini'), this.a)
     await this.mini.paintBase()
     this.draw()
+  }
+  /** The shelf fades out on the side where more houses are waiting. */
+  private brink() {
+    const shelf = this.root.querySelector<HTMLElement>('#panel .shelf')
+    if (!shelf) return
+    const rest = shelf.scrollWidth - shelf.clientWidth - shelf.scrollLeft
+    shelf.classList.toggle('more-after', rest > 6)
+    shelf.classList.toggle('more-before', shelf.scrollLeft > 6)
   }
   private hideTip() {
     clearTimeout(this.tipTimer)
@@ -464,6 +491,7 @@ export class Hud {
       this.lastPanel = key
     }
     patch(select('tools'), toolInfo(a))
+    if (a.panel === 'build') this.brink()
     this.root.classList.toggle('has-panel', !!key)
     this.root.classList.toggle('has-tool', !!a.tool)
     this.root.classList.toggle('building', a.panel === 'build' || !!a.tool)

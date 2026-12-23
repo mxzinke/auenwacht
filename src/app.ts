@@ -63,6 +63,7 @@ import { lindenPick, lindenSeen, readCharter } from './ui/linden'
 import { shelfOf } from './ui/build'
 import { answered, plotHush, plotSpot, waitWord, watchPlots } from './ui/plots'
 import { greatIssue } from './ui/build'
+import { provisions } from './ui/borough'
 import { metals } from './ui/field'
 import { speak } from './audio'
 import { Vogt } from './steward'
@@ -1695,13 +1696,25 @@ export class App {
           await this.command({ type: 'deed', deed: { act: 'toast', wine: id.split(':')[2] === 'wine' } })
           break
         }
-        if (!(await this.command({ type: 'deed', deed: { act: 'answer', pay: v === 'pay' } }))) break
+        const plan = v === 'gate' || v === 'train' ? v : undefined
+        if (!(await this.command({ type: 'deed', deed: { act: 'answer', pay: v === 'pay', plan } }))) break
         if (v !== 'pay') {
           this.dismiss()
-          this.hud.notify('Der Bote reitet mit Eurer Antwort davon. Sie ist kurz.')
+          this.hud.notify(
+            plan === 'gate'
+              ? 'Der Vogt ruft die Wache ans Tor, sobald sie kommen.'
+              : plan === 'train'
+                ? 'Der Vogt lauert dem Proviantzug auf.'
+                : 'Der Bote reitet mit Eurer Antwort davon. Sie ist kurz.'
+          )
         }
         break
       }
+      case 'heed':
+        // A piece of advice at the end of a letter: put it away and go there.
+        if (this.modal) this.dismiss()
+        await this.act(id.slice(5))
+        break
       case 'rally': {
         const ids = this.units.filter(u => u.hp && !engine(u.kind) && u.station === null).map(u => u.id)
         if (!ids.length) this.hud.notify('Die Wache erholt sich am Tor.', true)
@@ -1721,7 +1734,7 @@ export class App {
         const at = hostAt(this, f)
         if (!at) break
         if (this.modal) this.dismiss()
-        this.clear()
+        if (!this.ids.length) this.clear()
         this.world.lookAt(at, 30)
         this.world.goal.tilt = Math.max(this.world.goal.tilt, 0.62)
         break
@@ -1769,7 +1782,8 @@ export class App {
         const at = plotSpot(this, key === 'plot-free' ? 'den' : v, Number(id.split(':')[2]))
         if (this.modal) this.dismiss()
         if (!at) break
-        this.clear()
+        // Companies in hand stay in hand, or the way there would cost them.
+        if (!this.ids.length) this.clear()
         this.world.lookAt(at, key === 'plot-free' ? 34 : 26)
         this.world.goal.tilt = Math.max(this.world.goal.tilt, 0.62)
         break
@@ -1806,6 +1820,11 @@ export class App {
       case 'trade':
         await this.command({ type: 'trade', deal: n })
         break
+      case 'provide': {
+        const p = provisions(this)
+        for (let k = 0; p && k < p.times; k++) if (!(await this.command({ type: 'trade', deal: p.deal }))) break
+        break
+      }
       case 'equip':
         await this.command({ type: 'equip', id: n, job: id.split(':')[2] as Job })
         break

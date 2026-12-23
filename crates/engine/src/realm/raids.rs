@@ -357,7 +357,9 @@ impl Realm {
             self.record(game,"Das Tor fiel. Die Räuber nahmen ein Drittel des Holzes, der Speise und des Geldes und ein Fünftel der übrigen Waren. Bessert das Tor unter „Burg“ aus.",None,"warning");
         }
     }
-    pub(super) fn sack(&mut self, game: &mut Game) {
+    /// What they carried off.
+    pub(super) fn sack(&mut self, game: &mut Game) -> Goods {
+        let mut taken = EMPTY;
         self.favour.sacked = Some(game.tick);
         let t = &mut game.towns[0];
         // The broken gate stays broken. A subsequent attack must
@@ -372,7 +374,9 @@ impl Realm {
                 };
             t.stock[k] -= lost;
             t.spent[k] += lost;
+            taken[k] = lost;
         }
+        taken
     }
     pub(super) fn raid_step(&mut self, game: &mut Game) {
         if game.next_wave > 0 && game.tick >= game.next_wave && self.attack.is_none() {

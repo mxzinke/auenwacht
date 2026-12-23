@@ -1,10 +1,10 @@
 import type { App } from '../app'
-import type { Feud, LordKey, Realm, Tone } from '../realm'
-import { time, type Point, type Troop } from '../state'
+import type { Feud, LordKey, Realm, Toll, Tone } from '../realm'
+import { engine, homes, time, type Fort, type Point, type Troop } from '../state'
 import { speak } from '../audio'
 import book from '../folk/lines.json'
 import { today, yearOf } from './calendar'
-import { action, can, cost, escape, svg, stat } from './icons'
+import { action, can, cost, escape, jobImage, svg, stat } from './icons'
 import { toastOffer } from './cellar'
 
 type Letter = NonNullable<Realm['feuds']['letter']>
@@ -17,13 +17,13 @@ export const lordColours: Record<LordKey, string> = {
   ottokar: '#f2d24b',
 }
 const troops: Record<Troop, [string, string]> = {
-  spear: ['Trupp Speerträger', 'Trupps Speerträger'],
-  bow: ['Trupp Bogenschützen', 'Trupps Bogenschützen'],
-  rider: ['Trupp Reiter', 'Trupps Reiter'],
+  spear: ['Speerträger', 'Speerträger'],
+  bow: ['Bogenschützen', 'Bogenschützen'],
+  rider: ['Reiter', 'Reiter'],
   ram: ['Rammbock', 'Rammböcke'],
-  sword: ['Trupp Schwertknechte', 'Trupps Schwertknechte'],
-  halberd: ['Trupp Hellebardiere', 'Trupps Hellebardiere'],
-  crossbow: ['Trupp Armbrustschützen', 'Trupps Armbrustschützen'],
+  sword: ['Schwertknechte', 'Schwertknechte'],
+  halberd: ['Hellebardiere', 'Hellebardiere'],
+  crossbow: ['Armbrustschützen', 'Armbrustschützen'],
   gun: ['Steinbüchse', 'Steinbüchsen'],
 }
 interface Taunt {
@@ -35,13 +35,15 @@ interface Taunt {
 const taunts = (book as Taunt[]).filter(l => l.voice in lordColours)
 
 /** Robbers are the steward's business. A feud he leads once, to show how it
- * is done, or in a leisurely game. The same rule as in steward.rs. */
+ * is done, in a leisurely game, or when he was told to. The same rule as in steward.rs. */
 export const stewardLeads = (a: App) => {
   const r = a.state.realm!
+  if (r.feuds.current?.plan) return true
   return r.steward.guard && (a.state.trial === 0 || r.feuds.foes.every(f => !f.beaten && !f.smug))
 }
 /** In front of the main gate. */
 export const rallyPoint: Point = [-6, -3.8]
+const gateAt: Point = [-6.6, -5.4]
 export const lordOf = (a: App, i: number) => a.catalog.march!.feuds.lords[i]
 export const face = (key: LordKey, tone: Tone | 'march') =>
   './portraits/' + key + (tone === 'beaten' || tone === 'oath' ? '_verliert' : '_droht') + '.webp'
@@ -51,15 +53,22 @@ export function taunt(key: LordKey, tone: Tone | 'march', id: number) {
   const fit = taunts.filter(l => l.voice === key && l.when.includes(tone))
   return fit.length ? fit[id % fit.length] : undefined
 }
-/** "3 Trupps Reiter · 1 Trupp Speerträger · 1 Rammbock", the largest share first. */
+/** Every arm with its picture and the number of companies, the largest share
+ * first. The number stands behind the name, so that one is as good as five. */
 export function hostLine(host: Troop[]) {
   const count = new Map<Troop, number>()
   for (const k of host) count.set(k, (count.get(k) ?? 0) + 1)
-  return [...count]
-    .sort((x, y) => y[1] - x[1])
-    .map(([k, n]) => n + ' ' + troops[k][n === 1 ? 0 : 1])
-    .join(' · ')
+  return (
+    '<span class="host">' +
+    [...count]
+      .sort((x, y) => y[1] - x[1])
+      .map(([k, n]) => '<span>' + jobImage(k) + troops[k][n === 1 ? 0 : 1] + ' <b>' + n + '</b></span>')
+      .join('') +
+    '</span>'
+  )
 }
+/** Whoever could stand at the gate today. */
+const fit = (a: App) => a.units.filter(u => u.hp > 0 && !u.routed && !engine(u.kind))
 /** Morning, noon or night by the sun of the valley. */
 export function daytime(tick: number) {
   const hour = (12 + (0.694 / (2 * Math.PI) + (tick % 6000) / 6000) * 24) % 24
@@ -113,23 +122,95 @@ function facts(a: App, l: Letter, f: Feud | null | undefined) {
       '</small></dd><dt>Forderung</dt><dd>' +
       cost(f.demand, a.town.stock) +
       '</dd><dt>Heer</dt><dd>' +
-      hostLine(f.host).replaceAll(/Trupps? /g, '') +
+      hostLine(f.host) +
       (f.tipsy ? ' <small>angeheitert</small>' : '') +
+      '</dd><dt>Wache</dt><dd>' +
+      watchLine(a) +
       '</dd></dl>'
     )
-  const annal = a.state.realm!.annals.find(e => e.tick === l.tick)?.text
+  const toll = l.toll?.foes ? l.toll : null
+  // The battle is told in numbers. Only an oath deserves its own sentence.
+  const annal = !toll || l.tone === 'oath' ? a.state.realm!.annals.find(e => e.tick === l.tick)?.text : undefined
   const won = l.spoils.some(n => n > 0)
   const paid = l.tone === 'paid' && a.desk.demand ? a.desk.demand : null
   return (
     '<dl class="feud-facts">' +
     (annal ? '<dt>Bericht</dt><dd>' + escape(annal) + '</dd>' : '') +
+    (toll?.breach ? breachLine(toll) : '') +
+    (toll ? battleLine(toll) : '') +
+    (l.tone === 'oath' ? strawLine(a) : '') +
     (won ? '<dt>Beute</dt><dd>' + cost(l.spoils) + '</dd>' : '') +
     (paid ? '<dt>Gezahlt</dt><dd>' + cost(paid) + '</dd>' : '') +
-    (l.tone === 'triumph'
-      ? '<dt>Verlust</dt><dd>Ein Drittel von Holz, Speise und Talern, ein Fünftel von allem anderen.</dd>'
-      : '') +
+    (toll?.lost.some(n => n > 0) ? '<dt>Geraubt</dt><dd>' + cost(toll.lost) + '</dd>' : '') +
+    (l.tone === 'triumph' && toll ? remedyLine(a, toll) : '') +
     '</dl>'
   )
+}
+
+/** His men stay as a present. They need somewhere to sleep. */
+function strawLine(a: App) {
+  const lacks = a.town.residents - a.town.homes
+  return lacks > 0
+    ? '<dt>Betten</dt><dd>' +
+        stat('bed', 'Ohne Bett', lacks + ' fehlen', true) +
+        ' ' +
+        action('heed:build-at:house', 'Wohnhaus bauen', svg('right') + 'Wohnhaus', 'spot') +
+        '</dd>'
+    : ''
+}
+/** The own men beside the host. Whoever is still laid up is counted apart. */
+function watchLine(a: App) {
+  const men = fit(a),
+    hurt = a.units.filter(u => u.wounded).length
+  return (
+    (men.length ? hostLine(men.map(u => u.kind)) : '<b class="none">Niemand</b>') +
+    (hurt ? ' ' + stat('plus', 'Verwundete Trupps', hurt) : '')
+  )
+}
+function battleLine(t: Toll) {
+  return (
+    '<dt>Kampf</dt><dd class="tally">' +
+    stat('shield', 'Eigene Trupps außer Gefecht', t.fallen.length + '/' + t.stood.length) +
+    ' <small>eigene</small> ' +
+    stat('sword', 'Feinde außer Gefecht', t.slain + '/' + t.foes) +
+    ' <small>Feinde außer Gefecht</small></dd>'
+  )
+}
+const pieces: Record<Fort, string> = { timber: 'Holzwall', stone: 'Steinmauer', gate: 'Tor' }
+/** Where the defence gave way, with a door to the spot. */
+function breachLine(t: Toll) {
+  const [kind, at, after] = t.breach!
+  const dx = at[0] - homes[0][0],
+    dz = at[1] - homes[0][1]
+  const keep = Math.hypot(at[0] - gateAt[0], at[1] - gateAt[1]) < 1
+  const side = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'Osten' : 'Westen') : dz > 0 ? 'Süden' : 'Norden'
+  return (
+    '<dt>Bresche</dt><dd>' +
+    action(
+      'plot-look:breach',
+      'Die Stelle zeigen',
+      svg('eye') + (keep ? 'Burgtor' : pieces[kind] + ' im ' + side),
+      'spot'
+    ) +
+    ' <small>nach ' +
+    time(after) +
+    '</small></dd>'
+  )
+}
+/** One thing that would have helped, the most telling first. */
+function remedyLine(a: App, t: Toll) {
+  const armed = a.units.filter(u => u.shield).length
+  const [name, act]: [string, string] =
+    t.stood.length * 3 < t.foes * 2
+      ? ['Mehr Trupps', 'panel:army']
+      : !a.town.walls.length
+        ? ['Ein Ring um den Ort', 'tool:ring']
+        : armed * 2 < a.units.length
+          ? ['Schilde für die Wache', 'panel:army']
+          : !a.town.buildings.some(b => b?.kind === 'tower')
+            ? ['Ein Wachturm', 'tool:tower']
+            : ['Schule auf dem Übungsplatz', 'panel:army']
+  return '<dt>Rat</dt><dd>' + action('heed:' + act, name, svg('right') + name, 'spot') + '</dd>'
 }
 
 /** The present for his camp, as one more answer in the letter. */
@@ -174,15 +255,26 @@ export function feudLetter(a: App) {
         'Das Heer bleibt daheim. Der nächste Brief verlangt mehr.'
       ) +
       action(
-        'answer:defy',
-        dare,
-        '<b>' + svg('sword') + ' ' + dare + '</b><small>Früh ausrücken · ungeordnetes Heer</small>',
+        'answer:gate',
+        'Tor halten',
+        '<b>' + svg('shield') + ' Tor halten</b><small>Der Vogt ruft alle ans Tor</small>',
         'answer',
         false,
-        'Das Heer lagert erst an der Straße. Wer früh ausrückt, trifft es noch ungeordnet.'
+        'Sobald das Heer losmarschiert, sammelt der Vogt jeden freien Trupp am Tor.'
+      ) +
+      action(
+        'answer:train',
+        'Proviantzug abfangen',
+        '<b>' +
+          svg('sword') +
+          ' Proviantzug abfangen</b><small>Zwei Trupps weniger im Heer · Risiko auf der Straße</small>',
+        'answer',
+        false,
+        'Der Vogt schickt genug Trupps gegen den Wagen und holt sie danach ans Tor zurück.'
       ) +
       toastAnswer(a) +
       '</div><footer>' +
+      action('answer:defy', dare, dare, 'quiet', false, 'Ihr führt die Wache selbst.') +
       action('dismiss', 'Später antworten', 'Später', 'quiet', false, '').replace('<button ', '<button data-focus ') +
       '</footer>'
   } else
@@ -196,7 +288,7 @@ export function feudLetter(a: App) {
         'choice primary',
         false,
         ''
-      ) +
+      ).replace('<button ', '<button data-focus ') +
       '</footer>'
   return (
     '<article class="feud-letter tone-' +

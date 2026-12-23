@@ -32,7 +32,7 @@ pub use court::{Festival, Gift, House};
 pub use diet::Diet;
 pub use errands::{Errand, Petition, Wagon};
 pub use favour::{Favour, Mood};
-pub use feud::{Advance, Feud, Feuds, Missive, Tone};
+pub use feud::{Advance, Feud, Feuds, Missive, Tactic, Toll, Tone};
 pub use guilds::{Guilds, Workshop};
 pub use linden::Linden;
 pub use parish::Parish;
@@ -236,6 +236,8 @@ pub enum Deed {
     /// Pay the lord who has declared a feud, or let him come.
     Answer {
         pay: bool,
+        #[serde(default)]
+        plan: Option<Tactic>,
     },
     /// Send the enemy's camp something to drink.
     Toast {
@@ -417,7 +419,7 @@ impl Game {
             Deed::Pilgrimage { place } => r.pilgrim(self, place).map(|_| false),
             Deed::Appoint { master } => r.appoint(self, master).map(|_| false),
             Deed::Dismiss => r.dismiss(self).map(|_| false),
-            Deed::Answer { pay } => r.answer(self, pay).map(|_| false),
+            Deed::Answer { pay, plan } => r.answer(self, pay, plan).map(|_| false),
             Deed::Toast { wine } => r.toast(self, wine).map(|_| false),
             Deed::Parley { choice } => r.parley(self, choice).map(|_| false),
             Deed::Bestow { guild, option } => r.bestow(self, guild, option).map(|_| false),

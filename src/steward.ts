@@ -82,6 +82,8 @@ const minute = 60000
 export class Vogt {
   /** The words on his lips, and the counsel for the present chapter. */
   remark?: Line
+  /** What the remark is about, so that its button can lead there. */
+  about = ''
   step?: Line
   // The next game may stay paused before its first observation. Never
   // keep an entire disposed scene alive during that time.
@@ -144,6 +146,7 @@ export class Vogt {
         if (now - (this.said.get(when) ?? -1e9) < (rare[when] ?? (pressing ? 2 : 20)) * minute) continue
         this.said.set(when, now)
         this.tell(counsel(when), now, !pressing)
+        this.about = when
         return
       }
     }
@@ -174,6 +177,7 @@ export class Vogt {
   private tell(line: Line | undefined, now: number, chat = false) {
     if (!line) return
     this.remark = line
+    this.about = ''
     this.ends = now + 3500 + line.text.split(' ').length * 380
     this.quiet = this.ends + (chat ? 3 * minute : 6000)
     void speak(line.id)

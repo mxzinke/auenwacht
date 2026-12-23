@@ -1,7 +1,8 @@
 import type { App } from '../app'
 import { built, type Building } from '../state'
-import { action, goodIcon } from './icons'
-import { bread } from './borough'
+import { action, cost, goodIcon } from './icons'
+import { bread, provisions } from './borough'
+import { idleReason } from './craft'
 
 const COINS = 6,
   BREAD = 4
@@ -131,7 +132,7 @@ export function hungerCard(a: App) {
       r.borough.next === 0,
       r.borough.next === 0 ? 'Schon angeordnet' : 'Die Speise reicht doppelt so lang'
     ) +
-    action('panel:trade', 'Speise kaufen', 'Speise kaufen', 'choice', false, 'Zum Markt') +
+    provide(a) +
     action(
       'build-at:' + (fishers ? 'fisher' : 'farm'),
       'Fischer, Jäger oder Kornhof bauen',
@@ -142,6 +143,47 @@ export function hungerCard(a: App) {
     ) +
     '</div></section>'
   )
+}
+
+/** Bread for one meal with a single tap, or the way to a market. */
+function provide(a: App) {
+  if (!a.town.buildings.some(b => b?.kind === 'market' && built(b)))
+    return action(
+      'build-at:market',
+      'Markt bauen',
+      'Markt bauen',
+      'choice',
+      false,
+      'Ohne Markt verkauft niemand Brot'
+    )
+  const p = provisions(a)
+  if (!p) return ''
+  const coins = (n: number) => Array.from({ length: a.town.stock.length }, (_, i) => (i === COINS ? n : 0))
+  const lacks = p.coins - a.town.stock[COINS]
+  return action(
+    'provide',
+    'Speise kaufen · ' + p.bread + ' Speise für ' + p.coins + ' Taler',
+    '<span>' + goodIcon(BREAD) + p.bread + ' kaufen</span> ' + cost(coins(p.coins), a.town.stock),
+    'choice primary',
+    lacks > 0,
+    lacks > 0 ? 'Es fehlen ' + lacks + ' Taler.' : 'Reicht für die nächste Mahlzeit'
+  )
+}
+
+/** Workshops that stand still because their ware has no room left. */
+export function stuck(a: App, i: number) {
+  return a.town.buildings.flatMap((b, site) => {
+    const plan = b && built(b) && b.on && a.catalog.plans.find(p => p.kind === b.kind)
+    if (!plan || !b || (b.phase !== 'waiting' && b.phase !== 'delivering')) return []
+    const makes = plan.recipes.length
+      ? idleReason(a, plan, b) === 'Lager voll'
+        ? (plan.recipes[b.vein ?? b.craft ?? b.doing] ?? plan.recipes[0]).output
+        : -1
+      : brim(a, plan.output ?? -1)
+        ? plan.output
+        : -1
+    return makes === i ? [site] : []
+  })
 }
 
 /** Barns standing or begun. */

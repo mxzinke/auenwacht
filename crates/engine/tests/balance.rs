@@ -133,9 +133,15 @@ impl Player {
             self.lead();
             let feud = self.realm().feuds.current.as_ref().map(|f| f.defied);
             if feud == Some(false) {
-                let ok = self.act(Deed::Answer { pay: self.pays });
+                let ok = self.act(Deed::Answer {
+                    pay: self.pays,
+                    plan: None,
+                });
                 if !ok {
-                    self.act(Deed::Answer { pay: false });
+                    self.act(Deed::Answer {
+                        pay: false,
+                        plan: None,
+                    });
                 }
             }
         }
