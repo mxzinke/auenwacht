@@ -400,7 +400,7 @@ impl Realm {
         // The broken gate stays broken. A subsequent attack must
         // physically reach and hit it again, even with no strength left.
         t.under_fire = 0;
-        for k in 0..t.stock.len() {
+        for (k, taken) in taken.iter_mut().enumerate() {
             let lost = t.stock[k]
                 / if matches!(k, WOOD | BREAD | COINS) {
                     3
@@ -409,7 +409,7 @@ impl Realm {
                 };
             t.stock[k] -= lost;
             t.spent[k] += lost;
-            taken[k] = lost;
+            *taken = lost;
         }
         taken
     }

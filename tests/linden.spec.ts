@@ -109,13 +109,15 @@ test('Speicher und Hunger · voll ist voll, drei Auswege, und wer fortzog, kommt
   const card = page.locator('#quest .hunger-card')
   await expect(card).toBeVisible()
   await expect(card).toContainText('Not im Ort')
-  await expect(card.locator('button')).toHaveCount(3)
+  // Short rations, the market and the lake, later the forest as well.
+  await expect(card.locator('button')).toHaveCount((await card.locator('[data-do="build-at:hunter"]').count()) + 3)
   await press(page, 'serve:fare:0')
   await expect(card.locator('[data-do="serve:fare:0"]')).toBeDisabled()
-  // The third way leads to the drawer where fishers and farms are built.
+  // The third way goes straight to a good place for the hut.
   const panel = page.locator('#panel')
-  await card.locator('[data-do^="build-at:"]').dispatchEvent('click')
-  await expect(panel.locator('.shelf-top .tabs .active')).toHaveText('Versorgung')
+  await card.locator('[data-do="build-at:fisher"]').dispatchEvent('click')
+  await expect(page.locator('#tools')).toContainText('Fischer')
+  await page.keyboard.press('Escape')
   await visit(page, 44)
   await expect(panel.locator('.spread').first()).toContainText('Verlassen')
   await expect(panel).toContainText('Mahlzeiten zurück')
