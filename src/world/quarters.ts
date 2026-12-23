@@ -257,8 +257,12 @@ export class Quarters extends T.Group {
           if (shown) mesh.layers.set(ghostLayer)
           else {
             mesh.layers.set(0)
-            mesh.layers.enable(occluderLayer)
-            mesh.layers.enable(bodyLayer)
+            // The view may jump right behind a house that is cut away there.
+            // Its depth alone would leave a pale block in the picture.
+            if (!mesh.userData.lowered) {
+              mesh.layers.enable(occluderLayer)
+              mesh.layers.enable(bodyLayer)
+            }
           }
         }
         h.shown = shown

@@ -1555,6 +1555,7 @@ export class World {
       b.lowered = cut
       if (b.trim) b.trim.visible = !cut
       const body = b.faces[0]
+      body.userData.lowered = cut
       if (cut) body.userData.paint = body.material
       body.material = cut ? this.plinth : body.userData.paint
       for (const layer of [occluderLayer, bodyLayer])

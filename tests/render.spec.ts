@@ -279,6 +279,39 @@ test('Einzelne Mauerstücke bleiben unter einem gemeinsamen Fernmodell anwählba
   expect(ray.intersectObject(run)).toHaveLength(0)
 })
 
+test('Ein aufgeschnittenes Haus hinterlässt nach einem Sprung aus der Ferne keine Tiefe', async () => {
+  const { Quarters } = await import('../src/world/quarters')
+  const { levels } = await import('../src/world/distance')
+  const { bodyLayer, ghostLayer } = await import('../src/world/visibility')
+  const plain = new T.MeshBasicMaterial(),
+    plinth = new T.MeshBasicMaterial()
+  const houses = [0, 4, 8].map(x => {
+    const g = new T.BoxGeometry(3, 4, 3)
+    const n = g.attributes.position.count
+    g.setAttribute('color', new T.BufferAttribute(new Float32Array(n * 3), 3))
+    // Every level of distance is the same box here.
+    levels.set(g, [0, 0, 0, 36, 36, 36])
+    const mesh = new T.Mesh(g, plain)
+    mesh.position.x = x
+    mesh.updateMatrixWorld()
+    mesh.layers.enable(bodyLayer)
+    return mesh
+  })
+  const quarters = new Quarters(plain, plain)
+  quarters.sync(houses)
+  for (const _ of quarters.ready());
+  const far = new T.Vector3(0, 20, 120)
+  for (let i = 0; i < 3; i++) quarters.update(far, 3)
+  expect(houses.every(h => h.layers.isEnabled(ghostLayer))).toBe(true)
+  // The world cuts the house before its quarter gives it back.
+  houses[1].userData.lowered = true
+  houses[1].material = plinth
+  houses[1].layers.disable(bodyLayer)
+  quarters.update(new T.Vector3(0, 5, 6), 3)
+  expect(houses.map(h => h.layers.isEnabled(0))).toEqual([true, true, true])
+  expect(houses.map(h => h.layers.isEnabled(bodyLayer))).toEqual([true, false, true])
+})
+
 test('Prächtig zeichnet die Schneedecke der nahen Stadt ohne Shaderfehler', async ({ page }) => {
   test.slow()
   const { readFile } = await import('node:fs/promises')
