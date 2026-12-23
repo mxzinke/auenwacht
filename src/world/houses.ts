@@ -563,22 +563,23 @@ export function sails() {
       m.tube(on(r, -0.12, -0.018), on(r, width(r) + 0.035, -0.018), 0.013, 0.011, 0x7d5633, Skin.Wood, 5)
     }
     m.quad(on(r0, -0.13), on(r1, -0.13), on(r1, -0.03), on(r0, -0.03), 0x8a6340, Skin.Board)
-    // The cloth: hung from the tip, laced along both sides.
-    const nu = 7,
+    // The cloth, laced along both sides. The miller has reefed it, so the
+    // bare lattice shows at the tip, and the bars press through the canvas.
+    const nu = 14,
       nv = 4,
       points: Vec[] = [],
       tones: Vec[] = [],
       index: number[] = [],
-      canvas = paint(0xdcc89f)
+      canvas = paint(0xe6cf9c)
     for (let j = 0; j <= nu; j++)
       for (let k = 0; k <= nv; k++) {
         const u = j / nu,
           v = k / nv,
-          r = r0 + 0.1 + (r1 - r0 - 0.12) * u
-        const belly = Math.sin(Math.PI * v) * (0.045 + 0.02 * Math.sin(j * 2.1 + i)) + 0.014 * Math.sin(j * Math.PI)
+          r = r0 + 0.1 + (r1 - r0 - 0.12) * u * (0.84 - 0.2 * v)
+        const belly = Math.sin(Math.PI * v) * ((j & 1 ? 0.066 : 0.034) + 0.014 * Math.sin(j * 1.1 + i))
         const slack = j === 0 ? 0.05 * Math.sin(v * Math.PI * 2 + i) : 0
         points.push(on(r + slack, width(r) * (0.04 + 0.95 * v), 0.012 + belly))
-        const patch = (i + j * 3 + (k >> 1)) % 11 === 0 ? 0.82 : 1
+        const patch = (i + (j >> 1) * 3 + (k >> 1)) % 11 === 0 ? 0.76 : j & 1 ? 1.06 : 0.8
         tones.push(scaled(canvas, patch * (0.8 + 0.22 * Math.sin(Math.PI * v) + 0.06 * Math.sin(j * 1.9 + k + i))))
         if (j && k) {
           const p = j * (nv + 1) + k
