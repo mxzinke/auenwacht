@@ -36,6 +36,24 @@ H = {
 NOSE = (0, 0.728, 0.685)
 FEET = {"fore": (0.07, 0, 0.27), "hind": (0.07, 0, -0.31)}
 EYE = (0.042, 0.832, 0.548)
+# laid out long, then the trunk drawn together: behind CUT shortened
+CUT, SHORT = 0.3, 0.88
+
+
+def f(p):
+    x, y, z = p
+    return np.array([x, y, CUT + (z - CUT) * SHORT if z < CUT else z]) - [0, 0, (1 - SHORT) * 0.17]
+
+
+def unf(P):
+    Q = P.copy()
+    z = Q[:, 2] + (1 - SHORT) * 0.17
+    Q[:, 2] = np.where(z < CUT, CUT + (z - CUT) / SHORT, z)
+    return Q
+
+
+def S(p):
+    return np.array([1, 1, SHORT if p[2] < CUT else 1])
 
 
 def body():
@@ -48,6 +66,8 @@ def body():
     B.ell((0.085, 0.705, -0.27), (0.03, 0.025, 0.03), "hips", k=0.03, mirror=True)
     B.ell((0.045, 0.69, -0.42), (0.025, 0.025, 0.025), "hips", k=0.025, mirror=True)
     B.ell((0, 0.715, -0.04), (0.035, 0.025, 0.33), "spine", k=0.04)
+    # square across the back and loins
+    B.box((0, 0.61, -0.1), (0.115, 0.09, 0.24), "spine", k=0.05, rnd=0.06)
     B.ell((0, 0.72, 0.2), (0.045, 0.05, 0.12), "chest", k=0.05)
     B.ell((0.075, 0.6, 0.25), (0.035, 0.11, 0.07), "scap_l", k=0.04, R=rot(pitch=0.45), mirror=True)
     B.ell((0, 0.47, 0.3), (0.065, 0.075, 0.07), "chest", k=0.05)
@@ -72,20 +92,22 @@ def body():
     Q.hoof(B, 0.07, 0.265, "toe_l", 0.015, 0.03)
     Q.hoof(B, 0.07, -0.32, "hoof_l", 0.015, 0.03)
     Q.tail(B, [(0, 0.7, -0.42), (0, 0.72, -0.46), (0, 0.74, -0.485)], [0.02, 0.02, 0.012], k=0.02)
+    B.warp(f, S)
     return B
 
 
 def attachments(names):
     out = []
     for s in (1, -1):
-        V, F, inner = M.leaf(np.array([0.04 * s, 0.865, 0.482]), np.array([s, 0.12, -0.3]),
+        V, F, inner = M.leaf(f([0.04 * s, 0.865, 0.482]), np.array([s, 0.12, -0.3]),
                              np.array([0, s, 0.2 * s]), 0.085, 0.024, 0.012, 0.006, rows=5, cols=4, tip=0.8)
         out.append(M.Piece(V, F, M.one_bone(len(V), names, "ear_l" if s > 0 else "ear_r"), np.where(inner > 0, 6, 4)))
-        path = [(0.022 * s, 0.88, 0.495), (0.03 * s, 0.925, 0.478), (0.043 * s, 0.958, 0.44), (0.058 * s, 0.968, 0.395),
-                (0.072 * s, 0.96, 0.35)]
-        V, F = M.tube(path, [0.017, 0.014, 0.011, 0.007, 0.0], sides=7)
+        # strong scimitar horns sweeping back
+        path = [f(p) for p in [(0.022 * s, 0.878, 0.497), (0.032 * s, 0.935, 0.478), (0.047 * s, 0.976, 0.432),
+                               (0.063 * s, 0.99, 0.376), (0.079 * s, 0.984, 0.322), (0.088 * s, 0.968, 0.284)]]
+        V, F = M.tube(path, [0.025, 0.021, 0.017, 0.012, 0.007, 0.0], sides=8)
         out.append(M.Piece(V, F, M.one_bone(len(V), names, "head"), np.full(len(V), 2)))
-        V, F = M.ball(np.array([EYE[0] * s * 0.93, EYE[1], EYE[2]]), 0.0115, rows=5, cols=8)
+        V, F = M.ball(f([EYE[0] * s * 0.93, EYE[1], EYE[2]]), 0.0115, rows=5, cols=8)
         out.append(M.Piece(V, F, M.one_bone(len(V), names, "head"), np.full(len(V), 1)))
     return out
 
@@ -94,11 +116,11 @@ def cards(body):
     out = []
     for k in range(3):
         a = (k - 1) * 0.6
-        out.append(dict(root=np.array([0.006 * (k - 1), 0.672, 0.588]), along=np.array([np.sin(a) * 0.3, -1, -0.15]),
+        out.append(dict(root=f([0.006 * (k - 1), 0.672, 0.588]), along=np.array([np.sin(a) * 0.3, -1, -0.15]),
                         side=np.array([np.cos(a), 0, np.sin(a)]), length=0.07, width=0.035, variant=0, bend=0.15))
     for k in range(2):
         a = k * 1.57
-        out.append(dict(root=np.array([0, 0.75, -0.5]), along=np.array([0, 0.6, -1]),
+        out.append(dict(root=f([0, 0.75, -0.5]), along=np.array([0, 0.6, -1]),
                         side=np.array([np.cos(a), np.sin(a) * 0.5, 0]), length=0.06, width=0.04, variant=0, bend=0.3))
     return out
 
@@ -106,6 +128,7 @@ def cards(body):
 def paint(c):
     from paint import fbm, smoothstep
 
+    c.P = unf(c.P)
     P, N, tag = c.P, c.N, c.tag
     n = len(P)
     brown = np.array([0.5, 0.33, 0.19])
@@ -131,8 +154,10 @@ def paint(c):
                                                                  mirror=True) > 0.02)
     col[pupil] = 0.03
     horn = tag == 2
-    hb = np.clip((P[:, 1] - 0.88) / 0.09, 0, 1)
-    col[horn] = (np.array([0.36, 0.3, 0.24]) * (1 - 0.5 * hb[:, None]))[horn]
+    hb = np.clip((P[:, 1] - 0.88) / 0.1, 0, 1)
+    # ridged horn, rings across it, paler towards the points
+    ring = 0.85 + 0.15 * np.sin(np.linalg.norm(P - [0, 0.88, 0.497], axis=1) * 260)
+    col[horn] = (np.array([0.36, 0.3, 0.24]) * (1 - 0.4 * hb[:, None]) * ring[:, None] + 0.12 * hb[:, None])[horn]
     col[tag == 4] = brown * 0.85
     col[tag == 6] = np.array([0.62, 0.48, 0.42])
     # the kids' spots
@@ -146,5 +171,6 @@ def paint(c):
 
 SPEC = dict(name="goat", paint=paint, cards=cards,
             tufts=[((0.08, 0.07, 0.06), (0.22, 0.18, 0.15))] * 4,
-            scale=0.57, heads=H, body=body, attachments=attachments, step=0.0032, target=3900, nose=NOSE, feet=FEET,
-            height=0.72, headzoom=1400, headat=(0, 0.8, 0.57), levels=(1300, 380))
+            scale=0.57, heads={k: tuple(f(v)) for k, v in H.items()}, body=body, attachments=attachments, step=0.0032,
+            target=3800, nose=tuple(f(NOSE)), feet={k: tuple(f(v)) for k, v in FEET.items()},
+            height=0.72, headzoom=1400, headat=tuple(f((0, 0.8, 0.57))), levels=(1300, 380))

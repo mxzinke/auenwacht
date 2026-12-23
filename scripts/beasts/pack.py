@@ -62,7 +62,7 @@ def pack(work, group, names):
         V.astype(np.float32).tofile(stem + ".pos")
         d["N"].astype(np.float32).tofile(stem + ".nrm")
         # the coarse levels without the tuft cards
-        F[d["tag"][F[:, 0]] != 5].tofile(stem + ".idx")
+        F[~np.isin(d["tag"][F[:, 0]], (5, 8))].tofile(stem + ".idx")
         levels = spec.get("levels", (1500, 400))
         print(subprocess.run(["node", f"{HERE}/lods.mjs", stem, *map(str, levels)], cwd=ROOT, check=True,
                              capture_output=True, text=True).stdout.strip())
@@ -89,6 +89,10 @@ def pack(work, group, names):
         for b in bones:
             b["head"] = [round(v * s, 5) for v in b["head"]]
         size = sum(sizes) + sum(L["size"] for L in lods)
+        # the tip of the tail: the farthest point of the tail from its root
+        t1 = np.array(bones[11]["head"])
+        on = np.isin(d["joints"][:, 0], (12, 13)) & np.isin(d["tag"], (0, 5, 8))
+        tip = V[on][np.argmax(np.linalg.norm(V[on] - t1, axis=1))] if on.any() else t1
         beasts.append({
             "name": name,
             "vertices": int(len(V)),
@@ -101,6 +105,7 @@ def pack(work, group, names):
             "nose": [v * s for v in spec["nose"]],
             "feet": {k: [x * s for x in v] for k, v in spec["feet"].items()},
             "height": spec["height"] * s,
+            "tail": [round(float(x), 5) for x in tip],
         })
         offset += size
         print(name, len(V), "vertices", [L["count"] // 3 for L in lods], "tris", size // 1024, "kB")

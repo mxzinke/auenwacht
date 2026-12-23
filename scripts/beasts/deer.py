@@ -1,7 +1,8 @@
 """A red deer, about 1.15 m at the withers: a long-legged, deep-chested
 runner with a tucked waist, a pale rump patch, a strong neck and a long
-narrow head with big ears. The antlers show on the stag only; does are the
-same beast drawn smaller, fawns are does with spots. Metres, +z ahead."""
+narrow head with big ears. The antlers and the mane show on the stag
+only; does are the same beast drawn smaller with bigger ears, fawns are
+does with spots. Metres, +z ahead."""
 
 import numpy as np
 from sdf import Body, rot
@@ -40,8 +41,8 @@ EYE = (0.06, 1.418, 0.93)
 def body():
     B = Body()
     # trunk: deep ribs, a tucked waist, a sloping croup
-    B.ell((0, 0.9, 0.18), (0.2, 0.28, 0.38), "chest", k=0.1)
-    B.ell((0, 0.88, -0.17), (0.195, 0.22, 0.34), "spine", k=0.1)
+    B.ell((0, 0.9, 0.18), (0.18, 0.28, 0.38), "chest", k=0.1)
+    B.ell((0, 0.92, -0.17), (0.17, 0.19, 0.33), "spine", k=0.1)
     B.ell((0, 1.05, -0.2), (0.15, 0.1, 0.3), "spine", k=0.08)
     B.ell((0, 1.03, -0.48), (0.155, 0.12, 0.18), "hips", k=0.08)
     B.ell((0.12, 1.08, -0.42), (0.04, 0.035, 0.04), "hips", k=0.04, mirror=True)
@@ -49,9 +50,9 @@ def body():
     B.ell((0.13, 0.93, 0.42), (0.05, 0.17, 0.1), "scap_l", k=0.06, R=rot(pitch=0.45), mirror=True)
     B.ell((0, 0.74, 0.45), (0.11, 0.13, 0.11), "chest", k=0.07)
     B.ell((0.19, 0.83, -0.36), (0.05, 0.08, 0.06), "spine", k=0.07, sub=True, mirror=True)
-    # neck: strong, a mane under the throat
-    B.cone((0, 1.02, 0.5), (0, 1.36, 0.76), 0.13, 0.08, ("neck1", "neck2"), k=0.07)
-    B.ell((0, 1.0, 0.6), (0.085, 0.16, 0.11), "neck1", k=0.07, R=rot(pitch=-0.6))
+    # neck: slim; the stag's mane is a fringe of cards
+    B.cone((0, 1.02, 0.5), (0, 1.36, 0.76), 0.115, 0.072, ("neck1", "neck2"), k=0.07)
+    B.ell((0, 1.02, 0.6), (0.07, 0.12, 0.09), "neck1", k=0.07, R=rot(pitch=-0.6))
     # head: a long narrow face, big eyes, the tear glands, a dark muzzle
     B.ell((0, 1.44, 0.83), (0.064, 0.06, 0.07), "head", k=0.04)
     B.ell((0, 1.43, 0.885), (0.058, 0.048, 0.07), "head", k=0.04, R=rot(pitch=0.5))
@@ -72,17 +73,26 @@ def body():
 
 
 def antler(s):
-    """One side: a beam sweeping up and back, brow and trez tines ahead, a
-    crown of two at the top."""
-    beam = [(0.035, 1.5, 0.84), (0.11, 1.62, 0.8), (0.21, 1.77, 0.74), (0.27, 1.91, 0.7), (0.27, 2.01, 0.72)]
+    """One side, ten points: the beam leaves the burr outwards and back,
+    sweeps wide and swings in again at the top; brow and bez tines low and
+    forward, the trez halfway, a crown of three. About 0.8 m of beam."""
+    beam = [(0.04, 1.5, 0.83), (0.08, 1.57, 0.8), (0.15, 1.66, 0.74), (0.23, 1.77, 0.67), (0.29, 1.89, 0.62),
+            (0.3, 2.0, 0.61), (0.26, 2.09, 0.64), (0.21, 2.15, 0.68)]
     tines = [
-        ([(0.06, 1.56, 0.83), (0.09, 1.6, 0.93), (0.1, 1.64, 0.99)], 0.013),
-        ([(0.095, 1.6, 0.81), (0.13, 1.63, 0.9), (0.14, 1.66, 0.94)], 0.011),
-        ([(0.2, 1.75, 0.745), (0.24, 1.81, 0.85), (0.25, 1.85, 0.89)], 0.011),
-        ([(0.27, 1.91, 0.7), (0.32, 2.0, 0.64)], 0.01),
+        # brow tine: forward and up, curving up at the point
+        ([(0.065, 1.545, 0.815), (0.095, 1.565, 0.9), (0.11, 1.6, 0.97), (0.115, 1.655, 1.0)], 0.015),
+        # bez just above it, shorter
+        ([(0.09, 1.585, 0.79), (0.125, 1.6, 0.86), (0.14, 1.635, 0.9)], 0.012),
+        # trez from the middle of the beam, forward and in
+        ([(0.24, 1.79, 0.665), (0.25, 1.83, 0.75), (0.24, 1.87, 0.79)], 0.012),
+        # the crown: one back and out, one up and forward
+        ([(0.3, 2.0, 0.61), (0.36, 2.07, 0.56), (0.38, 2.12, 0.55)], 0.011),
+        ([(0.28, 2.05, 0.625), (0.31, 2.12, 0.67), (0.31, 2.16, 0.7)], 0.01),
     ]
     m = np.array([s, 1, 1])
-    out = [M.tube(np.array(beam) * m, [0.024, 0.02, 0.017, 0.013, 0.0], sides=7)]
+    out = [M.tube(np.array(beam) * m, [0.028, 0.025, 0.022, 0.02, 0.018, 0.016, 0.013, 0.0], sides=7)]
+    # the burr where the antler meets the pedicle
+    out.append(M.tube(np.array([(0.035, 1.49, 0.835), (0.045, 1.515, 0.826)]) * m, [0.036, 0.034], sides=8))
     for path, r in tines:
         n = len(path)
         out.append(M.tube(np.array(path) * m, list(np.linspace(r, 0, n)), sides=5))
@@ -107,14 +117,17 @@ def attachments(names):
 def cards(body):
     rng = np.random.default_rng(8)
     out = []
-    # the stag's mane, hanging from the throat
-    for k in range(7):
-        t = k / 6
-        c = np.array([0, 1.02 + 0.2 * t, 0.56 + 0.16 * t])
+    # the stag's mane, shaggy under the throat and down the sides of the
+    # neck; it folds away with the antlers on does and fawns
+    for k in range(8):
+        t = k / 7
+        c = np.array([0, 1.03 + 0.22 * t, 0.55 + 0.17 * t])
         for s in (-1, 1):
-            root = M.surface_point(body, c, (s * 0.5, -1, 0.3)) - np.array([0, -0.005, 0])
-            out.append(dict(root=root, along=np.array([s * 0.2, -1, -0.25]), side=np.array([1, 0, 0.3 * s]),
-                            length=0.09 * rng.uniform(0.85, 1.2), width=0.07, variant=0, bend=0.2))
+            for a, l in ((0.35, 0.12), (0.9, 0.085)):
+                root = M.surface_point(body, c, (s * a, -1, 0.3)) - np.array([0, -0.004, 0])
+                out.append(dict(root=root, along=np.array([s * 0.25 * a, -1, -0.2]), side=np.array([1, 0, 0.3 * s]),
+                                length=l * rng.uniform(0.85, 1.25) * (1.1 - 0.35 * t), width=0.075, variant=0,
+                                bend=0.25, tag=8))
     return out
 
 
@@ -131,8 +144,12 @@ def paint(c):
     col *= (1 - neck - legs)[:, None]
     belly = smoothstep(-0.5, -0.85, N[:, 1]) * c.w("chest", "spine", "hips") * 0.5
     col = col * (1 - belly)[:, None] + np.array([0.72, 0.62, 0.48]) * belly[:, None]
-    rump = smoothstep(0.35, 0.75, c.near((0, 1.0, -0.64), 0.17)) * smoothstep(-0.2, -0.6, N[:, 2])
-    col = col * (1 - rump)[:, None] + np.array([0.82, 0.72, 0.55]) * rump[:, None]
+    # the rump patch: pale and broad round the tail, edged darker
+    rp = c.near((0, 0.98, -0.6), 0.24)
+    rump = smoothstep(0.3, 0.6, rp) * smoothstep(-0.1, -0.5, N[:, 2])
+    edge = smoothstep(0.1, 0.3, rp) * (1 - rump) * smoothstep(-0.1, -0.5, N[:, 2]) * 0.35
+    col *= (1 - edge)[:, None]
+    col = col * (1 - rump)[:, None] + np.array([0.86, 0.78, 0.62]) * rump[:, None]
     # pale chin and eye ring, the dark nose
     chin = smoothstep(0.3, 0.7, c.near((0, 1.24, 1.06), 0.05))
     ring = smoothstep(0.35, 0.8, c.near(EYE, 0.035, mirror=True)) * 0.6
@@ -151,7 +168,7 @@ def paint(c):
     hb = (0.45 + 0.55 * fbm(P, 30.0, 2, 4)) * (1 + 0.8 * smoothstep(0.5, 0.9, fbm(P, 9.0, 1, 6)))
     col[horn] = (np.array([0.42, 0.33, 0.24]) * hb[:, None])[horn]
     col[tag == 4] = (red * 0.85)
-    col[tag == 6] = np.array([0.75, 0.66, 0.56])
+    col[tag == 6] = np.array([0.56, 0.5, 0.44])
     # the fawns' spots: rows of white dots down the back and flanks
     back = c.w("spine", "chest", "hips") * smoothstep(-0.1, 0.4, N[:, 1])
     dots = smoothstep(0.64, 0.7, fbm(P * np.array([1.6, 1, 0.8]), 22.0, 2, 13))
@@ -163,6 +180,6 @@ def paint(c):
 
 
 SPEC = dict(name="deer", paint=paint, cards=cards,
-            tufts=[((0.22, 0.15, 0.1), (0.4, 0.28, 0.18))] * 4,
-            scale=0.53, heads=H, body=body, attachments=attachments, step=0.0055, target=4000, nose=NOSE, feet=FEET,
+            tufts=[((0.3, 0.21, 0.14), (0.5, 0.37, 0.25))] * 4,
+            scale=0.53, heads=H, body=body, attachments=attachments, step=0.0055, target=3650, nose=NOSE, feet=FEET,
             height=1.15, headzoom=900, headat=(0, 1.42, 0.92))

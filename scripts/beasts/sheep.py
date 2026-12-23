@@ -47,8 +47,9 @@ def fleece(B):
     B.ell((0.11, 0.44, -0.28), (0.075, 0.12, 0.11), "thigh_l", k=0.08, mirror=True)
     B.cone((0, 0.57, 0.26), (0, 0.71, 0.44), 0.14, 0.085, ("neck1", "neck2"), k=0.08)
     B.ell((0, 0.6, 0.36), (0.1, 0.12, 0.1), "neck1", k=0.07)
+    # big uneven tufts standing out of the outline, a few small between
     rng = np.random.default_rng(2)
-    for _ in range(70):
+    for i in range(58):
         a, b = rng.uniform(0, 2 * np.pi), rng.uniform(-0.48, 0.3)
         c = np.array([0, 0.53, b])
         d = np.array([np.cos(a), np.sin(a) * 1.05, rng.uniform(-0.2, 0.2)])
@@ -56,8 +57,10 @@ def fleece(B):
             continue
         p = M.surface_point(B, c, d)
         bone = "chest" if b > 0.1 else "spine" if b > -0.2 else "hips"
-        r = rng.uniform(0.028, 0.045)
-        B.ell(p - d / np.linalg.norm(d) * r * 0.45, (r, r * 0.85, r), bone, k=0.03)
+        r = rng.uniform(0.04, 0.068) if i % 3 else rng.uniform(0.025, 0.035)
+        e = rng.uniform(0.7, 1.15, 3)
+        B.ell(p - d / np.linalg.norm(d) * r * 0.55, (r * e[0], r * 0.8 * e[1], r * e[2]), bone, k=0.035,
+              R=rot(yaw=rng.uniform(0, np.pi)))
 
 
 def body():
@@ -65,6 +68,9 @@ def body():
     fleece(B)
     # head: a woolly poll, a long bare face, the muzzle, lids and nostrils
     B.ell((0, 0.765, 0.505), (0.055, 0.045, 0.05), "head", k=0.035)
+    # a cap of wool on the poll, reaching down the forehead
+    B.ell((0, 0.778, 0.528), (0.05, 0.03, 0.05), "head", k=0.03, R=rot(pitch=0.4))
+    B.ell((0, 0.768, 0.562), (0.04, 0.024, 0.04), "head", k=0.025, R=rot(pitch=0.55))
     B.ell((0, 0.738, 0.545), (0.048, 0.05, 0.055), "head", k=0.035)
     B.cone((0, 0.735, 0.56), (0, 0.672, 0.678), 0.042, 0.028, "head", k=0.03)
     B.ell((0, 0.718, 0.6), (0.032, 0.022, 0.05), "head", k=0.02, R=rot(pitch=0.5))
@@ -102,6 +108,8 @@ def paint(c):
     n = len(P)
     # where the fleece grows: not on the face, ears and lower legs
     face = smoothstep(0.3, 0.8, c.w("head", "jaw")) * smoothstep(0.53, 0.6, P[:, 2])
+    cap = smoothstep(0.738, 0.76, P[:, 1]) * smoothstep(0.615, 0.585, P[:, 2]) * smoothstep(0.2, 0.6, N[:, 1] + N[:, 2])
+    face = face * (1 - cap)
     lower = smoothstep(0.37, 0.3, P[:, 1]) * c.w("fore_", "cannon_", "toe_", "shin_", "hock_", "hoof_")
     wool = np.clip(1 - face - lower, 0, 1) * (tag == 0)
     cream = np.array([0.86, 0.79, 0.64])
@@ -130,7 +138,7 @@ def paint(c):
     col[tag == 6] = np.array([0.72, 0.56, 0.5])
     alpha = np.zeros(n)
     hair = ((tag == 0) | (tag == 4)) * (1 - nose) * (1 - hoof)
-    fur = dict(size=0.012, length=2.0, width=0.45, strength=0.8, where=hair * bare, curls=wool, lock=0.026)
+    fur = dict(size=0.012, length=2.0, width=0.45, strength=0.8, where=hair * bare, curls=wool, lock=0.022, clump=0.07)
     return col, alpha, fur
 
 

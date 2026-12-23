@@ -49,6 +49,8 @@ export interface BeastShape {
   bones: BeastBone[]
   nose: [number, number, number]
   feet: { fore: [number, number, number]; hind: [number, number, number] }
+  /** the tip of the tail */
+  tail?: [number, number, number]
 }
 
 export const enum Gait {
@@ -91,6 +93,8 @@ export class Pose {
   wag = 0
   /** 0 grown .. 1 newborn: the head drawn larger */
   young = 0
+  /** ears drawn this much larger, by kind */
+  ears = 1
   reset() {
     this.gait = this.leap = this.graze = this.lie = this.sleep = this.sit = this.chew = 0
     this.look = this.nod = this.low = this.crouch = this.tear = this.wag = 0
@@ -228,19 +232,39 @@ function reach(
 }
 
 // gait tables: cycle length in hip heights, stance share, lift, feet
-// phases LF RF LH RH
+// phases LF RF LH RH; where fore and hind feet stand, ahead of rest, in
+// hip heights
 const GAITS = [
-  { cycle: 1.5, duty: 0.64, lift: 0.1, phase: [0.25, 0.75, 0, 0.5] },
-  { cycle: 2.0, duty: 0.45, lift: 0.14, phase: [0, 0.5, 0.5, 0] },
-  { cycle: 2.6, duty: 0.3, lift: 0.12, phase: [0.62, 0.68, 0, 0.06] },
-  { cycle: 3.0, duty: 0.34, lift: 0.16, phase: [0.5, 0.6, 0, 0.1] },
+  { cycle: 1.5, duty: 0.64, lift: 0.1, phase: [0.25, 0.75, 0, 0.5], fore: 0, hind: 0 },
+  { cycle: 2.0, duty: 0.45, lift: 0.14, phase: [0, 0.5, 0.5, 0], fore: 0, hind: 0 },
+  // the hare's bound: hind feet land together ahead of where the fore feet
+  // stood, push off, a stretched flight, the fore feet one after the other
+  { cycle: 6.0, duty: 0.25, lift: 0.25, phase: [0.5, 0.42, 0, 0.97], fore: -0.3, hind: 0.75 },
+  { cycle: 3.0, duty: 0.34, lift: 0.16, phase: [0.5, 0.6, 0, 0.1], fore: 0, hind: 0 },
 ]
+/** the bound gathers the body before the hind feet land and stretches it in flight */
+/** headings along the ground for the three tail segments, (out, ahead):
+ * back and out, then out; a cat's runs on round to the front */
+const LAY_SIDE = [
+  [0.35, -1],
+  [0.8, -0.6],
+  [0.9, 0.2],
+]
+const LAY_ROUND = [
+  [0.8, -0.6],
+  [0.7, 0.75],
+  [-0.35, 1],
+]
+const curlOf = (phase: number) => Math.cos(Math.PI * 2 * (phase - 0.97))
+const bump = (v: number, a: number, b: number) => (v > a && v < b ? Math.sin((Math.PI * (v - a)) / (b - a)) : 0)
 
 const solved = new Float32Array(6)
 /** sitting: the body raised this far, the hip joints brought down to this
  * share of their height */
-const SIT_PITCH = 0.75,
-  SIT_HIP = 0.38
+const SIT_PITCH = 0.78,
+  SIT_HIP = 0.3,
+  // the pelvis tucks under further, the back rounds over it
+  SIT_PELVIS = 0.45
 const GRAZE_CHEST = 0.3,
   GRAZE_DROP = 0.16,
   // how the bend of grazing spreads over neck1, neck2 and the head
@@ -270,8 +294,20 @@ export class BeastRig {
   private readonly reachDown: number
   /** beasts on paws lie like a sphinx, forelegs out in front */
   readonly paws: boolean
+  /** a hare rests crouched, which is its rest pose, and lies flatter still */
+  readonly hare: boolean
+  /** a cat sits round-backed with its tail about the paws and lies as a loaf */
+  readonly cat: boolean
+  /** the tail at rest: how far below the line straight back it hangs, its
+   * length, and the height of its root */
+  private readonly tailDrop: number
+  private readonly tailLength: number
+  /** share of the tail's length from its root to the last tail joint */
+  private readonly tailJoint: number
   constructor(shape: BeastShape) {
-    this.paws = /^(wolf|dog|cat|fox|hare)$/.test(shape.name ?? '')
+    this.paws = /^(wolf|dog|fox)$/.test(shape.name ?? '')
+    this.hare = shape.name === 'hare'
+    this.cat = shape.name === 'cat'
     const at: Record<string, number> = {}
     shape.bones.forEach((b, i) => (at[b.name] = i))
     BONES.forEach((name, i) => {
@@ -299,6 +335,25 @@ export class BeastRig {
       chain(n('cannon'), n('toe'))
     }
     this.hip = this.rest[I.thigh_l * 3 + 1]
+    {
+      const r = this.rest,
+        a = I.tail1 * 3,
+        c = I.tail3 * 3
+      const tip = shape.tail ?? [0, 2 * r[c + 1] - r[a + 1], 2 * r[c + 2] - r[a + 2]]
+      const ty = tip[1] - r[a + 1],
+        tz = tip[2] - r[a + 2]
+      this.tailDrop = Math.atan2(-ty, -tz)
+      this.tailLength = Math.hypot(ty, tz)
+      this.tailJoint = clamp(Math.hypot(r[c + 1] - r[a + 1], r[c + 2] - r[a + 2]) / this.tailLength, 0.2, 1)
+      chain(I.tail1, I.tail2)
+      chain(I.tail2, I.tail3)
+      const x = tip[0] - r[c],
+        y = tip[1] - r[c + 1],
+        z = tip[2] - r[c + 2],
+        l = Math.hypot(x, y, z) || 1
+      this.dir.set([x / l, y / l, z / l], c)
+      this.len[I.tail3] = l
+    }
     // the least bend that brings the mouth down, or as far as it goes
     let lo = 0,
       hi = 0
@@ -379,6 +434,37 @@ export class BeastRig {
     qaim(this.rot, b * 4, d[b * 3], d[b * 3 + 1], d[b * 3 + 2], tx - x, ty - y, tz - z)
   }
 
+  private layTail(k: number, side: number) {
+    const P = this.pos,
+      d = this.dir,
+      r = 0.03 * this.hip,
+      H = this.cat ? LAY_ROUND : LAY_SIDE,
+      bones = [I.tail1, I.tail2, I.tail3]
+    let x = P[I.tail1 * 3],
+      y = P[I.tail1 * 3 + 1],
+      z = P[I.tail1 * 3 + 2]
+    for (let i = 0; i < 3; i++) {
+      const b = bones[i],
+        l = this.len[b]
+      // the segment as the turns above left it
+      qrot(tmpV, 0, this.rot, b * 4, d[b * 3], d[b * 3 + 1], d[b * 3 + 2])
+      const dy = Math.max(i ? -0.97 : -0.9, Math.min(0, (r - y) / l)),
+        [hx, hz] = H[i],
+        f = Math.sqrt(1 - dy * dy) / Math.hypot(hx, hz)
+      let tx = mix(tmpV[0], side * hx * f, k),
+        ty = mix(tmpV[1], dy, k),
+        tz = mix(tmpV[2], hz * f, k)
+      const n = Math.hypot(tx, ty, tz) || 1
+      tx *= l / n
+      ty *= l / n
+      tz *= l / n
+      this.aim(b, x, y, z, x + tx, y + ty, z + tz)
+      x += tx
+      y += ty
+      z += tz
+    }
+  }
+
   pose(s: Pose) {
     const h = this.hip,
       g = clamp(s.gait),
@@ -400,17 +486,18 @@ export class BeastRig {
       bob = 0.05 * h * Math.sin(ph)
       pitch = 0.09 * Math.sin(ph + 1.2)
     } else {
-      bob = 0.14 * h * Math.max(0, Math.sin(ph - 0.6))
-      pitch = 0.16 * Math.sin(ph - 1.2)
+      const f = frac(phase)
+      bob = 0.42 * h * Math.sqrt(bump(f, 0.14, 0.98))
+      pitch = 0.2 * Math.sin(Math.PI * 2 * (f - 0.4))
     }
     bob *= g
     pitch *= g
     roll = (s.style === Gait.walk ? 0.03 * Math.sin(ph) : 0) * g
     // lying: belly down, rolled a little onto one side
     const side = s.seed % 2 < 1 ? 1 : -1
-    const sink = lie * 0.56 * h + s.crouch * 0.16 * h
-    roll += lie * (this.paws ? 0.04 : 0.12) * side
-    pitch += -sit * SIT_PITCH + s.crouch * 0.04
+    const sink = lie * (this.hare ? 0.14 : this.cat ? 0.6 : this.paws ? 0.6 : 0.56) * h + s.crouch * 0.16 * h
+    roll += lie * (this.paws ? 0.04 : this.hare || this.cat ? 0 : 0.12) * side
+    pitch += -sit * SIT_PITCH + s.crouch * 0.04 - (this.paws ? lie * 0.07 : 0)
     this.local.fill(0)
     for (let i = 3; i < this.local.length; i += 4) this.local[i] = 1
     const P = this.pos,
@@ -433,12 +520,21 @@ export class BeastRig {
       P[b + 1] = mix(P[b + 1], r[th + 1] * SIT_HIP - (vy * c - vz * sn), sit)
       P[b + 2] = mix(P[b + 2], r[th + 2] + 0.05 * h - (vy * sn + vz * c), sit)
     }
-    const flex = s.style >= Gait.hop ? 0.12 * Math.sin(ph) * g : 0
-    this.turn(I.hips, -flex, 0, 0)
+    const hop = s.style === Gait.hop ? g : 0
+    const curl = hop * curlOf(frac(phase))
+    const flex = s.style === Gait.lope ? 0.12 * Math.sin(ph) * g : curl * 0.35
+    // a cat lying gathers itself into a loaf, round-backed
+    const loaf = this.cat ? lie : 0
+    const round = sit * (this.cat ? 0.32 : 0.12) + loaf * 0.3
+    this.turn(I.hips, -flex - sit * SIT_PELVIS - loaf * 0.3, 0, 0)
     this.fk(I.hips)
-    this.turn(I.spine, flex * 0.5 + s.crouch * 0.03, 0, 0)
+    P[I.hips * 3 + 2] += loaf * 0.18 * h
+    // gathered, the haunches come forward under the body
+    P[I.hips * 3 + 2] += curl * (curl > 0 ? 0.3 : 0.12) * h
+    P[I.hips * 3 + 1] -= Math.max(0, curl) * 0.08 * h
+    this.turn(I.spine, flex * 0.5 + s.crouch * 0.03 + round * 0.4, 0, 0)
     this.fk(I.spine)
-    this.turn(I.chest, flex * 0.5 + s.graze * GRAZE_CHEST, 0, 0)
+    this.turn(I.chest, flex * 0.5 + s.graze * GRAZE_CHEST + round * 0.6, 0, 0)
     this.fk(I.chest)
     P[I.chest * 3 + 1] -= s.graze * GRAZE_DROP * h
     // neck and head
@@ -446,10 +542,12 @@ export class BeastRig {
       breath = Math.sin(t * 1.7) * 0.012
     const graze = s.graze * this.reachDown
     const carry = s.low * (0.35 + 0.65 * g) + (s.style === Gait.walk ? 0.05 * Math.sin(2 * ph) * g : 0)
-    const sleep = clamp(s.sleep)
+    const sleep = this.hare ? 0 : clamp(s.sleep)
     const tear = s.tear ? s.tear * (0.25 + 0.2 * Math.sin(t * 6)) : 0
-    const lieHead = lie * (1 - sleep) * -0.25
-    const nod = s.nod + carry + lieHead + breath + tear - s.leap * 0.25 + s.crouch * 0.35 + sit * SIT_PITCH * 0.9
+    const lieHead = this.hare ? lie * 0.15 : lie * (1 - sleep) * (this.cat ? 0.1 - round : this.paws ? -0.2 : 0.05)
+    // in flight a deer throws its head up, a hunter on paws carries it low
+    const fly = s.leap * (this.paws ? -0.12 : 0.25)
+    const nod = s.nod + carry + lieHead + breath + tear - fly + s.crouch * 0.35 + sit * (SIT_PITCH - round) * 0.95
     this.turn(I.neck1, graze * GRAZE_NECK[0] + nod * 0.5 + sleep * 0.5, look * 0.3 + sleep * 0.9 * side, 0)
     this.fk(I.neck1)
     this.turn(
@@ -473,20 +571,51 @@ export class BeastRig {
       const flick =
         frac(Math.sin(k * 12.9898 + d * 78.233) * 43758.5) < 0.3 ? Math.sin(frac(t * 0.4) * Math.PI * 2) : 0
       const back = s.leap * 0.8 + sleep * 0.4
-      this.turn(b, 0, d * (-back * 0.9 + flick * 0.25), d * (flick * 0.2 - back * 0.3))
+      // a hare in its form lays the ears flat along the back
+      const flat = this.hare ? lie * 0.9 + hop * 0.35 : 0
+      this.turn(b, -flat, d * (-back * 0.9 + flick * 0.25 * (1 - flat)), d * (flick * 0.2 - back * 0.3))
       this.fk(b)
     }
     // tail: lazy swishes, a wag, streaming out behind at a gallop
     const sw = s.wag
       ? Math.sin(t * 10) * 0.5 * s.wag
       : 0.3 * Math.sin(t * 1.4) * Math.max(0, Math.sin(t * 0.31 + s.seed)) * (1 - sleep)
-    const lift = s.leap * 0.7 + g * (s.style === Gait.lope ? 0.25 : 0) - sit * 0.9
-    this.turn(I.tail1, -lift, sw * 0.6, sw * 0.6)
+    // raised: streaming out behind at speed; sitting, out along the ground
+    // behind the tucked pelvis
+    const lift = s.leap * 0.7 + g * (s.style === Gait.lope ? 0.25 : 0) + sit * (SIT_PELVIS + SIT_PITCH + 0.8)
+    // a cat curls its tail round to the front when it settles
+    const wrap = this.cat ? Math.max(sit, lie) * side : 0,
+      w = Math.abs(wrap)
+    // lying, the tail runs down to the ground and lies along it to one side
+    const laid = this.cat || this.hare ? 0 : lie * (1 - sit),
+      ls = laid * side
+    // down to the ground by the last joint and flat from there, or angled
+    // so that the tip just reaches it
+    const root = this.rest[I.tail1 * 3 + 1] - sink,
+      L = this.tailLength,
+      reachJoint = root < this.tailJoint * L,
+      fall = Math.asin(clamp(root / ((reachJoint ? this.tailJoint : 1) * L), 0, 1)),
+      level = reachJoint ? laid * fall : 0
+    this.turn(
+      I.tail1,
+      lift * (1 - w) + sit * w * 1.2 + lie * w * 0.25 + laid * (this.tailDrop - fall),
+      sw * 0.6 * (1 - w) * (1 - laid) + wrap * 1.4 + ls * 0.35,
+      -ls * 0.45
+    )
     this.fk(I.tail1)
-    this.turn(I.tail2, -lift * 0.3, sw * 0.5, sw * 0.5)
+    this.turn(
+      I.tail2,
+      lift * 0.3 * (1 - w) - w * 0.15,
+      sw * 0.5 * (1 - w) * (1 - laid) + wrap * 1.2 + ls * 0.45,
+      sw * 0.5 * (1 - w) * (1 - laid)
+    )
     this.fk(I.tail2)
-    this.turn(I.tail3, 0, sw * 0.4, sw * 0.4)
+    this.turn(I.tail3, -w * 0.1 + level * 0.9, sw * 0.4 * (1 - w) * (1 - laid) + wrap * 1.2 + ls * 0.9, 0)
     this.fk(I.tail3)
+    // settled, the tail is laid by geometry: down to the ground by the
+    // shortest way, then along it to one side, a cat's round to the front
+    const lay = Math.max(laid, w)
+    if (lay > 0.01) this.layTail(lay, side)
     // legs
     const narrow = s.style === Gait.trot ? 1 - 0.35 * g : 1
     for (let leg = 0; leg < 4; leg++) {
@@ -496,6 +625,7 @@ export class BeastRig {
         fo = front ? 0 : 3
       const q = frac(phase + G.phase[leg])
       const duty = G.duty
+      const shift = (front ? G.fore : G.hind) * h
       let dz: number, lift2: number, fold: number
       const A = duty * cycle
       if (q < duty) {
@@ -507,13 +637,30 @@ export class BeastRig {
         const u = (q - duty) / (1 - duty)
         dz = A * (-0.5 + smooth(u))
         lift2 = G.lift * h * Math.sin(Math.PI * u)
+        if (hop && !front) {
+          // the hind legs trail stretched out behind after the push
+          dz -= 1.1 * h * bump(u, 0, 0.75) * (1 - u)
+          lift2 *= 0.4 + 0.6 * u
+        }
         fold = Math.sin(Math.PI * Math.min(1, u * 1.15))
       }
-      dz *= g
+      dz = (dz + shift) * g
       lift2 *= g
       fold *= g
       // grazing: one fore foot forward
       if (front && s.graze && d === (s.seed % 3 < 1.5 ? 1 : -1)) dz += s.graze * 0.12 * h * up
+      const bones = LEGS[leg],
+        scap = bones[0],
+        top = bones[1],
+        mid = bones[2],
+        low = bones[3],
+        toe = bones[4]
+      if (front) {
+        // the shoulder blade swings with the leg
+        this.turn(scap, (-dz / Math.max(cycle, 1e-3)) * 0.25 * g, 0, 0)
+        this.fk(scap)
+      }
+      this.fk(top)
       let fx = d * f[fo] * narrow,
         fy = lift2,
         fz = f[fo + 2] + dz
@@ -521,6 +668,11 @@ export class BeastRig {
       if (front) {
         cannonTurn = fold * 1.5
         pastern = fold * 0.9
+      } else if (hop) {
+        // the heel comes up as the hind foot pushes off, the foot lands flat
+        const u = q < duty ? q / duty : 1 - (q - duty) / (1 - duty)
+        cannonTurn = 0.9 * u * u * hop
+        pastern = 0
       } else {
         cannonTurn = -fold * 0.45 + (dz / Math.max(cycle, 1e-3)) * -0.4
         pastern = fold * 0.9
@@ -540,7 +692,20 @@ export class BeastRig {
           cannonTurn = mix(cannonTurn, -1.45, lie)
           pastern = mix(pastern, 0.3, lie)
         }
-      } else if (lie) {
+      } else if (lie && this.cat) {
+        // a loaf: fore paws tucked back under the chest, hind legs drawn up
+        if (front) {
+          fz = mix(fz, f[fo + 2] - 0.2 * h, lie)
+          fy = mix(fy, 0.02 * h, lie)
+          cannonTurn = mix(cannonTurn, 2.5, lie)
+          pastern = mix(pastern, 1.3, lie)
+        } else {
+          fz = mix(fz, f[fo + 2] + 0.5 * h, lie)
+          fx = mix(fx, d * f[fo] * 1.45, lie)
+          cannonTurn = mix(cannonTurn, -1.4, lie)
+          pastern = mix(pastern, 0.3, lie)
+        }
+      } else if (lie && !this.hare) {
         if (front) {
           fz = mix(fz, f[fo + 2] - 0.3 * h, lie)
           fx = mix(fx, d * f[fo] * 0.8, lie)
@@ -556,27 +721,16 @@ export class BeastRig {
         }
       }
       if (sit) {
-        if (front) fz = mix(fz, f[fo + 2] - 0.1 * h, sit)
+        // fore legs straight down from the shoulder; behind, the hock on the
+        // ground under the hip and the hind paw forward of it
+        if (front) fz = mix(fz, P[top * 3 + 2] + 0.04 * h, sit)
         else {
-          // on the haunches: hind feet forward, the shank flat on the ground
-          fz = mix(fz, f[fo + 2] + 0.22 * h, sit)
-          fx = mix(fx, d * f[fo] * 1.15, sit)
-          cannonTurn = mix(cannonTurn, -1.45, sit)
-          pastern = mix(pastern, 0.3, sit)
+          fz = mix(fz, P[top * 3 + 2] + this.len[low] * 0.95, sit)
+          fx = mix(fx, d * f[fo] * 1.1, sit)
+          cannonTurn = mix(cannonTurn, -1.4, sit)
+          pastern = mix(pastern, 0.25, sit)
         }
       }
-      const bones = LEGS[leg],
-        scap = bones[0],
-        top = bones[1],
-        mid = bones[2],
-        low = bones[3],
-        toe = bones[4]
-      if (front) {
-        // the shoulder blade swings with the leg
-        this.turn(scap, (-dz / Math.max(cycle, 1e-3)) * 0.25 * g, 0, 0)
-        this.fk(scap)
-        this.fk(top)
-      } else this.fk(top)
       const r = this.rest
       // pastern: from the ground point up to the fetlock, folded in a swing
       let px = r[toe * 3] - d * f[fo],
@@ -655,7 +809,8 @@ export class BeastRig {
         y = R[b * 4 + 1],
         z = R[b * 4 + 2],
         w = R[b * 4 + 3],
-        k = b >= 7 && b <= 10 ? big : 1
+        kp = b >= 7 && b <= 10 ? big : 1,
+        k = b === 9 || b === 10 ? kp * s.ears : kp
       // rotation matrix of the bone
       const m00 = 1 - 2 * (y * y + z * z),
         m01 = 2 * (x * y - z * w),
@@ -669,9 +824,9 @@ export class BeastRig {
       const rx = r[b * 3],
         ry = r[b * 3 + 1],
         rz = r[b * 3 + 2]
-      const px = k === 1 ? P[b * 3] : hx + (P[b * 3] - hx) * k,
-        py = k === 1 ? P[b * 3 + 1] : hy + (P[b * 3 + 1] - hy) * k,
-        pz = k === 1 ? P[b * 3 + 2] : hz + (P[b * 3 + 2] - hz) * k
+      const px = kp === 1 ? P[b * 3] : hx + (P[b * 3] - hx) * kp,
+        py = kp === 1 ? P[b * 3 + 1] : hy + (P[b * 3 + 1] - hy) * kp,
+        pz = kp === 1 ? P[b * 3 + 2] : hz + (P[b * 3 + 2] - hz) * kp
       const tx = px - k * (m00 * rx + m01 * ry + m02 * rz),
         ty = py - k * (m10 * rx + m11 * ry + m12 * rz),
         tz = pz - k * (m20 * rx + m21 * ry + m22 * rz)

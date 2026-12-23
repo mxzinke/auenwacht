@@ -9,7 +9,8 @@ import xatlas
 
 class Piece:
     """Triangles with one bone set per vertex and a tag: 0 hide, 1 eye,
-    2 horn, 3 hoof, 4 ear, 5 card, 6 inner ear, 7 nose."""
+    2 horn, 3 hoof, 4 ear, 5 card, 6 inner ear, 7 nose, 8 card that goes
+    with the horns (a stag's mane)."""
 
     def __init__(self, V, F, W, tag, N=None, uv=None):
         self.V, self.F, self.W, self.tag, self.N, self.uv = V, F, W, tag, N, uv
@@ -122,7 +123,7 @@ def tube(path, radii, sides=8, cap=True, flat=1.0):
     return V, np.array(F)
 
 
-def leaf(base, along, side, length, width, cup, thick, rows=6, cols=5, tip=0.85, curl=0.0, tri=False):
+def leaf(base, along, side, length, width, cup, thick, rows=6, cols=5, tip=0.85, curl=0.0, tri=False, spoon=False):
     """A cupped ear: outer back and inner front, closed at the rim.
     Returns V, F and a flag per vertex for the inner face."""
     along = along / np.linalg.norm(along)
@@ -136,6 +137,8 @@ def leaf(base, along, side, length, width, cup, thick, rows=6, cols=5, tip=0.85,
         w = width * np.sin(np.pi * min(1, t * 0.95 + 0.05) ** tip) * (1 - 0.25 * t)
         if tri:  # pricked ears: broad at the root
             w = width * (1 - t) ** tip * (0.8 + 0.2 * np.sin(np.pi * t))
+        if spoon:  # hare: narrow root, widest past the middle, a round end
+            w = width * (0.45 + 0.55 * np.sin(np.pi * 0.5 * min(1, t / 0.62))) * np.sqrt(max(0.0, 1 - max(0.0, (t - 0.62) / 0.38) ** 2))
         for j in range(cols + 1):
             v = j / cols * 2 - 1
             x = v * w
@@ -229,7 +232,7 @@ def tufts(body, names, cards):
                         cd["width"], cd.get("bend", 0.0))
         W = np.repeat(body.influence(root[None], names, body.heads), len(V), 0)
         N = np.repeat(body.gradient(root[None]), len(V), 0)
-        p = Piece(V, F, W, np.full(len(V), 5), N, uv)
+        p = Piece(V, F, W, np.full(len(V), cd.get("tag", 5)), N, uv)
         p.variant = np.full(len(V), cd.get("variant", 0))
         out.append(p)
     return out

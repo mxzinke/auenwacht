@@ -17,8 +17,8 @@ H = {
     "jaw": (0, 1.1, 1.13),
     "ear_l": (0.1, 1.24, 1.08),
     "tail1": (0, 1.27, -0.8),
-    "tail2": (0, 1.08, -0.86),
-    "tail3": (0, 0.78, -0.88),
+    "tail2": (0, 1.1, -0.865),
+    "tail3": (0, 0.8, -0.885),
     "thigh_l": (0.19, 1.02, -0.6),
     "shin_l": (0.23, 0.64, -0.42),
     "hock_l": (0.16, 0.47, -0.7),
@@ -171,9 +171,11 @@ def paint(c):
     # where white may show: always on the face, belly, udder, legs, switch,
     # in blotches over the body; the threshold per cow picks how much
     face = smoothstep(0.0, 0.25, c.w("head", "jaw"))
-    belly = smoothstep(0.8, 0.55, P[:, 1]) * (1 - c.w("upper_", "thigh_") * 0.6)
+    belly = smoothstep(0.88, 0.42, P[:, 1]) * (1 - c.w("upper_", "thigh_") * 0.6)
     blot = fbm(P * np.array([1, 1.3, 1]), 2.2, 4, 7)
-    white = np.clip(0.3 + 0.9 * face + 0.5 * belly + 0.55 * legs + 2.4 * (blot - 0.5), 0, 1)
+    # the edges feathered by the lie of the hair rather than cut
+    feather = 0.16 * (fbm(P * np.array([1, 2.5, 1]), 34.0, 2, 9) - 0.5)
+    white = np.clip(0.3 + 0.9 * face + 0.5 * belly + 0.55 * legs + 2.0 * (blot - 0.5) + feather, 0, 1)
     white *= 1 - 0.75 * c.near((0, 1.1, 1.2), 0.0001)
     # eyes stay red-rimmed: a dark patch round each eye
     ring = c.near((0.125, 1.168, 1.2), 0.05, mirror=True)

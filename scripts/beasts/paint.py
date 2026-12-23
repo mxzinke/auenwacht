@@ -271,7 +271,7 @@ def tuft_strip(spec, S):
 
 def finish(name, spec, body, V, F, W, tag, N, out, bones, cards=None):
     S = spec.get("texture", SIZE)
-    is_card = tag[F[:, 0]] == 5
+    is_card = np.isin(tag[F[:, 0]], (5, 8))
     Fb = F[~is_card]
     vmap, F2, uv = M.unwrap(V, Fb, S, spec.get("padding", 3))
     # body charts above the strip of tufts
@@ -288,7 +288,7 @@ def finish(name, spec, body, V, F, W, tag, N, out, bones, cards=None):
         F2 = np.vstack([F2, remap[F[is_card]]])
     V2, W2, T2, N2 = V[vmap], W[vmap], tag[vmap], N[vmap]
     print(name, "unwrapped", len(V2), "vertices", len(F2), "tris")
-    body_faces = T2[F2[:, 0]] != 5
+    body_faces = ~np.isin(T2[F2[:, 0]], (5, 8))
     idx = np.where(body_faces)[0]
     tid, bary = rasterise(uv, F2[idx], S)
     tid = np.where(tid >= 0, idx[np.maximum(tid, 0)], -1)
@@ -328,6 +328,15 @@ def finish(name, spec, body, V, F, W, tag, N, out, bones, cards=None):
         R, rim, lt = locks(P, Nh, fur.get("lock", 0.03))
         twist = np.sin(rim * 9 + lt * 3 + np.arctan2(np.einsum("ij,ij->i", R, B), np.einsum("ij,ij->i", R, G)) * 2)
         ls = 1 + 0.08 * lt + 0.05 * twist * (1 - rim) - 0.26 * rim**3
+        if "clump" in fur:
+            # the locks gather in bigger irregular tufts: each its own shade,
+            # parted by dark creases; the curls inside them quieter
+            ls = 1 + (ls - 1) * 0.6
+            warp = np.stack([fbm(P, 16.0, 2, 21 + i) for i in range(3)], 1) - 0.5
+            Rc, rc, tc = locks(P + warp * fur["clump"] * 1.2, Nh, fur["clump"], seed=17)
+            ls = ls * (1 + 0.09 * tc - 0.34 * rc**2.2)
+            colour = colour + (tc * wk)[:, None] * np.array([0.025, 0.012, -0.03])
+            Nf = Nf + Rc * (0.9 * rc**1.5 * wk)[:, None]
         colour = colour * (1 + (ls - 1) * wk)[:, None]
         Nf = Nf + (R * (0.75 * rim**1.5)[:, None] + B * (0.12 * twist)[:, None]) * wk[:, None]
     Nf /= np.linalg.norm(Nf, axis=1, keepdims=True)

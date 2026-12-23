@@ -38,6 +38,8 @@ export interface Coat {
   horns?: boolean
   /** drawn this much larger than the model */
   size?: number
+  /** ears drawn this much larger */
+  ears?: number
   /** colourings to pick from by the beast's seed */
   breeds?: { tint: [number, number, number]; white: number }[]
 }
@@ -83,6 +85,7 @@ export const coats: Record<string, Coat> = {
     lum: 1,
     horns: false,
     size: 0.88,
+    ears: 1.2,
     marks: [0.92, 0.88, 0.8],
   },
   hare: { model: 'hare', tint: [1, 1, 1], white: 2, patch: [1, 1, 1], lum: 1 },
@@ -119,10 +122,10 @@ const place = /* glsl */ `
   vTint = texelFetch(uBones, ivec2(${DYE}, beastRow), 0);
   vPatch = texelFetch(uBones, ivec2(${DYE + 1}, beastRow), 0);
   vMark = texelFetch(uBones, ivec2(${DYE + 2}, beastRow), 0);
-  // no horns or antlers on this one: fold them to a point
-  if (aTag > 1.5 && aTag < 2.5 && vMark.a < 0.) transformed = vec3(0.);
+  // no horns or antlers on this one, nor the stag's mane: fold them away
+  if ((aTag > 1.5 && aTag < 2.5 || aTag > 7.5) && vMark.a < 0.) transformed = vec3(0.);
   transformed = (skinM * vec4(transformed, 1.)).xyz;
-  vCard = aTag > 4.5 && aTag < 5.5 ? 1. : 0.;
+  vCard = aTag > 4.5 && aTag < 5.5 || aTag > 7.5 ? 1. : 0.;
   vFade = aFade;
 `
 
@@ -158,17 +161,19 @@ function dress(
             marks = 0.;
           }
           // white where the mask rises above this beast's threshold
-          float white = smoothstep(vTint.a - .05, vTint.a + .05, coat);
+          float white = smoothstep(vTint.a - .07, vTint.a + .07, coat);
           float shade = dot(diffuseColor.rgb, vec3(.3, .59, .11)) / vPatch.a;
           diffuseColor.rgb = mix(diffuseColor.rgb * vTint.rgb, vPatch.rgb * min(shade, 1.6), white);
           diffuseColor.rgb = mix(diffuseColor.rgb, vMark.rgb * (.75 + .5 * min(shade, 1.)), marks);
           diffuseColor.a = 1.;
-          if (!gl_FrontFacing) diffuseColor.rgb *= .8;`
+          if (!gl_FrontFacing && vCard < .5) diffuseColor.rgb *= .8;`
         )
         .replace(
           '#include <normal_fragment_maps>',
           `vec2 nxy = texture2D(normalMap, vNormalMapUv).xy * 2. - 1.;
-          normal = normalize(tbn * vec3(nxy * normalScale, sqrt(max(0., 1. - dot(nxy, nxy)))));`
+          normal = normalize(tbn * vec3(nxy * normalScale, sqrt(max(0., 1. - dot(nxy, nxy)))));
+          // a hair card is lit like the hide at its root from either side
+          if (vCard > .5) normal *= faceDirection;`
         )
         .replace('#include <envmap_fragment>', `#include <envmap_fragment>\n${glow}`)
   }
@@ -332,6 +337,7 @@ export class Beasts {
       k = coat && this.kinds.get(coat.model)
     if (!k) return
     s.scale *= coat.size ?? 1
+    s.ears = coat.ears ?? 1
     const h = k.rig.hip * s.scale
     this.sphere.center.set(s.x, s.y + h, s.z)
     this.sphere.radius = 2.2 * h
