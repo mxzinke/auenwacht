@@ -2,6 +2,7 @@
 //! private LAN listener exists only while a host explicitly has a room open.
 mod chronicle;
 mod updates;
+mod window;
 
 use auenwacht_engine::{
     Command, Game, Landscape, Mode, apply, catalog, configured_with, forecast, founded, landscape,
@@ -126,6 +127,13 @@ fn main() {
             local: Mutex::new(Game::new(Mode::Campaign, Landscape::Aue)),
             room: Mutex::new(None),
         })
+        .setup(|_app| {
+            #[cfg(target_os = "macos")]
+            if let Some(window) = tauri::Manager::get_webview_window(_app, "main") {
+                window::unhurried(&window);
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             chronicle::save_chronicle,
             new_game,
@@ -136,7 +144,9 @@ fn main() {
             host_frame,
             host_close,
             updates::check_edition,
-            updates::adopt_edition
+            updates::adopt_edition,
+            window::leave,
+            window::whole_screen
         ])
         .run(tauri::generate_context!(assets = Pages))
         .expect("Auenwacht konnte nicht gestartet werden");

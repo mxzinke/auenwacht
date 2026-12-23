@@ -2,6 +2,22 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import type { State, Catalog, Command, Land, Mode, Building, Goods, Stake } from './state'
 
 export const desktop = isTauri()
+/** The window of the native game. A browser has its own ways for both. */
+export const frameOf = {
+  shown: false,
+  possible: desktop || (typeof document !== 'undefined' && document.fullscreenEnabled),
+  leave: () => invoke<void>('leave'),
+  async whole(on?: boolean) {
+    if (desktop) this.shown = await invoke<boolean>('whole_screen', { on })
+    else if (on === undefined) this.shown = !!document.fullscreenElement
+    else {
+      if (on) await document.documentElement.requestFullscreen()
+      else await document.exitFullscreen()
+      this.shown = on
+    }
+    return this.shown
+  },
+}
 export interface Host {
   code: string
   urls: string[]

@@ -1,3 +1,4 @@
+import { desktop } from './engine'
 import type { App } from './app'
 import { doors } from './ui/doors'
 import { lineTool, snap } from './ui/field'
@@ -286,6 +287,12 @@ export class Input {
     a.hud.draw()
   }
   private key = (e: KeyboardEvent) => {
+    // A browser fills the screen with F11 by itself, the native window asks here.
+    if (desktop && e.key === 'F11') {
+      e.preventDefault()
+      if (!e.repeat) void this.a.act('full')
+      return
+    }
     if (e.key === 'Escape') {
       e.preventDefault()
       if (!e.repeat && !this.a.busy) this.a.cancel()

@@ -1,4 +1,5 @@
 import type { App } from '../app'
+import { desktop } from '../engine'
 import { nameField } from './names'
 import { landChoice } from './lands'
 import { trialChoice } from './trial'
@@ -29,5 +30,6 @@ export function arrival(a: App) {
       ${action('dialog:lan', 'Zu zweit', 'Zu zweit', 'quiet', false, '')}
       ${action('dialog:restore', 'Chroniken', 'Chroniken', 'quiet', false, '')}
       ${action('dialog:view', 'Einstellungen', 'Einstellungen', 'quiet', false, '')}
+      ${desktop ? action('leave', 'Beenden', 'Beenden', 'quiet', false, '') : ''}
     </nav></section>`
 }

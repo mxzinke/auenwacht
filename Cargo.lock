@@ -94,6 +94,8 @@ version = "0.4.0"
 dependencies = [
  "auenwacht-engine",
  "auenwacht-lan",
+ "objc2",
+ "objc2-foundation",
  "serde_json",
  "tauri",
  "tauri-build",

@@ -2,7 +2,7 @@ import { annotations, books, carry, Ledger, newVolume, shelve } from './chronicl
 import { requestedStory, stories } from './stories'
 import { hearing } from './hearing'
 import { Soundscape, type Mix } from './audio'
-import { LocalGame, LanGame, inRoom, estimate, type Estimate, type Frame, type Match } from './engine'
+import { LocalGame, LanGame, frameOf, inRoom, estimate, type Estimate, type Frame, type Match } from './engine'
 import type { DirectGame, Letter } from './letters'
 import { Edition } from './edition'
 import { Input } from './input'
@@ -974,10 +974,26 @@ export class App {
     if (m !== 'exchange') this.foldLetters()
     this.input.clear()
     if (m === 'menu') this.autosave()
+    if (m === 'view') void frameOf.whole().then(shown => shown !== undefined && this.hud.draw())
     if (m === 'linden') lindenSeen(this)
     this.modal = m
     this.almanac = false
     this.hud.draw()
+  }
+  private mayLose = false
+  /** Close the native window. An unsaved game asks for a second click. */
+  private async quit() {
+    const playing = !this.intro && !this.net && !this.room && this.state.winner === null
+    if (playing && !this.autosave() && !this.mayLose) {
+      this.mayLose = true
+      this.fail('Der Schreiber kann Eure Chronik nicht sichern. Noch einmal, und das Spiel endet trotzdem.')
+      return
+    }
+    this.foldLetters()
+    await this.net?.close().catch(() => {})
+    // Let the page hand its last notes to the disk.
+    await new Promise(done => setTimeout(done, 400))
+    await frameOf.leave()
   }
   private layAside() {
     if (this.modal === 'post') this.modal = null
@@ -1927,6 +1943,9 @@ export class App {
       case 'read-book':
         document.getElementById('book-file')?.click()
         break
+      case 'leave':
+        await this.quit()
+        break
       case 'probe':
         if (this.net) break
         this.autosave()
@@ -2010,8 +2029,7 @@ export class App {
       }
       case 'full':
         try {
-          if (document.fullscreenElement) await document.exitFullscreen()
-          else await document.documentElement.requestFullscreen()
+          await frameOf.whole(!frameOf.shown)
         } catch {
           this.hud.notify('Der Blick lässt sich hier nicht weiter öffnen.', true)
         }

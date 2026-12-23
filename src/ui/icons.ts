@@ -55,6 +55,7 @@ const signs = {
   people:
     '<circle cx="8.5" cy="7" r="3.5"/><path d="M1.5 20v-1a7 6 0 0 1 14 0v1M15 4a3.5 3.5 0 0 1 0 7m2 2a6 5 0 0 1 5 5v2"/>',
   center: '<path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="4"/>',
+  leave: '<path d="M10 3H4v18h6M9 12h12m-5-5 5 5-5 5"/>',
   full: '<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
   home: '<path d="M3 4v17h18V4h-4v4h-3V4h-4v4H7V4zM10 21v-6a2 2 0 0 1 4 0v6"/>',
   aim: '<circle cx="12" cy="12" r="8"/><path d="M12 0v7m0 10v7M0 12h7m10 0h7"/><circle cx="12" cy="12" r="1"/>',

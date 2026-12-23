@@ -4,6 +4,10 @@
 <dict>
   <key>CFBundleDevelopmentRegion</key>
   <string>de</string>
+  <key>LSSupportsGameMode</key>
+  <true/>
+  <key>GCSupportsGameMode</key>
+  <true/>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Auenwacht öffnet auf Euren Wunsch die Tore für einen Gast im selben Haus.</string>
 </dict>

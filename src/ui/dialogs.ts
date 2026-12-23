@@ -13,7 +13,7 @@ import { mapView } from './cartography'
 import { landTitle } from './lands'
 import qr from 'qrcode-generator'
 import type { App } from '../app'
-import { desktop } from '../engine'
+import { desktop, frameOf } from '../engine'
 import { canExchange } from '../letters'
 import { time } from '../state'
 import { action, escape, iconBtn, svg, symbol, toggle, help as info, type Sign } from './icons'
@@ -271,7 +271,7 @@ function settings(a: App) {
     (a.world && 'calm' in a.world
       ? toggle('calm', 'Ruhige Bewegung', 'Trupps schwanken und schwenken weniger.', s.calm)
       : '') +
-    (document.fullscreenEnabled ? toggle('full', 'Vollbild', '', !!document.fullscreenElement) : '')
+    (frameOf.possible ? toggle('full', 'Vollbild', '', frameOf.shown) : '')
   )
 }
 const entry = (act: string, sign: Sign, label: string, note = '') =>
@@ -303,6 +303,7 @@ function menu(a: App) {
     entry('dialog:view', 'menu', 'Einstellungen') +
     (a.edition.ready && !a.net ? entry('dialog:herald', 'spark', 'Neue Ausgabe', 'Liegt bereit') : '') +
     entry('dialog:about', 'info', 'Über das Spiel') +
+    (desktop ? entry('leave', 'leave', 'Spiel beenden') : '') +
     '</nav><p class="fine">' +
     (a.net
       ? 'Der Zweikampf geht derweil weiter.'
