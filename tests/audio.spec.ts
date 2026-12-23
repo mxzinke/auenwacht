@@ -27,7 +27,7 @@ test('Klang · Jede Aufnahme kommt einmal vor, auch an der Grenze keine Wiederho
 })
 
 test('Klang · Ein genervter Räuber bleibt ein Räuber', () => {
-  for (let i = 1; i <= 9; i++) expect(choose('guard', 'bandit', new Set(['raid']), i).trade).toBe('bandit')
+  for (let i = 1; i <= 9; i++) expect(choose('bandit_m', 'bandit', new Set(['raid']), i).trade).toBe('bandit')
 })
 
 test('Klang · Werkzeug, Kran, Übungsplatz und Lager folgen der sichtbaren Arbeit', () => {
