@@ -1,7 +1,8 @@
 /** The book of the steward, illustrated by the running game. Run after
  * npm run wasm. No substitute scene, added models or retouched screens.
- * BROWSER=webkit is the quicker one without a graphics card. CAPTURES sets the destination. Pass individual plate names to select. */
-import { chromium, webkit } from 'playwright'
+ * GPU=<shared object> paints on the real chip. CAPTURES sets the destination. Pass individual plate names to select. */
+import { hardware, software } from './browser.mjs'
+import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -14,12 +15,11 @@ const story = await readFile('docs/chroniken/Die-letzte-Saat.auen', 'utf8')
 await mkdir(folder, { recursive: true })
 const server = await createServer({ server: { host: '127.0.0.1', port: 5198, hmr: false }, logLevel: 'error' })
 await server.listen()
-const browser = await (process.env.BROWSER === 'webkit'
-  ? webkit.launch()
-  : chromium.launch({
-      executablePath: existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined,
-      args: ['--enable-unsafe-swiftshader'],
-    }))
+const browser = await chromium.launch({
+  executablePath: existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined,
+  args: process.env.GPU ? hardware : software,
+  env: { ...process.env, ...(process.env.GPU ? { LD_PRELOAD: process.env.GPU } : {}) },
+})
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   page.setDefaultTimeout(90000)

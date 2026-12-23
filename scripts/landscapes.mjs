@@ -1,4 +1,5 @@
 // The two landscape choices show actual game terrain in the same renderer.
+import { software } from './browser.mjs'
 import { createServer } from 'vite'
 import { chromium } from 'playwright'
 import { writeFile } from 'node:fs/promises'
@@ -7,7 +8,7 @@ const server = await createServer({ server: { port: 5193, host: '127.0.0.1' }, l
 await server.listen()
 const browser = await chromium.launch({
   executablePath: existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined,
-  args: ['--enable-unsafe-swiftshader'],
+  args: software,
 })
 try {
   const page = await browser.newPage({ viewport: { width: 720, height: 340 } })

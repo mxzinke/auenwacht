@@ -17,4 +17,7 @@ export const software = [
   '--enable-unsafe-swiftshader',
   '--ignore-gpu-blocklist',
   '--disable-gpu-watchdog',
+  // The page itself is painted faster without a pretended graphics card.
+  '--disable-accelerated-2d-canvas',
+  '--disable-gpu-rasterization',
 ]

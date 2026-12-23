@@ -1,5 +1,6 @@
 // Render menu miniatures straight from the procedural 3D models. Output is a
 // single optional WebP atlas, reproducible without a modelling application.
+import { software } from './browser.mjs'
 import { createServer } from 'vite'
 import { chromium, webkit } from 'playwright'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -21,7 +22,7 @@ const browser = await (process.env.BROWSER === 'webkit'
   ? webkit.launch()
   : chromium.launch({
       executablePath: existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined,
-      args: ['--enable-unsafe-swiftshader'],
+      args: software,
     }))
 try {
   const page = await browser.newPage()

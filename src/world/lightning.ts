@@ -38,16 +38,16 @@ export class Lightning extends T.Mesh<T.InstancedBufferGeometry, T.ShaderMateria
     super(
       geometry,
       new T.ShaderMaterial({
-        uniforms: { uLight: { value: [0, 0, 0] }, uPixel: { value: 0.001 } },
+        uniforms: { uLight: { value: new T.Vector3() }, uPixel: { value: 0.001 } },
         vertexShader: `
         attribute vec3 from,to,shape;
-        uniform float uLight[${slots}];
+        uniform vec3 uLight;
         uniform float uPixel;
         varying vec2 vCorner;
         varying float vLight;
         void main(){
           int slot=int(shape.z+.5);
-          float light=slot==0?uLight[0]:slot==1?uLight[1]:uLight[2];
+          float light=slot==0?uLight.x:slot==1?uLight.y:uLight.z;
           vCorner=position.xy*2.;
           vec4 a=viewMatrix*vec4(from,1.),b=viewMatrix*vec4(to,1.);
           vec4 eye;
@@ -115,8 +115,7 @@ export class Lightning extends T.Mesh<T.InstancedBufferGeometry, T.ShaderMateria
     }
     // Free the slots of strokes that have faded.
     for (let s = 0; s < slots; s++) if (!strokes.some(k => k.seed === this.seeds[s])) this.seeds[s] = -1
-    const u = this.material.uniforms.uLight.value as number[]
-    for (let s = 0; s < slots; s++) u[s] = this.light[s]
+    this.material.uniforms.uLight.value.fromArray(this.light)
     this.visible = any
   }
   private build(slot: number, stroke: Stroke, end: T.Vector3, level: number) {

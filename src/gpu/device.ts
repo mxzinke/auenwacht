@@ -17,6 +17,9 @@ export interface Card {
   halves: boolean
   /** Paints tile by tile and hides what lies behind by itself. */
   tiles: boolean
+  /** Tests of rules and pages need no picture, and a processor takes minutes
+   * to get ready for one. */
+  blind: boolean
   lost: boolean
 }
 let card: Card | undefined
@@ -53,6 +56,7 @@ async function open(): Promise<Card> {
     timed: has.includes('timestamp-query'),
     halves: has.includes('shader-f16'),
     tiles: /apple|qualcomm|adreno|arm|mali|powervr|img-tec/i.test(name),
+    blind: !!localStorage.getItem('auenwacht.blind'),
     lost: false,
   }
   device.addEventListener('uncapturederror', e =>

@@ -253,7 +253,7 @@ export class Textures {
         queue.copyExternalImageToTexture({ source: pen.getImageData(0, 0, w, h), flipY }, into, [w, h])
       }
     }
-    if (levels > 1) this.shrink(p!)
+    if (levels > 1 && !this.card.blind) this.shrink(p!)
     p!.version = t.version
     t.onUpdate?.(t)
     return p!

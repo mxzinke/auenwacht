@@ -2,6 +2,7 @@
  * node scripts/trailer.mjs <outdir> [shot ...]     (Vite running, see docs/AUSGABEN.md)
  * FPS=30 W=1920 H=1080 Q=royal, STILL=1 writes one picture per second instead of film.
  * GPU=<shared object> is preloaded, as in scripts/gpu.mjs. The cut is scripts/trailer.sh. */
+import { hardware, software } from './browser.mjs'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -17,7 +18,7 @@ const env = process.env,
 await mkdir(out, { recursive: true })
 const browser = await chromium.launch({
   executablePath: env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
-  args: ['--use-angle=gl-egl', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-dev-shm-usage'],
+  args: [...(env.GPU ? hardware : software), '--disable-gpu-vsync', '--disable-dev-shm-usage'],
   env: { ...env, ...(env.GPU ? { LD_PRELOAD: env.GPU } : {}) },
 })
 try {
@@ -60,7 +61,6 @@ try {
         }
         const catalog = await film.sim.catalog(s.land, s.seed)
         const world = (window.world = new World(document.querySelector('#view'), catalog, s, 0, appearance(quality)))
-        world.pace.fixed = true
         await world.paints.decoded
         await world.surfaces?.ready
         await world.people.humans.load()

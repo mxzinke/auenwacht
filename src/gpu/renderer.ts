@@ -172,10 +172,6 @@ export class Renderer {
   private space = 0
   private readonly solid: T.RenderTarget[] = []
 
-  /** Tests of rules and pages need no picture, and a processor takes
-   * minutes to get ready for one. */
-  private readonly blind = typeof localStorage !== 'undefined' && !!localStorage.getItem('auenwacht.blind')
-
   constructor(readonly canvas: HTMLCanvasElement | OffscreenCanvas) {
     this.renew()
   }
@@ -245,6 +241,7 @@ export class Renderer {
   }
   /** Start the current target afresh with this colour. */
   clear(colour?: T.Color, alpha = 0) {
+    if (this.card.blind) return
     this.close()
     this.wipe = true
     this.wiped.copy(colour ?? this.blank)
@@ -380,7 +377,7 @@ export class Renderer {
   /** Paint every pixel of `into` with this recipe, and of the target
    * `beside` it in the same go. */
   sweep(recipe: Recipe, into: T.RenderTarget | null, reads: T.Texture[], values: Values, beside?: T.RenderTarget) {
-    if (this.card.lost || this.blind) return
+    if (this.card.lost || this.card.blind) return
     if (this.arena.full) this.flush()
     this.label = recipe.name
     this.setRenderTarget(into)
@@ -409,7 +406,7 @@ export class Renderer {
     writes: T.RenderTarget[] = [],
     notes: T.BufferAttribute[] = []
   ) {
-    if (this.card.lost || this.blind) return
+    if (this.card.lost || this.card.blind) return
     if (this.arena.full) this.flush()
     // New contents first: they may have to send off what is written.
     const stores = notes.map(a => this.buffers.stream(a, 'notes'))
@@ -724,7 +721,7 @@ export class Renderer {
     return p.at
   }
   private draw(o: Mesh, g: T.BufferGeometry, m: T.Material, group: T.GeometryGroup | null) {
-    if (this.blind) return
+    if (this.card.blind) return
     if (this.arena.full) this.flush()
     const instanced = o.isInstancedMesh,
       many = g as T.InstancedBufferGeometry
@@ -982,7 +979,7 @@ export class Renderer {
     return Promise.all(waits).then(() => {})
   }
   private ready(o: Mesh, m: T.Material) {
-    if (this.blind) return
+    if (this.card.blind) return
     if (this.arena.full) this.flush()
     const g = o.geometry
     if (!g.attributes.position) return

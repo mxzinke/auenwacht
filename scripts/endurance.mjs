@@ -1,5 +1,6 @@
 // Real Vite app, real Rust/WASM commands, isolated Chromium storage.
 // Usage and interpretation of the counters in docs/LEISTUNG.md.
+import { hardware, software } from './browser.mjs'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { existsSync } from 'node:fs'
@@ -8,7 +9,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
 const mode = process.argv[2] || 'years'
-const modes = ['years', 'old', 'input', 'context', 'reload', 'wear', 'dense', 'pace']
+const modes = ['years', 'old', 'input', 'device', 'reload', 'wear', 'dense', 'pace']
 if (!modes.includes(mode)) throw Error(modes.join(' | '))
 const read = name => readFile(name + '.auen', 'utf8')
 const initial =
@@ -37,19 +38,14 @@ let browser
 try {
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
-    args: [
-      '--enable-unsafe-swiftshader',
-      '--use-angle=swiftshader',
-      '--ignore-gpu-blocklist',
-      '--disable-gpu-compositing',
-      '--enable-precise-memory-info',
-    ],
+    args: [...(process.env.GPU ? hardware : software), '--enable-precise-memory-info'],
+    env: { ...process.env, ...(process.env.GPU ? { LD_PRELOAD: process.env.GPU } : {}) },
   })
   const page = await browser.newPage({
     viewport:
       mode === 'dense'
         ? { width: 900, height: 600 }
-        : { width: mode === 'context' ? 640 : 1280, height: mode === 'context' ? 360 : 800 },
+        : { width: mode === 'device' ? 640 : 1280, height: mode === 'device' ? 360 : 800 },
   })
   const client = await page.context().newCDPSession(page)
   const browserSession = await browser.newBrowserCDPSession()
@@ -59,7 +55,9 @@ try {
     console.error(e)
   })
   page.on('console', m => {
-    if (m.type() === 'error') console.error(m.text().slice(0, 320))
+    if (m.type() !== 'error') return
+    console.error(m.text().slice(0, 700))
+    if (m.text().startsWith('WebGPU:')) errors.push(m.text())
   })
   page.on('crash', () => errors.push('Chromium crash'))
   await page.addInitScript(
@@ -69,34 +67,20 @@ try {
         'auenwacht.settings.1',
         JSON.stringify({ auto: false, quality, sound: false, music: false, mix: { voices: 0 } })
       )
-      const p = WebGL2RenderingContext.prototype,
-        get = p.getParameter
-      p.getParameter = function (id) {
-        return id === this.RENDERER ? 'Endurance' : get.call(this, id)
-      }
-      if (!raster)
-        for (const key of [
-          'clear',
-          'blitFramebuffer',
-          'drawArrays',
-          'drawElements',
-          'drawArraysInstanced',
-          'drawElementsInstanced',
-        ])
-          p[key] = () => {}
-      // A missing deleteBuffer alone does not prove a leak. Count surviving
-      // WebGL wrappers after GC separately from explicit creates minus deletes.
-      const counts = (window.counts = { buffers: 0, textures: 0, programs: 0, frames: 0 })
+      // Rules, memory and pages without any picture.
+      if (!raster) localStorage.setItem('auenwacht.blind', '1')
+      // A missing destroy alone does not prove a leak. Count surviving
+      // wrappers after GC separately from explicit creates minus destroys.
+      const counts = (window.counts = { buffers: 0, textures: 0 })
       const handles = {}
       window.reachable = () => Object.fromEntries(Object.entries(handles).map(([k, read]) => [k, read()]))
-      for (const [what, key] of [
-        ['Buffer', 'buffers'],
-        ['Texture', 'textures'],
-        ['Program', 'programs'],
-        ['Framebuffer', 'frames'],
+      for (const [what, key, made] of [
+        ['Buffer', 'buffers', GPUBuffer.prototype],
+        ['Texture', 'textures', GPUTexture.prototype],
       ]) {
-        const create = p['create' + what],
-          destroy = p['delete' + what],
+        const p = GPUDevice.prototype,
+          create = p['create' + what],
+          { destroy } = made,
           live = new WeakSet()
         let refs = []
         handles[key] = () => {
@@ -105,16 +89,14 @@ try {
         }
         p['create' + what] = function (...args) {
           const result = create.apply(this, args)
-          if (result) {
-            counts[key]++
-            live.add(result)
-            refs.push(new WeakRef(result))
-          }
+          counts[key]++
+          live.add(result)
+          refs.push(new WeakRef(result))
           return result
         }
-        p['delete' + what] = function (object) {
-          if (live.delete(object)) counts[key]--
-          return destroy.call(this, object)
+        made.destroy = function () {
+          if (live.delete(this)) counts[key]--
+          return destroy.call(this)
         }
       }
       window.tasks = { max: 0, n: 0 }
@@ -196,15 +178,14 @@ try {
         retired: window.previousWorlds.filter(w => w.deref()).length,
         ...info.memory,
         programs: info.programs.length,
-        gl: counts,
+        gpu: counts,
         reachable: reachable(),
         nodes: document.querySelectorAll('*').length,
         events,
         tasks,
       }
       window.tasks = { max: 0, n: 0 }
-      if (!world.gardener || world.pass.software || world.renderer.getContext().isContextLost())
-        throw Error('Grafikpfad')
+      if (!world.gardener || world.renderer.card.lost) throw Error('Grafikpfad')
       return row
     })
     await report({ label, main, worker, dom, ...stats, ...extra })
@@ -214,29 +195,31 @@ try {
     await client.send('Profiler.enable')
     await client.send('Profiler.start')
     await page.addInitScript(() => {
-      window.startup = { gl: {}, long: [], progress: [] }
+      window.startup = { gpu: {}, long: [], progress: [] }
       new PerformanceObserver(list => {
         for (const t of list.getEntries()) startup.long.push([Math.round(t.startTime), Math.round(t.duration)])
       }).observe({ type: 'longtask' })
-      const gl = WebGL2RenderingContext.prototype
-      for (const name of [
-        'compileShader',
-        'linkProgram',
-        'getProgramParameter',
-        'getShaderParameter',
-        'getUniformLocation',
-        'texImage2D',
-        'texSubImage2D',
-        'bufferData',
-        'bufferSubData',
-        'generateMipmap',
-        'texStorage2D',
+      for (const [owner, name] of [
+        ...[
+          'createShaderModule',
+          'createRenderPipeline',
+          'createRenderPipelineAsync',
+          'createComputePipeline',
+          'createComputePipelineAsync',
+          'createBindGroup',
+          'createTexture',
+          'createBuffer',
+        ].map(name => [GPUDevice.prototype, name]),
+        ...['writeBuffer', 'writeTexture', 'copyExternalImageToTexture', 'submit'].map(name => [
+          GPUQueue.prototype,
+          name,
+        ]),
       ]) {
-        const original = gl[name]
-        gl[name] = function (...args) {
+        const original = owner[name]
+        owner[name] = function (...args) {
           const start = performance.now()
           const value = original.apply(this, args)
-          const item = (startup.gl[name] ??= { n: 0, ms: 0, max: 0 })
+          const item = (startup.gpu[name] ??= { n: 0, ms: 0, max: 0 })
           const time = performance.now() - start
           item.n++
           item.ms += time
@@ -258,8 +241,7 @@ try {
     const timings = await page.evaluate(() => {
       const previous = window.startup
       previous.end = performance.now()
-      previous.parallel = !!world.renderer.getContext().getExtension('KHR_parallel_shader_compile')
-      window.startup = { gl: {}, long: [], progress: [] }
+      window.startup = { gpu: {}, long: [], progress: [] }
       return previous
     })
     await writeFile(out + '.' + stage + '.json', JSON.stringify(timings, null, 2))
@@ -458,7 +440,7 @@ try {
       assert.equal(rows.at(-1).retired, 0, 'Alte Welt noch erreichbar')
       await advance(1)
     }
-  } else if (mode === 'context') {
+  } else if (mode === 'device') {
     async function picture(stage) {
       if (process.env.RASTER !== '1') return
       const png = await page.evaluate(
@@ -468,18 +450,9 @@ try {
             world.render = function (...args) {
               world.render = draw
               draw.apply(this, args)
-              const gl = this.renderer.getContext()
-              const pixels = new Uint8Array(64 * 64 * 4)
-              gl.readPixels(
-                (gl.drawingBufferWidth - 64) >> 1,
-                (gl.drawingBufferHeight - 64) >> 1,
-                64,
-                64,
-                gl.RGBA,
-                gl.UNSIGNED_BYTE,
-                pixels
-              )
-              const green = pixels.filter((_, i) => i % 4 === 1)
+              const small = new OffscreenCanvas(64, 64).getContext('2d')
+              small.drawImage(this.canvas, 0, 0, 64, 64)
+              const green = small.getImageData(0, 0, 64, 64).data.filter((_, i) => i % 4 === 1)
               if (Math.max(...green) - Math.min(...green) < 8) return reject(Error('Leeres Bild'))
               resolve(this.canvas.toDataURL().split(',')[1])
             }
@@ -494,10 +467,15 @@ try {
     await settle()
     await picture('before')
     const tick = await page.evaluate(() => {
-      const ext = world.renderer.getContext().getExtension('WEBGL_lose_context')
-      if (!ext) throw Error('WEBGL_lose_context fehlt')
-      window.loss = ext
-      loss.loseContext()
+      const { requestAdapter } = GPU.prototype
+      window.loss = {}
+      const free = new Promise(done => (loss.restore = done))
+      // The driver only comes back when we say so.
+      GPU.prototype.requestAdapter = async function (...args) {
+        await free
+        return requestAdapter.apply(this, args)
+      }
+      world.renderer.card.device.destroy()
       return game.state.tick
     })
     await page.waitForFunction(() => game.graphicsLost && !document.querySelector('#splash').hidden)
@@ -513,35 +491,27 @@ try {
         game.accept(await game.local.frame(10))
       }, tick)
     } else {
-      await page.evaluate(() => loss.restoreContext())
+      await page.evaluate(() => loss.restore())
       await settle()
       await page.evaluate(async tick => {
         if (!window.loss || game.state.tick !== tick || !document.querySelector('#splash').hidden)
-          throw Error('Kontext nicht wiederhergestellt')
+          throw Error('Grafik nicht wiederhergestellt')
         await advance(10)
       }, tick)
     }
     await settle()
-    // The first frames let go of handles from the lost context. That does
-    // nothing but raise the error flag. Anything after them is a real fault.
-    await page.evaluate(() => {
-      const gl = world.renderer.getContext()
-      while (gl.getError() && !gl.isContextLost());
-      game.stillLife = ''
-    })
+    await page.evaluate(() => (game.stillLife = ''))
     await settle()
     await picture('after')
     await report(
       await page.evaluate(() => ({
         tick: game.state.tick,
-        gl: world.renderer.getContext().getError(),
         calls: world.renderer.info.render.calls,
         programs: world.renderer.info.programs.length,
       }))
     )
     assert.equal(rows.at(-1).tick, tick + 10)
-    assert.equal(rows.at(-1).gl, 0)
-    assert.ok(rows.at(-1).calls > 0)
+    if (process.env.RASTER === '1') assert.ok(rows.at(-1).calls > 0)
   } else if (mode === 'pace') {
     // Advance only the setup. The actual season boundary, save and frames
     // use the ordinary timer. Exclude Three's entire renderer traversal.
