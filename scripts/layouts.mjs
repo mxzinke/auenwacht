@@ -125,7 +125,8 @@ function inspect(touch) {
       found.push(['zu klein', label(e), Math.round(r.width) + '×' + Math.round(r.height)])
   }
   for (const e of root.querySelectorAll('b,p,span,small,h1,h2,h3,button,td,th,label')) {
-    if (!seen(e) || !e.textContent.trim() || e.closest('svg')) continue
+    // Names on the map and marks on a leaf hang beside their sign on purpose.
+    if (!seen(e) || !e.textContent.trim() || e.closest('svg') || e.matches('.cartouche, .leaf')) continue
     const s = getComputedStyle(e)
     if (s.display !== 'inline' && e.scrollWidth > e.clientWidth + 2)
       found.push([
