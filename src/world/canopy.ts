@@ -195,6 +195,8 @@ export class FloraPaint {
   readonly leaf = { value: new T.Vector4(-1, -1, 0, 0) }
   private readonly speck = speckle()
   readonly depth: T.MeshDepthMaterial
+  /** Depth of the leaves as the eye sees them, drawn ahead of their colour. */
+  readonly first: T.MeshDepthMaterial
   readonly simple = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   readonly meadow = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   private readonly bark = barkMap()
@@ -282,9 +284,16 @@ export class FloraPaint {
       alphaTest: 0.47,
       side: T.DoubleSide,
     })
-    for (const paint of [this.leaves, this.depth]) {
-      const shadow = paint === this.depth
-      paint.customProgramCacheKey = () => (shadow ? 'bough-shadow' : 'bough-colour')
+    this.first = this.depth.clone()
+    this.first.alphaTest = this.leaves.alphaTest
+    this.first.colorWrite = false
+    this.first.polygonOffset = true
+    this.first.polygonOffsetFactor = 0.5
+    this.first.polygonOffsetUnits = 2
+    for (const paint of [this.leaves, this.depth, this.first]) {
+      const shadow = paint !== this.leaves,
+        seen = paint !== this.depth
+      paint.customProgramCacheKey = () => (!shadow ? 'bough-colour' : seen ? 'bough-first' : 'bough-shadow')
       paint.onBeforeCompile = shader => {
         shader.uniforms.uBranches = { value: this.twigs }
         shader.uniforms.uBark = { value: this.bark }
@@ -294,12 +303,12 @@ export class FloraPaint {
         shader.uniforms.uWind = this.wind
         shader.uniforms.uLeaf = this.leaf
         shader.uniforms.uSpeck = { value: this.speck }
-        if (!shadow) shader.uniforms.uFocus = this.focus
+        if (seen) shader.uniforms.uFocus = this.focus
         shader.vertexShader =
           foliage +
           gustField +
-          (shadow ? '' : 'uniform float uFocus;\n') +
-          shader.vertexShader.replace('#include <begin_vertex>', bend + (shadow ? '' : clearSight))
+          (seen ? 'uniform float uFocus;\n' : '') +
+          shader.vertexShader.replace('#include <begin_vertex>', bend + (seen ? clearSight : ''))
         shader.fragmentShader =
           (shadow ? '' : '#define BOUGH_COLOUR\n') +
           foliage +
@@ -309,6 +318,16 @@ export class FloraPaint {
             : shader.fragmentShader
                 .replace('#include <map_fragment>', sampleSpray)
                 .replace('#include <color_fragment>', '#include <color_fragment>\n' + seasons))
+        // Depth alone needs to know where a leaf ends, and nothing else.
+        if (shadow)
+          shader.fragmentShader =
+            foliage +
+            `uniform sampler2D map,uBranches;uniform float uReady;varying vec2 vMapUv;
+            void main(){
+              if(vCluster>1.5&&uReady>.5){if(texture2D(uBranches,vSpray${seen ? ',-.8' : ''}).a<${paint.alphaTest.toFixed(3)})discard;}
+              else if(vCluster>-.5&&texture2D(map,vMapUv).a<${paint.alphaTest.toFixed(3)})discard;
+              gl_FragColor=vec4(1.);
+            }`
         if (!shadow)
           shader.fragmentShader = shader.fragmentShader
             .replace('#include <lights_lambert_pars_fragment>', translucent.replace('LEAF', 'vCluster>.5&&!gone'))
@@ -330,6 +349,7 @@ export class FloraPaint {
     this.twigs.dispose()
     this.leaves.dispose()
     this.depth.dispose()
+    this.first.dispose()
     this.simple.dispose()
     this.meadow.dispose()
   }

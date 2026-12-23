@@ -501,6 +501,7 @@ export class World {
     this.scene.add(this.patches, this.horizon, this.terrainWater, this.structures)
     this.scene.matrixWorldAutoUpdate = false
     this.pass.bodies = this.structures
+    this.pass.leaves = this.paints.first
     if (!prepared) this.refresh(state)
     this.resize()
   }
@@ -2034,6 +2035,7 @@ export class World {
       this.shade.touch()
     }
     for (const o of [this.snowfield, this.drift, this.motes, this.bolts, this.eaves]) o.updateMatrixWorld()
+    this.pass.crowns = this.flora
     this.pass.marks = this.people.outlined
     this.pass.render(this.scene, this.camera, this.view.distance, this.detail, navigating, this.sun)
   }

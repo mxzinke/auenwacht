@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { actorLayer, bodyLayer, eyeLayer, occluderLayer } from './visibility'
+import { actorLayer, bodyLayer, crownLayer, eyeLayer, occluderLayer } from './visibility'
 import { InkWindow } from './inkWindow'
 import { line, shared as inkShared } from './outline'
 import { skyDome, type Air } from './air'
@@ -528,6 +528,9 @@ export class Composite {
   first?: T.Material
   /** The group of everything built, the only one with such houses. */
   bodies?: T.Object3D
+  /** The woods, and the paint for the depth of their leaves. */
+  crowns?: T.Object3D
+  leaves?: T.Material
   private readonly shell = new T.Scene()
   private prime(scene: T.Scene, camera: T.PerspectiveCamera) {
     const { mask } = camera.layers
@@ -536,6 +539,12 @@ export class Composite {
     this.shell.overrideMaterial = this.first!
     camera.layers.set(bodyLayer)
     this.r.render(this.shell, camera)
+    if (this.crowns && this.leaves) {
+      this.shell.children = [this.crowns]
+      this.shell.overrideMaterial = this.leaves
+      camera.layers.set(crownLayer)
+      this.r.render(this.shell, camera)
+    }
     camera.layers.mask = mask
   }
   private actors(scene: T.Scene, camera: T.PerspectiveCamera) {

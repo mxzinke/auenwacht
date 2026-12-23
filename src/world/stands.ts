@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { Point } from '../state'
 import { strip, restore } from './transfer'
 import type { Level } from './quality'
-import { classifySphere, eyeLayer, mirrorLayer, occluderLayer, sunLayer } from './visibility'
+import { classifySphere, crownLayer, eyeLayer, mirrorLayer, occluderLayer, sunLayer } from './visibility'
 
 export type Instance = {
   tile: number | string
@@ -76,7 +76,8 @@ class Batch {
     mat: T.Material,
     layer: number,
     depth?: T.Material,
-    solid = false
+    solid = false,
+    crown = false
   ) {
     const shadow = layer === sunLayer
     this.mesh = new T.InstancedMesh(geo, mat, 0)
@@ -85,6 +86,7 @@ class Batch {
     this.mesh.receiveShadow = !shadow
     this.mesh.layers.set(layer)
     if (solid) this.mesh.layers.enable(occluderLayer)
+    if (crown) this.mesh.layers.enable(crownLayer)
     this.mesh.frustumCulled = false
     if (shadow && depth) this.mesh.customDepthMaterial = depth
     parent.add(this.mesh)
@@ -191,13 +193,13 @@ export class Stand {
     const { geometry, distant, material, casts } = batch
     this.trees = crown
     this.nearby = batch.nearby
-    this.near = new Batch(parent, geometry, material, eyeLayer, undefined, solid && !distant)
+    this.near = new Batch(parent, geometry, material, eyeLayer, undefined, solid && !distant, !!depth)
     // Near trees hide companies with their plain distant model: a fraction
     // of the leaves, drawn only into the solid depth (outline.ts).
     if (solid && distant) this.proxy = new Batch(parent, distant, material, occluderLayer)
     this.reflection = new Batch(parent, geometry, material, mirrorLayer)
     if (distant) {
-      this.far = new Batch(parent, distant, material, eyeLayer, undefined, solid)
+      this.far = new Batch(parent, distant, material, eyeLayer, undefined, solid, !!depth)
       this.diffuse = new Batch(parent, distant, material, mirrorLayer)
     }
     if (casts) {
