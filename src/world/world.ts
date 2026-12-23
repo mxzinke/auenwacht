@@ -518,7 +518,7 @@ export class World {
       // their lit atlas texels, without a second submission per house.
       if (Array.isArray(model.material)) {
         if (!this.detail.craft) model.material = this.material
-        else if (this.detail.craft === 1) group.windows = model.material
+        else group.windows = model.material
       }
     }
     // Companies behind a house or a wall keep a thin outline.
