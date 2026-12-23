@@ -16,6 +16,14 @@ export function grade(settings: Detail) {
   return dials.every(key => settings[key] === settings.clarity) ? grades[settings.clarity] : null
 }
 
+/** The same people, beasts, trees and houses on every grade: „Schlicht“ saves
+ * pixels, light and reflections, never the look. Only machines that paint in
+ * software keep the plainest models. */
+export function furnished(d: Detail, software: boolean): Detail {
+  const least = (level: Level) => (software ? level : (Math.max(1, level) as Level))
+  return { ...d, craft: least(d.craft), flora: least(d.flora) }
+}
+
 /** Pixels of the screen (`ratio`), always as many as it has, and the part of
  * each side that is really drawn (`scale`). The rest is gathered over time,
  * see temporal.ts. Only very large displays get less than their own size.

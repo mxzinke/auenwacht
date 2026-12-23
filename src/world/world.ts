@@ -49,7 +49,7 @@ import { Roofline } from './roofline'
 import { Ruts } from './sward'
 import { Snowfield } from './snowfield'
 import { Eaves } from './eaves'
-import { resolution, type Detail } from './quality'
+import { furnished, resolution, type Detail } from './quality'
 import { Pace } from './pace'
 export const nearestView = 4.25
 export type Hit =
@@ -338,6 +338,7 @@ export class World {
     const air = ink?.air ?? new Air()
     await pause()
     const screen = display(canvas, air)
+    detail = furnished(detail, screen.pass.software)
     progress(2, 'Die Landschaft entsteht')
     const result = firstLandscape(state, catalog, detail, screen.pass.software, progress)
     await pause()
@@ -419,7 +420,6 @@ export class World {
     prepared?: Prepared
   ) {
     this.canvas = canvas
-    this.detail = detail
     this.side = side
     this.posts = catalog.posts
     this.ink = prepared?.ink ?? palette(new Air())
@@ -438,6 +438,7 @@ export class World {
     const screen = prepared?.screen ?? display(canvas, this.air)
     this.renderer = screen.renderer
     this.pass = screen.pass
+    this.detail = furnished(detail, this.pass.software)
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = T.PCFShadowMap
     this.renderer.shadowMap.autoUpdate = false
@@ -459,7 +460,7 @@ export class World {
     this.goal = { ...this.view }
     this.landscape = prepared?.land ?? new Land(catalog, state, this.pass.software)
     this.landscape.air = this.air
-    this.ruts = new Ruts(this.pass.software || !this.detail.flora ? 1024 : 2048)
+    this.ruts = new Ruts(this.pass.software || !detail.flora ? 1024 : 2048)
     this.snowfield = new Snowfield(this.landscape)
     this.scene.add(this.snowfield)
     this.air.uniforms.uRuts.value = this.ruts.texture
@@ -1349,7 +1350,7 @@ export class World {
   }
   setQuality(q: Detail, state: State) {
     this.stopGardener()
-    this.detail = q
+    this.detail = furnished(q, this.pass.software)
     this.applyDetail()
     this.refresh(state)
     if (this.catalog) this.beginGardening(state, this.catalog)
