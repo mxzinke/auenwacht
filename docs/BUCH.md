@@ -109,9 +109,9 @@ Große Bauten wachsen in Abschnitten: die Kirche in drei, das Münster in fünf.
 | --- | --- | --- | --- |
 | Speerträger | nichts Besonderes | Reiter | Schwerter |
 | Bogenschützen | Schmiede | leichtes Fußvolk | Schilde |
-| Schwertknechte | Übungsplatz, 1 Schwerter | alles Fußvolk | Hellebarden, Reiter |
-| Hellebardiere | Übungsplatz, 1 Hellebarden | Reiter, Rüstungen, Schwertknechte | Pfeile und Bolzen |
-| Armbrustschützen | Übungsplatz, 1 Armbrüste | Rüstungen, auch auf Türmen | Reiter, langsames Laden |
+| Schwertknechte | Übungsplatz, ein Schwert | alles Fußvolk | Hellebarden, Reiter |
+| Hellebardiere | Übungsplatz, eine Hellebarde | Reiter, Rüstungen, Schwertknechte | Pfeile und Bolzen |
+| Armbrustschützen | Übungsplatz, eine Armbrust | Rüstungen, auch auf Türmen | Reiter, langsames Laden |
 | Lanzenreiter | Marstall, Schmiede | Schützen und Büchsen | Speere, Hellebarden |
 | Steinbüchse | Schmiede, 6 Kupfer | dichte Haufen, Mauern | jeden, der nahe herankommt |
 
