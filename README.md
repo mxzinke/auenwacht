@@ -27,6 +27,8 @@ Kein Konto, keine Installation. Die Browserfassung lässt sich als App ablegen u
 | ![Abendlicht spiegelt sich im See](docs/see.jpg) | ![Das Dorf im Schnee](docs/winter.jpg) |
 | **Nacht über der Burg** | **Am Markt** |
 | ![Laternen und helle Fenster bei Nacht](docs/nacht.jpg) | ![Marktstände, Brunnen und Mühle aus der Nähe](docs/markt.jpg) |
+| **Schafe auf der Weide** | **Wölfe in einem harten Winter** |
+| ![Schafe und Hütehund neben dem Kornfeld](docs/weide.jpg) | ![Ein Rudel zieht am verschneiten Dorf vorbei](docs/woelfe.jpg) |
 
 ## Loslegen
 

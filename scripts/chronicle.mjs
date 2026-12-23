@@ -1,7 +1,7 @@
 /** The book of the steward, illustrated by the running game. Run after
  * npm run wasm. No substitute scene, added models or retouched screens.
- * CAPTURES sets the destination. Pass individual plate names to select. */
-import { chromium } from 'playwright'
+ * BROWSER=webkit is the quicker one without a graphics card. CAPTURES sets the destination. Pass individual plate names to select. */
+import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -14,10 +14,12 @@ const story = await readFile('docs/chroniken/Die-letzte-Saat.auen', 'utf8')
 await mkdir(folder, { recursive: true })
 const server = await createServer({ server: { host: '127.0.0.1', port: 5198, hmr: false }, logLevel: 'error' })
 await server.listen()
-const browser = await chromium.launch({
-  executablePath: existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined,
-  args: ['--enable-unsafe-swiftshader'],
-})
+const browser = await (process.env.BROWSER === 'webkit'
+  ? webkit.launch()
+  : chromium.launch({
+      executablePath: existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined,
+      args: ['--enable-unsafe-swiftshader'],
+    }))
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   page.setDefaultTimeout(90000)
@@ -46,6 +48,8 @@ try {
     window.plate = async (name, at, distance, yaw, tilt, angle = 0.694, night = 0, t = 7) => {
       if (names.length && !names.includes(name)) return
       await world.paints.decoded
+      await world.surfaces?.ready
+      await Promise.all([world.people.humans.load(), world.people.fauna.beasts.load()])
       world.lookAt(at, distance)
       Object.assign(world.goal, { yaw, tilt })
       world.updateCamera(0, true)
@@ -53,6 +57,12 @@ try {
       if (interfaceShown) {
         game.paused = false
         game.hud.draw()
+      }
+      // Leaves, glass and mirrors need a few frames to arrive.
+      for (let k = 0; k < 24; k++) {
+        world.actors(game.state, game.state.tick, 0.04, interfaceShown)
+        world.render(t, 0.04, night, null, false, angle)
+        await new Promise(done => setTimeout(done, 20))
       }
       world.actors(game.state, game.state.tick, 0.38, interfaceShown)
       world.render(t, 0.25, night, null, false, angle)
