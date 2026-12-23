@@ -344,6 +344,18 @@ test('Ein einzelner Ladehänger bleibt folgenlos, dauernde Überlast senkt die S
     run(75, dt)
     expect(pace.exhausted).toBe(true)
   }
+  // A display of 120 Hz: a little less is fine, a lot is not, and where it
+  // does not help the picture keeps all its pixels.
+  pace.reset()
+  run(400, 1 / 120)
+  expect(pace.scale).toBe(1)
+  for (let i = 0; i < 900; i++) pace.observe((pace.scale > 0.9 ? [1, 2] : [1])[i % (pace.scale > 0.9 ? 2 : 1)] / 120)
+  expect(pace.scale).toBeGreaterThanOrEqual(0.8)
+  expect(pace.scale).toBeLessThan(1)
+  pace.reset()
+  run(400, 1 / 120)
+  run(900, 1 / 65)
+  expect(pace.scale).toBe(1)
   pace.reset()
   pace.fixed = true
   run(240, 0.04)

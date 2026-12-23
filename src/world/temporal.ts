@@ -57,8 +57,11 @@ void main(){
     mean+=c;square+=c*c;
     low=min(low,s.rgb);high=max(high,s.rgb);
     still=min(still,s.a);
-    float depth=texelFetch(zMap,cell,0).r;
-    if(depth<z){z=depth;front=cell;}
+    // The corners and the middle find every edge as well as all nine.
+    if(((i+j)&1)==0){
+      float depth=texelFetch(zMap,cell,0).r;
+      if(depth<z){z=depth;front=cell;}
+    }
   }
   mean/=9.;
   mediump vec3 wide=1.35*sqrt(max(square/9.-mean*mean,vec3(0.)));
