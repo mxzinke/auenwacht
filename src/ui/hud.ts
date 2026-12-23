@@ -376,6 +376,10 @@ export class Hud {
     this.tip.classList.remove('visible')
     this.tooltipOwner = null
   }
+  /** Nothing is being said right now. Mere reminders wait for that. */
+  get silent() {
+    return !this.toast.classList.contains('visible')
+  }
   notify(message: string, error = false) {
     this.toast.replaceChildren()
     const mark = document.createElement('span')

@@ -7,6 +7,7 @@ import {
   shelve,
   discard,
   keep,
+  copied,
   lastCopy,
   passage,
   recover,
@@ -625,7 +626,7 @@ export class App {
       if (saved) this.savedAt = Date.now()
       else this.warnScribe()
       void keep(raw, this.volume)
-      if (this.unkept > 18000 && !this.reminded) {
+      if (this.unkept > 18000 && !this.reminded && !this.modal && this.hud.silent) {
         this.reminded = true
         this.hud.notify('Diese Chronik liegt nur in Eurem Browser. Im Menü könnt Ihr sie als Datei sichern.')
       }
@@ -668,7 +669,11 @@ export class App {
     try {
       if (!file.size || file.size > 2_000_000) throw Error()
       const raw = await file.text()
-      if (this.modal === 'restore' && !this.busy) await this.changeChapter('realm', raw)
+      if (this.modal === 'restore' && !this.busy) {
+        await this.changeChapter('realm', raw)
+        // It came from a file, so that file still holds everything up to here.
+        copied(this.pack())
+      }
     } catch {
       this.fail('Der Schreiber kann diese Abschrift nicht lesen.')
     }
@@ -2004,7 +2009,7 @@ export class App {
       case 'read-book':
         document.getElementById('book-file')?.click()
         break
-      case 'leave':
+      case 'quit':
         await this.quit()
         break
       case 'probe':

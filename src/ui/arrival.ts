@@ -30,6 +30,6 @@ export function arrival(a: App) {
       ${action('dialog:lan', 'Zu zweit', 'Zu zweit', 'quiet', false, '')}
       ${action('dialog:restore', 'Chroniken', 'Chroniken', 'quiet', false, '')}
       ${action('dialog:view', 'Einstellungen', 'Einstellungen', 'quiet', false, '')}
-      ${desktop ? action('leave', 'Beenden', 'Beenden', 'quiet', false, '') : ''}
+      ${desktop ? action('quit', 'Beenden', 'Beenden', 'quiet', false, '') : ''}
     </nav></section>`
 }

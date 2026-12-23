@@ -85,7 +85,7 @@ const copies = (): Copies => {
   }
 }
 export const lastCopy = (volume: string) => copies()[volume]
-function copied(raw: string) {
+export function copied(raw: string) {
   const v: Volume = JSON.parse(raw)
   if (!v.volume) return
   const all = Object.entries({ ...copies(), [v.volume]: { tick: v.tick, at: Date.now() } })

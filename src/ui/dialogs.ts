@@ -335,7 +335,7 @@ function menu(a: App) {
     entry('dialog:view', 'menu', 'Einstellungen') +
     (a.edition.ready && !a.net ? entry('dialog:herald', 'spark', 'Neue Ausgabe', 'Liegt bereit') : '') +
     entry('dialog:about', 'info', 'Über das Spiel') +
-    (desktop ? entry('leave', 'leave', 'Spiel beenden') : '') +
+    (desktop ? entry('quit', 'leave', 'Spiel beenden') : '') +
     '</nav><p class="fine">' +
     (a.net
       ? 'Der Zweikampf geht derweil weiter.'
