@@ -630,12 +630,13 @@ export class World {
   }
   private building(b: Building, i: number, side: number, state: State, plan: Plan, packed?: PackedHouse) {
     const [x, z] = b.at
-    const { m, yaw, soup } = packed ? unpackHouse(packed) : raise(b, i, side, state, plan, this.detail.craft)
+    const { m, yaw, soup, anvil } = packed ? unpackHouse(packed) : raise(b, i, side, state, plan, this.detail.craft)
     const group = this.structure(m, b.at, this.landscape.y(x, z) + 0.035, b.bearing ?? yaw, {
       type: 'building',
       side,
       index: i,
     })
+    if (anvil !== undefined) this.people.anvils.set(b.at.join(), anvil)
     group.baseRadius = b.kind === 'castle' && state.realm && b.rank < 2 ? 3.2 + b.rank * 0.8 : radius(b.kind)
     if (soup.length) {
       group.updateMatrix()

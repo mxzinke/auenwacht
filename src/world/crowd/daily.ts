@@ -6,7 +6,7 @@ import { smooth } from '../random'
 import type { Land } from '../land'
 import { tackle } from '../implements'
 import { FIELD, YEAR, fieldOf, front, share, type Work } from '../fieldyear'
-import { type Gear, type Hold, type Pose, postures, rounds } from '../labours'
+import { type Gear, type Hold, type Pose, type Workshop, postures, rounds, smithing } from '../labours'
 import { type Step, follow, shift } from '../routine'
 import { type Part, type Wardrobe, frame } from './parts'
 import { type V3, door, lerp3 } from './common'
@@ -28,11 +28,25 @@ const OUT = 1.45,
 /** Hoeing until the corn closes over the rows. */
 const HOED = 0.38
 const ahead = new T.Vector3()
+/** A smithy without an anvil. */
+const cold = smithing(null)
 
 export abstract class Daily extends Feasts {
   protected tack: Record<keyof ReturnType<typeof tackle>, Part>
   /** Frost by the season or the sky (people.ts). */
   protected frost = false
+  /** Where the anvils of the smithies stand, by the place of the house; null
+   * where there was no room for one (world.ts). */
+  readonly anvils = new Map<string, readonly number[] | null>()
+  private readonly smithies = new WeakMap<object, Workshop>()
+  private smithy(b: Building) {
+    const at = this.anvils.get(b.at.join())
+    if (at === undefined) return rounds.smithy!
+    if (at === null) return cold
+    let shop = this.smithies.get(at)
+    if (!shop) this.smithies.set(at, (shop = smithing([at[0], at[2]])))
+    return shop
+  }
   constructor(land: Land, mat: T.Material, plume: T.Texture, envoyTicks: number) {
     super(land, mat, plume, envoyTicks)
     this.tack = Object.fromEntries(
@@ -211,7 +225,7 @@ export abstract class Daily extends Feasts {
   }
   /** The round of a trade at its workplace, when the rules have it at work. */
   protected toil(b: Building, face: number, t: number, n: number, garb?: Wardrobe) {
-    const shop = rounds[b.kind]
+    const shop = b.kind === 'smithy' ? this.smithy(b) : rounds[b.kind]
     if (!shop) return false
     if ((this.eye.x - b.at[0]) ** 2 + (this.eye.z - b.at[1]) ** 2 > this.range) return true
     if (shop.door) face = door(b)

@@ -669,6 +669,29 @@ const { PI } = Math
 /** A corner on the way round the house. */
 const by = (x: number, z: number, carry?: number): Step => ({ at: [x, z, 0], act: 'by', for: 0, carry })
 
+/** The smith's round between the hearth and the anvil, wherever the lie of the
+ * yard put it (buildingPlan.ts); without one there is only the fire to mind. */
+export function smithing(anvil: readonly [number, number] | null): Workshop {
+  const fire: Step[] = [
+    { at: [0.18, 1.98, PI], act: 'heat', for: 4.2 },
+    { at: [0.62, 1.95, PI], act: 'bellows', for: 2.6 },
+  ]
+  if (!anvil) return { roofed: true, steps: [...fire, { at: [0.62, 1.95, PI], act: 'rest', for: 2.4, every: 3 }] }
+  const [x, z] = anvil,
+    block: Step['at'] = [x - 0.08, z + 0.42, PI + 0.2]
+  return {
+    roofed: true,
+    steps: [
+      ...fire,
+      { at: block, act: 'forge', for: 6.8 },
+      { at: [0.18, 1.98, PI], act: 'heat', for: 3.2 },
+      { at: block, act: 'forge', for: 5.6 },
+      { at: [x - 0.34, z + 0.52, PI], act: 'quench', for: 2.2 },
+      { at: block, act: 'rest', for: 2.4, every: 3 },
+    ],
+  }
+}
+
 /** The rounds of the workplaces. Every place a hand goes there is something
  * to take or to strike: a block, an anvil, a pile, a vat. */
 export const rounds: Partial<Record<Kind, Workshop>> = {
@@ -697,19 +720,8 @@ export const rounds: Partial<Record<Kind, Workshop>> = {
       by(0, 1.3),
     ],
   },
-  // Hearth and anvil under the awning, the tub by the anvil (houses.ts forge).
-  smithy: {
-    roofed: true,
-    steps: [
-      { at: [0.05, 2.1, PI], act: 'heat', for: 4.2 },
-      { at: [0.62, 2.05, PI], act: 'bellows', for: 2.6 },
-      { at: [-1.36, 1.96, PI + 0.2], act: 'forge', for: 6.8 },
-      { at: [0.05, 2.1, PI], act: 'heat', for: 3.2 },
-      { at: [-1.36, 1.96, PI + 0.2], act: 'forge', for: 5.6 },
-      { at: [-0.98, 2.24, PI], act: 'quench', for: 2.2 },
-      { at: [-1.36, 1.96, PI + 0.2], act: 'rest', for: 2.4, every: 3 },
-    ],
-  },
+  // Hearth and anvil before the house, the tub by the anvil (houses.ts forge).
+  smithy: smithing([-1.28, 1.54]),
   // Dough on the counter at the front, the clay oven and the wood behind.
   bakery: {
     hours: 'early',

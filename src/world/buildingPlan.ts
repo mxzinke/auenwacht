@@ -179,7 +179,11 @@ export function raise(b: Building, i: number, side: number, state: State, plan: 
   Kit.decks = []
   Kit.placed = []
   try {
-    return raised(b, i, side, state, plan, craft)
+    const out = raised(b, i, side, state, plan, craft)
+    // Where the anvil came to stand, or null where a way left no room for it;
+    // the smith goes there (crowd/daily.ts).
+    const anvil = Kit.placed.find(t => t.kind === 'anvil')
+    return { ...out, anvil: b.kind === 'smithy' && plan.lie ? ((anvil?.at ?? null) as Vec | null) : undefined }
   } finally {
     Kit.ground = Kit.lane = null
     Kit.decks = []
@@ -297,7 +301,10 @@ export function raisePlace(
 }
 // Resolve captured coordinate frames in the worker. Keep the fine joinery
 // separate so the same near-distance visibility and disposal rules apply.
-export function packHouse({ m, soup, yaw }: ReturnType<typeof raise>, craft = 0) {
+export function packHouse(
+  { m, soup, yaw, anvil }: Omit<ReturnType<typeof raise>, 'anvil'> & { anvil?: Vec | null },
+  craft = 0
+) {
   const { flags, smoke, lights, fumes, fires, sails, panes } = m
   const body = m.geometry(Skin.Glass)
   if (craft < 2) prepareDetail(body, false)
@@ -310,6 +317,7 @@ export function packHouse({ m, soup, yaw }: ReturnType<typeof raise>, craft = 0)
   return {
     soup,
     yaw,
+    anvil,
     flags,
     smoke,
     lights,
@@ -328,7 +336,7 @@ export function packHouse({ m, soup, yaw }: ReturnType<typeof raise>, craft = 0)
 }
 export type PackedHouse = ReturnType<typeof packHouse>
 export function unpackHouse(packet: PackedHouse) {
-  const { soup, yaw, body, leaves, motors, trim, ...rest } = packet
+  const { soup, yaw, anvil, body, leaves, motors, trim, ...rest } = packet
   const m = Object.assign(new HouseKit(), rest, { trim: trim && part(trim) })
   m.geometry = () => restore(body)
   function part(shape: Shape) {
@@ -343,5 +351,5 @@ export function unpackHouse(packet: PackedHouse) {
   }
   if (leaves) m.leaves = part(leaves)
   m.motors = motors.map(({ shape, ...motor }) => ({ ...motor, kit: part(shape) }))
-  return { m, soup, yaw }
+  return { m, soup, yaw, anvil }
 }

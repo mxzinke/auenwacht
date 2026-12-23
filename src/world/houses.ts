@@ -170,7 +170,7 @@ function forge(m: HouseKit) {
     })
   )
   implement(m, 'hammer', [ax - 1.1, 0.02, 1.8], [ax - 1.05, 0.36, 1.66])
-  bucket(m, ax - 1.32, 0, 1.84, 1.1)
+  bucket(m, ax - 1.62, 0, 1.68, 1.1)
 }
 function cottage(m: HouseKit, k: Kind, id: number, side: number, shop: boolean) {
   const rng = new Random(67 * id + 121)
