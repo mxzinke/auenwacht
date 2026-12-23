@@ -292,7 +292,7 @@ function species(
   const crops = { grain: corn, cabbage: stalks(cabbage), flax: stalks(flax), trees: fruit, barren: oaks }
   const silhouettes =
     software && level < 2
-      ? [new Instances(groves, silhouette(), simple, level < 2), new Instances(groves, hull(0.35), simple, level < 2)]
+      ? [new Instances(groves, silhouette(), simple, level < 2), new Instances(groves, hull(0.35), trees, level < 2)]
       : null
   return {
     bundles,

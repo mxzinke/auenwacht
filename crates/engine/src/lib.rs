@@ -68,7 +68,7 @@ pub struct Game {
     pub realm: Option<Realm>,
     pub truce: u32,
     /// A quiet march is for building. Its enemies are few and half asleep.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default)]
     pub calm: bool,
     #[serde(default)]
     pub banners: Option<Banners>,

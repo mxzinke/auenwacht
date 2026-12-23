@@ -65,7 +65,9 @@ test('Stille Mark · in Ruhe bauen wählen, im selben Land bleiben und es sich s
   await expect(button(page, 'copy-book:-1')).toContainText('Zuletzt')
   await button(page, 'dialog:view').click()
   await button(page, 'ease').click()
-  await expect.poll(async () => (await saved(page)).calm ?? false).toBe(false)
+  await expect(button(page, 'ease')).toHaveAttribute('aria-checked', 'false')
+  await button(page, 'dismiss').click()
+  expect((await saved(page)).calm).toBe(false)
   expect(faults).toEqual([])
 })
 

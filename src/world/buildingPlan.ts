@@ -5,7 +5,7 @@ import { house, construction } from './houses'
 import { site, step, great, look, almanac } from './rising'
 import { Kit, type Vec } from './kit'
 import { detail as prepareDetail } from './distance'
-import { HouseKit } from './details'
+import { shell, HouseKit } from './details'
 import { strip, restore, type Shape } from './transfer'
 import { Skin } from './materials'
 import { seat } from './seat'
@@ -69,6 +69,7 @@ export function raise(b: Building, i: number, side: number, state: State, { mann
   const t = state.towns[side]
   const ornate = craft >= 2
   // A master keeps a fresh roof; an empty house loses its tiles.
+  shell.bare = !built(b) && step(b) < 6
   wear.value = built(b) && b.master ? 0 : b.gone ? 3 : 1
   let m: HouseKit
   if (!built(b) && b.kind === 'castle') m = state.realm ? landmark('ruin', true, ornate) : construction()

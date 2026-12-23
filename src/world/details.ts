@@ -346,7 +346,10 @@ export { barrel, crate } from './props'
 export function flowers(m: Kit, x: number, y: number, z: number, n: number, seed = 5) {
   bed(m, x, y, z, 0.62, 0.17, Math.ceil(n * 0.6), seed)
 }
+/** Nobody hangs out flowers before there is a roof. */
+export const shell = { bare: false }
 export function planter(m: Kit, x: number, y: number, z: number) {
+  if (shell.bare) return
   const seed = Math.floor((m.world([x, y, z])[2] + 0.216 + z + y) * 179)
   rough(() => {
     m.box(x, y, z, 0.72, 0.14, 0.2, 0x7d4a2a, Skin.Wood, 0.62)
