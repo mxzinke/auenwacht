@@ -5,7 +5,8 @@ import { InkWindow } from './inkWindow'
 import { line, shared as inkShared } from './outline'
 import { skyDome, type Air } from './air'
 import type { Detail } from './quality'
-import { gather, gauge, halton, packing } from './temporal'
+import { halton, packing } from './temporal'
+import { finish, strokes } from './passes'
 import { finite } from './finite'
 
 /** From the bare scene to the finished picture. Everything is measured in
@@ -273,100 +274,6 @@ void main(){
   gl_FragColor=vec4(broken(vec4(now))?1.:clamp(now,.6,1.5),0.,0.,1.);
 }`
 
-const dabs = `
-#ifdef BRUSH
-// Four overlapping dabs. The calmest one wins, so leaves and shingles
-// merge into strokes while every outline stays crisp.
-vec3 paint(vec2 uv,vec3 own){
-  vec3 result=vec3(0.);
-  float total=0.;
-  for(int k=0;k<4;k++){
-    vec2 s=vec2(k<2?-1.:1.,(k==0||k==2)?-1.:1.);
-    vec3 mean=vec3(0.),square=vec3(0.);
-    for(int i=0;i<=BRUSH;i++)for(int j=0;j<=BRUSH;j++){
-      vec3 c=min(texture2D(plate,uv+s*vec2(float(i),float(j))*px).rgb,vec3(4.));
-      mean+=c;square+=c*c;
-    }
-    const float n=1./float((BRUSH+1)*(BRUSH+1));
-    mean*=n;
-    vec3 v=abs(square*n-mean*mean);
-    float w=1./(.00004+pow(dot(v,vec3(1.))/(.02+dot(mean,mean)),2.)*28.);
-    result+=mean*w;total+=w;
-  }
-  return result/total;
-}
-#endif`
-const strokes = `
-${depthTools}
-uniform sampler2D plate;
-uniform vec2 px;
-uniform float uBrush;
-${packing}
-${dabs}
-void main(){
-  float d=metres(texture2D(zMap,vUV).r);
-  vec4 c=texture2D(plate,vUV);
-  float strength=uBrush*mix(.12,1.,smoothstep(4.5,26.,d));
-  gl_FragColor=vec4(pack(mix(c.rgb,paint(vUV,c.rgb),strength)),c.a);
-}`
-
-const finish = `
-${depthTools}
-uniform sampler2D plate,uGlow,uSoft,uAdapt;
-uniform vec2 px;
-uniform float lens,uExposure,uBrush,uNight,uTime;
-uniform vec3 uShadows,uLights;
-// A filmic curve with a straight middle. Colours of the paint stay true,
-// the sun on limewash rolls off gently and dark corners keep their depth.
-vec3 film(vec3 x){
-  const float a=1.02,m=.24,l=.36,c=1.09;
-  float l0=(1.-m)*l/a;
-  float S0=m+l0,S1=m+a*l0,C2=a/(1.-S1);
-  vec3 w0=1.-smoothstep(vec3(0.),vec3(m),x),w2=step(vec3(S0),x),w1=1.-w0-w2;
-  vec3 toe=m*pow(max(x,vec3(0.))/m,vec3(c)),mid=m+a*(x-m),shoulder=1.-(1.-S1)*exp(-C2*(x-S0));
-  return toe*w0+mid*w1+shoulder*w2;
-}
-${dabs}
-${packing}
-void main(){
-  float d=metres(texture2D(zMap,vUV).r);
-  vec3 c=texture2D(plate,vUV).rgb;
-  #ifdef BRUSH
-  // The brush steps back near the eye, where grain, cracks and straw must
-  // stay legible, and paints freely over the distant roofs.
-  c=mix(c,paint(vUV,c),uBrush*mix(.12,1.,smoothstep(4.5,26.,d)));
-  #endif
-  #ifdef CRISP
-  // Gathering softens a little. Give the edges back, but no halos.
-  vec3 n=texture2D(plate,vUV+vec2(0.,px.y)).rgb,s=texture2D(plate,vUV-vec2(0.,px.y)).rgb,
-    e=texture2D(plate,vUV+vec2(px.x,0.)).rgb,w=texture2D(plate,vUV-vec2(px.x,0.)).rgb;
-  vec3 low=min(c,min(min(n,s),min(e,w))),high=max(c,max(max(n,s),max(e,w)));
-  c=unpack(clamp(c+(c*4.-n-s-e-w)*CRISP,low,high));
-  #endif
-  #ifdef GLOW
-  float blur=clamp(smoothstep(lens*1.25,lens*2.5,d)*.72+smoothstep(lens*.3,lens*.7,lens-d)*.9,0.,.85);
-  c=mix(c,texture2D(uSoft,vUV).rgb,blur*blur);
-  vec3 glow=texture2D(uGlow,vUV).rgb;
-  c+=glow*(.052+.062*uNight);
-  #endif
-  c*=uExposure;
-  #ifdef ADAPT
-  c*=texture2D(uAdapt,vec2(.5)).r;
-  #endif
-  float luma=dot(c,vec3(.21,.72,.07));
-  c=mix(vec3(luma),c,1.09);
-  // One palette for the whole picture: acid greens settle towards sage and
-  // olive, so the warm clay and oak carry the colour of the town.
-  float acid=clamp((c.g-max(c.r,c.b))/(c.g+.02)*2.4,0.,1.);
-  c=mix(c,mix(vec3(luma)*vec3(1.07,1.,.78),c,.74),acid*.55)*(1.-.05*acid*smoothstep(.3,.8,luma));
-  c=mix(c*uShadows,c*uLights,smoothstep(.02,.55,luma));
-  c=film(max(c,vec3(0.)));
-  c*=1.045-.33*dot(vUV-.5,vUV-.5);
-  // The faint tooth of primed canvas also hides banding in the night sky.
-  float tooth=grainAt(gl_FragCoord.xy+fract(uTime)*61.)-.5;
-  c=sRGBTransferOETF(vec4(max(c,vec3(0.)),1.)).rgb;
-  gl_FragColor=vec4(c+tooth*.011,1.);
-}`
 const blit = `
 varying vec2 vUV;
 uniform sampler2D plate;
@@ -394,15 +301,15 @@ export class Composite {
   private readonly haze = [target(false, T.UnsignedByteType), target(false, T.UnsignedByteType)]
   private readonly shallow = target(true, null)
   private readonly lit = target()
-  private readonly brushed = target()
-  private readonly gathered = [target(), target()]
-  private readonly gauged = new T.RenderTarget(1, 1, {
-    count: 2,
+  /** The painted picture, and what the gathering has to know about it. */
+  private readonly brushed = new T.RenderTarget(1, 1, {
+    count: 3,
     type: T.HalfFloatType,
     depthBuffer: false,
     minFilter: T.NearestFilter,
     magFilter: T.NearestFilter,
   })
+  private readonly gathered = [target(), target()]
   private turn = 0
   private phase = 0
   private fresh = true
@@ -469,6 +376,10 @@ export class Composite {
     this.quad.frustumCulled = false
     this.scene.add(this.quad)
     this.shell.matrixWorldAutoUpdate = false
+    for (const t of this.brushed.textures) t.generateMipmaps = false
+    // Two of the three need ten bits a colour and no more. Fewer bytes
+    // on the way to memory are what fast chips are waiting for.
+    for (const t of this.brushed.textures.slice(0, 2)) t.userData.format = 'rgb10a2unorm'
   }
   private pass(name: string, fragmentShader: string, defines: Record<string, number | string>, uniforms: Uniforms) {
     const key = name + JSON.stringify(defines)
@@ -581,7 +492,7 @@ export class Composite {
     moving: boolean,
     sun: T.DirectionalLight
   ) {
-    const r = this.r
+    const { r } = this
     r.getDrawingBufferSize(this.resolution)
     const live = this.animated(look)
     const factor = moving && this.software ? 0.49 : this.temporal ? this.scale : 1
@@ -659,12 +570,14 @@ export class Composite {
     moving: boolean,
     sun: T.DirectionalLight
   ) {
-    const { width, height } = plate
+    const { r } = this,
+      { width, height } = plate
     const u = this.shared
     const zMap = { value: plate.depthTexture }
     u.range.value.set(camera.near, camera.far)
     u.uUnproject.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
     u.uEye.value.copy(camera.position)
+    this.grid.set(width, height, 1 / width, 1 / height)
     const texel = (t: { width: number; height: number }) => ({ value: new T.Vector2(1 / t.width, 1 / t.height) })
     const quick = this.software && moving
     const level = quick ? 0 : look.shade
@@ -708,11 +621,7 @@ export class Composite {
           this.haze[1 - i]
         )
     }
-    // Strokes follow the size of the picture, not that of the pixels.
-    const wide = height > 1500 && look.clarity === 3 ? 3 : 2
-    // Without strokes and without glow the light itself goes on packed.
     const glowing = !quick && look.clarity > 0
-    const brush = quick ? 0 : this.temporal ? (glowing || look.shade ? 1 : 0) : look.shade < 2 ? 0 : wide
     this.lit.setSize(width, height)
     this.paint(
       this.pass(
@@ -720,7 +629,8 @@ export class Composite {
         lighten,
         {
           ...(hazy ? { HAZE: 1 } : {}),
-          ...(this.temporal && !brush ? { PACKED: 1 } : {}),
+          // Without strokes the light itself goes on packed.
+          ...(quick ? { PACKED: 1 } : {}),
           ...(quick ? {} : { SKYLARK: 1 }),
           ...(this.masked ? { OUTLINE: 1 } : {}),
         },
@@ -745,7 +655,7 @@ export class Composite {
       this.lit
     )
     let picture = this.lit
-    if (this.temporal) picture = this.collect(zMap, brush)
+    if (!quick) picture = this.brush(plate.depthTexture!)
     if (glowing) {
       let source = this.lit as T.RenderTarget,
         w = width,
@@ -811,76 +721,60 @@ export class Composite {
         this.eye[this.flip]
       )
     }
-    this.paint(
-      this.pass(
-        'finish',
-        finish,
-        {
-          ...(this.temporal ? { CRISP: '.11' } : brush ? { BRUSH: brush } : {}),
-          ...(glowing ? { GLOW: 1 } : {}),
-          ...(adapt ? { ADAPT: 1 } : {}),
-        },
-        {
-          zMap,
-          plate: { value: picture.texture },
-          uGlow: { value: this.up[1].texture },
-          uAdapt: { value: this.eye[this.flip].texture },
-          uSoft: { value: this.down[0].texture },
-          px: texel(picture),
-          lens: { value: zoom },
-        }
-      ),
-      null
+    const { gathered, turn } = this,
+      { x, y } = this.resolution,
+      from = gathered[turn],
+      into = gathered[1 - turn]
+    let fresh = this.fresh
+    if (this.temporal) {
+      fresh ||= from.width !== x || from.height !== y
+      into.setSize(x, y)
+      this.turn = 1 - turn
+      this.fresh = false
+    }
+    const grade = this.air.uniforms
+    r.sweep(
+      finish({ gather: this.temporal, glow: glowing, adapt }),
+      null,
+      [
+        picture.texture,
+        ...(this.temporal ? [this.brushed.textures[1], this.brushed.textures[2], from.texture] : []),
+        ...(glowing ? [plate.depthTexture!, this.up[1].texture, this.down[0].texture] : []),
+        ...(adapt ? [this.eye[this.flip].texture] : []),
+      ],
+      {
+        uGrid: this.grid,
+        uScreen: this.screen.set(x, y, 1 / x, 1 / y),
+        uShadows: grade.uShadows.value,
+        uLights: grade.uLights.value,
+        uExposure: grade.uExposure.value,
+        uNight: grade.uNight.value,
+        uTime: grade.uTime.value,
+        uShift: this.shift,
+        uFresh: Number(fresh),
+        uKeep: 18,
+        range: u.range.value as T.Vector2,
+        lens: zoom,
+      },
+      this.temporal ? into : undefined
     )
   }
-  /** Brush the small picture and add it to the large one. */
-  private collect(zMap: T.IUniform, brush: number) {
-    let plate = this.lit
-    const { width, height } = plate
-    const texel = { value: new T.Vector2(1 / width, 1 / height) }
-    if (brush) {
-      this.brushed.setSize(width, height)
-      const source = { zMap, plate: { value: plate.texture }, px: texel }
-      this.paint(this.pass('brush', strokes, { BRUSH: 1 }, source), this.brushed)
-      plate = this.brushed
-    }
-    const { x, y } = this.resolution
-    const from = this.gathered[this.turn]
-    this.turn = 1 - this.turn
-    const into = this.gathered[this.turn]
-    if (into.width !== x || into.height !== y) into.setSize(x, y)
-    const fresh = this.fresh || from.width !== x || from.height !== y
-    this.fresh = false
+  private readonly grid = new T.Vector4()
+  private readonly screen = new T.Vector4()
+  /** Paint the picture and measure it for the gathering. */
+  private brush(depth: T.Texture) {
+    const { width, height } = this.lit
+    this.brushed.setSize(width, height)
     this.past.multiplyMatrices(this.before, this.shared.uUnproject.value as T.Matrix4)
     this.before.copy(this.current)
-    const grid = { value: new T.Vector4(width, height, 1 / width, 1 / height) },
-      shift = { value: this.shift },
-      source = { value: plate.texture }
-    this.gauged.setSize(width, height)
-    this.paint(
-      this.pass('gauge', gauge, {}, { zMap, plate: source, uGrid: grid, uShift: shift, uPast: { value: this.past } }),
-      this.gauged
-    )
-    this.paint(
-      this.pass(
-        'gather',
-        gather,
-        {},
-        {
-          plate: source,
-          uMiddle: { value: this.gauged.textures[0] },
-          uSpread: { value: this.gauged.textures[1] },
-          uHistory: { value: from.texture },
-          uGrid: grid,
-          uScreen: { value: new T.Vector4(x, y, 1 / x, 1 / y) },
-          uShift: shift,
-          uFresh: { value: Number(fresh) },
-          uKeep: { value: 18 },
-        }
-      ),
-      into
-    )
-    return into
+    this.r.sweep(strokes, this.brushed, [this.lit.texture, depth], {
+      uPast: this.past,
+      uGrid: this.grid,
+      range: this.shared.range.value as T.Vector2,
+      uShift: this.shift,
+      uBrush: this.air.uniforms.uBrush.value,
+    })
+    return this.brushed
   }
   dispose() {
     this.quad.geometry.dispose()
@@ -892,7 +786,6 @@ export class Composite {
       this.shallow,
       this.brushed,
       ...this.gathered,
-      this.gauged,
       this.solid,
       this.mask,
       ...this.haze,

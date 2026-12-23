@@ -2,6 +2,7 @@
  * node scripts/gpu.mjs <out-prefix>   (Vite running, see docs/LEISTUNG.md)
  * Q=royal VIEWS=Stadt,Gasse W=1920 H=1080 PIXELS=2.07 (megapixels, default: the grade's own)
  * PROFILE=1 lists where the processor spends each frame.
+ * DAWN=disable_robustness switches toggles of the browser's WebGPU, to find out what they cost.
  * SHOT=1 writes pictures, PAN=<metres per second> with a moving camera. GPU=<shared object> is preloaded, RUN=<js> runs in the page first. */
 import { chromium } from 'playwright'
 import { existsSync } from 'node:fs'
@@ -17,6 +18,7 @@ const browser = await chromium.launch({
     '--ignore-gpu-blocklist',
     // Without this, timestamps are rounded to a tenth of a millisecond.
     '--disable-dawn-features=timestamp_quantization',
+    ...(env.DAWN ? ['--enable-dawn-features=' + env.DAWN] : []),
     '--disable-gpu-vsync',
     '--disable-frame-rate-limit',
     '--disable-dev-shm-usage',
@@ -95,6 +97,7 @@ try {
         if (pixels) {
           const k = Math.sqrt((pixels * 1e6) / (innerWidth * innerHeight))
           r.setPixelRatio(k)
+          r.setSize(innerWidth, innerHeight, false)
           world.pass.invalidate()
         }
         scenes.prepare(world, index)
@@ -125,7 +128,7 @@ try {
         await r.finished()
         const frame = (performance.now() - plain) / 30
         return {
-          size: r.canvas.width + '×' + r.canvas.height,
+          size: r.canvas.width + '×' + r.canvas.height + ' from ' + world.pass.height,
           frame: +frame.toFixed(1),
           gpu: +Object.values(sum)
             .reduce((a, e) => a + e, 0)

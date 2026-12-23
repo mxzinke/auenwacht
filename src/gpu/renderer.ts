@@ -5,6 +5,7 @@ import { Trait } from './compose'
 import { depthFormat, Textures, type Plate } from './textures'
 import { Program, programFor, stateOf, writer, type Frame, type Layout, type State, type Write } from './program'
 import { Stopwatch } from './stopwatch'
+import { kernelFor, type Kernel, type Recipe, type Values } from './kernel'
 
 /** Draws a scene of three.js with WebGPU. three.js keeps the objects, their
  * places and their shapes; everything that reaches the graphics card goes
@@ -245,18 +246,14 @@ export class Renderer {
     this.wiped.copy(colour ?? this.blank)
     this.wipedAlpha = alpha
   }
-  private frameOf(target: T.RenderTarget | null): Frame {
-    const colours = target
-      ? target.textures.filter(t => !t.userData.absent).map(t => this.formatOf(target, t))
-      : [this.card.screen]
+  private frameOf(target: T.RenderTarget | null, beside?: T.RenderTarget): Frame {
+    const formats = (o: T.RenderTarget) => o.textures.map(t => this.textures.sheet(o, t).format)
+    const colours = [...(target ? formats(target) : [this.card.screen]), ...(beside ? formats(beside) : [])]
     const depth = target?.depthBuffer || target?.depthTexture ? depthFormat : undefined
     const key = colours.join() + depth + !target
     let f = this.frames.get(key)
     if (!f) this.frames.set(key, (f = { id: this.frames.size, colours, depth, screen: !target }))
     return f
-  }
-  private formatOf(target: T.RenderTarget, t: T.Texture) {
-    return this.textures.sheet(target, t).format
   }
   /** Depth of a target that nobody reads later. */
   private depthOf(target: T.RenderTarget) {
@@ -268,23 +265,17 @@ export class Renderer {
     }
     return this.textures.sheet(target, held.ownDepth)
   }
-  private open() {
-    const { target } = this
-    this.order ??= this.card.device.createCommandEncoder()
-    if (!this.waiting) {
-      // Whoever forgets to flush still gets the picture before it is shown.
-      this.waiting = true
-      queueMicrotask(() => {
-        this.waiting = false
-        this.flush()
-      })
-    }
+  private open(beside?: T.RenderTarget) {
+    const { target } = this,
+      order = this.orders()
     const load = this.wipe ? 'clear' : 'load'
-    const views = target
-      ? target.textures.filter(t => !t.userData.absent).map(t => this.textures.sheet(target, t).view)
-      : [this.screen.getCurrentTexture().createView()]
+    const sheets = (o: T.RenderTarget) => o.textures.map(t => this.textures.sheet(o, t).view)
+    const views = [
+      ...(target ? sheets(target) : [this.screen.getCurrentTexture().createView()]),
+      ...(beside ? sheets(beside) : []),
+    ]
     const { r, g, b } = this.wiped
-    const pass = this.order.beginRenderPass({
+    const pass = order.beginRenderPass({
       colorAttachments: views.map(view => ({
         view,
         loadOp: load,
@@ -312,6 +303,17 @@ export class Renderer {
     return pass
   }
   private waiting = false
+  private orders() {
+    if (!this.waiting) {
+      // Whoever forgets to flush still gets the picture before it is shown.
+      this.waiting = true
+      queueMicrotask(() => {
+        this.waiting = false
+        this.flush()
+      })
+    }
+    return (this.order ??= this.card.device.createCommandEncoder())
+  }
   private view() {
     const { target, pass } = this
     if (!target || !pass) return
@@ -346,6 +348,78 @@ export class Renderer {
   finished() {
     this.flush()
     return this.card.device.queue.onSubmittedWorkDone()
+  }
+
+  // ------------------------------------------- passes and work of our own
+
+  /** Bind what a kernel reads and writes. */
+  private outfit(k: Kernel, reads: T.Texture[], writes: Plate[], stores: Stream[]) {
+    const plates = reads.map(t => this.textures.plate(t))
+    let key = ''
+    for (const p of plates) key += p.id + ' '
+    for (const p of writes) key += p.id + ' '
+    for (const s of stores) key += s.id + ' '
+    return k.group(key, () => [
+      ...(k.size ? [{ buffer: this.arena.buffer, size: k.size }] : []),
+      ...plates.flatMap((p, i) => (k.reads[i][1] === 'exact' ? [p.view] : [p.view, p.sampler])),
+      ...writes.map(p => p.view),
+      ...stores.map(s => ({ buffer: s.buffer })),
+    ])
+  }
+  private loose(k: Kernel, values: Values) {
+    if (!k.size) return []
+    const at = this.arena.take(k.size)
+    k.fill(this.arena.floats, this.arena.ints, at, values)
+    return [at]
+  }
+  /** Paint every pixel of `into` with this recipe, and of the target
+   * `beside` it in the same go. */
+  sweep(recipe: Recipe, into: T.RenderTarget | null, reads: T.Texture[], values: Values, beside?: T.RenderTarget) {
+    if (this.card.lost) return
+    if (this.arena.full) this.flush()
+    this.label = recipe.name
+    this.setRenderTarget(into)
+    this.clear()
+    const k = kernelFor(this.card, recipe)
+    const frame = beside ? this.frameOf(into, beside) : this.frame
+    if (this.waits && !k.ready(frame)) return void this.waits.push(k.prepare(frame))
+    const group = this.outfit(k, reads, [], []),
+      offsets = this.loose(k, values)
+    const pass = this.open(beside)
+    pass.setPipeline(k.pipeline(frame))
+    pass.setBindGroup(0, group, offsets)
+    pass.draw(3)
+    this.pipeline = this.group = undefined
+    // Nothing else fits a pass with company.
+    if (beside) this.close()
+    this.info.render.calls++
+  }
+  /** Let `x` × `y` groups work through this recipe. */
+  compute(
+    recipe: Recipe,
+    x: number,
+    y: number,
+    reads: T.Texture[],
+    values: Values,
+    writes: T.RenderTarget[] = [],
+    stores: Stream[] = []
+  ) {
+    if (this.card.lost) return
+    if (this.arena.full) this.flush()
+    const k = kernelFor(this.card, recipe)
+    if (this.waits && !k.ready()) return void this.waits.push(k.prepare())
+    this.close()
+    const order = this.orders()
+    const sheets = writes.flatMap(t => t.textures.map(own => this.textures.sheet(t, own)))
+    const group = this.outfit(k, reads, sheets, stores),
+      offsets = this.loose(k, values)
+    const pass = order.beginComputePass(this.watch?.stamps(recipe.name))
+    pass.setPipeline(k.computing)
+    pass.setBindGroup(0, group, offsets)
+    pass.dispatchWorkgroups(x, y)
+    pass.end()
+    for (const s of stores) s.used = this.batch
+    this.info.passes++
   }
 
   // -------------------------------------------------------------- materials
@@ -871,8 +945,7 @@ export class Renderer {
     this.close()
     const a = this.textures.sheet(from, from.depthTexture!),
       b = this.textures.sheet(to, to.depthTexture!)
-    this.order ??= this.card.device.createCommandEncoder()
-    this.order.copyTextureToTexture({ texture: a.texture }, { texture: b.texture }, [from.width, from.height])
+    this.orders().copyTextureToTexture({ texture: a.texture }, { texture: b.texture }, [from.width, from.height])
   }
 
   // ------------------------------------------------------- ahead of its time
@@ -934,8 +1007,7 @@ export class Renderer {
     const row = Math.ceil((w * 4) / 256) * 256
     const buffer = device.createBuffer({ size: row * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ })
     this.close()
-    this.order ??= device.createCommandEncoder()
-    this.order.copyTextureToBuffer(
+    this.orders().copyTextureToBuffer(
       { texture: this.textures.sheet(target, target.texture).texture },
       { buffer, bytesPerRow: row },
       [w, h]

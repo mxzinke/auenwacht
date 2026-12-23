@@ -163,14 +163,19 @@ export class Textures {
     if (old && old.card === this.card && old.texture.width === w && old.texture.height === h) return old
     this.drop(t)
     const depth = (t as T.DepthTexture).isDepthTexture
-    const format = depth ? depthFormat : formats[t.format + ':' + t.type]?.[0]
+    const format: GPUTextureFormat | undefined = depth
+      ? depthFormat
+      : (t.userData.format ?? formats[t.format + ':' + t.type]?.[0])
     if (!format) throw new Error(`Kein Format ${t.format}:${t.type}`)
     return this.blank(
       t,
       w,
       h,
       format,
-      GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST
+      GPUTextureUsage.RENDER_ATTACHMENT |
+        GPUTextureUsage.COPY_SRC |
+        GPUTextureUsage.COPY_DST |
+        (t.userData.computed ? GPUTextureUsage.STORAGE_BINDING : 0)
     )
   }
   /** The picture with its latest contents. */

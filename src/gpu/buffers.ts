@@ -2,7 +2,10 @@ import * as T from 'three'
 import type { Card } from './device'
 
 /** Vertices, indices and instances on the graphics card. */
+let ids = 1
 export interface Stream {
+  /** Tells bindings apart. */
+  id: number
   buffer: GPUBuffer
   version: number
   format: GPUVertexFormat
@@ -97,6 +100,7 @@ export class Buffers {
       if (s && s.card === this.card) this.drop(a)
       const usage = index ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX
       s = held.stream = {
+        id: ids++,
         buffer: this.make((data.byteLength + 3) & ~3, usage),
         version: a.version,
         format,
@@ -174,7 +178,7 @@ export class Buffers {
     }
     const buffer = this.make(all.byteLength, GPUBufferUsage.VERTEX)
     this.write(buffer, 0, all, 0, all.byteLength)
-    return { stream: { buffer, version: 0, format: 'float32', stride, card: this.card, used: -1 }, at, sources }
+    return { stream: { id: ids++, buffer, version: 0, format: 'float32', stride, card: this.card, used: -1 }, at, sources }
   }
   sweep() {
     for (const t of this.trash) t.destroy()

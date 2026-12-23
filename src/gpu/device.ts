@@ -13,6 +13,10 @@ export interface Card {
   /** Float textures may be read between two points. */
   smoothFloats: boolean
   timed: boolean
+  /** Shaders may count with half the bits. */
+  halves: boolean
+  /** Paints tile by tile and hides what lies behind by itself. */
+  tiles: boolean
   lost: boolean
 }
 let card: Card | undefined
@@ -47,6 +51,8 @@ async function open(): Promise<Card> {
     screen: gpu.getPreferredCanvasFormat(),
     smoothFloats: has.includes('float32-filterable'),
     timed: has.includes('timestamp-query'),
+    halves: has.includes('shader-f16'),
+    tiles: /apple|qualcomm|adreno|arm|mali|powervr|img-tec/i.test(name),
     lost: false,
   }
   device.addEventListener('uncapturederror', e =>
