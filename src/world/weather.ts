@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { fleeting } from './temporal'
 import { clamp, mix } from '../state'
 import { Random, smooth } from './random'
 import type { Air } from './air'
@@ -197,7 +198,7 @@ void main(){
     col*=.8+.4*step(0.,c.x);
   }
   if(vTint.a*uStrength<.4)discard;
-  gl_FragColor=vec4(col,1.);
+  gl_FragColor=vec4(col,.4);
 }`,
   fireflies: `
 uniform float uStrength;
@@ -248,6 +249,7 @@ class Layer extends T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial> {
         },
       })
     )
+    if (!opaque) fleeting(this.material)
     this.material.uniforms.uDrift.value = this.drift
     this.frustumCulled = false
     this.renderOrder = 4

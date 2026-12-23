@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { fleeting } from './temporal'
 import { clamp } from '../state'
 import { smooth } from './random'
 import type { Roofline } from './roofline'
@@ -85,6 +86,7 @@ export class Eaves extends T.Group {
         depthWrite: false,
       })
     )
+    fleeting(this.drops.material)
     this.drops.frustumCulled = false
     this.drops.layers.set(1)
     this.drops.renderOrder = 4

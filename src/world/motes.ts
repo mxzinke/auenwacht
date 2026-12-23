@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { fleeting } from './temporal'
 import { clamp } from '../state'
 import { Random, smooth } from './random'
 import type { Air } from './air'
@@ -73,6 +74,7 @@ export class Motes extends T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial> {
         },
       })
     )
+    fleeting(this.material)
     this.material.uniforms.uDrift.value = this.drift
     this.frustumCulled = false
     this.renderOrder = 4

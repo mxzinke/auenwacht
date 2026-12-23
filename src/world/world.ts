@@ -77,6 +77,7 @@ const tinge = new T.Color()
 const ahead = new T.Vector3(),
   clip = new T.Vector3()
 const ndc = new T.Vector2()
+const drawing = new T.Vector2()
 const ray = new T.Raycaster()
 
 function plumeTexture() {
@@ -941,6 +942,7 @@ export class World {
       this.pass.render(stage, camera, 10, this.detail, false, this.sun)
       this.pass.marks = 0
       this.pass.invalidate()
+      this.pass.forget()
       this.renderer.setSize(size.x, size.y, false)
       light.dispose()
       mark.dispose()
@@ -1289,9 +1291,10 @@ export class World {
     this.height = h
     const max = this.renderer.capabilities.maxTextureSize
     const tablet = navigator.maxTouchPoints > 1 && matchMedia('(pointer:coarse)').matches
-    this.renderer.setPixelRatio(
-      resolution(w, h, this.detail.clarity, this.pass.software, max, tablet) * this.pace.scale
-    )
+    const { ratio, scale } = resolution(w, h, this.detail.clarity, this.pass.software, max, tablet)
+    // The screen keeps its size. Only the drawn picture shrinks under load.
+    this.pass.scale = scale * this.pace.scale
+    this.renderer.setPixelRatio(ratio)
     this.renderer.setSize(w, h, false)
     this.flora?.invalidate()
     this.camera.aspect = w / h
@@ -1880,7 +1883,7 @@ export class World {
     const navigating = software ? changes || performance.now() < this.movingUntil : changes
     this.sunshine(t, angle, night)
     this.candles(t)
-    const reflected = this.glass.prepare(this.renderer, this.camera, this.mist, t, software)
+    const reflected = this.glass.prepare(this.drawn(), this.camera, this.mist, t, software)
     const visibility = this.flora?.range(
       this.camera,
       this.mist.far + 4,
@@ -2035,12 +2038,18 @@ export class World {
   }
   /** Size of a pixel one metre from the lens. */
   private pixel() {
-    return (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, this.renderer.domElement.height)
+    return (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, this.drawn().y)
+  }
+  /** Size of the picture before it is gathered to that of the screen. */
+  private drawn() {
+    const k = this.pass.temporal ? this.pass.scale : 1
+    return this.renderer.getDrawingBufferSize(drawing).multiplyScalar(k).round()
   }
   // Three restores programs and buffers lazily. Cached render targets
   // have lost their contents, even if the camera has not moved at all.
   restoreGraphics() {
     this.pass.invalidate()
+    this.pass.forget()
     this.glass.invalidate()
     this.roofsDirty = true
     this.shade.restore()

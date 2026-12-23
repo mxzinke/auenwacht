@@ -16,13 +16,20 @@ export function grade(settings: Detail) {
   return dials.every(key => settings[key] === settings.clarity) ? grades[settings.clarity] : null
 }
 
-// Include a modest amount of supersampling on non-Retina screens. Protect
-// large or very wide displays from allocating overly large render targets.
+/** Pixels of the screen (`ratio`), always as many as it has, and the part of
+ * each side that is really drawn (`scale`). The rest is gathered over time,
+ * see temporal.ts. Only very large displays get less than their own size.
+ * Software rendering draws every pixel itself, and fewer of them. */
 export function resolution(w: number, h: number, level: Level, software: boolean, maxSize: number, tablet: boolean) {
   const native = window.devicePixelRatio || 1
-  const cap = software ? [1.6, 2.4, 2.85, 3.8] : tablet ? [2.1, 3.4, 4.6, 5.8] : [3.1, 5.2, 8.5, 12.4]
-  const lower = [0.78, 1, 1.28, 1.77][level],
-    upper = [0.88, 1.42, 2, 2.62][level]
-  const target = Math.min(upper, Math.max(lower, native * [0.75, 1, 1.09, 1.26][level]))
-  return Math.min(target, Math.sqrt((cap[level] * 1e6) / (w * h)), maxSize / Math.max(w, h))
+  const fit = (millions: number) => Math.sqrt((millions * 1e6) / (w * h))
+  if (software) {
+    const lower = [0.78, 1, 1.28, 1.77][level],
+      upper = [0.88, 1.42, 2, 2.62][level]
+    const wish = Math.min(upper, Math.max(lower, native * [0.75, 1, 1.09, 1.26][level]))
+    return { ratio: Math.min(wish, fit([1.6, 2.4, 2.85, 3.8][level]), maxSize / Math.max(w, h)), scale: 1 }
+  }
+  const ratio = Math.min(Math.max(1, native), fit(tablet ? 5.8 : 9), maxSize / Math.max(w, h))
+  const drawn = (tablet ? [0.9, 1.35, 1.8, 2.4] : [1, 1.5, 2.2, 3.1])[level]
+  return { ratio, scale: Math.max(0.4, Math.min([0.55, 0.67, 0.75, 0.85][level], fit(drawn) / ratio)) }
 }

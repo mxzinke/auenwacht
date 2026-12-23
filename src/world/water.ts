@@ -211,7 +211,7 @@ export function water(land: Land, air: Air, seed?: ReturnType<typeof waterSeed>)
       colour=mix(colour,vec3(.46,.51,.45)*uLight,hem*torn*.34);
       if(uRain>.02)colour+=uMist*rings(p,t)*uRain*.34*clear;
       colour=mix(colour,uMist,smoothstep(uFar.x,uFar.y,distanceToEye));
-      gl_FragColor=vec4(colour,1.);
+      gl_FragColor=vec4(colour,.92);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
@@ -233,7 +233,6 @@ export class WaterMirror {
   private readonly wet: T.Box3[]
   private readonly clip = new T.Vector4()
   private readonly corner = new T.Vector4()
-  private readonly size = new T.Vector2()
   private readonly crop = new T.Matrix4()
   private last = -10
   private facing = ''
@@ -318,7 +317,8 @@ export class WaterMirror {
     this.view.projectionMatrix.premultiply(this.crop)
     return true
   }
-  prepare(renderer: T.WebGLRenderer, cam: T.PerspectiveCamera, mist: T.Fog, t: number, software: boolean) {
+  /** `size` is that of the drawn picture, not of the screen. */
+  prepare(size: T.Vector2, cam: T.PerspectiveCamera, mist: T.Fog, t: number, software: boolean) {
     const u = this.mesh.material.uniforms
     u.uTime.value = t
     u.uFar.value.set(mist.near, mist.far)
@@ -334,13 +334,12 @@ export class WaterMirror {
       return
     }
     const m = this.view
-    renderer.getDrawingBufferSize(this.size)
     const scale = Math.min(
       software ? 0.46 : level < 3 ? 0.42 : 0.575,
-      (software ? 696 : 1430) / Math.max(this.size.x, this.size.y)
+      (software ? 696 : 1430) / Math.max(size.x, size.y)
     )
-    const width = Math.ceil(this.size.x * scale),
-      height = Math.ceil(this.size.y * scale)
+    const width = Math.ceil(size.x * scale),
+      height = Math.ceil(size.y * scale)
     const signature =
       cam.matrixWorld.elements.join(',') +
       ':' +

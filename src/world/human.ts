@@ -127,7 +127,7 @@ function dress(
         .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + dither)
         .replace(
           '#include <dithering_fragment>',
-          '#include <dithering_fragment>\n if (vProbe > .5) gl_FragColor = vProbe > 1.5 ? vec4(0., 1., 1., 1.) : vec4(1., 0., 1., 1.);'
+          '#include <dithering_fragment>\n gl_FragColor.a = .86;\n if (vProbe > .5) gl_FragColor = vProbe > 1.5 ? vec4(0., 1., 1., 1.) : vec4(1., 0., 1., 1.);'
         )
         .replace(
           '#include <map_fragment>',

@@ -176,6 +176,7 @@ function dress(
           if (vCard > .5) normal *= faceDirection;`
         )
         .replace('#include <envmap_fragment>', `#include <envmap_fragment>\n${glow}`)
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a = .86;')
   }
   material.customProgramCacheKey = () => 'beast'
 }

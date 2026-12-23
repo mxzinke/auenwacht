@@ -1,7 +1,7 @@
 /** GPU time of every pass on real hardware, by timer queries.
  * node scripts/gpu.mjs <out-prefix>   (Vite running, see docs/LEISTUNG.md)
  * Q=royal VIEWS=Stadt,Gasse W=1920 H=1080 PIXELS=2.07 (megapixels, default: the grade's own)
- * SHOT=1 writes pictures. GPU=<shared object> is preloaded, RUN=<js> runs in the page first. */
+ * SHOT=1 writes pictures, PAN=<metres per second> with a moving camera. GPU=<shared object> is preloaded, RUN=<js> runs in the page first. */
 import { chromium } from 'playwright'
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -239,15 +239,22 @@ try {
       console.log('  ' + k.padEnd(16), String(e.gpu).padStart(7), 'ms  cpu', e.cpu, ' calls', e.calls, ' ktri', e.tri)
     if (env.SHOT) {
       const png = await page.evaluate(
-        ({ name }) => {
+        ({ name, pan }) => {
           const i = Math.max(
             0,
             scenes.views.findIndex(v => v.name === (name === 'Echt' ? 'Gasse' : name))
           )
-          scenes.frame(world, states[name], i, 0.5, 1 / 60)
+          // Let the gathering settle on continuous motion, or pan with PAN=<metres per second>.
+          for (let k = 130; k < 160; k++) {
+            if (pan) {
+              world.goal.x += pan / 60
+              world.view.x += pan / 60
+            }
+            scenes.frame(world, states[name], i, k / 60, 1 / 60)
+          }
           return world.canvas.toDataURL('image/png').split(',')[1]
         },
-        { name }
+        { name, pan: +(env.PAN || 0) }
       )
       await writeFile(prefix + name + '.png', Buffer.from(png, 'base64'))
     }

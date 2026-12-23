@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { fleeting } from './temporal'
 import type { Point } from '../state'
 import { Random } from './random'
 import type { Stroke } from './climate'
@@ -85,6 +86,7 @@ export class Lightning extends T.Mesh<T.InstancedBufferGeometry, T.ShaderMateria
         side: T.DoubleSide,
       })
     )
+    fleeting(this.material)
     this.from = from
     this.to = to
     this.shape = shape

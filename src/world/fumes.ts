@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { fleeting } from './temporal'
 import { clamp } from '../state'
 import { tau } from './random'
 
@@ -72,7 +73,7 @@ export class Fumes extends T.Group {
             '#include <map_fragment>\n diffuseColor.rgb*=vPaint.rgb; diffuseColor.a*=vPaint.a;'
           )
       }
-      const m = new T.Mesh(geometry, material)
+      const m = new T.Mesh(geometry, fleeting(material))
       m.frustumCulled = false
       m.visible = false
       m.layers.set(1)
