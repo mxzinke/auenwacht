@@ -211,7 +211,7 @@ async function start({ q, raw, pictures, prime }) {
     }
   }
   window.activate = async () => {
-    if (!h || q === 'low') return
+    if (!h) return
     const a = now()
     reset()
     let peak = 0,
@@ -267,7 +267,7 @@ for (const q of qualities)
       await page.evaluate(
         async ({ q, beasts }) => {
           const h = world.people.humans
-          if (h && q !== 'low') {
+          if (h) {
             h.prepare = undefined
             await h.load()
           }

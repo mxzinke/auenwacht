@@ -213,7 +213,7 @@ await studio(width, height, async (page, load) => {
             game.settings.quality = q
             world.setQuality(look(q), s)
           } else if (i === 0 || i === 1 || i === 5) world.refresh(s)
-          if (i === 0 && q !== 'low') await world.people.humans.load()
+          if (i === 0) await world.people.humans.load()
           scenes.prepare(world, i)
           const setup = performance.now() - start
           const first = measure(s, i, 0)

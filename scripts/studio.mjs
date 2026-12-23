@@ -70,7 +70,7 @@ export async function studio(width, height, work) {
           game.modal = null
           await world.paints.decoded
           await world.surfaces?.ready
-          if (quality !== 'low') await world.people.humans.load()
+          await world.people.humans.load()
           world.renderer.info.autoReset = false
         },
         { raw, quality, clarity }

@@ -1,12 +1,15 @@
 import * as T from 'three'
+import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js'
 import { actorLayer, mirrorLayer, sunLayer } from './visibility'
+import { simplifier } from './distance'
 import { Batch, Sheet, boneFetch, dither, glow, packTexture } from './skinned'
-import { Rig, Stance, moveBones, type Bone } from './humanPose'
+import { Rig, SEATED_HIP, Stance, moveBones, type Bone } from './humanPose'
 import { attire, PARTS, type Attire } from './humanAttire'
 
-/** Skinned townspeople from the workshop in scripts/people. One draw per
- * kind and level of detail. Every person's bones and dyes live in one row
- * of a float texture; the vertex shader skins from there. */
+/** Skinned townspeople from the workshop in scripts/people, the only people
+ * in the valley. One draw per kind and level of detail. Every person's bones
+ * and dyes live in one row of a float texture; the vertex shader skins from
+ * there. */
 
 const ROW = 108,
   PALETTE = 96,
@@ -19,12 +22,24 @@ const ROW = 108,
   HIP_Y = '.47',
   PART_HOSE = PARTS.indexOf('thighs'),
   PART_HAIR = PARTS.indexOf('hair'),
-  HAIR = 1
-// near -> mid and mid -> far, with a band in which both are dithered
+  HAIR = 1,
+  // the far level once more, simplified per part at load for crowds
+  COARSE = 0.42
+// From one level to the next, with a band in which both are dithered: near
+// to mid, mid to far, far to coarse. The plainest quality never draws the
+// near level and switches sooner.
 const SWITCH = [
   [8.5, 1.2],
   [19, 2.5],
+  [34, 4],
 ]
+const PLAIN = [
+  [0, 0],
+  [11, 1.2],
+  [22, 3],
+]
+/** Head length of the man's mesh: attachments are made to this size. */
+const HEAD = 0.094
 
 interface Header {
   name: string
@@ -52,9 +67,13 @@ interface Header {
 interface Kind {
   header: Header
   rig: Rig
+  /** near, mid, far, coarse */
   eye: Batch[]
+  /** mid, far, coarse */
   sun: Batch[]
   mirror: Batch
+  /** with relief and candlelight, and the plain one */
+  materials: [T.MeshLambertMaterial, T.MeshLambertMaterial]
 }
 
 const skinning = /* glsl */ `
@@ -108,7 +127,8 @@ function dress(
   bones: { value: T.Texture | null },
   lamplight: { value: number },
   candles: { value: T.Vector4[] },
-  probe: { value: number }
+  probe: { value: number },
+  plain: boolean
 ) {
   material.onBeforeCompile = shader => {
     shader.uniforms.uBones = bones
@@ -140,11 +160,11 @@ function dress(
         )
         .replace(
           '#include <envmap_fragment>',
-          `#include <envmap_fragment>
-${glow}`
+          // the plainest quality goes without candlelight and the sky rim
+          plain ? '#include <envmap_fragment>' : `#include <envmap_fragment>\n${glow}`
         )
   }
-  material.customProgramCacheKey = () => 'human'
+  material.customProgramCacheKey = () => (plain ? 'human-plain' : 'human')
 }
 
 function depthOf(map: T.Texture, bones: { value: T.Texture | null }) {
@@ -231,6 +251,66 @@ function geometryOf(buffer: ArrayBuffer, start: number, lod: Header['lods'][numb
   return g
 }
 
+/** Fewer triangles for the crowd far off. The same vertices, simplified per
+ * part, so a triangle never joins a worn piece to one that is folded away. */
+function coarse(g: T.BufferGeometry) {
+  const index = g.index!.array as Uint16Array | Uint32Array,
+    part = g.attributes.aPart.array as Uint8Array,
+    pos = g.attributes.position.array as Float32Array
+  const lists = new Map<number, number[]>()
+  for (let i = 0; i < index.length; i += 3) {
+    const p = part[index[i]]
+    let list = lists.get(p)
+    if (!list) lists.set(p, (list = []))
+    list.push(index[i], index[i + 1], index[i + 2])
+  }
+  const out: number[] = []
+  for (const list of lists.values()) {
+    const source = new Uint32Array(list)
+    const target = Math.max(3, Math.floor((source.length * COARSE) / 3) * 3)
+    // 7 mm of error is far below a pixel where this level shows
+    const [small] = MeshoptSimplifier.simplify(source, pos, 3, target, 0.007, ['Sparse', 'ErrorAbsolute'])
+    for (const v of small.length ? small : source) out.push(v)
+  }
+  const c = new T.BufferGeometry()
+  for (const [k, a] of Object.entries(g.attributes)) c.setAttribute(k, a)
+  c.setIndex(new T.BufferAttribute(index instanceof Uint32Array ? new Uint32Array(out) : new Uint16Array(out), 1))
+  return c
+}
+
+interface Pack {
+  name: string
+  buffer: ArrayBuffer
+  map: T.Texture
+  normalMap: T.Texture
+}
+const NAMES = ['mann', 'frau']
+function download(base: URL): Promise<Pack[]> {
+  const tex = (path: string, colour: boolean) => packTexture(new URL(path, base).href, colour)
+  return Promise.all(
+    NAMES.map(async name => {
+      const [buffer, map, normalMap] = await Promise.all([
+        fetch(new URL('people/' + name + '.bin', base)).then(r => {
+          if (!r.ok) throw new Error(name + ': ' + r.status)
+          return r.arrayBuffer()
+        }),
+        tex('people/' + name + '.webp', true),
+        tex('people/' + name + '_n.webp', false),
+      ])
+      return { name, buffer, map, normalMap }
+    })
+  )
+}
+let early: Promise<Pack[]> | undefined
+/** Ask for the pack alongside the textures of the loading screen. The next
+ * Humans to load takes it over. */
+export function prefetchHumans(base = new URL('./', document.baseURI)) {
+  if (!early) {
+    early = download(base)
+    early.catch(() => (early = undefined))
+  }
+}
+
 /** A person's dyes, part mask, face and blink into their row. */
 function palette(out: Float32Array, o: number, dress: Attire, blink: number) {
   for (let k = 0; k < dress.dyes.length; k++) {
@@ -249,6 +329,9 @@ function palette(out: Float32Array, o: number, dress: Attire, blink: number) {
   out[o + EXTRA2 * 4 + 2] = dress.stubble
 }
 
+const m4 = new T.Matrix4(),
+  v = new T.Vector3()
+
 /** A sampled pose belongs to the actor even if frustum culling or a shadow
  * update changes their instance row. Rigid items share this same origin. */
 export interface PoseSample {
@@ -259,7 +342,7 @@ export interface PoseSample {
 
 export class Humans {
   ready = false
-  /** Switched off on the lowest quality and for comparisons. */
+  /** Switched off for comparisons. */
   enabled = true
   readonly group = new T.Group()
   readonly stance = new Stance()
@@ -279,13 +362,20 @@ export class Humans {
   private candles = { value: Array.from({ length: 8 }, () => new T.Vector4()) }
   /** The person whose card is open: they turn their head to the onlooker. */
   focus = 0
+  /** The plainest quality: no near level, sooner switches, a cheap shader. */
+  private plainly = false
+  /** Where a hat or wreath sits on the last person posed: the head bone,
+   * scaled to the man's head (HEAD), +z ahead. */
+  readonly crown = new T.Matrix4()
+  /** The knuckles of the last person posed, left and right: a staff goes
+   * through the closed hand here. */
+  readonly fists = [new T.Vector3(), new T.Vector3()]
   private glance = 0
   private glanceKey = 0
   private readonly fallback = new Map<number, Attire>()
   view?: T.Frustum
   sunlight?: T.Frustum
   mirror?: T.Frustum
-  readonly names = ['mann', 'frau']
   constructor(parent: T.Object3D) {
     parent.add(this.group)
   }
@@ -294,48 +384,71 @@ export class Humans {
     this.candles.value = candles
   }
   private loading?: Promise<void>
-  /** Fetch geometry and paint after the game has started; once. */
+  /** Fetch geometry and paint; once, with one retry. Never rejects: after a
+   * second failure the valley goes on without people. */
   load(base = new URL('./', document.baseURI)) {
     if (this.disposed) return Promise.resolve()
-    return (this.loading ??= this.fetch(base))
+    return (this.loading ??= this.fetch(base, early)
+      .catch(async e => {
+        console.warn('people', e)
+        await new Promise(r => setTimeout(r, 1500))
+        if (!this.disposed) await this.fetch(base)
+      })
+      .catch(e => console.warn('people', e)))
   }
-  private async fetch(base: URL) {
-    const tex = (path: string, colour: boolean) => packTexture(new URL(path, base).href, colour)
-    for (const name of this.names) {
-      const [buffer, map, normalMap] = await Promise.all([
-        fetch(new URL('people/' + name + '.bin', base)).then(r => {
-          if (!r.ok) throw new Error(name + ': ' + r.status)
-          return r.arrayBuffer()
-        }),
-        tex('people/' + name + '.webp', true),
-        tex('people/' + name + '_n.webp', false),
-      ])
-      if (this.disposed) {
-        map.dispose()
-        normalMap.dispose()
-        return
+  private async fetch(base: URL, prefetched?: Promise<Pack[]>) {
+    if (prefetched === early) early = undefined
+    const packs = await (prefetched ?? download(base))
+    if (this.disposed) {
+      for (const p of packs) {
+        p.map.dispose()
+        p.normalMap.dispose()
       }
+      return
+    }
+    await simplifier
+    for (const { buffer, map, normalMap } of packs) {
       const length = new DataView(buffer).getUint32(4, true)
       const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, length))) as Header
       const start = 8 + length
-      const material = new T.MeshLambertMaterial({ map, normalMap, side: T.DoubleSide })
-      material.normalScale.set(1, 1)
-      dress(material, this.bones, this.lamplight, this.candles, this.probe)
+      const materials = [false, true].map(plain => {
+        const m = new T.MeshLambertMaterial({ map, normalMap: plain ? null : normalMap, side: T.DoubleSide })
+        m.normalScale.set(1, 1)
+        dress(m, this.bones, this.lamplight, this.candles, this.probe, plain)
+        return m
+      }) as Kind['materials']
+      const material = materials[this.plainly ? 1 : 0]
       const depth = depthOf(map, this.bones)
       const geos = header.lods.map(l => geometryOf(buffer, start, l))
+      geos.push(coarse(geos[2]))
       this.kinds.push({
         header,
         rig: new Rig(header.bones, header.points),
         eye: geos.map(g => new Batch(this.group, g, material, depth, actorLayer)),
-        sun: [geos[1], geos[2]].map(g => new Batch(this.group, g, material, depth, sunLayer)),
+        sun: [geos[1], geos[2], geos[3]].map(g => new Batch(this.group, g, material, depth, sunLayer)),
         mirror: new Batch(this.group, geos[2], material, depth, mirrorLayer),
+        materials,
       })
     }
     await this.prepare?.()
     this.ready = !this.disposed
   }
+  /** The plainest quality; swaps the paint of every batch. */
+  set plain(plain: boolean) {
+    if (plain === this.plainly) return
+    this.plainly = plain
+    for (const k of this.kinds) {
+      const m = k.materials[plain ? 1 : 0]
+      for (const b of [...k.eye, ...k.sun, k.mirror]) b.mesh.material = m
+    }
+  }
   get active() {
     return this.ready && this.enabled
+  }
+  /** How far a seated person's hips go down from standing. */
+  sink(female: boolean) {
+    const k = this.kinds[this.kindOf(female)]
+    return k ? k.rig.hipHeight - SEATED_HIP : 0
   }
   kindOf(female: boolean) {
     return female ? 1 : 0
@@ -343,17 +456,18 @@ export class Humans {
   begin() {
     this.sheet.used = 0
   }
-  /** Pose and queue the person described by this.stance. */
+  /** Pose and queue the person described by this.stance. True if they were
+   * posed afresh and `crown` holds their head. */
   commit(eye: T.Vector3, sample?: PoseSample) {
     const s = this.stance
     const kind = this.kinds[s.kind]
-    if (!kind) return
+    if (!kind) return false
     this.sphere.center.set(s.x, s.y + 0.45 * s.scale, s.z)
     this.sphere.radius = 0.62 * s.scale
     const seen = !this.view || this.view.intersectsSphere(this.sphere)
     const shade = !!this.sunlight?.intersectsSphere(this.sphere)
     const mirrored = (eye.x - s.x) ** 2 + (eye.z - s.z) ** 2 < 900 && !!this.mirror?.intersectsSphere(this.sphere)
-    if (!seen && !shade && !mirrored) return
+    if (!seen && !shade && !mirrored) return false
     const row = this.sheet.row()
     const d = Math.sqrt((eye.x - s.x) ** 2 + (eye.y - s.y - 0.45) ** 2 + (eye.z - s.z) ** 2)
     let dress = s.attire
@@ -363,10 +477,12 @@ export class Humans {
       if (!dress) this.fallback.set(k, (dress = attire(s.look, s.kind === 1)))
     }
     const start = row * ROW * 4
+    let posed = false
     if (sample?.valid && sample.skin) {
       this.sheet.data.set(sample.skin, start)
       moveBones(this.sheet.data, start, kind.rig.count, sample.delta)
     } else {
+      posed = true
       if (s.key && s.key === this.focus) this.look(s, eye)
       if (dress.age === 'old') {
         // the old walk a little bent, the head forward
@@ -377,6 +493,17 @@ export class Humans {
       kind.rig.narrow = dress.age === 'child' ? 0.82 : s.kind === 1 ? 0.95 : 0.9
       kind.rig.pose(s)
       kind.rig.matrices(s, this.sheet.data, row * ROW * 4, dress.girth, dress.head)
+      const h = kind.rig.index.head,
+        rest = kind.rig.rest[h],
+        size = (kind.header.points.head_end[1] - rest.y) / HEAD
+      this.crown
+        .copy(kind.rig.world[h])
+        .multiply(m4.makeTranslation(rest.x, rest.y, rest.z))
+        .scale(v.setScalar(size))
+      for (let k = 0; k < 2; k++) {
+        const i = kind.rig.index[k ? 'fingers_r' : 'fingers_l']
+        this.fists[k].copy(kind.rig.rest[i]).applyMatrix4(kind.rig.world[i])
+      }
       // a blink every few seconds, a little different for everyone
       let blink = 0
       if (d < 12) {
@@ -391,9 +518,10 @@ export class Humans {
       }
     }
     if (seen) {
-      let lod = 0
-      while (lod < 2 && d > SWITCH[lod][0] + SWITCH[lod][1]) lod++
-      const band = lod < 2 ? SWITCH[lod] : undefined
+      const steps = this.plainly ? PLAIN : SWITCH
+      let lod = this.plainly ? 1 : 0
+      while (lod < 3 && d > steps[lod][0] + steps[lod][1]) lod++
+      const band = lod < 3 ? steps[lod] : undefined
       const t = band ? (d - (band[0] - band[1])) / (2 * band[1]) : 0
       if (band && t > 0) {
         const f = Math.max(0, Math.min(1, 1 - t))
@@ -401,8 +529,9 @@ export class Humans {
         kind.eye[lod + 1].push(row, -f)
       } else kind.eye[lod].push(row, 1)
     }
-    if (shade) kind.sun[d < 9 ? 0 : 1].push(row, 1)
+    if (shade) kind.sun[d < (this.plainly ? 0 : 9) ? 0 : d < 24 ? 1 : 2].push(row, 1)
     if (mirrored) kind.mirror.push(row, 1)
+    return posed
   }
   /** Turn the head towards the onlooker, eased in over half a second. */
   private look(s: Stance, eye: T.Vector3) {
@@ -434,12 +563,12 @@ export class Humans {
     this.prepare = undefined
     this.sheet.clear()
     for (const k of this.kinds) {
-      const mesh = k.eye[0].mesh
-      const m = mesh.material as T.MeshLambertMaterial
-      m.map?.dispose()
-      m.normalMap?.dispose()
-      m.dispose()
-      mesh.customDepthMaterial?.dispose()
+      const [full, plain] = k.materials
+      full.map?.dispose()
+      full.normalMap?.dispose()
+      full.dispose()
+      plain.dispose()
+      k.eye[0].mesh.customDepthMaterial?.dispose()
     }
   }
 }

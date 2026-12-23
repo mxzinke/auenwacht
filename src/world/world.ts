@@ -46,6 +46,7 @@ import { HouseKit, type Motor } from './details'
 import { tau, smooth } from './random'
 import { Composite } from './composite'
 import { People } from './people'
+import { prefetchHumans } from './human'
 import { Blueprint } from './blueprint'
 import { Stakes } from './stakes'
 import { LotMarks } from './lotmarks'
@@ -355,6 +356,8 @@ export class World {
     previous?: World
   ) {
     await pause()
+    // the people come with the loading screen, fetched beside the textures
+    prefetchHumans()
     const ink = previous?.ink
     const air = ink?.air ?? new Air()
     await pause()
@@ -387,6 +390,7 @@ export class World {
       water: surface,
       horizon: seed?.horizon,
     })
+    const humans = world.people.humans.load()
     await pause()
     await slices(world.parts())
     if (first && seed) {
@@ -407,6 +411,9 @@ export class World {
       await pause()
       if (texture) world.renderer.initTexture(texture)
     }
+    // Normally long done. On a slow line the valley opens without people
+    // rather than with others; they step in once they are here.
+    await Promise.race([humans, new Promise(ok => setTimeout(ok, 6000))])
     await pause()
     return world
   }
@@ -1351,6 +1358,7 @@ export class World {
   }
   private applyDetail() {
     Kit.soft = this.detail.craft > 0
+    this.people.humans.plain = this.detail.craft === 0
     this.pace.reset()
     this.terrainWater.material.uniforms.uDetail.value = this.detail.water
     this.renderer.shadowMap.type = this.pass.software && this.detail.shade < 2 ? T.BasicShadowMap : T.PCFShadowMap

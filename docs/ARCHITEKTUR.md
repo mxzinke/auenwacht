@@ -41,7 +41,7 @@ The engine is a Rust library that runs ten steps per game second. In the browser
 | final image | `composite.ts` (glow, colour, sunbeams), `temporal.ts` (a small picture gathered over several frames) |
 | ground and plants | `land.ts`, `surface.ts`, `turf.ts`, `nature.ts`, `canopy.ts` |
 | houses | `houses.ts`, `gable.ts`, `church.ts`, `castle.ts`, `quarters.ts` (merges far districts) |
-| people and animals | `people.ts`, `human*.ts`, `beasts.ts`, `pastures.ts` |
+| people and animals | `people.ts` and `crowd/` (scenes by topic), `human*.ts`, `headwear.ts`, `beasts.ts`, `pastures.ts` |
 | weather | `weather.ts`, `snowfield.ts`, `water.ts` |
 | grades and pace | `quality.ts` (what each grade draws), `device.ts` (which one fits), `pace.ts` |
 

@@ -64,6 +64,10 @@ export interface Bone {
   head: [number, number, number]
 }
 
+/** A seated person's hip joint above the ground: on a common bench (0.25)
+ * with the thigh under it. Men and women alike, whatever their legs. */
+export const SEATED_HIP = 0.3
+
 const OLD_WAIST = 0.458,
   OLD_FOOT = 0.047,
   // where the old figures let their hands hang
@@ -183,7 +187,7 @@ export class Rig {
   readonly index: Record<string, number> = {}
   private readonly restDir: T.Vector3[] = []
   private readonly legLength: number
-  private readonly hipHeight: number
+  readonly hipHeight: number
   private readonly shoulderX: number
   private readonly ankleY: number
   private readonly fingerAxis: T.Vector3[] = []
@@ -307,7 +311,7 @@ export class Rig {
     // would come out from under it.
     if (s.attire?.gown && !s.seated) for (let k = 0; k < 2; k++) ankles[k].z *= 0.42
     // Pelvis: as low as the old drop, never so high the legs overstretch.
-    const sink = s.mount ? this.hipHeight - s.mount : s.seated ? 0.187 : 0
+    const sink = s.mount ? this.hipHeight - s.mount : s.seated ? this.hipHeight - SEATED_HIP : 0
     let hip = this.hipHeight - s.drop - sink
     if (!s.seated && !s.mount)
       for (let k = 0; k < 2; k++) {
