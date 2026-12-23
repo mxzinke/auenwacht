@@ -27,8 +27,10 @@ async function start() {
 start().catch(e => {
   console.error(e)
   const el = document.querySelector<HTMLElement>('#loading')!
-  el.textContent = /webgpu/i.test(String(e))
-    ? 'Dieser Browser zeichnet noch nicht mit WebGPU. Chrome, Edge oder Safari ab Version 26 öffnen das Tor.'
-    : 'Der Weg in die Hirschmark ist versperrt. Versucht es noch einmal.'
+  el.textContent = !/webgpu/i.test(String(e))
+    ? 'Der Weg in die Hirschmark ist versperrt. Versucht es noch einmal.'
+    : 'auenwacht' in window
+      ? 'Eure Grafikkarte zeichnet hier nicht mit WebGPU. Ein neuer Grafiktreiber öffnet meist das Tor.'
+      : 'Dieser Browser zeichnet noch nicht mit WebGPU. Chrome, Edge oder Safari ab Version 26 öffnen das Tor.'
   document.querySelector<HTMLElement>('#retry')!.hidden = false
 })

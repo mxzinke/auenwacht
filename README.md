@@ -53,18 +53,19 @@ Wer lieber kämpft, findet im Menü unter **Neue Partie** die Grenzwacht, die Ba
 | | |
 | --- | --- |
 | **Browser** | Chrome oder Edge, Safari ab Version 26, ein neues Firefox. Gebraucht wird WebGPU. |
-| **Linux** | x86-64, als Paket und als `.deb` |
-| **Mac** | ab macOS 13, für Apple Silicon und Intel |
+| **Linux** | x86-64, als `.deb` und als `.tar.gz` |
+| **Mac** | ab macOS 13, ein Paket für Apple Silicon und Intel |
+| **Windows** | x64 als `.zip`, noch unerprobt |
 
 Die Mac-App ist nicht von Apple beglaubigt. Beim ersten Start müsst Ihr sie unter *Systemeinstellungen → Datenschutz & Sicherheit* freigeben. Ruckelt das Bild, wählt in den Einstellungen eine schlichtere Stufe. Von selbst nimmt Auenwacht nie Schärfe weg.
 
 ## Werkstatt
 
-Die Spielregeln laufen in einer eigenen Engine in Rust, im Browser als WebAssembly und auf dem Rechner direkt. Das Bild zeichnet ein eigener WebGPU-Renderer mit eigenem Licht, eigener Farbgebung und Modellen, die fast alle im Code entstehen. Die Menschen beruhen auf dem freien Grundkörper von MakeHuman. Stimmen und Musik sind für Auenwacht entstanden.
+Die Spielregeln laufen in einer eigenen Engine in Rust, als WebAssembly im Browser wie in der Desktop-App. Das Bild zeichnet ein eigener WebGPU-Renderer mit eigenem Licht, eigener Farbgebung und Modellen, die fast alle im Code entstehen. Die Menschen beruhen auf dem freien Grundkörper von MakeHuman. Stimmen und Musik sind für Auenwacht entstanden.
 
 * [Mitwirken](CONTRIBUTING.md): in fünf Minuten zum laufenden Spiel, dazu Regeln und gute erste Aufgaben (englisch)
 * [Aufbau](docs/ARCHITEKTUR.md): vom Klick zum fertigen Haus (englisch)
-* [Ausgaben](docs/AUSGABEN.md): Pakete für Mac und Linux, Proben und Veröffentlichung
+* [Ausgaben](docs/AUSGABEN.md): Pakete für Linux, Mac und Windows, Proben und Veröffentlichung
 * [Leistung](docs/LEISTUNG.md): was ein Bild kostet und wie man es misst
 * [Bilder und Klänge](docs/ASSETS.md): Herkunft und Lizenzen
 * [Entwurf](docs/ENTWURF.md) und [Handwerk und Fehde](docs/HANDWERK-UND-FEHDE.md): Vorbilder, Regeln und offene Ideen

@@ -3,34 +3,18 @@ on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  desktop:
-    name: ${{ matrix.label }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            label: linux-x86_64
-            bundle: deb
-          - os: macos-15
-            label: macos-arm64
-            bundle: app
-          - os: macos-15-intel
-            label: macos-x86_64
-            bundle: app
-    runs-on: ${{ matrix.os }}
+  linux:
+    name: Linux und Windows
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
-    env:
-      PLATFORM: ${{ matrix.label }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Linux-Bibliotheken
-        if: runner.os == 'Linux'
+      - name: Werkzeuge
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev libxdo-dev
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 xvfb xauth minisign zip unzip
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -39,29 +23,66 @@ jobs:
         run: |
           rustup update stable --no-self-update
           rustup default stable
-          rustup target add wasm32-unknown-unknown
-          rustc --version
+          rustup target add wasm32-unknown-unknown x86_64-unknown-linux-gnu x86_64-pc-windows-gnu
       - run: npm ci
-      - name: Tauri-App und lokaler Gastgeber
+      - run: npm run build
+      - run: cargo test --locked -p auenwacht-engine -p auenwacht-lan
+      - run: scripts/linux-bundle.sh
+      - run: scripts/windows-bundle.sh
+      - name: Paket einrichten, starten, speichern und Zweikampf eröffnen
         run: |
-          if [ "$RUNNER_OS" = macOS ]; then export APPLE_SIGNING_IDENTITY="-"; fi
-          npm run package -- --bundles ${{ matrix.bundle }}
-          cargo build --locked --release -p auenwacht-lan
-          cargo test --locked -p auenwacht-engine -p auenwacht-lan
-      - name: Pakete prüfen und bündeln
-        run: |
-          mkdir -p packages
-          if [ "$RUNNER_OS" = macOS ]; then
-            app=target/release/bundle/macos/Auenwacht.app
-            codesign --verify --deep --strict --verbose=2 "$app"
-            ditto -c -k --sequesterRsrc --keepParent "$app" "packages/Auenwacht-$PLATFORM.zip"
-          else
-            dpkg-deb --info target/release/bundle/deb/*.deb
-            cp target/release/bundle/deb/*.deb "packages/Auenwacht-$PLATFORM.deb"
-          fi
-          tar -czf "packages/Auenwacht-LAN-$PLATFORM.tar.gz" -C target/release auenwacht-lan
+          sudo apt-get install -y ./target/release-archives/Auenwacht-Linux-amd64.deb
+          npx playwright install --with-deps chromium
+          xvfb-run -a node tests/desktop.mjs /usr/bin/auenwacht
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.label }}
-          path: packages/*
+          name: linux-windows
+          path: target/release-archives/*
+          if-no-files-found: error
+  mac:
+    name: Mac (Intel und Apple Silicon)
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '13.0'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Rust und rcodesign
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add wasm32-unknown-unknown aarch64-apple-darwin x86_64-apple-darwin
+          curl -fsSLo rcodesign.tar.gz https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-macos-universal.tar.gz
+          echo 'd98372d5524226ccf9dc0eda03d4e4f5826182dabb2fc3f2bd303ed9113a748d  rcodesign.tar.gz' | shasum -a 256 -c
+          tar -xzf rcodesign.tar.gz --strip-components 1 -C /usr/local/bin apple-codesign-0.29.0-macos-universal/rcodesign
+      - run: npm ci
+      - run: npm run build
+      - name: Gastgeber für beide Prozessoren
+        run: |
+          for arch in aarch64 x86_64; do
+            cargo build --locked --release -p auenwacht-lan --no-default-features --target $arch-apple-darwin
+          done
+          mkdir -p target/universal2-apple-darwin/release
+          lipo -create -output target/universal2-apple-darwin/release/auenwacht-lan \
+            target/{aarch64,x86_64}-apple-darwin/release/auenwacht-lan
+      - run: scripts/macos-bundle.sh
+      - name: Kurz starten
+        run: |
+          app=target/desktop/darwin-universal/Auenwacht.app
+          codesign --verify --deep --strict --verbose=2 "$app"
+          "$app/Contents/MacOS/Auenwacht" > start.log 2>&1 &
+          sleep 30
+          kill -0 $!
+          kill $!
+          cat start.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac
+          path: target/release-archives/*
           if-no-files-found: error
