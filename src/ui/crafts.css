@@ -29,6 +29,10 @@
   gap: 6px 14px;
   animation: settle var(--ease);
 }
+/* Raw goods and materials run long. The two short lists share a column. */
+#stores section:nth-of-type(-n + 2) {
+  grid-row: span 2;
+}
 /* Without the frosted glass the pill below would read through. */
 #hud:not(.frosted) #stores {
   --glass: rgb(17 24 26 / 0.95);
