@@ -137,7 +137,7 @@ if __name__ == '__main__':
         for line in json.loads(Path(sys.argv[2]).read_text()):
             if 'take' not in line:
                 line = choices.get(line['id'], {}) | line
-            role, take = 'bandit' if line.get('trade') == 'bandit' else line['voice'], line.get('take', 0)
+            role, take = line['voice'], line.get('take', 0)
             jobs.append(dict(name=line['id'], voice=role, style=line.get('style', role),
                              text=line.get('delivery', line['text']), take=take,
                              path=str(out / f"{line['id']}.{take}.wav")))
