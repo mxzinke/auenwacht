@@ -1479,7 +1479,7 @@ impl Spiel {
             }
             return;
         }
-        // bis WER POSTURE|hand|tuer [SECONDS]: time runs unseen until somebody does this. WER can be jemand.
+        // bis WER POSTURE|hand [SECONDS]: time runs unseen until somebody does this. WER can be jemand.
         if l[0] == "bis" {
             let mut n = 0;
             let v = self.welt.vorfall.as_ref();
@@ -1495,6 +1495,13 @@ impl Spiel {
                     "hand" => m.gefasst,
                     h => format!("{:?}", m.haltung).eq_ignore_ascii_case(h) && m.seit < 0.3 && m.drin.is_none(),
                 };
+                // A stretcher in this stage, seen from the one in front.
+                if l[1] == "trage"
+                    && let Some(h) = self.welt.tragen.iter().filter(|t| format!("{:?}", t.stufe).starts_with(&l[2])).find_map(|t| t.helfer.filter(|_| t.seit > 0.1))
+                {
+                    self.nah = Some(h[0]);
+                    break;
+                }
                 if let Some(m) = self.welt.leute.iter().find(|m| (Some(m.id) == id || l[1] == "jemand") && tut(m)) {
                     self.nah = Some(m.id);
                     break;

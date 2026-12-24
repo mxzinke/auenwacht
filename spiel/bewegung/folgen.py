@@ -10,11 +10,13 @@ from arbeit import ARBEIT, arbeit
 from bau import DACH, LEITER, bauen
 from dieb import DIEB, dieb
 from gelenke import E, kurve, rx, ry, rz, weich
+from helfen import HELFEN, HELFEN_EINMAL, helfen
 from kampf import KAMPF, aufrappeln, gefecht, sturz
 
 NEU = {
     **ALLTAG,
     **ANLIEGEN,
+    **HELFEN,
     **LEITER,
     **DIEB,
     **DACH,
@@ -76,7 +78,7 @@ AUCH_KIND = {
     "huepfen",
     "fangen",
 }
-EINMAL = KAMPF - {"kampf_stehen"} | {
+EINMAL = KAMPF - {"kampf_stehen"} | HELFEN_EINMAL | {
     "verbeugen",
     "staunen",
     "aufschrecken",
@@ -110,6 +112,8 @@ class Folge:
 
         if name in ANLIEGEN:
             return anliegen(self, name, t, u, m, hand)
+        if name in HELFEN:
+            return helfen(self, name, t, u, m, hand)
         if name in DIEB:
             dieb(self, name, t, u, hand)
             return

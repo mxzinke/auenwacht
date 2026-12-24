@@ -584,9 +584,10 @@ impl Welt {
         // As long as it is not freezing the fun is in front of the door.
         if let (Some(c), true) = (kreis, m.drin != Some(id) && self.jahreszeit() != 3 && (m.id + self.tag()) % 5 < 3) {
             if durstig || abstand(m.ort, tuer) > 9. {
-                p.push_back(Tun::Geh([tuer[0] + v[0] * 0.3, tuer[1] + v[1] * 0.3]));
-                p.push_back(Tun::Schau(mitte));
-                p.push_back(Tun::Tu(Haltung::Kaufen, 2.8, zapfen));
+                // In to the barrel, and out again with a full mug.
+                p.push_back(Tun::Geh(tuer));
+                p.push_back(Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)));
+                p.push_back(Tun::Tu(Haltung::Stehen, 3.5, zapfen));
             }
             if self.zufall.zahl() < 0.4 {
                 let platz = self.sitzplatz(m.id, tuer, 8.);

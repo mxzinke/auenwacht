@@ -224,6 +224,7 @@ impl Ton {
                 "wunde" => ("boltHit", 0.8),
                 "baum" => ("thud", 1.),
                 "eimer" => ("splash", 0.3),
+                "guss" => ("splash", 0.9),
                 "sichel" | "besen" => ("swipe", 0.12),
                 "ruf" => ("babble", 0.6),
                 "jubel" => ("hurray", 0.25),

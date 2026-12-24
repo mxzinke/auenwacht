@@ -89,6 +89,8 @@ pub enum Haltung {
     Nickerchen,
     Aufschrecken,
     Staunen,
+    /// A bucket of water, well aimed.
+    Giessen,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -130,7 +132,7 @@ pub enum Wirkung {
     Pfeil(u32),
     /// Hands the load to this dealer.
     Verkauf(u32, Ware, u16),
-    /// Two buckets on the yoke, or none.
+    /// Takes the buckets, or puts them down.
     Eimer(bool),
     /// Cheers with this neighbour, if they are free.
     Prost(u32),
@@ -208,6 +210,9 @@ pub struct Mensch {
     /// Carries water home.
     #[serde(default)]
     pub eimer: bool,
+    /// Only one bucket, and not meant for drinking.
+    #[serde(default)]
+    pub guss: bool,
     /// Who walks at the hand of whom: the child knows the grown-up and the other way round.
     #[serde(default)]
     pub hand: Option<u32>,
@@ -287,11 +292,11 @@ impl Welt {
         if let Some(t) = &mut m.tot {
             *t += dt;
             m.seit += dt;
-            self.bestatten(m, dt);
+            self.bestatten(m);
             return;
         }
         if let Some(&Tun::Tu(_, _, Wirkung::Bahre(id))) = m.plan.front() {
-            if self.wer(id).is_some_and(|x| x.bahre.as_ref().and_then(|b| b.helfer).is_some_and(|ids| ids.contains(&m.id))) {
+            if self.tragen.iter().any(|t| t.id == id && t.helfer.is_some_and(|ids| ids.contains(&m.id))) {
                 m.seit += dt;
                 return;
             }
@@ -316,9 +321,18 @@ impl Welt {
             (m.hand, m.gefasst) = (None, false);
         }
         if m.plan.is_empty() {
-            m.eimer = false;
             m.hand = None;
-            let mut neu = self.plane(m);
+            // The buckets go home first, wherever the errand ended.
+            let heim = self.bau(self.heim(m.haushalt)).map(|b| (b.id, b.tuer()));
+            let mut neu = match heim {
+                Some((id, t)) if m.eimer && m.drin.is_none() && self.zufall.zahl() < 0.8 => {
+                    [Tun::Geh(t), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)), Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Eimer(false))].into()
+                }
+                _ => {
+                    (m.eimer, m.guss) = (false, false);
+                    self.plane(m)
+                }
+            };
             self.reserviere(m, &mut neu);
             // Nobody falls onto a bench or jumps up from it.
             if let Some(i) = neu.iter().position(|t| matches!(t, Tun::Tu(Haltung::Sitzen, ..))) {
@@ -507,7 +521,13 @@ impl Welt {
         fertig
     }
     pub(crate) fn weitergehen(weg: crate::platz::Weg<'_>, m: &mut Mensch, rennt: bool, dt: f32, kind: Option<Ort>, dieb: bool) -> bool {
-        let Some(&z) = m.pfad.last() else { return true };
+        let Some(&(mut z)) = m.pfad.last() else { return true };
+        // Past a corner without a stop.
+        if m.pfad.len() > 1 && abstand(m.ort, z) < 0.12 {
+            m.pfad.pop();
+            m.rest = f32::MAX;
+            z = m.pfad[m.pfad.len() - 1];
+        }
         let last = m.traegt.map_or(1., |(w, _)| if matches!(w, Stamm | Stein | Bier | Wein) { 0.72 } else { 0.88 });
         let grund = match m.wer {
             Wer::Mann => 1.5,
@@ -543,8 +563,17 @@ impl Welt {
                 Haltung::Gehen
             },
         );
-        m.tempo = v;
         let d = abstand(m.ort, z);
+        // First turn, then stride: nobody sets out backwards.
+        if d > 0.3 && kind.is_none() {
+            let vorn = ((z[0] - m.ort[0]) * m.blick.sin() + (z[1] - m.ort[1]) * m.blick.cos()) / d;
+            v *= (0.35 + 1.1 * vorn).clamp(0.12, 1.);
+            let ziel = (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]);
+            if vorn < 0.6 {
+                drehen(&mut m.blick, ziel, dt * 5.);
+            }
+        }
+        m.tempo = v;
         let schritt = v * dt;
         let vorher = m.ort;
         if d <= schritt {
@@ -553,7 +582,7 @@ impl Welt {
             m.ort = z;
             m.pfad.pop();
         } else {
-            if d < m.rest - 0.18 {
+            if d < m.rest - 0.18 || m.rest == 0. {
                 m.rest = d;
                 m.stau = 0
             } else {
@@ -567,7 +596,10 @@ impl Welt {
         }
         let schritt = abstand(vorher, m.ort);
         if schritt > 0.002 {
-            drehen(&mut m.blick, (m.ort[0] - vorher[0]).atan2(m.ort[1] - vorher[1]), dt * if kind.is_some() { 1.6 } else { 7. });
+            // The trunk follows the feet, not every single step.
+            let ziel = (m.ort[0] - vorher[0]).atan2(m.ort[1] - vorher[1]);
+            let bogen = (ziel - m.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            drehen(&mut m.blick, ziel, dt * if kind.is_some() { 1.6 } else { 7f32.min(bogen.abs() * 7.) });
         }
         m.tempo = schritt / dt;
         // One walker leaves next to nothing, a hundred leave a path.
@@ -698,7 +730,7 @@ impl Welt {
                 }
             }
             Wirkung::Pfeil(ziel) => self.schiesse(m, ziel),
-            Wirkung::Eimer(voll) => m.eimer = voll,
+            Wirkung::Eimer(da) => (m.eimer, m.guss) = (da, m.guss && da),
             Wirkung::Tat(id) => {
                 (m.hand, m.gefasst, m.eimer) = (None, false, false);
                 self.tat(id);
@@ -1555,7 +1587,7 @@ impl Welt {
                 .filter(|x| x.0 < 26. && x.0 > 0.4)
                 .min_by(|a, b| a.0.total_cmp(&b.0));
             if let Some((d, z)) = wer {
-                let k = 0.95 / d;
+                let k = 1.15 / d;
                 p.push_back(Tun::Geh([z[0] + (m.ort[0] - z[0]) * k, z[1] + (m.ort[1] - z[1]) * k]));
                 p.push_back(Tun::Schau(z));
                 let t = self.zufall.zwischen(5., 12.);
@@ -1586,18 +1618,29 @@ impl Welt {
         if z < 0.2 && m.wer != Wer::Kind {
             // Water is always needed.
             let c = crate::hof::PLATZ;
-            let start = self.zufall.unter(12);
-            let mut ring = (0..12).map(|i| {
-                let w = (start + i) as f32 * std::f32::consts::TAU / 12.;
+            let start = self.zufall.unter(8);
+            let mut ring = (0..8).map(|i| {
+                let w = (start + i) as f32 * std::f32::consts::TAU / 8.;
                 [c[0] + 1.53 * w.sin(), c[1] + 1.53 * w.cos()]
             });
             let Some(o) = ring.find(|&o| self.frei_fuer(m.id, o)) else { return };
-            p.push_back(Tun::Geh(o));
-            p.push_back(Tun::Schau(c));
-            p.push_back(Tun::Tu(Haltung::Schoepfen, 11.5, Wirkung::Eimer(true)));
-            let t = self.bau(self.heim(m.haushalt)).unwrap().tuer();
-            p.push_back(Tun::Geh(t));
-            p.push_back(Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Eimer(false)));
+            // The buckets stand at home, and there they go again.
+            let b = self.bau(self.heim(m.haushalt)).unwrap();
+            let (id, t) = (b.id, b.tuer());
+            if m.drin != Some(id) {
+                p.extend([Tun::Geh(t), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id))]);
+            }
+            p.extend([
+                Tun::Tu(Haltung::Stehen, 2., Wirkung::Eimer(true)),
+                Tun::Geh(o),
+                Tun::Schau(c),
+                Tun::Tu(Haltung::Ablegen, 1.1, Wirkung::Eimer(false)),
+                Tun::Tu(Haltung::Schoepfen, 11.5, Wirkung::Nichts),
+                Tun::Tu(Haltung::Heben, 1.1, Wirkung::Eimer(true)),
+                Tun::Geh(t),
+                Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)),
+                Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Eimer(false)),
+            ]);
             return;
         }
         if z < 0.32 && !abends && m.wer == Wer::Frau {
@@ -1819,7 +1862,7 @@ impl Mensch {
         self.wer != Wer::Kind && self.tot.is_none() && !self.krank && !self.fort
     }
 }
-fn drehen(blick: &mut f32, ziel: f32, weit: f32) -> bool {
+pub(crate) fn drehen(blick: &mut f32, ziel: f32, weit: f32) -> bool {
     use std::f32::consts::{PI, TAU};
     let d = (ziel - *blick + PI).rem_euclid(TAU) - PI;
     if d.abs() <= weit {
@@ -1830,7 +1873,7 @@ fn drehen(blick: &mut f32, ziel: f32, weit: f32) -> bool {
     false
 }
 
-/// The corpse drives the shared route. Either helper can be interrupted.
+/// How the fallen lies, and where to.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Bahre {
     #[serde(default)]
@@ -1838,7 +1881,7 @@ pub struct Bahre {
     pub ursprung: Ort,
     pub blick: f32,
     pub weg: Vec<Ort>,
-    pub helfer: Option<[u32; 2]>,
+    /// Height above the ground, 1 in the hands of the bearers.
     pub hub: f32,
     pub grab: Ort,
 }
@@ -1869,120 +1912,20 @@ impl Welt {
             let k = self.graeber.len() as f32;
             self.bauten[0].welt([-11. + (k % 9.) * 1.5, -17. - (k / 9.).floor() * 2.6])
         } else {
-            self.bauten[0].welt([11., -17.])
+            self.bauten[0].welt([11. + (m.id % 5) as f32 * 1.5, -17. - (m.id / 5 % 3) as f32 * 2.6])
         };
         let weg = self.karte.suche(o, grab).unwrap_or_default();
-        Bahre { wache: self.ist_wache(m), ursprung: o, blick, weg, grab, helfer: None, hub: 0. }
+        Bahre { wache: self.ist_wache(m), ursprung: o, blick, weg, grab, hub: 0. }
     }
-    pub(crate) fn bestatten(&mut self, m: &mut Mensch, dt: f32) {
-        let Some(mut b) = m.bahre.take() else {
+    /// Carried by somebody who is no longer there: down it goes.
+    pub(crate) fn bestatten(&mut self, m: &mut Mensch) {
+        let Some(b) = &m.bahre else {
             m.bahre = Some(Box::new(self.fall(m)));
             return;
         };
-        if let Some(ids) = b.helfer {
-            let beide = ids.map(|id| self.leute.iter().position(|x| x.id == id && x.tauglich() && x.plan.iter().any(|t| matches!(t,Tun::Tu(_,_,Wirkung::Bahre(i)) if *i==m.id))));
-            if let [Some(a), Some(z)] = beide {
-                if [a, z].iter().all(|&i| matches!(self.leute[i].plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_))))) {
-                    let fertig = m.pfad.is_empty();
-                    b.hub = (b.hub + if fertig { -dt } else { dt }).clamp(0., 1.);
-                    let mut tempo = 0.;
-                    if b.hub >= 1.
-                        && let Some(&o) = m.pfad.last()
-                    {
-                        let d = abstand(o, m.ort);
-                        let ziel = (o[0] - m.ort[0]).atan2(o[1] - m.ort[1]);
-                        if drehen(&mut m.blick, ziel, dt * 1.6) {
-                            let l = d.min(0.95 * dt);
-                            m.ort = [m.ort[0] + l * ziel.sin(), m.ort[1] + l * ziel.cos()];
-                            tempo = l / dt;
-                            if d <= l {
-                                m.pfad.pop();
-                            }
-                        }
-                    }
-                    for (i, s) in [(a, 1.15), (z, -1.15)] {
-                        let x = &mut self.leute[i];
-                        x.blick = m.blick;
-                        x.ort = [m.ort[0] + s * m.blick.sin(), m.ort[1] + s * m.blick.cos()];
-                        x.tempo = tempo;
-                        x.haltung = if fertig {
-                            Haltung::Ablegen
-                        } else if b.hub < 1. {
-                            Haltung::Heben
-                        } else {
-                            Haltung::Gehen
-                        };
-                        if fertig && b.hub == 0. {
-                            x.plan.pop_front();
-                            x.plan.push_back(Tun::Tu(Haltung::Trauern, 4.5, Wirkung::Nichts));
-                            x.seit = 0.;
-                            m.fort = true;
-                        }
-                    }
-                }
-            } else {
-                for i in beide.into_iter().flatten() {
-                    self.leute[i].plan.clear();
-                    self.leute[i].pfad.clear();
-                }
-                // Laid down where it was, the feet are the new mark.
-                if b.hub > 0. {
-                    (b.ursprung, b.blick) = ([m.ort[0] + Bahre::MITTE * m.blick.sin(), m.ort[1] + Bahre::MITTE * m.blick.cos()], m.blick);
-                    m.ort = b.ursprung;
-                }
-                b.hub = 0.;
-                b.helfer = None;
-            }
-        } else if m.seit > 4. && (self.zeit * 10.).round() as u64 % 20 == 0 && self.bedroht(m.ort, 12.).is_none() {
-            let mut frei: Vec<_> = self
-                .leute
-                .iter()
-                .enumerate()
-                .filter(|(_, x)| {
-                    x.id != 0
-                        && x.rolle == Rolle::Dorf
-                        && x.tauglich()
-                        && x.arbeit.is_none()
-                        && x.hand.is_none()
-                        && x.traegt.is_none()
-                        && x.fuhre == Fuhre::Hand
-                        && !x.eimer
-                        && !Self::oben(x)
-                        && !self.haushalt(x.haushalt).is_some_and(|h| h.koffer)
-                        && x.plan.iter().all(|t| matches!(t, Tun::Geh(_) | Tun::Schau(_) | Tun::Tu(_, _, Wirkung::Nichts) | Tun::Bis(..)))
-                })
-                .map(|(i, x)| (abstand(x.ort, m.ort), i))
-                .collect();
-            frei.sort_by(|a, b| a.0.total_cmp(&b.0));
-            let mitte = if m.ort == b.ursprung { b.mitte() } else { m.ort };
-            if let [(_, a), (_, z), ..] = frei[..]
-                && let Some(mut pfad) = self.karte.suche(mitte, b.grab)
-            {
-                let orte = (0..16)
-                    .map(|k| {
-                        let w = m.blick + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::PI / 16.;
-                        (w, [1.15, -1.15].map(|s| [mitte[0] + s * w.sin(), mitte[1] + s * w.cos()]))
-                    })
-                    .find(|(_, q)| {
-                        q.iter().all(|&o| self.karte.frei(o)) && self.schlagbahn(q[0], q[1]) && self.frei_fuer(self.leute[a].id, q[0]) && self.frei_fuer(self.leute[z].id, q[1])
-                    });
-                if let Some((w, q)) = orte {
-                    pfad.reverse();
-                    pfad.pop();
-                    m.pfad = pfad;
-                    m.ort = mitte;
-                    m.blick = w;
-                    b.helfer = Some([self.leute[a].id, self.leute[z].id]);
-                    for (i, o) in [(a, q[0]), (z, q[1])] {
-                        let x = &mut self.leute[i];
-                        x.pfad.clear();
-                        x.seit = 0.;
-                        x.plan = [Tun::Geh(o), Tun::Schau([o[0] + w.sin(), o[1] + w.cos()]), Tun::Tu(Haltung::Stehen, 0., Wirkung::Bahre(m.id))].into();
-                    }
-                }
-            }
+        if b.hub > 0. && !self.tragen.iter().any(|t| t.wen == Some(m.id)) {
+            Self::hinlegen(m);
         }
-        m.bahre = Some(b);
     }
 }
 
@@ -2008,23 +1951,32 @@ mod tests {
         for m in &mut w.leute[1..] {
             m.krank = false;
         }
-        let mut getragen = false;
-        for _ in 0..3500 {
+        let (mut getragen, mut vorher) = (false, None);
+        for _ in 0..4500 {
             w.schritt();
-            let Some(m) = w.wer(id) else { break };
-            let b = m.bahre.as_ref().unwrap();
-            if b.hub >= 1. {
-                let [a, z] = b.helfer.unwrap().map(|x| w.wer(x).unwrap());
-                assert!((abstand(a.ort, z.ort) - 2.3).abs() < 0.01);
-                if !getragen {
-                    getragen = true;
-                    w = Welt::laden(&w.speichern()).unwrap();
-                }
+            // It comes through a door, moves no faster than legs do, and goes home through a door.
+            let t = w.tragen.first().filter(|t| t.da).map(|t| (t.ort, t.haus));
+            match (vorher, t) {
+                (None, Some((o, haus))) | (Some((o, haus)), None) => assert!(abstand(o, w.bau(haus).unwrap().tuer()) < 1.4, "aus dem Nichts"),
+                (Some((a, _)), Some((o, _))) => assert!(abstand(a, o) < 0.15),
+                _ => {}
+            }
+            if getragen && t.is_none() {
+                break;
+            }
+            vorher = t;
+            let Some(t) = w.tragen.first().filter(|t| t.auf && t.hub >= 1.) else { continue };
+            let [a, z] = t.helfer.unwrap().map(|x| w.wer(x).unwrap());
+            assert!((abstand(a.ort, z.ort) - 2.3).abs() < 0.01);
+            assert!(abstand(w.wer(id).unwrap().ort, t.ort) < 0.01);
+            if !getragen {
+                getragen = true;
+                assert!(w.graeber[0].offen);
+                w = Welt::laden(&w.speichern()).unwrap();
             }
         }
-        assert!(getragen && w.wer(id).is_none());
-        assert_eq!(w.graeber.len(), 1);
-        assert!(w.leute.iter().all(|m| abstand(m.ort, w.graeber[0].ort) < 3.));
+        assert!(getragen && w.wer(id).is_none() && w.tragen.is_empty());
+        assert!(w.graeber.len() == 1 && !w.graeber[0].offen);
         w.bilanz().unwrap();
     }
     #[test]

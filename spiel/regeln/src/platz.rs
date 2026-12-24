@@ -81,6 +81,55 @@ impl Welt {
     }
 }
 
+impl Welt {
+    /// Whoever only stands about steps out of the way of a cart or a stretcher, and then looks back to where they looked.
+    pub(crate) fn platz_machen(&mut self) {
+        // Position, direction and half the width of what comes along.
+        let mut kommt: Vec<(u32, Ort, f32, f32)> = self
+            .leute
+            .iter()
+            .filter(|m| m.fuhre != Fuhre::Hand && m.drin.is_none() && m.tempo > 0.05)
+            .map(|m| (m.id, m.ort, m.blick, if m.fuhre == Fuhre::Karre { 0.75 } else { 0.95 }))
+            .collect();
+        for t in self.tragen.iter().filter(|t| t.da && t.helfer.is_some()) {
+            // Beside the fallen there has to be room for all the hands.
+            let steht = !matches!(t.stufe, crate::trage::Stufe::Tragen(_) | crate::trage::Stufe::Holen);
+            kommt.push((0, if steht { t.ort } else { t.ende(0) }, t.blick, if steht { 1.25 } else { 0.75 }));
+        }
+        for (wer, o, w, breit) in kommt {
+            let (s, c) = w.sin_cos();
+            for i in 0..self.leute.len() {
+                let m = &self.leute[i];
+                let (a, b) = (m.ort[0] - o[0], m.ort[1] - o[1]);
+                let (vor, quer) = (a * s + b * c, a * c - b * s);
+                let hinten = if wer == 0 && breit > 1. { -2.1 } else { -0.3 };
+                if !(hinten..2.8).contains(&vor) || quer.abs() > breit || m.id == wer || m.id == 0 {
+                    continue;
+                }
+                let steht = m.drin.is_none() && m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() && !m.gefasst && m.fuhre == Fuhre::Hand && !Welt::oben(m) && !m.schlaf && !m.krank;
+                let frei = matches!(m.plan.front(), Some(Tun::Tu(Stehen | Reden | Lachen | Zeigen | Winken | Spielen | Suchen | Staunen | Rufen | Musizieren | Jonglieren | Trinken, d, Wirkung::Nichts)) if d - m.seit > 0.6);
+                if !steht || !frei {
+                    continue;
+                }
+                // To the nearer side first, further out if that is taken.
+                let seite = if quer < 0. { -1. } else { 1. };
+                let platz = |k: f32, r: f32| [m.ort[0] + (k * (breit + r) - quer) * c, m.ort[1] - (k * (breit + r) - quer) * s];
+                let ziel = [(seite, 0.3), (seite, 0.9), (-seite, 0.3), (-seite, 0.9)].into_iter().map(|(k, r)| platz(k, r)).find(|&p| self.karte.frei(p) && self.frei_fuer(m.id, p));
+                let Some(z) = ziel else { continue };
+                let hin = [m.ort[0] + 5. * m.blick.sin(), m.ort[1] + 5. * m.blick.cos()];
+                let m = &mut self.leute[i];
+                if let Some(Tun::Tu(_, d, _)) = m.plan.front_mut() {
+                    *d -= m.seit;
+                }
+                m.plan.push_front(Tun::Schau(hin));
+                m.plan.push_front(Tun::Geh(z));
+                m.pfad.clear();
+                m.seit = 0.;
+            }
+        }
+    }
+}
+
 // Intrusive lists in four-metre cells. Only the occupied cells need clearing.
 const N: usize = 66;
 #[derive(Clone, Default)]
@@ -178,7 +227,7 @@ impl Weg<'_> {
             } else {
                 0.
             };
-            if n.tempo > 0. && gleich > 0.8 && vor > platz && m.tempo <= n.tempo {
+            if n.tempo > 0. && gleich > 0.8 && vor > platz && m.tempo <= n.tempo + 0.2 {
                 return;
             }
             let rechts = if gleich < -0.5 && n.tempo > 0. { quer < 0.24 } else { quer <= 0.02 };
@@ -192,7 +241,10 @@ impl Weg<'_> {
         if ende {
             soll *= ((d - 0.18) / 0.6).clamp(0., 1.)
         }
-        m.weicht += (soll.clamp(-1.6, 1.6) - m.weicht).clamp(-dt * 4., dt * 4.);
+        // Out of the way at once, back onto the line at leisure: otherwise one staggers past every neighbour.
+        let soll = soll.clamp(-1.6, 1.6);
+        let eilt = soll * m.weicht >= 0. && soll.abs() > m.weicht.abs();
+        m.weicht += ((soll - m.weicht) * if eilt { 0.4 } else { 0.12 }).clamp(-dt * 3., dt * 3.);
         // In a crowd, look beyond the nearest body for a gap.
         if m.stau >= 9 && eng {
             // The probe reaches 0.5 m and only needs clearance up to 0.76 m.
@@ -215,7 +267,8 @@ impl Weg<'_> {
                 for &ort in &nahbei {
                     luft = luft.min(abstand(probe, ort));
                 }
-                let wert = c + 0.35 * s + 4. * luft;
+                // Whoever has found a way through keeps to it.
+                let wert = c + 0.35 * s + 4. * luft + 0.9 * (a * m.blick.sin() + b * m.blick.cos());
                 if wert > bester.0 {
                     bester = (wert, schritt)
                 }

@@ -138,6 +138,11 @@ pub struct Grab {
     pub ort: Ort,
     pub name: String,
     pub tag: u32,
+    /// Whose it is, and whether they are still on the way.
+    #[serde(default)]
+    pub wer: u32,
+    #[serde(default)]
+    pub offen: bool,
 }
 /// Every good that ever was: made, bought, eaten, burnt, built in.
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -163,6 +168,8 @@ pub struct Welt {
     pub banden: Vec<Bande>,
     #[serde(default)]
     pub pfeile: Vec<crate::kampf::Pfeil>,
+    #[serde(default)]
+    pub tragen: Vec<crate::trage::Trage>,
     pub bitten: Vec<Bitte>,
     pub meldungen: VecDeque<Meldung>,
     /// Counts every message ever written, so that the picture finds the new ones.
@@ -400,6 +407,7 @@ impl Welt {
             geruecht: None,
             gesucht: None,
             pfeile: vec![],
+            tragen: vec![],
             bitten: vec![],
             meldungen: VecDeque::new(),
             gemeldet: 0,
@@ -879,6 +887,10 @@ impl Welt {
             self.leute[i] = m;
         }
         self.kampf_schritt(SCHRITT);
+        self.tragen_schritt();
+        if (self.zeit * 10.).round() as u64 % 4 == 0 {
+            self.platz_machen();
+        }
         if self.leute.iter().any(|m| m.fort) {
             for m in self.leute.iter().filter(|m| m.fort).cloned().collect::<Vec<_>>() {
                 self.merke(&m.plan, -1);
@@ -984,7 +996,7 @@ impl Welt {
             self.geschichte.tote += 1;
             self.melde(Was::Tot(m.name.clone(), woran), m.ort);
             let tag = self.tag();
-            self.graeber.push(Grab { ort, name: m.name, tag });
+            self.graeber.push(Grab { ort, name: m.name, tag, wer: id, offen: true });
             if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == m.haushalt) {
                 h.trauer = 1.;
             }

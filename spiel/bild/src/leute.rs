@@ -69,7 +69,8 @@ struct Figur {
     dreh: f32,
     wechselzeit: f32,
     blende: f32,
-    bahre: Option<Gd<Node3D>>,
+    /// Height of the fallen above the ground, before and now.
+    hoch: [f32; 2],
     dritte: Option<(Gd<BoneAttachment3D>, Gd<MeshInstance3D>)>,
     laterne: Option<Gd<OmniLight3D>>,
     tracht: Tracht,
@@ -127,6 +128,7 @@ struct Tracht {
 }
 type Schrank = HashMap<String, (Gd<Mesh>, Gd<Skin>)>;
 pub struct Leute {
+    betten: HashMap<u32, gefecht::Bett>,
     wurzel: Gd<Node3D>,
     vorlagen: HashMap<&'static str, Gd<Node3D>>,
     /// Heads, bodies, hats and capes by name and level of detail.
@@ -305,7 +307,7 @@ impl Leute {
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
         let buch: Buch = serde_json::from_str(&text).unwrap_or_default();
         let (vorlagen, schrank, stoff) = vorlagen();
-        Self { wurzel, vorlagen, schrank, stoff, buch, figuren: HashMap::new(), schlaege: vec![], umrissen: None }
+        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), schlaege: vec![], umrissen: None }
     }
     /// The parts for one person: body, head and, if the trade or the frost asks for it, hat and cape.
     fn stuecke(&self, m: &Mensch, t: &Tracht) -> Vec<String> {
@@ -413,7 +415,7 @@ impl Leute {
             dreh: 0.,
             wechselzeit: 1.,
             blende: 0.,
-            bahre: None,
+            hoch: [0.; 2],
             dritte: None,
             laterne: None,
             tracht: tracht.clone(),
@@ -435,11 +437,13 @@ impl Leute {
     }
     /// After each step of the rules: remember where everybody was.
     pub fn schritt(&mut self, welt: &Welt, haeuser: &Haeuser) {
+        self.betten(welt);
         for m in &welt.leute {
             if let Some(f) = self.figuren.get_mut(&m.id) {
                 f.vorher = f.jetzt;
                 f.jetzt = Vector3::new(m.ort[0], hoehe(welt, haeuser, m), m.ort[1]);
                 f.blick = [f.blick[1], m.blick];
+                f.hoch = [f.hoch[1], m.bahre.as_ref().map_or(0., |b| b.hub)];
                 if (f.jetzt - f.vorher).length_squared() > 4. {
                     f.vorher = f.jetzt;
                 }
@@ -466,6 +470,7 @@ impl Leute {
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, anteil: f32, nacht: f32, tempo: f32, dt: f32, blut: bool) {
         self.schlaege.clear();
+        self.betten_zeigen(welt, anteil, blut);
         let leer = Clip::default();
         // Two who hold hands step in time.
         for k in welt.leute.iter().filter(|k| k.gefasst && k.tempo > 0.) {
@@ -606,7 +611,7 @@ impl Leute {
                 blick += f.dreh;
             }
             if m.tot.is_some() {
-                gefecht::lage(f, m, welt, blut, anteil, &mut p, &mut blick, &self.buch);
+                gefecht::lage(f, m, welt, blut, anteil, &mut p, &mut blick);
             }
             let oben = if Welt::oben(m) { klettern(f, m, welt, haeuser, dt * tempo) } else { Oben::Nein };
             if let (Some(g), true) = (&f.dach, oben != Oben::Nein) {
@@ -638,21 +643,31 @@ impl Leute {
             } else {
                 Bank::Still
             };
-            let paar = m.gefasst || m.hand.and_then(|k| welt.wer(k)).is_some_and(|k| k.gefasst);
-            let (mut clip, mut haelt) = bewegung(m, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank);
+            // By day the watch leaves the lantern at home. Whoever searches at night takes one.
+            let sucht = welt.vorfall.as_ref().is_some_and(|v| v.was == regeln::vorfall::Sache::Nachtsuche && (v.mensch == m.id || matches!(m.plan.iter().last(), Some(Tun::Tu(_, _, Wirkung::Tat(i))) if *i == v.id)));
+            let licht = nacht > 0.02 && (wacht != Wacht::Keine || sucht);
+            let paar = m.haltung == Haltung::Umarmen && m.wer != Wer::Kind && !welt.leute.iter().any(|x| x.wer == Wer::Kind && x.haltung == Haltung::Umarmen && regeln::abstand(x.ort, m.ort) < 0.8)
+                || m.gefasst || m.hand.and_then(|k| welt.wer(k)).is_some_and(|k| k.gefasst);
+            let (mut clip, mut haelt) = bewegung(m, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht);
             if let Some(t) = paarplatz {
                 clip = format!("{art}_{}", t.clip);
             }
-            if let Some(name) = gefecht::clip(m, blut, &self.buch) {
+            if let Some(name) = gefecht::clip(m, blut, &self.buch, welt) {
                 clip = name;
                 if m.haltung != Haltung::Abwehr {
                     haelt = &self.buch.clips[&clip].geraet;
                 }
             }
-            // The plan releases the goods one tick before the next action.
-            if m.haltung == Haltung::Ablegen && m.traegt.is_none() && f.clip.contains("_ablegen_") {
+            // The plan is one tick ahead of the hands: until the next action they finish this one.
+            let zuletzt = f.haelt.clone();
+            if matches!(m.haltung, Haltung::Ablegen | Haltung::Heben)
+                && m.traegt.is_none()
+                && !matches!(m.plan.front(), Some(Tun::Tu(h, ..)) if *h == m.haltung)
+                && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_))))
+                && ["_ablegen", "_heben", "_eimer_ab", "_eimer_auf"].iter().any(|x| f.clip.contains(x))
+            {
                 clip.clone_from(&f.clip);
-                haelt = self.buch.clips[&clip].geraet.as_str();
+                haelt = &zuletzt;
             }
             let clip_neu = clip != f.clip;
             let c = self.buch.clips.get(&clip).unwrap_or(&leer);
@@ -725,7 +740,7 @@ impl Leute {
             // The feet keep pace with the ground.
             let lauf = if let Some(&(zeit, _)) = handel.get(&m.id) {
                 if zeit >= c.dauer - 0.01 { 0. } else { 1. }
-            } else if paarplatz.is_some() || matches!(m.haltung, Haltung::Umarmen | Haltung::Verbeugen | Haltung::Aufschrecken | Haltung::Staunen) || oben != Oben::Nein {
+            } else if paarplatz.is_some() || matches!(m.haltung, Haltung::Umarmen | Haltung::Verbeugen | Haltung::Aufschrecken | Haltung::Staunen | Haltung::Giessen) || oben != Oben::Nein {
                 1.
             } else if matches!(m.haltung, Haltung::Heben | Haltung::Ablegen) {
                 match m.plan.front() {
@@ -742,8 +757,9 @@ impl Leute {
             } else {
                 0.94 + 0.12 * (m.id % 7) as f32 / 7.
             };
-            let takt = gefecht::zeit(m, c, anteil, blut, &f.clip);
-            let lauf = if takt.is_some_and(|t| t >= 0.32) { 0. } else { lauf };
+            let takt = gefecht::zeit(m, c, anteil, blut, &f.clip).or_else(|| gefecht::griff(m, c, anteil, &f.clip, welt));
+            let wartet = m.haltung == Haltung::Stehen && m.eimer;
+            let lauf = if wartet || takt.is_some_and(|t| t >= 0.32) { 0. } else { lauf };
             if f.tempo != lauf * tempo {
                 f.tempo = lauf * tempo;
                 f.spieler.set_speed_scale(f.tempo);
@@ -1092,6 +1108,7 @@ fn laut(m: &Mensch) -> &'static str {
         Haltung::Abwehr => "schild",
         Haltung::Getroffen => "wunde",
         Haltung::Schoepfen => "eimer",
+        Haltung::Giessen => "guss",
         Haltung::Saeen => "saat",
         Haltung::Sicheln => "sichel",
         Haltung::Fegen => "besen",
@@ -1194,7 +1211,7 @@ fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) 
     if steht { Oben::Steht } else { Oben::Klettert }
 }
 #[allow(clippy::too_many_arguments)]
-fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht, paar: bool, dieb: bool, oben: Oben, bank: Bank) -> (String, &'a str) {
+fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht, paar: bool, dieb: bool, oben: Oben, bank: Bank, licht: bool) -> (String, &'a str) {
     use Haltung::*;
     // The goods change owner at the end of the lift.
     let fahrt = m.traegt.or_else(|| match m.plan.front() {
@@ -1215,10 +1232,10 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
     let name = match m.haltung {
         Gehen | Rennen if m.fuhre == Fuhre::Karre => "schieben",
         Gehen | Rennen if m.fuhre == Fuhre::Ochse => "fuehren",
-        Gehen if wacht != Wacht::Keine => "wachgang",
+        Gehen if wacht != Wacht::Keine => ["wachgang_tag", "wachgang"][licht as usize],
         Stehen if m.schlaf => "schlafhalt",
         Stehen if wacht == Wacht::Bogen && !kaempft => "bogen_stehen",
-        Stehen if wacht == Wacht::Spiess && !kaempft => "wache_stehen",
+        Stehen if wacht == Wacht::Spiess && !kaempft => ["wache_stehen_tag", "wache_stehen"][licht as usize],
         Schuss => "schuss",
         Gehen if paar => "kind_an_hand",
         Gehen if dieb && m.traegt.is_some() => "schleichen_last",
@@ -1229,7 +1246,16 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Absteigen => "absteigen",
         Decken if oben == Oben::Klettert => "steigen",
         Decken => ["decken", "decken_2"][(folge / 2) as usize % 2],
-        Gehen if m.eimer => "tragen_eimer",
+        Heben if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Eimer(_)))) => "eimer_auf",
+        Ablegen if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Eimer(_)))) => "eimer_ab",
+        Giessen => "giessen",
+        Gehen | Rennen if m.guss && m.eimer => "gehen_eimer",
+        Gehen | Rennen if m.eimer => "gehen_eimer2",
+        // The buckets wait in the hands.
+        Stehen if m.guss && m.eimer => "giessen",
+        Stehen if m.eimer => "eimer_ab",
+        Gehen if licht => "gehen_laterne",
+        Suchen if licht => "leuchten",
         Hinsetzen => "hinsetzen",
         Aufstehen => "aufstehen",
         Strecken => "strecken",
@@ -1278,6 +1304,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Suchen => "suchen",
         Weinen => "weinen",
         Schlafwandeln => "schlafwandeln",
+        Umarmen if paar => "umarmen_paar",
         Umarmen => "umarmen",
         Nickerchen => "nickerchen",
         Aufschrecken => "aufschrecken",
@@ -1332,7 +1359,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         "rufen" | "kaufen" | "verkaufen" => "reden",
         "sturz_2" => "sturz",
         "huepfen" | "fangen" | "tanzen" => "spielen",
-        "schieben" | "fuehren" | "krank" | "gehen_schulter" | "wachgang" | "tragen_eimer" => "gehen",
+        "schieben" | "fuehren" | "krank" | "gehen_schulter" | "wachgang" | "wachgang_tag" | "gehen_eimer" | "gehen_eimer2" | "gehen_laterne" => "gehen",
         "schmieden" => "haemmern",
         "kneten" => "jaeten",
         _ => "stehen",

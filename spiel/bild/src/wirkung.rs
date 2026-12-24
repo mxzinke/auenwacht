@@ -53,12 +53,14 @@ struct Art {
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
     Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false }
 }
-const ARTEN: [Art; 7] = [
+const ARTEN: [Art; 8] = [
     art("span", [0.86, 0.66, 0.4, 1.], 10, 0.9, 0.05, (1.4, 3.2), 38., -9.),
     Art { leuchtet: 5., ..art("funke", [1., 0.62, 0.2, 1.], 22, 0.55, 0.022, (1.6, 4.4), 55., -7.) },
     Art { weich: true, ..art("staub", [0.66, 0.56, 0.42, 0.35], 7, 1.6, 0.5, (0.2, 0.8), 80., 0.1) },
     art("erde", [0.3, 0.2, 0.12, 1.], 9, 0.8, 0.05, (1., 2.2), 35., -9.),
     art("wasser", [0.72, 0.86, 0.95, 0.8], 12, 0.6, 0.035, (0.8, 1.9), 45., -9.),
+    // A whole bucket at once.
+    art("guss", [0.78, 0.89, 0.96, 0.9], 110, 0.75, 0.075, (1.5, 2.9), 13., -9.),
     art("saat", [0.93, 0.8, 0.42, 1.], 14, 0.8, 0.028, (1.6, 2.8), 24., -8.),
     art("blut", [0.42, 0.015, 0.012, 1.], 20, 0.75, 0.04, (0.9, 2.9), 34., -9.),
 ];
@@ -388,6 +390,10 @@ impl Wirkung {
                 "amboss" => self.wirf("funke", vor(1., 0.736), s.blick),
                 "spaten" => self.wirf("erde", vor(0.7, 0.1), s.blick),
                 "eimer" => self.wirf("wasser", vor(1.1, 0.85), s.blick),
+                "guss" => {
+                    self.wirf("guss", vor(0.68, 1.02), s.blick);
+                    self.wirf("wasser", vor(1.1, 0.5), s.blick);
+                }
                 "saat" => self.wirf("saat", vor(0.5, 1.05), s.blick),
                 "besen" => self.wirf("staub", vor(0.8, 0.1), s.blick),
                 "schild" => self.wirf("funke", vor(0.55, 1.25), s.blick),

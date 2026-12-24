@@ -119,7 +119,7 @@ impl Welt {
         let Some(i) = self.leute.iter().position(|m| m.id == id && Self::rufbar(m)) else { return false };
         let mut m = std::mem::take(&mut self.leute[i]);
         self.verwerfen(&mut m);
-        (m.eimer, m.schlaf) = (false, false);
+        (m.eimer, m.guss, m.schlaf) = (false, false, false);
         m.plan = plan.into();
         self.merke(&m.plan, 1);
         self.leute[i] = m;
@@ -441,7 +441,7 @@ impl Welt {
                     .collect();
                 let (a, b) = ledig.iter().enumerate().find_map(|(i, a)| ledig[i + 1..].iter().find(|b| b.haushalt != a.haushalt && b.wer != a.wer).map(|b| (*a, *b)))?;
                 let ware = [(Bier, 3), (Wein, 1), (Brot, 4), (Fisch, 4)].into_iter().find(|&(w, n)| self.bestand(w) >= n as u32 + if w.essbar() { 6 } else { 0 })?;
-                let mut v = leer(a, self.vor_der_burg(-0.45).0);
+                let mut v = leer(a, self.vor_der_burg(-0.56).0);
                 v.name = format!("{} und {}", a.name, b.name);
                 (v.zweiter, v.ware) = (Some(b.id), Some(ware));
                 // Whoever has a hand free comes at once.
@@ -583,17 +583,24 @@ impl Welt {
                 laeuft(self, 2.);
                 let neben = self.daneben_stehen(v.ort);
                 let wer = self.helfer(v.ort, &[v.mensch]).first().copied();
+                // Every house has a rain barrel.
+                let haus = self.haus_nahe(v.ort).unwrap_or(&self.bauten[0]);
+                let (haus, tuer) = (haus.id, haus.tuer());
                 let plan = vec![
+                    Tun::Geh(tuer),
+                    Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(haus)),
+                    Tun::Tu(Haltung::Stehen, 2.5, Wirkung::Eimer(true)),
                     Tun::Geh(neben),
                     Tun::Schau(v.ort),
-                    Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Tat(v.id)),
-                    Tun::Tu(Haltung::Lachen, 1.84, Wirkung::Nichts),
-                    Tun::Tu(Haltung::Lachen, 1.84, Wirkung::Nichts),
+                    Tun::Tu(Haltung::Giessen, 1.35, Wirkung::Tat(v.id)),
+                    Tun::Tu(Haltung::Giessen, 2.25, Wirkung::Nichts),
+                    Tun::Geh(tuer),
+                    Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(haus)),
+                    Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Eimer(false)),
                 ];
                 if let Some(id) = wer.filter(|&id| self.rufe(id, plan)) {
-                    // Two buckets are better than one.
                     if let Some(m) = self.leute.iter_mut().find(|m| m.id == id) {
-                        m.eimer = true;
+                        m.guss = true;
                     }
                 }
             }
@@ -891,7 +898,7 @@ impl Welt {
                 p.push_back(if abstand(z, v.ort) > 1.7 { tu(Haltung::Winken, 2.) } else { [tu(Haltung::Reden, 5.), tu(Haltung::Zeigen, 3.26), tu(Haltung::Lachen, 1.84)][self.zufall.unter(3)].clone() });
             }
             (Sache::Hochzeit, _) => {
-                let (ort, hin) = self.vor_der_burg(if erster { -0.45 } else { 0.45 });
+                let (ort, hin) = self.vor_der_burg(if erster { -0.56 } else { 0.56 });
                 if abstand(m.ort, ort) > 0.4 {
                     p.push_back(Tun::Geh(ort));
                 }

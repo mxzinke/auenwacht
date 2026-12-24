@@ -146,12 +146,14 @@ impl Hoefe {
                 }
             }
         }
-        if self.graeber.as_ref().map_or(0, |g| g.0) != welt.graeber.len() {
+        // Who is still on the way has no cross yet.
+        let zu = welt.graeber.iter().filter(|g| !g.offen).count();
+        if self.graeber.as_ref().map_or(0, |g| g.0) != zu {
             if let Some((_, mut k)) = self.graeber.take() {
                 k.queue_free();
             }
             let mut n = vec![];
-            for (i, g) in welt.graeber.iter().enumerate() {
+            for (i, g) in welt.graeber.iter().enumerate().filter(|g| !g.1.offen) {
                 let t = lage(g.ort, welt.land.y(g.ort) - 0.03 * (i % 3) as f32, welt.bauten[0].dreh + 0.08 * ((i * 7 % 5) as f32 - 2.));
                 let b = self.stueck(Zier::Grabkreuz, i as u64);
                 dazu(&mut n, &b.nah, t);
@@ -160,7 +162,7 @@ impl Hoefe {
             m.set_mesh(&netz(&n, stoffe));
             sicht(&m, 0., 130.);
             self.wurzel.add_child(&m);
-            self.graeber = Some((welt.graeber.len(), m));
+            self.graeber = Some((zu, m));
         }
         self.fahren(welt, stoffe, tiere, leute, dt);
     }
