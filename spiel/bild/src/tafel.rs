@@ -77,6 +77,10 @@ pub enum Wunsch {
     Vollbild,
     Blut,
     Schein,
+    /// Wendelin speaks up by himself, or only when asked.
+    Vogt,
+    /// Leads to where most of this good lies, the next click to the next place.
+    Wo(Ware),
     Ende,
     Bodenschau,
     Gruppe(Option<usize>),
@@ -262,6 +266,17 @@ impl Werk {
         p.add_theme_stylebox_override("fill", &voll);
         p
     }
+    /// A click on a number leads to the thing itself.
+    fn fuehrt(&self, z: &mut Gd<HBoxContainer>, w: Ware) {
+        z.set_mouse_filter(MouseFilter::STOP);
+        z.set_default_cursor_shape(control::CursorShape::POINTING_HAND);
+        let post = self.post.clone();
+        z.signals().gui_input().connect(move |e| {
+            if e.try_cast::<InputEventMouseButton>().is_ok_and(|e| e.is_pressed() && e.get_button_index() == godot::global::MouseButton::LEFT) {
+                post.borrow_mut().push(Wunsch::Wo(w));
+            }
+        });
+    }
     /// A good with its number.
     fn posten(&self, w: Ware, n: impl std::fmt::Display, px: f32, hell: bool) -> Gd<HBoxContainer> {
         let mut z = self.zeile(3);
@@ -340,6 +355,7 @@ pub struct Stand2 {
     pub musik: f32,
     pub blut: bool,
     pub schein: bool,
+    pub vogt: bool,
     pub saat: u64,
 }
 struct Ecke {
@@ -607,10 +623,15 @@ impl Tafel {
             let mut r = w.rahmen("leiste", 9.);
             let mut z = w.zeile(14);
             for (x, n) in zahlen {
-                z.add_child(&w.posten(x, n, 36., true));
+                let mut p = w.posten(x, n, 36., true);
+                w.fuehrt(&mut p, x);
+                z.add_child(&p);
             }
             let mut e = w.posten(Ware::Brot, essen, 36., true);
             e.set_tooltip_text(&format!("Essen im Lager\n{}", Ware::ESSEN.iter().map(|&x| format!("{} {}", welt.bestand(x), x.name())).collect::<Vec<_>>().join("\n")));
+            if let Some(x) = Ware::ESSEN.into_iter().max_by_key(|&x| welt.bestand(x)) {
+                w.fuehrt(&mut e, x);
+            }
             if reicht < 2 {
                 e.set_modulate(Color::from_rgb(1., 0.62, 0.5));
             }
@@ -983,7 +1004,7 @@ impl Tafel {
                 }
                 Some(Blatt::Karte) => (welt.taler, welt.bauten.len(), welt.land.gebiete.iter().map(|g| g.eigen).collect::<Vec<_>>(), welt.stunde() as i32).hash(h),
                 Some(Blatt::Leute) => welt.dorf().for_each(|m| (m.id, m.arbeit, m.krank).hash(h)),
-                Some(Blatt::Menue) => (s.blut, s.schein).hash(h),
+                Some(Blatt::Menue) => (s.blut, s.schein, s.vogt).hash(h),
                 Some(Blatt::Tal) => s.saat.hash(h),
                 _ => {}
             }
@@ -1460,6 +1481,7 @@ impl Werk {
             r.set_tooltip_text(&texte::ware(w));
             let mut s = self.stapel(4);
             let mut z = self.zeile(8);
+            self.fuehrt(&mut z, w);
             z.add_child(&self.bild(ware(w), 46., ""));
             let n = welt.bestand(w);
             let mut v = self.stapel(0);
@@ -1708,6 +1730,7 @@ impl Werk {
         }
         v.add_child(&self.wortknopf("Vollbild", 320., Wunsch::Vollbild));
         v.add_child(&self.wortknopf(if s.schein { "Lichtschein: an" } else { "Lichtschein: aus" }, 320., Wunsch::Schein));
+        v.add_child(&self.wortknopf(if s.vogt { "Wendelin: redet" } else { "Wendelin: nur auf Zuruf" }, 320., Wunsch::Vogt));
         v.add_child(&self.wortknopf(if s.blut { "Blut: an" } else { "Blut: aus" }, 320., Wunsch::Blut));
         v.add_child(&self.wortknopf("Mitwirkende", 320., Wunsch::Blatt(Some(Blatt::Namen))));
         v.add_child(&self.wortknopf("Zum Anfang", 320., Wunsch::Blatt(Some(Blatt::Titel))));

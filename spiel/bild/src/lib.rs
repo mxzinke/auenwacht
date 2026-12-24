@@ -69,6 +69,8 @@ struct Spiel {
     /// The first of the three valleys on offer, always divisible by three.
     saat: u64,
     schein: bool,
+    /// The steward speaks up by himself.
+    vogt: bool,
     /// Seconds since the mouse last did anything.
     still: f32,
     hoechstens: i32,
@@ -187,6 +189,7 @@ impl INode3D for Spiel {
             still: 0.,
             hoechstens: 0,
             schein: einstellung("bild", "schein").unwrap_or(1.) > 0.5,
+            vogt: einstellung("spiel", "vogt").unwrap_or(1.) > 0.5,
             gruppe: None,
             maus: Vector2::new(-1., -1.),
             unter: None,
@@ -381,6 +384,7 @@ impl INode3D for Spiel {
             musik: t.ton.musik_laut,
             blut: t.wirkung.blut,
             schein: self.schein,
+            vogt: self.vogt,
             saat: self.saat,
         };
         t.tafel.zeige(&self.welt, stand, dt);
@@ -482,7 +486,9 @@ impl Spiel {
         if let Some(t) = &mut self.teile {
             t.kamera.fliege_ein();
         }
-        self.raten();
+        if self.vogt {
+            self.raten();
+        }
     }
     fn raten(&mut self) {
         let (rat, art) = texte::rat(&self.welt);
@@ -665,6 +671,22 @@ impl Spiel {
                         t.natur.gluehen(self.schein);
                     }
                 }
+                Wunsch::Vogt => {
+                    self.vogt = !self.vogt;
+                    merke("spiel", "vogt", self.vogt as u8 as f32);
+                }
+                Wunsch::Wo(w) => {
+                    let mut orte: Vec<_> = self.welt.bauten.iter().filter(|b| b.lager[w] > 0).map(|b| (b.lager[w], b.id)).collect();
+                    orte.sort_by(|a, b| b.cmp(a));
+                    let jetzt = orte.iter().position(|o| self.wahl == Wahl::Bau(o.1)).map_or(0, |i| i + 1);
+                    let Some(&(_, id)) = orte.get(jetzt % orte.len().max(1)) else {
+                        self.klick("clunk");
+                        continue;
+                    };
+                    self.blatt = None;
+                    (self.wahl, self.modus) = (Wahl::Bau(id), Modus::Schau);
+                    self.zeig_hin(self.wahl);
+                }
                 Wunsch::Blut => {
                     if let Some(t) = &mut self.teile {
                         t.wirkung.blut = !t.wirkung.blut;
@@ -716,7 +738,7 @@ impl Spiel {
         // Once the thing stands there as a site he talks of the site.
         if let Some(a) = self.auftrag.filter(|a| self.welt.bauten.iter().any(|b| b.art == *a)) {
             self.auftrag = None;
-            t.tafel.vogt_sagt = texte::baustelle(&self.welt, Some(a)).map(|t| (t, 14.));
+            t.tafel.vogt_sagt = texte::baustelle(&self.welt, Some(a)).filter(|_| self.vogt).map(|t| (t, 14.));
             t.tafel.sofort();
         }
         for m in self.welt.meldungen.iter().skip(self.welt.meldungen.len() - n) {
@@ -725,7 +747,9 @@ impl Spiel {
                 Was::Neu(a) => {
                     let a = texte::grundlage(&self.welt, *a);
                     self.auftrag = Some(a);
-                    t.tafel.vogt_sagt = Some((texte::vogt(a).into(), 45.));
+                    if self.vogt {
+                        t.tafel.vogt_sagt = Some((texte::vogt(a).into(), 45.));
+                    }
                 }
                 Was::Fertig(_) => t.ton.bei("hurray", p, 0.35),
                 Was::Rang(_) => t.ton.klick("cheer", 0.7),
