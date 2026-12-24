@@ -640,15 +640,7 @@ impl Welt {
     pub(crate) fn waende(&self) -> Vec<bool> {
         let mut w = vec![false; N * N];
         for b in self.bauten.iter().filter(|b| !b.art.offen() && (b.art != Mauer || b.fortschritt >= 1.)) {
-            let r = b.art.plan().mass[0].hypot(b.art.plan().mass[1]) / 2. + 1.;
-            let (x, z) = (b.ort[0] as i32, b.ort[1] as i32);
-            for j in -(r as i32) - 1..=r as i32 + 1 {
-                for i in -(r as i32) - 1..=r as i32 + 1 {
-                    if let Some(f) = Land::feld([(x + i) as f32 + 0.5, (z + j) as f32 + 0.5]).filter(|&f| b.drin(Land::ort(f), 0.15)) {
-                        w[f] = true;
-                    }
-                }
-            }
+            wand(&mut w, b.ort, b.dreh, b.art.plan().mass, 0.15);
         }
         // The well in the middle of the square.
         for b in self.bauten.iter().filter(|b| b.art == Marktplatz && b.fertig()) {
@@ -752,6 +744,24 @@ impl Bau {
         match self.art.weise() {
             Weise::Werk(d, e, a) => Some((d, e, a)),
             _ => None,
+        }
+    }
+}
+
+/// Rasterise a rotated rectangle. Compute the axes once per wall.
+pub(crate) fn wand(felder: &mut [bool], ort: Ort, dreh: f32, mass: Ort, rand: f32) {
+    let (s, c) = dreh.sin_cos();
+    let [x, y] = mass.map(|l| l * 0.5 + rand);
+    let [u, v] = ort.map(|a| a + (N / 2) as f32 - 0.5);
+    let bereich = |a: f32, r: f32| ((a - r).floor() as usize).min(N)..((a + r).ceil() as usize + 1).min(N);
+    let spalten = bereich(u, x * c.abs() + y * s.abs());
+    for j in bereich(v, x * s.abs() + y * c.abs()) {
+        let dz = Land::ort(j * N)[1] - ort[1];
+        for i in spalten.clone() {
+            let dx = Land::ort(i)[0] - ort[0];
+            if (dx * c - dz * s).abs() <= x && (dx * s + dz * c).abs() <= y {
+                felder[j * N + i] = true;
+            }
         }
     }
 }
