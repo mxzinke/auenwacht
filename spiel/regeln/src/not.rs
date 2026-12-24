@@ -240,6 +240,26 @@ impl Welt {
     pub fn frohe(&self) -> f32 {
         self.haushalte.iter().filter(|h| h.laune > 0.3).count() as f32 / self.haushalte.len().max(1) as f32
     }
+    /// Relative output per working second. Walking and individual gestures keep their pace.
+    pub fn arbeitslust(&self, m: &Mensch) -> f32 {
+        1. + 0.15 * self.haushalt(m.haushalt).map_or(0., |h| h.laune.clamp(-1., 1.))
+    }
+    pub(crate) fn arbeitspause(&self, m: &Mensch, b: &Bau, p: &mut VecDeque<Tun>) {
+        use Wirkung::*;
+        let Some(Tun::Tu(_, dauer, Rezept(_) | Spalten(_) | Baum(_) | Fang(_) | Brocken(_) | Feld(_) | Setzling(_))) = p.back_mut() else { return };
+        // One batch takes active work plus a rest before the next batch.
+        let gesamt = *dauer / self.arbeitslust(m);
+        *dauer /= 1.15;
+        let pause = gesamt - *dauer;
+        if pause < 0.1 {
+            return;
+        }
+        let schwatz = self.dorf().any(|a| a.id != m.id && a.arbeit == Some(b.id) && a.tauglich() && abstand(a.ort, b.ort) < 7.);
+        let h = if schwatz { Haltung::Reden } else { Haltung::Stehen };
+        // Indoor workers rest at the door, where the player can see them.
+        let i = p.iter().position(|t| matches!(t, Tun::Tu(_, _, Rein(_)))).unwrap_or(p.len() - 1);
+        p.insert(i, Tun::Tu(h, pause, Nichts));
+    }
     /// Fresh food does not last, except in the cellar.
     pub(crate) fn verderben(&mut self) {
         for i in 0..self.bauten.len() {
@@ -568,7 +588,7 @@ impl Bau {
 fn kleine_reste_sind_verderblich_und_mehl_braucht_ein_dach() {
     let mut w = Welt::neu(2);
     let id = w.stelle_hin(Keller, [-18., 23.], 0.);
-    for (i, x, n) in [(0, Fisch, 1), (0, Brot, 2), (0, Salzfisch, 3), (0, Mehl, 4), (w.bauten.len()-1, Fisch, 6)] {
+    for (i, x, n) in [(0, Fisch, 1), (0, Brot, 2), (0, Salzfisch, 3), (0, Mehl, 4), (w.bauten.len() - 1, Fisch, 6)] {
         w.bauten[i].lager[x] += n;
         w.buch.rein[x as usize] += n as i64;
     }
@@ -576,13 +596,36 @@ fn kleine_reste_sind_verderblich_und_mehl_braucht_ein_dach() {
     w.buch.rein[Mehl as usize] += 2;
     w.zeit += TAG as f64 - 1.;
     w.mehl_im_freien();
-    assert_eq!(w.alles()[Mehl as usize],6);
+    assert_eq!(w.alles()[Mehl as usize], 6);
     let mut w = Welt::laden(&w.speichern()).unwrap();
     w.zeit += 1.;
     w.mehl_im_freien();
-    assert_eq!(w.alles()[Mehl as usize],4);
-    for _ in 0..40 {w.verderben(); w.bilanz().unwrap();}
-    assert_eq!(w.bauten[0].lager[Fisch] + w.bauten[0].lager[Brot],0);
-    assert_eq!(w.bauten[0].lager[Salzfisch],3);
-    assert_eq!(w.bau(id).unwrap().lager[Fisch],6);
+    assert_eq!(w.alles()[Mehl as usize], 4);
+    for _ in 0..40 {
+        w.verderben();
+        w.bilanz().unwrap();
+    }
+    assert_eq!(w.bauten[0].lager[Fisch] + w.bauten[0].lager[Brot], 0);
+    assert_eq!(w.bauten[0].lager[Salzfisch], 3);
+    assert_eq!(w.bau(id).unwrap().lager[Fisch], 6);
+}
+
+#[test]
+fn arbeitslust_aendert_die_pause_und_nicht_den_schlag() {
+    let mut w = Welt::neu(2);
+    let id = w.stelle_hin(Steinbruch, [19., 12.], 0.);
+    let m = w.dorf().find(|m| m.tauglich()).unwrap().clone();
+    for (laune, faktor) in [(-1., 0.85), (0., 1.), (1., 1.15)] {
+        w.haushalte.iter_mut().find(|h| h.id == m.haushalt).unwrap().laune = laune;
+        let mut p = VecDeque::from([Tun::Tu(Haltung::Graben, 78., Wirkung::Brocken(id))]);
+        w.arbeitspause(&m, w.bau(id).unwrap(), &mut p);
+        let Some(Tun::Tu(Haltung::Graben, dauer, Wirkung::Brocken(_))) = p.pop_back() else { panic!() };
+        assert!((dauer - 78. / 1.15).abs() < 0.001);
+        let pause = match p.pop_front() {
+            Some(Tun::Tu(Haltung::Reden | Haltung::Stehen, t, Wirkung::Nichts)) => t,
+            None => 0.,
+            _ => panic!(),
+        };
+        assert!((78. / (dauer + pause) - faktor).abs() < 0.001);
+    }
 }

@@ -784,6 +784,7 @@ impl Welt {
         if self.arbeitszeit() || h < 12. && h > morgens && !frei {
             if let Some(b) = m.arbeit.and_then(|id| self.bau(id)).cloned() {
                 if b.betrieb != Betrieb::Steht && self.werktag(m, &b, &mut p) {
+                    self.arbeitspause(m, &b, &mut p);
                     return p;
                 }
             }
