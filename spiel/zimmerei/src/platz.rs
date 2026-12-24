@@ -369,47 +369,8 @@ fn linde(w: &mut Werk, p: V) {
             }
         }
     }
-    let gruen = V(0.29, 0.45, 0.075);
-    if !w.nah {
-        w.pflanze(0, |w| {
-            for &(m, r) in lappen.iter().step_by(2) {
-                w.kranz(0.98, Pflanze, gruen * 0.9, m, &[(0.02, -r * 0.9), (r, -0.2), (r * 0.8, r * 0.5), (0., r * 0.89)], 6);
-            }
-        });
-    } else {
-        // Dark inside, single leaves outside.
-        w.pflanze(0, |w| {
-            for &(m, r) in &lappen {
-                w.kranz(0.975, Pflanze, gruen * 0.42, m, &[(0.02, -r * 0.76), (r * 0.62, -r * 0.42), (r * 0.76, 0.1), (r * 0.5, r * 0.56), (0., r * 0.76)], 9);
-            }
-        });
-        let mut nr = 0;
-        for &(m, r) in &lappen {
-            for i in 0..260 {
-                let y = 1. - 2. * (i as f32 + 0.5) / 260.;
-                let d = kreis(i as f32 * 2.399) * (1. - y * y).sqrt() + Y * y;
-                let o = m + d * (r * w.los.zw(0.74, 0.95));
-                // Nothing to see inside the neighbour.
-                if lappen.iter().any(|&(k, s)| (o - k).lang() < s * 0.74) {
-                    continue;
-                }
-                nr += 1;
-                let normal = (d + V(w.los.zw(-0.45, 0.45), w.los.zw(-0.1, 0.6), w.los.zw(-0.45, 0.45))).eins();
-                let laengs = normal.kreuz(kreis(w.los.zw(0., TAU)) + Y * 0.3).eins() * w.los.zw(0.12, 0.18);
-                let breit = normal.kreuz(laengs) * 0.62;
-                let c = gruen * w.los.zw(0.72, 1.4) * (0.8 + 0.3 * y);
-                let c = if w.los.zw(0., 1.) < 0.08 { V(c.0 * 1.7, c.1 * 1.2, c.2) } else { c };
-                w.pflanze(nr % 48, |w| {
-                    let q = [o - laengs, o - laengs * 0.25 - breit, o + laengs * 0.45 - breit * 0.7, o + laengs * 1.1, o + laengs * 0.45 + breit * 0.7, o - laengs * 0.25 + breit];
-                    let mut q = q;
-                    if (q[1] - q[0]).kreuz(q[2] - q[0]).punkt(normal) < 0. {
-                        q.reverse();
-                    }
-                    w.flaeche(0.99, Pflanze, c, &q);
-                });
-            }
-        }
-    }
+    // Around its own origin: the picture coordinates of a plant also carry its number.
+    w.lokal(krone, X, |w| laubkrone(w, &lappen.iter().map(|&(m, r)| (m - krone, r)).collect::<Vec<_>>()));
     // The seat goes round in eight planks.
     let k = 8;
     for i in 0..k {
@@ -423,6 +384,49 @@ fn linde(w: &mut Werk, p: V) {
     }
     if !w.nah {
         w.kranz(0.9, Balken, EICHE, p, &[(0.6, 0.), (0.6, 0.42)], 6);
+    }
+}
+
+/// The leaves on round lobes. Every plant number has its share of them, so the crown thins out in autumn.
+fn laubkrone(w: &mut Werk, lappen: &[(V, f32)]) {
+    let gruen = V(0.33, 0.46, 0.07);
+    for (&(m, r), nr) in lappen.iter().zip([0, 5, 4, 7, 8, 2, 4]) {
+        w.pflanze(nr, |w| {
+            if w.nah {
+                // Dark inside, single leaves outside.
+                w.kranz(0.975, Pflanze, gruen * 0.45, m, &[(0.02, -r * 0.76), (r * 0.62, -r * 0.42), (r * 0.76, 0.1), (r * 0.5, r * 0.56), (0., r * 0.76)], 9);
+            } else {
+                w.kranz(0.98, Pflanze, gruen * 0.9, m, &[(0.02, -r * 0.9), (r, -0.2), (r * 0.8, r * 0.5), (0., r * 0.89)], 8);
+            }
+        });
+    }
+    if !w.nah {
+        return;
+    }
+    let mut nr = 0;
+    for &(m, r) in lappen {
+        for i in 0..260 {
+            let y = 1. - 2. * (i as f32 + 0.5) / 260.;
+            let d = kreis(i as f32 * 2.399) * (1. - y * y).sqrt() + Y * y;
+            let o = m + d * (r * w.los.zw(0.74, 0.95));
+            // Nothing to see inside the neighbour.
+            if lappen.iter().any(|&(k, s)| (o - k).lang() < s * 0.72) {
+                continue;
+            }
+            nr += 1;
+            let normal = (d + V(w.los.zw(-0.45, 0.45), w.los.zw(-0.1, 0.6), w.los.zw(-0.45, 0.45))).eins();
+            let laengs = normal.kreuz(kreis(w.los.zw(0., TAU)) + Y * 0.3).eins() * w.los.zw(0.12, 0.18);
+            let breit = normal.kreuz(laengs) * 0.62;
+            let c = gruen * w.los.zw(0.72, 1.4) * (0.8 + 0.3 * y);
+            let c = if w.los.zw(0., 1.) < 0.1 { V(c.0 * 1.8, c.1 * 1.2, c.2) } else { c };
+            w.pflanze(nr % 48, |w| {
+                let mut q = [o - laengs, o - laengs * 0.25 - breit, o + laengs * 0.45 - breit * 0.7, o + laengs * 1.1, o + laengs * 0.45 + breit * 0.7, o - laengs * 0.25 + breit];
+                if (q[1] - q[0]).kreuz(q[2] - q[0]).punkt(normal) < 0. {
+                    q.reverse();
+                }
+                w.flaeche(0.99, Pflanze, c, &q);
+            });
+        }
     }
 }
 
