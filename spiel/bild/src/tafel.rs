@@ -65,6 +65,7 @@ pub enum Wunsch {
     Musik(f32),
     Vollbild,
     Blut,
+    Schein,
     Ende,
     Bodenschau,
     Gruppe(Option<usize>),
@@ -327,6 +328,7 @@ pub struct Stand2 {
     pub ton: f32,
     pub musik: f32,
     pub blut: bool,
+    pub schein: bool,
 }
 struct Ecke {
     knoten: Gd<Control>,
@@ -969,7 +971,7 @@ impl Tafel {
                 }
                 Some(Blatt::Karte) => (welt.taler, welt.bauten.len(), welt.land.gebiete.iter().map(|g| g.eigen).collect::<Vec<_>>(), welt.stunde() as i32).hash(h),
                 Some(Blatt::Leute) => welt.dorf().for_each(|m| (m.id, m.arbeit, m.krank).hash(h)),
-                Some(Blatt::Menue) => s.blut.hash(h),
+                Some(Blatt::Menue) => (s.blut, s.schein).hash(h),
                 _ => {}
             }
         });
@@ -1686,6 +1688,7 @@ impl Werk {
             v.add_child(&z);
         }
         v.add_child(&self.wortknopf("Vollbild", 320., Wunsch::Vollbild));
+        v.add_child(&self.wortknopf(if s.schein { "Lichtschein: an" } else { "Lichtschein: aus" }, 320., Wunsch::Schein));
         v.add_child(&self.wortknopf(if s.blut { "Blut: an" } else { "Blut: aus" }, 320., Wunsch::Blut));
         v.add_child(&self.wortknopf("Mitwirkende", 320., Wunsch::Blatt(Some(Blatt::Namen))));
         v.add_child(&self.wortknopf("Zum Anfang", 320., Wunsch::Blatt(Some(Blatt::Titel))));

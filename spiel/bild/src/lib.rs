@@ -66,6 +66,7 @@ struct Spiel {
     modus: Modus,
     blatt: Option<Blatt>,
     bodenschau: bool,
+    schein: bool,
     gruppe: Option<usize>,
     maus: Vector2,
     unter: Option<Vector3>,
@@ -163,6 +164,7 @@ impl INode3D for Spiel {
             modus: Modus::Schau,
             blatt: Some(Blatt::Titel),
             bodenschau: false,
+            schein: einstellung("bild", "schein").unwrap_or(1.) > 0.5,
             gruppe: None,
             maus: Vector2::new(-1., -1.),
             unter: None,
@@ -342,6 +344,7 @@ impl INode3D for Spiel {
             ton: t.ton.laut,
             musik: t.ton.musik_laut,
             blut: t.wirkung.blut,
+            schein: self.schein,
         };
         t.tafel.zeige(&self.welt, stand, dt);
         t.tafel.blick(t.kamera.ist);
@@ -403,7 +406,7 @@ impl Spiel {
         }
         let mut b: Gd<Node3D> = Node3D::new_alloc();
         self.base_mut().add_child(&b);
-        let natur = Landschaft::neu(&mut b, &self.welt);
+        let mut natur = Landschaft::neu(&mut b, &self.welt);
         let mut tafel = Tafel::neu(&mut b, self.post.clone());
         tafel.vergiss(&self.welt);
         self.gemeldet = self.welt.gemeldet;
@@ -415,6 +418,7 @@ impl Spiel {
         ton.regeln();
         let mut wirkung = wirkung::Wirkung::neu(&mut b);
         wirkung.blut = einstellung("bild", "blut").unwrap_or(1.) > 0.5;
+        natur.gluehen(self.schein);
         self.teile = Some(Teile {
             natur,
             haeuser: haeuser::Haeuser::neu(&mut b),
@@ -595,6 +599,13 @@ impl Spiel {
                         merke("ton", "musik", t.ton.musik_laut);
                     }
                     continue;
+                }
+                Wunsch::Schein => {
+                    self.schein = !self.schein;
+                    merke("bild", "schein", self.schein as u8 as f32);
+                    if let Some(t) = &mut self.teile {
+                        t.natur.gluehen(self.schein);
+                    }
                 }
                 Wunsch::Blut => {
                     if let Some(t) = &mut self.teile {

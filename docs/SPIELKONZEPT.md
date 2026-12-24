@@ -15,6 +15,7 @@ Diese Regel geht allen anderen vor.
 - **Jede Ware ist immer an genau einem Ort:** im Wald, auf einer Schulter, auf einem Karren, im Regal, im Bau. Sie springt nie.
 - **Jeder Transport ist eine Person mit einem Weg.** Sie hebt auf, trägt, setzt ab und braucht dafür die Zeit, die man sieht.
 - **Ein Haus wächst aus dem, was angekommen ist:** abstecken, Grube, Schwellen, Ständer, Gefache, Dachstuhl, Dach. Liegen erst vier von acht Brettern da, steht das halbe Gerüst und die Bauleute warten sichtbar.
+- **Das Dach deckt einer oben auf dem Dach.** Steht die Wand, lehnt die Leiter. Er trägt die Ziegel hinauf und legt Reihe für Reihe von der Traufe zum First.
 - **Abreißen geht genauso rückwärts.** Das Holz wird weggetragen.
 - **Auch Taler, Essen und Werkzeug werden gebracht.** Ein Haushalt holt sein Brot selbst.
 - Zahlen in der Oberfläche zählen nur, was wirklich irgendwo liegt. Ein Klick auf die Zahl zeigt, wo.
@@ -59,6 +60,18 @@ Mehr kommt in der ersten Stunde nicht. Wendelin hilft mit einem Satz und einem F
 | Vor Sonnenaufgang | Der Bäcker heizt an, der Fischer rudert hinaus | sehen, ob beide genug Holz und Netze haben |
 
 Ein Schornstein ohne Rauch heißt kalt, ein dunkles Fenster heißt leer.
+
+**Klatsch.** Einmal am Abend weiß jemand etwas. Er sitzt in der Taverne, vor der ersten Taverne steht er auf dem Hof. Ein Symbol zeigt, wo getuschelt wird, ein Klick hört zu:
+
+| Man hört | Es nützt |
+|---|---|
+| Farbe im Fels | Eine vermutete Ader wird wahrscheinlich |
+| Ein Händler sucht eine Ware | Er zahlt am nächsten Markttag zwei Taler mehr dafür |
+| Licht im Wald | Heute Nacht kommen Räuber |
+| Einer schaut das Lager zu lange an | Heute Nacht kommt ein Dieb |
+| Zwei Familien streiten | Man schlichtet mit einer Runde Bier oder gibt einer recht. Sonst sinkt bei beiden drei Tage die Laune |
+
+**Diebe** schleichen nach 23 Uhr dorthin, wo viel liegt und kein Wächter geht. Wer sie sieht, ruft und zeigt. Ein Wächter mit Laterne stellt sie, oder man klickt sie selbst an. Dann fällt die Beute, und ihr Beutel bleibt im Dorf.
 
 ## Waren
 
