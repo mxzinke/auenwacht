@@ -87,6 +87,7 @@ struct Bild {
     aus: String,
     noch: i32,
     zeiten: Vec<f64>,
+    cpu: Vec<f64>,
 }
 fn stand_pfad(i: u32) -> String {
     format!("user://dorf-{i}.json")
@@ -259,10 +260,11 @@ impl INode3D for Spiel {
                     _ => return None,
                 })
             });
-            self.bilder = Some(Bild { aus, noch: zahl("--bilder").unwrap_or(90.) as i32, zeiten: vec![] });
+            self.bilder = Some(Bild { aus, noch: zahl("--bilder").unwrap_or(90.) as i32, zeiten: vec![], cpu: vec![] });
         }
     }
     fn process(&mut self, dt: f64) {
+        let start = self.bilder.is_some().then(std::time::Instant::now);
         let dt = (dt as f32).min(0.1);
         self.uhr += dt;
         if let Some(mut f) = self.base().get_window() {
@@ -350,7 +352,9 @@ impl INode3D for Spiel {
             self.sicherung = self.welt.tag();
             self.speichern(0);
         }
-        self.knipsen();
+        if let Some(start) = start {
+            self.knipsen(start.elapsed().as_secs_f64() * 1000.);
+        }
         self.spielen();
     }
     fn on_notification(&mut self, was: Node3DNotification) {
@@ -1083,13 +1087,14 @@ impl Spiel {
         let b: Vec<String> = self.welt.bauten.iter().skip(6).map(|b| format!("{} {:.2}", b.art.name(), b.fortschritt)).collect();
         godot_print!("SPUR {} -> {:?} {:?} {:?} {} | {}", l.join(" "), self.modus, self.wahl, self.blatt, self.welt.offen, b.join(", "));
     }
-    fn knipsen(&mut self) {
+    fn knipsen(&mut self, cpu_ms: f64) {
         let Some(sicht) = self.base().get_viewport() else { return };
         let Some(b) = &mut self.bilder else { return };
         b.noch -= 1;
         let mut rs = RenderingServer::singleton();
         let v = sicht.clone();
         rs.viewport_set_measure_render_time(v.get_viewport_rid(), true);
+        b.cpu.push(cpu_ms);
         b.zeiten.push(rs.viewport_get_measured_render_time_gpu(v.get_viewport_rid()));
         if b.noch > 0 {
             return;
@@ -1100,6 +1105,10 @@ impl Spiel {
         }
         let mut z = b.zeiten.split_off(b.zeiten.len() / 2);
         z.sort_by(f64::total_cmp);
+        let mut cpu = b.cpu.split_off(b.cpu.len() / 2);
+        cpu.sort_by(f64::total_cmp);
+        let n = cpu.len();
+        godot_print!("Regeln und Bildvorbereitung über {n} Bilder, CPU Median {:.2} ms, P95 {:.2} ms", cpu[n / 2], cpu[n * 95 / 100]);
         let zeichnungen = rs.get_rendering_info(rendering_server::RenderingInfo::TOTAL_DRAW_CALLS_IN_FRAME);
         let ecken = rs.get_rendering_info(rendering_server::RenderingInfo::TOTAL_PRIMITIVES_IN_FRAME);
         godot_print!("Start {} ms, {} Bilder je Sekunde", self.los_ms, Engine::singleton().get_frames_per_second());
