@@ -383,7 +383,17 @@ impl Welt {
         let halb = TORWEIT / 2.;
         // A gate with a brook running through it looks silly and wets the feet.
         let bach = |p: Ort| Land::feld(p).is_some_and(|f| self.land.bach.get(f).is_some_and(|b| *b > 40));
+        // The road through it stays open on both sides: no brook, no rock, no fence.
         let trocken = |s: f32| {
+            let (p, q) = (bahn.bei(s - 0.6), bahn.bei(s + 0.6));
+            let l = abstand(p, q).max(1e-3);
+            let quer = [-(q[1] - p[1]) / l, (q[0] - p[0]) / l];
+            let m = bahn.bei(s);
+            let offen = [-7., -5., -3., 3., 5., 7.].iter().all(|t| {
+                let o = [m[0] + quer[0] * t, m[1] + quer[1] * t];
+                !bach(o) && !natur(o) && Land::feld(o).is_some_and(|f| grund[f] != Grund::Voll)
+            });
+            offen &&
             [-halb, -0.8, 0.8, halb].iter().map(|d| bahn.bei(s + d)).all(|p| [-1.6, 1.6].iter().all(|x| !bach([p[0] + x, p[1]]) && !bach([p[0], p[1] + x])))
         };
         let passt = |s: f32, gesetzt: &[f32]| {

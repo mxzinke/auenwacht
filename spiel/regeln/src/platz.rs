@@ -308,6 +308,8 @@ pub(crate) struct Weg<'a> {
     pub nach: &'a [Mensch],
     /// How muddy the bare ground is.
     pub nass: f32,
+    /// The stage on the square and the way it faces.
+    pub buehne: Option<(Ort, f32)>,
 }
 impl Weg<'_> {
     #[inline]
@@ -351,6 +353,21 @@ impl Weg<'_> {
         let (s, c) = m.blick.sin_cos();
         let q = [m.ort[0] + s * l, m.ort[1] + c * l];
         if self.karte.frei(q) || !self.karte.frei(m.ort) { q } else { p }
+    }
+    /// Nobody climbs the stage over its rim, nor drops off it: pressed against the boards one slides along them.
+    pub(crate) fn an_den_brettern(&self, von: Ort, nach: Ort) -> Ort {
+        let Some(b) = self.buehne else { return nach };
+        let hoch = |p| crate::wunsch::bretter(b, p);
+        let alt = hoch(von);
+        if (hoch(nach) - alt).abs() < 0.28 {
+            return nach;
+        }
+        let (s, c) = b.1.sin_cos();
+        let d = [nach[0] - von[0], nach[1] - von[1]];
+        let (x, z) = (d[0] * c - d[1] * s, d[0] * s + d[1] * c);
+        let l = x.hypot(z);
+        let laengs = [[c * l.copysign(x), -s * l.copysign(x)], [s * l.copysign(z), c * l.copysign(z)]];
+        laengs.iter().map(|a| [von[0] + a[0], von[1] + a[1]]).find(|&p| (hoch(p) - alt).abs() < 0.28).unwrap_or(von)
     }
     /// Steer early, then slide along the neighbour on the last tight step.
     pub(crate) fn ausweichen(&self, m: &mut Mensch, z: Ort, d: f32, weg: f32, dt: f32) -> Ort {

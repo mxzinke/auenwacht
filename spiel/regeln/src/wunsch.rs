@@ -126,7 +126,7 @@ impl Welt {
     }
     pub fn bedingungen(&self) -> Vec<Bedingung> {
         let b = |was, ist: f32, soll: f32| Bedingung { was, ist, soll };
-        let leute = self.dorf().count() as f32;
+        let leute = self.einwohner() as f32;
         let ganz = self.haushalte.len().max(1) as f32;
         let teil = |n: usize| n as f32 / ganz;
         match self.naechster_rang() {
@@ -518,17 +518,7 @@ impl Welt {
     }
     /// How high the boards of the stage and its steps are at a spot.
     pub fn bretter(&self, p: Ort) -> f32 {
-        let Some((o, w)) = self.buehne() else { return 0. };
-        let (s, c) = w.sin_cos();
-        let d = [p[0] - o[0], p[1] - o[1]];
-        let (x, z) = ((d[0] * c - d[1] * s).abs(), d[0] * s + d[1] * c);
-        if x < 2.3 && z.abs() < 1.45 {
-            0.79
-        } else if x < 0.8 && (1.45..2.45).contains(&z) {
-            0.79 * (2.45 - z)
-        } else {
-            0.
-        }
+        self.buehne().map_or(0., |b| bretter(b, p))
     }
     /// Onto the stage and down again there is only the way over the steps.
     pub(crate) fn treppenweg(&mut self, von: Ort, nach: Ort, wagen: bool) -> Option<Vec<Ort>> {
@@ -628,5 +618,18 @@ impl Welt {
         };
         p.push_back(Tun::Tu(was, 12., Wirkung::Nichts));
         true
+    }
+}
+/// How high the boards of this stage and its steps are at a spot.
+pub(crate) fn bretter((o, w): (Ort, f32), p: Ort) -> f32 {
+    let (s, c) = w.sin_cos();
+    let d = [p[0] - o[0], p[1] - o[1]];
+    let (x, z) = ((d[0] * c - d[1] * s).abs(), d[0] * s + d[1] * c);
+    if x < 2.3 && z.abs() < 1.45 {
+        0.79
+    } else if x < 0.8 && (1.45..2.45).contains(&z) {
+        0.79 * (2.45 - z)
+    } else {
+        0.
     }
 }

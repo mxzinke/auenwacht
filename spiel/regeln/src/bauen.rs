@@ -364,6 +364,17 @@ impl Bau {
         let m = self.mass();
         (d[0] * c - d[1] * s).abs() <= m[0] / 2. + rand && (d[0] * s + d[1] * c).abs() <= m[1] / 2. + rand
     }
+    /// What grows here has to go for the house, and before a gate for the road as well.
+    pub fn im_weg_steht(&self, p: Ort) -> bool {
+        if self.art == Tor {
+            let (s, c) = self.dreh.sin_cos();
+            let (x, z) = (p[0] - self.ort[0], p[1] - self.ort[1]);
+            if (x * c - z * s).abs() < 2.8 && (x * s + z * c).abs() < 9. {
+                return true;
+            }
+        }
+        self.drin(p, if self.art == Weg { 0.2 } else { 1.2 })
+    }
     /// A piece of wall is as long as it was drawn.
     pub fn mass(&self) -> [f32; 2] {
         let m = self.art.plan().mass;
@@ -828,6 +839,10 @@ impl Welt {
     /// All loads of a good that lie in stores and workshops.
     pub fn bestand(&self, w: Ware) -> u32 {
         self.bauten.iter().filter(|b| b.fertig() && !matches!(b.art, Wohnhaus | Marktplatz)).map(|b| b.lager[w] as u32).sum()
+    }
+    /// What the families have carried home already.
+    pub fn daheim(&self, w: Ware) -> u32 {
+        self.bauten.iter().filter(|b| b.fertig() && b.art == Wohnhaus).map(|b| b.lager[w] as u32).sum()
     }
     /// How much of a good the village wants to have in store.
     pub fn ziel(&self, w: Ware) -> u32 {
