@@ -81,9 +81,9 @@ impl Wahl {
             // The first shop, shelter for arriving families, or more capacity for a shortage.
             let fehlt = match a {
                 Wohnhaus => n < w.haushalte.len() + 2,
-                Holzfaeller => n < 2 && frei(Stamm) < w.ziel(Stamm),
-                Acker => n < 3 && frei(Korn) < w.ziel(Korn),
-                Fischer => n < 2 && frei(Fisch) < w.ziel(Fisch),
+                Holzfaeller => n == 0 || n < 2 && frei(Stamm) < w.ziel(Stamm),
+                Acker => n == 0 || n < 3 && frei(Korn) < w.ziel(Korn),
+                Fischer => n == 0 || n < 2 && frei(Fisch) < w.ziel(Fisch),
                 Weg | Mauer | Tor | Vorposten => false,
                 _ => n == 0,
             };

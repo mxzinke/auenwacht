@@ -91,22 +91,7 @@ impl Welt {
                 };
             }
             Befehl::Burg => return self.burg_ausbauen(),
-            Befehl::Abriss(id) => {
-                if id == self.bauten[0].id {
-                    return Err(Nein::Gesperrt);
-                }
-                self.hof_geaendert();
-                let anbauten: Vec<u32> = self.bauten.iter().filter(|b| b.an == Some(id) || b.id == id).map(|b| b.id).collect();
-                for a in anbauten {
-                    let b = self.bau_mut(a).unwrap();
-                    b.abriss = !b.abriss || a != id;
-                }
-                for h in &mut self.haushalte {
-                    if h.haus == Some(id) {
-                        h.haus = None;
-                    }
-                }
-            }
+            Befehl::Abriss(id) => return self.abreissen(id),
             Befehl::Betrieb(id, was) => {
                 if let Some(b) = self.bau_mut(id) {
                     b.betrieb = was;

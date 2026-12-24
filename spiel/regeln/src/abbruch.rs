@@ -1,0 +1,125 @@
+//! Tearing down gets a moment to think it over, and can be taken back whole.
+use crate::{Art::*, *};
+use serde::{Deserialize, Serialize};
+
+/// So long nothing happens to the house, in seconds of the game.
+pub const BEDENKZEIT: f64 = 16.;
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Abbruch {
+    pub bau: u32,
+    pub seit: f64,
+    pub laeuft: bool,
+    /// Who lived and worked there: families, and people with their house and whether they were set there by hand.
+    haushalte: Vec<u32>,
+    arbeiter: Vec<(u32, u32, bool)>,
+}
+/// What hangs on a house.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Folgen {
+    pub leute: usize,
+    pub haende: usize,
+    pub zurueck: Vorrat,
+    pub anbauten: usize,
+}
+
+impl Welt {
+    /// The house and what leans on it.
+    fn mit_anbauten(&self, id: u32) -> Vec<u32> {
+        self.bauten.iter().filter(|b| b.an == Some(id) || b.id == id).map(|b| b.id).collect()
+    }
+    pub fn abriss_folgen(&self, id: u32) -> Folgen {
+        let alle = self.mit_anbauten(id);
+        let mut f = Folgen {
+            leute: self.haushalte.iter().filter(|h| h.haus == Some(id)).map(|h| self.leute.iter().filter(|m| m.haushalt == h.id && m.haltung != Haltung::Tot).count()).sum(),
+            haende: self.leute.iter().filter(|m| m.arbeit.is_some_and(|a| alle.contains(&a))).count(),
+            anbauten: alle.len().saturating_sub(1),
+            ..Folgen::default()
+        };
+        for b in alle.iter().filter_map(|&i| self.bau(i)) {
+            b.lager.paare().for_each(|(w, n)| f.zurueck[w] += n);
+            // Every third piece breaks, see `Wirkung::Abtragen`.
+            let mut rest = b.verbaut;
+            while let Some((w, _)) = rest.paare().last() {
+                rest[w] -= 1;
+                f.zurueck[w] += (rest.summe() % 3 != 0) as u16;
+            }
+        }
+        f
+    }
+    /// Lived in, worked in or full: worth a second look.
+    pub fn will_frage(&self, id: u32) -> bool {
+        self.bau(id).is_some_and(|b| b.fertig()) && {
+            let f = self.abriss_folgen(id);
+            f.leute + f.haende + f.anbauten > 0 || self.mit_anbauten(id).iter().any(|&i| self.bau(i).is_some_and(|b| b.lager.summe() > 0))
+        }
+    }
+    /// The last house to go that can still be kept as it is, and how much of the time is left.
+    pub fn widerruf(&self) -> Option<(u32, f32)> {
+        let a = self.abbrueche.iter().rfind(|a| !a.laeuft)?;
+        Some((a.bau, (1. - (self.zeit - a.seit) / BEDENKZEIT).clamp(0., 1.) as f32))
+    }
+    /// Marked, but nobody has touched it yet.
+    pub fn wird_abgerissen(&self, id: u32) -> bool {
+        self.abbrueche.iter().any(|a| a.bau == id && !a.laeuft)
+    }
+    /// Down with it, or back again.
+    pub(crate) fn abreissen(&mut self, id: u32) -> Result<(), bauen::Nein> {
+        let Some(b) = self.bau(id).filter(|b| b.art != Burg) else { return Err(bauen::Nein::Gesperrt) };
+        let (fertig, weg) = (b.fertig(), b.abriss);
+        if let Some(i) = self.abbrueche.iter().position(|a| a.bau == id) {
+            let a = self.abbrueche.remove(i);
+            if a.laeuft {
+                self.behalten(a);
+            }
+        } else if weg {
+            self.behalten(Abbruch { bau: id, ..Abbruch::default() });
+        } else {
+            self.abbrueche.push(Abbruch { bau: id, seit: self.zeit, ..Abbruch::default() });
+            if !fertig {
+                self.abbruch_beginnt(id);
+            }
+        }
+        Ok(())
+    }
+    fn abbruch_beginnt(&mut self, id: u32) {
+        let alle = self.mit_anbauten(id);
+        let haushalte = self.haushalte.iter_mut().filter(|h| h.haus == Some(id));
+        let haushalte = haushalte.map(|h| (h.haus = None, h.id).1).collect();
+        let arbeiter = self.leute.iter().filter_map(|m| m.arbeit.filter(|a| alle.contains(a)).map(|a| (m.id, a, m.fest))).collect();
+        for i in alle {
+            self.bau_mut(i).unwrap().abriss = true;
+        }
+        if let Some(a) = self.abbrueche.iter_mut().find(|a| a.bau == id) {
+            (a.laeuft, a.haushalte, a.arbeiter) = (true, haushalte, arbeiter);
+        }
+        self.hof_geaendert();
+    }
+    /// The boards stay up, and whoever has found nothing else comes back.
+    fn behalten(&mut self, a: Abbruch) {
+        for i in self.mit_anbauten(a.bau) {
+            self.bau_mut(i).unwrap().abriss = false;
+        }
+        let voll = self.haushalte.iter().any(|h| h.haus == Some(a.bau));
+        for h in self.haushalte.iter_mut().filter(|h| !voll && h.haus.is_none() && a.haushalte.contains(&h.id)) {
+            h.haus = Some(a.bau);
+        }
+        for (m, b, fest) in a.arbeiter {
+            if self.bau(b).is_some()
+                && let Some(m) = self.leute.iter_mut().find(|x| x.id == m && x.arbeit.is_none())
+            {
+                (m.arbeit, m.fest) = (Some(b), fest);
+            }
+        }
+        self.hof_geaendert();
+    }
+    pub(crate) fn abbruch_schritt(&mut self) {
+        if self.abbrueche.is_empty() {
+            return;
+        }
+        let bauten = &self.bauten;
+        self.abbrueche.retain(|a| bauten.binary_search_by_key(&a.bau, |b| b.id).is_ok());
+        let faellig: Vec<u32> = self.abbrueche.iter().filter(|a| !a.laeuft && self.zeit - a.seit >= BEDENKZEIT).map(|a| a.bau).collect();
+        faellig.into_iter().for_each(|id| self.abbruch_beginnt(id));
+    }
+}

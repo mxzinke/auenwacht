@@ -224,7 +224,7 @@ fn spiele(saat: u64, weg: Weg, tage: u32, ohne: bool) -> Ergebnis {
         w.bilanz().unwrap();
         e.uhr.rat(&w);
         // Track the same load, an unmoving walker, or a site without progress.
-        let mut pruefe = |id, wert, grenze, was| {
+        let mut pruefe = |id, wert, grenze, was: String| {
             let (alt, seit, da) = wartet.entry(id).or_insert((wert, w.zeit, takt));
             if *alt != wert {
                 *alt = wert;
@@ -237,16 +237,20 @@ fn spiele(saat: u64, weg: Weg, tage: u32, ohne: bool) -> Ergebnis {
         };
         for m in w.dorf().filter(|m| m.tot.is_none()) {
             if let Some((x, n)) = m.traegt {
-                pruefe(m.id, (x as u32, n as u32), TAG as f64, "Träger");
+                pruefe(m.id, (x as u32, n as u32), TAG as f64, "Träger".into());
             } else if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) {
-                pruefe(m.id, (m.ort[0].to_bits(), m.ort[1].to_bits()), 120., "Fußgänger");
+                pruefe(m.id, (m.ort[0].to_bits(), m.ort[1].to_bits()), 120., "Fußgänger".into());
             }
         }
         for d in &w.dinge {
-            pruefe(d.id, (d.menge as u32, 0), 4. * TAG as f64, d.ware.name());
+            pruefe(d.id, (d.menge as u32, 0), 4. * TAG as f64, d.ware.name().into());
         }
         for b in w.bauten.iter().filter(|b| !b.fertig()) {
-            pruefe(b.id, (b.fortschritt.to_bits(), b.lager.summe() as u32), 4. * TAG as f64, b.art.name());
+            let baum = w.land.baeume.iter().any(|t| t.gefaellt.is_none() && b.drin(t.ort, 1.2));
+            let frei = w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
+            let fehlt: Vec<_> = b.art.plan().preis.iter().map(|&(x, _)| (x, b.fehlt(x), w.bestand(x))).filter(|x| x.1 > 0).collect();
+            let was = format!("{} {:.2} {:?}, fehlt {fehlt:?}, Baum {baum}, {frei} frei, Baustelle", b.art.name(), b.fortschritt, w.lage(b.id));
+            pruefe(b.id, (b.fortschritt.to_bits(), b.lager.summe() as u32), 2. * TAG as f64, was);
         }
         wartet.retain(|_, v| v.2 == takt);
         if let Some(b) = rat.entscheide(&w) {

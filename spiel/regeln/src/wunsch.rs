@@ -1,7 +1,7 @@
 //! Ranks of the place, new trades one at a time, and the round at the gate.
 use crate::bauen::{Art, Art::*};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
-use crate::welt::{Haushalt, Was};
+use crate::welt::{BEGINN, Haushalt, Was};
 use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -30,9 +30,9 @@ pub const REIHE: [Art; 32] = [
     Forsthuette,
     Holzfaeller,
     Saege,
+    Wohnhaus,
     Uferhaus,
     Fischer,
-    Wohnhaus,
     // The first field must be ready before the time of sowing is over.
     Bauernhof,
     Acker,
@@ -95,6 +95,11 @@ pub struct Bitte {
 /// How long somebody goes on asking for a trade, and how much of it standing at the gate.
 const FRIST: f64 = 0.6 * TAG as f64;
 const AM_TOR: f64 = 150.;
+/// After the hut: axe, saw, roof, bank, fisher. The farm comes in the second hour.
+const ERSTE: usize = 6;
+const ERSTE_STUNDE: f64 = 3600. + BEGINN;
+/// Time to look at one new thing before the next.
+const ATEM: f64 = 80.;
 /// Every new trade comes with somebody who wants it, and gets the work when it stands.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Meister {
@@ -129,6 +134,15 @@ impl Welt {
             Some(Rang::Dorf) => vec![b("leute", leute, 40.), b("froh", self.frohe(), 0.5)],
             Some(Rang::Marktflecken) => vec![b("leute", leute, 60.), b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.)],
             Some(Rang::Stadt) => vec![b("leute", leute, 120.), b("froh", self.frohe(), 0.75)],
+            None if self.geschichte.frei == 0 => {
+                let eigen = |g: &&crate::land::Gebiet| g.eigen;
+                vec![
+                    b("leute", leute, crate::herren::LEUTE_FREI),
+                    b("burg", self.bauten[0].stufe as f32, Art::BURG.len() as f32),
+                    b("land", self.land.gebiete.iter().filter(eigen).count() as f32, self.land.gebiete.len() as f32),
+                    b("ansehen", self.ansehen().max(0) as f32, crate::herren::GUNST_FREI as f32),
+                ]
+            }
             _ => vec![],
         }
     }
@@ -148,16 +162,13 @@ impl Welt {
         if h == 17 && self.bedingungen().iter().all(|b| b.ist >= b.soll) && self.tag() >= 2 {
             if let Some(r) = self.naechster_rang() {
                 self.rang = r;
-                if r == Rang::Hofdorf && self.offen < Rang::Weiler.reicht() {
-                    // Two new masters come to the feast.
-                    for _ in 0..2 {
-                        self.oeffne();
-                    }
-                }
                 self.feste_feiern(8.);
                 let ort = self.bauten[0].tuer();
                 self.melde(Was::Rang(r), ort);
             }
+        }
+        if h == 17 {
+            self.freie_stadt();
         }
         if h == 19 {
             self.anliegen();
@@ -179,34 +190,37 @@ impl Welt {
         let ort = self.bauten[0].tuer();
         self.melde(Was::Fest, ort);
     }
-    /// The next master comes when the last trade stands, or after two days.
+    /// The next master comes when the last trade stands, or when patience runs out.
     fn naechstes_gewerk(&mut self) {
         if self.offen + 1 >= REIHE.len() || self.offen >= self.rang.reicht() - 1 {
             return;
         }
-        let jetzt = REIHE[self.offen];
-        let steht = self.bauten.iter().any(|b| b.art == jetzt && b.fertig());
-        // If the crew leaves the bank unfinished at dusk, draw up a house for the morning too.
-        let ufer = jetzt == Uferhaus && self.stunde() >= 19. && self.bauten.iter().any(|b| b.art == Uferhaus && !b.abriss && !b.fertig());
-        let lief = ufer
-            || match jetzt {
-                // A stocked yard can build both workshops. The fisher needn't delay housing.
-                Holzfaeller | Fischer => self.bauten.iter().any(|b| b.art == jetzt && !b.abriss),
-                Weg => true,
-                _ => steht,
-            };
-        // At first one thing after the other. Later several masters wait, and one may choose.
+        let wartet = self.zeit - self.geschichte.gewerk_seit;
+        // One new thing at a time, and only a handful before the first market.
+        if self.gefuehrt && (wartet < ATEM || self.offen >= ERSTE && self.zeit < ERSTE_STUNDE) {
+            return;
+        }
+        let steht = |a: Art| self.bauten.iter().any(|b| b.art == a && b.fertig());
+        let (jetzt, dann) = (REIHE[self.offen], REIHE[self.offen + 1]);
+        // Nobody asks for a workshop before the house it leans on.
+        let an = dann.plan().an;
+        if self.gefuehrt && !an.is_empty() && !an.iter().any(|&a| a == Burg || steht(a)) && wartet < TAG as f64 {
+            return;
+        }
+        // Houses stand from the first day on, so that lesson just takes its time.
+        let lief = jetzt == Weg || steht(jetzt) && (jetzt != Wohnhaus || !self.gefuehrt || wartet > 0.2 * TAG as f64);
         let geduld = match self.rang {
             _ if !self.gefuehrt => 0.02,
-            Rang::Weiler => 2.,
-            Rang::Hofdorf => 0.25,
-            _ => 0.4,
+            Rang::Weiler if self.offen < ERSTE => 2.,
+            Rang::Dorf | Rang::Marktflecken | Rang::Stadt => 0.4,
+            _ => 0.25,
         };
-        if lief || self.zeit - self.geschichte.gewerk_seit > geduld * TAG as f64 && self.offen > 3 {
+        // When nothing else is going on, the next one comes sooner.
+        let still = self.offen >= ERSTE && self.zeit - self.letzter_anlass > ATEM && self.vorfall.is_none();
+        // Neither does a site that waits for its trunks hold up the second lesson.
+        let begonnen = self.offen <= 3 && self.bauten.iter().any(|b| b.art == jetzt);
+        if lief || still || begonnen || wartet > geduld * TAG as f64 && self.offen > 3 {
             self.oeffne();
-            if jetzt == Forsthuette && steht || ufer {
-                self.oeffne();
-            }
         }
     }
     fn oeffne(&mut self) {

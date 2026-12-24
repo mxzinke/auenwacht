@@ -10,6 +10,8 @@ use crate::wunsch::{Bitte, Rang};
 use crate::{JAHRESZEIT, Ort, SCHRITT, TAG, Vorrat, WAREN, Ware, Ware::*, Zufall, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
+/// The first morning, 7:24.
+pub(crate) const BEGINN: f64 = (TAG * 7.4 / 24.) as f64;
 
 /// Goods that lie in the open.
 #[derive(Clone, Serialize, Deserialize)]
@@ -128,6 +130,10 @@ pub enum Was {
     /// The lord next door pays back.
     Gegengabe(i32),
     Gesund(String),
+    /// What became of the promise to a lord.
+    Auftrag(crate::herren::Herr, i32),
+    /// Nothing above us but the sky and the emperor.
+    Frei,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Tod {
@@ -229,6 +235,20 @@ pub struct Welt {
     /// Who asks for the newest trade at the gate, and will work there.
     #[serde(default)]
     pub meister: Vec<crate::wunsch::Meister>,
+    /// Stories at the fire, and what the night has promised the morning.
+    #[serde(default)]
+    pub feuer: Option<crate::nachtleben::Feuer>,
+    #[serde(default)]
+    pub schwung: Option<(crate::nachtleben::Schwung, u32)>,
+    /// Who sleeps longer, and on which day.
+    #[serde(default)]
+    pub(crate) verschlafen: Vec<(u32, u32)>,
+    #[serde(default)]
+    pub(crate) nachtposten: Vec<u32>,
+    #[serde(default)]
+    pub herren: crate::herren::Herren,
+    #[serde(default)]
+    pub(crate) abbrueche: Vec<crate::abbruch::Abbruch>,
     /// The site the player wants first.
     pub zuerst: Option<u32>,
     pub(crate) naechste: u32,
@@ -262,6 +282,12 @@ pub struct Geschichte {
     pub letzter_dieb: u32,
     #[serde(default)]
     pub erwischt: u32,
+    /// How often somebody has bought at one of our own stalls.
+    #[serde(default)]
+    pub marktkauf: u32,
+    /// The day the town got its letter, counted from one.
+    #[serde(default)]
+    pub frei: u32,
 }
 pub const NAMEN_M: [&str; 40] = [
     "Konrad",
@@ -399,7 +425,7 @@ impl Welt {
         let mut w = Welt {
             saat,
             name: String::new(),
-            zeit: (TAG * 7.4 / 24.) as f64,
+            zeit: BEGINN,
             zufall: Zufall(saat.wrapping_mul(0x2545f4914f6cdd1d) | 1),
             adern: vec![],
             land,
@@ -437,6 +463,12 @@ impl Welt {
             gefuehrt: true,
             geschichte: Geschichte::default(),
             meister: vec![],
+            feuer: None,
+            schwung: None,
+            verschlafen: vec![],
+            nachtposten: vec![],
+            abbrueche: vec![],
+            herren: Default::default(),
             zuerst: None,
             naechste: 0,
             karte: Karte::default(),
@@ -704,7 +736,7 @@ impl Welt {
         b.lager[w].saturating_sub(self.verplant.get(&b.id).map_or(0, |v| v.0[w]))
     }
     /// What is on its way there.
-    pub(crate) fn kommt(&self, id: u32, w: Ware) -> u16 {
+    pub fn kommt(&self, id: u32, w: Ware) -> u16 {
         self.verplant.get(&id).map_or(0, |v| v.1[w])
     }
     fn kommt_alles(&self, id: u32) -> u16 {
@@ -861,6 +893,7 @@ impl Welt {
     pub fn schritt(&mut self) {
         let vorher = (self.tag(), self.stunde());
         self.zeit += SCHRITT as f64;
+        self.abbruch_schritt();
         self.karte_pruefen();
         for b in &mut self.bauten {
             b.ruhe += SCHRITT;
@@ -935,6 +968,7 @@ impl Welt {
             self.fertige_melden();
             self.ausliefern();
             self.vorfall_sekunde();
+            self.herren_sekunde();
             self.mehl_im_freien();
         }
         if jetzt.1 as u32 != vorher.1 as u32 {
@@ -947,7 +981,7 @@ impl Welt {
         match h {
             0 => {
                 let mut z = self.zufall.clone();
-                self.land.ein_tag(&mut z);
+                self.land.ein_tag(&mut z, &self.bauten);
                 self.zufall = z;
                 self.verderben();
                 self.felder_wachsen();
@@ -960,6 +994,8 @@ impl Welt {
         self.markt_stunde(h);
         self.gefahr_stunde();
         self.nacht_stunde(h);
+        self.nachtleben_stunde(h);
+        self.herren_stunde(h);
     }
     fn fertige_melden(&mut self) {
         let mut weg = vec![];

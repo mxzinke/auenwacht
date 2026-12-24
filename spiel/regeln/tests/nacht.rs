@@ -1,0 +1,134 @@
+//! The night has something to look at and something to decide.
+#[path = "hilfe/spieler.rs"]
+#[allow(dead_code)]
+mod spieler;
+use regeln::{leute::Haltung, nachtleben::Schwung, vorfall::*, *};
+
+fn abend(saat: u64, tage: f64, h: f64) -> Welt {
+    let mut w = Welt::neu(saat);
+    let mut s = spieler::Suche::default();
+    while w.zeit < (tage + h / 24.) * TAG as f64 {
+        w.schritt();
+        if (w.zeit * 10.) as u64 % 100 == 0 {
+            spieler::regiere(&mut w, &mut s);
+        }
+    }
+    (w.vorfall, w.schwung) = (None, None);
+    w
+}
+fn bis(w: &mut Welt, sek: f32, mut f: impl FnMut(&Welt) -> bool) -> bool {
+    for _ in 0..(sek / SCHRITT) as u32 {
+        w.schritt();
+        if f(w) {
+            return true;
+        }
+    }
+    false
+}
+#[test]
+fn am_feuer_sitzen_leute_und_schlafen_dann_aus() {
+    let mut w = abend(1, 1., 19.8);
+    let holz = w.buch.raus[Ware::Brennholz as usize];
+    assert!(w.beginne(Sache::Lagerfeuer));
+    // The wood is carried there before anything burns.
+    assert!(w.feuer.is_none());
+    assert!(bis(&mut w, 90., |w| w.feuer.is_some() && w.vorfall_offen().is_some()), "{:?}", w.vorfall);
+    assert_eq!(w.buch.raus[Ware::Brennholz as usize], holz + 1);
+    let ort = w.feuer.as_ref().unwrap().ort;
+    let am = |w: &Welt| w.dorf().filter(|m| m.drin.is_none() && abstand(m.ort, ort) < 4.5).count();
+    assert!(bis(&mut w, 60., |w| am(w) >= 5), "nur {} am Feuer", am(&w));
+    assert!(bis(&mut w, 60., |w| w.dorf().any(|m| m.haltung == Haltung::Sitzen && abstand(m.ort, ort) < 2.6)));
+    w.befehl(Befehl::Entscheide(0)).unwrap();
+    assert!(bis(&mut w, 200., |w| w.stunde() > 22.9));
+    assert!(am(&w) >= 4 && w.feuer.is_some(), "{} um {}", am(&w), w.stunde());
+    assert!(bis(&mut w, 200., |w| w.feuer.is_none()));
+    w.bilanz().unwrap();
+}
+#[test]
+fn der_plan_fuer_morgen_holt_leute_frueher_aus_dem_bett() {
+    let wach = |plan: Option<u8>| {
+        let mut w = abend(1, 2., 20.);
+        assert!(w.beginne(Sache::Morgenplan));
+        assert!(bis(&mut w, 120., |w| w.vorfall_offen().is_some()));
+        match plan {
+            Some(k) => w.befehl(Befehl::Entscheide(k)).unwrap(),
+            _ => w.vorfall = None,
+        }
+        w.ohne_vorfaelle = true;
+        bis(&mut w, TAG, |w| w.tag() == 3 && w.stunde() >= 5.);
+        assert_eq!(w.schwung.map(|s| s.0), plan.map(|k| Schwung::ALLE[k as usize]));
+        w.bilanz().unwrap();
+        w.dorf().filter(|m| m.tauglich() && m.drin.is_none()).count()
+    };
+    let ohne = wach(None);
+    assert!(wach(Some(2)) > ohne + 2, "{} statt {ohne}", wach(Some(2)));
+}
+#[test]
+fn der_marder_frisst_nur_wenn_keiner_nachsieht() {
+    for (k, frisst) in [(0, false), (1, true)] {
+        let mut w = abend(1, 1., 23.);
+        assert!(w.beginne(Sache::Raschelt));
+        w.vorfall.as_mut().unwrap().zahl = 0;
+        assert!(bis(&mut w, 120., |w| w.vorfall_offen().is_some()));
+        let essen = |w: &Welt| Ware::ESSEN.iter().map(|&x| w.buch.raus[x as usize]).sum::<i64>();
+        let vorher = essen(&w);
+        w.befehl(Befehl::Entscheide(k)).unwrap();
+        assert!(k == 1 || bis(&mut w, 240., |w| w.vorfall.is_none()));
+        assert_eq!(essen(&w) > vorher, frisst, "Antwort {k}");
+        w.bilanz().unwrap();
+    }
+}
+#[test]
+fn der_saenger_geht_heim_und_der_fruehe_arbeitet() {
+    let mut w = abend(1, 2., 22.5);
+    for k in [0, 1, 2] {
+        assert!(w.beginne(Sache::Zecher));
+        assert!(bis(&mut w, 200., |w| w.vorfall_offen().is_some()));
+        w.befehl(Befehl::Entscheide(k)).unwrap();
+        assert!(bis(&mut w, 200., |w| w.vorfall.is_none()));
+        assert!(w.meldungen.iter().rev().take(3).any(|m| matches!(m.was, welt::Was::Ausgang(Sache::Zecher, _, x) if x == k as i32)));
+    }
+    let mut w = abend(1, 2., 26.8);
+    w.ohne_vorfaelle = true;
+    assert!(w.beginne(Sache::Fruehauf));
+    assert!(bis(&mut w, 120., |w| w.vorfall_offen().is_some()));
+    let wer = w.vorfall.as_ref().unwrap().mensch;
+    w.befehl(Befehl::Entscheide(0)).unwrap();
+    let arbeit = |h| matches!(h, Haltung::Faellen | Haltung::Hacken | Haltung::Angeln | Haltung::Saegen | Haltung::Graben | Haltung::Kneten | Haltung::Schmieden | Haltung::Heben);
+    assert!(bis(&mut w, 100., |w| arbeit(w.wer(wer).unwrap().haltung)), "{:?}", w.wer(wer).unwrap().plan);
+    assert!(w.stunde() < 6.5);
+    w.bilanz().unwrap();
+}
+/// From the second evening on no night passes without something to decide every few minutes.
+#[test]
+fn keine_nacht_ohne_anlass() {
+    for saat in 0..3 {
+        let mut w = Welt::neu(saat);
+        let mut s = spieler::Suche::default();
+        let (mut zuletzt, mut laengste, mut wann) = (w.zeit, 0f64, String::new());
+        let mut arten = std::collections::BTreeSet::new();
+        while w.zeit < 9. * TAG as f64 {
+            let vorher = w.gemeldet;
+            w.schritt();
+            for m in w.meldungen.iter().rev().take((w.gemeldet - vorher) as usize) {
+                if let welt::Was::Vorfall(s, _) = m.was {
+                    arten.insert(format!("{s:?}"));
+                }
+            }
+            let nacht = !(5. ..20.).contains(&w.stunde());
+            if !nacht || w.vorfall_offen().is_some() || w.bitten.iter().any(|b| b.stand == wunsch::Stand::Offen) || w.getuschel().is_some() || !w.banden.is_empty() {
+                zuletzt = w.zeit;
+            }
+            if w.tag() >= 1 && w.zeit - zuletzt > laengste {
+                laengste = w.zeit - zuletzt;
+                wann = format!("Tag {} {:.1} h {}", w.tag() + 1, w.stunde(), w.vorfall_wartet());
+            }
+            if (w.zeit * 10.) as u64 % 100 == 0 {
+                spieler::regiere(&mut w, &mut s);
+            }
+        }
+        println!("Saat {saat}: längste stille Zeit einer Nacht {:.1} min bis {wann}, {arten:?}", laengste / 60.);
+        assert!(laengste < 270., "Saat {saat}: {laengste}");
+        w.bilanz().unwrap();
+    }
+}

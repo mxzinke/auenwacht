@@ -21,7 +21,7 @@ mod zeichen;
 mod zettel;
 
 use godot::classes::notify::Node3DNotification;
-use godot::classes::viewport::Msaa;
+use godot::classes::viewport::{Msaa, ScreenSpaceAa};
 use godot::classes::window::Mode;
 use godot::classes::*;
 use godot::global::{MouseButton, MouseButtonMask};
@@ -105,6 +105,10 @@ struct Spiel {
     zeiger: &'static str,
     /// What Wendelin last spoke up about by himself.
     gemahnt: String,
+    /// The house that waits for the second click of the axe, and since when.
+    frage: Option<(u32, f32)>,
+    schrift: usize,
+    grafik: usize,
     mahnuhr: f32,
     /// A save that would be lost: the second click means it.
     sicher: Option<(u32, f32)>,
@@ -260,6 +264,9 @@ impl INode3D for Spiel {
             spur: None,
             zeiger: "",
             gemahnt: String::new(),
+            frage: None,
+            schrift: einstellung("bild", "schrift").unwrap_or(0.) as usize,
+            grafik: einstellung("bild", "grafik").unwrap_or(2.) as usize,
             mahnuhr: 0.,
             sicher: None,
             klick_um: None,
@@ -299,9 +306,6 @@ impl INode3D for Spiel {
             for _ in 0..(zahl("--lauf").unwrap_or(40.) / SCHRITT) as i32 {
                 self.welt.schritt();
             }
-        }
-        if let Some(mut v) = self.base().get_viewport() {
-            v.set_msaa_3d(Msaa::MSAA_4X);
         }
         // Signs and letters keep their size on every screen.
         if let Some(mut f) = self.base().get_window() {
@@ -464,6 +468,9 @@ impl INode3D for Spiel {
             vollbild: self.base().get_window().is_some_and(|f| f.get_mode() == Mode::FULLSCREEN),
             regen: t.natur.wetter().regen > 0.3,
             saat: self.saat,
+            frage: self.frage.map(|f| f.0),
+            schrift: self.schrift,
+            grafik: self.grafik,
         };
         let anfang = std::time::Instant::now();
         t.tafel.zeige(&self.welt, stand, &self.gemessen, dt);
@@ -511,6 +518,11 @@ impl INode3D for Spiel {
         if was == Node3DNotification::WM_MOUSE_EXIT {
             self.maus = Vector2::new(-1., -1.);
         }
+        // Closing the window is no reason to lose an evening.
+        if was == Node3DNotification::WM_CLOSE_REQUEST && self.spielt() {
+            let gut = self.speichern(0);
+            godot_print!("Fenster zu, gesichert: {gut}");
+        }
     }
     fn exit_tree(&mut self) {
         self.teile = None;
@@ -549,6 +561,7 @@ impl Spiel {
         let mut b: Gd<Node3D> = Node3D::new_alloc();
         self.base_mut().add_child(&b);
         let mut natur = Landschaft::neu(&mut b, &self.welt);
+        tafel::schriftgroesse(self.schrift);
         let mut tafel = Tafel::neu(&mut b, self.post.clone());
         tafel.vergiss(&self.welt);
         self.gemeldet = self.welt.gemeldet;
@@ -577,6 +590,25 @@ impl Spiel {
         });
         self.sicherung = self.welt.tag();
         (self.wahl, self.modus, self.rest) = (Wahl::Nichts, Modus::Schau, 0.);
+        self.malweise();
+    }
+    /// How richly the picture is painted. Every step keeps the full number of points.
+    fn malweise(&mut self) {
+        use godot::classes::rendering_server::ShadowQuality as Q;
+        let g = self.grafik.min(2);
+        let mut r = RenderingServer::singleton();
+        r.directional_shadow_atlas_set_size([2048, 3072, 4096][g], true);
+        r.directional_soft_shadow_filter_set_quality([Q::HARD, Q::SOFT_VERY_LOW, Q::SOFT_LOW][g]);
+        let Some(mut v) = self.base().get_viewport() else { return };
+        v.set_msaa_3d([Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][g]);
+        v.set_screen_space_aa(if g == 0 { ScreenSpaceAa::FXAA } else { ScreenSpaceAa::DISABLED });
+        if let Some(mut luft) = v.find_world_3d().and_then(|w| w.get_environment()) {
+            luft.set_ssao_enabled(g == 2);
+        }
+    }
+    /// A village of one's own is on the table, not the town behind the title.
+    fn spielt(&self) -> bool {
+        !self.blatt.is_some_and(|b| b == Blatt::Titel || b.vorn() && self.tempo < 0.) && self.bilder.is_none() && self.messung.is_none()
     }
     fn beginne(&mut self, welt: Welt) {
         self.welt = welt;
@@ -668,6 +700,7 @@ impl Spiel {
         }
     }
     fn rufe(&mut self, was: &str) {
+        texte::vergeblich();
         if let Some(t) = &mut self.teile {
             t.tafel.rufe(was, self.maus);
         }
@@ -678,6 +711,8 @@ impl Spiel {
         }
     }
     fn wuensche(&mut self) {
+        // Whoever thinks that long has thought better of it.
+        self.frage.take_if(|f| self.uhr - f.1 > 7.);
         let mut alle: Vec<Wunsch> = self.post.borrow_mut().drain(..).collect();
         if let Some((w, noch)) = self.gleich.take() {
             if noch > 0 {
@@ -716,6 +751,7 @@ impl Spiel {
                         "knock"
                     };
                 }
+                Wunsch::Abriss(id) => laut = self.abreissen(id),
                 Wunsch::Modus(m) => {
                     self.modus = m;
                     self.blatt = None;
@@ -879,6 +915,18 @@ impl Spiel {
                         merke("bild", "blut", t.wirkung.blut as u8 as f32);
                     }
                 }
+                Wunsch::Schrift(i) => {
+                    self.schrift = i;
+                    merke("bild", "schrift", i as f32);
+                    if let Some(t) = &mut self.teile {
+                        t.tafel.schrift(i);
+                    }
+                }
+                Wunsch::Grafik(i) => {
+                    self.grafik = i;
+                    merke("bild", "grafik", i as f32);
+                    self.malweise();
+                }
                 Wunsch::Vollbild => {
                     if let Some(mut f) = self.base().get_window() {
                         let voll = f.get_mode() == Mode::FULLSCREEN;
@@ -887,6 +935,9 @@ impl Spiel {
                     }
                 }
                 Wunsch::Ende => {
+                    if self.spielt() {
+                        self.speichern(0);
+                    }
                     self.base().get_tree().quit();
                 }
                 Wunsch::Gruppe(g) => self.gruppe = g,
@@ -988,8 +1039,9 @@ impl Spiel {
                     use regeln::vorfall::Sache as S;
                     let (was, laut) = match was {
                         S::Fremder(_) | S::Nachbar => ("dog", 0.4),
+                        S::Herold => ("rider", 0.5),
                         S::Fund => ("coins", 0.45),
-                        S::Hochzeit | S::Wette => ("hurray", 0.4),
+                        S::Hochzeit | S::Wette | S::Lagerfeuer => ("hurray", 0.4),
                         _ => ("bellSmall", 0.5),
                     };
                     t.ton.klick(was, laut);
@@ -997,9 +1049,10 @@ impl Spiel {
                 Was::Bitte(_) => t.ton.klick("knock", 0.5),
                 Was::Zuzug(..) => t.ton.klick("wheel", 0.5),
                 Was::Fertig(_) => t.ton.bei("hurray", p, 0.35),
-                Was::Rang(_) => t.ton.klick("cheer", 0.7),
+                Was::Rang(_) | Was::Frei => t.ton.klick("cheer", 0.7),
                 Was::Raeuber(_) => t.ton.klick("horn", 0.8),
                 Was::Haendler(_) => t.ton.klick("rider", 0.5),
+                Was::Auftrag(_, 1) => t.ton.klick("cheer", 0.5),
                 Was::Verkauf(..) => t.ton.bei("coins", p, 0.6),
                 Was::Tot(..) => t.ton.klick("bell", 0.6),
                 Was::Erwischt(..) => t.ton.bei("alarmdog", p, 1.),
@@ -1141,7 +1194,7 @@ impl Spiel {
             Modus::Bau(a) => {
                 let ort = self.gedrueckt.or(self.unter.map(|u| [u.x, u.z]));
                 let nein = ort.map(|o| self.hand(a, o)).filter(|h| !h.2).map(|(o, d, _)| {
-                    if a.anbau() && self.plaetze.is_empty() { "Dafür fehlt noch das Haus" } else { self.welt.pruefe(a, o, d).err().map_or("Hier passt es nicht", texte::nein) }
+                    if a.anbau() && self.plaetze.is_empty() { texte::kein_platz(&self.welt, a) } else { self.welt.pruefe(a, o, d).err().map_or("Hier passt es nicht", texte::nein).to_string() }
                 });
                 tafel::Hand::Preis(self.preis(a, 1), nein)
             }
@@ -1152,13 +1205,17 @@ impl Spiel {
                     for p in self.welt.reihe(a, &[l, [u.x, u.z]]) {
                         match self.welt.pruefe(a, p.0, p.1) {
                             Ok(_) => n += 1,
-                            Err(e) => nein = Some(texte::nein(e)),
+                            Err(e) => nein = Some(texte::nein(e).to_string()),
                         }
                     }
                 }
                 tafel::Hand::Preis(self.preis(a, n), nein)
             }
             Modus::Versetzen(m) => tafel::Hand::Kopf(m),
+            Modus::Abriss => match self.treffer(t) {
+                Wahl::Bau(id) if self.welt.bau(id).is_some_and(|b| b.art != Art::Burg) => tafel::Hand::Abriss(id, self.frage.is_some_and(|f| f.0 == id)),
+                _ => tafel::Hand::Leer,
+            },
             _ => tafel::Hand::Leer,
         };
         t.tafel.halte(&self.welt, &hand, self.maus);
@@ -1184,6 +1241,12 @@ impl Spiel {
     fn eingabe(&mut self, e: Gd<InputEvent>) {
         // A click belongs to where it went down; letting go over the world does not count.
         if let Ok(b) = e.clone().try_cast::<InputEventMouseButton>() {
+            // Beside an open sheet the click closes it and counts, only the title stays in front.
+            let vorn = self.blatt.is_some_and(|b| b == Blatt::Titel || b.vorn());
+            if self.blatt.is_some() && !vorn && self.bilder.is_none() && b.is_pressed() && matches!(b.get_button_index(), MouseButton::LEFT | MouseButton::RIGHT) {
+                (self.blatt, self.wahl) = (None, Wahl::Nichts);
+                self.klick("leaf");
+            }
             let welt = self.bilder.is_none() && self.blatt.is_none();
             match (b.get_button_index(), b.is_pressed()) {
                 (MouseButton::LEFT, true) => self.links = welt,
@@ -1199,7 +1262,7 @@ impl Spiel {
                 _ => {}
             }
         }
-        if self.bilder.is_some() || self.blatt.is_some() {
+        if self.bilder.is_some() || self.blatt.is_some_and(|b| b == Blatt::Titel || b.vorn()) {
             return;
         }
         let malt = matches!(self.modus, Modus::Bau(_) | Modus::Reihe(_) | Modus::Revier(_)) && self.gedrueckt.is_some();
@@ -1311,6 +1374,7 @@ impl Spiel {
                 self.dreh = None;
                 if !gut || self.welt.befehl(Befehl::Bau { art, ort: o, dreh: d }).is_err() {
                     // Why not stands beside the mouse already.
+                    texte::vergeblich();
                     return self.klick("clunk");
                 }
                 self.klick("logs");
@@ -1364,8 +1428,8 @@ impl Spiel {
                 self.teile = Some(t);
                 match (modus, wahl) {
                     (Modus::Abriss, Wahl::Bau(id)) => {
-                        let gut = self.welt.befehl(Befehl::Abriss(id)).is_ok();
-                        self.klick(if gut { "groan" } else { "clunk" });
+                        let laut = self.abreissen(id);
+                        self.klick(laut);
                     }
                     (Modus::Versetzen(m), Wahl::Bau(id)) => {
                         if self.setze_um(m, id) {
@@ -1400,6 +1464,32 @@ impl Spiel {
                     }
                 }
             }
+        }
+    }
+    /// What is lived in or full wants a second click on the same house. Returns the sound.
+    fn abreissen(&mut self, id: u32) -> &'static str {
+        let gefragt = self.frage.take().is_some_and(|f| f.0 == id);
+        let steht = self.welt.bau(id).is_some_and(|b| !b.abriss) && !self.welt.wird_abgerissen(id);
+        if steht && !gefragt && self.welt.will_frage(id) {
+            self.frage = Some((id, self.uhr));
+            self.sagt(texte::abriss_frage(&self.welt, id), 9.);
+            return "stone";
+        }
+        let gut = self.welt.befehl(Befehl::Abriss(id));
+        if let Err(n) = gut {
+            self.rufe(texte::nein(n));
+            return "clunk";
+        }
+        if self.welt.bau(id).is_some_and(|b| b.fertig()) {
+            self.sagt(texte::abriss(&self.welt, id, !steht), 9.);
+        }
+        if steht { "groan" } else { "hurray" }
+    }
+    /// Wendelin says something in passing, unless he was told to be quiet.
+    fn sagt(&mut self, was: String, dauer: f32) {
+        if let Some(t) = self.teile.as_mut().filter(|_| self.vogt) {
+            t.tafel.vogt_sagt = Some((was, dauer));
+            t.tafel.sofort();
         }
     }
     /// Where the house in the hand would stand.
@@ -1501,6 +1591,11 @@ impl Spiel {
                 }
             }
         }
+        for (id, a) in self.frage.map(|f| (f.0, puls)).into_iter().chain(welt.widerruf().map(|w| (w.0, 0.5))) {
+            if let Some(b) = welt.bau(id) {
+                t.zeichen.viereck(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.4), Color { a, ..ROT });
+            }
+        }
         match self.wahl {
             Wahl::Bau(id) => {
                 if let Some(b) = welt.bau(id) {
@@ -1561,6 +1656,10 @@ impl Spiel {
             let zeigt = matches!(l, L::WartetBau(_) | L::KeineHand | L::Fehlt(_) | L::Voll | L::KeinBaum | L::Steht);
             let h = t.haeuser.alle.get(&b.id).map_or(2., |h| h.plan.bau.hoehe * b.fortschritt.max(0.3));
             let p = Vector3::new(b.ort[0], self.welt.land.y(b.ort) + h + 0.6, b.ort[1]);
+            if self.frage.is_some_and(|f| f.0 == b.id) || self.welt.wird_abgerissen(b.id) {
+                setze(p + Vector3::new(0., 0.4, 0.), "knopf", "abriss", 92.);
+                continue;
+            }
             // Enough in store is good news and shows small; everything else under the mouse only.
             if l == L::Genug || self.ueber == Some(b.id) && !zeigt {
                 if let Some(n) = tafel::lagebild(l) {
@@ -1683,6 +1782,15 @@ impl Spiel {
                 .find(|b| tafel::schluessel(b.art.name()) == rest)
                 .map(|b| t.kamera.knoten.unproject_position(Vector3::new(b.ort[0], self.welt.land.y(b.ort) + 1.5, b.ort[1]))),
             // The thief of the night: over to him, or a click on him.
+            // auftrag [N]: to the heap that lies ready for a lord, for the picture with N loads more in it.
+            "auftrag" => {
+                if let Some(a) = &mut self.welt.herren.auftrag {
+                    a.gebracht += z(1) as u16;
+                    godot_print!("SPUR Auftrag {:?} {} von {}, {:?}", a.ziel, a.gebracht, a.menge(), a.ort);
+                    self.post.borrow_mut().push(Wunsch::Hin(a.ort));
+                }
+                return;
+            }
             // geschichte NAME: lets one of the small stories begin and goes to who tells it.
             "geschichte" => {
                 use regeln::vorfall::{Fremd as F, Sache as S};
@@ -1695,6 +1803,14 @@ impl Spiel {
                     "nickerchen" => S::Nickerchen,
                     "schlafwandler" => S::Schlafwandler,
                     "nachtsuche" => S::Nachtsuche,
+                    "feuer" => S::Lagerfeuer,
+                    "plan" => S::Morgenplan,
+                    "wache" => S::Nachtwache,
+                    "saenger" => S::Zecher,
+                    "raschelt" => S::Raschelt,
+                    "frueh" => S::Fruehauf,
+                    "hahn" => S::Hahn,
+                    "herold" => S::Herold,
                     "bader" => S::Fremder(F::Bader),
                     "soldat" => S::Fremder(F::Soldat),
                     "pilger" => S::Fremder(F::Pilger),
@@ -1702,7 +1818,7 @@ impl Spiel {
                     _ => S::Fremder(F::Spielmann),
                 };
                 self.welt.vorfall = None;
-                let geht = self.welt.beginne(was);
+                let geht = if was == S::Herold { self.welt.herold() } else { self.welt.beginne(was) };
                 godot_print!("SPUR Geschichte {was:?} {geht}");
                 for _ in 0..4000 {
                     if self.welt.vorfall_offen().is_some() || self.welt.vorfall.is_none() {
@@ -1976,6 +2092,10 @@ fn einstellung(teil: &str, name: &str) -> Option<f32> {
     c.get_value(teil, name).try_to::<f32>().ok()
 }
 fn merke(teil: &str, name: &str, wert: f32) {
+    // A played trace leaves the player's own settings alone.
+    if std::env::args().any(|a| a == "--spur") {
+        return;
+    }
     let mut c = ConfigFile::new_gd();
     c.load(EINSTELLUNGEN);
     c.set_value(teil, name, &wert.to_variant());
