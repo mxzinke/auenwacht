@@ -687,6 +687,9 @@ impl Waren {
         // What lies ready for a lord grows before the castle.
         let auftrag = welt.herren.auftrag.as_ref().and_then(|a| if let regeln::herren::Ziel::Waren(w, _) = a.ziel { Some((a.ort, w, a.gebracht as usize)) } else { None });
         auftrag.map(|a| a.2).hash(&mut h);
+        for s in &welt.staende {
+            (s.ware as u8, s.platz[0].to_bits()).hash(&mut h);
+        }
         let neu = h.finish();
         if neu == self.stand {
             return;
@@ -719,6 +722,13 @@ impl Waren {
                 if b.art == Art::Schmiede && b.fertig() && w == Ware::Eisen {
                     plaetze = vec![([1.54, 0.013, 1.24], 0.)];
                 }
+                let boden = match welt.stapel(b, w) {
+                    Some((o, dreh)) => {
+                        plaetze = vec![([0.; 3], 0.)];
+                        lage(o, welt.land.y(o), dreh)
+                    }
+                    None => boden,
+                };
                 if plaetze.is_empty() {
                     // No shelf of its own: a tidy row beside the door.
                     let m = b.art.plan().mass;

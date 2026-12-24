@@ -15,6 +15,7 @@ pub mod nacht;
 pub mod nachtleben;
 pub mod not;
 mod platz;
+pub mod trage;
 pub mod vorfall;
 pub mod weg;
 pub mod welt;

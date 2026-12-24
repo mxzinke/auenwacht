@@ -12,6 +12,7 @@ from bau import DACH, HOLM, LEITER, NORMAL
 from folgen import Folge
 from geraete import LOECHER, ausruestung
 from werk import Werk
+from helfen import EIMER
 from tragen import ARME, LANG, STUETZE, TRAGEN, WECHSEL, kante
 
 
@@ -158,6 +159,7 @@ def pruefen(pfad, infos, figuren, griff=None):
             "paartanz",
             "paartanz_2",
             "tanzen",
+            "warten",
             "tanzen_2",
             "schlag",
             "schlag_2",
@@ -169,6 +171,10 @@ def pruefen(pfad, infos, figuren, griff=None):
             "huepfen",
             "sturz",
             "sturz_2",
+            "umarmen_paar",
+            "giessen",
+            "umbetten_l",
+            "umbetten_r",
         ):
             folgen = [Folge(tat, ti, ti / c["dauer"], f.mass) for ti in t]
             for s, i in [(1, 23), (-1, 27)]:
@@ -211,6 +217,23 @@ def pruefen(pfad, infos, figuren, griff=None):
                 ) * [-1, 1, -1] + [0, 0, ABSTAND]
             else:
                 umarmung[art] = np.array([p[fest, j] + r[fest, j] @ griff(f, j)[0] for j in (17, 10)])
+        if tat in EIMER - {"schoepfen"}:
+            for i, h in [(31, 17), (32, 10)][: 1 if tat in ("gehen_eimer", "giessen") else 2]:
+                q = {"eimer_ab": t, "eimer_auf": c["dauer"] - t}.get(tat, 0 * t)
+                k = q < 0.6 * c["dauer"]
+                hand = max(hand, laenge(p[k, h] + r[k, h] @ griff(f, h)[0] - p[k, i]).max())
+                assert (p[:, i, 1] - 0.451 * r[:, i, 1, 1])[r[:, i, 1, 1] > 0.9].min() > -0.004, name
+        if tat == "bahre_heben":
+            hoch = 0.06 + 0.74 * (3 - 2 * t / c["dauer"]) * (t / c["dauer"]) ** 2
+            for h, s in [(10, 1), (17, -1)]:
+                ziel = np.column_stack([0 * t + s * 0.35, hoch, 0 * t])
+                hand = max(hand, laenge(p[:, h] + r[:, h] @ griff(f, h)[0] - ziel).max())
+        if tat == "umarmen_paar":
+            fest = (t >= 1.1) & (t <= 2.15)
+            # The palms lie on the back of the other, not in it and not in the air.
+            for h in (10, 17):
+                z = (p[fest, h] + r[fest, h] @ griff(f, h)[0])[:, 2]
+                assert 0.42 < z.min() and z.max() < 0.66, (name, z.min(), z.max())
         if tat.startswith("paartanz"):
             tanz[art, tat] = np.array([p[:, h] + r[:, h] @ griff(f, h)[0] for h in [10, 17]])
         if tat == "kind_an_hand":
@@ -270,7 +293,7 @@ def pruefen(pfad, infos, figuren, griff=None):
             ort = p[:, h] + r[:, h] @ c["ort"]
             rot = r[:, h] @ Rotation.from_quat(c["drehung"]).as_matrix()
             punkt = p[:, h] + r[:, h] @ griff(f, h)[0]
-            ziel = ort + 0.49 * rot[:, :, 1] if tat in ("wachgang", "wache_stehen") else ort
+            ziel = ort + 0.49 * rot[:, :, 1] if tat.removesuffix("_tag") in ("wachgang", "wache_stehen") else ort
             if tat == "stoss":
                 ziel = ort + (0.7435 if art == "mann" else 0.6757) * rot[:, :, 1]
             hand = laenge(punkt - ziel).max()
@@ -283,7 +306,7 @@ def pruefen(pfad, infos, figuren, griff=None):
                 assert laenge(ort + 0.094 * rot[:, :, 1] - p[:, 34]).max() < 0.002
                 for i in [22, 26]:
                     assert np.ptp(p[:, i, 1]) < 0.001 and p[0, i, 1] < 0.084
-            if tat == "wache_stehen":
+            if tat.startswith("wache_stehen"):
                 assert np.max(np.abs(ort[:, 1] - 0.63 * rot[:, 1, 1])) < 0.001
             if tat == "musizieren":
                 mesh = next(x for x in d["meshes"] if x["name"] == art + "0_0")["primitives"][0]

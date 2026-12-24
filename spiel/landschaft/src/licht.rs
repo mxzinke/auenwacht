@@ -1,5 +1,5 @@
 use godot::classes::{
-    DirectionalLight3D, Environment, RenderingServer, WorldEnvironment, directional_light_3d::ShadowMode, environment as env, light_3d::Param,
+    DirectionalLight3D, Environment, RenderingServer, WorldEnvironment, directional_light_3d::{ShadowMode, SkyMode}, environment as env, light_3d::Param,
     rendering_server::GlobalShaderParameterType as Typ,
 };
 use godot::prelude::*;
@@ -21,6 +21,8 @@ pub struct Licht {
     pub strahl: Vector3,
     zeit: Option<f64>,
     licht: Gd<DirectionalLight3D>,
+    /// The bright sky and the ground across from the sun, so that no wall drowns in its own shade.
+    gegen: Gd<DirectionalLight3D>,
     luft: Gd<Environment>,
 }
 
@@ -106,9 +108,17 @@ impl Licht {
         licht.set_param(Param::SHADOW_NORMAL_BIAS, 1.3);
         licht.set_param(Param::SHADOW_SPLIT_1_OFFSET, 0.39);
         eltern.add_child(&licht);
-        let mut s = Self { zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, niederschlag: 0., wetter: Wetter::default(), licht, luft };
+        let mut gegen = DirectionalLight3D::new_alloc();
+        gegen.set_shadow(false);
+        gegen.set_param(Param::SPECULAR, 0.);
+        gegen.set_sky_mode(SkyMode::LIGHT_ONLY);
+        eltern.add_child(&gegen);
+        let mut s = Self { zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, niederschlag: 0., wetter: Wetter::default(), licht, gegen, luft };
         s.zeige(welt, 0.);
         s
+    }
+    pub fn nochmal(&mut self) {
+        self.zeit = None;
     }
     pub fn gluehen(&mut self, an: bool) {
         RenderingServer::singleton().global_shader_parameter_set("gluehen", &f32::from(an).to_variant());
@@ -160,26 +170,38 @@ impl Licht {
         let v = Vector3::new;
         self.licht.look_at_from_position(richtung * 10., Vector3::ZERO);
         let gold = v(1., 0.45, 0.13).lerp(v(1., 0.68, 0.36), morgen);
-        let sonne = v(1., 0.885, 0.72).lerp(v(1., 0.885, 0.800), winter).lerp(gold, warm);
+        let sonne = v(1., probe("sg", 0.885), probe("sb", 0.72)).lerp(v(1., 0.885, 0.800), winter).lerp(gold, warm);
         let ton = v(0.50, 0.66, 1.).lerp(sonne, wechsel);
-        let staerke = 2.62 + (1.18 + 0.66 * morgen) * warm + 0.10 * winter * (1. - warm);
+        let staerke = probe("se", 2.62) + (1.18 + 0.66 * morgen) * warm + 0.10 * winter * (1. - warm);
         let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
         self.licht.set_param(Param::SHADOW_BLUR, 1. + 0.32 * mond);
         self.strahl = ton * energie;
         self.licht.set_color(farbe(ton));
         self.licht.set_param(Param::ENERGY, energie);
+        let flach = Vector3::new(-richtung.x, 0., -richtung.z).normalized_or_zero();
+        self.gegen.look_at_from_position((flach + Vector3::UP * probe("gh", 0.42)) * 10., Vector3::ZERO);
+        let gt = v(probe("gr", 0.62), probe("gg", 0.74), probe("gb", 1.));
+        self.gegen.set_color(farbe(gt.lerp(v(0.72, 0.50, 0.62), warm * tag)));
+        self.gegen.set_param(Param::ENERGY, (probe("ge", 0.55) * tag + 0.12 * mond) * (1. - 0.4 * wolken));
         // Keep skylight between the two direct light sources.
         let nacht = v(0.092, 0.122, 0.238) * (1. + 0.20 * nachglut + 0.32 * w.nass + 0.24 * wolken);
         let blau = v(0.300, 0.350, 0.500).lerp(v(0.330, 0.440, 0.620), morgen) * (0.98 + 0.31 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
-        let mittag = v(0.392, 0.402, 0.436).lerp(v(0.350, 0.390, 0.490), winter) * (1. + 0.36 * wolken);
+        let mittag = v(probe("ar", 0.392), probe("ag", 0.402), probe("ab", 0.436)).lerp(v(0.350, 0.390, 0.490), winter) * (1. + 0.36 * wolken);
         let ausklang = stufe(-1.15, -0.21, rand);
         let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.02, 2.02, rand));
         let luft = &mut self.luft;
-        luft.set_adjustment_saturation(1.1 - tag * 0.05);
-        luft.set_adjustment_contrast(1.02 + tag * 0.09);
+        luft.set_adjustment_saturation(probe("sat", 1.05).lerp(1.1, 1. - tag));
+        luft.set_adjustment_contrast(probe("kon", 1.11).lerp(1.02, 1. - tag));
         luft.set_ambient_light_color(farbe(licht));
         self.streulicht = licht;
         luft.set_ambient_light_energy(1.);
+        luft.set_tonemap_exposure(probe("bel", 1.));
+        luft.set_ssao_intensity(probe("ssao", 2.4));
+        luft.set_glow_intensity(probe("gi", 0.42));
+        luft.set_glow_bloom(probe("gl", 0.16));
+        if probe("ton", 0.) > 0. {
+            luft.set_adjustment_color_correction(&tonung());
+        }
         let blau = v(0.034, 0.055, 0.130).lerp(v(0.50, 0.65, 0.78).lerp(v(0.98, 0.52, 0.27), warm * (0.77 - 0.35 * morgen)), tag);
         luft.set_bg_color(farbe(blau));
         let abend = warm * (1. - morgen) * tag * (1. - winter);
@@ -197,11 +219,18 @@ impl Licht {
 }
 
 /// Shadows lean to a warm olive, lights to honey.
+thread_local!(static PROBE: std::cell::RefCell<std::collections::HashMap<String, f32>> = Default::default());
+pub fn stelle(name: &str, wert: f32) {
+    PROBE.with(|p| p.borrow_mut().insert(name.into(), wert));
+}
+fn probe(name: &str, sonst: f32) -> f32 {
+    PROBE.with(|p| p.borrow().get(name).copied().unwrap_or(sonst))
+}
 fn tonung() -> Gd<godot::classes::GradientTexture1D> {
     let mut g = godot::classes::Gradient::new_gd();
     g.set_offsets(&PackedFloat32Array::from([0., 0.2, 0.5, 0.8, 1.]));
     let c = Color::from_rgb;
-    g.set_colors(&PackedColorArray::from([c(0.022, 0.016, 0.022), c(0.212, 0.198, 0.19), c(0.525, 0.503, 0.46), c(0.838, 0.808, 0.738), c(1., 0.985, 0.94)]));
+    g.set_colors(&PackedColorArray::from([c(probe("t0r", 0.022), probe("t0g", 0.016), probe("t0b", 0.022)), c(probe("t1r", 0.212), probe("t1g", 0.198), probe("t1b", 0.19)), c(probe("t2r", 0.525), probe("t2g", 0.503), probe("t2b", 0.46)), c(0.838, 0.808, 0.738), c(1., 0.985, 0.94)]));
     let mut t = godot::classes::GradientTexture1D::new_gd();
     t.set_gradient(&g);
     t.set_width(256);

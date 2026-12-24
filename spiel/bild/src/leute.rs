@@ -69,7 +69,8 @@ struct Figur {
     dreh: f32,
     wechselzeit: f32,
     blende: f32,
-    bahre: Option<Gd<Node3D>>,
+    /// Height of the fallen above the ground, before and now.
+    hoch: [f32; 2],
     dritte: Option<(Gd<BoneAttachment3D>, Gd<MeshInstance3D>)>,
     laterne: Option<Gd<OmniLight3D>>,
     tracht: Tracht,
@@ -127,6 +128,7 @@ struct Tracht {
 }
 type Schrank = HashMap<String, (Gd<Mesh>, Gd<Skin>)>;
 pub struct Leute {
+    betten: HashMap<u32, gefecht::Bett>,
     wurzel: Gd<Node3D>,
     vorlagen: HashMap<&'static str, Gd<Node3D>>,
     /// Heads, bodies, hats and capes by name and level of detail.
@@ -136,6 +138,8 @@ pub struct Leute {
     figuren: HashMap<u32, Figur>,
     pub schlaege: Vec<Schlag>,
     umrissen: Option<(u32, Tracht)>,
+    /// Nobody sits down in wet grass.
+    pub nass: bool,
 }
 /// One figure each of man, woman and child, with only its own movements.
 fn vorlagen() -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<Gd<ShaderMaterial>>) {
@@ -305,7 +309,7 @@ impl Leute {
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
         let buch: Buch = serde_json::from_str(&text).unwrap_or_default();
         let (vorlagen, schrank, stoff) = vorlagen();
-        Self { wurzel, vorlagen, schrank, stoff, buch, figuren: HashMap::new(), schlaege: vec![], umrissen: None }
+        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), schlaege: vec![], nass: false, umrissen: None }
     }
     /// The parts for one person: body, head and, if the trade or the frost asks for it, hat and cape.
     fn stuecke(&self, m: &Mensch, t: &Tracht) -> Vec<String> {
@@ -413,7 +417,7 @@ impl Leute {
             dreh: 0.,
             wechselzeit: 1.,
             blende: 0.,
-            bahre: None,
+            hoch: [0.; 2],
             dritte: None,
             laterne: None,
             tracht: tracht.clone(),
@@ -435,11 +439,16 @@ impl Leute {
     }
     /// After each step of the rules: remember where everybody was.
     pub fn schritt(&mut self, welt: &Welt, haeuser: &Haeuser) {
+        self.betten(welt);
         for m in &welt.leute {
             if let Some(f) = self.figuren.get_mut(&m.id) {
                 f.vorher = f.jetzt;
                 f.jetzt = Vector3::new(m.ort[0], hoehe(welt, haeuser, m), m.ort[1]);
-                f.blick = [f.blick[1], m.blick];
+                // In a crowd the way out changes sides from step to step. Shoulders do not follow every twitch.
+                let d = (m.blick - f.blick[1] + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+                let traege = m.fuhre == Fuhre::Hand && m.gegner.is_none() && m.bahre.is_none() && m.tot.is_none() && d.abs() < 1.2;
+                f.blick = [f.blick[1], if traege { f.blick[1] + d * 0.45 } else { m.blick }];
+                f.hoch = [f.hoch[1], m.bahre.as_ref().map_or(0., |b| b.hub)];
                 if (f.jetzt - f.vorher).length_squared() > 4. {
                     f.vorher = f.jetzt;
                 }
@@ -466,6 +475,7 @@ impl Leute {
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, anteil: f32, nacht: f32, tempo: f32, dt: f32, blut: bool) {
         self.schlaege.clear();
+        self.betten_zeigen(welt, anteil, blut);
         let leer = Clip::default();
         // Two who hold hands step in time.
         for k in welt.leute.iter().filter(|k| k.gefasst && k.tempo > 0.) {
@@ -606,7 +616,7 @@ impl Leute {
                 blick += f.dreh;
             }
             if m.tot.is_some() {
-                gefecht::lage(f, m, welt, blut, anteil, &mut p, &mut blick, &self.buch);
+                gefecht::lage(f, m, welt, blut, anteil, &mut p, &mut blick);
             }
             let oben = if Welt::oben(m) { klettern(f, m, welt, haeuser, dt * tempo) } else { Oben::Nein };
             if let (Some(g), true) = (&f.dach, oben != Oben::Nein) {
@@ -638,21 +648,44 @@ impl Leute {
             } else {
                 Bank::Still
             };
-            let paar = m.gefasst || m.hand.and_then(|k| welt.wer(k)).is_some_and(|k| k.gefasst);
-            let (mut clip, mut haelt) = bewegung(m, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank);
+            // By day the watch leaves the lantern at home. Whoever searches at night takes one.
+            let sucht = welt.vorfall.as_ref().is_some_and(|v| {
+                v.was == regeln::vorfall::Sache::Nachtsuche && (v.mensch == m.id || matches!(m.plan.iter().last(), Some(Tun::Tu(_, _, Wirkung::Tat(i))) if *i == v.id))
+            });
+            let licht = nacht > 0.02 && (wacht != Wacht::Keine || sucht);
+            let paar = m.haltung == Haltung::Umarmen
+                && m.wer != Wer::Kind
+                && !welt.leute.iter().any(|x| x.wer == Wer::Kind && x.haltung == Haltung::Umarmen && regeln::abstand(x.ort, m.ort) < 0.8)
+                || m.gefasst
+                || m.hand.and_then(|k| welt.wer(k)).is_some_and(|k| k.gefasst);
+            let (mut clip, mut haelt) = bewegung(m, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht);
             if let Some(t) = paarplatz {
                 clip = format!("{art}_{}", t.clip);
             }
-            if let Some(name) = gefecht::clip(m, blut, &self.buch) {
+            // Out of doors there is no bench at hand: into the grass, or on one's feet where it is cold or the cart waits.
+            if m.haltung == Haltung::Essen && m.drin.is_none() {
+                let sitzt = m.fuhre == Fuhre::Hand && welt.jahreszeit() != 3 && m.id % 4 != 0 && !self.nass;
+                clip = format!("{art}_essen_{}", if sitzt { "boden" } else { "stehen" });
+            }
+            if m.haltung == Haltung::Stehen && ["stehen", "stehen_2"].iter().any(|n| clip == format!("{art}_{n}")) && welt.fragt_am_tor(m) {
+                clip = format!("{art}_warten");
+            }
+            if let Some(name) = gefecht::clip(m, blut, &self.buch, welt) {
                 clip = name;
                 if m.haltung != Haltung::Abwehr {
                     haelt = &self.buch.clips[&clip].geraet;
                 }
             }
-            // The plan releases the goods one tick before the next action.
-            if m.haltung == Haltung::Ablegen && m.traegt.is_none() && f.clip.contains("_ablegen_") {
+            // The plan is one tick ahead of the hands: until the next action they finish this one.
+            let zuletzt = f.haelt.clone();
+            if matches!(m.haltung, Haltung::Ablegen | Haltung::Heben)
+                && m.traegt.is_none()
+                && !matches!(m.plan.front(), Some(Tun::Tu(h, ..)) if *h == m.haltung)
+                && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_))))
+                && ["_ablegen", "_heben", "_eimer_ab", "_eimer_auf"].iter().any(|x| f.clip.contains(x))
+            {
                 clip.clone_from(&f.clip);
-                haelt = self.buch.clips[&clip].geraet.as_str();
+                haelt = &zuletzt;
             }
             let clip_neu = clip != f.clip;
             let c = self.buch.clips.get(&clip).unwrap_or(&leer);
@@ -675,7 +708,15 @@ impl Leute {
                 if let Some(c) = self.buch.clips.get(&clip) {
                     if let Some(mut a) = f.spieler.get_animation(&clip) {
                         a.set_loop_mode(if c.schleife { LoopMode::LINEAR } else { LoopMode::NONE });
-                        let weich = if f.clip.is_empty() || m.haltung == Haltung::Tot && m.seit > 1. { 0. } else { 0.28 };
+                        // Down to the ground and up again takes longer than a change of hands.
+                        let boden = |c: &str| ["_nickerchen", "_weinen", "_liegen", "_essen_boden"].iter().any(|x| c.ends_with(x));
+                        let weich = if f.clip.is_empty() || m.haltung == Haltung::Tot && m.seit > 1. {
+                            0.
+                        } else if boden(&clip) != boden(&f.clip) && m.haltung != Haltung::Aufschrecken {
+                            0.85
+                        } else {
+                            0.28
+                        };
                         f.spieler.play_ex().name(&clip).custom_blend(weich).done();
                         f.seit = 0.;
                         if c.schleife && c.tempo <= 0. {
@@ -717,7 +758,10 @@ impl Leute {
             // The feet keep pace with the ground.
             let lauf = if let Some(&(zeit, _)) = handel.get(&m.id) {
                 if zeit >= c.dauer - 0.01 { 0. } else { 1. }
-            } else if paarplatz.is_some() || matches!(m.haltung, Haltung::Umarmen | Haltung::Verbeugen | Haltung::Aufschrecken | Haltung::Staunen) || oben != Oben::Nein {
+            } else if paarplatz.is_some()
+                || matches!(m.haltung, Haltung::Umarmen | Haltung::Verbeugen | Haltung::Aufschrecken | Haltung::Staunen | Haltung::Giessen)
+                || oben != Oben::Nein
+            {
                 1.
             } else if matches!(m.haltung, Haltung::Heben | Haltung::Ablegen) {
                 match m.plan.front() {
@@ -734,8 +778,9 @@ impl Leute {
             } else {
                 0.94 + 0.12 * (m.id % 7) as f32 / 7.
             };
-            let takt = gefecht::zeit(m, c, anteil, blut, &f.clip);
-            let lauf = if takt.is_some_and(|t| t >= 0.32) { 0. } else { lauf };
+            let takt = gefecht::zeit(m, c, anteil, blut, &f.clip).or_else(|| gefecht::griff(m, c, anteil, &f.clip, welt));
+            let wartet = m.haltung == Haltung::Stehen && m.eimer;
+            let lauf = if wartet || takt.is_some_and(|t| t >= 0.32) { 0. } else { lauf };
             if f.tempo != lauf * tempo {
                 f.tempo = lauf * tempo;
                 f.spieler.set_speed_scale(f.tempo);
@@ -817,7 +862,7 @@ impl Leute {
                     o.set_visible(an);
                 }
                 if an {
-                    o.set_param(light_3d::Param::ENERGY, 5.2 * nacht);
+                    o.set_param(light_3d::Param::ENERGY, 3.6 * nacht);
                 }
             }
             geraetewechsel(f, haelt, c, clip_neu, dt * tempo);
@@ -1084,6 +1129,7 @@ fn laut(m: &Mensch) -> &'static str {
         Haltung::Abwehr => "schild",
         Haltung::Getroffen => "wunde",
         Haltung::Schoepfen => "eimer",
+        Haltung::Giessen => "guss",
         Haltung::Saeen => "saat",
         Haltung::Sicheln => "sichel",
         Haltung::Fegen => "besen",
@@ -1186,7 +1232,7 @@ fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) 
     if steht { Oben::Steht } else { Oben::Klettert }
 }
 #[allow(clippy::too_many_arguments)]
-fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht, paar: bool, dieb: bool, oben: Oben, bank: Bank) -> (String, &'a str) {
+fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht, paar: bool, dieb: bool, oben: Oben, bank: Bank, licht: bool) -> (String, &'a str) {
     use Haltung::*;
     // The goods change owner at the end of the lift.
     let fahrt = m.traegt.or_else(|| match m.plan.front() {
@@ -1206,11 +1252,11 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
     let zwei = m.id % 2 == 1;
     let name = match m.haltung {
         Gehen | Rennen if m.fuhre == Fuhre::Karre => "schieben",
-        Gehen | Rennen if m.fuhre == Fuhre::Ochse => "fuehren",
-        Gehen if wacht != Wacht::Keine => "wachgang",
+        Gehen | Rennen if m.fuhre == Fuhre::Ochse && !m.wagen_steht() => "fuehren",
+        Gehen if wacht != Wacht::Keine => ["wachgang_tag", "wachgang"][licht as usize],
         Stehen if m.schlaf => "schlafhalt",
         Stehen if wacht == Wacht::Bogen && !kaempft => "bogen_stehen",
-        Stehen if wacht == Wacht::Spiess && !kaempft => "wache_stehen",
+        Stehen if wacht == Wacht::Spiess && !kaempft => ["wache_stehen_tag", "wache_stehen"][licht as usize],
         Schuss => "schuss",
         Gehen if paar => "kind_an_hand",
         Gehen if dieb && m.traegt.is_some() => "schleichen_last",
@@ -1221,7 +1267,17 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Absteigen => "absteigen",
         Decken if oben == Oben::Klettert => "steigen",
         Decken => ["decken", "decken_2"][(folge / 2) as usize % 2],
-        Gehen if m.eimer => "tragen_eimer",
+        Heben if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Eimer(_)))) => "eimer_auf",
+        Ablegen if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Eimer(_)))) => "eimer_ab",
+        Giessen => "giessen",
+        Gehen | Rennen if m.guss && m.eimer => "gehen_eimer",
+        Gehen | Rennen if m.eimer => "gehen_eimer2",
+        // The buckets wait in the hands.
+        Stehen if m.guss && m.eimer => "giessen",
+        Stehen if m.eimer => "eimer_ab",
+        Gehen if licht => "gehen_laterne",
+        // The lantern stays in the hand from the door to the find.
+        Suchen | Staunen | Stehen | Winken if licht && !kaempft && !m.schlaf => "leuchten",
         Hinsetzen => "hinsetzen",
         Aufstehen => "aufstehen",
         Strecken => "strecken",
@@ -1270,6 +1326,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Suchen => "suchen",
         Weinen => "weinen",
         Schlafwandeln => "schlafwandeln",
+        Umarmen if paar => "umarmen_paar",
         Umarmen => "umarmen",
         Nickerchen => "nickerchen",
         Aufschrecken => "aufschrecken",
@@ -1324,7 +1381,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         "rufen" | "kaufen" | "verkaufen" => "reden",
         "sturz_2" => "sturz",
         "huepfen" | "fangen" | "tanzen" => "spielen",
-        "schieben" | "fuehren" | "krank" | "gehen_schulter" | "wachgang" | "tragen_eimer" => "gehen",
+        "schieben" | "fuehren" | "krank" | "gehen_schulter" | "wachgang" | "wachgang_tag" | "gehen_eimer" | "gehen_eimer2" | "gehen_laterne" => "gehen",
         "schmieden" => "haemmern",
         "kneten" => "jaeten",
         _ => "stehen",
@@ -1354,8 +1411,27 @@ fn nachtlaterne() -> Gd<OmniLight3D> {
     let mut o = OmniLight3D::new_alloc();
     o.set_color(Color::from_rgb(1., 0.58, 0.19));
     o.set_param(light_3d::Param::RANGE, 7.);
-    o.set_param(light_3d::Param::ATTENUATION, 1.3);
+    // Below the glass and with a soft fall, or the hand and the face burn out white.
+    o.set_position(Vector3::DOWN * 0.45);
+    o.set_param(light_3d::Param::ATTENUATION, 0.85);
     o.set_param(light_3d::Param::ENERGY, 0.);
     o.set_visible(false);
+    // The glass glows from within, only as long as the light is on.
+    let mut glas = CylinderMesh::new_gd();
+    glas.set_top_radius(0.0905);
+    glas.set_bottom_radius(0.0905);
+    glas.set_height(0.2);
+    glas.set_radial_segments(6);
+    glas.set_rings(1);
+    let mut glut = StandardMaterial3D::new_gd();
+    glut.set_shading_mode(base_material_3d::ShadingMode::UNSHADED);
+    glut.set_albedo(Color::from_rgb(1.9, 1.02, 0.34));
+    glas.set_material(&glut);
+    let mut netz = MeshInstance3D::new_alloc();
+    netz.set_mesh(&glas);
+    netz.set_position(Vector3::UP * 0.161);
+    netz.set_rotation(Vector3::UP * std::f32::consts::FRAC_PI_6);
+    netz.set_cast_shadows_setting(Wurf::OFF);
+    o.add_child(&netz);
     o
 }

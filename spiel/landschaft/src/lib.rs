@@ -102,6 +102,11 @@ impl Landschaft {
     pub fn gluehen(&mut self, an: bool) {
         self.licht.gluehen(an);
     }
+    /// Tries another value of the light, for tuning it by eye.
+    pub fn stelle(&mut self, name: &str, wert: f32) {
+        licht::stelle(name, wert);
+        self.licht.nochmal();
+    }
     pub fn wetter(&self) -> Wetter {
         self.licht.wetter
     }

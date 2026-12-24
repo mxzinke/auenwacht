@@ -146,6 +146,11 @@ pub struct Grab {
     pub ort: Ort,
     pub name: String,
     pub tag: u32,
+    /// Whose it is, and whether they are still on the way.
+    #[serde(default)]
+    pub wer: u32,
+    #[serde(default)]
+    pub offen: bool,
 }
 /// What was stolen from where, and what made it easy.
 #[derive(Clone, Serialize, Deserialize)]
@@ -186,6 +191,8 @@ pub struct Welt {
     pub banden: Vec<Bande>,
     #[serde(default)]
     pub pfeile: Vec<crate::kampf::Pfeil>,
+    #[serde(default)]
+    pub tragen: Vec<crate::trage::Trage>,
     pub bitten: Vec<Bitte>,
     pub meldungen: VecDeque<Meldung>,
     /// Counts every message ever written, so that the picture finds the new ones.
@@ -227,6 +234,9 @@ pub struct Welt {
     pub(crate) gegengabe: Option<(u32, i32)>,
     /// Hours of feast that are left.
     pub fest: f32,
+    /// Since when the stage stands on the square.
+    #[serde(default)]
+    pub(crate) buehne: Option<f64>,
     pub rang: Rang,
     pub buch: Buch,
     /// The first hours come one thing at a time.
@@ -262,6 +272,9 @@ pub struct Welt {
     pub(crate) baenke: Option<Vec<(Ort, crate::hof::Stueck)>>,
     #[serde(skip, default)]
     waende_neu: bool,
+    /// What stands on the square only now and then: place, turn, size.
+    #[serde(skip)]
+    pub(crate) gestelle: Vec<(Ort, f32, [f32; 2])>,
     #[serde(skip, default)]
     pub(crate) stuempfe: Vec<usize>,
     #[serde(skip)]
@@ -449,6 +462,7 @@ impl Welt {
             geruecht: None,
             gesucht: None,
             pfeile: vec![],
+            tragen: vec![],
             bitten: vec![],
             meldungen: VecDeque::new(),
             gemeldet: 0,
@@ -458,6 +472,7 @@ impl Welt {
             taten: vec![],
             offen: 1,
             fest: 0.,
+            buehne: None,
             rang: Rang::Weiler,
             buch: Buch::default(),
             gefuehrt: true,
@@ -475,6 +490,7 @@ impl Welt {
             verkehr: Default::default(),
             gelaende_neu: true,
             waende_neu: true,
+            gestelle: vec![],
             baenke: None,
             stuempfe: vec![],
             verplant: Default::default(),
@@ -649,18 +665,8 @@ impl Welt {
     }
     pub fn melde(&mut self, was: Was, ort: Ort) {
         self.gemeldet += 1;
-        if matches!(
-            was,
-            Was::Neu(_)
-                | Was::Bitte(_)
-                | Was::Haendler(_)
-                | Was::Raeuber(_)
-                | Was::Schleicher
-                | Was::Rang(_)
-                | Was::Vorfall(..)
-                | Was::Koffer(_)
-                | Was::Schuerfer(..)
-        ) {
+        if matches!(was, Was::Neu(_) | Was::Bitte(_) | Was::Haendler(_) | Was::Raeuber(_) | Was::Schleicher | Was::Rang(_) | Was::Vorfall(..) | Was::Koffer(_) | Was::Schuerfer(..))
+        {
             self.anlass();
         }
         self.meldungen.push_back(Meldung { zeit: self.zeit, was, ort });
@@ -752,7 +758,8 @@ impl Welt {
         }
         match b.art {
             Wachturm if w == Waffen => b.betrieb == crate::bauen::Betrieb::Steht,
-            Marktplatz => !self.fuer_den_markt(w),
+            // What lies on a stall is sold there, not cleared back into the store.
+            Marktplatz => !self.fuer_den_markt(w) && !self.staende.iter().any(|s| s.ware == w),
             Holzfaeller => w == Brennholz || w == Stamm && (b.betrieb == crate::bauen::Betrieb::Steht || b.lager[Stamm] > 1 || self.bestand(Brennholz) >= self.ziel(Brennholz)),
             Schmiede => matches!(w, Werkzeug | Waffen),
             _ => match b.art.weise() {
@@ -763,7 +770,8 @@ impl Welt {
     }
     /// The nearest place that has the good and may give it away.
     pub(crate) fn quelle(&self, von: Ort, w: Ware, n: u16, ausser: Option<u32>) -> Option<(Stelle, Ort, u16)> {
-        let bauten = self.bauten.iter().filter(|b| b.lager[w] >= n && Some(b.id) != ausser && self.abgabe(b, w)).map(|b| (Stelle::Bau(b.id), b.tuer(), self.uebrig(b, w)));
+        let bauten =
+            self.bauten.iter().filter(|b| b.lager[w] >= n && Some(b.id) != ausser && self.abgabe(b, w)).map(|b| (Stelle::Bau(b.id), self.griff(b, w).0, self.uebrig(b, w)));
         let dinge = self.dinge.iter().filter(|d| d.ware == w).map(|d| (Stelle::Ding(d.id), d.ort, d.menge.saturating_sub(d.verplant)));
         bauten.chain(dinge).filter(|q| q.2 >= n).min_by(|a, b| abstand(a.1, von).total_cmp(&abstand(b.1, von)))
     }
@@ -894,6 +902,7 @@ impl Welt {
         let vorher = (self.tag(), self.stunde());
         self.zeit += SCHRITT as f64;
         self.abbruch_schritt();
+        self.gestelle_pruefen();
         self.karte_pruefen();
         for b in &mut self.bauten {
             b.ruhe += SCHRITT;
@@ -922,7 +931,7 @@ impl Welt {
                         }
                         continue;
                     }
-                    Some(Tun::Bis(h, bis)) => *h == m.haltung && (stunde - bis).rem_euclid(24.) >= 1.,
+                    Some(Tun::Bis(h, bis)) => *h == m.haltung && !crate::leute::ausgeschlafen(stunde, *bis),
                     Some(Tun::Tu(h, bis, Wirkung::Nichts)) => *h == m.haltung && m.seit + SCHRITT < *bis,
                     _ => false,
                 };
@@ -937,6 +946,10 @@ impl Welt {
             self.leute[i] = m;
         }
         self.kampf_schritt(SCHRITT);
+        self.tragen_schritt();
+        if (self.zeit * 10.).round() as u64 % 4 == 0 {
+            self.platz_machen();
+        }
         if self.leute.iter().any(|m| m.fort) {
             for m in self.leute.iter().filter(|m| m.fort).cloned().collect::<Vec<_>>() {
                 self.merke(&m.plan, -1);
@@ -1055,7 +1068,7 @@ impl Welt {
             self.geschichte.tote += 1;
             self.melde(Was::Tot(m.name.clone(), woran), m.ort);
             let tag = self.tag();
-            self.graeber.push(Grab { ort, name: m.name, tag });
+            self.graeber.push(Grab { ort, name: m.name, tag, wer: id, offen: true });
             if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == m.haushalt) {
                 h.trauer = 1.;
             }

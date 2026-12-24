@@ -322,6 +322,19 @@ impl Bau {
             _ => [0., m[1] / 2. + 0.9],
         })
     }
+    /// On the square every good has its own spot along two edges, and the way it lies there. It stays free if there is none.
+    fn stapel(&self, w: Ware) -> Option<(Ort, f32)> {
+        if self.art != Marktplatz || !self.fertig() {
+            return None;
+        }
+        // The long goods lie at the ends.
+        const REIHE: [Ware; crate::WAREN] =
+            [Korn, Bier, Tuch, Bretter, Brot, Kohl, Fisch, Stamm, Werkzeug, Salzfisch, Stein, Mehl, Wolle, Eisen, Salz, Wein, Brennholz, Kohle, Waffen];
+        let k = REIHE.iter().position(|x| *x == w)?;
+        let (entlang, aussen) = (8.1 - 1.7 * (k % 4) as f32, 9.75 + 1.7 * (k / 8) as f32);
+        let (p, w) = if k / 4 % 2 == 0 { ([entlang, aussen], 0.) } else { ([aussen, entlang], std::f32::consts::FRAC_PI_2) };
+        Some((self.welt(p), self.dreh + w))
+    }
     pub fn drin(&self, p: Ort, rand: f32) -> bool {
         let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
         // Half the diagonal of the largest building, plus the rotated margin.
@@ -396,6 +409,21 @@ pub enum Nein {
     Luecke,
 }
 impl Welt {
+    /// Where a good lies on the square: beside the stall that sells it, or in its own spot.
+    pub fn stapel(&self, b: &Bau, w: Ware) -> Option<(Ort, f32)> {
+        let platz = b.stapel(w)?;
+        let Some(s) = self.staende.iter().find(|s| s.ware == w) else { return Some(platz) };
+        let v = (s.blick[0] - s.platz[0]).atan2(s.blick[1] - s.platz[1]);
+        let (x, z) = v.sin_cos();
+        Some(([s.platz[0] + 0.7 * x + 1.95 * z, s.platz[1] + 0.7 * z - 1.95 * x], v))
+    }
+    /// Where one stands to put a good down or to pick it up, and where it lies.
+    pub(crate) fn griff(&self, b: &Bau, w: Ware) -> (Ort, Ort) {
+        match self.stapel(b, w) {
+            Some((p, v)) => ([p[0] - 0.95 * v.sin(), p[1] - 0.95 * v.cos()], p),
+            None => (b.tuer(), b.ort),
+        }
+    }
     pub fn bau(&self, id: u32) -> Option<&Bau> {
         self.bauten.binary_search_by_key(&id, |b| b.id).ok().map(|i| &self.bauten[i])
     }
@@ -690,6 +718,31 @@ impl Welt {
         for b in self.bauten.iter().filter(|b| !b.art.offen() && (b.art != Mauer || b.fortschritt >= 1.)) {
             wand(&mut w, b.ort, b.dreh, b.art.plan().mass, 0.15);
         }
+        // On a slope the yard of an open workshop ends in a dry stone wall. The way in at the front stays level.
+        for b in self.bauten.iter().filter(|b| matches!(b.art, Holzfaeller | Saege | Foerster | Steinbruch) && b.fortschritt > 0.07) {
+            let [x, z] = b.art.plan().mass.map(|l| l / 2.);
+            let ecken = [[-x, -z], [x, -z], [-x, z], [x, z], [0., 0.]].map(|p| self.land.y(b.welt(p)));
+            let (tief, hoch) = ecken.iter().fold((f32::MAX, f32::MIN), |(t, h), &y| (t.min(y), h.max(y)));
+            let hof = hoch.min(tief + 0.75).max((tief + hoch) / 2.);
+            let n = ((x + z) * 8.) as i32;
+            for k in 0..n {
+                let t = k as f32 / n as f32 * 4.;
+                let u = t.fract() * 2. - 1.;
+                let p = match t as u32 {
+                    0 => [u * x, -z - 0.1],
+                    1 => [u * x, z + 0.1],
+                    2 => [-x - 0.1, u * z],
+                    _ => [x + 0.1, u * z],
+                };
+                let o = b.welt(p);
+                if (p[1] < z || p[0].abs() > 1.6)
+                    && self.land.y(o) < hof - 0.32
+                    && let Some(f) = Land::feld(o)
+                {
+                    w[f] = true;
+                }
+            }
+        }
         // The well in the middle of the square.
         for b in self.bauten.iter().filter(|b| b.art == Marktplatz && b.fertig()) {
             for k in 0..25 {
@@ -698,6 +751,9 @@ impl Welt {
                     w[f] = true;
                 }
             }
+        }
+        for &(ort, dreh, mass) in &self.gestelle {
+            wand(&mut w, ort, dreh, mass, 0.4);
         }
         self.hofwaende(&mut w);
         w
