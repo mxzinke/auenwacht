@@ -43,8 +43,14 @@ pub struct Land {
     pub fels: Vec<bool>,
     /// 0 grass, 1 a bare path.
     pub pfad: Vec<f32>,
-    /// Paved with stone.
-    pub belag: Vec<bool>,
+    /// What lies on the ground: 0 nothing, 1 gravel, 2 paving.
+    #[serde(deserialize_with = "crate::strasse::belag_lesen")]
+    pub belag: Vec<u8>,
+    #[serde(default)]
+    pub strassen: Vec<crate::strasse::Strasse>,
+    /// How deep the brooks run, follows from the heights.
+    #[serde(skip)]
+    pub bach: Vec<u8>,
     pub baeume: Vec<Baum>,
     pub gebiete: Vec<Gebiet>,
     /// Which of the valleys this is.
@@ -224,7 +230,8 @@ impl Land {
             }
         }
         let mut land =
-            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![false; N * N], baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0 };
+            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0 };
+        land.baeche();
         for j in 0..N {
             for i in 0..N {
                 let p = [i as f32 - H + 0.5, j as f32 - H + 0.5];
@@ -269,30 +276,7 @@ impl Land {
     }
     /// People walk here so often that the grass is gone, and nobody has paved it yet.
     pub fn trampelpfad(&self, p: Ort) -> bool {
-        Self::feld(p).is_some_and(|f| self.pfad[f] > 0.45 && !self.belag[f])
-    }
-    /// The trodden trail through this spot, up to `weit` metres to either side.
-    pub fn trampelspur(&self, o: Ort, weit: f32) -> Vec<Ort> {
-        let tritt = |p: Ort| Self::feld(p).filter(|&f| !self.belag[f]).map_or(0., |f| self.pfad[f]);
-        let voraus = |p: Ort, w: f32| [p[0] + 2. * w.sin(), p[1] + 2. * w.cos()];
-        // How much a direction is walked on, looking a little further than the next step.
-        let wert = |p: Ort, w: f32| tritt(voraus(p, w)) + 0.6 * tritt(voraus(voraus(p, w), w));
-        let bester = |p: Ort, w: f32, k: i32| (-k..=k).map(|i| w + i as f32 * 0.2618).max_by(|a, b| wert(p, *a).total_cmp(&wert(p, *b))).unwrap();
-        let geh = |mut w: f32| {
-            let (mut p, mut spur) = (o, vec![]);
-            while spur.len() < (weit / 2.) as usize && tritt(voraus(p, w)) > 0.3 {
-                p = voraus(p, w);
-                spur.push(p);
-                w = bester(p, w, 3);
-            }
-            spur
-        };
-        let hin = bester(o, 0., 12);
-        let mut spur = geh(bester(o, hin + std::f32::consts::PI, 4));
-        spur.reverse();
-        spur.push(o);
-        spur.extend(geh(hin));
-        spur
+        Self::feld(p).is_some_and(|f| self.pfad[f] > 0.45 && self.belag[f] == 0)
     }
     pub fn feld(p: Ort) -> Option<usize> {
         let (i, j) = (p[0] + H, p[1] + H);
@@ -344,18 +328,43 @@ impl Land {
             }
         }
     }
-    pub(crate) fn pflastern(&mut self, b: &crate::Bau) {
-        for f in 0..N * N {
-            if b.drin(Self::ort(f), 0.) {
-                (self.belag[f], self.pfad[f]) = (true, 1.);
-            }
+    /// Rain from the heights gathers into shallow brooks. Only the narrow valley under the rock has them.
+    pub(crate) fn baeche(&mut self) {
+        self.bach.clear();
+        self.bach.resize(N * N, 0);
+        if self.tal != 2 {
+            return;
         }
-        self.stand += 1;
+        let hoehe: Vec<_> = (0..N * N).map(|i| self.y(Land::ort(i))).collect();
+        let mut ordnung: Vec<_> = (0..N * N).collect();
+        ordnung.sort_unstable_by(|&a, &b| hoehe[b].total_cmp(&hoehe[a]));
+        let mut wasser = vec![0u32; N * N];
+        let mut bett = vec![0f32; N * N];
+        for i in ordnung {
+            if i < N || i >= N * N - N || i % N == 0 || i % N == N - 1 || hoehe[i] < 1.1 {
+                continue;
+            }
+            if hoehe[i] > 9. {
+                wasser[i] += 1;
+            }
+            if wasser[i] == 0 {
+                continue;
+            }
+            let nachbarn = [i - N - 1, i - N, i - N + 1, i - 1, i + 1, i + N - 1, i + N, i + N + 1];
+            let j = nachbarn.into_iter().min_by(|&a, &b| hoehe[a].total_cmp(&hoehe[b])).unwrap();
+            // A spring widens step by step, no brook begins at full breadth.
+            bett[i] = ((wasser[i] as f32 - 34.) * 2.).clamp(0., bett[i] + 13.).min(172.);
+            if hoehe[j] < hoehe[i] {
+                wasser[j] += wasser[i];
+                bett[j] = bett[j].max(bett[i]);
+            }
+            self.bach[i] = bett[i] as u8;
+        }
     }
     /// Once a day grass comes back, saplings grow, stumps rot and seed anew.
     pub fn ein_tag(&mut self, z: &mut Zufall, bauten: &[crate::Bau]) {
         for (p, fest) in self.pfad.iter_mut().zip(&self.belag) {
-            if !fest {
+            if *fest == 0 {
                 *p = (*p * 0.94 - 0.004).max(0.);
             }
         }

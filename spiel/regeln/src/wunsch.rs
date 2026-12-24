@@ -132,7 +132,11 @@ impl Welt {
                 b("dach", teil(self.haushalte.iter().filter(|h| h.haus.is_some()).count()), 1.),
             ],
             Some(Rang::Dorf) => vec![b("leute", leute, 40.), b("froh", self.frohe(), 0.5)],
-            Some(Rang::Marktflecken) => vec![b("leute", leute, 60.), b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.)],
+            Some(Rang::Marktflecken) => vec![
+                b("leute", leute, 60.),
+                b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.),
+                b("strasse", self.hauptstrasse_fest(), 0.8),
+            ],
             Some(Rang::Stadt) => vec![b("leute", leute, 120.), b("froh", self.frohe(), 0.75)],
             None if self.geschichte.frei == 0 => {
                 let eigen = |g: &&crate::land::Gebiet| g.eigen;
@@ -299,26 +303,23 @@ impl Welt {
         }
         let wein = self.bestand(Wein) > 0 || self.bauten.iter().any(|b| b.art == Marktplatz && b.fertig());
         wenn(wein && self.tag().saturating_sub(g.letztes_fest) > 8, 0.9, Anliegen::Fest);
-        wenn(self.erlaubt(Weg) && self.im_matsch(h), 0.8, Anliegen::Weg);
+        // Whoever comes with mud up to the knees is heard first.
+        wenn(self.erlaubt(Weg) && self.im_matsch(h), if self.regentag() { 1.7 } else { 0.8 }, Anliegen::Weg);
         k
     }
     fn werkt_stumpf(&self, m: &Mensch) -> bool {
         m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| self.stumpf(b))
     }
-    /// No paving anywhere near the door.
+    /// It has rained since this morning.
+    pub fn regentag(&self) -> bool {
+        let h = self.stunde();
+        (0..=(h as i32 - 5).max(0)).any(|k| crate::wetter::nass(self.zeit - k as f64 * crate::TAG as f64 / 24.) > 0.4)
+    }
+    /// Neither gravel nor paving anywhere near the door.
     pub fn im_matsch(&self, h: &Haushalt) -> bool {
         let Some(b) = h.haus.and_then(|id| self.bau(id)) else { return false };
         let t = b.tuer();
-        // Finished paving is part of the ground, not a building anymore.
-        for x in -7..=7 {
-            for z in -7..=7 {
-                let p = [t[0] + x as f32, t[1] + z as f32];
-                if crate::Land::feld(p).is_some_and(|f| self.land.belag[f] && abstand(crate::Land::ort(f), t) < 7.) {
-                    return false;
-                }
-            }
-        }
-        true
+        !(-7..=7).any(|x| (-7..=7).any(|z| (x * x + z * z) < 49 && self.land.fest([t[0] + x as f32, t[1] + z as f32]) > 0))
     }
     fn anliegen(&mut self) {
         let kopf = self.dorf().count();

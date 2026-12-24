@@ -92,7 +92,7 @@ impl Uhr {
                     continue;
                 }
                 let p = b.welt([0., b.art.plan().mass[1] / 2. + 2.]);
-                if Land::feld(p).is_some_and(|f| w.land.pfad[f] > 0.5 && !w.land.belag[f]) && w.pruefe(Art::Weg, p, b.dreh).is_ok() {
+                if Land::feld(p).is_some_and(|f| w.land.pfad[f] > 0.5 && w.land.belag[f] == 0) && w.pruefe(Art::Weg, p, b.dreh).is_ok() {
                     self.neu(w, Anlass::Weg, b.id);
                 }
             }

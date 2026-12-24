@@ -140,6 +140,8 @@ pub(crate) struct Weg<'a> {
     pub verkehr: &'a Verkehr,
     pub vor: &'a [Mensch],
     pub nach: &'a [Mensch],
+    /// How muddy the bare ground is.
+    pub nass: f32,
 }
 impl Weg<'_> {
     #[inline]

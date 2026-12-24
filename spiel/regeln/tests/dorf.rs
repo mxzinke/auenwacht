@@ -618,7 +618,7 @@ fn ein_gepflasterter_weg_und_ein_fest_halten_das_wort() {
     for a in [Anliegen::Weg, Anliegen::Fest] {
         assert_eq!(w.bitten.iter().find(|b| b.was == a).unwrap().stand, Stand::Gehalten);
     }
-    assert!(w.land.belag.iter().any(|&p| p));
+    assert!(w.land.belag.iter().any(|&p| p > 0));
     assert!(!w.bauten.iter().any(|b| b.art == Art::Weg));
     assert_eq!(w.bestand(Ware::Wein), 0);
     w.bilanz().unwrap();
@@ -790,14 +790,18 @@ fn ein_setzling_haelt_keinen_bau_auf() {
 /// Where people always walk, one click finds the whole trail, bends included.
 #[test]
 fn die_spur_folgt_den_fuessen() {
-    let mut l = Welt::neu(1).land;
+    let mut w = Welt::neu(1);
+    let mut l = w.land.clone();
     l.pfad.iter_mut().for_each(|p| *p = 0.);
     let bogen = |k: i32| [k as f32 * 0.5, 6. * (k as f32 * 0.06).sin()];
     for k in -40..=40 {
-        l.pfad[Land::feld(bogen(k)).unwrap()] = 0.9;
+        let f = Land::feld(bogen(k)).unwrap();
+        [l.pfad[f], l.pfad[f + 1]] = [0.9; 2];
     }
-    let spur = l.trampelspur([0.5, 0.5], 14.);
-    assert!(spur.len() >= 10, "{spur:?}");
-    assert!(spur.iter().all(|p| (-40..=40).any(|k| abstand(bogen(k), *p) < 2.)), "{spur:?}");
-    assert!(abstand(spur[0], *spur.last().unwrap()) > 14., "{spur:?}");
+    w.land = l;
+    let netz = w.wegenetz();
+    let spur = w.wegstueck(&netz, [0.5, 0.5]).unwrap();
+    // Its last steps may lead to a door nearby.
+    assert!(spur[..spur.len() - 3].iter().all(|p| (-40..=40).any(|k| abstand(bogen(k), *p) < 2.)), "{spur:?}");
+    assert!(strasse::laenge(&spur) > 24., "{spur:?}");
 }

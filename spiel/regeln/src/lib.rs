@@ -15,15 +15,18 @@ pub mod nacht;
 pub mod nachtleben;
 pub mod not;
 mod platz;
+pub mod strasse;
 pub mod vorfall;
 pub mod weg;
 pub mod welt;
+pub mod wetter;
 mod werk;
 pub mod wunsch;
 
 pub use bauen::{Art, Bau, Lage};
 pub use befehl::Befehl;
 pub use land::{Baum, Land, N};
+pub use strasse::Decke;
 pub use leute::{Haltung, Mensch, Wer};
 pub use welt::{Ding, Haushalt, Meldung, Welt};
 

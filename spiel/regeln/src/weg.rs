@@ -126,7 +126,7 @@ impl Karte {
             if kosten[f] == 0 {
                 continue;
             }
-            kosten[f] = (14. + grund[f] as f32 * 0.1 - 4. * land.pfad[f] - if land.belag[f] { 3. } else { 0. }).max(6.) as u8;
+            kosten[f] = (15. + grund[f] as f32 * 0.1 - 4. * land.pfad[f] - [0., 1.5, 3.][land.belag[f] as usize] + if land.im_bach(Land::ort(f)) && land.belag[f] == 0 { 9. } else { 0. }) as u8;
         }
         for b in &land.baeume {
             if let (Some(f), true) = (Land::feld(b.ort), b.gefaellt.is_none() && b.wuchs > 0.3) {
@@ -212,7 +212,7 @@ impl Karte {
     fn finde(&self, t: &mut Tafel, start: usize, ziel: usize) -> Option<Spur> {
         let schaetze = |f: usize| {
             let (dx, dy) = ((f % N).abs_diff(ziel % N) as u32, (f / N).abs_diff(ziel / N) as u32);
-            dx.max(dy) * 12 + dx.min(dy) * 5
+            dx.max(dy) * 10 + dx.min(dy) * 4
         };
         // The slate is wiped by counting up, not by writing 65,000 fields.
         if t.feld.is_empty() {

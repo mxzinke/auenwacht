@@ -1,5 +1,6 @@
 //! What can be built: sizes, prices, places for hands and what they make.
 use crate::land::{Land, N};
+use crate::strasse::{Decke, naechster};
 use crate::{Ort, Vorrat, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 
@@ -303,6 +304,13 @@ pub struct Bau {
     /// How far the castle has grown, 0 to 4.
     #[serde(default)]
     pub stufe: u8,
+    /// The middle line of a road, what it is made of, and whether it crosses a brook.
+    #[serde(default)]
+    pub zug: Vec<Ort>,
+    #[serde(default)]
+    pub decke: Decke,
+    #[serde(default)]
+    pub bruecke: bool,
 }
 impl Bau {
     pub fn fertig(&self) -> bool {
@@ -328,18 +336,21 @@ impl Bau {
         if d[0].abs().max(d[1].abs()) > 19. + 1.5 * rand.max(0.) {
             return false;
         }
+        if !self.zug.is_empty() {
+            return naechster(&self.zug, p).0 <= self.decke.breite() / 2. + rand;
+        }
         let (s, c) = self.dreh.sin_cos();
         let m = self.art.plan().mass;
         (d[0] * c - d[1] * s).abs() <= m[0] / 2. + rand && (d[0] * s + d[1] * c).abs() <= m[1] / 2. + rand
     }
     pub fn preis(&self) -> Vorrat {
-        Vorrat::von(self.art.plan().preis)
+        Vorrat::von(&self.posten())
     }
     /// How far the walls could rise with what lies here.
     pub fn deckel(&self) -> f32 {
         let (mut da, mut ganz) = (0, 0);
         let mut luecke = false;
-        for &(w, n) in self.art.plan().preis {
+        for &(w, n) in self.posten().iter() {
             ganz += n;
             let hier = (self.verbaut[w] + self.lager[w]).min(n);
             if !luecke {
@@ -354,11 +365,11 @@ impl Bau {
     }
     /// Puts into the walls what the progress has reached.
     pub(crate) fn verbauen(&mut self) -> Vorrat {
-        let plan = self.art.plan().preis;
+        let plan = self.posten();
         let ganz: u16 = plan.iter().map(|p| p.1).sum();
         let mut soll = (self.fortschritt * ganz as f32 - 1e-3).ceil().max(0.) as u16;
         let mut weg = Vorrat::default();
-        for &(w, n) in plan {
+        for &(w, n) in plan.iter() {
             let t = n.min(soll);
             soll -= t;
             if t > self.verbaut[w] {
@@ -419,6 +430,9 @@ impl Welt {
                 return Err(Nein::Fremd);
             }
             if nahe.iter().any(|b| b.drin(p, zusatz) && !(art.reihe() && b.art.reihe())) || self.im_weg(art, p, &nahe) {
+                return Err(Nein::Belegt);
+            }
+            if self.land.fest(p) > 0 && !art.reihe() {
                 return Err(Nein::Belegt);
             }
             let g = &self.land.gebiete[self.land.gebiet(p)];
@@ -592,6 +606,9 @@ impl Welt {
             kalt_bis: 0,
             lehre: None,
             stufe: 0,
+            zug: vec![],
+            decke: Decke::Kies,
+            bruecke: false,
         }
     }
     /// The next part of the castle, if the rank allows it and nobody builds one.
@@ -623,6 +640,10 @@ impl Welt {
         let saat = (self.zufall.zahl() * 1e6) as u64;
         let schatz = (art == Stollen).then(|| self.ader_bei(ort).map(|a| self.adern[a].was)).flatten();
         let mut b = Bau { id, ort, dreh, an, saat, schatz, revier: ort, ..self.leer(art) };
+        if art == Weg {
+            // One piece by hand; whole roads bring their own line.
+            (b.zug, b.decke) = (vec![b.welt([-2., 0.]), b.welt([2., 0.])], self.beste_decke());
+        }
         if fertig {
             b.fortschritt = 1.;
             b.verbaut = b.preis();
@@ -756,7 +777,7 @@ impl Welt {
             if b.fortschritt < b.deckel() - 1e-3 || b.abriss {
                 return Lage::Bau;
             }
-            return b.art.plan().preis.iter().find(|p| b.fehlt(p.0) > 0).map_or(Lage::Bau, |p| Lage::WartetBau(p.0));
+            return b.posten().iter().find(|p| b.fehlt(p.0) > 0).map_or(Lage::Bau, |p| Lage::WartetBau(p.0));
         }
         let plan = b.art.plan();
         if plan.haende == 0 {

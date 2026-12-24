@@ -16,6 +16,13 @@ pub enum Befehl {
         art: Art,
         punkte: Vec<Ort>,
     },
+    /// Roads along these lines, bends included.
+    Strasse {
+        zuege: Vec<Vec<Ort>>,
+        decke: crate::Decke,
+    },
+    /// The stones of this stretch come out again.
+    Rueckbau(Vec<Ort>),
     /// The castle gets its next part.
     Burg,
     Abriss(u32),
@@ -71,6 +78,12 @@ impl Welt {
             Befehl::Bau { art, ort, dreh } => {
                 let an = self.pruefe(art, ort, dreh)?;
                 self.setze(art, ort, dreh, an, false);
+            }
+            Befehl::Strasse { zuege, decke } => return self.strasse_bauen(&zuege, decke),
+            Befehl::Rueckbau(zug) => return self.strasse_abtragen(&zug),
+            Befehl::Reihe { art: Art::Weg, punkte } => {
+                let zug = self.freihand(&punkte);
+                return self.strasse_bauen(&[zug], self.beste_decke());
             }
             Befehl::Reihe { art, punkte } => {
                 let mut steht = false;
