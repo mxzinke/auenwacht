@@ -171,6 +171,13 @@ impl Welt {
             }
             _ => {}
         }
+        // Only what is near can be in the way.
+        let mut rand = [f32::MAX, f32::MIN, f32::MAX, f32::MIN];
+        for s in &v {
+            rand = [rand[0].min(s.ort[0]), rand[1].max(s.ort[0]), rand[2].min(s.ort[1]), rand[3].max(s.ort[1])];
+        }
+        let nahe = |o: Ort| o[0] > rand[0] - 23. && o[0] < rand[1] + 23. && o[1] > rand[2] - 23. && o[1] < rand[3] + 23.;
+        let nahe: Vec<&Bau> = self.bauten.iter().filter(|h| nahe(h.ort)).collect();
         // Nothing stands in another house, in the water or in front of a door.
         v.retain(|s| {
             let m = s.was.mass();
@@ -178,7 +185,7 @@ impl Welt {
                 && !self.land.ist_fels(s.ort)
                 && Land::feld(s.ort).is_some()
                 && [[0., 0.], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].iter().all(|k| self.land.fest(s.welt([k[0] * m[0], k[1] * m[1]])) == 0)
-                && self.bauten.iter().all(|h| {
+                && nahe.iter().all(|h| {
                     h.id == b.id
                         // Even the castle and its door fit within this box.
                         || (h.ort[0] - s.ort[0]).abs() > 22. || (h.ort[1] - s.ort[1]).abs() > 22.

@@ -290,6 +290,9 @@ pub struct Welt {
     pub(crate) verkehr: crate::platz::Verkehr,
     #[serde(skip)]
     pub(crate) gelaende_neu: bool,
+    /// The map as robbers see it, as long as no wall changes.
+    #[serde(skip)]
+    pub(crate) raub: std::sync::OnceLock<(u64, std::sync::Arc<Karte>)>,
     #[serde(skip, default)]
     pub(crate) baenke: Option<Vec<(Ort, crate::hof::Stueck)>>,
     #[serde(skip, default)]
@@ -527,6 +530,7 @@ impl Welt {
             karte: Karte::default(),
             verkehr: Default::default(),
             gelaende_neu: true,
+            raub: Default::default(),
             waende_neu: true,
             gestelle: vec![],
             nass: 0.,
@@ -953,6 +957,10 @@ impl Welt {
                 self.karte.auffrischen(&self.land);
             }
         }
+        // Whoever asks looks whether it still fits; here it only makes room for a new one.
+        if self.raub.get().is_some_and(|r| self.banden.is_empty() || (self.zeit * 10.).round() as u64 % 10 == 0 && r.0 != self.waende_wie()) {
+            self.raub.take();
+        }
     }
     /// A tenth of a second.
     pub fn schritt(&mut self) {
@@ -991,6 +999,16 @@ impl Welt {
                     }
                     Some(Tun::Bis(h, bis)) => *h == m.haltung && !crate::leute::ausgeschlafen(stunde, *bis),
                     Some(Tun::Tu(h, bis, Wirkung::Nichts)) => *h == m.haltung && m.seit + SCHRITT < *bis,
+                    // Work that has begun and only takes its time.
+                    Some(Tun::Tu(h, bis, w)) if *h == m.haltung && m.seit > 0. && m.seit + SCHRITT < *bis && *h != Haltung::Kaufen => match w.dauert(m.arbeit) {
+                        Some(bank) => {
+                            if let Some(b) = bank.and_then(|id| self.bauten.iter_mut().find(|b| b.id == id)) {
+                                b.ruhe = 0.;
+                            }
+                            true
+                        }
+                        None => false,
+                    },
                     _ => false,
                 };
                 if wartet {

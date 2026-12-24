@@ -7,16 +7,40 @@ use std::collections::{BinaryHeap, HashMap};
 /// What a step onto each field costs in tenths, 0 where nobody can walk.
 #[derive(Clone, Default)]
 pub struct Karte {
+    /// Counts up with every change.
+    pub(crate) stand: u32,
     pub kosten: Vec<u8>,
     /// Slope and water never change, so they are looked up once: 255 is closed.
     grund: Vec<u8>,
     fels: Vec<bool>,
     /// One bit per open direction, including the two corners of a diagonal.
     offen: Vec<u8>,
-    /// Share grid routes until the next cost update. The exact endpoints still vary.
-    spuren: HashMap<(usize, usize), Spur>,
+    /// Share grid routes as long as no cost changes where the search looked. The exact endpoints still vary.
+    spuren: HashMap<(usize, usize), (Spur, Kacheln)>,
 }
 type Spur = Vec<(usize, u32)>;
+/// One bit for every eight by eight fields.
+#[derive(Clone, Copy, Default)]
+struct Kacheln([u64; N * N / 4096]);
+impl Kacheln {
+    #[inline]
+    fn setze(&mut self, i: usize, j: usize) {
+        self.0[j / 16] |= 1 << (j / 8 % 2 * 32 + i / 8);
+    }
+    /// A field and all its neighbours.
+    fn umkreis(&mut self, f: usize) {
+        let (i, j) = (f % N, f / N);
+        for i in [i.saturating_sub(1), (i + 1).min(N - 1)] {
+            for j in [j.saturating_sub(1), (j + 1).min(N - 1)] {
+                self.setze(i, j);
+            }
+        }
+    }
+    fn trifft(&self, o: &Self) -> bool {
+        self.0.iter().zip(&o.0).any(|(a, b)| a & b != 0)
+    }
+}
+const _: () = assert!(N == 256);
 #[derive(Clone, Copy, Default)]
 struct Eintrag {
     lauf: u32,
@@ -24,14 +48,32 @@ struct Eintrag {
     her: u32,
     wert: u32,
 }
-#[derive(Default)]
 struct Tafel {
-    feld: Vec<Eintrag>,
+    // As long as sixteen bits can count, so no index needs a check.
+    feld: Box<[Eintrag; N * N]>,
     // Group equal A* scores. Within a group the lowest field still wins.
-    faecher: Vec<(u32, BinaryHeap<Reverse<usize>>)>,
+    faecher: Vec<(u32, BinaryHeap<Reverse<u16>>)>,
     nr: u32,
+    /// Where the last search looked.
+    gesehen: Kacheln,
 }
-thread_local!(static TAFEL: std::cell::RefCell<Tafel> = std::cell::RefCell::default());
+thread_local!(static TAFEL: std::cell::RefCell<Tafel> = std::cell::RefCell::new(Tafel {
+    feld: vec![Eintrag::default(); N * N].try_into().ok().unwrap(),
+    faecher: vec![],
+    nr: 0,
+    gesehen: Kacheln::default(),
+}));
+/// What a diagonal step costs.
+const SCHRAEG: [u16; 256] = {
+    let mut t = [0; 256];
+    let mut k = 0;
+    while k < 256 {
+        let x = k * 14 / 10;
+        t[k] = x as u16;
+        k += 1;
+    }
+    t
+};
 fn fluten(frei: &[bool], a: usize) -> Vec<bool> {
     let mut da = vec![false; N * N];
     let mut stapel = vec![a];
@@ -48,6 +90,7 @@ fn fluten(frei: &[bool], a: usize) -> Vec<bool> {
 }
 impl Karte {
     pub fn neu(land: &Land, wand: &[bool], alt: Karte) -> Self {
+        let (vorher, spuren) = (alt.kosten, alt.spuren);
         let mut grund = alt.grund;
         if grund.is_empty() {
             grund = (0..N * N)
@@ -107,8 +150,9 @@ impl Karte {
                 kosten[f] = 0;
             }
         }
-        let mut karte = Self { offen: Self::richtungen(&kosten), kosten, fels: land.fels.clone(), grund, spuren: HashMap::new() };
-        karte.auffrischen(land);
+        let mut karte = Self { stand: alt.stand, offen: Self::richtungen(&kosten), kosten, fels: land.fels.clone(), grund, spuren };
+        karte.kosten_neu(land);
+        karte.spuren_pruefen(&vorher);
         karte
     }
     fn richtungen(kosten: &[u8]) -> Vec<u8> {
@@ -138,11 +182,15 @@ impl Karte {
         }
         offen
     }
+    /// A copy without the known routes.
+    pub(crate) fn nackt(&self) -> Self {
+        Self { stand: self.stand, offen: self.offen.clone(), kosten: self.kosten.clone(), fels: self.fels.clone(), grund: self.grund.clone(), spuren: HashMap::new() }
+    }
     /// The same map with these fields closed as well.
     pub(crate) fn ohne(&self, zu: &[bool]) -> Self {
         let mut kosten = self.kosten.clone();
         kosten.iter_mut().zip(zu).filter(|x| *x.1).for_each(|x| *x.0 = 0);
-        Self { offen: Self::richtungen(&kosten), kosten, fels: self.fels.clone(), grund: self.grund.clone(), spuren: HashMap::new() }
+        Self { stand: self.stand, offen: Self::richtungen(&kosten), kosten, fels: self.fels.clone(), grund: self.grund.clone(), spuren: HashMap::new() }
     }
     /// All fields one gets to from here if these are walls, and whether that goal is among them.
     pub(crate) fn erreicht(&self, wand: &[bool], von: Ort, nach: Ort) -> (Vec<bool>, bool) {
@@ -175,13 +223,34 @@ impl Karte {
     }
     /// Paths and trees affect cost, never connectivity.
     pub(crate) fn auffrischen(&mut self, land: &Land) {
-        self.spuren.clear();
+        let vorher = self.kosten.clone();
+        self.kosten_neu(land);
+        self.spuren_pruefen(&vorher);
+    }
+    /// A search that never looked at a changed field would find the same again.
+    fn spuren_pruefen(&mut self, vorher: &[u8]) {
+        if self.spuren.is_empty() {
+            return;
+        }
+        let mut anders = Kacheln::default();
+        for (f, (a, b)) in vorher.iter().zip(&self.kosten).enumerate() {
+            if a != b {
+                anders.umkreis(f);
+            }
+        }
+        self.spuren.retain(|_, s| !s.1.trifft(&anders));
+    }
+    fn kosten_neu(&mut self, land: &Land) {
+        self.stand += 1;
         let Self { kosten, grund, .. } = self;
-        for f in 0..N * N {
-            if kosten[f] == 0 {
+        let boden = grund.iter().zip(&land.pfad).zip(&land.belag);
+        for (f, (k, ((&g, &pfad), &belag))) in kosten.iter_mut().zip(boden).enumerate() {
+            if *k == 0 {
                 continue;
             }
-            kosten[f] = (15. + grund[f] as f32 * 0.1 - 4. * land.pfad[f] - [0., 1.5, 3.][land.belag[f] as usize] + if land.im_bach(Land::ort(f)) && land.belag[f] == 0 { 9. } else { 0. }) as u8;
+            // The middle of a field lies in a brook if the field does.
+            let bach = belag == 0 && land.bach.get(f).is_some_and(|b| *b > 100);
+            *k = (15. + g as f32 * 0.1 - 4. * pfad - [0., 1.5, 3.][belag as usize] + if bach { 9. } else { 0. }) as u8;
         }
         for b in &land.baeume {
             if let (Some(f), true) = (Land::feld(b.ort), b.gefaellt.is_none() && b.wuchs > 0.3) {
@@ -241,7 +310,7 @@ impl Karte {
         let (start, ziel) = (self.nah(von)?, self.nah(nach)?);
         let ende = if self.frei(nach) { nach } else { Land::ort(ziel) };
         if let Some(spur) = self.spuren.get(&(start, ziel)) {
-            return Some(self.glaetten(spur, von, ende));
+            return Some(self.glaetten(&spur.0, von, ende));
         }
         let spur = TAFEL.with_borrow_mut(|t| self.finde(t, start, ziel))?;
         Some(self.glaetten(&spur, von, ende))
@@ -250,7 +319,7 @@ impl Karte {
         let (a, b) = (self.nah(von)?, self.nah(nach)?);
         self.merke_spur(a, b);
         let ende = if self.frei(nach) { nach } else { Land::ort(b) };
-        Some(self.glaetten(self.spuren.get(&(a, b))?, von, ende))
+        Some(self.glaetten(&self.spuren.get(&(a, b))?.0, von, ende))
     }
     pub(crate) fn vormerken(&mut self, von: Ort, nach: Ort) {
         if let (Some(a), Some(b)) = (self.nah(von), self.nah(nach)) {
@@ -259,28 +328,29 @@ impl Karte {
     }
     fn merke_spur(&mut self, a: usize, b: usize) {
         if !self.spuren.contains_key(&(a, b)) {
-            if let Some(spur) = TAFEL.with_borrow_mut(|t| self.finde(t, a, b)) {
+            if let Some(spur) = TAFEL.with_borrow_mut(|t| self.finde(t, a, b).map(|s| (s, t.gesehen))) {
                 self.spuren.insert((a, b), spur);
             }
         }
     }
     fn finde(&self, t: &mut Tafel, start: usize, ziel: usize) -> Option<Spur> {
+        let (zx, zy) = ((ziel % N) as i32, (ziel / N) as i32);
         let schaetze = |f: usize| {
-            let (dx, dy) = ((f % N).abs_diff(ziel % N) as u32, (f / N).abs_diff(ziel / N) as u32);
+            let (dx, dy) = (((f % N) as i32 - zx).unsigned_abs(), ((f / N) as i32 - zy).unsigned_abs());
             dx.max(dy) * 10 + dx.min(dy) * 4
         };
+        let (Ok(kosten), Ok(richtungen)) = (<&[u8; N * N]>::try_from(&self.kosten[..]), <&[u8; N * N]>::try_from(&self.offen[..])) else { return None };
         // The slate is wiped by counting up, not by writing 65,000 fields.
-        if t.feld.is_empty() {
-            t.feld.resize(N * N, Eintrag::default());
-        }
         t.nr = t.nr.wrapping_add(1);
         if t.nr == 0 {
             t.feld.fill(Eintrag::default());
             t.faecher.clear();
             t.nr = 1;
         }
-        let Tafel { feld, faecher, nr } = t;
+        let Tafel { feld, faecher, nr, gesehen } = t;
         let nr = *nr;
+        *gesehen = Kacheln::default();
+        gesehen.umkreis(start);
         let mut wert = schaetze(start) as usize;
         feld[start] = Eintrag { lauf: nr, gut: 0, her: 0, wert: wert as u32 };
         let mut ende_fach = wert;
@@ -289,13 +359,14 @@ impl Karte {
         }
         faecher[wert].0 = nr;
         faecher[wert].1.clear();
-        faecher[wert].1.push(Reverse(start));
+        faecher[wert].1.push(Reverse(start as u16));
         while wert <= ende_fach {
             let (lauf_nr, fach) = &mut faecher[wert];
             let Some(Reverse(f)) = (if *lauf_nr == nr { fach.pop() } else { None }) else {
                 wert += 1;
                 continue;
             };
+            let f = f as usize;
             if f == ziel {
                 break;
             }
@@ -303,18 +374,20 @@ impl Karte {
             if wert as u32 > feld[f].wert {
                 continue;
             }
-            const RICHTUNG: [isize; 8] = [1, -1, N as isize, -(N as isize), N as isize + 1, 1 - N as isize, N as isize - 1, -1 - N as isize];
-            let mut offen = self.offen[f];
+            const W: u16 = N as u16;
+            const RICHTUNG: [u16; 8] = [1, 1u16.wrapping_neg(), W, W.wrapping_neg(), W + 1, 1u16.wrapping_sub(W), W - 1, W.wrapping_neg().wrapping_sub(1)];
+            let mut offen = richtungen[f];
             while offen != 0 {
                 let i = offen.trailing_zeros() as usize;
                 offen &= offen - 1;
-                let h = f.wrapping_add_signed(RICHTUNG[i]);
-                let k = self.kosten[h] as u32;
-                let neu = g + if i >= 4 { k * 14 / 10 } else { k };
+                let h = (f as u16).wrapping_add(RICHTUNG[i & 7]) as usize;
+                let k = kosten[h];
+                let neu = g + if i >= 4 { SCHRAEG[k as usize] as u32 } else { k as u32 };
                 let e = &mut feld[h];
                 if e.lauf != nr || neu < e.gut {
                     let k = neu + schaetze(h);
                     *e = Eintrag { lauf: nr, gut: neu, her: f as u32, wert: k };
+                    gesehen.setze(h % N, h / N);
                     let k = k as usize;
                     if k >= faecher.len() {
                         faecher.resize_with(k + 256, Default::default);
@@ -324,7 +397,7 @@ impl Karte {
                         *lauf_nr = nr;
                         fach.clear();
                     }
-                    fach.push(Reverse(h));
+                    fach.push(Reverse(h as u16));
                     wert = wert.min(k);
                     ende_fach = ende_fach.max(k);
                 }
@@ -378,6 +451,16 @@ fn dieselbe_spur_hat_verschiedene_endpunkte() {
     k.laufweg(a, b).unwrap();
     assert_eq!(k.laufweg(von, nach).unwrap(), vorher);
     assert_eq!(k.spuren.len(), 1);
+    // Nothing has changed: the route is still good.
+    k.auffrischen(&w.land);
+    assert_eq!(k.spuren.len(), 1);
+    // A path far away does not matter, one along the way does.
+    let weit = (0..N * N).find(|&f| k.kosten[f] > 8 && w.land.belag[f] == 0 && abstand(Land::ort(f), a) > 90. && abstand(Land::ort(f), b) > 90.).unwrap();
+    w.land.pfad[weit] = 1. - w.land.pfad[weit].round();
+    k.auffrischen(&w.land);
+    assert_eq!(k.spuren.len(), 1);
+    let nah = k.nah(b).unwrap();
+    w.land.pfad[nah] = 1. - w.land.pfad[nah].round();
     k.auffrischen(&w.land);
     assert!(k.spuren.is_empty());
 }

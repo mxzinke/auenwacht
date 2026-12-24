@@ -226,7 +226,7 @@ fn umriss(m: &Mensch) -> impl Iterator<Item = (Ort, f32)> {
         Fuhre::Karre => (2, [(0., 0.4), (1.25, 0.6), (0., 0.)]),
         Fuhre::Ochse => (3, [(0., 0.4), (-1.5, 0.75), (-3.4, 0.95)]),
     };
-    let (s, c) = m.blick.sin_cos();
+    let (s, c) = if n == 1 { (0., 0.) } else { m.blick.sin_cos() };
     let o = m.ort;
     bei.into_iter().take(n).map(move |(l, r)| ([o[0] + l * s, o[1] + l * c], r))
 }
@@ -260,7 +260,7 @@ impl Weg<'_> {
         if l < 0.002 {
             return p;
         }
-        let bogen = ((p[0] - m.ort[0]).atan2(p[1] - m.ort[1]) - m.blick + PI).rem_euclid(TAU) - PI;
+        let bogen = crate::rest((p[0] - m.ort[0]).atan2(p[1] - m.ort[1]) - m.blick + PI, TAU) - PI;
         let dreh = (bogen * 0.4).clamp(-6. * dt, 6. * dt);
         m.blick += dreh;
         let l = l * (bogen - dreh).cos().max(0.2);
@@ -280,12 +280,6 @@ impl Weg<'_> {
             if !nah(m.ort, n.ort, 3.2) || vorbei(n) {
                 return;
             }
-            let gleich = if n.tempo > 0. {
-                let (s, c) = n.blick.sin_cos();
-                x * s + y * c
-            } else {
-                0.
-            };
             for (o, r) in umriss(n) {
                 let (a, b) = (o[0] - m.ort[0], o[1] - m.ort[1]);
                 let (vor, quer) = (a * x + b * y, b * x - a * y);
@@ -294,6 +288,12 @@ impl Weg<'_> {
                 if vor < 0. || vor > d + 0.05 || vor > 1.6 + platz || quer.abs() > platz {
                     continue;
                 }
+                let gleich = if n.tempo > 0. {
+                    let (s, c) = n.blick.sin_cos();
+                    x * s + y * c
+                } else {
+                    0.
+                };
                 if n.tempo > 0. && gleich > 0.8 && vor > platz && m.tempo <= n.tempo + 0.2 {
                     continue;
                 }

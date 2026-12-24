@@ -6,8 +6,11 @@ use crate::leute::{Haltung, Mensch, Rolle};
 use crate::welt::Was;
 use crate::{Ort, TAG, Vorrat, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
+use crate::weg::Karte;
 use std::collections::{HashMap, VecDeque};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
 /// What only a piece of fortification has.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1161,8 +1164,52 @@ impl Welt {
         false
     }
     /// A map on which gates are walls: that is how robbers see it.
-    pub(crate) fn raeuberkarte(&self) -> Option<crate::weg::Karte> {
-        self.bauten.iter().any(|b| b.art == Tor && b.haelt()).then(|| self.karte.ohne(&self.waende_mit(true)))
+    pub(crate) fn raeuberkarte(&self) -> Option<Arc<Karte>> {
+        if !self.bauten.iter().any(|b| b.art == Tor && b.haelt()) {
+            return None;
+        }
+        let neu = || Arc::new(self.karte.ohne(&self.waende_mit(true)));
+        let (wie, k) = self.raub.get_or_init(|| (self.waende_wie(), neu()));
+        Some(if *wie == self.waende_wie() { k.clone() } else { neu() })
+    }
+    /// A number for everything the walls on the map follow from.
+    pub(crate) fn waende_wie(&self) -> u64 {
+        // Good enough for telling apart, and quick.
+        struct Mische(u64);
+        impl Hasher for Mische {
+            fn write(&mut self, b: &[u8]) {
+                b.iter().for_each(|&b| self.write_u64(b as u64));
+            }
+            fn write_u8(&mut self, x: u8) {
+                self.write_u64(x as u64);
+            }
+            fn write_u32(&mut self, x: u32) {
+                self.write_u64(x as u64);
+            }
+            fn write_u64(&mut self, x: u64) {
+                self.0 = (self.0 ^ x).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+                self.0 ^= self.0 >> 29;
+            }
+            fn write_usize(&mut self, x: usize) {
+                self.write_u64(x as u64);
+            }
+            fn finish(&self) -> u64 {
+                self.0
+            }
+        }
+        let mut h = Mische(1);
+        let bits = |o: Ort| o.map(f32::to_bits);
+        (self.karte.stand, self.land.gestalt, self.land.belegt, self.bauten.len()).hash(&mut h);
+        for b in &self.bauten {
+            (b.id, b.art, bits(b.ort), b.dreh.to_bits(), b.saat, b.stufe, b.abriss, b.fortschritt >= 1., b.fortschritt > 0.07, b.zug.len()).hash(&mut h);
+            if let Some(w) = &b.wehr {
+                (bits(w.a), bits(w.b), w.pforte, w.bruch, w.steht).hash(&mut h);
+            }
+        }
+        for (o, w, m) in &self.gestelle {
+            (bits(*o), w.to_bits(), bits(*m)).hash(&mut h);
+        }
+        h.finish()
     }
 }
 impl Wehr {
