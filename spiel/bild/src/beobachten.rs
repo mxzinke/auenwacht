@@ -37,6 +37,8 @@ struct Mess {
 pub struct Beobachter {
     pub id: u32,
     pub noch: f32,
+    /// The camera keeps to its side.
+    pub bleibt: bool,
     alle: f32,
     rest: f32,
     zeit: f32,
