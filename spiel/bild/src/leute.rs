@@ -138,6 +138,8 @@ pub struct Leute {
     figuren: HashMap<u32, Figur>,
     pub schlaege: Vec<Schlag>,
     umrissen: Option<(u32, Tracht)>,
+    /// Nobody sits down in wet grass.
+    pub nass: bool,
 }
 /// One figure each of man, woman and child, with only its own movements.
 fn vorlagen() -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<Gd<ShaderMaterial>>) {
@@ -307,7 +309,7 @@ impl Leute {
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
         let buch: Buch = serde_json::from_str(&text).unwrap_or_default();
         let (vorlagen, schrank, stoff) = vorlagen();
-        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), schlaege: vec![], umrissen: None }
+        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), schlaege: vec![], nass: false, umrissen: None }
     }
     /// The parts for one person: body, head and, if the trade or the frost asks for it, hat and cape.
     fn stuecke(&self, m: &Mensch, t: &Tracht) -> Vec<String> {
@@ -652,6 +654,11 @@ impl Leute {
             if let Some(t) = paarplatz {
                 clip = format!("{art}_{}", t.clip);
             }
+            // Out of doors there is no bench at hand: into the grass, or on one's feet where it is cold or the cart waits.
+            if m.haltung == Haltung::Essen && m.drin.is_none() {
+                let sitzt = m.fuhre == Fuhre::Hand && welt.jahreszeit() != 3 && m.id % 4 != 0 && !self.nass;
+                clip = format!("{art}_essen_{}", if sitzt { "boden" } else { "stehen" });
+            }
             if let Some(name) = gefecht::clip(m, blut, &self.buch, welt) {
                 clip = name;
                 if m.haltung != Haltung::Abwehr {
@@ -691,7 +698,7 @@ impl Leute {
                     if let Some(mut a) = f.spieler.get_animation(&clip) {
                         a.set_loop_mode(if c.schleife { LoopMode::LINEAR } else { LoopMode::NONE });
                         // Down to the ground and up again takes longer than a change of hands.
-                        let boden = |c: &str| ["_nickerchen", "_weinen", "_liegen"].iter().any(|x| c.ends_with(x));
+                        let boden = |c: &str| ["_nickerchen", "_weinen", "_liegen", "_essen_boden"].iter().any(|x| c.ends_with(x));
                         let weich = if f.clip.is_empty() || m.haltung == Haltung::Tot && m.seit > 1. {
                             0.
                         } else if boden(&clip) != boden(&f.clip) && m.haltung != Haltung::Aufschrecken {

@@ -42,6 +42,8 @@ pub struct Hoefe {
     takt: f32,
     alle: HashMap<u32, Hof>,
     karren: HashMap<u32, Karren>,
+    /// The pot in the ground and who dug it up.
+    fund: Option<(u32, Gd<Node3D>)>,
     graeber: Option<(usize, Gd<MeshInstance3D>)>,
     stand: (usize, usize, u32),
 }
@@ -95,7 +97,7 @@ impl Hoefe {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Hoefe");
         eltern.add_child(&wurzel);
-        Self { wurzel, bau: HashMap::new(), spuren: HashMap::new(), schau: vec![], takt: 0., alle: HashMap::new(), karren: HashMap::new(), graeber: None, stand: (0, 0, 0) }
+        Self { wurzel, bau: HashMap::new(), spuren: HashMap::new(), schau: vec![], takt: 0., alle: HashMap::new(), karren: HashMap::new(), graeber: None, fund: None, stand: (0, 0, 0) }
     }
     fn stueck(&mut self, z: Zier, saat: u64) -> &zimmerei::Bau {
         self.bau.entry((z, saat % 3)).or_insert_with(|| ziere(z, saat % 3))
@@ -164,7 +166,51 @@ impl Hoefe {
             self.wurzel.add_child(&m);
             self.graeber = Some((zu, m));
         }
+        self.fund(welt, leute);
         self.fahren(welt, stoffe, tiere, leute, dt);
+    }
+    /// A jug full of coins, half in the earth, until the finder has picked it up.
+    fn fund(&mut self, welt: &Welt, leute: &crate::leute::Leute) {
+        use regeln::{leute::Haltung, vorfall::Sache};
+        let offen = welt.vorfall.as_ref().filter(|v| v.was == Sache::Fund).map(|v| v.mensch);
+        if let Some((wer, k)) = &mut self.fund {
+            let hebt = welt.wer(*wer).is_some_and(|m| m.haltung == Haltung::Staunen && m.seit < 1.3);
+            if offen != Some(*wer) && !hebt {
+                k.queue_free();
+                self.fund = None;
+            }
+            return;
+        }
+        let Some(wer) = offen else { return };
+        let (Some(p), Some(b)) = (leute.ort(wer), leute.blick(wer)) else { return };
+        let mut k = Node3D::new_alloc();
+        let mut dazu = |name: &str, t: Transform3D| {
+            let mut m = MeshInstance3D::new_alloc();
+            if let Some(g) = geraet(name) {
+                m.set_mesh(&g);
+            }
+            m.set_transform(t);
+            sicht(&m, 0., 80.);
+            k.add_child(&m);
+        };
+        let schief = |x: f32, y: f32, gross: f32| Basis::from_euler(EulerOrder::YXZ, Vector3::new(x, y, 0.2)) * gross;
+        dazu("krug", Transform3D::new(schief(0.7, 0.6, 2.1), Vector3::new(-0.14, 0.1, 0.)));
+        for i in 0..5 {
+            let w = i as f32 * 1.257;
+            dazu("erde", Transform3D::new(schief(1.5, w, 1.5), Vector3::new(0.27 * w.sin(), 0.01, 0.24 * w.cos())));
+        }
+        for i in 0..11 {
+            let (w, r) = (i as f32 * 2.4, 0.1 + 0.03 * i as f32);
+            dazu("muenze", Transform3D::new(schief(1.45 + 0.2 * w.sin(), w, 1.6), Vector3::new(0.1 + r * w.sin(), 0.05, 0.1 + r * w.cos())));
+        }
+        let (s, c) = b.sin_cos();
+        // Beside a stump, not inside it.
+        let vorn = [p.x + 0.7 * s, p.z + 0.7 * c];
+        let stumpf = welt.land.baeume.iter().any(|t| abstand(t.ort, vorn) < 0.9);
+        let o = if stumpf { [p.x - 0.62 * c + 0.2 * s, p.z + 0.62 * s + 0.2 * c] } else { vorn };
+        k.set_transform(lage(o, welt.land.y(o), b));
+        self.wurzel.add_child(&k);
+        self.fund = Some((wer, k));
     }
     fn baue(&mut self, welt: &Welt, haeuser: &mut Haeuser, um: Umstand, nur: Option<u32>) {
         use std::hash::{Hash, Hasher};
@@ -314,7 +360,7 @@ impl Hoefe {
                     let b = leute.blick(m.id).unwrap_or(m.blick);
                     // The grips are at the hands, the load in front.
                     let (s, c) = b.sin_cos();
-                    k.ort = [p.x + 1.229 * s, p.z + 1.229 * c];
+                    k.ort = [p.x + 1.19 * s, p.z + 1.19 * c];
                     k.blick = b;
                     let (v, h) = (grund([k.ort[0] + 0.72 * s, k.ort[1] + 0.72 * c]), p.y);
                     let mut t = lage(k.ort, 0., b + std::f32::consts::PI);
@@ -340,13 +386,19 @@ impl Hoefe {
                 }
                 k.ladung.set_instance_count(n);
                 let hand = k.zier == Zier::Handkarren;
-                let boden = if hand { Vector3::new(0., 0.62, -0.72) } else { Vector3::new(0., 0.79, -0.85) };
+                let ware = m.traegt.map(|t| t.0);
+                // What is longer than the bed lies on its end boards.
+                let lang = matches!(ware, Some(regeln::Ware::Stamm | regeln::Ware::Bretter));
+                let boden = if hand { Vector3::new(0., if lang { 1.24 } else { 0.62 }, -0.72) } else { Vector3::new(0., 0.79, -0.85) };
+                let laengs = Transform3D::new(Basis::from_axis_angle(Vector3::UP, std::f32::consts::FRAC_PI_2), Vector3::ZERO);
                 for i in 0..n {
-                    let mut q = in_reihe(m.traegt.unwrap().0, i as usize);
-                    // Long goods lie along the cart.
-                    q = Transform3D::new(Basis::from_axis_angle(Vector3::UP, std::f32::consts::FRAC_PI_2), Vector3::ZERO) * q;
+                    // Long goods lie along the cart; the trunk is modelled along its length already.
+                    let mut q = laengs * in_reihe(m.traegt.unwrap().0, i as usize);
+                    if ware == Some(regeln::Ware::Stamm) {
+                        q = q * laengs.affine_inverse() * Transform3D::new(Basis::IDENTITY, Vector3::new(0., 0.12, 0.29));
+                    }
                     let reihe = if hand { 0. } else { (i / 6) as f32 * 0.9 - 0.45 };
-                    q.origin += boden + Vector3::new(0., 0., reihe);
+                    q.origin += boden + Vector3::new(0., 0., if lang { 0. } else { reihe });
                     k.ladung.set_instance_transform(i, q);
                 }
             }

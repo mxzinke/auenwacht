@@ -37,6 +37,8 @@ CLIPS = {
     "jaeten": (2.8, 0),
     "sitzen": (4, 0),
     "essen": (3.6, 0, "schuessel", "links"),
+    "essen_stehen": (3.6, 0, "schuessel", "links"),
+    "essen_boden": (3.6, 0, "schuessel", "links"),
     "liegen": (5, 0),
     "frieren": (2.8, 0),
     "krank": (1.6, 0.57),
@@ -44,7 +46,9 @@ CLIPS = {
     "reden": (3.9, 0),
     "spielen": (1.6, 0),
 }
-KIND = {"gehen", "rennen", "stehen", "sitzen", "liegen", "essen", "spielen"}
+KIND = {"gehen", "rennen", "stehen", "sitzen", "liegen", "essen", "essen_stehen", "essen_boden", "spielen"}
+# On a bench, on two feet, in the grass: how far the bowl is from where it is on the bench.
+ESSEN = {"essen": 0.0, "essen_stehen": 0.27, "essen_boden": -0.4}
 CLIPS.update(NEU)
 CLIPS.update(TRAGEN)
 KIND.update(AUCH_KIND)
@@ -102,7 +106,7 @@ def anschluss(f, name):
         "scheren": -0.89,
     }.get(name, winkel)
     drehung = rx(winkel) @ basis.T
-    if name == "essen":
+    if name in ESSEN:
         drehung = ry(pi) @ ry(-0.37) @ basis.T
     if not geraet:
         ort, drehung = np.zeros(3), E
@@ -327,6 +331,12 @@ class Pose:
             dreh, blick = 0.18 * cos(a), 0.23 * cos(a)
         if sitzen:
             y, z, beuge, nick = 0.556 + 0.005 * sin(a), -0.063, 0.16 + 0.052 * sin(a), 0.23 + 0.085 * sin(a)
+        if name == "essen_stehen":
+            beuge, nick, dreh = 0.05 + 0.03 * sin(a), 0.24 + 0.085 * sin(a), 0.05 * sin(a)
+        if name == "essen_boden":
+            y, z, beuge, nick = 0.128, -0.15, 0.2 + 0.05 * sin(a), 0.2 + 0.085 * sin(a)
+            # Men and children cross their legs, a skirt lies over drawn-up knees.
+            breit, versatz, huefte = 0.141 if f.art == "frau" else 0.085, 0.0, 0
         if name == "frieren":
             beuge, nick, neige = 0.25 + 0.019 * sin(11 * a), 0.37 + 0.042 * sin(11 * a), 0.037 * sin(3 * a)
         if name == "reden":
@@ -420,6 +430,8 @@ class Pose:
                     ort[2] += 0.405
                 if name == "spielen":
                     ort[1] += 0.194 * sprung
+                if name == "essen_boden":
+                    ort[2] = 0.415 + 0.022 * s if f.art == "frau" else 0.265 + 0.055 * s
                 if folge:
                     ort += folge.fuss[s]
                 ziel = ort * m + Y * f.sohle
@@ -439,9 +451,11 @@ class Pose:
                     )
                     r = self.r[0] @ rz(-s * 0.37) @ rx(0.44)
             pol = self.r[0] @ np.array([s * (0.55 if breit > 0.2 else 0.13), 0.0, 1.0])
-            if name in ("weinen", "nickerchen", "aufschrecken"):
+            if name in ("weinen", "nickerchen", "aufschrecken") or name == "essen_boden" and f.art == "frau":
                 _, dy, dz = ziel - self.p[b]
                 pol = np.array([0.032 * s, max(0.0, dz), max(0.05, -dy)])
+            if name == "essen_boden" and f.art != "frau":
+                pol, r = np.array([s * 1.3, 0.42, 0.5]), ry(s * 0.75)
             if name in LEITER:
                 ziel, r = schuh(name, u, s, f)
                 pol = np.array([s * 1.12, -0.16, 1.0])
@@ -475,7 +489,7 @@ class Pose:
             elif sitzen:
                 vorn = 0.84
                 hinten = min(hinten, -0.28 * (1 - y))
-            if name in ("weinen", "nickerchen", "aufschrecken"):
+            if name in ("weinen", "nickerchen", "aufschrecken", "essen_boden"):
                 unten = weich((0.712 - y) / 0.42)
                 vorn += (1.68 - vorn) * unten
                 hinten += (1.38 - hinten) * unten
@@ -587,7 +601,7 @@ class Pose:
                         0.267 + 0.039 * s + 0.022 * sin(a + s),
                     ]
                 )
-            if name == "essen":
+            if name in ESSEN:
                 bissen = kurve(u, (0, 0), (0.14, 0), (0.39, 1), (0.53, 0.97), (0.81, 0), (1, 0))
                 ziel = (
                     np.array([0.082, 0.877 + 0.032 * sin(a), 0.39])
@@ -600,6 +614,7 @@ class Pose:
                         ]
                     )
                 )
+                ziel[1] += ESSEN[name]
                 if s > 0:
                     r = ry(pi)
             if name == "frieren":
@@ -641,7 +656,7 @@ class Pose:
             if name == "aufrappeln":
                 an = folge.stemmen if s > 0 else 0.43 * folge.stemmen
                 ziel = (1 - an) * ziel + an * m * np.array([s * 0.329, 0.214 if m == 1 else 0.193, -0.724])
-            if name == "essen" and s < 0:
+            if name in ESSEN and s < 0:
                 mund = self.p[6] + self.r[6] @ np.array([-0.018, 0.011, 0.133 if f.art != "kind" else 0.112])
                 ziel += (mund - ziel) * bissen**3
                 self.bissen = bissen
@@ -794,11 +809,11 @@ class Pose:
                     pol += (-X * 0.94 + Y * 0.23) * max(0, self.r[0, 1, 2])
                 if s > 0 and self.name == "aufrappeln":
                     pol += (X * 0.31 + Y * 1.72 - Z * 0.28) * weich((self.zeit - 0.1) / 0.166)
-            if self.name in ("essen", "reden", "frieren", "spielen", "angeln", "rennen"):
+            if self.name in ESSEN or self.name in ("reden", "frieren", "spielen", "angeln", "rennen"):
                 pol = np.array([s * 0.86, -1.0, -0.31])
         self.ik(b, ende, pol)
         if r is None:
-            if self.name == "essen" and s < 0:
+            if self.name in ESSEN and s < 0:
                 for _ in range(3):
                     self.ik(b, ziel - self.r[h - 1] @ ort * self.bissen**3, pol)
             hand = self.r[h - 1]

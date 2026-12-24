@@ -368,7 +368,8 @@ pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier) {
             }
         }
         if hand {
-            w.brett(0.431, EICHE, m + V(x * s, 0., t - 0.094), V(x * s, 0.746, 0.818), 0.072);
+            // The shafts close in to the width of the hands.
+            w.brett(0.431, EICHE, m + V(x * s, 0., t - 0.094), V(0.3 * s, 0.746, 0.87), 0.058);
             w.pfahl(0.418, V(x * s, 0., z + t - 0.144), r + 0.117, 0.075);
         }
     }

@@ -210,7 +210,7 @@ class Folge:
                 )
         elif name == "schieben":
             for s in (-1, 1):
-                hand(s, s * 0.245 / m, 0.9 / m, 0.418, rx(0.49))
+                hand(s, s * 0.3 / m, 0.85 / m, 0.385 / m, rx(0.49))
         elif name == "fuehren":
             hand(-1, -0.292, 1.058 + 0.034 * cos(a), 0.36 + 0.037 * sin(a), rx(0.19))
         elif name in ARBEIT:

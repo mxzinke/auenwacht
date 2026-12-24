@@ -215,6 +215,9 @@ class Figur:
                 w = feld("u1", 4).astype(float)
                 w /= np.maximum(1, w.sum(axis=1, keepdims=True))
                 farbe, teil = feld("u1"), feld("u1")
+                # In the base mesh the fingers wear stockings.
+                finger = (np.isin(gelenk, [10, 11, 12, 13, 17, 18, 19, 20]) * w).sum(axis=1) > 0.3
+                farbe = np.where(finger & (farbe == 8), 0, farbe).astype(np.uint8)
                 for i, f in enumerate(lod["morph_scale"]):
                     delta = feld("i1", 4)[:, :3]
                     if i < 4:

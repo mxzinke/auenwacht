@@ -422,6 +422,46 @@
         -0.26952680573792853
       ]
     },
+    "mann_essen_stehen": {
+      "dauer": 3.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "schuessel",
+      "hand": "links",
+      "knochen": "mann_hand_l",
+      "ort": [
+        0.004692701128743049,
+        -0.07284850843010486,
+        0.08400726702769339
+      ],
+      "drehung": [
+        -0.1021458340225412,
+        0.8972527608837576,
+        0.33445330416520447,
+        -0.26952680573792853
+      ]
+    },
+    "mann_essen_boden": {
+      "dauer": 3.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "schuessel",
+      "hand": "links",
+      "knochen": "mann_hand_l",
+      "ort": [
+        0.004692701128743049,
+        -0.07284850843010486,
+        0.08400726702769339
+      ],
+      "drehung": [
+        -0.1021458340225412,
+        0.8972527608837576,
+        0.33445330416520447,
+        -0.26952680573792853
+      ]
+    },
     "mann_liegen": {
       "dauer": 5,
       "schleife": true,
@@ -3410,6 +3450,46 @@
         -0.2618875471888669
       ]
     },
+    "frau_essen_stehen": {
+      "dauer": 3.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "schuessel",
+      "hand": "links",
+      "knochen": "frau_hand_l",
+      "ort": [
+        0.002449476966799188,
+        -0.06312761632999475,
+        0.06315029554326532
+      ],
+      "drehung": [
+        -0.10243807419010177,
+        0.8860698698809095,
+        0.3685126039538545,
+        -0.2618875471888669
+      ]
+    },
+    "frau_essen_boden": {
+      "dauer": 3.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "schuessel",
+      "hand": "links",
+      "knochen": "frau_hand_l",
+      "ort": [
+        0.002449476966799188,
+        -0.06312761632999475,
+        0.06315029554326532
+      ],
+      "drehung": [
+        -0.10243807419010177,
+        0.8860698698809095,
+        0.3685126039538545,
+        -0.2618875471888669
+      ]
+    },
     "frau_liegen": {
       "dauer": 5,
       "schleife": true,
@@ -6047,6 +6127,46 @@
       ]
     },
     "kind_essen": {
+      "dauer": 3.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "schuessel",
+      "hand": "links",
+      "knochen": "kind_hand_l",
+      "ort": [
+        0.0018355551968935926,
+        -0.04829514326446867,
+        0.055697643205616446
+      ],
+      "drehung": [
+        -0.09913556056306062,
+        0.8995542124921567,
+        0.3353085854686818,
+        -0.261806248837676
+      ]
+    },
+    "kind_essen_stehen": {
+      "dauer": 3.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "schuessel",
+      "hand": "links",
+      "knochen": "kind_hand_l",
+      "ort": [
+        0.0018355551968935926,
+        -0.04829514326446867,
+        0.055697643205616446
+      ],
+      "drehung": [
+        -0.09913556056306062,
+        0.8995542124921567,
+        0.3353085854686818,
+        -0.261806248837676
+      ]
+    },
+    "kind_essen_boden": {
       "dauer": 3.6,
       "schleife": true,
       "tempo": 0,
