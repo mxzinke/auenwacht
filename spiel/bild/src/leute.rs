@@ -937,6 +937,22 @@ impl Leute {
     pub fn traeger(&self) -> [Option<Transform3D>; 2] {
         self.traegt
     }
+    /// Toes in the world and hands on the body, for the ruler.
+    pub fn glieder(&self, id: u32) -> Option<crate::beobachten::Glieder> {
+        let f = self.figuren.get(&id).filter(|f| f.sichtbar && !f.clip.is_empty())?;
+        let art = f.clip.split('_').next()?;
+        let ort = |n: &str| match f.gestell.find_bone(&format!("{art}_{n}")) {
+            i if i >= 0 => f.gestell.get_bone_global_pose(i).origin,
+            _ => Vector3::ZERO,
+        };
+        let welt = f.gestell.get_global_transform();
+        Some(crate::beobachten::Glieder {
+            zehen: ["toes_l", "toes_r"].map(|n| welt * ort(n)),
+            haende: ["hand_l", "hand_r"].map(ort),
+            ort: f.knoten.get_position(),
+            clip: f.clip.clone(),
+        })
+    }
     pub fn blick(&self, id: u32) -> Option<f32> {
         self.figuren.get(&id).filter(|f| f.sichtbar).map(|f| f.knoten.get_rotation().y)
     }
