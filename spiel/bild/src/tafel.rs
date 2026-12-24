@@ -47,12 +47,14 @@ pub enum Blatt {
     Namen,
     /// Three valleys to choose from before a new village.
     Tal,
+    /// How well this machine draws the village.
+    Messung,
     Titel,
 }
 impl Blatt {
     /// Sheets that open from the title as well.
     pub fn vorn(self) -> bool {
-        matches!(self, Blatt::Laden | Blatt::Namen | Blatt::Tal)
+        matches!(self, Blatt::Laden | Blatt::Namen | Blatt::Tal | Blatt::Messung)
     }
 }
 #[derive(Clone, Debug)]
@@ -83,6 +85,8 @@ pub enum Wunsch {
     Wo(Ware),
     /// Back to the castle.
     Burg,
+    /// Flies over a known village and counts the pictures.
+    Messen,
     Ende,
     Bodenschau,
     Gruppe(Option<usize>),
@@ -509,7 +513,7 @@ impl Tafel {
     pub fn sofort(&mut self) {
         self.takt = 0.;
     }
-    pub fn zeige(&mut self, welt: &Welt, s: Stand2, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, s: Stand2, gemessen: &str, dt: f32) {
         self.takt -= dt;
         for z in &mut self.zettel {
             z.1 -= dt;
@@ -554,7 +558,7 @@ impl Tafel {
         self.seite(welt, s);
         self.post(welt);
         self.eckkarte(welt, s);
-        self.mitte(welt, s);
+        self.mitte(welt, s, gemessen);
     }
     fn rang(&mut self, welt: &Welt) {
         let koepfe = welt.dorf().count();
@@ -994,7 +998,7 @@ impl Tafel {
             r.set_position(*p - Vector2::new(px / 2., *px));
         }
     }
-    fn mitte(&mut self, welt: &Welt, s: Stand2) {
+    fn mitte(&mut self, welt: &Welt, s: Stand2, gemessen: &str) {
         let w = self.werk.clone();
         let st = stempel(|h| {
             format!("{:?}", s.blatt).hash(h);
@@ -1022,6 +1026,7 @@ impl Tafel {
                 Blatt::Menue => ("Auenwacht", w.menue(s).upcast()),
                 Blatt::Laden => ("Laden", w.staende().upcast()),
                 Blatt::Tal => ("Wohin?", w.taeler(s.saat).upcast()),
+                Blatt::Messung => ("Leistung", w.messblatt(gemessen).upcast()),
                 Blatt::Namen => ("Mitwirkende", w.namen().upcast()),
                 Blatt::Titel => ("Auenwacht", w.titelblatt().upcast()),
             };
@@ -1748,6 +1753,14 @@ impl Werk {
         }
         v
     }
+    fn messblatt(&self, t: &str) -> Gd<VBoxContainer> {
+        let mut v = self.stapel(10);
+        for (i, z) in t.lines().enumerate() {
+            v.add_child(&self.text(z, if i == 0 { 30 } else { 19 }, false));
+        }
+        v.add_child(&self.satz("Der Text liegt schon in der Zwischenablage.", 17, 420.));
+        v
+    }
     /// Three valleys side by side: a look from above, and what is plenty there or scarce.
     fn taeler(&self, saat: u64) -> Gd<VBoxContainer> {
         let mut v = self.stapel(16);
@@ -1820,6 +1833,7 @@ impl Werk {
         }
         v.add_child(&self.wortknopf("Neues Dorf", 380., Wunsch::Blatt(Some(Blatt::Tal))));
         v.add_child(&self.wortknopf("Mitwirkende", 380., Wunsch::Blatt(Some(Blatt::Namen))));
+        v.add_child(&self.wortknopf("Leistung messen", 380., Wunsch::Messen));
         v.add_child(&self.wortknopf("Beenden", 380., Wunsch::Ende));
         v
     }

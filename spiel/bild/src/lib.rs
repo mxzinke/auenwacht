@@ -8,6 +8,7 @@ mod haeuser;
 mod hof;
 mod kamera;
 mod leute;
+mod messung;
 mod spur;
 mod tafel;
 mod texte;
@@ -73,6 +74,9 @@ struct Spiel {
     vogt: bool,
     /// Whose makers and users shine in the village, and for how many seconds more.
     kette: Option<(regeln::Ware, f32)>,
+    messung: Option<messung::Messung>,
+    /// What the last flight of measurement found.
+    gemessen: String,
     /// Seconds since the mouse last did anything.
     still: f32,
     hoechstens: i32,
@@ -208,6 +212,8 @@ impl INode3D for Spiel {
             blatt: Some(Blatt::Titel),
             bodenschau: false,
             kette: None,
+            messung: None,
+            gemessen: String::new(),
             saat: Time::singleton().get_unix_time_from_system() as u64 / 3 * 3,
             still: 0.,
             hoechstens: 0,
@@ -322,7 +328,7 @@ impl INode3D for Spiel {
         }
     }
     fn process(&mut self, dt: f64) {
-        let start = self.bilder.is_some().then(std::time::Instant::now);
+        let start = (self.bilder.is_some() || self.messung.is_some()).then(std::time::Instant::now);
         let dt = (dt as f32).min(0.1);
         self.uhr += dt;
         if let Some(mut f) = self.base().get_window() {
@@ -346,7 +352,7 @@ impl INode3D for Spiel {
         self.still += dt;
         self.kette = self.kette.map(|(w, noch)| (w, noch - dt)).filter(|k| k.1 > 0.);
         let da = self.base().get_window().is_none_or(|w| w.has_focus());
-        let hoechstens = if self.spur.is_some() || self.bilder.is_some() {
+        let hoechstens = if self.spur.is_some() || self.bilder.is_some() || self.messung.is_some() {
             0
         } else if !da || tempo == 0. && self.still > 1.5 {
             20
@@ -411,7 +417,7 @@ impl INode3D for Spiel {
             vogt: self.vogt,
             saat: self.saat,
         };
-        t.tafel.zeige(&self.welt, stand, dt);
+        t.tafel.zeige(&self.welt, stand, &self.gemessen, dt);
         t.tafel.blick(t.kamera.ist);
         let wo = match self.wahl {
             Wahl::Platz(o) => Some(t.kamera.knoten.unproject_position(Vector3::new(o[0], self.welt.land.y(o), o[1]))),
@@ -425,13 +431,24 @@ impl INode3D for Spiel {
             t.ton.zeige(&self.welt, w, &t.kamera, &t.leute.schlaege, tempo, dt);
         }
         self.teile = Some(t);
-        if !titel && self.welt.tag() != self.sicherung && self.bilder.is_none() {
+        if !titel && self.welt.tag() != self.sicherung && self.bilder.is_none() && self.messung.is_none() {
             self.sicherung = self.welt.tag();
             self.speichern(0);
         }
-        self.still = 0.;
         if let Some(start) = start {
-            self.knipsen(start.elapsed().as_secs_f64() * 1000.);
+            let cpu = start.elapsed().as_secs_f64() * 1000.;
+            self.knipsen(cpu);
+            let sicht = self.base().get_viewport();
+            if let (Some(m), Some(v)) = (&mut self.messung, sicht) {
+                if let Some(t) = m.bild(cpu as f32, &v) {
+                    DisplayServer::singleton().clipboard_set(&t);
+                    godot_print!("{t}");
+                    (self.gemessen, self.messung) = (t, None);
+                    (self.blatt, self.tempo) = (Some(Blatt::Messung), -1.);
+                } else if let Some(t) = &mut self.teile {
+                    t.kamera.soll = m.blick();
+                }
+            }
         }
         self.spielen();
     }
@@ -449,6 +466,7 @@ impl INode3D for Spiel {
         self.eingabe(e);
     }
     fn input(&mut self, e: Gd<InputEvent>) {
+        self.still = 0.;
         if let Ok(m) = e.clone().try_cast::<InputEventMouse>() {
             self.maus = m.get_position();
         }
@@ -696,6 +714,17 @@ impl Spiel {
                     merke("bild", "schein", self.schein as u8 as f32);
                     if let Some(t) = &mut self.teile {
                         t.natur.gluehen(self.schein);
+                    }
+                }
+                Wunsch::Messen => {
+                    let text = FileAccess::get_file_as_string(messung::DORF).to_string();
+                    if let Ok(w) = Welt::laden(&text) {
+                        self.beginne(w);
+                        self.messung = Some(messung::Messung::neu());
+                        if let Some(t) = &mut self.teile {
+                            t.kamera.flug = 0.;
+                            t.tafel.vogt_sagt = None;
+                        }
                     }
                 }
                 Wunsch::Vogt => {
