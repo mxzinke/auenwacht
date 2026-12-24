@@ -1808,16 +1808,6 @@ impl Spiel {
                         godot_print!("SPUR ===== {}", rang.name());
                     }
                 }
-                for b in self.welt.bauten.iter().filter(|b| !b.fertig()) {
-                    for t in self.welt.land.baeume.iter().filter(|t| t.gefaellt.is_none() && b.drin(t.ort, 1.2)) {
-                        godot_print!("SPUR Baum im Weg {:?} {}", t.ort, t.wuchs);
-                    }
-                    godot_print!("SPUR ort {:?} dreh {} zuerst {:?} id {}", b.ort, b.dreh, self.welt.zuerst, b.id);
-                    godot_print!("SPUR offen {} {:?} {:?} deckel {} dach {:?} verbaut {:?} lager {:?}", b.art.name(), b.fortschritt, self.welt.lage(b.id), b.deckel(), b.dach, b.verbaut.paare().collect::<Vec<_>>(), b.lager.paare().collect::<Vec<_>>());
-                }
-                for m in self.welt.dorf() {
-                    godot_print!("SPUR {} {:?} {:?} arbeit {:?} trägt {:?} plan {:?}", m.name, m.haltung, m.ort, m.arbeit, m.traegt, m.plan.iter().take(4).collect::<Vec<_>>());
-                }
                 let wachen = self.welt.dorf().filter(|m| self.welt.ist_wache(m)).count();
                 godot_print!("SPUR Ende: {} Leute, {} Taler, {wachen} Wachen, {} Waffen", self.welt.dorf().count(), self.welt.taler, self.welt.bestand(Ware::Waffen));
                 return;

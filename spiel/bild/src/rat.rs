@@ -175,14 +175,23 @@ fn schritt(welt: &Welt, a: Art) -> Option<Rat> {
     }
     Some(Rat { text: texte::kein_anbau(a, an[0]), warum: wofuer(a), ..neubau(an[0], false) })
 }
+/// Food for more mouths: whoever makes it already gets company as long as there is room.
+fn essen_her(welt: &Welt) -> Option<Rat> {
+    let zahl = |a: Art| welt.bauten.iter().filter(|b| b.art == a).count();
+    let ganz = welt.haushalte.len();
+    [Ware::Fisch, Ware::Brot].into_iter().find_map(|w| abhilfe(welt, w, 12, 2).filter(|r| r.art.is_some() || !matches!(r.tu, Wunsch::Tu(Befehl::Bestelle(..))))).or_else(|| {
+        let a = [(Art::Fischer, 5), (Art::Acker, 6)].into_iter().find(|&(a, je)| welt.erlaubt(a) && zahl(a) > 0 && zahl(a) * je < ganz && hat_platz(welt, a) && welt.bauten.iter().all(|b| b.art != a || b.fertig()))?.0;
+        let wer = if a == Art::Fischer { "Der Fischer angelt schon mit beiden Händen." } else { "Der Acker gibt, was er kann, und die Spatzen nehmen es." };
+        Some(Rat { text: format!("{wer} Für {ganz} Familien reicht das nicht. Bau noch einen!"), ..neubau(a, false) })
+    }).or_else(|| abhilfe(welt, Ware::Kohl, 12, 0))
+}
 pub fn rat(welt: &Welt) -> Rat {
     let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
     let ganz = welt.haushalte.len() as u32;
     let essen: u32 = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum();
     let hungrig = welt.haushalte.iter().filter(|h| h.hunger > 0.).count();
     if hungrig > 0 && essen < 2 * ganz {
-        let r = [Ware::Fisch, Ware::Brot, Ware::Kohl].into_iter().find_map(|w| abhilfe(welt, w, 12, 2));
-        if let Some(r) = r {
+        if let Some(r) = essen_her(welt) {
             let text = if hungrig == 1 { "In einem Haus knurrt es, und es ist kein Hund. ".to_string() } else { format!("In {hungrig} Häusern knurrt es, und wir haben nur zwei Hunde. ") };
             return Rat { text: text + &r.text, warum: ("grund", "hunger".into()), eilt: true, ..r };
         }
@@ -263,6 +272,29 @@ pub fn rat(welt: &Welt) -> Rat {
     let fehlt = welt.bedingungen().into_iter().find(|b| b.ist < b.soll);
     let rang = |r: regeln::wunsch::Rang| ("rang", schluessel(r.name()));
     let leute = Wunsch::Blatt(Some(Blatt::Leute));
+    // Another empty house brings nobody, as long as something keeps them away.
+    let leer = welt.leere_haeuser();
+    let trueb = || welt.haushalte.iter().filter(|h| h.haus.is_some()).min_by(|a, b| a.laune.total_cmp(&b.laune));
+    if (leer > 1 || leer > 0 && welt.zuzug_scheut().is_some()) && fehlt.as_ref().is_some_and(|b| b.was == "leute") {
+        let frei = if leer == 1 { "Ein Haus steht leer".to_string() } else { format!("{leer} Häuser stehen leer") };
+        let warum = ("rang", schluessel(welt.naechster_rang().unwrap_or(welt.rang).name()));
+        let rat = |text: String, was: Zeichen, tu: Wunsch| Rat { text, warum: warum.clone(), was, art: None, tu, eilt: false };
+        return match welt.zuzug_scheut() {
+            Some(regeln::welt::Grund::Hunger) => {
+                let r = essen_her(welt);
+                let text = format!("{frei}, die Speisekammer leider auch. So was spricht sich herum. ");
+                match r {
+                    Some(r) => Rat { text: text + &r.text, warum: ("grund", "hunger".into()), ..r },
+                    None => rat(text + "Warten wir auf den Fischer.", ("grund", "hunger".into()), Wunsch::Blatt(Some(Blatt::Regal))),
+                }
+            }
+            Some(_) => {
+                let tu = trueb().and_then(|h| h.haus).map_or(Wunsch::Blatt(Some(Blatt::Leute)), |b| Wunsch::Wahl(Wahl::Bau(b)));
+                rat(format!("{frei}. Wer hier vorbeikommt, sieht unsere Gesichter und geht weiter."), ("grund", "groll".into()), tu)
+            }
+            None => rat(format!("{frei}. Neue Leute sind unterwegs. Sie müssen erst noch ihre Ziege einfangen."), ("lage", "wartet".into()), Wunsch::Blatt(Some(Blatt::Leute))),
+        };
+    }
     let (text, warum, was, art, tu) = match (welt.naechster_rang(), fehlt) {
         (Some(r), Some(b)) => match b.was {
             "leute" => (
@@ -275,7 +307,7 @@ pub fn rat(welt: &Welt) -> Rat {
             "winter" => ("Wenn alle den Winter satt und warm überstehen, sprechen wir uns wieder. Leg Holz und Fisch zurück.".into(), rang(r), ("zeit", "winter".into()), None, Wunsch::Blatt(Some(Blatt::Regal))),
             "froh" => {
                 // Straight to the family that sulks most.
-                let h = welt.haushalte.iter().filter(|h| h.haus.is_some()).min_by(|a, b| a.laune.total_cmp(&b.laune));
+                let h = trueb();
                 let tu = h.and_then(|h| h.haus).map_or(leute, |b| Wunsch::Wahl(Wahl::Bau(b)));
                 (h.map_or("Die Leute maulen.".to_string(), |h| format!("Bei {} hängt der Haussegen schief. Er hing noch nie gerade, aber jetzt fällt er.", h.name)), rang(r), ("grund", "groll".into()), None, tu)
             }
