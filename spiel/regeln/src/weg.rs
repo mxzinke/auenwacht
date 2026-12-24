@@ -16,11 +16,16 @@ pub struct Karte {
     spuren: HashMap<(usize, usize), Spur>,
 }
 type Spur = Vec<(usize, u32)>;
+#[derive(Clone, Copy, Default)]
+struct Eintrag {
+    lauf: u32,
+    gut: u32,
+    her: u32,
+    wert: u32,
+}
 #[derive(Default)]
 struct Tafel {
-    gut: Vec<u32>,
-    her: Vec<u32>,
-    lauf: Vec<u32>,
+    feld: Vec<Eintrag>,
     // Group equal A* scores. Within a group the lowest field still wins.
     faecher: Vec<(u32, BinaryHeap<Reverse<usize>>)>,
     nr: u32,
@@ -206,20 +211,19 @@ impl Karte {
             dx.max(dy) * 12 + dx.min(dy) * 5
         };
         // The slate is wiped by counting up, not by writing 65,000 fields.
-        if t.lauf.is_empty() {
-            (t.gut, t.her, t.lauf) = (vec![0; N * N], vec![0; N * N], vec![0; N * N]);
+        if t.feld.is_empty() {
+            t.feld.resize(N * N, Eintrag::default());
         }
         t.nr = t.nr.wrapping_add(1);
         if t.nr == 0 {
-            t.lauf.fill(0);
+            t.feld.fill(Eintrag::default());
             t.faecher.clear();
             t.nr = 1;
         }
-        let Tafel { gut, her, lauf, faecher, nr } = t;
+        let Tafel { feld, faecher, nr } = t;
         let nr = *nr;
-        lauf[start] = nr;
-        gut[start] = 0;
         let mut wert = schaetze(start) as usize;
+        feld[start] = Eintrag { lauf: nr, gut: 0, her: 0, wert: wert as u32 };
         let mut ende_fach = wert;
         if faecher.len() <= wert {
             faecher.resize_with(wert + 256, Default::default);
@@ -236,8 +240,8 @@ impl Karte {
             if f == ziel {
                 break;
             }
-            let g = gut[f];
-            if wert as u32 > g + schaetze(f) {
+            let g = feld[f].gut;
+            if wert as u32 > feld[f].wert {
                 continue;
             }
             const RICHTUNG: [isize; 8] = [1, -1, N as isize, -(N as isize), N as isize + 1, 1 - N as isize, N as isize - 1, -1 - N as isize];
@@ -248,10 +252,11 @@ impl Karte {
                 let h = f.wrapping_add_signed(RICHTUNG[i]);
                 let k = self.kosten[h] as u32;
                 let neu = g + if i >= 4 { k * 14 / 10 } else { k };
-                if lauf[h] != nr || neu < gut[h] {
-                    lauf[h] = nr;
-                    (gut[h], her[h]) = (neu, f as u32);
-                    let k = (neu + schaetze(h)) as usize;
+                let e = &mut feld[h];
+                if e.lauf != nr || neu < e.gut {
+                    let k = neu + schaetze(h);
+                    *e = Eintrag { lauf: nr, gut: neu, her: f as u32, wert: k };
+                    let k = k as usize;
                     if k >= faecher.len() {
                         faecher.resize_with(k + 256, Default::default);
                     }
@@ -266,14 +271,14 @@ impl Karte {
                 }
             }
         }
-        if lauf[ziel] != nr {
+        if feld[ziel].lauf != nr {
             return None;
         }
         let mut f = ziel;
-        let mut felder = vec![(f, gut[f])];
+        let mut felder = vec![(f, feld[f].gut)];
         while f != start {
-            f = her[f] as usize;
-            felder.push((f, gut[f]));
+            f = feld[f].her as usize;
+            felder.push((f, feld[f].gut));
         }
         felder.reverse();
         Some(felder)
