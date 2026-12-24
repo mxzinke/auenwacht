@@ -30,6 +30,8 @@ pub enum Spur {
     Muehlstein,
     Pflug,
     Salzkorb,
+    /// The bench under the window. Its legs reach deep, for the ground slopes.
+    Hausbank,
 }
 use Spur::*;
 
@@ -119,6 +121,14 @@ fn baue(w: &mut Werk, was: Spur) {
                     w.kasten(0.95, Tuch, OXID, V(0.045 * s, -r - 0.17, 0.095), V(0.024, 0., 0.), V(0.02 * s, 0.1, 0.), Z * 0.006);
                 }
             }
+        }
+        Hausbank => {
+            for r in [-1., 1.] {
+                w.block(0.6, Balken, EICHE, V(r * 0.5, 0.02, 0.), V(0.11, 0.8, 0.34));
+                w.brett(0.65, EICHE, V(r * 0.5, 0.42, -0.14), V(r * 0.5, 0.96, -0.23), 0.08);
+            }
+            w.block(0.8, Brett, HOLZ * 1.1, V(0., 0.45, 0.02), V(1.36, 0.07, 0.4));
+            w.kasten(0.9, Brett, HOLZ * 0.95, V(0., 0.82, -0.18), X * 0.68, V(0., 0.13, -0.022), Z * 0.025);
         }
         Trauerflor => {
             let schwarz = V(0.05, 0.05, 0.06);
@@ -410,7 +420,7 @@ mod tests {
     fn klein_und_ganz() {
         for s in [
             Kranz(0), Kranz(1), Kranz(2), Trauerflor, Kuebel(0), Kuebel(1), Kuebel(2), Kuerbisse, Kraeuter, Besen, Schneeschippe, Spielzeug, Vernagelt, Scherben, Holz(0), Holz(6),
-            Leine, Loeschtrog, Schleifstein, Hackklotz, Saegemehl, Reisig, Dauben, Muehlstein, Pflug, Salzkorb,
+            Leine, Loeschtrog, Schleifstein, Hackklotz, Saegemehl, Reisig, Dauben, Muehlstein, Pflug, Salzkorb, Hausbank,
         ] {
             let b = spur(s, 3);
             let n = |v: &[Netz]| v.iter().map(|n| n.index.len() / 3).sum::<usize>();

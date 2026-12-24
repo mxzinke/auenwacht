@@ -55,16 +55,19 @@ pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Tran
             let aussen = x + x.signum() * 1.13;
             let innen = x - x.signum() * 1.13;
             her(if um.jahreszeit == 3 { Spur::Schneeschippe } else { Spur::Besen }, aussen.clamp(-w + 0.35, w - 0.35), t, 0.);
+            if nr % 3 == 1 {
+                her(Spur::Hausbank, innen, t + 0.36, 0.);
+            }
             if froh {
                 match um.jahreszeit {
+                    _ if nr % 3 == 1 => {}
                     2 if nr % 2 == 0 => her(Spur::Kuerbisse, innen, t + 0.34, 0.),
                     3 => {}
-                    z if nr % 3 != 1 => her(Spur::Kuebel(z as u8), innen, t + 0.32, nr as f32),
-                    _ => {}
+                    z => her(Spur::Kuebel(z as u8), innen, t + 0.32, nr as f32),
                 }
             }
             if not {
-                her(Spur::Scherben, innen, t + 0.1, 0.);
+                her(Spur::Scherben, innen, t + 0.75, 0.);
             }
             let kinder = welt.leute.iter().any(|m| m.wer == Wer::Kind && m.haushalt == h.id && m.tot.is_none());
             if kinder && !not && um.jahreszeit != 3 {

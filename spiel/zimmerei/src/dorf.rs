@@ -12,16 +12,21 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
 
 fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
     let [b, t] = bau.mass;
-    let (s, c, k, sockel) = match art {
-        Bauernhof => (Stroh, reet::REET, 0.835, 0.),
-        Berghuette => (Schindel, GRAUHOLZ, 0.659, 0.862),
-        Taverne => (Ziegel, ROT, 0.922, 2.794),
-        _ => (Schindel, SCHIEFER, 0.746, 0.),
+    let rot = |a: f32, b: f32| V(ROT.0 * a, ROT.1 * b, ROT.2 * b);
+    let (s, c, k, sockel, putz, laden) = match art {
+        Bauernhof => (Stroh, reet::REET, 1.02, 0., (Putz, haus::HONIG), haus::TANNE),
+        Berghuette => (Schindel, GRAUHOLZ, 0.96, 0.862, (Brett, HOLZ), haus::ROST),
+        Taverne => (Ziegel, rot(0.92, 0.85), 1.04, 2.794, (Putz, haus::CREME), haus::ROST),
+        _ => (Ziegel, rot(1.1, 1.4), 1.06, 0., (Putz, haus::ROSE), haus::TANNE),
     };
-    let k = k * w.los.zw(0.94, 1.05);
+    let k = k * w.los.zw(0.97, 1.03);
     let z = t / 2.;
     let h = TRAUFE + sockel;
+    let kragt = if art == Taverne { 0.24 } else { 0. };
+    let vor = 0.2;
+    let tiefe = t + 2. * kragt;
     w.block(0.106, Bruchstein, STEIN, Y * ((sockel - 0.34) * 0.5), V(b, sockel + 1.26, t));
+    haus::ecksteine(w, b, t, sockel + if art == Taverne { 0.28 } else { 0.4 });
     if art == Taverne {
         for (u, _, d) in [(X, b, t), (-X, b, t), (Z, t, b), (-Z, t, b)] {
             w.lokal(u.kreuz(Y) * (d / 2.), u, |w| {
@@ -35,22 +40,34 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
                 }
             });
         }
+        // The upper floor stands out on carved brackets.
+        w.block(0.182, Balken, EICHE, Y * (sockel + 0.38), V(b, 0.18, tiefe));
+        for u in [X, -X] {
+            w.lokal(X * 0., u, |w| {
+                for j in 0..6 {
+                    if w.nah || j % 5 == 0 {
+                        fachwerk::knagge(w, 0.184, HOLZ * 0.72, V((b / 2. - 0.25) * (j as f32 / 2.5 - 1.), sockel + 0.3, z - 0.02), kragt + 0.06, 0.55, 0.2);
+                    }
+                }
+            });
+        }
     }
     let mut tuer = 0.;
     for (i, u) in [X, -Z, -X, Z].into_iter().enumerate() {
-        let (l, d) = if i % 2 == 0 { (b, t) } else { (t, b) };
-        let wand = Wand::neu(l, i + if art == Taverne { 4 } else { 0 }, true);
+        let (l, d) = if i % 2 == 0 { (b, tiefe) } else { (tiefe, b) };
+        let wand = Wand::neu(l, i + if art == Taverne { 4 } else { 0 }, true).laden(laden).bretter(vor, i == 0 && art != Handwerkerhaus && art != Bauernhof);
         if let Some(x) = wand.tuer() {
             tuer = x;
         }
-        w.lokal(Y * sockel + u.kreuz(Y) * (d / 2. - 0.14), u, |w| {
-            let (s, c) = if art == Berghuette { (Brett, HOLZ) } else { (Putz, KALK) };
-            wand.stelle(w, i % 2 == 0, k, s, c, i == 0);
-        });
+        w.lokal(Y * sockel + u.kreuz(Y) * (d / 2. - 0.14), u, |w| wand.stelle(w, i % 2 == 0, k, putz.0, putz.1, i == 0));
     }
-    let form = dach::Dach::neu(b, t, TRAUFE, k).weit(0.74, 0.5);
+    let first = tiefe + 2. * vor;
+    let form = dach::Dach::neu(b, first, TRAUFE, k).weit(0.78, 0.52);
     w.lokal(Y * sockel, X, |w| form.decke(w, s, c));
-    dachdecker::plane(w, bau, X, t, &form);
+    dachdecker::plane(w, bau, X, first, &form);
+    if art != Handwerkerhaus && art != Bauernhof {
+        fachwerk::balkon(w, V(0., h + 0.02, tiefe / 2. + vor - 0.05), 2.3, 0.84, vor + 0.02);
+    }
     if art != Taverne {
         let n = if art == Berghuette { 7 } else { 3 };
         for j in 1..=n {
@@ -60,17 +77,10 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
     }
     bau.tuer = [tuer, z + if art == Berghuette { 2.25 } else { 1.15 }];
     lampe(w, bau, V(tuer - 0.92, 2.42 + if art == Berghuette { sockel } else { 0. }, z + 0.231));
-    let schlot = V(-1.154, h + b * k * 0.5 + 0.791, -z * 0.57);
-    kamin(w, bau, schlot, 0.681);
+    let schlot = V(-1.154, h + b * k * 0.5 + 0.9, -z * 0.5);
+    kamin(w, bau, schlot, 0.84);
     match art {
         Bauernhof => {
-            for r in [-1., 1.] {
-                let p = V(r * 2.351, h + 1.433, z + 0.026);
-                w.block(0.69, Brett, HOLZ, p, V(1.104, 1.346, 0.095));
-                for j in [-1., 1.] {
-                    w.block(0.961, Balken, EICHE, p + Y * j * 0.479 + Z * 0.067, V(1.11, 0.114, 0.081));
-                }
-            }
             heuhaufen(w, V(-0.74, 0., z + 0.91), 0.971);
             bau.platz("korn", V(-2.893, 0., z + 0.74), 0.);
             bau.platz("wolle", V(1., 0., z + 0.66), 0.);
@@ -100,6 +110,8 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
                     bank(w, p + Z * (j * 0.802), 2.245);
                 }
             }
+            haus::haengeturm(w, V(b / 2. - 0.52, 0., tiefe / 2. - 0.48), 0.98, sockel + 0.47, h + 2.3, 3., dach::dachton(s, c));
+            haus::haengeturm(w, V(0.52 - b / 2., 0., 0.48 - tiefe / 2.), 0.98, sockel + 0.47, h + 2.3, 3., dach::dachton(s, c));
             haus::vordach(w, 0., z, false);
             bau.platz("bier", V(3.135, 0.935, z + 0.993), 0.);
             bau.platz("wein", V(-3.135, 0.935, z + 0.993), 0.);
@@ -124,31 +136,47 @@ pub fn lampe(w: &mut Werk, bau: &mut Bau, p: V) {
 }
 pub fn schacht(w: &mut Werk, p: V, b: f32) {
     if !w.nah {
-        w.block(0.555, Bruchstein, STEIN, V(p.0, p.1 / 2., p.2), V(b, p.1, b));
+        w.block(0.555, Bruchstein, STEIN * 1.05, V(p.0, p.1 / 2., p.2), V(b, p.1, b));
         return;
     }
     for j in 0..4 {
         let h = p.1 * 0.25;
-        w.block(0.172 + j as f32 * 0.128, Bruchstein, STEIN, V(p.0, h * (j as f32 + 0.5), p.2), V(b, h, b));
+        w.block(0.172 + j as f32 * 0.128, Bruchstein, STEIN * 1.05, V(p.0, h * (j as f32 + 0.5), p.2), V(b, h, b));
     }
+    eckziegel(w, p, b);
 }
-pub fn kopf(w:&mut Werk,p:V,b:f32){
-    let ton=if b>0.7 { STEIN*0.71 } else { ROT*1.72 };
-    w.block(0.913, Ziegel, ton, p, V(b + 0.185, 0.165, b + 0.185));
-    if w.nah {
-        w.block(0.911, Bruchstein, STEIN*0.69, p-Y*0.269,V(b+0.094,0.095,b+0.094));
-        for u in [X,Z,-X,-Z] {
-            w.lokal(p,u,|w|{
-                w.block(0.918,Ziegel,ton*0.82,V(0.045,0.126,b*0.45),V(b*0.9,0.098,0.09));
-            });
+/// Brick and stone take turns at the corners of what stands in the open.
+pub fn eckziegel(w: &mut Werk, p: V, b: f32) {
+    let l = b * 0.4;
+    for i in 0..7 {
+        let y = p.1 - 0.34 - i as f32 * 0.32;
+        for x in [-1., 1.] {
+            for z in [-1., 1.] {
+                let c = if i % 2 == 0 { V(0.98, 0.33, 0.17) } else { STEIN * 1.3 } * w.los.zw(0.88, 1.12);
+                let d = if (i % 2 == 0) == (x * z > 0.) { V(l, 0.3, l * 0.68) } else { V(l * 0.68, 0.3, l) };
+                w.block(0.565, Bruchstein, c, V(p.0 + x * (b * 0.5 + 0.022 - d.0 * 0.5), y, p.2 + z * (b * 0.5 + 0.022 - d.2 * 0.5)), d);
+            }
         }
     }
 }
+/// A flared crown with iron round it and a pot of sheet metal under a hood.
+pub fn kopf(w: &mut Werk, p: V, b: f32) {
+    w.block(0.913, Bruchstein, STEIN * 1.25, p - Y * 0.06, V(b + 0.2, 0.17, b + 0.2));
+    let r = b * 0.36;
+    if !w.nah {
+        w.kranz(0.918, Eisen, METALL * 2.4, p, &[(r, 0.), (r * 0.86, 0.52), (0., 0.56)], 5);
+        return;
+    }
+    w.block(0.911, Bruchstein, STEIN, p - Y * 0.2, V(b + 0.1, 0.12, b + 0.1));
+    w.block(0.914, Eisen, METALL * 1.7, p - Y * 0.52, V(b + 0.075, 0.09, b + 0.075));
+    w.kranz(0.918, Eisen, METALL * 2.6, p, &[(r * 1.2, 0.02), (r, 0.1), (r * 0.86, 0.5), (r * 0.97, 0.53), (r * 0.97, 0.58), (r * 0.7, 0.58), (r * 0.7, 0.4)], 12);
+    w.kranz(0.92, Eisen, KUPFER, p, &[(r * 0.99, 0.2), (r * 1.02, 0.21), (r * 0.99, 0.29), (r * 0.93, 0.3)], 12);
+    w.kranz(0.919, Eisen, METALL * 0.3, p, &[(r * 0.72, 0.42), (0., 0.42)], 12);
+}
 pub fn kamin(w: &mut Werk, bau: &mut Bau, p: V, b: f32) {
     schacht(w, p, b);
-    kopf(w,p,b);
-    w.block(0.923, Eisen, METALL, p + Y * 0.081, V(b * 0.788, 0.012, b * 0.788));
-    bau.rauch.push((p + Y * 0.139).ort());
+    kopf(w, p, b);
+    bau.rauch.push((p + Y * 0.62).ort());
 }
 pub fn tisch(w: &mut Werk, p: V, b: f32) {
     for r in [-1., 1.] {

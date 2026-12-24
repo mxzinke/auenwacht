@@ -76,8 +76,8 @@ void fragment() {
 		// Melt darkens the lower course first. Each tile lip holds a ridge of powder.
 		float naht=smoothstep(.15,.256,UV2.y-uv.z);
 		float drift=texture(bild,vec3(ort.xz*.19,2.)).r;
-		float dist=length(ort.xz-kamin.xz)+.27*(drift-.55)+.18*naht;
-		weiss*=1.-kamin.y*(1.-smoothstep(.43,1.08,dist));
+		float dist=length(ort.xz-kamin.xz)+.12*(drift-.55);
+		weiss*=1.-.8*kamin.y*(1.-smoothstep(.34,.8,dist));
 		weiss*=clamp(.83+.12*naht+.15*drift,.79,1.);
 	}
 	farbe *= mix(1.0, 0.72, feucht * (1.0 - weiss));

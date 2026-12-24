@@ -50,8 +50,8 @@ pub const EICHE: V = V(0.49, 0.232, 0.119);
 pub const KALK: V = V(2.65, 2.1, 1.35);
 pub const ROT: V = V(0.279, 0.084, 0.048);
 // Tarred shingle in the sun: a warm brown.
-pub const GRAUHOLZ: V = V(0.8, 0.43, 0.215);
-pub const STEIN: V = V(1.02, 0.84, 0.66);
+pub const GRAUHOLZ: V = V(0.66, 0.315, 0.14);
+pub const STEIN: V = V(0.86, 0.66, 0.475);
 pub const BODEN: V = V(0.72, 0.49, 0.31);
 #[derive(Clone, Copy)]
 pub struct Los(pub u64);
@@ -89,6 +89,7 @@ impl Werk {
         let u = (p[1] - p[0]).eins();
         let normal = u.kreuz(p[2] - p[0]).eins();
         let v = normal.kreuz(u);
+        let flach = normal;
         for (i, &q) in p.iter().enumerate() {
             let normal = weich.get(i).copied().unwrap_or(normal);
             let ort = self.ursprung + self.achse * q.0 + Y * q.1 + self.achse.kreuz(Y) * q.2;
@@ -96,6 +97,8 @@ impl Werk {
             n.normale.push((self.achse * normal.0 + Y * normal.1 + self.achse.kreuz(Y) * normal.2).ort());
             // Do not rotate plaster or masonry with the tessellation.
             n.uv.push(match s {
+                // Unroll what is round.
+                Putz | Bruchstein if !weich.is_empty() && flach.1.abs() < 0.7 => [q.punkt(Y.kreuz(flach).eins()) + weg, q.1],
                 Putz => [q.0, q.1],
                 // Keep the weave continuous across adjacent cloth triangles.
                 Tuch if p.len() == 3 && normal.0.abs() > 0.72 => [q.2, q.1 * 1.14],
@@ -111,19 +114,12 @@ impl Werk {
             n.folge.push(f);
         }
         for j in 2..p.len() as u32 {
+            // At the tip of a cone corners fall together.
+            if (p[j as usize - 1] - p[0]).kreuz(p[j as usize] - p[0]).lang() < 1e-6 {
+                continue;
+            }
             n.index.extend([start, start + j - 1, start + j]);
         }
-    }
-    /// Lays the picture of the corners built last by hand.
-    pub fn bild(&mut self, s: Stoff, uv: &[[f32; 2]]) {
-        let paar = |a: Stoff| match a {
-            Eisen => Erde,
-            Pflanze => Tuch,
-            _ => a,
-        };
-        let n = &mut self.netze.iter_mut().find(|n| paar(n.stoff) == paar(s)).unwrap().uv;
-        let ab = n.len() - uv.len();
-        n[ab..].copy_from_slice(uv);
     }
     #[allow(clippy::too_many_arguments)]
     pub fn kasten(&mut self, f: f32, s: Stoff, c: V, m: V, x: V, y: V, z: V) {
@@ -241,7 +237,11 @@ impl Werk {
                 let (u, q) = (glatt(i, i.checked_sub(1)), glatt(i, Some(i + 1)));
                 let n = |v: V, k: V| v * k.0 + Y * k.1;
                 // The grain of staves runs upwards, each stave cut from another board.
-                let weg = if s == Brett { j as f32 * 0.37 } else { 0. };
+                let weg = match s {
+                    Brett => j as f32 * 0.37,
+                    Putz | Bruchstein => j as f32 * 2. * r.max(t) * (schritt * 0.5).sin() - m.punkt(Y.kreuz(spitz)),
+                    _ => 0.,
+                };
                 if t == 0. {
                     self.gebogen(f, s, farbe, &[o + a * r, o + b * r, p], &[n(na, u), n(nb, u), n(spitz, q)], 0.);
                 } else if r == 0. {

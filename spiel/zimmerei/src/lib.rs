@@ -280,7 +280,7 @@ mod tests {
                         }
                         let len = n.ort.len();
                         assert_eq!([n.normale.len(), n.uv.len(), n.farbe.len(), n.folge.len()], [len; 4]);
-                        assert!(n.ort.iter().flatten().chain(n.normale.iter().flatten()).chain(n.uv.iter().flatten()).chain(n.farbe.iter().flatten()).all(|x| x.is_finite()));
+                        assert!(n.ort.iter().flatten().chain(n.normale.iter().flatten()).chain(n.uv.iter().flatten()).chain(n.farbe.iter().flatten()).all(|x| x.is_finite()), "{art:?} {saat} {:?} {:?}", n.stoff, n.ort.iter().zip(&n.normale).zip(&n.folge).find(|((o, n), _)| !o.iter().chain(*n).all(|x| x.is_finite())));
                         assert!(n.farbe.iter().all(|c| (0.0..=1.0).contains(&c[3])));
                         assert_eq!(n.index.len() % 3, 0);
                         for e in n.index.as_chunks::<3>().0 {
@@ -316,10 +316,10 @@ mod tests {
                 for achse in [X, -X, Y, -Y, Z, -Z] {
                     let rand = |lod: &[Netz]| lod.iter().flat_map(|netz| &netz.ort).map(|&p| punkt(p).punkt(achse)).fold(f32::MIN, f32::max);
                     let abweichung = (rand(&bau.nah) - rand(&bau.fern)).abs();
-                    assert!(abweichung < 0.15, "{art:?} {achse:?} {abweichung}");
+                    assert!(abweichung < 0.15, "{art:?} {saat} {achse:?} {abweichung}");
                 }
                 if art == Wohnhaus {
-                    assert!(n <= 26000, "{saat} {n}");
+                    assert!(n <= 28000, "{saat} {n}");
                 }
                 if art == Burg {
                     assert!(n <= 100000);

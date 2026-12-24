@@ -1,7 +1,7 @@
 //! Thatch: thick bundles in clear courses, a rolled eave and a scalloped cap.
 use super::*;
 use dach::{Feld, QUER, zeitpunkt};
-pub const REET: V = V(1.42, 0.8, 0.27);
+pub const REET: V = V(1.02, 0.545, 0.185);
 /// The bundles lie on a thick bed of their own.
 const BETT: f32 = 0.15;
 

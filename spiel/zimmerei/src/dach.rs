@@ -21,7 +21,7 @@ pub fn zeitpunkt(i: i32, n: i32) -> f32 {
     BEGINN + (ENDE - BEGINN) * (1. - (i + 1) as f32 / n as f32)
 }
 pub fn dachton(s: Stoff, c: V) -> V {
-    if s == Ziegel { V(c.0 * 2.04, c.1 * 1.5, c.2 * 1.12) } else { c }
+    if s == Ziegel { V(c.0 * 2.55, c.1 * 1.62, c.2 * 1.15) } else { c }
 }
 pub fn dach(w: &mut Werk, b: f32, t: f32, h: f32, k: f32, s: Stoff, c: V) {
     Dach::neu(b, t, h, k).decke(w, s, c);
@@ -41,6 +41,7 @@ pub struct Dach {
     /// Where the sprockets start, measured from the ridge.
     fuss: f32,
     pub zierde: u8,
+    gaube: bool,
 }
 impl Dach {
     pub fn neu(b: f32, t: f32, h: f32, k: f32) -> Self {
@@ -57,7 +58,12 @@ impl Dach {
             auf: (0.034 * (t / 2. + ort)).min(0.19),
             fuss: b * 0.29,
             zierde: 9,
+            gaube: t < 1.,
         }
+    }
+    pub fn gaube(mut self) -> Self {
+        self.gaube = true;
+        self
     }
     pub fn weit(mut self, aus: f32, ort: f32) -> Self {
         (self.aus, self.ort) = (aus, ort);
@@ -127,7 +133,7 @@ impl Dach {
         let c = dachton(s, c);
         let (b, t, h, k) = (self.b, self.t, self.h, self.k);
         // Dormers bear on the main roof battens.
-        let gaube = t < 1.;
+        let gaube = self.gaube;
         let zeit = |f: f32| if gaube { 0.551 + (f - 0.44) * 0.141 } else { f };
         let linie = self.linie();
         let ganz = linie[8][2];
@@ -252,8 +258,8 @@ impl Dach {
             let m = p(ganz - 0.03, tief + 0.12, 0.);
             w.rund(zeit(0.543), Balken, ton * 1.1, m - Z * 0.055, m + Z * 0.085, 0.165);
         }
-        let dick = if s == Stroh { 0.2 } else if gross { 0.112 } else { 0.07 };
-        let hoch = LATTE + if s == Stroh { 0.11 } else { 0.022 };
+        let dick = if s == Stroh { 0.27 } else if gross { 0.112 } else { 0.07 };
+        let hoch = LATTE + if s == Stroh { -0.01 } else { 0.022 };
         let halb = |l: f32, d: f32, nah: bool| {
             let winkel: &[f32] = if nah { &[-0.5, 0.35, 1.2, 1.94, 2.8, 3.64] } else { &[-0.4, 1.57, 3.54] };
             let h = hoch + if nah { 0. } else { 0.02 };
@@ -264,7 +270,7 @@ impl Dach {
             w.zug_offen(0.914, s, c * 1.05, &rohr);
             return;
         }
-        let n = (ganz / if s == Stroh { 0.62 } else { 0.4 }).round() as i32;
+        let n = (ganz / if s == Stroh { 1.1 } else { 0.4 }).round() as i32;
         for i in 0..n {
             let e = ganz / n as f32;
             let l = i as f32 * e;
@@ -377,7 +383,7 @@ pub fn sorte(s: Stoff) -> Sorte {
 }
 /// No two tiles come out of the kiln alike, but they stay one family.
 pub fn tonwahl(s: Stoff, c: V, los: &mut Los) -> V {
-    let c = c * los.zw(0.8, 1.2);
+    let c = c * if s == Stroh { los.zw(0.87, 1.12) } else { los.zw(0.8, 1.2) };
     let z = los.zw(0., 1.);
     if c.2 > c.0 {
         return if z < 0.12 { V(c.0 * 1.7, c.1 * 1.25, c.2 * 0.95) } else if z < 0.3 { c * 0.8 } else { c };

@@ -49,7 +49,7 @@ pub fn plane(w: &Werk, bau: &mut Bau, aussen: V, first: f32, dach: &dach::Dach) 
     }
     // Use the braced end bay opposite any annex or dormer.
     let quer = if aussen.2 < 0. { X } else { Y.kreuz(aussen) };
-    let achse = first * 0.5 - 0.73;
+    let achse = first * 0.5 - 0.85;
     let blick = (-aussen.0).atan2(-aussen.2);
     // Keep the first course clear for the ladder rails.
     let bis = dach::ENDE;
@@ -82,7 +82,9 @@ pub fn plane(w: &Werk, bau: &mut Bau, aussen: V, first: f32, dach: &dach::Dach) 
                 }
             }
             let q = v(n.ort[d[2] as usize]);
-            if q.1 > p.1 - 0.035 {
+            // Neither the raked lips of the tiles nor the wide boards behind them are a place to kneel.
+            let lippe = (q - p).punkt(quer).abs() > 0.9 || (richtung.1 - dach.neigung(p.punkt(aussen)).cos()).abs() > 0.15;
+            if lippe || q.1 > p.1 - 0.035 {
                 continue;
             }
             let m = (p + q) * 0.5;
