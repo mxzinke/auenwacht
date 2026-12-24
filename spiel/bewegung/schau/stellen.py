@@ -9,7 +9,19 @@ from pathlib import Path
 
 aus = Path(__file__).parent / "ausgabe" / "dorf"
 aus.mkdir(parents=True, exist_ok=True)
-for gruppe in ("arbeit", "leute", "fest", "kampf", "spiess", "handel", "probe", "vogel"):
+for gruppe in (
+    "arbeit",
+    "leute",
+    "fest",
+    "kampf",
+    "spiess",
+    "handel",
+    "probe",
+    "vogel",
+    "wache",
+    "holz",
+    "brett",
+):
     welt = json.loads(Path(sys.argv[1]).read_text())
     leute = {m["id"]: m for m in welt["leute"]}
     bauten = {b["id"]: b for b in welt["bauten"]}
@@ -82,7 +94,7 @@ for gruppe in ("arbeit", "leute", "fest", "kampf", "spiess", "handel", "probe", 
         stelle(126, "Jubeln", -30.2, 34.9, pi)
         stelle(128, "Spielen", -32.2, 31.8, 0.0)
         stelle(21, "Spielen", -32.2, 33.1, pi)
-    if gruppe in ("kampf", "spiess"):
+    if gruppe in ("kampf", "spiess", "wache"):
         a = 35 if gruppe == "spiess" else 18
         b = 24
         stelle(
@@ -96,6 +108,23 @@ for gruppe in ("arbeit", "leute", "fest", "kampf", "spiess", "handel", "probe", 
             rolle={"Raeuber": 1} if gruppe == "spiess" else "Dorf",
         )
         stelle(b, "Stehen", -30.47, 32.95, pi, gegner=a, schlag=-9.0, leben=0.18)
+        if gruppe == "wache":
+            leute[a]["arbeit"] = 425
+    if gruppe in ("holz", "brett"):
+        ware, dauer, fach = ("Stamm", 1.8, 0) if gruppe == "holz" else ("Bretter", 1.2, 2)
+        bauten[340]["lager"][fach] = 3
+        stelle(
+            126,
+            "Heben",
+            -30.47,
+            32.4,
+            plan=[
+                {"Tu": ["Heben", dauer, {"Nimm": [{"Bau": 340}, ware, 1]}]},
+                {"Tu": ["Stehen", 0.92, "Nichts"]},
+                {"Tu": ["Ablegen", dauer, {"Gib": [{"Bau": 340}, ware, 1]}]},
+                {"Tu": ["Stehen", 30, "Nichts"]},
+            ],
+        )
     if gruppe == "handel":
         stelle(799, "Verkaufen", -35.792, 42.500, 2.12)
         stelle(231, "Kaufen", -34.513, 41.717, -1.02)
@@ -121,6 +150,9 @@ for gruppe in ("arbeit", "leute", "fest", "kampf", "spiess", "handel", "probe", 
 
 # Name, clip, neighbourhood, azimuth, elevation, distance, frames, height, optional x/z offset.
 proben = {
+    "wache": ["wache", [["stoss", "mann_kampf_stehen", -30.47, 31.6, -1.61, 0.3, 4.81, 43, 0.85, 0, 0.68]]],
+    "holz": ["holz", [["stamm", "frau_heben_schulter", -30.47, 32.4, -1.1, 0.29, 4.74, 62, 0.91]]],
+    "brett": ["brett", [["brett", "frau_heben_bretter", -30.47, 32.4, -1.26, 0.28, 4.43, 45, 0.85]]],
     "weg": [
         "hand",
         [
@@ -231,6 +263,7 @@ proben = {
         [["stoss", "mann_kampf_stehen", -30.47, 31.6, -1.61, 0.33, 4.93, 57, 0.83, 0, 0.67]],
     ],
     "verkauf": ["probe", [["handel", "frau_verkaufen", -35.82, 36.7, 2.61, 0.62, 3.54, 44, 1, 0.62, 0.35]]],
+    "flug": ["vogel", [["kraehe", "kraehe_*", -34, 34, 1.1, 0.19, 4.92, 53, 0.81]]],
     "vogel": [
         "vogel",
         [
