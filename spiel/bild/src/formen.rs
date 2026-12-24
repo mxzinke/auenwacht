@@ -206,7 +206,9 @@ pub fn schatten(netze: &[zimmerei::Netz], stoffe: &Stoffe) -> Gd<ArrayMesh> {
     for n in netze.iter().filter(|n| !n.index.is_empty()) {
         let start = ort.len() as i32;
         ort.extend(n.ort.iter().map(|p| Vector3::new(p[0], p[1], p[2])));
-        folge.extend(n.folge.iter().map(|&f| Vector2::new(f, 0.)));
+        // Plants throw no shadow while they are gone. The same share as in haus.gdshader.
+        let pflanze = |u: f32| if u >= 600. { (((u * 0.5 - 497.5) / 5.).floor() * 0.618 + 0.07).fract() } else { -1. };
+        folge.extend(n.folge.iter().zip(&n.uv).map(|(&f, uv)| Vector2::new(f, if n.stoff == zimmerei::Stoff::Tuch || n.stoff == zimmerei::Stoff::Pflanze { pflanze(uv[0]) } else { -1. })));
         index.extend(n.index.chunks_exact(3).flat_map(|d| [start + d[0] as i32, start + d[2] as i32, start + d[1] as i32]));
         if n.stoff == zimmerei::Stoff::Glas {
             index.extend(n.index.iter().map(|&i| start + i as i32));
@@ -256,8 +258,9 @@ impl Stoffe {
         shader.set_code(
             "shader_type spatial;
             instance uniform float fortschritt = 1.0;
+            instance uniform float bluete : instance_index(4) = 1.0;
             void vertex() {
-                if (UV2.x > fortschritt + 0.0005) VERTEX = vec3(0.0);
+                if (UV2.x > fortschritt + 0.0005 || UV2.y >= bluete) VERTEX = vec3(0.0);
             }",
         );
         let mut schatten = ShaderMaterial::new_gd();

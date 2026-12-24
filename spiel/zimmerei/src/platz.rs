@@ -160,11 +160,23 @@ fn pflaster(w: &mut Werk) {
     let (r0, breit) = (1.76, 0.58);
     let rot = [0, 6, 11];
     if !w.nah {
+        // The joints between the rings, barely darker.
+        for ring in 1..=12 {
+            let r = r0 + ring as f32 * breit;
+            for i in 0..30 {
+                let (a, b) = (TAU * i as f32 / 30., TAU * (i + 1) as f32 / 30.);
+                if pflasterrand(a).min(pflasterrand(b)) < r + 0.1 {
+                    continue;
+                }
+                let y = Y * (unten + 0.012);
+                w.flaeche(0.06, Erde, grund * 0.55, &[kreis(a) * (r - 0.045) + y, kreis(a) * r + y, kreis(b) * r + y, kreis(b) * (r - 0.045) + y]);
+            }
+        }
         for r in [r0 + 0.02, r0 + 6. * breit] {
             for i in 0..20 {
                 let (a, b) = (kreis(TAU * i as f32 / 20.), kreis(TAU * (i + 1) as f32 / 20.));
                 let y = Y * (unten + 0.012);
-                w.flaeche(0.06, Erde, V(1.1, 0.62, 0.38), &[a * r + y, a * (r + breit) + y, b * (r + breit) + y, b * r + y]);
+                w.flaeche(0.06, Erde, V(1., 0.5, 0.28), &[a * r + y, a * (r + breit - 0.05) + y, b * (r + breit - 0.05) + y, b * r + y]);
             }
         }
         return;
@@ -363,8 +375,13 @@ fn linde(w: &mut Werk, p: V) {
             w.brett(0.3, rinde, a, knie, 0.12);
             w.brett(0.31, rinde, knie, m + (m - knie) * 0.35, 0.075);
             if w.nah {
-                for s in [-1., 1.] {
-                    w.brett(0.32, rinde, knie, m + V(m.2 - p.2, 0.9, p.0 - m.0) * (0.5 * s), 0.05);
+                // Twigs all round, for the winter.
+                for k in 0..7 {
+                    let von = knie + (m - knie) * (0.35 + 0.12 * k as f32);
+                    let zu = m + kreis(k as f32 * 2.4 + i as f32) * 0.62 + Y * (0.15 + 0.13 * k as f32);
+                    let mitte = von + (zu - von) * 0.55 - Y * 0.07;
+                    w.brett(0.32, rinde, von, mitte, 0.045);
+                    w.brett(0.33, rinde, mitte, zu, 0.028);
                 }
             }
         }
