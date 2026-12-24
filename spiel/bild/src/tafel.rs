@@ -522,7 +522,7 @@ impl Tafel {
         for z in &mut self.zettel {
             z.1 -= dt;
         }
-        if let Some(v) = &mut self.vogt_sagt {
+        if let Some(v) = self.vogt_sagt.as_mut().filter(|_| s.blatt.is_none()) {
             v.1 -= dt;
         }
         if let Some((k, t)) = &mut self.ruf {
@@ -560,7 +560,7 @@ impl Tafel {
         self.uhr(welt, s);
         self.leiste(welt, s);
         self.seite(welt, s);
-        self.post(welt);
+        self.post(welt, s.blatt.is_some());
         self.eckkarte(welt, s);
         self.mitte(welt, s, gemessen);
     }
@@ -610,7 +610,11 @@ impl Tafel {
                     kopf.add_child(&w.bild(bild(ordner, name), 25., ""));
                     if b.soll != 1. {
                         let zahl = if b.soll > 1. { format!("{}/{}", b.ist, b.soll) } else { format!("{:.0}/{:.0} %", b.ist * 100., b.soll * 100.) };
-                        kopf.add_child(&w.text(&zahl, 15, true));
+                        if b.ist >= b.soll {
+                            kopf.add_child(&w.bild(bild("knopf", "ja"), 22., ""));
+                        } else {
+                            kopf.add_child(&w.text(&zahl, 15, true));
+                        }
                     }
                     sp.add_child(&kopf);
                     sp.add_child(&w.balken(b.ist / b.soll, if b.soll != 1. { 74. } else { 40. }, 9., Color::from_rgb(1., 0.95, 0.75)));
@@ -847,7 +851,7 @@ impl Tafel {
             Some(s.upcast())
         });
     }
-    fn post(&mut self, welt: &Welt) {
+    fn post(&mut self, welt: &Welt, blatt: bool) {
         let neu = (welt.gemeldet - self.gelesen).min(welt.meldungen.len() as u64);
         for k in 0..neu {
             self.zettel.push((welt.gemeldet - neu + k, 26.));
@@ -865,8 +869,10 @@ impl Tafel {
         let zuviel = self.zettel.len().saturating_sub(16);
         self.zettel.drain(..zuviel);
         let zettel = self.zettel.clone();
+        let spricht = self.vogt_sagt.is_some();
         self.vogt_sagt.take_if(|v| v.1 <= 0.);
-        let sagt = self.vogt_sagt.as_ref().map(|v| v.0.clone());
+        // Behind an open sheet he waits with his words.
+        let sagt = self.vogt_sagt.as_ref().filter(|_| !blatt).map(|v| v.0.clone());
         let w = self.werk.clone();
         let st = stempel(|h| {
             sagt.hash(h);
@@ -903,7 +909,7 @@ impl Tafel {
                     None => bund.push((m.clone(), 1)),
                 }
             }
-            for (m, mal) in bund.iter().take(6) {
+            for (m, mal) in bund.iter().take(if spricht { 4 } else { 6 }) {
                 let Some((ordner, name, mut wort, schlimm)) = texte::meldung(&m.was) else {
                     continue;
                 };
@@ -1668,7 +1674,7 @@ impl Werk {
                 v.add_child(&k);
                 r.add_child(&v);
                 if kerbe.is_some() && da > kerbe.unwrap_or(0) && zahlt > 0 {
-                    r.add_theme_stylebox_override("panel", &kasten("knopf_hell", 8.));
+                    r.add_theme_stylebox_override("panel", &kasten("knopf_hell", 16.));
                 } else if zahlt == 0 {
                     r.set_modulate(Color::from_rgba(1., 1., 1., 0.6));
                 }

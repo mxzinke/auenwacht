@@ -33,7 +33,8 @@ fn wetter(t: f32, jahr: f32, hoch: f32, morgen: bool) -> (Wetter, f32) {
     // Smooth fronts, also across midnight and on reload.
     let front = |h: f32| stufe(0.53, 0.94, (0.157 * h - 1.).sin() * 0.62 + (0.37 * h + 1.).cos() * 0.31 + (h * 0.888).sin() * 0.22);
     let regen = front(t);
-    let winter = stufe(0.68, 0.82, jahr) * stufe(1., 0.94, jahr);
+    // The great market still stands under coloured leaves, the first night of winter brings the snow.
+    let winter = stufe(0.742, 0.8, jahr) * stufe(1., 0.94, jahr);
     let nebel = if morgen { stufe(-0.4, 0.01, hoch) * stufe(0.56, 0.02, hoch) } else { 0. };
     let kraft = 0.6 + 0.24 * (t * 0.63).sin() + 1.4 * regen;
     let (z, x) = (t * 0.069).sin_cos();
