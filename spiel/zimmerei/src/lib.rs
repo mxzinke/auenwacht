@@ -1,0 +1,589 @@
+//! Buildings in metres. +Y up, +Z faces the street.
+mod baustelle;
+mod brunnen;
+mod burg;
+mod dach;
+mod dachdecker;
+mod dorf;
+mod fachwerk;
+mod fest;
+mod gewerbe;
+mod haus;
+mod hof;
+mod innenhof;
+mod lager;
+mod land;
+mod markt;
+mod muehle;
+mod platz;
+mod reet;
+pub mod schnee;
+mod spuren;
+mod turm;
+mod wehr;
+mod werk;
+mod zier;
+mod zunft;
+use Art::*;
+use Stoff::*;
+pub use dachdecker::{Dachdecker, Dachplatz, leiter};
+pub use markt::stand;
+pub use spuren::{Spur, spur};
+use werk::*;
+pub use zier::{Zier, ziere};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Stoff {
+    Balken,
+    Brett,
+    Putz,
+    Bruchstein,
+    Ziegel,
+    Schindel,
+    Stroh,
+    Glas,
+    Eisen,
+    Tuch,
+    Erde,
+    Pflanze,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Art {
+    Tor,
+    Mauer,
+    Vorposten,
+    Gaestekammer,
+    Keller,
+    Karrenschuppen,
+    Braukeller,
+    Schmiede,
+    Backstube,
+    Stollen,
+    Steinbruch,
+    Ochsenstall,
+    Weide,
+    Acker,
+    Salzerei,
+    Foerster,
+    Wachturm,
+    Taverne,
+    Marktplatz,
+    Handwerkerhaus,
+    Muehle,
+    Berghuette,
+    Bauernhof,
+    Wohnhaus,
+    Lager,
+    Forsthuette,
+    Holzfaeller,
+    Saege,
+    Uferhaus,
+    Fischer,
+    Burg,
+}
+impl Art {
+    pub const ALLE: [Art; 31] = [
+        Tor,
+        Mauer,
+        Vorposten,
+        Gaestekammer,
+        Keller,
+        Karrenschuppen,
+        Braukeller,
+        Schmiede,
+        Backstube,
+        Stollen,
+        Steinbruch,
+        Ochsenstall,
+        Weide,
+        Acker,
+        Salzerei,
+        Foerster,
+        Wachturm,
+        Taverne,
+        Marktplatz,
+        Handwerkerhaus,
+        Muehle,
+        Berghuette,
+        Bauernhof,
+        Wohnhaus,
+        Lager,
+        Forsthuette,
+        Holzfaeller,
+        Saege,
+        Uferhaus,
+        Fischer,
+        Burg,
+    ];
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Netz {
+    pub stoff: Stoff,
+    pub ort: Vec<[f32; 3]>,
+    pub normale: Vec<[f32; 3]>,
+    pub uv: Vec<[f32; 2]>,
+    /// Linear multipliers (may exceed 1), alpha is ambient occlusion.
+    pub farbe: Vec<[f32; 4]>,
+    pub folge: Vec<f32>,
+    /// Counterclockwise. Swap the last two indices for Godot ArrayMesh.
+    pub index: Vec<u32>,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Platz {
+    pub name: &'static str,
+    pub ort: [f32; 3],
+    pub blick: f32,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Dreh {
+    pub netz: Vec<Netz>,
+    pub ort: [f32; 3],
+    pub achse: [f32; 3],
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bau {
+    pub dachdecker: Option<Dachdecker>,
+    pub dreht: Vec<Dreh>,
+    pub nah: Vec<Netz>,
+    pub fern: Vec<Netz>,
+    pub mass: [f32; 2],
+    pub hoehe: f32,
+    pub tuer: [f32; 2],
+    pub plaetze: Vec<Platz>,
+    pub lichter: Vec<[f32; 3]>,
+    pub rauch: Vec<[f32; 3]>,
+    pub stufen: Vec<(f32, &'static str)>,
+}
+
+/// Stages above four use the city castle.
+pub fn burg_stufe(stufe: u8, saat: u64) -> Bau {
+    modell([26., 26.], Los(saat), |w, bau| burg::burg(w, bau, stufe.min(4)))
+}
+
+pub fn baue(art: Art, saat: u64) -> Bau {
+    let mut zufall = Los(saat);
+    let (b, t) = match art {
+        Tor => (5f32, 2.4f32),
+        Mauer => (4f32, 1.2f32),
+        Vorposten => (5f32, 5f32),
+        Gaestekammer => (5f32, 6f32),
+        Keller => (5f32, 5f32),
+        Karrenschuppen => (6f32, 6f32),
+        Braukeller => (5f32, 6f32),
+        Schmiede => (5f32, 6f32),
+        Backstube => (5f32, 5f32),
+        Stollen => (7f32, 8f32),
+        Steinbruch => (9f32, 9f32),
+        Ochsenstall => (5f32, 7f32),
+        Weide => (14f32, 14f32),
+        Acker => (12f32, 16f32),
+        Salzerei => (4f32, 5f32),
+        Foerster => (4f32, 4f32),
+        Wachturm => (5f32, 5f32),
+        Taverne => (10f32, 12f32),
+        Marktplatz => (18f32, 18f32),
+        Handwerkerhaus => (8f32, 10f32),
+        Muehle => (8f32, 8f32),
+        Berghuette => (7f32, 8f32),
+        Bauernhof => (9f32, 13f32),
+        Wohnhaus => (zufall.zw(6.1, 6.9), zufall.zw(8.1, 8.9)),
+        Lager => (8., 9.),
+        Forsthuette => (zufall.zw(5.9, 6.3), zufall.zw(5.95, 6.35)),
+        Holzfaeller => (zufall.zw(3.92, 4.05), 4.),
+        Saege => (zufall.zw(3.89, 4.05), 5.),
+        Uferhaus => (zufall.zw(4.9, 5.25), zufall.zw(5.86, 6.22)),
+        Fischer => (3., 7.),
+        Burg => (26., 26.),
+    };
+    modell([b, t], zufall, |w, bau| {
+        if matches!(art, Muehle | Steinbruch | Saege | Holzfaeller | Schmiede | Wachturm | Vorposten | Braukeller | Salzerei | Karrenschuppen | Backstube | Ochsenstall | Foerster)
+        {
+            platz::sockel(w, art, b, t);
+        } else if !matches!(art, Burg | Fischer | Marktplatz | Acker | Weide | Tor | Keller | Stollen) {
+            w.block(0.02, Erde, BODEN, V(0., -0.395, 0.), V(b - 0.06, 0.81, t - 0.06));
+        }
+        match art {
+            Wohnhaus | Forsthuette | Uferhaus | Gaestekammer => haus::haus(w, bau, art, (saat % 8) as u8),
+            Burg => burg::burg(w, bau, 2),
+            Lager | Holzfaeller | Saege | Fischer => hof::hof(w, bau, art),
+            Wachturm | Foerster | Salzerei | Acker | Weide | Ochsenstall => land::baue(w, bau, art),
+            Steinbruch | Stollen | Backstube | Schmiede | Braukeller | Karrenschuppen => gewerbe::baue(w, bau, art),
+            Keller | Vorposten | Mauer | Tor => wehr::baue(w, bau, art),
+            _ => dorf::baue(w, bau, art),
+        }
+        zunft::anbringen(w,art);
+    })
+}
+fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) -> Bau {
+    let fertige = |nah| {
+        let mut bau = Bau {
+            dachdecker: None,
+            dreht: vec![],
+            nah: vec![],
+            fern: vec![],
+            mass: [b, t],
+            hoehe: 0.,
+            tuer: [0., t / 2. + 0.7],
+            plaetze: vec![],
+            lichter: vec![],
+            rauch: vec![],
+            stufen: vec![
+                (0.02, "Grube"),
+                (0.07, "Sockel"),
+                (0.18, "Schwellen"),
+                (0.24, "Ständer"),
+                (0.34, "Riegel und Streben"),
+                (0.44, "Dachstuhl"),
+                (0.57, "Gefache"),
+                (0.72, "Dach"),
+                (0.93, "Ausbau"),
+            ],
+        };
+        let mut w = Werk { netze: vec![], nah, los: zufall, ursprung: X * 0., achse: X };
+        bauen(&mut w, &mut bau);
+        bau.nah = w.netze;
+        bau
+    };
+    let mut bau = fertige(true);
+    bau.fern = fertige(false).nah;
+    bau.hoehe = bau.nah.iter().flat_map(|n| &n.ort).map(|p| p[1]).fold(0., f32::max);
+    for rad in &bau.dreht {
+        for p in rad.netz.iter().flat_map(|n| &n.ort) {
+            let punkt = V(p[0], p[1], p[2]);
+            let achse = V(rad.achse[0], rad.achse[1], rad.achse[2]);
+            let mitte = achse * punkt.punkt(achse);
+            let ausschlag = (punkt - mitte).lang() * achse.kreuz(Y).lang();
+            bau.hoehe = bau.hoehe.max(rad.ort[1] + mitte.1 + ausschlag);
+        }
+    }
+    bau
+}
+impl Bau {
+    fn platz(&mut self, name: &'static str, ort: V, blick: f32) {
+        self.plaetze.push(Platz { name, ort: ort.ort(), blick });
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn punkt([x, y, z]: [f32; 3]) -> V {
+        V(x, y, z)
+    }
+    #[test]
+    fn netze() {
+        for art in Art::ALLE {
+            for saat in [0, 1, 42, 99, u64::MAX] {
+                let bau = baue(art, saat);
+                for lod in [&bau.nah, &bau.fern] {
+                    let mut ende = 0f32;
+                    for n in lod {
+                        for &[x, y, z] in &n.ort {
+                            assert!(x.abs() <= bau.mass[0] / 2. + 1.0 && z.abs() <= bau.mass[1] / 2. + 2.1 && (-0.801..=bau.hoehe + 0.01).contains(&y), "{art:?} {x} {y} {z}");
+                        }
+                        let len = n.ort.len();
+                        assert_eq!([n.normale.len(), n.uv.len(), n.farbe.len(), n.folge.len()], [len; 4]);
+                        assert!(n.ort.iter().flatten().chain(n.normale.iter().flatten()).chain(n.uv.iter().flatten()).chain(n.farbe.iter().flatten()).all(|x| x.is_finite()), "{art:?} {saat} {:?} {:?}", n.stoff, n.ort.iter().zip(&n.normale).zip(&n.folge).find(|((o, n), _)| !o.iter().chain(*n).all(|x| x.is_finite())));
+                        assert!(n.farbe.iter().all(|c| (0.0..=1.0).contains(&c[3])));
+                        assert_eq!(n.index.len() % 3, 0);
+                        for e in n.index.as_chunks::<3>().0 {
+                            let [a, b, c] = [e[0], e[1], e[2]].map(|i| punkt(n.ort[i as usize]));
+                            let normal = (b - a).kreuz(c - a).eins();
+                            for &i in e {
+                                let j = i as usize;
+                                // Round things bend their light.
+                                assert!(normal.punkt(punkt(n.normale[j])) > 0.6, "{art:?} {:?} {a:?} {b:?} {c:?}", n.stoff);
+                                let f = n.folge[j];
+                                assert!(f > 0. && f <= 1.);
+                                assert_eq!(f, n.folge[e[0] as usize]);
+                                if matches!(n.stoff, Ziegel | Schindel | Stroh) {
+                                    assert!(f >= 0.72);
+                                }
+                                ende = ende.max(f);
+                            }
+                        }
+                    }
+                    assert_eq!(ende, 1.);
+                }
+            }
+        }
+    }
+    #[test]
+    fn lod() {
+        let zahl = |netze: &[Netz]| netze.iter().map(|n| n.index.len() / 3).sum::<usize>();
+        for art in Art::ALLE {
+            for saat in 0..24 {
+                let bau = baue(art, saat);
+                let (n, f) = (zahl(&bau.nah), zahl(&bau.fern));
+                assert!(5 * f <= n, "{art:?} {saat} {n} {f}");
+                for achse in [X, -X, Y, -Y, Z, -Z] {
+                    let rand = |lod: &[Netz]| lod.iter().flat_map(|netz| &netz.ort).map(|&p| punkt(p).punkt(achse)).fold(f32::MIN, f32::max);
+                    let abweichung = (rand(&bau.nah) - rand(&bau.fern)).abs();
+                    assert!(abweichung < 0.15, "{art:?} {saat} {achse:?} {abweichung}");
+                }
+                if art == Wohnhaus {
+                    assert!(n <= 28000, "{saat} {n}");
+                }
+                if art == Burg {
+                    assert!(n <= 110000);
+                }
+            }
+        }
+    }
+    #[test]
+    fn dach_folgt_dem_dachstuhl() {
+        for art in Art::ALLE {
+            let bau = baue(art, 42);
+            for lod in [&bau.nah, &bau.fern] {
+                let deckung = lod.iter().filter(|n| matches!(n.stoff, Ziegel | Schindel | Stroh)).flat_map(|n| n.folge.iter().copied()).reduce(f32::min);
+                if deckung.is_none() {
+                    assert!(matches!(art, Fischer | Marktplatz | Acker | Steinbruch | Stollen | Keller | Mauer));
+                    continue;
+                }
+                let tragwerk = lod.iter().filter(|n| matches!(n.stoff, Balken | Brett)).flat_map(|n| n.folge.iter().copied()).filter(|f| (0.44..0.57).contains(f)).reduce(f32::max);
+                assert!(tragwerk.unwrap() < deckung.unwrap());
+            }
+        }
+    }
+
+    #[test]
+    fn plaetze() {
+        for (art, namen) in [
+            (Wohnhaus, &["holz"][..]),
+            (Lager, &["stamm", "brennholz", "bretter", "fisch", "kohl"]),
+            (Saege, &["bock", "stamm", "bretter"]),
+            (Holzfaeller, &["klotz", "stapel"]),
+            (Fischer, &["angeln", "korb"]),
+            (Burg, &["tor", "hof"]),
+        ] {
+            let bau = baue(art, 13);
+            for name in namen {
+                let anzahl = bau.plaetze.iter().filter(|p| p.name == *name).count();
+                assert!(anzahl >= if art == Lager { 2 } else { 1 });
+            }
+        }
+    }
+
+    #[test]
+    fn zier_und_fluegel() {
+        for art in Zier::ALLE {
+            for saat in 0..3 {
+                let b = ziere(art, saat);
+                let achsen = match art {
+                    Zier::Handkarren => 1,
+                    Zier::Ochsenkarren | Zier::Haendlerwagen => 2,
+                    _ => 0,
+                };
+                assert_eq!(b.dreht.len(), achsen);
+                for d in &b.dreht {
+                    assert_eq!(d.achse, X.ort());
+                    assert_eq!(d.ort[0], 0.);
+                    pruefe_teile(&d.netz);
+                    let radius = d.netz.iter().flat_map(|n| &n.ort).map(|p| p[1].hypot(p[2])).fold(0., f32::max);
+                    assert!((radius - d.ort[1]).abs() < 0.02);
+                }
+                let groesse = |netze: &[Netz]| netze.iter().map(|n| n.index.len()).sum::<usize>();
+                assert!(groesse(&b.fern) * 5 <= groesse(&b.nah), "{art:?} {} {}", groesse(&b.nah), groesse(&b.fern));
+                for lod in [&b.fern, &b.nah] {
+                    pruefe_teile(lod);
+                    assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));
+                }
+            }
+        }
+        let m = baue(Muehle, 42);
+        assert_eq!(m.dreht.len(), 1);
+        let d = &m.dreht[0];
+        assert_eq!(d.achse, Z.ort());
+        pruefe_teile(&d.netz);
+        for &[x, y, z] in d.netz.iter().flat_map(|n| &n.ort) {
+            assert!(d.ort[1] > x.hypot(y));
+            assert!(z + d.ort[2] > 3.95);
+        }
+    }
+    fn pruefe_teile(netz: &[Netz]) {
+        assert!(!netz.is_empty());
+        for n in netz {
+            assert!(n.farbe.iter().flatten().chain(n.uv.iter().flatten()).all(|x| x.is_finite()));
+            for &[a, b, c] in n.index.as_chunks::<3>().0 {
+                let [p, q, r] = [a, b, c].map(|i| punkt(n.ort[i as usize]));
+                let normal = (q - p).kreuz(r - p).eins();
+                for i in [a, b, c] {
+                    assert!(normal.punkt(punkt(n.normale[i as usize])) > 0.6, "{:?} {p:?} {q:?} {r:?}", n.stoff);
+                    let f = n.folge[i as usize];
+                    assert!(f > 0. && f <= 1. && f == n.folge[a as usize]);
+                }
+            }
+        }
+    }
+    #[test]
+    fn anschluss_und_durchfahrt() {
+        for lod in [baue(Mauer, 42).nah, baue(Mauer, 42).fern] {
+            let punkte: Vec<_> = lod.iter().flat_map(|n| &n.ort).collect();
+            for p in &punkte {
+                assert!(p[0].abs() <= 2.);
+                if p[0] == 2. {
+                    assert!(punkte.iter().any(|q| q[0] == -2. && q[1..] == p[1..]));
+                }
+            }
+        }
+        for lod in [baue(Tor, 42).nah, baue(Tor, 42).fern] {
+            for n in lod {
+                for e in n.index.as_chunks::<3>().0 {
+                    let p = e.map(|i| n.ort[i as usize]);
+                    assert!(p.iter().all(|v| v[0] > 1.13) || p.iter().all(|v| v[0] < -1.13) || p.iter().all(|v| v[1] > 2.64));
+                }
+            }
+        }
+    }
+    #[test]
+    fn burg_waechst_am_selben_ort() {
+        for saat in [0, 42, u64::MAX] {
+            let alt = baue(Burg, saat);
+            assert!(burg_stufe(2, saat) == alt);
+            let mut vorher = 0.;
+            for stufe in 0..5 {
+                let b = burg_stufe(stufe, saat);
+                assert_eq!((b.mass, b.tuer, &b.plaetze), (alt.mass, alt.tuer, &alt.plaetze));
+                assert!(b.hoehe > vorher);
+                for name in ["bretter", "stein", "brennholz", "stamm"] {
+                    let stellen: Vec<_> = b.plaetze.iter().filter(|p| p.name == name).collect();
+                    assert_eq!(stellen.len(), 2);
+                    for p in stellen {
+                        let [x, _, z] = p.ort;
+                        let breit = if matches!(name, "stamm" | "bretter") { 1.56 } else { 0.58 };
+                        assert!(x.abs() - breit > 1.45 && (x.abs() + breit).hypot(z + 0.52) < 11.88);
+                    }
+                }
+                vorher = b.hoehe;
+                let zahl = |netze: &[Netz]| netze.iter().map(|n| n.index.len() / 3).sum::<usize>();
+                assert!(zahl(&b.nah) <= 110000 && 5 * zahl(&b.fern) <= zahl(&b.nah), "{stufe} {} {}", zahl(&b.nah), zahl(&b.fern));
+                for lod in [&b.nah, &b.fern] {
+                    pruefe_teile(lod);
+                    assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));
+                    for n in lod {
+                        for e in n.index.as_chunks::<3>().0 {
+                            let p = e.map(|i| n.ort[i as usize]);
+                            assert!(
+                                p.iter().all(|v| v[0] > 1.45)
+                                    || p.iter().all(|v| v[0] < -1.45)
+                                    || p.iter().all(|v| v[2] < 4.5)
+                                    || p.iter().all(|v| v[1] <= 0.05)
+                                    || p.iter().all(|v| v[1] > 2.89),
+                                "{stufe}: {p:?}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn wagen_mit_deichsel_und_raedern() {
+        for art in [Zier::Handkarren, Zier::Ochsenkarren, Zier::Haendlerwagen] {
+            let bau = ziere(art, 42);
+            let rand = |achse: V| {
+                let statisch = bau.nah.iter().flat_map(|n| &n.ort).map(|&p| punkt(p).punkt(achse));
+                let rollend = bau.dreht.iter().flat_map(|d| {
+                    d.netz.iter().flat_map(|n| &n.ort).map(move |&p| {
+                        let v = punkt(p);
+                        // Include the tyre even when a spoke is horizontal.
+                        punkt(d.ort).punkt(achse) + v.0 * achse.0 + achse.2.abs() * v.1.hypot(v.2)
+                    })
+                });
+                statisch.chain(rollend).fold(f32::MIN, f32::max)
+            };
+            let (b, t) = (rand(X) + rand(-X), rand(Z) + rand(-Z));
+            println!("{art:?} {b:.4} × {t:.4} m");
+            assert!(t <= bau.mass[1] && b <= bau.mass[0] && t >= 1.8, "{art:?} {b} {t}");
+            if art == Zier::Handkarren {
+                assert!(t <= 2.2);
+            } else {
+                assert!(t <= 3.5);
+            }
+        }
+    }
+
+    #[test]
+    fn marktaufbau() {
+        let platz = baue(Marktplatz, 42);
+        assert_eq!(platz.plaetze.iter().filter(|p| p.name == "stand").count(), 6);
+        for p in &platz.plaetze {
+            let z = kreis(p.blick);
+            let x = Y.kreuz(z);
+            for &q in platz.nah.iter().flat_map(|n| &n.ort).filter(|q| q[1] > 0.36) {
+                let v = punkt(q) - punkt(p.ort);
+                let seite = v.punkt(x).abs();
+                let tief = v.punkt(z);
+                assert!(seite > 1.2 || tief.abs() > 0.9, "stand {q:?}");
+                // The stage centre is 6.8 m from the well, the front has steps.
+                assert!(seite > 2.34 || !(-2.87..=1.44).contains(&tief), "buehne {q:?}");
+            }
+        }
+        for i in 0..6 {
+            let b = stand(i, 42);
+            assert_eq!(b.mass, [2.4, 1.8]);
+            assert!(b == stand(i, 42));
+            assert_ne!(b.nah, stand((i + 1) % 6, 42).nah);
+            let anzahl = |netz: &[Netz]| netz.iter().map(|n| n.index.len()).sum::<usize>();
+            // The goods of the near stall are laid out by the game.
+            assert!(anzahl(&b.fern) * 5 <= anzahl(&b.nah) * 2);
+            for lod in [&b.nah, &b.fern] {
+                pruefe_teile(lod);
+                assert!(lod.len() <= 3);
+                let mut schritte = [false; 4];
+                for n in lod {
+                    for (&f, p) in n.folge.iter().zip(&n.ort) {
+                        let j = b.stufen.partition_point(|(start, _)| *start <= f) - 1;
+                        schritte[j] = true;
+                        if j == 0 {
+                            assert_eq!(n.stoff, Balken);
+                        }
+                        if j == 1 {
+                            assert!(p[1] < 1.1);
+                        }
+                        if j == 2 {
+                            assert_eq!(n.stoff, Tuch);
+                        }
+                        if j == 3 {
+                            assert!(p[1] > 0.85);
+                        }
+                    }
+                }
+                assert_eq!(schritte, [true; 4]);
+                assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));
+            }
+        }
+    }
+
+    #[test]
+    fn raeuberlager() {
+        for saat in 0..3 {
+            let zelt = ziere(Zier::Zelt, saat);
+            assert_eq!(zelt.mass, [2.6, 3.2]);
+            assert!(zelt == ziere(Zier::Zelt, saat + 3));
+            assert_ne!(zelt.hoehe, ziere(Zier::Zelt, saat + 1).hoehe);
+            let feuer = ziere(Zier::Lagerfeuer, saat);
+            assert_eq!((feuer.lichter.len(), feuer.rauch.len()), (1, 1));
+            assert!(feuer.rauch[0][1] > feuer.lichter[0][1]);
+            let bank = ziere(Zier::Sitzstamm, saat);
+            assert_eq!(bank.mass[0], 1.9);
+            for lod in [bank.nah, bank.fern] {
+                let hoehe = lod.iter().flat_map(|n| &n.ort).map(|p| p[1]).fold(0., f32::max);
+                assert!((hoehe - 0.51).abs() < 0.0001);
+            }
+            for art in [Zier::Zelt, Zier::Sitzstamm, Zier::Beutehaufen, Zier::Lagerfeuer] {
+                let b = ziere(art, saat);
+                for p in b.nah.iter().chain(&b.fern).flat_map(|n| &n.ort) {
+                    assert!(p[0].abs() <= b.mass[0] * 0.5 + 0.001 && p[2].abs() <= b.mass[1] * 0.5 + 0.001, "{art:?} {p:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn gleiche_saat() {
+        for art in Art::ALLE {
+            assert!(baue(art, 42) == baue(art, 42));
+        }
+    }
+}
