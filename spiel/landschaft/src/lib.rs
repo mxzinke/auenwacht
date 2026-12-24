@@ -22,6 +22,8 @@ pub enum Belag {
     Weide,
     Markt,
     Bruch,
+    /// The lane behind a wall. It leaves a brook its bed.
+    Gasse,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Flaeche {

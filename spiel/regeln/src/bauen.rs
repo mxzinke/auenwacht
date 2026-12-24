@@ -44,6 +44,8 @@ pub enum Art {
     Palas,
     Rundtuerme,
     Stadtburg,
+    /// Stands by itself at the corners of a wall.
+    Eckturm,
 }
 use Art::*;
 /// Metres around the middle of a wood in which axe and spade work.
@@ -80,7 +82,7 @@ pub struct Plan {
     pub weit: f32,
 }
 impl Art {
-    pub const ALLE: [Art; 36] = [
+    pub const ALLE: [Art; 37] = [
         Burg,
         Lager,
         Wohnhaus,
@@ -117,6 +119,7 @@ impl Art {
         Palas,
         Rundtuerme,
         Stadtburg,
+        Eckturm,
     ];
     /// What the castle gains with each rank.
     pub const BURG: [Art; 4] = [Bergfried, Palas, Rundtuerme, Stadtburg];
@@ -157,9 +160,10 @@ impl Art {
             Keller => p("Keller", [5., 5.], &[(Stein, 8), (Bretter, 2)], 200., 0, W::Keine, &[Lager, Taverne], 12.),
             Gaestekammer => p("Gästekammer", [5., 6.], &[(Stein, 3), (Stamm, 3), (Bretter, 6)], 240., 0, W::Keine, &[Taverne], 12.),
             Vorposten => p("Vorposten", [5., 5.], &[(Stamm, 5), (Bretter, 8)], 300., 0, W::Keine, &[], 0.),
-            Mauer => p("Mauer", [4., 1.2], &[(Stein, 2)], 60., 0, W::Keine, &[], 0.),
-            Tor => p("Tor", [5., 2.4], &[(Stein, 4), (Bretter, 3)], 160., 0, W::Keine, &[], 0.),
+            Mauer => p("Mauer", [5., 1.2], &[(Stamm, 1)], 26., 0, W::Keine, &[], 0.),
+            Tor => p("Tor", [4.4, 2.4], &[(Stamm, 2), (Bretter, 2)], 90., 0, W::Keine, &[], 0.),
             Weg => p("Weg", [4., 2.6], &[(Stein, 1)], 26., 0, W::Keine, &[], 0.),
+            Eckturm => p("Eckturm", [3.4, 3.4], &[(Stamm, 2), (Bretter, 1)], 70., 0, W::Keine, &[], 0.),
             Bergfried => p("Bergfried", [6., 4.], &[(Stein, 14), (Stamm, 4), (Bretter, 6)], 900., 0, W::Keine, &[], 0.),
             Palas => p("Palas", [6., 4.], &[(Stein, 28), (Stamm, 8), (Bretter, 14)], 1700., 0, W::Keine, &[], 0.),
             Rundtuerme => p("Rundtürme", [6., 4.], &[(Stein, 40), (Stamm, 8), (Bretter, 12)], 2200., 0, W::Keine, &[], 0.),
@@ -181,7 +185,7 @@ impl Art {
     }
     /// Built in rows with the mouse held down.
     pub fn reihe(self) -> bool {
-        matches!(self, Mauer | Tor | Weg)
+        matches!(self, Mauer | Tor | Weg | Eckturm)
     }
     pub fn lager(self) -> bool {
         matches!(self, Lager | Burg | Keller)
@@ -303,6 +307,8 @@ pub struct Bau {
     /// How far the castle has grown, 0 to 4.
     #[serde(default)]
     pub stufe: u8,
+    #[serde(default)]
+    pub wehr: Option<crate::ring::Wehr>,
 }
 impl Bau {
     pub fn fertig(&self) -> bool {
@@ -314,8 +320,10 @@ impl Bau {
         [self.ort[0] + p[0] * c + p[1] * s, self.ort[1] - p[0] * s + p[1] * c]
     }
     pub fn tuer(&self) -> Ort {
-        let m = self.art.plan().mass;
+        let m = self.mass();
         self.welt(match self.art {
+            // Loads for a wall are laid down on our side of it.
+            Mauer | Tor | Eckturm if self.wehr.is_some() => [0., -m[1] / 2. - 0.9],
             Marktplatz => [0., 2.8],
             Acker | Weide | Weg => [0., 0.],
             Fischer => [0., -m[1] / 2. - 0.6],
@@ -329,17 +337,31 @@ impl Bau {
             return false;
         }
         let (s, c) = self.dreh.sin_cos();
-        let m = self.art.plan().mass;
+        let m = self.mass();
         (d[0] * c - d[1] * s).abs() <= m[0] / 2. + rand && (d[0] * s + d[1] * c).abs() <= m[1] / 2. + rand
     }
+    /// A piece of wall is as long as it was drawn.
+    pub fn mass(&self) -> [f32; 2] {
+        let m = self.art.plan().mass;
+        match &self.wehr {
+            Some(w) if self.art != Eckturm => [abstand(w.a, w.b), m[1]],
+            _ => m,
+        }
+    }
+    pub fn kosten(&self) -> &'static [(Ware, u16)] {
+        crate::ring::kosten(self.art, self.stufe).map_or(self.art.plan().preis, |k| k.0)
+    }
+    pub fn muehe(&self) -> f32 {
+        crate::ring::kosten(self.art, self.stufe).map_or(self.art.plan().muehe, |k| k.1).max(1.)
+    }
     pub fn preis(&self) -> Vorrat {
-        Vorrat::von(self.art.plan().preis)
+        Vorrat::von(self.kosten())
     }
     /// How far the walls could rise with what lies here.
     pub fn deckel(&self) -> f32 {
         let (mut da, mut ganz) = (0, 0);
         let mut luecke = false;
-        for &(w, n) in self.art.plan().preis {
+        for &(w, n) in self.kosten() {
             ganz += n;
             let hier = (self.verbaut[w] + self.lager[w]).min(n);
             if !luecke {
@@ -354,7 +376,7 @@ impl Bau {
     }
     /// Puts into the walls what the progress has reached.
     pub(crate) fn verbauen(&mut self) -> Vorrat {
-        let plan = self.art.plan().preis;
+        let plan = self.kosten();
         let ganz: u16 = plan.iter().map(|p| p.1).sum();
         let mut soll = (self.fortschritt * ganz as f32 - 1e-3).ceil().max(0.) as u16;
         let mut weg = Vorrat::default();
@@ -412,7 +434,7 @@ impl Welt {
         let (w, t) = (plan.mass[0] / 2., plan.mass[1] / 2.);
         let weite = |m: [f32; 2]| m[0].hypot(m[1]) / 2.;
         // Only what stands near can be in the way; its garden reaches a little further.
-        let nahe: Vec<&Bau> = self.bauten.iter().filter(|b| abstand(b.ort, ort) < weite(plan.mass) + weite(b.art.plan().mass) + 10.).collect();
+        let nahe: Vec<&Bau> = self.bauten.iter().filter(|b| abstand(b.ort, ort) < weite(plan.mass) + weite(b.mass()) + 10.).collect();
         let zusatz = if art.anbau() || art.reihe() { 0.1 } else { 1.2 };
         let fuss = |p: Ort| -> Result<f32, Nein> {
             if Land::feld(p).is_none() {
@@ -473,7 +495,7 @@ impl Welt {
             Acker | Weide => 4.2,
             Steinbruch | Stollen | Fischer => 9.,
             Marktplatz => 2.8,
-            Mauer | Tor | Weg => 5.,
+            Mauer | Tor | Weg | Eckturm => 5.,
             _ => 1.9,
         };
         if hoch - tief > zuviel {
@@ -531,7 +553,7 @@ impl Welt {
         let plan = art.plan();
         let mut aus = Vec::new();
         for b in self.bauten.iter().filter(|b| plan.an.contains(&b.art) && b.fertig()) {
-            let m = b.art.plan().mass;
+            let m = b.mass();
             let [w, t] = plan.mass;
             let viertel = std::f32::consts::FRAC_PI_2;
             if art == Fischer {
@@ -592,6 +614,7 @@ impl Welt {
             kalt_bis: 0,
             lehre: None,
             stufe: 0,
+            wehr: None,
         }
     }
     /// The next part of the castle, if the rank allows it and nobody builds one.
@@ -623,6 +646,10 @@ impl Welt {
         let saat = (self.zufall.zahl() * 1e6) as u64;
         let schatz = (art == Stollen).then(|| self.ader_bei(ort).map(|a| self.adern[a].was)).flatten();
         let mut b = Bau { id, ort, dreh, an, saat, schatz, revier: ort, ..self.leer(art) };
+        if art.wehr() {
+            let l = if art == Eckturm { 0. } else { art.plan().mass[0] / 2. };
+            b.wehr = Some(crate::ring::Wehr { a: b.welt([-l, 0.]), b: b.welt([l, 0.]), ..crate::ring::Wehr::neu() });
+        }
         if fertig {
             b.fortschritt = 1.;
             b.verbaut = b.preis();
@@ -687,8 +714,13 @@ impl Welt {
     /// Fields that walls take away.
     pub(crate) fn waende(&self) -> Vec<bool> {
         let mut w = vec![false; N * N];
-        for b in self.bauten.iter().filter(|b| !b.art.offen() && (b.art != Mauer || b.fortschritt >= 1.)) {
-            wand(&mut w, b.ort, b.dreh, b.art.plan().mass, 0.15);
+        self.waende_haeuser(&mut w);
+        self.wehr_waende(&mut w);
+        w
+    }
+    pub(crate) fn waende_haeuser(&self, w: &mut [bool]) {
+        for b in self.bauten.iter().filter(|b| !b.art.offen() && !b.art.wehr()) {
+            wand(w, b.ort, b.dreh, b.art.plan().mass, 0.15);
         }
         // The well in the middle of the square.
         for b in self.bauten.iter().filter(|b| b.art == Marktplatz && b.fertig()) {
@@ -699,8 +731,7 @@ impl Welt {
                 }
             }
         }
-        self.hofwaende(&mut w);
-        w
+        self.hofwaende(w);
     }
     /// Hands that belong to a workplace.
     pub fn haende(&self, id: u32) -> usize {
@@ -729,10 +760,10 @@ impl Welt {
         let winterlich = matches!(self.jahreszeit(), 2 | 3);
         self.kerben[w as usize].unwrap_or(0) as u32
             + match w {
-                Stamm => 8 + h / 2,
+                Stamm => 8 + h / 2 + self.wehr_bedarf(Stamm),
                 Brennholz => h * if winterlich { 8 } else { 4 },
                 Bretter => 12 + h,
-                Stein => 14 + h / 2,
+                Stein => 14 + h / 2 + self.wehr_bedarf(Stein),
                 Korn => h * 12,
                 Mehl => 4 + h / 2,
                 Brot => 4 + h * 3 / 2,
@@ -756,7 +787,7 @@ impl Welt {
             if b.fortschritt < b.deckel() - 1e-3 || b.abriss {
                 return Lage::Bau;
             }
-            return b.art.plan().preis.iter().find(|p| b.fehlt(p.0) > 0).map_or(Lage::Bau, |p| Lage::WartetBau(p.0));
+            return b.kosten().iter().find(|p| b.fehlt(p.0) > 0).map_or(Lage::Bau, |p| Lage::WartetBau(p.0));
         }
         let plan = b.art.plan();
         if plan.haende == 0 {

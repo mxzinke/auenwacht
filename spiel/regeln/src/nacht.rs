@@ -117,7 +117,7 @@ impl Welt {
                     return;
                 }
                 let id = self.naechste;
-                self.banden.push(Bande { id, start: v.start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false, gestoert: vec![] });
+                self.banden.push(Bande { id, start: v.start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false, gestoert: vec![], tor: None, leiter: None });
                 let name = LANGFINGER[self.zufall.unter(LANGFINGER.len())];
                 let gesicht = 100 + self.zufall.unter(16) as u8;
                 self.mensch(name, Wer::Mann, 0, Rolle::Raeuber(id), v.start, gesicht);
@@ -137,7 +137,7 @@ impl Welt {
         let wachen = self.dorf().filter(|m| self.ist_wache(m)).count() as f32;
         self.vorhaben = self.ueberfall_heute(wachen).map(|koepfe| Vorhaben { start, koepfe });
         let seit = self.tag().saturating_sub(self.geschichte.letzter_dieb.max(4));
-        if self.vorhaben.is_none() && self.rang >= crate::wunsch::Rang::Hofdorf && seit >= 3 && self.verlockung() > 60. && self.zufall.zahl() < 0.5 / (1. + 0.12 * wachen) {
+        if self.vorhaben.is_none() && self.rang >= crate::wunsch::Rang::Hofdorf && seit >= 3 && self.verlockung() > 60. && self.zufall.zahl() < 0.5 * self.schutz(true) / (1. + 0.12 * wachen) {
             self.vorhaben = Some(Vorhaben { start, koepfe: 0 });
         }
     }
@@ -159,7 +159,7 @@ impl Welt {
         self.taten.iter().rev().find(|t| t.weg && t.bau == bau && self.tag() <= t.tag + 1)
     }
     pub(crate) fn schleichweg(&self, von: Ort, nach: Ort) -> Option<Vec<Ort>> {
-        let mut k = self.karte.clone();
+        let mut k = self.raeuberkarte().unwrap_or_else(|| self.karte.clone());
         // Clear cached daylight paths before adding the light of windows and lanterns.
         k.auffrischen(&self.land);
         for (o, r) in Nacht::neu(self).lichter {
@@ -185,11 +185,13 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort));
             return p;
         }
+        let hin = self.raeuberkarte().map(|k| k.von_hier(m.ort));
+        let kommt = |o: Ort| hin.as_ref().is_none_or(|h| self.karte.nah(o).is_some_and(|f| h[f]));
         let nacht = Nacht::neu(self);
         let beute = self
             .bauten
             .iter()
-            .filter(|x| x.fertig() && !matches!(x.art, Wohnhaus | Burg | Wachturm | Marktplatz))
+            .filter(|x| x.fertig() && !matches!(x.art, Wohnhaus | Burg | Wachturm | Marktplatz) && kommt(x.tuer()))
             .flat_map(|x| x.lager.paare().map(move |(w, _)| (x, w)))
             .map(|(x, w)| (self.uebrig(x, w), x, w))
             .filter(|x| x.0 > 0 && !matches!(x.2, Stamm | Stein | Brennholz | Bretter | Korn))
@@ -202,6 +204,10 @@ impl Welt {
             })
             .max_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, n, id, mitte, tuer, w)) = beute else {
+            if hin.is_some() && self.ring.zu {
+                self.vor_verschlossenem_tor(m, b, &mut p);
+                return p;
+            }
             p.push_back(Tun::Geh(b.start));
             p.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort));
             return p;

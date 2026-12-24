@@ -372,3 +372,34 @@ impl Land {
         }
     }
 }
+/// Runoff traced downhill: how broad a shallow brook is in each field. It is drawn, and it wets
+/// feet, but it stops nobody.
+pub fn rinnen(land: &Land) -> Vec<u8> {
+    let mut aus = vec![0; N * N];
+    let hoehe: Vec<_> = (0..N * N).map(|i| land.y(Land::ort(i))).collect();
+    let mut ordnung: Vec<_> = (0..N * N).collect();
+    ordnung.sort_unstable_by(|&a, &b| hoehe[b].total_cmp(&hoehe[a]));
+    let mut wasser = vec![0u32; N * N];
+    let mut bett = vec![0f32; N * N];
+    for i in ordnung {
+        if i < N || i >= N * N - N || i % N == 0 || i % N == N - 1 || hoehe[i] < 1.1 {
+            continue;
+        }
+        if hoehe[i] > 9. {
+            wasser[i] += 1;
+        }
+        if wasser[i] == 0 {
+            continue;
+        }
+        let nachbarn = [i - N - 1, i - N, i - N + 1, i - 1, i + 1, i + N - 1, i + N, i + N + 1];
+        let j = nachbarn.into_iter().min_by(|&a, &b| hoehe[a].total_cmp(&hoehe[b])).unwrap();
+        // A spring widens step by step, no brook begins at full breadth.
+        bett[i] = ((wasser[i] as f32 - 34.) * 2.).clamp(0., bett[i] + 13.).min(172.);
+        if hoehe[j] < hoehe[i] {
+            wasser[j] += wasser[i];
+            bett[j] = bett[j].max(bett[i]);
+        }
+        aus[i] = bett[i] as u8;
+    }
+    aus
+}

@@ -126,7 +126,7 @@ impl Boden {
             grund,
         };
         if land.tal == 2 {
-            rinnen(land, &mut s.daten);
+            regeln::land::rinnen(land).into_iter().enumerate().for_each(|(i, b)| s.daten[i * 4 + 3] = b);
         }
         s.zeige(welt, true, 0.);
         s.binde(&mut erde);
@@ -388,7 +388,7 @@ impl Boden {
                     let (dx, dz) = (a.abs() - f.mass[0] * 0.5, (v * c + u * s).abs() - f.mass[1] * 0.5);
                     let abstand = if nr >= liste.len() {
                         dx.max(dz) - 0.25
-                    } else if f.art == Belag::Hof {
+                    } else if matches!(f.art, Belag::Hof | Belag::Gasse) {
                         let ecke = f.mass[0].min(f.mass[1]) * 0.37;
                         let (x, z) = (dx + ecke, dz + ecke);
                         let rand = regeln::land::rauschen(u * 1.17, v * 1.17, 19) - 0.5;
@@ -398,7 +398,8 @@ impl Boden {
                     };
                     let p = &mut d[(j * B + i) * 4..][..4];
                     let decke = ((0.45 - abstand) * 340.) as u8;
-                    if decke <= p[0] {
+                    let q = [i, j].map(|k| (k as f32 + 0.5) / R as f32 - 128.);
+                    if decke <= p[0] || f.art == Belag::Gasse && [[0.8, 0.], [-0.8, 0.], [0., 0.8], [0., -0.8]].iter().any(|d| self.rinne([q[0] + d[0], q[1] + d[1]])) {
                         continue;
                     }
                     let (beet, kies) = match f.art {
@@ -406,11 +407,11 @@ impl Boden {
                         Belag::Bruch => (0, 255),
                         Belag::Weide => (0, 0),
                         Belag::Markt => (0, 75),
-                        Belag::Hof => (0, 0),
+                        Belag::Hof | Belag::Gasse => (0, 0),
                     };
                     let rille = if beet > 0 {
                         ((0.5 + 0.5 * (a * std::f32::consts::TAU / 0.65).cos()) * 255.) as u8
-                    } else if f.art == Belag::Hof {
+                    } else if matches!(f.art, Belag::Hof | Belag::Gasse) {
                         ((1. - abstand.abs() * 1.62) * 168.) as u8
                     } else {
                         0
@@ -483,35 +484,6 @@ fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) {
             k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
             eltern.add_child(&k);
         }
-    }
-}
-
-// Trace runoff downhill to draw shallow streams without changing the simulation.
-fn rinnen(land: &Land, daten: &mut [u8]) {
-    let hoehe: Vec<_> = (0..N * N).map(|i| land.y(Land::ort(i))).collect();
-    let mut ordnung: Vec<_> = (0..N * N).collect();
-    ordnung.sort_unstable_by(|&a, &b| hoehe[b].total_cmp(&hoehe[a]));
-    let mut wasser = vec![0u32; N * N];
-    let mut bett = vec![0f32; N * N];
-    for i in ordnung {
-        if i < N || i >= N * N - N || i % N == 0 || i % N == N - 1 || hoehe[i] < 1.1 {
-            continue;
-        }
-        if hoehe[i] > 9. {
-            wasser[i] += 1;
-        }
-        if wasser[i] == 0 {
-            continue;
-        }
-        let nachbarn = [i - N - 1, i - N, i - N + 1, i - 1, i + 1, i + N - 1, i + N, i + N + 1];
-        let j = nachbarn.into_iter().min_by(|&a, &b| hoehe[a].total_cmp(&hoehe[b])).unwrap();
-        // A spring widens step by step, no brook begins at full breadth.
-        bett[i] = ((wasser[i] as f32 - 34.) * 2.).clamp(0., bett[i] + 13.).min(172.);
-        if hoehe[j] < hoehe[i] {
-            wasser[j] += wasser[i];
-            bett[j] = bett[j].max(bett[i]);
-        }
-        daten[i * 4 + 3] = bett[i] as u8;
     }
 }
 
@@ -630,7 +602,7 @@ mod tests {
     fn rinnen_liegen_nur_im_trockenen() {
         let land = Land::neu(44);
         let mut daten = vec![0; N * N * 4];
-        rinnen(&land, &mut daten);
+        regeln::land::rinnen(&land).into_iter().enumerate().for_each(|(i, b)| daten[i * 4 + 3] = b);
         let bett: Vec<_> = daten.chunks_exact(4).enumerate().filter(|(_, p)| p[3] > 90).collect();
         assert!(!bett.is_empty());
         assert!(bett.iter().all(|(i, _)| land.y(Land::ort(*i)) >= 1.1));

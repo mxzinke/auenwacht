@@ -119,6 +119,12 @@ pub enum Was {
     Schuerfer(String, bool),
     Fest,
     Neu(Art),
+    /// The ring is closed, for the first time in this stage.
+    Ring(u8),
+    /// A gate or a piece of palisade gives way.
+    Bruch(Art),
+    /// So many stood before the wall and went home.
+    Abgezogen(u16),
     Verdorben(Ware, u16),
     /// A dealer hands over what was ordered, and what it cost.
     Geliefert(Ware, u16, i32),
@@ -252,6 +258,22 @@ pub struct Welt {
     /// The site the player wants first.
     pub zuerst: Option<u32>,
     pub(crate) naechste: u32,
+    /// The stage the masons take the whole wall to.
+    #[serde(default)]
+    pub wehrziel: u8,
+    /// Walls came early, after the first bad night.
+    #[serde(default)]
+    pub wehr_frei: bool,
+    /// Counts the changes of old saves.
+    #[serde(default)]
+    pub(crate) fassung: u8,
+    #[serde(skip)]
+    pub ring: crate::ring::Ring,
+    /// Where a wall could go, until the next house changes that.
+    #[serde(skip)]
+    pub(crate) grund: std::sync::OnceLock<Vec<crate::ring::Grund>>,
+    #[serde(skip)]
+    pub(crate) baeche: std::sync::OnceLock<Vec<bool>>,
     #[serde(skip)]
     pub(crate) karte: Karte,
     #[serde(skip, default)]
@@ -288,6 +310,9 @@ pub struct Geschichte {
     /// The day the town got its letter, counted from one.
     #[serde(default)]
     pub frei: u32,
+    /// The ring was closed once.
+    #[serde(default)]
+    pub ring: bool,
 }
 pub const NAMEN_M: [&str; 40] = [
     "Konrad",
@@ -471,6 +496,12 @@ impl Welt {
             herren: Default::default(),
             zuerst: None,
             naechste: 0,
+            wehrziel: 0,
+            wehr_frei: false,
+            fassung: 1,
+            ring: Default::default(),
+            grund: Default::default(),
+            baeche: Default::default(),
             karte: Karte::default(),
             verkehr: Default::default(),
             gelaende_neu: true,
@@ -593,6 +624,10 @@ impl Welt {
             return Err("Spielstand unvollständig".into());
         }
         w.bauten.sort_by_key(|b| b.id);
+        if w.fassung == 0 {
+            w.fassung = 1;
+            w.alte_mauern();
+        }
         w.stuempfe_weg();
         // Squares from before anybody thought of levelling them.
         for id in w.bauten.iter().filter(|b| b.art == crate::Art::Marktplatz && b.fertig()).map(|b| b.id).collect::<Vec<_>>() {
@@ -751,6 +786,8 @@ impl Welt {
             return false;
         }
         match b.art {
+            // The post for the hole in the gate stays there.
+            Mauer | Tor | Eckturm => b.wehr.as_ref().is_none_or(|w| w.schaden <= 0.),
             Wachturm if w == Waffen => b.betrieb == crate::bauen::Betrieb::Steht,
             Marktplatz => !self.fuer_den_markt(w),
             Holzfaeller => w == Brennholz || w == Stamm && (b.betrieb == crate::bauen::Betrieb::Steht || b.lager[Stamm] > 1 || self.bestand(Brennholz) >= self.ziel(Brennholz)),
@@ -869,6 +906,7 @@ impl Welt {
     }
     pub(crate) fn hof_geaendert(&mut self) {
         self.baenke = None;
+        self.grund.take();
         self.waende_neu = true;
         self.gelaende_neu = true;
     }
@@ -884,6 +922,7 @@ impl Welt {
                 }
                 let alt = std::mem::take(&mut self.karte);
                 self.karte = Karte::neu(&self.land, &self.waende(), alt);
+                self.ring_pruefen();
             } else {
                 self.karte.auffrischen(&self.land);
             }
@@ -905,6 +944,7 @@ impl Welt {
         });
         let stunde = self.stunde();
         self.verkehr.erfasse(&self.leute);
+        self.tore_schritt(SCHRITT);
         for i in 0..self.leute.len() {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
             let m = &mut self.leute[i];
@@ -914,7 +954,7 @@ impl Welt {
                         let rennt = matches!(t, Tun::Renn(_));
                         let (vor, rest) = self.leute.split_at_mut(i);
                         let (m, nach) = rest.split_first_mut().unwrap();
-                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, vor, nach };
+                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor, nach };
                         m.seit += SCHRITT;
                         if Self::weitergehen(weg, m, rennt, SCHRITT, None, false) {
                             m.plan.pop_front();
@@ -970,6 +1010,7 @@ impl Welt {
             self.vorfall_sekunde();
             self.herren_sekunde();
             self.mehl_im_freien();
+            self.wehr_sekunde();
         }
         if jetzt.1 as u32 != vorher.1 as u32 {
             self.stundenschlag(jetzt.1 as u32);
@@ -986,7 +1027,11 @@ impl Welt {
                 self.verderben();
                 self.felder_wachsen();
             }
-            5 => self.zuzug(),
+            5 => {
+                self.zuzug();
+                self.arbeitspforte();
+            }
+            11 | 17 => self.arbeitspforte(),
             20 => self.abendessen(),
             _ => {}
         }
@@ -1032,10 +1077,15 @@ impl Welt {
     /// Somebody dies or leaves: what they carried stays.
     pub(crate) fn sterben(&mut self, id: u32, woran: Tod) {
         let Some(i) = self.leute.iter().position(|m| m.id == id) else { return };
-        let m = self.leute[i].clone();
-        if m.tot.is_some() {
+        if self.leute[i].tot.is_some() {
             return;
         }
+        if self.leute[i].hoch > 0. {
+            let mut m = std::mem::take(&mut self.leute[i]);
+            self.absprung(&mut m);
+            self.leute[i] = m;
+        }
+        let m = self.leute[i].clone();
         self.nachfolge(&m);
         let bahre = self.fall(&m);
         let ort = bahre.grab;
