@@ -135,6 +135,8 @@ pub struct Leute {
     buch: Buch,
     figuren: HashMap<u32, Figur>,
     pub schlaege: Vec<Schlag>,
+    /// Trunk and ladder on the shoulders of robbers.
+    traegt: [Option<Transform3D>; 2],
     umrissen: Option<(u32, Tracht)>,
 }
 /// One figure each of man, woman and child, with only its own movements.
@@ -305,7 +307,7 @@ impl Leute {
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
         let buch: Buch = serde_json::from_str(&text).unwrap_or_default();
         let (vorlagen, schrank, stoff) = vorlagen();
-        Self { wurzel, vorlagen, schrank, stoff, buch, figuren: HashMap::new(), schlaege: vec![], umrissen: None }
+        Self { wurzel, vorlagen, schrank, stoff, buch, figuren: HashMap::new(), schlaege: vec![], traegt: [None; 2], umrissen: None }
     }
     /// The parts for one person: body, head and, if the trade or the frost asks for it, hat and cape.
     fn stuecke(&self, m: &Mensch, t: &Tracht) -> Vec<String> {
@@ -501,6 +503,8 @@ impl Leute {
             }
         }
         let paare = tanzpaare(welt);
+        let traeger = welt.traeger();
+        self.traegt = [None; 2];
         let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
         for m in &welt.leute {
             let kleid = match m.rolle {
@@ -571,7 +575,7 @@ impl Leute {
                     x.cast::<MeshInstance3D>().set_transparency(blende);
                 }
             }
-            let sichtbar = m.drin.is_none() && blende < 1.;
+            let sichtbar = m.drin.is_none() && blende < 1. && !welt.verborgen(m);
             if sichtbar != f.sichtbar {
                 f.sichtbar = sichtbar;
                 f.knoten.set_visible(sichtbar);
@@ -608,12 +612,21 @@ impl Leute {
             if m.tot.is_some() {
                 gefecht::lage(f, m, welt, blut, anteil, &mut p, &mut blick, &self.buch);
             }
-            let oben = if Welt::oben(m) { klettern(f, m, welt, haeuser, dt * tempo) } else { Oben::Nein };
+            let wand = matches!(m.plan.front(), Some(Tun::Steig(..)));
+            let oben = if Welt::oben(m) && m.hoch <= 0. && !wand { klettern(f, m, welt, haeuser, dt * tempo) } else { Oben::Nein };
             if let (Some(g), true) = (&f.dach, oben != Oben::Nein) {
                 (p, blick) = (g.ort, g.blick);
             } else {
                 f.dach = None;
-                f.neigt = 0.;
+                f.neigt = match m.plan.front() {
+                    // The ladder on a wall leans less than the one on a roof.
+                    Some(Tun::Steig(z, auf)) => {
+                        let d = regeln::abstand(*z, m.ort);
+                        let ziel = if *auf { welt.gang_y(*z) } else { welt.land.y(*z) };
+                        if d > 0.15 { 72f32.to_radians() - (ziel - p.y).abs().atan2(d) } else { f.neigt }
+                    }
+                    _ => 0.,
+                };
             }
             let neigt = f.neigt;
             if f.lage != Some((p, blick, neigt)) {
@@ -638,8 +651,16 @@ impl Leute {
             } else {
                 Bank::Still
             };
+            let laedt = traeger.iter().position(|t| *t == Some(m.id)).filter(|_| m.gegner.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen));
             let paar = m.gefasst || m.hand.and_then(|k| welt.wer(k)).is_some_and(|k| k.gefasst);
             let (mut clip, mut haelt) = bewegung(m, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank);
+            if laedt.is_some() {
+                clip = format!("{art}_{}", if m.tempo > 0. { "gehen_schulter" } else { "halten_schulter" });
+                haelt = "stamm";
+            }
+            if m.haltung == Haltung::Ramme && welt.rammseite(m) {
+                clip = format!("{art}_rammen_2");
+            }
             if let Some(t) = paarplatz {
                 clip = format!("{art}_{}", t.clip);
             }
@@ -681,7 +702,7 @@ impl Leute {
                         if c.schleife && c.tempo <= 0. {
                             f.seit = if let Some(t) = paarplatz {
                                 t.seit % c.dauer
-                            } else if matches!(m.haltung, Haltung::Faellen | Haltung::Scheren) {
+                            } else if matches!(m.haltung, Haltung::Faellen | Haltung::Scheren | Haltung::Ramme) {
                                 m.seit % c.dauer
                             } else {
                                 (m.id * 37 % 100) as f32 / 100. * c.dauer * 0.3
@@ -717,7 +738,7 @@ impl Leute {
             // The feet keep pace with the ground.
             let lauf = if let Some(&(zeit, _)) = handel.get(&m.id) {
                 if zeit >= c.dauer - 0.01 { 0. } else { 1. }
-            } else if paarplatz.is_some() || matches!(m.haltung, Haltung::Umarmen | Haltung::Verbeugen | Haltung::Aufschrecken | Haltung::Staunen) || oben != Oben::Nein {
+            } else if paarplatz.is_some() || wand || matches!(m.haltung, Haltung::Ramme | Haltung::Umarmen | Haltung::Verbeugen | Haltung::Aufschrecken | Haltung::Staunen) || oben != Oben::Nein {
                 1.
             } else if matches!(m.haltung, Haltung::Heben | Haltung::Ablegen) {
                 match m.plan.front() {
@@ -753,6 +774,7 @@ impl Leute {
                     let mut ort = p;
                     let vor = Vector3::new(blick.sin(), 0., blick.cos());
                     match m.haltung {
+                        Haltung::Faellen if matches!(m.rolle, Rolle::Raeuber(_)) => ort += Vector3::UP * 0.9 + vor * 0.8,
                         Haltung::Faellen => {
                             let k = f.kerbe.get_or_insert_with(|| kerbe(&mut f.knoten));
                             let tiefe = (m.seit / 24.).clamp(0., 1.);
@@ -821,10 +843,18 @@ impl Leute {
                 }
             }
             geraetewechsel(f, haelt, c, clip_neu, dt * tempo);
+            if let Some(k) = laedt {
+                f.ding.hide();
+                let t = f.ding.get_global_transform();
+                self.traegt[k] = Some(t * Transform3D::new(Basis::IDENTITY, Vector3::new(-0.015, -0.1, -0.1)));
+            }
             if m.haltung == Haltung::Schuss && f.ding.is_visible() == (f.seit > LOSLASSEN) {
                 f.ding.set_visible(f.seit <= LOSLASSEN);
             }
         }
+    }
+    pub fn traeger(&self) -> [Option<Transform3D>; 2] {
+        self.traegt
     }
     pub fn blick(&self, id: u32) -> Option<f32> {
         self.figuren.get(&id).filter(|f| f.sichtbar).map(|f| f.knoten.get_rotation().y)
@@ -1090,11 +1120,15 @@ fn laut(m: &Mensch) -> &'static str {
         Haltung::Rufen => "ruf",
         Haltung::Jubeln => "jubel",
         Haltung::Kaufen => "muenze",
+        Haltung::Ramme => "ramme",
         _ => "",
     }
 }
 fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
     let boden = welt.land.y(m.ort) + welt.bretter(m.ort);
+    if m.hoch > 0. {
+        return boden + (welt.gang_y(m.ort) - boden) * m.hoch;
+    }
     // Feet and tools use the same level foundation, including on slopes; the rim blends into the ground.
     for b in welt
         .bauten
@@ -1217,6 +1251,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Gehen if dieb => "schleichen",
         Erwischt if m.traegt.is_some() => "erwischt",
         Erwischt => "getroffen",
+        Steigen if matches!(m.plan.front(), Some(Tun::Steig(..))) => "steigen",
         Steigen => "steigen_last",
         Absteigen => "absteigen",
         Decken if oben == Oben::Klettert => "steigen",
@@ -1279,6 +1314,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Tanzen => ["tanzen", "tanzen_2"][zwei as usize],
         Faellen => "faellen",
         Hacken => "hacken",
+        Ramme => "rammen",
         Saegen => "saegen",
         Haemmern => "haemmern",
         Schmieden => "schmieden",
@@ -1326,6 +1362,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         "huepfen" | "fangen" | "tanzen" => "spielen",
         "schieben" | "fuehren" | "krank" | "gehen_schulter" | "wachgang" | "tragen_eimer" => "gehen",
         "schmieden" => "haemmern",
+        "rammen" => "halten",
         "kneten" => "jaeten",
         _ => "stehen",
     };

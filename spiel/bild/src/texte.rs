@@ -42,13 +42,22 @@ pub fn wozu(a: Art) -> &'static str {
         Keller => "Kühl. Essen hält länger.",
         Gaestekammer => "Händler bleiben über Nacht.",
         Vorposten => "Macht Nachbarland zu deinem.",
-        Mauer => "Hält Räuber auf.",
+        Mauer => "Ein Ring ums Dorf. Erst aus Holz, dann aus Stein.",
+        Eckturm => "Damit die Mauer weiß, wo sie abbiegt.",
         Tor => "Ein Loch in der Mauer, aber mit Absicht.",
         Weg => "Auf Stein geht es sich schneller.",
         Bergfried => "Ein Turm aus Stein. Räuber mögen keine Türme.",
         Palas => "Ein Saal, eine Kapelle und tiefe Keller.",
         Rundtuerme => "Zwei Türme links und rechts vom Tor.",
         Stadtburg => "Damit die Nachbarn etwas zum Reden haben.",
+    }
+}
+/// What stands above the panel of a house.
+pub fn bauname(b: &regeln::bauen::Bau) -> &'static str {
+    match (b.art, b.steht_als()) {
+        (Art::Mauer, 0) => "Palisade",
+        (Art::Mauer, 2) => "Wehrgang",
+        (a, _) => a.name(),
     }
 }
 /// What the steward has to say when a new trade is open.
@@ -81,7 +90,8 @@ pub fn vogt(a: Art) -> &'static str {
         Braukeller => "Die Taverne ist trocken. Das ist kein Witz, das ist ein Notstand.",
         Vorposten => "Nebenan liegt Land herum und keiner räumt es auf. Ein Vorposten, und es ist unser.",
         Wachturm => "Volle Lager sprechen sich herum. Auch bei den Falschen. Ein Turm wäre gut.",
-        Mauer => "Eine Mauer sagt höflich: heute nicht.",
+        Mauer => "Die spazieren hier rein wie in eine Taverne. Zieh einen Zaun aus Pfählen ums Dorf! Ich hab dir schon einen Ring aufgemalt, klick nur auf den Kreis.",
+        Eckturm => "Ein Turm an jeder Ecke. Sonst zieht es.",
         Tor => "Ohne Tor kommt auch keiner mehr raus. Ich hab es ausprobiert.",
         Salzerei => "Fisch hält zwei Tage. Mit Salz hält er bis zum Winter, und keiner freut sich.",
         Keller => "Im Keller bleibt alles frisch. Der Weg hinunter ist steil, sagt mein Knie.",
@@ -119,7 +129,7 @@ pub fn meister(a: Art) -> &'static str {
         Braukeller => "Ich trinke nicht, ich probiere. Den ganzen Tag. Gebt mir einen Keller!",
         Vorposten => "Drüben wohnt keiner. Da widerspricht mir auch keiner. Lasst mich hin!",
         Wachturm => "Heut Nacht stand einer vor meinem Fenster. Es war mein Schatten. Aber was, wenn nicht?",
-        Mauer => "Mein Zaun hält nicht mal die Hühner auf. Können wir was aus Stein haben?",
+        Mauer => "Bei mir ist eingebrochen worden. Genommen haben sie nichts, aber sie haben aufgeräumt! Ich will Pfähle ums Dorf. Mit Spitzen.",
         Tor => "Ich steh gern irgendwo und frag, wer da ist. Dafür bräuchte ich ein Tor.",
         Salzerei => "Der Fisch von gestern hat mich heut gegrüßt. Wir sollten ihn einsalzen.",
         Keller => "Meine Milch steht jetzt von allein. Wir brauchen es kühler.",
@@ -169,7 +179,7 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
     let b = welt.bauten.iter().find(|b| !b.fertig() && !b.abriss && !b.art.reihe() && art.is_none_or(|a| a == b.art))?;
     let n = b.art.name();
     let nr = b.id as u64 + welt.tag() as u64;
-    let fehlt = b.art.plan().preis.iter().map(|&(w, _)| (w, b.fehlt(w))).find(|x| x.1 > 0);
+    let fehlt = b.kosten().iter().map(|&(w, _)| (w, b.fehlt(w))).find(|x| x.1 > 0);
     let (w, k) = fehlt.unwrap_or((Ware::Stamm, 0));
     let nacht = !welt.arbeitszeit();
     let t = if fehlt.is_some() && welt.bestand(w) == 0 {
@@ -569,6 +579,12 @@ pub fn meldung(w: &Was, ort: &str) -> Option<(&'static str, String, String, bool
         Was::Auftrag(h, _) => schlecht("grund", "wortbruch", format!("{} ist beleidigt", h.name())),
         Was::Frei => gut("rang", &s(regeln::wunsch::Rang::Stadt.name()), format!("{ort} ist freie Stadt!")),
         Was::Verdorben(x, n) => schlecht("ware", &s(x.name()), format!("{n} verdorben")),
+        Was::Ring(0) => gut("bau", "mauer", "Der Ring ist zu!".into()),
+        Was::Ring(1) => gut("bau", "mauer", "Ringsum Stein!".into()),
+        Was::Ring(_) => gut("bau", "mauer", "Ein Dach für die Wache!".into()),
+        Was::Bruch(Art::Tor) => schlecht("bau", "tor", "Das Tor ist hin!".into()),
+        Was::Bruch(_) => schlecht("bau", "mauer", "Ein Loch in der Mauer!".into()),
+        Was::Abgezogen(n) => gut("knopf", "wache", format!("{n} Räuber geben auf")),
         Was::Geliefert(x, n, t) => gut("ware", &s(x.name()), format!("+{n}  −{t} Taler")),
     }
 }

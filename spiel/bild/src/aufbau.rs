@@ -222,6 +222,10 @@ fn soll(welt: &Welt) -> Vec<(u64, Soll)> {
             her(4 << 40 | b.id as u64, Was::Zier(Zier::Geruest), b.saat, b.welt([0., -m[1] / 2. - 0.9]), b.dreh + std::f32::consts::PI, 14., 1.);
         }
     }
+    // Masons climb along the outside, the older stage keeps the inside.
+    for b in welt.bauten.iter().filter(|b| b.wehr.is_some() && b.stufe > 0 && b.fortschritt > 0.04 && b.fortschritt < 0.93 && !b.abriss) {
+        her(4 << 40 | b.id as u64, Was::Zier(Zier::Geruest), b.saat, b.welt([0., if b.art == Art::Mauer { 1.75 } else { 2.6 }]), b.dreh, 10., 1.);
+    }
     for b in welt.banden.iter().filter(|b| b.lager.is_some()) {
         let mut um = |nr: u64, z: Zier, w: f32, r: f32| {
             her(5 << 40 | (b.id as u64) << 4 | nr, Was::Zier(z), nr, [b.start[0] + r * w.sin(), b.start[1] + r * w.cos()], w + std::f32::consts::PI, 8., 1.)
