@@ -256,12 +256,11 @@ impl Welt {
                 continue;
             }
             let Some((von, ort, n)) = self.quelle(markt.ort, w, 1, Some(markt.id)) else { continue };
-            let (n, platz, blick, id) = (n.min(w.last()), s.platz, s.blick, markt.id);
+            let (n, id, (hier, dort)) = (n.min(w.last()), markt.id, self.griff(markt, w));
             self.hole(p, von, ort, w, n);
-            // Handed over from behind the boards.
-            let l = crate::abstand(platz, blick).max(0.1);
-            p.push_back(Tun::Geh([platz[0] + (platz[0] - blick[0]) / l * 1.1, platz[1] + (platz[1] - blick[1]) / l * 1.1]));
-            p.push_back(Tun::Schau(blick));
+            // Put down on the pile beside the stall.
+            p.push_back(Tun::Geh(hier));
+            p.push_back(Tun::Schau(dort));
             p.push_back(Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Gib(crate::welt::Stelle::Bau(id), w, n)));
             return true;
         }

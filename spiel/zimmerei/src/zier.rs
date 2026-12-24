@@ -112,7 +112,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Bank => [1.956, 0.528],
         Waescheleine => [4.64, 0.684],
         Bienenkorb => [0.909, 0.909],
-        Handkarren => [1.32, 2.15],
+        Handkarren => [1.32, 2.2],
         Ochsenkarren | Haendlerwagen => [1.95, 3.5],
         Ruderboot => [1.627, 4.664],
         Grabkreuz => [0.842, 0.392],

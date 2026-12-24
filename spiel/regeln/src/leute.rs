@@ -439,6 +439,18 @@ impl Welt {
                     m.plan.push_back(Tun::Tu(Haltung::Reden, 5., Wirkung::Nichts));
                     return;
                 }
+                // A stall has gone up or come down on the way: the pile lies elsewhere now.
+                if let (Haltung::Ablegen, Wirkung::Gib(Stelle::Bau(id), w, _)) = (h, wirkung)
+                    && m.haltung != h
+                    && let Some(b) = self.bau(id).filter(|b| b.art == Marktplatz && self.stapel(b, w).is_some())
+                    && let (hier, dort) = self.griff(b, w)
+                    && abstand(m.ort, dort) > 1.6
+                {
+                    m.plan.push_front(Tun::Schau(dort));
+                    m.plan.push_front(Tun::Geh(hier));
+                    m.seit = 0.;
+                    return;
+                }
                 // Nobody passes the time with his nose to a wall.
                 if m.haltung != h
                     && dauer > 4.

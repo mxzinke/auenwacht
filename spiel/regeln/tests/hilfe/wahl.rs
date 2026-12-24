@@ -132,7 +132,7 @@ impl Wahl {
             } else {
                 "Meister"
             };
-            self.warum = format!("{:?} bis {:?}, {}. Baustellen {:?}, {} Stämme, {} Bretter", w.rang, REIHE[w.offen], wartet, baut, w.bestand(Stamm), w.bestand(Bretter));
+            self.warum = format!("Geschichte: {} {:?}. {:?} bis {:?}, {}. Baustellen {:?}, {} Stämme, {} Bretter", w.vorfall_wartet(), w.vorfall.as_ref().map(|v| (v.was, v.stand)), w.rang, REIHE[w.offen], wartet, baut, w.bestand(Stamm), w.bestand(Bretter));
         }
 
         // A prospector can cross the border, even before the first mine.

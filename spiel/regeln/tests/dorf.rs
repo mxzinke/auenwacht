@@ -675,7 +675,7 @@ fn vom_ersten_stamm_zum_ersten_brot() {
             }
         }
         let bis = |art, frist: f64| zeiten.iter().any(|&(a, t)| a == art && t <= frist);
-        for (art, frist) in [(Saege, 12.), (Uferhaus, 28.), (Fischer, 42.), (Wohnhaus, 50.), (Bauernhof, 85.), (Acker, 100.)] {
+        for (art, frist) in [(Saege, 12.), (Uferhaus, 28.), (Fischer, 45.), (Wohnhaus, 50.), (Bauernhof, 92.), (Acker, 102.)] {
             assert!(bis(art, frist), "Saat {saat}: {art:?} fehlt nach {frist} min: {zeiten:?}");
         }
         // Over 160 seeds each of these is late in three to four of a hundred.

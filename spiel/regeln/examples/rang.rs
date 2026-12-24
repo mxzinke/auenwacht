@@ -20,6 +20,10 @@ fn main() {
                 let b: Vec<_> = w.bedingungen().iter().map(|b| format!("{} {:.2}/{}", b.was, b.ist, b.soll)).collect();
                 print!("{:?} {}  ", w.rang, b.join(" "));
             }
+            if w.stunde() as u32 == 4 && stunde != 4 {
+                let essen: u32 = w.bauten.iter().map(|b| b.lager.essen() as u32).sum();
+                print!("[leer {} {:?} essen {essen}] ", w.leere_haeuser(), w.zuzug_scheut());
+            }
             stunde = w.stunde() as u32;
         }
         println!("\n— Saat {saat}");

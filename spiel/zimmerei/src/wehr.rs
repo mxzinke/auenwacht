@@ -61,40 +61,57 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
         _ => unreachable!(),
     }
 }
-// A turf bank follows the vault at the portal and flattens towards the rear.
+// A turf bank follows the vault at the portal, flattens towards the rear and runs out into the meadow.
 fn boeschung(w: &mut Werk) {
-    let n = if w.nah { 20 } else { 6 };
-    let m = if w.nah { 15 } else { 5 };
-    let punkt = |i: i32, j: i32| {
-        let u = i as f32 * 2. / n as f32 - 1.;
-        let v = j as f32 / m as f32;
-        let x = u * (2.43 + 0.065 * (7. * v + u).sin()) - 0.22 * (1. - v) * (1. - u.abs());
-        let z = -2.296 + 4.12 * v + 0.126 * (u * 6. + v * 3.).cos();
-        let k = (v * 1.17).min(1.);
-        let y = (3.08 - 0.77 * u.abs().powi(2)) * (1. - u.abs().powf(2.55)) * k * k * (3. - 2. * k);
-        V(x, y - 0.112 + (6. * u + 8. * v).sin() * 0.105 + 0.043 * (u * 23. - v * 13.).cos(), z)
+    let (n, m) = if w.nah { (26, 20) } else { (10, 8) };
+    let ort = |u: f32, v: f32| {
+        let breit = 2.42 + 0.34 * (v * PI).sin();
+        let x = u * breit + 0.07 * (7. * v + 2. * u).sin();
+        let z = -2.45 + 4.27 * v + 0.1 * (u * 5. + v * 3.).cos();
+        let k = (v * 1.2).min(1.);
+        let rund = 1. - u.abs().powf(2.3);
+        let y = 3. * rund * k * k * (3. - 2. * k) - 0.26 * (1. - rund) - 0.26 * (1. - k);
+        V(x, y + 0.055 * (4.4 * u + 6. * v).sin() * rund, z)
     };
+    // Where it is steep one sees earth, the crown is bleached by the sun.
+    let farbe = |p: V, steil: f32| {
+        let t = (0.5 + 0.3 * (1.9 * p.0 + p.2).sin() + 0.2 * (4.7 * p.2 - p.0).cos()).clamp(0., 1.);
+        let gras = V(0.215, 0.322, 0.068) + V(0.1, 0.1, 0.02) * t;
+        let k = ((steil - 0.62) * 1.6).clamp(0., 0.42);
+        gras * (1. - k) + V(0.34, 0.255, 0.15) * k
+    };
+    let normale = |u: f32, v: f32| {
+        let e = 0.02;
+        (ort(u, v + e) + ort(u, v - e) * -1.).kreuz(ort(u + e, v) + ort(u - e, v) * -1.).eins()
+    };
+    let ecke = |i: i32, j: i32| (i as f32 * 2. / n as f32 - 1., j as f32 / m as f32);
     for j in 0..m {
         for i in 0..n {
-            let a = punkt(i, j);
-            let b = punkt(i, j + 1);
-            let c = punkt(i + 1, j + 1);
-            let d = punkt(i + 1, j);
-            let t = (0.5 + 0.32 * (2.36 * a.0 + a.2).sin() + 0.18 * (6. * a.2 - a.0).cos()).clamp(0., 1.);
-            let farbe = V(0.468, 0.574, 0.102) + V(0.321, 0.49, 0.038) * t;
-            for e in [[a, b, c], [a, c, d]] {
-                w.flaeche(0.594 + j as f32 * 0.109 / m as f32, Erde, farbe, &e);
+            let k = [ecke(i, j), ecke(i, j + 1), ecke(i + 1, j + 1), ecke(i + 1, j)];
+            let [a, b, c, d] = k.map(|(u, v)| ort(u, v));
+            let [na, nb, nc, nd] = k.map(|(u, v)| normale(u, v));
+            let (u, v) = ((k[0].0 + k[2].0) / 2., (k[0].1 + k[2].1) / 2.);
+            let ton = farbe(ort(u, v), 1. - normale(u, v).1);
+            let f = 0.594 + j as f32 * 0.109 / m as f32;
+            w.gebogen(f, Erde, ton, &[a, b, c], &[na, nb, nc], 0.);
+            w.gebogen(f, Erde, ton, &[a, c, d], &[na, nc, nd], 0.);
+            if !w.nah {
+                continue;
             }
-            if w.nah && w.los.zw(0., 1.) < 0.086 + 0.176 * t {
-                // Sample the actual triangles, including the steep sides.
+            for _ in 0..3 {
                 let (u, v) = (w.los.zw(0., 1.), w.los.zw(0., 1.));
                 let p = if u < v { a + (b - a) * (v - u) + (c - a) * u } else { a + (d - a) * (u - v) + (c - a) * v };
-                if p.1 > 0.041 && p.2 < 1.646 {
-                    let h = w.los.zw(0.083, 0.196);
-                    platz::gras(w, p - Y * 0.022, h);
+                let dicht = 0.42 + 0.3 * (p.0 * 2.7 + p.2 * 1.9).sin();
+                if p.1 > 0.03 && p.2 < 1.62 && w.los.zw(0., 1.) < dicht {
+                    let h = w.los.zw(0.1, 0.24 - 0.1 * (p.1 / 2.9).clamp(0., 1.));
+                    platz::gras(w, p - Y * 0.03, h);
                 }
             }
         }
+    }
+    // Stones that rolled down and stayed at the foot.
+    for (x, z, r) in [(-2.55, 0.9, 0.2), (2.62, 0.35, 0.16), (-2.35, -0.6, 0.13), (2.3, -1.5, 0.18)] {
+        platz::stein(w, V(x, -0.05, z), r, r * 1.2);
     }
 }
 /// Level of the walk on the free-standing wall.
