@@ -163,7 +163,7 @@ impl Dach {
                         w.flaeche(zeit(0.527), Brett, if hub < 0.1 { HOLZ * 0.62 } else { EICHE * 1.25 }, &ecken);
                     }
                     if paar[1] == 8 {
-                        w.flaeche(zeit(0.527), Balken, HOLZ * 0.8, &[p(e, q[0], 0.113), p(e, q[0], -0.03), p(e, q[1], -0.03), p(e, q[1], 0.113)]);
+                        w.flaeche(zeit(0.527), Balken, EICHE * 1.35, &[p(e, q[0], 0.113), p(e, q[0], -0.03), p(e, q[1], -0.03), p(e, q[1], 0.113)]);
                     }
                 }
             }
@@ -216,7 +216,7 @@ impl Dach {
         for q in quer(w.nah, self.b >= 4.5).windows(2) {
             let (a, b) = (r * q[1] * t, r * q[0] * t);
             let hoch = |q: f32| self.unter(x) + self.auf * 0.5 * q * q * (t / (t + self.ort)).powi(2);
-            w.flaeche(f, Brett, HOLZ * 0.7, &[V(r * x, self.h, b), V(r * x, hoch(q[0]), b), V(r * x, hoch(q[1]), a), V(r * x, self.h, a)]);
+            w.flaeche(f, Brett, HOLZ * 0.5, &[V(r * x, self.h, b), V(r * x, hoch(q[0]), b), V(r * x, hoch(q[1]), a), V(r * x, self.h, a)]);
         }
         let n = if w.nah { 3 } else { 1 };
         for z in [-1., 1.] {
@@ -243,7 +243,7 @@ impl Dach {
         let gross = self.b > 3.;
         let tief = if gross { -0.21 } else { -0.1 };
         let brett: Vec<_> = stufen.iter().map(|&l| [p(l, tief, -0.03), p(l, tief, 0.055), p(l, 0.16, 0.055), p(l, 0.16, -0.03)]).collect();
-        let ton = HOLZ * 0.92;
+        let ton = EICHE * 1.35;
         w.zug(zeit(0.54), Balken, ton, &brett, false);
         if w.nah && gross {
             let n = (ganz / 0.27).round() as i32;

@@ -118,8 +118,10 @@ impl Welt {
         let mut v = vec![(Preisgrund::Jahreszeit, self.saison(w))];
         if kauf {
             v.push((Preisgrund::Handel, -n.min(0) / self.stufe()));
-            // Snow lies on the long road.
-            v.push((Preisgrund::Weg, (self.jahreszeit() == 3 && matches!(w, Salz | Tuch | Wein | Waffen)) as i32));
+            // From far away: snow on the long road makes it dear, a firm main street for the ox makes it cheaper.
+            let weit = matches!(w, Salz | Tuch | Wein | Waffen | Eisen | Stein);
+            let schnee = self.jahreszeit() == 3 && !matches!(w, Eisen | Stein);
+            v.push((Preisgrund::Weg, weit as i32 * (schnee as i32 - (self.hauptstrasse_fest() >= 0.8) as i32)));
         } else {
             v.push((Preisgrund::Handel, -n.max(0) / self.stufe()));
             v.push((Preisgrund::Gesucht, if self.gesucht == Some((h.gast, w, self.tag())) { crate::nacht::DRINGEND } else { 0 }));

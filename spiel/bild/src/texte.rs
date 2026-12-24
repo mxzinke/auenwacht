@@ -322,7 +322,8 @@ pub fn preisgrund(g: regeln::markt::Preisgrund, n: i32) -> &'static str {
         (Handel, true) => "Viel ist nicht mehr da",
         (Handel, false) => "Davon hat er schon einiges",
         (Gesucht, _) => "Das braucht er dringend",
-        (Weg, _) => "Schnee auf der langen Straße",
+        (Weg, true) => "Schnee auf der langen Straße",
+        (Weg, false) => "Auf fester Straße kommt der Wagen leicht her",
     }
 }
 /// What a dealer has to say, whether one asks or not.
@@ -415,7 +416,7 @@ pub fn grund(g: Grund) -> &'static str {
 }
 pub const KIES: &str = "Trockene Schuhe für wenig Stein. Knirscht, wenn der Dieb kommt.";
 pub const PFLASTER: &str = "Hier rollt der Karren von allein. Fast. Der Regen läuft ab und der Vogt rutscht aus.";
-pub const HAUPTSTRASSE: &str = "Die Hauptstraße: vom Burgtor über den Markt zu Lager und Hafen";
+pub const HAUPTSTRASSE: &str = "Die Hauptstraße: vom Burgtor über den Markt zu Lager und Hafen. Händler verlangen dann weniger";
 /// Why just this shelf was robbed, and what helps against it.
 pub const VOLL: &str = "Das Regal platzt, das spricht sich herum. Ein zweites Lager verteilt die Versuchung.";
 pub const DUNKEL: &str = "Hier ist es nachts stockfinster. Ein Wachturm oder ein bewohntes Haus macht Licht.";

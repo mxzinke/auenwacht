@@ -46,7 +46,7 @@ impl V {
         [self.0, self.1, self.2]
     }
 }
-pub const EICHE: V = V(0.49, 0.232, 0.119);
+pub const EICHE: V = V(0.33, 0.150, 0.075);
 pub const KALK: V = V(2.65, 2.1, 1.35);
 pub const ROT: V = V(0.279, 0.084, 0.048);
 // Tarred shingle in the sun: a warm brown.
@@ -144,7 +144,7 @@ impl Werk {
 }
 pub const BLAU: V = V(0.18, 0.44, 0.77);
 pub const SCHIEFER: V = V(0.169, 0.239, 0.323);
-pub const HOLZ: V = V(1.09, 0.55, 0.24);
+pub const HOLZ: V = V(0.98, 0.46, 0.185);
 pub const KUPFER: V = V(0.95, 0.42, 0.13);
 pub const METALL: V = V(0.067, 0.046, 0.039);
 pub const FENSTER: V = V(0.036, 0.112, 0.198);
