@@ -1659,6 +1659,19 @@ impl Spiel {
             t.kamera.ist = t.kamera.soll;
             return;
         }
+        // uhr SEASON(0-3) HOUR [DAY 0-3]: forward to that moment without living through it.
+        if l[0] == "uhr" {
+            let tag = regeln::TAG as f64;
+            let jahr = tag * regeln::JAHRESZEIT as f64 * 4.;
+            let ziel = tag * (z(1) as f64 * regeln::JAHRESZEIT as f64 + z(3) as f64 + z(2) as f64 / 24.);
+            self.welt.zeit = (self.welt.zeit / jahr).floor() * jahr + jahr + ziel;
+            return;
+        }
+        // ohne: the picture alone.
+        if let ("ohne", Some(t)) = (l[0].as_str(), &mut self.teile) {
+            t.tafel.wurzel.set_modulate(Color::from_rgba(1., 1., 1., 0.));
+            return;
+        }
         let Some(t) = &self.teile else { return };
         let ort = match l[0].as_str() {
             "welt" => Some(t.kamera.knoten.unproject_position(Vector3::new(z(1), self.welt.land.y([z(1), z(2)]), z(2)))),
