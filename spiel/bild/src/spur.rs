@@ -1,6 +1,6 @@
 //! Plays back mouse work from a file, for tests: one order a line.
 //!   warte N | klick X Y | rechts X Y | zeiger X Y | zieh X Y X2 Y2 | dreh X Y X2 Y2 | rad N X Y
-//!   welt X Z (click on a spot of the valley) | haus NAME | knopf TEXT | bild FILE | tempo V | ende
+//!   welt X Z (click on a spot of the valley) | malt X Z X Z … (draws a line over these spots) | haus NAME | knopf TEXT | bild FILE | tempo V | ende
 //! For films: film (gliding, visible mouse) | still | ohne | los (the film begins) | fahrt SECONDS X Z TURN DISTANCE TILT [X Z TURN DISTANCE TILT …] | begleite WORD N (_ for a space) | bis WORD [@ X Z RADIUS] | vor SECONDS WORD [@ X Z RADIUS]
 use crate::kamera::Blick;
 use godot::classes::*;
@@ -89,6 +89,24 @@ impl Spur {
         for k in 1..=n + 5 {
             self.bewege(von.lerp(p, sanft((k as f32 / n as f32).min(1.))), Vector2::ZERO, MouseButtonMask::default());
         }
+    }
+    /// Draws a line with the button held down.
+    pub fn male(&mut self, punkte: &[Vector2]) {
+        let Some((&a, &e)) = punkte.first().zip(punkte.last()) else { return };
+        self.gleite(a);
+        self.taste(a, MouseButton::LEFT, true);
+        let (mut da, mut rest) = (a, 0.);
+        for p in punkte.windows(2) {
+            let l = p[0].distance_to(p[1]).max(0.1);
+            while rest < l {
+                let q = p[0].lerp(p[1], rest / l);
+                self.bewege(q, q - da, MouseButtonMask::LEFT);
+                (da, rest) = (q, rest + 9.);
+            }
+            rest -= l;
+        }
+        self.bewege(e, e - da, MouseButtonMask::LEFT);
+        self.taste(e, MouseButton::LEFT, false);
     }
     pub fn klick(&mut self, p: Vector2, b: MouseButton) {
         if self.film {

@@ -2330,6 +2330,11 @@ impl Spiel {
             return;
         }
         let Some(t) = &self.teile else { return };
+        if l[0] == "malt" {
+            let punkte: Vec<Vector2> = (0..l.len() / 2).map(|i| [z(2 * i + 1), z(2 * i + 2)]).map(|o| t.kamera.knoten.unproject_position(Vector3::new(o[0], self.welt.land.y(o), o[1]))).collect();
+            self.spur.as_mut().unwrap().male(&punkte);
+            return;
+        }
         let ort = match l[0].as_str() {
             "welt" => Some(t.kamera.knoten.unproject_position(Vector3::new(z(1), self.welt.land.y([z(1), z(2)]), z(2)))),
             "platz" => self.plaetze.first().map(|p| t.kamera.knoten.unproject_position(Vector3::new(p.0[0], self.welt.land.y(p.0), p.0[1]))),
