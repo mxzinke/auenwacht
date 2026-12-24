@@ -46,6 +46,7 @@ void vertex(){
     wolke=wolkenschatten(UV);
 }
 void fragment(){
+    SPECULAR=0.;
     vec2 du=dFdx(UV);
     vec2 dv=dFdy(UV);
     vec4 fleck=texture(feld,UV*.047);

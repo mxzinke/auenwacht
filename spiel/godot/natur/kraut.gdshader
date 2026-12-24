@@ -74,6 +74,7 @@ void vertex(){
     if (art!=3) VERTEX.y-=schnee*.45*h;
 }
 void fragment(){
+    SPECULAR=0.;
     vec4 f=texture(blatt,UV);
     vec3 c=f.rgb;
     if (art==1) {

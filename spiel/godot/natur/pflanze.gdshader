@@ -3,6 +3,7 @@ render_mode world_vertex_coords, cull_disabled, specular_disabled, diffuse_lambe
 #include "baum.gdshaderinc"
 global uniform float nass;
 void fragment() {
+    SPECULAR=0.;
     vec3 c=COLOR.rgb;
     float a=1.;
     vec3 n=FRONT_FACING ? NORMAL : -NORMAL;

@@ -23,6 +23,7 @@ void fragment() {
     ALBEDO=c;
     NORMAL_MAP=texture(relief,UV).rgb;
     ROUGHNESS=.88;
+    SPECULAR=0.;
     if(COLOR.a<.5) {
         // Hammered steel mirrors a bright sky above a dark horizon.
         vec3 beule=normalize(NORMAL+.05*sin(vec3(UV.y,UV.x,UV.y+UV.x)*620.));

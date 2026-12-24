@@ -4,7 +4,7 @@ render_mode cull_back;
 uniform sampler2DArray bild : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray bild_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray bild_r : hint_roughness_g, filter_linear_mipmap, repeat_enable;
-uniform float tiefe = 1.0;
+uniform float tiefe = 1.5;
 instance uniform float fortschritt = 1.0;
 instance uniform vec4 tonung = vec4(1.0, 1.0, 1.0, 0.0);
 instance uniform vec3 kamin : instance_index(3) = vec3(0.);

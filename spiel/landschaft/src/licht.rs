@@ -1,5 +1,5 @@
 use godot::classes::{
-    DirectionalLight3D, Environment, RenderingServer, WorldEnvironment, directional_light_3d::{ShadowMode, SkyMode}, environment as env, light_3d::Param,
+    DirectionalLight3D, Environment, MeshInstance3D, QuadMesh, RenderingServer, ShaderMaterial, WorldEnvironment, directional_light_3d::{ShadowMode, SkyMode}, environment as env, light_3d::Param,
     rendering_server::GlobalShaderParameterType as Typ,
 };
 use godot::prelude::*;
@@ -24,6 +24,8 @@ pub struct Licht {
     /// The bright sky and the ground across from the sun, so that no wall drowns in its own shade.
     gegen: Gd<DirectionalLight3D>,
     luft: Gd<Environment>,
+    himmel: Gd<ShaderMaterial>,
+    kanten: Gd<ShaderMaterial>,
 }
 
 fn stufe(a: f32, b: f32, x: f32) -> f32 {
@@ -69,11 +71,14 @@ impl Licht {
         let mut luft = Environment::new_gd();
         let mut kuppel = godot::classes::Sky::new_gd();
         kuppel.set_radiance_size(godot::classes::sky::RadianceSize::SIZE_32);
-        kuppel.set_material(&crate::stoff("himmel", &["windbild", "feld"]));
+        let himmelsstoff = crate::stoff("himmel", &["windbild", "feld"]);
+        kuppel.set_process_mode(godot::classes::sky::ProcessMode::INCREMENTAL);
+        kuppel.set_material(&himmelsstoff);
         luft.set_sky(&kuppel);
         luft.set_background(env::BgMode::SKY);
-        luft.set_ambient_source(env::AmbientSource::COLOR);
-        luft.set_reflection_source(env::ReflectionSource::DISABLED);
+        luft.set_ambient_source(env::AmbientSource::SKY);
+        luft.set_ambient_light_sky_contribution(1.);
+        luft.set_reflection_source(env::ReflectionSource::SKY);
         luft.set_tonemapper(env::ToneMapper::AGX);
         luft.set_adjustment_enabled(true);
         // Contact shade under eaves, bushes and people, a soft bloom around everything the sun hits.
@@ -105,7 +110,17 @@ impl Licht {
         gegen.set_param(Param::SPECULAR, 0.);
         gegen.set_sky_mode(SkyMode::LIGHT_ONLY);
         eltern.add_child(&gegen);
-        let mut s = Self { zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, niederschlag: 0., wetter: Wetter::default(), licht, gegen, luft };
+        // Drawn over the finished houses and people, before smoke and glass.
+        let mut flaeche = QuadMesh::new_gd();
+        flaeche.set_size(Vector2::new(2., 2.));
+        let mut kanten = crate::stoff("kanten", &[]);
+        kanten.set_render_priority(-128);
+        flaeche.set_material(&kanten);
+        let mut bild = MeshInstance3D::new_alloc();
+        bild.set_mesh(&flaeche);
+        bild.set_extra_cull_margin(16384.);
+        eltern.add_child(&bild);
+        let mut s = Self { himmel: himmelsstoff, kanten, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, niederschlag: 0., wetter: Wetter::default(), licht, gegen, luft };
         s.zeige(welt, 0.);
         s
     }
@@ -174,7 +189,7 @@ impl Licht {
         self.gegen.look_at_from_position((flach + Vector3::UP * probe("gh", 0.42)) * 10., Vector3::ZERO);
         let gt = v(probe("gr", 0.55), probe("gg", 0.7), probe("gb", 1.));
         self.gegen.set_color(farbe(gt.lerp(v(0.72, 0.50, 0.62), warm * tag)));
-        self.gegen.set_param(Param::ENERGY, (probe("ge", 0.85) * tag + 0.12 * mond) * (1. - 0.4 * wolken));
+        self.gegen.set_param(Param::ENERGY, (probe("ge", 0.85) * tag + probe("gm", 0.2) * mond) * (1. - 0.4 * wolken));
         // Keep skylight between the two direct light sources.
         let nacht = v(0.092, 0.122, 0.238) * (1. + 0.20 * nachglut + 0.32 * w.nass + 0.24 * wolken);
         let blau = v(0.300, 0.350, 0.500).lerp(v(0.330, 0.440, 0.620), morgen) * (0.98 + 0.31 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
@@ -185,6 +200,21 @@ impl Licht {
         luft.set_adjustment_saturation(probe("sat", 0.92).lerp(1.1, 1. - tag));
         luft.set_adjustment_contrast(probe("kon", 1.04).lerp(1.02, 1. - tag));
         luft.set_ambient_light_color(farbe(licht));
+        // The same amount of light as before, but it comes from somewhere: cool from above, warm back from the ground.
+        let grau = licht.dot(v(0.3, 0.55, 0.15));
+        let erde = v(1.12, 0.95, 0.66).lerp(v(0.95, 1., 1.1), winter).lerp(v(0.7, 0.9, 1.3), 1. - tag) * grau;
+        let strahlt = ton * energie * 0.3 * (1. - 0.55 * wolken);
+        for (name, wert) in [
+            ("oben", licht * probe("ho", 1.8)),
+            ("rand", licht * probe("hr", 1.)),
+            ("unten", erde * probe("hu", 0.36)),
+            ("schein", strahlt * probe("hs", 1.2)),
+        ] {
+            self.himmel.set_shader_parameter(name, &wert.to_variant());
+        }
+        for (name, sonst) in [("licht", 1.), ("fuge", 0.45), ("mondlicht", 1.9)] {
+            self.kanten.set_shader_parameter(name, &probe(name, sonst).to_variant());
+        }
         self.streulicht = licht;
         luft.set_ambient_light_energy(1.);
         luft.set_tonemap_exposure(probe("bel", 1.05));

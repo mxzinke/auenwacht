@@ -4,6 +4,11 @@ global uniform vec3 sonnenlicht;
 global uniform float regen;
 global uniform vec2 wind;
 uniform sampler2D windbild : repeat_enable,filter_linear_mipmap;
+// What the sky and the ground send back into the shade, from above, from the rim and from below.
+uniform vec3 oben=vec3(.4);
+uniform vec3 rand=vec3(.3);
+uniform vec3 unten=vec3(.15);
+uniform vec3 schein=vec3(0.);
 uniform sampler2D feld : repeat_enable,filter_linear_mipmap;
 // Billows of heaped cloud, flat below and round on top.
 float ballen(vec2 p,float h){
@@ -12,6 +17,15 @@ float ballen(vec2 p,float h){
     return smoothstep(.0,.05,h)*(gross*.75+rund*.62)-.55*smoothstep(.16,.62,h);
 }
 void sky(){
+    if (AT_CUBEMAP_PASS) {
+        float y=EYEDIR.y;
+        vec3 l=mix(rand,oben,smoothstep(.02,.75,y));
+        l=mix(l,unten,smoothstep(.02,-.35,y));
+        // The half of the sky where the sun or the moon stands is brighter, and so are the clouds.
+        l+=schein*pow(clamp(dot(EYEDIR,sonnenlicht)*.5+.5,0.,1.),5.)*smoothstep(-.25,.1,y);
+        l*=1.+.30*smoothstep(.45,.75,ballen(vec2(atan(EYEDIR.x,EYEDIR.z)/6.28318*2.,y*.62),max(y,0.)))*step(0.,y);
+        COLOR=l;
+    } else {
     float h=max(EYEDIR.y,0.);
     float d=clamp(dot(EYEDIR,sonnenlicht),0.,1.);
     float abend=1.-smoothstep(.07,.53,sonnenlicht.y);
@@ -37,4 +51,5 @@ void sky(){
     float west=pow(max(0.,-EYEDIR.x)*smoothstep(0.,.6,-sonnenlicht.x),5.)*(1.-smoothstep(.02,.42,h));
     COLOR+=vec3(.80,.28,.09)*west*(1.-smoothstep(.09,.43,sonnenlicht.y))*smoothstep(0.,.18,tageslicht);
     COLOR=mix(COLOR,vec3(.52,.55,.58)*(.06+tageslicht)*(.85+.3*w),regen*.8);
+    }
 }

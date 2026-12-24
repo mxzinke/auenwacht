@@ -14,6 +14,7 @@ void vertex(){
     ton=wiesenton(UV,textureLod(garten,UV/256.+.5,0.));
 }
 void fragment(){
+    SPECULAR=0.;
     vec3 n=normalize(flanke);
     vec4 k=texture(feld,UV*.047);
     vec3 halme=texture(wiese,UV*.148).rgb/HALME;

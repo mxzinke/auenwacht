@@ -29,6 +29,7 @@ void vertex(){
     flanke=NORMAL;
 }
 void fragment(){
+    SPECULAR=0.;
     vec3 n=normalize(FRONT_FACING ? NORMAL : -NORMAL);
     n=mat3(INV_VIEW_MATRIX)*n;
     vec3 stein=steinfarbe(ort,n,.55)*COLOR.rgb;
@@ -36,5 +37,5 @@ void fragment(){
     stein*=.62+.38*smoothstep(-.05,.45,ueber);
     NORMAL=mat3(VIEW_MATRIX)*n;
     ALBEDO=mond(mix(stein*(1.-nass*.26),vec3(.63,.69,.79),schnee*smoothstep(.30,.72,n.y+.12*rauh(ort))));
-    ROUGHNESS=1.;
+    ROUGHNESS=.97;
 }

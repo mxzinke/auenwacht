@@ -14,6 +14,7 @@ void vertex(){
     UV.y=dot(VERTEX.xz,normalize(MODEL_MATRIX[0].xz))*.48;
 }
 void fragment(){
+    SPECULAR=0.;
     vec3 rinde=COLOR.rgb*(.54+texture(borke,UV).r*1.5);
     float oben=(mat3(INV_VIEW_MATRIX)*NORMAL).y;
     ALBEDO=mond(mix(rinde,vec3(.63,.69,.79),smoothstep(.31,.87,oben)*schnee));

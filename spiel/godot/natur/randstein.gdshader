@@ -15,9 +15,10 @@ void vertex(){
     ueber=VERTEX.y-fuss.y;
 }
 void fragment(){
+    SPECULAR=0.;
     vec3 n=mat3(INV_VIEW_MATRIX)*normalize(NORMAL);
     vec3 stein=steinfarbe(ort*1.7,n,.35)*ton*1.12;
     stein*=.55+.45*smoothstep(.02,.11,ueber);
     ALBEDO=mond(mix(stein*(1.-nass*.30),vec3(.63,.69,.79),schnee*smoothstep(.40,.80,n.y+.2*rauh(ort))));
-    ROUGHNESS=1.;
+    ROUGHNESS=.97;
 }
