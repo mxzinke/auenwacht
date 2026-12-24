@@ -15,6 +15,7 @@ Version 0.7 ist ein Neubau und noch in Arbeit. Die alte Fassung für den Browser
 * **Das Dorf denkt mit.** Freie Stellen besetzt es selbst. Du bestimmst, wo gebaut wird und was wichtig ist.
 * **Das Land verrät etwas.** Schon vor dem ersten Spatenstich sieht man, wo Erz liegen könnte. Ob die Ader taugt, zeigt der Schürfer.
 * **Wege entstehen, wo man geht.** Aus dem Trampelpfad machst du eine Straße, wenn es sich lohnt.
+* **Die Stadt bekommt ihre Mauer.** Du ziehst den Ring mit der Maus. Erst stehen Palisaden, dann Stein und Wehrgang, nachts gehen die Tore zu.
 * **Ein Jahr hat Gewicht.** Der Winter braucht Holz und Vorrat, der Markttag bringt Händler, manche Nacht bringt Räuber.
 
 Das Spiel zeigt Kämpfe mit Blut. Im Menü lässt es sich abschalten.
