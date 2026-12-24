@@ -67,6 +67,9 @@ impl Wand {
     pub fn tuer(&self) -> Option<f32> {
         self.felder.iter().find(|f| f.art == Feld::Tuer).map(|f| f.mitte())
     }
+    pub fn fenster(&self) -> Option<f32> {
+        self.felder.iter().find(|f| f.art == Feld::Fenster).map(|f| f.mitte())
+    }
     pub fn stelle(&self, w: &mut Werk, giebel: bool, k: f32, s: Stoff, c: V, blumen: bool) {
         let a = self.rand;
         let ende = if giebel { a + 0.09 } else { a - 0.09 };
@@ -294,15 +297,17 @@ pub fn fenster(w: &mut Werk, x: f32, b: f32, h: f32, breite: f32, laden: bool, b
             let a = p + X * (breite * (j as f32 / 12. - 0.5)) + Y * 0.1 + Z * w.los.zw(-0.08, 0.095);
             let b = a + Y * w.los.zw(0.045, 0.23) + Z * w.los.zw(0.03, 0.14);
             let gruen = V(0.137, 0.297, 0.024) * w.los.zw(0.55, 1.34);
-            w.laub(a, b, gruen, 0.094);
-            if j % 3 != 0 {
-                w.laub(b - Y * 0.033, b + Y * 0.054, if j % 4 == 0 { V(1., 0.64, 0.04) } else { V(0.98, 0.095, 0.027) }, 0.056);
-            }
+            w.pflanze(j, |w| {
+                w.laub(a, b, gruen, 0.094);
+                if j % 3 != 0 {
+                    w.laub(b - Y * 0.033, b + Y * 0.054, if j % 4 == 0 { V(1., 0.64, 0.04) } else { V(0.98, 0.095, 0.027) }, 0.056);
+                }
+            });
         }
     }
 }
 impl Werk {
-    fn laub(&mut self, a: V, b: V, c: V, r: f32) {
+    pub fn laub(&mut self, a: V, b: V, c: V, r: f32) {
         let m = (a + b) * 0.5;
         let ring = [m + X * r, m - Z * r, m - X * r, m + Z * r];
         for i in 0..4 {

@@ -10,6 +10,7 @@ mod kamera;
 mod leute;
 mod messung;
 mod spur;
+mod spuren;
 mod tafel;
 mod texte;
 mod tiere;
@@ -411,7 +412,8 @@ impl INode3D for Spiel {
         t.wirkung.umfeld(&self.welt, &t.leute, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
         t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
         t.aufbau.zeige(&self.welt, &t.haeuser, abend, tempo, dt);
-        t.hoefe.zeige(&self.welt, &t.haeuser.stoffe, &t.tiere, &t.leute, abend, dt);
+        let regen = t.natur.wetter().regen;
+        t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, regen, dt);
         self.zeichne(&mut t);
         let stand = tafel::Stand2 {
             wahl: self.wahl,
@@ -1414,6 +1416,11 @@ impl Spiel {
         let Some(l) = self.spur.as_mut().and_then(|s| s.naechste()) else { return };
         let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
         let rest = l[1..].join(" ");
+        if let ("blick", Some(t)) = (l[0].as_str(), &mut self.teile) {
+            t.kamera.soll = kamera::Blick { x: z(1), z: z(2), dreh: z(3).to_radians(), weit: z(4), neig: z(5) };
+            t.kamera.ist = t.kamera.soll;
+            return;
+        }
         let Some(t) = &self.teile else { return };
         let ort = match l[0].as_str() {
             "welt" => Some(t.kamera.knoten.unproject_position(Vector3::new(z(1), self.welt.land.y([z(1), z(2)]), z(2)))),

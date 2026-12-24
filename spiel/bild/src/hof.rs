@@ -1,6 +1,6 @@
 //! Yards, carts and graves: everything that is neither house nor good.
 use crate::formen::{Stoffe, lage, netz, sicht};
-use crate::haeuser::{geraet, in_reihe, warenbild};
+use crate::haeuser::{Haeuser, geraet, in_reihe, warenbild};
 use crate::tiere::Tiere;
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::*;
@@ -9,13 +9,16 @@ use regeln::hof::{Stueck, Zeug};
 use regeln::leute::{Fuhre, Rolle};
 use regeln::{Art, Ort, Ware, Welt, abstand};
 use std::collections::HashMap;
-use zimmerei::{Netz, Zier, ziere};
+use crate::spuren::{Umstand, scheite, spuren};
+use zimmerei::{Netz, Spur, Zier, spur, ziere};
 
 const FERN: f32 = 38.;
 
 struct Hof {
     knoten: Gd<Node3D>,
     stand: u64,
+    /// The traces of the residents that went into this yard.
+    spur: u64,
     lampen: Vec<Gd<OmniLight3D>>,
     netze: Vec<Gd<MeshInstance3D>>,
     licht: f32,
@@ -33,6 +36,10 @@ struct Karren {
 pub struct Hoefe {
     wurzel: Gd<Node3D>,
     bau: HashMap<(Zier, u64), zimmerei::Bau>,
+    spuren: HashMap<(Spur, u64), zimmerei::Bau>,
+    /// Houses that are looked at next, a few per frame.
+    schau: Vec<u32>,
+    takt: f32,
     alle: HashMap<u32, Hof>,
     karren: HashMap<u32, Karren>,
     graeber: Option<(usize, Gd<MeshInstance3D>)>,
@@ -74,12 +81,21 @@ fn dazu(haufen: &mut Vec<Netz>, teile: &[Netz], t: Transform3D) {
         h.index.extend(n.index.iter().map(|i| i + v));
     }
 }
+fn abdruck(v: &[(Spur, Transform3D)], b: &regeln::bauen::Bau, um: Umstand) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::hash::DefaultHasher::new();
+    v.iter().for_each(|s| s.0.hash(&mut h));
+    if b.art == Art::Wohnhaus {
+        (scheite(b), um.waesche).hash(&mut h);
+    }
+    h.finish()
+}
 impl Hoefe {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Hoefe");
         eltern.add_child(&wurzel);
-        Self { wurzel, bau: HashMap::new(), alle: HashMap::new(), karren: HashMap::new(), graeber: None, stand: (0, 0, 0) }
+        Self { wurzel, bau: HashMap::new(), spuren: HashMap::new(), schau: vec![], takt: 0., alle: HashMap::new(), karren: HashMap::new(), graeber: None, stand: (0, 0, 0) }
     }
     fn stueck(&mut self, z: Zier, saat: u64) -> &zimmerei::Bau {
         self.bau.entry((z, saat % 3)).or_insert_with(|| ziere(z, saat % 3))
@@ -95,13 +111,29 @@ impl Hoefe {
         }
         v
     }
-    pub fn zeige(&mut self, welt: &Welt, stoffe: &Stoffe, tiere: &Tiere, leute: &crate::leute::Leute, abend: f32, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, tiere: &Tiere, leute: &crate::leute::Leute, abend: f32, regen: f32, dt: f32) {
         let fertig = welt.bauten.iter().filter(|b| b.fertig()).count();
+        let um = Umstand::neu(welt, regen);
         let stand = (welt.bauten.len(), fertig, welt.land.belag.iter().filter(|b| **b).count() as u32);
         if stand != self.stand {
             self.stand = stand;
-            self.baue(welt, stoffe);
+            self.baue(welt, haeuser, um, None);
         }
+        // One yard after the other, so that nobody notices the work.
+        self.takt -= dt;
+        if self.schau.is_empty() && self.takt <= 0. {
+            self.takt = 1.;
+            self.schau = self.alle.keys().copied().collect();
+        }
+        for _ in 0..4 {
+            let Some(id) = self.schau.pop() else { break };
+            let (Some(b), Some(h)) = (welt.bau(id), haeuser.alle.get(&id)) else { continue };
+            if self.alle.get(&id).is_some_and(|x| x.spur != abdruck(&spuren(welt, b, h, um), b, um)) {
+                self.baue(welt, haeuser, um, Some(id));
+                break;
+            }
+        }
+        let stoffe = &haeuser.stoffe;
         for h in self.alle.values_mut() {
             if (abend - h.licht).abs() > 0.02 {
                 h.licht = abend;
@@ -132,7 +164,7 @@ impl Hoefe {
         }
         self.fahren(welt, stoffe, tiere, leute, dt);
     }
-    fn baue(&mut self, welt: &Welt, stoffe: &Stoffe) {
+    fn baue(&mut self, welt: &Welt, haeuser: &mut Haeuser, um: Umstand, nur: Option<u32>) {
         use std::hash::{Hash, Hasher};
         self.alle.retain(|id, h| {
             let bleibt = welt.bau(*id).is_some_and(|b| b.fertig());
@@ -141,12 +173,16 @@ impl Hoefe {
             }
             bleibt
         });
-        for b in welt.bauten.iter().filter(|b| b.fertig()) {
+        let mut gestapelt = std::mem::take(&mut haeuser.gestapelt);
+        let stoffe = &haeuser.stoffe;
+        for b in welt.bauten.iter().filter(|b| b.fertig() && nur.is_none_or(|n| n == b.id)) {
             let v: Vec<Stueck> = welt.hof(b);
             let mut h = std::hash::DefaultHasher::new();
             v.iter().for_each(|s| (s.was, s.ort[0].to_bits(), s.ort[1].to_bits()).hash(&mut h));
             let neu = h.finish();
-            if self.alle.get(&b.id).is_some_and(|h| h.stand == neu) || v.is_empty() && !self.alle.contains_key(&b.id) && b.art != Art::Fischer {
+            let reste = haeuser.alle.get(&b.id).map_or(vec![], |h| spuren(welt, b, h, um));
+            let abdruck = abdruck(&reste, b, um);
+            if self.alle.get(&b.id).is_some_and(|h| h.stand == neu && h.spur == abdruck) || v.is_empty() && reste.is_empty() && !self.alle.contains_key(&b.id) && b.art != Art::Fischer {
                 continue;
             }
             if let Some(h) = self.alle.remove(&b.id) {
@@ -165,10 +201,29 @@ impl Hoefe {
                 let neigt = if matches!(s.was, Zeug::Flechtzaun | Zeug::Lattenzaun) { hang } else { 0. };
                 let mut t = zurueck * lage(s.ort, (y(m[0] / 2.) + y(-m[0] / 2.)) / 2. - 0.02, s.dreh);
                 t.basis = t.basis * Basis::from_axis_angle(Vector3::BACK, neigt);
-                let bau = self.stueck(z, b.saat + i as u64 / 3);
+                // The rack at a home shows what is in stock, the line is bare at night.
+                let ersatz = match s.was {
+                    Zeug::Holzstoss if b.art == Art::Wohnhaus => {
+                        gestapelt.insert(b.id);
+                        Some(Spur::Holz(scheite(b)))
+                    }
+                    Zeug::Waescheleine if !um.waesche => Some(Spur::Leine),
+                    _ => None,
+                };
+                let bau = match ersatz {
+                    Some(r) => self.rest(r, b.saat),
+                    None => self.stueck(z, b.saat + i as u64 / 3),
+                };
                 dazu(&mut nah, &bau.nah, t);
                 dazu(&mut fern, &bau.fern, t);
                 lichter.extend(bau.lichter.iter().map(|p| t * Vector3::new(p[0], p[1], p[2])));
+            }
+            for (s, t) in reste {
+                let bau = self.rest(s, b.saat);
+                // The yard hangs on the ground at its middle, the house a little above.
+                let t = zurueck * haeuser.alle[&b.id].lage * t;
+                dazu(&mut nah, &bau.nah, t);
+                dazu(&mut fern, &bau.fern, t);
             }
             if b.art == Art::Fischer {
                 // The boat rocks nowhere, it is tied to the stage.
@@ -184,8 +239,12 @@ impl Hoefe {
             let netze = self.paar(&mut k, &nah, &fern, stoffe);
             let lampen = lichter.into_iter().map(|p| crate::formen::lampe(&mut k, p, 7.5, false)).collect();
             self.wurzel.add_child(&k);
-            self.alle.insert(b.id, Hof { knoten: k, stand: neu, lampen, netze, licht: -1. });
+            self.alle.insert(b.id, Hof { knoten: k, stand: neu, spur: abdruck, lampen, netze, licht: -1. });
         }
+        haeuser.gestapelt = gestapelt;
+    }
+    fn rest(&mut self, s: Spur, saat: u64) -> &zimmerei::Bau {
+        self.spuren.entry((s, saat % 3)).or_insert_with(|| spur(s, saat % 3))
     }
     /// Carts: pushed by hand, or drawn behind an ox.
     fn fahren(&mut self, welt: &Welt, stoffe: &Stoffe, tiere: &Tiere, leute: &crate::leute::Leute, _dt: f32) {

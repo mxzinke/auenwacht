@@ -82,6 +82,32 @@ fn main() -> io::Result<()> {
     for i in 1..=2 {
         ausgabe(&format!("Marktstand{i}"), ziere(Zier::Marktstand, i))?;
     }
+    // All traces of the residents on one board.
+    use Spur::*;
+    let mut tafel = spur(Besen, 1);
+    tafel.nah.clear();
+    tafel.fern.clear();
+    for (i, s) in [
+        Kranz(0), Kranz(1), Kranz(2), Trauerflor, Kraeuter, Vernagelt, Kuebel(0), Kuebel(1), Kuebel(2), Kuerbisse, Besen, Schneeschippe, Spielzeug, Scherben, Holz(0), Holz(3), Holz(6),
+        Loeschtrog, Schleifstein, Hackklotz, Saegemehl, Reisig, Dauben, Muehlstein, Pflug, Salzkorb,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let b = spur(s, 1);
+        let hoch = if i < 6 { 1.4 } else { 0. };
+        let schieben = |mut n: Netz| {
+            for p in &mut n.ort {
+                p[0] += (i % 6) as f32 * 2.3 - 5.75;
+                p[1] += hoch;
+                p[2] += (i / 6) as f32 * 2. - 4.;
+            }
+            n
+        };
+        tafel.nah.extend(b.nah.into_iter().map(schieben));
+        tafel.fern.extend(b.fern.into_iter().map(schieben));
+    }
+    ausgabe("Spuren", tafel)?;
     for i in 0..8 {
         ausgabe(&format!("Saat{i}"), baue(Wohnhaus, i))?;
     }

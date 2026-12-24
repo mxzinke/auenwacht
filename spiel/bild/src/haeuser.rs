@@ -19,6 +19,7 @@ pub struct Haus {
     pub lage: Transform3D,
     fortschritt: f32,
     pub licht: f32,
+    bluete: f32,
     lampen: Vec<Gd<OmniLight3D>>,
     rauch: Vec<Gd<GpuParticles3D>>,
     raeder: Vec<(Gd<MeshInstance3D>, Vector3)>,
@@ -76,6 +77,8 @@ pub struct Haeuser {
     pub stoffe: Stoffe,
     formen: HashMap<(Art, u64), std::rc::Rc<Form>>,
     pub alle: HashMap<u32, Haus>,
+    /// Homes whose firewood stands in a rack beside the wall.
+    pub gestapelt: std::collections::HashSet<u32>,
     waren: Waren,
     rauchstoff: Gd<ShaderMaterial>,
     schneestoff: Gd<ShaderMaterial>,
@@ -225,6 +228,7 @@ impl Haeuser {
             alle: HashMap::new(),
             rauchstoff: r,
             schneestoff,
+            gestapelt: Default::default(),
             vorschau: None,
             takt: 0.,
         }
@@ -382,7 +386,7 @@ impl Haeuser {
                 self.wurzel.add_child(&k);
                 self.alle.insert(
                     b.id,
-                    Haus { knoten: k, teile, schnee, heizt: false, plan: f, lage: l, fortschritt: -1., licht: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter },
+                    Haus { knoten: k, teile, schnee, heizt: false, plan: f, lage: l, fortschritt: -1., licht: -1., bluete: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter },
                 );
             }
             let h = self.alle.get_mut(&b.id).unwrap();
@@ -431,6 +435,13 @@ impl Haeuser {
                     l.set_param(light_3d::Param::ENERGY, 4.25 * licht);
                 }
             }
+            let bluete = crate::spuren::bluete(welt, b);
+            if (bluete - h.bluete).abs() > 0.05 {
+                h.bluete = bluete;
+                for t in h.teile.iter_mut().take(1) {
+                    t.set_instance_shader_parameter("bluete", &bluete.to_variant());
+                }
+            }
             // Sails and wheels gather way slowly and run down slowly.
             if !h.raeder.is_empty() {
                 let soll = if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt >= 1.) as u8 as f32 };
@@ -477,7 +488,7 @@ impl Haeuser {
         self.takt -= dt;
         if self.takt <= 0. {
             self.takt = 0.2;
-            self.waren.zeige(welt, &self.alle);
+            self.waren.zeige(welt, &self.alle, &self.gestapelt);
         }
     }
     pub fn schornstein(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
@@ -656,7 +667,7 @@ impl Waren {
             .collect();
         Self { haufen, stand: 0 }
     }
-    fn zeige(&mut self, welt: &Welt, haeuser: &HashMap<u32, Haus>) {
+    fn zeige(&mut self, welt: &Welt, haeuser: &HashMap<u32, Haus>, gestapelt: &std::collections::HashSet<u32>) {
         use std::hash::{Hash, Hasher};
         let mut h = std::hash::DefaultHasher::new();
         for b in &welt.bauten {
@@ -675,6 +686,9 @@ impl Waren {
             let boden = haeuser.get(&b.id).filter(|_| !b.art.burgteil()).map(|x| x.lage).unwrap_or_else(|| lage(b.ort, welt.land.y(b.ort), b.dreh));
             let mut stelle = 0;
             for (w, n) in b.lager.paare() {
+                if w == Ware::Brennholz && gestapelt.contains(&b.id) && b.fertig() {
+                    continue;
+                }
                 let mut rest = n as usize;
                 let mut plaetze: Vec<([f32; 3], f32)> = haeuser
                     .get(&b.id)

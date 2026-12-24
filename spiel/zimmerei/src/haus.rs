@@ -1,5 +1,5 @@
 use super::*;
-use fachwerk::{TRAUFE, Wand};
+use fachwerk::{TRAUFE, UNTEN, Wand};
 
 pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     let [b, t] = bau.mass;
@@ -57,6 +57,11 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
         let wand = Wand::neu(l, i, if i % 2 == 0 { variante } else { links }).kniestock(knie);
         if let Some(x) = wand.tuer() {
             bau.tuer = [x, t / 2. + if sockel > 0. { 1.997 } else { 0.98 }];
+            // Where wreaths hang and boards are nailed.
+            bau.platz("schwelle", V(x, UNTEN + sockel, t / 2. - 0.04), 0.);
+            if let Some(f) = wand.fenster() {
+                bau.platz("scheibe", V(f, 2.12 + sockel, t / 2. - 0.06), 0.);
+            }
         }
         let (stoff, farbe) = if art == Wohnhaus && i == 0 && matches!(typ, 3 | 6) {
             (Bruchstein, V(0.523, 0.169, 0.079))

@@ -8,6 +8,8 @@ uniform float tiefe = 1.0;
 instance uniform float fortschritt = 1.0;
 instance uniform vec4 tonung = vec4(1.0, 1.0, 1.0, 0.0);
 instance uniform vec3 kamin : instance_index(3) = vec3(0.);
+// How many plants of a flower box are out.
+instance uniform float bluete : instance_index(4) = 1.;
 global uniform float schnee;
 varying vec3 ort;
 global uniform float nass;
@@ -30,7 +32,10 @@ vec3 wappen(vec2 uv) {
 }
 void vertex() {
 	ort=VERTEX;
-	if(UV2.y==6. && UV.x>=32.) {
+	if(UV2.y==6. && UV.x>=300.) {
+		// One plant of a flower box.
+		if(fract(floor((UV.x-497.5)/5.)*.618+.07)>=bluete) VERTEX=vec3(0.);
+	} else if(UV2.y==6. && UV.x>=32.) {
 		float u=UV.x-32.;
 		float kraft=clamp(length(wind),.22,1.5);
 		float a=u*9.3-3.5*TIME+UV.y*.82;
@@ -49,8 +54,10 @@ void vertex() {
 void fragment() {
 	vec3 uv = vec3(UV, floor(UV2.y + .5));
 	vec3 farbe = texture(bild, uv).rgb * COLOR.rgb * 3.0;
-	if (uv.z==6. && UV.x>=32.) farbe=texture(bild,uv).rgb*wappen(UV-vec2(32.,0.));
+	if (uv.z==6. && UV.x>=32. && UV.x<300.) farbe=texture(bild,uv).rgb*wappen(UV-vec2(32.,0.));
 	float weiss = schnee * smoothstep(0.35, 0.6, oben);
+	// Snow also bridges the short risers between the courses of a roof.
+	if (uv.z==4. || uv.z==5. || uv.z==8.) weiss=max(weiss,.72*schnee*smoothstep(-.75,-.2,oben));
 	if (weiss>.001 && (uv.z==4. || uv.z==5. || uv.z==8.)) {
 		// Melt darkens the lower course first. Each tile lip holds a ridge of powder.
 		float naht=smoothstep(.15,.256,UV2.y-uv.z);

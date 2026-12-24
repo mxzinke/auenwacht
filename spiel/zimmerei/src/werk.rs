@@ -178,6 +178,16 @@ impl Werk {
             bau.dreht.push(Dreh { netz: rad.netze, ort: ort.ort(), achse: achse.ort() });
         }
     }
+    /// Marks what is built inside as one plant of a flower box: the shader lets
+    /// it bloom, thin out and vanish with the seasons.
+    pub fn pflanze(&mut self, nr: usize, bauen: impl FnOnce(&mut Werk)) {
+        let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
+        let vorher = zahl(self);
+        bauen(self);
+        if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
+            n.uv[vorher..].iter_mut().for_each(|u| u[0] += 1000. + 10. * nr as f32);
+        }
+    }
     pub fn lokal(&mut self, ort: V, achse: V, bauen: impl FnOnce(&mut Werk)) {
         let (m, u) = (self.ursprung, self.achse);
         self.ursprung = m + u * ort.0 + Y * ort.1 + u.kreuz(Y) * ort.2;

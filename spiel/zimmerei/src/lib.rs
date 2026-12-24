@@ -16,6 +16,7 @@ mod markt;
 mod platz;
 mod reet;
 pub mod schnee;
+mod spuren;
 mod wehr;
 mod werk;
 mod zier;
@@ -24,6 +25,7 @@ use Art::*;
 use Stoff::*;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use markt::stand;
+pub use spuren::{Spur, spur};
 use werk::*;
 pub use zier::{Zier, ziere};
 

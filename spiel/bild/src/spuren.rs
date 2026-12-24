@@ -1,0 +1,111 @@
+//! What a house tells about the people in it: read from the state of the
+//! household, never invented.
+use crate::haeuser::Haus;
+use godot::prelude::*;
+use regeln::bauen::Bau;
+use regeln::leute::Wer;
+use regeln::{Art, Ware, Welt};
+use std::f32::consts::{FRAC_PI_2, PI};
+use zimmerei::Spur;
+
+/// The parts of the day and the weather that matter to all houses alike.
+#[derive(Clone, Copy, PartialEq, Hash)]
+pub struct Umstand {
+    pub jahreszeit: u32,
+    /// Dry daylight outside winter: the washing hangs out.
+    pub waesche: bool,
+}
+impl Umstand {
+    pub fn neu(welt: &Welt, regen: f32) -> Self {
+        let jahreszeit = welt.jahreszeit();
+        Self { jahreszeit, waesche: jahreszeit != 3 && regen < 0.1 && (8.5..17.5).contains(&welt.stunde()) }
+    }
+}
+/// How many of the plants in the flower boxes are out, 0 to 1.
+pub fn bluete(welt: &Welt, b: &Bau) -> f32 {
+    let jahr = [0.7, 1., 0.55, 0.][welt.jahreszeit() as usize % 4];
+    let laune = match b.art {
+        Art::Wohnhaus => welt.haushalte.iter().find(|h| h.haus == Some(b.id)).map_or(0., |h| if h.koffer || h.hunger >= 1. { 0. } else { (0.62 + h.laune * 0.6).clamp(0.12, 1.) }),
+        _ => 0.8,
+    };
+    jahr * laune
+}
+/// Rows of logs in the rack: one for every load that is really there.
+pub fn scheite(b: &Bau) -> u8 {
+    b.lager[Ware::Brennholz].min(6) as u8
+}
+pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Transform3D)> {
+    let mut v = vec![];
+    let plan = &haus.plan.bau;
+    let [w, t] = [plan.mass[0] / 2., plan.mass[1] / 2.];
+    let y0 = -haus.lage.origin.y;
+    // On the ground beside the house, whatever the slope does there.
+    let mut her = |s: Spur, x: f32, z: f32, dreh: f32| {
+        let o = haus.lage * Vector3::new(x, 0., z);
+        v.push((s, Transform3D::new(Basis::from_axis_angle(Vector3::UP, dreh), Vector3::new(x, welt.land.y([o.x, o.z]) + y0 - 0.01, z))));
+    };
+    let nr = b.saat / 11 + b.id as u64;
+    match b.art {
+        Art::Wohnhaus => {
+            let Some(h) = welt.haushalte.iter().find(|h| h.haus == Some(b.id)) else { return v };
+            let not = h.koffer || h.hunger >= 1. || h.kalt >= 1.5;
+            let trauer = h.trauer > 0.1;
+            let froh = h.laune > 0.15 && !not && !trauer;
+            let x = plan.tuer[0];
+            let aussen = x + x.signum() * 1.13;
+            let innen = x - x.signum() * 1.13;
+            her(if um.jahreszeit == 3 { Spur::Schneeschippe } else { Spur::Besen }, aussen.clamp(-w + 0.35, w - 0.35), t, 0.);
+            if froh {
+                match um.jahreszeit {
+                    2 if nr % 2 == 0 => her(Spur::Kuerbisse, innen, t + 0.34, 0.),
+                    3 => {}
+                    z if nr % 3 != 1 => her(Spur::Kuebel(z as u8), innen, t + 0.32, nr as f32),
+                    _ => {}
+                }
+            }
+            if not {
+                her(Spur::Scherben, innen, t + 0.1, 0.);
+            }
+            let kinder = welt.leute.iter().any(|m| m.wer == Wer::Kind && m.haushalt == h.id && m.tot.is_none());
+            if kinder && !not && um.jahreszeit != 3 {
+                her(Spur::Spielzeug, -x - x.signum() * 0.2, t + 0.55, 0.3);
+            }
+            let stelle = |name: &str| plan.plaetze.iter().find(|p| p.name == name).map(|p| Vector3::from_array(p.ort));
+            if let Some(p) = stelle("schwelle") {
+                let hoch = |y: f32| Transform3D::new(Basis::IDENTITY, p + Vector3::new(0., y, 0.055));
+                if trauer {
+                    v.push((Spur::Trauerflor, hoch(2.2)));
+                } else if froh {
+                    let k = [2, 2, 1, 0][um.jahreszeit as usize % 4];
+                    if um.jahreszeit >= 2 || nr % 2 == 0 {
+                        v.push((Spur::Kranz(k), hoch(1.42)));
+                    }
+                }
+            }
+            if let Some(p) = stelle("scheibe") {
+                if not {
+                    v.push((Spur::Vernagelt, Transform3D::new(Basis::IDENTITY, p)));
+                } else if nr % 3 == 1 && (1..=2).contains(&um.jahreszeit) {
+                    // Herbs dry under the eaves at the sunny side of the wall.
+                    let u = Basis::from_axis_angle(Vector3::UP, FRAC_PI_2 * if nr % 2 == 0 { 1. } else { -1. });
+                    let s = if nr % 2 == 0 { 1. } else { -1. };
+                    v.push((Spur::Kraeuter, Transform3D::new(u, Vector3::new(s * (w - 0.05), p.y + 0.98, 0.35))));
+                }
+            }
+        }
+        Art::Schmiede => {
+            her(Spur::Loeschtrog, -w - 0.02, 0.9, -FRAC_PI_2);
+            her(Spur::Schleifstein, w + 0.03, -1.1, FRAC_PI_2);
+        }
+        Art::Holzfaeller => her(Spur::Reisig, w + 0.02, 0.2, FRAC_PI_2),
+        Art::Forsthuette => her(Spur::Hackklotz, w - 0.9, t + 0.12, 0.),
+        Art::Saege => her(Spur::Saegemehl, w + 0.02, 0.5, FRAC_PI_2),
+        Art::Backstube => her(Spur::Reisig, -w - 0.02, 0.1, -FRAC_PI_2),
+        Art::Braukeller => her(Spur::Dauben, w + 0.02, 0.4, FRAC_PI_2),
+        Art::Muehle => her(Spur::Muehlstein, -2.05, -2.05, -0.75 * PI),
+        Art::Bauernhof => her(Spur::Pflug, -w + 1.6, t + 0.15, 0.),
+        Art::Salzerei => her(Spur::Salzkorb, w + 0.02, 0.6, FRAC_PI_2),
+        _ => {}
+    }
+    v
+}

@@ -387,6 +387,15 @@ func _ready():
     await lager()
     get_tree().quit()
     return
+  if arten.has("--spuren"):
+    modell=laden("Spuren")
+    kamera.fov=30.
+    abstand=9.
+    for i in 6:
+      ort=Vector3(-3.4+6.8*(i%2),[1.35,.4,.3][i/2],[-4.,-1.,3.][i/2])
+      await bild("Spuren-"+str(i),Vector3(.1,.45 if i>1 else .12,1.))
+    get_tree().quit()
+    return
   if arten.has("--fest"):
     await fest()
     get_tree().quit()
