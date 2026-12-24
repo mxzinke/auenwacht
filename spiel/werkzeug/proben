@@ -10,13 +10,15 @@ seit=$(date +%s); T=$(mktemp); trap 'rm -f "$T"' EXIT
 "$hier/saat" proben
 "$hier/dran" bau cargo test -j"${KERNE:-4}" --profile proben -p regeln --lib --test alle --no-run --message-format short > "$T" 2>&1 || { grep -E "error|panicked" "$T" | head -40; exit 1; }
 gebaut=$(($(date +%s) - seit))
+programme=$(sed -nE 's/^ *Executable .*\((.*)\)$/\1/p' "$T")
 wahl=(); case $1 in
   "") while read -r w _; do [ -n "$w" ] && [ "${w:0:1}" != "#" ] && wahl+=(--skip "$w"); done < "$hier/langsam.txt";;
   voll|zeiten) ;;
   *) wahl=("$@");;
 esac
-# Die Dauer je Test zeigt das Testprogramm nur auf diesen Wunsch.
-RUSTC_BOOTSTRAP=1 "$hier/dran" probe cargo test --profile proben -p regeln --lib --test alle -- -Z unstable-options --report-time --test-threads="${KERNE:-4}" "${wahl[@]}" > "$T" 2>&1; gut=$?
+# Die Programme selbst, nicht über cargo: das würde für diese Umgebung alles noch einmal bauen. Nur so zeigen sie die Dauer.
+export RUSTC_BOOTSTRAP=1
+cd regeln && "$hier/dran" probe bash -c 'gut=0; for p in $0; do case $p in /*) ;; *) p=../$p;; esac; "$p" -Z unstable-options --report-time "$@" || gut=1; done; exit $gut' "$programme" --test-threads="${KERNE:-4}" "${wahl[@]}" > "$T" 2>&1; gut=$?
 grep -E "FAILED|panicked|^test result|^error" -A1 "$T" | grep -v "^--\|^$\|RUST_BACKTRACE"
 [ "$1" = zeiten ] && grep -oE "^test .* <[0-9.]+s>" "$T" | sed -E 's/^test (.*) \.\.\. .*<([0-9.]+)s>/\2 \1/' | sort -rn
 echo "gebaut nach $gebaut s, fertig nach $(($(date +%s) - seit)) s"

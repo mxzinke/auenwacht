@@ -60,11 +60,11 @@ def start(st):
         time.sleep(0.05)
 
 
-def sag(zeilen, frist=900):
+def sag(zeilen, frist=900, still=False):
     """Schickt einen Stoß Befehle und druckt, was das Spiel dazu sagt."""
     if not lebt():
         start("hand")
-    if (SPIEL / "godot/bin/libauenwacht.so").stat().st_mtime > PID.stat().st_mtime:
+    if not still and (SPIEL / "godot/bin/libauenwacht.so").stat().st_mtime > PID.stat().st_mtime:
         print("Hinweis: Die Bibliothek ist neuer als das laufende Spiel, 'live neustart' holt sie.", file=sys.stderr)
     with open(LOG, errors="replace") as log:
         log.seek(0, 2)
@@ -104,7 +104,7 @@ def aus():
 
 def neustart():
     if lebt():
-        sag([f"merke {MERK}"])
+        sag([f"merke {MERK}"], still=True)
         aus()
         start(str(MERK))
         return sag(MERK.with_suffix(".sicht").read_text().splitlines())
