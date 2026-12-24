@@ -133,6 +133,10 @@ struct Ergebnis {
     angriffe: u32,
     unbewaffnet: u32,
     korn: u32,
+    hunger: usize,
+    fisch: i64,
+    spaet: u32,
+    geld: [i32;3],
     erz: u32,
     markt: Option<u32>,
     dorf: Option<u32>,
@@ -164,7 +168,13 @@ fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
                 Was::Fertig(a) if a.plan().haende > 0 => e.uhr.neu(&w, Anlass::Betrieb, nr),
                 Was::Zuzug(..) => e.uhr.neu(&w, Anlass::Zuzug, nr),
                 Was::Neu(a) => e.uhr.neu(&w, Anlass::Gewerk, a as u32),
-                Was::Vorfall(..) => e.uhr.neu(&w, Anlass::Vorfall, nr),
+                Was::Vorfall(..) => {
+                    e.spaet += (w.tag() >= 8) as u32;
+                    e.uhr.neu(&w, Anlass::Vorfall, nr);
+                }
+                Was::Ausgang(vorfall::Sache::Fund, _, t) => e.geld[0] += t,
+                Was::Ausgang(vorfall::Sache::Wette, _, t) => e.geld[1] += t,
+                Was::Gegengabe(t) => e.geld[2] += t,
                 Was::Schuerfer(..) => e.uhr.neu(&w, Anlass::Fund, nr),
                 Was::Raeuber(_) => {
                     e.uhr.neu(&w, Anlass::Angriff, nr);
@@ -192,6 +202,8 @@ fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
         // Sample each household once a day in the second half of the run.
         if takt % 10800 == 0 && w.tag() > tage / 2 {
             e.tage += 1;
+            e.fisch += w.alles()[Ware::Fisch as usize];
+            e.hunger += w.haushalte.iter().filter(|h| h.hunger > 0.).count();
             e.mittel += 100. * w.frohe();
             for h in &w.haushalte {
                 e.haushalte += 1;
@@ -239,11 +251,13 @@ fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
         wartet.retain(|_, v| v.2 == takt);
         if let Some(b) = rat.entscheide(&w) {
             let kauf = matches!(b, Befehl::Kaufe { .. });
+            let einsatz = matches!(b, Befehl::Entscheide(0 | 1)) && w.vorfall_offen().is_some_and(|v| v.was == vorfall::Sache::Wette);
             if w.befehl(b).is_ok() {
                 e.pause = e.pause.max(w.zeit - zuletzt);
                 e.uhr.bis(w.zeit);
                 zuletzt = w.zeit;
                 gekauft += kauf as u32;
+                if einsatz { e.geld[1] -= vorfall::EINSATZ; }
             }
         }
     }
@@ -267,6 +281,7 @@ fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
             e.wahl.anfang.ort(),
             e.wahl.ohne_erkunden.ort()
         );
+        eprintln!("{weg:?} {saat}, Hunger {}/{}, Fisch Ø {:.1}, Fang {}, ab Tag 8 {} Geschichten, Taler Fund/Wette/Nachbar {:?}", e.hunger, e.haushalte,e.fisch as f32/e.tage.max(1) as f32,w.geschichte.gemacht[Ware::Fisch as usize], e.spaet,e.geld);
         for l in &e.wahl.luecken {
             eprintln!("Lücke {weg:?} {saat} {}", l.ort());
         }

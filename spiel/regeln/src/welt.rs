@@ -19,6 +19,8 @@ pub struct Ding {
     pub dreh: f32,
     pub ware: Ware,
     pub menge: u16,
+    #[serde(default)]
+    pub seit: f64,
     #[serde(skip)]
     pub verplant: u16,
 }
@@ -707,7 +709,7 @@ impl Welt {
     pub(crate) fn lege_hin(&mut self, ort: Ort, ware: Ware, menge: u16) {
         self.naechste += 1;
         let dreh = self.zufall.zwischen(0., 6.28);
-        self.dinge.push(Ding { id: self.naechste, ort, dreh, ware, menge, verplant: 0 });
+        self.dinge.push(Ding { id: self.naechste, ort, dreh, ware, menge, seit: self.zeit, verplant: 0 });
     }
     // People
     pub(crate) fn familie(&mut self, koepfe: usize, haus: Option<u32>, von: Option<Ort>) -> u32 {
@@ -862,6 +864,7 @@ impl Welt {
             self.verteile_arbeit();
             self.fertige_melden();
             self.vorfall_sekunde();
+            self.mehl_im_freien();
         }
         if jetzt.1 as u32 != vorher.1 as u32 {
             self.stundenschlag(jetzt.1 as u32);

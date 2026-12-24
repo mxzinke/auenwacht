@@ -2,7 +2,7 @@
 use crate::bauen::{Art::*, Bau};
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::welt::{Grund, Tod, Was};
-use crate::{Ort, Ware, Ware::*, Welt, abstand};
+use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
 use std::collections::VecDeque;
 
 /// Loads of grain on a field that was tended well.
@@ -247,8 +247,9 @@ impl Welt {
                 continue;
             }
             for w in [Fisch, Brot] {
-                let n = self.bauten[i].lager[w] / 3;
-                if n > 0 && self.uebrig(&self.bauten[i], w) >= n {
+                let frei = self.uebrig(&self.bauten[i], w);
+                let n = self.schwindet(frei);
+                if n > 0 {
                     self.bauten[i].lager[w] -= n;
                     self.verbrauche(w, n);
                     let ort = self.bauten[i].ort;
@@ -256,6 +257,30 @@ impl Welt {
                         self.melde(Was::Verdorben(w, n), ort);
                     }
                 }
+            }
+        }
+        for i in 0..self.dinge.len() {
+            let d = &self.dinge[i];
+            if matches!(d.ware, Fisch | Brot) {
+                let (w, frei) = (d.ware, d.menge.saturating_sub(d.verplant));
+                let n = self.schwindet(frei);
+                self.dinge[i].menge -= n;
+                self.verbrauche(w, n);
+            }
+        }
+        self.dinge.retain(|d| d.menge > 0);
+    }
+    // Stochastic rounding keeps even the last fish perishable.
+    fn schwindet(&mut self, n: u16) -> u16 {
+        n / 3 + (n % 3 != 0 && self.zufall.unter(3) < (n % 3) as usize) as u16
+    }
+    pub(crate) fn mehl_im_freien(&mut self) {
+        for i in (0..self.dinge.len()).rev() {
+            let d = &self.dinge[i];
+            if d.ware == Mehl && self.zeit - d.seit >= TAG as f64 {
+                let d = self.dinge.swap_remove(i);
+                self.verbrauche(Mehl, d.menge);
+                self.melde(Was::Verdorben(Mehl, d.menge), d.ort);
             }
         }
     }
@@ -537,4 +562,27 @@ impl Bau {
         let links = if self.saat % 2 == 0 { 1. } else { -1. };
         self.welt([links * (m[0] / 2. + 2.6) + p[0] * 3.6, p[1] * 6.])
     }
+}
+
+#[test]
+fn kleine_reste_sind_verderblich_und_mehl_braucht_ein_dach() {
+    let mut w = Welt::neu(2);
+    let id = w.stelle_hin(Keller, [-18., 23.], 0.);
+    for (i, x, n) in [(0, Fisch, 1), (0, Brot, 2), (0, Salzfisch, 3), (0, Mehl, 4), (w.bauten.len()-1, Fisch, 6)] {
+        w.bauten[i].lager[x] += n;
+        w.buch.rein[x as usize] += n as i64;
+    }
+    w.lege_hin([2., 2.], Mehl, 2);
+    w.buch.rein[Mehl as usize] += 2;
+    w.zeit += TAG as f64 - 1.;
+    w.mehl_im_freien();
+    assert_eq!(w.alles()[Mehl as usize],6);
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    w.zeit += 1.;
+    w.mehl_im_freien();
+    assert_eq!(w.alles()[Mehl as usize],4);
+    for _ in 0..40 {w.verderben(); w.bilanz().unwrap();}
+    assert_eq!(w.bauten[0].lager[Fisch] + w.bauten[0].lager[Brot],0);
+    assert_eq!(w.bauten[0].lager[Salzfisch],3);
+    assert_eq!(w.bau(id).unwrap().lager[Fisch],6);
 }
