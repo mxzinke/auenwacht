@@ -10,6 +10,9 @@ from pathlib import Path
 aus = Path(__file__).parent / "ausgabe" / "dorf"
 aus.mkdir(parents=True, exist_ok=True)
 for gruppe in (
+    "nacht",
+    "geschichten",
+    "umarmung",
     "arbeit",
     "leute",
     "fest",
@@ -53,6 +56,39 @@ for gruppe in (
     for n, m in leute.items():
         if abs(m["ort"][0] + 30.47) < 4 and abs(m["ort"][1] - 32) < 6 and not m["drin"]:
             stelle(n, "Stehen", -25.0 + 0.32 * (n % 5), 29.0 + 0.31 * (n % 13))
+    if gruppe == "nacht":
+        ziel = [-30.47, 35.6]
+        stelle(
+            126,
+            "Schlafwandeln",
+            -30.47,
+            30,
+            tempo=0.6,
+            schlaf=True,
+            pfad=[ziel],
+            plan=[{"Geh": ziel}, {"Tu": ["Stehen", 8, "Nichts"]}],
+        )
+        stelle(18, "Suchen", -28.78, 31, pi)
+        stelle(29, "Staunen", -28.78, 34, 0.0, 120)
+        stelle(128, "Weinen", -30.47, 37, pi)
+        stelle(
+            34,
+            "Nickerchen",
+            -31.8,
+            31,
+            0.0,
+            plan=[
+                {"Tu": ["Nickerchen", 3, "Nichts"]},
+                {"Tu": ["Aufschrecken", 1.2, "Nichts"]},
+                {"Tu": ["Stehen", 30, "Nichts"]},
+            ],
+        )
+    if gruppe == "geschichten":
+        # Suppress random incidents until the scripted one starts.
+        welt.update(vorfaelle=[[0, 900], [0, 900]], vorfall=None)
+    if gruppe == "umarmung":
+        stelle(18, "Umarmen", -30.47, 32.2, 0.0, 3.0)
+        stelle(128, "Umarmen", -30.47, 32.73, pi, 3.0)
     if gruppe == "arbeit":
         b = bauten[40]
         a = b["dreh"]
@@ -150,6 +186,21 @@ for gruppe in (
 
 # Name, clip, neighbourhood, azimuth, elevation, distance, frames, height, optional x/z offset.
 proben = {
+    "nacht": [
+        "nacht",
+        [
+            ["gang", "frau_schlafwandeln", -30, 30, 0.97, 0.29, 4.28, 45, 0.871],
+            ["suchen", "mann_suchen", -28, 31, 2.38, 0.29, 4.13, 54, 0.893],
+            ["weinen", "kind_weinen", -30, 37, -2.14, 0.42, 3.06, 38, 0.416],
+        ],
+    ],
+    "traum": ["nacht", [["wach", "frau_nickerchen", -32, 31, 0.91, 0.29, 4.12, 59, 0.823]]],
+    "fund": ["nacht", [["fund", "mann_staunen", -29, 34, -1.12, 0.33, 4.3, 34, 0.91]]],
+    "umarmung": [
+        "umarmung",
+        [["umarmen", "mann_umarmen", -30.47, 32.2, 1.49, 0.31, 3.8, 39, 0.84, 0, 0.265]],
+    ],
+    "griff": ["holz", [["stamm", "frau_heben_schulter", -30.47, 32.4, 1.17, 0.39, 4.78, 62, 0.91]]],
     "wache": ["wache", [["stoss", "mann_kampf_stehen", -30.47, 31.6, -1.61, 0.3, 4.81, 43, 0.85, 0, 0.68]]],
     "holz": ["holz", [["stamm", "frau_heben_schulter", -30.47, 32.4, -1.1, 0.29, 4.74, 62, 0.91]]],
     "brett": ["brett", [["brett", "frau_heben_bretter", -30.47, 32.4, -1.26, 0.28, 4.43, 45, 0.85]]],
@@ -242,7 +293,7 @@ proben = {
             ["brunnen", "mann_schoepfen", -0.4, -3.6, 1.97, 0.45, 4.35, 51, 0.93, -0.33, -0.74],
             ["schmiede", "mann_schmieden", -36.5, -20.4, 1.45, 0.29, 4.08, 37, 0.97, 0, 0.49],
             ["kauf", "frau_verkaufen", -35.82, 36.7, -0.59, 0.41, 3.98, 44, 1, 0.62, 0.35],
-            ["paar", "mann_tanzen_2", -30.4, 32.2, -1.47, 0.26, 4.15, 33, 0.88, 0, 0.42],
+            ["paar", "mann_paartanz", -30.4, 32.2, -1.47, 0.26, 4.15, 33, 0.88, 0, 0.42],
             ["kinder", "kind_fangen", -30.4, 31.25, -1.48, 0.29, 3.62, 24, 0.7, 0, -0.61],
             ["schlaf", "frau_liegen", -30.4, 34.8, 0.17, 0.81, 3.5, 62, 0.26],
         ],
@@ -283,6 +334,11 @@ proben = {
         ],
     ],
 }
+for gast in ("spielmann", "bader", "soldat", "gauner", "pilger"):
+    proben[gast] = ["geschichten", [[gast, "mann_verbeugen", -3, -29, -1.42, 0.37, 4.04, 33, 0.948]]]
+proben["kind"] = ["geschichten", [["kind", "kind_weinen", -64, 40, -1.3, 0.57, 3.08, 39, 0.45]]]
+proben["nickerchen"] = ["geschichten", [["schlaf", "*_nickerchen", 0, 0, 1.48, 0.46, 3.54, 71, 0.51]]]
+proben["schlafwandler"] = ["geschichten", [["gang", "*_schlafwandeln", 0, 0, 1.16, 0.27, 4.16, 45, 0.926]]]
 for name in sys.argv[2:]:
     quelle, bilder = proben["spiess2" if name == "blutfrei" else name]
     ordner = Path(sys.argv[1]).resolve().parent if quelle in ("stand1", "stand2", "hand") else aus
@@ -292,8 +348,14 @@ for name in sys.argv[2:]:
         (daten / "Auenwacht").mkdir(exist_ok=True, parents=True)
         (daten / "Auenwacht" / "einstellungen.cfg").write_text("[bild]\nblut=0.0\n")
         umgebung["XDG_DATA_HOME"] = str(daten.resolve())
+    spur = []
+    if quelle == "geschichten":
+        pfad = aus / (name + ".spur")
+        figur = "zweiter" if name == "kind" else "erzaehler"
+        pfad.write_text(f"geschichte {name}\n{figur}\nbild {aus.resolve()}/{name}-anfang.png\n")
+        spur = [pfad]
     subprocess.run(
-        [aus.parents[2] / "dorf.sh", ordner / (quelle + ".json"), name, json.dumps(bilder)],
+        [aus.parents[2] / "dorf.sh", ordner / (quelle + ".json"), name, json.dumps(bilder), *spur],
         env=umgebung,
         check=True,
     )
