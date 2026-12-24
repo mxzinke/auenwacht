@@ -34,23 +34,31 @@ vec4 trieb(vec2 uv,vec3 farbe) {
     float nadel=step(1.5,uv.x)*step(.5,uv.y);
     vec2 stoff=daten.gb/max(.015,daten.r);
     float reif=schnee*smoothstep(mix(.25,.39,nadel),.84,stoff.y);
-    vec3 ton=mix(vec3(.68,.76,.82),vec3(.43,.58,.36),nadel);
-    vec3 g=ton*(.35+stoff.x*stoff.x*1.72);
-    return vec4(mix(g*farbe,vec3(.64,.74,.87),reif*.86),daten.r*mix(2.29,1.19,nadel));
+    vec3 ton=mix(vec3(.68,.76,.82),vec3(.34,.52,.37),nadel);
+    vec3 g=ton*(.31+stoff.x*stoff.x*1.43);
+    g+=nadel*vec3(.54,.18,.01)*smoothstep(.65,.97,stoff.x);
+    return vec4(mix(g*farbe,vec3(.64,.74,.87),reif*.86),daten.r*mix(2.29,1.11,nadel));
+}
+// Fade edge-on sprays before their mip levels turn into solid slivers.
+float laubkante(vec2 uv) {
+    vec2 x=dFdx(uv);
+    vec2 y=dFdy(uv);
+    float winkel=abs(x.x*y.y-x.y*y.x)/max(.0000001,dot(x,x)+dot(y,y));
+    return smoothstep(.032,.19,winkel);
 }
 varying float decke;
 varying float bluete;
 vec3 fruehling(vec3 c,vec2 uv,float anzahl){
-    if(jahresgang<.22 && uv.x>0. && uv.x<.5) {
+    if(jahresgang<.22 && uv.x>0. && uv.x<1.) {
         float blume=texture(streu,uv*2.35).r;
         c=mix(c,vec3(1.,.71,.66)*(.65+.55*blume),anzahl*smoothstep(.04,.51,blume));
     }
     return c;
 }
-#ifdef FERN
 uniform vec3 streulicht;
 uniform vec3 strahl;
 varying vec3 einfall;
+#ifdef FERN
 varying float reif;
 #endif
 void vertex() {
@@ -83,11 +91,19 @@ void vertex() {
         VERTEX.xz += wind*(sin(a)+.32*sin(a*2.77))*(.023+h*.009)*mix(1.,.36,step(.7,art));
     }
     COLOR.rgb *= (.61+.51*t)*(1.-.23*smoothstep(.34,.65,textureLod(windbild,fuss.xz*.0041-wind*TIME*.0024,2.).g));
-#ifdef FERN
+    // Light a spray as a volume. The reverse side shares its sky and sun.
     float steil=max(0.,dot(NORMAL,sonnenlicht));
-    float offen=UV.x>0. ? .49+.51*smoothstep(-.6,.6,NORMAL.y) : .47;
-    einfall=streulicht*(.8+offen*.46)+strahl*(steil*.61*offen);
-    if (art > .45 && art < .7) einfall*=vec3(1.48,1.35,1.29);
+    if (UV.x>1.) {
+        float nadel=step(1.5,UV.x)*step(.5,UV.y);
+        float seite=dot(NORMAL.xz,sonnenlicht.xz);
+        float licht=mix(.23,.18+.18*steil+.07*seite,nadel);
+        einfall=streulicht+strahl*licht;
+    }
+#ifdef FERN
+    else {
+        float offen=UV.x>0. ? .49+.51*smoothstep(-.6,.6,NORMAL.y) : .47;
+        einfall=streulicht*(.8+offen*.46)+strahl*(steil*.61*offen);
+    }
     reif=schnee*smoothstep(.12,.77,NORMAL.y);
 #endif
 }

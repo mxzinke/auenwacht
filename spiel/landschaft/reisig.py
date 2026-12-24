@@ -1,5 +1,5 @@
 """Branch cards. Red is coverage, green light, blue frost, alpha a dither tile."""
-from math import cos, sin, pi
+from math import cos, sin
 from pathlib import Path
 from random import Random
 
@@ -50,29 +50,34 @@ def nadeln():
     bild = Image.new("RGB", (512,512))
     stift = ImageDraw.Draw(bild)
 
-    def trieb(x,y,a,l,k):
-        for i in range(24):
-            f = i/24
-            p,q = x+sin(a)*l*f,y-cos(a)*l*f
+    def trieb(x,y,dx,dy,hell,breite):
+        # Needles run along the rachis. Leave gaps between neighbouring twigs.
+        l=(dx*dx+dy*dy)**.5
+        u,v=dx/l,dy/l
+        stift.line((x,y,x+dx,y+dy),(255,73,55),max(2,round(breite*.51)))
+        n=round(l*.46)
+        for i in range(n):
+            t=i/n
+            p,q=x+dx*t,y+dy*t
+            k=hell*(.69+.67*t)
             for s in (-1,1):
-                b = a+s*r(.23,1.35)*(1-f*.63)
-                h = r(10,23)*(1-f*.46)
-                licht = min(255,round(k*r(.74,1.25)*(.79+.49*f)))
-                stift.line((p,q,p+sin(b)*h,q-cos(b)*h),(255,licht,licht),round(3-f*1.7))
+                lang=breite*r(.84,1.56)*(1-.67*t**3)
+                quer=s*lang*r(.58,.93)
+                licht=min(255,int(k*r(.76,1.19)))
+                stift.line((p,q,p+u*lang-v*quer,q+v*lang+u*quer),
+                           (255,licht,min(255,int(licht*r(.76,1.31)))),3)
 
-    stift.line((256,510,256,40),(255,61,24),12)
-    for j in range(7):
+
+    for j in range(13):
         for s in (-1,1):
-            t = (j+r(-.23,.23))/7
-            l = r(150,221)*(1-.68*t)
-            a = s*r(.56,1.10)
-            k = r(113,169)*(1+.29*t)
-            for i in range(10):
-                f = i/10
-                x,y = 256+sin(a)*l*f,488-383*t-cos(a)*l*f
-                trieb(x,y,a+(-1)**i*.69,r(27,58)*(1-.47*t),k*(.76+.42*f))
-            trieb(x,y,a,42,k*1.27)
-    trieb(256,119,0,89,217)
+            t=(j+r(-.20,.20))/13
+            l=(1.-t)**.75*r(174,217)
+            p=256+10*sin(t*4.3)
+            q=493-427*t
+            trieb(p,q,l*s,-l*r(.71,.93),r(118,179),14*(1.-t*.32))
+    for j in range(4):
+        t=j/4
+        trieb(256+10*sin(t*4.3),509-117*j,10*(sin((t+.25)*4.3)-sin(t*4.3)),-121,105+29*j,14-j)
     return bild
 
 

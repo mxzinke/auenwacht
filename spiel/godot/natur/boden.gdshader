@@ -20,11 +20,23 @@ varying vec2 ader;
 varying float hoehe;
 varying float wolke;
 varying vec3 saison;
+varying vec3 pfad;
 void vertex(){
     float frueh=1.-smoothstep(.04,.20,jahresgang);
     float herbst=smoothstep(.46,.79,jahresgang);
     saison=mix(vec3(1.),vec3(.86,1.08,1.15),frueh)*mix(vec3(.79,.94,.98),vec3(1.29,.87,1.08),herbst);
     hoehe = VERTEX.y;
+    pfad=vec3(0.);
+    if (schnee>0.) {
+        // The chord along the path stays darker than the one across it.
+        vec2 ort=UV/256.+.5;
+        vec2 x=vec2(1.38/256.,0.);
+        float l=textureLod(wege,ort-x,0.).r;
+        float r=textureLod(wege,ort+x,0.).r;
+        float u=textureLod(wege,ort-x.yx,0.).r;
+        float v=textureLod(wege,ort+x.yx,0.).r;
+        pfad=vec3(l-r,u-v,l+r-u-v);
+    }
     ader = textureLod(erze,UV/256.+.5,0.).ga;
     wolke = smoothstep(.34,.65,textureLod(windbild,UV*.0041-wind*TIME*.0024,2.).g);
 }
@@ -43,6 +55,13 @@ void fragment(){
     vec2 du=dFdx(UV);
     vec2 dv=dFdy(UV);
     vec3 c=gruen;
+    vec2 spurweite=vec2(0.);
+    if (schnee>0.) {
+        // Suppress tracks where a crossing flattens or folds the mapping.
+        vec2 dx=dFdx(pfad.xy);
+        vec2 dz=dFdy(pfad.xy);
+        spurweite=abs(vec2(dx.x*dv.y-dz.x*du.y,dz.y*du.x-dx.y*dv.x))/max(.000001,abs(du.x*dv.y-dv.x*du.y));
+    }
     float trampel=0.;
     if (max(weg.r,hof.r)>.008 || weg.b>.295 || weg.a>.001 || hoehe<.89) {
         vec3 sand=textureGrad(erde,UV*.176,du*.176,dv*.176).rgb*vec3(.91,.97,1.14);
@@ -97,7 +116,16 @@ void fragment(){
         c=mix(c,blatt,laub*smoothstep(.27,.78,streuung.g)*(1.-hof.r));
         float gang=max(trampel,.58*hof.r);
         float rutte=smoothstep(.01,.065,abs(weg.r-.70+rand*.12));
-        float sohle=streuung.a*gang;
+        float sohle=0.;
+        if (schnee>0. && weg.r>.32) {
+            // Centre two lanes across the track. Follow the dominant axis along it.
+            vec2 achse=pfad.z>0. ? vec2(1.,0.) : vec2(0.,1.);
+            float quer=dot(pfad.xy,achse.yx);
+            vec2 tritt=vec2(dot(UV,achse),quer*1.12+(fleck.r-.5)*.24);
+            sohle=textureGrad(streu,tritt*.125+vec2(0.,.5),du*.125,dv*.125).a;
+            float breite=dot(spurweite,achse.yx);
+            sohle*=smoothstep(.38,.94,weg.r)*smoothstep(.10,.52,abs(pfad.z))*smoothstep(.41,.78,breite);
+        }
         float weiss=schnee*(1.-gang*(.66-.18*rutte+.22*weg.g+.53*sohle));
         float weich=smoothstep(.18,.85,weiss+rand*.47);
         vec3 flocke=mix(vec3(.45,.58,.75),vec3(.76,.84,.93),weich);

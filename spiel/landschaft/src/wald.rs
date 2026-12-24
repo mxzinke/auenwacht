@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 
 pub struct Wald {
     grund: Gd<Node3D>,
+    nah: Gd<ShaderMaterial>,
     fern: Gd<ShaderMaterial>,
     holz: Vec<Vec<Gd<ArrayMesh>>>,
 
@@ -119,7 +120,7 @@ impl Wald {
         }
         let stamm = n.fertig(&m);
         let stumpf = satz(eltern, &stamm, Vector3::ZERO, land.baeume.len(), false, 0.);
-        let mut s = Self { adern: welt.adern.iter().map(|a| a.ort).collect(), grund, fern, holz, stumpf, gruppen: vec![], stand: vec![] };
+        let mut s = Self { adern: welt.adern.iter().map(|a| a.ort).collect(), grund, nah: m, fern, holz, stumpf, gruppen: vec![], stand: vec![] };
         s.gruppiere(land);
         s
     }
@@ -173,8 +174,10 @@ impl Wald {
         licht: &crate::licht::Licht,
         ebnen: Option<&crate::boden::Aenderung>,
     ) -> bool {
-        self.fern.set_shader_parameter("streulicht", &licht.streulicht.to_variant());
-        self.fern.set_shader_parameter("strahl", &licht.strahl.to_variant());
+        for stoff in [&mut self.nah, &mut self.fern] {
+            stoff.set_shader_parameter("streulicht", &licht.streulicht.to_variant());
+            stoff.set_shader_parameter("strahl", &licht.strahl.to_variant());
+        }
         let neu = self.stand.len() != land.baeume.len() || self.stand.iter().zip(&land.baeume).any(|(a, b)| a.ort != b.ort || a.form != b.form);
         if neu {
             self.gruppiere(land);

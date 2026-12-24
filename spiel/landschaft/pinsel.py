@@ -43,27 +43,27 @@ def zweig():
             blatt(x+s*cos(t),y+s*sin(t)*.84,t+r(-.71,.71),r(15,29),r(5,11),c)
 
 
-def tanne():
-    for seite in [-1,1]:
-        for j in range(15):
-            f=j/15
-            x=256+seite*r(155,191)*(1-f*.41)
-            y=435-f*323
-            p=(254,22+293*(1-f))
-            stift.line([p,(x,y)],(84,123,71),6)
-            for i in range(15):
-                q=i/14
-                xx=p[0]+(x-p[0])*q
-                yy=p[1]+(y-p[1])*q
-                l=r(33,90)*(1-.4*f)
-                k=r(.62,1.19)*(1-.23*q)
-                for n in range(20):
-                    z=n/20
-                    b=xx+seite*z*l*.48
-                    h=yy+z*l*(.7+.23*sin(q*8))
-                    a=r(-.35,2.4)
-                    c=ton((158,205,172),r(.63,1.14)*k*(1.12-.43*z))
-                    blatt(b,h,a if seite>0 else pi-a,r(18,33),r(3,6),c)
+def blattzweig():
+    # Skip the former fir brush so existing flowers and grasses stay identical.
+    for _ in range(36930):
+        rng.random()
+    r=Random(17017).uniform
+    for i in range(8):
+        a=-pi/2+(i-3.5)*.33+r(-.06,.06)
+        x,y=256+r(-25,25),365+r(-21,21)
+        l=r(161,226)+73*max(0.,-sin(a)-.49)
+        dx,dy=cos(a)*l,sin(a)*l
+        stift.line((x,y,x+dx,y+dy),(95,93,43),4)
+        for j in range(12):
+            f=(j+1)/12
+            b=a+(-1)**j*r(.44,1.22)
+            u,v=x+dx*f,y+dy*f
+            k=r(.76,1.05)*(.55+.55*f)
+            for _ in range(6):
+                t=b+r(-.81,.81)
+                d=r(0,39)
+                blatt(u+cos(t)*d,v+sin(t)*d,t+r(-.75,.75),r(15,31),r(6,12),
+                      ton((209,232,144),k*r(.73,1.17)))
 
 
 def gras(n):
@@ -123,7 +123,7 @@ for i in range(10):
     teil=Image.new("RGBA",(b,b))
     stift=ImageDraw.Draw(teil)
     if i==0: zweig()
-    elif i==1: tanne()
+    elif i==1: blattzweig()
     else: gras(i-2)
     atlas.paste(teil,(i*512,0) if i<2 else ((i-2)%4*256,512+(i-2)//4*256))
 atlas.save(ordner/"blatt.png")
@@ -239,17 +239,18 @@ def streu():
                 laub.polygon(q,244)
                 farbe.polygon(q,int(r(36,238)))
                 farbe.line((x+dx-u,y+dy-v,x+dx+u*.72,y+dy+v*.72),255,1)
-    for _ in range(15):
-        x,y,a=r(0,1024),r(0,1024),r(0,tau)
-        for i in range(11):
-            a+=r(-.16,.16)
-            x,y=(x+cos(a)*59)%1024,(y+sin(a)*59)%1024
-            u,v=cos(a),sin(a)
-            f=1 if i%2 else -1
-            for b,l in [(-8,4),(3,6)]:
-                p=x+u*b+v*9*f
-                q=y+v*b-u*9*f
-                spur.polygon([(p+u*l*cos(t)-v*5*sin(t),q+v*l*cos(t)+u*5*sin(t)) for t in (tau*j/10 for j in range(10))],int(r(160,255)))
+    # Two boot trails at 128 texels per metre, with a separate heel and sole.
+    for spurmitte,richtung in [(464,1),(560,-1)]:
+        for i in range(16):
+            fuss=1 if i%2 else -1
+            x=32+64*i+r(-5,5)
+            y=spurmitte+fuss*12+sin(i*tau/16)*14+r(-4,4)
+            winkel=fuss*r(.04,.21)
+            u,v=richtung*cos(winkel),sin(winkel)
+            druck=int(r(138,246))
+            for b,l,w in [(-11,6,6),(6,11,7)]:
+                p,q=x+u*b,y+v*b
+                spur.polygon([(p+u*l*cos(t)-v*w*sin(t),q+v*l*cos(t)+u*w*sin(t)) for t in (tau*j/12 for j in range(12))],druck)
     Image.merge("RGBA",flaechen).save(ordner/"streu.png")
 
 streu()

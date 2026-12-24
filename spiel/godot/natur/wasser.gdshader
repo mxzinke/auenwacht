@@ -37,23 +37,27 @@ void fragment() {
     c=mix(grund*vec3(.53,.71,.67),c,smoothstep(.04,1.02,band));
     float rand=0.;
     vec2 haus=vec2(0.);
+    vec3 strahl=reflect(-auge,mix(vec3(0.,1.,0.),n,.21));
     // Sample the height and crown maps along the reflected ray.
     for (int i=0;i<5;i++){
         float weg=1.1+float(i*i)*.96;
-        vec4 h=texture(ufer,(p+spiegel.xz*weg)/256.+.5);
-        float y=weg*spiegel.y-h.r*8.+1.;
+        vec4 h=texture(ufer,(p+strahl.xz*weg+falte*.36)/256.+.5);
+        float y=weg*strahl.y-h.r*8.+1.;
         float decke=smoothstep(.028,.24,h.b)*8.6;
-        float hit=smoothstep(0.,.75,h.a*16.-y)*step(.02,h.a)*(1.-rand);
-        haus+=vec2(hit,hit*smoothstep(-.21,.34,y-h.g*16.))*(1.-haus.x);
-        rand=max(rand,max(hit,smoothstep(-1.26,2.07,decke-y)));
+        float hit=smoothstep(.03,.20,h.g)*smoothstep(-1.42,.84,h.a*16.-y);
+        hit*=1.-smoothstep(.54,.94,rand);
+        haus+=vec2(hit,hit*smoothstep(-1.68,.37,y-h.g*16.))*(1.-haus.x);
+        rand=max(rand,max(hit*.62,smoothstep(-1.26,2.07,decke-y)));
     }
     rand*=.84+.16*b.g;
     float fresnel=pow(1.-clamp(dot(n,auge),0.,1.),3.);
     vec3 himmel=mix(vec3(.085,.15,.23),vec3(.251,.511,.68),tageslicht);
     vec3 bild=mix(himmel,vec3(.030,.074,.054),rand);
-    vec3 dach=mix(vec3(.26,.066,.027),vec3(.62,.67,.72),schnee);
-    bild=mix(bild,mix(vec3(.41,.288,.169),dach,haus.y),haus.x);
     c=mix(c,bild,.065+.61*fresnel+.30*rand);
+    vec3 dach=mix(vec3(.092,.025,.019),vec3(.48,.53,.58),schnee);
+    vec3 wand=vec3(.36,.271,.199);
+    float saumhaus=smoothstep(.02,.45,band)*(.63+.65*b.g);
+    c=mix(c,mix(wand,dach,haus.y),haus.x*saumhaus*(.21+.55*fresnel));
     c*=.81+.18*a.g+.15*b.r+.14*falte.y;
     float saum=1.-smoothstep(.005,.072,abs(band-.065+.038*a.r));
     c+=vec3(.52,.79,.78)*(saum*(.08+.22*b.g)+ring*.29);
