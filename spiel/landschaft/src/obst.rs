@@ -1,10 +1,13 @@
-//! Fruit trees and birches beside the houses. They belong to the picture alone: nobody fells them, and they give way when something is built.
+//! Fruit trees and birches beside the houses, the lime tree on the market square. They belong to the picture alone: nobody fells them, and they give way when something is built.
 use crate::form::OBST;
 use regeln::{Art, Bau, Baum, Ort, TAG, Welt, Zufall, abstand};
 use std::f32::consts::TAU;
 
 /// Days until a freshly planted tree is grown.
 const WACHSEN: f32 = 6.;
+/// The broad crown, and where it stands on the square within its round seat.
+const LINDE: u8 = 1;
+const BANK: Ort = [-7.8, 6.05];
 struct Hausbaum {
     haus: u32,
     baum: Baum,
@@ -76,11 +79,16 @@ impl Obst {
     fn pflanze(&mut self, welt: &Welt, gross: bool) {
         for b in &mut self.baeume {
             let haus = welt.bauten.iter().any(|h| h.id == b.haus && !h.abriss);
-            if b.baum.gefaellt.is_none() && (!haus || verbaut(welt, b.baum.ort)) {
+            if b.baum.gefaellt.is_none() && (!haus || b.baum.form != LINDE && verbaut(welt, b.baum.ort)) {
                 (b.baum.gefaellt, b.baum.sturz) = (Some(0.), b.baum.dreh);
             }
         }
         for h in welt.bauten.iter().filter(|b| b.fertig()) {
+            if h.art == Art::Marktplatz && !self.baeume.iter().any(|b| b.haus == h.id) {
+                // Planted as a young tree, for the first market has to have its shade.
+                let wuchs = if gross { 0.8 } else { 0.4 };
+                self.baeume.push(Hausbaum { haus: h.id, baum: Baum { ort: h.welt(BANK), form: LINDE, dreh: h.dreh, wuchs, gefaellt: None, sturz: 0. }, reif: 0.8, wuchs });
+            }
             let soll = zahl(h);
             let mut z = Zufall(h.saat ^ 0x0b57);
             let hat = self.baeume.iter().filter(|b| b.haus == h.id && b.baum.gefaellt.is_none()).count();

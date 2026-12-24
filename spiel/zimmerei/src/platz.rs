@@ -353,42 +353,9 @@ fn marktkreuz(w: &mut Werk, p: V) {
     w.block(1., Eisen, GOLD, s + Y * 0.27, V(0.26, 0.045, 0.045));
 }
 
-/// The lime tree everyone meets under, with a seat round its trunk. Its leaves go with the seasons.
+/// The seat round the lime tree everyone meets under. The tree itself belongs to the wood, that knows the seasons.
 fn linde(w: &mut Werk, p: V) {
-    let rinde = V(0.42, 0.29, 0.19);
-    let n = if w.nah { 9 } else { 5 };
-    let krone = p + Y * 4.35;
     w.kranz(0.06, Erde, V(0.5, 0.34, 0.2), p, &[(0.98, 0.), (0.9, 0.035), (0., 0.06)], if w.nah { 16 } else { 6 });
-    w.kranz(0.2, Balken, rinde, p, &[(0.42, -0.1), (0.27, 0.3), (0.22, 1.2), (0.21, 2.2), (0.13, 3.4), (0.05, 5.2)], n);
-    let lappen: Vec<(V, f32)> = (0..7)
-        .map(|i| {
-            if i == 6 {
-                (krone + Y * 0.95, 1.3)
-            } else {
-                (krone + kreis(i as f32 * 1.047 + 0.3) * 0.9 + Y * (0.24 * (i as f32 * 2.1).sin() - 0.2), 1.06)
-            }
-        })
-        .collect();
-    for (i, &(m, _)) in lappen.iter().enumerate().take(6) {
-        if w.nah || i % 2 == 0 {
-            let a = p + Y * (2. + 0.2 * (i % 3) as f32);
-            let knie = a + (m - a) * 0.5 - Y * 0.15;
-            w.brett(0.3, rinde, a, knie, 0.12);
-            w.brett(0.31, rinde, knie, m + (m - knie) * 0.35, 0.075);
-            if w.nah {
-                // Twigs all round, for the winter.
-                for k in 0..7 {
-                    let von = knie + (m - knie) * (0.35 + 0.12 * k as f32);
-                    let zu = m + kreis(k as f32 * 2.4 + i as f32) * 0.62 + Y * (0.15 + 0.13 * k as f32);
-                    let mitte = von + (zu - von) * 0.55 - Y * 0.07;
-                    w.brett(0.32, rinde, von, mitte, 0.045);
-                    w.brett(0.33, rinde, mitte, zu, 0.028);
-                }
-            }
-        }
-    }
-    // Around its own origin: the picture coordinates of a plant also carry its number.
-    w.lokal(krone, X, |w| laubkrone(w, &lappen.iter().map(|&(m, r)| (m - krone, r)).collect::<Vec<_>>()));
     // The seat goes round in eight planks.
     let k = 8;
     for i in 0..k {
@@ -405,48 +372,6 @@ fn linde(w: &mut Werk, p: V) {
     }
 }
 
-/// The leaves on round lobes. Every plant number has its share of them, so the crown thins out in autumn.
-fn laubkrone(w: &mut Werk, lappen: &[(V, f32)]) {
-    let gruen = V(0.33, 0.46, 0.07);
-    for (&(m, r), nr) in lappen.iter().zip([0, 5, 4, 7, 8, 2, 4]) {
-        w.pflanze(nr, |w| {
-            if w.nah {
-                // Dark inside, single leaves outside.
-                w.kranz(0.975, Pflanze, gruen * 0.45, m, &[(0.02, -r * 0.76), (r * 0.62, -r * 0.42), (r * 0.76, 0.1), (r * 0.5, r * 0.56), (0., r * 0.76)], 9);
-            } else {
-                w.kranz(0.98, Pflanze, gruen * 0.9, m, &[(0.02, -r * 0.9), (r, -0.2), (r * 0.8, r * 0.5), (0., r * 0.89)], 8);
-            }
-        });
-    }
-    if !w.nah {
-        return;
-    }
-    let mut nr = 0;
-    for &(m, r) in lappen {
-        for i in 0..260 {
-            let y = 1. - 2. * (i as f32 + 0.5) / 260.;
-            let d = kreis(i as f32 * 2.399) * (1. - y * y).sqrt() + Y * y;
-            let o = m + d * (r * w.los.zw(0.74, 0.95));
-            // Nothing to see inside the neighbour.
-            if lappen.iter().any(|&(k, s)| (o - k).lang() < s * 0.72) {
-                continue;
-            }
-            nr += 1;
-            let normal = (d + V(w.los.zw(-0.45, 0.45), w.los.zw(-0.1, 0.6), w.los.zw(-0.45, 0.45))).eins();
-            let laengs = normal.kreuz(kreis(w.los.zw(0., TAU)) + Y * 0.3).eins() * w.los.zw(0.12, 0.18);
-            let breit = normal.kreuz(laengs) * 0.62;
-            let c = gruen * w.los.zw(0.72, 1.4) * (0.8 + 0.3 * y);
-            let c = if w.los.zw(0., 1.) < 0.1 { V(c.0 * 1.8, c.1 * 1.2, c.2) } else { c };
-            w.pflanze(nr % 48, |w| {
-                let mut q = [o - laengs, o - laengs * 0.25 - breit, o + laengs * 0.45 - breit * 0.7, o + laengs * 1.1, o + laengs * 0.45 + breit * 0.7, o - laengs * 0.25 + breit];
-                if (q[1] - q[0]).kreuz(q[2] - q[0]).punkt(normal) < 0. {
-                    q.reverse();
-                }
-                w.flaeche(0.99, Pflanze, c, &q);
-            });
-        }
-    }
-}
 
 /// The town scales. They are right, more or less.
 fn waage(w: &mut Werk, p: V) {
