@@ -1,7 +1,7 @@
 //! Ranks of the place, new trades one at a time, and the round at the gate.
 use crate::bauen::{Art, Art::*};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
-use crate::welt::Was;
+use crate::welt::{Haushalt, Was};
 use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -69,6 +69,9 @@ pub enum Anliegen {
     Tuch,
     Werkzeug,
     Wache,
+    /// A paved way before the door.
+    Weg,
+    Fest,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Stand {
@@ -180,44 +183,70 @@ impl Welt {
             self.melde(Was::Neu(REIHE[self.offen]), ort);
         }
     }
+    /// Everything a household could come to the gate for, and how much it weighs.
+    fn klagen(&self, h: &Haushalt, kopf: usize) -> Vec<(f32, Anliegen)> {
+        let g = &self.geschichte;
+        let mut k = vec![];
+        let mut wenn = |ja: bool, w: f32, a: Anliegen| {
+            if ja {
+                k.push((w, a));
+            }
+        };
+        wenn(h.hunger > 0., 3., Anliegen::Essen);
+        wenn(h.kalt > 0.2, 2.8, Anliegen::Holz);
+        wenn(h.haus.is_none() && self.erlaubt(Wohnhaus), 2.5, Anliegen::Dach);
+        let schreck = g.letzter_ueberfall > 0 && self.tag() - g.letzter_ueberfall < 4;
+        wenn(schreck && self.erlaubt(Wachturm) && !self.bauten.iter().any(|b| b.art == Wachturm), 2., Anliegen::Wache);
+        wenn(kopf >= 60 && h.tuch <= 0. && self.rang >= Rang::Marktflecken, 1.5, Anliegen::Tuch);
+        wenn(kopf >= 40 && h.bier <= 0. && self.erlaubt(Taverne), 1.3, Anliegen::Bier);
+        let stumpf = self.leute.iter().any(|m| m.haushalt == h.id && self.stumpf(m));
+        wenn(stumpf && g.gemacht[Werkzeug as usize] > 0, 1.2, Anliegen::Werkzeug);
+        for w in Ware::ESSEN {
+            wenn(!h.speisen.contains(&w) && g.gemacht[w as usize] > 0 && w != Kohl, 1., Anliegen::Speise(w));
+        }
+        let wein = self.bestand(Wein) > 0 || self.bauten.iter().any(|b| b.art == Marktplatz && b.fertig());
+        wenn(wein && self.tag().saturating_sub(g.letztes_fest) > 8, 0.9, Anliegen::Fest);
+        wenn(self.erlaubt(Weg) && self.im_matsch(h), 0.8, Anliegen::Weg);
+        k
+    }
+    fn stumpf(&self, m: &Mensch) -> bool {
+        m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.geschirr <= 0. && b.art.plan().haende > 0 && b.art != Schmiede)
+    }
+    /// No paving anywhere near the door.
+    fn im_matsch(&self, h: &Haushalt) -> bool {
+        let Some(b) = h.haus.and_then(|id| self.bau(id)) else { return false };
+        let t = b.tuer();
+        !self.bauten.iter().any(|w| w.art == Weg && w.fertig() && abstand(w.ort, t) < 7.)
+    }
     fn anliegen(&mut self) {
         let kopf = self.dorf().count();
         let mut neu: Vec<(f32, u32, Anliegen)> = vec![];
         for h in self.haushalte.iter().filter(|h| !self.bitten.iter().any(|b| b.haushalt == h.id && matches!(b.stand, Stand::Offen | Stand::Versprochen))) {
-            let speise = Ware::ESSEN.into_iter().find(|w| !h.speisen.contains(w) && self.geschichte.gemacht[*w as usize] > 0 && *w != Kohl);
-            let was = if h.hunger > 0. {
-                Some((3., Anliegen::Essen))
-            } else if h.kalt > 0.2 {
-                Some((2.8, Anliegen::Holz))
-            } else if h.haus.is_none() && self.erlaubt(Wohnhaus) {
-                Some((2.5, Anliegen::Dach))
-            } else if kopf >= 60 && h.tuch <= 0. && self.rang >= Rang::Marktflecken {
-                Some((1.5, Anliegen::Tuch))
-            } else if kopf >= 40 && h.bier <= 0. && self.erlaubt(Taverne) {
-                Some((1.3, Anliegen::Bier))
-            } else if self.geschichte.letzter_ueberfall > 0 && self.tag() - self.geschichte.letzter_ueberfall < 4 && self.erlaubt(Wachturm) && !self.bauten.iter().any(|b| b.art == Wachturm) {
-                Some((2., Anliegen::Wache))
-            } else {
-                speise.map(|w| (1., Anliegen::Speise(w)))
-            };
-            if let Some((w, a)) = was {
-                neu.push((w - h.laune, h.id, a));
+            for (w, a) in self.klagen(h, kopf) {
+                // Hunger may come back the day after next, a fancy only when it is new again.
+                let eilt = w >= 2.5;
+                let ruhe = if eilt { 1.5 } else { 4.5 } * TAG as f64;
+                if !self.bitten.iter().any(|b| b.was == a && (b.haushalt == h.id || !eilt) && self.zeit - b.bis < ruhe) {
+                    neu.push((w - h.laune, h.id, a));
+                }
             }
         }
         neu.sort_by(|a, b| b.0.total_cmp(&a.0));
         // Never three times the same.
         let mut n = self.bitten.iter().filter(|b| b.stand == Stand::Versprochen).count();
         let mut arten: Vec<Anliegen> = vec![];
+        let mut gefragt: Vec<u32> = vec![];
         for (_, haushalt, was) in neu {
             if n >= 3 {
                 break;
             }
-            if arten.contains(&was) {
+            if arten.contains(&was) || gefragt.contains(&haushalt) {
                 continue;
             }
             let Some(m) = self.leute.iter().find(|m| m.haushalt == haushalt && m.tauglich() && m.rolle == Rolle::Dorf) else { continue };
             let (mensch, name) = (m.id, m.name.clone());
             arten.push(was);
+            gefragt.push(haushalt);
             n += 1;
             self.naechste += 1;
             self.bitten.push(Bitte { id: self.naechste, mensch, haushalt, name: name.clone(), was, stand: Stand::Offen, bis: self.zeit });
@@ -231,7 +260,12 @@ impl Welt {
     pub(crate) fn versprich(&mut self, id: u32, ja: bool) {
         let jetzt = self.zeit;
         if let Some(x) = self.bitten.iter_mut().find(|x| x.id == id && x.stand == Stand::Offen) {
-            let frist = if matches!(x.was, Anliegen::Dach | Anliegen::Wache) { 2.5 } else { 1.2 };
+            let frist = match x.was {
+                Anliegen::Dach | Anliegen::Wache | Anliegen::Weg => 2.5,
+                // Wine comes on a market day.
+                Anliegen::Fest | Anliegen::Werkzeug => 4.5,
+                _ => 1.2,
+            };
             (x.stand, x.bis) = (if ja { Stand::Versprochen } else { Stand::Vorbei }, jetzt + frist * TAG as f64);
         }
     }
@@ -244,8 +278,10 @@ impl Welt {
             Anliegen::Speise(w) => h.speisen.last() == Some(&w),
             Anliegen::Bier => h.bier > 0.,
             Anliegen::Tuch => h.tuch > 0.,
-            Anliegen::Werkzeug => true,
+            Anliegen::Werkzeug => !self.leute.iter().any(|m| m.haushalt == b.haushalt && self.stumpf(m)),
             Anliegen::Wache => self.bauten.iter().any(|b| b.art == Wachturm && b.fertig() && self.haende(b.id) > 0),
+            Anliegen::Weg => !self.im_matsch(h),
+            Anliegen::Fest => self.fest > 0.,
         }
     }
     fn bitten_pruefen(&mut self) {

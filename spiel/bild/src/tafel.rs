@@ -135,6 +135,8 @@ fn anliegen(a: Anliegen) -> (&'static str, String) {
         Anliegen::Tuch => ("ware", "tuch".into()),
         Anliegen::Werkzeug => ("ware", "werkzeug".into()),
         Anliegen::Wache => ("knopf", "wache".into()),
+        Anliegen::Weg => ("bau", "weg".into()),
+        Anliegen::Fest => ("knopf", "fest".into()),
     }
 }
 
@@ -781,7 +783,7 @@ impl Tafel {
             Wahl::Bau(id) => stempel(|h| {
                 let Some(b) = welt.bau(id) else { return };
                 (1, id, b.lager.0, b.betrieb as u8, b.waffen, b.abriss, (b.fortschritt * 40.) as i32, format!("{:?}{:?}", welt.lage(id), s.modus)).hash(h);
-                (welt.zuerst == Some(id), b.reif, (b.wuchs * 20.) as i32, (b.geschirr * 10.) as i32).hash(h);
+                (welt.tag(), welt.zuerst == Some(id), b.reif, (b.wuchs * 20.) as i32, (b.geschirr * 10.) as i32).hash(h);
                 welt.leute.iter().filter(|m| m.arbeit == Some(id)).for_each(|m| (m.id, m.fest).hash(h));
                 welt.bitten.iter().for_each(|b| (b.id, b.stand as u8).hash(h));
                 klatschstempel(welt, h);
@@ -1072,7 +1074,11 @@ fn launenfarbe(l: f32) -> Color {
 fn bauzettel(welt: &Welt, a: Art) -> String {
     let preis = a.plan().preis.iter().map(|&(w, n)| format!("{n} {}{}", w.name(), if welt.bestand(w) < n as u32 { " (fehlt)" } else { "" })).collect::<Vec<_>>().join(", ");
     let an = if a.anbau() { format!("\nAn: {}", a.plan().an.iter().map(|x| x.name()).collect::<Vec<_>>().join(", ")) } else { String::new() };
-    format!("{}\n{}{}{}", a.name(), texte::wozu(a), if preis.is_empty() { String::new() } else { format!("\n{preis}") }, an)
+    let saat = match welt.saat_in() {
+        n if n > 0 && a == Art::Acker => format!("\nNächste Saat in {n} {}", if n == 1 { "Tag" } else { "Tagen" }),
+        _ => String::new(),
+    };
+    format!("{}\n{}{}{}{}", a.name(), texte::wozu(a), if preis.is_empty() { String::new() } else { format!("\n{preis}") }, an, saat)
 }
 /// What could stand near this spot, the likely first.
 fn welt_passt(welt: &Welt, o: Ort) -> Vec<Art> {
@@ -1275,9 +1281,13 @@ impl Werk {
             if b.reif > 0 {
                 z.add_child(&self.text(&b.reif.to_string(), 20, false));
             } else if b.art == Art::Acker {
-                let mut n = self.text(&format!("bis {:.0}", welt.garben(b.ort)), 18, false);
+                let (wort, mehr) = match welt.saat_in() {
+                    n if n > 0 && b.wuchs < 0.05 => (format!("Saat in {n} {}", if n == 1 { "Tag" } else { "Tagen" }), "Gesät wird im Frühling, geerntet im Herbst"),
+                    _ => (format!("bis {:.0}", welt.garben(b.ort)), "So viel trägt der Boden hier im Jahr"),
+                };
+                let mut n = self.text(&wort, 18, false);
                 n.set_mouse_filter(MouseFilter::PASS);
-                n.set_tooltip_text("So viel trägt der Boden hier im Jahr");
+                n.set_tooltip_text(mehr);
                 z.add_child(&n);
             }
             t.add_child(&z);
@@ -1590,8 +1600,14 @@ impl Werk {
                 let mut r = self.rahmen("schild", 8.);
                 let mut v = self.zeile(5);
                 v.add_child(&self.bild(ware(w), 34., w.name()));
-                v.add_child(&self.bild(bild("ware", "taler"), 22., ""));
-                v.add_child(&self.text(&welt.erloes(h, w).to_string(), 19, true));
+                let zahlt = welt.erloes(h, w);
+                if zahlt > 0 {
+                    v.add_child(&self.bild(bild("ware", "taler"), 22., ""));
+                    v.add_child(&self.text(&zahlt.to_string(), 19, true));
+                } else {
+                    v.add_child(&self.text("hat genug", 17, true));
+                    r.set_modulate(Color::from_rgba(1., 1., 1., 0.55));
+                }
                 let da = welt.bestand(w);
                 v.add_child(&self.knopf(
                     bild("knopf", if k.is_some() { "ja" } else { "markt" }),

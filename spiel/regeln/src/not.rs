@@ -253,6 +253,11 @@ impl Welt {
     pub fn garben(&self, ort: Ort) -> f32 {
         GARBEN * (0.45 + 0.7 * self.boden(ort))
     }
+    /// Days until a fresh field can be sown; 0 while there is still time.
+    pub fn saat_in(&self) -> u32 {
+        let t = self.tag() % 16;
+        if t < 6 { 0 } else { 16 - t }
+    }
     pub(crate) fn felder_wachsen(&mut self) {
         let j = self.jahreszeit();
         for b in &mut self.bauten {

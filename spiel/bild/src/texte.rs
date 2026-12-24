@@ -218,6 +218,8 @@ pub fn bitte(a: Anliegen) -> &'static str {
         Anliegen::Tuch => "Will Tuch",
         Anliegen::Werkzeug => "Braucht Werkzeug",
         Anliegen::Wache => "Will eine Wache",
+        Anliegen::Weg => "Will einen Weg vor der Tür",
+        Anliegen::Fest => "Will ein Fest",
     }
 }
 pub fn bittet(a: Anliegen, nr: u32) -> &'static str {
@@ -231,11 +233,14 @@ pub fn bittet(a: Anliegen, nr: u32) -> &'static str {
         Anliegen::Holz => w(&["Bei uns friert die Suppe im Topf.", "Gestern haben wir den Schemel verheizt. Er war noch gut."]),
         Anliegen::Essen => w(&["Der Hund guckt mich schon so an.", "Wir hatten heute Wasser. Mit nichts.", "Mein Magen redet lauter als meine Schwiegermutter."]),
         Anliegen::Speise(Ware::Brot) => w(&["Kohl. Kohl. Kohl. Einmal Brot, bitte!", "Ein Stück Brot, und ich sage nie wieder Kohlkopf zu dir."]),
-        Anliegen::Speise(_) => w(&["Fisch wär schön. Der Kohl spricht nachts mit mir.", "Immer dasselbe. Sogar die Schweine haben sich beschwert."]),
+        Anliegen::Speise(Ware::Fisch) => w(&["Fisch wär schön. Der Kohl spricht nachts mit mir.", "Drüben am Wasser springen sie. Bei uns springt nur der Kohl vom Tisch."]),
+        Anliegen::Speise(_) => w(&["Immer dasselbe. Sogar die Schweine haben sich beschwert.", "Was die anderen da kochen, riecht bis zu uns. Das ist Folter."]),
         Anliegen::Bier => w(&["Nüchtern sieht das Dorf ganz anders aus.", "Ich singe auch nicht. Versprochen. Nur ein Bier!"]),
         Anliegen::Tuch => w(&["Mein Rock besteht aus Löchern mit etwas Rand.", "Der Pfarrer schaut weg, wenn ich komme. Es liegt am Rock."]),
-        Anliegen::Werkzeug => "Mein Hammer ist jetzt ein Stiel.",
+        Anliegen::Werkzeug => w(&["Mein Hammer ist jetzt ein Stiel.", "Die Säge hat noch einen Zahn. Ich nenne ihn Otto."]),
         Anliegen::Wache => w(&["Die Räuber wissen jetzt, wo mein Bett steht.", "Ein Turm mit jemandem drauf. Und bitte einem, der wach ist."]),
+        Anliegen::Weg => w(&["Vor unserer Tür steckt seit gestern ein Schuh. Und der gehört mir.", "Meine Schwiegermutter ist im Matsch stecken geblieben. Zwei Tage. Schön war es, aber jetzt braucht es einen Weg."]),
+        Anliegen::Fest => w(&["Wann haben wir zuletzt getanzt? Mein Knie weiß es nicht mehr.", "Ein Fass Wein und eine Fiedel. Mehr verlange ich nicht. Gut, zwei Fass."]),
     }
 }
 /// What a guest whispers over the mug.
