@@ -913,6 +913,18 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             "Den Tisch haben wir noch. Bis heut Abend.",
         ]);
     }
+    if matches!(m.haltung, Haltung::Hinfallen | Haltung::Aufrappeln) {
+        return aus(&["Das Eis hat angefangen.", "Ich wollte mich eh setzen.", "Hat das wer gesehen? Alle? Gut.", "Das war Absicht. Der Teil mit dem Knie nicht."]);
+    }
+    if welt.auf_dem_eis(m) || m.haltung == Haltung::Schlittern {
+        return aus(match m.wer {
+            Wer::Kind => &["Einmal noch! Einmal noch! Einmal noch!", "Bremsen? Dafür ist Till da.", "Da unten guckt ein Fisch. Der ist neidisch.", "Mama hat nein gesagt. Aber leise."],
+            _ => &["Nur einmal. Zur Prüfung.", "Früher bin ich bis Weiherfeld gerutscht. Rückwärts.", "Es knackt. Das Eis oder ich."],
+        });
+    }
+    if welt.bahn.as_ref().is_some_and(|b| regeln::abstand(m.ort, b.punkt(5., 0.)) < 11.) && matches!(m.haltung, Haltung::Rufen | Haltung::Staunen | Haltung::Zeigen | Haltung::Lachen | Haltung::Stehen) && m.wer != Wer::Kind {
+        return aus(&["Runter da! Gleich! Na gut, nach dem hier.", "Das hält. Ich hab den Schwager vorgeschickt.", "Ich pass nur auf. Ich will gar nicht. Überhaupt nicht.", "Der fällt gleich. Der ... ja."]);
+    }
     if m.wer == Wer::Kind {
         return aus(&[
             "Ich hab einen Frosch. Er heißt Vogt.",
@@ -932,6 +944,8 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             "Noch drei Schläge. Das sag ich seit zwanzig Schlägen.",
         ],
         Haltung::Hacken => &["Holz wärmt zweimal. Einmal beim Hacken, einmal, wenn einer anderes es verheizt.", "Den Knorren da lass ich dem Neuen.", "Zack. Fast der Fuß."],
+        Haltung::Eishacken => &["Jeden Morgen dasselbe Loch. Es lernt nichts.", "Klopf, klopf. Fisch da?", "Wenn ich singe, geht es schneller. Sagen die Fische nicht."],
+        Haltung::Angeln if welt.eis.dick >= regeln::eis::TRAEGT => &["Der Fisch kommt nicht. Ihm ist auch kalt.", "Ich warte. Das Loch auch. Es wird schon kleiner.", "Pst. Er überlegt noch."],
         Haltung::Angeln => {
             &["Pst.", "Der Große war so lang. Ungelogen. Fast.", "Er guckt mich an. Ich guck zurück. So geht das seit Stunden.", "Daheim glauben sie, das hier ist Arbeit."]
         }

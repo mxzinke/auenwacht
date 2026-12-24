@@ -1,0 +1,135 @@
+//! The holes the anglers keep open in the ice: dark water, a rim of slush, and what the pick has thrown out.
+use godot::classes::base_material_3d::Flags;
+use godot::classes::mesh::{ArrayType as A, PrimitiveType};
+use godot::classes::*;
+use godot::prelude::*;
+use regeln::Welt;
+
+pub struct Eisloecher {
+    wurzel: Gd<Node3D>,
+    /// Place, open or frozen over, with chunks around it.
+    alle: Vec<([i32; 2], bool, bool, Gd<MeshInstance3D>)>,
+    eis: Gd<StandardMaterial3D>,
+    wasser: Gd<StandardMaterial3D>,
+}
+#[derive(Default)]
+struct Form {
+    ort: Vec<Vector3>,
+    normale: Vec<Vector3>,
+    farbe: Vec<Color>,
+}
+impl Form {
+    fn dreieck(&mut self, p: [Vector3; 3], n: Option<Vector3>, c: [Color; 3]) {
+        // Godot looks at the side from which the corners run clockwise.
+        let flach = (p[2] - p[0]).cross(p[1] - p[0]).normalized_or_zero();
+        self.ort.extend(p);
+        self.normale.extend([n.unwrap_or(flach); 3]);
+        self.farbe.extend(c);
+    }
+    fn dazu(self, m: &mut Gd<ArrayMesh>, stoff: &Gd<StandardMaterial3D>) {
+        let mut d = VarArray::new();
+        d.resize(A::MAX.ord() as usize, &Variant::nil());
+        d.set(A::VERTEX.ord() as usize, &PackedVector3Array::from(self.ort).to_variant());
+        d.set(A::NORMAL.ord() as usize, &PackedVector3Array::from(self.normale).to_variant());
+        d.set(A::COLOR.ord() as usize, &PackedColorArray::from(self.farbe).to_variant());
+        m.add_surface_from_arrays(PrimitiveType::TRIANGLES, &d);
+        let i = m.get_surface_count() - 1;
+        m.surface_set_material(i, stoff);
+    }
+}
+fn form(saat: u32, offen: bool, brocken: bool, eis: &Gd<StandardMaterial3D>, wasser: &Gd<StandardMaterial3D>) -> Gd<ArrayMesh> {
+    let mut los = regeln::Zufall(saat as u64 * 7919 + 17);
+    const E: usize = 16;
+    let gross: Vec<f32> = (0..E).map(|_| 0.25 * los.zwischen(0.86, 1.13)).collect();
+    let punkt = |k: usize, r: f32, y: f32| {
+        let (s, c) = (k as f32 * std::f32::consts::TAU / E as f32).sin_cos();
+        Vector3::new(s * r, y, c * r)
+    };
+    let f = Color::from_rgb;
+    let (mut nass, mut fest) = (Form::default(), Form::default());
+    let tief = if offen { f(0.012, 0.045, 0.06) } else { f(0.17, 0.27, 0.31) };
+    let saum = if offen { f(0.05, 0.16, 0.19) } else { f(0.25, 0.37, 0.41) };
+    for k in 0..E {
+        let j = (k + 1) % E;
+        let hoch = |k: usize| 0.028 + 0.016 * ((k * 7 % 5) as f32 / 4.);
+        nass.dreieck([Vector3::UP * 0.016, punkt(j, gross[j], 0.016), punkt(k, gross[k], 0.016)], Some(Vector3::UP), [tief, saum, saum]);
+        // The cut edge, light where the pick has bruised it, and the trodden slush outside.
+        let ringe = [(0., 0.016), (0.03, hoch(k)), (0.10, hoch(k) * 0.8), (0.19, 0.006)];
+        let farben = [f(0.13, 0.23, 0.27), f(0.42, 0.50, 0.57), f(0.35, 0.42, 0.49), f(0.22, 0.29, 0.34)];
+        // Thin ice is kept open by the line alone, there is no rim yet.
+        for r in 0..if brocken { 3 } else { 0 } {
+            let (a, b) = (ringe[r], ringe[r + 1]);
+            let q = [punkt(k, gross[k] + a.0, a.1), punkt(j, gross[j] + a.0, a.1), punkt(j, gross[j] + b.0, b.1), punkt(k, gross[k] + b.0, b.1)];
+            fest.dreieck([q[0], q[1], q[2]], None, [farben[r], farben[r], farben[r + 1]]);
+            fest.dreieck([q[0], q[2], q[3]], None, [farben[r], farben[r + 1], farben[r + 1]]);
+        }
+    }
+    for _ in 0..if brocken { 13 } else { 0 } {
+        let (w, r, g) = (los.zwischen(0., 6.28), los.zwischen(0.38, 0.72), los.zwischen(0.025, 0.06));
+        let mitte = Vector3::new(w.sin() * r, g * 0.45, w.cos() * r);
+        let dreh = Basis::from_axis_angle(Vector3::UP, los.zwischen(0., 6.28)) * Basis::from_axis_angle(Vector3::RIGHT, los.zwischen(-0.5, 0.5));
+        let mass = Vector3::new(g * los.zwischen(0.8, 1.5), g * 0.6, g);
+        let e = |i: usize| {
+            let s = |b: usize| if i & b == 0 { -1. } else { 1. };
+            let schmal = if i & 2 == 0 { 1. } else { 0.72 };
+            mitte + dreh * Vector3::new(s(1) * mass.x * schmal, s(2) * mass.y, s(4) * mass.z * schmal)
+        };
+        let hell = los.zwischen(0.85, 1.05);
+        let (oben, unten) = (f(0.40 * hell, 0.49 * hell, 0.56 * hell), f(0.17 * hell, 0.28 * hell, 0.33 * hell));
+        for v in [[2, 3, 7, 6], [0, 1, 3, 2], [5, 4, 6, 7], [1, 5, 7, 3], [4, 0, 2, 6]] {
+            let mut p = v.map(e);
+            let c = v.map(|i: usize| if i & 2 == 0 { unten } else { oben });
+            // Whatever way round they were named: outwards.
+            let aus = (p[0] + p[2]) / 2. - mitte;
+            let gedreht = (p[2] - p[0]).cross(p[1] - p[0]).dot(aus) < 0.;
+            if gedreht {
+                p.swap(1, 3);
+            }
+            let c = if gedreht { [c[0], c[3], c[2], c[1]] } else { c };
+            fest.dreieck([p[0], p[1], p[2]], None, [c[0], c[1], c[2]]);
+            fest.dreieck([p[0], p[2], p[3]], None, [c[0], c[2], c[3]]);
+        }
+    }
+    let mut m = ArrayMesh::new_gd();
+    nass.dazu(&mut m, wasser);
+    fest.dazu(&mut m, eis);
+    m
+}
+impl Eisloecher {
+    pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
+        let mut wurzel = Node3D::new_alloc();
+        wurzel.set_name("Eisloecher");
+        eltern.add_child(&wurzel);
+        let stoff = |rau: f32| {
+            let mut s = StandardMaterial3D::new_gd();
+            s.set_flag(Flags::ALBEDO_FROM_VERTEX_COLOR, true);
+            s.set_roughness(rau);
+            s
+        };
+        Self { wurzel, alle: vec![], eis: stoff(0.55), wasser: stoff(0.08) }
+    }
+    pub fn zeige(&mut self, welt: &Welt) {
+        if welt.eis.dick <= 0. && self.alle.is_empty() {
+            return;
+        }
+        let soll: Vec<_> = welt.eisloecher().map(|(o, offen, brocken)| ([(o[0] * 100.) as i32, (o[1] * 100.) as i32], offen, brocken)).collect();
+        self.alle.retain_mut(|(o, offen, brocken, k)| {
+            let bleibt = soll.contains(&(*o, *offen, *brocken));
+            if !bleibt {
+                k.queue_free();
+            }
+            bleibt
+        });
+        for (o, offen, brocken) in soll {
+            if self.alle.iter().any(|a| a.0 == o) {
+                continue;
+            }
+            let mut k = MeshInstance3D::new_alloc();
+            k.set_mesh(&form((o[0] ^ o[1]) as u32 & 0xffff, offen, brocken, &self.eis, &self.wasser));
+            k.set_position(Vector3::new(o[0] as f32 / 100., 0., o[1] as f32 / 100.));
+            crate::formen::sicht(&k, 0., 90.);
+            self.wurzel.add_child(&k);
+            self.alle.push((o, offen, brocken, k));
+        }
+    }
+}

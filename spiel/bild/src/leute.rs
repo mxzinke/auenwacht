@@ -225,6 +225,8 @@ impl Stufen {
         }
     }
 }
+/// Where in the run the legs stand farthest apart, for whoever slides on it over the ice.
+const GLEITEN: f32 = 0.1;
 const HUELLE: Aabb = Aabb { position: Vector3::new(-2., -0.9, -2.), size: Vector3::new(4., 3.6, 4.) };
 type Schrank = HashMap<String, (Gd<Mesh>, Gd<Skin>)>;
 pub struct Leute {
@@ -1078,7 +1080,9 @@ impl Leute {
             };
             let takt = gefecht::zeit(m, c, anteil, blut, &f.clip).or_else(|| gefecht::griff(m, c, anteil, &f.clip, welt));
             let wartet = m.haltung == Haltung::Stehen && m.eimer;
-            let lauf = if wartet || takt.is_some_and(|t| t >= 0.32) { 0. } else { lauf };
+            // On the ice the run goes on to its longest stride and stays in it.
+            let gleitet = m.haltung == Haltung::Schlittern && c.dauer > 0. && ((f.seit / c.dauer).fract() - GLEITEN).abs() < 0.05;
+            let lauf = if wartet || gleitet || takt.is_some_and(|t| t >= 0.32) { 0. } else { lauf };
             if f.tempo != lauf * tempo {
                 f.tempo = lauf * tempo;
             }
@@ -1124,7 +1128,8 @@ impl Leute {
                 }
             }
             if clip_neu {
-                f.ding2.set_visible(c.zusatz.is_some());
+                // No clod of earth on the lake.
+                f.ding2.set_visible(c.zusatz.is_some() && m.haltung != Haltung::Eishacken);
                 if let Some((h, d)) = &mut f.dritte {
                     d.set_visible(c.dritter.is_some());
                     if let Some(z) = &c.dritter {
@@ -1498,6 +1503,8 @@ fn laut(m: &Mensch) -> &'static str {
         Haltung::Pflastern => "stein",
         Haltung::Schmieden => "amboss",
         Haltung::Graben => "spaten",
+        Haltung::Eishacken => "eis",
+        Haltung::Hinfallen => "plumps",
         Haltung::Schlag => "hieb",
         Haltung::Schuss => "bogen",
         Haltung::Abwehr => "schild",
@@ -1544,7 +1551,10 @@ fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
         if b.drin(m.ort, 0.2) {
             if let Some(h) = haeuser.alle.get(&b.id) {
                 let steg = h.plan.bau.plaetze.iter().find(|p| p.name == "angeln").map_or(0.4, |p| p.ort[1]);
-                return boden.max(h.lage.origin.y + steg);
+                // One step down at its end, where the ice begins.
+                let vorn = h.lage.affine_inverse() * Vector3::new(m.ort[0], boden, m.ort[1]);
+                let kante = if welt.eis.dick > 0. { ((vorn.z - 3.9) / 0.35).clamp(0., 1.) } else { 0. };
+                return boden.max((h.lage.origin.y + steg) * (1. - kante));
             }
         }
     }
@@ -1756,6 +1766,14 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Rufen => "rufen",
         Kaufen => "kaufen",
         Tot => "sturz_2",
+        // Arms wide, knees soft: the long stride of the run, held.
+        Schlittern => "rennen",
+        // A child sits down hard and cries about it, a grown-up measures his length.
+        Hinfallen if m.wer == Wer::Kind => "weinen",
+        Hinfallen => "sturz_2",
+        Aufrappeln if m.wer == Wer::Kind => "aufstehen",
+        Aufrappeln => "aufrappeln",
+        Eishacken => "graben",
     };
     let ersatz = match name {
         "tanzen_2" => "tanzen",
@@ -1786,6 +1804,8 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         "spiess"
     } else if wacht == Wacht::Bogen && name == "jubeln" {
         "bogen"
+    } else if m.haltung == Eishacken {
+        "hacke"
     } else if matches!(m.rolle, Rolle::Raeuber(_)) && eigen == "schwert" {
         ["keule", "axt", "spiess"][m.id as usize % 3]
     } else {
