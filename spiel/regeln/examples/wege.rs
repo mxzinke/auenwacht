@@ -13,6 +13,7 @@ use wege::{Rat, Weg};
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Anlass {
+    Vorfall,
     Bitte,
     Markt,
     Klatsch,
@@ -162,6 +163,7 @@ fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
                 Was::Fertig(a) if a.plan().haende > 0 => e.uhr.neu(&w, Anlass::Betrieb, nr),
                 Was::Zuzug(..) => e.uhr.neu(&w, Anlass::Zuzug, nr),
                 Was::Neu(a) => e.uhr.neu(&w, Anlass::Gewerk, a as u32),
+                Was::Vorfall(..) => e.uhr.neu(&w, Anlass::Vorfall, nr),
                 Was::Schuerfer(..) => e.uhr.neu(&w, Anlass::Fund, nr),
                 Was::Raeuber(_) => {
                     e.uhr.neu(&w, Anlass::Angriff, nr);

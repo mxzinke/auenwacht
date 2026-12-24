@@ -552,7 +552,7 @@ impl Welt {
     /// Hours of sunrise and sunset: six to ten minutes of night.
     pub fn sonne(&self) -> (f32, f32) {
         let s = ((self.jahresgang() - 0.125) * std::f32::consts::TAU).sin();
-        (5.9 - 1.3 * s, 18.6 + 1.35 * s)
+        (5.9 - s, 18.6 + s)
     }
     pub fn nacht(&self) -> bool {
         let (auf, ab) = self.sonne();

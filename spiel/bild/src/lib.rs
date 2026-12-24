@@ -1405,6 +1405,7 @@ impl Spiel {
                     "gauner" => S::Fremder(F::Gauner),
                     _ => S::Fremder(F::Spielmann),
                 };
+                self.welt.vorfall = None;
                 let geht = self.welt.beginne(was);
                 godot_print!("SPUR Geschichte {was:?} {geht}");
                 for _ in 0..4000 {
