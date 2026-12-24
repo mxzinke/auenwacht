@@ -357,7 +357,7 @@ pub fn meldung(w: &Was) -> Option<(&'static str, String, String, bool)> {
         Was::Haendler(n) => gut("knopf", "markt", format!("{n} kommt")),
         Was::HaendlerWeg(_) => None,
         Was::Verkauf(x, n, t) => gut("ware", &s(x.name()), format!("−{n}  +{t} Taler")),
-        Was::Ernte(x, n) => gut("ware", &s(x.name()), format!("Ernte +{n}")),
+        Was::Ernte(x, n) => gut("ware", &s(x.name()), format!("{n} {} reif", x.name())),
         Was::Raeuber(n) => schlecht("knopf", "wache", format!("{n} Räuber!")),
         Was::Schleicher => schlecht("knopf", "dieb", "Der Hund knurrt. Da schleicht einer!".into()),
         Was::Diebstahl(x, n) => schlecht("ware", &s(x.name()), format!("{n} gestohlen")),
