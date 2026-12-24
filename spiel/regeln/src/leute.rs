@@ -1324,7 +1324,7 @@ impl Welt {
         // Whoever hungers or freezes looks after the family first.
         let not = self.haushalt(m.haushalt).is_some_and(|h| h.hunger >= 1. || h.kalt >= 1.);
         // In the afternoon somebody sees to the supper, whatever else there is to do.
-        let leer = h >= 14. && m.fuhre == Fuhre::Hand && self.regal_leer(m.haushalt);
+        let leer = m.fuhre == Fuhre::Hand && (h >= 14. && self.regal_leer(m.haushalt) || self.ofen_leer(m.haushalt));
         if (frei || not || leer || !self.arbeitszeit()) && self.besorgung(m, &mut p) {
             return p;
         }
@@ -1387,7 +1387,9 @@ impl Welt {
             wunsch.extend(zuletzt);
         }
         if holz < vorrat * viele {
-            wunsch.extend([Kohle, Brennholz]);
+            // A cold hearth cannot wait for the third fish.
+            let vorn = if self.ofen_leer(m.haushalt) { 0 } else { wunsch.len() };
+            wunsch.splice(vorn..vorn, [Kohle, Brennholz]);
         }
         let hh = self.haushalt(m.haushalt);
         if self.dorf().count() >= 60 && hh.is_some_and(|h| h.tuch <= 0.) && b.lager[Tuch] + kommt(Tuch) == 0 {
@@ -1476,6 +1478,9 @@ impl Welt {
                     if b.lager[w] >= n {
                         continue;
                     }
+                    if self.saege_wartet(b) {
+                        return false;
+                    }
                     let Some((s, ort, da)) = self.quelle(b.ort, w, 1, Some(id)) else { return false };
                     let n = da.min(w.last().max(n)).min(b.frei().max(1));
                     self.hole(p, s, ort, w, n);
@@ -1501,7 +1506,10 @@ impl Welt {
                 p.push_back(Tun::Tu(h, dauer * zaeh, Wirkung::Rezept(id)));
             }
             Weise::Wald => {
-                let holz_fehlt = self.bestand(Brennholz) < self.ziel(Brennholz);
+                // In the warm half of the year a house that waits for its trunks goes before the woodpile, most of all in the first days.
+                let vorrat = self.haushalte.len() as u32 * if self.tag() < 4 { 1 } else { 3 };
+                let bau_wartet = self.jahreszeit() < 2 && self.bestand(Brennholz) >= vorrat && self.am_bau_fehlt(Stamm) > 0;
+                let holz_fehlt = self.bestand(Brennholz) < self.ziel(Brennholz) && !bau_wartet;
                 let stamm_fehlt = self.bestand(Stamm) < self.ziel(Stamm);
                 // With trunks to spare in the store nobody goes to the wood first.
                 if (kahl || !stamm_fehlt) && holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) == 0 && b.frei() >= 4 {
@@ -1708,7 +1716,7 @@ impl Welt {
         // Workshops that wait for something.
         for b in self.bauten.iter().filter(|b| b.fertig() && b.betrieb != Betrieb::Steht) {
             let Some((_, ein, aus)) = b.rezept() else { continue };
-            if self.tag() < b.kalt_bis || self.haende(b.id) == 0 || b.betrieb == Betrieb::Bedarf && self.bestand(aus[0].0) >= self.ziel(aus[0].0) {
+            if self.tag() < b.kalt_bis || self.haende(b.id) == 0 || self.saege_wartet(b) || b.betrieb == Betrieb::Bedarf && self.bestand(aus[0].0) >= self.ziel(aus[0].0) {
                 continue;
             }
             for &(w, n) in ein {

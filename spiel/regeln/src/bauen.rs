@@ -902,6 +902,14 @@ impl Welt {
     pub fn baustoff_fehlt(&self, b: &Bau) -> bool {
         matches!(self.lage(b.id), Lage::WartetBau(x) if self.kommt(b.id, x) == 0 && self.quelle(b.ort, x, 1, Some(b.id)).is_none())
     }
+    /// Pieces of this good that building sites still wait for, with nothing on its way.
+    pub(crate) fn am_bau_fehlt(&self, w: Ware) -> u16 {
+        self.bauten.iter().filter(|b| !b.fertig() && !b.abriss && b.wehr.is_none()).map(|b| b.fehlt(w).saturating_sub(self.kommt(b.id, w))).sum()
+    }
+    /// Sites come before the saw: no trunk for boards nobody waits for while a house waits for the trunk.
+    pub(crate) fn saege_wartet(&self, b: &Bau) -> bool {
+        b.art == Saege && self.am_bau_fehlt(Stamm) > 0 && self.bestand(Bretter) >= self.am_bau_fehlt(Bretter) as u32
+    }
     pub fn lage(&self, id: u32) -> Lage {
         let Some(b) = self.bau(id) else { return Lage::Ruht };
         if !b.fertig() {

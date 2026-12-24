@@ -1308,7 +1308,8 @@ impl Welt {
             // Whoever lives right on the border or among the fields stays outside, if that saves the ring.
             for _ in 0..7 {
                 let Some((w, p, neins)) = self.ring_um(&kern, &dorn, grund) else { break };
-                wahl.push((w - kern.len() as f32 * 13., p));
+                // A ring with a hole is no ring: only if there is no other.
+                wahl.push((w - kern.len() as f32 * 13. + if neins.is_empty() { 0. } else { 400. }, p));
                 let vorher = kern.len();
                 kern.retain(|b| b.art == Burg || neins.iter().all(|n| abstand(*n, b.ort) > 11.5));
                 if neins.is_empty() || kern.len() == vorher {
@@ -1494,6 +1495,28 @@ impl Welt {
                     }
                 }
                 (wert, p[i]) = best;
+            }
+        }
+        // What still stands in the way gets a corner of its own, outside or inside.
+        for r in neins(&p) {
+            let k = (0..p.len()).min_by(|&a, &b| zur_strecke(r, p[a], p[(a + 1) % p.len()]).0.total_cmp(&zur_strecke(r, p[b], p[(b + 1) % p.len()]).0)).unwrap();
+            let d = abstand(r, m).max(1.);
+            let hin = [(r[0] - m[0]) / d, (r[1] - m[1]) / d];
+            let mut best = None;
+            for a in [5., -5., 8., -8., 11., -11., 15., -15.] {
+                let ecke = |b: f32| [r[0] + hin[0] * a + hin[1] * b, r[1] + hin[1] * a - hin[0] * b];
+                // One corner is enough for a hut, a long house needs two.
+                for neu in [vec![ecke(0.)], vec![ecke(7.), ecke(-7.)], vec![ecke(-7.), ecke(7.)]] {
+                    let mut q = p.clone();
+                    q.splice(k + 1..k + 1, neu);
+                    let w = urteil(&q);
+                    if w < best.as_ref().map_or(wert, |b: &(f32, Vec<Ort>)| b.0) {
+                        best = Some((w, q));
+                    }
+                }
+            }
+            if let Some(b) = best {
+                (wert, p) = b;
             }
         }
         let v = neins(&p);

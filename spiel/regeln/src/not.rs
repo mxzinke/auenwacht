@@ -115,6 +115,12 @@ impl Welt {
     pub(crate) fn portion(&self, h: u32) -> u16 {
         (self.kopfzahl(h) as f32 / 4.).round().max(1.) as u16
     }
+    /// Not a log in the house, none on its way, and the fire about to go out.
+    pub(crate) fn ofen_leer(&self, haushalt: u32) -> bool {
+        let Some(h) = self.haushalt(haushalt).filter(|h| h.glut < 0.25) else { return false };
+        let Some(b) = h.haus.and_then(|b| self.bau(b)) else { return false };
+        self.heizbedarf() > 0. && b.lager.waerme() + self.kommt(b.id, Brennholz) + self.kommt(b.id, Kohle) == 0
+    }
     /// The own shelf is bare and nothing is on its way there.
     pub(crate) fn regal_leer(&self, h: u32) -> bool {
         let id = self.heim(h);
