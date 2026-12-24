@@ -41,6 +41,8 @@ pub struct Hoefe {
     spuren: HashMap<(Spur, u64), zimmerei::Bau>,
     /// Houses that are looked at next, a few per frame.
     schau: Vec<u32>,
+    /// Yards to compare after something was built or paved.
+    offen: Vec<u32>,
     takt: f32,
     alle: HashMap<u32, Hof>,
     karren: HashMap<u32, Karren>,
@@ -114,6 +116,7 @@ impl Hoefe {
             bau: HashMap::new(),
             spuren: HashMap::new(),
             schau: vec![],
+            offen: vec![],
             takt: 0.,
             alle: HashMap::new(),
             karren: HashMap::new(),
@@ -144,7 +147,17 @@ impl Hoefe {
         let stand = (welt.bauten.len(), fertig, welt.land.belag.iter().filter(|b| **b > 0).count() as u32);
         if stand != self.stand {
             self.stand = stand;
-            self.baue(welt, haeuser, um, None);
+            if self.alle.is_empty() {
+                self.baue(welt, haeuser, um, None);
+            } else {
+                self.raeume(welt);
+                self.offen = welt.bauten.iter().filter(|b| b.fertig()).map(|b| b.id).collect();
+            }
+        }
+        // The youngest first, there the new things lie.
+        for _ in 0..4 {
+            let Some(id) = self.offen.pop() else { break };
+            self.baue(welt, haeuser, um, Some(id));
         }
         // One yard after the other, so that nobody notices the work.
         self.takt -= dt;
@@ -260,8 +273,8 @@ impl Hoefe {
         }
         self.fund = Some(Fund { wer, topf, muenzen, erde, lage, zeit: 0. });
     }
-    fn baue(&mut self, welt: &Welt, haeuser: &mut Haeuser, um: Umstand, nur: Option<u32>) {
-        use std::hash::{Hash, Hasher};
+    /// The yards of houses that are gone go too.
+    fn raeume(&mut self, welt: &Welt) {
         self.alle.retain(|id, h| {
             let bleibt = welt.bau(*id).is_some_and(|b| b.fertig());
             if !bleibt {
@@ -269,6 +282,10 @@ impl Hoefe {
             }
             bleibt
         });
+    }
+    fn baue(&mut self, welt: &Welt, haeuser: &mut Haeuser, um: Umstand, nur: Option<u32>) {
+        use std::hash::{Hash, Hasher};
+        self.raeume(welt);
         let mut gestapelt = std::mem::take(&mut haeuser.gestapelt);
         let stoffe = &haeuser.stoffe;
         for b in welt.bauten.iter().filter(|b| b.fertig() && nur.is_none_or(|n| n == b.id)) {

@@ -600,6 +600,8 @@ impl Leute {
         let paare = tanzpaare(welt);
         let traeger = welt.lasttraeger();
         self.traegt = [None; 2];
+        // On the first day of winter the whole village wants its cape: one after the other.
+        let mut umgezogen = false;
         let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
         for m in &welt.leute {
             let kleid = match m.rolle {
@@ -644,7 +646,8 @@ impl Leute {
             if let Some(f) = self.figuren.get_mut(&m.id).filter(|f| f.tracht != tracht) {
                 f.umziehen += dt;
                 let feind = matches!(m.rolle, Rolle::Raeuber(_));
-                if m.drin.is_some() || f.umziehen > 150. || feind {
+                if (m.drin.is_some() || f.umziehen > 150.) && !umgezogen || feind {
+                    umgezogen = true;
                     f.umziehen = 0.;
                     // The lantern belongs to the figure itself.
                     if (f.tracht.kleid == "wache") != (kleid == "wache") {

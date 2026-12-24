@@ -10,7 +10,6 @@ mod hof;
 mod kamera;
 mod leute;
 mod messung;
-mod profil;
 mod rat;
 mod spur;
 mod spuren;
@@ -32,6 +31,7 @@ use godot::classes::*;
 use godot::global::{MouseButton, MouseButtonMask};
 use godot::prelude::*;
 use landschaft::{Belag, Flaeche, Landschaft};
+use landschaft::profil;
 use regeln::bauen::REVIER;
 use regeln::leute::Rolle;
 use regeln::welt::Was;
@@ -115,6 +115,11 @@ struct Spiel {
     plaetze_fuer: (Option<Art>, usize),
     gemeldet: u64,
     sicherung: u32,
+    /// The valley with the new wall staked out, once it is there.
+    vermesser: Option<std::sync::mpsc::Receiver<(Welt, Result<(), regeln::bauen::Nein>)>>,
+    handmerk: std::cell::Cell<Option<Handmerk>>,
+    /// The save that is being written right now.
+    schreibt: Option<std::thread::JoinHandle<()>>,
     bilder: Option<Bild>,
     uhr: f32,
     bildzahl: u32,
@@ -177,6 +182,8 @@ pub(crate) struct Kurz {
     pub jahr: u32,
     pub wann: String,
 }
+/// Where a house in the hand would stand, and for which question that is the answer.
+type Handmerk = ((u32, Art, Ort, Option<f32>, usize), (Ort, f32, bool));
 fn kurzfassung(w: &Welt) -> String {
     format!("{}\n{}\n{}\n{}", w.ortsname(), tafel::schluessel(w.rang.name()), w.dorf().count(), w.jahr() + 1)
 }
@@ -287,6 +294,9 @@ impl INode3D for Spiel {
             plaetze_fuer: (None, 0),
             gemeldet: 0,
             sicherung: 0,
+            vermesser: None,
+            handmerk: Default::default(),
+            schreibt: None,
             bilder: None,
             uhr: 0.,
             bildzahl: 0,
@@ -441,7 +451,7 @@ impl INode3D for Spiel {
         let Some(mut t) = self.teile.take() else { return };
         self.rest += dt * tempo / SCHRITT;
         let mut n = 0;
-        while self.rest >= 1. {
+        while self.rest >= 1. && self.vermesser.is_none() {
             self.rest -= 1.;
             n += 1;
             if n <= 4 {
@@ -516,6 +526,9 @@ impl INode3D for Spiel {
         drop(p);
         let p = profil::teil("Leute");
         self.bildzahl = self.bildzahl.wrapping_add(1);
+        if self.bildzahl == 5 {
+            formen::speicher_holen();
+        }
         let feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl);
         t.leute.nass = t.natur.wetter().regen > 0.3;
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
@@ -603,7 +616,7 @@ impl INode3D for Spiel {
         self.teile = Some(t);
         if !titel && self.welt.tag() != self.sicherung && self.bilder.is_none() && self.messung.is_none() {
             self.sicherung = self.welt.tag();
-            self.speichern(0);
+            self.sichere_nebenbei();
         }
         drop(p);
         drop(ganz);
@@ -652,7 +665,9 @@ impl INode3D for Spiel {
         }
     }
     fn exit_tree(&mut self) {
+        self.warte_auf_sicherung();
         self.teile = None;
+        formen::speicher_lassen();
         haeuser::vergiss();
         tafel::vergiss();
     }
@@ -681,6 +696,7 @@ impl Spiel {
     /// Builds the whole picture anew, for a new or loaded village.
     fn buehne(&mut self) {
         self.teile = None;
+        self.bildzahl = 0;
         haeuser::vergiss();
         for mut k in self.base().get_children().iter_shared() {
             k.queue_free();
@@ -773,7 +789,28 @@ impl Spiel {
         }
         self.gemahnt = anlass;
     }
+    /// The save of every new day is written beside the game, so that midnight does not jerk.
+    fn sichere_nebenbei(&mut self) {
+        self.warte_auf_sicherung();
+        let echt = |p: &str| ProjectSettings::singleton().globalize_path(p).to_string();
+        let (ziel, kurz, welt) = (echt(&stand_pfad(0)), echt(&kurz_pfad(0)), self.welt.clone());
+        self.schreibt = Some(std::thread::spawn(move || {
+            let neben = format!("{ziel}.neu");
+            let gut = std::fs::write(&neben, welt.speichern()).and_then(|_| std::fs::rename(&neben, &ziel));
+            if gut.is_ok() {
+                let _ = std::fs::write(kurz, kurzfassung(&welt));
+            }
+        }));
+    }
+    /// Nobody touches the saves while one is being written.
+    fn warte_auf_sicherung(&mut self) {
+        if let Some(s) = self.schreibt.take() {
+            let _ = s.join();
+        }
+    }
     fn speichern(&mut self, i: u32) -> bool {
+        self.vermessen(true);
+        self.warte_auf_sicherung();
         // First beside, then in place: a crash never eats the old save.
         let (ziel, neben) = (stand_pfad(i), format!("{}.neu", stand_pfad(i)));
         let Some(mut f) = FileAccess::open(&neben, file_access::ModeFlags::WRITE) else { return false };
@@ -786,6 +823,7 @@ impl Spiel {
         gut
     }
     fn laden(&mut self, i: u32) {
+        self.warte_auf_sicherung();
         if let Some(w) = lies_stand(i) {
             if i > 0 && lies_stand(0).is_some_and(|alt| alt.saat != w.saat) {
                 self.beiseite();
@@ -798,7 +836,8 @@ impl Spiel {
         }
     }
     /// The running village steps aside for another one, nothing is lost.
-    fn beiseite(&self) {
+    fn beiseite(&mut self) {
+        self.warte_auf_sicherung();
         // One where nobody ever built anything is not worth keeping.
         if lies_stand(0).is_some_and(|w| w.tag() > 0 || w.bauten.len() > Welt::neu(w.saat).bauten.len()) {
             DirAccess::rename_absolute(&stand_pfad(0), &stand_pfad(VORIGES));
@@ -843,6 +882,10 @@ impl Spiel {
         }
     }
     fn wuensche(&mut self) {
+        self.vermessen(false);
+        if self.vermesser.is_some() {
+            return;
+        }
         // Whoever thinks that long has thought better of it.
         self.frage.take_if(|f| self.uhr - f.1 > 7.);
         let mut alle: Vec<Wunsch> = self.post.borrow_mut().drain(..).collect();
@@ -1372,8 +1415,8 @@ impl Spiel {
             Modus::Wache | Modus::Posten(_) => ("schwert", 3., 3.),
             _ => ("hand", 3., 3.),
         };
-        self.ueber = match self.treffer(t) {
-            Wahl::Bau(b) if name == "hand" && self.blatt.is_none() => Some(b),
+        self.ueber = match (name == "hand" && self.blatt.is_none()).then(|| self.treffer(t)) {
+            Some(Wahl::Bau(b)) => Some(b),
             _ => None,
         };
         // Over a panel the hand holds nothing.
@@ -1443,6 +1486,7 @@ impl Spiel {
     fn eingabe(&mut self, e: Gd<InputEvent>) {
         // A click belongs to where it went down; letting go over the world does not count.
         if let Ok(b) = e.clone().try_cast::<InputEventMouseButton>() {
+            self.vermessen(true);
             // Beside an open sheet the click closes it and counts, only the title stays in front.
             let vorn = self.blatt.is_some_and(|b| b == Blatt::Titel || b.vorn());
             if self.blatt.is_some() && !vorn && self.bilder.is_none() && b.is_pressed() && matches!(b.get_button_index(), MouseButton::LEFT | MouseButton::RIGHT) {
@@ -1776,21 +1820,36 @@ impl Spiel {
         }
     }
     /// The drawn line becomes a row of sites.
+    /// Staking out a whole ring takes the rules several pictures: they do it on a copy, and time stands still meanwhile.
     fn ziehe_mauer(&mut self) -> &'static str {
-        let e = &mut self.entwurf;
+        let e = &self.entwurf;
         if e.punkte.len() < 2 {
             return "clunk";
         }
-        match self.welt.befehl(Befehl::Zug { punkte: e.punkte.clone(), zu: e.zu }) {
-            Err(n) if n != regeln::bauen::Nein::Luecke => {
-                self.rufe(texte::nein(n));
-                return "clunk";
-            }
-            Err(n) => self.rufe(texte::nein(n)),
-            Ok(()) => {}
-        }
-        (self.modus, self.entwurf) = (Modus::Schau, Default::default());
+        let befehl = Befehl::Zug { punkte: e.punkte.clone(), zu: e.zu };
+        let mut welt = self.welt.clone();
+        let (hin, her) = std::sync::mpsc::channel();
+        self.vermesser = Some(her);
+        std::thread::spawn(move || {
+            let wie = welt.befehl(befehl);
+            hin.send((welt, wie))
+        });
         "logs"
+    }
+    /// Takes over what the rules have worked out beside the game.
+    fn vermessen(&mut self, warten: bool) {
+        let Some(her) = &self.vermesser else { return };
+        let Some((welt, wie)) = (if warten { her.recv().ok() } else { her.try_recv().ok() }) else { return };
+        self.vermesser = None;
+        if let Err(n) = wie {
+            self.rufe(texte::nein(n));
+            if n != regeln::bauen::Nein::Luecke {
+                return self.klick("clunk");
+            }
+        }
+        let alt = std::mem::replace(&mut self.welt, welt);
+        std::thread::spawn(move || drop(alt));
+        (self.modus, self.entwurf) = (Modus::Schau, Default::default());
     }
     /// All of it comes into the picture, seen from where one stands.
     fn blick_auf_ring(&mut self) {
@@ -1849,6 +1908,16 @@ impl Spiel {
     }
     /// Where the house in the hand would stand.
     fn hand(&self, art: Art, o: Ort) -> (Ort, f32, bool) {
+        // Ground, pointer and price all ask in the same picture.
+        let frage = (self.bildzahl, art, o, self.dreh, self.welt.bauten.len());
+        if let Some(m) = self.handmerk.get().filter(|m| m.0 == frage) {
+            return m.1;
+        }
+        let h = self.hand_neu(art, o);
+        self.handmerk.set(Some((frage, h)));
+        h
+    }
+    fn hand_neu(&self, art: Art, o: Ort) -> (Ort, f32, bool) {
         if let Some(d) = self.dreh {
             return (o, d, self.welt.pruefe(art, o, d).is_ok());
         }
@@ -1893,7 +1962,9 @@ impl Spiel {
             self.plaetze_fuer = fuer;
             self.plaetze = art.filter(|a| a.anbau()).map(|a| welt.anbauplaetze(a)).unwrap_or_default();
         }
+        t.zeichen.vermessen(welt);
         if self.modus != Modus::Schau || matches!(self.wahl, Wahl::Gebiet(_)) || self.bodenschau {
+            let _p = profil::teil("Zeichen Grenze");
             t.zeichen.grenze(welt, Color::from_rgba(1., 0.86, 0.5, 0.55));
         }
         let mut halten = None;
@@ -1904,7 +1975,9 @@ impl Spiel {
                     t.zeichen.platz(welt, *o, *d, mass, hell(GOLD));
                 }
                 if let Some(o) = self.gedrueckt.or(unter) {
+                    let p = profil::teil("Zeichen Hand");
                     let (o, d, gut) = self.hand(a, o);
+                    drop(p);
                     t.zeichen.viereck(welt, o, d, mass, if gut { GRUEN } else { ROT });
                     if matches!(a, Art::Holzfaeller | Art::Foerster) {
                         t.zeichen.ring(welt, o, REVIER, 0.25, Color::from_rgba(0.8, 0.95, 0.5, 0.35));
@@ -1930,7 +2003,9 @@ impl Spiel {
                 if let Some(o) = maus {
                     self.entwurf.ziehe(&self.welt, o);
                 }
+                let p = profil::teil("Zug rechnen");
                 self.entwurf.rechne(&self.welt, maus);
+                drop(p);
                 self.entwurf.zeichne(&self.welt, &mut t.zeichen, maus, self.uhr);
             }
             Modus::Revier(_) => {
@@ -1969,7 +2044,9 @@ impl Spiel {
                 }
             }
         }
+        let p = profil::teil("Zeichen Halten");
         t.haeuser.halte(welt, halten);
+        drop(p);
         if let Some((w, noch)) = self.kette {
             let matt = noch.min(1.);
             for b in welt.bauten.iter().filter(|b| b.fertig()) {
@@ -2020,6 +2097,7 @@ impl Spiel {
                 }
             }
         }
+        let _p = profil::teil("Zeichen Netz");
         t.zeichen.fertig();
     }
     /// Signs over houses that need something, wishes at the gate, veins of ore.
@@ -2163,6 +2241,64 @@ impl Spiel {
             let jahr = tag * regeln::JAHRESZEIT as f64 * 4.;
             let ziel = tag * (z(1) as f64 * regeln::JAHRESZEIT as f64 + z(3) as f64 + z(2) as f64 / 24.);
             self.welt.zeit = (self.welt.zeit / jahr).floor() * jahr + jahr + ziel;
+            return;
+        }
+        // regen: forward to the next hour with heavy rain.
+        if l[0] == "regen" {
+            let h = regeln::TAG as f64 / 24.;
+            let jahr = regeln::TAG as f64 * regeln::JAHRESZEIT as f64 * 4.;
+            let k = (1..4000).map(|k| self.welt.zeit + k as f64 * h * 0.5).find(|z| {
+                let stunde = (z / h) % 24.;
+                regeln::wetter::front((z / h) as f32) > 0.9 && regeln::wetter::winter((z / jahr).fract() as f32) == 0. && (9. ..16.).contains(&stunde)
+            });
+            self.welt.zeit = k.unwrap_or(self.welt.zeit);
+            godot_print!("SPUR Regen {k:?}");
+            return;
+        }
+        // hand KIND [NAME]: this house hangs at the mouse, over the nearest spot where it may stand. drueck: click where the mouse is.
+        // mauer: the wall tool, ring: its proposal lies there. ecke DX DZ: pull its nearest corner this far. fertig: it gets built.
+        // strich X Z X2 Z2: draw on the ground with the road tool.
+        if let ("hand" | "nimm" | "drueck" | "mauer" | "ring" | "ecke" | "fertig" | "strich", Some(t)) = (l[0].as_str(), &self.teile) {
+            let k = &t.kamera.knoten;
+            let auf = |o: Ort| k.unproject_position(Vector3::new(o[0], self.welt.land.y(o), o[1])) / self.spur.as_ref().map_or(1., |s| s.mass);
+            let mitte = [t.kamera.ist.x, t.kamera.ist.z];
+            let mut post = self.post.borrow_mut();
+            match l[0].as_str() {
+                "hand" => {
+                    let Some(a) = Art::ALLE.into_iter().find(|a| tafel::schluessel(a.name()) == l[1]) else { return };
+                    let orte = (0..3000).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.2)).map(|(w, l)| [mitte[0] + l * w.sin(), mitte[1] + l * w.cos()]);
+                    let o = orte.map(|o| setze_hin(&self.welt, a, o)).find(|h| h.2);
+                    godot_print!("SPUR Hand {rest} {o:?}");
+                    let p = o.map_or(self.maus, |o| auf(o.0));
+                    let s = &mut self.spur.as_mut().unwrap().zeilen;
+                    s.push_front(vec!["zeiger".into(), p.x.to_string(), p.y.to_string()]);
+                    s.push_front(vec!["nimm".into(), l[1].clone()]);
+                    l.get(2).iter().for_each(|n| s.push_front(vec!["profil".into(), n.to_string()]));
+                }
+                "nimm" => {
+                    let a = Art::ALLE.into_iter().find(|a| tafel::schluessel(a.name()) == rest);
+                    a.iter().for_each(|a| post.push(Wunsch::Modus(Modus::Bau(*a))));
+                }
+                "drueck" => {
+                    let p = self.spur.as_ref().unwrap().maus;
+                    self.spur.as_mut().unwrap().klick(p, MouseButton::LEFT);
+                }
+                "mauer" => post.push(Wunsch::Modus(Modus::Zug)),
+                "ring" => post.push(Wunsch::RingVorschlag),
+                "fertig" => post.push(Wunsch::ZugFertig),
+                "ecke" | "strich" => {
+                    let (a, b) = if l[0] == "ecke" {
+                        let Some(a) = self.entwurf.punkte.iter().copied().min_by(|a, b| abstand(*a, mitte).total_cmp(&abstand(*b, mitte))) else { return };
+                        (a, [a[0] + z(1), a[1] + z(2)])
+                    } else {
+                        post.push(Wunsch::Modus(Modus::Reihe(Art::Weg)));
+                        ([z(1), z(2)], [z(3), z(4)])
+                    };
+                    let (a, b) = (auf(a), auf(b));
+                    self.spur.as_mut().unwrap().zeilen.push_front(["zieh".into()].into_iter().chain([a.x, a.y, b.x, b.y].map(|x| x.to_string())).collect());
+                }
+                _ => {}
+            }
             return;
         }
         // wert NAME X …: other values of the light, see landschaft::licht.

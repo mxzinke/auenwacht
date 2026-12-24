@@ -1111,36 +1111,31 @@ impl Tafel {
         }
         self.schwebe.set_visible(!titel);
         self.schleier.set_visible(s.blatt.is_some() && !titel);
-        let p = crate::profil::teil("Tafel Rang");
-        self.rang(welt);
-        drop(p);
-        let p = crate::profil::teil("Tafel Vorrat");
-        self.vorrat(welt, s);
-        drop(p);
-        let p = crate::profil::teil("Tafel Uhr");
-        self.uhr(welt, s);
-        drop(p);
-        let p = crate::profil::teil("Tafel Leiste");
-        self.leiste(welt, s);
-        drop(p);
-        let p = crate::profil::teil("Tafel Seite");
-        self.seite(welt, s);
-        drop(p);
-        // At once, or a new panel would show cut off for a moment.
-        self.rolle_anpassen();
-        let p = crate::profil::teil("Tafel Post");
-        self.post(welt, s.blatt.is_some());
-        drop(p);
-        self.widerruf(welt);
-        let p = crate::profil::teil("Tafel Eckkarte");
-        self.eckkarte(welt, s);
-        drop(p);
-        let p = crate::profil::teil("Tafel Mitte");
-        self.mitte(welt, s, gemessen);
-        drop(p);
-        let p = crate::profil::teil("Tafel Bögen");
-        self.boegen(welt, s.blatt, s.blatt.is_none());
-        drop(p);
+        // What a click opens comes first. When a new day changes everything at once, the rest follows in the next pictures.
+        let anfang = crate::profil::faden();
+        for nr in 0..10 {
+            if nr > 2 && crate::profil::faden() - anfang > 3. {
+                self.takt = 0.;
+                break;
+            }
+            let _p = crate::profil::teil(["Tafel Seite", "Tafel Mitte", "Tafel Leiste", "Tafel Bögen", "Tafel Post", "Tafel Widerruf", "Tafel Vorrat", "Tafel Uhr", "Tafel Rang", "Tafel Eckkarte"][nr]);
+            match nr {
+                0 => {
+                    self.seite(welt, s);
+                    // At once, or a new panel would show cut off for a moment.
+                    self.rolle_anpassen();
+                }
+                1 => self.mitte(welt, s, gemessen),
+                2 => self.leiste(welt, s),
+                3 => self.boegen(welt, s.blatt, s.blatt.is_none()),
+                4 => self.post(welt, s.blatt.is_some()),
+                5 => self.widerruf(welt),
+                6 => self.vorrat(welt, s),
+                7 => self.uhr(welt, s),
+                8 => self.rang(welt),
+                _ => self.eckkarte(welt, s),
+            }
+        }
         self.rolle_anpassen();
     }
     fn rang(&mut self, welt: &Welt) {
@@ -3592,8 +3587,7 @@ fn kartenstand() -> u32 {
 /// Side of the painted map in points, three for each field.
 const KARTENSEITE: i32 = regeln::land::N as i32 * 3;
 fn als_bild(d: &[u8]) -> Gd<Texture2D> {
-    let mut b = Image::create_from_data(KARTENSEITE, KARTENSEITE, false, image::Format::RGB8, &PackedByteArray::from(d.to_vec())).unwrap();
-    b.generate_mipmaps();
+    let b = Image::create_from_data(KARTENSEITE, KARTENSEITE, true, image::Format::RGBA8, &PackedByteArray::from(d)).unwrap();
     ImageTexture::create_from_image(&b).unwrap().upcast()
 }
 /// Maps of valleys nobody lives in yet, painted beside the game.
@@ -3693,5 +3687,25 @@ fn male_karte(l: &regeln::Land, haeuser: &[(Ort, Art)]) -> Vec<u8> {
         punkt(ort, [70., 38., 24.], r + 1.6);
         punkt(ort, if burg { [138., 128., 118.] } else if art.reihe() { [150., 140., 128.] } else { [190., 88., 56.] }, r);
     }
-    d
+    mit_stufen(&d, seite as usize)
+}
+/// The picture as the graphics card wants it, with all its smaller sizes, so that nothing is left to do in the game.
+fn mit_stufen(d: &[u8], seite: usize) -> Vec<u8> {
+    let mut aus = Vec::with_capacity(seite * seite * 16 / 3 + 16);
+    d.as_chunks::<3>().0.iter().for_each(|p| aus.extend([p[0], p[1], p[2], 255]));
+    let (mut von, mut s) = (0, seite);
+    while s > 1 {
+        let (klein, ende) = (s / 2, aus.len());
+        for y in 0..klein {
+            for x in 0..klein {
+                for q in 0..4 {
+                    let p = |i: usize, j: usize| aus[von + ((2 * y + j) * s + 2 * x + i) * 4 + q] as u32;
+                    let m = (p(0, 0) + p(1, 0) + p(0, 1) + p(1, 1) + 2) / 4;
+                    aus.push(m as u8);
+                }
+            }
+        }
+        (von, s) = (ende, klein);
+    }
+    aus
 }
