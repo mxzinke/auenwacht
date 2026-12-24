@@ -1618,7 +1618,7 @@ impl Tafel {
                     welt.bauten.iter().for_each(|b| (b.id, b.fertig(), lagebild(welt.lage(b.id))).hash(h));
                 }
                 Some(Blatt::Laden) => crate::staende_stempel().hash(h),
-                Some(Blatt::Menue) => (s.blut, s.schein, s.vogt, s.vollbild, crate::staende_stempel()).hash(h),
+                Some(Blatt::Menue) => (s.blut, s.schein, s.vogt, s.vollbild, s.schrift, s.grafik, crate::staende_stempel()).hash(h),
                 Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat)).hash(h),
                 _ => {}
             }
