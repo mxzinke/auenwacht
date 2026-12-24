@@ -60,6 +60,13 @@ const ABSTAND: f32 = 1.35;
 /// Whose turn it is not.
 const WARTET: f32 = -9.;
 
+/// How close the straight way from `a` to `b` comes to `o`.
+fn zum_weg(a: Ort, b: Ort, o: Ort) -> f32 {
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let t = (((o[0] - a[0]) * d[0] + (o[1] - a[1]) * d[1]) / (d[0] * d[0] + d[1] * d[1]).max(0.01)).clamp(0., 1.);
+    abstand([a[0] + d[0] * t, a[1] + d[1] * t], o)
+}
+
 impl Welt {
     fn feinde(&self) -> impl Iterator<Item = &Mensch> {
         self.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(b) if !self.dieb(b)) && m.tot.is_none())
@@ -316,8 +323,20 @@ impl Welt {
     pub(crate) fn sicht(&self, a: Ort, b: Ort) -> bool {
         self.sicht_von(a, b, false)
     }
+    /// Whoever aims from the wall leans out between the points, a step before the walk.
+    fn an_den_zinnen(&self, a: Ort) -> Ort {
+        let Some(b) = self.unter_fuss(a).and_then(|i| self.bau(i)).filter(|b| b.art == Mauer) else { return a };
+        let (s, c) = b.dreh.sin_cos();
+        let x = (a[0] - b.ort[0]) * c - (a[1] - b.ort[1]) * s;
+        b.welt([x, 0.1])
+    }
     /// From up there one looks over the wall itself.
     pub(crate) fn sicht_von(&self, a: Ort, b: Ort, hoch: bool) -> bool {
+        let a = if hoch { self.an_den_zinnen(a) } else { a };
+        // The towers rise above it.
+        if hoch && self.bauten.iter().any(|t| t.turmrund().into_iter().flatten().any(|(o, r)| abstand(a, o) > r && zum_weg(a, b, o) < r)) {
+            return false;
+        }
         let n = abstand(a, b).ceil().max(1.);
         (1..n as i32).all(|k| {
             let t = k as f32 / n;
@@ -344,7 +363,8 @@ impl Welt {
             nach = [nach[0] + (nach[0] - m.ort[0]) / d * 1.8 + 0.7 * w.sin(), nach[1] + (nach[1] - m.ort[1]) / d * 1.8 + 0.7 * w.cos()];
         }
         let hoch = if m.hoch > 0.5 { self.gang_y(m.ort) - self.land.y(m.ort) } else { 0. };
-        self.pfeile.push(Pfeil { von: m.ort, nach, ziel, seit: -crate::SCHRITT, flug, sitzt, hoch });
+        let von = if m.hoch > 0.5 { self.an_den_zinnen(m.ort) } else { m.ort };
+        self.pfeile.push(Pfeil { von, nach, ziel, seit: -crate::SCHRITT, flug, sitzt, hoch });
     }
     pub(crate) fn pfeile_fliegen(&mut self, dt: f32) {
         let mut tote = vec![];

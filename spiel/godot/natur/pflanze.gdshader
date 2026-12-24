@@ -28,11 +28,16 @@ void fragment() {
             for (int i=0;i<2;i++) {
                 float w=float(i)*2.1+floor(COLOR.g*400.);
                 vec2 e=fract(UV*4.)-.5-vec2(sin(w),cos(w))*.22;
-                float r=length(e)/.050;
-                if (r<1. && f.a>.3) c=mix(vec3(.20,.24,.04),vec3(.40,.050,.026),apfel-1.)*(1.25-.75*r);
+                float r=length(e)/(.050*clamp(apfel,.3,1.));
+                if (r<1. && f.a>.3) c=mix(vec3(.105,.125,.034),vec3(.40,.050,.026),clamp(apfel-1.,0.,1.))*(1.25-.75*r);
             }
         }
         a=f.a;
+        if (welk>0.) {
+            vec2 z=UV*4.*9.+vec2(w,-w)*2.2+COLOR.g*91.;
+            float los=fract(sin(dot(floor(z),vec2(12.99,78.23)))*4375.85);
+            a*=smoothstep(welk*1.02-.06,welk*1.02+.02,los);
+        }
         // Shadows fall on a leafy dome, not on the flat card.
         vec2 e=(fract(UV*4.)-.5)*2.;
         LIGHT_VERTEX=VERTEX+vec3(0.,0.,bauch*(.75*(1.-dot(e,e))+1.6*(w-.35)));

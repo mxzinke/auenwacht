@@ -1,0 +1,16 @@
+# Somebody has laid a fire and wants to know whether it may stay
+film
+still
+uhr 2 19 2
+zeiger 1000 560
+geschichte feuer
+lauf 6
+blick -4 1.5 224 13 0.3
+warte 150
+los
+warte 30
+anreden
+warte 55
+knopf noch
+warte 24
+ende

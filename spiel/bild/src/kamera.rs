@@ -26,6 +26,8 @@ pub struct Kamera {
     pub flug: f32,
     /// Recorded close-ups look under the roofs too.
     pub unterdach: bool,
+    /// Height above the ground of whoever is looked at up on the wall.
+    oben: f32,
 }
 impl Kamera {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
@@ -41,7 +43,7 @@ impl Kamera {
         eltern.add_child(&k);
         k.make_current();
         let b = Blick { x: 0., z: -17., weit: 60., dreh: 0.35, neig: 0.6 };
-        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., lichtung: 0., flug: 0., unterdach: false }
+        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., lichtung: 0., flug: 0., unterdach: false, oben: 0. }
     }
     /// A village begins: from above the valley down to the people.
     pub fn fliege_ein(&mut self) {
@@ -162,6 +164,9 @@ impl Kamera {
         let m = |a: f32, b: f32| a + (b - a) * t;
         let (i, s) = (self.ist, self.soll);
         self.ist = Blick { x: m(i.x, s.x), z: m(i.z, s.z), weit: m(i.weit, s.weit), dreh: m(i.dreh, s.dreh), neig: m(i.neig, s.neig) };
+        let wer = welt.leute.iter().filter(|w| s.weit < 16. && w.hoch > 0.2 && w.drin.is_none() && (w.ort[0] - s.x).hypot(w.ort[1] - s.z) < 0.9);
+        let oben = wer.map(|w| (welt.gang_y(w.ort) - welt.land.y(w.ort).max(0.)) * w.hoch).fold(0f32, f32::max);
+        self.oben += (oben - self.oben) * (1. - (-6. * dt).exp());
         // Over the roofs, never through them.
         let ort = self.ort(welt);
         // Near an open workshop the line of sight can pass under the eaves.
@@ -205,7 +210,7 @@ impl Kamera {
         self.ziel(welt) + r * b.weit
     }
     fn ziel(&self, welt: &Welt) -> Vector3 {
-        Vector3::new(self.ist.x, welt.land.y([self.ist.x, self.ist.z]).max(0.) + 0.9, self.ist.z)
+        Vector3::new(self.ist.x, welt.land.y([self.ist.x, self.ist.z]).max(0.) + 0.9 + self.oben, self.ist.z)
     }
     pub fn stelle(&mut self, welt: &Welt) {
         let mut ort = self.ort(welt);

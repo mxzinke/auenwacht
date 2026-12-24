@@ -1,0 +1,15 @@
+# Somebody waits at the castle gate with a wish
+film
+still
+zeiger 1000 640
+lauf 850
+bis Winken
+blick -5 -33 25 17 0.3
+warte 25
+los
+warte 40
+welt -7 -47
+warte 45
+klick 250 688
+warte 60
+ende

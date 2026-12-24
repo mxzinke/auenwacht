@@ -25,6 +25,8 @@ varying float bluete;
 // Apples: 0 none, 1 small and green, up to 2 ripe.
 varying float apfel;
 varying float durch;
+// 0 to 1: how many leaves of this tuft lie on the ground.
+varying float welk;
 // Half the width of a card, to give it a belly.
 varying float bauch;
 
@@ -87,6 +89,7 @@ void vertex() {
     apfel=0.;
     durch=0.;
     bauch=0.;
+    welk=0.;
     bool laub=art<.45;
     if (laub) {
         float frueh = 1.-smoothstep(.055,.20,jahr);
@@ -102,7 +105,14 @@ void vertex() {
         float hell=COLOR.g/.23;
         COLOR.rgb = mix(COLOR.rgb,bunt*hell*(.80+.4*los),herbst*.94);
         // Leaves unfold in spring and drop one after the other.
-        offen*=smoothstep(.026,.075,jahr-.012*los)*(1.-smoothstep(.665,.755,jahresgang+.022*los));
+        offen*=smoothstep(.026,.075,jahr-.012*los);
+#ifdef SCHATTEN
+        offen*=1.-smoothstep(.665,.755,jahresgang+.022*los);
+#else
+        // The tufts grow thin leaf by leaf, and only the last wisps go as a whole.
+        welk=smoothstep(.655,.745,jahresgang+.03*los);
+        offen*=1.-smoothstep(.725,.750,jahresgang+.012*los);
+#endif
     }
     if (UV2.x>9.) {
         // A bough draws back to its trunk.

@@ -798,7 +798,7 @@ impl Welt {
         for b in self.bauten.iter().filter(|b| b.art == Marktplatz && b.fertig()) {
             for k in 0..25 {
                 let p = [b.ort[0].floor() + (k % 5) as f32 - 1.5, b.ort[1].floor() + (k / 5) as f32 - 1.5];
-                if let Some(f) = Land::feld(p).filter(|&f| abstand(Land::ort(f), b.ort) < 1.7) {
+                if let Some(f) = Land::feld(p).filter(|&f| abstand(Land::ort(f), b.ort) < 2.05) {
                     w[f] = true;
                 }
             }

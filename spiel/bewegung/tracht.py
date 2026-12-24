@@ -100,6 +100,10 @@ def grundfarben():
 FREMDE = {
     "mann": {
         "raeuber": (0, 1, "3b2a1c", 1, "hood", "565a3c", 5, "7a6040", "4a4630", "a8987a", .0, ("pouch",)),
+        "raufbold": (5, 2, "1f1814", 1, "", "", 5, "7a3f2e", "3a2a20", "94846a", .16, ()),
+        "strolch": (2, 0, "8a5c34", 0, "cap", "46543a", 5, "656a4e", "33302a", "b09a78", -.12, ("pouch",)),
+        "blech": (3, 3, "6a5a48", 1, "helm", "8a8478", 5, "57524a", "8a3a2c", "9a8a70", .12, ()),
+        "fuchs": (4, 1, "a5522e", 0, "hood", "7a3a2c", 5, "5d5844", "2f2a22", "a08c68", -.05, ("pouch",)),
         "dieb": (22, 2, "a5682e", 0, "cap", "5a4632", 5, "b98a3c", "4a3826", "d8c8a0", -.12, ("pouch",)),
         "gauner": (6, 1, "3a2a22", 0, "hood", "4a4858", 0, "5a5468", "2e2a36", "9a92a0", -.08, ()),
         "soldat": (4, 3, "a89c8c", 1, "helm", "a7acb4", 5, "8a6a4c", "4c3626", "b8a68c", .06, ()),
@@ -244,6 +248,44 @@ def formen(art,person,ort,teil,daten,bauch,schulter):
         pos[rock,1]+=np.clip((.86-y[rock])*.25,0,.09)*[0,0,0,0,0,-.45][person]
 
 
+def zipfel(pos, normal, index, g):
+    """The hood runs out into a tip that hangs down the back, and lies in soft folds."""
+    if not len(g):
+        return
+    # Measured on the head itself, so that it fits children as well.
+    oben = pos[g, 1].max()
+    kopf = pos[g[pos[g, 1] > oben - .09]]
+    mass = np.ptp(kopf[:, 0]) / .23
+    r = (pos[g] - [0, oben - .125 * mass, (kopf[:, 2].max() + kopf[:, 2].min()) * .5]) / mass
+    l = np.linalg.norm(r, axis=1)
+    d = r / np.maximum(l, 1e-6)[:, None]
+    f = np.clip((d @ [0, .5, -.866] - .66) / .34, 0, 1)
+    f = f * f * (3 - 2 * f)
+    zug = np.stack([0 * f + .012 * f * f, .085 * f - .13 * f ** 4, -.135 * f - .03 * f ** 3], axis=1)
+    # Drawn out it also grows narrower.
+    zug[:, 0] -= r[:, 0] * .55 * f
+    # Folds round the neck and up the back of the head.
+    hals = np.exp(-((r[:, 1] + .17) / .06) ** 2)
+    zug += d * (.008 * hals * np.sin(r[:, 1] * 150 + 2.2 * np.sin(np.arctan2(r[:, 0], r[:, 2]) * 2)))[:, None]
+    zug += d * (.005 * np.clip(-d[:, 2], 0, 1) * np.sin(r[:, 0] * 90 + r[:, 1] * 25))[:, None]
+    pos[g] += zug * mass
+    if normal is None:
+        return
+    tri = index.reshape(-1, 3)
+    tri = tri[np.isin(tri, g).all(axis=1)]
+    n = np.cross(pos[tri[:, 1]] - pos[tri[:, 0]], pos[tri[:, 2]] - pos[tri[:, 0]])
+    # Vertices on a seam of the texture share their place.
+    _, ort = np.unique(np.round(pos * 5000).astype(np.int64), axis=0, return_inverse=True)
+    ort = ort.ravel()
+    s = np.zeros((ort.max() + 1, 3))
+    for k in range(3):
+        np.add.at(s, ort[tri[:, k]], n)
+    s = s[ort[g]]
+    l = np.linalg.norm(s, axis=1)
+    ok = l > 1e-12
+    normal[g[ok]] = s[ok] / l[ok, None]
+
+
 def ankleiden(art, tracht, pos, x, y, z, teil, ton, mitte):
     """A broad sash instead of the belt, and boots up to the calf."""
     mass = {"mann": 1.0, "frau": 0.89, "kind": 0.665}[art]
@@ -299,6 +341,8 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
         breite=.076 if frau else .079
         ohr=(teil==0)&(abs(x)>breite)&(z<.075)&(y>(1.36 if frau else 1.53))
         daten["POSITION"][ohr,0]*=breite/abs(x[ohr])
+    if art != "frau":
+        zipfel(daten["POSITION"], daten.get("NORMAL"), index, np.flatnonzero(teil == tracht["gugel"]))
     kopf=tracht["n"]
     f = daten["COLOR_0"].copy()
     mitte = 0.907 if frau else 1.005

@@ -503,6 +503,14 @@ impl Welt {
             let w = (z[0] - p[0]).atan2(z[1] - p[1]);
             neu.push(([p[0] + 0.82 * w.sin(), p[1] + 0.82 * w.cos()], w, [2.1, 0.7]));
         }
+        // Ox and wagon behind the stall of a trader.
+        for m in self.leute.iter().filter(|m| matches!(m.rolle, Rolle::Haendler(i) if self.haendler.iter().any(|h| h.id == i && (h.da || m.wagen_steht()) && abstand(h.platz, m.ort) < 1.6 || m.drin.is_some()))) {
+            let Some([o, w]) = m.zug else { continue };
+            let d = (o[0] - w[0]).atan2(o[1] - w[1]);
+            let auf = |q: Ort, l: f32| [q[0] + l * d.sin(), q[1] + l * d.cos()];
+            neu.push((auf(o, 0.4), d, [0.45, 1.3]));
+            neu.push((auf(w, -0.85), d, [1., 1.8]));
+        }
         if neu != self.gestelle {
             self.gestelle = neu;
             self.hof_geaendert();
@@ -523,12 +531,16 @@ impl Welt {
         }
     }
     /// Onto the stage and down again there is only the way over the steps.
-    pub(crate) fn treppenweg(&mut self, von: Ort, nach: Ort) -> Option<Vec<Ort>> {
+    pub(crate) fn treppenweg(&mut self, von: Ort, nach: Ort, wagen: bool) -> Option<Vec<Ort>> {
         let (a, b) = (self.bretter(von) > 0., self.bretter(nach) > 0.);
-        if a && b {
-            return Some(vec![von, nach]);
+        // Already up there, or still on the steps.
+        if let (true, true, Some((o, w))) = (a, b, self.buehne()) {
+            let oben = [o[0] + 1.2 * w.sin(), o[1] + 1.2 * w.cos()];
+            return Some([von].into_iter().chain((self.bretter(von) < 0.78).then_some(oben)).chain([nach]).collect());
         }
-        let Some((o, w)) = self.buehne().filter(|_| a || b) else { return self.karte.laufweg(von, nach) };
+        let Some((o, w)) = self.buehne().filter(|_| a || b) else {
+            return if wagen { self.karte.fuer_wagen() } else { &mut self.karte }.laufweg(von, nach);
+        };
         let [oben, unten] = [1.2, 3.1].map(|z| [o[0] + z * w.sin(), o[1] + z * w.cos()]);
         if a {
             let mut p = vec![von];

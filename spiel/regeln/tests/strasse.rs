@@ -127,9 +127,13 @@ fn die_hauptstrasse_verbindet() {
         let an = zuege[..i].iter().any(|a| [z[0], z[z.len() - 1]].iter().any(|e| naechster(a, *e).0 < 1.8));
         assert!(an, "Zug {i} hängt in der Luft");
     }
+    let gast = markt::Haendler { id: 0, gast: markt::Gast::Salzfuhrmann, wagen: Default::default(), taler: 0, gehandelt: Default::default(), platz: [0.; 2], blick: [0.; 2], da: true, geschlafen: false };
+    let vorher = w.kaufpreis(&gast, Ware::Salz);
     w.befehl(Befehl::Strasse { zuege, decke: Decke::Kies }).unwrap();
     bis_fertig(&mut w, 9.);
     assert!(w.hauptstrasse_fest() > 0.9, "{}", w.hauptstrasse_fest());
+    assert_eq!(w.kaufpreis(&gast, Ware::Salz), vorher - 1, "auf fester Straße kommt der Ochse leichter her");
+    assert!(w.preisgruende(&gast, Ware::Salz, true).contains(&(markt::Preisgrund::Weg, -1)));
 }
 #[test]
 fn auf_stein_geht_es_schneller() {

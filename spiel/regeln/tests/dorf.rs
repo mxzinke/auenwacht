@@ -756,7 +756,7 @@ fn weite_wege_brauchen_einen_karren() {
     let hand = bruch(fern, false);
     let wagen = bruch(fern, true);
     assert_eq!(nah.0, 0);
-    assert!(hand.0 > 120 && hand.1 == 1 && hand.2 < nah.2);
+    assert!(hand.0 > 120 && hand.1 == 1 && hand.2 < nah.2, "Nah {nah:?}, Hand {hand:?}, Karren {wagen:?}");
     assert!(wagen.0 * 2 < hand.0 && wagen.1 == 4 && wagen.2 > hand.2 * 2, "Hand {hand:?}, Karren {wagen:?}");
 }
 

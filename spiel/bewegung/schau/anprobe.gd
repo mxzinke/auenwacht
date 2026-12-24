@@ -35,7 +35,8 @@ func _initialize() -> void:
   var n := namen.size()
   for i in n:
     var koepfe := []
-    for teil in [w[1]+namen[i] if namen[i].is_valid_int() else w[1]+"_"+namen[i], w[1]+"_k"+(namen[i] if namen[i].is_valid_int() else str((i*3+1)%8))]:
+    var eigen: String = w[1]+"_k_"+namen[i]
+    for teil in [w[1]+namen[i] if namen[i].is_valid_int() else w[1]+"_"+namen[i], eigen if leute.find_child(eigen+"_0",true,false) else w[1]+"_k"+(namen[i] if namen[i].is_valid_int() else str((i*3+1)%8))]:
       var f := leute.find_child(teil+"_0",true,false) as MeshInstance3D
       if f: koepfe.append(f)
     for f in koepfe:
@@ -46,7 +47,7 @@ func _initialize() -> void:
         g.position = Vector3((i-(n-1)*.5)*.86, 0, 0)
         g.skeleton = g.get_path_to(f.get_node(f.skeleton)) if seite==1 else g.skeleton
         if seite==1:
-          g.rotation.y = PI
+          g.rotation.y = PI * .7
           g.position.y = -2.0
           g.position.z = 0
   k.size = 4.1

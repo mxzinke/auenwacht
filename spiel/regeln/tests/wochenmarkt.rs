@@ -4,9 +4,26 @@
 mod spieler;
 use regeln::{Art::Marktplatz, *};
 
-/// Purchases, households, the fullest square and words overheard, for each market day.
-fn markttage(saat: u64) -> Vec<(u32, usize, usize, usize)> {
-    let mut tage = vec![];
+#[test]
+fn am_markttag_wird_gekauft_geschaut_und_geredet() {
+    // The valleys know nothing of each other, so each has a thread of its own.
+    let taeler = 1..=std::env::var("GENAU").ok().and_then(|x| x.parse().ok()).unwrap_or(3);
+    let faeden: Vec<_> = taeler.map(|saat| std::thread::spawn(move || sechzig_tage(saat))).collect();
+    let (mut kaeufe, mut tage, mut haushalte, mut voll, mut redet) = (vec![], 0, 0, vec![], 0);
+    for f in faeden {
+        let (k, t, h, v, r) = f.join().unwrap();
+        kaeufe.extend(k);
+        voll.extend(v);
+        (tage, haushalte, redet) = (tage + t, haushalte + h, redet + r);
+    }
+    let summe = kaeufe.iter().sum::<u32>() as usize;
+    println!("{tage} Markttage, {summe} Käufe, {haushalte} Haushaltstage, geredet an {redet}, Platz {voll:?}");
+    assert!(summe * 3 > haushalte, "one family in three takes something home");
+    assert!(redet * 10 > tage * 9);
+}
+/// Purchases, market days, households, how full the square was, days with talk.
+fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize) {
+    let (mut kaeufe, mut tage, mut haushalte, mut voll, mut redet) = (vec![], 0, 0, vec![], 0);
     let mut w = Welt::neu(saat);
     let mut s = spieler::Suche::default();
     let (mut vorher, mut meiste, mut worte) = (0, 0, 0);
@@ -29,21 +46,15 @@ fn markttage(saat: u64) -> Vec<(u32, usize, usize, usize)> {
         }
         if w.ist_markttag(w.tag()) && w.stunde() >= 17. && w.stunde() < 17. + 24. * SCHRITT / TAG {
             let n = w.geschichte.marktkauf;
-            println!("Saat {saat} Tag {} {:?}: {} Käufe, {} Haushalte, Stände {:?}, höchstens {meiste} auf dem Platz, {worte} Worte", w.tag() + 1, w.rang, n - vorher, w.haushalte.len(), w.staende.iter().map(|s| s.ware).collect::<Vec<_>>());
-            tage.push((n - vorher, w.haushalte.len(), meiste, worte));
+            println!("Saat {saat} Tag {} {:?}: {} Käufe, {} Haushalte, Stände {:?}, höchstens {meiste} auf dem Platz", w.tag() + 1, w.rang, n - vorher, w.haushalte.len(), w.staende.iter().map(|s| s.ware).collect::<Vec<_>>());
+            kaeufe.push(n - vorher);
+            voll.push(meiste);
+            haushalte += w.haushalte.len();
+            redet += (worte > 5) as usize;
+            tage += 1;
             (vorher, meiste, worte) = (n, 0, 0);
         }
     }
     w.bilanz().unwrap();
-    tage
-}
-#[test]
-fn am_markttag_wird_gekauft_geschaut_und_geredet() {
-    let saaten: u64 = std::env::var("GENAU").ok().and_then(|x| x.parse().ok()).unwrap_or(3);
-    let alle: Vec<_> = std::thread::scope(|s| (1..=saaten).map(|k| s.spawn(move || markttage(k))).collect::<Vec<_>>().into_iter().flat_map(|h| h.join().unwrap()).collect());
-    let (tage, redet) = (alle.len(), alle.iter().filter(|t| t.3 > 5).count());
-    let (summe, haushalte) = (alle.iter().map(|t| t.0 as usize).sum::<usize>(), alle.iter().map(|t| t.1).sum::<usize>());
-    println!("{tage} Markttage, {summe} Käufe, {haushalte} Haushaltstage, geredet an {redet}, Platz {:?}", alle.iter().map(|t| t.2).collect::<Vec<_>>());
-    assert!(summe * 3 > haushalte, "one family in three takes something home");
-    assert!(redet * 10 > tage * 9);
+    (kaeufe, tage, haushalte, voll, redet)
 }

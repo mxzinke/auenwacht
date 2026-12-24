@@ -4,14 +4,18 @@ use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::*;
 use godot::prelude::*;
 use regeln::{Ort, Welt};
+use std::sync::mpsc::{Receiver, channel};
 
+type Grenze = (Vec<bool>, Vec<Vec<Ort>>);
 pub struct Zeichen {
     knoten: Gd<MeshInstance3D>,
     mesh: Gd<ArrayMesh>,
     ort: Vec<Vector3>,
     farbe: Vec<Color>,
     index: Vec<i32>,
-    grenze: (Vec<bool>, Vec<Vec<Ort>>),
+    /// Whose land it was when the border was measured, and its lines.
+    grenze: Grenze,
+    vermesser: Option<Receiver<Grenze>>,
     leer: bool,
 }
 impl Zeichen {
@@ -28,7 +32,7 @@ impl Zeichen {
         let mesh = ArrayMesh::new_gd();
         knoten.set_mesh(&mesh);
         eltern.add_child(&knoten);
-        Self { knoten, mesh, ort: vec![], farbe: vec![], index: vec![], grenze: (vec![], vec![]), leer: true }
+        Self { knoten, mesh, ort: vec![], farbe: vec![], index: vec![], grenze: (vec![], vec![]), vermesser: None, leer: true }
     }
     pub fn band(&mut self, welt: &Welt, punkte: &[Ort], breit: f32, farbe: Color, zu: bool) {
         let n = punkte.len();
@@ -124,38 +128,22 @@ impl Zeichen {
             .collect();
         self.band(welt, &p, breit, farbe, true);
     }
+    /// Finds the border anew when land was gained or lost, beside the game.
+    pub fn vermessen(&mut self, welt: &Welt) {
+        if let Some(neu) = self.vermesser.as_ref().and_then(|v| v.try_recv().ok()) {
+            (self.grenze, self.vermesser) = (neu, None);
+        }
+        let gleich = self.grenze.0.len() == welt.land.gebiete.len() && self.grenze.0.iter().zip(&welt.land.gebiete).all(|(a, g)| *a == g.eigen);
+        if gleich || self.vermesser.is_some() {
+            return;
+        }
+        let land = welt.land.clone();
+        let (hin, her) = channel();
+        self.vermesser = Some(her);
+        std::thread::spawn(move || hin.send((land.gebiete.iter().map(|g| g.eigen).collect(), umriss(&land))));
+    }
     /// The rope around our land.
     pub fn grenze(&mut self, welt: &Welt, farbe: Color) {
-        let eigen: Vec<bool> = welt.land.gebiete.iter().map(|g| g.eigen).collect();
-        if self.grenze.0 != eigen {
-            // Where the border crosses the sides of a square it is drawn straight through.
-            let mut l = vec![];
-            let hoch = |x: i32, z: i32| welt.land.eigenes([x as f32 * 2., z as f32 * 2.]);
-            let mut reihe: Vec<f32> = (-63..=63).map(|x| hoch(x, -63)).collect();
-            for z in -63..63 {
-                let naechste: Vec<f32> = (-63..=63).map(|x| hoch(x, z + 1)).collect();
-                for x in -63..63 {
-                    let i = (x + 63) as usize;
-                    let ecken = [(x, z, reihe[i]), (x + 1, z, reihe[i + 1]), (x + 1, z + 1, naechste[i + 1]), (x, z + 1, naechste[i])];
-                    let mut punkte = vec![];
-                    for k in 0..4 {
-                        // The same end first from both squares, so that the ends meet.
-                        let (mut a, mut b) = (ecken[k], ecken[(k + 1) % 4]);
-                        if (a.2 > 0.) == (b.2 > 0.) {
-                            continue;
-                        }
-                        if (b.0, b.1) < (a.0, a.1) {
-                            std::mem::swap(&mut a, &mut b);
-                        }
-                        let t = a.2 / (a.2 - b.2);
-                        punkte.push([a.0 as f32 * 2. + (b.0 - a.0) as f32 * 2. * t, a.1 as f32 * 2. + (b.1 - a.1) as f32 * 2. * t]);
-                    }
-                    l.extend(punkte.chunks_exact(2).map(|p| [p[0], p[1]]));
-                }
-                reihe = naechste;
-            }
-            self.grenze = (eigen, linien(l));
-        }
         for s in self.grenze.1.clone() {
             let hauch = Color::from_rgba(farbe.r, farbe.g, farbe.b, farbe.a * 0.28);
             self.band(welt, &s, 1.1, hauch, false);
@@ -217,6 +205,35 @@ impl Zeichen {
         self.farbe.clear();
         self.index.clear();
     }
+}
+/// Where the border crosses the sides of a square it is drawn straight through.
+fn umriss(land: &regeln::Land) -> Vec<Vec<Ort>> {
+    let mut l = vec![];
+    let hoch = |x: i32, z: i32| land.eigenes([x as f32 * 2., z as f32 * 2.]);
+    let mut reihe: Vec<f32> = (-63..=63).map(|x| hoch(x, -63)).collect();
+    for z in -63..63 {
+        let naechste: Vec<f32> = (-63..=63).map(|x| hoch(x, z + 1)).collect();
+        for x in -63..63 {
+            let i = (x + 63) as usize;
+            let ecken = [(x, z, reihe[i]), (x + 1, z, reihe[i + 1]), (x + 1, z + 1, naechste[i + 1]), (x, z + 1, naechste[i])];
+            let mut punkte = vec![];
+            for k in 0..4 {
+                // The same end first from both squares, so that the ends meet.
+                let (mut a, mut b) = (ecken[k], ecken[(k + 1) % 4]);
+                if (a.2 > 0.) == (b.2 > 0.) {
+                    continue;
+                }
+                if (b.0, b.1) < (a.0, a.1) {
+                    std::mem::swap(&mut a, &mut b);
+                }
+                let t = a.2 / (a.2 - b.2);
+                punkte.push([a.0 as f32 * 2. + (b.0 - a.0) as f32 * 2. * t, a.1 as f32 * 2. + (b.1 - a.1) as f32 * 2. * t]);
+            }
+            l.extend(punkte.chunks_exact(2).map(|p| [p[0], p[1]]));
+        }
+        reihe = naechste;
+    }
+    linien(l)
 }
 /// Joins the edges of the fields to long lines and rounds their steps off.
 fn linien(kanten: Vec<[Ort; 2]>) -> Vec<Vec<Ort>> {

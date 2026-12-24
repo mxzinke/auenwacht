@@ -79,6 +79,13 @@ impl Bau {
     }
 }
 impl Welt {
+    pub(crate) fn beete(&self) -> Vec<usize> {
+        let nah = |b: &Bau| {
+            let m = b.garten([0., 0.]);
+            (0..100).map(move |k| [m[0] + (k % 10) as f32 - 4.5, m[1] + (k / 10) as f32 - 4.5])
+        };
+        self.bauten.iter().filter(|b| b.art == Wohnhaus).flat_map(|b| nah(b).filter_map(Land::feld).filter(|&f| b.im_garten(Land::ort(f), 0.2))).collect()
+    }
     /// Is there room for the garden on the side the house has it?
     pub(crate) fn garten_passt(&self, b: &Bau) -> bool {
         [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5), (0., 0.), (0.5, 0.), (-0.5, 0.)].into_iter().all(|(x, z)| {
@@ -87,6 +94,7 @@ impl Welt {
                 && self.land.y(p) > 0.25
                 && !self.land.ist_fels(p)
                 && self.land.fest(p) == 0
+                && abstand(p, PLATZ) > 4.
                 && !self.bauten.iter().any(|h| h.id != b.id && (h.drin(p, 0.5) || h.im_garten(p, 0.2)))
         })
     }

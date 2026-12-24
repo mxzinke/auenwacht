@@ -276,11 +276,12 @@ pub fn markt(w: &mut Werk, bau: &mut Bau) {
         bau.platz("stand", kreis(a) * (5.8 - 0.372) + Y * 0.044, a + PI);
     }
     let boden = 0.03;
-    marktkreuz(w, V(-5.8, boden, -8.0));
+    // Behind every pitch stand an ox and a wagon: whatever is fixed keeps to the gaps between them.
+    marktkreuz(w, V(-8.45, boden, -4.1));
     linde(w, V(-7.8, boden, 6.05));
-    waage(w, V(5.96, 0.044, 7.76));
+    waage(w, V(7.5, 0.044, 5.95));
     // Seats and tubs of flowers along the edge, looking at the well.
-    for (p, a) in [(V(-8.8, boden, 0.35), PI * 0.5), (V(8.85, boden, -0.55), -PI * 0.5), (V(-1.2, boden, -8.75), 0.), (V(3.2, boden, -8.7), 0.), (V(1.3, boden, 8.75), PI)] {
+    for (p, a) in [(V(8.4, boden, -4.2), -PI * 0.36), (V(-0.9, boden, -8.75), 0.), (V(0.7, boden, 8.75), PI)] {
         w.lokal(p, Y.kreuz(kreis(a)), |w| {
             ruhebank(w);
             zuber(w, V(1.32, 0., -0.02));
@@ -303,7 +304,7 @@ fn ruhebank(w: &mut Werk) {
 pub fn zuber(w: &mut Werk, p: V) {
     w.kranz(0.9, Brett, HOLZ * 0.85, p, &[(0.27, -0.02), (0.33, 0.4), (0.28, 0.4), (0.27, 0.34), (0., 0.34)], if w.nah { 14 } else { 5 });
     if !w.nah {
-        w.pflanze(0, |w| w.kranz(0.99, Pflanze, GRUEN * 1.4, p, &[(0.3, 0.36), (0.26, 0.56), (0., 0.66)], 5));
+        w.pflanze(0, |w| w.kranz(0.99, Pflanze, GRUEN * 1.4, p, &[(0.34, 0.36), (0.345, 0.55), (0., 0.7)], 6));
         return;
     }
     for y in [0.07, 0.29] {

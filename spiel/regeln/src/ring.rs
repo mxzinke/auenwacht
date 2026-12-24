@@ -97,6 +97,14 @@ impl Bau {
     pub fn steht_als(&self) -> u8 {
         self.wehr.as_ref().and_then(|w| w.steht).unwrap_or(self.stufe)
     }
+    /// What stands taller than the walk: middle and radius of its round towers.
+    pub(crate) fn turmrund(&self) -> [Option<(Ort, f32)>; 2] {
+        match self.art {
+            Eckturm if self.haelt() => [Some((self.ort, 1.55)), None],
+            Tor if self.steht_als() > 0 => [Some((self.welt([-2.3, 0.33]), 0.95)), Some((self.welt([2.3, 0.33]), 0.95))],
+            _ => [None; 2],
+        }
+    }
     /// One can walk on top of it from end to end.
     pub fn gangbar(&self) -> bool {
         self.fortschritt >= 1. && self.haelt()
@@ -904,7 +912,8 @@ impl Welt {
             neu = true;
         }
         if neu {
-            let alt = std::mem::take(&mut self.karte);
+            let mut alt = std::mem::take(&mut self.karte);
+            alt.beet = self.beete();
             self.karte = crate::weg::Karte::neu(&self.land, &waende(self), alt);
         }
     }
@@ -1138,6 +1147,12 @@ impl Welt {
     pub(crate) fn unter_fuss(&self, p: Ort) -> Option<u32> {
         let auf = |b: &&Bau| b.art != Eckturm && b.gangbar();
         self.bauten.iter().filter(auf).filter_map(|b| b.wehr.as_ref().map(|w| (zur_strecke(p, w.a, w.b).0, b.id))).filter(|x| x.0 < 2.).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
+    }
+    /// Off the ladder one steps onto the middle of the boards.
+    pub(crate) fn vom_gelaender(&self, a: &Aufgang) -> Ort {
+        let Some(m) = self.bau(a.mauer) else { return a.oben };
+        let (s, c) = m.dreh.sin_cos();
+        m.welt([(a.oben[0] - m.ort[0]) * c - (a.oben[1] - m.ort[1]) * s, GANG_Z])
     }
     /// Climbing down: along the boards to the nearest ladder and down it.
     pub(crate) fn hinab(&self, ort: Ort) -> Option<Vec<crate::leute::Tun>> {

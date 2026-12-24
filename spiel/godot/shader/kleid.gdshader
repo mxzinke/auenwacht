@@ -8,9 +8,39 @@ instance uniform float blass=0.;
 instance uniform vec3 farbe_oben=vec3(1.);
 instance uniform vec3 farbe_unten=vec3(1.);
 global uniform vec3 sonnenlicht;
+// Every pair of eyes blinks at its own time. While somebody talks, the mouth moves.
+instance uniform float person=0.;
+instance uniform float spricht=0.;
+varying float lid;
+varying float mund;
+
+void vertex() {
+    float t=TIME+person*7.31;
+    float takt=3.1+1.9*fract(person*.618);
+    float f=mod(t,takt);
+    // Now and then twice in a row.
+    float zwei=step(.7,fract(floor(t/takt)*.37+person));
+    lid=max(1.-smoothstep(.0,.075,abs(f-.09)),zwei*(1.-smoothstep(.0,.075,abs(f-.37))));
+    mund=spricht*max(0.,sin(t*8.7)*.6+sin(t*13.9+person)*.55)*smoothstep(-.35,.1,sin(t*1.9+person));
+}
 
 void fragment() {
-    vec3 c=texture(tuch,UV).rgb*COLOR.rgb*mix(vec3(1.),farbe_oben,UV2.x)*mix(vec3(1.),farbe_unten,UV2.y);
+    vec2 ort=UV;
+    bool haut=UV.y>.75;
+    float schwarz=0.;
+    if (haut) {
+        // Six heads share a tile; q runs over one painted head of 512 by 512.
+        vec2 q=mod(fract(UV*4.)*512.,vec2(170.,256.))*vec2(512./170.,2.);
+        float auge=abs(abs(q.x-256.)-60.);
+        // The lid comes down: skin from below the eye, and a line of lashes.
+        float zu=mix(172.,212.,lid);
+        if (lid>.05 && auge<38. && q.y>174. && q.y<zu) ort.y+=(228.-q.y+(q.y-174.)*.1)/2048.*.5;
+        schwarz=step(auge,31.)*lid*(1.-smoothstep(2.,6.,abs(q.y-zu+auge*auge*.006)));
+        vec2 m=(q-vec2(256.,321.))/vec2(27.,4.+17.*mund);
+        schwarz=max(schwarz,step(.08,mund)*(1.-smoothstep(.75,1.05,length(m))));
+    }
+    vec3 c=texture(tuch,ort).rgb*COLOR.rgb*mix(vec3(1.),farbe_oben,UV2.x)*mix(vec3(1.),farbe_unten,UV2.y);
+    c=mix(c,vec3(.075,.018,.014),schwarz);
     // Washed out and a little dusty.
     float grau=dot(c,vec3(.3,.5,.2));
     c=mix(c,mix(c,vec3(1.04,.97,.86)*(grau*.9+.03),.62),blass);
@@ -25,7 +55,15 @@ void fragment() {
     }
     ALBEDO=c;
     NORMAL_MAP=texture(relief,UV).rgb;
-    ROUGHNESS=.88;
+    // One tells the edge light to stay away: on something as small as a head all is edge.
+    ROUGHNESS=1.;
+    if (haut) {
+        // Light goes a little way into skin and comes back red.
+        vec3 n=mat3(INV_VIEW_MATRIX)*NORMAL;
+        float rand=1.-abs(dot(NORMAL,VIEW));
+        float sonne=clamp(dot(n,sonnenlicht)*.5+.62,0.,1.);
+        EMISSION=c*vec3(.30,.105,.05)*sonne*(.55+.75*rand*rand)*mix(.22,1.,tageslicht);
+    }
     SPECULAR=0.;
     if(COLOR.a<.5) {
         // Hammered steel mirrors a bright sky above a dark horizon.

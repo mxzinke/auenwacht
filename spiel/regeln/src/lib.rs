@@ -33,6 +33,7 @@ pub use befehl::Befehl;
 pub use land::{Baum, Land, N};
 pub use strasse::Decke;
 pub use leute::{Haltung, Mensch, Wer};
+pub use platz::STRICK;
 pub use welt::{Ding, Haushalt, Meldung, Welt};
 
 use serde::{Deserialize, Serialize};

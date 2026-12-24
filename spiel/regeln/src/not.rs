@@ -614,14 +614,17 @@ impl Welt {
     }
     pub(crate) fn zuzug(&mut self) {
         let n = self.platz_fuer_zuzug();
-        let von = self.eingang();
         self.herren.siedler = self.herren.siedler.saturating_sub(n as u32);
         for _ in 0..n {
             let k = 3 + self.zufall.unter(3);
-            let id = self.familie(k, None, Some(von));
-            let name = self.haushalt(id).unwrap().name.clone();
-            self.melde(Was::Zuzug(name, k as u32), von);
+            self.familie_kommt(k);
         }
+    }
+    pub fn familie_kommt(&mut self, koepfe: usize) {
+        let von = self.eingang();
+        let id = self.familie(koepfe, None, Some(von));
+        let name = self.haushalt(id).unwrap().name.clone();
+        self.melde(Was::Zuzug(name, koepfe as u32), von);
     }
     /// The suitcase is packed: a day for the player to help, then they go.
     pub(crate) fn auszug(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {

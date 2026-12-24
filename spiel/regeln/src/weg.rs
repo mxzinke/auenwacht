@@ -13,11 +13,18 @@ pub struct Karte {
     /// Slope and water never change, so they are looked up once: 255 is closed.
     grund: Vec<u8>,
     fels: Vec<bool>,
+    /// Fields with cabbages on them: nobody lingers there, and it takes some hurry to cross one.
+    pub(crate) beet: Vec<usize>,
     /// One bit per open direction, including the two corners of a diagonal.
     offen: Vec<u8>,
+    /// The same ground for a cart, that keeps clear of walls and trunks where there is room. Made when the first one sets out.
+    wagen: Option<Box<Karte>>,
     /// Share grid routes as long as no cost changes where the search looked. The exact endpoints still vary.
     spuren: HashMap<(usize, usize), (Spur, Kacheln)>,
 }
+/// A trunk is worth a detour of several fields.
+const BAUM: u8 = 100;
+const BEET: u8 = 60;
 type Spur = Vec<(usize, u32)>;
 /// One bit for every eight by eight fields.
 #[derive(Clone, Copy, Default)]
@@ -150,7 +157,7 @@ impl Karte {
                 kosten[f] = 0;
             }
         }
-        let mut karte = Self { stand: alt.stand, offen: Self::richtungen(&kosten), kosten, fels: land.fels.clone(), grund, spuren };
+        let mut karte = Self { stand: alt.stand, offen: Self::richtungen(&kosten), kosten, fels: land.fels.clone(), beet: alt.beet, grund, spuren, wagen: None };
         karte.kosten_neu(land);
         karte.spuren_pruefen(&vorher);
         karte
@@ -184,13 +191,13 @@ impl Karte {
     }
     /// A copy without the known routes.
     pub(crate) fn nackt(&self) -> Self {
-        Self { stand: self.stand, offen: self.offen.clone(), kosten: self.kosten.clone(), fels: self.fels.clone(), grund: self.grund.clone(), spuren: HashMap::new() }
+        Self { stand: self.stand, offen: self.offen.clone(), beet: self.beet.clone(), wagen: None, kosten: self.kosten.clone(), fels: self.fels.clone(), grund: self.grund.clone(), spuren: HashMap::new() }
     }
     /// The same map with these fields closed as well.
     pub(crate) fn ohne(&self, zu: &[bool]) -> Self {
         let mut kosten = self.kosten.clone();
         kosten.iter_mut().zip(zu).filter(|x| *x.1).for_each(|x| *x.0 = 0);
-        Self { stand: self.stand, offen: Self::richtungen(&kosten), kosten, fels: self.fels.clone(), grund: self.grund.clone(), spuren: HashMap::new() }
+        Self { stand: self.stand, offen: Self::richtungen(&kosten), kosten, fels: self.fels.clone(), beet: self.beet.clone(), grund: self.grund.clone(), spuren: HashMap::new(), wagen: None }
     }
     /// All fields one gets to from here if these are walls, and whether that goal is among them.
     pub(crate) fn erreicht(&self, wand: &[bool], von: Ort, nach: Ort) -> (Vec<bool>, bool) {
@@ -242,7 +249,8 @@ impl Karte {
     }
     fn kosten_neu(&mut self, land: &Land) {
         self.stand += 1;
-        let Self { kosten, grund, .. } = self;
+        self.wagen = None;
+        let Self { kosten, grund, beet, .. } = self;
         let boden = grund.iter().zip(&land.pfad).zip(&land.belag);
         for (f, (k, ((&g, &pfad), &belag))) in kosten.iter_mut().zip(boden).enumerate() {
             if *k == 0 {
@@ -252,10 +260,15 @@ impl Karte {
             let bach = belag == 0 && land.bach.get(f).is_some_and(|b| *b > 100);
             *k = (15. + g as f32 * 0.1 - 4. * pfad - [0., 1.5, 3.][belag as usize] + if bach { 9. } else { 0. }) as u8;
         }
+        for &f in beet.iter() {
+            if kosten[f] > 0 {
+                kosten[f] = kosten[f].saturating_add(BEET);
+            }
+        }
         for b in &land.baeume {
             if let (Some(f), true) = (Land::feld(b.ort), b.gefaellt.is_none() && b.wuchs > 0.3) {
                 if kosten[f] > 0 {
-                    kosten[f] = kosten[f].saturating_add(45);
+                    kosten[f] = kosten[f].saturating_add(BAUM);
                 }
             }
         }
@@ -266,6 +279,10 @@ impl Karte {
     }
     pub fn frei(&self, p: Ort) -> bool {
         Land::feld(p).is_some_and(|f| self.kosten[f] > 0)
+    }
+    /// Free, and nobody's cabbages.
+    pub fn gut(&self, p: Ort) -> bool {
+        self.frei(p) && Land::feld(p).is_some_and(|f| !self.beet.contains(&f))
     }
     /// The nearest field one can stand on.
     pub fn nah(&self, p: Ort) -> Option<usize> {
@@ -320,6 +337,31 @@ impl Karte {
         self.merke_spur(a, b);
         let ende = if self.frei(nach) { nach } else { Land::ort(b) };
         Some(self.glaetten(&self.spuren.get(&(a, b))?.0, von, ende))
+    }
+    pub(crate) fn fuer_wagen(&mut self) -> &mut Self {
+        let Self { kosten, offen, grund, fels, beet, wagen, .. } = self;
+        wagen.get_or_insert_with(|| {
+            let mut teuer = vec![0u8; N * N];
+            for f in 0..N * N {
+                // Water, cliff and wall alike: a wheel has no business next to them.
+                let (eng, weit) = if kosten[f] == 0 {
+                    (70, 14)
+                } else if kosten[f] > BAUM {
+                    (45, 0)
+                } else {
+                    continue;
+                };
+                let (x, y) = (f % N, f / N);
+                for j in y.saturating_sub(2)..(y + 3).min(N) {
+                    for i in x.saturating_sub(2)..(x + 3).min(N) {
+                        let t = &mut teuer[j * N + i];
+                        *t = (*t).max(if i.abs_diff(x).max(j.abs_diff(y)) < 2 { eng } else { weit });
+                    }
+                }
+            }
+            let kosten = kosten.iter().zip(&teuer).map(|(&k, &t)| if k == 0 { 0 } else { k.saturating_add(t) }).collect();
+            Box::new(Self { stand: 0, kosten, offen: offen.clone(), grund: grund.clone(), fels: fels.clone(), beet: beet.clone(), spuren: HashMap::new(), wagen: None })
+        })
     }
     pub(crate) fn vormerken(&mut self, von: Ort, nach: Ort) {
         if let (Some(a), Some(b)) = (self.nah(von), self.nah(nach)) {

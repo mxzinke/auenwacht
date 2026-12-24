@@ -2,7 +2,9 @@
 //! hunger, rest, shyness, curiosity, and the evening that calls them home.
 use crate::formen::{lade, sicht};
 use crate::leute::Schlag;
+use crate::blickfeld::Blickfeld;
 use godot::classes::animation::LoopMode;
+use godot::classes::animation_mixer::AnimationCallbackModeProcess;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::*;
 use godot::prelude::*;
@@ -21,6 +23,8 @@ pub enum Sorte {
     Reh,
     Kraehe,
 }
+/// From the hand on the rope to the middle of the ox. Its nose is 1.7 m ahead of that.
+const STRICK: f32 = regeln::STRICK;
 impl Sorte {
     const ALLE: [Sorte; 8] = [Sorte::Huhn, Sorte::Hund, Sorte::Katze, Sorte::Schaf, Sorte::Schwein, Sorte::Ochse, Sorte::Reh, Sorte::Kraehe];
     fn name(self) -> &'static str {
@@ -166,8 +170,11 @@ struct Tier {
     schreck: f32,
     sichtbar: bool,
     groesse: f32,
-    tempo: f32,
     lage: Option<(Vector3, f32)>,
+    steht: Option<(Vector3, f32)>,
+    /// How far the movement is behind, and whether it must show now.
+    offen: f32,
+    frisch: bool,
     nr: u32,
 }
 pub struct Tiere {
@@ -182,6 +189,15 @@ pub struct Tiere {
     los: u64,
     gezaehlt: usize,
     takt: f32,
+}
+impl Tier {
+    fn bewege(&mut self, dt: f32, zeigt: bool) {
+        self.offen += dt;
+        if zeigt && (self.offen > 0. || self.frisch) {
+            self.spieler.advance(self.offen as f64);
+            (self.offen, self.frisch) = (0., false);
+        }
+    }
 }
 impl Drop for Tiere {
     fn drop(&mut self) {
@@ -219,7 +235,9 @@ fn vorlagen() -> HashMap<Sorte, Gd<Node3D>> {
             }
             sp.remove_animation_library("");
             sp.add_animation_library("", &neu);
+            sp.set_callback_mode_process(AnimationCallbackModeProcess::MANUAL);
         }
+        let mut netze = vec![];
         for x in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
             let mut x = x.cast::<MeshInstance3D>();
             let l = x.get_name().to_string().rsplit('_').next().and_then(|l| l.parse::<usize>().ok()).unwrap_or(0);
@@ -229,6 +247,12 @@ fn vorlagen() -> HashMap<Sorte, Gd<Node3D>> {
             if l == 0 {
                 x.set_cast_shadows_setting(Wurf::OFF);
             }
+            netze.push(x);
+        }
+        // Room for every posture. Else Godot measures each piece on the bones, in every picture.
+        if let Some(um) = netze.iter().filter_map(|x| x.get_mesh()).map(|m| m.get_aabb()).reduce(|a, b| a.merge(b)) {
+            let um = um.grow(um.size.length() * 0.3);
+            netze.iter_mut().for_each(|x| x.set_custom_aabb(um));
         }
         // Else a copy would load the whole ark again.
         let mut k = k;
@@ -307,8 +331,10 @@ impl Tiere {
             schreck: 0.,
             sichtbar: true,
             groesse,
-            tempo: -1.,
             lage: None,
+            steht: None,
+            offen: 0.,
+            frisch: true,
             nr,
         })
     }
@@ -396,7 +422,8 @@ impl Tiere {
             }
         }
     }
-    pub fn zeige(&mut self, welt: &Welt, auge: Vector3, tempo: f32, dt: f32, schlaege: &mut Vec<Schlag>) {
+    pub fn zeige(&mut self, welt: &Welt, feld: &Blickfeld, tempo: f32, dt: f32, schlaege: &mut Vec<Schlag>) {
+        let auge = feld.auge;
         self.takt -= dt;
         let n = welt.bauten.iter().filter(|b| b.fertig()).count() + welt.haushalte.len() * 1000;
         if n != self.gezaehlt || self.takt < 0. {
@@ -423,6 +450,7 @@ impl Tiere {
             if da != t.sichtbar {
                 t.sichtbar = da;
                 t.knoten.set_visible(da);
+                t.frisch = true;
                 if da && !t.clip.is_empty() { t.spieler.play() } else { t.spieler.pause() }
             }
             let von = t.ort;
@@ -455,8 +483,10 @@ impl Tiere {
             }
             let y = welt.land.y(t.ort) + t.hoch;
             let p = Vector3::new(t.ort[0], y, t.ort[1]);
-            if t.lage != Some((p, t.blick)) {
-                t.lage = Some((p, t.blick));
+            t.lage = Some((p, t.blick));
+            let zeigt = t.frisch || feld.sieht(p, 1.6, 170.) || feld.reihum(t.heim * 5 + t.nr);
+            if zeigt && t.steht != t.lage {
+                t.steht = t.lage;
                 t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick).scaled(Vector3::ONE * t.groesse), p));
             }
             // Match measured ground speed, including size and slowing into a turn.
@@ -473,13 +503,10 @@ impl Tiere {
             } else {
                 tempo * (0.92 + 0.03 * (t.nr % 5) as f32) / t.groesse.sqrt()
             };
-            if (t.tempo - takt).abs() > 0.0001 {
-                t.tempo = takt;
-                t.spieler.set_speed_scale(takt);
-            }
+            t.bewege(takt * dt, zeigt);
         }
         self.herde = herde;
-        self.gespanne(welt, tempo, dt);
+        self.gespanne(welt, feld, tempo, dt);
     }
     fn mahlzeit(&mut self, t: &mut Tier, welt: &Welt, dt: f32) -> bool {
         if t.hunger.platz.is_none() {
@@ -810,6 +837,7 @@ impl Tiere {
         }
         if t.spieler.has_animation(clip) {
             t.spieler.play_ex().name(clip).custom_blend(if t.clip.is_empty() { 0. } else { 0.3 }).done();
+            (t.offen, t.frisch) = (0., true);
             if !matches!(clip, "fliegen" | "auffliegen" | "fliehen" | "rennen" | "flattern") {
                 let l = t.spieler.get_current_animation_length();
                 t.spieler.seek(self.z() as f64 * l * 0.9);
@@ -821,7 +849,7 @@ impl Tiere {
         t.clip = clip;
     }
     /// The ox walks behind the one who leads it.
-    fn gespanne(&mut self, welt: &Welt, tempo: f32, dt: f32) {
+    fn gespanne(&mut self, welt: &Welt, feld: &Blickfeld, tempo: f32, dt: f32) {
         self.zug.retain(|id, t| {
             let da = welt.wer(*id).is_some_and(|m| m.fuhre == Fuhre::Ochse);
             if !da {
@@ -835,7 +863,7 @@ impl Tiere {
             if !self.zug.contains_key(&m.id) {
                 // Out of the stable comes the one that stood there.
                 let da = self.herde.iter().find(|t| t.sorte == Sorte::Ochse && abstand(t.ort, m.ort) < 8.).map(|t| (t.ort, t.blick));
-                let (ort, blick) = da.unwrap_or(([m.ort[0] - 1.6 * m.blick.sin(), m.ort[1] - 1.6 * m.blick.cos()], m.blick));
+                let (ort, blick) = da.or(m.zug.map(|[o, w]| (o, (o[0] - w[0]).atan2(o[1] - w[1])))).unwrap_or(([m.ort[0] - STRICK * m.blick.sin(), m.ort[1] - STRICK * m.blick.cos()], m.blick));
                 let Some(mut t) = self.tier(Sorte::Ochse, 0, 0, ort) else { continue };
                 t.blick = blick;
                 self.takt = 0.;
@@ -858,9 +886,11 @@ impl Tiere {
             let d = [m.ort[0] - t.ort[0], m.ort[1] - t.ort[1]];
             let l = d[0].hypot(d[1]).max(0.01);
             let vorher = t.ort;
-            if l > 1.75 && !m.wagen_steht() {
+            // At his stall the trader lets go of the rope, so the beast is not breathing down his neck.
+            let laesst = welt.haendler.iter().any(|h| m.rolle == Rolle::Haendler(h.id) && abstand(h.platz, m.ort) < 1.6);
+            if l > STRICK && !m.wagen_steht() && !laesst {
                 // It catches up at a brisk walk; only out of sight it may be far behind.
-                let k = if l > 9. { l - 1.75 } else { (l - 1.75).min(2.6 * dt * tempo) } / l;
+                let k = if l > 9. { l - STRICK } else { (l - STRICK).min(2.6 * dt * tempo) } / l;
                 t.ort = [t.ort[0] + d[0] * k, t.ort[1] + d[1] * k];
                 let w = d[0].atan2(d[1]);
                 let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
@@ -869,8 +899,14 @@ impl Tiere {
             let weg = abstand(vorher, t.ort);
             let geht = weg > 0.00001;
             self.stelle(&mut t, if geht { "gehen" } else { "stehen" });
-            t.spieler.set_speed_scale(if geht { weg / (0.93719 * dt.max(0.001)) } else { tempo });
-            t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick), Vector3::new(t.ort[0], welt.land.y(t.ort), t.ort[1])));
+            let p = Vector3::new(t.ort[0], welt.land.y(t.ort), t.ort[1]);
+            let zeigt = t.frisch || feld.sieht(p, 2.2, 170.) || feld.reihum(m.id);
+            t.lage = Some((p, t.blick));
+            if zeigt && t.steht != t.lage {
+                t.steht = t.lage;
+                t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick), p));
+            }
+            t.bewege(if geht { weg / 0.93719 } else { tempo * dt }, zeigt);
             self.zug.insert(m.id, t);
         }
     }

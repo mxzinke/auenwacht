@@ -10,6 +10,7 @@ varying vec3 ton;
 // 0 leaves its own colour, 1 herbs with the tint of the meadow, 2 corn, 3 bushes.
 varying flat int art;
 varying float reif;
+varying flat float rispe;
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     vec2 p=fuss.xz/256.+.5;
@@ -23,6 +24,7 @@ void vertex(){
     float nr=zelle.x+4.*zelle.y;
     bool acker=nr==5. || nr==13.;
     art=nr<4. ? 3 : nr==13. ? 2 : (nr>=8. && nr<=12.) || nr==14. || nr==7. ? 1 : 0;
+    rispe=float(nr==9.);
     float h=max(0.,VERTEX.y-fuss.y);
     float wurf=fract(dot(fuss.xz,vec2(.736,.367)));
     vec2 ader=textureLod(erze,p,0.).ga;
@@ -80,7 +82,9 @@ void fragment(){
     if (art==1) {
         // Stems and blades take the colour of the meadow, petals keep theirs.
         float gruen=smoothstep(-.01,.05,c.g-max(c.b*1.6,c.r*.86));
-        c=mix(c*.92,ton*dot(c,vec3(.8,3.0,.4))*1.35,gruen*.86);
+        // Seed heads are last week's grass: the meadow a shade drier, never white.
+        vec3 halb=mix(ton*1.5,vec3(.235,.185,.085),.45)*(.35+1.1*dot(c,vec3(.3,.5,.2)));
+        c=mix(mix(c*.92,halb,rispe),ton*dot(c,vec3(.8,3.0,.4))*1.35,gruen*.86);
     } else if (art==2) {
         float w=dot(c,vec3(.45,.75,.2));
         vec3 jung=mix(vec3(.115,.225,.034),vec3(.215,.315,.066),smoothstep(.2,.7,w))*w*1.9;
