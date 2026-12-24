@@ -195,9 +195,10 @@ impl Welt {
             } else if dorf {
                 g.push((Grund::KeinBier, -0.1));
             }
-            if h.tuch > 0. {
+            // The coat is new for a season, warm for two years.
+            if h.tuch > 1. - crate::JAHRESZEIT as f32 / 32. {
                 g.push((Grund::Tuch, 0.2));
-            } else if leute >= 60 {
+            } else if h.tuch <= 0. && leute >= 60 {
                 g.push((Grund::KeinTuch, -0.1));
             }
             if h.versprechen > 0.15 {

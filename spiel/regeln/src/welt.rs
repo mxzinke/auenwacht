@@ -394,7 +394,7 @@ impl Welt {
             let haus = w.bauten.get(k + 2).filter(|b| b.art == Wohnhaus).map(|b| b.id);
             w.familie(n, haus, None);
         }
-        let start = [(Stamm, 12), (Brennholz, 14), (Bretter, 6), (Fisch, 6), (Kohl, 34)];
+        let start = [(Stamm, 20), (Brennholz, 14), (Bretter, 12), (Fisch, 6), (Kohl, 34)];
         for (ware, n) in start {
             w.bau_mut(lager).unwrap().lager[ware] = n;
             w.buch.rein[ware as usize] += n as i64;
@@ -814,6 +814,7 @@ impl Welt {
         // Once a second, once an hour, once a day.
         let takt = (self.zeit * 10.).round() as u64;
         self.ankunft_vorbereiten(takt);
+        self.markt_vorbereiten(takt);
         if takt % 10 == 0 {
             self.verteile_arbeit();
             self.fertige_melden();

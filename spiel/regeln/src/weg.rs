@@ -12,7 +12,7 @@ pub struct Karte {
     grund: Vec<u8>,
     /// One bit per open direction, including the two corners of a diagonal.
     offen: Vec<u8>,
-    /// Grid routes to the castle, valid until the next cost update.
+    /// Grid routes for expected arrivals, valid until the next cost update.
     ankunft: Vec<(usize, usize, Spur)>,
 }
 type Spur = Vec<(usize, u32)>;
@@ -88,25 +88,26 @@ impl Karte {
             }
         }
         let mut offen = vec![0; N * N];
-        for f in 0..N * N {
-            if kosten[f] == 0 {
-                continue;
+        // A zero border lets the same loop handle the four edges.
+        let mut rand = [[0u8; N + 2]; 3];
+        for j in 0..N {
+            if j == 0 {
+                rand[1][1..=N].copy_from_slice(&kosten[..N]);
             }
-            let rechts = f % N + 1 < N && kosten[f + 1] > 0;
-            let links = f % N > 0 && kosten[f - 1] > 0;
-            let unten = f + N < N * N && kosten[f + N] > 0;
-            let oben = f >= N && kosten[f - N] > 0;
-            let frei = [
-                rechts,
-                links,
-                unten,
-                oben,
-                rechts && unten && kosten[f + N + 1] > 0,
-                rechts && oben && kosten[f - N + 1] > 0,
-                links && unten && kosten[f + N - 1] > 0,
-                links && oben && kosten[f - N - 1] > 0,
-            ];
-            offen[f] = frei.into_iter().rev().fold(0, |v, b| 2 * v + b as u8);
+            if j + 1 < N {
+                rand[2][1..=N].copy_from_slice(&kosten[(j + 1) * N..(j + 2) * N]);
+            } else {
+                rand[2].fill(0);
+            }
+            let [oben, mitte, unten] = &rand;
+            let zeile = &mut offen[j * N..(j + 1) * N];
+            for i in 1..=N {
+                let (r, l, u, o) = (mitte[i + 1], mitte[i - 1], unten[i], oben[i]);
+                let gerade = r | l << 1 | u << 2 | o << 3;
+                let schraeg = (r & u & unten[i + 1]) << 4 | (r & o & oben[i + 1]) << 5 | (l & u & unten[i - 1]) << 6 | (l & o & oben[i - 1]) << 7;
+                zeile[i - 1] = if mitte[i] == 0 { 0 } else { gerade | schraeg };
+            }
+            rand.rotate_left(1);
         }
         let mut karte = Self { kosten, grund, offen, ankunft: vec![] };
         karte.auffrischen(land);

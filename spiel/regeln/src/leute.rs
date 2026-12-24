@@ -549,8 +549,9 @@ impl Welt {
                 let (ort, gross) = ([b.ort[0] + s * 1.6, b.ort[1] + c * 1.6], b.wuchs);
                 self.gelaende_neu = true;
                 if gross > 0.5 {
-                    self.mache(Stamm, 1);
-                    self.lege_hin(ort, Stamm, 1);
+                    let n = if gross > 0.85 { 2 } else { 1 };
+                    self.mache(Stamm, n);
+                    self.lege_hin(ort, Stamm, n);
                     self.dinge.last_mut().unwrap().dreh = m.blick;
                 }
             }
@@ -684,7 +685,9 @@ impl Welt {
             return p;
         }
         let laune = (m.id % 7) as f32 * 0.09;
-        let morgens = auf.max(5.6) + laune - if m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| matches!(b.art, Backstube | Fischer)) { 1. } else { 0. };
+        // Spread the same half hour over individual ticks instead of seven groups.
+        let aufbruch = (m.id.wrapping_mul(37) % 244) as f32 * crate::SCHRITT * 24. / crate::TAG;
+        let morgens = auf.max(5.6) + aufbruch - if m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| matches!(b.art, Backstube | Fischer)) { 1. } else { 0. };
         // Whoever sits at the tavern stays a little longer.
         let zecht = m.wer != Wer::Kind
             && (21. ..crate::not::SPERRSTUNDE).contains(&h)
@@ -735,6 +738,10 @@ impl Welt {
             if self.arbeitszeit() && self.helfen(m, &mut p) {
                 return p;
             }
+        }
+        // A last load and the last nails before supper, even at dusk.
+        if frei && (17. ..18.9).contains(&h) && !self.arbeitszeit() && self.bauhilfe(m, &mut p) {
+            return p;
         }
         self.musse(m, &mut p);
         p
@@ -960,7 +967,7 @@ impl Welt {
         self.leute.iter().any(|m| m.haltung != Haltung::Tot && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(i)) if *i == baum)))
     }
     /// Idle hands carry, build and clear away.
-    fn helfen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
+    fn bauhilfe(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         // Building sites, the oldest first.
         let zuerst = self.zuerst.and_then(|id| self.bauten.iter().find(|b| b.id == id)).filter(|b| !b.fertig());
         for b in zuerst.into_iter().chain(self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst)) {
@@ -987,7 +994,8 @@ impl Welt {
                 return true;
             }
             let bauer = self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == b.id))).count();
-            let bereit = b.fortschritt < b.deckel() - 1e-3;
+            // Even a fraction of a stroke needs one builder to finish it.
+            let bereit = b.fortschritt < b.deckel() - if bauer == 0 { 0. } else { 1e-3 };
             for &(w, _) in b.art.plan().preis {
                 let fehlt = b.fehlt(w).saturating_sub(self.kommt(b.id, w));
                 if fehlt == 0 || bereit && bauer == 0 {
@@ -1017,7 +1025,10 @@ impl Welt {
                 return true;
             }
         }
-        if self.schuerfer_plan(m, p) || self.markt_plan(m, p) {
+        false
+    }
+    fn helfen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
+        if self.bauhilfe(m, p) || self.schuerfer_plan(m, p) || self.markt_plan(m, p) {
             return true;
         }
         // Garden work in its season.
@@ -1184,8 +1195,8 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Frieren, 14., Wirkung::Nichts));
             return;
         }
-        // Without a tavern the news goes round in the yard.
-        if m.wer != Wer::Kind && !self.bauten.iter().any(|b| b.art == Taverne && b.fertig()) {
+        // When the tap runs dry, the news still goes round in the yard.
+        if m.wer != Wer::Kind && !self.bauten.iter().any(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0) {
             self.tuscheln(m);
         }
         // Someone nearby with time for a chat.

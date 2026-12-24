@@ -360,25 +360,34 @@ fn die_letzte_last_kommt_nur_einmal() {
 /// The valley needs both a mine site and a reachable entrance.
 #[test]
 fn die_erste_ader_ist_erreichbar() {
-    for saat in 1..=12 {
-        let mut w = Welt::neu(saat);
-        w.offen = wunsch::REIHE.len() - 1;
-        let a = w.adern[0].ort;
-        assert!(w.land.gebiete[w.land.gebiet(a)].eigen);
-        let (ort, dreh) = (0..4000)
-            .map(|k| (k as f32 * 2.399, 10. + (k as f32).sqrt() * 0.45))
-            .map(|(v, l)| ([a[0] + l * v.sin(), a[1] + l * v.cos()], v))
-            .find(|&(o, d)| w.pruefe(Art::Berghuette, o, d).is_ok())
-            .unwrap();
-        w.stelle_hin(Art::Berghuette, ort, dreh);
-        let (o, d) = w.anbauplaetze(Art::Stollen).into_iter().find(|&(o, _)| w.ader_bei(o) == Some(0)).unwrap();
-        let id = w.stelle_hin(Art::Stollen, o, d);
-        w.schritt();
-        let was = w.adern[0].was;
-        schritte(&mut w, 600., false);
-        assert!(w.bauten.iter().any(|b| b.id != id && b.lager[was] > 0) || w.buch.raus[was as usize] > 0, "Saat {saat}: nichts aus dem Stollen geliefert");
-        w.bilanz().unwrap();
+    for saat in 1..=18 {
+        pruefe_stollen(saat, 0);
     }
+}
+#[test]
+fn im_steingrund_ist_auch_die_zweite_ader_erreichbar() {
+    for saat in (2..=18).step_by(3) {
+        pruefe_stollen(saat, 1);
+    }
+}
+fn pruefe_stollen(saat: u64, nr: usize) {
+    let mut w = Welt::neu(saat);
+    w.offen = wunsch::REIHE.len() - 1;
+    let a = w.adern[nr].ort;
+    assert!(w.land.gebiete[w.land.gebiet(a)].eigen);
+    let (ort, dreh) = (0..4000)
+        .map(|k| (k as f32 * 2.399, 10. + (k as f32).sqrt() * 0.45))
+        .map(|(v, l)| ([a[0] + l * v.sin(), a[1] + l * v.cos()], v))
+        .find(|&(o, d)| w.pruefe(Art::Berghuette, o, d).is_ok())
+        .unwrap();
+    w.stelle_hin(Art::Berghuette, ort, dreh);
+    let (o, d) = w.anbauplaetze(Art::Stollen).into_iter().find(|&(o, _)| w.ader_bei(o) == Some(nr)).unwrap();
+    let id = w.stelle_hin(Art::Stollen, o, d);
+    w.schritt();
+    let was = w.adern[nr].was;
+    schritte(&mut w, 600., false);
+    assert!(w.bauten.iter().any(|b| b.id != id && b.lager[was] > 0) || w.buch.raus[was as usize] > 0, "Saat {saat}: nichts aus dem Stollen geliefert");
+    w.bilanz().unwrap();
 }
 
 /// Same winter, same empty shelves. Only the orders differ.
@@ -440,5 +449,186 @@ fn im_kahlen_wald_hilft_der_stamm_aus_dem_lager() {
     let holz = w.geschichte.gemacht[Ware::Brennholz as usize];
     assert!(holz > 0);
     assert_eq!(w.buch.raus[Ware::Stamm as usize] * 4, holz as i64);
+    w.bilanz().unwrap();
+}
+
+/// The second watch must not stop the smith at the stock of the first.
+#[test]
+fn auch_der_zweite_turm_bekommt_waffen() {
+    let mut w = Welt::neu(2);
+    let links = w.stelle_hin(Art::Wachturm, [-24., -4.], 0.);
+    let rechts = w.stelle_hin(Art::Wachturm, [22., 12.], 0.);
+    let schmiede = w.stelle_hin(Art::Schmiede, [22., -4.], 0.);
+    for (ort, ware, n) in [(links, Ware::Waffen, 4), (schmiede, Ware::Eisen, 6), (schmiede, Ware::Brennholz, 6)] {
+        w.bau_mut(ort).unwrap().lager[ware] = n;
+        w.buch.rein[ware as usize] += n as i64;
+    }
+    schritte(&mut w, 2. * TAG, false);
+    assert_eq!(w.haende(rechts), 4);
+    assert_eq!(w.bau(rechts).unwrap().lager[Ware::Waffen], 4);
+    w.bilanz().unwrap();
+}
+
+#[test]
+fn auch_bei_leeren_faessern_gibt_es_klatsch() {
+    let mut w = Welt::neu(4);
+    w.stelle_hin(Art::Taverne, [24., 8.], 0.);
+    while w.stunde() < 22.5 && w.getuschel().is_none() {
+        w.schritt();
+    }
+    assert_eq!(w.bestand(Ware::Bier), 0);
+    w.befehl(Befehl::Zuhoeren).unwrap();
+    assert!(w.gehoertes().is_some());
+    w.bilanz().unwrap();
+}
+
+/// Sample the dusk decision in wealthy villages, leaving lone thieves alone.
+#[test]
+fn im_auental_bleibt_der_erste_winter_ruhig() {
+    for saat in 1..=3 {
+        let mut w = Welt::neu(saat);
+        w.rang = wunsch::Rang::Dorf;
+        w.taler = 500;
+        let mut bande = |tag: u32| {
+            w.zeit = (tag as f64 + 0.75) * TAG as f64 - 0.05;
+            w.schritt();
+            w.vorhaben.take().is_some_and(|v| v.koepfe > 0)
+        };
+        assert_eq!((12..28).any(&mut bande), saat != 3);
+        assert!((28..44).any(&mut bande));
+        w.bilanz().unwrap();
+    }
+}
+
+#[test]
+fn das_erste_dach_kann_man_am_ersten_abend_versprechen() {
+    use wunsch::{Anliegen, Stand};
+    let mut w = Welt::neu(1);
+    schritte(&mut w, 530., false);
+    assert!(!w.erlaubt(Art::Wohnhaus));
+    let id = w.bitten.iter().find(|b| b.was == Anliegen::Dach).unwrap().id;
+    w.befehl(Befehl::Versprich(id)).unwrap();
+    schritte(&mut w, 3. * TAG, false);
+    assert_eq!(w.bitten.iter().find(|b| b.id == id).unwrap().stand, Stand::Versprochen);
+    schritte(&mut w, 2. * TAG, false);
+    assert_eq!(w.bitten.iter().find(|b| b.id == id).unwrap().stand, Stand::Gebrochen);
+    w.bilanz().unwrap();
+}
+
+#[path = "hilfe/bitte.rs"]
+mod bitte;
+
+#[test]
+fn ein_gepflasterter_weg_und_ein_fest_halten_das_wort() {
+    use wunsch::{Anliegen, Stand};
+    let mut w = Welt::neu(2);
+    w.offen = wunsch::REIHE.len() - 1;
+    w.zeit = 9.79 * TAG as f64;
+    for x in [Ware::Wein, Ware::Stein] {
+        w.bauten[0].lager[x] += 1;
+        w.buch.rein[x as usize] += 1;
+    }
+    schritte(&mut w, 5., false);
+    for a in [Anliegen::Weg, Anliegen::Fest] {
+        let b = w.bitten.iter().find(|b| b.was == a).unwrap();
+        assert!(bitte::moeglich(&w, b));
+        w.befehl(Befehl::Versprich(b.id)).unwrap();
+    }
+    for _ in 0..30 {
+        if let Some(b) = bitte::einloesen(&w) {
+            w.befehl(b).unwrap();
+        }
+        schritte(&mut w, 20., false);
+    }
+    for a in [Anliegen::Weg, Anliegen::Fest] {
+        assert_eq!(w.bitten.iter().find(|b| b.was == a).unwrap().stand, Stand::Gehalten);
+    }
+    assert!(w.land.belag.iter().any(|&p| p));
+    assert!(!w.bauten.iter().any(|b| b.art == Art::Weg));
+    assert_eq!(w.bestand(Ware::Wein), 0);
+    w.bilanz().unwrap();
+}
+
+/// The same orders as in the beginner's diary. Allow a missed shift, but not a missed year.
+#[test]
+fn vom_ersten_stamm_zum_ersten_brot() {
+    use Art::*;
+    use welt::Was;
+    use wunsch::Rang;
+    for saat in 0..3 {
+        let mut w = Welt::neu(saat);
+        let start = w.zeit;
+        let mut suche = spieler::Suche::default();
+        let mut zeiten = Vec::new();
+        let mut brot = None;
+        let mut saatzeit = None;
+        let mut ernte = Vec::new();
+        while w.zeit - start < 190. * 60. {
+            let vorher = w.gemeldet;
+            w.schritt();
+            let takt = (w.zeit * 10.) as u64;
+            if takt % 100 == 0 {
+                spieler::regiere(&mut w, &mut suche);
+                w.bilanz().unwrap();
+                if w.bauten.iter().any(|b| b.art == Acker && b.wuchs >= 0.05) {
+                    saatzeit.get_or_insert(w.tag());
+                }
+            }
+            let minute = (w.zeit - start) / 60.;
+            for m in w.meldungen.iter().rev().take((w.gemeldet - vorher) as usize) {
+                match m.was {
+                    Was::Fertig(a) => zeiten.push((a, minute)),
+                    Was::Rang(Rang::Hofdorf) => {
+                        assert!((45. ..=100.).contains(&minute), "Saat {saat}: Hofdorf {minute}");
+                        assert!(w.fest > 0. && w.erlaubt(Berghuette) && w.erlaubt(Steinbruch));
+                    }
+                    Was::Rang(Rang::Dorf) => assert!((120. ..=190.).contains(&minute), "Saat {saat}: Dorf {minute}"),
+                    Was::Ernte(Ware::Korn, _) if w.tag() == 8 => {
+                        ernte = w.bauten.iter().filter(|b| b.art == Acker && b.wuchs >= 0.25).map(|b| b.reif).collect();
+                    }
+                    _ => {}
+                }
+            }
+            if w.geschichte.gemacht[Ware::Brot as usize] > 0 {
+                brot.get_or_insert(minute);
+            }
+        }
+        for (art, spaetestens) in [(Saege, 12.), (Uferhaus, 25.), (Fischer, 33.), (Wohnhaus, 50.), (Bauernhof, 70.), (Acker, 80.), (Steinbruch, 120.), (Weg, 140.), (Muehle, 150.)]
+        {
+            assert!(zeiten.iter().any(|&(a, t)| a == art && t <= spaetestens), "Saat {saat}: {art:?} fehlt nach {spaetestens} min: {zeiten:?}");
+        }
+        assert!(saatzeit.is_some_and(|tag| tag < 5), "Saat {saat}: erst an {saatzeit:?} gesät");
+        assert!(!ernte.is_empty() && ernte.iter().all(|&n| n >= 15), "Saat {saat}: {ernte:?} Garben");
+        assert!(brot.is_some_and(|t| t < 165.), "Saat {saat}: Brot nach {brot:?} min");
+        assert!(w.rang >= Rang::Dorf, "Saat {saat}: noch kein Dorf");
+        w.bilanz().unwrap();
+    }
+}
+
+#[test]
+fn das_gewand_bleibt_warm_auch_wenn_es_nicht_mehr_neu_ist() {
+    use welt::Grund;
+    let mut w = Welt::neu(1);
+    let haus = w.haushalte[0].haus.unwrap();
+    w.bau_mut(haus).unwrap().lager[Ware::Tuch] = 1;
+    w.buch.rein[Ware::Tuch as usize] += 1;
+    schritte(&mut w, 0.6 * TAG, false);
+    let neu = |w: &Welt| w.haushalte[0].gruende.iter().any(|&(g, _)| g == Grund::Tuch);
+    assert!(neu(&w));
+    schritte(&mut w, JAHRESZEIT as f32 * TAG, false);
+    assert!(!neu(&w));
+    assert!(w.haushalte[0].tuch > 0.);
+    w.bilanz().unwrap();
+}
+
+#[test]
+fn auch_der_letzte_hammerschlag_bekommt_eine_hand() {
+    let mut w = Welt::neu(18);
+    let id = w.stelle_hin(Art::Wohnhaus, [22., 12.], 0.);
+    // The last builder stopped just before the end of his shift.
+    w.bau_mut(id).unwrap().fortschritt = 0.99941474;
+    assert_eq!(w.bau(id).unwrap().deckel(), 1.);
+    schritte(&mut w, 240., false);
+    assert!(w.bau(id).unwrap().fertig());
     w.bilanz().unwrap();
 }

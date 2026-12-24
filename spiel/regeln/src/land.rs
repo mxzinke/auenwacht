@@ -86,6 +86,8 @@ pub struct Tal {
     /// How dense the woods are, and how many of them are firs.
     wald: f32,
     nadel: f32,
+    /// First winter in which raiders can arrive.
+    pub(crate) raeuber_ab_winter: u32,
     /// How good the soil is.
     pub boden: f32,
     /// Whose soil is far better than the rest.
@@ -100,10 +102,11 @@ pub const TAELER: [Tal; 3] = [
     // Lake and forest, a little of everything.
     Tal {
         name: "Auental",
+        raeuber_ab_winter: 2,
         seen: &[([62., 34.], 36.)],
         klippen: &[[40., -44.]],
         berge: ([74., 126.], 17.),
-        wald: 1.,
+        wald: 1.2,
         nadel: 0.,
         boden: 1.,
         kornkammer: 4,
@@ -115,11 +118,19 @@ pub const TAELER: [Tal; 3] = [
             ("Moorwiese", [-30., 92.], 50, "guter Ackerboden"),
             ("Hohe Wacht", [-60., -100.], 0, "Silber, sagt man"),
         ],
-        adern: &[([-38., -56.], Eisen, 60), ([52., -92.], Eisen, 160), ([30., -104.], Kohle, 200), ([64., -76.], Kohle, 120), ([-74., -96.], Eisen, 140), ([-98., -40.], Kohle, 90)],
+        adern: &[
+            ([-38., -56.], Eisen, 60),
+            ([52., -92.], Eisen, 160),
+            ([30., -104.], Kohle, 200),
+            ([64., -76.], Kohle, 120),
+            ([-74., -96.], Eisen, 140),
+            ([-98., -40.], Kohle, 90),
+        ],
     },
     // Wide fields between two ponds. Bread is easy, wood and iron are not.
     Tal {
         name: "Weiherfeld",
+        raeuber_ab_winter: 1,
         seen: &[([-58., 26.], 20.), ([56., 46.], 17.)],
         klippen: &[[-46., -48.]],
         berge: ([88., 130.], 12.),
@@ -135,11 +146,19 @@ pub const TAELER: [Tal; 3] = [
             ("Goldäcker", [26., 100.], 65, "guter Ackerboden"),
             ("Galgenhöhe", [52., -102.], 0, "Kohle, sagt man"),
         ],
-        adern: &[([44., -54.], Kohle, 50), ([-60., -88.], Eisen, 180), ([-36., -106.], Kohle, 120), ([-84., -70.], Eisen, 110), ([60., -92.], Kohle, 240), ([98., -56.], Eisen, 70)],
+        adern: &[
+            ([44., -54.], Kohle, 50),
+            ([-60., -88.], Eisen, 180),
+            ([-36., -106.], Kohle, 120),
+            ([-84., -70.], Eisen, 110),
+            ([60., -92.], Kohle, 240),
+            ([98., -56.], Eisen, 70),
+        ],
     },
     // A narrow valley under the rock. Ore everywhere, and hardly a field that deserves the name.
     Tal {
         name: "Steingrund",
+        raeuber_ab_winter: 1,
         seen: &[([46., 30.], 18.)],
         klippen: &[[38., -40.], [-52., -22.]],
         berge: ([62., 108.], 25.),
@@ -155,7 +174,15 @@ pub const TAELER: [Tal; 3] = [
             ("Sonnenleite", [104., 24.], 60, "Weide und Wald"),
             ("Teufelskanzel", [58., -100.], 0, "Silber, sagt man"),
         ],
-        adern: &[([-40., -54.], Eisen, 80), ([48., -26.], Kohle, 80), ([-70., -84.], Eisen, 260), ([-92., -58.], Kohle, 180), ([60., -88.], Eisen, 200), ([34., -104.], Kohle, 160), ([-100., 8.], Kohle, 90)],
+        adern: &[
+            ([-40., -54.], Eisen, 80),
+            ([-52., -22.], Kohle, 80),
+            ([-70., -84.], Eisen, 260),
+            ([-92., -58.], Kohle, 180),
+            ([60., -88.], Eisen, 200),
+            ([34., -104.], Kohle, 160),
+            ([-100., 8.], Kohle, 90),
+        ],
     },
 ];
 impl Tal {
@@ -196,7 +223,8 @@ impl Land {
                 hoehe.push(if u < 6. { (-3.2 + (land + 3.2) * stufe(-13., 6., u)).min(land) } else { land });
             }
         }
-        let mut land = Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![false; N * N], baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0 };
+        let mut land =
+            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![false; N * N], baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0 };
         for j in 0..N {
             for i in 0..N {
                 let p = [i as f32 - H + 0.5, j as f32 - H + 0.5];

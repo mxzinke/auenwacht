@@ -225,15 +225,7 @@ impl Welt {
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {
         for b in &self.bauten {
             for s in self.hof(b) {
-                let m = s.was.mass();
-                let r = (m[0].max(m[1]) / 2. + 1.5) as i32;
-                let (x, z) = (s.ort[0].floor(), s.ort[1].floor());
-                for k in 0..(2 * r + 1).pow(2) {
-                    let p = [x + (k % (2 * r + 1) - r) as f32 + 0.5, z + (k / (2 * r + 1) - r) as f32 + 0.5];
-                    if let Some(f) = Land::feld(p).filter(|&f| s.drin(Land::ort(f), 0.36)) {
-                        w[f] = true;
-                    }
-                }
+                crate::bauen::wand(w, s.ort, s.dreh, s.was.mass(), 0.36);
             }
         }
         debug_assert!(w.len() == N * N);

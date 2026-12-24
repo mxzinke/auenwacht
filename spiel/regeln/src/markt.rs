@@ -230,11 +230,51 @@ impl Welt {
         }
         true
     }
+    // Three wagons can arrive together. Prepare one approach per tick.
+    pub(crate) fn markt_vorbereiten(&mut self, takt: u64) {
+        let tag = crate::TAG as u64 * 10;
+        let k = (takt % tag).wrapping_sub(7 * tag / 24 - 3) as usize;
+        if k >= 3 || !self.markttag() || k >= self.gaeste(self.tag()).len() {
+            return;
+        }
+        let (platz, blick) = self.standort(k);
+        let von = self.eingang();
+        if let Some(Tun::Geh(ziel)) = self.anfahrt(von, platz, blick).front() {
+            self.karte.vormerken(von, *ziel);
+        }
+    }
+    fn anfahrt(&self, von: Ort, o: Ort, c: Ort) -> VecDeque<Tun> {
+        // In from the rim, so that ox and wagon stand behind the stall.
+        let mut p = VecDeque::new();
+        let l = crate::abstand(o, c).max(0.1);
+        let d = [(o[0] - c[0]) / l, (o[1] - c[1]) / l];
+        if let Some(a) = [6.5, 5., 3.5].into_iter().map(|r| [o[0] + d[0] * r, o[1] + d[1] * r]).find(|a| self.karte_frei(*a)) {
+            // Coming across the square he takes the bend round the side: a wagon does not turn on the spot.
+            let e = [von[0] - c[0], von[1] - c[1]];
+            if e[0] * d[0] + e[1] * d[1] < l {
+                let seite = |v: f32| {
+                    let (s, k) = v.sin_cos();
+                    [c[0] + 11.2 * (d[0] * k + d[1] * s), c[1] + 11.2 * (d[1] * k - d[0] * s)]
+                };
+                let naeher = |a: &Ort, b: &Ort| crate::abstand(*a, von).total_cmp(&crate::abstand(*b, von));
+                if let Some(s) = [0.9, -0.9].map(seite).into_iter().filter(|s| self.karte_frei(*s)).min_by(naeher) {
+                    p.push_back(Tun::Geh(s));
+                }
+            }
+            p.push_back(Tun::Geh(a));
+        }
+        p.push_back(Tun::Geh(o));
+        p.push_back(Tun::Schau(c));
+        p
+    }
+    fn standort(&self, k: usize) -> (Ort, Ort) {
+        let b = self.bau(self.marktort()).unwrap();
+        if b.art == Marktplatz { (self.budenplaetze(b)[k], b.ort) } else { (b.welt([5.5, 19.]), b.welt([0., 17.])) }
+    }
     fn kommen(&mut self, gast: Gast, k: usize) {
         self.naechste += 1;
         let id = self.naechste;
-        let b = self.bau(self.marktort()).unwrap();
-        let (platz, blick) = if b.art == Marktplatz { (self.budenplaetze(b)[k], b.ort) } else { (b.welt([5.5, 19.]), b.welt([0., 17.])) };
+        let (platz, blick) = self.standort(k);
         let mut wagen = Vorrat::von(gast.bringt());
         // No two wagons are the same.
         for w in Ware::ALLE {
@@ -273,28 +313,7 @@ impl Welt {
         }
         if !self.haendler[i].da {
             if crate::abstand(m.ort, self.haendler[i].platz) > 2. {
-                // In from the rim, so that ox and wagon stand behind the stall.
-                let (o, c) = (self.haendler[i].platz, self.haendler[i].blick);
-                let l = crate::abstand(o, c).max(0.1);
-                let d = [(o[0] - c[0]) / l, (o[1] - c[1]) / l];
-                if let Some(a) = [6.5, 5., 3.5].into_iter().map(|r| [o[0] + d[0] * r, o[1] + d[1] * r]).find(|a| self.karte_frei(*a)) {
-                    // Coming across the square he takes the bend round the side: a wagon does not turn on the spot.
-                    let e = [m.ort[0] - c[0], m.ort[1] - c[1]];
-                    if e[0] * d[0] + e[1] * d[1] < l {
-                        let seite = |v: f32| {
-                            let (s, k) = v.sin_cos();
-                            [c[0] + 11.2 * (d[0] * k + d[1] * s), c[1] + 11.2 * (d[1] * k - d[0] * s)]
-                        };
-                        let naeher = |a: &Ort, b: &Ort| crate::abstand(*a, m.ort).total_cmp(&crate::abstand(*b, m.ort));
-                        if let Some(s) = [0.9, -0.9].map(seite).into_iter().filter(|s| self.karte_frei(*s)).min_by(naeher) {
-                            p.push_back(Tun::Geh(s));
-                        }
-                    }
-                    p.push_back(Tun::Geh(a));
-                }
-                p.push_back(Tun::Geh(o));
-                p.push_back(Tun::Schau(c));
-                return p;
+                return self.anfahrt(m.ort, self.haendler[i].platz, self.haendler[i].blick);
             }
             self.haendler[i].da = true;
             p.push_back(Tun::Tu(Haltung::Haemmern, 9., Wirkung::Nichts));

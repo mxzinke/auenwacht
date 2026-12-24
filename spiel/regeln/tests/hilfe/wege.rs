@@ -1,4 +1,5 @@
 //! Three councils. One order every twenty seconds, at most one new site a minute.
+mod bitte;
 use regeln::{
     Art::*,
     Ware::*,
@@ -24,6 +25,20 @@ impl Rat {
     pub fn neu(weg: Weg) -> Self {
         Self { weg, stand: (0, 0, 0), gesucht: vec![] }
     }
+    // A warning at the inn gives time to meet the band in the open.
+    fn wache(w: &Welt) -> Option<Befehl> {
+        let leute = || w.dorf().filter(|m| m.tauglich() && m.arbeit.and_then(|id| w.bau(id)).is_some_and(|b| b.art == Wachturm));
+        if w.getuschel().is_some() && leute().next().is_some() {
+            return Some(Befehl::Zuhoeren);
+        }
+        let ziel = match w.gehoertes() {
+            Some(nacht::Geruecht { was: nacht::Klatsch::Raeuber(o, _), tag, .. }) if *tag == w.tag() => Some(o.map(|x| x * 0.75)),
+            _ if (5. ..18.).contains(&w.stunde()) => None,
+            _ => return None,
+        };
+        let ids: Vec<_> = leute().filter(|m| m.posten != ziel).map(|m| m.id).collect();
+        (!ids.is_empty()).then_some(Befehl::Wache(ids, ziel))
+    }
     pub fn entscheide(&mut self, w: &Welt) -> Option<Befehl> {
         let h = w.haushalte.len() as u16;
         let essen = Ware::ESSEN.iter().map(|&x| w.bestand(x)).sum::<u32>();
@@ -31,18 +46,27 @@ impl Rat {
             let ja = match b.was {
                 Anliegen::Essen => essen >= h as u32,
                 Anliegen::Holz => w.bestand(Brennholz) >= h as u32,
-                Anliegen::Dach => w.bauten.iter().filter(|b| b.art == Wohnhaus).count() >= h as usize,
+                Anliegen::Dach => !w.erlaubt(Wohnhaus) || w.bauten.iter().filter(|b| b.art == Wohnhaus).count() >= h as usize,
                 Anliegen::Speise(x) => w.bestand(x) >= h as u32,
                 Anliegen::Bier => w.bestand(Bier) > 3,
                 Anliegen::Tuch => w.bestand(Tuch) > 0,
                 Anliegen::Werkzeug => w.bestand(Werkzeug) > 0,
                 Anliegen::Wache => w.bauten.iter().any(|b| b.art == Wachturm),
-                Anliegen::Weg | Anliegen::Fest => false,
+                Anliegen::Weg | Anliegen::Fest => bitte::moeglich(w, b),
             };
             return Some(if ja { Befehl::Versprich(b.id) } else { Befehl::Ablehnen(b.id) });
         }
+        if let Some(b) = bitte::einloesen(w) {
+            return Some(b);
+        }
+        if self.weg == Bergbau && w.erlaubt(Wachturm) {
+            if let Some(b) = Self::wache(w) {
+                return Some(b);
+            }
+        }
         let kerben = match self.weg {
-            Bauern => &[][..],
+            // The farms feed themselves. Only surplus loaves pay for cloth.
+            Bauern => &[(Brot, h)][..],
             Bergbau => &[(Bretter, 24), (Werkzeug, 6), (Kohle, 6)][..],
             Handel => &[(Bretter, 12), (Bier, 4), (Salzfisch, 6), (Wolle, 0), (Brennholz, 6 * h)][..],
         };
@@ -51,35 +75,36 @@ impl Rat {
                 return Some(Befehl::Kerbe(x, Some(n)));
             }
         }
-        if self.weg == Bergbau && w.erlaubt(Berghuette) && !w.adern[0].auftrag && w.adern[0].wissen != gebiet::Wissen::Sicher {
-            return Some(Befehl::Schuerfen(0));
+        let adern: Vec<_> = w.adern.iter().enumerate().filter(|(_, a)| w.land.gebiete[w.land.gebiet(a.ort)].eigen).collect();
+        if self.weg == Bergbau && w.erlaubt(Berghuette) {
+            if let Some(&(i, _)) = adern.iter().find(|(_, a)| !a.auftrag && a.wissen != gebiet::Wissen::Sicher) {
+                return Some(Befehl::Schuerfen(i as u32));
+            }
         }
-        if self.weg != Bauern {
-            for gast in w.haendler.iter().filter(|g| g.da) {
-                let markt = w.bau(w.marktort()).unwrap();
-                if markt.frei() == 0 {
-                    continue;
+        for gast in w.haendler.iter().filter(|g| g.da) {
+            let markt = w.bau(w.marktort()).unwrap();
+            if markt.frei() == 0 {
+                continue;
+            }
+            let da = |x| w.bestand(x) + if markt.art == Marktplatz { markt.lager[x] as u32 } else { 0 };
+            let handel = self.weg == Handel;
+            let knapp = self.weg != Bauern && essen < h as u32 * 2;
+            for (ware, soll) in [
+                (Kohl, if knapp { h } else { 0 }),
+                (Mehl, if knapp && self.weg == Bergbau { 6 } else { 0 }),
+                (Eisen, if self.weg == Bergbau { 8 } else { 0 }),
+                (Salz, if handel && w.erlaubt(Salzerei) { 9 } else { 0 }),
+                (Korn, if handel && gast.gast == Gast::Kornhaendler { 24 } else { 0 }),
+                (Werkzeug, if handel { 4 } else { 0 }),
+                (Tuch, if h >= 14 { h } else { 0 }),
+                (Wein, if handel && w.taler > 60 { 2 } else { 0 }),
+            ] {
+                if da(ware) < soll as u32 && gast.wagen[ware] > 0 && w.taler >= w.kaufpreis(gast, ware) {
+                    return Some(Befehl::Kaufe { haendler: gast.id, ware, menge: 1 });
                 }
-                let da = |x| w.bestand(x) + if markt.art == Marktplatz { markt.lager[x] as u32 } else { 0 };
-                let handel = self.weg == Handel;
-                let knapp = essen < h as u32 * 2;
-                for (ware, soll) in [
-                    (Kohl, if knapp { h } else { 0 }),
-                    (Mehl, if knapp && self.weg == Bergbau { 6 } else { 0 }),
-                    (Eisen, if self.weg == Bergbau { 8 } else { 0 }),
-                    (Salz, if handel && w.erlaubt(Salzerei) { 9 } else { 0 }),
-                    (Korn, if handel && gast.gast == Gast::Kornhaendler { 24 } else { 0 }),
-                    (Werkzeug, if handel { 4 } else { 0 }),
-                    (Tuch, if h >= 14 { h } else { 0 }),
-                    (Wein, if handel && w.taler > 60 { 2 } else { 0 }),
-                ] {
-                    if da(ware) < soll as u32 && gast.wagen[ware] > 0 && w.taler >= w.kaufpreis(gast, ware) {
-                        return Some(Befehl::Kaufe { haendler: gast.id, ware, menge: 1 });
-                    }
-                }
-                if knapp && w.leiht(gast) {
-                    return Some(Befehl::Leihen(gast.id));
-                }
+            }
+            if knapp && w.leiht(gast) {
+                return Some(Befehl::Leihen(gast.id));
             }
         }
         if self.weg == Handel && w.fest <= 0. && w.bestand(Wein) > 0 && (17. ..18.).contains(&w.stunde()) && w.frohe() < 0.75 {
@@ -87,6 +112,17 @@ impl Rat {
         }
         if (w.zeit / 20.).round() as u64 % 3 != 0 {
             return None;
+        }
+        // Move the axe when the local wood is gone, even with both sites busy.
+        if w.bestand(Stamm) == 0 && w.bauten.iter().any(|b| !b.fertig() && b.fehlt(Stamm) > 0) {
+            for b in w.bauten.iter().filter(|b| b.art == Holzfaeller && w.lage(b.id) == Lage::KeinBaum) {
+                let reif = w.land.baeume.iter().filter(|t| t.reif() && abstand(t.ort, b.ort) <= 90. && w.land.gebiete[w.land.gebiet(t.ort)].eigen);
+                if !reif.clone().any(|t| abstand(t.ort, b.revier) < bauen::REVIER) {
+                    if let Some(t) = reif.min_by(|a, c| abstand(a.ort, b.ort).total_cmp(&abstand(c.ort, b.ort))) {
+                        return Some(Befehl::Revier(b.id, t.ort));
+                    }
+                }
+            }
         }
         let offen = w.bauten.iter().filter(|b| !b.fertig()).count();
         if offen >= 2 {
@@ -117,17 +153,21 @@ impl Rat {
             (Saege, 1),
             (Uferhaus, 1),
             (Fischer, 1),
-            (Wohnhaus, 6),
+            (Wohnhaus, 8),
             (Holzfaeller, 2),
             (Berghuette, 1),
             (Steinbruch, 1),
-            (Wohnhaus, 9),
+            (Wohnhaus, 11),
             (Forsthuette, 2),
             (Holzfaeller, 3),
             (Foerster, 1),
             (Fischer, 2),
             (Lager, 2),
         ];
+        // Keep enough timber and a free corner for the saw.
+        if !w.erlaubt(Saege) {
+            plan.retain(|&(art, soll)| !(art == Forsthuette && soll > 1 || art == Holzfaeller && soll > 1));
+        }
         let nach_grundbedarf = plan.len();
         match self.weg {
             Bauern => plan.extend([
@@ -135,6 +175,7 @@ impl Rat {
                 (Acker, 3),
                 (Muehle, 1),
                 (Backstube, 1),
+                (Marktplatz, 1),
                 (Bauernhof, 2),
                 (Acker, 6),
                 (Backstube, 2),
@@ -149,9 +190,9 @@ impl Rat {
                 (Steinbruch, 2),
                 (Uferhaus, 2),
                 (Fischer, 3),
-                (Berghuette, 2),
-                (Stollen, 1),
-                (Wachturm, 1),
+                (Berghuette, 1 + adern.len()),
+                (Stollen, adern.len()),
+                (Wachturm, 2),
                 (Karrenschuppen, 1),
                 (Marktplatz, 1),
                 (Bauernhof, 1),
@@ -197,8 +238,29 @@ impl Rat {
             }
             self.gesucht.push(art);
             if art.anbau() {
-                if let Some(&(ort, dreh)) = w.anbauplaetze(art).first() {
+                let plaetze = w.anbauplaetze(art);
+                let platz = match art {
+                    Acker => plaetze.iter().max_by(|a, b| w.boden(a.0).total_cmp(&w.boden(b.0))),
+                    Stollen => plaetze.iter().find(|(ort, _)| !w.bauten.iter().any(|b| b.art == Stollen && w.ader_bei(b.ort) == w.ader_bei(*ort))),
+                    _ => plaetze.first(),
+                };
+                if let Some(&(ort, dreh)) = platz {
                     return Some(Befehl::Bau { art, ort, dreh });
+                }
+                if art == Stollen {
+                    for &(i, a) in &adern {
+                        if a.menge == 0 || w.bauten.iter().any(|b| b.art == Stollen && w.ader_bei(b.ort) == Some(i)) {
+                            continue;
+                        }
+                        for k in 0..180 {
+                            let dreh = k as f32 * 2.399;
+                            let r = k as f32 / 20.;
+                            let ort = [a.ort[0] + r * dreh.sin(), a.ort[1] + r * dreh.cos()];
+                            if w.pruefe(art, ort, dreh).is_ok() {
+                                return Some(Befehl::Bau { art, ort, dreh });
+                            }
+                        }
+                    }
                 }
                 // If the suggested corners are taken, try the other side of the yard.
                 if matches!(art, Saege | Backstube | Schmiede | Salzerei | Braukeller) {
@@ -216,20 +278,34 @@ impl Rat {
                 continue;
             }
             let mitte = match art {
-                Berghuette if zahl(art) > 0 => w.adern[0].ort,
+                Berghuette if zahl(art) > 0 => adern[zahl(art) - 1].1.ort,
                 Berghuette => land::TAELER[w.land.tal as usize].klippen[0],
                 Uferhaus => [20., 13.],
                 Bauernhof => [-32., 20.],
                 Marktplatz => [-22., 24.],
                 _ => [0., -6.],
             };
-            for i in 0..1800 {
+            for i in 0..if art == Marktplatz { 5000 } else { 1800 } {
                 let (s, c) = (i as f32 * 2.399).sin_cos();
-                let r = 6. + (i as f32).sqrt() * 1.7;
+                let ab = if art == Berghuette && zahl(art) > 0 { 12. } else { 6. };
+                let r = ab + (i as f32).sqrt() * 1.7;
                 let ort = [mitte[0] + s * r, mitte[1] + c * r];
                 let dreh = (-ort[0]).atan2(-6. - ort[1]);
                 if w.pruefe(art, ort, dreh).is_ok() {
                     return Some(Befehl::Bau { art, ort, dreh });
+                }
+                if art == Marktplatz && w.pruefe(art, ort, 0.).is_ok() {
+                    return Some(Befehl::Bau { art, ort, dreh: 0. });
+                }
+            }
+            if art == Marktplatz && w.erlaubt(Vorposten) && zahl(Vorposten) == 0 {
+                let t = &land::TAELER[w.land.tal as usize];
+                let g = &w.land.gebiete[t.kornkammer];
+                if !g.eigen && w.taler >= g.preis {
+                    return Some(Befehl::Gebiet(t.kornkammer));
+                }
+                if !g.eigen && w.pruefe(Vorposten, g.mitte, 0.).is_ok() {
+                    return Some(Befehl::Bau { art: Vorposten, ort: g.mitte, dreh: 0. });
                 }
             }
         }

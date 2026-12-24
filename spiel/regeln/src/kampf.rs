@@ -70,7 +70,8 @@ impl Welt {
     }
     /// Whether a band sets out tonight, and how many.
     pub(crate) fn ueberfall_heute(&mut self, wachen: f32) -> Option<u16> {
-        if self.tag() < 12 || self.rang < crate::wunsch::Rang::Dorf {
+        let winter = crate::land::TAELER[self.land.tal as usize].raeuber_ab_winter;
+        if self.tag() < (4 * winter - 1) * crate::JAHRESZEIT || self.rang < crate::wunsch::Rang::Dorf {
             return None;
         }
         let ruhe = self.tag().saturating_sub(self.geschichte.letzter_ueberfall.max(6));
@@ -91,6 +92,10 @@ impl Welt {
             let r = 1. + k as f32 * 0.35;
             let gesicht = 100 + self.zufall.unter(16) as u8;
             self.mensch("Räuber", Wer::Mann, 0, Rolle::Raeuber(id), [start[0] + r * w.sin(), start[1] + r * w.cos()], gesicht);
+            // The band sets off one at a time, one path search per tick.
+            if lager.is_none() && k > 0 {
+                self.leute.last_mut().unwrap().plan.push_back(Tun::Tu(Haltung::Stehen, k as f32 * crate::SCHRITT, Wirkung::Nichts));
+            }
         }
     }
     pub(crate) fn ist_wache(&self, m: &Mensch) -> bool {

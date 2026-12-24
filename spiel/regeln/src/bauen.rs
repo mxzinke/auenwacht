@@ -137,7 +137,7 @@ impl Art {
             Taverne => p("Taverne", [10., 12.], &[(Stein, 8), (Stamm, 6), (Bretter, 10)], 620., 1, W::Ausschank, &[], 0.),
             Wachturm => p("Wachturm", [5., 5.], &[(Stein, 12), (Stamm, 4), (Bretter, 4)], 480., 4, W::Wache, &[], 0.),
             Holzfaeller => p("Holzfäller", [4., 4.], &[(Stamm, 2)], 70., 2, W::Wald, &[Forsthuette], 9.),
-            Saege => p("Säge", [4., 5.], &[(Stamm, 3)], 100., 1, W::Werk(46., &[(Stamm, 1)], &[(Bretter, 2)]), &[Forsthuette], 9.),
+            Saege => p("Säge", [4., 5.], &[(Stamm, 3)], 100., 1, W::Werk(46., &[(Stamm, 1)], &[(Bretter, 3)]), &[Forsthuette], 9.),
             Foerster => p("Förster", [4., 4.], &[(Stamm, 1), (Bretter, 2)], 80., 1, W::Pflanzen, &[Forsthuette], 9.),
             Fischer => p("Fischer", [3., 8.], &[(Stamm, 2), (Bretter, 2)], 100., 2, W::Angeln, &[Uferhaus], 12.),
             Salzerei => p("Salzerei", [4., 5.], &[(Stamm, 2), (Bretter, 4)], 140., 1, W::Werk(60., &[(Fisch, 3), (Salz, 1)], &[(Salzfisch, 3)]), &[Uferhaus], 9.),
@@ -677,15 +677,7 @@ impl Welt {
     pub(crate) fn waende(&self) -> Vec<bool> {
         let mut w = vec![false; N * N];
         for b in self.bauten.iter().filter(|b| !b.art.offen() && (b.art != Mauer || b.fortschritt >= 1.)) {
-            let r = b.art.plan().mass[0].hypot(b.art.plan().mass[1]) / 2. + 1.;
-            let (x, z) = (b.ort[0] as i32, b.ort[1] as i32);
-            for j in -(r as i32) - 1..=r as i32 + 1 {
-                for i in -(r as i32) - 1..=r as i32 + 1 {
-                    if let Some(f) = Land::feld([(x + i) as f32 + 0.5, (z + j) as f32 + 0.5]).filter(|&f| b.drin(Land::ort(f), 0.15)) {
-                        w[f] = true;
-                    }
-                }
-            }
+            wand(&mut w, b.ort, b.dreh, b.art.plan().mass, 0.15);
         }
         // The well in the middle of the square.
         for b in self.bauten.iter().filter(|b| b.art == Marktplatz && b.fertig()) {
@@ -725,10 +717,14 @@ impl Welt {
                 Salzfisch => h * 4,
                 Bier => 4 + h,
                 Werkzeug => 4 + h / 3,
-                Waffen => 4,
+                Waffen => self.dorf().filter(|m| self.ist_wache(m)).count().max(4) as u32,
                 Eisen | Kohle => 20,
                 _ => 30,
             }
+    }
+    /// No load is on its way, on the ground or available in a store.
+    pub fn baustoff_fehlt(&self, b: &Bau) -> bool {
+        matches!(self.lage(b.id), Lage::WartetBau(x) if self.kommt(b.id, x) == 0 && self.quelle(b.ort, x, 1, Some(b.id)).is_none())
     }
     pub fn lage(&self, id: u32) -> Lage {
         let Some(b) = self.bau(id) else { return Lage::Ruht };
@@ -790,6 +786,24 @@ impl Bau {
         match self.art.weise() {
             Weise::Werk(d, e, a) => Some((d, e, a)),
             _ => None,
+        }
+    }
+}
+
+/// Rasterise a rotated rectangle. Compute the axes once per wall.
+pub(crate) fn wand(felder: &mut [bool], ort: Ort, dreh: f32, mass: Ort, rand: f32) {
+    let (s, c) = dreh.sin_cos();
+    let [x, y] = mass.map(|l| l * 0.5 + rand);
+    let [u, v] = ort.map(|a| a + (N / 2) as f32 - 0.5);
+    let bereich = |a: f32, r: f32| ((a - r).floor() as usize).min(N)..((a + r).ceil() as usize + 1).min(N);
+    let spalten = bereich(u, x * c.abs() + y * s.abs());
+    for j in bereich(v, x * s.abs() + y * c.abs()) {
+        let dz = Land::ort(j * N)[1] - ort[1];
+        for i in spalten.clone() {
+            let dx = Land::ort(i)[0] - ort[0];
+            if (dx * c - dz * s).abs() <= x && (dx * s + dz * c).abs() <= y {
+                felder[j * N + i] = true;
+            }
         }
     }
 }

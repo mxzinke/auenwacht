@@ -20,7 +20,7 @@ impl Rang {
         ["Weiler", "Hofdorf", "Dorf", "Marktflecken", "Stadt"][self as usize]
     }
     /// How far down the row of trades this rank reaches.
-    fn reicht(self) -> usize {
+    pub fn reicht(self) -> usize {
         [9, 18, 24, 32, 32][self as usize]
     }
 }
@@ -132,12 +132,18 @@ impl Welt {
         if h == 0 && self.tag() % 16 == 0 && self.tag() > 0 && !self.geschichte.not_im_winter {
             self.geschichte.winter_ohne_not = true;
         }
-        if (7..19).contains(&h) {
+        if (7..19).contains(&h) || (19..22).contains(&h) && self.rang == Rang::Weiler {
             self.naechstes_gewerk();
         }
         if h == 17 && self.bedingungen().iter().all(|b| b.ist >= b.soll) && self.tag() >= 2 {
             if let Some(r) = self.naechster_rang() {
                 self.rang = r;
+                if r == Rang::Hofdorf && self.offen < Rang::Weiler.reicht() {
+                    // Two new masters come to the feast.
+                    for _ in 0..2 {
+                        self.oeffne();
+                    }
+                }
                 self.feste_feiern(8.);
                 let ort = self.bauten[0].tuer();
                 self.melde(Was::Rang(r), ort);
@@ -173,7 +179,6 @@ impl Welt {
         let lief = match jetzt {
             // The saw makes sense once a trunk has come home.
             Holzfaeller => steht && self.geschichte.gemacht[Stamm as usize] > 0,
-            Saege => steht && self.geschichte.gemacht[Bretter as usize] > 1,
             Weg => true,
             _ => steht,
         };
@@ -181,15 +186,18 @@ impl Welt {
         let geduld = match self.rang {
             _ if !self.gefuehrt => 0.02,
             Rang::Weiler => 2.,
-            Rang::Hofdorf => 0.6,
+            Rang::Hofdorf => 0.25,
             _ => 0.4,
         };
         if lief || self.zeit - self.geschichte.gewerk_seit > geduld * TAG as f64 && self.offen > 3 {
-            self.offen += 1;
-            self.geschichte.gewerk_seit = self.zeit;
-            let ort = self.bauten[0].tuer();
-            self.melde(Was::Neu(REIHE[self.offen]), ort);
+            self.oeffne();
         }
+    }
+    fn oeffne(&mut self) {
+        self.offen += 1;
+        self.geschichte.gewerk_seit = self.zeit;
+        let ort = self.bauten[0].tuer();
+        self.melde(Was::Neu(REIHE[self.offen]), ort);
     }
     /// Everything a household could come to the gate for, and how much it weighs.
     fn klagen(&self, h: &Haushalt, kopf: usize) -> Vec<(f32, Anliegen)> {
@@ -202,7 +210,7 @@ impl Welt {
         };
         wenn(h.hunger > 0., 3., Anliegen::Essen);
         wenn(h.kalt > 0.2, 2.8, Anliegen::Holz);
-        wenn(h.haus.is_none() && self.erlaubt(Wohnhaus), 2.5, Anliegen::Dach);
+        wenn(h.haus.is_none(), 2.5, Anliegen::Dach);
         let schreck = g.letzter_ueberfall > 0 && self.tag() - g.letzter_ueberfall < 4;
         wenn(schreck && self.erlaubt(Wachturm) && !self.bauten.iter().any(|b| b.art == Wachturm), 2., Anliegen::Wache);
         wenn(kopf >= 60 && h.tuch <= 0. && self.rang >= Rang::Marktflecken, 1.5, Anliegen::Tuch);
@@ -221,10 +229,19 @@ impl Welt {
         m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.geschirr <= 0. && b.art.plan().haende > 0 && b.art != Schmiede)
     }
     /// No paving anywhere near the door.
-    fn im_matsch(&self, h: &Haushalt) -> bool {
+    pub fn im_matsch(&self, h: &Haushalt) -> bool {
         let Some(b) = h.haus.and_then(|id| self.bau(id)) else { return false };
         let t = b.tuer();
-        !self.bauten.iter().any(|w| w.art == Weg && w.fertig() && abstand(w.ort, t) < 7.)
+        // Finished paving is part of the ground, not a building anymore.
+        for x in -7..=7 {
+            for z in -7..=7 {
+                let p = [t[0] + x as f32, t[1] + z as f32];
+                if crate::Land::feld(p).is_some_and(|f| self.land.belag[f] && abstand(crate::Land::ort(f), t) < 7.) {
+                    return false;
+                }
+            }
+        }
+        true
     }
     fn anliegen(&mut self) {
         let kopf = self.dorf().count();
@@ -267,8 +284,11 @@ impl Welt {
     /// The time runs from the moment the word is given.
     pub(crate) fn versprich(&mut self, id: u32, ja: bool) {
         let jetzt = self.zeit;
+        let zimmermann = self.erlaubt(Wohnhaus);
         if let Some(x) = self.bitten.iter_mut().find(|x| x.id == id && x.stand == Stand::Offen) {
             let frist = match x.was {
+                // Leave time for the carpenter, but no open-ended promise.
+                Anliegen::Dach if !zimmermann => 4.5,
                 Anliegen::Dach | Anliegen::Wache | Anliegen::Weg => 2.5,
                 // Wine comes on a market day.
                 Anliegen::Fest | Anliegen::Werkzeug => 4.5,
