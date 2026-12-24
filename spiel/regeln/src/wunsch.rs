@@ -442,8 +442,9 @@ impl Welt {
         let mut neu = vec![];
         let markt = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig());
         if let (Some(m), Some((o, w))) = (markt, self.buehne()) {
-            neu.push((o, w, [4.6, 2.9]));
-            neu.push(([o[0] + 1.95 * w.sin(), o[1] + 1.95 * w.cos()], w, [1.6, 1.]));
+            // Half a field's diagonal more, so that no free field reaches under the boards.
+            neu.push((o, w, [5.3, 3.6]));
+            neu.push(([o[0] + 1.95 * w.sin(), o[1] + 1.95 * w.cos()], w, [2.3, 1.]));
             neu.extend([(0.56, 7.2, 0.4), (-0.56, 7.4, 0.9), (2.6, 7.2, 0.9)].map(|(w, r, l)| (m.neben_buehne(w, r), 0., [l, l])));
         }
         let staende = self.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.blick));

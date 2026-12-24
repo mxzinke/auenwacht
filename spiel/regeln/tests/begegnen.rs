@@ -191,3 +191,20 @@ fn auf_die_buehne_fuehrt_nur_die_treppe() {
     assert!(stand && gespielt > 100, "niemand spielt auf: {stand} {gespielt}");
     assert!(w.buehne().is_none(), "die Bühne steht noch nach dem Fest");
 }
+#[test]
+fn niemand_vertreibt_sich_die_zeit_vor_einer_wand() {
+    let mut w = dorf(9.);
+    let (mut alle, mut wand) = (0, 0);
+    for _ in 0..(2. * TAG / SCHRITT) as usize {
+        w.schritt();
+        for m in w.leute.iter().filter(|m| m.drin.is_none() && m.id != 0 && (m.seit - 2.).abs() < 0.05) {
+            if !matches!(m.plan.front(), Some(Tun::Tu(Haltung::Stehen | Haltung::Spielen | Haltung::Essen, d, Wirkung::Nichts | Wirkung::Mittag)) if *d > 4.) {
+                continue;
+            }
+            alle += 1;
+            let vor = [m.ort[0] + 0.6 * m.blick.sin(), m.ort[1] + 0.6 * m.blick.cos()];
+            wand += w.bauten.iter().any(|b| !b.art.offen() && b.drin(vor, 0.)) as u32;
+        }
+    }
+    assert!(alle > 50 && wand * 20 < alle, "{wand} von {alle} mit der Nase an der Wand");
+}

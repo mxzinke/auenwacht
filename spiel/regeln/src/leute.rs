@@ -434,6 +434,17 @@ impl Welt {
                     m.plan.push_back(Tun::Tu(Haltung::Reden, 5., Wirkung::Nichts));
                     return;
                 }
+                // Nobody passes the time with his nose to a wall.
+                if m.haltung != h
+                    && dauer > 4.
+                    && matches!(h, Haltung::Stehen | Haltung::Reden | Haltung::Spielen | Haltung::Trinken | Haltung::Essen)
+                    && matches!(wirkung, Wirkung::Nichts | Wirkung::Mittag)
+                    && let Some(z) = self.freie_sicht(m)
+                {
+                    m.plan.push_front(Tun::Schau(z));
+                    m.seit = 0.;
+                    return;
+                }
                 Self::haltung(m, h);
                 if matches!(h, Haltung::Strecken) {
                     m.tagwerk.auf = true
@@ -535,6 +546,19 @@ impl Welt {
             }
         }
         fertig
+    }
+    /// Where to look instead, if there is a wall right in front.
+    fn freie_sicht(&self, m: &Mensch) -> Option<Ort> {
+        if m.drin.is_some() || m.hand.is_some() || m.gefasst || m.rolle != Rolle::Dorf || self.vorfall.as_ref().is_some_and(|v| v.mensch == m.id || v.zweiter == Some(m.id)) {
+            return None;
+        }
+        let vor = |w: f32, r: f32| [m.ort[0] + r * w.sin(), m.ort[1] + r * w.cos()];
+        let nah: Vec<_> = self.bauten.iter().filter(|b| !b.art.offen() && b.drin(m.ort, 2.2)).collect();
+        let offen = |w: f32| [0.5, 1., 1.6, 2.1].iter().all(|&r| nah.iter().all(|b| !b.drin(vor(w, r), 0.)));
+        if nah.is_empty() || [0.5, 1.].iter().all(|&r| nah.iter().all(|b| !b.drin(vor(m.blick, r), 0.))) {
+            return None;
+        }
+        (1..=12).map(|k| m.blick + (k / 2) as f32 * if k % 2 == 0 { 0.52 } else { -0.52 }).find(|&w| offen(w)).map(|w| vor(w, 5.))
     }
     pub(crate) fn weitergehen(weg: crate::platz::Weg<'_>, m: &mut Mensch, rennt: bool, dt: f32, kind: Option<Ort>, dieb: bool) -> bool {
         let Some(&(mut z)) = m.pfad.last() else { return true };
