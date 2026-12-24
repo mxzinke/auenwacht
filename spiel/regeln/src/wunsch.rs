@@ -188,6 +188,10 @@ impl Welt {
             for b in &mut self.bitten {
                 if b.stand == Stand::Offen && self.zeit - b.bis > 0.5 * TAG as f64 {
                     b.stand = Stand::Vorbei;
+                    // To say nothing is to say no.
+                    if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == b.haushalt) {
+                        h.abgewiesen = 1.;
+                    }
                 }
             }
         }
@@ -489,6 +493,15 @@ impl Welt {
         let frei = |m: &Mensch| m.drin.is_some() || if self.fest > 0. { self.buehnenplatz().is_some_and(|b| abstand(m.ort, b.0) > 2.9) } else { self.bretter(m.ort) <= 0. };
         if self.buehne.is_none() != (self.fest <= 0.) && self.leute.iter().all(frei) {
             self.buehne = (self.fest > 0.).then_some(self.zeit);
+            // Whoever set out before it stood looks for a way around it.
+            if let Some((o, _)) = self.buehne() {
+                for m in &mut self.leute {
+                    let weg: Vec<Ort> = m.pfad.iter().copied().chain([m.ort]).collect();
+                    if weg.windows(2).any(|p| crate::ring::zur_strecke(o, p[0], p[1]).0 < 3.2) {
+                        m.pfad.clear();
+                    }
+                }
+            }
         }
         let mut neu = vec![];
         let markt = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig());

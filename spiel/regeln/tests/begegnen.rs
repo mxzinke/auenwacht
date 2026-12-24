@@ -211,9 +211,11 @@ fn niemand_vertreibt_sich_die_zeit_vor_einer_wand() {
 #[test]
 fn am_markt_liegt_die_ware_wo_man_sie_ablegt() {
     let mut w = dorf(9.);
-    let markt = w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+    w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
     let mut n = 0;
     for tag in 0..12 {
+        // The village may finish one of its own meanwhile, and the first one is the one in use.
+        let markt = w.bauten.iter().find(|b| b.art == Art::Marktplatz && b.fertig()).unwrap().id;
         w.bau_mut(markt).unwrap().lager[Ware::Bier] = 0;
         let lager = w.bauten.iter().find(|b| b.art == Art::Lager && b.fertig()).unwrap().id;
         w.bau_mut(lager).unwrap().lager[Ware::Bier] = 24;

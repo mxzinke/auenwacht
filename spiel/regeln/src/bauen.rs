@@ -232,6 +232,8 @@ pub enum Lage {
     Voll,
     Genug,
     KeinBaum,
+    /// Trees still stand on the plot.
+    Roden,
     /// Corn grows by itself.
     Waechst,
     /// Nothing to sow at this time.
@@ -289,6 +291,9 @@ pub struct Bau {
     pub wuchs: f32,
     /// Loads that stand ripe.
     pub reif: u16,
+    /// Fish and bread that already lay here at midnight.
+    #[serde(default)]
+    pub(crate) gestern: [u16; 2],
     pub schatz: Option<Ware>,
     /// The smith makes weapons instead of tools.
     pub waffen: bool,
@@ -673,6 +678,7 @@ impl Welt {
             geschirr: 1.,
             wuchs: 0.,
             reif: 0,
+            gestern: [0; 2],
             schatz: None,
             waffen: false,
             eilig: false,
@@ -877,9 +883,9 @@ impl Welt {
                 Stein => 14 + h / 2 + self.wehr_bedarf(Stein),
                 Korn => h * 12,
                 Mehl => 4 + h / 2,
-                Brot => 4 + h * 3 / 2,
+                Brot => 4 + h * 5 / 4,
                 Kohl => h * 8,
-                Fisch => 4 + h * 2,
+                Fisch => 4 + h * 3 / 2,
                 Salzfisch => h * 4,
                 Bier => 4 + h,
                 Werkzeug => 4 + h / 3,
@@ -888,6 +894,10 @@ impl Welt {
                 _ => 30,
             }
     }
+    /// Trees that still stand on this plot.
+    pub(crate) fn zu_roden(&self, b: &Bau) -> impl Iterator<Item = usize> {
+        self.land.baeume.iter().enumerate().filter(|(_, t)| t.gefaellt.is_none() && b.im_weg_steht(t.ort)).map(|x| x.0)
+    }
     /// No load is on its way, on the ground or available in a store.
     pub fn baustoff_fehlt(&self, b: &Bau) -> bool {
         matches!(self.lage(b.id), Lage::WartetBau(x) if self.kommt(b.id, x) == 0 && self.quelle(b.ort, x, 1, Some(b.id)).is_none())
@@ -895,7 +905,13 @@ impl Welt {
     pub fn lage(&self, id: u32) -> Lage {
         let Some(b) = self.bau(id) else { return Lage::Ruht };
         if !b.fertig() {
-            if b.fortschritt < b.deckel() - 1e-3 || b.abriss {
+            if b.abriss {
+                return Lage::Bau;
+            }
+            if self.zu_roden(b).next().is_some() {
+                return Lage::Roden;
+            }
+            if b.fortschritt < b.deckel() - 1e-3 {
                 return Lage::Bau;
             }
             return b.posten().iter().find(|p| b.fehlt(p.0) > 0).map_or(Lage::Bau, |p| Lage::WartetBau(p.0));

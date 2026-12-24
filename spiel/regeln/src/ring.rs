@@ -77,7 +77,7 @@ pub fn richtung(a: Ort, b: Ort) -> f32 {
     (b[0] - a[0]).atan2(b[1] - a[1]) - FRAC_PI_2
 }
 /// Distance to a segment, and where along it.
-fn zur_strecke(p: Ort, a: Ort, b: Ort) -> (f32, f32) {
+pub(crate) fn zur_strecke(p: Ort, a: Ort, b: Ort) -> (f32, f32) {
     let d = [b[0] - a[0], b[1] - a[1]];
     let l = d[0] * d[0] + d[1] * d[1];
     let t = if l < 1e-6 { 0. } else { (((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / l).clamp(0., 1.) };

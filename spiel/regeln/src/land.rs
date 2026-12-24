@@ -20,6 +20,10 @@ pub struct Baum {
     pub sturz: f32,
 }
 impl Baum {
+    /// Loads of timber in it.
+    pub fn stamm(&self) -> u16 {
+        (self.wuchs > 0.5) as u16 + (self.wuchs > 0.85) as u16
+    }
     pub fn reif(&self) -> bool {
         self.gefaellt.is_none() && self.wuchs > 0.6
     }
