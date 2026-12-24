@@ -947,7 +947,7 @@ impl Welt {
         match h {
             0 => {
                 let mut z = self.zufall.clone();
-                self.land.ein_tag(&mut z);
+                self.land.ein_tag(&mut z, &self.bauten);
                 self.zufall = z;
                 self.verderben();
                 self.felder_wachsen();

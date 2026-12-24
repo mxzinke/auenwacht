@@ -139,4 +139,23 @@ mod tests {
         }
         panic!("Baum steht noch");
     }
+    #[test]
+    fn kein_stumpf_schlaegt_auf_einer_baustelle_aus() {
+        let mut w = Welt::neu(1);
+        let id = w.stelle_hin(Wohnhaus, [25., 28.], 0.);
+        w.bau_mut(id).unwrap().fortschritt = 0.2;
+        let baum = |ort| crate::Baum { ort, wuchs: 1., dreh: 0., form: 0, gefaellt: Some(crate::TAG * 6.), sturz: 0. };
+        let i = w.land.baeume.len();
+        w.land.baeume.extend([baum([25., 28.]), baum([25., 40.])]);
+        let bauten = w.bauten.clone();
+        w.land.ein_tag(&mut crate::Zufall(1), &bauten);
+        assert!(w.land.baeume[i].gefaellt.is_some() && w.land.baeume[i + 1].gefaellt.is_none());
+        // An old game may have one there already: it comes down, and the house gets finished.
+        w.land.baeume[i].gefaellt = None;
+        for _ in 0..(1.5 * crate::TAG / crate::SCHRITT) as u32 {
+            w.schritt();
+        }
+        assert!(!w.land.baeume.iter().any(|b| b.gefaellt.is_none() && b.ort == [25., 28.]) && w.bau(id).unwrap().fortschritt > 0.2);
+        w.bilanz().unwrap();
+    }
 }

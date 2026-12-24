@@ -349,7 +349,7 @@ impl Land {
         self.stand += 1;
     }
     /// Once a day grass comes back, saplings grow, stumps rot and seed anew.
-    pub fn ein_tag(&mut self, z: &mut Zufall) {
+    pub fn ein_tag(&mut self, z: &mut Zufall, bauten: &[crate::Bau]) {
         for (p, fest) in self.pfad.iter_mut().zip(&self.belag) {
             if !fest {
                 *p = (*p * 0.94 - 0.004).max(0.);
@@ -358,7 +358,8 @@ impl Land {
         self.stand += 1;
         for b in &mut self.baeume {
             match b.gefaellt {
-                Some(t) if t > crate::TAG * 5. => {
+                // Nothing sprouts through a floor or between the posts of a building site.
+                Some(t) if t > crate::TAG * 5. && !bauten.iter().any(|h| h.drin(b.ort, 1.5)) => {
                     (b.gefaellt, b.wuchs, b.dreh) = (None, 0.12, z.zwischen(0., 6.28));
                 }
                 None => b.wuchs = (b.wuchs + 0.035).min(1.),
