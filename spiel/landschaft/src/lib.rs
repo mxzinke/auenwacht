@@ -82,7 +82,7 @@ impl Landschaft {
             self.neu = false;
         }
         let gerodet = self.wald.zeige(&welt.land, kamera, dt, welt.jahresgang(), &self.licht, ebnen.as_ref());
-        self.boden.zeige(welt, gerodet);
+        self.boden.zeige(welt, gerodet, self.licht.wetter.schnee);
     }
     pub fn flaechen(&mut self, flaechen: &[Flaeche]) {
         if self.flaechen != flaechen {

@@ -142,9 +142,9 @@ impl Licht {
         let v = Vector3::new;
         self.licht.look_at_from_position(richtung * 10., Vector3::ZERO);
         let gold = v(1., 0.355, 0.073).lerp(v(1., 0.55, 0.238), morgen);
-        let sonne = v(1., 0.91, 0.77).lerp(gold, warm);
+        let sonne = v(1., 0.91, 0.77).lerp(v(1., 0.724, 0.486), winter).lerp(gold, warm);
         let ton = v(0.26, 0.61, 1.).lerp(sonne, wechsel);
-        let staerke = 2.36 + 1.07 * warm;
+        let staerke = 2.36 + 1.07 * warm + 0.47 * winter * (1. - warm);
         let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
         self.licht.set_param(Param::SHADOW_BLUR, 1. + 0.32 * mond);
         self.strahl = ton * energie;
@@ -153,7 +153,7 @@ impl Licht {
         // Keep skylight between the two direct light sources.
         let nacht = v(0.057, 0.126, 0.237) * (1. + 0.20 * nachglut + 0.32 * w.nass + 0.24 * wolken);
         let blau = v(0.205, 0.324, 0.68).lerp(v(0.32, 0.47, 0.72), morgen) * (0.98 + 0.31 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
-        let mittag = v(0.29, 0.335, 0.42) * (1. + 0.36 * wolken);
+        let mittag = v(0.29, 0.335, 0.42).lerp(v(0.255, 0.34, 0.515), winter) * (1. + 0.36 * wolken);
         let ausklang = stufe(-1.15, -0.21, rand);
         let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.02, 2.02, rand));
         let luft = &mut self.luft;

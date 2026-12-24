@@ -12,13 +12,13 @@ use std::collections::BTreeMap;
 
 pub struct Wald {
     grund: Gd<Node3D>,
+    nah: Gd<ShaderMaterial>,
     fern: Gd<ShaderMaterial>,
     holz: Vec<Vec<Gd<ArrayMesh>>>,
 
     gruppen: Vec<Gruppe>,
     stand: Vec<Baum>,
     stumpf: Gd<MultiMesh>,
-    kahl: bool,
     adern: Vec<[f32; 2]>,
 }
 struct Gruppe {
@@ -86,8 +86,8 @@ impl Wald {
         let land = &welt.land;
         let grund = Node3D::new_alloc();
         eltern.add_child(&grund);
-        let m = stoff("pflanze", &["blatt", "borke", "windbild", "streu"]);
-        let fern = stoff("fern", &["blatt", "borke", "windbild", "streu"]);
+        let m = stoff("pflanze", &["blatt", "borke", "windbild", "streu", "reisig"]);
+        let fern = stoff("fern", &["blatt", "borke", "windbild", "streu", "reisig"]);
         let schatten = ShaderMaterial::new_gd();
         let holz = (0..15)
             .map(|i| {
@@ -120,7 +120,7 @@ impl Wald {
         }
         let stamm = n.fertig(&m);
         let stumpf = satz(eltern, &stamm, Vector3::ZERO, land.baeume.len(), false, 0.);
-        let mut s = Self { adern: welt.adern.iter().map(|a| a.ort).collect(), grund, fern, holz, stumpf, gruppen: vec![], stand: vec![], kahl: false };
+        let mut s = Self { adern: welt.adern.iter().map(|a| a.ort).collect(), grund, nah: m, fern, holz, stumpf, gruppen: vec![], stand: vec![] };
         s.gruppiere(land);
         s
     }
@@ -174,23 +174,27 @@ impl Wald {
         licht: &crate::licht::Licht,
         ebnen: Option<&crate::boden::Aenderung>,
     ) -> bool {
-        self.fern.set_shader_parameter("streulicht", &licht.streulicht.to_variant());
-        self.fern.set_shader_parameter("strahl", &licht.strahl.to_variant());
+        for stoff in [&mut self.nah, &mut self.fern] {
+            stoff.set_shader_parameter("streulicht", &licht.streulicht.to_variant());
+            stoff.set_shader_parameter("strahl", &licht.strahl.to_variant());
+        }
         let neu = self.stand.len() != land.baeume.len() || self.stand.iter().zip(&land.baeume).any(|(a, b)| a.ort != b.ort || a.form != b.form);
         if neu {
             self.gruppiere(land);
         }
         let auge = kamera.get_global_position();
-        let kahl = (0.733..0.984).contains(&jahr);
+
         let mut fall = false;
         let mut wuchs = false;
         for g in &mut self.gruppen {
-            if g.form < 9 && (neu || self.kahl != kahl) {
+            let wechsel = (g.form * 5 % 9) as f32 / 8.;
+            let kahl = g.form < 9 && !(0.004 + wechsel * 0.022..0.699 + wechsel * 0.041).contains(&jahr);
+            if g.form < 9 && (neu || (g.stufe >= 5) != kahl) {
                 g.schatten.set_mesh(&self.holz[g.form][if kahl { 4 } else { 3 }]);
             }
             let d = auge.distance_to(g.mitte);
             let (stufe, anteil) = stufen(d);
-            let stufe = if kahl && g.form < 9 { stufe + 5 } else { stufe };
+            let stufe = if kahl { stufe + 5 } else { stufe };
             let gewechselt = g.stufe != stufe;
             if gewechselt {
                 g.satz.set_mesh(&self.holz[g.form][stufe]);
@@ -241,7 +245,7 @@ impl Wald {
                 }
             }
         }
-        self.kahl = kahl;
+
         if fall {
             self.stuempfe(land);
         } else if let Some(e) = ebnen {

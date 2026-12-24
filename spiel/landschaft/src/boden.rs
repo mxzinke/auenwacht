@@ -1,7 +1,7 @@
 use crate::{Belag, Flaeche, netz::Netz, stoff};
 use godot::classes::{Image, ImageTexture, MeshInstance3D, ShaderMaterial, geometry_instance_3d::ShadowCastingSetting, image::Format};
 use godot::prelude::*;
-use regeln::{Land, N, Ware, Welt, land::rauschen};
+use regeln::{Art, Land, N, Ware, Welt, land::rauschen};
 
 const KACHEL: usize = 32;
 const R: usize = 4;
@@ -59,6 +59,11 @@ pub struct Boden {
     daten: Vec<u8>,
     wege: Gd<ImageTexture>,
     ufer: Gd<ImageTexture>,
+    erze: Gd<ImageTexture>,
+    bauten: Vec<(u32, Art, [f32; 2], f32)>,
+    wehen: Gd<MeshInstance3D>,
+    pulver: Gd<ShaderMaterial>,
+    neu: bool,
     grund: Gd<ImageTexture>,
 }
 fn bild(b: usize, daten: &[u8]) -> Gd<Image> {
@@ -79,7 +84,15 @@ impl Boden {
         erde.set_shader_parameter("tal", &(land.tal as i32).to_variant());
         let mut see = stoff("wasser", &["windbild", "kies"]);
         see.set_shader_parameter("ufer", &ufer.to_variant());
+        let mut wehen = MeshInstance3D::new_alloc();
+        wehen.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        eltern.add_child(&wehen);
         let mut s = Self {
+            bauten: vec![],
+            wehen,
+            pulver: stoff("pulver", &["windbild"]),
+            neu: true,
+            erze: ImageTexture::create_from_image(&bild(N, &daten)).unwrap(),
             gestalt: land.gestalt,
             hoehe: land.hoehe.clone(),
             stuecke: vec![],
@@ -97,7 +110,7 @@ impl Boden {
         if land.tal == 2 {
             rinnen(land, &mut s.daten);
         }
-        s.zeige(welt, true);
+        s.zeige(welt, true, 0.);
         s.binde(&mut erde);
         for i in 0..BREITE * BREITE {
             let mut k = || {
@@ -123,7 +136,21 @@ impl Boden {
                 let h = land.hoehe[z * (N + 1) + x];
                 let n = Vector3::new(land.y([u - 1., v]) - land.y([u + 1., v]), 2., land.y([u, v - 1.]) - land.y([u, v + 1.])).normalized();
                 let uv = Vector2::new(u, v);
-                let a = boden.punkt(Vector3::new(u, h, v), n, Color::WHITE, uv);
+                let bach = if land.tal == 2 {
+                    let i = z.min(N - 1) * N + x.min(N - 1);
+                    [i, i.saturating_sub(1), i.saturating_sub(N), i.saturating_sub(N + 1)]
+                        .into_iter()
+                        .map(|j| {
+                            let wert = self.daten[4 * j + 3];
+                            if wert < 190 { wert } else { 0 }
+                        })
+                        .max()
+                        .unwrap() as f32
+                        / 172.
+                } else {
+                    0.
+                };
+                let a = boden.punkt(Vector3::new(u, h, v), n, Color::from_rgb(bach, 0., 0.), uv);
                 wasser.punkt(Vector3::new(u, 0., v), Vector3::UP, Color::WHITE, Vector2::new(h, 0.));
                 if x > i && z > j {
                     let oben = a - (KACHEL + 1) as i32;
@@ -149,6 +176,7 @@ impl Boden {
             return None;
         }
         self.gestalt = land.gestalt;
+        self.neu = true;
         let a = Aenderung::neu(&self.hoehe, &land.hoehe);
         self.hoehe.clone_from(&land.hoehe);
         for nr in 0..self.stuecke.len() {
@@ -177,19 +205,40 @@ impl Boden {
     }
     pub fn binde(&self, m: &mut Gd<ShaderMaterial>) {
         m.set_shader_parameter("wege", &self.wege.to_variant());
-        m.set_shader_parameter("erze", &self.ufer.to_variant());
+        m.set_shader_parameter("erze", &self.erze.to_variant());
         m.set_shader_parameter("grund", &self.grund.to_variant());
     }
-    pub fn zeige(&mut self, welt: &Welt, gerodet: bool) {
+    pub fn zeige(&mut self, welt: &Welt, gerodet: bool, schnee: f32) {
         let land = &welt.land;
+        let bau = !self.bauten.iter().copied().eq(haeuser(welt));
+        if bau {
+            self.bauten.clear();
+            self.bauten.extend(haeuser(welt));
+            self.neu = true;
+        }
+        if self.neu && schnee > 0. {
+            let mut n = Netz::default();
+            let mut da = false;
+            for &(_, art, ort, dreh) in &self.bauten {
+                if matches!(art, Art::Mauer | Art::Acker | Art::Weide) {
+                    wehe(&mut n, land, art, ort, dreh);
+                    da = true;
+                }
+            }
+            if da {
+                self.wehen.set_mesh(&n.fertig(&self.pulver));
+            } else {
+                self.wehen.set_mesh(godot::obj::Gd::null_arg());
+            }
+            self.neu = false;
+        }
+        self.wehen.set_visible(schnee > 0.);
         let vorrat = welt.adern.iter().map(|a| a.menge);
         let schurf = !self.vorrat.iter().copied().eq(vorrat.clone());
         if schurf || gerodet || self.stand != land.stand {
             self.aktualisiere(land, gerodet);
         }
-        if schurf || gerodet {
-            self.vorrat.clear();
-            self.vorrat.extend(vorrat);
+        if bau || gerodet {
             // Red and blue carry the heights and crowns reflected in the lake.
             let mut ufer = self.daten.clone();
             for (i, p) in ufer.as_chunks_mut::<4>().0.iter_mut().enumerate() {
@@ -197,6 +246,18 @@ impl Boden {
                 p[1] = 0;
                 p[3] = 0;
             }
+            for &(_, art, ort, dreh) in &self.bauten {
+                if !matches!(art, Art::Acker | Art::Weide) {
+                    dach(&mut ufer, art, ort, dreh);
+                }
+            }
+            self.ufer.update(&bild(N, &ufer));
+            self.spiegel = ufer;
+        }
+        if schurf {
+            self.vorrat.clear();
+            self.vorrat.extend(vorrat);
+            let mut erze = vec![0; 4 * N * N];
             for a in &welt.adern {
                 let kanal = match a.was {
                     Ware::Eisen => 1,
@@ -210,12 +271,11 @@ impl Boden {
                     for i in (x - radius) as usize..=((x + radius) as usize).min(N - 1) {
                         let d = (i as f32 - x).hypot(j as f32 - z) / radius;
                         let k = rauschen(i as f32 * 0.39, j as f32 * 0.39, 32971);
-                        ufer[(j * N + i) * 4 + kanal] = ((1.1 - d + (k - 0.52) * 0.64) * kraft * 306.) as u8;
+                        erze[(j * N + i) * 4 + kanal] = ((1.1 - d + (k - 0.52) * 0.64) * kraft * 306.) as u8;
                     }
                 }
             }
-            self.ufer.update(&bild(N, &ufer));
-            self.spiegel = ufer;
+            self.erze.update(&bild(N, &erze));
         }
     }
     fn aktualisiere(&mut self, land: &Land, gerodet: bool) {
@@ -357,7 +417,7 @@ fn berge(eltern: &mut Gd<Node3D>, land: &Land) {
     }
 }
 
-// Trace runoff downhill to draw dry gravel beds without changing the simulation.
+// Trace runoff downhill to draw shallow streams without changing the simulation.
 fn rinnen(land: &Land, daten: &mut [u8]) {
     let hoehe: Vec<_> = (0..N * N).map(|i| land.y(Land::ort(i))).collect();
     let mut ordnung: Vec<_> = (0..N * N).collect();
@@ -380,6 +440,72 @@ fn rinnen(land: &Land, daten: &mut [u8]) {
         }
         let staerke = ((wasser[i] as f32 - 34.) * 2.).clamp(0., 172.) as u8;
         daten[i * 4 + 3] = staerke;
+    }
+}
+
+fn haeuser(welt: &Welt) -> impl Iterator<Item = (u32, Art, [f32; 2], f32)> + '_ {
+    welt.bauten
+        .iter()
+        .filter(|b| b.fertig() && !matches!(b.art, Art::Weg | Art::Marktplatz | Art::Steinbruch | Art::Stollen))
+        .map(|b| (b.id, b.art, b.ort, b.dreh))
+}
+
+// Store the eaves and pitched roofs beside the terrain and crown heights.
+fn dach(spiegel: &mut [u8], art: Art, ort: [f32; 2], dreh: f32) {
+    let (s, c) = dreh.sin_cos();
+    let [b, t] = art.plan().mass.map(|v| v * 0.5);
+    let [x, z] = ort.map(|v| v + 127.5);
+    let r = b.hypot(t);
+    let h = match art {
+        Art::Fischer => 1.7,
+        Art::Mauer => 2.8,
+        Art::Burg | Art::Wachturm => 7.,
+        _ => (b * 1.08).clamp(2., 5.),
+    };
+    for j in (z - r) as usize..=((z + r) as usize).min(N - 1) {
+        for i in (x - r) as usize..=((x + r) as usize).min(N - 1) {
+            let (u, v) = (i as f32 - x, j as f32 - z);
+            let a = (u * c - v * s).abs() / b;
+            let f = (v * c + u * s).abs() / t;
+            if a.max(f) > 1. || (art == Art::Fischer && f > 0.52) {
+                continue;
+            }
+            let p = &mut spiegel[4 * (j * N + i)..];
+            p[1] = (h * 16.) as u8;
+            p[3] = ((h + (1. - a) * b.min(4.) * 0.91) * 16.) as u8;
+        }
+    }
+}
+
+// Shape the snow bank in strips along either side of a fence or wall.
+fn wehe(n: &mut Netz, land: &Land, art: Art, ort: [f32; 2], dreh: f32) {
+    let [b, t] = art.plan().mass.map(|m| m * 0.5 - 0.078);
+    let mauer = art == Art::Mauer;
+    for (seite, (lang, quer)) in [(b, t), (t, b), (b, t), (t, b)].into_iter().enumerate() {
+        if mauer && seite % 2 == 1 {
+            continue;
+        }
+        let (s, c) = (dreh + seite as f32 * std::f32::consts::FRAC_PI_2).sin_cos();
+        let anzahl = (lang * 4.).ceil() as i32;
+        for i in -anzahl..=anzahl {
+            let a = i as f32 * lang / anzahl as f32;
+            let x = ort[0] + c * a + s * quer;
+            let z = ort[1] - s * a + c * quer;
+            let tor = if !mauer && seite == 0 { (a.abs() - 1.6).clamp(0., 1.) } else { 1. };
+            let k = (0.24 + rauschen(x * 0.42, z * 0.42, 435)) * tor * if mauer { 1.2 } else { 0.86 };
+            for (j, (u, h, neigung)) in
+                [(-0.75, -0.1, -0.3), (-0.26, 0.18, -0.53), (0.08, 0.30, 0.04), (0.45, 0.16, 0.49), (1.15, -0.11, 0.19)].into_iter().enumerate()
+            {
+                let v = u * k;
+                let p = [x + s * v, z + c * v];
+                let pos = Vector3::new(p[0], land.y(p) - 0.02, p[1]);
+                let normal = Vector3::new(s * neigung, 1., c * neigung).normalized();
+                let a = n.punkt(pos, normal, Color::WHITE, Vector2::new(h * k, 0.));
+                if i > -anzahl && j > 0 {
+                    n.viereck(a - 6, a - 5, a, a - 1);
+                }
+            }
+        }
     }
 }
 
@@ -413,6 +539,20 @@ mod tests {
             assert_eq!(a.kacheln.count_ones(), 1);
             assert_eq!(a.felder.iter().filter(|&&b| b).count(), 1);
         }
+    }
+    #[test]
+    fn giebel_dreht_mit_dem_haus() {
+        let mut karte = vec![0; N * N * 4];
+        let first = |d: &[u8], x: usize, z: usize| d[4 * (z * N + x) + 3];
+        dach(&mut karte, Art::Uferhaus, [0.5, 0.5], 0.);
+        assert!(first(&karte, 128, 128) > first(&karte, 130, 128));
+        assert_eq!(first(&karte, 128, 128), first(&karte, 128, 130));
+        assert_eq!(first(&karte, 135, 128), 0);
+        karte.fill(0);
+        dach(&mut karte, Art::Uferhaus, [0.5, 0.5], std::f32::consts::FRAC_PI_2);
+        assert!(first(&karte, 128, 128) > first(&karte, 128, 130));
+        assert_eq!(first(&karte, 128, 128), first(&karte, 130, 128));
+        assert!(karte.chunks_exact(4).all(|p| p[0] == 0 && p[2] == 0 && p[1] <= p[3]));
     }
     #[test]
     fn rinnen_liegen_nur_im_trockenen() {
