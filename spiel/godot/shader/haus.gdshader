@@ -9,11 +9,33 @@ instance uniform float fortschritt = 1.0;
 instance uniform vec4 tonung = vec4(1.0, 1.0, 1.0, 0.0);
 global uniform float schnee;
 global uniform float nass;
+global uniform vec2 wind;
 global uniform float tageslicht;
 varying float oben;
 varying float sockel;
 
+// Gold tower over a silver river, with an embroidered edge.
+vec3 wappen(vec2 uv) {
+	vec2 d=abs(uv-vec2(.41,.5));
+	float tor=step(.045,d.x)+step(uv.y,.46);
+	bool zinnen=d.x<.184 && uv.y>.19 && uv.y<.34 && (uv.y>.26 || d.x<.034 || d.x>.113);
+	bool turm=d.x<.144 && uv.y>=.34 && uv.y<.64 && tor>.5;
+	float saum=min(min(uv.y,1.-uv.y),min(uv.x,1.-uv.x)*1.95);
+	if(zinnen || turm || (saum>.024 && saum<.063)) return vec3(2.42,1.58,.33);
+	if(d.x<.213 && abs(uv.y-.734-.037*sin(uv.x*33.))<.037) return vec3(2.29,2.24,1.69);
+	return vec3(1.48,.055,.048);
+}
 void vertex() {
+	if(UV2.y==6. && UV.x>=32.) {
+		float u=UV.x-32.;
+		float kraft=clamp(length(wind),.22,1.5);
+		float a=u*9.3-3.5*TIME+UV.y*.82;
+		float b=u*16.5-TIME*5.7-UV.y;
+		VERTEX.z+=u*(.21*sin(a)+.057*sin(b))*kraft;
+		VERTEX.y+=u*(.055*cos(a)+.16*(kraft-.75));
+		NORMAL.x-=NORMAL.z*u*kraft*(.89*cos(a)+.43*cos(b));
+		NORMAL=normalize(NORMAL);
+	}
 	if (UV2.x > fortschritt + 0.0005) {
 		VERTEX = vec3(0.0);
 	}
@@ -23,13 +45,15 @@ void vertex() {
 void fragment() {
 	vec3 uv = vec3(UV, floor(UV2.y + .5));
 	vec3 farbe = texture(bild, uv).rgb * COLOR.rgb * 3.0;
+	if (uv.z==6. && UV.x>=32.) farbe=texture(bild,uv).rgb*wappen(UV-vec2(32.,0.));
 	float weiss = schnee * smoothstep(0.35, 0.6, oben);
 	farbe *= mix(1.0, 0.72, nass * (1.0 - weiss));
 	ALBEDO = mix(mix(farbe, vec3(0.82, 0.87, 0.93), weiss), tonung.rgb, tonung.a);
 	NORMAL_MAP = texture(bild_n, uv).rgb;
 	NORMAL_MAP_DEPTH = tiefe * (1.0 - weiss * 0.7);
 	ROUGHNESS = mix(texture(bild_r, uv).g, 0.45, nass * 0.6 * (1.0 - weiss));
-	float film=nass*(1.-weiss)*step(3.5,uv.z)*step(uv.z,6.5)*smoothstep(.18,.78,oben);
+	float dach=(uv.z==4. || uv.z==5. || uv.z==8.) ? 1. : 0.;
+	float film=nass*(1.-weiss)*dach*smoothstep(.18,.78,oben);
 	ROUGHNESS=mix(ROUGHNESS,.22,film);
 	SPECULAR=.3+.44*film;
 	// Only the raised lips and ridge tiles catch the cool skylight.
