@@ -75,15 +75,15 @@ def leben(f, name, t, u, m, hand):
         reich = kurve(u, (0, 0), (0.16, 0.3), (0.28, 0.64), (0.5, 0.71), (0.706, 1), (0.812, 0.942), (1, 0))
         wiege = sin(2 * a - 2.46) * sin(pi * u) ** 2
         y -= 0.053 * (1 - reich)
-        z = 0.132 * reich
+        z = (0.132 + max(0.0, 1.0 - m) * 0.65) * reich
         beuge = 0.41 - 0.183 * reich
         dreh = 0.24 * reich - 0.11
         blick, nick = -0.18 + 0.31 * reich, 0.56 - 0.434 * reich + 0.117 * wiege
         hand(
             -1,
             -0.234 + 0.173 * reich,
-            1.001 + 0.277 * reich + 0.079 * wiege,
-            0.354 + 0.404 * reich,
+            1.001 + (1.185 / m - 1.001) * reich + 0.057 * wiege,
+            0.354 + (0.75 / m - 0.354) * reich,
             rx(0.09 * wiege),
         )
         hand(1, 0.215 + 0.118 * reich, 1.028 + 0.133 * reich, 0.394 + 0.013 * cos(a))

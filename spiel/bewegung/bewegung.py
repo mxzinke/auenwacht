@@ -571,12 +571,13 @@ class Pose:
                 if s > 0:
                     r = ry(pi)
             if name == "frieren":
-                a = tau * u + 0.088 * sin(3 * tau * u)
+                a = tau * u + 0.106 * sin(3 * tau * u) + 0.087 * sin(tau * u)
+                reib = 0.59 + 0.37 * cos(a + 0.61) + 0.16 * sin(2 * a)
                 ziel = np.array(
                     [
-                        -s * (0.041 + 0.036 * cos(8 * a)),
-                        1.126 + 0.065 * s + 0.016 * sin(8 * a),
-                        0.237 + 0.014 * cos(8 * a),
+                        -s * (0.049 + 0.047 * reib * cos(8 * a)),
+                        1.134 + 0.049 * s + 0.016 * reib * sin(8 * a) + 0.057 * sin(a - 0.75),
+                        0.231 + 0.014 * reib * cos(8 * a),
                     ]
                 )
             if name == "reden":
@@ -590,9 +591,9 @@ class Pose:
             if name == "spielen":
                 ziel = np.array(
                     [
-                        s * (0.33 + 0.112 * sprung),
+                        s * (0.33 + 0.112 * sprung + 0.049 * sin(a + s * 0.68)),
                         y + 0.23 + (0.39 + s * 0.14) * sprung + 0.077 * s * sin(a),
-                        0.162 + 0.093 * s * sin(a),
+                        0.162 + 0.093 * s * sin(a - 0.49 * s) + 0.087 * sprung * (1 + s),
                     ]
                 )
             if name == "liegen":
@@ -600,6 +601,10 @@ class Pose:
             if folge and s in folge.hand:
                 ziel, r = folge.hand[s]
             ziel = self.p[0] + self.r[0] @ (ziel * m)
+            if name == "essen" and s < 0:
+                mund = self.p[6] + self.r[6] @ np.array([-0.018, 0.011, 0.133 if f.art != "kind" else 0.112])
+                ziel += (mund - ziel) * bissen**3
+                self.bissen = bissen
             if folge and s in getattr(folge, "gesicht", {}):
                 anteil, punkt = folge.gesicht[s]
                 ziel = ziel * (1 - anteil) + (self.p[6] + self.r[6] @ (np.array(punkt) * m)) * anteil
@@ -739,6 +744,9 @@ class Pose:
                 pol = np.array([s * 0.86, -1.0, -0.31])
         self.ik(b, ende, pol)
         if r is None:
+            if self.name == "essen" and s < 0:
+                for _ in range(3):
+                    self.ik(b, ziel - self.r[h - 1] @ ort * self.bissen**3, pol)
             hand = self.r[h - 1]
             if self.name == "winken" and s < 0:
                 hand = rz(0.429 * sin(3 * 6.283185 * self.zeit / clip["dauer"] - 1.071)) @ hand

@@ -4,13 +4,14 @@ import json
 import os
 import subprocess
 import sys
-from math import cos, pi, sin
+from math import atan2, cos, pi, sin
 from pathlib import Path
 
 aus = Path(__file__).parent / "ausgabe" / "dorf"
 aus.mkdir(parents=True, exist_ok=True)
 for gruppe in (
     "nacht",
+    "ertrag",
     "geschichten",
     "umarmung",
     "arbeit",
@@ -34,6 +35,9 @@ for gruppe in (
         m.update(
             ort=[x, z],
             blick=blick,
+            tagwerk=dict(
+                tag=int(welt["zeit"] / 1080) + 1, auf=True, arbeit=True, mittag=True, pause=False, abend=False
+            ),
             haltung=was,
             seit=0,
             tempo=0,
@@ -56,6 +60,59 @@ for gruppe in (
     for n, m in leute.items():
         if abs(m["ort"][0] + 30.47) < 4 and abs(m["ort"][1] - 32) < 6 and not m["drin"]:
             stelle(n, "Stehen", -25.0 + 0.32 * (n % 5), 29.0 + 0.31 * (n % 13))
+    if gruppe == "ertrag":
+        b = bauten[643]
+        a = b["dreh"]
+        b.update(reif=1)
+        stelle(
+            228,
+            "Scheren",
+            b["ort"][0] + 0.68 * sin(a),
+            b["ort"][1] + 0.68 * cos(a),
+            a - pi,
+            arbeit=643,
+            seit=10.0,
+            plan=[{"Tu": ["Scheren", 14, {"Feld": 643}]}],
+        )
+        b = bauten[601]
+        a = b["dreh"]
+        stelle(
+            175,
+            "Angeln",
+            b["ort"][0] + 0.62 * cos(a) + 3.151 * sin(a),
+            b["ort"][1] - 0.62 * sin(a) + 3.151 * cos(a),
+            a,
+            arbeit=601,
+            plan=[{"Tu": ["Angeln", 0.7, "Nichts"]}, {"Tu": ["Fang", 2.5, {"Fang": 601}]}],
+        )
+        b = bauten[302]
+        a = b["dreh"]
+        stelle(
+            24,
+            "Schmieden",
+            b["ort"][0] + 1.2 * sin(a),
+            b["ort"][1] + 1.2 * cos(a),
+            a - pi,
+            arbeit=302,
+            plan=[{"Tu": ["Schmieden", 3.2, "Nichts"]}, {"Tu": ["Stehen", 30, "Nichts"]}],
+        )
+        for nr, fach, ware, kaeufer in [(271, 10, "Bier", 231), (272, 6, "Brot", 33)]:
+            b = next(s for s in welt["staende"] if s["wer"] == nr)
+            x, z = b["platz"]
+            a = atan2(b["blick"][0] - x, b["blick"][1] - z)
+            bauten[340]["lager"][fach] = 4
+            stelle(nr, "Verkaufen", x, z, a)
+            stelle(
+                kaeufer,
+                "Kaufen",
+                x + 1.5 * sin(a),
+                z + 1.5 * cos(a),
+                a - pi,
+                plan=[
+                    {"Tu": ["Kaufen", 5.6, {"Nimm": [{"Bau": 340}, ware, 1]}]},
+                    {"Tu": ["Stehen", 20, "Nichts"]},
+                ],
+            )
     if gruppe == "nacht":
         ziel = [-30.47, 35.6]
         stelle(
@@ -72,9 +129,9 @@ for gruppe in (
         stelle(29, "Staunen", -28.78, 34, 0.0, 120)
         stelle(128, "Weinen", -30.47, 37, pi)
         stelle(
-            34,
+            228,
             "Nickerchen",
-            -31.8,
+            -30.4,
             31,
             0.0,
             plan=[
@@ -90,13 +147,24 @@ for gruppe in (
         stelle(18, "Umarmen", -30.47, 32.2, 0.0, 3.0)
         stelle(128, "Umarmen", -30.47, 32.73, pi, 3.0)
     if gruppe == "arbeit":
+        b = bauten[38]
+        a = b["dreh"]
+        stelle(
+            179,
+            "Hacken",
+            b["ort"][0] + 0.3 * cos(a) + 0.6 * sin(a),
+            b["ort"][1] - 0.3 * sin(a) + 0.6 * cos(a),
+            a - pi,
+            arbeit=38,
+        )
+    if gruppe == "arbeit":
         b = bauten[40]
         a = b["dreh"]
         stelle(18, "Saegen", b["ort"][0] + 0.2 * sin(a), b["ort"][1] + 0.2 * cos(a), a - pi, arbeit=40)
         stelle(24, "Haemmern", -30.5, 28.95, pi)
         for nr, n, tat, wuchs, x, z in [
             (164, 126, "Jaeten", 0.35, 40.21, -6.14),
-            (257, 29, "Sicheln", 1.0, 43.54, -18.50),
+            (257, 29, "Sicheln", 0.7, 43.54, -18.50),
             (166, 33, "Saeen", 0.15, 20.71, 23.71),
         ]:
             b = bauten[nr]
@@ -186,11 +254,20 @@ for gruppe in (
 
 # Name, clip, neighbourhood, azimuth, elevation, distance, frames, height, optional x/z offset.
 proben = {
+    "schur": ["ertrag", [["schaf", "frau_scheren", -58, 6, -0.27, 0.46, 3.54, 104, 0.58]]],
+    "fang": ["ertrag", [["fang", "mann_angeln", 62.5, 0.51, 1.51, 0.27, 5.08, 81, 1.11, 0, 0.71]]],
+    "krugnah": ["ertrag", [["kauf", "frau_verkaufen", -26, 37, -1.62, 0.27, 1.96, 46, 1.24, -0.66, 0.41]]],
+    "bier": ["ertrag", [["bier", "frau_verkaufen", -26, 37, 0.52, 0.45, 4.23, 74, 0.98, -0.636, 0.39]]],
+    "brot": ["ertrag", [["brot", "frau_verkaufen", -36, 37, 2.61, 0.62, 3.54, 43, 1, 0.62, 0.35]]],
+    "schmiede": ["ertrag", [["eisen", "mann_schmieden", -36.5, -20.4, 1.45, 0.29, 4.08, 51, 0.97, 0, 0.49]]],
+    "tanz": ["probe", [["paar", "mann_paartanz", -30.4, 32.2, -1.47, 0.26, 4.15, 44, 0.88, 0, 0.42]]],
+    "ruf": ["nacht", [["ruf", "mann_suchen", -28, 31, -2.27, 0.27, 3.93, 52, 0.93]]],
+    "beil": ["arbeit", [["klotz", "frau_hacken", 3.46, -20.18, 1.48, 0.29, 4.52, 49, 0.92, -0.1, -0.41]]],
     "nacht": [
         "nacht",
         [
             ["gang", "frau_schlafwandeln", -30, 30, 0.97, 0.29, 4.28, 45, 0.871],
-            ["suchen", "mann_suchen", -28, 31, 2.38, 0.29, 4.13, 54, 0.893],
+            ["suchen", "mann_suchen", -28, 31, -2.27, 0.29, 4.13, 54, 0.893],
             ["weinen", "kind_weinen", -30, 37, -2.14, 0.42, 3.06, 38, 0.416],
         ],
     ],
@@ -335,7 +412,7 @@ proben = {
     ],
 }
 for gast in ("spielmann", "bader", "soldat", "gauner", "pilger"):
-    proben[gast] = ["geschichten", [[gast, "mann_verbeugen", -3, -29, -1.42, 0.37, 4.04, 33, 0.948]]]
+    proben[gast] = ["geschichten", [[gast, "mann_verbeugen", -3, -29, -1.34, 0.33, 3.8, 33, 0.86]]]
 proben["kind"] = ["geschichten", [["kind", "kind_weinen", -64, 40, -1.3, 0.57, 3.08, 39, 0.45]]]
 proben["nickerchen"] = ["geschichten", [["schlaf", "*_nickerchen", 0, 0, 1.48, 0.46, 3.54, 71, 0.51]]]
 proben["schlafwandler"] = ["geschichten", [["gang", "*_schlafwandeln", 0, 0, 1.16, 0.27, 4.16, 45, 0.926]]]

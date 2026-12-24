@@ -269,6 +269,7 @@ ZUSATZ = {
     "horn": "+Y weiter Trichter, -Y Mundstück",
     "floete": "+Y Mundstück, zweiter Griff bei +0,151 m",
     "apfel": "+Y Stiel",
+    "laib": "+Y Kruste, Unterseite auf der Hand",
     "ball_rot": "Mittelpunkt",
     "ball_blau": "Mittelpunkt",
     "ball_gelb": "Mittelpunkt",
@@ -376,6 +377,11 @@ def ausruestung(w):
             p = h * Y
             w.stab(p, p + 0.022 * Z, 0.005, (56, 36, 23), n=7)
         w.stab(0.319 * Y, 0.344 * Y, 0.026, HELL, 0.009)
+    elif name == "laib":
+        w.rund(0.051 * Y, [0.112, 0.055, 0.076], (189, 102, 37))
+        for i in [-1, 0, 1]:
+            p = 0.047 * i * X + (0.102 - 0.005 * abs(i)) * Y
+            w.stab(p - 0.015 * X - 0.026 * Z, p + 0.015 * X + 0.026 * Z, 0.005, (246, 185, 88), n=6)
     elif name == "apfel":
         w.rund(0.051 * Y, [0.054, 0.05, 0.052], (180, 51, 26))
         w.stab(0.09 * Y, 0.117 * Y + 0.007 * X, 0.004, RINDE)
