@@ -325,6 +325,16 @@ impl Leute {
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, anteil: f32, nacht: f32, tempo: f32, dt: f32) {
         self.schlaege.clear();
+        // Two who hold hands step in time.
+        for k in welt.leute.iter().filter(|k| k.gefasst && k.tempo > 0.) {
+            let Some(g) = k.hand.and_then(|g| self.figuren.get(&g)).filter(|g| g.clip.ends_with("kind_an_hand")) else { continue };
+            let t = g.spieler.get_current_animation_position();
+            if let Some(f) = self.figuren.get_mut(&k.id).filter(|f| f.clip.ends_with("kind_an_hand")) {
+                if (f.spieler.get_current_animation_position() - t).abs() > 0.05 {
+                    f.spieler.seek(t);
+                }
+            }
+        }
         let da: std::collections::HashSet<u32> = welt.leute.iter().map(|m| m.id).collect();
         self.figuren.retain(|id, f| {
             let bleibt = da.contains(id);
@@ -381,7 +391,8 @@ impl Leute {
                 "wache" if m.fuhre == Fuhre::Hand && m.traegt.is_none() => Wacht::Spiess,
                 _ => Wacht::Keine,
             };
-            let (clip, haelt) = bewegung(m, art, &self.buch, f.folge.1, wacht);
+            let paar = m.gefasst || m.hand.and_then(|k| welt.wer(k)).is_some_and(|k| k.gefasst);
+            let (clip, haelt) = bewegung(m, art, &self.buch, f.folge.1, wacht, paar);
             let clip_neu = clip != f.clip;
             if clip_neu {
                 if let Some(c) = self.buch.clips.get(&clip) {
@@ -427,6 +438,10 @@ impl Leute {
                     d.set_visible(c.dritter.is_some());
                     if let Some(z) = &c.dritter {
                         h.set_bone_name(&z.knochen);
+                        if let Some(x) = geraet(&z.geraet) {
+                            d.set_mesh(&x);
+                        }
+                        d.set_transform(griff(z.ort, z.drehung));
                     }
                 }
                 if let Some(z) = c.dritter.as_ref().filter(|_| f.dritte.is_none()) {
@@ -536,7 +551,7 @@ enum Wacht {
     Spiess,
     Bogen,
 }
-fn bewegung(m: &Mensch, art: &str, buch: &Buch, folge: u32, wacht: Wacht) -> (String, String) {
+fn bewegung(m: &Mensch, art: &str, buch: &Buch, folge: u32, wacht: Wacht, paar: bool) -> (String, String) {
     use Haltung::*;
     let schwer = m.traegt.is_some_and(|(w, _)| w == Ware::Stamm);
     let last = m.traegt.map(|(w, _)| warenbild(w).to_string()).unwrap_or_default();
@@ -550,6 +565,7 @@ fn bewegung(m: &Mensch, art: &str, buch: &Buch, folge: u32, wacht: Wacht) -> (St
         Stehen if wacht == Wacht::Bogen && !kaempft => "bogen_stehen",
         Stehen if wacht == Wacht::Spiess && !kaempft => "wache_stehen",
         Schuss => "schuss",
+        Gehen if paar => "kind_an_hand",
         Gehen if m.eimer => "tragen_eimer",
         Hinsetzen => "hinsetzen",
         Aufstehen => "aufstehen",

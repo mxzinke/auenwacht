@@ -101,6 +101,8 @@ pub enum Wirkung {
     Eimer(bool),
     /// Cheers with this neighbour, if they are free.
     Prost(u32),
+    /// Takes this child by the hand until the errand is done.
+    AnHand(u32),
 }
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Tun {
@@ -146,6 +148,12 @@ pub struct Mensch {
     /// Carries water home.
     #[serde(default)]
     pub eimer: bool,
+    /// Who walks at the hand of whom: the child knows the grown-up and the other way round.
+    #[serde(default)]
+    pub hand: Option<u32>,
+    /// The hands have met.
+    #[serde(default)]
+    pub gefasst: bool,
     /// Where the guard was sent.
     pub posten: Option<Ort>,
     /// Seconds since death.
@@ -154,6 +162,11 @@ pub struct Mensch {
 }
 type Plan = VecDeque<Tun>;
 
+/// Where the child walks that is held by the left hand.
+fn an_seite(a: &Mensch) -> Ort {
+    let (s, c) = a.blick.sin_cos();
+    [a.ort[0] + 0.585 * c, a.ort[1] - 0.585 * s]
+}
 fn zeit_fuer(w: Ware) -> f32 {
     if matches!(w, Stamm | Stein | Bier | Wein) { 1.8 } else { 1.2 }
 }
@@ -170,8 +183,15 @@ impl Welt {
         if m.gegner.is_some() {
             return;
         }
+        if let (Wer::Kind, Some(e)) = (m.wer, m.hand) {
+            if self.an_der_hand(m, e, dt) {
+                return;
+            }
+            (m.hand, m.gefasst) = (None, false);
+        }
         if m.plan.is_empty() {
             m.eimer = false;
+            m.hand = None;
             let mut neu = self.plane(m);
             // Nobody falls onto a bench or jumps up from it.
             if let Some(i) = neu.iter().position(|t| matches!(t, Tun::Tu(Haltung::Sitzen, ..))) {
@@ -248,6 +268,26 @@ impl Welt {
             m.seit = 0.;
         }
     }
+    /// The child runs up, takes the hand and keeps to the side of the grown-up.
+    fn an_der_hand(&self, m: &mut Mensch, e: u32, dt: f32) -> bool {
+        let Some(a) = self.wer(e).filter(|a| a.hand == Some(m.id) && a.drin.is_none() && a.tot.is_none()) else { return false };
+        let z = an_seite(a);
+        let d = abstand(m.ort, z);
+        if d < 0.12 || m.gefasst && d < 0.6 {
+            (m.ort, m.blick, m.gefasst) = (z, a.blick, true);
+            self.haltung(m, if a.haltung == Haltung::Gehen { Haltung::Gehen } else { Haltung::Stehen });
+            m.tempo = a.tempo;
+        } else {
+            m.gefasst = false;
+            let v = if d > 0.8 { 2.3 } else { 1.3 };
+            self.haltung(m, if d > 0.8 { Haltung::Rennen } else { Haltung::Gehen });
+            m.tempo = v;
+            let k = (v * dt / d).min(1.);
+            drehen(&mut m.blick, (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]), dt * 7.);
+            m.ort = [m.ort[0] + (z[0] - m.ort[0]) * k, m.ort[1] + (z[1] - m.ort[1]) * k];
+        }
+        true
+    }
     fn haltung(&self, m: &mut Mensch, h: Haltung) {
         if m.haltung != h {
             m.haltung = h;
@@ -281,6 +321,10 @@ impl Welt {
         if m.krank {
             v *= 0.5;
         }
+        // Short legs set the pace.
+        if let Some(k) = m.hand.and_then(|k| self.wer(k)) {
+            v = if abstand(k.ort, m.ort) > 1.3 { 0.3 } else { v.min(1.15) };
+        }
         self.haltung(m, if rennt { Haltung::Rennen } else { Haltung::Gehen });
         m.tempo = v;
         let d = abstand(m.ort, z);
@@ -294,6 +338,12 @@ impl Welt {
             m.pfad.pop();
         } else {
             m.ort = [m.ort[0] + (z[0] - m.ort[0]) / d * weg, m.ort[1] + (z[1] - m.ort[1]) / d * weg];
+        }
+        if let Some(k) = m.hand {
+            let (z, blick) = (an_seite(m), m.blick);
+            if let Some(k) = self.leute.iter_mut().find(|x| x.id == k && x.gefasst) {
+                (k.ort, k.blick) = (z, blick);
+            }
         }
         // One walker leaves next to nothing, a hundred leave a path.
         self.land.tritt(m.ort, dt * 0.0042 * if m.fuhre == Fuhre::Hand { 1. } else { 2.5 });
@@ -379,6 +429,14 @@ impl Welt {
             Wirkung::Nichts | Wirkung::Bauen(_) | Wirkung::Abtragen(_) => {}
             Wirkung::Pfeil(ziel) => self.schiesse(m, ziel),
             Wirkung::Eimer(voll) => m.eimer = voll,
+            Wirkung::AnHand(id) => {
+                let Some(i) = self.leute.iter().position(|k| k.id == id && k.hand.is_none() && k.drin.is_none() && abstand(k.ort, m.ort) < 4.) else { return true };
+                let mut k = std::mem::take(&mut self.leute[i]);
+                self.verwerfen(&mut k);
+                k.hand = Some(m.id);
+                m.hand = Some(id);
+                self.leute[i] = k;
+            }
             Wirkung::Prost(id) => {
                 let Some(i) = self.leute.iter().position(|x| x.id == id) else { return false };
                 let z = &self.leute[i];
@@ -602,8 +660,8 @@ impl Welt {
             return p;
         }
         // Everybody has a while off to go to the market.
-        if self.markttag() && (0. ..0.3).contains(&(h - 9.2 - (m.id * 5 % 13) as f32 * 0.4)) && self.marktgang(&mut p) {
-            self.marktgang(&mut p);
+        if self.markttag() && (0. ..0.3).contains(&(h - 9.2 - (m.id * 5 % 13) as f32 * 0.4)) && self.marktgang(m, &mut p) {
+            self.marktgang(m, &mut p);
             return p;
         }
         // Whoever hungers or freezes looks after the family first.
@@ -990,13 +1048,27 @@ impl Welt {
         self.schaffe(m, Stelle::Bau(id), ort, w, n, Some(last(w)), p)
     }
     /// Along to one of the stalls for a look and a word.
-    fn marktgang(&mut self, p: &mut Plan) -> bool {
+    fn marktgang(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let mut buden: Vec<(Ort, Ort)> = self.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick)).collect();
         buden.extend(self.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.blick)));
         if buden.is_empty() {
             return false;
         }
         let (o, b) = buden[self.zufall.unter(buden.len())];
+        // The little ones come along, by the hand.
+        if m.wer != Wer::Kind && p.is_empty() {
+            let kind = self
+                .leute
+                .iter()
+                .filter(|k| k.wer == Wer::Kind && k.haushalt == m.haushalt && k.hand.is_none() && k.drin.is_none() && !k.krank)
+                .map(|k| (abstand(k.ort, m.ort), k.id, k.ort));
+            if let Some((d, id, ort)) = kind.filter(|k| k.0 < 45.).min_by(|a, b| a.0.total_cmp(&b.0)) {
+                let k = ((d - 1.) / d.max(0.1)).max(0.);
+                p.push_back(Tun::Geh([m.ort[0] + (ort[0] - m.ort[0]) * k, m.ort[1] + (ort[1] - m.ort[1]) * k]));
+                p.push_back(Tun::Tu(Haltung::Winken, 1.2, Wirkung::AnHand(id)));
+                p.push_back(Tun::Tu(Haltung::Stehen, 1.4, Wirkung::Nichts));
+            }
+        }
         let l = abstand(o, b).max(0.1);
         let (v, q) = ([(b[0] - o[0]) / l, (b[1] - o[1]) / l], self.zufall.zwischen(-1.6, 1.6));
         p.push_back(Tun::Geh([o[0] + v[0] * 1.5 - v[1] * q, o[1] + v[1] * 1.5 + v[0] * q]));
@@ -1054,7 +1126,7 @@ impl Welt {
             }
         }
         // On market day one looks what there is.
-        if self.zufall.zahl() < 0.5 && self.marktgang(p) {
+        if self.zufall.zahl() < 0.5 && self.marktgang(m, p) {
             return;
         }
         let z = self.zufall.zahl();
