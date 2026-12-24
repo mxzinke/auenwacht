@@ -1,0 +1,625 @@
+{
+  "achsen": "Meter, +Y oben, +Z vorwärts, +X links.",
+  "clips": {
+    "hund_stehen": {
+      "dauer": 3.7,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "hund_gehen": {
+      "dauer": 0.81,
+      "schleife": true,
+      "tempo": 0.75257,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "hund_rennen": {
+      "dauer": 0.46,
+      "schleife": true,
+      "tempo": 3.26424,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "hund_sitzen": {
+      "dauer": 3.5,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "hund_bellen": {
+      "dauer": 1.86,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "hund_liegen": {
+      "dauer": 4.2,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "katze_sitzen": {
+      "dauer": 3.5,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "katze_gehen": {
+      "dauer": 0.78,
+      "schleife": true,
+      "tempo": 0.37596,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "katze_liegen": {
+      "dauer": 4.3,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "schaf_grasen": {
+      "dauer": 4.5,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "schaf_gehen": {
+      "dauer": 1.08,
+      "schleife": true,
+      "tempo": 0.76192,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "schaf_stehen": {
+      "dauer": 4.1,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "ochse_stehen": {
+      "dauer": 5.1,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "ochse_gehen": {
+      "dauer": 1.45,
+      "schleife": true,
+      "tempo": 0.93719,
+      "treffer": [],
+      "geraet": "joch",
+      "hand": "schulter",
+      "knochen": "ochse_neck1",
+      "ort": [
+        0,
+        0.234,
+        0.019
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "ochse_grasen": {
+      "dauer": 4.85,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "schwein_stehen": {
+      "dauer": 3.41,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "schwein_gehen": {
+      "dauer": 0.89,
+      "schleife": true,
+      "tempo": 0.63977,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "schwein_wuehlen": {
+      "dauer": 2.86,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "schwein_grasen": {
+      "dauer": 3.3,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "reh_aesen": {
+      "dauer": 4.18,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "reh_aufmerken": {
+      "dauer": 2.89,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "reh_fliehen": {
+      "dauer": 0.526,
+      "schleife": true,
+      "tempo": 6.14274,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "reh_gehen": {
+      "dauer": 0.89,
+      "schleife": true,
+      "tempo": 1.28578,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "reh_stehen": {
+      "dauer": 3.82,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "huhn_stehen": {
+      "dauer": 2.7,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "huhn_picken": {
+      "dauer": 1.71,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "huhn_gehen": {
+      "dauer": 0.73,
+      "schleife": true,
+      "tempo": 0.49452,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "huhn_flattern": {
+      "dauer": 1.42,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "kraehe_sitzen": {
+      "dauer": 3.14,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "kraehe_auffliegen": {
+      "dauer": 1.15,
+      "schleife": false,
+      "tempo": 0.72174,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "kraehe_fliegen": {
+      "dauer": 0.57,
+      "schleife": true,
+      "tempo": 4.42105,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  }
+}

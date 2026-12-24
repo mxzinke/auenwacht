@@ -20,6 +20,12 @@ func textur(name:String):
 func stoff(name:String):
   if not name in stoffe:
     var m := ShaderMaterial.new()
+    if name=="glas":
+      m.shader = Shader.new()
+      var quelle=FileAccess.get_file_as_string("res://../../godot/shader/glas.gdshader")
+      m.shader.code=quelle.replace("instance uniform","uniform").replace(" : instance_index(2)","").replace("fortschritt","stand")
+      stoffe[name]=m
+      return m
     m.shader = preload("res://stoff.gdshader")
     var muster := name not in ["glas","eisen","pflanze"]
     m.set_shader_parameter("muster",muster)
@@ -99,6 +105,10 @@ func _ready():
   if probe: arten.remove_at(arten.find("--probe"))
   var nur_fern=arten.has("--fern")
   if nur_fern: arten.remove_at(arten.find("--fern"))
+  if arten.is_empty() and probe:
+    for datei in DirAccess.get_files_at("res://aus"):
+      if datei.ends_with(".glb") and not datei.ends_with("-fern.glb"):
+        arten.append(datei.get_basename())
   if arten.is_empty(): arten=["Wohnhaus","Lager","Forsthuette","Holzfaeller","Saege","Uferhaus","Fischer","Burg"]
   for art in arten:
     modell=laden(art)

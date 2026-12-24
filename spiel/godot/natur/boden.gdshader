@@ -12,10 +12,14 @@ uniform sampler2D erde : source_color, filter_linear_mipmap,repeat_enable;
 uniform sampler2D kies : source_color, filter_linear_mipmap,repeat_enable;
 uniform sampler2D pflaster : source_color, filter_linear_mipmap,repeat_enable;
 uniform sampler2D windbild : repeat_enable,filter_linear_mipmap;
+uniform sampler2D streu : repeat_enable,filter_linear_mipmap;
+uniform sampler2D erze : repeat_disable, filter_linear;
+varying vec2 ader;
 varying float hoehe;
 varying float wolke;
 void vertex(){
     hoehe = VERTEX.y;
+    ader = textureLod(erze,UV/256.+.5,0.).ga;
     wolke = smoothstep(.34,.65,textureLod(windbild,UV*.0041-wind*TIME*.0024,2.).g);
 }
 void fragment(){
@@ -28,13 +32,13 @@ void fragment(){
     float stellen = smoothstep(.29,.73,.45*fleck.g+.55*korn.g+.09*rand);
     vec3 gruen = texture(wiese,UV*.148).rgb * mix(vec3(.56,.68,.62),vec3(.87,.94,.87),stellen);
     float herbst = smoothstep(.46,.79,jahresgang);
-    gruen *= mix(vec3(.89,1.,1.),vec3(1.6,.81,1.18),herbst);
+    gruen *= mix(vec3(.79,.94,.98),vec3(1.6,.81,1.18),herbst);
     vec2 du=dFdx(UV);
     vec2 dv=dFdy(UV);
     vec3 c=gruen;
     float trampel=0.;
     if (max(max(weg.r,weg.b),max(hof.r,weg.a))>.008 || hoehe<.89) {
-        vec3 sand=textureGrad(erde,UV*.176,du*.176,dv*.176).rgb*vec3(.98,1.06,1.24);
+        vec3 sand=textureGrad(erde,UV*.176,du*.176,dv*.176).rgb*vec3(.91,.97,1.14);
         float wald = smoothstep(.15,.64,weg.b+rand*.6);
         gruen = mix(gruen,sand*vec3(.29,.29,.26),wald);
         float spur = 1.-smoothstep(.016,.099,abs(weg.r-.71+rand*.19));
@@ -52,9 +56,26 @@ void fragment(){
         c = mix(c,wegfarbe,max(trampel,platz*(1.-hof.b)));
         c = mix(c,sand*vec3(.45,.32,.23)*(.46+hof.a),platz*hof.g);
     }
-    c *= 1.-nass*(.35+.33*korn.r);
-    float weiss = schnee*(1.-.71*max(trampel,hof.r));
-    c = mix(c,vec3(.77,.85,.96)*(.84+.27*fleck.g),smoothstep(.1,.82,weiss+rand*.58));
+    float gehalt = max(ader.x,ader.y);
+    if(gehalt>.01){
+        vec3 erz=mix(vec3(.020,.021,.028),vec3(.39,.105,.034),step(ader.y,ader.x));
+        float staub=smoothstep(.15,.66,gehalt+rand*.9)*smoothstep(.0,.32,gehalt);
+        c=mix(c,erz*(.33+1.28*korn.r+.31*fleck.g),staub*.88*(1.-max(hof.r,trampel)));
+    }
+    c *= 1.-nass*(.25+.26*korn.r)*(.59+.41*tageslicht);
+    if (jahresgang>.48) {
+        vec4 streuung=texture(streu,UV*.117);
+        float laub=smoothstep(.47,.63,jahresgang)*smoothstep(.03,.34,weg.b+.135*rand);
+        vec3 blatt=mix(vec3(.38,.063,.008),vec3(.91,.42,.031),streuung.b);
+        c=mix(c,blatt,laub*streuung.g*(1.-hof.r));
+        float gang=max(trampel,hof.r);
+        float rutte=smoothstep(.01,.065,abs(weg.r-.70+rand*.12));
+        float weiss=schnee*(1.-gang*(.67-.18*rutte+.26*streuung.a));
+        float weich=smoothstep(.12,.82,weiss+rand*.54);
+        vec3 flocke=mix(vec3(.45,.58,.75),vec3(.76,.84,.93),weich);
+        c=mix(c,flocke*(.84+.23*fleck.g),weich);
+        c*=1.-schnee*gang*(.32*streuung.a+.095*(1.-rutte));
+    }
     c *= (.83+.17*fleck.r+.14*korn.g)*(1.-.78*weg.b)*(1.-.23*wolke);
     c *= 1.-.86*hof.a*(1.-hof.g)*(1.-trampel);
     ALBEDO = mond(c);

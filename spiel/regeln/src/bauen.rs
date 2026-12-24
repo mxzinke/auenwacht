@@ -357,7 +357,14 @@ impl Welt {
                 if self.bauten.iter().any(|b| b.drin(p, zusatz) && !(art.reihe() && b.art.reihe())) {
                     return Err(Nein::Belegt);
                 }
+                if self.im_weg(art, p) {
+                    return Err(Nein::Belegt);
+                }
             }
+        }
+        // A house comes with its garden, on one side or the other.
+        if art == Wohnhaus && !(0..2).any(|k| self.garten_passt(&Bau { saat: k, ..probe.clone() })) {
+            return Err(Nein::Belegt);
         }
         match art {
             Fischer => {
@@ -500,6 +507,17 @@ impl Welt {
             ruhe: 999.,
         }
     }
+    /// A finished house at once, for tests only: nobody in the game can do this.
+    #[doc(hidden)]
+    pub fn stelle_hin(&mut self, art: Art, ort: Ort, dreh: f32) -> u32 {
+        let an = self.pruefe(art, ort, dreh).ok().flatten();
+        let id = self.setze(art, ort, dreh, an, true);
+        // What went into it came from outside.
+        for (w, n) in self.bau(id).unwrap().verbaut.clone().paare() {
+            self.buch.rein[w as usize] += n as i64;
+        }
+        id
+    }
     pub(crate) fn setze(&mut self, art: Art, ort: Ort, dreh: f32, an: Option<u32>, fertig: bool) -> u32 {
         self.naechste += 1;
         let id = self.naechste;
@@ -512,6 +530,9 @@ impl Welt {
         }
         if matches!(art, Holzfaeller | Foerster) {
             b.revier = self.waldrand(ort).unwrap_or(ort);
+        }
+        if art == Wohnhaus && !self.garten_passt(&b) {
+            b.saat ^= 1;
         }
         self.bauten.push(b);
         self.gelaende_neu = true;
@@ -544,6 +565,7 @@ impl Welt {
                 }
             }
         }
+        self.hofwaende(&mut w);
         w
     }
     /// Hands that belong to a workplace.

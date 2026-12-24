@@ -20,6 +20,8 @@ pub struct Kamera {
     gezogen: f32,
     pub zieht: bool,
     hebt: f32,
+    /// Seconds left of the flight into the valley.
+    pub flug: f32,
 }
 impl Kamera {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
@@ -29,8 +31,13 @@ impl Kamera {
         k.set_far(420.);
         eltern.add_child(&k);
         k.make_current();
-        let b = Blick { x: 0., z: -10., weit: 46., dreh: 0.35, neig: 0.62 };
-        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0. }
+        let b = Blick { x: 0., z: -17., weit: 60., dreh: 0.35, neig: 0.6 };
+        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., flug: 0. }
+    }
+    /// A village begins: from above the valley down to the people.
+    pub fn fliege_ein(&mut self) {
+        self.ist = Blick { weit: 118., dreh: self.soll.dreh + 0.7, neig: 0.95, ..self.soll };
+        self.flug = 4.;
     }
     pub fn springe(&mut self, x: f32, z: f32) {
         (self.soll.x, self.soll.z) = (x, z);
@@ -61,6 +68,9 @@ impl Kamera {
         let fenster = 900. / self.knoten.get_viewport().map_or(900., |v| v.get_visible_rect().size.y);
         if let Ok(m) = e.clone().try_cast::<InputEventMouseMotion>() {
             let w = m.get_relative() * fenster;
+            if self.zieht {
+                self.flug = 0.;
+            }
             let maske = m.get_button_mask();
             let rechts = maske.is_set(MouseButtonMask::RIGHT) || maske.is_set(MouseButtonMask::MIDDLE);
             let links = maske.is_set(MouseButtonMask::LEFT) && !malt;
@@ -77,6 +87,7 @@ impl Kamera {
         } else if let Ok(b) = e.clone().try_cast::<InputEventMouseButton>() {
             let f = b.get_factor().max(0.1);
             match b.get_button_index() {
+                MouseButton::WHEEL_UP | MouseButton::WHEEL_DOWN if self.flug > 0. => self.flug = 0.,
                 MouseButton::WHEEL_UP if b.is_pressed() => self.zoomen((-0.13 * f).exp(), unter),
                 MouseButton::WHEEL_DOWN if b.is_pressed() => self.zoomen((0.13 * f).exp(), None),
                 MouseButton::LEFT | MouseButton::RIGHT if b.is_pressed() => {
@@ -112,7 +123,8 @@ impl Kamera {
         }
         self.soll.x = self.soll.x.clamp(-112., 112.);
         self.soll.z = self.soll.z.clamp(-112., 112.);
-        let t = 1. - (-14. * dt).exp();
+        self.flug = (self.flug - dt).max(0.);
+        let t = 1. - (-if self.flug > 0. { 1.1 + (4. - self.flug) * 0.5 } else { 14. } * dt).exp();
         let m = |a: f32, b: f32| a + (b - a) * t;
         let (i, s) = (self.ist, self.soll);
         self.ist = Blick { x: m(i.x, s.x), z: m(i.z, s.z), weit: m(i.weit, s.weit), dreh: m(i.dreh, s.dreh), neig: m(i.neig, s.neig) };

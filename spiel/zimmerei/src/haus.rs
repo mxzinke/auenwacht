@@ -3,18 +3,38 @@ use fachwerk::{TRAUFE, Wand};
 
 pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     let [b, t] = bau.mass;
-    let k = w.los.zw(0.91, 1.105);
-    let ziegel = art == Wohnhaus && typ != 5;
-    let (s, c) = if art == Gaestekammer {
-        (Schindel, SCHIEFER)
-    } else if ziegel {
-        (Ziegel, ROT)
+    let wohnen = art == Wohnhaus;
+    let quer = wohnen && matches!(typ, 1 | 4 | 7);
+    let knie = if wohnen && matches!(typ, 2 | 4 | 6) { 1.287 } else { 0. };
+    let sockel = if wohnen && matches!(typ, 1 | 6) { 0.648 } else { 0. };
+    let (spannweite, first, achse) = if quer { (t, b, -Z) } else { (b, t, X) };
+    let k = w.los.zw(0.91, 1.105)
+        * if quer {
+            0.682
+        } else if knie > 0. {
+            0.845
+        } else {
+            1.
+        };
+    let (s, c, putz) = if wohnen {
+        match typ {
+            0 => (Ziegel, ROT, V(2.84, 2.38, 1.836)),
+            1 => (Schindel, V(0.209, 0.251, 0.279), V(2.53, 1.377, 0.547)),
+            2 => (Ziegel, V(0.336, 0.103, 0.057), V(1.562, 2.032, 2.016)),
+            3 => (Ziegel, V(0.214, 0.054, 0.034), KALK),
+            4 => (Schindel, V(0.112, 0.217, 0.361), V(2.386, 1.726, 1.183)),
+            5 => (Schindel, V(0.382, 0.285, 0.162), V(2.414, 1.297, 0.793)),
+            6 => (Ziegel, V(0.258, 0.071, 0.045), V(2.699, 2.348, 1.873)),
+            _ => (Ziegel, V(0.367, 0.123, 0.068), V(1.384, 1.962, 1.358)),
+        }
+    } else if art == Gaestekammer {
+        (Schindel, SCHIEFER, KALK)
     } else {
-        (Schindel, GRAUHOLZ)
+        (Schindel, GRAUHOLZ, KALK)
     };
-    let dachfarbe = c * w.los.zw(0.93, 1.13);
-    let putz = KALK * w.los.zw(0.91, 1.07);
-    let variante = typ % 2 == 0;
+    let dachfarbe = c * w.los.zw(0.93, 1.09);
+    let putz = putz * w.los.zw(0.91, 1.04);
+    let variante = typ.is_multiple_of(2);
     let links = w.los.zw(0., 1.) < 0.5;
     if art == Uferhaus {
         for x in [-1., 0., 1.] {
@@ -25,16 +45,16 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
         }
         w.block(0.153, Bruchstein, STEIN, Y * 0.369, V(b, 0.182, t));
     } else {
-        w.block(0.09, Bruchstein, STEIN, -Y * 0.205, V(b - 0.045, 1.19, t - 0.045));
-        w.block(0.152, Bruchstein, STEIN * 1.16, Y * 0.416, V(b, 0.088, t));
+        w.block(0.09, Bruchstein, STEIN, Y * (sockel * 0.5 - 0.205), V(b - 0.045, 1.19 + sockel, t - 0.045));
+        w.block(0.152, Bruchstein, STEIN * 1.16, Y * (0.416 + sockel), V(b, 0.088, t));
     }
     for (i, u) in [X, -Z, -X, Z].into_iter().enumerate() {
         let (l, d) = if i % 2 == 0 { (b, t) } else { (t, b) };
         w.achse = u;
-        w.ursprung = u.kreuz(Y) * (d / 2. - 0.14);
-        let wand = Wand::neu(l, i, if i % 2 == 0 { variante } else { links });
+        w.ursprung = u.kreuz(Y) * (d / 2. - 0.14) + Y * sockel;
+        let wand = Wand::neu(l, i, if i % 2 == 0 { variante } else { links }).kniestock(knie);
         if let Some(x) = wand.tuer() {
-            bau.tuer = [x, t / 2. + 0.98];
+            bau.tuer = [x, t / 2. + if sockel > 0. { 1.997 } else { 0.98 }];
         }
         let (stoff, farbe) = if art == Wohnhaus && i == 0 && matches!(typ, 3 | 6) {
             (Bruchstein, V(0.523, 0.169, 0.079))
@@ -43,22 +63,36 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
         } else {
             (Brett, HOLZ)
         };
-        wand.stelle(w, i % 2 == 0, k, stoff, farbe, art != Uferhaus && i < 2);
+        wand.stelle(w, (i % 2 == 0) != quer, k, stoff, farbe, art != Uferhaus && i < 2 && !(wohnen && typ == 5 && i == 1));
     }
     w.achse = X;
     w.ursprung = X * 0.;
-    dach::dach(w, b, t, TRAUFE, k, s, dachfarbe);
+    let traufe = TRAUFE + knie + sockel;
+    w.lokal(X * 0., achse, |w| dach::dach(w, spannweite, first, traufe, k, s, dachfarbe));
     let x = bau.tuer[0];
-    for j in 1..=3 {
-        let y = j as f32 * 0.106;
-        w.block(0.166, Bruchstein, STEIN * 1.1, V(x, y, t / 2. + 1.06 - j as f32 * 0.303), V(1.46, 2. * y, 0.304));
+    let n = if sockel > 0. { 7 } else { 3 };
+    for j in 1..=n {
+        let y = j as f32 * (0.636 + sockel) / n as f32;
+        let p = V(x, y * 0.5, t / 2. + (n - j) as f32 * 0.277 + 0.138);
+        w.block(0.152 + j as f32 * 0.003, Bruchstein, STEIN * 1.1, p, V(1.46, y, 0.278));
+        if sockel > 0. && (j == 1 || j == 4 || j == n) {
+            for r in [-1., 1.] {
+                w.pfahl(0.223, p + V(0.657 * r, y * 0.5, 0.), 0.842, 0.089);
+            }
+        }
     }
-    let schlot = V(if links { -0.94 } else { 0.94 }, TRAUFE + b * k / 2. + 0.78, -t * 0.26);
-    w.block(0.568, Bruchstein, STEIN, schlot - Y * 1.23, V(0.55, 2.46, 0.62));
+    if sockel > 0. {
+        for r in [-1., 1.] {
+            let p = V(x + 0.657 * r, 1.478 + sockel, t / 2. + 0.138);
+            w.brett(0.343, HOLZ, p, p + V(0., -(0.636 + sockel) * 6. / 7., 6. * 0.277), 0.114);
+        }
+    }
+    let schlot = achse * (if links { -0.94 } else { 0.94 }) + Y * (traufe + spannweite * k * 0.5 + 0.78) - achse.kreuz(Y) * (first * 0.26);
+    dorf::schacht(w, schlot, 0.55);
     w.block(0.917, Ziegel, ROT, schlot, V(0.68, 0.17, 0.75));
     w.block(0.921, Eisen, METALL, schlot + Y * 0.085, V(0.42, 0.012, 0.46));
     bau.rauch.push((schlot + Y * 0.12).ort());
-    let licht = V(x - x.signum() * 0.71, 2.57, t / 2. + 0.16);
+    let licht = V(x - x.signum() * 0.71, 2.57 + sockel, t / 2. + 0.16);
     w.block(0.979, Eisen, METALL, licht + Y * 0.153 - Z * 0.106, V(0.19, 0.057, 0.37));
     if w.nah {
         w.block(0.987, Eisen, METALL, licht - Y * 0.142, V(0.177, 0.034, 0.177));
@@ -72,11 +106,14 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     bau.lichter.push((licht + Z * 0.13).ort());
     match art {
         Wohnhaus => {
-            if matches!(typ, 1 | 4 | 5 | 6) {
-                vordach(w, x, t / 2., false);
+            if matches!(typ, 4..=6) {
+                w.lokal(Y * sockel, X, |w| vordach(w, x, t / 2., false));
             }
             if matches!(typ, 2 | 3 | 4 | 7) {
-                gaube(w, b, k, if typ == 7 { -1. } else { 1. }, s, dachfarbe);
+                w.lokal(Y * (knie + sockel), achse, |w| gaube(w, spannweite, k, if quer { -1. } else { 1. }, s, dachfarbe));
+            }
+            if typ == 5 {
+                anbau(w, b, t);
             }
             if matches!(typ, 0 | 1 | 3 | 6 | 7) {
                 efeu(w, V(-x.signum() * (b * 0.5 - 0.37), 0., t * 0.5));
@@ -86,7 +123,7 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
             for r in [-1., 1.] {
                 w.block(0.967, Balken, EICHE, m + X * (r * 0.64) + Y * 0.22, V(0.145, 0.44, 0.375));
             }
-            let p = V(b / 2. + 0.4, 0., 0.);
+            let p = V(b / 2. + 0.4, 0., if typ == 5 { -2.41 } else { 0. });
             bau.platz("holz", p + Y * 0.15, std::f32::consts::FRAC_PI_2);
             for r in [-1., 1.] {
                 w.brett(0.974, EICHE, p + X * (0.19 * r) - Z * 0.83 + Y * 0.075, p + X * (0.19 * r) + Z * 0.83 + Y * 0.075, 0.15);
@@ -101,12 +138,39 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
         _ => {}
     }
 }
+fn anbau(w: &mut Werk, b: f32, t: f32) {
+    let m = V(b / 2., 0., t * 0.197);
+    w.lokal(m, -Z, |w| {
+        w.block(0.147, Bruchstein, STEIN, V(0., -0.269, 0.327), V(3.627, 1.062, 0.786));
+        for r in [-1., 1.] {
+            let p = X * (r * 1.729);
+            w.pfahl(0.237, p + V(0., 0.262, 0.646), 2.047, 0.16);
+            w.block(0.631, Brett, HOLZ, p + V(0., 1.271, 0.32), V(0.129, 2.01, 0.665));
+            w.brett(0.443, EICHE, p + V(0., 2.674, -0.133), p + V(0., 2.183, 0.936), 0.143);
+            w.block(0.636, Brett, HOLZ, V(r * 1.194, 1.26, 0.654), V(0.986, 1.997, 0.073));
+        }
+        for y in [0.343, 1.275, 2.21] {
+            w.block(0.365, Balken, EICHE, V(0., y, 0.654), V(3.507, 0.142, 0.164));
+        }
+        w.block(0.639, Brett, HOLZ, V(0., 0.82, 0.648), V(1.41, 0.824, 0.127));
+        w.lokal(Z * 0.648, X, |w| fachwerk::fenster(w, 0., 1.346, 2.139, 1.42, false, false));
+        let a = V(0., 2.674, -0.133);
+        let fall = V(0., -0.491, 1.069);
+        let oben = fall.kreuz(X).eins();
+        w.kasten(0.56, Brett, EICHE, a + fall * 0.5 + oben * 0.087, X * 1.985, oben * 0.053, fall * 0.5);
+        if w.nah {
+            dach::deckung(w, a + oben * 0.163, fall, X * 1.985, Ziegel, ROT);
+        } else {
+            w.tafel(0.848, Ziegel, ROT, a + fall * 0.5 + oben * 0.17, fall * 0.5, X * 1.985);
+        }
+    });
+}
 pub fn vordach(w: &mut Werk, x: f32, z: f32, geweih: bool) {
     let a = V(x, 3.21, z - 0.114);
     let b = V(x, 2.72, z + 1.41);
     for r in [-1., 1.] {
         let d = X * (r * 0.986);
-        w.brett(0.295, EICHE, b + d - Y * 2.85, b + d, 0.173);
+        w.brett(0.295, EICHE, b + d - Y * (2.85 + w.ursprung.1), b + d, 0.173);
         w.brett(0.537, EICHE, a + d, b + d, 0.166);
     }
     let fall = (b - a) * 1.17;
@@ -158,13 +222,14 @@ pub fn gaube(w: &mut Werk, b: f32, k: f32, r: f32, s: Stoff, c: V) {
     let a = 0.735;
     for j in [-1., 1.] {
         let p = X * (a * j);
-        w.brett(0.548, EICHE, p, p + Y * h, 0.124);
+        w.brett(0.542, EICHE, p - Y * 0.115, p + Y * h, 0.124);
+        w.brett(0.549, EICHE, p + Y * h, p + Y * h - Z * (h / k), 0.145);
         let mut q = [p, p + Y * h, p + Y * h - Z * (h / k)];
         if j < 0. {
             q.reverse();
         }
         w.flaeche(0.67, Brett, HOLZ, &q);
-        w.brett(0.556, EICHE, p + Y * h, Y * (h + 0.587), 0.122);
+        w.brett(0.551, EICHE, p + Y * h, Y * (h + 0.587), 0.122);
     }
     w.tafel(0.671, Putz, KALK, Y * h * 0.5, X * a, Y * h * 0.5);
     w.flaeche(0.671, Putz, KALK, &[Y * h - X * a, Y * h + X * a, Y * (h + 0.587)]);
@@ -175,6 +240,7 @@ pub fn gaube(w: &mut Werk, b: f32, k: f32, r: f32, s: Stoff, c: V) {
     for x in [-0.481, 0., 0.481] {
         w.block(0.945, Balken, HOLZ, V(x, 0.656, 0.065), V(0.077, 0.872, 0.073));
     }
+    w.block(0.551, Balken, EICHE, Y * (h + 0.047), V(1.47, 0.121, 0.165));
     let mitte = w.ursprung;
     w.ursprung = mitte - w.achse.kreuz(Y) * 0.661;
     dach::dach(w, 1.108, 0.828, h + 0.106, 0.79, s, c);

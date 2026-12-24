@@ -5,8 +5,9 @@ import struct
 from math import degrees
 
 import numpy as np
-from folgen import Folge
 from scipy.spatial.transform import Rotation, Slerp
+
+from folgen import Folge
 
 
 def laenge(a):
@@ -17,7 +18,26 @@ def winkel(a, b):
     return np.degrees(np.arccos(np.clip(np.sum(a * b, axis=-1) / laenge(a) / laenge(b), -1, 1)))
 
 
-def pruefen(pfad, infos, figuren, griff):
+def tierfuss(f, tat, c, t, p):
+    if not c["tempo"] or f.art == "kraehe":
+        return 0.0
+    if f.art == "huhn":
+        beine, versatz, stand = [11, 14], [0, 0.5], 0.55
+    elif tat == "gehen":
+        beine, versatz, stand = [26, 31, 17, 21], [0, 0.5, 0.269, 0.769], 0.612
+    else:
+        beine, versatz, stand = [26, 31, 17, 21], [0.03, 0.168, 0.516, 0.657], 0.276
+    rutschen = 0.0
+    for i, phase in zip(beine, versatz):
+        u = (t / c["dauer"] + phase) % 1
+        k = u <= stand
+        ziel = np.tile(f.ort[i], (k.sum(), 1))
+        ziel[:, 2] += (0.5 * stand - u[k]) * c["tempo"] * c["dauer"]
+        rutschen = max(rutschen, laenge(p[k, i] - ziel).max())
+    return rutschen
+
+
+def pruefen(pfad, infos, figuren, griff=None):
     b = pfad.read_bytes()
     ende = 20 + struct.unpack_from("<I", b, 12)[0]
     d = json.loads(b[20:ende])
@@ -25,30 +45,32 @@ def pruefen(pfad, infos, figuren, griff):
     def lesen(i):
         a = d["accessors"][i]
         v = d["bufferViews"][a["bufferView"]]
-        return (
-            np.frombuffer(b, "<f4", v["byteLength"] // 4, ende + 8 + v["byteOffset"])
-            .reshape(a["count"], -1)
-            .astype(float)
+        typ = np.dtype({5121: "u1", 5125: "<u4", 5126: "<f4"}[a["componentType"]])
+        daten = np.frombuffer(b, typ, v["byteLength"] // typ.itemsize, ende + 8 + v["byteOffset"]).reshape(
+            a["count"], -1
         )
+        return daten.astype(float) if typ.kind == "f" else daten
 
     ergebnis = {}
+    treffer = {}
     assert set(infos) == {a["name"] for a in d["animations"]}
     for a in d["animations"]:
         name = a["name"]
         art, tat = name.split("_", 1)
         f = figuren[art]
         c = infos[name]
-        zeit = max((lesen(s["input"])[:,0] for s in a["samplers"]),key=len)
+        zeit = max((lesen(s["input"])[:, 0] for s in a["samplers"]), key=len)
         assert abs(zeit[-1] - c["dauer"]) < 1e-5 and (np.diff(zeit) > 0).all()
         assert all(0 <= t <= c["dauer"] for t in c["treffer"])
         t = np.linspace(0, c["dauer"], (len(zeit) - 1) * 4 + 1)
+        t = np.unique(np.r_[t, c["treffer"]])
         p = np.tile(f.lokal, (len(t), 1, 1))
         r = np.empty((*p.shape, 3))
         for kanal in a["channels"]:
             i = kanal["target"]["node"] - f.start
-            assert 0<=i<len(f.vater), name
+            assert 0 <= i < len(f.vater), name
             sampler = a["samplers"][kanal["sampler"]]
-            zeit = lesen(sampler["input"])[:,0]
+            zeit = lesen(sampler["input"])[:, 0]
             daten = lesen(sampler["output"])
             if kanal["target"]["path"] == "translation":
                 p[:, i] = np.column_stack([np.interp(t, zeit, spalte) for spalte in daten.T])
@@ -63,10 +85,13 @@ def pruefen(pfad, infos, figuren, griff):
         luecke = 0.0
         if c["schleife"]:
             luecke = max(laenge(p[-1] - p[0]).max(), laenge(r[-1] - r[0]).max())
+        if griff is None:
+            ergebnis[name] = [tierfuss(f, tat, c, t, p), luecke]
+            continue
         fuss = hand = 0.0
         if c["tempo"]:
             weg = c["tempo"] * c["dauer"]
-            stand = 0.36 if tat in ("rennen","fangen") else 0.59
+            stand = 0.36 if tat in ("rennen", "fangen") else 0.59
             for s, i in [(1, 23), (-1, 27)]:
                 phase = (t / c["dauer"] + (0.5 if s == -1 else 0)) % 1
                 # Check the heel, flat sole and toe against their planted positions.
@@ -85,15 +110,27 @@ def pruefen(pfad, infos, figuren, griff):
                         weg * stand * 0.5 + np.cos(0.074) * punkt[2],
                     ]
                     fuss = max(fuss, laenge(x).max())
-        elif tat in ("tanzen","tanzen_2","schlag","schlag_2","getroffen","huepfen","sturz","sturz_2"):
-            folgen = [Folge(tat,ti,ti/c["dauer"],f.mass) for ti in t]
-            for s,i in [(1,23),(-1,27)]:
-                ziel = np.array([v.fuss[s]+[s*v.stand[0],0,s*v.stand[1]] for v in folgen])*f.mass
-                stand = ziel[:,1] < .00001
-                ziel[:,1] += f.sohle
+        elif tat in (
+            "tanzen",
+            "tanzen_2",
+            "schlag",
+            "schlag_2",
+            "getroffen",
+            "getroffen_2",
+            "stoss",
+            "abwehr",
+            "huepfen",
+            "sturz",
+            "sturz_2",
+        ):
+            folgen = [Folge(tat, ti, ti / c["dauer"], f.mass) for ti in t]
+            for s, i in [(1, 23), (-1, 27)]:
+                ziel = np.array([v.fuss[s] + [s * v.stand[0], 0, s * v.stand[1]] for v in folgen]) * f.mass
+                stand = ziel[:, 1] < 0.00001
+                ziel[:, 1] += f.sohle
                 if tat.startswith("sturz"):
-                    stand &= np.array([abs(v.fall)<.01 for v in folgen])
-                fuss = max(fuss,laenge(p[stand,i]-ziel[stand]).max())
+                    stand &= np.array([abs(v.fall) < 0.01 for v in folgen])
+                fuss = max(fuss, laenge(p[stand, i] - ziel[stand]).max())
         elif tat not in ("liegen", "spielen"):
             fuss = max(laenge(p[:, i] - p[0, i]).max() for i in [23, 27])
         if c["geraet"]:
@@ -101,8 +138,27 @@ def pruefen(pfad, infos, figuren, griff):
             ort = p[:, h] + r[:, h] @ c["ort"]
             rot = r[:, h] @ Rotation.from_quat(c["drehung"]).as_matrix()
             hand = laenge(p[:, h] + r[:, h] @ griff(f, h)[0] - ort).max()
-            if tat=="kneten":
-                hand = max(hand,laenge(p[:,10]+r[:,10]@griff(f,10)[0]-ort-.396*rot[:,:,0]).max())
+            if tat in ("schlag", "schlag_2", "abwehr", "getroffen"):
+                assert c["treffer"] == [0.55]
+                k = np.searchsorted(t, 0.55)
+                if tat == "getroffen":
+                    treffer[name] = (p[k], r[k])
+                elif tat == "abwehr":
+                    treffer[name] = p[k, 10] + r[k, 10] @ c["zusatz"]["ort"]
+                else:
+                    treffer[name] = (ort[k], rot[k, :, 1])
+            if tat in ("fegen", "stoss"):
+                laenge_griff = 0.233 if tat == "fegen" else 0.284
+                delta = p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ort
+                hand = max(hand, laenge(delta - laenge_griff * rot[:, :, 1]).max())
+            if tat == "schmieden":
+                bahn = ort + 0.42 * rot[:, :, 1] + 0.135 * rot[:, :, 2]
+                for zeitpunkt in c["treffer"]:
+                    assert laenge(bahn[np.searchsorted(t, zeitpunkt), 1:] - [0.75, 1.0]) < 0.003
+            if tat == "kneten":
+                hand = max(
+                    hand, laenge(p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ort - 0.396 * rot[:, :, 0]).max()
+                )
             if tat == "saegen":
                 druck = p[:, 10] + r[:, 10] @ griff(f, 10)[0]
                 hand = max(hand, laenge(druck - druck[0]).max())
@@ -126,9 +182,16 @@ def pruefen(pfad, infos, figuren, griff):
         spruenge = Rotation.from_matrix((r[1:] @ r[:-1].transpose(0, 1, 3, 2)).reshape(-1, 3, 3)).magnitude()
         sprung = degrees(spruenge.max())
         ergebnis[name] = [fuss, hand, luecke, knie, ellen, gelenk, sprung]
+    if griff is not None:
+        for art in ("mann", "frau"):
+            trefferprobe(figuren[art], art, d, lesen, treffer)
     grenzen = [0.02, 0.02, 1e-5, 150, 150, 80, 25]
+    if griff is None:
+        grenzen = [0.02, 1e-5]
     print(
-        "Maxima (Fuß/Griff/Lücke [m], Knie/Ellenbogen/Handgelenk/Schritt [°]):",
+        "Tierfüße [m] und Schleifenlücke:"
+        if griff is None
+        else "Maxima (Fuß/Griff/Lücke [m], Knie/Ellenbogen/Handgelenk/Schritt [°]):",
         np.max(list(ergebnis.values()), axis=0).round(5),
     )
     fehler = {
@@ -136,3 +199,40 @@ def pruefen(pfad, infos, figuren, griff):
     }
     if fehler:
         raise ValueError(fehler)
+
+
+def trefferprobe(figur, art, d, lesen, treffer):
+    # Ray/triangle intersection on the skinned defending character.
+    modell = "mann_raeuber_0" if art == "mann" else "frau0_0"
+    mesh = next(x for x in d["meshes"] if x["name"] == modell)["primitives"][0]
+    index = lesen(mesh["indices"]).reshape(-1, 3)
+    ort, gelenke, gewicht = [lesen(mesh["attributes"][k]) for k in ("POSITION", "JOINTS_0", "WEIGHTS_0")]
+    p, r = treffer[art + "_getroffen"]
+    lokal = ort[:, None] - figur.ort[gelenke]
+    welt = (gewicht[:, :, None] * (p[gelenke] + (r[gelenke] @ lokal[..., None])[..., 0])).sum(axis=1)
+    a, z, w = ((welt * [-1, 1, -1] + [0, 0, 1.35])[index]).transpose(1, 0, 2)
+    e, v = z - a, w - a
+    schild = treffer[art + "_abwehr"] * [-1, 1, -1] + [0, 0, 1.35]
+
+    def skalar(x, y):
+        return np.sum(x * y, axis=1)
+
+    for n in ("schlag", "schlag_2"):
+        griff, richtung = treffer[art + "_" + n]
+        normal = np.cross(richtung, v)
+        det = skalar(e, normal)
+        ok = abs(det) > 1e-8
+        det[~ok] = 1
+        t = griff - a
+        u = skalar(t, normal) / det
+        kreuz = np.cross(t, e)
+        s = skalar(richtung, kreuz) / det
+        dist = skalar(v, kreuz) / det
+        ok &= (u >= 0) & (s >= 0) & (u + s <= 1) & (dist > 0)
+        rumpf = dist[ok].min() - 0.59
+        spitze = griff + 0.59 * richtung
+        radius = laenge((spitze - schild)[:2])
+        assert 0.088 < radius < 0.27
+        rand = schild[2] - 0.109 - spitze[2]
+        print(art, n, "Differenz Klinge zu Rumpf/Schild [mm]", np.round(np.array([rumpf, rand]) * 1000, 2))
+        assert abs(rumpf) < 0.005 and abs(rand) < 0.02

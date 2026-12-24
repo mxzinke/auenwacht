@@ -42,7 +42,7 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                 for j in -5..=5 {
                     let p = V(j as f32 * 0.234, 1.632, -0.652);
                     w.brett(0.954, HOLZ, p + Y * 0.114, p + Y * 0.439, 0.015);
-                    w.kranz(0.964, Eisen, V(0.61, 0.684, 0.744), p, &[(0., -0.279), (0.093, -0.124), (0.071, 0.095), (0., 0.234)], 6);
+                    w.brett(0.964, METALL, p + Y * 0.114, p + V(0.05, 0.14, 0.), 0.019);
                 }
             }
             for (i, name) in ["fisch", "salz", "salzfisch"].into_iter().enumerate() {
@@ -147,24 +147,29 @@ pub fn zaun(w: &mut Werk, b: f32, flecht: bool, gatter: bool) {
             }
         }
         if gatter {
-            w.brett(0.611, EICHE, V(-b / 2. + 0.103, 0.394, 0.), V(b / 2. - 0.103, 0.874, 0.), 0.089);
+            for r in [-1., 1.] {
+                w.tafel(0.611, Balken, EICHE, Y * 0.634, V(b * 0.5 - 0.148, 0.273, 0.), Y * 0.072 * r);
+            }
         }
         return;
     }
     for r in [-1., 1.] {
         let p = X * (r * (b / 2. - 0.056));
         w.pfahl(0.251, p - Y * 0.194, 1.42, 0.112);
-        if w.nah {
-            w.kranz(0.289, Balken, HOLZ, p, &[(0.081, 1.219), (0., 1.343)], 4);
-        }
+        w.kranz(0.289, Balken, HOLZ, p, &[(0.081, 1.219), (0., 1.343)], 4);
     }
     for h in [0.349, 0.917] {
         w.block(0.406, Balken, HOLZ, Y * h, V(b - 0.148, 0.104, 0.091));
     }
     if gatter {
-        w.brett(0.611, EICHE, V(-b / 2. + 0.103, 0.394, 0.), V(b / 2. - 0.103, 0.874, 0.), 0.089);
-    }
-    if !w.nah {
+        for r in [-1., 1.] {
+            w.block(0.41, Brett, HOLZ, V(r * (b / 2. - 0.192), 0.626, 0.), V(0.129, 1.038, 0.103));
+        }
+        w.brett(0.611, EICHE, V(-b / 2. + 0.192, 0.347, 0.034), V(b / 2. - 0.192, 0.92, 0.034), 0.135);
+        for y in [0.349, 0.917] {
+            w.block(0.445, Eisen, METALL, V(-b / 2. + 0.259, y, 0.067), V(0.444, 0.076, 0.063));
+        }
+        w.block(0.695, Eisen, METALL, V(b / 2. - 0.144, 0.962, 0.067), V(0.281, 0.061, 0.069));
         return;
     }
     if flecht {
@@ -219,6 +224,7 @@ pub fn turm(w: &mut Werk, bau: &mut Bau, stein: bool) {
         });
     }
     w.block(0.389, Brett, HOLZ, Y * 6.011, V(4.163, 0.179, 4.163));
+    w.block(0.454, Balken, EICHE, Y * 8.478, V(4.451, 0.124, 4.451));
     w.haube(Y * 8.482, 3.092, 2.722, Schindel, if stein { SCHIEFER } else { GRAUHOLZ }, 4);
     w.pfahl(0.952, Y * 11.108, 1.547, 0.078);
     for j in [-1., 1.] {

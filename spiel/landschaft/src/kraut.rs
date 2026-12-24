@@ -7,7 +7,7 @@ use crate::{
     wald::{ort, satz},
 };
 use godot::{classes::ArrayMesh, prelude::*};
-use regeln::{Land, Zufall, land::rauschen};
+use regeln::{Land, Welt, Zufall, land::rauschen};
 
 pub struct Kraut {
     feld: Gd<Node3D>,
@@ -93,7 +93,8 @@ fn halm(ort: Vector3, a: f32, k: f32, h: f32) -> Transform3D {
 }
 
 impl Kraut {
-    pub fn neu(eltern: &mut Gd<Node3D>, land: &Land, boden: &mut Boden) -> Self {
+    pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt, boden: &mut Boden) -> Self {
+        let land = &welt.land;
         let mut m = stoff("kraut", &["blatt", "windbild", "kies"]);
         boden.binde(&mut m);
         let buendel: Vec<_> = (0..=10).map(|a| form(a).fertig(&m)).collect();
@@ -159,6 +160,22 @@ impl Kraut {
                     pflanze(eltern, &buendel[a], mitte, liste, bis);
                 }
             }
+        }
+        // Angular clumps of outcrop, clustered along short seams.
+        for ader in &welt.adern {
+            let mitte = ort(land, ader.ort);
+            let mut brocken = Vec::new();
+            for j in 0..7 {
+                let a = z.zahl() * std::f32::consts::TAU;
+                let p = mitte + radial(a) * z.zwischen(0.35, 4.9);
+                for i in 0..6 {
+                    let q = p + radial(a + 1.1) * (i as f32 - 2.) * 0.38 + radial(z.zahl() * std::f32::consts::TAU) * 0.46;
+                    let k = z.zwischen(0.23, 0.87) * (1. - 0.08 * j as f32);
+                    let pos = ort(land, [q.x, q.z]);
+                    brocken.push(halm(pos, a, k, k * z.zwischen(0.65, 1.43)));
+                }
+            }
+            pflanze(eltern, &buendel[1], mitte, &brocken, 105.);
         }
         boden.flaechen(&[], &[]);
         Self { feld, buendel }

@@ -60,6 +60,10 @@ impl Welt {
             self.melde(Was::Raeuber(n), start);
         }
     }
+    /// Robbers at a chosen place, for trying out a fight.
+    pub fn ueberfall(&mut self, ort: Ort, n: u16) {
+        self.bande(ort, n, None);
+    }
     fn bande(&mut self, start: Ort, n: u16, lager: Option<usize>) {
         self.naechste += 1;
         let id = self.naechste;
@@ -240,16 +244,14 @@ impl Welt {
                 let sitzt = self.zufall.zahl() < 0.52;
                 let m = &mut self.leute[i];
                 (m.haltung, m.seit, m.sitzt) = (Haltung::Schlag, 0., sitzt);
-                if !sitzt {
-                    let z = &mut self.leute[j];
-                    (z.haltung, z.seit) = (Haltung::Abwehr, 0.);
-                }
+                // Both begin together; the body answers when the blade arrives.
+                let z = &mut self.leute[j];
+                (z.haltung, z.seit) = (if sitzt { Haltung::Getroffen } else { Haltung::Abwehr }, 0.);
             }
             if vorher < TREFFER && jetzt >= TREFFER && self.leute[i].sitzt {
                 let glueck = self.zufall.zahl();
                 let z = &mut self.leute[j];
                 z.leben -= 0.32 * kraft * (0.7 + 0.6 * glueck);
-                (z.haltung, z.seit) = (Haltung::Getroffen, 0.);
                 if z.leben <= 0. {
                     tote.push(z.id);
                 }
@@ -261,9 +263,7 @@ impl Welt {
                 (m.haltung, m.seit) = (Haltung::Stehen, 0.);
                 m.schlag = if wechsel { WARTET } else { pause };
                 let z = &mut self.leute[j];
-                if z.haltung != Haltung::Getroffen || z.seit > 1.2 {
-                    (z.haltung, z.seit) = (Haltung::Stehen, 0.);
-                }
+                (z.haltung, z.seit) = (Haltung::Stehen, 0.);
                 if wechsel {
                     z.schlag = pause;
                 }

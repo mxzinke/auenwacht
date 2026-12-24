@@ -1,169 +1,256 @@
 """Work, village life and combat. Normalized targets unless divided by m."""
-from math import cos,sin,pi,tau
+
+from math import cos, pi, sin, tau
+
 import numpy as np
-from gelenke import E,rx,ry,rz,weich,kurve
+
+from gelenke import E, kurve, rx, ry, rz, weich
+from kampf import KAMPF, gefecht, sturz
 
 NEU = {
-    "kneten":(2.42,0,"nudelholz","arme"),
-    "schmieden":(2.8,0,"schmiedehammer","rechts",[.69,1.58,2.52]),
-    "winken":(2.45,0),"tanzen":(2.4,0),"tanzen_2":(2.4,0),
-    "reden_2":(4.62,0),"stehen_2":(6.7,0),
-    "schieben":(1.25,.84),"fuehren":(1.18,1.04),
-    "schoepfen":(3.83,0,"eimer","rechts"),
-    "huepfen":(1.22,0),"fangen":(.81,2.23),
-    "kampf_stehen":(2.65,0,"schwert","rechts"),
-    "schlag":(1.5,0,"schwert","rechts",[.55]),
-    "schlag_2":(1.5,0,"schwert","rechts",[.55]),
-    "abwehr":(1.5,0,"schwert","rechts",[.55]),
-    "getroffen":(1.26,0,"schwert","rechts"),
-    "sturz":(1.1,0),"sturz_2":(1.1,0)
+    "kneten": (2.42, 0, "nudelholz", "arme"),
+    "schmieden": (2.8, 0, "schmiedehammer", "rechts", [0.69, 1.58, 2.52]),
+    "winken": (2.45, 0),
+    "tanzen": (2.4, 0),
+    "tanzen_2": (2.4, 0),
+    "reden_2": (4.62, 0),
+    "stehen_2": (6.7, 0),
+    "schieben": (1.25, 0.84),
+    "fuehren": (1.18, 1.04),
+    "schoepfen": (3.83, 0, "eimer", "rechts", [1.39, 3.15]),
+    "trinken": (3.21, 0, "krug", "rechts", [1.34, 1.81]),
+    "saeen": (2.07, 0, "saattuch", "links", [1.01]),
+    "sicheln": (2.53, 0, "sichel", "rechts", [1.22]),
+    "fegen": (2.86, 0, "besen", "arme", [0.74, 2.067]),
+    "trauern": (4.5, 0, "", "", [2.17]),
+    "jubeln": (2.39, 0, "", "", [0.745, 1.46]),
+    "klopfen": (2.02, 0, "", "", [0.49, 0.81, 1.24]),
+    "rufen": (2.64, 0, "", "", [1.15, 1.66]),
+    "kaufen": (2.79, 0, "muenze", "rechts", [1.53]),
+    "huepfen": (1.22, 0),
+    "fangen": (0.81, 2.23),
+    "kampf_stehen": (2.65, 0, "schwert", "rechts"),
+    "schlag": (1.5, 0, "schwert", "rechts", [0.55]),
+    "schlag_2": (1.5, 0, "schwert", "rechts", [0.55]),
+    "abwehr": (1.5, 0, "schwert", "rechts", [0.55]),
+    "getroffen": (1.26, 0, "schwert", "rechts", [0.55]),
+    "getroffen_2": (1.26, 0, "schwert", "rechts", [0.55]),
+    "schuss": (2.4, 0, "pfeil", "rechts", [1.51]),
+    "stoss": (1.5, 0, "spiess", "rechts", [0.55]),
+    "sturz": (1.1, 0),
+    "sturz_2": (1.1, 0),
 }
-KAMPF={"kampf_stehen","schlag","schlag_2","abwehr","getroffen"}
-AUCH_KIND={"winken","tanzen","tanzen_2","reden_2","stehen_2","huepfen","fangen"}
-EINMAL=KAMPF-{"kampf_stehen"}|{"heben","ablegen","sturz","sturz_2"}
+
+AUCH_KIND = {
+    "trinken",
+    "trauern",
+    "jubeln",
+    "klopfen",
+    "rufen",
+    "kaufen",
+    "winken",
+    "tanzen",
+    "tanzen_2",
+    "reden_2",
+    "stehen_2",
+    "huepfen",
+    "fangen",
+}
+EINMAL = KAMPF - {"kampf_stehen"} | {"heben", "ablegen", "sturz", "sturz_2"}
 
 
 class Folge:
-    def __init__(self,name,t,u,m):
-        a=tau*u
-        self.fall=0.
-        self.hand={}
-        self.fuss={s:np.zeros(3) for s in (-1,1)}
-        self.stand=.134,.056
-        x,y,z=.026*sin(a),.902+.008*cos(a),0
-        huefte,roll,beuge,dreh,neige=.04*sin(a),.032*sin(a),.054,-.09*sin(a),0
-        blick,nick=.11*cos(a),.08+.041*sin(2*a)
-        def hand(s,x,y,z,r=None):
-            self.hand[s]=(np.array([x,y,z]),r)
-        if name=="kneten":
-            hub=.5-.5*cos(2*a+.19*sin(a))
-            y,z,beuge=.87-.038*hub,.036+.063*hub,.33+.259*hub
-            nick,dreh=.72+.08*hub,.07*sin(2*a)
-            for s in (-1,1):
-                hand(s,s*.198/m,(.924+.012*(1-hub))/m,.345+.253*hub,E)
-        elif name=="schmieden":
-            dt=min(((t-h+1.4)%2.8-1.4 for h in NEU[name][4]),key=abs)
-            schlag=kurve(dt,(-.405,.22),(-.21,.055+.047*sin(a)),(-.094,.32),(0,1),(.072,.882),(.153,.925),(.405,.22))
-            x,y,z=-.018+.046*schlag,.845-.065*schlag,.145+.102*schlag
-            huefte,beuge,dreh=.07*schlag,.264+.33*schlag,-.29+.51*schlag
-            self.stand=.164,.127
-            blick,nick=-.08,.56+.11*schlag
-            hand(-1,-.161+.077*schlag,1.485*(1-schlag)+.885/m*schlag,
-                 .474*(1-schlag)+.58/m*schlag,rx(-.46+2.031*schlag))
-            hand(1,.119,.861/m,.571/m,ry(-.35)@rx(.135))
-        elif name=="winken":
-            hebe=weich(u/.226)*weich((1-u)/.241)
-            welle=sin(3*a-.64)
-            dreh,blick,nick=.17*hebe,-.23+.085*welle,.068-.087*hebe
-            hand(-1,-.264-hebe*(.091+.108*welle),.817+hebe*(.741+.055*cos(3*a)),.12+.126*hebe)
-        elif name=="stehen_2":
-            lehne=np.tanh(2.1*sin(a))
-            x,roll,huefte=.059*lehne,.064*lehne,-.097*lehne
-            y=.89+.016*lehne**2
-            blick,nick=.48*sin(a+.41)+.14*sin(2*a),.094+.1*cos(2*a)
-            dreh=.12*sin(a+.12)
-            hand(1,.179+.039*lehne,.979+.014*cos(2*a),.143)
-        elif name=="reden_2":
-            zeig=kurve(u,(0,0),(.18,.84),(.33,.56),(.4,1),(.73,0),(1,0))
-            blick,nick=.39*zeig-.19,.112+.065*cos(4*a)
-            dreh=.18*sin(a)
-            hand(1,.232+.149*zeig,.908+.371*zeig,.161+.232*zeig)
-            hand(-1,-.166-.047*sin(2*a),1.003+.138*cos(a+.3),.271+.057*sin(2*a))
+    def __init__(self, name, t, u, m):
+        a = tau * u
+        self.fall = 0.0
+        self.hand = {}
+        self.fuss = {s: np.zeros(3) for s in (-1, 1)}
+        self.stand = 0.134, 0.056
+        x, y, z = 0.026 * sin(a), 0.902 + 0.008 * cos(a), 0
+        huefte, roll, beuge, dreh, neige = 0.04 * sin(a), 0.032 * sin(a), 0.054, -0.09 * sin(a), 0
+        blick, nick = 0.11 * cos(a), 0.08 + 0.041 * sin(2 * a)
+
+        def hand(s, x, y, z, r=None):
+            self.hand[s] = (np.array([x, y, z]), r)
+
+        if name == "kneten":
+            hub = 0.5 - 0.5 * cos(2 * a + 0.19 * sin(a))
+            y, z, beuge = 0.87 - 0.038 * hub, 0.036 + 0.063 * hub, 0.33 + 0.259 * hub
+            nick, dreh = 0.72 + 0.08 * hub, 0.07 * sin(2 * a)
+            for s in (-1, 1):
+                hand(s, s * 0.198 / m, (0.924 + 0.012 * (1 - hub)) / m, 0.345 + 0.253 * hub, E)
+        elif name == "schmieden":
+            dt = min(((t - h + 1.4) % 2.8 - 1.4 for h in NEU[name][4]), key=abs)
+            schlag = kurve(
+                dt,
+                (-0.405, 0.22),
+                (-0.21, 0.055 + 0.047 * sin(a)),
+                (-0.094, 0.32),
+                (0, 1),
+                (0.072, 0.882),
+                (0.153, 0.925),
+                (0.405, 0.22),
+            )
+            x, y, z = -0.018 + 0.046 * schlag, 0.845 - 0.065 * schlag, 0.145 + 0.102 * schlag
+            huefte, beuge, dreh = 0.07 * schlag, 0.264 + 0.33 * schlag, -0.29 + 0.51 * schlag
+            self.stand = 0.164, 0.127
+            blick, nick = -0.08, 0.56 + 0.11 * schlag
+            hand(
+                -1,
+                -0.161 + 0.077 * schlag,
+                1.485 * (1 - schlag) + 0.885 / m * schlag,
+                0.474 * (1 - schlag) + 0.58 / m * schlag,
+                rx(-0.46 + 2.031 * schlag),
+            )
+            hand(1, 0.228, 0.827 / m, 0.573 / m, ry(-0.35) @ rx(0.135))
+        elif name == "winken":
+            hebe = weich(u / 0.226) * weich((1 - u) / 0.241)
+            welle = sin(3 * a - 0.64)
+            dreh, blick, nick = 0.17 * hebe, -0.23 + 0.085 * welle, 0.068 - 0.087 * hebe
+            hand(
+                -1,
+                -0.264 - hebe * (0.091 + 0.108 * welle),
+                0.817 + hebe * (0.741 + 0.055 * cos(3 * a)),
+                0.12 + 0.126 * hebe,
+            )
+        elif name == "stehen_2":
+            lehne = np.tanh(2.1 * sin(a))
+            x, roll, huefte = 0.059 * lehne, 0.064 * lehne, -0.097 * lehne
+            y = 0.89 + 0.016 * lehne**2
+            blick, nick = 0.48 * sin(a + 0.41) + 0.14 * sin(2 * a), 0.094 + 0.1 * cos(2 * a)
+            dreh = 0.12 * sin(a + 0.12)
+
+        elif name == "reden_2":
+            zeig = kurve(u, (0, 0), (0.18, 0.84), (0.33, 0.56), (0.4, 1), (0.73, 0), (1, 0))
+            blick, nick = 0.39 * zeig - 0.19, 0.112 + 0.065 * cos(4 * a)
+            dreh = 0.18 * sin(a)
+            hand(1, 0.232 + 0.149 * zeig, 0.908 + 0.371 * zeig, 0.161 + 0.232 * zeig)
+            hand(-1, -0.166 - 0.047 * sin(2 * a), 1.003 + 0.138 * cos(a + 0.3), 0.271 + 0.057 * sin(2 * a))
         elif name.startswith("tanzen"):
-            spiegel=1 if name=="tanzen" else -1
-            x=spiegel*.105*sin(a)
-            y=.837+.052*sin(2*a-.47)
-            huefte,roll,dreh,neige=.188*cos(a),.06*sin(a),-.205*cos(a),.046*cos(2*a)
-            blick,nick=.083*sin(a),.065+.066*sin(2*a)
-            for s in (-1,1):
-                q=s*spiegel
-                schritt=max(0,-q*sin(a))
-                self.fuss[s]=np.array([-s*.077*schritt,.109*schritt**2,.137*schritt])
-                hand(s,s*(.342+.051*cos(2*a)),1.18+.184*q*cos(a),.345+.044*q*sin(a))
-        elif name=="schieben":
-            for s in (-1,1):
-                hand(s,s*.245/m,.9/m,.418,rx(.49))
-        elif name=="fuehren":
-            hand(-1,-.292,1.058+.034*cos(a),.36+.037*sin(a),rx(.19))
-        elif name=="schoepfen":
-            tief=kurve(u,(0,0),(.23,.82),(.36,1),(.48,.98),(.82,0),(1,0))
-            x,y,z=-.061-.031*tief,.892-.243*tief,.037+.121*tief
-            beuge,dreh,nick=.08+.815*tief,-.16-.122*tief,.51+.50*tief
-            hand(-1,-.263,1.026-.389*tief,.354+.32*tief,E)
-            hand(1,.132,.934,.472)
-        elif name=="huepfen":
-            sprung=kurve(u,(0,0),(.22,0),(.42,1),(.68,0),(1,0))
-            knick=kurve(u,(0,0),(.14,1),(.255,0),(.64,0),(.752,.73),(1,0))
-            y=.87+.264*sprung-.151*knick
-            beuge=.09+.22*knick
-            for s in (-1,1):
-                self.fuss[s]=np.array([0,(.289+s*.065)*sprung,-.203*sprung])
-                hand(s,s*(.266+.117*sprung),.945+.66*sprung-.096*knick,.148+.218*sprung)
-        elif name=="fangen":
-            for s in (-1,1):
-                hand(s,s*(.165+.044*sin(a)),1.14+.09*s*cos(a),.487+.043*s*sin(a))
+            spiegel = 1 if name == "tanzen" else -1
+            x = spiegel * 0.105 * sin(a)
+            y = 0.837 + 0.052 * sin(2 * a - 0.47)
+            huefte, roll, dreh, neige = 0.188 * cos(a), 0.06 * sin(a), -0.205 * cos(a), 0.046 * cos(2 * a)
+            blick, nick = 0.083 * sin(a), 0.065 + 0.066 * sin(2 * a)
+            for s in (-1, 1):
+                q = s * spiegel
+                schritt = max(0, -q * sin(a))
+                self.fuss[s] = np.array([-s * 0.077 * schritt, 0.109 * schritt**2, 0.137 * schritt])
+                hand(
+                    s, s * (0.342 + 0.051 * cos(2 * a)), 1.18 + 0.184 * q * cos(a), 0.345 + 0.044 * q * sin(a)
+                )
+        elif name == "schieben":
+            for s in (-1, 1):
+                hand(s, s * 0.245 / m, 0.9 / m, 0.418, rx(0.49))
+        elif name == "fuehren":
+            hand(-1, -0.292, 1.058 + 0.034 * cos(a), 0.36 + 0.037 * sin(a), rx(0.19))
+        elif name == "schoepfen":
+            tief = kurve(u, (0, 0), (0.23, 0.82), (0.36, 1), (0.48, 0.98), (0.82, 0), (1, 0))
+            x, y, z = -0.061 - 0.031 * tief, 0.892 - 0.243 * tief, 0.037 + 0.121 * tief
+            beuge, dreh, nick = 0.08 + 0.815 * tief, -0.16 - 0.122 * tief, 0.51 + 0.50 * tief
+            schwung = 0.108 * sin(2 * a) * sin(0.5 * a) ** 2
+            hand(-1, -0.263, 1.049 - 0.414 * tief, 0.378 + 0.291 * tief, rx(schwung))
+            hand(1, 0.132, 0.934, 0.472)
+        elif name == "trinken":
+            hebe = kurve(u, (0, 0), (0.106, 0.04), (0.404, 1), (0.591, 1), (0.849, 0.09), (1, 0))
+            zug = sin(5 * a) * hebe**4
+            blick, nick = -0.14, 0.167 - 0.35 * hebe + 0.025 * zug
+            hand(
+                -1,
+                -0.221 + 0.12 * hebe,
+                1.042 + 0.466 * hebe + 0.012 * zug,
+                0.331 - 0.105 * hebe,
+                rx(-0.82 * hebe + 0.038 * zug),
+            )
+        elif name == "saeen":
+            aus = kurve(u, (0, 0), (0.19, 0.084), (0.323, 0), (0.50, 0.77), (0.614, 1), (0.93, 0), (1, 0))
+            x = -0.044 * aus
+            dreh = 0.205 - 0.476 * aus
+            blick, nick = -0.403 * aus, 0.436 - 0.21 * aus
+            hand(1, 0.206, 1.051, 0.282, E)
+            hand(-1, 0.014 - 0.467 * aus, 1.067 + 0.124 * aus, 0.31 + 0.247 * sin(pi * aus))
+        elif name == "sicheln":
+            zug = kurve(u, (0, 0), (0.298, 0.095), (0.438, 0.271), (0.542, 1), (0.735, 0.954), (1, 0))
+            x, y, z = -0.045 + 0.076 * zug, 0.719 + 0.05 * zug, 0.132
+            beuge, dreh, huefte = 0.891 - 0.234 * zug, -0.61 + 1.086 * zug, -0.187 + 0.294 * zug
+            nick, blick = 1.008 - 0.23 * zug, -0.15 + 0.248 * zug
+            hand(
+                -1,
+                -0.413 + 0.378 * zug,
+                0.625 + 0.031 * zug,
+                0.516 + 0.091 * sin(pi * zug),
+                ry(0.77 * zug) @ rx(1.989),
+            )
+            hand(1, 0.127 + 0.164 * zug, 0.87 + 0.124 * zug, 0.603)
+        elif name == "fegen":
+            hub = sin(2 * a + 0.144 * sin(a))
+            x, y, z = 0.037 * hub, 0.868 + 0.012 * cos(2 * a), 0.061
+            dreh, beuge, nick = 0.246 * hub, 0.317, 0.648
+            r = rx(-0.241) @ rz(0.269 * hub)
+            p = np.array([-0.087 + 0.086 * hub, 0.965 * (r[1, 1]) / m, 0.451])
+            hand(-1, *p, r)
+            hand(1, *(p + 0.233 / m * r[:, 1]), r)
+        elif name == "trauern":
+            atem = 0.023 * sin(3 * a)
+            x, roll, beuge, nick = -0.038 + 0.013 * sin(a), -0.051, 0.21 + atem, 0.708 + 0.085 * sin(a)
+            for s in (-1, 1):
+                hand(s, 0.061 * s, 1.047 + 0.029 * s + atem, 0.288)
+        elif name == "jubeln":
+            hebe = kurve(
+                u, (0, 0), (0.158, 0.139), (0.311, 1), (0.49, 0.761), (0.611, 1), (0.91, 0.18), (1, 0)
+            )
+            y = 0.857 + 0.058 * hebe - 0.037 * max(0, sin(2 * a))
+            nick, beuge = -0.282 * hebe, -0.104 * hebe
+            for s in (-1, 1):
+                hand(
+                    s,
+                    s * (0.291 + 0.157 * sin(pi * hebe)),
+                    0.93 + 0.901 * hebe + 0.048 * s * sin(a),
+                    0.136 + 0.156 * sin(pi * hebe),
+                )
+        elif name == "klopfen":
+            hebe = weich(t / 0.344) * weich((2.02 - t) / 0.45)
+            schlag = max(weich(1 - abs(t - v) / 0.124) for v in NEU[name][4])
+            beuge = 0.103 + 0.067 * schlag
+            hand(-1, -0.177, 0.872 + 0.451 * hebe - 0.031 * schlag, 0.085 + 0.291 * hebe + 0.136 * schlag)
+        elif name == "rufen":
+            hoch = weich(u / 0.275) * weich((1 - u) / 0.264)
+            nick, blick = 0.098 - 0.258 * hoch, 0.237 * sin(a)
+            beuge = 0.043 + 0.096 * hoch
+            for s in (-1, 1):
+                hand(
+                    s,
+                    s * (0.25 - 0.125 * hoch) + 0.053 * sin(a) * hoch,
+                    0.867 + 0.626 * hoch,
+                    0.103 + 0.162 * hoch,
+                )
+        elif name == "kaufen":
+            reich = kurve(
+                u, (0, 0), (0.199, 0.038), (0.47, 0.956), (0.548, 1), (0.693, 0.948), (0.937, 0.055), (1, 0)
+            )
+            z, beuge, dreh = 0.069 * reich, 0.144 * reich, 0.263 * reich
+            nick = 0.168 + 0.175 * sin(a)
+            hand(-1, -0.214 + 0.129 * reich, 0.964 + 0.172 * reich, 0.165 + 0.408 * reich, rx(0.3))
+        elif name == "huepfen":
+            sprung = kurve(u, (0, 0), (0.22, 0), (0.42, 1), (0.68, 0), (1, 0))
+            knick = kurve(u, (0, 0), (0.14, 1), (0.255, 0), (0.64, 0), (0.752, 0.73), (1, 0))
+            y = 0.87 + 0.264 * sprung - 0.151 * knick
+            beuge = 0.09 + 0.22 * knick
+            for s in (-1, 1):
+                self.fuss[s] = np.array([0, (0.289 + s * 0.065) * sprung, -0.203 * sprung])
+                hand(
+                    s,
+                    s * (0.266 + 0.117 * sprung),
+                    0.945 + 0.66 * sprung - 0.096 * knick,
+                    0.148 + 0.218 * sprung,
+                )
+        elif name == "fangen":
+            for s in (-1, 1):
+                hand(s, s * (0.165 + 0.044 * sin(a)), 1.14 + 0.09 * s * cos(a), 0.487 + 0.043 * s * sin(a))
         elif name in KAMPF:
-            self.stand=.185,.154
-            x,y,z=.014*sin(a),.834+.014*cos(a),.018
-            huefte,roll,beuge,dreh,neige=-.112,.022*sin(a),.167,-.237+.034*sin(a),.03
-            blick,nick=-.025,.075+.015*cos(a)
-            schwert=np.array([-.33,1.10+.014*sin(a),.377])
-            schild=np.array([.25,1.157+.017*cos(a),.474])
-            klinge=ry(.27)@rx(.48)
-            deckung=ry(.16)
-            if name in ("schlag","schlag_2"):
-                hoch=name=="schlag_2"
-                laden=kurve(t,(0,0),(.30,1),(.51,0),(1.5,0))
-                hieb=kurve(t,(0,0),(.31,0),(.46,.51),(.55,1),(.616,1.035),(.74,.946),(1.42,0))
-                tritt=kurve(t,(0,0),(.12,0),(.43,1),(.85,1),(1.31,0))
-                self.fuss[1]=np.array([0,.086*sin(pi*tritt),.223*tritt])
-                x,y,z=-.05*laden+.051*hieb,.835-.086*hieb-.029*laden,.029+.128*tritt-.043*laden
-                huefte=-.11-.172*laden+.354*hieb
-                beuge=.164-.144*laden+.146*hieb
-                dreh=-.24-.38*laden+.633*hieb
-                schild += [.205*hieb-.041*laden,-.16*hieb,-.245*hieb]
-                deckung=ry(.16+.96*hieb)
-                schwert += np.array([.045,.441,-.143] if hoch else [-.175,.113,-.087])*laden
-                schwert += np.array([.281,-.042,.351] if hoch else [.343,.107,.342])*hieb
-                klinge=ry(.27-.79*laden-.15*hieb)@rx(.48-(1.14 if hoch else .16)*laden+1.05*hieb)
-            if name=="abwehr":
-                hoch=kurve(t,(0,0),(.17,.04),(.49,1),(.64,1),(.87,.86),(1.43,0))
-                stoss=kurve(t,(0,0),(.55,0),(.644,1),(.79,.43),(1.29,0))
-                schild += [-.207*hoch,.163*hoch,.114*hoch-.174*stoss]
-                deckung=ry(.16-.26*hoch)@rx(-.16*hoch-.247*stoss)
-                z-=.099*stoss
-                y-=.09*stoss
-                beuge-=.103*stoss
-                schwert+= [-.061*hoch,.032*hoch,-.117*hoch]
-            if name=="getroffen":
-                stoss=kurve(t,(0,0),(.19,1),(.35,.68),(.63,.86),(1.26,.23))
-                zurueck=weich((t-.124)/.356)
-                self.fuss[-1]=np.array([-.061*zurueck,.124*sin(pi*zurueck),-.277*zurueck])
-                z-=.151*zurueck
-                y-=.112*stoss
-                beuge-=.416*stoss
-                dreh+=.45*stoss
-                nick-=.53*stoss
-                schild += [.108*stoss,-.28*stoss,-.36*stoss]
-                schwert += [-.108*stoss,-.21*stoss,-.285*stoss]
-                klinge=ry(-.48*stoss)@rx(.48+.865*stoss)
-            hand(-1,*schwert,klinge)
-            hand(1,*schild,deckung)
+            return gefecht(self, name, t, u, m, hand)
         elif name.startswith("sturz"):
-            richtung=1 if name=="sturz" else -1
-            sinken=weich((t-.08)/.74)
-            kippen=weich((t-.21)/.62)
-            aufprall=kurve(t,(0,0),(.831,0),(.914,1),(1.083,0))
-            self.fall=richtung*(pi/2*kippen-.053*aufprall)
-            x,y,z=.036*sinken,.881-.718*sinken+.021*aufprall,richtung*(.838 if richtung>0 else .798)*sinken+(.11*sin(pi*sinken) if richtung>0 else 0)
-            huefte,roll,dreh,neige=.083*sin(pi*sinken),.04*kippen,-.078+.065*sinken,.032*kippen
-            beuge=.164*(1-sinken)+.281*sin(pi*sinken)
-            blick,nick=.63*sinken,beuge+.038+.053*aufprall
-            self.stand=.138,.005
-            for s in (-1,1):
-                schreck=sin(pi*sinken)
-                hand(s,s*(.237+.281*sinken+.079*schreck),y-.07+.283*schreck+(.60+.063*s)*sinken,
-                     z+.21*(1-sinken)+richtung*.093*sinken+.218*schreck)
-        self.becken=x,y,z
-        self.rumpf=huefte,roll,beuge,dreh,neige
-        self.kopf=blick,nick
+            return sturz(self, name, t, hand)
+        self.becken = x, y, z
+        self.rumpf = huefte, roll, beuge, dreh, neige
+        self.kopf = blick, nick

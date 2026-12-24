@@ -4,12 +4,15 @@
 //! godot --path godot -- --bild OUT [--ort x,z] ...   one picture, for checking
 mod formen;
 mod haeuser;
+mod hof;
 mod kamera;
 mod leute;
 mod spur;
 mod tafel;
 mod texte;
+mod tiere;
 mod ton;
+mod wirkung;
 mod zeichen;
 
 use godot::classes::viewport::Msaa;
@@ -37,6 +40,9 @@ struct Teile {
     natur: Landschaft,
     haeuser: haeuser::Haeuser,
     leute: leute::Leute,
+    tiere: tiere::Tiere,
+    hoefe: hof::Hoefe,
+    wirkung: wirkung::Wirkung,
     kamera: kamera::Kamera,
     tafel: Tafel,
     ton: ton::Ton,
@@ -71,6 +77,7 @@ struct Spiel {
     uhr: f32,
     los_ms: u64,
     spur: Option<spur::Spur>,
+    zeiger: &'static str,
 }
 struct Bild {
     aus: String,
@@ -160,6 +167,7 @@ impl INode3D for Spiel {
             uhr: 0.,
             los_ms: 0,
             spur: None,
+            zeiger: "",
         }
     }
     fn ready(&mut self) {
@@ -186,10 +194,18 @@ impl INode3D for Spiel {
         if let Some(mut v) = self.base().get_viewport() {
             v.set_msaa_3d(Msaa::MSAA_4X);
         }
-        // At most one finished picture waits; clicks answer in the next one.
+        // Signs and letters keep their size on every screen.
+        if let Some(mut f) = self.base().get_window() {
+            if nach("--bild").is_none() && nach("--spur").is_none() {
+                f.set_mode(if einstellung("bild", "vollbild").unwrap_or(1.) > 0.5 { Mode::FULLSCREEN } else { Mode::MAXIMIZED });
+            }
+        }
         self.buehne();
         self.los_ms = Time::singleton().get_ticks_msec();
         self.spur = nach("--spur").and_then(|p| spur::Spur::neu(&p));
+        if self.spur.is_some() && nach("--stand").is_some() {
+            self.blatt = None;
+        }
         if let Some(aus) = nach("--bild") {
             self.blatt = None;
             let t = self.teile.as_mut().unwrap();
@@ -231,6 +247,13 @@ impl INode3D for Spiel {
     fn process(&mut self, dt: f64) {
         let dt = (dt as f32).min(0.1);
         self.uhr += dt;
+        if let Some(mut f) = self.base().get_window() {
+            let g = f.get_size();
+            let k = (g.x as f32 / 1440.).min(g.y as f32 / 900.).clamp(0.7, 4.);
+            if (f.get_content_scale_factor() - k).abs() > 0.005 {
+                f.set_content_scale_factor(k);
+            }
+        }
         self.wuensche();
         let titel = self.blatt == Some(Blatt::Titel) || self.blatt == Some(Blatt::Laden) && self.tempo < 0.;
         let steht = matches!(self.blatt, Some(Blatt::Menue | Blatt::Laden)) && !titel;
@@ -268,9 +291,19 @@ impl INode3D for Spiel {
         let abend = ((auf + 0.6 - h).max(h - ab + 0.9) / 0.9).clamp(0., 1.);
         t.haeuser.zeige(&self.welt, abend, tempo, dt);
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), tempo, dt);
+        t.tiere.zeige(&self.welt, t.kamera.knoten.get_position(), tempo, dt, &mut t.leute.schlaege);
+        // A tree that has just hit the ground.
+        for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.5..1.5 + SCHRITT * n as f32).contains(&g))) {
+            t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: 0. });
+        }
+        for m in self.welt.leute.iter().filter(|m| m.tot.is_some_and(|x| (1.2..1.2 + SCHRITT * n as f32).contains(&x)) && m.leben <= 0.) {
+            t.wirkung.klecks(m.ort, 1.3, &self.welt);
+        }
+        t.wirkung.zeige(&self.welt, &t.leute.schlaege, tempo, dt);
+        t.hoefe.zeige(&self.welt, &t.haeuser.stoffe, &t.tiere, &t.leute, abend, dt);
         self.zeichne(&mut t);
         let stand =
-            tafel::Stand2 { wahl: self.wahl, modus: self.modus, blatt: self.blatt, tempo: self.tempo, bodenschau: self.bodenschau, gruppe: self.gruppe, ton: t.ton.laut, musik: t.ton.musik_laut };
+            tafel::Stand2 { wahl: self.wahl, modus: self.modus, blatt: self.blatt, tempo: self.tempo, bodenschau: self.bodenschau, gruppe: self.gruppe, ton: t.ton.laut, musik: t.ton.musik_laut, blut: t.wirkung.blut };
         t.tafel.zeige(&self.welt, stand, dt);
         t.tafel.blick(t.kamera.ist);
         let wo = match self.wahl {
@@ -279,6 +312,7 @@ impl INode3D for Spiel {
         };
         t.tafel.platzmenue(&self.welt, self.wahl, wo);
         self.schweben(&mut t);
+        self.zeigen(&t);
         if self.bilder.is_none() {
             let w = t.natur.wetter();
             t.ton.zeige(&self.welt, w, &t.kamera, &t.leute.schlaege, tempo, dt);
@@ -321,11 +355,12 @@ impl Spiel {
         let mut kamera = kamera::Kamera::neu(&mut b);
         kamera.stelle(&self.welt);
         let mut ton = ton::Ton::neu(&mut b);
-        if let Some((k, m)) = einstellungen() {
-            (ton.laut, ton.musik_laut) = (k, m);
-        }
+        ton.laut = einstellung("ton", "klang").unwrap_or(ton.laut);
+        ton.musik_laut = einstellung("ton", "musik").unwrap_or(ton.musik_laut);
         ton.regeln();
-        self.teile = Some(Teile { natur, haeuser: haeuser::Haeuser::neu(&mut b), leute: leute::Leute::neu(&mut b), kamera, tafel, ton, zeichen: zeichen::Zeichen::neu(&mut b) });
+        let mut wirkung = wirkung::Wirkung::neu(&mut b);
+        wirkung.blut = einstellung("bild", "blut").unwrap_or(1.) > 0.5;
+        self.teile = Some(Teile { natur, haeuser: haeuser::Haeuser::neu(&mut b), leute: leute::Leute::neu(&mut b), tiere: tiere::Tiere::neu(&mut b), hoefe: hof::Hoefe::neu(&mut b), wirkung, kamera, tafel, ton, zeichen: zeichen::Zeichen::neu(&mut b) });
         self.sicherung = self.welt.tag();
         (self.wahl, self.modus, self.rest) = (Wahl::Nichts, Modus::Schau, 0.);
     }
@@ -334,6 +369,9 @@ impl Spiel {
         self.buehne();
         self.blatt = None;
         self.tempo = 1.;
+        if let Some(t) = &mut self.teile {
+            t.kamera.fliege_ein();
+        }
         if self.welt.tag() == 0 && self.welt.offen <= 1 {
             self.vogt_zu(Art::Forsthuette);
         }
@@ -453,17 +491,22 @@ impl Spiel {
                             t.ton.musik_laut = v
                         }
                         t.ton.regeln();
-                        let mut c = ConfigFile::new_gd();
-                        c.set_value("ton", "klang", &t.ton.laut.to_variant());
-                        c.set_value("ton", "musik", &t.ton.musik_laut.to_variant());
-                        c.save("user://einstellungen.cfg");
+                        merke("ton", "klang", t.ton.laut);
+                        merke("ton", "musik", t.ton.musik_laut);
                     }
                     continue;
+                }
+                Wunsch::Blut => {
+                    if let Some(t) = &mut self.teile {
+                        t.wirkung.blut = !t.wirkung.blut;
+                        merke("bild", "blut", t.wirkung.blut as u8 as f32);
+                    }
                 }
                 Wunsch::Vollbild => {
                     if let Some(mut f) = self.base().get_window() {
                         let voll = f.get_mode() == Mode::FULLSCREEN;
                         f.set_mode(if voll { Mode::MAXIMIZED } else { Mode::FULLSCREEN });
+                        merke("bild", "vollbild", if voll { 0. } else { 1. });
                     }
                 }
                 Wunsch::Ende => {
@@ -590,6 +633,28 @@ impl Spiel {
             return Wahl::Gebiet(g);
         }
         Wahl::Platz(o)
+    }
+    /// The mouse says what a click would do.
+    fn zeigen(&mut self, t: &Teile) {
+        let zieht = t.kamera.zieht && Input::singleton().is_mouse_button_pressed(MouseButton::LEFT);
+        let (name, x, y) = match self.modus {
+            _ if zieht => ("greifen", 16., 16.),
+            Modus::Bau(a) => match self.gedrueckt.or(self.unter.map(|u| [u.x, u.z])) {
+                Some(o) if !self.hand(a, o).2 => ("nein", 16., 16.),
+                _ => ("bauen", 6., 11.),
+            },
+            Modus::Reihe(_) => ("bauen", 6., 11.),
+            Modus::Abriss => ("axt", 5., 6.),
+            Modus::Wache => ("schwert", 3., 3.),
+            _ => ("hand", 3., 3.),
+        };
+        if name == self.zeiger {
+            return;
+        }
+        self.zeiger = name;
+        if let Some(b) = formen::lade::<Texture2D>(&format!("res://tafel/zeiger/{name}_32.png")) {
+            Input::singleton().set_custom_mouse_cursor_ex(&b).hotspot(Vector2::new(x, y)).done();
+        }
     }
     fn eingabe(&mut self, e: Gd<InputEvent>) {
         if self.bilder.is_some() || self.blatt.is_some() {
@@ -904,6 +969,23 @@ impl Spiel {
                 }
                 return;
             }
+            // Everybody idle becomes a guard, and robbers come to meet them.
+            "raub" => {
+                let o = [z(1), z(2)];
+                let turm = self.welt.bauten.iter().find(|b| b.art == Art::Wachturm && b.fertig()).map(|b| b.id);
+                self.welt.ueberfall(o, z(3) as u16);
+                let mut k = 0;
+                for m in self.welt.leute.iter_mut().filter(|m| m.wer == regeln::Wer::Mann && m.rolle == Rolle::Dorf).take(z(3) as usize) {
+                    k += 1;
+                    m.arbeit = turm;
+                    m.drin = None;
+                    m.ort = [o[0] + 1.3 + (k % 3) as f32, o[1] + 2. + (k / 3) as f32 * 1.5];
+                    m.plan.clear();
+                    m.pfad.clear();
+                    m.posten = Some(o);
+                }
+                return;
+            }
             // Time passes unseen, as if one had waited.
             "lauf" => {
                 for _ in 0..(z(1) / SCHRITT) as usize {
@@ -948,11 +1030,17 @@ impl Spiel {
         self.base().get_tree().quit();
     }
 }
-fn einstellungen() -> Option<(f32, f32)> {
+const EINSTELLUNGEN: &str = "user://einstellungen.cfg";
+fn einstellung(teil: &str, name: &str) -> Option<f32> {
     let mut c = ConfigFile::new_gd();
-    if c.load("user://einstellungen.cfg") != godot::global::Error::OK {
+    if c.load(EINSTELLUNGEN) != godot::global::Error::OK {
         return None;
     }
-    let l = |n: &str| c.get_value("ton", n).try_to::<f32>().ok();
-    Some((l("klang")?, l("musik")?))
+    c.get_value(teil, name).try_to::<f32>().ok()
+}
+fn merke(teil: &str, name: &str, wert: f32) {
+    let mut c = ConfigFile::new_gd();
+    c.load(EINSTELLUNGEN);
+    c.set_value(teil, name, &wert.to_variant());
+    c.save(EINSTELLUNGEN);
 }

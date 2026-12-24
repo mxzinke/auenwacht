@@ -11,6 +11,11 @@ pub struct Luft {
     schauer: Gd<MultiMesh>,
     laub: Gd<MultiMesh>,
     staub: Gd<MultiMesh>,
+    splitter: Gd<MultiMesh>,
+    pollen: Gd<MultiMesh>,
+    funken: Gd<MultiMesh>,
+    libellen: Gd<MultiMesh>,
+    schwaden: Gd<MultiMesh>,
     mitte: Vector3,
 }
 
@@ -28,7 +33,7 @@ fn teilchen(eltern: &mut Gd<Node3D>, art: i32, anzahl: usize) -> Gd<MultiMesh> {
     mm
 }
 impl Luft {
-    pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
+    pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt) -> Self {
         let mut schauer = teilchen(eltern, 0, 8300);
         let mut z = Zufall(0xb614e1d53);
         for i in 0..8300 {
@@ -36,10 +41,63 @@ impl Luft {
             let p = Vector3::new(z.zahl(), z.zahl(), z.zahl()) * breite;
             schauer.set_instance_transform(i, Transform3D::new(Basis::IDENTITY, p));
         }
-        Self { schauer, laub: teilchen(eltern, 1, 512), staub: teilchen(eltern, 2, 256), mitte: Vector3::splat(1000.) }
+        let mut pollen = teilchen(eltern, 4, 510);
+        for i in 0..510 {
+            let p = Vector3::new(z.zahl(), z.zahl(), z.zahl()) * 19.;
+            pollen.set_instance_transform(i, Transform3D::new(Basis::IDENTITY, p));
+        }
+        let mut ufer = Vec::new();
+        let mut see = Vec::new();
+        for i in 0..welt.land.fels.len() {
+            let [x, z] = regeln::Land::ort(i);
+            let h = welt.land.y([x, z]);
+            if (-0.68..0.42).contains(&h) {
+                ufer.push(Vector3::new(x, h.max(0.), z));
+            }
+            if h < -0.3 {
+                see.push(Vector3::new(x, 0., z));
+            }
+        }
+        let mut schwarm = |art, n, liste: &[Vector3]| {
+            let n = if liste.is_empty() { 0 } else { n };
+            let mut s = teilchen(eltern, art, n);
+            for i in 0..n {
+                let p = liste[z.unter(liste.len())] + Vector3::UP * z.zwischen(0.35, 1.3);
+                s.set_instance_transform(i as i32, Transform3D::new(Basis::IDENTITY, p));
+            }
+            s
+        };
+        let funken = schwarm(5, 190, &ufer);
+        let libellen = schwarm(6, 42, &ufer);
+        let schwaden = schwarm(7, 76, &see);
+        Self {
+            pollen,
+            funken,
+            libellen,
+            schwaden,
+            splitter: teilchen(eltern, 3, 256),
+            schauer,
+            laub: teilchen(eltern, 1, 512),
+            staub: teilchen(eltern, 2, 256),
+            mitte: Vector3::splat(1000.),
+        }
     }
     pub fn zeige(&mut self, welt: &Welt, auge: Vector3, niederschlag: f32) {
         self.schauer.set_visible_instance_count((8300. * niederschlag) as i32);
+        let tag = welt.stunde();
+        let (auf, ab) = welt.sonne();
+        let sommer = (0.22..0.53).contains(&welt.jahresgang()) && niederschlag < 0.24;
+        let sonne = (auf..ab).contains(&tag);
+        let sichtbar = |m: &mut Gd<MultiMesh>, an: bool| m.set_visible_instance_count(if an { -1 } else { 0 });
+        sichtbar(&mut self.pollen, sonne && niederschlag < 0.04 && welt.jahresgang() < 0.72);
+        sichtbar(&mut self.funken, sommer && !sonne);
+        sichtbar(&mut self.libellen, sommer && sonne);
+        let tau = ((auf + 1. / 3. - tag) * 3.).clamp(0., 1.) * ((tag - auf + 0.9) * 2.).clamp(0., 1.);
+        sichtbar(&mut self.schwaden, tau > 0.);
+        if tau > 0. {
+            let mut m = self.schwaden.get_mesh().unwrap().surface_get_material(0).unwrap().cast::<godot::classes::ShaderMaterial>();
+            m.set_shader_parameter("tau", &tau.to_variant());
+        }
         let herbst = (0.51..0.755).contains(&welt.jahresgang());
         if !herbst {
             self.laub.set_visible_instance_count(0);
@@ -57,6 +115,7 @@ impl Luft {
                     let p = ort(&welt.land, b.ort) + radial(b.sturz) * z.zwischen(1.3, 6.2) * b.wuchs + radial(z.zahl() * std::f32::consts::TAU) * z.zahl();
                     let boden = ort(&welt.land, [p.x, p.z]);
                     self.staub.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::splat(t - 1.64)), boden));
+                    self.splitter.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::splat(t - 1.65)), boden));
                     staub += 1;
                 }
             } else if neu && b.form < 3 && laub < 512 {
@@ -76,5 +135,6 @@ impl Luft {
             self.laub.set_visible_instance_count(laub);
         }
         self.staub.set_visible_instance_count(staub);
+        self.splitter.set_visible_instance_count(staub);
     }
 }

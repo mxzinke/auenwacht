@@ -63,6 +63,7 @@ pub enum Wunsch {
     Ton(f32),
     Musik(f32),
     Vollbild,
+    Blut,
     Ende,
     Bodenschau,
     Gruppe(Option<usize>),
@@ -292,7 +293,7 @@ pub fn kasten(name: &str, luft: f32) -> Gd<StyleBoxTexture> {
     for seite in [Side::LEFT, Side::TOP, Side::RIGHT, Side::BOTTOM] {
         s.set_texture_margin(seite, rand);
         // Never closer than the painted edge of parchment.
-        s.set_content_margin(seite, if name == "sprechblase" { luft.max(13.) } else { luft });
+        s.set_content_margin(seite, if name == "sprechblase" { luft.max(8.) + 9. } else { luft });
     }
     s
 }
@@ -319,6 +320,7 @@ pub struct Stand2 {
     pub gruppe: Option<usize>,
     pub ton: f32,
     pub musik: f32,
+    pub blut: bool,
 }
 struct Ecke {
     knoten: Gd<Control>,
@@ -1467,6 +1469,7 @@ impl Werk {
             v.add_child(&z);
         }
         v.add_child(&self.wortknopf("Vollbild", 320., Wunsch::Vollbild));
+        v.add_child(&self.wortknopf(if s.blut { "Blut: an" } else { "Blut: aus" }, 320., Wunsch::Blut));
         v.add_child(&self.wortknopf("Zum Anfang", 320., Wunsch::Blatt(Some(Blatt::Titel))));
         v
     }

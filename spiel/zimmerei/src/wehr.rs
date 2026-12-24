@@ -19,16 +19,17 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
         Mauer => mauer(w, bau),
         Tor => tor(w, bau),
         Keller => {
-            huegel(w, 2.488, 2.399, 2.865, 1.804);
-            let p = Z * 1.964;
-            w.block(0.113, Bruchstein, STEIN, p + V(0., 0.387, -0.362), V(3.784, 2.374, 0.733));
+            boeschung(w);
+            let p = Z * 1.96;
+            w.block(0.113, Bruchstein, STEIN, p + V(0., 0.302, -0.326), V(3.541, 2.204, 0.668));
             if w.nah {
-                for j in 0..18 {
-                    let a = PI * j as f32 / 17.;
-                    let q = p + V(a.cos() * 1.514, 1.42 + a.sin() * 1.514, 0.215);
-                    w.kranz(0.883, Pflanze, GRUEN, q, &[(0.123, -0.063), (0.172, 0.015), (0., 0.128)], 6);
+                for r in [-1., 1.] {
+                    for j in 0..5 {
+                        let y = j as f32 * 0.253;
+                        let v = V(r * (1.944 - y * 0.27), y, 1.687 - y * 0.087);
+                        w.block(0.126 + 0.036 * j as f32, Bruchstein, STEIN * (0.945 + 0.125 * r), v, V(0.658, 0.266, 0.784));
+                    }
                 }
-                w.kranz(0.195, Bruchstein, STEIN, V(0., 1.488, 1.309), &[(0.663, 0.), (0.625, 0.385), (0.392, 0.843), (0., 1.239)], 12);
                 for j in 0..18 {
                     let a = PI * j as f32 / 18.;
                     let b = a + PI / 18.;
@@ -37,6 +38,8 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                     let v = punkt(b);
                     w.balken(0.453, Bruchstein, STEIN * (1. + 0.19 * (a * 22.).cos()), u, v, 0.452, 0.375);
                     w.flaeche(0.451, Bruchstein, STEIN, &[p + Y * 1.42, u, v]);
+                    let ruecken = |z: f32, t: f32| V(t.cos() * 1.46, 1.42 + t.sin() * 1.46, z);
+                    w.flaeche(0.464, Bruchstein, STEIN, &[ruecken(1.91, a), ruecken(1.91, b), ruecken(0.87, b), ruecken(0.87, a)]);
                 }
             } else {
                 for i in 0..8 {
@@ -57,22 +60,37 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
         _ => unreachable!(),
     }
 }
-pub fn huegel(w: &mut Werk, b: f32, t: f32, h: f32, z: f32) {
-    let n = if w.nah { 24 } else { 8 };
-    let p = V(0., 0., (z - t) * 0.5);
-    let tiefe = (z + t) * 0.5;
-    for j in 0..n {
-        let a = kreis(j as f32 * 2. * PI / n as f32);
-        let e = kreis((j + 1) as f32 * 2. * PI / n as f32);
-        let richtung = |a: V| V(a.0 * b, 0., a.2 * tiefe);
-        let mut alt = [p + richtung(a) - Y * 0.8, p + richtung(e) - Y * 0.8];
-        for (r, y) in [(1., 0.24), (0.932, 0.492), (0.798, 0.741), (0.574, 0.923), (0.323, 0.988)] {
-            let q = [p + richtung(a) * r + Y * (y * h), p + richtung(e) * r + Y * (y * h)];
-            let (s, c) = if y > 0.79 { (Pflanze, GRUEN) } else { (Erde, BODEN) };
-            w.flaeche(0.089 + 0.58 * y, s, c * (1. + 0.15 * (j as f32 * 4.).sin()), &[alt[0], alt[1], q[1], q[0]]);
-            alt = q;
+// A turf bank follows the vault at the portal and flattens towards the rear.
+fn boeschung(w: &mut Werk) {
+    let n = if w.nah { 20 } else { 6 };
+    let m = if w.nah { 15 } else { 5 };
+    let punkt = |i: i32, j: i32| {
+        let u = i as f32 * 2. / n as f32 - 1.;
+        let v = j as f32 / m as f32;
+        let x = u * (2.43 + 0.065 * (7. * v + u).sin()) - 0.22 * (1. - v) * (1. - u.abs());
+        let z = -2.296 + 4.12 * v + 0.126 * (u * 6. + v * 3.).cos();
+        let k = (v * 1.17).min(1.);
+        let y = (3.08 - 0.77 * u.abs().powi(2)) * (1. - u.abs().powf(2.55)) * k * k * (3. - 2. * k);
+        V(x, y - 0.112 + (6. * u + 8. * v).sin() * 0.105 + 0.043 * (u * 23. - v * 13.).cos(), z)
+    };
+    for j in 0..m {
+        for i in 0..n {
+            let a = punkt(i, j);
+            let b = punkt(i, j + 1);
+            let c = punkt(i + 1, j + 1);
+            let d = punkt(i + 1, j);
+            let t = (0.5 + 0.32 * (2.36 * a.0 + a.2).sin() + 0.18 * (6. * a.2 - a.0).cos()).clamp(0., 1.);
+            let farbe = V(0.468, 0.574, 0.102) + V(0.321, 0.49, 0.038) * t;
+            for e in [[a, b, c], [a, c, d]] {
+                w.flaeche(0.594 + j as f32 * 0.109 / m as f32, Erde, farbe, &e);
+            }
+            if w.nah && t > 0.67 && a.1 > 0.02 {
+                for k in -1..=1 {
+                    let p = a + X * (k as f32 * 0.042);
+                    w.flaeche(0.724, Pflanze, V(0.183, 0.24, 0.034), &[p - X * 0.041 - Y * 0.066, p + X * 0.041 - Y * 0.066, p + Y * 0.113 + X * (k as f32 * 0.077)]);
+                }
+            }
         }
-        w.flaeche(0.698, Pflanze, GRUEN, &[alt[0], alt[1], p + Y * h]);
     }
 }
 fn mauer(w: &mut Werk, bau: &mut Bau) {
@@ -114,6 +132,7 @@ fn tor(w: &mut Werk, bau: &mut Bau) {
         w.block(0.141, Bruchstein, STEIN, p + Y * 1.319, V(1.116, 4.238, 2.382));
         w.block(0.172, Bruchstein, STEIN * 1.145, p + Y * 0.285, V(1.119, 0.57, 2.399));
         w.block(0.366, Bruchstein, STEIN, p + Y * 4.477, V(1.117, 2.081, 2.382));
+        w.block(0.433, Balken, EICHE, p + Y * 5.49, V(1.964, 0.14, 2.131));
         w.haube(p + Y * 5.49, 1.344, 1.248, Schindel, SCHIEFER, 4);
         for s in [-1., 1.] {
             let q = p + Z * (1.134 * s);

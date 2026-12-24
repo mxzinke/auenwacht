@@ -49,6 +49,16 @@ pub enum Haltung {
     Abwehr,
     Getroffen,
     Tot,
+    Schoepfen,
+    Trinken,
+    Saeen,
+    Sicheln,
+    Fegen,
+    Trauern,
+    Jubeln,
+    Klopfen,
+    Rufen,
+    Kaufen,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -934,10 +944,51 @@ impl Welt {
                 return;
             }
         }
+        // The dead are not forgotten the next day.
+        if self.haushalt(m.haushalt).is_some_and(|h| h.trauer > 0.2) && self.zufall.zahl() < 0.35 {
+            if let Some(g) = self.graeber.last().map(|g| g.ort) {
+                p.push_back(Tun::Geh([g[0] + self.zufall.zwischen(-1.2, 1.2), g[1] + 1.7]));
+                p.push_back(Tun::Schau(g));
+                p.push_back(Tun::Tu(Haltung::Trauern, 27., Wirkung::Nichts));
+                return;
+            }
+        }
+        // On market day one looks what there is.
+        if self.zufall.zahl() < 0.5 {
+            if let Some((o, b)) = self.haendler.iter().find(|h| h.da).map(|h| (h.platz, h.blick)) {
+                let l = abstand(o, b).max(0.1);
+                let (v, q) = ([(b[0] - o[0]) / l, (b[1] - o[1]) / l], self.zufall.zwischen(-1.6, 1.6));
+                p.push_back(Tun::Geh([o[0] + v[0] * 1.5 - v[1] * q, o[1] + v[1] * 1.5 + v[0] * q]));
+                p.push_back(Tun::Schau(o));
+                p.push_back(Tun::Tu(Haltung::Stehen, 3., Wirkung::Nichts));
+                p.push_back(Tun::Tu([Haltung::Kaufen, Haltung::Reden][self.zufall.unter(2)], 5.6, Wirkung::Nichts));
+                return;
+            }
+        }
+        let z = self.zufall.zahl();
+        if z < 0.2 && m.wer != Wer::Kind {
+            // Water is always needed.
+            let c = crate::hof::PLATZ;
+            let w = self.zufall.zwischen(0., 6.28);
+            p.push_back(Tun::Geh([c[0] + 1.95 * w.sin(), c[1] + 1.95 * w.cos()]));
+            p.push_back(Tun::Schau(c));
+            p.push_back(Tun::Tu(Haltung::Schoepfen, 11.5, Wirkung::Nichts));
+            return;
+        }
+        if z < 0.32 && !abends && m.wer == Wer::Frau {
+            let b = self.bau(self.heim(m.haushalt)).unwrap();
+            let t = b.tuer();
+            p.push_back(Tun::Geh([t[0] + 0.6, t[1] + 0.3]));
+            p.push_back(Tun::Tu(Haltung::Fegen, 17., Wirkung::Nichts));
+            return;
+        }
+        // The well is where one meets, then the own door, the store, the castle.
         let ziele = [self.bauten[0].id, self.heim(m.haushalt), self.bauten[1.min(self.bauten.len() - 1)].id];
-        let wohin = ziele[self.zufall.unter(3)];
-        let b = self.bau(wohin).unwrap();
-        let (mitte, r) = (b.tuer(), 5.);
+        let mitte = match self.zufall.unter(6) {
+            k @ 0..=2 => self.bau(ziele[k]).unwrap().tuer(),
+            _ => crate::hof::PLATZ,
+        };
+        let r = 5.;
         let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(1., r));
         p.push_back(Tun::Geh([mitte[0] + l * w.sin(), mitte[1] + l * w.cos()]));
         let t = self.zufall.zwischen(8., 20.);

@@ -15,5 +15,7 @@ void sky(){
     vec3 nacht=mix(vec3(.018,.04,.091),vec3(.002,.006,.029),h);
     vec3 disk=mix(vec3(.32,.68,1.),vec3(1.,.78,.44),tageslicht);
     COLOR=mix(nacht,tag,tageslicht)+disk*(smoothstep(.9997,.9999,d)*3.+pow(d,88.)*.64);
+    float west=pow(max(0.,-EYEDIR.x),5.)*(1.-smoothstep(.02,.42,h));
+    COLOR+=vec3(.86,.29,.12)*west*(1.-smoothstep(.09,.43,sonnenlicht.y))*smoothstep(0.,.18,tageslicht);
     COLOR=mix(COLOR,vec3(.42,.51,.61)*(.06+tageslicht),regen*.75);
 }

@@ -1,4 +1,5 @@
-from math import sin, cos, sqrt
+from math import cos, sin, sqrt
+
 import numpy as np
 
 E = np.eye(3)
@@ -52,5 +53,3 @@ def griff(f, h):
     basis = rahmen(f.lokal[h + 1], np.array([0.0, 0.74, 0.66]))
     ort = basis @ np.array([-0.019 * s, 0.0, 0.109]) * norm(f.lokal[h + 1]) / 0.156
     return ort, basis
-
-

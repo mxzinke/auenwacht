@@ -67,12 +67,19 @@ fn main() -> io::Result<()> {
     for art in Art::ALLE {
         ausgabe(&format!("{art:?}"), baue(art, saat))?;
     }
+    for art in Zier::ALLE {
+        ausgabe(&format!("{art:?}"), ziere(art, saat))?;
+    }
+    for i in 1..=2 {
+        ausgabe(&format!("Marktstand{i}"), ziere(Zier::Marktstand, i))?;
+    }
     for i in 0..8 {
         ausgabe(&format!("Saat{i}"), baue(Wohnhaus, i))?;
     }
     Ok(())
 }
 fn ausgabe(art: &str, mut bau: Bau) -> io::Result<()> {
+    let bewegt = bau.dreht.iter().flat_map(|d| &d.netz).map(|n| n.index.len() / 3).sum::<usize>();
     for d in bau.dreht {
         for mut n in d.netz {
             for p in &mut n.ort {
@@ -94,9 +101,9 @@ fn ausgabe(art: &str, mut bau: Bau) -> io::Result<()> {
             zahl += n.index.len() / 3;
             datei.netz(&n);
         }
-        werte.push(zahl);
+        werte.push(zahl - bewegt);
         datei.schreibe(&format!("{art}{anhang}"))?;
     }
-    println!("{art} {werte:?}, {:.2} m", bau.hoehe);
+    println!("{art} {werte:?} + {bewegt} beweglich, {:.2} m", bau.hoehe);
     Ok(())
 }

@@ -1,0 +1,215 @@
+//! Splinters, sparks, dust, water and blood: what flies when something is hit.
+use crate::haeuser::wolke;
+use crate::leute::Schlag;
+use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
+use godot::classes::particle_process_material::Parameter as P;
+use godot::classes::*;
+use godot::prelude::*;
+use regeln::Welt;
+
+struct Stoss {
+    name: &'static str,
+    knoten: Vec<Gd<GpuParticles3D>>,
+    naechster: usize,
+}
+pub struct Wirkung {
+    arten: Vec<Stoss>,
+    flecken: Vec<(Gd<Decal>, f32)>,
+    fleck: Gd<ImageTexture>,
+    wurzel: Gd<Node3D>,
+    pub blut: bool,
+    los: u32,
+}
+struct Art {
+    name: &'static str,
+    farbe: Color,
+    zahl: i32,
+    dauer: f64,
+    groesse: f32,
+    tempo: (f32, f32),
+    streu: f32,
+    faellt: f32,
+    leuchtet: f32,
+    weich: bool,
+}
+const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
+    Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false }
+}
+const ARTEN: [Art; 7] = [
+    art("span", [0.86, 0.66, 0.4, 1.], 10, 0.9, 0.05, (1.4, 3.2), 38., -9.),
+    Art { leuchtet: 5., ..art("funke", [1., 0.62, 0.2, 1.], 22, 0.55, 0.022, (1.6, 4.4), 55., -7.) },
+    Art { weich: true, ..art("staub", [0.66, 0.56, 0.42, 0.35], 7, 1.6, 0.5, (0.2, 0.8), 80., 0.1) },
+    art("erde", [0.3, 0.2, 0.12, 1.], 9, 0.8, 0.05, (1., 2.2), 35., -9.),
+    art("wasser", [0.72, 0.86, 0.95, 0.8], 12, 0.6, 0.035, (0.8, 1.9), 45., -9.),
+    art("saat", [0.93, 0.8, 0.42, 1.], 14, 0.8, 0.028, (1.6, 2.8), 24., -8.),
+    art("blut", [0.42, 0.015, 0.012, 1.], 20, 0.75, 0.04, (0.9, 2.9), 34., -9.),
+];
+impl Wirkung {
+    pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
+        let mut wurzel = Node3D::new_alloc();
+        wurzel.set_name("Wirkung");
+        eltern.add_child(&wurzel);
+        let puff = wolke();
+        let arten = ARTEN
+            .iter()
+            .map(|a| {
+                let mut m = ParticleProcessMaterial::new_gd();
+                m.set_direction(Vector3::new(0., 0.75, 1.));
+                m.set_spread(a.streu);
+                m.set_param_min(P::INITIAL_LINEAR_VELOCITY, a.tempo.0);
+                m.set_param_max(P::INITIAL_LINEAR_VELOCITY, a.tempo.1);
+                m.set_gravity(Vector3::new(0., a.faellt, 0.));
+                m.set_param_min(P::SCALE, 0.5);
+                m.set_param_max(P::SCALE, 1.5);
+                m.set_param_min(P::ANGLE, -180.);
+                m.set_param_max(P::ANGLE, 180.);
+                let mut g = Gradient::new_gd();
+                g.set_color(0, a.farbe);
+                g.set_color(1, Color::from_rgba(a.farbe.r, a.farbe.g, a.farbe.b, 0.));
+                g.add_point(0.7, a.farbe);
+                let mut gt = GradientTexture1D::new_gd();
+                gt.set_gradient(&g);
+                m.set_color_ramp(&gt);
+                let mut s = StandardMaterial3D::new_gd();
+                s.set_flag(base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
+                s.set_billboard_mode(base_material_3d::BillboardMode::PARTICLES);
+                s.set_cull_mode(base_material_3d::CullMode::DISABLED);
+                if a.weich {
+                    s.set_transparency(base_material_3d::Transparency::ALPHA);
+                    s.set_texture(base_material_3d::TextureParam::ALBEDO, &puff);
+                } else {
+                    s.set_transparency(base_material_3d::Transparency::ALPHA_SCISSOR);
+                }
+                if a.leuchtet > 0. {
+                    s.set_shading_mode(base_material_3d::ShadingMode::UNSHADED);
+                    s.set_albedo(Color::from_rgb(a.leuchtet, a.leuchtet, a.leuchtet));
+                }
+                let mut q = QuadMesh::new_gd();
+                q.set_size(Vector2::new(a.groesse, a.groesse * if a.weich { 1. } else { 0.6 }));
+                q.set_material(&s);
+                let knoten = (0..5)
+                    .map(|_| {
+                        let mut k = GpuParticles3D::new_alloc();
+                        k.set_amount(a.zahl);
+                        k.set_lifetime(a.dauer);
+                        k.set_one_shot(true);
+                        k.set_explosiveness_ratio(0.94);
+                        k.set_process_material(&m);
+                        k.set_draw_pass_mesh(0, &q);
+                        k.set_emitting(false);
+                        k.set_cast_shadows_setting(Wurf::OFF);
+                        crate::formen::sicht(&k, 0., 60.);
+                        wurzel.add_child(&k);
+                        k
+                    })
+                    .collect();
+                Stoss { name: a.name, knoten, naechster: 0 }
+            })
+            .collect();
+        Self { arten, flecken: vec![], fleck: fleckbild(), wurzel, blut: true, los: 7 }
+    }
+    fn z(&mut self) -> f32 {
+        self.los = self.los.wrapping_mul(1664525).wrapping_add(1013904223);
+        (self.los >> 8) as f32 / (1u32 << 24) as f32
+    }
+    fn wirf(&mut self, was: &str, ort: Vector3, blick: f32) {
+        let Some(a) = self.arten.iter_mut().find(|a| a.name == was) else { return };
+        let n = a.knoten.len();
+        a.naechster = (a.naechster + 1) % n;
+        let k = &mut a.knoten[a.naechster];
+        k.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, blick), ort));
+        k.restart();
+        k.set_emitting(true);
+    }
+    pub fn zeige(&mut self, welt: &Welt, schlaege: &[Schlag], tempo: f32, dt: f32) {
+        use std::f32::consts::PI;
+        for a in &mut self.arten {
+            for k in &mut a.knoten {
+                k.set_speed_scale(tempo.max(0.001) as f64);
+            }
+        }
+        for s in schlaege {
+            let vor = |r: f32, h: f32| s.ort + Vector3::new(r * s.blick.sin(), h, r * s.blick.cos());
+            match s.was {
+                // Chips fly back at the one who strikes.
+                "axt" => self.wirf("span", vor(0.95, 0.75), s.blick + PI),
+                "spalten" => self.wirf("span", vor(0.8, 0.5), s.blick),
+                "saege" => self.wirf("staub", vor(0.7, 0.6), s.blick),
+                "amboss" => self.wirf("funke", vor(0.75, 0.9), s.blick),
+                "spaten" => self.wirf("erde", vor(0.7, 0.1), s.blick),
+                "eimer" => self.wirf("wasser", vor(0.7, 0.85), s.blick),
+                "saat" => self.wirf("saat", vor(0.5, 1.05), s.blick),
+                "besen" => self.wirf("staub", vor(0.8, 0.1), s.blick),
+                "schild" => self.wirf("funke", vor(0.55, 1.25), s.blick),
+                "baum" => {
+                    for k in 0..4 {
+                        let r = 1.5 + 2. * k as f32;
+                        self.wirf("staub", vor(r, 0.3), s.blick + k as f32);
+                    }
+                }
+                "wunde" if self.blut => {
+                    self.wirf("blut", vor(0.18, 1.25), s.blick);
+                    let (r, w, g) = (0.3 + 0.5 * self.z(), s.blick + self.z() - 0.5, 0.35 + 0.4 * self.z());
+                    self.klecks([s.ort.x + r * w.sin(), s.ort.z + r * w.cos()], g, welt);
+                }
+                _ => {}
+            }
+        }
+        // Blood dries and the rain takes it.
+        self.flecken.retain_mut(|(d, alter)| {
+            *alter += dt * tempo;
+            if *alter > 150. {
+                d.set_albedo_mix(((240. - *alter) / 90.).max(0.));
+            }
+            let bleibt = *alter < 240.;
+            if !bleibt {
+                d.queue_free();
+            }
+            bleibt
+        });
+    }
+    /// A stain on the ground; under the fallen a large one.
+    pub fn klecks(&mut self, o: regeln::Ort, gross: f32, welt: &Welt) {
+        if !self.blut {
+            return;
+        }
+        if self.flecken.len() > 40 {
+            self.flecken.remove(0).0.queue_free();
+        }
+        let mut d = Decal::new_alloc();
+        d.set_texture(decal::DecalTexture::ALBEDO, &self.fleck);
+        d.set_modulate(Color::from_rgb(0.3, 0.012, 0.01));
+        d.set_size(Vector3::new(gross, 0.8, gross));
+        d.set_position(Vector3::new(o[0], welt.land.y(o), o[1]));
+        d.set_rotation(Vector3::new(0., self.z() * 6.28, 0.));
+        d.set_enable_distance_fade(true);
+        d.set_distance_fade_begin(55.);
+        self.wurzel.add_child(&d);
+        self.flecken.push((d, 0.));
+    }
+}
+/// An uneven stain with drops around it.
+fn fleckbild() -> Gd<ImageTexture> {
+    let n = 96usize;
+    let mut d = PackedByteArray::new();
+    d.resize(n * n * 4);
+    let tropfen: Vec<(f32, f32, f32)> = (0..16)
+        .map(|i| {
+            let (w, r) = (i as f32 * 2.4, 0.5 + 0.38 * ((i * 7 % 11) as f32 / 11.));
+            (r * w.sin(), r * w.cos(), 0.025 + 0.045 * ((i * 5 % 7) as f32 / 7.))
+        })
+        .collect();
+    for (i, p) in d.as_mut_slice().chunks_exact_mut(4).enumerate() {
+        let (x, y) = ((i % n) as f32 / 47.5 - 1., (i / n) as f32 / 47.5 - 1.);
+        let w = x.atan2(y);
+        let rand = 0.44 + 0.07 * (w * 3. + 1.).sin() + 0.05 * (w * 7.).cos() + 0.03 * (w * 13. + 2.).sin();
+        let mut a = ((rand - x.hypot(y)) / 0.05).clamp(0., 1.);
+        for t in &tropfen {
+            a = a.max(((t.2 - (x - t.0).hypot(y - t.1)) / 0.02).clamp(0., 1.));
+        }
+        p.copy_from_slice(&[255, 255, 255, (235. * a) as u8]);
+    }
+    let mut b = Image::create_from_data(n as i32, n as i32, false, image::Format::RGBA8, &d).unwrap();
+    b.generate_mipmaps();
+    ImageTexture::create_from_image(&b).unwrap()
+}

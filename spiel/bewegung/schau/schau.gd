@@ -4,6 +4,7 @@ var pfad := ProjectSettings.globalize_path("res://ausgabe/daten/")
 var aus := ProjectSettings.globalize_path("res://ausgabe/")
 var kamera := Camera3D.new()
 var leute: Node
+var tiere: Node
 var werkzeug: Node
 var daten: Dictionary
 
@@ -31,6 +32,7 @@ func licht(ort: Vector3, staerke: float, farbe: Color, schatten: bool) -> void:
 func _initialize() -> void:
   if not OS.get_environment("FIGUR").is_empty(): aus += OS.get_environment("FIGUR")+"/"
   daten = JSON.parse_string(FileAccess.get_file_as_string(pfad+"clips.json")).clips
+  daten.merge(JSON.parse_string(FileAccess.get_file_as_string(pfad+"tiere.json")).clips)
   leute = einlesen("leute")
   werkzeug = einlesen("geraete")
   kamera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -46,7 +48,7 @@ func _initialize() -> void:
   licht(Vector3(-2,3,-3),1.55,Color(1,.91,.7),false)
   var boden := MeshInstance3D.new()
   boden.mesh = PlaneMesh.new()
-  boden.mesh.size = Vector2(140,140)
+  boden.mesh.size = Vector2(200,200)
   boden.material_override = StandardMaterial3D.new()
   boden.material_override.albedo_color = Color(.285,.305,.278)
   root.add_child(boden)
@@ -54,20 +56,25 @@ func _initialize() -> void:
 
 func reihe() -> void:
   for name in OS.get_cmdline_user_args():
-    if not name in daten:
+    if not name.get_slice("_mit_",0) in daten:
       push_error("Unbekannter Clip "+name)
       quit(1)
       return
     await zeigen(name)
+  if tiere: tiere.free()
   leute.free()
   werkzeug.free()
   quit()
 
-func zeigen(name: String) -> void:
+func zeigen(titel: String) -> void:
+  var name := titel.get_slice("_mit_",0)
+  var gegner := titel.get_slice("_mit_",1) if "_mit_" in titel else ""
   var clip: Dictionary = daten[name]
   var art := name.get_slice("_",0)
   var typ := OS.get_environment("FIGUR")
-  if typ.is_empty(): typ = "0_0"
+  var tier := art not in ["mann","frau","kind"]
+  if tier and not tiere: tiere=einlesen("tiere")
+  if typ.is_empty(): typ = "_0" if tier else "0_0"
   var ziel := art + typ
   var groesse := 2.04
   if art=="kind": groesse = 1.53
@@ -80,9 +87,18 @@ func zeigen(name: String) -> void:
   if "sturz" in name: groesse=2.53
   if clip.geraet=="schwert": groesse=2.92
   if "schmieden" in name: groesse=2.58
+  if "schuss" in name: groesse=2.54
+  if "stoss" in name: groesse=3.21
+  if "jubeln" in name: groesse*=1.13
   if "winken" in name or "tanzen" in name: groesse*=1.08
+  if tier:
+    groesse = {"hund":1.55,"katze":1.08,"schaf":1.90,"schwein":1.84,"ochse":3.64,"reh":2.36,"huhn":.82,"kraehe":1.27}[art]
+    if "auffliegen" in name: groesse=1.48
   kamera.size = groesse
   kamera.position.y = (.73 if "liegen" in name else groesse*.47+.35)
+  if tier:
+    kamera.position.y = groesse*(.45 if "flieg" in name else .30)+.35
+    if name=="kraehe_fliegen": kamera.position.y = 1.31
   var varianten: Array = []
   var aufnahme := Node3D.new()
   root.add_child(aufnahme)
@@ -95,49 +111,54 @@ func zeigen(name: String) -> void:
       if "angeln" in name: achse.position.x -= .98
       elif "sturz" in name: achse.position.x += .64 if name.ends_with("_2") else -.64
       elif clip.geraet=="schwert" or "schmieden" in name: achse.position.x -= .49
+      elif "stoss" in name: achse.position.x-=.55
       elif "saegen" in name: achse.position.x -= .46
       elif "schulter" in name: achse.position.x += .025
       elif "liegen" not in name and "schulter" not in name: achse.position.x -= .215
-    platz(achse,name,seite,{"mann":1.0,"frau":.89,"kind":.665}[art])
-    var szene := leute.duplicate()
-    achse.add_child(szene)
-    var skelett: Skeleton3D
-    for figur in szene.find_children("*","MeshInstance3D",true,false):
-      figur.visible = figur.name==ziel
-      if figur.visible: skelett = figur.get_node(figur.skeleton)
-    if not skelett:
-      szene.print_tree_pretty()
-      push_error("Figur fehlt "+ziel)
-      quit(1)
-      return
-    var spieler: AnimationPlayer = szene.find_children("*","AnimationPlayer",true,false)[0]
-    spieler.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-    spieler.play(name)
-    var geraete := []
-    for teil in [clip,clip.get("zusatz")]:
-      if not teil or not teil.geraet: continue
-      var geraet: Node3D = werkzeug.find_child(teil.geraet,true,false).duplicate()
-      achse.add_child(geraet)
-      var index := skelett.find_bone(teil.knochen)
-      var ort: Array = teil.ort
-      var q: Array = teil.drehung
-      var lage := Transform3D(Basis(Quaternion(q[0],q[1],q[2],q[3])),Vector3(ort[0],ort[1],ort[2]))
-      geraete.append([geraet,index,lage])
-    varianten.append([spieler,skelett,geraete])
+    if tier:
+      achse.position.x = (.44 if seite else -.44)*groesse
+      if seite: achse.position.x -= {"katze":-.075,"ochse":.316,"schwein":.112,"schaf":.11,"reh":.181}.get(art,0.)
+    else: platz(achse,name,seite,{"mann":1.0,"frau":.89,"kind":.665}[art])
+    if gegner:
+      achse.rotation.y=PI/2 if seite else -1.02
+      achse.position.x=(.44 if seite else -.44)*groesse
+      for q in [1,-1]:
+        var ort := Node3D.new()
+        achse.add_child(ort)
+        ort.position.z=-q*.675
+        ort.rotation.y=PI if q<0 else 0
+        var typname := art+("_wache_0" if q==1 else "_raeuber_0") if art=="mann" else art+"0_0"
+        varianten.append(figur(ort,typname,name if q==1 else art+"_"+gegner,false))
+    else:
+      varianten.append(figur(achse,ziel,name,tier))
   var bilder := 10 if OS.get_environment("BOGEN")=="1" else roundi(clip.dauer*30)
-  DirAccess.make_dir_recursive_absolute(aus + name)
+  DirAccess.make_dir_recursive_absolute(aus + titel)
   for i in bilder:
     var zeit: float = clip.dauer*i/(bilder if clip.schleife else bilder-1)
     for treffer in clip.treffer:
       if roundi(treffer/clip.dauer*bilder)==i: zeit=treffer
     for v in varianten:
-      v[0].seek(zeit,true)
+      v[0].seek(minf(zeit,v[0].current_animation_length),true)
       for g in v[2]:
         g[0].transform = v[1].get_bone_global_pose(g[1])*g[2]
+      if clip.geraet=="pfeil":
+        var pfeil: Node3D=v[2][0][0]
+        var bogen: Node3D=v[2][1][0]
+        var ende:=bogen.position+Vector3(0,.05,-.193)
+        var los:=smoothstep(1.51,1.569,zeit)
+        var nocke:=pfeil.position.lerp(ende,los)
+        pfeil.position=nocke+Vector3.BACK*maxf(0,zeit-1.569)*15.
+        pfeil.visible=zeit<1.639
+        for j in 2:
+          var sehne: MeshInstance3D=v[3][j]
+          var punkt:=bogen.position+Vector3(0,.67*(2*j-1),-.193)
+          sehne.position=(punkt+nocke)*.5
+          sehne.quaternion=Quaternion(Vector3.UP,(punkt-nocke).normalized())
+          sehne.scale.y=punkt.distance_to(nocke)
     await RenderingServer.frame_post_draw
-    root.get_texture().get_image().save_jpg(aus+name+"/%04d.jpg"%i,.96)
+    root.get_texture().get_image().save_jpg(aus+titel+"/%04d.jpg"%i,.96)
   aufnahme.free()
-  print(name," ",bilder," Bilder")
+  print(titel," ",bilder," Bilder")
 
 func holz(achse: Node3D, ort: Vector3, mass: Vector3, rund=false) -> MeshInstance3D:
   var teil := MeshInstance3D.new()
@@ -187,3 +208,38 @@ func platz(achse: Node3D, name: String, seite: bool, m: float) -> void:
   if "schmieden" in name:
     holz(achse,Vector3(0,.318,1),Vector3(.215,.636,0),true)
     holz(achse,Vector3(0,.693,1),Vector3(.47,.114,.217)).material_override.albedo_color=Color(.28,.29,.29)
+
+  if "klopfen" in name and seite:
+    holz(achse,Vector3(-.165,.91,.647)*m,Vector3(.302,1.82,.044)*m)
+
+func figur(achse: Node3D,ziel: String,name: String,tier: bool) -> Array:
+    var clip: Dictionary=daten[name]
+    var szene := tiere.duplicate() if tier else leute.duplicate()
+    achse.add_child(szene)
+    var skelett: Skeleton3D
+    for figur in szene.find_children("*","MeshInstance3D",true,false):
+      figur.visible = figur.name==ziel
+      if figur.visible: skelett = figur.get_node(figur.skeleton)
+    if not skelett:
+      szene.print_tree_pretty()
+      push_error("Figur fehlt "+ziel)
+      quit(1)
+      return []
+    var spieler: AnimationPlayer = szene.find_children("*","AnimationPlayer",true,false)[0]
+    spieler.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+    spieler.play(name)
+    var geraete := []
+    for teil in [clip,clip.get("zusatz")]:
+      if not teil or not teil.geraet: continue
+      var geraet: Node3D = werkzeug.find_child(teil.geraet,true,false).duplicate()
+      achse.add_child(geraet)
+      var index := skelett.find_bone(teil.knochen)
+      var ort: Array = teil.ort
+      var q: Array = teil.drehung
+      var lage := Transform3D(Basis(Quaternion(q[0],q[1],q[2],q[3])),Vector3(ort[0],ort[1],ort[2]))
+      geraete.append([geraet,index,lage])
+    var sehne: Array=[]
+    if clip.geraet=="pfeil":
+      for j in 2:
+        sehne.append(holz(achse,Vector3.ZERO,Vector3(.004,1.,.004)))
+    return [spieler,skelett,geraete,sehne]

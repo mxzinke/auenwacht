@@ -1,0 +1,194 @@
+//! What stands around the houses: fences, sheds, wood stacks, the well.
+//! It is in the way like everything else, so the rules know it.
+use crate::bauen::{Art, Art::*, Bau};
+use crate::{Land, N, Ort, Welt, abstand};
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Zeug {
+    Brunnen,
+    Flechtzaun,
+    Lattenzaun,
+    Bank,
+    Holzstoss,
+    Huehnerstall,
+    Hundehuette,
+    Waescheleine,
+    Bienenkorb,
+    Fass,
+    Kiste,
+    Heuhaufen,
+    Laterne,
+    Wegweiser,
+    Kapellchen,
+}
+use Zeug::*;
+impl Zeug {
+    /// Width and depth on the ground.
+    pub fn mass(self) -> [f32; 2] {
+        match self {
+            Brunnen => [2.5, 2.5],
+            Flechtzaun | Lattenzaun => [2., 0.22],
+            Bank => [1.95, 0.53],
+            Holzstoss => [2.1, 0.85],
+            Huehnerstall => [2.4, 2.3],
+            Hundehuette => [1.2, 1.5],
+            Waescheleine => [4.6, 0.7],
+            Bienenkorb => [0.9, 0.9],
+            Fass => [0.87, 0.87],
+            Kiste => [0.94, 0.73],
+            Heuhaufen => [1.8, 1.8],
+            Laterne => [0.5, 0.5],
+            Wegweiser => [0.6, 0.6],
+            Kapellchen => [2.5, 2.5],
+        }
+    }
+}
+#[derive(Clone, Copy, Debug)]
+pub struct Stueck {
+    pub was: Zeug,
+    pub ort: Ort,
+    pub dreh: f32,
+}
+impl Stueck {
+    pub fn drin(&self, p: Ort, rand: f32) -> bool {
+        let (s, c) = self.dreh.sin_cos();
+        let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
+        let m = self.was.mass();
+        (d[0] * c - d[1] * s).abs() <= m[0] / 2. + rand && (d[0] * s + d[1] * c).abs() <= m[1] / 2. + rand
+    }
+}
+/// Half the garden of a house, along the wall and away from it.
+pub const BEET: [f32; 2] = [2.1, 3.3];
+/// The square where everybody passes.
+pub const PLATZ: Ort = [-1., -5.];
+
+impl Bau {
+    /// Is a point in the garden of this house?
+    pub fn im_garten(&self, p: Ort, rand: f32) -> bool {
+        let m = self.garten([0., 0.]);
+        let (s, c) = self.dreh.sin_cos();
+        let d = [p[0] - m[0], p[1] - m[1]];
+        self.art == Wohnhaus && (d[0] * c - d[1] * s).abs() <= BEET[0] + rand && (d[0] * s + d[1] * c).abs() <= BEET[1] + rand
+    }
+}
+impl Welt {
+    /// Is there room for the garden on the side the house has it?
+    pub(crate) fn garten_passt(&self, b: &Bau) -> bool {
+        [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5), (0., 0.), (0.5, 0.), (-0.5, 0.)].into_iter().all(|(x, z)| {
+            let p = b.garten([x, z]);
+            Land::feld(p).is_some()
+                && self.land.y(p) > 0.25
+                && !self.land.ist_fels(p)
+                && !self.land.belag[Land::feld(p).unwrap()]
+                && !self.bauten.iter().any(|h| h.id != b.id && (h.drin(p, 0.5) || h.im_garten(p, 0.2)))
+        })
+    }
+    /// Everything that stands around a finished house.
+    pub fn hof(&self, b: &Bau) -> Vec<Stueck> {
+        let mut v = vec![];
+        if !b.fertig() {
+            return v;
+        }
+        let m = b.art.plan().mass;
+        let (w, t) = (m[0] / 2., m[1] / 2.);
+        // The side without a garden.
+        let l = if b.saat % 2 == 0 { -1. } else { 1. };
+        let mut her = |was: Zeug, x: f32, z: f32, dreh: f32| v.push(Stueck { was, ort: b.welt([x, z]), dreh: b.dreh + dreh });
+        const QUER: f32 = std::f32::consts::FRAC_PI_2;
+        let nr = b.saat / 7;
+        match b.art {
+            Wohnhaus => {
+                let g = -l * (w + 2.6);
+                let zaun = if nr % 2 == 0 { Flechtzaun } else { Lattenzaun };
+                for k in 0..3 {
+                    her(zaun, g - l * BEET[0], -2.2 + 2.2 * k as f32, QUER);
+                }
+                for k in 0..2 {
+                    her(zaun, g + (k as f32 - 0.5) * 2., -BEET[1], 0.);
+                }
+                // The gate stays open towards the street.
+                her(zaun, g - l * 1.1, BEET[1], 0.);
+                her(Holzstoss, l * (w + 0.55), -0.6, QUER);
+                match nr % 4 {
+                    0 | 2 => her(Huehnerstall, l * 0.6, -t - 1.9, std::f32::consts::PI),
+                    1 => her(Waescheleine, 0., -t - 1.6, 0.),
+                    _ => her(Bienenkorb, g - l * 1.3, -BEET[1] + 0.8, 0.),
+                }
+                if b.id % 5 == 1 {
+                    her(Hundehuette, l * (w + 0.9), t - 0.9, l * QUER);
+                }
+                if nr % 3 == 0 {
+                    her(Fass, l * (w + 0.5), t - 0.4 - (b.id % 5 == 1) as u8 as f32 * 1.8, 0.);
+                }
+            }
+            Bauernhof => {
+                her(Heuhaufen, w + 1.3, -1.6, 0.);
+                her(Heuhaufen, w + 1.5, 0.6, 0.);
+                her(Huehnerstall, -w - 1.6, -t + 1.6, -QUER);
+                her(Hundehuette, -w - 0.9, t - 0.8, -QUER);
+                her(Holzstoss, -w - 0.6, 0.4, QUER);
+            }
+            Forsthuette => {
+                her(Holzstoss, w + 0.55, -0.9, QUER);
+                her(Holzstoss, w + 0.55, 1.3, QUER);
+                her(Fass, -w - 0.55, t - 0.6, 0.);
+            }
+            Lager => {
+                her(Kiste, w + 0.6, t - 0.8, 0.2);
+                her(Kiste, w + 0.7, t - 1.9, -0.1);
+                her(Fass, w + 0.6, 0.2, 0.);
+            }
+            Taverne => {
+                her(Bank, -w + 1.2, t + 0.5, 0.);
+                her(Fass, w + 0.55, t - 0.6, 0.);
+                her(Fass, w + 0.55, t - 1.6, 0.);
+                her(Laterne, -w - 0.3, t + 0.7, 0.);
+            }
+            Handwerkerhaus | Berghuette | Uferhaus => {
+                her(Kiste, w + 0.6, t - 0.9, 0.1);
+                her(Holzstoss, -w - 0.55, 0., QUER);
+                her(Bank, -w + 1.2, t + 0.36, 0.);
+            }
+            Burg => {
+                v.push(Stueck { was: Brunnen, ort: PLATZ, dreh: 0.4 });
+                v.push(Stueck { was: Laterne, ort: [PLATZ[0] + 2.6, PLATZ[1] + 1.6], dreh: 0.9 });
+                v.push(Stueck { was: Kapellchen, ort: b.welt([-6.5, -21.5]), dreh: b.dreh - QUER });
+                let o = [-34., 74.];
+                v.push(Stueck { was: Wegweiser, ort: [o[0] + 2.4, o[1] - 1.], dreh: 0.5 });
+            }
+            _ => {}
+        }
+        // Nothing stands in another house, in the water or in front of a door.
+        v.retain(|s| {
+            let m = s.was.mass();
+            self.land.y(s.ort) > 0.2
+                && !self.land.ist_fels(s.ort)
+                && Land::feld(s.ort).is_some_and(|f| !self.land.belag[f])
+                && self.bauten.iter().all(|h| {
+                    h.id == b.id || !h.drin(s.ort, m[0].max(m[1]) / 2. + 0.2) && !h.im_garten(s.ort, m[1] / 2. + 0.1) && (h.art == Weg || abstand(h.tuer(), s.ort) > m[0].max(m[1]) / 2. + 0.8)
+                })
+        });
+        v
+    }
+    /// Takes the fields away on which something of a yard stands.
+    pub(crate) fn hofwaende(&self, w: &mut [bool]) {
+        for b in &self.bauten {
+            for s in self.hof(b) {
+                let m = s.was.mass();
+                let r = (m[0].max(m[1]) / 2. + 1.5) as i32;
+                let (x, z) = (s.ort[0].floor(), s.ort[1].floor());
+                for k in 0..(2 * r + 1).pow(2) {
+                    let p = [x + (k % (2 * r + 1) - r) as f32 + 0.5, z + (k / (2 * r + 1) - r) as f32 + 0.5];
+                    if let Some(f) = Land::feld(p).filter(|&f| s.drin(Land::ort(f), 0.36)) {
+                        w[f] = true;
+                    }
+                }
+            }
+        }
+        debug_assert!(w.len() == N * N);
+    }
+    /// Would a new house stand in a garden, on the square or on a yard?
+    pub(crate) fn im_weg(&self, art: Art, p: Ort) -> bool {
+        abstand(p, PLATZ) < if art == Weg { 1.4 } else { 3.2 } || self.bauten.iter().any(|b| b.im_garten(p, 0.3))
+    }
+}

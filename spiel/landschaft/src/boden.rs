@@ -1,15 +1,17 @@
 use crate::{Belag, Flaeche, netz::Netz, stoff};
 use godot::classes::{Image, ImageTexture, MeshInstance3D, ShaderMaterial, geometry_instance_3d::ShadowCastingSetting, image::Format};
 use godot::prelude::*;
-use regeln::{Land, N};
+use regeln::{Land, N, Ware, Welt, land::rauschen};
 
 const R: usize = 4;
 const B: usize = N * R;
 pub struct Boden {
     stand: u32,
+    vorrat: Vec<u16>,
     schatten: Vec<u8>,
     daten: Vec<u8>,
     wege: Gd<ImageTexture>,
+    ufer: Gd<ImageTexture>,
     grund: Gd<ImageTexture>,
 }
 fn bild(b: usize, daten: &[u8]) -> Gd<Image> {
@@ -17,15 +19,18 @@ fn bild(b: usize, daten: &[u8]) -> Gd<Image> {
 }
 
 impl Boden {
-    pub fn neu(eltern: &mut Gd<Node3D>, land: &Land) -> Self {
+    pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt) -> Self {
+        let land = &welt.land;
         let daten = vec![0; N * N * 4];
         let wege = ImageTexture::create_from_image(&bild(N, &daten)).unwrap();
+        let ufer = ImageTexture::create_from_image(&bild(N, &daten)).unwrap();
         let grund = ImageTexture::create_from_image(&bild(B, &vec![0; B * B * 4])).unwrap();
-        let mut s = Self { stand: 0, schatten: vec![0; B * B * 4], daten, wege, grund };
-        s.zeige(land, true);
-        let mut erde = stoff("boden", &["wiese", "erde", "kies", "pflaster", "windbild"]);
+        let mut s = Self { stand: 0, vorrat: vec![], schatten: vec![0; B * B * 4], daten, wege, ufer, grund };
+        s.zeige(welt, true);
+        let mut erde = stoff("boden", &["wiese", "erde", "kies", "pflaster", "windbild", "streu"]);
         s.binde(&mut erde);
-        let see = stoff("wasser", &["windbild"]);
+        let mut see = stoff("wasser", &["windbild", "kies"]);
+        see.set_shader_parameter("ufer", &s.ufer.to_variant());
         for j in (0..N).step_by(16) {
             for i in (0..N).step_by(16) {
                 let mut boden = Netz::default();
@@ -62,12 +67,47 @@ impl Boden {
     }
     pub fn binde(&self, m: &mut Gd<ShaderMaterial>) {
         m.set_shader_parameter("wege", &self.wege.to_variant());
+        m.set_shader_parameter("erze", &self.ufer.to_variant());
         m.set_shader_parameter("grund", &self.grund.to_variant());
     }
-    pub fn zeige(&mut self, land: &Land, gerodet: bool) {
-        if land.stand == self.stand && !gerodet {
-            return;
+    pub fn zeige(&mut self, welt: &Welt, gerodet: bool) {
+        let land = &welt.land;
+        let vorrat = welt.adern.iter().map(|a| a.menge);
+        let schurf = !self.vorrat.iter().copied().eq(vorrat.clone());
+        if schurf || gerodet || self.stand != land.stand {
+            self.aktualisiere(land, gerodet);
         }
+        if schurf || gerodet {
+            self.vorrat.clear();
+            self.vorrat.extend(vorrat);
+            // Red and blue carry the heights and crowns reflected in the lake.
+            let mut ufer = self.daten.clone();
+            for (i, p) in ufer.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                p[0] = ((land.y(Land::ort(i)) + 1.) * 32.) as u8;
+                p[1] = 0;
+                p[3] = 0;
+            }
+            for a in &welt.adern {
+                let kanal = match a.was {
+                    Ware::Eisen => 1,
+                    Ware::Kohle => 3,
+                    _ => continue,
+                };
+                let [x, z] = a.ort.map(|v| v + 127.5);
+                let radius = 6. + 3. * (a.menge as f32 / 160.).min(1.);
+                let kraft = (a.menge as f32 / 32.).min(1.).sqrt();
+                for j in (z - radius) as usize..=((z + radius) as usize).min(N - 1) {
+                    for i in (x - radius) as usize..=((x + radius) as usize).min(N - 1) {
+                        let d = (i as f32 - x).hypot(j as f32 - z) / radius;
+                        let k = rauschen(i as f32 * 0.39, j as f32 * 0.39, 32971);
+                        ufer[(j * N + i) * 4 + kanal] = ((1.1 - d + (k - 0.52) * 0.64) * kraft * 306.) as u8;
+                    }
+                }
+            }
+            self.ufer.update(&bild(N, &ufer));
+        }
+    }
+    fn aktualisiere(&mut self, land: &Land, gerodet: bool) {
         self.stand = land.stand;
         for (i, p) in self.daten.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             // A softer transverse profile leaves room for the two wheel ruts.

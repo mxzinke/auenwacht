@@ -123,7 +123,7 @@ impl Welt {
         let wer = if gast == Tuchhaendlerin { Wer::Frau } else { Wer::Mann };
         let m = self.mensch(gast.name(), wer, 0, Rolle::Haendler(id), ort, 200 + gast as u8);
         if let Some(m) = self.leute.iter_mut().find(|x| x.id == m) {
-            m.fuhre = crate::leute::Fuhre::Karre;
+            m.fuhre = crate::leute::Fuhre::Ochse;
         }
         self.melde(Was::Haendler(gast.name().into()), ort);
     }
@@ -155,7 +155,7 @@ impl Welt {
             self.haendler[i].da = true;
         }
         self.kaufen_lassen(i);
-        let was = [Haltung::Reden, Haltung::Stehen, Haltung::Winken][self.zufall.unter(3)];
+        let was = [Haltung::Reden, Haltung::Stehen, Haltung::Rufen][self.zufall.unter(3)];
         p.push_back(Tun::Tu(was, 9., Wirkung::Nichts));
         p
     }

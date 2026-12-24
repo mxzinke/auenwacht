@@ -1,0 +1,467 @@
+use super::*;
+use Zier::*;
+use std::f32::consts::PI;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub enum Zier {
+    Brunnen,
+    Zaun,
+    Flechtzaun,
+    Lattenzaun,
+    Gatter,
+    Fass,
+    Kiste,
+    Heuhaufen,
+    Holzstoss,
+    Bank,
+    Waescheleine,
+    Bienenkorb,
+    Handkarren,
+    Ochsenkarren,
+    Haendlerwagen,
+    Ruderboot,
+    Grabkreuz,
+    Laterne,
+    Wegweiser,
+    Kapellchen,
+    Bildstock,
+    Hundehuette,
+    Huehnerstall,
+    Marktstand,
+}
+impl Zier {
+    pub const ALLE: [Self; 24] = [
+        Brunnen,
+        Zaun,
+        Flechtzaun,
+        Lattenzaun,
+        Gatter,
+        Fass,
+        Kiste,
+        Heuhaufen,
+        Holzstoss,
+        Bank,
+        Waescheleine,
+        Bienenkorb,
+        Handkarren,
+        Ochsenkarren,
+        Haendlerwagen,
+        Ruderboot,
+        Grabkreuz,
+        Laterne,
+        Wegweiser,
+        Kapellchen,
+        Bildstock,
+        Hundehuette,
+        Huehnerstall,
+        Marktstand,
+    ];
+}
+
+pub fn ziere(art: Zier, saat: u64) -> Bau {
+    let mass = match art {
+        Brunnen => [2.5, 2.5],
+        Zaun | Lattenzaun | Flechtzaun | Gatter => [2., 0.22],
+        Fass => [0.87, 0.87],
+        Kiste => [0.94, 0.727],
+        Heuhaufen => [1.82, 1.82],
+        Holzstoss => [2.11, 0.853],
+        Bank => [1.956, 0.528],
+        Waescheleine => [4.64, 0.684],
+        Bienenkorb => [0.909, 0.909],
+        Handkarren => [1.53, 3.09],
+        Ochsenkarren | Haendlerwagen => [2.1, 4.863],
+        Ruderboot => [1.627, 4.664],
+        Grabkreuz => [0.842, 0.392],
+        Laterne => [0.486, 0.876],
+        Wegweiser => [1.63, 0.592],
+        Kapellchen => [2.478, 2.47],
+        Bildstock => [0.869, 0.74],
+        Hundehuette => [1.197, 1.52],
+        Huehnerstall => [2.456, 2.329],
+        Marktstand => [3.126, 2.01],
+    };
+    modell(mass, Los(saat), |w, bau| {
+        let o = X * 0.;
+        let farbe = [OXID, BLAU, STROH][(saat % 3) as usize];
+        match art {
+            Brunnen => dorf::brunnen(w),
+            Zaun | Flechtzaun | Lattenzaun | Gatter => land::zaun(w, 2., art == Flechtzaun || art == Zaun && saat % 2 == 1, art == Gatter),
+            Fass => land::fass(w, o, 0.426, 1.04),
+            Kiste => {
+                w.block(0.274, Brett, HOLZ, Y * 0.319, V(0.834, 0.634, 0.627));
+                if w.nah {
+                    for r in [-1., 1.] {
+                        for j in [-1., 1.] {
+                            w.pfahl(0.416, V(r * 0.418, 0., j * 0.312), 0.643, 0.087);
+                            w.block(0.453, Balken, EICHE, V(0., 0.317 + r * 0.264, j * 0.314), V(0.913, 0.091, 0.064));
+                            w.block(0.872, Eisen, METALL, V(r * 0.251, 0.331, j * 0.331), V(0.039, 0.669, 0.024));
+                        }
+                        w.block(0.863, Eisen, METALL, V(r * 0.251, 0.674, 0.), V(0.039, 0.019, 0.692));
+                    }
+                }
+                w.block(0.757, Brett, HOLZ, Y * 0.646, V(0.899, 0.041, 0.667));
+            }
+            Heuhaufen => dorf::heuhaufen(w, o, 0.49),
+            Holzstoss => {
+                for r in [-1., 1.] {
+                    w.pfahl(0.158, X * r * 0.992, 1.062, 0.119);
+                }
+                if w.nah {
+                    for j in 0..5 {
+                        for i in 0..9 - j % 2 {
+                            let p = V((i as f32 - 4. + (j % 2) as f32 * 0.5) * 0.202, 0.104 + j as f32 * 0.176, 0.);
+                            let l = w.los.zw(0.317, 0.414);
+                            w.rund(0.247 + j as f32 * 0.159, Balken, EICHE, p - Z * l, p + Z * l, 0.099);
+                        }
+                    }
+                } else {
+                    w.block(0.53, Brett, HOLZ, Y * 0.459, V(1.817, 0.917, 0.798));
+                }
+            }
+            Bank => {
+                for r in [-1., 1.] {
+                    w.block(0.186, Balken, EICHE, V(r * 0.706, 0.219, 0.), V(0.124, 0.438, 0.471));
+                    if w.nah {
+                        for j in [-1., 1.] {
+                            w.brett(0.372, EICHE, V(0.697 * r, 0.134, 0.172 * j), V(0.371 * r, 0.442, 0.172 * j), 0.076);
+                        }
+                        w.block(0.673, Brett, HOLZ, V(0., 0.471, r * 0.133), V(1.956, 0.094, 0.246));
+                        for j in [-1., 1.] {
+                            w.rund(0.938, Eisen, METALL, V(r * 0.712, 0.512, j * 0.124), V(r * 0.712, 0.526, j * 0.124), 0.023);
+                        }
+                    }
+                }
+                if !w.nah {
+                    w.block(0.673, Brett, HOLZ, Y * 0.47, V(1.956, 0.097, 0.519));
+                }
+            }
+            Waescheleine => waesche(w, farbe),
+            Bienenkorb => {
+                w.rund(0.13, Balken, EICHE, o, Y * 0.147, 0.45);
+                let n = if w.nah { 15 } else { 4 };
+                for j in 0..n {
+                    let a = j as f32 / n as f32;
+                    let b = (j + 1) as f32 / n as f32;
+                    let radius = |t: f32| 0.402 * (1. - t * t).sqrt();
+                    w.kranz(
+                        0.249 + a * 0.646,
+                        Tuch,
+                        STROH,
+                        Y * 0.147,
+                        &[(radius(a), a * 0.812), (radius((a + b) * 0.5) + 0.018, (a + b) * 0.406), (radius(b), b * 0.812)],
+                        if w.nah { 14 } else { 6 },
+                    );
+                }
+                w.block(0.93, Eisen, METALL, V(0., 0.259, 0.411), V(0.188, 0.068, 0.027));
+            }
+            Handkarren | Ochsenkarren | Haendlerwagen => wagen(w, bau, art),
+            Ruderboot => boot(w),
+            Grabkreuz | Bildstock | Wegweiser | Laterne => pfosten(w, bau, art),
+            Kapellchen | Hundehuette | Huehnerstall => huette(w, bau, art),
+            Marktstand => dorf::stand(w, farbe),
+        }
+        // Scale the assembly interval of a standalone prop.
+        let ende = w.netze.iter().flat_map(|n| &n.folge).copied().fold(0., f32::max);
+        for n in &mut w.netze {
+            for f in &mut n.folge {
+                *f /= ende;
+            }
+        }
+    })
+}
+
+fn pfosten(w: &mut Werk, bau: &mut Bau, art: Zier) {
+    let h = match art {
+        Wegweiser => 2.48,
+        Laterne => 2.91,
+        Bildstock => 1.573,
+        _ => 1.36,
+    };
+    let p = Y * h;
+    w.pfahl(0.264, -Y * 0.23, h + 0.23, 0.137);
+    if w.nah {
+        w.kranz(0.111, Bruchstein, STEIN, X * 0., &[(0.197, -0.233), (0.191, 0.184), (0.136, 0.267), (0., 0.268)], 8);
+        for y in [0.23, h - 0.134] {
+            w.rund(0.526, Eisen, METALL, Y * y, Y * (y + 0.061), 0.112);
+        }
+    }
+    match art {
+        Grabkreuz => {
+            w.block(0.457, Balken, EICHE, p - Y * 0.409, V(0.842, 0.133, 0.147));
+            if w.nah {
+                w.block(0.743, Brett, HOLZ, p - Y * 0.409 + Z * 0.086, V(0.397, 0.193, 0.051));
+            }
+        }
+        Wegweiser => {
+            for r in [-1., 1.] {
+                let q = p - Y * (0.565 + 0.201 * r) + Z * (0.107 * r);
+                w.block(0.49, Brett, HOLZ, q + X * (0.24 * r), V(0.847, 0.27, 0.083));
+                for j in [-1., 1.] {
+                    let o = q + X * (0.663 * r) + Z * (0.041 * j);
+                    w.flaeche(0.528, Brett, HOLZ, &[o - Y * (0.135 * r * j), o + X * (r * 0.163), o + Y * (0.135 * r * j)]);
+                }
+                if w.nah {
+                    w.rund(0.833, Eisen, METALL, q - Z * 0.061, q + Z * 0.061, 0.027);
+                    for j in [-1., 1.] {
+                        w.brett(0.822, LEINEN, q + Z * 0.048 + X * 0.501 * r, q + Z * 0.048 + X * 0.397 * r + Y * (j * 0.07), 0.026);
+                    }
+                }
+            }
+        }
+        Laterne => {
+            if w.nah {
+                w.kranz(0.86, Eisen, METALL, p + Z * 0.521, &[(0.196, -0.221), (0.081, -0.1), (0., -0.099)], 8);
+                for i in 0..6 {
+                    let m = p + V(0., -0.604 + i as f32 * 0.066, 0.452);
+                    w.rund(0.967, Eisen, METALL, m, m + Y * 0.035, 0.057);
+                }
+            }
+            w.block(0.41, Balken, EICHE, p - Y * 0.123 + Z * 0.19, V(0.119, 0.133, 0.913));
+            if w.nah {
+                w.brett(0.437, EICHE, p - Y * 0.633, p - Y * 0.114 + Z * 0.417, 0.083);
+            }
+            dorf::lampe(w, bau, p - Y * 0.431 + Z * 0.521);
+        }
+        _ => {
+            w.block(0.607, Putz, KALK, p + Y * 0.456, V(0.747, 0.956, 0.453));
+            for r in [-1., 1.] {
+                w.balken(0.796, Schindel, SCHIEFER, p + Y * 1.371, p + V(0.514 * r, 0.854, 0.), 0.106, 0.681);
+            }
+            w.block(0.888, Balken, HOLZ, p + Y * 0.481 + Z * 0.264, V(0.076, 0.693, 0.085));
+            w.block(0.888, Balken, HOLZ, p + Y * 0.59 + Z * 0.264, V(0.422, 0.061, 0.087));
+            if w.nah {
+                for j in 0..16 {
+                    let a = j as f32 * PI / 8.;
+                    let q = p + V(a.cos() * 0.271, 0.535 + a.sin() * 0.271, 0.244);
+                    w.rund(0.803, Tuch, STROH, q, q + Z * 0.027, 0.036);
+                }
+            }
+        }
+    }
+}
+fn waesche(w: &mut Werk, farbe: V) {
+    for r in [-1., 1.] {
+        w.pfahl(0.246, X * (2.248 * r), 2.406, 0.117);
+    }
+    let leine = |x: f32| V(x, 2.069 + 0.051 * x * x, 0.);
+    let n = if w.nah { 24 } else { 4 };
+    for j in 0..n {
+        let x = 4.5 * j as f32 / n as f32 - 2.25;
+        w.brett(0.35, HOLZ, leine(x), leine(x + 4.5 / n as f32), 0.02);
+    }
+    for j in 0..5 {
+        let x = (j as f32 - 2.) * 0.831;
+        let h = w.los.zw(0.66, 1.293);
+        let c = if j % 2 == 0 { LEINEN } else { farbe };
+        let n = if w.nah { 12 } else { 1 };
+        for i in 0..n {
+            let punkt = |i: i32| {
+                let a = i as f32 / n as f32;
+                let p = leine(x + 0.697 * (a - 0.5));
+                (p, p + V(0.087, -h, 0.155 + 0.057 * (a * 16.).cos()))
+            };
+            let (a, b) = punkt(i);
+            let (d, e) = punkt(i + 1);
+            for q in [[a, b, e], [a, e, d], [a, e, b], [a, d, e]] {
+                w.flaeche(0.503 + j as f32 * 0.103, Tuch, c, &q);
+            }
+        }
+        if w.nah {
+            for r in [-1., 1.] {
+                w.block(0.944, Balken, HOLZ, leine(x + 0.267 * r), V(0.042, 0.144, 0.056));
+            }
+        }
+    }
+}
+fn wagen(w: &mut Werk, bau: &mut Bau, art: Zier) {
+    let hand = art == Handkarren;
+    let r = if hand { 0.389 } else { 0.562 };
+    let x = if hand { 0.529 } else { 0.796 };
+    let t = if hand { 0.684 } else { 1.473 };
+    let z = if hand { -0.725 } else { -0.851 };
+    let m = V(0., r + 0.156, z);
+    for j in if hand { &[0.][..] } else { &[-0.967, 0.967] } {
+        let p = V(0., r, z + j);
+        w.dreh(bau, p, X, |w| {
+            w.rund(0.18, Balken, EICHE, -X * (x + 0.234), X * (x + 0.234), 0.076);
+            for s in [-1., 1.] {
+                w.lokal(X * ((x + 0.162) * s), -Z, |w| gewerbe::rad(w, X * 0., r));
+            }
+            for n in &mut w.netze {
+                n.folge.fill(0.18);
+            }
+        });
+        if w.nah {
+            w.block(0.27, Balken, EICHE, p + Y * 0.082, V(2. * x, 0.117, 0.136));
+        }
+    }
+    w.block(0.351, Brett, HOLZ, m, V(x * 2., 0.142, t * 2.));
+    for s in [-1., 1.] {
+        let p = m + X * (x * s);
+        if !w.nah {
+            for r in [-1., 1.] {
+                w.tafel(0.54, Brett, HOLZ, p + Y * 0.391, Z * t, Y * (0.353 * r));
+                w.tafel(0.58, Brett, HOLZ, m + Y * 0.391 + Z * (s * t), X * x, Y * (0.353 * r));
+            }
+        } else {
+            for j in [-1., 1.] {
+                let q = p + Y * 0.563 + Z * (j * (t - 0.058));
+                w.rund(0.71, Eisen, METALL, q - X * 0.058, q + X * 0.058, 0.043);
+            }
+            w.brett(0.374, EICHE, p - Z * t, p + Z * t, 0.092);
+            for j in [-1., 1.] {
+                let a = p + Z * ((t - 0.058) * j);
+                w.pfahl(0.426, a, 0.823, 0.079);
+            }
+            w.block(0.58, Brett, HOLZ, m + Y * 0.371 + Z * (s * t), V(x * 2., 0.633, 0.082));
+            let n = 4;
+            for j in 0..n {
+                w.block(0.54, Brett, HOLZ * (1. - 0.067 * j as f32), p + Y * (0.067 + 0.653 * (j as f32 + 0.5) / n as f32), V(0.074, 0.62 / n as f32, 2. * t));
+            }
+        }
+        if hand {
+            w.brett(0.431, EICHE, m + V(x * s, 0., t - 0.094), V(x * s, 0.746, 1.489), 0.072);
+            w.pfahl(0.418, V(x * s, 0., z + t - 0.144), r + 0.117, 0.075);
+        }
+    }
+    if !hand {
+        w.brett(0.427, EICHE, m + Z * (t - 0.183), V(0., 0.489, 2.371), 0.134);
+    }
+    if art != Haendlerwagen {
+        return;
+    }
+    let n = if w.nah { 16 } else { 6 };
+    let punkt = |i: i32| {
+        let a = PI * i as f32 / n as f32;
+        m + V(x * 1.096 * a.cos(), 0.717 + 1.056 * a.sin(), 0.)
+    };
+    for j in 0..=4 {
+        let p = Z * (t * (j as f32 * 0.5 - 1.));
+        for i in 0..n {
+            let a = punkt(i);
+            let b = punkt(i + 1);
+            if w.nah {
+                w.brett(0.681, EICHE, a + p, b + p, 0.063);
+            }
+            if j == 4 {
+                continue;
+            }
+            let d = Z * (t * 0.5);
+            let c = if j == 0 || j == 3 { BLAU } else { LEINEN };
+            w.flaeche(0.784, Tuch, c, &[a + p, b + p, b + p + d, a + p + d]);
+            w.flaeche(0.784, Tuch, c, &[a + p + d, b + p + d, b + p, a + p]);
+        }
+    }
+}
+fn boot(w: &mut Werk) {
+    let n = if w.nah { 16 } else { 4 };
+    for r in [-1., 1.] {
+        let punkt = |j: i32, h: f32| {
+            let a = j as f32 / n as f32 * 2. - 1.;
+            V(r * (0.057 + (0.433 + h * 0.294) * (1. - a * a)), h * (0.593 + a * a * 0.283) - 0.207, a * 2.252)
+        };
+        for i in 0..n {
+            let m = if w.nah { 5 } else { 1 };
+            for j in 0..m {
+                let (a, b) = if r > 0. { (i, i + 1) } else { (i + 1, i) };
+                let p = punkt(a, j as f32 / m as f32);
+                let q = punkt(b, j as f32 / m as f32);
+                let u = punkt(a, (j + 1) as f32 / m as f32);
+                let v = punkt(b, (j + 1) as f32 / m as f32);
+                let c = HOLZ * (0.715 + 0.067 * j as f32);
+                for e in [[q, p, u], [q, u, v], [p, q, v], [p, v, u]] {
+                    w.flaeche(0.349 + j as f32 * 0.094, Brett, c, &e);
+                }
+            }
+            w.brett(0.823, EICHE, punkt(i, 1.), punkt(i + 1, 1.), 0.074);
+            let p = punkt(i, 0.);
+            let q = punkt(i + 1, 0.);
+            w.flaeche(0.217, Brett, EICHE, &[p, q, V(-q.0, q.1, q.2), V(-p.0, p.1, p.2)]);
+        }
+        if w.nah {
+            for i in 2..15 {
+                let p = punkt(i, 0.);
+                w.brett(0.746, EICHE, p - X * (0.032 * r), punkt(i, 1.) - X * (0.034 * r), 0.044);
+                w.brett(0.212, EICHE, p, p - X * p.0, 0.056);
+            }
+        }
+        let p = V(0., 0.149, 2.25 * r);
+        w.block(0.267, Balken, EICHE, p, V(0.136, 0.956, 0.123));
+        w.balken(0.931, Balken, HOLZ, V(r * 0.242, 0.26, -1.521), V(r * 0.31, 0.26, 1.474), 0.058, 0.058);
+        w.block(0.942, Brett, HOLZ, V(r * 0.31, 0.26, 1.477), V(0.204, 0.066, 0.624));
+    }
+    for j in -1..=1 {
+        w.block(0.87, Brett, HOLZ, V(0., 0.187, j as f32 * 0.916), V(if j == 0 { 1.32 } else { 1.167 }, 0.088, 0.256));
+    }
+}
+fn huette(w: &mut Werk, bau: &mut Bau, art: Zier) {
+    let [b, t] = bau.mass;
+    let kapelle = art == Kapellchen;
+    let h = match art {
+        Kapellchen => 2.997,
+        Huehnerstall => 1.697,
+        _ => 0.874,
+    };
+    let y = if art == Huehnerstall { 0.581 } else { 0. };
+    let s = if kapelle { Putz } else { Brett };
+    let c = if kapelle { KALK } else { HOLZ };
+    for r in [-1., 1.] {
+        for j in [-1., 1.] {
+            w.pfahl(0.248, V(r * (b / 2. - 0.077), -0.162, j * (t / 2. - 0.077)), h + 0.161, 0.115);
+        }
+        w.block(0.64, s, c, V(r * (b / 2. - 0.051), (h + y) / 2., 0.), V(0.097, h - y, t - 0.11));
+    }
+    w.block(if y > 0. { 0.289 } else { 0.19 }, if y > 0. { Brett } else { Bruchstein }, if y > 0. { EICHE } else { STEIN }, V(0., y, 0.), V(b, 0.185, t));
+    w.block(0.64, s, c, V(0., (h + y) / 2., -t / 2.), V(b, h - y, 0.084));
+    if w.nah {
+        for r in [-1., 1.] {
+            let x = (b / 2. - 0.044) * r;
+            for j in 0..13 {
+                let a = V(x, y + 0.036, t * (j as f32 / 13. - 0.465));
+                let c = if kapelle { STEIN } else { HOLZ * (0.77 + 0.147 * (j as f32 * 3.71).sin()) };
+                w.balken(0.662, if kapelle { Bruchstein } else { Brett }, c, a, a + Y * (if kapelle { 0.572 } else { h - y - 0.063 }), 0.122, t / 13.4);
+            }
+            w.brett(0.371, EICHE, V(x, h, -t / 2.), V(x, h, t / 2.), 0.141);
+            w.brett(0.379, EICHE, V(x, y, -t / 2.), V(x, y, t / 2.), 0.139);
+            w.block(0.378, Balken, EICHE, V(0., h, r * t / 2.), V(b, 0.107, 0.132));
+            w.brett(0.477, EICHE, V(x, h, t / 2.), V(0., h + b * 0.413, t / 2.), 0.102);
+        }
+        if !kapelle {
+            for j in 0..9 {
+                w.block(0.718, Brett, HOLZ, V((j as f32 - 4.) * b / 9., y + 0.103, 0.), V(b / 9.3, 0.041, t));
+            }
+        }
+    }
+    if !w.nah {
+        for r in [-1., 1.] {
+            let a = V(r * (b / 2. - 0.077), h, t / 2. - 0.077);
+            let d = V(0., h + b * 0.413, t / 2. - 0.077) - a;
+            w.tafel(0.477, Balken, EICHE, a + d * 0.5, d * 0.5, -Y * (r * 0.067));
+        }
+    }
+    let br = if kapelle { 0.681 } else { 0.246 };
+    let sturz = if kapelle { 2.342 } else { y + 0.627 };
+    for r in [-1., 1.] {
+        let p = V(0., 0., r * t / 2.);
+        w.flaeche(0.664, s, c, &[p + V(-r * b / 2., h, 0.), p + V(r * b / 2., h, 0.), p + Y * (h + b * 0.413)]);
+        w.block(0.649, s, c, V(r * (br + b / 2.) * 0.5, (h + y) / 2., t / 2.), V(b / 2. - br, h - y, 0.123));
+    }
+    w.block(0.664, s, c, V(0., (h + sturz) / 2., t / 2.), V(br * 2., h - sturz, 0.123));
+    dach::dach(w, b, t, h, 0.826, if kapelle { Schindel } else { Ziegel }, if kapelle { SCHIEFER } else { ROT });
+    if kapelle {
+        burg::bogen(w, V(0., 0.089, t / 2. + 0.081), 0.68, 1.656, true);
+        let p = Y * (h + b * 0.413 + 0.709);
+        w.pfahl(0.954, p - Y * 0.488, 1.123, 0.092);
+        w.block(0.962, Balken, HOLZ, p + Y * 0.251, V(0.68, 0.086, 0.081));
+        dorf::lampe(w, bau, V(-0.904, 2.068, t / 2. + 0.276));
+    } else if art == Huehnerstall {
+        let p = V(0., y + 0.083, t / 2.);
+        w.balken(0.927, Brett, HOLZ, p, V(0., 0.021, t / 2. + 1.228), 0.059, 0.508);
+        if w.nah {
+            for j in 1..=6 {
+                w.block(0.964, Balken, EICHE, p + V(0., -0.093 * j as f32, 0.177 * j as f32), V(0.516, 0.082, 0.047));
+            }
+        }
+    }
+}

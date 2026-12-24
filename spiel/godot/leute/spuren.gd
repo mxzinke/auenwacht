@@ -12,4 +12,10 @@ func _post_import(szene: Node) -> Object:
       for i in range(clip.get_track_count() - 1, -1, -1):
         if clip.track_get_path(i).get_name(0) != art:
           clip.remove_track(i)
+  for s in szene.find_children("*","Skeleton3D",true,false):
+    if s.get_bone_name(0).get_slice("_",0) in ["mann","frau","kind"]:
+      var fuss = preload("res://leute/boden.gd").new()
+      fuss.name = "Standbein"
+      s.add_child(fuss)
+      fuss.owner = szene
   return szene

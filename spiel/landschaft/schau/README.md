@@ -21,3 +21,14 @@ Hinter dem Namen folgen Zielpunkt X und Z, Entfernung in Metern, Drehung und Nei
 Die Ausgabe nennt den Grafikchip, Median und 95. Perzentil der GPU-Zeit des Viewports, Aufrufe und Dreiecke. 35 Bilder zum Aufwärmen und das Auslesen des PNGs zählen nicht mit. Die Kamera und die Spielzeit bleiben während der Messung fest. Wind, Wolken und Niederschlag bewegen sich weiter. Weitere GPU-Verbraucher beeinflussen die Messung.
 
 Die Probe nutzt Forward+, 4× MSAA und 1280 × 800. Über `GODOT` lässt sich der Pfad zur ausführbaren Godot-4.8-Datei setzen. `GROESSE=2560x1664`, `MSAA=2`, `MSAA=0` und `OHNE_SCHATTEN=1` dienen zum Vergleich. Linux braucht Xvfb und Vulkan. Auf dem Mac öffnet sich ein Fenster.
+
+## Tageslicht über vier Jahreszeiten vergleichen
+
+```sh
+mkdir -p bilder
+REIHE=1 ./bild.sh Zeiten 0 -12 47 .25 .61 12 1 1 | tee bilder/stunden.log
+```
+
+Dieser Modus hält die Kamera fest, setzt die Uhr vor jeder Aufnahme und schreibt 52 PNGs in den Ordner `bilder`. Für Frühjahr, Sommer, Herbst und Winter stehen die Tage 1, 6, 9 und 14. Die letzte Aufnahme jeder Reihe zeigt 1 Uhr des Folgetags. Der Dateiname verwendet dafür 2500. In diesem Modus ersetzen die festen Zeiten und Tage die beiden entsprechenden Argumente.
+
+Jede mit `LICHT,` beginnende Zeile enthält Ausgangstag, Uhrzeit, gemittelte Bildhelligkeit und Bildpfad. Gemessen wird der Helligkeitseindruck im fertigen sRGB-Bild als Y′ mit den Gewichten 0,2126 für Rot, 0,7152 für Grün und 0,0722 für Blau, von 0 bis 255. Die Messung schließt auch Wetter und Schneedecke ein. Der Bildabruf blockiert die GPU. Der Zeitvergleich läuft deshalb separat.

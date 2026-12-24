@@ -1,0 +1,89 @@
+//! What must hold in every village, played by a stand-in.
+#[path = "hilfe/spieler.rs"]
+mod spieler;
+use regeln::leute::Rolle;
+use regeln::*;
+
+fn schritte(w: &mut Welt, sekunden: f32, spielt: bool) {
+    for k in 0..(sekunden / SCHRITT) as usize {
+        w.schritt();
+        if spielt && k % 200 == 0 {
+            spieler::regiere(w);
+        }
+    }
+}
+/// Every load is somewhere, nothing is conjured, nobody walks through walls.
+#[test]
+fn nichts_wird_gezaubert() {
+    std::thread::scope(|s| {
+        for saat in 1..=4 {
+            s.spawn(move || {
+                let mut w = Welt::neu(saat);
+                for _ in 0..12 * 36 {
+                    schritte(&mut w, TAG / 36., true);
+                    w.bilanz().unwrap_or_else(|e| panic!("Saat {saat}, Tag {}: {e}", w.tag()));
+                    for m in w.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none()) {
+                        assert!(m.ort[0].is_finite() && m.ort[0].abs() < 128. && m.ort[1].abs() < 128., "{} ist aus der Welt gelaufen", m.name);
+                    }
+                }
+                assert!(w.dorf().count() >= 24, "Saat {saat}: nur noch {} Leute", w.dorf().count());
+            });
+        }
+    });
+}
+/// A saved village goes on exactly like the one that never stopped.
+#[test]
+fn gespeichert_ist_gespeichert() {
+    let mut a = Welt::neu(3);
+    schritte(&mut a, 1.6 * TAG, true);
+    let mut b = Welt::laden(&a.speichern()).unwrap();
+    assert_eq!(a.speichern(), b.speichern());
+    schritte(&mut a, 400., false);
+    schritte(&mut b, 400., false);
+    assert_eq!(a.leute.len(), b.leute.len());
+    assert_eq!(a.bestand(Ware::Kohl), b.bestand(Ware::Kohl));
+    b.bilanz().unwrap();
+}
+/// Whoever does nothing loses the village, slowly and visibly.
+#[test]
+fn ohne_nahrung_stirbt_das_dorf() {
+    let mut w = Welt::neu(2);
+    schritte(&mut w, 14. * TAG, false);
+    assert!(w.dorf().count() < 24, "Niemand ging oder starb");
+    assert!(w.meldungen.iter().any(|m| matches!(m.was, welt::Was::Koffer(_) | welt::Was::Krank(_) | welt::Was::Tot(..) | welt::Was::Wegzug(_))));
+    w.bilanz().unwrap();
+}
+/// A fight ends, and it ends soon.
+#[test]
+fn ein_kampf_geht_zu_ende() {
+    let mut w = Welt::neu(5);
+    let turm = w.stelle_hin(Art::Wachturm, [22., 12.], 0.);
+    let maenner: Vec<u32> = w.leute.iter().filter(|m| m.wer == Wer::Mann).take(4).map(|m| m.id).collect();
+    for m in w.leute.iter_mut().filter(|m| maenner.contains(&m.id)) {
+        (m.arbeit, m.fest, m.drin) = (Some(turm), true, None);
+        m.ort = [20., 18.];
+        m.posten = Some([20., 20.]);
+    }
+    w.ueberfall([20., 22.], 3);
+    schritte(&mut w, 260., false);
+    let uebrig = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none()).count();
+    let wachen = w.leute.iter().filter(|m| maenner.contains(&m.id) && m.tot.is_none()).count();
+    assert!(uebrig == 0 || wachen == 0, "{uebrig} Räuber und {wachen} Wachen stehen noch");
+}
+/// Every trade can be placed somewhere in every valley.
+#[test]
+fn alles_ist_baubar() {
+    for saat in 1..=6 {
+        let mut w = Welt::neu(saat);
+        w.offen = wunsch::REIHE.len() - 1;
+        for art in wunsch::REIHE.into_iter().filter(|a| *a != Art::Burg && !a.reihe() && *a != Art::Vorposten) {
+            let gut = if art.anbau() {
+                w.anbauplaetze(art).first().copied()
+            } else {
+                (0..4000).map(|k| (k as f32 * 2.399, 6. + (k as f32).sqrt() * 1.6)).map(|(a, l)| ([l * a.sin(), -10. + l * a.cos()], a)).find(|&(o, d)| w.pruefe(art, o, d).is_ok())
+            };
+            let Some((ort, dreh)) = gut else { panic!("Saat {saat}: kein Platz für {}", art.name()) };
+            w.stelle_hin(art, ort, dreh);
+        }
+    }
+}

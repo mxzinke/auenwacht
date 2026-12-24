@@ -1,0 +1,513 @@
+//! Beasts. They belong to the picture, not to the rules, but each has its reasons:
+//! hunger, rest, shyness, curiosity, and the evening that calls them home.
+use crate::formen::{lade, sicht};
+use crate::leute::Schlag;
+use godot::classes::animation::LoopMode;
+use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
+use godot::classes::*;
+use godot::prelude::*;
+use regeln::leute::{Fuhre, Haltung, Rolle, Wer};
+use regeln::{Art, Ort, Welt, abstand};
+use std::collections::HashMap;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Sorte {
+    Huhn,
+    Hund,
+    Katze,
+    Schaf,
+    Schwein,
+    Ochse,
+    Reh,
+    Kraehe,
+}
+impl Sorte {
+    const ALLE: [Sorte; 8] = [Sorte::Huhn, Sorte::Hund, Sorte::Katze, Sorte::Schaf, Sorte::Schwein, Sorte::Ochse, Sorte::Reh, Sorte::Kraehe];
+    fn name(self) -> &'static str {
+        ["huhn", "hund", "katze", "schaf", "schwein", "ochse", "reh", "kraehe"][self as usize]
+    }
+    /// Metres a second of the two ways to move, as the feet are drawn.
+    fn tempo(self) -> (f32, f32) {
+        [(0.49, 1.7), (0.75, 3.26), (0.38, 1.6), (0.76, 1.5), (0.64, 1.4), (0.94, 0.94), (1.29, 6.14), (0.72, 4.42)][self as usize]
+    }
+}
+struct Tier {
+    sorte: Sorte,
+    /// The house it belongs to, 0 for the wild ones.
+    heim: u32,
+    knoten: Gd<Node3D>,
+    spieler: Gd<AnimationPlayer>,
+    ort: Ort,
+    hoch: f32,
+    blick: f32,
+    ziel: Option<Ort>,
+    eilig: bool,
+    clip: &'static str,
+    /// Seconds until it thinks again.
+    noch: f32,
+    schreck: f32,
+    sichtbar: bool,
+    nr: u32,
+}
+pub struct Tiere {
+    wurzel: Gd<Node3D>,
+    vorlagen: HashMap<Sorte, Gd<Node3D>>,
+    herde: Vec<Tier>,
+    /// Oxen in front of a cart, by who leads them.
+    zug: HashMap<u32, Tier>,
+    los: u64,
+    gezaehlt: usize,
+    takt: f32,
+}
+impl Drop for Tiere {
+    fn drop(&mut self) {
+        for (_, k) in self.vorlagen.drain() {
+            k.free();
+        }
+    }
+}
+fn vorlagen() -> HashMap<Sorte, Gd<Node3D>> {
+    let mut aus = HashMap::new();
+    let Some(szene) = lade::<PackedScene>("res://leute/tiere.glb") else { return aus };
+    for s in Sorte::ALLE {
+        let k = szene.instantiate_as::<Node3D>();
+        for x in Sorte::ALLE {
+            if x != s {
+                if let Some(n) = k.try_get_node_as::<Node>(x.name()) {
+                    n.free();
+                }
+            }
+        }
+        for sp in k.find_children_ex("*").type_("AnimationPlayer").owned(false).done().iter_shared() {
+            let mut sp = sp.cast::<AnimationPlayer>();
+            let Some(alt) = sp.get_animation_library("") else { continue };
+            let mut neu = AnimationLibrary::new_gd();
+            for n in alt.get_animation_list().iter_shared().filter(|n| n.to_string().starts_with(s.name())) {
+                let Some(mut a) = alt.get_animation(&n).and_then(|a| a.duplicate_resource().try_cast::<Animation>().ok()) else { continue };
+                for t in (0..a.get_track_count()).rev() {
+                    if !a.track_get_path(t).to_string().starts_with(s.name()) {
+                        a.remove_track(t);
+                    }
+                }
+                a.set_loop_mode(if n.to_string().ends_with("auffliegen") { LoopMode::NONE } else { LoopMode::LINEAR });
+                let kurz = n.to_string()[s.name().len() + 1..].to_string();
+                neu.add_animation(&kurz, &a);
+            }
+            sp.remove_animation_library("");
+            sp.add_animation_library("", &neu);
+        }
+        for x in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
+            let mut x = x.cast::<MeshInstance3D>();
+            let l = x.get_name().to_string().rsplit('_').next().and_then(|l| l.parse::<usize>().ok()).unwrap_or(0);
+            let gross = matches!(s, Sorte::Ochse | Sorte::Reh | Sorte::Schaf | Sorte::Schwein);
+            let (von, bis) = if gross { [(0., 13.), (13., 40.), (40., 150.)] } else { [(0., 8.), (8., 24.), (24., 75.)] }[l.min(2)];
+            sicht(&x, von, bis);
+            if l == 0 {
+                x.set_cast_shadows_setting(Wurf::OFF);
+            }
+        }
+        // Else a copy would load the whole ark again.
+        let mut k = k;
+        k.set_scene_file_path("");
+        aus.insert(s, k);
+    }
+    aus
+}
+/// What lives at a house: the poorer the house, the fewer.
+fn soll(welt: &Welt) -> Vec<(u32, Sorte, u32)> {
+    let mut v = vec![];
+    for b in welt.bauten.iter().filter(|b| b.fertig()) {
+        let mut her = |s: Sorte, n: u32| (0..n).for_each(|i| v.push((b.id, s, i)));
+        match b.art {
+            Art::Wohnhaus if welt.haushalte.iter().any(|h| h.haus == Some(b.id)) => {
+                her(Sorte::Huhn, 2 + (b.id % 3));
+                match b.id % 5 {
+                    0 | 3 => her(Sorte::Katze, 1),
+                    1 => her(Sorte::Hund, 1),
+                    _ => {}
+                }
+            }
+            Art::Bauernhof => {
+                her(Sorte::Huhn, 5);
+                her(Sorte::Schwein, 2);
+                her(Sorte::Hund, 1);
+            }
+            Art::Weide => her(Sorte::Schaf, 6),
+            Art::Ochsenstall if welt.haende(b.id) == 0 || !welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.fuhre == Fuhre::Ochse) => her(Sorte::Ochse, 1),
+            _ => {}
+        }
+    }
+    v
+}
+impl Tiere {
+    pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
+        let mut wurzel = Node3D::new_alloc();
+        wurzel.set_name("Tiere");
+        eltern.add_child(&wurzel);
+        Self { wurzel, vorlagen: vorlagen(), herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
+    }
+    fn z(&mut self) -> f32 {
+        self.los ^= self.los << 13;
+        self.los ^= self.los >> 7;
+        self.los ^= self.los << 17;
+        (self.los >> 40) as f32 / (1u64 << 24) as f32
+    }
+    fn tier(&mut self, sorte: Sorte, heim: u32, nr: u32, ort: Ort) -> Option<Tier> {
+        let mut k = self.vorlagen.get(&sorte)?.duplicate_node();
+        let spieler = k.find_children_ex("*").type_("AnimationPlayer").owned(false).done().iter_shared().next()?.cast::<AnimationPlayer>();
+        // No two of a flock are the same size.
+        let g = 0.9 + 0.2 * self.z();
+        k.set_scale(Vector3::ONE * if sorte == Sorte::Ochse { 1. } else { g });
+        self.wurzel.add_child(&k);
+        Some(Tier {
+            sorte,
+            heim,
+            knoten: k,
+            spieler,
+            ort,
+            hoch: 0.,
+            blick: self.z() * 6.3,
+            ziel: None,
+            eilig: false,
+            clip: "",
+            noch: self.z() * 2.,
+            schreck: 0.,
+            sichtbar: true,
+            nr,
+        })
+    }
+    /// Who is missing comes out of the house, who has no house any more goes.
+    fn zaehle(&mut self, welt: &Welt) {
+        let v = soll(welt);
+        self.herde.retain(|t| {
+            let bleibt = t.heim == 0 || v.iter().any(|(h, s, n)| *h == t.heim && *s == t.sorte && *n == t.nr);
+            if !bleibt {
+                t.knoten.clone().queue_free();
+            }
+            bleibt
+        });
+        for (heim, s, n) in v {
+            if self.herde.iter().any(|t| t.heim == heim && t.sorte == s && t.nr == n) {
+                continue;
+            }
+            let Some(b) = welt.bau(heim) else { continue };
+            let p = if s == Sorte::Schaf { b.ort } else { b.tuer() };
+            let p = [p[0] + self.z() * 2. - 1., p[1] + self.z() * 2. - 1.];
+            if let Some(t) = self.tier(s, heim, n, p) {
+                self.herde.push(t);
+            }
+        }
+        // Deer in the deep wood and crows where nobody walks.
+        for (s, anzahl) in [(Sorte::Reh, 6), (Sorte::Kraehe, 7)] {
+            for n in self.herde.iter().filter(|t| t.sorte == s).count() as u32..anzahl {
+                // Deer stand in threes.
+                let trupp = self.herde.iter().filter(|t| t.sorte == s).nth((n / 3 * 3) as usize).filter(|_| s == Sorte::Reh && n % 3 > 0).map(|t| t.ort);
+                let o = (0..40).map(|_| [self.z() * 190. - 95., self.z() * 190. - 95.]).find(|&o| welt.karte_frei(o) && welt.bauten.iter().all(|b| abstand(b.ort, o) > 40.));
+                let o = trupp.map(|o| [o[0] + self.z() * 5. - 2.5, o[1] + self.z() * 5. - 2.5]).or(o);
+                if let Some(t) = o.and_then(|o| self.tier(s, 0, n, o)) {
+                    self.herde.push(t);
+                }
+            }
+        }
+    }
+    pub fn zeige(&mut self, welt: &Welt, auge: Vector3, tempo: f32, dt: f32, schlaege: &mut Vec<Schlag>) {
+        self.takt -= dt;
+        let n = welt.bauten.iter().filter(|b| b.fertig()).count() + welt.haushalte.len() * 1000;
+        if n != self.gezaehlt || self.takt < 0. {
+            (self.gezaehlt, self.takt) = (n, 4.);
+            self.zaehle(welt);
+        }
+        let nacht = welt.nacht();
+        let leute: Vec<(Ort, f32, Wer, u32, bool)> =
+            welt.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none()).map(|m| (m.ort, m.tempo, m.wer, m.haushalt, matches!(m.rolle, Rolle::Raeuber(_) | Rolle::Haendler(_)))).collect();
+        let zeit = dt * tempo;
+        let mut herde = std::mem::take(&mut self.herde);
+        for t in &mut herde {
+            let fern = Vector3::new(t.ort[0], 1., t.ort[1]).distance_to(auge);
+            // Hens sleep in their house, pigs too.
+            let drin = nacht && matches!(t.sorte, Sorte::Huhn | Sorte::Schwein) && t.ziel.is_none() && t.noch > 100.;
+            let da = !drin && fern < if matches!(t.sorte, Sorte::Huhn | Sorte::Katze | Sorte::Kraehe) { 80. } else { 160. };
+            if da != t.sichtbar {
+                t.sichtbar = da;
+                t.knoten.set_visible(da);
+                if da { t.spieler.play() } else { t.spieler.pause() }
+            }
+            self.lebe(t, welt, &leute, nacht, zeit, schlaege);
+            if !t.sichtbar {
+                continue;
+            }
+            let y = welt.land.y(t.ort) + t.hoch;
+            let g = t.knoten.get_scale().x;
+            t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick).scaled(Vector3::ONE * g), Vector3::new(t.ort[0], y, t.ort[1])));
+            t.spieler.set_speed_scale(tempo * (0.92 + 0.03 * (t.nr % 5) as f32) / g.sqrt());
+        }
+        self.herde = herde;
+        self.gespanne(welt, tempo);
+    }
+    fn lebe(&mut self, t: &mut Tier, welt: &Welt, leute: &[(Ort, f32, Wer, u32, bool)], nacht: bool, dt: f32, schlaege: &mut Vec<Schlag>) {
+        if dt <= 0. {
+            return;
+        }
+        t.noch -= dt;
+        t.schreck = (t.schreck - dt).max(0.);
+        let heim = welt.bau(t.heim);
+        // Shyness first: each kind keeps its distance.
+        let scheu = match t.sorte {
+            Sorte::Huhn => 1.15,
+            Sorte::Reh => 17.,
+            Sorte::Kraehe => 6.,
+            Sorte::Katze => 0.7,
+            _ => 0.,
+        };
+        if scheu > 0. && t.schreck <= 0. {
+            if let Some(l) = leute.iter().filter(|l| l.1 > 0.2 || t.sorte == Sorte::Reh).find(|l| abstand(l.0, t.ort) < scheu) {
+                let w = (t.ort[0] - l.0[0]).atan2(t.ort[1] - l.0[1]) + (self.z() - 0.5) * 1.1;
+                let r = match t.sorte {
+                    Sorte::Reh => 26.,
+                    Sorte::Kraehe => 34.,
+                    _ => 1.6,
+                };
+                t.ziel = Some([(t.ort[0] + r * w.sin()).clamp(-112., 112.), (t.ort[1] + r * w.cos()).clamp(-112., 112.)]);
+                t.eilig = true;
+                t.schreck = if t.sorte == Sorte::Huhn { 1.4 } else { 5. };
+                if t.sorte == Sorte::Huhn && self.z() < 0.4 {
+                    schlaege.push(Schlag { was: "huhn", ort: Vector3::new(t.ort[0], 0.3, t.ort[1]), blick: 0. });
+                }
+            }
+        }
+        if let Some(z) = t.ziel {
+            let d = [z[0] - t.ort[0], z[1] - t.ort[1]];
+            let l = d[0].hypot(d[1]);
+            let (geh, renn) = t.sorte.tempo();
+            let v = if t.eilig { renn } else { geh };
+            // Crows take to the air and come down again.
+            if t.sorte == Sorte::Kraehe {
+                let soll = if l > 7. { 6.5 } else { l * 0.8 };
+                t.hoch += (soll - t.hoch).clamp(-2.2 * dt, 3.4 * dt);
+            }
+            if l < v * dt + 0.08 {
+                (t.ziel, t.eilig, t.hoch) = (None, false, 0.);
+                t.noch = 0.;
+            } else {
+                let w = d[0].atan2(d[1]);
+                let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+                let flink = if t.eilig { 9. } else { 3.2 };
+                t.blick += dreh.clamp(-flink * dt, flink * dt);
+                let v = v * (1. - dreh.abs() * 0.45).max(0.1);
+                let n = [t.ort[0] + v * dt * t.blick.sin(), t.ort[1] + v * dt * t.blick.cos()];
+                let gast = t.sorte == Sorte::Schaf || t.sorte == Sorte::Kraehe;
+                if gast || welt.karte_frei(n) || !welt.karte_frei(t.ort) {
+                    t.ort = n;
+                } else {
+                    (t.ziel, t.noch) = (None, 0.3 + self.z());
+                }
+            }
+            let c = match t.sorte {
+                Sorte::Hund if t.eilig => "rennen",
+                Sorte::Huhn if t.eilig => "flattern",
+                Sorte::Reh if t.eilig => "fliehen",
+                Sorte::Kraehe => "fliegen",
+                _ => "gehen",
+            };
+            self.stelle(t, c);
+            return;
+        }
+        if t.noch > 0. {
+            return;
+        }
+        // Then what it wants: food, rest, company.
+        let z = self.z();
+        let rast = |a: f32, b: f32| a + b * z;
+        let (cx, cz) = heim.map_or((t.ort[0], t.ort[1]), |b| (b.ort[0], b.ort[1]));
+        let um = |s: &mut Self, r0: f32, r1: f32| {
+            let (w, r) = (s.z() * 6.283, r0 + (r1 - r0) * s.z());
+            let p = [cx + r * w.sin(), cz + r * w.cos()];
+            welt.karte_frei(p).then_some(p)
+        };
+        match t.sorte {
+            Sorte::Huhn | Sorte::Schwein if nacht => {
+                let tuer = heim.map_or(t.ort, |b| b.tuer());
+                if abstand(tuer, t.ort) > 1.6 {
+                    t.ziel = Some([tuer[0] + (t.nr as f32 - 1.) * 0.3, tuer[1]]);
+                } else {
+                    t.noch = 200.;
+                }
+            }
+            Sorte::Huhn => {
+                if t.noch < -90. || z < 0.42 {
+                    let kurz = [t.ort[0] + self.z() * 3. - 1.5, t.ort[1] + self.z() * 3. - 1.5];
+                    t.ziel = if abstand(kurz, [cx, cz]) < 9. && self.z() < 0.8 && welt.karte_frei(kurz) { Some(kurz) } else { um(self, 4., 7.5) };
+                    t.noch = 0.5;
+                } else {
+                    self.stelle(t, if z < 0.86 { "picken" } else { "stehen" });
+                    t.noch = rast(2., 5.);
+                }
+            }
+            Sorte::Hund => {
+                // A stranger is an event.
+                if let Some(l) = leute.iter().find(|l| l.4 && abstand(l.0, t.ort) < 16.) {
+                    if abstand(l.0, t.ort) > 4. {
+                        let r = 3. / abstand(l.0, t.ort);
+                        t.ziel = Some([l.0[0] + (t.ort[0] - l.0[0]) * r, l.0[1] + (t.ort[1] - l.0[1]) * r]);
+                        t.eilig = true;
+                    } else {
+                        t.blick = (l.0[0] - t.ort[0]).atan2(l.0[1] - t.ort[1]);
+                        self.stelle(t, "bellen");
+                        t.noch = 3.7;
+                        schlaege.push(Schlag { was: "hund", ort: Vector3::new(t.ort[0], 0.5, t.ort[1]), blick: 0. });
+                    }
+                    return;
+                }
+                let tuer = heim.map_or(t.ort, |b| b.tuer());
+                if nacht {
+                    if abstand(tuer, t.ort) > 2.5 {
+                        t.ziel = Some([tuer[0] + 1.1, tuer[1]]);
+                    } else {
+                        self.stelle(t, "liegen");
+                        t.noch = 9.;
+                    }
+                    return;
+                }
+                // Children of the house are the best company, then whoever lives there.
+                let meine: Vec<u32> = welt.haushalte.iter().filter(|h| h.haus == Some(t.heim)).map(|h| h.id).collect();
+                let freund = leute.iter().filter(|l| meine.contains(&l.3)).min_by(|a, b| ((a.2 != Wer::Kind) as u8 as f32 * 20. + abstand(a.0, t.ort)).total_cmp(&((b.2 != Wer::Kind) as u8 as f32 * 20. + abstand(b.0, t.ort))));
+                match freund.filter(|l| abstand(l.0, t.ort) < 45. && self.z() < 0.85) {
+                    Some(l) if abstand(l.0, t.ort) > 2.6 => {
+                        let seite = if t.nr % 2 == 0 { 1.1 } else { -1.1 };
+                        t.ziel = Some([l.0[0] + seite, l.0[1] + 0.6]);
+                        t.eilig = abstand(l.0, t.ort) > 4.5 || l.1 > 1.1;
+                        t.noch = 0.2;
+                    }
+                    Some(l) => {
+                        t.blick = (l.0[0] - t.ort[0]).atan2(l.0[1] - t.ort[1]);
+                        self.stelle(t, if z < 0.5 { "sitzen" } else { "stehen" });
+                        t.noch = rast(1., 2.5);
+                    }
+                    None if abstand(tuer, t.ort) > 7. => t.ziel = Some([tuer[0] + 1.1, tuer[1] + 0.4]),
+                    None => {
+                        self.stelle(t, if z < 0.6 { "liegen" } else { "sitzen" });
+                        t.noch = rast(8., 14.);
+                    }
+                }
+            }
+            Sorte::Katze => {
+                if z < 0.35 {
+                    t.ziel = um(self, 3.5, 11.);
+                } else {
+                    self.stelle(t, if z < 0.7 { "sitzen" } else { "liegen" });
+                    t.noch = rast(9., 18.);
+                }
+            }
+            Sorte::Schaf => {
+                if z < 0.35 && !nacht {
+                    if let Some(b) = heim {
+                        let m = b.art.plan().mass;
+                        t.ziel = Some(b.welt([(self.z() - 0.5) * (m[0] - 2.2), (self.z() - 0.5) * (m[1] - 2.2)]));
+                    }
+                } else {
+                    self.stelle(t, if nacht || z > 0.88 { "stehen" } else { "grasen" });
+                    t.noch = rast(5., 9.);
+                }
+            }
+            Sorte::Schwein => {
+                if z < 0.3 {
+                    t.ziel = um(self, 5., 9.);
+                } else {
+                    self.stelle(t, if z < 0.75 { "wuehlen" } else { "stehen" });
+                    t.noch = rast(4., 7.);
+                }
+            }
+            Sorte::Ochse => {
+                if let Some(b) = heim {
+                    let p = b.welt([1.2, b.art.plan().mass[1] / 2. + 1.6]);
+                    if abstand(p, t.ort) > 0.7 {
+                        t.ort = p;
+                        t.blick = b.dreh;
+                    }
+                }
+                self.stelle(t, if z < 0.6 { "grasen" } else { "stehen" });
+                t.noch = rast(6., 9.);
+            }
+            Sorte::Reh => {
+                if z < 0.3 {
+                    let p = [t.ort[0] + self.z() * 14. - 7., t.ort[1] + self.z() * 14. - 7.];
+                    if welt.karte_frei(p) && welt.bauten.iter().all(|b| abstand(b.ort, p) > 20.) {
+                        t.ziel = Some(p);
+                    }
+                    t.noch = 1.;
+                } else {
+                    self.stelle(t, if z < 0.72 { "aesen" } else { "aufmerken" });
+                    t.noch = rast(3., 6.);
+                }
+            }
+            Sorte::Kraehe => {
+                if z < 0.12 && !nacht {
+                    // Fields are where the food is.
+                    let feld: Vec<Ort> = welt.bauten.iter().filter(|b| b.art == Art::Acker).map(|b| b.ort).collect();
+                    let p = if feld.is_empty() || self.z() < 0.5 { [self.z() * 170. - 85., self.z() * 170. - 85.] } else { feld[(self.z() * feld.len() as f32) as usize % feld.len()] };
+                    if !welt.land.nass(p) {
+                        t.ziel = Some([p[0] + self.z() * 6. - 3., p[1] + self.z() * 6. - 3.]);
+                        t.eilig = true;
+                    }
+                } else {
+                    self.stelle(t, "sitzen");
+                    t.noch = rast(4., 8.);
+                }
+            }
+        }
+    }
+    fn stelle(&mut self, t: &mut Tier, clip: &'static str) {
+        if t.clip == clip {
+            return;
+        }
+        if t.spieler.has_animation(clip) {
+            t.spieler.play_ex().name(clip).custom_blend(if t.clip.is_empty() { 0. } else { 0.3 }).done();
+            if !matches!(clip, "fliehen" | "rennen" | "flattern") {
+                let l = t.spieler.get_current_animation_length();
+                t.spieler.seek(self.z() as f64 * l * 0.9);
+            }
+            if !t.sichtbar {
+                t.spieler.pause();
+            }
+        }
+        t.clip = clip;
+    }
+    /// The ox walks behind the one who leads it.
+    fn gespanne(&mut self, welt: &Welt, tempo: f32) {
+        self.zug.retain(|id, t| {
+            let da = welt.wer(*id).is_some_and(|m| m.fuhre == Fuhre::Ochse);
+            if !da {
+                t.knoten.clone().queue_free();
+            }
+            da
+        });
+        for m in welt.leute.iter().filter(|m| m.fuhre == Fuhre::Ochse) {
+            if !self.zug.contains_key(&m.id) {
+                let ort = [m.ort[0] - 1.6 * m.blick.sin(), m.ort[1] - 1.6 * m.blick.cos()];
+                let Some(mut t) = self.tier(Sorte::Ochse, 0, 0, ort) else { continue };
+                t.blick = m.blick;
+                self.zug.insert(m.id, t);
+            }
+            let mut t = self.zug.remove(&m.id).unwrap();
+            // Drawn along on a rope: it turns towards the hand that leads it.
+            let d = [m.ort[0] - t.ort[0], m.ort[1] - t.ort[1]];
+            let l = d[0].hypot(d[1]).max(0.01);
+            let geht = matches!(m.haltung, Haltung::Gehen | Haltung::Rennen);
+            if l > 1.75 {
+                let k = (l - 1.75) / l;
+                t.ort = [t.ort[0] + d[0] * k, t.ort[1] + d[1] * k];
+                let w = d[0].atan2(d[1]);
+                let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+                t.blick += dreh * 0.12;
+            }
+            self.stelle(&mut t, if geht { "gehen" } else { "stehen" });
+            t.spieler.set_speed_scale(tempo * if geht { m.tempo / 0.94 } else { 1. });
+            t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick), Vector3::new(t.ort[0], welt.land.y(t.ort), t.ort[1])));
+            self.zug.insert(m.id, t);
+        }
+    }
+    /// Where the ox of a carter stands, for the cart behind it.
+    pub fn ochse(&self, id: u32) -> Option<(Ort, f32)> {
+        self.zug.get(&id).map(|t| (t.ort, t.blick))
+    }
+}

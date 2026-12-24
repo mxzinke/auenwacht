@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.spatial.transform import Rotation
+
 from gelenke import E
 
 HIER = Path(__file__).resolve().parent
@@ -144,7 +145,7 @@ class Figur:
             maske = sum(1 << daten["parts"].index(t) for t in tracht["teile"])
             for stufe, lod in enumerate(daten["lods"]):
                 rolle = tracht.get("rolle")
-                typ = "_"+rolle if rolle else str(nummer)
+                typ = "_" + rolle if rolle else str(nummer)
                 name = f"{art}{typ}_{stufe}"
                 n = lod["vertices"]
                 offset = anfang + lod["offset"]
@@ -176,23 +177,25 @@ class Figur:
                     0.6,
                 )
                 p -= normal * (0.006 * verdeckt * tiefe)[:, None]
-                if {"cap","straw","helm","felt"}.intersection(tracht["teile"]):
+                if {"cap", "straw", "helm", "felt"}.intersection(tracht["teile"]):
                     haar = teil == 9
-                    p[haar,1] -= np.clip((p[haar,1]-alt[6,1]-.029)*.41,0,.026)
-                    p[haar,0] *= .955
-                if art=="frau":
+                    p[haar, 1] -= np.clip((p[haar, 1] - alt[6, 1] - 0.029) * 0.41, 0, 0.026)
+                    p[haar, 0] *= 0.955
+                if art == "frau":
                     # Close the seam under the belt, also in bent poses.
-                    taille=(teil==3)
-                    p[taille,1] -= .009
-                    p[taille,1] += (p[taille,1]-p[taille,1].mean())*1.35
-                    p[taille,2]*=1.054
-                    taille=(teil==0)&(abs(p[:,1]-p[teil==3,1].mean())<.043)
-                    p[taille,2]*=.84
-                    p[taille,0]*=.88
-                if rolle=="raeuber":
-                    rand=teil==23
-                    x,y,z=p[rand].T
-                    p[rand,1]+=np.clip((.372-y)*1.12,0,.044)*(.54+.44*np.sin(11*np.arctan2(x,z)))
+                    taille = teil == 3
+                    p[taille, 1] -= 0.009
+                    p[taille, 1] += (p[taille, 1] - p[taille, 1].mean()) * 1.35
+                    p[taille, 2] *= 1.054
+                    taille = (teil == 0) & (abs(p[:, 1] - p[teil == 3, 1].mean()) < 0.043)
+                    p[taille, 2] *= 0.84
+                    p[taille, 0] *= 0.88
+                if rolle == "raeuber":
+                    rand = teil == 23
+                    x, y, z = p[rand].T
+                    p[rand, 1] += np.clip((0.372 - y) * 1.12, 0, 0.044) * (
+                        0.54 + 0.44 * np.sin(11 * np.arctan2(x, z))
+                    )
                 index = np.frombuffer(b, "<u4" if lod["index32"] else "<u2", lod["indices"], offset).reshape(
                     -1, 3
                 )
@@ -200,6 +203,15 @@ class Figur:
                 ids, index = np.unique(auswahl.ravel(), return_inverse=True)
                 j = gelenk[ids]
                 pos = (w[ids, :, None] * ((p[ids, None] - alt[j]) * mass[j] + self.ort[j])).sum(axis=1)
+                if art == "mann":
+                    # Let the padded hem follow the leading thigh in a lunge.
+                    rock = np.isin(teil[ids], [22, 23, 20]) & (pos[:, 1] < 0.955)
+                    unten = np.clip((0.955 - pos[rock, 1]) / 0.205, 0, 1)
+                    gewichte = w[ids[rock]]
+                    gewichte *= 1 - 0.91 * unten[:, None] * (j[rock] == 1)
+                    w[ids[rock]] = gewichte / gewichte.sum(axis=1, keepdims=True)
+                    pos[rock, 0] *= 1 + 0.101 * unten
+                    pos[rock, 2] *= 1 + 0.115 * unten
                 if art == "kind":
                     # Shorten jaw and nose, keep the width of the temples.
                     kopf = (j == 6).astype(float)
@@ -225,7 +237,7 @@ class Figur:
                     rand = stoff & (pos[:, 1] < 0.225)
                     saum.append((pos[rand], j[rand], w[ids[rand]]))
                 farben = np.minimum(1, np.array(tracht["farben"])[farbe[ids]])
-                farben[teil[ids]==21]=[.27,.352,.422]
+                farben[teil[ids] == 21] = [0.27, 0.352, 0.422]
                 mesh = datei.netz(
                     name,
                     int(quelle == "frau"),
@@ -276,16 +288,17 @@ def leute():
     return datei
 
 
-def animation(datei,f,name,zeiten,bilder,verschieben):
+def animation(datei, f, name, zeiten, bilder, verschieben):
     a = dict(name=f.art + "_" + name, channels=[], samplers=[])
     datei.d.setdefault("animations", []).append(a)
     eingang = datei.feld(zeiten)
 
-    grenzen = datei.feld(zeiten[[0,-1]])
+    grenzen = datei.feld(zeiten[[0, -1]])
+
     def spur(i, pfad, daten):
         quelle = eingang
-        if np.max(np.abs(daten-daten[0]))<1e-7:
-            daten = daten[[0,-1]]
+        if np.max(np.abs(daten - daten[0])) < 1e-7:
+            daten = daten[[0, -1]]
             quelle = grenzen
         a["channels"].append(dict(sampler=len(a["samplers"]), target=dict(node=f.start + i, path=pfad)))
         a["samplers"].append(dict(input=quelle, output=datei.feld(daten)))
@@ -301,5 +314,3 @@ def animation(datei,f,name,zeiten,bilder,verschieben):
         spur(i, "rotation", q)
         if i in verschieben:
             spur(i, "translation", p[:, 0] if not i else (lokal @ (p[:, i] - p[:, v])[..., None])[..., 0])
-
-

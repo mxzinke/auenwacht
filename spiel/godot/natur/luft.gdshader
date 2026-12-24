@@ -5,7 +5,9 @@ global uniform float tageslicht;
 global uniform float flocken;
 global uniform float regen;
 global uniform float jahresgang;
+global uniform vec3 sonnenlicht;
 uniform int art;
+uniform float tau;
 varying vec4 farbe;
 void vertex() {
     vec3 p=MODEL_MATRIX[3].xyz;
@@ -32,16 +34,56 @@ void vertex() {
         vec2 q=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)))*uv;
         p+=rechts*q.x*.17+hoch*q.y*.083;
         farbe=vec4(.76,.19+.35*k,.019,smoothstep(.51,.6,jahresgang)*(1.-smoothstep(.69,.75,jahresgang)));
-    } else {
+    } else if (art==2) {
         float t=clamp((MODEL_MATRIX[0].x-k*.38)*.86,0.,1.);
         p.y+=t*(.86+k);
         p.xz+=wind*t*.45;
         p+=(rechts*uv.x+hoch*uv.y)*(.24+t*1.86);
         farbe=vec4(.76,.5,.28,sin(t*3.14159)*.32);
+    } else if(art==3){
+        float t=clamp((MODEL_MATRIX[0].x-.12-k*.24)*.95,0.,1.);
+        vec3 richtung=vec3(cos(k*56.),0.,sin(k*56.));
+        p+=richtung*t*(1.+k)+vec3(0.,.14+4.*t*(1.-t)*(.56+k),0.);
+        float a=k*45.+t*9.;
+        vec2 q=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)))*uv;
+        p+=rechts*q.x*.17+hoch*q.y*.082;
+        farbe=vec4(mix(vec3(.39,.55,.13),vec3(.85,.29,.037),smoothstep(.48,.66,jahresgang)),sin(3.14159*t));
+    } else if(art==4){
+        vec3 aug=CAMERA_POSITION_WORLD-INV_VIEW_MATRIX[2].xyz*8.;
+        p=mod(p+vec3(wind.x*.33,-.08,wind.y*.33)*TIME-aug,19.)+aug-9.5;
+        p.y+=.21*sin(TIME+k*25.);
+        float blick=max(0.,dot(normalize(p-CAMERA_POSITION_WORLD),sonnenlicht));
+        p+=(rechts*uv.x+hoch*uv.y)*(.021+.026*k);
+        farbe=vec4(1.7,1.17,.52,blick*blick*smoothstep(1.,4.,distance(p,CAMERA_POSITION_WORLD))*.76);
+    } else if(art==5){
+        float a=TIME*(.76+k*.48)+k*98.;
+        p+=vec3(cos(a),.28*sin(a*1.65),sin(a*.71))*.88;
+        p+=(rechts*uv.x+hoch*uv.y)*(.11+.12*k);
+        farbe=vec4(4.6,4.2,.37,(1.-tageslicht)*smoothstep(-.4,.85,sin(a*2.7)));
+    } else if(art==6){
+        float a=TIME*(.68+k*.66)+k*47.;
+        p+=vec3(cos(a),.22*cos(a*3.),sin(a*.6))*(.4+1.4*k);
+        p+=rechts*uv.x*.27+hoch*uv.y*.19;
+        farbe=vec4(.11,.69,.74,.94);
+    } else {
+        p.xz+=vec2(cos(k*39.+TIME*.10),sin(k*49.+TIME*.13))*1.8;
+        p+=rechts*uv.x*(10.+k*9.)+hoch*uv.y*(2.1+k*1.4);
+        farbe=vec4(.93,.88,.79,.29*tau*(.63+.37*k));
     }
     POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(p,1.);
 }
 void fragment(){
     ALBEDO=farbe.rgb*mix(vec3(.079,.21,.4),vec3(1.),tageslicht);
-    ALPHA=farbe.a*(1.-smoothstep(art==1 ? .33 : .04,.5,length(UV-.5)));
+    vec2 d=abs(UV-.5);
+    float r=length(d);
+    ALPHA=farbe.a*(1.-smoothstep(art==1 || art==3 ? .33 : .04,.5,r));
+    if(art==5){
+        ALBEDO=farbe.rgb;
+        ALPHA*=.24+.76*(1.-smoothstep(.025,.17,r));
+    }
+    if(art==6){
+        float fluegel=abs(d.y-d.x*(.24+.31*abs(sin(TIME*52.))));
+        ALPHA=farbe.a*max(1.-smoothstep(.025,.061,d.x),(.76-smoothstep(.35,.52,d.x))*(1.-smoothstep(.03,.085,fluegel)));
+        ALBEDO*=.44+smoothstep(.026,.085,d.x);
+    }
 }

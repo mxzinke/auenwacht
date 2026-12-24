@@ -5,6 +5,9 @@ use godot::{
 use landschaft::{Belag, Flaeche, Landschaft};
 use regeln::{Land, Welt};
 
+const STUNDEN: [f64; 13] = [5., 6., 7., 9., 12., 15., 17., 18., 18.5, 19., 20., 22., 25.];
+const TAGE: [u32; 4] = [1, 6, 9, 14];
+
 struct Natur;
 #[gdextension]
 unsafe impl ExtensionLibrary for Natur {}
@@ -18,12 +21,13 @@ struct Schau {
     bild: usize,
     ende: usize,
     zeiten: Vec<f64>,
+    reihe: bool,
 }
 
 #[godot_api]
 impl INode3D for Schau {
     fn init(base: Base<Node3D>) -> Self {
-        Self { base, szene: None, ziel: String::new(), bild: 0, ende: 0, zeiten: vec![] }
+        Self { base, szene: None, ziel: String::new(), bild: 0, ende: 0, zeiten: vec![], reihe: std::env::var_os("REIHE").is_some() }
     }
     fn ready(&mut self) {
         let args = Os::singleton().get_cmdline_user_args();
@@ -89,11 +93,36 @@ impl INode3D for Schau {
         RenderingServer::singleton().viewport_set_measure_render_time(sicht, true);
     }
     fn process(&mut self, dt: f64) {
-        let (welt, natur, k) = self.szene.as_mut().unwrap();
+        let Some((welt, natur, k)) = self.szene.as_mut() else {
+            self.base().get_tree().quit_ex().exit_code(1).done();
+            return;
+        };
+        let nummer = self.bild / 5;
+        let tag = TAGE[nummer / STUNDEN.len() % TAGE.len()];
+        let stunde = STUNDEN[nummer % STUNDEN.len()];
+        if self.reihe {
+            welt.zeit = (tag as f64 + stunde / 24.) * regeln::TAG as f64;
+        }
         natur.zeige(welt, k, dt as f32);
         self.bild += 1;
         let sicht = self.base().get_viewport().unwrap();
         let rs = RenderingServer::singleton();
+        if self.reihe {
+            if self.bild.is_multiple_of(5) {
+                let mut bild = sicht.get_texture().unwrap().get_image().unwrap();
+                bild.convert(godot::classes::image::Format::RGB8);
+                let daten = bild.get_data();
+                let summe: u64 = daten.as_slice().as_chunks::<3>().0.iter().map(|p| 2126 * p[0] as u64 + 7152 * p[1] as u64 + 722 * p[2] as u64).sum();
+                let mittel = summe as f64 / (daten.len() / 3) as f64 / 10000.;
+                let name = format!("{}-{tag:02}-{:04}.png", self.ziel.trim_end_matches(".png"), (stunde * 100.) as u32);
+                assert_eq!(bild.save_png(&name), godot::global::Error::OK);
+                godot_print!("LICHT,{tag},{:.1},{mittel:.2},{name}", stunde % 24.);
+                if nummer + 1 == TAGE.len() * STUNDEN.len() {
+                    self.base().get_tree().quit();
+                }
+            }
+            return;
+        }
         if self.bild > 35 {
             self.zeiten.push(rs.viewport_get_measured_render_time_gpu(sicht.get_viewport_rid()));
         }

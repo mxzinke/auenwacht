@@ -30,7 +30,7 @@ pub struct Form {
 }
 pub struct Haeuser {
     wurzel: Gd<Node3D>,
-    stoffe: Stoffe,
+    pub stoffe: Stoffe,
     formen: HashMap<(Art, u64), std::rc::Rc<Form>>,
     pub alle: HashMap<u32, Haus>,
     waren: Waren,
@@ -40,7 +40,6 @@ pub struct Haeuser {
 }
 fn zart(a: Art) -> Option<zimmerei::Art> {
     use zimmerei::Art as Z;
-    // Until every house has its own shape, a relative stands in for it.
     Some(match a {
         Art::Burg => Z::Burg,
         Art::Lager => Z::Lager,
@@ -62,10 +61,18 @@ fn zart(a: Art) -> Option<zimmerei::Art> {
         Art::Acker => Z::Acker,
         Art::Weide => Z::Weide,
         Art::Ochsenstall => Z::Ochsenstall,
-        Art::Vorposten => Z::Forsthuette,
-        Art::Backstube | Art::Steinbruch | Art::Stollen | Art::Schmiede | Art::Keller => Z::Holzfaeller,
-        Art::Braukeller | Art::Gaestekammer | Art::Karrenschuppen => Z::Saege,
-        Art::Mauer | Art::Tor | Art::Weg => return None,
+        Art::Vorposten => Z::Vorposten,
+        Art::Backstube => Z::Backstube,
+        Art::Steinbruch => Z::Steinbruch,
+        Art::Stollen => Z::Stollen,
+        Art::Schmiede => Z::Schmiede,
+        Art::Keller => Z::Keller,
+        Art::Braukeller => Z::Braukeller,
+        Art::Gaestekammer => Z::Gaestekammer,
+        Art::Karrenschuppen => Z::Karrenschuppen,
+        Art::Mauer => Z::Mauer,
+        Art::Tor => Z::Tor,
+        Art::Weg => return None,
     })
 }
 /// The ground under a house: high enough that no grass grows through the floor.
@@ -461,7 +468,7 @@ fn haufenhoehe(w: Ware) -> usize {
     }
 }
 /// Where the i-th load of a pile lies: trunks as a pyramid, the rest in layers.
-fn in_reihe(w: Ware, i: usize) -> Transform3D {
+pub fn in_reihe(w: Ware, i: usize) -> Transform3D {
     let schief = ((i * 37 % 11) as f32 / 11. - 0.5) * 0.12;
     let (x, y, z) = match w {
         Ware::Stamm => {

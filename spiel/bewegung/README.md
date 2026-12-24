@@ -26,3 +26,24 @@ Die Arbeitsziele in `schau/schau.gd` sind einfache Messkörper. Beim Mann liegt 
 ## Herkunft
 
 Die gepackten Körper in `vorlage/` und die vier PNGs sind Kopien der Auenwacht-Modelldaten und Atlanten. Die Trachten enthalten die Auswahl von Kleidungsstücken, Farben und Gesichtsformen der bisherigen Figuren und zwei Kindertrachten. Das Werkzeug benötigt weder Browsercode noch die alte Technikprobe. Die Körper basieren auf dem CC0-Grundmodell von MakeHuman aus [MPFB2](https://github.com/makehumancommunity/mpfb2) in der Fassung 30c159e. Kleidung, Haare und Bemalung stammen aus Auenwacht, siehe [Herkunft der Spielgrafik](../../docs/ASSETS.md). Die Kinder verwenden kürzere Beine, schmalere Schultern, einen größeren Kopf und ein verkürztes Untergesicht. Alle Bewegungen und Geräte entstehen hier aus eigenen Formeln. Es gibt keine fremden Animationsdateien.
+
+## Zusätzliche Proben
+
+```bash
+spiel/bewegung/importtest.sh
+spiel/bewegung/schau.sh tafel
+FIGUR=_wache_0 spiel/bewegung/schau.sh mann_schlag mann_abwehr
+spiel/bewegung/schau.sh ochse_gehen huhn_picken kraehe_auffliegen
+```
+
+Der Importtest kopiert die Dateien in ein separates Godot-Projekt unter `schau/ausgabe/import/`. Er lädt die importierten Szenen und prüft Spuren, Laufzeiten, Anbaupunkte, Netzzahl, Warenursprung und Dreiecksgrenze. Das Spielprojekt bleibt dabei geschlossen. Die GLBs enthalten pro Animation nur Spuren für das zugehörige Gestell. Godot ergänzt beim Import weitere Spuren. Deshalb gehört `spuren.gd` mit der Einstellung `import_script/path` in den beiden Importdateien zu den gelieferten Daten. Der direkte GLTFDocument-Lader der Nahprobe braucht diesen Schritt nicht.
+
+`tafel` zeigt alle 15 Traglasten in `waren.jpg`, die Stammtrachten in `mann0.jpg` und `frau0.jpg` sowie die zusätzlichen Rollen in `mann_wache.jpg`. Die neuen Rollen verwenden `mann_wache`, `mann_raeuber`, `mann_haendler` und `frau_haendler` jeweils mit dem üblichen Stufensuffix. Die Knoten in `waren.glb` haben den Ursprung mittig unter der Last. Die 23 Geräte in `geraete.glb` verwenden den jeweiligen Anbaupunkt.
+
+Bei `schmieden` und den bewaffneten Kampfszenen beschreibt das optionale Objekt `zusatz` den zweiten Anbau an der linken Hand mit denselben Feldern wie beim Hauptgerät. Die Zange bleibt über dem Amboss, die Hammerbahn trifft bei Y 0,75 und Z 1,00. Der Tisch beim Kneten ist 0,85 m hoch. Die Griffe des Handkarrens liegen bei X ±0,245 m und Y 0,90 m, beim Mann bei Z 0,418 m und bei der Frau bei Z 0,372 m. Der Strick beim Führen gehört zur Spielszene. Die Tanzschritte dauern beide 2,4 Sekunden und sind gespiegelt. Die Ausrichtung im Kreis übernimmt das Spiel. `schlag`, `schlag_2` und `abwehr` laufen je 1,5 Sekunden mit einem Kontakt bei 0,55 Sekunden. `getroffen` und die beiden Stürze laufen ebenfalls einmalig. Beim Sturz lösen sich die Geräte vom Modell. Die Endpose bei 1,1 Sekunden stehen lassen.
+
+## Tiere
+
+Die Namen der acht Gestelle entsprechen dem Präfix der Clips in `tiere.json`. Je Tier gibt es die Stufen `_0`, `_1`, `_2` ohne Trachtenziffer. Für die Nahprobe kann man die Stufe mit `FIGUR=_1` wählen. Das Joch bei `ochse_gehen` hängt am Halsknochen. Die Tiere nutzen dieselben Ortsachsen und Temporegeln wie die Leute. `kraehe_auffliegen` startet auf der Sitzfläche und endet mit der ersten Pose von `kraehe_fliegen`. Der Höhengewinn von 0,716 m steckt in der Bewegung. Eine zusätzliche Flughöhe setzt die Spielszene.
+
+`vorlage/tiere.npz` enthält die sechs eigenen Vierbeiner aus den Auenwacht-Paketen hof, klein und wild einschließlich der Stufen, Bindeposen und Gewichte. Die Atlanten sind aus den zugehörigen WebP-Dateien übernommen. Der frühere Maskenkanal der Normalbilder ist für Godot auf Blau gesetzt. Das Reh trägt kein Hirschgeweih. Die Bewegungen der Vierbeiner folgen dem früheren Auenwacht-Gestell mit Stützphase, Gelenklösung und Vorwärtskinematik. Huhn und Krähe entstehen aus eigenen geometrischen Formen. Die Neuerzeugung verwendet ausschließlich die Quellen in diesem Verzeichnis und die oben genannten Python-Pakete.

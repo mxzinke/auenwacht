@@ -50,6 +50,8 @@ struct Figur {
     ding2: Gd<MeshInstance3D>,
     tracht: String,
     clip: String,
+    /// Counts the postures, so that a blow keeps its kind until it is over.
+    folge: (Haltung, u32),
     haelt: String,
     vorher: Vector3,
     jetzt: Vector3,
@@ -105,6 +107,9 @@ fn vorlagen() -> HashMap<&'static str, Gd<Node3D>> {
             sp.remove_animation_library("");
             sp.add_animation_library("", &neu);
         }
+        // Else a copy would load all three figures again.
+        let mut k = k;
+        k.set_scene_file_path("");
         aus.insert(art, k);
     }
     aus
@@ -274,6 +279,7 @@ impl Leute {
             ding2,
             tracht: tracht.into(),
             clip: String::new(),
+            folge: (Haltung::Stehen, m.id),
             haelt: String::new(),
             vorher: p,
             jetzt: p,
@@ -340,7 +346,10 @@ impl Leute {
             let d = (f.blick[1] - f.blick[0] + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
             f.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.blick[0] + d * anteil), p));
             let art = sorte(m);
-            let (clip, haelt) = bewegung(m, art, &self.buch);
+            if f.folge.0 != m.haltung {
+                f.folge = (m.haltung, f.folge.1 + 1);
+            }
+            let (clip, haelt) = bewegung(m, art, &self.buch, f.folge.1);
             let clip_neu = clip != f.clip;
             if clip_neu {
                 if let Some(c) = self.buch.clips.get(&clip) {
@@ -362,12 +371,10 @@ impl Leute {
             f.spieler.set_speed_scale(lauf * tempo);
             let alt = f.seit;
             f.seit += dt * lauf * tempo;
-            if c.schleife && !c.treffer.is_empty() && c.dauer > 0. {
-                for t in &c.treffer {
-                    let (a, b) = ((alt - t) / c.dauer, (f.seit - t) / c.dauer);
-                    if b.floor() > a.floor() && f.seit > *t {
-                        self.schlaege.push(Schlag { was: laut(m.haltung), ort: p, blick: m.blick });
-                    }
+            for t in c.treffer.iter().filter(|_| c.dauer > 0.) {
+                let (a, b) = ((alt - t) / c.dauer, (f.seit - t) / c.dauer);
+                if b.floor() > a.floor() && f.seit > *t && (c.schleife || b < 1.) {
+                    self.schlaege.push(Schlag { was: laut(m), ort: p, blick: m.blick });
                 }
             }
             if clip_neu {
@@ -396,6 +403,9 @@ impl Leute {
             }
         }
     }
+    pub fn blick(&self, id: u32) -> Option<f32> {
+        self.figuren.get(&id).filter(|f| f.sichtbar).map(|f| f.knoten.get_rotation().y)
+    }
     pub fn ort(&self, id: u32) -> Option<Vector3> {
         self.figuren.get(&id).filter(|f| f.sichtbar).map(|f| f.knoten.get_position())
     }
@@ -403,15 +413,25 @@ impl Leute {
 fn griff(o: [f32; 3], q: [f32; 4]) -> Transform3D {
     Transform3D::new(Basis::from_quaternion(Quaternion::new(q[0], q[1], q[2], q[3])), Vector3::new(o[0], o[1], o[2]))
 }
-fn laut(h: Haltung) -> &'static str {
-    match h {
+/// What a hit is, for the ear and for the splinters.
+fn laut(m: &Mensch) -> &'static str {
+    match m.haltung {
         Haltung::Faellen => "axt",
         Haltung::Hacken => "spalten",
         Haltung::Saegen => "saege",
         Haltung::Haemmern => "hammer",
         Haltung::Schmieden => "amboss",
         Haltung::Graben => "spaten",
-        Haltung::Schlag => "klinge",
+        Haltung::Schlag => "hieb",
+        Haltung::Abwehr => "schild",
+        Haltung::Getroffen => "wunde",
+        Haltung::Schoepfen => "eimer",
+        Haltung::Saeen => "saat",
+        Haltung::Sicheln => "sichel",
+        Haltung::Fegen => "besen",
+        Haltung::Rufen => "ruf",
+        Haltung::Jubeln => "jubel",
+        Haltung::Kaufen => "muenze",
         _ => "",
     }
 }
@@ -429,7 +449,7 @@ fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
     boden
 }
 /// Which movement belongs to what somebody does, and what is in the hands.
-fn bewegung(m: &Mensch, art: &str, buch: &Buch) -> (String, String) {
+fn bewegung(m: &Mensch, art: &str, buch: &Buch, folge: u32) -> (String, String) {
     use Haltung::*;
     let schwer = m.traegt.is_some_and(|(w, _)| w == Ware::Stamm);
     let last = m.traegt.map(|(w, _)| warenbild(w).to_string()).unwrap_or_default();
@@ -466,14 +486,29 @@ fn bewegung(m: &Mensch, art: &str, buch: &Buch) -> (String, String) {
         Liegen => "liegen",
         Frieren => "frieren",
         Spielen => [["spielen", "huepfen"][zwei as usize], "fangen"][(m.id % 3 == 0) as usize],
-        Schlag => ["schlag", "schlag_2"][(m.seit * 7. + m.id as f32) as usize % 2],
+        Schlag if matches!(m.rolle, Rolle::Raeuber(_)) && m.id % 3 == 2 => "stoss",
+        Schlag => ["schlag", "schlag_2"][(folge / 2) as usize % 2],
         Abwehr => "abwehr",
-        Getroffen => "getroffen",
+        Getroffen => ["getroffen", "getroffen_2"][(folge / 2) as usize % 2],
+        Schoepfen => "schoepfen",
+        Trinken => "trinken",
+        Saeen => "saeen",
+        Sicheln => "sicheln",
+        Fegen => "fegen",
+        Trauern => "trauern",
+        Jubeln => "jubeln",
+        Klopfen => "klopfen",
+        Rufen => "rufen",
+        Kaufen => "kaufen",
         Tot => ["sturz", "sturz_2"][zwei as usize],
     };
     let ersatz = match name {
         "tanzen_2" => "tanzen",
-        "schlag_2" => "schlag",
+        "schlag_2" | "stoss" => "schlag",
+        "getroffen_2" => "getroffen",
+        "saeen" | "sicheln" => "jaeten",
+        "jubeln" => "winken",
+        "rufen" | "kaufen" => "reden",
         "sturz_2" => "sturz",
         "huepfen" | "fangen" | "tanzen" => "spielen",
         "schieben" | "fuehren" | "krank" | "gehen_schulter" => "gehen",

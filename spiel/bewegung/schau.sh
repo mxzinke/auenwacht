@@ -6,19 +6,23 @@ mkdir -p ausgabe
 mkdir -p ausgabe/daten
 cp -u ../../godot/leute/*.{png,glb,json} ausgabe/daten/
 if [ -n "${FIGUR:-}" ]; then
-  [[ "$FIGUR" =~ ^([0-3]|_wache|_haendler|_raeuber)_[0-2]$ ]] || exit 2
+  [[ "$FIGUR" =~ ^([0-3]?|_wache|_haendler|_raeuber)_[0-2]$ ]] || exit 2
   mkdir -p "ausgabe/$FIGUR"
 fi
 for clip in "$@"; do
-  [[ "$clip" =~ ^(mann|frau|kind)_[a-z_2]+$ ]] || exit 2
+  [[ "$clip" = tafel ]] && continue
+  [[ "$clip" =~ ^[a-z]+_[a-z_2]+$ ]] || exit 2
   rm -f "ausgabe/${FIGUR:+$FIGUR/}$clip/"[0-9][0-9][0-9][0-9].jpg
 done
 G=${GODOT:-$HOME/.cache/auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64}
 (
   export MESA_VK_WSI_DEBUG=sw
   [ ! -f ../../../.local/gpu/node.so ] || export LD_PRELOAD=$PWD/../../../.local/gpu/node.so
-  xvfb-run -a -s "-screen 0 1280x720x24" "$G" --path . --script schau.gd --audio-driver Dummy --disable-vsync -- "$@"
+  skript=schau.gd
+  [[ "$1" != tafel ]] || skript=tafel.gd
+  xvfb-run -a -s "-screen 0 1280x720x24" "$G" --path . --script "$skript" --audio-driver Dummy --disable-vsync -- "$@"
 )
+[[ "$1" != tafel ]] || exit 0
 for clip in "$@"; do
   ordner="ausgabe/${FIGUR:+$FIGUR/}$clip"
   if [ "${BOGEN:-0}" != 1 ] && command -v ffmpeg >/dev/null; then
@@ -29,7 +33,9 @@ for clip in "$@"; do
   mapfile -t auswahl < <(python3 - "$clip" "${#bilder[@]}" "$ordner" <<'PY'
 import json,sys
 name,n = sys.argv[1],int(sys.argv[2])
-clip = json.load(open("../../godot/leute/clips.json"))['clips'][name]
+name=name.split("_mit_")[0]
+quelle="clips" if name.split("_")[0] in ("mann","frau","kind") else "tiere"
+clip = json.load(open("../../godot/leute/"+quelle+".json"))['clips'][name]
 indizes = [int(i*n/10) for i in range(10)]
 if not clip['schleife']:
     indizes[-1] = n-1

@@ -8,6 +8,8 @@ use std::collections::BinaryHeap;
 #[derive(Clone, Default)]
 pub struct Karte {
     pub kosten: Vec<u8>,
+    /// Slope and water never change, so they are looked up once: 255 is closed.
+    grund: Vec<u8>,
 }
 #[derive(Default)]
 struct Tafel {
@@ -19,15 +21,23 @@ struct Tafel {
 }
 thread_local!(static TAFEL: std::cell::RefCell<Tafel> = std::cell::RefCell::default());
 impl Karte {
-    pub fn neu(land: &Land, wand: &[bool]) -> Self {
+    pub fn neu(land: &Land, wand: &[bool], alt: Karte) -> Self {
+        let mut grund = alt.grund;
+        if grund.is_empty() {
+            grund = (0..N * N)
+                .map(|f| {
+                    let p = Land::ort(f);
+                    let steil = land.steil(p);
+                    if land.nass(p) || steil > 0.95 { 255 } else { (steil * 260.) as u8 }
+                })
+                .collect();
+        }
         let mut kosten = vec![0u8; N * N];
         for f in 0..N * N {
-            let p = Land::ort(f);
-            let steil = land.steil(p);
-            if wand[f] || land.fels[f] || land.nass(p) || steil > 0.95 {
+            if wand[f] || land.fels[f] || grund[f] == 255 {
                 continue;
             }
-            kosten[f] = (14. + steil * 26. - 4. * land.pfad[f] - if land.belag[f] { 3. } else { 0. }).max(6.) as u8;
+            kosten[f] = (14. + grund[f] as f32 * 0.1 - 4. * land.pfad[f] - if land.belag[f] { 3. } else { 0. }).max(6.) as u8;
         }
         for b in &land.baeume {
             if let (Some(f), true) = (Land::feld(b.ort), b.gefaellt.is_none() && b.wuchs > 0.3) {
@@ -36,7 +46,37 @@ impl Karte {
                 }
             }
         }
-        Self { kosten }
+        // Pockets nobody can leave or reach do not count as ground.
+        let mut teil = vec![0u32; N * N];
+        let (mut nr, mut groesste, mut stapel) = (0, (0, 0), vec![]);
+        for f in 0..N * N {
+            if kosten[f] == 0 || teil[f] != 0 {
+                continue;
+            }
+            nr += 1;
+            let mut n = 0;
+            teil[f] = nr;
+            stapel.push(f);
+            while let Some(f) = stapel.pop() {
+                n += 1;
+                let (i, j) = (f % N, f / N);
+                for h in [(i > 0).then(|| f - 1), (i + 1 < N).then(|| f + 1), (j > 0).then(|| f - N), (j + 1 < N).then(|| f + N)].into_iter().flatten() {
+                    if kosten[h] > 0 && teil[h] == 0 {
+                        teil[h] = nr;
+                        stapel.push(h);
+                    }
+                }
+            }
+            if n > groesste.0 {
+                groesste = (n, nr);
+            }
+        }
+        for f in 0..N * N {
+            if teil[f] != groesste.1 {
+                kosten[f] = 0;
+            }
+        }
+        Self { kosten, grund }
     }
     pub fn frei(&self, p: Ort) -> bool {
         Land::feld(p).is_some_and(|f| self.kosten[f] > 0)

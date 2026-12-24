@@ -99,10 +99,22 @@ impl Licht {
         let (w, flocken) = wetter(welt.tag() as f32 * 24. + h, welt.jahresgang(), hoch, h < 12.);
         self.wetter = w;
         self.niederschlag = w.regen + flocken;
-        let tag = stufe(-0.21, 0.16, hoch);
+        // Use hours for twilight so its duration is independent of the season.
+        let rand = (h - auf).min(ab - h);
+        let tag = stufe(-2. / 3., 0.64, rand);
+        let mond = stufe(-0.59, -2. / 3., rand);
+        let westen = stufe(-0.59, -0.37, rand) * stufe(0.65, 0.02, rand);
+        let winter = w.schnee;
+        let nachglut = stufe(-6.5, -0.5, rand);
         let warm = stufe(0.62, 0.04, hoch);
         let wolken = w.regen + flocken;
-        let richtung = if hoch > -0.07 { Vector3::new(ost, hoch.max(0.12) * 1.17, 0.5) } else { Vector3::new(-ost, -hoch.max(-1.) + 0.12, -0.52) }.normalized();
+        let richtung = if rand > -0.59 {
+            Vector3::new(ost, hoch.max(0.14) * 1.17 * (1. - 0.52 * winter), 0.5 + 0.32 * winter)
+        } else {
+            // Elevated moon avoids a second sunrise at midnight.
+            Vector3::new(-0.92 - ost * 0.22, 0.64, -0.38 + ost * 0.37)
+        }
+        .normalized();
         let mut rs = RenderingServer::singleton();
         for (name, wert) in [
             ("regen", w.regen),
@@ -121,21 +133,27 @@ impl Licht {
         let farbe = |v: Vector3| Color::from_rgb(v.x, v.y, v.z).linear_to_srgb();
         let v = Vector3::new;
         self.licht.look_at_from_position(richtung * 10., Vector3::ZERO);
-        let sonne = v(1., 0.91, 0.72).lerp(v(1., 0.43, 0.14), warm);
-        let ton = v(0.25, 0.51, 0.94).lerp(sonne, tag);
-        let energie = (3.25 * stufe(-0.07, 0.19, hoch) + 0.6 * stufe(-0.07, -0.29, hoch)) * (1. - 0.81 * wolken);
+        let sonne = v(1., 0.91, 0.77).lerp(v(1., 0.48, 0.16), warm);
+        let ton = if rand > -0.59 { sonne } else { v(0.48, 0.69, 1.) };
+        let staerke = 2.36 + 0.84 * warm;
+        let energie = (staerke * stufe(-0.12, 0.68, rand) + 0.92 * westen + 0.61 * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
+        self.licht.set_param(Param::SHADOW_BLUR, 1. + 0.32 * mond);
         self.strahl = ton * energie;
         self.licht.set_color(farbe(ton));
         self.licht.set_param(Param::ENERGY, energie);
-        let licht = v(0.13, 0.21, 0.38).lerp(v(0.49, 0.64, 1.), tag);
+        // Keep skylight between the two direct light sources.
+        let nacht = v(0.078, 0.103, 0.156) * (1. + 0.22 * nachglut + 0.42 * w.nass + 0.28 * wolken);
+        let blau = v(0.305, 0.485, 0.98) * (1. + (0.38 + 0.22 * tag) * w.nass);
+        let mittag = v(0.18, 0.245, 0.355) * (1. + 0.36 * wolken);
+        let ausklang = stufe(-2. / 3., -0.44, rand);
+        let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.12, 1.44, rand)) + v(0.08, 0.11, 0.15) * (1. - mond) * (1. - ausklang);
         let luft = &mut self.luft;
-        luft.set_adjustment_saturation(0.99 + tag * 0.27);
-        luft.set_adjustment_contrast(1.0 + tag * 0.08);
+        luft.set_adjustment_saturation(0.98 + tag * (0.08 + 0.12 * warm));
+        luft.set_adjustment_contrast(0.97 + tag * 0.075);
         luft.set_ambient_light_color(farbe(licht));
-        let himmel = 0.245 + tag * (0.165 + 0.17 * wolken);
-        self.streulicht = licht * himmel;
-        luft.set_ambient_light_energy(himmel);
-        let blau = v(0.009, 0.029, 0.073).lerp(v(0.36, 0.62, 0.88).lerp(v(0.98, 0.52, 0.27), warm * 0.76), tag);
+        self.streulicht = licht;
+        luft.set_ambient_light_energy(1.);
+        let blau = v(0.024, 0.047, 0.092).lerp(v(0.36, 0.62, 0.88).lerp(v(0.98, 0.52, 0.27), warm * 0.76), tag);
         luft.set_bg_color(farbe(blau));
         luft.set_fog_light_color(farbe(blau));
         luft.set_fog_sun_scatter(0.13 * tag);

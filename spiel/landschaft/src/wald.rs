@@ -19,9 +19,13 @@ pub struct Wald {
     stand: Vec<Baum>,
     stumpf: Gd<MultiMesh>,
     kahl: bool,
+    adern: Vec<[f32; 2]>,
 }
 struct Gruppe {
     satz: Gd<MultiMesh>,
+    knoten: Gd<MultiMeshInstance3D>,
+    zweite: Option<(Gd<MultiMesh>, Gd<MultiMeshInstance3D>)>,
+    anteil: f32,
     schatten: Gd<MultiMesh>,
     mitte: Vector3,
     form: usize,
@@ -30,6 +34,9 @@ struct Gruppe {
 }
 
 pub fn satz(eltern: &mut Gd<Node3D>, form: &Gd<ArrayMesh>, mitte: Vector3, zahl: usize, schatten: bool, bis: f32) -> Gd<MultiMesh> {
+    pflanzung(eltern, form, mitte, zahl, schatten, bis).0
+}
+fn pflanzung(eltern: &mut Gd<Node3D>, form: &Gd<ArrayMesh>, mitte: Vector3, zahl: usize, schatten: bool, bis: f32) -> (Gd<MultiMesh>, Gd<MultiMeshInstance3D>) {
     let mut m = MultiMesh::new_gd();
     m.set_transform_format(TransformFormat::TRANSFORM_3D);
     m.set_mesh(form);
@@ -40,12 +47,12 @@ pub fn satz(eltern: &mut Gd<Node3D>, form: &Gd<ArrayMesh>, mitte: Vector3, zahl:
     k.set_visibility_range_end(bis);
     k.set_cast_shadows_setting(if schatten { Wurf::SHADOWS_ONLY } else { Wurf::OFF });
     eltern.add_child(&k);
-    m
+    (m, k)
 }
 pub fn ort(land: &Land, p: [f32; 2]) -> Vector3 {
     Vector3::new(p[0], land.y(p), p[1])
 }
-fn lage(b: &Baum, land: &Land, mitte: Vector3) -> Transform3D {
+fn lage(b: &Baum, land: &Land, mitte: Vector3, adern: &[[f32; 2]]) -> Transform3D {
     let t = b.gefaellt.unwrap_or(0.);
     if t >= 2.5 {
         return Transform3D::new(Basis::from_scale(Vector3::splat(0.001)), ort(land, b.ort) - mitte - Vector3::UP);
@@ -54,18 +61,33 @@ fn lage(b: &Baum, land: &Land, mitte: Vector3) -> Transform3D {
     let winkel = if t < 1.92 { 1.51 * (t / 1.92).powf(2.35) } else { 1.51 - 0.18 * (1. - (t - 1.92) * 1.8).max(0.) * ((t - 1.92) * 14.).sin().abs() };
     let fall = Basis::from_axis_angle(Vector3::new(c, 0., -s), winkel);
     let dreh = Basis::from_axis_angle(Vector3::UP, b.dreh);
-    let k = 0.16 + 0.84 * b.wuchs;
-    let basis = fall * dreh * Basis::from_scale(Vector3::splat(k));
+    // Shallow roots on exposed rock give the same trees narrower crowns.
+    let karg = adern.iter().map(|&p| ((regeln::abstand(p, b.ort) - 2.) / 7.).clamp(0., 1.)).fold(1., f32::min);
+    let k = (0.16 + 0.84 * b.wuchs) * (0.58 + 0.42 * karg);
+    let r = k * (0.54 + 0.46 * karg);
+    let basis = fall * dreh * Basis::from_scale(Vector3::new(r, k, r));
     let schnitt = Vector3::UP * 0.42 * k;
     let p = ort(land, b.ort) - mitte + schnitt - fall * schnitt;
     Transform3D::new(basis, p)
 }
+// Render both meshes only within the narrow overlap bands.
+fn stufen(d: f32) -> (usize, f32) {
+    if d < 21. {
+        (0, ((d - 17.) / 4.).max(0.))
+    } else if d < 46. {
+        (1, ((d - 41.) / 5.).max(0.))
+    } else {
+        (2, 0.)
+    }
+}
+
 impl Wald {
-    pub fn neu(eltern: &mut Gd<Node3D>, land: &Land) -> Self {
+    pub fn neu(eltern: &mut Gd<Node3D>, welt: &regeln::Welt) -> Self {
+        let land = &welt.land;
         let grund = Node3D::new_alloc();
         eltern.add_child(&grund);
-        let m = stoff("pflanze", &["blatt", "borke", "windbild"]);
-        let fern = stoff("fern", &["blatt", "borke", "windbild"]);
+        let m = stoff("pflanze", &["blatt", "borke", "windbild", "streu"]);
+        let fern = stoff("fern", &["blatt", "borke", "windbild", "streu"]);
         let schatten = ShaderMaterial::new_gd();
         let holz = (0..15)
             .map(|i| {
@@ -96,7 +118,7 @@ impl Wald {
         }
         let stamm = n.fertig(&m);
         let stumpf = satz(eltern, &stamm, Vector3::ZERO, land.baeume.len(), false, 0.);
-        let mut s = Self { grund, fern, holz, stumpf, gruppen: vec![], stand: vec![], kahl: false };
+        let mut s = Self { adern: welt.adern.iter().map(|a| a.ort).collect(), grund, fern, holz, stumpf, gruppen: vec![], stand: vec![], kahl: false };
         s.gruppiere(land);
         s
     }
@@ -114,15 +136,15 @@ impl Wald {
         for ((x, z, form), nummern) in gruppen {
             let mitte = ort(land, [x as f32 * 24. + 12., z as f32 * 24. + 12.]);
             let (m, s) = (&self.holz[form][2], &self.holz[form][3]);
-            let mut satz_baum = satz(&mut self.grund, m, mitte, nummern.len(), false, 149.);
+            let (mut satz_baum, knoten) = pflanzung(&mut self.grund, m, mitte, nummern.len(), false, 149.);
             let mut schatten = satz(&mut self.grund, s, mitte, nummern.len(), true, 92.);
             for (j, &i) in nummern.iter().enumerate() {
                 let b = &land.baeume[i];
-                let t = lage(b, land, mitte);
+                let t = lage(b, land, mitte, &self.adern);
                 satz_baum.set_instance_transform(j as i32, t);
                 schatten.set_instance_transform(j as i32, t);
             }
-            self.gruppen.push(Gruppe { satz: satz_baum, schatten, mitte, form, stufe: 2, nummern });
+            self.gruppen.push(Gruppe { knoten, zweite: None, anteil: 0., satz: satz_baum, schatten, mitte, form, stufe: 2, nummern });
         }
         self.stand.clone_from(&land.baeume);
         self.stumpf.set_instance_count(self.stand.len() as i32);
@@ -154,16 +176,29 @@ impl Wald {
                 g.schatten.set_mesh(&self.holz[g.form][if kahl { 4 } else { 3 }]);
             }
             let d = auge.distance_to(g.mitte);
-            let stufe = if d < 20. {
-                0
-            } else if d < 45. {
-                1
-            } else {
-                2
-            };
-            if g.stufe != stufe {
+            let (stufe, anteil) = stufen(d);
+            let gewechselt = g.stufe != stufe;
+            if gewechselt {
                 g.satz.set_mesh(&self.holz[g.form][stufe]);
                 g.stufe = stufe;
+            }
+            if g.anteil != anteil || (gewechselt && anteil > 0.) {
+                g.knoten.set_instance_shader_parameter("schnitt", &anteil.to_variant());
+                if anteil > 0. {
+                    let zweite = &self.holz[g.form][stufe + 1];
+                    let (netz, knoten) = g.zweite.get_or_insert_with(|| pflanzung(&mut self.grund, zweite, g.mitte, g.nummern.len(), false, 149.));
+                    if g.anteil == 0. || gewechselt {
+                        netz.set_mesh(zweite);
+                        for (j, &i) in g.nummern.iter().enumerate() {
+                            netz.set_instance_transform(j as i32, lage(&self.stand[i], land, g.mitte, &self.adern));
+                        }
+                        knoten.set_visible(true);
+                    }
+                    knoten.set_instance_shader_parameter("schnitt", &(-anteil).to_variant());
+                } else if let Some((_, knoten)) = &mut g.zweite {
+                    knoten.set_visible(false);
+                }
+                g.anteil = anteil;
             }
             for (j, &i) in g.nummern.iter().enumerate() {
                 let b = &land.baeume[i];
@@ -181,9 +216,14 @@ impl Wald {
                     if alt >= 0. && zeit > alt && zeit - alt < 0.24 {
                         a.gefaellt = Some((alt + dt).clamp((zeit - 0.1).max(0.), zeit));
                     }
-                    let t = lage(a, land, g.mitte);
+                    let t = lage(a, land, g.mitte, &self.adern);
                     g.satz.set_instance_transform(j as i32, t);
                     g.schatten.set_instance_transform(j as i32, t);
+                    if let Some((netz, _)) = &mut g.zweite
+                        && anteil > 0.
+                    {
+                        netz.set_instance_transform(j as i32, t);
+                    }
                 }
             }
         }
@@ -206,7 +246,7 @@ mod tests {
         b.sturz = std::f32::consts::FRAC_PI_2;
         let mut spitze = |t| {
             b.gefaellt = Some(t);
-            lage(&b, &land, ort(&land, b.ort)) * (Vector3::UP * 8.)
+            lage(&b, &land, ort(&land, b.ort), &[]) * (Vector3::UP * 8.)
         };
         assert!((spitze(0.).y - 8.).abs() < 0.01);
         let auf = spitze(1.92);

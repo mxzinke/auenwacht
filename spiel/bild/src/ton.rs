@@ -157,7 +157,17 @@ impl Ton {
                 "hammer" => ("hammer", 0.7),
                 "amboss" => ("anvil", 0.55),
                 "spaten" => ("coal", 0.25),
-                "klinge" => ("sword", 0.8),
+                "huhn" => ("hen", 0.35),
+                "hund" => ("dog", 0.6),
+                "hieb" => ("swipe", 0.5),
+                "schild" => (["shield", "sword"][(self.zufall() * 2.) as usize % 2], 0.85),
+                "wunde" => ("boltHit", 0.8),
+                "baum" => ("thud", 1.),
+                "eimer" => ("splash", 0.3),
+                "sichel" | "besen" => ("swipe", 0.12),
+                "ruf" => ("babble", 0.6),
+                "jubel" => ("hurray", 0.25),
+                "muenze" => ("coins", 0.3),
                 _ => continue,
             };
             self.bei(was, s.ort, laut);

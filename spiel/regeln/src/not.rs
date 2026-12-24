@@ -131,6 +131,7 @@ impl Welt {
     pub(crate) fn launen(&mut self) {
         let leute = self.dorf().count();
         let tag = self.tag();
+        let dorf = self.rang >= crate::wunsch::Rang::Dorf;
         for h in &mut self.haushalte {
             let mut g = vec![];
             g.push(if h.hunger > 0. { (Grund::Hunger, -0.35 - 0.2 * h.hunger) } else { (Grund::Satt, 0.2) });
@@ -146,17 +147,17 @@ impl Welt {
             if arten.len() >= 2 {
                 g.push((Grund::Abwechslung, 0.1 + 0.05 * arten.len() as f32));
             } else if leute >= 40 {
-                g.push((Grund::Eintoenig, -0.2));
+                g.push((Grund::Eintoenig, -0.1));
             }
             if h.bier > 0. {
                 g.push((Grund::Bier, 0.2));
-            } else if leute >= 40 {
-                g.push((Grund::KeinBier, -0.15));
+            } else if dorf {
+                g.push((Grund::KeinBier, -0.1));
             }
             if h.tuch > 0. {
                 g.push((Grund::Tuch, 0.2));
             } else if leute >= 60 {
-                g.push((Grund::KeinTuch, -0.15));
+                g.push((Grund::KeinTuch, -0.1));
             }
             if h.versprechen > 0.15 {
                 g.push((Grund::Wort, 0.35 * h.versprechen));
@@ -268,9 +269,14 @@ impl Welt {
         p.push_back(Tun::Schau(b.ort));
         let id = b.id;
         if b.reif > 0 {
-            p.push_back(Tun::Tu(Haltung::Jaeten, 26., Wirkung::Feld(id)));
+            p.push_back(Tun::Tu(if b.art == Acker { Haltung::Sicheln } else { Haltung::Jaeten }, 26., Wirkung::Feld(id)));
         } else if b.art == Acker {
-            p.push_back(Tun::Tu(if b.wuchs < 0.25 { Haltung::Graben } else { Haltung::Jaeten }, 38., Wirkung::Feld(id)));
+            let was = match b.wuchs {
+                w if w < 0.12 => Haltung::Graben,
+                w if w < 0.25 => Haltung::Saeen,
+                _ => Haltung::Jaeten,
+            };
+            p.push_back(Tun::Tu(was, 38., Wirkung::Feld(id)));
         } else {
             p.push_back(Tun::Tu(Haltung::Stehen, 30., Wirkung::Feld(id)));
         }

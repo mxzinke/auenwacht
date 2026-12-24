@@ -160,6 +160,13 @@ pub fn kreis(a: f32) -> V {
     V(a.sin(), 0., a.cos())
 }
 impl Werk {
+    pub fn dreh(&self, bau: &mut Bau, ort: V, achse: V, bauen: impl FnOnce(&mut Werk)) {
+        if self.nah {
+            let mut rad = Werk { netze: vec![], los: self.los, nah: true, ursprung: X * 0., achse: X };
+            bauen(&mut rad);
+            bau.dreht.push(Dreh { netz: rad.netze, ort: ort.ort(), achse: achse.ort() });
+        }
+    }
     pub fn lokal(&mut self, ort: V, achse: V, bauen: impl FnOnce(&mut Werk)) {
         let (m, u) = (self.ursprung, self.achse);
         self.ursprung = m + u * ort.0 + Y * ort.1 + u.kreuz(Y) * ort.2;

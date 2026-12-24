@@ -2,11 +2,11 @@
 
 Geprüft mit Godot 4.8, Vulkan Forward+, Intel HD Graphics P530 und Xvfb. Die [Anleitung](README.md) beschreibt den Aufruf. Unter `schau/ausgabe/` liegen je Name der Kontaktbogen, das MP4 und ein Ordner mit Einzelbildern. Links sieht man die Figur von vorn, rechts von der Seite. Das Bild beim Fällen ist etwas gedreht, damit der Baum die Hände freigibt.
 
-49 Clips, 49 Kontaktbögen, 49 vollständig decodierte MP4-Dateien, zusammen 4.093 Einzelbilder mit je zwei Ansichten. Ich habe die Bewegungen als Bildstreifen und die Filme über daraus decodierte Bildfolgen gesichtet. Kritische Phasen habe ich in den großen Einzelbildern geprüft. Die Übersichtsstreifen sind verkleinert. Die Hauptprobe verwendet Tracht 0 und Detailstufe 0. Die anderen Trachten und Detailstufen sind nur stichprobenartig geprüft. Die Einsatzorte in der Tabelle bezeichnen die vorgesehene Verwendung. Die Prüfung umfasst die separate Szene. Die Einbindung und Übergänge im laufenden Dorf bleiben offen.
+Die erste Runde umfasste 49 Clips mit 4.093 Einzelbildern und je zwei Ansichten. Die Erweiterung um 41 Figurenclips und 31 Tierclips ist unten dokumentiert. Ich habe die Bewegungen als Bildstreifen und die Filme über daraus decodierte Bildfolgen gesichtet. Kritische Phasen habe ich in den großen Einzelbildern geprüft. Die Übersichtsstreifen sind verkleinert. Die Hauptprobe verwendet Tracht 0 und Detailstufe 0. Die anderen Trachten und Detailstufen sind nur stichprobenartig geprüft. Die Einsatzorte in der Tabelle bezeichnen die vorgesehene Verwendung. Die Prüfung umfasst die separate Szene. Die Einbindung und Übergänge im laufenden Dorf bleiben offen.
 
 ## Messungen
 
-`bauen.sh` prüft die vorbereitete GLB vor dem Ersetzen der Zieldatei. Aus den lokalen Spuren berechnet das Werkzeug mit linearer Interpolation und Quaternion-Slerp rund 120 Weltposen je Sekunde. Alle 49 Clips bestehen diese Prüfung.
+`bauen.sh` prüft die vorbereitete GLB vor dem Ersetzen der Zieldatei. Aus den lokalen Spuren berechnet das Werkzeug mit linearer Interpolation und Quaternion-Slerp rund 120 Weltposen je Sekunde. Alle 90 Figurenclips bestehen diese Prüfung.
 
 | Messung | Größter Wert | Grenze |
 |---|---:|---:|
@@ -14,9 +14,9 @@ Geprüft mit Godot 4.8, Vulkan Forward+, Intel HD Graphics P530 und Xvfb. Die [A
 | Griffpunkt zu Stielachse, zweitem Tragegriff oder Stützpunkt | 9,02 mm | 20 mm |
 | Schleifenlücke bei Position und Drehmatrix | unter 0,00001 | 0,00001 |
 | Kniebeugung | 139,04° | 150° |
-| Ellenbogenbeugung | 132,51° | 150° |
-| Abknicken Hand gegenüber Unterarm | 67,33° | 80° |
-| Drehung eines Knochens je Prüfschritt | 9,51° | 25° |
+| Ellenbogenbeugung | 148,40° | 150° |
+| Abknicken Hand gegenüber Unterarm | 75,74° | 80° |
+| Drehung eines Knochens je Prüfschritt | 11,64° | 25° |
 
 Die Fußmessung wechselt beim Abrollen von der Ferse über die Sohle zum Ballen. Beim Greifen prüft der Erzeuger zusätzlich die Reichweite der Arme. Der Anbaupunkt der führenden Hand ist fest mit dem Gerät verbunden. Die zweite Hand wird unabhängig über die Gelenke rekonstruiert. Die Winkel sind geometrische Beugungen. Verdrehungen um die Längsachse, einzelne Fingerkuppen, die Stoffoberfläche und Überschneidungen mit der Umgebung brauchen weiterhin eine Sichtprüfung.
 
@@ -53,3 +53,44 @@ M und F stehen für die Präfixe `mann_` und `frau_`, K für `kind_`. „Bestand
 Das Muster der Forsthütte bleibt beim Gesichtsausdruck, den Fingern, den Stofffalten und der Oberflächenanmutung deutlich lebendiger. Die Kinder haben eigene Proportionen und zwei Trachten. Der erwachsene Ursprung der Gesichter ist in der Nahaufnahme noch erkennbar. Die Probe misst keine Kollision sämtlicher Dreiecke und keine Bildrate auf dem MacBook Air. Für die Wirkung im Dorf müssen Warenwechsel, Späne, Sägeschnitt, Wandtreffer und Angelzug mit den jeweiligen Spielobjekten geprüft werden.
 
 Die zusätzliche Gehprobe mit Tracht 1 in den Stufen 1 und 2 zeigt in Nahaufnahme eckige Ärmel und Lücken an der Schürze. Besonders die Kinderkapuze und Schuhe der gröbsten Stufe bilden spitze Dreiecke. Diese vereinfachten Vorlagen sind nur für Entfernung gedacht. Die tatsächlichen Umschaltabstände im Spiel sind noch zu prüfen.
+
+## Erweiterung vom 24.12.2026
+
+Für alle 121 Namen liegen Kontaktbögen und Filme mit zusammen 9.502 Einzelbildern vor. ffmpeg konnte alle 121 Filme vollständig decodieren. Ich habe die Kontaktbögen der 41 zusätzlichen Figurenclips und der 31 Tierclips jeweils als zehn Bildpaare gesichtet, kritische Stellungen zusätzlich als Einzelbilder. Die Bögen stammen aus mehreren Durchgängen während der Arbeit. Manche zeigen frühere Farben, einzelne Tierproben die erste zeitliche Abtastung. Das sind Stichproben der Bewegung. Eine lückenlose Kollisionsprüfung, eine Prüfung jedes Filmbildes und eine Abnahme sämtlicher Trachten in allen Stufen stehen aus.
+
+Der getrennte Godot-Import prüft alle 121 Namen und Laufzeiten, die Zugehörigkeit sämtlicher Spuren zum jeweiligen Gestell sowie die Anbaupunkte einschließlich der zweiten Hand. Bei den 15 Waren werden der Ursprung an der Unterseite und höchstens 500 Dreiecke kontrolliert. Alle 42 Figuren- und 24 Tiernetze sind im importierten Projekt verfügbar. Auf der Trachtentafel haben Wache, Räuber und beide Handelsleute unterscheidbare Silhouetten. An der Wache wurde ein durch den Gambeson tretender Oberschenkel beim Ausfallschritt korrigiert. Der Saum legt sich jetzt höher auf das Knie. Der lange Mantel des Händlers ist in tiefer Hocke weiterhin ungeprüft.
+
+| Clip | Figuren | Einsatz und Befund |
+|---|---|---|
+| `kneten` | M F | Backtisch. Bestanden für den Rollhub. Die Hände führen das Holz parallel zur 85 cm hohen Fläche. Der Teig verformt sich in der Probe nicht. |
+| `schmieden` | M F | Schmiede. Bestanden für die Kontakte. Drei Rückschläge, Zange seitlich versetzt. Alle drei Treffer liegen rechnerisch innerhalb von 3 mm an Höhe und Tiefe des Ambosses. Ein Werkstück fehlt. |
+| `winken` | M F K | Begrüßung. Offen. Das Armheben ist gut sichtbar. Die Hand folgt dem Unterarm zu starr. |
+| `tanzen`, `tanzen_2` | M F K | Fest. Offen. Beide Varianten setzen spiegelbildlich auf. Der Oberkörper wirkt noch steif. Keine Prüfung des ganzen Kreises oder eines Handkontakts im Paar. |
+| `reden_2` | M F K | Gespräch. Bestanden als Gegenpart zur ersten Geste. Zeigen mit links und Blickwechsel heben sich vom anderen Rhythmus ab. |
+| `stehen_2` | M F K | Warten. Bestanden. Blick und Gewicht wechseln mit zeitlichem Versatz. |
+| `schieben` | M F | Karren. Bestanden mit Prüfstangen auf 90 cm. Beide Hände bleiben ruhig, während die Beine vorwärts arbeiten. Keine Lastprobe im Spiel. |
+| `fuehren` | M F | Zugtier. Offen. Die rechte Hand bleibt vor dem Körper, die linke schwingt. Die Spannung am Strick ist ohne Tier und Seil nicht beurteilbar. |
+| `schoepfen` | M F | Brunnen. Offen. Aufrichten aus der Kniebeuge erkennbar. Der Eimer pendelt beim Heben zu wenig. |
+| `huepfen` | K | Spiel. Bestanden. Kniebeuge, sichtbare Flugphase, ungleich angezogene Beine und Abfedern. |
+| `fangen` | K | Verfolgungsspiel. Offen. Die Hände greifen vor, der Blick folgt. Die Arme halten lange dieselbe Höhe. |
+| `kampf_stehen` | M F | Bereitschaft. Offen. Beide Geräte bleiben am Griff. Die Schildhand bewegt sich kaum. |
+| `schlag` | M F | Nahkampf. Offen. Ausfallschritt und Hüftdrehung tragen die Klinge bei 0,55 s nach vorn. Der seitliche Hieb wirkt im Profil eher wie ein Stoß. |
+| `schlag_2` | M F | Nahkampf von oben. Bestanden für den Ablauf. Die Klinge geht hoch, beschleunigt zum Treffer und sinkt nach. Kontakt mit einem tatsächlichen Gegenüber bleibt offen. |
+| `abwehr` | M F | Deckung. Bestanden für die Einzelpose. Schild vor dem Gesicht, nach 0,55 s knicken die Knie ein und der Arm gibt nach. |
+| `getroffen` | M F | Trefferreaktion. Offen. Rückwärtiger Ausgleichsschritt und absinkende Deckung sichtbar. Das Zurücktaumeln endet recht abrupt. |
+| `sturz`, `sturz_2` | M F | Niederlage. Offen. Beide Richtungen enden nach 1,1 s in einer ruhenden Bodenlage. Die Hände blieben zuerst in der Luft und folgen jetzt dem fallenden Becken. Arme noch zu symmetrisch, Knie und Schürze teils sehr dicht am Boden. Das Ablegen der Waffen hängt vom Spiel ab. |
+
+## Tiere
+
+An den rekonstruierten Stützpunkten der laufenden Tiere lag der größte Versatz bei 6,86 mm, die Schleifenlücke unter 0,00001. Gemessen wird am Zehen- beziehungsweise Hufgelenk. Die Grenze von 2 cm gilt für die Standphase. Der Test umfasst weder die Felloberfläche noch den Übergang der Hufe zu unebenem Gelände. Für die Krähe vergleicht der Erzeuger zusätzlich sämtliche Gelenke an beiden Übergängen zwischen Sitzen, Start und Flug.
+
+| Tier | Clips | Einsatz und Befund |
+|---|---|---|
+| Hund | `stehen`, `gehen`, `rennen`, `sitzen`, `bellen`, `liegen` | Hof. Stehen und Gehen bestanden. Beim Bellen sind die zwei Kopfstöße sichtbar. Offen bleiben der knappe Bodenkontakt der Hinterläufe im Liegen, der etwas starre Sitz und der wenig elastische Rücken im Galopp. |
+| Katze | `sitzen`, `gehen`, `liegen` | Hof. Gehen bestanden. Offen sind die eng eingezogenen Vorderpfoten im Liegen und die steife Schwanzspitze beim Sitzen. |
+| Schaf | `grasen`, `gehen`, `stehen` | Weide. Stehen und Gehen bestanden. Beim gesenkten Kopf bleibt der Hals im Wollkragen schwer lesbar. |
+| Ochse | `stehen`, `gehen`, `grasen` | Feld und Zug. Stand und langsame Schritte mit Joch bestanden. Unterer Bügel im Halsfell und der Abstand zum Futter bleiben zu prüfen. |
+| Schwein | `stehen`, `gehen`, `wuehlen`, `grasen` | Gehege. Stehen und Gehen bestanden. Wühlen und Fressen unterscheiden sich zu wenig, Erde fehlt. |
+| Reh | `stehen`, `gehen`, `aesen`, `aufmerken`, `fliehen` | Waldrand. Gehen, Stand und Aufmerken bestanden. Beim Äsen ist die Schulter stark abgesenkt, beim Fliehen knicken die Hinterläufe sehr weit ein. |
+| Huhn | `stehen`, `picken`, `gehen`, `flattern` | Hof. Schnabel nach Korrektur über dem Boden, Schritte lesbar. Offen wegen kantiger Federn und gleichmäßiger Flügelschläge. |
+| Krähe | `sitzen`, `auffliegen`, `fliegen` | First und Feld. Anschluss der Posen bestanden. Offen wegen der wenig angelegten Zehen im Flug und der sichtbar vereinfachten Flügelform. |

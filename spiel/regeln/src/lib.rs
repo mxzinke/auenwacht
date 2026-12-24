@@ -3,6 +3,7 @@
 pub mod bauen;
 pub mod befehl;
 pub mod gebiet;
+pub mod hof;
 pub mod kampf;
 pub mod land;
 pub mod leute;

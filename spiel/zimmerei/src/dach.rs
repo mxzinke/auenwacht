@@ -1,15 +1,18 @@
 use super::*;
 
 pub fn dach(w: &mut Werk, b: f32, t: f32, h: f32, k: f32, s: Stoff, c: V) {
+    // Dormers bear on the main roof battens.
+    let gaube = t < 1.;
+    let zeit = |f: f32| if gaube { 0.551 + (f - 0.44) * 0.141 } else { f };
     let mitte = Y * (h + k * b / 2.);
     let tiefe = t / 2. + 0.48;
     let n = (t / 0.82).ceil() as i32;
-    w.brett(0.495, EICHE, mitte - Z * tiefe, mitte + Z * tiefe, 0.18);
+    w.brett(zeit(0.495), EICHE, mitte - Z * tiefe, mitte + Z * tiefe, 0.18);
     for r in [-1., 1.] {
         // The plate carries the rafter at the post centre line.
         let auflager = 0.136 + k * 0.14 - 0.0815 * (1. + k * k).sqrt();
         let pfette = V(r * (b / 2. - 0.14), h + auflager * 0.5, 0.);
-        w.kasten(0.452, Balken, EICHE, pfette, Z * (t / 2. + 0.201), Y * (auflager / 2.), -X * 0.09);
+        w.kasten(zeit(0.452), Balken, EICHE, pfette, Z * (t / 2. + 0.201), Y * (auflager / 2.), -X * 0.09);
         let a = mitte + Y * 0.136;
         let e = V(r * (b / 2. + 0.49), h - 0.49 * k + 0.136, 0.);
         for j in 0..=n {
@@ -17,21 +20,33 @@ pub fn dach(w: &mut Werk, b: f32, t: f32, h: f32, k: f32, s: Stoff, c: V) {
                 continue;
             }
             let z = Z * ((t - 0.28) * (j as f32 / n as f32 - 0.5));
-            w.brett(0.497 + j as f32 / n as f32 * 0.053, EICHE, a + z, e + z, 0.163);
+            w.brett(zeit(0.497 + j as f32 / n as f32 * 0.028), EICHE, a + z, e + z, 0.163);
         }
         let u = (e - a).eins();
         let v = Z * (-r);
         let normal = u.kreuz(v);
         let fuss = e + normal * 0.08;
         let kopf = a + normal * 0.08;
-        w.kasten(0.56, Brett, EICHE * 1.25, (kopf + fuss) * 0.5, (fuss - kopf) * 0.5, v * tiefe, normal * 0.033);
+        w.kasten(zeit(0.527), Brett, EICHE * 1.25, (kopf + fuss) * 0.5, (fuss - kopf) * 0.5, v * tiefe, normal * 0.033);
         if w.nah {
+            let n = ((kopf - fuss).lang() / 0.345).round() as i32;
+            let schritt = (kopf - fuss) * (1. / n as f32);
+            // Omit the underside and ends concealed by the verge boards.
+            for i in 0..n {
+                let f = zeit(0.529 + i as f32 / n as f32 * 0.01);
+                let m = fuss + schritt * (i as f32 + 0.788) + normal * 0.054;
+                let quer = v * (tiefe - 0.042);
+                w.tafel(f, Balken, EICHE, m + normal * 0.022, u * 0.042, quer);
+                for r in [-1., 1.] {
+                    w.tafel(f, Balken, EICHE * 0.72, m + u * (0.042 * r), quer, normal * (0.022 * r));
+                }
+            }
             for z in [-1., 1.] {
                 let d = Z * (z * (tiefe - 0.045)) + normal * 0.035;
-                w.balken(0.563, Balken, EICHE * 1.36, a + d, e + d + u * 0.095, 0.211, 0.104);
+                w.balken(zeit(0.54), Balken, EICHE * 1.36, a + d, e + d + u * 0.095, 0.211, 0.104);
             }
         }
-        let start = kopf + normal * 0.066;
+        let start = kopf + normal * 0.098;
         if w.nah {
             deckung(w, start, fuss - kopf, v * tiefe, s, c);
         } else if b >= 4.5 {
@@ -52,7 +67,7 @@ pub fn dach(w: &mut Werk, b: f32, t: f32, h: f32, k: f32, s: Stoff, c: V) {
         }
     }
     let p = mitte + Y * (0.184 + 0.028 * k);
-    let n = if w.nah { (tiefe * 5.).ceil() as i32 } else { 1 };
+    let n = if w.nah { (tiefe * 4.).ceil() as i32 } else { 1 };
     for j in 0..n {
         let punkt = |j: i32| {
             let t = 2. * j as f32 / n as f32 - 1.;

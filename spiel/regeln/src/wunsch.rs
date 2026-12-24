@@ -286,7 +286,7 @@ impl Welt {
             p.push_back(Tun::Geh(ort));
         }
         p.push_back(Tun::Schau(platz));
-        let was = if m.wer == Wer::Kind { Haltung::Spielen } else { [Haltung::Tanzen, Haltung::Tanzen, Haltung::Reden, Haltung::Sitzen][self.zufall.unter(4)] };
+        let was = if m.wer == Wer::Kind { Haltung::Spielen } else { [Haltung::Tanzen, Haltung::Tanzen, Haltung::Tanzen, Haltung::Jubeln, Haltung::Trinken, Haltung::Sitzen][self.zufall.unter(6)] };
         p.push_back(Tun::Tu(was, 12., Wirkung::Nichts));
         true
     }

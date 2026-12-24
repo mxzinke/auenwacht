@@ -116,7 +116,7 @@ fn turm(w: &mut Werk, m: V, r: f32, h: f32, c: V) {
             if j % 4 == 0 {
                 for y in if gross { vec![2.73, 6.17, h - 1.74] } else { vec![h - 1.59] } {
                     let p = Y * y;
-                    w.tafel(0.637, Glas, FENSTER * 0.38, p + Z * 0.009, X * 0.112, Y * 0.51);
+                    w.tafel(0.947, Glas, FENSTER * 0.38, p + Z * 0.009, X * 0.112, Y * 0.51);
                     for s in [-1., 1.] {
                         w.block(0.632, Bruchstein, HELL, p + Y * (s * 0.548), V(0.479, 0.136, 0.15));
                     }
@@ -145,8 +145,8 @@ fn palas(w: &mut Werk, m: V, k: f32, c: V) {
     let basis = 5.015;
     w.ursprung = m;
     w.block(0.126, Bruchstein, STEIN, Y * 0.974, V(b - 0.34, 3.548, t - 0.34));
-    w.block(0.216, Bruchstein, STEIN, Y * 4.116, V(b - 0.34, 2.736, t - 0.34));
-    w.block(0.23, Bruchstein, HELL, Y * 5.38, V(b, 0.21, t));
+    w.block(0.165, Bruchstein, STEIN, Y * 4.116, V(b - 0.34, 2.736, t - 0.34));
+    w.block(0.186, Bruchstein, HELL, Y * 5.38, V(b, 0.21, t));
     w.block(0.175, Bruchstein, HELL, Y * 0.282, V(b - 0.12, 0.51, t - 0.12));
     treppe(w, t / 2., 3);
     for (i, u) in [X, -Z, -X, Z].into_iter().enumerate() {
@@ -239,14 +239,16 @@ fn kapelle(w: &mut Werk, m: V, c: V) {
     w.ursprung = m;
     dach::dach(w, b, t, h, k, Schindel, c * 1.31);
     let p = V(0., 6.612, 2.835);
-    w.block(0.418, Bruchstein, HELL, p + Y * 1.368, V(1.531, 2.736, 1.536));
+    w.block(0.418, Bruchstein, HELL, p + Y * 0.536, V(1.531, 4.4, 1.536));
     for r in [-1., 1.] {
-        w.block(0.681, Glas, FENSTER, p + V(0., 2.104, r * 0.77), V(0.634, 0.94, 0.024));
+        w.block(0.948, Glas, FENSTER, p + V(0., 2.104, r * 0.77), V(0.634, 0.94, 0.024));
     }
+    w.block(0.477, Balken, EICHE, p + Y * 2.694, V(2.073, 0.134, 2.073));
     let spitze = p + Y * 4.85;
     for j in 0..4 {
         let e = radial(PI * (0.25 + j as f32 * 0.5));
         let d = Y.kreuz(e);
+        w.brett(0.512, EICHE, p + Y * 2.736 + e * 1.39, spitze, 0.102);
         w.flaeche(0.879, Schindel, c, &[p + Y * 2.736 + e * 1.39, p + Y * 2.736 + d * 1.39, spitze]);
     }
     w.brett(0.996, GOLD, spitze - Y * 0.106, spitze + Y * 1.07, 0.119);

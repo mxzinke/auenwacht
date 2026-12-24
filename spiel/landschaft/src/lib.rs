@@ -43,10 +43,10 @@ pub struct Landschaft {
 impl Landschaft {
     pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt) -> Self {
         let licht = licht::Licht::neu(eltern, welt);
-        let mut boden = boden::Boden::neu(eltern, &welt.land);
-        let wald = wald::Wald::neu(eltern, &welt.land);
-        let kraut = kraut::Kraut::neu(eltern, &welt.land, &mut boden);
-        Self { luft: luft::Luft::neu(eltern), licht, boden, wald, kraut, flaechen: vec![], stege: vec![], neu: false, belegung: false }
+        let mut boden = boden::Boden::neu(eltern, welt);
+        let wald = wald::Wald::neu(eltern, welt);
+        let kraut = kraut::Kraut::neu(eltern, welt, &mut boden);
+        Self { luft: luft::Luft::neu(eltern, welt), licht, boden, wald, kraut, flaechen: vec![], stege: vec![], neu: false, belegung: false }
     }
     pub fn zeige(&mut self, welt: &Welt, kamera: &Gd<Camera3D>, dt: f32) {
         self.licht.zeige(welt);
@@ -71,7 +71,7 @@ impl Landschaft {
             self.neu = false;
         }
         let gerodet = self.wald.zeige(&welt.land, kamera, dt, welt.jahresgang(), &self.licht);
-        self.boden.zeige(&welt.land, gerodet);
+        self.boden.zeige(welt, gerodet);
     }
     pub fn flaechen(&mut self, flaechen: &[Flaeche]) {
         if self.flaechen != flaechen {

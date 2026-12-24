@@ -1,0 +1,161 @@
+"""Attacks timed against a second actor at 1.35 m."""
+
+from math import cos, pi, sin, tau
+
+import numpy as np
+
+from gelenke import E, kurve, rx, ry, weich
+
+SCHWERT = {"schlag", "schlag_2", "kampf_stehen", "abwehr", "getroffen", "getroffen_2"}
+KAMPF = SCHWERT | {"stoss", "schuss"}
+
+
+def gefecht(f, name, t, u, m, hand):
+    a = tau * u
+    f.stand = 0.185, 0.154
+    x, y, z = 0.014 * sin(a), 0.834 + 0.014 * cos(a), 0.018
+    huefte, roll, beuge, dreh, neige = -0.112, 0.022 * sin(a), 0.167, -0.237 + 0.034 * sin(a), 0.03
+    blick, nick = -0.025, 0.075 + 0.015 * cos(a)
+    schwert = np.array([-0.33, 1.10 + 0.014 * sin(a), 0.377])
+    schild = np.array([0.25, 1.157 + 0.017 * cos(a), 0.474])
+    klinge = ry(0.27) @ rx(0.48)
+    deckung = ry(0.16)
+    if name in ("schlag", "schlag_2", "stoss"):
+        hoch = name == "schlag"
+        stoss = name == "stoss"
+        # Wind up over the rear leg. The pelvis leads the shoulders.
+        laden = kurve(t, (0, 0), (0.302, 1), (0.55, 0), (1.5, 0))
+        tritt = kurve(t, (0, 0), (0.142, 0), (0.483, 1), (0.842, 1), (1.368, 0))
+        f.fuss[1] = np.array([0.035 * tritt, 0.108 * sin(pi * tritt), 0.248 * tritt])
+        rumpf = kurve(t, (0, 0), (0.284, 0), (0.576, 1), (0.76, 0.914), (1.419, 0))
+        schlag = kurve(t, (0, 0), (0.345, 0), (0.473, 0.296), (0.55, 1), (0.694, 0.967), (1.411, 0))
+        nach = kurve(t, (0, 0), (0.55, 0), (0.696, 1), (0.81, 0.825), (1.309, 0))
+        x, y, z = (
+            -0.072 * laden + 0.07 * rumpf,
+            0.848 - 0.043 * laden - 0.105 * rumpf + 0.024 * nach,
+            0.018 - 0.078 * laden + 0.164 * tritt,
+        )
+        huefte = -0.112 - 0.346 * laden + 0.448 * rumpf
+        dreh = -0.203 - 0.604 * laden + 0.669 * rumpf + 0.209 * nach
+        beuge = 0.167 - 0.155 * laden + 0.151 * rumpf + 0.05 * nach
+        neige = 0.03 + 0.122 * laden - 0.132 * rumpf
+        blick, nick = -0.036, 0.084 + 0.094 * nach
+        schild += [0.224 * rumpf - 0.145 * laden, -0.15 * rumpf + 0.07 * laden, -0.16 * rumpf + 0.014 * laden]
+        deckung = ry(0.16 + 0.51 * rumpf)
+        if stoss:
+            dreh = -0.489 - 0.202 * laden + 0.409 * schlag
+            huefte = -0.18 - 0.08 * laden + 0.228 * schlag
+            klinge = ry(0.197) @ rx(1.63 - 0.15 * schlag)
+            schwert = (
+                np.array([-0.268, 1.015, 0.15])
+                + np.array([-0.044, -0.03, -0.104]) * laden
+                + np.array([0.064, 0.039, 0.266]) * schlag
+            )
+            schild = schwert + 0.284 / m * (klinge @ np.array([0, 1, 0]))
+            deckung = klinge
+        else:
+            holen = kurve(t, (0, 0), (0.337, 1), (0.48, 0.58), (0.55, 0), (1.5, 0))
+            schwert += np.array([-0.062, 0.513, -0.415] if hoch else [-0.279, -0.121, -0.375]) * holen
+            schwert += np.array([0.187, 0.19, 0.238] if hoch else [0.079, -0.04, 0.235]) * schlag
+            schwert[2] += ((0.873 if hoch else 0.979) * (1 / m - 1) - (0.051 if hoch else 0.034)) * schlag
+            schwert += np.array([0.304, -0.375, 0.011] if hoch else [0.427, 0.037, 0.04]) * nach
+            # The blade passes through the marked contact position at 550 ms.
+            yaw = (
+                0.27 - (0.88 if hoch else 1.69) * holen - (0.045 if hoch else -0.119) * schlag + 0.532 * nach
+            )
+            pitch = (
+                0.48
+                + (-1.07 if hoch else 0.82) * holen
+                + (1.271 if hoch else 0.939) * schlag
+                + (0.324 if hoch else -0.034) * nach
+            )
+            klinge = ry(yaw) @ rx(pitch)
+    elif name == "abwehr":
+        hoch = kurve(t, (0, 0), (0.158, 0.04), (0.496, 1), (0.641, 1), (0.87, 0.86), (1.43, 0))
+        stoss = kurve(t, (0, 0), (0.55, 0), (0.644, 1), (0.79, 0.43), (1.29, 0))
+        schild += [-0.076 * hoch, 0.037 * hoch, -(0.357 + 0.228 * (1 / m - 1)) * hoch - 0.071 * stoss]
+        deckung = ry(0.16 - 0.16 * hoch) @ rx(-0.203 * stoss)
+        z -= 0.233 * hoch + 0.069 * stoss
+        f.fuss[-1] = np.array([-0.018 * hoch, 0.076 * sin(pi * hoch), -0.314 * hoch])
+        y -= 0.09 * stoss
+        beuge -= 0.103 * stoss
+        schwert += [-0.092 * hoch, 0.032 * hoch, -0.31 * hoch]
+    elif name.startswith("getroffen"):
+        stark = name.endswith("_2")
+        stoss = kurve(t, (0, 0), (0.55, 0), (0.666, 1), (0.813, 0.68), (0.996, 0.86), (1.26, 0.23))
+        zurueck = weich((t - 0.615) / 0.356)
+        wanken = weich((t - 0.881) / 0.334) if stark else 0
+        offen = kurve(t, (0, 0), (0.492, 1), (0.74, 1), (1.26, 0.68))
+        f.fuss[-1] = np.array([-0.061 * zurueck, 0.124 * sin(pi * zurueck), -0.277 * zurueck])
+        f.fuss[1] = np.array([0.114 * wanken, 0.105 * sin(pi * wanken), -0.265 * wanken])
+        z -= 0.151 * zurueck + 0.158 * wanken
+        x -= 0.123 * stoss - 0.183 * wanken
+        y -= 0.112 * stoss + 0.046 * wanken
+        beuge -= 0.416 * stoss - 0.23 * wanken
+        dreh += 0.45 * stoss - 0.516 * wanken
+        nick -= 0.53 * stoss
+        schild += [
+            0.159 * offen + 0.054 * wanken,
+            -0.187 * offen,
+            -0.239 * offen - 0.162 * zurueck - 0.135 * wanken,
+        ]
+        deckung = ry(0.16 + 0.89 * offen)
+        schwert += [
+            -0.093 * stoss + 0.193 * wanken,
+            0.049 * stoss - 0.057 * wanken,
+            -0.17 * stoss - 0.177 * zurueck - 0.15 * wanken,
+        ]
+        klinge = ry(0.27 - 0.75 * stoss + 0.32 * wanken) @ rx(0.48 + 0.865 * stoss)
+    elif name == "schuss":
+        spannen = kurve(u, (0, 0), (0.12, 0.08), (0.415, 1), (0.632, 1), (0.716, 0.83), (1, 0))
+        loesen = kurve(u, (0, 0), (0.628, 0), (0.673, 1), (0.765, 0.84), (1, 0))
+        heben = kurve(u, (0, 0), (0.285, 1), (0.639, 1), (0.774, 0.92), (1, 0))
+        huefte, dreh = -0.39 - 0.308 * heben, -0.459 - 0.681 * heben
+        beuge, nick, blick = 0.074 - 0.079 * heben, 0.204 - 0.214 * heben, -0.098
+        x, z = 0.034 * spannen, -0.022 * spannen
+        schwert = np.array(
+            [-0.069 - 0.12 * loesen, 1.025 + 0.473 * heben, 0.397 - 0.277 * spannen - 0.132 * loesen]
+        )
+        schild = np.array([0.128 - 0.195 * heben, 1.005 + 0.434 * heben, 0.522 + 0.13 * spannen])
+        klinge = deckung = E
+    hand(-1, *schwert, klinge)
+    hand(1, *schild, deckung)
+    f.becken = x, y, z
+    f.rumpf = huefte, roll, beuge, dreh, neige
+    f.kopf = blick, nick
+
+
+def sturz(f, name, t, hand):
+    vorne = name == "sturz"
+    s = 1 if vorne else -1
+    knie = weich((t - 0.043) / 0.412)
+    kippen = weich((t - 0.35) / 0.474)
+    prell = kurve(t, (0, 0), (0.438, 0), (0.529, 1), (0.68, 0))
+    boden = kurve(t, (0, 0), (0.815, 0), (0.884, 1), (0.991, 0))
+    sinken = weich(t / 0.818)
+    f.fall = s * (0.267 * knie + 1.304 * kippen - 0.076 * boden)
+    f.stand = 0.185, 0.154
+    f.fuss[1] = np.array([-0.047, 0.0, -0.149]) * weich((t - 0.302) / 0.287)
+    f.fuss[-1] = np.array([0.047, 0.0, 0.149]) * weich((t - 0.302) / 0.287)
+    x = 0.104 * sin(pi * sinken) - 0.062 * sinken
+    y = 0.83 - 0.348 * knie - 0.316 * kippen + 0.035 * prell + 0.016 * boden
+    z = s * (0.308 * knie + (0.53 if vorne else 0.49) * kippen)
+    f.becken = x, y, z
+    falte = sin(pi * sinken)
+    beuge = 0.164 * (1 - sinken) + 0.38 * falte - 0.07 * prell
+    f.rumpf = (
+        0.32 * falte,
+        0.144 * falte + 0.045 * kippen,
+        beuge,
+        -0.166 + 0.59 * falte + 0.147 * sinken,
+        -0.286 * falte,
+    )
+    f.kopf = (0.65 * sinken, beuge + 0.174 * falte + 0.035 + 0.057 * boden)
+    for seite in (-1, 1):
+        q = weich((t - 0.244 - 0.054 * seite) / 0.55)
+        hand(
+            seite,
+            seite * (0.293 + 0.148 * falte + 0.227 * q),
+            y + 0.251 + 0.264 * q + 0.197 * seite * q,
+            z + 0.317 * (1 - q) + s * 0.087 * q + 0.161 * falte,
+        )

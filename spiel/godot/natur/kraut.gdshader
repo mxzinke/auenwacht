@@ -10,6 +10,7 @@ global uniform vec2 wind;
 global uniform float schnee;
 global uniform float nass;
 global uniform float jahresgang;
+uniform sampler2D erze : repeat_disable, filter_linear;
 varying vec3 ort;
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
@@ -26,6 +27,11 @@ void vertex(){
     }
     float wurf=fract(dot(fuss.xz,vec2(.736,.367)));
     bool stein=UV.x<0.;
+    vec2 ader=textureLod(erze,p,0.).ga;
+    float gehalt=max(ader.x,ader.y);
+    if(stein) {
+        COLOR.rgb=mix(vec3(1.),mix(vec3(.067,.076,.10),vec3(1.45,.42,.17),step(ader.y,ader.x)),smoothstep(.06,.39,gehalt));
+    } else if(!feld && gehalt>wurf*.82) VERTEX=fuss;
     if (!feld && ((hof.b>.02 && (stein || UV.y<.5)) || hof.r>.22 || weg.r>.21+wurf*.23 || weg.g>.18)) {
         VERTEX=fuss;
     } else if (!stein) {
@@ -49,6 +55,7 @@ void fragment(){
         vec4 m=texture(windbild,p*.14);
         vec3 stein=texture(kies,p*.086).rgb;
         c=mix(stein,vec3(.11,.18,.019)*(.61+m.a),smoothstep(.92,1.22,m.r+.63*oben+.28*m.a))*(.47+.58*oben);
+    c*=COLOR.rgb;
     } else {
         vec4 f=texture(blatt,UV);
         c=f.rgb*COLOR.rgb;

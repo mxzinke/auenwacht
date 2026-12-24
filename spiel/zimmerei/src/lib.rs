@@ -9,9 +9,11 @@ mod hof;
 mod land;
 mod wehr;
 mod werk;
+mod zier;
 use Art::*;
 use Stoff::*;
 use werk::*;
+pub use zier::{Zier, ziere};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Stoff {
@@ -170,7 +172,7 @@ pub fn baue(art: Art, saat: u64) -> Bau {
         Burg => (26., 26.),
     };
     modell([b, t], zufall, |w, bau| {
-        if !matches!(art, Burg | Fischer | Marktplatz | Acker | Weide | Tor) {
+        if !matches!(art, Burg | Fischer | Marktplatz | Acker | Weide | Tor | Keller | Stollen) {
             w.block(0.02, Erde, BODEN, V(0., -0.395, 0.), V(b - 0.06, 0.81, t - 0.06));
         }
         match art {
@@ -216,6 +218,15 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
     let mut bau = fertige(true);
     bau.fern = fertige(false).nah;
     bau.hoehe = bau.nah.iter().flat_map(|n| &n.ort).map(|p| p[1]).fold(0., f32::max);
+    for rad in &bau.dreht {
+        for p in rad.netz.iter().flat_map(|n| &n.ort) {
+            let punkt = V(p[0], p[1], p[2]);
+            let achse = V(rad.achse[0], rad.achse[1], rad.achse[2]);
+            let mitte = achse * punkt.punkt(achse);
+            let ausschlag = (punkt - mitte).lang() * achse.kreuz(Y).lang();
+            bau.hoehe = bau.hoehe.max(rad.ort[1] + mitte.1 + ausschlag);
+        }
+    }
     bau
 }
 impl Bau {
@@ -322,6 +333,77 @@ mod tests {
         }
     }
 
+    #[test]
+    fn zier_und_fluegel() {
+        for art in Zier::ALLE {
+            for saat in 0..3 {
+                let b = ziere(art, saat);
+                let achsen = match art {
+                    Zier::Handkarren => 1,
+                    Zier::Ochsenkarren | Zier::Haendlerwagen => 2,
+                    _ => 0,
+                };
+                assert_eq!(b.dreht.len(), achsen);
+                for d in &b.dreht {
+                    assert_eq!(d.achse, X.ort());
+                    assert_eq!(d.ort[0], 0.);
+                    pruefe_teile(&d.netz);
+                    let radius = d.netz.iter().flat_map(|n| &n.ort).map(|p| p[1].hypot(p[2])).fold(0., f32::max);
+                    assert!((radius - d.ort[1]).abs() < 0.02);
+                }
+                let groesse = |netze: &[Netz]| netze.iter().map(|n| n.index.len()).sum::<usize>();
+                assert!(groesse(&b.fern) * 5 <= groesse(&b.nah), "{art:?}");
+                for lod in [&b.fern, &b.nah] {
+                    pruefe_teile(lod);
+                    assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));
+                }
+            }
+        }
+        let m = baue(Muehle, 42);
+        assert_eq!(m.dreht.len(), 1);
+        let d = &m.dreht[0];
+        assert_eq!(d.achse, Z.ort());
+        pruefe_teile(&d.netz);
+        for &[x, y, z] in d.netz.iter().flat_map(|n| &n.ort) {
+            assert!(d.ort[1] > x.hypot(y));
+            assert!(z + d.ort[2] > 3.95);
+        }
+    }
+    fn pruefe_teile(netz: &[Netz]) {
+        assert!(!netz.is_empty());
+        for n in netz {
+            assert!(n.farbe.iter().flatten().chain(n.uv.iter().flatten()).all(|x| x.is_finite()));
+            for &[a, b, c] in n.index.as_chunks::<3>().0 {
+                let [p, q, r] = [a, b, c].map(|i| punkt(n.ort[i as usize]));
+                let normal = (q - p).kreuz(r - p).eins();
+                for i in [a, b, c] {
+                    assert!(normal.punkt(punkt(n.normale[i as usize])) > 0.999, "{:?} {p:?} {q:?} {r:?}", n.stoff);
+                    let f = n.folge[i as usize];
+                    assert!(f > 0. && f <= 1. && f == n.folge[a as usize]);
+                }
+            }
+        }
+    }
+    #[test]
+    fn anschluss_und_durchfahrt() {
+        for lod in [baue(Mauer, 42).nah, baue(Mauer, 42).fern] {
+            let punkte: Vec<_> = lod.iter().flat_map(|n| &n.ort).collect();
+            for p in &punkte {
+                assert!(p[0].abs() <= 2.);
+                if p[0] == 2. {
+                    assert!(punkte.iter().any(|q| q[0] == -2. && q[1..] == p[1..]));
+                }
+            }
+        }
+        for lod in [baue(Tor, 42).nah, baue(Tor, 42).fern] {
+            for n in lod {
+                for e in n.index.as_chunks::<3>().0 {
+                    let p = e.map(|i| n.ort[i as usize]);
+                    assert!(p.iter().all(|v| v[0] > 1.13) || p.iter().all(|v| v[0] < -1.13) || p.iter().all(|v| v[1] > 2.64));
+                }
+            }
+        }
+    }
     #[test]
     fn gleiche_saat() {
         for art in Art::ALLE {

@@ -132,7 +132,7 @@ fn saege(w: &mut Werk, bau: &mut Bau) {
     bau.platz("bretter", V(0., 0.188, -0.996), 0.);
     let p = V(0., 0.678, 1.424);
     if !w.nah {
-        w.block(1., Eisen, METALL, p, V(2., 0.176, 0.052));
+        w.block(1., Eisen, METALL, p - Z * 0.45, V(2., 0.176, 0.052));
         return;
     }
     for r in [-1., 1.] {
@@ -140,7 +140,7 @@ fn saege(w: &mut Werk, bau: &mut Bau) {
         w.balken(0.975, Eisen, METALL, q - Z * 0.574, q + Z * 0.077, 0.048, 0.048);
         w.block(0.978, Eisen, METALL, q + Z * 0.074 + Y * 0.037, V(0.05, 0.126, 0.042));
     }
-    w.block(0.986, Eisen, V(0.35, 0.31, 0.248), p, V(1.948, 0.124, 0.026));
+    w.block(0.997, Eisen, V(0.35, 0.31, 0.248), p, V(1.948, 0.124, 0.026));
     for r in [-1., 1.] {
         w.block(0.993, Balken, HOLZ, p + X * r, V(0.074, 0.537, 0.058));
     }

@@ -305,7 +305,7 @@ impl Welt {
         let land = Land::neu(saat);
         let mut w = Welt {
             saat,
-            zeit: (TAG * 6.2 / 24.) as f64,
+            zeit: (TAG * 7.4 / 24.) as f64,
             zufall: Zufall(saat.wrapping_mul(0x2545f4914f6cdd1d) | 1),
             adern: vec![],
             land,
@@ -360,7 +360,7 @@ impl Welt {
     }
     /// The village has stood for years: its ways are worn already.
     fn austreten(&mut self) {
-        let mitte = [-1., -5.];
+        let mitte = crate::hof::PLATZ;
         let mut wege: Vec<(Ort, Ort, f32)> = self.bauten.iter().map(|b| (b.tuer(), mitte, if b.art == Wohnhaus { 0.8 } else { 1.25 })).collect();
         wege.push((self.bauten[0].tuer(), self.bauten[1].tuer(), 1.));
         wege.push((mitte, self.eingang(), 1.));
@@ -654,10 +654,15 @@ impl Welt {
     pub(crate) fn heim(&self, haushalt: u32) -> u32 {
         self.haushalt(haushalt).and_then(|h| h.haus).unwrap_or(self.bauten[0].id)
     }
+    /// Can one stand here?
+    pub fn karte_frei(&self, p: Ort) -> bool {
+        self.karte.frei(p)
+    }
     pub(crate) fn karte_pruefen(&mut self) {
         if self.gelaende_neu {
             self.gelaende_neu = false;
-            self.karte = Karte::neu(&self.land, &self.waende());
+            let alt = std::mem::take(&mut self.karte);
+            self.karte = Karte::neu(&self.land, &self.waende(), alt);
         }
     }
     /// A tenth of a second.

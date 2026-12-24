@@ -33,6 +33,7 @@ impl Fach {
 pub struct Wand {
     rand: f32,
     felder: Vec<Fach>,
+    knie: f32,
 }
 impl Wand {
     pub fn neu(l: f32, seite: usize, variante: bool) -> Self {
@@ -57,7 +58,11 @@ impl Wand {
                 Fach { links: x + 0.09, rechts: x + d - 0.09, art }
             })
             .collect();
-        Self { rand, felder }
+        Self { rand, felder, knie: 0. }
+    }
+    pub fn kniestock(mut self, h: f32) -> Self {
+        self.knie = h;
+        self
     }
     pub fn tuer(&self) -> Option<f32> {
         self.felder.iter().find(|f| f.art == Feld::Tuer).map(|f| f.mitte())
@@ -105,11 +110,30 @@ impl Wand {
         }
         if giebel {
             holz(w, 0.325, a - 0.09, a + 0.09, UNTEN, OBEN, true);
-            if s == Bruchstein {
-                giebelwand(w, a, k, Putz, KALK)
-            } else {
-                giebelwand(w, a, k, s, c);
+        }
+        let (s, c) = if s == Bruchstein { (Putz, KALK) } else { (s, c) };
+        if self.knie > 0. {
+            let oben = TRAUFE + self.knie - 0.151;
+            for (j, fach) in self.felder.iter().enumerate() {
+                let (l, r) = (fach.links, fach.rechts);
+                if j != 0 || giebel {
+                    w.pfahl(0.418, V(l - 0.09, TRAUFE, 0.), self.knie - 0.151, 0.18);
+                }
+                if matches!(fach.art, Feld::Fenster) && j == 1 {
+                    w.block(0.426, Balken, EICHE, V(fach.mitte(), TRAUFE + 0.189, 0.), V(r - l, 0.117, 0.167));
+                    fenster(w, fach.mitte(), TRAUFE + 0.247, oben, r - l, false, false);
+                    w.tafel(0.668, s, c, V(fach.mitte(), TRAUFE + 0.066, 0.065), X * ((r - l) / 2.), Y * 0.066);
+                } else {
+                    w.tafel(0.668, s, c, V(fach.mitte(), (TRAUFE + oben) / 2., 0.065), X * ((r - l) / 2.), Y * ((oben - TRAUFE) / 2.));
+                }
             }
+            if giebel {
+                w.pfahl(0.418, V(a, TRAUFE, 0.), self.knie - 0.151, 0.18);
+            }
+            holz(w, 0.431, -ende, ende, oben, oben + 0.151, false);
+        }
+        if giebel {
+            w.lokal(Y * self.knie, X, |w| giebelwand(w, a, k, s, c));
         }
     }
 }
@@ -266,8 +290,8 @@ pub fn fenster(w: &mut Werk, x: f32, b: f32, h: f32, breite: f32, laden: bool, b
         let p = V(x, b - 0.082, 0.286);
         w.block(0.971, Brett, EICHE * 1.42, p, V(breite + 0.17, 0.194, 0.25));
         w.block(0.975, Balken, HOLZ, p + Y * 0.077, V(breite + 0.204, 0.043, 0.28));
-        for j in 0..15 {
-            let a = p + X * (breite * (j as f32 / 14. - 0.5)) + Y * 0.1 + Z * w.los.zw(-0.08, 0.095);
+        for j in 0..13 {
+            let a = p + X * (breite * (j as f32 / 12. - 0.5)) + Y * 0.1 + Z * w.los.zw(-0.08, 0.095);
             let b = a + Y * w.los.zw(0.045, 0.23) + Z * w.los.zw(0.03, 0.14);
             let gruen = V(0.137, 0.297, 0.024) * w.los.zw(0.55, 1.34);
             w.laub(a, b, gruen, 0.094);

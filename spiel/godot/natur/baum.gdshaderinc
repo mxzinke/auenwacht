@@ -6,7 +6,22 @@ global uniform float schnee;
 uniform sampler2D blatt : source_color, filter_linear_mipmap;
 uniform sampler2D borke : source_color, filter_linear_mipmap,repeat_enable;
 uniform sampler2D windbild : filter_linear_mipmap,repeat_enable;
+uniform sampler2D streu : repeat_enable,filter_linear_mipmap;
+instance uniform float schnitt = 0.;
+float maske(vec2 pixel){
+    if (schnitt==0.) return 1.;
+    float k=fract(52.982*fract(dot(floor(pixel),vec2(.06711056,.00583715))));
+    return schnitt>0. ? step(schnitt,k) : 1.-step(-schnitt,k);
+}
 varying float decke;
+varying float bluete;
+vec3 fruehling(vec3 c,vec2 uv,float anzahl){
+    if(jahresgang<.22 && uv.x>0. && uv.x<.5) {
+        float blume=texture(streu,uv*2.35).r;
+        c=mix(c,vec3(1.,.71,.66)*(.65+.55*blume),anzahl*smoothstep(.04,.51,blume));
+    }
+    return c;
+}
 #ifdef FERN
 uniform vec3 streulicht;
 uniform vec3 strahl;
@@ -23,15 +38,20 @@ void vertex() {
         VERTEX=fuss;
     }
     decke = 1.;
+    bluete=0.;
     if (art < .45) {
-        float herbst = smoothstep(.47,.67,jahr);
-        vec3 rot = mix(vec3(.92,.165,.047),vec3(1.,.72,.068),t);
+        float frueh = 1.-smoothstep(.055,.185,jahr);
+        bluete=frueh*smoothstep(.32,.68,t);
+        COLOR.rgb*=mix(vec3(1.),vec3(1.05,1.31,1.15),frueh);
+        float herbst = smoothstep(.48,.655,jahr-.038*t);
+        vec3 rot = mix(vec3(1.65,.133,.035),vec3(1.64,.90,.055),t);
+        COLOR.rgb *= mix(vec3(.71,.95,1.22),vec3(1.21,.98,.69),t);
         COLOR.rgb = mix(COLOR.rgb,rot,herbst);
         float saum=smoothstep(-.43,1.,dot(NORMAL,sonnenlicht));
         COLOR.rgb*=mix(vec3(.51,.76,1.23),vec3(1.13,1.02,.87),saum);
         float durch=max(0.,dot(normalize(VERTEX-CAMERA_POSITION_WORLD),sonnenlicht));
         COLOR.rgb+=vec3(.29,.19,.018)*durch*durch*tageslicht;
-        decke = smoothstep(-.01,.04,jahr)*(1.-smoothstep(.655,.77,jahr));
+        decke = smoothstep(-.01,.028,jahr)*(1.-smoothstep(.657,.77,jahr));
     }
     if (art < .7) {
         float a = TIME*1.61+dot(VERTEX.xz,vec2(.42,.27));
@@ -43,6 +63,6 @@ void vertex() {
     float offen=UV.x>0. ? .49+.51*smoothstep(-.6,.6,NORMAL.y) : .47;
     einfall=streulicht*(.8+offen*.46)+strahl*(steil*.61*offen);
     if (art > .45 && art < .7) einfall*=vec3(1.48,1.35,1.29);
-    reif=schnee*smoothstep(.04,.77,NORMAL.y);
+    reif=schnee*smoothstep(.12,.77,NORMAL.y);
 #endif
 }

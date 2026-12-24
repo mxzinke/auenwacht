@@ -211,3 +211,45 @@ rgb((181,166,145),k).save(ordner/"pflaster.png")
 f=wolke(49,6)*.36+wolke(119,11)*.21+wolke(204,19)*.13+fein
 f+=np.where(f<-.21,-.18,.0)+np.where((f>-.21)&(f<-.15),.19,.0)
 rgb((179,154,127),1+f).save(ordner/"borke.png")
+
+# Four independent masks for blossoms, leaf litter and tracks.
+def streu():
+    r = Random(84063).uniform
+    flaechen = [Image.new("L", (1024, 1024)) for _ in range(4)]
+    bluete,laub,farbe,spur = [ImageDraw.Draw(b) for b in flaechen]
+    for _ in range(86):
+        u,v=r(0,1024),r(0,1024)
+        for _ in range(17):
+            x,y=(u+r(-64,64))%1024,(v+r(-64,64))%1024
+            a=r(0,tau)
+            s=r(2.,6.)
+            for i in range(5):
+                p=x+s*cos(a+i*tau/5)
+                q=y+s*sin(a+i*tau/5)
+                bluete.ellipse((p-s,q-s,p+s,q+s),int(r(150,255)))
+            bluete.ellipse((x-s*.5,y-s*.5,x+s*.5,y+s*.5),108)
+    for _ in range(1950):
+        x,y,a,s=r(0,1024),r(0,1024),r(0,tau),r(4,17)
+        u,v=cos(a)*s,sin(a)*s
+        p=[(x+u*i-v*j,y+v*i+u*j) for i,j in [(-1,0),(-.58,.44),(.11,.59),(.74,.27),(1,0),(.18,-.53),(-.57,-.36)]]
+        for dx in (0,-1024 if x>512 else 1024):
+            for dy in (0,-1024 if y>512 else 1024):
+                if not (-18<x+dx<1042 and -18<y+dy<1042): continue
+                q=[(a+dx,b+dy) for a,b in p]
+                laub.polygon(q,244)
+                farbe.polygon(q,int(r(36,238)))
+                farbe.line((x+dx-u,y+dy-v,x+dx+u*.72,y+dy+v*.72),255,1)
+    for _ in range(15):
+        x,y,a=r(0,1024),r(0,1024),r(0,tau)
+        for i in range(11):
+            a+=r(-.16,.16)
+            x,y=(x+cos(a)*59)%1024,(y+sin(a)*59)%1024
+            u,v=cos(a),sin(a)
+            f=1 if i%2 else -1
+            for b,l in [(-8,4),(3,6)]:
+                p=x+u*b+v*9*f
+                q=y+v*b-u*9*f
+                spur.polygon([(p+u*l*cos(t)-v*5*sin(t),q+v*l*cos(t)+u*5*sin(t)) for t in (tau*j/10 for j in range(10))],int(r(160,255)))
+    Image.merge("RGBA",flaechen).save(ordner/"streu.png")
+
+streu()

@@ -64,8 +64,8 @@ pub fn krone(n: &mut Netz, p: Vector3, r: f32, a: f32, ton: Color, stufe: usize)
         let w = radial(a + i as f32 * 2.4);
         let h = 0.19 + 0.57 * ((i * 3 % 5) as f32 * 0.25);
         let richtung = (w + y * h).normalized();
-        let q = p + richtung * r * 0.80;
-        karte(n, 0, q, w.cross(y) * r * 1.08, (y + w * (0.50 - h)) * r * 0.83, richtung, farbe(0.76 + h * 0.36));
+        let q = p + richtung * r * 0.74;
+        karte(n, 0, q, w.cross(y) * r * 1.08, (y * 0.82 - w * (0.36 + h)) * r, richtung, farbe(0.76 + h * 0.36));
     }
 }
 
@@ -146,7 +146,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
             }
             let laenge = breite * 0.84 + 1.04;
             let mitte = start + d * breite * 0.46 - y * breite * 0.33;
-            karte(&mut n, 1, mitte, q * laenge * [0.91, 1.17, 1.49][stufe], (y * 0.8 - d) * laenge, (d + y * 0.64).normalized(), tint(k));
+            karte(&mut n, 1, mitte, q * laenge * [0.91, 1.09, 1.32][stufe], (y * 0.8 - d) * laenge, (d + y * 0.64).normalized(), tint(k));
             if stufe == 0 {
                 karte(&mut n, 1, mitte, (q * 0.56 + y * 0.58) * laenge, (y * 0.49 - d) * laenge, d + y * 0.45, tint(k * 0.77));
             }
@@ -168,8 +168,21 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
             } else {
                 ast(&mut n, start, ziel, r * 0.35, 0.01, 3, holz);
             }
-            let radius = b * [0.49, 0.55, 0.64][stufe] * z.zwischen(0.86, 1.14);
-            krone(&mut n, ziel, radius, a, tint(k * 1.04), stufe);
+            let radius = b * [0.43, 0.47, 0.52][stufe] * z.zwischen(0.76, 1.16);
+            let farbe = tint(k * 1.04);
+            if stufe > 0 && j % 3 == 1 {
+                // Outlying twigs break up the skyline between the larger boughs.
+                karte(&mut n, 0, ziel, q * radius * 2.12, (y - d * 0.56) * radius * 1.67, (d + y).normalized(), farbe);
+                karte(&mut n, 0, ziel, d * radius * 1.69, (q + y * 0.33) * radius * 1.81, y, farbe);
+            } else {
+                krone(&mut n, ziel, radius, a, farbe, stufe);
+            }
+            for s in [-1., 1.] {
+                let p = ziel + (q * s + d * 0.35 + y * z.zwischen(-0.49, 0.47)) * radius * 0.73;
+                let reiser = (q * s + d + y * 0.57).normalized();
+                let r = radius * z.zwischen(0.73, 1.08);
+                karte(&mut n, 0, p, (q - d * s * 0.72) * r, (y * 0.68 - d * 0.63 - q * s * 0.74) * r, reiser, tint(k * 1.11));
+            }
         }
     }
     n
