@@ -346,7 +346,7 @@ fn laterne(w: &mut Werk, bau: &mut Bau, p: V) {
     bau.lichter.push((p + V(0., 0.1, -0.2)).ort());
 }
 fn leer() -> Bau {
-    Bau { dachdecker: None, dreht: vec![], nah: vec![], fern: vec![], mass: [0.; 2], hoehe: 0., tuer: [0.; 2], blatt: None, plaetze: vec![], lichter: vec![], rauch: vec![], stufen: vec![] }
+    Bau { dachdecker: None, dreht: vec![], nah: vec![], fern: vec![], mass: [0.; 2], hoehe: 0., tuer: [0.; 2], blatt: None, treppe: None, plaetze: vec![], lichter: vec![], rauch: vec![], stufen: vec![] }
 }
 fn schild(w: &mut Werk, m: V, r: f32, a: V, b: V) {
     let n = if w.nah { 12 } else { 6 };

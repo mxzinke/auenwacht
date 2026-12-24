@@ -23,9 +23,17 @@ pub struct Gang {
 fn schwelle(h: &Haus) -> Option<[Vector3; 3]> {
     let (p, _, _) = h.plan.bau.blatt?;
     let [x, z] = h.plan.bau.tuer;
-    let mut fuss = h.lage * Vector3::new(x, 0., z.max(p[2] + 0.9));
+    let z = h.plan.bau.treppe.map_or(z.max(p[2] + 0.9), |t| t[1] + t[2] * 0.277 + 0.14);
+    let mut fuss = h.lage * Vector3::new(x, 0., z);
     fuss.y = h.lage.origin.y - 0.04;
     Some([fuss, h.lage * Vector3::new(x, p[1], p[2] + 0.3), h.lage * Vector3::new(x, p[1], p[2] - 0.75)])
+}
+/// How high the step before a door is, for whoever stands on it.
+pub fn stufe(welt: &regeln::Welt, haeuser: &crate::haeuser::Haeuser, ort: regeln::Ort) -> Option<f32> {
+    welt.bauten.iter().filter(|b| b.wehr.is_none() && regeln::abstand(b.ort, ort) < 14.).filter_map(|b| haeuser.alle.get(&b.id)).find_map(|h| {
+        let o = h.lage.affine_inverse() * Vector3::new(ort[0], 0., ort[1]);
+        h.plan.bau.stufe([o.x, o.z]).map(|y| h.lage.origin.y + y)
+    })
 }
 impl Gang {
     pub fn hinein(id: u32, h: &Haus, von: Vector3, blick: f32) -> Option<Self> {

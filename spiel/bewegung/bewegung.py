@@ -586,10 +586,10 @@ class Pose:
                     ziel += (r @ Y) * (0.236 * m)
             if name == "angeln":
                 r = rx(1.16 - 0.91 * zug + 0.036 * sin(2 * a))
-                ziel = np.array([-0.063, 1.073 + 0.231 * zug, 0.438 - 0.077 * zug])
+                ziel = np.array([-0.07, 1.053 + 0.2 * zug, 0.36 - 0.03 * zug])
+                # Both fists around the rod, the left one further up.
                 if s > 0:
-                    ziel += [0.141 - 0.027 * zug, 0.083 * sin(7 * a) * zug, 0.062 + 0.09 * cos(7 * a) * zug]
-                    r = None
+                    ziel += (r @ Y) * (0.19 * m)
             if name == "jaeten":
                 ziel = np.array(
                     [
@@ -739,7 +739,7 @@ class Pose:
                     hand = rx(0.67) @ basis.T
                 elif self.name == "saegen":
                     hand = rx(0.34) @ rz(-1.28) @ basis.T
-                elif clip["geraet"] in ("axt", "spaten"):
+                elif clip["geraet"] in ("axt", "spaten", "angel"):
                     hand = rahmen(ziel - self.p[b], Y) @ basis.T
                 else:
                     hand = rx(0.93 if self.name in ("heben", "ablegen") else 0.0) @ basis.T

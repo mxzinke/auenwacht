@@ -81,7 +81,7 @@ impl Hunger {
 fn schub(herde: &[Tier]) -> Vec<Option<Ort>> {
     // Half the length between two circles, their radius, and who yields to whom.
     let leib = |s: Sorte| match s {
-        Sorte::Huhn => (0.05, 0.17, 0),
+        Sorte::Huhn => (0.11, 0.2, 0),
         Sorte::Katze => (0.12, 0.15, 1),
         Sorte::Hund => (0.3, 0.2, 2),
         Sorte::Schaf | Sorte::Reh => (0.32, 0.27, 3),
@@ -493,7 +493,7 @@ impl Tiere {
             }
         }
     }
-    pub fn zeige(&mut self, welt: &Welt, feld: &Blickfeld, tempo: f32, dt: f32, schlaege: &mut Vec<Schlag>) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &crate::haeuser::Haeuser, feld: &Blickfeld, tempo: f32, dt: f32, schlaege: &mut Vec<Schlag>) {
         let auge = feld.auge;
         self.takt -= dt;
         let n = welt.bauten.iter().filter(|b| b.fertig()).count() + welt.haushalte.len() * 1000;
@@ -559,7 +559,12 @@ impl Tiere {
             if !t.sichtbar {
                 continue;
             }
-            let y = welt.land.y(t.ort) + t.hoch;
+            let mut y = welt.land.y(t.ort) + t.hoch;
+            if t.hoch <= 0. && matches!(t.sorte, Sorte::Huhn | Sorte::Hund | Sorte::Katze) {
+                y = crate::tuer::stufe(welt, haeuser, t.ort).map_or(y, |s| y.max(s));
+                // From step to step in a hop, not in a jerk.
+                y = t.lage.map_or(y, |l| if (l.0.y - y).abs() < 1. { y.clamp(l.0.y - 2.5 * zeit, l.0.y + 2.5 * zeit) } else { y });
+            }
             let p = Vector3::new(t.ort[0], y, t.ort[1]);
             t.lage = Some((p, t.blick));
             let zeigt = t.frisch || feld.sieht(p, 1.6, 170.) || feld.reihum(t.heim * 5 + t.nr);
@@ -978,6 +983,22 @@ impl Tiere {
                 let w = d[0].atan2(d[1]);
                 let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 t.blick += dreh * 0.12;
+            }
+            // The short way of the rope leads through the corner post: head and shoulders swing out to the nearest side.
+            for vorn in [1.35, 0.4] {
+                let p = [t.ort[0] + vorn * t.blick.sin(), t.ort[1] + vorn * t.blick.cos()];
+                for b in welt.bauten.iter().filter(|b| (!b.art.offen() && !b.art.wehr() || matches!(b.art, Art::Saege | Art::Holzfaeller)) && b.drin(p, 0.42)) {
+                    let (s, c) = b.dreh.sin_cos();
+                    let d = [p[0] - b.ort[0], p[1] - b.ort[1]];
+                    let q = [d[0] * c - d[1] * s, d[0] * s + d[1] * c];
+                    let tief = [0, 1].map(|i| b.mass()[i] / 2. + 0.42 - q[i].abs());
+                    let k = (tief[1] < tief[0]) as usize;
+                    if tief[k] < 1.6 {
+                        let w = tief[k].min(1.4 * dt * tempo) * q[k].signum();
+                        let v = if k == 0 { [w * c, -w * s] } else { [w * s, w * c] };
+                        t.ort = [t.ort[0] + v[0], t.ort[1] + v[1]];
+                    }
+                }
             }
             let weg = abstand(vorher, t.ort);
             let geht = weg > 0.00001;

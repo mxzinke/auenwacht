@@ -479,6 +479,13 @@ impl Welt {
             }
             Tun::Schau(z) => {
                 let ziel = (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]);
+                // What one wanted to look at for a while lies behind this wall.
+                if matches!(m.plan.get(1), Some(Tun::Tu(Haltung::Stehen | Haltung::Staunen | Haltung::Spielen, d, Wirkung::Nichts)) if *d > 2.)
+                    && let Some(z) = self.freie_sicht(m, ziel)
+                {
+                    m.plan[0] = Tun::Schau(z);
+                    return;
+                }
                 let vorher = m.blick;
                 fertig = drehen(&mut m.blick, ziel, dt * if m.hand.is_some() { 1.6 } else { 5. });
                 // Who faces it already goes on as before, without a twitch in between.
@@ -511,7 +518,7 @@ impl Welt {
                     && dauer > 4.
                     && matches!(h, Haltung::Stehen | Haltung::Reden | Haltung::Spielen | Haltung::Trinken | Haltung::Essen)
                     && matches!(wirkung, Wirkung::Nichts | Wirkung::Mittag)
-                    && let Some(z) = self.freie_sicht(m)
+                    && let Some(z) = self.freie_sicht(m, m.blick)
                 {
                     m.plan.push_front(Tun::Schau(z));
                     m.seit = 0.;
@@ -653,17 +660,17 @@ impl Welt {
         fertig
     }
     /// Where to look instead, if there is a wall right in front.
-    fn freie_sicht(&self, m: &Mensch) -> Option<Ort> {
+    fn freie_sicht(&self, m: &Mensch, blick: f32) -> Option<Ort> {
         if m.drin.is_some() || m.hand.is_some() || m.gefasst || m.rolle != Rolle::Dorf || self.vorfall.as_ref().is_some_and(|v| v.mensch == m.id || v.zweiter == Some(m.id)) {
             return None;
         }
         let vor = |w: f32, r: f32| [m.ort[0] + r * w.sin(), m.ort[1] + r * w.cos()];
         let nah: Vec<_> = self.bauten.iter().filter(|b| !b.art.offen() && b.drin(m.ort, 2.2)).collect();
         let offen = |w: f32| [0.5, 1., 1.6, 2.1].iter().all(|&r| nah.iter().all(|b| !b.drin(vor(w, r), 0.)));
-        if nah.is_empty() || [0.5, 1.].iter().all(|&r| nah.iter().all(|b| !b.drin(vor(m.blick, r), 0.))) {
+        if nah.is_empty() || [0.5, 1.].iter().all(|&r| nah.iter().all(|b| !b.drin(vor(blick, r), 0.))) {
             return None;
         }
-        (1..=12).map(|k| m.blick + (k / 2) as f32 * if k % 2 == 0 { 0.52 } else { -0.52 }).find(|&w| offen(w)).map(|w| vor(w, 5.))
+        (1..=12).map(|k| blick + (k / 2) as f32 * if k % 2 == 0 { 0.52 } else { -0.52 }).find(|&w| offen(w)).map(|w| vor(w, 5.))
     }
     pub(crate) fn weitergehen(weg: crate::platz::Weg<'_>, m: &mut Mensch, rennt: bool, dt: f32, kind: Option<Ort>, dieb: bool) -> bool {
         let Some(&(mut z)) = m.pfad.last() else { return true };
