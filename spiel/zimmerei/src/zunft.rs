@@ -26,7 +26,7 @@ pub fn anbringen(w: &mut Werk, art: Art) {
             (V(-2.021,2.927,6.804),GRUEN,0.81,0.628)
         }
         Salzerei => (V(-1.791,2.478,2.071),BLAU,0.62,0.694),
-        Tor => (V(1.941,3.585,1.173),ROT,0.607,0.726),
+        Tor => (V(1.941,3.585,1.173),ROT,0.575,0.726),
         _=>return,
     };
     let richtung=if anker.0<0. {1.} else {-1.};

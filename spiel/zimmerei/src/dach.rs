@@ -125,6 +125,9 @@ pub fn deckung(w: &mut Werk, a: V, fall: V, quer: V, s: Stoff, c: V) {
     let flicken = (los.zw(0.23,0.76)*m as f32,los.zw(0.23,0.76)*n as f32);
     let neu = if s == Ziegel { V(0.85,0.305,0.113) } else if c.2>c.0 { V(0.096,0.178,0.293) } else { V(0.88,0.59,0.309) };
     let phase = los.zw(0.,6.28);
+    // Few roofs were ever mended, and the new tiles have weathered since.
+    let geflickt = m >= 13 && los.zw(0., 1.) < 0.2;
+    let frisch = los.zw(0.25, 0.6);
     for i in 0..n {
         let f = zeitpunkt(i, n);
         let r = a + schritt * i as f32 - quer;
@@ -154,8 +157,8 @@ pub fn deckung(w: &mut Werk, a: V, fall: V, quer: V, s: Stoff, c: V) {
             }
             let dx = x-flicken.0;
             let dy = i as f32-flicken.1;
-            if m>=13 && dx*dx+dy*dy*1.67 < los.zw(3.1,8.35) {
-                farbe = farbe*0.23 + neu*los.zw(0.59,0.96);
+            if geflickt && dx*dx+dy*dy*1.67 < los.zw(3.1,8.35) {
+                farbe = farbe*(1.-frisch) + neu*(frisch*los.zw(0.69,1.06));
             }
             w.platte(f, s, farbe, [l + oben, l + unten, h + unten, h + oben]);
             // Rake the lip so the thickness also reads from directly above.
