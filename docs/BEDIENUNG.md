@@ -39,6 +39,10 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 
 Pause und Tempo sind Knöpfe an der Sonnenuhr. „Was liegt hier?“ ist ein Knopf neben der Karte, er färbt das Land nach Ackerboden und zeigt vermutete Adern. Hält man einen Acker in der Hand, leuchtet der Boden von selbst.
 
+Neben Wendelins Bild stehen immer zwei Zeichen: warum und was als Nächstes. Ein Klick auf das zweite tut es oder nimmt das Haus in die Hand. Auch Gründe für Diebstahl, Lehrzeit und Trauer sind Zeichen, ein Klick darauf erklärt sie.
+
+Ein Klick auf einen Trampelpfad bietet „Weg“ an, der zweite Klick pflastert die ausgetretene Spur. Was hier niemand macht, bringt der Händler: am Haus oder im Marktblatt bestellen, bezahlt wird am Markttag.
+
 Wer Wendelin nicht braucht, stellt ihn im Menü auf „nur auf Zuruf“. Er antwortet dann nur noch, wenn man sein Bild anklickt.
 
 ## Wie schnell ein Klick wirkt

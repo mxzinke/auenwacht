@@ -134,9 +134,10 @@ pub fn abhilfe(welt: &Welt, w: Ware, menge: u16, tief: u8) -> Option<Rat> {
         eilt: false,
     })
 }
-/// Spears missing in all towers together, and the empty places counted in.
+/// Spears missing in all towers together, and the empty places and the sites counted in:
+/// the dealer only comes every few days.
 pub fn spiesse(welt: &Welt) -> u16 {
-    let tuerme = welt.bauten.iter().filter(|b| b.art == Art::Wachturm && b.fertig());
+    let tuerme = welt.bauten.iter().filter(|b| b.art == Art::Wachturm && !b.abriss);
     let soll: u16 = tuerme.map(|b| (b.art.plan().haende as u16).saturating_sub(b.lager[Ware::Waffen])).sum();
     soll.saturating_sub(welt.bauten.iter().filter(|b| b.art != Art::Wachturm).map(|b| b.lager[Ware::Waffen]).sum())
 }
@@ -179,14 +180,18 @@ fn schritt(welt: &Welt, a: Art) -> Option<Rat> {
 /// Nothing if something is for sale already.
 fn geld(welt: &Welt) -> Option<Rat> {
     let macht = |w: Ware| welt.bauten.iter().any(|b| b.fertig() && kette(b, w).1);
+    // The first notch may stand on what the benches will bring, the next ones need something to spare.
+    let erste = welt.kerben.iter().all(|k| k.is_none());
+    let knapp = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum::<u32>() < 5 * welt.haushalte.len() as u32;
     let rest = |w: Ware| welt.bestand(w) as i32 - 10;
-    let zahlt = |w: Ware| !matches!(w, Ware::Brennholz | Ware::Korn | Ware::Brot) && (macht(w) || rest(w) > 0);
-    let (tag, w) = (welt.tag()..welt.tag() + 9)
-        .filter(|&t| welt.ist_markttag(t))
-        .find_map(|t| welt.gaeste(t).into_iter().flat_map(|g| g.will()).copied().filter(|&w| zahlt(w)).max_by_key(|&w| rest(w).max(1) * w.wert()).map(|w| (t, w)))?;
-    if welt.gaeste(tag).iter().flat_map(|g| g.will()).any(|&w| welt.kerben[w as usize].is_some() && zahlt(w)) {
+    // Enough lies ready for them already.
+    if Ware::ALLE.iter().map(|&w| welt.kerben[w as usize].map_or(0, |k| (welt.bestand(w) as i32 - k as i32).max(0) * w.wert())).sum::<i32>() > 40 {
         return None;
     }
+    let zahlt = |w: Ware| welt.kerben[w as usize].is_none() && !matches!(w, Ware::Brennholz | Ware::Korn | Ware::Brot) && (rest(w) > 0 || erste && macht(w)) && !(knapp && Ware::ESSEN.contains(&w));
+    let w = (welt.tag()..welt.tag() + 9)
+        .filter(|&t| welt.ist_markttag(t))
+        .find_map(|t| welt.gaeste(t).into_iter().flat_map(|g| g.will()).copied().filter(|&w| zahlt(w)).max_by_key(|&w| rest(w).max(1) * w.wert()))?;
     Some(Rat {
         text: format!("Der Beutel klimpert nicht mehr, er seufzt. {} würde uns jemand abkaufen. Zehn behalten wir, der Rest darf reisen.", w.name()),
         warum: ("ware", "taler".into()),
@@ -225,13 +230,19 @@ pub fn rat(welt: &Welt) -> Rat {
     // Before the first robber comes, not after the eleventh.
     let n = spiesse(welt);
     let teuer: i32 = Ware::ALLE.iter().map(|&w| welt.bestellt[w as usize] as i32 * (w.wert() + 1)).sum();
-    if n > 0 && welt.bauten.iter().any(|b| b.art == Art::Wachturm && welt.unbewaffnet(b) > 0) {
+    let leer = welt.bauten.iter().any(|b| b.art == Art::Wachturm && welt.unbewaffnet(b) > 0);
+    if n > 0 && (leer || welt.bauten.iter().any(|b| b.art == Art::Wachturm && !b.fertig())) {
         if let Some(r) = geld(welt).filter(|_| teuer > welt.taler) {
-            return Rat { text: format!("Die Spieße sind bestellt, bezahlt sind sie nicht. {}", r.text), eilt: true, ..r };
+            return Rat { text: format!("Die Spieße sind bestellt, bezahlt sind sie nicht. {}", r.text), eilt: leer, ..r };
         }
         if let Some(r) = abhilfe(welt, Ware::Waffen, n, 1) {
-            return Rat { text: format!("Auf dem Turm stehen Leute mit leeren Händen. Einer übt mit dem Besen. {}", r.text), eilt: true, ..r };
+            let wer = if leer { "Auf dem Turm stehen Leute mit leeren Händen. Einer übt mit dem Besen." } else { "Der Turm wächst. Ein Turm ohne Spieße ist aber nur ein hoher Stuhl." };
+            return Rat { text: format!("{wer} {}", r.text), eilt: leer, ..r };
         }
+    }
+    let markt = welt.bauten.iter().any(|b| b.art == Art::Marktplatz && b.fertig());
+    if let Some(r) = geld(welt).filter(|_| markt && welt.taler < 30.max(teuer)) {
+        return r;
     }
     // What was skipped comes before what is new: without an axe the wood runs out first.
     let grund = [Art::Forsthuette, Art::Holzfaeller, Art::Saege, Art::Uferhaus, Art::Fischer];
@@ -259,9 +270,6 @@ pub fn rat(welt: &Welt) -> Rat {
             _ => ("lage", "bau".into()),
         };
         return Rat { text: t, warum, was, art: None, tu: b.map_or(Wunsch::Rat, |b| Wunsch::Wahl(Wahl::Bau(b.id))), eilt: false };
-    }
-    if let Some(r) = geld(welt).filter(|_| da(Art::Marktplatz) && welt.taler < 30.max(teuer)) {
-        return r;
     }
     if welt.werkzeugnot() > 0 && welt.geschichte.gemacht[Ware::Werkzeug as usize] > 0 {
         if let Some(r) = abhilfe(welt, Ware::Werkzeug, welt.werkzeugnot().min(6) as u16, 2) {
