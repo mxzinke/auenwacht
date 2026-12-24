@@ -281,7 +281,7 @@ fn soll(welt: &Welt, zierde: &[AmWeg]) -> Vec<(u64, Soll)> {
             her(5 << 40 | (b.id as u64) << 4 | nr, Was::Zier(z), nr, [b.start[0] + r * w.sin(), b.start[1] + r * w.cos()], w + std::f32::consts::PI, 8., 1.)
         };
         um(0, Zier::Lagerfeuer, 0., 0.);
-        for (k, w) in regeln::kampf::STAEMME.into_iter().enumerate() {
+        for (k, w) in welt.lagerstaemme(b.start).into_iter().enumerate() {
             um(1 + k as u64, Zier::Sitzstamm, w, regeln::kampf::STAMMKREIS);
         }
         for (k, w) in [1.6f32, 3.7, 5.7].into_iter().enumerate().take(1 + b.koepfe as usize / 2) {

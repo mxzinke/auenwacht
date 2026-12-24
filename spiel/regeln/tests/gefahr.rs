@@ -205,3 +205,38 @@ fn der_diebstahl_hat_gruende() {
     assert!(w.bestohlen(id).is_none());
     w.bilanz().unwrap();
 }
+
+/// Six guards against five robbers by night: who is not in it himself keeps out of the picture.
+#[test]
+fn um_einen_kampf_ist_platz() {
+    let (mut alle, mut eng, mut wer) = (0, 0, std::collections::BTreeMap::new());
+    for saat in 1..=8 {
+        let mut w = Welt::neu(saat);
+        w.ohne_vorfaelle = true;
+        let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(6).collect();
+        for k in 0..2 {
+            let id = w.stelle_hin(Art::Wachturm, [18. + 9. * k as f32, 16.], 0.);
+            w.bau_mut(id).unwrap().lager[Ware::Waffen] = 4;
+            w.buch.rein[Ware::Waffen as usize] += 4;
+            for m in w.leute.iter_mut().filter(|m| ids[k * 3..k * 3 + 3].contains(&m.id)) {
+                (m.arbeit, m.fest) = (Some(id), true);
+            }
+        }
+        while w.stunde() < 22. {
+            w.schritt();
+        }
+        w.ueberfall([22., 30.], 5);
+        for _ in 0..1500 {
+            w.schritt();
+            for (i, a) in w.leute.iter().enumerate().filter(|(_, m)| m.gegner.is_some() && m.hoch < 0.5) {
+                alle += 1;
+                if let Some(m) = w.leute.iter().enumerate().find(|&(k, m)| k != i && a.gegner != Some(m.id) && m.drin.is_none() && m.tot.is_none() && m.hoch < 0.5 && abstand(m.ort, a.ort) < 1.) {
+                    eng += 1;
+                    *wer.entry(format!("{:?} {:?} {}", m.1.haltung, m.1.rolle == regeln::leute::Rolle::Dorf, m.1.gegner.is_some())).or_insert(0) += 1;
+                }
+            }
+        }
+    }
+    println!("{eng} von {alle} {wer:?}");
+    assert!(alle > 2000 && eng * 40 < alle, "{eng} von {alle} {wer:?}");
+}

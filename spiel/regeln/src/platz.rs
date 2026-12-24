@@ -249,9 +249,23 @@ fn nachziehen(o: Ort, hinter: Ort, l: f32, hoechstens: f32) -> Ort {
 }
 /// What a body takes up on the ground: the cart goes ahead of its pusher, the wagon behind the ox.
 fn umriss(m: &Mensch) -> impl Iterator<Item = (Ort, f32)> {
-    let mut v = [(m.ort, breite(m)); 7];
+    let mut v = [(m.ort, breite(m)); 8];
     let n = match m.fuhre {
-        Fuhre::Hand => 1,
+        // The beam on its trestles before the carpenter.
+        Fuhre::Hand if m.haltung == crate::Haltung::Haemmern => {
+            let (s, c) = m.blick.sin_cos();
+            for (p, x) in v[1..].iter_mut().zip([-0.6, 0., 0.6]) {
+                *p = ([m.ort[0] + 0.62 * s + x * c, m.ort[1] + 0.62 * c - x * s], 0.32)
+            }
+            4
+        }
+        Fuhre::Hand => {
+            // Where blades or skirts fly one keeps away.
+            if m.gegner.is_some() || m.haltung == crate::Haltung::Tanzen {
+                v[0].1 = 0.75;
+            }
+            1
+        }
         Fuhre::Karre => {
             let (s, c) = m.blick.sin_cos();
             for (p, (l, r)) in v.iter_mut().zip([(0., 0.4), (0.8, 0.5), (1.5, 0.6)]) {
@@ -264,10 +278,12 @@ fn umriss(m: &Mensch) -> impl Iterator<Item = (Ort, f32)> {
             let l = abstand(o, w).max(0.01);
             let (s, c) = ((o[0] - w[0]) / l, (o[1] - w[1]) / l);
             v[0].1 = 0.4;
+            // Nobody steps over the taut rope.
+            v[7] = ([0, 1].map(|k| (m.ort[k] + o[k] + 1.3 * [s, c][k]) / 2.), 0.15);
             for (p, (q, l, r)) in v[1..].iter_mut().zip([(o, 1.3, 0.35), (o, 0.5, 0.5), (o, -0.5, 0.55), (w, 0.3, 0.7), (w, -0.7, 0.9), (w, -1.6, 0.9)]) {
                 *p = ([q[0] + l * s, q[1] + l * c], r)
             }
-            7
+            8
         }
     };
     v.into_iter().take(n).skip((m.drin.is_some() && n > 1) as usize)
@@ -313,7 +329,7 @@ pub(crate) struct Weg<'a> {
 }
 impl Weg<'_> {
     #[inline]
-    fn nachbarn(&self, o: Ort, mut f: impl FnMut(&Mensch)) {
+    pub(crate) fn nachbarn(&self, o: Ort, mut f: impl FnMut(&Mensch)) {
         self.verkehr.nachbarn(o, |i| {
             if i < self.vor.len() {
                 f(&self.vor[i])

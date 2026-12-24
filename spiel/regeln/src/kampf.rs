@@ -30,7 +30,7 @@ pub struct Bande {
     pub leiter: Option<u32>,
 }
 /// Two logs at the fire of a camp: the way they lie from it, and how far.
-pub const STAEMME: [f32; 2] = [0.6, 2.7];
+const STAEMME: [f32; 2] = [0.6, 2.7];
 pub const STAMMKREIS: f32 = 2.1;
 /// An arrow on its way, or stuck in the ground for a while.
 #[derive(Clone, Serialize, Deserialize)]
@@ -124,6 +124,20 @@ impl Welt {
             }
         }
     }
+    /// Which way from the fire the logs lie to sit on: turned until neither ends in the rock or a tree.
+    pub fn lagerstaemme(&self, feuer: Ort) -> [f32; 2] {
+        let frei = |w: f32| {
+            let (s, c) = w.sin_cos();
+            [-1.3f32, -0.65, 0., 0.65, 1.3].iter().all(|&q| {
+                [STAMMKREIS - 0.6, STAMMKREIS + 0.6].iter().all(|r| {
+                    let p = [feuer[0] + r * s + q * c, feuer[1] + r * c - q * s];
+                    !self.land.ist_fels(p) && !self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, p) < 0.5)
+                })
+            })
+        };
+        let w = (0..24).map(|k| ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.26 } else { -0.26 }).find(|d| STAEMME.iter().all(|w| frei(w + d))).unwrap_or(0.);
+        STAEMME.map(|x| x + w)
+    }
     pub fn ist_wache(&self, m: &Mensch) -> bool {
         m.tauglich() && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm)
     }
@@ -138,7 +152,7 @@ impl Welt {
         }
         if b.lager.is_some() {
             let zeit = self.zufall.zwischen(20., 60.);
-            let mut sitze = STAEMME.into_iter().flat_map(|w| {
+            let mut sitze = self.lagerstaemme(b.start).into_iter().flat_map(|w| {
                 let (s, c) = w.sin_cos();
                 [-0.47f32, 0.47].map(|q| [b.start[0] + (STAMMKREIS - 0.15) * s + q * c, b.start[1] + (STAMMKREIS - 0.15) * c - q * s])
             });
@@ -215,8 +229,8 @@ impl Welt {
             return true;
         }
         let feind =
-            self.feinde().filter(|f| !(self.ring.zu && m.posten.is_none()) || self.drinnen(f.ort)).filter(|f| abstand(f.ort, mitte) < blick || abstand(f.ort, m.ort) < 14.).map(|f| f.ort).min_by(|a, b| abstand(*a, m.ort).total_cmp(&abstand(*b, m.ort)));
-        if let Some(f) = feind {
+            self.feinde().filter(|f| !(self.ring.zu && m.posten.is_none()) || self.drinnen(f.ort)).filter(|f| abstand(f.ort, mitte) < blick || abstand(f.ort, m.ort) < 14.).map(|f| (f.gegner.is_some(), f.ort)).min_by(|a, b| a.0.cmp(&b.0).then(abstand(a.1, m.ort).total_cmp(&abstand(b.1, m.ort))));
+        if let Some((belegt, f)) = feind {
             if self.schuetze(m) {
                 let gut = |x: &&Mensch| (4.5..19.).contains(&abstand(x.ort, m.ort)) && self.sicht(m.ort, x.ort);
                 let ziel = self.feinde().filter(gut).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort))).map(|x| (x.id, x.ort));
@@ -230,11 +244,13 @@ impl Welt {
                 }
             }
             // Approach an open side of the opponent, including through the gate.
+            // Where two are at it already, the third waits a spear's length off.
+            let weit = if belegt { 2.6 } else { ABSTAND };
             let a = (m.ort[0] - f[0]).atan2(m.ort[1] - f[1]);
             let platz = (0..12)
                 .map(|k| {
                     let w = a + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 12.;
-                    [f[0] + ABSTAND * w.sin(), f[1] + ABSTAND * w.cos()]
+                    [f[0] + weit * w.sin(), f[1] + weit * w.cos()]
                 })
                 .find(|&q| self.karte.frei(q) && self.frei_fuer(m.id, q) && self.schlagbahn(q, f));
             let ziel = platz.unwrap_or(f);
