@@ -808,8 +808,13 @@ impl Spiel {
         };
         if let (Wahl::Mensch(_), Some(o), Some(t)) = (w, ort, &mut self.teile) {
             // Seen from outside the castle stands in the way as a whole.
-            let burg = Some(&self.welt.bauten[0]).filter(|b| !b.drin(o, 0.));
-            t.kamera.suche(&self.welt, o, |p| if burg.is_some_and(|b| b.drin(p, 0.)) { 30. } else { t.haeuser.dach(&self.welt, p) });
+            let b = &self.welt.bauten[0];
+            let tor = abstand(o, b.tuer()) < 7.;
+            if tor {
+                t.kamera.vor(b.dreh);
+            }
+            let burg = Some(b).filter(|b| tor || !b.drin(o, 0.));
+            t.kamera.suche(&self.welt, o, |p| if burg.is_some_and(|b| b.drin(p, 0.) && abstand(p, o) > 2.) { 30. } else { t.haeuser.dach(&self.welt, p) });
             return;
         }
         if let (Some(o), Some(t)) = (ort, &mut self.teile) {
