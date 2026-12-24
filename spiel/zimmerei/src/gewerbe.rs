@@ -344,7 +344,7 @@ fn schmiede(w: &mut Werk, bau: &mut Bau) {
     bau.rauch.push((esse + Y * 0.62).ort());
     w.block(0.955, Erde, METALL, p + Y * 0.936, V(1.848, 0.166, 1.124));
     for j in -2..=2 {
-        w.kranz(0.978, Glas, OXID, p + V(j as f32 * 0.284, 1., 0.), &[(0.185, 0.), (0.091, 0.157), (0., if j % 2 == 0 { 0.472 } else { 0.297 })], 5);
+        w.kranz(0.978, Erde, if j % 2 == 0 { V(2.98, 1.1, 0.07) } else { V(2.98, 0.49, 0.03) }, p + V(j as f32 * 0.284, 1., 0.62), &[(0.185, 0.), (0.091, 0.157), (0., if j % 2 == 0 { 0.472 } else { 0.297 })], 5);
     }
     let q = V(0., 0., 0.2);
     w.rund(0.935, Balken, EICHE, q, q + Y * 0.233, 0.422);

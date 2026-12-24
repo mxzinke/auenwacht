@@ -83,7 +83,7 @@ pub fn plane(w: &Werk, bau: &mut Bau, aussen: V, first: f32, dach: &dach::Dach) 
             }
             let q = v(n.ort[d[2] as usize]);
             // Neither the raked lips of the tiles nor the wide boards behind them are a place to kneel.
-            let lippe = (q - p).punkt(quer).abs() > 0.9 || (richtung.1 - dach.neigung(p.punkt(aussen)).cos()).abs() > 0.15;
+            let lippe = (q - p).punkt(quer).abs() > 0.9 || (richtung.1 - dach.neigung(p.punkt(aussen)).cos()).abs() > 0.2;
             if lippe || q.1 > p.1 - 0.035 {
                 continue;
             }
@@ -146,9 +146,15 @@ mod tests {
     }
 
     #[test]
+    fn jedes_dach_hat_seinen_decker() {
+        for saat in 0..160 {
+            assert!(baue(Wohnhaus, saat).dachdecker.is_some(), "{saat}");
+        }
+    }
+    #[test]
     fn leiter_und_knieplaetze() {
         for art in Art::ALLE {
-            for saat in 0..8 {
+            for saat in 0..24 {
                 let bau = baue(art, saat);
                 assert_eq!(
                     bau.dachdecker.is_some(),

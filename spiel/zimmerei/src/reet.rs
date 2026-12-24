@@ -21,7 +21,7 @@ pub fn seite(w: &mut Werk, feld: &Feld, c: V) {
     }
     // The cut face of the uppermost course is visible during construction.
     for q in quer.windows(2) {
-        w.flaeche(zeitpunkt(0, feld.reihen(0.56)), Stroh, c * 0.6, &[p(0., q[0], 0.), p(0., q[1], 0.), p(0., q[1], -BETT), p(0., q[0], -BETT)]);
+        w.flaeche(zeitpunkt(0, feld.reihen(0.62)), Stroh, c * 0.6, &[p(0., q[0], 0.), p(0., q[1], 0.), p(0., q[1], -BETT), p(0., q[0], -BETT)]);
     }
 }
 

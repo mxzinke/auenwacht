@@ -376,7 +376,7 @@ pub struct Sorte {
 }
 pub fn sorte(s: Stoff) -> Sorte {
     match s {
-        Stroh => Sorte { reihe: 0.56, breit: 0.47, dick: 0.115, ecke: 0.13, wirr: 0.3 },
+        Stroh => Sorte { reihe: 0.62, breit: 0.27, dick: 0.115, ecke: 0.05, wirr: 0.5 },
         Schindel => Sorte { reihe: 0.4, breit: 0.31, dick: 0.052, ecke: 0.035, wirr: 0.36 },
         _ => Sorte { reihe: 0.36, breit: 0.34, dick: 0.058, ecke: 0.085, wirr: 0.05 },
     }
@@ -468,13 +468,16 @@ impl Feld<'_> {
             for j in 0..ende {
                 let rechts = if j + 1 == ende { m as f32 } else { j as f32 + 1. - versatz + w.los.zw(-wirr, wirr) * 0.5 };
                 let x = |x: f32| 2. * x / m as f32 - 1.;
-                let (a, b) = (x(links + 0.02), x(rechts - 0.02));
+                let luft = if s == Stroh { 0. } else { 0.02 };
+                let (a, b) = (x(links + luft), x(rechts - luft));
                 let breite = rechts - links;
                 links = rechts;
                 let welle = (phase + j as f32 * 0.62 + i as f32 * 0.34).sin();
-                let unten = l + e * (1. + w.los.zw(0.06, 0.16)) + 0.018 * welle;
+                // Bundles end where they like.
+                let lang = if s == Stroh { w.los.zw(0.02, if i == n - 1 { 0.08 } else { 0.24 }) } else { w.los.zw(0.06, 0.16) };
+                let unten = l + e * (1. + lang) + 0.018 * welle;
                 let hub = dick * w.los.zw(0.86, 1.28);
-                let kipp = w.los.zw(-0.013, 0.013) * breite.min(1.);
+                let kipp = w.los.zw(-0.013, 0.013) * breite.min(1.) * if s == Stroh { 0.5 } else { 1. };
                 let mut farbe = tonwahl(s, reihe, &mut w.los);
                 if geflickt {
                     let (dx, dy) = (j as f32 - flicken.0, i as f32 - flicken.1);
@@ -484,12 +487,13 @@ impl Feld<'_> {
                 }
                 let cut = ecke.min(e * 0.4);
                 let quer = (cut * 1.1 / breit / breite.max(0.3)).min(0.27) * (b - a);
+                let flach = if s == Stroh { 0.97 } else { 0.86 };
                 let platte = [
                     p(l, a, -0.017),
-                    p(unten - cut, a, hub * 0.86 + kipp),
+                    p(unten - cut, a, hub * flach + kipp),
                     p(unten, a + quer, hub + kipp),
                     p(unten, b - quer, hub - kipp),
-                    p(unten - cut, b, hub * 0.86 - kipp),
+                    p(unten - cut, b, hub * flach - kipp),
                     p(l, b, -0.017),
                 ];
                 w.platte(f, s, farbe, platte);

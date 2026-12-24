@@ -23,7 +23,7 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
     let z = t / 2.;
     let h = TRAUFE + sockel;
     let kragt = if art == Taverne { 0.24 } else { 0. };
-    let vor = 0.2;
+    let vor = 0.16;
     let tiefe = t + 2. * kragt;
     w.block(0.106, Bruchstein, STEIN, Y * ((sockel - 0.34) * 0.5), V(b, sockel + 1.26, t));
     haus::ecksteine(w, b, t, sockel + if art == Taverne { 0.28 } else { 0.4 });
@@ -62,7 +62,7 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
         w.lokal(Y * sockel + u.kreuz(Y) * (d / 2. - 0.14), u, |w| wand.stelle(w, i % 2 == 0, k, putz.0, putz.1, i == 0));
     }
     let first = tiefe + 2. * vor;
-    let form = dach::Dach::neu(b, first, TRAUFE, k).weit(0.74, 0.5);
+    let form = dach::Dach::neu(b, first, TRAUFE, k).weit(0.66, 0.42);
     w.lokal(Y * sockel, X, |w| form.decke(w, s, c));
     dachdecker::plane(w, bau, X, first, &form);
     if art != Handwerkerhaus && art != Bauernhof {

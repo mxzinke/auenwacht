@@ -83,8 +83,8 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     let links = eck != Eck::Ohne || w.los.zw(0., 1.) < 0.5;
     let traufe = TRAUFE + sockel + if zwei { 1.25 } else { 0. };
     // The upper floor stands out over the street, the boards of the gable a little more.
-    let kragt = if zwei { 0.22 } else { 0. };
-    let vor = if putzgiebel { 0. } else if quer { 0.09 } else { 0.2 };
+    let kragt = if zwei { 0.2 } else { 0. };
+    let vor = if putzgiebel { 0. } else if quer { 0.09 } else { 0.16 };
     let tiefe = t + 2. * kragt;
     let (spannweite, first, achse) = if quer { (tiefe, b + 2. * vor, -Z) } else { (b, tiefe + 2. * vor, X) };
     if art == Uferhaus {
@@ -138,7 +138,7 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
         let (stoff, farbe) = if ziegel { (Putz, CREME) } else if art == Forsthuette && i == 0 { (Putz, KALK) } else { (stoff, putz) };
         w.lokal(u.kreuz(Y) * (d / 2. - 0.14) + Y * hoch, u, |w| wand.stelle(w, (i % 2 == 0) != quer, k, stoff, farbe, art != Uferhaus && i < 2 && !(typ == 5 && i == 1)));
     }
-    let form = Dach::neu(spannweite, first, traufe, k).weit(if quer { 0.66 } else { 0.72 }, if quer { 0.4 } else { 0.46 }).mit(zierde);
+    let form = Dach::neu(spannweite, first, traufe, k).weit(0.62, 0.36).mit(zierde);
     w.lokal(X * 0., achse, |w| form.decke(w, s, c));
     dachdecker::plane(w, bau, if quer { -Z } else { -X }, first, &form);
     if balkon {
