@@ -244,10 +244,23 @@ pub fn zaun(w: &mut Werk, b: f32, flecht: bool, gatter: bool) {
         return;
     }
     if flecht {
-        for j in 0..9 {
+        // Round withies wind around upright stakes, no two of one colour.
+        for i in 1..6 {
+            let p = X * (b * (i as f32 / 6. - 0.5));
+            let h = w.los.zw(1.13, 1.27);
+            w.brett(0.52, EICHE * 1.2, p - Y * 0.1, p + Y * h, 0.05);
+        }
+        for j in 0..13 {
+            let ton = V(0.80, 0.42, 0.19) * w.los.zw(0.62, 1.15);
+            let (y, dick) = (0.13 + j as f32 * 0.077, w.los.zw(0.030, 0.040));
+            let neigt = w.los.zw(-0.018, 0.018);
+            let ende = [w.los.zw(0., 0.07), w.los.zw(0., 0.07)];
+            let knoten = |i: i32| {
+                let aus = if i == 0 { -ende[0] } else if i == 6 { ende[1] } else { 0. };
+                V(b * (i as f32 / 6. - 0.5) + aus, y + neigt * (i as f32 - 3.) / 3., if (i + j) % 2 == 0 { 0.052 } else { -0.052 })
+            };
             for i in 0..6 {
-                let knoten = |i: i32| V(b * (i as f32 / 6. - 0.5), 0.177 + j as f32 * 0.109, if (i + j) % 2 == 0 { 0.063 } else { -0.063 });
-                w.brett(0.612, HOLZ, knoten(i), knoten(i + 1), 0.066);
+                w.rund(0.612, Balken, ton, knoten(i), knoten(i + 1), dick);
             }
         }
     } else {
