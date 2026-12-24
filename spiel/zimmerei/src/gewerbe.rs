@@ -171,7 +171,8 @@ fn brocken(w: &mut Werk, p: V, m: V) {
             (0..n)
                 .map(|i| {
                     let a = TAU * (i as f32 + 0.35 * (j % 2) as f32) / n as f32;
-                    let ecke = 1. + 0.13 * (3. * a + phase[1]).sin() + 0.08 * (7. * a + phase[2] + u * 2.).sin() + los.zw(-0.045, 0.045);
+                    // With few corners the far one would fall short of the bulges.
+                    let ecke = if w.nah { 1. } else { 1.13 } + 0.13 * (3. * a + phase[1]).sin() + 0.08 * (7. * a + phase[2] + u * 2.).sin() + los.zw(-0.045, 0.045);
                     let y = m.1 * u - if j == 0 { 0.4 } else { 0. } + if j > 0 { m.1 * (0.07 * (2. * a + phase[2]).sin() * u + los.zw(-0.02, 0.02)) } else { 0. };
                     p + V(m.0 * ecke * zug * a.sin() + 0.10 * m.0 * u * phase[0].sin(), y, m.2 * ecke * zug * a.cos() - 0.12 * m.2 * u)
                 })

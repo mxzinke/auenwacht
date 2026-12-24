@@ -219,12 +219,18 @@ fn am_markt_liegt_die_ware_wo_man_sie_ablegt() {
         w.bau_mut(markt).unwrap().lager[Ware::Bier] = 0;
         let lager = w.bauten.iter().find(|b| b.art == Art::Lager && b.fertig()).unwrap().id;
         w.bau_mut(lager).unwrap().lager[Ware::Bier] = 24;
+        let mut lag = None;
         for _ in 0..(TAG / SCHRITT) as usize {
             w.schritt();
             let b = w.bau(markt).unwrap();
+            // A stall that goes up in this very moment takes the pile with it.
+            let liegt = w.stapel(b, Ware::Bier);
+            if std::mem::replace(&mut lag, liegt) != liegt {
+                continue;
+            }
             for m in &w.leute {
                 let Some(Tun::Tu(Haltung::Ablegen, _, Wirkung::Gib(regeln::welt::Stelle::Bau(x), ware, _))) = m.plan.front() else { continue };
-                if *x == markt && m.seit > 0.5 && m.seit < 0.65 {
+                if *x == markt && *ware == Ware::Bier && m.seit > 0.05 && m.seit < 0.2 {
                     let (dort, _) = w.stapel(b, *ware).unwrap();
                     assert!(abstand(m.ort, dort) < 1.9, "Tag {tag}: {ware:?} liegt {:.1} m weit weg", abstand(m.ort, dort));
                     n += 1;

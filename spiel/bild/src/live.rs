@@ -9,6 +9,7 @@
 //!   merke FILE         village, camera and speed, to go on after a new start
 //!   nachladen PATH     a changed picture or shape, takes effect with neu
 //!   frisch             changed shaders (happens before every batch as well)
+//!   raeder             turns sails and wheels back to where they began, for pictures that are compared
 //!   neu                builds the picture anew, with changed pictures and shapes
 //!   suche SECONDS      looks for faults while time passes: bodies in walls, carts and fences, jumps, sliding feet;
 //!                      suche SECONDS regeln: without the picture, a day in seconds
@@ -142,7 +143,7 @@ impl Spiel {
         if let Some(t) = &mut self.teile {
             (t.kamera.ist, t.kamera.flug) = (t.kamera.soll, 0.);
             for _ in 0..40 {
-                t.kamera.zeige(&self.welt, 0.1, None, |p| t.haeuser.dach(&self.welt, p));
+                t.kamera.zeige(&self.welt, 0.1, None, |p| t.haeuser.dach(&self.welt, p), |p| t.haeuser.hindernis(&self.welt, p));
             }
         }
     }
@@ -229,11 +230,7 @@ impl Spiel {
                     l.suche = Some(Suche { regeln: Default::default(), bild: Default::default(), noch: zahl(1).max(1.), zeit: self.welt.zeit, sekunde: 0. });
                 }
             }
-            // Only an experiment: does Godot take in a new library while the game runs?
-            "bibliothek" => {
-                let mut g = godot::classes::GDExtensionManager::singleton();
-                g.call_deferred("reload_extension", &["res://auenwacht.gdextension".to_variant()]);
-            }
+            "raeder" => self.teile.iter_mut().for_each(|t| t.haeuser.raeder_zurueck()),
             "zeichne" => zeichnen(zahl(1) > 0.),
             "mensch" => json(self.wen(&z[1]).and_then(|i| self.welt.wer(i)).map_or(Ok(serde_json::json!("niemand")), serde_json::to_value)),
             "bau" => {

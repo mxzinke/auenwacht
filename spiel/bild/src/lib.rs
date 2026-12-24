@@ -559,7 +559,7 @@ impl INode3D for Spiel {
         }
         let frei = self.bilder.is_none() && !titel && self.blatt.is_none();
         let maus = frei.then_some(self.maus);
-        t.kamera.zeige(&self.welt, dt, maus.filter(|_| self.base().get_window().is_some_and(|w| w.has_focus())), |p| t.haeuser.dach(&self.welt, p));
+        t.kamera.zeige(&self.welt, dt, maus.filter(|_| self.base().get_window().is_some_and(|w| w.has_focus())), |p| t.haeuser.dach(&self.welt, p), |p| t.haeuser.hindernis(&self.welt, p));
         self.unter = t.kamera.boden(&self.welt, self.maus);
         let plant = !matches!(self.modus, Modus::Schau | Modus::Abriss | Modus::Versetzen(_));
         let soll = if plant || self.bodenschau { 1. } else { 0. };

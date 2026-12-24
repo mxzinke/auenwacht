@@ -14,7 +14,9 @@ case " $SCHON_DRAN " in *" $art "*) exec "$@";; esac
 wer="$(basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"): $(basename "$1") ${2:0:40}"
 seit=$(date +%s); zettel="$D/$(date +%s%N).$art.$$.wartet"
 echo "$art, $wer, seit $(date +%H:%M:%S)" > "$zettel"; trap 'rm -f "$zettel"' EXIT
-while :; do
+# Wer die Ausgabe des Befehls auffängt (bau, proben), gibt hier an, wohin die Schlange redet.
+sag() { echo "$1" >&"${SAG:-2}"; }
+gesagt=; while :; do
   # Der Reihe nach: nur wer von den Lebenden am längsten wartet, greift zu.
   erster=; for f in "$D"/*."$art".*.wartet; do p=${f%.wartet}; kill -0 "${p##*.}" 2>/dev/null && { erster=$f; break; } || rm -f "$f"; done
   if [ "$erster" = "$zettel" ]; then
@@ -22,11 +24,12 @@ while :; do
       exec 9<>"$D/$art-$k.platz"
       if flock -n 9; then
         echo "$wer, seit $(date +%H:%M:%S)" > "$D/$art-$k.platz"; rm -f "$zettel"
-        w=$(($(date +%s) - seit)); [ $w -gt 2 ] && echo "dran nach $w s" >&2
+        w=$(($(date +%s) - seit)); [ $w -gt 2 ] && sag "dran nach $w s"
         # Nur diese Hülle hält den Platz, kein Kind, das länger lebt.
         SCHON_DRAN="$SCHON_DRAN $art" "$@" 9>&-; exit $?
       fi
     done
   fi
+  [ -z "$gesagt" ] && [ $(($(date +%s) - seit)) -ge 3 ] && { gesagt=1; sag "wartet auf einen Platz ($art), wer dran ist: dran wer"; }
   sleep 0.5
 done

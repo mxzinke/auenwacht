@@ -10,7 +10,8 @@ fn main() {
         while !(6. ..6.1).contains(&w.stunde()) {
             w.schritt();
         }
-        let mut p = pruefer::Pruefer { dreht: std::env::var("DREHT").is_ok(), ..Default::default() };
+        let mut p = pruefer::Pruefer::default();
+        p.dreht = std::env::var("DREHT").is_ok();
         while w.stunde() < 23. && w.stunde() >= 5.9 {
             w.schritt();
             p.schritt(&w);

@@ -8,9 +8,14 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, stufe: u8) {
             let p = boden + V(x, 0., z) + if breite > 2. { Z * 1.11 } else { X * 1.41 } * j as f32;
             bau.platz(name, p + Y * 0.11, 0.);
             if w.nah {
-                platz::fleck(w, p + Y * (0.002 + j as f32 * 0.001), X * (breite * 0.634), Z * 0.71, BODEN * 0.834);
+                // A grating of boards on two sleepers keeps the stores out of the mud, and shows where they go.
                 for r in [-1., 1.] {
-                    w.block(0.298, Balken, EICHE, p + X * (breite * 0.337 * r) + Y * 0.055, V(0.139, 0.11, 0.899));
+                    w.block(0.298, Balken, EICHE, p + X * (breite * 0.337 * r) + Y * 0.03, V(0.139, 0.06, 0.96));
+                }
+                for k in 0..4 {
+                    let c = HOLZ * w.los.zw(0.62, 1.02);
+                    let kurz = w.los.zw(0.86, 1.);
+                    w.block(0.302, Brett, c, p + V(0., 0.085, -0.36 + 0.24 * k as f32), V(breite * kurz, 0.05, 0.17));
                 }
             }
         }
@@ -89,7 +94,7 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, stufe: u8) {
                 w.kranz(0.865, Eisen, METALL, p, &[(r, y), (r + 0.003, y + 0.024)], 10);
             }
         }
-        puppe(w, V(8.049, 0.043, 1.27));
+        puppe(w, V(8.049, 0.043, -0.6));
     }
     if stufe >= 2 {
         w.lokal(V(9.215, 0.043, -2.116), Z, |w| zier::waesche(w, OXID));
@@ -102,11 +107,88 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     if stufe >= 4 {
         land::fass(w, V(-5.742, 0.043, 2.61), 0.396, 0.952);
     }
+    if stufe < 4 {
+        einrichtung(w, stufe);
+    }
     if w.nah {
         for i in 0..27 {
             let p = kreis(i as f32 * 0.139 + 0.613) * 11.74 + boden;
             platz::gras(w, p, 0.351);
         }
+    }
+}
+
+/// What gathers along a wall where people live and stand watch. The city castle has houses there instead.
+fn einrichtung(w: &mut Werk, stufe: u8) {
+    // From the gate round to one's right, looking inwards; how far from the middle.
+    let an = |w: &mut Werk, a: f32, r: f32, was: &mut dyn FnMut(&mut Werk)| {
+        w.lokal(V(a.sin() * r, 0.043, a.cos() * r), V(-a.cos(), 0., a.sin()), |w| was(w));
+    };
+    // Lances and shields out of the rain.
+    an(w, 0.86, 9.5, &mut |w| {
+        land::unterstand(w, 3., 1.7, 2.05, Schindel, GRAUHOLZ);
+        w.brett(0.72, EICHE, V(-1.2, 1.25, -0.62), V(1.2, 1.25, -0.62), 0.1);
+        for i in 0..6 {
+            let x = -1. + 0.38 * i as f32;
+            let neigt = w.los.zw(-0.05, 0.05);
+            let (u, o) = (V(x, 0.03, -0.3), V(x + neigt, 1.98, -0.66));
+            w.brett(0.93, HOLZ, u, o, 0.045);
+            w.rund(0.94, Eisen, METALL, o, o + (o - u).eins() * 0.24, 0.035);
+        }
+        if w.nah {
+            for (x, c) in [(-0.7, BLAU), (0.25, OXID)] {
+                w.rund(0.95, Brett, c, V(x, 0.42, 0.02), V(x, 0.46, -0.06), 0.38);
+                w.rund(0.955, Eisen, METALL, V(x, 0.42, 0.02), V(x, 0.41, 0.09), 0.1);
+            }
+        }
+    });
+    an(w, -0.92, 10.2, &mut |w| {
+        for (x, z, r, h) in [(-1.35, 0.1, 0.42, 1.), (-0.45, -0.1, 0.42, 1.), (-0.9, 0.85, 0.36, 0.86)] {
+            land::fass(w, V(x, 0., z), r, h);
+        }
+        w.lokal(V(0.75, 0., 0.), V(0.995, 0., 0.1), |w| zier::kiste(w, 0.7));
+        w.lokal(V(0.7, 0.67, -0.03), V(0.98, 0., -0.2), |w| zier::kiste(w, 0.8));
+        w.lokal(V(1.75, 0., 0.12), V(0.97, 0., -0.24), |w| zier::kiste(w, 0.75));
+    });
+    // Firewood split and stacked, and the block it was split on.
+    an(w, 1.62, 10.7, &mut |w| {
+        for i in if w.nah { 0..30 } else { 0..0 } {
+            let (reihe, lage) = (i % 10, i / 10);
+            let r = w.los.zw(0.085, 0.12);
+            let m = V(-1.08 + 0.24 * reihe as f32 + 0.1 * (lage % 2) as f32, 0.11 + 0.2 * lage as f32, 0.);
+            let c = HOLZ * w.los.zw(0.6, 1.05);
+            let lang = w.los.zw(0.3, 0.4);
+            w.rund(0.86, Balken, c, m - Z * 0.36, m + Z * lang, r);
+        }
+        if !w.nah {
+            w.block(0.86, Balken, HOLZ * 0.8, Y * 0.33, V(2.4, 0.66, 0.72));
+        }
+        w.rund(0.87, Balken, EICHE, V(-0.2, 0., 1.35), V(-0.2, 0.46, 1.35), 0.27);
+        w.brett(0.9, HOLZ, V(-0.24, 0.5, 1.36), V(0.34, 0.84, 1.3), 0.045);
+        w.block(0.91, Eisen, METALL, V(-0.22, 0.52, 1.36), V(0.05, 0.2, 0.16));
+    });
+    an(w, -1.95, 10.6, &mut |w| dorf::bank(w, X * 0., 1.7));
+    // Behind the hall: a shed for hay and harness, washing, and beds along the sunny side.
+    an(w, 2.25, 10., &mut |w| {
+        land::unterstand(w, 3., 1.9, 2.1, Schindel, GRAUHOLZ * 0.92);
+        dorf::heuhaufen(w, V(-0.6, 0., -0.1), 0.62);
+        land::fass(w, V(1.05, 0., -0.45), 0.36, 0.86);
+    });
+    if stufe < 2 {
+        w.lokal(V(7.5, 0.043, -2.5), V(0.2, 0., 0.98), |w| zier::waesche(w, if stufe == 0 { LEINEN * 0.8 } else { BLAU }));
+    }
+    an(w, -2.5, 9.6, &mut |w| {
+        beet(w, V(-1.35, 0., 0.));
+        beet(w, V(1.35, 0., 0.));
+    });
+    if stufe < 3 {
+        // The castle grows its own herbs.
+        for (x, z) in [(6.9, 3.45), (6.9, 2.1)] {
+            beet(w, V(x, 0.043, z));
+        }
+    }
+    if stufe < 2 {
+        w.lokal(V(-9.633, 0.043, -0.98), kreis(1.38), |w| zier::wagen(w, None, Zier::Handkarren));
     }
 }
 

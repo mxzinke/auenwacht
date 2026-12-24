@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode world_vertex_coords, cull_disabled, specular_disabled, diffuse_lambert_wrap;
+render_mode world_vertex_coords, cull_disabled, specular_disabled, diffuse_lambert_wrap, alpha_to_coverage;
 #include "baum.gdshaderinc"
 global uniform float nass;
 void fragment() {
@@ -64,4 +64,7 @@ void fragment() {
     ALBEDO=mond(c);
     ALPHA=UV.x>1. ? a*maske(FRAGCOORD.xy) : a;
     ALPHA_SCISSOR_THRESHOLD=.39;
+    // The edge of a leaf fades over the samples of a pixel instead of flickering in and out.
+    ALPHA_ANTIALIASING_EDGE=0.27;
+    ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(blatt,0));
 }
