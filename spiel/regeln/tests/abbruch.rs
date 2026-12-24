@@ -1,0 +1,103 @@
+//! Tearing down: think twice, and take it back whole.
+use regeln::{abbruch::BEDENKZEIT, *};
+
+/// A house with a family and full stores, a bakery with a baker.
+fn dorf() -> (Welt, u32, u32) {
+    let mut w = Welt::neu(1);
+    let haus = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.3);
+    let hof = w.stelle_hin(Art::Bauernhof, [-24., 24.], 0.3);
+    w.haushalte[0].haus = Some(haus);
+    w.leute[1].arbeit = Some(hof);
+    w.leute[1].fest = true;
+    w.bau_mut(hof).unwrap().lager[Ware::Korn] = 7;
+    w.buch.rein[Ware::Korn as usize] += 7;
+    (w, haus, hof)
+}
+fn lauf(w: &mut Welt, sekunden: f64) {
+    let bis = w.zeit + sekunden;
+    while w.zeit < bis {
+        w.schritt();
+    }
+}
+
+#[test]
+fn der_widerruf_bringt_haus_leute_und_waren_zurueck() {
+    let (mut w, haus, hof) = dorf();
+    assert!(w.will_frage(haus) && w.will_frage(hof));
+    let vorher = |w: &Welt, id: u32| {
+        let b = w.bau(id).unwrap();
+        (b.fortschritt, w.buch.raus[Ware::Korn as usize], b.abriss, w.haushalte[0].haus, w.wer(1).map(|m| m.arbeit), w.leute[1].fest)
+    };
+    for id in [haus, hof] {
+        let v = vorher(&w, id);
+        w.befehl(Befehl::Abriss(id)).unwrap();
+        assert_eq!(w.widerruf().map(|x| x.0), Some(id));
+        lauf(&mut w, BEDENKZEIT * 0.8);
+        assert!(w.bau(id).unwrap().fertig(), "still in use");
+        w.befehl(Befehl::Abriss(id)).unwrap();
+        assert!(w.widerruf().is_none() && !w.wird_abgerissen(id));
+        lauf(&mut w, 2. * BEDENKZEIT);
+        assert_eq!(vorher(&w, id), v);
+    }
+    w.bilanz().unwrap();
+}
+
+#[test]
+fn nach_der_bedenkzeit_faellt_es_und_auch_dann_kehren_alle_heim() {
+    let (mut w, haus, hof) = dorf();
+    for id in [haus, hof] {
+        w.befehl(Befehl::Abriss(id)).unwrap();
+    }
+    // The pause of a save file changes nothing.
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    lauf(&mut w, BEDENKZEIT + 1.);
+    assert!(w.bau(haus).unwrap().abriss && w.bau(hof).unwrap().abriss);
+    assert!(w.haushalte[0].haus.is_none() && w.leute[1].arbeit.is_none());
+    for id in [haus, hof] {
+        w.befehl(Befehl::Abriss(id)).unwrap();
+        assert!(!w.bau(id).unwrap().abriss);
+    }
+    assert_eq!(w.haushalte[0].haus, Some(haus));
+    assert_eq!((w.leute[1].arbeit, w.leute[1].fest), (Some(hof), true));
+    w.bilanz().unwrap();
+}
+
+#[test]
+fn die_rueckgabe_stimmt_mit_dem_was_kommt() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    let haus = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.3);
+    w.zeit = 9. * 45.;
+    let sagt = w.abriss_folgen(haus).zurueck;
+    assert!(sagt.summe() > 0);
+    let vorher = [Ware::Stamm, Ware::Bretter, Ware::Stein].map(|x| w.buch.rein[x as usize]);
+    w.befehl(Befehl::Abriss(haus)).unwrap();
+    for _ in 0..30000 {
+        w.schritt();
+        if w.bau(haus).is_none_or(|b| b.fortschritt <= 0.) {
+            break;
+        }
+    }
+    assert!(w.bau(haus).is_none_or(|b| b.fortschritt <= 0.));
+    for (i, x) in [Ware::Stein].into_iter().enumerate() {
+        assert_eq!((w.buch.rein[x as usize] - vorher[i + 2]) as u16, sagt[x], "{x:?}");
+    }
+    w.bilanz().unwrap();
+}
+
+#[test]
+fn eine_leere_baustelle_geht_ohne_frage() {
+    let mut w = Welt::neu(1);
+    w.offen = 10;
+    let o = (0..900).find_map(|i| {
+        let (s, c) = (i as f32 * 2.399).sin_cos();
+        let r = 14. + (i as f32).sqrt() * 1.5;
+        w.pruefe(Art::Wohnhaus, [r * s, r * c], 0.).is_ok().then_some([r * s, r * c])
+    });
+    w.befehl(Befehl::Bau { art: Art::Wohnhaus, ort: o.unwrap(), dreh: 0. }).unwrap();
+    let id = w.bauten.last().unwrap().id;
+    assert!(!w.will_frage(id));
+    w.befehl(Befehl::Abriss(id)).unwrap();
+    lauf(&mut w, 1.);
+    assert!(w.bau(id).is_none());
+}

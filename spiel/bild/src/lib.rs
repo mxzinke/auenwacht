@@ -105,6 +105,8 @@ struct Spiel {
     zeiger: &'static str,
     /// What Wendelin last spoke up about by himself.
     gemahnt: String,
+    /// The house that waits for the second click of the axe, and since when.
+    frage: Option<(u32, f32)>,
     mahnuhr: f32,
     /// A save that would be lost: the second click means it.
     sicher: Option<(u32, f32)>,
@@ -260,6 +262,7 @@ impl INode3D for Spiel {
             spur: None,
             zeiger: "",
             gemahnt: String::new(),
+            frage: None,
             mahnuhr: 0.,
             sicher: None,
             klick_um: None,
@@ -464,6 +467,7 @@ impl INode3D for Spiel {
             vollbild: self.base().get_window().is_some_and(|f| f.get_mode() == Mode::FULLSCREEN),
             regen: t.natur.wetter().regen > 0.3,
             saat: self.saat,
+            frage: self.frage.map(|f| f.0),
         };
         let anfang = std::time::Instant::now();
         t.tafel.zeige(&self.welt, stand, &self.gemessen, dt);
@@ -678,6 +682,8 @@ impl Spiel {
         }
     }
     fn wuensche(&mut self) {
+        // Whoever thinks that long has thought better of it.
+        self.frage.take_if(|f| self.uhr - f.1 > 7.);
         let mut alle: Vec<Wunsch> = self.post.borrow_mut().drain(..).collect();
         if let Some((w, noch)) = self.gleich.take() {
             if noch > 0 {
@@ -716,6 +722,7 @@ impl Spiel {
                         "knock"
                     };
                 }
+                Wunsch::Abriss(id) => laut = self.abreissen(id),
                 Wunsch::Modus(m) => {
                     self.modus = m;
                     self.blatt = None;
@@ -1159,6 +1166,10 @@ impl Spiel {
                 tafel::Hand::Preis(self.preis(a, n), nein)
             }
             Modus::Versetzen(m) => tafel::Hand::Kopf(m),
+            Modus::Abriss => match self.treffer(t) {
+                Wahl::Bau(id) if self.welt.bau(id).is_some_and(|b| b.art != Art::Burg) => tafel::Hand::Abriss(id, self.frage.is_some_and(|f| f.0 == id)),
+                _ => tafel::Hand::Leer,
+            },
             _ => tafel::Hand::Leer,
         };
         t.tafel.halte(&self.welt, &hand, self.maus);
@@ -1364,8 +1375,8 @@ impl Spiel {
                 self.teile = Some(t);
                 match (modus, wahl) {
                     (Modus::Abriss, Wahl::Bau(id)) => {
-                        let gut = self.welt.befehl(Befehl::Abriss(id)).is_ok();
-                        self.klick(if gut { "groan" } else { "clunk" });
+                        let laut = self.abreissen(id);
+                        self.klick(laut);
                     }
                     (Modus::Versetzen(m), Wahl::Bau(id)) => {
                         if self.setze_um(m, id) {
@@ -1400,6 +1411,32 @@ impl Spiel {
                     }
                 }
             }
+        }
+    }
+    /// What is lived in or full wants a second click on the same house. Returns the sound.
+    fn abreissen(&mut self, id: u32) -> &'static str {
+        let gefragt = self.frage.take().is_some_and(|f| f.0 == id);
+        let steht = self.welt.bau(id).is_some_and(|b| !b.abriss) && !self.welt.wird_abgerissen(id);
+        if steht && !gefragt && self.welt.will_frage(id) {
+            self.frage = Some((id, self.uhr));
+            self.sagt(texte::abriss_frage(&self.welt, id), 9.);
+            return "stone";
+        }
+        let gut = self.welt.befehl(Befehl::Abriss(id));
+        if let Err(n) = gut {
+            self.rufe(texte::nein(n));
+            return "clunk";
+        }
+        if self.welt.bau(id).is_some_and(|b| b.fertig()) {
+            self.sagt(texte::abriss(&self.welt, id, !steht), 9.);
+        }
+        if steht { "groan" } else { "hurray" }
+    }
+    /// Wendelin says something in passing, unless he was told to be quiet.
+    fn sagt(&mut self, was: String, dauer: f32) {
+        if let Some(t) = self.teile.as_mut().filter(|_| self.vogt) {
+            t.tafel.vogt_sagt = Some((was, dauer));
+            t.tafel.sofort();
         }
     }
     /// Where the house in the hand would stand.
@@ -1501,6 +1538,11 @@ impl Spiel {
                 }
             }
         }
+        for (id, a) in self.frage.map(|f| (f.0, puls)).into_iter().chain(welt.widerruf().map(|w| (w.0, 0.5))) {
+            if let Some(b) = welt.bau(id) {
+                t.zeichen.viereck(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.4), Color { a, ..ROT });
+            }
+        }
         match self.wahl {
             Wahl::Bau(id) => {
                 if let Some(b) = welt.bau(id) {
@@ -1561,6 +1603,10 @@ impl Spiel {
             let zeigt = matches!(l, L::WartetBau(_) | L::KeineHand | L::Fehlt(_) | L::Voll | L::KeinBaum | L::Steht);
             let h = t.haeuser.alle.get(&b.id).map_or(2., |h| h.plan.bau.hoehe * b.fortschritt.max(0.3));
             let p = Vector3::new(b.ort[0], self.welt.land.y(b.ort) + h + 0.6, b.ort[1]);
+            if self.frage.is_some_and(|f| f.0 == b.id) || self.welt.wird_abgerissen(b.id) {
+                setze(p + Vector3::new(0., 0.4, 0.), "knopf", "abriss", 92.);
+                continue;
+            }
             // Enough in store is good news and shows small; everything else under the mouse only.
             if l == L::Genug || self.ueber == Some(b.id) && !zeigt {
                 if let Some(n) = tafel::lagebild(l) {

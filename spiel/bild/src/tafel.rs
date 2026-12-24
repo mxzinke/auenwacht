@@ -100,6 +100,8 @@ pub enum Wunsch {
     Rat,
     /// The nearest free pair of hands comes to this place.
     Einstellen(u32),
+    /// The axe, which asks before it falls on what is lived in or full.
+    Abriss(u32),
     /// Over to a neighbouring territory with an outpost in the hand.
     Besiedeln(usize),
     /// All guards against the camp in this territory.
@@ -601,6 +603,7 @@ pub struct Stand2 {
     pub vollbild: bool,
     pub regen: bool,
     pub saat: u64,
+    pub frage: Option<u32>,
 }
 struct Ecke {
     knoten: Gd<Control>,
@@ -647,6 +650,8 @@ pub enum Hand {
     Leer,
     Preis(Vec<(u8, u16, bool)>, Option<&'static str>),
     Kopf(u32),
+    /// The house under the axe, and whether it was asked already.
+    Abriss(u32, bool),
 }
 pub struct Tafel {
     hand: Ecke,
@@ -659,6 +664,7 @@ pub struct Tafel {
     seite: Ecke,
     mitte: Ecke,
     post: Ecke,
+    widerruf: Ecke,
     karte: Ecke,
     rahmen: Option<Gd<Panel>>,
     platz: Gd<Control>,
@@ -762,6 +768,7 @@ impl Tafel {
         let uhr = Ecke::neu(&mut wurzel, L::TOP_RIGHT, -12., 10.);
         let leiste = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -10.);
         let seite = Ecke::neu(&mut wurzel, L::BOTTOM_LEFT, 12., -112.);
+        let widerruf = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
         let zettel = Ecke::neu(&mut wurzel, L::TOP_RIGHT, -12., 128.);
         let karte = Ecke::neu(&mut wurzel, L::BOTTOM_RIGHT, -12., -10.);
         let mut schleier = ColorRect::new_alloc();
@@ -789,6 +796,7 @@ impl Tafel {
             seite,
             mitte,
             post: zettel,
+            widerruf,
             karte,
             rahmen: None,
             platz,
@@ -827,7 +835,11 @@ impl Tafel {
     /// Price, reason or face right beside the mouse, as long as the hand is full.
     pub fn halte(&mut self, welt: &Welt, was: &Hand, wo: Vector2) {
         let w = self.werk.clone();
-        let st = if *was == Hand::Leer { 1 } else { stempel(|h| was.hash(h)) | 2 };
+        let st = match was {
+            Hand::Leer => 1,
+            Hand::Abriss(id, _) => stempel(|h| (was, format!("{:?}", welt.abriss_folgen(*id))).hash(h)) | 2,
+            _ => stempel(|h| was.hash(h)) | 2,
+        };
         self.hand.setze(st, || {
             let mut z = w.zeile(10);
             match was {
@@ -842,6 +854,12 @@ impl Tafel {
                     }
                     if let Some(n) = nein {
                         z.add_child(&w.text(n, 17, true));
+                    }
+                }
+                Hand::Abriss(id, gefragt) => {
+                    z.add_child(&w.verlust(welt, *id, true));
+                    if *gefragt {
+                        z.add_child(&w.text("Noch ein Klick", 19, true));
                     }
                 }
                 Hand::Kopf(id) => z.add_child(&w.bild(gesicht(welt.wer(*id)?), 50., "")),
@@ -948,6 +966,7 @@ impl Tafel {
         // At once, or a new panel would show cut off for a moment.
         self.rolle_anpassen();
         self.post(welt, s.blatt.is_some());
+        self.widerruf(welt);
         self.eckkarte(welt, s);
         self.mitte(welt, s, gemessen);
         self.rolle_anpassen();
@@ -1396,6 +1415,27 @@ impl Tafel {
             Some(s.upcast())
         });
     }
+    /// A house that is about to go: for a while one hand brings it all back.
+    fn widerruf(&mut self, welt: &Welt) {
+        let w = self.werk.clone();
+        let weg = welt.widerruf().filter(|x| welt.bau(x.0).is_some());
+        let st = stempel(|h| weg.map(|x| (x.0, (x.1 * 60.) as i32)).hash(h));
+        self.widerruf.setze(st | 1, || {
+            let (id, rest) = weg?;
+            let b = welt.bau(id)?;
+            let mut r = w.rahmen("schild", 12.);
+            let mut z = w.zeile(12);
+            z.add_child(&w.bild(baubild(b.art), 52., b.art.name()));
+            let mut s = w.stapel(6);
+            s.set_alignment(godot::classes::box_container::AlignmentMode::CENTER);
+            s.add_child(&w.verlust(welt, id, true));
+            s.add_child(&w.balken(rest, 220., 12., WEISS));
+            z.add_child(&s);
+            z.add_child(&w.knopf(bild("knopf", "zurueck"), 52., false, "Halt! Es bleibt stehen", Wunsch::Abriss(id)));
+            r.add_child(&z);
+            Some(r.upcast())
+        });
+    }
     /// The valley in the corner with what one looks at, and the buttons for overviews.
     fn eckkarte(&mut self, welt: &Welt, s: Stand2) {
         let st = stempel(|h| (kartenstand(), welt.bauten.len(), welt.stunde() as i32 / 3, s.bodenschau, format!("{:?}", s.blatt), welt.land.gebiete.iter().filter(|g| g.eigen).count()).hash(h));
@@ -1789,7 +1829,7 @@ impl Werk {
             t.add_child(&self.kopf(baubild(b.art), &r));
             let mut k = self.zeile(8);
             if b.abriss {
-                k.add_child(&self.knopf(bild("knopf", "zurueck"), 48., false, "Doch stehen lassen", Wunsch::Tu(Befehl::Abriss(id))));
+                k.add_child(&self.knopf(bild("knopf", "zurueck"), 48., false, "Doch stehen lassen", Wunsch::Abriss(id)));
                 t.add_child(&k);
                 return Some(t);
             }
@@ -1805,7 +1845,7 @@ impl Werk {
             t.add_child(&z);
             k.add_child(&self.knopf(bild("knopf", "tempo2"), 48., welt.zuerst == Some(id), "Diese Baustelle zuerst", Wunsch::Tu(Befehl::Zuerst(id))));
             k.add_child(&self.luft());
-            k.add_child(&self.knopf(bild("knopf", "abriss"), 48., false, "Nicht bauen. Das Holz kommt zurück", Wunsch::Tu(Befehl::Abriss(id))));
+            k.add_child(&self.knopf(bild("knopf", "abriss"), 48., false, "Nicht bauen. Das Holz kommt zurück", Wunsch::Abriss(id)));
             t.add_child(&k);
             return Some(t);
         }
@@ -1970,12 +2010,36 @@ impl Werk {
         }
         if b.art != Art::Burg {
             z.add_child(&self.luft());
-            z.add_child(&self.knopf(bild("knopf", "abriss"), 46., false, "Abreißen. Ein zweiter Klick hält die Leute auf", Wunsch::Tu(Befehl::Abriss(id))));
+            if welt.wird_abgerissen(id) {
+                z.add_child(&self.knopf(bild("knopf", "zurueck"), 46., false, "Doch stehen lassen", Wunsch::Abriss(id)));
+            } else {
+                z.add_child(&self.knopf(bild("knopf", "abriss"), 46., s.frage == Some(id), "Dieses Haus abreißen", Wunsch::Abriss(id)));
+            }
             t.add_child(&z);
+            if s.frage == Some(id) {
+                t.add_child(&self.verlust(welt, id, false));
+            }
         } else {
             z.free();
         }
         Some(t)
+    }
+    /// What tearing down costs and gives: heads that lose their roof, hands that lose their work, goods that come back.
+    fn verlust(&self, welt: &Welt, id: u32, hell: bool) -> Gd<HBoxContainer> {
+        let f = welt.abriss_folgen(id);
+        let mut z = self.zeile(12);
+        for (n, ordner, name, was) in [(f.leute, "knopf", "leute", "So viele verlieren ihr Dach"), (f.haende, "lage", "keinehand", "So viele verlieren ihre Arbeit"), (f.anbauten, "knopf", "bau", "Das fällt mit")] {
+            if n > 0 {
+                let mut k = self.zeile(3);
+                k.add_child(&self.bild(bild(ordner, name), 30., was));
+                k.add_child(&self.zahl(&format!("−{n}"), 19, hell, was));
+                z.add_child(&k);
+            }
+        }
+        for (w, n) in f.zurueck.paare() {
+            z.add_child(&self.posten_still(w, format!("+{n}"), 28., hell));
+        }
+        z
     }
     fn spalt(&self, px: f32) -> Gd<Control> {
         let mut l = Control::new_alloc();

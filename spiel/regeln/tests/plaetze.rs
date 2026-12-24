@@ -260,6 +260,8 @@ fn ein_block_fuer_zwei_und_frei_beim_abriss() {
     w.schritt();
     assert!(w.leute.iter().any(hackt));
     w.befehl(Befehl::Abriss(id)).unwrap();
+    w.zeit += regeln::abbruch::BEDENKZEIT;
+    w.schritt();
     w.schritt();
     assert!(w.leute.iter().all(|m| !hackt(m) && m.arbeit != Some(id)));
     w.bilanz().unwrap();

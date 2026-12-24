@@ -164,16 +164,126 @@ pub fn in_tagen(n: u32) -> String {
         n => format!("in {n} Tagen"),
     }
 }
-/// How a site gets on, in the words of the steward.
+/// How a site gets on, in the words of the steward: what is really the matter there, and not twice the same.
 pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
     let b = welt.bauten.iter().find(|b| !b.fertig() && !b.abriss && !b.art.reihe() && art.is_none_or(|a| a == b.art))?;
     let n = b.art.name();
+    let nr = b.id as u64 + welt.tag() as u64;
     let fehlt = b.art.plan().preis.iter().map(|&(w, _)| (w, b.fehlt(w))).find(|x| x.1 > 0);
-    Some(match fehlt {
-        Some((w, k)) if welt.bestand(w) == 0 => format!("{n}: Es fehlen {k} {}, und das Lager ist leer. Ich hab sogar unter meinem Bett nachgesehen.", w.name()),
-        Some((w, k)) => format!("{n}: {k} {} sind unterwegs. Der Träger hat nur kurz jemanden getroffen.", w.name()),
-        None => format!("{n}: Sie hämmern schon. {} von 100 Teilen sitzen. Ich hab gezählt, dann hab ich geschlafen.", (b.fortschritt * 100.) as i32),
-    })
+    let (w, k) = fehlt.unwrap_or((Ware::Stamm, 0));
+    let nacht = !welt.arbeitszeit();
+    let t = if fehlt.is_some() && welt.bestand(w) == 0 {
+        fassung(
+            nr,
+            &[
+                "{n}: {k} mal {w} zu wenig, und das Lager ist leer. Ich hab sogar unter meinem Bett nachgesehen.",
+                "{n} braucht noch {k} mal {w}. Wir haben keins. Ich hab es zweimal gezählt, es blieb bei keins.",
+                "{k} mal {w} für {n}, und nirgends liegt was. Wer hat das gebaut, bevor er gezählt hat? Ach so.",
+                "Ohne {w} wird das nichts mit {n}. Es fehlen {k}. Ich könnte mein Bett spenden. Tu ich aber nicht.",
+            ],
+        )
+    } else if nacht {
+        fassung(nr, &["{n}: Da schläft jetzt alles, sogar der Hammer. Morgen geht es weiter.", "{n} muss warten, bis es hell ist. Im Dunkeln haben sie letztes Mal eine Tür ins Dach gebaut."])
+    } else if fehlt.is_some() && welt.kommt(b.id, w) > 0 {
+        fassung(
+            nr,
+            &[
+                "{n}: Es fehlen noch {k} mal {w}. Einer ist schon unterwegs und schnauft.",
+                "{w} für {n} ist unterwegs. Der Träger hat nur kurz jemanden getroffen. Und dann noch jemanden.",
+                "Noch {k} mal {w}, dann hat {n} alles beisammen. Aus dem Weg, da kommt schon was!",
+                "{n} kriegt gerade {w}. Ich trag ja nicht mit. Einer muss gucken.",
+            ],
+        )
+    } else if fehlt.is_some() && !welt.dorf().any(|m| m.tauglich() && m.arbeit.is_none()) {
+        fassung(
+            nr,
+            &[
+                "{n}: {w} läge bereit, aber alle haben schon was zu tun. Oder sie tun so.",
+                "Für {n} hat keiner eine Hand frei. Nimm irgendwo jemanden weg, dann trägt er.",
+                "{n} wartet auf Träger. Ich würde ja, aber ich hab ein Amt.",
+            ],
+        )
+    } else if fehlt.is_some() {
+        fassung(
+            nr,
+            &[
+                "{n}: Noch {k} mal {w}. Es liegt im Lager, jetzt muss es nur noch laufen lernen.",
+                "{n} braucht noch {k} mal {w}. Vorrat ist da, der Nächste mit freien Händen bringt es.",
+                "Noch {k} mal {w} für {n}. Ich hab es laut gerufen. Einer hat genickt.",
+            ],
+        )
+    } else {
+        fassung(
+            nr,
+            &[
+                "{n}: Sie hämmern schon. {p} von 100 Teilen sitzen. Ich hab gezählt, dann hab ich geschlafen.",
+                "{n} wird was. {p} von 100. Der Rest ist noch Haufen.",
+                "Bei {n} fehlt kein Holz mehr, nur noch Fleiß. {p} von 100 haben wir.",
+                "{n} steht zu {p} von 100. Einer hat sich auf den Daumen gehauen, es geht also voran.",
+            ],
+        )
+    };
+    Some(t.replace("{n}", n).replace("{w}", w.name()).replace("{k}", &k.to_string()).replace("{p}", &((b.fortschritt * 100.) as i32).to_string()))
+}
+/// Why an annexe finds no room anywhere: its house is not there, not done, or hemmed in.
+pub fn kein_platz(welt: &Welt, a: Art) -> String {
+    let an = a.plan().an;
+    let haus = |b: &&regeln::Bau| an.contains(&b.art) && !b.abriss;
+    let Some(n) = an.first().map(|x| x.name()) else { return nein(Nein::Belegt).into() };
+    if let Some(b) = welt.bauten.iter().filter(haus).find(|b| b.fertig()) {
+        return format!("Neben „{}“ ist kein Platz mehr", b.art.name());
+    }
+    match welt.bauten.iter().find(haus) {
+        Some(b) => format!("„{}“ ist erst zu {} von 100 fertig", b.art.name(), (b.fortschritt * 100.) as i32),
+        None => format!("Lehnt sich an „{n}“ an. Das fehlt noch"),
+    }
+}
+/// One of several ways to put it. The same number always picks the same one.
+pub fn fassung<'a>(nr: u64, worte: &[&'a str]) -> &'a str {
+    worte[(nr % worte.len() as u64) as usize]
+}
+/// Before the axe falls on something that is lived in, worked in or full.
+pub fn abriss_frage(welt: &Welt, id: u32) -> String {
+    let f = welt.abriss_folgen(id);
+    let Some(b) = welt.bau(id) else { return String::new() };
+    let (n, nr) = (b.art.name(), id as u64 + welt.tag() as u64);
+    if let Some(h) = welt.haushalte.iter().find(|h| h.haus == Some(id)) {
+        return fassung(
+            nr,
+            &[
+                "Da wohnt Familie {f}. Noch ein Klick, und du sagst es ihnen. Ich sag so was nicht.",
+                "Familie {f} hat da gerade Suppe auf dem Herd. Wirklich? Dann klick noch mal.",
+                "{f} zahlt nie, singt laut und wohnt genau da. Noch ein Klick, und es ist vorbei mit dem Dach.",
+            ],
+        )
+        .replace("{f}", &h.name);
+    }
+    if f.haende > 0 {
+        return fassung(
+            nr,
+            &["{n}: Da arbeitet jemand! Zumindest sieht es so aus. Noch ein Klick, wenn es sein muss.", "Wenn {n} fällt, steht einer mehr bei mir herum. Klick noch mal, wenn du das aushältst.", "{n} abreißen? Ich frag nur, weil da noch einer drin ist. Noch ein Klick."],
+        )
+        .replace("{n}", n);
+    }
+    fassung(nr, &["{n} ist nicht leer. Das müssen wir alles tragen. Wir heißt nicht ich. Noch ein Klick.", "Da liegen noch Sachen drin. Gute Sachen. Klick noch mal, wenn es dir ernst ist."]).replace("{n}", n)
+}
+/// The axe has been ordered, or called back.
+pub fn abriss(welt: &Welt, id: u32, bleibt: bool) -> String {
+    let n = welt.bau(id).map_or("", |b| b.art.name());
+    let nr = id as u64 + (welt.zeit / 7.) as u64;
+    let w: &[&str] = if bleibt {
+        &["{n} bleibt. Hab ich mir gleich gedacht. Die Axt lag auch noch gar nicht da.", "Doch nicht? Gut. Ich hatte es noch keinem gesagt. Nur der Bäckerin. Also allen.", "Alle wieder rein, war nur ein Scherz! Sie lachen nicht."]
+    } else {
+        &["Also gut, {n} kommt weg. Ich zähl langsam. Falls du es dir überlegst.", "{n}, letzte Worte? Keine. Sie holen schon die Äxte. Sie suchen sie noch.", "Weg damit. Zwei von drei Brettern retten wir, das dritte war schon immer beleidigt."]
+    };
+    fassung(nr, w).replace("{n}", n)
+}
+thread_local! {
+    static VERSUCH: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+/// After every try in vain the next word is another one.
+pub fn vergeblich() {
+    VERSUCH.set(VERSUCH.get() + 1);
 }
 /// Why it does not go.
 pub fn nein(n: Nein) -> &'static str {

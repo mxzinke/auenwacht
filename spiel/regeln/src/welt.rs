@@ -229,6 +229,8 @@ pub struct Welt {
     /// Who asks for the newest trade at the gate, and will work there.
     #[serde(default)]
     pub meister: Vec<crate::wunsch::Meister>,
+    #[serde(default)]
+    pub(crate) abbrueche: Vec<crate::abbruch::Abbruch>,
     /// The site the player wants first.
     pub zuerst: Option<u32>,
     pub(crate) naechste: u32,
@@ -440,6 +442,7 @@ impl Welt {
             gefuehrt: true,
             geschichte: Geschichte::default(),
             meister: vec![],
+            abbrueche: vec![],
             zuerst: None,
             naechste: 0,
             karte: Karte::default(),
@@ -864,6 +867,7 @@ impl Welt {
     pub fn schritt(&mut self) {
         let vorher = (self.tag(), self.stunde());
         self.zeit += SCHRITT as f64;
+        self.abbruch_schritt();
         self.karte_pruefen();
         for b in &mut self.bauten {
             b.ruhe += SCHRITT;
