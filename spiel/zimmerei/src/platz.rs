@@ -51,9 +51,10 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
         .collect();
     for i in 0..m {
         let (a, b) = (rand[i], rand[(i + 1) % m]);
-        let tief = Y * (hoch + 0.8);
+        // On a slope the lower side shows a wall of its own.
+        let tief = Y * (hoch + 2.);
         w.flaeche(0.02, Erde, farbe, &[Y * hoch, a, b]);
-        w.flaeche(0.02, Bruchstein, STEIN * 0.75, &[a - tief, b - tief, b, a]);
+        w.flaeche(0.02, Bruchstein, STEIN * 0.95, &[a - tief, b - tief, b, a]);
         if !w.nah || (a.2 > 0. && (a.0 + b.0).abs() < 2.26) {
             continue;
         }

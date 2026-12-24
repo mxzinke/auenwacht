@@ -26,8 +26,7 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         (Holzfaeller, 1 + (w.tag() > 1) as usize + (leute > 45) as usize + (leute > 90) as usize),
         (Saege, 1 + (leute > 70) as usize),
         (Uferhaus, 1 + (leute > 60) as usize),
-        // The sheet of the people says why nobody comes: too little to eat.
-        (Fischer, 1 + (leute > 36 || leute > 26 && w.zuzug_scheut() == Some(regeln::welt::Grund::Hunger)) as usize + (leute > 80) as usize),
+        (Fischer, 1 + (leute > 36) as usize + (leute > 80) as usize),
         (Bauernhof, 1 + (leute > 60) as usize),
         (Acker, (leute / 11).min(8)),
         (Berghuette, 1),
