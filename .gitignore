@@ -14,3 +14,10 @@
 *.pem
 *.p12
 __pycache__/
+
+# Probeszenen: alles hier entsteht aus proben/ausfuhr und bauen.sh
+proben/gut/
+proben/bevy/target/
+proben/godot/.godot/
+proben/godot/bin/
+proben/godot/rust/target/
