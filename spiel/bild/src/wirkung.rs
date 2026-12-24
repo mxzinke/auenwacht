@@ -20,6 +20,7 @@ pub struct Wirkung {
     pfeile: Vec<Gd<MeshInstance3D>>,
     pub blut: bool,
     los: u32,
+    schatten: Gd<MultiMesh>,
 }
 struct Art {
     name: &'static str,
@@ -118,7 +119,41 @@ impl Wirkung {
                 k
             })
             .collect();
-        Self { arten, pfeile, flecken: vec![], fleck: fleckbild(), wurzel, blut: true, los: 7 }
+        let mut stoff = ShaderMaterial::new_gd();
+        stoff.set_shader(&load::<Shader>("res://shader/tritt.gdshader"));
+        let mut boden = PlaneMesh::new_gd();
+        boden.set_size(Vector2::new(1.17, 0.88));
+        boden.set_material(&stoff);
+        let mut schatten = MultiMesh::new_gd();
+        schatten.set_transform_format(multi_mesh::TransformFormat::TRANSFORM_3D);
+        schatten.set_mesh(&boden);
+        schatten.set_instance_count(192);
+        schatten.set_visible_instance_count(0);
+        let mut fuss = MultiMeshInstance3D::new_alloc();
+        fuss.set_multimesh(&schatten);
+        fuss.set_cast_shadows_setting(Wurf::OFF);
+        wurzel.add_child(&fuss);
+        Self { schatten, arten, pfeile, flecken: vec![], fleck: fleckbild(), wurzel, blut: true, los: 7 }
+    }
+    pub fn boden(&mut self, welt: &Welt, leute: &crate::leute::Leute, kamera: &Gd<Camera3D>) {
+        let auge = kamera.get_global_position();
+        let mut n = 0;
+        for m in &welt.leute {
+            let Some(p) = leute.ort(m.id) else { continue };
+            if p.distance_squared_to(auge) > 68. * 68. || !kamera.is_position_in_frustum(p) || Welt::oben(m) {
+                continue;
+            }
+            let y = |x, z| welt.land.y([p.x + x, p.z + z]);
+            let oben = Vector3::new(y(-0.4, 0.) - y(0.4, 0.), 0.8, y(0., -0.4) - y(0., 0.4)).normalized();
+            let b = Basis::from_quaternion(Quaternion::from_rotation_arc(Vector3::UP, oben));
+            let ort = Vector3::new(p.x, y(0., 0.) + welt.bretter([p.x, p.z]) + 0.026, p.z);
+            self.schatten.set_instance_transform(n, Transform3D::new(b, ort));
+            n += 1;
+            if n == 192 {
+                break;
+            }
+        }
+        self.schatten.set_visible_instance_count(n);
     }
     fn z(&mut self) -> f32 {
         self.los = self.los.wrapping_mul(1664525).wrapping_add(1013904223);
