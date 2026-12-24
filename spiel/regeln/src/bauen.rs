@@ -721,6 +721,9 @@ impl Welt {
                 }
             }
         }
+        for &(ort, dreh, mass) in &self.gestelle {
+            wand(&mut w, ort, dreh, mass, 0.4);
+        }
         self.hofwaende(&mut w);
         w
     }

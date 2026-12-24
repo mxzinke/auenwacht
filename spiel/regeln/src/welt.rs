@@ -206,6 +206,9 @@ pub struct Welt {
     pub(crate) gegengabe: Option<(u32, i32)>,
     /// Hours of feast that are left.
     pub fest: f32,
+    /// Since when the stage stands on the square.
+    #[serde(default)]
+    pub(crate) buehne: Option<f64>,
     pub rang: Rang,
     pub buch: Buch,
     /// The first hours come one thing at a time.
@@ -227,6 +230,9 @@ pub struct Welt {
     pub(crate) baenke: Option<Vec<(Ort, crate::hof::Stueck)>>,
     #[serde(skip, default)]
     waende_neu: bool,
+    /// What stands on the square only now and then: place, turn, size.
+    #[serde(skip)]
+    pub(crate) gestelle: Vec<(Ort, f32, [f32; 2])>,
     #[serde(skip, default)]
     pub(crate) stuempfe: Vec<usize>,
     #[serde(skip)]
@@ -415,6 +421,7 @@ impl Welt {
             kerben: [None; WAREN],
             offen: 1,
             fest: 0.,
+            buehne: None,
             rang: Rang::Weiler,
             buch: Buch::default(),
             gefuehrt: true,
@@ -426,6 +433,7 @@ impl Welt {
             verkehr: Default::default(),
             gelaende_neu: true,
             waende_neu: true,
+            gestelle: vec![],
             baenke: None,
             stuempfe: vec![],
             verplant: Default::default(),
@@ -845,6 +853,7 @@ impl Welt {
     pub fn schritt(&mut self) {
         let vorher = (self.tag(), self.stunde());
         self.zeit += SCHRITT as f64;
+        self.gestelle_pruefen();
         self.karte_pruefen();
         for b in &mut self.bauten {
             b.ruhe += SCHRITT;

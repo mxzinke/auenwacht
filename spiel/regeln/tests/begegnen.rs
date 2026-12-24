@@ -169,3 +169,25 @@ fn abends_stehen_karren_und_ochsen_im_stall() {
     }
     assert!(gefahren > 1000, "niemand fährt");
 }
+#[test]
+fn auf_die_buehne_fuehrt_nur_die_treppe() {
+    let mut w = dorf(9.);
+    w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+    while !(16.5..17.).contains(&w.stunde()) {
+        w.schritt();
+    }
+    w.fest = 5.;
+    let (mut hoch, mut gespielt, mut stand) = (std::collections::HashMap::new(), 0, false);
+    for _ in 0..(10. / 24. * TAG / SCHRITT) as usize {
+        w.schritt();
+        for m in w.leute.iter().filter(|m| m.drin.is_none()) {
+            let y = w.bretter(m.ort);
+            let alt = hoch.insert(m.id, y).unwrap_or(0.);
+            assert!((y - alt).abs() < 0.3, "{} springt an {:?} von {alt} auf {y}", m.name, m.ort);
+            gespielt += (y > 0.7 && matches!(m.haltung, Haltung::Musizieren | Haltung::Jonglieren)) as u32;
+        }
+        stand |= w.buehne().is_some();
+    }
+    assert!(stand && gespielt > 100, "niemand spielt auf: {stand} {gespielt}");
+    assert!(w.buehne().is_none(), "die Bühne steht noch nach dem Fest");
+}

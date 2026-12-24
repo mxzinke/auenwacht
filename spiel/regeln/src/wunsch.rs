@@ -423,13 +423,38 @@ impl Welt {
         self.warten(p, 0.3);
         true
     }
-    /// The stage on the square while there is a feast, and the way it faces.
+    /// The stage on the square during a feast, and the way it faces.
     pub fn buehne(&self) -> Option<(Ort, f32)> {
+        self.buehne.and(self.buehnenplatz())
+    }
+    fn buehnenplatz(&self) -> Option<(Ort, f32)> {
         let b = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig())?;
-        (self.fest > 0.).then(|| {
-            let o = b.neben_buehne(0., 6.8);
-            (o, (b.ort[0] - o[0]).atan2(b.ort[1] - o[1]))
-        })
+        let o = b.neben_buehne(0., 6.8);
+        Some((o, (b.ort[0] - o[0]).atan2(b.ort[1] - o[1])))
+    }
+    /// Stage, barrels and stalls come and go. Nobody walks through them, and nobody is lifted or dropped by the boards.
+    pub(crate) fn gestelle_pruefen(&mut self) {
+        // It goes up once the ground is clear and down once the last one is off the boards.
+        let frei = |m: &Mensch| m.drin.is_some() || if self.fest > 0. { self.buehnenplatz().is_some_and(|b| abstand(m.ort, b.0) > 2.9) } else { self.bretter(m.ort) <= 0. };
+        if self.buehne.is_none() != (self.fest <= 0.) && self.leute.iter().all(frei) {
+            self.buehne = (self.fest > 0.).then_some(self.zeit);
+        }
+        let mut neu = vec![];
+        let markt = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig());
+        if let (Some(m), Some((o, w))) = (markt, self.buehne()) {
+            neu.push((o, w, [4.6, 2.9]));
+            neu.push(([o[0] + 1.95 * w.sin(), o[1] + 1.95 * w.cos()], w, [1.6, 1.]));
+            neu.extend([(0.56, 7.2, 0.4), (-0.56, 7.4, 0.9), (2.6, 7.2, 0.9)].map(|(w, r, l)| (m.neben_buehne(w, r), 0., [l, l])));
+        }
+        let staende = self.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.blick));
+        for (p, z) in self.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick)).chain(staende) {
+            let w = (z[0] - p[0]).atan2(z[1] - p[1]);
+            neu.push(([p[0] + 0.82 * w.sin(), p[1] + 0.82 * w.cos()], w, [2.1, 0.7]));
+        }
+        if neu != self.gestelle {
+            self.gestelle = neu;
+            self.hof_geaendert();
+        }
     }
     /// How high the boards of the stage and its steps are at a spot.
     pub fn bretter(&self, p: Ort) -> f32 {
@@ -445,31 +470,55 @@ impl Welt {
             0.
         }
     }
+    /// Onto the stage and down again there is only the way over the steps.
+    pub(crate) fn treppenweg(&mut self, von: Ort, nach: Ort) -> Option<Vec<Ort>> {
+        let (a, b) = (self.bretter(von) > 0., self.bretter(nach) > 0.);
+        if a && b {
+            return Some(vec![von, nach]);
+        }
+        let Some((o, w)) = self.buehne().filter(|_| a || b) else { return self.karte.laufweg(von, nach) };
+        let [oben, unten] = [1.2, 3.1].map(|z| [o[0] + z * w.sin(), o[1] + z * w.cos()]);
+        if a {
+            let mut p = vec![von];
+            p.extend((self.bretter(von) > 0.78).then_some(oben));
+            p.extend(self.karte.laufweg(unten, nach)?);
+            Some(p)
+        } else {
+            let mut p = self.karte.laufweg(von, unten)?;
+            p.extend([oben, nach]);
+            Some(p)
+        }
+    }
     /// Dancing in front of the castle or on the market.
+    pub(crate) fn festplatz(&self) -> Ort {
+        self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).map(|b| b.ort).unwrap_or_else(|| self.bauten[0].welt([0., 24.]))
+    }
+    /// Onto the stage, or to the middle of the square where there is none, facing the village.
+    pub(crate) fn auftritt(&self, m: &Mensch, x: f32, p: &mut VecDeque<Tun>) {
+        let platz = self.festplatz();
+        // The boards want nailing down first.
+        let steht = self.buehne.is_some_and(|t| self.zeit > t + 16.);
+        let (ort, vorn) = match self.buehnenplatz() {
+            Some((o, w)) => {
+                let (s, c) = w.sin_cos();
+                let auf = |z: f32| [o[0] + x * c + z * s, o[1] - x * s + z * c];
+                (auf(if steht { 0.3 } else { 3.8 }), auf(8.))
+            }
+            None => ([platz[0] + x, platz[1] + 0.4], [platz[0] + x, platz[1] + 5.4]),
+        };
+        if abstand(m.ort, ort) > 0.5 {
+            p.push_back(Tun::Geh(ort));
+        }
+        p.push_back(Tun::Schau(vorn));
+    }
     pub(crate) fn feiern(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         if self.fest <= 0. || self.stunde() < 16. {
             return false;
         }
-        let platz = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).map(|b| b.ort).unwrap_or_else(|| self.bauten[0].welt([0., 24.]));
+        let platz = self.festplatz();
         // Flute and juggler in the middle, the others around them.
-        if let Some(k) = self.spielleute().iter().position(|x| *x == Some(m.id)) {
-            let x = 1.1 - 2.2 * k as f32;
-            let (ort, vorn) = match self.buehne() {
-                Some((o, w)) => {
-                    let (s, c) = w.sin_cos();
-                    let auf = |x: f32, z: f32| [o[0] + x * c + z * s, o[1] - x * s + z * c];
-                    if abstand(m.ort, auf(x, 0.3)) > 0.5 {
-                        p.push_back(Tun::Geh(auf(0., 2.7)));
-                        p.push_back(Tun::Geh(auf(0., 1.2)));
-                    }
-                    (auf(x, 0.3), auf(x, 6.))
-                }
-                None => ([platz[0] + x, platz[1] + 0.4], [platz[0] + x, platz[1] + 5.4]),
-            };
-            if abstand(m.ort, ort) > 0.5 {
-                p.push_back(Tun::Geh(ort));
-            }
-            p.push_back(Tun::Schau(vorn));
+        if let Some(k) = self.spielleute_mit(Some(m)).iter().position(|x| *x == Some(m.id)) {
+            self.auftritt(m, 1.1 - 2.2 * k as f32, p);
             p.push_back(Tun::Tu([Haltung::Musizieren, Haltung::Jonglieren][k], 36., Wirkung::Nichts));
             return true;
         }
@@ -496,8 +545,11 @@ impl Welt {
         let r = 2.5 + (m.id % 4) as f32 * 1.3;
         let mut w = m.id as f32 * 2.4 + self.zufall.zahl();
         let mut ort = [platz[0] + r * w.sin(), platz[1] + r * w.cos()];
-        // Nobody dances on the stage or behind it.
-        while self.buehne().is_some_and(|b| abstand(b.0, ort) < 3.4) {
+        // Nobody dances on the stage, behind it or on a counter.
+        for _ in 0..16 {
+            if self.karte.frei(ort) && self.buehnenplatz().is_none_or(|b| abstand(b.0, ort) >= 3.4) {
+                break;
+            }
             w += 0.4;
             ort = [platz[0] + r * w.sin(), platz[1] + r * w.cos()];
         }

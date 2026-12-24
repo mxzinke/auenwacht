@@ -64,6 +64,7 @@ impl Welt {
             let fest = danach.is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Steigen | Schoepfen | Scheren, ..)));
             // Nobody plans to stand about inside a wall. Whoever has work there knows why.
             let steht = danach.is_none_or(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_))) && matches!(p.get(i + 1), Some(Tun::Schau(_) | Tun::Tu(Stehen | Reden, _, Wirkung::Nichts))) && !self.karte.frei(o);
+            let steht = steht || matches!(danach, Some(Tun::Tu(Spielen | Tanzen | Jubeln, _, Wirkung::Nichts))) && !self.karte.frei(o);
             if !steht && self.frei_fuer(m.id, o) {
                 continue;
             }
@@ -107,7 +108,7 @@ impl Welt {
                 let hinten = if wer == 0 && breit > 1. { -2.1 } else { -0.3 };
                 // Turning round and setting out takes its time.
                 let vorn = if wer == 0 { 2.8 } else { 4.2 };
-                if !(hinten..vorn).contains(&vor) || quer.abs() > breit || m.id == wer || m.id == 0 {
+                if !(hinten..vorn).contains(&vor) || quer.abs() > breit || m.id == wer || m.id == 0 || self.bretter(m.ort) > 0. {
                     continue;
                 }
                 let steht = m.drin.is_none() && m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() && !m.gefasst && m.fuhre == Fuhre::Hand && !Welt::oben(m) && !m.schlaf && !m.krank;

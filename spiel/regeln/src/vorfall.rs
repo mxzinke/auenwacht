@@ -986,16 +986,17 @@ impl Welt {
             }
         }
         if abend && h < 22.4 {
-            let platz = self.bauten.iter().find(|b| b.art == Taverne && b.fertig()).map_or(crate::hof::PLATZ, |b| b.tuer());
-            if g.wer == Fremd::Spielmann && h > 18.5 {
+            let platz = match g.wer {
+                Fremd::Spielmann => self.festplatz(),
+                _ => self.bauten.iter().find(|b| b.art == Taverne && b.fertig()).map_or(crate::hof::PLATZ, |b| b.tuer()),
+            };
+            if g.wer == Fremd::Spielmann && h > 16. {
                 if self.fest <= 0. {
                     self.feste_feiern(22.4 - h);
                 }
-                let (ort, hin) = self.vor_der_burg(3.2);
-                if abstand(m.ort, ort) > 0.5 {
-                    p.push_back(Tun::Geh(ort));
-                }
-                p.extend([Tun::Schau(hin), tu(Haltung::Musizieren, 30.)]);
+                // Where the others dance, between flute and juggler.
+                self.auftritt(m, 0., &mut p);
+                p.push_back(tu(Haltung::Musizieren, 30.));
                 return p;
             }
             let w = self.zufall.zwischen(0., 6.28);

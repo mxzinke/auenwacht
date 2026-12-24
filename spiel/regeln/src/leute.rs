@@ -382,7 +382,7 @@ impl Welt {
                         } else if self.ist_dieb(m) && !matches!(tun, Tun::Renn(_)) {
                             self.schleichweg(m.ort, z)
                         } else {
-                            self.karte.laufweg(m.ort, z)
+                            self.treppenweg(m.ort, z)
                         } {
                             Some(mut p) => {
                                 p.reverse();
@@ -1063,6 +1063,10 @@ impl Welt {
                 if !m.tagwerk.pause {
                     p.push_back(Tun::Tu(Haltung::Stehen, 6., Wirkung::Pause));
                 }
+                return p;
+            }
+            // No feast without flute and juggler: they play first and eat afterwards.
+            if self.fest > 0. && h < 22.4 && self.spielleute_mit(Some(m)).contains(&Some(m.id)) && self.feiern(m, &mut p) {
                 return p;
             }
             if h >= 18.9 && !m.tagwerk.abend {
@@ -1762,13 +1766,18 @@ impl Welt {
     }
     /// The one in the village who plays the flute; the second best juggles.
     pub fn spielleute(&self) -> [Option<u32>; 2] {
-        let mut v: Vec<(u32, u32)> = self.dorf().filter(|m| m.tauglich() && !self.ist_wache(m)).map(|m| (m.id.wrapping_mul(7919) % 1009, m.id)).collect();
+        self.spielleute_mit(None)
+    }
+    /// Whoever is planning right now is not in the list and has to be named.
+    pub(crate) fn spielleute_mit(&self, ich: Option<&Mensch>) -> [Option<u32>; 2] {
+        let mut v: Vec<(u32, u32)> =
+            self.dorf().chain(ich).filter(|m| m.id != 0 && m.tauglich() && !self.ist_wache(m)).map(|m| (m.id.wrapping_mul(7919) % 1009, m.id)).collect();
         v.sort();
         [v.first().map(|x| x.1), v.get(1).map(|x| x.1)]
     }
     /// Music in front of the tavern when the day is done.
     fn aufspielen(&mut self, m: &Mensch, p: &mut Plan) -> bool {
-        if !(17.5..22.8).contains(&self.stunde()) || self.spielleute()[0] != Some(m.id) {
+        if !(17.5..22.8).contains(&self.stunde()) || self.spielleute_mit(Some(m))[0] != Some(m.id) {
             return false;
         }
         let Some(b) = self.bauten.iter().find(|b| b.art == Taverne && b.fertig()) else { return false };
