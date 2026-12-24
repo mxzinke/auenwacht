@@ -1149,7 +1149,7 @@ impl Welt {
                     return true;
                 }
                 let Some(i) = self.naechster_baum(b.revier, m.ort) else { return false };
-                return self.faelle(m, i, 26. * zaeh, p);
+                return self.faelle(m, i, 26. * zaeh / 1.15, p);
             }
             Weise::Pflanzen => {
                 let ziel = self

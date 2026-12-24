@@ -246,18 +246,25 @@ impl Welt {
     }
     pub(crate) fn arbeitspause(&self, m: &Mensch, b: &Bau, p: &mut VecDeque<Tun>) {
         use Wirkung::*;
-        let Some(Tun::Tu(_, dauer, Rezept(_) | Spalten(_) | Baum(_) | Fang(_) | Brocken(_) | Feld(_) | Setzling(_))) = p.back_mut() else { return };
-        // One batch takes active work plus a rest before the next batch.
-        let gesamt = *dauer / self.arbeitslust(m);
-        *dauer /= 1.15;
-        let pause = gesamt - *dauer;
+        // A catch, shearing and the axe contacts have a fixed animation.
+        let i = match p.back() {
+            Some(Tun::Tu(Haltung::Scheren, ..)) => return,
+            Some(Tun::Tu(_, _, Fang(_))) => p.len() - 2,
+            Some(Tun::Tu(_, _, Rezept(_) | Spalten(_) | Baum(_) | Brocken(_) | Feld(_) | Setzling(_))) => p.len() - 1,
+            _ => return,
+        };
+        let Tun::Tu(_, dauer, was) = &mut p[i] else { return };
+        if !matches!(was, Baum(_)) {
+            *dauer /= 1.15;
+        }
+        let pause = *dauer * (1.15 / self.arbeitslust(m) - 1.);
         if pause < 0.1 {
             return;
         }
         let schwatz = self.dorf().any(|a| a.id != m.id && a.arbeit == Some(b.id) && a.tauglich() && abstand(a.ort, b.ort) < 7.);
         let h = if schwatz { Haltung::Reden } else { Haltung::Stehen };
         // Indoor workers rest at the door, where the player can see them.
-        let i = p.iter().position(|t| matches!(t, Tun::Tu(_, _, Rein(_)))).unwrap_or(p.len() - 1);
+        let i = p.iter().position(|t| matches!(t, Tun::Tu(_, _, Rein(_)))).unwrap_or(i);
         p.insert(i, Tun::Tu(h, pause, Nichts));
     }
     /// Fresh food does not last, except in the cellar.

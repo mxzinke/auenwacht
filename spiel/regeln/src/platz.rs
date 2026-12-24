@@ -46,7 +46,7 @@ impl Welt {
             let fest = p
                 .iter()
                 .skip(i + 1)
-                .find(|t| !matches!(t, Tun::Schau(_)))
+                .find(|t| !matches!(t, Tun::Schau(_) | Tun::Tu(Stehen | Reden, _, Wirkung::Nichts)))
                 .is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Steigen | Schoepfen | Scheren, ..)));
             let q = self.daneben(m.id, o);
             if fest || q.is_none() {
