@@ -801,7 +801,9 @@ impl Welt {
         }
         let jetzt = (self.tag(), self.stunde());
         // Once a second, once an hour, once a day.
-        if (self.zeit * 10.).round() as u64 % 10 == 0 {
+        let takt = (self.zeit * 10.).round() as u64;
+        self.ankunft_vorbereiten(takt);
+        if takt % 10 == 0 {
             self.verteile_arbeit();
             self.fertige_melden();
         }

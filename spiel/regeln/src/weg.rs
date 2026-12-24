@@ -12,7 +12,10 @@ pub struct Karte {
     grund: Vec<u8>,
     /// One bit per open direction, including the two corners of a diagonal.
     offen: Vec<u8>,
+    /// Grid routes to the castle, valid until the next cost update.
+    ankunft: Vec<(usize, usize, Spur)>,
 }
+type Spur = Vec<(usize, u32)>;
 #[derive(Default)]
 struct Tafel {
     gut: Vec<u32>,
@@ -45,15 +48,33 @@ impl Karte {
             }
             nr += 1;
             let mut n = 0;
-            teil[f] = nr;
             stapel.push(f);
+            // Flood a whole horizontal span at once. Above and below it,
+            // a single seed per connected stretch suffices.
             while let Some(f) = stapel.pop() {
-                n += 1;
-                let (i, j) = (f % N, f / N);
-                for h in [(i > 0).then(|| f - 1), (i + 1 < N).then(|| f + 1), (j > 0).then(|| f - N), (j + 1 < N).then(|| f + N)].into_iter().flatten() {
-                    if kosten[h] > 0 && teil[h] == 0 {
-                        teil[h] = nr;
-                        stapel.push(h);
+                if teil[f] != 0 {
+                    continue;
+                }
+                let (mut l, mut r) = (f, f + 1);
+                while l % N > 0 && kosten[l - 1] != 0 {
+                    l -= 1;
+                }
+                while r % N > 0 && kosten[r] != 0 {
+                    r += 1;
+                }
+                n += r - l;
+                teil[l..r].fill(nr);
+                for a in [l.wrapping_sub(N), l + N] {
+                    if a >= N * N {
+                        continue;
+                    }
+                    let mut offen = false;
+                    for k in a..a + (r - l) {
+                        let frei = kosten[k] != 0 && teil[k] == 0;
+                        if frei && !offen {
+                            stapel.push(k);
+                        }
+                        offen = frei;
                     }
                 }
             }
@@ -87,12 +108,13 @@ impl Karte {
             ];
             offen[f] = frei.into_iter().rev().fold(0, |v, b| 2 * v + b as u8);
         }
-        let mut karte = Self { kosten, grund, offen };
+        let mut karte = Self { kosten, grund, offen, ankunft: vec![] };
         karte.auffrischen(land);
         karte
     }
     /// Paths and trees affect cost, never connectivity.
     pub(crate) fn auffrischen(&mut self, land: &Land) {
+        self.ankunft.clear();
         let Self { kosten, grund, .. } = self;
         for f in 0..N * N {
             if kosten[f] == 0 {
@@ -153,14 +175,24 @@ impl Karte {
     pub fn suche(&self, von: Ort, nach: Ort) -> Option<Vec<Ort>> {
         let (start, ziel) = (self.nah(von)?, self.nah(nach)?);
         let ende = if self.frei(nach) { nach } else { Land::ort(ziel) };
+        if let Some((_, _, spur)) = self.ankunft.iter().find(|&&(a, b, _)| a == start && b == ziel) {
+            return Some(self.glaetten(spur, von, ende));
+        }
+        let spur = TAFEL.with_borrow_mut(|t| self.finde(t, start, ziel))?;
+        Some(self.glaetten(&spur, von, ende))
+    }
+    pub(crate) fn vormerken(&mut self, von: Ort, nach: Ort) {
+        let (Some(a), Some(b)) = (self.nah(von), self.nah(nach)) else { return };
+        if let Some(spur) = TAFEL.with_borrow_mut(|t| self.finde(t, a, b)) {
+            self.ankunft.push((a, b, spur));
+        }
+    }
+    fn finde(&self, t: &mut Tafel, start: usize, ziel: usize) -> Option<Spur> {
         let schaetze = |f: usize| {
             let (dx, dy) = ((f % N).abs_diff(ziel % N) as u32, (f / N).abs_diff(ziel / N) as u32);
             dx.max(dy) * 12 + dx.min(dy) * 5
         };
         // The slate is wiped by counting up, not by writing 65,000 fields.
-        TAFEL.with_borrow_mut(|t| self.finde(t, von, start, ziel, ende, schaetze))
-    }
-    fn finde(&self, t: &mut Tafel, von: Ort, start: usize, ziel: usize, ende: Ort, schaetze: impl Fn(usize) -> u32) -> Option<Vec<Ort>> {
         if t.lauf.is_empty() {
             (t.gut, t.her, t.lauf) = (vec![0; N * N], vec![0; N * N], vec![0; N * N]);
         }
@@ -224,31 +256,36 @@ impl Karte {
         if lauf[ziel] != nr {
             return None;
         }
-        let mut felder = vec![ziel];
-        while *felder.last().unwrap() != start {
-            felder.push(her[*felder.last().unwrap()] as usize);
+        let mut f = ziel;
+        let mut felder = vec![(f, gut[f])];
+        while f != start {
+            f = her[f] as usize;
+            felder.push((f, gut[f]));
         }
         felder.reverse();
+        Some(felder)
+    }
+    fn glaetten(&self, felder: &[(usize, u32)], von: Ort, ende: Ort) -> Vec<Ort> {
         // Straight lines wherever they are not dearer than the way over the fields.
         let mut punkte = vec![von];
         let mut k = 0;
         while k + 1 < felder.len() {
-            let a = if k == 0 { von } else { Land::ort(felder[k]) };
+            let a = if k == 0 { von } else { Land::ort(felder[k].0) };
             let mut m = (k + 24).min(felder.len() - 1);
             while m > k + 1 {
-                let feld = (gut[felder[m]] - gut[felder[k]]) as f32;
-                if self.linie(a, Land::ort(felder[m])).is_some_and(|l| l <= feld * 1.03 + 2.) {
+                let feld = (felder[m].1 - felder[k].1) as f32;
+                if self.linie(a, Land::ort(felder[m].0)).is_some_and(|l| l <= feld * 1.03 + 2.) {
                     break;
                 }
                 m -= 1;
             }
             k = m;
-            punkte.push(Land::ort(felder[k]));
+            punkte.push(Land::ort(felder[k].0));
         }
         if punkte.len() > 1 {
             punkte.pop();
         }
         punkte.push(ende);
-        Some(punkte)
+        punkte
     }
 }
