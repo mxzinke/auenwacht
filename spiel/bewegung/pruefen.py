@@ -61,6 +61,7 @@ def pruefen(pfad, infos, figuren, griff=None):
     umarmung = {}
     tanz = {}
     dieb = {}
+    verwundet = {}
     assert set(infos) == {a["name"] for a in d["animations"]}
     for a in d["animations"]:
         name = a["name"]
@@ -161,6 +162,7 @@ def pruefen(pfad, infos, figuren, griff=None):
             "getroffen_2",
             "stoss",
             "abwehr",
+            "abwehr_stoss",
             "huepfen",
             "sturz",
             "sturz_2",
@@ -177,8 +179,25 @@ def pruefen(pfad, infos, figuren, griff=None):
             stand = ((t > 0.205) & (t < 0.27)) | ((t > 0.736) & (t < 0.865))
             for s, i in [(1, 23), (-1, 27)]:
                 fuss = max(fuss, laenge(p[stand, i] - [s * 0.104, f.sohle, s * 0.211]).max())
-        elif tat not in ("liegen", "spielen"):
+        elif tat not in ("liegen", "bahre_liegen", "aufrappeln", "spielen"):
             fuss = max(laenge(p[:, i] - p[0, i]).max() for i in [23, 27])
+        if tat == "bahre_liegen":
+            mesh = next(x for x in d["meshes"] if x["name"] == art + "0_0")["primitives"][0]
+            ort, j, w = [lesen(mesh["attributes"][k]) for k in ("POSITION", "JOINTS_0", "WEIGHTS_0")]
+            lokal = ort[:, None] - f.ort[j]
+            for idx in np.linspace(0, len(t) - 1, 9).astype(int):
+                haut = (w[:, :, None] * (p[idx, j] + (r[idx, j] @ lokal[..., None])[..., 0])).sum(axis=1)
+                ruecken = haut[np.isin(j[:, 0], [1, 2, 3, 4]), 1].min()
+                assert abs(ruecken) < 0.01 and haut[:, 1].min() > -0.01 and abs(haut[:, 2]).max() < 0.962
+                assert haut[np.isin(j[:, 0], [5, 6]), 2].mean() < 0
+        if tat == "aufrappeln":
+            fest = (t >= 0.44) & (t <= 0.56)
+            hand = laenge(p[fest, 10] - p[fest, 10][0]).max()
+        if tat in ("sturz_2", "aufrappeln", "krank"):
+            verwundet[art, tat] = p[[0, -1], :31], r[[0, -1], :31]
+        if tat == "bahre":
+            for h, s in [(10, 1), (17, -1)]:
+                hand = max(hand, laenge(p[:, h] + r[:, h] @ griff(f, h)[0] - [s * 0.35, 0.8, 0]).max())
         if tat == "umarmen":
             fest = (t >= 1.12) & (t <= 2.19)
             if art == "kind":
@@ -314,12 +333,12 @@ def pruefen(pfad, infos, figuren, griff=None):
             if tat in ("musizieren", "tragen_eimer"):
                 v = [0.62, 0, 0] if tat == "tragen_eimer" else [0, 0.151, 0]
                 hand = max(hand, laenge(p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ort - rot @ v).max())
-            if tat in ("schlag", "schlag_2", "abwehr", "getroffen", "getroffen_2", "stoss"):
+            if tat in ("schlag", "schlag_2", "abwehr", "abwehr_stoss", "getroffen", "getroffen_2", "stoss"):
                 assert c["treffer"] == [0.55]
                 k = np.searchsorted(t, 0.55)
                 if tat.startswith("getroffen"):
                     treffer[name] = (p[k], r[k])
-                elif tat == "abwehr":
+                elif tat.startswith("abwehr"):
                     anbau = c["zusatz"]
                     treffer[name] = (
                         p[k, 10] + r[k, 10] @ anbau["ort"],
@@ -367,9 +386,14 @@ def pruefen(pfad, infos, figuren, griff=None):
         gelenk = max(beugung(10), beugung(17))
         spruenge = Rotation.from_matrix((r[1:] @ r[:-1].transpose(0, 1, 3, 2)).reshape(-1, 3, 3)).magnitude()
         sprung = degrees(spruenge.max())
-        if tat.startswith("schleich") or tat == "erwischt":
+        if tat.startswith("schleich") or tat in ("erwischt", "bahre", "aufrappeln"):
             print(name, "Fuß/Griff [mm]", round(1000 * fuss, 2), round(1000 * hand, 2))
         ergebnis[name] = [fuss, hand, luecke, knie, ellen, gelenk, sprung]
+    for art in ("mann", "frau"):
+        for vorher, nachher in [("sturz_2", "aufrappeln"), ("aufrappeln", "krank")]:
+            if (art, vorher) in verwundet and (art, nachher) in verwundet:
+                for start, ziel in zip(verwundet[art, vorher], verwundet[art, nachher]):
+                    assert np.allclose(start[-1], ziel[0], atol=1e-5), (art, vorher, nachher)
     if "erwischt" in dieb:
         for index, ziel in [(0, "schleichen_last"), (1, "rennen")]:
             if ziel in dieb:
@@ -460,3 +484,12 @@ def trefferprobe(figur, art, d, lesen, treffer):
         abstand = schnitt(koerper, griff, richtung) + 0.59 - 1.478
         print(art, "Abstand Spieß zum Rumpf [mm]", round(1000 * abstand, 2))
         assert abs(abstand) < 0.005
+
+        punkt, basis = treffer[art + "_abwehr_stoss"]
+        for name in ("schild", "schild_alt"):
+            geraet = Werk(None, name)
+            ausruestung(geraet)
+            schild = (punkt + np.array(geraet.p) @ basis.T)[np.array(geraet.i).reshape(-1, 3)]
+            abstand = schnitt(schild, griff, richtung) + 0.59 - 1.478
+            print(art, "Abstand Spieß zum", name, "[mm]", round(1000 * abstand, 2))
+            assert abs(abstand) < 0.005

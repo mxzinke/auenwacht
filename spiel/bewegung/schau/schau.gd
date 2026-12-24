@@ -86,7 +86,9 @@ func zeigen(titel: String) -> void:
   if clip.geraet=="angel": groesse=3.75
   if "schoepfen" in name: groesse=2.62
   if "scheren" in name: groesse=2.12
-  if "liegen" in name: groesse=2.33
+  if "liegen" in name and "bahre" not in name: groesse=2.33
+  if "bahre" in name: groesse=3.89
+  if "aufrappeln" in name: groesse=2.86
   if "saegen" in name: groesse=2.23
   if "sturz" in name: groesse=2.53
   if clip.geraet=="schwert": groesse=2.92
@@ -110,6 +112,10 @@ func zeigen(titel: String) -> void:
   if "decken" in name: groesse=1.99
   kamera.size = groesse
   kamera.position.y = (.73 if "liegen" in name else groesse*.47+.35)
+  kamera.position.z=5.
+  if "bahre" in name or "aufrappeln" in name or "sturz" in name:
+    kamera.position.z=21.
+    kamera.position.y=2.40 if "bahre" in name else 2.28
   if "steigen" in name: kamera.position.y=.99
   if "decken" in name: kamera.position.y=.794
   if tier:
@@ -132,6 +138,7 @@ func zeigen(titel: String) -> void:
       if clip.geraet=="angel": achse.position.x -= .98
       elif "schoepfen" in name: achse.position.x -= .67
       elif "erwischt" in name: achse.position.x+=.174
+      elif "aufrappeln" in name: achse.position.x+=.54
       elif "sturz" in name: achse.position.x += .64 if name.ends_with("_2") else -.64
       elif clip.geraet=="schwert" or "schmieden" in name: achse.position.x -= .49
       elif "stoss" in name: achse.position.x-=.55
@@ -143,7 +150,21 @@ func zeigen(titel: String) -> void:
       achse.position.x = (.44 if seite else -.44)*groesse
       if seite: achse.position.x -= {"katze":-.075,"ochse":.316,"schwein":.112,"schaf":.11,"reh":.181}.get(art,0.)
     else: platz(achse,name,seite,{"mann":1.0,"frau":.89,"kind":.665}[art])
-    if gegner=="kind" and "umarmen" in name:
+    if "bahre" in name:
+      achse.rotation.y=PI/2 if seite else -.64
+      achse.position.x=(.44 if seite else -.44)*groesse
+      if name.ends_with("_bahre"):
+        for q in [1,-1]:
+          var ort:=Node3D.new()
+          achse.add_child(ort)
+          ort.position.z=q*1.15
+          varianten.append(figur(ort,ziel,name,false))
+      var liege:=Node3D.new()
+      achse.add_child(liege)
+      liege.position.y=.80
+      liege.add_child(werkzeug.find_child("bahre",true,false).duplicate())
+      varianten.append(figur(liege,art+"0_0",art+"_bahre_liegen",false))
+    elif gegner=="kind" and "umarmen" in name:
       achse.rotation.y=PI/2 if seite else -.37
       achse.position.x=(.44 if seite else -.44)*groesse
       for q in [1,-1]:
@@ -277,7 +298,7 @@ func platz(achse: Node3D, name: String, seite: bool, m: float) -> void:
     holz(achse,Vector3(0,1.2,.95),Vector3(.174,2.4,0),true)
   if "haemmern" in name and seite:
     holz(achse,Vector3(-.19*m,.91,.663*m+.18),Vector3(.24,1.82,.082))
-  if "liegen" in name:
+  if "liegen" in name and "bahre" not in name:
     holz(achse,Vector3(0,.018,0)*m,Vector3(.78,.036,1.93)*m)
     holz(achse,Vector3(0,.057,-.666)*m,Vector3(.44,.082,.347)*m)
   if "schieben" in name:

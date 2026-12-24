@@ -23,6 +23,8 @@ from werkstueck import TEILE, werkstueck
 
 # Duration, speed, prop, mounting point, contacts in seconds.
 CLIPS = {
+    "bahre": (1.18, 0.95),
+    "bahre_liegen": (4.39, 0),
     "gehen": (1.04, 1.30),
     "rennen": (0.74, 2.52),
     "faellen": (3.4, 0, "axt", "rechts", [1.14, 2.96]),
@@ -55,7 +57,7 @@ def anschluss(f, name):
     if name in ("huepfen", "fangen") and f.art != "kind":
         return
     dauer, tempo, *last = CLIPS[name]
-    if tempo and name not in ("kind_an_hand", "schlafwandeln") and name not in LEITER:
+    if tempo and name not in ("kind_an_hand", "schlafwandeln", "bahre") and name not in LEITER:
         dauer = round(dauer * {"mann": 1.0, "frau": 0.96, "kind": 0.83}[f.art], 3)
         tempo = round(tempo * {"mann": 1.0, "frau": 0.88, "kind": 0.76}[f.art], 4)
     geraet, hand = last[:2] if last else ("", "")
@@ -90,6 +92,7 @@ def anschluss(f, name):
         "decken": 0.48,
         "decken_2": 0.48,
         "abwehr": -1.39,
+        "abwehr_stoss": -1.11,
         "kneten": 0.67,
         "schoepfen": 0.53,
         "fang": -0.864,
@@ -326,12 +329,22 @@ class Pose:
         if name == "spielen":
             sprung = max(0, -cos(a))
             y, beuge = 0.86 + 0.24 * sprung - 0.14 * sin(a) ** 6, 0.19 - 0.19 * sprung
-        if name == "liegen":
+        if name in ("liegen", "bahre_liegen"):
             self.p[0] = Y * 0.145 * m + Z * 0.91 * m
             self.r[0] = rx(-pi / 2)
             x, y, z = 0, 0.91, 0
             beuge, blick, nick = 0.021 + 0.014 * sin(a), 0.63, 0.085
             dreh, roll, huefte = -0.08, 0, 0
+            if name == "bahre_liegen":
+                breit = 0.102
+                self.p[0] = Y * 0.126 + Z * 0.865 * m
+                blick, nick = 0.28, 0.049
+        if name == "bahre":
+            x *= 0.56
+            y -= 0.043
+            beuge = 0.131 + 0.027 * sin(a)
+            dreh *= 0.5
+            nick = 0.185 + 0.041 * sin(a - 0.21)
         folge = Folge(name, t, u, m) if name in NEU else None
         if folge:
             if not schritt or name in DIEB:
@@ -403,8 +416,14 @@ class Pose:
                     ziel[1] = f.sohle * cos(folge.fall) + m * (0.195 if folge.fall > 0 else 0.082) * abs(
                         sin(folge.fall)
                     )
-                if name == "liegen":
-                    ziel = self.p[0] + self.r[0] @ (ort * X * m + Y * (0.132 + 0.058 * s) * m - Z * 0.077 * m)
+                if name == "aufrappeln":
+                    ziel[1] += 0.036 * m * weich((t - 0.615) / 0.15) * weich((1.028 - t) / 0.185)
+                if name in ("liegen", "bahre_liegen"):
+                    ziel = self.p[0] + self.r[0] @ (
+                        ort * X * m
+                        + Y * (0.132 + 0.058 * s) * m
+                        - Z * ((0.046 if m == 1 else 0.066) if name == "bahre_liegen" else 0.077) * m
+                    )
                     r = self.r[0] @ rz(-s * 0.37) @ rx(0.44)
             pol = self.r[0] @ np.array([s * (0.55 if breit > 0.2 else 0.13), 0.0, 1.0])
             if name in ("weinen", "nickerchen", "aufschrecken"):
@@ -596,11 +615,19 @@ class Pose:
                         0.162 + 0.093 * s * sin(a - 0.49 * s) + 0.087 * sprung * (1 + s),
                     ]
                 )
-            if name == "liegen":
+            if name in ("liegen", "bahre_liegen"):
                 ziel = np.array([s * (0.295 + 0.091 * s), 1.059 + 0.232 * s, -0.017 + 0.064 * s])
+            if name == "bahre_liegen":
+                ziel = np.array([0.123, 1.109, 0.164 + 0.008 * cos(a)] if s > 0 else [-0.239, 0.861, 0.035])
+            if name == "bahre":
+                ziel = np.array([s * 0.35, 0.8, 0]) / m
+                r = E
             if folge and s in folge.hand:
                 ziel, r = folge.hand[s]
             ziel = self.p[0] + self.r[0] @ (ziel * m)
+            if name == "aufrappeln":
+                an = folge.stemmen if s > 0 else 0.43 * folge.stemmen
+                ziel = (1 - an) * ziel + an * m * np.array([s * 0.329, 0.214 if m == 1 else 0.193, -0.724])
             if name == "essen" and s < 0:
                 mund = self.p[6] + self.r[6] @ np.array([-0.018, 0.011, 0.133 if f.art != "kind" else 0.112])
                 ziel += (mund - ziel) * bissen**3
@@ -691,6 +718,8 @@ class Pose:
             ):
                 self.ik(b, ziel, np.array([s * 0.82, -1.0, -0.45]))
                 hand = rahmen(ziel - self.p[b + 1], Y) @ basis.T
+            if self.name == "bahre":
+                hand = rahmen(np.array([0.088 * s, -1.0, 0.092]), Z) @ basis.T
             if self.name in ARME:
                 hand = rx(0.93 if self.name in WECHSEL else 0.0) @ basis.T
             if self.name in LANG and s > 0:
@@ -715,6 +744,8 @@ class Pose:
                 hand = ry(0.63 * s) @ rx(1.07 if s > 0 else -0.28) @ basis.T
             ende = ziel - hand @ ort
             pol = np.array([s * 0.82, -1.0, -0.45])
+            if self.name == "bahre":
+                pol = np.array([0.54 * s, -0.69, -1.23])
             if self.name == "decken_2" and s > 0:
                 pol = np.array([1.0, -0.51, -1.0])
             if self.name in DIEB:
@@ -738,8 +769,12 @@ class Pose:
                 pol = np.array([s * 1.04, -0.82, -0.19])
             if self.name == "suchen":
                 pol = self.r[4] @ np.array([s * 1.26, -0.77, -0.32])
-            if self.name.startswith("sturz"):
+            if self.name.startswith("sturz") or self.name == "aufrappeln":
                 pol = self.r[0] @ np.array([s * 1.17, -1.23, -0.17])
+                if s < 0 and self.name in ("sturz_2", "aufrappeln"):
+                    pol += (-X * 0.94 + Y * 0.23) * max(0, self.r[0, 1, 2])
+                if s > 0 and self.name == "aufrappeln":
+                    pol += (X * 0.31 + Y * 1.72 - Z * 0.28) * weich((self.zeit - 0.1) / 0.166)
             if self.name in ("essen", "reden", "frieren", "spielen", "angeln", "rennen"):
                 pol = np.array([s * 0.86, -1.0, -0.31])
         self.ik(b, ende, pol)
@@ -748,6 +783,15 @@ class Pose:
                 for _ in range(3):
                     self.ik(b, ziel - self.r[h - 1] @ ort * self.bissen**3, pol)
             hand = self.r[h - 1]
+            if self.name == "bahre_liegen":
+                richtung = [-1.0, 0.092, 0.241] if s > 0 else [-0.123, -0.42, 1.0]
+                hand = rahmen(np.array(richtung), Z if s > 0 else X) @ basis.T
+            if self.name == "aufrappeln" and s > 0:
+                q = weich((self.zeit - 0.211) / 0.143) * weich((0.82 - self.zeit) / 0.178)
+                an = rahmen(np.array([0.23, -0.88, 0.117]), X) @ basis.T
+                hand = (
+                    Rotation.from_rotvec(q * Rotation.from_matrix(an @ hand.T).as_rotvec()).as_matrix() @ hand
+                )
             if self.name == "winken" and s < 0:
                 hand = rz(0.429 * sin(3 * 6.283185 * self.zeit / clip["dauer"] - 1.071)) @ hand
         elif norm(self.p[h] + hand @ ort - ziel) > 0.02:
@@ -777,7 +821,7 @@ class Pose:
             curl = 0.62 + 0.54 * cos(2 * tau * self.zeit / clip["dauer"] + s)
         if self.name in ("klopfen", "trauern"):
             curl = 1.23
-        if self.name in ("winken", "fangen", "tanzen", "tanzen_2", "sturz", "sturz_2"):
+        if self.name in ("winken", "fangen", "tanzen", "tanzen_2", "sturz", "sturz_2", "aufrappeln"):
             curl = 0.16
         self.fk(h + 1, basis @ ry(-s * curl) @ basis.T)
         self.fk(h + 2, basis @ ry(-s * curl * 0.92) @ basis.T)
@@ -849,6 +893,26 @@ def backen(datei, f, name, clip):
         verschieben.extend([34, 35])
     if name == "decken_2":
         verschieben.append(36)
+    if name == "aufrappeln":
+        for beginn, ziel in [(True, "sturz_2"), (False, "krank")]:
+            pose = Pose(f, ziel, anschluss(f, ziel), 1.1 if beginn else 0.0)
+            for t, b in zip(zeiten, bilder):
+                q = weich(1 - t / 0.157 if beginn else (t - 1.241) / 0.459)
+                if q:
+                    schuhe = b.p[[23, 27]].copy()
+                    stiefel = b.r[[23, 27]].copy()
+                    b.p += (pose.p - b.p) * q
+                    r = Rotation.from_matrix(pose.r @ b.r.transpose(0, 2, 1))
+                    b.r = Rotation.from_rotvec(q * r.as_rotvec()).as_matrix() @ b.r
+                    if not beginn and q < 1:
+                        for i, bein in enumerate([21, 25]):
+                            # Place the leading foot before the trailing heel lifts.
+                            w = weich(2 * q - i)
+                            b.fk(bein)
+                            punkt = (1 - w) * schuhe[i] + w * pose.p[bein + 2] + Y * 0.053 * sin(pi * w)
+                            b.ik(bein, punkt, np.array([0.13 if i == 0 else -0.13, 0, 1]), True)
+                            dr = Rotation.from_matrix(pose.r[bein + 2] @ stiefel[i].T)
+                            b.r[bein + 2] = Rotation.from_rotvec(w * dr.as_rotvec()).as_matrix() @ stiefel[i]
     if name in TEILE:
         werkstueck(f, name, clip, zeiten, bilder)
         verschieben.extend(bilder[0].groesse)

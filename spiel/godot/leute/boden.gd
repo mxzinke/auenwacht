@@ -32,7 +32,7 @@ func _process_modification_with_delta(delta: float) -> void:
     schritt = name in GEHEN
     var laufen := (schritt and clip in BERUFE) or (clip in GEHEN and name in BERUFE)
     laufen = laufen or (clip=="wachgang" and name in ["wache_stehen","bogen_stehen"]) or (name=="wachgang" and clip in ["wache_stehen","bogen_stehen"])
-    var kampf := (name=="kampf_stehen" and clip in ["abwehr","schlag","schlag_2","stoss","getroffen","getroffen_2"]) or (clip.begins_with("getroffen") and name.begins_with("sturz"))
+    var kampf := (name=="kampf_stehen" and clip in ["abwehr","abwehr_stoss","schlag","schlag_2","stoss","getroffen","getroffen_2"]) or (clip.begins_with("getroffen") and name.begins_with("sturz"))
     zeit = DAUER
     if (laufen or kampf) and stand.size()==2 and vorher.origin.distance_to(welt.origin)<.25:
       zeit = 0.

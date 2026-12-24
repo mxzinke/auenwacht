@@ -2,6 +2,12 @@
 
 `spiel/bewegung/bauen.sh` erzeugt und prüft das Paket in `spiel/godot/leute/`. Das Skript verwendet uv, Python 3.12, NumPy und SciPy. uv lädt die festgelegten Versionen beim ersten Aufruf. Mit den passenden Python-Paketen geht auch `python3 spiel/bewegung/bewegung.py`.
 
+## Spieß und Bergung
+
+`schau.sh mann_stoss_mit_abwehr_stoss frau_aufrappeln mann_bahre` zeigt den Stoß im Paar, den Übergang vom Boden und die ganze Trage. Der Abstand im Kampf beträgt 1,35 m. Stoß und Abwehr beginnen gemeinsam und treffen sich nach 0,55 s. Das Aufrappeln beginnt in der Endpose von `sturz_2` und endet nach 1,70 s in der ersten Pose von `krank`.
+
+Im Spiel bilden zwei Träger und eine Bahre eine Gruppe. Beide Träger schauen nach +Z und stehen bei Z ±1,15 m. Der Gang `bahre` läuft bei 0,95 m/s mit 1,18 s je Doppelschritt. Das Gerät `bahre` und die Figur mit `bahre_liegen` stehen zusammen bei Y = 0,80 m über der Gruppenmitte. Der Kopf zeigt nach −Z. Die Bahre wird einmal für die Gruppe erzeugt, die Hände greifen links und rechts bei X ±0,35 m. Die Nahprobe hält die Gruppe in der Bildmitte.
+
 ## Nahprobe
 
 ```bash

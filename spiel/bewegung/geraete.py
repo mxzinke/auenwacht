@@ -244,6 +244,7 @@ def geraete():
 
 MESSING = (197, 139, 58)
 ZUSATZ = {
+    "bahre": "Ursprung auf dem Tuch. +Z zu den Füßen. Holme X ±0,35, Y 0, Hände Z ±1,15.",
     "laute": "Am Brustbein, Korpus hinter der rechten Hüfte",
     "badertasche": "Am Becken, auf der linken Hüfte",
     "pilgerstab": "Am Brustbein, diagonal auf dem Rücken",
@@ -300,7 +301,27 @@ ZUSATZ = {
 
 def ausruestung(w):
     name = w.name
-    if name == "schild_alt":
+    if name == "bahre":
+        w.brett(-0.018 * Y, [0.675, 0.036, 1.924], (171, 141, 96))
+        for i in range(-2, 3):
+            p = -Z * (0.72 + 0.072 * i) + 0.021 * Y
+            w.stab(p - 0.224 * X, p + 0.224 * X, 0.041, (206, 184, 147), n=10)
+        for s in [-1, 1]:
+            x = 0.35 * s * X
+            w.stab(x - 1.322 * Z, x + 1.322 * Z, 0.026, HOLZ, n=10, schnitt=HELL)
+            for i in range(-4, 5):
+                p = x + i * 0.218 * Z
+                w.stab(p - 0.054 * Z, p + 0.054 * Z, 0.031, (185, 157, 112), n=10)
+            for q in (-1, 1):
+                p = x + q * 1.15 * Z
+                w.stab(p - 0.106 * Z, p + 0.106 * Z, 0.028, RINDE, n=10)
+                w.stab(p - 0.102 * Z, p - 0.09 * Z, 0.03, MESSING)
+                w.stab(p + 0.09 * Z, p + 0.102 * Z, 0.03, MESSING)
+            w.stab(-0.361 * X - 0.044 * Y + s * 0.85 * Z, 0.361 * X - 0.044 * Y + s * 0.85 * Z, 0.025, HOLZ)
+            w.brett(0.314 * s * X + 0.001 * Y, [0.009, 0.003, 1.91], (119, 62, 34))
+        for i in range(-3, 4):
+            w.brett(0.274 * i * Z - 0.042 * Y, [0.675, 0.024, 0.094], RINDE)
+    elif name == "schild_alt":
         w.stab(-0.107 * Y, 0.107 * Y, 0.019, RINDE)
         for s in (-1, 1):
             w.stab(s * 0.102 * Y, s * 0.102 * Y + 0.072 * Z, 0.017, EISEN)
