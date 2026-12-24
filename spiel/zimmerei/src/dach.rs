@@ -51,8 +51,10 @@ pub fn dach(w: &mut Werk, b: f32, t: f32, h: f32, k: f32, s: Stoff, c: V) {
                 }
             }
             for z in [-1., 1.] {
-                let d = Z * (z * (tiefe - 0.045)) + normal * 0.035;
-                w.balken(zeit(0.54), Balken, EICHE * 1.36, a + d, e + d + u * 0.095, 0.211, 0.104);
+                let d = Z * (z * (tiefe - 0.031)) + normal * 0.048;
+                w.balken(zeit(0.54), Balken, EICHE * 1.36, a + d, e + d + u * 0.095, 0.245, 0.115);
+                let ortgang = d + Z * (z * 0.054) + normal * 0.078;
+                w.balken(zeit(0.543), Balken, HOLZ, a + ortgang, e + ortgang + u * 0.123, 0.066, 0.048);
             }
         }
         let start = kopf + normal * 0.098;
@@ -80,27 +82,34 @@ pub fn dach(w: &mut Werk, b: f32, t: f32, h: f32, k: f32, s: Stoff, c: V) {
     if s == Stroh {
         return reet::first(w, mitte + Y * (0.136 + 0.459 * (1. + k * k).sqrt()), tiefe, k, c);
     }
-    let p = mitte + Y * (0.184 + 0.028 * k);
-    let n = if w.nah { (tiefe * 4.).ceil() as i32 } else { 1 };
+    // The skirt laps the top course even at the high ends of the ridge.
+    let p = mitte + Y * (0.136 + 0.178 * (1. + k*k).sqrt());
+    let n = if w.nah { (tiefe * 4.65).ceil() as i32 } else { 2 };
+    let durchhang = (tiefe * 0.029).min(0.146);
+    let punkt = |j: i32| {
+        let t = 2. * j as f32 / n as f32 - 1.;
+        p + Z * ((tiefe + 0.055) * t) + Y * (durchhang*t*t)
+    };
+    let profil = [V(-0.19,-0.22,0.),V(0.19,-0.22,0.),V(0.19,-0.053,0.),V(0.106,0.043,0.),V(0.,0.078,0.),V(-0.106,0.043,0.),V(-0.19,-0.053,0.)];
     for j in 0..n {
-        let punkt = |j: i32| {
-            let t = 2. * j as f32 / n as f32 - 1.;
-            p + Z * (tiefe * t) - Y * (0.059 * (1. - t * t) * (1. + 0.26 * (t * 7.).sin()))
-        };
         let a = punkt(j);
-        let farbe = c * w.los.zw(1.09, 1.42);
         let ende = punkt(j + 1);
-        let r = 0.163;
-        let profil = [-X * r - Y * 0.058, X * r - Y * 0.058, X * r, X * 0.105 + Y * 0.129, Y * 0.163, -X * 0.105 + Y * 0.129, -X * r];
+        let farbe = c * w.los.zw(1.09, 1.53);
+        let saum = if w.nah { Y * 0.031 } else { Y * 0. };
         for i in 0..profil.len() {
             let (p, q) = (profil[i], profil[(i + 1) % profil.len()]);
-            w.flaeche(0.918, s, farbe, &[a + q, ende + q, ende + p, a + p]);
+            w.flaeche(0.918, s, farbe, &[a + q, ende + q + saum, ende + p + saum, a + p]);
+            if w.nah && (2..=5).contains(&i) && j+1<n {
+                w.flaeche(0.918, s, farbe*0.52, &[ende+q,ende+p,ende+p+saum,ende+q+saum]);
+            }
         }
         if j == 0 {
-            w.flaeche(0.918, s, farbe, &profil.map(|v| a + v).into_iter().rev().collect::<Vec<_>>());
+            let mut deckel = profil.map(|v| a + v);
+            deckel.reverse();
+            w.flaeche(0.918, s, farbe, &deckel);
         }
         if j == n - 1 {
-            w.flaeche(0.918, s, farbe, &profil.map(|v| ende + v));
+            w.flaeche(0.918, s, farbe, &profil.map(|v| ende + v + saum));
         }
     }
 }
@@ -112,6 +121,10 @@ pub fn deckung(w: &mut Werk, a: V, fall: V, quer: V, s: Stoff, c: V) {
     let normal = fall.kreuz(quer).eins();
     let schritt = fall * (1. / n as f32);
     let breite = quer * (2. / m as f32);
+    let mut los = w.los;
+    let flicken = (los.zw(0.23,0.76)*m as f32,los.zw(0.23,0.76)*n as f32);
+    let neu = if s == Ziegel { V(0.85,0.305,0.113) } else if c.2>c.0 { V(0.096,0.178,0.293) } else { V(0.88,0.59,0.309) };
+    let phase = los.zw(0.,6.28);
     for i in 0..n {
         let f = zeitpunkt(i, n);
         let r = a + schritt * i as f32 - quer;
@@ -129,26 +142,20 @@ pub fn deckung(w: &mut Werk, a: V, fall: V, quer: V, s: Stoff, c: V) {
         w.flaeche(f, s, reihe * 0.26, &[bett, bett + schritt, bett + schritt + quer * 2., bett + quer * 2.]);
         for j in 0..m + i % 2 {
             let x = j as f32 - (i % 2) as f32 * 0.5;
-            let l = r + breite * (x.max(0.) + 0.015);
-            let h = r + breite * ((x + 1.).min(m as f32) - 0.015);
-            let unten = schritt * w.los.zw(1.052, 1.137) + normal * w.los.zw(0.021, 0.041);
+            let rand = (0.56 * i as f32 + phase).sin() * 0.044;
+            let l = r + breite * (x.max(0.) + if j==0 {rand-0.041} else {0.015});
+            let h = r + breite * ((x + 1.).min(m as f32) - if j==m+i%2-1 {rand-0.041} else {0.015});
+            let welle = (phase + x*0.62 + i as f32*0.34).sin();
+            let unten = schritt * (w.los.zw(1.061, 1.157) + 0.041*welle) + normal * w.los.zw(0.021, 0.041);
             let oben = normal * (-0.017);
             let mut farbe = reihe * w.los.zw(0.754, 1.247);
             if s == Schindel {
                 farbe = schiefer(farbe, w.los);
             }
-            let fleck = ((i as f32 * 0.81 + x * 0.43).cos() + (x * 0.86 - i as f32 * 0.35).sin() + w.los.zw(-0.54, 0.54) - 1.44).clamp(0., 1.);
-            if s == Ziegel || (s == Schindel && c.0 > c.2) {
-                farbe = farbe * (1. - fleck * 0.49) + V(0.093, 0.126, 0.031) * (fleck * 0.49);
-                if fleck > 0.71 {
-                    let richtung = unten - oben;
-                    for k in 0..3 {
-                        let m = l + (h - l) * (0.18 + 0.29 * k as f32) + oben + richtung * (0.39 + 0.18 * (x + k as f32 * 3.).sin()) + normal * 0.003;
-                        let u = richtung * 0.165;
-                        let v = (h - l) * 0.231;
-                        w.flaeche(f, Pflanze, V(0.122, 0.166, 0.025), &[m - u, m - v, m + u * 1.41, m + v]);
-                    }
-                }
+            let dx = x-flicken.0;
+            let dy = i as f32-flicken.1;
+            if m>=13 && dx*dx+dy*dy*1.67 < los.zw(3.1,8.35) {
+                farbe = farbe*0.23 + neu*los.zw(0.59,0.96);
             }
             w.platte(f, s, farbe, [l + oben, l + unten, h + unten, h + oben]);
             // Rake the lip so the thickness also reads from directly above.

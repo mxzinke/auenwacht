@@ -19,6 +19,7 @@ pub mod schnee;
 mod wehr;
 mod werk;
 mod zier;
+mod zunft;
 use Art::*;
 use Stoff::*;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
@@ -205,6 +206,7 @@ pub fn baue(art: Art, saat: u64) -> Bau {
             Keller | Vorposten | Mauer | Tor => wehr::baue(w, bau, art),
             _ => dorf::baue(w, bau, art),
         }
+        zunft::anbringen(w,art);
     })
 }
 fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) -> Bau {
