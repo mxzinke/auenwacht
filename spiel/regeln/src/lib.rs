@@ -8,6 +8,7 @@ pub mod kampf;
 pub mod land;
 pub mod leute;
 pub mod markt;
+pub mod nacht;
 pub mod not;
 pub mod weg;
 pub mod welt;

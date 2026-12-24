@@ -14,6 +14,9 @@ pub struct Bande {
     /// A camp stays where it is and defends itself.
     pub lager: Option<usize>,
     pub flieht: bool,
+    /// One who comes alone and hopes that nobody looks.
+    #[serde(default)]
+    pub dieb: bool,
 }
 /// Two logs at the fire of a camp: the way they lie from it, and how far.
 pub const STAEMME: [f32; 2] = [0.6, 2.7];
@@ -40,14 +43,14 @@ const WARTET: f32 = -9.;
 
 impl Welt {
     fn feinde(&self) -> impl Iterator<Item = &Mensch> {
-        self.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none())
+        self.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(b) if !self.dieb(b)) && m.tot.is_none())
     }
     /// Full stores and dark ways draw robbers.
     pub fn verlockung(&self) -> f32 {
         let wert: i32 = [Salzfisch, Bier, Wolle, Eisen, Werkzeug, Waffen, Tuch, Wein, Brot].iter().map(|&w| self.bestand(w) as i32 * w.wert()).sum();
         wert as f32 + self.taler as f32 * 1.5
     }
-    pub(crate) fn gefahr_stunde(&mut self, h: u32) {
+    pub(crate) fn gefahr_stunde(&mut self) {
         let fehlt = self.dorf().filter(|m| self.ist_wache(m)).count() as u32
             > self.bestand(Waffen) + self.bauten.iter().filter(|b| b.art == Wachturm).map(|b| b.lager[Waffen] as u32).sum::<u32>();
         let eilig = fehlt && self.bestand(Werkzeug) >= 2;
@@ -61,31 +64,25 @@ impl Welt {
                 self.bande(ort, 5, Some(g));
             }
         }
-        if h != 23 || self.tag() < 12 || self.rang < crate::wunsch::Rang::Dorf {
-            return;
+    }
+    /// Whether a band sets out tonight, and how many.
+    pub(crate) fn ueberfall_heute(&mut self, wachen: f32) -> Option<u16> {
+        if self.tag() < 12 || self.rang < crate::wunsch::Rang::Dorf {
+            return None;
         }
         let ruhe = self.tag().saturating_sub(self.geschichte.letzter_ueberfall.max(6));
         let v = self.verlockung();
-        let wachen = self.dorf().filter(|m| self.ist_wache(m)).count() as f32;
         let gefahr = (v / 400.).min(0.8) * (ruhe as f32 / 8.).min(1.) / (1. + wachen * 0.15 + 0.2 * self.bauten[0].stufe as f32);
-        if ruhe >= 3 && self.zufall.zahl() < gefahr {
-            let n = (2. + v / 160.).min(3. + 0.75 * wachen + 1.).min(10.) as u16;
-            let von = self.eingang();
-            let von = if self.zufall.zahl() < 0.5 { von } else { [-von[0] - 40., -76.] };
-            let start = self.karte.nah(von).map_or(von, crate::Land::ort);
-            self.bande(start, n, None);
-            self.geschichte.letzter_ueberfall = self.tag();
-            self.melde(Was::Raeuber(n), start);
-        }
+        (ruhe >= 3 && self.zufall.zahl() < gefahr).then(|| (2. + v / 160.).min(3. + 0.75 * wachen + 1.).min(10.) as u16)
     }
     /// Robbers at a chosen place, for trying out a fight.
     pub fn ueberfall(&mut self, ort: Ort, n: u16) {
         self.bande(ort, n, None);
     }
-    fn bande(&mut self, start: Ort, n: u16, lager: Option<usize>) {
+    pub(crate) fn bande(&mut self, start: Ort, n: u16, lager: Option<usize>) {
         self.naechste += 1;
         let id = self.naechste;
-        self.banden.push(Bande { id, start, koepfe: n, lager, flieht: false });
+        self.banden.push(Bande { id, start, koepfe: n, lager, flieht: false, dieb: false });
         for k in 0..n {
             let w = k as f32 * 2.4;
             let r = 1. + k as f32 * 0.35;
@@ -102,6 +99,9 @@ impl Welt {
             m.fort = true;
             return p;
         };
+        if b.dieb {
+            return self.dieb_plan(m, &b);
+        }
         if b.lager.is_some() {
             let zeit = self.zufall.zwischen(20., 60.);
             let mut sitze = STAEMME.into_iter().flat_map(|w| {
@@ -217,7 +217,7 @@ impl Welt {
         self.ist_wache(m) && self.leute.iter().filter(|x| x.arbeit == m.arbeit && x.id < m.id).count() % 2 == 1
     }
     /// No house between the two.
-    fn sicht(&self, a: Ort, b: Ort) -> bool {
+    pub(crate) fn sicht(&self, a: Ort, b: Ort) -> bool {
         let n = abstand(a, b).ceil().max(1.);
         (1..n as i32).all(|k| {
             let t = k as f32 / n;
@@ -330,6 +330,7 @@ impl Welt {
         }
         if (self.zeit * 10.).round() as u64 % 5 == 0 {
             self.fliehen();
+            self.diebe_sehen();
         }
         // Who stands within reach of whom.
         let frei: Vec<(usize, Ort, bool)> = self
@@ -338,7 +339,7 @@ impl Welt {
             .enumerate()
             .filter(|(_, m)| m.tot.is_none() && m.gegner.is_none() && m.drin.is_none())
             .filter_map(|(i, m)| match m.rolle {
-                Rolle::Raeuber(_) => Some((i, m.ort, true)),
+                Rolle::Raeuber(b) if !self.dieb(b) => Some((i, m.ort, true)),
                 _ if self.ist_wache(m) => Some((i, m.ort, false)),
                 _ => None,
             })

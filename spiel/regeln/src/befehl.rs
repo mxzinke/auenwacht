@@ -41,6 +41,11 @@ pub enum Befehl {
     Gebiet(usize),
     Wache(Vec<u32>, Option<Ort>),
     Fest,
+    /// Listens to what is whispered at the tavern.
+    Zuhoeren,
+    Schlichten(crate::nacht::Urteil),
+    /// Stop, thief!
+    Haltet(u32),
     /// Brings a site to the front of the row.
     Zuerst(u32),
 }
@@ -153,6 +158,21 @@ impl Welt {
                 }
                 self.verbrauche(Ware::Wein, 1);
                 self.feste_feiern(24. - self.stunde().min(18.));
+            }
+            Befehl::Zuhoeren => {
+                if !self.zuhoeren() {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Schlichten(u) => {
+                if !self.schlichten(u) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Haltet(id) => {
+                if !self.haltet_den_dieb(id) {
+                    return Err(Nein::Gesperrt);
+                }
             }
             Befehl::Zuerst(id) => {
                 self.zuerst = Some(id);

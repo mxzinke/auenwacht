@@ -300,7 +300,7 @@ impl Ton {
             }
         }
         // Robbers in the valley: the horn from the tower.
-        let r = welt.leute.iter().filter(|m| matches!(m.rolle, regeln::leute::Rolle::Raeuber(_)) && m.tot.is_none() && regeln::abstand(m.ort, regeln::hof::PLATZ) < 70.).count();
+        let r = welt.leute.iter().filter(|m| matches!(m.rolle, regeln::leute::Rolle::Raeuber(_)) && m.tot.is_none() && !welt.ist_dieb(m) && regeln::abstand(m.ort, regeln::hof::PLATZ) < 70.).count();
         if r > 0 && self.raeuber == 0 {
             if let Some(t) = welt.bauten.iter().find(|b| b.art == Art::Wachturm && b.fertig()) {
                 self.bei("horn", Vector3::new(t.ort[0], 9., t.ort[1]), 1.);

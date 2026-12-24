@@ -598,6 +598,7 @@ impl Spiel {
                 Was::Haendler(_) => t.ton.klick("rider", 0.5),
                 Was::Verkauf(..) => t.ton.bei("coins", p, 0.6),
                 Was::Tot(..) => t.ton.klick("bell", 0.6),
+                Was::Erwischt(..) => t.ton.bei("alarmdog", p, 1.),
                 _ => {}
             }
         }
@@ -815,7 +816,20 @@ impl Spiel {
                         }
                     }
                     (Modus::Abriss | Modus::Versetzen(_), _) => self.klick("clunk"),
+                    (_, Wahl::Mensch(id)) if self.welt.wer(id).is_some_and(|m| self.welt.ist_dieb(m)) => {
+                        let gut = self.welt.befehl(Befehl::Haltet(id)).is_ok();
+                        self.klick(if gut { "hurray" } else { "tap" });
+                    }
                     (_, w) => {
+                        // Whoever is asked whispers it on.
+                        let hier = |g: &regeln::nacht::Geruecht| match w {
+                            Wahl::Mensch(id) => g.mensch == id,
+                            Wahl::Bau(id) => self.welt.bau(id).is_some_and(|b| b.art == Art::Taverne),
+                            _ => false,
+                        };
+                        if self.welt.getuschel().is_some_and(hier) {
+                            let _ = self.welt.befehl(Befehl::Zuhoeren);
+                        }
                         self.wahl = if matches!((w, self.wahl), (Wahl::Platz(_), Wahl::Bau(_) | Wahl::Mensch(_) | Wahl::Platz(_) | Wahl::Ader(_) | Wahl::Gebiet(_))) {
                             Wahl::Nichts
                         } else {
@@ -970,6 +984,9 @@ impl Spiel {
                     setze(p, "lage", n, 44.);
                 }
             }
+            if b.art == Art::Taverne && self.welt.getuschel().and_then(|g| self.welt.wer(g.mensch)).is_some_and(|m| m.drin == Some(b.id)) {
+                setze(p, "knopf", "klatsch", 44.);
+            }
             if self.welt.haushalte.iter().any(|x| x.haus == Some(b.id) && x.koffer) {
                 setze(p, "grund", "koffer", 48.);
             }
@@ -979,6 +996,8 @@ impl Spiel {
             let p = p + Vector3::new(0., if m.wer == regeln::leute::Wer::Kind { 1.5 } else { 2. }, 0.);
             if self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) && self.welt.stunde() > 18. {
                 setze(p, "knopf", "leute", 38.);
+            } else if self.welt.getuschel().is_some_and(|g| g.mensch == m.id) {
+                setze(p, "knopf", "klatsch", 40.);
             } else if m.krank {
                 setze(p, "grund", "krank", 30.);
             } else if matches!(m.rolle, Rolle::Haendler(_)) {

@@ -214,6 +214,12 @@ impl Welt {
             if tag.saturating_sub(self.geschichte.letzter_ueberfall) < 3 && self.geschichte.letzter_ueberfall > 0 {
                 g.push((Grund::Angst, -0.2));
             }
+            if self.geschichte.erwischt > 0 && tag.saturating_sub(self.geschichte.erwischt) < 2 {
+                g.push((Grund::Sicher, 0.15));
+            }
+            if h.zank > 0. {
+                g.push((Grund::Zank, -0.2));
+            }
             g.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
             let ziel: f32 = g.iter().map(|x| x.1).sum();
             h.laune = (h.laune + (ziel - h.laune) * 0.6).clamp(-1., 1.);
@@ -409,6 +415,7 @@ impl Welt {
             return false;
         };
         let (id, tuer, mitte) = (b.id, b.tuer(), b.ort);
+        self.tuscheln(m);
         let durstig = self.haushalt(m.haushalt).is_some_and(|h| h.bier < 0.5);
         let zapfen = if durstig { Wirkung::Zapfen(id) } else { Wirkung::Nichts };
         let l = abstand(tuer, mitte).max(0.1);

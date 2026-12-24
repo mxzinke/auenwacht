@@ -45,6 +45,9 @@ pub struct Haushalt {
     pub trauer: f32,
     pub koffer: bool,
     pub seit: u32,
+    /// Days a quarrel with the neighbours still lasts.
+    #[serde(default)]
+    pub zank: f32,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Grund {
@@ -66,6 +69,7 @@ pub enum Grund {
     Trauer,
     Angst,
     Sicher,
+    Zank,
 }
 /// Something the picture tells the player about.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -93,6 +97,8 @@ pub enum Was {
     Ernte(Ware, u16),
     Raeuber(u16),
     Diebstahl(Ware, u16),
+    /// A thief was seen, ran, and left his purse.
+    Erwischt(String, i32),
     Sieg(u16),
     Gebiet(String),
     Schuerfer(String, bool),
@@ -152,6 +158,13 @@ pub struct Welt {
     pub schuld: u16,
     #[serde(default)]
     pub geliehen: Option<u32>,
+    #[serde(default)]
+    pub vorhaben: Option<crate::nacht::Vorhaben>,
+    #[serde(default)]
+    pub geruecht: Option<crate::nacht::Geruecht>,
+    /// What a dealer pays more for on a certain day.
+    #[serde(default)]
+    pub gesucht: Option<(crate::markt::Gast, Ware, u32)>,
     /// Hours of feast that are left.
     pub fest: f32,
     pub rang: Rang,
@@ -180,6 +193,10 @@ pub struct Geschichte {
     pub letzter_ueberfall: u32,
     pub letztes_fest: u32,
     pub gewerk_seit: f64,
+    #[serde(default)]
+    pub letzter_dieb: u32,
+    #[serde(default)]
+    pub erwischt: u32,
 }
 pub const NAMEN_M: [&str; 40] = [
     "Konrad",
@@ -330,6 +347,9 @@ impl Welt {
             schuld: 0,
             geliehen: None,
             banden: vec![],
+            vorhaben: None,
+            geruecht: None,
+            gesucht: None,
             pfeile: vec![],
             bitten: vec![],
             meldungen: VecDeque::new(),
@@ -493,7 +513,10 @@ impl Welt {
         h > auf.max(5.6) + 0.35 && h < ab.min(18.6) - 0.2
     }
     pub fn markttag(&self) -> bool {
-        self.tag() % 4 == 3
+        self.ist_markttag(self.tag())
+    }
+    pub(crate) fn ist_markttag(&self, tag: u32) -> bool {
+        tag % 4 == 3
     }
     pub fn dorf(&self) -> impl Iterator<Item = &Mensch> {
         self.leute.iter().filter(|m| m.rolle == Rolle::Dorf)
@@ -652,6 +675,7 @@ impl Welt {
             trauer: 0.,
             koffer: false,
             seit: self.tag(),
+            zank: 0.,
         });
         let vor = haus.and_then(|h| self.bau(h)).or(self.bauten.first()).map_or([0.; 2], |b| b.tuer());
         for k in 0..koepfe {
@@ -728,6 +752,9 @@ impl Welt {
                 self.merke(&m.plan, -1);
                 if let Some((w, n)) = m.traegt {
                     self.verbrauche(w, n);
+                    if matches!(m.rolle, Rolle::Raeuber(_)) {
+                        self.melde(Was::Diebstahl(w, n), m.ort);
+                    }
                 }
             }
             self.leute.retain(|m| !m.fort);
@@ -759,7 +786,8 @@ impl Welt {
         }
         self.wuensche_stunde(h);
         self.markt_stunde(h);
-        self.gefahr_stunde(h);
+        self.gefahr_stunde();
+        self.nacht_stunde(h);
     }
     fn fertige_melden(&mut self) {
         let mut weg = vec![];

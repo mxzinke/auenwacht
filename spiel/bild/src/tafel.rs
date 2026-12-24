@@ -709,10 +709,12 @@ impl Tafel {
                 (welt.zuerst == Some(id), b.reif, (b.wuchs * 20.) as i32, (b.geschirr * 10.) as i32).hash(h);
                 welt.leute.iter().filter(|m| m.arbeit == Some(id)).for_each(|m| (m.id, m.fest).hash(h));
                 welt.bitten.iter().for_each(|b| (b.id, b.stand as u8).hash(h));
+                klatschstempel(welt, h);
                 welt.haushalte.iter().for_each(|x| (x.haus, (x.laune * 10.) as i32, x.gruende.len()).hash(h));
             }),
             Wahl::Mensch(id) => stempel(|h| {
                 let Some(m) = welt.wer(id) else { return };
+                klatschstempel(welt, h);
                 (2, id, m.arbeit, m.krank, m.traegt, m.fest, format!("{:?}{:?}", m.haltung, s.modus)).hash(h);
                 welt.haushalt(m.haushalt).map(|x| ((x.laune * 10.) as i32, x.gruende.len())).hash(h);
             }),
@@ -1099,6 +1101,11 @@ impl Werk {
                 t.add_child(&r);
             }
         }
+        if b.art == Art::Taverne {
+            if let Some(g) = welt.gehoertes() {
+                t.add_child(&self.klatsch(welt, g));
+            }
+        }
         if b.art == Art::Burg {
             let art = Art::BURG[(b.stufe as usize).min(3)];
             if let Some(site) = welt.bauten.iter().find(|x| x.art.burgteil()) {
@@ -1225,6 +1232,10 @@ impl Werk {
             z.add_child(&self.bild(bild("grund", "krank"), 28., "Krank"));
         }
         t.add_child(&self.kopf(gesicht(m), Some(z.upcast())));
+        if let Some(g) = welt.gehoertes().filter(|g| g.mensch == id) {
+            t.add_child(&self.klatsch(welt, g));
+            return Some(t);
+        }
         if let Rolle::Haendler(_) = m.rolle {
             t.add_child(&self.wortknopf("Handeln", 260., Wunsch::Blatt(Some(Blatt::Markt))));
             return Some(t);
@@ -1247,6 +1258,60 @@ impl Werk {
             t.add_child(&z);
         }
         Some(t)
+    }
+    /// What was whispered, and what one can do about it at once.
+    fn klatsch(&self, welt: &Welt, g: &regeln::nacht::Geruecht) -> Gd<PanelContainer> {
+        use regeln::nacht::{Klatsch as K, Urteil};
+        let mut r = self.rahmen("sprechblase", 11.);
+        let mut t = self.stapel(9);
+        let mut z = self.zeile(9);
+        if let Some(m) = welt.wer(g.mensch) {
+            z.add_child(&self.bild(gesicht(m), 46., &g.name));
+        }
+        let mut satz = self.satz(&texte::klatsch(welt, &g.was), 17, 235.);
+        satz.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        z.add_child(&satz);
+        t.add_child(&z);
+        let mut z = self.zeile(8);
+        match &g.was {
+            K::Ader(i) => {
+                let a = &welt.adern[*i as usize];
+                z.add_child(&self.bild(ware(a.was), 40., a.was.name()));
+                z.add_child(&self.knopf(bild("knopf", "karte"), 46., false, "Zeig mir das", Wunsch::Hin(a.ort)));
+                z.add_child(&self.knopf(bild("knopf", "schuerfer"), 46., a.auftrag, "Schürfer schicken", Wunsch::Tu(Befehl::Schuerfen(*i))));
+            }
+            K::Markt(_, w, _) => {
+                let k = welt.kerben[*w as usize];
+                z.add_child(&self.bild(ware(*w), 40., w.name()));
+                z.add_child(&self.bild(bild("ware", "taler"), 26., ""));
+                z.add_child(&self.text(&format!("+{}", regeln::nacht::DRINGEND), 20, false));
+                let neu = if k.is_some() { None } else { Some((welt.ziel(*w) as u16).min(welt.bestand(*w) as u16 / 2)) };
+                z.add_child(&self.knopf(bild("knopf", "markt"), 46., k.is_some(), if k.is_some() { "Wird verkauft" } else { "Verkaufen" }, Wunsch::Tu(Befehl::Kerbe(*w, neu))));
+            }
+            K::Raeuber(ort, n) => {
+                z.add_child(&self.bild(bild("gesicht", "raeuber"), 42., "Räuber"));
+                z.add_child(&self.text(&format!("{n}"), 21, false));
+                z.add_child(&self.knopf(bild("knopf", "karte"), 46., false, "Von dort kommen sie", Wunsch::Hin(*ort)));
+                z.add_child(&self.knopf(bild("knopf", "wache"), 46., false, "Wache schicken", Wunsch::Modus(Modus::Wache)));
+            }
+            K::Dieb => {
+                z.add_child(&self.bild(bild("knopf", "dieb"), 46., "Wer ihn anklickt, verjagt ihn"));
+                z.add_child(&self.knopf(bild("knopf", "wache"), 46., false, "Wache schicken", Wunsch::Modus(Modus::Wache)));
+            }
+            K::Zank(a, b, _) => {
+                let mut runde = self.knopf(bild("ware", "bier"), 48., false, "Eine Runde für beide", Wunsch::Tu(Befehl::Schlichten(Urteil::Runde)));
+                runde.set_disabled(!welt.runde_moeglich());
+                z.add_child(&runde);
+                for x in [*a, *b] {
+                    if let Some(h) = welt.haushalt(x) {
+                        z.add_child(&self.wortknopf(&h.name, 0., Wunsch::Tu(Befehl::Schlichten(Urteil::Recht(x)))));
+                    }
+                }
+            }
+        }
+        t.add_child(&z);
+        r.add_child(&t);
+        r
     }
     fn adertafel(&self, welt: &Welt, i: usize) -> Gd<VBoxContainer> {
         let a = &welt.adern[i];
@@ -1565,6 +1630,15 @@ impl Werk {
         v.add_child(&self.wortknopf("Mitwirkende", 380., Wunsch::Blatt(Some(Blatt::Namen))));
         v.add_child(&self.wortknopf("Beenden", 380., Wunsch::Ende));
         v
+    }
+}
+fn klatschstempel(welt: &Welt, h: &mut impl std::hash::Hasher) {
+    let Some(g) = welt.gehoertes() else { return };
+    (g.mensch, g.tag, welt.runde_moeglich()).hash(h);
+    match g.was {
+        regeln::nacht::Klatsch::Ader(i) => welt.adern[i as usize].auftrag.hash(h),
+        regeln::nacht::Klatsch::Markt(_, w, _) => welt.kerben[w as usize].hash(h),
+        _ => {}
     }
 }
 /// A face for each figure.

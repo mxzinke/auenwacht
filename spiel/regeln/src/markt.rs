@@ -102,7 +102,8 @@ impl Welt {
     }
     /// Thalers for the next load sold to him.
     pub fn erloes(&self, h: &Haendler, w: Ware) -> i32 {
-        (w.wert() + self.saison(w) - h.gehandelt[w as usize].max(0) / self.stufe()).max(0)
+        let mehr = if self.gesucht == Some((h.gast, w, self.tag())) { crate::nacht::DRINGEND } else { 0 };
+        (w.wert() + mehr + self.saison(w) - h.gehandelt[w as usize].max(0) / self.stufe()).max(0)
     }
     /// A good somebody here today would buy and the notch gives free.
     pub(crate) fn fuer_den_markt(&self, w: Ware) -> bool {
@@ -115,24 +116,26 @@ impl Welt {
         }) && (6. ..17.).contains(&self.stunde())
             && self.haendler.iter().any(|h| h.gast.will().contains(&w) && self.erloes(h, w) > 0)
     }
+    /// Who comes on this market day, as things stand now.
+    pub fn gaeste(&self, tag: u32) -> Vec<Gast> {
+        if !self.bauten.iter().any(|b| b.art == Marktplatz && b.fertig()) {
+            return vec![Kraemer];
+        }
+        if tag % 16 == 11 {
+            return vec![Salzfuhrmann, Tuchhaendlerin, Kornhaendler];
+        }
+        let alle = [Kornhaendler, Kraemer, Salzfuhrmann, Tuchhaendlerin];
+        let n = if self.rang >= crate::wunsch::Rang::Marktflecken { 3 } else { 2 };
+        let mut v: Vec<Gast> = (0..n).map(|k| alle[((tag / 4) as usize + k) % 4]).collect();
+        // In winter corn is what he does best business with.
+        if tag / crate::JAHRESZEIT % 4 == 3 && !v.contains(&Kornhaendler) {
+            v[0] = Kornhaendler;
+        }
+        v
+    }
     pub(crate) fn markt_stunde(&mut self, h: u32) {
         if h == 7 && self.markttag() {
-            let markt = self.bauten.iter().any(|b| b.art == Marktplatz && b.fertig());
-            let runde = self.tag() / 4;
-            let gaeste: Vec<Gast> = if !markt {
-                vec![Kraemer]
-            } else if self.jahrmarkt() {
-                vec![Salzfuhrmann, Tuchhaendlerin, Kornhaendler]
-            } else {
-                let alle = [Kornhaendler, Kraemer, Salzfuhrmann, Tuchhaendlerin];
-                let n = if self.rang >= crate::wunsch::Rang::Marktflecken { 3 } else { 2 };
-                let mut v: Vec<Gast> = (0..n).map(|k| alle[(runde as usize + k) % 4]).collect();
-                // In winter corn is what he does best business with.
-                if self.jahreszeit() == 3 && !v.contains(&Kornhaendler) {
-                    v[0] = Kornhaendler;
-                }
-                v
-            };
+            let gaeste = self.gaeste(self.tag());
             for (k, g) in gaeste.into_iter().enumerate() {
                 self.kommen(g, k);
             }

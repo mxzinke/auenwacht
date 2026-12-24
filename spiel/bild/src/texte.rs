@@ -1,6 +1,7 @@
 //! All words of the game. Few, and with a wink where a person speaks.
 use regeln::bauen::Lage;
 use regeln::leute::{Haltung, Mensch, Wer};
+use regeln::nacht::Klatsch;
 use regeln::welt::{Grund, Tod, Was};
 use regeln::wunsch::Anliegen;
 use regeln::{Art, Ware, Welt};
@@ -123,7 +124,8 @@ pub fn grund(g: Grund) -> &'static str {
         Grund::Fest => "Es wurde gefeiert",
         Grund::Trauer => "Trauert",
         Grund::Angst => "Angst vor Räubern",
-        Grund::Sicher => "Die Wache passt auf",
+        Grund::Sicher => "Der Dieb ist gelaufen",
+        Grund::Zank => "Streit mit den Nachbarn",
     }
 }
 pub fn bitte(a: Anliegen) -> &'static str {
@@ -154,6 +156,49 @@ pub fn bittet(a: Anliegen, nr: u32) -> &'static str {
         Anliegen::Tuch => w(&["Mein Rock besteht aus Löchern mit etwas Rand.", "Der Pfarrer schaut weg, wenn ich komme. Es liegt am Rock."]),
         Anliegen::Werkzeug => "Mein Hammer ist jetzt ein Stiel.",
         Anliegen::Wache => w(&["Die Räuber wissen jetzt, wo mein Bett steht.", "Ein Turm mit jemandem drauf. Und bitte einem, der wach ist."]),
+    }
+}
+/// What a guest whispers over the mug.
+pub fn klatsch(welt: &Welt, k: &Klatsch) -> String {
+    let familie = |id: u32| welt.haushalt(id).map_or("Irgendwer".to_string(), |h| h.name.clone());
+    let nr = welt.tag() as usize;
+    match k {
+        Klatsch::Ader(i) => {
+            let a = &welt.adern[*i as usize];
+            let ort = welt.gebiet_name(a.ort);
+            let was = a.was.name();
+            [
+                format!("Mein Schwager ist bei {ort} in ein Loch gefallen. Unten lag {was}. Er liegt auch noch da. Nein, Spaß."),
+                format!("Die Ziege vom Müller leckt bei {ort} am Fels. Ziegen lecken nur an {was}. Weiß jeder."),
+            ][nr % 2]
+                .clone()
+        }
+        Klatsch::Markt(g, w, tag) => {
+            let wann = match tag.saturating_sub(welt.tag()) {
+                0 => "heute".to_string(),
+                1 => "morgen".to_string(),
+                n => format!("in {n} Tagen"),
+            };
+            let w = w.name();
+            [
+                format!("{} kommt {wann} und sucht {w}. Der hat schon geweint deswegen.", g.name()),
+                format!("{w}! {} träumt davon, sagt sein Ochse. Er kommt {wann}.", g.name()),
+            ][nr % 2]
+                .clone()
+        }
+        Klatsch::Raeuber(..) => ["Im Wald brennt Licht. Und es riecht nach Füßen. Nach vielen Füßen.", "Einer hat mich nach dem Weg gefragt. Er hatte einen leeren Sack und ein volles Messer."][nr % 2].into(),
+        Klatsch::Dieb => ["Einer hat heut zwei Stunden unser Lager angeschaut. So schön ist es nicht.", "Heute Nacht schleicht wer. Wer ihn sieht, schreit. Ich nicht, ich bin heiser."][nr % 2].into(),
+        Klatsch::Zank(a, b, was) => {
+            let (a, b) = (familie(*a), familie(*b));
+            match was {
+                0 => format!("{a}s Ziege hat {b}s Hose gefressen. Er hatte sie noch an."),
+                1 => format!("{b} hat {a}s Kelle geliehen. Zu Ostern. Vor drei Jahren."),
+                2 => format!("{a} sagt, {b}s Gockel kräht mit Absicht."),
+                3 => format!("{b} hat gesagt, {a}s Suppe wäre ein gutes Dichtmittel."),
+                4 => format!("{a} und {b} streiten um einen Zaun. Er steht auf keinem der beiden Grundstücke."),
+                _ => format!("{a}s Kind hat {b}s Hund blau angemalt. Dem Hund gefällt es."),
+            }
+        }
     }
 }
 pub fn ware(w: Ware) -> String {
@@ -227,6 +272,7 @@ pub fn meldung(w: &Was) -> Option<(&'static str, String, String, bool)> {
         Was::Ernte(x, n) => gut("ware", &s(x.name()), format!("Ernte +{n}")),
         Was::Raeuber(n) => schlecht("knopf", "wache", format!("{n} Räuber!")),
         Was::Diebstahl(x, n) => schlecht("ware", &s(x.name()), format!("{n} gestohlen")),
+        Was::Erwischt(n, t) => gut("knopf", "dieb", format!("{n} rennt! +{t} Taler")),
         Was::Sieg(_) => gut("knopf", "wache", "Die Räuber sind weg".into()),
         Was::Gebiet(n) => gut("knopf", "karte", format!("{n} gehört dir")),
         Was::Aufgenommen(f, k) => gut("knopf", "leute", format!("{k} wohnt jetzt bei {f}")),

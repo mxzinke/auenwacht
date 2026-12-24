@@ -321,6 +321,9 @@ impl Welt {
         if m.krank {
             v *= 0.5;
         }
+        if !rennt && self.ist_dieb(m) {
+            v = 0.95;
+        }
         // Short legs set the pace.
         if let Some(k) = m.hand.and_then(|k| self.wer(k)) {
             v = if abstand(k.ort, m.ort) > 1.3 { 0.3 } else { v.min(1.15) };

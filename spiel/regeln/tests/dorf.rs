@@ -223,3 +223,76 @@ fn korn_auf_pump() {
     assert_eq!(w.schuld, 0, "he did not get his corn back");
     w.bilanz().unwrap();
 }
+/// The gossip of an evening is true, and it is worth listening.
+#[test]
+fn die_taverne_weiss_etwas() {
+    use nacht::{Klatsch, Urteil};
+    let mut w = Welt::neu(4);
+    let t = w.stelle_hin(Art::Taverne, [24., 8.], 0.);
+    let mut gehoert = 0;
+    for _ in 0..8 {
+        w.bauten.iter_mut().find(|b| b.id == t).unwrap().lager[Ware::Bier] = 6;
+        w.buch.rein[Ware::Bier as usize] = 0;
+        while w.stunde() < 20. {
+            schritte(&mut w, 5., false);
+        }
+        while w.stunde() > 19. && w.stunde() < 23.5 {
+            schritte(&mut w, 5., false);
+            if w.getuschel().is_none() {
+                continue;
+            }
+            assert!(w.befehl(Befehl::Zuhoeren).is_ok());
+            let g = w.gehoertes().unwrap().clone();
+            gehoert += 1;
+            match g.was {
+                Klatsch::Ader(i) => assert!(w.adern[i as usize].wissen >= gebiet::Wissen::Wahrscheinlich),
+                Klatsch::Markt(gast, _, tag) => assert!(w.gaeste(tag).contains(&gast)),
+                Klatsch::Zank(a, b, _) => {
+                    let zank = |w: &Welt| [a, b].map(|x| w.haushalt(x).unwrap().zank > 0.);
+                    assert_eq!(zank(&w), [true, true]);
+                    assert!(w.befehl(Befehl::Schlichten(Urteil::Recht(a))).is_ok());
+                    assert_eq!(zank(&w), [false, true]);
+                    assert!(w.befehl(Befehl::Schlichten(Urteil::Runde)).is_err(), "Zweimal geschlichtet");
+                }
+                _ => {}
+            }
+        }
+        while w.stunde() > 19. {
+            schritte(&mut w, 20., false);
+        }
+    }
+    assert!(gehoert >= 4, "Nur {gehoert} Gerüchte an acht Abenden");
+}
+/// A thief comes alone, takes little, and drops it when somebody shouts.
+#[test]
+fn der_dieb_laesst_alles_fallen() {
+    for erwischt in [false, true] {
+        let mut w = Welt::neu(6);
+        while w.stunde() < 18.5 {
+            w.schritt();
+        }
+        w.vorhaben = Some(nacht::Vorhaben { start: [-34., 74.], koepfe: 0 });
+        while w.stunde() < 23.1 {
+            w.schritt();
+        }
+        let id = w.leute.iter().find(|m| w.ist_dieb(m)).expect("Niemand kam").id;
+        let mut nahm = false;
+        for _ in 0..(TAG / SCHRITT) as usize {
+            w.schritt();
+            let Some(m) = w.wer(id) else { break };
+            if m.traegt.is_some() {
+                nahm = true;
+                if erwischt {
+                    let geld = w.taler;
+                    assert!(w.befehl(Befehl::Haltet(id)).is_ok());
+                    assert!(w.wer(id).unwrap().traegt.is_none() && w.taler > geld);
+                    assert!(w.befehl(Befehl::Haltet(id)).is_err());
+                }
+            }
+        }
+        assert!(nahm, "Er fand nichts");
+        assert!(w.wer(id).is_none(), "Er ist noch da");
+        assert_eq!(w.meldungen.iter().any(|m| matches!(m.was, welt::Was::Diebstahl(..))), !erwischt);
+        w.bilanz().unwrap();
+    }
+}
