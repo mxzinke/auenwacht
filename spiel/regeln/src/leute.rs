@@ -387,7 +387,7 @@ impl Welt {
             }
             Tun::Schau(z) => {
                 let ziel = (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]);
-                fertig = drehen(&mut m.blick, ziel, dt * 5.);
+                fertig = drehen(&mut m.blick, ziel, dt * if m.hand.is_some() { 1.6 } else { 5. });
                 Self::haltung(m, Haltung::Stehen);
             }
             Tun::Tu(h, dauer, wirkung) => {
@@ -557,7 +557,7 @@ impl Welt {
         }
         let schritt = abstand(vorher, m.ort);
         if schritt > 0.002 {
-            drehen(&mut m.blick, (m.ort[0] - vorher[0]).atan2(m.ort[1] - vorher[1]), dt * 7.);
+            drehen(&mut m.blick, (m.ort[0] - vorher[0]).atan2(m.ort[1] - vorher[1]), dt * if kind.is_some() { 1.6 } else { 7. });
         }
         m.tempo = schritt / dt;
         // One walker leaves next to nothing, a hundred leave a path.
@@ -1800,6 +1800,8 @@ fn drehen(blick: &mut f32, ziel: f32, weit: f32) -> bool {
 /// The corpse drives the shared route. Either helper can be interrupted.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Bahre {
+    #[serde(default)]
+    pub wache: bool,
     pub ursprung: Ort,
     pub blick: f32,
     pub weg: Vec<Ort>,
@@ -1829,7 +1831,7 @@ impl Welt {
             self.bauten[0].welt([11., -17.])
         };
         let weg = self.karte.suche(o, grab).unwrap_or_default();
-        Bahre { ursprung: o, blick, weg, grab, helfer: None, hub: 0. }
+        Bahre { wache: self.ist_wache(m), ursprung: o, blick, weg, grab, helfer: None, hub: 0. }
     }
     pub(crate) fn bestatten(&mut self, m: &mut Mensch, dt: f32) {
         let Some(mut b) = m.bahre.take() else {
