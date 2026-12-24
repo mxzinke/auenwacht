@@ -81,7 +81,7 @@ func messen():
     test("hinsetzen","sitzen",.998)
     if art!="kind":
       test("schuss","bogen_stehen",.998)
-      for kampf in ["schlag","schlag_2","stoss","abwehr","getroffen","getroffen_2"]:
+      for kampf in ["schlag","schlag_2","stoss","abwehr","abwehr_stoss","getroffen","getroffen_2"]:
         test("kampf_stehen",kampf,.31)
         test(kampf,"kampf_stehen",.98)
         if kampf.begins_with("getroffen"):
@@ -143,7 +143,7 @@ func lesen():
   gesehen+=1
   var m=s.get_node("Standbein")
   var j:int=1-m.zuerst if n<mitte else m.zuerst
-  if von=="kampf_stehen": j=0 if nach=="abwehr" else 1
+  if von=="kampf_stehen": j=0 if nach.begins_with("abwehr") else 1
   if nach=="aufstehen": j=1
   if j>=0:
     var p:Vector3=s.global_transform*s.get_bone_global_pose(m.beine[j]).origin

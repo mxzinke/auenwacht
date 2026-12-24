@@ -1,6 +1,7 @@
 {
   "achsen": "Meter, +Y oben, +Z vorwärts, +X links. ort und drehung (xyzw) lokal am Knochen.",
   "geraete": {
+    "bahre": "Ursprung auf dem Tuch. +Z zu den Füßen. Holme X ±0,35, Y 0, Hände Z ±1,15.",
     "laute": "Am Brustbein, Korpus hinter der rechten Hüfte",
     "badertasche": "Am Becken, auf der linken Hüfte",
     "pilgerstab": "Am Brustbein, diagonal auf dem Rücken",
@@ -68,6 +69,46 @@
     "fisch": "+X Kopf, +Y Rücken"
   },
   "clips": {
+    "mann_bahre": {
+      "dauer": 1.18,
+      "schleife": true,
+      "tempo": 0.95,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_bahre_liegen": {
+      "dauer": 4.39,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
     "mann_gehen": {
       "dauer": 1.04,
       "schleife": true,
@@ -2060,6 +2101,64 @@
         ]
       }
     },
+    "mann_abwehr_stoss": {
+      "dauer": 1.5,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [
+        0.55
+      ],
+      "geraet": "schwert",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743049,
+        -0.07284850843010486,
+        0.08400726702769339
+      ],
+      "drehung": [
+        0.7862293383202507,
+        -0.1053772683456017,
+        0.019586445160246758,
+        0.6085683445977982
+      ],
+      "zusatz": {
+        "geraet": "schild",
+        "hand": "links",
+        "knochen": "mann_hand_l",
+        "ort": [
+          0.004692701128743049,
+          -0.07284850843010486,
+          0.08400726702769339
+        ],
+        "drehung": [
+          0.34753564888981564,
+          0.09988113281335047,
+          0.03888131718342563,
+          0.9315207862590822
+        ]
+      }
+    },
+    "mann_aufrappeln": {
+      "dauer": 1.7,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
     "mann_abwehr": {
       "dauer": 1.5,
       "schleife": false,
@@ -2512,6 +2611,46 @@
         0,
         0,
         1
+      ]
+    },
+    "frau_bahre": {
+      "dauer": 1.18,
+      "schleife": true,
+      "tempo": 0.95,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_bahre_liegen": {
+      "dauer": 4.39,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
       ]
     },
     "frau_gehen": {
@@ -4443,6 +4582,64 @@
           0.9191235021767116
         ]
       }
+    },
+    "frau_abwehr_stoss": {
+      "dauer": 1.5,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [
+        0.55
+      ],
+      "geraet": "schwert",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799188,
+        -0.06312761632999475,
+        0.06315029554326532
+      ],
+      "drehung": [
+        0.8081954295569604,
+        -0.09759375754137667,
+        0.021794195287999245,
+        0.5803624894701102
+      ],
+      "zusatz": {
+        "geraet": "schild",
+        "hand": "links",
+        "knochen": "frau_hand_l",
+        "ort": [
+          0.002449476966799188,
+          -0.06312761632999475,
+          0.06315029554326532
+        ],
+        "drehung": [
+          0.3810675258889427,
+          0.09442928269233682,
+          0.03290348050749662,
+          0.9191235021767116
+        ]
+      }
+    },
+    "frau_aufrappeln": {
+      "dauer": 1.7,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
     },
     "frau_abwehr": {
       "dauer": 1.5,

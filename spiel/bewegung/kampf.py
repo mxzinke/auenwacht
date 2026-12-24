@@ -6,7 +6,7 @@ import numpy as np
 
 from gelenke import E, kurve, rx, ry, weich
 
-SCHWERT = {"schlag", "schlag_2", "kampf_stehen", "abwehr", "getroffen", "getroffen_2"}
+SCHWERT = {"schlag", "schlag_2", "kampf_stehen", "abwehr", "abwehr_stoss", "getroffen", "getroffen_2"}
 KAMPF = SCHWERT | {"stoss", "schuss"}
 
 
@@ -76,6 +76,24 @@ def gefecht(f, name, t, u, m, hand):
                 + (-0.045 if hoch else -0.034) * nach
             )
             klinge = ry(yaw) @ rx(pitch)
+    elif name == "abwehr_stoss":
+        schild_vor = kurve(t, (0, 0), (0.129, 0.05), (0.481, 1), (0.62, 1), (0.843, 0.857), (1.478, 0))
+        druck = kurve(t, (0, 0), (0.55, 0), (0.649, 1), (0.781, 0.604), (0.922, 0.726), (1.375, 0))
+        tritt = weich((t - 0.186) / 0.342) * weich((1.46 - t) / 0.454)
+        f.fuss[-1] = np.array([-0.036 * tritt, 0.096 * sin(pi * tritt), -0.34 * tritt])
+        x += 0.046 * schild_vor - 0.039 * druck
+        z -= 0.266 * schild_vor + 0.077 * druck
+        y -= 0.063 * tritt + 0.066 * druck
+        beuge -= 0.103 * druck
+        dreh -= 0.194 * schild_vor - 0.238 * druck
+        nick += 0.14 * druck
+        # The point catches the flat face beside the central boss.
+        hoehe = 1.121 if m == 1 else 1.011
+        tiefe = 0.10168 if m == 1 else 0.08122
+        schild = (1 - schild_vor) * schild + schild_vor * np.array([0.197, hoehe / m, tiefe / m])
+        schild += [0.028 * druck, -0.053 * druck, -0.069 * druck]
+        deckung = ry(0.16 * (1 - schild_vor) - 0.08 * druck) @ rx(-0.168 * druck)
+        schwert += [-0.072 * tritt, 0.058 * druck, -0.294 * tritt]
     elif name == "abwehr":
         hoch = kurve(t, (0, 0), (0.158, 0.04), (0.496, 1), (0.641, 1), (0.87, 0.86), (1.43, 0))
         stoss = kurve(t, (0, 0), (0.55, 0), (0.644, 1), (0.79, 0.43), (1.29, 0))
@@ -175,5 +193,40 @@ def sturz(f, name, t, hand):
             seite,
             seite * (0.293 + 0.148 * falte + (0.169 + 0.103 * seite) * q),
             y + 0.251 + 0.264 * q + 0.197 * seite * q,
-            z + 0.317 * (1 - q) + s * 0.087 * q + 0.161 * falte,
+            z
+            + 0.317 * (1 - q)
+            + s * 0.087 * q
+            + 0.161 * falte
+            + (0.123 * q if not vorne and seite < 0 else 0),
         )
+
+
+def aufrappeln(f, t, hand):
+    # First draw the knees up, then push the hips over the feet.
+    sturz(f, "sturz_2", 1.1, hand)
+    setzen = weich((t - 0.052) / 0.777)
+    vor = weich((t - 0.670) / 0.465)
+    stehen = weich((t - 0.971) / 0.616)
+    stemmen = weich((t - 0.153) / 0.274) * weich((0.863 - t) / 0.286)
+    f.fall = -1.571 * (1 - setzen)
+    f.becken = (
+        -0.062 + 0.144 * stemmen + 0.052 * vor - 0.052 * stehen,
+        0.166 + 0.018 * setzen + 0.256 * vor + 0.382 * stehen,
+        -0.798 + 0.213 * setzen + 0.482 * vor + 0.103 * stehen,
+    )
+    f.rumpf = (
+        0.217 * stemmen,
+        0.045 + 0.106 * stemmen,
+        0.287 * setzen + 0.676 * vor - 0.474 * stehen,
+        -0.019 - 0.406 * stemmen,
+        -0.148 * stemmen,
+    )
+    f.kopf = (0.65 * (1 - setzen), 0.035 + 0.496 * setzen + 0.339 * vor - 0.405 * stehen)
+    f.stand = 0.138, 0.005
+    for s in (-1, 1):
+        tritt = weich((t - 0.23 + 0.085 * s) / 0.38)
+        f.fuss[s] = np.array([s * 0.029 * tritt, 0.087 * sin(pi * tritt), -(0.273 - 0.097 * s) * tritt])
+        ziel = f.hand[s][0]
+        ende = np.array([s * (0.249 + 0.093 * (1 - stehen)), f.becken[1] + 0.067, 0.137 - 0.124 * s])
+        hand(s, *(ziel * (1 - setzen) + ende * setzen))
+    f.stemmen = stemmen

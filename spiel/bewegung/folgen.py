@@ -10,7 +10,7 @@ from arbeit import ARBEIT, arbeit
 from bau import DACH, LEITER, bauen
 from dieb import DIEB, dieb
 from gelenke import E, kurve, rx, ry, rz, weich
-from kampf import KAMPF, gefecht, sturz
+from kampf import KAMPF, aufrappeln, gefecht, sturz
 
 NEU = {
     **ALLTAG,
@@ -44,6 +44,8 @@ NEU = {
     "kampf_stehen": (2.65, 0, "schwert", "rechts"),
     "schlag": (1.5, 0, "schwert", "rechts", [0.55]),
     "schlag_2": (1.5, 0, "schwert", "rechts", [0.55]),
+    "abwehr_stoss": (1.5, 0, "schwert", "rechts", [0.55]),
+    "aufrappeln": (1.7, 0),
     "abwehr": (1.5, 0, "schwert", "rechts", [0.55]),
     "getroffen": (1.26, 0, "schwert", "rechts", [0.55]),
     "getroffen_2": (1.26, 0, "schwert", "rechts", [0.55]),
@@ -88,6 +90,7 @@ EINMAL = KAMPF - {"kampf_stehen"} | {
     "hinsetzen",
     "sturz",
     "sturz_2",
+    "aufrappeln",
 }
 
 
@@ -318,6 +321,8 @@ class Folge:
                 )
         elif name in KAMPF:
             return gefecht(self, name, t, u, m, hand)
+        elif name == "aufrappeln":
+            return aufrappeln(self, t, hand)
         elif name.startswith("sturz"):
             return sturz(self, name, t, hand)
         self.becken = x, y, z
