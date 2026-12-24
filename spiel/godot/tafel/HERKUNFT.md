@@ -16,3 +16,5 @@ Die Bildmotive sind Eigenentwürfe für Auenwacht. Die Malvorlagen entstanden mi
 | Anwendungssymbol | bild.png und bild.icns: Wappen mit Burg, Fluss und Fachwerkhaus, Malvorlage ebenfalls aus dem Bildgenerator von OpenAI. |
 | gesicht | 35 gemalte Bildnisse: je acht Männer und Frauen, sechs Kinder, vier Händler, sechs Fremde, Räuber, Dieb und Wache. Kleidung und Kopfbedeckung folgen den Figuren im Dorf. |
 | schrift | [Alegreya](https://github.com/google/fonts/tree/main/ofl/alegreya) von The Alegreya Project Authors und [Source Sans 3](https://github.com/google/fonts/tree/main/ofl/sourcesans3) von Adobe. Vollständige variable TTF aus Google Fonts, SIL OFL 1.1. Die Lizenztexte liegen neben den Schriften. |
+
+Aus den gemalten Rahmen abgeleitet: knopf_an (gewählt), knopf_matt (geht gerade nicht), ring_hell und ring_an (um die runden Bildnisse), griff (Messingknauf der Regler). Der Würfel (knopf/wuerfel) ist per Skript gezeichnet.

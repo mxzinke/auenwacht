@@ -29,7 +29,7 @@ impl Gast {
     }
     pub fn bringt(self) -> &'static [(Ware, u16)] {
         match self {
-            Kraemer => &[(Eisen, 6), (Werkzeug, 4), (Kohl, 12), (Salz, 2)],
+            Kraemer => &[(Eisen, 6), (Werkzeug, 4), (Kohl, 12), (Salz, 2), (Waffen, 3)],
             Salzfuhrmann => &[(Salz, 12), (Eisen, 10), (Stein, 10)],
             Tuchhaendlerin => &[(Tuch, 12), (Wein, 6), (Waffen, 4)],
             Kornhaendler => &[(Korn, 24), (Mehl, 8), (Kohl, 16)],
@@ -340,6 +340,10 @@ impl Welt {
         for w in Ware::ALLE {
             wagen[w] = (wagen[w] as f32 * self.zufall.zwischen(0.6, 1.25)).round() as u16 * if self.jahrmarkt() { 2 } else { 1 };
         }
+        // Whoever orders finds it on the wagon.
+        for &(w, _) in gast.bringt() {
+            wagen[w] = wagen[w].max(self.bestellt[w as usize]);
+        }
         let ort = self.eingang();
         self.haendler.push(Haendler { id, gast, wagen, taler: 60 + 20 * self.rang as i32, gehandelt: [0; WAREN], platz, blick, da: false, geschlafen: false });
         let wer = if gast == Tuchhaendlerin { Wer::Frau } else { Wer::Mann };
@@ -485,6 +489,32 @@ impl Welt {
         self.taler -= preis;
         self.abladen(i, w, menge);
         Ok(())
+    }
+    /// The next market day on which somebody brings this, and who.
+    pub fn bringt_wann(&self, w: Ware) -> Option<(u32, Gast)> {
+        if let Some(h) = self.haendler.iter().find(|h| h.wagen[w] > 0) {
+            return Some((self.tag(), h.gast));
+        }
+        let heute = self.tag() + (self.stunde() >= 7.) as u32;
+        (heute..heute + 16).filter(|&t| self.ist_markttag(t)).find_map(|t| self.gaeste(t).into_iter().find(|g| g.bringt().iter().any(|x| x.0 == w)).map(|g| (t, g)))
+    }
+    /// Orders are paid load by load, as far as the purse goes.
+    pub(crate) fn ausliefern(&mut self) {
+        for w in Ware::ALLE {
+            let (mut n, mut taler) = (0, 0);
+            while self.bestellt[w as usize] > 0 {
+                let Some((id, preis)) = self.haendler.iter().filter(|h| h.da && h.wagen[w] > 0).map(|h| (h.id, self.kaufpreis(h, w))).min_by_key(|x| x.1) else { break };
+                if self.kaufe(id, w, 1).is_err() {
+                    break;
+                }
+                self.bestellt[w as usize] -= 1;
+                (n, taler) = (n + 1, taler + preis);
+            }
+            if n > 0 {
+                let ort = self.haendler.iter().find(|h| h.da).map_or([0.; 2], |h| h.platz);
+                self.melde(Was::Geliefert(w, n, taler), ort);
+            }
+        }
     }
     /// Carries to the stalls what may be sold.
     pub(crate) fn markt_plan(&mut self, _m: &Mensch, p: &mut VecDeque<Tun>) -> bool {

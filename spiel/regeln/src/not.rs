@@ -502,21 +502,32 @@ impl Welt {
             self.melde(Was::Wegzug(n), ort);
         }
     }
+    pub fn leere_haeuser(&self) -> usize {
+        self.bauten.iter().filter(|b| b.art == Wohnhaus && b.fertig() && !self.haushalte.iter().any(|h| h.haus == Some(b.id))).count()
+    }
+    /// What strangers have heard about us, and why they stay away.
+    pub fn zuzug_scheut(&self) -> Option<Grund> {
+        let essen: u32 = self.bauten.iter().map(|b| b.lager.essen() as u32).sum();
+        if self.haushalte.iter().any(|h| h.haus.is_none()) {
+            Some(Grund::KeinDach)
+        } else if (essen as usize) < self.haushalte.len() * 4 {
+            Some(Grund::Hunger)
+        } else if self.haushalte.iter().map(|h| h.laune).sum::<f32>() < 0. {
+            Some(Grund::Groll)
+        } else {
+            None
+        }
+    }
     fn platz_fuer_zuzug(&self) -> usize {
         // Word travels with the traders and once in between.
         if self.tag() % 2 == 0 {
             return 0;
         }
-        let frei = self.bauten.iter().filter(|b| b.art == Wohnhaus && b.fertig() && !self.haushalte.iter().any(|h| h.haus == Some(b.id))).count();
-        let ohne = self.haushalte.iter().filter(|h| h.haus.is_none()).count();
-        let essen: u32 = self.bauten.iter().map(|b| b.lager.essen() as u32).sum();
-        let froh = self.frohe();
-        let satt = essen as usize >= self.haushalte.len() * 4;
-        let laune: f32 = self.haushalte.iter().map(|h| h.laune).sum::<f32>() / self.haushalte.len().max(1) as f32;
-        if ohne > 0 || !satt || laune < 0. {
+        if self.zuzug_scheut().is_some() {
             return 0;
         }
-        frei.min(1 + (froh > 0.5) as usize + (froh > 0.75) as usize + self.bauten.iter().filter(|b| b.art == Gaestekammer && b.fertig()).count().min(1))
+        let froh = self.frohe();
+        self.leere_haeuser().min(1 + (froh > 0.5) as usize + (froh > 0.75) as usize + self.bauten.iter().filter(|b| b.art == Gaestekammer && b.fertig()).count().min(1))
     }
     /// Newcomers arrive together within two metres of the road. Spread the
     /// searches over the preceding ticks. Each walker still starts precisely

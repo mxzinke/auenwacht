@@ -12,11 +12,14 @@ uniform sampler2D reisig : filter_linear_mipmap,repeat_disable;
 global uniform float blickweite;
 // One when the focus lies under trees: then the whole wood in front of it opens.
 global uniform float lichtung;
+// One while something is being planned: the wood thins out, so that the ground shows what is marked there.
+global uniform float planung;
 varying flat float freistellen;
 // Clear a cone in front of the focus. Widen it only if the lens enters foliage.
 float maske(vec3 v,vec2 uv,vec2 pixel){
-    if (freistellen==0. && schnitt==0.) return 1.;
+    if (freistellen==0. && schnitt==0. && planung==0.) return 1.;
     float k=texelFetch(reisig,ivec2(pixel)%64,0).a;
+    if (k<planung*.74) return 0.;
     if (schnitt!=0. && (schnitt>0. ? k<schnitt : k>=-schnitt)) return 0.;
     if (freistellen==0.) return 1.;
     vec2 d=(uv-.5)*vec2(1.34,1.);
