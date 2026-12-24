@@ -65,6 +65,19 @@ void fragment(){
             c = mix(c,sand*vec3(.45,.32,.23)*(.46+hof.a),platz*hof.g);
         }
     }
+    if(tal==2 && COLOR.r>.01) {
+        float bett=COLOR.r*(1.-max(hof.r,trampel));
+        float nassrand=smoothstep(.14,.66,bett+rand*.35);
+        c=mix(c,textureGrad(kies,UV*.47,du*.47,dv*.47).rgb*vec3(.42,.51,.55),nassrand);
+        float bach=smoothstep(.66,.84,bett+rand*.64);
+        vec2 hang=(mat3(INV_VIEW_MATRIX)*NORMAL).xz;
+        // Blend two short descents so the flow follows bends without stretching.
+        float zeit=fract(TIME*.54);
+        float a=textureGrad(windbild,UV*.63-hang*zeit,du*.63,dv*.63).g;
+        float b=textureGrad(windbild,UV*.63-hang*fract(zeit+.5),du*.63,dv*.63).g;
+        float glanz=mix(a,b,abs(2.*zeit-1.));
+        c=mix(c,vec3(.035,.128,.145)*(.63+glanz)+.33*smoothstep(.633,.81,glanz+rand*.38),bach*.83);
+    }
     float gehalt = max(ader.x,ader.y);
     if(gehalt>.01){
         vec3 erz=mix(vec3(.020,.021,.028),vec3(.39,.105,.034),step(ader.y,ader.x));
@@ -84,11 +97,12 @@ void fragment(){
         c=mix(c,blatt,laub*smoothstep(.27,.78,streuung.g)*(1.-hof.r));
         float gang=max(trampel,.58*hof.r);
         float rutte=smoothstep(.01,.065,abs(weg.r-.70+rand*.12));
-        float weiss=schnee*(1.-gang*(.83-.13*rutte+.29*streuung.a));
+        float sohle=streuung.a*gang;
+        float weiss=schnee*(1.-gang*(.66-.18*rutte+.22*weg.g+.53*sohle));
         float weich=smoothstep(.18,.85,weiss+rand*.47);
         vec3 flocke=mix(vec3(.45,.58,.75),vec3(.76,.84,.93),weich);
         c=mix(c,flocke*(.84+.23*fleck.g),weich);
-        c*=1.-schnee*gang*(.32*streuung.a+.095*(1.-rutte));
+        c*=1.-schnee*(.54*sohle+.15*gang*(1.-rutte));
     }
     c *= (.83+.17*fleck.r+.14*korn.g)*(1.-.53*weg.b)*(1.-.23*wolke);
     c *= 1.-.86*hof.a*(1.-hof.g)*(1.-trampel);

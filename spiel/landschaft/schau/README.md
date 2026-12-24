@@ -47,3 +47,5 @@ EBNEN=1 ./bild.sh Bauplatz 0 0 39 .65 .67 13 4 42 21
 Die Bauprobe hebt und senkt eine 26 m breite Fläche in fünf Schritten über vier Kacheln hinweg. Die Zeilen mit `EBNEN` nennen Bildnummer und CPU-Zeit für die Aktualisierung der Landschaft in Mikrosekunden. Dafür wird nur die Welt in der Probe geändert.
 
 Für Einzelmessungen blendet `OHNE=Boden` Gelände und Wasser aus. `OHNE=Kraut` entfernt den Bewuchs einschließlich Felsen und Feldern. `OHNE=Wald` entfernt Bäume, Stümpfe und ihre Schattenwerfer. Diese Optionen gelten ausschließlich für die Probe.
+
+Mit `ZIELHOEHE=5` liegt der Zielpunkt fünf Meter über dem Boden, etwa auf Höhe einer Baumkrone. Ohne diese Angabe sind es 0,6 Meter.

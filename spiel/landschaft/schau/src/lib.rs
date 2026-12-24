@@ -75,7 +75,8 @@ impl INode3D for Schau {
             b.sturz = 1.5;
             godot_print!("Fall bei {:?}", b.ort);
         }
-        let ziel = Vector3::new(x, land.y([x, z]).max(0.) + 0.6, z);
+        let hoehe = std::env::var("ZIELHOEHE").ok().and_then(|v| v.parse().ok()).unwrap_or(0.6);
+        let ziel = Vector3::new(x, land.y([x, z]).max(0.) + hoehe, z);
         let mut ort = ziel + Vector3::new(dreh.sin() * neig.cos(), neig.sin(), dreh.cos() * neig.cos()) * weit;
         ort.y = ort.y.max(land.y([ort.x, ort.z]) + 0.5);
         let mut kamera = Camera3D::new_alloc();
