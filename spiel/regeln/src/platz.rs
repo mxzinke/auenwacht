@@ -145,7 +145,7 @@ impl Weg<'_> {
         let breit = breite(m);
         let vorbei = |n: &Mensch| n.id == 0 || n.id == m.id || m.hand == Some(n.id) || n.drin.is_some() || n.tot.is_some();
         self.nachbarn(m.ort, |n| {
-            if vorbei(n) || !nah(m.ort, n.ort, 3.2) {
+            if !nah(m.ort, n.ort, 3.2) || vorbei(n) {
                 return;
             }
             let (a, b) = (n.ort[0] - m.ort[0], n.ort[1] - m.ort[1]);
@@ -178,6 +178,13 @@ impl Weg<'_> {
         m.weicht += (soll.clamp(-1.6, 1.6) - m.weicht).clamp(-dt * 4., dt * 4.);
         // In a crowd, look beyond the nearest body for a gap.
         if m.stau >= 9 && eng {
+            // The probe reaches 0.5 m and only needs clearance up to 0.76 m.
+            let mut nahbei = Vec::new();
+            self.nachbarn(m.ort, |n| {
+                if nah(m.ort, n.ort, 1.27) && !vorbei(n) {
+                    nahbei.push(n.ort);
+                }
+            });
             let mut bester = (-f32::INFINITY, m.ort);
             for k in 0..16 {
                 let (s, c) = (k as f32 * std::f32::consts::TAU / 16.).sin_cos();
@@ -187,11 +194,10 @@ impl Weg<'_> {
                     continue;
                 }
                 let mut luft = 0.76f32;
-                self.nachbarn(m.ort, |n| {
-                    if !vorbei(n) {
-                        luft = luft.min(abstand([m.ort[0] + a * 0.5, m.ort[1] + b * 0.5], n.ort));
-                    }
-                });
+                let probe = [m.ort[0] + a * 0.5, m.ort[1] + b * 0.5];
+                for &ort in &nahbei {
+                    luft = luft.min(abstand(probe, ort));
+                }
                 let wert = c + 0.35 * s + 4. * luft;
                 if wert > bester.0 {
                     bester = (wert, schritt)
@@ -208,7 +214,7 @@ impl Weg<'_> {
         let gerade = [m.ort[0] + x * weg, m.ort[1] + y * weg];
         if eng {
             self.nachbarn(m.ort, |n| {
-                if vorbei(n) || !nah(p, n.ort, 1.5) {
+                if !nah(p, n.ort, 1.5) || vorbei(n) {
                     return;
                 }
                 let r = ((breit + breite(n)) * 0.86).min(if ende { abstand(n.ort, z).max(0.42) } else { 1.4 });
