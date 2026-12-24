@@ -1,9 +1,9 @@
 use super::*;
 use fachwerk::{TRAUFE, Wand};
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::PI;
 pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
     match art {
-        Marktplatz => markt(w, bau),
+        Marktplatz => platz::markt(w, bau),
         Muehle => muehle::muehle(w, bau),
         Bauernhof | Berghuette | Handwerkerhaus | Taverne => langhaus(w, bau, art),
         _ => unreachable!(),
@@ -174,22 +174,30 @@ pub fn heuhaufen(w: &mut Werk, p: V, f: f32) {
     }
 }
 
+/// How far the cloth of an awning hangs down at the share `u` of its depth and `x` of its half width.
+fn bauch(u: f32, x: f32) -> f32 {
+    0.23 * (PI * u.powf(0.85)).sin() * (1. - x.abs().powf(1.6)) + 0.05 * u * (1. - x * x)
+}
+/// Striped cloth on two poles, sagging between them, with a scalloped edge.
 pub fn markise(w: &mut Werk, p: V, b: f32, t: f32, c: V, rahmen: f32) {
     for r in [-1., 1.] {
         let a = p + X * (r * (b / 2. - 0.118));
         let e = a + Z * t - Y * 0.622;
         w.pfahl(0.294, e - Y * e.1, e.1, 0.121);
-        w.brett(rahmen, EICHE, a, e, 0.105);
+        // Below the cloth where it sags beside the pole.
+        w.brett(rahmen, EICHE, a - Y * 0.055, e - Y * 0.055, 0.1);
     }
-    let n = if w.nah { 6 } else { 1 };
-    for i in 0..9 {
-        let x = (i as f32 - 4.) * b / 9.;
+    let bahnen = 9;
+    let n = if w.nah { 7 } else { 3 };
+    // The far cloth throws the shadow: it has to hang as low as the near one.
+    let tiefer = if w.nah { 0. } else { 0.035 };
+    for i in 0..bahnen {
+        let x = (i as f32 + 0.5) / bahnen as f32 * 2. - 1.;
         let farbe = if i % 2 == 0 { c } else { LEINEN };
         let punkt = |j: i32, seite: f32| {
             let u = j as f32 / n as f32;
-            let x = x + seite * b / 18.;
-            let bauch = (1. - (2. * x / b).powi(2) * 1.68).max(0.);
-            p + V(x, 0.081 - 0.622 * u - 0.152 * (PI * u).sin() * bauch, u * t)
+            let x = x + seite / bahnen as f32;
+            p + V(x * b * 0.5, 0.081 - 0.622 * u - bauch(u, x) - tiefer, u * t)
         };
         for j in 0..n {
             let (a, b, d, e) = (punkt(j, -1.), punkt(j + 1, -1.), punkt(j + 1, 1.), punkt(j, 1.));
@@ -200,12 +208,22 @@ pub fn markise(w: &mut Werk, p: V, b: f32, t: f32, c: V, rahmen: f32) {
                 }
             }
         }
+        let (l, r) = (punkt(n, -1.), punkt(n, 1.));
         if !w.nah {
             continue;
         }
-        let q = punkt(n, 0.);
-        let d = X * (b / 18.);
-        w.flaeche(0.817, Tuch, farbe, &[q - d, q - d - Y * 0.188, q - Y * 0.279, q + d - Y * 0.188, q + d]);
+        // The valance: one rounded tongue to each stripe.
+        let zunge = |k: i32| {
+            let s = k as f32 / 4.;
+            l + (r - l) * (0.5 - 0.5 * (PI * s).cos()) - Y * (0.13 + 0.15 * (PI * s).sin()) + Z * 0.056
+        };
+        let (lv, rv) = (l + Z * 0.056, r + Z * 0.056);
+        w.flaeche(0.817, Tuch, farbe, &[l, lv, rv, r]);
+        let vorn = [lv, zunge(0), zunge(1), zunge(2), zunge(3), zunge(4), rv];
+        let mut hinten = vorn;
+        hinten.reverse();
+        w.flaeche(0.817, Tuch, farbe * 1.04, &vorn);
+        w.flaeche(0.817, Tuch, farbe * 0.7, &hinten);
     }
 }
 pub fn stand(w: &mut Werk, c: V) {
@@ -231,53 +249,4 @@ pub fn stand(w: &mut Werk, c: V) {
         }
         w.block(0.991, Balken, EICHE, V(0., 0.88, 0.5), V(2.919, 0.094, 0.816));
     }
-}
-pub fn brunnen(w: &mut Werk) {
-    let n = if w.nah { 18 } else { 6 };
-    w.kranz(0.137, Bruchstein, STEIN, X * 0., &[(1.18, -0.8), (1.18, 0.83), (0.836, 0.83), (0.836, 0.12), (0., 0.12)], n);
-    w.kranz(0.181, Erde, V(0.11, 0.269, 0.323), X * 0., &[(0.85, 0.44), (0., 0.44)], n);
-    w.kranz(0.179, Bruchstein, KALK * 0.658, X * 0., &[(1.242, 0.802), (1.242, 0.998), (0.814, 0.998), (0.814, 0.802)], n);
-    for r in [-1., 1.] {
-        w.pfahl(0.275, X * (r * 1.049) + Y * 0.974, 1.743, 0.156);
-    }
-    for r in [-1., 1.] {
-        w.brett(0.403, EICHE, V(r * 1.049, 2.673, -0.659), V(r * 1.049, 2.673, 0.659), 0.178);
-    }
-    if !w.nah {
-        w.block(0.41, Balken, EICHE, Y * 2.675, V(2.243, 0.14, 0.148));
-        w.pfahl(0.467, Y * 2.744, 0.817, 0.139);
-    }
-    if w.nah {
-        for j in -5..=5 {
-            let p = V(j as f32 * 0.046, 1.942, 0.);
-            w.rund(0.452, Tuch, STROH, p - X * 0.022, p + X * 0.022, 0.119);
-        }
-        for r in [-1., 1.] {
-            w.block(0.412, Balken, EICHE, V(0., 2.676, 0.536 * r), V(2.346, 0.173, 0.143));
-            w.pfahl(0.467, Z * (r * 0.536) + Y * 2.744, 0.817, 0.139);
-        }
-    }
-    w.rund(0.401, Balken, HOLZ, V(-1.164, 1.942, 0.), V(1.264, 1.942, 0.), 0.103);
-    w.brett(1., EICHE, V(1.213, 1.942, 0.), V(1.213, 1.587, 0.), 0.085);
-    dach::dach(w, 2.344, 1.64, 2.733, 0.693, Ziegel, ROT);
-}
-fn markt(w: &mut Werk, bau: &mut Bau) {
-    w.block(0.051, Bruchstein, STEIN, -Y * 0.378, V(18., 0.844, 18.));
-    brunnen(w);
-    for i in 0..6 {
-        let a = i as f32 * 1.047 + 0.6;
-        bau.platz("stand", kreis(a) * (5.8 - 0.372) + Y * 0.044, a + PI);
-    }
-    if w.nah {
-        for j in 0..32 {
-            let a = TAU * j as f32 / 32.;
-            let r = kreis(a);
-            let c = if j % 4 == 0 { STEIN * 0.621 } else { KALK * 0.749 };
-            for k in 0..3 {
-                w.tafel(0.083, Bruchstein, c, r * (1.513 + k as f32 * 0.459) + Y * 0.051, Y.kreuz(r) * (0.121 + k as f32 * 0.042), -r * 0.224);
-            }
-        }
-    }
-    lampe(w, bau, V(1.031, 2.252, 0.36));
-    platz::markt(w);
 }

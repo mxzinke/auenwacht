@@ -1,7 +1,7 @@
 //! The tower mill: stone foot, gallery, honey plaster, a helmet of tiles that turns, and sails with cloth on a lattice.
 use super::*;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
-use turm::{BLAUHOLZ, DACHROT, GOLD, HONIG, SAND, WERKSTEIN, rundum};
+use turm::{BLAUHOLZ, DACHROT, HONIG, SAND, WERKSTEIN, rundum};
 
 /// Level of the gallery and of the eaves.
 const GALERIE: f32 = 4.32;
@@ -90,6 +90,9 @@ fn galerie(w: &mut Werk) {
     }
 }
 
+/// A weather cock, seen from its left.
+const HAHN: [(f32, f32); 9] = [(-0.5, 0.36), (-0.24, 0.16), (0.02, 0.05), (0.26, 0.2), (0.31, 0.42), (0.2, 0.52), (0.1, 0.32), (-0.16, 0.3), (-0.36, 0.56)];
+
 /// The helmet, its gable for the shaft, and the tail pole that turns it into the wind.
 fn kappe(w: &mut Werk) {
     let m = Y * KAPPE;
@@ -117,17 +120,7 @@ fn kappe(w: &mut Werk) {
     // A weather cock of sheet copper looks into the wind.
     let p = spitze + Y * 1.15;
     w.brett(0.953, METALL, spitze + Y * 0.5, p + Y * 0.12, 0.05);
-    for s in [-1., 1.] {
-        w.lokal(p + X * (s * 0.012), Z * s, |w| {
-            let f = |x: f32, y: f32| V(x * s, y, 0.);
-            let form = [f(-0.5, 0.36), f(-0.24, 0.16), f(0.02, 0.05), f(0.26, 0.2), f(0.31, 0.42), f(0.2, 0.52), f(0.1, 0.32), f(-0.16, 0.3), f(-0.36, 0.56)];
-            let mitte = f(0.02, 0.2);
-            for i in 0..form.len() {
-                let (a, b) = (form[i], form[(i + 1) % form.len()]);
-                w.flaeche(0.96, Eisen, GOLD, &if s > 0. { [mitte, a, b] } else { [mitte, b, a] });
-            }
-        });
-    }
+    w.lokal(p, Z, |w| brunnen::blech(w, X * 0., V(0.02, 0.2, 0.), &HAHN));
     // The shaft leaves the cap under a little gable.
     let (b, t, z) = (1.36, 0.98, 2.36);
     w.block(0.548, Balken, HOLZ * 0.7, V(0., 6.9, z), V(b, 0.52, t));

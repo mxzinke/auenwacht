@@ -1,5 +1,6 @@
 //! Buildings in metres. +Y up, +Z faces the street.
 mod baustelle;
+mod brunnen;
 mod burg;
 mod dach;
 mod dachdecker;

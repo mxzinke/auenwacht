@@ -143,7 +143,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Bretterstapel => baustelle::bretter(w),
             Kalkgrube => baustelle::kalk(w, bau),
 
-            Brunnen => dorf::brunnen(w),
+            Brunnen => brunnen::dorfbrunnen(w),
             Zaun | Flechtzaun | Lattenzaun | Gatter => land::zaun(w, 2., art == Flechtzaun || art == Zaun && saat % 2 == 1, art == Gatter),
             Fass => land::fass(w, o, 0.426, 1.04),
             Kiste => kiste(w, 0.),
