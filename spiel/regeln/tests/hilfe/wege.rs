@@ -1,4 +1,5 @@
 //! Three councils. One order every twenty seconds, at most one new site a minute.
+mod bitte;
 use regeln::{
     Art::*,
     Ware::*,
@@ -45,15 +46,18 @@ impl Rat {
             let ja = match b.was {
                 Anliegen::Essen => essen >= h as u32,
                 Anliegen::Holz => w.bestand(Brennholz) >= h as u32,
-                Anliegen::Dach => w.bauten.iter().filter(|b| b.art == Wohnhaus).count() >= h as usize,
+                Anliegen::Dach => !w.erlaubt(Wohnhaus) || w.bauten.iter().filter(|b| b.art == Wohnhaus).count() >= h as usize,
                 Anliegen::Speise(x) => w.bestand(x) >= h as u32,
                 Anliegen::Bier => w.bestand(Bier) > 3,
                 Anliegen::Tuch => w.bestand(Tuch) > 0,
                 Anliegen::Werkzeug => w.bestand(Werkzeug) > 0,
                 Anliegen::Wache => w.bauten.iter().any(|b| b.art == Wachturm),
-                Anliegen::Weg | Anliegen::Fest => false,
+                Anliegen::Weg | Anliegen::Fest => bitte::moeglich(w, b),
             };
             return Some(if ja { Befehl::Versprich(b.id) } else { Befehl::Ablehnen(b.id) });
+        }
+        if let Some(b) = bitte::einloesen(w) {
+            return Some(b);
         }
         if self.weg == Bergbau && w.erlaubt(Wachturm) {
             if let Some(b) = Self::wache(w) {

@@ -499,3 +499,52 @@ fn im_auental_bleibt_der_erste_winter_ruhig() {
         w.bilanz().unwrap();
     }
 }
+
+#[test]
+fn das_erste_dach_kann_man_am_ersten_abend_versprechen() {
+    use wunsch::{Anliegen, Stand};
+    let mut w = Welt::neu(1);
+    schritte(&mut w, 530., false);
+    assert!(!w.erlaubt(Art::Wohnhaus));
+    let id = w.bitten.iter().find(|b| b.was == Anliegen::Dach).unwrap().id;
+    w.befehl(Befehl::Versprich(id)).unwrap();
+    schritte(&mut w, 3. * TAG, false);
+    assert_eq!(w.bitten.iter().find(|b| b.id == id).unwrap().stand, Stand::Versprochen);
+    schritte(&mut w, 2. * TAG, false);
+    assert_eq!(w.bitten.iter().find(|b| b.id == id).unwrap().stand, Stand::Gebrochen);
+    w.bilanz().unwrap();
+}
+
+#[path = "hilfe/bitte.rs"]
+mod bitte;
+
+#[test]
+fn ein_gepflasterter_weg_und_ein_fest_halten_das_wort() {
+    use wunsch::{Anliegen, Stand};
+    let mut w = Welt::neu(2);
+    w.offen = wunsch::REIHE.len() - 1;
+    w.zeit = 9.79 * TAG as f64;
+    for x in [Ware::Wein, Ware::Stein] {
+        w.bauten[0].lager[x] += 1;
+        w.buch.rein[x as usize] += 1;
+    }
+    schritte(&mut w, 5., false);
+    for a in [Anliegen::Weg, Anliegen::Fest] {
+        let b = w.bitten.iter().find(|b| b.was == a).unwrap();
+        assert!(bitte::moeglich(&w, b));
+        w.befehl(Befehl::Versprich(b.id)).unwrap();
+    }
+    for _ in 0..30 {
+        if let Some(b) = bitte::einloesen(&w) {
+            w.befehl(b).unwrap();
+        }
+        schritte(&mut w, 20., false);
+    }
+    for a in [Anliegen::Weg, Anliegen::Fest] {
+        assert_eq!(w.bitten.iter().find(|b| b.was == a).unwrap().stand, Stand::Gehalten);
+    }
+    assert!(w.land.belag.iter().any(|&p| p));
+    assert!(!w.bauten.iter().any(|b| b.art == Art::Weg));
+    assert_eq!(w.bestand(Ware::Wein), 0);
+    w.bilanz().unwrap();
+}

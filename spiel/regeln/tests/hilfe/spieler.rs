@@ -1,4 +1,5 @@
 //! A stand-in for the player, for tests and long runs.
+mod bitte;
 use regeln::*;
 
 // Only this player builds. Until a house is added, finished or removed, and
@@ -91,7 +92,11 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
 }
 /// Everything a player does besides building.
 pub fn regiere(w: &mut Welt, suche: &mut Suche) {
-    spiele(w, suche);
+    if let Some(b) = bitte::einloesen(w) {
+        let _ = w.befehl(b);
+    } else {
+        spiele(w, suche);
+    }
     if w.burg_naechstes().is_some_and(|a| a.plan().preis.iter().all(|&(x, n)| w.bestand(x) >= n as u32 / 2)) {
         let _ = w.befehl(Befehl::Burg);
     }
@@ -100,7 +105,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
         use wunsch::Anliegen::*;
         let reicht = |x: Ware| w.bestand(x) as usize > w.haushalte.len();
         let kann = match b.was {
-            Dach => w.bauten.iter().any(|b| b.art == Art::Wohnhaus && !w.haushalte.iter().any(|h| h.haus == Some(b.id))),
+            Dach => !w.erlaubt(Art::Wohnhaus) || w.bauten.iter().any(|b| b.art == Art::Wohnhaus && !w.haushalte.iter().any(|h| h.haus == Some(b.id))),
             Holz => reicht(Ware::Brennholz),
             Essen => reicht(Ware::Fisch) || reicht(Ware::Brot),
             Speise(x) => reicht(x),
@@ -108,7 +113,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
             Tuch => w.bestand(Ware::Tuch) > 0,
             Werkzeug => true,
             Wache => w.bauten.iter().any(|b| b.art == Art::Wachturm),
-            Weg | Fest => false,
+            Weg | Fest => bitte::moeglich(w, b),
         };
         let _ = w.befehl(if kann { Befehl::Versprich(b.id) } else { Befehl::Ablehnen(b.id) });
     }
