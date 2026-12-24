@@ -160,7 +160,7 @@ impl Licht {
         let v = Vector3::new;
         self.licht.look_at_from_position(richtung * 10., Vector3::ZERO);
         let gold = v(1., 0.45, 0.13).lerp(v(1., 0.68, 0.36), morgen);
-        let sonne = v(1., 0.86, 0.66).lerp(v(1., 0.885, 0.800), winter).lerp(gold, warm);
+        let sonne = v(1., 0.885, 0.72).lerp(v(1., 0.885, 0.800), winter).lerp(gold, warm);
         let ton = v(0.50, 0.66, 1.).lerp(sonne, wechsel);
         let staerke = 2.62 + (1.18 + 0.66 * morgen) * warm + 0.10 * winter * (1. - warm);
         let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
@@ -175,7 +175,7 @@ impl Licht {
         let ausklang = stufe(-1.15, -0.21, rand);
         let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.02, 2.02, rand));
         let luft = &mut self.luft;
-        luft.set_adjustment_saturation(1.12 + tag * 0.04);
+        luft.set_adjustment_saturation(1.1 - tag * 0.05);
         luft.set_adjustment_contrast(1.02 + tag * 0.09);
         luft.set_ambient_light_color(farbe(licht));
         self.streulicht = licht;

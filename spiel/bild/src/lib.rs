@@ -102,6 +102,9 @@ struct Spiel {
     uhr: f32,
     los_ms: u64,
     spur: Option<spur::Spur>,
+    /// A slow move of the camera for a film: from, to, how far, how long.
+    fahrt: Option<(kamera::Blick, kamera::Blick, f32, f32)>,
+    filmzeiger: Option<Gd<Sprite2D>>,
     zeiger: &'static str,
     /// What Wendelin last spoke up about by himself.
     gemahnt: String,
@@ -262,6 +265,8 @@ impl INode3D for Spiel {
             uhr: 0.,
             los_ms: 0,
             spur: None,
+            fahrt: None,
+            filmzeiger: None,
             zeiger: "",
             gemahnt: String::new(),
             frage: None,
@@ -416,6 +421,37 @@ impl INode3D for Spiel {
         if titel {
             t.kamera.soll.dreh += dt * 0.025;
             t.kamera.soll.weit = 42.;
+        }
+        if let Some((a, b, um, dauer)) = &mut self.fahrt {
+            *um += dt / *dauer;
+            let k = um.min(1.);
+            let k = k * k * (3. - 2. * k);
+            let m = |x: f32, y: f32| x + (y - x) * k;
+            t.kamera.soll = kamera::Blick { x: m(a.x, b.x), z: m(a.z, b.z), dreh: m(a.dreh, b.dreh), weit: m(a.weit, b.weit), neig: m(a.neig, b.neig) };
+            t.kamera.ist = t.kamera.soll;
+            if *um >= 1. {
+                self.fahrt = None;
+            }
+        }
+        if let Some(s) = self.spur.as_ref().filter(|s| s.film) {
+            let ort = s.maus * s.mass;
+            let bild = formen::lade::<Texture2D>(&format!("res://tafel/zeiger/{}_64.png", if self.zeiger.is_empty() { "hand" } else { self.zeiger }));
+            if self.filmzeiger.is_none() {
+                let mut schicht = CanvasLayer::new_alloc();
+                schicht.set_layer(100);
+                let mut z = Sprite2D::new_alloc();
+                z.set_centered(false);
+                z.set_scale(Vector2::splat(0.62));
+                schicht.add_child(&z);
+                t.tafel.wurzel.add_child(&schicht);
+                self.filmzeiger = Some(z);
+            }
+            if let Some(z) = &mut self.filmzeiger {
+                z.set_position(ort);
+                if let Some(b) = bild {
+                    z.set_texture(&b);
+                }
+            }
         }
         let frei = self.bilder.is_none() && !titel && self.blatt.is_none();
         let maus = frei.then_some(self.maus);
@@ -1756,6 +1792,11 @@ impl Spiel {
         if let ("blick", Some(t)) = (l[0].as_str(), &mut self.teile) {
             t.kamera.soll = kamera::Blick { x: z(1), z: z(2), dreh: z(3).to_radians(), weit: z(4), neig: z(5) };
             t.kamera.ist = t.kamera.soll;
+            return;
+        }
+        // fahrt X Z TURN DISTANCE TILT SECONDS: glides there from where the camera is.
+        if let ("fahrt", Some(t)) = (l[0].as_str(), &self.teile) {
+            self.fahrt = Some((t.kamera.ist, kamera::Blick { x: z(1), z: z(2), dreh: z(3).to_radians(), weit: z(4), neig: z(5) }, 0., z(6).max(0.1)));
             return;
         }
         // uhr SEASON(0-3) HOUR [DAY 0-3]: forward to that moment without living through it.

@@ -12,16 +12,22 @@ pub struct Spur {
     /// The orders count in the units of the sheets, the mouse in pixels of the window.
     pub mass: f32,
     ereignisse: VecDeque<Gd<InputEvent>>,
+    /// For films the mouse glides and can be seen.
+    pub film: bool,
+    pub maus: Vector2,
 }
 impl Spur {
     pub fn neu(pfad: &str) -> Option<Self> {
         let t = std::fs::read_to_string(pfad).ok()?;
         let zeilen = t.lines().map(|l| l.split_whitespace().map(String::from).collect::<Vec<_>>()).filter(|l| !l.is_empty() && !l[0].starts_with('#')).collect();
-        Some(Self { zeilen, warte: 20, mass: 1., ereignisse: VecDeque::new() })
+        Some(Self { zeilen, warte: 20, mass: 1., ereignisse: VecDeque::new(), film: false, maus: Vector2::new(900., 520.) })
     }
     /// The next order, once the last one has had its effect.
     pub fn naechste(&mut self) -> Option<Vec<String>> {
         if let Some(e) = self.ereignisse.pop_front() {
+            if let Ok(m) = e.clone().try_cast::<InputEventMouseMotion>() {
+                self.maus = m.get_position() / self.mass;
+            }
             Input::singleton().parse_input_event(&e);
             return None;
         }
@@ -35,7 +41,15 @@ impl Spur {
         let p = Vector2::new(z(1), z(2));
         match l[0].as_str() {
             "warte" => self.warte = z(1) as i32,
+            "zeiger" if self.film => {
+                let von = self.maus;
+                for k in 1..=24 {
+                    let t = k as f32 / 24.;
+                    self.bewege(von.lerp(p, t * t * (3. - 2. * t)), Vector2::ZERO, MouseButtonMask::default());
+                }
+            }
             "zeiger" => self.bewege(p, Vector2::ZERO, MouseButtonMask::default()),
+            "film" => self.film = true,
             "klick" => self.klick(p, MouseButton::LEFT),
             "rechts" => self.klick(p, MouseButton::RIGHT),
             "zieh" | "dreh" => {
@@ -62,6 +76,14 @@ impl Spur {
         None
     }
     pub fn klick(&mut self, p: Vector2, b: MouseButton) {
+        if self.film {
+            let von = self.maus;
+            let n = (von.distance_to(p) / 26.).clamp(4., 26.) as i32;
+            for k in 1..=n + 5 {
+                let t = (k as f32 / n as f32).min(1.);
+                self.bewege(von.lerp(p, t * t * (3. - 2. * t)), Vector2::ZERO, MouseButtonMask::default());
+            }
+        }
         self.bewege(p, Vector2::ZERO, MouseButtonMask::default());
         self.bewege(p, Vector2::ZERO, MouseButtonMask::default());
         self.taste(p, b, true);
