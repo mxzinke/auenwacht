@@ -89,6 +89,11 @@ impl Welt {
             p.push_back(Tun::Geh(punkt(-0.95)));
             p.push_back(Tun::Schau(o));
             p.push_back(Tun::Tu(Haltung::Faellen, schlag, Wirkung::Baum(i as u32)));
+            // Lets it come down first, then walks round the stump and not through it.
+            p.push_back(Tun::Tu(Haltung::Stehen, 1.0, Wirkung::Nichts));
+            if let Some(q) = [1.1f32, -1.1].map(|r| [o[0] + r * c, o[1] - r * s]).into_iter().find(|&q| frei(q)) {
+                p.push_back(Tun::Geh(q));
+            }
             return true;
         }
         false
