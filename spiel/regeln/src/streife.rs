@@ -51,6 +51,7 @@ impl Welt {
                 if self.frei_fuer(m.id, a.fuss) {
                     p.push_back(Tun::Schau(a.oben));
                     p.push_back(Tun::Steig(a.oben, true));
+                    p.push_back(Tun::Gang(self.vom_gelaender(a)));
                 } else {
                     p.push_back(tu(Haltung::Stehen, 0.8));
                 }
@@ -82,6 +83,7 @@ impl Welt {
                 p.push_back(Tun::Geh(a.fuss));
                 p.push_back(Tun::Schau(a.oben));
                 p.push_back(Tun::Steig(a.oben, true));
+                p.push_back(Tun::Gang(self.vom_gelaender(a)));
                 return true;
             }
         }

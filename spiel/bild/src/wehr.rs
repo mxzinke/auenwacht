@@ -80,6 +80,10 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
         }
     }
     aus.tief = (aus.tief * 4.).ceil() / 4.;
+    aus.luecke = welt.ring.aufgaenge.iter().find(|a| a.mauer == b.id).map(|a| {
+        let (s, c) = b.dreh.sin_cos();
+        (a.oben[0] - b.ort[0]) * c - (a.oben[1] - b.ort[1]) * s
+    });
     aus
 }
 /// Changes whenever a shape has to be cut anew.
@@ -93,6 +97,9 @@ pub fn stempel(welt: &Welt) -> u64 {
             [w.a[0], w.a[1], w.b[0], w.b[1]].map(f32::to_bits).hash(&mut h);
         }
     }
+    for a in &welt.ring.aufgaenge {
+        (a.mauer, a.oben.map(f32::to_bits)).hash(&mut h);
+    }
     h.finish()
 }
 /// The same for one piece.
@@ -100,7 +107,7 @@ pub fn schluessel(b: &Wehrbau, steht: Option<u8>) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::hash::DefaultHasher::new();
     let r = |x: f32| (x * 100.).round() as i32;
-    (b.stufe, steht, b.saat, b.pforte, b.frei, b.gehrung.map(r), b.grund.map(r), b.arme.map(r), r(b.laenge), r(b.tief), r(b.aussen)).hash(&mut h);
+    (b.stufe, steht, b.saat, b.pforte, b.frei, b.gehrung.map(r), b.grund.map(r), b.arme.map(r), r(b.laenge), r(b.tief), r(b.aussen), b.luecke.map(r)).hash(&mut h);
     h.finish() | 1
 }
 /// How much of a finished piece is left after what it has been through.

@@ -1139,6 +1139,12 @@ impl Welt {
         let auf = |b: &&Bau| b.art != Eckturm && b.gangbar();
         self.bauten.iter().filter(auf).filter_map(|b| b.wehr.as_ref().map(|w| (zur_strecke(p, w.a, w.b).0, b.id))).filter(|x| x.0 < 2.).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
     }
+    /// Off the ladder one steps onto the middle of the boards.
+    pub(crate) fn vom_gelaender(&self, a: &Aufgang) -> Ort {
+        let Some(m) = self.bau(a.mauer) else { return a.oben };
+        let (s, c) = m.dreh.sin_cos();
+        m.welt([(a.oben[0] - m.ort[0]) * c - (a.oben[1] - m.ort[1]) * s, GANG_Z])
+    }
     /// Climbing down: along the boards to the nearest ladder and down it.
     pub(crate) fn hinab(&self, ort: Ort) -> Option<Vec<crate::leute::Tun>> {
         use crate::leute::Tun;

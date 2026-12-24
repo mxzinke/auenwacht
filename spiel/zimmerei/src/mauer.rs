@@ -35,11 +35,13 @@ pub struct Wehrbau {
     pub aussen: f32,
     /// How far the foundations reach down.
     pub tief: f32,
+    /// Where a ladder reaches the walk the rail leaves a gap.
+    pub luecke: Option<f32>,
 }
 impl Wehrbau {
     pub fn neu(teil: Art, stufe: u8, saat: u64) -> Self {
         let laenge = if teil == Tor { 4.4 } else { 5. };
-        Self { teil, stufe, laenge, saat, pforte: false, gehrung: [0.; 2], grund: [0.; 2], frei: [false; 2], arme: [PI * 0.5, -PI * 0.5], aussen: 0., tief: 0.8 }
+        Self { teil, stufe, laenge, saat, pforte: false, gehrung: [0.; 2], grund: [0.; 2], frei: [false; 2], arme: [PI * 0.5, -PI * 0.5], aussen: 0., tief: 0.8, luecke: None }
     }
     /// Everything of it. What moves is in `dreht`: the leaves left and right, then the portcullis.
     pub fn baue(&self) -> Bau {
@@ -217,7 +219,7 @@ fn wall(w: &mut Werk, von: f32, bis: f32, z: f32, tief: f32) {
     let _ = tief;
 }
 /// Boards across, their beams, posts and a rail on the inner side.
-fn bohlen(w: &mut Werk, f: f32, von: f32, bis: f32, y: f32, vorn: f32, stuetzen: bool, rail: bool) {
+fn bohlen(w: &mut Werk, f: f32, von: f32, bis: f32, y: f32, vorn: f32, stuetzen: bool, luecke: Option<f32>) {
     let l = bis - von;
     let n = if w.nah { (l / 0.25).round().max(1.) as usize } else { 1 };
     for i in 0..n {
@@ -230,6 +232,7 @@ fn bohlen(w: &mut Werk, f: f32, von: f32, bis: f32, y: f32, vorn: f32, stuetzen:
     for i in 0..k {
         let x = von + l * (i as f32 + 0.5) / k as f32;
         let hinten = RAND + 0.09;
+        let im_weg = luecke.is_some_and(|g| (x - g).abs() < 0.5);
         if w.nah {
             w.brett(f - 0.05, EICHE, V(x, y - 0.14, vorn), V(x, y - 0.14, RAND - 0.03), 0.14);
         }
@@ -241,16 +244,23 @@ fn bohlen(w: &mut Werk, f: f32, von: f32, bis: f32, y: f32, vorn: f32, stuetzen:
         } else if w.nah && y != BRUECKE {
             w.brett(f - 0.06, EICHE, V(x, y - 0.95, vorn), V(x, y - 0.2, hinten), 0.12);
         }
-        if rail && (w.nah || i == 0) {
+        if !im_weg && (w.nah || i == 0) {
             w.pfahl(f + 0.02, V(x, y - 0.1, hinten), 1.08, 0.1);
         }
     }
-    if rail {
+    let stuecke = luecke.map_or([(von, bis), (0., 0.)], |g| [(von, g - 0.4), (g + 0.4, bis)]);
+    for (u, o) in stuecke.into_iter().filter(|s| s.1 - s.0 > 0.12) {
         for h in [0.52, 0.93] {
             if w.nah || h > 0.6 {
-                w.block(f + 0.03, Balken, HOLZ * 0.78, V((von + bis) * 0.5, y + h, RAND + 0.09), V(l, 0.08, 0.07));
+                w.block(f + 0.03, Balken, HOLZ * 0.78, V((u + o) * 0.5, y + h, RAND + 0.09), V(o - u, 0.08, 0.07));
             }
         }
+    }
+    for x in luecke.into_iter().flat_map(|g| [g - 0.4, g + 0.4]).filter(|x| (von..bis).contains(x)) {
+        if !w.nah {
+            break;
+        }
+        w.pfahl(f + 0.02, V(x, y - 0.1, RAND + 0.09), 1.12, 0.1);
     }
 }
 /// What people leave under the boards.
@@ -368,7 +378,7 @@ fn palisade(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         }
     }
     let ab = 0.7;
-    bohlen(w, ab, -h, h, GANG[0], -0.17, true, true);
+    bohlen(w, ab, -h, h, GANG[0], -0.17, true, b.luecke);
     match b.saat % 5 {
         1 => {
             for (i, x) in [-0.9, 0.1, 1.05].into_iter().enumerate() {
@@ -460,7 +470,7 @@ fn holztor(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         w.block(0.32, Balken, EICHE, V(0., BRUECKE - 0.19, z), V(2. * innen + 0.9, 0.22, 0.24));
         w.block(0.43, Balken, EICHE, V(0., oben, z), V(2. * innen + 1.1, 0.2, 0.22));
     }
-    bohlen(w, 0.64, -halb + 0.94, halb - 0.94, BRUECKE, 0.1, false, true);
+    bohlen(w, 0.64, -halb + 0.94, halb - 0.94, BRUECKE, 0.1, false, None);
     // A breastwork of short points, and a painted board on it.
     pfaehle(w, (0.62, 0.7), -innen, innen, BRUECKE + 0.86, -BRUECKE + 0.2);
     schild(w, V(0., BRUECKE + 0.55, 0.3), 0.42, OXID, LEINEN * 0.8);
@@ -752,7 +762,7 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     let brust = 3.42;
     w.block(0.4, Bruchstein, SAND, V(0., (unten + brust) * 0.5, (vorn + 0.28) * 0.5), V(l, brust - unten, vorn - 0.28));
     let g = GANG[1];
-    bohlen(w, 0.56, -h, h, g, 0.3, false, true);
+    bohlen(w, 0.56, -h, h, g, 0.3, false, b.luecke);
     for j in 0..n {
         let x = -h + feld * (j as f32 + 0.5);
         w.block(0.771, Bruchstein, SAND, V(x, brust + 0.3, 0.52), V(feld * 0.56, 0.62, 0.46));
@@ -819,6 +829,9 @@ fn hurde(w: &mut Werk, b: &Wehrbau, n: usize, feld: f32) {
             continue;
         }
         for (z, y) in [(vorn, boden - 0.75), (hinten, GANG[1] + 0.9)] {
+            if z == hinten && b.luecke.is_some_and(|g| (x - g).abs() < 0.4) {
+                continue;
+            }
             w.pfahl(0.44, V(x, y, z), traufe - y, 0.12);
         }
         if w.nah {

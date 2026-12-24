@@ -1,0 +1,11 @@
+# Evening, lights in the windows
+ohne
+still
+uhr 2 19.3 2
+lauf 60
+blick 4 2 -65 72 0.45
+warte 25
+los
+fahrt 6 2 -2 -52 58 0.42
+warte 160
+ende

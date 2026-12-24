@@ -1,0 +1,19 @@
+# The same evening a little later: the whole street sits round it
+film
+still
+uhr 2 19 2
+geschichte feuer
+lauf 3
+anreden
+warte 5
+knopf noch
+warte 5
+lauf 62
+ohne
+zeiger 1590 890
+blick -2 1.4 214 12.5 0.29
+warte 135
+los
+fahrt 6 -2 1.4 236 11.5 0.28
+warte 150
+ende

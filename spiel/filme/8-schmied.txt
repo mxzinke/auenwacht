@@ -1,0 +1,13 @@
+# The smith
+ohne
+still
+uhr 1 7 1
+lauf 30
+bis Schmieden
+begleite Schmieden 0
+blick 0 0 190 7.5 0.25
+warte 25
+los
+fahrt 5 0 0 165 6 0.22
+warte 130
+ende

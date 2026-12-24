@@ -1,0 +1,16 @@
+# Robbers on the square: the last blows, the cheering
+# The clock stands until the film begins: so the same fight comes out every time
+tempo 0
+ohne
+still
+uhr 2 11 0
+lauf 60
+raub 2 0 4
+vor 8 Jubeln
+blick 1.8 1 246 8.6 0.27
+tempo 1
+warte 20
+los
+fahrt 10 1.6 1 262 7 0.24
+warte 290
+ende

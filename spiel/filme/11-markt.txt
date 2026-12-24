@@ -1,0 +1,11 @@
+# Market day in autumn
+ohne
+still
+uhr 2 12.4 3
+lauf 60
+blick -31 41.8 240 17 0.31
+warte 25
+los
+fahrt 7.5 -31 42 226 13 0.27
+warte 220
+ende
