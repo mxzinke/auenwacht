@@ -246,17 +246,22 @@ impl Welt {
     }
     // How a story begins
 
-    fn vielleicht(&mut self) {
+    pub fn vorfall_sperre(&self) -> Option<&'static str> {
+        if self.ohne_vorfaelle { return Some("ausgeschaltet"); }
+        if self.vorfall.is_some() { return Some("laufende Geschichte"); }
+        if self.zeit <= 0.92 * TAG as f64 { return Some("erster Tag"); }
+        if self.zeit - self.letzter_anlass <= RUHE { return Some("Ruhezeit"); }
+        if self.fest > 0. { return Some("Fest"); }
+        if self.banden.iter().any(|b| b.lager.is_none()) { return Some("Gefahr"); }
+        if self.nachtgast.is_some() { return Some("Nachtgast"); }
         let tag = self.tag();
-        let ruhig = self.zeit - self.letzter_anlass > RUHE && self.zeit > 0.92 * TAG as f64;
-        if !ruhig || self.fest > 0. || !self.banden.iter().all(|b| b.lager.is_some()) || self.nachtgast.is_some() {
-            return;
-        }
-        // In the first days there is less to do, so there is more to tell.
         let juengst = |tage: u32| self.vorfaelle.iter().filter(|v| v.1 + tage > tag).count();
-        if juengst(1) >= 2 || tag >= 8 && juengst(2) >= 1 {
-            return;
-        }
+        if juengst(1) >= 2 || tag >= 8 && juengst(2) >= 1 { return Some("Tagesgrenze"); }
+        None
+    }
+    fn vielleicht(&mut self) {
+        if self.vorfall_sperre().is_some() {return;}
+        let tag = self.tag();
         let h = self.stunde();
         let mut arten = vec![];
         let mut wenn = |ja: bool, s: Sache| {

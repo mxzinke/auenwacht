@@ -1,5 +1,5 @@
 //! cargo run --release --example wege -- [seeds] [days]
-//! EINZELN=1 prints each village. Both gap measures include nights and both ends.
+//! OHNE=1 disables stories. EINZELN=1 prints each village. Both gap measures include nights and both ends.
 #[path = "../tests/hilfe/wahl.rs"]
 mod wahl;
 #[path = "../tests/hilfe/wege.rs"]
@@ -142,6 +142,7 @@ struct Ergebnis {
 fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
     let mut rat = Rat::neu(weg);
     let mut w = Welt::neu(saat);
+    w.ohne_vorfaelle = std::env::var_os("OHNE").is_some();
     let mut e = Ergebnis::default();
     e.wahl = wahl::Wahl::neu(&w);
     e.uhr.start = w.zeit;
@@ -266,6 +267,9 @@ fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
             e.wahl.anfang.ort(),
             e.wahl.ohne_erkunden.ort()
         );
+        for l in &e.wahl.luecken {
+            eprintln!("Lücke {weg:?} {saat} {}", l.ort());
+        }
         for x in e.schlecht.values_mut() {
             *x = (*x * 1000. / e.haushalte.max(1) as f32).round() / 1000.;
         }
@@ -373,7 +377,7 @@ fn main() {
         println!("{zeile}");
     }
     println!("\nNeue Anlässe je Dorf im Mittel");
-    let spalten = ["Bitte", "Markt", "Klatsch", "Dieb", "Schürf.", "Burg", "Weg", "Land", "Gewerk", "Fund", "Angriff", "Betrieb", "Zuzug"];
+    let spalten = ["Vorfall", "Bitte", "Markt", "Klatsch", "Dieb", "Schürf.", "Burg", "Weg", "Land", "Gewerk", "Fund", "Angriff", "Betrieb", "Zuzug"];
     println!("Tal         Weg     {}", spalten.map(|s| format!("{s:>8}")).join(""));
     for zeile in anlaesse {
         println!("{zeile}");

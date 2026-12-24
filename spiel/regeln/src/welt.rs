@@ -186,6 +186,8 @@ pub struct Welt {
     #[serde(default)]
     pub vorfall: Option<crate::vorfall::Vorfall>,
     #[serde(default)]
+    pub ohne_vorfaelle: bool,
+    #[serde(default)]
     pub(crate) vorfaelle: Vec<(u8, u32)>,
     #[serde(default)]
     pub(crate) letzter_anlass: f64,
@@ -383,6 +385,7 @@ impl Welt {
             banden: vec![],
             vorhaben: None,
             vorfall: None,
+            ohne_vorfaelle: false,
             vorfaelle: vec![],
             letzter_anlass: 0.,
             nachtgast: None,

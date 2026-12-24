@@ -40,6 +40,17 @@ impl Rat {
         (!ids.is_empty()).then_some(Befehl::Wache(ids, ziel))
     }
     pub fn entscheide(&mut self, w: &Welt) -> Option<Befehl> {
+        if let Some(v) = w.vorfall_offen() {
+            use vorfall::Sache::*;
+            let k = match v.was {
+                Fund => 1,
+                Wette if w.taler < 10 => 2,
+                Wette => (w.tag() % 2) as u8,
+                Nachbar | Hochzeit if v.ware.is_some_and(|(x,n)| w.bestand(x) < n as u32 + w.ziel(x) / 2) => 1,
+                _ => 0,
+            };
+            return [k, 1, 2].into_iter().find(|&k| w.wahl_moeglich(k)).map(Befehl::Entscheide);
+        }
         let h = w.haushalte.len() as u16;
         let essen = Ware::ESSEN.iter().map(|&x| w.bestand(x)).sum::<u32>();
         if let Some(b) = w.bitten.iter().find(|b| b.stand == Stand::Offen) {
