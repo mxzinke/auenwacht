@@ -16,7 +16,7 @@ pub struct Haus {
     pub plan: std::rc::Rc<Form>,
     pub lage: Transform3D,
     fortschritt: f32,
-    licht: f32,
+    pub licht: f32,
     lampen: Vec<Gd<OmniLight3D>>,
     rauch: Vec<Gd<GpuParticles3D>>,
     raeder: Vec<(Gd<MeshInstance3D>, Vector3)>,
@@ -60,6 +60,7 @@ impl Haus {
 pub struct Form {
     scheiben: Vec<crate::formen::Scheibe>,
     pub bau: zimmerei::Bau,
+    pub traufe: Vec<Vector3>,
     nah: Gd<ArrayMesh>,
     fern: Gd<ArrayMesh>,
     schatten: Gd<ArrayMesh>,
@@ -253,7 +254,17 @@ impl Haeuser {
         let v = |a: [f32; 3]| Vector3::new(a[0], a[1], a[2]);
         let dreht = bau.dreht.iter().map(|d| (netz(&d.netz, &self.stoffe), v(d.ort), v(d.achse).normalized())).collect();
         let scheiben = bau.nah.iter().filter(|n| n.stoff == zimmerei::Stoff::Glas).flat_map(crate::formen::scheiben).filter(|s| s.mitte.y < 3.25).collect();
+        // Find the lowest exposed roof lip once per model.
+        let dach = bau
+            .fern
+            .iter()
+            .filter(|n| matches!(n.stoff, zimmerei::Stoff::Schindel | zimmerei::Stoff::Ziegel | zimmerei::Stoff::Stroh))
+            .flat_map(|n| n.ort.iter().zip(&n.normale))
+            .filter(|(p, n)| p[1] > 1.8 && n[1] > 0.31);
+        let tief = dach.clone().map(|(p, _)| p[1]).fold(f32::MAX, f32::min);
+        let traufe = dach.filter(|(p, _)| p[1] < tief + 0.12).map(|(p, n)| v(*p) + v(*n) * 0.07).collect();
         let f = std::rc::Rc::new(Form {
+            traufe,
             scheiben,
             nah: netz(&bau.nah, &self.stoffe),
             fern: netz(&bau.fern, &self.stoffe),
@@ -266,6 +277,7 @@ impl Haeuser {
         Some(f)
     }
     pub fn zeige(&mut self, welt: &Welt, abend: f32, tempo: f32, dt: f32) {
+        let kamera = self.wurzel.get_viewport().and_then(|v| v.get_camera_3d());
         let mut neu = false;
         let da: Vec<u32> = welt.bauten.iter().map(|b| b.id).collect();
         self.alle.retain(|id, h| {
@@ -410,6 +422,11 @@ impl Haeuser {
                     _ => b.ruhe < 20.,
                 };
             for r in &mut h.rauch {
+                let qualmt = qualmt
+                    && kamera.as_ref().is_some_and(|k| {
+                        let p = r.get_global_position();
+                        p.distance_squared_to(k.get_global_position()) < 110. * 110. && (k.is_position_in_frustum(p) || k.is_position_in_frustum(p + Vector3::UP * 4.))
+                    });
                 if r.is_emitting() != qualmt {
                     r.set_emitting(qualmt);
                 }
@@ -427,6 +444,9 @@ impl Haeuser {
     pub fn schornstein(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
         let mut r = GpuParticles3D::new_alloc();
         r.set_amount(22);
+        r.set_use_fixed_seed(true);
+        r.set_seed(p[0].to_bits() ^ p[2].to_bits());
+        r.set_visibility_aabb(Aabb::new(Vector3::new(-10., -1., -10.), Vector3::new(20., 12., 20.)));
         r.set_lifetime(6.5);
         let mut m = ParticleProcessMaterial::new_gd();
         m.set_direction(Vector3::UP);

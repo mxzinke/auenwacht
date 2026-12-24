@@ -1,0 +1,45 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never;
+global uniform float tageslicht;
+global uniform vec3 sonnenlicht;
+uniform sampler2D wolke : filter_linear_mipmap,repeat_disable;
+varying vec4 ton;
+varying flat int art;
+void vertex(){
+    art=int(INSTANCE_CUSTOM.x);
+    float t=INSTANCE_CUSTOM.y/max(.01,INSTANCE_CUSTOM.z);
+    float r=INSTANCE_CUSTOM.w;
+    vec2 d=VERTEX.xy;
+    vec3 mitte=(VIEW_MATRIX*MODEL_MATRIX[3]).xyz;
+    float a=1.-smoothstep(.42,1.,t);
+    vec3 licht=mix(vec3(.12,.22,.46),vec3(1.),tageslicht);
+    if(art<4){
+        // Road dust, flour, breath and snow dust.
+        r*=.39+1.6*t;
+        float gegen=max(dot(sonnenlicht,-INV_VIEW_MATRIX[2].xyz),0.);
+        float gold=(1.-smoothstep(.15,.55,sonnenlicht.y))*tageslicht;
+        vec3 c=art==0 ? vec3(.71,.49,.25) : (art==1 ? vec3(1.,.84,.53) : vec3(.78,.89,1.));
+        ton=vec4(c*licht+vec3(1.48,.78,.26)*gold*(.18+gegen*gegen),a*smoothstep(0.,.11,t)*.46);
+    } else if(art==4){
+        ton=vec4(5.,1.43-.87*t,.075,a);
+        d.y*=1.52;
+    } else if(art==7){
+        ton=vec4(1.75,1.12,.42,a*smoothstep(0.,.16,t));
+        d.x*=.18+.82*abs(sin(TIME*42.+float(INSTANCE_ID)));
+    } else if(art==8){
+        ton=vec4(licht*vec3(1.35,.86,.27),a);
+        d.x*=1.77;
+    } else {
+        d.y*=art==6 ? 4.1 : 1.8;
+        ton=vec4(licht*vec3(.62,1.12,1.42),a*.82);
+    }
+    POSITION=PROJECTION_MATRIX*vec4(mitte+vec3(d*r,0.),1.);
+}
+void fragment(){
+    vec2 d=abs(UV-.5);
+    float f=1.-smoothstep(.14,.49,length(d));
+    if(art<4) f=texture(wolke,UV).a;
+    if(art==7) f=1.-smoothstep(.14,.24,length(vec2(d.x-.25,d.y+d.x*.42-.22)));
+    ALBEDO=ton.rgb;
+    ALPHA=f*ton.a;
+}

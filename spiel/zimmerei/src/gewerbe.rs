@@ -297,6 +297,7 @@ fn backstube(w: &mut Werk, bau: &mut Bau) {
         }
     }
     bau.platz("mehl", V(2.04, 0., 1.49), 0.);
+    bau.platz("ofen", m + Y * 0.21 + Z * 0.16, 0.);
     bau.platz("brot", V(-1.11, 0.993, 2.33), 0.);
     lampe(w, bau, V(2.114, 2.066, 2.487));
 }
@@ -323,6 +324,7 @@ fn schmiede(w: &mut Werk, bau: &mut Bau) {
         let m = V(1.314, 1.023 + j as f32 * 0.071, -1.247);
         w.block(0.698, Brett, if j % 2 == 0 { HOLZ } else { EICHE }, m, V(1.364 - j as f32 * 0.055, 0.068, 0.785));
     }
+    bau.platz("esse", p + Y * 1.23, 0.);
     bau.lichter.push((p + Y * 1.531).ort());
     bau.platz("eisen", q + Y * 0.749, 0.);
     bau.platz("kohle", V(1.622, 0., 0.177), 0.);
