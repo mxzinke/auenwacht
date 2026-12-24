@@ -10,6 +10,8 @@ use crate::wunsch::{Bitte, Rang};
 use crate::{JAHRESZEIT, Ort, SCHRITT, TAG, Vorrat, WAREN, Ware, Ware::*, Zufall, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
+/// The first morning, 7:24.
+pub(crate) const BEGINN: f64 = (TAG * 7.4 / 24.) as f64;
 
 /// Goods that lie in the open.
 #[derive(Clone, Serialize, Deserialize)]
@@ -423,7 +425,7 @@ impl Welt {
         let mut w = Welt {
             saat,
             name: String::new(),
-            zeit: (TAG * 7.4 / 24.) as f64,
+            zeit: BEGINN,
             zufall: Zufall(saat.wrapping_mul(0x2545f4914f6cdd1d) | 1),
             adern: vec![],
             land,

@@ -194,17 +194,20 @@ pub fn anliegen(a: Anliegen) -> (&'static str, String) {
 
 const LEHRLING: &str = "Lernt noch. Am Anfang fragt er oft und trifft selten.";
 /// The build bar when it has grown: what belongs together.
+/// In the order in which they open, within a kind too: what is new goes to the end, nothing moves.
 const GRUPPEN: [&[Art]; 8] = [
-    &[Art::Wohnhaus, Art::Lager, Art::Weg, Art::Karrenschuppen, Art::Keller],
     &[Art::Forsthuette, Art::Holzfaeller, Art::Saege, Art::Foerster],
+    &[Art::Wohnhaus, Art::Lager, Art::Weg, Art::Karrenschuppen, Art::Keller],
     &[Art::Uferhaus, Art::Fischer, Art::Salzerei],
-    &[Art::Berghuette, Art::Steinbruch, Art::Stollen],
     &[Art::Bauernhof, Art::Acker, Art::Muehle, Art::Weide, Art::Ochsenstall],
+    &[Art::Berghuette, Art::Steinbruch, Art::Stollen],
     &[Art::Handwerkerhaus, Art::Backstube, Art::Schmiede, Art::Braukeller],
     &[Art::Marktplatz, Art::Taverne, Art::Gaestekammer],
-    &[Art::Wachturm, Art::Vorposten, Art::Mauer, Art::Tor],
+    &[Art::Vorposten, Art::Wachturm, Art::Mauer, Art::Tor],
 ];
-const GRUPPENNAMEN: [&str; 8] = ["Dorf", "Wald", "Wasser", "Berg", "Hof", "Handwerk", "Markt", "Wehr und Land"];
+const GRUPPENNAMEN: [&str; 8] = ["Wald", "Dorf", "Wasser", "Hof", "Berg", "Handwerk", "Markt", "Land und Wehr"];
+/// How long a new trade glows in the menu, in game seconds.
+const LEUCHTET: f64 = 60.;
 /// Small builders for the pieces of a panel.
 #[derive(Clone)]
 pub struct Werk {
@@ -1149,20 +1152,21 @@ impl Tafel {
         let st = stempel(|h| {
             (welt.offen, welt.rang as u8, wein, wache, format!("{:?}{:?}", s.modus, s.gruppe)).hash(h);
             let neu = REIHE[welt.offen.min(REIHE.len() - 1)];
-            welt.bauten.iter().any(|b| b.art == neu).hash(h);
+            (welt.bauten.iter().any(|b| b.art == neu), welt.zeit - welt.geschichte.gewerk_seit < LEUCHTET).hash(h);
             // The slips colour what is missing.
             REIHE.iter().filter(|a| welt.erlaubt(**a)).for_each(|a| a.plan().preis.iter().for_each(|&(w, n)| (welt.bestand(w) < n as u32).hash(h)));
             welt.saat_in().hash(h);
         });
         let w = self.werk.clone();
         self.leiste.setze(st, || {
-            let mut oben: Option<Gd<PanelContainer>> = None;
             let px = 64.;
-            let mut r = w.rahmen("leiste", 9.);
+            // Room for everything that is still to come, so that no button ever moves.
+            let platz = |n: usize| Vector2::new(n as f32 * (px + 5.) - 5. + 18., 0.);
+            let mut oben: Option<Gd<MarginContainer>> = None;
             let mut z = w.zeile(5);
             let da: Vec<Art> = REIHE.into_iter().filter(|&a| welt.erlaubt(a)).collect();
             let neu = *da.last().unwrap_or(&Art::Lager);
-            let frisch = !welt.bauten.iter().any(|b| b.art == neu);
+            let frisch = welt.zeit - welt.geschichte.gewerk_seit < LEUCHTET && !welt.bauten.iter().any(|b| b.art == neu);
             let an = |a: Art| s.modus == Modus::Bau(a) || s.modus == Modus::Reihe(a);
             let knopf = |a: Art| {
                 let m = if a.reihe() { Modus::Reihe(a) } else { Modus::Bau(a) };
@@ -1172,53 +1176,73 @@ impl Tafel {
                 }
                 b
             };
-            if da.len() <= 9 {
-                for a in da {
-                    z.add_child(&knopf(a));
-                }
-            } else {
-                // Many trades: one button for each kind, its houses in a row above.
-                for (i, g) in GRUPPEN.iter().enumerate() {
-                    let meine: Vec<Art> = g.iter().copied().filter(|a| da.contains(a)).collect();
-                    let Some(&kopf) = meine.first() else { continue };
-                    let offen = s.gruppe == Some(i);
-                    let mut b = w.knopf(bild("bau", &schluessel(kopf.name())), px, offen, GRUPPENNAMEN[i], Wunsch::Gruppe(if offen { None } else { Some(i) }));
-                    if meine.contains(&neu) && frisch && !offen {
-                        leuchte(&mut b);
+            // One button for each kind, its houses in a row above.
+            for (i, g) in GRUPPEN.iter().enumerate() {
+                let meine: Vec<Art> = g.iter().copied().filter(|a| da.contains(a)).collect();
+                let Some(&kopf) = meine.first() else {
+                    // A gap only where something further along is there already.
+                    if GRUPPEN[i..].iter().copied().flatten().any(|a| da.contains(a)) {
+                        let mut luecke = Control::new_alloc();
+                        luecke.set_custom_minimum_size(Vector2::new(px, px));
+                        luecke.set_mouse_filter(MouseFilter::IGNORE);
+                        z.add_child(&luecke);
                     }
-                    z.add_child(&b);
-                    if offen {
-                        let mut r = w.rahmen("leiste", 9.);
-                        let mut z = w.zeile(5);
-                        for a in meine {
-                            z.add_child(&knopf(a));
-                        }
-                        r.add_child(&z);
-                        r.set_h_size_flags(SizeFlags::SHRINK_CENTER);
-                        oben = Some(r);
+                    continue;
+                };
+                if meine.len() == 1 {
+                    z.add_child(&knopf(kopf));
+                    continue;
+                }
+                let offen = s.gruppe == Some(i);
+                let mut b = w.knopf(bild("bau", &schluessel(kopf.name())), px, offen, GRUPPENNAMEN[i], Wunsch::Gruppe(if offen { None } else { Some(i) }));
+                if meine.contains(&neu) && frisch && !offen {
+                    leuchte(&mut b);
+                }
+                z.add_child(&b);
+                if offen {
+                    let mut r = w.rahmen("leiste", 9.);
+                    let mut z = w.zeile(5);
+                    for a in meine {
+                        z.add_child(&knopf(a));
                     }
+                    r.add_child(&z);
+                    r.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
+                    let mut k = MarginContainer::new_alloc();
+                    k.add_theme_constant_override("margin_left", (i as f32 * (px + 5.)) as i32);
+                    k.set_mouse_filter(MouseFilter::IGNORE);
+                    k.add_child(&r);
+                    oben = Some(k);
                 }
             }
-            if wache {
-                z.add_child(&w.knopf(bild("knopf", "wache"), px, s.modus == Modus::Wache, "Alle Wachen dorthin: klick auf die Stelle", Wunsch::Modus(if s.modus == Modus::Wache { Modus::Schau } else { Modus::Wache })));
-            }
-            if wein {
-                z.add_child(&w.knopf(bild("knopf", "fest"), px, false, "Ein Fass Wein für alle", Wunsch::Tu(Befehl::Fest)));
-            }
-            z.add_child(&w.knopf(
+            let mut werkzeug = w.zeile(5);
+            werkzeug.add_child(&w.knopf(
                 bild("knopf", "abriss"),
                 px,
                 s.modus == Modus::Abriss,
                 "Abreißen: klick auf das Haus. Brett für Brett kommt alles zurück.",
                 Wunsch::Modus(if s.modus == Modus::Abriss { Modus::Schau } else { Modus::Abriss }),
             ));
-            r.add_child(&z);
-            r.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+            if wache {
+                werkzeug.add_child(&w.knopf(bild("knopf", "wache"), px, s.modus == Modus::Wache, "Alle Wachen dorthin: klick auf die Stelle", Wunsch::Modus(if s.modus == Modus::Wache { Modus::Schau } else { Modus::Wache })));
+            }
+            if wein {
+                werkzeug.add_child(&w.knopf(bild("knopf", "fest"), px, false, "Ein Fass Wein für alle", Wunsch::Tu(Befehl::Fest)));
+            }
+            let mut unten = w.zeile(8);
+            for (inhalt, n) in [(z, GRUPPEN.len()), (werkzeug, 3)] {
+                let mut r = w.rahmen("leiste", 9.);
+                r.add_child(&inhalt);
+                r.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
+                let mut k = w.zeile(0);
+                k.set_custom_minimum_size(platz(n));
+                k.add_child(&r);
+                unten.add_child(&k);
+            }
             let mut beide = w.stapel(5);
             if let Some(o) = oben {
                 beide.add_child(&o);
             }
-            beide.add_child(&r);
+            beide.add_child(&unten);
             Some(beide.upcast())
         });
     }

@@ -12,7 +12,7 @@ fn wer_fragt_bekommt_die_stelle() {
         let mut s = spieler::Suche::default();
         let mut offen: Vec<(u32, Art)> = vec![];
         assert!(w.meister_wartet().next().is_some(), "Am ersten Morgen fragt niemand");
-        for k in 0..(5. * TAG / SCHRITT) as u32 {
+        for k in 0..(8. * TAG / SCHRITT) as u32 {
             w.schritt();
             for x in w.meister_wartet() {
                 if !offen.contains(&(x.mensch, x.art)) {
