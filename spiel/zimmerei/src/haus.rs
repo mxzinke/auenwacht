@@ -149,6 +149,7 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
         Eck::Erker => haengeturm(w, V(b / 2. - 0.3, 0., tiefe / 2. - 0.3), 0.8, DECKE + sockel, traufe + 1.8, 2.6, dach::dachton(s, c)),
         Eck::Ohne => {}
     }
+    bau.treppe = Some([x, t / 2., stufen(sockel) as f32, 0.636 + sockel]);
     treppe(w, x, t, sockel);
     let schlot = achse * (if links { -1.15 } else { 1.15 }) + Y * (traufe + spannweite * k * 0.5 + 0.75) - achse.kreuz(Y) * (first * 0.24);
     dorf::kamin(w, bau, schlot, 0.74);
@@ -221,12 +222,17 @@ fn erdgeschoss(w: &mut Werk, b: f32, t: f32, sockel: f32, tuer: f32, fenster: f3
         }
     }
 }
+fn stufen(sockel: f32) -> i32 {
+    if sockel > 0.5 { 7 } else if sockel > 0. { 4 } else { 3 }
+}
 fn treppe(w: &mut Werk, x: f32, t: f32, sockel: f32) {
-    let n = if sockel > 0.5 { 7 } else if sockel > 0. { 4 } else { 3 };
-    for j in 1..=n {
-        let y = j as f32 * (0.636 + sockel) / n as f32;
-        let p = V(x, y * 0.5, t / 2. + (n - j) as f32 * 0.277 + 0.138);
-        w.block(0.152 + j as f32 * 0.003, Bruchstein, STEIN * 1.25, p, V(1.56, y, 0.278));
+    let n = stufen(sockel);
+    // Three more lie in the ground and lead down to it where it falls away before the door.
+    for j in -2..=n {
+        let y = j as f32 * (0.636 + sockel) / n as f32 - if j < 1 { 0.05 } else { 0. };
+        let z = t / 2. + (n - j) as f32 * 0.277 + 0.138;
+        w.block(0.152 + j.max(0) as f32 * 0.003, Bruchstein, STEIN * 1.25, V(x, (y - 0.85) * 0.5, z), V(1.56, y + 0.85, 0.278));
+        let p = V(x, y * 0.5, z);
         if n == 7 && (j == 1 || j == 4 || j == n) {
             for r in [-1., 1.] {
                 w.pfahl(0.223, p + V(0.7 * r, y * 0.5, 0.), 0.842, 0.1);

@@ -305,13 +305,9 @@ def handgeraet(w):
         for i in range(0, 11, 2):
             r = 0.0165 - (i + 1) * 0.0011
             w.rohr([rut(i), rut(i) + 0.016 * Y], r + 0.0022, SEIL if i else LEDER, "seil" if i else "leder", 6, enden=False)
-        w.rohr([rut(-0.9), rut(-0.45), rut(0.1)], [0.0195, 0.021, 0.0185], LEDER, "leder", 8)
-        # Reel with its handle.
-        p = 0.07 * Y + 0.044 * Z
-        for s in (-1, 1):
-            w.stab(p + s * 0.015 * X, p + s * 0.021 * X, 0.045, HOLZ, n=12, stoff="schnitt")
-        w.stab(p - 0.015 * X, p + 0.015 * X, 0.034, SEIL, n=10, schnitt=False)
-        w.stab(p + 0.02 * X + 0.028 * Z, p + 0.046 * X + 0.028 * Z, 0.0065, EISEN, n=6)
+        # The butt reaches back under the arm, leather where the fists hold it.
+        w.rohr([rut(-2.4), rut(-1)], [0.0185, 0.0165], HOLZ, n=7)
+        w.rohr([rut(-0.9), rut(0.4), rut(2.1)], [0.0195, 0.0195, 0.0165], LEDER, "leder", 8)
     elif name == "saege":
         for z, r in ((0, 0.024), (0.73, 0.02)):
             w.rohr([z * Z - 0.105 * Y, z * Z - 0.06 * Y, z * Z + 0.02 * Y, z * Z + 0.09 * Y, z * Z + 0.125 * Y + 0.01 * Z * (1 if z else -1)], [r * 0.8, r * 1.05, r, r * 0.85, r * 0.6], HOLZ, n=9)

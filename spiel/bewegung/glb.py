@@ -235,15 +235,37 @@ class Figur:
                     0.6,
                 )
                 p -= normal * (0.006 * verdeckt * tiefe)[:, None]
-                if {"cap", "straw", "helm", "felt"}.intersection(tracht["teile"]):
+                if {"cap", "straw", "helm", "felt", "kerchief"}.intersection(tracht["teile"]):
                     haar = teil == 9
-                    p[haar, 1] -= np.clip((p[haar, 1] - alt[6, 1] - 0.029) * 0.41, 0, 0.026)
-                    p[haar, 0] *= 0.955
-                    # The flat cap leaves no room for the crown of the skull.
-                    muetze = p[teil == nummer_von("cap"), 1]
-                    deckel = muetze.max() - 0.03 if len(muetze) else 9
-                    schaedel = (teil == 0) & (p[:, 1] > deckel)
-                    p[schaedel, 1] = deckel
+                    hut = np.isin(teil, [nummer_von(t) for t in ("cap", "straw", "helm", "felt")])
+                    # A flat cap sits down on the hair, not above a bare gap.
+                    p[teil == nummer_von("cap"), 1] -= 0.011
+                    # Only what is under the hat gives way. Below the brim the hair stays as it grew, in front of the skin.
+                    krempe = p[hut & (maske >> teil.astype(int) & 1 == 1), 1].min(initial=0.9)
+                    if "kerchief" in tracht["teile"]:
+                        rand = p[teil == nummer_von("kerchief"), 1]
+                        krempe = rand.min(initial=0.9) + 0.62 * (rand.max(initial=0.9) - rand.min(initial=0.9))
+                    unter = np.clip((p[haar, 1] - krempe) / 0.012, 0, 1)
+                    p[haar, 1] -= np.clip((p[haar, 1] - alt[6, 1] - 0.029) * 0.41, 0, 0.026) * unter
+                    p[haar, 0] *= 1 - 0.045 * unter
+                    # The flat cap sits aslant: skull and hair stay below its cloth, wherever that is.
+                    muetze = np.flatnonzero((teil == nummer_von("cap")) & (normal[:, 1] > 0.3))
+                    if "cap" in tracht["teile"] and len(muetze):
+                        drunter = np.flatnonzero(((teil == 0) | haar) & (p[:, 1] > krempe - 0.004))
+                        weit = np.linalg.norm(p[drunter][:, None, ::2] - p[muetze][None, :, ::2], axis=2)
+                        nah = np.argsort(weit, axis=1)[:, :4]
+                        g = 1 / (np.take_along_axis(weit, nah, 1) + 1e-4)
+                        dach = (p[muetze][nah, 1] * g).sum(axis=1) / g.sum(axis=1)
+                        p[drunter, 1] = np.minimum(p[drunter, 1], dach - 0.009)
+                tuch = teil == nummer_von("kerchief")
+                if "kerchief" in tracht["teile"] and tuch.any():
+                    # Tied at the nape: from the temples down the cloth runs behind the ears, and hair shows in front of it.
+                    y = p[tuch, 1]
+                    u = (y - y.min()) / np.ptp(y)
+                    s = np.clip((0.62 - u) / 0.27, 0, 1)
+                    hinten = p[tuch, 2].min()
+                    p[tuch, 2] = hinten + (p[tuch, 2] - hinten) * (1 - 0.74 * s)
+                    p[tuch, 0] *= 1 - 0.2 * s * (u > 0.2)
                 if art == "frau":
                     # Close the seam under the belt, also in bent poses.
                     taille = teil == 3
@@ -275,7 +297,7 @@ class Figur:
                     hand = (teil[index[:, 0]] == daten["parts"].index("thighs")) & finger[index].all(axis=1)
                     auswahl = np.concatenate([auswahl, index[hand]])
                 if nur:
-                    kopfteile = [nummer_von(t) for t in (*HAUBEN, "beard", "hair", "felt", "straw", "cap", "braid", "helm")]
+                    kopfteile = [nummer_von(t) for t in (*HAUBEN, "kerchief", "beard", "hair", "felt", "straw", "cap", "braid", "helm")]
                     t = teil[auswahl[:, 0]]
                     hoch = schnitt[auswahl, 1].mean(axis=1)
                     oben = np.isin(t, kopfteile) | (t == 0) & (hoch > (1.305 if art == "frau" else 1.465))

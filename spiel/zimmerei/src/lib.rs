@@ -159,6 +159,8 @@ pub struct Bau {
     pub tuer: [f32; 2],
     /// The leaf of the front door: middle of the sill, width, height.
     pub blatt: Option<([f32; 3], f32, f32)>,
+    /// The steps before it: middle, front of the wall, how many, how high altogether.
+    pub treppe: Option<[f32; 4]>,
     pub plaetze: Vec<Platz>,
     pub lichter: Vec<[f32; 3]>,
     pub rauch: Vec<[f32; 3]>,
@@ -237,6 +239,7 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
             hoehe: 0.,
             tuer: [0., t / 2. + 0.7],
             blatt: None,
+            treppe: None,
             plaetze: vec![],
             lichter: vec![],
             rauch: vec![],
@@ -292,6 +295,12 @@ impl Bau {
         }
         (n, hoch)
     }
+    /// How high the step is on which somebody stands before the door. Further steps lead down where the ground falls away.
+    pub fn stufe(&self, [x, z]: [f32; 2]) -> Option<f32> {
+        let [mitte, wand, n, hoch] = self.treppe?;
+        let j = n - ((z - wand - 0.05) / 0.277).floor();
+        ((x - mitte).abs() < 0.8 && j > -3. && j <= n + 1.).then(|| j.min(n) * hoch / n - if j < 1. { 0.05 } else { 0. })
+    }
     fn platz(&mut self, name: &'static str, ort: V, blick: f32) {
         self.plaetze.push(Platz { name, ort: ort.ort(), blick });
     }
@@ -311,7 +320,9 @@ mod tests {
                     let mut ende = 0f32;
                     for n in lod {
                         for &[x, y, z] in &n.ort {
-                            assert!(x.abs() <= bau.mass[0] / 2. + 1.0 && z.abs() <= bau.mass[1] / 2. + 2.1 && (-2.02..=bau.hoehe + 0.01).contains(&y), "{art:?} {x} {y} {z}");
+                            // Steps that lead on down a slope lie in the ground elsewhere.
+                            let vor = if y < 0. { 3. } else { 2.1 };
+                            assert!(x.abs() <= bau.mass[0] / 2. + 1.0 && z.abs() <= bau.mass[1] / 2. + vor && (-2.02..=bau.hoehe + 0.01).contains(&y), "{art:?} {x} {y} {z}");
                         }
                         let len = n.ort.len();
                         assert_eq!([n.normale.len(), n.uv.len(), n.farbe.len(), n.folge.len()], [len; 4]);
@@ -329,7 +340,7 @@ mod tests {
                                 assert!(f > 0. && f <= 1.);
                                 assert_eq!(f, n.folge[e[0] as usize]);
                                 if matches!(n.stoff, Ziegel | Schindel | Stroh) {
-                                    assert!(f >= 0.72);
+                                    assert!(f >= 0.72, "{art:?} {:?} {f}", n.stoff);
                                 }
                                 ende = ende.max(f);
                             }
@@ -470,7 +481,7 @@ mod tests {
                 }
                 vorher = b.hoehe;
                 let zahl = |netze: &[Netz]| netze.iter().map(|n| n.index.len() / 3).sum::<usize>();
-                assert!(zahl(&b.nah) <= 110000 && 5 * zahl(&b.fern) <= zahl(&b.nah), "{stufe} {} {}", zahl(&b.nah), zahl(&b.fern));
+                assert!(zahl(&b.nah) <= 112000 && 5 * zahl(&b.fern) <= zahl(&b.nah), "{stufe} {} {}", zahl(&b.nah), zahl(&b.fern));
                 for lod in [&b.nah, &b.fern] {
                     pruefe_teile(lod);
                     assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));

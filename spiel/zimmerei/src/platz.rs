@@ -7,16 +7,43 @@ pub fn stein(w: &mut Werk, p: V, r: f32, h: f32) {
     w.kranz(0.076, Erde, c * 0.78, p, &[(r * 0.81, -h * 0.8), (r, h * 0.13), (r * 0.68, h * 0.85), (0., h)], 5);
 }
 pub fn gras(w: &mut Werk, p: V, h: f32) {
-    let c = V(0.293, 0.425, 0.071) * w.los.zw(0.84, 1.44);
-    for j in 0..7 {
-        let d = kreis(j as f32 * 2.39 + h * 22.);
-        let b = Y.kreuz(d) * (h * 0.144);
-        let a = p + d * (h * 0.183);
-        let e = a + Y * w.los.zw(h * 0.47, h) + d * w.los.zw(h * 0.19, h * 0.59);
-        let f = c * w.los.zw(0.76, 1.35);
-        w.flaeche(0.96, Pflanze, f, &[a - b, e, a + b]);
-        w.flaeche(0.96, Pflanze, f, &[a + b, e, a - b]);
+    let c = V(0.4, 0.5, 0.1) * w.los.zw(0.84, 1.3);
+    if !w.nah {
+        for j in 0..7 {
+            let d = kreis(j as f32 * 2.39 + h * 22.);
+            let b = Y.kreuz(d) * (h * 0.144);
+            let a = p + d * (h * 0.183);
+            let e = a + Y * w.los.zw(h * 0.47, h) + d * w.los.zw(h * 0.19, h * 0.59);
+            let f = c * w.los.zw(0.76, 1.35);
+            w.flaeche(0.96, Pflanze, f, &[a - b, e, a + b]);
+            w.flaeche(0.96, Pflanze, f, &[a + b, e, a - b]);
+        }
+        return;
     }
+    // Slender blades that bend over, lit like the turf around them, bright at the tips.
+    let danach = {
+        // Whatever is built afterwards draws the same lots as from afar.
+        let mut los = w.los;
+        (0..21).for_each(|_| _ = los.zw(0., 1.));
+        los
+    };
+    let n = if h > 0.3 { 7 } else { 10 };
+    for j in 0..n {
+        let d = kreis(j as f32 * 2.39 + h * 22.);
+        let quer = Y.kreuz(d) * (h * 0.06);
+        let a = p + d * (h * 0.2 * (j as f32 / n as f32));
+        let (hoch, weit) = (w.los.zw(h * 0.5, h), w.los.zw(h * 0.15, h * 0.75));
+        let m = a + Y * (hoch * 0.62) + d * (weit * 0.38);
+        let e = a + Y * hoch + d * weit;
+        let f = c * w.los.zw(0.8, 1.25);
+        for (l, r) in [(quer, quer * -1.), (quer * -1., quer)] {
+            // Both sides look half to the sky.
+            let n = |a: V, b: V, c: V| [((b - a).kreuz(c - a).eins() + Y * 0.5).eins(); 4];
+            w.gebogen(0.96, Pflanze, f * 0.72, &[a + l, m + l * 0.8, m + r * 0.8, a + r], &n(a + l, m + l * 0.8, m + r * 0.8), 0.);
+            w.gebogen(0.96, Pflanze, V(f.0 * 1.3, f.1 * 1.18, f.2 * 1.1), &[m + l * 0.8, e, m + r * 0.8], &n(m + l * 0.8, e, m + r * 0.8), 0.);
+        }
+    }
+    w.los = danach;
 }
 
 pub fn fleck(w: &mut Werk, p: V, x: V, z: V, c: V) {
@@ -376,7 +403,7 @@ fn linde(w: &mut Werk, p: V) {
 
 /// The town scales. They are right, more or less.
 fn waage(w: &mut Werk, p: V) {
-    let messing = GOLD * 0.8;
+    let messing = V(0.98, 0.5, 0.11);
     w.block(0.126, Erde, WERKSTEIN * 0.9, p + Y * 0.118, V(0.609, 0.236, 0.571));
     w.pfahl(0.317, p + Y * 0.227, 1.969, 0.179);
     let m = p + V(0., 1.978, 0.171);
@@ -386,14 +413,27 @@ fn waage(w: &mut Werk, p: V) {
         w.rund(0.55, Eisen, messing, m + Z * 0.102, m + Z * 0.152, 0.091);
         w.brett(0.551, METALL, m + Z * 0.133, m + Z * 0.133 - Y * 0.349, 0.029);
         w.block(0.36, Balken, HOLZ, p + Y * 2.222, V(0.262, 0.104, 0.27));
-        w.kranz(0.369, Eisen, messing, p, &[(0.104, 2.273), (0.123, 2.347), (0., 2.501)], 8);
+        w.kranz(0.369, Eisen, messing, p, &[(0.06, 2.27), (0.075, 2.29), (0.05, 2.315), (0.09, 2.35), (0.105, 2.39), (0.085, 2.435), (0.035, 2.47), (0.016, 2.53), (0., 2.55)], 16);
     }
     for r in [-1., 1.] {
         let a = m + X * (r * 0.902);
         let b = a - Y * 0.765;
-        w.kranz(0.712, Eisen, messing, b, &[(0., -0.147), (0.319, -0.05), (0.352, 0.), (0.316, 0.), (0., -0.114)], if w.nah { 10 } else { 5 });
+        if !w.nah {
+            w.kranz(0.712, Eisen, messing, b, &[(0., -0.12), (0.3, -0.03), (0.3, 0.), (0., -0.09)], 5);
+            w.brett(0.651, METALL, a, b, 0.03);
+            continue;
+        }
+        // A beaten bowl with a rolled rim, on three chains.
+        w.kranz(0.712, Eisen, messing, b, &[(0., -0.12), (0.13, -0.108), (0.23, -0.07), (0.292, -0.012), (0.31, 0.004), (0.3, 0.016), (0.282, 0.004)], 20);
+        w.kranz(0.712, Eisen, messing * 0.8, b, &[(0.282, 0.004), (0.22, -0.056), (0.12, -0.092), (0., -0.102)], 20);
+        w.rund(0.64, Eisen, METALL * 1.6, a - Z * 0.02, a + Z * 0.02, 0.03);
         for j in 0..3 {
-            w.brett(0.651, METALL, a, b + kreis(TAU * j as f32 / 3.) * 0.337, 0.021);
+            let (von, nach) = (a - Y * 0.03, b + kreis(TAU * j as f32 / 3.) * 0.296);
+            for k in 0..13 {
+                let t = |k: i32| von + (nach - von) * (k as f32 / 13.);
+                let glied = kreis(TAU * j as f32 / 3. + if k % 2 == 0 { 0. } else { PI / 2. }) * 0.013;
+                w.balken(0.651, Eisen, METALL * 2.2, t(k) + glied * 0.4, t(k + 1) + glied * 0.4, 0.012, 0.012);
+            }
         }
     }
 }

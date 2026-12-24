@@ -52,6 +52,8 @@ const GRUEN: Color = Color::from_rgba(0.62, 0.95, 0.42, 0.85);
 const ROT: Color = Color::from_rgba(0.95, 0.32, 0.2, 0.85);
 /// Gold vanishes on sand.
 const BERNSTEIN: Color = Color::from_rgba(1., 0.5, 0.03, 0.95);
+/// Deeper than gold, so that it still glows on a sunlit meadow.
+const GLUT: Color = Color::from_rgba(1., 0.56, 0.07, 1.);
 const GOLD: Color = Color::from_rgba(1., 0.8, 0.36, 0.9);
 
 struct Teile {
@@ -595,7 +597,7 @@ impl INode3D for Spiel {
         t.leute.umreisse(if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
         drop(p);
         let p = profil::teil("Tiere");
-        t.tiere.zeige(&self.welt, &feld, tempo, dt, &mut t.leute.schlaege);
+        t.tiere.zeige(&self.welt, &t.haeuser, &feld, tempo, dt, &mut t.leute.schlaege);
         drop(p);
         let p = profil::teil("Wirkung");
         // A tree that has just hit the ground.
@@ -612,7 +614,7 @@ impl INode3D for Spiel {
         drop(p);
         let p = profil::teil("Aufbau");
         t.aufbau.zeige(&self.welt, &t.haeuser, abend, tempo, dt);
-        t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt);
+        t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt, dt * tempo);
         drop(p);
         let p = profil::teil("Höfe");
         let regen = t.natur.wetter().regen;
@@ -2049,7 +2051,7 @@ impl Spiel {
             Modus::Bau(a) => {
                 let mass = a.plan().mass;
                 for (o, d) in &self.plaetze {
-                    t.zeichen.platz(welt, *o, *d, mass, hell(GOLD));
+                    t.zeichen.platz(welt, *o, *d, mass, hell(GLUT), if a.anbau() { 0.8 } else { 2.6 });
                 }
                 if let Some(o) = self.gedrueckt.or(unter) {
                     let p = profil::teil("Zeichen Hand");
@@ -2130,7 +2132,7 @@ impl Spiel {
                 let (braucht, macht) = rat::kette(b, w);
                 if braucht || macht {
                     let f = if macht { GOLD } else { Color::from_rgb(0.4, 0.72, 1.) };
-                    t.zeichen.platz(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.2), Color { a: matt, ..f });
+                    t.zeichen.platz(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.2), Color { a: matt, ..f }, 1.2);
                 }
             }
         }
@@ -2429,6 +2431,9 @@ impl Spiel {
             let jahr = tag * regeln::JAHRESZEIT as f64 * 4.;
             let ziel = tag * (z(1) as f64 * regeln::JAHRESZEIT as f64 + z(3) as f64 + z(2) as f64 / 24.);
             self.welt.zeit = (self.welt.zeit / jahr).floor() * jahr + jahr + ziel;
+            if let Some(t) = &mut self.teile {
+                t.leute.neu_ankleiden();
+            }
             return;
         }
         // regen: forward to the next hour with heavy rain.
