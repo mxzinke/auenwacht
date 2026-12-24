@@ -23,12 +23,12 @@ void fragment() {
             c=mix(c,vec3(.80,.60,.58)*(.55+.9*w),bluete*blume*.85);
         }
         if (apfel>0.) {
-            // Three apples to a card, round and with a light cheek.
-            for (int i=0;i<3;i++) {
+            // Two apples to a card, round and with a light cheek.
+            for (int i=0;i<2;i++) {
                 float w=float(i)*2.1+floor(COLOR.g*400.);
-                vec2 e=fract(UV*4.)-.5-vec2(sin(w),cos(w))*.24;
-                float r=length(e)/.060;
-                if (r<1. && f.a>.3) c=mix(vec3(.20,.24,.04),vec3(.52,.055,.028),apfel-1.)*(1.25-.75*r);
+                vec2 e=fract(UV*4.)-.5-vec2(sin(w),cos(w))*.22;
+                float r=length(e)/.050;
+                if (r<1. && f.a>.3) c=mix(vec3(.20,.24,.04),vec3(.40,.050,.026),apfel-1.)*(1.25-.75*r);
             }
         }
         a=f.a;

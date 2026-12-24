@@ -79,7 +79,7 @@ void vertex() {
         float mulde=1.-.52*smoothstep(1.38,4.,boden);
         float abend=smoothstep(.01,.49,-sonnenlicht.x);
         vec3 streu=mix(vec3(.50,.72,.93),vec3(1.,.72,.44),sonne);
-        farbe=vec4(mix(streu,vec3(1.08,.64,.27),abend),.17*tau*ferne*mulde*(.65+.35*k));
+        farbe=vec4(mix(streu,vec3(1.,.70,.46),abend),.135*tau*ferne*mulde*(.65+.35*k));
     }
     seehoehe=p.y-boden+.34;
     POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(p,1.);

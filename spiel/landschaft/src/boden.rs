@@ -492,6 +492,7 @@ fn rinnen(land: &Land, daten: &mut [u8]) {
     let mut ordnung: Vec<_> = (0..N * N).collect();
     ordnung.sort_unstable_by(|&a, &b| hoehe[b].total_cmp(&hoehe[a]));
     let mut wasser = vec![0u32; N * N];
+    let mut bett = vec![0f32; N * N];
     for i in ordnung {
         if i < N || i >= N * N - N || i % N == 0 || i % N == N - 1 || hoehe[i] < 1.1 {
             continue;
@@ -504,11 +505,13 @@ fn rinnen(land: &Land, daten: &mut [u8]) {
         }
         let nachbarn = [i - N - 1, i - N, i - N + 1, i - 1, i + 1, i + N - 1, i + N, i + N + 1];
         let j = nachbarn.into_iter().min_by(|&a, &b| hoehe[a].total_cmp(&hoehe[b])).unwrap();
+        // A spring widens step by step, no brook begins at full breadth.
+        bett[i] = ((wasser[i] as f32 - 34.) * 2.).clamp(0., bett[i] + 13.).min(172.);
         if hoehe[j] < hoehe[i] {
             wasser[j] += wasser[i];
+            bett[j] = bett[j].max(bett[i]);
         }
-        let staerke = ((wasser[i] as f32 - 34.) * 2.).clamp(0., 172.) as u8;
-        daten[i * 4 + 3] = staerke;
+        daten[i * 4 + 3] = bett[i] as u8;
     }
 }
 

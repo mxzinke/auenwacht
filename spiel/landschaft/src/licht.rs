@@ -180,7 +180,7 @@ impl Licht {
         luft.set_ambient_light_color(farbe(licht));
         self.streulicht = licht;
         luft.set_ambient_light_energy(1.);
-        let blau = v(0.034, 0.055, 0.130).lerp(v(0.56, 0.66, 0.70).lerp(v(0.98, 0.52, 0.27), warm * (0.77 - 0.35 * morgen)), tag);
+        let blau = v(0.034, 0.055, 0.130).lerp(v(0.50, 0.65, 0.78).lerp(v(0.98, 0.52, 0.27), warm * (0.77 - 0.35 * morgen)), tag);
         luft.set_bg_color(farbe(blau));
         let abend = warm * (1. - morgen) * tag * (1. - winter);
         luft.set_fog_light_color(farbe(blau.lerp(v(0.45, 0.511, 0.55), abend)));
@@ -188,10 +188,11 @@ impl Licht {
         let dunst = morgen * stufe(-0.65, 0.05, rand) * stufe(2.85, 0., rand);
         // Mist lies in the valley: whoever looks from above sees through it.
         let drueber = hoehe.clamp(0., 90.) * (w.nebel * 1.5 + dunst * 0.5);
-        luft.set_fog_depth_begin(80. + 13. * abend - 72. * w.nebel - 12. * dunst + drueber * 0.53);
-        luft.set_fog_depth_end(430. - 40. * abend - 270. * w.nebel - 30. * dunst + drueber * 1.6);
+        luft.set_fog_depth_begin(96. + 13. * abend - 72. * w.nebel - 12. * dunst + drueber * 0.53);
+        luft.set_fog_depth_end(560. - 40. * abend - 270. * w.nebel - 30. * dunst + drueber * 1.6);
         luft.set_fog_depth_curve(1.05 - w.nebel * 0.30);
         luft.set_fog_density(0.88);
+        luft.set_fog_sky_affect(0.25 + 0.7 * w.nebel);
     }
 }
 

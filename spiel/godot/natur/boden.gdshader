@@ -110,7 +110,7 @@ void fragment(){
             // The outer stones sink into the grass one after the other.
             float liegt=smoothstep(.40,.60,weg.g+rand*.07+(platte.a-.62)*.42);
             float fuge=1.-smoothstep(.28,.62,platte.a);
-            vec3 stein=platte.rgb*vec3(.80,.80,.82)*(.92+.24*(fleck.g-.5));
+            vec3 stein=platte.rgb*vec3(.68,.68,.70)*(.92+.24*(fleck.g-.5));
             c=mix(c,mix(stein,mix(staub,gruen*.85,smoothstep(.42,.6,korn.g)),fuge*.85),liegt);
             trampel=max(trampel,liegt);
         }
@@ -129,7 +129,9 @@ void fragment(){
         float a=textureGrad(wellen,UV*.33-hang*zeit,du*.33,dv*.33).b;
         float b=textureGrad(wellen,UV*.33-hang*fract(zeit+.5),du*.33,dv*.33).b;
         float glanz=mix(a,b,abs(2.*zeit-1.));
-        c=mix(c,vec3(.045,.125,.120)*(.6+glanz)+.40*smoothstep(.62,.80,glanz),bach*.86);
+        float tief=smoothstep(.80,1.,bett+rand*.10);
+        vec3 strom=mix(c*vec3(.55,.68,.62),vec3(.050,.135,.140),.45+.45*tief)*(.80+.55*glanz);
+        c=mix(c,strom+.20*smoothstep(.70,.92,glanz)*(.4+.6*steil*4.),bach*.94);
     }
     float gehalt = max(ader.x,ader.y);
     if(gehalt>.01){
