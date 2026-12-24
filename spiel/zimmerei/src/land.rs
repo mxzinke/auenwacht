@@ -264,7 +264,9 @@ pub fn turm(w: &mut Werk, bau: &mut Bau, stein: bool) {
     }
     for i in 0..8 {
         let d = ecke(i);
-        w.brett(0.36, EICHE, d * 0.4 + Y * 5.86, d * (weit + 0.13) + Y * 5.86, 0.2);
+        if w.nah || i % 2 == 0 {
+            w.brett(0.36, EICHE, d * 0.4 + Y * 5.86, d * (weit + 0.13) + Y * 5.86, 0.2);
+        }
         if stein && (w.nah || i % 2 == 0) {
             w.brett(0.355, EICHE, d * 1.9 + Y * 4.62, d * (weit - 0.12) + Y * 5.8, 0.18);
         }

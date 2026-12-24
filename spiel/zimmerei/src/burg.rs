@@ -303,7 +303,7 @@ fn wehrgang(w: &mut Werk, h: f32, innen: f32, n: usize, spanne: f32) {
     }
     for j in 0..n {
         let a = OFFEN + spanne * (j as f32 + 0.5) / n as f32;
-        let (d, e) = (radial(OFFEN + spanne * j as f32 / n as f32), radial(OFFEN + spanne * (j + 1) as f32 / n as f32));
+        let d = radial(OFFEN + spanne * j as f32 / n as f32);
         let m = radial(a);
         let c = HOLZ * w.los.zw(0.62, 0.86);
         // Boards lie across, one shade each.
@@ -315,7 +315,8 @@ fn wehrgang(w: &mut Werk, h: f32, innen: f32, n: usize, spanne: f32) {
         }
         w.brett(0.338, EICHE, m * innen + Y * (y - 1.05), m * (rand + 0.07) + Y * (y - 0.04), 0.15);
         w.pfahl(0.405, m * (innen - 1.102) + Y * (y - 0.05), 0.995, 0.106);
-        for q in [0.89, 0.46] {
+        let e = radial(OFFEN + spanne * (j + 2) as f32 / n as f32);
+        for q in if j % 2 == 0 { &[0.89, 0.46][..] } else { &[] } {
             w.brett(0.411, c, d * (innen - 1.09) + Y * (y + q), e * (innen - 1.09) + Y * (y + q), 0.09);
         }
     }
@@ -324,7 +325,7 @@ fn wehrgang(w: &mut Werk, h: f32, innen: f32, n: usize, spanne: f32) {
 /// Boards and a tiled roof over a stretch of the walk.
 fn hurdendach(w: &mut Werk, h: f32, innen: f32, vor: f32, von: f32, bis: f32) {
     let (traufe, first) = (h + 1.62, h + 2.62);
-    let n = if w.nah { 9 } else { 4 };
+    let n = if w.nah { 7 } else { 4 };
     let band = |w: &mut Werk, f, s, c, profil: &[(f32, f32)]| ringwand(w, (f, f), s, c, X * 0., profil, von, bis, n);
     band(w, 0.47, Balken, EICHE, &[(vor + 0.1, h + 0.28), (vor + 0.1, h + 0.42), (vor - 0.1, h + 0.42)]);
     band(w, 0.62, Brett, HOLZ * 0.86, &[(vor + 0.03, h + 0.4), (vor + 0.03, traufe)]);
@@ -345,8 +346,8 @@ fn hurdendach(w: &mut Werk, h: f32, innen: f32, vor: f32, von: f32, bis: f32) {
                 let (r, y) = kurve(r, t);
                 d * r + Y * (y - 0.13)
             };
-            for k in 0..3 {
-                w.brett(0.5, EICHE, p(0.06 + 0.3 * k as f32), p(0.36 + 0.3 * k as f32), 0.1);
+            for (u, o) in [(0.05, 0.42), (0.42, 0.96)] {
+                w.brett(0.5, EICHE, p(u), p(o), 0.1);
             }
         }
         w.brett(0.49, EICHE, d * rand + Y * (traufe - 0.05), d * vor + Y * (traufe - 0.05), 0.12);

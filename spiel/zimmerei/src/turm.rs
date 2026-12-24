@@ -205,8 +205,8 @@ pub fn haut(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, m: V, kurve: &dyn Fn(f3
                 farben[x][..3].iter_mut().for_each(|x| *x *= 0.6);
             }
             let dick = kreis((u + v) * 0.5) * (aus.0 * 0.062) + Y * (aus.1 * 0.062);
-            // The small roofs only show the lower edge of a tile.
-            for q in rand.windows(2).skip(if mass < 0.42 { 1 } else { 0 }).step_by(if mass < 0.42 { 2 } else { 1 }) {
+            // Only the lower edge of a tile can be told from below.
+            for q in rand.windows(2).skip(1).step_by(2) {
                 w.flaeche(zeit, s, farbe * 0.42, &[q[0], q[0] - dick, q[1] - dick, q[1]]);
             }
         }
@@ -231,13 +231,13 @@ fn sparren(w: &mut Werk, m: V, r: f32, h: f32, bis: f32) {
     if !w.nah || r < 1.2 {
         return;
     }
-    for i in 0..8 {
-        let d = kreis(TAU * (i as f32 + 0.5) / 8.);
+    for i in 0..6 {
+        let d = kreis(TAU * (i as f32 + 0.5) / 6.);
         let p = |k: i32| {
-            let (a, y) = schwung(bis * k as f32 / 3.);
+            let (a, y) = schwung(bis * [0., 0.36, 1.][k as usize]);
             m + d * (r * a - 0.16).max(0.03) + Y * (h * y - 0.02)
         };
-        for k in 0..3 {
+        for k in 0..2 {
             w.brett(0.525, HOLZ * 0.75, p(k), p(k + 1), 0.09);
         }
     }
@@ -366,11 +366,20 @@ pub fn fenster(w: &mut Werk, p: V, b: f32, h: f32, rahmen: V) {
         w.flaeche(0.944, Balken, rahmen * 0.8, &[m + a * (r + breit) + z, m + a * (r + breit) - Z * 0.02, m + b * (r + breit) - Z * 0.02, m + b * (r + breit) + z]);
     }
     for j in [-1., 1.] {
-        w.block(0.943, Balken, rahmen, p + V(j * (r + 0.042), hoch * 0.5, 0.03), V(0.085, hoch, 0.09));
+        stiel(w, 0.943, rahmen, p + V(j * (r + 0.042), hoch * 0.5, 0.03), V(0.085, hoch, 0.09));
     }
     w.block(0.945, Balken, rahmen, p + V(0., -0.03, 0.05), V(b + 0.26, 0.075, 0.17));
     w.tafel(0.948, Balken, rahmen * 0.75, p + V(0., (h - 0.02) * 0.5, 0.032), Y * ((h - 0.02) * 0.5), -X * 0.022);
     w.tafel(0.948, Balken, rahmen * 0.75, p + V(0., hoch, 0.033), X * r, Y * 0.022);
+}
+
+/// An upright let into a wall: only its front and flanks.
+fn stiel(w: &mut Werk, f: f32, c: V, m: V, d: V) {
+    let p = |x: f32, y: f32, z: f32| m + V(x * d.0 * 0.5, y * d.1 * 0.5, z * d.2 * 0.5);
+    w.flaeche(f, Balken, c, &[p(-1., -1., 1.), p(1., -1., 1.), p(1., 1., 1.), p(-1., 1., 1.)]);
+    for s in [-1., 1.] {
+        w.flaeche(f, Balken, c, &[p(s, -1., s), p(s, -1., -s), p(s, 1., -s), p(s, 1., s)]);
+    }
 }
 
 /// The room under the roof: `n` bays of timber and plaster, a window in every one or every other.
@@ -405,7 +414,7 @@ pub fn stube(w: &mut Werk, m: V, r: f32, h: f32, n: usize, jedes: usize, rahmen:
         });
         if w.nah {
             let c = rahmen * w.los.zw(0.9, 1.1);
-            rundum(w, m, mitte + PI / n as f32, r - 0.03, |w| w.block(0.465, Balken, c, Y * (h * 0.5 + 0.05), V(0.16, h - 0.1, 0.17)));
+            rundum(w, m, mitte + PI / n as f32, r - 0.03, |w| stiel(w, 0.465, c, Y * (h * 0.5 + 0.05), V(0.16, h - 0.1, 0.17)));
         }
     }
     if w.nah {
