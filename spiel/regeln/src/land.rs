@@ -112,7 +112,14 @@ pub const TAELER: [Tal; 3] = [
             ("Moorwiese", [-30., 92.], 50, "guter Ackerboden"),
             ("Hohe Wacht", [-60., -100.], 0, "Silber, sagt man"),
         ],
-        adern: &[([-38., -56.], Eisen, 60), ([52., -92.], Eisen, 160), ([30., -104.], Kohle, 200), ([64., -76.], Kohle, 120), ([-74., -96.], Eisen, 140), ([-98., -40.], Kohle, 90)],
+        adern: &[
+            ([-38., -56.], Eisen, 60),
+            ([52., -92.], Eisen, 160),
+            ([30., -104.], Kohle, 200),
+            ([64., -76.], Kohle, 120),
+            ([-74., -96.], Eisen, 140),
+            ([-98., -40.], Kohle, 90),
+        ],
     },
     // Wide fields between two ponds. Bread is easy, wood and iron are not.
     Tal {
@@ -132,7 +139,14 @@ pub const TAELER: [Tal; 3] = [
             ("Goldäcker", [26., 100.], 65, "guter Ackerboden"),
             ("Galgenhöhe", [52., -102.], 0, "Kohle, sagt man"),
         ],
-        adern: &[([44., -54.], Kohle, 50), ([-60., -88.], Eisen, 180), ([-36., -106.], Kohle, 120), ([-84., -70.], Eisen, 110), ([60., -92.], Kohle, 240), ([98., -56.], Eisen, 70)],
+        adern: &[
+            ([44., -54.], Kohle, 50),
+            ([-60., -88.], Eisen, 180),
+            ([-36., -106.], Kohle, 120),
+            ([-84., -70.], Eisen, 110),
+            ([60., -92.], Kohle, 240),
+            ([98., -56.], Eisen, 70),
+        ],
     },
     // A narrow valley under the rock. Ore everywhere, and hardly a field that deserves the name.
     Tal {
@@ -152,7 +166,15 @@ pub const TAELER: [Tal; 3] = [
             ("Sonnenleite", [104., 24.], 60, "Weide und Wald"),
             ("Teufelskanzel", [58., -100.], 0, "Silber, sagt man"),
         ],
-        adern: &[([-40., -54.], Eisen, 80), ([-52., -22.], Kohle, 80), ([-70., -84.], Eisen, 260), ([-92., -58.], Kohle, 180), ([60., -88.], Eisen, 200), ([34., -104.], Kohle, 160), ([-100., 8.], Kohle, 90)],
+        adern: &[
+            ([-40., -54.], Eisen, 80),
+            ([-52., -22.], Kohle, 80),
+            ([-70., -84.], Eisen, 260),
+            ([-92., -58.], Kohle, 180),
+            ([60., -88.], Eisen, 200),
+            ([34., -104.], Kohle, 160),
+            ([-100., 8.], Kohle, 90),
+        ],
     },
 ];
 impl Tal {

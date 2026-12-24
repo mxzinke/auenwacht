@@ -20,7 +20,7 @@ impl Rang {
         ["Weiler", "Hofdorf", "Dorf", "Marktflecken", "Stadt"][self as usize]
     }
     /// How far down the row of trades this rank reaches.
-    fn reicht(self) -> usize {
+    pub fn reicht(self) -> usize {
         [7, 18, 24, 32, 32][self as usize]
     }
 }
@@ -195,7 +195,11 @@ impl Welt {
                 Some((1.5, Anliegen::Tuch))
             } else if kopf >= 40 && h.bier <= 0. && self.erlaubt(Taverne) {
                 Some((1.3, Anliegen::Bier))
-            } else if self.geschichte.letzter_ueberfall > 0 && self.tag() - self.geschichte.letzter_ueberfall < 4 && self.erlaubt(Wachturm) && !self.bauten.iter().any(|b| b.art == Wachturm) {
+            } else if self.geschichte.letzter_ueberfall > 0
+                && self.tag() - self.geschichte.letzter_ueberfall < 4
+                && self.erlaubt(Wachturm)
+                && !self.bauten.iter().any(|b| b.art == Wachturm)
+            {
                 Some((2., Anliegen::Wache))
             } else {
                 speise.map(|w| (1., Anliegen::Speise(w)))

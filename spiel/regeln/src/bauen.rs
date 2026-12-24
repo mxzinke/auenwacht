@@ -685,6 +685,10 @@ impl Welt {
                 _ => 30,
             }
     }
+    /// No load is on its way, on the ground or available in a store.
+    pub fn baustoff_fehlt(&self, b: &Bau) -> bool {
+        matches!(self.lage(b.id), Lage::WartetBau(x) if self.kommt(b.id, x) == 0 && self.quelle(b.ort, x, 1, Some(b.id)).is_none())
+    }
     pub fn lage(&self, id: u32) -> Lage {
         let Some(b) = self.bau(id) else { return Lage::Ruht };
         if !b.fertig() {
