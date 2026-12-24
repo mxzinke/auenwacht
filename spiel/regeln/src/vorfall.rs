@@ -563,7 +563,7 @@ impl Welt {
                 self.ausgang(v.was, v.name, taler, v.ort);
                 // The pot comes out of the ground, whoever gets it.
                 let danach = if k == 0 { Haltung::Verbeugen } else { Haltung::Jubeln };
-                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Staunen, 2.5, Wirkung::Nichts), Tun::Tu(danach, 2.4, Wirkung::Nichts)]);
+                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Heben, 1.2, Wirkung::Nichts), Tun::Tu(danach, 2.4, Wirkung::Nichts)]);
             }
             (Sache::Wette, 2) => self.ende(),
             (Sache::Wette, _) => {
