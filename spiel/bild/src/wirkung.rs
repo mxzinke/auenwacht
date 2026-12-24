@@ -163,11 +163,11 @@ impl Wirkung {
             match s.was {
                 // Chips fly back at the one who strikes.
                 "axt" => self.wirf("span", vor(0.95, 0.75), s.blick + PI),
-                "spalten" => self.wirf("span", vor(0.8, 0.5), s.blick),
-                "saege" => self.wirf("staub", vor(0.7, 0.6), s.blick),
-                "amboss" => self.wirf("funke", vor(0.75, 0.9), s.blick),
+                "spalten" => self.wirf("span", vor(1.055, 0.641), s.blick),
+                "saege" => self.wirf("staub", vor(0.68, 0.906), s.blick),
+                "amboss" => self.wirf("funke", vor(1., 0.749), s.blick),
                 "spaten" => self.wirf("erde", vor(0.7, 0.1), s.blick),
-                "eimer" => self.wirf("wasser", vor(0.7, 0.85), s.blick),
+                "eimer" => self.wirf("wasser", vor(1.1, 0.85), s.blick),
                 "saat" => self.wirf("saat", vor(0.5, 1.05), s.blick),
                 "besen" => self.wirf("staub", vor(0.8, 0.1), s.blick),
                 "schild" => self.wirf("funke", vor(0.55, 1.25), s.blick),

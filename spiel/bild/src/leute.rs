@@ -453,13 +453,15 @@ impl Leute {
                         a.set_loop_mode(if c.schleife { LoopMode::LINEAR } else { LoopMode::NONE });
                         let weich = if f.clip.is_empty() { 0. } else { 0.28 };
                         f.spieler.play_ex().name(&clip).custom_blend(weich).done();
-                        if c.schleife && c.tempo <= 0. {
+                        if m.haltung == Haltung::Faellen {
+                            f.spieler.seek((m.seit % c.dauer) as f64);
+                        } else if c.schleife && c.tempo <= 0. {
                             f.spieler.seek((m.id * 37 % 100) as f64 / 100. * c.dauer as f64 * 0.3);
                         }
                     }
                 }
                 f.clip = clip;
-                f.seit = 0.;
+                f.seit = if m.haltung == Haltung::Faellen { m.seit } else { 0. };
                 // An arrow has no windup: the body answers at once.
                 if m.haltung == Haltung::Getroffen && m.gegner.is_none() {
                     f.seit = 0.5;
@@ -471,7 +473,7 @@ impl Leute {
                 1.
             } else if c.tempo > 0. && m.tempo > 0. {
                 m.tempo / c.tempo
-            } else if m.gegner.is_some() || matches!(m.haltung, Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen | Haltung::Schuss) {
+            } else if m.gegner.is_some() || matches!(m.haltung, Haltung::Faellen | Haltung::Fang | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen | Haltung::Schuss) {
                 // Two bodies meet to the millimetre only in the same time.
                 1.
             } else {
@@ -630,7 +632,13 @@ fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) 
         _ => -2,
     };
     // One place after the other.
-    let naechster = if g.platz < soll { g.platz + 1 } else if g.platz > soll { g.platz - 1 } else { g.platz };
+    let naechster = if g.platz < soll {
+        g.platz + 1
+    } else if g.platz > soll {
+        g.platz - 1
+    } else {
+        g.platz
+    };
     let ziel = match naechster {
         -2 => fuss,
         -1 => traufe,
@@ -649,7 +657,13 @@ fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) 
     let flach = plaetze[naechster.clamp(0, plaetze.len() as i32 - 1) as usize];
     g.blick = if leiter { grund } else { flach.1 };
     // The ladder leans by 72 degrees, the work on the roof was made for 45.
-    let neigt = if leiter { 0. } else if steht && m.haltung == Haltung::Decken { 45f32.to_radians() - flach.2 } else { 72f32.to_radians() - flach.2 };
+    let neigt = if leiter {
+        0.
+    } else if steht && m.haltung == Haltung::Decken {
+        45f32.to_radians() - flach.2
+    } else {
+        72f32.to_radians() - flach.2
+    };
     f.neigt += (neigt - f.neigt).clamp(-1.8 * dt, 1.8 * dt);
     if steht { Oben::Steht } else { Oben::Klettert }
 }

@@ -242,7 +242,11 @@ impl Welt {
                                 m.ort = self.daneben(m.id, m.ort).unwrap_or(m.ort);
                             }
                         }
-                        match self.karte.suche(m.ort, z) {
+                        let direkt = self
+                            .bauten
+                            .iter()
+                            .any(|b| matches!(b.art, Fischer | Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle) && b.drin(m.ort, 1.) && b.drin(z, 1.));
+                        match if direkt { Some(vec![m.ort, z]) } else { self.karte.suche(m.ort, z) } {
                             Some(mut p) => {
                                 p.reverse();
                                 // The last step may lead under a roof or into a bed of cabbage.
@@ -574,6 +578,9 @@ impl Welt {
                 }
             }
             Wirkung::Baum(i) => {
+                if !self.land.baeume.get(i as usize).is_some_and(|b| self.fall_frei(b.ort, m.blick)) {
+                    return false;
+                }
                 let Some(b) = self.land.baeume.get_mut(i as usize).filter(|b| b.gefaellt.is_none()) else { return false };
                 b.gefaellt = Some(0.);
                 self.stuempfe.push(i as usize);
@@ -598,39 +605,34 @@ impl Welt {
                 for &(w, n) in ein {
                     b.lager[w] -= n;
                 }
-                for &(w, n) in aus {
-                    b.lager[w] += n;
-                }
                 for &(w, n) in ein {
                     self.verbrauche(w, n);
                 }
-                for &(w, n) in aus {
-                    self.mache(w, n);
-                }
+                let &[(w, n)] = aus else { unreachable!() };
+                self.ertrag(m, id, w, n);
             }
             Wirkung::Spalten(id) => {
                 let Some(b) = self.bau_mut(id).filter(|b| b.lager[Stamm] > 0) else { return false };
                 b.lager[Stamm] -= 1;
-                b.lager[Brennholz] += 4;
                 b.geschirr -= 0.015;
                 self.verbrauche(Stamm, 1);
-                self.mache(Brennholz, 4);
+                self.ertrag(m, id, Brennholz, 4);
             }
             Wirkung::Fang(id) => {
                 let eis = self.jahreszeit() == 3;
                 let n = if eis && self.zufall.zahl() < 0.45 { 0 } else { 1 };
                 if let Some(b) = self.bau_mut(id) {
-                    b.lager[Fisch] += n;
                     b.geschirr -= 0.01;
-                    self.mache(Fisch, n);
+                    if n > 0 {
+                        self.ertrag(m, id, Fisch, n);
+                    }
                 }
             }
             Wirkung::Brocken(id) => {
                 let Some(was) = self.brocken(id) else { return false };
                 let b = self.bau_mut(id).unwrap();
                 b.geschirr -= 0.015;
-                b.lager[was] += 1;
-                self.mache(was, 1);
+                self.ertrag(m, id, was, 1);
             }
             Wirkung::Setzling(ort) => {
                 let form = [0, 1, 2, 3, 4][self.zufall.unter(5)];
@@ -641,7 +643,7 @@ impl Welt {
                     self.land.baeume.push(crate::Baum { ort, form, dreh, wuchs: 0.25, gefaellt: None, sturz: 0. });
                 }
             }
-            Wirkung::Feld(id) => self.feldarbeit(id),
+            Wirkung::Feld(id) => self.feldarbeit(m, id),
             Wirkung::Schuerfen(a) => self.schuerfen(a),
             Wirkung::Rein(id) => m.drin = Some(id),
             Wirkung::Karre(f) => m.fuhre = f,
@@ -660,11 +662,14 @@ impl Welt {
     // Plans
 
     pub(crate) fn hole(&self, plan: &mut Plan, von: Stelle, ort: Ort, w: Ware, n: u16) {
-        plan.push_back(Tun::Geh(ort));
-        if let Stelle::Bau(id) = von {
-            if let Some(b) = self.bau(id) {
-                plan.push_back(Tun::Schau(b.ort));
-            }
+        if let Stelle::Bau(id) = von
+            && let Some(b) = self.bau(id)
+        {
+            let (o, z) = b.ausgabe(w).filter(|_| b.fertig()).unwrap_or((ort, b.ort));
+            plan.push_back(Tun::Geh(o));
+            plan.push_back(Tun::Schau(z));
+        } else {
+            plan.push_back(Tun::Geh(ort));
         }
         plan.push_back(Tun::Tu(Haltung::Heben, zeit_fuer(w), Wirkung::Nimm(von, w, n)));
     }
@@ -876,21 +881,23 @@ impl Welt {
                     self.bringe(p, id, w, n);
                     return true;
                 }
-                let (h, q) = match b.art {
-                    Saege => (Haltung::Saegen, [0., 0.2]),
-                    Schmiede => (Haltung::Schmieden, [0., 1.2]),
-                    Backstube | Salzerei => (Haltung::Kneten, [0.6, 1.]),
-                    _ => (Haltung::Kneten, [0., 1.]),
+                let h = match b.art {
+                    Saege => Haltung::Saegen,
+                    Schmiede => Haltung::Schmieden,
+                    _ => Haltung::Kneten,
                 };
-                let ort = if b.art.offen() { platz(q) } else { b.tuer() };
-                p.push_back(Tun::Geh(ort));
-                p.push_back(Tun::Schau(b.ort));
-                if b.art.offen() || b.art == Schmiede {
-                    p.push_back(Tun::Tu(h, dauer * zaeh, Wirkung::Rezept(id)));
+                if let Some((o, z)) = b.werk() {
+                    if !self.frei_fuer(m.id, o) {
+                        return false;
+                    }
+                    p.push_back(Tun::Geh(o));
+                    p.push_back(Tun::Schau(z));
                 } else {
+                    p.push_back(Tun::Geh(b.tuer()));
+                    p.push_back(Tun::Schau(b.ort));
                     p.push_back(Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)));
-                    p.push_back(Tun::Tu(h, dauer * zaeh, Wirkung::Rezept(id)));
                 }
+                p.push_back(Tun::Tu(h, dauer * zaeh, Wirkung::Rezept(id)));
             }
             Weise::Wald => {
                 let holz_fehlt = self.bestand(Brennholz) < self.ziel(Brennholz);
@@ -903,8 +910,12 @@ impl Welt {
                     }
                 }
                 if holz_fehlt && b.lager[Stamm] > 0 && b.frei() >= 4 && (kahl || m.id % 2 == 0 || b.lager[Stamm] > 1 || !stamm_fehlt) {
-                    p.push_back(Tun::Geh(platz([0.3, 0.6])));
-                    p.push_back(Tun::Schau(platz([0.3, -0.2])));
+                    let (o, z) = b.werk().unwrap();
+                    if !self.frei_fuer(m.id, o) {
+                        return false;
+                    }
+                    p.push_back(Tun::Geh(o));
+                    p.push_back(Tun::Schau(z));
                     p.push_back(Tun::Tu(Haltung::Hacken, 42. * zaeh, Wirkung::Spalten(id)));
                     return true;
                 }
@@ -920,12 +931,7 @@ impl Welt {
                     return true;
                 }
                 let Some(i) = self.naechster_baum(b.revier, m.ort) else { return false };
-                let t = &self.land.baeume[i];
-                let (d, ort) = (abstand(t.ort, m.ort).max(0.1), t.ort);
-                let seite = [ort[0] + (m.ort[0] - ort[0]) / d * 0.95, ort[1] + (m.ort[1] - ort[1]) / d * 0.95];
-                p.push_back(Tun::Geh(seite));
-                p.push_back(Tun::Schau(ort));
-                p.push_back(Tun::Tu(Haltung::Faellen, 26. * zaeh, Wirkung::Baum(i as u32)));
+                return self.faelle(m, i, 26. * zaeh, p);
             }
             Weise::Pflanzen => {
                 let ziel = self
@@ -953,16 +959,20 @@ impl Welt {
                 p.push_back(Tun::Tu(Haltung::Graben, 22. * zaeh, Wirkung::Setzling(ort)));
             }
             Weise::Angeln => {
-                let x = if m.id % 2 == 0 { -0.7 } else { 0.7 };
-                p.push_back(Tun::Geh(platz([x, 3.4])));
-                p.push_back(Tun::Schau(platz([x * 1.6, 12.])));
-                p.push_back(Tun::Tu(Haltung::Angeln, (66. + 14. * self.zufall.zahl()) * zaeh, Wirkung::Fang(id)));
+                let Some(x) = [-0.282, 0.62].into_iter().find(|&x| self.frei_fuer(m.id, platz([x, 3.151]))) else { return false };
+                p.push_back(Tun::Geh(platz([x, 3.151])));
+                p.push_back(Tun::Schau(platz([x, 12.])));
+                p.push_back(Tun::Tu(Haltung::Angeln, (66. + 14. * self.zufall.zahl()) * zaeh - 2.5, Wirkung::Nichts));
+                p.push_back(Tun::Tu(Haltung::Fang, 2.5, Wirkung::Fang(id)));
             }
             Weise::Bruch | Weise::Stollen => {
-                let q = if b.art == Stollen { [0., 1.] } else { [if m.id % 2 == 0 { -1.6 } else { 1.6 }, -1.] };
-                p.push_back(Tun::Geh(if b.art == Stollen { b.tuer() } else { platz(q) }));
-                p.push_back(Tun::Schau(platz([q[0], -4.])));
-                if b.art == Stollen {
+                if let Some((o, z)) = b.werk() {
+                    let Some(q) = [o, platz([-1.38, -0.913])].into_iter().find(|&a| self.frei_fuer(m.id, a)) else { return false };
+                    p.push_back(Tun::Geh(q));
+                    p.push_back(Tun::Schau(z));
+                } else {
+                    p.push_back(Tun::Geh(b.tuer()));
+                    p.push_back(Tun::Schau(b.ort));
                     p.push_back(Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)));
                 }
                 p.push_back(Tun::Tu(Haltung::Graben, if b.art == Stollen { 120. } else { 78. } * zaeh, Wirkung::Brocken(id)));
@@ -1020,11 +1030,10 @@ impl Welt {
                 if self.belegt(i as u32) {
                     continue;
                 }
-                let ort = self.land.baeume[i].ort;
-                p.push_back(Tun::Geh([ort[0] + 0.9, ort[1]]));
-                p.push_back(Tun::Schau(ort));
-                p.push_back(Tun::Tu(Haltung::Faellen, 24., Wirkung::Baum(i as u32)));
-                return true;
+                if self.faelle(m, i, 24., p) {
+                    return true;
+                }
+                continue;
             }
             let bauer = self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == b.id))).count();
             // Even a fraction of a stroke needs one builder to finish it.

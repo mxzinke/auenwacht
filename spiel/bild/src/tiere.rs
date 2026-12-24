@@ -258,7 +258,24 @@ impl Tiere {
                 t.knoten.set_visible(da);
                 if da && !t.clip.is_empty() { t.spieler.play() } else { t.spieler.pause() }
             }
-            self.lebe(t, welt, &leute, nacht, zeit, schlaege);
+            let schur = (t.sorte == Sorte::Schaf).then(|| welt.bau(t.heim)).flatten().filter(|b| b.reif > 0 && t.nr == u32::from(b.reif - 1) % 6);
+            if let Some(b) = schur {
+                let (_, ziel) = b.werk().unwrap();
+                let schert = welt.leute.iter().any(|m| m.arbeit == Some(t.heim) && m.haltung == Haltung::Scheren);
+                if schert || abstand(t.ort, ziel) < 0.14 || t.lage.is_none() {
+                    t.ort = ziel;
+                    t.blick = b.dreh + std::f32::consts::FRAC_PI_2;
+                    t.ziel = None;
+                    t.noch = 0.;
+                    let clip = if schert && t.spieler.has_animation("geschoren_werden") { "geschoren_werden" } else { "stehen" };
+                    self.stelle(t, clip);
+                } else {
+                    t.ziel = Some(ziel);
+                    self.lebe(t, welt, &leute, nacht, zeit, schlaege);
+                }
+            } else {
+                self.lebe(t, welt, &leute, nacht, zeit, schlaege);
+            }
             if !t.sichtbar {
                 continue;
             }
@@ -443,7 +460,9 @@ impl Tiere {
                         let m = b.art.plan().mass;
                         let p = b.welt([(self.z() - 0.5) * (m[0] - 2.2), (self.z() - 0.5) * (m[1] - 2.2)]);
                         // Nobody lies in the grass that is wanted, nobody crosses the way there.
-                        let eng = self.wolle.iter().filter(|w| w.0 == t.heim && w.1 != t.nr).any(|w| abstand(w.3, p) < 1.9 || neben(w.2, t.ort, p) < 1.3 && abstand(w.2, t.ort) > 1.3);
+                        let eng = neben(b.ort, t.ort, p) < 1.55 && abstand(t.ort, b.ort) > 1.55
+                            || abstand(p, b.ort) < 1.9
+                            || self.wolle.iter().filter(|w| w.0 == t.heim && w.1 != t.nr).any(|w| abstand(w.3, p) < 1.9 || neben(w.2, t.ort, p) < 1.3 && abstand(w.2, t.ort) > 1.3);
                         if eng {
                             t.noch = 0.6;
                         } else {

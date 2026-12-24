@@ -1,0 +1,102 @@
+//! Local coordinates in the same frame as the carpenter's models.
+use crate::leute::{Tun, Wirkung};
+use crate::welt::Stelle;
+use crate::{Art, Art::*, Bau, Haltung, Mensch, Ort, Ware, Ware::*, Welt, abstand};
+use std::collections::VecDeque;
+
+impl Art {
+    /// Feet and point of contact, in metres.
+    pub fn werkplatz(self) -> Option<(Ort, Ort)> {
+        Some(match self {
+            Holzfaeller => ([0.3, 0.6], [0.3, -0.455]),
+            Saege => ([0., 0.2], [0., -0.48]),
+            Schmiede => ([0., 1.2], [0., 0.2]),
+            Backstube => ([-1.11, 3.04], [-1.11, 2.33]),
+            Salzerei => ([0., -0.86], [0., -1.648]),
+            Braukeller => ([1.256, 1.39], [1.256, 0.693]),
+            Weide => ([0., 0.68], [0., 0.]),
+            Steinbruch => ([-2.292, 0.02], [-2.292, -0.913]),
+            _ => return None,
+        })
+    }
+}
+impl Bau {
+    pub fn werk(&self) -> Option<(Ort, Ort)> {
+        self.art.werkplatz().map(|(o, z)| (self.welt(o), self.welt(z)))
+    }
+    /// Where to put down the goods and where to collect them again.
+    pub fn ausgabe(&self, w: Ware) -> Option<(Ort, Ort)> {
+        let (q, z) = match (self.art, w) {
+            (Fischer, Fisch) => ([0.1, 2.32], [0.78, 2.32]),
+            (Weide, Wolle) => ([-3.74, -1.06], [-3.74, -1.778]),
+            (Acker, Korn) => ([0., 6.35], [0., 7.07]),
+            (Saege, Bretter) => ([1.28, -0.996], [0.58, -0.996]),
+            (Holzfaeller, Brennholz) => ([-0.86, -0.51], [-0.86, -1.23]),
+            (Schmiede, Werkzeug | Waffen) => ([-1.34, 2.68], [-1.34, 1.942]),
+            (Backstube, Brot) => ([-0.35, 3.04], [-0.35, 2.33]),
+            (Muehle, Mehl) => ([1.565, 3.71], [1.565, 2.981]),
+            (Salzerei, Salzfisch) => ([1., -0.9], [1., -1.648]),
+            (Braukeller, Bier) => ([0.55, 0.693], [1.256, 0.693]),
+            (Steinbruch, Stein) => ([-3.02, -0.913], [-2.292, -0.913]),
+            (Stollen, Eisen) => ([0.92, 1.946], [0., 1.946]),
+            (Stollen, Kohle) => ([-2.32, 2.85], [-2.32, 2.122]),
+            _ => return None,
+        };
+        Some((self.welt(q), self.welt(z)))
+    }
+}
+impl Welt {
+    pub(crate) fn ertrag(&mut self, m: &mut Mensch, id: u32, w: Ware, n: u16) {
+        let b = self.bau(id).unwrap();
+        let (o, z) = b.ausgabe(w).unwrap_or((b.tuer(), b.ort));
+        let hand = w.last().min(n);
+        self.mache(w, n);
+        m.traegt = Some((w, hand));
+        let mut p = VecDeque::new();
+        let ablegen = |n, p: &mut VecDeque<Tun>| {
+            p.push_back(Tun::Geh(o));
+            p.push_back(Tun::Schau(z));
+            p.push_back(Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Gib(Stelle::Bau(id), w, n)));
+        };
+        ablegen(hand, &mut p);
+        if n > hand {
+            // The rest waits at the workplace for the second trip.
+            self.lege_hin(m.ort, w, n - hand);
+            self.hole(&mut p, Stelle::Ding(self.dinge.last().unwrap().id), m.ort, w, n - hand);
+            ablegen(n - hand, &mut p);
+        }
+        self.reserviere(m, &mut p);
+        self.merke(&p, 1);
+        m.plan.extend(p);
+    }
+
+    /// The two axe contacts of the 3.4 s loop, rounded up to a simulation step.
+    pub(crate) fn faelle(&self, m: &Mensch, i: usize, dauer: f32, p: &mut VecDeque<Tun>) -> bool {
+        let o = self.land.baeume[i].ort;
+        let a = (o[0] - m.ort[0]).atan2(o[1] - m.ort[1]);
+        for k in 0..32 {
+            let w = a + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 32.;
+            let (s, c) = w.sin_cos();
+            let punkt = |r: f32| [o[0] + r * s, o[1] + r * c];
+            if !self.frei_fuer(m.id, punkt(-0.95)) || !self.fall_frei(o, w) {
+                continue;
+            }
+            let takt = (dauer / 3.4).floor() * 3.4;
+            let schlag = [1.14, 2.96, 4.54].into_iter().map(|t| takt + t).find(|&t| t >= dauer).unwrap();
+            p.push_back(Tun::Geh(punkt(-0.95)));
+            p.push_back(Tun::Schau(o));
+            p.push_back(Tun::Tu(Haltung::Faellen, schlag, Wirkung::Baum(i as u32)));
+            return true;
+        }
+        false
+    }
+    pub(crate) fn fall_frei(&self, o: Ort, w: f32) -> bool {
+        let (s, c) = w.sin_cos();
+        !self.bauten.iter().any(|b| {
+            b.fortschritt > 0.
+                && !matches!(b.art, Weg | Acker | Weide | Marktplatz)
+                && abstand(b.ort, o) < 28.
+                && (0..=20).any(|k| b.drin([o[0] + s * k as f32 * 0.5, o[1] + c * k as f32 * 0.5], 0.35))
+        })
+    }
+}
