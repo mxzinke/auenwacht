@@ -27,6 +27,21 @@ fn uhr(welche: usize) -> f64 {
 pub fn faden() -> f64 {
     uhr(0)
 }
+thread_local! {
+    /// When this picture began, how many pictures in a row put work off, and whether this one did.
+    static BILD: std::cell::Cell<(f64, u32, bool)> = const { std::cell::Cell::new((0., 0, false)) };
+}
+/// So much of our own work, and the rest of what can wait does wait: milliseconds of a picture.
+const GENUG: f64 = 5.;
+/// Has this picture worked enough? Whatever could as well come in the next one asks here first. It never waits for long.
+pub fn genug() -> bool {
+    let (seit, reihe, _) = BILD.get();
+    let ja = reihe < 8 && faden() - seit > GENUG;
+    if ja {
+        BILD.set((seit, reihe, true));
+    }
+    ja
+}
 #[derive(Default)]
 struct Lauf {
     name: String,
@@ -84,6 +99,8 @@ pub fn beginne(name: &str, bilder: usize) {
 }
 /// At the start of every picture: closes the one before.
 pub fn bild() {
+    let (_, reihe, wartet) = BILD.get();
+    BILD.set((faden(), if wartet { reihe + 1 } else { 0 }, false));
     let fertig = LAUF.with_borrow_mut(|lauf| {
         let Some(l) = lauf else { return None };
         l.stueck("Godot: Szene davor");

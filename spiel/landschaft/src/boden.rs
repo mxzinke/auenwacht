@@ -79,6 +79,9 @@ pub struct Boden {
     neu: bool,
     /// Pictures so far, as long as it matters.
     gezeigt: u8,
+    garten_neu: Option<Vec<u8>>,
+    /// The snow drifts while they grow: how many houses are done.
+    wehenbau: Option<(usize, Netz)>,
     grund: Gd<ImageTexture>,
     /// The next map of the yards and beds, and what it shall show after that.
     grundmaler: Option<mpsc::Receiver<Vec<u8>>>,
@@ -115,6 +118,8 @@ impl Boden {
             pulver: stoff("pulver", &["windbild"]),
             neu: true,
             gezeigt: 0,
+            garten_neu: None,
+            wehenbau: None,
             erze: ImageTexture::create_from_image(&bild(N, &daten)).unwrap(),
             gestalt: land.gestalt,
             hoehe: land.hoehe.clone(),
@@ -257,21 +262,32 @@ impl Boden {
             self.bauten.extend(haeuser(welt));
             self.neu = true;
         }
-        if self.neu && schnee > 0. {
-            let mut n = Netz::default();
-            let mut da = false;
-            for &(_, art, ort, dreh) in &self.bauten {
+        if self.neu {
+            self.wehenbau = Some((0, Netz::default()));
+            self.neu = false;
+        }
+        // The drifts at walls and fences, a few in every picture.
+        if schnee > 0.
+            && let Some((i, n)) = &mut self.wehenbau
+        {
+            let anfang = crate::profil::faden();
+            let bereit = self.gezeigt < 2 || *i == self.bauten.len() && !crate::profil::genug();
+            while *i < self.bauten.len() && (self.gezeigt < 2 || crate::profil::faden() - anfang < 1.) {
+                let (_, art, ort, dreh) = self.bauten[*i];
                 if matches!(art, Art::Mauer | Art::Acker | Art::Weide) {
-                    wehe(&mut n, land, art, ort, dreh);
-                    da = true;
+                    wehe(n, land, art, ort, dreh);
+                }
+                *i += 1;
+            }
+            // Handing them over gets a picture of its own.
+            if bereit {
+                let (_, n) = self.wehenbau.take().unwrap();
+                if self.bauten.iter().any(|b| matches!(b.1, Art::Mauer | Art::Acker | Art::Weide)) {
+                    self.wehen.set_mesh(&n.fertig(&self.pulver));
+                } else {
+                    self.wehen.set_mesh(godot::obj::Gd::null_arg());
                 }
             }
-            if da {
-                self.wehen.set_mesh(&n.fertig(&self.pulver));
-            } else {
-                self.wehen.set_mesh(godot::obj::Gd::null_arg());
-            }
-            self.neu = false;
         }
         self.wehen.set_visible(schnee > 0.);
         let vorrat = welt.adern.iter().map(|a| a.menge);
@@ -360,7 +376,17 @@ impl Boden {
     fn zeichne(&mut self, land: &Land) {
         if let Some(neu) = self.zeichner.as_ref().and_then(|z| z.try_recv().ok()) {
             self.zeichner = None;
-            self.lege(&neu);
+            self.wege.update(&bild(M, &neu.wege));
+            // The other map in the next picture, a millisecond or two each.
+            self.garten_neu = Some(neu.garten);
+            return;
+        }
+        if let Some(g) = self.garten_neu.take() {
+            self.garten.update(&bild(N, &g));
+            return;
+        }
+        if crate::profil::genug() && self.gezeichnet.is_some() {
+            return;
         }
         if !self.faellig || self.zeichner.is_some() || self.gezeichnet.is_some_and(|t| t.elapsed().as_secs_f32() < 1.5) {
             return;

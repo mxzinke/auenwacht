@@ -159,6 +159,8 @@ pub struct Haeuser {
     werkstatt: HashMap<(Art, u64), std::sync::mpsc::Receiver<Rohform>>,
     /// Those that have arrived and are handed to Godot, one mesh in each picture.
     halb: HashMap<(Art, u64), (Rohform, Vec<Gd<ArrayMesh>>)>,
+    /// The piece of a wall that is being handed over, for which site and stage.
+    mauerstueck: Option<((u32, u64), (Rohform, Vec<Gd<ArrayMesh>>))>,
     pub alle: HashMap<u32, Haus>,
     /// Homes whose firewood stands in a rack beside the wall.
     pub gestapelt: std::collections::HashSet<u32>,
@@ -308,6 +310,7 @@ impl Haeuser {
             formen: HashMap::new(),
             werkstatt: HashMap::new(),
             halb: HashMap::new(),
+            mauerstueck: None,
             alle: HashMap::new(),
             rauchstoff: r,
             schneestoff,
@@ -425,17 +428,31 @@ impl Haeuser {
             let gestalt = self.wehr.1.get(&b.id).copied();
             let stufe = gestalt.map_or(b.stufe as u64 + if b.art == Art::Burg && umbau { UMBAU } else { 0 }, |g| g.1);
             let passt = self.alle.get(&b.id).is_some_and(|h| h.stufe == stufe);
-            if !passt && !alles && landschaft::profil::faden() - anfang > 2.5 {
+            if !passt && !alles && (landschaft::profil::faden() - anfang > 2.5 || landschaft::profil::genug()) {
                 continue;
             }
             if !passt {
                 let form = match gestalt {
                     Some((g, _)) => {
-                        let pfloecke = (b.fortschritt < 0.33 && b.wehr.as_ref().is_some_and(|w| w.steht.is_none())).then(|| g.absteckung().nah);
-                        let p = landschaft::profil::teil("Haus formen");
-                        let bau = g.baue();
-                        drop(p);
-                        Some(self.fertige(Rohform::aus(bau, pfloecke)))
+                        let (roh, mut netze) = match self.mauerstueck.take().filter(|m| m.0 == (b.id, stufe)) {
+                            Some(m) => m.1,
+                            None => {
+                                let pfloecke = (b.fortschritt < 0.33 && b.wehr.as_ref().is_some_and(|w| w.steht.is_none())).then(|| g.absteckung().nah);
+                                let _p = landschaft::profil::teil("Haus formen");
+                                (Rohform::aus(g.baue(), pfloecke), vec![])
+                            }
+                        };
+                        // Net by net: a single one can take long when the driver has to look for room.
+                        while netze.len() < 3 && (alles || landschaft::profil::faden() - anfang < 2.5) {
+                            let _p = landschaft::profil::teil("Haus Netze");
+                            netze.push(einsetzen([&roh.nah, &roh.fern, &roh.schatten][netze.len()], &self.stoffe));
+                        }
+                        if netze.len() < 3 {
+                            self.mauerstueck = Some(((b.id, stufe), (roh, netze)));
+                            None
+                        } else {
+                            Some(self.zusammen(roh, netze))
+                        }
                     }
                     None => self.form(b.art, if b.art == Art::Burg { stufe } else { b.saat }, alles),
                 };

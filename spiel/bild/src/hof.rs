@@ -156,6 +156,9 @@ impl Hoefe {
         }
         // The youngest first, there the new things lie.
         for _ in 0..4 {
+            if self.offen.is_empty() || landschaft::profil::genug() {
+                break;
+            }
             let Some(id) = self.offen.pop() else { break };
             self.baue(welt, haeuser, um, Some(id));
         }
@@ -166,6 +169,9 @@ impl Hoefe {
             self.schau = self.alle.keys().copied().collect();
         }
         for _ in 0..4 {
+            if self.schau.is_empty() || landschaft::profil::genug() {
+                break;
+            }
             let Some(id) = self.schau.pop() else { break };
             let (Some(b), Some(h)) = (welt.bau(id), haeuser.alle.get(&id)) else { continue };
             if self.alle.get(&id).is_some_and(|x| x.spur != abdruck(&spuren(welt, b, h, um), b, um)) {
