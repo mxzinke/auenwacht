@@ -318,6 +318,13 @@ impl Welt {
                 }
                 if fertig {
                     self.melde(crate::welt::Was::Fertig(art), tuer);
+                    self.stuempfe_weg();
+                    if art.burgteil() {
+                        // The yard is cleared, its stones stand in the castle.
+                        self.bauten.retain(|b| b.id != id);
+                        self.bauten[0].stufe += 1;
+                        self.gelaende_neu = true;
+                    }
                 }
                 voll
             }
@@ -587,6 +594,14 @@ impl Welt {
             return p;
         }
         let frei = m.arbeit.is_none();
+        if self.stand_plan(m, &mut p) {
+            return p;
+        }
+        // Everybody has a while off to go to the market.
+        if self.markttag() && (0. ..0.3).contains(&(h - 9.2 - (m.id * 5 % 13) as f32 * 0.4)) && self.marktgang(&mut p) {
+            self.marktgang(&mut p);
+            return p;
+        }
         // Whoever hungers or freezes looks after the family first.
         let not = self.haushalt(m.haushalt).is_some_and(|h| h.hunger >= 1. || h.kalt >= 1.);
         if (frei || not || !self.arbeitszeit()) && self.besorgung(m, &mut p) {
@@ -748,7 +763,7 @@ impl Welt {
                     .land
                     .baeume
                     .iter()
-                    .filter(|t| t.gefaellt.is_some_and(|g| g > 20.) && abstand(t.ort, b.revier) < crate::bauen::REVIER)
+                    .filter(|t| t.gefaellt.is_some_and(|g| g > 20.) && abstand(t.ort, b.revier) < crate::bauen::REVIER && !self.bauten.iter().any(|h| h.drin(t.ort, 3.)))
                     .map(|t| t.ort)
                     .min_by(|x, y| abstand(*x, m.ort).total_cmp(&abstand(*y, m.ort)));
                 let ort = match ziel {
@@ -970,6 +985,22 @@ impl Welt {
         let Some((n, id, ort, w)) = gut else { return false };
         self.schaffe(m, Stelle::Bau(id), ort, w, n, Some(last(w)), p)
     }
+    /// Along to one of the stalls for a look and a word.
+    fn marktgang(&mut self, p: &mut Plan) -> bool {
+        let mut buden: Vec<(Ort, Ort)> = self.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick)).collect();
+        buden.extend(self.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.blick)));
+        if buden.is_empty() {
+            return false;
+        }
+        let (o, b) = buden[self.zufall.unter(buden.len())];
+        let l = abstand(o, b).max(0.1);
+        let (v, q) = ([(b[0] - o[0]) / l, (b[1] - o[1]) / l], self.zufall.zwischen(-1.6, 1.6));
+        p.push_back(Tun::Geh([o[0] + v[0] * 1.5 - v[1] * q, o[1] + v[1] * 1.5 + v[0] * q]));
+        p.push_back(Tun::Schau(o));
+        p.push_back(Tun::Tu(Haltung::Stehen, 3., Wirkung::Nichts));
+        p.push_back(Tun::Tu([Haltung::Kaufen, Haltung::Reden][self.zufall.unter(2)], 5.6, Wirkung::Nichts));
+        true
+    }
     fn musse(&mut self, m: &mut Mensch, p: &mut Plan) {
         let abends = self.stunde() > 17.;
         // The first breath of the day in front of the own door.
@@ -1019,16 +1050,8 @@ impl Welt {
             }
         }
         // On market day one looks what there is.
-        if self.zufall.zahl() < 0.5 {
-            if let Some((o, b)) = self.haendler.iter().find(|h| h.da).map(|h| (h.platz, h.blick)) {
-                let l = abstand(o, b).max(0.1);
-                let (v, q) = ([(b[0] - o[0]) / l, (b[1] - o[1]) / l], self.zufall.zwischen(-1.6, 1.6));
-                p.push_back(Tun::Geh([o[0] + v[0] * 1.5 - v[1] * q, o[1] + v[1] * 1.5 + v[0] * q]));
-                p.push_back(Tun::Schau(o));
-                p.push_back(Tun::Tu(Haltung::Stehen, 3., Wirkung::Nichts));
-                p.push_back(Tun::Tu([Haltung::Kaufen, Haltung::Reden][self.zufall.unter(2)], 5.6, Wirkung::Nichts));
-                return;
-            }
+        if self.zufall.zahl() < 0.5 && self.marktgang(p) {
+            return;
         }
         let z = self.zufall.zahl();
         if z < 0.2 && m.wer != Wer::Kind {
@@ -1124,6 +1147,11 @@ impl Welt {
             (0 | 1, Some(o), _) => o,
             (2, _, Some(o)) => o,
             _ => heim,
+        };
+        // Nothing is as good as market day.
+        let mitte = match self.haendler.iter().find(|h| h.da) {
+            Some(h) if self.zufall.zahl() < 0.6 => h.blick,
+            _ => mitte,
         };
         let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(0.8, 7.));
         let ziel = [mitte[0] + l * w.sin(), mitte[1] + l * w.cos()];

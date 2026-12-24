@@ -168,3 +168,25 @@ fn waisen_finden_ein_zuhause() {
     }
     w.bilanz().unwrap();
 }
+/// The castle grows only out of what was carried to the masons' yard.
+#[test]
+fn die_burg_waechst() {
+    let mut w = Welt::neu(3);
+    w.rang = regeln::wunsch::Rang::Hofdorf;
+    let raum = w.bauten[0].raum();
+    assert!(w.befehl(Befehl::Burg).is_ok());
+    assert!(w.befehl(Befehl::Burg).is_err(), "one yard at a time");
+    for (x, n) in [(Ware::Stein, 14), (Ware::Stamm, 8), (Ware::Bretter, 10), (Ware::Brennholz, 40), (Ware::Fisch, 30)] {
+        w.bauten[0].lager[x] += n;
+        w.buch.rein[x as usize] += n as i64;
+    }
+    for _ in 0..(3. * TAG / SCHRITT) as usize {
+        w.schritt();
+        if w.bauten[0].stufe == 1 {
+            break;
+        }
+    }
+    assert_eq!(w.bauten[0].stufe, 1, "the tower was not finished");
+    assert!(!w.bauten.iter().any(|b| b.art.burgteil()));
+    assert!(w.bauten[0].raum() > raum && w.burg_naechstes().is_none());
+}

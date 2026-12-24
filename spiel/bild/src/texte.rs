@@ -42,6 +42,10 @@ pub fn wozu(a: Art) -> &'static str {
         Mauer => "Hält Räuber auf.",
         Tor => "Ein Loch in der Mauer, aber mit Absicht.",
         Weg => "Auf Stein geht es sich schneller.",
+        Bergfried => "Ein Turm aus Stein. Räuber mögen keine Türme.",
+        Palas => "Ein Saal, eine Kapelle und tiefe Keller.",
+        Rundtuerme => "Zwei Türme links und rechts vom Tor.",
+        Stadtburg => "Damit die Nachbarn etwas zum Reden haben.",
     }
 }
 /// What the steward has to say when a new trade is open.
@@ -59,6 +63,7 @@ pub fn vogt(a: Art) -> &'static str {
         Berghuette => "Im Osten steht Fels. Mit einer Berghütte kämen wir an Steine. Sie laufen immerhin nicht weg.",
         Steinbruch => "Jetzt der Steinbruch, direkt an den Fels. Bitte nicht unter meine Füße.",
         Lager => "Das Lager wird voll. Gestern lag ein Fisch auf meinem Kopfkissen.",
+        Bergfried | Palas | Rundtuerme | Stadtburg => "Die Steinmetze fragen, ob die Burg größer werden darf. Ich hab gesagt, ich frag mal.",
         Weg => "Schau, wo sie laufen, da stirbt das Gras. Leg Steine drauf, dann laufen sie schneller. Einmal drücken und ziehen.",
         Bauernhof => "Ein Bauer steht am Tor. Er riecht nach Arbeit. Gib ihm einen Hof!",
         Acker => "Zum Hof gehört ein Acker. Gesät wird im Frühling, gejammert das ganze Jahr.",

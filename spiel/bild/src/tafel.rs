@@ -78,6 +78,9 @@ pub fn schluessel(name: &str) -> String {
 pub fn bild(ordner: &str, name: &str) -> Option<Gd<Texture2D>> {
     lade(&format!("res://tafel/{ordner}/{name}.png"))
 }
+pub fn baubild(a: Art) -> Option<Gd<Texture2D>> {
+    bild("bau", &if a.burgteil() { "burg".to_string() } else { schluessel(a.name()) })
+}
 fn ware(w: Ware) -> Option<Gd<Texture2D>> {
     bild("ware", &schluessel(w.name()))
 }
@@ -1053,7 +1056,7 @@ impl Werk {
         } else if lagebild(lage).is_some() {
             z.add_child(&self.text(texte::lage(lage), 17, false));
         }
-        t.add_child(&self.kopf(bild("bau", &schluessel(b.art.name())), Some(z.upcast())));
+        t.add_child(&self.kopf(baubild(b.art), Some(z.upcast())));
         if !b.fertig() {
             t.add_child(&self.balken(b.fortschritt, 300., 16., Color::from_rgb(1., 1., 1.)));
             let mut z = self.zeile(14);
@@ -1096,6 +1099,26 @@ impl Werk {
                 t.add_child(&r);
             }
         }
+        if b.art == Art::Burg {
+            let art = Art::BURG[(b.stufe as usize).min(3)];
+            if let Some(site) = welt.bauten.iter().find(|x| x.art.burgteil()) {
+                let mut z = self.zeile(9);
+                z.add_child(&self.knopf(bild("bau", "burg"), 46., false, art.name(), Wunsch::Wahl(Wahl::Bau(site.id))));
+                z.add_child(&self.balken(site.fortschritt, 220., 14., Color::from_rgb(1., 1., 1.)));
+                t.add_child(&z);
+            } else if welt.burg_naechstes().is_some() {
+                let mut z = self.zeile(9);
+                z.add_child(&self.knopf(bild("knopf", "bauen").or_else(|| bild("bau", "burg")), 50., false, &bauzettel(welt, art), Wunsch::Tu(Befehl::Burg)));
+                for &(w, n) in art.plan().preis {
+                    let mut p = self.posten(w, n, 32., false);
+                    if welt.bestand(w) < n as u32 {
+                        p.set_modulate(Color::from_rgb(1.3, 0.55, 0.4));
+                    }
+                    z.add_child(&p);
+                }
+                t.add_child(&z);
+            }
+        }
         // Who lives here, and how they are.
         for h in welt.haushalte.iter().filter(|h| if b.art == Art::Burg { h.haus.is_none() } else { h.haus == Some(id) }) {
             t.add_child(&self.haushalt(welt, h));
@@ -1127,7 +1150,7 @@ impl Werk {
             t.add_child(&self.lagerreihe(&b.lager, 5));
         }
         if b.art.lager() {
-            t.add_child(&self.balken(b.lager.summe() as f32 / b.art.platz() as f32, 300., 13., Color::from_rgb(1.1, 0.95, 0.6)));
+            t.add_child(&self.balken(b.lager.summe() as f32 / b.raum() as f32, 300., 13., Color::from_rgb(1.1, 0.95, 0.6)));
         }
         let mut z = self.zeile(6);
         if b.art.plan().haende > 0 && b.art != Art::Wachturm {
@@ -1187,7 +1210,7 @@ impl Werk {
         let arbeit = m.arbeit.and_then(|a| welt.bau(a));
         match (m.rolle, arbeit) {
             (Rolle::Dorf, Some(b)) => {
-                z.add_child(&self.bild(bild("bau", &schluessel(b.art.name())), 30., b.art.name()));
+                z.add_child(&self.bild(baubild(b.art), 30., b.art.name()));
                 z.add_child(&self.text(b.art.name(), 17, false));
             }
             (Rolle::Dorf, None) if m.wer == regeln::leute::Wer::Kind => z.add_child(&self.text("Kind", 17, false)),
@@ -1441,7 +1464,7 @@ impl Werk {
         // The places with their hands, then those who build and carry.
         for b in welt.bauten.iter().filter(|b| b.fertig() && b.art.plan().haende > 0) {
             let mut z = self.zeile(12);
-            z.add_child(&self.knopf(bild("bau", &schluessel(b.art.name())), 50., false, b.art.name(), Wunsch::Wahl(Wahl::Bau(b.id))));
+            z.add_child(&self.knopf(baubild(b.art), 50., false, b.art.name(), Wunsch::Wahl(Wahl::Bau(b.id))));
             if let Some(l) = lagebild(welt.lage(b.id)) {
                 z.add_child(&self.bild(bild("lage", l), 28., texte::lage(welt.lage(b.id))));
             }

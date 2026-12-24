@@ -16,6 +16,8 @@ pub enum Befehl {
         art: Art,
         punkte: Vec<Ort>,
     },
+    /// The castle gets its next part.
+    Burg,
     Abriss(u32),
     /// Lets a site or a demolition rest or goes back on it.
     Betrieb(u32, Betrieb),
@@ -57,6 +59,7 @@ impl Welt {
                 }
                 return if steht { Ok(()) } else { Err(Nein::Belegt) };
             }
+            Befehl::Burg => return self.burg_ausbauen(),
             Befehl::Abriss(id) => {
                 if id == self.bauten[0].id {
                     return Err(Nein::Gesperrt);

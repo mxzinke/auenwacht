@@ -133,6 +133,8 @@ pub struct Welt {
     pub dinge: Vec<Ding>,
     pub graeber: Vec<Grab>,
     pub haendler: Vec<Haendler>,
+    #[serde(default)]
+    pub staende: Vec<crate::markt::Stand>,
     pub banden: Vec<Bande>,
     #[serde(default)]
     pub pfeile: Vec<crate::kampf::Pfeil>,
@@ -319,6 +321,7 @@ impl Welt {
             dinge: vec![],
             graeber: vec![],
             haendler: vec![],
+            staende: vec![],
             banden: vec![],
             pfeile: vec![],
             bitten: vec![],
@@ -399,6 +402,29 @@ impl Welt {
         self.land.baeume.retain(|b| !bauten.iter().any(|h| h.drin(b.ort, 2.5)));
         self.bauten = bauten;
     }
+    /// No stump and no tree in a finished house or on the square.
+    pub(crate) fn stuempfe_weg(&mut self) {
+        let weg: Vec<bool> = self.land.baeume.iter().map(|b| self.bauten.iter().any(|h| h.fertig() && !h.art.burgteil() && h.drin(b.ort, 0.6))).collect();
+        if !weg.contains(&true) {
+            return;
+        }
+        // Whoever has a tree in mind keeps the right one.
+        let mut neu = vec![u32::MAX; weg.len()];
+        let mut n = 0;
+        for (i, w) in weg.iter().enumerate() {
+            if !w {
+                neu[i] = n;
+                n += 1;
+            }
+        }
+        for t in self.leute.iter_mut().flat_map(|m| m.plan.iter_mut()) {
+            if let crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(i)) = t {
+                *i = neu.get(*i as usize).copied().unwrap_or(u32::MAX);
+            }
+        }
+        let mut k = weg.into_iter();
+        self.land.baeume.retain(|_| !k.next().unwrap());
+    }
     /// Rebuilds what is not written into the save.
     pub fn nach_dem_laden(&mut self) {
         self.gelaende_neu = true;
@@ -422,6 +448,7 @@ impl Welt {
             return Err("Spielstand unvollständig".into());
         }
         w.bauten.sort_by_key(|b| b.id);
+        w.stuempfe_weg();
         w.nach_dem_laden();
         Ok(w)
     }

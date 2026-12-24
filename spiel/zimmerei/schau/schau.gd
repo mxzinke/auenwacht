@@ -130,7 +130,7 @@ func lager():
   setze("Beutehaufen",Vector3(3.21,0.,1.29),-0.79)
   setze("Lagerfeuer",Vector3(0.19,0.,0.434))
   ort=Vector3(0.,0.92,-0.507)
-  abstand=10.72
+  abstand=11.42
   await bild("Lagerplatz",Vector3(0.43,0.44,1.))
   await bild("Raeubernacht",Vector3(0.43,0.44,1.),1.,true)
 

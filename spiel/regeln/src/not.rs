@@ -339,7 +339,7 @@ impl Welt {
     /// Where the road leaves the valley.
     pub fn eingang(&self) -> Ort {
         let nah = |p: Ort| self.karte.nah(p).map(crate::Land::ort);
-        nah([-34., 74.]).unwrap_or([0., 40.])
+        nah(crate::markt::STRASSE).unwrap_or([0., 40.])
     }
     /// Families without a roof move into finished houses.
     pub(crate) fn einziehen(&mut self) {

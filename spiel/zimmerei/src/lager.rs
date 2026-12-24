@@ -9,7 +9,7 @@ fn leinen(w: &mut Werk, f: f32, c: V, a: V, b: V, d: V) {
 pub fn zelt(w: &mut Werk, art: usize) {
     let c = [LEINEN * 0.66, V(0.73, 0.372, 0.192), V(0.471, 0.592, 0.272)][art];
     let h = [2.19, 2.025, 2.31][art];
-    let first = Y * (h - 0.128);
+    let first = Y * (h - 0.06 * ((h - 0.087_f32) / 1.17).hypot(1.));
     for r in [-1., 1.] {
         w.rund(0.13, Balken, EICHE, V(r * 0.902, -0.086, 1.406), first + Z * 1.406, 0.052);
     }
@@ -23,7 +23,8 @@ pub fn zelt(w: &mut Werk, art: usize) {
     // Cloth sags between ridge and stakes. Patches follow the same grid.
     for r in [-1., 1.] {
         let bahn = |w: &mut Werk, f, c, a, b, d| if r < 0. { leinen(w, f, c, a, b, d) } else { leinen(w, f, c, d, b, a) };
-        let punkt = |u: f32, v: f32| V(r * (1.17 * u - 0.064 * (u * PI).sin() * (v * PI).sin()), h - (h - 0.087) * u - 0.053 * (v * 3. * PI).sin().abs() * u, 2.946 * v - 1.473);
+        let punkt =
+            |u: f32, v: f32| V(r * (1.17 * u - 0.064 * (u * PI).sin().powi(2) * (v * PI).sin()), h - (h - 0.087) * u - 0.053 * (v * 3. * PI).sin().abs() * u, 2.946 * v - 1.473);
         let n = if w.nah { 9 } else { 1 };
         for i in 0..n {
             for j in 0..n {

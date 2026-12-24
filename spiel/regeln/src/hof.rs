@@ -179,6 +179,13 @@ impl Welt {
         });
         v
     }
+    pub(crate) fn sitz_frei(&self, wer: u32, o: Ort) -> bool {
+        use crate::leute::Tun;
+        !self
+            .leute
+            .iter()
+            .any(|x| x.id != wer && x.id != 0 && x.tot.is_none() && (abstand(x.ort, o) < 0.4 || x.plan.iter().any(|t| matches!(t, Tun::Geh(z) if abstand(*z, o) < 0.4))))
+    }
     /// The nearest free seat on a bench, and the way it faces.
     pub(crate) fn sitzplatz(&self, wer: u32, um: Ort, weit: f32) -> Option<(Ort, Ort)> {
         let nah = self.bauten.iter().filter(|b| abstand(b.ort, um) < weit + 12.);
@@ -190,12 +197,7 @@ impl Welt {
                 (o, [o[0] + 4. * si, o[1] + 4. * c])
             })
         });
-        let frei = |o: Ort| {
-            !self.leute.iter().any(|x| {
-                x.id != wer && x.id != 0 && x.tot.is_none() && (abstand(x.ort, o) < 0.4 || x.plan.iter().any(|t| matches!(t, crate::leute::Tun::Geh(z) if abstand(*z, o) < 0.4)))
-            })
-        };
-        plaetze.filter(|p| frei(p.0)).min_by(|a, b| abstand(a.0, um).total_cmp(&abstand(b.0, um)))
+        plaetze.filter(|p| self.sitz_frei(wer, p.0)).min_by(|a, b| abstand(a.0, um).total_cmp(&abstand(b.0, um)))
     }
     /// Takes the fields away on which something of a yard stands.
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {

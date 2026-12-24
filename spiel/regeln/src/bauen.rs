@@ -39,6 +39,11 @@ pub enum Art {
     Mauer,
     Tor,
     Weg,
+    /// The castle grows part by part, from a yard of stone and lime at its gate.
+    Bergfried,
+    Palas,
+    Rundtuerme,
+    Stadtburg,
 }
 use Art::*;
 /// Metres around the middle of a wood in which axe and spade work.
@@ -75,7 +80,7 @@ pub struct Plan {
     pub weit: f32,
 }
 impl Art {
-    pub const ALLE: [Art; 32] = [
+    pub const ALLE: [Art; 36] = [
         Burg,
         Lager,
         Wohnhaus,
@@ -108,7 +113,13 @@ impl Art {
         Mauer,
         Tor,
         Weg,
+        Bergfried,
+        Palas,
+        Rundtuerme,
+        Stadtburg,
     ];
+    /// What the castle gains with each rank.
+    pub const BURG: [Art; 4] = [Bergfried, Palas, Rundtuerme, Stadtburg];
     pub fn plan(self) -> Plan {
         let p = |name, mass, preis, muehe, haende, weise, an: &'static [Art], weit| Plan { name, mass, preis, muehe, haende, weise, an, weit };
         use Weise as W;
@@ -149,6 +160,10 @@ impl Art {
             Mauer => p("Mauer", [4., 1.2], &[(Stein, 2)], 60., 0, W::Keine, &[], 0.),
             Tor => p("Tor", [5., 2.4], &[(Stein, 4), (Bretter, 3)], 160., 0, W::Keine, &[], 0.),
             Weg => p("Weg", [4., 2.6], &[(Stein, 1)], 26., 0, W::Keine, &[], 0.),
+            Bergfried => p("Bergfried", [6., 4.], &[(Stein, 14), (Stamm, 4), (Bretter, 6)], 900., 0, W::Keine, &[], 0.),
+            Palas => p("Palas", [6., 4.], &[(Stein, 28), (Stamm, 8), (Bretter, 14)], 1700., 0, W::Keine, &[], 0.),
+            Rundtuerme => p("Rundtürme", [6., 4.], &[(Stein, 40), (Stamm, 8), (Bretter, 12)], 2200., 0, W::Keine, &[], 0.),
+            Stadtburg => p("Stadtburg", [6., 4.], &[(Stein, 60), (Stamm, 12), (Bretter, 24)], 3200., 0, W::Keine, &[], 0.),
         }
     }
     pub fn name(self) -> &'static str {
@@ -159,7 +174,10 @@ impl Art {
     }
     /// Shelters one can walk under; the others are walls.
     pub fn offen(self) -> bool {
-        matches!(self, Holzfaeller | Saege | Foerster | Fischer | Acker | Weide | Steinbruch | Marktplatz | Tor | Weg)
+        matches!(self, Holzfaeller | Saege | Foerster | Fischer | Acker | Weide | Steinbruch | Marktplatz | Tor | Weg) || self.burgteil()
+    }
+    pub fn burgteil(self) -> bool {
+        Self::BURG.contains(&self)
     }
     /// Built in rows with the mouse held down.
     pub fn reihe(self) -> bool {
@@ -244,6 +262,9 @@ pub struct Bau {
     pub abriss: bool,
     /// Seconds since somebody last worked here.
     pub ruhe: f32,
+    /// How far the castle has grown, 0 to 4.
+    #[serde(default)]
+    pub stufe: u8,
 }
 impl Bau {
     pub fn fertig(&self) -> bool {
@@ -257,7 +278,8 @@ impl Bau {
     pub fn tuer(&self) -> Ort {
         let m = self.art.plan().mass;
         self.welt(match self.art {
-            Marktplatz | Acker | Weide | Weg => [0., 0.],
+            Marktplatz => [0., 2.8],
+            Acker | Weide | Weg => [0., 0.],
             Fischer => [0., -m[1] / 2. - 0.6],
             _ => [0., m[1] / 2. + 0.9],
         })
@@ -305,8 +327,12 @@ impl Bau {
         }
         weg
     }
+    /// Loads that fit in; a grown castle has deeper cellars.
+    pub fn raum(&self) -> u16 {
+        self.art.platz() + 40 * self.stufe as u16
+    }
     pub fn frei(&self) -> u16 {
-        self.art.platz().saturating_sub(self.lager.summe())
+        self.raum().saturating_sub(self.lager.summe())
     }
 }
 /// Why a house cannot stand here.
@@ -505,7 +531,25 @@ impl Welt {
             eilig: false,
             abriss: false,
             ruhe: 999.,
+            stufe: 0,
         }
+    }
+    /// The next part of the castle, if the rank allows it and nobody builds one.
+    pub fn burg_naechstes(&self) -> Option<Art> {
+        let stufe = self.bauten[0].stufe as usize;
+        let art = *Art::BURG.get(stufe)?;
+        (self.rang as usize > stufe && !self.bauten.iter().any(|b| b.art.burgteil())).then_some(art)
+    }
+    /// Opens the masons' yard beside the gate.
+    pub(crate) fn burg_ausbauen(&mut self) -> Result<(), Nein> {
+        let art = self.burg_naechstes().ok_or(Nein::Gesperrt)?;
+        let b = &self.bauten[0];
+        let (id, dreh) = (b.id, b.dreh);
+        let mut orte = [[-9.5, 14.5], [10., 14.5], [-16.5, 6.], [16.5, 6.], [-16.5, -4.], [16.5, -4.], [0., 22.]].map(|p| b.welt(p)).into_iter();
+        let frei = |o: &Ort| self.land.y(*o) > 0.3 && !self.land.ist_fels(*o) && !self.bauten.iter().any(|h| h.id != id && (h.drin(*o, 3.6) || h.im_garten(*o, 3.)));
+        let ort = orte.find(frei).ok_or(Nein::Belegt)?;
+        self.setze(art, ort, dreh, Some(id), false);
+        Ok(())
     }
     /// A finished house at once, for tests only: nobody in the game can do this.
     #[doc(hidden)]
@@ -557,6 +601,15 @@ impl Welt {
                     if let Some(f) = Land::feld([(x + i) as f32 + 0.5, (z + j) as f32 + 0.5]).filter(|&f| b.drin(Land::ort(f), 0.15)) {
                         w[f] = true;
                     }
+                }
+            }
+        }
+        // The well in the middle of the square.
+        for b in self.bauten.iter().filter(|b| b.art == Marktplatz && b.fertig()) {
+            for k in 0..25 {
+                let p = [b.ort[0].floor() + (k % 5) as f32 - 1.5, b.ort[1].floor() + (k / 5) as f32 - 1.5];
+                if let Some(f) = Land::feld(p).filter(|&f| abstand(Land::ort(f), b.ort) < 1.7) {
+                    w[f] = true;
                 }
             }
         }

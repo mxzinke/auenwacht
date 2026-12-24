@@ -517,7 +517,7 @@ fn laut(m: &Mensch) -> &'static str {
     }
 }
 fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
-    let boden = welt.land.y(m.ort);
+    let boden = welt.land.y(m.ort) + welt.bretter(m.ort);
     // On the stage over the water one walks on boards.
     for b in welt.bauten.iter().filter(|b| b.art == Art::Fischer) {
         if b.drin(m.ort, 0.2) {

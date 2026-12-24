@@ -15,6 +15,9 @@ pub struct Bande {
     pub lager: Option<usize>,
     pub flieht: bool,
 }
+/// Two logs at the fire of a camp: the way they lie from it, and how far.
+pub const STAEMME: [f32; 2] = [0.6, 2.7];
+pub const STAMMKREIS: f32 = 2.1;
 /// An arrow on its way, or stuck in the ground for a while.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Pfeil {
@@ -64,7 +67,7 @@ impl Welt {
         let ruhe = self.tag().saturating_sub(self.geschichte.letzter_ueberfall.max(6));
         let v = self.verlockung();
         let wachen = self.dorf().filter(|m| self.ist_wache(m)).count() as f32;
-        let gefahr = (v / 400.).min(0.8) * (ruhe as f32 / 8.).min(1.) / (1. + wachen * 0.15);
+        let gefahr = (v / 400.).min(0.8) * (ruhe as f32 / 8.).min(1.) / (1. + wachen * 0.15 + 0.2 * self.bauten[0].stufe as f32);
         if ruhe >= 3 && self.zufall.zahl() < gefahr {
             let n = (2. + v / 160.).min(3. + 0.75 * wachen + 1.).min(10.) as u16;
             let von = self.eingang();
@@ -99,12 +102,22 @@ impl Welt {
             m.fort = true;
             return p;
         };
-        if let Some(_) = b.lager {
+        if b.lager.is_some() {
+            let zeit = self.zufall.zwischen(20., 60.);
+            let mut sitze = STAEMME.into_iter().flat_map(|w| {
+                let (s, c) = w.sin_cos();
+                [-0.47f32, 0.47].map(|q| [b.start[0] + (STAMMKREIS - 0.15) * s + q * c, b.start[1] + (STAMMKREIS - 0.15) * c - q * s])
+            });
+            let sitz = sitze.find(|&o| self.sitz_frei(m.id, o)).map(|o| (o, b.start));
+            if self.zufall.zahl() < 0.6 && self.setze_hin(sitz, zeit, &mut p) {
+                return p;
+            }
+            // The others keep an eye on the wood.
             let w = self.zufall.zwischen(0., 6.28);
-            p.push_back(Tun::Geh([b.start[0] + 3. * w.sin(), b.start[1] + 3. * w.cos()]));
-            p.push_back(Tun::Schau(b.start));
-            let t = self.zufall.zwischen(10., 30.);
-            p.push_back(Tun::Tu([Haltung::Frieren, Haltung::Stehen, Haltung::Reden][self.zufall.unter(3)], t, Wirkung::Nichts));
+            let ort = [b.start[0] + 6.8 * w.sin(), b.start[1] + 6.8 * w.cos()];
+            p.push_back(Tun::Geh(ort));
+            p.push_back(Tun::Schau([ort[0] + 5. * w.sin(), ort[1] + 5. * w.cos()]));
+            p.push_back(Tun::Tu([Haltung::Stehen, Haltung::Trinken][self.zufall.unter(2)], zeit * 0.5, Wirkung::Nichts));
             return p;
         }
         let hell = self.stunde() > 5. && self.stunde() < 20.;

@@ -21,6 +21,7 @@ pub struct Haus {
     rauch: Vec<Gd<GpuParticles3D>>,
     raeder: Vec<(Gd<MeshInstance3D>, Vector3)>,
     schwung: f32,
+    stufe: u8,
 }
 pub struct Form {
     pub bau: zimmerei::Bau,
@@ -72,7 +73,7 @@ fn zart(a: Art) -> Option<zimmerei::Art> {
         Art::Karrenschuppen => Z::Karrenschuppen,
         Art::Mauer => Z::Mauer,
         Art::Tor => Z::Tor,
-        Art::Weg => return None,
+        Art::Weg | Art::Bergfried | Art::Palas | Art::Rundtuerme | Art::Stadtburg => return None,
     })
 }
 /// The ground under a house: high enough that no grass grows through the floor.
@@ -95,7 +96,7 @@ impl Haeuser {
     pub fn dach(&self, welt: &Welt, p: regeln::Ort) -> f32 {
         welt.bauten
             .iter()
-            .filter(|b| b.art != Art::Burg && b.fortschritt > 0.5 && b.drin(p, 0.4))
+            .filter(|b| b.art != Art::Burg && !b.art.burgteil() && b.fortschritt > 0.5 && b.drin(p, 0.4))
             .filter_map(|b| self.alle.get(&b.id).map(|h| h.lage.origin.y + h.plan.bau.hoehe))
             .fold(0., f32::max)
     }
@@ -112,12 +113,22 @@ impl Haeuser {
         Self { waren: Waren::neu(&mut wurzel), wurzel, stoffe: Stoffe::neu(), formen: HashMap::new(), alle: HashMap::new(), rauchstoff: r, vorschau: None, takt: 0. }
     }
     fn form(&mut self, art: Art, saat: u64) -> Option<std::rc::Rc<Form>> {
-        let z = zart(art)?;
-        let saat = if art == Art::Burg { 0 } else { saat % 8 };
+        let saat = if art == Art::Burg { saat } else { saat % 8 };
         if let Some(f) = self.formen.get(&(art, saat)) {
             return Some(f.clone());
         }
-        let bau = zimmerei::baue(z, saat * 7919 + art as u64);
+        let bau = match art {
+            Art::Burg => zimmerei::burg_stufe(saat as u8, 0),
+            // What the next stage has and this one has not.
+            _ if art.burgteil() => {
+                let stufe = Art::BURG.iter().position(|a| *a == art).unwrap_or(0) as u8;
+                let (alt, mut neu) = (zimmerei::burg_stufe(stufe, 0), zimmerei::burg_stufe(stufe + 1, 0));
+                (neu.nah, neu.fern) = (zuwachs(&alt.nah, neu.nah), zuwachs(&alt.fern, neu.fern));
+                (neu.lichter, neu.rauch, neu.dreht) = (vec![], vec![], vec![]);
+                neu
+            }
+            _ => zimmerei::baue(zart(art)?, saat * 7919 + art as u64),
+        };
         let v = |a: [f32; 3]| Vector3::new(a[0], a[1], a[2]);
         let dreht = bau.dreht.iter().map(|d| (netz(&d.netz, &self.stoffe), v(d.ort), v(d.achse).normalized())).collect();
         let f = std::rc::Rc::new(Form { nah: netz(&bau.nah, &self.stoffe), fern: netz(&bau.fern, &self.stoffe), dreht, bau });
@@ -134,9 +145,14 @@ impl Haeuser {
             bleibt
         });
         for b in &welt.bauten {
+            if self.alle.get(&b.id).is_some_and(|h| h.stufe != b.stufe) {
+                self.alle.remove(&b.id).unwrap().knoten.queue_free();
+            }
             if !self.alle.contains_key(&b.id) {
-                let Some(f) = self.form(b.art, b.saat) else { continue };
-                let l = lage(b.ort, boden(welt, b.art, b.ort, b.dreh), b.dreh);
+                let Some(f) = self.form(b.art, if b.art == Art::Burg { b.stufe as u64 } else { b.saat }) else { continue };
+                // The new walls rise where the castle stands, not in the masons' yard.
+                let wo = if b.art.burgteil() { &welt.bauten[0] } else { b };
+                let l = lage(wo.ort, boden(welt, wo.art, wo.ort, wo.dreh), wo.dreh);
                 let mut k = Node3D::new_alloc();
                 k.set_transform(l);
                 let mut teile = vec![];
@@ -179,7 +195,7 @@ impl Haeuser {
                     .collect();
                 let rauch = f.bau.rauch.iter().map(|p| self.schornstein(&mut k, *p)).collect();
                 self.wurzel.add_child(&k);
-                self.alle.insert(b.id, Haus { knoten: k, teile, plan: f, lage: l, fortschritt: -1., licht: -1., lampen, rauch, raeder, schwung: 0. });
+                self.alle.insert(b.id, Haus { knoten: k, teile, plan: f, lage: l, fortschritt: -1., licht: -1., lampen, rauch, raeder, schwung: 0., stufe: b.stufe });
             }
             let h = self.alle.get_mut(&b.id).unwrap();
             if h.fortschritt != b.fortschritt {
@@ -232,7 +248,7 @@ impl Haeuser {
             self.waren.zeige(welt, &self.alle);
         }
     }
-    fn schornstein(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
+    pub fn schornstein(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
         let mut r = GpuParticles3D::new_alloc();
         r.set_amount(22);
         r.set_lifetime(6.5);
@@ -297,6 +313,21 @@ impl Haeuser {
         let c = if gut { Color::from_rgba(0.55, 0.85, 0.42, 0.5) } else { Color::from_rgba(0.9, 0.25, 0.16, 0.5) };
         m.set_shader_parameter("farbe", &c.to_variant());
     }
+}
+/// The triangles of a new shape that the old one does not have.
+fn zuwachs(alt: &[zimmerei::Netz], neu: Vec<zimmerei::Netz>) -> Vec<zimmerei::Netz> {
+    let ecken = |n: &zimmerei::Netz, d: &[u32]| {
+        let mut e: Vec<[i32; 3]> = d.iter().map(|&i| n.ort[i as usize].map(|x| (x * 50.).round() as i32)).collect();
+        e.sort();
+        (n.stoff as u8, e)
+    };
+    let da: std::collections::HashSet<_> = alt.iter().flat_map(|n| n.index.chunks_exact(3).map(move |d| ecken(n, d))).collect();
+    neu.into_iter()
+        .map(|mut n| {
+            n.index = n.index.chunks_exact(3).filter(|d| !da.contains(&ecken(&n, d))).flatten().copied().collect();
+            n
+        })
+        .collect()
 }
 /// A soft puff.
 pub fn wolke() -> Gd<ImageTexture> {
@@ -403,7 +434,7 @@ impl Waren {
         self.stand = neu;
         let mut orte: Vec<Vec<Transform3D>> = vec![vec![]; Ware::ALLE.len()];
         for b in &welt.bauten {
-            let boden = haeuser.get(&b.id).map(|x| x.lage).unwrap_or_else(|| lage(b.ort, welt.land.y(b.ort), b.dreh));
+            let boden = haeuser.get(&b.id).filter(|_| !b.art.burgteil()).map(|x| x.lage).unwrap_or_else(|| lage(b.ort, welt.land.y(b.ort), b.dreh));
             let mut stelle = 0;
             for (w, n) in b.lager.paare() {
                 let mut rest = n as usize;

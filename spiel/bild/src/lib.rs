@@ -2,6 +2,7 @@
 //!
 //! godot --path godot                                 the game
 //! godot --path godot -- --bild OUT [--ort x,z] ...   one picture, for checking
+mod aufbau;
 mod formen;
 mod haeuser;
 mod hof;
@@ -43,6 +44,7 @@ struct Teile {
     leute: leute::Leute,
     tiere: tiere::Tiere,
     hoefe: hof::Hoefe,
+    aufbau: aufbau::Aufbauten,
     wirkung: wirkung::Wirkung,
     kamera: kamera::Kamera,
     tafel: Tafel,
@@ -315,6 +317,7 @@ impl INode3D for Spiel {
             t.wirkung.klecks(m.ort, 1.3, &self.welt);
         }
         t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
+        t.aufbau.zeige(&self.welt, &t.haeuser, abend, tempo, dt);
         t.hoefe.zeige(&self.welt, &t.haeuser.stoffe, &t.tiere, &t.leute, abend, dt);
         self.zeichne(&mut t);
         let stand = tafel::Stand2 {
@@ -396,6 +399,7 @@ impl Spiel {
             leute: leute::Leute::neu(&mut b),
             tiere: tiere::Tiere::neu(&mut b),
             hoefe: hof::Hoefe::neu(&mut b),
+            aufbau: aufbau::Aufbauten::neu(&mut b),
             wirkung,
             kamera,
             tafel,
@@ -1048,6 +1052,10 @@ impl Spiel {
                 return;
             }
             // Time passes unseen, as if one had waited.
+            "fest" => {
+                self.welt.fest = 7.;
+                return;
+            }
             "lauf" => {
                 for _ in 0..(z(1) / SCHRITT) as usize {
                     self.welt.schritt();

@@ -69,6 +69,9 @@ pub fn spiele(w: &mut Welt) {
 /// Everything a player does besides building.
 pub fn regiere(w: &mut Welt) {
     spiele(w);
+    if w.burg_naechstes().is_some_and(|a| a.plan().preis.iter().all(|&(x, n)| w.bestand(x) >= n as u32 / 2)) {
+        let _ = w.befehl(Befehl::Burg);
+    }
     // Promises only what is likely to come true.
     for b in w.bitten.clone().iter().filter(|b| b.stand == wunsch::Stand::Offen) {
         use wunsch::Anliegen::*;

@@ -494,6 +494,17 @@ impl Tiere {
                 let ort = [m.ort[0] - 1.6 * m.blick.sin(), m.ort[1] - 1.6 * m.blick.cos()];
                 let Some(mut t) = self.tier(Sorte::Ochse, 0, 0, ort) else { continue };
                 t.blick = m.blick;
+                // The yoke lies on the neck and nods with it.
+                if let (Some(k), Some(joch)) = (t.knoten.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next(), crate::haeuser::geraet("joch")) {
+                    let mut h = BoneAttachment3D::new_alloc();
+                    k.cast::<Skeleton3D>().add_child(&h);
+                    h.set_bone_name("ochse_neck1");
+                    let mut j = MeshInstance3D::new_alloc();
+                    j.set_mesh(&joch);
+                    j.set_position(Vector3::new(0., 0.234, 0.019));
+                    sicht(&j, 0., 110.);
+                    h.add_child(&j);
+                }
                 self.zug.insert(m.id, t);
             }
             let mut t = self.zug.remove(&m.id).unwrap();
