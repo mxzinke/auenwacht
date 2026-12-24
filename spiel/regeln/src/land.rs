@@ -1,0 +1,209 @@
+//! The valley: heights, water, rock, trees, and how worn the grass is.
+use crate::{Ort, Zufall, abstand};
+use serde::{Deserialize, Serialize};
+
+/// Fields a side, one metre each. The middle of the valley is the origin.
+pub const N: usize = 256;
+const H: f32 = N as f32 / 2.;
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Baum {
+    pub ort: Ort,
+    /// 0 beech, 1 oak, 2 birch, 3 fir, 4 spruce.
+    pub form: u8,
+    pub dreh: f32,
+    /// 0 a sapling, 1 a grown tree.
+    pub wuchs: f32,
+    /// Seconds since it was felled; stays a stump for a while.
+    pub gefaellt: Option<f32>,
+    /// The angle it fell towards.
+    pub sturz: f32,
+}
+impl Baum {
+    pub fn reif(&self) -> bool {
+        self.gefaellt.is_none() && self.wuchs > 0.6
+    }
+}
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Gebiet {
+    pub name: String,
+    pub mitte: Ort,
+    pub eigen: bool,
+    /// Thalers its lord asks for.
+    pub preis: i32,
+    /// Robbers camp here and must be driven out first.
+    pub lager: Option<Ort>,
+    /// What one would gain, guessed from afar.
+    pub schatz: String,
+}
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Land {
+    /// Heights at the corners of the fields, (N+1)².
+    pub hoehe: Vec<f32>,
+    pub fels: Vec<bool>,
+    /// 0 grass, 1 a bare path.
+    pub pfad: Vec<f32>,
+    /// Paved with stone.
+    pub belag: Vec<bool>,
+    pub baeume: Vec<Baum>,
+    pub gebiete: Vec<Gebiet>,
+    /// Counts up with every change of the paths, for the picture.
+    #[serde(skip)]
+    pub stand: u32,
+}
+fn wuerfel(x: i32, y: i32, s: u32) -> f32 {
+    let n = (x as u32).wrapping_mul(374761393).wrapping_add((y as u32).wrapping_mul(668265263)).wrapping_add(s.wrapping_mul(2147483647));
+    let n = (n ^ (n >> 13)).wrapping_mul(1274126177);
+    ((n ^ (n >> 16)) & 0xffff) as f32 / 65535.
+}
+pub fn rauschen(x: f32, y: f32, s: u32) -> f32 {
+    let (i, j) = (x.floor(), y.floor());
+    let w = |t: f32| t * t * (3. - 2. * t);
+    let (u, v) = (w(x - i), w(y - j));
+    let p = |a: i32, b: i32| wuerfel(i as i32 + a, j as i32 + b, s);
+    (p(0, 0) * (1. - u) + p(1, 0) * u) * (1. - v) + (p(0, 1) * (1. - u) + p(1, 1) * u) * v
+}
+fn stufe(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+pub const BURG: Ort = [-6., -46.];
+/// The outcrop every village can quarry.
+pub const KLIPPE: Ort = [40., -44.];
+const SEE: Ort = [62., 34.];
+
+/// Distance from the shore of the lake, negative inside the water.
+fn ufer(p: Ort) -> f32 {
+    let w = (p[1] - SEE[1]).atan2(p[0] - SEE[0]);
+    let r = 36. + 5. * (w * 3. + 0.7).sin() + 3. * (w * 5. + 2.).sin();
+    abstand([p[0], SEE[1] + (p[1] - SEE[1]) * 1.25], SEE) - r
+}
+impl Land {
+    pub fn neu(saat: u64) -> Self {
+        let mut z = Zufall(saat.wrapping_mul(0x9e3779b97f4a7c15) | 1);
+        let s = saat as u32;
+        let mut hoehe = Vec::with_capacity((N + 1) * (N + 1));
+        for j in 0..=N {
+            for i in 0..=N {
+                let p = [i as f32 - H, j as f32 - H];
+                let r = p[0].hypot(p[1]);
+                let flach = rauschen(p[0] / 42., p[1] / 42., s) * 3.2 + rauschen(p[0] / 13., p[1] / 13., s + 1) * 0.55;
+                let rand = stufe(74., 126., r + 14. * (rauschen(p[0] / 30., p[1] / 30., s + 2) - 0.5));
+                let berg = rand * (9. + 17. * rauschen(p[0] / 24., p[1] / 24., s + 3));
+                let huegel = 4.6 * (1. - stufe(15., 40., abstand(p, BURG)));
+                let land = 1.1 + flach * stufe(8., 40., ufer(p)) + berg * stufe(2., 30., ufer(p)) + huegel + 3.4 * (1. - stufe(2., 9., abstand(p, KLIPPE)));
+                let u = ufer(p);
+                hoehe.push(if u < 6. { (-3.2 + (land + 3.2) * stufe(-13., 6., u)).min(land) } else { land });
+            }
+        }
+        let mut land = Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![false; N * N], baeume: vec![], gebiete: vec![], stand: 0 };
+        for j in 0..N {
+            for i in 0..N {
+                let p = [i as f32 - H + 0.5, j as f32 - H + 0.5];
+                let g = rauschen(p[0] / 9., p[1] / 9., s + 5);
+                land.fels[j * N + i] = land.steil(p) > 0.75 || (p[0] > 25. && p[1] < -48. && g > 0.72) || abstand(p, KLIPPE) < 4.5 + 4. * g;
+            }
+        }
+        // Forest where the noise is high, thinner towards the clearing of the village.
+        let mut j = -H + 3.;
+        while j < H - 3. {
+            let mut i = -H + 3.;
+            while i < H - 3. {
+                let p = [i + z.zwischen(-1.3, 1.3), j + z.zwischen(-1.3, 1.3)];
+                let wuerf = z.zahl();
+                i += 3.4;
+                let frei = p[0].hypot((p[1] + 8.) * 0.95);
+                let wald = rauschen(p[0] / 26., p[1] / 26., s + 7) * 0.75 + rauschen(p[0] / 9., p[1] / 9., s + 8) * 0.25;
+                let dicht = stufe(34., 62., frei) * stufe(0.28, 0.6, wald) + 0.03 * stufe(12., 26., frei);
+                if wuerf > dicht * 0.9 || land.y(p) < 0.75 || land.ist_fels(p) || abstand(p, BURG) < 21. {
+                    continue;
+                }
+                let nadel = rauschen(p[0] / 34., p[1] / 34., s + 9) + land.y(p) * 0.025;
+                let form = if nadel > 0.62 { 3 + z.unter(2) } else { [0, 0, 1, 2][z.unter(4)] };
+                land.baeume.push(Baum { ort: p, form: form as u8, dreh: z.zwischen(0., 6.28), wuchs: z.zwischen(0.55, 1.), gefaellt: None, sturz: 0. });
+            }
+            j += 3.4;
+        }
+        land.gebiete = [
+            ("Auental", [0., -8.], 0, "Dorf"),
+            ("Königsforst", [-92., -20.], 60, "alter Wald"),
+            ("Rabenstein", [40., -98.], 90, "Fels und Erz"),
+            ("Seewinkel", [104., 38.], 70, "Fisch und Lehm"),
+            ("Moorwiese", [-30., 92.], 50, "guter Ackerboden"),
+            ("Hohe Wacht", [-60., -100.], 0, "Silber, sagt man"),
+        ]
+        .map(|(n, mitte, preis, schatz)| Gebiet { name: n.into(), mitte, eigen: n == "Auental", preis, lager: (n == "Hohe Wacht").then_some([-54., -94.]), schatz: schatz.into() })
+        .into();
+        land
+    }
+    pub fn feld(p: Ort) -> Option<usize> {
+        let (i, j) = ((p[0] + H).floor(), (p[1] + H).floor());
+        (i >= 0. && j >= 0. && i < N as f32 && j < N as f32).then(|| j as usize * N + i as usize)
+    }
+    pub fn ort(feld: usize) -> Ort {
+        [(feld % N) as f32 - H + 0.5, (feld / N) as f32 - H + 0.5]
+    }
+    pub fn y(&self, p: Ort) -> f32 {
+        let (u, v) = ((p[0] + H).clamp(0., N as f32 - 0.001), (p[1] + H).clamp(0., N as f32 - 0.001));
+        let (i, j, a, b) = (u as usize, v as usize, u.fract(), v.fract());
+        let h = |i: usize, j: usize| self.hoehe[j * (N + 1) + i];
+        (h(i, j) * (1. - a) + h(i + 1, j) * a) * (1. - b) + (h(i, j + 1) * (1. - a) + h(i + 1, j + 1) * a) * b
+    }
+    /// Rise over one metre.
+    pub fn steil(&self, p: Ort) -> f32 {
+        let d = |a: Ort, b: Ort| self.y(a) - self.y(b);
+        (d([p[0] + 1., p[1]], [p[0] - 1., p[1]]) / 2.).hypot(d([p[0], p[1] + 1.], [p[0], p[1] - 1.]) / 2.)
+    }
+    pub fn nass(&self, p: Ort) -> bool {
+        self.y(p) < 0.15
+    }
+    pub fn ist_fels(&self, p: Ort) -> bool {
+        Self::feld(p).is_none_or(|f| self.fels[f])
+    }
+    /// Which territory a place belongs to. The borders waver a little.
+    pub fn gebiet(&self, p: Ort) -> usize {
+        let q = [p[0] + 16. * (rauschen(p[0] / 18., p[1] / 18., 77) - 0.5), p[1] + 16. * (rauschen(p[0] / 18., p[1] / 18., 78) - 0.5)];
+        (0..self.gebiete.len())
+            .min_by(|&a, &b| {
+                let d = |i: usize| abstand(q, self.gebiete[i].mitte) - if i == 0 { 26. } else { 0. };
+                d(a).total_cmp(&d(b))
+            })
+            .unwrap_or(0)
+    }
+    /// Feet wear the grass down.
+    pub fn tritt(&mut self, p: Ort, wie: f32) {
+        if let Some(f) = Self::feld(p) {
+            let alt = self.pfad[f];
+            self.pfad[f] = (alt + wie * (1. - alt)).min(1.);
+            if (alt * 12.) as u32 != (self.pfad[f] * 12.) as u32 {
+                self.stand += 1;
+            }
+        }
+    }
+    pub(crate) fn pflastern(&mut self, b: &crate::Bau) {
+        for f in 0..N * N {
+            if b.drin(Self::ort(f), 0.) {
+                (self.belag[f], self.pfad[f]) = (true, 1.);
+            }
+        }
+        self.stand += 1;
+    }
+    /// Once a day grass comes back, saplings grow, stumps rot and seed anew.
+    pub fn ein_tag(&mut self, z: &mut Zufall) {
+        for (p, fest) in self.pfad.iter_mut().zip(&self.belag) {
+            if !fest {
+                *p = (*p * 0.94 - 0.004).max(0.);
+            }
+        }
+        self.stand += 1;
+        for b in &mut self.baeume {
+            match b.gefaellt {
+                Some(t) if t > crate::TAG * 5. => {
+                    (b.gefaellt, b.wuchs, b.dreh) = (None, 0.12, z.zwischen(0., 6.28));
+                }
+                None => b.wuchs = (b.wuchs + 0.035).min(1.),
+                _ => {}
+            }
+        }
+    }
+}

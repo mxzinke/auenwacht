@@ -1,0 +1,264 @@
+//! Ranks of the place, new trades one at a time, and the round at the gate.
+use crate::bauen::{Art, Art::*};
+use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
+use crate::welt::Was;
+use crate::{TAG, Ware, Ware::*, Welt, abstand};
+use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize)]
+pub enum Rang {
+    Weiler,
+    Hofdorf,
+    Dorf,
+    Marktflecken,
+    Stadt,
+}
+impl Rang {
+    pub const ALLE: [Rang; 5] = [Rang::Weiler, Rang::Hofdorf, Rang::Dorf, Rang::Marktflecken, Rang::Stadt];
+    pub fn name(self) -> &'static str {
+        ["Weiler", "Hofdorf", "Dorf", "Marktflecken", "Stadt"][self as usize]
+    }
+    /// How far down the row of trades this rank reaches.
+    fn reicht(self) -> usize {
+        [7, 18, 24, 32, 32][self as usize]
+    }
+}
+/// The order in which masters come and ask for a place.
+pub const REIHE: [Art; 32] = [
+    Burg, Forsthuette, Holzfaeller, Saege, Uferhaus, Fischer, Wohnhaus, Berghuette, Steinbruch, Lager, Weg, Bauernhof, Acker, Muehle, Handwerkerhaus,
+    Backstube, Schmiede, Foerster, Marktplatz, Karrenschuppen, Taverne, Braukeller, Vorposten, Wachturm, Mauer, Tor, Salzerei, Keller, Weide, Ochsenstall,
+    Gaestekammer, Stollen,
+];
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub enum Anliegen {
+    Dach,
+    Holz,
+    Essen,
+    Speise(Ware),
+    Bier,
+    Tuch,
+    Werkzeug,
+    Wache,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum Stand {
+    Offen,
+    Versprochen,
+    Gehalten,
+    Gebrochen,
+    Vorbei,
+}
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Bitte {
+    pub id: u32,
+    pub mensch: u32,
+    pub haushalt: u32,
+    pub name: String,
+    pub was: Anliegen,
+    pub stand: Stand,
+    pub bis: f64,
+}
+/// What the next rank asks for, and how far the village is: 0..1 each.
+pub struct Bedingung {
+    pub was: &'static str,
+    pub ist: f32,
+    pub soll: f32,
+}
+impl Welt {
+    pub fn erlaubt(&self, art: Art) -> bool {
+        art != Burg && REIHE[..=self.offen.min(REIHE.len() - 1)].contains(&art)
+    }
+    pub fn naechster_rang(&self) -> Option<Rang> {
+        Rang::ALLE.get(self.rang as usize + 1).copied()
+    }
+    pub fn bedingungen(&self) -> Vec<Bedingung> {
+        let b = |was, ist: f32, soll: f32| Bedingung { was, ist, soll };
+        let leute = self.dorf().count() as f32;
+        let ganz = self.haushalte.len().max(1) as f32;
+        let teil = |n: usize| n as f32 / ganz;
+        match self.naechster_rang() {
+            Some(Rang::Hofdorf) => vec![
+                b("satt", teil(self.haushalte.iter().filter(|h| h.hunger <= 0.).count()), 1.),
+                b("warm", teil(self.haushalte.iter().filter(|h| h.kalt < 0.3).count()), 1.),
+                b("dach", teil(self.haushalte.iter().filter(|h| h.haus.is_some()).count()), 1.),
+            ],
+            Some(Rang::Dorf) => vec![b("leute", leute, 40.), b("froh", self.frohe(), 0.5)],
+            Some(Rang::Marktflecken) => vec![b("leute", leute, 60.), b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.)],
+            Some(Rang::Stadt) => vec![b("leute", leute, 120.), b("froh", self.frohe(), 0.75)],
+            _ => vec![],
+        }
+    }
+    pub(crate) fn wuensche_stunde(&mut self, h: u32) {
+        self.heizen();
+        self.fest = (self.fest - 1.).max(0.);
+        // A winter from its first to its last day.
+        if h == 0 && self.tag() % 16 == 12 {
+            self.geschichte.not_im_winter = false;
+        }
+        if h == 0 && self.tag() % 16 == 0 && self.tag() > 0 && !self.geschichte.not_im_winter {
+            self.geschichte.winter_ohne_not = true;
+        }
+        if (7..19).contains(&h) {
+            self.naechstes_gewerk();
+        }
+        if h == 17 && self.bedingungen().iter().all(|b| b.ist >= b.soll) && self.tag() >= 2 {
+            if let Some(r) = self.naechster_rang() {
+                self.rang = r;
+                self.feste_feiern(8.);
+                let ort = self.bauten[0].tuer();
+                self.melde(Was::Rang(r), ort);
+            }
+        }
+        if h == 19 {
+            self.anliegen();
+        }
+        self.bitten_pruefen();
+        if h == 22 {
+            for b in &mut self.bitten {
+                if b.stand == Stand::Offen {
+                    b.stand = Stand::Vorbei;
+                }
+            }
+        }
+    }
+    pub(crate) fn feste_feiern(&mut self, stunden: f32) {
+        self.fest = stunden;
+        self.geschichte.feste += 1;
+        self.geschichte.letztes_fest = self.tag();
+        let ort = self.bauten[0].tuer();
+        self.melde(Was::Fest, ort);
+    }
+    /// The next master comes when the last trade stands, or after two days.
+    fn naechstes_gewerk(&mut self) {
+        if self.offen + 1 >= REIHE.len() || self.offen >= self.rang.reicht() - 1 {
+            return;
+        }
+        let jetzt = REIHE[self.offen];
+        let steht = self.bauten.iter().any(|b| b.art == jetzt && b.fertig());
+        let lief = match jetzt {
+            // The saw makes sense once a trunk has come home.
+            Holzfaeller => steht && self.geschichte.gemacht[Stamm as usize] > 0,
+            Saege => steht && self.geschichte.gemacht[Bretter as usize] > 1,
+            Weg => true,
+            _ => steht,
+        };
+        let geduld = if self.gefuehrt { 2. } else { 0.02 };
+        if lief || self.zeit - self.geschichte.gewerk_seit > geduld * TAG as f64 && self.offen > 3 {
+            self.offen += 1;
+            self.geschichte.gewerk_seit = self.zeit;
+            let ort = self.bauten[0].tuer();
+            self.melde(Was::Neu(REIHE[self.offen]), ort);
+        }
+    }
+    fn anliegen(&mut self) {
+        let kopf = self.dorf().count();
+        let mut neu: Vec<(f32, u32, Anliegen)> = vec![];
+        for h in self.haushalte.iter().filter(|h| !self.bitten.iter().any(|b| b.haushalt == h.id && matches!(b.stand, Stand::Offen | Stand::Versprochen))) {
+            let speise = Ware::ESSEN.into_iter().find(|w| !h.speisen.contains(w) && self.geschichte.gemacht[*w as usize] > 0 && *w != Kohl);
+            let was = if h.hunger > 0. {
+                Some((3., Anliegen::Essen))
+            } else if h.kalt > 0.2 {
+                Some((2.8, Anliegen::Holz))
+            } else if h.haus.is_none() {
+                Some((2.5, Anliegen::Dach))
+            } else if kopf >= 60 && h.tuch <= 0. && self.rang >= Rang::Marktflecken {
+                Some((1.5, Anliegen::Tuch))
+            } else if kopf >= 40 && h.bier <= 0. {
+                Some((1.3, Anliegen::Bier))
+            } else if self.geschichte.letzter_ueberfall > 0 && self.tag() - self.geschichte.letzter_ueberfall < 4 && !self.bauten.iter().any(|b| b.art == Wachturm) {
+                Some((2., Anliegen::Wache))
+            } else {
+                speise.map(|w| (1., Anliegen::Speise(w)))
+            };
+            if let Some((w, a)) = was {
+                neu.push((w - h.laune, h.id, a));
+            }
+        }
+        neu.sort_by(|a, b| b.0.total_cmp(&a.0));
+        // Never three times the same.
+        let mut n = self.bitten.iter().filter(|b| b.stand == Stand::Versprochen).count();
+        let mut arten: Vec<Anliegen> = vec![];
+        for (_, haushalt, was) in neu {
+            if n >= 3 {
+                break;
+            }
+            if arten.contains(&was) {
+                continue;
+            }
+            let Some(m) = self.leute.iter().find(|m| m.haushalt == haushalt && m.tauglich() && m.rolle == Rolle::Dorf) else { continue };
+            let (mensch, name) = (m.id, m.name.clone());
+            arten.push(was);
+            n += 1;
+            self.naechste += 1;
+            let frist = if was == Anliegen::Dach || was == Anliegen::Wache { 2. } else { 1. };
+            self.bitten.push(Bitte { id: self.naechste, mensch, haushalt, name: name.clone(), was, stand: Stand::Offen, bis: self.zeit + frist * TAG as f64 });
+            let ort = self.bauten[0].tuer();
+            self.melde(Was::Bitte(name), ort);
+        }
+        let zuviel = self.bitten.len().saturating_sub(24);
+        self.bitten.drain(..zuviel);
+    }
+    fn erfuellt(&self, b: &Bitte) -> bool {
+        let Some(h) = self.haushalt(b.haushalt) else { return false };
+        match b.was {
+            Anliegen::Dach => h.haus.is_some(),
+            Anliegen::Holz => h.kalt < 0.05,
+            Anliegen::Essen => h.hunger <= 0.,
+            Anliegen::Speise(w) => h.speisen.last() == Some(&w),
+            Anliegen::Bier => h.bier > 0.,
+            Anliegen::Tuch => h.tuch > 0.,
+            Anliegen::Werkzeug => true,
+            Anliegen::Wache => self.bauten.iter().any(|b| b.art == Wachturm && b.fertig() && self.haende(b.id) > 0),
+        }
+    }
+    fn bitten_pruefen(&mut self) {
+        for i in 0..self.bitten.len() {
+            if self.bitten[i].stand != Stand::Versprochen {
+                continue;
+            }
+            let b = self.bitten[i].clone();
+            let gut = self.erfuellt(&b);
+            if !gut && self.zeit < b.bis {
+                continue;
+            }
+            self.bitten[i].stand = if gut { Stand::Gehalten } else { Stand::Gebrochen };
+            if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == b.haushalt) {
+                h.versprechen = if gut { 1. } else { -1. };
+            }
+            let ort = self.wer(b.mensch).map_or(self.bauten[0].tuer(), |m| m.ort);
+            self.melde(if gut { Was::Gehalten(b.name) } else { Was::Gebrochen(b.name) }, ort);
+        }
+        self.launen();
+    }
+    /// Whoever wants something waits at the gate of the castle.
+    pub(crate) fn vor_dem_tor(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
+        let Some(i) = self.bitten.iter().filter(|b| b.stand == Stand::Offen).position(|b| b.mensch == m.id) else { return false };
+        let b = &self.bauten[0];
+        let l = b.art.plan().mass[1] / 2.;
+        let ort = b.welt([-1.8 + 1.8 * i as f32, l + 2.6]);
+        if abstand(m.ort, ort) > 0.6 {
+            p.push_back(Tun::Geh(ort));
+        }
+        p.push_back(Tun::Schau(b.welt([0., l + 9.])));
+        p.push_back(Tun::Tu(if self.zufall.zahl() < 0.3 { Haltung::Winken } else { Haltung::Stehen }, 6., Wirkung::Nichts));
+        true
+    }
+    /// Dancing in front of the castle or on the market.
+    pub(crate) fn feiern(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
+        if self.fest <= 0. || self.stunde() < 16. {
+            return false;
+        }
+        let platz = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).map(|b| b.ort).unwrap_or_else(|| self.bauten[0].welt([0., 24.]));
+        let w = m.id as f32 * 2.4 + self.zufall.zahl();
+        let r = 2.5 + (m.id % 4) as f32 * 1.3;
+        let ort = [platz[0] + r * w.sin(), platz[1] + r * w.cos()];
+        if abstand(m.ort, platz) > 9. || self.zufall.zahl() < 0.3 {
+            p.push_back(Tun::Geh(ort));
+        }
+        p.push_back(Tun::Schau(platz));
+        let was = if m.wer == Wer::Kind { Haltung::Spielen } else { [Haltung::Tanzen, Haltung::Tanzen, Haltung::Reden, Haltung::Sitzen][self.zufall.unter(4)] };
+        p.push_back(Tun::Tu(was, 12., Wirkung::Nichts));
+        true
+    }
+}

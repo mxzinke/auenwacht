@@ -1,0 +1,563 @@
+//! What can be built: sizes, prices, places for hands and what they make.
+use crate::land::{Land, N};
+use crate::{Ort, Vorrat, Ware, Ware::*, Welt, abstand};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub enum Art {
+    Burg,
+    Lager,
+    Wohnhaus,
+    Forsthuette,
+    Uferhaus,
+    Bauernhof,
+    Berghuette,
+    Muehle,
+    Handwerkerhaus,
+    Marktplatz,
+    Taverne,
+    Wachturm,
+    Holzfaeller,
+    Saege,
+    Foerster,
+    Fischer,
+    Salzerei,
+    Acker,
+    Weide,
+    Ochsenstall,
+    Steinbruch,
+    Stollen,
+    Backstube,
+    Schmiede,
+    Braukeller,
+    Karrenschuppen,
+    Keller,
+    Gaestekammer,
+    /// Makes a neighbouring territory ours.
+    Vorposten,
+    /// Pieces of wall, gate and paved way, laid in a row.
+    Mauer,
+    Tor,
+    Weg,
+}
+use Art::*;
+/// Metres around the middle of a wood in which axe and spade work.
+pub const REVIER: f32 = 32.;
+/// How the work of a place goes.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Weise {
+    /// Nobody works there for wages.
+    Keine,
+    /// Turning goods into others at the bench: seconds, in, out.
+    Werk(f32, &'static [(Ware, u16)], &'static [(Ware, u16)]),
+    Wald,
+    Pflanzen,
+    Angeln,
+    Acker,
+    Weide,
+    Bruch,
+    Stollen,
+    Fuhre,
+    Wache,
+    Ausschank,
+}
+pub struct Plan {
+    pub name: &'static str,
+    pub mass: [f32; 2],
+    pub preis: &'static [(Ware, u16)],
+    /// Seconds of work of one builder.
+    pub muehe: f32,
+    pub haende: u8,
+    pub weise: Weise,
+    /// The houses it leans on; none for a house of its own.
+    pub an: &'static [Art],
+    /// How far from that house it may stand.
+    pub weit: f32,
+}
+impl Art {
+    pub const ALLE: [Art; 32] = [
+        Burg, Lager, Wohnhaus, Forsthuette, Uferhaus, Bauernhof, Berghuette, Muehle, Handwerkerhaus, Marktplatz, Taverne, Wachturm, Holzfaeller, Saege,
+        Foerster, Fischer, Salzerei, Acker, Weide, Ochsenstall, Steinbruch, Stollen, Backstube, Schmiede, Braukeller, Karrenschuppen, Keller,
+        Gaestekammer, Vorposten, Mauer, Tor, Weg,
+    ];
+    pub fn plan(self) -> Plan {
+        let p = |name, mass, preis, muehe, haende, weise, an: &'static [Art], weit| Plan { name, mass, preis, muehe, haende, weise, an, weit };
+        use Weise as W;
+        match self {
+            Burg => p("Burg", [26., 26.], &[], 0., 0, W::Keine, &[], 0.),
+            Lager => p("Lager", [8., 10.], &[(Stamm, 5), (Bretter, 6)], 300., 0, W::Keine, &[], 0.),
+            Wohnhaus => p("Wohnhaus", [7., 9.], &[(Stamm, 4), (Bretter, 6)], 360., 0, W::Keine, &[], 0.),
+            Forsthuette => p("Forsthütte", [7., 8.], &[(Stamm, 4)], 160., 0, W::Keine, &[], 0.),
+            Uferhaus => p("Uferhaus", [7., 8.], &[(Stamm, 3), (Bretter, 3)], 220., 0, W::Keine, &[], 0.),
+            Bauernhof => p("Bauernhof", [9., 13.], &[(Stamm, 6), (Bretter, 8)], 460., 0, W::Keine, &[], 0.),
+            Berghuette => p("Berghütte", [7., 8.], &[(Stamm, 4), (Bretter, 3)], 240., 0, W::Keine, &[], 0.),
+            Muehle => p("Mühle", [8., 8.], &[(Stein, 6), (Stamm, 4), (Bretter, 8)], 520., 1, W::Werk(40., &[(Korn, 1)], &[(Mehl, 1)]), &[], 0.),
+            Handwerkerhaus => p("Handwerkerhaus", [8., 10.], &[(Stein, 5), (Stamm, 4), (Bretter, 6)], 440., 0, W::Keine, &[], 0.),
+            Marktplatz => p("Marktplatz", [18., 18.], &[(Stein, 10), (Stamm, 4), (Bretter, 6)], 420., 0, W::Keine, &[], 0.),
+            Taverne => p("Taverne", [10., 12.], &[(Stein, 8), (Stamm, 6), (Bretter, 10)], 620., 1, W::Ausschank, &[], 0.),
+            Wachturm => p("Wachturm", [5., 5.], &[(Stein, 12), (Stamm, 4), (Bretter, 4)], 480., 4, W::Wache, &[], 0.),
+            Holzfaeller => p("Holzfäller", [4., 4.], &[(Stamm, 2)], 70., 2, W::Wald, &[Forsthuette], 9.),
+            Saege => p("Säge", [4., 5.], &[(Stamm, 3)], 100., 1, W::Werk(46., &[(Stamm, 1)], &[(Bretter, 2)]), &[Forsthuette], 9.),
+            Foerster => p("Förster", [4., 4.], &[(Stamm, 1), (Bretter, 2)], 80., 1, W::Pflanzen, &[Forsthuette], 9.),
+            Fischer => p("Fischer", [3., 8.], &[(Stamm, 2), (Bretter, 2)], 100., 2, W::Angeln, &[Uferhaus], 12.),
+            Salzerei => p("Salzerei", [4., 5.], &[(Stamm, 2), (Bretter, 4)], 140., 1, W::Werk(60., &[(Fisch, 3), (Salz, 1)], &[(Salzfisch, 3)]), &[Uferhaus], 9.),
+            Acker => p("Acker", [12., 16.], &[(Stamm, 1)], 120., 1, W::Acker, &[Bauernhof], 34.),
+            Weide => p("Weide", [14., 14.], &[(Stamm, 4)], 140., 1, W::Weide, &[Bauernhof], 34.),
+            Ochsenstall => p("Ochsenstall", [5., 7.], &[(Stamm, 4), (Bretter, 4)], 200., 1, W::Fuhre, &[Bauernhof], 12.),
+            Steinbruch => p("Steinbruch", [9., 9.], &[(Stamm, 3)], 120., 2, W::Bruch, &[Berghuette], 40.),
+            Stollen => p("Stollen", [7., 8.], &[(Stamm, 6), (Bretter, 6)], 320., 2, W::Stollen, &[Berghuette], 40.),
+            Backstube => p("Backstube", [5., 5.], &[(Stein, 4), (Stamm, 2), (Bretter, 2)], 180., 1, W::Werk(52., &[(Mehl, 1)], &[(Brot, 2)]), &[Muehle, Handwerkerhaus], 11.),
+            Schmiede => p("Schmiede", [5., 6.], &[(Stein, 6), (Stamm, 3), (Bretter, 2)], 220., 1, W::Werk(110., &[(Eisen, 1), (Brennholz, 1)], &[(Werkzeug, 2)]), &[Handwerkerhaus], 11.),
+            Braukeller => p("Braukeller", [5., 6.], &[(Stein, 6), (Bretter, 4)], 220., 1, W::Werk(80., &[(Korn, 1), (Brennholz, 1)], &[(Bier, 2)]), &[Handwerkerhaus, Taverne], 12.),
+            Karrenschuppen => p("Karrenschuppen", [6., 6.], &[(Stamm, 3), (Bretter, 6)], 180., 2, W::Fuhre, &[Lager, Burg], 26.),
+            Keller => p("Keller", [5., 5.], &[(Stein, 8), (Bretter, 2)], 200., 0, W::Keine, &[Lager, Taverne], 12.),
+            Gaestekammer => p("Gästekammer", [5., 6.], &[(Stein, 3), (Stamm, 3), (Bretter, 6)], 240., 0, W::Keine, &[Taverne], 12.),
+            Vorposten => p("Vorposten", [5., 5.], &[(Stamm, 5), (Bretter, 8)], 300., 0, W::Keine, &[], 0.),
+            Mauer => p("Mauer", [4., 1.2], &[(Stein, 2)], 60., 0, W::Keine, &[], 0.),
+            Tor => p("Tor", [5., 2.4], &[(Stein, 4), (Bretter, 3)], 160., 0, W::Keine, &[], 0.),
+            Weg => p("Weg", [4., 2.6], &[(Stein, 1)], 26., 0, W::Keine, &[], 0.),
+        }
+    }
+    pub fn name(self) -> &'static str {
+        self.plan().name
+    }
+    pub fn anbau(self) -> bool {
+        !self.plan().an.is_empty()
+    }
+    /// Shelters one can walk under; the others are walls.
+    pub fn offen(self) -> bool {
+        matches!(self, Holzfaeller | Saege | Foerster | Fischer | Acker | Weide | Steinbruch | Marktplatz | Tor | Weg)
+    }
+    /// Built in rows with the mouse held down.
+    pub fn reihe(self) -> bool {
+        matches!(self, Mauer | Tor | Weg)
+    }
+    pub fn lager(self) -> bool {
+        matches!(self, Lager | Burg | Keller)
+    }
+    /// Loads that find room there.
+    pub fn platz(self) -> u16 {
+        match self {
+            Burg => 120,
+            Lager => 160,
+            Keller => 90,
+            Marktplatz => 80,
+            Wohnhaus => 24,
+            Taverne => 24,
+            _ => 14,
+        }
+    }
+    pub fn betten(self) -> usize {
+        match self {
+            Wohnhaus => 5,
+            _ => 0,
+        }
+    }
+    pub fn weise(self) -> Weise {
+        self.plan().weise
+    }
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum Betrieb {
+    Steht,
+    Bedarf,
+    Immer,
+}
+/// What one sees at a house without any text.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Lage {
+    Bau,
+    WartetBau(Ware),
+    Arbeitet,
+    Feierabend,
+    Steht,
+    KeineHand,
+    Fehlt(Ware),
+    Voll,
+    Genug,
+    KeinBaum,
+    Ruht,
+    Bewohnt,
+}
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Bau {
+    pub id: u32,
+    pub art: Art,
+    pub ort: Ort,
+    pub dreh: f32,
+    pub saat: u64,
+    /// The house it leans on.
+    pub an: Option<u32>,
+    /// 0 staked out, 1 done.
+    pub fortschritt: f32,
+    pub lager: Vorrat,
+    /// What of the price is already in its walls.
+    pub verbaut: Vorrat,
+    pub betrieb: Betrieb,
+    /// Where the woodcutter goes to, moved with the mouse.
+    pub revier: Ort,
+    /// Tools wear down; below zero the work goes slowly.
+    pub geschirr: f32,
+    /// Growth on field, garden and pasture; ore left in the mountain.
+    pub wuchs: f32,
+    /// Loads that stand ripe.
+    pub reif: u16,
+    pub schatz: Option<Ware>,
+    /// The smith makes weapons instead of tools.
+    pub waffen: bool,
+    pub abriss: bool,
+    /// Seconds since somebody last worked here.
+    pub ruhe: f32,
+}
+impl Bau {
+    pub fn fertig(&self) -> bool {
+        self.fortschritt >= 1. && !self.abriss
+    }
+    /// From the frame of the house to the valley.
+    pub fn welt(&self, p: Ort) -> Ort {
+        let (s, c) = self.dreh.sin_cos();
+        [self.ort[0] + p[0] * c + p[1] * s, self.ort[1] - p[0] * s + p[1] * c]
+    }
+    pub fn tuer(&self) -> Ort {
+        let m = self.art.plan().mass;
+        self.welt(match self.art {
+            Marktplatz | Acker | Weide | Weg => [0., 0.],
+            Fischer => [0., -m[1] / 2. - 0.6],
+            _ => [0., m[1] / 2. + 0.9],
+        })
+    }
+    pub fn drin(&self, p: Ort, rand: f32) -> bool {
+        let (s, c) = self.dreh.sin_cos();
+        let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
+        let m = self.art.plan().mass;
+        (d[0] * c - d[1] * s).abs() <= m[0] / 2. + rand && (d[0] * s + d[1] * c).abs() <= m[1] / 2. + rand
+    }
+    pub fn preis(&self) -> Vorrat {
+        Vorrat::von(self.art.plan().preis)
+    }
+    /// How far the walls could rise with what lies here.
+    pub fn deckel(&self) -> f32 {
+        let (mut da, mut ganz) = (0, 0);
+        let mut luecke = false;
+        for &(w, n) in self.art.plan().preis {
+            ganz += n;
+            let hier = (self.verbaut[w] + self.lager[w]).min(n);
+            if !luecke {
+                da += hier;
+            }
+            luecke |= hier < n;
+        }
+        if ganz == 0 { 1. } else { da as f32 / ganz as f32 }
+    }
+    pub fn fehlt(&self, w: Ware) -> u16 {
+        self.preis()[w].saturating_sub(self.verbaut[w] + self.lager[w])
+    }
+    /// Puts into the walls what the progress has reached.
+    pub(crate) fn verbauen(&mut self) -> Vorrat {
+        let plan = self.art.plan().preis;
+        let ganz: u16 = plan.iter().map(|p| p.1).sum();
+        let mut soll = (self.fortschritt * ganz as f32 - 1e-3).ceil().max(0.) as u16;
+        let mut weg = Vorrat::default();
+        for &(w, n) in plan {
+            let t = n.min(soll);
+            soll -= t;
+            if t > self.verbaut[w] {
+                let k = self.lager.nimm(w, t - self.verbaut[w]);
+                self.verbaut[w] += k;
+                weg[w] += k;
+            }
+        }
+        weg
+    }
+    pub fn frei(&self) -> u16 {
+        self.art.platz().saturating_sub(self.lager.summe())
+    }
+}
+/// Why a house cannot stand here.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Nein {
+    Fremd,
+    Wasser,
+    Hang,
+    Belegt,
+    Fels,
+    KeinWasser,
+    KeinFels,
+    ZuWeit,
+    Voll,
+    Gesperrt,
+}
+impl Welt {
+    pub fn bau(&self, id: u32) -> Option<&Bau> {
+        self.bauten.binary_search_by_key(&id, |b| b.id).ok().map(|i| &self.bauten[i])
+    }
+    pub fn bau_mut(&mut self, id: u32) -> Option<&mut Bau> {
+        self.bauten.binary_search_by_key(&id, |b| b.id).ok().map(|i| &mut self.bauten[i])
+    }
+    /// Checks a place. For what leans on a house, the house comes back.
+    pub fn pruefe(&self, art: Art, ort: Ort, dreh: f32) -> Result<Option<u32>, Nein> {
+        if !self.erlaubt(art) {
+            return Err(Nein::Gesperrt);
+        }
+        let plan = art.plan();
+        let probe = Bau { ort, dreh, ..self.leer(art) };
+        let (w, t) = (plan.mass[0] / 2., plan.mass[1] / 2.);
+        let (mut tief, mut hoch, mut nass, mut fels, mut n) = (f32::MAX, f32::MIN, 0, 0, 0);
+        let (a, b) = ((w * 2.).ceil() as i32, (t * 2.).ceil() as i32);
+        for j in 0..=b {
+            for i in 0..=a {
+                let p = probe.welt([-w + 2. * w * i as f32 / a as f32, -t + 2. * t * j as f32 / b as f32]);
+                let Some(_) = Land::feld(p) else { return Err(Nein::Fremd) };
+                let g = &self.land.gebiete[self.land.gebiet(p)];
+                if g.eigen == (art == Vorposten) || art == Vorposten && g.lager.is_some() {
+                    return Err(Nein::Fremd);
+                }
+                let y = self.land.y(p);
+                (tief, hoch) = (tief.min(y), hoch.max(y));
+                nass += (y < 0.2) as i32;
+                fels += self.land.ist_fels(p) as i32;
+                n += 1;
+                let zusatz = if art.anbau() || art.reihe() { 0.1 } else { 1.2 };
+                if self.bauten.iter().any(|b| b.drin(p, zusatz) && !(art.reihe() && b.art.reihe())) {
+                    return Err(Nein::Belegt);
+                }
+            }
+        }
+        match art {
+            Fischer => {
+                if !self.land.nass(probe.welt([0., t])) || self.land.nass(probe.welt([0., -t])) {
+                    return Err(Nein::KeinWasser);
+                }
+            }
+            Steinbruch if fels * 6 < n => return Err(Nein::KeinFels),
+            Stollen if self.ader_bei(ort).is_none() => return Err(Nein::KeinFels),
+            _ if nass > 0 || art == Uferhaus && tief < 0.45 => return Err(Nein::Wasser),
+            Steinbruch | Stollen => {}
+            _ if fels > 0 => return Err(Nein::Fels),
+            _ => {}
+        }
+        if art == Uferhaus && !(0..16).any(|k| self.land.nass([ort[0] + 13. * (k as f32 * 0.393).sin(), ort[1] + 13. * (k as f32 * 0.393).cos()])) {
+            return Err(Nein::KeinWasser);
+        }
+        let zuviel = match art {
+            Acker | Weide => 4.2,
+            Steinbruch | Stollen | Fischer => 9.,
+            Marktplatz => 2.8,
+            Mauer | Tor | Weg => 5.,
+            _ => 1.9,
+        };
+        if hoch - tief > zuviel {
+            return Err(Nein::Hang);
+        }
+        if !art.anbau() {
+            return Ok(None);
+        }
+        let mut nein = Nein::ZuWeit;
+        let mut eltern: Vec<_> = self.bauten.iter().filter(|b| plan.an.contains(&b.art) && b.fertig()).map(|b| (abstand(b.ort, ort), b.id)).collect();
+        eltern.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (d, id) in eltern {
+            if d > plan.weit + 3. {
+                break;
+            }
+            if self.bauten.iter().filter(|b| b.an == Some(id)).count() < 3 {
+                return Ok(Some(id));
+            }
+            nein = Nein::Voll;
+        }
+        Err(nein)
+    }
+    /// Places around a house where this could lean: the picture lights them up.
+    pub fn anbauplaetze(&self, art: Art) -> Vec<(Ort, f32)> {
+        let plan = art.plan();
+        let mut aus = Vec::new();
+        for b in self.bauten.iter().filter(|b| plan.an.contains(&b.art) && b.fertig()) {
+            let m = b.art.plan().mass;
+            let [w, t] = plan.mass;
+            let viertel = std::f32::consts::FRAC_PI_2;
+            if art == Fischer {
+                // The stage leads from the bank straight out over the water.
+                let gut = (0..14 * 24).find_map(|k| {
+                    let (r, a) = (3. + (k / 24) as f32 * 0.8, k as f32 * viertel / 6.);
+                    let o = [b.ort[0] + r * a.sin(), b.ort[1] + r * a.cos()];
+                    let y = |x: f32, z: f32| self.land.y([o[0] + x, o[1] + z]);
+                    let dreh = (y(-2., 0.) - y(2., 0.)).atan2(y(0., -2.) - y(0., 2.));
+                    (self.pruefe(art, o, dreh) == Ok(Some(b.id))).then_some((o, dreh))
+                });
+                aus.extend(gut);
+                continue;
+            }
+            for k in 0..4 {
+                let dreh = b.dreh + k as f32 * viertel;
+                let nach = if k % 2 == 0 { m[1] } else { m[0] } / 2.;
+                // The door side stays free; what leans there stands beside the door.
+                let seite = if k == 0 { m[0] / 2. - w / 2. + w } else { 0. };
+                let weit = nach + t / 2. + if art == Fischer { 1.5 } else { 0.6 };
+                let (s, c) = dreh.sin_cos();
+                let ort = [b.ort[0] + s * weit + c * seite, b.ort[1] + c * weit - s * seite];
+                // Its own door looks away from the house it leans on.
+                if self.pruefe(art, ort, dreh) == Ok(Some(b.id)) {
+                    aus.push((ort, dreh));
+                }
+            }
+        }
+        aus
+    }
+    pub(crate) fn leer(&self, art: Art) -> Bau {
+        Bau {
+            id: 0,
+            art,
+            ort: [0.; 2],
+            dreh: 0.,
+            saat: 0,
+            an: None,
+            fortschritt: 0.,
+            lager: Vorrat::default(),
+            verbaut: Vorrat::default(),
+            betrieb: Betrieb::Bedarf,
+            revier: [0.; 2],
+            geschirr: 1.,
+            wuchs: 0.,
+            reif: 0,
+            schatz: None,
+            waffen: false,
+            abriss: false,
+            ruhe: 999.,
+        }
+    }
+    pub(crate) fn setze(&mut self, art: Art, ort: Ort, dreh: f32, an: Option<u32>, fertig: bool) -> u32 {
+        self.naechste += 1;
+        let id = self.naechste;
+        let saat = (self.zufall.zahl() * 1e6) as u64;
+        let schatz = (art == Stollen).then(|| self.ader_bei(ort).map(|a| self.adern[a].was)).flatten();
+        let mut b = Bau { id, ort, dreh, an, saat, schatz, revier: ort, ..self.leer(art) };
+        if fertig {
+            b.fortschritt = 1.;
+            b.verbaut = b.preis();
+        }
+        if matches!(art, Holzfaeller | Foerster) {
+            b.revier = self.waldrand(ort).unwrap_or(ort);
+        }
+        self.bauten.push(b);
+        self.gelaende_neu = true;
+        id
+    }
+    /// The middle of the thickest wood nearby.
+    pub(crate) fn waldrand(&self, ort: Ort) -> Option<Ort> {
+        let reif: Vec<Ort> = self.land.baeume.iter().filter(|b| b.reif() && self.land.gebiete[self.land.gebiet(b.ort)].eigen).map(|b| b.ort).collect();
+        (0..120)
+            .map(|k| {
+                let (r, a) = (6. + (k / 12) as f32 * 8., k as f32 * 0.5236);
+                let o = [ort[0] + r * a.sin(), ort[1] + r * a.cos()];
+                (reif.iter().filter(|b| abstand(**b, o) < REVIER).count().min(60) as f32 - r * 0.55, o)
+            })
+            .filter(|x| reif.iter().any(|b| abstand(*b, x.1) < REVIER))
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|x| x.1)
+    }
+    /// Fields that walls take away.
+    pub(crate) fn waende(&self) -> Vec<bool> {
+        let mut w = vec![false; N * N];
+        for b in self.bauten.iter().filter(|b| !b.art.offen() && (b.art != Mauer || b.fortschritt >= 1.)) {
+            let r = b.art.plan().mass[0].hypot(b.art.plan().mass[1]) / 2. + 1.;
+            let (x, z) = (b.ort[0] as i32, b.ort[1] as i32);
+            for j in -(r as i32) - 1..=r as i32 + 1 {
+                for i in -(r as i32) - 1..=r as i32 + 1 {
+                    if let Some(f) = Land::feld([(x + i) as f32 + 0.5, (z + j) as f32 + 0.5]).filter(|&f| b.drin(Land::ort(f), 0.15)) {
+                        w[f] = true;
+                    }
+                }
+            }
+        }
+        w
+    }
+    /// Hands that belong to a workplace.
+    pub fn haende(&self, id: u32) -> usize {
+        self.leute.iter().filter(|m| m.arbeit == Some(id)).count()
+    }
+    /// All loads of a good that lie in stores and workshops.
+    pub fn bestand(&self, w: Ware) -> u32 {
+        self.bauten.iter().filter(|b| b.fertig() && !matches!(b.art, Wohnhaus | Marktplatz)).map(|b| b.lager[w] as u32).sum()
+    }
+    /// How much of a good the village wants to have in store.
+    pub fn ziel(&self, w: Ware) -> u32 {
+        let h = self.haushalte.len() as u32;
+        let winterlich = matches!(self.jahreszeit(), 2 | 3);
+        self.kerben[w as usize].unwrap_or(0) as u32 + match w {
+            Stamm => 8 + h / 2,
+            Brennholz => h * if winterlich { 8 } else { 4 },
+            Bretter => 12 + h,
+            Stein => 14 + h / 2,
+            Korn => h * 12,
+            Mehl => 4 + h / 2,
+            Brot => 4 + h * 3 / 2,
+            Kohl => h * 8,
+            Fisch => 4 + h * 2,
+            Salzfisch => h * 4,
+            Bier => 4 + h,
+            Werkzeug => 4 + h / 3,
+            Waffen => 4,
+            Eisen | Kohle => 20,
+            _ => 30,
+        }
+    }
+    pub fn lage(&self, id: u32) -> Lage {
+        let Some(b) = self.bau(id) else { return Lage::Ruht };
+        if !b.fertig() {
+            if b.fortschritt < b.deckel() - 1e-3 || b.abriss {
+                return Lage::Bau;
+            }
+            return b.art.plan().preis.iter().find(|p| b.fehlt(p.0) > 0).map_or(Lage::Bau, |p| Lage::WartetBau(p.0));
+        }
+        let plan = b.art.plan();
+        if plan.haende == 0 {
+            return if b.art == Wohnhaus && self.haushalte.iter().any(|h| h.haus == Some(id)) { Lage::Bewohnt } else { Lage::Ruht };
+        }
+        if b.betrieb == Betrieb::Steht {
+            return Lage::Steht;
+        }
+        if self.haende(id) == 0 {
+            return Lage::KeineHand;
+        }
+        if b.ruhe < 25. {
+            return Lage::Arbeitet;
+        }
+        if let Some(nein) = self.hindernis(b) {
+            return nein;
+        }
+        if self.nacht() { Lage::Feierabend } else { Lage::Arbeitet }
+    }
+    /// What keeps a workplace from its work.
+    pub(crate) fn hindernis(&self, b: &Bau) -> Option<Lage> {
+        let genug = |aus: Ware| b.betrieb == Betrieb::Bedarf && self.bestand(aus) >= self.ziel(aus);
+        match b.art.weise() {
+            Weise::Werk(..) => {
+                let (_, ein, aus) = b.rezept().unwrap();
+                if genug(aus[0].0) {
+                    return Some(Lage::Genug);
+                }
+                if b.frei() < aus[0].1 {
+                    return Some(Lage::Voll);
+                }
+                ein.iter().find(|(w, n)| b.lager[*w] < *n && self.quelle(b.ort, *w, 1, Some(b.id)).is_none()).map(|p| Lage::Fehlt(p.0))
+            }
+            Weise::Wald if genug(Stamm) && genug(Brennholz) => Some(Lage::Genug),
+            Weise::Wald => self.naechster_baum(b.revier, b.ort).is_none().then_some(Lage::KeinBaum),
+            Weise::Angeln if genug(Fisch) => Some(Lage::Genug),
+            Weise::Bruch if genug(Stein) => Some(Lage::Genug),
+            Weise::Stollen if genug(b.schatz.unwrap_or(Kohle)) => Some(Lage::Genug),
+            _ => None,
+        }
+    }
+}
+pub type Rezept = (f32, &'static [(Ware, u16)], &'static [(Ware, u16)]);
+impl Bau {
+    pub fn rezept(&self) -> Option<Rezept> {
+        if self.art == Schmiede && self.waffen {
+            return Some((140., &[(Eisen, 1), (Brennholz, 1)], &[(Waffen, 1)]));
+        }
+        match self.art.weise() {
+            Weise::Werk(d, e, a) => Some((d, e, a)),
+            _ => None,
+        }
+    }
+}

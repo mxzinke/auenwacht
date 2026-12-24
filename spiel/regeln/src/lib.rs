@@ -1,0 +1,147 @@
+//! The rules of Auenwacht without any picture. The world moves in steps of a
+//! tenth of a second. Nothing appears or vanishes without somebody's work.
+pub mod bauen;
+pub mod befehl;
+pub mod gebiet;
+pub mod kampf;
+pub mod land;
+pub mod leute;
+pub mod markt;
+pub mod not;
+pub mod weg;
+pub mod welt;
+pub mod wunsch;
+
+pub use bauen::{Art, Bau, Lage};
+pub use befehl::Befehl;
+pub use land::{Baum, Land, N};
+pub use leute::{Haltung, Mensch, Wer};
+pub use welt::{Ding, Haushalt, Meldung, Welt};
+
+use serde::{Deserialize, Serialize};
+
+pub type Ort = [f32; 2];
+/// Seconds of a day, days of a season, seasons of a year.
+pub const TAG: f32 = 1080.;
+pub const JAHRESZEIT: u32 = 4;
+pub const SCHRITT: f32 = 0.1;
+
+pub const WAREN: usize = 19;
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize, PartialOrd, Ord)]
+pub enum Ware {
+    Stamm,
+    Brennholz,
+    Bretter,
+    Stein,
+    Korn,
+    Mehl,
+    Brot,
+    Kohl,
+    Fisch,
+    Salzfisch,
+    Bier,
+    Wolle,
+    Eisen,
+    Werkzeug,
+    Waffen,
+    Salz,
+    Tuch,
+    Wein,
+    Kohle,
+}
+use Ware::*;
+impl Ware {
+    pub const ALLE: [Ware; WAREN] =
+        [Stamm, Brennholz, Bretter, Stein, Korn, Mehl, Brot, Kohl, Fisch, Salzfisch, Bier, Wolle, Eisen, Werkzeug, Waffen, Salz, Tuch, Wein, Kohle];
+    /// What goes on the table first: what spoils first.
+    pub const ESSEN: [Ware; 4] = [Fisch, Brot, Kohl, Salzfisch];
+    pub fn name(self) -> &'static str {
+        [
+            "Stamm", "Brennholz", "Bretter", "Stein", "Korn", "Mehl", "Brot", "Kohl", "Fisch", "Salzfisch", "Bier", "Wolle", "Eisen", "Werkzeug",
+            "Waffen", "Salz", "Tuch", "Wein", "Kohle",
+        ][self as usize]
+    }
+    pub fn essbar(self) -> bool {
+        Self::ESSEN.contains(&self)
+    }
+    /// How many a person carries at once.
+    pub fn last(self) -> u16 {
+        match self {
+            Stamm | Stein | Bier | Wein => 1,
+            Brot | Kohl | Fisch | Werkzeug => 4,
+            _ => 2,
+        }
+    }
+    /// Days until it is spoilt, if it spoils at all.
+    pub fn haltbar(self) -> Option<u32> {
+        match self {
+            Fisch | Brot => Some(2),
+            _ => None,
+        }
+    }
+    /// Its usual price in thalers.
+    pub fn wert(self) -> i32 {
+        [2, 1, 3, 3, 3, 4, 3, 2, 2, 5, 5, 6, 6, 6, 9, 4, 8, 9, 3][self as usize]
+    }
+}
+/// How much of each good lies somewhere.
+#[derive(Clone, Copy, Default, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Vorrat(pub [u16; WAREN]);
+impl std::ops::Index<Ware> for Vorrat {
+    type Output = u16;
+    fn index(&self, w: Ware) -> &u16 {
+        &self.0[w as usize]
+    }
+}
+impl std::ops::IndexMut<Ware> for Vorrat {
+    fn index_mut(&mut self, w: Ware) -> &mut u16 {
+        &mut self.0[w as usize]
+    }
+}
+impl Vorrat {
+    pub fn von(teile: &[(Ware, u16)]) -> Self {
+        let mut v = Self::default();
+        for &(w, n) in teile {
+            v[w] += n;
+        }
+        v
+    }
+    pub fn essen(&self) -> u16 {
+        Ware::ESSEN.iter().map(|&w| self[w]).sum()
+    }
+    /// Firewood, and coal which burns three times as long.
+    pub fn waerme(&self) -> u16 {
+        self[Brennholz] + 3 * self[Kohle]
+    }
+    pub fn summe(&self) -> u16 {
+        self.0.iter().sum()
+    }
+    pub fn nimm(&mut self, w: Ware, n: u16) -> u16 {
+        let n = n.min(self[w]);
+        self[w] -= n;
+        n
+    }
+    pub fn paare(&self) -> impl Iterator<Item = (Ware, u16)> + '_ {
+        Ware::ALLE.into_iter().map(|w| (w, self[w])).filter(|p| p.1 > 0)
+    }
+}
+pub fn abstand(a: Ort, b: Ort) -> f32 {
+    (a[0] - b[0]).hypot(a[1] - b[1])
+}
+/// The same numbers on every machine.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Zufall(pub u64);
+impl Zufall {
+    pub fn zahl(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 40) as f32 / (1u64 << 24) as f32
+    }
+    pub fn zwischen(&mut self, a: f32, b: f32) -> f32 {
+        a + (b - a) * self.zahl()
+    }
+    pub fn unter(&mut self, n: usize) -> usize {
+        ((self.zahl() * n as f32) as usize).min(n.saturating_sub(1))
+    }
+}
