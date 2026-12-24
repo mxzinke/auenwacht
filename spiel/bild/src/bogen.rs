@@ -1,4 +1,5 @@
-//! Sheets that stay: people and stores lie ready behind the picture, and only the rows that have changed are written anew.
+//! Sheets that stay: people, stores and market lie ready beside the picture, laid out and drawn, and only the rows that
+//! have changed are written anew. A click pushes the sheet in, nothing more.
 use super::*;
 
 /// One place in a list: whose it is, the state it was written in, and the thing itself.
@@ -16,7 +17,7 @@ impl Liste {
         Self { ort, zeilen: vec![] }
     }
     /// Brings the places into this order, writing at most `noch` of them anew.
-    fn richte(&mut self, soll: &[(u64, u64)], noch: &mut u32, mut baue: impl FnMut(u64) -> Gd<Control>) {
+    fn richte(&mut self, soll: &[(u64, u64)], noch: &mut i32, mut baue: impl FnMut(u64) -> Gd<Control>) {
         let ort = &mut self.ort;
         self.zeilen.retain_mut(|z| {
             let bleibt = soll.iter().any(|s| s.0 == z.wer);
@@ -28,14 +29,16 @@ impl Liste {
         });
         for &(wer, stempel) in soll {
             let alt = self.zeilen.iter().position(|z| z.wer == wer);
-            if *noch == 0 || alt.is_some_and(|i| self.zeilen[i].stempel == stempel) {
+            if alt.is_some_and(|i| self.zeilen[i].stempel == stempel) {
                 continue;
             }
+            // Below zero it counts what has to wait.
             *noch -= 1;
+            if *noch < 0 {
+                continue;
+            }
             let knoten = baue(wer);
             ort.add_child(&knoten);
-            // Hidden things are measured only when they show. Better now, row by row, than all of them at the click.
-            knoten.get_combined_minimum_size();
             let neu = Zeile { wer, stempel, knoten };
             if let Some(i) = alt {
                 let mut z = std::mem::replace(&mut self.zeilen[i], neu);
@@ -72,7 +75,7 @@ impl Gruppe {
         ganz.add_child(&g);
         Self { ganz, titel, wort, zahl: None, liste: Liste::neu(g.upcast()) }
     }
-    fn richte(&mut self, w: &Werk, wer: &[&regeln::leute::Mensch], noch: &mut u32) {
+    fn richte(&mut self, w: &Werk, wer: &[&regeln::leute::Mensch], noch: &mut i32) {
         if self.zahl != Some(wer.len()) {
             self.zahl = Some(wer.len());
             self.titel.set_text(&format!("{} ({})", self.wort, wer.len()));
@@ -81,24 +84,124 @@ impl Gruppe {
         self.liste.richte(&soll, noch, |id| w.kopfplatz(wer.iter().find(|m| m.id as u64 == id).unwrap()).upcast());
     }
 }
+/// One dealer on the market: who he is, what he brings, what he lends, what he takes.
+struct Stand {
+    wer: u64,
+    ganz: Gd<VBoxContainer>,
+    kopf: Liste,
+    kauf: Liste,
+    leihe: Liste,
+    verkauf: Liste,
+}
+/// The word before the tiles, among the goods.
+const SCHILD: u64 = 999;
+impl Stand {
+    fn neu(w: &Werk, wer: u64, luft: i32) -> Self {
+        let mut ganz = w.stapel(luft);
+        let [kopf, leihe] = [0; 2].map(|_| Liste::neu(w.stapel(0).upcast()));
+        let [kauf, verkauf] = [0; 2].map(|_| Liste::neu(w.zeile(8).upcast()));
+        for l in [&kopf, &kauf, &leihe, &verkauf] {
+            ganz.add_child(&l.ort);
+        }
+        Self { wer, ganz, kopf, kauf, leihe, verkauf }
+    }
+    /// Still on his way: his goods can be ordered.
+    fn erwartet(&mut self, w: &Werk, welt: &Welt, g: regeln::markt::Gast, tage: u32, noch: &mut i32) {
+        let st = stempel(|h| {
+            (welt.tag(), tage).hash(h);
+            g.will().iter().for_each(|&x| (welt.kerben[x as usize], welt.ziel(x)).hash(h));
+        });
+        self.kopf.richte(&[(0, st)], noch, |_| w.gastkopf(welt, g, tage).upcast());
+        let mut soll = vec![(SCHILD, 0)];
+        soll.extend(g.bringt().iter().map(|&(x, _)| (x as u64, stempel(|h| (welt.bestellt[x as usize], welt.bestand(x)).hash(h)))));
+        self.kauf.richte(&soll, noch, |x| if x == SCHILD { w.schild("Bestellen").upcast() } else { w.bestellkachel(welt, Ware::ALLE[x as usize]).upcast() });
+        self.leihe.ort.set_visible(false);
+        self.verkauf.ort.set_visible(false);
+    }
+    fn da(&mut self, w: &Werk, welt: &Welt, x: &regeln::markt::Haendler, noch: &mut i32) {
+        let wer = welt.leute.iter().find(|m| m.rolle == Rolle::Haendler(x.id)).map(|m| m.id);
+        self.kopf.richte(&[(0, stempel(|h| (x.taler, x.da, welt.tag(), wer).hash(h)))], noch, |_| w.haendlerkopf(welt, x).upcast());
+        let gruende = |g: Ware, kauf| format!("{:?}", welt.preisgruende(x, g, kauf));
+        let mut soll = vec![(SCHILD, 0)];
+        soll.extend(x.gast.bringt().iter().map(|&(g, _)| {
+            let kosten = [1, 5].map(|n| (welt.gesamtpreis(x, g, n), welt.taler < welt.gesamtpreis(x, g, n)));
+            (g as u64, stempel(|h| (x.wagen[g], x.da, welt.kaufpreis(x, g), kosten, gruende(g, true)).hash(h)))
+        }));
+        self.kauf.richte(&soll, noch, |g| if g == SCHILD { w.schild("Kaufen").upcast() } else { w.kaufkachel(welt, x, Ware::ALLE[g as usize]).upcast() });
+        let leiht = welt.leiht(x);
+        let schuldet = x.gast == regeln::markt::Gast::Kornhaendler && welt.schuld > 0;
+        self.leihe.ort.set_visible(leiht || schuldet);
+        if leiht || schuldet {
+            self.leihe.richte(&[(0, stempel(|h| (leiht, welt.schuld).hash(h)))], noch, |_| w.leihzeile(welt, x).upcast());
+        }
+        let mut soll = vec![(SCHILD, 0)];
+        soll.extend(x.gast.will().iter().map(|&g| (g as u64, stempel(|h| (welt.kerben[g as usize], welt.ziel(g), welt.erloes(x, g), welt.bestand(g), gruende(g, false)).hash(h)))));
+        self.verkauf.richte(&soll, noch, |g| if g == SCHILD { w.schild("Verkaufen").upcast() } else { w.verkaufkachel(welt, x, Ware::ALLE[g as usize]).upcast() });
+    }
+}
+/// Who stands on the market sheet: the dealers who are here, or else those who come next.
+fn markt(w: &Werk, welt: &Welt, ort: &mut Gd<VBoxContainer>, staende: &mut Vec<Stand>, noch: &mut i32) {
+    use regeln::markt::Gast;
+    let mut gaeste: Vec<(Gast, u32)> = vec![];
+    if welt.haendler.is_empty() {
+        // Nobody here: who comes next, and what he shall bring.
+        let heute = welt.tag() + (welt.stunde() >= 7.) as u32;
+        for tag in (heute..heute + 9).filter(|t| t % 4 == 3) {
+            for g in welt.gaeste(tag) {
+                if gaeste.len() < 3 && gaeste.iter().all(|x| x.0 != g) {
+                    gaeste.push((g, tag - welt.tag()));
+                }
+            }
+        }
+    }
+    const GAST: u64 = 1 << 40;
+    let soll: Vec<u64> = welt.haendler.iter().map(|h| h.id as u64).chain(gaeste.iter().map(|g| GAST + g.0 as u64)).collect();
+    if !staende.iter().map(|s| s.wer).eq(soll.iter().copied()) {
+        let mut alt = std::mem::take(staende);
+        for (i, &wer) in soll.iter().enumerate() {
+            let s = alt.iter().position(|s| s.wer == wer).map(|i| alt.swap_remove(i)).unwrap_or_else(|| {
+                let s = Stand::neu(w, wer, if wer >= GAST { 8 } else { 14 });
+                ort.add_child(&s.ganz);
+                s
+            });
+            ort.move_child(&s.ganz, i as i32);
+            staende.push(s);
+        }
+        for mut s in alt {
+            ort.remove_child(&s.ganz);
+            s.ganz.queue_free();
+        }
+    }
+    for (i, s) in staende.iter_mut().enumerate() {
+        match welt.haendler.get(i) {
+            Some(h) => s.da(w, welt, h, noch),
+            None => s.erwartet(w, welt, gaeste[i].0, gaeste[i].1, noch),
+        }
+    }
+}
 enum Inhalt {
+    Markt { taler: Gd<Label>, ort: Gd<VBoxContainer>, staende: Vec<Stand> },
     Leute { krank: Gruppe, frei: Gruppe, betriebe: Liste, kinder: Gruppe },
     Regal { taler: Gd<Label>, waren: Liste },
 }
 pub(super) struct Bogen {
     blatt: Blatt,
-    pub ganz: Gd<PanelContainer>,
+    /// The layer it lies on. While the sheet is closed, this one waits far above the picture.
+    ganz: Gd<Control>,
+    offen: bool,
     pub rolle: (Gd<ScrollContainer>, Gd<Control>),
     inhalt: Inhalt,
-    /// Every row has been written at least once.
+    /// Every row has been written, and none has to wait long.
     voll: bool,
 }
+/// How far above the picture the closed sheets lie.
+pub const FERN: f32 = 20_000.;
 impl Bogen {
-    /// The empty sheet, hidden.
+    /// The empty sheet, put aside.
     pub fn neu(w: &Werk, blatt: Blatt, ort: &mut Gd<Control>) -> Self {
         let mut r = w.rahmen("tafel", 28.);
-        r.set_visible(false);
-        ort.add_child(&r);
+        let mut ganz = ganzflaeche(ort);
+        Ecke::neu(&mut ganz, LayoutPreset::CENTER, 0., 0.).knoten.add_child(&r);
         let mut sp = w.stapel(14);
         r.add_child(&sp);
         let (kopf, taler) = w.blattkopf(blatt);
@@ -117,15 +220,29 @@ impl Bogen {
             s.add_child(&g);
             s.add_child(&kinder.ganz);
             (s.upcast(), Inhalt::Leute { krank, frei, betriebe: Liste::neu(g.upcast()), kinder })
+        } else if blatt == Blatt::Markt {
+            let s = w.stapel(14);
+            (s.clone().upcast(), Inhalt::Markt { taler: taler.unwrap(), ort: s, staende: vec![] })
         } else {
             let g = w.raster(4, 12);
             (g.clone().upcast(), Inhalt::Regal { taler: taler.unwrap(), waren: Liste::neu(g.upcast()) })
         };
         l.add_child(&innen);
-        Self { blatt, ganz: r, rolle: (l, innen), inhalt, voll: false }
+        let mut b = Self { blatt, ganz, offen: true, rolle: (l, innen), inhalt, voll: false };
+        b.schiebe(false);
+        b
+    }
+    /// Into the picture or out of it. Hidden things Godot would lay out and draw only at the click, all of them at once;
+    /// so it stays visible, but far away and clear as glass, which costs nothing.
+    fn schiebe(&mut self, auf: bool) {
+        if self.offen != auf {
+            self.offen = auf;
+            self.ganz.set_position(Vector2::new(0., if auf { 0. } else { -FERN }));
+            self.ganz.set_modulate(Color::from_rgba(1., 1., 1., auf as u8 as f32));
+        }
     }
     /// Compares the rows with the village and writes at most `noch` of them anew.
-    pub fn richte(&mut self, w: &Werk, welt: &Welt, mut noch: u32) {
+    pub fn richte(&mut self, w: &Werk, welt: &Welt, mut noch: i32) {
         use regeln::leute::Wer;
         let noch = &mut noch;
         match &mut self.inhalt {
@@ -148,6 +265,13 @@ impl Bogen {
                 betriebe.richte(&soll, noch, |id| w.betriebszeile(welt, welt.bau(id as u32).unwrap()).upcast());
                 kinder.richte(w, &welt.dorf().filter(|m| !m.krank && m.wer == Wer::Kind).collect::<Vec<_>>(), noch);
             }
+            Inhalt::Markt { taler, ort, staende } => {
+                let zahl = welt.taler.to_string();
+                if taler.get_text() != zahl.as_str() {
+                    taler.set_text(&zahl);
+                }
+                markt(w, welt, ort, staende, noch);
+            }
             Inhalt::Regal { taler, waren } => {
                 let zahl = welt.taler.to_string();
                 if taler.get_text() != zahl.as_str() {
@@ -163,13 +287,14 @@ impl Bogen {
                 waren.richte(&soll, noch, |x| w.warenplatz(welt, Ware::ALLE[x as usize]).upcast());
             }
         }
-        self.voll |= *noch > 0;
+        // A few rows can wait for their turn. When a new day has changed them all, a row in every picture catches up.
+        self.voll = *noch >= 0 || self.voll && *noch > -4;
     }
 }
 impl Tafel {
     pub(super) fn boegen_neu(&mut self) {
-        self.boegen.drain(..).for_each(|b| b.ganz.clone().queue_free());
-        self.boegen = [Blatt::Leute, Blatt::Regal].map(|b| Bogen::neu(&self.werk, b, &mut self.bogenort)).into();
+        self.boegen.drain(..).for_each(|mut b| b.ganz.queue_free());
+        self.boegen = [Blatt::Leute, Blatt::Regal, Blatt::Markt].map(|b| Bogen::neu(&self.werk, b, &mut self.bogenort)).into();
     }
     /// After the start the sheets fill up a row in every picture.
     pub(super) fn boegen_fuellen(&mut self, welt: &Welt) {
@@ -182,16 +307,14 @@ impl Tafel {
         for b in &mut self.boegen {
             let auf = blatt == Some(b.blatt);
             if auf {
-                b.richte(&self.werk, welt, u32::MAX);
-                if !b.ganz.is_visible() {
+                b.richte(&self.werk, welt, i32::MAX);
+                if !b.offen {
                     b.rolle.0.set_v_scroll(0);
-                    b.ganz.set_visible(true);
                 }
                 self.blattrolle = Some(b.rolle.clone());
                 self.lesestand[1] = (0, 0, 0);
-            } else if b.ganz.is_visible() {
-                b.ganz.set_visible(false);
             }
+            b.schiebe(auf);
         }
         if ruhig {
             let n = self.boegen.len();

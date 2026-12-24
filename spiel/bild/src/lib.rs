@@ -139,7 +139,7 @@ struct Spiel {
     /// A save that would be lost: the second click means it.
     sicher: Option<(u32, f32)>,
     /// When the last click of a recorded game came in, to tell how long the answer took.
-    klick_um: Option<std::time::Instant>,
+    klick_um: Option<(std::time::Instant, f64)>,
     /// The wood thins out while something is planned: 0 to 1.
     planung: f32,
     /// How much of it the panels took.
@@ -648,7 +648,8 @@ impl INode3D for Spiel {
             }
         }
         if let Some(k) = self.klick_um.take() {
-            godot_print!("SPUR Klick {:.1} ms, davon Tafel {:.1}", k.elapsed().as_secs_f32() * 1000., self.tafel_ms);
+            let faden = profil::faden() - k.1;
+            godot_print!("SPUR Klick {:.1} ms, Prozessor {faden:.1}, davon Tafel {:.1}", k.0.elapsed().as_secs_f32() * 1000., self.tafel_ms);
         }
         self.spielen();
         profil::weiter();
@@ -677,7 +678,7 @@ impl INode3D for Spiel {
     fn input(&mut self, e: Gd<InputEvent>) {
         self.still = 0.;
         if self.spur.is_some() && e.clone().try_cast::<InputEventMouseButton>().is_ok() {
-            self.klick_um = Some(std::time::Instant::now());
+            self.klick_um = Some((std::time::Instant::now(), profil::faden()));
         }
         if let Ok(m) = e.clone().try_cast::<InputEventMouse>() {
             self.maus = m.get_position();
