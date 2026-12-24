@@ -30,7 +30,6 @@ impl Fach {
 pub struct Wand {
     rand: f32,
     felder: Vec<Fach>,
-    knie: f32,
     sohle: f32,
     traufe: f32,
     laden: V,
@@ -61,11 +60,7 @@ impl Wand {
                 Fach { links: x + 0.09, rechts: x + d - 0.09, art }
             })
             .collect();
-        Self { rand, felder, knie: 0., sohle: SOHLE, traufe: TRAUFE, laden: BLAU, bretter: None, balkon: false }
-    }
-    pub fn kniestock(mut self, h: f32) -> Self {
-        self.knie = h;
-        self
+        Self { rand, felder, sohle: SOHLE, traufe: TRAUFE, laden: BLAU, bretter: None, balkon: false }
     }
     /// An upper floor between two heights, without a door.
     pub fn stock(mut self, sohle: f32, traufe: f32) -> Self {
@@ -140,28 +135,8 @@ impl Wand {
             holz(w, 0.325, a - 0.09, a + 0.09, unten, oben, true);
         }
         let (s, c) = if s == Bruchstein { (Putz, KALK) } else { (s, c) };
-        if self.knie > 0. {
-            let oben = traufe + self.knie - 0.151;
-            for (j, fach) in self.felder.iter().enumerate() {
-                let (l, r) = (fach.links, fach.rechts);
-                if j != 0 || giebel {
-                    w.pfahl(0.418, V(l - 0.09, traufe, 0.), self.knie - 0.151, 0.18);
-                }
-                if matches!(fach.art, Feld::Fenster) && j == 1 {
-                    w.block(0.426, Balken, EICHE, V(fach.mitte(), traufe + 0.189, 0.), V(r - l, 0.117, 0.167));
-                    fenster(w, fach.mitte(), traufe + 0.247, oben, r - l, None, false);
-                    w.tafel(0.668, s, c, V(fach.mitte(), traufe + 0.066, 0.065), X * ((r - l) / 2.), Y * 0.066);
-                } else {
-                    w.tafel(0.668, s, c, V(fach.mitte(), (traufe + oben) / 2., 0.065), X * ((r - l) / 2.), Y * ((oben - traufe) / 2.));
-                }
-            }
-            if giebel {
-                w.pfahl(0.418, V(a, traufe, 0.), self.knie - 0.151, 0.18);
-            }
-            holz(w, 0.431, -ende, ende, oben, oben + 0.151, false);
-        }
         if giebel {
-            let y = traufe - TRAUFE + self.knie;
+            let y = traufe - TRAUFE;
             w.lokal(Y * y, X, |w| match self.bretter {
                 Some(vor) => {
                     let pfosten: Vec<f32> = self.felder.iter().map(|f| f.links - 0.09).chain([a]).collect();

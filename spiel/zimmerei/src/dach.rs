@@ -21,7 +21,7 @@ pub fn zeitpunkt(i: i32, n: i32) -> f32 {
     BEGINN + (ENDE - BEGINN) * (1. - (i + 1) as f32 / n as f32)
 }
 pub fn dachton(s: Stoff, c: V) -> V {
-    if s == Ziegel { V(c.0 * 2.55, c.1 * 1.62, c.2 * 1.15) } else { c }
+    if s == Ziegel { V(c.0 * 2.1, c.1 * 1.8, c.2 * 2.) } else { c }
 }
 pub fn dach(w: &mut Werk, b: f32, t: f32, h: f32, k: f32, s: Stoff, c: V) {
     Dach::neu(b, t, h, k).decke(w, s, c);

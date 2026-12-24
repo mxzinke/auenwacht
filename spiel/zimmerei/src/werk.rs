@@ -50,7 +50,7 @@ pub const EICHE: V = V(0.49, 0.232, 0.119);
 pub const KALK: V = V(2.65, 2.1, 1.35);
 pub const ROT: V = V(0.279, 0.084, 0.048);
 // Tarred shingle in the sun: a warm brown.
-pub const GRAUHOLZ: V = V(0.66, 0.315, 0.14);
+pub const GRAUHOLZ: V = V(0.5, 0.235, 0.115);
 pub const STEIN: V = V(0.86, 0.66, 0.475);
 pub const BODEN: V = V(0.72, 0.49, 0.31);
 #[derive(Clone, Copy)]

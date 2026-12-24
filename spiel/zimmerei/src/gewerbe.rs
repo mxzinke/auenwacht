@@ -273,7 +273,7 @@ fn backstube(w: &mut Werk, bau: &mut Bau) {
         for u in [1., -1.] {
             w.lokal(Z * (2.12 * u) + Y * (h - fachwerk::TRAUFE), X * u, |w| fachwerk::brettergiebel(w, tief / 2. - 0.14, 0.86, 0., false, &[]));
         }
-        dach::Dach::neu(tief, 4.44, h, 0.86).weit(0.32, 0.36).mit(1).decke(w, Ziegel, V(ROT.0 * 1.12, ROT.1 * 1.6, ROT.2 * 1.6));
+        dach::Dach::neu(tief, 4.44, h, 0.86).weit(0.32, 0.36).mit(1).decke(w, Ziegel, V(ROT.0 * 1.12, ROT.1 * 1.6, ROT.2 * 1.1));
     });
     w.kranz(0.146, Bruchstein, STEIN, p, &[(1.944, -0.8), (1.944, 0.936), (0., 0.936)], if w.nah { 24 } else { 8 });
     w.kranz(

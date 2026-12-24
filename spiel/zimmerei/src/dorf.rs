@@ -12,7 +12,7 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
 
 fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
     let [b, t] = bau.mass;
-    let rot = |a: f32, b: f32| V(ROT.0 * a, ROT.1 * b, ROT.2 * b);
+    let rot = |a: f32, b: f32| V(ROT.0 * a, ROT.1 * b, ROT.2 * b.min(1.1));
     let (s, c, k, sockel, putz, laden) = match art {
         Bauernhof => (Stroh, reet::REET, 1.02, 0., (Putz, haus::HONIG), haus::TANNE),
         Berghuette => (Schindel, GRAUHOLZ, 0.96, 0.862, (Brett, HOLZ), haus::ROST),
@@ -62,7 +62,7 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
         w.lokal(Y * sockel + u.kreuz(Y) * (d / 2. - 0.14), u, |w| wand.stelle(w, i % 2 == 0, k, putz.0, putz.1, i == 0));
     }
     let first = tiefe + 2. * vor;
-    let form = dach::Dach::neu(b, first, TRAUFE, k).weit(0.78, 0.52);
+    let form = dach::Dach::neu(b, first, TRAUFE, k).weit(0.74, 0.5);
     w.lokal(Y * sockel, X, |w| form.decke(w, s, c));
     dachdecker::plane(w, bau, X, first, &form);
     if art != Handwerkerhaus && art != Bauernhof {

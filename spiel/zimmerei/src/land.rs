@@ -111,7 +111,7 @@ fn scheuche(w: &mut Werk, p: V) {
         w.rund(0.63, Tuch, STROH, e, e + V(r * 0.2, -0.03, 0.), 0.06);
         if w.nah {
             w.rund(0.65, Tuch, rock * 0.62, e - X * (r * 0.05), e + X * (r * 0.015), 0.128);
-            for j in 0..6 {
+            for _ in 0..6 {
                 let q = e + V(r * 0.17, -0.03, 0.);
                 let d = V(r * w.los.zw(0.08, 0.17), w.los.zw(-0.15, 0.05), w.los.zw(-0.08, 0.08));
                 w.brett(0.66, STROH * 1.2, q, q + d, 0.018);

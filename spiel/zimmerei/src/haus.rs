@@ -41,7 +41,7 @@ pub const ROSE: V = V(2.62, 1.68, 1.18);
 pub const HIMMEL: V = V(1.62, 1.92, 1.95);
 
 fn plan(art: Art, typ: u8) -> Plan {
-    let rot = |a: f32, b: f32| (Ziegel, V(ROT.0 * a, ROT.1 * b, ROT.2 * b));
+    let rot = |a: f32, b: f32| (Ziegel, V(ROT.0 * a, ROT.1 * b, ROT.2 * b.min(1.1)));
     let p = Plan {
         quer: false,
         zwei: false,
