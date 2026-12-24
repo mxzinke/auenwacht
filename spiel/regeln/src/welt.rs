@@ -736,7 +736,8 @@ impl Welt {
         }
     }
     fn stundenschlag(&mut self, h: u32) {
-        self.gelaende_neu = true;
+        // Paths and trees change slowly.
+        self.gelaende_neu |= h % 4 == 0;
         match h {
             0 => {
                 let mut z = self.zufall.clone();

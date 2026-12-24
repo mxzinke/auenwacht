@@ -142,9 +142,9 @@ impl Licht {
         self.licht.set_color(farbe(ton));
         self.licht.set_param(Param::ENERGY, energie);
         // Keep skylight between the two direct light sources.
-        let nacht = v(0.078, 0.103, 0.156) * (1. + 0.22 * nachglut + 0.42 * w.nass + 0.28 * wolken);
-        let blau = v(0.305, 0.485, 0.98) * (0.81 + 0.39 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
-        let mittag = v(0.18, 0.245, 0.355) * (1. + 0.36 * wolken);
+        let nacht = v(0.142, 0.165, 0.228) * (1. + 0.22 * nachglut + 0.42 * w.nass + 0.28 * wolken);
+        let blau = v(0.40, 0.52, 0.9) * (0.88 + 0.39 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
+        let mittag = v(0.29, 0.335, 0.42) * (1. + 0.36 * wolken);
         let ausklang = stufe(-2. / 3., -0.44, rand);
         let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.12, 1.44, rand)) + v(0.08, 0.11, 0.15) * (1. - mond) * (1. - ausklang);
         let luft = &mut self.luft;

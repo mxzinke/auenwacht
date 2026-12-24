@@ -217,7 +217,7 @@ impl Welt {
         debug_assert!(w.len() == N * N);
     }
     /// Would a new house stand in a garden, on the square or on a yard?
-    pub(crate) fn im_weg(&self, art: Art, p: Ort) -> bool {
-        abstand(p, PLATZ) < if art == Weg { 1.4 } else { 4.4 } || self.bauten.iter().any(|b| b.im_garten(p, 0.3))
+    pub(crate) fn im_weg(&self, art: Art, p: Ort, nahe: &[&Bau]) -> bool {
+        abstand(p, PLATZ) < if art == Weg { 1.4 } else { 4.4 } || nahe.iter().any(|b| b.im_garten(p, 0.3))
     }
 }

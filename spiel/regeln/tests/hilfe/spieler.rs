@@ -4,7 +4,8 @@ use regeln::*;
 /// A player without much cleverness, to see whether the numbers hold.
 pub fn spiele(w: &mut Welt) {
     let offen = w.bauten.iter().filter(|b| !b.fertig()).count();
-    if offen >= 2 {
+    // Looks for a place once a minute; that takes long.
+    if offen >= 2 || (w.zeit / 20.).round() as u64 % 3 != 0 {
         return;
     }
     let zahl = |a: Art| w.bauten.iter().filter(|b| b.art == a).count();
@@ -46,6 +47,11 @@ pub fn spiele(w: &mut Welt) {
     if w.erlaubt(Wohnhaus) && zahl(Wohnhaus) <= h + 1 {
         wunsch.insert(wunsch.len().min(1), Wohnhaus);
     }
+    // When the valley is full, new land.
+    if w.erlaubt(Vorposten) && w.tag() > 14 && zahl(Vorposten) == 0 {
+        wunsch.push(Vorposten);
+    }
+    let runde = (w.zeit / 60.) as usize;
     for art in wunsch {
         if art.anbau() {
             if let Some(&(ort, dreh)) = w.anbauplaetze(art).first() {
@@ -56,7 +62,7 @@ pub fn spiele(w: &mut Welt) {
         }
         let von = if art.anbau() { w.bauten.iter().find(|b| art.plan().an.contains(&b.art)).map(|b| b.ort) } else { Some([0., -6.]) };
         let Some(mitte) = von else { continue };
-        for r in 0..900 {
+        for r in (runde % 4..1500).step_by(4) {
             let (a, l) = (r as f32 * 2.399, 6. + (r as f32).sqrt() * 1.9);
             let ort = [mitte[0] + l * a.sin(), mitte[1] + l * a.cos()];
             let dreh = if art == Fischer { continue } else { (-ort[0]).atan2(-6. - ort[1]) };

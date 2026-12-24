@@ -364,28 +364,37 @@ impl Welt {
         let plan = art.plan();
         let probe = Bau { ort, dreh, ..self.leer(art) };
         let (w, t) = (plan.mass[0] / 2., plan.mass[1] / 2.);
+        let weite = |m: [f32; 2]| m[0].hypot(m[1]) / 2.;
+        // Only what stands near can be in the way; its garden reaches a little further.
+        let nahe: Vec<&Bau> = self.bauten.iter().filter(|b| abstand(b.ort, ort) < weite(plan.mass) + weite(b.art.plan().mass) + 10.).collect();
+        let zusatz = if art.anbau() || art.reihe() { 0.1 } else { 1.2 };
+        let fuss = |p: Ort| -> Result<f32, Nein> {
+            if Land::feld(p).is_none() {
+                return Err(Nein::Fremd);
+            }
+            if nahe.iter().any(|b| b.drin(p, zusatz) && !(art.reihe() && b.art.reihe())) || self.im_weg(art, p, &nahe) {
+                return Err(Nein::Belegt);
+            }
+            let g = &self.land.gebiete[self.land.gebiet(p)];
+            if g.eigen == (art == Vorposten) || art == Vorposten && g.lager.is_some() {
+                return Err(Nein::Fremd);
+            }
+            Ok(self.land.y(p))
+        };
+        // The corners tell most of it.
+        for p in [[0., 0.], [-w, -t], [w, -t], [-w, t], [w, t]] {
+            fuss(probe.welt(p))?;
+        }
         let (mut tief, mut hoch, mut nass, mut fels, mut n) = (f32::MAX, f32::MIN, 0, 0, 0);
         let (a, b) = ((w * 2.).ceil() as i32, (t * 2.).ceil() as i32);
         for j in 0..=b {
             for i in 0..=a {
                 let p = probe.welt([-w + 2. * w * i as f32 / a as f32, -t + 2. * t * j as f32 / b as f32]);
-                let Some(_) = Land::feld(p) else { return Err(Nein::Fremd) };
-                let g = &self.land.gebiete[self.land.gebiet(p)];
-                if g.eigen == (art == Vorposten) || art == Vorposten && g.lager.is_some() {
-                    return Err(Nein::Fremd);
-                }
-                let y = self.land.y(p);
+                let y = fuss(p)?;
                 (tief, hoch) = (tief.min(y), hoch.max(y));
                 nass += (y < 0.2) as i32;
                 fels += self.land.ist_fels(p) as i32;
                 n += 1;
-                let zusatz = if art.anbau() || art.reihe() { 0.1 } else { 1.2 };
-                if self.bauten.iter().any(|b| b.drin(p, zusatz) && !(art.reihe() && b.art.reihe())) {
-                    return Err(Nein::Belegt);
-                }
-                if self.im_weg(art, p) {
-                    return Err(Nein::Belegt);
-                }
             }
         }
         // A house comes with its garden, on one side or the other.

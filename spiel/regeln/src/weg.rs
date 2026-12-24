@@ -125,7 +125,7 @@ impl Karte {
         let ende = if self.frei(nach) { nach } else { Land::ort(ziel) };
         let schaetze = |f: usize| {
             let (dx, dy) = ((f % N).abs_diff(ziel % N) as u32, (f / N).abs_diff(ziel / N) as u32);
-            (dx.max(dy) * 10 + dx.min(dy) * 4) * 7 / 10
+            dx.max(dy) * 12 + dx.min(dy) * 5
         };
         // The slate is wiped by counting up, not by writing 65,000 fields.
         TAFEL.with_borrow_mut(|t| self.finde(t, von, start, ziel, ende, schaetze))

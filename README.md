@@ -21,8 +21,8 @@ Das Spiel zeigt Kämpfe mit Blut. Im Menü lässt es sich abschalten.
 
 | | |
 |---|---|
-| ![Herbst im Dorf](docs/bilder/herbst.jpg) | ![Das Dorf im Schnee](docs/bilder/winter.jpg) |
-| ![Abend am Brunnen](docs/bilder/abend.jpg) | ![Der Wald im Sommer](docs/bilder/wald.jpg) |
+| ![Herbst im Wald](docs/bilder/herbst.jpg) | ![Das Dorf im Schnee](docs/bilder/winter.jpg) |
+| ![Abend am Brunnen](docs/bilder/abend.jpg) | ![Der See im Sommer](docs/bilder/wald.jpg) |
 
 ## Spielen
 
