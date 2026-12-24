@@ -974,6 +974,22 @@ impl Tiere {
                 let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 t.blick += dreh * 0.12;
             }
+            // The short way of the rope leads through the corner post: head and shoulders swing out to the nearest side.
+            for vorn in [1.35, 0.4] {
+                let p = [t.ort[0] + vorn * t.blick.sin(), t.ort[1] + vorn * t.blick.cos()];
+                for b in welt.bauten.iter().filter(|b| (!b.art.offen() && !b.art.wehr() || matches!(b.art, Art::Saege | Art::Holzfaeller)) && b.drin(p, 0.42)) {
+                    let (s, c) = b.dreh.sin_cos();
+                    let d = [p[0] - b.ort[0], p[1] - b.ort[1]];
+                    let q = [d[0] * c - d[1] * s, d[0] * s + d[1] * c];
+                    let tief = [0, 1].map(|i| b.mass()[i] / 2. + 0.42 - q[i].abs());
+                    let k = (tief[1] < tief[0]) as usize;
+                    if tief[k] < 1.6 {
+                        let w = tief[k].min(1.4 * dt * tempo) * q[k].signum();
+                        let v = if k == 0 { [w * c, -w * s] } else { [w * s, w * c] };
+                        t.ort = [t.ort[0] + v[0], t.ort[1] + v[1]];
+                    }
+                }
+            }
             let weg = abstand(vorher, t.ort);
             let geht = weg > 0.00001;
             self.stelle(&mut t, if geht { "gehen" } else { "stehen" });
