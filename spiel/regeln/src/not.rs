@@ -360,7 +360,7 @@ impl Welt {
             }
         }
     }
-    pub(crate) fn feldarbeit(&mut self, id: u32) {
+    pub(crate) fn feldarbeit(&mut self, m: &mut Mensch, id: u32) {
         let j = self.jahreszeit();
         let Some(b) = self.bau_mut(id) else { return };
         b.geschirr -= 0.008;
@@ -371,11 +371,10 @@ impl Welt {
                 Weide => Wolle,
                 _ => Kohl,
             };
-            b.lager[w] += 1;
             if b.art == Acker {
                 b.wuchs = if b.reif == 0 { 0.02 } else { (b.wuchs - 1. / (GARBEN + 2.)).max(0.02) };
             }
-            self.mache(w, 1);
+            self.ertrag(m, id, w, 1);
         } else if b.art == Acker && j < 2 {
             b.wuchs = (b.wuchs + if b.wuchs < 0.25 { 0.05 } else { 0.015 }).min(1.);
         } else if b.art == Acker {
@@ -400,6 +399,16 @@ impl Welt {
         };
         if !zu_tun || b.frei() == 0 {
             return false;
+        }
+        if b.art == Weide && b.reif > 0 {
+            let (o, z) = b.werk().unwrap();
+            if !self.frei_fuer(m.id, o) {
+                return false;
+            }
+            p.push_back(Tun::Geh(o));
+            p.push_back(Tun::Schau(z));
+            p.push_back(Tun::Tu(Haltung::Scheren, 14., Wirkung::Feld(b.id)));
+            return true;
         }
         let mass = b.art.plan().mass;
         let q = [self.zufall.zwischen(-0.42, 0.42) * mass[0], self.zufall.zwischen(-0.42, 0.42) * mass[1]];
@@ -550,7 +559,7 @@ impl Welt {
                     return true;
                 }
             }
-            let ort = ring(c, m.id % 7);
+            let ort = (0..7).map(|k| ring(c, (m.id + k) % 7)).find(|&o| self.frei_fuer(m.id, o)).unwrap_or_else(|| ring(c, m.id % 7));
             if abstand(m.ort, ort) > 0.4 {
                 p.push_back(Tun::Geh(ort));
             }

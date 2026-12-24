@@ -319,7 +319,7 @@ impl Welt {
             Anliegen::Fest => self.fest > 0.,
         }
     }
-    fn bitten_pruefen(&mut self) {
+    pub(crate) fn bitten_pruefen(&mut self) {
         for i in 0..self.bitten.len() {
             if self.bitten[i].stand != Stand::Versprochen {
                 continue;

@@ -20,6 +20,8 @@ pub struct Kamera {
     gezogen: f32,
     pub zieht: bool,
     hebt: f32,
+    /// How far the wood opens before a spot under trees, 0 to 1.
+    lichtung: f32,
     /// Seconds left of the flight into the valley.
     pub flug: f32,
 }
@@ -32,7 +34,7 @@ impl Kamera {
         eltern.add_child(&k);
         k.make_current();
         let b = Blick { x: 0., z: -17., weit: 60., dreh: 0.35, neig: 0.6 };
-        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., flug: 0. }
+        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., lichtung: 0., flug: 0. }
     }
     /// A village begins: from above the valley down to the people.
     pub fn fliege_ein(&mut self) {
@@ -141,19 +143,31 @@ impl Kamera {
         self.ist = Blick { x: m(i.x, s.x), z: m(i.z, s.z), weit: m(i.weit, s.weit), dreh: m(i.dreh, s.dreh), neig: m(i.neig, s.neig) };
         // Over the roofs, never through them.
         let ort = self.ort(welt);
+        // Near an open workshop the line of sight can pass under the eaves.
+        let nah = self.ist.weit < 10.;
+        let ziel = self.ziel(welt);
+        let offen = welt.bauten.iter().find(|b| nah && self.ist.neig < 0.36 && b.art.werkplatz().is_some() && b.drin([ziel.x, ziel.z], 0.));
+        let rand = if nah { 0.3 } else { 2.2 };
         let hoch = (0..9)
-            .map(|k| if k == 0 { ort } else { ort + Vector3::new((k as f32 * 0.785).sin(), 0., (k as f32 * 0.785).cos()) * 2.2 })
+            .map(|k| if k == 0 { ort } else { ort + Vector3::new((k as f32 * 0.785).sin(), 0., (k as f32 * 0.785).cos()) * rand })
             .map(|p| dach([p.x, p.z]))
             .fold(0., f32::max);
         // And high enough to see the spot one looks at.
-        let ziel = self.ziel(welt);
         let frei = (2..15).map(|k| k as f32 / 20.).fold(0f32, |h, t| {
             let p = ort.lerp(ziel, t);
+            if offen.is_some_and(|b| b.drin([p.x, p.z], 0.4)) {
+                return h;
+            }
             let d = dach([p.x, p.z]);
             if d > 0. { h.max((d + 0.2 - p.y) / (1. - t)) } else { h }
         });
         let fehlt = (hoch + 0.9 - ort.y).max(frei.min(self.ist.weit * 1.1)).max(0.);
         self.hebt += (fehlt - self.hebt) * (1. - (-9. * dt).exp());
+        let mitte = [self.ist.x, self.ist.z];
+        let baeume = welt.land.baeume.iter().filter(|b| b.gefaellt.is_none() && regeln::abstand(b.ort, mitte) < 6.).count();
+        let offen = (baeume as f32 / 2.).min(1.) * ((46. - self.ist.weit) / 14.).clamp(0., 1.);
+        self.lichtung += (offen - self.lichtung) * (1. - (-3. * dt).exp());
+        RenderingServer::singleton().global_shader_parameter_set("lichtung", &self.lichtung.to_variant());
         self.stelle(welt);
     }
     fn ort(&self, welt: &Welt) -> Vector3 {

@@ -63,6 +63,10 @@ blickweite={
 "type": "float",
 "value": 0.0
 }
+lichtung={
+"type": "float",
+"value": 0.0
+}
 sonnenlicht={
 "type": "vec3",
 "value": Vector3(0, 1, 0)
