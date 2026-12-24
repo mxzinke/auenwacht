@@ -1,3 +1,4 @@
+//! DREHT=1 prints the last steps of whoever turned on the spot.
 //! What an eye close by would stumble over in one day, counted: beobachte SAVE.json ...
 use regeln::leute::{Fuhre, Haltung, Rolle, Tun, Wirkung};
 use regeln::*;
@@ -21,6 +22,7 @@ struct Spur {
     seit: f32,
     haltung: Haltung,
     wechsel: Vec<f32>,
+    schritte: Vec<String>,
 }
 fn main() {
     for datei in std::env::args().skip(1) {
@@ -35,6 +37,7 @@ fn main() {
             e.0 += 1;
         };
         let mut sekunden = 0u32;
+        let (dreht, mut gezeigt) = (std::env::var("DREHT").is_ok(), 0);
         let mut t = 0f32;
         while w.stunde() < 23. && w.stunde() >= 5.9 {
             w.schritt();
@@ -49,11 +52,20 @@ fn main() {
                 s.blick = m.blick;
                 if abstand(m.ort, s.ort) > 0.4 || t - s.seit > 5. {
                     if s.gedreht > 7. {
+                        if dreht && gezeigt < 4 {
+                            gezeigt += 1;
+                            println!("-- {}\n{}", hier(m), s.schritte.join("\n"));
+                        }
                         merke("dreht sich (>400° in 5 s)", was(m), hier(m));
                     }
                     (s.ort, s.seit, s.gedreht) = (m.ort, t, 0.);
+                    s.schritte.clear();
                 }
                 s.gedreht += d.abs();
+                if dreht {
+                    let nah = leute.iter().filter(|n| n.id != m.id).map(|n| (abstand(n.ort, m.ort), n.haltung)).min_by(|a, b| a.0.total_cmp(&b.0));
+                    s.schritte.push(format!("{t:.1} {:.2?} blick {:.2} stau {} weicht {:.2} v {:.2} pfad {:.1?} nah {nah:.2?} {:?}", m.ort, m.blick, m.stau, m.weicht, m.tempo, m.pfad.last(), m.haltung));
+                }
                 // Fidgeting: many postures in a short time.
                 if s.haltung != m.haltung {
                     s.haltung = m.haltung;

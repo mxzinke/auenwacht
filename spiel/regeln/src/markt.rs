@@ -324,7 +324,7 @@ impl Welt {
         let (platz, blick) = self.standort(k);
         let von = self.eingang();
         if let Some(Tun::Geh(ziel)) = self.anfahrt(von, platz, blick).front() {
-            self.karte.vormerken(von, *ziel);
+            self.karte.fuer_wagen().vormerken(von, *ziel);
         }
     }
     fn anfahrt(&self, von: Ort, o: Ort, c: Ort) -> VecDeque<Tun> {
@@ -368,7 +368,10 @@ impl Welt {
         for &(w, _) in gast.bringt() {
             wagen[w] = wagen[w].max(self.bestellt[w as usize]);
         }
-        let ort = self.eingang();
+        // One behind the other, a wagon's length apart.
+        let (tor, burg) = (self.eingang(), self.bauten[0].ort);
+        let l = crate::abstand(tor, burg).max(1.);
+        let ort = [8.5 * k as f32, 4. * k as f32].map(|r| [tor[0] + (tor[0] - burg[0]) / l * r, tor[1] + (tor[1] - burg[1]) / l * r]).into_iter().find(|&o| self.karte_frei(o)).unwrap_or(tor);
         self.haendler.push(Haendler { id, gast, wagen, taler: 60 + 20 * self.rang as i32, gehandelt: [0; WAREN], platz, blick, da: false, geschlafen: false });
         let wer = if gast == Tuchhaendlerin { Wer::Frau } else { Wer::Mann };
         let m = self.mensch(gast.name(), wer, 0, Rolle::Haendler(id), ort, 200 + gast as u8);
@@ -389,7 +392,8 @@ impl Welt {
         } else if self.jahrmarkt() {
             21.5
         } else {
-            17.
+            // Not all three onto the road at once.
+            17. + 0.25 * (id % 3) as f32
         };
         if h >= bis || h < 5. {
             if self.haendler[i].da {
@@ -409,7 +413,21 @@ impl Welt {
                 return p;
             }
             let z = self.eingang();
+            let (o, c) = (self.haendler[i].platz, self.haendler[i].blick);
             self.haendler.remove(i);
+            // Ox and wagon point at the square: the bend goes round over it, not on the spot.
+            let l = crate::abstand(o, c).max(0.1);
+            let d = [(o[0] - c[0]) / l, (o[1] - c[1]) / l];
+            let bogen = |v: f32| {
+                let (s, k) = v.sin_cos();
+                [c[0] + 4.2 * (d[0] * k + d[1] * s), c[1] + 4.2 * (d[1] * k - d[0] * s)]
+            };
+            let naeher = |a: &Ort, b: &Ort| crate::abstand(*a, z).total_cmp(&crate::abstand(*b, z));
+            if crate::abstand(m.ort, o) < 2.
+                && let Some(b) = [0.7, -0.7].map(bogen).into_iter().filter(|b| self.karte_frei(*b)).min_by(naeher)
+            {
+                p.push_back(Tun::Geh(b));
+            }
             p.push_back(Tun::Geh(z));
             return p;
         }

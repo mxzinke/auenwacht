@@ -269,6 +269,8 @@ fn soll(welt: &Welt) -> Vec<(u32, Sorte, u32)> {
     }
     v
 }
+/// Rope between the hand and the yoke: the muzzle stays an arm's length behind the back.
+const STRICK: f32 = 2.4;
 impl Tiere {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
         let mut wurzel = Node3D::new_alloc();
@@ -835,7 +837,7 @@ impl Tiere {
             if !self.zug.contains_key(&m.id) {
                 // Out of the stable comes the one that stood there.
                 let da = self.herde.iter().find(|t| t.sorte == Sorte::Ochse && abstand(t.ort, m.ort) < 8.).map(|t| (t.ort, t.blick));
-                let (ort, blick) = da.unwrap_or(([m.ort[0] - 1.6 * m.blick.sin(), m.ort[1] - 1.6 * m.blick.cos()], m.blick));
+                let (ort, blick) = da.unwrap_or(([m.ort[0] - STRICK * m.blick.sin(), m.ort[1] - STRICK * m.blick.cos()], m.blick));
                 let Some(mut t) = self.tier(Sorte::Ochse, 0, 0, ort) else { continue };
                 t.blick = blick;
                 self.takt = 0.;
@@ -858,9 +860,11 @@ impl Tiere {
             let d = [m.ort[0] - t.ort[0], m.ort[1] - t.ort[1]];
             let l = d[0].hypot(d[1]).max(0.01);
             let vorher = t.ort;
-            if l > 1.75 && !m.wagen_steht() {
+            // At his stall the trader lets go of the rope, so the beast is not breathing down his neck.
+            let laesst = welt.haendler.iter().any(|h| m.rolle == Rolle::Haendler(h.id) && abstand(h.platz, m.ort) < 1.6);
+            if l > STRICK && !m.wagen_steht() && !laesst {
                 // It catches up at a brisk walk; only out of sight it may be far behind.
-                let k = if l > 9. { l - 1.75 } else { (l - 1.75).min(2.6 * dt * tempo) } / l;
+                let k = if l > 9. { l - STRICK } else { (l - STRICK).min(2.6 * dt * tempo) } / l;
                 t.ort = [t.ort[0] + d[0] * k, t.ort[1] + d[1] * k];
                 let w = d[0].atan2(d[1]);
                 let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;

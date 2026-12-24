@@ -598,9 +598,9 @@ impl Welt {
         self.land.baeume.retain(|b| !bauten.iter().any(|h| h.drin(b.ort, 2.5)));
         self.bauten = bauten;
     }
-    /// No stump and no tree in a finished house or on the square.
+    /// No stump and no tree in a finished house or on the square, and none so close to it that stalls and wagons stand under the firs.
     pub(crate) fn stuempfe_weg(&mut self) {
-        let weg: Vec<bool> = self.land.baeume.iter().map(|b| self.bauten.iter().any(|h| h.fertig() && !h.art.burgteil() && h.drin(b.ort, 0.6))).collect();
+        let weg: Vec<bool> = self.land.baeume.iter().map(|b| self.bauten.iter().any(|h| h.fertig() && !h.art.burgteil() && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }))).collect();
         if !weg.contains(&true) {
             return;
         }
@@ -638,6 +638,7 @@ impl Welt {
             let plan = self.leute[i].plan.clone();
             self.merke(&plan, 1);
         }
+        self.stuempfe_weg();
         self.land.baeche();
         self.land.strassen_nachtragen();
         self.karte_pruefen();
@@ -904,7 +905,10 @@ impl Welt {
             let mitte = von.unwrap_or(vor);
             let ort = [mitte[0] + r * um.sin(), mitte[1] + r * um.cos()];
             let gesicht = self.zufall.unter(64) as u8;
-            self.mensch(vorname, wer, id, Rolle::Dorf, ort, gesicht);
+            let neu = self.mensch(vorname, wer, id, Rolle::Dorf, ort, gesicht);
+            if let Some(m) = self.leute.last_mut().filter(|m| von.is_some() && m.id == neu) {
+                m.buendel = true;
+            }
         }
         id
     }

@@ -488,6 +488,11 @@ impl Welt {
             let w = (z[0] - p[0]).atan2(z[1] - p[1]);
             neu.push(([p[0] + 0.82 * w.sin(), p[1] + 0.82 * w.cos()], w, [2.1, 0.7]));
         }
+        // Ox and wagon behind the stall of a trader.
+        for (p, z) in self.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick)) {
+            let w = (z[0] - p[0]).atan2(z[1] - p[1]);
+            neu.push(([p[0] - 5. * w.sin(), p[1] - 5. * w.cos()], w, [1.1, 5.]));
+        }
         if neu != self.gestelle {
             self.gestelle = neu;
             self.hof_geaendert();
@@ -508,12 +513,14 @@ impl Welt {
         }
     }
     /// Onto the stage and down again there is only the way over the steps.
-    pub(crate) fn treppenweg(&mut self, von: Ort, nach: Ort) -> Option<Vec<Ort>> {
+    pub(crate) fn treppenweg(&mut self, von: Ort, nach: Ort, wagen: bool) -> Option<Vec<Ort>> {
         let (a, b) = (self.bretter(von) > 0., self.bretter(nach) > 0.);
         if a && b {
             return Some(vec![von, nach]);
         }
-        let Some((o, w)) = self.buehne().filter(|_| a || b) else { return self.karte.laufweg(von, nach) };
+        let Some((o, w)) = self.buehne().filter(|_| a || b) else {
+            return if wagen { self.karte.fuer_wagen() } else { &mut self.karte }.laufweg(von, nach);
+        };
         let [oben, unten] = [1.2, 3.1].map(|z| [o[0] + z * w.sin(), o[1] + z * w.cos()]);
         if a {
             let mut p = vec![von];

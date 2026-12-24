@@ -255,7 +255,21 @@ impl Welt {
             self.tragen_besetzen();
         }
         let mut alle = std::mem::take(&mut self.tragen);
-        alle.retain_mut(|t| self.trage_schritt(t));
+        let unterwegs: Vec<(u32, bool, Ort)> = alle.iter().filter(|t| t.da && t.helfer.is_some()).map(|t| (t.id, matches!(t.stufe, Stufe::Tragen(_)), t.ort)).collect();
+        alle.retain_mut(|t| {
+            // Two stretchers on one road go one behind the other; who is lifting or setting down comes first.
+            let (s, c) = t.blick.sin_cos();
+            let wartet = matches!(t.stufe, Stufe::Tragen(_))
+                && unterwegs.iter().any(|&(id, geht, o)| id != t.id && (id < t.id || !geht) && abstand(o, t.ort) < 3.4 && (o[0] - t.ort[0]) * s + (o[1] - t.ort[1]) * c > -0.6);
+            if wartet {
+                for i in t.helfer.into_iter().flatten() {
+                    if let Some(m) = self.leute.iter_mut().find(|m| m.id == i && m.haltung == Haltung::Gehen && traegt(m, t.id)) {
+                        (m.haltung, m.seit, m.tempo) = (Haltung::Stehen, 0., 0.);
+                    }
+                }
+            }
+            wartet || self.trage_schritt(t)
+        });
         alle.append(&mut self.tragen);
         self.tragen = alle;
     }

@@ -2106,6 +2106,7 @@ impl Spiel {
             "erzaehler" => v.map(|v| v.mensch).or(self.nah),
             "zweiter" => v.and_then(|v| v.zweiter),
             "nochmal" => self.nah,
+            "neuling" => self.welt.leute.iter().find(|m| m.buendel && m.drin.is_none()).map(|m| m.id),
             n if n.parse::<u32>().is_ok() => n.parse().ok(),
             n => {
                 let passt = |m: &&regeln::leute::Mensch| {
@@ -2463,6 +2464,10 @@ impl Spiel {
                     m.pfad.clear();
                     m.posten = Some(o);
                 }
+                return;
+            }
+            "zuzug" => {
+                self.welt.familie_kommt(4);
                 return;
             }
             // Time passes unseen, as if one had waited.

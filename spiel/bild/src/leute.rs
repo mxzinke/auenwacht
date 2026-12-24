@@ -128,6 +128,8 @@ struct Tracht {
     winter: bool,
     /// Faded cloth for a household that never bought any.
     arm: bool,
+    /// What is tied to the back: 0 nothing, otherwise a choice of bedding and sack.
+    buendel: u8,
 }
 type Schrank = HashMap<String, (Gd<Mesh>, Gd<Skin>)>;
 pub struct Leute {
@@ -403,6 +405,31 @@ impl Leute {
                 }
             }
         }
+        if t.buendel > 0 {
+            // A sack with the household in it, the bedding rolled across the top.
+            let brust = format!("{}_chest", if m.wer == Wer::Kind { "kind" } else { sorte(m) });
+            let knochen = gestell.find_bone(&brust);
+            if knochen >= 0 {
+                let mut an = BoneAttachment3D::new_alloc();
+                gestell.add_child(&an);
+                an.add_to_group("kleid");
+                an.set_bone_name(&brust);
+                let ruhe = gestell.get_bone_global_rest(knochen);
+                let gross = if m.wer == Wer::Kind { 0.62 } else { 1. };
+                let mitte = Vector3::new(0., ruhe.origin.y, ruhe.origin.z);
+                let quer = Basis::from_axis_angle(Vector3::RIGHT, -0.12);
+                let rolle = ["tuchrolle_rot", "tuchrolle_blau", "tuchrolle_gold"][t.buendel as usize - 1];
+                for (name, ort, mass) in [("mehl", Vector3::new(0., -0.27, -0.25), Vector3::new(1.02, 0.92, 0.72)), (rolle, Vector3::new(0., 0.11, -0.25), Vector3::new(1.12, 1.05, 1.05))] {
+                    let Some(mesh) = geraet(name) else { continue };
+                    let mut stueck = MeshInstance3D::new_alloc();
+                    stueck.set_mesh(&mesh);
+                    let lage = Transform3D::new(quer * Basis::from_scale(mass * gross), mitte + ort * gross);
+                    stueck.set_transform(ruhe.affine_inverse() * lage);
+                    sicht(&stueck, 0., 90.);
+                    an.add_child(&stueck);
+                }
+            }
+        }
         let gurt = match t.kleid {
             "spielmann" => ("laute", "mann_chest"),
             "bader" => ("badertasche", "mann_pelvis"),
@@ -589,12 +616,12 @@ impl Leute {
             };
             let winter = welt.jahreszeit() == 3;
             let arm = m.rolle == Rolle::Dorf && welt.haushalte.iter().any(|h| h.id == m.haushalt && h.tuch <= 0.);
-            let tracht = Tracht { kleid, winter, arm };
+            let tracht = Tracht { kleid, winter, arm, buendel: if m.buendel { 1 + (m.id % 3) as u8 } else { 0 } };
             // Nobody changes clothes in the open if a door is near.
             if let Some(f) = self.figuren.get_mut(&m.id).filter(|f| f.tracht != tracht) {
                 f.umziehen += dt;
                 let feind = matches!(m.rolle, Rolle::Raeuber(_));
-                if m.drin.is_some() || f.umziehen > 150. || feind {
+                if m.drin.is_some() || f.umziehen > 150. || feind || m.buendel && f.tracht.buendel == 0 {
                     f.umziehen = 0.;
                     // The lantern belongs to the figure itself.
                     if (f.tracht.kleid == "wache") != (kleid == "wache") {

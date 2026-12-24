@@ -3,6 +3,10 @@ use crate::leute::{Fuhre, Haltung::*, Mensch, Tun, Wirkung};
 use crate::{Ort, Ware, Welt, abstand};
 use std::collections::VecDeque;
 
+/// Passing the time, which can be done one step further just as well.
+fn weilt(t: &Tun) -> bool {
+    matches!(t, Tun::Tu(Stehen | Reden | Lachen | Zeigen | Winken | Rufen | Trinken | Essen | Staunen | Suchen | Trauern | Frieren | Verbeugen, _, Wirkung::Nichts | Wirkung::Mittag))
+}
 fn nah(a: Ort, b: Ort, r: f32) -> bool {
     (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) < r * r
 }
@@ -15,7 +19,7 @@ impl Welt {
                 && !x.fort
                 && x.hoch <= 0.
                 && x.tot.is_none()
-                && (x.drin.is_none() && !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))) && trifft(x.ort)
+                && (x.drin.is_none() && !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))) && (trifft(x.ort) || x.fuhre != Fuhre::Hand && gespann(x).any(&mut trifft))
                     || x.plan.iter().any(|t| matches!(t,Tun::Geh(z)|Tun::Renn(z) if trifft(*z))))
         })
     }
@@ -61,11 +65,11 @@ impl Welt {
                 continue;
             }
             // A bench, tool or ladder cannot move with the worker.
-            let danach = p.iter().skip(i + 1).find(|t| !matches!(t, Tun::Schau(_) | Tun::Tu(Stehen | Reden, _, Wirkung::Nichts)));
+            let danach = p.iter().skip(i + 1).find(|t| !matches!(t, Tun::Schau(_)) && !weilt(t));
             let fest = danach.is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Steigen | Schoepfen | Scheren, ..)));
             // Nobody plans to stand about inside a wall. Whoever has work there knows why.
             let steht = danach.is_none_or(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_)))
-                && matches!(p.get(i + 1), Some(Tun::Schau(_) | Tun::Tu(Stehen | Reden, _, Wirkung::Nichts)))
+                && p.get(i + 1).is_some_and(|t| matches!(t, Tun::Schau(_)) || weilt(t))
                 && !self.karte.frei(o);
             let steht = steht || matches!(danach, Some(Tun::Tu(Spielen | Tanzen | Jubeln, _, Wirkung::Nichts))) && !self.karte.frei(o);
             if !steht && self.frei_fuer(m.id, o) {
@@ -219,12 +223,19 @@ fn breite(m: &Mensch) -> f32 {
         0.36
     }
 }
+/// Spots along a cart or a team that stands, close enough together that nobody fits in between.
+fn gespann(m: &Mensch) -> impl Iterator<Item = Ort> {
+    let (s, c) = m.blick.sin_cos();
+    let (n, r) = if m.fuhre == Fuhre::Karre { (2, 0.8) } else { (6, -0.9) };
+    let o = m.ort;
+    (1..=n).map(move |k| [o[0] + k as f32 * r * s, o[1] + k as f32 * r * c])
+}
 /// What a body takes up on the ground: the cart goes ahead of its pusher, the wagon behind the ox.
 fn umriss(m: &Mensch) -> impl Iterator<Item = (Ort, f32)> {
     let (n, bei) = match m.fuhre {
         Fuhre::Hand => (1, [(0., breite(m)); 3]),
         Fuhre::Karre => (2, [(0., 0.4), (1.25, 0.6), (0., 0.)]),
-        Fuhre::Ochse => (3, [(0., 0.4), (-1.5, 0.75), (-3.4, 0.95)]),
+        Fuhre::Ochse => (3, [(0., 0.4), (-2.2, 0.75), (-4.4, 0.95)]),
     };
     let (s, c) = m.blick.sin_cos();
     let o = m.ort;
@@ -253,15 +264,32 @@ impl Weg<'_> {
             }
         });
     }
+    /// A wagon ahead on the same road that has not left enough room yet.
+    pub(crate) fn kolonne(&self, m: &Mensch) -> bool {
+        let (s, c) = m.blick.sin_cos();
+        let vorn = if m.fuhre == Fuhre::Karre { 2.2 } else { 0.6 };
+        self.vor.iter().chain(self.nach).any(|n| {
+            // Of two that would wait for each other, the one with the higher number does: so there is never a ring of them.
+            if n.fuhre == Fuhre::Hand || n.id == m.id || n.id > m.id && n.haltung == Stehen || n.drin.is_some() || !matches!(n.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))) {
+                return false;
+            }
+            let (a, b) = (n.ort[0] - m.ort[0], n.ort[1] - m.ort[1]);
+            let (vor, quer) = (a * s + b * c, a * c - b * s);
+            // Once stopped, only a good gap is worth setting out again.
+            let lang = vorn + if n.fuhre == Fuhre::Ochse { 5.6 } else { 0.4 } + if m.haltung == Stehen { 1.8 } else { 0. };
+            quer.abs() < 1.8 && (0. ..lang).contains(&vor) && (vor > 0.05 || n.id < m.id) && s * n.blick.sin() + c * n.blick.cos() > 0.5
+        })
+    }
     /// Feet follow the trunk: it turns towards the way out, and the step goes where it looks.
-    pub(crate) fn schreite(&self, m: &mut Mensch, p: Ort, dt: f32) -> Ort {
+    pub(crate) fn schreite(&self, m: &mut Mensch, p: Ort, weg: f32, dt: f32) -> Ort {
         use std::f32::consts::{PI, TAU};
         let l = abstand(m.ort, p);
         if l < 0.002 {
             return p;
         }
         let bogen = ((p[0] - m.ort[0]).atan2(p[1] - m.ort[1]) - m.blick + PI).rem_euclid(TAU) - PI;
-        let dreh = (bogen * 0.4).clamp(-6. * dt, 6. * dt);
+        // A nudge of a few millimetres is no way to look at.
+        let dreh = (bogen * 0.4).clamp(-6. * dt, 6. * dt) * (l / weg).min(1.);
         m.blick += dreh;
         let l = l * (bogen - dreh).cos().max(0.2);
         let (s, c) = m.blick.sin_cos();
@@ -371,6 +399,21 @@ impl Weg<'_> {
             let k = weg * 1.15 / l;
             p = [m.ort[0] + (p[0] - m.ort[0]) * k, m.ort[1] + (p[1] - m.ort[1]) * k];
         }
-        if !self.karte.frei(p) && self.karte.frei(gerade) { gerade } else { p }
+        if !self.karte.frei(p) && self.karte.frei(gerade) {
+            p = gerade
+        }
+        // Shoulder to shoulder is close enough: rather along the other than through.
+        self.nachbarn(m.ort, |n| {
+            if vorbei(n) || n.fuhre != Fuhre::Hand || !nah(p, n.ort, 0.5) || ende && nah(z, n.ort, 0.55) {
+                return;
+            }
+            let (alt, neu) = (abstand(m.ort, n.ort), abstand(p, n.ort));
+            if neu < alt && alt > 0.01 {
+                let (a, b) = ((m.ort[0] - n.ort[0]) / alt, (m.ort[1] - n.ort[1]) / alt);
+                let rein = (p[0] - m.ort[0]) * a + (p[1] - m.ort[1]) * b;
+                p = [p[0] - a * rein, p[1] - b * rein];
+            }
+        });
+        p
     }
 }
