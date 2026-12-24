@@ -24,6 +24,8 @@ pub struct Kamera {
     lichtung: f32,
     /// Seconds left of the flight into the valley.
     pub flug: f32,
+    /// Recorded close-ups look under the roofs too.
+    pub unterdach: bool,
 }
 impl Kamera {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
@@ -34,7 +36,7 @@ impl Kamera {
         eltern.add_child(&k);
         k.make_current();
         let b = Blick { x: 0., z: -17., weit: 60., dreh: 0.35, neig: 0.6 };
-        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., lichtung: 0., flug: 0. }
+        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., lichtung: 0., flug: 0., unterdach: false }
     }
     /// A village begins: from above the valley down to the people.
     pub fn fliege_ein(&mut self) {
@@ -175,7 +177,7 @@ impl Kamera {
             let d = dach([p.x, p.z]);
             if d > 0. { h.max((d + 0.2 - p.y) / (1. - t)) } else { h }
         });
-        let fehlt = (hoch + 0.9 - ort.y).max(frei.min(self.ist.weit * 1.1)).max(0.);
+        let fehlt = if self.unterdach { 0. } else { (hoch + 0.9 - ort.y).max(frei.min(self.ist.weit * 1.1)).max(0.) };
         self.hebt += (fehlt - self.hebt) * (1. - (-9. * dt).exp());
         let mitte = [self.ist.x, self.ist.z];
         let baeume = welt.land.baeume.iter().filter(|b| b.gefaellt.is_none() && regeln::abstand(b.ort, mitte) < 6.).count();

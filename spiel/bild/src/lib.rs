@@ -106,6 +106,8 @@ struct Spiel {
     rechts: bool,
     /// What the steward is asking for right now.
     auftrag: Option<Art>,
+    /// Whom the last recorded close-up showed.
+    nah: Option<u32>,
 }
 struct Bild {
     aus: String,
@@ -244,6 +246,7 @@ impl INode3D for Spiel {
             links: false,
             rechts: false,
             auftrag: None,
+            nah: None,
         }
     }
     fn ready(&mut self) {
@@ -1419,6 +1422,115 @@ impl Spiel {
         if let ("blick", Some(t)) = (l[0].as_str(), &mut self.teile) {
             t.kamera.soll = kamera::Blick { x: z(1), z: z(2), dreh: z(3).to_radians(), weit: z(4), neig: z(5) };
             t.kamera.ist = t.kamera.soll;
+            return;
+        }
+        // nah WER DISTANCE TURN TILT: WER is erzaehler, zweiter, nochmal, a number, a posture, a cart or a trade.
+        // The turn counts from the face of that person: 0 looks into it.
+        if l[0] == "nah" {
+            let v = self.welt.vorfall.as_ref();
+            let id = match l[1].as_str() {
+                "erzaehler" => v.map(|v| v.mensch).or(self.nah),
+                "zweiter" => v.and_then(|v| v.zweiter),
+                "nochmal" => self.nah,
+                n if n.parse::<u32>().is_ok() => n.parse().ok(),
+                n => {
+                    let passt = |m: &&regeln::leute::Mensch| {
+                        let art = m.arbeit.and_then(|a| self.welt.bau(a)).map_or(String::new(), |b| tafel::schluessel(b.art.name()));
+                        m.drin.is_none() && [format!("{:?}", m.haltung), format!("{:?}", m.fuhre), art].iter().any(|x| x.eq_ignore_ascii_case(n))
+                    };
+                    self.welt.leute.iter().find(passt).map(|m| m.id)
+                }
+            };
+            let m = id.and_then(|i| self.welt.wer(i));
+            godot_print!("SPUR nah {:?}", m.map(|m| (m.id, &m.name, m.ort, m.haltung, m.seit, m.drin, m.plan.front())));
+            if let (Some(m), Some(t)) = (m, &mut self.teile) {
+                if l.len() > 2 {
+                    t.kamera.soll = kamera::Blick { x: 0., z: 0., dreh: m.blick + z(3).to_radians(), weit: z(2), neig: z(4) };
+                }
+                // The side with the fewest walls and trees between; only an open shed around the person may be in the way.
+                let (o, b) = (m.ort, t.kamera.soll);
+                let stoert = |d: f32| {
+                    let punkt = |k: i32| (k as f32 * 0.5, [o[0] + d.sin() * b.neig.cos() * k as f32 * 0.5, o[1] + d.cos() * b.neig.cos() * k as f32 * 0.5]);
+                    let mut wert = 0.;
+                    for (weit, p) in (1..=(b.weit * 2.) as i32).map(punkt) {
+                        let hoch = 1. + b.neig.sin() * weit;
+                        let eigen = self.welt.bauten.iter().any(|h| h.drin(p, 0.4) && h.drin(o, 0.));
+                        let mauer = self.welt.bauten.iter().any(|h| h.art.reihe() && h.drin(p, 0.5) && hoch < 3.2);
+                        if mauer || !eigen && t.haeuser.dach(&self.welt, p) > self.welt.land.y(o) + hoch - 0.5 {
+                            wert += 50.;
+                        }
+                        wert += self.welt.land.baeume.iter().filter(|x| x.gefaellt.is_none() && abstand(x.ort, p) < 1.5).count() as f32;
+                    }
+                    wert
+                };
+                let wege = (0..=18).flat_map(|k| [k as f32 * 0.17, k as f32 * -0.17]);
+                let dreh = wege.map(|w| (stoert(b.dreh + w) + w.abs() * 2., w)).min_by(|a, b| a.0.total_cmp(&b.0)).map_or(0., |w| w.1);
+                t.kamera.unterdach = true;
+                t.kamera.springe(o[0], o[1]);
+                t.kamera.soll.dreh += dreh;
+                t.kamera.ist = t.kamera.soll;
+                self.nah = id;
+            }
+            return;
+        }
+        if l[0] == "tafelweg" {
+            if let Some(t) = &mut self.teile {
+                t.tafel.wurzel.set_visible(false);
+            }
+            return;
+        }
+        // bis WER POSTURE|hand|tuer [SECONDS]: time runs unseen until somebody does this. WER can be jemand.
+        if l[0] == "bis" {
+            let mut n = 0;
+            let v = self.welt.vorfall.as_ref();
+            let (erster, zweiter) = (v.map(|v| v.mensch), v.and_then(|v| v.zweiter));
+            while (n as f32) * SCHRITT < if z(3) > 0. { z(3) } else { 400. } {
+                let id = match l[1].as_str() {
+                    "erzaehler" => erster,
+                    "zweiter" => zweiter,
+                    "nochmal" => self.nah,
+                    n => n.parse().ok(),
+                };
+                let tut = |m: &regeln::leute::Mensch| match l[2].as_str() {
+                    "hand" => m.gefasst,
+                    h => format!("{:?}", m.haltung).eq_ignore_ascii_case(h) && m.seit < 0.3 && m.drin.is_none(),
+                };
+                if let Some(m) = self.welt.leute.iter().find(|m| (Some(m.id) == id || l[1] == "jemand") && tut(m)) {
+                    self.nah = Some(m.id);
+                    break;
+                }
+                self.welt.schritt();
+                n += 1;
+            }
+            godot_print!("SPUR bis {} nach {:.1} s", l[2], n as f32 * SCHRITT);
+            return;
+        }
+        // tu WER POSTURE SECONDS [X Z FACE]: somebody poses, where one can see it.
+        if l[0] == "tu" {
+            let h = serde_json::from_value::<regeln::leute::Haltung>(serde_json::Value::String(l[2].clone()));
+            let id = if l[1] == "nochmal" { self.nah } else { l[1].parse().ok() };
+            if let (Ok(h), Some(m)) = (h, self.welt.leute.iter_mut().find(|m| Some(m.id) == id)) {
+                m.plan = [regeln::leute::Tun::Tu(h, z(3), regeln::leute::Wirkung::Nichts)].into();
+                m.pfad.clear();
+                m.drin = None;
+                m.traegt = None;
+                if l.len() > 5 {
+                    (m.ort, m.blick) = ([z(4), z(5)], z(6).to_radians());
+                }
+            }
+            return;
+        }
+        // The answer to a story without its panel.
+        if l[0] == "antwort" {
+            godot_print!("SPUR antwort {:?}", self.welt.befehl(Befehl::Entscheide(z(1) as u8)));
+            return;
+        }
+        // Everybody within reach of the camera, for the record.
+        if l[0] == "wer" {
+            let Some(t) = &self.teile else { return };
+            for m in self.welt.leute.iter().filter(|m| m.drin.is_none() && abstand(m.ort, [t.kamera.ist.x, t.kamera.ist.z]) < z(1).max(5.)) {
+                godot_print!("SPUR wer {} {} {:.2?} {:.2} {:?} {:.1} {:?} {:?}", m.id, m.name, m.ort, m.blick, m.haltung, m.seit, m.traegt, m.plan.front());
+            }
             return;
         }
         let Some(t) = &self.teile else { return };

@@ -46,6 +46,7 @@ impl Welt {
     }
     pub(crate) fn reserviere(&self, m: &Mensch, p: &mut VecDeque<Tun>) {
         if m.drin.is_none()
+            && !p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Umarme(_))))
             && !matches!(p.front(), Some(Tun::Geh(_) | Tun::Renn(_)))
             && !self.frei_fuer(m.id, m.ort)
             && let Some(o) = self.daneben(m.id, m.ort)
@@ -54,7 +55,8 @@ impl Welt {
         }
         for i in 0..p.len() {
             let (Tun::Geh(o) | Tun::Renn(o)) = p[i] else { continue };
-            if self.frei_fuer(m.id, o) {
+            // Two who hug want to be close.
+            if self.frei_fuer(m.id, o) || p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Umarme(_)))) {
                 continue;
             }
             // A bench, tool or ladder cannot move with the worker.

@@ -675,7 +675,15 @@ impl Leute {
                 if let Some(c) = self.buch.clips.get(&clip) {
                     if let Some(mut a) = f.spieler.get_animation(&clip) {
                         a.set_loop_mode(if c.schleife { LoopMode::LINEAR } else { LoopMode::NONE });
-                        let weich = if f.clip.is_empty() || m.haltung == Haltung::Tot && m.seit > 1. { 0. } else { 0.28 };
+                        // Down to the ground and up again takes longer than a change of hands.
+                        let boden = |c: &str| ["_nickerchen", "_weinen", "_liegen"].iter().any(|x| c.ends_with(x));
+                        let weich = if f.clip.is_empty() || m.haltung == Haltung::Tot && m.seit > 1. {
+                            0.
+                        } else if boden(&clip) != boden(&f.clip) && m.haltung != Haltung::Aufschrecken {
+                            0.85
+                        } else {
+                            0.28
+                        };
                         f.spieler.play_ex().name(&clip).custom_blend(weich).done();
                         f.seit = 0.;
                         if c.schleife && c.tempo <= 0. {

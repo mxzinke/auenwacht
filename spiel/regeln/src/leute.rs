@@ -393,8 +393,12 @@ impl Welt {
             }
             Tun::Schau(z) => {
                 let ziel = (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]);
+                let vorher = m.blick;
                 fertig = drehen(&mut m.blick, ziel, dt * if m.hand.is_some() { 1.6 } else { 5. });
-                Self::haltung(m, Haltung::Stehen);
+                // Who faces it already goes on as before, without a twitch in between.
+                if !fertig || (m.blick - vorher).abs() > 0.1 {
+                    Self::haltung(m, Haltung::Stehen);
+                }
             }
             Tun::Tu(h, dauer, wirkung) => {
                 if let (Haltung::Kaufen, Wirkung::Nimm(Stelle::Bau(id), w, _)) = (h, wirkung)
