@@ -11,6 +11,7 @@ ANLIEGEN = {
     "suchen": (4.38, 0),
     "weinen": (3.17, 0),
     "schlafwandeln": (1.51, 0.6),
+    "schlafhalt": (3.83, 0),
     "umarmen": (3, 0),
     "nickerchen": (5.62, 0),
     "aufschrecken": (1.2, 0),
@@ -56,7 +57,13 @@ def anliegen(f, name, t, u, m, hand):
             1: (ruf, (0.089, -0.078, 0.18)),
         }
         hand(1, 0.225 + 0.066 * fern, 0.864 + 0.175 * fern, 0.049 + 0.068 * fern)
-    elif name == "schlafwandeln":
+    elif name in ("schlafwandeln", "schlafhalt"):
+        if name == "schlafhalt":
+            x = 0.043 * sin(a)
+            neige = 0.068 * sin(a - 0.51)
+            beuge = 0.144 + 0.036 * sin(a)
+            nick = 0.419 + 0.108 * cos(a)
+            blick = -0.059 * cos(a - 0.39)
         for s in (-1, 1):
             hand(
                 s,
@@ -131,18 +138,19 @@ def anliegen(f, name, t, u, m, hand):
         x = 0.024 * atem + 0.045 * druck
         y = 0.131 + 0.778 * hoch + 0.007 * atem + 0.037 * schreck
         z = -0.134 * (1 - hoch) + 0.28 * druck
-        beuge = -0.121 + 0.186 * hoch + 0.937 * druck + 0.021 * atem + 0.09 * zuck
+        ruhe = 1 - weich(u / 0.164) if wacht else 1.0
+        beuge = -0.04 + 0.107 * hoch + 0.92 * druck + 0.021 * atem + 0.09 * zuck + 0.928 * ruhe
         blick = 0.19 + 0.43 * schreck + 0.068 * atem
-        nick = 0.837 - 0.743 * hoch - 0.82 * schreck + 0.039 * atem - 0.17 * zuck
+        nick = 0.837 + 0.503 * ruhe - 0.743 * hoch - 0.82 * schreck + 0.039 * atem - 0.17 * zuck
         neige = 0.04 * atem - 0.11 * schreck
         for s in (-1, 1):
             rueck = weich((u - (0.172 if s > 0 else 0.267)) / 0.387) if wacht else 0
-            f.fuss[s] = np.array([0, 0.046 * sin(pi * rueck), (0.551 + 0.026 * s) * (1 - rueck)])
+            f.fuss[s] = np.array([0, 0.046 * sin(pi * rueck), (0.415 + 0.022 * s) * (1 - rueck)])
             hand(
                 s,
-                s * (0.243 + 0.196 * schreck),
-                0.326 + 0.512 * hoch + 0.472 * schreck + 0.019 * atem,
-                0.195 + 0.205 * druck - 0.106 * hoch,
+                s * (0.243 + 0.196 * schreck - 0.223 * ruhe),
+                0.326 + (0.053 + s * 0.031) * ruhe + 0.512 * hoch + 0.472 * schreck + 0.019 * atem,
+                0.195 + 0.239 * ruhe + 0.362 * druck - 0.106 * hoch,
             )
     elif name == "staunen":
         bueckt = fenster(u, 0, 0.283, 0.752, 1)
