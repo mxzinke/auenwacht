@@ -160,7 +160,17 @@ impl Vorrat {
     }
 }
 pub fn abstand(a: Ort, b: Ort) -> f32 {
-    (a[0] - b[0]).hypot(a[1] - b[1])
+    laenge(a[0] - b[0], a[1] - b[1])
+}
+/// What `hypot` gives for the lengths in a valley, to the last bit, without a call into the system.
+#[inline]
+pub(crate) fn laenge(x: f32, y: f32) -> f32 {
+    (x as f64 * x as f64 + y as f64 * y as f64).sqrt() as f32
+}
+/// `rem_euclid`, quick where nothing is to be done.
+#[inline]
+pub(crate) fn rest(x: f32, ganz: f32) -> f32 {
+    if x >= 0. && x < ganz { x } else { x.rem_euclid(ganz) }
 }
 /// The same numbers on every machine.
 #[derive(Clone, Serialize, Deserialize)]
