@@ -1,8 +1,8 @@
 #!/bin/bash
 # Turns an order file into a film with sound:  film.sh SPUR.txt OUT.mp4 [--stand FILE] [--saat n]
 # Orders for films: film (gliding mouse), fahrt X Z TURN DISTANCE TILT SECONDS. 30 pictures a second, whatever the machine manages.
+spur=$(realpath "$1") && aus=$(realpath -m "$2") || exit 1; shift 2
 cd "$(dirname "$0")"
-spur=$(realpath "$1"); aus=$(realpath -m "$2"); shift 2
 export MESA_VK_WSI_DEBUG=sw
 [ -f ../.local/gpu/node.so ] && export LD_PRELOAD=$PWD/../.local/gpu/node.so
 G=${GODOT:-$HOME/.cache/auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64}
