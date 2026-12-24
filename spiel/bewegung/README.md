@@ -38,9 +38,24 @@ spiel/bewegung/schau.sh ochse_gehen huhn_picken kraehe_auffliegen
 
 Der Importtest kopiert die Dateien in ein separates Godot-Projekt unter `schau/ausgabe/import/`. Er lädt die importierten Szenen und prüft Spuren, Laufzeiten, Anbaupunkte, Netzzahl, Warenursprung und Dreiecksgrenze. Das Spielprojekt bleibt dabei geschlossen. Die GLBs enthalten pro Animation nur Spuren für das zugehörige Gestell. Godot ergänzt beim Import weitere Spuren. Deshalb gehört `spuren.gd` mit der Einstellung `import_script/path` in den beiden Importdateien zu den gelieferten Daten. Der direkte GLTFDocument-Lader der Nahprobe braucht diesen Schritt nicht.
 
-`tafel` zeigt alle 15 Traglasten in `waren.jpg`, die Stammtrachten in `mann0.jpg` und `frau0.jpg` sowie die zusätzlichen Rollen in `mann_wache.jpg`. Die neuen Rollen verwenden `mann_wache`, `mann_raeuber`, `mann_haendler` und `frau_haendler` jeweils mit dem üblichen Stufensuffix. Die Knoten in `waren.glb` haben den Ursprung mittig unter der Last. Die 23 Geräte in `geraete.glb` verwenden den jeweiligen Anbaupunkt.
+`tafel` zeigt alle 15 Traglasten in `waren.jpg`, die Stammtrachten in `mann0.jpg` und `frau0.jpg` sowie die zusätzlichen Rollen in `mann_wache.jpg`. Die neuen Rollen verwenden `mann_wache`, `mann_raeuber`, `mann_haendler` und `frau_haendler` jeweils mit dem üblichen Stufensuffix. Die Knoten in `waren.glb` haben den Ursprung mittig unter der Last. Die 30 Geräte in `geraete.glb` verwenden den jeweiligen Anbaupunkt.
 
 Bei `schmieden` und den bewaffneten Kampfszenen beschreibt das optionale Objekt `zusatz` den zweiten Anbau an der linken Hand mit denselben Feldern wie beim Hauptgerät. Die Zange bleibt über dem Amboss, die Hammerbahn trifft bei Y 0,75 und Z 1,00. Der Tisch beim Kneten ist 0,85 m hoch. Die Griffe des Handkarrens liegen bei X ±0,245 m und Y 0,90 m, beim Mann bei Z 0,418 m und bei der Frau bei Z 0,372 m. Der Strick beim Führen gehört zur Spielszene. Die Tanzschritte dauern beide 2,4 Sekunden und sind gespiegelt. Die Ausrichtung im Kreis übernimmt das Spiel. `schlag`, `schlag_2` und `abwehr` laufen je 1,5 Sekunden mit einem Kontakt bei 0,55 Sekunden. `getroffen` und die beiden Stürze laufen ebenfalls einmalig. Beim Sturz lösen sich die Geräte vom Modell. Die Endpose bei 1,1 Sekunden stehen lassen.
+
+## Paarprobe und Übergänge
+
+```bash
+spiel/bewegung/schau.sh mann_schlag_mit_abwehr mann_schlag_2_mit_getroffen_2
+spiel/bewegung/importtest.sh mann_stehen_zu_gehen frau_gehen_zu_fegen mann_getroffen_2_zu_sturz
+```
+
+Die Paarprobe stellt Wache und Räuber im Abstand von 1,35 m einander gegenüber. Beide Clips bei null starten und gleich schnell abspielen. Die Schwertlänge ab der Griffmitte beträgt 0,59 m. Der schräge Hieb `schlag` und der Querhieb `schlag_2` treffen nach 0,55 s. Die Reaktionen `getroffen` und `getroffen_2` enthalten die Zeit vor dem Kontakt und dauern insgesamt 1,26 s. Beide enden im Rückschritt. Anschließend `kampf_stehen` oder einen Sturz überblenden. Beim Spießstoß gilt ein anderer Abstand.
+
+Bei `schuss` hält die linke Hand den Bogen über `zusatz`, die rechte die Pfeilnocke. Die Sehne verläuft von den Bogenenden bei (0, ±0,67, −0,193) zur Nocke. Nach dem Lösen bei 1,51 s geht sie auf die gerade Verbindung zurück. Die Probe zeigt die Sehne und lässt den Pfeil los. Das Spiel muss den Pfeil zu diesem Zeitpunkt von der Hand lösen und den Flug übernehmen. Für leere Hände bleibt `geraet` leer. Die Einträge in `treffer` markieren bei Gesten den Akzent, etwa den Ruf oder die Übergabe der Münze.
+
+Beim Godot-Import hängt `spuren.gd` den Modifikator `boden.gd` als `Standbein` an die drei Figurengestelle. Nach Änderungen am Importskript die Szene neu importieren. Der Modifikator führt die Füße während der 0,28 s langen Überblendung nacheinander an ihre neuen Ziele. Er verwendet die Bewegung des Figurenknotens in der Welt und die Abspielgeschwindigkeit. Die übrigen Clips behalten ihre gebackenen Schritte.
+
+Der Importtest misst die Übergänge auch ohne Argumente. Mit den optionalen Namen `<art>_<von>_zu_<nach>` rendert er zusätzlich je 19 Einzelbilder bei 60 Hz und einen Kontaktbogen unter `schau/ausgabe/`. Die Probe verwendet die importierte Szene mit AnimationPlayer und Standbein. Die neue Ausrüstung erscheint ab dem ersten Bild nach dem Wechsel.
 
 ## Tiere
 

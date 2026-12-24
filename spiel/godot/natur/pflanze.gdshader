@@ -18,7 +18,8 @@ void fragment() {
     }
     NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
     float oben=(INV_VIEW_MATRIX * vec4(NORMAL,0.)).y;
-    ALBEDO=mond(mix(c,vec3(.78,.87,.94),schnee*smoothstep(.015,.8,oben)*(.79+.21*c.g)));
+    float nadel=UV.x>.5 ? (.35+.65*smoothstep(.011,.13,c.g)) : 1.;
+    ALBEDO=mond(mix(c,vec3(.78,.87,.94),nadel*schnee*smoothstep(.015,.8,oben)*(.79+.21*c.g)));
     ALPHA=a*maske(FRAGCOORD.xy);
     ALPHA_SCISSOR_THRESHOLD=.39;
     ROUGHNESS=1.;

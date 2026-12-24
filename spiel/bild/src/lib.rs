@@ -25,7 +25,7 @@ use regeln::bauen::REVIER;
 use regeln::leute::Rolle;
 use regeln::welt::Was;
 use regeln::wunsch::Stand as Bittstand;
-use regeln::{Art, Befehl, Ort, SCHRITT, Welt, abstand};
+use regeln::{Art, Befehl, Ort, SCHRITT, Ware, Welt, abstand};
 use tafel::{Blatt, Modus, Post, Tafel, Wahl, Wunsch};
 
 struct Erweiterung;
@@ -971,15 +971,27 @@ impl Spiel {
             }
             // Everybody idle becomes a guard, and robbers come to meet them.
             "raub" => {
-                let o = [z(1), z(2)];
+                // The nearest open ground, so that no roof hides it.
+                let frei = |p: &Ort| self.welt.karte_frei(*p) && self.welt.bauten.iter().all(|b| abstand(b.ort, *p) > 8.5) && self.welt.land.baeume.iter().all(|b| abstand(b.ort, *p) > 4.);
+                let o = (0..900).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [z(1) + l * a.sin(), z(2) + l * a.cos()]).find(frei).unwrap_or([z(1), z(2)]);
+                self.post.borrow_mut().push(Wunsch::Hin(o));
                 let turm = self.welt.bauten.iter().find(|b| b.art == Art::Wachturm && b.fertig()).map(|b| b.id);
+                let turm = turm.or_else(|| {
+                    let mut k = (0..4000).map(|k| (k as f32 * 2.399, 10. + (k as f32).sqrt())).map(|(a, l)| [o[0] + l * a.sin(), o[1] + l * a.cos()]);
+                    k.find(|&p| self.welt.pruefe(Art::Wachturm, p, 0.).is_ok()).map(|p| self.welt.stelle_hin(Art::Wachturm, p, 0.))
+                });
+                if let Some(b) = self.welt.bauten.iter_mut().find(|b| Some(b.id) == turm) {
+                    b.lager[Ware::Waffen] = 4;
+                }
                 self.welt.ueberfall(o, z(3) as u16);
                 let mut k = 0;
                 for m in self.welt.leute.iter_mut().filter(|m| m.wer == regeln::Wer::Mann && m.rolle == Rolle::Dorf).take(z(3) as usize) {
                     k += 1;
                     m.arbeit = turm;
                     m.drin = None;
-                    m.ort = [o[0] + 1.3 + (k % 3) as f32, o[1] + 2. + (k / 3) as f32 * 1.5];
+let f = (k - 1) as f32;
+                    // Each beside his robber, close enough to begin at once.
+                    m.ort = [o[0] + (1. + f * 0.35) * (f * 2.4).sin() + 0.2, o[1] + (1. + f * 0.35) * (f * 2.4).cos() + 1.5];
                     m.plan.clear();
                     m.pfad.clear();
                     m.posten = Some(o);

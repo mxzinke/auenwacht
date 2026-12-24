@@ -8,6 +8,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
 from folgen import Folge
+from geraete import Werk, ausruestung
 
 
 def laenge(a):
@@ -138,13 +139,17 @@ def pruefen(pfad, infos, figuren, griff=None):
             ort = p[:, h] + r[:, h] @ c["ort"]
             rot = r[:, h] @ Rotation.from_quat(c["drehung"]).as_matrix()
             hand = laenge(p[:, h] + r[:, h] @ griff(f, h)[0] - ort).max()
-            if tat in ("schlag", "schlag_2", "abwehr", "getroffen"):
+            if tat in ("schlag", "schlag_2", "abwehr", "getroffen", "getroffen_2"):
                 assert c["treffer"] == [0.55]
                 k = np.searchsorted(t, 0.55)
-                if tat == "getroffen":
+                if tat.startswith("getroffen"):
                     treffer[name] = (p[k], r[k])
                 elif tat == "abwehr":
-                    treffer[name] = p[k, 10] + r[k, 10] @ c["zusatz"]["ort"]
+                    anbau = c["zusatz"]
+                    treffer[name] = (
+                        p[k, 10] + r[k, 10] @ anbau["ort"],
+                        r[k, 10] @ Rotation.from_quat(anbau["drehung"]).as_matrix(),
+                    )
                 else:
                     treffer[name] = (ort[k], rot[k, :, 1])
             if tat in ("fegen", "stoss"):
@@ -208,17 +213,23 @@ def trefferprobe(figur, art, d, lesen, treffer):
     index = lesen(mesh["indices"]).reshape(-1, 3)
     ort, gelenke, gewicht = [lesen(mesh["attributes"][k]) for k in ("POSITION", "JOINTS_0", "WEIGHTS_0")]
     p, r = treffer[art + "_getroffen"]
+    # The two reactions branch after impact.
+    p2, r2 = treffer[art + "_getroffen_2"]
+    assert np.allclose(p, p2, atol=1e-5) and np.allclose(r, r2, atol=1e-5)
     lokal = ort[:, None] - figur.ort[gelenke]
     welt = (gewicht[:, :, None] * (p[gelenke] + (r[gelenke] @ lokal[..., None])[..., 0])).sum(axis=1)
-    a, z, w = ((welt * [-1, 1, -1] + [0, 0, 1.35])[index]).transpose(1, 0, 2)
-    e, v = z - a, w - a
-    schild = treffer[art + "_abwehr"] * [-1, 1, -1] + [0, 0, 1.35]
+    koerper = welt[index]
+    punkt, basis = treffer[art + "_abwehr"]
+    geraet = Werk(None, "schild")
+    ausruestung(geraet)
+    schild = (punkt + np.array(geraet.p) @ basis.T)[np.array(geraet.i).reshape(-1, 3)]
 
     def skalar(x, y):
         return np.sum(x * y, axis=1)
 
-    for n in ("schlag", "schlag_2"):
-        griff, richtung = treffer[art + "_" + n]
+    def schnitt(dreiecke, griff, richtung):
+        a, z, w = (dreiecke * [-1, 1, -1] + [0, 0, 1.35]).transpose(1, 0, 2)
+        e, v = z - a, w - a
         normal = np.cross(richtung, v)
         det = skalar(e, normal)
         ok = abs(det) > 1e-8
@@ -229,10 +240,11 @@ def trefferprobe(figur, art, d, lesen, treffer):
         s = skalar(richtung, kreuz) / det
         dist = skalar(v, kreuz) / det
         ok &= (u >= 0) & (s >= 0) & (u + s <= 1) & (dist > 0)
-        rumpf = dist[ok].min() - 0.59
-        spitze = griff + 0.59 * richtung
-        radius = laenge((spitze - schild)[:2])
-        assert 0.088 < radius < 0.27
-        rand = schild[2] - 0.109 - spitze[2]
+        return dist[ok].min() - 0.59
+
+    for n in ("schlag", "schlag_2"):
+        griff, richtung = treffer[art + "_" + n]
+        rumpf = schnitt(koerper, griff, richtung)
+        rand = schnitt(schild, griff, richtung)
         print(art, n, "Differenz Klinge zu Rumpf/Schild [mm]", np.round(np.array([rumpf, rand]) * 1000, 2))
-        assert abs(rumpf) < 0.005 and abs(rand) < 0.02
+        assert abs(rumpf) < 0.005 and abs(rand) < 0.005

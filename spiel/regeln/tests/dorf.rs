@@ -77,13 +77,48 @@ fn alles_ist_baubar() {
         let mut w = Welt::neu(saat);
         w.offen = wunsch::REIHE.len() - 1;
         for art in wunsch::REIHE.into_iter().filter(|a| *a != Art::Burg && !a.reihe() && *a != Art::Vorposten) {
+            let suche = |w: &Welt, art: Art, ab: f32| (0..4000).map(|k| (k as f32 * 2.399, ab + (k as f32).sqrt() * 1.6)).map(|(a, l)| ([l * a.sin(), -10. + l * a.cos()], a)).find(|&(o, d)| w.pruefe(art, o, d).is_ok());
             let gut = if art.anbau() {
-                w.anbauplaetze(art).first().copied()
+                w.anbauplaetze(art).first().copied().or_else(|| {
+                    // The yard is full: one more main house finds its own ground.
+                    let haupt = art.plan().an[0];
+                    // A mine wants its hut near the vein.
+                    let (o, d) = if art == Art::Stollen {
+                        let a = w.adern[0].ort;
+                        let mut k = (0..4000).map(|k| (k as f32 * 2.399, 10. + (k as f32).sqrt() * 0.45)).map(|(v, l)| ([a[0] + l * v.sin(), a[1] + l * v.cos()], v));
+                        k.find(|&(o, d)| w.pruefe(haupt, o, d).is_ok())?
+                    } else {
+                        suche(&w, haupt, 20.)?
+                    };
+                    w.stelle_hin(haupt, o, d);
+                    w.anbauplaetze(art).first().copied()
+                })
             } else {
-                (0..4000).map(|k| (k as f32 * 2.399, 6. + (k as f32).sqrt() * 1.6)).map(|(a, l)| ([l * a.sin(), -10. + l * a.cos()], a)).find(|&(o, d)| w.pruefe(art, o, d).is_ok())
+                suche(&w, art, 6.)
             };
             let Some((ort, dreh)) = gut else { panic!("Saat {saat}: kein Platz für {}", art.name()) };
             w.stelle_hin(art, ort, dreh);
         }
     }
+}
+/// Nobody without a spear stands about while others fight.
+#[test]
+fn wehrlose_laufen_weg() {
+    let mut w = Welt::neu(3);
+    while w.stunde() < 10. {
+        w.schritt();
+    }
+    let ort = w.leute.iter().find(|m| m.drin.is_none() && m.wer == Wer::Kind).map_or([0., 2.], |m| m.ort);
+    w.ueberfall(ort, 2);
+    // Pin the robbers down, they would run at daylight.
+    for _ in 0..80 {
+        w.schritt();
+        for (k, m) in w.leute.iter_mut().filter(|m| matches!(m.rolle, Rolle::Raeuber(_))).enumerate() {
+            m.ort = [ort[0] + k as f32, ort[1]];
+            m.fort = false;
+        }
+    }
+    let nah = w.dorf().filter(|m| m.drin.is_none() && abstand(m.ort, ort) < 5. && m.haltung != Haltung::Rennen).count();
+    assert!(nah <= 1, "{nah} stehen noch daneben");
+    w.bilanz().unwrap();
 }

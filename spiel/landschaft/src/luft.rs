@@ -20,7 +20,7 @@ pub struct Luft {
 }
 
 fn teilchen(eltern: &mut Gd<Node3D>, art: i32, anzahl: usize) -> Gd<MultiMesh> {
-    let mut m = stoff("luft", &[]);
+    let mut m = stoff("luft", &["windbild"]);
     m.set_shader_parameter("art", &art.to_variant());
     let mut n = Netz::default();
     for (u, v) in [(0., 0.), (1., 0.), (1., 1.), (0., 1.)] {
@@ -92,7 +92,7 @@ impl Luft {
         sichtbar(&mut self.pollen, sonne && niederschlag < 0.04 && welt.jahresgang() < 0.72);
         sichtbar(&mut self.funken, sommer && !sonne);
         sichtbar(&mut self.libellen, sommer && sonne);
-        let tau = ((auf + 1. / 3. - tag) * 3.).clamp(0., 1.) * ((tag - auf + 0.9) * 2.).clamp(0., 1.);
+        let tau = seenebel(tag - auf);
         sichtbar(&mut self.schwaden, tau > 0.);
         if tau > 0. {
             let mut m = self.schwaden.get_mesh().unwrap().surface_get_material(0).unwrap().cast::<godot::classes::ShaderMaterial>();
@@ -136,5 +136,21 @@ impl Luft {
         }
         self.staub.set_visible_instance_count(staub);
         self.splitter.set_visible_instance_count(staub);
+    }
+}
+
+fn seenebel(seit_aufgang: f32) -> f32 {
+    (1. - seit_aufgang * 3.).clamp(0., 1.) * ((seit_aufgang + 0.9) * 2.).clamp(0., 1.)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn nebel_loest_sich_in_zwanzig_minuten_auf() {
+        assert_eq!(seenebel(0.), 1.);
+        assert!((seenebel(10. / 60.) - 0.5).abs() < 0.001);
+        assert_eq!(seenebel(20. / 60.), 0.);
+        assert_eq!(seenebel(-4.), 0.);
     }
 }

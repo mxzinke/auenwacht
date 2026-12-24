@@ -5,6 +5,9 @@ use crate::welt::{Grund, Tod, Was};
 use crate::{Ort, Ware, Ware::*, Welt, abstand};
 use std::collections::VecDeque;
 
+/// Loads of grain on a field that was tended well.
+const GARBEN: f32 = 28.;
+
 impl Welt {
     /// Loads of firewood a household burns in a day right now.
     pub fn heizbedarf(&self) -> f32 {
@@ -219,8 +222,8 @@ impl Welt {
         if j == 2 && self.tag() % 4 == 0 {
             for b in &mut self.bauten {
                 match b.art {
-                    Acker => b.reif = (12. * b.wuchs + 0.3) as u16,
-                    Wohnhaus => b.reif = (6. * b.wuchs + 0.3) as u16,
+                    Acker => b.reif = (GARBEN * b.wuchs + 0.3) as u16,
+                    Wohnhaus => b.reif = (10. * b.wuchs + 0.3) as u16,
                     _ => {}
                 }
             }
@@ -244,7 +247,7 @@ impl Welt {
             };
             b.lager[w] += 1;
             if b.art == Acker {
-                b.wuchs = (b.wuchs - 1. / 14.).max(0.02);
+                b.wuchs = (b.wuchs - 1. / (GARBEN + 2.)).max(0.02);
             }
             self.mache(w, 1);
         } else if b.art == Acker && j < 2 {

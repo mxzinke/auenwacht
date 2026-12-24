@@ -105,7 +105,7 @@ impl Licht {
         let mond = stufe(-0.59, -2. / 3., rand);
         let westen = stufe(-0.59, -0.37, rand) * stufe(0.65, 0.02, rand);
         let winter = w.schnee;
-        let nachglut = stufe(-6.5, -0.5, rand);
+        let nachglut = ((rand + 7.25) / 6.7).clamp(0., 1.);
         let warm = stufe(0.62, 0.04, hoch);
         let wolken = w.regen + flocken;
         let richtung = if rand > -0.59 {
@@ -136,14 +136,14 @@ impl Licht {
         let sonne = v(1., 0.91, 0.77).lerp(v(1., 0.48, 0.16), warm);
         let ton = if rand > -0.59 { sonne } else { v(0.48, 0.69, 1.) };
         let staerke = 2.36 + 0.84 * warm;
-        let energie = (staerke * stufe(-0.12, 0.68, rand) + 0.92 * westen + 0.61 * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
+        let energie = (staerke * stufe(-0.12, 0.68, rand) + 0.92 * westen + (0.54 + 0.11 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
         self.licht.set_param(Param::SHADOW_BLUR, 1. + 0.32 * mond);
         self.strahl = ton * energie;
         self.licht.set_color(farbe(ton));
         self.licht.set_param(Param::ENERGY, energie);
         // Keep skylight between the two direct light sources.
         let nacht = v(0.078, 0.103, 0.156) * (1. + 0.22 * nachglut + 0.42 * w.nass + 0.28 * wolken);
-        let blau = v(0.305, 0.485, 0.98) * (1. + (0.38 + 0.22 * tag) * w.nass);
+        let blau = v(0.305, 0.485, 0.98) * (0.81 + 0.39 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
         let mittag = v(0.18, 0.245, 0.355) * (1. + 0.36 * wolken);
         let ausklang = stufe(-2. / 3., -0.44, rand);
         let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.12, 1.44, rand)) + v(0.08, 0.11, 0.15) * (1. - mond) * (1. - ausklang);

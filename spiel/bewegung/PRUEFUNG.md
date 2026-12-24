@@ -2,21 +2,23 @@
 
 Geprüft mit Godot 4.8, Vulkan Forward+, Intel HD Graphics P530 und Xvfb. Die [Anleitung](README.md) beschreibt den Aufruf. Unter `schau/ausgabe/` liegen je Name der Kontaktbogen, das MP4 und ein Ordner mit Einzelbildern. Links sieht man die Figur von vorn, rechts von der Seite. Das Bild beim Fällen ist etwas gedreht, damit der Baum die Hände freigibt.
 
-Die erste Runde umfasste 49 Clips mit 4.093 Einzelbildern und je zwei Ansichten. Die Erweiterung um 41 Figurenclips und 31 Tierclips ist unten dokumentiert. Ich habe die Bewegungen als Bildstreifen und die Filme über daraus decodierte Bildfolgen gesichtet. Kritische Phasen habe ich in den großen Einzelbildern geprüft. Die Übersichtsstreifen sind verkleinert. Die Hauptprobe verwendet Tracht 0 und Detailstufe 0. Die anderen Trachten und Detailstufen sind nur stichprobenartig geprüft. Die Einsatzorte in der Tabelle bezeichnen die vorgesehene Verwendung. Die Prüfung umfasst die separate Szene. Die Einbindung und Übergänge im laufenden Dorf bleiben offen.
+Die erste Runde umfasste 49 Clips mit 4.093 Einzelbildern und je zwei Ansichten. Die Erweiterung um 41 Figurenclips und 31 Tierclips ist unten dokumentiert. Ich habe die Bewegungen als Bildstreifen und die Filme über daraus decodierte Bildfolgen gesichtet. Kritische Phasen habe ich in den großen Einzelbildern geprüft. Die Übersichtsstreifen sind verkleinert. Die Hauptprobe verwendet Tracht 0 und Detailstufe 0. Die anderen Trachten und Detailstufen sind nur stichprobenartig geprüft. Die Einsatzorte in der Tabelle bezeichnen die vorgesehene Verwendung. Die Prüfung umfasst die separate Szene. Die dritte Runde ersetzt die älteren Befunde zu Kampf, Händen und Schöpfen. Sie prüft auch die importierten Übergänge im Godot-Spieler. Der Test im laufenden Dorf mit Geländehöhen und Richtungswechseln bleibt offen.
+
+Aktueller Stand mit 120 Figurenclips und 31 Tierclips. Die Prüfung per ffmpeg konnte alle 151 Einzelclipfilme dekodieren. Dazu gehören 11.841 gespeicherte Bildpaare. Acht zusätzliche Kampffilme zeigen beide Figuren zusammen.
 
 ## Messungen
 
-`bauen.sh` prüft die vorbereitete GLB vor dem Ersetzen der Zieldatei. Aus den lokalen Spuren berechnet das Werkzeug mit linearer Interpolation und Quaternion-Slerp rund 120 Weltposen je Sekunde. Alle 90 Figurenclips bestehen diese Prüfung.
+`bauen.sh` prüft die vorbereitete GLB vor dem Ersetzen der Zieldatei. Aus den lokalen Spuren berechnet das Werkzeug mit linearer Interpolation und Quaternion-Slerp rund 120 Weltposen je Sekunde. Alle 120 Figurenclips bestehen diese Prüfung.
 
 | Messung | Größter Wert | Grenze |
 |---|---:|---:|
 | Standfuß mit zurückgerechneter Wegstrecke | 5,54 mm | 20 mm |
-| Griffpunkt zu Stielachse, zweitem Tragegriff oder Stützpunkt | 9,02 mm | 20 mm |
+| Griffpunkt zu Stielachse, zweitem Tragegriff oder Stützpunkt | 14,96 mm | 20 mm |
 | Schleifenlücke bei Position und Drehmatrix | unter 0,00001 | 0,00001 |
 | Kniebeugung | 139,04° | 150° |
 | Ellenbogenbeugung | 148,40° | 150° |
-| Abknicken Hand gegenüber Unterarm | 75,74° | 80° |
-| Drehung eines Knochens je Prüfschritt | 11,64° | 25° |
+| Abknicken Hand gegenüber Unterarm | 77,14° | 80° |
+| Drehung eines Knochens je Prüfschritt | 14,90° | 25° |
 
 Die Fußmessung wechselt beim Abrollen von der Ferse über die Sohle zum Ballen. Beim Greifen prüft der Erzeuger zusätzlich die Reichweite der Arme. Der Anbaupunkt der führenden Hand ist fest mit dem Gerät verbunden. Die zweite Hand wird unabhängig über die Gelenke rekonstruiert. Die Winkel sind geometrische Beugungen. Verdrehungen um die Längsachse, einzelne Fingerkuppen, die Stoffoberfläche und Überschneidungen mit der Umgebung brauchen weiterhin eine Sichtprüfung.
 
@@ -94,3 +96,56 @@ An den rekonstruierten Stützpunkten der laufenden Tiere lag der größte Versat
 | Reh | `stehen`, `gehen`, `aesen`, `aufmerken`, `fliehen` | Waldrand. Gehen, Stand und Aufmerken bestanden. Beim Äsen ist die Schulter stark abgesenkt, beim Fliehen knicken die Hinterläufe sehr weit ein. |
 | Huhn | `stehen`, `picken`, `gehen`, `flattern` | Hof. Schnabel nach Korrektur über dem Boden, Schritte lesbar. Offen wegen kantiger Federn und gleichmäßiger Flügelschläge. |
 | Krähe | `sitzen`, `auffliegen`, `fliegen` | First und Feld. Anschluss der Posen bestanden. Offen wegen der wenig angelegten Zehen im Flug und der sichtbar vereinfachten Flügelform. |
+
+## Dritte Runde · Kampf, Hände und Dorfleben
+
+Die folgenden Zeilen ersetzen frühere Befunde zu den gleichen Namen. Beide Hiebe, beide Reaktionen, der Schild und die Stürze sind neu abgestimmt. Die Nahprobe zeigt Wache und Räuber im Abstand von 1,35 m von schräg vorn und von der Seite. Vier Bögen zeigen die Wache und den Räuber, vier weitere zwei Frauen. Die Namen beginnen mit `mann_schlag_mit_`, `mann_schlag_2_mit_` oder dem entsprechenden Namen mit `frau_`. Beide Spieler beginnen bei null. Die Probe setzt das Kontaktbild genau auf 0,55 s.
+
+### Kontakt zwischen zwei Figuren
+
+`pruefen.py` rekonstruiert aus den GLB-Spuren die Schwertspitze und die Oberfläche des bewegten Gegenübers. Ein Strahl entlang der Klinge trifft das erste Dreieck der bekleideten Figur bei `getroffen`. Beide Trefferreaktionen haben bei 0,55 s dieselbe Pose. Bei `abwehr` prüft derselbe Strahl das gedrehte Schildnetz einschließlich der Beschläge. Nach der Korrektur der Schildneigung treffen beide Hiebe die Querleiste. Positive Werte bedeuten Restabstand, negative ein Eindringen.
+
+| Paar und Hieb | Rumpf | Schild |
+|---|---:|---:|
+| Wache gegen Räuber, `schlag` | +0,12 mm | −0,01 mm |
+| Wache gegen Räuber, `schlag_2` | −1,15 mm | −0,01 mm |
+| Frau gegen Frau, `schlag` | +1,07 mm | +0,06 mm |
+| Frau gegen Frau, `schlag_2` | −1,42 mm | +0,07 mm |
+| Grenze für den Betrag | 5 mm | 5 mm |
+
+Die Prüfung gilt für den Trefferzeitpunkt, gleich große Gestelle und Stufe 0. Die Klinge kann im Nachschwung hinter die Schildfläche geraten. Eine dynamische Kollision oder ein Abgleiten am Schild fehlt. Verschiedene Startzeiten, Ganghöhen oder Abspielgeschwindigkeiten ändern den Kontakt.
+
+| Clip | Figuren | Einsatz und Sichtbefund |
+|---|---|---|
+| `kampf_stehen` | M F | Wache. Deckung und Atembewegung sichtbar. Offen bleibt die geringe Bewegung am linken Handgelenk. |
+| `schlag` | M F | Nahkampf. Ausholen über der Schulter, belastetes hinteres Bein, Hüftdrehung, Ausfall und schneller Schräghieb sind im Profil erkennbar. Kontaktprobe bestanden. |
+| `schlag_2` | M F | Nahkampf. Die Hand geht tief und zur Seite, die Klinge zieht quer vor dem Körper durch. Kontaktprobe bestanden. |
+| `abwehr` | M F | Schildkampf. Rückschritt vor dem Kontakt, Arm gibt nach, Knie federn und Deckung kehrt zurück. Kontaktprobe bestanden. |
+| `getroffen`, `getroffen_2` | M F | Treffer. Bei beiden öffnet sich die Deckung vor dem Schlag. Der zweite Clip hat einen zusätzlichen seitlichen Ausgleichsschritt. Als Reaktion bestanden. |
+| `stoss` | M F | Spieß. Zweiter Griff hält, Körper und Schritt gehen mit der Spitze vor. Offen bleibt die Wirkung an einem Gegner in Spießreichweite. |
+| `schuss` | M F | Bogenschützen. Anheben, Auszug bis zur Wange, Halten und Lösen bei 1,51 s lesbar. Die Probe führt Sehne und Pfeil. Die Wurfarme biegen sich nicht und der Flug im Spiel bleibt offen. |
+| `sturz`, `sturz_2` | M F | Niederlage. Knie knicken ein, Rumpf dreht, Bodenlage federt nach und bleibt ruhig. Beim Vorwärtssturz gehen die Knie zuerst zum Boden, rückwärts sinkt das Gesäß zuerst. Rocksaum am Boden und der recht breite Armabstand bleiben offen. |
+| `stehen`, `stehen_2` | M F K | Ruhe. Die Arme hängen seitlich, die Hände sind locker eingerollt. Bestanden für die Silhouette. Einzelne Finger bewegen sich weiterhin gemeinsam. |
+| `gehen`, `rennen` | M F K | Wege. Lockerer Pendelarm beim Gehen und enger gekrümmte Hände beim Rennen. Schritt und Griffhaltung bestanden. Der Kindersaum hebt sich im Laufschritt stark. |
+| `schoepfen` | M F | Brunnen. Eimer am Bügel, Knie geben nach und der Eimer pendelt beim Aufrichten. Offen bleiben der Zug an einem Seil und die Wasseroberfläche. |
+| `trinken` | M F K | Tisch und Schenke. Zwei kleine Kippbewegungen mit Kopf und Krug. Offen bleibt der große Becher vor dem Kindergesicht. |
+| `saeen` | M F | Feld. Die Hand holt aus dem Saattuch und streut im Bogen. Der Beutel wirkt noch steif, fliegende Körner fehlen. |
+| `sicheln` | M F | Ernte. Hand greift vor, Rumpf dreht und Sichel zieht quer. Offen bleibt das tatsächlich abgeschnittene Korn. |
+| `fegen` | M F | Hof. Zwei gegenläufige Kehrbewegungen, beide Hände am Stiel. Linker Ellenbogen nach außen korrigiert. Borsten federn noch nicht. |
+| `trauern` | M F K | Trauer. Kopf und Schultern sinken, beide Hände liegen zusammen. Offen bleibt die grobe Fingerstellung der gefalteten Hände. |
+| `jubeln` | M F K | Fest. Doppelte Aufwärtsbewegung aus den Knien. Offen bleibt die sehr ähnliche Höhe der Hände. |
+| `klopfen` | M F K | Haustür. Drei ungleich verteilte Bewegungen zur Messwand mit sichtbarem Rückzug. Ablauf bestanden. |
+| `rufen` | M F K | Fäller und Markt. Beide Hände am Mund, Kopf hebt sich beim Ruf. Lesbar, die Lippen bleiben unbewegt. |
+| `kaufen` | M F K | Markt. Reichen und Zurücknehmen der Münze lesbar. Die Übergabe an eine zweite Figur fehlt. |
+
+### Überblendungen im Godot-Spieler
+
+`importtest.sh` lädt die neu importierten PackedScenes. `schau/blende.gd` verwendet den AnimationPlayer, 0,28 s Überblendzeit, 60 Hz und das Signal des Skelettmodifikators. Die Tests versetzen die Figur um die im Zielclip zurückgelegte Strecke. Vorher glitten bei großen Posewechseln beide Füße gleichzeitig. Jetzt führt `boden.gd` die Beine nacheinander an ihre Ziele. Bei kurzen Wegen verringert sich die Schritthöhe.
+
+- Gehen in beide Richtungen mit `stehen`, `stehen_2`, `faellen`, `hacken`, `saegen`, `haemmern`, `schmieden`, `graben`, `angeln`, `heben`, `ablegen`, `jaeten`, `kneten`, `schoepfen`, `saeen`, `sicheln` und `fegen`. Kinder nur für die zwei Ruhehaltungen. Zwölf Startphasen bei 0,8-, 1- und 1,2-facher Geschwindigkeit.
+- `kampf_stehen` in beide Richtungen mit beiden Hieben, `abwehr` und beiden Trefferreaktionen. Von beiden Trefferreaktionen in beide Stürze. Normaltempo, Start bei 31 % der Bereitschaft und 98 % der jeweiligen Einzelaktion.
+- 2.620 Übergänge mit 46.268 Messpunkten. Größte horizontale Abweichung des stützenden Fußgelenks **8,68 mm** bei `mann_kampf_stehen` zu `mann_schlag`. Grenze 20 mm. Den angehobenen Fuß misst der Test erst nach dem Stützwechsel.
+- Kleinster Abstand der Armachse zum Prüfkörper **4,03 mm** bei `frau_graben` zu `frau_gehen`. Untergrenze null. Je Arm neun Proben von der Oberarmmitte zum Handgelenk gegen eine Kapsel zwischen Becken und Schultermitte mit 145 mm Radius, skaliert auf das Gestell. Beim Wechsel zum Fegen lag der Oberarm vor der Korrektur um 0,46 mm im Prüfkörper.
+- Zusätzlich sechs Bildfolgen mit je 19 Bildern. Gehen und Stehen in beiden Richtungen, Gehen zum Fegen, Graben zum Gehen, Bereitschaft zum Schräghieb und Taumeln zum Vorwärtssturz. Beim Fegen erscheint der Besen bereits vor dem zweiten Griff und streift im Übergang den Rock. Die Spielszene kann das Gerät erst gegen Ende der Überblendung einblenden.
+
+Die Messung erfasst weder die komplette Oberfläche von Kleidung, Händen und Geräten noch Drehungen auf unebenem Gelände oder einen weiteren Clipwechsel während der Überblendung. Die Armprobe prüft das Durchqueren des Rumpfkerns. Sie ist kein Nachweis kollisionsfreier Ärmel.

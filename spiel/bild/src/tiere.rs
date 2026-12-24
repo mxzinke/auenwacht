@@ -230,7 +230,7 @@ impl Tiere {
             if da != t.sichtbar {
                 t.sichtbar = da;
                 t.knoten.set_visible(da);
-                if da { t.spieler.play() } else { t.spieler.pause() }
+                if da && !t.clip.is_empty() { t.spieler.play() } else { t.spieler.pause() }
             }
             self.lebe(t, welt, &leute, nacht, zeit, schlaege);
             if !t.sichtbar {

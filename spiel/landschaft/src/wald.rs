@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 pub struct Wald {
     grund: Gd<Node3D>,
     fern: Gd<ShaderMaterial>,
-    holz: Vec<[Gd<ArrayMesh>; 5]>,
+    holz: Vec<Vec<Gd<ArrayMesh>>>,
 
     gruppen: Vec<Gruppe>,
     stand: Vec<Baum>,
@@ -91,13 +91,15 @@ impl Wald {
         let schatten = ShaderMaterial::new_gd();
         let holz = (0..15)
             .map(|i| {
-                std::array::from_fn(|s| {
-                    baum(i / 3, i % 3, s).fertig(match s {
-                        0 => &m,
-                        1 | 2 => &fern,
-                        _ => &schatten,
+                (0..if i < 9 { 8 } else { 5 })
+                    .map(|s| {
+                        baum(i / 3, i % 3, s).fertig(match s {
+                            0 | 5 => &m,
+                            1 | 2 | 6 | 7 => &fern,
+                            _ => &schatten,
+                        })
                     })
-                })
+                    .collect()
             })
             .collect();
         let mut n = Netz::default();
@@ -168,7 +170,7 @@ impl Wald {
             self.gruppiere(land);
         }
         let auge = kamera.get_global_position();
-        let kahl = !(0.008..0.71).contains(&jahr);
+        let kahl = (0.733..0.984).contains(&jahr);
         let mut fall = false;
         let mut wuchs = false;
         for g in &mut self.gruppen {
@@ -177,6 +179,7 @@ impl Wald {
             }
             let d = auge.distance_to(g.mitte);
             let (stufe, anteil) = stufen(d);
+            let stufe = if kahl && g.form < 9 { stufe + 5 } else { stufe };
             let gewechselt = g.stufe != stufe;
             if gewechselt {
                 g.satz.set_mesh(&self.holz[g.form][stufe]);
@@ -238,6 +241,18 @@ impl Wald {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn uebergaenge_sind_stetig() {
+        let deckung = |d| {
+            let (n, w) = stufen(d);
+            n as f32 + w
+        };
+        for grenze in [17., 21., 41., 46.] {
+            assert!((deckung(grenze + 0.01) - deckung(grenze - 0.01)).abs() < 0.003);
+        }
+        assert_eq!(deckung(19.), 0.5);
+        assert_eq!(deckung(43.5), 1.5);
+    }
     #[test]
     fn fallrichtung_und_aufschlag() {
         let land = Land::neu(1);

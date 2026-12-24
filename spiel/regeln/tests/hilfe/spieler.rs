@@ -21,7 +21,7 @@ pub fn spiele(w: &mut Welt) {
         (Berghuette, 1),
         (Steinbruch, 1),
         (Bauernhof, 1 + (leute > 60) as usize),
-        (Acker, (leute / 14).min(6)),
+        (Acker, (leute / 11).min(8)),
         (Muehle, 1),
         (Handwerkerhaus, 1),
         (Backstube, 1 + (leute > 70) as usize),
@@ -69,17 +69,35 @@ pub fn spiele(w: &mut Welt) {
 /// Everything a player does besides building.
 pub fn regiere(w: &mut Welt) {
     spiele(w);
+    // Promises only what is likely to come true.
     for b in w.bitten.clone().iter().filter(|b| b.stand == wunsch::Stand::Offen) {
-        let _ = w.befehl(Befehl::Versprich(b.id));
+        use wunsch::Anliegen::*;
+        let reicht = |x: Ware| w.bestand(x) as usize > w.haushalte.len();
+        let kann = match b.was {
+            Dach => w.bauten.iter().any(|b| b.art == Art::Wohnhaus && !w.haushalte.iter().any(|h| h.haus == Some(b.id))),
+            Holz => reicht(Ware::Brennholz),
+            Essen => reicht(Ware::Fisch) || reicht(Ware::Brot),
+            Speise(x) => reicht(x),
+            Bier => w.bauten.iter().any(|b| b.art == Art::Taverne && b.lager[Ware::Bier] > 0),
+            Tuch => w.bestand(Ware::Tuch) > 0,
+            Werkzeug => true,
+            Wache => w.bauten.iter().any(|b| b.art == Art::Wachturm),
+        };
+        let _ = w.befehl(if kann { Befehl::Versprich(b.id) } else { Befehl::Ablehnen(b.id) });
     }
-    if w.taler > 20 {
-        for h in w.haendler.clone() {
-            for x in [Ware::Eisen, Ware::Tuch, Ware::Salz, Ware::Korn] {
+    // Food first when it is short, then what we cannot make.
+    let essen: u32 = Ware::ESSEN.iter().map(|&x| w.bestand(x)).sum();
+    let knapp = essen < w.haushalte.len() as u32 * 3;
+    for h in w.haendler.clone() {
+        for x in [Ware::Kohl, Ware::Mehl, Ware::Korn, Ware::Werkzeug, Ware::Eisen, Ware::Salz, Ware::Tuch] {
+            let not = matches!(x, Ware::Kohl | Ware::Mehl | Ware::Korn) && knapp || x == Ware::Werkzeug && w.bestand(x) == 0;
+            if not || w.taler > 25 && !matches!(x, Ware::Kohl | Ware::Mehl | Ware::Werkzeug) {
                 let _ = w.befehl(Befehl::Kaufe { haendler: h.id, ware: x, menge: 1 });
             }
         }
     }
     w.kerben[Ware::Bretter as usize] = Some(24);
+    w.kerben[Ware::Brennholz as usize] = Some(8 * w.haushalte.len() as u16);
     w.kerben[Ware::Wolle as usize] = Some(0);
     w.kerben[Ware::Bier as usize] = Some(20);
 }

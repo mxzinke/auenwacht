@@ -91,13 +91,13 @@ Mehr kommen im fertigen Spiel dazu, siehe Warenketten.
 
 ### Geht die Rechnung auf?
 
-Annahmen: vier Köpfe je Haushalt, 60 % arbeiten. Ein Haushalt isst am Tag eine Last, halb Brot, je ein Viertel Kohl und Fisch. 1 Korn gibt 2 Brot oder 2 Fass Bier. 1 Stamm gibt 4 Brennholz oder 2 Bretter. 1 Eisen gibt 2 Werkzeuge. Ein Acker bringt 12 Korn im Jahr, ein Garten 4 Kohl.
+Annahmen: vier Köpfe je Haushalt, 60 % arbeiten. Ein Haushalt isst am Tag eine Last, halb Brot, je ein Viertel Kohl und Fisch. 1 Korn gibt 2 Brot oder 2 Fass Bier. 1 Stamm gibt 4 Brennholz oder 2 Bretter. 1 Eisen gibt 2 Werkzeuge. Ein gut gepflegter Acker bringt 28 Korn im Jahr, ein Garten bis zu 10 Kohl.
 
 | | Bedarf 30 Leute | Leistung | Bedarf 120 Leute | Leistung |
 |---|---|---|---|---|
 | Brot je Tag | 4 | 1 Backstube, halb besetzt | 15 | 2 Backstuben: 16 |
-| Korn im Jahr | 32 | 3 Äcker: 36 | 150 mit Bier | 15 Äcker: 180 |
-| Kohl im Jahr | 32 | 8 Gärten: 32 | 120 | 30 Gärten: 120 |
+| Korn im Jahr | 32 | 2 Äcker: 56 | 150 mit Bier | 6 Äcker: 168 |
+| Kohl im Jahr | 32 | 8 Gärten: 80 | 120 | 30 Gärten: 300 |
 | Fisch im Jahr | 32 | 1 Fischer: 48 | 120 | 3 Fischer: 144 |
 | Stämme je Tag | 4,4 | 1 Holzfäller: 6 | 10,1 | 2 Holzfäller: 12 |
 | Stein je Tag | 3 | 2 Leute: 3,3 | 4,5 | 3 Leute: 5 |

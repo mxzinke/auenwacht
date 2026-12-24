@@ -367,7 +367,12 @@ impl Leute {
             }
             let c = self.buch.clips.get(&clip).cloned().unwrap_or_default();
             // The feet keep pace with the ground.
-            let lauf = if c.tempo > 0. && m.tempo > 0. { m.tempo / c.tempo } else { 0.94 + 0.12 * (m.id % 7) as f32 / 7. };
+            let lauf = if c.tempo > 0. && m.tempo > 0. {
+                m.tempo / c.tempo
+            } else if m.gegner.is_some() || matches!(m.haltung, Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen) {
+                // Two bodies meet to the millimetre only in the same time.
+                1.
+            } else { 0.94 + 0.12 * (m.id % 7) as f32 / 7. };
             f.spieler.set_speed_scale(lauf * tempo);
             let alt = f.seit;
             f.seit += dt * lauf * tempo;
@@ -390,13 +395,17 @@ impl Leute {
             if haelt != f.haelt {
                 f.haelt = haelt.clone();
                 let mesh = (!haelt.is_empty()).then(|| geraet(&haelt)).flatten();
-                f.ding.set_visible(mesh.is_some());
+                // A new tool appears when the hand has arrived, not on the way.
+                f.ding.set_visible(false);
                 if let Some(x) = mesh {
                     f.ding.set_mesh(&x);
                 }
                 if !c.knochen.is_empty() && f.gestell.find_bone(&c.knochen) >= 0 {
                     f.hand.set_bone_name(&c.knochen);
                 }
+            }
+            if !haelt.is_empty() && !f.ding.is_visible() && (f.seit > 0.24 || c.dauer <= 0.) {
+                f.ding.set_visible(true);
             }
             if !haelt.is_empty() && !c.knochen.is_empty() {
                 f.ding.set_transform(griff(c.ort, c.drehung));

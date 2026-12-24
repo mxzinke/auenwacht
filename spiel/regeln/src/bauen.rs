@@ -382,8 +382,8 @@ impl Welt {
         if art == Uferhaus && !(0..16).any(|k| self.land.nass([ort[0] + 13. * (k as f32 * 0.393).sin(), ort[1] + 13. * (k as f32 * 0.393).cos()])) {
             return Err(Nein::KeinWasser);
         }
-        // A mountain hut without a mountain helps nobody.
-        if art == Berghuette && !self.fels_nah(ort, 26.) {
+        // A mountain hut without rock or ore helps nobody.
+        if art == Berghuette && !self.fels_nah(ort, 26.) && !self.adern.iter().any(|a| abstand(a.ort, ort) < 26.) {
             return Err(Nein::KeinFels);
         }
         let zuviel = match art {

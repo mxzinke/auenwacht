@@ -8,7 +8,9 @@ global uniform float jahresgang;
 global uniform vec3 sonnenlicht;
 uniform int art;
 uniform float tau;
+uniform sampler2D windbild : repeat_enable,filter_linear_mipmap;
 varying vec4 farbe;
+varying float seehoehe;
 void vertex() {
     vec3 p=MODEL_MATRIX[3].xyz;
     float k=fract(float(INSTANCE_ID)*.61803);
@@ -68,8 +70,9 @@ void vertex() {
     } else {
         p.xz+=vec2(cos(k*39.+TIME*.10),sin(k*49.+TIME*.13))*1.8;
         p+=rechts*uv.x*(10.+k*9.)+hoch*uv.y*(2.1+k*1.4);
-        farbe=vec4(.93,.88,.79,.29*tau*(.63+.37*k));
+        farbe=vec4(.93,.88,.79,.24*tau*(.63+.37*k));
     }
+    seehoehe=p.y;
     POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(p,1.);
 }
 void fragment(){
@@ -77,6 +80,10 @@ void fragment(){
     vec2 d=abs(UV-.5);
     float r=length(d);
     ALPHA=farbe.a*(1.-smoothstep(art==1 || art==3 ? .33 : .04,.5,r));
+    if(art==7){
+        float schicht=texture(windbild,UV*vec2(.65,.16)-TIME*vec2(.02,.003)).r;
+        ALPHA*=smoothstep(.0,.68,seehoehe)*(.17+1.12*schicht);
+    }
     if(art==5){
         ALBEDO=farbe.rgb;
         ALPHA*=.24+.76*(1.-smoothstep(.025,.17,r));

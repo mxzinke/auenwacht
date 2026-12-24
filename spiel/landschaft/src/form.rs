@@ -9,13 +9,29 @@ pub fn radial(a: f32) -> Vector3 {
 
 pub fn karte(n: &mut Netz, art: usize, mitte: Vector3, quer: Vector3, hoch: Vector3, normal: Vector3, ton: Color) {
     let (u, v, b) = if art < 2 { (art as f32 * 0.5, 0., 0.5) } else { (((art - 2) % 4) as f32 * 0.25, 0.5 + ((art - 2) / 4) as f32 * 0.25, 0.25) };
+    // Clip the large empty corners of fir sprays before rasterization.
+    let nadel = [(-0.49, -0.5), (0., -0.21), (0.49, -0.5), (0.36, 0.12), (0.09, 0.5), (-0.12, 0.5), (-0.36, 0.12)];
+    let flaeche = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)];
     let mut i = 0;
-    for (x, y) in [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)] {
+    for &(x, y) in if art == 1 { nadel.as_slice() } else { flaeche.as_slice() } {
         let p = mitte + quer * x + hoch * y;
         let f = (normal + quer.normalized() * x * 0.68 + hoch.normalized() * y * 0.42).normalized();
         i = n.punkt(p, f, ton, Vector2::new(u + b * (0.5 + x * 0.985), v + b * (0.5 - y * 0.985)));
     }
-    n.viereck(i - 3, i - 2, i - 1, i);
+    if art == 1 {
+        for j in -4..=0 {
+            let ende = if j == 0 { i - 6 } else { i + j + 1 };
+            n.dreieck(i - 5, i + j, ende);
+            if n.rueckseite {
+                n.dreieck(i - 5, ende, i + j);
+            }
+        }
+    } else {
+        n.viereck(i - 3, i - 2, i - 1, i);
+        if n.rueckseite {
+            n.viereck(i - 3, i, i - 1, i - 2);
+        }
+    }
 }
 
 pub fn ast(n: &mut Netz, von: Vector3, bis: Vector3, r: f32, s: f32, e: usize, c: Color) {
@@ -71,6 +87,9 @@ pub fn krone(n: &mut Netz, p: Vector3, r: f32, a: f32, ton: Color, stufe: usize)
 
 pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     let mut n = Netz::default();
+    n.rueckseite = stufe == 1 || stufe == 2;
+    let winter = stufe >= 5;
+    let stufe = if winter { stufe - 5 } else { stufe };
     let mut z = Zufall(0xb218bc1718be8 + (variante * 1532 + art * 18) as u64);
     let nadel = art >= 3;
     let h = [8.6, 7.9, 9.4, 11.4, 13.2][art] * [1., 0.91, 1.08][variante];
@@ -105,16 +124,32 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         }
         return n;
     }
+    if stufe == 3 && nadel {
+        // Overlapping jagged skirts interrupt the side of the shadow.
+        for j in 0..4 {
+            let f = j as f32 * 0.19;
+            let spitze = n.punkt(y * h * (0.62 + f * 0.66), y, laub, Vector2::ZERO);
+            for i in 0..=10 {
+                let d = radial(((i % 10) as f32) * TAU / 10. + f * 4.);
+                let p = y * h * (0.15 + f + if i % 2 == 0 { 0. } else { 0.1 }) + d * b * (1. - f) * (if i % 2 == 0 { 1.05 } else { 0.68 });
+                let a = n.punkt(p, d, laub, Vector2::ZERO);
+                if i > 0 {
+                    n.dreieck(spitze, a, a - 1);
+                }
+            }
+        }
+        return n;
+    }
     if stufe == 3 {
         // A single, serrated shell suffices for both shadow cascades.
         let spitze = n.punkt(y * h * 0.97, y, laub, Vector2::ZERO);
-        let basis = n.punkt(y * h * if nadel { 0.14 } else { 0.29 }, -y, laub, Vector2::ZERO);
+        let basis = n.punkt(y * h * 0.29, -y, laub, Vector2::ZERO);
         let ring = 17;
         for i in 0..ring {
             let d = radial(i as f32 * TAU / ring as f32);
             let k = z.zwischen(0.86, 1.06) * if i % 2 == 0 { 1. } else { 0.85 };
-            let unten = y * h * (if nadel { 0.21 } else { 0.48 } + z.zwischen(-0.09, 0.08)) + d * k * b;
-            let oben = y * h * (if nadel { 0.57 } else { 0.76 } + z.zwischen(-0.07, 0.10)) + d * b * if nadel { 0.49 } else { 0.84 } * (1.89 - k);
+            let unten = y * h * (0.48 + z.zwischen(-0.09, 0.08)) + d * k * b;
+            let oben = y * h * (0.76 + z.zwischen(-0.07, 0.10)) + d * b * 0.84 * (1.89 - k);
             let u = n.punkt(unten, d, laub, Vector2::ZERO);
             let o = n.punkt(oben, d, laub, Vector2::ZERO);
             let j = if i == 0 { basis + ring * 2 - 1 } else { u - 2 };
@@ -155,7 +190,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
             let start = fuss * (1. - f) + y * h * (0.26 + f * 0.48);
             let ziel = d * breite + y * h * (0.46 + 0.46 * f + z.zwischen(-0.055, 0.055));
             let knick = start.lerp(ziel, 0.52) + d * 0.33 + q * z.zwischen(-0.36, 0.36);
-            if stufe == 0 {
+            if stufe == 0 || winter {
                 ast(&mut n, start, knick, r * 0.45 * (1. - f * 0.6), r * 0.19, 4, holz);
                 ast(&mut n, knick, ziel, r * 0.22, 0.021, 3, holz);
                 for s in [-1., 1.] {
@@ -167,6 +202,13 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
                 }
             } else {
                 ast(&mut n, start, ziel, r * 0.35, 0.01, 3, holz);
+            }
+            if winter {
+                let g = ziel + y * 0.54 + d * 0.26;
+                ast(&mut n, ziel, g, r * 0.11, 0.018, 3, holz);
+                ast(&mut n, g, g + y * 0.52 + q * 0.39, r * 0.07, 0.008, 3, holz);
+                ast(&mut n, g, g + y * 0.43 - q * 0.33, r * 0.07, 0.008, 3, holz);
+                continue;
             }
             let radius = b * [0.43, 0.47, 0.52][stufe] * z.zwischen(0.76, 1.16);
             let farbe = tint(k * 1.04);

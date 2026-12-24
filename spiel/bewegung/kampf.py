@@ -73,8 +73,14 @@ def gefecht(f, name, t, u, m, hand):
     elif name == "abwehr":
         hoch = kurve(t, (0, 0), (0.158, 0.04), (0.496, 1), (0.641, 1), (0.87, 0.86), (1.43, 0))
         stoss = kurve(t, (0, 0), (0.55, 0), (0.644, 1), (0.79, 0.43), (1.29, 0))
-        schild += [-0.076 * hoch, 0.037 * hoch, -(0.357 + 0.228 * (1 / m - 1)) * hoch - 0.071 * stoss]
-        deckung = ry(0.16 - 0.16 * hoch) @ rx(-0.203 * stoss)
+        # Present the raised crossbar to both cuts.
+        schild += [
+            -0.076 * hoch,
+            (-0.0062 + 0.0915 * (1 - m)) * hoch,
+            -(0.35636 + 0.2734 * (1 / m - 1)) * hoch - 0.071 * stoss,
+        ]
+        neigung = -0.3344 + 1.151 * (1 - m)
+        deckung = ry(0.16 - 0.16 * hoch) @ rx(neigung * hoch - 0.203 * stoss)
         z -= 0.233 * hoch + 0.069 * stoss
         f.fuss[-1] = np.array([-0.018 * hoch, 0.076 * sin(pi * hoch), -0.314 * hoch])
         y -= 0.09 * stoss

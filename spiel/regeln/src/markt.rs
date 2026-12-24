@@ -91,9 +91,9 @@ impl Welt {
             } else if self.jahrmarkt() {
                 vec![Salzfuhrmann, Tuchhaendlerin, Kornhaendler]
             } else {
-                let alle = [Salzfuhrmann, Tuchhaendlerin, Kornhaendler];
-                let n = if self.rang >= crate::wunsch::Rang::Marktflecken { 2 } else { 1 };
-                (0..n).map(|k| alle[(runde as usize + k) % 3]).collect()
+                let alle = [Kornhaendler, Kraemer, Salzfuhrmann, Tuchhaendlerin];
+                let n = if self.rang >= crate::wunsch::Rang::Marktflecken { 3 } else { 2 };
+                (0..n).map(|k| alle[(runde as usize + k) % 4]).collect()
             };
             for (k, g) in gaeste.into_iter().enumerate() {
                 self.kommen(g, k);

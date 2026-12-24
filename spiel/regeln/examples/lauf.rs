@@ -57,6 +57,11 @@ fn main() {
             let frei = w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
             println!("        gemacht {} | frei {frei}, Krank {}, müßig {:.0}%", g.join(", "), w.dorf().filter(|m| m.krank).count(), mus * 100. / alle.max(1.));
             (mus, alle) = (0., 0.);
+            let mut warum: std::collections::BTreeMap<String, f32> = Default::default();
+            for (g, x) in w.haushalte.iter().flat_map(|h| h.gruende.iter()) {
+                *warum.entry(format!("{g:?}")).or_default() += x / w.haushalte.len() as f32;
+            }
+            println!("        Laune {}", warum.iter().map(|(g, x)| format!("{g} {x:+.2}")).collect::<Vec<_>>().join(", "));
             if a.get(2) == Some(&9) {
                 for b in w.bauten.iter().filter(|b| b.art.plan().haende > 0 || !b.fertig()) {
                     println!("        {} bei {:.0?} {:?} {:?} drin {:?}", b.art.name(), b.ort, w.lage(b.id), b.betrieb, b.lager.paare().collect::<Vec<_>>());

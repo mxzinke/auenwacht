@@ -497,6 +497,11 @@ impl Welt {
         if self.haushalt(m.haushalt).is_some_and(|h| h.koffer) && self.auszug(m, &mut p) {
             return p;
         }
+        // Nobody steps out while they are at the door.
+        if m.drin.is_some() && !self.ist_wache(m) && self.bedroht(m.ort, 14.).is_some() {
+            p.push_back(Tun::Tu(Haltung::Stehen, 6., Wirkung::Nichts));
+            return p;
+        }
         if m.krank {
             self.heimwaerts(m, &mut p);
             p.push_back(Tun::Tu(Haltung::Liegen, 60., Wirkung::Nichts));

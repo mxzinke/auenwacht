@@ -467,7 +467,7 @@ class Pose:
                 hand = r @ basis.T
             ende = ziel - hand @ ort
             pol = np.array([s * 0.82, -1.0, -0.45])
-            if self.name == "faellen" and s > 0:
+            if self.name in ("faellen", "fegen") and s > 0:
                 pol = np.array([1.13, -1.0, -0.45])
             if self.name in KAMPF and s < 0:
                 pol = np.array([-1.0, -0.64, -1.56])

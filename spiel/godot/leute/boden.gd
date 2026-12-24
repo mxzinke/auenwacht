@@ -50,7 +50,8 @@ func _process_modification_with_delta(delta: float) -> void:
       var ziel:=pose(s,an,i,spieler.current_animation_position)
       var teil:=clampf(2*u-(0 if j==zuerst else 1),0,1)
       var ort:=start.interpolate_with(ziel,smoothstep(0.,1.,teil))
-      ort.origin.y+=.084*sin(PI*teil)
+      var weg:=start.origin.distance_to(ziel.origin)
+      ort.origin.y+=.084*sin(PI*teil)*smoothstep(.015,.18,weg)
       ziele.append(ort)
       var d:=ort.origin-s.get_bone_global_pose(i-2).origin
       var l:=s.get_bone_rest(i).origin.length()+s.get_bone_rest(i-1).origin.length()

@@ -6,6 +6,7 @@ use godot::prelude::*;
 
 #[derive(Default)]
 pub struct Netz {
+    pub rueckseite: bool,
     orte: Vec<Vector3>,
     normalen: Vec<Vector3>,
     farben: Vec<Color>,

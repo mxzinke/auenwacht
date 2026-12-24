@@ -14,12 +14,15 @@ var probe: String
 var dt := 1./60.
 var messung := false
 var gesehen := 0
-var start: Array[Vector3]
+var start: Vector3
 var eng := 10.
 var abstand := 10.
 var von: String
 var nach: String
 var n := 0
+var mitte := 0
+var erwartet := 0
+var vorher: Array[Vector3]
 
 func _initialize():
   daten = JSON.parse_string(FileAccess.get_file_as_string("res://leute/clips.json")).clips
@@ -40,9 +43,10 @@ func messen():
     m.modification_processed.connect(lesen)
     for ziel in m.BERUFE:
       if art+"_"+ziel not in daten: continue
-      for phase in [0.,.16,.33,.5,.72,.91]:
-        test("gehen",ziel,phase)
-        test(ziel,"gehen",phase)
+      for tempo in [.8,1.,1.2]:
+        for phase in [0.,.08,.16,.25,.33,.42,.5,.6,.72,.8,.91,.98]:
+          test("gehen",ziel,phase,tempo)
+          test(ziel,"gehen",phase,tempo)
     if art!="kind":
       for kampf in ["schlag","schlag_2","abwehr","getroffen","getroffen_2"]:
         test("kampf_stehen",kampf,.31)
@@ -52,34 +56,39 @@ func messen():
           test(kampf,"sturz_2",.98)
     m.modification_processed.disconnect(lesen)
   print("Übergänge ",testzahl," Messpunkte ",gesehen," Fuß ",maximum," ",schlimm," Rumpf ",eng," ",tief)
-  quit(1 if gesehen<testzahl*15 or maximum>.02 or eng<0 else 0)
+  quit(1 if gesehen!=erwartet or erwartet==0 or maximum>.02 or eng<0 else 0)
 
-func test(a:String,b:String,phase:float):
+func test(a:String,b:String,phase:float,tempo:=1.):
   von=a
   nach=b
-  probe=art+" "+a+" → "+b+" "+str(phase)
+  probe=art+" "+a+" → "+b+" "+str(phase)+" x "+str(tempo)
   var alt=art+"_"+a
   var neu=art+"_"+b
   messung=false
   var m=s.get_node("Standbein")
   m.clip=a
   m.zeit=.28
+  figur.position=Vector3.ZERO
   sp.stop()
+  sp.speed_scale=tempo
   sp.play(alt,0.)
   sp.seek(phase*daten[alt].dauer,true)
   sp.advance(0)
   s.advance(dt)
   s.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
+  vorher.assign([m.stand[0].origin,m.stand[1].origin])
   sp.play(neu,.28)
   if daten[neu].schleife and daten[neu].tempo==0:
     sp.seek(phase*.3*daten[neu].dauer)
   schritt=0
   abstand=10.
   messung=true
-  start.clear()
-  for i in 18:
+  mitte=floori(.14/(tempo*dt))
+  var proben:=ceili(.28/(tempo*dt))
+  erwartet+=proben
+  for i in proben:
     n=i
-    figur.position.z+=daten[neu].tempo*dt
+    figur.position.z+=daten[neu].tempo*dt*tempo
     sp.advance(dt)
     s.advance(dt)
     s.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
@@ -97,22 +106,22 @@ func lesen():
   if not messung: return
   gesehen+=1
   var m=s.get_node("Standbein")
-  var j:int=1-m.zuerst if n<8 else m.zuerst
+  var j:int=1-m.zuerst if n<mitte else m.zuerst
   if von=="kampf_stehen": j=0 if nach=="abwehr" else 1
   if j>=0:
     var p:Vector3=s.global_transform*s.get_bone_global_pose(m.beine[j]).origin
-    if n==0 or (n==8 and von!="kampf_stehen"):
-      start.assign([p])
-    if not start.is_empty():
-      var d:=p-start[0]
-      schritt=maxf(schritt,Vector2(d.x,d.z).length())
-  # Check the forearm centre line against a tapered core of the trunk.
+    if n==0: start=vorher[j]
+    if n==mitte and von!="kampf_stehen": start=p
+    var d:=p-start
+    schritt=maxf(schritt,Vector2(d.x,d.z).length())
+  # Sample arm axes from halfway down the upper arm to the wrist.
   var unten:=s.get_bone_global_pose(1).origin
   var oben:Vector3=(s.get_bone_global_pose(8).origin+s.get_bone_global_pose(15).origin)*.5
   var mass:float={"mann":1.,"frau":.89,"kind":.665}[art]
   for i in [9,16]:
     var a:=s.get_bone_global_pose(i).origin
     var b:=s.get_bone_global_pose(i+1).origin
-    for k in 6:
-      var p:=a.lerp(b,k*.2)
+    var c:=s.get_bone_global_pose(i-1).origin
+    for k in range(-3,6):
+      var p:=a.lerp(b,k*.2) if k>=0 else a.lerp(c,-k/6.)
       abstand=minf(abstand,p.distance_to(Geometry3D.get_closest_point_to_segment(p,unten,oben))-.145*mass)

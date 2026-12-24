@@ -78,10 +78,19 @@ impl Welt {
         true
     }
     pub(crate) fn schuerfen(&mut self, i: u32) {
+        // The colour of the ground tells much, not everything.
+        let irrtum = self.zufall.zahl() < if self.adern[i as usize].wissen == Wissen::Vielleicht { 0.3 } else { 0.08 };
+        let reich = self.zufall.zwischen(0.7, 1.4);
         let a = &mut self.adern[i as usize];
+        if a.wissen != Wissen::Sicher {
+            a.menge = (a.menge as f32 * reich) as u16;
+            if irrtum {
+                a.was = if a.was == Eisen { Kohle } else { Eisen };
+            }
+        }
         (a.wissen, a.auftrag) = (Wissen::Sicher, false);
         let (was, ort) = (a.was, a.ort);
-        self.melde(Was::Schuerfer(was.name().into(), true), ort);
+        self.melde(Was::Schuerfer(was.name().into(), !irrtum), ort);
     }
     pub(crate) fn erwerben(&mut self, g: usize) {
         let x = &mut self.land.gebiete[g];
