@@ -90,7 +90,34 @@ pub fn netz(netze: &[zimmerei::Netz], stoffe: &Stoffe) -> Gd<ArrayMesh> {
     }
     mesh
 }
+// The silhouette only needs positions and build order, across all materials.
+pub fn schatten(netze: &[zimmerei::Netz], stoffe: &Stoffe) -> Gd<ArrayMesh> {
+    let mut mesh = ArrayMesh::new_gd();
+    let mut ort = PackedVector3Array::new();
+    let mut folge = PackedVector2Array::new();
+    let mut index = PackedInt32Array::new();
+    for n in netze.iter().filter(|n| !n.index.is_empty()) {
+        let start = ort.len() as i32;
+        ort.extend(n.ort.iter().map(|p| Vector3::new(p[0], p[1], p[2])));
+        folge.extend(n.folge.iter().map(|&f| Vector2::new(f, 0.)));
+        index.extend(n.index.chunks_exact(3).flat_map(|d| [start + d[0] as i32, start + d[2] as i32, start + d[1] as i32]));
+        if n.stoff == zimmerei::Stoff::Glas {
+            index.extend(n.index.iter().map(|&i| start + i as i32));
+        }
+    }
+    if !index.is_empty() {
+        let mut felder = VarArray::new();
+        felder.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
+        felder.set(ArrayType::VERTEX.ord() as usize, &ort.to_variant());
+        felder.set(ArrayType::TEX_UV2.ord() as usize, &folge.to_variant());
+        felder.set(ArrayType::INDEX.ord() as usize, &index.to_variant());
+        mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &felder);
+        mesh.surface_set_material(0, &stoffe.schatten);
+    }
+    mesh
+}
 pub struct Stoffe {
+    schatten: Gd<ShaderMaterial>,
     haus: Gd<ShaderMaterial>,
     glas: Gd<ShaderMaterial>,
     schichten: HashMap<&'static str, f32>,
@@ -115,7 +142,17 @@ impl Stoffe {
         let schichten = namen.into_iter().enumerate().map(|(i, n)| (n, i as f32)).collect();
         let mut glas = ShaderMaterial::new_gd();
         glas.set_shader(&load::<Shader>("res://shader/glas.gdshader"));
-        Self { haus, glas, schichten }
+        let mut shader = Shader::new_gd();
+        shader.set_code(
+            "shader_type spatial;
+            instance uniform float fortschritt = 1.0;
+            void vertex() {
+                if (UV2.x > fortschritt + 0.0005) VERTEX = vec3(0.0);
+            }",
+        );
+        let mut schatten = ShaderMaterial::new_gd();
+        schatten.set_shader(&shader);
+        Self { haus, glas, schatten, schichten }
     }
     fn schicht(&self, s: zimmerei::Stoff) -> (f32, f32) {
         use zimmerei::Stoff::*;
