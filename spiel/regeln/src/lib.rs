@@ -10,6 +10,7 @@ pub mod leute;
 pub mod markt;
 pub mod nacht;
 pub mod not;
+mod platz;
 pub mod weg;
 pub mod welt;
 pub mod wunsch;

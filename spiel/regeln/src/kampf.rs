@@ -116,7 +116,7 @@ impl Welt {
                 let (s, c) = w.sin_cos();
                 [-0.47f32, 0.47].map(|q| [b.start[0] + (STAMMKREIS - 0.15) * s + q * c, b.start[1] + (STAMMKREIS - 0.15) * c - q * s])
             });
-            let sitz = sitze.find(|&o| self.sitz_frei(m.id, o)).map(|o| (o, b.start));
+            let sitz = sitze.find(|&o| self.frei_fuer(m.id, o)).map(|o| (o, b.start));
             if self.zufall.zahl() < 0.6 && self.setze_hin(sitz, zeit, &mut p) {
                 return p;
             }

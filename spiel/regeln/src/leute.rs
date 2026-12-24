@@ -33,6 +33,8 @@ pub enum Haltung {
     Haemmern,
     Graben,
     Angeln,
+    Fang,
+    Scheren,
     Heben,
     Ablegen,
     Jaeten,
@@ -145,6 +147,12 @@ pub struct Mensch {
     pub seit: f32,
     /// Metres a second right now.
     pub tempo: f32,
+    #[serde(default)]
+    pub weicht: f32,
+    #[serde(default)]
+    pub stau: u16,
+    #[serde(default)]
+    pub rest: f32,
     pub drin: Option<u32>,
     pub traegt: Option<(Ware, u16)>,
     pub fuhre: Fuhre,
@@ -206,6 +214,7 @@ impl Welt {
             m.eimer = false;
             m.hand = None;
             let mut neu = self.plane(m);
+            self.reserviere(m, &mut neu);
             // Nobody falls onto a bench or jumps up from it.
             if let Some(i) = neu.iter().position(|t| matches!(t, Tun::Tu(Haltung::Sitzen, ..))) {
                 neu.insert(i + 1, Tun::Tu(Haltung::Aufstehen, 1.6, Wirkung::Nichts));
@@ -223,12 +232,15 @@ impl Welt {
         match tun {
             Tun::Geh(z) | Tun::Renn(z) => {
                 if m.pfad.is_empty() {
-                    if abstand(m.ort, z) < 0.12 {
+                    if m.drin.is_none() && abstand(m.ort, z) < 0.01 {
                         fertig = true;
                     } else {
                         // Someone inside steps out at the door.
                         if let Some(b) = m.drin.take().and_then(|id| self.bau(id)) {
                             m.ort = b.tuer();
+                            if self.leute.iter().any(|n| n.id != 0 && n.drin.is_none() && abstand(n.ort, m.ort) < 0.6) {
+                                m.ort = self.daneben(m.id, m.ort).unwrap_or(m.ort);
+                            }
                         }
                         match self.karte.suche(m.ort, z) {
                             Some(mut p) => {
@@ -239,6 +251,9 @@ impl Welt {
                                 }
                                 p.pop();
                                 m.pfad = p;
+                                m.weicht = 0.;
+                                m.stau = 0;
+                                m.rest = f32::MAX;
                                 if m.pfad.is_empty() {
                                     m.pfad.push(z);
                                 }
@@ -345,16 +360,30 @@ impl Welt {
         m.tempo = v;
         let d = abstand(m.ort, z);
         let weg = v * dt;
-        if d > 0.02 {
-            let ziel = (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]);
-            drehen(&mut m.blick, ziel, dt * 7.);
-        }
+        let vorher = m.ort;
         if d <= weg {
+            m.rest = f32::MAX;
+            m.stau = 0;
             m.ort = z;
             m.pfad.pop();
         } else {
-            m.ort = [m.ort[0] + (z[0] - m.ort[0]) / d * weg, m.ort[1] + (z[1] - m.ort[1]) / d * weg];
+            if d < m.rest - 0.18 {
+                m.rest = d;
+                m.stau = 0
+            } else {
+                m.stau = m.stau.saturating_add(1)
+            }
+            m.ort = self.ausweichen(m, z, weg, dt);
+            if m.pfad.len() > 1 && (d < 0.72 && abstand(m.ort, z) > d - weg * 0.4 || m.stau > 25) {
+                m.pfad.pop();
+                m.rest = f32::MAX;
+            }
         }
+        let schritt = abstand(vorher, m.ort);
+        if schritt > 0.002 {
+            drehen(&mut m.blick, (m.ort[0] - vorher[0]).atan2(m.ort[1] - vorher[1]), dt * 7.);
+        }
+        m.tempo = schritt / dt;
         if let Some(k) = m.hand {
             let (z, blick) = (an_seite(m), m.blick);
             if let Some(k) = self.leute.iter_mut().find(|x| x.id == k && x.gefasst) {
@@ -504,7 +533,11 @@ impl Welt {
                 }
                 // Face to face, at the length of two arms, in the same moment.
                 let (rx, rz) = ((z.ort[0] - m.ort[0]) / d, (z.ort[1] - m.ort[1]) / d);
-                m.ort = [z.ort[0] - rx * 1.1, z.ort[1] - rz * 1.1];
+                let ort = [z.ort[0] - rx * 1.1, z.ort[1] - rz * 1.1];
+                if !self.frei_fuer(m.id, ort) {
+                    return false;
+                }
+                m.ort = ort;
                 m.blick = rx.atan2(rz);
                 let z = &mut self.leute[i];
                 z.blick = (-rx).atan2(-rz);
@@ -1245,8 +1278,13 @@ impl Welt {
         if z < 0.2 && m.wer != Wer::Kind {
             // Water is always needed.
             let c = crate::hof::PLATZ;
-            let w = self.zufall.zwischen(0., 6.28);
-            p.push_back(Tun::Geh([c[0] + 1.95 * w.sin(), c[1] + 1.95 * w.cos()]));
+            let start = self.zufall.unter(12);
+            let mut ring = (0..12).map(|i| {
+                let w = (start + i) as f32 * std::f32::consts::TAU / 12.;
+                [c[0] + 1.53 * w.sin(), c[1] + 1.53 * w.cos()]
+            });
+            let Some(o) = ring.find(|&o| self.frei_fuer(m.id, o)) else { return };
+            p.push_back(Tun::Geh(o));
             p.push_back(Tun::Schau(c));
             p.push_back(Tun::Tu(Haltung::Schoepfen, 11.5, Wirkung::Eimer(true)));
             let t = self.bau(self.heim(m.haushalt)).unwrap().tuer();

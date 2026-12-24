@@ -183,6 +183,8 @@ pub struct Welt {
     pub(crate) naechste: u32,
     #[serde(skip)]
     pub(crate) karte: Karte,
+    #[serde(skip, default)]
+    pub(crate) verkehr: crate::platz::Verkehr,
     #[serde(skip)]
     pub(crate) gelaende_neu: bool,
     #[serde(skip, default)]
@@ -377,6 +379,7 @@ impl Welt {
             zuerst: None,
             naechste: 0,
             karte: Karte::default(),
+            verkehr: Default::default(),
             gelaende_neu: true,
             waende_neu: true,
             baenke: None,
@@ -778,6 +781,7 @@ impl Welt {
             true
         });
         let stunde = self.stunde();
+        self.verkehr.erfasse(&self.leute);
         for i in 0..self.leute.len() {
             // Sleep and simple waits need no access to the rest of the world.
             let m = &mut self.leute[i];

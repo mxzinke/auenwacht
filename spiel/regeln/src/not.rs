@@ -499,7 +499,7 @@ impl Welt {
                     return true;
                 }
             }
-            let ort = ring(c, m.id % 7);
+            let ort = (0..7).map(|k| ring(c, (m.id + k) % 7)).find(|&o| self.frei_fuer(m.id, o)).unwrap_or_else(|| ring(c, m.id % 7));
             if abstand(m.ort, ort) > 0.4 {
                 p.push_back(Tun::Geh(ort));
             }

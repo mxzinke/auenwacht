@@ -184,13 +184,6 @@ impl Welt {
         });
         v
     }
-    pub(crate) fn sitz_frei(&self, wer: u32, o: Ort) -> bool {
-        use crate::leute::Tun;
-        !self
-            .leute
-            .iter()
-            .any(|x| x.id != wer && x.id != 0 && x.tot.is_none() && (abstand(x.ort, o) < 0.4 || x.plan.iter().any(|t| matches!(t, Tun::Geh(z) if abstand(*z, o) < 0.4))))
-    }
     /// The nearest free seat on a bench, and the way it faces.
     pub(crate) fn sitzplatz(&mut self, wer: u32, um: Ort, weit: f32) -> Option<(Ort, Ort)> {
         if self.baenke.is_none() {
@@ -214,7 +207,7 @@ impl Welt {
         let mut bis = f32::INFINITY;
         for p in plaetze {
             let d = abstand(p.0, um);
-            if d < bis && self.sitz_frei(wer, p.0) {
+            if d < bis && self.frei_fuer(wer, p.0) {
                 nah = Some(p);
                 bis = d;
             }
