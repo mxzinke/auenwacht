@@ -451,3 +451,16 @@ fn auch_der_zweite_turm_bekommt_waffen() {
     assert_eq!(w.bau(rechts).unwrap().lager[Ware::Waffen], 4);
     w.bilanz().unwrap();
 }
+
+#[test]
+fn auch_bei_leeren_faessern_gibt_es_klatsch() {
+    let mut w = Welt::neu(4);
+    w.stelle_hin(Art::Taverne, [24., 8.], 0.);
+    while w.stunde() < 22.5 && w.getuschel().is_none() {
+        w.schritt();
+    }
+    assert_eq!(w.bestand(Ware::Bier), 0);
+    w.befehl(Befehl::Zuhoeren).unwrap();
+    assert!(w.gehoertes().is_some());
+    w.bilanz().unwrap();
+}

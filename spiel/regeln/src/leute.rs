@@ -1179,8 +1179,8 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Frieren, 14., Wirkung::Nichts));
             return;
         }
-        // Without a tavern the news goes round in the yard.
-        if m.wer != Wer::Kind && !self.bauten.iter().any(|b| b.art == Taverne && b.fertig()) {
+        // When the tap runs dry, the news still goes round in the yard.
+        if m.wer != Wer::Kind && !self.bauten.iter().any(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0) {
             self.tuscheln(m);
         }
         // Someone nearby with time for a chat.
