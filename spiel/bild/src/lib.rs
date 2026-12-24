@@ -1135,6 +1135,16 @@ impl Spiel {
                 .iter()
                 .find(|b| tafel::schluessel(b.art.name()) == rest)
                 .map(|b| t.kamera.knoten.unproject_position(Vector3::new(b.ort[0], self.welt.land.y(b.ort) + 1.5, b.ort[1]))),
+            // The thief of the night: over to him, or a click on him.
+            "dieb" | "hindieb" => {
+                let d = self.welt.leute.iter().find(|m| self.welt.ist_dieb(m));
+                godot_print!("SPUR Dieb {:?}", d.map(|d| (d.ort, d.haltung, d.traegt)));
+                if l[0] == "hindieb" {
+                    d.iter().for_each(|d| self.post.borrow_mut().push(Wunsch::Hin(d.ort)));
+                    return;
+                }
+                d.and_then(|d| t.leute.ort(d.id)).map(|p| t.kamera.knoten.unproject_position(p + Vector3::new(0., 0.9, 0.)))
+            }
             "knopf" => spur::finde(&t.tafel.wurzel, &rest),
             "hin" => {
                 let o = self.welt.bauten.iter().find(|b| tafel::schluessel(b.art.name()) == rest).map_or([z(1), z(2)], |b| b.ort);
