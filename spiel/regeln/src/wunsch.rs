@@ -92,6 +92,9 @@ pub struct Bitte {
     pub stand: Stand,
     pub bis: f64,
 }
+/// How long somebody goes on asking for a trade, and how much of it standing at the gate.
+const FRIST: f64 = 0.6 * TAG as f64;
+const AM_TOR: f64 = 150.;
 /// Every new trade comes with somebody who wants it, and gets the work when it stands.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Meister {
@@ -123,7 +126,7 @@ impl Welt {
                 b("warm", teil(self.haushalte.iter().filter(|h| h.kalt < 0.3).count()), 1.),
                 b("dach", teil(self.haushalte.iter().filter(|h| h.haus.is_some()).count()), 1.),
             ],
-            Some(Rang::Dorf) => vec![b("leute", leute, 40.), b("froh", self.frohe(), 0.5)],
+            Some(Rang::Dorf) => vec![b("leute", leute, 36.), b("froh", self.frohe(), 0.5)],
             Some(Rang::Marktflecken) => vec![b("leute", leute, 60.), b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.)],
             Some(Rang::Stadt) => vec![b("leute", leute, 120.), b("froh", self.frohe(), 0.75)],
             _ => vec![],
@@ -216,7 +219,7 @@ impl Welt {
             .filter(|m| self.vorfall.as_ref().is_none_or(|v| v.mensch != m.id && v.zweiter != Some(m.id)))
             // Those without a trade have the better reason.
             .min_by_key(|m| (m.arbeit.is_some(), m.fest, m.id.wrapping_mul(2654435761) ^ self.offen as u32 * 7919))
-            .map(|m| Meister { mensch: m.id, art, bis: self.zeit + 0.6 * TAG as f64 })
+            .map(|m| Meister { mensch: m.id, art, bis: self.zeit + FRIST })
     }
     /// Those at the gate, as long as nobody has begun to build for them.
     pub fn meister_wartet(&self) -> impl Iterator<Item = &Meister> {
@@ -229,7 +232,7 @@ impl Welt {
         if !(6.5..19.).contains(&self.stunde()) || m.traegt.is_some() || m.krank {
             return false;
         }
-        let Some(k) = self.meister.iter().filter(|x| self.fragt_noch(x)).position(|x| x.mensch == m.id) else { return false };
+        let Some(k) = self.meister.iter().filter(|x| self.fragt_noch(x)).position(|x| x.mensch == m.id && self.zeit < x.bis - FRIST + AM_TOR) else { return false };
         let b = &self.bauten[0];
         let l = b.art.plan().mass[1] / 2.;
         let ort = b.welt([3.6 + 1.5 * k as f32, l + 2.6]);

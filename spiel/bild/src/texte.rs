@@ -414,7 +414,7 @@ pub fn meldung(w: &Was) -> Option<(&'static str, String, String, bool)> {
             ),
         ),
         Was::Mangel(x) => schlecht("ware", &s(x.name()), format!("{} fehlt", x.name())),
-        Was::Bitte(n) => gut("knopf", "leute", format!("{n} wartet am Burgtor")),
+        Was::Bitte(n) => gut("knopf", "wunsch", format!("{n} wartet am Burgtor")),
         Was::Gehalten(n) => gut("grund", "wort", format!("{n} dankt dir")),
         Was::Gebrochen(n) => schlecht("grund", "wortbruch", format!("{n} ist enttäuscht")),
         Was::Rang(r) => gut(

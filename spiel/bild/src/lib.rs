@@ -1364,7 +1364,7 @@ impl Spiel {
             let zeichen = if let Some(g) = &gewerk {
                 ("bau", g.as_str(), 46.)
             } else if abend && self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) {
-                ("knopf", "leute", 38.)
+                ("knopf", "wunsch", 42.)
             } else if let Some(v) = self.welt.vorfall_offen().filter(|v| v.mensch == m.id) {
                 ("knopf", if matches!(v.was, regeln::vorfall::Sache::Verlaufen | regeln::vorfall::Sache::Nachtsuche) { "suche" } else { "anliegen" }, 44.)
             } else if self.welt.getuschel().is_some_and(|g| g.mensch == m.id) {

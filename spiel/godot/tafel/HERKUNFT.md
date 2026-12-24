@@ -13,5 +13,6 @@ Die Bildmotive sind Eigenentwürfe für Auenwacht. Die Malvorlagen entstanden mi
 | zeit | Gemaltes Zifferblatt und Jahreszeiten, gezeichneter Zeiger mit Drehpunkt bei (128, 128). |
 | rang | Fünf gemalte und einzeln maskierte Wappen mit Eichenblatt, Ähren, Haus, Waage und Burg. |
 | zeiger | Gemalte Handschuhe und Werkzeuge mit zusätzlicher Kontur, dazu ein gezeichnetes Verbotszeichen. Die Größen stehen als _32 und _64 im Namen. |
+| Anwendungssymbol | bild.png und bild.icns: Wappen mit Burg, Fluss und Fachwerkhaus, Malvorlage ebenfalls aus dem Bildgenerator von OpenAI. |
 | gesicht | 35 gemalte Bildnisse: je acht Männer und Frauen, sechs Kinder, vier Händler, sechs Fremde, Räuber, Dieb und Wache. Kleidung und Kopfbedeckung folgen den Figuren im Dorf. |
 | schrift | [Alegreya](https://github.com/google/fonts/tree/main/ofl/alegreya) von The Alegreya Project Authors und [Source Sans 3](https://github.com/google/fonts/tree/main/ofl/sourcesans3) von Adobe. Vollständige variable TTF aus Google Fonts, SIL OFL 1.1. Die Lizenztexte liegen neben den Schriften. |

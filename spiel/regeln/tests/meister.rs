@@ -37,6 +37,6 @@ fn wer_fragt_bekommt_die_stelle() {
         w.bilanz().unwrap();
     }
     println!("fertig {fertig}, bekommen {bekommen}, Schritte am Tor {am_tor}");
-    assert!(am_tor > 5000, "Niemand steht am Tor");
+    assert!(am_tor > 3000, "Niemand steht am Tor");
     assert!(fertig >= 9 && bekommen * 10 >= fertig * 9, "nur {bekommen} von {fertig} arbeiten, wo sie wollten");
 }
