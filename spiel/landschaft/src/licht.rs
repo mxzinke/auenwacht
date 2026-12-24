@@ -19,6 +19,7 @@ pub struct Licht {
     pub niederschlag: f32,
     pub streulicht: Vector3,
     pub strahl: Vector3,
+    pub richtung: Vector3,
     zeit: Option<f64>,
     licht: Gd<DirectionalLight3D>,
     /// The bright sky and the ground across from the sun, so that no wall drowns in its own shade.
@@ -121,7 +122,7 @@ impl Licht {
         bild.set_mesh(&flaeche);
         bild.set_extra_cull_margin(16384.);
         eltern.add_child(&bild);
-        let mut s = Self { himmel: himmelsstoff, kanten, linien: bild, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, niederschlag: 0., wetter: Wetter::default(), licht, gegen, luft };
+        let mut s = Self { himmel: himmelsstoff, kanten, linien: bild, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, richtung: Vector3::UP, niederschlag: 0., wetter: Wetter::default(), licht, gegen, luft };
         s.zeige(welt, 0.);
         s
     }
@@ -174,6 +175,7 @@ impl Licht {
         let mondbahn = Vector3::new(-0.92 - ost * 0.22, 0.72, -0.38 + ost * 0.37).normalized();
         let wechsel = stufe(-0.79, -0.5, rand);
         let richtung = mondbahn.slerp(sonnenbahn, wechsel);
+        self.richtung = richtung;
         let mut rs = RenderingServer::singleton();
         for (name, wert) in [
             ("regen", w.regen),

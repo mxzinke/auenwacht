@@ -1,0 +1,140 @@
+//! What a picture costs on the processor: time of this thread, not of the clock on the wall,
+//! so that other work on the machine does not count.
+//! Orders in a trace: profil NAME [PICTURES] prints the median, the 95th of 100 and the worst picture.
+use godot::classes::rendering_server::RenderingInfo;
+use godot::classes::*;
+use godot::prelude::*;
+use std::cell::RefCell;
+
+#[repr(C)]
+struct Zeit {
+    s: i64,
+    ns: i64,
+}
+unsafe extern "C" {
+    fn clock_gettime(uhr: i32, zeit: *mut Zeit) -> i32;
+}
+#[cfg(target_os = "macos")]
+const UHREN: [i32; 2] = [16, 12];
+#[cfg(not(target_os = "macos"))]
+const UHREN: [i32; 2] = [3, 2];
+fn uhr(welche: usize) -> f64 {
+    let mut z = Zeit { s: 0, ns: 0 };
+    unsafe { clock_gettime(UHREN[welche], &mut z) };
+    z.s as f64 * 1e3 + z.ns as f64 / 1e6
+}
+/// Milliseconds this thread has worked.
+pub fn faden() -> f64 {
+    uhr(0)
+}
+#[derive(Default)]
+struct Lauf {
+    name: String,
+    noch: usize,
+    /// One row a picture, the parts in the order in which they first came up.
+    teile: Vec<&'static str>,
+    zeilen: Vec<Vec<f64>>,
+    jetzt: Vec<f64>,
+    alt: [f64; 2],
+    /// When the last piece of Godot's own work began.
+    seit: f64,
+}
+impl Lauf {
+    fn dazu(&mut self, teil: &'static str, ms: f64) {
+        let i = self.teile.iter().position(|t| *t == teil).unwrap_or_else(|| {
+            self.teile.push(teil);
+            self.teile.len() - 1
+        });
+        self.jetzt.resize(self.teile.len().max(self.jetzt.len()), 0.);
+        self.jetzt[i] += ms;
+    }
+    fn stueck(&mut self, teil: &'static str) {
+        let jetzt = faden();
+        if self.seit > 0. {
+            self.dazu(teil, jetzt - self.seit);
+        }
+        self.seit = jetzt;
+    }
+}
+thread_local!(static LAUF: RefCell<Option<Lauf>> = const { RefCell::new(None) });
+
+/// Measures until it is dropped, if anybody asked.
+pub struct Teil(&'static str, f64);
+pub fn teil(name: &'static str) -> Option<Teil> {
+    LAUF.with_borrow(|l| l.is_some()).then(|| Teil(name, faden()))
+}
+impl Drop for Teil {
+    fn drop(&mut self) {
+        let ms = faden() - self.1;
+        LAUF.with_borrow_mut(|l| l.iter_mut().for_each(|l| l.dazu(self.0, ms)));
+    }
+}
+pub fn beginne(name: &str, bilder: usize) {
+    let (mut vor, mut nach) = (RenderingServer::singleton(), RenderingServer::singleton());
+    thread_local!(static HOERT: RefCell<bool> = const { RefCell::new(false) });
+    if !HOERT.replace(true) {
+        vor.connect("frame_pre_draw", &Callable::from_fn("profil_vor", |_| LAUF.with_borrow_mut(|l| l.iter_mut().for_each(|l| l.stueck("Godot: Szene danach")))));
+        nach.connect("frame_post_draw", &Callable::from_fn("profil_nach", |_| {
+            LAUF.with_borrow_mut(|l| {
+                l.iter_mut().for_each(|l| l.stueck("Godot: Zeichnen"))
+            })
+        }));
+    }
+    LAUF.set(Some(Lauf { name: name.into(), noch: bilder, ..Default::default() }));
+}
+/// At the start of every picture: closes the one before.
+pub fn bild() {
+    let fertig = LAUF.with_borrow_mut(|lauf| {
+        let Some(l) = lauf else { return None };
+        l.stueck("Godot: Szene davor");
+        let jetzt = [uhr(0), uhr(1)];
+        if l.alt[0] > 0. {
+            l.dazu("Hauptfaden", jetzt[0] - l.alt[0]);
+            l.dazu("alle Fäden", jetzt[1] - l.alt[1]);
+            let zeile = std::mem::take(&mut l.jetzt);
+            l.zeilen.push(zeile);
+            l.noch -= 1;
+        } else {
+            l.jetzt.clear();
+        }
+        l.alt = jetzt;
+        (l.noch == 0).then(|| lauf.take()).flatten()
+    });
+    if let Some(l) = fertig {
+        drucke(l);
+    }
+}
+/// Our own work is done, the rest of the picture is Godot's.
+pub fn weiter() {
+    LAUF.with_borrow_mut(|l| l.iter_mut().for_each(|l| l.seit = faden()));
+}
+fn drucke(mut l: Lauf) {
+    let n = l.teile.len();
+    l.zeilen.iter_mut().for_each(|z| z.resize(n, 0.));
+    let spalte = |i: usize| {
+        let mut v: Vec<f64> = l.zeilen.iter().map(|z| z[i]).collect();
+        v.sort_by(f64::total_cmp);
+        v
+    };
+    let haupt = l.teile.iter().position(|t| *t == "Hauptfaden").unwrap_or(0);
+    let schlimm = l.zeilen.iter().max_by(|a, b| a[haupt].total_cmp(&b[haupt])).cloned().unwrap_or_default();
+    godot_print!("PROFIL {} {:<26}{:>8}{:>8}{:>8}{:>8}{:>10}", l.name, "", "Mitte", "Schnitt", "P95", "max", "schlimm");
+    for (i, t) in l.teile.iter().enumerate() {
+        let v = spalte(i);
+        let m = v.len();
+        if v[m - 1] < 0.3 {
+            continue;
+        }
+        godot_print!("PROFIL {} {t:<26}{:>8.2}{:>8.2}{:>8.2}{:>8.2}{:>10.2}", l.name, v[m / 2], v.iter().sum::<f64>() / m as f64, v[m * 95 / 100], v[m - 1], schlimm[i]);
+    }
+    let rs = RenderingServer::singleton();
+    let p = Performance::singleton();
+    godot_print!(
+        "PROFIL {} Aufrufe {}, Objekte {}, Dreiecke {}, Knoten {:.0}",
+        l.name,
+        rs.get_rendering_info(RenderingInfo::TOTAL_DRAW_CALLS_IN_FRAME),
+        rs.get_rendering_info(RenderingInfo::TOTAL_OBJECTS_IN_FRAME),
+        rs.get_rendering_info(RenderingInfo::TOTAL_PRIMITIVES_IN_FRAME),
+        p.get_monitor(performance::Monitor::OBJECT_NODE_COUNT),
+    );
+}

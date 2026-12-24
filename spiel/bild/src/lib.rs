@@ -3,12 +3,14 @@
 //! godot --path godot                                 the game
 //! godot --path godot -- --bild OUT [--ort x,z] ...   one picture, for checking
 mod aufbau;
+mod blickfeld;
 mod formen;
 mod haeuser;
 mod hof;
 mod kamera;
 mod leute;
 mod messung;
+mod profil;
 mod rat;
 mod spur;
 mod spuren;
@@ -115,6 +117,7 @@ struct Spiel {
     sicherung: u32,
     bilder: Option<Bild>,
     uhr: f32,
+    bildzahl: u32,
     los_ms: u64,
     spur: Option<spur::Spur>,
     /// A slow move of the camera for a film: from, to, how far, how long.
@@ -286,6 +289,7 @@ impl INode3D for Spiel {
             sicherung: 0,
             bilder: None,
             uhr: 0.,
+            bildzahl: 0,
             los_ms: 0,
             spur: None,
             fahrt: None,
@@ -393,6 +397,8 @@ impl INode3D for Spiel {
         }
     }
     fn process(&mut self, dt: f64) {
+        profil::bild();
+        let ganz = profil::teil("Eigenes");
         let start = (self.bilder.is_some() || self.messung.is_some()).then(std::time::Instant::now);
         let dt = (dt as f32).min(0.1);
         self.uhr += dt;
@@ -404,7 +410,9 @@ impl INode3D for Spiel {
             }
         }
         let anfang = std::time::Instant::now();
+        let p = profil::teil("Wünsche");
         self.wuensche();
+        drop(p);
         self.tafel_ms = anfang.elapsed().as_secs_f32() * 1000.;
         let titel = self.blatt == Some(Blatt::Titel) || self.blatt.is_some_and(Blatt::vorn) && self.tempo < 0.;
         let steht = self.blatt.is_some_and(|b| b == Blatt::Menue || b.vorn()) && !titel;
@@ -437,10 +445,14 @@ impl INode3D for Spiel {
             self.rest -= 1.;
             n += 1;
             if n <= 4 {
+                let p = profil::teil("Regeln");
                 self.welt.schritt();
+                drop(p);
+                let _p = profil::teil("Leute Schritt");
                 t.leute.schritt(&self.welt, &t.haeuser);
             }
         }
+        let p = profil::teil("Kamera");
         self.neuigkeiten(&mut t);
         if titel {
             t.kamera.soll.dreh += dt * 0.025;
@@ -488,17 +500,31 @@ impl INode3D for Spiel {
             self.planung = soll;
         }
         RenderingServer::singleton().global_shader_parameter_set("planung", &self.planung.to_variant());
+        drop(p);
+        let p = profil::teil("Landschaft Flächen");
         self.flaechen(&mut t);
+        drop(p);
+        let p = profil::teil("Landschaft");
         t.natur.zeige(&self.welt, &t.kamera.knoten, dt * tempo.max(0.25));
+        drop(p);
+        let p = profil::teil("Häuser");
         let (auf, ab) = self.welt.sonne();
         let h = self.welt.stunde();
         let abend = ((auf + 0.6 - h).max(h - ab + 0.9) / 0.9).clamp(0., 1.);
         t.haeuser.zeige(&self.welt, abend, tempo, dt);
         t.haeuser.daecher(&mut self.welt);
+        drop(p);
+        let p = profil::teil("Leute");
+        self.bildzahl = self.bildzahl.wrapping_add(1);
+        let feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl);
         t.leute.nass = t.natur.wetter().regen > 0.3;
-        t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut);
+        t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
         t.leute.umreisse(if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
-        t.tiere.zeige(&self.welt, t.kamera.knoten.get_position(), tempo, dt, &mut t.leute.schlaege);
+        drop(p);
+        let p = profil::teil("Tiere");
+        t.tiere.zeige(&self.welt, &feld, tempo, dt, &mut t.leute.schlaege);
+        drop(p);
+        let p = profil::teil("Wirkung");
         // A tree that has just hit the ground.
         for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.5..1.5 + SCHRITT * n as f32).contains(&g))) {
             t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: 0. });
@@ -510,10 +536,16 @@ impl INode3D for Spiel {
         }
         t.wirkung.umfeld(&self.welt, &t.leute, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
         t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
+        drop(p);
+        let p = profil::teil("Aufbau");
         t.aufbau.zeige(&self.welt, &t.haeuser, abend, tempo, dt);
         t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger());
+        drop(p);
+        let p = profil::teil("Höfe");
         let regen = t.natur.wetter().regen;
         t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, regen, dt);
+        drop(p);
+        let p = profil::teil("Zeichen");
         if !matches!(self.wahl, Wahl::Platz(_)) && self.pinsel.is_empty() {
             self.strecke = None;
         }
@@ -540,6 +572,8 @@ impl INode3D for Spiel {
             schrift: self.schrift,
             grafik: self.grafik,
         };
+        drop(p);
+        let p = profil::teil("Tafel");
         let anfang = std::time::Instant::now();
         t.tafel.zeige(&self.welt, stand, &self.gemessen, dt);
         self.tafel_ms += anfang.elapsed().as_secs_f32() * 1000.;
@@ -549,18 +583,30 @@ impl INode3D for Spiel {
             _ => None,
         };
         t.tafel.platzmenue(&self.welt, self.wahl, self.strecke.as_ref().map(|s| &s.angebot), wo);
+        drop(p);
+        let p = profil::teil("Schweben");
         self.schweben(&mut t);
+        drop(p);
+        let p = profil::teil("Mahnen");
         self.mahnen(&mut t, dt);
+        drop(p);
+        let p = profil::teil("Zeigen");
         self.zeigen(&mut t);
+        drop(p);
+        let p = profil::teil("Ton");
         if self.bilder.is_none() {
             let w = t.natur.wetter();
             t.ton.zeige(&self.welt, w, &t.kamera, &t.leute.schlaege, tempo, dt);
         }
+        drop(p);
+        let p = profil::teil("Sichern");
         self.teile = Some(t);
         if !titel && self.welt.tag() != self.sicherung && self.bilder.is_none() && self.messung.is_none() {
             self.sicherung = self.welt.tag();
             self.speichern(0);
         }
+        drop(p);
+        drop(ganz);
         let sicht = self.base().get_viewport().filter(|_| self.zaehlt.is_some());
         if let (Some((name, v)), Some(sicht)) = (&mut self.zaehlt, sicht) {
             let (mut rs, rid) = (RenderingServer::singleton(), sicht.get_viewport_rid());
@@ -592,6 +638,7 @@ impl INode3D for Spiel {
             godot_print!("SPUR Klick {:.1} ms, davon Tafel {:.1}", k.elapsed().as_secs_f32() * 1000., self.tafel_ms);
         }
         self.spielen();
+        profil::weiter();
     }
     fn on_notification(&mut self, was: Node3DNotification) {
         // Outside the window the mouse no longer pushes the picture.
@@ -2128,6 +2175,25 @@ impl Spiel {
         // zaehle LABEL: the graphics time of the next thirty pictures. msaa N, teil NODE 0|1 to try what costs what.
         if l[0] == "zaehle" {
             self.zaehlt = Some((rest, vec![]));
+            return;
+        }
+        // profil NAME [PICTURES]: what they cost on the processor. klein SCALE: fewer points, only to measure faster.
+        if l[0] == "profil" {
+            profil::beginne(&l[1], z(2).max(30.) as usize);
+            return;
+        }
+        // teil NODE 0|1: a part of the picture away or back, to see what it costs. halt NODE 0|1: only its movement.
+        if let ("teil" | "halt", Some(n)) = (l[0].as_str(), l.get(1).and_then(|n| self.base().find_child_ex(n).owned(false).done())) {
+            let mut n = n.cast::<Node3D>();
+            if l[0] == "teil" {
+                n.set_visible(z(2) > 0.);
+            } else {
+                n.set_process_mode(if z(2) > 0. { node::ProcessMode::INHERIT } else { node::ProcessMode::DISABLED });
+            }
+            return;
+        }
+        if let ("klein", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
+            v.set_scaling_3d_scale(z(1));
             return;
         }
         if let ("msaa", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {

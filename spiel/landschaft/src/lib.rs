@@ -111,6 +111,10 @@ impl Landschaft {
         self.licht.schalte(name, wert > 0.);
         self.licht.nochmal();
     }
+    /// The way to the sun, at night to the moon.
+    pub fn sonne(&self) -> Vector3 {
+        self.licht.richtung
+    }
     pub fn wetter(&self) -> Wetter {
         self.licht.wetter
     }

@@ -2,8 +2,10 @@
 #[path = "gefecht.rs"]
 mod gefecht;
 use crate::formen::{lade, sicht};
+use crate::blickfeld::Blickfeld;
 use crate::haeuser::{Haeuser, geraet, warenbild};
 use godot::classes::animation::LoopMode;
+use godot::classes::animation_mixer::AnimationCallbackModeProcess;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::*;
 use godot::prelude::*;
@@ -61,6 +63,7 @@ struct Figur {
     knoten: Gd<Node3D>,
     spieler: Gd<AnimationPlayer>,
     gestell: Gd<Skeleton3D>,
+    stufen: Stufen,
     hand: Gd<BoneAttachment3D>,
     ding: Gd<MeshInstance3D>,
     hand2: Gd<BoneAttachment3D>,
@@ -94,6 +97,11 @@ struct Figur {
     neigt: f32,
     tempo: f32,
     lage: Option<(Vector3, f32, f32)>,
+    /// Where the body was put last; outside of the picture it stays behind.
+    steht: Option<(Vector3, f32, f32)>,
+    /// How far the movement is behind, and whether it must show now, even in a pause.
+    offen: f32,
+    frisch: bool,
 }
 /// Somebody between the foot of a ladder and the ridge.
 struct Dachgang {
@@ -129,6 +137,28 @@ struct Tracht {
     /// Faded cloth for a household that never bought any.
     arm: bool,
 }
+/// The clothes for near, middle and far, and the plainer shadow of those nearby. Only what the distance asks for
+/// is there for Godot: every piece that moves along costs, seen or not.
+#[derive(Default)]
+struct Stufen {
+    netze: [Vec<Gd<MeshInstance3D>>; 4],
+    an: [bool; 4],
+}
+/// From where to where each one shows.
+const WEITEN: [(f32, f32); 4] = [(0., 15.), (15., 46.), (46., 170.), (0., 15.)];
+impl Stufen {
+    fn stelle(&mut self, weit: f32) {
+        for ((netze, an), (von, bis)) in self.netze.iter_mut().zip(&mut self.an).zip(WEITEN) {
+            // Godot itself draws the exact line.
+            let soll = (von - 2. ..bis + 2.).contains(&weit);
+            if *an != soll {
+                *an = soll;
+                netze.iter_mut().for_each(|x| x.set_visible(soll));
+            }
+        }
+    }
+}
+const HUELLE: Aabb = Aabb { position: Vector3::new(-2., -0.9, -2.), size: Vector3::new(4., 3.6, 4.) };
 type Schrank = HashMap<String, (Gd<Mesh>, Gd<Skin>)>;
 pub struct Leute {
     betten: HashMap<u32, gefecht::Bett>,
@@ -147,7 +177,7 @@ pub struct Leute {
     pub nass: bool,
 }
 /// One figure each of man, woman and child, with only its own movements.
-fn vorlagen() -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<Gd<ShaderMaterial>>) {
+fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<Gd<ShaderMaterial>>) {
     let mut aus = HashMap::new();
     let mut schrank = HashMap::new();
     let mut stoff = None;
@@ -178,10 +208,14 @@ fn vorlagen() -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<Gd<ShaderMa
                         a.remove_track(t);
                     }
                 }
+                // Set once: a change of a shared clip makes Godot sort the bones of everybody anew.
+                let kreis = buch.clips.get(&n.to_string()).is_some_and(|c| c.schleife);
+                a.set_loop_mode(if kreis { LoopMode::LINEAR } else { LoopMode::NONE });
                 neu.add_animation(&n, &a);
             }
             sp.remove_animation_library("");
             sp.add_animation_library("", &neu);
+            sp.set_callback_mode_process(AnimationCallbackModeProcess::MANUAL);
         }
         // The clothes hang in one wardrobe. A figure takes out only what it wears.
         for x in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
@@ -269,8 +303,11 @@ impl INode3D for Gesichter {
         self.figur = None;
         self.leute = None;
     }
-    fn process(&mut self, _: f64) {
+    fn process(&mut self, dt: f64) {
         let Some(l) = &mut self.leute else { return };
+        if let Some(f) = &mut self.figur {
+            f.spieler.advance(dt);
+        }
         self.bild += 1;
         if self.bild % 16 == 1 {
             if let Some(mut f) = self.figur.take() {
@@ -283,6 +320,7 @@ impl INode3D for Gesichter {
             };
             let kleid = ["", "wache", "raeuber", "kraemer"][(m.gesicht / 50) as usize];
             let mut f = l.figur(m, &Tracht { kleid, ..Default::default() }).unwrap();
+            f.stufen.stelle(1.);
             let art = sorte(m);
             f.spieler.play_ex().name(&format!("{art}_stehen")).done();
             f.ding.set_visible(false);
@@ -313,7 +351,7 @@ impl Leute {
         eltern.add_child(&wurzel);
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
         let buch: Buch = serde_json::from_str(&text).unwrap_or_default();
-        let (vorlagen, schrank, stoff) = vorlagen();
+        let (vorlagen, schrank, stoff) = vorlagen(&buch);
         Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), schlaege: vec![], traegt: [None; 2], nass: false, umrissen: None }
     }
     /// The parts for one person: body, head and, if the trade or the frost asks for it, hat and cape.
@@ -372,7 +410,8 @@ impl Leute {
         }))
     }
     /// Puts the clothes on, over the same bones, so that no movement starts anew.
-    fn anziehen(&self, m: &Mensch, t: &Tracht, gestell: &mut Gd<Skeleton3D>) {
+    fn anziehen(&self, m: &Mensch, t: &Tracht, gestell: &mut Gd<Skeleton3D>) -> Stufen {
+        let mut stufen = Stufen::default();
         for x in gestell.get_children().iter_shared() {
             if x.is_in_group("kleid") {
                 x.free();
@@ -380,20 +419,25 @@ impl Leute {
         }
         let faerbung = self.faerbung(m, t);
         for (i, name) in self.stuecke(m, t).into_iter().enumerate() {
-            for (l, (von, bis, wurf)) in [(0., 15., Wurf::OFF), (15., 46., Wurf::ON), (46., 170., Wurf::ON), (0., 15., Wurf::SHADOWS_ONLY)].into_iter().enumerate() {
+            for (l, wurf) in [Wurf::OFF, Wurf::ON, Wurf::ON, Wurf::SHADOWS_ONLY].into_iter().enumerate() {
+                let (von, bis) = WEITEN[l];
                 let Some((mesh, haut)) = self.schrank.get(&format!("{name}_{}", if l == 3 { 1 } else { l })) else { continue };
                 let mut x = MeshInstance3D::new_alloc();
                 x.set_mesh(mesh);
                 x.set_skin(haut);
                 x.add_to_group("kleid");
                 x.set_cast_shadows_setting(wurf);
+                // Room for every posture. Else Godot measures each piece on the bones, in every picture.
+                x.set_custom_aabb(HUELLE);
                 if let Some(s) = &self.stoff {
                     x.set_material_override(s);
                 }
                 // A hand's breadth of both, for each layer has its own middle, and no head goes missing between two.
                 sicht(&x, von, bis + 0.3);
+                x.set_visible(false);
                 gestell.add_child(&x);
                 x.set_skeleton_path("..");
+                stufen.netze[l].push(x.clone());
                 if i == 0 && t.arm {
                     x.set_instance_shader_parameter("blass", &0.55f32.to_variant());
                 }
@@ -407,7 +451,7 @@ impl Leute {
             "spielmann" => ("laute", "mann_chest"),
             "bader" => ("badertasche", "mann_pelvis"),
             "pilger" => ("pilgerstab", "mann_chest"),
-            _ => return,
+            _ => return stufen,
         };
         if let Some(mesh) = geraet(gurt.0) {
             let mut an = BoneAttachment3D::new_alloc();
@@ -419,13 +463,14 @@ impl Leute {
             sicht(&stueck, 0., 60.);
             an.add_child(&stueck);
         }
+        stufen
     }
     fn figur(&mut self, m: &Mensch, tracht: &Tracht) -> Option<Figur> {
         let art = sorte(m);
         let k = self.vorlagen.get(art)?.duplicate_node();
         let spieler = k.find_children_ex("*").type_("AnimationPlayer").owned(false).done().iter_shared().next()?.cast::<AnimationPlayer>();
         let mut gestell = k.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next()?.cast::<Skeleton3D>();
-        self.anziehen(m, tracht, &mut gestell);
+        let stufen = self.anziehen(m, tracht, &mut gestell);
         let mut hand = BoneAttachment3D::new_alloc();
         gestell.add_child(&hand);
         let ding = MeshInstance3D::new_alloc();
@@ -443,6 +488,7 @@ impl Leute {
             knoten: k,
             spieler,
             gestell,
+            stufen,
             hand,
             ding,
             hand2,
@@ -472,6 +518,9 @@ impl Leute {
             neigt: 0.,
             tempo: -1.,
             lage: None,
+            steht: None,
+            offen: 0.,
+            frisch: true,
         })
     }
     /// After each step of the rules: remember where everybody was.
@@ -510,17 +559,18 @@ impl Leute {
         }
         self.umrissen = neu;
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, anteil: f32, nacht: f32, tempo: f32, dt: f32, blut: bool) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, anteil: f32, nacht: f32, tempo: f32, dt: f32, blut: bool, feld: &Blickfeld) {
         self.schlaege.clear();
         self.betten_zeigen(welt, anteil, blut);
         let leer = Clip::default();
         // Two who hold hands step in time.
         for k in welt.leute.iter().filter(|k| k.gefasst && k.tempo > 0.) {
             let Some(g) = k.hand.and_then(|g| self.figuren.get(&g)).filter(|g| g.clip.ends_with("kind_an_hand")) else { continue };
-            let t = g.spieler.get_current_animation_position();
+            let t = g.spieler.get_current_animation_position() + g.offen as f64;
             if let Some(f) = self.figuren.get_mut(&k.id).filter(|f| f.clip.ends_with("kind_an_hand")) {
-                if (f.spieler.get_current_animation_position() - t).abs() > 0.05 {
+                if (f.spieler.get_current_animation_position() + f.offen as f64 - t).abs() > 0.05 {
                     f.spieler.seek(t);
+                    (f.offen, f.frisch) = (0., true);
                 }
             }
         }
@@ -602,7 +652,8 @@ impl Leute {
                     } else {
                         f.tracht = tracht.clone();
                         let mut gestell = f.gestell.clone();
-                        self.anziehen(m, &tracht, &mut gestell);
+                        let stufen = self.anziehen(m, &tracht, &mut gestell);
+                        self.figuren.get_mut(&m.id).unwrap().stufen = stufen;
                     }
                 }
             }
@@ -624,6 +675,7 @@ impl Leute {
             if sichtbar != f.sichtbar {
                 f.sichtbar = sichtbar;
                 f.knoten.set_visible(sichtbar);
+                f.frisch = true;
                 if sichtbar && !f.clip.is_empty() {
                     f.spieler.play();
                 } else {
@@ -674,8 +726,15 @@ impl Leute {
                 };
             }
             let neigt = f.neigt;
-            if f.lage != Some((p, blick, neigt)) {
-                f.lage = Some((p, blick, neigt));
+            f.lage = Some((p, blick, neigt));
+            let laedt = traeger.iter().position(|t| *t == Some(m.id)).filter(|_| m.gegner.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen));
+            // A lantern reaches further than the one who carries it.
+            let zeigt = f.frisch || laedt.is_some() || feld.sieht(p, if f.laterne.is_some() { 9. } else { 2. }, 170.) || feld.reihum(m.id);
+            if zeigt {
+                f.stufen.stelle(p.distance_to(feld.auge));
+            }
+            if zeigt && f.steht != f.lage {
+                f.steht = f.lage;
                 f.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, blick) * Basis::from_axis_angle(Vector3::RIGHT, neigt), p));
             }
             let art = sorte(m);
@@ -707,7 +766,6 @@ impl Leute {
                 || m.gefasst
                 || m.hand.and_then(|k| welt.wer(k)).is_some_and(|k| k.gefasst);
             let (mut clip, mut haelt) = bewegung(m, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht);
-            let laedt = traeger.iter().position(|t| *t == Some(m.id)).filter(|_| m.gegner.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen));
             if laedt.is_some() {
                 clip = format!("{art}_{}", if m.tempo > 0. { "gehen_schulter" } else { "halten_schulter" });
                 haelt = "stamm";
@@ -762,8 +820,7 @@ impl Leute {
                     k.queue_free();
                 }
                 if let Some(c) = self.buch.clips.get(&clip) {
-                    if let Some(mut a) = f.spieler.get_animation(&clip) {
-                        a.set_loop_mode(if c.schleife { LoopMode::LINEAR } else { LoopMode::NONE });
+                    if f.spieler.has_animation(&clip) {
                         // Down to the ground and up again takes longer than a change of hands.
                         let boden = |c: &str| ["_nickerchen", "_weinen", "_liegen", "_essen_boden"].iter().any(|x| c.ends_with(x));
                         let weich = if f.clip.is_empty() || m.haltung == Haltung::Tot && m.seit > 1. {
@@ -775,6 +832,7 @@ impl Leute {
                         };
                         f.spieler.play_ex().name(&clip).custom_blend(weich).done();
                         f.seit = 0.;
+                        (f.offen, f.frisch) = (0., true);
                         if c.schleife && c.tempo <= 0. {
                             f.seit = if let Some(t) = paarplatz {
                                 t.seit % c.dauer
@@ -806,6 +864,7 @@ impl Leute {
                 if (f.seit - ziel).abs() > 0.12 {
                     f.spieler.seek(ziel as f64);
                     f.seit = ziel;
+                    (f.offen, f.frisch) = (0., true);
                 }
                 if m.haltung == Haltung::Verkaufen || zeit >= 2.38 {
                     haelt = if (m.haltung == Haltung::Kaufen) == (zeit >= 2.38) { ware.map(verkaufsware).unwrap_or("apfel") } else { "" };
@@ -840,12 +899,14 @@ impl Leute {
             let lauf = if wartet || takt.is_some_and(|t| t >= 0.32) { 0. } else { lauf };
             if f.tempo != lauf * tempo {
                 f.tempo = lauf * tempo;
-                f.spieler.set_speed_scale(f.tempo);
             }
             let alt = f.seit;
             if let Some(t) = takt {
                 f.seit = t;
-                f.spieler.seek_ex(t as f64).update(true).done();
+                if zeigt {
+                    f.spieler.seek_ex(t as f64).update(true).done();
+                }
+                f.offen = 0.;
             } else {
                 f.seit += dt * lauf * tempo;
             }
@@ -924,6 +985,11 @@ impl Leute {
                 }
             }
             geraetewechsel(f, haelt, c, clip_neu, dt * tempo);
+            f.offen += dt * f.tempo;
+            if zeigt && (f.offen > 0. || f.frisch) {
+                f.spieler.advance(f.offen as f64);
+                (f.offen, f.frisch) = (0., false);
+            }
             if let Some(k) = laedt {
                 f.ding.hide();
                 let t = f.ding.get_global_transform();
@@ -938,7 +1004,7 @@ impl Leute {
         self.traegt
     }
     pub fn blick(&self, id: u32) -> Option<f32> {
-        self.figuren.get(&id).filter(|f| f.sichtbar).map(|f| f.knoten.get_rotation().y)
+        self.figuren.get(&id).filter(|f| f.sichtbar).and_then(|f| f.lage.map(|l| l.1))
     }
     pub fn ort(&self, id: u32) -> Option<Vector3> {
         self.figuren.get(&id).filter(|f| f.sichtbar).and_then(|f| f.lage.map(|l| l.0))
