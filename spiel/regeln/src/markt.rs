@@ -389,9 +389,9 @@ impl Welt {
             return false;
         }
         let ort = self.marktort();
-        let ziel = self.bau(ort).unwrap().clone();
+        let ziel = self.bau(ort).unwrap();
         // Our own stalls are kept filled, so nobody has to leave theirs.
-        for w in self.staende.iter().filter(|s| s.da).map(|s| s.ware).collect::<Vec<_>>() {
+        for w in self.staende.iter().filter(|s| s.da).map(|s| s.ware) {
             if ziel.lager[w] + self.kommt(ort, w) < 4 && ziel.frei() > 4 {
                 if let Some((s, q, n)) = self.quelle(ziel.ort, w, 1, Some(ort)) {
                     let n = n.min(w.last());

@@ -286,6 +286,10 @@ impl Welt {
     }
     /// Who has no spear drops the work and runs for a door.
     fn fliehen(&mut self) {
+        // Nobody flees from thieves or an idle camp.
+        if !self.feinde().any(|m| m.gegner.is_some() || !self.banden.iter().any(|b| b.lager.is_some() && m.rolle == Rolle::Raeuber(b.id))) {
+            return;
+        }
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
             if m.rolle != Rolle::Dorf || m.drin.is_some() || m.tot.is_some() || m.krank || m.gegner.is_some() || self.ist_wache(m) || Welt::oben(m) {

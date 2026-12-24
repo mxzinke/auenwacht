@@ -10,13 +10,16 @@ pub struct Karte {
     pub kosten: Vec<u8>,
     /// Slope and water never change, so they are looked up once: 255 is closed.
     grund: Vec<u8>,
+    /// One bit per open direction, including the two corners of a diagonal.
+    offen: Vec<u8>,
 }
 #[derive(Default)]
 struct Tafel {
     gut: Vec<u32>,
     her: Vec<u32>,
     lauf: Vec<u32>,
-    haufen: BinaryHeap<Reverse<(u32, usize)>>,
+    // Group equal A* scores. Within a group the lowest field still wins.
+    faecher: Vec<(u32, BinaryHeap<Reverse<usize>>)>,
     nr: u32,
 }
 thread_local!(static TAFEL: std::cell::RefCell<Tafel> = std::cell::RefCell::default());
@@ -32,20 +35,7 @@ impl Karte {
                 })
                 .collect();
         }
-        let mut kosten = vec![0u8; N * N];
-        for f in 0..N * N {
-            if wand[f] || land.fels[f] || grund[f] == 255 {
-                continue;
-            }
-            kosten[f] = (14. + grund[f] as f32 * 0.1 - 4. * land.pfad[f] - if land.belag[f] { 3. } else { 0. }).max(6.) as u8;
-        }
-        for b in &land.baeume {
-            if let (Some(f), true) = (Land::feld(b.ort), b.gefaellt.is_none() && b.wuchs > 0.3) {
-                if kosten[f] > 0 {
-                    kosten[f] = kosten[f].saturating_add(45);
-                }
-            }
-        }
+        let mut kosten: Vec<u8> = (0..N * N).map(|f| (!wand[f] && !land.fels[f] && grund[f] != 255) as u8).collect();
         // Pockets nobody can leave or reach do not count as ground.
         let mut teil = vec![0u32; N * N];
         let (mut nr, mut groesste, mut stapel) = (0, (0, 0), vec![]);
@@ -76,7 +66,47 @@ impl Karte {
                 kosten[f] = 0;
             }
         }
-        Self { kosten, grund }
+        let mut offen = vec![0; N * N];
+        for f in 0..N * N {
+            if kosten[f] == 0 {
+                continue;
+            }
+            let rechts = f % N + 1 < N && kosten[f + 1] > 0;
+            let links = f % N > 0 && kosten[f - 1] > 0;
+            let unten = f + N < N * N && kosten[f + N] > 0;
+            let oben = f >= N && kosten[f - N] > 0;
+            let frei = [
+                rechts,
+                links,
+                unten,
+                oben,
+                rechts && unten && kosten[f + N + 1] > 0,
+                rechts && oben && kosten[f - N + 1] > 0,
+                links && unten && kosten[f + N - 1] > 0,
+                links && oben && kosten[f - N - 1] > 0,
+            ];
+            offen[f] = frei.into_iter().rev().fold(0, |v, b| 2 * v + b as u8);
+        }
+        let mut karte = Self { kosten, grund, offen };
+        karte.auffrischen(land);
+        karte
+    }
+    /// Paths and trees affect cost, never connectivity.
+    pub(crate) fn auffrischen(&mut self, land: &Land) {
+        let Self { kosten, grund, .. } = self;
+        for f in 0..N * N {
+            if kosten[f] == 0 {
+                continue;
+            }
+            kosten[f] = (14. + grund[f] as f32 * 0.1 - 4. * land.pfad[f] - if land.belag[f] { 3. } else { 0. }).max(6.) as u8;
+        }
+        for b in &land.baeume {
+            if let (Some(f), true) = (Land::feld(b.ort), b.gefaellt.is_none() && b.wuchs > 0.3) {
+                if kosten[f] > 0 {
+                    kosten[f] = kosten[f].saturating_add(45);
+                }
+            }
+        }
     }
     pub fn frei(&self, p: Ort) -> bool {
         Land::feld(p).is_some_and(|f| self.kosten[f] > 0)
@@ -137,39 +167,57 @@ impl Karte {
         t.nr = t.nr.wrapping_add(1);
         if t.nr == 0 {
             t.lauf.fill(0);
+            t.faecher.clear();
             t.nr = 1;
         }
-        let Tafel { gut, her, lauf, haufen, nr } = t;
+        let Tafel { gut, her, lauf, faecher, nr } = t;
         let nr = *nr;
-        haufen.clear();
         lauf[start] = nr;
         gut[start] = 0;
-        haufen.push(Reverse((schaetze(start), start)));
-        while let Some(Reverse((wert, f))) = haufen.pop() {
+        let mut wert = schaetze(start) as usize;
+        let mut ende_fach = wert;
+        if faecher.len() <= wert {
+            faecher.resize_with(wert + 256, Default::default);
+        }
+        faecher[wert].0 = nr;
+        faecher[wert].1.clear();
+        faecher[wert].1.push(Reverse(start));
+        while wert <= ende_fach {
+            let (lauf_nr, fach) = &mut faecher[wert];
+            let Some(Reverse(f)) = (if *lauf_nr == nr { fach.pop() } else { None }) else {
+                wert += 1;
+                continue;
+            };
             if f == ziel {
                 break;
             }
             let g = gut[f];
-            if wert > g + schaetze(f) {
+            if wert as u32 > g + schaetze(f) {
                 continue;
             }
-            let (i, j) = ((f % N) as i32, (f / N) as i32);
-            for (di, dj) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
-                let (a, b) = (i + di, j + dj);
-                if a < 0 || b < 0 || a >= N as i32 || b >= N as i32 {
-                    continue;
-                }
-                let h = b as usize * N + a as usize;
+            const RICHTUNG: [isize; 8] = [1, -1, N as isize, -(N as isize), N as isize + 1, 1 - N as isize, N as isize - 1, -1 - N as isize];
+            let mut offen = self.offen[f];
+            while offen != 0 {
+                let i = offen.trailing_zeros() as usize;
+                offen &= offen - 1;
+                let h = f.wrapping_add_signed(RICHTUNG[i]);
                 let k = self.kosten[h] as u32;
-                // No squeezing between two corners.
-                if k == 0 || (di != 0 && dj != 0 && (self.kosten[j as usize * N + a as usize] == 0 || self.kosten[b as usize * N + i as usize] == 0)) {
-                    continue;
-                }
-                let neu = g + if di != 0 && dj != 0 { k * 14 / 10 } else { k };
+                let neu = g + if i >= 4 { k * 14 / 10 } else { k };
                 if lauf[h] != nr || neu < gut[h] {
                     lauf[h] = nr;
                     (gut[h], her[h]) = (neu, f as u32);
-                    haufen.push(Reverse((neu + schaetze(h), h)));
+                    let k = (neu + schaetze(h)) as usize;
+                    if k >= faecher.len() {
+                        faecher.resize_with(k + 256, Default::default);
+                    }
+                    let (lauf_nr, fach) = &mut faecher[k];
+                    if *lauf_nr != nr {
+                        *lauf_nr = nr;
+                        fach.clear();
+                    }
+                    fach.push(Reverse(h));
+                    wert = wert.min(k);
+                    ende_fach = ende_fach.max(k);
                 }
             }
         }

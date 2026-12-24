@@ -5,10 +5,11 @@ use regeln::leute::Rolle;
 use regeln::*;
 
 fn schritte(w: &mut Welt, sekunden: f32, spielt: bool) {
+    let mut suche = spieler::Suche::default();
     for k in 0..(sekunden / SCHRITT) as usize {
         w.schritt();
         if spielt && k % 200 == 0 {
-            spieler::regiere(w);
+            spieler::regiere(w, &mut suche);
         }
     }
 }

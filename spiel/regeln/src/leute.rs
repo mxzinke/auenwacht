@@ -388,6 +388,7 @@ impl Welt {
                 }
                 if fertig {
                     self.melde(crate::welt::Was::Fertig(art), tuer);
+                    self.hof_geaendert();
                     self.stuempfe_weg();
                     if art.burgteil() {
                         // The yard is cleared, its stones stand in the castle.
@@ -535,6 +536,7 @@ impl Welt {
             Wirkung::Baum(i) => {
                 let Some(b) = self.land.baeume.get_mut(i as usize).filter(|b| b.gefaellt.is_none()) else { return false };
                 b.gefaellt = Some(0.);
+                self.stuempfe.push(i as usize);
                 b.sturz = m.blick;
                 let (s, c) = m.blick.sin_cos();
                 let (ort, gross) = ([b.ort[0] + s * 1.6, b.ort[1] + c * 1.6], b.wuchs);
@@ -792,7 +794,7 @@ impl Welt {
         let voll = b.art.platz() / 2;
         if let Some((w, n)) = Ware::ALLE
             .into_iter()
-            .filter(|&w| w != Werkzeug || b.art == Schmiede)
+            .filter(|&w| b.lager[w] >= voll.max(w.last()) && (w != Werkzeug || b.art == Schmiede))
             .filter(|&w| self.abgabe(b, w))
             .map(|w| (w, self.uebrig(b, w)))
             .find(|x| x.1 >= voll.max(x.0.last()))
@@ -925,14 +927,18 @@ impl Welt {
         true
     }
     pub(crate) fn naechster_baum(&self, revier: Ort, von: Ort) -> Option<usize> {
-        let mitte = revier;
-        self.land
-            .baeume
-            .iter()
-            .enumerate()
-            .filter(|(i, b)| b.reif() && abstand(b.ort, mitte) < crate::bauen::REVIER && self.land.gebiete[self.land.gebiet(b.ort)].eigen && !self.belegt(*i as u32))
-            .min_by(|x, y| abstand(x.1.ort, von).total_cmp(&abstand(y.1.ort, von)))
-            .map(|p| p.0)
+        let mut beste = None;
+        let mut weit = f32::INFINITY;
+        for (i, b) in self.land.baeume.iter().enumerate() {
+            if b.reif() && (b.ort[0] - revier[0]).abs() < crate::bauen::REVIER && abstand(b.ort, revier) < crate::bauen::REVIER {
+                let d = abstand(b.ort, von);
+                if d < weit && self.land.gebiete[self.land.gebiet(b.ort)].eigen && !self.belegt(i as u32) {
+                    beste = Some(i);
+                    weit = d;
+                }
+            }
+        }
+        beste
     }
     fn belegt(&self, baum: u32) -> bool {
         self.leute.iter().any(|m| m.haltung != Haltung::Tot && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(i)) if *i == baum)))
@@ -940,12 +946,11 @@ impl Welt {
     /// Idle hands carry, build and clear away.
     fn helfen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         // Building sites, the oldest first.
-        let mut baustellen: Vec<Bau> = self.bauten.iter().filter(|b| !b.fertig()).cloned().collect();
-        baustellen.sort_by_key(|b| self.zuerst != Some(b.id));
-        for b in &baustellen {
+        let zuerst = self.zuerst.and_then(|id| self.bauten.iter().find(|b| b.id == id)).filter(|b| !b.fertig());
+        for b in zuerst.into_iter().chain(self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst)) {
             if b.abriss {
                 if b.fortschritt > 0. {
-                    self.baue(m, b, p, Haltung::Haemmern, Wirkung::Abtragen(b.id));
+                    Self::baue(&mut self.zufall, m, b, p, Haltung::Haemmern, Wirkung::Abtragen(b.id));
                     return true;
                 }
                 if let Some((w, n)) = b.lager.paare().map(|(w, _)| (w, self.uebrig(b, w))).find(|x| x.1 > 0) {
@@ -992,7 +997,7 @@ impl Welt {
                 continue;
             }
             if bereit && bauer < 4 {
-                self.baue(m, b, p, Haltung::Haemmern, Wirkung::Bauen(b.id));
+                Self::baue(&mut self.zufall, m, b, p, Haltung::Haemmern, Wirkung::Bauen(b.id));
                 return true;
             }
         }
@@ -1025,8 +1030,11 @@ impl Welt {
         let mut gut: Option<(f32, Stelle, Ort, Ware, u16)> = None;
         for b in self.bauten.iter().filter(|b| b.fertig() && !b.art.lager()) {
             for (w, _) in b.lager.paare() {
+                if !self.abgabe(b, w) {
+                    continue;
+                }
                 let n = self.uebrig(b, w);
-                if n == 0 || !self.abgabe(b, w) || n < w.last() && b.ruhe < 60. && !w.essbar() {
+                if n == 0 || n < w.last() && b.ruhe < 60. && !w.essbar() {
                     continue;
                 }
                 let d = abstand(b.ort, m.ort) - n as f32 * 3.;
@@ -1054,10 +1062,10 @@ impl Welt {
         self.bringe(p, id, w, n);
         true
     }
-    fn baue(&mut self, m: &Mensch, b: &Bau, p: &mut Plan, h: Haltung, was: Wirkung) {
+    fn baue(zufall: &mut crate::Zufall, m: &Mensch, b: &Bau, p: &mut Plan, h: Haltung, was: Wirkung) {
         let mass = b.art.plan().mass;
-        let k = (m.id as usize + self.zufall.unter(4)) % 4;
-        let l = self.zufall.zwischen(-0.4, 0.4);
+        let k = (m.id as usize + zufall.unter(4)) % 4;
+        let l = zufall.zwischen(-0.4, 0.4);
         let q = match k {
             0 => [mass[0] / 2. + 0.55, l * mass[1]],
             1 => [-mass[0] / 2. - 0.55, l * mass[1]],
@@ -1068,7 +1076,7 @@ impl Welt {
         p.push_back(Tun::Geh(steht));
         p.push_back(Tun::Schau(if k < 2 { b.welt([0., q[1]]) } else { b.welt([q[0], 0.]) }));
         let graben = b.fortschritt < 0.14 && !b.abriss;
-        p.push_back(Tun::Tu(if graben { Haltung::Graben } else { h }, 14. + 8. * self.zufall.zahl(), was));
+        p.push_back(Tun::Tu(if graben { Haltung::Graben } else { h }, 14. + 8. * zufall.zahl(), was));
     }
     /// Cart and ox: many loads of the same good at once.
     fn fuhrwerk(&mut self, m: &mut Mensch, b: &Bau, p: &mut Plan) -> bool {
@@ -1168,7 +1176,13 @@ impl Welt {
         if self.zufall.zahl() < 0.55 {
             let wer = self
                 .dorf()
-                .filter(|x| x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot.is_none() && matches!(x.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Sitzen | Haltung::Lachen | Haltung::Zeigen))
+                .filter(|x| {
+                    x.id != 0
+                        && x.id != m.id
+                        && x.drin.is_none()
+                        && x.tot.is_none()
+                        && matches!(x.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Sitzen | Haltung::Lachen | Haltung::Zeigen)
+                })
                 .map(|x| (abstand(x.ort, m.ort), x.ort))
                 .filter(|x| x.0 < 26. && x.0 > 0.4)
                 .min_by(|a, b| a.0.total_cmp(&b.0));
@@ -1321,13 +1335,16 @@ impl Welt {
         let mut stellen: Vec<(u32, Ort, usize)> = vec![];
         for b in self.bauten.iter().filter(|b| b.fertig() && b.betrieb != Betrieb::Steht) {
             let soll = b.art.plan().haende as usize;
+            if soll == 0 {
+                continue;
+            }
             let ist = self.haende(b.id);
             if soll > ist {
-                stellen.push((b.id, b.ort, soll - ist));
+                stellen.push((b.id, b.ort, ist));
             }
         }
         // One hand for every place first, so that nothing stands still altogether.
-        stellen.sort_by_key(|s| self.haende(s.0));
+        stellen.sort_by_key(|s| s.2);
         for (id, ort, _) in stellen {
             let frei = self.dorf().filter(|m| m.tauglich() && m.arbeit.is_none() && !m.fest).count();
             // A few hands must stay free to carry and to build.

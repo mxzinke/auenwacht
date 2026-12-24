@@ -1,8 +1,15 @@
 //! A stand-in for the player, for tests and long runs.
 use regeln::*;
 
+// Only this player builds. Until a house is added, finished or removed, and
+// as long as the borders stay put, the same spiral gives the same answer.
+#[derive(Default)]
+pub struct Suche {
+    stand: (Vec<(u32, bool)>, Vec<bool>),
+    vergebens: [Vec<Art>; 4],
+}
 /// A player without much cleverness, to see whether the numbers hold.
-pub fn spiele(w: &mut Welt) {
+fn spiele(w: &mut Welt, suche: &mut Suche) {
     let offen = w.bauten.iter().filter(|b| !b.fertig()).count();
     // Looks for a place once a minute; that takes long.
     if offen >= 2 || (w.zeit / 20.).round() as u64 % 3 != 0 {
@@ -52,7 +59,17 @@ pub fn spiele(w: &mut Welt) {
         wunsch.push(Vorposten);
     }
     let runde = (w.zeit / 60.) as usize;
+    let stand = (w.bauten.iter().map(|b| (b.id, b.fertig())).collect(), w.land.gebiete.iter().map(|g| g.eigen).collect());
+    if stand != suche.stand {
+        suche.stand = stand;
+        suche.vergebens.iter_mut().for_each(Vec::clear);
+    }
+    let vergebens = &mut suche.vergebens[runde % 4];
     for art in wunsch {
+        if vergebens.contains(&art) {
+            continue;
+        }
+        vergebens.push(art);
         if art.anbau() {
             if let Some(&(ort, dreh)) = w.anbauplaetze(art).first() {
                 if w.befehl(Befehl::Bau { art, ort, dreh }).is_ok() {
@@ -73,8 +90,8 @@ pub fn spiele(w: &mut Welt) {
     }
 }
 /// Everything a player does besides building.
-pub fn regiere(w: &mut Welt) {
-    spiele(w);
+pub fn regiere(w: &mut Welt, suche: &mut Suche) {
+    spiele(w, suche);
     if w.burg_naechstes().is_some_and(|a| a.plan().preis.iter().all(|&(x, n)| w.bestand(x) >= n as u32 / 2)) {
         let _ = w.befehl(Befehl::Burg);
     }

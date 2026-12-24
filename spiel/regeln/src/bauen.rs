@@ -314,8 +314,12 @@ impl Bau {
         })
     }
     pub fn drin(&self, p: Ort, rand: f32) -> bool {
-        let (s, c) = self.dreh.sin_cos();
         let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
+        // Half the diagonal of the largest building, plus the rotated margin.
+        if d[0].abs().max(d[1].abs()) > 19. + 1.5 * rand.max(0.) {
+            return false;
+        }
+        let (s, c) = self.dreh.sin_cos();
         let m = self.art.plan().mass;
         (d[0] * c - d[1] * s).abs() <= m[0] / 2. + rand && (d[0] * s + d[1] * c).abs() <= m[1] / 2. + rand
     }
@@ -616,6 +620,7 @@ impl Welt {
         }
         self.bauten.push(b);
         self.gelaende_neu = true;
+        self.hof_geaendert();
         id
     }
     /// The middle of the thickest wood nearby.

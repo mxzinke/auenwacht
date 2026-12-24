@@ -71,6 +71,7 @@ impl Welt {
                 if id == self.bauten[0].id {
                     return Err(Nein::Gesperrt);
                 }
+                self.hof_geaendert();
                 let anbauten: Vec<u32> = self.bauten.iter().filter(|b| b.an == Some(id) || b.id == id).map(|b| b.id).collect();
                 for a in anbauten {
                     let b = self.bau_mut(a).unwrap();

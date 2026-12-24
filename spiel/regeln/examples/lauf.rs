@@ -4,17 +4,18 @@ use regeln::*;
 #[path = "../tests/hilfe/spieler.rs"]
 mod spieler;
 fn main() {
-    let a: Vec<u64> = std::env::args().skip(1).filter_map(|x| x.parse().ok()).collect();
-    let (tage, saat, leise) = (a.first().copied().unwrap_or(16) as u32, a.get(1).copied().unwrap_or(1), a.get(2).is_some());
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    let (tage, saat, leise) = (a.first().and_then(|x| x.parse().ok()).unwrap_or(16), a.get(1).and_then(|x| x.parse().ok()).unwrap_or(1), a.len() >= 3);
     let mut w = Welt::neu(saat);
     let uhr = std::time::Instant::now();
+    let mut suche = spieler::Suche::default();
     let mut gesehen = 0;
     let mut tag = u32::MAX;
     let (mut mus, mut alle) = (0f32, 0f32);
     while w.tag() < tage {
         w.schritt();
         if (w.zeit * 10.).round() as u64 % 200 == 0 {
-            spieler::regiere(&mut w);
+            spieler::regiere(&mut w, &mut suche);
         }
         if (w.zeit * 10.).round() as u64 % 50 == 0 && w.arbeitszeit() {
             for m in w.dorf().filter(|m| m.tauglich()) {
@@ -31,10 +32,7 @@ fn main() {
             }
         }
         gesehen = w.gemeldet;
-        if let Err(e) = w.bilanz() {
-            println!("BILANZ Tag {} {:.2}: {e}", w.tag(), w.stunde());
-            return;
-        }
+        w.bilanz().unwrap_or_else(|e| panic!("BILANZ Tag {} {:.2}: {e}", w.tag(), w.stunde()));
         if w.tag() != tag && w.stunde() > 21. {
             tag = w.tag();
             let v: Vec<String> = Ware::ALLE.iter().filter(|&&x| w.bestand(x) > 0).map(|&x| format!("{} {}", x.name(), w.bestand(x))).collect();
@@ -62,7 +60,7 @@ fn main() {
                 *warum.entry(format!("{g:?}")).or_default() += x / w.haushalte.len() as f32;
             }
             println!("        Laune {}", warum.iter().map(|(g, x)| format!("{g} {x:+.2}")).collect::<Vec<_>>().join(", "));
-            if a.get(2) == Some(&9) {
+            if a.get(2).is_some_and(|x| x == "9") {
                 for b in w.bauten.iter().filter(|b| b.art.plan().haende > 0 || !b.fertig()) {
                     println!("        {} bei {:.0?} {:?} {:?} drin {:?}", b.art.name(), b.ort, w.lage(b.id), b.betrieb, b.lager.paare().collect::<Vec<_>>());
                 }
