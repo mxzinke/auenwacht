@@ -51,6 +51,9 @@ pub struct Land {
     /// How deep the brooks run, follows from the heights.
     #[serde(skip)]
     pub bach: Vec<u8>,
+    /// Lands of older games keep the brooks their bridges were built over.
+    #[serde(default)]
+    pub bachlauf: u8,
     pub baeume: Vec<Baum>,
     pub gebiete: Vec<Gebiet>,
     /// Which of the valleys this is.
@@ -230,7 +233,7 @@ impl Land {
             }
         }
         let mut land =
-            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0 };
+            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], bachlauf: 1, baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0 };
         land.baeche();
         for j in 0..N {
             for i in 0..N {
@@ -329,17 +332,39 @@ impl Land {
         }
     }
     /// Rain from the heights gathers into shallow brooks. Only the narrow valley under the rock has them.
-    pub(crate) fn baeche(&mut self) {
+    pub fn baeche(&mut self) {
         self.bach.clear();
         self.bach.resize(N * N, 0);
         if self.tal != 2 {
             return;
         }
         let hoehe: Vec<_> = (0..N * N).map(|i| self.y(Land::ort(i))).collect();
+        let bett = |menge: u32, vorher: f32| ((menge as f32 - 34.) * 2.).clamp(0., vorher + 13.).min(172.);
+        if self.bachlauf > 0 {
+            for lauf in self.bachlaeufe(&hoehe) {
+                // Bends instead of corners, and a spring that widens step by step.
+                let n = lauf.len();
+                let weich = |k: usize| {
+                    let r = 5.min(k).min(n - 1 - k);
+                    let q = lauf[k - r..=k + r].iter().map(|&i| Land::ort(i)).fold([0., 0.], |a, p| [a[0] + p[0], a[1] + p[1]]);
+                    q.map(|x| x / (2 * r + 1) as f32)
+                };
+                for k in 0..n - 1 {
+                    let (a, b) = (weich(k), weich(k + 1));
+                    for t in 0..4 {
+                        let t = t as f32 / 4.;
+                        if let Some(f) = Land::feld([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]) {
+                            self.bach[f] = self.bach[f].max((30. + 4. * k as f32).min(172.) as u8);
+                        }
+                    }
+                }
+            }
+            return;
+        }
         let mut ordnung: Vec<_> = (0..N * N).collect();
         ordnung.sort_unstable_by(|&a, &b| hoehe[b].total_cmp(&hoehe[a]));
         let mut wasser = vec![0u32; N * N];
-        let mut bett = vec![0f32; N * N];
+        let mut breit = vec![0f32; N * N];
         for i in ordnung {
             if i < N || i >= N * N - N || i % N == 0 || i % N == N - 1 || hoehe[i] < 1.1 {
                 continue;
@@ -350,16 +375,102 @@ impl Land {
             if wasser[i] == 0 {
                 continue;
             }
-            let nachbarn = [i - N - 1, i - N, i - N + 1, i - 1, i + 1, i + N - 1, i + N, i + N + 1];
-            let j = nachbarn.into_iter().min_by(|&a, &b| hoehe[a].total_cmp(&hoehe[b])).unwrap();
-            // A spring widens step by step, no brook begins at full breadth.
-            bett[i] = ((wasser[i] as f32 - 34.) * 2.).clamp(0., bett[i] + 13.).min(172.);
+            let j = Self::nachbarn(i).into_iter().min_by(|&a, &b| hoehe[a].total_cmp(&hoehe[b])).unwrap();
+            breit[i] = bett(wasser[i], breit[i]);
             if hoehe[j] < hoehe[i] {
                 wasser[j] += wasser[i];
-                bett[j] = bett[j].max(bett[i]);
+                breit[j] = breit[j].max(breit[i]);
             }
-            self.bach[i] = bett[i] as u8;
+            self.bach[i] = breit[i] as u8;
         }
+    }
+    fn nachbarn(i: usize) -> [usize; 8] {
+        [i - N - 1, i - N, i - N + 1, i - 1, i + 1, i + N - 1, i + N, i + N + 1]
+    }
+    /// Water does not run in straight lines, and two brooks side by side find together: each gets a hollow that draws in what runs beside it. From the springs to the lake or into an earlier one.
+    fn bachlaeufe(&self, echt: &[f32]) -> Vec<Vec<usize>> {
+        let mut hoehe: Vec<f32> = echt
+            .iter()
+            .enumerate()
+            .map(|(i, h)| {
+                let [x, y] = Land::ort(i);
+                // Not over the hill where the castle and its village stand.
+                h + 1.3 * rauschen(x / 11., y / 11., 7701) + 0.4 * rauschen(x / 4., y / 4., 7702) + 6. * (1. - stufe(20., 46., abstand([x, y], [BURG[0], BURG[1] + 22.])))
+            })
+            .collect();
+        let mut nah = vec![false; N * N];
+        let mut alle: Vec<Vec<usize>> = vec![];
+        for _ in 0..4 {
+            let (ordnung, menge, wohin) = Self::abfluss(&hoehe, echt);
+            // The strongest that comes down to the lake, or into the hollow of another.
+            let muendet = |i: usize| !nah[i] && echt[i] >= 1.1 && (nah[wohin[i]] || echt[wohin[i]] < 1.1);
+            let Some(ende) = ordnung.iter().copied().filter(|&i| muendet(i) && menge[i] > 260).max_by_key(|&i| (menge[i], i)) else { break };
+            let mut lauf = vec![ende];
+            let mut i = ende;
+            while let Some(h) = Self::nachbarn(i).into_iter().filter(|&h| wohin[h] == i && menge[h] > 90).max_by_key(|&h| (menge[h], h)) {
+                lauf.push(h);
+                i = h;
+            }
+            lauf.reverse();
+            // On to the water, along the earlier brook if there is one.
+            let mut i = ende;
+            while echt[i] >= 0.2 && wohin[i] != i {
+                i = wohin[i];
+                lauf.push(i);
+            }
+            if lauf.len() < 24 {
+                break;
+            }
+            let mut tief = vec![0f32; N * N];
+            for &i in &lauf {
+                let (x, y) = ((i % N) as i32, (i / N) as i32);
+                for (dx, dy) in (-10..=10).flat_map(|a| (-10..=10).map(move |b| (a, b))) {
+                    if (0..N as i32).contains(&(x + dx)) && (0..N as i32).contains(&(y + dy)) {
+                        let k = ((y + dy) * N as i32 + x + dx) as usize;
+                        let r = (dx as f32).hypot(dy as f32);
+                        tief[k] = tief[k].max(3.6 * (1. - stufe(0., 10., r)));
+                        nah[k] |= r < 10.;
+                    }
+                }
+            }
+            hoehe.iter_mut().zip(&tief).for_each(|(h, t)| *h -= t);
+            alle.push(lauf);
+        }
+        alle
+    }
+    /// Where the rain of every field runs to, from the springs down: flooded from the lakes and the rim upwards, so that no brook ends in a hollow.
+    fn abfluss(hoehe: &[f32], echt: &[f32]) -> (Vec<usize>, Vec<u32>, Vec<usize>) {
+        use std::cmp::Reverse;
+        let stufe = |h: f32| (h * 1000.) as i64;
+        let (mut wohin, mut ordnung) = (vec![usize::MAX; N * N], vec![]);
+        let mut rand = std::collections::BinaryHeap::new();
+        let innen = |i: usize| [i % N, i / N].iter().all(|k| (6..N - 6).contains(k));
+        for i in 0..N * N {
+            if !innen(i) || echt[i] < 1.1 {
+                wohin[i] = i;
+                rand.push(Reverse((stufe(hoehe[i]), i)));
+            }
+        }
+        while let Some(Reverse((h, i))) = rand.pop() {
+            if wohin[i] != i {
+                ordnung.push(i);
+            }
+            if !innen(i) {
+                continue;
+            }
+            for j in Self::nachbarn(i) {
+                if wohin[j] == usize::MAX {
+                    wohin[j] = i;
+                    rand.push(Reverse((h.max(stufe(hoehe[j])), j)));
+                }
+            }
+        }
+        ordnung.reverse();
+        let mut menge: Vec<u32> = (0..N * N).map(|i| (echt[i] > 9. && wohin[i] != i) as u32).collect();
+        for &i in &ordnung {
+            menge[wohin[i]] += menge[i];
+        }
+        (ordnung, menge, wohin)
     }
     /// Once a day grass comes back, saplings grow, stumps rot and seed anew.
     pub fn ein_tag(&mut self, z: &mut Zufall, bauten: &[crate::Bau]) {
