@@ -340,7 +340,7 @@ mod tests {
                                 assert!(f > 0. && f <= 1.);
                                 assert_eq!(f, n.folge[e[0] as usize]);
                                 if matches!(n.stoff, Ziegel | Schindel | Stroh) {
-                                    assert!(f >= 0.72);
+                                    assert!(f >= 0.72, "{art:?} {:?} {f} {a:?}", n.stoff);
                                 }
                                 ende = ende.max(f);
                             }
