@@ -4,7 +4,35 @@
 
 ## Worum es geht
 
-Aus einem Weiler mit 24 Leuten wird in drei bis vier Spieljahren ein Ort mit Stadtrecht. **Ziel der ersten Version:** 120 Bewohner, drei Viertel der Haushalte froh, ein Winter ohne Mangel. Danach spielt man weiter.
+Aus einem Weiler mit 24 Leuten wird über viele Spieltage eine Stadt. Man baut, sieht zu, behebt Mängel und wächst. **Es gibt kein Spielende und keine Pflichtaufgabe.** Dafür trägt der Ort einen Rang: Weiler, Hofdorf, Dorf, Marktflecken, Stadt. Jeder neue Rang wird im Dorf gefeiert und bringt neue Leute mit neuen Gewerken. Das Stadtrecht mit 120 Leuten ist der höchste Rang, danach geht es weiter.
+
+So machen es auch andere: Farthest Frontier hat [vier Ortsstufen](https://store.steampowered.com/app/1044720/Farthest_Frontier/), Cities: Skylines schaltet über [Meilensteine](https://segmentnext.com/cities-skylines-milestones-guide-how-to-unlock-buildings-services-zoning-roads) frei, Manor Lords hat sieben Ortsstufen und stellt das [Siegziel zur Wahl](https://www.gameleap.com/articles/manor-lords-all-victory-conditions-how-to-win). Eine Warnung kommt aus dem [Test von PC Gamer zu Farthest Frontier](https://www.pcgamer.com/games/city-builder/farthest-frontier-review): Alles jenseits der Grundversorgung hängt dort an Meilensteinen wie der Einwohnerzahl, und das kann dauern. Bei uns zählt deshalb für jeden Rang auch, wie es den Leuten geht, nicht nur ihre Zahl.
+
+## Nichts wird gezaubert
+
+Diese Regel geht allen anderen vor.
+
+- **Jede Ware ist immer an genau einem Ort:** im Wald, auf einer Schulter, auf einem Karren, im Regal, im Bau. Sie springt nie.
+- **Jeder Transport ist eine Person mit einem Weg.** Sie hebt auf, trägt, setzt ab und braucht dafür die Zeit, die man sieht.
+- **Ein Haus wächst aus dem, was angekommen ist:** abstecken, Grube, Schwellen, Ständer, Gefache, Dachstuhl, Dach. Liegen erst vier von acht Brettern da, steht das halbe Gerüst und die Bauleute warten sichtbar.
+- **Abreißen geht genauso rückwärts.** Das Holz wird weggetragen.
+- **Auch Taler, Essen und Werkzeug werden gebracht.** Ein Haushalt holt sein Brot selbst.
+- Zahlen in der Oberfläche zählen nur, was wirklich irgendwo liegt. Ein Klick auf die Zahl zeigt, wo.
+
+## Der Einstieg
+
+**Immer nur eine neue Sache.** Das Nächste kommt erst, wenn das Vorige im Dorf funktioniert. Im Baumenü steht nur, was man schon bauen kann, keine ausgegrauten Reihen. Neues bringt immer eine Person mit einem Wunsch, kein Fenster.
+
+| Wann | Was geschieht | Neu für den Spieler |
+|---|---|---|
+| Tag 1, morgens | Sechs Familien, eine Burg, ein Lager. Das Brennholz geht zur Neige | Umsehen, Forsthütte mit Holzfäller bauen |
+| Tag 1, tagsüber | Der erste Stamm kommt auf der Schulter ins Lager | Waren haben Wege |
+| Tag 1, abends | Eine Bewohnerin wartet am Burgtor | die Abendrunde, ein Versprechen |
+| Tag 2 | Für das versprochene Dach fehlen Bretter | Säger als erster Anbau |
+| Tag 3 | Der Vorrat an Essen wird knapp | Uferhaus mit Fischer |
+| Tag 4 | Ein Krämer kommt, mit ihm eine Familie ohne Dach | Wohnhaus, erster Tausch, Zuzug |
+
+Mehr kommt in der ersten Stunde nicht. Wendelin hilft mit einem Satz und einem Fingerzeig ins Dorf. Wer sich auskennt, schickt ihn mit einem Klick weg.
 
 ## Zeit
 
@@ -14,10 +42,17 @@ Aus einem Weiler mit 24 Leuten wird in drei bis vier Spieljahren ein Ort mit Sta
 | Jahreszeit | 4 Tage, 72 min | ein Markttag, ein neuer Wunsch, ein Vorfall |
 | Jahr | 16 Tage, 288 min | Saat, Ernte, Jahrmarkt, Winter |
 
-- Drei Stufen: einfach, doppelt, vierfach. Ein Klick auf den Mond lässt die Nacht in 30 bis 50 Sekunden vergehen. Bei Dieben hält sie an.
-- Mit doppeltem Tempo und Nachtsprung dauert ein Jahr rund 90 Minuten.
-- **Abendrunde:** In der Dämmerung stehen bis zu drei Bewohner am Burgtor und wollen etwas. Einem verspricht man es für morgen. Das gibt dem nächsten Tag eine Aufgabe und den Leuten ihren Auftritt.
-- **Nachts** sieht man dem Dorf an, wie es ihm geht: Ein Schornstein ohne Rauch heißt kalt, ein dunkles Fenster heißt leer. Planen geht auch nachts.
+- Tag und Nacht laufen immer von allein weiter, niemand überspringt sie. Man kann die Zeit nur **ein wenig beschleunigen**: normal, anderthalbfach, doppelt. Dazu gibt es eine Pause.
+- **Die Nacht braucht deshalb eigenen Inhalt.** Die längste Winternacht dauert zehn Minuten, bei doppelter Zeit fünf.
+
+| Nachts | Was man sieht | Was man tun kann |
+|---|---|---|
+| Dämmerung | Heimweg, Lichter gehen an, bis zu drei Bewohner stehen am Burgtor | einem etwas für morgen versprechen |
+| Abend | Taverne, Gespräche, Musik | zuhören: Hier erfährt man, was fehlt und wer streitet |
+| Tiefe Nacht | Nachtwächter mit Laterne, Diebe an dunklen Wegen, Meiler und Ofen glühen | den Wächter schicken, Bauplätze für morgen abstecken, Aufträge ordnen |
+| Vor Sonnenaufgang | Der Bäcker heizt an, der Fischer rudert hinaus | sehen, ob beide genug Holz und Netze haben |
+
+Ein Schornstein ohne Rauch heißt kalt, ein dunkles Fenster heißt leer.
 
 ## Waren
 
@@ -37,14 +72,14 @@ Jede Ware unterscheidet sich in dem, was man für sie tun muss, nicht nur im Nam
 | Salzfisch | Salzerei | Wintervorrat, Ausfuhr | Salz macht Fisch haltbar | Fass mit Flosse |
 | Bier | Braukeller | Geselligkeit | frisst Brotkorn, braucht Karren | Fass mit Schaum |
 | Wolle | Weide | Ausfuhr | nur im Frühling, leicht und wertvoll | weißer Ballen |
-| Eisen | Händler, später Mine | Werkzeug, Waffen | klein und teuer | dunkle Barren |
+| Eisen | Händler, später Stollen | Werkzeug, Waffen | klein und teuer | dunkle Barren |
 | Werkzeug | Schmiede | Häuser, Betriebe | nutzt sich ab, ohne geht es langsam | Bund mit Stielen |
 | Waffen | Schmiede | Wache | kosten dasselbe Eisen wie Werkzeug | Spieß und Schild |
 | Salz | nur Händler | Salzfisch | wenig bewirkt viel | blauer Sack |
 | Tuch | nur Händler | Wunsch ab 60 Leuten | hält zwei Winter, halbiert das Heizen | rote Rolle, danach bunte Kleider |
 | Wein | nur Händler | Fest | Luxus, Lieblingsbeute der Diebe | Fässchen mit Kranz |
 
-Im fertigen Spiel kommen dazu: Erz, Kohle, Quader, Fleisch, Häute, Schuhe, Honig, Hopfen.
+Mehr kommen im fertigen Spiel dazu, siehe Warenketten.
 
 **Weggelassen, weil es nur Buchhaltung wäre:** Gewicht in Kilo, Qualitätsstufen, Haltbarkeit in Prozent.
 
@@ -60,30 +95,79 @@ Annahmen: vier Köpfe je Haushalt, 60 % arbeiten. Ein Haushalt isst am Tag eine 
 | Fisch im Jahr | 32 | 1 Fischer: 48 | 120 | 3 Fischer: 144 |
 | Stämme je Tag | 4,4 | 1 Holzfäller: 6 | 10,1 | 2 Holzfäller: 12 |
 | Stein je Tag | 3 | 2 Leute: 3,3 | 4,5 | 3 Leute: 5 |
-| Eisen im Jahr | 8 | Handel | 30 | Handel oder Mine |
+| Eisen im Jahr | 8 | Handel | 30 | Handel oder Stollen |
 
 Bei 30 Leuten sind alle 18 Arbeitskräfte gebunden, bei 120 sind es 67 von 72. **Hände sind knapp, und das ist gewollt:** Jeder neue Betrieb fehlt woanders.
 
+### Warenketten, die sich verzweigen
+
+Die Metalle zeigen, wie alle Ketten im fertigen Spiel gebaut sein sollen:
+
+| Aus dem Boden | Mit | wird | und daraus |
+|---|---|---|---|
+| Eisenerz | Holzkohle | Eisen | Werkzeug, Nägel, Pflugschar, Waffen |
+| Kupfererz | Holzkohle | Kupfer | Kessel, Dachrinnen, die beiden nächsten Zeilen |
+| Zinnerz | Kupfer | **Bronze** | Glocken, Töpfe, Lager für die Mühle |
+| Galmei (Zinkerz) | Kupfer | **Messing** | Marktwaage, Leuchter, Beschläge |
+| Silbererz, selten | Holzkohle | Silber | eigene Münzen, Schmuck |
+| Gold, sehr selten | | Gold | Kelch, Krone, ein großes Geschenk |
+| Steinkohle | | | heizt Schmiede und Häuser und spart Brennholz |
+
+Messing entstand damals [aus Kupfer und Galmei](https://opac.geologie.ac.at/ais312/dokumente/Carinthia_II_112_0161_0188.pdf). Zink als eigenes Metall lassen wir deshalb weg.
+
+Vier Regeln machen daraus ein Spiel:
+
+1. **Jeder Rohstoff hat mindestens zwei Verwendungen.** Kupfer geht in die Glocke oder in die Waage, nicht in beides.
+2. **Ketten treffen sich wieder.** Der Schmelzofen braucht Holzkohle vom Köhler und einen Blasebalg aus Leder.
+3. **Was übrig bleibt, ist etwas wert.** Rinde wird Gerberlohe, Kleie und Treber füttern Schweine.
+4. **Das Ende der Kette sieht oder hört man im Dorf.** Die Glocke läutet zum Markt, Messingleuchter machen die Taverne hell, Bronze lässt die Mühle leichter laufen.
+
+Dieselben Regeln, übertragen:
+
+| Kette | Weg |
+|---|---|
+| Leder | Haut + Eichenrinde + Wasser → Leder → Schuhe (schnellere Träger), Riemen, Blasebalg |
+| Tuch | Wolle → Garn → Tuch + Färberpflanze → buntes Tuch → Kleider, Marktzelte |
+| Licht | Bienenstock → Honig und Wachs → Kerzen → Arbeit am Winterabend |
+| Lehm | Lehm + Brennholz → Töpfe (Vorrat hält länger) oder Ziegel (Dächer, die nicht brennen) |
+| Schwein | Kleie, Treber, Eicheln → Schwein → Fleisch, Haut, Schmalz |
+
+Je Dorf ist nie alles möglich. Was der Boden nicht hergibt, kommt vom Händler oder aus neuem Land.
+
+## Was im Boden liegt
+
+- **Jede Mine ist anders.** In manchen Bergen liegt Eisen, in anderen nur Kohle. Kupfer, Zinn und Galmei liegen verstreut, Silber und Gold sind selten. Es gibt einen Stollen als Gebäude, und der Berg bestimmt, was herauskommt.
+- **Man sieht es, bevor man baut.** Wie in Cities: Skylines färbt sich das Land ein, sobald man die Berghütte in der Hand hat oder auf „Was liegt hier?“ klickt. Dasselbe gilt für guten Ackerboden, Lehm, Fisch, Wild und alten Wald.
+- **Zuerst ist es nur eine Vermutung:** vielleicht, wahrscheinlich, sicher. Ein Schürfer geht hin, gräbt einen Tag und bringt Gewissheit.
+- **Die Landschaft verrät es schon vorher.** Rostrotes Wasser heißt Eisen, grüner Stein Kupfer, schwarze Erde Kohle, Glitzern im Bach Gold oder Silber.
+- **Neues Land hat einen Steckbrief.** Bevor man es kauft, besiedelt oder erobert, sieht man seine wahrscheinlichen Schätze. Das ist der Grund, warum man es haben will.
+- **Keine Sackgasse:** Jedes Starttal hat Stein und eine kleine Ader Eisen oder Kohle. Alles andere führt auch ein Händler, nur teurer.
+
 ## Gebäude
 
-Wenige Grundhäuser haben je drei Plätze für Anbauten, wie in Siedler 7. An der Forsthütte hängen Holzfäller, Förster und Säger. So sieht man die Arbeit im Freien, und jeder Platz ist eine Entscheidung. Teuer sind nicht die Häuser, sondern die Bewegungen: Die erste Version braucht rund 20 Arbeitsabläufe in der Qualität aus Etappe 3.
+Wenige Grundhäuser haben je drei Plätze für Anbauten, wie in Siedler 7. An der Forsthütte hängen Holzfäller, Förster und Säger. So sieht man die Arbeit im Freien, und jeder Platz ist eine Entscheidung. Teuer sind nicht die Häuser, sondern die Bewegungen: Die 28 Bauten der ersten Version brauchen rund 20 Arbeitsabläufe in der Qualität aus Etappe 3.
 
-| | Grundhäuser | Anbauten | Zusammen |
-|---|---|---|---|
-| Erste Version | 12 | 16 | 28 |
-| Fertiges Spiel | 17 | 30 | 47 |
+**Wir fangen mit acht Bauten an.** Jedes Paket ist für sich spielbar, und das nächste beginnt erst, wenn das vorige Spaß macht.
 
-Mauer, Tor und Wege zählen extra. Niemand sieht am Anfang alle. Ist eine Stufe erreicht, kommen mit dem nächsten Markt Meister ins Dorf und bitten um einen Platz.
+| Paket | Grundhäuser | Anbauten | Bauten bisher | Waren bisher |
+|---|---|---|---|---|
+| **A Weiler** | Burg, Lager, Wohnhaus mit Garten, Forsthütte, Uferhaus | Holzfäller, Säger, Fischer | **8** | 5: Stamm, Brennholz, Bretter, Fisch, Kohl |
+| **B Hofdorf** | Bauernhof, Berghütte, Mühle, Handwerkerhaus, Marktplatz | Förster, Acker, Steinbruch, Backstube, Schmiede | **18** | 11: dazu Korn, Mehl, Brot, Stein, Eisen, Werkzeug |
+| **C Dorf und Marktflecken** | Taverne, Wachturm | Salzerei, Karrenschuppen, Braukeller, Weide, Ochsenstall, Keller, Gästekammer, Stollen | **28** | 18: dazu Salz, Salzfisch, Bier, Wolle, Tuch, Wein, Waffen |
+| **D Erz und Feuer**, nach der ersten Version | keine | Köhler, Schmelzhütte, Gießer, Goldschmied | 32 | die Metalle von oben |
+| **E Handwerk und Stadt**, nach der ersten Version | Bürgerhaus, Kaufmannshof, Badehaus, Rathaus, Kapelle | Jäger, Schweinekoben, Metzger, Hopfengarten, Zeidler, Weber, Gerber, Schuster, Stellmacher, Steinmetz, Waffenschmied, Fuhrhof | 49 | Leder, Tuch, Licht, Schwein |
 
-| Stufe | Erreicht durch | Grundhäuser | Anbauten |
-|---|---|---|---|
-| 1 Weiler | Start mit 24 Leuten | Burg, Lager, Wohnhaus mit Garten, Forsthütte, Uferhaus, Bauernhof, Berghütte | Holzfäller, Förster, Säger, Fischer, Acker, Steinbruch |
-| 2 Hofdorf | erster Markttag, alle satt und warm | Mühle, Handwerkerhaus, Marktplatz | Backstube, Schmiede, Salzerei, Karrenschuppen |
-| 3 Dorf | 40 Leute | Taverne | Braukeller, Weide, Ochsenstall, Keller |
-| 4 Marktflecken | 60 Leute | Wachturm | Gästekammer, Eisenmine (nur auf neuem Land) |
-| 5 Stadt, fertiges Spiel | 120 Leute und Stadtrecht | Bürgerhaus, Kaufmannshof, Badehaus, Rathaus, Kapelle | Steinmetz, Köhler, Schmelzofen, Waffenschmied, Fuhrhof |
+Mauer, Tor und Wege zählen extra. Solange nur Paket A steht, baut man allein aus Holz. In Paket C liefert der Stollen Eisen aus einem kleinen Ofen oder Kohle, je nach Berg.
 
-Ebenfalls erst im fertigen Spiel, in früheren Stufen: Jäger, Schweinekoben, Metzger, Hopfengarten, Zeidler, Weber, Gerber, Schuster, Stellmacher.
+Im Spiel schaltet der Rang des Ortes frei, und auch innerhalb eines Rangs kommt immer nur ein Meister auf einmal und bittet um einen Platz:
+
+| Rang | Erreicht durch |
+|---|---|
+| Weiler | Start mit 24 Leuten |
+| Hofdorf | alle satt, warm und unter Dach |
+| Dorf | 40 Leute, die Hälfte der Haushalte froh |
+| Marktflecken | 60 Leute, ein Winter ohne Mangel |
+| Stadt | 120 Leute, drei Viertel der Haushalte froh |
 
 ## Markt und Händler
 
@@ -101,7 +185,7 @@ Der Herbstmarkt ist der **Jahrmarkt zu Martini**: Alle Händler kommen, Preise �
 - **Tuchhändlerin:** bringt Tuch und Wein, will Wolle und Salzfisch. Bemitleidet laut die Kleidung im Dorf.
 - **Kornhändler:** kauft und verkauft Korn, nimmt auch Werkzeug. Jammert über jeden Preis, auch über seinen eigenen.
 
-Vor dem ersten Markt, am zweiten Tag, kommt schon ein **Krämer** mit festen Tauschpreisen.
+Solange es keinen Marktplatz gibt, kommt am vierten Tag ein **Krämer** mit festen Tauschpreisen ans Burgtor.
 
 **Beispiel:** Jahrmarkt, 16 Haushalte, sechs davon ohne Tuch. In der Truhe liegen 10 Taler. 12 Bretter (32) und 5 Wolle (30) bringen sie auf 72. Weg gehen 3 Salz (12), 3 Eisen (18) und 5 Tuch (40), 2 Taler bleiben. Ein Haus friert. Wer nur 2 Eisen nimmt, kann alle sechs einkleiden, dafür wird im Winter das Werkzeug knapp.
 
@@ -116,4 +200,4 @@ Vor dem ersten Markt, am zweiten Tag, kommt schon ein **Krämer** mit festen Tau
 
 ## Nicht in der ersten Version
 
-Kupfer, Silber, Pulver, Weinbau, Zünfte, Steuern, Feuer, das sich ausbreitet, Krankheiten, Wetter mit Folgen, mehrere Gegner, Altern und Erbfolge.
+Die Pakete D und E, Pulver, Weinbau, Zünfte, Steuern, Feuer, das sich ausbreitet, Krankheiten, Wetter mit Folgen, mehrere Gegner, Altern und Erbfolge.

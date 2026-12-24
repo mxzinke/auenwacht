@@ -16,6 +16,7 @@ Auenwacht 0.6 läuft und kann viel, macht aber noch keinen Spaß: Es ruckelt auf
 Diese Punkte prüft jede Etappe für alles, was in ihr neu dazukommt. Fehlt einer, ist die Etappe nicht fertig.
 
 - [ ] **Bewegungen:** Jede verwendete Bewegung wurde einzeln aus der Nähe geprüft, als Film und Bild für Bild: Gewicht, Griff, Füße, Werkzeug, Wirkung, Übergang. Vorbild ist, wie Menschen und Tiere es wirklich tun. Eine Liste im Repo nennt jede Bewegung, wo sie vorkommt und wann sie bestanden hat. Was dort fehlt, kommt nicht ins Spiel
+- [ ] **Nichts wird gezaubert:** Jede Ware liegt immer an genau einem Ort, und jeder Transport ist eine Person oder ein Tier mit sichtbarem Weg und passender Zeit. Häuser wachsen nur aus dem, was angekommen ist. Eine Prüfung zählt mit: Keine Ware springt, keine entsteht oder verschwindet ohne Arbeit
 - [ ] **Look:** leicht gezeichnet wie in Siedler, mit Charme, aber viel höher aufgelöst. Kein Hyperrealismus, kein Plastik. Geprüft wird jede neue Sache neben denselben drei Musterbildern
 - [ ] **Farben, Licht, Teilchen:** Rauch, Funken, Staub, Laub, Regen und Licht sehen aus der Nähe und von weitem so gut aus wie in den besten Aufbauspielen auf Steam. Verglichen wird Bild neben Bild
 - [ ] **Grafikchip:** Das Spiel nutzt Metal auf dem Mac und Vulkan unter Linux direkt. Was der Chip besser kann (viele gleiche Dinge zeichnen, Aussortieren, Teilchen, Verformen der Figuren), macht der Chip
@@ -81,15 +82,15 @@ Schafft es keine der beiden, wird die Szene verkleinert oder der Plan geändert,
 - [ ] Ein Neuling verschiebt, dreht, wählt und baut in fünf Minuten ohne Erklärung von außen
 - [ ] Morgen, Mittag, Abend und Nacht sind auf einem Bild sofort zu unterscheiden, und nachts bleibt alles lesbar
 - [ ] Kalender und Sonne gehen gleich. Ein Tag dauert 18 Minuten, davon je nach Jahreszeit 6 bis 10 Minuten Nacht. Eine Jahreszeit hat vier Tage, ein Jahr knapp fünf Stunden (heute: ein Kalendertag 2,6 Sekunden, ein Jahr 16 Minuten)
-- [ ] Pause und zwei schnellere Stufen (doppelt, vierfach), umschaltbar mit einem Klick
-- [ ] Vorschlag: Ein Klick auf den Mond lässt die Nacht in höchstens 50 Sekunden vergehen
+- [ ] Tag und Nacht laufen immer von allein. Beschleunigen geht nur wenig: normal, anderthalbfach, doppelt, dazu Pause
 
 ## Etappe 3: Ein Hof, der lebt
 
-Ein kleiner Ausschnitt in der Qualität, die später das ganze Spiel hat: Bauer, Holzfäller, Trägerin, Kind, Ochse, Hühner, Hund, ein Bauernhof, ein Forsthaus, zwei Wohnhäuser.
+Ein kleiner Ausschnitt in der Qualität, die später das ganze Spiel hat, und zugleich das kleinste Paket A aus dem [Spielkonzept](SPIELKONZEPT.md#gebäude): Holzfäller, Säger, Fischer, Trägerin, Bauleute, Kind, Hühner, Hund, dazu Burg, Lager, Wohnhäuser, Forsthütte und Uferhaus.
 
 - [ ] Jeder Bewohner hat einen ganzen Tag: aufstehen, Weg, Arbeit, Essen, Schwatz, Heimweg, Schlaf
-- [ ] Holz und Korn sind von der Quelle bis ins Lager durchgehend zu sehen
+- [ ] Holz und Fisch sind von der Quelle bis ins Haus durchgehend zu sehen
+- [ ] Ein Wohnhaus entsteht vom Abstecken bis zum Dach Teil für Teil, aus Brettern und Stämmen, die Leute sichtbar bringen. Fehlt Holz, ruht der Bau
 - [ ] Jede Arbeit hat Anfang, Schwung, Wirkung und Ende. Der Baum fällt dort, wo die Axt trifft
 - [ ] Füße rutschen beim Gehen höchstens 2 cm, Hände liegen am Griff, niemand läuft durch Leute, Tiere oder Dinge
 - [ ] Übergänge zwischen Bewegungen springen nicht
@@ -108,17 +109,17 @@ Ein kleiner Ausschnitt in der Qualität, die später das ganze Spiel hat: Bauer,
 
 ## Etappe 5: Das Dorf wirtschaftet
 
-Vorschlag: 28 Bauten in der ersten Version, 12 Grundhäuser und 16 Anbauten, im fertigen Spiel 47. In dieser Etappe entstehen die Stufen 1 bis 3 aus dem [Spielkonzept](SPIELKONZEPT.md#gebäude), nacheinander und jeweils spielbar. Marktplatz, Weide und Gästekammer folgen in Etappe 6, Wachturm und Eisenmine in Etappe 7.
+Es bleibt klein: Zuerst wird Paket A mit acht Bauten zum Spiel, dann kommt Paket B dazu, noch ohne Marktplatz. Danach sind es 17 Bauten. Der Rest folgt in den Etappen 6 und 7, bis die erste Version 28 hat (siehe [Spielkonzept](SPIELKONZEPT.md#gebäude)).
 
+- [ ] Paket A macht für sich allein eine Stunde Spaß. Erst danach beginnt Paket B
 - [ ] Alle Betriebe haben die Qualität aus Etappe 3
 - [ ] Jede Ware verlangt etwas anderes vom Spieler: Haltbarkeit, Platz, Last oder Jahreszeit. Man erkennt sie ohne Text
 - [ ] Hände sind knapp: Ein neuer Betrieb lässt sichtbar woanders jemanden fehlen. Umbesetzen geht in zwei Klicks
-- [ ] Ein Betrieb in 150 m Entfernung stockt sichtbar, ein Karren behebt es
-- [ ] Ein Krämer am Burgtor tauscht zu festen Preisen, damit Eisen und Salz schon vor dem Markt ins Dorf kommen
+- [ ] Ein Krämer am Burgtor tauscht zu festen Preisen, damit Eisen schon vor dem Markt ins Dorf kommt
 - [ ] Abends wollen bis zu drei Bewohner etwas am Burgtor, und das Versprechen wird zur Aufgabe des nächsten Tages
-- [ ] In zwei Stunden Spiel vergehen nie mehr als drei Minuten ohne sinnvolle Entscheidung
-- [ ] Vorschlag: Ziel ist das Stadtrecht mit 120 Leuten, drei Vierteln froher Haushalte und einem Winter ohne Mangel, erreichbar in drei bis vier Spieljahren
-- [ ] Jeder Haushalt braucht Essen, Wärme, Werkzeug und Geselligkeit. Was fehlt, sieht man am Haus und an den Leuten
+- [ ] In zwei Stunden Spiel vergehen nie mehr als drei Minuten ohne sinnvolle Entscheidung, auch nachts nicht
+- [ ] Der Ort steigt im Rang vom Weiler bis zur Stadt. Jeder Rang wird im Dorf gefeiert, es gibt kein Spielende und keine Pflicht
+- [ ] Jeder Haushalt braucht Essen, Wärme und Dach, mit Paket B auch Werkzeug. Was fehlt, sieht man am Haus und an den Leuten
 - [ ] Zufriedenheit wirkt nachvollziehbar: Zuzug, Arbeitslust, Wegzug. Ein Klick auf den Bewohner nennt die Gründe
 - [ ] Mit dem Wachsen kommen neue Wünsche, nicht nur mehr vom selben
 - [ ] Jeder Engpass ist im Dorf zu sehen, bevor er in einer Zahl steht
@@ -130,6 +131,10 @@ Vorschlag: 28 Bauten in der ersten Version, 12 Grundhäuser und 16 Anbauten, im 
 
 ## Etappe 6: Markt und Händler
 
+Neu dazu kommen der Marktplatz und aus Paket C Taverne, Salzerei, Karrenschuppen, Braukeller, Weide, Ochsenstall, Keller und Gästekammer.
+
+- [ ] Ein Betrieb in 150 m Entfernung stockt sichtbar, ein Karren behebt es
+- [ ] Bier und Taverne bringen Geselligkeit, und nachts ist dort etwas los
 - [ ] Alle vier Tage ist Wochenmarkt. Stände werden aufgebaut, Bewohner kaufen ein, abends ist der Platz leer
 - [ ] Auf dem Markt verkaufen auch die eigenen Leute: Höfe und Werkstätten bringen, was sie übrig haben
 - [ ] Der Herbstmarkt ist ein großer Jahrmarkt mit allen Händlern und einem Fest
@@ -140,7 +145,12 @@ Vorschlag: 28 Bauten in der ersten Version, 12 Grundhäuser und 16 Anbauten, im 
 
 ## Etappe 7: Mehr Land und seine Gefahren
 
+Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
+
 - [ ] Neues Land bringt, was vorher fehlte: Wald, Erz, guten Boden oder eine Handelsstraße
+- [ ] Das Land zeigt eingefärbt, was darin liegt: vielleicht, wahrscheinlich oder sicher. Ein Schürfer bringt Gewissheit
+- [ ] Jede Mine ist anders: In manchen liegt Eisen, in anderen nur Kohle. Die Landschaft gibt sichtbare Hinweise darauf
+- [ ] Vor dem Kauf, Besiedeln oder Erobern sieht man, was ein Stück Land wahrscheinlich hergibt
 - [ ] Um Land kann man handeln, es besiedeln oder darum kämpfen
 - [ ] Diebe und Räuber kommen aus Gründen, die man sieht: volle Lager, dunkle Wege, keine Wache
 - [ ] Mauer, Tor und Turm sind mit der Maus schnell gezogen und schließen immer sauber
@@ -154,7 +164,9 @@ Vorschlag: 28 Bauten in der ersten Version, 12 Grundhäuser und 16 Anbauten, im 
 ## Etappe 8: Die erste Stunde
 
 - [ ] Vom Start bis zum ersten Markttag führt ein roter Faden, ohne Textwände
-- [ ] Der erste Tausch mit dem Krämer passiert vor Minute 35
+- [ ] Immer kommt nur eine neue Sache dazu, und erst dann, wenn die vorige im Dorf funktioniert. In der ersten Stunde sind es höchstens fünf Bauten
+- [ ] Das Baumenü zeigt nur, was man schon bauen kann
+- [ ] Neues bringt immer eine Person mit einem Wunsch, nie ein Fenster mit Text. Wer sich auskennt, schickt den Helfer weg
 - [ ] Ein Neuling ohne Vorwissen bringt das Dorf bis zur ersten Ernte
 - [ ] Alle Gespräche sind als Text da. Vertont sind höchstens der Vogt und ein paar wichtige Stellen
 - [ ] Der Auftraggeber und zwei weitere Leute spielen eine Stunde und wollen danach weiterspielen
@@ -169,6 +181,8 @@ Vorschlag: 28 Bauten in der ersten Version, 12 Grundhäuser und 16 Anbauten, im 
 - **Geht:** Browser, iPad, die eigene Grafikmaschine, die Oberfläche aus HTML. 0.6 bekommt nichts Neues mehr und verschwindet mit Etappe 1 aus dem Repo.
 
 ## Später
+
+**Nach der ersten Version als Nächstes:** Paket D „Erz und Feuer“ mit Kupfer, Zinn, Galmei, Silber und Gold, Köhler, Schmelzhütte, Gießer und Goldschmied. So entstehen Bronze und Messing. Danach Paket E mit Leder, Tuch, Licht, Schwein und den Stadthäusern.
 
 Zweikampf im Netz, große Belagerungen, Nachbarn mit eigener Burg, weitere Länder, Landtag und Siegel, Linde und Zünfte, Fehden mit mehreren Häusern, Kirche und Pilger, Büchsen und Pulver, Wetter mit Folgen, Stimmen der Bewohner, Trailer, Steam.
 
@@ -185,10 +199,15 @@ Zweikampf im Netz, große Belagerungen, Nachbarn mit eigener Burg, weitere Länd
 - **Markttag** (24.12.2026): alle vier Tage
 - **Alte Fassung aus HTML** (24.12.2026): kommt weg
 - **Gebäude** (24.12.2026): mehr als zwölf, nach und nach freigeschaltet
+- **Klein anfangen** (24.12.2026): erst 8 Bauten, dann 18, dann 28 in der ersten Version
+- **Einstieg** (24.12.2026): immer nur eine neue Sache auf einmal
+- **Waren und Bauten** (24.12.2026): alles wird sichtbar getragen und gebaut
+- **Bodenschätze** (24.12.2026): jede Mine anders, das Land zeigt vorher, was es wahrscheinlich hergibt
+- **Metalle** (24.12.2026): verzweigte Ketten mit Bronze und Messing, Vorbild für alle anderen Ketten
+- **Tempo** (24.12.2026): kein Überspringen der Nacht, nur wenig schneller
+- **Ziel** (24.12.2026): Ränge des Ortes statt eines Spielendes, wie in vergleichbaren Spielen
 
 ## Offene Entscheidungen
 
-- [ ] Zahl der Gebäude: 28 in der ersten Version, 47 im fertigen Spiel?
-- [ ] Ziel der ersten Version: Stadtrecht mit 120 Leuten?
-- [ ] Eisenmine erst auf neuem Land, vorher kommt Eisen nur vom Händler?
-- [ ] Nachtsprung mit einem Klick auf den Mond?
+- [ ] Welche Engine: hängt an den Messungen auf dem MacBook Air
+- [ ] Welche Richtung beim Look: hängt an den Zielbildern

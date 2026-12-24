@@ -14,6 +14,7 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 | Arbeitsort eines Holzfällers mit der Maus versetzen | genauso, am Kreis ziehen |
 | Bauaufträge in einer Reihe, mit der Maus umsortieren | genauso |
 | Maus über dem Lager zeigt den Bestand | gilt für alles: Darüberfahren zeigt, Klicken öffnet |
+| Baumenü mit allen Bauten | nur was man schon bauen darf. Am Anfang ist das ein einziges Haus |
 | Klick auf eine Ware zeigt ihre ganze Kette | genauso, im Dorf leuchten die beteiligten Betriebe auf |
 | Tasten für Burg, letzte Meldung und Kamera zurücksetzen | drei kleine Knöpfe neben der Karte |
 
@@ -35,7 +36,7 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 | Trackpad: zwei Finger | verschieben |
 | Trackpad: spreizen, drehen | zoomen, drehen |
 
-Pause, Tempo und Nachtsprung sind Knöpfe an der Sonnenuhr.
+Pause und Tempo sind Knöpfe an der Sonnenuhr. „Was liegt hier?“ ist ein Knopf neben der Karte und färbt das Land nach Bodenschätzen, Ackerboden, Fisch und Wild.
 
 ## Wie schnell ein Klick wirkt
 
