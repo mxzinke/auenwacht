@@ -1781,6 +1781,15 @@ impl Spiel {
                 .find(|b| tafel::schluessel(b.art.name()) == rest)
                 .map(|b| t.kamera.knoten.unproject_position(Vector3::new(b.ort[0], self.welt.land.y(b.ort) + 1.5, b.ort[1]))),
             // The thief of the night: over to him, or a click on him.
+            // auftrag [N]: to the heap that lies ready for a lord, for the picture with N loads more in it.
+            "auftrag" => {
+                if let Some(a) = &mut self.welt.herren.auftrag {
+                    a.gebracht += z(1) as u16;
+                    godot_print!("SPUR Auftrag {:?} {} von {}, {:?}", a.ziel, a.gebracht, a.menge(), a.ort);
+                    self.post.borrow_mut().push(Wunsch::Hin(a.ort));
+                }
+                return;
+            }
             // geschichte NAME: lets one of the small stories begin and goes to who tells it.
             "geschichte" => {
                 use regeln::vorfall::{Fremd as F, Sache as S};
@@ -2082,6 +2091,10 @@ fn einstellung(teil: &str, name: &str) -> Option<f32> {
     c.get_value(teil, name).try_to::<f32>().ok()
 }
 fn merke(teil: &str, name: &str, wert: f32) {
+    // A played trace leaves the player's own settings alone.
+    if std::env::args().any(|a| a == "--spur") {
+        return;
+    }
     let mut c = ConfigFile::new_gd();
     c.load(EINSTELLUNGEN);
     c.set_value(teil, name, &wert.to_variant());

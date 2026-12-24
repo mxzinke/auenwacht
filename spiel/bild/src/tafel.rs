@@ -937,7 +937,8 @@ impl Tafel {
     fn rolle_anpassen(&mut self) {
         // Neither the side panel nor a sheet grows beyond the picture.
         let hoch = self.wurzel.get_size().y;
-        for (x, frei) in [(&mut self.rolle, hoch - 336.), (&mut self.blattrolle, hoch - 170.)] {
+        // Larger letters make the plate above taller too.
+        for (x, frei) in [(&mut self.rolle, hoch - 336. - 160. * (SCHRIFT.get() - 1.)), (&mut self.blattrolle, hoch - 170.)] {
             let Some((r, i)) = x else { continue };
             let soll = i.get_combined_minimum_size();
             let soll = Vector2::new(soll.x + if soll.y > frei { 22. } else { 0. }, soll.y.min(frei));
