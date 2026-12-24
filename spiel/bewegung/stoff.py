@@ -30,6 +30,14 @@ def naht(bild, punkte, gold=False):
             linien(bild, [tuple(p), tuple((p + q) / 2)], "#ffedbb", 1)
 
 
+def glatt(punkte, schritte=8):
+    """A soft curve through these points."""
+    p = np.array([punkte[0], *punkte, punkte[-1]], dtype="f")
+    t = np.linspace(0, 1, schritte, endpoint=False)[:, None]
+    aus = [0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t**2 + (3 * b - a - 3 * c + d) * t**3) for a, b, c, d in zip(p, p[1:], p[2:], p[3:])]
+    return [tuple(q) for q in np.concatenate([*aus, p[-1:]])]
+
+
 def gesicht(n, korn):
     frau, kind = 8 <= n < 16, n >= 16
     i = n % 8
@@ -63,7 +71,7 @@ def gesicht(n, korn):
         def bogen(p,f,d):
             linien(bild,[(x+s*a,b) for a,b in p],f,d)
         h=156+s*schief
-        bogen([(-39,h+neig+6),(-25,h+neig),(8,h-5),(28,h+2-neig),(43,h+13-neig)],"#795544" if alt else "#4a2719",12 if frau or kind else 17)
+        bogen([(-39,h+neig+6),(-25,h+neig),(8,h-5),(28,h+2-neig),(43,h+13-neig)],"#795544" if alt else "#4a2719",8 if kind else 11 if frau else 17)
         bogen([(-32,h+neig),(4,h-8),(23,h-neig-3)],"#bc8055",3)
         # Large, clear eyes: they must still be seen from ten metres away.
         r=21 if kind else 18
@@ -76,10 +84,10 @@ def gesicht(n, korn):
         bogen([(-38,205),(-20,ober+2),(0,ober-1),(25,ober+2),(39,198)],"#3a1d18",8)
         stift.ellipse((x+blick-11,ober+5,x+blick-2,ober+14),"#ffffff")
         bogen([(-19,219),(6,218),(29,211)],"#b36c4c",4)
-        if alt or lach>=24:
+        if alt or lach>=24 and not kind:
             bogen([(28,206),(56,195)],"#96543b",4)
             bogen([(32,211),(51,218)],"#995738",3)
-            bogen([(-30,277),(-5,300),(2,331)],"#a46043",4)
+            bogen([(-27,274),(-6,292),(1,310),(0,330)],"#bd7850",4)
         bogen([(-51,275),(-42,270),(-35,274)],"#8d402c",6)
     if n==22:
         stift.polygon([(117,172),(236,174),(256,190),(281,172),(394,172),(354,234),(290,236),(256,215),(218,237),(154,229)],"#332322")
@@ -89,15 +97,33 @@ def gesicht(n, korn):
     if n==17:
         stift.ellipse((236,301,276,345),"#6c2f25")
     else:
-        e=315-lach*.7
-        kontur=[(209,e-schief),(234,316),(256,320),(280,315),(303,e+schief)]
-        linien(bild,kontur,"#a24334",14 if frau else 9)
-        linien(bild,kontur,"#622921",6)
+        # The corners go up or down, the middle stays where the mouth opens when one talks.
+        w,hub=(35 if kind else 43 if frau else 47),lach*.62
+        t=np.linspace(-1,1,25)
+        oben=313+hub*.25-hub*abs(t)**1.7+schief*t*.8
+        lippe="#b8483f" if frau else "#a5503d" if kind else "#94472f"
         if lach>=22:
-            stift.polygon([(210,e-schief),(256,315),(301,e+schief),(281,330),(256,337),(230,327)],"#572925")
-            linien(bild,[(220,e-schief+6),(242,316),(264,318),(287,e+schief+8)],"#ffe2ae",7)
+            auf=(16 if kind else 21)*(1-t**2)**.7
+            unten=oben+auf
+            linien(bild,list(zip(256+t*w,oben-2)),lippe,7)
+            linien(bild,list(zip(256+t*w*.86,unten+2)),lippe,9)
+            stift.polygon([*zip(256+t*w,oben),*zip(256+t[::-1]*w,unten[::-1])],"#4a1a1c")
+            k=slice(3,-3)
+            stift.polygon([*zip(256+t[k]*w,oben[k]+1),*zip(256+t[k][::-1]*w,(oben+auf*.42)[k][::-1])],"#fdeed4")
+            stift.ellipse((256-w*.4,unten[12]-7,256+w*.4,unten[12]+1),"#c4574c")
         else:
-            linien(bild,[(235,326),(258,330),(278,325)],"#eea581",4)
+            voll=8 if frau else 6 if kind else 4.5
+            rund=np.clip(1-t**2,0,1)**.8
+            bogen=voll*rund*(1-.35*exp(-(t*5)**2))
+            for schicht,farbe in ((1,lippe),(.55,"#d98a72" if frau else "#c67a5c")):
+                unten=oben+voll*1.7*rund
+                x=256+t*w*(.92 if schicht==1 else .45)
+                stift.polygon([*zip(x,oben-bogen*(schicht==1)),*zip(x[::-1],(oben+(unten-oben)*(1 if schicht==1 else .85))[::-1])],farbe)
+            linien(bild,list(zip(256+t*w,oben)),"#5c231d",4)
+        for s in (-1,1):
+            # A little dimple at each corner.
+            q=0 if s<0 else -1
+            linien(bild,glatt([(256+s*(w+3),oben[q]-5),(256+s*(w+6),oben[q]),(256+s*(w+3),oben[q]+5)]),"#b8694a",3)
     if n==23:
         for x in (196,316):
             stift.ellipse((x-39,166,x+39,241),outline="#4e311c",width=7)
