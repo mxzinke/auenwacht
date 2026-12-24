@@ -21,13 +21,15 @@ pub struct Haus {
     rauch: Vec<Gd<GpuParticles3D>>,
     raeder: Vec<(Gd<MeshInstance3D>, Vector3)>,
     schwung: f32,
-    stufe: u8,
+    stufe: u64,
+    weg: Option<Gd<MeshInstance3D>>,
 }
 pub struct Form {
     pub bau: zimmerei::Bau,
     nah: Gd<ArrayMesh>,
     fern: Gd<ArrayMesh>,
     dreht: Vec<(Gd<ArrayMesh>, Vector3, Vector3)>,
+    weg: Option<Gd<ArrayMesh>>,
 }
 pub struct Haeuser {
     wurzel: Gd<Node3D>,
@@ -110,6 +112,10 @@ impl Haeuser {
         r.set_billboard_mode(base_material_3d::BillboardMode::PARTICLES);
         r.set_flag(base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
         r.set_texture(base_material_3d::TextureParam::ALBEDO, &wolke());
+        // Nobody wants to look at a village from inside a cloud.
+        r.set_distance_fade(base_material_3d::DistanceFadeMode::PIXEL_ALPHA);
+        r.set_distance_fade_min_distance(4.);
+        r.set_distance_fade_max_distance(17.);
         Self { waren: Waren::neu(&mut wurzel), wurzel, stoffe: Stoffe::neu(), formen: HashMap::new(), alle: HashMap::new(), rauchstoff: r, vorschau: None, takt: 0. }
     }
     fn form(&mut self, art: Art, saat: u64) -> Option<std::rc::Rc<Form>> {
@@ -117,13 +123,25 @@ impl Haeuser {
         if let Some(f) = self.formen.get(&(art, saat)) {
             return Some(f.clone());
         }
+        let mut weg = None;
         let bau = match art {
+            // While the masons are at work only what the next stage keeps.
+            Art::Burg if saat >= UMBAU => {
+                let (mut alt, neu) = (zimmerei::burg_stufe((saat - UMBAU) as u8, 0), zimmerei::burg_stufe((saat - UMBAU) as u8 + 1, 0));
+                alt.nah = schnitt(&neu.nah, alt.nah, true);
+                alt.fern = schnitt(&neu.fern, alt.fern, true);
+                let bleibt = |v: &[[f32; 3]], p: &[f32; 3]| v.iter().any(|q| (0..3).all(|k| (p[k] - q[k]).abs() < 0.05));
+                alt.rauch.retain(|p| bleibt(&neu.rauch, p));
+                alt.lichter.retain(|p| bleibt(&neu.lichter, p));
+                alt
+            }
             Art::Burg => zimmerei::burg_stufe(saat as u8, 0),
             // What the next stage has and this one has not.
             _ if art.burgteil() => {
                 let stufe = Art::BURG.iter().position(|a| *a == art).unwrap_or(0) as u8;
                 let (alt, mut neu) = (zimmerei::burg_stufe(stufe, 0), zimmerei::burg_stufe(stufe + 1, 0));
-                (neu.nah, neu.fern) = (zuwachs(&alt.nah, neu.nah), zuwachs(&alt.fern, neu.fern));
+                weg = Some(netz(&schnitt(&neu.nah, alt.nah.clone(), false), &self.stoffe));
+                (neu.nah, neu.fern) = (schnitt(&alt.nah, neu.nah, false), schnitt(&alt.fern, neu.fern, false));
                 (neu.lichter, neu.rauch, neu.dreht) = (vec![], vec![], vec![]);
                 neu
             }
@@ -131,7 +149,7 @@ impl Haeuser {
         };
         let v = |a: [f32; 3]| Vector3::new(a[0], a[1], a[2]);
         let dreht = bau.dreht.iter().map(|d| (netz(&d.netz, &self.stoffe), v(d.ort), v(d.achse).normalized())).collect();
-        let f = std::rc::Rc::new(Form { nah: netz(&bau.nah, &self.stoffe), fern: netz(&bau.fern, &self.stoffe), dreht, bau });
+        let f = std::rc::Rc::new(Form { nah: netz(&bau.nah, &self.stoffe), fern: netz(&bau.fern, &self.stoffe), dreht, bau, weg });
         self.formen.insert((art, saat), f.clone());
         Some(f)
     }
@@ -144,12 +162,14 @@ impl Haeuser {
             }
             bleibt
         });
+        let umbau = welt.bauten.iter().any(|b| b.art.burgteil());
         for b in &welt.bauten {
-            if self.alle.get(&b.id).is_some_and(|h| h.stufe != b.stufe) {
+            let stufe = b.stufe as u64 + if b.art == Art::Burg && umbau { UMBAU } else { 0 };
+            if self.alle.get(&b.id).is_some_and(|h| h.stufe != stufe) {
                 self.alle.remove(&b.id).unwrap().knoten.queue_free();
             }
             if !self.alle.contains_key(&b.id) {
-                let Some(f) = self.form(b.art, if b.art == Art::Burg { b.stufe as u64 } else { b.saat }) else { continue };
+                let Some(f) = self.form(b.art, if b.art == Art::Burg { stufe } else { b.saat }) else { continue };
                 // The new walls rise where the castle stands, not in the masons' yard.
                 let wo = if b.art.burgteil() { &welt.bauten[0] } else { b };
                 let l = lage(wo.ort, boden(welt, wo.art, wo.ort, wo.dreh), wo.dreh);
@@ -194,12 +214,25 @@ impl Haeuser {
                     })
                     .collect();
                 let rauch = f.bau.rauch.iter().map(|p| self.schornstein(&mut k, *p)).collect();
+                // What makes room is taken down from the top while the new walls start.
+                let weg = f.weg.as_ref().map(|mesh| {
+                    let mut m = MeshInstance3D::new_alloc();
+                    m.set_mesh(mesh);
+                    sicht(&m, 0., 190.);
+                    k.add_child(&m);
+                    m
+                });
                 self.wurzel.add_child(&k);
-                self.alle.insert(b.id, Haus { knoten: k, teile, plan: f, lage: l, fortschritt: -1., licht: -1., lampen, rauch, raeder, schwung: 0., stufe: b.stufe });
+                self.alle.insert(b.id, Haus { knoten: k, teile, plan: f, lage: l, fortschritt: -1., licht: -1., lampen, rauch, raeder, schwung: 0., stufe, weg });
             }
             let h = self.alle.get_mut(&b.id).unwrap();
             if h.fortschritt != b.fortschritt {
                 h.fortschritt = b.fortschritt;
+                if let Some(m) = &mut h.weg {
+                    let rest = 1. - b.fortschritt * 3.;
+                    m.set_visible(rest > 0.);
+                    m.set_instance_shader_parameter("fortschritt", &rest.clamp(0.02, 1.).to_variant());
+                }
                 for t in &mut h.teile {
                     t.set_instance_shader_parameter("fortschritt", &b.fortschritt.to_variant());
                 }
@@ -314,8 +347,10 @@ impl Haeuser {
         m.set_shader_parameter("farbe", &c.to_variant());
     }
 }
-/// The triangles of a new shape that the old one does not have.
-fn zuwachs(alt: &[zimmerei::Netz], neu: Vec<zimmerei::Netz>) -> Vec<zimmerei::Netz> {
+/// The castle in between two stages.
+const UMBAU: u64 = 10;
+/// The triangles of a shape that another one has too, or has not.
+fn schnitt(alt: &[zimmerei::Netz], neu: Vec<zimmerei::Netz>, gemeinsam: bool) -> Vec<zimmerei::Netz> {
     let ecken = |n: &zimmerei::Netz, d: &[u32]| {
         let mut e: Vec<[i32; 3]> = d.iter().map(|&i| n.ort[i as usize].map(|x| (x * 50.).round() as i32)).collect();
         e.sort();
@@ -324,7 +359,7 @@ fn zuwachs(alt: &[zimmerei::Netz], neu: Vec<zimmerei::Netz>) -> Vec<zimmerei::Ne
     let da: std::collections::HashSet<_> = alt.iter().flat_map(|n| n.index.chunks_exact(3).map(move |d| ecken(n, d))).collect();
     neu.into_iter()
         .map(|mut n| {
-            n.index = n.index.chunks_exact(3).filter(|d| !da.contains(&ecken(&n, d))).flatten().copied().collect();
+            n.index = n.index.chunks_exact(3).filter(|d| da.contains(&ecken(&n, d)) == gemeinsam).flatten().copied().collect();
             n
         })
         .collect()
