@@ -145,6 +145,10 @@ pub fn grundlage(welt: &Welt, a: Art) -> Art {
         _ => a,
     }
 }
+/// The first one stands where nothing fits beside it.
+pub fn kein_anbau(a: Art, an: Art) -> String {
+    format!("{} und {}, das wird hier nichts, da ist kein Platz. Such eine bessere Stelle und bau noch einmal. Ich sag's keinem.", an.name(), a.name())
+}
 /// Nobody here makes it: the dealer brings it on his next day.
 pub fn bestelle(w: Ware, g: regeln::markt::Gast, tage: u32) -> String {
     let wann = in_tagen(tage);

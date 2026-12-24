@@ -776,7 +776,7 @@ impl Welt {
                 }
             }
             Wirkung::Baum(i) => {
-                if !self.land.baeume.get(i as usize).is_some_and(|b| self.fall_frei(b.ort, m.blick)) {
+                if !self.land.baeume.get(i as usize).is_some_and(|b| self.fall_frei(b.ort, m.blick) || !self.faellbar(b.ort)) {
                     return false;
                 }
                 let Some(b) = self.land.baeume.get_mut(i as usize).filter(|b| b.gefaellt.is_none()) else { return false };
@@ -836,6 +836,10 @@ impl Welt {
                 self.ertrag(m, id, was, 1);
             }
             Wirkung::Setzling(ort) => {
+                // Somebody staked out a house here while he was digging.
+                if self.bauten.iter().any(|h| h.drin(ort, 3.)) {
+                    return false;
+                }
                 let form = [0, 1, 2, 3, 4][self.zufall.unter(5)];
                 let dreh = self.zufall.zwischen(0., 6.28);
                 if let Some(b) = self.land.baeume.iter_mut().find(|b| b.gefaellt.is_some() && abstand(b.ort, ort) < 1.) {
@@ -1325,7 +1329,27 @@ impl Welt {
                 return true;
             }
         }
-        false
+        self.notschlag(m, p)
+    }
+    /// The last trunk is gone, a site waits for one, and no woodcutter is there to help:
+    /// then somebody takes the old axe and fells a single tree, slowly. No village is ever stuck.
+    fn notschlag(&mut self, m: &Mensch, p: &mut Plan) -> bool {
+        // Looking for a tree is dear: everybody gets a turn now and then, not at every thought.
+        if !(self.zeit as u32 / 8 + m.id).is_multiple_of(6) {
+            return false;
+        }
+        let axt = |b: &Bau| b.art == Holzfaeller && b.fertig() && b.betrieb != Betrieb::Steht && self.haende(b.id) > 0;
+        if self.bauten.iter().any(axt) || self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(_))))) {
+            return false;
+        }
+        // Boards count as well, as long as a saw waits for the trunk.
+        let saege = self.bestand(Bretter) == 0 && self.bauten.iter().any(|b| b.art == Saege && b.fertig());
+        let Some(ort) = self.bauten.iter().find(|b| !b.fertig() && !b.abriss && (b.fehlt(Stamm) > 0 || saege && b.fehlt(Bretter) > 0)).map(|b| b.ort) else { return false };
+        if self.quelle(ort, Stamm, 1, None).is_some() || self.leute.iter().any(|x| matches!(x.traegt, Some((Stamm, _)))) {
+            return false;
+        }
+        let baum = self.naechster_baum(ort, m.ort).or_else(|| self.waldrand(ort).and_then(|o| self.naechster_baum(o, m.ort)));
+        baum.is_some_and(|i| self.faelle(m, i, 60., p))
     }
     fn helfen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         if self.vorfall_traegt(p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) || self.markt_plan(m, p) {

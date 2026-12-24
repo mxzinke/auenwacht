@@ -1761,6 +1761,67 @@ impl Spiel {
                 self.welt.fest = 7.;
                 return;
             }
+            // folge DAYS: does nothing but what Wendelin points at, to see how far that leads.
+            "folge" => {
+                let bis = self.welt.tag() + z(1) as u32;
+                let (mut zuletzt, mut rang) = (String::new(), self.welt.rang);
+                while self.welt.tag() < bis {
+                    let r = rat::rat(&self.welt);
+                    let tag = self.welt.zeit / regeln::TAG as f64;
+                    let mut tat = String::new();
+                    match r.tu {
+                        Wunsch::Modus(Modus::Bau(a)) => {
+                            let burg = self.welt.bauten[0].tuer();
+                            let wald = |o: Ort| self.welt.land.baeume.iter().filter(|b| b.reif() && abstand(b.ort, o) < 14.).count();
+                            let orte = (0..3000).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.4)).map(|(w, l)| [burg[0] + l * w.sin(), burg[1] + l * w.cos()]);
+                            let gut = orte.filter(|&o| !matches!(a, Art::Forsthuette) || wald(o) > 8).map(|o| setze_hin(&self.welt, a, o)).find(|h| h.2);
+                            let plan = if a.anbau() { self.welt.anbauplaetze(a).first().map(|p| (p.0, p.1, true)) } else { gut };
+                            if let Some((ort, dreh, _)) = plan {
+                                tat = format!("baut {} {:?}", a.name(), self.welt.befehl(Befehl::Bau { art: a, ort, dreh }));
+                            } else {
+                                tat = format!("kein Platz für {}", a.name());
+                            }
+                        }
+                        Wunsch::Modus(Modus::Reihe(a)) => {
+                            let p = self.welt.bauten.iter().rev().find(|b| b.fertig()).map_or([0.; 2], |b| b.tuer());
+                            let q = self.welt.bauten[0].tuer();
+                            tat = format!("zieht {} {:?}", a.name(), self.welt.befehl(Befehl::Reihe { art: a, punkte: vec![p, q] }));
+                        }
+                        Wunsch::Tu(b) => tat = format!("{b:?} {:?}", self.welt.befehl(b.clone())),
+                        Wunsch::Wahl(Wahl::Bau(id)) if r.was.1 == "keinehand" => {
+                            let wer = self.welt.dorf().find(|m| m.arbeit.is_none() && m.tauglich()).map(|m| m.id);
+                            if let Some(m) = wer {
+                                tat = format!("stellt ein {:?}", self.welt.befehl(Befehl::Umsetzen { mensch: m, bau: Some(id) }));
+                            }
+                        }
+                        _ => {}
+                    }
+                    if r.text != zuletzt || !tat.is_empty() {
+                        godot_print!("SPUR {tag:.2} {} > {} | {tat} | {}", r.warum.1, r.was.1, r.text.chars().take(70).collect::<String>());
+                        zuletzt = r.text;
+                    }
+                    for _ in 0..(45. / SCHRITT) as usize {
+                        self.welt.schritt();
+                    }
+                    if self.welt.rang != rang {
+                        rang = self.welt.rang;
+                        godot_print!("SPUR ===== {}", rang.name());
+                    }
+                }
+                for b in self.welt.bauten.iter().filter(|b| !b.fertig()) {
+                    for t in self.welt.land.baeume.iter().filter(|t| t.gefaellt.is_none() && b.drin(t.ort, 1.2)) {
+                        godot_print!("SPUR Baum im Weg {:?} {}", t.ort, t.wuchs);
+                    }
+                    godot_print!("SPUR ort {:?} dreh {} zuerst {:?} id {}", b.ort, b.dreh, self.welt.zuerst, b.id);
+                    godot_print!("SPUR offen {} {:?} {:?} deckel {} dach {:?} verbaut {:?} lager {:?}", b.art.name(), b.fortschritt, self.welt.lage(b.id), b.deckel(), b.dach, b.verbaut.paare().collect::<Vec<_>>(), b.lager.paare().collect::<Vec<_>>());
+                }
+                for m in self.welt.dorf() {
+                    godot_print!("SPUR {} {:?} {:?} arbeit {:?} trägt {:?} plan {:?}", m.name, m.haltung, m.ort, m.arbeit, m.traegt, m.plan.iter().take(4).collect::<Vec<_>>());
+                }
+                let wachen = self.welt.dorf().filter(|m| self.welt.ist_wache(m)).count();
+                godot_print!("SPUR Ende: {} Leute, {} Taler, {wachen} Wachen, {} Waffen", self.welt.dorf().count(), self.welt.taler, self.welt.bestand(Ware::Waffen));
+                return;
+            }
             "bestohlen" => {
                 for _ in 0..80_000 {
                     if self.welt.taten.last().is_some_and(|x| x.weg) {

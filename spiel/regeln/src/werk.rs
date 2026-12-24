@@ -75,11 +75,13 @@ impl Welt {
         let o = self.land.baeume[i].ort;
         let a = (o[0] - m.ort[0]).atan2(o[1] - m.ort[1]);
         let frei = self.umkreis(m.id, o, 0.95);
+        // Walls on all sides, as on a plot between houses: then it comes down piece by piece.
+        let eng = !self.faellbar(o);
         for k in 0..32 {
             let w = a + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 32.;
             let (s, c) = w.sin_cos();
             let punkt = |r: f32| [o[0] + r * s, o[1] + r * c];
-            if !frei(punkt(-0.95)) || !self.fall_frei(o, w) {
+            if !frei(punkt(-0.95)) || !eng && !self.fall_frei(o, w) {
                 continue;
             }
             let takt = (dauer / 3.4).floor() * 3.4;

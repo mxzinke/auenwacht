@@ -744,3 +744,42 @@ fn weite_wege_brauchen_einen_karren() {
     assert!(hand.0 > 120 && hand.1 == 1 && hand.2 < nah.2);
     assert!(wagen.0 * 2 < hand.0 && wagen.1 == 4 && wagen.2 > hand.2 * 2, "Hand {hand:?}, Karren {wagen:?}");
 }
+
+/// All wood is spent and there is no woodcutter: somebody takes the old axe, and the site goes on.
+#[test]
+fn der_letzte_stamm_ist_nicht_das_ende() {
+    let mut w = Welt::neu(1);
+    for b in &mut w.bauten {
+        w.buch.rein[Ware::Stamm as usize] -= b.lager[Ware::Stamm] as i64;
+        b.lager[Ware::Stamm] = 0;
+    }
+    let ort = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
+    w.befehl(Befehl::Bau { art: Art::Forsthuette, ort, dreh: 0. }).unwrap();
+    let vorher = w.land.baeume.iter().filter(|b| b.gefaellt.is_some()).count();
+    while w.tag() < 3 && !w.bauten.iter().any(|b| b.art == Art::Forsthuette && b.fertig()) {
+        w.schritt();
+    }
+    assert!(w.bauten.iter().any(|b| b.art == Art::Forsthuette && b.fertig()), "steht nach drei Tagen noch nicht");
+    // Only as many trees as the site needed, not a new trade.
+    assert!(w.land.baeume.iter().filter(|b| b.gefaellt.is_some()).count() - vorher <= 8);
+    w.bilanz().unwrap();
+}
+
+/// A sapling between the walls of a site must not stop the builders for good.
+#[test]
+fn ein_setzling_haelt_keinen_bau_auf() {
+    let mut w = Welt::neu(1);
+    let ort = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, r)| [r * a.sin(), r * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
+    w.befehl(Befehl::Bau { art: Art::Forsthuette, ort, dreh: 0. }).unwrap();
+    let id = w.bauten.last().unwrap().id;
+    while w.bau(id).unwrap().fortschritt < 0.1 {
+        w.schritt();
+        assert!(w.zeit < 3. * TAG as f64, "niemand baut");
+    }
+    w.land.baeume.push(regeln::Baum { ort, form: 0, dreh: 0., wuchs: 0.3, gefaellt: None, sturz: 0. });
+    while !w.bau(id).unwrap().fertig() {
+        w.schritt();
+        assert!(w.zeit < 5. * TAG as f64, "der Setzling hält den Bau auf");
+    }
+    w.bilanz().unwrap();
+}

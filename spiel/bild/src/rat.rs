@@ -120,10 +120,9 @@ pub fn abhilfe(welt: &Welt, w: Ware, menge: u16, tief: u8) -> Option<Rat> {
     if let Some(r) = wartet.filter(|&x| tief > 0 && x != w && w != Ware::Waffen).and_then(|x| abhilfe(welt, x, 4, tief - 1)) {
         return Some(r);
     }
-    let selbst = macher(w).filter(|&a| welt.erlaubt(a) && !welt.bauten.iter().any(|b| b.art == a)).map(|a| texte::grundlage(welt, a));
     // Goods for the guard cannot wait until a smithy stands.
-    if let Some(a) = selbst.filter(|&a| welt.erlaubt(a) && w != Ware::Waffen && !welt.bauten.iter().any(|b| b.art == a)) {
-        return Some(Rat { warum: warenbild(w), ..neubau(a, false) });
+    if let Some(r) = macher(w).filter(|_| w != Ware::Waffen).and_then(|a| schritt(welt, a)) {
+        return Some(Rat { warum: warenbild(w), ..r });
     }
     let (tag, gast) = welt.bringt_wann(w)?;
     Some(Rat {
@@ -140,6 +139,41 @@ pub fn spiesse(welt: &Welt) -> u16 {
     let tuerme = welt.bauten.iter().filter(|b| b.art == Art::Wachturm && b.fertig());
     let soll: u16 = tuerme.map(|b| (b.art.plan().haende as u16).saturating_sub(b.lager[Ware::Waffen])).sum();
     soll.saturating_sub(welt.bauten.iter().filter(|b| b.art != Art::Wachturm).map(|b| b.lager[Ware::Waffen]).sum())
+}
+thread_local! {
+    /// Looking for room takes a while, and the answer only changes with the houses.
+    static PLATZ: std::cell::RefCell<std::collections::HashMap<Art, (u64, bool)>> = Default::default();
+}
+fn hat_platz(welt: &Welt, a: Art) -> bool {
+    let stand = crate::tafel::stempel(|h| {
+        use std::hash::Hash;
+        welt.saat.hash(h);
+        welt.bauten.iter().for_each(|b| (b.id, b.fertig()).hash(h));
+        welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
+    });
+    PLATZ.with_borrow_mut(|p| {
+        let e = p.entry(a).or_insert((!stand, false));
+        if e.0 != stand {
+            *e = (stand, !welt.anbauplaetze(a).is_empty());
+        }
+        e.1
+    })
+}
+/// The way to a house nobody has begun. An annexe waits until the house it leans on stands
+/// (then the site is the news), and needs a second one where the first has no room beside it.
+fn schritt(welt: &Welt, a: Art) -> Option<Rat> {
+    let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
+    if !welt.erlaubt(a) || da(a) || a.reihe() {
+        return None;
+    }
+    let an = a.plan().an;
+    if !an.iter().any(|&x| da(x)) || hat_platz(welt, a) {
+        return Some(neubau(texte::grundlage(welt, a), false));
+    }
+    if welt.bauten.iter().any(|b| an.contains(&b.art) && !b.fertig()) {
+        return None;
+    }
+    Some(Rat { text: texte::kein_anbau(a, an[0]), warum: wofuer(a), ..neubau(an[0], false) })
 }
 pub fn rat(welt: &Welt) -> Rat {
     let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
@@ -165,9 +199,14 @@ pub fn rat(welt: &Welt) -> Rat {
             return Rat { text: format!("Auf dem Turm stehen Leute mit leeren Händen. Einer übt mit dem Besen. {}", r.text), eilt: true, ..r };
         }
     }
+    // What was skipped comes before what is new: without an axe the wood runs out first.
+    let grund = [Art::Forsthuette, Art::Holzfaeller, Art::Saege, Art::Uferhaus, Art::Fischer];
+    if let Some(r) = grund.into_iter().find_map(|a| schritt(welt, a)) {
+        return r;
+    }
     let neu = REIHE[welt.offen.min(REIHE.len() - 1)];
-    if !da(neu) && !neu.reihe() {
-        return neubau(texte::grundlage(welt, neu), false);
+    if let Some(r) = schritt(welt, neu) {
+        return r;
     }
     // A site that waits for something nobody brings.
     for b in welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss && !b.art.reihe()) {
@@ -195,8 +234,8 @@ pub fn rat(welt: &Welt) -> Rat {
     use Art::*;
     let wichtig =
         [Holzfaeller, Saege, Uferhaus, Fischer, Berghuette, Steinbruch, Bauernhof, Acker, Muehle, Backstube, Handwerkerhaus, Schmiede, Marktplatz, Taverne, Wachturm, Karrenschuppen];
-    if let Some(a) = wichtig.into_iter().find(|&a| welt.erlaubt(a) && !da(a)) {
-        return neubau(texte::grundlage(welt, a), false);
+    if let Some(r) = wichtig.into_iter().find_map(|a| schritt(welt, a)) {
+        return r;
     }
     if let Some(b) = welt.bitten.iter().find(|b| b.stand == Stand::Offen) {
         return Rat {

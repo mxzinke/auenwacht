@@ -590,7 +590,7 @@ fn leeren(k: &Gd<Control>) {
 fn merke(g: &mut (u64, i32, u8), was: u64) {
     *g = if g.0 == was { (was, g.1, 4) } else { (was, 0, 0) };
 }
-fn stempel(f: impl FnOnce(&mut std::hash::DefaultHasher)) -> u64 {
+pub fn stempel(f: impl FnOnce(&mut std::hash::DefaultHasher)) -> u64 {
     let mut h = std::hash::DefaultHasher::new();
     f(&mut h);
     h.finish()
