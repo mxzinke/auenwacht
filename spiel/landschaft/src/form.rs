@@ -181,12 +181,17 @@ fn astspitze(n: &mut Netz, von: Vector3, bis: Vector3, r: f32, holz: Color) {
     n.dreieck(mitte, mitte + 3, mitte + 1);
 }
 
-fn winterkrone(n: &mut Netz, art: usize, stufe: usize, fuss: Vector3, mass: Vector3, z: &mut Zufall, holz: Color) {
+fn winterkrone(n: &mut Netz, art: usize, stufe: usize, reisig: bool, fuss: Vector3, mass: Vector3, z: &mut Zufall, holz: Color) {
     let (b, h, r) = (mass.x, mass.y, mass.z);
     let y = Vector3::UP;
     let knorrig = art == 1;
     let hang = art == 2;
     let licht = Color::from_rgba(0.255, 0.183, 0.137, 0.71);
+    let reis = |n: &mut Netz, art: usize, fuss: Vector3, lang: Vector3, quer: Vector3, normal: Vector3, ton: Color| {
+        if reisig {
+            reis(n, art, fuss, lang, quer, normal, ton);
+        }
+    };
     // Keep the main forks in place as the camera recedes.
     let mut zweig = Zufall(91237);
     let spitz = |n: &mut Netz, von: Vector3, bis: Vector3, dick: f32, ende: f32| {
@@ -234,8 +239,10 @@ fn winterkrone(n: &mut Netz, art: usize, stufe: usize, fuss: Vector3, mass: Vect
 }
 
 /// The trees: 0 beech, 1 oak, 2 birch, 3 pine, 4 spruce, 5 a fruit tree. Steps 0 to 2 for the distance, 3 throws
-/// the shadow, 4 that of the bare tree, 5 to 7 are the bare trees themselves, 8 stands on the hills.
+/// the shadow, 4 that of the bare tree, 5 to 7 are the bare trees themselves, 8 stands on the hills, 9 to 11 are
+/// the trees of autumn: the same leaves, but on the boughs and twigs of winter, for they will show.
 pub const FERNE: usize = 8;
+pub const HERBST: usize = 9;
 pub const OBST: usize = 5;
 /// Broadleaved trees shed; three variants of each kind.
 pub fn laub(form: usize) -> bool {
@@ -245,7 +252,8 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     let mut n = Netz::default();
     let winter = (5..8).contains(&stufe);
     let kahl = stufe == 4;
-    let nah = [0, 1, 2, 2, 2, 0, 1, 2, 3][stufe];
+    let herbst = stufe >= HERBST;
+    let nah = [0, 1, 2, 2, 2, 0, 1, 2, 3, 0, 1, 2][stufe];
     let mut z = Zufall(0xb218bc1718be8 + (variante * 1532 + art * 18) as u64);
     let h = [8.6, 7.9, 9.4, 11.8, 13.0, 4.7][art] * [1., 0.91, 1.08][variante];
     let b = [3.0, 3.6, 2.1, 2.5, 2.15, 1.9][art] * [1., 1.13, 0.94][variante];
@@ -260,7 +268,21 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     let fuss = radial(z.zahl() * TAU) * if art == 4 { 0.03 } else { r * 1.12 };
     let mut wurzel = dunkler(holz, if art == 2 { 0.4 } else { 0.86 });
     wurzel.a = 0.8;
-    if nah >= 2 {
+    if art != 3 && art != 4 {
+        // A broadleaved trunk loses itself in the crown: it bends, thins and ends among the boughs.
+        let quer = Vector3::new(fuss.z, 0., -fuss.x);
+        let punkte = [y * h * 0.30 + fuss, y * h * 0.50 + quer * 0.55, y * h * 0.66 - fuss * 0.7, y * h * 0.79 + quer * 0.5];
+        let dick = [r * 0.8, r * 0.50, r * 0.27, 0.02];
+        if nah >= 2 {
+            ast(&mut n, -y * 0.24, punkte[0], r * 1.3, dick[0], e, holz);
+        } else {
+            ast(&mut n, -y * 0.24, y * 0.43, r * 1.5, r * 1.18, e, wurzel);
+            ast(&mut n, y * 0.42, punkte[0], r * 1.18, dick[0], e, holz);
+        }
+        for i in 0..3 {
+            ast(&mut n, punkte[i] - y * 0.03, punkte[i + 1], dick[i], dick[i + 1], e.saturating_sub(i).max(3), holz);
+        }
+    } else if nah >= 2 {
         ast(&mut n, -y * 0.24, y * h * 0.30 + fuss, r * 1.3, r * 0.8, e, holz);
         astspitze(&mut n, y * h * 0.29 + fuss, y * h * 0.92, r * 0.86, holz);
     } else {
@@ -268,7 +290,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         ast(&mut n, y * 0.42, y * h * 0.30 + fuss, r * 1.18, r * 0.8, e, holz);
         ast(&mut n, y * h * 0.295 + fuss, y * h * 0.93, r * 0.8, 0.025, e, holz);
     }
-    if stufe == 0 || stufe == 5 {
+    if nah == 0 {
         for j in 0..6 {
             // Roots leave the trunk low and creep into the grass.
             let d = radial(j as f32 * 1.05 + z.zwischen(-0.3, 0.3)) * r;
@@ -277,8 +299,13 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
             ast(&mut n, knick, d * z.zwischen(2.3, 3.1) - y * 0.14, r * 0.36, 0.05, 5, wurzel);
         }
     }
+    if winter || herbst {
+        // Its own dice, so that autumn hangs the very leaves of summer on it.
+        let mut z = Zufall(0x51f0a9 + (variante * 1532 + art * 18) as u64);
+        // Behind leaves the fine twigs are seen from close by only.
+        winterkrone(&mut n, if art == OBST { 1 } else { art }, nah, winter || nah == 0, fuss, Vector3::new(b, h, r), &mut z, dunkler(holz, if art == 2 { 0.6 } else { 0.62 }));
+    }
     if winter {
-        winterkrone(&mut n, if art == OBST { 1 } else { art }, stufe - 5, fuss, Vector3::new(b, h, r), &mut z, dunkler(holz, if art == 2 { 0.6 } else { 0.62 }));
         return n;
     }
     if kahl {
@@ -359,11 +386,11 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
                 (d * weit + y * h * ([0.44, 0.47][art] + [0.40, 0.33][art] * f), Vector3::new(r, r * [0.92, 0.80][art], r))
             }
         };
-        if nah < 2 {
+        if nah < 2 && !herbst {
             let start = fuss * (1. - f) + p * Vector3::new(0.06, 0.70, 0.06);
             let knick = start.lerp(p, 0.55) - y * 0.12;
             ast(&mut n, start, knick, r_ast(b, f), r_ast(b, f) * 0.6, 4, holz);
-            ast(&mut n, knick, p + (p - knick) * 0.1, r_ast(b, f) * 0.6, 0.02, 3, holz);
+            ast(&mut n, knick, p, r_ast(b, f) * 0.6, 0.02, 3, holz);
         }
         ballen.push((p, r));
     }
