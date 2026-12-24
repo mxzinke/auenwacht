@@ -81,7 +81,7 @@ impl Hunger {
 fn schub(herde: &[Tier]) -> Vec<Option<Ort>> {
     // Half the length between two circles, their radius, and who yields to whom.
     let leib = |s: Sorte| match s {
-        Sorte::Huhn => (0.05, 0.17, 0),
+        Sorte::Huhn => (0.11, 0.2, 0),
         Sorte::Katze => (0.12, 0.15, 1),
         Sorte::Hund => (0.3, 0.2, 2),
         Sorte::Schaf | Sorte::Reh => (0.32, 0.27, 3),
@@ -493,7 +493,7 @@ impl Tiere {
             }
         }
     }
-    pub fn zeige(&mut self, welt: &Welt, feld: &Blickfeld, tempo: f32, dt: f32, schlaege: &mut Vec<Schlag>) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &crate::haeuser::Haeuser, feld: &Blickfeld, tempo: f32, dt: f32, schlaege: &mut Vec<Schlag>) {
         let auge = feld.auge;
         self.takt -= dt;
         let n = welt.bauten.iter().filter(|b| b.fertig()).count() + welt.haushalte.len() * 1000;
@@ -559,7 +559,12 @@ impl Tiere {
             if !t.sichtbar {
                 continue;
             }
-            let y = welt.land.y(t.ort) + t.hoch;
+            let mut y = welt.land.y(t.ort) + t.hoch;
+            if t.hoch <= 0. && matches!(t.sorte, Sorte::Huhn | Sorte::Hund | Sorte::Katze) {
+                y = crate::tuer::stufe(welt, haeuser, t.ort).map_or(y, |s| y.max(s));
+                // From step to step in a hop, not in a jerk.
+                y = t.lage.map_or(y, |l| if (l.0.y - y).abs() < 1. { y.clamp(l.0.y - 2.5 * zeit, l.0.y + 2.5 * zeit) } else { y });
+            }
             let p = Vector3::new(t.ort[0], y, t.ort[1]);
             t.lage = Some((p, t.blick));
             let zeigt = t.frisch || feld.sieht(p, 1.6, 170.) || feld.reihum(t.heim * 5 + t.nr);

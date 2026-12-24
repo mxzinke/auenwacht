@@ -159,6 +159,8 @@ pub struct Bau {
     pub tuer: [f32; 2],
     /// The leaf of the front door: middle of the sill, width, height.
     pub blatt: Option<([f32; 3], f32, f32)>,
+    /// The steps before it: middle, front of the wall, how many, how high altogether.
+    pub treppe: Option<[f32; 4]>,
     pub plaetze: Vec<Platz>,
     pub lichter: Vec<[f32; 3]>,
     pub rauch: Vec<[f32; 3]>,
@@ -237,6 +239,7 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
             hoehe: 0.,
             tuer: [0., t / 2. + 0.7],
             blatt: None,
+            treppe: None,
             plaetze: vec![],
             lichter: vec![],
             rauch: vec![],
@@ -273,6 +276,12 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
     bau
 }
 impl Bau {
+    /// How high the step is on which somebody stands before the door. Further steps lead down where the ground falls away.
+    pub fn stufe(&self, [x, z]: [f32; 2]) -> Option<f32> {
+        let [mitte, wand, n, hoch] = self.treppe?;
+        let j = n - ((z - wand - 0.05) / 0.277).floor();
+        ((x - mitte).abs() < 0.8 && j > -3. && j <= n + 1.).then(|| j.min(n) * hoch / n - if j < 1. { 0.05 } else { 0. })
+    }
     fn platz(&mut self, name: &'static str, ort: V, blick: f32) {
         self.plaetze.push(Platz { name, ort: ort.ort(), blick });
     }

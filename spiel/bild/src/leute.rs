@@ -496,7 +496,7 @@ impl Leute {
         let alt = self.buch.farben.get(&name)?;
         let wuerfel = |k: u32| (m.id.wrapping_mul(2654435761) ^ k.wrapping_mul(0x9e37_79b9)).wrapping_mul(0x85eb_ca6b) >> 16;
         let ton = |h: u32| [16, 8, 0].map(|s| ((h >> s & 255) as f32 / 255.).powf(2.2));
-        let hell = 0.95 + (wuerfel(3) % 100) as f32 * 0.0035;
+        let hell = 0.92 + (wuerfel(3) % 100) as f32 * 0.0022;
         let zu = |neu: [f32; 3], alt: [f32; 3]| Vector3::from_array([0, 1, 2].map(|i| neu[i] / alt[i].max(0.004) * hell));
         let eigen = name.trim_start_matches(char::is_alphabetic).chars().all(|c| c.is_ascii_digit());
         Some((name, if eigen {
@@ -505,7 +505,7 @@ impl Leute {
             [zu(oben, alt[0]), zu(ton(UNTEN[wuerfel(2) as usize % UNTEN.len()]), alt[1])]
         } else {
             // Fresh from the vat, faded by the sun, dark with work or washed with walnut; the breeches are one's own.
-            let bad = [[1., 1., 1.], [1.28, 1.14, 0.94], [0.62, 0.64, 0.7], [1.05, 0.8, 0.56]][(m.id % 4) as usize];
+            let bad = [[1., 1., 1.], [1.12, 1.04, 0.9], [0.62, 0.64, 0.7], [1.05, 0.8, 0.56]][(m.id % 4) as usize];
             let bad = if t.kleid == "wache" { [1.; 3] } else { bad };
             let w = (wuerfel(1) % 100) as f32 * 0.003 - 0.15;
             let unten = if t.kleid == "wache" || alt[0] == alt[1] { Vector3::from_array(bad) * hell } else { zu(ton(UNTEN[wuerfel(2) as usize % UNTEN.len()]), alt[1]) };
@@ -1525,6 +1525,10 @@ fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
             let y = h.lage.origin.y + if matches!(b.art, Art::Holzfaeller | Art::Saege) { 0.04 } else { 0.013 };
             return boden + (y - boden) * (rand / 0.8).clamp(0., 1.);
         }
+    }
+    // Before a door one stands on its steps, not in them.
+    if let Some(y) = crate::tuer::stufe(welt, haeuser, m.ort) {
+        return boden.max(y);
     }
     // On the stage over the water one walks on boards.
     for b in welt.bauten.iter().filter(|b| b.art == Art::Fischer) {

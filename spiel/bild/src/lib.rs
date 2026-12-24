@@ -595,7 +595,7 @@ impl INode3D for Spiel {
         t.leute.umreisse(if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
         drop(p);
         let p = profil::teil("Tiere");
-        t.tiere.zeige(&self.welt, &feld, tempo, dt, &mut t.leute.schlaege);
+        t.tiere.zeige(&self.welt, &t.haeuser, &feld, tempo, dt, &mut t.leute.schlaege);
         drop(p);
         let p = profil::teil("Wirkung");
         // A tree that has just hit the ground.
