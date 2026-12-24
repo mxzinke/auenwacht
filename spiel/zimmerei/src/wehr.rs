@@ -7,12 +7,12 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
             land::turm(w, bau, false);
             for r in [-1., 1.] {
                 let p = X * (0.512 * r);
-                w.brett(0.624, HOLZ, p + Z * 2.39, p + V(0., 6.121, 1.539), 0.103);
+                w.brett(0.624, HOLZ, p + Z * 2.39, p + V(0., 5.94, 1.26), 0.103);
             }
             for i in 1..=16 {
                 if w.nah || i % 2 == 0 {
                     let t = i as f32 / 17.;
-                    w.block(0.646, Balken, HOLZ, V(0., 6.121 * t, 2.39 - 0.851 * t), V(1.052, 0.071, 0.13));
+                    w.block(0.646, Balken, HOLZ, V(0., 5.94 * t, 2.39 - 1.13 * t), V(1.052, 0.071, 0.13));
                 }
             }
         }

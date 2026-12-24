@@ -131,7 +131,8 @@ pub fn haut(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, m: V, kurve: &dyn Fn(f3
     let ort = |p: V, a: f32| m + kreis(a) * p.0.max(0.) + Y * p.1;
     if !w.nah {
         let reihen = ((lang / 1.3).round() as usize).clamp(3, 6);
-        let n = (((bis - von) * fein[0].0 / 1.35).round() as usize).clamp(if ganz { 9 } else { 2 }, 14);
+        // Full circles have a corner on every axis, as wide as the near shape.
+        let n = if ganz { if fein[0].0 > 1.5 { 12 } else { 8 } } else { (((bis - von) * fein[0].0 / 1.35).round() as usize).clamp(2, 14) };
         for i in 0..reihen {
             let (a, b) = (stelle(lang * i as f32 / reihen as f32), stelle(lang * (i + 1) as f32 / reihen as f32));
             let spitz = !innen && b.0 < 0.02;
@@ -209,9 +210,27 @@ pub fn traufkranz(w: &mut Werk, m: V, r: f32) {
     }
 }
 
+/// The bent rafters that carry such a roof while it is still open, up to the share `bis` of its height.
+fn sparren(w: &mut Werk, m: V, r: f32, h: f32, bis: f32) {
+    if !w.nah || r < 1.2 {
+        return;
+    }
+    for i in 0..8 {
+        let d = kreis(TAU * (i as f32 + 0.5) / 8.);
+        let p = |k: i32| {
+            let (a, y) = schwung(bis * k as f32 / 3.);
+            m + d * (r * a - 0.16).max(0.03) + Y * (h * y - 0.02)
+        };
+        for k in 0..3 {
+            w.brett(0.525, HOLZ * 0.75, p(k), p(k + 1), 0.09);
+        }
+    }
+}
+
 /// A roof like a witch's hat over radius `r`: soffit, rafter ends, tiles, knob. `m` is the middle of the eaves.
 pub fn kegel(w: &mut Werk, m: V, r: f32, h: f32, s: Stoff, c: V) {
     traufkranz(w, m, r);
+    sparren(w, m, r, h, 0.97);
     let mass = if r > 2.4 { 0.46 } else if r > 1.3 { 0.4 } else { 0.32 };
     let glocke = |t: f32| {
         let (a, y) = schwung(t);
@@ -223,8 +242,9 @@ pub fn kegel(w: &mut Werk, m: V, r: f32, h: f32, s: Stoff, c: V) {
 
 /// The same roof cut off below the tip for a little open lantern with a bell. Returns its tip.
 pub fn laterne(w: &mut Werk, m: V, r: f32, h: f32, s: Stoff, c: V) -> f32 {
-    traufkranz(w, m, r);
     let bis = 0.8;
+    traufkranz(w, m, r);
+    sparren(w, m, r, h, bis - 0.02);
     let glocke = |t: f32| {
         let (a, y) = schwung(t * bis);
         (r * a, h * y)
