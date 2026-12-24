@@ -20,9 +20,11 @@ pub mod vorfall;
 pub mod weg;
 pub mod welt;
 pub mod wetter;
+mod zierde;
 mod werk;
 pub mod wunsch;
 
+pub use zierde::{AmWeg, Zierde};
 pub use bauen::{Art, Bau, Lage};
 pub use befehl::Befehl;
 pub use land::{Baum, Land, N};

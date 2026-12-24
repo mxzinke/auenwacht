@@ -166,6 +166,29 @@ fn alte_staende_behalten_ihr_pflaster() {
 }
 /// The valley with the brooks: whoever crosses one on a road walks above the water.
 #[test]
+fn an_der_strasse_steht_etwas_und_nichts_im_weg() {
+    let mut w = reich(1);
+    let zug = hinaus(&w, 40.);
+    w.befehl(Befehl::Strasse { zuege: vec![zug.clone()], decke: Decke::Kies }).unwrap();
+    bis_fertig(&mut w, 8.);
+    assert!(w.zierde().is_empty(), "am Kiesweg steht noch nichts");
+    w.befehl(Befehl::Strasse { zuege: vec![zug.clone()], decke: Decke::Pflaster }).unwrap();
+    bis_fertig(&mut w, 8.);
+    let z = w.zierde();
+    let laternen: Vec<Ort> = z.iter().filter(|a| a.was == Zierde::Laterne).map(|a| a.ort).collect();
+    assert!(!laternen.is_empty() && z.len() < 14, "{z:?}");
+    for (i, a) in z.iter().enumerate() {
+        assert!(w.land.fest(a.ort) == 0 && !w.bauten.iter().any(|b| b.art != Art::Burg && b.drin(a.ort, 0.)), "im Weg: {a:?}");
+        assert!(z[..i].iter().all(|b| b.id != a.id && abstand(a.ort, b.ort) > 0.7), "aufeinander: {a:?}");
+    }
+    for (i, a) in laternen.iter().enumerate() {
+        assert!(laternen[..i].iter().all(|b| abstand(*a, *b) > 11.));
+    }
+    // It stands there again after loading, in the same places.
+    let neu = Welt::laden(&w.speichern()).unwrap();
+    assert_eq!(neu.zierde().iter().map(|a| a.id).collect::<Vec<_>>(), z.iter().map(|a| a.id).collect::<Vec<_>>());
+}
+#[test]
 fn ueber_den_bach_fuehrt_eine_bruecke() {
     let mut w = (0..12).map(reich).find(|w| w.land.tal == 2).expect("kein Tal mit Bach");
     let nah = (0..w.land.bach.len()).map(Land::ort).filter(|p| w.land.im_bach(*p) && w.strasse_frei(*p).is_ok());
