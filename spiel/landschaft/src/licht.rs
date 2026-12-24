@@ -26,6 +26,7 @@ pub struct Licht {
     luft: Gd<Environment>,
     himmel: Gd<ShaderMaterial>,
     kanten: Gd<ShaderMaterial>,
+    linien: Gd<MeshInstance3D>,
 }
 
 fn stufe(a: f32, b: f32, x: f32) -> f32 {
@@ -120,9 +121,24 @@ impl Licht {
         bild.set_mesh(&flaeche);
         bild.set_extra_cull_margin(16384.);
         eltern.add_child(&bild);
-        let mut s = Self { himmel: himmelsstoff, kanten, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, niederschlag: 0., wetter: Wetter::default(), licht, gegen, luft };
+        let mut s = Self { himmel: himmelsstoff, kanten, linien: bild, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, niederschlag: 0., wetter: Wetter::default(), licht, gegen, luft };
         s.zeige(welt, 0.);
         s
+    }
+    /// Switches a part of the light, to see what it is worth and what it costs.
+    pub fn schalte(&mut self, name: &str, an: bool) {
+        match name {
+            "x_ssao" => self.luft.set_ssao_enabled(an),
+            "x_glow" => self.luft.set_glow_enabled(an),
+            "x_schatten" => self.licht.set_shadow(an),
+            "x_gegen" => self.gegen.set_visible(an),
+            "x_kanten" => self.linien.set_visible(an),
+            "x_himmel" => {
+                self.luft.set_ambient_source(if an { env::AmbientSource::SKY } else { env::AmbientSource::COLOR });
+                self.luft.set_reflection_source(if an { env::ReflectionSource::SKY } else { env::ReflectionSource::DISABLED });
+            }
+            _ => (),
+        }
     }
     pub fn nochmal(&mut self) {
         self.zeit = None;

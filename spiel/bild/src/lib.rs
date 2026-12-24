@@ -83,6 +83,7 @@ struct Spiel {
     messung: Option<messung::Messung>,
     /// What the last flight of measurement found.
     gemessen: String,
+    zaehlt: Option<(String, Vec<f32>)>,
     /// Seconds since the mouse last did anything.
     still: f32,
     hoechstens: i32,
@@ -255,6 +256,7 @@ impl INode3D for Spiel {
             kette: None,
             messung: None,
             gemessen: String::new(),
+            zaehlt: None,
             saat: Time::singleton().get_unix_time_from_system() as u64 / 3 * 3,
             still: 0.,
             hoechstens: 0,
@@ -551,6 +553,18 @@ impl INode3D for Spiel {
         if !titel && self.welt.tag() != self.sicherung && self.bilder.is_none() && self.messung.is_none() {
             self.sicherung = self.welt.tag();
             self.speichern(0);
+        }
+        let sicht = self.base().get_viewport().filter(|_| self.zaehlt.is_some());
+        if let (Some((name, v)), Some(sicht)) = (&mut self.zaehlt, sicht) {
+            let (mut rs, rid) = (RenderingServer::singleton(), sicht.get_viewport_rid());
+            rs.viewport_set_measure_render_time(rid, true);
+            v.push(rs.viewport_get_measured_render_time_gpu(rid) as f32);
+            if v.len() >= 30 {
+                let mut w = v.split_off(8);
+                w.sort_by(f32::total_cmp);
+                godot_print!("ZEIT {name}: {:.1} ms", w[w.len() / 2]);
+                self.zaehlt = None;
+            }
         }
         if let Some(start) = start {
             let cpu = start.elapsed().as_secs_f64() * 1000.;
@@ -1982,6 +1996,15 @@ impl Spiel {
             for p in l[1..].chunks(2) {
                 t.natur.stelle(&p[0], p[1].parse().unwrap_or(0.));
             }
+            return;
+        }
+        // zaehle LABEL: the graphics time of the next thirty pictures. msaa N, teil NODE 0|1 to try what costs what.
+        if l[0] == "zaehle" {
+            self.zaehlt = Some((rest, vec![]));
+            return;
+        }
+        if let ("msaa", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
+            v.set_msaa_3d([Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(1) as usize % 3]);
             return;
         }
         // ohne: the picture alone.
