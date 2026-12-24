@@ -1,5 +1,5 @@
-//! cargo run --release --example wege -- [seeds] [days]
-//! EINZELN=1 prints each village. Both gap measures include nights and both ends.
+//! cargo run --release --example wege -- [seeds] [days] [first seed]
+//! OHNE=1 disables stories. EINZELN=1 prints each village. Both gap measures include nights and both ends.
 #[path = "../tests/hilfe/wahl.rs"]
 mod wahl;
 #[path = "../tests/hilfe/wege.rs"]
@@ -133,15 +133,20 @@ struct Ergebnis {
     angriffe: u32,
     unbewaffnet: u32,
     korn: u32,
+    hunger: usize,
+    fisch: i64,
+    spaet: u32,
+    geld: [i32; 3],
     erz: u32,
     markt: Option<u32>,
     dorf: Option<u32>,
     wahl: wahl::Wahl,
 }
 
-fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
+fn spiele(saat: u64, weg: Weg, tage: u32, ohne: bool) -> Ergebnis {
     let mut rat = Rat::neu(weg);
     let mut w = Welt::neu(saat);
+    w.ohne_vorfaelle = ohne;
     let mut e = Ergebnis::default();
     e.wahl = wahl::Wahl::neu(&w);
     e.uhr.start = w.zeit;
@@ -163,7 +168,13 @@ fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
                 Was::Fertig(a) if a.plan().haende > 0 => e.uhr.neu(&w, Anlass::Betrieb, nr),
                 Was::Zuzug(..) => e.uhr.neu(&w, Anlass::Zuzug, nr),
                 Was::Neu(a) => e.uhr.neu(&w, Anlass::Gewerk, a as u32),
-                Was::Vorfall(..) => e.uhr.neu(&w, Anlass::Vorfall, nr),
+                Was::Vorfall(..) => {
+                    e.spaet += (w.tag() >= 8) as u32;
+                    e.uhr.neu(&w, Anlass::Vorfall, nr);
+                }
+                Was::Ausgang(vorfall::Sache::Fund, _, t) => e.geld[0] += t,
+                Was::Ausgang(vorfall::Sache::Wette, _, t) => e.geld[1] += t,
+                Was::Gegengabe(t) => e.geld[2] += t,
                 Was::Schuerfer(..) => e.uhr.neu(&w, Anlass::Fund, nr),
                 Was::Raeuber(_) => {
                     e.uhr.neu(&w, Anlass::Angriff, nr);
@@ -191,6 +202,8 @@ fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
         // Sample each household once a day in the second half of the run.
         if takt % 10800 == 0 && w.tag() > tage / 2 {
             e.tage += 1;
+            e.fisch += w.alles()[Ware::Fisch as usize];
+            e.hunger += w.haushalte.iter().filter(|h| h.hunger > 0.).count();
             e.mittel += 100. * w.frohe();
             for h in &w.haushalte {
                 e.haushalte += 1;
@@ -238,11 +251,19 @@ fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
         wartet.retain(|_, v| v.2 == takt);
         if let Some(b) = rat.entscheide(&w) {
             let kauf = matches!(b, Befehl::Kaufe { .. });
+            // Some payments happen immediately, others arrive in a later step.
+            let vorher = w.taler;
+            let geschichte = w.vorfall_offen().map(|v| v.was);
             if w.befehl(b).is_ok() {
                 e.pause = e.pause.max(w.zeit - zuletzt);
                 e.uhr.bis(w.zeit);
                 zuletzt = w.zeit;
                 gekauft += kauf as u32;
+                match geschichte {
+                    Some(vorfall::Sache::Fund) => e.geld[0] += w.taler - vorher,
+                    Some(vorfall::Sache::Wette) => e.geld[1] += w.taler - vorher,
+                    _ => {}
+                }
             }
         }
     }
@@ -266,6 +287,18 @@ fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
             e.wahl.anfang.ort(),
             e.wahl.ohne_erkunden.ort()
         );
+        eprintln!(
+            "{weg:?} {saat}, Hunger {}/{}, Fisch Ø {:.1}, Fang {}, ab Tag 8 {} Geschichten, Taler Fund/Wette/Nachbar {:?}",
+            e.hunger,
+            e.haushalte,
+            e.fisch as f32 / e.tage.max(1) as f32,
+            w.geschichte.gemacht[Ware::Fisch as usize],
+            e.spaet,
+            e.geld
+        );
+        for l in &e.wahl.luecken {
+            eprintln!("Lücke {weg:?} {saat} {}", l.ort());
+        }
         for x in e.schlecht.values_mut() {
             *x = (*x * 1000. / e.haushalte.max(1) as f32).round() / 1000.;
         }
@@ -302,18 +335,20 @@ fn main() {
     let mut a = std::env::args().skip(1);
     let n = a.next().map(|x| x.parse::<u64>().unwrap()).unwrap_or(18);
     let tage = a.next().map(|x| x.parse().unwrap()).unwrap_or(96);
+    let erste = a.next().map(|x| x.parse().unwrap()).unwrap_or(1);
     assert!(n > 0);
-    println!("Tag {tage}, Saaten 1–{n}. Mittelwerte, Ränge und Tote als Anzahlen, längste Pausen in Minuten.");
+    println!("Tag {tage}, Saaten {erste}–{}. Mittelwerte, Ränge und Tote als Anzahlen, längste Pausen in Minuten.", erste + n - 1);
     println!("Ø spät zeigt die Stimmung in der zweiten Hälfte. Die Pausen gelten für Befehle, alle neuen Anlässe und diese in den ersten zwei Stunden.");
     println!("Tal         Weg      lebt   Leute W/H/D/M/S    froh  Ø spät  Taler  Hunger/Kälte/Kampf  müßig  Befehl Anlass erste 2h   Korn Erz+Kohle");
     let mut anlaesse = Vec::new();
     let mut entscheidungen = Vec::new();
+    let ohne = std::env::var_os("OHNE").is_some();
     let laeufe = [Weg::Bauern, Weg::Bergbau, Weg::Handel]
         .map(|weg| {
             std::thread::spawn(move || {
                 let mut taeler: [Vec<Ergebnis>; 3] = Default::default();
-                for saat in 1..=n {
-                    taeler[(saat % 3) as usize].push(spiele(saat, weg, tage));
+                for saat in erste..erste + n {
+                    taeler[(saat % 3) as usize].push(spiele(saat, weg, tage, ohne));
                 }
                 (weg, taeler)
             })
@@ -373,7 +408,7 @@ fn main() {
         println!("{zeile}");
     }
     println!("\nNeue Anlässe je Dorf im Mittel");
-    let spalten = ["Bitte", "Markt", "Klatsch", "Dieb", "Schürf.", "Burg", "Weg", "Land", "Gewerk", "Fund", "Angriff", "Betrieb", "Zuzug"];
+    let spalten = ["Vorfall", "Bitte", "Markt", "Klatsch", "Dieb", "Schürf.", "Burg", "Weg", "Land", "Gewerk", "Fund", "Angriff", "Betrieb", "Zuzug"];
     println!("Tal         Weg     {}", spalten.map(|s| format!("{s:>8}")).join(""));
     for zeile in anlaesse {
         println!("{zeile}");
@@ -419,4 +454,14 @@ fn ein_offener_schuerfauftrag_ist_keine_zweite_wahl() {
     wahl.schau(&w);
     assert_eq!(wahl.anfang.dauer, 60.);
     w.bilanz().unwrap();
+}
+
+#[test]
+fn in_den_ersten_zwei_stunden_bleibt_auch_ohne_schuerfen_eine_wahl() {
+    for weg in [Weg::Bauern, Weg::Bergbau, Weg::Handel] {
+        for saat in 1..=6 {
+            let wahl = spiele(saat, weg, 8, false).wahl;
+            assert!(wahl.ohne_erkunden.dauer <= 210.001, "{weg:?} {saat}: {:?}", wahl.luecken);
+        }
+    }
 }

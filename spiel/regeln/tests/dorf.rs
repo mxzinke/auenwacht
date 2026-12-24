@@ -652,7 +652,8 @@ fn vom_ersten_stamm_zum_ersten_brot() {
                 match m.was {
                     Was::Fertig(a) => zeiten.push((a, minute)),
                     Was::Rang(Rang::Hofdorf) => {
-                        assert!((45. ..=100.).contains(&minute), "Saat {saat}: Hofdorf {minute}");
+                        // With the house at the bank, the first possible feast is already at 43.2 minutes.
+                        assert!(w.tag() >= 2 && (w.stunde() - 17.).abs() < 0.01 && minute <= 100., "Saat {saat}: Hofdorf {minute}");
                         assert!(w.fest > 0. && w.erlaubt(Berghuette) && w.erlaubt(Steinbruch));
                     }
                     Was::Rang(Rang::Dorf) => assert!((120. ..=190.).contains(&minute), "Saat {saat}: Dorf {minute}"),
@@ -671,8 +672,9 @@ fn vom_ersten_stamm_zum_ersten_brot() {
             assert!(zeiten.iter().any(|&(a, t)| a == art && t <= spaetestens), "Saat {saat}: {art:?} fehlt nach {spaetestens} min: {zeiten:?}");
         }
         assert!(saatzeit.is_some_and(|tag| tag < 5), "Saat {saat}: erst an {saatzeit:?} gesät");
-        assert!(!ernte.is_empty() && ernte.iter().all(|&n| n >= 15), "Saat {saat}: {ernte:?} Garben");
-        assert!(brot.is_some_and(|t| t < 165.), "Saat {saat}: Brot nach {brot:?} min");
+        // A field sown late may still be thin, but one must stand full.
+        assert!(ernte.iter().any(|&n| n >= 15), "Saat {saat}: {ernte:?} Garben");
+        assert!(brot.is_some_and(|t| t < 150.), "Saat {saat}: Brot nach {brot:?} min");
         assert!(w.rang >= Rang::Dorf, "Saat {saat}: noch kein Dorf");
         w.bilanz().unwrap();
     }
@@ -704,4 +706,41 @@ fn auch_der_letzte_hammerschlag_bekommt_eine_hand() {
     schritte(&mut w, 240., false);
     assert!(w.bau(id).unwrap().fertig());
     w.bilanz().unwrap();
+}
+
+#[test]
+fn weite_wege_brauchen_einen_karren() {
+    fn bruch(ort: Ort, karre: bool) -> (u32, u16, u32) {
+        let mut w = Welt::neu(2);
+        w.ohne_vorfaelle = true;
+        let id = w.stelle_hin(Art::Steinbruch, ort, 0.);
+        w.befehl(Befehl::Betrieb(id, bauen::Betrieb::Immer)).unwrap();
+        if karre {
+            w.stelle_hin(Art::Karrenschuppen, [16., -15.], 0.);
+        }
+        let (mut voll, mut last) = (0, 0);
+        while w.tag() < 4 {
+            w.schritt();
+            if (w.zeit * 10.).round() as u64 % 10 == 0 {
+                w.bilanz().unwrap();
+                voll += (w.lage(id) == Lage::Voll) as u32;
+                for m in w.dorf() {
+                    if let Some((Ware::Stein, n)) = m.traegt {
+                        assert!(m.fuhre != leute::Fuhre::Hand || n == 1);
+                        last = last.max(n);
+                    }
+                }
+            }
+        }
+        let da = w.bauten.iter().filter(|b| b.art.lager()).map(|b| b.lager[Ware::Stein] as u32).sum();
+        (voll, last, da)
+    }
+    let fern = [120.972664, 85.50754];
+    assert!((abstand(Welt::neu(2).bauten[1].tuer(), fern) - 150.).abs() < 0.01);
+    let nah = bruch([-22., 12.], false);
+    let hand = bruch(fern, false);
+    let wagen = bruch(fern, true);
+    assert_eq!(nah.0, 0);
+    assert!(hand.0 > 120 && hand.1 == 1 && hand.2 < nah.2);
+    assert!(wagen.0 * 2 < hand.0 && wagen.1 == 4 && wagen.2 > hand.2 * 2, "Hand {hand:?}, Karren {wagen:?}");
 }

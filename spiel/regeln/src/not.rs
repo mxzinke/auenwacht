@@ -1,8 +1,8 @@
 //! Hunger, cold and gladness, field and garden, coming and going.
-use crate::bauen::{Art::*, Bau};
+use crate::bauen::{Art::*, Bau, Betrieb};
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::welt::{Grund, Tod, Was};
-use crate::{Ort, Ware, Ware::*, Welt, abstand};
+use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
 use std::collections::VecDeque;
 
 /// Loads of grain on a field that was tended well.
@@ -240,6 +240,33 @@ impl Welt {
     pub fn frohe(&self) -> f32 {
         self.haushalte.iter().filter(|h| h.laune > 0.3).count() as f32 / self.haushalte.len().max(1) as f32
     }
+    /// Relative output per working second. Walking and individual gestures keep their pace.
+    pub fn arbeitslust(&self, m: &Mensch) -> f32 {
+        1. + 0.15 * self.haushalt(m.haushalt).map_or(0., |h| h.laune.clamp(-1., 1.))
+    }
+    pub(crate) fn arbeitspause(&self, m: &Mensch, b: &Bau, p: &mut VecDeque<Tun>) {
+        use Wirkung::*;
+        // A catch, shearing and the axe contacts have a fixed animation.
+        let i = match p.back() {
+            Some(Tun::Tu(Haltung::Scheren, ..)) => return,
+            Some(Tun::Tu(_, _, Fang(_))) => p.len() - 2,
+            Some(Tun::Tu(_, _, Rezept(_) | Spalten(_) | Baum(_) | Brocken(_) | Feld(_) | Setzling(_))) => p.len() - 1,
+            _ => return,
+        };
+        let Tun::Tu(_, dauer, was) = &mut p[i] else { return };
+        if !matches!(was, Baum(_)) {
+            *dauer /= 1.15;
+        }
+        let pause = *dauer * (1.15 / self.arbeitslust(m) - 1.);
+        if pause < 0.1 {
+            return;
+        }
+        let schwatz = self.dorf().any(|a| a.id != m.id && a.arbeit == Some(b.id) && a.tauglich() && abstand(a.ort, b.ort) < 7.);
+        let h = if schwatz { Haltung::Reden } else { Haltung::Stehen };
+        // Indoor workers rest at the door, where the player can see them.
+        let i = p.iter().position(|t| matches!(t, Tun::Tu(_, _, Rein(_)))).unwrap_or(i);
+        p.insert(i, Tun::Tu(h, pause, Nichts));
+    }
     /// Fresh food does not last, except in the cellar.
     pub(crate) fn verderben(&mut self) {
         for i in 0..self.bauten.len() {
@@ -247,8 +274,9 @@ impl Welt {
                 continue;
             }
             for w in [Fisch, Brot] {
-                let n = self.bauten[i].lager[w] / 3;
-                if n > 0 && self.uebrig(&self.bauten[i], w) >= n {
+                let frei = self.uebrig(&self.bauten[i], w);
+                let n = self.schwindet(frei);
+                if n > 0 {
                     self.bauten[i].lager[w] -= n;
                     self.verbrauche(w, n);
                     let ort = self.bauten[i].ort;
@@ -256,6 +284,30 @@ impl Welt {
                         self.melde(Was::Verdorben(w, n), ort);
                     }
                 }
+            }
+        }
+        for i in 0..self.dinge.len() {
+            let d = &self.dinge[i];
+            if matches!(d.ware, Fisch | Brot) {
+                let (w, frei) = (d.ware, d.menge.saturating_sub(d.verplant));
+                let n = self.schwindet(frei);
+                self.dinge[i].menge -= n;
+                self.verbrauche(w, n);
+            }
+        }
+        self.dinge.retain(|d| d.menge > 0);
+    }
+    // Stochastic rounding keeps even the last fish perishable.
+    fn schwindet(&mut self, n: u16) -> u16 {
+        n / 3 + (n % 3 != 0 && self.zufall.unter(3) < (n % 3) as usize) as u16
+    }
+    pub(crate) fn mehl_im_freien(&mut self) {
+        for i in (0..self.dinge.len()).rev() {
+            let d = &self.dinge[i];
+            if d.ware == Mehl && self.zeit - d.seit >= TAG as f64 {
+                let d = self.dinge.swap_remove(i);
+                self.verbrauche(Mehl, d.menge);
+                self.melde(Was::Verdorben(Mehl, d.menge), d.ort);
             }
         }
     }
@@ -346,6 +398,34 @@ impl Welt {
                 w if w < 0.25 => self.saat_in() == 0,
                 w => j < 2 && w < 1.,
             }
+    }
+    // When the harvest begins, meet the first load instead of starting another job across the village.
+    pub(crate) fn erntegang(&self, m: &Mensch, b: &Bau, p: &mut VecDeque<Tun>) -> bool {
+        let (art, ware, ertrag) = match b.art {
+            Muehle => (Acker, Korn, Mehl),
+            Backstube => (Muehle, Mehl, Brot),
+            _ => return false,
+        };
+        if self.bestand(ertrag) > 0 {
+            return false;
+        }
+        let ziel = if self.kommt(b.id, ware) > 0 {
+            b.tuer()
+        } else {
+            let quelle = self
+                .bauten
+                .iter()
+                .filter(|a| a.art == art && self.haende(a.id) > 0 && a.betrieb != Betrieb::Steht)
+                .filter(|a| if art == Acker { a.reif > 0 } else { a.lager[Korn] + self.kommt(a.id, Korn) > 0 })
+                .min_by(|a, c| abstand(b.ort, a.ort).total_cmp(&abstand(b.ort, c.ort)));
+            let Some(a) = quelle else { return false };
+            a.ausgabe(ware).unwrap().0
+        };
+        if abstand(m.ort, ziel) > 3. {
+            p.push_back(Tun::Geh(ziel));
+        }
+        p.push_back(Tun::Tu(Haltung::Stehen, 5., Wirkung::Nichts));
+        true
     }
     pub(crate) fn feldtag(&mut self, m: &Mensch, b: &Bau, p: &mut VecDeque<Tun>) -> bool {
         let zu_tun = match b.art {
@@ -545,5 +625,51 @@ impl Bau {
         let m = self.art.plan().mass;
         let links = if self.saat % 2 == 0 { 1. } else { -1. };
         self.welt([links * (m[0] / 2. + 2.6) + p[0] * 3.6, p[1] * 6.])
+    }
+}
+
+#[test]
+fn kleine_reste_sind_verderblich_und_mehl_braucht_ein_dach() {
+    let mut w = Welt::neu(2);
+    let id = w.stelle_hin(Keller, [-18., 23.], 0.);
+    for (i, x, n) in [(0, Fisch, 1), (0, Brot, 2), (0, Salzfisch, 3), (0, Mehl, 4), (w.bauten.len() - 1, Fisch, 6)] {
+        w.bauten[i].lager[x] += n;
+        w.buch.rein[x as usize] += n as i64;
+    }
+    w.lege_hin([2., 2.], Mehl, 2);
+    w.buch.rein[Mehl as usize] += 2;
+    w.zeit += TAG as f64 - 1.;
+    w.mehl_im_freien();
+    assert_eq!(w.alles()[Mehl as usize], 6);
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    w.zeit += 1.;
+    w.mehl_im_freien();
+    assert_eq!(w.alles()[Mehl as usize], 4);
+    for _ in 0..40 {
+        w.verderben();
+        w.bilanz().unwrap();
+    }
+    assert_eq!(w.bauten[0].lager[Fisch] + w.bauten[0].lager[Brot], 0);
+    assert_eq!(w.bauten[0].lager[Salzfisch], 3);
+    assert_eq!(w.bau(id).unwrap().lager[Fisch], 6);
+}
+
+#[test]
+fn arbeitslust_aendert_die_pause_und_nicht_den_schlag() {
+    let mut w = Welt::neu(2);
+    let id = w.stelle_hin(Steinbruch, [19., 12.], 0.);
+    let m = w.dorf().find(|m| m.tauglich()).unwrap().clone();
+    for (laune, faktor) in [(-1., 0.85), (0., 1.), (1., 1.15)] {
+        w.haushalte.iter_mut().find(|h| h.id == m.haushalt).unwrap().laune = laune;
+        let mut p = VecDeque::from([Tun::Tu(Haltung::Graben, 78., Wirkung::Brocken(id))]);
+        w.arbeitspause(&m, w.bau(id).unwrap(), &mut p);
+        let Some(Tun::Tu(Haltung::Graben, dauer, Wirkung::Brocken(_))) = p.pop_back() else { panic!() };
+        assert!((dauer - 78. / 1.15).abs() < 0.001);
+        let pause = match p.pop_front() {
+            Some(Tun::Tu(Haltung::Reden | Haltung::Stehen, t, Wirkung::Nichts)) => t,
+            None => 0.,
+            _ => panic!(),
+        };
+        assert!((78. / (dauer + pause) - faktor).abs() < 0.001);
     }
 }

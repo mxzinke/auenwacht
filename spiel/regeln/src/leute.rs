@@ -1,5 +1,5 @@
 //! People: what they do all day, and every hand that moves a load.
-use crate::bauen::{Art::*, Bau, Betrieb, Weise};
+use crate::bauen::{Art::*, Bau, Betrieb, Lage, Weise};
 use crate::welt::Stelle;
 use crate::{Ort, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
@@ -792,6 +792,9 @@ impl Welt {
                 }
             }
             Wirkung::Brocken(id) => {
+                if self.bau(id).is_some_and(Bau::stapel_voll) {
+                    return false;
+                }
                 let Some(was) = self.brocken(id) else { return false };
                 let b = self.bau_mut(id).unwrap();
                 b.geschirr -= 0.015;
@@ -959,6 +962,7 @@ impl Welt {
         if self.arbeitszeit() || h < 12. && h > morgens && !frei {
             if let Some(b) = m.arbeit.and_then(|id| self.bau(id)).cloned() {
                 if b.betrieb != Betrieb::Steht && self.werktag(m, &b, &mut p) {
+                    self.arbeitspause(m, &b, &mut p);
                     return p;
                 }
             }
@@ -1047,6 +1051,9 @@ impl Welt {
         if matches!(b.art.weise(), Weise::Fuhre) {
             return self.fuhrwerk(m, b, p);
         }
+        if b.stapel_voll() {
+            return false;
+        }
         // Full shelves go to the store first.
         let voll = b.art.platz() / 2;
         if let Some((w, n)) = Ware::ALLE
@@ -1071,8 +1078,8 @@ impl Welt {
                 kahl = true;
             }
         }
-        if !kahl && self.hindernis(b).is_some() && !matches!(b.art.weise(), Weise::Acker | Weise::Weide | Weise::Ausschank) {
-            return false;
+        if !kahl && !matches!(b.art.weise(), Weise::Acker | Weise::Weide | Weise::Ausschank) && let Some(lage) = self.hindernis(b) {
+            return matches!(lage, Lage::Fehlt(Korn | Mehl)) && self.erntegang(m, b, p);
         }
         match b.art.weise() {
             Weise::Werk(..) => {
@@ -1115,7 +1122,7 @@ impl Welt {
                         return true;
                     }
                 }
-                if holz_fehlt && b.lager[Stamm] > 0 && b.frei() >= 4 && (kahl || m.id % 2 == 0 || b.lager[Stamm] > 1 || !stamm_fehlt) {
+                if holz_fehlt && self.uebrig(b, Stamm) > 0 && b.frei() >= 4 && (kahl || m.id % 2 == 0 || b.lager[Stamm] > 1 || !stamm_fehlt) {
                     let (o, z) = b.werk().unwrap();
                     if !self.frei_fuer(m.id, o) {
                         return false;
@@ -1130,14 +1137,20 @@ impl Welt {
                 if let Some(d) = liegt {
                     let (did, dort) = (d.id, d.ort);
                     let hier = holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) < 3;
-                    let ziel = if hier { Some(id) } else { self.senke(dort, Stamm, 1).map(|s| s.0) };
+                    let ziel = if hier {
+                        Some(id)
+                    } else if let Some(h) = self.holzplatz(dort) {
+                        self.stapel_platz(h).then_some(h.id)
+                    } else {
+                        self.senke(dort, Stamm, 1).map(|s| s.0)
+                    };
                     let Some(ziel) = ziel else { return false };
                     self.hole(p, Stelle::Ding(did), dort, Stamm, 1);
                     self.bringe(p, ziel, Stamm, 1);
                     return true;
                 }
                 let Some(i) = self.naechster_baum(b.revier, m.ort) else { return false };
-                return self.faelle(m, i, 26. * zaeh, p);
+                return self.faelle(m, i, 26. * zaeh / 1.15, p);
             }
             Weise::Pflanzen => {
                 let ziel = self
@@ -1310,7 +1323,7 @@ impl Welt {
                     continue;
                 }
                 let n = self.uebrig(b, w);
-                if n == 0 || n < w.last() && b.ruhe < 60. && !w.essbar() {
+                if n == 0 || n < w.last() && b.ruhe < 60. && !w.essbar() || !self.handlast(b, w, n) {
                     continue;
                 }
                 let d = abstand(b.ort, m.ort) - n as f32 * 3.;
@@ -1333,7 +1346,9 @@ impl Welt {
     /// From somewhere to the nearest store.
     fn schaffe(&self, _m: &Mensch, s: Stelle, ort: Ort, w: Ware, da: u16, last: Option<u16>, p: &mut Plan) -> bool {
         let n = da.min(last.unwrap_or(w.last()));
-        let Some((id, _)) = self.senke(ort, w, n) else { return false };
+        let platz = if matches!(s, Stelle::Ding(_)) && w == Stamm { self.holzplatz(ort) } else { None };
+        let ziel = if let Some(b) = platz { self.stapel_platz(b).then_some(b.id) } else { self.senke(ort, w, n).map(|s| s.0) };
+        let Some(id) = ziel else { return false };
         self.hole(p, s, ort, w, n);
         self.bringe(p, id, w, n);
         true
@@ -1341,11 +1356,12 @@ impl Welt {
     fn baue(&self, m: &Mensch, b: &Bau, p: &mut Plan, was: Wirkung) -> bool {
         // Work from the nearest free side, always within reach of the wall.
         let [x, z] = b.art.plan().mass.map(|d| d / 2.);
+        let frei = self.umkreis(m.id, b.ort, x.hypot(z) + 0.55);
         let Some((steht, ziel)) = [-0.62, 0., 0.62]
             .into_iter()
             .flat_map(|q| [([x + 0.55, q * z], [x, q * z]), ([-x - 0.55, q * z], [-x, q * z]), ([q * x, z + 0.55], [q * x, z]), ([q * x, -z - 0.55], [q * x, -z])])
             .map(|(o, z)| (b.welt(o), b.welt(z)))
-            .filter(|&(o, _)| abstand(m.ort, o) > 1. && self.frei_fuer(m.id, o))
+            .filter(|&(o, _)| abstand(m.ort, o) > 1. && frei(o))
             .min_by(|a, b| abstand(m.ort, a.0).total_cmp(&abstand(m.ort, b.0)))
         else {
             return false;
@@ -1389,9 +1405,11 @@ impl Welt {
             .flat_map(|s| s.lager.paare().map(move |(w, _)| (s, w)))
             .filter(|(s, w)| self.abgabe(s, *w))
             .map(|(s, w)| (self.uebrig(s, w), s.id, s.tuer(), w))
-            .filter(|x| x.0 >= 2)
-            .max_by_key(|x| x.0);
+            .filter(|x| x.0 >= 2 || x.0 == 1 && matches!(x.3, Stein | Stamm))
+            .max_by_key(|x| (matches!(x.3, Stein | Stamm), x.0));
         let Some((n, id, ort, w)) = gut else { return false };
+        // Reserve the cart's space. Only what has actually arrived by pickup time is loaded.
+        let n = if matches!(w, Stein | Stamm) && self.bau(id).is_some_and(|b| b.lager[w] == n) { last(w) } else { n };
         self.schaffe(m, Stelle::Bau(id), ort, w, n, Some(last(w)), p)
     }
     /// Along to one of the stalls for a look and a word.

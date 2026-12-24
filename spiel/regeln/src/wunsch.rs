@@ -126,7 +126,7 @@ impl Welt {
                 b("warm", teil(self.haushalte.iter().filter(|h| h.kalt < 0.3).count()), 1.),
                 b("dach", teil(self.haushalte.iter().filter(|h| h.haus.is_some()).count()), 1.),
             ],
-            Some(Rang::Dorf) => vec![b("leute", leute, 36.), b("froh", self.frohe(), 0.5)],
+            Some(Rang::Dorf) => vec![b("leute", leute, 40.), b("froh", self.frohe(), 0.5)],
             Some(Rang::Marktflecken) => vec![b("leute", leute, 60.), b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.)],
             Some(Rang::Stadt) => vec![b("leute", leute, 120.), b("froh", self.frohe(), 0.75)],
             _ => vec![],
@@ -186,12 +186,15 @@ impl Welt {
         }
         let jetzt = REIHE[self.offen];
         let steht = self.bauten.iter().any(|b| b.art == jetzt && b.fertig());
-        let lief = match jetzt {
-            // The saw makes sense once a trunk has come home.
-            Holzfaeller => steht && self.geschichte.gemacht[Stamm as usize] > 0,
-            Weg => true,
-            _ => steht,
-        };
+        // If the crew leaves the bank unfinished at dusk, draw up a house for the morning too.
+        let ufer = jetzt == Uferhaus && self.stunde() >= 19. && self.bauten.iter().any(|b| b.art == Uferhaus && !b.abriss && !b.fertig());
+        let lief = ufer
+            || match jetzt {
+                // A stocked yard can build both workshops. The fisher needn't delay housing.
+                Holzfaeller | Fischer => self.bauten.iter().any(|b| b.art == jetzt && !b.abriss),
+                Weg => true,
+                _ => steht,
+            };
         // At first one thing after the other. Later several masters wait, and one may choose.
         let geduld = match self.rang {
             _ if !self.gefuehrt => 0.02,
@@ -201,6 +204,9 @@ impl Welt {
         };
         if lief || self.zeit - self.geschichte.gewerk_seit > geduld * TAG as f64 && self.offen > 3 {
             self.oeffne();
+            if jetzt == Forsthuette && steht || ufer {
+                self.oeffne();
+            }
         }
     }
     fn oeffne(&mut self) {

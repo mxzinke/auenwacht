@@ -748,6 +748,9 @@ impl Welt {
         if self.haende(id) == 0 {
             return Lage::KeineHand;
         }
+        if b.stapel_voll() {
+            return Lage::Voll;
+        }
         if b.ruhe < 25. {
             return Lage::Arbeitet;
         }
@@ -758,6 +761,9 @@ impl Welt {
     }
     /// What keeps a workplace from its work.
     pub(crate) fn hindernis(&self, b: &Bau) -> Option<Lage> {
+        if b.stapel_voll() {
+            return Some(Lage::Voll);
+        }
         let genug = |aus: Ware| b.betrieb == Betrieb::Bedarf && self.bestand(aus) >= self.ziel(aus);
         match b.art.weise() {
             Weise::Werk(..) => {

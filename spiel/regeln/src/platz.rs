@@ -8,17 +8,32 @@ fn nah(a: Ort, b: Ort, r: f32) -> bool {
 }
 
 impl Welt {
-    pub(crate) fn frei_fuer(&self, wer: u32, o: Ort) -> bool {
-        !self.leute.iter().any(|x| {
+    fn belegt_bei(&self, wer: u32, mut trifft: impl FnMut(Ort) -> bool) -> bool {
+        self.leute.iter().any(|x| {
             x.id != 0
                 && x.id != wer
                 && !x.fort
                 && x.tot.is_none()
-                && (x.drin.is_none() && !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))) && nah(x.ort, o, 0.72)
-                    || x.plan.iter().any(|t| matches!(t,Tun::Geh(z)|Tun::Renn(z) if nah(*z,o,0.72))))
+                && (x.drin.is_none() && !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))) && trifft(x.ort)
+                    || x.plan.iter().any(|t| matches!(t,Tun::Geh(z)|Tun::Renn(z) if trifft(*z))))
         })
     }
+    pub(crate) fn frei_fuer(&self, wer: u32, o: Ort) -> bool {
+        !self.belegt_bei(wer, |z| nah(z, o, 0.72))
+    }
+    // Scan the plans once when trying several positions in the same patch.
+    pub(crate) fn umkreis(&self, wer: u32, o: Ort, radius: f32) -> impl Fn(Ort) -> bool {
+        let mut punkte = Vec::new();
+        self.belegt_bei(wer, |z| {
+            if nah(z, o, radius + 0.73) {
+                punkte.push(z);
+            }
+            false
+        });
+        move |q| !punkte.iter().any(|&z| nah(z, q, 0.72))
+    }
     pub(crate) fn daneben(&self, wer: u32, o: Ort) -> Option<Ort> {
+        let frei = self.umkreis(wer, o, 6. * 0.84);
         (1..=6).find_map(|r| {
             let n = 6 * r;
             (0..n)
@@ -26,7 +41,7 @@ impl Welt {
                     let a = wer as f32 * 2.4 + std::f32::consts::TAU * i as f32 / n as f32;
                     [o[0] + 0.84 * r as f32 * a.sin(), o[1] + 0.84 * r as f32 * a.cos()]
                 })
-                .find(|&q| self.karte.frei(q) && self.frei_fuer(wer, q))
+                .find(|&q| self.karte.frei(q) && frei(q))
         })
     }
     pub(crate) fn reserviere(&self, m: &Mensch, p: &mut VecDeque<Tun>) {
@@ -46,7 +61,7 @@ impl Welt {
             let fest = p
                 .iter()
                 .skip(i + 1)
-                .find(|t| !matches!(t, Tun::Schau(_)))
+                .find(|t| !matches!(t, Tun::Schau(_) | Tun::Tu(Stehen | Reden, _, Wirkung::Nichts)))
                 .is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Steigen | Schoepfen | Scheren, ..)));
             let q = self.daneben(m.id, o);
             if fest || q.is_none() {
@@ -145,7 +160,7 @@ impl Weg<'_> {
         let breit = breite(m);
         let vorbei = |n: &Mensch| n.id == 0 || n.id == m.id || m.hand == Some(n.id) || n.drin.is_some() || n.tot.is_some();
         self.nachbarn(m.ort, |n| {
-            if vorbei(n) || !nah(m.ort, n.ort, 3.2) {
+            if !nah(m.ort, n.ort, 3.2) || vorbei(n) {
                 return;
             }
             let (a, b) = (n.ort[0] - m.ort[0], n.ort[1] - m.ort[1]);
@@ -178,6 +193,13 @@ impl Weg<'_> {
         m.weicht += (soll.clamp(-1.6, 1.6) - m.weicht).clamp(-dt * 4., dt * 4.);
         // In a crowd, look beyond the nearest body for a gap.
         if m.stau >= 9 && eng {
+            // The probe reaches 0.5 m and only needs clearance up to 0.76 m.
+            let mut nahbei = Vec::new();
+            self.nachbarn(m.ort, |n| {
+                if nah(m.ort, n.ort, 1.27) && !vorbei(n) {
+                    nahbei.push(n.ort);
+                }
+            });
             let mut bester = (-f32::INFINITY, m.ort);
             for k in 0..16 {
                 let (s, c) = (k as f32 * std::f32::consts::TAU / 16.).sin_cos();
@@ -187,11 +209,10 @@ impl Weg<'_> {
                     continue;
                 }
                 let mut luft = 0.76f32;
-                self.nachbarn(m.ort, |n| {
-                    if !vorbei(n) {
-                        luft = luft.min(abstand([m.ort[0] + a * 0.5, m.ort[1] + b * 0.5], n.ort));
-                    }
-                });
+                let probe = [m.ort[0] + a * 0.5, m.ort[1] + b * 0.5];
+                for &ort in &nahbei {
+                    luft = luft.min(abstand(probe, ort));
+                }
                 let wert = c + 0.35 * s + 4. * luft;
                 if wert > bester.0 {
                     bester = (wert, schritt)
@@ -208,7 +229,7 @@ impl Weg<'_> {
         let gerade = [m.ort[0] + x * weg, m.ort[1] + y * weg];
         if eng {
             self.nachbarn(m.ort, |n| {
-                if vorbei(n) || !nah(p, n.ort, 1.5) {
+                if !nah(p, n.ort, 1.5) || vorbei(n) {
                     return;
                 }
                 let r = ((breit + breite(n)) * 0.86).min(if ende { abstand(n.ort, z).max(0.42) } else { 1.4 });

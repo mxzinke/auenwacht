@@ -19,6 +19,8 @@ pub struct Ding {
     pub dreh: f32,
     pub ware: Ware,
     pub menge: u16,
+    #[serde(default)]
+    pub seit: f64,
     #[serde(skip)]
     pub verplant: u16,
 }
@@ -185,6 +187,8 @@ pub struct Welt {
     /// The story that is going on, and when each last happened.
     #[serde(default)]
     pub vorfall: Option<crate::vorfall::Vorfall>,
+    #[serde(default)]
+    pub ohne_vorfaelle: bool,
     #[serde(default)]
     pub(crate) vorfaelle: Vec<(u8, u32)>,
     #[serde(default)]
@@ -388,6 +392,7 @@ impl Welt {
             banden: vec![],
             vorhaben: None,
             vorfall: None,
+            ohne_vorfaelle: false,
             vorfaelle: vec![],
             letzter_anlass: 0.,
             nachtgast: None,
@@ -596,7 +601,6 @@ impl Welt {
                 | Was::Schleicher
                 | Was::Rang(_)
                 | Was::Vorfall(..)
-                | Was::Ausgang(..)
                 | Was::Koffer(_)
                 | Was::Schuerfer(..)
         ) {
@@ -692,7 +696,7 @@ impl Welt {
         match b.art {
             Wachturm if w == Waffen => b.betrieb == crate::bauen::Betrieb::Steht,
             Marktplatz => !self.fuer_den_markt(w),
-            Holzfaeller => w == Brennholz || w == Stamm && b.betrieb == crate::bauen::Betrieb::Steht,
+            Holzfaeller => w == Brennholz || w == Stamm && (b.betrieb == crate::bauen::Betrieb::Steht || b.lager[Stamm] > 1 || self.bestand(Brennholz) >= self.ziel(Brennholz)),
             Schmiede => matches!(w, Werkzeug | Waffen),
             _ => match b.art.weise() {
                 Weise::Werk(_, ein, _) => !ein.iter().any(|p| p.0 == w),
@@ -728,7 +732,7 @@ impl Welt {
     pub(crate) fn lege_hin(&mut self, ort: Ort, ware: Ware, menge: u16) {
         self.naechste += 1;
         let dreh = self.zufall.zwischen(0., 6.28);
-        self.dinge.push(Ding { id: self.naechste, ort, dreh, ware, menge, verplant: 0 });
+        self.dinge.push(Ding { id: self.naechste, ort, dreh, ware, menge, seit: self.zeit, verplant: 0 });
     }
     // People
     pub(crate) fn familie(&mut self, koepfe: usize, haus: Option<u32>, von: Option<Ort>) -> u32 {
@@ -896,6 +900,7 @@ impl Welt {
             self.verteile_arbeit();
             self.fertige_melden();
             self.vorfall_sekunde();
+            self.mehl_im_freien();
         }
         if jetzt.1 as u32 != vorher.1 as u32 {
             self.stundenschlag(jetzt.1 as u32);

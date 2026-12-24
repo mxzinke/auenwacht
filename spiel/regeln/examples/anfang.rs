@@ -69,6 +69,9 @@ fn main() {
             }
         }
         w.bilanz().unwrap();
+        for l in &wahl.luecken {
+            eprintln!("Lücke {saat} {}", l.ort());
+        }
         println!("Erste 2 h: {}, ohne Schürfen: {}", wahl.anfang.ort(), wahl.ohne_erkunden.ort());
         println!("Leute {}, Korn {}, Brot {}", w.dorf().count(), w.geschichte.gemacht[Ware::Korn as usize], w.geschichte.gemacht[Ware::Brot as usize]);
     }
