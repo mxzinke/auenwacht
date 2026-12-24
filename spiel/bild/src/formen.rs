@@ -232,7 +232,7 @@ pub struct Stoffe {
 }
 impl Stoffe {
     pub fn neu() -> Self {
-        let namen = ["balken", "brett", "putz", "bruchstein", "ziegel", "schindel", "tuch", "erde"];
+        let namen = ["balken", "brett", "putz", "bruchstein", "ziegel", "schindel", "tuch", "erde", "stroh"];
         let mut haus = ShaderMaterial::new_gd();
         haus.set_shader(&load::<Shader>("res://shader/haus.gdshader"));
         for (feld, ende) in [("bild", ""), ("bild_n", "_n"), ("bild_r", "_r")] {
@@ -273,6 +273,7 @@ impl Stoffe {
             Bruchstein => "bruchstein",
             Ziegel => "ziegel",
             Schindel => "schindel",
+            Stroh => "stroh",
             Glas => return (0., 1.),
             Tuch | Pflanze => "tuch",
             Eisen | Erde => "erde",

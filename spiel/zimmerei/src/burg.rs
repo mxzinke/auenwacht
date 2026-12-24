@@ -60,6 +60,7 @@ pub fn burg(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     }
     bau.platz("tor", V(0., 0.043, 12.264), 0.);
     bau.platz("hof", V(0., 0.043, 5.14), 0.);
+    innenhof::hof(w, bau, stufe);
 }
 
 fn ring(w: &mut Werk, stufe: u8) {
@@ -233,7 +234,7 @@ fn halle(w: &mut Werk, bau: &mut Bau, stufe: u8) {
             wand.stelle(w, i % 2 == 0, k, s, c, false);
         });
     }
-    w.lokal(m, X, |w| dach::dach(w, b, t, TRAUFE, k, Schindel, if stufe == 0 { STROH * 0.66 } else { GRAUHOLZ }));
+    w.lokal(m, X, |w| dach::dach(w, b, t, TRAUFE, k, if stufe == 0 { Stroh } else { Schindel }, if stufe == 0 { reet::REET * 0.81 } else { GRAUHOLZ }));
     dorf::kamin(w, bau, m + V(-0.879, TRAUFE + k * b * 0.5 + 0.625, -1.814), 0.524);
     bau.lichter.push((m + V(1.142, 2.441, t / 2. + 0.222)).ort());
 }
@@ -275,13 +276,13 @@ fn turm(w: &mut Werk, m: V, r: f32, h: f32, c: V) {
             let r2 = aussen * (1. - u);
             let a = unten + d * (r1 + 0.061);
             let b = unten + e * (r1 + 0.061);
-            let farbe = c * w.los.zw(0.72, 1.29);
+            let farbe = dach::schiefer(c * w.los.zw(0.72, 1.29), w.los);
             let f = 0.725 + t * 0.165;
             w.flaeche(f, Schindel, farbe * 0.49, &[unten + d * r1, unten + e * r1, b, a]);
             if i + 1 == reihen {
                 w.flaeche(f, Schindel, farbe, &[a, b, ende]);
             } else {
-                w.flaeche(f, Schindel, farbe, &[a, b, oben + e * r2, oben + d * r2]);
+                w.platte(f, Schindel, farbe, [oben + d * r2, a, b, oben + e * r2]);
             }
         }
         if j % 2 == 0 {
@@ -414,7 +415,7 @@ fn kapelle(w: &mut Werk, m: V, c: V) {
     }
     w.achse = X;
     w.ursprung = m;
-    dach::dach(w, b, t, h, k, Schindel, c * 1.31);
+    dach::dach(w, b, t, h, k, Schindel, c * 1.07);
     let p = V(0., 6.612, 2.835);
     w.block(0.418, Bruchstein, HELL, p + Y * 0.536, V(1.531, 4.4, 1.536));
     for r in [-1., 1.] {

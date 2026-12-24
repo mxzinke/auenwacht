@@ -68,6 +68,11 @@ func beladen(art:String):
       "bretter":
         for i in 5:
           brett(ort+Vector3(0.043*sin(i*3),0.097*i+0.046,0),Vector3(1.194 if art=="Lager" else 3.05,0.089,0.623),HOLZ.lightened(0.098*(i%3)))
+      "stein":
+        if art.begins_with("Burg"):
+          for i in 3:
+            for j in 2:
+              brett(ort+Vector3((j-0.5)*0.511,0.226*i+0.108,0),Vector3(0.481,0.216,0.741),Color("ad9980").lightened(0.036*(i+j)))
       "kohl","fisch":
         var p_mitte=ort+Vector3.UP*0.16
         brett(p_mitte,Vector3(1.205,0.312,0.83),HOLZ)

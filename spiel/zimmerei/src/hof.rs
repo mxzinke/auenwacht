@@ -14,8 +14,6 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, art: Art) {
     let farbe = GRAUHOLZ * w.los.zw(0.78, 1.08);
     if gross {
         w.block(0.077, Bruchstein, STEIN, -Y * 0.31, V(b, 0.98, t));
-    } else {
-        w.block(0.09, Erde, BODEN, -Y * 0.38, V(b, 0.84, t));
     }
     let boden = if gross { 0.18 } else { 0.04 };
     let n = if gross { 4 } else { 2 };

@@ -131,7 +131,7 @@ impl Werk {
     }
 }
 pub const BLAU: V = V(0.18, 0.44, 0.77);
-pub const SCHIEFER: V = V(0.16, 0.44, 0.72);
+pub const SCHIEFER: V = V(0.169, 0.239, 0.323);
 pub const HOLZ: V = V(1.09, 0.55, 0.24);
 pub const METALL: V = V(0.067, 0.046, 0.039);
 pub const FENSTER: V = V(0.036, 0.112, 0.198);
@@ -208,6 +208,18 @@ impl Werk {
             }
         }
     }
+    // The overlap shades the upper edge even on the sunlit slope.
+    pub fn platte(&mut self, f: f32, s: Stoff, c: V, p: [V; 4]) {
+        self.flaeche(f, s, c * 1.12, &p);
+        let farben = &mut self.netze.iter_mut().find(|n| n.stoff == s).unwrap().farbe;
+        let i = farben.len() - 4;
+        for j in [i, i + 3] {
+            for kanal in &mut farben[j][..3] {
+                *kanal *= 0.625;
+            }
+        }
+    }
+
     pub fn haube(&mut self, m: V, r: f32, h: f32, s: Stoff, c: V, n: usize) {
         let schritte = if self.nah { (h / 0.29).ceil() as usize } else { 1 };
         for j in 0..n {
@@ -226,7 +238,10 @@ impl Werk {
                     let e = a + (b - a) * ((k + 1) as f32 / streifen as f32);
                     let r1 = r * (1. - t) + 0.054;
                     let r2 = r * (1. - u);
-                    let farbe = c * self.los.zw(0.76, 1.23);
+                    let mut farbe = c * self.los.zw(0.76, 1.23);
+                    if s == Schindel {
+                        farbe = dach::schiefer(farbe, self.los);
+                    }
                     let p = unten + d * r1;
                     let q = unten + e * r1;
                     if self.nah {
@@ -235,7 +250,7 @@ impl Werk {
                     if i + 1 == schritte {
                         self.flaeche(f, s, farbe, &[p, q, oben]);
                     } else {
-                        self.flaeche(f, s, farbe, &[p, q, oben + e * r2, oben + d * r2]);
+                        self.platte(f, s, farbe, [oben + d * r2, p, q, oben + e * r2]);
                     }
                 }
             }

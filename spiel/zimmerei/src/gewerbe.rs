@@ -45,6 +45,10 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
     }
 }
 pub fn rad(w: &mut Werk, p: V, r: f32) {
+    wagenrad(w, p, r, 0.963);
+}
+
+pub fn wagenrad(w: &mut Werk, p: V, r: f32, zeit: f32) {
     let n = if w.nah { 16 } else { 8 };
     let punkt = |j| {
         let a = j as f32 * TAU / n as f32;
@@ -56,22 +60,22 @@ pub fn rad(w: &mut Werk, p: V, r: f32) {
         if !w.nah {
             for f in [-1., 1.] {
                 let (a, b) = if f > 0. { (a, b) } else { (b, a) };
-                w.flaeche(0.963, Balken, EICHE, &[p + a * r * 0.784, p + a * r, p + b * r, p + b * r * 0.784]);
+                w.flaeche(zeit, Balken, EICHE, &[p + a * r * 0.784, p + a * r, p + b * r, p + b * r * 0.784]);
             }
             continue;
         }
-        w.balken(0.963, Balken, HOLZ, p + a * (r * 0.92), p + b * (r * 0.92), 0.143 * r, 0.218 * r);
-        w.balken(0.963, Eisen, METALL, p + a * r, p + b * r, 0.037 * r, 0.231 * r);
+        w.balken(zeit, Balken, HOLZ, p + a * (r * 0.92), p + b * (r * 0.92), 0.143 * r, 0.218 * r);
+        w.balken(zeit, Eisen, METALL, p + a * r, p + b * r, 0.037 * r, 0.231 * r);
         if i % 2 == 0 {
-            w.brett(0.963, HOLZ, p, p + a * r * 0.913, r * 0.091);
+            w.brett(zeit, HOLZ, p, p + a * r * 0.913, r * 0.091);
         }
     }
     if w.nah {
-        w.rund(0.963, Balken, EICHE, p - Z * r * 0.213, p + Z * r * 0.212, r * 0.158);
+        w.rund(zeit, Balken, EICHE, p - Z * r * 0.213, p + Z * r * 0.212, r * 0.158);
     } else {
         for i in 0..3 {
             let d = punkt(i) * r;
-            w.tafel(0.963, Balken, HOLZ, p, d, Z.kreuz(d) * 0.064);
+            w.tafel(zeit, Balken, HOLZ, p, d, Z.kreuz(d) * 0.064);
         }
     }
 }

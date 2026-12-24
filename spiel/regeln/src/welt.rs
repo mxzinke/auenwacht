@@ -491,6 +491,10 @@ impl Welt {
         }
         w.bauten.sort_by_key(|b| b.id);
         w.stuempfe_weg();
+        // Squares from before anybody thought of levelling them.
+        for id in w.bauten.iter().filter(|b| b.art == crate::Art::Marktplatz && b.fertig()).map(|b| b.id).collect::<Vec<_>>() {
+            w.ebne(id, 1.);
+        }
         w.nach_dem_laden();
         Ok(w)
     }

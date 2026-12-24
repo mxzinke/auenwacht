@@ -112,8 +112,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Bank => [1.956, 0.528],
         Waescheleine => [4.64, 0.684],
         Bienenkorb => [0.909, 0.909],
-        Handkarren => [1.53, 3.09],
-        Ochsenkarren | Haendlerwagen => [2.1, 4.863],
+        Handkarren => [1.32, 2.15],
+        Ochsenkarren | Haendlerwagen => [1.95, 3.5],
         Ruderboot => [1.627, 4.664],
         Grabkreuz => [0.842, 0.392],
         Laterne => [0.486, 0.876],
@@ -200,7 +200,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
                 }
                 w.block(0.93, Eisen, METALL, V(0., 0.259, 0.411), V(0.188, 0.068, 0.027));
             }
-            Handkarren | Ochsenkarren | Haendlerwagen => wagen(w, bau, art),
+            Handkarren | Ochsenkarren | Haendlerwagen => wagen(w, Some(bau), art),
             Ruderboot => boot(w),
             Grabkreuz | Bildstock | Wegweiser | Laterne => pfosten(w, bau, art),
             Kapellchen | Hundehuette | Huehnerstall => huette(w, bau, art),
@@ -285,7 +285,7 @@ fn pfosten(w: &mut Werk, bau: &mut Bau, art: Zier) {
         }
     }
 }
-fn waesche(w: &mut Werk, farbe: V) {
+pub fn waesche(w: &mut Werk, farbe: V) {
     for r in [-1., 1.] {
         w.pfahl(0.246, X * (2.248 * r), 2.406, 0.117);
     }
@@ -319,24 +319,26 @@ fn waesche(w: &mut Werk, farbe: V) {
         }
     }
 }
-fn wagen(w: &mut Werk, bau: &mut Bau, art: Zier) {
+pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier) {
     let hand = art == Handkarren;
     let r = if hand { 0.389 } else { 0.562 };
-    let x = if hand { 0.529 } else { 0.796 };
-    let t = if hand { 0.684 } else { 1.473 };
+    let x = if hand { 0.411 } else { 0.689 };
+    let t = if hand { 0.549 } else { 1.079 };
     let z = if hand { -0.725 } else { -0.851 };
     let m = V(0., r + 0.156, z);
-    for j in if hand { &[0.][..] } else { &[-0.967, 0.967] } {
+    for j in if hand { &[0.][..] } else { &[-0.585, 0.585] } {
         let p = V(0., r, z + j);
-        w.dreh(bau, p, X, |w| {
+        let achse = |w: &mut Werk| {
             w.rund(0.18, Balken, EICHE, -X * (x + 0.234), X * (x + 0.234), 0.076);
             for s in [-1., 1.] {
-                w.lokal(X * ((x + 0.162) * s), -Z, |w| gewerbe::rad(w, X * 0., r));
+                w.lokal(X * ((x + 0.162) * s), -Z, |w| gewerbe::wagenrad(w, X * 0., r, 0.18));
             }
-            for n in &mut w.netze {
-                n.folge.fill(0.18);
-            }
-        });
+        };
+        if let Some(b) = bau.as_deref_mut() {
+            w.dreh(b, p, X, achse);
+        } else {
+            w.lokal(p, X, achse);
+        }
         if w.nah {
             w.block(0.27, Balken, EICHE, p + Y * 0.082, V(2. * x, 0.117, 0.136));
         }
@@ -366,12 +368,12 @@ fn wagen(w: &mut Werk, bau: &mut Bau, art: Zier) {
             }
         }
         if hand {
-            w.brett(0.431, EICHE, m + V(x * s, 0., t - 0.094), V(x * s, 0.746, 1.489), 0.072);
+            w.brett(0.431, EICHE, m + V(x * s, 0., t - 0.094), V(x * s, 0.746, 0.818), 0.072);
             w.pfahl(0.418, V(x * s, 0., z + t - 0.144), r + 0.117, 0.075);
         }
     }
     if !hand {
-        w.brett(0.427, EICHE, m + Z * (t - 0.183), V(0., 0.489, 2.371), 0.134);
+        w.brett(0.427, EICHE, m + Z * (t - 0.183), V(0., 0.489, 1.474), 0.134);
     }
     if art != Haendlerwagen {
         return;
@@ -379,7 +381,7 @@ fn wagen(w: &mut Werk, bau: &mut Bau, art: Zier) {
     let n = if w.nah { 16 } else { 6 };
     let punkt = |i: i32| {
         let a = PI * i as f32 / n as f32;
-        m + V(x * 1.096 * a.cos(), 0.717 + 1.056 * a.sin(), 0.)
+        m + V(x * 1.096 * a.cos(), 0.717 + 0.908 * a.sin(), 0.)
     };
     for j in 0..=4 {
         let p = Z * (t * (j as f32 * 0.5 - 1.));

@@ -97,10 +97,25 @@ for _ in range(95):
     w += (19-25*b)*stufe(1-a*a-b*b,.5)
 malen("erde",w,w*.035,211,(1.075,1,.91))
 
+# Split reed, from the ridge to the eaves along U. All noise is periodic.
+def reet():
+    y = v + 0.0038*feld(3,8) + 0.0014*feld(6,23)
+    buendel = map_coordinates(feld(3,13),[y*n,u*n],mode="grid-wrap")
+    stroh = map_coordinates(feld(4,148),[y*n,u*n],mode="grid-wrap")
+    phase = tau*(y*162 + 0.17*feld(3,26))
+    halm = 0.5+0.5*np.cos(phase)
+    kerbe = stufe(halm-.81,.21)
+    bruch = stufe(feld(8,124)-1.0,.22)
+    glanz = stufe(np.sin(phase)-.74,.26)
+    w = 14*buendel+13*stroh+8*feld(5,38)+13*glanz-33*kerbe-19*bruch
+    relief = 1.14*buendel+0.44*stroh-1.6*halm-0.31*bruch
+    malen("stroh",w,relief,213,(1.084,1.008,.873))
+reet()
+
 with (aus/"HERKUNFT.md").open("w") as datei:
     print("# Oberflächen für Auenwacht\n",file=datei)
     print("Alle Bilder sind eigene Entwürfe unter MIT. [Das Skript](../../zimmerei/stoffe.py) zeichnet sie ohne Bildvorlagen mit fester Saat. Eine Kachel misst 2 m, bei Ziegeln und Schindeln 1 m.\n",file=datei)
-    for name in ["balken","brett","putz","bruchstein","ziegel","schindel","tuch","erde"]:
+    for name in ["balken","brett","putz","bruchstein","ziegel","schindel","tuch","erde","stroh"]:
         for end,text in [("","Farbe in sRGB"),("_n","Normalen aus dem Höhenfeld, OpenGL +Y"),("_r","Rauheit in Graustufen")]:
             bild=name+end+".png"
             print(f"- [{bild}]({bild}) – {name.capitalize()}, {text}. Eigene prozedurale Zeichnung mit `stoffe.py`.",file=datei)

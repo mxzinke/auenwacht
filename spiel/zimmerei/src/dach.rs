@@ -2,7 +2,7 @@ use super::*;
 
 pub const BEGINN: f32 = 0.72;
 pub const ENDE: f32 = 0.91;
-fn zeitpunkt(i: i32, n: i32) -> f32 {
+pub fn zeitpunkt(i: i32, n: i32) -> f32 {
     BEGINN + (ENDE - BEGINN) * (1. - (i + 1) as f32 / n as f32)
 }
 pub fn dachton(s: Stoff, c: V) -> V {
@@ -56,7 +56,9 @@ pub fn dach(w: &mut Werk, b: f32, t: f32, h: f32, k: f32, s: Stoff, c: V) {
             }
         }
         let start = kopf + normal * 0.098;
-        if w.nah {
+        if s == Stroh {
+            reet::seite(w, start, fuss - kopf, v * tiefe, k, c);
+        } else if w.nah {
             deckung(w, start, fuss - kopf, v * tiefe, s, c);
         } else if b >= 4.5 {
             // Keep the laying order and overlap at distance.
@@ -74,6 +76,9 @@ pub fn dach(w: &mut Werk, b: f32, t: f32, h: f32, k: f32, s: Stoff, c: V) {
         } else {
             w.kasten(0.805, s, c, start + (fuss - kopf) * 0.5, (fuss - kopf) * 0.5, v * tiefe, normal * 0.039);
         }
+    }
+    if s == Stroh {
+        return reet::first(w, mitte + Y * (0.136 + 0.459 * (1. + k * k).sqrt()), tiefe, k, c);
     }
     let p = mitte + Y * (0.184 + 0.028 * k);
     let n = if w.nah { (tiefe * 4.).ceil() as i32 } else { 1 };
@@ -119,13 +124,19 @@ pub fn deckung(w: &mut Werk, a: V, fall: V, quer: V, s: Stoff, c: V) {
             } else {
                 1.
             };
+        // Dark backing visible in the narrow gaps between the plates.
+        let bett = r - normal * 0.0195;
+        w.flaeche(f, s, reihe * 0.26, &[bett, bett + schritt, bett + schritt + quer * 2., bett + quer * 2.]);
         for j in 0..m + i % 2 {
             let x = j as f32 - (i % 2) as f32 * 0.5;
-            let l = r + breite * x.max(0.);
-            let h = r + breite * (x + 1.).min(m as f32);
-            let unten = schritt * w.los.zw(1.025, 1.092) + normal * w.los.zw(0.021, 0.041);
+            let l = r + breite * (x.max(0.) + 0.015);
+            let h = r + breite * ((x + 1.).min(m as f32) - 0.015);
+            let unten = schritt * w.los.zw(1.052, 1.137) + normal * w.los.zw(0.021, 0.041);
             let oben = normal * (-0.017);
-            let mut farbe = reihe * w.los.zw(0.63, 1.38);
+            let mut farbe = reihe * w.los.zw(0.754, 1.247);
+            if s == Schindel {
+                farbe = schiefer(farbe, w.los);
+            }
             let fleck = ((i as f32 * 0.81 + x * 0.43).cos() + (x * 0.86 - i as f32 * 0.35).sin() + w.los.zw(-0.54, 0.54) - 1.44).clamp(0., 1.);
             if s == Ziegel || (s == Schindel && c.0 > c.2) {
                 farbe = farbe * (1. - fleck * 0.49) + V(0.093, 0.126, 0.031) * (fleck * 0.49);
@@ -139,9 +150,10 @@ pub fn deckung(w: &mut Werk, a: V, fall: V, quer: V, s: Stoff, c: V) {
                     }
                 }
             }
-            w.flaeche(f, s, farbe, &[l + oben, l + unten, h + unten, h + oben]);
-            let d = normal * 0.052;
-            w.flaeche(f, s, farbe * 0.386, &[l + unten, l + unten - d, h + unten - d, h + unten]);
+            w.platte(f, s, farbe, [l + oben, l + unten, h + unten, h + oben]);
+            // Rake the lip so the thickness also reads from directly above.
+            let d = normal * (unten.punkt(normal) + 0.026) - schritt * 0.071;
+            w.flaeche(f, s, farbe * 0.361, &[l + unten, l + unten - d, h + unten - d, h + unten]);
             if j == 0 {
                 w.flaeche(f, s, farbe * 0.85, &[l + oben, l + oben - d, l + unten - d, l + unten]);
             }
@@ -149,5 +161,18 @@ pub fn deckung(w: &mut Werk, a: V, fall: V, quer: V, s: Stoff, c: V) {
                 w.flaeche(f, s, farbe * 0.85, &[h + unten, h + unten - d, h + oben - d, h + oben]);
             }
         }
+    }
+}
+
+// Occasional plates of green and purple slate.
+pub fn schiefer(c: V, los: Los) -> V {
+    if c.2 < c.0 * 1.35 {
+        return c;
+    }
+    // Brightness uses the high bits. Keep the hue independent.
+    match (los.0 >> 24) & 31 {
+        0 => V(c.0 * 1.016, c.1 * 1.056, c.2 * 0.939),
+        1 => V(c.0 * 1.083, c.1 * 0.967, c.2 * 1.005),
+        _ => c,
     }
 }

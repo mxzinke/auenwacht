@@ -536,7 +536,10 @@ impl Spiel {
                 self.beiseite();
             }
             self.beginne(w);
-            self.speichern(0);
+            // Back from the shelf: it is the running village again.
+            if self.speichern(0) && i == VORIGES && lies_stand(VORIGES).is_some_and(|w| w.saat == self.welt.saat) {
+                DirAccess::remove_absolute(&stand_pfad(VORIGES));
+            }
         }
     }
     /// The running village steps aside for another one, nothing is lost.
@@ -821,6 +824,8 @@ impl Spiel {
                 f.push(Flaeche { ort: b.garten([0., 0.]), dreh: b.dreh, mass: [4., 6.4], art: Belag::Beet { wuchs } });
             }
         }
+        // Nothing blooms in the well.
+        f.push(Flaeche { ort: regeln::hof::PLATZ, dreh: 0.4, mass: [1.7, 1.7], art: Belag::Hof });
         t.natur.flaechen(&f);
     }
     /// Which person or house is under the mouse.
@@ -1292,6 +1297,13 @@ impl Spiel {
                     return;
                 }
                 d.and_then(|d| t.leute.ort(d.id)).map(|p| t.kamera.knoten.unproject_position(p + Vector3::new(0., 0.9, 0.)))
+            }
+            // Over to the nth cart on its way.
+            "hinkarre" => {
+                let o = self.welt.leute.iter().filter(|m| m.fuhre != regeln::leute::Fuhre::Hand).nth(z(1) as usize).map(|m| (m.ort, m.fuhre, m.traegt));
+                godot_print!("SPUR Karre {o:?}");
+                o.iter().for_each(|o| self.post.borrow_mut().push(Wunsch::Hin(o.0)));
+                return;
             }
             "knopf" => spur::finde(&t.tafel.wurzel, &rest),
             "hin" => {

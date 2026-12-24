@@ -84,10 +84,13 @@ fn boeschung(w: &mut Werk) {
             for e in [[a, b, c], [a, c, d]] {
                 w.flaeche(0.594 + j as f32 * 0.109 / m as f32, Erde, farbe, &e);
             }
-            if w.nah && t > 0.67 && a.1 > 0.02 {
-                for k in -1..=1 {
-                    let p = a + X * (k as f32 * 0.042);
-                    w.flaeche(0.724, Pflanze, V(0.183, 0.24, 0.034), &[p - X * 0.041 - Y * 0.066, p + X * 0.041 - Y * 0.066, p + Y * 0.113 + X * (k as f32 * 0.077)]);
+            if w.nah && w.los.zw(0., 1.) < 0.086 + 0.176 * t {
+                // Sample the actual triangles, including the steep sides.
+                let (u, v) = (w.los.zw(0., 1.), w.los.zw(0., 1.));
+                let p = if u < v { a + (b - a) * (v - u) + (c - a) * u } else { a + (d - a) * (u - v) + (c - a) * v };
+                if p.1 > 0.041 && p.2 < 1.646 {
+                    let h = w.los.zw(0.083, 0.196);
+                    platz::gras(w, p - Y * 0.022, h);
                 }
             }
         }

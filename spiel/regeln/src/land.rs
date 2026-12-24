@@ -53,6 +53,9 @@ pub struct Land {
     /// Counts up with every change of the paths, for the picture.
     #[serde(skip)]
     pub stand: u32,
+    /// Counts up when spades have moved earth.
+    #[serde(skip)]
+    pub gestalt: u32,
 }
 fn wuerfel(x: i32, y: i32, s: u32) -> f32 {
     let n = (x as u32).wrapping_mul(374761393).wrapping_add((y as u32).wrapping_mul(668265263)).wrapping_add(s.wrapping_mul(2147483647));
@@ -193,7 +196,7 @@ impl Land {
                 hoehe.push(if u < 6. { (-3.2 + (land + 3.2) * stufe(-13., 6., u)).min(land) } else { land });
             }
         }
-        let mut land = Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![false; N * N], baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0 };
+        let mut land = Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![false; N * N], baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0 };
         for j in 0..N {
             for i in 0..N {
                 let p = [i as f32 - H + 0.5, j as f32 - H + 0.5];
