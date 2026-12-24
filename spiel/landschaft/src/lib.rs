@@ -49,8 +49,9 @@ impl Landschaft {
         Self { luft: luft::Luft::neu(eltern, welt), licht, boden, wald, kraut, flaechen: vec![], stege: vec![], neu: false, belegung: false }
     }
     pub fn zeige(&mut self, welt: &Welt, kamera: &Gd<Camera3D>, dt: f32) {
-        self.licht.zeige(welt);
-        self.luft.zeige(welt, kamera.get_global_position(), self.licht.niederschlag);
+        let auge = kamera.get_global_position();
+        self.licht.zeige(welt, auge.y - welt.land.y([auge.x, auge.z]));
+        self.luft.zeige(welt, auge, self.licht.niederschlag);
         let stege = welt.bauten.iter().filter(|b| b.art == regeln::Art::Fischer).map(|b| Flaeche {
             ort: b.ort,
             mass: b.art.plan().mass,

@@ -594,6 +594,9 @@ impl Spiel {
                     }
                 }
                 Wunsch::Blatt(b) => {
+                    if self.blatt == Some(Blatt::Titel) && b.is_some_and(Blatt::vorn) {
+                        self.tempo = -1.;
+                    }
                     self.blatt = if self.blatt == b { None } else { b };
                     self.gruppe = self.gruppe.filter(|_| b.is_none());
                     if b == Some(Blatt::Titel) {
