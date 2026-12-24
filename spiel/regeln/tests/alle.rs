@@ -9,8 +9,10 @@ mod mauer;
 mod meister;
 mod nacht;
 mod plaetze;
+mod stille;
 mod strasse;
 mod vorfall;
+mod winter;
 mod wochenmarkt;
 
 /// A file nobody names here would never be tried.

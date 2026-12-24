@@ -282,6 +282,25 @@ impl Bau {
         let j = n - ((z - wand - 0.05) / 0.277).floor();
         ((x - mitte).abs() < 0.8 && j > -3. && j <= n + 1.).then(|| j.min(n) * hoch / n - if j < 1. { 0.05 } else { 0. })
     }
+    /// How high it reaches over each square metre of its plot and one row around, row by row from the back left.
+    pub fn hoehen(&self) -> (usize, Vec<f32>) {
+        let [n, m] = self.mass.map(|l| l.ceil() as usize + 2);
+        let mut hoch = vec![0f32; n * m];
+        let feld = |x: f32, halb: f32, n: usize| ((x + halb + 1.).max(0.) as usize).min(n - 1);
+        for netz in &self.fern {
+            for d in netz.index.chunks_exact(3) {
+                let p = [0, 1, 2].map(|k| netz.ort[d[k] as usize]);
+                let spanne = |a: usize| p.iter().map(|p| p[a]).fold((f32::MAX, f32::MIN), |s, x| (s.0.min(x), s.1.max(x)));
+                let ((x0, x1), (_, y), (z0, z1)) = (spanne(0), spanne(1), spanne(2));
+                for j in feld(z0, self.mass[1] / 2., m)..=feld(z1, self.mass[1] / 2., m) {
+                    for i in feld(x0, self.mass[0] / 2., n)..=feld(x1, self.mass[0] / 2., n) {
+                        hoch[j * n + i] = hoch[j * n + i].max(y);
+                    }
+                }
+            }
+        }
+        (n, hoch)
+    }
     fn platz(&mut self, name: &'static str, ort: V, blick: f32) {
         self.plaetze.push(Platz { name, ort: ort.ort(), blick });
     }

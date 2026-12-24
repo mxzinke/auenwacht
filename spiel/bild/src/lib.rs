@@ -52,6 +52,8 @@ const GRUEN: Color = Color::from_rgba(0.62, 0.95, 0.42, 0.85);
 const ROT: Color = Color::from_rgba(0.95, 0.32, 0.2, 0.85);
 /// Gold vanishes on sand.
 const BERNSTEIN: Color = Color::from_rgba(1., 0.5, 0.03, 0.95);
+/// Deeper than gold, so that it still glows on a sunlit meadow.
+const GLUT: Color = Color::from_rgba(1., 0.56, 0.07, 1.);
 const GOLD: Color = Color::from_rgba(1., 0.8, 0.36, 0.9);
 
 struct Teile {
@@ -559,7 +561,7 @@ impl INode3D for Spiel {
         }
         let frei = self.bilder.is_none() && !titel && self.blatt.is_none();
         let maus = frei.then_some(self.maus);
-        t.kamera.zeige(&self.welt, dt, maus.filter(|_| self.base().get_window().is_some_and(|w| w.has_focus())), |p| t.haeuser.dach(&self.welt, p));
+        t.kamera.zeige(&self.welt, dt, maus.filter(|_| self.base().get_window().is_some_and(|w| w.has_focus())), |p| t.haeuser.dach(&self.welt, p), |p| t.haeuser.hindernis(&self.welt, p));
         self.unter = t.kamera.boden(&self.welt, self.maus);
         let plant = !matches!(self.modus, Modus::Schau | Modus::Abriss | Modus::Versetzen(_));
         let soll = if plant || self.bodenschau { 1. } else { 0. };
@@ -2049,7 +2051,7 @@ impl Spiel {
             Modus::Bau(a) => {
                 let mass = a.plan().mass;
                 for (o, d) in &self.plaetze {
-                    t.zeichen.platz(welt, *o, *d, mass, hell(GOLD));
+                    t.zeichen.platz(welt, *o, *d, mass, hell(GLUT), if a.anbau() { 0.8 } else { 2.6 });
                 }
                 if let Some(o) = self.gedrueckt.or(unter) {
                     let p = profil::teil("Zeichen Hand");
@@ -2130,7 +2132,7 @@ impl Spiel {
                 let (braucht, macht) = rat::kette(b, w);
                 if braucht || macht {
                     let f = if macht { GOLD } else { Color::from_rgb(0.4, 0.72, 1.) };
-                    t.zeichen.platz(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.2), Color { a: matt, ..f });
+                    t.zeichen.platz(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.2), Color { a: matt, ..f }, 1.2);
                 }
             }
         }

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode world_vertex_coords,cull_disabled,specular_disabled,diffuse_lambert_wrap;
+render_mode world_vertex_coords,cull_disabled,specular_disabled,diffuse_lambert_wrap, alpha_to_coverage;
 #include "wiese.gdshaderinc"
 uniform sampler2D wege : repeat_disable,filter_linear;
 uniform sampler2D grund : repeat_disable,filter_linear;
@@ -103,5 +103,8 @@ void fragment(){
     ALBEDO=mond(mix(c,schneeton(),schnee*(art==3 ? smoothstep(.0,.7,oben)*(.62+.38*smoothstep(.1,.5,f.g)) : art==2 ? .5 : .28)));
     ALPHA=f.a;
     ALPHA_SCISSOR_THRESHOLD=.38;
+    // The edge of a leaf fades over the samples of a pixel instead of flickering in and out.
+    ALPHA_ANTIALIASING_EDGE=0.26;
+    ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(blatt,0));
     ROUGHNESS=art==3 ? .55 : 0.;
 }

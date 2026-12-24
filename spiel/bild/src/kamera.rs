@@ -150,7 +150,7 @@ impl Kamera {
             self.zoomen(1. / g.get_factor().max(0.2), unter);
         }
     }
-    pub fn zeige(&mut self, welt: &Welt, dt: f32, maus: Option<Vector2>, dach: impl Fn(Ort) -> f32) {
+    pub fn zeige(&mut self, welt: &Welt, dt: f32, maus: Option<Vector2>, dach: impl Fn(Ort) -> f32, hindernis: impl Fn(Ort) -> f32) {
         // The edge of the picture pushes.
         if let Some(m) = maus {
             let g = self.knoten.get_viewport().unwrap().get_visible_rect().size;
@@ -187,7 +187,7 @@ impl Kamera {
         let rand = if nah { 0.3 } else { 2.2 };
         let hoch = (0..9)
             .map(|k| if k == 0 { ort } else { ort + Vector3::new((k as f32 * 0.785).sin(), 0., (k as f32 * 0.785).cos()) * rand })
-            .map(|p| dach([p.x, p.z]))
+            .map(|p| hindernis([p.x, p.z]))
             .fold(0., f32::max);
         // And high enough to see the spot one looks at.
         let frei = (2..15).map(|k| k as f32 / 20.).fold(0f32, |h, t| {

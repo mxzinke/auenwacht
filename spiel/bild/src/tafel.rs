@@ -771,6 +771,7 @@ pub struct Tafel {
     rolle: Option<(Gd<ScrollContainer>, Gd<Control>)>,
     /// The same for the sheet in the middle.
     blattrolle: Option<(Gd<ScrollContainer>, Gd<Control>)>,
+    nachzug: Option<Nachzug>,
     /// Of the side panel and the sheet: what lies open, how far it was read, for how many pictures to go back there.
     lesestand: [(u64, i32, u8); 2],
 }
@@ -904,6 +905,7 @@ impl Tafel {
             ruf: None,
             rolle: None,
             blattrolle: None,
+            nachzug: None,
             lesestand: [(0, 0, 0); 2],
         };
         tafel.boegen_neu();
@@ -1114,6 +1116,14 @@ impl Tafel {
         }
         if s.blatt.is_none() {
             self.boegen_fuellen(welt);
+        }
+        if let Some(n) = &mut self.nachzug {
+            if !n.liste.is_instance_valid() || s.blatt != Some(Blatt::Karte) || n.naechstes >= welt.land.gebiete.len() {
+                self.nachzug = None;
+            } else {
+                n.naechstes += 1;
+                self.werk.landzeile(welt, n, n.naechstes - 1);
+            }
         }
         if self.takt > 0. {
             return;
@@ -1786,14 +1796,18 @@ impl Tafel {
                 _ => {}
             }
         });
-        let (rolle, gelesen) = (&mut self.blattrolle, &mut self.lesestand[1]);
+        let (rolle, gelesen, nachzug) = (&mut self.blattrolle, &mut self.lesestand[1], &mut self.nachzug);
         self.mitte.setze(st | 1, || {
             *rolle = None;
             let blatt = s.blatt?;
             // The same sheet again stays where it was read, another one begins at the top.
             merke(gelesen, stempel(|h| format!("{blatt:?}").hash(h)));
             let innen: Gd<Control> = match blatt {
-                Blatt::Karte => w.karte(welt).upcast(),
+                Blatt::Karte => {
+                    let (k, n) = w.karte(welt);
+                    *nachzug = Some(n);
+                    k.upcast()
+                }
                 Blatt::Regal | Blatt::Leute | Blatt::Markt => return None,
                 Blatt::Menue => w.menue(welt, s).upcast(),
                 Blatt::Laden => w.staende().upcast(),
@@ -1823,6 +1837,14 @@ impl Tafel {
             Some(r.upcast())
         });
     }
+}
+/// Side of the map on its sheet.
+const KARTENBREITE: f32 = 630.;
+/// What is still to come on the map sheet.
+struct Nachzug {
+    karte: Gd<TextureRect>,
+    liste: Gd<VBoxContainer>,
+    naechstes: usize,
 }
 /// A button that asks to be pressed.
 fn leuchte(b: &mut Gd<Button>) {
@@ -3149,9 +3171,10 @@ impl Werk {
         }
         z
     }
-    fn karte(&self, welt: &Welt) -> Gd<HBoxContainer> {
+    /// The painted sheet comes at once, names and offers follow one territory in each picture.
+    fn karte(&self, welt: &Welt) -> (Gd<HBoxContainer>, Nachzug) {
         let mut z = self.zeile(18);
-        let px = 630.;
+        let px = KARTENBREITE;
         let mut r = self.bild(Some(landkarte(welt)), px, "");
         r.set_mouse_filter(MouseFilter::STOP);
         r.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
@@ -3165,37 +3188,6 @@ impl Werk {
             b.set_position(o.position);
             b.set_modulate(Color::from_rgba(1., 1., 1., [0.6, 0.8, 1.][wie]));
         }
-        for (i, g) in welt.land.gebiete.iter().enumerate() {
-            let mut b = self.wortknopf(&g.name, 0., Wunsch::Wahl(Wahl::Gebiet(i)));
-            b.add_theme_font_size_override("font_size", gross(17));
-            for (art, name) in [("normal", "schild"), ("hover", "knopf_hell"), ("pressed", "knopf_gedrueckt")] {
-                let mut k = kasten(name, 3.);
-                for s in [Side::LEFT, Side::TOP, Side::RIGHT, Side::BOTTOM] {
-                    k.set_texture_margin(s, 9.);
-                }
-                k.set_content_margin(Side::LEFT, 11.);
-                k.set_content_margin(Side::RIGHT, 11.);
-                b.add_theme_stylebox_override(art, &k);
-            }
-            b.set_custom_minimum_size(Vector2::ZERO);
-            if !g.eigen {
-                b.add_theme_color_override("font_color", Color::from_rgb(0.86, 0.8, 0.7));
-            }
-            b.set_tooltip_text(if g.eigen { "Gehört uns" } else if g.lager.is_some() { "Hier sitzen Räuber" } else { "Noch zu haben" });
-            r.add_child(&b);
-            // Never on top of a vein, never beyond the edge.
-            let gr = b.get_combined_minimum_size();
-            let m = zu(g.mitte) - gr / 2.;
-            let m = Vector2::new(m.x.clamp(4., px - gr.x - 4.), m.y);
-            let frei = |p: &Vector2| orte.iter().all(|o| !o.intersects(Rect2::new(*p, gr)));
-            let p = (0..63).map(|k| Vector2::new(((k / 9) as f32 - 3.) * 24., (k % 9 - 4) as f32 * 20.)).map(|d| Vector2::new((m.x + d.x).clamp(4., px - gr.x - 4.), (m.y + d.y).clamp(4., px - gr.y - 4.))).filter(frei).min_by(|a, b| a.distance_to(m).total_cmp(&b.distance_to(m))).unwrap_or(m);
-            b.set_position(p);
-            if g.lager.is_some() {
-                let mut d = self.bild(bild("gesicht", "raeuber"), 40., "Räuberlager");
-                r.add_child(&d);
-                d.set_position(Vector2::new(if p.x > 44. { p.x - 42. } else { p.x + gr.x + 2. }, p.y + gr.y / 2. - 20.));
-            }
-        }
         let post = self.post.clone();
         r.signals().gui_input().connect(move |e| {
             if let Ok(e) = e.try_cast::<InputEventMouseButton>() {
@@ -3206,22 +3198,59 @@ impl Werk {
             }
         });
         z.add_child(&r);
-        let mut s = self.stapel(9);
-        for (i, g) in welt.land.gebiete.iter().enumerate().skip(1) {
-            let mut r = self.rahmen("sprechblase", 9.);
-            r.set_custom_minimum_size(Vector2::new(330., 0.));
-            let mut v = self.stapel(5);
-            let mut k = self.zeile(8);
-            k.add_child(&self.titel(&g.name, 21, false));
-            k.add_child(&self.luft());
-            k.add_child(&self.ertrag(welt, i, 28.));
-            v.add_child(&k);
-            v.add_child(&self.erwerb(welt, i));
-            r.add_child(&v);
-            s.add_child(&r);
-        }
+        let s = self.stapel(9);
         z.add_child(&s);
-        z
+        (z, Nachzug { karte: r, liste: s, naechstes: 0 })
+    }
+    /// Name, camp and offer of one territory.
+    fn landzeile(&self, welt: &Welt, n: &mut Nachzug, i: usize) {
+        let g = &welt.land.gebiete[i];
+        let (px, r) = (KARTENBREITE, &mut n.karte);
+        let zu = move |p: [f32; 2]| Vector2::new((p[0] / 256. + 0.5) * px, (p[1] / 256. + 0.5) * px);
+        let orte: Vec<Rect2> = welt.adern.iter().filter(|a| a.menge > 0).map(|a| Rect2::new(zu(a.ort) - Vector2::new(15., 15.), Vector2::new(30., 30.))).collect();
+        let mut b = self.wortknopf(&g.name, 0., Wunsch::Wahl(Wahl::Gebiet(i)));
+        b.add_theme_font_size_override("font_size", gross(17));
+        for (art, name) in [("normal", "schild"), ("hover", "knopf_hell"), ("pressed", "knopf_gedrueckt")] {
+            let mut k = kasten(name, 3.);
+            for s in [Side::LEFT, Side::TOP, Side::RIGHT, Side::BOTTOM] {
+                k.set_texture_margin(s, 9.);
+            }
+            k.set_content_margin(Side::LEFT, 11.);
+            k.set_content_margin(Side::RIGHT, 11.);
+            b.add_theme_stylebox_override(art, &k);
+        }
+        b.set_custom_minimum_size(Vector2::ZERO);
+        if !g.eigen {
+            b.add_theme_color_override("font_color", Color::from_rgb(0.86, 0.8, 0.7));
+        }
+        b.set_tooltip_text(if g.eigen { "Gehört uns" } else if g.lager.is_some() { "Hier sitzen Räuber" } else { "Noch zu haben" });
+        r.add_child(&b);
+        // Never on top of a vein, never beyond the edge.
+        let gr = b.get_combined_minimum_size();
+        let m = zu(g.mitte) - gr / 2.;
+        let m = Vector2::new(m.x.clamp(4., px - gr.x - 4.), m.y);
+        let frei = |p: &Vector2| orte.iter().all(|o| !o.intersects(Rect2::new(*p, gr)));
+        let p = (0..63).map(|k| Vector2::new(((k / 9) as f32 - 3.) * 24., (k % 9 - 4) as f32 * 20.)).map(|d| Vector2::new((m.x + d.x).clamp(4., px - gr.x - 4.), (m.y + d.y).clamp(4., px - gr.y - 4.))).filter(frei).min_by(|a, b| a.distance_to(m).total_cmp(&b.distance_to(m))).unwrap_or(m);
+        b.set_position(p);
+        if g.lager.is_some() {
+            let mut d = self.bild(bild("gesicht", "raeuber"), 40., "Räuberlager");
+            r.add_child(&d);
+            d.set_position(Vector2::new(if p.x > 44. { p.x - 42. } else { p.x + gr.x + 2. }, p.y + gr.y / 2. - 20.));
+        }
+        if i == 0 {
+            return;
+        }
+        let mut r = self.rahmen("sprechblase", 9.);
+        r.set_custom_minimum_size(Vector2::new(330., 0.));
+        let mut v = self.stapel(5);
+        let mut k = self.zeile(8);
+        k.add_child(&self.titel(&g.name, 21, false));
+        k.add_child(&self.luft());
+        k.add_child(&self.ertrag(welt, i, 28.));
+        v.add_child(&k);
+        v.add_child(&self.erwerb(welt, i));
+        r.add_child(&v);
+        n.liste.add_child(&r);
     }
     /// The heading of a sheet, with the purse where it is needed.
     fn blattkopf(&self, blatt: Blatt) -> (Gd<HBoxContainer>, Option<Gd<Label>>) {

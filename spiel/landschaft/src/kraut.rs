@@ -331,6 +331,26 @@ impl Kraut {
                     let h = if matches!(art, FELS | BLOCK) { z.zwischen(0.75, 1.35) } else { z.zwischen(0.8, 1.15) };
                     orte[art].push(halm(pos, z.zahl() * TAU, k, k * h));
                 }
+                // Out of the middle of the rock rise crags: slabs leaning on each other, all along the same strike.
+                for (a, b) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+                    let p = [x + 8. * a as f32 + z.zwischen(1.5, 6.5), v + 8. * b as f32 + z.zwischen(1.5, 6.5)];
+                    let streich = 0.7 + 1.1 * rauschen(p[0] / 40., p[1] / 40., 5113);
+                    let tief = |r: f32| (0..8).all(|k| land.ist_fels([p[0] + r * (k as f32 * 0.785).sin(), p[1] + r * (k as f32 * 0.785).cos()]));
+                    let (gross, zahl) = if tief(5.5) { (1., 6) } else if tief(3.) { (0.6, 4) } else { continue };
+                    for i in 0..zahl {
+                        let l = (i as f32 - (zahl - 1) as f32 / 2.) * 1.5 * gross;
+                        let q = ort(land, [p[0], p[1]]) + radial(streich) * l + radial(streich + 1.57) * z.zwischen(-0.9, 0.9) * gross;
+                        let q = ort(land, [q.x, q.z]);
+                        // Highest in the middle, tapering off to both ends.
+                        let k = gross * z.zwischen(1.7, 2.6) * (1. - 0.12 * l.abs() / gross);
+                        if !(0..4).all(|j| land.ist_fels([q.x + k * (j as f32 * 1.571).sin(), q.z + k * (j as f32 * 1.571).cos()])) {
+                            continue;
+                        }
+                        let art = if i % 2 == 0 { FELS } else { BLOCK };
+                        orte[art].push(halm(q - Vector3::UP * 0.25 * k, streich + 1.57 + z.zwischen(-0.25, 0.25), k, k * z.zwischen(1.0, 1.75)));
+                        boden.abdunkeln(q, k * 1.25, 0.6);
+                    }
+                }
                 // Broken field boundaries follow the contours between the ponds.
                 if land.tal == 1 {
                     for l in 0..15 {
