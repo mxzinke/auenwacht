@@ -231,6 +231,11 @@ class Figur:
                     haar = teil == 9
                     p[haar, 1] -= np.clip((p[haar, 1] - alt[6, 1] - 0.029) * 0.41, 0, 0.026)
                     p[haar, 0] *= 0.955
+                    # The flat cap leaves no room for the crown of the skull.
+                    muetze = p[teil == nummer_von("cap"), 1]
+                    deckel = muetze.max() - 0.03 if len(muetze) else 9
+                    schaedel = (teil == 0) & (p[:, 1] > deckel)
+                    p[schaedel, 1] = deckel
                 if art == "frau":
                     # Close the seam under the belt, also in bent poses.
                     taille = teil == 3

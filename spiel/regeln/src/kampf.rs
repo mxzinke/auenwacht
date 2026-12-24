@@ -599,9 +599,22 @@ impl Welt {
         }
         for k in leer.into_iter().rev() {
             let b = self.banden.remove(k);
-            let tot = self.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b.id) && m.tot.is_some()).count();
-            if tot > 0 {
+            let gefallen: Vec<Ort> = self.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b.id) && m.tot.is_some()).map(|m| m.ort).collect();
+            if !gefallen.is_empty() {
                 self.melde(Was::Sieg(b.koepfe), b.start);
+                // Relief: whoever stood there throws up the arms, one a little later than the other.
+                for i in 0..self.leute.len() {
+                    let m = &self.leute[i];
+                    if !self.ist_wache(m) || m.tot.is_some() || m.gegner.is_some() || m.drin.is_some() || gefallen.iter().all(|&o| abstand(m.ort, o) > 24.) {
+                        continue;
+                    }
+                    let (atem, freude) = (self.zufall.zwischen(0.3, 1.4), self.zufall.zwischen(2.4, 4.4));
+                    let plan = std::mem::take(&mut self.leute[i].plan);
+                    self.merke(&plan, -1);
+                    let m = &mut self.leute[i];
+                    m.pfad.clear();
+                    m.plan.extend([Tun::Tu(Haltung::Stehen, atem, Wirkung::Nichts), Tun::Tu(Haltung::Jubeln, freude, Wirkung::Nichts)]);
+                }
             }
             if let Some(g) = b.lager {
                 self.erwerben(g);

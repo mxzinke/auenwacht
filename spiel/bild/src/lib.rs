@@ -1519,6 +1519,7 @@ impl Spiel {
                 };
                 let o = (0..900).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [z(1) + l * a.sin(), z(2) + l * a.cos()]).find(frei).unwrap_or([z(1), z(2)]);
                 self.post.borrow_mut().push(Wunsch::Hin(o));
+                godot_print!("SPUR Raub {o:?}");
                 let turm = self.welt.bauten.iter().find(|b| b.art == Art::Wachturm && b.fertig()).map(|b| b.id);
                 let turm = turm.or_else(|| {
                     let mut k = (0..4000).map(|k| (k as f32 * 2.399, 10. + (k as f32).sqrt())).map(|(a, l)| [o[0] + l * a.sin(), o[1] + l * a.cos()]);

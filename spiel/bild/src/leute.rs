@@ -396,17 +396,6 @@ impl Leute {
         sicht(&ding2, 0., 60.);
         ding2.set_visible(false);
         hand2.add_child(&ding2);
-        // The watchman's lantern lights his way.
-        let laterne = (tracht.kleid == "wache").then(|| {
-            let mut o = OmniLight3D::new_alloc();
-            o.set_color(Color::from_rgb(1., 0.58, 0.19));
-            o.set_param(light_3d::Param::RANGE, 7.);
-            o.set_param(light_3d::Param::ATTENUATION, 1.3);
-            o.set_param(light_3d::Param::ENERGY, 0.);
-            o.set_visible(false);
-            ding2.add_child(&o);
-            o
-        });
         self.wurzel.add_child(&k);
         let p = Vector3::new(m.ort[0], 0., m.ort[1]);
         Some(Figur {
@@ -426,7 +415,7 @@ impl Leute {
             blende: 0.,
             bahre: None,
             dritte: None,
-            laterne,
+            laterne: None,
             tracht: tracht.clone(),
             umziehen: 0.,
             clip: String::new(),
@@ -635,9 +624,9 @@ impl Leute {
             if f.folge.0 != m.haltung {
                 f.folge = (m.haltung, f.folge.1 + 1);
             }
-            let wacht = match f.tracht.kleid {
-                "wache" if m.fuhre == Fuhre::Hand && m.traegt.is_none() && welt.schuetze(m) => Wacht::Bogen,
-                "wache" if m.fuhre == Fuhre::Hand && m.traegt.is_none() => Wacht::Spiess,
+            let wacht = match welt.ist_wache(m) {
+                true if m.fuhre == Fuhre::Hand && m.traegt.is_none() && welt.schuetze(m) => Wacht::Bogen,
+                true if m.fuhre == Fuhre::Hand && m.traegt.is_none() => Wacht::Spiess,
                 _ => Wacht::Keine,
             };
             let bank = if m.haltung != Haltung::Sitzen || m.wer == regeln::Wer::Kind {
@@ -812,8 +801,18 @@ impl Leute {
                     f.ding2.set_transform(griff(z.ort, z.drehung));
                 }
             }
+            // The watchman's lantern lights his way, by day it stays at home.
+            let laterne = c.zusatz.as_ref().is_some_and(|z| z.geraet == "laterne");
+            let an = laterne && nacht > 0.02;
+            if laterne && f.ding2.is_visible() != an {
+                f.ding2.set_visible(an);
+            }
+            if an && f.laterne.is_none() {
+                let o = nachtlaterne();
+                f.ding2.add_child(&o);
+                f.laterne = Some(o);
+            }
             if let Some(o) = &mut f.laterne {
-                let an = nacht > 0.02 && c.zusatz.as_ref().is_some_and(|z| z.geraet == "laterne");
                 if an != o.is_visible() {
                     o.set_visible(an);
                 }
@@ -1339,12 +1338,24 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         eigen
     } else if !last.is_empty() && matches!(m.haltung, Gehen | Rennen | Stehen | Heben | Ablegen) {
         last
-    } else if wacht == Wacht::Spiess && eigen == "schwert" {
+    } else if wacht == Wacht::Spiess && (eigen == "schwert" || name == "jubeln") {
         "spiess"
+    } else if wacht == Wacht::Bogen && name == "jubeln" {
+        "bogen"
     } else if matches!(m.rolle, Rolle::Raeuber(_)) && eigen == "schwert" {
         ["keule", "axt", "spiess"][m.id as usize % 3]
     } else {
         eigen
     };
     (clip, haelt)
+}
+
+fn nachtlaterne() -> Gd<OmniLight3D> {
+    let mut o = OmniLight3D::new_alloc();
+    o.set_color(Color::from_rgb(1., 0.58, 0.19));
+    o.set_param(light_3d::Param::RANGE, 7.);
+    o.set_param(light_3d::Param::ATTENUATION, 1.3);
+    o.set_param(light_3d::Param::ENERGY, 0.);
+    o.set_visible(false);
+    o
 }

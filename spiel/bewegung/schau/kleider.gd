@@ -35,6 +35,16 @@ func reihe() -> void:
       for teil in ziel.split("+"): leute.find_child(teil+"_0",true,false).visible=false
     quit()
     return
+  if OS.get_environment("OBEN")=="1":
+    kamera.fov=17.
+    for ziel in OS.get_cmdline_user_args():
+      for teil in ziel.split("+"): leute.find_child(teil+"_0",true,false).visible=true
+      kamera.look_at_from_position(Vector3(.6,3.1,1.3),Vector3(0,1.5,0))
+      await RenderingServer.frame_post_draw
+      root.get_texture().get_image().get_region(Rect2i(320,0,640,720)).save_jpg(aus+"oben-"+ziel.replace("+","_")+".jpg",.97)
+      for teil in ziel.split("+"): leute.find_child(teil+"_0",true,false).visible=false
+    quit()
+    return
   if OS.get_environment("KOPF")=="1":
     kamera.fov=17.
     for ziel in OS.get_cmdline_user_args():
