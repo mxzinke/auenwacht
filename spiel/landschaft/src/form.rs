@@ -87,7 +87,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     let h = [8.6, 7.9, 9.4, 11.4, 13.2][art] * [1., 0.91, 1.08][variante];
     let b = [3.05, 3.8, 2.18, 2.61, 2.22][art] * [1., 1.16, 0.95][variante];
     let r = [0.35, 0.47, 0.21, 0.29, 0.25][art];
-    let holz = if art == 2 { Color::from_rgb(0.75, 0.68, 0.52) } else { Color::from_rgb(0.21, 0.089, 0.036) };
+    let holz = if art == 2 { Color::from_rgb(0.75, 0.68, 0.52) } else { Color::from_rgb(0.149, 0.095, 0.060) };
     let y = Vector3::UP;
     let e = [11, 6, 4][stufe.min(2)];
     let fuss = radial(z.zahl() * TAU) * if nadel { 0.04 } else { r * 1.12 };
@@ -105,8 +105,8 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         0 => Color::from_rgba(0.49, 0.65, 0.23, 0.3),
         1 => Color::from_rgba(0.4, 0.56, 0.20, 0.3),
         2 => Color::from_rgba(0.68, 0.82, 0.38, 0.3),
-        3 => Color::from_rgba(0.31, 0.54, 0.29, 0.6),
-        _ => Color::from_rgba(0.26, 0.46, 0.32, 0.6),
+        3 => Color::from_rgba(0.245, 0.466, 0.278, 0.6),
+        _ => Color::from_rgba(0.207, 0.389, 0.29, 0.6),
     };
     if stufe == 4 {
         for j in 0..10 {

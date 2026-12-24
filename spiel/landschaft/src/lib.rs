@@ -43,12 +43,22 @@ pub struct Landschaft {
 impl Landschaft {
     pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt) -> Self {
         let licht = licht::Licht::neu(eltern, welt);
-        let mut boden = boden::Boden::neu(eltern, welt);
-        let wald = wald::Wald::neu(eltern, welt);
-        let kraut = kraut::Kraut::neu(eltern, welt, &mut boden);
+        let mut gruppe = |name: &str| {
+            let mut k = Node3D::new_alloc();
+            k.set_name(name);
+            eltern.add_child(&k);
+            k
+        };
+        let mut boden = boden::Boden::neu(&mut gruppe("Boden"), welt);
+        let wald = wald::Wald::neu(&mut gruppe("Wald"), welt);
+        let kraut = kraut::Kraut::neu(&mut gruppe("Kraut"), welt, &mut boden);
         Self { luft: luft::Luft::neu(eltern, welt), licht, boden, wald, kraut, flaechen: vec![], stege: vec![], neu: false, belegung: false }
     }
     pub fn zeige(&mut self, welt: &Welt, kamera: &Gd<Camera3D>, dt: f32) {
+        let ebnen = self.boden.ebnen(&welt.land);
+        if let Some(a) = &ebnen {
+            self.kraut.ebnen(&welt.land, a);
+        }
         let auge = kamera.get_global_position();
         self.licht.zeige(welt, auge.y - welt.land.y([auge.x, auge.z]));
         self.luft.zeige(welt, auge, self.licht.niederschlag);
@@ -71,7 +81,7 @@ impl Landschaft {
             self.kraut.felder(&welt.land, &self.flaechen);
             self.neu = false;
         }
-        let gerodet = self.wald.zeige(&welt.land, kamera, dt, welt.jahresgang(), &self.licht);
+        let gerodet = self.wald.zeige(&welt.land, kamera, dt, welt.jahresgang(), &self.licht, ebnen.as_ref());
         self.boden.zeige(welt, gerodet);
     }
     pub fn flaechen(&mut self, flaechen: &[Flaeche]) {

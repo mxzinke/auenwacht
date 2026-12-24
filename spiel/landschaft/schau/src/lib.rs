@@ -22,12 +22,24 @@ struct Schau {
     ende: usize,
     zeiten: Vec<f64>,
     reihe: bool,
+    talbilder: bool,
+    ebnen: bool,
 }
 
 #[godot_api]
 impl INode3D for Schau {
     fn init(base: Base<Node3D>) -> Self {
-        Self { base, szene: None, ziel: String::new(), bild: 0, ende: 0, zeiten: vec![], reihe: std::env::var_os("REIHE").is_some() }
+        Self {
+            base,
+            talbilder: std::env::var_os("TALBILDER").is_some(),
+            ebnen: std::env::var_os("EBNEN").is_some(),
+            szene: None,
+            ziel: String::new(),
+            bild: 0,
+            ende: 0,
+            zeiten: vec![],
+            reihe: std::env::var_os("REIHE").is_some(),
+        }
     }
     fn ready(&mut self) {
         let args = Os::singleton().get_cmdline_user_args();
@@ -73,6 +85,7 @@ impl INode3D for Schau {
         self.base_mut().add_child(&kamera);
         kamera.look_at_from_position(ort, ziel);
         kamera.make_current();
+        RenderingServer::singleton().global_shader_parameter_set("blickweite", &ort.distance_to(ziel).to_variant());
         let mut natur = Landschaft::neu(&mut self.to_gd().upcast(), &welt);
         if std::env::var_os("OHNE_SCHATTEN").is_some() {
             for k in self.base().get_children().iter_shared() {
@@ -80,6 +93,9 @@ impl INode3D for Schau {
                     l.set_shadow(false);
                 }
             }
+        }
+        if let Ok(name) = std::env::var("OHNE") {
+            self.base().get_node_as::<Node3D>(&name).set_visible(false);
         }
         natur.flaechen(&[
             Flaeche { ort: [20., 13.], dreh: 0.16, mass: [10., 8.], art: Belag::Acker { wuchs: 1., reif: true } },
@@ -97,13 +113,58 @@ impl INode3D for Schau {
             self.base().get_tree().quit_ex().exit_code(1).done();
             return;
         };
+        if self.talbilder {
+            let i = self.bild / 7;
+            let tal = welt.land.tal as usize;
+            let [x, z] = regeln::land::TAELER[tal].klippen[0];
+            let orte = [
+                [x + 1., z + 4.8, 11., 0.22, 0.64],
+                [[29., -38., 29.][tal], [27., 26., 29.][tal], 43., [1.4, -1.3, 1.3][tal], 0.61],
+                [0., -7., 92., 0.34, 0.85],
+                [-53., 23., 9., 1.4, 0.39],
+                [0., -105., 56., 0.2, 0.45],
+                [x, z, 39., 0.42, 0.64],
+            ];
+            let [x, z, weit, winkel, neig]: [f32; 5] = orte[i / 4];
+            welt.zeit = (TAGE[i % 4] as f64 + 13. / 24.) * regeln::TAG as f64;
+            let ziel = Vector3::new(x, welt.land.y([x, z]).max(0.) + 0.6, z);
+            let auge = ziel + Vector3::new(winkel.sin() * neig.cos(), neig.sin(), winkel.cos() * neig.cos()) * weit;
+            k.look_at_from_position(auge, ziel);
+            RenderingServer::singleton().global_shader_parameter_set("blickweite", &weit.to_variant());
+            natur.zeige(welt, k, dt as f32);
+            self.bild += 1;
+            if self.bild.is_multiple_of(7) {
+                let bild = self.base().get_viewport().unwrap().get_texture().unwrap().get_image().unwrap();
+                let name = format!("{}-{}-{}.png", self.ziel.trim_end_matches(".png"), i / 4, i % 4);
+                assert_eq!(bild.save_png(&name), godot::global::Error::OK);
+                if i + 1 == 4 * orte.len() {
+                    self.base().get_tree().quit();
+                }
+            }
+            return;
+        }
         let nummer = self.bild / 5;
         let tag = TAGE[nummer / STUNDEN.len() % TAGE.len()];
         let stunde = STUNDEN[nummer % STUNDEN.len()];
         if self.reihe {
             welt.zeit = (tag as f64 + stunde / 24.) * regeln::TAG as f64;
         }
+        let anheben = self.ebnen && matches!(self.bild, 12 | 19 | 26 | 33 | 40);
+        if anheben {
+            for z in 115..=141 {
+                for x in 115..=141 {
+                    let rand = ((14. - (x as f32 - 128.).abs().max((z as f32 - 128.).abs())) / 5.).min(1.);
+                    let y = &mut welt.land.hoehe[z * (regeln::N + 1) + x];
+                    *y += (3.6 - *y) * rand / (1. + (40 - self.bild) as f32 / 7.);
+                }
+            }
+            welt.land.gestalt += 1;
+        }
+        let start = std::time::Instant::now();
         natur.zeige(welt, k, dt as f32);
+        if anheben {
+            godot_print!("EBNEN,{},{} us", self.bild, start.elapsed().as_micros());
+        }
         self.bild += 1;
         let sicht = self.base().get_viewport().unwrap();
         let rs = RenderingServer::singleton();

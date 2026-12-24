@@ -132,7 +132,10 @@ impl Wald {
         let mut gruppen = BTreeMap::new();
         for (i, b) in land.baeume.iter().enumerate() {
             let [x, z] = b.ort.map(|v| (v / 24.).floor() as i32);
-            let form = b.form as usize * 3 + i % 3;
+            // Birch groves along the low shore of the Auental.
+            let birke = land.tal == 0 && b.form < 2 && b.ort[0] > 18. && land.y(b.ort) < 1.76 && i % 4 != 0;
+            let art = if birke { 2 } else { b.form as usize };
+            let form = art * 3 + i % 3;
             gruppen.entry((x, z, form)).or_insert_with(Vec::new).push(i);
         }
         for ((x, z, form), nummern) in gruppen {
@@ -162,7 +165,15 @@ impl Wald {
         }
         self.stumpf.set_visible_instance_count(j);
     }
-    pub fn zeige(&mut self, land: &Land, kamera: &Gd<Camera3D>, dt: f32, jahr: f32, licht: &crate::licht::Licht) -> bool {
+    pub fn zeige(
+        &mut self,
+        land: &Land,
+        kamera: &Gd<Camera3D>,
+        dt: f32,
+        jahr: f32,
+        licht: &crate::licht::Licht,
+        ebnen: Option<&crate::boden::Aenderung>,
+    ) -> bool {
         self.fern.set_shader_parameter("streulicht", &licht.streulicht.to_variant());
         self.fern.set_shader_parameter("strahl", &licht.strahl.to_variant());
         let neu = self.stand.len() != land.baeume.len() || self.stand.iter().zip(&land.baeume).any(|(a, b)| a.ort != b.ort || a.form != b.form);
@@ -211,7 +222,7 @@ impl Wald {
                 if zeit >= 2.5 && alt >= 2.5 {
                     continue;
                 }
-                if a.wuchs != b.wuchs || alt != zeit || a.dreh != b.dreh || a.sturz != b.sturz {
+                if ebnen.is_some_and(|e| e.hier(b.ort)) || a.wuchs != b.wuchs || alt != zeit || a.dreh != b.dreh || a.sturz != b.sturz {
                     fall |= a.gefaellt.is_some() != b.gefaellt.is_some();
                     wuchs |= a.wuchs != b.wuchs;
                     *a = b.clone();
@@ -233,6 +244,12 @@ impl Wald {
         self.kahl = kahl;
         if fall {
             self.stuempfe(land);
+        } else if let Some(e) = ebnen {
+            for (j, b) in land.baeume.iter().filter(|b| b.gefaellt.is_some()).enumerate() {
+                if e.hier(b.ort) {
+                    self.stumpf.set_instance_transform(j as i32, Transform3D::new(Basis::from_scale(Vector3::splat(b.wuchs)), ort(land, b.ort)));
+                }
+            }
         }
         neu || fall || wuchs
     }
