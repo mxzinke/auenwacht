@@ -13,6 +13,7 @@ uniform sampler2D kies : source_color, filter_linear_mipmap,repeat_enable;
 uniform sampler2D pflaster : source_color, filter_linear_mipmap,repeat_enable;
 uniform sampler2D windbild : repeat_enable,filter_linear_mipmap;
 uniform sampler2D streu : repeat_enable,filter_linear_mipmap;
+uniform sampler2D lichtkarte : repeat_disable, filter_linear;
 uniform sampler2D erze : repeat_disable, filter_linear;
 varying vec2 ader;
 varying float hoehe;
@@ -83,5 +84,6 @@ void fragment(){
     c *= (.83+.17*fleck.r+.14*korn.g)*(1.-.78*weg.b)*(1.-.23*wolke);
     c *= 1.-.86*hof.a*(1.-hof.g)*(1.-trampel);
     ALBEDO = mond(c);
+    if (tageslicht < 1.) EMISSION = vec3(1.,.276,.043)*texture(lichtkarte,UV/256.+.5).r*(c+.038)*1.62*(1.-smoothstep(.97,1.,tageslicht));
     ROUGHNESS = 1.;
 }

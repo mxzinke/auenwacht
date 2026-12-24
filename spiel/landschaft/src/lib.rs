@@ -85,6 +85,9 @@ impl Landschaft {
             self.neu = true;
         }
     }
+    pub fn gluehen(&mut self, an: bool) {
+        self.licht.gluehen(an);
+    }
     pub fn wetter(&self) -> Wetter {
         self.licht.wetter
     }

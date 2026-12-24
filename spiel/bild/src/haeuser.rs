@@ -27,6 +27,7 @@ pub struct Haus {
     leiter: Option<Gd<MeshInstance3D>>,
 }
 pub struct Form {
+    scheiben: Vec<crate::formen::Scheibe>,
     pub bau: zimmerei::Bau,
     nah: Gd<ArrayMesh>,
     fern: Gd<ArrayMesh>,
@@ -35,6 +36,7 @@ pub struct Form {
     weg: Option<Gd<ArrayMesh>>,
 }
 pub struct Haeuser {
+    karte: Gd<ImageTexture>,
     wurzel: Gd<Node3D>,
     pub stoffe: Stoffe,
     formen: HashMap<(Art, u64), std::rc::Rc<Form>>,
@@ -44,6 +46,41 @@ pub struct Haeuser {
     vorschau: Option<(Art, Gd<MeshInstance3D>, Gd<ShaderMaterial>)>,
     takt: f32,
 }
+// Low windows cast their long pools into the same map, including the mullions.
+fn lichtkarte(haeuser: &HashMap<u32, Haus>, bild: &mut Gd<ImageTexture>) {
+    let n = bild.get_width() as usize;
+    let r = n as f32 / regeln::N as f32;
+    let rand = 4.75 * r;
+    let mut karte = vec![0u8; n * n];
+    for haus in haeuser.values().filter(|h| h.licht > 0.) {
+        for s in &haus.plan.scheiben {
+            let p = haus.lage * s.mitte;
+            let d = haus.lage.basis * s.aussen;
+            let x = p.x * r + 0.5 * n as f32 - 0.5;
+            let y = p.z * r + 0.5 * n as f32 - 0.5;
+            for j in (y - rand) as usize..=((y + rand) as usize).min(n - 1) {
+                for i in (x - rand) as usize..=((x + rand) as usize).min(n - 1) {
+                    let u = (i as f32 - x) / r;
+                    let v = (j as f32 - y) / r;
+                    let z = d.x * u + d.z * v;
+                    if !(0. ..4.6).contains(&z) {
+                        continue;
+                    }
+                    let q = (d.z * u - d.x * v + 0.11 * z).abs() / (0.48 + 0.18 * z);
+                    let kern = (1. - (z - 1.96).powi(2) * 0.20).max(0.);
+                    let licht = (1. - q * q * 0.38).max(0.) * kern;
+                    let quer = ((z - 1.83).abs() * 4.8).min(1.);
+                    let kreuz = 0.45 + 0.55 * quer * (q * 5.).min(1.);
+                    let a = &mut karte[j * n + i];
+                    *a = a.saturating_add((licht * licht * kreuz * haus.licht * 196.) as u8);
+                }
+            }
+        }
+    }
+    let maske = Image::create_from_data(n as i32, n as i32, false, image::Format::R8, &PackedByteArray::from(karte.as_slice())).unwrap();
+    bild.update(&maske);
+}
+
 fn zart(a: Art) -> Option<zimmerei::Art> {
     use zimmerei::Art as Z;
     Some(match a {
@@ -148,7 +185,17 @@ impl Haeuser {
         r.set_distance_fade(base_material_3d::DistanceFadeMode::PIXEL_ALPHA);
         r.set_distance_fade_min_distance(4.);
         r.set_distance_fade_max_distance(17.);
-        Self { waren: Waren::neu(&mut wurzel), wurzel, stoffe: Stoffe::neu(), formen: HashMap::new(), alle: HashMap::new(), rauchstoff: r, vorschau: None, takt: 0. }
+        Self {
+            karte: load("res://natur/lichtkarte.tres"),
+            waren: Waren::neu(&mut wurzel),
+            wurzel,
+            stoffe: Stoffe::neu(),
+            formen: HashMap::new(),
+            alle: HashMap::new(),
+            rauchstoff: r,
+            vorschau: None,
+            takt: 0.,
+        }
     }
     fn form(&mut self, art: Art, saat: u64) -> Option<std::rc::Rc<Form>> {
         let saat = if art == Art::Burg { saat } else { saat % 8 };
@@ -181,15 +228,26 @@ impl Haeuser {
         };
         let v = |a: [f32; 3]| Vector3::new(a[0], a[1], a[2]);
         let dreht = bau.dreht.iter().map(|d| (netz(&d.netz, &self.stoffe), v(d.ort), v(d.achse).normalized())).collect();
-        let f = std::rc::Rc::new(Form { nah: netz(&bau.nah, &self.stoffe), fern: netz(&bau.fern, &self.stoffe), schatten: schatten(&bau.fern, &self.stoffe), dreht, bau, weg });
+        let scheiben = bau.nah.iter().filter(|n| n.stoff == zimmerei::Stoff::Glas).flat_map(crate::formen::scheiben).filter(|s| s.mitte.y < 3.25).collect();
+        let f = std::rc::Rc::new(Form {
+            scheiben,
+            nah: netz(&bau.nah, &self.stoffe),
+            fern: netz(&bau.fern, &self.stoffe),
+            schatten: schatten(&bau.fern, &self.stoffe),
+            dreht,
+            bau,
+            weg,
+        });
         self.formen.insert((art, saat), f.clone());
         Some(f)
     }
     pub fn zeige(&mut self, welt: &Welt, abend: f32, tempo: f32, dt: f32) {
+        let mut neu = false;
         let da: Vec<u32> = welt.bauten.iter().map(|b| b.id).collect();
         self.alle.retain(|id, h| {
             let bleibt = da.contains(id);
             if !bleibt {
+                neu = true;
                 h.knoten.queue_free();
             }
             bleibt
@@ -229,22 +287,18 @@ impl Haeuser {
                         (m, *achse)
                     })
                     .collect();
-                let lampen = f
-                    .bau
-                    .lichter
-                    .iter()
-                    .take(if b.art == Art::Burg { 6 } else { 1 })
-                    .map(|p| {
-                        let mut o = OmniLight3D::new_alloc();
-                        o.set_color(Color::from_rgb(1., 0.62, 0.3));
-                        o.set_param(light_3d::Param::RANGE, 7.5);
-                        o.set_param(light_3d::Param::ATTENUATION, 1.3);
-                        o.set_position(Vector3::new(p[0], p[1], p[2] + 0.4));
-                        o.set_visible(false);
-                        k.add_child(&o);
-                        o
-                    })
-                    .collect();
+                let mut quellen: Vec<_> = f.bau.lichter.iter().take(if b.art == Art::Burg { 6 } else { 1 }).map(|&p| Vector3::from_array(p) + Vector3::BACK * 0.62).collect();
+                // One source per busy frontage, never one per window.
+                if b.art == Art::Taverne {
+                    for d in [Vector3::RIGHT, Vector3::LEFT, Vector3::FORWARD, Vector3::BACK] {
+                        let fenster = f.scheiben.iter().filter(|s| s.aussen.dot(d) > 0.95);
+                        let n = fenster.clone().count();
+                        if n > 0 {
+                            quellen.push(fenster.fold(Vector3::ZERO, |p, s| p + s.mitte) / n as f32 + d * 1.15);
+                        }
+                    }
+                }
+                let lampen = quellen.into_iter().map(|p| crate::formen::lampe(&mut k, p, 6.2, false)).collect();
                 let rauch = f.bau.rauch.iter().map(|p| self.schornstein(&mut k, *p)).collect();
                 // What makes room is taken down from the top while the new walls start.
                 let weg = f.weg.as_ref().map(|mesh| {
@@ -273,9 +327,10 @@ impl Haeuser {
             }
             let h = self.alle.get_mut(&b.id).unwrap();
             if let Some(l) = &mut h.leiter {
-                let an = b.dach.as_ref().is_some_and(|d| {
-                    (d.von - 0.04..d.bis).contains(&b.fortschritt) || welt.leute.iter().any(|m| Welt::oben(m) && regeln::abstand(m.ort, d.fuss) < 0.5)
-                });
+                let an = b
+                    .dach
+                    .as_ref()
+                    .is_some_and(|d| (d.von - 0.04..d.bis).contains(&b.fortschritt) || welt.leute.iter().any(|m| Welt::oben(m) && regeln::abstand(m.ort, d.fuss) < 0.5));
                 if l.is_visible() != an {
                     l.set_visible(an);
                 }
@@ -297,16 +352,23 @@ impl Haeuser {
                 _ => welt.haende(b.id) > 0,
             };
             // Lights go out when people sleep; a lantern at the castle stays.
-            let spaet = welt.stunde() > 22. || welt.stunde() < 5.;
-            let licht = if bewohnt && b.fertig() { abend * if spaet && b.art != Art::Burg { 0.12 } else { 1. } } else { 0. };
-            if (licht - h.licht).abs() > 0.02 {
+            let stunde = welt.stunde();
+            let ruhe = ((stunde - 21.3).max(5.3 - stunde) / 1.6).clamp(0., 1.);
+            let wach = match b.art {
+                Art::Burg | Art::Taverne => 1.,
+                Art::Wohnhaus => 0.23 + 0.32 * (b.saat % 5) as f32 / 4.,
+                _ => 0.16,
+            };
+            let licht = if bewohnt && b.fertig() { abend * (1. - ruhe * (1. - wach)) } else { 0. };
+            if (licht - h.licht).abs() > 0.02 || (licht == 0. && h.licht != 0.) {
+                neu = true;
                 h.licht = licht;
                 for t in &mut h.teile {
                     t.set_instance_shader_parameter("licht", &licht.to_variant());
                 }
                 for l in &mut h.lampen {
                     l.set_visible(licht > 0.03);
-                    l.set_param(light_3d::Param::ENERGY, 1.6 * licht);
+                    l.set_param(light_3d::Param::ENERGY, 4.25 * licht);
                 }
             }
             // Sails and wheels gather way slowly and run down slowly.
@@ -328,6 +390,9 @@ impl Haeuser {
                     r.set_emitting(qualmt);
                 }
             }
+        }
+        if neu {
+            lichtkarte(&self.alle, &mut self.karte);
         }
         self.takt -= dt;
         if self.takt <= 0. {

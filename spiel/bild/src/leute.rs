@@ -339,7 +339,7 @@ impl Leute {
         // The watchman's lantern lights his way.
         let laterne = (tracht == "wache").then(|| {
             let mut o = OmniLight3D::new_alloc();
-            o.set_color(Color::from_rgb(1., 0.66, 0.34));
+            o.set_color(Color::from_rgb(1., 0.58, 0.19));
             o.set_param(light_3d::Param::RANGE, 7.);
             o.set_param(light_3d::Param::ATTENUATION, 1.3);
             o.set_param(light_3d::Param::ENERGY, 0.);
@@ -582,7 +582,7 @@ impl Leute {
                     o.set_visible(an);
                 }
                 if an {
-                    o.set_param(light_3d::Param::ENERGY, 1.5 * nacht);
+                    o.set_param(light_3d::Param::ENERGY, 5.2 * nacht);
                 }
             }
             let wechsel = haelt != f.haelt;

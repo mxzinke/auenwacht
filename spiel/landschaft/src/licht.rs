@@ -54,9 +54,10 @@ impl Licht {
         let mut rs = RenderingServer::singleton();
         static EINMAL: std::sync::Once = std::sync::Once::new();
         EINMAL.call_once(|| {
-            for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken"] {
+            for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen"] {
                 if !godot::classes::ProjectSettings::singleton().has_setting(&format!("shader_globals/{name}")) {
                     let (typ, wert) = match name {
+                        "gluehen" => (Typ::FLOAT, 1f32.to_variant()),
                         "wind" => (Typ::VEC2, Vector2::ZERO.to_variant()),
                         "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
                         _ => (Typ::FLOAT, 0f32.to_variant()),
@@ -92,6 +93,9 @@ impl Licht {
         s.zeige(welt);
         s
     }
+    pub fn gluehen(&mut self, an: bool) {
+        RenderingServer::singleton().global_shader_parameter_set("gluehen", &f32::from(an).to_variant());
+    }
     pub fn zeige(&mut self, welt: &Welt) {
         if self.zeit == Some(welt.zeit) {
             return;
@@ -106,20 +110,18 @@ impl Licht {
         self.niederschlag = w.regen + flocken;
         // Use hours for twilight so its duration is independent of the season.
         let rand = (h - auf).min(ab - h);
-        let tag = stufe(-2. / 3., 0.64, rand);
-        let mond = stufe(-0.59, -2. / 3., rand);
-        let westen = stufe(-0.59, -0.37, rand) * stufe(0.65, 0.02, rand);
+        let tag = stufe(-1.03, 0.76, rand);
+        let mond = stufe(-0.65, -1.05, rand);
+        let westen = stufe(-0.64, -0.34, rand) * stufe(0.76, 0.02, rand);
         let winter = w.schnee;
         let nachglut = ((rand + 7.25) / 6.7).clamp(0., 1.);
-        let warm = stufe(0.62, 0.04, hoch);
+        let warm = stufe(0.68, 0.09, hoch);
+        let morgen = stufe(0.24, 0.75, ost);
         let wolken = w.regen + flocken;
-        let richtung = if rand > -0.59 {
-            Vector3::new(ost, hoch.max(0.14) * 1.17 * (1. - 0.52 * winter), 0.5 + 0.32 * winter)
-        } else {
-            // Elevated moon avoids a second sunrise at midnight.
-            Vector3::new(-0.92 - ost * 0.22, 0.64, -0.38 + ost * 0.37)
-        }
-        .normalized();
+        let sonnenbahn = Vector3::new(ost, hoch.max(0.145) * 1.17 * (1. - 0.52 * winter), 0.5 + 0.32 * winter).normalized();
+        let mondbahn = Vector3::new(-0.92 - ost * 0.22, 0.72, -0.38 + ost * 0.37).normalized();
+        let wechsel = stufe(-0.79, -0.5, rand);
+        let richtung = mondbahn.slerp(sonnenbahn, wechsel);
         let mut rs = RenderingServer::singleton();
         for (name, wert) in [
             ("regen", w.regen),
@@ -138,32 +140,34 @@ impl Licht {
         let farbe = |v: Vector3| Color::from_rgb(v.x, v.y, v.z).linear_to_srgb();
         let v = Vector3::new;
         self.licht.look_at_from_position(richtung * 10., Vector3::ZERO);
-        let sonne = v(1., 0.91, 0.77).lerp(v(1., 0.48, 0.16), warm);
-        let ton = if rand > -0.59 { sonne } else { v(0.48, 0.69, 1.) };
-        let staerke = 2.36 + 0.84 * warm;
-        let energie = (staerke * stufe(-0.12, 0.68, rand) + 0.92 * westen + (0.54 + 0.11 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
+        let gold = v(1., 0.355, 0.073).lerp(v(1., 0.55, 0.238), morgen);
+        let sonne = v(1., 0.91, 0.77).lerp(gold, warm);
+        let ton = v(0.26, 0.61, 1.).lerp(sonne, wechsel);
+        let staerke = 2.36 + 1.07 * warm;
+        let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
         self.licht.set_param(Param::SHADOW_BLUR, 1. + 0.32 * mond);
         self.strahl = ton * energie;
         self.licht.set_color(farbe(ton));
         self.licht.set_param(Param::ENERGY, energie);
         // Keep skylight between the two direct light sources.
-        let nacht = v(0.142, 0.165, 0.228) * (1. + 0.22 * nachglut + 0.42 * w.nass + 0.28 * wolken);
-        let blau = v(0.40, 0.52, 0.9) * (0.88 + 0.39 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
+        let nacht = v(0.057, 0.126, 0.237) * (1. + 0.20 * nachglut + 0.32 * w.nass + 0.24 * wolken);
+        let blau = v(0.205, 0.324, 0.68).lerp(v(0.32, 0.47, 0.72), morgen) * (0.98 + 0.31 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
         let mittag = v(0.29, 0.335, 0.42) * (1. + 0.36 * wolken);
-        let ausklang = stufe(-2. / 3., -0.44, rand);
-        let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.12, 1.44, rand)) + v(0.08, 0.11, 0.15) * (1. - mond) * (1. - ausklang);
+        let ausklang = stufe(-1.15, -0.21, rand);
+        let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.02, 2.02, rand));
         let luft = &mut self.luft;
-        luft.set_adjustment_saturation(0.98 + tag * (0.08 + 0.12 * warm));
-        luft.set_adjustment_contrast(0.97 + tag * 0.075);
+        luft.set_adjustment_saturation(1.28 + tag * (-0.22 + 0.14 * warm));
+        luft.set_adjustment_contrast(0.997 + tag * 0.048);
         luft.set_ambient_light_color(farbe(licht));
         self.streulicht = licht;
         luft.set_ambient_light_energy(1.);
-        let blau = v(0.024, 0.047, 0.092).lerp(v(0.36, 0.62, 0.88).lerp(v(0.98, 0.52, 0.27), warm * 0.76), tag);
+        let blau = v(0.022, 0.062, 0.147).lerp(v(0.36, 0.62, 0.88).lerp(v(0.98, 0.52, 0.27), warm * (0.77 - 0.35 * morgen)), tag);
         luft.set_bg_color(farbe(blau));
         luft.set_fog_light_color(farbe(blau));
         luft.set_fog_sun_scatter(0.13 * tag);
-        luft.set_fog_depth_begin(66. - 56. * w.nebel);
-        luft.set_fog_depth_end(185. - 90. * w.nebel);
+        let dunst = morgen * stufe(-0.65, 0.05, rand) * stufe(2.85, 0., rand);
+        luft.set_fog_depth_begin(66. - 56. * w.nebel - 19. * dunst);
+        luft.set_fog_depth_end(185. - 90. * w.nebel - 34. * dunst);
         luft.set_fog_depth_curve(1.53 - w.nebel * 0.52);
         luft.set_fog_density(0.88);
     }
