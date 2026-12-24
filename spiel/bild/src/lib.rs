@@ -50,6 +50,7 @@ struct Teile {
     tafel: Tafel,
     ton: ton::Ton,
     zeichen: zeichen::Zeichen,
+    hinweise: std::collections::HashMap<String, Option<Gd<Texture2D>>>,
 }
 #[derive(GodotClass)]
 #[class(base=Node3D)]
@@ -405,6 +406,7 @@ impl Spiel {
             tafel,
             ton,
             zeichen: zeichen::Zeichen::neu(&mut b),
+            hinweise: Default::default(),
         });
         self.sicherung = self.welt.tag();
         (self.wahl, self.modus, self.rest) = (Wahl::Nichts, Modus::Schau, 0.);
@@ -947,14 +949,16 @@ impl Spiel {
         let k = t.kamera.knoten.clone();
         let gross = k.get_viewport().map_or(Vector2::ZERO, |v| v.get_visible_rect().size);
         let mut aus: Vec<(f32, (Vector2, Option<Gd<Texture2D>>, f32))> = vec![];
+        let auge = k.get_position();
         let mut setze = |p: Vector3, ordner: &str, name: &str, px: f32| {
             if k.is_position_behind(p) {
                 return;
             }
-            let d = p.distance_to(k.get_position());
+            let d = p.distance_to(auge);
             let q = k.unproject_position(p);
             if d < 130. && q.x > -40. && q.y > 0. && q.x < gross.x + 40. && q.y < gross.y + 40. {
-                aus.push((d, (q, tafel::bild(ordner, name), px * (42. / d).clamp(0.62, 1.25))));
+                let bild = t.hinweise.entry(format!("{ordner}/{name}")).or_insert_with(|| tafel::bild(ordner, name));
+                aus.push((d, (q, bild.clone(), px * (42. / d).clamp(0.62, 1.25))));
             }
         };
         for b in &self.welt.bauten {
@@ -974,16 +978,20 @@ impl Spiel {
                 setze(p, "grund", "koffer", 48.);
             }
         }
+        let abend = self.welt.stunde() > 18.;
         for m in &self.welt.leute {
-            let Some(p) = t.leute.ort(m.id) else { continue };
-            let p = p + Vector3::new(0., if m.wer == regeln::leute::Wer::Kind { 1.5 } else { 2. }, 0.);
-            if self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) && self.welt.stunde() > 18. {
-                setze(p, "knopf", "leute", 38.);
+            let zeichen = if abend && self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) {
+                ("knopf", "leute", 38.)
             } else if m.krank {
-                setze(p, "grund", "krank", 30.);
+                ("grund", "krank", 30.)
             } else if matches!(m.rolle, Rolle::Haendler(_)) {
-                setze(p, "knopf", "markt", 36.);
-            }
+                ("knopf", "markt", 36.)
+            } else {
+                continue;
+            };
+            let Some(mut p) = t.leute.ort(m.id) else { continue };
+            p.y += if m.wer == regeln::leute::Wer::Kind { 1.5 } else { 2. };
+            setze(p, zeichen.0, zeichen.1, zeichen.2);
         }
         for a in self.welt.adern.iter().filter(|a| a.menge > 0 && (self.bodenschau || a.auftrag)) {
             let p = Vector3::new(a.ort[0], self.welt.land.y(a.ort) + 1.2, a.ort[1]);
