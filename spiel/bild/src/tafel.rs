@@ -1669,7 +1669,8 @@ impl Werk {
     }
     /// The first step out of a shortage, as one button.
     fn hilfe(&self, r: &rat::Rat, px: f32) -> Gd<Button> {
-        let mut b = if r.was.0 == "gesicht" { self.medaillon(bild(r.was.0, &r.was.1), px, false, &r.text, r.tu.clone()) } else { self.knopf(bild(r.was.0, &r.was.1), px, false, &r.text, r.tu.clone()) };
+        // On a sheet full of heads the dealer's would pass for one of the hands: there the stall stands for him.
+        let mut b = if r.was.0 != "gesicht" { self.knopf(bild(r.was.0, &r.was.1), px, false, &r.text, r.tu.clone()) } else if px < 50. { self.knopf(bild("knopf", "markt"), px, false, &r.text, r.tu.clone()) } else { self.medaillon(bild("gesicht", &r.was.1), px, false, &r.text, r.tu.clone()) };
         leuchte(&mut b);
         b
     }

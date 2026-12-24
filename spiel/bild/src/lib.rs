@@ -783,7 +783,11 @@ impl Spiel {
                         laut = "clunk";
                     } else if self.speichern(i) {
                         self.blatt = None;
+                        self.rufe(&format!("{} liegt sicher auf Platz {i}.", self.welt.ortsname().to_string()));
                         laut = "seal";
+                    } else {
+                        self.rufe("Das ging nicht. Ist die Platte voll?");
+                        laut = "clunk";
                     }
                 }
                 Wunsch::Laden(i) => self.laden(i),
@@ -1626,6 +1630,10 @@ impl Spiel {
     }
     /// The next order of a recorded game.
     fn spielen(&mut self) {
+        let mass = self.base().get_window().map_or(1., |f| f.get_content_scale_factor());
+        if let Some(s) = &mut self.spur {
+            s.mass = mass;
+        }
         let Some(l) = self.spur.as_mut().and_then(|s| s.naechste()) else { return };
         let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
         let rest = l[1..].join(" ");
@@ -1759,6 +1767,41 @@ impl Spiel {
             // Time passes unseen, as if one had waited.
             "fest" => {
                 self.welt.fest = 7.;
+                return;
+            }
+            // zeig trauer|lehrling|ader|baustelle|fremde: the rarer sheets.
+            "zeig" => {
+                let wahl = match rest.as_str() {
+                    "trauer" => self.welt.haushalte.iter_mut().find(|h| h.haus.is_some()).and_then(|h| {
+                        h.trauer = 1.;
+                        h.haus.map(Wahl::Bau)
+                    }),
+                    "lehrling" => {
+                        let wer = self.welt.dorf().find_map(|m| m.arbeit.map(|a| (m.id, a)));
+                        let tag = self.welt.tag();
+                        if let Some(b) = wer.and_then(|w| self.welt.bauten.iter_mut().find(|b| b.id == w.1)) {
+                            b.lehre = wer.map(|w| (w.0, tag));
+                        }
+                        let bau = wer.map(|w| w.1);
+                        bau.map(Wahl::Bau)
+                    }
+                    "ader" => Some(Wahl::Ader(z(2) as usize)),
+                    "baustelle" => self.welt.bauten.iter().rev().find(|b| !b.fertig()).map(|b| Wahl::Bau(b.id)),
+                    "bitte" => {
+                        for _ in 0..60_000 {
+                            if self.welt.bitten.iter().any(|b| b.stand == regeln::wunsch::Stand::Offen) {
+                                break;
+                            }
+                            self.welt.schritt();
+                        }
+                        Some(Wahl::Bau(self.welt.bauten[0].id))
+                    }
+                    "lernt" => self.welt.bauten.iter().find_map(|b| b.lehre).map(|l| Wahl::Mensch(l.0)),
+                    _ => self.welt.leute.iter().find(|m| m.rolle != Rolle::Dorf).map(|m| Wahl::Mensch(m.id)),
+                };
+                if let Some(w) = wahl {
+                    self.post.borrow_mut().push(Wunsch::Wahl(w));
+                }
                 return;
             }
             "schreib" => {

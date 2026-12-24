@@ -9,13 +9,15 @@ use std::collections::VecDeque;
 pub struct Spur {
     pub zeilen: VecDeque<Vec<String>>,
     pub warte: i32,
+    /// The orders count in the units of the sheets, the mouse in pixels of the window.
+    pub mass: f32,
     ereignisse: VecDeque<Gd<InputEvent>>,
 }
 impl Spur {
     pub fn neu(pfad: &str) -> Option<Self> {
         let t = std::fs::read_to_string(pfad).ok()?;
         let zeilen = t.lines().map(|l| l.split_whitespace().map(String::from).collect::<Vec<_>>()).filter(|l| !l.is_empty() && !l[0].starts_with('#')).collect();
-        Some(Self { zeilen, warte: 20, ereignisse: VecDeque::new() })
+        Some(Self { zeilen, warte: 20, mass: 1., ereignisse: VecDeque::new() })
     }
     /// The next order, once the last one has had its effect.
     pub fn naechste(&mut self) -> Option<Vec<String>> {
@@ -66,16 +68,16 @@ impl Spur {
     }
     fn bewege(&mut self, p: Vector2, d: Vector2, maske: MouseButtonMask) {
         let mut e = InputEventMouseMotion::new_gd();
-        e.set_position(p);
-        e.set_global_position(p);
-        e.set_relative(d);
+        e.set_position(p * self.mass);
+        e.set_global_position(p * self.mass);
+        e.set_relative(d * self.mass);
         e.set_button_mask(maske);
         self.ereignisse.push_back(e.upcast());
     }
     fn taste(&mut self, p: Vector2, b: MouseButton, an: bool) {
         let mut e = InputEventMouseButton::new_gd();
-        e.set_position(p);
-        e.set_global_position(p);
+        e.set_position(p * self.mass);
+        e.set_global_position(p * self.mass);
         e.set_button_index(b);
         e.set_pressed(an);
         e.set_factor(1.);
