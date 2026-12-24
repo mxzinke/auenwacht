@@ -950,7 +950,7 @@ impl Welt {
         if let Stelle::Bau(id) = von
             && let Some(b) = self.bau(id)
         {
-            let (o, z) = b.ausgabe(w).filter(|_| b.fertig()).unwrap_or((ort, b.ort));
+            let (o, z) = b.ausgabe(w).filter(|_| b.fertig()).unwrap_or((ort, self.stapel(b, w).map_or(b.ort, |s| s.0)));
             plan.push_back(Tun::Geh(o));
             plan.push_back(Tun::Schau(z));
         } else {
@@ -960,8 +960,9 @@ impl Welt {
     }
     pub(crate) fn bringe(&self, plan: &mut Plan, id: u32, w: Ware, n: u16) {
         let Some(b) = self.bau(id) else { return };
-        plan.push_back(Tun::Geh(b.tuer()));
-        plan.push_back(Tun::Schau(b.ort));
+        let (hier, dort) = self.griff(b, w);
+        plan.push_back(Tun::Geh(hier));
+        plan.push_back(Tun::Schau(dort));
         plan.push_back(Tun::Tu(Haltung::Ablegen, zeit_fuer(w), Wirkung::Gib(Stelle::Bau(id), w, n)));
     }
     pub(crate) fn heimwaerts(&self, m: &Mensch, plan: &mut Plan) {

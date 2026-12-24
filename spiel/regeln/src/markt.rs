@@ -271,9 +271,7 @@ impl Welt {
             if let Some((s, q, n)) = quelle {
                 let n = n.min(ware.last());
                 self.hole(p, s, q, ware, n);
-                p.push_back(Tun::Geh(platz));
-                p.push_back(Tun::Schau(blick));
-                p.push_back(Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Gib(crate::welt::Stelle::Bau(markt.id), ware, n)));
+                self.bringe(p, markt.id, ware, n);
                 return true;
             }
         }
