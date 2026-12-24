@@ -4,7 +4,7 @@ still
 zeiger 700 620
 lauf 88
 blick -39.5 -41.5 68 27.5 0.38
-lauf 156
+lauf 214
 warte 30
 los
 warte 30

@@ -1,0 +1,11 @@
+# An autumn morning in the rain, everybody off to work over the wet cobbles
+ohne
+still
+uhr 2 5 1
+lauf 95
+blick 5 -61 272 12.5 0.27
+warte 40
+los
+fahrt 9 9 -61.2 262 10 0.24
+warte 165
+ende

@@ -19,23 +19,25 @@ BLENDE = 0.5
 MBYTE = 57
 # name, village, first second, seconds, music from here on (a name of godot/musik)
 SCHNITT = [
-    ("1-anfang", "", 0.0, 14.2, "morgen"),
-    ("2-tragen", "neu", 0.0, 4.6, None),
+    ("1-anfang", "", 0.0, 13.4, "morgen"),
+    ("2-tragen", "neu", 0.0, 3.8, None),
     ("3-huette", "neu", 0.0, 5.7, None),
-    ("4-axt", "neu", 0.3, 7.6, None),
-    ("5-tor", "tor", 0.2, 6.8, None),
-    ("6-stadt", "stufe4", 0.6, 10.4, "werktag"),
-    ("8-schmied", "dorf1", 0.0, 4.4, None),
-    ("9-ernte", "dorf2", 0.0, 4.4, None),
-    ("7-baum", "hand", 0.8, 7.4, None),
-    ("10-ochse", "hand", 0.4, 4.4, None),
-    ("11-markt", "hand", 0.2, 6.9, None),
-    ("14-kampf", "hand", 0.0, 9.0, "kampf"),
-    ("12-abend", "hand", 0.4, 3.8, "abend"),
-    ("13-feuer", "tor", 0.3, 5.6, None),
-    ("17-runde", "tor", 0.0, 5.2, None),
-    ("16-wache", "hand", 0.0, 4.4, None),
-    ("15-winter", "stufe4", 0.8, 9.2, "winter"),
+    ("4-axt", "neu", 0.8, 6.2, None),
+    ("5-tor", "tor", 0.2, 6.0, None),
+    ("18-strasse", "mauer", 0.3, 8.0, "werktag"),
+    ("19-pflaster", "mauer", 0.3, 4.6, None),
+    ("6-stadt", "stufe4", 1.0, 8.0, None),
+    ("7-baum", "hand", 1.6, 5.6, None),
+    ("11-markt", "hand", 0.2, 6.0, None),
+    ("20-regen", "mauer", 0.3, 4.8, None),
+    ("21-ring", "mauer", 0.2, 9.0, None),
+    ("24-bauen", "bau", 0.0, 5.6, None),
+    ("17-runde", "tor", 0.0, 4.8, "abend"),
+    ("22-tor", "wacht", 0.4, 4.8, None),
+    ("23-sturm", "wacht", 0.3, 5.5, "kampf"),
+    ("25-ramme", "wacht", 0.0, 3.6, None),
+    ("26-wehrgang", "wacht", 0.5, 6.5, None),
+    ("15-winter", "stufe4", 2.0, 7.0, "winter"),
 ]
 
 
@@ -100,7 +102,7 @@ def schneide():
 
 
 # Twelve stills: segment and the second inside the cut.
-BOGEN = [("1-anfang", 12.8), ("2-tragen", 2.5), ("3-huette", 4.0), ("5-tor", 4.0), ("6-stadt", 3.0), ("7-baum", 4.0), ("9-ernte", 2.0), ("11-markt", 4.0), ("14-kampf", 3.0), ("17-runde", 2.5), ("16-wache", 0.8), ("15-winter", 7.0)]
+BOGEN = [("1-anfang", 12.8), ("3-huette", 4.0), ("5-tor", 4.0), ("18-strasse", 5.2), ("19-pflaster", 2.0), ("6-stadt", 3.0), ("11-markt", 3.0), ("20-regen", 2.0), ("21-ring", 6.5), ("17-runde", 2.5), ("26-wehrgang", 5.5), ("15-winter", 6.5)]
 
 
 def bogen(film):

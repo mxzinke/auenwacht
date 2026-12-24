@@ -1,0 +1,12 @@
+# The ram, close
+ohne
+still
+blick 53.4 -11.6 52 11.5 0.3
+lauf 55
+sturm 76 -8 7
+lauf 20
+warte 20
+los
+fahrt 5 53.4 -11.6 62 10.5 0.28
+warte 130
+ende
