@@ -677,7 +677,9 @@ impl Welt {
             return p;
         }
         let laune = (m.id % 7) as f32 * 0.09;
-        let morgens = auf.max(5.6) + laune - if m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| matches!(b.art, Backstube | Fischer)) { 1. } else { 0. };
+        // Spread the same half hour over individual ticks instead of seven groups.
+        let aufbruch = (m.id.wrapping_mul(37) % 244) as f32 * crate::SCHRITT * 24. / crate::TAG;
+        let morgens = auf.max(5.6) + aufbruch - if m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| matches!(b.art, Backstube | Fischer)) { 1. } else { 0. };
         // Whoever sits at the tavern stays a little longer.
         let zecht = m.wer != Wer::Kind
             && (21. ..crate::not::SPERRSTUNDE).contains(&h)

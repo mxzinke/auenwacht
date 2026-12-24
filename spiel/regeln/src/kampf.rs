@@ -88,6 +88,10 @@ impl Welt {
             let r = 1. + k as f32 * 0.35;
             let gesicht = 100 + self.zufall.unter(16) as u8;
             self.mensch("Räuber", Wer::Mann, 0, Rolle::Raeuber(id), [start[0] + r * w.sin(), start[1] + r * w.cos()], gesicht);
+            // The band sets off one at a time, one path search per tick.
+            if lager.is_none() && k > 0 {
+                self.leute.last_mut().unwrap().plan.push_back(Tun::Tu(Haltung::Stehen, k as f32 * crate::SCHRITT, Wirkung::Nichts));
+            }
         }
     }
     pub(crate) fn ist_wache(&self, m: &Mensch) -> bool {
