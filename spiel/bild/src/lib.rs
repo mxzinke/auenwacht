@@ -79,6 +79,8 @@ struct Spiel {
     teile: Option<Teile>,
     post: Post,
     tempo: f32,
+    /// Up to when the figures know what happened.
+    leute_zeit: f64,
     /// Fraction of the next step of the rules.
     rest: f32,
     wahl: Wahl,
@@ -303,6 +305,7 @@ impl INode3D for Spiel {
             post: Post::default(),
             tempo: 1.,
             rest: 0.,
+            leute_zeit: 0.,
             wahl: Wahl::Nichts,
             modus: Modus::Schau,
             blatt: Some(Blatt::Titel),
@@ -515,7 +518,13 @@ impl INode3D for Spiel {
                 drop(p);
                 let _p = profil::teil("Leute Schritt");
                 t.leute.schritt(&self.welt, &t.haeuser);
+                self.leute_zeit = self.welt.zeit;
             }
+        }
+        // The clock was put forward by hand: the figures follow at once.
+        if (self.welt.zeit - self.leute_zeit).abs() > 0.05 {
+            self.leute_zeit = self.welt.zeit;
+            t.leute.nachholen(&self.welt, &t.haeuser);
         }
         let p = profil::teil("Kamera");
         self.neuigkeiten(&mut t);

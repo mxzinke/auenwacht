@@ -621,6 +621,15 @@ impl Leute {
             gang: None,
         })
     }
+    /// After a leap in time everybody stands where the rules have them, without the way there.
+    pub fn nachholen(&mut self, welt: &Welt, haeuser: &Haeuser) {
+        for m in &welt.leute {
+            if let Some(f) = self.figuren.get_mut(&m.id) {
+                (f.gang, f.drin) = (None, m.drin);
+            }
+        }
+        (0..2).for_each(|_| self.schritt(welt, haeuser));
+    }
     /// After each step of the rules: remember where everybody was.
     pub fn schritt(&mut self, welt: &Welt, haeuser: &Haeuser) {
         self.betten(welt);
