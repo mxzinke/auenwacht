@@ -1,0 +1,241 @@
+//! All words of the game. Few, and with a wink where a person speaks.
+use regeln::bauen::Lage;
+use regeln::leute::{Haltung, Mensch, Wer};
+use regeln::welt::{Grund, Tod, Was};
+use regeln::wunsch::Anliegen;
+use regeln::{Art, Ware, Welt};
+
+pub const JAHRESZEIT: [&str; 4] = ["Frühling", "Sommer", "Herbst", "Winter"];
+
+pub fn wozu(a: Art) -> &'static str {
+    use Art::*;
+    match a {
+        Burg => "Hier wohnst du.",
+        Lager => "Platz für Vorräte.",
+        Wohnhaus => "Ein Dach für eine Familie.",
+        Forsthuette => "Für alles, was mit Holz zu tun hat.",
+        Uferhaus => "Für alles, was aus dem Wasser kommt.",
+        Bauernhof => "Für Felder und Vieh.",
+        Berghuette => "Für Stein und Erz.",
+        Muehle => "Mahlt Korn zu Mehl.",
+        Handwerkerhaus => "Für Leute mit Feuer und Hammer.",
+        Marktplatz => "Lockt Händler an.",
+        Taverne => "Bier gegen schlechte Laune.",
+        Wachturm => "Vier Leute mit guten Augen.",
+        Holzfaeller => "Fällt Bäume, hackt Brennholz.",
+        Saege => "Macht Bretter aus Stämmen.",
+        Foerster => "Pflanzt neue Bäume.",
+        Fischer => "Fängt Fisch.",
+        Salzerei => "Macht Fisch haltbar.",
+        Acker => "Wächst im Sommer, wird im Herbst geerntet.",
+        Weide => "Schafe. Und Wolle.",
+        Ochsenstall => "Ein Ochse trägt für vier.",
+        Steinbruch => "Bricht Stein aus dem Fels.",
+        Stollen => "Holt Erz aus einer Ader.",
+        Backstube => "Bäckt Brot aus Mehl.",
+        Schmiede => "Werkzeug oder Waffen.",
+        Braukeller => "Braut Bier aus Korn.",
+        Karrenschuppen => "Karren tragen mehr als Arme.",
+        Keller => "Kühl. Essen hält länger.",
+        Gaestekammer => "Händler bleiben über Nacht.",
+        Vorposten => "Macht Nachbarland zu deinem.",
+        Mauer => "Hält Räuber auf.",
+        Tor => "Ein Loch in der Mauer, aber mit Absicht.",
+        Weg => "Auf Stein geht es sich schneller.",
+    }
+}
+/// What the steward has to say when a new trade is open.
+pub fn vogt(a: Art) -> &'static str {
+    use Art::*;
+    match a {
+        Forsthuette => "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Wir haben vier Häuser, einen Wald und ein Loch im Dach. Klick in den Wald, dort soll die Forsthütte hin.",
+        Holzfaeller => "Die Hütte steht. Jetzt noch jemand mit Axt. An der Hütte leuchten die Plätze, such einen aus.",
+        Saege => "Stämme haben wir. Bretter wären mir lieber, auf Stämmen schläft es sich krumm.",
+        Uferhaus => "Seit drei Tagen gibt es Kohl. Bitte, Herrschaft. Am Wasser gäbe es Fisch.",
+        Fischer => "Ein Steg fehlt noch. Der Fischer sagt, vom Ufer aus lachen die Fische ihn aus.",
+        Wohnhaus => "Meine Base will herziehen, mit Mann und Kindern. In meine Kammer kommen sie nicht. Bau ihnen ein Haus!",
+        Berghuette => "Im Osten steht Fels. Mit einer Berghütte kämen wir an Steine. Sie laufen immerhin nicht weg.",
+        Steinbruch => "Jetzt der Steinbruch, direkt an den Fels. Bitte nicht unter meine Füße.",
+        Lager => "Das Lager wird voll. Gestern lag ein Fisch auf meinem Kopfkissen.",
+        Weg => "Schau, wo sie laufen, da stirbt das Gras. Leg Steine drauf, dann laufen sie schneller. Einmal drücken und ziehen.",
+        Bauernhof => "Ein Bauer steht am Tor. Er riecht nach Arbeit. Gib ihm einen Hof!",
+        Acker => "Zum Hof gehört ein Acker. Gesät wird im Frühling, gejammert das ganze Jahr.",
+        Muehle => "Korn kann man kauen. Ich hab es versucht. Bau lieber eine Mühle.",
+        Handwerkerhaus => "Handwerker wollen ein Haus für sich. Sie sagen, wir andern stehen im Weg.",
+        Backstube => "Mehl, Feuer, fertig. Der Bäcker fängt um vier an. Ich nicht.",
+        Schmiede => "Die Äxte sind so stumpf, die Bäume lachen schon. Ein Schmied muss her.",
+        Foerster => "Hinter dem Haus wird der Wald dünn. Ein Förster setzt neue Bäume. Er redet auch mit ihnen.",
+        Marktplatz => "Pfiffig verkauft uns alles, was er sonst nicht loswird. Mit einem Marktplatz kämen richtige Händler.",
+        Karrenschuppen => "Die Leute tragen sich krumm. Mit Karren ginge es besser. Bremsen haben sie keine.",
+        Taverne => "Eine Taverne! Nicht für mich. Für die Stimmung.",
+        Braukeller => "Die Taverne ist trocken. Das ist kein Witz, das ist ein Notstand.",
+        Vorposten => "Nebenan liegt Land herum und keiner räumt es auf. Ein Vorposten, und es ist unser.",
+        Wachturm => "Volle Lager sprechen sich herum. Auch bei den Falschen. Ein Turm wäre gut.",
+        Mauer => "Eine Mauer sagt höflich: heute nicht.",
+        Tor => "Ohne Tor kommt auch keiner mehr raus. Ich hab es ausprobiert.",
+        Salzerei => "Fisch hält zwei Tage. Mit Salz hält er bis zum Winter, und keiner freut sich.",
+        Keller => "Im Keller bleibt alles frisch. Der Weg hinunter ist steil, sagt mein Knie.",
+        Weide => "Schafe, Herrschaft! Vorne Lärm, außen Wolle.",
+        Ochsenstall => "Ein Ochse zieht, was vier Leute tragen, und beschwert sich seltener.",
+        Gaestekammer => "Händler mit Bett bleiben länger. Händler mit Wein auch.",
+        Stollen => "Unter dem Berg liegt Erz. Einer muss runter. Ich hab Rücken.",
+        Burg => "",
+    }
+}
+pub fn lage(l: Lage) -> &'static str {
+    match l {
+        Lage::Bau => "Im Bau",
+        Lage::WartetBau(_) => "Wartet auf Material",
+        Lage::Arbeitet => "Arbeitet",
+        Lage::Feierabend => "Feierabend",
+        Lage::Steht => "Steht still",
+        Lage::KeineHand => "Niemand arbeitet hier",
+        Lage::Fehlt(_) => "Wartet auf Ware",
+        Lage::Voll => "Alles voll",
+        Lage::Genug => "Genug davon da",
+        Lage::KeinBaum => "Kein Baum mehr in der Nähe",
+        Lage::Ruht | Lage::Bewohnt => "",
+    }
+}
+pub fn grund(g: Grund) -> &'static str {
+    match g {
+        Grund::Satt => "Satt",
+        Grund::Hunger => "Hunger",
+        Grund::Warm => "Warme Stube",
+        Grund::Kalt => "Friert",
+        Grund::Dach => "Eigenes Dach",
+        Grund::KeinDach => "Schläft in der Halle",
+        Grund::Abwechslung => "Immer etwas anderes im Topf",
+        Grund::Eintoenig => "Schon wieder dasselbe",
+        Grund::Bier => "Bier",
+        Grund::KeinBier => "Kein Bier",
+        Grund::Tuch => "Neues Gewand",
+        Grund::KeinTuch => "Löcher im Rock",
+        Grund::Wort => "Du hast Wort gehalten",
+        Grund::Wortbruch => "Du hast dein Wort gebrochen",
+        Grund::Fest => "Es wurde gefeiert",
+        Grund::Trauer => "Trauert",
+        Grund::Angst => "Angst vor Räubern",
+        Grund::Sicher => "Die Wache passt auf",
+    }
+}
+pub fn bitte(a: Anliegen) -> &'static str {
+    match a {
+        Anliegen::Dach => "Will ein Haus",
+        Anliegen::Holz => "Braucht Brennholz",
+        Anliegen::Essen => "Hat Hunger",
+        Anliegen::Speise(_) => "Will etwas anderes essen",
+        Anliegen::Bier => "Will Bier",
+        Anliegen::Tuch => "Will Tuch",
+        Anliegen::Werkzeug => "Braucht Werkzeug",
+        Anliegen::Wache => "Will eine Wache",
+    }
+}
+pub fn bittet(a: Anliegen, nr: u32) -> &'static str {
+    let w = |x: &[&'static str]| x[nr as usize % x.len()];
+    match a {
+        Anliegen::Dach => w(&["In der Halle schnarcht einer wie ein Ochse. Ein Haus, bitte.", "Meine Frau sagt, ein Haus oder sie zieht zu ihrer Mutter.", "Vier in einem Bett. Und zwei davon treten."]),
+        Anliegen::Holz => w(&["Bei uns friert die Suppe im Topf.", "Gestern haben wir den Schemel verheizt. Er war noch gut."]),
+        Anliegen::Essen => w(&["Der Hund guckt mich schon so an.", "Wir hatten heute Wasser. Mit nichts.", "Mein Magen redet lauter als meine Schwiegermutter."]),
+        Anliegen::Speise(Ware::Brot) => w(&["Kohl. Kohl. Kohl. Einmal Brot, bitte!", "Ein Stück Brot, und ich sage nie wieder Kohlkopf zu dir."]),
+        Anliegen::Speise(_) => w(&["Fisch wär schön. Der Kohl spricht nachts mit mir.", "Immer dasselbe. Sogar die Schweine haben sich beschwert."]),
+        Anliegen::Bier => w(&["Nüchtern sieht das Dorf ganz anders aus.", "Ich singe auch nicht. Versprochen. Nur ein Bier!"]),
+        Anliegen::Tuch => w(&["Mein Rock besteht aus Löchern mit etwas Rand.", "Der Pfarrer schaut weg, wenn ich komme. Es liegt am Rock."]),
+        Anliegen::Werkzeug => "Mein Hammer ist jetzt ein Stiel.",
+        Anliegen::Wache => w(&["Die Räuber wissen jetzt, wo mein Bett steht.", "Ein Turm mit jemandem drauf. Und bitte einem, der wach ist."]),
+    }
+}
+pub fn ware(w: Ware) -> String {
+    let t = match w {
+        Ware::Stamm => "Vom Holzfäller. Für Häuser und die Säge.",
+        Ware::Brennholz => "Vom Holzfäller. Jeder Ofen will es.",
+        Ware::Bretter => "Aus der Säge.",
+        Ware::Stein => "Aus dem Steinbruch.",
+        Ware::Korn => "Vom Acker. Wird Mehl oder Bier.",
+        Ware::Mehl => "Aus der Mühle.",
+        Ware::Brot => "Aus der Backstube.",
+        Ware::Kohl => "Aus den Gärten.",
+        Ware::Fisch => "Vom Steg. Hält nicht lange.",
+        Ware::Salzfisch => "Hält den ganzen Winter.",
+        Ware::Bier => "Aus dem Braukeller.",
+        Ware::Wolle => "Von der Weide.",
+        Ware::Eisen => "Aus dem Stollen oder vom Händler.",
+        Ware::Werkzeug => "Aus der Schmiede. Ohne geht alles langsamer.",
+        Ware::Waffen => "Aus der Schmiede, für die Wache.",
+        Ware::Salz => "Vom Salzfuhrmann.",
+        Ware::Tuch => "Von der Tuchhändlerin.",
+        Ware::Wein => "Vom Markt. Ein Fass, ein Fest.",
+        Ware::Kohle => "Aus dem Stollen. Brennt heiß.",
+    };
+    format!("{}\n{t}", w.name())
+}
+/// Picture, words, and whether it is bad news.
+pub fn meldung(w: &Was) -> Option<(&'static str, String, String, bool)> {
+    let s = crate::tafel::schluessel;
+    let gut = |o, b: &str, t: String| Some((o, b.to_string(), t, false));
+    let schlecht = |o, b: &str, t: String| Some((o, b.to_string(), t, true));
+    match w {
+        Was::Fertig(a) => gut("bau", &s(a.name()), format!("{} fertig", a.name())),
+        Was::Zuzug(n, k) => gut("grund", "dach", format!("Familie {n} zieht ein ({k})")),
+        Was::Wegzug(n) => schlecht("grund", "koffer", format!("Familie {n} ist fort")),
+        Was::Koffer(n) => schlecht("grund", "koffer", format!("Familie {n} packt")),
+        Was::Krank(n) => schlecht("grund", "krank", format!("{n} ist krank")),
+        Was::Tot(n, t) => schlecht("grund", "trauer", format!("{n} ist {}", match t {
+            Tod::Hunger => "verhungert",
+            Tod::Kaelte => "erfroren",
+            Tod::Kampf => "gefallen",
+        })),
+        Was::Mangel(x) => schlecht("ware", &s(x.name()), format!("{} fehlt", x.name())),
+        Was::Bitte(n) => gut("knopf", "leute", format!("{n} wartet am Burgtor")),
+        Was::Gehalten(n) => gut("grund", "wort", format!("{n} dankt dir")),
+        Was::Gebrochen(n) => schlecht("grund", "wortbruch", format!("{n} ist enttäuscht")),
+        Was::Rang(r) => gut("rang", &s(r.name()), format!("Auenwacht ist jetzt {}!", match *r {
+            regeln::wunsch::Rang::Stadt => "eine Stadt",
+            regeln::wunsch::Rang::Marktflecken => "ein Marktflecken",
+            regeln::wunsch::Rang::Dorf => "ein Dorf",
+            regeln::wunsch::Rang::Hofdorf => "ein Hofdorf",
+            regeln::wunsch::Rang::Weiler => "ein Weiler",
+        })),
+        Was::Haendler(n) => gut("knopf", "markt", format!("{n} kommt")),
+        Was::HaendlerWeg(_) => None,
+        Was::Verkauf(x, n, t) => gut("ware", &s(x.name()), format!("−{n}  +{t} Taler")),
+        Was::Ernte(x, n) => gut("ware", &s(x.name()), format!("Ernte +{n}")),
+        Was::Raeuber(n) => schlecht("knopf", "wache", format!("{n} Räuber!")),
+        Was::Diebstahl(x, n) => schlecht("ware", &s(x.name()), format!("{n} gestohlen")),
+        Was::Sieg(_) => gut("knopf", "wache", "Die Räuber sind weg".into()),
+        Was::Gebiet(n) => gut("knopf", "karte", format!("{n} gehört dir")),
+        Was::Schuerfer(n, _) => gut("knopf", "schuerfer", format!("{n} gefunden")),
+        Was::Fest => gut("knopf", "fest", "Heute wird gefeiert".into()),
+        Was::Neu(a) => gut("bau", &s(a.name()), format!("Neu: {}", a.name())),
+        Was::Verdorben(x, n) => schlecht("ware", &s(x.name()), format!("{n} verdorben")),
+    }
+}
+/// What goes through somebody's head right now.
+pub fn denkt(welt: &Welt, m: &Mensch) -> String {
+    let w = |x: &[&'static str]| x[(m.id as usize * 7 + welt.tag() as usize) % x.len()].to_string();
+    let h = welt.haushalt(m.haushalt);
+    if m.krank {
+        return w(&["Lass mich. Ich sterbe. Oder ich nies nur.", "Alles dreht sich. Das Dorf auch?"]);
+    }
+    if h.is_some_and(|h| h.hunger > 0.) {
+        return w(&["Ich hab heute an einem Zaun geleckt. Er war nicht schlecht.", "Wenn die Schnecke noch mal vorbeikommt, ist sie dran."]);
+    }
+    if h.is_some_and(|h| h.kalt > 0.3) {
+        return w(&["Ich spür meine Zehen nicht. Alle neun.", "Der Hund wärmt. Leider will er nicht mehr."]);
+    }
+    if m.wer == Wer::Kind {
+        return w(&["Ich hab einen Frosch. Er heißt Vogt.", "Wer als Letzter am Brunnen ist, muss baden!", "Wenn ich groß bin, werd ich Räuber. Oder Bäcker."]);
+    }
+    match m.haltung {
+        Haltung::Faellen => w(&["Erst ruf ich, dann fällt er. Meistens.", "Der Baum ist älter als ich. Noch."]),
+        Haltung::Angeln => w(&["Pst.", "Der Große war so lang. Ungelogen. Fast."]),
+        Haltung::Haemmern => w(&["Hält. Glaub ich.", "Krumm? Das ist Absicht."]),
+        Haltung::Saegen => w(&["Hin. Her. Hin. Irgendwann ist es ein Brett.", "Neun Finger reichen."]),
+        Haltung::Liegen => w(&["Chrrr.", "Noch fünf Minuten."]),
+        Haltung::Tanzen => w(&["Mein Knie weiß noch nichts davon.", "Wer führt hier eigentlich?"]),
+        Haltung::Reden => w(&["Und dann sagt sie zu mir... nein, das kann ich nicht laut sagen.", "Hast du gehört? Der Vogt hat wieder im Stall geschlafen."]),
+        Haltung::Essen => w(&["Heiß! Heiß! Gut.", "Isst du das noch?"]),
+        _ if m.traegt.is_some() => w(&["Schwer? Nein. Ich atme immer so.", "Wer hat das so weit weg gestellt?"]),
+        _ => w(&["Morgen fang ich an.", "Schönes Wetter. Das macht mich misstrauisch.", "Irgendwas hab ich vergessen. War es der Ofen?", "Früher war mehr Schatten."]),
+    }
+}

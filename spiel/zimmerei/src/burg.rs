@@ -1,0 +1,484 @@
+use super::*;
+use fachwerk::{TRAUFE, Wand};
+use std::f32::consts::{PI, TAU};
+const GOLD: V = V(0.94, 0.515, 0.082);
+const HELL: V = V(1.86, 1.64, 1.28);
+fn radial(a: f32) -> V {
+    V(a.sin(), 0., a.cos())
+}
+
+pub fn burg(w: &mut Werk, bau: &mut Bau) {
+    let k = w.los.zw(0.95, 1.11);
+    let farbe = SCHIEFER * w.los.zw(0.84, 1.08);
+    let r = 12.52;
+    let winkel = 0.246;
+    let n = if w.nah { 60 } else { 30 };
+    for j in 0..n {
+        w.ursprung = X * 0.;
+        w.achse = X;
+        let a = winkel + (TAU - 2. * winkel) * (j as f32 / n as f32);
+        let b = winkel + (TAU - 2. * winkel) * ((j + 1) as f32 / n as f32);
+        let d = radial(a);
+        let e = radial(b);
+        w.flaeche(
+            0.02,
+            Erde,
+            BODEN * 1.35,
+            &[Y * 0.043, d * r + Y * 0.043, e * r + Y * 0.043],
+        );
+        let m = radial((a + b) * 0.5);
+        let halbe = (b - a) / 2.;
+        let x = halbe.tan();
+        let c = STEIN * w.los.zw(0.93, 1.07);
+        w.achse = Y.kreuz(m);
+        w.ursprung = m * (r * halbe.cos());
+        w.block(
+            0.08 + 0.07 * j as f32 / n as f32,
+            Bruchstein,
+            c,
+            Y * 0.701,
+            V((r + 0.42) * x * 2., 3.002, 0.824),
+        );
+        w.block(
+            0.157,
+            Bruchstein,
+            HELL,
+            Y * 2.236,
+            V((r + 0.47) * x * 2., 0.145, 0.914),
+        );
+        w.block(0.179, Bruchstein, STEIN, Y * 2.617, V(x * r, 0.624, 0.754));
+        if w.nah {
+            w.block(
+                0.182,
+                Bruchstein,
+                HELL,
+                Y * 2.965,
+                V(x * r + 0.12, 0.115, 0.844),
+            );
+        }
+    }
+    w.ursprung = X * 0.;
+    w.achse = X;
+    w.flaeche(
+        0.02,
+        Erde,
+        BODEN * 1.35,
+        &[
+            Y * 0.043,
+            radial(-winkel) * r + Y * 0.043,
+            radial(winkel) * r + Y * 0.043,
+        ],
+    );
+    for s in [-1., 1.] {
+        turm(w, V(s * 2.997, 0., 11.37), 1.25, 4.84, farbe);
+    }
+    w.block(
+        0.41,
+        Bruchstein,
+        STEIN,
+        V(0., 3.85, 11.38),
+        V(4.53, 1.545, 1.44),
+    );
+    w.block(
+        0.418,
+        Bruchstein,
+        HELL,
+        V(0., 4.657, 11.38),
+        V(4.73, 0.185, 1.59),
+    );
+    for j in -2..=2 {
+        w.block(
+            0.426,
+            Bruchstein,
+            HELL,
+            V(j as f32 * 0.835, 5.037, 11.92),
+            V(0.448, 0.698, 0.443),
+        );
+    }
+    // Gate leaves fold against the inner walls.
+    for s in [-1., 1.] {
+        let p = V(s * 1.72, 1.561, 10.824);
+        w.block(0.948, Brett, HOLZ, p, V(0.168, 3.04, 1.85));
+        for y in [-1., 1.] {
+            w.block(0.961, Eisen, METALL, p + Y * y, V(0.21, 0.129, 1.83));
+        }
+    }
+    turm(w, V(-6.105, 0., -2.85), 2.353, 12.42, farbe);
+    palas(w, V(-0.57, 0., -3.63), k, farbe);
+    kapelle(w, V(5.576, 0., -2.393), farbe);
+    bau.rauch.push([0.71, 12.71, -5.56]);
+    bau.lichter.extend([
+        [-0.57, 3.31, 1.06],
+        [5.576, 3.2, 1.72],
+        [-1.77, 2.18, 12.16],
+        [1.77, 2.18, 12.16],
+    ]);
+    bau.platz("tor", V(0., 0.043, 12.264), 0.);
+    bau.platz("hof", V(0., 0.043, 5.14), 0.);
+}
+
+fn turm(w: &mut Werk, m: V, r: f32, h: f32, c: V) {
+    let gross = h > 8.;
+    let n = if w.nah {
+        if gross { 32 } else { 20 }
+    } else {
+        10
+    };
+    let spitze = h + if gross { 6.22 } else { 2.32 };
+    for j in 0..n {
+        let a = TAU * j as f32 / n as f32;
+        let b = TAU * (j + 1) as f32 / n as f32;
+        let d = radial(a);
+        let e = radial(b);
+        let fuss = m - Y * 0.8;
+        let oben = m + Y * h;
+        let p = m + Y * (h + 0.09);
+        let farbe = STEIN * w.los.zw(0.94, 1.04);
+        let teile = if w.nah { 5 } else { 1 };
+        for i in 0..teile {
+            let u = fuss + (oben - fuss) * (i as f32 / teile as f32);
+            let v = fuss + (oben - fuss) * ((i + 1) as f32 / teile as f32);
+            w.flaeche(
+                0.086 + 0.259 * i as f32 / teile as f32,
+                Bruchstein,
+                farbe,
+                &[u + d * r, u + e * r, v + e * r, v + d * r],
+            );
+        }
+        let aussen = r + 0.324;
+        let ende = m + Y * spitze;
+        w.flaeche(
+            0.515,
+            Brett,
+            EICHE,
+            &[oben, oben + e * aussen, oben + d * aussen],
+        );
+        w.flaeche(
+            0.523,
+            Balken,
+            EICHE,
+            &[
+                oben + d * aussen,
+                oben + e * aussen,
+                p + e * aussen,
+                p + d * aussen,
+            ],
+        );
+        if !w.nah {
+            w.flaeche(0.821, Schindel, c, &[p + d * aussen, p + e * aussen, ende]);
+            continue;
+        }
+        let reihen = if gross { 17 } else { 7 };
+        for i in 0..reihen {
+            let t = i as f32 / reihen as f32;
+            let u = (i + 1) as f32 / reihen as f32;
+            let unten = p + (ende - p) * t;
+            let oben = p + (ende - p) * u;
+            let r1 = aussen * (1. - t);
+            let r2 = aussen * (1. - u);
+            let a = unten + d * (r1 + 0.061);
+            let b = unten + e * (r1 + 0.061);
+            let farbe = c * w.los.zw(0.72, 1.29);
+            let f = 0.725 + t * 0.165;
+            w.flaeche(
+                f,
+                Schindel,
+                farbe * 0.49,
+                &[unten + d * r1, unten + e * r1, b, a],
+            );
+            if i + 1 == reihen {
+                w.flaeche(f, Schindel, farbe, &[a, b, ende]);
+            } else {
+                w.flaeche(f, Schindel, farbe, &[a, b, oben + e * r2, oben + d * r2]);
+            }
+        }
+        if j % 2 == 0 {
+            let dir = radial((a + b) * 0.5);
+            w.achse = Y.kreuz(dir);
+            w.ursprung = m + dir * (r * (PI / n as f32).cos());
+            w.block(
+                0.376,
+                Bruchstein,
+                HELL,
+                Y * (h - 0.306),
+                V(0.28, 0.596, 0.423),
+            );
+            if j % 4 == 0 {
+                for y in if gross {
+                    vec![2.73, 6.17, h - 1.74]
+                } else {
+                    vec![h - 1.59]
+                } {
+                    let p = Y * y;
+                    w.tafel(
+                        0.637,
+                        Glas,
+                        FENSTER * 0.38,
+                        p + Z * 0.009,
+                        X * 0.112,
+                        Y * 0.51,
+                    );
+                    for s in [-1., 1.] {
+                        w.block(
+                            0.632,
+                            Bruchstein,
+                            HELL,
+                            p + Y * (s * 0.548),
+                            V(0.479, 0.136, 0.15),
+                        );
+                    }
+                }
+            }
+            w.ursprung = X * 0.;
+            w.achse = X;
+        }
+    }
+    for (y, d) in [(0.23, 0.46), (h - 0.13, 0.26)] {
+        w.rund(
+            if y < 1. { 0.13 } else { 0.389 },
+            Bruchstein,
+            HELL,
+            m + Y * (y - d / 2.),
+            m + Y * (y + d / 2.),
+            r + 0.187,
+        );
+    }
+    let p = m + Y * spitze;
+    w.brett(
+        0.932,
+        GOLD,
+        p - Y * 0.18,
+        p + Y * if gross { 1.523 } else { 0.4 },
+        0.079,
+    );
+    if gross {
+        let a = p + Y * 1.414;
+        let b = a + X * 1.967 - Y * 0.363;
+        for q in [[a, a - Y * 0.73, b], [a - Y * 0.73, a, b]] {
+            w.flaeche(0.993, Tuch, ROT, &q);
+        }
+    }
+}
+
+fn palas(w: &mut Werk, m: V, k: f32, c: V) {
+    let (b, t) = (6.61, 8.35);
+    let basis = 5.015;
+    w.ursprung = m;
+    w.block(
+        0.126,
+        Bruchstein,
+        STEIN,
+        Y * 0.974,
+        V(b - 0.34, 3.548, t - 0.34),
+    );
+    w.block(
+        0.216,
+        Bruchstein,
+        STEIN,
+        Y * 4.116,
+        V(b - 0.34, 2.736, t - 0.34),
+    );
+    w.block(0.23, Bruchstein, HELL, Y * 5.38, V(b, 0.21, t));
+    w.block(
+        0.175,
+        Bruchstein,
+        HELL,
+        Y * 0.282,
+        V(b - 0.12, 0.51, t - 0.12),
+    );
+    treppe(w, t / 2., 3);
+    for (i, u) in [X, -Z, -X, Z].into_iter().enumerate() {
+        let (l, d) = if i % 2 == 0 { (b, t) } else { (t, b) };
+        w.achse = u;
+        let z = u.kreuz(Y);
+        w.ursprung = m + z * (d / 2. - 0.17);
+        for x in [-1.87, 0., 1.87] {
+            if i == 0 && x == 0. {
+                bogen(w, X * x + Y * 0.527, 0.875, 2.152, true);
+            } else {
+                bogen(w, X * x + Y * 1.162, 0.408, 1.097, false);
+            }
+            if w.nah {
+                bogen(w, X * x + Y * 3.556, 0.408, 1.043, false);
+            }
+        }
+        w.ursprung = m + z * (d / 2. - 0.14) + Y * basis;
+        Wand::neu(l, i + 4, false).stelle(w, i % 2 == 0, k, Putz, KALK, true);
+    }
+    w.achse = X;
+    w.ursprung = m + Y * basis;
+    dach::dach(w, b, t, TRAUFE, k, Schindel, c);
+    w.block(
+        0.643,
+        Bruchstein,
+        STEIN,
+        V(1.28, 6.12, -1.93),
+        V(0.68, 2.901, 0.74),
+    );
+    w.block(
+        0.959,
+        Ziegel,
+        ROT,
+        V(1.28, 7.595, -1.93),
+        V(0.82, 0.155, 0.87),
+    );
+    w.ursprung = X * 0.;
+}
+
+fn bogen(w: &mut Werk, p: V, r: f32, h: f32, tuer: bool) {
+    let p = p + Z * 0.016;
+    let m = p + Y * h;
+    let (s, c) = if tuer { (Brett, HOLZ) } else { (Glas, FENSTER) };
+    w.tafel(0.946, s, c, p + Y * (h / 2.), Y * (h / 2.), -X * r);
+    if !w.nah {
+        return;
+    }
+    let n = 11;
+    let richtung = |i| {
+        let a = i as f32 / n as f32 * PI;
+        X * a.cos() + Y * a.sin()
+    };
+    for i in 0..n {
+        let a = richtung(i);
+        let b = richtung(i + 1);
+        w.flaeche(0.946, s, c, &[m, m + a * r, m + b * r]);
+        let farbe = HELL * w.los.zw(0.79, 1.06);
+        let d = m + Z * 0.057;
+        let breite = if i == 5 { 0.268 } else { 0.168 };
+        w.flaeche(
+            0.624,
+            Bruchstein,
+            farbe,
+            &[
+                d + a * r,
+                d + a * (r + breite),
+                d + b * (r + breite),
+                d + b * r,
+            ],
+        );
+    }
+    for j in [-1., 1.] {
+        w.block(
+            0.621,
+            Bruchstein,
+            HELL,
+            p + Y * (h / 2.) + X * (j * (r + 0.084)),
+            V(0.168, h, 0.159),
+        );
+    }
+    if !tuer {
+        w.block(0.635, Bruchstein, HELL, p, V(r * 2. + 0.46, 0.144, 0.231));
+        w.brett(0.954, HOLZ, p + Z * 0.019, m + Y * r + Z * 0.019, 0.058);
+        w.block(0.956, Balken, HOLZ, m + Z * 0.02, V(2. * r, 0.071, 0.051));
+    } else {
+        for y in [0.42, 1.57] {
+            w.block(
+                0.971,
+                Eisen,
+                METALL,
+                p + Y * y + Z * 0.028,
+                V(2. * r, 0.097, 0.055),
+            );
+        }
+    }
+}
+
+fn kapelle(w: &mut Werk, m: V, c: V) {
+    let (b, t, h, k) = (4.263, 7.751, 5.08, 1.24);
+    w.ursprung = m;
+    w.block(
+        0.119,
+        Bruchstein,
+        HELL,
+        Y * 0.082,
+        V(b + 0.202, 1.764, t + 0.204),
+    );
+    treppe(w, t / 2. + 0.102, 5);
+    w.block(
+        0.225,
+        Bruchstein,
+        STEIN * 1.25,
+        Y * ((h + 0.95) * 0.5),
+        V(b, h - 0.95, t),
+    );
+    for (i, u) in [X, -Z, -X, Z].into_iter().enumerate() {
+        w.achse = u;
+        let z = u.kreuz(Y);
+        if i % 2 == 0 {
+            w.ursprung = m + z * (t / 2.);
+            w.flaeche(
+                0.395,
+                Bruchstein,
+                HELL,
+                &[
+                    V(-b / 2., h, 0.),
+                    V(b / 2., h, 0.),
+                    V(0., h + b * k / 2., 0.),
+                ],
+            );
+            bogen(w, Y * 0.954, 0.796, 2.136, true);
+            bogen(w, Y * 3.683, 0.368, 1.003, false);
+        } else {
+            w.ursprung = m + z * (b / 2.);
+            for x in [-2.4, 0., 2.4] {
+                bogen(w, V(x, 1.38, 0.), 0.372, 2.15, false);
+            }
+            for x in [-3.6, -1.2, 1.2, 3.6] {
+                w.block(
+                    0.309,
+                    Bruchstein,
+                    HELL,
+                    V(x, 2.116, 0.),
+                    V(0.432, 4.232, 0.678),
+                );
+            }
+        }
+    }
+    w.achse = X;
+    w.ursprung = m;
+    dach::dach(w, b, t, h, k, Schindel, c * 1.31);
+    let p = V(0., 6.612, 2.835);
+    w.block(
+        0.418,
+        Bruchstein,
+        HELL,
+        p + Y * 1.368,
+        V(1.531, 2.736, 1.536),
+    );
+    for r in [-1., 1.] {
+        w.block(
+            0.681,
+            Glas,
+            FENSTER,
+            p + V(0., 2.104, r * 0.77),
+            V(0.634, 0.94, 0.024),
+        );
+    }
+    let spitze = p + Y * 4.85;
+    for j in 0..4 {
+        let e = radial(PI * (0.25 + j as f32 * 0.5));
+        let d = Y.kreuz(e);
+        w.flaeche(
+            0.879,
+            Schindel,
+            c,
+            &[p + Y * 2.736 + e * 1.39, p + Y * 2.736 + d * 1.39, spitze],
+        );
+    }
+    w.brett(0.996, GOLD, spitze - Y * 0.106, spitze + Y * 1.07, 0.119);
+    w.block(1., Eisen, GOLD, spitze + Y * 0.703, V(0.767, 0.114, 0.109));
+    w.ursprung = X * 0.;
+}
+
+fn treppe(w: &mut Werk, z: f32, n: i32) {
+    for j in 1..=n {
+        let h = if n == 3 { 0.164 } else { 0.184 } * j as f32;
+        w.block(
+            0.193,
+            Bruchstein,
+            HELL,
+            Y * (0.04 + h * 0.5) + Z * (z + 0.29 * (n - j) as f32 + 0.144),
+            V(2.61, h, 0.296),
+        );
+    }
+}

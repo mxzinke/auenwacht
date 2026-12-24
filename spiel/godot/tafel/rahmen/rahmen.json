@@ -1,0 +1,56 @@
+{
+  "tafel": {
+    "left": 22,
+    "top": 22,
+    "right": 22,
+    "bottom": 22
+  },
+  "leiste": {
+    "left": 16,
+    "top": 16,
+    "right": 16,
+    "bottom": 16
+  },
+  "knopf": {
+    "left": 13,
+    "top": 13,
+    "right": 13,
+    "bottom": 13
+  },
+  "knopf_hell": {
+    "left": 13,
+    "top": 13,
+    "right": 13,
+    "bottom": 13
+  },
+  "knopf_gedrueckt": {
+    "left": 13,
+    "top": 13,
+    "right": 13,
+    "bottom": 13
+  },
+  "balken_leer": {
+    "left": 6,
+    "top": 6,
+    "right": 6,
+    "bottom": 6
+  },
+  "balken_voll": {
+    "left": 6,
+    "top": 6,
+    "right": 6,
+    "bottom": 6
+  },
+  "sprechblase": {
+    "left": 15,
+    "top": 15,
+    "right": 15,
+    "bottom": 15
+  },
+  "schild": {
+    "left": 18,
+    "top": 18,
+    "right": 18,
+    "bottom": 18
+  }
+}

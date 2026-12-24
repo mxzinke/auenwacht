@@ -1,0 +1,254 @@
+"""Small glTF 2.0 writer and reader for the packed Auenwacht bodies."""
+
+import json
+import struct
+from pathlib import Path
+
+import numpy as np
+
+HIER = Path(__file__).resolve().parent
+VORLAGE = HIER / "vorlage"
+ZIEL = HIER.parent / "godot" / "leute"
+
+
+class Datei:
+    def __init__(self):
+        self.d = dict(
+            asset=dict(version="2.0", generator="Auenwacht"),
+            scene=0,
+            scenes=[dict(nodes=[])],
+            nodes=[],
+            meshes=[],
+            materials=[],
+            accessors=[],
+            bufferViews=[],
+        )
+        self.b = bytearray()
+
+    def feld(self, werte):
+        a = np.asarray(werte)
+        if a.dtype.kind == "f":
+            a = a.astype("<f4")
+        a = a.reshape(len(a), -1)
+        art = {1: "SCALAR", 2: "VEC2", 3: "VEC3", 4: "VEC4", 16: "MAT4"}[a.shape[1]]
+        views = self.d["bufferViews"]
+        views.append(dict(buffer=0, byteLength=a.nbytes, byteOffset=len(self.b)))
+        self.b.extend(a.tobytes())
+        self.b.extend(bytes(-len(self.b) % 4))
+        typ = {"f": 5126, "B": 5121, "H": 5123, "I": 5125}[a.dtype.char]
+        wert = dict(bufferView=len(views) - 1, componentType=typ, count=len(a), type=art)
+        if a.shape[1] in (1, 3):
+            wert.update(min=a.min(axis=0).tolist(), max=a.max(axis=0).tolist())
+        self.d["accessors"].append(wert)
+        return len(self.d["accessors"]) - 1
+
+    def knoten(self, name, wurzel=False, **werte):
+        i = len(self.d["nodes"])
+        self.d["nodes"].append(dict(name=name, **werte))
+        if wurzel:
+            self.d["scenes"][0]["nodes"].append(i)
+        return i
+
+    def netz(self, name, material, index, **daten):
+        # A few decimated clothing seams have null normals.
+        normalen = np.asarray(daten["NORMAL"])
+        leer = np.linalg.norm(normalen, axis=1) < 1e-6
+        if leer.any():
+            pos = np.asarray(daten["POSITION"])
+            nachbarn = np.linalg.norm(pos[leer, None] - pos[None, ~leer], axis=2).argmin(axis=1)
+            normalen[leer] = normalen[~leer][nachbarn]
+            daten["NORMAL"] = normalen
+        assert np.allclose(np.linalg.norm(normalen, axis=1), 1)
+        if "WEIGHTS_0" in daten:
+            assert np.allclose(daten["WEIGHTS_0"].sum(axis=1), 1)
+        p = dict(
+            attributes={k: self.feld(v) for k, v in daten.items()},
+            indices=self.feld(index.astype(np.uint32).ravel()),
+            material=material,
+        )
+        self.d["meshes"].append(dict(name=name, primitives=[p]))
+        return len(self.d["meshes"]) - 1
+
+    def schreiben(self, name, test=None):
+        self.d["buffers"] = [dict(byteLength=len(self.b))]
+        j = json.dumps(self.d, separators=(",", ":"), allow_nan=False).encode()
+        j += b" " * (-len(j) % 4)
+        pfad = ZIEL / name
+        tmp = pfad.with_suffix(".tmp")
+        tmp.write_bytes(
+            struct.pack("<4sIIII", b"glTF", 2, 28 + len(j) + len(self.b), len(j), 0x4E4F534A)
+            + j
+            + struct.pack("<I4s", len(self.b), b"BIN\0")
+            + self.b
+        )
+        try:
+            if test:
+                test(tmp)
+            tmp.replace(pfad)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+class Figur:
+    def __init__(self, datei, art):
+        self.art = art
+        self.mass = {"mann": 1.0, "frau": 0.89, "kind": 0.665}[art]
+        quelle = "frau" if art == "frau" else "mann"
+        b = (VORLAGE / (quelle + ".bin")).read_bytes()
+        anfang = 8 + struct.unpack_from("<I", b, 4)[0]
+        daten = json.loads(b[8:anfang])
+        knochen = daten["bones"]
+        self.namen = [k["name"] for k in knochen]
+        self.vater = np.array([self.namen.index(k["parent"]) if i else -1 for i, k in enumerate(knochen)])
+        alt = np.array([k["head"] for k in knochen])
+        mass = np.full_like(alt, 2.0)
+        # Shorter legs, narrower shoulders and proportionally larger cranium.
+        if art == "kind":
+            mass[:] = [1.32, 1.39, 1.39]
+            mass[[1, *range(21, 29)], 1] = 1.25
+            mass[6] = 1.79
+            mass[5] = [1.45, 1.49, 1.49]
+            mass[7:21] = [1.22, 1.33, 1.33]
+        mass[[4, 7, 14], 0] *= 0.95 if quelle == "frau" else 0.90
+        mass[3, 0] *= 0.96
+        self.lokal = np.zeros_like(alt)
+        self.ort = np.zeros_like(alt)
+        self.start = len(datei.d["nodes"])
+        for i, name in enumerate(self.namen):
+            if i:
+                v = self.vater[i]
+                self.lokal[i] = (alt[i] - alt[v]) * mass[v]
+                self.ort[i] = self.ort[v] + self.lokal[i]
+            kinder = (self.start + np.where(self.vater == i)[0]).tolist()
+            datei.knoten(
+                art + "_" + name,
+                translation=self.lokal[i].tolist(),
+                **({"children": kinder} if kinder else {}),
+            )
+        invers = np.tile(np.eye(4), (len(alt), 1, 1))
+        invers[:, 3, :3] = -self.ort
+        skins = datei.d.setdefault("skins", [])
+        skins.append(
+            dict(
+                name=art,
+                joints=list(range(self.start, self.start + len(alt))),
+                inverseBindMatrices=datei.feld(invers),
+                skeleton=self.start,
+            )
+        )
+        kinder = [self.start]
+        saum = []
+        for nummer, tracht in enumerate(json.loads((VORLAGE / "tracht.json").read_text())[art]):
+            maske = sum(1 << daten["parts"].index(t) for t in tracht["teile"])
+            for stufe, lod in enumerate(daten["lods"]):
+                name = f"{art}{nummer}_{stufe}"
+                n = lod["vertices"]
+                offset = anfang + lod["offset"]
+
+                def feld(typ, breite=1):
+                    nonlocal offset
+                    a = np.frombuffer(b, typ, n * breite, offset)
+                    offset += (a.nbytes + 3) & ~3
+                    return a.reshape(n, breite) if breite > 1 else a
+
+                lo = np.array(lod["min"])
+                p = lo + (feld("<i2", 3).astype(float) + 32768) * (lod["max"] - lo) / 65535
+                normal = feld("i1", 4)[:, :3].astype(float)
+                normal /= np.maximum(1, np.linalg.norm(normal, axis=1, keepdims=True))
+                uv = feld("<u2", 2) / 65535
+                uv[:, 1] = 1 - uv[:, 1]
+                gelenk = feld("u1", 4)
+                w = feld("u1", 4).astype(float)
+                w /= np.maximum(1, w.sum(axis=1, keepdims=True))
+                farbe, teil = feld("u1"), feld("u1")
+                for i, f in enumerate(lod["morph_scale"]):
+                    delta = feld("i1", 4)[:, :3]
+                    if i < 4:
+                        p += delta * (f * tracht["gesicht"][i] / 127)
+                verdeckt = (feld("<u4") & maske) != 0
+                tiefe = np.select(
+                    [teil == 0, teil == 1, (teil == 18) | (teil == 9)],
+                    [2.5, np.where(p[:, 1] < 0.47, 4.0, 1.6), 1.0],
+                    0.6,
+                )
+                p -= normal * (0.006 * verdeckt * tiefe)[:, None]
+                index = np.frombuffer(b, "<u4" if lod["index32"] else "<u2", lod["indices"], offset).reshape(
+                    -1, 3
+                )
+                auswahl = index[maske >> teil[index[:, 0]].astype(int) & 1 == 1]
+                ids, index = np.unique(auswahl.ravel(), return_inverse=True)
+                j = gelenk[ids]
+                pos = (w[ids, :, None] * ((p[ids, None] - alt[j]) * mass[j] + self.ort[j])).sum(axis=1)
+                if art == "kind":
+                    # Shorten jaw and nose, keep the width of the temples.
+                    kopf = (j == 6).astype(float)
+                    kopf = (kopf * w[ids]).sum(axis=1)
+                    x, y, z = (pos - self.ort[6]).T
+                    kinn = np.clip((0.056 - y) / 0.102, 0, 1) * kopf
+                    pos[:, 0] *= 1 + 0.067 * kopf - 0.12 * kinn
+                    pos[:, 1] += 0.023 * kinn
+                    pos[:, 2] -= 0.16 * np.maximum(z - 0.051, 0) * kopf
+                if art == "frau":
+                    # The long skirt spans the knees. Transfer most of the thigh
+                    # weight to continuous front/back panels near the hem.
+                    stoff = np.isin(teil[ids], [4, 19]) & (pos[:, 1] < 0.77)
+                    z = pos[stoff, 2]
+                    anteil = np.clip((0.77 - pos[stoff, 1]) / 0.53, 0, 1)
+                    anteil = anteil * anteil * (3 - 2 * anteil)
+                    vorne = np.clip(0.5 + (z - 0.025) * 4, 0, 1)
+                    bein = np.where(pos[stoff, 0] > 0, 21, 25)
+                    j[stoff] = np.column_stack((bein * 0 + 1, bein, bein * 0 + 29, bein * 0 + 30))
+                    w[ids[stoff]] = np.column_stack(
+                        (1 - 0.87 * anteil, 0.1 * anteil, 0.77 * anteil * vorne, 0.77 * anteil * (1 - vorne))
+                    )
+                    rand = stoff & (pos[:, 1] < 0.225)
+                    saum.append((pos[rand], j[rand], w[ids[rand]]))
+                farben = np.minimum(1, np.array(tracht["farben"])[farbe[ids]])
+                mesh = datei.netz(
+                    name,
+                    int(quelle == "frau"),
+                    index,
+                    POSITION=pos,
+                    NORMAL=normal[ids],
+                    TEXCOORD_0=uv[ids],
+                    JOINTS_0=j,
+                    WEIGHTS_0=w[ids],
+                    COLOR_0=farben,
+                )
+                kinder.append(datei.knoten(name, mesh=mesh, skin=len(skins) - 1))
+                if not nummer and not stufe:
+                    print(art, "Höhe", round(float(np.ptp(pos[:, 1])), 3))
+                    self.sohle = self.ort[23, 1] - pos[:, 1].min()
+        if saum:
+            p, j, w = [np.concatenate(a) for a in zip(*saum)]
+            # Keep the lowest sample in each sector across all LODs.
+            reihenfolge = np.argsort(p[:, 1])
+            sektor = np.arctan2(p[:, 2] - 0.02, p[:, 0]) * 24
+            _, k = np.unique(sektor[reihenfolge].astype(int), return_index=True)
+            k = reihenfolge[k]
+            self.saum = (p[k, None] - self.ort[j[k]], j[k], w[k])
+        datei.knoten(art, True, children=kinder)
+
+
+def leute():
+    datei = Datei()
+    for i, art in enumerate(["mann", "frau"]):
+        for zusatz in ("", "_n"):
+            name = art + zusatz + ".png"
+            quelle = (VORLAGE / name).read_bytes()
+            if not (ZIEL / name).exists() or (ZIEL / name).read_bytes() != quelle:
+                (ZIEL / name).write_bytes(quelle)
+            bilder = datei.d.setdefault("images", [])
+            datei.d.setdefault("textures", []).append(dict(source=len(bilder)))
+            bilder.append(dict(uri=name))
+        datei.d["materials"].append(
+            dict(
+                name=art,
+                doubleSided=True,
+                normalTexture=dict(index=i * 2 + 1),
+                pbrMetallicRoughness=dict(
+                    baseColorTexture=dict(index=i * 2), metallicFactor=0, roughnessFactor=0.88
+                ),
+            )
+        )
+    return datei

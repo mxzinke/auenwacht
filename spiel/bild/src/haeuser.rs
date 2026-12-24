@@ -1,0 +1,432 @@
+//! Houses as they grow, and every good that lies in or before them.
+use crate::formen::{Stoffe, lade, lage, netz, sicht};
+use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
+use godot::classes::multi_mesh::TransformFormat;
+use godot::classes::*;
+use godot::prelude::*;
+use regeln::{Art, Ware, Welt};
+use std::collections::HashMap;
+
+/// From this distance the coarse shape is enough.
+const FERN: f32 = 52.;
+
+pub struct Haus {
+    knoten: Gd<Node3D>,
+    teile: Vec<Gd<MeshInstance3D>>,
+    pub plan: std::rc::Rc<Form>,
+    pub lage: Transform3D,
+    fortschritt: f32,
+    licht: f32,
+    lampen: Vec<Gd<OmniLight3D>>,
+    rauch: Vec<Gd<GpuParticles3D>>,
+}
+pub struct Form {
+    pub bau: zimmerei::Bau,
+    nah: Gd<ArrayMesh>,
+    fern: Gd<ArrayMesh>,
+}
+pub struct Haeuser {
+    wurzel: Gd<Node3D>,
+    stoffe: Stoffe,
+    formen: HashMap<(Art, u64), std::rc::Rc<Form>>,
+    pub alle: HashMap<u32, Haus>,
+    waren: Waren,
+    rauchstoff: Gd<StandardMaterial3D>,
+    vorschau: Option<(Art, Gd<MeshInstance3D>, Gd<ShaderMaterial>)>,
+    takt: f32,
+}
+fn zart(a: Art) -> Option<zimmerei::Art> {
+    use zimmerei::Art as Z;
+    // Until every house has its own shape, a relative stands in for it.
+    Some(match a {
+        Art::Burg => Z::Burg,
+        Art::Lager | Art::Karrenschuppen | Art::Marktplatz => Z::Lager,
+        Art::Wohnhaus | Art::Bauernhof | Art::Taverne | Art::Handwerkerhaus | Art::Muehle => Z::Wohnhaus,
+        Art::Forsthuette | Art::Berghuette | Art::Vorposten | Art::Wachturm => Z::Forsthuette,
+        Art::Uferhaus => Z::Uferhaus,
+        Art::Fischer => Z::Fischer,
+        Art::Holzfaeller | Art::Foerster | Art::Backstube | Art::Steinbruch | Art::Stollen | Art::Schmiede | Art::Keller => Z::Holzfaeller,
+        Art::Saege | Art::Salzerei | Art::Ochsenstall | Art::Braukeller | Art::Gaestekammer => Z::Saege,
+        Art::Acker | Art::Weide | Art::Mauer | Art::Tor | Art::Weg => return None,
+    })
+}
+/// The ground under a house: high enough that no grass grows through the floor.
+pub fn boden(welt: &Welt, art: Art, ort: [f32; 2], dreh: f32) -> f32 {
+    if art == Art::Fischer {
+        return 0.5;
+    }
+    let m = art.plan().mass;
+    let (s, c) = dreh.sin_cos();
+    let (mut tief, mut hoch) = (f32::MAX, f32::MIN);
+    for (x, z) in [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5), (0., 0.)] {
+        let (x, z) = (x * m[0], z * m[1]);
+        let y = welt.land.y([ort[0] + x * c + z * s, ort[1] - x * s + z * c]);
+        (tief, hoch) = (tief.min(y), hoch.max(y));
+    }
+    hoch.min(tief + 0.75).max((tief + hoch) / 2.) + 0.04
+}
+impl Haeuser {
+    pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
+        let mut wurzel = Node3D::new_alloc();
+        wurzel.set_name("Haeuser");
+        eltern.add_child(&wurzel);
+        let mut r = StandardMaterial3D::new_gd();
+        r.set_transparency(base_material_3d::Transparency::ALPHA);
+        r.set_shading_mode(base_material_3d::ShadingMode::PER_VERTEX);
+        r.set_billboard_mode(base_material_3d::BillboardMode::PARTICLES);
+        r.set_flag(base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
+        r.set_texture(base_material_3d::TextureParam::ALBEDO, &wolke());
+        Self {
+            waren: Waren::neu(&mut wurzel),
+            wurzel,
+            stoffe: Stoffe::neu(),
+            formen: HashMap::new(),
+            alle: HashMap::new(),
+            rauchstoff: r,
+            vorschau: None,
+            takt: 0.,
+        }
+    }
+    fn form(&mut self, art: Art, saat: u64) -> Option<std::rc::Rc<Form>> {
+        let z = zart(art)?;
+        let saat = if art == Art::Burg { 0 } else { saat % 8 };
+        if let Some(f) = self.formen.get(&(art, saat)) {
+            return Some(f.clone());
+        }
+        let bau = zimmerei::baue(z, saat * 7919 + art as u64);
+        let f = std::rc::Rc::new(Form { nah: netz(&bau.nah, &self.stoffe), fern: netz(&bau.fern, &self.stoffe), bau });
+        self.formen.insert((art, saat), f.clone());
+        Some(f)
+    }
+    pub fn zeige(&mut self, welt: &Welt, abend: f32, dt: f32) {
+        let da: Vec<u32> = welt.bauten.iter().map(|b| b.id).collect();
+        self.alle.retain(|id, h| {
+            let bleibt = da.contains(id);
+            if !bleibt {
+                h.knoten.queue_free();
+            }
+            bleibt
+        });
+        for b in &welt.bauten {
+            if !self.alle.contains_key(&b.id) {
+                let Some(f) = self.form(b.art, b.saat) else { continue };
+                let l = lage(b.ort, boden(welt, b.art, b.ort, b.dreh), b.dreh);
+                let mut k = Node3D::new_alloc();
+                k.set_transform(l);
+                let mut teile = vec![];
+                for (mesh, von, bis, wurf) in [(&f.nah, 0., FERN, Wurf::OFF), (&f.fern, FERN, 0., Wurf::OFF), (&f.fern, 0., 0., Wurf::SHADOWS_ONLY)] {
+                    let mut m = MeshInstance3D::new_alloc();
+                    m.set_mesh(mesh);
+                    m.set_cast_shadows_setting(wurf);
+                    sicht(&m, von, bis);
+                    k.add_child(&m);
+                    teile.push(m);
+                }
+                let lampen = f
+                    .bau
+                    .lichter
+                    .iter()
+                    .take(if b.art == Art::Burg { 6 } else { 1 })
+                    .map(|p| {
+                        let mut o = OmniLight3D::new_alloc();
+                        o.set_color(Color::from_rgb(1., 0.62, 0.3));
+                        o.set_param(light_3d::Param::RANGE, 7.5);
+                        o.set_param(light_3d::Param::ATTENUATION, 1.3);
+                        o.set_position(Vector3::new(p[0], p[1], p[2] + 0.4));
+                        o.set_visible(false);
+                        k.add_child(&o);
+                        o
+                    })
+                    .collect();
+                let rauch = f.bau.rauch.iter().map(|p| self.schornstein(&mut k, *p)).collect();
+                self.wurzel.add_child(&k);
+                self.alle.insert(b.id, Haus { knoten: k, teile, plan: f, lage: l, fortschritt: -1., licht: -1., lampen, rauch });
+            }
+            let h = self.alle.get_mut(&b.id).unwrap();
+            if h.fortschritt != b.fortschritt {
+                h.fortschritt = b.fortschritt;
+                for t in &mut h.teile {
+                    t.set_instance_shader_parameter("fortschritt", &b.fortschritt.to_variant());
+                }
+            }
+            let bewohnt = match b.art {
+                Art::Wohnhaus => welt.haushalte.iter().any(|x| x.haus == Some(b.id)),
+                Art::Burg | Art::Taverne => true,
+                _ => welt.haende(b.id) > 0,
+            };
+            // Lights go out when people sleep; a lantern at the castle stays.
+            let spaet = welt.stunde() > 22. || welt.stunde() < 5.;
+            let licht = if bewohnt && b.fertig() { abend * if spaet && b.art != Art::Burg { 0.12 } else { 1. } } else { 0. };
+            if (licht - h.licht).abs() > 0.02 {
+                h.licht = licht;
+                for t in &mut h.teile {
+                    t.set_instance_shader_parameter("licht", &licht.to_variant());
+                }
+                for l in &mut h.lampen {
+                    l.set_visible(licht > 0.03);
+                    l.set_param(light_3d::Param::ENERGY, 1.6 * licht);
+                }
+            }
+            let qualmt = b.fertig()
+                && match b.art {
+                    Art::Wohnhaus => welt.hat_rauch(b.id) && (welt.jahreszeit() != 1 || (17. ..21.).contains(&welt.stunde())),
+                    Art::Burg => true,
+                    _ => b.ruhe < 20.,
+                };
+            for r in &mut h.rauch {
+                if r.is_emitting() != qualmt {
+                    r.set_emitting(qualmt);
+                }
+            }
+        }
+        self.takt -= dt;
+        if self.takt <= 0. {
+            self.takt = 0.2;
+            self.waren.zeige(welt, &self.alle);
+        }
+    }
+    fn schornstein(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
+        let mut r = GpuParticles3D::new_alloc();
+        r.set_amount(22);
+        r.set_lifetime(6.5);
+        let mut m = ParticleProcessMaterial::new_gd();
+        m.set_direction(Vector3::UP);
+        m.set_spread(7.);
+        m.set_param_min(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, 0.7);
+        m.set_param_max(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, 1.05);
+        m.set_gravity(Vector3::new(0.16, 0.03, 0.09));
+        m.set_param_min(particle_process_material::Parameter::ANGLE, -180.);
+        m.set_param_max(particle_process_material::Parameter::ANGLE, 180.);
+        m.set_param_min(particle_process_material::Parameter::SCALE, 0.7);
+        m.set_param_max(particle_process_material::Parameter::SCALE, 1.2);
+        let mut wuchs = Curve::new_gd();
+        wuchs.add_point(Vector2::new(0., 0.22));
+        wuchs.add_point(Vector2::new(1., 1.));
+        let mut wt = CurveTexture::new_gd();
+        wt.set_curve(&wuchs);
+        m.set_param_texture(particle_process_material::Parameter::SCALE, &wt);
+        let mut lauf = Gradient::new_gd();
+        lauf.set_color(0, Color::from_rgba(0.62, 0.6, 0.6, 0.));
+        lauf.set_color(1, Color::from_rgba(0.8, 0.82, 0.86, 0.));
+        lauf.add_point(0.12, Color::from_rgba(0.6, 0.59, 0.6, 0.42));
+        lauf.add_point(0.55, Color::from_rgba(0.75, 0.76, 0.8, 0.22));
+        let mut gt = GradientTexture1D::new_gd();
+        gt.set_gradient(&lauf);
+        m.set_color_ramp(&gt);
+        r.set_process_material(&m);
+        let mut q = QuadMesh::new_gd();
+        q.set_size(Vector2::new(1.7, 1.7));
+        q.set_material(&self.rauchstoff);
+        r.set_draw_pass_mesh(0, &q);
+        r.set_position(Vector3::new(p[0], p[1], p[2]));
+        r.set_emitting(false);
+        r.set_cast_shadows_setting(Wurf::OFF);
+        sicht(&r, 0., 110.);
+        k.add_child(&r);
+        r
+    }
+    /// The house in the hand, or nothing.
+    pub fn halte(&mut self, welt: &Welt, was: Option<(Art, [f32; 2], f32, bool)>) {
+        let Some((art, ort, dreh, gut)) = was else {
+            if let Some((_, mut k, _)) = self.vorschau.take() {
+                k.queue_free();
+            }
+            return;
+        };
+        if self.vorschau.as_ref().is_none_or(|v| v.0 != art) {
+            self.halte(welt, None);
+            let Some(f) = self.form(art, 1) else { return };
+            let mut m = ShaderMaterial::new_gd();
+            m.set_shader(&load::<Shader>("res://shader/vorschau.gdshader"));
+            let mut k = MeshInstance3D::new_alloc();
+            k.set_mesh(&f.nah);
+            k.set_material_override(&m);
+            k.set_cast_shadows_setting(Wurf::OFF);
+            self.wurzel.add_child(&k);
+            self.vorschau = Some((art, k, m));
+        }
+        let (_, k, m) = self.vorschau.as_mut().unwrap();
+        k.set_transform(lage(ort, boden(welt, art, ort, dreh), dreh));
+        let c = if gut { Color::from_rgba(0.55, 0.85, 0.42, 0.5) } else { Color::from_rgba(0.9, 0.25, 0.16, 0.5) };
+        m.set_shader_parameter("farbe", &c.to_variant());
+    }
+}
+/// A soft puff.
+pub fn wolke() -> Gd<ImageTexture> {
+    let n = 64;
+    let mut d = PackedByteArray::new();
+    d.resize(n * n * 4);
+    for (i, p) in d.as_mut_slice().chunks_exact_mut(4).enumerate() {
+        let (x, y) = ((i % n) as f32 / 31.5 - 1., (i / n) as f32 / 31.5 - 1.);
+        let r = x.hypot(y) + 0.13 * (x * 7. + 1.).sin() * (y * 6. + 2.).cos();
+        let a = (1. - r).clamp(0., 1.);
+        p.copy_from_slice(&[255, 255, 255, (255. * a * a * (3. - 2. * a)) as u8]);
+    }
+    let mut b = Image::create_from_data(n as i32, n as i32, false, image::Format::RGBA8, &d).unwrap();
+    b.generate_mipmaps();
+    ImageTexture::create_from_image(&b).unwrap()
+}
+
+/// All loads of one good are drawn in one go.
+pub struct Waren {
+    haufen: Vec<Gd<MultiMesh>>,
+    stand: u64,
+}
+pub fn warenbild(w: Ware) -> &'static str {
+    match w {
+        Ware::Stamm => "stamm",
+        Ware::Brennholz => "brennholz",
+        Ware::Bretter => "brett",
+        Ware::Stein => "stein",
+        Ware::Korn => "korn",
+        Ware::Mehl => "mehl",
+        Ware::Brot => "korb_brot",
+        Ware::Kohl => "kohl",
+        Ware::Fisch => "korb_fisch",
+        Ware::Salzfisch => "salzfisch",
+        Ware::Bier => "fass",
+        Ware::Wolle => "wolle",
+        Ware::Eisen => "eisen",
+        Ware::Werkzeug => "werkzeug",
+        Ware::Waffen => "waffen",
+        Ware::Salz => "salz",
+        Ware::Tuch => "tuch",
+        Ware::Wein => "wein",
+        Ware::Kohle => "kohle",
+    }
+}
+/// The shapes of tools and goods by name, with a basket for what is missing.
+pub fn geraet(name: &str) -> Option<Gd<Mesh>> {
+    thread_local!(static G: std::cell::RefCell<HashMap<String, Gd<Mesh>>> = Default::default());
+    G.with(|g| {
+        let mut g = g.borrow_mut();
+        if g.is_empty() {
+            for datei in ["geraete", "waren"] {
+                if let Some(s) = lade::<PackedScene>(&format!("res://leute/{datei}.glb")) {
+                    let k = s.instantiate_as::<Node>();
+                    for m in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
+                        let m = m.cast::<MeshInstance3D>();
+                        if let Some(x) = m.get_mesh() {
+                            g.insert(m.get_name().to_string(), x);
+                        }
+                    }
+                    k.free();
+                }
+            }
+        }
+        g.get(name).or_else(|| g.get("korb")).cloned()
+    })
+}
+impl Waren {
+    fn neu(wurzel: &mut Gd<Node3D>) -> Self {
+        let haufen = Ware::ALLE
+            .iter()
+            .map(|&w| {
+                let mut mm = MultiMesh::new_gd();
+                mm.set_transform_format(TransformFormat::TRANSFORM_3D);
+                if let Some(m) = geraet(warenbild(w)) {
+                    mm.set_mesh(&m);
+                }
+                let mut k = MultiMeshInstance3D::new_alloc();
+                k.set_multimesh(&mm);
+                sicht(&k, 0., 160.);
+                wurzel.add_child(&k);
+                mm
+            })
+            .collect();
+        Self { haufen, stand: 0 }
+    }
+    fn zeige(&mut self, welt: &Welt, haeuser: &HashMap<u32, Haus>) {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::hash::DefaultHasher::new();
+        for b in &welt.bauten {
+            (b.id, b.lager.0).hash(&mut h);
+        }
+        for d in &welt.dinge {
+            (d.id, d.menge).hash(&mut h);
+        }
+        let neu = h.finish();
+        if neu == self.stand {
+            return;
+        }
+        self.stand = neu;
+        let mut orte: Vec<Vec<Transform3D>> = vec![vec![]; Ware::ALLE.len()];
+        for b in &welt.bauten {
+            let boden = haeuser.get(&b.id).map(|x| x.lage).unwrap_or_else(|| lage(b.ort, welt.land.y(b.ort), b.dreh));
+            let mut stelle = 0;
+            for (w, n) in b.lager.paare() {
+                let mut rest = n as usize;
+                let mut plaetze: Vec<([f32; 3], f32)> = haeuser
+                    .get(&b.id)
+                    .filter(|_| b.fertig())
+                    .map(|x| x.plan.bau.plaetze.iter().filter(|p| passt(p.name, w)).map(|p| (p.ort, p.blick)).collect())
+                    .unwrap_or_default();
+                if plaetze.is_empty() {
+                    // No shelf of its own: a tidy row beside the door.
+                    let m = b.art.plan().mass;
+                    let x = m[0] / 2. - 0.8 - (stelle % 4) as f32 * 1.25;
+                    plaetze.push(([if b.fertig() { x } else { x + 0.4 }, 0., m[1] / 2. + 0.75 + (stelle / 4) as f32 * 0.9], 0.));
+                    stelle += 1;
+                }
+                let je = haufenhoehe(w);
+                for (ort, blick) in plaetze.into_iter().cycle().take(8) {
+                    if rest == 0 {
+                        break;
+                    }
+                    for i in 0..rest.min(je) {
+                        let q = in_reihe(w, i);
+                        let dreh = Basis::from_axis_angle(Vector3::UP, blick);
+                        let t = Transform3D::new(dreh * q.basis, Vector3::new(ort[0], ort[1], ort[2]) + dreh * q.origin);
+                        let mut t = boden * t;
+                        if !b.fertig() || stelle > 0 {
+                            t.origin.y = t.origin.y.max(welt.land.y([t.origin.x, t.origin.z]) + q.origin.y);
+                        }
+                        orte[w as usize].push(t);
+                    }
+                    rest = rest.saturating_sub(je);
+                }
+            }
+        }
+        for d in &welt.dinge {
+            for i in 0..(d.menge as usize).min(6) {
+                let q = in_reihe(d.ware, i);
+                orte[d.ware as usize].push(lage(d.ort, welt.land.y(d.ort), d.dreh) * q);
+            }
+        }
+        for (mm, o) in self.haufen.iter_mut().zip(&orte) {
+            mm.set_instance_count(o.len() as i32);
+            for (i, t) in o.iter().enumerate() {
+                mm.set_instance_transform(i as i32, *t);
+            }
+        }
+    }
+}
+fn passt(platz: &str, w: Ware) -> bool {
+    match w {
+        Ware::Bretter => platz == "bretter" || platz == "brett",
+        Ware::Brennholz => matches!(platz, "brennholz" | "holz" | "stapel"),
+        Ware::Fisch => matches!(platz, "fisch" | "korb"),
+        _ => platz == w.name().to_lowercase(),
+    }
+}
+fn haufenhoehe(w: Ware) -> usize {
+    match w {
+        Ware::Stamm => 6,
+        Ware::Brennholz | Ware::Bretter | Ware::Stein => 6,
+        _ => 4,
+    }
+}
+/// Where the i-th load of a pile lies: trunks as a pyramid, the rest in layers.
+fn in_reihe(w: Ware, i: usize) -> Transform3D {
+    let schief = ((i * 37 % 11) as f32 / 11. - 0.5) * 0.12;
+    let (x, y, z) = match w {
+        Ware::Stamm => {
+            let (r, k) = if i < 3 { (0, i) } else if i < 5 { (1, i - 3) } else { (2, 0) };
+            (0., 0.14 + 0.23 * r as f32, (k as f32 - 1. + 0.5 * r as f32) * 0.28)
+        }
+        Ware::Bretter => ([-0.2, 0.2][i % 2], 0.06 + 0.13 * (i / 2) as f32, 0.),
+        Ware::Brennholz => ([-0.27, 0.27][i % 2], 0.14 + 0.25 * (i / 2) as f32, 0.),
+        _ => ([-0.24, 0.24][i % 2], 0.02, [0., 0.45][i / 2 % 2]),
+    };
+    Transform3D::new(Basis::from_axis_angle(Vector3::UP, schief), Vector3::new(x, y, z))
+}

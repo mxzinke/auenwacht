@@ -1,0 +1,146 @@
+use crate::{form::{baum,ast},netz::Netz,stoff};
+use godot::prelude::*;
+use godot::classes::{ArrayMesh,Camera3D,MultiMesh,MultiMeshInstance3D,ShaderMaterial,geometry_instance_3d::ShadowCastingSetting as Wurf,multi_mesh::TransformFormat};
+use regeln::{Baum,Land};
+use std::collections::BTreeMap;
+
+pub struct Wald {
+    grund:Gd<Node3D>,
+    holz:Vec<[Gd<ArrayMesh>;5]>,
+
+    gruppen:Vec<Gruppe>,
+    stand:Vec<Baum>,
+    stumpf: Gd<MultiMesh>,
+    kahl:bool,
+}
+struct Gruppe {
+    satz:Gd<MultiMesh>,
+    schatten:Gd<MultiMesh>,
+    mitte:Vector3,
+    form:usize,
+    stufe:usize,
+    nummern:Vec<usize>,
+}
+
+pub fn satz(eltern:&mut Gd<Node3D>,form:&Gd<ArrayMesh>,mitte:Vector3,zahl:usize,schatten:bool,bis:f32)->Gd<MultiMesh>{
+    let mut m=MultiMesh::new_gd();
+    m.set_transform_format(TransformFormat::TRANSFORM_3D);
+    m.set_mesh(form);
+    m.set_instance_count(zahl as i32);
+    let mut k=MultiMeshInstance3D::new_alloc();
+    k.set_multimesh(&m);
+    k.set_position(mitte);
+    k.set_visibility_range_end(bis);
+    k.set_cast_shadows_setting(if schatten {Wurf::SHADOWS_ONLY} else {Wurf::OFF});
+    eltern.add_child(&k);
+    m
+}
+pub fn ort(land:&Land,p:[f32;2])->Vector3 { Vector3::new(p[0],land.y(p),p[1]) }
+fn lage(b:&Baum,land:&Land,mitte:Vector3)->Transform3D {
+    let t=b.gefaellt.unwrap_or(0.);
+    if t>=2.5 {
+        return Transform3D::new(Basis::from_scale(Vector3::splat(0.001)),ort(land,b.ort)-mitte-Vector3::UP);
+    }
+    let (s,c)=b.sturz.sin_cos();
+    let winkel=if t<1.92 {1.51*(t/1.92).powf(2.35)}else{1.51-0.18*(1.-(t-1.92)*1.8).max(0.)*((t-1.92)*14.).sin().abs()};
+    let fall=Basis::from_axis_angle(Vector3::new(c,0.,-s),winkel);
+    let dreh=Basis::from_axis_angle(Vector3::UP,b.dreh);
+    let k=0.16+0.84*b.wuchs;
+    let basis=fall*dreh*Basis::from_scale(Vector3::splat(k));
+    let p=ort(land,b.ort)-mitte+Vector3::UP*0.36*k*(1.-winkel.cos());
+    Transform3D::new(basis,p)
+}
+impl Wald {
+    pub fn neu(eltern:&mut Gd<Node3D>,land:&Land)->Self {
+        let grund=Node3D::new_alloc();
+        eltern.add_child(&grund);
+        let m=stoff("pflanze",&["blatt","borke","windbild"]);
+        let schatten=ShaderMaterial::new_gd();
+        let holz=(0..15).map(|i|std::array::from_fn(|s|baum(i/3,i%3,s).fertig(if s>=3{&schatten}else{&m}))).collect();
+        let mut n=Netz::default();
+        ast(&mut n,Vector3::DOWN*0.21,Vector3::UP*0.44,0.52,0.34,10,Color::from_rgb(0.18,0.068,0.021));
+        ast(&mut n,Vector3::UP*0.437,Vector3::UP*0.446,0.33,0.001,10,Color::from_rgb(0.68,0.4,0.16));
+        let stamm=n.fertig(&m);
+        let stumpf=satz(eltern,&stamm,Vector3::ZERO,land.baeume.len(),false,0.);
+        let mut s=Self {grund,holz,stumpf,gruppen:vec![],stand:vec![],kahl:false};
+        s.gruppiere(land);
+        s
+    }
+    fn gruppiere(&mut self,land:&Land) {
+        for mut k in self.grund.get_children().iter_shared() {k.queue_free();}
+        self.gruppen.clear();
+        let mut gruppen=BTreeMap::new();
+        for (i,b) in land.baeume.iter().enumerate(){
+            let [x,z]=b.ort.map(|v|(v/24.).floor() as i32);
+            let form=b.form as usize*3+i%3;
+            gruppen.entry((x,z,form)).or_insert_with(Vec::new).push(i);
+        }
+        for ((x,z,form),nummern) in gruppen {
+            let mitte=ort(land,[x as f32*24.+12.,z as f32*24.+12.]);
+            let (m,s)=(&self.holz[form][2],&self.holz[form][3]);
+            let mut satz_baum=satz(&mut self.grund,m,mitte,nummern.len(),false,149.);
+            let mut schatten=satz(&mut self.grund,s,mitte,nummern.len(),true,92.);
+            for (j,&i) in nummern.iter().enumerate(){
+                let b=&land.baeume[i];
+                let t=lage(b,land,mitte);
+                satz_baum.set_instance_transform(j as i32,t);
+                schatten.set_instance_transform(j as i32,t);
+            }
+            self.gruppen.push(Gruppe{satz:satz_baum,schatten,mitte,form,stufe:2,nummern});
+        }
+        self.stand.clone_from(&land.baeume);
+        self.stumpf.set_instance_count(self.stand.len() as i32);
+        self.stuempfe(land);
+    }
+    fn stuempfe(&mut self,land:&Land){
+        let mut j=0;
+        for b in &land.baeume {
+            if b.gefaellt.is_some() {
+                self.stumpf.set_instance_transform(j, Transform3D::new(Basis::from_scale(Vector3::splat(b.wuchs)),ort(land,b.ort)));
+                j+=1;
+            }
+        }
+        self.stumpf.set_visible_instance_count(j);
+    }
+    pub fn zeige(&mut self,land:&Land,kamera:&Gd<Camera3D>,dt:f32,jahr:f32)->bool {
+        let neu=self.stand.len()!=land.baeume.len() || self.stand.iter().zip(&land.baeume).any(|(a,b)|a.ort!=b.ort || a.form!=b.form);
+        if neu {self.gruppiere(land);}
+        let auge=kamera.get_global_position();
+        let kahl=!(0.025..0.71).contains(&jahr);
+        let mut fall=false;
+        let mut wuchs=false;
+        for g in &mut self.gruppen {
+            if g.form<9 && (neu || self.kahl!=kahl) {
+                g.schatten.set_mesh(&self.holz[g.form][if kahl{4}else{3}]);
+            }
+            let d=auge.distance_to(g.mitte);
+            let stufe=if d<23. {0}else if d<48. {1}else{2};
+            if g.stufe!=stufe {
+                g.satz.set_mesh(&self.holz[g.form][stufe]);
+                g.stufe=stufe;
+            }
+            for (j,&i) in g.nummern.iter().enumerate() {
+                let b=&land.baeume[i];
+                let a=&mut self.stand[i];
+                let alt=a.gefaellt.unwrap_or(-1.);
+                let zeit=b.gefaellt.unwrap_or(-1.);
+                if zeit>=2.5 && alt>=2.5 {continue}
+                if a.wuchs!=b.wuchs || alt!=zeit || a.dreh!=b.dreh || a.sturz!=b.sturz {
+                    fall |= a.gefaellt.is_some()!=b.gefaellt.is_some();
+                    wuchs |= a.wuchs!=b.wuchs;
+                    *a=b.clone();
+                    // Fill the gaps between the rule ticks, staying behind their clock.
+                    if alt>=0. && zeit>alt && zeit-alt<0.24 {
+                        a.gefaellt=Some((alt+dt).clamp((zeit-0.1).max(0.),zeit));
+                    }
+                    let t=lage(a,land,g.mitte);
+                    g.satz.set_instance_transform(j as i32,t);
+                    g.schatten.set_instance_transform(j as i32,t);
+                }
+            }
+        }
+        self.kahl=kahl;
+        if fall {self.stuempfe(land);}
+        neu || fall || wuchs
+    }
+}

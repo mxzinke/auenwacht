@@ -1,0 +1,65 @@
+config_version=5
+
+[application]
+config/name="Auenwacht"
+config/version="0.7.0"
+run/main_scene="res://spiel.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Auenwacht"
+boot_splash/bg_color=Color(0.09, 0.075, 0.055, 1)
+boot_splash/show_image=false
+
+[display]
+window/size/viewport_width=1440
+window/size/viewport_height=900
+window/dpi/allow_hidpi=true
+
+[input]
+
+[rendering]
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="forward_plus"
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+textures/vram_compression/import_s3tc_bptc=true
+textures/vram_compression/import_etc2_astc=true
+
+[shader_globals]
+regen={
+"type": "float",
+"value": 0.0
+}
+schnee={
+"type": "float",
+"value": 0.0
+}
+nebel={
+"type": "float",
+"value": 0.0
+}
+nass={
+"type": "float",
+"value": 0.0
+}
+flocken={
+"type": "float",
+"value": 0.0
+}
+jahresgang={
+"type": "float",
+"value": 0.0
+}
+tageslicht={
+"type": "float",
+"value": 1.0
+}
+wind={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+sonnenlicht={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}

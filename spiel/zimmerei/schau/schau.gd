@@ -1,0 +1,164 @@
+extends Node3D
+var kamera := Camera3D.new()
+var sonne := DirectionalLight3D.new()
+var umgebung := Environment.new()
+var stoffe := {}
+var texturen := {}
+var ausstattung:Node3D
+var grund := MeshInstance3D.new()
+var modell: Node3D
+var ort := Vector3.ZERO
+var abstand := 15.0
+
+func textur(name:String):
+  if not name in texturen:
+    var bild := Image.load_from_file(ProjectSettings.globalize_path("res://../../godot/stoffe/"+name+".png"))
+    bild.generate_mipmaps()
+    texturen[name] = ImageTexture.create_from_image(bild)
+  return texturen[name]
+
+func stoff(name:String):
+  if not name in stoffe:
+    var m := ShaderMaterial.new()
+    m.shader = preload("res://stoff.gdshader")
+    var muster := name not in ["glas","eisen","pflanze"]
+    m.set_shader_parameter("muster",muster)
+    if muster:
+      m.set_shader_parameter("farbe",textur(name))
+      m.set_shader_parameter("relief",textur(name+"_n"))
+      m.set_shader_parameter("rau",textur(name+"_r"))
+      if name in ["ziegel","schindel"]: m.set_shader_parameter("kachel",1.0)
+    stoffe[name]=m
+  return stoffe[name]
+
+func laden(art:String):
+  var glb := GLTFDocument.new()
+  var daten := GLTFState.new()
+  var fehler := glb.append_from_file("res://aus/"+art+".glb",daten)
+  if fehler: return null
+  var wurzel := glb.generate_scene(daten)
+  add_child(wurzel)
+  ausstattung=preload("res://ausstattung.gd").new()
+  wurzel.add_child(ausstattung)
+  var teile := wurzel.find_children("*","MeshInstance3D",true,false)
+  if wurzel is MeshInstance3D: teile.append(wurzel)
+  for teil in teile:
+    for i in teil.mesh.get_surface_count():
+      var name_stoff = teil.mesh.surface_get_material(i).resource_name.to_lower()
+      teil.set_surface_override_material(i,stoff(name_stoff))
+  ausstattung.beladen(art)
+  return wurzel
+
+func bild(name:String, richtung:Vector3, stand:=1.0, abend:=false):
+  ausstattung.visible=stand==1.0
+  for lampe in ausstattung.get_children():
+    if lampe is OmniLight3D: lampe.visible=abend
+  for s in stoffe.values(): s.set_shader_parameter("stand",stand)
+  if "glas" in stoffe: stoffe.glas.set_shader_parameter("licht",1.35 if abend else 0.0)
+  umgebung.background_color=Color("2b3c58") if abend else Color("accbdc")
+  sonne.light_color = Color("99ccff") if abend else Color("fff0d6")
+  sonne.light_energy = 0.39 if abend else 1.49
+  umgebung.ambient_light_energy = 0.23 if abend else 0.79
+  umgebung.ambient_light_color = Color("6c91c5") if abend else Color("d2dff4")
+  kamera.position = ort+richtung.normalized()*abstand
+  kamera.look_at(ort)
+  await get_tree().process_frame
+  await RenderingServer.frame_post_draw
+  get_viewport().get_texture().get_image().save_png("res://aus/"+name+".png")
+
+func _ready():
+  add_child(kamera)
+  kamera.fov=39.
+  add_child(sonne)
+  sonne.rotation_degrees=Vector3(-48,-34,0)
+  sonne.shadow_enabled=true
+  sonne.directional_shadow_max_distance=94.
+  sonne.shadow_bias=0.033
+  sonne.shadow_normal_bias=0.65
+  umgebung.background_mode=Environment.BG_COLOR
+  umgebung.background_color=Color("accbdc")
+  umgebung.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+  umgebung.ssao_enabled=true
+  umgebung.ssao_radius=0.69
+  umgebung.ssao_intensity=3.0
+  umgebung.ssao_power=1.6
+  umgebung.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+  umgebung.tonemap_exposure=1.04
+  kamera.environment=umgebung
+  grund.mesh=PlaneMesh.new()
+  grund.mesh.size=Vector2(1100,1100)
+  var boden:=StandardMaterial3D.new()
+  boden.albedo_color=Color("baab77")
+  boden.albedo_texture=textur("erde")
+  boden.uv1_scale=Vector3(445,445,445)
+  grund.material_override=boden
+  grund.position.y=0.007
+  add_child(grund)
+  var arten=OS.get_cmdline_user_args()
+  var nur_fern=arten.has("--fern")
+  if nur_fern: arten.remove_at(arten.find("--fern"))
+  if arten.is_empty(): arten=["Wohnhaus","Lager","Forsthuette","Holzfaeller","Saege","Uferhaus","Fischer","Burg"]
+  for art in arten:
+    modell=laden(art)
+    if not modell:
+      get_tree().quit(1)
+      return
+    var burg=art.begins_with("Burg")
+    var klein=art in ["Holzfaeller","Saege","Fischer"]
+    ort=Vector3.UP*(7.1 if burg else (1.45 if klein else 2.71))
+    abstand=46. if burg else (11.8 if klein else 18.4)
+    grund.material_override.albedo_color=Color("538da1") if art=="Fischer" else Color("baab77")
+    var vorne=Vector3(0.59,0.49,1.)
+    var nah_gut=ausstattung
+    modell.visible=false
+    var fern=laden(art+"-fern")
+    await bild(art+"-fern",vorne)
+    fern.queue_free()
+    if nur_fern:
+      modell.queue_free()
+      await get_tree().process_frame
+      continue
+    modell.visible=true
+    ausstattung=nah_gut
+    await bild(art,vorne)
+    await bild(art+"-abend",vorne,1.,true)
+    for i in 4:
+      await bild(art+"-seite"+str(i),Vector3(0,0.21,1).rotated(Vector3.UP,PI*i/2.))
+    for f in [15,35,55,75,100]:
+      await bild(art+"-bau"+str(f),Vector3(-0.74,0.55,1.),f/100.)
+    ort=Vector3(0.,1.4 if klein else 2.15,12.5 if burg else (1.7 if klein else (3.0 if art in ["Forsthuette","Uferhaus"] else 4.0)))
+    abstand=5.9
+    await bild(art+"-wand",Vector3(0.42,0.085,1.))
+    modell.queue_free()
+    await get_tree().process_frame
+  if not nur_fern and "Forsthuette" in arten:
+    grund.material_override.albedo_color=Color("baab77")
+    var haus=laden("Forsthuette")
+    var links=laden("Saege")
+    var rechts=laden("Holzfaeller")
+    links.position=Vector3(-6.02,0.,0.9)
+    rechts.position=Vector3(6.02,0.,1.4)
+    ort=Vector3(0.,2.44,0.)
+    abstand=21.4
+    await bild("Forsthof",Vector3(0.22,0.53,1.))
+    haus.queue_free()
+    links.queue_free()
+    rechts.queue_free()
+    await get_tree().process_frame
+  if not nur_fern and "Uferhaus" in arten:
+    var haus=laden("Uferhaus")
+    haus.rotation.y=PI
+    var steg=laden("Fischer")
+    steg.position.z=6.5
+    var wasser=MeshInstance3D.new()
+    wasser.mesh=PlaneMesh.new()
+    wasser.mesh.size=Vector2(120.,80.)
+    wasser.position=Vector3(0.,0.1,42.85)
+    var see=StandardMaterial3D.new()
+    see.albedo_color=Color("478599")
+    wasser.material_override=see
+    add_child(wasser)
+    ort=Vector3(0.,1.6,3.)
+    abstand=19.
+    await bild("Fischerei",Vector3(-0.88,0.61,1.))
+  get_tree().quit()

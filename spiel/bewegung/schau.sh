@@ -1,0 +1,42 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/schau"
+[ "$#" -gt 0 ] || set -- mann_gehen
+mkdir -p ausgabe
+if [ -n "${FIGUR:-}" ]; then
+  [[ "$FIGUR" =~ ^[0-3]_[0-2]$ ]] || exit 2
+  mkdir -p "ausgabe/$FIGUR"
+fi
+for clip in "$@"; do
+  [[ "$clip" =~ ^(mann|frau|kind)_[a-z_]+$ ]] || exit 2
+  rm -f "ausgabe/${FIGUR:+$FIGUR/}$clip/"[0-9][0-9][0-9][0-9].jpg
+done
+G=${GODOT:-$HOME/.cache/auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64}
+(
+  export MESA_VK_WSI_DEBUG=sw
+  [ ! -f ../../../.local/gpu/node.so ] || export LD_PRELOAD=$PWD/../../../.local/gpu/node.so
+  xvfb-run -a -s "-screen 0 1280x720x24" "$G" --path . --script schau.gd --audio-driver Dummy --disable-vsync -- "$@"
+)
+for clip in "$@"; do
+  ordner="ausgabe/${FIGUR:+$FIGUR/}$clip"
+  if [ "${BOGEN:-0}" != 1 ] && command -v ffmpeg >/dev/null; then
+    ffmpeg -loglevel error -y -framerate 30 -i "$ordner/%04d.jpg" -c:v libx264 -threads 4 -pix_fmt yuv420p -crf 17 "$ordner.mp4"
+  fi
+  bilder=("$ordner"/*.jpg)
+  if [ "${#bilder[@]}" -lt 10 ]; then echo "Unvollständige Bildfolge für $clip" >&2; exit 1; fi
+  mapfile -t auswahl < <(python3 - "$clip" "${#bilder[@]}" "$ordner" <<'PY'
+import json,sys
+name,n = sys.argv[1],int(sys.argv[2])
+clip = json.load(open("../../godot/leute/clips.json"))['clips'][name]
+indizes = [int(i*n/10) for i in range(10)]
+if not clip['schleife']:
+    indizes[-1] = n-1
+for t in clip['treffer']:
+    u = t/clip['dauer']
+    indizes[min(9,int(u*10+.5))] = int(u*n+.5)
+for i in indizes:
+    print(f"{sys.argv[3]}/{i:04d}.jpg")
+PY
+)
+  montage "${auswahl[@]}" -tile 2x5 -geometry 720x405+2+2 -background '#25363a' "$ordner.jpg"
+done

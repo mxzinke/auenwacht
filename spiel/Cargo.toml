@@ -1,8 +1,16 @@
 [workspace]
-members = ["regeln"]
-exclude = ["zimmerei"]
+members = ["regeln", "bild"]
+exclude = ["zimmerei", "landschaft"]
 resolver = "2"
 
 [profile.release]
 strip = true
 lto = "thin"
+# For trying things out: builds in seconds, still quick enough to play.
+[profile.schnell]
+inherits = "release"
+opt-level = 1
+lto = false
+codegen-units = 16
+incremental = true
+strip = false

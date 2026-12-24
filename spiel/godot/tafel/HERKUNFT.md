@@ -1,0 +1,16 @@
+# Herkunft der Tafelgrafik
+
+Die Bildmotive sind Eigenentwürfe für Auenwacht. Die Malvorlagen entstanden mit dem Bildgenerator von OpenAI. Die Einzelgrafiken wurden freigestellt, gesetzt und für die Spielgrößen geprüft.
+
+| Gruppe | Gestaltung und Herkunft |
+|---|---|
+| ware | 20 gemalte Waren nach dem Spielkonzept, mit eigenen Formen für Säcke, Fass und Barren. |
+| knopf | Gemalte Geräte und Gegenstände, dazu eigens gezeichnete Bedienzeichen mit Lichtkante. |
+| rahmen | Gemalte Eiche, Pergament und blauer Anstrich, ergänzt um gezeichnete Balken und Sprechfläche. Die Schnittkanten stehen in rahmen.json. |
+| bau | 32 gemalte Miniaturen von Grundhäusern, Anbauten, Befestigungen und Weg. |
+| grund | Eigene gemalte Alltagssymbole, für Bier, Tuch und Fest dieselben Motive wie in den anderen Gruppen. |
+| lage | Gezeichnete runde Zeichen mit eigenen Bildmotiven, Farbringen und Sperrstrichen. |
+| zeit | Gemaltes Zifferblatt und Jahreszeiten, gezeichneter Zeiger mit Drehpunkt bei (128, 128). |
+| rang | Fünf gemalte und einzeln maskierte Wappen mit Eichenblatt, Ähren, Haus, Waage und Burg. |
+| zeiger | Gemalte Handschuhe und Werkzeuge mit zusätzlicher Kontur, dazu ein gezeichnetes Verbotszeichen. Die Größen stehen als _32 und _64 im Namen. |
+| schrift | [Alegreya](https://github.com/google/fonts/tree/main/ofl/alegreya) von The Alegreya Project Authors und [Source Sans 3](https://github.com/google/fonts/tree/main/ofl/sourcesans3) von Adobe. Vollständige variable TTF aus Google Fonts, SIL OFL 1.1. Die Lizenztexte liegen neben den Schriften. |

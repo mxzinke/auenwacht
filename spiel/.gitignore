@@ -1,2 +1,6 @@
 target/
 .godot/
+godot/bin/
+*.import
+!godot/**/*.import
+aus/

@@ -1,0 +1,142 @@
+//! The eye: mouse and trackpad only, always smooth, never through a hill.
+use godot::classes::*;
+use godot::global::{MouseButton, MouseButtonMask};
+use godot::prelude::*;
+use regeln::Welt;
+
+#[derive(Clone, Copy)]
+pub struct Blick {
+    pub x: f32,
+    pub z: f32,
+    pub weit: f32,
+    pub dreh: f32,
+    pub neig: f32,
+}
+pub struct Kamera {
+    pub knoten: Gd<Camera3D>,
+    pub ist: Blick,
+    pub soll: Blick,
+    /// Metres the mouse has gone since the button went down.
+    gezogen: f32,
+    pub zieht: bool,
+}
+impl Kamera {
+    pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
+        let mut k = Camera3D::new_alloc();
+        k.set_fov(36.);
+        k.set_near(0.3);
+        k.set_far(420.);
+        eltern.add_child(&k);
+        k.make_current();
+        let b = Blick { x: 0., z: -10., weit: 46., dreh: 0.35, neig: 0.62 };
+        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false }
+    }
+    pub fn springe(&mut self, x: f32, z: f32) {
+        (self.soll.x, self.soll.z) = (x, z);
+    }
+    pub fn zoomen(&mut self, f: f32, unter: Option<Vector3>) {
+        let alt = self.soll.weit;
+        self.soll.weit = (alt * f).clamp(5., 120.);
+        // Towards the place under the mouse.
+        if let Some(p) = unter {
+            let k = 1. - self.soll.weit / alt;
+            self.soll.x += (p.x - self.soll.x) * k;
+            self.soll.z += (p.z - self.soll.z) * k;
+        }
+        // Close to the ground one looks at the people, from afar at the map.
+        let t = ((self.soll.weit / 5.).ln() / 24f32.ln()).clamp(0., 1.);
+        let ziel = 0.32 + 0.62 * t;
+        self.soll.neig += (ziel - self.soll.neig) * 0.18;
+    }
+    fn schiebe(&mut self, dx: f32, dy: f32) {
+        let k = self.soll.weit * 0.0009;
+        let (s, c) = self.soll.dreh.sin_cos();
+        let dy = dy / self.soll.neig.sin().max(0.45);
+        self.soll.x -= (dx * c + dy * s) * k;
+        self.soll.z -= (-dx * s + dy * c) * k;
+    }
+    /// Returns true if the event was a drag and no click.
+    pub fn ereignis(&mut self, e: &Gd<InputEvent>, unter: Option<Vector3>, malt: bool) {
+        let fenster = 900. / self.knoten.get_viewport().map_or(900., |v| v.get_visible_rect().size.y);
+        if let Ok(m) = e.clone().try_cast::<InputEventMouseMotion>() {
+            let w = m.get_relative() * fenster;
+            let maske = m.get_button_mask();
+            let rechts = maske.is_set(MouseButtonMask::RIGHT) || maske.is_set(MouseButtonMask::MIDDLE);
+            let links = maske.is_set(MouseButtonMask::LEFT) && !malt;
+            if rechts || links {
+                self.gezogen += w.length();
+                self.zieht = self.gezogen > 5.;
+            }
+            if self.zieht && rechts {
+                self.soll.dreh -= w.x * 0.0055;
+                self.soll.neig = (self.soll.neig + w.y * 0.004).clamp(0.2, 1.35);
+            } else if self.zieht && links {
+                self.schiebe(w.x, w.y);
+            }
+        } else if let Ok(b) = e.clone().try_cast::<InputEventMouseButton>() {
+            let f = b.get_factor().max(0.1);
+            match b.get_button_index() {
+                MouseButton::WHEEL_UP if b.is_pressed() => self.zoomen((-0.13 * f).exp(), unter),
+                MouseButton::WHEEL_DOWN if b.is_pressed() => self.zoomen((0.13 * f).exp(), None),
+                MouseButton::LEFT | MouseButton::RIGHT if b.is_pressed() => {
+                    self.gezogen = 0.;
+                    self.zieht = false;
+                }
+                _ => {}
+            }
+        } else if let Ok(g) = e.clone().try_cast::<InputEventPanGesture>() {
+            let d = g.get_delta();
+            self.schiebe(-d.x * 14., -d.y * 14.);
+        } else if let Ok(g) = e.clone().try_cast::<InputEventMagnifyGesture>() {
+            self.zoomen(1. / g.get_factor().max(0.2), unter);
+        }
+    }
+    pub fn zeige(&mut self, welt: &Welt, dt: f32, maus: Option<Vector2>) {
+        // The edge of the picture pushes.
+        if let Some(m) = maus {
+            let g = self.knoten.get_viewport().unwrap().get_visible_rect().size;
+            let rand = |a: f32, l: f32| if a < 3. { 1. } else if a > l - 4. { -1. } else { 0. };
+            let (dx, dy) = (rand(m.x, g.x), rand(m.y, g.y));
+            if (dx != 0. || dy != 0.) && m.x >= 0. && m.y >= 0. && m.x <= g.x && m.y <= g.y {
+                self.schiebe(dx * 620. * dt, dy * 620. * dt);
+            }
+        }
+        self.soll.x = self.soll.x.clamp(-112., 112.);
+        self.soll.z = self.soll.z.clamp(-112., 112.);
+        let t = 1. - (-14. * dt).exp();
+        let m = |a: f32, b: f32| a + (b - a) * t;
+        let (i, s) = (self.ist, self.soll);
+        self.ist = Blick { x: m(i.x, s.x), z: m(i.z, s.z), weit: m(i.weit, s.weit), dreh: m(i.dreh, s.dreh), neig: m(i.neig, s.neig) };
+        self.stelle(welt);
+    }
+    pub fn stelle(&mut self, welt: &Welt) {
+        let b = self.ist;
+        let ziel = Vector3::new(b.x, welt.land.y([b.x, b.z]).max(0.) + 0.9, b.z);
+        let r = Vector3::new(b.dreh.sin() * b.neig.cos(), b.neig.sin(), b.dreh.cos() * b.neig.cos());
+        let mut ort = ziel + r * b.weit;
+        ort.y = ort.y.max(welt.land.y([ort.x, ort.z]).max(0.) + 1.2);
+        self.knoten.look_at_from_position(ort, ziel);
+    }
+    /// Where the mouse touches the ground.
+    pub fn boden(&self, welt: &Welt, maus: Vector2) -> Option<Vector3> {
+        let (a, r) = (self.knoten.project_ray_origin(maus), self.knoten.project_ray_normal(maus));
+        let ueber = |t: f32| {
+            let p = a + r * t;
+            p.y - welt.land.y([p.x, p.z]).max(0.)
+        };
+        let mut t = 0.;
+        while t < 400. {
+            let h = ueber(t);
+            if h <= 0. {
+                let (mut u, mut o) = (t - 2., t);
+                for _ in 0..14 {
+                    let m = (u + o) / 2.;
+                    if ueber(m) > 0. { u = m } else { o = m }
+                }
+                return Some(a + r * o);
+            }
+            t += (h * 0.6).clamp(0.4, 2.);
+        }
+        None
+    }
+}
