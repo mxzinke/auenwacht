@@ -227,6 +227,10 @@ pub enum Lage {
     Voll,
     Genug,
     KeinBaum,
+    /// Corn grows by itself.
+    Waechst,
+    /// Nothing to sow at this time.
+    Winterruhe,
     Ruht,
     Bewohnt,
 }
@@ -770,6 +774,7 @@ impl Welt {
             Weise::Wald if !genug(Brennholz) && (b.lager[Stamm] > 0 || self.quelle(b.ort, Stamm, 1, Some(b.id)).is_some()) => None,
             Weise::Wald => self.naechster_baum(b.revier, b.ort).is_none().then_some(Lage::KeinBaum),
             Weise::Angeln if genug(Fisch) => Some(Lage::Genug),
+            Weise::Acker if !self.acker_ruft(b) => Some(if b.wuchs < 0.05 { Lage::Winterruhe } else { Lage::Waechst }),
             Weise::Bruch if genug(Stein) => Some(Lage::Genug),
             Weise::Stollen if genug(b.schatz.unwrap_or(Kohle)) => Some(Lage::Genug),
             _ => None,

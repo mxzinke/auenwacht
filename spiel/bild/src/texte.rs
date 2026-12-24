@@ -68,7 +68,7 @@ pub fn vogt(a: Art) -> &'static str {
         Bergfried | Palas | Rundtuerme | Stadtburg => "Die Steinmetze fragen, ob die Burg größer werden darf. Ich hab gesagt, ich frag mal.",
         Weg => "Schau, wo sie laufen, da stirbt das Gras. Leg Steine drauf, dann laufen sie schneller. Einmal drücken und ziehen.",
         Bauernhof => "Ein Bauer steht am Tor. Er riecht nach Arbeit. Gib ihm einen Hof!",
-        Acker => "Zum Hof gehört ein Acker. Gesät wird im Frühling, gejammert das ganze Jahr.",
+        Acker => "Zum Hof gehört ein Acker. Gesät wird im Frühling und im Herbst, gejammert das ganze Jahr.",
         Muehle => "Korn kann man kauen. Ich hab es versucht. Bau lieber eine Mühle.",
         Handwerkerhaus => "Handwerker wollen ein Haus für sich. Sie sagen, wir andern stehen im Weg.",
         Backstube => "Mehl, Feuer, fertig. Der Bäcker fängt um vier an. Ich nicht.",
@@ -182,6 +182,8 @@ pub fn lage(l: Lage) -> &'static str {
         Lage::Voll => "Alles voll",
         Lage::Genug => "Genug davon da",
         Lage::KeinBaum => "Kein Baum mehr in der Nähe",
+        Lage::Waechst => "Wächst von allein",
+        Lage::Winterruhe => "Wartet auf die Saatzeit",
         Lage::Ruht | Lage::Bewohnt => "",
     }
 }
@@ -201,6 +203,7 @@ pub fn grund(g: Grund) -> &'static str {
         Grund::KeinTuch => "Löcher im Rock",
         Grund::Wort => "Du hast Wort gehalten",
         Grund::Wortbruch => "Du hast dein Wort gebrochen",
+        Grund::Abgewiesen => "Am Burgtor weggeschickt",
         Grund::Fest => "Es wurde gefeiert",
         Grund::Trauer => "Trauert",
         Grund::Angst => "Angst vor Räubern",
@@ -356,6 +359,7 @@ pub fn meldung(w: &Was) -> Option<(&'static str, String, String, bool)> {
         Was::Verkauf(x, n, t) => gut("ware", &s(x.name()), format!("−{n}  +{t} Taler")),
         Was::Ernte(x, n) => gut("ware", &s(x.name()), format!("Ernte +{n}")),
         Was::Raeuber(n) => schlecht("knopf", "wache", format!("{n} Räuber!")),
+        Was::Schleicher => schlecht("knopf", "dieb", "Der Hund knurrt. Da schleicht einer!".into()),
         Was::Diebstahl(x, n) => schlecht("ware", &s(x.name()), format!("{n} gestohlen")),
         Was::Erwischt(n, t) => gut("knopf", "dieb", format!("{n} rennt! +{t} Taler")),
         Was::Sieg(_) => gut("knopf", "wache", "Die Räuber sind weg".into()),

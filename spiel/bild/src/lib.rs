@@ -862,9 +862,9 @@ impl Spiel {
         let k = &t.kamera.knoten;
         let auge = k.get_position();
         // The ray through the block of each house, the nearest counts.
-        let durch = |a: Vector3, r: Vector3, eng: f32| {
+        let durch = |a: Vector3, r: Vector3, eng: f32, offen: bool| {
             let mut haus = (f32::MAX, None);
-            for b in &self.welt.bauten {
+            for b in self.welt.bauten.iter().filter(|b| offen || !b.art.offen()) {
                 let m = b.art.plan().mass;
                 let h = t.haeuser.alle.get(&b.id).map_or(1., |h| h.plan.bau.hoehe * b.fortschritt.max(0.15));
                 let u = Vector3::new(b.ort[0], self.welt.land.y(b.ort) - 0.4, b.ort[1]);
@@ -896,8 +896,7 @@ impl Spiel {
                 // Whoever stands behind a roof is not what one points at.
                 let frei = || {
                     let r = p - auge;
-                    let dach = durch(auge, r.normalized(), 0.8);
-                    dach.0 > r.length() || dach.1.and_then(|b| self.welt.bau(b)).is_some_and(|b| b.art.offen())
+                    durch(auge, r.normalized(), 0.8, false).0 > r.length()
                 };
                 (d.length() < 1. && frei()).then_some((d.length(), m.id))
             })
@@ -905,7 +904,7 @@ impl Spiel {
         if let Some((_, id)) = nah {
             return Wahl::Mensch(id);
         }
-        let haus = durch(k.project_ray_origin(self.maus), k.project_ray_normal(self.maus), 1.);
+        let haus = durch(k.project_ray_origin(self.maus), k.project_ray_normal(self.maus), 1., true);
         let boden = self.unter.map_or(f32::MAX, |u| u.distance_to(auge));
         if let Some(id) = haus.1.filter(|_| haus.0 < boden + 1.) {
             return Wahl::Bau(id);

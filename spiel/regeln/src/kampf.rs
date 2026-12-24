@@ -17,6 +17,9 @@ pub struct Bande {
     /// One who comes alone and hopes that nobody looks.
     #[serde(default)]
     pub dieb: bool,
+    /// The dogs have already barked at him.
+    #[serde(default)]
+    pub gehoert: bool,
 }
 /// Two logs at the fire of a camp: the way they lie from it, and how far.
 pub const STAEMME: [f32; 2] = [0.6, 2.7];
@@ -82,7 +85,7 @@ impl Welt {
     pub(crate) fn bande(&mut self, start: Ort, n: u16, lager: Option<usize>) {
         self.naechste += 1;
         let id = self.naechste;
-        self.banden.push(Bande { id, start, koepfe: n, lager, flieht: false, dieb: false });
+        self.banden.push(Bande { id, start, koepfe: n, lager, flieht: false, dieb: false, gehoert: false });
         for k in 0..n {
             let w = k as f32 * 2.4;
             let r = 1. + k as f32 * 0.35;

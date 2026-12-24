@@ -33,17 +33,18 @@ pub const REIHE: [Art; 32] = [
     Uferhaus,
     Fischer,
     Wohnhaus,
+    // The first field must be ready before the time of sowing is over.
+    Bauernhof,
+    Acker,
     Berghuette,
     Steinbruch,
     Lager,
     Weg,
-    Bauernhof,
-    Acker,
+    Foerster,
     Muehle,
     Handwerkerhaus,
     Backstube,
     Schmiede,
-    Foerster,
     Marktplatz,
     Karrenschuppen,
     Taverne,
@@ -146,7 +147,8 @@ impl Welt {
             self.anliegen();
         }
         self.bitten_pruefen();
-        if h == 22 {
+        // Until the next evening there is time for an answer.
+        if h == 18 {
             for b in &mut self.bitten {
                 if b.stand == Stand::Offen {
                     b.stand = Stand::Vorbei;
@@ -175,7 +177,13 @@ impl Welt {
             Weg => true,
             _ => steht,
         };
-        let geduld = if self.gefuehrt { 2. } else { 0.02 };
+        // At first one thing after the other. Later several masters wait, and one may choose.
+        let geduld = match self.rang {
+            _ if !self.gefuehrt => 0.02,
+            Rang::Weiler => 2.,
+            Rang::Hofdorf => 0.6,
+            _ => 0.4,
+        };
         if lief || self.zeit - self.geschichte.gewerk_seit > geduld * TAG as f64 && self.offen > 3 {
             self.offen += 1;
             self.geschichte.gewerk_seit = self.zeit;
@@ -267,6 +275,10 @@ impl Welt {
                 _ => 1.2,
             };
             (x.stand, x.bis) = (if ja { Stand::Versprochen } else { Stand::Vorbei }, jetzt + frist * TAG as f64);
+            let haushalt = x.haushalt;
+            if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == haushalt && !ja) {
+                h.abgewiesen = 1.;
+            }
         }
     }
     fn erfuellt(&self, b: &Bitte) -> bool {

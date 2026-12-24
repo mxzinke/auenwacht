@@ -18,7 +18,7 @@ impl Gast {
     pub fn name(self) -> &'static str {
         ["Krämer Pfiffig", "Salzfuhrmann Gröbel", "Tuchhändlerin Seidel", "Kornhändler Jammer"][self as usize]
     }
-    fn bringt(self) -> &'static [(Ware, u16)] {
+    pub fn bringt(self) -> &'static [(Ware, u16)] {
         match self {
             Kraemer => &[(Eisen, 6), (Werkzeug, 4), (Kohl, 12), (Salz, 2)],
             Salzfuhrmann => &[(Salz, 12), (Eisen, 10), (Stein, 10)],

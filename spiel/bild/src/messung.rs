@@ -48,9 +48,9 @@ impl Messung {
         rs.viewport_set_measure_render_time(rid, false);
         let mittel = self.bilder.iter().sum::<f32>() / self.bilder.len().max(1) as f32;
         let g = DisplayServer::singleton().window_get_size();
-        let hz = DisplayServer::singleton().screen_get_refresh_rate();
+        let hz = Some(DisplayServer::singleton().screen_get_refresh_rate()).filter(|h| h.is_finite() && *h > 0.).map_or(String::new(), |h| format!(", Bildschirm {h:.0} Hz"));
         Some(format!(
-            "{:.0} Bilder je Sekunde\n99 von 100 Bildern unter {:.0} ms\nGrafikchip {:.1} ms, langsam {:.1} ms\nRegeln und Bildvorbereitung {:.1} ms, langsam {:.1} ms\n{} × {} Punkte, Bildschirm {:.0} Hz\n{}, {}\nAuenwacht {}",
+            "{:.0} Bilder je Sekunde\n99 von 100 Bildern unter {:.0} ms\nGrafikchip {:.1} ms, langsam {:.1} ms\nRegeln und Bildvorbereitung {:.1} ms, langsam {:.1} ms\n{} × {} Punkte{}\n{}, {}\nAuenwacht {}",
             1000. / mittel.max(0.01),
             stelle(&mut self.bilder, 0.99),
             stelle(&mut self.gpu, 0.5),
