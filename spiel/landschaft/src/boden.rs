@@ -29,6 +29,9 @@ impl Boden {
         let mut s = Self { stand: 0, vorrat: vec![], schatten: vec![0; B * B * 4], daten, wege, ufer, grund };
         s.zeige(welt, true);
         let mut erde = stoff("boden", &["wiese", "erde", "kies", "pflaster", "windbild", "streu"]);
+        let mut licht = load::<ImageTexture>("res://natur/lichtkarte.tres");
+        licht.set_image(&Image::create_empty(B as i32, B as i32, false, Format::R8).unwrap());
+        erde.set_shader_parameter("lichtkarte", &licht.to_variant());
         s.binde(&mut erde);
         let mut see = stoff("wasser", &["windbild", "kies"]);
         see.set_shader_parameter("ufer", &s.ufer.to_variant());

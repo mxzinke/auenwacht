@@ -13,9 +13,15 @@ void sky(){
     float wolke=texture(windbild,p).r;
     tag=mix(tag,vec3(.89,.88,.86),smoothstep(.49,.81,wolke)*.67);
     vec3 nacht=mix(vec3(.018,.04,.091),vec3(.002,.006,.029),h);
+    vec2 g=EYEDIR.xz/(1.+h)*184.;
+    vec2 r=textureLod(windbild,(floor(g)+.5)/1024.,0.).ba;
+    vec2 abstand=fract(g)-.18-.64*r;
+    float stern=1.-smoothstep(.018,.138,length(abstand));
+    nacht+=vec3(.47,.67,1.)*stern*smoothstep(.81,.98,r.x)*smoothstep(.06,.41,h);
+    nacht+=vec3(.08,.27,.39)*pow(d,188.);
     vec3 disk=mix(vec3(.32,.68,1.),vec3(1.,.78,.44),tageslicht);
     COLOR=mix(nacht,tag,tageslicht)+disk*(smoothstep(.9997,.9999,d)*3.+pow(d,88.)*.64);
-    float west=pow(max(0.,-EYEDIR.x),5.)*(1.-smoothstep(.02,.42,h));
+    float west=pow(max(0.,-EYEDIR.x)*smoothstep(0.,.6,-sonnenlicht.x),5.)*(1.-smoothstep(.02,.42,h));
     COLOR+=vec3(.86,.29,.12)*west*(1.-smoothstep(.09,.43,sonnenlicht.y))*smoothstep(0.,.18,tageslicht);
     COLOR=mix(COLOR,vec3(.42,.51,.61)*(.06+tageslicht),regen*.75);
 }

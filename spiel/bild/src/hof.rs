@@ -2,7 +2,6 @@
 use crate::formen::{Stoffe, lage, netz, sicht};
 use crate::haeuser::{geraet, in_reihe, warenbild};
 use crate::tiere::Tiere;
-use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::*;
 use godot::prelude::*;
@@ -108,7 +107,7 @@ impl Hoefe {
                 h.licht = abend;
                 for l in &mut h.lampen {
                     l.set_visible(abend > 0.03);
-                    l.set_param(light_3d::Param::ENERGY, 2.2 * abend);
+                    l.set_param(light_3d::Param::ENERGY, 8.6 * abend);
                 }
                 for m in &mut h.netze {
                     m.set_instance_shader_parameter("licht", &abend.to_variant());
@@ -183,19 +182,7 @@ impl Hoefe {
             let mut k = Node3D::new_alloc();
             k.set_transform(null);
             let netze = self.paar(&mut k, &nah, &fern, stoffe);
-            let lampen = lichter
-                .into_iter()
-                .map(|p| {
-                    let mut o = OmniLight3D::new_alloc();
-                    o.set_color(Color::from_rgb(1., 0.64, 0.32));
-                    o.set_param(light_3d::Param::RANGE, 9.);
-                    o.set_param(light_3d::Param::ATTENUATION, 1.2);
-                    o.set_position(p);
-                    o.set_visible(false);
-                    k.add_child(&o);
-                    o
-                })
-                .collect();
+            let lampen = lichter.into_iter().map(|p| crate::formen::lampe(&mut k, p, 7.5, false)).collect();
             self.wurzel.add_child(&k);
             self.alle.insert(b.id, Hof { knoten: k, stand: neu, lampen, netze, licht: -1. });
         }

@@ -176,14 +176,8 @@ impl Aufbauten {
         let n = bau.lichter.len();
         let lampen = (0..n.min(2))
             .map(|i| {
-                let mut o = OmniLight3D::new_alloc();
-                o.set_color(Color::from_rgb(1., if brennt { 0.52 } else { 0.64 }, if brennt { 0.2 } else { 0.32 }));
-                o.set_param(light_3d::Param::RANGE, if brennt { 11. } else { 7. });
-                o.set_param(light_3d::Param::ATTENUATION, 1.2);
-                o.set_position(v(bau.lichter[(i * 2 + 1) * n / (2 * n.min(2))]));
-                o.set_visible(false);
-                k.add_child(&o);
-                o
+                let p = v(bau.lichter[(i * 2 + 1) * n / (2 * n.min(2))]);
+                crate::formen::lampe(&mut k, p, if brennt { 10. } else { 7. }, brennt)
             })
             .collect();
         let mut feuer: Vec<_> = bau.rauch.iter().map(|p| haeuser.schornstein(&mut k, *p)).collect();
@@ -244,7 +238,7 @@ impl Aufbauten {
                 s.licht = hell;
                 for l in &mut s.lampen {
                     l.set_visible(hell > 0.03);
-                    l.set_param(light_3d::Param::ENERGY, 1.9 * hell);
+                    l.set_param(light_3d::Param::ENERGY, if s.brennt { 9.5 } else { 6.8 } * hell);
                 }
                 for t in &mut s.teile {
                     t.set_instance_shader_parameter("licht", &hell.min(1.).to_variant());
