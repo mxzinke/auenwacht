@@ -1,5 +1,5 @@
 //! Hunger, cold and gladness, field and garden, coming and going.
-use crate::bauen::{Art::*, Bau};
+use crate::bauen::{Art::*, Bau, Betrieb};
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::welt::{Grund, Tod, Was};
 use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
@@ -398,6 +398,34 @@ impl Welt {
                 w if w < 0.25 => self.saat_in() == 0,
                 w => j < 2 && w < 1.,
             }
+    }
+    // When the harvest begins, meet the first load instead of starting another job across the village.
+    pub(crate) fn erntegang(&self, m: &Mensch, b: &Bau, p: &mut VecDeque<Tun>) -> bool {
+        let (art, ware, ertrag) = match b.art {
+            Muehle => (Acker, Korn, Mehl),
+            Backstube => (Muehle, Mehl, Brot),
+            _ => return false,
+        };
+        if self.bestand(ertrag) > 0 {
+            return false;
+        }
+        let ziel = if self.kommt(b.id, ware) > 0 {
+            b.tuer()
+        } else {
+            let quelle = self
+                .bauten
+                .iter()
+                .filter(|a| a.art == art && self.haende(a.id) > 0 && a.betrieb != Betrieb::Steht)
+                .filter(|a| if art == Acker { a.reif > 0 } else { a.lager[Korn] + self.kommt(a.id, Korn) > 0 })
+                .min_by(|a, c| abstand(b.ort, a.ort).total_cmp(&abstand(b.ort, c.ort)));
+            let Some(a) = quelle else { return false };
+            a.ausgabe(ware).unwrap().0
+        };
+        if abstand(m.ort, ziel) > 3. {
+            p.push_back(Tun::Geh(ziel));
+        }
+        p.push_back(Tun::Tu(Haltung::Stehen, 5., Wirkung::Nichts));
+        true
     }
     pub(crate) fn feldtag(&mut self, m: &Mensch, b: &Bau, p: &mut VecDeque<Tun>) -> bool {
         let zu_tun = match b.art {

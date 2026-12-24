@@ -1,5 +1,5 @@
 //! People: what they do all day, and every hand that moves a load.
-use crate::bauen::{Art::*, Bau, Betrieb, Weise};
+use crate::bauen::{Art::*, Bau, Betrieb, Lage, Weise};
 use crate::welt::Stelle;
 use crate::{Ort, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
@@ -1077,8 +1077,8 @@ impl Welt {
                 kahl = true;
             }
         }
-        if !kahl && self.hindernis(b).is_some() && !matches!(b.art.weise(), Weise::Acker | Weise::Weide | Weise::Ausschank) {
-            return false;
+        if !kahl && !matches!(b.art.weise(), Weise::Acker | Weise::Weide | Weise::Ausschank) && let Some(lage) = self.hindernis(b) {
+            return matches!(lage, Lage::Fehlt(Korn | Mehl)) && self.erntegang(m, b, p);
         }
         match b.art.weise() {
             Weise::Werk(..) => {
