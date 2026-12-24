@@ -261,7 +261,7 @@ impl Tiere {
             let schur = (t.sorte == Sorte::Schaf).then(|| welt.bau(t.heim)).flatten().filter(|b| b.reif > 0 && t.nr == u32::from(b.reif - 1) % 6);
             if let Some(b) = schur {
                 let (_, ziel) = b.werk().unwrap();
-                let schert = welt.leute.iter().any(|m| m.arbeit == Some(t.heim) && m.haltung == Haltung::Scheren);
+                let schert = welt.leute.iter().any(|m| m.arbeit == Some(t.heim) && m.haltung == Haltung::Scheren && m.traegt.is_none());
                 if schert || abstand(t.ort, ziel) < 0.14 || t.lage.is_none() {
                     t.ort = ziel;
                     t.blick = b.dreh + std::f32::consts::FRAC_PI_2;

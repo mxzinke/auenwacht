@@ -593,6 +593,18 @@ fn laut(m: &Mensch) -> &'static str {
 }
 fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
     let boden = welt.land.y(m.ort) + welt.bretter(m.ort);
+    // Feet and tools use the same level foundation, including on slopes.
+    for b in welt
+        .bauten
+        .iter()
+        .filter(|b| b.fertig() && matches!(b.art, Art::Holzfaeller | Art::Saege | Art::Schmiede | Art::Braukeller | Art::Backstube | Art::Salzerei | Art::Steinbruch))
+    {
+        if b.drin(m.ort, 0.)
+            && let Some(h) = haeuser.alle.get(&b.id)
+        {
+            return h.lage.origin.y + if matches!(b.art, Art::Holzfaeller | Art::Saege) { 0.04 } else { 0.013 };
+        }
+    }
     // On the stage over the water one walks on boards.
     for b in welt.bauten.iter().filter(|b| b.art == Art::Fischer) {
         if b.drin(m.ort, 0.2) {
