@@ -301,6 +301,31 @@ func rundgang(arten):
     haus.queue_free()
     await get_tree().process_frame
 
+func rundum(arten, probe:bool):
+  for art in arten:
+    var daten=JSON.parse_string(FileAccess.get_file_as_string("res://aus/"+art+".json"))
+    var haus=laden(art)
+    var hoch=0.
+    for teil in [haus]+haus.find_children("*","MeshInstance3D",true,false):
+      if teil is MeshInstance3D and not ausstattung.is_ancestor_of(teil):
+        hoch=max(hoch,teil.get_aabb().end.y)
+    for i in (1 if probe else 4):
+      var achse=Vector3.BACK.rotated(Vector3.UP,i*PI/2.)
+      for weit in [8,40]:
+        var nah=weit==8
+        abstand=weit
+        kamera.fov=49. if nah else (45. if art=="Burg" else 30.)
+        ort=Vector3.UP*(clamp(hoch*0.41,1.31,4.2) if nah else hoch*0.39)
+        if nah: ort+=achse*(daten.mass[1-i%2]*0.43)
+        var richtung=achse.rotated(Vector3.UP,0.275)+Vector3.UP*(0.39 if nah else 0.79)
+        for zeit in (["Tag"] if probe else ["Tag","Nacht","Winter"]):
+          for m in stoffe.values():
+            if m.shader==preload("res://stoff.gdshader"): m.set_shader_parameter("winter",zeit=="Winter")
+          grund.material_override.albedo_color=Color("f5faff") if zeit=="Winter" else Color("baab77")
+          await bild("%s-%s-%d-%d" % [art,zeit,weit,i],richtung,1.,zeit=="Nacht")
+    haus.queue_free()
+    await get_tree().process_frame
+
 func _ready():
   add_child(kamera)
   kamera.fov=39.
@@ -330,6 +355,10 @@ func _ready():
   grund.position.y=0.007
   add_child(grund)
   var arten=OS.get_cmdline_user_args()
+  if arten.has("--rundum") or arten.has("--front"):
+    await rundum(arten.slice(1),arten.has("--front"))
+    get_tree().quit()
+    return
   if arten.has("--platten"):
     await platten()
     get_tree().quit()

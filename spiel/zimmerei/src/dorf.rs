@@ -100,10 +100,6 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
                 }
             }
             haus::vordach(w, 0., z, false);
-            let p = V(1.523, 3.778, z + 1.029);
-            w.brett(0.932, EICHE, p - Z * 1.1, p + Z * 0.508, 0.146);
-            w.rund(0.967, Brett, STROH, p - Y * 0.682 - X * 0.094, p - Y * 0.682 + X * 0.094, 0.528);
-            w.pfahl(0.954, p - Y * 0.372, 0.372, 0.059);
             bau.platz("bier", V(3.135, 0.935, z + 0.993), 0.);
             bau.platz("wein", V(-3.135, 0.935, z + 0.993), 0.);
         }
@@ -135,9 +131,21 @@ pub fn schacht(w: &mut Werk, p: V, b: f32) {
         w.block(0.172 + j as f32 * 0.128, Bruchstein, STEIN, V(p.0, h * (j as f32 + 0.5), p.2), V(b, h, b));
     }
 }
+pub fn kopf(w:&mut Werk,p:V,b:f32){
+    let ton=if b>0.7 { STEIN*0.71 } else { ROT*1.72 };
+    w.block(0.913, Ziegel, ton, p, V(b + 0.185, 0.165, b + 0.185));
+    if w.nah {
+        w.block(0.911, Bruchstein, STEIN*0.69, p-Y*0.269,V(b+0.094,0.095,b+0.094));
+        for u in [X,Z,-X,-Z] {
+            w.lokal(p,u,|w|{
+                w.block(0.918,Ziegel,ton*0.82,V(0.045,0.126,b*0.45),V(b*0.9,0.098,0.09));
+            });
+        }
+    }
+}
 pub fn kamin(w: &mut Werk, bau: &mut Bau, p: V, b: f32) {
     schacht(w, p, b);
-    w.block(0.913, Ziegel, ROT, p, V(b + 0.185, 0.165, b + 0.185));
+    kopf(w,p,b);
     w.block(0.923, Eisen, METALL, p + Y * 0.081, V(b * 0.788, 0.012, b * 0.788));
     bau.rauch.push((p + Y * 0.139).ort());
 }

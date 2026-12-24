@@ -92,7 +92,7 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     }
     let schlot = achse * (if links { -0.94 } else { 0.94 }) + Y * (traufe + spannweite * k * 0.5 + 0.78) - achse.kreuz(Y) * (first * 0.26);
     dorf::schacht(w, schlot, 0.55);
-    w.block(0.917, Ziegel, ROT, schlot, V(0.68, 0.17, 0.75));
+    dorf::kopf(w,schlot,0.55);
     w.block(0.921, Eisen, METALL, schlot + Y * 0.085, V(0.42, 0.012, 0.46));
     bau.rauch.push((schlot + Y * 0.12).ort());
     let licht = V(x - x.signum() * 0.71, 2.57 + sockel, t / 2. + 0.16);
