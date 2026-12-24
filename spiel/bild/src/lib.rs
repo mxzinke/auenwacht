@@ -404,8 +404,8 @@ impl INode3D for Spiel {
             t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: 0. });
         }
         for m in self.welt.leute.iter().filter(|m| m.tot.is_some_and(|x| (1.2..1.2 + SCHRITT * n as f32).contains(&x)) && m.leben <= 0.) {
-            // Under the chest: one falls on his face, the other on his back.
-            let r = if m.id % 2 == 1 { -1.05 } else { 1.05 };
+            // Under the chest: one falls on his back.
+            let r = -1.05;
             t.wirkung.klecks([m.ort[0] + r * m.blick.sin(), m.ort[1] + r * m.blick.cos()], 1.3, &self.welt);
         }
         t.wirkung.umfeld(&self.welt, &t.leute, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
@@ -837,12 +837,25 @@ impl Spiel {
             let p = Vector3::new(m.ort[0], 3., m.ort[1]);
             match &m.was {
                 Was::Neu(a) => {
+                    t.ton.klick("knock", 0.5);
                     let a = texte::grundlage(&self.welt, *a);
                     self.auftrag = Some(a);
                     if self.vogt {
                         t.tafel.vogt_sagt = Some((texte::vogt(a).into(), 45.));
                     }
                 }
+                Was::Vorfall(was, _) => {
+                    use regeln::vorfall::Sache as S;
+                    let (was, laut) = match was {
+                        S::Fremder(_) | S::Nachbar => ("dog", 0.4),
+                        S::Fund => ("coins", 0.45),
+                        S::Hochzeit | S::Wette => ("hurray", 0.4),
+                        _ => ("bellSmall", 0.5),
+                    };
+                    t.ton.klick(was, laut);
+                }
+                Was::Bitte(_) => t.ton.klick("knock", 0.5),
+                Was::Zuzug(..) => t.ton.klick("wheel", 0.5),
                 Was::Fertig(_) => t.ton.bei("hurray", p, 0.35),
                 Was::Rang(_) => t.ton.klick("cheer", 0.7),
                 Was::Raeuber(_) => t.ton.klick("horn", 0.8),

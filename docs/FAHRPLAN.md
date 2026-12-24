@@ -37,6 +37,8 @@ Innerhalb einer Etappe laufen die Teile nebeneinander. Damit sich niemand in die
 
 Was zwei Bereiche verbindet (Namen der Waren, Berufe, Gebäude und Bewegungen), steht in einer gemeinsamen Datei. Sie wird zu Beginn jeder Etappe festgelegt, erst danach fangen die Bereiche an.
 
+Ein Haken heißt: am laufenden Spiel oder mit einem Rechenlauf geprüft, von jemandem, der es nicht gebaut hat. Was nur der Auftraggeber beurteilen oder auf dem MacBook messen kann, bleibt offen, bis er es gesagt hat.
+
 ## Was für ein Spiel es wird
 
 Ihr baut ein Dorf unter einer Burg auf und seht ihm beim Leben zu. **Das Aufbauen steht in der Mitte:** Waren hängen voneinander ab, Bewohner haben Bedürfnisse, und nur wer zufrieden ist, bleibt, arbeitet gut und holt andere nach. Alle satt und zufrieden zu machen und trotzdem zu wachsen, ist die eigentliche Aufgabe.
@@ -61,21 +63,21 @@ Nicht erreicht sind 60 Bilder je Sekunde (gemessen wurden 16 bis 43) und ein kur
 
 Das kleinste Paket A aus dem [Spielkonzept](SPIELKONZEPT.md#gebäude) als Spiel, mit einfachen Figuren und Häusern. Hier zeigt sich, ob es Spaß macht.
 
-- [ ] Tal, Kamera, Maus und Baumenü. Bauen geht überall, wo Platz ist
+- [x] Tal, Kamera, Maus und Baumenü. Bauen geht überall, wo Platz ist
 - [ ] 24 Bewohner mit Haus, Arbeit und Tagesablauf. Sie verteilen sich selbst auf die Arbeit, umsetzen geht in zwei Klicks
 - [ ] Holz und Fisch gehen sichtbar von der Quelle bis ins Haus. Häuser wachsen aus dem, was gebracht wurde
-- [ ] Wo viel gelaufen wird, entsteht ein Pfad. Pfade lassen sich zu Wegen ausbauen
-- [ ] Hunger und Kälte haben Folgen bis zum Tod, und man sieht sie kommen
+- [x] Wo viel gelaufen wird, entsteht ein Pfad. Pfade lassen sich zu Wegen ausbauen
+- [x] Hunger und Kälte haben Folgen bis zum Tod, und man sieht sie kommen
 - [ ] Der Rechenlauf spielt zehn Dorfjahre in höchstens einer Minute
-- [ ] Ein Befehl baut die Fassungen für Mac und Linux, einer liefert ein Bild einer beliebigen Stelle
-- [ ] Die alte Fassung aus HTML ist aus dem Repo entfernt. Im Stand `v0.6.0` bleibt sie auffindbar
+- [x] Ein Befehl baut die Fassungen für Mac und Linux, einer liefert ein Bild einer beliebigen Stelle
+- [x] Die alte Fassung aus HTML ist aus dem Repo entfernt. Im Stand `v0.6.0` bleibt sie auffindbar
 - [ ] Der Auftraggeber spielt eine Stunde und sagt, was fehlt
 
 Daneben, ohne das Spiel aufzuhalten: Häuser mit richtigem Fachwerk, Bewegungen, Look nach dem Zielbild.
 
 ## Etappe 2: Land, Zeit und Maus
 
-- [ ] Alles lässt sich nur mit der Maus spielen. Die Tastatur braucht man nur für Namen
+- [x] Alles lässt sich nur mit der Maus spielen. Die Tastatur braucht man nur für Namen
 - [ ] Linksklick wählt und bestätigt, Rechtsklick befiehlt oder bricht ab. Das gilt überall
 - [ ] Bildschirmrand oder Ziehen verschiebt, das Rad zoomt auf den Mauszeiger, rechts ziehen dreht
 - [ ] Nichts verlangt eine mittlere Maustaste, und alles geht auch mit dem Trackpad des MacBook Air
@@ -84,7 +86,7 @@ Daneben, ohne das Spiel aufzuhalten: Häuser mit richtigem Fachwerk, Bewegungen,
 - [ ] Ein Neuling verschiebt, dreht, wählt und baut in fünf Minuten ohne Erklärung von außen
 - [ ] Morgen, Mittag, Abend und Nacht sind auf einem Bild sofort zu unterscheiden, und nachts bleibt alles lesbar
 - [ ] Kalender und Sonne gehen gleich. Ein Tag dauert 18 Minuten, davon je nach Jahreszeit 6 bis 10 Minuten Nacht. Eine Jahreszeit hat vier Tage, ein Jahr knapp fünf Stunden (heute: ein Kalendertag 2,6 Sekunden, ein Jahr 16 Minuten)
-- [ ] Tag und Nacht laufen immer von allein. Beschleunigen geht nur wenig: normal, anderthalbfach, doppelt, dazu Pause
+- [x] Tag und Nacht laufen immer von allein. Beschleunigen geht nur wenig: normal, anderthalbfach, doppelt, dazu Pause
 
 ## Etappe 3: Ein Hof, der lebt
 
@@ -92,11 +94,11 @@ Ein kleiner Ausschnitt in der Qualität, die später das ganze Spiel hat, und zu
 
 - [ ] Jeder Bewohner hat einen ganzen Tag: aufstehen, Weg, Arbeit, Essen, Schwatz, Heimweg, Schlaf
 - [ ] Holz und Fisch sind von der Quelle bis ins Haus durchgehend zu sehen
-- [ ] Ein Wohnhaus entsteht vom Abstecken bis zum Dach Teil für Teil, aus Brettern und Stämmen, die Leute sichtbar bringen. Fehlt Holz, ruht der Bau
+- [x] Ein Wohnhaus entsteht vom Abstecken bis zum Dach Teil für Teil, aus Brettern und Stämmen, die Leute sichtbar bringen. Fehlt Holz, ruht der Bau
 - [ ] Jede Arbeit hat Anfang, Schwung, Wirkung und Ende. Der Baum fällt dort, wo die Axt trifft
 - [ ] Füße rutschen beim Gehen höchstens 2 cm, Hände liegen am Griff, niemand läuft durch Leute, Tiere oder Dinge
 - [ ] Übergänge zwischen Bewegungen springen nicht
-- [ ] Alle Bewegungen sind selbst gemacht oder aus freien Quellen, die offen im Repo liegen dürfen
+- [x] Alle Bewegungen sind selbst gemacht oder aus freien Quellen, die offen im Repo liegen dürfen
 - [ ] Tiere haben Gründe: Hunger, Ruhe, Scheu, Neugier. Das Huhn weicht aus, der Hund läuft mit
 - [ ] Zehn Minuten Zusehen aus 6 bis 10 m Abstand, ohne dass etwas unsinnig wirkt
 - [ ] Der Auftraggeber sagt: So soll das ganze Spiel aussehen
@@ -104,7 +106,7 @@ Ein kleiner Ausschnitt in der Qualität, die später das ganze Spiel hat, und zu
 ## Etappe 4: Oberfläche mit Charme
 
 - [ ] Drei gemalte Entwürfe liegen vor, einer ist ausgewählt, bevor programmiert wird
-- [ ] Vorschlag: Bauen läuft über eine Leiste am unteren Rand mit gemalten Gebäuden
+- [x] Vorschlag: Bauen läuft über eine Leiste am unteren Rand mit gemalten Gebäuden
 - [ ] Jeder häufige Befehl ist in höchstens zwei Klicks erreichbar
 - [ ] Bei jedem Gebäude sieht man ohne Text, ob es arbeitet, wartet oder was ihm fehlt
 - [ ] Schrift und Knöpfe sind auf 13 Zoll ohne Vorbeugen lesbar
@@ -118,43 +120,43 @@ Es bleibt klein: Zuerst wird Paket A mit acht Bauten zum Spiel, dann kommt Paket
 - [ ] Jede Ware verlangt etwas anderes vom Spieler: Haltbarkeit, Platz, Last oder Jahreszeit. Man erkennt sie ohne Text
 - [ ] Hände sind knapp: Ein neuer Betrieb lässt sichtbar woanders jemanden fehlen. Umbesetzen geht in zwei Klicks
 - [ ] Ein Krämer am Burgtor tauscht zu festen Preisen, damit Eisen schon vor dem Markt ins Dorf kommt
-- [ ] Abends wollen bis zu drei Bewohner etwas am Burgtor, und das Versprechen wird zur Aufgabe des nächsten Tages
+- [x] Abends wollen bis zu drei Bewohner etwas am Burgtor, und das Versprechen wird zur Aufgabe des nächsten Tages
 - [ ] In zwei Stunden Spiel vergehen nie mehr als drei Minuten ohne sinnvolle Entscheidung, auch nachts nicht
-- [ ] Der Ort steigt im Rang vom Weiler bis zur Stadt. Jeder Rang wird im Dorf gefeiert, es gibt kein Spielende und keine Pflicht
+- [x] Der Ort steigt im Rang vom Weiler bis zur Stadt. Jeder Rang wird im Dorf gefeiert, es gibt kein Spielende und keine Pflicht
 - [ ] Jeder Haushalt braucht Essen, Wärme und Dach, mit Paket B auch Werkzeug. Was fehlt, sieht man am Haus und an den Leuten
 - [ ] Zufriedenheit wirkt nachvollziehbar: Zuzug, Arbeitslust, Wegzug. Ein Klick auf den Bewohner nennt die Gründe
-- [ ] Mit dem Wachsen kommen neue Wünsche, nicht nur mehr vom selben
+- [x] Mit dem Wachsen kommen neue Wünsche, nicht nur mehr vom selben
 - [ ] Jeder Engpass ist im Dorf zu sehen, bevor er in einer Zahl steht
-- [ ] Es gibt mindestens drei sinnvolle Wege, ein Dorf aufzubauen
+- [x] Es gibt mindestens drei sinnvolle Wege, ein Dorf aufzubauen
 - [ ] Ein Rechenlauf ohne Bild spielt zehn Dorfjahre in höchstens einer Minute durch und zeigt, ob die Wirtschaft im Gleichgewicht ist
 - [ ] 150 Bewohner halten auf dem MacBook Air 60 Bilder je Sekunde
-- [ ] Ein leeres Lager zu Winterbeginn kostet Leben. Wer dann richtig handelt, rettet das Dorf im Rechenlauf trotzdem
-- [ ] Ein ganzes Spieljahr mit Winter ohne Absturz und ohne steckengebliebene Leute, Speichern und Laden inbegriffen
+- [x] Ein leeres Lager zu Winterbeginn kostet Leben. Wer dann richtig handelt, rettet das Dorf im Rechenlauf trotzdem
+- [x] Ein ganzes Spieljahr mit Winter ohne Absturz und ohne steckengebliebene Leute, Speichern und Laden inbegriffen
 
 ## Etappe 6: Markt und Händler
 
 Neu dazu kommen der Marktplatz und aus Paket C Taverne, Salzerei, Karrenschuppen, Braukeller, Weide, Ochsenstall, Keller und Gästekammer.
 
 - [ ] Ein Betrieb in 150 m Entfernung stockt sichtbar, ein Karren behebt es
-- [ ] Bier und Taverne bringen Geselligkeit, und nachts ist dort etwas los
+- [x] Bier und Taverne bringen Geselligkeit, und nachts ist dort etwas los
 - [ ] Alle vier Tage ist Wochenmarkt. Stände werden aufgebaut, Bewohner kaufen ein, abends ist der Platz leer
 - [ ] Auf dem Markt verkaufen auch die eigenen Leute: Höfe und Werkstätten bringen, was sie übrig haben
-- [ ] Der Herbstmarkt ist ein großer Jahrmarkt mit allen Händlern und einem Fest
+- [x] Der Herbstmarkt ist ein großer Jahrmarkt mit allen Händlern und einem Fest
 - [ ] Mindestens drei fahrende Händler mit eigener Ware, eigenen Vorlieben und eigenem Humor
 - [ ] Preise folgen aus Vorrat, Jahreszeit und Entfernung. Man versteht ohne Tabelle, warum etwas teuer ist
-- [ ] Mindestens zwei Waren gibt es nur durch Handel, zum Beispiel Salz und Tuch, und beide verändern das Dorf
+- [x] Mindestens zwei Waren gibt es nur durch Handel, zum Beispiel Salz und Tuch, und beide verändern das Dorf
 - [ ] Ein Dorf, das vom Handel lebt, ist genauso spielbar wie eines, das alles selbst macht
 
 ## Etappe 7: Mehr Land und seine Gefahren
 
 Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 
-- [ ] Das Tal ist in feste Gebiete mit sichtbaren Grenzen geteilt
-- [ ] Neues Land bringt, was vorher fehlte: Wald, Erz, guten Boden oder eine Handelsstraße
+- [x] Das Tal ist in feste Gebiete mit sichtbaren Grenzen geteilt
+- [x] Neues Land bringt, was vorher fehlte: Wald, Erz, guten Boden oder eine Handelsstraße
 - [ ] Das Land zeigt eingefärbt, was darin liegt: vielleicht, wahrscheinlich oder sicher. Ein Schürfer bringt Gewissheit
-- [ ] Jede Mine ist anders: In manchen liegt Eisen, in anderen nur Kohle. Die Landschaft gibt sichtbare Hinweise darauf
+- [x] Jede Mine ist anders: In manchen liegt Eisen, in anderen nur Kohle. Die Landschaft gibt sichtbare Hinweise darauf
 - [ ] Vor dem Kauf, Besiedeln oder Erobern sieht man, was ein Stück Land wahrscheinlich hergibt
-- [ ] Um Land kann man handeln, es besiedeln oder darum kämpfen
+- [x] Um Land kann man handeln, es besiedeln oder darum kämpfen
 - [ ] Diebe und Räuber kommen aus Gründen, die man sieht: volle Lager, dunkle Wege, keine Wache
 - [ ] Mauer, Tor und Turm sind mit der Maus schnell gezogen und schließen immer sauber
 - [ ] Die begonnene Arbeit an den Truppen aus 0.6 (Waffen in der Hand, Kampfpaare, Treffer, Stürze) ist übernommen und nach den Regeln oben neu geprüft
@@ -171,7 +173,7 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 - [ ] Das Baumenü zeigt nur, was man schon bauen kann
 - [ ] Neues bringt immer eine Person mit einem Wunsch, nie ein Fenster mit Text. Wer sich auskennt, schickt den Helfer weg
 - [ ] Ein Neuling ohne Vorwissen bringt das Dorf bis zur ersten Ernte
-- [ ] Alle Gespräche sind als Text da. Vertont sind höchstens der Vogt und ein paar wichtige Stellen
+- [x] Alle Gespräche sind als Text da. Vertont sind höchstens der Vogt und ein paar wichtige Stellen
 - [ ] Der Auftraggeber und zwei weitere Leute spielen eine Stunde und wollen danach weiterspielen
 - [ ] Kein bekannter Fehler, der das Spielen stört
 - [ ] Laden dauert auf dem MacBook Air höchstens fünf Sekunden
