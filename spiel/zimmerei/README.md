@@ -1,6 +1,6 @@
 # Zimmerei
 
-`baue(Art, saat)` liefert zwei Detailstufen desselben Gebäudes. `ziere(Zier, saat)` liefert dieselben Daten für die Ausstattung. In `Art::ALLE` stehen die 31 Gebäudearten, in `Zier::ALLE` die 38 Ausstattungsvarianten. Die Bibliothek hat keine Abhängigkeiten. Alle Maße sind Meter. Die Tür weist entlang +Z, die Höhe entlang +Y. Die Winkel der Plätze sind im Bogenmaß ab +Z in Richtung +X angegeben.
+`baue(Art, saat)` liefert zwei Detailstufen desselben Gebäudes. `ziere(Zier, saat)` liefert dieselben Daten für die Ausstattung. In `Art::ALLE` stehen die 32 Gebäudearten, in `Zier::ALLE` die 38 Ausstattungsvarianten. Die Bibliothek hat keine Abhängigkeiten. Alle Maße sind Meter. Die Tür weist entlang +Z, die Höhe entlang +Y. Die Winkel der Plätze sind im Bogenmaß ab +Z in Richtung +X angegeben.
 
 ## Einbindung
 
@@ -42,7 +42,7 @@ Auf dem Marktplatz sind sechs Positionen mit dem Namen `stand` vorgesehen. Die W
 
 Der Spielrenderer verwendet für Eisen und Erde dieselbe Textur und denselben Shader, ebenso für Pflanzen und Tuch. Solche Flächen teilen sich jetzt pro Bau ein Netz. UV und Farbe werden weiterhin pro Bauteil berechnet. Der erste verwendete Stoff gibt dem Netz seinen Namen.
 
-Bei Saat 42 entstehen aus je einem Exemplar der 31 Gebäudearten 213 statische Netze in der Nahansicht und 188 in der Ferne. Der Spielrenderer fasst die Stoffe mit einem `Texture2DArray` zusammen. Glas hat einen eigenen Shader. Der zusätzliche Stoff `Stroh` liegt auf Schicht 8 und teilt den Zeichenaufruf der anderen undurchsichtigen Flächen.
+Bei Saat 42 entstehen aus je einem Exemplar der 32 Gebäudearten 213 statische Netze in der Nahansicht und 188 in der Ferne. Der Spielrenderer fasst die Stoffe mit einem `Texture2DArray` zusammen. Glas hat einen eigenen Shader. Der zusätzliche Stoff `Stroh` liegt auf Schicht 8 und teilt den Zeichenaufruf der anderen undurchsichtigen Flächen.
 
 ## Prüfung
 
