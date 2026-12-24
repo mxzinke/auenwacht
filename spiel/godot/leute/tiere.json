@@ -121,6 +121,26 @@
         1
       ]
     },
+    "hund_fressen": {
+      "dauer": 3.41,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
     "katze_sitzen": {
       "dauer": 3.5,
       "schleife": true,
@@ -163,6 +183,26 @@
     },
     "katze_liegen": {
       "dauer": 4.3,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "katze_fressen": {
+      "dauer": 3.21,
       "schleife": true,
       "tempo": 0.0,
       "treffer": [],
@@ -401,6 +441,26 @@
         1
       ]
     },
+    "schwein_fressen": {
+      "dauer": 3.76,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
     "reh_aesen": {
       "dauer": 4.18,
       "schleife": true,
@@ -583,6 +643,26 @@
     },
     "kraehe_sitzen": {
       "dauer": 3.14,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "kraehe_picken": {
+      "dauer": 2.21,
       "schleife": true,
       "tempo": 0.0,
       "treffer": [],

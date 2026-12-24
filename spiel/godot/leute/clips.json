@@ -1,6 +1,9 @@
 {
   "achsen": "Meter, +Y oben, +Z vorwärts, +X links. ort und drehung (xyzw) lokal am Knochen.",
   "geraete": {
+    "futtertrog": "Mitte am Boden, längs X. Schweine bei X ±0,46 m.",
+    "napf": "Mitte am Boden, Hundefutter",
+    "fischrest": "Mitte am Boden, Futter für die Katze",
     "bahre": "Ursprung auf dem Tuch. +Z zu den Füßen. Holme X ±0,35, Y 0, Hände Z ±1,15.",
     "laute": "Am Brustbein, Korpus hinter der rechten Hüfte",
     "badertasche": "Am Becken, auf der linken Hüfte",
