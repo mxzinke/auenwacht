@@ -52,7 +52,15 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
             wunsch.push(art);
         }
     }
-    if w.erlaubt(Wohnhaus) && zahl(Wohnhaus) <= h + 2 && (zahl(Wohnhaus) < 5 || zahl(Bauernhof) > 0 || !w.bauten.iter().any(|b| b.art == Wohnhaus && !b.fertig())) {
+    // With enough families for the market, keep a season in store before inviting more.
+    let winter = w.bauten.iter().map(|b| b.lager.essen() as usize).sum::<usize>() >= h * JAHRESZEIT as usize
+        && w.bauten.iter().map(|b| b.lager.waerme() as usize).sum::<usize>() >= h * 2 * JAHRESZEIT as usize;
+    let zuzug = leute < 60 || winter && w.haushalte.iter().all(|h| h.kalt < 0.3 && h.hunger == 0.);
+    if w.erlaubt(Wohnhaus)
+        && (zuzug || zahl(Wohnhaus) < h)
+        && zahl(Wohnhaus) <= h + 2
+        && (zahl(Wohnhaus) < 5 || zahl(Bauernhof) > 0 || !w.bauten.iter().any(|b| b.art == Wohnhaus && !b.fertig()))
+    {
         let vorne = zahl(Acker) > 0 && zahl(Muehle) > 0 && zahl(Wohnhaus) < 10 && zahl(Backstube) == 0 && !w.erlaubt(Backstube);
         wunsch.insert(if vorne { 0 } else { wunsch.len().min(1) }, Wohnhaus);
     }
@@ -149,7 +157,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     for h in w.haendler.clone() {
         for x in [Ware::Kohl, Ware::Mehl, Ware::Korn, Ware::Werkzeug, Ware::Eisen, Ware::Salz, Ware::Tuch] {
             let not = matches!(x, Ware::Kohl | Ware::Mehl | Ware::Korn) && knapp || x == Ware::Werkzeug && w.bestand(x) == 0;
-            if not || w.taler > 25 && !matches!(x, Ware::Kohl | Ware::Mehl | Ware::Werkzeug) {
+            if not || w.taler > 25 && w.bestand(x) < w.ziel(x) && !matches!(x, Ware::Kohl | Ware::Mehl | Ware::Werkzeug) {
                 let _ = w.befehl(Befehl::Kaufe { haendler: h.id, ware: x, menge: 1 });
             }
         }
@@ -157,6 +165,9 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     // Before the first market there is no reason to stock a whole wagon for sale.
     if w.tag() < 4 {
         return;
+    }
+    if w.bestand(Ware::Stamm) > 2 * w.ziel(Ware::Stamm) && w.kerben[Ware::Stamm as usize].is_none() {
+        w.befehl(Befehl::Kerbe(Ware::Stamm, Some(w.ziel(Ware::Stamm) as u16))).unwrap();
     }
     for (x, n) in [(Ware::Bretter, 12), (Ware::Brennholz, 2 * w.haushalte.len() as u16), (Ware::Wolle, 0), (Ware::Bier, 20)] {
         if w.kerben[x as usize] != Some(n) {
