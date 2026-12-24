@@ -105,6 +105,8 @@ impl Welt {
                     .into_iter()
                     .filter(|&w| self.geschichte.gemacht[w as usize] > 12 || self.bestand(w) > 20)
                     .filter(|&w| self.herren.letzte != Some(w))
+                    // Nobody gives away his fire before the winter.
+                    .filter(|&w| w != Brennholz || self.jahreszeit() < 2)
                     .collect();
                 let w = *kann.get(los / 5 % kann.len().max(1))?;
                 self.herren.letzte = Some(w);
@@ -268,14 +270,15 @@ impl Welt {
         p.push_back([tu(Haltung::Trinken, 7.), tu(Haltung::Lachen, 1.84), tu(Haltung::Reden, 6.), tu(Haltung::Winken, 2.)][self.zufall.unter(4)].clone());
         true
     }
-    /// Free hands carry to the heap what was promised. Our own supper stays.
+    /// Free hands carry to the heap what was promised. Our own supper and firewood stay.
     pub(crate) fn auftrag_traegt(&mut self, p: &mut VecDeque<Tun>) -> bool {
         let Some(a) = self.herren.auftrag.as_ref() else { return false };
         let Ziel::Waren(w, n) = a.ziel else { return false };
         let (id, ort) = (a.id, a.ort);
         let gehen: u16 = self.leute.iter().flat_map(|m| &m.plan).map(|t| if let Tun::Tu(_, _, Wirkung::Uebergabe(i, k)) = t { if *i == id { *k } else { 0 } } else { 0 }).sum();
         let fehlt = n.saturating_sub(a.gebracht + gehen);
-        if fehlt == 0 || w.essbar() && self.bestand(w) as usize <= self.haushalte.len() / 2 {
+        let bleibt = self.haushalte.len() * if w == Brennholz { 6 } else { w.essbar() as usize } / 2;
+        if fehlt == 0 || self.bestand(w) as usize <= bleibt {
             return false;
         }
         let Some((s, von, da)) = self.quelle(ort, w, 1, None) else { return false };
