@@ -397,7 +397,9 @@ impl Welt {
         if !tor.haelt() || self.leute.iter().any(|m| m.haltung == Haltung::Ramme) {
             return [None, alle.get(4).copied().filter(|_| b.leiter.is_none())];
         }
-        [alle.first().copied(), alle.get(4).copied().filter(|_| b.leiter.is_none())]
+        // At the gate it lies down while they sort themselves out, it does not jump back onto a shoulder.
+        let weg = |&i: &u32| self.leute.iter().any(|x| x.id == i && abstand(x.ort, tor.ort) > 3.7);
+        [alle.first().copied().filter(weg), alle.get(4).copied().filter(|_| b.leiter.is_none())]
     }
     /// Somebody at the ram, and where its head swings: for picture and sound.
     pub fn ramme(&self) -> Option<(u32, usize)> {

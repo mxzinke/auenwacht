@@ -160,6 +160,8 @@ pub struct Belagerung {
     leitern: HashMap<u64, Gd<MeshInstance3D>>,
     formen: HashMap<u32, Gd<ArrayMesh>>,
     ramme: Option<Gd<MeshInstance3D>>,
+    /// How the ram is held now, how much of the last hold is left, and where that was.
+    wechsel: (u8, f32, Transform3D),
     schwung: f32,
 }
 impl Belagerung {
@@ -167,7 +169,7 @@ impl Belagerung {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Wehr");
         eltern.add_child(&wurzel);
-        Self { wurzel, leitern: HashMap::new(), formen: HashMap::new(), ramme: None, schwung: 0. }
+        Self { wurzel, leitern: HashMap::new(), formen: HashMap::new(), ramme: None, wechsel: (0, 0., Transform3D::IDENTITY), schwung: 0. }
     }
     fn stelle(&mut self, form: u32, stoffe: &Stoffe, t: Transform3D, weit: f32) -> Gd<MeshInstance3D> {
         let mesh = self.formen.entry(form).or_insert_with(|| {
@@ -269,18 +271,29 @@ impl Belagerung {
             return;
         };
         let s = if welt.drinnen(tor.welt([0., 3.])) { -1. } else { 1. };
+        let mut art = 0;
         let t = if welt.leute.iter().filter(|m| m.haltung == Haltung::Ramme).count() > 1 {
+            art = 1;
             self.schwung = schwung(rammtakt);
             let o = tor.welt([0., s * (2.75 - 0.42 * self.schwung)]);
             lage(o, welt.land.y(o) + 0.72 + 0.05 * self.schwung.abs(), tor.dreh + if s > 0. { PI } else { 0. })
         } else if let Some(t) = traeger[0] {
+            art = 2;
             t
         } else {
             let o = tor.welt([0.1, s * 2.9]);
             lage(o, welt.land.y(o) + 0.2, tor.dreh + PI * (s > 0.) as u8 as f32 + 0.12)
         };
         match &mut self.ramme {
-            Some(m) => m.set_transform(t),
+            Some(m) => {
+                // Lifted and laid down within half a second, never with a jump.
+                if self.wechsel.0 != art {
+                    self.wechsel = (art, 1., m.get_transform());
+                }
+                self.wechsel.1 = (self.wechsel.1 - self.wurzel.get_process_delta_time() as f32 / 0.5).max(0.);
+                let u = self.wechsel.1;
+                m.set_transform(if u > 0. { t.interpolate_with(&self.wechsel.2, u * u * (3. - 2. * u)) } else { t });
+            }
             None => self.ramme = Some(self.stelle(200, &haeuser.stoffe, t, 170.)),
         }
     }
