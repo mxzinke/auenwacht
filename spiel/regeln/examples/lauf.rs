@@ -1,5 +1,7 @@
 //! Plays years without a picture: cargo run --release --example lauf -- [days] [seed] [quiet]
+//! TAKT=1 measures individual simulation steps, excluding orders and accounting.
 use regeln::*;
+use std::time::Instant;
 
 #[path = "../tests/hilfe/spieler.rs"]
 mod spieler;
@@ -7,13 +9,19 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let (tage, saat, leise) = (a.first().and_then(|x| x.parse().ok()).unwrap_or(16), a.get(1).and_then(|x| x.parse().ok()).unwrap_or(1), a.len() >= 3);
     let mut w = Welt::neu(saat);
-    let uhr = std::time::Instant::now();
+    let uhr = Instant::now();
+    let messen = std::env::var_os("TAKT").is_some();
+    let mut zeiten = Vec::new();
     let mut suche = spieler::Suche::default();
     let mut gesehen = 0;
     let mut tag = u32::MAX;
     let (mut mus, mut alle) = (0f32, 0f32);
     while w.tag() < tage {
+        let start = messen.then(Instant::now);
         w.schritt();
+        if let Some(start) = start {
+            zeiten.push(start.elapsed().as_secs_f32() * 1000.);
+        }
         if (w.zeit * 10.).round() as u64 % 200 == 0 {
             spieler::regiere(&mut w, &mut suche);
         }
@@ -74,6 +82,12 @@ fn main() {
                 break;
             }
         }
+    }
+    if !zeiten.is_empty() {
+        let n = zeiten.len();
+        let p99 = *zeiten.select_nth_unstable_by(n * 99 / 100, f32::total_cmp).1;
+        let spitze = zeiten.iter().copied().fold(0., f32::max);
+        println!("{n} Schritte, 99 % bis {p99:.3} ms, Spitze {spitze:.3} ms, {} über 2 ms", zeiten.iter().filter(|&&t| t > 2.).count());
     }
     // STAND=file keeps the village for a look in the picture.
     if let Ok(p) = std::env::var("STAND") {
