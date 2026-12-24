@@ -19,6 +19,7 @@ pub struct Licht {
     pub niederschlag: f32,
     pub streulicht: Vector3,
     pub strahl: Vector3,
+    zeit: Option<f64>,
     licht: Gd<DirectionalLight3D>,
     luft: Gd<Environment>,
 }
@@ -87,11 +88,15 @@ impl Licht {
         licht.set_param(Param::SHADOW_NORMAL_BIAS, 1.3);
         licht.set_param(Param::SHADOW_SPLIT_1_OFFSET, 0.39);
         eltern.add_child(&licht);
-        let mut s = Self { streulicht: Vector3::ZERO, strahl: Vector3::ZERO, niederschlag: 0., wetter: Wetter::default(), licht, luft };
+        let mut s = Self { zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, niederschlag: 0., wetter: Wetter::default(), licht, luft };
         s.zeige(welt);
         s
     }
     pub fn zeige(&mut self, welt: &Welt) {
+        if self.zeit == Some(welt.zeit) {
+            return;
+        }
+        self.zeit = Some(welt.zeit);
         let (auf, ab) = welt.sonne();
         let h = welt.stunde();
         let winkel = if h < auf || h > ab { PI * (1. + (h - ab).rem_euclid(24.) / (24. + auf - ab)) } else { PI * (h - auf) / (ab - auf) };
