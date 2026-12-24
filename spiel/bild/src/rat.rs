@@ -42,6 +42,10 @@ pub fn kette(b: &regeln::bauen::Bau, w: Ware) -> (bool, bool) {
         _ => (false, false),
     }
 }
+/// Not the same joke every day.
+fn heute(welt: &Welt, worte: &[&str]) -> String {
+    texte::fassung(welt.tag() as u64, worte).to_string()
+}
 /// Who makes a good, if we could build it.
 fn macher(w: Ware) -> Option<Art> {
     use Ware::*;
@@ -292,6 +296,9 @@ pub fn rat(welt: &Welt) -> Rat {
             eilt: false,
         };
     }
+    if let Some(r) = auftrag(welt) {
+        return r;
+    }
     if welt.haushalte.iter().any(|h| h.haus.is_none()) && welt.erlaubt(Wohnhaus) {
         return Rat { text: "In der Halle schlafen immer noch welche. Einer davon redet dabei. Bau ein Haus!".into(), ..neubau(Wohnhaus, false) };
     }
@@ -353,6 +360,31 @@ pub fn rat(welt: &Welt) -> Rat {
         _ => ("Alles läuft. Das macht mich nervös.".into(), ("rang", schluessel(welt.rang.name())), ("lage", "genug".into()), None, Wunsch::Rat),
     };
     Rat { text, warum, was, art, tu, eilt: false }
+}
+/// The word given to a lord, and what still stands between us and it.
+fn auftrag(welt: &Welt) -> Option<Rat> {
+    use regeln::herren::Ziel;
+    let a = welt.herren.auftrag.as_ref()?;
+    let (h, rest) = (a.herr.name(), a.bis.saturating_sub(welt.tag()));
+    let wann = if rest == 0 { "heute Abend".to_string() } else { texte::in_tagen(rest) };
+    let r = |text: String, was: Zeichen, tu: Wunsch| Some(Rat { text, warum: ("grund", "wort".into()), was, art: None, tu, eilt: false });
+    match a.ziel {
+        Ziel::Waren(w, n) if a.gebracht < n && welt.bestand(w) == 0 => {
+            let hilft = abhilfe(welt, w, n - a.gebracht, 2)?;
+            Some(Rat { text: format!("{h} wartet auf {}. {}", w.name(), hilft.text), warum: ("grund", "wort".into()), ..hilft })
+        }
+        Ziel::Waren(..) => None,
+        Ziel::Fest if welt.fest <= 0. => {
+            if welt.bestand(Ware::Wein) > 0 {
+                return r(format!("{h} kommt {wann} und will ein Fest. Das Fass steht bereit. Ich hab es nur kurz probiert."), ("knopf", "fest".into()), Wunsch::Tu(Befehl::Fest));
+            }
+            abhilfe(welt, Ware::Wein, 1, 0).map(|x| Rat { text: format!("{h} will ein Fest, und wir haben keinen Wein. {}", x.text), warum: ("grund", "wort".into()), ..x })
+        }
+        Ziel::Fest => None,
+        Ziel::Lager(_) => r(format!("{h} wartet, dass wir das Räuberlager ausräumen. Bis {wann}. Schick die Wache, ich pass auf die Suppe auf."), ("knopf", "wache".into()), Wunsch::Blatt(Some(Blatt::Karte))),
+        Ziel::Burg(_) if !welt.bauten.iter().any(|b| b.art.burgteil()) => r(format!("{h} hat auf unsere Burg gewettet. Bis {wann} muss sie größer sein."), hausbild(Art::Burg), Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id))),
+        Ziel::Burg(_) => None,
+    }
 }
 /// The wish at the gate and the first step towards it.
 pub fn fuer_anliegen(welt: &Welt, a: Anliegen) -> Option<Rat> {

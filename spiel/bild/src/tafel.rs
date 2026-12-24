@@ -997,7 +997,8 @@ impl Tafel {
             k.add_child(&w.balken((laune + 1.) / 2., 150., 13., launenfarbe(laune)));
             w.sag(&k.clone().upcast(), "Stimmung im Dorf. Wer satt, warm und trocken ist, brummt weniger.");
             s.add_child(&k);
-            if let Some(n) = welt.naechster_rang() {
+            let ziel = welt.naechster_rang().map_or("Freie Stadt", |r| r.name());
+            if !bed.is_empty() {
                 let mut k = w.zeile(8);
                 for b in &bed {
                     let (ordner, name, wort) = match b.was {
@@ -1006,11 +1007,14 @@ impl Tafel {
                         "dach" => ("grund", "dach", "Alle unter eigenem Dach"),
                         "leute" => ("knopf", "leute", "Einwohner"),
                         "winter" => ("zeit", "winter", "Ein Winter ohne Not"),
+                        "burg" => ("bau", "burg", "Ausbau der Burg"),
+                        "land" => ("knopf", "karte", "Gebiete im Tal"),
+                        "ansehen" => ("grund", "wort", "Ansehen bei den Nachbarn"),
                         _ => ("grund", "fest", "Zufriedene Haushalte"),
                     };
                     let mut sp = w.stapel(2);
                     let zahl = if b.soll > 1. { format!(" {}/{}", b.ist, b.soll) } else { format!(" {:.0} von {:.0} %", b.ist * 100., b.soll * 100.) };
-                    w.sag(&sp.clone().upcast(), &format!("Für „{}“: {wort}{zahl}", n.name()));
+                    w.sag(&sp.clone().upcast(), &format!("Für „{ziel}“: {wort}{zahl}"));
                     let mut kopf = w.zeile(3);
                     kopf.add_child(&w.bild(bild(ordner, name), 25., ""));
                     if b.soll != 1. {
@@ -1022,7 +1026,7 @@ impl Tafel {
                         }
                     }
                     sp.add_child(&kopf);
-                    sp.add_child(&w.balken(b.ist / b.soll, if b.soll != 1. { 74. } else { 40. }, 9., Color::from_rgb(1., 0.95, 0.75)));
+                    sp.add_child(&w.balken(b.ist / b.soll, if bed.len() > 3 { 46. } else if b.soll != 1. { 74. } else { 40. }, 9., Color::from_rgb(1., 0.95, 0.75)));
                     k.add_child(&sp);
                 }
                 s.add_child(&k);
@@ -1899,6 +1903,9 @@ impl Werk {
                 t.add_child(&self.bittsteller(welt, x));
             }
         }
+        if b.art == Art::Burg && welt.rang >= regeln::wunsch::Rang::Marktflecken {
+            t.add_child(&self.nachbarn(welt));
+        }
         if b.art == Art::Taverne {
             if let Some(g) = welt.gehoertes() {
                 t.add_child(&self.klatsch(welt, g));
@@ -2347,6 +2354,51 @@ impl Werk {
         }
         r.add_child(&t);
         Some(r)
+    }
+    /// The three lords and what they think of us, and what we have promised one of them.
+    fn nachbarn(&self, welt: &Welt) -> Gd<VBoxContainer> {
+        use regeln::herren::{Herr, SCHICKT, SCHUETZT, Ziel};
+        let mut t = self.stapel(8);
+        let mut z = self.zeile(12);
+        for h in Herr::ALLE {
+            let g = welt.herren.gunst[h as usize];
+            let mut s = self.stapel(3);
+            s.add_child(&self.text(h.name(), 16, false));
+            s.add_child(&self.balken(g.max(0) as f32 / 5., 92., 10., if g < 0 { SCHLECHT } else { WEISS }));
+            let was = match g {
+                ..0 => "Beleidigt. Hilf beim nächsten Mal.",
+                0 => "Kennt uns kaum",
+                _ if g >= SCHUETZT => "Schickt Familien und hält seine Räuber daheim",
+                _ if g >= SCHICKT => "Schickt uns Familien",
+                _ => "Grüßt schon",
+            };
+            self.sag(&s.clone().upcast(), &format!("{}: {g} von 5. {was}", h.name()));
+            z.add_child(&s);
+        }
+        t.add_child(&z);
+        if let Some(a) = &welt.herren.auftrag {
+            let mut z = self.zeile(8);
+            let (ordner, name) = match a.ziel {
+                Ziel::Waren(w, _) => ("ware", schluessel(w.name())),
+                Ziel::Fest => ("knopf", "fest".into()),
+                Ziel::Lager(_) => ("knopf", "wache".into()),
+                Ziel::Burg(_) => ("bau", "burg".into()),
+            };
+            z.add_child(&self.bild(bild(ordner, &name), 38., &texte::herrenwunsch(welt, a)));
+            if let Ziel::Waren(_, n) = a.ziel {
+                z.add_child(&self.balken(a.gebracht as f32 / n as f32, 90., 12., WEISS));
+                z.add_child(&self.zahl(&format!("{}/{n}", a.gebracht), 17, false, "So viel liegt schon vor der Burg"));
+            } else {
+                z.add_child(&self.text(a.herr.name(), 17, false));
+            }
+            z.add_child(&self.luft());
+            z.add_child(&self.bild(bild("lage", "wartet"), 26., "So lange haben wir Zeit"));
+            z.add_child(&self.zahl(&texte::in_tagen(a.bis.saturating_sub(welt.tag())), 17, false, "So lange haben wir Zeit"));
+            z.add_child(&self.bild(bild("ware", "taler"), 26., "Taler"));
+            z.add_child(&self.text(&format!("+{}", a.taler), 17, false));
+            t.add_child(&self.streifen(&z, false));
+        }
+        t
     }
     /// What was whispered, and what one can do about it at once.
     fn klatsch(&self, welt: &Welt, g: &regeln::nacht::Geruecht) -> Gd<PanelContainer> {

@@ -235,6 +235,23 @@ fn soll(welt: &Welt) -> Vec<(u64, Soll)> {
         }
         um(8, Zier::Beutehaufen, 4.7, 4.4);
     }
+    // Whoever thinks well of us hangs his pennants before our gate.
+    let burg = &welt.bauten[0];
+    let l = burg.art.plan().mass[1] / 2.;
+    for (k, x) in [-11.5f32, 11.5, -15.].into_iter().enumerate().filter(|(k, _)| welt.herren.gunst[*k] > 0) {
+        let o = burg.welt([x, l + 3.]);
+        if welt.karte_frei(o) {
+            her(8 << 40 | k as u64, Was::Zier(Zier::Marktfaehnchen), k as u64, o, burg.dreh + 0.3 * k as f32, 6., 1.);
+        }
+    }
+    if let Some(f) = &welt.feuer {
+        use regeln::nachtleben::{STAEMME, STAMMKREIS};
+        her(7 << 40, Was::Zier(Zier::Lagerfeuer), 0, f.ort, 0., 6., 1.);
+        for (k, w) in STAEMME.into_iter().enumerate() {
+            let o = [f.ort[0] + STAMMKREIS * w.sin(), f.ort[1] + STAMMKREIS * w.cos()];
+            her(7 << 40 | (1 + k as u64), Was::Zier(Zier::Sitzstamm), k as u64, o, w + std::f32::consts::PI, 5., 1.);
+        }
+    }
     v
 }
 impl Aufbauten {

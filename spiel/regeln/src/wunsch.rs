@@ -129,6 +129,15 @@ impl Welt {
             Some(Rang::Dorf) => vec![b("leute", leute, 40.), b("froh", self.frohe(), 0.5)],
             Some(Rang::Marktflecken) => vec![b("leute", leute, 60.), b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.)],
             Some(Rang::Stadt) => vec![b("leute", leute, 120.), b("froh", self.frohe(), 0.75)],
+            None if self.geschichte.frei == 0 => {
+                let eigen = |g: &&crate::land::Gebiet| g.eigen;
+                vec![
+                    b("leute", leute, crate::herren::LEUTE_FREI),
+                    b("burg", self.bauten[0].stufe as f32, Art::BURG.len() as f32),
+                    b("land", self.land.gebiete.iter().filter(eigen).count() as f32, self.land.gebiete.len() as f32),
+                    b("ansehen", self.ansehen().max(0) as f32, crate::herren::GUNST_FREI as f32),
+                ]
+            }
             _ => vec![],
         }
     }
@@ -158,6 +167,9 @@ impl Welt {
                 let ort = self.bauten[0].tuer();
                 self.melde(Was::Rang(r), ort);
             }
+        }
+        if h == 17 {
+            self.freie_stadt();
         }
         if h == 19 {
             self.anliegen();

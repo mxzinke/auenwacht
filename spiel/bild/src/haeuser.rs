@@ -683,6 +683,9 @@ impl Waren {
         for d in &welt.dinge {
             (d.id, d.menge).hash(&mut h);
         }
+        // What lies ready for a lord grows before the castle.
+        let auftrag = welt.herren.auftrag.as_ref().and_then(|a| if let regeln::herren::Ziel::Waren(w, _) = a.ziel { Some((a.ort, w, a.gebracht as usize)) } else { None });
+        auftrag.map(|a| a.2).hash(&mut h);
         let neu = h.finish();
         if neu == self.stand {
             return;
@@ -756,6 +759,16 @@ impl Waren {
             for i in 0..(d.menge as usize).min(6) {
                 let q = in_reihe(d.ware, i);
                 orte[d.ware as usize].push((lage(d.ort, welt.land.y(d.ort), d.dreh) * q, true));
+            }
+        }
+        if let Some((ort, w, n)) = auftrag {
+            let dreh = welt.bauten[0].dreh;
+            for k in 0..n.div_ceil(6) {
+                let x = (k as f32 % 3. - 1.) * 1.5;
+                let o = [ort[0] + x * dreh.cos() - (k / 3) as f32 * 1.4 * dreh.sin(), ort[1] - x * dreh.sin() - (k / 3) as f32 * 1.4 * dreh.cos()];
+                for i in 0..(n - 6 * k).min(6) {
+                    orte[w as usize].push((lage(o, welt.land.y(o), dreh) * in_reihe(w, i), true));
+                }
             }
         }
         for (mm, o) in self.haufen.iter_mut().zip(&orte) {

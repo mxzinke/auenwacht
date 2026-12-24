@@ -128,6 +128,10 @@ pub enum Was {
     /// The lord next door pays back.
     Gegengabe(i32),
     Gesund(String),
+    /// What became of the promise to a lord.
+    Auftrag(crate::herren::Herr, i32),
+    /// Nothing above us but the sky and the emperor.
+    Frei,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Tod {
@@ -229,6 +233,18 @@ pub struct Welt {
     /// Who asks for the newest trade at the gate, and will work there.
     #[serde(default)]
     pub meister: Vec<crate::wunsch::Meister>,
+    /// Stories at the fire, and what the night has promised the morning.
+    #[serde(default)]
+    pub feuer: Option<crate::nachtleben::Feuer>,
+    #[serde(default)]
+    pub schwung: Option<(crate::nachtleben::Schwung, u32)>,
+    /// Who sleeps longer, and on which day.
+    #[serde(default)]
+    pub(crate) verschlafen: Vec<(u32, u32)>,
+    #[serde(default)]
+    pub(crate) nachtposten: Vec<u32>,
+    #[serde(default)]
+    pub herren: crate::herren::Herren,
     #[serde(default)]
     pub(crate) abbrueche: Vec<crate::abbruch::Abbruch>,
     /// The site the player wants first.
@@ -267,6 +283,9 @@ pub struct Geschichte {
     /// How often somebody has bought at one of our own stalls.
     #[serde(default)]
     pub marktkauf: u32,
+    /// The day the town got its letter, counted from one.
+    #[serde(default)]
+    pub frei: u32,
 }
 pub const NAMEN_M: [&str; 40] = [
     "Konrad",
@@ -442,7 +461,12 @@ impl Welt {
             gefuehrt: true,
             geschichte: Geschichte::default(),
             meister: vec![],
+            feuer: None,
+            schwung: None,
+            verschlafen: vec![],
+            nachtposten: vec![],
             abbrueche: vec![],
+            herren: Default::default(),
             zuerst: None,
             naechste: 0,
             karte: Karte::default(),
@@ -942,6 +966,7 @@ impl Welt {
             self.fertige_melden();
             self.ausliefern();
             self.vorfall_sekunde();
+            self.herren_sekunde();
             self.mehl_im_freien();
         }
         if jetzt.1 as u32 != vorher.1 as u32 {
@@ -967,6 +992,8 @@ impl Welt {
         self.markt_stunde(h);
         self.gefahr_stunde();
         self.nacht_stunde(h);
+        self.nachtleben_stunde(h);
+        self.herren_stunde(h);
     }
     fn fertige_melden(&mut self) {
         let mut weg = vec![];

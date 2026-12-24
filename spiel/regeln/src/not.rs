@@ -527,7 +527,8 @@ impl Welt {
             return 0;
         }
         let froh = self.frohe();
-        self.leere_haeuser().min(1 + (froh > 0.5) as usize + (froh > 0.75) as usize + self.bauten.iter().filter(|b| b.art == Gaestekammer && b.fertig()).count().min(1))
+        // Whoever has a good word from the neighbours comes besides.
+        self.leere_haeuser().min(1 + self.herren.siedler.min(2) as usize + (froh > 0.5) as usize + (froh > 0.75) as usize + self.bauten.iter().filter(|b| b.art == Gaestekammer && b.fertig()).count().min(1))
     }
     /// Newcomers arrive together within two metres of the road. Spread the
     /// searches over the preceding ticks. Each walker still starts precisely
@@ -544,6 +545,7 @@ impl Welt {
     pub(crate) fn zuzug(&mut self) {
         let n = self.platz_fuer_zuzug();
         let von = self.eingang();
+        self.herren.siedler = self.herren.siedler.saturating_sub(n as u32);
         for _ in 0..n {
             let k = 3 + self.zufall.unter(3);
             let id = self.familie(k, None, Some(von));

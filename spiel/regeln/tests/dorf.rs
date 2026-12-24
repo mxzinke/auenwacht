@@ -236,6 +236,8 @@ fn korn_auf_pump() {
 #[test]
 fn handel_geht_durch_haende() {
     let mut w = Welt::neu(7);
+    // No story pays in between.
+    w.ohne_vorfaelle = true;
     w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
     w.zeit = (11. * TAG + 0.28 * TAG) as f64;
     while !w.haendler.iter().any(|h| h.da && h.gast == markt::Gast::Salzfuhrmann) {

@@ -943,10 +943,13 @@ impl Welt {
         if wache && (h < 11. || self.bedroht(m.ort, 14.).is_some()) && self.wach_plan(m, &mut p) {
             return p;
         }
+        if self.fruehschicht(m, &mut p) {
+            return p;
+        }
         let laune = (m.id % 7) as f32 * 0.09;
         // Spread the same half hour over individual ticks instead of seven groups.
         let aufbruch = (m.id.wrapping_mul(37) % 244) as f32 * crate::SCHRITT * 24. / crate::TAG;
-        let morgens = auf.max(5.6) + aufbruch - if m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| matches!(b.art, Backstube | Fischer)) { 1. } else { 0. };
+        let morgens = auf.max(5.6) + aufbruch - if m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| matches!(b.art, Backstube | Fischer)) { 1. } else { 0. } + self.weckzeit(m);
         // Whoever sits at the tavern stays a little longer.
         let zecht = m.wer != Wer::Kind
             && (21. ..crate::not::SPERRSTUNDE).contains(&h)
@@ -979,6 +982,9 @@ impl Welt {
             if wache && self.wach_plan(m, &mut p) {
                 return p;
             }
+        }
+        if self.am_feuer(m, nacht, &mut p) {
+            return p;
         }
         if nacht {
             self.heimwaerts(m, &mut p);
@@ -1020,6 +1026,9 @@ impl Welt {
             if self.arbeitszeit() && self.helfen(m, &mut p) {
                 return p;
             }
+        }
+        if frei && h < 12. && self.bauschwung() && self.bauhilfe(m, &mut p) {
+            return p;
         }
         // A last load and the last nails before supper, even at dusk.
         if frei && (17. ..18.9).contains(&h) && !self.arbeitszeit() && self.bauhilfe(m, &mut p) {
@@ -1079,7 +1088,7 @@ impl Welt {
         false
     }
     /// A day at the own workplace.
-    fn werktag(&mut self, m: &mut Mensch, b: &Bau, p: &mut Plan) -> bool {
+    pub(crate) fn werktag(&mut self, m: &mut Mensch, b: &Bau, p: &mut Plan) -> bool {
         let id = b.id;
         // A new tool when the old one is done.
         if b.geschirr <= 0. {
@@ -1363,7 +1372,7 @@ impl Welt {
         baum.is_some_and(|i| self.faelle(m, i, 60., p))
     }
     fn helfen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
-        if self.vorfall_traegt(p) || self.stand_fuellen(p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) || self.markt_plan(m, p) {
+        if self.vorfall_traegt(p) || self.auftrag_traegt(p) || self.stand_fuellen(p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) || self.markt_plan(m, p) {
             return true;
         }
         // Garden work in its season.

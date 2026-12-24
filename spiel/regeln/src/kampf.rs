@@ -86,6 +86,7 @@ impl Welt {
         let v = self.verlockung();
         let gefahr = (v / 400.).min(0.8) * (ruhe as f32 / 8.).min(1.) / (1. + wachen * 0.15 + 0.2 * self.bauten[0].stufe as f32);
         (ruhe >= 3 && self.zufall.zahl() < gefahr).then(|| (2. + v / 160.).min(3. + 0.75 * wachen + 1.).min(10.) as u16)
+            .map(|n| n.saturating_sub(self.beschuetzt()).max(2))
     }
     /// Robbers at a chosen place, for trying out a fight.
     pub fn ueberfall(&mut self, ort: Ort, n: u16) {

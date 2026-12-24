@@ -995,8 +995,9 @@ impl Spiel {
                     use regeln::vorfall::Sache as S;
                     let (was, laut) = match was {
                         S::Fremder(_) | S::Nachbar => ("dog", 0.4),
+                        S::Herold => ("rider", 0.5),
                         S::Fund => ("coins", 0.45),
-                        S::Hochzeit | S::Wette => ("hurray", 0.4),
+                        S::Hochzeit | S::Wette | S::Lagerfeuer => ("hurray", 0.4),
                         _ => ("bellSmall", 0.5),
                     };
                     t.ton.klick(was, laut);
@@ -1004,9 +1005,10 @@ impl Spiel {
                 Was::Bitte(_) => t.ton.klick("knock", 0.5),
                 Was::Zuzug(..) => t.ton.klick("wheel", 0.5),
                 Was::Fertig(_) => t.ton.bei("hurray", p, 0.35),
-                Was::Rang(_) => t.ton.klick("cheer", 0.7),
+                Was::Rang(_) | Was::Frei => t.ton.klick("cheer", 0.7),
                 Was::Raeuber(_) => t.ton.klick("horn", 0.8),
                 Was::Haendler(_) => t.ton.klick("rider", 0.5),
+                Was::Auftrag(_, 1) => t.ton.klick("cheer", 0.5),
                 Was::Verkauf(..) => t.ton.bei("coins", p, 0.6),
                 Was::Tot(..) => t.ton.klick("bell", 0.6),
                 Was::Erwischt(..) => t.ton.bei("alarmdog", p, 1.),
@@ -1741,6 +1743,14 @@ impl Spiel {
                     "nickerchen" => S::Nickerchen,
                     "schlafwandler" => S::Schlafwandler,
                     "nachtsuche" => S::Nachtsuche,
+                    "feuer" => S::Lagerfeuer,
+                    "plan" => S::Morgenplan,
+                    "wache" => S::Nachtwache,
+                    "saenger" => S::Zecher,
+                    "raschelt" => S::Raschelt,
+                    "frueh" => S::Fruehauf,
+                    "hahn" => S::Hahn,
+                    "herold" => S::Herold,
                     "bader" => S::Fremder(F::Bader),
                     "soldat" => S::Fremder(F::Soldat),
                     "pilger" => S::Fremder(F::Pilger),
@@ -1748,7 +1758,7 @@ impl Spiel {
                     _ => S::Fremder(F::Spielmann),
                 };
                 self.welt.vorfall = None;
-                let geht = self.welt.beginne(was);
+                let geht = if was == S::Herold { self.welt.herold() } else { self.welt.beginne(was) };
                 godot_print!("SPUR Geschichte {was:?} {geht}");
                 for _ in 0..4000 {
                     if self.welt.vorfall_offen().is_some() || self.welt.vorfall.is_none() {
