@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,specular_disabled,diffuse_lambert_wrap, alpha_to_coverage;
 #include "wiese.gdshaderinc"
+// Who walks near the camera, two places to a column.
+global uniform mat4 gaenger;
+global uniform mat4 gaenger2;
 uniform sampler2D wege : repeat_disable,filter_linear;
 uniform sampler2D grund : repeat_disable,filter_linear;
 uniform sampler2D strassen : repeat_disable,filter_linear;
@@ -12,6 +15,12 @@ varying flat int art;
 varying float reif;
 varying flat float rispe;
 varying flat float kohl;
+// Twigs give way to a body and close behind it.
+vec2 weicht(vec2 p,vec2 wer){
+    vec2 d=p-wer;
+    float l=length(d);
+    return l<.80 ? d/max(l,.05)*(.80-l) : vec2(0.);
+}
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     vec2 p=fuss.xz/256.+.5;
@@ -50,6 +59,12 @@ void vertex(){
             k*=1.-.45*g.g;
             if (nr>=10.) k*=smoothstep(.0,.10,jahresgang)*(1.-smoothstep(.60,.72,jahresgang));
         }
+    }
+    if (art==3) {
+        vec2 weg2=vec2(0.);
+        for (int i=0;i<4;i++) weg2+=weicht(VERTEX.xz,gaenger[i].xy)+weicht(VERTEX.xz,gaenger[i].zw)+weicht(VERTEX.xz,gaenger2[i].xy)+weicht(VERTEX.xz,gaenger2[i].zw);
+        VERTEX.xz+=weg2;
+        VERTEX.y=mix(VERTEX.y,fuss.y,min(.45,length(weg2)*.6));
     }
     vec3 hoch=vec3(0.,1.,0.);
     if (UV2!=vec2(0.)) {

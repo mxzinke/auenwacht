@@ -491,7 +491,8 @@ impl Kraut {
             }
         }
         let (art, wuchs, schritt) = match f.art {
-            Belag::Acker { wuchs, reif } => (if reif { KORN } else { JUNGKORN }, wuchs, 0.36),
+            // Until the sowing is done there is nothing but soil.
+            Belag::Acker { wuchs, reif } => (if reif { KORN } else { JUNGKORN }, if reif { wuchs } else { (wuchs - 0.24) / 0.76 }, 0.36),
             Belag::Beet { wuchs } => (KOHL, wuchs, 0.58),
             Belag::Weide => (GRAS, 0.67, 1.24),
             _ => return,
