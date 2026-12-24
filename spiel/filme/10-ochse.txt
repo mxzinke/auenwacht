@@ -1,0 +1,14 @@
+# The ox cart brings firewood home, past the castle
+ohne
+still
+uhr 2 7 2
+lauf 60
+bis Ochse Dorf @ -8 -31 5
+lauf 1
+begleite Ochse_Dorf 0
+blick 0 0 262 13 0.3
+warte 25
+los
+fahrt 6 0 0 282 11 0.26
+warte 160
+ende

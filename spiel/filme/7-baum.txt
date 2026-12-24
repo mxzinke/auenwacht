@@ -1,0 +1,14 @@
+# A tree falls
+ohne
+still
+uhr 2 7 0
+lauf 60
+bis Faellen
+lauf 18.5
+begleite Faellen 0
+blick 0 0 75 11 0.24
+warte 20
+los
+fahrt 8 0 0 90 12 0.24
+warte 240
+ende

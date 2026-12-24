@@ -1,6 +1,8 @@
 //! Plays back mouse work from a file, for tests: one order a line.
 //!   warte N | klick X Y | rechts X Y | zeiger X Y | zieh X Y X2 Y2 | dreh X Y X2 Y2 | rad N X Y
-//!   welt X Z (click on a spot of the valley) | haus NAME | knopf TEXT | bild FILE | tempo V | sage | ende
+//!   welt X Z (click on a spot of the valley) | haus NAME | knopf TEXT | bild FILE | tempo V | ende
+//! For films: film (gliding, visible mouse) | still | ohne | los (the film begins) | fahrt SECONDS X Z TURN DISTANCE TILT [X Z TURN DISTANCE TILT …] | begleite WORD N (_ for a space) | bis WORD [@ X Z RADIUS] | vor SECONDS WORD [@ X Z RADIUS]
+use crate::kamera::Blick;
 use godot::classes::*;
 use godot::global::{MouseButton, MouseButtonMask};
 use godot::prelude::*;
@@ -41,13 +43,7 @@ impl Spur {
         let p = Vector2::new(z(1), z(2));
         match l[0].as_str() {
             "warte" => self.warte = z(1) as i32,
-            "zeiger" if self.film => {
-                let von = self.maus;
-                for k in 1..=24 {
-                    let t = k as f32 / 24.;
-                    self.bewege(von.lerp(p, t * t * (3. - 2. * t)), Vector2::ZERO, MouseButtonMask::default());
-                }
-            }
+            "zeiger" if self.film => self.gleite(p),
             "zeiger" => self.bewege(p, Vector2::ZERO, MouseButtonMask::default()),
             "film" => self.film = true,
             "klick" => self.klick(p, MouseButton::LEFT),
@@ -55,34 +51,48 @@ impl Spur {
             "zieh" | "dreh" => {
                 let (knopf, maske) = if l[0] == "zieh" { (MouseButton::LEFT, MouseButtonMask::LEFT) } else { (MouseButton::RIGHT, MouseButtonMask::RIGHT) };
                 let q = Vector2::new(z(3), z(4));
+                if self.film {
+                    self.gleite(p);
+                }
                 self.bewege(p, Vector2::ZERO, MouseButtonMask::default());
                 self.taste(p, knopf, true);
-                for k in 1..=8 {
-                    self.bewege(p.lerp(q, k as f32 / 8.), (q - p) / 8., maske);
+                let n = if self.film { (p.distance_to(q) / 14.).clamp(12., 60.) as i32 } else { 8 };
+                let weich = |k: i32| p.lerp(q, sanft(k as f32 / n as f32));
+                for k in 1..=n {
+                    self.bewege(weich(k), weich(k) - weich(k - 1), maske);
                 }
                 self.taste(q, knopf, false);
             }
             "rad" => {
                 let q = Vector2::new(z(2), z(3));
+                if self.film {
+                    self.gleite(q);
+                }
                 self.bewege(q, Vector2::ZERO, MouseButtonMask::default());
                 for _ in 0..z(1).abs() as i32 {
                     let rad = if z(1) > 0. { MouseButton::WHEEL_UP } else { MouseButton::WHEEL_DOWN };
                     self.taste(q, rad, true);
                     self.taste(q, rad, false);
+                    for _ in 0..if self.film { 3 } else { 0 } {
+                        self.bewege(q, Vector2::ZERO, MouseButtonMask::default());
+                    }
                 }
             }
             _ => return Some(l),
         }
         None
     }
+    /// The hand takes its way and rests a moment before it does something.
+    fn gleite(&mut self, p: Vector2) {
+        let von = self.maus;
+        let n = (von.distance_to(p) / 26.).clamp(4., 26.) as i32;
+        for k in 1..=n + 5 {
+            self.bewege(von.lerp(p, sanft((k as f32 / n as f32).min(1.))), Vector2::ZERO, MouseButtonMask::default());
+        }
+    }
     pub fn klick(&mut self, p: Vector2, b: MouseButton) {
         if self.film {
-            let von = self.maus;
-            let n = (von.distance_to(p) / 26.).clamp(4., 26.) as i32;
-            for k in 1..=n + 5 {
-                let t = (k as f32 / n as f32).min(1.);
-                self.bewege(von.lerp(p, t * t * (3. - 2. * t)), Vector2::ZERO, MouseButtonMask::default());
-            }
+            self.gleite(p);
         }
         self.bewege(p, Vector2::ZERO, MouseButtonMask::default());
         self.bewege(p, Vector2::ZERO, MouseButtonMask::default());
@@ -105,6 +115,35 @@ impl Spur {
         e.set_pressed(an);
         e.set_factor(1.);
         self.ereignisse.push_back(e.upcast());
+    }
+}
+fn sanft(t: f32) -> f32 {
+    t * t * (3. - 2. * t)
+}
+/// A flight of the camera through several views, soft at both ends and round in between.
+pub struct Flug {
+    pub punkte: Vec<Blick>,
+    pub um: f32,
+    pub dauer: f32,
+}
+impl Flug {
+    /// Moves on and says where the eye is now.
+    pub fn weiter(&mut self, dt: f32) -> Blick {
+        self.um = (self.um + dt / self.dauer).min(1.);
+        // Constant speed but for the first and the last fifth.
+        let (t, r) = (self.um, 0.2);
+        let weg = |t: f32| if t < r { t * t / (2. * r) } else { t - r / 2. };
+        let k = if t > 1. - r { 1. - weg(1. - t) / (1. - r) } else { weg(t) / (1. - r) };
+        let n = self.punkte.len() - 1;
+        let i = ((k * n as f32) as usize).min(n - 1);
+        let t = k * n as f32 - i as f32;
+        let p = |j: isize| self.punkte[(i as isize + j).clamp(0, n as isize) as usize];
+        let (a, b, c, d) = (p(-1), p(0), p(1), p(2));
+        let m = |f: fn(&Blick) -> f32| {
+            let (a, b, c, d) = (f(&a), f(&b), f(&c), f(&d));
+            b + 0.5 * t * (c - a + t * (2. * a - 5. * b + 4. * c - d + t * (3. * (b - c) + d - a)))
+        };
+        Blick { x: m(|b| b.x), z: m(|b| b.z), weit: m(|b| b.weit), dreh: m(|b| b.dreh), neig: m(|b| b.neig) }
     }
 }
 /// The middle of the button whose text or hint starts with these words.
