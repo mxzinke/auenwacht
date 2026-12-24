@@ -97,6 +97,7 @@ func zeigen(titel: String) -> void:
   if "tragen_eimer" in name: groesse=2.24
   if "anstossen" in name and gegner: groesse=2.41
   if "strecken" in name: groesse*=1.17
+  if "umarmen" in name and gegner: groesse=2.49
   if "kind_an_hand" in name and gegner: groesse=2.42
   if "jubeln" in name: groesse*=1.13
   if "winken" in name or "tanzen" in name: groesse*=1.08
@@ -142,7 +143,16 @@ func zeigen(titel: String) -> void:
       achse.position.x = (.44 if seite else -.44)*groesse
       if seite: achse.position.x -= {"katze":-.075,"ochse":.316,"schwein":.112,"schaf":.11,"reh":.181}.get(art,0.)
     else: platz(achse,name,seite,{"mann":1.0,"frau":.89,"kind":.665}[art])
-    if gegner=="kind":
+    if gegner=="kind" and "umarmen" in name:
+      achse.rotation.y=PI/2 if seite else -.37
+      achse.position.x=(.44 if seite else -.44)*groesse
+      for q in [1,-1]:
+        var ort:=Node3D.new()
+        achse.add_child(ort)
+        ort.position.z=-q*.265
+        ort.rotation.y=PI if q<0 else 0
+        varianten.append(figur(ort,ziel if q>0 else "kind0_0",name if q>0 else "kind_umarmen",false))
+    elif gegner=="kind":
       if seite: achse.rotation.y=1.09
       for q in [1,-1]:
         var ort:=Node3D.new()

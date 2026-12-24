@@ -36,7 +36,7 @@ import json,sys
 name,n = sys.argv[1],int(sys.argv[2])
 name=name.split("_mit_")[0]
 quelle="clips" if name.split("_")[0] in ("mann","frau","kind") else "tiere"
-clip = json.load(open("../../godot/leute/"+quelle+".json"))['clips'][name]
+clip = json.load(open("ausgabe/daten/"+quelle+".json"))['clips'][name]
 indizes = [int(i*n/10) for i in range(10)]
 if not clip['schleife']:
     indizes[-1] = n-1

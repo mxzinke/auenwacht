@@ -5,6 +5,7 @@ from math import cos, pi, sin, tau
 import numpy as np
 
 from alltag import ALLTAG, leben
+from anliegen import ANLIEGEN, anliegen
 from arbeit import ARBEIT, arbeit
 from bau import DACH, LEITER, bauen
 from dieb import DIEB, dieb
@@ -13,6 +14,7 @@ from kampf import KAMPF, gefecht, sturz
 
 NEU = {
     **ALLTAG,
+    **ANLIEGEN,
     **LEITER,
     **DIEB,
     **DACH,
@@ -50,6 +52,8 @@ NEU = {
 }
 
 AUCH_KIND = {
+    "weinen",
+    "umarmen",
     "kind_an_hand",
     "strecken",
     "hinsetzen",
@@ -69,6 +73,10 @@ AUCH_KIND = {
     "fangen",
 }
 EINMAL = KAMPF - {"kampf_stehen"} | {
+    "verbeugen",
+    "staunen",
+    "aufschrecken",
+    "umarmen",
     "fang",
     "erwischt",
     "lachen",
@@ -95,6 +103,8 @@ class Folge:
         def hand(s, x, y, z, r=None):
             self.hand[s] = (np.array([x, y, z]), r)
 
+        if name in ANLIEGEN:
+            return anliegen(self, name, t, u, m, hand)
         if name in DIEB:
             dieb(self, name, t, u, hand)
             return

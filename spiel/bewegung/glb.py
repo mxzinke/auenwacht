@@ -114,10 +114,13 @@ class Figur:
                 "schindel",
                 "beute",
                 "ladung",
+                "hut",
             ]
             self.namen.extend(zusatz)
             self.vater = np.r_[self.vater, np.zeros(len(zusatz), dtype=int)]
             alt = np.vstack([alt, np.zeros((len(zusatz), 3))])
+            self.vater[39] = 6
+            alt[39] = alt[6]
         mass = np.full_like(alt, 2.0)
         # Shorter legs, narrower shoulders and proportionally larger cranium.
         if art == "kind":
@@ -222,6 +225,14 @@ class Figur:
                 ids, index = np.unique(auswahl.ravel(), return_inverse=True)
                 j = gelenk[ids]
                 pos = (w[ids, :, None] * ((p[ids, None] - alt[j]) * mass[j] + self.ort[j])).sum(axis=1)
+                if art != "kind":
+                    teile = [
+                        daten["parts"].index(t)
+                        for t in tracht["teile"]
+                        if t in ("cap", "felt", "straw", "hood", "veil", "kerchief", "coif")
+                    ]
+                    rand = np.isin(teil[ids], teile)
+                    j[rand[:, None] & (j == 6)] = 39
                 if art == "mann":
                     # Let the padded hem follow the leading thigh in a lunge.
                     rock = np.isin(teil[ids], [22, 23, 20]) & (pos[:, 1] < 0.955)

@@ -54,7 +54,7 @@ def anschluss(f, name):
     if name in ("huepfen", "fangen") and f.art != "kind":
         return
     dauer, tempo, *last = CLIPS[name]
-    if tempo and name != "kind_an_hand" and name not in LEITER:
+    if tempo and name not in ("kind_an_hand", "schlafwandeln") and name not in LEITER:
         dauer = round(dauer * {"mann": 1.0, "frau": 0.96, "kind": 0.83}[f.art], 3)
         tempo = round(tempo * {"mann": 1.0, "frau": 0.88, "kind": 0.76}[f.art], 4)
     geraet, hand = last[:2] if last else ("", "")
@@ -335,6 +335,12 @@ class Pose:
                 breit, versatz = folge.stand
                 self.r[0] = rx(folge.fall)
                 self.p[0] = np.array([0, y, z]) * m - self.r[0] @ (np.array([0, y, z]) * m)
+            elif name == "schlafwandeln":
+                x += 0.029 * sin(a - 0.31)
+                neige = 0.099 * sin(a - 0.69)
+                dreh = 0.117 * cos(a)
+                beuge = 0.137 + 0.026 * sin(2 * a)
+                nick = 0.359 + 0.094 * cos(a - 0.16)
             elif name == "schieben":
                 beuge, dreh, nick = 0.215 + 0.012 * sin(2 * a), 0.046 * cos(a), 0.21
             elif name == "tragen_eimer":
@@ -349,6 +355,11 @@ class Pose:
             self.fk(i, ry((dreh - huefte) / 3) @ rx(beuge / 3) @ rz((neige - roll) / 3))
         for i in [5, 6]:
             self.fk(i, rx((nick - beuge) / 2) @ ry((blick - dreh) / 2) @ rz(-neige * 0.36))
+        if f.art != "kind":
+            self.fk(39)
+            if name == "verbeugen":
+                self.r[39] = self.r[6] @ rx(-0.17 * folge.krempe)
+                self.p[39] += self.r[6] @ [0.0, 0.028 * folge.krempe, 0.012 * folge.krempe]
         schuhe = {}
         if schritt:
             # The hip must be low enough even at the end of double support.
@@ -388,6 +399,9 @@ class Pose:
                     ziel = self.p[0] + self.r[0] @ (ort * X * m + Y * (0.132 + 0.058 * s) * m - Z * 0.077 * m)
                     r = self.r[0] @ rz(-s * 0.37) @ rx(0.44)
             pol = self.r[0] @ np.array([s * (0.55 if breit > 0.2 else 0.13), 0.0, 1.0])
+            if name in ("weinen", "nickerchen", "aufschrecken"):
+                _, dy, dz = ziel - self.p[b]
+                pol = np.array([0.032 * s, max(0.0, dz), max(0.05, -dy)])
             if name in LEITER:
                 ziel, r = schuh(name, u, s, f)
                 pol = np.array([s * 1.12, -0.16, 1.0])
@@ -421,6 +435,12 @@ class Pose:
             elif sitzen:
                 vorn = 0.84
                 hinten = min(hinten, -0.28 * (1 - y))
+            if name in ("weinen", "nickerchen", "aufschrecken"):
+                unten = weich((0.712 - y) / 0.42)
+                vorn += (1.68 - vorn) * unten
+                hinten += (1.38 - hinten) * unten
+        if name == "weinen" and f.art == "kind":
+            vorn, hinten = 1.04, -0.24
         if name in DACH:
             vorn, hinten = -0.55, -0.56
         self.fk(29, rx(-vorn - (0.08 if sitzen else 0)))
@@ -561,6 +581,10 @@ class Pose:
             if folge and s in folge.hand:
                 ziel, r = folge.hand[s]
             ziel = self.p[0] + self.r[0] @ (ziel * m)
+            if folge and s in getattr(folge, "gesicht", {}):
+                anteil, punkt = folge.gesicht[s]
+                ziel = ziel * (1 - anteil) + (self.p[6] + self.r[6] @ (np.array(punkt) * m)) * anteil
+                ziel += np.array([s * 0.128, 0.0, 0.27]) * sin(pi * anteil) * m
             self.arm(b, s, ziel, r, clip)
         if name in ARBEIT:
             anbau(self, clip, folge, name, t, u)
@@ -669,6 +693,8 @@ class Pose:
             pol = self.r[0] @ np.array([s * 0.37, -0.49, -1.0])
             if self.name in NEU:
                 pol = self.r[0] @ np.array([s * 0.87, -0.86, -0.55])
+            if self.name in ("suchen", "aufschrecken", "nickerchen"):
+                pol = self.r[4] @ np.array([s * 1.26, -0.77, -0.32])
             if self.name.startswith("sturz"):
                 pol = self.r[0] @ np.array([s * 1.17, -1.23, -0.17])
             if self.name in ("essen", "reden", "frieren", "spielen", "angeln", "rennen"):
@@ -742,6 +768,8 @@ def backen(datei, f, name, clip):
         zeiten = np.sort(np.r_[zeiten, 0.35 + FLUG])
     bilder = [Pose(f, name, clip, t) for t in zeiten]
     verschieben = [0, 1, 29, 30] if f.art == "frau" else [0, 1]
+    if f.art != "kind":
+        verschieben.append(39)
     if name in TRAGEN:
         verschieben.append(38)
     if name in ARBEIT:

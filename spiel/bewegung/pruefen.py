@@ -7,6 +7,7 @@ from math import degrees
 import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
+from anliegen import ABSTAND
 from bau import DACH, HOLM, LEITER, NORMAL
 from folgen import Folge
 from geraete import LOECHER, Werk, ausruestung
@@ -57,6 +58,7 @@ def pruefen(pfad, infos, figuren, griff=None):
     ergebnis = {}
     treffer = {}
     paar = {}
+    umarmung = {}
     dieb = {}
     assert set(infos) == {a["name"] for a in d["animations"]}
     for a in d["animations"]:
@@ -140,6 +142,8 @@ def pruefen(pfad, infos, figuren, griff=None):
                     ]
                     fuss = max(fuss, laenge(x).max())
         elif tat in (
+            "umarmen",
+            "aufschrecken",
             "aufstehen",
             "hinsetzen",
             "tanzen",
@@ -168,6 +172,15 @@ def pruefen(pfad, infos, figuren, griff=None):
                 fuss = max(fuss, laenge(p[stand, i] - [s * 0.104, f.sohle, s * 0.211]).max())
         elif tat not in ("liegen", "spielen"):
             fuss = max(laenge(p[:, i] - p[0, i]).max() for i in [23, 27])
+        if tat == "umarmen":
+            fest = (t >= 1.12) & (t <= 2.19)
+            if art == "kind":
+                # Local points on the child's back, transformed into the adult's frame.
+                umarmung[art] = np.array(
+                    [p[fest, 4] + r[fest, 4] @ x for x in ([0.047, 0.033, -0.076], [-0.041, 0.138, -0.062])]
+                ) * [-1, 1, -1] + [0, 0, ABSTAND]
+            else:
+                umarmung[art] = np.array([p[fest, j] + r[fest, j] @ griff(f, j)[0] for j in (17, 10)])
         if tat == "kind_an_hand":
             j = 17 if art == "kind" else 10
             paar[art] = p[:, j] + r[:, j] @ griff(f, j)[0]
@@ -339,6 +352,11 @@ def pruefen(pfad, infos, figuren, griff=None):
             if ziel in dieb:
                 for a, vergleich in zip(dieb["erwischt"], dieb[ziel]):
                     assert np.allclose(a[index, :31], vergleich[0, :31], atol=1e-5)
+    if umarmung:
+        for art in ("mann", "frau"):
+            abstand = laenge(umarmung[art] - umarmung["kind"]).max()
+            print(art, "Umarmung, Hände am Rücken [mm]", round(1000 * abstand, 2))
+            assert abstand < 0.02
     if paar:
         for art in ("mann", "frau"):
             abstand = laenge(paar[art] - paar["kind"] - [0.585, 0, 0]).max()

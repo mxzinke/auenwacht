@@ -1,0 +1,161 @@
+"""Small encounters. Local targets in body heights, pair spacing in metres."""
+
+from math import cos, pi, sin, tau
+
+import numpy as np
+
+from gelenke import kurve, weich
+
+ANLIEGEN = {
+    "verbeugen": (2.4, 0),
+    "suchen": (4.38, 0),
+    "weinen": (3.17, 0),
+    "schlafwandeln": (1.51, 0.6),
+    "umarmen": (3, 0),
+    "nickerchen": (5.62, 0),
+    "aufschrecken": (1.2, 0),
+    "staunen": (2.5, 0),
+}
+ABSTAND = 0.53
+
+
+def fenster(u, a, b, c, d):
+    return weich((u - a) / (b - a)) * weich((d - u) / (d - c))
+
+
+def anliegen(f, name, t, u, m, hand):
+    a = tau * u
+    x, y, z = 0.018 * sin(a), 0.903 + 0.006 * sin(2 * a), 0
+    huefte, roll, beuge, dreh, neige = 0, 0.021 * sin(a), 0.06, -0.07 * sin(a), 0
+    blick, nick = 0.1 * cos(a), 0.09
+    f.krempe = 0.0
+    if name == "verbeugen":
+        griff = fenster(u, 0, 0.219, 0.764, 1)
+        f.krempe = fenster(u, 0.214, 0.31, 0.663, 0.766)
+        tief = kurve(u, (0, 0), (0.21, 0.045), (0.465, 1), (0.572, 0.951), (0.864, 0))
+        y -= 0.084 * tief
+        z = -0.08 * tief
+        beuge = 0.055 + 0.76 * tief
+        nick = 0.067 + 0.92 * tief + 0.135 * f.krempe
+        blick = 0.055 - 0.25 * tief
+        dreh = 0.12 * griff
+        f.gesicht = {-1: (griff, (-0.098, 0.044 + 0.032 * f.krempe, 0.158))}
+        hand(1, 0.24 - 0.182 * tief, 0.84 + 0.034 * tief, 0.096 + 0.244 * tief)
+    elif name == "suchen":
+        fern = fenster(u, 0, 0.118, 0.537, 0.668)
+        ruf = fenster(u, 0.552, 0.694, 0.871, 1)
+        seite = kurve(u, (0, 0), (0.214, -1), (0.276, -0.94), (0.485, 1), (0.68, 0.27), (0.84, 0.126), (1, 0))
+        x = 0.062 * seite
+        beuge = 0.12 + 0.103 * fern - 0.087 * ruf
+        dreh = 0.519 * seite
+        huefte = 0.205 * seite
+        blick = 0.97 * seite
+        nick = 0.059 - 0.18 * ruf + 0.034 * sin(4 * a)
+        f.gesicht = {
+            -1: (fern + ruf, (-0.078, 0.028 * fern - 0.078 * ruf, 0.178)),
+            1: (ruf, (0.089, -0.078, 0.18)),
+        }
+        hand(1, 0.225 + 0.066 * fern, 0.864 + 0.175 * fern, 0.049 + 0.068 * fern)
+    elif name == "schlafwandeln":
+        for s in (-1, 1):
+            hand(
+                s,
+                0.249 * s + 0.074 * sin(a - 0.66),
+                1.146 + s * 0.068 + 0.041 * sin(2 * a + 0.41 * s),
+                0.424 + 0.061 * s * cos(a - 0.77),
+            )
+    elif name == "weinen":
+        atem = sin(2 * a)
+        stoss = fenster(u, 0.018, 0.12, 0.324, 0.423) * (0.5 + 0.5 * cos(8 * a))
+        wischen = fenster(u, 0.404, 0.548, 0.836, 0.961)
+        f.stand = 0.126, 0.037
+        x, y, z = 0.026 * sin(a), 0.189 + 0.019 * stoss, -0.105
+        beuge = 0.384 + 0.114 * stoss - 0.155 * wischen + 0.043 * atem
+        blick = -0.092 + 0.147 * sin(a)
+        nick = 0.821 - 0.34 * wischen + 0.093 * atem + 0.122 * stoss
+        for s in (-1, 1):
+            f.fuss[s][2] = 0.378
+            hand(s, 0.174 * s, 0.496 + 0.026 * stoss, 0.227)
+        f.gesicht = {-1: (wischen, (-0.074 - 0.049 * sin(3 * a), 0.029 + 0.014 * cos(3 * a), 0.159))}
+    elif name == "umarmen":
+        rein = fenster(t, 0, 0.853, 2.4, 3)
+        fest = fenster(t, 0.644, 1.116, 2.19, 2.69)
+        weichheit = sin(a * 2 - 0.48) * fest
+        weit = fenster(t, 0.015, 0.51, 0.904, 1.18) + fenster(t, 2.13, 2.57, 2.66, 2.98)
+        kind = m < 0.8
+        if kind:
+            # Alternate the planted foot over the last two little steps.
+            f.stand = 0.127, 0.008
+            v = weich(t / 0.365)
+            w = weich((t - 0.302) / 0.387)
+            for s, k in ((-1, v), (1, w)):
+                f.fuss[s] = np.array([0, 0.148 * sin(pi * k), -0.608 * (1 - k)])
+            z = -0.608 + 0.287 * v + 0.321 * w + 0.211 * rein
+            y = 0.885 + 0.024 * sin(pi * v) + 0.015 * sin(pi * w) - 0.046 * fest
+            x = 0.125 * rein - 0.047 * sin(pi * v) + 0.023 * sin(pi * w)
+            beuge = 0.164 * rein + 0.043
+            neige = -0.127 * rein
+            blick = -0.508 * fest
+            nick = 0.126 - 0.22 * rein + 0.103 * fest
+        else:
+            f.stand = 0.195, 0.051
+            x = 0.08 * rein + 0.009 * weichheit
+            y = 0.904 - (0.904 - (0.514 if m > 0.95 else 0.566)) * rein - 0.017 * weichheit
+            z = -0.012 * rein
+            beuge = 0.058 + 0.288 * rein + 0.041 * weichheit
+            dreh = -0.15 * rein
+            neige = -0.133 * rein
+            blick = -0.284 * rein
+            nick = 0.52 + 0.236 * rein - 0.461 * fest
+        for s in (-1, 1):
+            offen = np.array([s * (0.244 + 0.215 * weit), 0.87 + 0.28 * weit, 0.09 + 0.186 * weit])
+            if kind:
+                offen += [x, 0, z]
+                ziel = np.array([0.109 * s - 0.027, 0.938 + 0.031 * s, 0.429]) / m
+            else:
+                # Wrists place the palms flat at opposite shoulder blades.
+                if m > 0.95:
+                    ziel = np.array([-0.188, 0.737, 0.373] if s < 0 else [0.033, 0.785, 0.397])
+                else:
+                    ziel = np.array([-0.166, 0.736, 0.388] if s < 0 else [0.012, 0.799, 0.397]) / m
+                ziel[1] += 0.005 * weichheit
+            hand(s, *(offen * (1 - fest) + fest * ziel))
+    elif name in ("nickerchen", "aufschrecken"):
+        wacht = name == "aufschrecken"
+        hoch = weich((u - 0.246) / 0.641) if wacht else 0
+        schreck = fenster(u, 0, 0.129, 0.19, 0.602) if wacht else 0
+        druck = fenster(u, 0.032, 0.361, 0.427, 0.84) if wacht else 0
+        atem = 0 if wacht else sin(a) + 0.21 * sin(2 * a)
+        zuck = 0 if wacht else fenster(u, 0.623, 0.649, 0.66, 0.752)
+        f.stand = 0.141, 0.009
+        x = 0.024 * atem + 0.045 * druck
+        y = 0.131 + 0.778 * hoch + 0.007 * atem + 0.037 * schreck
+        z = -0.134 * (1 - hoch) + 0.28 * druck
+        beuge = -0.121 + 0.186 * hoch + 0.937 * druck + 0.021 * atem + 0.09 * zuck
+        blick = 0.19 + 0.43 * schreck + 0.068 * atem
+        nick = 0.837 - 0.743 * hoch - 0.82 * schreck + 0.039 * atem - 0.17 * zuck
+        neige = 0.04 * atem - 0.11 * schreck
+        for s in (-1, 1):
+            rueck = weich((u - (0.172 if s > 0 else 0.267)) / 0.387) if wacht else 0
+            f.fuss[s] = np.array([0, 0.046 * sin(pi * rueck), (0.551 + 0.026 * s) * (1 - rueck)])
+            hand(
+                s,
+                s * (0.243 + 0.196 * schreck),
+                0.326 + 0.512 * hoch + 0.472 * schreck + 0.019 * atem,
+                0.195 + 0.205 * druck - 0.106 * hoch,
+            )
+    elif name == "staunen":
+        bueckt = fenster(u, 0, 0.283, 0.752, 1)
+        kratzen = fenster(u, 0.116, 0.294, 0.533, 0.69)
+        hin = fenster(u, 0.46, 0.693, 0.869, 1)
+        y -= 0.128 * bueckt
+        z = -0.048 * bueckt
+        beuge = 0.058 + 0.633 * bueckt - 0.21 * kratzen
+        dreh = -0.281 * hin
+        blick = 0.082 - 0.148 * sin(a)
+        nick = 0.133 + 0.812 * bueckt - 0.144 * kratzen
+        f.gesicht = {-1: (kratzen, (-0.136, 0.052 + 0.034 * sin(8 * a), 0.017))}
+        hand(1, 0.263 - 0.169 * hin, 0.883 - 0.341 * hin, 0.154 + 0.532 * hin)
+    f.becken = x, y, z
+    f.rumpf = huefte, roll, beuge, dreh, neige
+    f.kopf = blick, nick

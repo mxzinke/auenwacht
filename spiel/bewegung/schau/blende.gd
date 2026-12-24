@@ -17,6 +17,7 @@ var gesehen := 0
 var start: Vector3
 var sprossenfehler:=0.
 var handweg := 0.
+var haende: Array[int]
 var letzte: Array[Vector3]
 var eng := 10.
 var abstand := 10.
@@ -41,6 +42,7 @@ func messen():
   for typ in ["mann","frau","kind"]:
     art=typ
     s=figur.get_node(art).find_children("*","Skeleton3D",true,false)[0]
+    haende.assign([s.find_bone(art+"_hand_l"),s.find_bone(art+"_hand_r")])
     s.modifier_callback_mode_process=Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
     var m=s.get_node("Standbein")
     if typ!="kind":
@@ -109,7 +111,7 @@ func test(a:String,b:String,phase:float,tempo:=1.):
   sp.advance(0)
   s.advance(dt)
   s.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
-  letzte.assign([s.get_bone_global_pose(10).origin,s.get_bone_global_pose(17).origin])
+  letzte.assign([s.get_bone_global_pose(haende[0]).origin,s.get_bone_global_pose(haende[1]).origin])
   vorher.assign([m.stand[0].origin,m.stand[1].origin])
   sp.play(neu,.28)
   if daten[neu].schleife and daten[neu].tempo==0:
@@ -151,14 +153,14 @@ func lesen():
     schritt=maxf(schritt,Vector2(d.x,d.z).length())
   if von=="schuss" or nach=="schuss":
     for hand in 2:
-      var punkt:=s.get_bone_global_pose(10+hand*7).origin
+      var punkt:=s.get_bone_global_pose(haende[hand]).origin
       handweg=maxf(handweg,letzte[hand].distance_to(punkt))
       letzte[hand]=punkt
   # Sample arm axes from halfway down the upper arm to the wrist.
   var unten:=s.get_bone_global_pose(1).origin
-  var oben:Vector3=(s.get_bone_global_pose(8).origin+s.get_bone_global_pose(15).origin)*.5
+  var oben:Vector3=(s.get_bone_global_pose(haende[0]-2).origin+s.get_bone_global_pose(haende[1]-2).origin)*.5
   var mass:float={"mann":1.,"frau":.89,"kind":.665}[art]
-  for i in [9,16]:
+  for i in [haende[0]-1,haende[1]-1]:
     var a:=s.get_bone_global_pose(i).origin
     var b:=s.get_bone_global_pose(i+1).origin
     var c:=s.get_bone_global_pose(i-1).origin
