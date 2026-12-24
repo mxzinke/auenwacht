@@ -3,6 +3,7 @@
 mod gefecht;
 #[path = "blick.rs"]
 mod blick;
+use crate::standfuss::Standfuss;
 use crate::formen::{lade, sicht};
 use crate::blickfeld::Blickfeld;
 use crate::haeuser::{Haeuser, geraet, warenbild};
@@ -104,6 +105,7 @@ struct Figur {
     /// How far the movement is behind, and whether it must show now, even in a pause.
     offen: f32,
     frisch: bool,
+    fuesse: Gd<Standfuss>,
 }
 /// Somebody between the foot of a ladder and the ridge.
 struct Dachgang {
@@ -138,6 +140,8 @@ struct Tracht {
     winter: bool,
     /// Faded cloth for a household that never bought any.
     arm: bool,
+    /// What is tied to the back: 0 nothing, otherwise a choice of bedding and sack.
+    buendel: u8,
 }
 /// The clothes for near, middle and far, and the plainer shadow of those nearby. Only what the distance asks for
 /// is there for Godot: every piece that moves along costs, seen or not.
@@ -456,6 +460,31 @@ impl Leute {
                 }
             }
         }
+        if t.buendel > 0 {
+            // A sack with the household in it, the bedding rolled across the top.
+            let brust = format!("{}_chest", if m.wer == Wer::Kind { "kind" } else { sorte(m) });
+            let knochen = gestell.find_bone(&brust);
+            if knochen >= 0 {
+                let mut an = BoneAttachment3D::new_alloc();
+                gestell.add_child(&an);
+                an.add_to_group("kleid");
+                an.set_bone_name(&brust);
+                let ruhe = gestell.get_bone_global_rest(knochen);
+                let gross = if m.wer == Wer::Kind { 0.62 } else { 1. };
+                let mitte = Vector3::new(0., ruhe.origin.y, ruhe.origin.z);
+                let quer = Basis::from_axis_angle(Vector3::RIGHT, -0.12);
+                let rolle = ["tuchrolle_rot", "tuchrolle_blau", "tuchrolle_gold"][t.buendel as usize - 1];
+                for (name, ort, mass) in [("mehl", Vector3::new(0., -0.27, -0.25), Vector3::new(1.02, 0.92, 0.72)), (rolle, Vector3::new(0., 0.11, -0.25), Vector3::new(1.12, 1.05, 1.05))] {
+                    let Some(mesh) = geraet(name) else { continue };
+                    let mut stueck = MeshInstance3D::new_alloc();
+                    stueck.set_mesh(&mesh);
+                    let lage = Transform3D::new(quer * Basis::from_scale(mass * gross), mitte + ort * gross);
+                    stueck.set_transform(ruhe.affine_inverse() * lage);
+                    sicht(&stueck, 0., 90.);
+                    an.add_child(&stueck);
+                }
+            }
+        }
         let gurt = match t.kleid {
             "spielmann" => ("laute", "mann_chest"),
             "bader" => ("badertasche", "mann_pelvis"),
@@ -491,6 +520,9 @@ impl Leute {
         sicht(&ding2, 0., 60.);
         ding2.set_visible(false);
         hand2.add_child(&ding2);
+        let mut fuesse = Standfuss::new_alloc();
+        fuesse.bind_mut().knochen = ["l", "r"].map(|s| ["thigh", "calf", "foot", "toes"].map(|n| gestell.find_bone(&format!("{art}_{n}_{s}"))));
+        gestell.add_child(&fuesse);
         self.wurzel.add_child(&k);
         let p = Vector3::new(m.ort[0], 0., m.ort[1]);
         Some(Figur {
@@ -530,6 +562,7 @@ impl Leute {
             steht: None,
             offen: 0.,
             frisch: true,
+            fuesse,
         })
     }
     /// After each step of the rules: remember where everybody was.
@@ -544,7 +577,8 @@ impl Leute {
                 let traege = m.fuhre == Fuhre::Hand && m.gegner.is_none() && m.bahre.is_none() && m.tot.is_none() && d.abs() < 1.2;
                 f.blick = [f.blick[1], if traege { f.blick[1] + d * 0.45 } else { m.blick }];
                 f.hoch = [f.hoch[1], m.bahre.as_ref().map_or(0., |b| b.hub)];
-                if (f.jetzt - f.vorher).length_squared() > 4. {
+                // Out of the door: nobody saw where they were before.
+                if (f.jetzt - f.vorher).length_squared() > 4. || !f.sichtbar {
                     f.vorher = f.jetzt;
                 }
             }
@@ -611,6 +645,7 @@ impl Leute {
                 handel.insert(k.id, (zeit, ware));
             }
         }
+        let auge = self.wurzel.get_viewport().and_then(|v| v.get_camera_3d()).map_or(Vector3::ZERO, |k| k.get_global_position());
         let paare = tanzpaare(welt);
         let traeger = welt.lasttraeger();
         self.traegt = [None; 2];
@@ -656,12 +691,12 @@ impl Leute {
             };
             let winter = welt.jahreszeit() == 3;
             let arm = m.rolle == Rolle::Dorf && welt.haushalte.iter().any(|h| h.id == m.haushalt && h.tuch <= 0.);
-            let tracht = Tracht { kleid, winter, arm };
+            let tracht = Tracht { kleid, winter, arm, buendel: if m.buendel { 1 + (m.id % 3) as u8 } else { 0 } };
             // Nobody changes clothes in the open if a door is near.
             if let Some(f) = self.figuren.get_mut(&m.id).filter(|f| f.tracht != tracht) {
                 f.umziehen += dt;
                 let feind = matches!(m.rolle, Rolle::Raeuber(_));
-                if (m.drin.is_some() || f.umziehen > 150.) && !umgezogen || feind {
+                if (m.drin.is_some() || f.umziehen > 150.) && !umgezogen || feind || m.buendel && f.tracht.buendel == 0 {
                     umgezogen = true;
                     f.umziehen = 0.;
                     // The lantern belongs to the figure itself.
@@ -1020,6 +1055,22 @@ impl Leute {
                 f.spieler.advance(f.offen as f64);
                 (f.offen, f.frisch) = (0., false);
             }
+            // Only where one can see it. Feet on a ladder, a roof, in a fight or on a bench follow the clip.
+            let nah = zeigt && p.distance_squared_to(auge) < 26. * 26. && f.fuesse.bind().knochen.iter().flatten().all(|&i| i >= 0);
+            if f.fuesse.is_active() != nah {
+                f.fuesse.set_active(nah);
+            }
+            if nah {
+                let geht = matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.tempo > 0.;
+                let steht = matches!(
+                    m.haltung,
+                    Haltung::Stehen | Haltung::Gehen | Haltung::Rennen | Haltung::Reden | Haltung::Zeigen | Haltung::Lachen | Haltung::Winken | Haltung::Rufen | Haltung::Staunen | Haltung::Strecken | Haltung::Verkaufen | Haltung::Kaufen
+                );
+                let mut b = f.fuesse.bind_mut();
+                b.an = steht && f.seit > 0.1 && oben == Oben::Nein && !wand && neigt == 0. && m.gegner.is_none() && m.tot.is_none() && paarplatz.is_none();
+                b.geht = geht;
+                b.dt = dt * tempo;
+            }
             if let Some(k) = laedt {
                 f.ding.hide();
                 let t = f.ding.get_global_transform();
@@ -1032,6 +1083,23 @@ impl Leute {
     }
     pub fn traeger(&self) -> [Option<Transform3D>; 2] {
         self.traegt
+    }
+    /// Toes in the world and hands on the body, for the ruler.
+    pub fn glieder(&self, id: u32) -> Option<crate::beobachten::Glieder> {
+        let f = self.figuren.get(&id).filter(|f| f.sichtbar && !f.clip.is_empty())?;
+        let art = f.clip.split('_').next()?;
+        let ort = |n: &str| match f.gestell.find_bone(&format!("{art}_{n}")) {
+            i if i >= 0 => f.gestell.get_bone_global_pose(i).origin,
+            _ => Vector3::ZERO,
+        };
+        let welt = f.gestell.get_global_transform();
+        Some(crate::beobachten::Glieder {
+            zehen: if f.fuesse.is_active() { f.fuesse.bind().zehen } else { ["toes_l", "toes_r"].map(|n| welt * ort(n)) },
+            haende: ["hand_l", "hand_r"].map(ort),
+            ort: f.knoten.get_position(),
+            clip: f.clip.clone(),
+            nah: f.fuesse.is_active(),
+        })
     }
     pub fn blick(&self, id: u32) -> Option<f32> {
         self.figuren.get(&id).filter(|f| f.sichtbar).and_then(|f| f.lage.map(|l| l.1))

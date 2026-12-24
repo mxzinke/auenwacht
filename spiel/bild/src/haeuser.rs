@@ -580,7 +580,7 @@ impl Haeuser {
             }
             let bewohnt = match b.art {
                 Art::Wohnhaus => welt.haushalte.iter().any(|x| x.haus == Some(b.id)),
-                Art::Burg | Art::Taverne => true,
+                Art::Burg | Art::Taverne | Art::Marktplatz => true,
                 _ if b.art.wehr() => b.haelt(),
                 _ => welt.haende(b.id) > 0,
             };
@@ -588,7 +588,7 @@ impl Haeuser {
             let stunde = welt.stunde();
             let ruhe = ((stunde - 21.3).max(5.3 - stunde) / 1.6).clamp(0., 1.);
             let wach = match b.art {
-                Art::Burg | Art::Taverne | Art::Tor => 1.,
+                Art::Burg | Art::Taverne | Art::Tor | Art::Marktplatz => 1.,
                 Art::Mauer | Art::Eckturm => 0.8,
                 Art::Wohnhaus => 0.23 + 0.32 * (b.saat % 5) as f32 / 4.,
                 _ => 0.16,

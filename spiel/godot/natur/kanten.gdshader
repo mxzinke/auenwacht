@@ -5,6 +5,7 @@ uniform sampler2D normalen : hint_normal_roughness_texture,filter_linear,repeat_
 uniform sampler2D tiefen : hint_depth_texture,filter_nearest,repeat_disable;
 global uniform float tageslicht;
 global uniform vec3 sonnenlicht;
+global uniform float schnee;
 uniform float licht=1.;
 uniform float fuge=.45;
 uniform float mondlicht=1.9;
@@ -40,6 +41,10 @@ void fragment(){
     vec3 n=mat3(INV_VIEW_MATRIX)*normalize(hier.xyz*2.-1.);
     // Edges that look up or to the light catch most.
     float hin=.35+.40*clamp(n.y*.5+.5,0.,1.)+.45*max(dot(n,sonnenlicht),0.);
+    // Under snow all edges are round and no brighter than the white beside them.
+    float decke=schnee*smoothstep(.15,.55,n.y);
+    vor*=1.-.92*decke;
+    tief*=1.-.45*decke;
     vec3 ton=mix(vec3(.80,1.,1.32)*mondlicht,vec3(1.06,1.,.88)*licht,tageslicht);
     ALBEDO=max(vec3(0.),vec3(1.)+(vor*hin*ton-tief*fuge)*nah*ganz);
 }

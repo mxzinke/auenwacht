@@ -221,7 +221,10 @@ fn schaden_wird_ausgebessert() {
     while w.tag() < 3 && w.bau(t).unwrap().wehr.as_ref().unwrap().schaden > 0. {
         w.schritt();
     }
-    assert!(w.ring.zu && w.bau(t).unwrap().wehr.as_ref().unwrap().schaden <= 0.);
+    // The map follows a step later.
+    w.schritt();
+    let x = w.bau(t).unwrap();
+    assert!(w.ring.zu && x.wehr.as_ref().unwrap().schaden <= 0., "Tag {}, Ring zu {}, {:?}, Lager {:?}", w.tag(), w.ring.zu, x.wehr, w.alles());
     w.bilanz().unwrap();
 }
 /// What a band gets away with, and who dies: without a wall, with one, with guards on it.

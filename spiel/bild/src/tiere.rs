@@ -24,7 +24,7 @@ pub enum Sorte {
     Kraehe,
 }
 /// From the hand on the rope to the middle of the ox. Its nose is 1.7 m ahead of that.
-const STRICK: f32 = 2.5;
+const STRICK: f32 = regeln::STRICK;
 impl Sorte {
     const ALLE: [Sorte; 8] = [Sorte::Huhn, Sorte::Hund, Sorte::Katze, Sorte::Schaf, Sorte::Schwein, Sorte::Ochse, Sorte::Reh, Sorte::Kraehe];
     fn name(self) -> &'static str {
@@ -863,7 +863,7 @@ impl Tiere {
             if !self.zug.contains_key(&m.id) {
                 // Out of the stable comes the one that stood there.
                 let da = self.herde.iter().find(|t| t.sorte == Sorte::Ochse && abstand(t.ort, m.ort) < 8.).map(|t| (t.ort, t.blick));
-                let (ort, blick) = da.unwrap_or(([m.ort[0] - STRICK * m.blick.sin(), m.ort[1] - STRICK * m.blick.cos()], m.blick));
+                let (ort, blick) = da.or(m.zug.map(|[o, w]| (o, (o[0] - w[0]).atan2(o[1] - w[1])))).unwrap_or(([m.ort[0] - STRICK * m.blick.sin(), m.ort[1] - STRICK * m.blick.cos()], m.blick));
                 let Some(mut t) = self.tier(Sorte::Ochse, 0, 0, ort) else { continue };
                 t.blick = blick;
                 self.takt = 0.;
@@ -886,7 +886,9 @@ impl Tiere {
             let d = [m.ort[0] - t.ort[0], m.ort[1] - t.ort[1]];
             let l = d[0].hypot(d[1]).max(0.01);
             let vorher = t.ort;
-            if l > STRICK && !m.wagen_steht() {
+            // At his stall the trader lets go of the rope, so the beast is not breathing down his neck.
+            let laesst = welt.haendler.iter().any(|h| m.rolle == Rolle::Haendler(h.id) && abstand(h.platz, m.ort) < 1.6);
+            if l > STRICK && !m.wagen_steht() && !laesst {
                 // It catches up at a brisk walk; only out of sight it may be far behind.
                 let k = if l > 9. { l - STRICK } else { (l - STRICK).min(2.6 * dt * tempo) } / l;
                 t.ort = [t.ort[0] + d[0] * k, t.ort[1] + d[1] * k];

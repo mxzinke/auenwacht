@@ -295,7 +295,7 @@ impl Kraut {
                     } else if wurf < 0.46 * blume {
                         (sorte(p), z.zwischen(0.62, 1.12))
                     } else if wurf < 0.46 * blume + 0.40 * hoch {
-                        (if insel > 0.70 { RISPEN } else { GRAS }, z.zwischen(0.60, 1.15))
+                        if insel > 0.78 { (RISPEN, z.zwischen(0.50, 0.85)) } else { (GRAS, z.zwischen(0.60, 1.15)) }
                     } else if wurf > 0.965 - 0.05 * insel {
                         // Daisies and tufts on the green, wherever nobody walks.
                         (if insel > 0.56 { sorte(p) } else { GRAS }, z.zwischen(0.38, 0.72))
