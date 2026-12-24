@@ -639,7 +639,7 @@ impl Welt {
             (Sache::Wette, 2) => self.ende(),
             (Sache::Wette, _) => {
                 self.taler -= EINSATZ;
-                laeuft(self, (18.2 - self.stunde()).clamp(1., 3.2));
+                laeuft(self, (18.2 - self.stunde()).clamp(1., 2.6));
             }
             (Sache::Nachbar | Sache::Hochzeit, 0) => laeuft(self, 8.),
             (Sache::Herold, _) => {

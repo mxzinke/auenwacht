@@ -1,5 +1,6 @@
 //! Buildings in metres. +Y up, +Z faces the street.
 mod baustelle;
+mod bruecke;
 mod brunnen;
 mod burg;
 mod dach;
@@ -26,6 +27,7 @@ mod zier;
 mod zunft;
 use Art::*;
 use Stoff::*;
+pub use bruecke::{Uebergang, uebergang};
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use markt::stand;
 pub use spuren::{Spur, spur};
@@ -382,7 +384,8 @@ mod tests {
                     assert!((radius - d.ort[1]).abs() < 0.02);
                 }
                 let groesse = |netze: &[Netz]| netze.iter().map(|n| n.index.len()).sum::<usize>();
-                assert!(groesse(&b.fern) * 5 <= groesse(&b.nah), "{art:?} {} {}", groesse(&b.nah), groesse(&b.fern));
+                // A stone or a heap has nothing to save.
+                assert!(groesse(&b.fern) * 5 <= groesse(&b.nah) || groesse(&b.nah) < 900, "{art:?} {} {}", groesse(&b.nah), groesse(&b.fern));
                 for lod in [&b.fern, &b.nah] {
                     pruefe_teile(lod);
                     assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));

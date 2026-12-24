@@ -117,7 +117,8 @@ impl Welt {
                 h.hunger = (h.hunger - 2.).max(0.);
             } else {
                 h.hunger += 1. - 0.5 * da as f32 / soll as f32;
-                self.geschichte.not_im_winter |= winter;
+                // Whoever comes home from the feast to an empty pot once is not in need yet.
+                self.geschichte.not_im_winter |= winter && h.hunger > 1.;
             }
             h.bier = (h.bier - 0.3).max(-1.);
             h.trauer = (h.trauer - 0.25).max(0.);
@@ -174,7 +175,11 @@ impl Welt {
         let leute = self.dorf().count();
         let tag = self.tag();
         let dorf = self.rang >= crate::wunsch::Rang::Dorf;
-        for h in &mut self.haushalte {
+        // Shoes: only a matter once somebody could do something about it.
+        let wege = self.erlaubt(Weg);
+        let nass = wege && self.regentag();
+        let matsch: Vec<bool> = self.haushalte.iter().map(|h| wege && self.im_matsch(h)).collect();
+        for (h, matsch) in self.haushalte.iter_mut().zip(matsch) {
             let mut g = vec![];
             g.push(if h.hunger > 0. { (Grund::Hunger, -0.35 - 0.2 * h.hunger) } else { (Grund::Satt, 0.2) });
             g.push(if h.kalt > 0.3 { (Grund::Kalt, -0.3 - 0.2 * h.kalt) } else { (Grund::Warm, 0.1) });
@@ -230,6 +235,11 @@ impl Welt {
             }
             if h.zank > 0. {
                 g.push((Grund::Zank, -0.2));
+            }
+            if matsch && nass {
+                g.push((Grund::Matsch, -0.1));
+            } else if wege && !matsch && h.haus.is_some() {
+                g.push((Grund::Strasse, 0.1));
             }
             g.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
             let ziel: f32 = g.iter().map(|x| x.1).sum();

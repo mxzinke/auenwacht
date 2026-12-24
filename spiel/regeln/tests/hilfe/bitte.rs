@@ -1,5 +1,6 @@
-//! The two promises which need a separate order.
+//! The two promises which need a separate order, and the main street.
 use regeln::{
+    strasse::Decke,
     wunsch::{Anliegen, Bitte, Stand},
     *,
 };
@@ -22,6 +23,22 @@ fn weg(w: &Welt, b: &Bitte) -> Option<Befehl> {
         }
     }
     None
+}
+/// The street from the castle over the market to the store: gravel first, stone when there is enough.
+#[allow(dead_code)]
+pub fn hauptstrasse(w: &Welt) -> Option<Befehl> {
+    let da = |a| w.bauten.iter().any(|b| b.art == a && b.fertig());
+    if !w.erlaubt(Art::Weg) || !da(Art::Steinbruch) || w.bauten.iter().any(|b| b.art == Art::Weg) {
+        return None;
+    }
+    // Until there is a market, just from the gate to the well.
+    let zuege = &w.hauptstrasse()[..if da(Art::Marktplatz) { w.hauptstrasse().len() } else { 1 }];
+    let stein = w.bestand(Ware::Stein);
+    [Decke::Pflaster, Decke::Kies].into_iter().find_map(|decke| {
+        let v = w.vorschlag(zuege, decke);
+        let gut = v.laenge > 3. && v.kosten[Ware::Stein] as u32 * 3 / 2 < stein && (decke == Decke::Kies || da(Art::Marktplatz) && w.hauptstrasse_fest() > 0.9);
+        gut.then(|| Befehl::Strasse { zuege: v.zuege, decke })
+    })
 }
 pub fn moeglich(w: &Welt, b: &Bitte) -> bool {
     match b.was {

@@ -42,9 +42,13 @@ pub enum Zier {
     Lagerfeuer,
     Sitzstamm,
     Beutehaufen,
+    Blumenzuber,
+    Prellstein,
+    Sandhaufen,
+    Steinstapel,
 }
 impl Zier {
-    pub const ALLE: [Self; 38] = [
+    pub const ALLE: [Self; 42] = [
         Brunnen,
         Zaun,
         Flechtzaun,
@@ -83,6 +87,10 @@ impl Zier {
         Lagerfeuer,
         Sitzstamm,
         Beutehaufen,
+        Blumenzuber,
+        Prellstein,
+        Sandhaufen,
+        Steinstapel,
     ];
 }
 
@@ -92,6 +100,10 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Lagerfeuer => [1.64, 1.64],
         Sitzstamm => [1.9, 0.56],
         Beutehaufen => [2.24, 1.56],
+        Blumenzuber => [0.82, 0.82],
+        Prellstein => [0.4, 0.4],
+        Sandhaufen => [1.7, 1.5],
+        Steinstapel => [1.3, 1.],
         Marktglocke => [1.767, 0.924],
         Marktfaehnchen => [1.67, 0.46],
         Buehne => [4.67, 4.76],
@@ -132,6 +144,14 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Lagerfeuer => lager::feuer(w, bau),
             Sitzstamm => lager::stamm(w),
             Beutehaufen => lager::beute(w),
+            Blumenzuber => platz::zuber(w, o),
+            Prellstein => {
+                let n = if w.nah { 9 } else { 5 };
+                let c = STEIN * w.los.zw(0.95, 1.2);
+                w.kranz(0.3, Bruchstein, c, o, &[(0.2, -0.25), (0.175, 0.3), (0.15, 0.52), (0.09, 0.62), (0., 0.65)], n);
+            }
+            Sandhaufen => baustelle::sand(w),
+            Steinstapel => baustelle::steine(w),
             Marktglocke => fest::glocke(w),
             Marktfaehnchen => fest::fahne(w, farbe),
             Buehne => fest::buehne(w, bau),

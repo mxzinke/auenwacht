@@ -11,6 +11,7 @@ mod luft;
 mod netz;
 mod obst;
 mod pfade;
+mod strasse;
 mod wald;
 pub use licht::Wetter;
 

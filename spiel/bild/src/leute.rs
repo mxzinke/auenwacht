@@ -1122,6 +1122,7 @@ fn laut(m: &Mensch) -> &'static str {
         Haltung::Hacken => "spalten",
         Haltung::Saegen => "saege",
         Haltung::Haemmern | Haltung::Decken => "hammer",
+        Haltung::Pflastern => "stein",
         Haltung::Schmieden => "amboss",
         Haltung::Graben => "spaten",
         Haltung::Schlag => "hieb",
@@ -1140,7 +1141,7 @@ fn laut(m: &Mensch) -> &'static str {
     }
 }
 fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
-    let boden = welt.land.y(m.ort) + welt.bretter(m.ort);
+    let boden = welt.boden_hoehe(m.ort);
     // Feet and tools use the same level foundation, including on slopes; the rim blends into the ground.
     for b in welt
         .bauten
@@ -1338,6 +1339,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Hacken => "hacken",
         Saegen => "saegen",
         Haemmern => "haemmern",
+        Pflastern => "pflastern",
         Schmieden => "schmieden",
         Graben => "graben",
         Angeln => "angeln",
@@ -1383,7 +1385,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         "huepfen" | "fangen" | "tanzen" => "spielen",
         "schieben" | "fuehren" | "krank" | "gehen_schulter" | "wachgang" | "wachgang_tag" | "gehen_eimer" | "gehen_eimer2" | "gehen_laterne" => "gehen",
         "schmieden" => "haemmern",
-        "kneten" => "jaeten",
+        "kneten" | "pflastern" => "jaeten",
         _ => "stehen",
     };
     let clip = [name, ersatz, "stehen"].into_iter().map(|n| format!("{art}_{n}")).find(|c| buch.clips.contains_key(c)).unwrap_or_default();

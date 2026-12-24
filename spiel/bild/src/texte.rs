@@ -44,7 +44,7 @@ pub fn wozu(a: Art) -> &'static str {
         Vorposten => "Macht Nachbarland zu deinem.",
         Mauer => "Hält Räuber auf.",
         Tor => "Ein Loch in der Mauer, aber mit Absicht.",
-        Weg => "Auf Stein geht es sich schneller.",
+        Weg => "Drück und zieh, wo es langgehen soll. Oder klick auf einen Pfad: Der weiß es schon.",
         Bergfried => "Ein Turm aus Stein. Räuber mögen keine Türme.",
         Palas => "Ein Saal, eine Kapelle und tiefe Keller.",
         Rundtuerme => "Zwei Türme links und rechts vom Tor.",
@@ -67,7 +67,7 @@ pub fn vogt(a: Art) -> &'static str {
         Steinbruch => "Jetzt der Steinbruch, direkt an den Fels. Bitte nicht unter meine Füße.",
         Lager => "Das Lager wird voll. Gestern lag ein Fisch auf meinem Kopfkissen.",
         Bergfried | Palas | Rundtuerme | Stadtburg => "Die Steinmetze fragen, ob die Burg größer werden darf. Ich hab gesagt, ich frag mal.",
-        Weg => "Schau, wo sie laufen, da stirbt das Gras. Leg Steine drauf, dann laufen sie schneller. Einmal drücken und ziehen.",
+        Weg => "Schau, wo sie laufen, da stirbt das Gras. Klick auf so einen Pfad, dann leuchtet er. Noch ein Klick, und wir schütten Kies drauf.",
         Bauernhof => "Ein Bauer steht am Tor. Er riecht nach Arbeit. Gib ihm einen Hof!",
         Acker => "Zum Hof gehört ein Acker. Gesät wird im Frühling und im Herbst, gejammert das ganze Jahr.",
         Muehle => "Korn kann man kauen. Ich hab es versucht. Bau lieber eine Mühle.",
@@ -399,8 +399,13 @@ pub fn grund(g: Grund) -> &'static str {
         Grund::Zank => "Streit mit den Nachbarn",
         Grund::Dank => "Du hast geholfen",
         Grund::Groll => "Nimmt dir etwas übel",
+        Grund::Matsch => "Matsch vor der Tür",
+        Grund::Strasse => "Trockene Füße",
     }
 }
+pub const KIES: &str = "Trockene Schuhe für wenig Stein. Knirscht, wenn der Dieb kommt.";
+pub const PFLASTER: &str = "Hier rollt der Karren von allein. Fast. Der Regen läuft ab und der Vogt rutscht aus.";
+pub const HAUPTSTRASSE: &str = "Die Hauptstraße: vom Burgtor über den Markt zu Lager und Hafen";
 /// Why just this shelf was robbed, and what helps against it.
 pub const VOLL: &str = "Das Regal platzt, das spricht sich herum. Ein zweites Lager verteilt die Versuchung.";
 pub const DUNKEL: &str = "Hier ist es nachts stockfinster. Ein Wachturm oder ein bewohntes Haus macht Licht.";
@@ -437,6 +442,7 @@ pub fn bittet(a: Anliegen, nr: u32) -> &'static str {
         Anliegen::Werkzeug => w(&["Mein Hammer ist jetzt ein Stiel.", "Die Säge hat noch einen Zahn. Ich nenne ihn Otto."]),
         Anliegen::Wache => w(&["Die Räuber wissen jetzt, wo mein Bett steht.", "Ein Turm mit jemandem drauf. Und bitte einem, der wach ist."]),
         Anliegen::Weg => w(&[
+            "Schau dir meine Schuhe an. Das Braune ist kein Leder.",
             "Vor unserer Tür steckt seit gestern ein Schuh. Und der gehört mir.",
             "Meine Schwiegermutter ist im Matsch stecken geblieben. Zwei Tage. Schön war es, aber jetzt braucht es einen Weg.",
         ]),
@@ -909,6 +915,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
         }
         Haltung::Haemmern => &["Hält. Glaub ich.", "Krumm? Das ist Absicht.", "Der Daumen war blau, jetzt ist er lila. Es wird.", "Wer hat hier gemessen? Ach so. Ich."],
         Haltung::Decken => &["Von hier oben sieht man, wer nichts tut.", "Bloß nicht runterschauen. Zu spät.", "Unten hieß es, die Leiter hält."],
+        Haltung::Pflastern => &["Der passt. Der auch. Der da passt zu keinem, wie mein Schwager.", "Meine Knie kennen jetzt jeden Stein beim Vornamen.", "Immer schön klopfen. Der Stein muss wissen, wer Chef ist."],
         Haltung::Saegen => &["Hin. Her. Hin. Irgendwann ist es ein Brett.", "Neun Finger reichen.", "Das Sägemehl krieg ich nie wieder aus den Haaren."],
         Haltung::Graben => &["Tiefer, sagt er. Er steht oben.", "Ich hab einen Stein gefunden. Schon wieder.", "Ein Loch ist auch nur ein Haufen, der woanders liegt."],
         Haltung::Schmieden => &["Heiß. Heiß. Heiß. Schön heute.", "Augenbrauen werden überschätzt.", "Hören? Ja, früher."],

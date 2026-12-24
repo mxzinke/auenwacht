@@ -140,7 +140,7 @@ impl Hoefe {
     pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, tiere: &Tiere, leute: &crate::leute::Leute, abend: f32, regen: f32, dt: f32) {
         let fertig = welt.bauten.iter().filter(|b| b.fertig()).count();
         let um = Umstand::neu(welt, regen);
-        let stand = (welt.bauten.len(), fertig, welt.land.belag.iter().filter(|b| **b).count() as u32);
+        let stand = (welt.bauten.len(), fertig, welt.land.belag.iter().filter(|b| **b > 0).count() as u32);
         if stand != self.stand {
             self.stand = stand;
             self.baue(welt, haeuser, um, None);

@@ -50,6 +50,10 @@ pub struct Stueck {
     pub dreh: f32,
 }
 impl Stueck {
+    pub fn welt(&self, p: Ort) -> Ort {
+        let (s, c) = self.dreh.sin_cos();
+        [self.ort[0] + p[0] * c + p[1] * s, self.ort[1] - p[0] * s + p[1] * c]
+    }
     pub fn drin(&self, p: Ort, rand: f32) -> bool {
         let (s, c) = self.dreh.sin_cos();
         let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
@@ -82,7 +86,7 @@ impl Welt {
             Land::feld(p).is_some()
                 && self.land.y(p) > 0.25
                 && !self.land.ist_fels(p)
-                && !self.land.belag[Land::feld(p).unwrap()]
+                && self.land.fest(p) == 0
                 && !self.bauten.iter().any(|h| h.id != b.id && (h.drin(p, 0.5) || h.im_garten(p, 0.2)))
         })
     }
@@ -172,7 +176,8 @@ impl Welt {
             let m = s.was.mass();
             self.land.y(s.ort) > 0.2
                 && !self.land.ist_fels(s.ort)
-                && Land::feld(s.ort).is_some_and(|f| !self.land.belag[f])
+                && Land::feld(s.ort).is_some()
+                && [[0., 0.], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].iter().all(|k| self.land.fest(s.welt([k[0] * m[0], k[1] * m[1]])) == 0)
                 && self.bauten.iter().all(|h| {
                     h.id == b.id
                         // Even the castle and its door fit within this box.

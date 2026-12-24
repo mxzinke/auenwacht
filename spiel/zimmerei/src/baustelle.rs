@@ -134,3 +134,49 @@ pub fn kalk(w: &mut Werk, bau: &mut Bau) {
     w.brett(0.874, EICHE, p, p + V(0.543, 1.213, 0.445), 0.067);
     bau.platz("kalk", V(-0.427, 0.42, 0.), 0.);
 }
+
+/// Sand for the bed of a road, with the shovel in it.
+pub fn sand(w: &mut Werk) {
+    let (n, m) = if w.nah { (18, 7) } else { (9, 3) };
+    let ort = |k: usize, i: usize| {
+        let (a, t) = (k as f32 * std::f32::consts::TAU / n as f32, i as f32 / m as f32);
+        let r = (1. - t) * (0.74 + 0.07 * (3. * a).sin() + 0.04 * (5. * a + 1.).cos());
+        let v = kreis(a);
+        V(v.0 * r * 1.12, 0.52 * (t * (2. - t)).powf(0.86) * (1. + 0.05 * (4. * a + 6. * t).sin()) - 0.03, v.2 * r)
+    };
+    let weich = |k: usize, i: usize| {
+        let t = i as f32 / m as f32;
+        (kreis(k as f32 * std::f32::consts::TAU / n as f32) * (1.25 * (1. - t)) + Y).eins()
+    };
+    for i in 0..m {
+        for k in 0..n {
+            let l = (k + 1) % n;
+            let c = V(1.5, 1.08, 0.62) * (1. - 0.1 * (k as f32 * 2.3 + i as f32).sin().abs());
+            if i + 1 == m {
+                w.gebogen(0.5, Erde, c, &[ort(k, i), ort(l, i), ort(k, m)], &[weich(k, i), weich(l, i), Y], 0.);
+            } else {
+                w.gebogen(0.5, Erde, c, &[ort(k, i), ort(l, i), ort(l, i + 1), ort(k, i + 1)], &[weich(k, i), weich(l, i), weich(l, i + 1), weich(k, i + 1)], 0.);
+            }
+        }
+    }
+    let fuss = V(0.22, 0.28, 0.12);
+    w.rund(0.9, Balken, HOLZ, fuss, fuss + V(0.24, 1.02, 0.18), 0.019);
+    if w.nah {
+        w.brett(0.92, HOLZ, fuss + V(0.16, 1.02, 0.22), fuss + V(0.32, 1.03, 0.14), 0.036);
+    }
+}
+/// Flagstones as the cart tipped them: two piles and a few beside them.
+pub fn steine(w: &mut Werk) {
+    let lagen = [(V(-0.27, 0., 0.04), 5), (V(0.3, 0., -0.1), 3), (V(0.2, 0., 0.36), 1)];
+    for (p, n) in lagen {
+        for i in 0..n {
+            let (x, z) = (w.los.zw(0.17, 0.25), w.los.zw(0.14, 0.2));
+            let h = 0.045;
+            let schief = w.los.zw(-0.4, 0.4);
+            let m = p + V(w.los.zw(-0.04, 0.04), h + i as f32 * 0.092, w.los.zw(-0.04, 0.04));
+            let c = STEIN * w.los.zw(1., 1.36);
+            let achse = V(schief.cos(), 0., schief.sin());
+            w.kasten(0.2 + 0.7 * i as f32 / 5., Bruchstein, c, m, achse * x, Y * h, achse.kreuz(Y) * z);
+        }
+    }
+}

@@ -135,7 +135,10 @@ impl Rat {
                 }
             }
         }
-        let offen = w.bauten.iter().filter(|b| !b.fertig()).count();
+        if let Some(b) = bitte::hauptstrasse(w) {
+            return Some(b);
+        }
+        let offen = w.bauten.iter().filter(|b| !b.fertig() && b.art != Art::Weg).count();
         if offen >= 2 {
             return None;
         }

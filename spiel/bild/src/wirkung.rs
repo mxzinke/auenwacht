@@ -425,6 +425,7 @@ impl Wirkung {
                 "saege" => self.wirf("staub", vor(0.68, 0.866), s.blick),
                 "amboss" => self.wirf("funke", vor(1., 0.736), s.blick),
                 "spaten" => self.wirf("erde", vor(0.7, 0.1), s.blick),
+                "stein" => self.wirf("staub", vor(0.6, 0.08), s.blick),
                 "eimer" => self.wirf("wasser", vor(1.1, 0.85), s.blick),
                 "guss" => {
                     self.wirf("guss", vor(0.68, 1.02), s.blick);

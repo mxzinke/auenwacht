@@ -83,6 +83,8 @@ pub enum Grund {
     Zank,
     Dank,
     Groll,
+    Matsch,
+    Strasse,
 }
 /// Something the picture tells the player about.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -275,6 +277,14 @@ pub struct Welt {
     /// What stands on the square only now and then: place, turn, size.
     #[serde(skip)]
     pub(crate) gestelle: Vec<(Ort, f32, [f32; 2])>,
+    /// How wet the ground is, 0 to 1.
+    #[serde(skip, default)]
+    pub nass: f32,
+    #[serde(skip, default)]
+    pub(crate) bruecken: Vec<crate::strasse::Bruecke>,
+    /// The main street as it should run, and how much of it is firm.
+    #[serde(skip, default)]
+    pub(crate) hauptweg: (Vec<Vec<Ort>>, f32),
     #[serde(skip, default)]
     pub(crate) stuempfe: Vec<usize>,
     #[serde(skip)]
@@ -491,6 +501,9 @@ impl Welt {
             gelaende_neu: true,
             waende_neu: true,
             gestelle: vec![],
+            nass: 0.,
+            bruecken: vec![],
+            hauptweg: Default::default(),
             baenke: None,
             stuempfe: vec![],
             verplant: Default::default(),
@@ -597,7 +610,12 @@ impl Welt {
             let plan = self.leute[i].plan.clone();
             self.merke(&plan, 1);
         }
+        self.land.baeche();
+        self.land.strassen_nachtragen();
         self.karte_pruefen();
+        self.nass = crate::wetter::nass(self.zeit);
+        self.bruecken_neu();
+        self.hauptweg_neu();
     }
     pub fn speichern(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
@@ -609,6 +627,9 @@ impl Welt {
             return Err("Spielstand unvollständig".into());
         }
         w.bauten.sort_by_key(|b| b.id);
+        for b in w.bauten.iter_mut().filter(|b| b.art == Weg && b.zug.is_empty()) {
+            (b.zug, b.decke) = (vec![b.welt([-2., 0.]), b.welt([2., 0.])], crate::Decke::Pflaster);
+        }
         w.stuempfe_weg();
         // Squares from before anybody thought of levelling them.
         for id in w.bauten.iter().filter(|b| b.art == crate::Art::Marktplatz && b.fertig()).map(|b| b.id).collect::<Vec<_>>() {
@@ -923,7 +944,7 @@ impl Welt {
                         let rennt = matches!(t, Tun::Renn(_));
                         let (vor, rest) = self.leute.split_at_mut(i);
                         let (m, nach) = rest.split_first_mut().unwrap();
-                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, vor, nach };
+                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, vor, nach, nass: self.nass };
                         m.seit += SCHRITT;
                         if Self::weitergehen(weg, m, rennt, SCHRITT, None, false) {
                             m.plan.pop_front();
@@ -977,6 +998,7 @@ impl Welt {
         self.ankunft_vorbereiten(takt);
         self.markt_vorbereiten(takt);
         if takt % 10 == 0 {
+            self.nass = crate::wetter::nass(self.zeit);
             self.verteile_arbeit();
             self.fertige_melden();
             self.ausliefern();
@@ -1000,6 +1022,11 @@ impl Welt {
                 self.felder_wachsen();
             }
             5 => self.zuzug(),
+            // Before the ranks are judged.
+            16 => {
+                self.hauptweg_neu();
+                self.bruecken_neu();
+            }
             20 => self.abendessen(),
             _ => {}
         }
@@ -1025,17 +1052,7 @@ impl Welt {
             self.gelaende_neu = true;
             self.hof_geaendert();
         }
-        // A finished piece of way becomes part of the ground.
-        let wege: Vec<Bau> = self.bauten.iter().filter(|b| b.art == Weg && b.fertig()).cloned().collect();
-        for b in &wege {
-            self.land.pflastern(b);
-        }
-        if !wege.is_empty() {
-            self.bauten.retain(|b| b.art != Weg || !b.fertig());
-            self.bitten_pruefen();
-            self.gelaende_neu = true;
-            self.hof_geaendert();
-        }
+        self.strassen_fertig();
         let neu: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Vorposten && b.fertig()).map(|b| b.ort).collect();
         for o in neu {
             self.erwerben(self.land.gebiet(o));

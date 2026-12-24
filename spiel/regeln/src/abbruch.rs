@@ -65,6 +65,14 @@ impl Welt {
     }
     /// Down with it, or back again.
     pub(crate) fn abreissen(&mut self, id: u32) -> Result<(), bauen::Nein> {
+        // A road is given up as a whole, or laid back as a whole.
+        if let Some(b) = self.bau(id).filter(|b| b.art == Weg) {
+            let (zug, weg) = (b.an.unwrap_or(b.id), !b.abriss);
+            for b in self.bauten.iter_mut().filter(|b| b.art == Weg && b.an.unwrap_or(b.id) == zug) {
+                b.abriss = weg;
+            }
+            return Ok(());
+        }
         let Some(b) = self.bau(id).filter(|b| b.art != Burg) else { return Err(bauen::Nein::Gesperrt) };
         let (fertig, weg) = (b.fertig(), b.abriss);
         if let Some(i) = self.abbrueche.iter().position(|a| a.bau == id) {

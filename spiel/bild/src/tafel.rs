@@ -2,6 +2,7 @@
 //! Buttons only leave wishes; the game picks them up in the same picture.
 use crate::formen::lade;
 use crate::rat::{self, hausbild, warenbild};
+use crate::strecke::Angebot;
 use crate::texte;
 use crate::zettel::{Zettel, Zettelknopf};
 use godot::builtin::Side;
@@ -12,7 +13,7 @@ use regeln::bauen::{Betrieb, Lage};
 use regeln::leute::Rolle;
 use regeln::welt::Was;
 use regeln::wunsch::{Anliegen, REIHE, Stand};
-use regeln::{Art, Befehl, Ort, Ware, Welt};
+use regeln::{Art, Befehl, Ort, Ware, Welt, strasse::Decke};
 use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
@@ -111,6 +112,12 @@ pub enum Wunsch {
     Erobern(usize),
     /// The new name of the place.
     Name(String),
+    /// The stretch that glows gets this surface.
+    Strasse(Decke),
+    /// The street from the castle over the market glows.
+    Hauptstrasse,
+    /// The stones of the glowing stretch come out again.
+    Rueckbau,
     /// Explains what was touched, in few words beside the mouse.
     Sag(String),
 }
@@ -190,7 +197,7 @@ pub fn anliegen(a: Anliegen) -> (&'static str, String) {
         Anliegen::Tuch => ("ware", "tuch".into()),
         Anliegen::Werkzeug => ("ware", "werkzeug".into()),
         Anliegen::Wache => ("knopf", "wache".into()),
-        Anliegen::Weg => ("bau", "weg".into()),
+        Anliegen::Weg => ("grund", "matsch".into()),
         Anliegen::Fest => ("knopf", "fest".into()),
     }
 }
@@ -669,6 +676,8 @@ pub enum Hand {
     Leer,
     Preis(Vec<(u8, u16, bool)>, Option<String>),
     Kopf(u32),
+    /// A road: metres, price, how much faster on foot and on wheels.
+    Strasse(u32, Vec<(u8, u16, bool)>, [i32; 2], Option<String>),
     /// The house under the axe, and whether it was asked already.
     Abriss(u32, bool),
 }
@@ -875,6 +884,22 @@ impl Tafel {
                         z.add_child(&w.text(n, 17, true));
                     }
                 }
+                Hand::Strasse(m, preis, schnell, nein) => {
+                    if *m > 0 {
+                        z.add_child(&w.text(&format!("{m} m"), 19, true));
+                        for &(x, n, fehlt) in preis {
+                            let mut p = w.posten_still(Ware::ALLE[x as usize], n, 26., true);
+                            if fehlt {
+                                p.set_modulate(KNAPP);
+                            }
+                            z.add_child(&p);
+                        }
+                        z.add_child(&w.schneller(*schnell, 24., true));
+                    }
+                    if let Some(n) = nein {
+                        z.add_child(&w.text(n, 17, true));
+                    }
+                }
                 Hand::Abriss(id, gefragt) => {
                     z.add_child(&w.verlust(welt, *id, true));
                     if *gefragt {
@@ -1039,6 +1064,7 @@ impl Tafel {
                         "dach" => ("grund", "dach", "Alle unter eigenem Dach"),
                         "leute" => ("knopf", "leute", "Einwohner"),
                         "winter" => ("zeit", "winter", "Ein Winter ohne Not"),
+                        "strasse" => ("bau", "hauptstrasse", "Feste Hauptstraße vom Burgtor über den Markt"),
                         "burg" => ("bau", "burg", "Ausbau der Burg"),
                         "land" => ("knopf", "karte", "Gebiete im Tal"),
                         "ansehen" => ("grund", "wort", "Ansehen bei den Nachbarn"),
@@ -1556,16 +1582,21 @@ impl Tafel {
         }
     }
     /// What may stand on this spot, right beside the mouse.
-    pub fn platzmenue(&mut self, welt: &Welt, wahl: Wahl, wo: Option<Vector2>) {
+    pub fn platzmenue(&mut self, welt: &Welt, wahl: Wahl, strasse: Option<&Angebot>, wo: Option<Vector2>) {
         let arten = match wahl {
-            Wahl::Platz(o) => welt_passt(welt, o),
+            Wahl::Platz(o) if strasse.is_none() => welt_passt(welt, o),
             _ => vec![],
         };
-        let st = stempel(|h| arten.iter().for_each(|a| (*a as u8).hash(h))) | 1;
+        let st = stempel(|h| {
+            arten.iter().for_each(|a| (*a as u8).hash(h));
+            strasse.hash(h);
+        }) | 1;
         if st != self.platz_stempel {
             self.platz_stempel = st;
             leeren(&self.platz);
-            if let Wahl::Platz(o) = wahl {
+            if let Some(s) = strasse {
+                self.platz.add_child(&self.werk.strassenkarte(s));
+            } else if let Wahl::Platz(o) = wahl {
                 if !arten.is_empty() {
                     let w = self.werk.clone();
                     let mut r = w.rahmen("tafel", 17.);
@@ -1581,7 +1612,12 @@ impl Tafel {
         if let (Some(p), Some(k)) = (wo, self.platz.get_children().iter_shared().next()) {
             let gr = self.wurzel.get_size();
             let k = k.cast::<Control>().get_size();
-            self.platz.set_position(Vector2::new((p.x + 14.).min(gr.x - k.x - 8.), (p.y - k.y - 12.).max(110.)));
+            let mut o = Vector2::new((p.x + 14.).min(gr.x - k.x - 8.), (p.y - k.y - 12.).max(110.));
+            // The steward's words hang there, he does not step aside.
+            if o.x + k.x > gr.x - 450. && o.y < 400. {
+                o.x = (p.x - k.x - 14.).min(gr.x - 450. - k.x).max(8.);
+            }
+            self.platz.set_position(o);
         }
     }
     /// Signs that float over houses and heads.
@@ -1716,9 +1752,6 @@ fn welt_passt(welt: &Welt, o: Ort) -> Vec<Art> {
             (!gut as i32 * 2 + da as i32, a)
         })
         .collect();
-    if welt.erlaubt(Art::Weg) && welt.land.trampelpfad(o) {
-        alle.push((-1, Art::Weg));
-    }
     alle.sort_by_key(|a| a.0);
     // What does not belong here stays on the building sheet, unless nothing else is left.
     if alle.iter().any(|a| a.0 < 2) {
@@ -1727,6 +1760,76 @@ fn welt_passt(welt: &Welt, o: Ort) -> Vec<Art> {
     alle.into_iter().map(|a| a.1).take(8).collect()
 }
 impl Werk {
+    /// How much faster on foot and on wheels.
+    fn schneller(&self, [fuss, rad]: [i32; 2], px: f32, hell: bool) -> Gd<HBoxContainer> {
+        let mut z = self.zeile(4);
+        for (n, bildchen, wort) in [(fuss, "schuh", "Zu Fuß schneller"), (rad, "karre", "Mit Karren schneller")] {
+            if n > 0 {
+                z.add_child(&self.bild(bild("knopf", bildchen), px, wort));
+                z.add_child(&self.text(&format!("+{n} %"), (px * 0.68) as i32, hell));
+            }
+        }
+        z
+    }
+    /// What can become of the glowing stretch: gravel, stone, the whole main street, or grass again.
+    fn strassenkarte(&self, s: &Angebot) -> Gd<PanelContainer> {
+        let w = self;
+        let mut r = w.rahmen("tafel", 15.);
+        let mut z = w.zeile(8);
+        for (p, name, titel) in [(&s.kies, "kiesweg", "Kiesweg"), (&s.pflaster, "pflaster", "Pflasterstraße")] {
+            let Some(p) = p else { continue };
+            let mut v = w.stapel(3);
+            let zu = {
+                let (w, p, text) = (w.clone(), p.clone(), if name == "pflaster" { texte::PFLASTER } else { texte::KIES });
+                move || {
+                    let mut v = w.stapel(5);
+                    v.add_child(&w.titel(titel, 21, false));
+                    v.add_child(&w.text(&umbrich(text), 17, false));
+                    v.add_child(&w.schneller(p.trocken, 28., false));
+                    let mut n = w.zeile(6);
+                    n.add_child(&w.text("Bei Regen", 17, false));
+                    n.add_child(&w.schneller(p.nass, 28., false));
+                    v.add_child(&n);
+                    v.upcast()
+                }
+            };
+            v.add_child(&w.knopf_mit(bild("bau", name), 74., p.erste, titel, Rc::new(zu), Wunsch::Strasse(p.decke)));
+            let mut preis = w.zeile(5);
+            preis.set_alignment(box_container::AlignmentMode::CENTER);
+            for &(x, n, fehlt) in &p.preis {
+                let mut p = w.posten_still(Ware::ALLE[x as usize], n, 24., false);
+                if fehlt {
+                    p.set_modulate(KNAPP);
+                }
+                preis.add_child(&p);
+            }
+            v.add_child(&preis);
+            z.add_child(&v);
+        }
+        if s.haupt {
+            let mut v = w.stapel(3);
+            v.add_child(&w.knopf(bild("bau", "hauptstrasse"), 74., false, texte::HAUPTSTRASSE, Wunsch::Hauptstrasse));
+            z.add_child(&v);
+        }
+        if s.fest > 0 {
+            let mut v = w.stapel(3);
+            v.add_child(&w.knopf(bild("knopf", "abriss"), 52., false, "Aufreißen. Die meisten Steine kommen zurück.", Wunsch::Rueckbau));
+            let mut m = w.text(&format!("{} m", s.fest), 16, false);
+            m.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+            v.add_child(&m);
+            z.add_child(&v);
+        }
+        // Length and use stand at the pointer.
+        let mut alles = w.stapel(5);
+        alles.add_child(&z);
+        if let Some(n) = &s.nein {
+            let mut t = w.satz(n, 16, 150.);
+            t.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+            alles.add_child(&t);
+        }
+        r.add_child(&alles);
+        r
+    }
     /// The steward, what he says, and always the next sensible step: the reason, then the deed.
     fn vogt(&self, sagt: Option<&str>, faden: &rat::Rat) -> Gd<HBoxContainer> {
         let mut z = self.zeile(-6);
@@ -2217,7 +2320,7 @@ impl Werk {
             z.add_child(&self.knopf(bild("knopf", "nein"), 46., false, "Nein. Das gibt lange Gesichter", Wunsch::Tu(Befehl::Ablehnen(x.id))));
         } else {
             z.add_child(&self.bild(bild("grund", "wort"), 38., "Dein Wort gilt"));
-            if let Some(r) = rat::fuer_anliegen(welt, x.was) {
+            if let Some(r) = rat::fuer_anliegen(welt, x.was, x.haushalt) {
                 z.add_child(&self.hilfe(&r, 46.));
             }
         }
@@ -3343,7 +3446,9 @@ fn male_karte(l: &regeln::Land, haeuser: &[(Ort, Art)]) -> Vec<u8> {
             [92., 140., 156.]
         } else if l.fels[i] {
             [158., 150., 138.]
-        } else if l.belag[i] || l.pfad[i] > 0.4 {
+        } else if l.belag[i] == 2 {
+            [226., 206., 164.]
+        } else if l.belag[i] > 0 || l.pfad[i] > 0.4 {
             [205., 172., 120.]
         } else {
             [166., 178., 110.]

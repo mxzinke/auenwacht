@@ -8,6 +8,7 @@ Die zwölf PNGs in diesem Ordner sind eigene, für Auenwacht entworfene Texturen
 | erde.png | Heller, festgetretener Sand mit wenigen Steinchen |
 | kies.png | Kantige Steine für Ufer, Fels und Geröll |
 | pflaster.png | Große, unregelmäßige Steinplatten. Der Alphakanal enthält die Fugen. |
+| pflasterlage.png | Zu jeder Steinplatte derselben Kachel ihre Mitte und ein Zufallswert, damit am Straßenrand jeder Stein ganz liegt oder gar nicht. Beide Bilder malt `landschaft/pinsel.py`. |
 | gestein.png | Masken für Schichten, Risse und Flechten auf Fels |
 | feld.png | Vier kachelbare Rauschfelder für Farbwolken, ausgefranste Säume, Blütenteppiche und Wolkenschatten |
 | wellen.png | Steigung und Helligkeit kachelbarer Wellen für See, Bach und Pfützen |

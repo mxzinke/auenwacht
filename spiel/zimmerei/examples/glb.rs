@@ -82,6 +82,14 @@ fn main() -> io::Result<()> {
     for i in 1..=2 {
         ausgabe(&format!("Marktstand{i}"), ziere(Zier::Marktstand, i))?;
     }
+    for (art, lang, breit) in [(Uebergang::Furt, 4., 2.), (Uebergang::Steg, 5.5, 2.5), (Uebergang::Bogen, 8., 3.3)] {
+        let bahn = |t: f32| match art {
+            Uebergang::Furt => 0.,
+            Uebergang::Steg => 0.42 * (t.min(1. - t) * lang / 1.3).min(1.),
+            Uebergang::Bogen => 0.95 * (1. - (2. * t - 1.).powi(2)),
+        };
+        ausgabe(&format!("{art:?}"), uebergang(art, lang, breit, 0.1, saat, bahn))?;
+    }
     // All traces of the residents on one board.
     use Spur::*;
     let mut tafel = spur(Besen, 1);

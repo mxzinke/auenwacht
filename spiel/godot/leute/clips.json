@@ -21,6 +21,7 @@
     "schere": "+Y Schneide, Gelenk bei +94 mm",
     "scherenblatt": "+Y bewegliche Schneide",
     "vlies": "Wolle in der Hand",
+    "pflasterstein": "Mitte der Oberseite, +Y oben",
     "kinderkrug": "+X kleines Gefäß, +Y Öffnung",
     "tragbrett": "+Z längs, Oberseite am Griff",
     "tragbretter": "+Z längs, zwei Bretter unter dem Griff",
@@ -2241,6 +2242,46 @@
       "dritter": {
         "geraet": "eimer",
         "knochen": "mann_ball_blau",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "mann_pflastern": {
+      "dauer": 3.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.15,
+        1.6,
+        2.05,
+        2.6
+      ],
+      "geraet": "hammer",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743049,
+        -0.07284850843010486,
+        0.08400726702769339
+      ],
+      "drehung": [
+        0.6072967019210033,
+        -0.10691030564110564,
+        -0.007627848040022894,
+        0.7872119907101744
+      ],
+      "zusatz": {
+        "geraet": "pflasterstein",
+        "knochen": "mann_ladung",
         "ort": [
           0,
           0,
@@ -5227,6 +5268,46 @@
       "dritter": {
         "geraet": "eimer",
         "knochen": "frau_ball_blau",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "frau_pflastern": {
+      "dauer": 3.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.15,
+        1.6,
+        2.05,
+        2.6
+      ],
+      "geraet": "hammer",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799188,
+        -0.06312761632999475,
+        0.06315029554326532
+      ],
+      "drehung": [
+        0.6356672796130796,
+        -0.09993538275739915,
+        -0.003528134411923203,
+        0.7654590656397052
+      ],
+      "zusatz": {
+        "geraet": "pflasterstein",
+        "knochen": "frau_ladung",
         "ort": [
           0,
           0,

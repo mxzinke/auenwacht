@@ -36,7 +36,7 @@ fn frei(welt: &Welt, haus: &Bau, o: Ort) -> bool {
     // Not before the door, and never on the way to it.
     let weit = vorn[0].hypot(vorn[1]).max(0.1);
     let (vor, quer) = ((d[0] * vorn[0] + d[1] * vorn[1]) / weit, (d[0] * vorn[1] - d[1] * vorn[0]) / weit);
-    let pfad = |x: f32, z: f32| regeln::Land::feld([o[0] + x, o[1] + z]).is_none_or(|f| land.pfad[f] > 0.22 || land.belag[f]);
+    let pfad = |x: f32, z: f32| regeln::Land::feld([o[0] + x, o[1] + z]).is_none_or(|f| land.pfad[f] > 0.22 || land.belag[f] > 0);
     !(vor > 0. && quer.abs() < 3.2)
         && land.y(o) > 1.1
         && land.steil(o) < 0.4

@@ -30,7 +30,7 @@ impl Zeichen {
         eltern.add_child(&knoten);
         Self { knoten, mesh, ort: vec![], farbe: vec![], index: vec![], grenze: (vec![], vec![]), leer: true }
     }
-    fn band(&mut self, welt: &Welt, punkte: &[Ort], breit: f32, farbe: Color, zu: bool) {
+    pub fn band(&mut self, welt: &Welt, punkte: &[Ort], breit: f32, farbe: Color, zu: bool) {
         let n = punkte.len();
         if n < 2 {
             return;
@@ -49,6 +49,18 @@ impl Zeichen {
             let (a, b) = (start + 2 * i as i32, start + 2 * ((i + 1) % n) as i32);
             self.index.extend([a, a + 1, b, b, a + 1, b + 1]);
         }
+    }
+    /// A line beside a line, `seite` metres off.
+    pub fn neben(&mut self, welt: &Welt, z: &[Ort], seite: f32, breit: f32, farbe: Color) {
+        let n = z.len();
+        let rand: Vec<Ort> = (0..n)
+            .map(|i| {
+                let (a, b) = (z[i.saturating_sub(1)], z[(i + 1).min(n - 1)]);
+                let l = (b[0] - a[0]).hypot(b[1] - a[1]).max(0.01);
+                [z[i][0] - (b[1] - a[1]) / l * seite, z[i][1] + (b[0] - a[0]) / l * seite]
+            })
+            .collect();
+        self.band(welt, &rand, breit, farbe, false);
     }
     pub fn ring(&mut self, welt: &Welt, ort: Ort, r: f32, breit: f32, farbe: Color) {
         let n = (r * 5.).clamp(20., 160.) as usize;
