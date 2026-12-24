@@ -35,6 +35,8 @@ pub enum Befehl {
         ware: Ware,
         menge: u16,
     },
+    /// Corn from the dealer against a promise for the great market.
+    Leihen(u32),
     Schuerfen(u32),
     Gebiet(usize),
     Wache(Vec<u32>, Option<Ort>),
@@ -123,6 +125,11 @@ impl Welt {
                     if !self.kaufe(haendler, ware) {
                         return Err(Nein::Voll);
                     }
+                }
+            }
+            Befehl::Leihen(id) => {
+                if !self.leihen(id) {
+                    return Err(Nein::Gesperrt);
                 }
             }
             Befehl::Schuerfen(i) => {

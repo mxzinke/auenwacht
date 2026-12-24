@@ -175,6 +175,8 @@ Im Spiel schaltet der Rang des Ortes frei, und auch innerhalb eines Rangs kommt 
 | Marktflecken | 60 Leute, ein Winter ohne Mangel |
 | Stadt | 120 Leute, drei Viertel der Haushalte froh |
 
+**Die Burg wächst mit.** Jeder Rang erlaubt einen Teil mehr: Bergfried, Palas, Rundtürme, Stadtburg. Man bestellt ihn an der Burg, Maurer und Kran arbeiten im Hof, und jeder Stein wird hingetragen. Eine größere Burg lagert mehr und schreckt Räuber ab.
+
 ## Markt und Händler
 
 Eine Spielwoche hat vier Tage, der vierte ist Markttag. Das passt zum Mittelalter: Laut dem [Historischen Lexikon der Schweiz](https://hls-dhs-dss.ch/de/articles/013739/) gab es Wochenmärkte an ein bis drei festen Tagen und dazu Jahrmärkte, die einen bis mehrere Tage dauerten. Gehandelt werden durfte nur auf dem Marktplatz und nur in der Zeit, die Glocke und Fähnchen anzeigten. Das übernehmen wir: Die Glocke eröffnet, das Fähnchen hängt, solange gehandelt wird.
@@ -184,6 +186,8 @@ Eine Spielwoche hat vier Tage, der vierte ist Markttag. Das passt zum Mittelalte
 3. **Jahreszeit:** Knappes kostet einen Taler mehr, Überfluss einen weniger.
 4. **Der Wagen ist das Preisschild:** voll heißt billig, fast leer heißt teuer.
 5. **Taler** liegen in einer Truhe, die man sieht. Es gibt keine Steuern und keine privaten Geldbeutel.
+
+**Eigene Stände:** Hat das Dorf von etwas reichlich, baut am Markttag jemand ohne feste Arbeit selbst einen Stand auf. Verkauft wird, was viel da und nah ist: Brot, Fisch, Bier. Andere tragen nach, und jeder nimmt sich eine Weile frei und geht hin.
 
 Der Herbstmarkt ist der **Jahrmarkt zu Martini**: Alle Händler kommen, Preise ändern sich erst je acht Lasten, es gibt Gaukler, ein Fest und Laternenlicht bis in die Nacht. Es ist der letzte Einkauf vor dem Winter.
 

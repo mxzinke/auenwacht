@@ -909,7 +909,7 @@ impl Tafel {
                 Some(Blatt::Regal) => (welt.kerben, Ware::ALLE.map(|x| welt.bestand(x))).hash(h),
                 Some(Blatt::Markt) => {
                     welt.taler.hash(h);
-                    welt.haendler.iter().for_each(|x| (x.id, x.wagen.0, x.gehandelt, x.taler, x.da).hash(h));
+                    welt.haendler.iter().for_each(|x| (x.id, x.wagen.0, x.gehandelt, x.taler, x.da, welt.leiht(x), welt.schuld).hash(h));
                     welt.kerben.hash(h);
                 }
                 Some(Blatt::Karte) => (welt.taler, welt.bauten.len(), welt.land.gebiete.iter().map(|g| g.eigen).collect::<Vec<_>>(), welt.stunde() as i32).hash(h),
@@ -1374,6 +1374,19 @@ impl Werk {
                 z.add_child(&r);
             }
             s.add_child(&z);
+            if welt.leiht(h) || h.gast == regeln::markt::Gast::Kornhaendler && welt.schuld > 0 {
+                let mut z = self.zeile(8);
+                if welt.leiht(h) {
+                    let mut b = self.wortknopf(&format!("{} Korn leihen", regeln::markt::LEIHE.0), 0., Wunsch::Tu(Befehl::Leihen(h.id)));
+                    b.set_tooltip_text("Einmal je Winter, wenn das Essen knapp wird");
+                    z.add_child(&b);
+                    z.add_child(&self.text(&format!("Am Jahrmarkt will er {} zurück.", regeln::markt::LEIHE.1), 18, false));
+                } else {
+                    z.add_child(&self.posten(Ware::Korn, welt.schuld, 34., false));
+                    z.add_child(&self.text("bekommt er noch am Jahrmarkt.", 18, false));
+                }
+                s.add_child(&z);
+            }
             // What he takes off our hands; the notch decides how much.
             let mut z = self.zeile(8);
             z.add_child(&self.bild(bild("knopf", "markt"), 34., "Das kauft er"));

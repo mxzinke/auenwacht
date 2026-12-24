@@ -190,3 +190,36 @@ fn die_burg_waechst() {
     assert!(!w.bauten.iter().any(|b| b.art.burgteil()));
     assert!(w.bauten[0].raum() > raum && w.burg_naechstes().is_none());
 }
+#[test]
+fn korn_auf_pump() {
+    let mut w = Welt::neu(5);
+    let markt = w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+    w.zeit = (14. * TAG + 0.25 * TAG) as f64;
+    while !w.haendler.iter().any(|h| w.leiht(h)) {
+        // Hungry enough to ask.
+        for b in &mut w.bauten {
+            for x in Ware::ESSEN {
+                w.buch.raus[x as usize] += b.lager[x] as i64;
+                b.lager[x] = 0;
+            }
+        }
+        w.schritt();
+        assert!(w.tag() < 16, "the corn dealer did not come");
+    }
+    let id = w.haendler.iter().find(|h| w.leiht(h)).unwrap().id;
+    assert!(w.befehl(Befehl::Leihen(id)).is_ok());
+    assert!(w.befehl(Befehl::Leihen(id)).is_err(), "once a winter");
+    assert_eq!(w.bau(markt).unwrap().lager[Ware::Korn], 10);
+    assert_eq!(w.schuld, 12);
+    w.bilanz().unwrap();
+    w.bauten[0].lager[Ware::Korn] += 30;
+    w.bauten[0].lager[Ware::Brennholz] += 60;
+    w.buch.rein[Ware::Korn as usize] += 30;
+    w.buch.rein[Ware::Brennholz as usize] += 60;
+    w.zeit = (27. * TAG + 0.28 * TAG) as f64;
+    while w.tag() < 28 && w.schuld > 0 {
+        w.schritt();
+    }
+    assert_eq!(w.schuld, 0, "he did not get his corn back");
+    w.bilanz().unwrap();
+}

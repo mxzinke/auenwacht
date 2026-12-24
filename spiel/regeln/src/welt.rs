@@ -147,6 +147,11 @@ pub struct Welt {
     pub kerben: [Option<u16>; WAREN],
     /// How far the row of new trades has come.
     pub offen: usize,
+    /// Corn owed to the corn dealer, due at the great market.
+    #[serde(default)]
+    pub schuld: u16,
+    #[serde(default)]
+    pub geliehen: Option<u32>,
     /// Hours of feast that are left.
     pub fest: f32,
     pub rang: Rang,
@@ -322,6 +327,8 @@ impl Welt {
             graeber: vec![],
             haendler: vec![],
             staende: vec![],
+            schuld: 0,
+            geliehen: None,
             banden: vec![],
             pfeile: vec![],
             bitten: vec![],

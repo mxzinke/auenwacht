@@ -58,6 +58,8 @@ pub struct Stand {
 }
 /// Where the road comes into the valley.
 pub(crate) const STRASSE: Ort = [-34., 74.];
+/// What the corn dealer lends in winter and what he wants back.
+pub const LEIHE: (u16, u16) = (10, 12);
 /// From this hour the square is cleared.
 const SCHLUSS: f32 = 16.4;
 impl crate::bauen::Bau {
@@ -104,6 +106,9 @@ impl Welt {
     }
     /// A good somebody here today would buy and the notch gives free.
     pub(crate) fn fuer_den_markt(&self, w: Ware) -> bool {
+        if w == Korn && self.zahltag() {
+            return true;
+        }
         self.kerben[w as usize].is_some_and(|k| {
             let da: u32 = self.bestand(w) + self.bau(self.marktort()).filter(|b| b.art == Marktplatz).map_or(0, |b| b.lager[w] as u32);
             da > k as u32
@@ -121,7 +126,12 @@ impl Welt {
             } else {
                 let alle = [Kornhaendler, Kraemer, Salzfuhrmann, Tuchhaendlerin];
                 let n = if self.rang >= crate::wunsch::Rang::Marktflecken { 3 } else { 2 };
-                (0..n).map(|k| alle[(runde as usize + k) % 4]).collect()
+                let mut v: Vec<Gast> = (0..n).map(|k| alle[(runde as usize + k) % 4]).collect();
+                // In winter corn is what he does best business with.
+                if self.jahreszeit() == 3 && !v.contains(&Kornhaendler) {
+                    v[0] = Kornhaendler;
+                }
+                v
             };
             for (k, g) in gaeste.into_iter().enumerate() {
                 self.kommen(g, k);
@@ -295,6 +305,15 @@ impl Welt {
     /// He takes what the notches give free, one load after the other.
     fn kaufen_lassen(&mut self, i: usize) {
         let ort = self.marktort();
+        if self.haendler[i].gast == Kornhaendler && self.zahltag() {
+            if self.bau(ort).is_some_and(|b| self.uebrig(b, Korn) > 0) {
+                self.bau_mut(ort).unwrap().lager[Korn] -= 1;
+                self.verbrauche(Korn, 1);
+                self.haendler[i].wagen[Korn] += 1;
+                self.schuld -= 1;
+            }
+            return;
+        }
         for &w in self.haendler[i].gast.will() {
             let preis = self.erloes(&self.haendler[i], w);
             let b = self.bau(ort).unwrap();
@@ -320,6 +339,30 @@ impl Welt {
         self.taler += preis;
         let platz = self.haendler[i].platz;
         self.melde(Was::Verkauf(w, 1, preis), platz);
+    }
+    /// Is the corn dealer here to fetch what he lent?
+    fn zahltag(&self) -> bool {
+        self.schuld > 0 && self.jahrmarkt() && self.haendler.iter().any(|h| h.gast == Kornhaendler)
+    }
+    /// Once a winter he lends when the stores run low.
+    pub fn leiht(&self, h: &Haendler) -> bool {
+        let essen: u32 = Ware::ESSEN.iter().map(|&w| self.bestand(w)).sum::<u32>() + self.bestand(Korn);
+        let jahr = self.tag() / 16;
+        h.gast == Kornhaendler && h.da && self.jahreszeit() == 3 && self.schuld == 0 && self.geliehen != Some(jahr) && essen < 4 * self.haushalte.len() as u32
+    }
+    pub(crate) fn leihen(&mut self, id: u32) -> bool {
+        let Some(i) = self.haendler.iter().position(|h| h.id == id && self.leiht(h)) else { return false };
+        let ort = self.marktort();
+        let n = LEIHE.0.min(self.haendler[i].wagen[Korn]).min(self.bau(ort).unwrap().frei());
+        if n == 0 {
+            return false;
+        }
+        self.haendler[i].wagen[Korn] -= n;
+        self.bau_mut(ort).unwrap().lager[Korn] += n;
+        self.buch.rein[Korn as usize] += n as i64;
+        self.schuld = n * LEIHE.1 / LEIHE.0;
+        self.geliehen = Some(self.tag() / 16);
+        true
     }
     pub(crate) fn kaufe(&mut self, id: u32, w: Ware) -> bool {
         let Some(i) = self.haendler.iter().position(|h| h.id == id && h.da) else { return false };
@@ -359,7 +402,7 @@ impl Welt {
             if !self.fuer_den_markt(w) || ziel.lager[w] + self.kommt(ort, w) >= 6 || ziel.frei() < 4 {
                 continue;
             }
-            let k = self.kerben[w as usize].unwrap() as u32;
+            let k = if w == Korn && self.zahltag() { 0 } else { self.kerben[w as usize].unwrap() as u32 };
             let andere = self.bestand(w) - if ziel.art == Marktplatz { 0 } else { ziel.lager[w] as u32 };
             let da = self.bestand(w) + if ziel.art == Marktplatz { ziel.lager[w] as u32 } else { 0 };
             if andere == 0 || da <= k {
