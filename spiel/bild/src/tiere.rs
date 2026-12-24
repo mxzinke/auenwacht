@@ -77,13 +77,79 @@ impl Hunger {
     }
 }
 
+/// Who stands in another beast is shoved out of it: the light one gives way, equals share. Metres a second.
+fn schub(herde: &[Tier]) -> Vec<Option<Ort>> {
+    // Half the length between two circles, their radius, and who yields to whom.
+    let leib = |s: Sorte| match s {
+        Sorte::Huhn => (0.05, 0.17, 0),
+        Sorte::Katze => (0.12, 0.15, 1),
+        Sorte::Hund => (0.3, 0.2, 2),
+        Sorte::Schaf | Sorte::Reh => (0.32, 0.27, 3),
+        Sorte::Schwein => (0.36, 0.28, 4),
+        Sorte::Ochse => (0.75, 0.45, 5),
+        Sorte::Kraehe => (0., 0.12, 0),
+    };
+    let da: Vec<_> = herde.iter().map(|t| t.sichtbar && t.hoch <= 0.).collect();
+    (0..herde.len())
+        .map(|i| {
+            let t = &herde[i];
+            let (l, r, rang) = leib(t.sorte);
+            let mut aus = [0f32; 2];
+            for (j, n) in herde.iter().enumerate() {
+                if j == i || !da[j] || (n.ort[0] - t.ort[0]).abs() > 2.4 || (n.ort[1] - t.ort[1]).abs() > 2.4 {
+                    continue;
+                }
+                let (ln, rn, rangn) = leib(n.sorte);
+                // Whoever is under way goes round the one that eats or rests.
+                let (geht, steht) = (t.ziel.is_some(), n.ziel.is_none());
+                if if geht == steht { !geht } else { rang > rangn } {
+                    continue;
+                }
+                for (a, b) in [(1., 1.), (1., -1.), (-1., 1.), (-1., -1.)] {
+                    let p = [t.ort[0] + a * l * t.blick.sin(), t.ort[1] + a * l * t.blick.cos()];
+                    let q = [n.ort[0] + b * ln * n.blick.sin(), n.ort[1] + b * ln * n.blick.cos()];
+                    let (d, soll) = (abstand(p, q).max(0.02), (r + rn) * 0.95);
+                    if d < soll {
+                        let k = (soll - d) * if rang == rangn && geht != steht { 1.5 } else { 3. } / d;
+                        aus = [aus[0] + (p[0] - q[0]) * k, aus[1] + (p[1] - q[1]) * k];
+                    }
+                }
+            }
+            let w = aus[0].hypot(aus[1]);
+            (da[i] && w > 0.02).then(|| aus.map(|x| x * (0.7 / w).min(1.)))
+        })
+        .collect()
+}
+/// The door is the way of the people: animals keep to its other side.
+fn neben_der_tuer(b: &regeln::Bau) -> f32 {
+    let (t, m) = (b.tuer(), b.ort);
+    let (s, c) = b.dreh.sin_cos();
+    if (t[0] - m[0]) * c - (t[1] - m[1]) * s > 0. { -1. } else { 1. }
+}
+/// Where hens and dog spend the night: at coop or kennel, else against the wall beside the door.
+fn nachtlager(welt: &Welt, b: &regeln::Bau, sorte: Sorte, nr: u32) -> Ort {
+    let q = (nr % 4) as f32 * 0.42 - 0.63;
+    let heim = if sorte == Sorte::Hund { regeln::hof::Zeug::Hundehuette } else { regeln::hof::Zeug::Huehnerstall };
+    let vor = |s: &regeln::hof::Stueck, x: f32| (4..18).map(|k| s.welt([x, s.was.mass()[1] / 2. + k as f32 * 0.1])).find(|&p| welt.karte_frei(p));
+    let eigen = |b: &regeln::Bau| welt.hof(b).into_iter().find(|s| s.was == heim);
+    // Hens without a coop of their own go to the neighbours'.
+    let nachbar = || {
+        let mut v: Vec<_> = welt.bauten.iter().filter(|n| sorte == Sorte::Huhn && matches!(n.art, Art::Wohnhaus | Art::Bauernhof) && abstand(n.ort, b.ort) < 32.).collect();
+        v.sort_by(|p, q| abstand(p.ort, b.ort).total_cmp(&abstand(q.ort, b.ort)));
+        v.into_iter().find_map(eigen)
+    };
+    match eigen(b).or_else(nachbar).and_then(|s| vor(&s, if sorte == Sorte::Hund { 0.35 } else { q })) {
+        Some(p) => p,
+        None => b.welt([neben_der_tuer(b) * 1.3 + q, b.art.plan().mass[1] * 0.5 + 0.75]),
+    }
+}
 // Stand behind the muzzle. Both pigs share a trough.
 fn am_haus(sorte: Sorte, b: &regeln::Bau, nr: u32, groesse: f32) -> Option<Futter> {
     let vorn = b.art.plan().mass[1] * 0.5;
     let (ding, x, z, weite) = match sorte {
-        Sorte::Schwein => ("futtertrog", 3.36, vorn + 1.34, 0.655),
-        Sorte::Hund => ("napf", if b.art == Art::Bauernhof { -3.34 } else { -1.51 }, vorn + 1.53, 0.367),
-        Sorte::Katze => ("fischrest", 1.45, vorn + 1.38, 0.168),
+        Sorte::Schwein => ("futtertrog", -2.9, vorn + 1.75, 0.655),
+        Sorte::Hund => ("napf", if b.art == Art::Bauernhof { 0.75 } else { neben_der_tuer(b) * 0.36 }, vorn + 1.53, 0.367),
+        Sorte::Katze => ("fischrest", neben_der_tuer(b) * 1.45, vorn + 1.38, 0.168),
         Sorte::Ochse => return Some(Futter { stand: b.welt([-0.53, -0.21]), blick: b.dreh + std::f32::consts::PI + 0.355, ding: None }),
         _ => return None,
     };
@@ -447,7 +513,8 @@ impl Tiere {
         // Where the flock stands or is heading: wool needs room.
         self.wolle.clear();
         self.wolle.extend(herde.iter().filter(|t| t.sorte == Sorte::Schaf).map(|t| (t.heim, t.nr, t.ort, t.ziel.unwrap_or(t.ort))));
-        for t in &mut herde {
+        let schub = schub(&herde);
+        for (i, t) in herde.iter_mut().enumerate() {
             let fern = Vector3::new(t.ort[0], 1., t.ort[1]).distance_to(auge);
             // Hens sleep in their house, pigs too.
             let drin = nacht && matches!(t.sorte, Sorte::Huhn | Sorte::Schwein) && t.ziel.is_none() && t.noch > 100.;
@@ -459,6 +526,12 @@ impl Tiere {
                 if da && !t.clip.is_empty() { t.spieler.play() } else { t.spieler.pause() }
             }
             let von = t.ort;
+            if let Some(s) = schub[i] {
+                let p = [t.ort[0] + s[0] * zeit.min(0.1), t.ort[1] + s[1] * zeit.min(0.1)];
+                if welt.karte_frei(p) {
+                    t.ort = p;
+                }
+            }
             t.hunger.zeit(t.sorte, zeit);
             if !nacht && t.noch > 100. {
                 t.noch = 0.;
@@ -687,9 +760,10 @@ impl Tiere {
         };
         match t.sorte {
             Sorte::Huhn | Sorte::Schwein if nacht => {
-                let tuer = heim.map_or(t.ort, |b| b.tuer());
-                if abstand(tuer, t.ort) > 1.6 {
-                    t.ziel = Some([tuer[0] + (t.nr as f32 - 1.) * 0.3, tuer[1]]);
+                let lager = heim.map_or(t.ort, |b| nachtlager(welt, b, t.sorte, t.nr));
+                let weg = (abstand(lager, t.ort) > 0.9).then(|| futterweg(t.ort, lager, |p| welt.karte_frei(p)).pop()).flatten();
+                if weg.is_some() {
+                    t.ziel = weg;
                 } else {
                     t.noch = 200.;
                 }
@@ -721,10 +795,11 @@ impl Tiere {
                     }
                     return;
                 }
-                let tuer = heim.map_or(t.ort, |b| b.tuer());
+                let lager = heim.map_or(t.ort, |b| nachtlager(welt, b, t.sorte, t.nr));
                 if nacht {
-                    if abstand(tuer, t.ort) > 2.5 {
-                        t.ziel = Some([tuer[0] + 1.1, tuer[1]]);
+                    let weg = (abstand(lager, t.ort) > 0.9).then(|| futterweg(t.ort, lager, |p| welt.karte_frei(p)).pop()).flatten();
+                    if weg.is_some() {
+                        t.ziel = weg;
                     } else {
                         self.stelle(t, "liegen");
                         t.noch = 9.;
@@ -751,7 +826,10 @@ impl Tiere {
                         self.stelle(t, if z < 0.5 { "sitzen" } else { "stehen" });
                         t.noch = rast(1., 2.5);
                     }
-                    None if abstand(tuer, t.ort) > 7. => t.ziel = Some([tuer[0] + 1.1, tuer[1] + 0.4]),
+                    None if abstand(lager, t.ort) > 7. => {
+                        t.ziel = futterweg(t.ort, lager, |p| welt.karte_frei(p)).pop();
+                        t.noch = 0.3;
+                    }
                     None => {
                         self.stelle(t, if z < 0.6 { "liegen" } else { "sitzen" });
                         t.noch = rast(8., 14.);

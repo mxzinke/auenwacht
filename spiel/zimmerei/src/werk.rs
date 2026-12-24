@@ -67,6 +67,8 @@ pub struct Werk {
     pub los: Los,
     pub ursprung: V,
     pub achse: V,
+    /// Middle of the sill, width and height of every leaf in the front.
+    pub blaetter: Vec<([f32; 3], f32, f32)>,
 }
 impl Werk {
     pub fn flaeche(&mut self, f: f32, s: Stoff, c: V, p: &[V]) {
@@ -187,7 +189,7 @@ pub fn kreis(a: f32) -> V {
 impl Werk {
     pub fn dreh(&self, bau: &mut Bau, ort: V, achse: V, bauen: impl FnOnce(&mut Werk)) {
         if self.nah {
-            let mut rad = Werk { netze: vec![], los: self.los, nah: true, ursprung: X * 0., achse: X };
+            let mut rad = Werk { netze: vec![], los: self.los, nah: true, ursprung: X * 0., achse: X, blaetter: vec![] };
             bauen(&mut rad);
             bau.dreht.push(Dreh { netz: rad.netze, ort: ort.ort(), achse: achse.ort() });
         }

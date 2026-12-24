@@ -749,6 +749,10 @@ impl Welt {
             if m.pfad.len() > 1 && weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25) {
                 m.pfad.pop();
                 m.rest = f32::MAX;
+            } else if m.pfad.len() > 1 && m.stau > 60 {
+                // A wagon now stands on the way, or a stall: nobody circles round a corner that is gone.
+                m.pfad.clear();
+                return false;
             }
         }
         let soll = schritt;

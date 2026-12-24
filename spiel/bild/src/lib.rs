@@ -22,6 +22,7 @@ mod texte;
 mod tiere;
 mod ton;
 mod standfuss;
+mod tuer;
 mod wehr;
 mod wirkung;
 mod zeichen;
@@ -589,6 +590,7 @@ impl INode3D for Spiel {
         let feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl);
         t.leute.nass = t.natur.wetter().regen > 0.3;
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
+        t.haeuser.tueren(&t.leute.tueren(), dt * tempo);
         t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
         t.leute.umreisse(if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
         drop(p);
@@ -2534,7 +2536,8 @@ impl Spiel {
                 t.tiere.hungrig();
             } else if let Some((o, blick)) = t.tiere.finde(&l[1], [t.kamera.ist.x, t.kamera.ist.z]) {
                 godot_print!("SPUR {} {o:?}", l[1]);
-                t.kamera.soll = kamera::Blick { x: o[0], z: o[1], dreh: blick + z(3).to_radians(), weit: z(2), neig: z(4) };
+                let dreh = beobachten::freie_seite(&self.welt, |p| t.haeuser.dach(&self.welt, p), o, blick + z(3).to_radians(), z(2), z(4));
+                t.kamera.soll = kamera::Blick { x: o[0], z: o[1], dreh, weit: z(2), neig: z(4) };
                 t.kamera.ist = t.kamera.soll;
             }
             return;

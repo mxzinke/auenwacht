@@ -127,7 +127,7 @@ impl Pruefer {
             if m.haltung == Haltung::Stehen && m.seit > 8. && m.seit < 9. {
                 merke("steht 8 s nur da", format!("{} {:?}", was(m), m.plan.front().map(|t| if let Tun::Tu(_, d, x) = t { format!("{d:.0} {x:?}") } else { format!("{t:?}") })), hier(m));
             }
-            if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.stau == 30 {
+            if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.stau >= 30 {
                 merke("kommt nicht voran", was(m), hier(m));
             }
             for n in &leute[..k] {
@@ -164,6 +164,9 @@ impl Pruefer {
                 let (a, b) = (p[0] - m[0], p[1] - m[1]);
                 (-hinten..vor).contains(&(a * d.sin() + b * d.cos())) && (a * d.cos() - b * d.sin()).abs() < halb
             };
+            if z.drin.is_none() && (in_kasten(z.ort, o, 1.75, 0.9, 0.3) || in_kasten(z.ort, q, 0.5, 2.5, 0.8)) {
+                merke("Im eigenen Gespann", was(z), hier(z));
+            }
             for n in leute.iter().filter(|n| n.id != z.id) {
                 if in_kasten(n.ort, o, 1.75, 0.9, 0.4) {
                     merke("Leib im Ochsen", format!("{} / {}", was(z), was(n)), format!("{} | {}", hier(z), hier(n)));
