@@ -55,7 +55,7 @@ void vertex(){
         float herbst=smoothstep(.48,.64,jahresgang);
         vec3 bunt=mix(vec3(.42,.085,.022),vec3(.50,.27,.035),wurf);
         COLOR.rgb=mix(COLOR.rgb,bunt*(COLOR.g*7.),herbst*.8);
-        COLOR.rgb=mix(COLOR.rgb,vec3(.115,.088,.070),schnee*.8);
+        COLOR.rgb=mix(COLOR.rgb,vec3(.105,.092,.066),max(schnee,smoothstep(.69,.77,jahresgang))*.85);
     }
     COLOR.rgb*=(.86+.26*wurf)*schatten*(1.-.22*nass);
     if (art!=3) VERTEX.y-=schnee*.45*h;

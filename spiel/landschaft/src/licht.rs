@@ -160,7 +160,7 @@ impl Licht {
         let v = Vector3::new;
         self.licht.look_at_from_position(richtung * 10., Vector3::ZERO);
         let gold = v(1., 0.45, 0.13).lerp(v(1., 0.68, 0.36), morgen);
-        let sonne = v(1., 0.86, 0.66).lerp(v(1., 0.815, 0.655), winter).lerp(gold, warm);
+        let sonne = v(1., 0.86, 0.66).lerp(v(1., 0.885, 0.800), winter).lerp(gold, warm);
         let ton = v(0.50, 0.66, 1.).lerp(sonne, wechsel);
         let staerke = 2.62 + (1.18 + 0.66 * morgen) * warm + 0.10 * winter * (1. - warm);
         let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
