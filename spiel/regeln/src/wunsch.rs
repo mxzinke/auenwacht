@@ -176,12 +176,15 @@ impl Welt {
         }
         let jetzt = REIHE[self.offen];
         let steht = self.bauten.iter().any(|b| b.art == jetzt && b.fertig());
-        let lief = match jetzt {
-            // A stocked yard can build both workshops. The fisher needn't delay housing.
-            Holzfaeller | Fischer => self.bauten.iter().any(|b| b.art == jetzt && !b.abriss),
-            Weg => true,
-            _ => steht,
-        };
+        // If the crew leaves the bank unfinished at dusk, draw up a house for the morning too.
+        let ufer = jetzt == Uferhaus && self.stunde() >= 19. && self.bauten.iter().any(|b| b.art == Uferhaus && !b.abriss && !b.fertig());
+        let lief = ufer
+            || match jetzt {
+                // A stocked yard can build both workshops. The fisher needn't delay housing.
+                Holzfaeller | Fischer => self.bauten.iter().any(|b| b.art == jetzt && !b.abriss),
+                Weg => true,
+                _ => steht,
+            };
         // At first one thing after the other. Later several masters wait, and one may choose.
         let geduld = match self.rang {
             _ if !self.gefuehrt => 0.02,
@@ -191,7 +194,7 @@ impl Welt {
         };
         if lief || self.zeit - self.geschichte.gewerk_seit > geduld * TAG as f64 && self.offen > 3 {
             self.oeffne();
-            if jetzt == Forsthuette && steht {
+            if jetzt == Forsthuette && steht || ufer {
                 self.oeffne();
             }
         }
