@@ -80,7 +80,7 @@ pub fn vogt(a: Art) -> &'static str {
         Steinbruch => "Jetzt der Steinbruch, direkt an den Fels. Bitte nicht unter meine Füße.",
         Lager => "Das Lager wird voll. Gestern lag ein Fisch auf meinem Kopfkissen.",
         Bergfried | Palas | Rundtuerme | Stadtburg => "Die Steinmetze fragen, ob die Burg größer werden darf. Ich hab gesagt, ich frag mal.",
-        Weg => "Schau, wo sie laufen, da stirbt das Gras. Klick auf so einen Pfad, dann leuchtet er. Noch ein Klick, und wir schütten Kies drauf.",
+        Weg => "Wo sie laufen, stirbt das Gras. Klick auf so einen Pfad. Leuchtet er, klick noch mal, dann kommt Kies drauf.",
         Bauernhof => "Ein Bauer steht am Tor. Er riecht nach Arbeit. Gib ihm einen Hof!",
         Acker => "Zum Hof gehört ein Acker. Gesät wird im Frühling und im Herbst, gejammert das ganze Jahr.",
         Muehle => "Korn kann man kauen. Ich hab es versucht. Bau lieber eine Mühle.",
@@ -94,7 +94,7 @@ pub fn vogt(a: Art) -> &'static str {
         Braukeller => "Die Taverne ist trocken. Das ist kein Witz, das ist ein Notstand.",
         Vorposten => "Nebenan liegt Land herum und keiner räumt es auf. Ein Vorposten, und es ist unser.",
         Wachturm => "Volle Lager sprechen sich herum. Auch bei den Falschen. Ein Turm wäre gut.",
-        Mauer => "Die spazieren hier rein wie in eine Taverne. Zieh einen Zaun aus Pfählen ums Dorf! Ich hab dir schon einen Ring aufgemalt, klick nur auf den Kreis.",
+        Mauer => "Die spazieren hier rein wie in eine Taverne. Pfähle ums Dorf! Den Ring hab ich schon aufgemalt.",
         Eckturm => "Ein Turm an jeder Ecke. Sonst zieht es.",
         Tor => "Ohne Tor kommt auch keiner mehr raus. Ich hab es ausprobiert.",
         Salzerei => "Fisch hält zwei Tage. Mit Salz hält er bis zum Winter, und keiner freut sich.",
@@ -133,7 +133,7 @@ pub fn meister(a: Art) -> &'static str {
         Braukeller => "Ich trinke nicht, ich probiere. Den ganzen Tag. Gebt mir einen Keller!",
         Vorposten => "Drüben wohnt keiner. Da widerspricht mir auch keiner. Lasst mich hin!",
         Wachturm => "Heut Nacht stand einer vor meinem Fenster. Es war mein Schatten. Aber was, wenn nicht?",
-        Mauer => "Bei mir ist eingebrochen worden. Genommen haben sie nichts, aber sie haben aufgeräumt! Ich will Pfähle ums Dorf. Mit Spitzen.",
+        Mauer => "Bei mir ist eingebrochen worden. Gestohlen haben sie nichts, aber aufgeräumt! Ich will Pfähle. Mit Spitzen.",
         Tor => "Ich steh gern irgendwo und frag, wer da ist. Dafür bräuchte ich ein Tor.",
         Salzerei => "Der Fisch von gestern hat mich heut gegrüßt. Wir sollten ihn einsalzen.",
         Keller => "Meine Milch steht jetzt von allein. Wir brauchen es kühler.",
@@ -161,7 +161,7 @@ pub fn grundlage(welt: &Welt, a: Art) -> Art {
 }
 /// The first one stands where nothing fits beside it.
 pub fn kein_anbau(a: Art, an: Art) -> String {
-    format!("{} und {}, das wird hier nichts, da ist kein Platz. Such eine bessere Stelle und bau noch einmal. Ich sag's keinem.", an.name(), a.name())
+    format!("{}: Hier ist kein Platz mehr. Bau woanders, erst {}, dann {}.", a.name(), an.name(), a.name())
 }
 /// Nobody here makes it: the dealer brings it on his next day.
 pub fn bestelle(w: Ware, g: regeln::markt::Gast, tage: u32) -> String {
