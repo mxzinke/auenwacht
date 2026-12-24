@@ -323,6 +323,16 @@ impl Welt {
     pub(crate) fn sicht(&self, a: Ort, b: Ort) -> bool {
         self.sicht_von(a, b, false)
     }
+    /// Between the open leaves of a gate there is no room to swing: the fight wanders out to the nearer side.
+    fn aus_dem_tor(&self, a: Ort, b: Ort) -> Option<Ort> {
+        let m = [(a[0] + b[0]) / 2., (a[1] + b[1]) / 2.];
+        let t = self.bauten.iter().find(|t| t.art == Tor && t.haelt() && abstand(t.ort, m) < 5.)?;
+        let (s, c) = t.dreh.sin_cos();
+        let vor = |p: Ort| (p[0] - t.ort[0]) * s + (p[1] - t.ort[1]) * c;
+        let drin = |p: Ort| (-3.1..0.9).contains(&vor(p));
+        let v = if vor(m) > -1.1 { 0.7 } else { -0.7 };
+        (drin(a) || drin(b)).then_some([s * v, c * v])
+    }
     /// Whoever aims from the wall leans out between the points, a step before the walk.
     fn an_den_zinnen(&self, a: Ort) -> Ort {
         let Some(b) = self.unter_fuss(a).and_then(|i| self.bau(i)).filter(|b| b.art == Mauer) else { return a };
@@ -552,6 +562,13 @@ impl Welt {
             let Some(j) = self.leute[i].gegner.and_then(|g| self.leute.iter().position(|m| m.id == g && m.tot.is_none())).filter(|j| *j > i) else { continue };
             let (a, b) = (self.leute[i].ort, self.leute[j].ort);
             let d = abstand(a, b);
+            if let Some(v) = self.aus_dem_tor(a, b).filter(|_| self.leute[i].hoch < 0.5) {
+                let p = |o: Ort| [o[0] + v[0] * dt, o[1] + v[1] * dt];
+                if self.schlagbahn(p(a), p(b)) {
+                    (self.leute[i].ort, self.leute[j].ort) = (p(a), p(b));
+                    continue;
+                }
+            }
             if (d - ABSTAND).abs() < 0.01 {
                 continue;
             }

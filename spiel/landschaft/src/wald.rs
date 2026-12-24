@@ -235,7 +235,7 @@ impl Wald {
             let mitte = ort(land, [x as f32 * 24. + 12., z as f32 * 24. + 12.]);
             let (m, s) = (&self.holz[form][2], &self.holz[form][3]);
             let (mut satz_baum, knoten) = pflanzung(&mut self.grund, m, mitte, nummern.len(), false, 260.);
-            let (mut schatten, wurf) = pflanzung(&mut self.grund, s, mitte, nummern.len(), true, 92.);
+            let (mut schatten, wurf) = pflanzung(&mut self.grund, s, mitte, nummern.len(), true, 250.);
             for (j, &i) in nummern.iter().enumerate() {
                 let t = lage(alle[i], land, mitte, &self.adern);
                 satz_baum.set_instance_transform(j as i32, t);
