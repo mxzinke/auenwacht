@@ -1,0 +1,10 @@
+# Nightfall: the gate goes shut
+ohne
+still
+blick 53.5 -12.6 84 17 0.3
+lauf 24
+warte 30
+los
+fahrt 7 53.5 -12.6 80 14 0.27
+warte 180
+ende

@@ -1,0 +1,11 @@
+# The whole village puts the palisade up
+ohne
+still
+lauf 780
+blick 53.5 -33 104 24 0.42
+warte 30
+los
+fahrt 7 53.5 -33 96 20 0.38
+tempo 12
+warte 180
+ende

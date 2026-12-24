@@ -1,0 +1,12 @@
+# Bows up on the wall walk, more guards come running
+ohne
+still
+blick 54.2 -7.3 235 15.7 0.3
+lauf 55
+sturm 76 -8 7
+lauf 29.5
+warte 20
+los
+fahrt 12 54.1 -7.3 233.5 15.2 0.3
+warte 270
+ende
