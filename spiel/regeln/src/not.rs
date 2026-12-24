@@ -8,6 +8,8 @@ use std::collections::VecDeque;
 /// Loads of grain on a field that was tended well.
 const GARBEN: f32 = 28.;
 
+/// Then the last guests go home.
+pub(crate) const SPERRSTUNDE: f32 = 23.2;
 impl Welt {
     /// Loads of firewood a household burns in a day right now.
     pub fn heizbedarf(&self) -> f32 {
@@ -399,7 +401,7 @@ impl Welt {
     /// An evening at the tavern.
     pub(crate) fn schankplatz(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let h = self.stunde();
-        if !(17. ..21.6).contains(&h) || m.wer == Wer::Kind || self.zufall.zahl() > 0.6 {
+        if !(17. ..SPERRSTUNDE).contains(&h) || m.wer == Wer::Kind || self.zufall.zahl() > 0.6 {
             return false;
         }
         let Some(b) = self.bauten.iter().filter(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))
@@ -407,14 +409,54 @@ impl Welt {
             return false;
         };
         let (id, tuer, mitte) = (b.id, b.tuer(), b.ort);
+        let durstig = self.haushalt(m.haushalt).is_some_and(|h| h.bier < 0.5);
+        let zapfen = if durstig { Wirkung::Zapfen(id) } else { Wirkung::Nichts };
+        let l = abstand(tuer, mitte).max(0.1);
+        let v = [(tuer[0] - mitte[0]) / l, (tuer[1] - mitte[1]) / l];
+        // Seven stand in a ring, where there is room for it and nobody's cabbage.
+        let ring = |c: Ort, k: u32| {
+            let w = k as f32 * 0.898;
+            [c[0] + 1.25 * w.sin(), c[1] + 1.25 * w.cos()]
+        };
+        let kreis = [(3.1, 0.6), (2.5, 2.9), (2.5, -2.9), (5.2, 0.), (4., 3.6), (4., -3.6)]
+            .into_iter()
+            .map(|(a, q)| [tuer[0] + v[0] * a - v[1] * q, tuer[1] + v[1] * a + v[0] * q])
+            .find(|c| (0..7).map(|k| ring(*c, k)).all(|p| self.karte_frei(p) && !self.bauten.iter().any(|b| b.im_garten(p, 0.3))));
+        // As long as it is not freezing the fun is in front of the door.
+        if let (Some(c), true) = (kreis, m.drin != Some(id) && self.jahreszeit() != 3 && (m.id + self.tag()) % 5 < 3) {
+            if durstig || abstand(m.ort, tuer) > 9. {
+                p.push_back(Tun::Geh([tuer[0] + v[0] * 0.3, tuer[1] + v[1] * 0.3]));
+                p.push_back(Tun::Schau(mitte));
+                p.push_back(Tun::Tu(Haltung::Kaufen, 2.8, zapfen));
+            }
+            if self.zufall.zahl() < 0.4 {
+                let platz = self.sitzplatz(m.id, tuer, 8.);
+                if self.setze_hin(platz, 26., p) {
+                    return true;
+                }
+            }
+            let ort = ring(c, m.id % 7);
+            if abstand(m.ort, ort) > 0.4 {
+                p.push_back(Tun::Geh(ort));
+            }
+            p.push_back(Tun::Schau(c));
+            let mal = self.zufall.unter(3);
+            for k in 0..3 {
+                p.push_back(match (k + mal) % 3 {
+                    0 => Tun::Tu(Haltung::Trinken, 7., Wirkung::Nichts),
+                    1 => Tun::Tu(Haltung::Reden, 8., Wirkung::Nichts),
+                    _ => Tun::Tu(Haltung::Anstossen, 2.65, Wirkung::Nichts),
+                });
+            }
+            return true;
+        }
         if m.drin != Some(id) {
             p.push_back(Tun::Geh(tuer));
             p.push_back(Tun::Schau(mitte));
             p.push_back(Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)));
         }
         // A barrel fills more than one mug.
-        let durstig = self.haushalt(m.haushalt).is_some_and(|h| h.bier < 0.5);
-        p.push_back(Tun::Tu(Haltung::Sitzen, 34., if durstig { Wirkung::Zapfen(id) } else { Wirkung::Nichts }));
+        p.push_back(Tun::Tu(Haltung::Sitzen, 34., zapfen));
         true
     }
 }

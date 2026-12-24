@@ -570,7 +570,11 @@ impl Welt {
         }
         let laune = (m.id % 7) as f32 * 0.09;
         let morgens = auf.max(5.6) + laune - if m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| matches!(b.art, Backstube | Fischer)) { 1. } else { 0. };
-        if h < morgens || h > 21.6 + laune {
+        // Whoever sits at the tavern stays a little longer.
+        let zecht = m.wer != Wer::Kind
+            && (21. ..crate::not::SPERRSTUNDE).contains(&h)
+            && self.bauten.iter().any(|b| b.art == Taverne && b.lager[Bier] > 0 && (m.drin == Some(b.id) || abstand(b.tuer(), m.ort) < 7.));
+        if h < morgens || h > 21.6 + laune && !zecht {
             self.heimwaerts(m, &mut p);
             p.push_back(Tun::Bis(Haltung::Liegen, morgens.rem_euclid(24.)));
             return p;
@@ -1107,7 +1111,7 @@ impl Welt {
     }
     /// Music in front of the tavern when the day is done.
     fn aufspielen(&mut self, m: &Mensch, p: &mut Plan) -> bool {
-        if !(17.5..21.).contains(&self.stunde()) || self.spielleute()[0] != Some(m.id) {
+        if !(17.5..22.8).contains(&self.stunde()) || self.spielleute()[0] != Some(m.id) {
             return false;
         }
         let Some(b) = self.bauten.iter().find(|b| b.art == Taverne && b.fertig()) else { return false };
