@@ -517,6 +517,17 @@ impl Tafel {
     pub fn sofort(&mut self) {
         self.takt = 0.;
     }
+    fn rolle_anpassen(&mut self) {
+        // The side panel never grows beyond the picture.
+        if let Some((r, i)) = &mut self.rolle {
+            let frei = self.wurzel.get_size().y - 112. - 150. - 74.;
+            let soll = i.get_combined_minimum_size();
+            let soll = Vector2::new(soll.x + if soll.y > frei { 12. } else { 0. }, soll.y.min(frei));
+            if r.get_custom_minimum_size() != soll {
+                r.set_custom_minimum_size(soll);
+            }
+        }
+    }
     pub fn zeige(&mut self, welt: &Welt, s: Stand2, gemessen: &str, dt: f32) {
         self.takt -= dt;
         for z in &mut self.zettel {
@@ -533,15 +544,7 @@ impl Tafel {
                 self.ruf = None;
             }
         }
-        // The side panel never grows beyond the picture.
-        if let Some((r, i)) = &mut self.rolle {
-            let frei = self.wurzel.get_size().y - 112. - 150. - 74.;
-            let soll = i.get_combined_minimum_size();
-            let soll = Vector2::new(soll.x + if soll.y > frei { 12. } else { 0. }, soll.y.min(frei));
-            if r.get_custom_minimum_size() != soll {
-                r.set_custom_minimum_size(soll);
-            }
-        }
+        self.rolle_anpassen();
         if let Some(z) = &mut self.zeiger {
             z.set_rotation(welt.stunde() / 24. * std::f32::consts::TAU);
         }
@@ -560,6 +563,8 @@ impl Tafel {
         self.uhr(welt, s);
         self.leiste(welt, s);
         self.seite(welt, s);
+        // At once, or a new panel would show cut off for a moment.
+        self.rolle_anpassen();
         self.post(welt, s.blatt.is_some());
         self.eckkarte(welt, s);
         self.mitte(welt, s, gemessen);

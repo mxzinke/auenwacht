@@ -861,23 +861,35 @@ impl Spiel {
     fn treffer(&self, t: &Teile) -> Wahl {
         let k = &t.kamera.knoten;
         let auge = k.get_position();
-        // The ray through the block of each house, the nearest counts.
-        let durch = |a: Vector3, r: Vector3, eng: f32, offen: bool| {
+        // The block of each house sorts out most, then the walls and roofs themselves count.
+        let durch = |a: Vector3, r: Vector3, felder: bool| {
             let mut haus = (f32::MAX, None);
-            for b in self.welt.bauten.iter().filter(|b| offen || !b.art.offen()) {
+            for b in &self.welt.bauten {
+                let form = t.haeuser.alle.get(&b.id);
+                if form.is_none() && !felder {
+                    continue;
+                }
                 let m = b.art.plan().mass;
-                let h = t.haeuser.alle.get(&b.id).map_or(1., |h| h.plan.bau.hoehe * b.fortschritt.max(0.15));
+                let h = form.map_or(1., |h| h.plan.bau.hoehe) + 1.;
                 let u = Vector3::new(b.ort[0], self.welt.land.y(b.ort) - 0.4, b.ort[1]);
                 let (s, c) = b.dreh.sin_cos();
                 let lok = |v: Vector3| Vector3::new(v.x * c - v.z * s, v.y, v.x * s + v.z * c);
                 let (o, d) = (lok(a - u), lok(r));
                 let (mut t0, mut t1) = (0f32, 500f32);
-                for (o, d, lo, hi) in [(o.x, d.x, -m[0] / 2. * eng, m[0] / 2. * eng), (o.y, d.y, 0., (h + 0.4) * eng), (o.z, d.z, -m[1] / 2. * eng, m[1] / 2. * eng)] {
+                let rand = if form.is_some() { 1.5 } else { 0. };
+                for (o, d, lo, hi) in [(o.x, d.x, -m[0] / 2. - rand, m[0] / 2. + rand), (o.y, d.y, 0., h), (o.z, d.z, -m[1] / 2. - rand, m[1] / 2. + rand)] {
                     let (p, q) = ((lo - o) / d, (hi - o) / d);
                     (t0, t1) = (t0.max(p.min(q)), t1.min(p.max(q)));
                 }
-                if t0 < t1 && t0 < haus.0 {
-                    haus = (t0, Some(b.id));
+                if t0 >= t1 || t0 >= haus.0 {
+                    continue;
+                }
+                let wo = match form {
+                    Some(h) => h.trifft(a, r, b.fortschritt),
+                    None => Some(t0),
+                };
+                if let Some(w) = wo.filter(|w| *w < haus.0) {
+                    haus = (w, Some(b.id));
                 }
             }
             haus
@@ -888,7 +900,8 @@ impl Spiel {
             .iter()
             .filter_map(|m| {
                 let p = t.leute.ort(m.id)? + Vector3::new(0., 0.95, 0.);
-                if k.is_position_behind(p) || p.distance_to(auge) > 95. {
+                // Beside the eye the projection blows up, such a person is not on the screen.
+                if !k.is_position_in_frustum(p) || p.distance_to(auge) > 95. {
                     return None;
                 }
                 let halb = (k.unproject_position(p + Vector3::new(0., 0.85, 0.)) - k.unproject_position(p)).length().max(11.);
@@ -896,7 +909,7 @@ impl Spiel {
                 // Whoever stands behind a roof is not what one points at.
                 let frei = || {
                     let r = p - auge;
-                    durch(auge, r.normalized(), 0.8, false).0 > r.length()
+                    durch(auge, r.normalized(), false).0 > r.length()
                 };
                 (d.length() < 1. && frei()).then_some((d.length(), m.id))
             })
@@ -904,13 +917,22 @@ impl Spiel {
         if let Some((_, id)) = nah {
             return Wahl::Mensch(id);
         }
-        let haus = durch(k.project_ray_origin(self.maus), k.project_ray_normal(self.maus), 1., true);
+        let haus = durch(k.project_ray_origin(self.maus), k.project_ray_normal(self.maus), true);
         let boden = self.unter.map_or(f32::MAX, |u| u.distance_to(auge));
         if let Some(id) = haus.1.filter(|_| haus.0 < boden + 1.) {
             return Wahl::Bau(id);
         }
         let Some(u) = self.unter else { return Wahl::Nichts };
         let o = [u.x, u.z];
+        // The yard belongs to the house, and so does a site where nothing stands yet.
+        let hof = self.welt.bauten.iter().find(|b| {
+            let (m, (s, c)) = (b.art.plan().mass, b.dreh.sin_cos());
+            let (x, z) = (o[0] - b.ort[0], o[1] - b.ort[1]);
+            (x * c - z * s).abs() < m[0] / 2. && (x * s + z * c).abs() < m[1] / 2.
+        });
+        if let Some(b) = hof {
+            return Wahl::Bau(b.id);
+        }
         if let Some(i) = self.welt.ader_bei(o).filter(|&i| abstand(self.welt.adern[i].ort, o) < 3.5) {
             return Wahl::Ader(i);
         }
