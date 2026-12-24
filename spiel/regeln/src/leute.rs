@@ -325,7 +325,7 @@ impl Welt {
             // The buckets go home first, wherever the errand ended.
             let heim = self.bau(self.heim(m.haushalt)).map(|b| (b.id, b.tuer()));
             let mut neu = match heim {
-                Some((id, t)) if m.eimer && m.drin.is_none() && self.zufall.zahl() < 0.8 => {
+                Some((id, t)) if m.eimer && m.drin.is_none() && self.zufall.zahl() < 0.97 => {
                     [Tun::Geh(t), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)), Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Eimer(false))].into()
                 }
                 _ => {
@@ -479,9 +479,14 @@ impl Welt {
         let z = an_seite(a);
         let d = abstand(m.ort, z);
         if d < 0.12 || m.gefasst && d < 0.6 {
-            (m.ort, m.blick, m.gefasst) = (z, a.blick, true);
-            Self::haltung(m, if a.haltung == Haltung::Gehen { Haltung::Gehen } else { Haltung::Stehen });
-            m.tempo = a.tempo;
+            // Where the grown-up only turns, the child walks round on its own feet.
+            let k = ((a.tempo + 1.5) * dt / d.max(0.001)).min(1.);
+            let geht = a.haltung == Haltung::Gehen || d * k > 0.03;
+            Self::haltung(m, if geht { Haltung::Gehen } else { Haltung::Stehen });
+            m.ort = [m.ort[0] + (z[0] - m.ort[0]) * k, m.ort[1] + (z[1] - m.ort[1]) * k];
+            drehen(&mut m.blick, a.blick, dt * 7.);
+            m.gefasst = true;
+            m.tempo = if geht { a.tempo.max(d * k / dt) } else { 0. };
         } else {
             m.gefasst = false;
             let v = if d > 0.8 { 2.3 } else { 1.3 };
@@ -568,10 +573,6 @@ impl Welt {
         if d > 0.3 && kind.is_none() {
             let vorn = ((z[0] - m.ort[0]) * m.blick.sin() + (z[1] - m.ort[1]) * m.blick.cos()) / d;
             v *= (0.35 + 1.1 * vorn).clamp(0.12, 1.);
-            let ziel = (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]);
-            if vorn < 0.6 {
-                drehen(&mut m.blick, ziel, dt * 5.);
-            }
         }
         m.tempo = v;
         let schritt = v * dt;
@@ -588,7 +589,8 @@ impl Welt {
             } else {
                 m.stau = m.stau.saturating_add(1)
             }
-            m.ort = weg.ausweichen(m, z, d, schritt, dt);
+            let p = weg.ausweichen(m, z, d, schritt, dt);
+            m.ort = if kind.is_none() && d > 0.3 { weg.schreite(m, p, dt) } else { p };
             if m.pfad.len() > 1 && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25) {
                 m.pfad.pop();
                 m.rest = f32::MAX;
@@ -760,10 +762,18 @@ impl Welt {
                 if !self.frei_fuer(m.id, ort) {
                     return false;
                 }
-                m.ort = ort;
-                m.blick = rx.atan2(rz);
-                let z = &mut self.leute[i];
-                z.blick = (-rx).atan2(-rz);
+                let (hin, her) = (rx.atan2(rz), (-rx).atan2(-rz));
+                let schief = |a: f32, b: f32| (a - b).cos() < 0.95;
+                let (steht, z) = (schief(m.blick, hin), &mut self.leute[i]);
+                if steht || schief(z.blick, her) || abstand(m.ort, ort) > 0.1 {
+                    // First the last step and a look at each other.
+                    z.plan = [Tun::Schau(ort), Tun::Tu(Haltung::Stehen, 4., Wirkung::Nichts)].into();
+                    let blick = z.ort;
+                    for t in [Tun::Tu(Haltung::Stehen, 0.6, Wirkung::Prost(id)), Tun::Schau(blick), Tun::Geh(ort)] {
+                        m.plan.insert(1, t);
+                    }
+                    return true;
+                }
                 z.plan = VecDeque::from([Tun::Tu(Haltung::Anstossen, 2.65, Wirkung::Nichts), Tun::Tu(Haltung::Trinken, 7., Wirkung::Nichts)]);
                 (z.haltung, z.seit) = (Haltung::Anstossen, 0.);
             }
@@ -1231,19 +1241,16 @@ impl Welt {
                     .filter(|t| t.gefaellt.is_some_and(|g| g > 20.) && abstand(t.ort, b.revier) < crate::bauen::REVIER && !self.bauten.iter().any(|h| h.drin(t.ort, 3.)))
                     .map(|t| t.ort)
                     .min_by(|x, y| abstand(*x, m.ort).total_cmp(&abstand(*y, m.ort)));
-                let ort = match ziel {
-                    Some(o) => o,
-                    None => {
+                // Nothing to replant: a few tries for an open spot, otherwise there is other work.
+                let ort = ziel.or_else(|| {
+                    (0..12).find_map(|_| {
                         let (w, r) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(2., 30.));
                         let o = [b.revier[0] + r * w.sin(), b.revier[1] + r * w.cos()];
                         let eng = self.land.baeume.iter().any(|t| abstand(t.ort, o) < 3.) || self.bauten.iter().any(|h| h.drin(o, 4.));
-                        if eng || !self.karte.frei(o) || self.land.pfad[crate::Land::feld(o).unwrap()] > 0.15 {
-                            p.push_back(Tun::Tu(Haltung::Stehen, 4., Wirkung::Nichts));
-                            return true;
-                        }
-                        o
-                    }
-                };
+                        (!eng && self.karte.frei(o) && self.land.pfad[crate::Land::feld(o).unwrap()] <= 0.15).then_some(o)
+                    })
+                });
+                let Some(ort) = ort else { return false };
                 p.push_back(Tun::Geh([ort[0] + 0.7, ort[1]]));
                 p.push_back(Tun::Schau(ort));
                 p.push_back(Tun::Tu(Haltung::Graben, 22. * zaeh, Wirkung::Setzling(ort)));

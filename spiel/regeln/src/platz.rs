@@ -56,15 +56,17 @@ impl Welt {
         for i in 0..p.len() {
             let (Tun::Geh(o) | Tun::Renn(o)) = p[i] else { continue };
             // Two who hug want to be close.
-            if self.frei_fuer(m.id, o) || p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Umarme(_)))) {
+            if p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Umarme(_)))) {
                 continue;
             }
             // A bench, tool or ladder cannot move with the worker.
-            let fest = p
-                .iter()
-                .skip(i + 1)
-                .find(|t| !matches!(t, Tun::Schau(_) | Tun::Tu(Stehen | Reden, _, Wirkung::Nichts)))
-                .is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Steigen | Schoepfen | Scheren, ..)));
+            let danach = p.iter().skip(i + 1).find(|t| !matches!(t, Tun::Schau(_) | Tun::Tu(Stehen | Reden, _, Wirkung::Nichts)));
+            let fest = danach.is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Steigen | Schoepfen | Scheren, ..)));
+            // Nobody plans to stand about inside a wall. Whoever has work there knows why.
+            let steht = danach.is_none_or(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_))) && matches!(p.get(i + 1), Some(Tun::Schau(_) | Tun::Tu(Stehen | Reden, _, Wirkung::Nichts))) && !self.karte.frei(o);
+            if !steht && self.frei_fuer(m.id, o) {
+                continue;
+            }
             let q = self.daneben(m.id, o);
             if fest || q.is_none() {
                 p.truncate(i);
@@ -103,7 +105,9 @@ impl Welt {
                 let (a, b) = (m.ort[0] - o[0], m.ort[1] - o[1]);
                 let (vor, quer) = (a * s + b * c, a * c - b * s);
                 let hinten = if wer == 0 && breit > 1. { -2.1 } else { -0.3 };
-                if !(hinten..2.8).contains(&vor) || quer.abs() > breit || m.id == wer || m.id == 0 {
+                // Turning round and setting out takes its time.
+                let vorn = if wer == 0 { 2.8 } else { 4.2 };
+                if !(hinten..vorn).contains(&vor) || quer.abs() > breit || m.id == wer || m.id == 0 {
                     continue;
                 }
                 let steht = m.drin.is_none() && m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() && !m.gefasst && m.fuhre == Fuhre::Hand && !Welt::oben(m) && !m.schlaf && !m.krank;
@@ -183,6 +187,17 @@ fn breite(m: &Mensch) -> f32 {
         0.36
     }
 }
+/// What a body takes up on the ground: the cart goes ahead of its pusher, the wagon behind the ox.
+fn umriss(m: &Mensch) -> impl Iterator<Item = (Ort, f32)> {
+    let (n, bei) = match m.fuhre {
+        Fuhre::Hand => (1, [(0., breite(m)); 3]),
+        Fuhre::Karre => (2, [(0., 0.4), (1.25, 0.6), (0., 0.)]),
+        Fuhre::Ochse => (3, [(0., 0.4), (-1.5, 0.75), (-3.4, 0.95)]),
+    };
+    let (s, c) = m.blick.sin_cos();
+    let o = m.ort;
+    bei.into_iter().take(n).map(move |(l, r)| ([o[0] + l * s, o[1] + l * c], r))
+}
 
 /// The walker is borrowed separately. A slow step can also move a child or take a load.
 pub(crate) struct Weg<'a> {
@@ -203,22 +218,31 @@ impl Weg<'_> {
             }
         });
     }
+    /// Feet follow the trunk: it turns towards the way out, and the step goes where it looks.
+    pub(crate) fn schreite(&self, m: &mut Mensch, p: Ort, dt: f32) -> Ort {
+        use std::f32::consts::{PI, TAU};
+        let l = abstand(m.ort, p);
+        if l < 0.002 {
+            return p;
+        }
+        let bogen = ((p[0] - m.ort[0]).atan2(p[1] - m.ort[1]) - m.blick + PI).rem_euclid(TAU) - PI;
+        let dreh = (bogen * 0.4).clamp(-6. * dt, 6. * dt);
+        m.blick += dreh;
+        let l = l * (bogen - dreh).cos().max(0.2);
+        let (s, c) = m.blick.sin_cos();
+        let q = [m.ort[0] + s * l, m.ort[1] + c * l];
+        if self.karte.frei(q) || !self.karte.frei(m.ort) { q } else { p }
+    }
     /// Steer early, then slide along the neighbour on the last tight step.
     pub(crate) fn ausweichen(&self, m: &mut Mensch, z: Ort, d: f32, weg: f32, dt: f32) -> Ort {
         let (x, y) = ((z[0] - m.ort[0]) / d, (z[1] - m.ort[1]) / d);
         let mut soll = 0f32;
         let mut eng = false;
         let breit = breite(m);
+        let ende = m.pfad.len() == 1;
         let vorbei = |n: &Mensch| n.id == 0 || n.id == m.id || m.hand == Some(n.id) || n.drin.is_some() || n.tot.is_some();
         self.nachbarn(m.ort, |n| {
             if !nah(m.ort, n.ort, 3.2) || vorbei(n) {
-                return;
-            }
-            let (a, b) = (n.ort[0] - m.ort[0], n.ort[1] - m.ort[1]);
-            let (vor, quer) = (a * x + b * y, b * x - a * y);
-            let platz = breit + breite(n);
-            eng |= vor.abs() < platz + weg && quer.abs() < platz + weg;
-            if vor < 0. || vor > d + 0.05 || vor > 1.3 + platz || quer.abs() > platz {
                 return;
             }
             let gleich = if n.tempo > 0. {
@@ -227,17 +251,25 @@ impl Weg<'_> {
             } else {
                 0.
             };
-            if n.tempo > 0. && gleich > 0.8 && vor > platz && m.tempo <= n.tempo + 0.2 {
-                return;
-            }
-            let rechts = if gleich < -0.5 && n.tempo > 0. { quer < 0.24 } else { quer <= 0.02 };
-            let aus = if rechts { platz + quer } else { quer - platz };
-            let stoss = aus * 1.6 / (vor + 0.45);
-            if stoss.abs() > soll.abs() {
-                soll = stoss
+            for (o, r) in umriss(n) {
+                let (a, b) = (o[0] - m.ort[0], o[1] - m.ort[1]);
+                let (vor, quer) = (a * x + b * y, b * x - a * y);
+                let platz = breit + r;
+                eng |= vor.abs() < platz + weg && quer.abs() < platz + weg;
+                if vor < 0. || vor > d + 0.05 || vor > 1.6 + platz || quer.abs() > platz {
+                    continue;
+                }
+                if n.tempo > 0. && gleich > 0.8 && vor > platz && m.tempo <= n.tempo + 0.2 {
+                    continue;
+                }
+                let rechts = if gleich < -0.5 && n.tempo > 0. { quer < 0.24 } else { quer <= 0.02 };
+                let aus = if rechts { platz + quer } else { quer - platz };
+                let stoss = aus * 1.6 / (vor + 0.45);
+                if stoss.abs() > soll.abs() {
+                    soll = stoss
+                }
             }
         });
-        let ende = m.pfad.len() == 1;
         if ende {
             soll *= ((d - 0.18) / 0.6).clamp(0., 1.)
         }
@@ -250,8 +282,8 @@ impl Weg<'_> {
             // The probe reaches 0.5 m and only needs clearance up to 0.76 m.
             let mut nahbei = Vec::new();
             self.nachbarn(m.ort, |n| {
-                if nah(m.ort, n.ort, 1.27) && !vorbei(n) {
-                    nahbei.push(n.ort);
+                if nah(m.ort, n.ort, 2.6) && !vorbei(n) {
+                    nahbei.extend(umriss(n).map(|(o, _)| o));
                 }
             });
             let mut bester = (-f32::INFINITY, m.ort);
@@ -284,20 +316,25 @@ impl Weg<'_> {
         let gerade = [m.ort[0] + x * weg, m.ort[1] + y * weg];
         if eng {
             self.nachbarn(m.ort, |n| {
-                if !nah(p, n.ort, 1.5) || vorbei(n) {
+                if !nah(p, n.ort, 3.) || vorbei(n) {
                     return;
                 }
-                let r = ((breit + breite(n)) * 0.86).min(if ende { abstand(n.ort, z).max(0.42) } else { 1.4 });
-                if !nah(p, n.ort, r) {
-                    return;
-                }
-                let l = abstand(p, n.ort);
-                let schub = (r - l).min(weg * 1.2);
-                if l > 0.001 {
-                    p[0] += (p[0] - n.ort[0]) * schub / l;
-                    p[1] += (p[1] - n.ort[1]) * schub / l;
+                for (o, r) in umriss(n) {
+                    let r = ((breit + r) * 0.86).min(if ende { abstand(o, z).max(0.42) } else { 1.4 });
+                    let l = abstand(p, o);
+                    if l < r && l > 0.001 {
+                        let schub = (r - l).min(weg * 1.2);
+                        p[0] += (p[0] - o[0]) * schub / l;
+                        p[1] += (p[1] - o[1]) * schub / l;
+                    }
                 }
             });
+        }
+        // Nobody is shoved along faster than he walks.
+        let l = abstand(m.ort, p);
+        if l > weg * 1.15 {
+            let k = weg * 1.15 / l;
+            p = [m.ort[0] + (p[0] - m.ort[0]) * k, m.ort[1] + (p[1] - m.ort[1]) * k];
         }
         if !self.karte.frei(p) && self.karte.frei(gerade) { gerade } else { p }
     }

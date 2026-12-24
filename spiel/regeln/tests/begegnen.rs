@@ -108,3 +108,28 @@ fn das_wasser_kommt_von_daheim_und_geht_heim() {
     }
     assert!(geholt > 0, "niemand holt Wasser");
 }
+/// A step is about 0.7 m long. Two centimetres to the side is what an eye close by lets pass.
+#[test]
+fn die_fuesse_gehen_wohin_der_koerper_schaut() {
+    let mut w = dorf(9.);
+    while !(9. ..9.1).contains(&w.stunde()) {
+        w.schritt();
+    }
+    let (mut quer, mut weg) = (0f32, 0f32);
+    for _ in 0..3000 {
+        let vor: Vec<_> = w.leute.iter().map(|m| (m.id, m.ort, m.drin)).collect();
+        w.schritt();
+        for m in w.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none() && m.gegner.is_none() && !Welt::oben(m)) {
+            let Some(v) = vor.iter().find(|v| v.0 == m.id && v.2.is_none()) else { continue };
+            let d = abstand(v.1, m.ort);
+            assert!(d < 0.48, "{} springt {d} m", m.name);
+            if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) {
+                quer += (d * ((m.ort[0] - v.1[0]).atan2(m.ort[1] - v.1[1]) - m.blick).sin()).abs();
+                weg += d;
+            } else {
+                assert!(d < 0.16, "{} gleitet {d} m: {:?} {:?}", m.name, m.haltung, m.plan);
+            }
+        }
+    }
+    assert!(weg > 1000. && quer / weg < 0.02 / 0.7 / 4., "{:.1} cm je Schritt", 70. * quer / weg);
+}
