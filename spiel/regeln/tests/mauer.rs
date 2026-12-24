@@ -335,3 +335,48 @@ fn alte_mauern_bleiben_aus_stein() {
     let b = w.bauten.iter().find(|b| b.art == Art::Mauer).unwrap();
     assert!(b.stufe == 1 && b.haelt() && w.wehrziel == 1);
 }
+/// Seconds from the alarm to the first blow, from there to the hole, and how many guards stood ready by then.
+fn belagerung(saat: u64, stufe: u8, wachen: usize) -> (f32, Option<f32>, usize) {
+    let mut w = umringt(saat, stufe);
+    if wachen > 0 {
+        bewacht(&mut w, wachen);
+    }
+    let lager = w.bauten[1].id;
+    w.bau_mut(lager).unwrap().lager[Ware::Wein] += 12;
+    w.buch.rein[Ware::Wein as usize] += 12;
+    while w.stunde() < 22. {
+        w.schritt();
+    }
+    let e = w.eingang();
+    w.ueberfall(e, 4);
+    // Four who know what they want.
+    w.banden[0].koepfe = 6;
+    let (start, mut erster) = (w.zeit, None);
+    let schaden = |w: &Welt| w.bauten.iter().filter_map(|b| b.wehr.as_ref()).map(|x| x.schaden).fold(0., f32::max);
+    while !(5. ..21.).contains(&w.stunde()) && !w.banden.is_empty() {
+        w.schritt();
+        if erster.is_none() && schaden(&w) > 0. {
+            erster = Some(w.zeit);
+        }
+        if w.bauten.iter().any(|b| b.wehr.as_ref().is_some_and(|x| x.bruch)) {
+            let da = w.dorf().filter(|m| w.ist_wache(m) && (m.hoch >= 1. || m.gegner.is_some() || w.banden[0].tor.and_then(|t| w.bau(t)).is_some_and(|t| abstand(t.ort, m.ort) < 9.))).count();
+            return ((erster.unwrap() - start) as f32, Some((w.zeit - erster.unwrap()) as f32), da);
+        }
+    }
+    (erster.map_or(f32::NAN, |x| (x - start) as f32), None, 0)
+}
+/// Two to three minutes behind wood, and behind stone until the cock crows: enough to wake up and send somebody.
+#[test]
+fn das_tor_laesst_zeit_zum_reagieren() {
+    let holz: Vec<_> = (0..5).map(|s| belagerung(s, 0, 0)).collect();
+    let stein: Vec<_> = (0..5).map(|s| belagerung(s, 1, 0)).collect();
+    let bewacht: Vec<_> = (0..5).map(|s| belagerung(s, 0, 4)).collect();
+    println!("Holz {holz:.0?}\nStein {stein:.0?}\nHolz, vier Wachen {bewacht:.0?}");
+    for h in &holz {
+        assert!(h.1.is_some_and(|t| (115. ..200.).contains(&t)), "{h:?}");
+    }
+    assert!(stein.iter().zip(&holz).all(|(s, h)| s.1.is_none_or(|t| t > h.1.unwrap() * 1.3)));
+    // Whoever has guards has them at the gate before it gives way, or needs them there no more.
+    assert!(bewacht.iter().all(|b| b.1.is_none() || b.2 >= 2), "{bewacht:?}");
+    assert!(bewacht.iter().filter(|b| b.1.is_none()).count() >= 3, "{bewacht:?}");
+}

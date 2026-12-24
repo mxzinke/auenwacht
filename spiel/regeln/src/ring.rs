@@ -773,7 +773,9 @@ impl Welt {
 
     /// Fields that walls take away; `dicht` also counts gates as shut.
     pub(crate) fn waende_mit(&self, dicht: bool) -> Vec<bool> {
-        let mut w = self.waende();
+        self.waende_auf(self.waende(), dicht)
+    }
+    fn waende_auf(&self, mut w: Vec<bool>, dicht: bool) -> Vec<bool> {
         if dicht {
             for b in self.bauten.iter().filter(|b| b.haelt()) {
                 let x = b.wehr.as_ref().unwrap();
@@ -791,15 +793,18 @@ impl Welt {
         }
     }
     /// After every change of the walls: who is inside, and can everybody still get everywhere?
-    pub(crate) fn ring_pruefen(&mut self) {
+    /// `haeuser`: the fields that belong to houses and yards.
+    pub(crate) fn ring_pruefen(&mut self, haeuser: &[bool]) {
         let war = self.ring.zu;
         let gibt = self.bauten.iter().any(|b| b.wehr.is_some());
         if !gibt {
             self.ring = Ring::default();
             return;
         }
-        self.pforten();
-        let w = self.waende_mit(true);
+        self.pforten(haeuser);
+        let mut w = haeuser.to_vec();
+        self.wehr_waende(&mut w);
+        let w = self.waende_auf(w, true);
         let (innen, offen) = self.karte.erreicht(&w, self.bauten[0].tuer(), self.eingang());
         let mut r = Ring { zu: !offen, innen, gibt_es: true, ..Ring::default() };
         let stuecke: Vec<(u32, Ort, Ort)> = self.bauten.iter().filter_map(|b| b.wehr.as_ref().filter(|_| b.art != Eckturm).map(|w| (b.id, w.a, w.b))).collect();
@@ -874,7 +879,7 @@ impl Welt {
         self.hof_geaendert();
     }
     /// A wall that would lock somebody in or out gets a little door.
-    fn pforten(&mut self) {
+    fn pforten(&mut self, haeuser: &[bool]) {
         let vorher: Vec<u32> = self.bauten.iter().filter(|b| b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.id).collect();
         for b in &mut self.bauten {
             if let Some(w) = &mut b.wehr {
@@ -882,14 +887,15 @@ impl Welt {
             }
         }
         let ziele: Vec<Ort> = std::iter::once(self.eingang_roh()).chain(self.bauten.iter().filter(|b| !b.art.wehr() && b.art != Weg && !b.an.is_some_and(|_| b.art == Fischer)).map(|b| b.tuer())).collect();
-        let ohne = {
-            let mut w = vec![false; N * N];
-            self.waende_haeuser(&mut w);
-            self.karte.erreicht(&w, self.bauten[0].tuer(), ziele[0]).0
+        let waende = |s: &Self| {
+            let mut w = haeuser.to_vec();
+            s.wehr_waende(&mut w);
+            w
         };
+        let ohne = self.karte.erreicht(haeuser, self.bauten[0].tuer(), ziele[0]).0;
         let mut neu = !vorher.is_empty();
         for _ in 0..8 {
-            let w = self.waende();
+            let w = waende(self);
             let innen = self.karte.erreicht(&w, self.bauten[0].tuer(), ziele[0]).0;
             let abseits = ziele.iter().filter_map(|&z| self.karte.nah_in(&ohne, z)).find(|&f| !innen[f] && !w[f]);
             let Some(f) = abseits else { break };
@@ -908,7 +914,7 @@ impl Welt {
         if neu {
             let mut alt = std::mem::take(&mut self.karte);
             alt.beet = self.beete();
-            self.karte = crate::weg::Karte::neu(&self.land, &self.waende(), alt);
+            self.karte = crate::weg::Karte::neu(&self.land, &waende(self), alt);
         }
     }
     pub fn drinnen(&self, p: Ort) -> bool {

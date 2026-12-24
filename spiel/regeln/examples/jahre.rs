@@ -2,7 +2,7 @@
 //! Whole years without a picture, one line a seed: when each rank came, what kept newcomers away,
 //! who froze, whether goods come in as fast as they go out, and a sum over the whole story.
 //! The same seed must give the same sum before and after a change that only makes things faster.
-//! FADEN=n threads (6), ABENDE=1 one line a day.
+//! FADEN=n threads (6), ABENDE=1 one line a day, EINFACH=1 the plain stand-in of the tests instead of the careful one.
 #[path = "../tests/hilfe/spieler.rs"]
 #[allow(dead_code)]
 mod spieler;
@@ -72,6 +72,7 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
     let mut w = Welt::neu(saat);
     let (start, uhr, abende) = (w.zeit, Uhr::neu(), std::env::var_os("ABENDE").is_some());
     let mut s = spieler::Suche::default();
+    s.tuechtig = std::env::var_os("EINFACH").is_none();
     let mut l = Lauf { saat, rang: [f64::NAN; 6], ..Default::default() };
     let (mut stunde, mut gelesen) = (99, 0);
     let mut buch = w.buch.clone();
@@ -126,6 +127,11 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
                 if abende {
                     let lager: Vec<_> = Ware::ALLE.iter().filter(|&&x| w.bestand(x) > 0).map(|&x| format!("{} {}", x.name(), w.bestand(x))).collect();
                     let fehlt: Vec<_> = w.bedingungen().iter().filter(|b| b.ist < b.soll).map(|b| format!("{} {:.2}/{}", b.was, b.ist, b.soll)).collect();
+                    if w.rang >= Rang::Marktflecken {
+                        let wand = w.bauten.iter().filter(|b| b.art.wehr());
+                        println!("{saat:>3} Ring {:?}, Wehrbauten {} davon fertig {}, Türme {:?}", w.ring_vorschlag().map(|r| r.len()), wand.clone().count(), wand.filter(|b| b.fertig()).count(), w.bauten.iter().filter(|b| b.art == Art::Wachturm).map(|b| (b.fertig(), w.dorf().filter(|m| m.arbeit == Some(b.id)).count())).collect::<Vec<_>>());
+                        println!("{saat:>3} Herren {:?}, {} erfüllt, Auftrag {:?}, Wachen {}, Waffen {}", w.herren.gunst, w.herren.erfuellt, w.herren.auftrag.as_ref().map(|a| (a.ziel, a.gebracht, a.bis)), w.dorf().filter(|m| w.ist_wache(m)).count(), w.bestand(Ware::Waffen));
+                    }
                     println!(
                         "{saat:>3} Tag {:>3} J{} {:?} Leute {} Haush. {} leer {} frei {} froh {:.2} scheut {:?} Taler {} Bau {} | {} | {}",
                         w.tag(),
@@ -200,7 +206,15 @@ fn main() {
     for (k, name) in Rang::ALLE.iter().map(|r| r.name()).chain(["Freie Stadt"]).enumerate().skip(1) {
         let mut v: Vec<f64> = alle.iter().map(|l| if l.rang[k].is_nan() { f64::INFINITY } else { l.rang[k] }).collect();
         v.sort_by(f64::total_cmp);
-        println!("  {name:13} {:5.0} {:5.0}  {}", v[v.len() / 2], v[(v.len() * 4 / 5).min(v.len() - 1)], v.iter().filter(|x| x.is_finite()).count());
+        let mut arten: Vec<(f64, usize)> = vec![];
+        for &x in &v {
+            match arten.last_mut() {
+                Some(a) if a.0 == x => a.1 += 1,
+                _ => arten.push((x, 1)),
+            }
+        }
+        let arten = if arten.len() < 6 { format!("{arten:.0?}") } else { String::new() };
+        println!("  {name:13} {:5.0} {:5.0}  {} {arten}", v[v.len() / 2], v[(v.len() * 4 / 5).min(v.len() - 1)], v.iter().filter(|x| x.is_finite()).count());
     }
     println!("Zuzugsmorgen je Jahreszeit: frei, Hunger, kein Dach, Laune, kein leeres Haus");
     for j in 0..4 {
@@ -219,7 +233,8 @@ fn main() {
             let mittel = |f: &dyn Fn(&Lauf) -> i64| alle.iter().map(f).sum::<i64>() as f32 / n as f32;
             let (rein, raus, da) = (mittel(&|l| l.jahr[i][0]), mittel(&|l| l.jahr[i][1]), mittel(&|l| l.bestand[i]));
             // More than a tenth goes out than comes in, and the store lasts less than a season.
-            let kippt = raus > rein * 1.1 && da < raus / 4.;
+            // Less than a load a day is somebody's present, not an economy.
+            let kippt = raus > TAGE_IM_JAHR as f32 && raus > rein * 1.1 && da < raus / 4.;
             println!("  {:10} {rein:6.0} {raus:6.0} {da:6.0} {}", w.name(), if kippt { "zehrt" } else { "" });
             schief.extend(kippt.then_some(w.name()));
         }

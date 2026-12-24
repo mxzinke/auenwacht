@@ -283,7 +283,10 @@ pub struct Mensch {
 }
 type Plan = VecDeque<Tun>;
 /// Seconds a whole gate stands four men and a trunk: of wood, of oak between stone.
-pub const TORHAELT: [f32; 2] = [34., 85.];
+/// Wood gives time to wake up and send the guards, stone holds nearly until the cock crows.
+pub const TORHAELT: [f32; 2] = [150., 250.];
+/// Seconds one axe needs for a piece of palisade.
+const ZAUNHAELT: f32 = 320.;
 
 /// Where the child walks that is held by the left hand.
 fn an_seite(a: &Mensch) -> Ort {
@@ -850,7 +853,7 @@ impl Welt {
             // Nobody swings a trunk alone.
             Wirkung::Ramme(_) if m.seit > 1.2 && !self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.haltung == Haltung::Ramme) => true,
             Wirkung::Ramme(id) => self.beschaedigen(id, dt / (4. * TORHAELT[self.bau(id).map_or(0, |b| b.steht_als().min(1)) as usize])),
-            Wirkung::Hauen(id) => self.beschaedigen(id, dt / 95.),
+            Wirkung::Hauen(id) => self.beschaedigen(id, dt / ZAUNHAELT),
             Wirkung::Flicken(id) => {
                 let Some(b) = self.bau_mut(id) else { return true };
                 b.ruhe = 0.;
@@ -1478,7 +1481,8 @@ impl Welt {
             Weise::Wald => {
                 let holz_fehlt = self.bestand(Brennholz) < self.ziel(Brennholz);
                 let stamm_fehlt = self.bestand(Stamm) < self.ziel(Stamm);
-                if kahl && holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) == 0 && b.frei() >= 4 {
+                // With trunks to spare in the store nobody goes to the wood first.
+                if (kahl || !stamm_fehlt) && holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) == 0 && b.frei() >= 4 {
                     if let Some((s, ort, _)) = self.quelle(b.ort, Stamm, 1, Some(id)) {
                         self.hole(p, s, ort, Stamm, 1);
                         self.bringe(p, id, Stamm, 1);
