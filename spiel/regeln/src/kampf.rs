@@ -346,7 +346,8 @@ impl Welt {
             self.fliehen();
             self.diebe_sehen();
         }
-        // Who stands within reach of whom.
+        // Look up the towers once, not every workplace for every passer-by.
+        let tuerme: Vec<_> = self.bauten.iter().filter(|b| b.art == Wachturm).map(|b| b.id).collect();
         let frei: Vec<(usize, Ort, bool)> = self
             .leute
             .iter()
@@ -354,7 +355,7 @@ impl Welt {
             .filter(|(_, m)| m.tot.is_none() && m.gegner.is_none() && m.drin.is_none())
             .filter_map(|(i, m)| match m.rolle {
                 Rolle::Raeuber(b) if !self.dieb(b) => Some((i, m.ort, true)),
-                _ if self.ist_wache(m) => Some((i, m.ort, false)),
+                _ if m.tauglich() && m.arbeit.is_some_and(|id| tuerme.contains(&id)) => Some((i, m.ort, false)),
                 _ => None,
             })
             .collect();
