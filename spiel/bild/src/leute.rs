@@ -1,6 +1,7 @@
 //! The figures: they follow the rules a tenth of a second behind, smoothly.
 #[path = "gefecht.rs"]
 mod gefecht;
+use crate::standfuss::Standfuss;
 use crate::formen::{lade, sicht};
 use crate::haeuser::{Haeuser, geraet, warenbild};
 use godot::classes::animation::LoopMode;
@@ -94,6 +95,7 @@ struct Figur {
     neigt: f32,
     tempo: f32,
     lage: Option<(Vector3, f32, f32)>,
+    fuesse: Gd<Standfuss>,
 }
 /// Somebody between the foot of a ladder and the ridge.
 struct Dachgang {
@@ -468,6 +470,9 @@ impl Leute {
         sicht(&ding2, 0., 60.);
         ding2.set_visible(false);
         hand2.add_child(&ding2);
+        let mut fuesse = Standfuss::new_alloc();
+        fuesse.bind_mut().knochen = ["l", "r"].map(|s| ["thigh", "calf", "foot", "toes"].map(|n| gestell.find_bone(&format!("{art}_{n}_{s}"))));
+        gestell.add_child(&fuesse);
         self.wurzel.add_child(&k);
         let p = Vector3::new(m.ort[0], 0., m.ort[1]);
         Some(Figur {
@@ -503,6 +508,7 @@ impl Leute {
             neigt: 0.,
             tempo: -1.,
             lage: None,
+            fuesse,
         })
     }
     /// After each step of the rules: remember where everybody was.
@@ -579,6 +585,7 @@ impl Leute {
                 handel.insert(k.id, (zeit, ware));
             }
         }
+        let auge = self.wurzel.get_viewport().and_then(|v| v.get_camera_3d()).map_or(Vector3::ZERO, |k| k.get_global_position());
         let paare = tanzpaare(welt);
         let traeger = welt.lasttraeger();
         self.traegt = [None; 2];
@@ -961,6 +968,22 @@ impl Leute {
                 }
             }
             geraetewechsel(f, haelt, c, clip_neu, dt * tempo);
+            // Only where one can see it. Feet on a ladder, a roof, in a fight or on a bench follow the clip.
+            let nah = p.distance_squared_to(auge) < 26. * 26. && f.fuesse.bind().knochen.iter().flatten().all(|&i| i >= 0);
+            if f.fuesse.is_active() != nah {
+                f.fuesse.set_active(nah);
+            }
+            if nah {
+                let geht = matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.tempo > 0.;
+                let steht = matches!(
+                    m.haltung,
+                    Haltung::Stehen | Haltung::Gehen | Haltung::Rennen | Haltung::Reden | Haltung::Zeigen | Haltung::Lachen | Haltung::Winken | Haltung::Rufen | Haltung::Staunen | Haltung::Strecken | Haltung::Verkaufen | Haltung::Kaufen
+                );
+                let mut b = f.fuesse.bind_mut();
+                b.an = steht && f.seit > 0.1 && oben == Oben::Nein && !wand && neigt == 0. && m.gegner.is_none() && m.tot.is_none() && paarplatz.is_none();
+                b.geht = geht;
+                b.dt = dt * tempo;
+            }
             if let Some(k) = laedt {
                 f.ding.hide();
                 let t = f.ding.get_global_transform();
@@ -984,10 +1007,11 @@ impl Leute {
         };
         let welt = f.gestell.get_global_transform();
         Some(crate::beobachten::Glieder {
-            zehen: ["toes_l", "toes_r"].map(|n| welt * ort(n)),
+            zehen: if f.fuesse.is_active() { f.fuesse.bind().zehen } else { ["toes_l", "toes_r"].map(|n| welt * ort(n)) },
             haende: ["hand_l", "hand_r"].map(ort),
             ort: f.knoten.get_position(),
             clip: f.clip.clone(),
+            nah: f.fuesse.is_active(),
         })
     }
     pub fn blick(&self, id: u32) -> Option<f32> {

@@ -18,6 +18,7 @@ mod tafel;
 mod texte;
 mod tiere;
 mod ton;
+mod standfuss;
 mod wehr;
 mod wirkung;
 mod zeichen;

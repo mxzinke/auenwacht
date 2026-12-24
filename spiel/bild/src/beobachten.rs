@@ -18,6 +18,8 @@ pub struct Glieder {
     pub haende: [Vector3; 2],
     pub ort: Vector3,
     pub clip: String,
+    /// Close enough for an eye to follow the feet.
+    pub nah: bool,
 }
 #[derive(Default)]
 struct Mess {
@@ -26,9 +28,9 @@ struct Mess {
     steht: [Option<(Vector3, u32)>; 2],
     /// Turn and speed when the foot came down, and how much they strayed since.
     gang: [(f32, f32, f32); 2],
-    /// Where the body was then.
-    da: [Vector3; 2],
-    tief: f32,
+    /// Heights and places of the toe while it is down.
+    tritt: [Vec<(Vector3, Vector3)>; 2],
+    tief: [f32; 2],
     clip_seit: f32,
 }
 #[derive(Default)]
@@ -57,35 +59,40 @@ impl Beobachter {
     /// Before anything moves: the figures stand as they were drawn.
     pub fn messen(&mut self, welt: &Welt, leute: &Leute, dt: f32) {
         for m in &welt.leute {
-            let e = self.mess.entry(m.id).or_insert(Mess { tief: 0.06, clip_seit: 9., ..Default::default() });
+            let e = self.mess.entry(m.id).or_insert(Mess { tief: [0.06; 2], clip_seit: 9., ..Default::default() });
             let Some(g) = leute.glieder(m.id).filter(|_| m.tot.is_none()) else {
                 (e.alt, e.steht) = (None, [None; 2]);
                 continue;
             };
-            let geht = matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.tempo > 0.2;
+            let geht = g.nah && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.tempo > 0.2;
             for k in 0..2 {
                 let hoch = g.zehen[k].y - g.ort.y;
-                e.tief = e.tief.min(hoch).max(-0.05);
-                let am_boden = geht && hoch < e.tief + 0.014;
+                if geht {
+                    e.tief[k] = hoch.clamp(-0.05, e.tief[k] + 0.01 * dt);
+                }
+                let am_boden = geht && hoch < e.tief[k] + 0.014;
                 e.steht[k] = match (e.steht[k], am_boden) {
                     (None, true) => {
                         e.gang[k] = (m.blick, m.tempo, 0.);
-                        e.da[k] = g.ort;
+                        e.tritt[k] = vec![(g.zehen[k], g.ort)];
                         Some((g.zehen[k], 1))
                     }
                     (Some((von, n)), true) => {
                         let (b, t, x) = e.gang[k];
                         e.gang[k].2 = x.max((m.blick - b).abs() / 0.04).max((m.tempo / t.max(0.1) - 1.).abs() / 0.04);
+                        e.tritt[k].push((g.zehen[k], g.ort));
                         Some((von, n + 1))
                     }
-                    (Some((von, n)), false) if n > 2 && geht => {
-                        let alt = e.alt.as_ref().map_or(g.zehen[k], |a| a.zehen[k]);
+                    (Some(_), false) if e.tritt[k].len() > 6 && geht => {
+                        // Setting down and rolling off are no slipping: a thirtieth of a second at either end.
+                        let v = &e.tritt[k][2..e.tritt[k].len() - 2];
+                        let ((von, da), (alt, leib)) = (v[0], v[v.len() - 1]);
                         let wie = if e.gang[k].2 < 1. { " geradeaus" } else { "" };
                         if e.gang[k].2 < 1. {
                             let (s, c) = m.blick.sin_cos();
                             let vor = |a: Vector3, b: Vector3| (a.x - b.x) * s + (a.z - b.z) * c;
                             let x = self.mit.entry(g.clip.clone()).or_default();
-                            *x = [x[0] + vor(alt, von), x[1] + e.alt.as_ref().map_or(0., |a| vor(a.ort, e.da[k]))];
+                            *x = [x[0] + vor(alt, von), x[1] + vor(leib, da)];
                         }
                         self.rutscht.push(((alt.x - von.x).hypot(alt.z - von.z), format!("{}{wie}", g.clip)));
                         None
