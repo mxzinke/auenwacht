@@ -13,7 +13,7 @@ pub struct Spur {
     pub warte: i32,
     /// The orders count in the units of the sheets, the mouse in pixels of the window.
     pub mass: f32,
-    ereignisse: VecDeque<Gd<InputEvent>>,
+    pub ereignisse: VecDeque<Gd<InputEvent>>,
     /// For films the mouse glides and can be seen.
     pub film: bool,
     pub maus: Vector2,

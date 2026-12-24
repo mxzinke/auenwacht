@@ -422,6 +422,11 @@ impl Tiere {
             (t.hunger.wert, t.hunger.pause) = (1., 0.);
         }
     }
+    /// Kind, home, place, height over the ground and whether it shows, for the search for faults.
+    #[cfg(werkzeug)]
+    pub fn lagen(&self) -> impl Iterator<Item = (&'static str, u32, Ort, f32, bool)> + '_ {
+        self.herde.iter().chain(self.zug.values()).map(|t| (t.sorte.name(), t.heim, t.ort, t.knoten.get_position().y, t.sichtbar))
+    }
     pub fn finde(&self, sorte: &str, nach: Ort) -> Option<(Ort, f32)> {
         let frisst = |t: &Tier| matches!(t.clip, "fressen" | "picken" | "grasen");
         let v = self.herde.iter().filter(|t| t.sorte.name() == sorte);

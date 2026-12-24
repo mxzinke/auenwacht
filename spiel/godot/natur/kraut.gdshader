@@ -88,15 +88,19 @@ void fragment(){
     } else if (art==2) {
         float w=dot(c,vec3(.45,.75,.2));
         vec3 jung=mix(vec3(.115,.225,.034),vec3(.215,.315,.066),smoothstep(.2,.7,w))*w*1.9;
-        c=mix(jung,c*vec3(.86,.64,.36),reif);
-        c*=mix(.42,1.08,smoothstep(1.,.80,fract(UV.y*4.)));
+        c=mix(jung,c*vec3(.80,.545,.235),reif);
+        // Little light gets down between the stalks.
+        c*=mix(.24,1.10,smoothstep(1.,.52,fract(UV.y*4.)));
     }
     if (art==3) c=mix(vec3(.31),c,.78)*3.0;
-    c*=COLOR.rgb;
+    vec3 laub=COLOR.rgb;
+    // The moon has no red to give: autumn leaves turn grey blue at night.
+    if (art==3) laub=mix(vec3(.6,.95,1.05)*dot(laub,vec3(.22,.62,.16))*.8,laub,.25+.75*tageslicht);
+    c*=laub;
     NORMAL=FRONT_FACING ? NORMAL : -NORMAL;
     if (art!=3) NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.));
     float oben=(mat3(INV_VIEW_MATRIX)*NORMAL).y;
-    ALBEDO=mond(mix(c,vec3(.63,.69,.79),schnee*smoothstep(.0,.7,oben)*(.62+.38*smoothstep(.1,.5,f.g))));
+    ALBEDO=mond(mix(c,schneeton(),schnee*(art==3 ? smoothstep(.0,.7,oben)*(.62+.38*smoothstep(.1,.5,f.g)) : art==2 ? .5 : .28)));
     ALPHA=f.a;
     ALPHA_SCISSOR_THRESHOLD=.38;
     ROUGHNESS=art==3 ? .55 : 0.;

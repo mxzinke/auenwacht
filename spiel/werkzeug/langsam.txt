@@ -1,0 +1,20 @@
+# Länger als 10 s (gemessen am 24.12. bei Last 35, siehe proben zeiten). Der Schnelldurchlauf lässt sie weg, proben voll nicht.
+wochenmarkt::am_markttag_wird_gekauft_geschaut_und_geredet 269 s
+dorf::vom_ersten_stamm_zum_ersten_brot 102 s
+mauer::eine_mauer_lohnt_sich 40 s
+vorfall::jede_geschichte_geht_zu_ende 38 s
+begegnen::am_markt_liegt_die_ware_wo_man_sie_ablegt 37 s
+dorf::nichts_wird_gezaubert 31 s
+plaetze::ein_jahr_unterwegs 29 s
+begegnen::auf_die_buehne_fuehrt_nur_die_treppe 27 s
+nacht::keine_nacht_ohne_anlass 26 s
+gefahr::drei_betriebe_und_dann_nur_ducken 25 s
+begegnen::die_fuesse_gehen_wohin_der_koerper_schaut 23 s
+meister::wer_fragt_bekommt_die_stelle 18 s
+dorf::die_erste_ader_ist_erreichbar 16 s
+dorf::weite_wege_brauchen_einen_karren 16 s
+begegnen::niemand_vertreibt_sich_die_zeit_vor_einer_wand 13 s
+begegnen::wer_sich_trifft_steht_beieinander 13 s
+dorf::ohne_nahrung_stirbt_das_dorf 12 s
+gefahr::pfeil_und_schaden_im_selben_schritt 11 s
+herren::ein_gebrochenes_wort_kostet_und_feilschen_ist_ein_wagnis 10 s

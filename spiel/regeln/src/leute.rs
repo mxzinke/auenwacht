@@ -648,10 +648,9 @@ impl Welt {
     fn gehe(&mut self, m: &mut Mensch, rennt: bool, dt: f32) -> bool {
         let kind = m.hand.and_then(|k| self.wer(k)).map(|k| k.ort);
         let dieb = self.ist_dieb(m);
-        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor: &self.leute, nach: &[], nass: self.nass };
-        let vorher = m.ort;
+        let buehne = self.buehne();
+        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor: &self.leute, nach: &[], nass: self.nass, buehne };
         let fertig = Self::weitergehen(weg, m, rennt, dt, kind, dieb);
-        m.ort = self.an_der_buehne(vorher, m.ort);
         if let Some(k) = m.hand {
             let (z, blick) = (an_seite(m), m.blick);
             if let Some(k) = self.leute.iter_mut().find(|x| x.id == k && x.gefasst) {
@@ -751,7 +750,8 @@ impl Welt {
                 m.stau = m.stau.saturating_add(1)
             }
             let p = weg.ausweichen(m, z, d, schritt, dt);
-            m.ort = if kind.is_none() && d > 0.3 { weg.schreite(m, p, schritt, dt) } else { p };
+            let p = if kind.is_none() && d > 0.3 { weg.schreite(m, p, schritt, dt) } else { p };
+            m.ort = weg.an_den_brettern(m.ort, p);
             // No corner is cut on the steps of the stage.
             if m.pfad.len() > 1 && weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25) {
                 m.pfad.pop();
@@ -1629,7 +1629,7 @@ impl Welt {
                 continue;
             }
             // Trees on the plot come down first and become part of the house.
-            let baum = self.land.baeume.iter().position(|t| t.gefaellt.is_none() && b.drin(t.ort, if b.art == Weg { 0.2 } else { 1.2 }));
+            let baum = self.land.baeume.iter().position(|t| t.gefaellt.is_none() && b.im_weg_steht(t.ort));
             if let Some(i) = baum {
                 if self.belegt(i as u32) {
                     continue;

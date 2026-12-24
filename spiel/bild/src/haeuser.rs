@@ -8,7 +8,7 @@ use regeln::{Art, Ware, Welt};
 use std::collections::HashMap;
 
 /// From this distance the coarse shape is enough.
-const FERN: f32 = 52.;
+const FERN: f32 = 88.;
 
 pub struct Haus {
     pub knoten: Gd<Node3D>,
@@ -313,6 +313,9 @@ impl Haeuser {
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
             wurzel,
+            #[cfg(werkzeug)]
+            stoffe: Stoffe::gemerkt(),
+            #[cfg(not(werkzeug))]
             stoffe: Stoffe::neu(),
             formen: HashMap::new(),
             werkstatt: HashMap::new(),
@@ -719,6 +722,11 @@ impl Haeuser {
             let _p = landschaft::profil::teil("Haus Waren");
             self.waren.zeige(welt, &self.alle, &self.gestapelt);
         }
+    }
+    /// Nothing is being built beside the game any more.
+    #[cfg(werkzeug)]
+    pub fn ruht(&self, schnee: bool) -> bool {
+        self.werkstatt.is_empty() && self.halb.is_empty() && self.maler.0.is_none() && !self.maler.1 && (!schnee || self.alle.values().all(|h| matches!(&*h.plan.saum.borrow(), Saum::Da(_))))
     }
     pub fn schornstein(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
         let mut r = GpuParticles3D::new_alloc();

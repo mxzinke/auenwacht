@@ -224,6 +224,9 @@ impl Strassen {
     pub fn bild(&self) -> Variant {
         self.bild.to_variant()
     }
+    pub fn ruht(&self) -> bool {
+        self.offen.is_none() && self.zeichner.is_none()
+    }
     /// Draws beside the game, except for the first time.
     pub fn zeige(&mut self, w: &Welt, sofort: bool) {
         if let Some((karte, steine)) = self.zeichner.as_ref().and_then(|z| z.try_recv().ok()) {

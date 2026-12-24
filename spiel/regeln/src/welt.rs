@@ -604,7 +604,7 @@ impl Welt {
     }
     /// No stump and no tree in a finished house or on the square, and none so close to it that stalls and wagons stand under the firs.
     pub(crate) fn stuempfe_weg(&mut self) {
-        let weg: Vec<bool> = self.land.baeume.iter().map(|b| self.bauten.iter().any(|h| h.fertig() && !h.art.burgteil() && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }))).collect();
+        let weg: Vec<bool> = self.land.baeume.iter().map(|b| self.bauten.iter().any(|h| h.fertig() && !h.art.burgteil() && (h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) || h.art == Tor && h.im_weg_steht(b.ort)))).collect();
         if !weg.contains(&true) {
             return;
         }
@@ -746,6 +746,10 @@ impl Welt {
     }
     pub fn dorf(&self) -> impl Iterator<Item = &Mensch> {
         self.leute.iter().filter(|m| m.rolle == Rolle::Dorf)
+    }
+    /// Who lives here. Whoever still waits for a grave is mourned, not counted.
+    pub fn einwohner(&self) -> usize {
+        self.dorf().filter(|m| m.tot.is_none()).count()
     }
     pub fn melde(&mut self, was: Was, ort: Ort) {
         self.gemeldet += 1;
@@ -1015,6 +1019,7 @@ impl Welt {
         let stunde = self.stunde();
         self.verkehr.erfasse(&self.leute);
         self.tore_schritt(SCHRITT);
+        let buehne = self.buehne();
         for i in 0..self.leute.len() {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
             let m = &mut self.leute[i];
@@ -1024,7 +1029,7 @@ impl Welt {
                         let rennt = matches!(t, Tun::Renn(_));
                         let (vor, rest) = self.leute.split_at_mut(i);
                         let (m, nach) = rest.split_first_mut().unwrap();
-                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor, nach, nass: self.nass };
+                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor, nach, nass: self.nass, buehne };
                         m.seit += SCHRITT;
                         if Self::weitergehen(weg, m, rennt, SCHRITT, None, false) {
                             m.plan.pop_front();
