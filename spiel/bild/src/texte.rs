@@ -287,21 +287,22 @@ pub fn vergeblich() {
 }
 /// Why it does not go.
 pub fn nein(n: Nein) -> &'static str {
-    match n {
-        Nein::Fremd => "Nicht unser Land",
-        Nein::Wasser => "Zu nass",
-        Nein::Hang => "Zu steil",
-        Nein::Belegt => "Hier ist kein Platz",
-        Nein::Fels => "Blanker Fels",
-        Nein::KeinWasser => "Das muss ans Wasser",
-        Nein::KeinFels => "Das braucht Fels",
-        Nein::ZuWeit => "Zu weit weg",
-        Nein::Voll => "Hier ist alles besetzt",
-        Nein::Gesperrt => "Das geht noch nicht",
-        Nein::Taler => "Dafür reichen die Taler nicht",
-        Nein::Ausverkauft => "So viel hat er nicht dabei",
-        Nein::Luecke => "Da bleibt eine Lücke",
-    }
+    let w: &[&'static str] = match n {
+        Nein::Fremd => &["Nicht unser Land", "Das gehört dem Nachbarn, und der zählt nach", "Fremder Boden"],
+        Nein::Wasser => &["Zu nass", "Da steht Wasser", "Das schwimmt uns weg"],
+        Nein::Hang => &["Zu steil", "Da rollt der Tisch zur Tür hinaus", "Such was Flacheres"],
+        Nein::Belegt => &["Hier ist kein Platz", "Da steht schon was", "Zu eng"],
+        Nein::Fels => &["Blanker Fels", "Da bricht der Spaten", "Fels. Der Spaten sagt nein"],
+        Nein::KeinWasser => &["Das muss ans Wasser", "Hier ist es trocken", "Näher ans Ufer"],
+        Nein::KeinFels => &["Das braucht Fels", "Hier ist nur Wiese", "Näher an die Steine"],
+        Nein::ZuWeit => &["Zu weit weg", "So weit läuft keiner"],
+        Nein::Voll => &["Hier ist alles besetzt", "Kein Platz mehr an der Werkbank"],
+        Nein::Gesperrt => &["Das geht noch nicht", "Dafür ist es zu früh"],
+        Nein::Taler => &["Dafür reichen die Taler nicht", "Der Beutel sagt nein", "Zu teuer für uns"],
+        Nein::Ausverkauft => &["So viel hat er nicht dabei", "Der Wagen ist leer"],
+        Nein::Luecke => &["Da bleibt eine Lücke", "An einer Stelle ging es nicht"],
+    };
+    fassung(VERSUCH.get(), w)
 }
 pub fn preisgrund(g: regeln::markt::Preisgrund, n: i32) -> &'static str {
     use regeln::markt::Preisgrund::*;

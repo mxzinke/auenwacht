@@ -651,7 +651,7 @@ impl Ecke {
 pub enum Hand {
     #[default]
     Leer,
-    Preis(Vec<(u8, u16, bool)>, Option<&'static str>),
+    Preis(Vec<(u8, u16, bool)>, Option<String>),
     Kopf(u32),
     /// The house under the axe, and whether it was asked already.
     Abriss(u32, bool),

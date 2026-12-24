@@ -672,6 +672,7 @@ impl Spiel {
         }
     }
     fn rufe(&mut self, was: &str) {
+        texte::vergeblich();
         if let Some(t) = &mut self.teile {
             t.tafel.rufe(was, self.maus);
         }
@@ -1150,7 +1151,7 @@ impl Spiel {
             Modus::Bau(a) => {
                 let ort = self.gedrueckt.or(self.unter.map(|u| [u.x, u.z]));
                 let nein = ort.map(|o| self.hand(a, o)).filter(|h| !h.2).map(|(o, d, _)| {
-                    if a.anbau() && self.plaetze.is_empty() { "Dafür fehlt noch das Haus" } else { self.welt.pruefe(a, o, d).err().map_or("Hier passt es nicht", texte::nein) }
+                    if a.anbau() && self.plaetze.is_empty() { texte::kein_platz(&self.welt, a) } else { self.welt.pruefe(a, o, d).err().map_or("Hier passt es nicht", texte::nein).to_string() }
                 });
                 tafel::Hand::Preis(self.preis(a, 1), nein)
             }
@@ -1161,7 +1162,7 @@ impl Spiel {
                     for p in self.welt.reihe(a, &[l, [u.x, u.z]]) {
                         match self.welt.pruefe(a, p.0, p.1) {
                             Ok(_) => n += 1,
-                            Err(e) => nein = Some(texte::nein(e)),
+                            Err(e) => nein = Some(texte::nein(e).to_string()),
                         }
                     }
                 }
@@ -1330,6 +1331,7 @@ impl Spiel {
                 self.dreh = None;
                 if !gut || self.welt.befehl(Befehl::Bau { art, ort: o, dreh: d }).is_err() {
                     // Why not stands beside the mouse already.
+                    texte::vergeblich();
                     return self.klick("clunk");
                 }
                 self.klick("logs");
