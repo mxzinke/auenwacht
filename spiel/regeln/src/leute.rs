@@ -738,6 +738,9 @@ impl Welt {
                     return false;
                 }
                 m.traegt = Some((w, n));
+                if matches!(m.rolle, Rolle::Raeuber(_)) {
+                    self.merke_tat(m.id, id, w, n);
+                }
             }
             Wirkung::Nimm(Stelle::Ding(id), w, n) => {
                 let Some(i) = self.dinge.iter().position(|d| d.id == id && d.ware == w) else { return false };

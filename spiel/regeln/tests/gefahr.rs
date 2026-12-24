@@ -139,3 +139,69 @@ fn pfeil_und_schaden_im_selben_schritt() {
     }
     assert!(treffer > 0);
 }
+
+/// No smith far and wide: the pedlar brings what was ordered, and the guards fetch it.
+#[test]
+fn waffen_ohne_schmiede() {
+    let mut w = Welt::neu(1);
+    w.zeit = 3.2 * TAG as f64;
+    w.taler = 100;
+    let turm = w.stelle_hin(Art::Wachturm, [22., 12.], 0.);
+    let wer: Vec<u32> = w.dorf().filter(|m| m.tauglich()).take(3).map(|m| m.id).collect();
+    for mensch in wer {
+        w.befehl(Befehl::Umsetzen { mensch, bau: Some(turm) }).unwrap();
+    }
+    assert_eq!(w.lage(turm), bauen::Lage::Fehlt(Ware::Waffen));
+    assert_eq!(w.unbewaffnet(w.bau(turm).unwrap()), 3);
+    assert_eq!(w.bringt_wann(Ware::Waffen), Some((3, markt::Gast::Kraemer)));
+    // The fourth place fills up by itself.
+    w.befehl(Befehl::Bestelle(Ware::Waffen, 4)).unwrap();
+    w = Welt::laden(&w.speichern()).unwrap();
+    while w.tag() < 5 && w.unbewaffnet(w.bau(turm).unwrap()) > 0 {
+        w.schritt();
+    }
+    assert_eq!(w.unbewaffnet(w.bau(turm).unwrap()), 0, "Tag {}, Stunde {}", w.tag(), w.stunde());
+    assert_eq!(w.lage(turm), bauen::Lage::Arbeitet);
+    assert_eq!(w.bestellt[Ware::Waffen as usize], 0);
+    assert_eq!(w.taler, 60);
+    w.bilanz().unwrap();
+}
+
+/// An empty purse gets nothing, and the order stays on the list.
+#[test]
+fn bestellt_ist_nicht_bezahlt() {
+    let mut w = Welt::neu(1);
+    w.zeit = 3.2 * TAG as f64;
+    w.taler = 12;
+    w.befehl(Befehl::Bestelle(Ware::Waffen, 3)).unwrap();
+    while w.stunde() < 16. {
+        w.schritt();
+    }
+    assert_eq!((w.bestellt[Ware::Waffen as usize], w.taler), (2, 2));
+    assert_eq!(w.befehl(Befehl::Bestelle(Ware::Bier, 1)), Err(bauen::Nein::Ausverkauft));
+    w.bilanz().unwrap();
+}
+
+/// The morning after one can still ask why just this shelf.
+#[test]
+fn der_diebstahl_hat_gruende() {
+    let mut w = Welt::neu(1);
+    w.zeit = 23. * 45.;
+    let id = w.stelle_hin(Art::Lager, [25., 22.], 0.);
+    let n = w.bau(id).unwrap().raum() / 2;
+    w.bau_mut(id).unwrap().lager[Ware::Wein] = n;
+    w.buch.rein[Ware::Wein as usize] += n as i64;
+    w.ueberfall([40., 40.], 1);
+    w.banden[0].dieb = true;
+    for _ in 0..(0.4 * TAG / SCHRITT) as usize {
+        w.schritt();
+    }
+    let t = w.bestohlen(id).expect("nichts gestohlen");
+    assert!(t.menge > 0 && t.ware == Ware::Wein);
+    assert_eq!(t.warum, nacht::Gruende { voll: true, dunkel: true, unbewacht: true });
+    let m = w.meldungen.iter().find(|m| matches!(m.was, welt::Was::Diebstahl(..))).unwrap();
+    assert_eq!(m.ort, w.bau(id).unwrap().tuer());
+    w.zeit += 3. * TAG as f64;
+    assert!(w.bestohlen(id).is_none());
+    w.bilanz().unwrap();
+}

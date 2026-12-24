@@ -278,7 +278,7 @@ impl Welt {
         wenn(schreck && self.erlaubt(Wachturm) && !self.bauten.iter().any(|b| b.art == Wachturm), 2., Anliegen::Wache);
         wenn(kopf >= 60 && h.tuch <= 0. && self.rang >= Rang::Marktflecken, 1.5, Anliegen::Tuch);
         wenn(kopf >= 40 && h.bier <= 0. && self.erlaubt(Taverne), 1.3, Anliegen::Bier);
-        let stumpf = self.leute.iter().any(|m| m.haushalt == h.id && self.stumpf(m));
+        let stumpf = self.leute.iter().any(|m| m.haushalt == h.id && self.werkt_stumpf(m));
         wenn(stumpf && g.gemacht[Werkzeug as usize] > 0, 1.2, Anliegen::Werkzeug);
         for w in Ware::ESSEN {
             wenn(!h.speisen.contains(&w) && g.gemacht[w as usize] > 0 && w != Kohl, 1., Anliegen::Speise(w));
@@ -288,8 +288,8 @@ impl Welt {
         wenn(self.erlaubt(Weg) && self.im_matsch(h), 0.8, Anliegen::Weg);
         k
     }
-    fn stumpf(&self, m: &Mensch) -> bool {
-        m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.geschirr <= 0. && b.art.plan().haende > 0 && b.art != Schmiede)
+    fn werkt_stumpf(&self, m: &Mensch) -> bool {
+        m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| self.stumpf(b))
     }
     /// No paving anywhere near the door.
     pub fn im_matsch(&self, h: &Haushalt) -> bool {
@@ -373,7 +373,7 @@ impl Welt {
             Anliegen::Speise(w) => h.speisen.last() == Some(&w),
             Anliegen::Bier => h.bier > 0.,
             Anliegen::Tuch => h.tuch > 0.,
-            Anliegen::Werkzeug => !self.leute.iter().any(|m| m.haushalt == b.haushalt && self.stumpf(m)),
+            Anliegen::Werkzeug => !self.leute.iter().any(|m| m.haushalt == b.haushalt && self.werkt_stumpf(m)),
             Anliegen::Wache => self.bauten.iter().any(|b| b.art == Wachturm && b.fertig() && self.haende(b.id) > 0),
             Anliegen::Weg => !self.im_matsch(h),
             Anliegen::Fest => self.fest > 0.,

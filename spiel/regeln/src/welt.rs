@@ -118,6 +118,8 @@ pub enum Was {
     Fest,
     Neu(Art),
     Verdorben(Ware, u16),
+    /// A dealer hands over what was ordered, and what it cost.
+    Geliefert(Ware, u16, i32),
     /// This family takes in these children.
     Aufgenommen(String, String),
     Vorfall(crate::vorfall::Sache, String),
@@ -139,6 +141,18 @@ pub struct Grab {
     pub name: String,
     pub tag: u32,
 }
+/// What was stolen from where, and what made it easy.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Tat {
+    pub dieb: u32,
+    pub bau: u32,
+    pub ware: Ware,
+    pub menge: u16,
+    pub tag: u32,
+    pub warum: crate::nacht::Gruende,
+    /// He got away with it. Until then he may still be caught.
+    pub weg: bool,
+}
 /// Every good that ever was: made, bought, eaten, burnt, built in.
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Buch {
@@ -148,6 +162,9 @@ pub struct Buch {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Welt {
     pub saat: u64,
+    /// What the player calls the place; empty is Auenwacht.
+    #[serde(default)]
+    pub name: String,
     pub zeit: f64,
     pub zufall: Zufall,
     pub land: Land,
@@ -170,6 +187,11 @@ pub struct Welt {
     pub taler: i32,
     /// The notch at the shelf: what stays here on market day.
     pub kerben: [Option<u16>; WAREN],
+    /// What the next dealer who has it shall leave here.
+    #[serde(default)]
+    pub bestellt: [u16; WAREN],
+    #[serde(default)]
+    pub taten: Vec<Tat>,
     /// How far the row of new trades has come.
     pub offen: usize,
     /// Corn owed to the corn dealer, due at the great market.
@@ -376,6 +398,7 @@ impl Welt {
         let land = Land::neu(saat);
         let mut w = Welt {
             saat,
+            name: String::new(),
             zeit: (TAG * 7.4 / 24.) as f64,
             zufall: Zufall(saat.wrapping_mul(0x2545f4914f6cdd1d) | 1),
             adern: vec![],
@@ -405,6 +428,8 @@ impl Welt {
             gemeldet: 0,
             taler: 10,
             kerben: [None; WAREN],
+            bestellt: [0; WAREN],
+            taten: vec![],
             offen: 1,
             fest: 0.,
             rang: Rang::Weiler,
@@ -885,11 +910,20 @@ impl Welt {
                 if let Some((w, n)) = m.traegt {
                     self.verbrauche(w, n);
                     if matches!(m.rolle, Rolle::Raeuber(_)) {
-                        self.melde(Was::Diebstahl(w, n), m.ort);
+                        let tag = self.tag();
+                        let bau = self.taten.iter_mut().find(|t| t.dieb == m.id && !t.weg).map(|t| {
+                            (t.weg, t.tag) = (true, tag);
+                            t.bau
+                        });
+                        // One wants to see the shelf, not the edge of the wood.
+                        let ort = bau.and_then(|b| self.bau(b)).map_or(m.ort, |b| b.tuer());
+                        self.melde(Was::Diebstahl(w, n), ort);
                     }
                 }
             }
             self.leute.retain(|m| !m.fort);
+            let (leute, tag) = (&self.leute, self.tag());
+            self.taten.retain(|t| if t.weg { t.tag + 4 > tag } else { leute.iter().any(|m| m.id == t.dieb) });
         }
         let jetzt = (self.tag(), self.stunde());
         // Once a second, once an hour, once a day.
@@ -899,6 +933,7 @@ impl Welt {
         if takt % 10 == 0 {
             self.verteile_arbeit();
             self.fertige_melden();
+            self.ausliefern();
             self.vorfall_sekunde();
             self.mehl_im_freien();
         }

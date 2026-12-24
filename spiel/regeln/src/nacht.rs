@@ -47,7 +47,7 @@ pub const DRINGEND: i32 = 2;
 const LATERNE: f32 = 9.;
 const LANGFINGER: [&str; 6] = ["Klau-Klaus", "Langfinger-Lutz", "Der leise Lothar", "Greif-Gisbert", "Mopps", "Stibitz-Fritz"];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Gruende {
     pub voll: bool,
     pub dunkel: bool,
@@ -144,6 +144,19 @@ impl Welt {
     /// The same night-time assessment is available the morning after.
     pub fn diebstahlgruende(&self, bau: u32) -> Option<Gruende> {
         Some(Nacht::neu(self).gruende(self.bau(bau)?))
+    }
+    /// As things stood when the hand was in the shelf, less what is gone already.
+    pub(crate) fn merke_tat(&mut self, dieb: u32, bau: u32, ware: Ware, menge: u16) {
+        let Some(b) = self.bau(bau) else { return };
+        let mut vorher = b.clone();
+        vorher.lager[ware] += menge;
+        let warum = Nacht::neu(self).gruende(&vorher);
+        let tag = self.tag();
+        self.taten.push(crate::welt::Tat { dieb, bau, ware, menge, tag, warum, weg: false });
+    }
+    /// The last theft from a house, as long as people still talk about it.
+    pub fn bestohlen(&self, bau: u32) -> Option<&crate::welt::Tat> {
+        self.taten.iter().rev().find(|t| t.weg && t.bau == bau && self.tag() <= t.tag + 1)
     }
     pub(crate) fn schleichweg(&self, von: Ort, nach: Ort) -> Option<Vec<Ort>> {
         let mut k = self.karte.clone();

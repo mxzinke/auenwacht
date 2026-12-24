@@ -35,6 +35,10 @@ pub enum Befehl {
         ware: Ware,
         menge: u16,
     },
+    /// So many loads shall the next dealer leave here; 0 takes the order back.
+    Bestelle(Ware, u16),
+    /// What the place is called.
+    Name(String),
     /// Corn from the dealer against a promise for the great market.
     Leihen(u32),
     Schuerfen(u32),
@@ -52,6 +56,9 @@ pub enum Befehl {
     Zuerst(u32),
 }
 impl Welt {
+    pub fn ortsname(&self) -> &str {
+        if self.name.is_empty() { "Auenwacht" } else { &self.name }
+    }
     pub fn befehl(&mut self, b: Befehl) -> Result<(), Nein> {
         let r = self.ausfuehren(b);
         if r.is_ok() {
@@ -143,6 +150,13 @@ impl Welt {
             Befehl::Kaufe { haendler, ware, menge } => {
                 return self.kaufe(haendler, ware, menge);
             }
+            Befehl::Bestelle(w, n) => {
+                if n > 0 && self.bringt_wann(w).is_none() {
+                    return Err(Nein::Ausverkauft);
+                }
+                self.bestellt[w as usize] = n;
+            }
+            Befehl::Name(n) => self.name = n.trim().chars().take(24).collect(),
             Befehl::Leihen(id) => {
                 if !self.leihen(id) {
                     return Err(Nein::Gesperrt);

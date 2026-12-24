@@ -706,6 +706,19 @@ impl Welt {
     pub fn haende(&self, id: u32) -> usize {
         self.leute.iter().filter(|m| m.arbeit == Some(id)).count()
     }
+    /// Guards of a tower for whom no spear stands in the rack.
+    pub fn unbewaffnet(&self, turm: &Bau) -> u16 {
+        (self.haende(turm.id) as u16).saturating_sub(turm.lager[Waffen])
+    }
+    /// The tools of a workplace are worn out.
+    pub fn stumpf(&self, b: &Bau) -> bool {
+        b.geschirr <= 0. && b.fertig() && b.art.plan().haende > 0 && !matches!(b.art, Schmiede | Wachturm)
+    }
+    /// Workplaces with worn tools, and nothing in store to replace them.
+    pub fn werkzeugnot(&self) -> usize {
+        let n = self.bauten.iter().filter(|b| self.stumpf(b)).count();
+        n.saturating_sub(self.bestand(Werkzeug) as usize)
+    }
     /// All loads of a good that lie in stores and workshops.
     pub fn bestand(&self, w: Ware) -> u32 {
         self.bauten.iter().filter(|b| b.fertig() && !matches!(b.art, Wohnhaus | Marktplatz)).map(|b| b.lager[w] as u32).sum()
@@ -757,6 +770,11 @@ impl Welt {
         }
         if b.stapel_voll() {
             return Lage::Voll;
+        }
+        // Guards who hold nothing but their breath.
+        if b.art == Wachturm {
+            let holt = self.kommt(id, Waffen) > 0 || self.quelle(b.ort, Waffen, 1, Some(id)).is_some();
+            return if self.unbewaffnet(b) > 0 && !holt { Lage::Fehlt(Waffen) } else { Lage::Arbeitet };
         }
         if b.ruhe < 25. {
             return Lage::Arbeitet;
