@@ -30,6 +30,7 @@ mod zunft;
 use Art::*;
 use Stoff::*;
 pub use bruecke::{Uebergang, uebergang};
+pub use fachwerk::tuerfluegel;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use markt::stand;
 pub use mauer::{Wehrbau, ramme, torbruch, truemmer};
@@ -156,6 +157,8 @@ pub struct Bau {
     pub mass: [f32; 2],
     pub hoehe: f32,
     pub tuer: [f32; 2],
+    /// The leaf of the front door: middle of the sill, width, height.
+    pub blatt: Option<([f32; 3], f32, f32)>,
     pub plaetze: Vec<Platz>,
     pub lichter: Vec<[f32; 3]>,
     pub rauch: Vec<[f32; 3]>,
@@ -233,6 +236,7 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
             mass: [b, t],
             hoehe: 0.,
             tuer: [0., t / 2. + 0.7],
+            blatt: None,
             plaetze: vec![],
             lichter: vec![],
             rauch: vec![],
@@ -248,8 +252,9 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
                 (0.93, "Ausbau"),
             ],
         };
-        let mut w = Werk { netze: vec![], nah, los: zufall, ursprung: X * 0., achse: X };
+        let mut w = Werk { netze: vec![], nah, los: zufall, ursprung: X * 0., achse: X, blaetter: vec![] };
         bauen(&mut w, &mut bau);
+        bau.blatt = w.blaetter.first().copied();
         bau.nah = w.netze;
         bau
     };

@@ -135,6 +135,9 @@ fn main() {
                     let (a, b) = (p[0] - m[0], p[1] - m[1]);
                     (-hinten..vor).contains(&(a * d.sin() + b * d.cos())) && (a * d.cos() - b * d.sin()).abs() < halb
                 };
+                if z.drin.is_none() && (in_kasten(z.ort, o, 1.75, 0.9, 0.3) || in_kasten(z.ort, q, 0.5, 2.5, 0.8)) {
+                    merke("Im eigenen Gespann", was(z), hier(z));
+                }
                 for n in leute.iter().filter(|n| n.id != z.id) {
                     if in_kasten(n.ort, o, 1.75, 0.9, 0.4) {
                         merke("Leib im Ochsen", format!("{} / {}", was(z), was(n)), format!("{} | {}", hier(z), hier(n)));

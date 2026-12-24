@@ -255,7 +255,34 @@ fn giebelwand(w: &mut Werk, a: f32, k: f32, s: Stoff, c: V) {
 pub fn rundtuer(w: &mut Werk, p: V, breit: f32, hoch: f32) {
     let r = breit * 0.5 - 0.09;
     let h = hoch - r - 0.1;
+    if w.achse.0 > 0.9 {
+        w.blaetter.push(((w.ursprung + p).ort(), breit, hoch));
+    }
     w.tafel(0.93, Brett, HOLZ * 0.55, p + Y * (hoch * 0.5) + Z * 0.02, Y * (hoch * 0.5), -X * (breit * 0.5));
+    fluegel(w, p, r, h);
+    bogenrahmen(w, 0.945, Balken, EICHE * 1.25, p + Z * 0.02, r, h, 0.13, 0.12);
+    if w.nah {
+        w.block(0.962, Balken, HOLZ, p + V(0., h + r + 0.07, 0.08), V(0.2, 0.24, 0.2));
+    }
+}
+/// The hall behind an open door, and the leaf alone with its hinges at the origin.
+pub fn tuerfluegel(breit: f32, hoch: f32) -> [Vec<Netz>; 2] {
+    let r = breit * 0.5 - 0.09;
+    let h = hoch - r - 0.1;
+    let neu = || Werk { netze: vec![], nah: true, los: Los(17), ursprung: X * 0., achse: X, blaetter: vec![] };
+    let (mut loch, mut blatt) = (neu(), neu());
+    let n = 16;
+    let mut ecken = vec![V(-r, 0., 0.), V(r, 0., 0.)];
+    ecken.extend((0..=n).map(|i| {
+        let (s, c) = (std::f32::consts::PI * i as f32 / n as f32).sin_cos();
+        V(r * c, h + r * s, 0.)
+    }));
+    loch.flaeche(1., Brett, HOLZ, &ecken);
+    fluegel(&mut blatt, X * r, r, h);
+    [loch.netze, blatt.netze]
+}
+/// Boards, hinges and ring of a leaf of half width `r`.
+fn fluegel(w: &mut Werk, p: V, r: f32, h: f32) {
     let ton = V(0.86, 0.4, 0.17);
     let n = if w.nah { 6 } else { 2 };
     let kante = |x: f32| h + (r * r - x * x).max(0.).sqrt();
@@ -270,7 +297,6 @@ pub fn rundtuer(w: &mut Werk, p: V, breit: f32, hoch: f32) {
         }
         w.flaeche(0.94, Brett, c, &ecken);
     }
-    bogenrahmen(w, 0.945, Balken, EICHE * 1.25, p + Z * 0.02, r, h, 0.13, 0.12);
     if !w.nah {
         return;
     }
@@ -279,7 +305,6 @@ pub fn rundtuer(w: &mut Werk, p: V, breit: f32, hoch: f32) {
         w.rund(0.96, Eisen, METALL, p + V(r * 0.5, y, 0.05), p + V(r * 0.5, y, 0.075), 0.055);
     }
     w.rund(0.961, Eisen, KUPFER, p + V(r * 0.68, h * 0.55, 0.05), p + V(r * 0.68, h * 0.55, 0.1), 0.05);
-    w.block(0.962, Balken, HOLZ, p + V(0., h + r + 0.07, 0.08), V(0.2, 0.24, 0.2));
 }
 /// Jambs and arch in one piece around an opening of half width `r`, straight up to `h`.
 #[allow(clippy::too_many_arguments)]

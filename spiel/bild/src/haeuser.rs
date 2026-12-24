@@ -11,7 +11,9 @@ use std::collections::HashMap;
 const FERN: f32 = 52.;
 
 pub struct Haus {
-    knoten: Gd<Node3D>,
+    pub knoten: Gd<Node3D>,
+    /// Made when somebody first goes through it.
+    pub tuer: Option<crate::tuer::Tuer>,
     teile: Vec<Gd<MeshInstance3D>>,
     schnee: Option<Gd<MeshInstance3D>>,
     /// The snow of the eaves is still to come.
@@ -285,6 +287,9 @@ impl Haeuser {
             b.dach = Some(regeln::bauen::Dach { fuss: [u.x, u.z], blick: [o.x, o.z], hoch: u.distance_to(o), wege, von: d.von, bis: d.bis });
         }
     }
+    pub fn tueren(&mut self, offen: &std::collections::HashSet<u32>, dt: f32) {
+        crate::tuer::zeige(&mut self.alle, offen, &self.stoffe, dt);
+    }
     /// Height of the roof over a place, 0 where the sky is free.
     pub fn dach(&self, welt: &Welt, p: regeln::Ort) -> f32 {
         welt.bauten
@@ -535,7 +540,7 @@ impl Haeuser {
                 self.wurzel.add_child(&k);
                 self.alle.insert(
                     b.id,
-                    Haus { knoten: k, teile, schnee: None, heizt: false, plan: f, lage: l, saum_offen: true, fortschritt: -1., licht: -1., bluete: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter, alt, auf: 0., wunde: 0. },
+                    Haus { knoten: k, tuer: None, teile, schnee: None, heizt: false, plan: f, lage: l, saum_offen: true, fortschritt: -1., licht: -1., bluete: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter, alt, auf: 0., wunde: 0. },
                 );
             }
             if let Some(saum) = self.alle.get(&b.id).filter(|h| h.saum_offen).and_then(|h| self.saum(&h.plan)) {

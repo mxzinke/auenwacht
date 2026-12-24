@@ -639,7 +639,9 @@ impl Welt {
         let kind = m.hand.and_then(|k| self.wer(k)).map(|k| k.ort);
         let dieb = self.ist_dieb(m);
         let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor: &self.leute, nach: &[], nass: self.nass };
+        let vorher = m.ort;
         let fertig = Self::weitergehen(weg, m, rennt, dt, kind, dieb);
+        m.ort = self.an_der_buehne(vorher, m.ort);
         if let Some(k) = m.hand {
             let (z, blick) = (an_seite(m), m.blick);
             if let Some(k) = self.leute.iter_mut().find(|x| x.id == k && x.gefasst) {

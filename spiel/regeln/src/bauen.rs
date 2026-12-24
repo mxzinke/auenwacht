@@ -335,6 +335,15 @@ impl Bau {
             Marktplatz => [0., 2.8],
             Acker | Weide | Weg => [0., 0.],
             Fischer => [0., -m[1] / 2. - 0.6],
+            // Where the carpenters have hung the door, and at the foot of its steps.
+            Wohnhaus => match (self.saat % 8 * 7919 + self.art as u64) % 8 {
+                1 => [-1.25, m[1] / 2. + 1.7],
+                2 => [1.25, m[1] / 2. + 0.9],
+                _ => [-1.25, m[1] / 2. + 0.9],
+            },
+            Handwerkerhaus => [1.93, m[1] / 2. + 1.1],
+            Bauernhof => [2.49, m[1] / 2. + 1.1],
+            Berghuette => [1.68, m[1] / 2. + 2.2],
             _ => [0., m[1] / 2. + 0.9],
         })
     }

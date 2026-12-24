@@ -515,6 +515,15 @@ impl Welt {
             0.
         }
     }
+    /// Whoever would be lifted onto the boards in one step slides along their edge instead.
+    pub(crate) fn an_der_buehne(&self, von: Ort, nach: Ort) -> Ort {
+        let Some((o, w)) = self.buehne().filter(|_| self.bretter(nach) - self.bretter(von) > 0.3) else { return nach };
+        let (s, c) = w.sin_cos();
+        let d = [nach[0] - o[0], nach[1] - o[1]];
+        let (mut x, mut z) = (d[0] * c - d[1] * s, d[0] * s + d[1] * c);
+        if 2.3 - x.abs() < 1.45 - z.abs() { x = 2.32f32.copysign(x) } else { z = 1.47f32.copysign(z) }
+        [o[0] + x * c + z * s, o[1] - x * s + z * c]
+    }
     /// Onto the stage and down again there is only the way over the steps.
     pub(crate) fn treppenweg(&mut self, von: Ort, nach: Ort, wagen: bool) -> Option<Vec<Ort>> {
         let (a, b) = (self.bretter(von) > 0., self.bretter(nach) > 0.);

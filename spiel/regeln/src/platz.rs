@@ -389,6 +389,20 @@ impl Weg<'_> {
                 }
             }
         });
+        // Turning back, one walks round one's own ox and wagon as well.
+        if m.fuhre == Fuhre::Ochse {
+            let quer = |o: Ort| (o[1] - m.ort[1]) * x - (o[0] - m.ort[0]) * y;
+            let rechts = quer(zug(m)[0]) <= 0.02;
+            for (o, r) in umriss(m).skip(1) {
+                let (vor, quer, platz) = ((o[0] - m.ort[0]) * x + (o[1] - m.ort[1]) * y, quer(o), 0.36 + r);
+                if vor > 0. && vor < 1.6 + platz && quer.abs() < platz {
+                    let stoss = if rechts { platz + quer } else { quer - platz } * 1.6 / (vor + 0.45);
+                    if stoss.abs() > soll.abs() {
+                        soll = stoss
+                    }
+                }
+            }
+        }
         if ende {
             soll *= ((d - 0.18) / 0.6).clamp(0., 1.)
         }
