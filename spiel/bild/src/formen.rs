@@ -2,7 +2,6 @@
 use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::*;
 use godot::prelude::*;
-use std::collections::HashMap;
 
 pub fn lade<T: Inherits<Resource>>(pfad: &str) -> Option<Gd<T>> {
     ResourceLoader::singleton().exists(pfad).then(|| try_load::<T>(pfad).ok()).flatten()
@@ -11,8 +10,31 @@ pub fn lade<T: Inherits<Resource>>(pfad: &str) -> Option<Gd<T>> {
 pub fn lage(ort: [f32; 2], y: f32, dreh: f32) -> Transform3D {
     Transform3D::new(Basis::from_axis_angle(Vector3::UP, dreh), Vector3::new(ort[0], y, ort[1]))
 }
+thread_local!(static PFAND: std::cell::Cell<Option<Rid>> = const { std::cell::Cell::new(None) });
+/// Godot asks the driver for memory in blocks of 256 MB, and Linux wipes each one while the game waits, up to 200 ms.
+/// Whichever house comes first into a new block would jerk. So the next block is fetched while the valley loads.
+pub fn speicher_holen() {
+    const STUECK: usize = 32 << 20;
+    if !cfg!(target_os = "linux") || PFAND.get().is_some() {
+        return;
+    }
+    let Some(mut g) = RenderingServer::singleton().get_rendering_device() else { return };
+    // Seven fill up what is left of the old block. Only writing into the eighth makes Linux hand out the new one.
+    let stuecke: Vec<_> = (0..7).map(|_| g.vertex_buffer_create(STUECK as u32)).collect();
+    let mut leer = PackedByteArray::new();
+    leer.resize(STUECK);
+    let pfand = g.vertex_buffer_create_ex(STUECK as u32).data(&leer).done();
+    stuecke.into_iter().filter(|s| s.is_valid()).for_each(|s| g.free_rid(s));
+    // As long as something lies in it the block stays.
+    PFAND.set(Some(pfand).filter(|p| p.is_valid()));
+}
+pub fn speicher_lassen() {
+    if let (Some(p), Some(mut g)) = (PFAND.take(), RenderingServer::singleton().get_rendering_device()) {
+        g.free_rid(p);
+    }
+}
 /// Directions of the wood grain for the relief of the materials.
-fn tangenten(ort: &[[f32; 3]], normale: &[[f32; 3]], uv: &[[f32; 2]], index: &[u32]) -> PackedFloat32Array {
+fn tangenten(ort: &[[f32; 3]], normale: &[[f32; 3]], uv: &[[f32; 2]], index: &[u32]) -> Vec<f32> {
     let mut t = vec![Vector3::ZERO; ort.len()];
     let mut b = vec![Vector3::ZERO; ort.len()];
     let v = |a: [f32; 3]| Vector3::new(a[0], a[1], a[2]);
@@ -31,9 +53,8 @@ fn tangenten(ort: &[[f32; 3]], normale: &[[f32; 3]], uv: &[[f32; 2]], index: &[u
             b[q] += y;
         }
     }
-    let mut aus = PackedFloat32Array::new();
-    aus.resize(ort.len() * 4);
-    for (i, z) in aus.as_mut_slice().chunks_exact_mut(4).enumerate() {
+    let mut aus = vec![0.; ort.len() * 4];
+    for (i, z) in aus.chunks_exact_mut(4).enumerate() {
         let n = v(normale[i]);
         let mut x = t[i] - n * n.dot(t[i]);
         if x.length_squared() < 1e-12 {
@@ -73,7 +94,7 @@ fn glasflaechen(n: &zimmerei::Netz) -> impl Iterator<Item = Scheibe> + '_ {
         })
     })
 }
-fn glasdaten(n: &zimmerei::Netz, uv: &mut PackedVector2Array, folge: &mut PackedVector2Array) {
+fn glasdaten(n: &zimmerei::Netz, uv: &mut Vec<Vector2>, folge: &mut Vec<Vector2>) {
     let rahmen = scheiben(n);
     let mut daten = vec![(Vector2::ZERO, 0.); n.ort.len()];
     for d in n.index.as_chunks::<3>().0 {
@@ -97,7 +118,7 @@ fn glasdaten(n: &zimmerei::Netz, uv: &mut PackedVector2Array, folge: &mut Packed
 }
 
 // The fractional part leaves the texture layer intact. Mark the lip of each tile.
-fn dachkanten(n: &zimmerei::Netz, schicht: f32, folge: &mut PackedVector2Array) {
+fn dachkanten(n: &zimmerei::Netz, schicht: f32, folge: &mut Vec<Vector2>) {
     let mut daten: Vec<_> = n.folge.iter().map(|&f| Vector2::new(f, schicht)).collect();
     for d in n.index.as_chunks::<3>().0 {
         let [a, b, c] = d.map(|i| i as usize);
@@ -113,132 +134,139 @@ fn dachkanten(n: &zimmerei::Netz, schicht: f32, folge: &mut PackedVector2Array) 
 }
 
 pub fn netz(netze: &[zimmerei::Netz], stoffe: &Stoffe) -> Gd<ArrayMesh> {
+    einsetzen(&rohnetz(netze), stoffe)
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Stoffart {
+    Haus,
+    Glas,
+    Schein,
+    Schatten,
+}
+/// A surface in plain numbers, worked out wherever there is time.
+pub struct Rohflaeche {
+    art: Stoffart,
+    ort: Vec<Vector3>,
+    normal: Vec<Vector3>,
+    tangent: Vec<f32>,
+    uv: Vec<Vector2>,
+    folge: Vec<Vector2>,
+    farbe: Vec<Color>,
+    index: Vec<i32>,
+}
+impl Rohflaeche {
+    fn neu(art: Stoffart) -> Self {
+        Self { art, ort: vec![], normal: vec![], tangent: vec![], uv: vec![], folge: vec![], farbe: vec![], index: vec![] }
+    }
+}
+/// Hands the numbers to Godot, only in the main thread.
+pub fn einsetzen(flaechen: &[Rohflaeche], stoffe: &Stoffe) -> Gd<ArrayMesh> {
     let mut mesh = ArrayMesh::new_gd();
-    // Glass needs its own shader. Everything else shares one texture array.
-    for glas in [false, true] {
-        let mut ort = PackedVector3Array::new();
-        let mut normal = PackedVector3Array::new();
-        let mut tangent = PackedFloat32Array::new();
-        let mut uv = PackedVector2Array::new();
-        let mut folge = PackedVector2Array::new();
-        let mut farbe = PackedColorArray::new();
-        let mut index = PackedInt32Array::new();
-        for n in netze.iter().filter(|n| !n.index.is_empty() && (n.stoff == zimmerei::Stoff::Glas) == glas) {
-            let (schicht, kachel) = stoffe.schicht(n.stoff);
-            let start = ort.len() as i32;
-            ort.extend(n.ort.iter().map(|p| Vector3::new(p[0], p[1], p[2])));
-            normal.extend(n.normale.iter().map(|p| Vector3::new(p[0], p[1], p[2])));
-            tangent.extend_array(&tangenten(&n.ort, &n.normale, &n.uv, &n.index));
-            if glas {
-                glasdaten(n, &mut uv, &mut folge);
-            } else {
-                uv.extend(n.uv.iter().map(|u| Vector2::new(u[0], u[1]) * kachel));
-                if matches!(n.stoff, zimmerei::Stoff::Ziegel | zimmerei::Stoff::Schindel) {
-                    dachkanten(n, schicht, &mut folge);
-                } else {
-                    folge.extend(n.folge.iter().map(|&f| Vector2::new(f, schicht)));
-                }
-            }
-            farbe.extend(n.farbe.iter().map(|c| Color::from_rgba(c[0] / 3., c[1] / 3., c[2] / 3., c[3])));
-            // Godot sees the front where the corners run clockwise.
-            index.extend(n.index.chunks_exact(3).flat_map(|d| [start + d[0] as i32, start + d[2] as i32, start + d[1] as i32]));
-        }
-        if index.is_empty() {
-            continue;
-        }
+    for f in flaechen {
         let mut felder = VarArray::new();
         felder.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
-        for (k, v) in [
-            (ArrayType::VERTEX, ort.to_variant()),
-            (ArrayType::NORMAL, normal.to_variant()),
-            (ArrayType::TANGENT, tangent.to_variant()),
-            (ArrayType::TEX_UV, uv.to_variant()),
-            (ArrayType::TEX_UV2, folge.to_variant()),
-            (ArrayType::COLOR, farbe.to_variant()),
-            (ArrayType::INDEX, index.to_variant()),
-        ] {
-            felder.set(k.ord() as usize, &v);
+        let mut setze = |k: ArrayType, v: Variant| felder.set(k.ord() as usize, &v);
+        setze(ArrayType::VERTEX, PackedVector3Array::from(&f.ort[..]).to_variant());
+        if !f.normal.is_empty() {
+            setze(ArrayType::NORMAL, PackedVector3Array::from(&f.normal[..]).to_variant());
+            setze(ArrayType::TANGENT, PackedFloat32Array::from(&f.tangent[..]).to_variant());
+            setze(ArrayType::COLOR, PackedColorArray::from(&f.farbe[..]).to_variant());
         }
+        if !f.uv.is_empty() {
+            setze(ArrayType::TEX_UV, PackedVector2Array::from(&f.uv[..]).to_variant());
+        }
+        setze(ArrayType::TEX_UV2, PackedVector2Array::from(&f.folge[..]).to_variant());
+        setze(ArrayType::INDEX, PackedInt32Array::from(&f.index[..]).to_variant());
         mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &felder);
         let i = mesh.get_surface_count() - 1;
-        mesh.surface_set_material(i, if glas { &stoffe.glas } else { &stoffe.haus });
+        mesh.surface_set_material(i, match f.art {
+            Stoffart::Haus => &stoffe.haus,
+            Stoffart::Glas => &stoffe.glas,
+            Stoffart::Schein => &stoffe.schein,
+            Stoffart::Schatten => &stoffe.schatten,
+        });
     }
-    schein(&mut mesh, netze, stoffe);
     mesh
 }
+pub fn rohnetz(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
+    let mut aus = vec![];
+    // Glass needs its own shader. Everything else shares one texture array.
+    for glas in [false, true] {
+        let mut f = Rohflaeche::neu(if glas { Stoffart::Glas } else { Stoffart::Haus });
+        for n in netze.iter().filter(|n| !n.index.is_empty() && (n.stoff == zimmerei::Stoff::Glas) == glas) {
+            let (schicht, kachel) = schicht(n.stoff);
+            let start = f.ort.len() as i32;
+            f.ort.extend(n.ort.iter().map(|p| Vector3::from_array(*p)));
+            f.normal.extend(n.normale.iter().map(|p| Vector3::from_array(*p)));
+            f.tangent.extend(tangenten(&n.ort, &n.normale, &n.uv, &n.index));
+            if glas {
+                glasdaten(n, &mut f.uv, &mut f.folge);
+            } else {
+                f.uv.extend(n.uv.iter().map(|u| Vector2::new(u[0], u[1]) * kachel));
+                if matches!(n.stoff, zimmerei::Stoff::Ziegel | zimmerei::Stoff::Schindel) {
+                    dachkanten(n, schicht, &mut f.folge);
+                } else {
+                    f.folge.extend(n.folge.iter().map(|&f| Vector2::new(f, schicht)));
+                }
+            }
+            f.farbe.extend(n.farbe.iter().map(|c| Color::from_rgba(c[0] / 3., c[1] / 3., c[2] / 3., c[3])));
+            // Godot sees the front where the corners run clockwise.
+            f.index.extend(n.index.chunks_exact(3).flat_map(|d| [start + d[0] as i32, start + d[2] as i32, start + d[1] as i32]));
+        }
+        if !f.index.is_empty() {
+            aus.push(f);
+        }
+    }
+    aus.extend(schein(netze));
+    aus
+}
 // One surface shared by the glowing windows and lanterns of each building.
-fn schein(mesh: &mut ArrayMesh, netze: &[zimmerei::Netz], stoffe: &Stoffe) {
-    let mut ort = PackedVector3Array::new();
-    let mut uv = PackedVector2Array::new();
-    let mut folge = PackedVector2Array::new();
-    let mut index = PackedInt32Array::new();
+fn schein(netze: &[zimmerei::Netz]) -> Option<Rohflaeche> {
+    let mut f = Rohflaeche::neu(Stoffart::Schein);
     for s in netze.iter().filter(|n| n.stoff == zimmerei::Stoff::Glas).flat_map(glasflaechen) {
-        let start = ort.len() as i32;
+        let start = f.ort.len() as i32;
         let x = Vector3::UP.cross(s.aussen);
         let r = if s.laterne { 0.86 } else { 1.45 };
         let mitte = s.mitte + s.aussen * 0.14;
         for (u, v) in [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)] {
-            ort.push(mitte + (x * u + Vector3::UP * v) * r);
-            uv.push(Vector2::new(u, v));
-            folge.push(Vector2::new(s.folge, f32::from(s.laterne)));
+            f.ort.push(mitte + (x * u + Vector3::UP * v) * r);
+            f.uv.push(Vector2::new(u, v));
+            f.folge.push(Vector2::new(s.folge, f32::from(s.laterne)));
         }
-        index.extend([0, 2, 1, 0, 3, 2].map(|i| i + start));
+        f.index.extend([0, 2, 1, 0, 3, 2].map(|i| i + start));
     }
-    if index.is_empty() {
-        return;
-    }
-    let mut felder = VarArray::new();
-    felder.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
-    felder.set(ArrayType::VERTEX.ord() as usize, &ort.to_variant());
-    felder.set(ArrayType::TEX_UV.ord() as usize, &uv.to_variant());
-    felder.set(ArrayType::TEX_UV2.ord() as usize, &folge.to_variant());
-    felder.set(ArrayType::INDEX.ord() as usize, &index.to_variant());
-    mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &felder);
-    let i = mesh.get_surface_count() - 1;
-    mesh.surface_set_material(i, &stoffe.schein);
+    (!f.index.is_empty()).then_some(f)
 }
 // The silhouette only needs positions and build order, across all materials.
-pub fn schatten(netze: &[zimmerei::Netz], stoffe: &Stoffe) -> Gd<ArrayMesh> {
-    let mut mesh = ArrayMesh::new_gd();
-    let mut ort = PackedVector3Array::new();
-    let mut folge = PackedVector2Array::new();
-    let mut index = PackedInt32Array::new();
+pub fn rohschatten(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
+    let mut s = Rohflaeche::neu(Stoffart::Schatten);
     for n in netze.iter().filter(|n| !n.index.is_empty()) {
-        let start = ort.len() as i32;
-        ort.extend(n.ort.iter().map(|p| Vector3::new(p[0], p[1], p[2])));
+        let start = s.ort.len() as i32;
+        s.ort.extend(n.ort.iter().map(|p| Vector3::from_array(*p)));
         // Plants throw no shadow while they are gone. The same share as in haus.gdshader.
         let pflanze = |u: f32| if u >= 600. { (((u * 0.5 - 497.5) / 5.).floor() * 0.618 + 0.07).fract() } else { -1. };
-        folge.extend(n.folge.iter().zip(&n.uv).map(|(&f, uv)| Vector2::new(f, if n.stoff == zimmerei::Stoff::Tuch || n.stoff == zimmerei::Stoff::Pflanze { pflanze(uv[0]) } else { -1. })));
-        index.extend(n.index.chunks_exact(3).flat_map(|d| [start + d[0] as i32, start + d[2] as i32, start + d[1] as i32]));
+        s.folge.extend(n.folge.iter().zip(&n.uv).map(|(&f, uv)| Vector2::new(f, if n.stoff == zimmerei::Stoff::Tuch || n.stoff == zimmerei::Stoff::Pflanze { pflanze(uv[0]) } else { -1. })));
+        s.index.extend(n.index.chunks_exact(3).flat_map(|d| [start + d[0] as i32, start + d[2] as i32, start + d[1] as i32]));
         if n.stoff == zimmerei::Stoff::Glas {
-            index.extend(n.index.iter().map(|&i| start + i as i32));
+            s.index.extend(n.index.iter().map(|&i| start + i as i32));
         }
     }
-    if !index.is_empty() {
-        let mut felder = VarArray::new();
-        felder.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
-        felder.set(ArrayType::VERTEX.ord() as usize, &ort.to_variant());
-        felder.set(ArrayType::TEX_UV2.ord() as usize, &folge.to_variant());
-        felder.set(ArrayType::INDEX.ord() as usize, &index.to_variant());
-        mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &felder);
-        mesh.surface_set_material(0, &stoffe.schatten);
-    }
-    mesh
+    if s.index.is_empty() { vec![] } else { vec![s] }
 }
+/// The layers of the texture array, in this order.
+const LAGEN: [&str; 9] = ["balken", "brett", "putz", "bruchstein", "ziegel", "schindel", "tuch", "erde", "stroh"];
 pub struct Stoffe {
     schatten: Gd<ShaderMaterial>,
     haus: Gd<ShaderMaterial>,
     glas: Gd<ShaderMaterial>,
     schein: Gd<ShaderMaterial>,
-    schichten: HashMap<&'static str, f32>,
 }
 impl Stoffe {
     pub fn neu() -> Self {
-        let namen = ["balken", "brett", "putz", "bruchstein", "ziegel", "schindel", "tuch", "erde", "stroh"];
         let mut haus = ShaderMaterial::new_gd();
         haus.set_shader(&load::<Shader>("res://shader/haus.gdshader"));
         for (feld, ende) in [("bild", ""), ("bild_n", "_n"), ("bild_r", "_r")] {
-            let bilder = namen
+            let bilder = LAGEN
                 .iter()
                 .map(|n| {
                     let pfad = format!("res://stoffe/{n}{ende}.png");
@@ -249,7 +277,6 @@ impl Stoffe {
             assert_eq!(lagen.create_from_images(&bilder), godot::global::Error::OK, "{feld}");
             haus.set_shader_parameter(feld, &lagen.to_variant());
         }
-        let schichten = namen.into_iter().enumerate().map(|(i, n)| (n, i as f32)).collect();
         let mut glas = ShaderMaterial::new_gd();
         glas.set_shader(&load::<Shader>("res://shader/glas.gdshader"));
         let mut schein = ShaderMaterial::new_gd();
@@ -265,24 +292,24 @@ impl Stoffe {
         );
         let mut schatten = ShaderMaterial::new_gd();
         schatten.set_shader(&shader);
-        Self { haus, glas, schein, schatten, schichten }
+        Self { haus, glas, schein, schatten }
     }
-    fn schicht(&self, s: zimmerei::Stoff) -> (f32, f32) {
-        use zimmerei::Stoff::*;
-        let name = match s {
-            Balken => "balken",
-            Brett => "brett",
-            Putz => "putz",
-            Bruchstein => "bruchstein",
-            Ziegel => "ziegel",
-            Schindel => "schindel",
-            Stroh => "stroh",
-            Glas => return (0., 1.),
-            Tuch | Pflanze => "tuch",
-            Eisen | Erde => "erde",
-        };
-        (self.schichten[name], if matches!(s, Ziegel | Schindel) { 1. } else { 0.5 })
-    }
+}
+fn schicht(s: zimmerei::Stoff) -> (f32, f32) {
+    use zimmerei::Stoff::*;
+    let name = match s {
+        Balken => "balken",
+        Brett => "brett",
+        Putz => "putz",
+        Bruchstein => "bruchstein",
+        Ziegel => "ziegel",
+        Schindel => "schindel",
+        Stroh => "stroh",
+        Glas => return (0., 1.),
+        Tuch | Pflanze => "tuch",
+        Eisen | Erde => "erde",
+    };
+    (LAGEN.iter().position(|l| *l == name).unwrap() as f32, if matches!(s, Ziegel | Schindel) { 1. } else { 0.5 })
 }
 pub fn sicht<T: Inherits<GeometryInstance3D>>(k: &Gd<T>, von: f32, bis: f32) {
     let mut k = k.clone().upcast::<GeometryInstance3D>();

@@ -6,8 +6,11 @@ use crate::leute::{Haltung, Mensch, Rolle};
 use crate::welt::Was;
 use crate::{Ort, TAG, Vorrat, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
+use crate::weg::Karte;
 use std::collections::{HashMap, VecDeque};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
 /// What only a piece of fortification has.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -93,6 +96,14 @@ impl Bau {
     /// The stage that stands there now.
     pub fn steht_als(&self) -> u8 {
         self.wehr.as_ref().and_then(|w| w.steht).unwrap_or(self.stufe)
+    }
+    /// What stands taller than the walk: middle and radius of its round towers.
+    pub(crate) fn turmrund(&self) -> [Option<(Ort, f32)>; 2] {
+        match self.art {
+            Eckturm if self.haelt() => [Some((self.ort, 1.55)), None],
+            Tor if self.steht_als() > 0 => [Some((self.welt([-2.3, 0.33]), 0.95)), Some((self.welt([2.3, 0.33]), 0.95))],
+            _ => [None; 2],
+        }
     }
     /// One can walk on top of it from end to end.
     pub fn gangbar(&self) -> bool {
@@ -895,7 +906,8 @@ impl Welt {
             neu = true;
         }
         if neu {
-            let alt = std::mem::take(&mut self.karte);
+            let mut alt = std::mem::take(&mut self.karte);
+            alt.beet = self.beete();
             self.karte = crate::weg::Karte::neu(&self.land, &self.waende(), alt);
         }
     }
@@ -1130,6 +1142,12 @@ impl Welt {
         let auf = |b: &&Bau| b.art != Eckturm && b.gangbar();
         self.bauten.iter().filter(auf).filter_map(|b| b.wehr.as_ref().map(|w| (zur_strecke(p, w.a, w.b).0, b.id))).filter(|x| x.0 < 2.).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
     }
+    /// Off the ladder one steps onto the middle of the boards.
+    pub(crate) fn vom_gelaender(&self, a: &Aufgang) -> Ort {
+        let Some(m) = self.bau(a.mauer) else { return a.oben };
+        let (s, c) = m.dreh.sin_cos();
+        m.welt([(a.oben[0] - m.ort[0]) * c - (a.oben[1] - m.ort[1]) * s, GANG_Z])
+    }
     /// Climbing down: along the boards to the nearest ladder and down it.
     pub(crate) fn hinab(&self, ort: Ort) -> Option<Vec<crate::leute::Tun>> {
         use crate::leute::Tun;
@@ -1161,8 +1179,52 @@ impl Welt {
         false
     }
     /// A map on which gates are walls: that is how robbers see it.
-    pub(crate) fn raeuberkarte(&self) -> Option<crate::weg::Karte> {
-        self.bauten.iter().any(|b| b.art == Tor && b.haelt()).then(|| self.karte.ohne(&self.waende_mit(true)))
+    pub(crate) fn raeuberkarte(&self) -> Option<Arc<Karte>> {
+        if !self.bauten.iter().any(|b| b.art == Tor && b.haelt()) {
+            return None;
+        }
+        let neu = || Arc::new(self.karte.ohne(&self.waende_mit(true)));
+        let (wie, k) = self.raub.get_or_init(|| (self.waende_wie(), neu()));
+        Some(if *wie == self.waende_wie() { k.clone() } else { neu() })
+    }
+    /// A number for everything the walls on the map follow from.
+    pub(crate) fn waende_wie(&self) -> u64 {
+        // Good enough for telling apart, and quick.
+        struct Mische(u64);
+        impl Hasher for Mische {
+            fn write(&mut self, b: &[u8]) {
+                b.iter().for_each(|&b| self.write_u64(b as u64));
+            }
+            fn write_u8(&mut self, x: u8) {
+                self.write_u64(x as u64);
+            }
+            fn write_u32(&mut self, x: u32) {
+                self.write_u64(x as u64);
+            }
+            fn write_u64(&mut self, x: u64) {
+                self.0 = (self.0 ^ x).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+                self.0 ^= self.0 >> 29;
+            }
+            fn write_usize(&mut self, x: usize) {
+                self.write_u64(x as u64);
+            }
+            fn finish(&self) -> u64 {
+                self.0
+            }
+        }
+        let mut h = Mische(1);
+        let bits = |o: Ort| o.map(f32::to_bits);
+        (self.karte.stand, self.land.gestalt, self.land.belegt, self.bauten.len()).hash(&mut h);
+        for b in &self.bauten {
+            (b.id, b.art, bits(b.ort), b.dreh.to_bits(), b.saat, b.stufe, b.abriss, b.fortschritt >= 1., b.fortschritt > 0.07, b.zug.len()).hash(&mut h);
+            if let Some(w) = &b.wehr {
+                (bits(w.a), bits(w.b), w.pforte, w.bruch, w.steht).hash(&mut h);
+            }
+        }
+        for (o, w, m) in &self.gestelle {
+            (bits(*o), w.to_bits(), bits(*m)).hash(&mut h);
+        }
+        h.finish()
     }
 }
 impl Wehr {

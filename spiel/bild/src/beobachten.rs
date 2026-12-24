@@ -1,0 +1,208 @@
+//! A camera that walks along with somebody and lays what it sees out on sheets, and a ruler for feet and hands.
+use crate::leute::Leute;
+use godot::classes::image::{Format, Interpolation};
+use godot::classes::*;
+use godot::prelude::*;
+use regeln::leute::Haltung;
+use regeln::{Ort, Welt};
+use std::collections::HashMap;
+
+const SPALTEN: i32 = 6;
+const ZEILEN: i32 = 5;
+const FELD: Vector2i = Vector2i::new(320, 300);
+
+/// Feet and hands of one figure in one picture.
+pub struct Glieder {
+    pub zehen: [Vector3; 2],
+    /// Seen from the body.
+    pub haende: [Vector3; 2],
+    pub ort: Vector3,
+    pub clip: String,
+    /// Close enough for an eye to follow the feet.
+    pub nah: bool,
+}
+#[derive(Default)]
+struct Mess {
+    alt: Option<Glieder>,
+    /// Where the toes came down, and for how many pictures they have been there.
+    steht: [Option<(Vector3, u32)>; 2],
+    /// Turn and speed when the foot came down, and how much they strayed since.
+    gang: [(f32, f32, f32); 2],
+    /// Heights and places of the toe while it is down.
+    tritt: [Vec<(Vector3, Vector3)>; 2],
+    tief: [f32; 2],
+    clip_seit: f32,
+}
+#[derive(Default)]
+pub struct Beobachter {
+    pub id: u32,
+    pub noch: f32,
+    alle: f32,
+    rest: f32,
+    zeit: f32,
+    aus: String,
+    bogen: Option<Gd<Image>>,
+    n: i32,
+    blatt: i32,
+    gezeichnet: bool,
+    mess: HashMap<u32, Mess>,
+    rutscht: Vec<(f32, String)>,
+    /// Straight ahead: how far the foot went with the body, and how far the body.
+    mit: HashMap<String, [f32; 2]>,
+    ruckt: Vec<String>,
+    haltung: String,
+}
+impl Beobachter {
+    pub fn neu(id: u32, noch: f32, alle: f32, aus: String) -> Self {
+        Self { id, noch, alle: alle.max(0.05), aus, ..Default::default() }
+    }
+    /// Before anything moves: the figures stand as they were drawn.
+    pub fn messen(&mut self, welt: &Welt, leute: &Leute, dt: f32) {
+        for m in &welt.leute {
+            let e = self.mess.entry(m.id).or_insert(Mess { tief: [0.06; 2], clip_seit: 9., ..Default::default() });
+            let Some(g) = leute.glieder(m.id).filter(|_| m.tot.is_none()) else {
+                (e.alt, e.steht) = (None, [None; 2]);
+                continue;
+            };
+            let geht = g.nah && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.tempo > 0.2;
+            for k in 0..2 {
+                let hoch = g.zehen[k].y - g.ort.y;
+                if geht {
+                    e.tief[k] = hoch.clamp(-0.05, e.tief[k] + 0.01 * dt);
+                }
+                let am_boden = geht && hoch < e.tief[k] + 0.014;
+                e.steht[k] = match (e.steht[k], am_boden) {
+                    (None, true) => {
+                        e.gang[k] = (m.blick, m.tempo, 0.);
+                        e.tritt[k] = vec![(g.zehen[k], g.ort)];
+                        Some((g.zehen[k], 1))
+                    }
+                    (Some((von, n)), true) => {
+                        let (b, t, x) = e.gang[k];
+                        e.gang[k].2 = x.max((m.blick - b).abs() / 0.04).max((m.tempo / t.max(0.1) - 1.).abs() / 0.04);
+                        e.tritt[k].push((g.zehen[k], g.ort));
+                        Some((von, n + 1))
+                    }
+                    (Some(_), false) if e.tritt[k].len() > 6 && geht => {
+                        // Setting down and rolling off are no slipping: a thirtieth of a second at either end.
+                        let v = &e.tritt[k][2..e.tritt[k].len() - 2];
+                        let ((von, da), (alt, leib)) = (v[0], v[v.len() - 1]);
+                        let wie = if e.gang[k].2 < 1. { " geradeaus" } else { "" };
+                        if e.gang[k].2 < 1. {
+                            let (s, c) = m.blick.sin_cos();
+                            let vor = |a: Vector3, b: Vector3| (a.x - b.x) * s + (a.z - b.z) * c;
+                            let x = self.mit.entry(g.clip.clone()).or_default();
+                            *x = [x[0] + vor(alt, von), x[1] + vor(leib, da)];
+                        }
+                        self.rutscht.push(((alt.x - von.x).hypot(alt.z - von.z), format!("{}{wie}", g.clip)));
+                        None
+                    }
+                    _ => None,
+                };
+            }
+            if let Some(a) = &e.alt {
+                let weit = (g.ort - a.ort).length();
+                if weit > 4.2 * dt + 0.1 {
+                    self.ruckt.push(format!("Ort {weit:.2} m, {} {} {:.2?}", m.name, g.clip, m.ort));
+                }
+                e.clip_seit = if g.clip == a.clip { e.clip_seit + dt } else { 0. };
+                let hand = (0..2).map(|k| (g.haende[k] - a.haende[k]).length()).fold(0., f32::max) / dt;
+                if hand > 9. && e.clip_seit < 0.6 {
+                    self.ruckt.push(format!("Hand {hand:.0} m/s, {} -> {}, {} {:?}", a.clip, g.clip, m.name, m.ort));
+                }
+            }
+            e.alt = Some(g);
+        }
+    }
+    /// After the picture. True if it is over.
+    pub fn knipsen(&mut self, welt: &Welt, sicht: &Gd<Viewport>, dt: f32) -> bool {
+        self.zeit += dt;
+        self.rest -= dt;
+        self.noch -= dt;
+        let Some(m) = welt.wer(self.id).filter(|_| self.noch > 0.) else {
+            RenderingServer::singleton().set_render_loop_enabled(true);
+            self.ablegen();
+            self.bericht();
+            return true;
+        };
+        let jetzt = format!("{:?} {:?} {:?}", m.haltung, m.traegt, m.plan.front());
+        if self.haltung != jetzt {
+            godot_print!("SPUR seh {:5.1} s, Bogen {} Feld {}: {jetzt}", self.zeit, self.blatt, self.n + 1);
+            self.haltung = jetzt;
+        }
+        // Only the picture that is kept gets drawn: the one after this step, taken before the next.
+        let mut rs = RenderingServer::singleton();
+        if !self.gezeichnet {
+            self.gezeichnet = self.rest <= dt;
+            rs.set_render_loop_enabled(self.gezeichnet);
+            return false;
+        }
+        self.gezeichnet = false;
+        rs.set_render_loop_enabled(false);
+        self.rest += self.alle;
+        let Some(mut b) = sicht.get_texture().and_then(|t| t.get_image()) else { return false };
+        b.convert(Format::RGB8);
+        // As high as five metres at a distance of eight.
+        let (w, h) = (b.get_width(), b.get_height());
+        let hoch = h * 7 / 12;
+        let breit = hoch * FELD.x / FELD.y;
+        let Some(mut b) = b.get_region(Rect2i::new(Vector2i::new((w - breit) / 2, (h - hoch) / 2 - h / 40), Vector2i::new(breit, hoch))) else { return false };
+        b.resize_ex(FELD.x, FELD.y).interpolation(Interpolation::LANCZOS).done();
+        let bogen = self.bogen.get_or_insert_with(|| Image::create_empty(SPALTEN * (FELD.x + 2), ZEILEN * (FELD.y + 2), false, Format::RGB8).unwrap());
+        let platz = Vector2i::new(self.n % SPALTEN * (FELD.x + 2), self.n / SPALTEN * (FELD.y + 2));
+        bogen.blit_rect(&b, Rect2i::new(Vector2i::ZERO, FELD), platz);
+        self.n += 1;
+        if self.n == SPALTEN * ZEILEN {
+            self.ablegen();
+        }
+        false
+    }
+    fn ablegen(&mut self) {
+        if let Some(b) = self.bogen.take() {
+            b.save_png(&format!("{}-{}.png", self.aus, self.blatt));
+        }
+        (self.n, self.blatt) = (0, self.blatt + 1);
+    }
+    fn bericht(&mut self) {
+        let mut je: HashMap<&str, Vec<f32>> = HashMap::new();
+        for (w, c) in &self.rutscht {
+            je.entry(c).or_default().push(*w * 100.);
+        }
+        let mut je: Vec<_> = je.into_iter().collect();
+        je.sort_by_key(|x| std::cmp::Reverse(x.1.len()));
+        for (c, mut v) in je {
+            v.sort_by(f32::total_cmp);
+            godot_print!("SPUR rutscht {c}: {} Tritte, Mitte {:.1} cm, 95 von 100 unter {:.1} cm", v.len(), v[v.len() / 2], v[v.len() * 95 / 100]);
+        }
+        for (c, [fuss, leib]) in &self.mit {
+            godot_print!("SPUR mit dem Leib {c}: Fuß {fuss:.2} m auf {leib:.2} m, {:+.1} %", fuss / leib * 100.);
+        }
+        godot_print!("SPUR ruckt {} Mal", self.ruckt.len());
+        for r in self.ruckt.iter().take(40) {
+            godot_print!("SPUR   {r}");
+        }
+    }
+}
+/// How much stands between a camera that looks from there and this spot.
+pub fn stoert(welt: &Welt, dach: impl Fn(Ort) -> f32, o: Ort, dreh: f32, weit: f32, neig: f32) -> f32 {
+    let mut wert = 0.;
+    for k in 1..=(weit * 2.) as i32 {
+        let l = k as f32 * 0.5;
+        let p = [o[0] + dreh.sin() * neig.cos() * l, o[1] + dreh.cos() * neig.cos() * l];
+        let hoch = 1. + neig.sin() * l;
+        let eigen = welt.bauten.iter().any(|h| h.drin(p, 0.4) && h.drin(o, 0.));
+        let mauer = welt.bauten.iter().any(|h| h.art.reihe() && h.drin(p, 0.5) && hoch < 3.2);
+        if mauer || dach(p) > welt.land.y(o) + hoch - 0.5 {
+            wert += if eigen && !mauer { 20. } else { 50. };
+        }
+        // Under an awning one looks from the front or the back.
+        wert += welt.staende.iter().filter(|x| x.da && hoch < 3.4 && regeln::abstand(x.platz, p) < 1.7 && (l > 1.8 || regeln::abstand(x.platz, o) > 1.7)).count() as f32 * 12.;
+        wert += welt.land.baeume.iter().filter(|x| x.gefaellt.is_none() && regeln::abstand(x.ort, p) < 1.5).count() as f32;
+    }
+    wert
+}
+/// The turn of the camera with the clearest sight, as close to the wanted one as can be.
+pub fn freie_seite(welt: &Welt, dach: impl Fn(Ort) -> f32, o: Ort, dreh: f32, weit: f32, neig: f32) -> f32 {
+    let wege = (0..=18).flat_map(|k| [k as f32 * 0.17, k as f32 * -0.17]);
+    dreh + wege.map(|w| (stoert(welt, &dach, o, dreh + w, weit, neig) + w.abs() * 2., w)).min_by(|a, b| a.0.total_cmp(&b.0)).map_or(0., |w| w.1)
+}

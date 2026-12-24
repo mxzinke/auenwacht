@@ -51,6 +51,7 @@ impl Welt {
                 if self.frei_fuer(m.id, a.fuss) {
                     p.push_back(Tun::Schau(a.oben));
                     p.push_back(Tun::Steig(a.oben, true));
+                    p.push_back(Tun::Gang(self.vom_gelaender(a)));
                 } else {
                     p.push_back(tu(Haltung::Stehen, 0.8));
                 }
@@ -82,6 +83,7 @@ impl Welt {
                 p.push_back(Tun::Geh(a.fuss));
                 p.push_back(Tun::Schau(a.oben));
                 p.push_back(Tun::Steig(a.oben, true));
+                p.push_back(Tun::Gang(self.vom_gelaender(a)));
                 return true;
             }
         }
@@ -129,6 +131,8 @@ impl Welt {
             if let Some(f) = self.draussen().min_by(nah).map(|x| x.ort) {
                 // Not two on one spot: the second takes the piece beside it.
                 let mut stuecke: Vec<_> = self.gangweite(hier).into_iter().filter_map(|(i, _)| self.bau(i)).filter(|b| b.art == Mauer).map(|b| (abstand(b.ort, f), b.id, b.welt([0., GANG_Z]))).collect();
+                // A little further off is better than behind the tower of the gate.
+                stuecke.iter_mut().filter(|s| !self.sicht_von(s.2, f, true)).for_each(|s| s.0 += 60.);
                 stuecke.sort_by(|a, b| a.0.total_cmp(&b.0));
                 let ziel = stuecke.into_iter().find(|s| !self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.hoch > 0. && (abstand(x.ort, s.2) < 1. || x.plan.iter().any(|t| matches!(t, Tun::Gang(z) if abstand(*z, s.2) < 1.)))));
                 if let Some((_, id, ort)) = ziel.filter(|s| abstand(s.2, m.ort) > 1.) {

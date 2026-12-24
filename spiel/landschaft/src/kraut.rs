@@ -19,9 +19,17 @@ struct Gruppe {
     anzeigen: Gd<MultiMesh>,
     daten: PackedFloat32Array,
 }
+/// What grows on and around one plot.
+struct Beet {
+    flaeche: Flaeche,
+    knoten: Gd<Node3D>,
+    gruppen: Vec<Gruppe>,
+}
 pub struct Kraut {
     gruppen: Vec<Gruppe>,
-    feldbeginn: usize,
+    beete: Vec<Beet>,
+    /// Plots that still wait to be planted, a few in every picture.
+    offen: Vec<Flaeche>,
     feld: Gd<Node3D>,
     buendel: Vec<Gd<ArrayMesh>>,
 }
@@ -287,7 +295,7 @@ impl Kraut {
                     } else if wurf < 0.46 * blume {
                         (sorte(p), z.zwischen(0.62, 1.12))
                     } else if wurf < 0.46 * blume + 0.40 * hoch {
-                        (if insel > 0.70 { RISPEN } else { GRAS }, z.zwischen(0.60, 1.15))
+                        if insel > 0.78 { (RISPEN, z.zwischen(0.50, 0.85)) } else { (GRAS, z.zwischen(0.60, 1.15)) }
                     } else if wurf > 0.965 - 0.05 * insel {
                         // Daisies and tufts on the green, wherever nobody walks.
                         (if insel > 0.56 { sorte(p) } else { GRAS }, z.zwischen(0.38, 0.72))
@@ -372,10 +380,10 @@ impl Kraut {
             pflanze(&mut gruppen, eltern, &buendel[STEIN], mitte, &brocken, 105.);
         }
         boden.flaechen(&[], &[]);
-        Self { feld, buendel, feldbeginn: gruppen.len(), gruppen }
+        Self { feld, buendel, beete: vec![], offen: vec![], gruppen }
     }
     pub fn ebnen(&mut self, land: &Land, a: &crate::boden::Aenderung) {
-        for g in &mut self.gruppen {
+        for g in self.gruppen.iter_mut().chain(self.beete.iter_mut().flat_map(|b| &mut b.gruppen)) {
             if a.kacheln & g.kacheln == 0 {
                 continue;
             }
@@ -396,72 +404,104 @@ impl Kraut {
             }
         }
     }
-    pub fn felder(&mut self, land: &Land, liste: &[Flaeche]) {
-        self.gruppen.truncate(self.feldbeginn);
-        for mut k in self.feld.get_children().iter_shared() {
-            k.queue_free();
-        }
+    /// These plots there shall be. What stays as it is keeps its plants.
+    pub fn felder(&mut self, liste: &[Flaeche]) {
+        let mut da = vec![false; self.beete.len()];
+        self.offen.clear();
         for f in liste {
-            let (s, c) = f.dreh.sin_cos();
-            if matches!(f.art, Belag::Hof | Belag::Weide | Belag::Markt | Belag::Beet { .. } | Belag::Acker { .. }) {
-                let mut z = Zufall(0x43f81ef8 + f.ort[0].to_bits() as u64);
-                let mut rand: [Vec<Transform3D>; 3] = Default::default();
-                let [x, v] = f.mass.map(|m| m * 0.5);
-                for seite in [-1., 1.] {
-                    for quer in [true, false] {
-                        let (l, b) = if quer { (x, v) } else { (v, x) };
-                        let mut u = -l;
-                        while u < l {
-                            let a = seite * (b + z.zwischen(0.27, 0.91));
-                            let (i, j) = if quer { (u, a) } else { (a, u) };
-                            let p = ort(land, [f.ort[0] + i * c + j * s, f.ort[1] + j * c - i * s]);
-                            let k = z.zwischen(0.34, 0.78);
-                            let gruppe = if z.zahl() < 0.82 { 0 } else { 1 + z.unter(2) };
-                            rand[gruppe].push(halm(p, z.zahl() * std::f32::consts::TAU, k, k));
-                            u += z.zwischen(0.23, 0.69);
-                        }
+            match self.beete.iter().enumerate().position(|(i, b)| !da[i] && b.flaeche == *f) {
+                Some(i) => da[i] = true,
+                None => self.offen.push(*f),
+            }
+        }
+        let mut da = da.into_iter();
+        let offen = &self.offen;
+        self.beete.retain_mut(|b| {
+            // The old crop stands until the new one is there.
+            let bleibt = da.next().unwrap() || offen.iter().any(|f| b.flaeche.wo(f));
+            if !bleibt {
+                b.knoten.queue_free();
+            }
+            bleibt
+        });
+    }
+    /// Plants some of the waiting plots, at the start all of them.
+    pub fn weiter(&mut self, land: &Land) {
+        let mut frei = if self.beete.is_empty() { usize::MAX } else { 700 };
+        while frei > 0 && !self.offen.is_empty() {
+            let f = self.offen.remove(0);
+            let mut knoten = Node3D::new_alloc();
+            self.feld.add_child(&knoten);
+            let mut gruppen = vec![];
+            self.bepflanze(land, &f, &mut knoten, &mut gruppen);
+            let zahl: usize = gruppen.iter().map(|g| g.daten.len() / 12).sum();
+            if let Some(i) = self.beete.iter().position(|b| b.flaeche != f && b.flaeche.wo(&f)) {
+                self.beete.swap_remove(i).knoten.queue_free();
+            }
+            self.beete.push(Beet { flaeche: f, knoten, gruppen });
+            frei = frei.saturating_sub(zahl.max(1));
+        }
+    }
+    fn bepflanze(&self, land: &Land, f: &Flaeche, feld: &mut Gd<Node3D>, gruppen: &mut Vec<Gruppe>) {
+        let (s, c) = f.dreh.sin_cos();
+        if matches!(f.art, Belag::Hof | Belag::Weide | Belag::Markt | Belag::Beet { .. } | Belag::Acker { .. }) {
+            let mut z = Zufall(0x43f81ef8 + f.ort[0].to_bits() as u64);
+            let mut rand: [Vec<Transform3D>; 3] = Default::default();
+            let [x, v] = f.mass.map(|m| m * 0.5);
+            for seite in [-1., 1.] {
+                for quer in [true, false] {
+                    let (l, b) = if quer { (x, v) } else { (v, x) };
+                    let mut u = -l;
+                    while u < l {
+                        let a = seite * (b + z.zwischen(0.27, 0.91));
+                        let (i, j) = if quer { (u, a) } else { (a, u) };
+                        let p = ort(land, [f.ort[0] + i * c + j * s, f.ort[1] + j * c - i * s]);
+                        let k = z.zwischen(0.34, 0.78);
+                        let gruppe = if z.zahl() < 0.82 { 0 } else { 1 + z.unter(2) };
+                        rand[gruppe].push(halm(p, z.zahl() * std::f32::consts::TAU, k, k));
+                        u += z.zwischen(0.23, 0.69);
                     }
                 }
-                for (j, a) in [GRAS, WEISS, GELB].into_iter().enumerate() {
-                    pflanze(&mut self.gruppen, &mut self.feld, &self.buendel[a], ort(land, f.ort), &rand[j], 70.);
-                }
             }
-            let (art, wuchs, schritt) = match f.art {
-                Belag::Acker { wuchs, reif } => (if reif { KORN } else { JUNGKORN }, wuchs, 0.36),
-                Belag::Beet { wuchs } => (KOHL, wuchs, 0.58),
-                Belag::Weide => (GRAS, 0.67, 1.24),
-                _ => continue,
-            };
-            if wuchs <= 0.01 {
-                continue;
+            for (j, a) in [GRAS, WEISS, GELB].into_iter().enumerate() {
+                pflanze(gruppen, feld, &self.buendel[a], ort(land, f.ort), &rand[j], 70.);
             }
-            let mut orte = vec![];
-            let mut z = Zufall(0xfeba30143172);
-            let [x, v] = f.mass.map(|m| m * 0.5 - 0.25);
-            if matches!(f.art, Belag::Weide) {
-                for _ in 0..(x * v * 1.6) as usize {
-                    let (a, b) = (z.zwischen(-x, x), z.zwischen(-v, v));
-                    let p = ort(land, [f.ort[0] + a * c + b * s, f.ort[1] + b * c - a * s]);
-                    let k = z.zwischen(0.30, 0.62);
-                    orte.push(halm(p, z.zahl() * 6.28, k, k));
-                }
-                pflanze(&mut self.gruppen, &mut self.feld, &self.buendel[art], ort(land, f.ort), &orte, 114.);
-                continue;
-            }
-            // Beds keep clear rows, corn closes to one field.
-            let weit = if art == KOHL { 0.65 } else { 0.47 };
-            let reihen = (x / weit).floor() as i32;
-            for i in -reihen..=reihen {
-                let mut b = -v;
-                while b < v {
-                    let a = i as f32 * weit + if art == KOHL { z.zwischen(-0.04, 0.04) } else { z.zwischen(-0.12, 0.12) };
-                    let p = ort(land, [f.ort[0] + a * c + b * s, f.ort[1] + b * c - a * s]);
-                    let k = z.zwischen(0.8, 1.19) * (0.12 + wuchs * 0.88);
-                    orte.push(halm(p, z.zahl() * std::f32::consts::TAU, if art == KOHL { k } else { 1. }, k));
-                    b += schritt;
-                }
-            }
-            pflanze(&mut self.gruppen, &mut self.feld, &self.buendel[art], ort(land, f.ort), &orte, 114.);
         }
+        let (art, wuchs, schritt) = match f.art {
+            Belag::Acker { wuchs, reif } => (if reif { KORN } else { JUNGKORN }, wuchs, 0.36),
+            Belag::Beet { wuchs } => (KOHL, wuchs, 0.58),
+            Belag::Weide => (GRAS, 0.67, 1.24),
+            _ => return,
+        };
+        if wuchs <= 0.01 {
+            return;
+        }
+        let mut orte = vec![];
+        let mut z = Zufall(0xfeba30143172);
+        let [x, v] = f.mass.map(|m| m * 0.5 - 0.25);
+        if matches!(f.art, Belag::Weide) {
+            for _ in 0..(x * v * 1.6) as usize {
+                let (a, b) = (z.zwischen(-x, x), z.zwischen(-v, v));
+                let p = ort(land, [f.ort[0] + a * c + b * s, f.ort[1] + b * c - a * s]);
+                let k = z.zwischen(0.30, 0.62);
+                orte.push(halm(p, z.zahl() * 6.28, k, k));
+            }
+            pflanze(gruppen, feld, &self.buendel[art], ort(land, f.ort), &orte, 114.);
+            return;
+        }
+        // Beds keep clear rows, corn closes to one field.
+        let weit = if art == KOHL { 0.65 } else { 0.47 };
+        let reihen = (x / weit).floor() as i32;
+        for i in -reihen..=reihen {
+            let mut b = -v;
+            while b < v {
+                let a = i as f32 * weit + if art == KOHL { z.zwischen(-0.04, 0.04) } else { z.zwischen(-0.12, 0.12) };
+                let p = ort(land, [f.ort[0] + a * c + b * s, f.ort[1] + b * c - a * s]);
+                let k = z.zwischen(0.8, 1.19) * (0.12 + wuchs * 0.88);
+                orte.push(halm(p, z.zahl() * std::f32::consts::TAU, if art == KOHL { k } else { 1. }, k));
+                b += schritt;
+            }
+        }
+        pflanze(gruppen, feld, &self.buendel[art], ort(land, f.ort), &orte, 114.);
     }
 }

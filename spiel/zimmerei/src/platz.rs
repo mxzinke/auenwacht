@@ -304,7 +304,7 @@ fn ruhebank(w: &mut Werk) {
 pub fn zuber(w: &mut Werk, p: V) {
     w.kranz(0.9, Brett, HOLZ * 0.85, p, &[(0.27, -0.02), (0.33, 0.4), (0.28, 0.4), (0.27, 0.34), (0., 0.34)], if w.nah { 14 } else { 5 });
     if !w.nah {
-        w.pflanze(0, |w| w.kranz(0.99, Pflanze, GRUEN * 1.4, p, &[(0.3, 0.36), (0.26, 0.56), (0., 0.66)], 5));
+        w.pflanze(0, |w| w.kranz(0.99, Pflanze, GRUEN * 1.4, p, &[(0.34, 0.36), (0.345, 0.55), (0., 0.7)], 6));
         return;
     }
     for y in [0.07, 0.29] {

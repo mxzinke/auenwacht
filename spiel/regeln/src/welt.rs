@@ -290,6 +290,9 @@ pub struct Welt {
     pub(crate) verkehr: crate::platz::Verkehr,
     #[serde(skip)]
     pub(crate) gelaende_neu: bool,
+    /// The map as robbers see it, as long as no wall changes.
+    #[serde(skip)]
+    pub(crate) raub: std::sync::OnceLock<(u64, std::sync::Arc<Karte>)>,
     #[serde(skip, default)]
     pub(crate) baenke: Option<Vec<(Ort, crate::hof::Stueck)>>,
     #[serde(skip, default)]
@@ -527,6 +530,7 @@ impl Welt {
             karte: Karte::default(),
             verkehr: Default::default(),
             gelaende_neu: true,
+            raub: Default::default(),
             waende_neu: true,
             gestelle: vec![],
             nass: 0.,
@@ -598,9 +602,9 @@ impl Welt {
         self.land.baeume.retain(|b| !bauten.iter().any(|h| h.drin(b.ort, 2.5)));
         self.bauten = bauten;
     }
-    /// No stump and no tree in a finished house or on the square.
+    /// No stump and no tree in a finished house or on the square, and none so close to it that stalls and wagons stand under the firs.
     pub(crate) fn stuempfe_weg(&mut self) {
-        let weg: Vec<bool> = self.land.baeume.iter().map(|b| self.bauten.iter().any(|h| h.fertig() && !h.art.burgteil() && h.drin(b.ort, 0.6))).collect();
+        let weg: Vec<bool> = self.land.baeume.iter().map(|b| self.bauten.iter().any(|h| h.fertig() && !h.art.burgteil() && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }))).collect();
         if !weg.contains(&true) {
             return;
         }
@@ -638,6 +642,7 @@ impl Welt {
             let plan = self.leute[i].plan.clone();
             self.merke(&plan, 1);
         }
+        self.stuempfe_weg();
         self.land.baeche();
         self.land.strassen_nachtragen();
         self.karte_pruefen();
@@ -904,7 +909,10 @@ impl Welt {
             let mitte = von.unwrap_or(vor);
             let ort = [mitte[0] + r * um.sin(), mitte[1] + r * um.cos()];
             let gesicht = self.zufall.unter(64) as u8;
-            self.mensch(vorname, wer, id, Rolle::Dorf, ort, gesicht);
+            let neu = self.mensch(vorname, wer, id, Rolle::Dorf, ort, gesicht);
+            if let Some(m) = self.leute.last_mut().filter(|m| von.is_some() && m.id == neu) {
+                m.buendel = true;
+            }
         }
         id
     }
@@ -946,12 +954,17 @@ impl Welt {
                         self.raeume_bau(self.bauten[i].id);
                     }
                 }
-                let alt = std::mem::take(&mut self.karte);
+                let mut alt = std::mem::take(&mut self.karte);
+                alt.beet = self.beete();
                 self.karte = Karte::neu(&self.land, &self.waende(), alt);
                 self.ring_pruefen();
             } else {
                 self.karte.auffrischen(&self.land);
             }
+        }
+        // Whoever asks looks whether it still fits; here it only makes room for a new one.
+        if self.raub.get().is_some_and(|r| self.banden.is_empty() || (self.zeit * 10.).round() as u64 % 10 == 0 && r.0 != self.waende_wie()) {
+            self.raub.take();
         }
     }
     /// A tenth of a second.
@@ -991,6 +1004,16 @@ impl Welt {
                     }
                     Some(Tun::Bis(h, bis)) => *h == m.haltung && !crate::leute::ausgeschlafen(stunde, *bis),
                     Some(Tun::Tu(h, bis, Wirkung::Nichts)) => *h == m.haltung && m.seit + SCHRITT < *bis,
+                    // Work that has begun and only takes its time.
+                    Some(Tun::Tu(h, bis, w)) if *h == m.haltung && m.seit > 0. && m.seit + SCHRITT < *bis && *h != Haltung::Kaufen => match w.dauert(m.arbeit) {
+                        Some(bank) => {
+                            if let Some(b) = bank.and_then(|id| self.bauten.iter_mut().find(|b| b.id == id)) {
+                                b.ruhe = 0.;
+                            }
+                            true
+                        }
+                        None => false,
+                    },
                     _ => false,
                 };
                 if wartet {
@@ -1003,6 +1026,7 @@ impl Welt {
             self.mensch_schritt(&mut m, SCHRITT);
             self.leute[i] = m;
         }
+        self.zuege_ziehen(SCHRITT);
         self.kampf_schritt(SCHRITT);
         self.tragen_schritt();
         if (self.zeit * 10.).round() as u64 % 4 == 0 {

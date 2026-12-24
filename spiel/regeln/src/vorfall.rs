@@ -725,7 +725,7 @@ impl Welt {
     /// The nearest spot with room around it, away from walls and eaves.
     fn im_freien(&self, um: Ort, luft: f32) -> Ort {
         let ort = |k: i32| [um[0] + (k as f32).sqrt() * 0.9 * (k as f32 * 2.4).sin(), um[1] + (k as f32).sqrt() * 0.9 * (k as f32 * 2.4).cos()];
-        (0..160).map(ort).find(|&p| self.karte.frei(p) && self.bauten.iter().all(|b| !b.drin(p, luft)) && self.land.baeume.iter().all(|b| abstand(b.ort, p) > 2.3)).unwrap_or(um)
+        (0..160).map(ort).find(|&p| self.karte.gut(p) && self.bauten.iter().all(|b| !b.drin(p, luft)) && self.land.baeume.iter().all(|b| abstand(b.ort, p) > 2.3)).unwrap_or(um)
     }
     /// The free spot to talk to somebody at this place, on the side one comes from.
     fn gegenueber(&self, ort: Ort, von: Ort) -> Ort {
@@ -739,7 +739,7 @@ impl Welt {
     pub(crate) fn daneben_stehen(&self, ort: Ort) -> Ort {
         (0..8)
             .map(|k| [ort[0] + 1.2 * (k as f32 * 0.785).sin(), ort[1] + 1.2 * (k as f32 * 0.785).cos()])
-            .find(|&p| self.karte.frei(p) && self.leute.iter().all(|m| m.drin.is_some() || abstand(m.ort, p) > 0.6))
+            .find(|&p| self.karte.gut(p) && self.leute.iter().all(|m| m.drin.is_some() || abstand(m.ort, p) > 0.6))
             .unwrap_or([ort[0] + 1., ort[1]])
     }
     /// A helper has reached the one it is about.

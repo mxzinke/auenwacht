@@ -39,7 +39,7 @@ fn kanten(netze: &[Netz]) -> Vec<Kante> {
 
 pub fn saum(netze: &[Netz]) -> Option<Netz> {
     let mut w = Werk { netze: vec![], nah: false, los: Los(361), ursprung: X * 0., achse: X };
-    let weiss = V(2.42, 2.60, 2.81);
+    let weiss = V(2.16, 2.30, 2.46);
     let eis = V(1.34, 2.09, 2.73);
     for Kante { a, b, normal } in kanten(netze) {
         let d = b - a;

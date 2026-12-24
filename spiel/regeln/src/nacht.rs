@@ -159,7 +159,7 @@ impl Welt {
         self.taten.iter().rev().find(|t| t.weg && t.bau == bau && self.tag() <= t.tag + 1)
     }
     pub(crate) fn schleichweg(&self, von: Ort, nach: Ort) -> Option<Vec<Ort>> {
-        let mut k = self.raeuberkarte().unwrap_or_else(|| self.karte.clone());
+        let mut k = self.raeuberkarte().map_or_else(|| self.karte.nackt(), |k| k.nackt());
         // Clear cached daylight paths before adding the light of windows and lanterns.
         k.auffrischen(&self.land);
         for (o, r) in Nacht::neu(self).lichter {

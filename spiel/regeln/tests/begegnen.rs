@@ -183,7 +183,7 @@ fn auf_die_buehne_fuehrt_nur_die_treppe() {
         for m in w.leute.iter().filter(|m| m.drin.is_none()) {
             let y = w.bretter(m.ort);
             let alt = hoch.insert(m.id, y).unwrap_or(0.);
-            assert!((y - alt).abs() < 0.3, "{} springt an {:?} von {alt} auf {y}", m.name, m.ort);
+            assert!((y - alt).abs() < 0.3, "{} springt an {:?} von {alt} auf {y}, Bühne {:?}, {:?} {:?} {:?} stau {}", m.name, m.ort, w.buehne(), m.haltung, m.plan, m.pfad, m.stau);
             gespielt += (y > 0.7 && matches!(m.haltung, Haltung::Musizieren | Haltung::Jonglieren)) as u32;
         }
         stand |= w.buehne().is_some();

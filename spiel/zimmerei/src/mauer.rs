@@ -35,11 +35,13 @@ pub struct Wehrbau {
     pub aussen: f32,
     /// How far the foundations reach down.
     pub tief: f32,
+    /// Where a ladder reaches the walk the rail leaves a gap.
+    pub luecke: Option<f32>,
 }
 impl Wehrbau {
     pub fn neu(teil: Art, stufe: u8, saat: u64) -> Self {
         let laenge = if teil == Tor { 4.4 } else { 5. };
-        Self { teil, stufe, laenge, saat, pforte: false, gehrung: [0.; 2], grund: [0.; 2], frei: [false; 2], arme: [PI * 0.5, -PI * 0.5], aussen: 0., tief: 0.8 }
+        Self { teil, stufe, laenge, saat, pforte: false, gehrung: [0.; 2], grund: [0.; 2], frei: [false; 2], arme: [PI * 0.5, -PI * 0.5], aussen: 0., tief: 0.8, luecke: None }
     }
     /// Everything of it. What moves is in `dreht`: the leaves left and right, then the portcullis.
     pub fn baue(&self) -> Bau {
@@ -217,7 +219,7 @@ fn wall(w: &mut Werk, von: f32, bis: f32, z: f32, tief: f32) {
     let _ = tief;
 }
 /// Boards across, their beams, posts and a rail on the inner side.
-fn bohlen(w: &mut Werk, f: f32, von: f32, bis: f32, y: f32, vorn: f32, stuetzen: bool, rail: bool) {
+fn bohlen(w: &mut Werk, f: f32, von: f32, bis: f32, y: f32, vorn: f32, stuetzen: bool, luecke: Option<f32>) {
     let l = bis - von;
     let n = if w.nah { (l / 0.25).round().max(1.) as usize } else { 1 };
     for i in 0..n {
@@ -230,6 +232,7 @@ fn bohlen(w: &mut Werk, f: f32, von: f32, bis: f32, y: f32, vorn: f32, stuetzen:
     for i in 0..k {
         let x = von + l * (i as f32 + 0.5) / k as f32;
         let hinten = RAND + 0.09;
+        let im_weg = luecke.is_some_and(|g| (x - g).abs() < 0.5);
         if w.nah {
             w.brett(f - 0.05, EICHE, V(x, y - 0.14, vorn), V(x, y - 0.14, RAND - 0.03), 0.14);
         }
@@ -241,16 +244,23 @@ fn bohlen(w: &mut Werk, f: f32, von: f32, bis: f32, y: f32, vorn: f32, stuetzen:
         } else if w.nah && y != BRUECKE {
             w.brett(f - 0.06, EICHE, V(x, y - 0.95, vorn), V(x, y - 0.2, hinten), 0.12);
         }
-        if rail && (w.nah || i == 0) {
+        if !im_weg && (w.nah || i == 0) {
             w.pfahl(f + 0.02, V(x, y - 0.1, hinten), 1.08, 0.1);
         }
     }
-    if rail {
+    let stuecke = luecke.map_or([(von, bis), (0., 0.)], |g| [(von, g - 0.4), (g + 0.4, bis)]);
+    for (u, o) in stuecke.into_iter().filter(|s| s.1 - s.0 > 0.12) {
         for h in [0.52, 0.93] {
             if w.nah || h > 0.6 {
-                w.block(f + 0.03, Balken, HOLZ * 0.78, V((von + bis) * 0.5, y + h, RAND + 0.09), V(l, 0.08, 0.07));
+                w.block(f + 0.03, Balken, HOLZ * 0.78, V((u + o) * 0.5, y + h, RAND + 0.09), V(o - u, 0.08, 0.07));
             }
         }
+    }
+    for x in luecke.into_iter().flat_map(|g| [g - 0.4, g + 0.4]).filter(|x| (von..bis).contains(x)) {
+        if !w.nah {
+            break;
+        }
+        w.pfahl(f + 0.02, V(x, y - 0.1, RAND + 0.09), 1.12, 0.1);
     }
 }
 /// What people leave under the boards.
@@ -368,7 +378,7 @@ fn palisade(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         }
     }
     let ab = 0.7;
-    bohlen(w, ab, -h, h, GANG[0], -0.17, true, true);
+    bohlen(w, ab, -h, h, GANG[0], -0.17, true, b.luecke);
     match b.saat % 5 {
         1 => {
             for (i, x) in [-0.9, 0.1, 1.05].into_iter().enumerate() {
@@ -460,7 +470,7 @@ fn holztor(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         w.block(0.32, Balken, EICHE, V(0., BRUECKE - 0.19, z), V(2. * innen + 0.9, 0.22, 0.24));
         w.block(0.43, Balken, EICHE, V(0., oben, z), V(2. * innen + 1.1, 0.2, 0.22));
     }
-    bohlen(w, 0.64, -halb + 0.94, halb - 0.94, BRUECKE, 0.1, false, true);
+    bohlen(w, 0.64, -halb + 0.94, halb - 0.94, BRUECKE, 0.1, false, None);
     // A breastwork of short points, and a painted board on it.
     pfaehle(w, (0.62, 0.7), -innen, innen, BRUECKE + 0.86, -BRUECKE + 0.2);
     schild(w, V(0., BRUECKE + 0.55, 0.3), 0.42, OXID, LEINEN * 0.8);
@@ -611,17 +621,28 @@ fn satteldach(w: &mut Werk, von: f32, bis: f32, traufe: f32, vorn: f32, hinten: 
 }
 /// Leaves climbing up a wall, thick at the foot and thin at the top. The frame lies on the wall.
 pub(crate) fn bewuchs(w: &mut Werk, x: f32, breit: f32, hoch: f32) {
-    let n = if w.nah { (breit * hoch * 34.) as usize } else { 5 };
+    let n = if w.nah { (breit * hoch * 68.) as usize } else { 5 };
     for i in 0..n {
         let t = ((i as f32 + 0.5) / n as f32).powf(1.25);
         let u = w.los.zw(-1., 1.);
         let q = x + breit * 0.5 * u * (1. - 0.62 * t) + 0.24 * (t * 5. + x).sin();
         let m = V(q, 0.05 + hoch * t * (1. - 0.25 * u * u), w.los.zw(0.03, 0.12));
-        let r = if w.nah { w.los.zw(0.09, 0.16) } else { breit * 0.32 };
+        let r = if w.nah { w.los.zw(0.055, 0.105) } else { breit * 0.32 };
         let farbe = V(0.2, 0.43, 0.055) * w.los.zw(0.5, 1.35);
         let (a, k) = (w.los.zw(-0.6, 0.6), w.los.zw(-0.05, 0.05));
         let (s, c) = a.sin_cos();
         let d = |u: f32, v: f32, z: f32| m + V(u * c - v * s, u * s + v * c, z) * r;
+        if w.nah {
+            // Three lobes, the tip mostly downwards, every leaf held a little differently to the light.
+            let kipp = w.los.zw(-0.35, 0.45);
+            let l = |u: f32, v: f32, z: f32| d(u, -v, z + v * kipp);
+            let mut blatt = [l(0., -0.7, 0.1), l(-0.95, -0.4, k * 4.), l(-0.42, 0.08, 0.12), l(0., 1.1, 0.), l(0.42, 0.08, 0.12), l(0.95, -0.4, k * -4.)];
+            if (blatt[2] - blatt[0]).kreuz(blatt[3] - blatt[0]).2 < 0. {
+                blatt.reverse();
+            }
+            w.flaeche(0.97 + 0.02 * t, Pflanze, farbe, &blatt);
+            continue;
+        }
         w.flaeche(0.97 + 0.02 * t, Pflanze, farbe, &[d(0., -1.1, 0.3), d(0.8, 0., k), d(0., 0.95, -0.2), d(-0.8, 0., -k)]);
     }
 }
@@ -741,7 +762,7 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     let brust = 3.42;
     w.block(0.4, Bruchstein, SAND, V(0., (unten + brust) * 0.5, (vorn + 0.28) * 0.5), V(l, brust - unten, vorn - 0.28));
     let g = GANG[1];
-    bohlen(w, 0.56, -h, h, g, 0.3, false, true);
+    bohlen(w, 0.56, -h, h, g, 0.3, false, b.luecke);
     for j in 0..n {
         let x = -h + feld * (j as f32 + 0.5);
         w.block(0.771, Bruchstein, SAND, V(x, brust + 0.3, 0.52), V(feld * 0.56, 0.62, 0.46));
@@ -808,6 +829,9 @@ fn hurde(w: &mut Werk, b: &Wehrbau, n: usize, feld: f32) {
             continue;
         }
         for (z, y) in [(vorn, boden - 0.75), (hinten, GANG[1] + 0.9)] {
+            if z == hinten && b.luecke.is_some_and(|g| (x - g).abs() < 0.4) {
+                continue;
+            }
             w.pfahl(0.44, V(x, y, z), traufe - y, 0.12);
         }
         if w.nah {
@@ -1013,6 +1037,67 @@ pub fn truemmer(stein: bool, saat: u64) -> Bau {
         }
     })
 }
+/// What is left of a rammed gate: split boards, bent iron, a corner of the grating. No stone, for the arch still stands.
+pub fn torbruch(viel: bool, saat: u64) -> Bau {
+    modell([3.2, 3.2], Los(saat + 31), |w, _| {
+        let n = match (viel, w.nah) {
+            (true, true) => 17,
+            (false, true) => 6,
+            (v, _) => 2 + 3 * v as i32,
+        };
+        for i in 0..n {
+            let t = (i as f32 + 0.5) / n as f32;
+            let d = kreis(i as f32 * 2.399 + 0.4) * t.sqrt();
+            // The big pieces lie at the bottom, splinters on top of them.
+            let lang = if i % 3 == 0 { w.los.zw(1.1, 1.7) } else { w.los.zw(0.35, 0.95) };
+            let a = w.los.zw(-0.9, 0.9) + if i % 4 == 0 { PI * 0.5 } else { 0. };
+            let kipp = if i % 3 == 0 { w.los.zw(-0.03, 0.03) } else { w.los.zw(-0.05, 0.2) };
+            let x = V(a.sin(), kipp, a.cos()).eins() * (lang * 0.5);
+            let quer = x.kreuz(Y).eins();
+            let oben = quer.kreuz(x).eins();
+            let c = HOLZ * w.los.zw(0.5, 0.86);
+            let halb = w.los.zw(0.085, 0.115);
+            let m = V(d.0 * 1.05, 0.035 + 0.045 * (i % 3) as f32 + x.1.abs(), d.2 * 1.25);
+            w.kasten(0.5, Brett, c, m, quer * halb, oben * 0.026, x);
+            if w.nah {
+                // Fresh wood shows where it broke.
+                for (k, s) in [-0.66f32, 0.02, 0.6].into_iter().enumerate() {
+                    let l = w.los.zw(0.1, 0.32);
+                    let e = m + x + quer * (halb * s);
+                    w.kasten(0.6, Brett, c * 1.45, e + x.eins() * (l * 0.45), quer * (halb * 0.24), oben * (0.02 - 0.004 * k as f32), x.eins() * (l * 0.5) + quer * (halb * 0.12 * s));
+                }
+                if i % 5 == 0 {
+                    w.kasten(0.7, Eisen, METALL * 1.4, m + oben * 0.034 - x * 0.45, quer * (halb * 1.12), oben * 0.012, x.eins() * 0.05);
+                }
+            }
+        }
+        if !viel {
+            return;
+        }
+        // A corner of the grating leans where it fell, bands of iron lie bent beside it.
+        let (hoch, quer) = (V(0.18, 0.34, 0.92).eins(), V(0.96, 0.02, -0.2).eins());
+        let fuss = V(-0.95, 0.06, -0.2);
+        for i in 0..4 {
+            let p = fuss + quer * (0.36 * i as f32);
+            let l = [1.35, 1.05, 1.5, 0.7][i];
+            w.brett(0.7, HOLZ * 0.66, p, p + hoch * l, 0.1);
+        }
+        for t in [0.3, 0.85] {
+            w.brett(0.72, HOLZ * 0.58, fuss + hoch * t - quer * 0.12, fuss + hoch * t + quer * if t < 0.5 { 1.25 } else { 0.8 }, 0.085);
+        }
+        if w.nah {
+            for (o, r) in [(V(0.7, 0.05, 0.75), 0.5f32), (V(0.35, 0.09, -0.95), 2.2)] {
+                let mut p = o;
+                for i in 0..5 {
+                    let u = V((r + i as f32 * 0.16).sin(), 0.05 + 0.05 * i as f32, (r + i as f32 * 0.16).cos());
+                    let q = p + u * 0.2;
+                    w.balken(0.75, Eisen, METALL * 1.5, p, q, 0.014, 0.09);
+                    p = q;
+                }
+            }
+        }
+    })
+}
 /// The ram of four robbers: a trunk along z with an iron nose at +z and ropes to hold it by.
 pub fn ramme() -> Bau {
     modell([0.9, 4.6], Los(3), |w, _| {
@@ -1067,7 +1152,7 @@ mod tests {
             }
             let zahl = |n: &[Netz]| n.iter().map(|n| n.index.len() / 3).sum::<usize>();
             let (nah, fern) = (zahl(&m.nah), zahl(&m.fern));
-            assert!(fern * 4 <= nah && nah < 9000, "{b:?} nah {nah} fern {fern}");
+            assert!(fern * 4 <= nah && nah < 9600, "{b:?} nah {nah} fern {fern}");
         }
     }
     /// Two neighbours with a bend and a slope between them end in the same line.
