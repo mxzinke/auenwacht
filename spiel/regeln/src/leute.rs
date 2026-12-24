@@ -152,6 +152,8 @@ pub enum Tun {
     /// Sleeps or waits inside until this hour.
     Bis(Haltung, f32),
 }
+/// So many days of food one family takes home from the market.
+const KORB: u16 = 6;
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Tagwerk {
     pub(crate) tag: u32,
@@ -160,6 +162,9 @@ pub struct Tagwerk {
     mittag: bool,
     pause: bool,
     abend: bool,
+    /// How often at the market today; whoever has bought something is done.
+    #[serde(default)]
+    markt: u8,
 }
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Mensch {
@@ -242,7 +247,7 @@ impl Welt {
                 continue;
             }
             let mut m = std::mem::take(&mut self.leute[i]);
-            m.tagwerk = Tagwerk { tag: self.tag() + 1, auf: h >= 8., mittag: h >= 13., abend: h >= 20., arbeit: h >= 12., pause: false };
+            m.tagwerk = Tagwerk { tag: self.tag() + 1, auf: h >= 8., mittag: h >= 13., abend: h >= 20., arbeit: h >= 12., ..Default::default() };
             let arbeit = m.plan.iter().any(|t| {
                 matches!(
                     t,
@@ -398,7 +403,7 @@ impl Welt {
             }
             Tun::Tu(h, dauer, wirkung) => {
                 if let (Haltung::Kaufen, Wirkung::Nimm(Stelle::Bau(id), w, _)) = (h, wirkung)
-                    && (!self.bau(id).is_some_and(|b| b.fertig() && b.lager[w] > 0) || !self.staende.iter().any(|s| s.da && s.ware == w && abstand(s.platz, m.ort) < 2.1))
+                    && (!self.bau(id).is_some_and(|b| b.fertig() && b.lager[w] > 0) || !self.staende.iter().any(|s| s.da && s.ware == w && abstand(s.platz, m.ort) < 3.))
                 {
                     self.verwerfen(m);
                     m.plan.push_back(Tun::Tu(Haltung::Reden, 5., Wirkung::Nichts));
@@ -738,6 +743,9 @@ impl Welt {
                     return false;
                 }
                 m.traegt = Some((w, n));
+                if m.haltung == Haltung::Kaufen {
+                    self.geschichte.marktkauf += 1;
+                }
                 if matches!(m.rolle, Rolle::Raeuber(_)) {
                     self.merke_tat(m.id, id, w, n);
                 }
@@ -990,7 +998,8 @@ impl Welt {
             return p;
         }
         // Everybody has a while off to go to the market.
-        if self.markttag() && (0. ..0.3).contains(&(h - 9.2 - (m.id * 5 % 13) as f32 * 0.4)) && self.marktgang(m, &mut p) {
+        if self.markttag() && m.tagwerk.markt < 2 && (9.2 + (m.id * 5 % 13) as f32 * 0.4..15.6).contains(&h) && self.marktgang(m, &mut p) {
+            m.tagwerk.markt += if p.iter().any(|t| matches!(t, Tun::Tu(Haltung::Kaufen, ..))) { 2 } else { 1 };
             return p;
         }
         // Whoever hungers or freezes looks after the family first.
@@ -1037,7 +1046,9 @@ impl Welt {
         let holz = b.lager.waerme() + kommt(Brennholz) + 3 * kommt(Kohle);
         let vorrat = if self.jahreszeit() >= 2 { 5 } else { 3 };
         let mut wunsch: Vec<Ware> = vec![];
-        if essen < 3 * viele {
+        // On market day the basket waits for the stalls, as long as there is supper in the house.
+        let wartet = self.markttag() && (6. ..15.).contains(&self.stunde()) && essen >= viele && self.staende.iter().any(|s| s.ware.essbar());
+        if essen < 3 * viele && !wartet {
             // What was not on the table yesterday comes first.
             let zuletzt = self.haushalt(m.haushalt).and_then(|h| h.speisen.last().copied());
             wunsch.extend(Ware::ESSEN.iter().filter(|w| Some(**w) != zuletzt));
@@ -1352,7 +1363,7 @@ impl Welt {
         baum.is_some_and(|i| self.faelle(m, i, 60., p))
     }
     fn helfen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
-        if self.vorfall_traegt(p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) || self.markt_plan(m, p) {
+        if self.vorfall_traegt(p) || self.stand_fuellen(p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) || self.markt_plan(m, p) {
             return true;
         }
         // Garden work in its season.
@@ -1484,8 +1495,8 @@ impl Welt {
         let braucht = |w: Ware| {
             let hh = self.haushalt(m.haushalt);
             match w {
-                Bier => heim.art == Wohnhaus && hh.is_some_and(|h| h.bier < 0.5) && self.kommt(id, Bier) == 0,
-                Tuch => heim.art == Wohnhaus && hh.is_some_and(|h| h.tuch <= 0.) && heim.lager[Tuch] + self.kommt(id, Tuch) == 0,
+                Bier => heim.art == Wohnhaus && hh.is_some_and(|h| h.bier < 0.8) && self.kommt(id, Bier) == 0,
+                Tuch => heim.art == Wohnhaus && hh.is_some_and(|h| h.tuch < 0.4) && heim.lager[Tuch] + self.kommt(id, Tuch) == 0,
                 Werkzeug => {
                     heim.art == Wohnhaus
                         && heim.lager[Werkzeug] + self.kommt(id, Werkzeug) == 0
@@ -1495,7 +1506,8 @@ impl Welt {
                             .chain([m])
                             .any(|x| x.haushalt == m.haushalt && x.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.geschirr <= 0. && b.art != Schmiede))
                 }
-                _ => w.essbar() && essen < 3 * viele,
+                // Food for the days until the next market, and what nobody has at home smells best.
+                _ => w.essbar() && essen < if heim.lager[w] == 0 { 2 * KORB } else { KORB } * viele,
             }
         };
         let mut buden: Vec<_> = self
@@ -1515,12 +1527,19 @@ impl Welt {
         if buden.is_empty() {
             return false;
         }
-        let (o, b, ware) = buden[self.zufall.unter(buden.len())];
-        let l = abstand(o, b).max(0.1);
-        let v = [(b[0] - o[0]) / l, (b[1] - o[1]) / l];
-        let Some(platz) = [0., -0.91, 0.91].map(|q| [o[0] + v[0] * 1.5 - v[1] * q, o[1] + v[1] * 1.5 + v[0] * q]).into_iter().find(|&q| self.frei_fuer(m.id, q)) else {
-            return false;
-        };
+        // Whoever finds a stall crowded goes to the next one, or waits a step behind.
+        let erste = self.zufall.unter(buden.len());
+        let frei = (0..buden.len()).map(|i| buden[(erste + i) % buden.len()]).find_map(|(o, b, ware)| {
+            let l = abstand(o, b).max(0.1);
+            let v = [(b[0] - o[0]) / l, (b[1] - o[1]) / l];
+            [(0., 1.5), (-0.91, 1.5), (0.91, 1.5), (-0.46, 2.4), (0.46, 2.4)]
+                .map(|(q, t)| [o[0] + v[0] * t - v[1] * q, o[1] + v[1] * t + v[0] * q])
+                .into_iter()
+                .take(if ware.is_some() { 5 } else { 3 })
+                .find(|&q| self.frei_fuer(m.id, q))
+                .map(|q| (o, b, ware, q))
+        });
+        let Some((o, b, ware, platz)) = frei else { return false };
         // The little ones come along, by the hand.
         if m.wer != Wer::Kind && p.is_empty() {
             let kind = self
@@ -1535,12 +1554,27 @@ impl Welt {
                 p.push_back(Tun::Tu(Haltung::Stehen, 1.4, Wirkung::Nichts));
             }
         }
+        // First a look at what the others have, and a word with whoever stands there too.
+        let wer = self.dorf().filter(|x| x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot.is_none() && matches!(x.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Lachen | Haltung::Zeigen));
+        let wer = wer.map(|x| (abstand(x.ort, b), x.ort)).filter(|x| x.0 < 9. && abstand(x.1, m.ort) > 0.95).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
+        if let Some(z) = wer.filter(|_| self.zufall.zahl() < 0.6) {
+            let k = 0.95 / abstand(z, m.ort);
+            let hier = [z[0] + (m.ort[0] - z[0]) * k, z[1] + (m.ort[1] - z[1]) * k];
+            if self.frei_fuer(m.id, hier) {
+                p.push_back(Tun::Geh(hier));
+                p.push_back(Tun::Schau(z));
+                p.push_back(Tun::Tu(Haltung::Reden, self.zufall.zwischen(4., 9.), Wirkung::Nichts));
+                p.push_back(if self.zufall.zahl() < 0.5 { Tun::Tu(Haltung::Lachen, 1.84, Wirkung::Nichts) } else { Tun::Tu(Haltung::Zeigen, 3.26, Wirkung::Nichts) });
+            }
+        }
         p.push_back(Tun::Geh(platz));
         p.push_back(Tun::Schau(o));
         p.push_back(Tun::Tu(Haltung::Stehen, 3., Wirkung::Nichts));
         if let Some(w) = ware {
-            p.push_back(Tun::Tu(Haltung::Kaufen, 5.6, Wirkung::Nimm(Stelle::Bau(markt), w, 1)));
-            self.bringe(p, id, w, 1);
+            let da = self.bau(markt).map_or(1, |b| self.uebrig(b, w));
+            let n = if w.essbar() { da.min(2) } else { 1 };
+            p.push_back(Tun::Tu(Haltung::Kaufen, 5.6, Wirkung::Nimm(Stelle::Bau(markt), w, n)));
+            self.bringe(p, id, w, n);
         } else {
             p.push_back(Tun::Tu(Haltung::Reden, 5.6, Wirkung::Nichts));
         }
@@ -1708,8 +1742,8 @@ impl Welt {
             _ => heim,
         };
         // Nothing is as good as market day.
-        let mitte = match self.haendler.iter().find(|h| h.da) {
-            Some(h) if self.zufall.zahl() < 0.6 => h.blick,
+        let mitte = match self.haendler.iter().find(|h| h.da).map(|h| h.blick).or_else(|| self.staende.iter().find(|s| s.da).map(|s| s.blick)) {
+            Some(o) if self.zufall.zahl() < 0.6 => o,
             _ => mitte,
         };
         let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(0.8, 7.));

@@ -262,6 +262,9 @@ pub struct Geschichte {
     pub letzter_dieb: u32,
     #[serde(default)]
     pub erwischt: u32,
+    /// How often somebody has bought at one of our own stalls.
+    #[serde(default)]
+    pub marktkauf: u32,
 }
 pub const NAMEN_M: [&str; 40] = [
     "Konrad",
@@ -704,7 +707,7 @@ impl Welt {
         b.lager[w].saturating_sub(self.verplant.get(&b.id).map_or(0, |v| v.0[w]))
     }
     /// What is on its way there.
-    pub(crate) fn kommt(&self, id: u32, w: Ware) -> u16 {
+    pub fn kommt(&self, id: u32, w: Ware) -> u16 {
         self.verplant.get(&id).map_or(0, |v| v.1[w])
     }
     fn kommt_alles(&self, id: u32) -> u16 {

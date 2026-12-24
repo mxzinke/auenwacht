@@ -221,7 +221,11 @@ impl Welt {
             .filter_map(|w| self.quelle(b.ort, w, 1, Some(b.id)).map(|q| (self.bestand(w).min(24) as i32 + 4 * w.last() as i32 - (0.6 * crate::abstand(q.1, b.ort)) as i32, w)))
             .collect();
         gut.sort_by_key(|x| std::cmp::Reverse(x.0));
-        let n = 1 + (self.rang >= crate::wunsch::Rang::Marktflecken) as usize + self.jahrmarkt() as usize;
+        let n = 1 + (self.rang as usize).saturating_sub(1).min(3) + self.jahrmarkt() as usize;
+        // Something to eat at the first two stalls, or the baskets stay empty.
+        gut.sort_by_key(|x| !x.1.essbar());
+        let satt = gut.len().min(2);
+        gut[satt..].sort_by_key(|x| std::cmp::Reverse(x.0));
         let frei = self.budenplaetze(b).into_iter().filter(|p| self.haendler.iter().all(|h| crate::abstand(h.platz, *p) > 2.));
         let neu = gut.into_iter().take(n).zip(frei).map(|((_, ware), platz)| Stand { ware, platz, blick: b.ort, wer: None, da: false });
         self.staende = neu.collect();
@@ -239,6 +243,29 @@ impl Welt {
             .collect();
         v.sort_by(|x, y| x.0.cmp(&y.0).then(crate::abstand(x.1, von).total_cmp(&crate::abstand(y.1, von))));
         v.into_iter().map(|x| x.1).collect()
+    }
+    /// While one sells, others bring more: an empty stall is no market.
+    pub(crate) fn stand_fuellen(&mut self, p: &mut VecDeque<Tun>) -> bool {
+        if self.staende.is_empty() || !(8. ..SCHLUSS - 1.5).contains(&self.stunde()) {
+            return false;
+        }
+        let Some(markt) = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig() && b.frei() > 4) else { return false };
+        for s in self.staende.iter().filter(|s| s.wer.is_some()) {
+            let w = s.ware;
+            if self.uebrig(markt, w) + self.kommt(markt.id, w) >= 4 * w.last().max(2) {
+                continue;
+            }
+            let Some((von, ort, n)) = self.quelle(markt.ort, w, 1, Some(markt.id)) else { continue };
+            let (n, platz, blick, id) = (n.min(w.last()), s.platz, s.blick, markt.id);
+            self.hole(p, von, ort, w, n);
+            // Handed over from behind the boards.
+            let l = crate::abstand(platz, blick).max(0.1);
+            p.push_back(Tun::Geh([platz[0] + (platz[0] - blick[0]) / l * 1.1, platz[1] + (platz[1] - blick[1]) / l * 1.1]));
+            p.push_back(Tun::Schau(blick));
+            p.push_back(Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Gib(crate::welt::Stelle::Bau(id), w, n)));
+            return true;
+        }
+        false
     }
     /// One brings the goods, puts up the stall, sells and clears it away again.
     pub(crate) fn stand_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
@@ -267,7 +294,7 @@ impl Welt {
             self.staende.remove(i);
             return false;
         }
-        if liegt + kommt < if da { 1 } else { 4.min(2 * ware.last()) } {
+        if liegt + kommt < if da { 2 } else { 4.min(2 * ware.last()) } {
             if let Some((s, q, n)) = quelle {
                 let n = n.min(ware.last());
                 self.hole(p, s, q, ware, n);
@@ -520,19 +547,6 @@ impl Welt {
     pub(crate) fn markt_plan(&mut self, _m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         if !self.haendler.iter().any(|h| h.da) || self.stunde() > 16. {
             return false;
-        }
-        let ort = self.marktort();
-        let ziel = self.bau(ort).unwrap();
-        // Our own stalls are kept filled, so nobody has to leave theirs.
-        for w in self.staende.iter().filter(|s| s.da).map(|s| s.ware) {
-            if ziel.lager[w] + self.kommt(ort, w) < 4 && ziel.frei() > 4 {
-                if let Some((s, q, n)) = self.quelle(ziel.ort, w, 1, Some(ort)) {
-                    let n = n.min(w.last());
-                    self.hole(p, s, q, w, n);
-                    self.bringe(p, ort, w, n);
-                    return true;
-                }
-            }
         }
         // What the notches give free goes from the store straight to his wagon.
         for h in self.haendler.iter().filter(|h| h.da) {
