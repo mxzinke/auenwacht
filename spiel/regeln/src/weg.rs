@@ -131,6 +131,10 @@ impl Karte {
             }
         }
     }
+    /// Use the same slope for the walking speed as for route selection.
+    pub(crate) fn steigung(&self, f: usize) -> f32 {
+        self.grund[f] as f32 / 260.
+    }
     pub fn frei(&self, p: Ort) -> bool {
         Land::feld(p).is_some_and(|f| self.kosten[f] > 0)
     }

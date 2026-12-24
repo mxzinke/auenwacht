@@ -217,8 +217,13 @@ impl Welt {
     /// Takes the fields away on which something of a yard stands.
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {
         for b in &self.bauten {
+            if b.fertig() && matches!(b.art, Acker | Weide) {
+                for (o, winkel, mass) in b.feldzaun() {
+                    crate::bauen::wand(w, o, winkel, mass, 0.45);
+                }
+            }
             for s in self.hof(b) {
-                crate::bauen::wand(w, s.ort, s.dreh, s.was.mass(), 0.36);
+                crate::bauen::wand(w, s.ort, s.dreh, s.was.mass(), if matches!(s.was, Lattenzaun | Flechtzaun) { 0.41 } else { 0.36 });
             }
         }
         debug_assert!(w.len() == N * N);
@@ -226,5 +231,23 @@ impl Welt {
     /// Would a new house stand in a garden, on the square or on a yard?
     pub(crate) fn im_weg(&self, art: Art, p: Ort, nahe: &[&Bau]) -> bool {
         abstand(p, PLATZ) < if art == Weg { 1.4 } else { 4.4 } || nahe.iter().any(|b| b.im_garten(p, 0.3))
+    }
+}
+
+impl Bau {
+    /// The two missing panels in the front fence form the gate.
+    pub(crate) fn feldzaun(&self) -> [(Ort, f32, Ort); 7] {
+        let [w, t] = self.art.plan().mass.map(|x| x * 0.5 - 0.078);
+        let quer = self.dreh + std::f32::consts::FRAC_PI_2;
+        let l = w - 2. * w / (self.art.plan().mass[0] / 2.).floor();
+        [
+            (self.welt([0., -t]), self.dreh, [2. * w, 0.16]),
+            (self.welt([-w, 0.]), quer, [2. * t, 0.16]),
+            (self.welt([w, 0.]), quer, [2. * t, 0.16]),
+            (self.welt([l * 0.5 - w, t]), self.dreh, [l, 0.16]),
+            (self.welt([w - l * 0.5, t]), self.dreh, [l, 0.16]),
+            (self.welt([-1.945, t - 0.97]), quer, [1.931, 0.16]),
+            (self.welt([1.945, t - 0.97]), quer, [1.931, 0.16]),
+        ]
     }
 }

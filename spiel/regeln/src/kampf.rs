@@ -187,10 +187,26 @@ impl Welt {
                     return true;
                 }
             }
-            let d = abstand(f, m.ort).max(0.1);
-            // Short runs, so that the aim follows the enemy.
-            let l = (d - 0.8).clamp(0., 9.) / d;
-            p.push_back(Tun::Renn([m.ort[0] + (f[0] - m.ort[0]) * l, m.ort[1] + (f[1] - m.ort[1]) * l]));
+            // Approach an open side of the opponent, including through the gate.
+            let a = (m.ort[0] - f[0]).atan2(m.ort[1] - f[1]);
+            let platz = (0..12)
+                .map(|k| {
+                    let w = a + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 12.;
+                    [f[0] + ABSTAND * w.sin(), f[1] + ABSTAND * w.cos()]
+                })
+                .find(|&q| self.karte.frei(q) && self.frei_fuer(m.id, q) && self.schlagbahn(q, f));
+            let ziel = platz.unwrap_or(f);
+            if abstand(m.ort, ziel) > 0.12 {
+                p.push_back(Tun::Renn(ziel));
+            } else {
+                p.push_back(Tun::Schau(f));
+                p.push_back(Tun::Tu(Haltung::Stehen, 0.6, Wirkung::Nichts));
+            }
+            return true;
+        }
+        if (5.5..11.).contains(&self.stunde()) {
+            self.heimwaerts(m, p);
+            p.push_back(Tun::Bis(Haltung::Liegen, 11.));
             return true;
         }
         if let Some(z) = m.posten {
@@ -203,7 +219,6 @@ impl Welt {
             return true;
         }
         let nachts = self.stunde() > 19.5 || self.stunde() < 5.5;
-        // Half of them sleep in the morning.
         if nachts || (14. ..17.).contains(&self.stunde()) {
             let ziele: Vec<Ort> = self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Lager | Burg | Wohnhaus | Marktplatz | Taverne)).map(|b| b.tuer()).collect();
             let z = ziele[self.zufall.unter(ziele.len())];
@@ -211,20 +226,47 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Stehen, 9., Wirkung::Nichts));
             return true;
         }
-        if self.stunde() < 11. {
-            let b = self.bau(self.heim(m.haushalt)).unwrap();
-            if m.drin != Some(b.id) {
-                p.push_back(Tun::Geh(b.tuer()));
-                p.push_back(Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(b.id)));
-            }
-            p.push_back(Tun::Bis(Haltung::Liegen, 11.));
-            return true;
-        }
         false
     }
     /// Every second guard of a tower carries a bow.
     pub fn schuetze(&self, m: &Mensch) -> bool {
         self.ist_wache(m) && self.leute.iter().filter(|x| x.arbeit == m.arbeit && x.id < m.id).count() % 2 == 1
+    }
+    pub(crate) fn schlagbahn(&self, a: Ort, z: Ort) -> bool {
+        use crate::hof::Zeug::{Flechtzaun, Lattenzaun};
+        // Clip the segment in the local frame. Even a thin, rotated fence counts.
+        let kreuzt = |o: Ort, w: f32, mass: Ort| {
+            let (s, c) = w.sin_cos();
+            let lokal = |[x, y]: Ort| [(x - o[0]) * c - (y - o[1]) * s, (x - o[0]) * s + (y - o[1]) * c];
+            let (a, z) = (lokal(a), lokal(z));
+            let (mut von, mut bis) = (0f32, 1f32);
+            for k in 0..2 {
+                let r = mass[k] * 0.5;
+                let d = z[k] - a[k];
+                if d.abs() < 1e-6 {
+                    if a[k].abs() > r {
+                        return false;
+                    }
+                    continue;
+                }
+                let (l, h) = ((-r - a[k]) / d, (r - a[k]) / d);
+                von = von.max(l.min(h));
+                bis = bis.min(l.max(h));
+            }
+            von <= bis
+        };
+        !self.bauten.iter().any(|b| {
+            if (b.ort[0] - a[0]).abs().max((b.ort[1] - a[1]).abs()) > 22. {
+                return false;
+            }
+            if b.fertig() && matches!(b.art, Acker | Weide) {
+                return b.feldzaun().into_iter().any(|(o, w, m)| kreuzt(o, w, m));
+            }
+            if b.fortschritt > 0.3 && !b.art.offen() && kreuzt(b.ort, b.dreh, b.art.plan().mass) {
+                return true;
+            }
+            b.art == Wohnhaus && self.hof(b).into_iter().any(|s| matches!(s.was, Flechtzaun | Lattenzaun) && kreuzt(s.ort, s.dreh, s.was.mass()))
+        })
     }
     /// No house between the two.
     pub(crate) fn sicht(&self, a: Ort, b: Ort) -> bool {
@@ -321,6 +363,7 @@ impl Welt {
                 .collect();
             tueren.sort_by(|a, b| a.0.total_cmp(&b.0));
             let (id, ziel) = tueren.first().map_or((heim, self.bau(heim).unwrap().tuer()), |t| (t.1, t.2));
+            let ziel = if self.frei_fuer(m.id, ziel) { ziel } else { self.daneben(m.id, ziel).unwrap_or(m.ort) };
             let ruft = m.id % 4 == 0;
             let alt = std::mem::take(&mut self.leute[i].plan);
             self.merke(&alt, -1);
@@ -364,7 +407,7 @@ impl Welt {
                 .iter()
                 .filter(|x| x.2 && !paare.iter().any(|p: &(usize, usize)| p.1 == x.0))
                 .map(|x| (abstand(a, x.1), x.0))
-                .filter(|x| x.0 < 2.2)
+                .filter(|x| x.0 < 2.2 && self.schlagbahn(a, self.leute[x.1].ort))
                 .min_by(|x, y| x.0.total_cmp(&y.0));
             if let Some((_, j)) = g {
                 paare.push((i, j));
@@ -400,6 +443,9 @@ impl Welt {
             // Two on the same spot part to either side.
             let (rx, rz) = if d > 0.05 { ((b[0] - a[0]) / d, (b[1] - a[1]) / d) } else { (1., 0.) };
             let weit = ((d - ABSTAND) / 2.).clamp(-0.9 * dt, 0.9 * dt);
+            if weit < 0. && !self.schlagbahn([a[0] + rx * weit, a[1] + rz * weit], [b[0] - rx * weit, b[1] - rz * weit]) {
+                continue;
+            }
             for (k, s) in [(i, 1.), (j, -1.)] {
                 let m = &mut self.leute[k];
                 m.ort = [m.ort[0] + rx * weit * s, m.ort[1] + rz * weit * s];

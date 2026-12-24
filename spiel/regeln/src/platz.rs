@@ -30,6 +30,13 @@ impl Welt {
         })
     }
     pub(crate) fn reserviere(&self, m: &Mensch, p: &mut VecDeque<Tun>) {
+        if m.drin.is_none()
+            && !matches!(p.front(), Some(Tun::Geh(_) | Tun::Renn(_)))
+            && !self.frei_fuer(m.id, m.ort)
+            && let Some(o) = self.daneben(m.id, m.ort)
+        {
+            p.push_front(Tun::Geh(o));
+        }
         for i in 0..p.len() {
             let (Tun::Geh(o) | Tun::Renn(o)) = p[i] else { continue };
             if self.frei_fuer(m.id, o) {
@@ -112,8 +119,7 @@ fn breite(m: &Mensch) -> f32 {
 
 impl Welt {
     /// Steer early, then slide along the neighbour on the last tight step.
-    pub(crate) fn ausweichen(&self, m: &mut Mensch, z: Ort, weg: f32, dt: f32) -> Ort {
-        let d = abstand(m.ort, z).max(0.001);
+    pub(crate) fn ausweichen(&self, m: &mut Mensch, z: Ort, d: f32, weg: f32, dt: f32) -> Ort {
         let (x, y) = ((z[0] - m.ort[0]) / d, (z[1] - m.ort[1]) / d);
         let mut soll = 0f32;
         let mut eng = false;
@@ -149,7 +155,7 @@ impl Welt {
         }
         m.weicht += (soll.clamp(-1.6, 1.6) - m.weicht).clamp(-dt * 4., dt * 4.);
         // In a crowd, look beyond the nearest body for a gap.
-        if m.stau >= 9 {
+        if m.stau >= 9 && eng {
             let mut bester = (-f32::INFINITY, m.ort);
             for k in 0..16 {
                 let (s, c) = (k as f32 * std::f32::consts::TAU / 16.).sin_cos();

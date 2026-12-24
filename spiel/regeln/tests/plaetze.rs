@@ -66,21 +66,24 @@ fn ein_jahr_unterwegs() {
 #[test]
 fn zwei_am_selben_ziel() {
     let mut w = Welt::neu(1);
+    w.zeit = 11.2 * 45.;
     let z = [20., 20.];
     let (a, b) = (w.leute[0].id, w.leute[1].id);
     let mut plaene = vec![];
-    for m in &mut w.leute[..2] {
+    for (m, dx) in w.leute[..2].iter_mut().zip([-6., 6.]) {
         m.plan.clear();
         m.pfad.clear();
         m.drin = None;
-        m.ort = z;
+        m.ort = [z[0] + dx, z[1]];
         m.posten = Some(z);
     }
     let turm = w.stelle_hin(Art::Wachturm, [24., 12.], 0.);
     for id in [a, b] {
         w.befehl(Befehl::Umsetzen { mensch: id, bau: Some(turm) }).unwrap();
     }
-    w.schritt();
+    for _ in 0..45 {
+        w.schritt();
+    }
     for m in &w.leute[..2] {
         if let Some(Tun::Geh(o)) = m.plan.front() {
             plaene.push(*o)
@@ -150,4 +153,138 @@ fn fang_und_vlies_erst_in_der_hand() {
         assert_eq!(w.bau(id).unwrap().lager[ware], 1);
         assert!(ablegen && weg > 0.6 && (zeit - if art == Art::Fischer { 2.5 } else { 14. }).abs() < 0.25, "{art:?} {zeit} {weg}");
     }
+}
+
+#[test]
+fn ein_tag_im_dorf() {
+    use Haltung::*;
+    let mut w = Welt::neu(1);
+    let mut protokoll = BTreeMap::new();
+    for m in w.dorf().filter(|m| m.tauglich()) {
+        protokoll.insert(m.id, Vec::new());
+    }
+    for _ in 0..10800 {
+        w.schritt();
+        for m in w.dorf().filter(|m| protokoll.contains_key(&m.id)).collect::<Vec<_>>() {
+            let v = protokoll.get_mut(&m.id).unwrap();
+            let station = match (m.haltung, m.plan.front()) {
+                (Strecken, _) => "Aufstehen",
+                (Gehen, _)
+                    if v.contains(&"Mittag")
+                        && m.plan.iter().any(|t| match t {
+                            Tun::Tu(_, _, Wirkung::Abend | Wirkung::Eimer(false)) => true,
+                            Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(id), _, _) | Wirkung::Rein(id)) => *id == w.haushalt(m.haushalt).unwrap().haus.unwrap_or(w.bauten[0].id),
+                            _ => false,
+                        }) =>
+                {
+                    "Heimweg"
+                }
+                (Gehen, _) => "Weg",
+                (Heben | Ablegen | Schoepfen | Fegen | Jaeten, _) => "Arbeit",
+                (Essen, Some(Tun::Tu(_, _, Wirkung::Mittag))) => "Mittag",
+                (Reden | Trinken | Sitzen, _) | (_, Some(Tun::Tu(_, _, Wirkung::Pause))) => "Pause",
+                (Essen, Some(Tun::Tu(_, _, Wirkung::Abend))) if m.drin.is_some() => "Abend",
+                (Liegen, _) if m.drin.is_some() => "Schlaf",
+                _ => continue,
+            };
+            if !v.contains(&station) {
+                v.push(station)
+            }
+        }
+    }
+    for (id, v) in protokoll {
+        eprintln!("{} {v:?}", w.wer(id).unwrap().name);
+        assert_eq!(v.len(), 8, "{id} {v:?}")
+    }
+}
+
+#[test]
+fn am_zaun_erst_durchs_tor() {
+    for art in [Art::Acker, Art::Weide, Art::Mauer, Art::Wohnhaus] {
+        let mut w = Welt::neu(1);
+        let id = w.stelle_hin(art, [25., 22.], 0.27);
+        let turm = w.stelle_hin(Art::Wachturm, [25., 10.], 0.);
+        let b = w.bau(id).unwrap();
+        let k = if matches!(art, Art::Acker | Art::Weide) { -art.plan().mass[1] / 2. } else { 0. };
+        let (a, z) = (b.welt([0., k - 0.98]), b.welt([0., k + 0.98]));
+        w.leute.truncate(1);
+        w.leute[0].arbeit = Some(turm);
+        w.leute[0].ort = a;
+        w.ueberfall(z, 1);
+        w.leute[1].ort = z;
+        w.leute[1].plan.push_back(Tun::Tu(Haltung::Stehen, 80., Wirkung::Nichts));
+        w.schritt();
+        assert_eq!(w.leute[0].gegner, None, "{art:?}");
+        if art == Art::Wohnhaus {
+            continue;
+        }
+        let mut weit = 0f32;
+        for _ in 0..700 {
+            w.schritt();
+            weit = weit.max(abstand(w.leute[0].ort, a));
+            if w.leute[0].gegner.is_some() {
+                break;
+            }
+        }
+        assert!(weit > 2. && w.leute[0].gegner.is_some(), "{art:?} {weit} {:?} {:?}", w.leute[0].ort, w.leute[0].plan);
+    }
+}
+
+#[test]
+fn ein_block_fuer_zwei_und_frei_beim_abriss() {
+    let mut w = Welt::neu(1);
+    let id = w.stelle_hin(Art::Holzfaeller, [21., 21.], 0.3);
+    w.zeit = 9. * 45.;
+    w.befehl(Befehl::Kerbe(Ware::Brennholz, Some(40))).unwrap();
+    w.bau_mut(id).unwrap().lager[Ware::Stamm] = 3;
+    w.buch.rein[Ware::Stamm as usize] += 3;
+    w.leute.truncate(2);
+    for m in &mut w.leute {
+        m.arbeit = Some(id);
+        m.fest = true;
+    }
+    let (ort, _) = w.bau(id).unwrap().werk().unwrap();
+    let hackt = |m: &Mensch| m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Hacken, ..)));
+    for _ in 0..100 {
+        w.schritt();
+        if w.leute.iter().any(hackt) {
+            break;
+        }
+    }
+    let wer = w.leute.iter().find(|m| hackt(m)).unwrap().id;
+    assert_eq!(w.leute.iter().filter(|m| hackt(m)).count(), 1);
+    assert_eq!(w.wer(wer).unwrap().plan.front(), Some(&Tun::Geh(ort)));
+    w.befehl(Befehl::Umsetzen { mensch: wer, bau: None }).unwrap();
+    assert!(!w.leute.iter().any(hackt));
+    w.befehl(Befehl::Umsetzen { mensch: wer, bau: Some(id) }).unwrap();
+    w.schritt();
+    assert!(w.leute.iter().any(hackt));
+    w.befehl(Befehl::Abriss(id)).unwrap();
+    w.schritt();
+    assert!(w.leute.iter().all(|m| !hackt(m) && m.arbeit != Some(id)));
+    w.bilanz().unwrap();
+}
+
+#[test]
+fn mittag_nach_langer_arbeit() {
+    let mut w = Welt::neu(1);
+    w.leute.truncate(1);
+    for _ in 0..50 {
+        w.schritt()
+    }
+    w.zeit = 11.9 * 45.;
+    let m = &mut w.leute[0];
+    m.plan = [Tun::Tu(Haltung::Fegen, 100., Wirkung::Nichts)].into();
+    m.seit = 0.;
+    let mut gegessen = false;
+    for _ in 0..1300 {
+        w.schritt();
+        let m = &w.leute[0];
+        if matches!(m.plan.front(), Some(Tun::Tu(Haltung::Essen, _, Wirkung::Mittag))) {
+            assert!(w.stunde() > 14.);
+            gegessen = true;
+            break;
+        }
+    }
+    assert!(gegessen);
 }

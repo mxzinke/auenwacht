@@ -90,6 +90,9 @@ impl Welt {
         }
         false
     }
+    pub(crate) fn faellbar(&self, o: Ort) -> bool {
+        (0..32).any(|k| self.fall_frei(o, k as f32 * std::f32::consts::TAU / 32.))
+    }
     pub(crate) fn fall_frei(&self, o: Ort, w: f32) -> bool {
         let (s, c) = w.sin_cos();
         !self.bauten.iter().any(|b| {
@@ -98,5 +101,38 @@ impl Welt {
                 && abstand(b.ort, o) < 28.
                 && (0..=20).any(|k| b.drin([o[0] + s * k as f32 * 0.5, o[1] + c * k as f32 * 0.5], 0.35))
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn faellen_beim_hieb_an_der_huette_vorbei() {
+        let mut w = Welt::neu(1);
+        w.leute.truncate(1);
+        w.leute[0].ort = [25., 19.];
+        let o = [25., 21.];
+        w.stelle_hin(Wohnhaus, [25., 28.], 0.);
+        let i = w.land.baeume.len();
+        w.land.baeume.push(crate::Baum { ort: o, wuchs: 1., dreh: 0., form: 0, gefaellt: None, sturz: 0. });
+        let mut p = VecDeque::new();
+        assert!(!w.fall_frei(o, 0.));
+        assert!(w.faelle(&w.leute[0], i, 26., &mut p));
+        w.leute[0].plan = p;
+        for _ in 0..600 {
+            w.schritt();
+            let b = &w.land.baeume[i];
+            if b.gefaellt.is_some() {
+                let m = &w.leute[0];
+                assert_eq!(m.haltung, Haltung::Faellen);
+                assert!([1.14, 2.96].iter().any(|t| (m.seit % 3.4 - t).abs() < 0.101));
+                assert!(w.fall_frei(o, b.sturz));
+                assert!(abstand(o, [m.ort[0] + 0.95 * b.sturz.sin(), m.ort[1] + 0.95 * b.sturz.cos()]) < 0.01);
+                w.bilanz().unwrap();
+                return;
+            }
+        }
+        panic!("Baum steht noch");
     }
 }
