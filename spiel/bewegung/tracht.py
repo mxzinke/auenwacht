@@ -7,101 +7,176 @@ def farbe(hexadezimal):
     return (np.frombuffer(bytes.fromhex(hexadezimal), dtype="B") / 255.0) ** 2.2
 
 
-# Pattern, outer cloth, trim, sleeves, headwear, hat colour, model.
+# Trade: pattern, outer cloth, trim, sleeves, hat, hat colour, portliness, shoulders, extras.
 BERUFE = {
-    "schmied": (1, "e3c3a0", "56362c", "be876c", "", "603629", 0),
-    "baecker": (2, "fff4da", "ba5f3e", "fff8e6", "coif", "fff9e6", 1),
-    "mueller": (2, "dce6e3", "6e8994", "e6dbc5", "cap", "a7ac9f", 3),
-    "holzfaeller": (3, "eea968", "542e26", "d5bf98", "felt", "954328", 2),
+    "schmied": (1, "e3c3a0", "56362c", "be876c", "", "", .03, .10, ()),
+    "baecker": (2, "fff4da", "ba5f3e", "fff8e6", "coif", "fff9e6", .22, .03, ()),
+    "mueller": (2, "dce6e3", "6e8994", "e6dbc5", "cap", "a7ac9f", .10, .05, ()),
+    "holzfaeller": (3, "eea968", "542e26", "d5bf98", "", "", .02, .08, ("pouch",)),
+    "saeger": (3, "d9b06a", "5b3a22", "efe0bd", "", "", -.04, .05, ("pouch",)),
+    "fischer": (7, "5f9db5", "efe0b8", "e6efec", "cap", "35566b", .0, .04, ()),
+    "bauer": (5, "a9b35a", "6b4a2a", "efe3c4", "straw", "ffd686", .0, .03, ()),
+    "steinhauer": (1, "cfccc0", "6a5a4a", "d6cfbf", "cap", "8a6644", .0, .09, ()),
+    "schuerfer": (5, "a89c88", "4d3a2b", "d6c7a8", "cap", "5d4a38", -.05, .06, ()),
+    "brauer": (1, "d97f52", "5a2f22", "f0dcb8", "", "", .27, .06, ()),
+    "wirt": (2, "c9503f", "6d2a20", "fff2d8", "", "", .20, .03, ()),
+    "schaefer": (0, "d9c7a2", "7a5c3a", "ece0c6", "felt", "8a7350", -.05, .0, ("gown",)),
+    "foerster": (3, "6d9f4e", "3c2a1c", "d8cfa6", "felt", "3f6b38", -.03, .03, ("pouch",)),
+    "fuhrmann": (5, "b98a58", "4b2f1d", "e2d0a8", "felt", "5c4030", .08, .05, ()),
+    "sieder": (2, "cfe0e4", "4d7f93", "f2efe2", "cap", "e4e9e2", .04, .0, ()),
+    "zimmermann": (3, "cfa65f", "3f2c20", "e8d9b4", "felt", "3a2f2a", .0, .05, ("pouch",)),
 }
 
-
-# Hair, headwear, outer cloth, portliness, shoulder width, forward lean.
+# Hair, headwear, outer cloth, portliness, shoulder width. The order follows the painted portraits.
 LEUTE = {
     "mann": [
-        ("895438","hood","3274a7", .12,.07,.00),
-        ("63331e","coif","468640",-.12,-.07,.01),
-        ("b6803f","straw","388ebd",.00,.05,.00),
-        ("d0c0a3","cap","d99837",-.06,.00,.035),
-        ("948270","hood","305b91",-.16,-.05,.05),
-        ("9d7046","coif","539643",.28,.08,.00),
-        ("af7740","felt","397eae",-.13,-.04,.00),
-        ("e8ddc6","felt","db993c",.20,.04,.025),
+        ("895438", "hood", "3274a7", .12, .07),
+        ("63331e", "coif", "468640", -.12, -.07),
+        ("b6803f", "straw", "388ebd", .00, .05),
+        ("d0c0a3", "cap", "d99837", -.06, .00),
+        ("948270", "hood", "305b91", -.16, -.05),
+        ("9d7046", "coif", "539643", .28, .08),
+        ("af7740", "straw", "397eae", -.13, -.04),
+        ("e8ddc6", "felt", "db993c", .20, .04),
     ],
     "frau": [
-        ("65402c","veil","c14432",.20,.07,.00),
-        ("844429","kerchief","2f84ae",-.04,.00,.00),
-        ("604631","coif","418346",-.12,-.04,.03),
-        ("d7a354","hair","e8a638",.00,-.05,.00),
-        ("c5ad8a","veil","a4402e",.05,.00,.05),
-        ("66351f","kerchief","3886a2",.21,.06,.00),
-        ("7d4927","coif","609143",.09,.00,.00),
-        ("e6d3af","hair","e2a233",.13,.00,.035),
+        ("65402c", "veil", "c14432", .20, .07),
+        ("844429", "kerchief", "2f84ae", -.04, .00),
+        ("604631", "coif", "418346", -.12, -.04),
+        ("d7a354", "hair", "e8a638", .00, -.05),
+        ("c5ad8a", "veil", "a4402e", .05, .00),
+        ("66351f", "kerchief", "3886a2", .21, .06),
+        ("7d4927", "coif", "609143", .09, .00),
+        ("e6d3af", "hair", "e2a233", .13, .00),
     ],
     "kind": [
-        ("ba7d3b","hair","e8ad3d",.02,.00,.00),
-        ("754024","hood","337698",.08,.04,.00),
-        ("86502e","hair","c27c35",-.06,.01,.00),
-        ("613924","hood","378e92",-.04,.00,.00),
-        ("d27e2d","hair","e59e44",.10,.04,.00),
-        ("6a392a","hood","346887",.03,.00,.00),
+        ("ba7d3b", "hair", "e8ad3d", .02, .00),
+        ("754024", "hood", "337698", .08, .04),
+        ("86502e", "hair", "c27c35", -.06, .01),
+        ("613924", "hood", "378e92", -.04, .00),
+        ("d27e2d", "hair", "e59e44", .10, .04),
+        ("6a392a", "hood", "346887", .03, .00),
     ],
 }
+BART = (0, 3, 4, 7)
+ZOPF = (1, 3, 5, 7)
+
+# Strangers, traders and enemies: face, shape, hair, beard, hat, hat colour,
+# then pattern, outer cloth, trim, sleeves, portliness, extras.
+FREMDE = {
+    "mann": {
+        "raeuber": (0, 1, "3b2a1c", 1, "hood", "565a3c", 5, "7a6040", "4a4630", "a8987a", .0, ("pouch",)),
+        "dieb": (22, 2, "a5682e", 0, "cap", "5a4632", 5, "b98a3c", "4a3826", "d8c8a0", -.12, ("pouch",)),
+        "gauner": (6, 1, "3a2a22", 0, "hood", "4a4858", 0, "5a5468", "2e2a36", "9a92a0", -.08, ()),
+        "soldat": (4, 3, "a89c8c", 1, "helm", "a7acb4", 5, "8a6a4c", "4c3626", "b8a68c", .06, ()),
+        "pilger": (7, 3, "c8b698", 1, "felt", "6a4a34", 6, "9a6c46", "5c3c28", "d8c4a0", .06, ("gown",)),
+        "spielmann": (5, 0, "33221a", 0, "cap", "b23a2c", 6, "e0a63a", "9c2f2a", "f4e6c8", -.06, ()),
+        "bader": (23, 0, "3a2a22", 1, "", "", 2, "d8cdb8", "6a4a34", "eee4d0", .04, ()),
+        "bote": (6, 2, "8a5c34", 0, "cap", "b08c60", 6, "3e6c96", "d8b46a", "e6dcc4", -.06, ("pouch",)),
+        "salz": (3, 3, "8e8a84", 1, "cap", "6c6862", 6, "7c94ac", "4a5868", "d8d4c8", .02, ("gown", "pouch")),
+        "korn": (5, 1, "c89a5c", 0, "cap", "c8882e", 6, "b8442f", "e0a840", "f4e6c8", .34, ("gown", "pouch")),
+        "kraemer": (2, 2, "b0602c", 1, "felt", "4f6a3a", 6, "6f8a44", "8c2f28", "f0e2c2", -.08, ("gown", "pouch")),
+    },
+    "frau": {
+        "tuch": (11, 1, "3a231c", 0, "kerchief", "96282c", 6, "a83a4c", "e2ac48", "3f8c94", .06, ()),
+    },
+    "kind": {},
+}
+HAUBEN = {"coif", "hood", "veil", "kerchief"}
 
 
-def trachten(art, basis):
-    for i, (haar,hut,stoff,*_) in enumerate(LEUTE[art]):
-        teile=["body","shirt","shoes","belt","tunic","skirt",hut]
-        if art=="mann":
-            if i in (0,3,4,7):
-                teile+=["beard"]
-            if hut in ("felt","straw","cap"):
-                teile+=["hair"]
-        if art=="frau" and i in (1,3,5,7):
-            teile+=["braid"]
-        if art=="kind" and i in (0,4):
-            teile=["body","shirt","shoes","belt","wams","thighs",hut]
-        farbton={"coif":"fff4de","veil":"f4e4c4","felt":"744126","cap":"743823","hood":stoff if art=="mann" else "b43223"}.get(hut,"ae342b")
-        yield dict(teile=teile,gesicht=basis[i%min(4,len(basis))]["gesicht"],farben=basis[0]["farben"],person=i,
-                   schnitt=(5 if art=="kind" and i==2 else 0,stoff,("ffc968" if i%2==0 else "fff1d2"),"ffebc4",farbton))
-    if art=="kind":
+def stuecke(art, basis):
+    """Heads belong to the person, clothes to the trade. The far level stays in one piece."""
+    vorn = {"mann": 0, "frau": 8, "kind": 16}[art]
+    form = lambda i: basis[i % min(4, len(basis))]["gesicht"]
+    leib = ["body", "shirt", "shoes", "belt", "tunic", "skirt"]
+    if art == "frau":
+        leib.remove("skirt")
+    oben = ["body", "shirt", "tunic"]
+
+    def haar(hut, person):
+        # A coif or a hood hides the hair, a braid hangs out behind.
+        zopf = ["braid"] if art == "frau" and person in ZOPF else []
+        return ([] if hut in HAUBEN else ["hair"]) + zopf
+
+    def bart(person):
+        return ["beard"] if art == "mann" and person in BART else []
+
+    def eigen(i):
+        _, hut, stoff, *_ = LEUTE[art][i]
+        if hut == "hair":
+            return "", ""
+        if hut == "hood":
+            return hut, stoff if art == "mann" else "b43223"
+        return hut, dict(coif="fff4de", veil="f4e4c4", felt="744126", cap="743823", kerchief="ae342b", straw="ffd686")[hut]
+
+    def stueck(name, nur, teile, person=0, n=0, g=None, ton="895438", schnitt=(0, "ffffff", "ffffff", "ffffff"), farbton="", bauch=0., schulter=0., **mehr):
+        return dict(name=name, nur=nur, teile=teile, person=person, n=n, gesicht=form(person) if g is None else g, haar=ton,
+                    farben=basis[0]["farben"], schnitt=(*schnitt, farbton or "895438"), bauch=bauch, schulter=schulter, **mehr)
+
+    for i, (ton, hut, stoff, bauch, schulter) in enumerate(LEUTE[art]):
+        teil, farbton = eigen(i)
+        hose = art == "kind" and i in (0, 4)
+        unten = ["body", "shirt", "shoes", "belt", "wams", "thighs"] if hose else leib
+        schnitt = (5 if art == "kind" and i == 2 else 0, stoff, "ffc968" if i % 2 == 0 else "fff1d2", "ffebc4")
+        kopf = haar(teil, i) + bart(i)
+        ganz = unten + kopf + ([teil] if teil else [])
+        yield stueck(f"{art}{i}", "leib", unten, i, vorn + i, ton=ton, schnitt=schnitt, farbton=farbton, bauch=bauch, schulter=schulter, ganz=ganz)
+        for name, h, f in [("k", teil, farbton), ("h", "helm", ""), ("o", "coif", "")]:
+            # "h" leaves room for a hat, "o" for a hood. Both bring no cloth themselves.
+            offen = name != "k"
+            if offen and art == "kind" and name == "h":
+                continue
+            t = oben + haar(h, i) + bart(i) + ([h] if h else [])
+            yield stueck(f"{art}_{name}{i}", "kopf", t, i, vorn + i, ton=ton, farbton=f, ohne=h if offen else "", weit=h == "hood")
+    huete = {n: (b[4], b[5]) for n, b in BERUFE.items() if b[4]} if art != "kind" else {}
+    if art == "frau":
+        huete = {n: ("coif" if h == "coif" else "kerchief", f if h == "coif" else dict(straw="f0d890").get(h, f)) for n, (h, f) in huete.items()}
+    huete["wache"] = ("helm", "a7acb4") if art == "mann" else ("kerchief", "7f96ac")
+    if art == "kind":
+        huete = {}
+    warm = "veil" if art == "frau" else "hood"
+    for i, f in enumerate(["5b7fa0", "8c4a34", "6c7f4a"]):
+        huete[f"winter{i}"] = (warm, f)
+    for name, (h, f) in huete.items():
+        yield stueck(f"{art}_hut_{name}", "hut", oben + [h], farbton=f, hut=h, weit=h == "hood")
+    for i, f in enumerate(["6f8ea8", "9c5a40", "7d8c58"]):
+        yield stueck(f"{art}_umhang{i}", "umhang", oben, schnitt=(0, f, "f2e6cc", f), farbton=f)
+    if art == "kind":
         return
-    for t in basis[4:]:
-        yield t
-    for rolle, (muster, stoff, saum, arm, hut, farbton, kopf) in BERUFE.items():
-        teile = ["body", "shirt", "shoes", "belt", "tunic", "skirt"]
-        if art == "mann":
-            if hut != "coif":
-                teile += ["hair"]
-            if kopf in (0, 3):
-                teile += ["beard"]
-            if rolle == "holzfaeller":
-                teile += ["pouch"]
-        elif hut in ("felt", "cap"):
-            hut = "kerchief"
-        if hut:
-            teile += [hut]
-        elif art == "frau":
-            teile += ["hair", "braid"]
-        yield dict(rolle=rolle,teile=teile,gesicht=basis[kopf]["gesicht"],farben=basis[kopf]["farben"],
-                   person=kopf,schnitt=(muster,stoff,saum,arm,farbton))
+    for name, (muster, stoff, saum, arm, h, f, bauch, schulter, extra) in BERUFE.items():
+        teile = leib + ([x for x in extra] if art == "mann" else [])
+        if "gown" in teile:
+            teile = [t for t in teile if t != "skirt"] + ["thighs"]
+        hut = huete.get(name, ("coif" if art == "frau" else "", "fff4de"))[0]
+        yield stueck(f"{art}_{name}", "leib", teile, 2, vorn + 2, ton=LEUTE[art][2][0], schnitt=(muster, stoff, saum, arm), farbton=huete.get(name, ("", "fff4de"))[1],
+                     bauch=bauch, schulter=schulter, rolle=name, ganz=teile + (["hair"] if hut not in HAUBEN else []) + ([hut] if hut else []))
+    if art == "frau":
+        # A tabard over the dress, the hair tied back under steel-blue cloth.
+        yield stueck("frau_wache", "leib", leib, 2, vorn + 2, schnitt=(4, "4f86b4", "e0ac48", "e8dcc4"), farbton="7f96ac", schulter=.05, rolle="wache", ganz=leib + ["kerchief"])
+    if art == "mann":
+        t = basis[4]
+        teile = [x for x in t["teile"] if x not in ("helm", "hair", "beard")]
+        yield dict(name="mann_wache", nur="leib", rolle="wache", teile=teile, ganz=t["teile"], gesicht=form(2), farben=t["farben"], person=2, n=2, haar=LEUTE[art][2][0], bauch=0, schulter=0)
+    for name, (n, g, ton, b, h, f, muster, stoff, saum, arm, bauch, extra) in FREMDE[art].items():
+        teile = leib + list(extra)
+        if "gown" in teile:
+            teile = [t for t in teile if t != "skirt"] + ["thighs"]
+        kopf = (["hair"] if h not in HAUBEN else []) + (["braid"] if art == "frau" else []) + (["beard"] if b else []) + ([h] if h else [])
+        yield stueck(f"{art}_{name}", "leib", teile, 0, n, form(g), ton, (muster, stoff, saum, arm), f, bauch, 0., rolle=name, ganz=teile + kopf)
+        yield stueck(f"{art}_k_{name}", "kopf", oben + kopf, 1 if name == "bader" else 0, n, form(g), ton, farbton=f)
 
 
-def formen(art,person,ort,teil,daten,schlank=False):
+def formen(art,person,ort,teil,daten,bauch,schulter):
     x,y,z = ort.T
     pos=daten["POSITION"]
     frau=art=="frau"
-    _,_,_,bauch,schulter,neige=LEUTE[art][person]
-    if schlank:
-        # Blades and spears stop at this body.
-        bauch=schulter=neige=0
     mitte=.91 if frau else 1.005
     brust=1.23 if frau else 1.38
     # Change volume without touching joint centres or the soles.
     taille = np.exp(-((y-mitte-.06)/.18)**2)*np.clip((.285-abs(x))/.09,0,1)
     pos[:,0]*=1+.64*bauch*taille+schulter*np.exp(-((y-brust)/.136)**2)
     pos[:,2]+=bauch*(z-.016)*taille
-    pos[:,2]+=neige*np.clip((y-mitte)/.45,0,1)
     kopf=np.clip((y-(1.31 if frau else 1.48))/.073,0,1)
     pos[:,0]*=1+kopf*.10
     pos[:,1]+=kopf*.10*(y-(1.414 if frau else 1.59))
@@ -125,16 +200,16 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
     rolle = tracht.get("rolle")
     frau = art == "frau"
     x, y, z = ort.T
-    person=tracht.get("person",0)
-    formen(art,person,ort,teil,daten,rolle in ("wache","raeuber"))
-    if {"coif","hood","veil","kerchief"}.intersection(tracht["teile"]):
+    person=tracht["person"]
+    formen(art,person,ort,teil,daten,tracht["bauch"],tracht["schulter"])
+    if HAUBEN.intersection(tracht["teile"]):
         # Tuck the ears under the cloth.
         breite=.076 if frau else .079
         ohr=(teil==0)&(abs(x)>breite)&(z<.075)&(y>(1.36 if frau else 1.53))
         daten["POSITION"][ohr,0]*=breite/abs(x[ohr])
-    kopf=person+{"mann":0,"frau":8,"kind":16}[art]
+    kopf=tracht["n"]
     f = daten["COLOR_0"].copy()
-    muster = {"wache": 4, "raeuber": 5, "haendler": 6}.get(rolle, 0)
+    muster = 4
     if "schnitt" in tracht:
         muster, stoff, saum, arm, hut = tracht["schnitt"]
         f[ton == 3] = farbe(stoff)
@@ -142,9 +217,10 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
         f[ton == 7] = farbe(arm)
         f[np.isin(teil, [10, 11, 12, 13, 14, 15, 16])] = farbe(hut)
     f[teil == 3] = farbe("b78157")
-    f[ton == 1] = farbe(LEUTE[art][person][0])
+    f[ton == 1] = farbe(tracht["haar"])
     f[teil == 2] = farbe("935631")
-    f[teil == 13] = farbe("ffd686")
+    if "schnitt" not in tracht:
+        f[teil == 13] = farbe("ffd686")
     f[teil == 21] = farbe("939dac")
     f[ton == 8] = farbe("796050")
     f[np.isin(teil, [0, 18]) & (ton != 8)] = 1.0
@@ -180,17 +256,21 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
     haut = np.isin(t, [0, 18]) & ~bein & ~gesicht
     gruppe = np.select(
         [gesicht, haut, bein, rumpf, t == 3, leder, np.isin(t, [8, 9, 17]), t == 13],
-        [12 + frau, 16, 17, muster, 10, 18, 9, 11],
+        [12 + frau, 16, 17, 0, 10, 18, 9, 11],
         8,
     )
+    if tracht["nur"] == "umhang":
+        gruppe[:] = 8
     winkel = np.arctan2(x, z - 0.035) / (2 * np.pi)
     hinten = np.ptp(winkel[tri], axis=1) > 0.5
     k = gruppe[:, None] * 2 + (hinten[:, None] & (winkel[tri] < 0))
+    # The same cut gives the same order of vertices, whatever the pattern.
     code, neu = np.unique((k * len(x) + tri).ravel(), return_inverse=True)
     ids = code % len(x)
     g = code // len(x) // 2
+    g = np.where(g == 0, muster, g)
     rund = winkel[ids] + (code // len(x)) % 2
-    u, v = 256 + rund * 476, np.interp(y[ids], [0.08 if frau else 0.50, mitte, laenge], [482, 190, 8])
+    u, v = 256 + rund * 476, np.interp(y[ids], [0.08 if frau else 0.11 if "gown" in tracht["teile"] else 0.50, mitte, laenge], [482, 190, 8])
     a, b, c = x[ids], y[ids], z[ids]
 
     def feld(n, r, s):
@@ -220,4 +300,6 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
     g = np.choose(np.clip(g - 15, 0, 3), [g, 12, 8, 10])
     uv = (np.column_stack([u, v]).clip(6, 506) + 512 * np.column_stack([g % 4, g // 4])) / 2048.0
     daten.pop("COLOR_0")
+    # The alpha channel tells the shader which parts are polished steel.
+    farben = np.column_stack([np.clip(farben, 0, 1), teil[ids] != 21])
     return neu, dict(TEXCOORD_0=uv, COLOR_0=farben, **{k: a[ids] for k, a in daten.items()})

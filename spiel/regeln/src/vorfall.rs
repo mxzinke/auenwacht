@@ -857,6 +857,8 @@ impl Welt {
                 let wo = self.haushalte.iter().filter(|h| !h.koffer).min_by_key(|h| (h.haus.is_none(), self.dorf().filter(|m| m.haushalt == h.id).count())).map(|h| h.id);
                 if let (Some(h), Some(m)) = (wo, self.leute.iter_mut().find(|m| m.id == v.mensch)) {
                     (m.rolle, m.haushalt, m.name) = (Rolle::Dorf, h, "Humpel".into());
+                    // Without the helmet he is one of the grey ones.
+                    m.gesicht = 4;
                 }
             }
             Fremd::Pilger => {

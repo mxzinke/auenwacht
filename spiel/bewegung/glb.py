@@ -1,5 +1,6 @@
 """Small glTF 2.0 writer and reader for the packed Auenwacht bodies."""
 
+import hashlib
 import json
 import struct
 from pathlib import Path
@@ -8,7 +9,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from gelenke import E
-from tracht import kleiden, trachten
+from tracht import HAUBEN, kleiden, stuecke
 from stoff import malen
 
 HIER = Path(__file__).resolve().parent
@@ -29,23 +30,31 @@ class Datei:
             bufferViews=[],
         )
         self.b = bytearray()
+        self.gleich = {}
 
-    def feld(self, werte):
+    def feld(self, werte, anteil=False):
         a = np.asarray(werte)
         if a.dtype.kind == "f":
             a = a.astype("<f4")
         a = a.reshape(len(a), -1)
         art = {1: "SCALAR", 2: "VEC2", 3: "VEC3", 4: "VEC4", 16: "MAT4"}[a.shape[1]]
+        # Clothes of the same cut share shape, weights and triangles.
+        schluessel = (hashlib.sha256(a.tobytes()).digest(), a.dtype.char, a.shape, anteil)
+        if schluessel in self.gleich:
+            return self.gleich[schluessel]
         views = self.d["bufferViews"]
         views.append(dict(buffer=0, byteLength=a.nbytes, byteOffset=len(self.b)))
         self.b.extend(a.tobytes())
         self.b.extend(bytes(-len(self.b) % 4))
         typ = {"f": 5126, "B": 5121, "H": 5123, "I": 5125}[a.dtype.char]
         wert = dict(bufferView=len(views) - 1, componentType=typ, count=len(a), type=art)
+        if anteil:
+            wert["normalized"] = True
         if a.shape[1] in (1, 3):
             wert.update(min=a.min(axis=0).tolist(), max=a.max(axis=0).tolist())
         self.d["accessors"].append(wert)
-        return len(self.d["accessors"]) - 1
+        self.gleich[schluessel] = len(self.d["accessors"]) - 1
+        return self.gleich[schluessel]
 
     def knoten(self, name, wurzel=False, **werte):
         i = len(self.d["nodes"])
@@ -53,6 +62,22 @@ class Datei:
         if wurzel:
             self.d["scenes"][0]["nodes"].append(i)
         return i
+
+    def klein(self, name, werte):
+        """Weights in bytes that still add up to one, colours in two bytes."""
+        if name == "WEIGHTS_0":
+            w = np.asarray(werte) * 255
+            b = np.round(w).astype(int)
+            b[np.arange(len(b)), b.argmax(axis=1)] += 255 - b.sum(axis=1)
+            return self.feld(b.astype("B"), True)
+        if name == "COLOR_0":
+            c = np.asarray(werte)
+            if c.shape[1] == 3:
+                c = np.column_stack([np.clip(c, 0, 1), np.ones(len(c))])
+            return self.feld(np.round(c * 65535).astype("H"), True)
+        if name == "TEXCOORD_0" and np.min(werte) >= 0 and np.max(werte) <= 1:
+            return self.feld(np.round(np.asarray(werte) * 65535).astype("H"), True)
+        return self.feld(werte)
 
     def netz(self, name, material, index, **daten):
         # A few decimated clothing seams have null normals.
@@ -67,8 +92,8 @@ class Datei:
         if "WEIGHTS_0" in daten:
             assert np.allclose(daten["WEIGHTS_0"].sum(axis=1), 1)
         p = dict(
-            attributes={k: self.feld(v) for k, v in daten.items()},
-            indices=self.feld(index.astype(np.uint32).ravel()),
+            attributes={k: self.klein(k, v) for k, v in daten.items()},
+            indices=self.feld(index.astype(np.uint16 if index.max() < 65535 else np.uint32).ravel()),
             material=material,
         )
         self.d["meshes"].append(dict(name=name, primitives=[p]))
@@ -160,12 +185,17 @@ class Figur:
         )
         kinder = [self.start]
         saum = []
-        for nummer, tracht in enumerate(trachten(art, json.loads((VORLAGE / "tracht.json").read_text())[art])):
-            maske = sum(1 << daten["parts"].index(t) for t in tracht["teile"])
+        nummer_von = daten["parts"].index
+        for nummer, tracht in enumerate(stuecke(art, json.loads((VORLAGE / "tracht.json").read_text())[art])):
             for stufe, lod in enumerate(daten["lods"]):
+                nur = tracht["nur"]
+                if stufe == 2:
+                    if nur != "leib":
+                        continue
+                    nur, tracht = None, {**tracht, "teile": tracht["ganz"]}
+                maske = sum(1 << nummer_von(t) for t in tracht["teile"])
                 rolle = tracht.get("rolle")
-                typ = "_" + rolle if rolle else str(nummer)
-                name = f"{art}{typ}_{stufe}"
+                name = f"{tracht['name']}_{stufe}"
                 n = lod["vertices"]
                 offset = anfang + lod["offset"]
 
@@ -207,10 +237,11 @@ class Figur:
                     p[taille, 1] -= 0.009
                     p[taille, 1] += (p[taille, 1] - p[taille, 1].mean()) * 1.35
                     p[taille, 2] *= 1.054
-                    taille = (teil == 0) & (abs(p[:, 1] - p[teil == 3, 1].mean()) < 0.043)
+                    arm = (np.isin(gelenk, range(7, 21)) * w).sum(axis=1) > 0
+                    taille = (teil == 0) & ~arm & (abs(p[:, 1] - p[teil == 3, 1].mean()) < 0.043)
                     p[taille, 2] *= 0.84
                     p[taille, 0] *= 0.88
-                if rolle == "raeuber":
+                if rolle in ("raeuber", "dieb"):
                     # Tuck the shirt under the belt when the hips fold.
                     taille = (teil == 1) & (p[:, 1] < 0.505) & (abs(p[:, 0]) < 0.092)
                     p[taille, 0] *= 0.82
@@ -230,6 +261,31 @@ class Figur:
                     finger = (np.isin(gelenk, [10, 11, 12, 17, 18, 19]) * w).sum(axis=1) > 0.5
                     hand = (teil[index[:, 0]] == daten["parts"].index("thighs")) & finger[index].all(axis=1)
                     auswahl = np.concatenate([auswahl, index[hand]])
+                if nur:
+                    kopfteile = [nummer_von(t) for t in (*HAUBEN, "beard", "hair", "felt", "straw", "cap", "braid", "helm")]
+                    t = teil[auswahl[:, 0]]
+                    hoch = schnitt[auswahl, 1].mean(axis=1)
+                    oben = np.isin(t, kopfteile) | (t == 0) & (hoch > (1.305 if art == "frau" else 1.465))
+                    if tracht.get("weit"):
+                        # The collar of the hood lies over vests and broad shoulders.
+                        kragen = teil == nummer_von("hood")
+                        y = schnitt[kragen, 1]
+                        p[kragen] += normal[kragen] * (0.006 * np.clip((1.5 - y) / 0.07, 0, 1))[:, None]
+                        p[kragen, 0] *= 1 + 0.08 * np.exp(-(((y - 1.38) / 0.136) ** 2))
+                    if nur == "leib":
+                        k = ~oben
+                    elif nur == "kopf":
+                        k = oben & (t != nummer_von(tracht["ohne"]) if tracht.get("ohne") else True)
+                    elif nur == "hut":
+                        k = t == nummer_von(tracht["hut"])
+                    else:
+                        # The hem of the cape runs level around the chest and arms.
+                        saumhoch = 1.03 if art == "frau" else 1.19
+                        k = (t == nummer_von("tunic")) & (schnitt[auswahl, 1].max(axis=1) > saumhoch)
+                        unter = schnitt[:, 1] < saumhoch
+                        p = p + normal * (0.0145 + 0.009 * np.clip((1.45 - schnitt[:, 1]) / 0.3, 0, 1))[:, None]
+                        p[unter, 1] = saumhoch / 2
+                    auswahl = auswahl[k]
                 ids, index = np.unique(auswahl.ravel(), return_inverse=True)
                 j = gelenk[ids]
                 pos = (w[ids, :, None] * ((p[ids, None] - alt[j]) * mass[j] + self.ort[j])).sum(axis=1)
@@ -275,8 +331,6 @@ class Figur:
                     rand = stoff & (pos[:, 1] < 0.225)
                     saum.append((pos[rand], j[rand], w[ids[rand]]))
                 farben = np.minimum(1, np.array(tracht["farben"])[farbe[ids]])
-                if rolle == "raeuber":
-                    farben[taille[ids]] = [0.26, 0.159, 0.098]
                 farben[teil[ids] == 21] = [0.27, 0.352, 0.422]
                 index, stoff = kleiden(art, tracht, index, schnitt[ids], teil[ids], farbe[ids],
                     POSITION=pos,
@@ -288,7 +342,6 @@ class Figur:
                 mesh = datei.netz(name, 0, index, **stoff)
                 kinder.append(datei.knoten(name, mesh=mesh, skin=len(skins) - 1))
                 if not nummer and not stufe:
-                    print(art, "Höhe", round(float(np.ptp(pos[:, 1])), 3))
                     self.sohle = self.ort[23, 1] - pos[:, 1].min()
         if saum:
             p, j, w = [np.concatenate(a) for a in zip(*saum)]

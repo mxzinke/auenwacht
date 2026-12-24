@@ -49,10 +49,12 @@ def pruefen(pfad, infos, figuren, griff=None):
     def lesen(i):
         a = d["accessors"][i]
         v = d["bufferViews"][a["bufferView"]]
-        typ = np.dtype({5121: "u1", 5125: "<u4", 5126: "<f4"}[a["componentType"]])
+        typ = np.dtype({5121: "u1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}[a["componentType"]])
         daten = np.frombuffer(b, typ, v["byteLength"] // typ.itemsize, ende + 8 + v["byteOffset"]).reshape(
             a["count"], -1
         )
+        if a.get("normalized"):
+            return daten / np.iinfo(typ).max
         return daten.astype(float) if typ.kind == "f" else daten
 
     ergebnis = {}
@@ -182,8 +184,8 @@ def pruefen(pfad, infos, figuren, griff=None):
         elif tat not in ("liegen", "bahre_liegen", "aufrappeln", "spielen"):
             fuss = max(laenge(p[:, i] - p[0, i]).max() for i in [23, 27])
         if tat == "bahre_liegen":
-            mesh = next(x for x in d["meshes"] if x["name"] == art + "0_0")["primitives"][0]
-            ort, j, w = [lesen(mesh["attributes"][k]) for k in ("POSITION", "JOINTS_0", "WEIGHTS_0")]
+            netze = [x["primitives"][0]["attributes"] for x in d["meshes"] if x["name"] in (art + "0_0", art + "_k0_0")]
+            ort, j, w = [np.concatenate([lesen(m[k]) for m in netze]) for k in ("POSITION", "JOINTS_0", "WEIGHTS_0")]
             lokal = ort[:, None] - f.ort[j]
             for idx in np.linspace(0, len(t) - 1, 9).astype(int):
                 haut = (w[:, :, None] * (p[idx, j] + (r[idx, j] @ lokal[..., None])[..., 0])).sum(axis=1)
@@ -439,10 +441,12 @@ def pruefen(pfad, infos, figuren, griff=None):
 
 def trefferprobe(figur, art, d, lesen, treffer):
     # Ray/triangle intersection on the skinned defending character.
-    modell = "mann_raeuber_0" if art == "mann" else "frau0_0"
-    mesh = next(x for x in d["meshes"] if x["name"] == modell)["primitives"][0]
-    index = lesen(mesh["indices"]).reshape(-1, 3)
-    ort, gelenke, gewicht = [lesen(mesh["attributes"][k]) for k in ("POSITION", "JOINTS_0", "WEIGHTS_0")]
+    modell = ("mann_raeuber_0", "mann_k_raeuber_0") if art == "mann" else ("frau0_0", "frau_k0_0")
+    netze = [x["primitives"][0] for x in d["meshes"] if x["name"] in modell]
+    teile = [[lesen(m["attributes"][k]) for m in netze] for k in ("POSITION", "JOINTS_0", "WEIGHTS_0")]
+    start = np.cumsum([0] + [len(a) for a in teile[0]])
+    index = np.concatenate([lesen(m["indices"]).reshape(-1, 3).astype(int) + n for m, n in zip(netze, start)])
+    ort, gelenke, gewicht = map(np.concatenate, teile)
     p, r = treffer[art + "_getroffen"]
     # The two reactions branch after impact.
     p2, r2 = treffer[art + "_getroffen_2"]

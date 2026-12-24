@@ -72,7 +72,8 @@ struct Figur {
     bahre: Option<Gd<Node3D>>,
     dritte: Option<(Gd<BoneAttachment3D>, Gd<MeshInstance3D>)>,
     laterne: Option<Gd<OmniLight3D>>,
-    tracht: String,
+    tracht: Tracht,
+    umziehen: f32,
     clip: String,
     /// Counts the postures, so that a blow keeps its kind until it is over.
     folge: (Haltung, u32),
@@ -116,21 +117,34 @@ pub struct Schlag {
     pub ort: Vector3,
     pub blick: f32,
 }
+/// What somebody has on. The face stays, the clothes follow the trade and the season.
+#[derive(Clone, PartialEq, Default)]
+struct Tracht {
+    kleid: &'static str,
+    winter: bool,
+    /// Faded cloth for a household that never bought any.
+    arm: bool,
+}
+type Schrank = HashMap<String, (Gd<Mesh>, Gd<Skin>)>;
 pub struct Leute {
     wurzel: Gd<Node3D>,
     vorlagen: HashMap<&'static str, Gd<Node3D>>,
+    /// Heads, bodies, hats and capes by name and level of detail.
+    schrank: Schrank,
+    stoff: Option<Gd<ShaderMaterial>>,
     buch: Buch,
     figuren: HashMap<u32, Figur>,
     pub schlaege: Vec<Schlag>,
-    umrissen: Option<(u32, String)>,
+    umrissen: Option<(u32, Tracht)>,
 }
 /// One figure each of man, woman and child, with only its own movements.
-fn vorlagen() -> HashMap<&'static str, Gd<Node3D>> {
+fn vorlagen() -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<Gd<ShaderMaterial>>) {
     let mut aus = HashMap::new();
+    let mut schrank = HashMap::new();
+    let mut stoff = None;
     let Some(szene) = lade::<PackedScene>("res://leute/leute.glb") else {
-        return aus;
+        return (aus, schrank, stoff);
     };
-    let mut stoffe = HashMap::new();
     for art in ["mann", "frau", "kind"] {
         let k = szene.instantiate_as::<Node3D>();
         for x in ["mann", "frau", "kind"] {
@@ -160,25 +174,27 @@ fn vorlagen() -> HashMap<&'static str, Gd<Node3D>> {
             sp.remove_animation_library("");
             sp.add_animation_library("", &neu);
         }
-        // Share one material per imported atlas across figures and detail levels.
+        // The clothes hang in one wardrobe. A figure takes out only what it wears.
         for x in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
-            let mut x = x.cast::<MeshInstance3D>();
-            let Some(m) = x.get_active_material(0).and_then(|m| m.try_cast::<BaseMaterial3D>().ok()) else { continue };
-            let stoff = stoffe.entry(m.instance_id()).or_insert_with(|| {
+            let x = x.cast::<MeshInstance3D>();
+            if let Some(m) = x.get_active_material(0).and_then(|m| m.try_cast::<BaseMaterial3D>().ok()).filter(|_| stoff.is_none()) {
                 let mut s = ShaderMaterial::new_gd();
                 s.set_shader(&load::<Shader>("res://shader/kleid.gdshader"));
                 s.set_shader_parameter("tuch", &m.get_texture(base_material_3d::TextureParam::ALBEDO).to_variant());
                 s.set_shader_parameter("relief", &m.get_texture(base_material_3d::TextureParam::NORMAL).to_variant());
-                s
-            });
-            x.set_material_override(&*stoff);
+                stoff = Some(s);
+            }
+            if let (Some(m), Some(h)) = (x.get_mesh(), x.get_skin()) {
+                schrank.insert(x.get_name().to_string(), (m, h));
+            }
+            x.free();
         }
         // Else a copy would load all three figures again.
         let mut k = k;
         k.set_scene_file_path("");
         aus.insert(art, k);
     }
-    aus
+    (aus, schrank, stoff)
 }
 impl Drop for Leute {
     fn drop(&mut self) {
@@ -256,7 +272,8 @@ impl INode3D for Gesichter {
                 self.base().get_tree().quit();
                 return;
             };
-            let mut f = l.figur(m, ["", "wache", "raeuber", "haendler"][(m.gesicht / 50) as usize]).unwrap();
+            let kleid = ["", "wache", "raeuber", "kraemer"][(m.gesicht / 50) as usize];
+            let mut f = l.figur(m, &Tracht { kleid, ..Default::default() }).unwrap();
             let art = sorte(m);
             f.spieler.play_ex().name(&format!("{art}_stehen")).done();
             f.ding.set_visible(false);
@@ -287,47 +304,87 @@ impl Leute {
         eltern.add_child(&wurzel);
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
         let buch: Buch = serde_json::from_str(&text).unwrap_or_default();
-        Self { wurzel, vorlagen: vorlagen(), buch, figuren: HashMap::new(), schlaege: vec![], umrissen: None }
+        let (vorlagen, schrank, stoff) = vorlagen();
+        Self { wurzel, vorlagen, schrank, stoff, buch, figuren: HashMap::new(), schlaege: vec![], umrissen: None }
     }
-    fn figur(&mut self, m: &Mensch, tracht: &str) -> Option<Figur> {
+    /// The parts for one person: body, head and, if the trade or the frost asks for it, hat and cape.
+    fn stuecke(&self, m: &Mensch, t: &Tracht) -> Vec<String> {
+        let art = sorte(m);
+        let da = |n: &str| self.schrank.contains_key(&format!("{n}_0"));
+        let kind = m.wer == Wer::Kind;
+        let i = m.gesicht % if kind { 6 } else { 8 };
+        let umhang = t.winter.then(|| format!("{art}_umhang{}", m.id % 3));
+        let fremd = format!("{art}_k_{}", t.kleid);
+        if !t.kleid.is_empty() && da(&fremd) {
+            return [format!("{art}_{}", t.kleid), fremd].into_iter().chain(umhang).collect();
+        }
+        let mut leib = format!("{art}_{}", t.kleid);
+        if kind || t.kleid.is_empty() || !da(&leib) {
+            leib = format!("{art}{i}");
+        }
+        let beruf = format!("{art}_hut_{}", t.kleid);
+        let hut = if !kind && !t.kleid.is_empty() && da(&beruf) {
+            Some((beruf, m.wer == Wer::Frau || t.kleid == "baecker"))
+        } else if t.winter {
+            Some((format!("{art}_hut_winter{}", (m.id / 3) % 3), true))
+        } else {
+            None
+        };
+        let kopf = match &hut {
+            Some((_, haube)) => format!("{art}_{}{i}", if *haube { "o" } else { "h" }),
+            None => format!("{art}_k{i}"),
+        };
+        [leib, kopf].into_iter().chain(hut.map(|h| h.0)).chain(umhang).collect()
+    }
+    /// Puts the clothes on, over the same bones, so that no movement starts anew.
+    fn anziehen(&self, m: &Mensch, t: &Tracht, gestell: &mut Gd<Skeleton3D>) {
+        for x in gestell.get_children().iter_shared() {
+            if x.is_in_group("kleid") {
+                x.free();
+            }
+        }
+        for (i, name) in self.stuecke(m, t).into_iter().enumerate() {
+            for (l, (von, bis, wurf)) in [(0., 15., Wurf::OFF), (15., 46., Wurf::ON), (46., 170., Wurf::ON), (0., 15., Wurf::SHADOWS_ONLY)].into_iter().enumerate() {
+                let Some((mesh, haut)) = self.schrank.get(&format!("{name}_{}", if l == 3 { 1 } else { l })) else { continue };
+                let mut x = MeshInstance3D::new_alloc();
+                x.set_mesh(mesh);
+                x.set_skin(haut);
+                x.add_to_group("kleid");
+                x.set_cast_shadows_setting(wurf);
+                if let Some(s) = &self.stoff {
+                    x.set_material_override(s);
+                }
+                sicht(&x, von, bis);
+                gestell.add_child(&x);
+                x.set_skeleton_path("..");
+                if i == 0 && t.arm {
+                    x.set_instance_shader_parameter("blass", &0.55f32.to_variant());
+                }
+            }
+        }
+        let gurt = match t.kleid {
+            "spielmann" => ("laute", "mann_chest"),
+            "bader" => ("badertasche", "mann_pelvis"),
+            "pilger" => ("pilgerstab", "mann_chest"),
+            _ => return,
+        };
+        if let Some(mesh) = geraet(gurt.0) {
+            let mut an = BoneAttachment3D::new_alloc();
+            gestell.add_child(&an);
+            an.add_to_group("kleid");
+            an.set_bone_name(gurt.1);
+            let mut stueck = MeshInstance3D::new_alloc();
+            stueck.set_mesh(&mesh);
+            sicht(&stueck, 0., 60.);
+            an.add_child(&stueck);
+        }
+    }
+    fn figur(&mut self, m: &Mensch, tracht: &Tracht) -> Option<Figur> {
         let art = sorte(m);
         let k = self.vorlagen.get(art)?.duplicate_node();
-        let kleid = match tracht {
-            "soldat" => "wache",
-            "gauner" => "raeuber",
-            "laute" | "badertasche" | "pilgerstab" => "haendler",
-            _ => tracht,
-        };
-        let meine = if kleid.is_empty() || m.wer == Wer::Kind {
-            format!("{art}{}_", m.gesicht % if m.wer == Wer::Kind { 6 } else { 8 })
-        } else {
-            format!("{art}_{kleid}_")
-        };
-        for x in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
-            let mut x = x.cast::<MeshInstance3D>();
-            let Some(l) = x.get_name().to_string().strip_prefix(&meine).and_then(|l| l.parse::<usize>().ok()) else {
-                x.free();
-                continue;
-            };
-            let (von, bis) = [(0., 15.), (15., 46.), (46., 170.)][l.min(2)];
-            sicht(&x, von, bis);
-            if l == 0 {
-                x.set_cast_shadows_setting(Wurf::OFF);
-            }
-        }
         let spieler = k.find_children_ex("*").type_("AnimationPlayer").owned(false).done().iter_shared().next()?.cast::<AnimationPlayer>();
         let mut gestell = k.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next()?.cast::<Skeleton3D>();
-        if matches!(tracht, "laute" | "badertasche" | "pilgerstab") {
-            if let Some(mesh) = geraet(tracht) {
-                let mut gurt = BoneAttachment3D::new_alloc();
-                gestell.add_child(&gurt);
-                gurt.set_bone_name(if tracht == "badertasche" { "mann_pelvis" } else { "mann_chest" });
-                let mut stueck = MeshInstance3D::new_alloc();
-                stueck.set_mesh(&mesh);
-                sicht(&stueck, 0., 60.);
-                gurt.add_child(&stueck);
-            }
-        }
+        self.anziehen(m, tracht, &mut gestell);
         let mut hand = BoneAttachment3D::new_alloc();
         gestell.add_child(&hand);
         let ding = MeshInstance3D::new_alloc();
@@ -340,7 +397,7 @@ impl Leute {
         ding2.set_visible(false);
         hand2.add_child(&ding2);
         // The watchman's lantern lights his way.
-        let laterne = (tracht == "wache").then(|| {
+        let laterne = (tracht.kleid == "wache").then(|| {
             let mut o = OmniLight3D::new_alloc();
             o.set_color(Color::from_rgb(1., 0.58, 0.19));
             o.set_param(light_3d::Param::RANGE, 7.);
@@ -370,7 +427,8 @@ impl Leute {
             bahre: None,
             dritte: None,
             laterne,
-            tracht: tracht.into(),
+            tracht: tracht.clone(),
+            umziehen: 0.,
             clip: String::new(),
             folge: (Haltung::Stehen, m.id),
             hub: 0.,
@@ -456,41 +514,62 @@ impl Leute {
         let paare = tanzpaare(welt);
         let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
         for m in &welt.leute {
-            let tracht = match m.rolle {
+            let kleid = match m.rolle {
+                Rolle::Raeuber(_) if welt.ist_dieb(m) => "dieb",
                 Rolle::Raeuber(_) => "raeuber",
-                Rolle::Haendler(_) => "haendler",
-                Rolle::Fremder => {
-                    let gast = welt.nachtgast.filter(|g| g.mensch == m.id).map(|g| g.wer).or_else(|| {
-                        welt.vorfall.as_ref().and_then(|v| match v.was {
-                            Sache::Fremder(f) if v.mensch == m.id => Some(f),
-                            _ => None,
-                        })
-                    });
-                    match gast {
-                        Some(Fremd::Spielmann) => "laute",
-                        Some(Fremd::Bader) => "badertasche",
-                        Some(Fremd::Soldat) => "soldat",
-                        Some(Fremd::Pilger) => "pilgerstab",
-                        Some(Fremd::Gauner) => "gauner",
-                        None => "haendler",
-                    }
-                }
-                Rolle::Dorf if m.bahre.as_ref().is_some_and(|b| b.wache) && m.wer == Wer::Mann => "wache",
+                Rolle::Haendler(_) => [("Salz", "salz"), ("Tuch", "tuch"), ("Korn", "korn")].into_iter().find(|n| m.name.starts_with(n.0)).map_or("kraemer", |n| n.1),
+                Rolle::Fremder => match m.gesicht {
+                    40..=46 => "spielmann",
+                    47..=53 => "bader",
+                    54..=60 => "soldat",
+                    61..=67 => "pilger",
+                    68..=74 => "gauner",
+                    _ => "bote",
+                },
+                Rolle::Dorf if m.bahre.as_ref().is_some_and(|b| b.wache) => "wache",
+                Rolle::Dorf if m.wer == Wer::Kind => "",
                 Rolle::Dorf => match m.arbeit.and_then(|a| welt.bau(a)).map(|b| b.art) {
-                    Some(Art::Wachturm) if m.wer == Wer::Mann => "wache",
+                    Some(Art::Wachturm) => "wache",
                     Some(Art::Schmiede) => "schmied",
                     Some(Art::Backstube) => "baecker",
                     Some(Art::Muehle) => "mueller",
                     Some(Art::Holzfaeller) => "holzfaeller",
+                    Some(Art::Saege) => "saeger",
+                    Some(Art::Fischer | Art::Uferhaus) => "fischer",
+                    Some(Art::Bauernhof | Art::Acker) => "bauer",
+                    Some(Art::Steinbruch) => "steinhauer",
+                    Some(Art::Berghuette | Art::Stollen) => "schuerfer",
+                    Some(Art::Braukeller) => "brauer",
+                    Some(Art::Taverne) => "wirt",
+                    Some(Art::Weide) => "schaefer",
+                    Some(Art::Forsthuette | Art::Foerster) => "foerster",
+                    Some(Art::Karrenschuppen | Art::Ochsenstall) => "fuhrmann",
+                    Some(Art::Salzerei) => "sieder",
+                    Some(Art::Handwerkerhaus) => "zimmermann",
                     _ => "",
                 },
             };
-            // Whoever becomes a guard changes clothes, out of sight if possible.
-            if self.figuren.get(&m.id).is_some_and(|f| f.tracht != tracht) {
-                self.figuren.remove(&m.id).unwrap().knoten.queue_free();
+            let winter = welt.jahreszeit() == 3;
+            let arm = m.rolle == Rolle::Dorf && welt.haushalte.iter().any(|h| h.id == m.haushalt && h.tuch <= 0.);
+            let tracht = Tracht { kleid, winter, arm };
+            // Nobody changes clothes in the open if a door is near.
+            if let Some(f) = self.figuren.get_mut(&m.id).filter(|f| f.tracht != tracht) {
+                f.umziehen += dt;
+                let feind = matches!(m.rolle, Rolle::Raeuber(_));
+                if m.drin.is_some() || f.umziehen > 150. || feind {
+                    f.umziehen = 0.;
+                    // The lantern belongs to the figure itself.
+                    if (f.tracht.kleid == "wache") != (kleid == "wache") {
+                        self.figuren.remove(&m.id).unwrap().knoten.queue_free();
+                    } else {
+                        f.tracht = tracht.clone();
+                        let mut gestell = f.gestell.clone();
+                        self.anziehen(m, &tracht, &mut gestell);
+                    }
+                }
             }
             if !self.figuren.contains_key(&m.id) {
-                let Some(mut f) = self.figur(m, tracht) else { continue };
+                let Some(mut f) = self.figur(m, &tracht) else { continue };
                 f.jetzt.y = hoehe(welt, haeuser, m);
                 f.vorher = f.jetzt;
                 self.figuren.insert(m.id, f);
@@ -556,7 +635,7 @@ impl Leute {
             if f.folge.0 != m.haltung {
                 f.folge = (m.haltung, f.folge.1 + 1);
             }
-            let wacht = match tracht {
+            let wacht = match f.tracht.kleid {
                 "wache" if m.fuhre == Fuhre::Hand && m.traegt.is_none() && welt.schuetze(m) => Wacht::Bogen,
                 "wache" if m.fuhre == Fuhre::Hand && m.traegt.is_none() => Wacht::Spiess,
                 _ => Wacht::Keine,
