@@ -20,8 +20,8 @@ void vertex() {
     vec3 farbe = mix(nacht, COLOR.rgb * .84, tageslicht);
     float abend=(1.-smoothstep(.15,.55,sonnenlicht.y))*tageslicht;
     float gegen=max(dot(sonnenlicht,-INV_VIEW_MATRIX[2].xyz),0.);
-    farbe=mix(farbe,vec3(1.46,.65,.25),abend*(.24+.65*gegen*gegen));
-    dunst = vec4(farbe, COLOR.a * mix(.69,1.,tageslicht) * smoothstep(4.,17.,length(mitte)));
+    farbe=mix(farbe,vec3(2.16,1.19,.46),abend*(.24+.75*gegen*gegen));
+    dunst = vec4(farbe, COLOR.a * mix(.69,1.+.44*abend,tageslicht) * smoothstep(4.,17.,length(mitte)));
 }
 void fragment() {
     ALBEDO = dunst.rgb;

@@ -7,9 +7,12 @@ uniform sampler2DArray bild_r : hint_roughness_g, filter_linear_mipmap, repeat_e
 uniform float tiefe = 1.0;
 instance uniform float fortschritt = 1.0;
 instance uniform vec4 tonung = vec4(1.0, 1.0, 1.0, 0.0);
+instance uniform vec3 kamin : instance_index(3) = vec3(0.);
 global uniform float schnee;
+varying vec3 ort;
 global uniform float nass;
 global uniform vec2 wind;
+global uniform vec3 sonnenlicht;
 global uniform float tageslicht;
 varying float oben;
 varying float sockel;
@@ -26,6 +29,7 @@ vec3 wappen(vec2 uv) {
 	return vec3(1.48,.055,.048);
 }
 void vertex() {
+	ort=VERTEX;
 	if(UV2.y==6. && UV.x>=32.) {
 		float u=UV.x-32.;
 		float kraft=clamp(length(wind),.22,1.5);
@@ -47,6 +51,14 @@ void fragment() {
 	vec3 farbe = texture(bild, uv).rgb * COLOR.rgb * 3.0;
 	if (uv.z==6. && UV.x>=32.) farbe=texture(bild,uv).rgb*wappen(UV-vec2(32.,0.));
 	float weiss = schnee * smoothstep(0.35, 0.6, oben);
+	if (weiss>.001 && (uv.z==4. || uv.z==5. || uv.z==8.)) {
+		// Melt darkens the lower course first. Each tile lip holds a ridge of powder.
+		float naht=smoothstep(.15,.256,UV2.y-uv.z);
+		float drift=texture(bild,vec3(ort.xz*.19,2.)).r;
+		float dist=length(ort.xz-kamin.xz)+.27*(drift-.55)+.18*naht;
+		weiss*=1.-kamin.y*(1.-smoothstep(.43,1.08,dist));
+		weiss*=clamp(.83+.12*naht+.15*drift,.79,1.);
+	}
 	farbe *= mix(1.0, 0.72, nass * (1.0 - weiss));
 	ALBEDO = mix(mix(farbe, vec3(0.82, 0.87, 0.93), weiss), tonung.rgb, tonung.a);
 	NORMAL_MAP = texture(bild_n, uv).rgb;
@@ -63,6 +75,15 @@ void fragment() {
 		float nacht = (1.-tageslicht)*(1.-weiss)*(1.-tonung.a);
 		float glanz = (.095 + .175*saum + .44*first)*(.44+4.4*farbe.r);
 		EMISSION = vec3(.018,.041,.070)*glanz*nacht;
+	}
+	if (tageslicht>.02 && sonnenlicht.y<.57) {
+		float tief=(1.-smoothstep(.16,.57,sonnenlicht.y))*tageslicht;
+		float gegen=max(dot(sonnenlicht,-INV_VIEW_MATRIX[2].xyz),0.);
+		float lippe=smoothstep(.19,.254,UV2.y-uv.z);
+		float first=smoothstep(.922,.97,oben);
+		float saum=dach*(1.-weiss)*smoothstep(.18,.46,oben)*(.057*lippe+.48*first);
+		float seite=smoothstep(-.76,.45,dot(sonnenlicht,mat3(INV_VIEW_MATRIX)*NORMAL));
+		EMISSION+=vec3(1.52,.62,.086)*tief*saum*(.17+.77*gegen*gegen)*(.24+.76*seite);
 	}
 	if (film>.01) {
 		float glanz=1.-abs(dot(NORMAL,VIEW));
