@@ -12,7 +12,7 @@ pub struct Karte {
     grund: Vec<u8>,
     /// One bit per open direction, including the two corners of a diagonal.
     offen: Vec<u8>,
-    /// Grid routes to the castle, valid until the next cost update.
+    /// Grid routes for expected arrivals, valid until the next cost update.
     ankunft: Vec<(usize, usize, Spur)>,
 }
 type Spur = Vec<(usize, u32)>;
