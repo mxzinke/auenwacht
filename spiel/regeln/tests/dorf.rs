@@ -5,10 +5,11 @@ use regeln::leute::Rolle;
 use regeln::*;
 
 fn schritte(w: &mut Welt, sekunden: f32, spielt: bool) {
+    let mut suche = spieler::Suche::default();
     for k in 0..(sekunden / SCHRITT) as usize {
         w.schritt();
         if spielt && k % 200 == 0 {
-            spieler::regiere(w);
+            spieler::regiere(w, &mut suche);
         }
     }
 }
@@ -296,4 +297,140 @@ fn der_dieb_laesst_alles_fallen() {
         assert_eq!(w.meldungen.iter().any(|m| matches!(m.was, welt::Was::Diebstahl(..))), !erwischt);
         w.bilanz().unwrap();
     }
+}
+
+/// A spare room must not keep an empty household on the rolls.
+#[test]
+fn ein_leeres_haus_isst_nicht_mit() {
+    let mut w = Welt::neu(1);
+    for o in [[-24., 12.], [-24., 26.], [-10., 28.]] {
+        w.stelle_hin(Art::Wohnhaus, o, 0.);
+    }
+    let id = w.haushalte[0].id;
+    for m in w.leute.iter_mut().filter(|m| m.haushalt == id) {
+        m.fort = true;
+    }
+    schritte(&mut w, 2., false);
+    assert!(w.haushalt(id).is_none());
+    w.bilanz().unwrap();
+}
+
+/// A weapon delivered to an active tower stays on the rack.
+#[test]
+fn die_wache_behaelt_ihre_waffen() {
+    let mut w = Welt::neu(5);
+    let id = w.stelle_hin(Art::Wachturm, [22., 12.], 0.);
+    w.bauten[0].lager[Ware::Waffen] = 4;
+    w.buch.rein[Ware::Waffen as usize] += 4;
+    schritte(&mut w, TAG * 0.4, false);
+    for _ in 0..60 {
+        schritte(&mut w, 5., false);
+        assert_eq!(w.bau(id).unwrap().lager[Ware::Waffen], 4);
+    }
+    w.bilanz().unwrap();
+}
+
+/// Both miners strike the last piece in the same step.
+#[test]
+fn die_letzte_last_kommt_nur_einmal() {
+    use leute::{Tun, Wirkung};
+    let mut w = Welt::neu(2);
+    w.adern[0].menge = 1;
+    let id = w.stelle_hin(Art::Stollen, w.adern[0].ort, 0.);
+    for m in w.leute.iter_mut().filter(|m| m.tauglich()).take(2) {
+        m.arbeit = Some(id);
+        m.ort = w.adern[0].ort;
+        m.plan.push_back(Tun::Tu(Haltung::Graben, 0., Wirkung::Brocken(id)));
+    }
+    w.schritt();
+    assert_eq!(w.adern[0].menge, 0);
+    assert_eq!(w.bau(id).unwrap().lager[Ware::Eisen], 1);
+    assert_eq!(w.bau(id).unwrap().betrieb, bauen::Betrieb::Steht);
+    w.bilanz().unwrap();
+}
+
+/// The valley needs both a mine site and a reachable entrance.
+#[test]
+fn die_erste_ader_ist_erreichbar() {
+    for saat in 1..=12 {
+        let mut w = Welt::neu(saat);
+        w.offen = wunsch::REIHE.len() - 1;
+        let a = w.adern[0].ort;
+        assert!(w.land.gebiete[w.land.gebiet(a)].eigen);
+        let (ort, dreh) = (0..4000)
+            .map(|k| (k as f32 * 2.399, 10. + (k as f32).sqrt() * 0.45))
+            .map(|(v, l)| ([a[0] + l * v.sin(), a[1] + l * v.cos()], v))
+            .find(|&(o, d)| w.pruefe(Art::Berghuette, o, d).is_ok())
+            .unwrap();
+        w.stelle_hin(Art::Berghuette, ort, dreh);
+        let (o, d) = w.anbauplaetze(Art::Stollen).into_iter().find(|&(o, _)| w.ader_bei(o) == Some(0)).unwrap();
+        let id = w.stelle_hin(Art::Stollen, o, d);
+        w.schritt();
+        let was = w.adern[0].was;
+        schritte(&mut w, 600., false);
+        assert!(w.bauten.iter().any(|b| b.id != id && b.lager[was] > 0) || w.buch.raus[was as usize] > 0, "Saat {saat}: nichts aus dem Stollen geliefert");
+        w.bilanz().unwrap();
+    }
+}
+
+/// Same winter, same empty shelves. Only the orders differ.
+#[test]
+fn leeres_lager_im_winter() {
+    use bauen::Betrieb;
+    let mut w = Welt::neu(2);
+    w.zeit = 12. * TAG as f64;
+    let mut betriebe = vec![];
+    for (art, ort) in [(Art::Fischer, [29., 13.]), (Art::Fischer, [27., 22.]), (Art::Holzfaeller, [-22., 12.]), (Art::Holzfaeller, [-30., 8.])] {
+        let id = w.stelle_hin(art, ort, 0.);
+        w.befehl(Befehl::Betrieb(id, Betrieb::Steht)).unwrap();
+        betriebe.push(id);
+    }
+    for b in &mut w.bauten {
+        for (x, n) in b.lager.paare() {
+            w.buch.raus[x as usize] += n as i64;
+        }
+        b.lager = Vorrat::default();
+    }
+    w.bilanz().unwrap();
+    let mut hilfe = Welt::laden(&w.speichern()).unwrap();
+    for id in betriebe {
+        hilfe.befehl(Befehl::Betrieb(id, Betrieb::Bedarf)).unwrap();
+        schritte(&mut hilfe, 20., false);
+    }
+    for dorf in [&mut w, &mut hilfe] {
+        while dorf.tag() < 16 {
+            schritte(dorf, 20., false);
+            dorf.bilanz().unwrap();
+        }
+    }
+    assert!(w.geschichte.tote > 0 && w.dorf().any(|m| m.tot.is_none()));
+    println!("Tote im Winter ohne Eingriff {}, mit Eingriff {}", w.geschichte.tote, hilfe.geschichte.tote);
+    assert_eq!(hilfe.geschichte.tote, 0);
+    assert_eq!(hilfe.dorf().count(), 24);
+    assert!(hilfe.haushalte.iter().all(|h| h.kalt < 1. && h.hunger < 1.));
+}
+
+#[test]
+fn der_schmied_zaehlt_jede_waffe_nur_einmal() {
+    let mut w = Welt::neu(2);
+    let id = w.stelle_hin(Art::Wachturm, [22., 12.], 0.);
+    let schmiede = w.stelle_hin(Art::Schmiede, [22., -4.], 0.);
+    w.bau_mut(id).unwrap().lager[Ware::Waffen] = 2;
+    w.buch.rein[Ware::Waffen as usize] += 2;
+    schritte(&mut w, 30., false);
+    assert_eq!(w.haende(id), 4);
+    assert!(w.bau(schmiede).unwrap().eilig);
+    w.bilanz().unwrap();
+}
+
+#[test]
+fn im_kahlen_wald_hilft_der_stamm_aus_dem_lager() {
+    let mut w = Welt::neu(3);
+    w.land.baeume.clear();
+    w.stelle_hin(Art::Holzfaeller, [-22., 12.], 0.);
+    schritte(&mut w, 400., false);
+    let holz = w.geschichte.gemacht[Ware::Brennholz as usize];
+    assert!(holz > 0);
+    assert_eq!(w.buch.raus[Ware::Stamm as usize] * 4, holz as i64);
+    w.bilanz().unwrap();
 }

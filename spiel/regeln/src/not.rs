@@ -353,7 +353,7 @@ impl Welt {
     pub(crate) fn einziehen(&mut self) {
         let leer: Vec<u32> = self.bauten.iter().filter(|b| b.art == Wohnhaus && b.fertig() && !self.haushalte.iter().any(|h| h.haus == Some(b.id))).map(|b| b.id).collect();
         for haus in leer {
-            let Some(h) = self.haushalte.iter_mut().filter(|h| h.haus.is_none() && !h.koffer).min_by_key(|h| h.seit) else { return };
+            let Some(h) = self.haushalte.iter_mut().filter(|h| h.haus.is_none() && !h.koffer).min_by_key(|h| h.seit) else { break };
             h.haus = Some(haus);
             h.glut = h.glut.max(0.5);
         }
@@ -365,10 +365,10 @@ impl Welt {
             self.melde(Was::Wegzug(n), ort);
         }
     }
-    pub(crate) fn zuzug(&mut self) {
+    fn platz_fuer_zuzug(&self) -> usize {
         // Word travels with the traders and once in between.
         if self.tag() % 2 == 0 {
-            return;
+            return 0;
         }
         let frei = self.bauten.iter().filter(|b| b.art == Wohnhaus && b.fertig() && !self.haushalte.iter().any(|h| h.haus == Some(b.id))).count();
         let ohne = self.haushalte.iter().filter(|h| h.haus.is_none()).count();
@@ -377,9 +377,24 @@ impl Welt {
         let satt = essen as usize >= self.haushalte.len() * 4;
         let laune: f32 = self.haushalte.iter().map(|h| h.laune).sum::<f32>() / self.haushalte.len().max(1) as f32;
         if ohne > 0 || !satt || laune < 0. {
+            return 0;
+        }
+        frei.min(1 + (froh > 0.5) as usize + (froh > 0.75) as usize + self.bauten.iter().filter(|b| b.art == Gaestekammer && b.fertig()).count().min(1))
+    }
+    /// Newcomers arrive together within two metres of the road. Spread the
+    /// searches over the preceding ticks. Each walker still starts precisely
+    /// at their own position, and a changed map discards all the routes.
+    pub(crate) fn ankunft_vorbereiten(&mut self, takt: u64) {
+        let fuenf = crate::TAG as u64 * 10 * 5 / 24;
+        let i = (takt % (crate::TAG as u64 * 10)).wrapping_sub(fuenf - 25);
+        if i >= 25 || self.platz_fuer_zuzug() == 0 {
             return;
         }
-        let n = frei.min(1 + (froh > 0.5) as usize + (froh > 0.75) as usize + self.bauten.iter().filter(|b| b.art == Gaestekammer && b.fertig()).count().min(1));
+        let [x, z] = self.eingang();
+        self.karte.vormerken([x + (i % 5) as f32 - 2., z + (i / 5) as f32 - 2.], self.bauten[0].tuer());
+    }
+    pub(crate) fn zuzug(&mut self) {
+        let n = self.platz_fuer_zuzug();
         let von = self.eingang();
         for _ in 0..n {
             let k = 3 + self.zufall.unter(3);

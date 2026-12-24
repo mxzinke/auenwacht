@@ -179,6 +179,12 @@ pub struct Welt {
     pub(crate) karte: Karte,
     #[serde(skip)]
     pub(crate) gelaende_neu: bool,
+    #[serde(skip, default)]
+    pub(crate) baenke: Option<Vec<(Ort, crate::hof::Stueck)>>,
+    #[serde(skip, default)]
+    waende_neu: bool,
+    #[serde(skip, default)]
+    pub(crate) stuempfe: Vec<usize>,
     #[serde(skip)]
     pub(crate) verplant: std::collections::HashMap<u32, (Vorrat, Vorrat)>,
 }
@@ -366,6 +372,9 @@ impl Welt {
             naechste: 0,
             karte: Karte::default(),
             gelaende_neu: true,
+            waende_neu: true,
+            baenke: None,
+            stuempfe: vec![],
             verplant: Default::default(),
         };
         w.adern_verteilen();
@@ -451,10 +460,16 @@ impl Welt {
         }
         let mut k = weg.into_iter();
         self.land.baeume.retain(|_| !k.next().unwrap());
+        for i in &mut self.stuempfe {
+            *i = neu[*i] as usize;
+        }
+        self.stuempfe.retain(|&i| i != u32::MAX as usize);
     }
     /// Rebuilds what is not written into the save.
     pub fn nach_dem_laden(&mut self) {
         self.gelaende_neu = true;
+        self.hof_geaendert();
+        self.stuempfe = self.land.baeume.iter().enumerate().filter_map(|(i, b)| b.gefaellt.map(|_| i)).collect();
         self.verplant.clear();
         for d in &mut self.dinge {
             d.verplant = 0;
@@ -540,8 +555,8 @@ impl Welt {
     pub fn alles(&self) -> [i64; WAREN] {
         let mut s = [0i64; WAREN];
         for b in &self.bauten {
-            for (w, n) in b.lager.paare() {
-                s[w as usize] += n as i64;
+            for (fach, n) in s.iter_mut().zip(b.lager.0) {
+                *fach += n as i64;
             }
         }
         for m in &self.leute {
@@ -611,6 +626,7 @@ impl Welt {
             return false;
         }
         match b.art {
+            Wachturm if w == Waffen => b.betrieb == crate::bauen::Betrieb::Steht,
             Marktplatz => !self.fuer_den_markt(w),
             Holzfaeller => w == Brennholz || w == Stamm && b.betrieb == crate::bauen::Betrieb::Steht,
             Schmiede => matches!(w, Werkzeug | Waffen),
@@ -622,7 +638,7 @@ impl Welt {
     }
     /// The nearest place that has the good and may give it away.
     pub(crate) fn quelle(&self, von: Ort, w: Ware, n: u16, ausser: Option<u32>) -> Option<(Stelle, Ort, u16)> {
-        let bauten = self.bauten.iter().filter(|b| Some(b.id) != ausser && self.abgabe(b, w)).map(|b| (Stelle::Bau(b.id), b.tuer(), self.uebrig(b, w)));
+        let bauten = self.bauten.iter().filter(|b| b.lager[w] >= n && Some(b.id) != ausser && self.abgabe(b, w)).map(|b| (Stelle::Bau(b.id), b.tuer(), self.uebrig(b, w)));
         let dinge = self.dinge.iter().filter(|d| d.ware == w).map(|d| (Stelle::Ding(d.id), d.ort, d.menge.saturating_sub(d.verplant)));
         bauten.chain(dinge).filter(|q| q.2 >= n).min_by(|a, b| abstand(a.1, von).total_cmp(&abstand(b.1, von)))
     }
@@ -721,11 +737,20 @@ impl Welt {
     pub fn karte_frei(&self, p: Ort) -> bool {
         self.karte.frei(p)
     }
+    pub(crate) fn hof_geaendert(&mut self) {
+        self.baenke = None;
+        self.waende_neu = true;
+    }
     pub(crate) fn karte_pruefen(&mut self) {
         if self.gelaende_neu {
             self.gelaende_neu = false;
-            let alt = std::mem::take(&mut self.karte);
-            self.karte = Karte::neu(&self.land, &self.waende(), alt);
+            if self.waende_neu {
+                self.waende_neu = false;
+                let alt = std::mem::take(&mut self.karte);
+                self.karte = Karte::neu(&self.land, &self.waende(), alt);
+            } else {
+                self.karte.auffrischen(&self.land);
+            }
         }
     }
     /// A tenth of a second.
@@ -736,13 +761,28 @@ impl Welt {
         for b in &mut self.bauten {
             b.ruhe += SCHRITT;
         }
-        for b in &mut self.land.baeume {
-            if let Some(t) = &mut b.gefaellt {
-                *t += SCHRITT;
-            }
-        }
+        self.stuempfe.retain(|&i| {
+            let Some(t) = &mut self.land.baeume[i].gefaellt else { return false };
+            *t += SCHRITT;
+            true
+        });
+        let stunde = self.stunde();
         for i in 0..self.leute.len() {
-            let mut m = std::mem::take(&mut self.leute[i]);
+            // Sleep and simple waits need no access to the rest of the world.
+            let m = &mut self.leute[i];
+            if m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() {
+                let wartet = match m.plan.front() {
+                    Some(Tun::Bis(h, bis)) => *h == m.haltung && (stunde - bis).rem_euclid(24.) >= 1.,
+                    Some(Tun::Tu(h, bis, Wirkung::Nichts)) => *h == m.haltung && m.seit + SCHRITT < *bis,
+                    _ => false,
+                };
+                if wartet {
+                    m.seit += SCHRITT;
+                    m.tempo = 0.;
+                    continue;
+                }
+            }
+            let mut m = std::mem::take(m);
             self.mensch_schritt(&mut m, SCHRITT);
             self.leute[i] = m;
         }
@@ -761,7 +801,9 @@ impl Welt {
         }
         let jetzt = (self.tag(), self.stunde());
         // Once a second, once an hour, once a day.
-        if (self.zeit * 10.).round() as u64 % 10 == 0 {
+        let takt = (self.zeit * 10.).round() as u64;
+        self.ankunft_vorbereiten(takt);
+        if takt % 10 == 0 {
             self.verteile_arbeit();
             self.fertige_melden();
         }
@@ -802,6 +844,7 @@ impl Welt {
                 h.haus = h.haus.filter(|id| !weg.contains(id));
             }
             self.gelaende_neu = true;
+            self.hof_geaendert();
         }
         // A finished piece of way becomes part of the ground.
         let wege: Vec<Bau> = self.bauten.iter().filter(|b| b.art == Weg && b.fertig()).cloned().collect();
@@ -811,6 +854,7 @@ impl Welt {
         if !wege.is_empty() {
             self.bauten.retain(|b| b.art != Weg || !b.fertig());
             self.gelaende_neu = true;
+            self.hof_geaendert();
         }
         let neu: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Vorposten && b.fertig()).map(|b| b.ort).collect();
         for o in neu {

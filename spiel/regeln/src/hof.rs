@@ -65,10 +65,13 @@ pub const PLATZ: Ort = [-1., -5.];
 impl Bau {
     /// Is a point in the garden of this house?
     pub fn im_garten(&self, p: Ort, rand: f32) -> bool {
+        if self.art != Wohnhaus {
+            return false;
+        }
         let m = self.garten([0., 0.]);
         let (s, c) = self.dreh.sin_cos();
         let d = [p[0] - m[0], p[1] - m[1]];
-        self.art == Wohnhaus && (d[0] * c - d[1] * s).abs() <= BEET[0] + rand && (d[0] * s + d[1] * c).abs() <= BEET[1] + rand
+        (d[0] * c - d[1] * s).abs() <= BEET[0] + rand && (d[0] * s + d[1] * c).abs() <= BEET[1] + rand
     }
 }
 impl Welt {
@@ -172,6 +175,8 @@ impl Welt {
                 && Land::feld(s.ort).is_some_and(|f| !self.land.belag[f])
                 && self.bauten.iter().all(|h| {
                     h.id == b.id
+                        // Even the castle and its door fit within this box.
+                        || (h.ort[0] - s.ort[0]).abs() > 22. || (h.ort[1] - s.ort[1]).abs() > 22.
                         || !h.drin(s.ort, m[0].max(m[1]) / 2. + 0.2)
                             && !h.im_garten(s.ort, m[1] / 2. + 0.1)
                             && (h.art == Weg || abstand(h.tuer(), s.ort) > m[0].max(m[1]) / 2. + 0.8)
@@ -187,9 +192,17 @@ impl Welt {
             .any(|x| x.id != wer && x.id != 0 && x.tot.is_none() && (abstand(x.ort, o) < 0.4 || x.plan.iter().any(|t| matches!(t, Tun::Geh(z) if abstand(*z, o) < 0.4))))
     }
     /// The nearest free seat on a bench, and the way it faces.
-    pub(crate) fn sitzplatz(&self, wer: u32, um: Ort, weit: f32) -> Option<(Ort, Ort)> {
-        let nah = self.bauten.iter().filter(|b| abstand(b.ort, um) < weit + 12.);
-        let baenke = nah.flat_map(|b| self.hof(b)).filter(|s| s.was == Bank && abstand(s.ort, um) < weit);
+    pub(crate) fn sitzplatz(&mut self, wer: u32, um: Ort, weit: f32) -> Option<(Ort, Ort)> {
+        if self.baenke.is_none() {
+            self.baenke = Some(
+                self.bauten
+                    .iter()
+                    .filter(|b| matches!(b.art, Burg | Taverne | Handwerkerhaus | Berghuette | Uferhaus))
+                    .flat_map(|b| self.hof(b).into_iter().filter(|s| s.was == Bank).map(move |s| (b.ort, s)))
+                    .collect(),
+            );
+        }
+        let baenke = self.baenke.as_ref().unwrap().iter().filter(|(o, s)| abstand(*o, um) < weit + 12. && abstand(s.ort, um) < weit).map(|(_, s)| s);
         let plaetze = baenke.flat_map(|s| {
             let (si, c) = s.dreh.sin_cos();
             [-0.47f32, 0.47].map(|q| {
@@ -197,7 +210,16 @@ impl Welt {
                 (o, [o[0] + 4. * si, o[1] + 4. * c])
             })
         });
-        plaetze.filter(|p| self.sitz_frei(wer, p.0)).min_by(|a, b| abstand(a.0, um).total_cmp(&abstand(b.0, um)))
+        let mut nah = None;
+        let mut bis = f32::INFINITY;
+        for p in plaetze {
+            let d = abstand(p.0, um);
+            if d < bis && self.sitz_frei(wer, p.0) {
+                nah = Some(p);
+                bis = d;
+            }
+        }
+        nah
     }
     /// Takes the fields away on which something of a yard stands.
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {

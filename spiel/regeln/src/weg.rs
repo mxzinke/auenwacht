@@ -10,13 +10,19 @@ pub struct Karte {
     pub kosten: Vec<u8>,
     /// Slope and water never change, so they are looked up once: 255 is closed.
     grund: Vec<u8>,
+    /// One bit per open direction, including the two corners of a diagonal.
+    offen: Vec<u8>,
+    /// Grid routes to the castle, valid until the next cost update.
+    ankunft: Vec<(usize, usize, Spur)>,
 }
+type Spur = Vec<(usize, u32)>;
 #[derive(Default)]
 struct Tafel {
     gut: Vec<u32>,
     her: Vec<u32>,
     lauf: Vec<u32>,
-    haufen: BinaryHeap<Reverse<(u32, usize)>>,
+    // Group equal A* scores. Within a group the lowest field still wins.
+    faecher: Vec<(u32, BinaryHeap<Reverse<usize>>)>,
     nr: u32,
 }
 thread_local!(static TAFEL: std::cell::RefCell<Tafel> = std::cell::RefCell::default());
@@ -32,20 +38,7 @@ impl Karte {
                 })
                 .collect();
         }
-        let mut kosten = vec![0u8; N * N];
-        for f in 0..N * N {
-            if wand[f] || land.fels[f] || grund[f] == 255 {
-                continue;
-            }
-            kosten[f] = (14. + grund[f] as f32 * 0.1 - 4. * land.pfad[f] - if land.belag[f] { 3. } else { 0. }).max(6.) as u8;
-        }
-        for b in &land.baeume {
-            if let (Some(f), true) = (Land::feld(b.ort), b.gefaellt.is_none() && b.wuchs > 0.3) {
-                if kosten[f] > 0 {
-                    kosten[f] = kosten[f].saturating_add(45);
-                }
-            }
-        }
+        let mut kosten: Vec<u8> = (0..N * N).map(|f| (!wand[f] && !land.fels[f] && grund[f] != 255) as u8).collect();
         // Pockets nobody can leave or reach do not count as ground.
         let mut teil = vec![0u32; N * N];
         let (mut nr, mut groesste, mut stapel) = (0, (0, 0), vec![]);
@@ -55,15 +48,33 @@ impl Karte {
             }
             nr += 1;
             let mut n = 0;
-            teil[f] = nr;
             stapel.push(f);
+            // Flood a whole horizontal span at once. Above and below it,
+            // a single seed per connected stretch suffices.
             while let Some(f) = stapel.pop() {
-                n += 1;
-                let (i, j) = (f % N, f / N);
-                for h in [(i > 0).then(|| f - 1), (i + 1 < N).then(|| f + 1), (j > 0).then(|| f - N), (j + 1 < N).then(|| f + N)].into_iter().flatten() {
-                    if kosten[h] > 0 && teil[h] == 0 {
-                        teil[h] = nr;
-                        stapel.push(h);
+                if teil[f] != 0 {
+                    continue;
+                }
+                let (mut l, mut r) = (f, f + 1);
+                while l % N > 0 && kosten[l - 1] != 0 {
+                    l -= 1;
+                }
+                while r % N > 0 && kosten[r] != 0 {
+                    r += 1;
+                }
+                n += r - l;
+                teil[l..r].fill(nr);
+                for a in [l.wrapping_sub(N), l + N] {
+                    if a >= N * N {
+                        continue;
+                    }
+                    let mut offen = false;
+                    for k in a..a + (r - l) {
+                        let frei = kosten[k] != 0 && teil[k] == 0;
+                        if frei && !offen {
+                            stapel.push(k);
+                        }
+                        offen = frei;
                     }
                 }
             }
@@ -76,7 +87,48 @@ impl Karte {
                 kosten[f] = 0;
             }
         }
-        Self { kosten, grund }
+        let mut offen = vec![0; N * N];
+        for f in 0..N * N {
+            if kosten[f] == 0 {
+                continue;
+            }
+            let rechts = f % N + 1 < N && kosten[f + 1] > 0;
+            let links = f % N > 0 && kosten[f - 1] > 0;
+            let unten = f + N < N * N && kosten[f + N] > 0;
+            let oben = f >= N && kosten[f - N] > 0;
+            let frei = [
+                rechts,
+                links,
+                unten,
+                oben,
+                rechts && unten && kosten[f + N + 1] > 0,
+                rechts && oben && kosten[f - N + 1] > 0,
+                links && unten && kosten[f + N - 1] > 0,
+                links && oben && kosten[f - N - 1] > 0,
+            ];
+            offen[f] = frei.into_iter().rev().fold(0, |v, b| 2 * v + b as u8);
+        }
+        let mut karte = Self { kosten, grund, offen, ankunft: vec![] };
+        karte.auffrischen(land);
+        karte
+    }
+    /// Paths and trees affect cost, never connectivity.
+    pub(crate) fn auffrischen(&mut self, land: &Land) {
+        self.ankunft.clear();
+        let Self { kosten, grund, .. } = self;
+        for f in 0..N * N {
+            if kosten[f] == 0 {
+                continue;
+            }
+            kosten[f] = (14. + grund[f] as f32 * 0.1 - 4. * land.pfad[f] - if land.belag[f] { 3. } else { 0. }).max(6.) as u8;
+        }
+        for b in &land.baeume {
+            if let (Some(f), true) = (Land::feld(b.ort), b.gefaellt.is_none() && b.wuchs > 0.3) {
+                if kosten[f] > 0 {
+                    kosten[f] = kosten[f].saturating_add(45);
+                }
+            }
+        }
     }
     pub fn frei(&self, p: Ort) -> bool {
         Land::feld(p).is_some_and(|f| self.kosten[f] > 0)
@@ -123,84 +175,117 @@ impl Karte {
     pub fn suche(&self, von: Ort, nach: Ort) -> Option<Vec<Ort>> {
         let (start, ziel) = (self.nah(von)?, self.nah(nach)?);
         let ende = if self.frei(nach) { nach } else { Land::ort(ziel) };
+        if let Some((_, _, spur)) = self.ankunft.iter().find(|&&(a, b, _)| a == start && b == ziel) {
+            return Some(self.glaetten(spur, von, ende));
+        }
+        let spur = TAFEL.with_borrow_mut(|t| self.finde(t, start, ziel))?;
+        Some(self.glaetten(&spur, von, ende))
+    }
+    pub(crate) fn vormerken(&mut self, von: Ort, nach: Ort) {
+        let (Some(a), Some(b)) = (self.nah(von), self.nah(nach)) else { return };
+        if let Some(spur) = TAFEL.with_borrow_mut(|t| self.finde(t, a, b)) {
+            self.ankunft.push((a, b, spur));
+        }
+    }
+    fn finde(&self, t: &mut Tafel, start: usize, ziel: usize) -> Option<Spur> {
         let schaetze = |f: usize| {
             let (dx, dy) = ((f % N).abs_diff(ziel % N) as u32, (f / N).abs_diff(ziel / N) as u32);
             dx.max(dy) * 12 + dx.min(dy) * 5
         };
         // The slate is wiped by counting up, not by writing 65,000 fields.
-        TAFEL.with_borrow_mut(|t| self.finde(t, von, start, ziel, ende, schaetze))
-    }
-    fn finde(&self, t: &mut Tafel, von: Ort, start: usize, ziel: usize, ende: Ort, schaetze: impl Fn(usize) -> u32) -> Option<Vec<Ort>> {
         if t.lauf.is_empty() {
             (t.gut, t.her, t.lauf) = (vec![0; N * N], vec![0; N * N], vec![0; N * N]);
         }
         t.nr = t.nr.wrapping_add(1);
         if t.nr == 0 {
             t.lauf.fill(0);
+            t.faecher.clear();
             t.nr = 1;
         }
-        let Tafel { gut, her, lauf, haufen, nr } = t;
+        let Tafel { gut, her, lauf, faecher, nr } = t;
         let nr = *nr;
-        haufen.clear();
         lauf[start] = nr;
         gut[start] = 0;
-        haufen.push(Reverse((schaetze(start), start)));
-        while let Some(Reverse((wert, f))) = haufen.pop() {
+        let mut wert = schaetze(start) as usize;
+        let mut ende_fach = wert;
+        if faecher.len() <= wert {
+            faecher.resize_with(wert + 256, Default::default);
+        }
+        faecher[wert].0 = nr;
+        faecher[wert].1.clear();
+        faecher[wert].1.push(Reverse(start));
+        while wert <= ende_fach {
+            let (lauf_nr, fach) = &mut faecher[wert];
+            let Some(Reverse(f)) = (if *lauf_nr == nr { fach.pop() } else { None }) else {
+                wert += 1;
+                continue;
+            };
             if f == ziel {
                 break;
             }
             let g = gut[f];
-            if wert > g + schaetze(f) {
+            if wert as u32 > g + schaetze(f) {
                 continue;
             }
-            let (i, j) = ((f % N) as i32, (f / N) as i32);
-            for (di, dj) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
-                let (a, b) = (i + di, j + dj);
-                if a < 0 || b < 0 || a >= N as i32 || b >= N as i32 {
-                    continue;
-                }
-                let h = b as usize * N + a as usize;
+            const RICHTUNG: [isize; 8] = [1, -1, N as isize, -(N as isize), N as isize + 1, 1 - N as isize, N as isize - 1, -1 - N as isize];
+            let mut offen = self.offen[f];
+            while offen != 0 {
+                let i = offen.trailing_zeros() as usize;
+                offen &= offen - 1;
+                let h = f.wrapping_add_signed(RICHTUNG[i]);
                 let k = self.kosten[h] as u32;
-                // No squeezing between two corners.
-                if k == 0 || (di != 0 && dj != 0 && (self.kosten[j as usize * N + a as usize] == 0 || self.kosten[b as usize * N + i as usize] == 0)) {
-                    continue;
-                }
-                let neu = g + if di != 0 && dj != 0 { k * 14 / 10 } else { k };
+                let neu = g + if i >= 4 { k * 14 / 10 } else { k };
                 if lauf[h] != nr || neu < gut[h] {
                     lauf[h] = nr;
                     (gut[h], her[h]) = (neu, f as u32);
-                    haufen.push(Reverse((neu + schaetze(h), h)));
+                    let k = (neu + schaetze(h)) as usize;
+                    if k >= faecher.len() {
+                        faecher.resize_with(k + 256, Default::default);
+                    }
+                    let (lauf_nr, fach) = &mut faecher[k];
+                    if *lauf_nr != nr {
+                        *lauf_nr = nr;
+                        fach.clear();
+                    }
+                    fach.push(Reverse(h));
+                    wert = wert.min(k);
+                    ende_fach = ende_fach.max(k);
                 }
             }
         }
         if lauf[ziel] != nr {
             return None;
         }
-        let mut felder = vec![ziel];
-        while *felder.last().unwrap() != start {
-            felder.push(her[*felder.last().unwrap()] as usize);
+        let mut f = ziel;
+        let mut felder = vec![(f, gut[f])];
+        while f != start {
+            f = her[f] as usize;
+            felder.push((f, gut[f]));
         }
         felder.reverse();
+        Some(felder)
+    }
+    fn glaetten(&self, felder: &[(usize, u32)], von: Ort, ende: Ort) -> Vec<Ort> {
         // Straight lines wherever they are not dearer than the way over the fields.
         let mut punkte = vec![von];
         let mut k = 0;
         while k + 1 < felder.len() {
-            let a = if k == 0 { von } else { Land::ort(felder[k]) };
+            let a = if k == 0 { von } else { Land::ort(felder[k].0) };
             let mut m = (k + 24).min(felder.len() - 1);
             while m > k + 1 {
-                let feld = (gut[felder[m]] - gut[felder[k]]) as f32;
-                if self.linie(a, Land::ort(felder[m])).is_some_and(|l| l <= feld * 1.03 + 2.) {
+                let feld = (felder[m].1 - felder[k].1) as f32;
+                if self.linie(a, Land::ort(felder[m].0)).is_some_and(|l| l <= feld * 1.03 + 2.) {
                     break;
                 }
                 m -= 1;
             }
             k = m;
-            punkte.push(Land::ort(felder[k]));
+            punkte.push(Land::ort(felder[k].0));
         }
         if punkte.len() > 1 {
             punkte.pop();
         }
         punkte.push(ende);
-        Some(punkte)
+        punkte
     }
 }
