@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode vertex_lighting,specular_disabled,diffuse_lambert;
 #include "mond.gdshaderinc"
 global uniform float nass;
+global uniform float regen;
+global uniform vec3 sonnenlicht;
 global uniform float schnee;
 global uniform float jahresgang;
 global uniform vec2 wind;
@@ -142,5 +144,25 @@ void fragment(){
     c *= 1.-.95*hof.a*(1.-hof.g)*(1.-.62*trampel);
     ALBEDO = mond(c);
     if (tageslicht < 1.) EMISSION = vec3(1.,.276,.043)*texture(lichtkarte,UV/256.+.5).r*(c+.038)*1.62*(1.-smoothstep(.97,1.,tageslicht));
+    // Shallow hollows and paired wheel ruts retain the sky after a shower.
+    if (nass>.08 && weg.r>.27 && hof.g<.2) {
+        float rinne=1.-smoothstep(.028,.12,abs(weg.r-.70+rand*.13));
+        float tiefe=.64*korn.g+.36*fleck.a+.14*rinne+.13*rand;
+        float wasser=smoothstep(.728,.802,tiefe+.105*nass)*smoothstep(.27,.58,weg.r)*smoothstep(.08,.49,nass);
+        vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
+        vec2 ring=textureGrad(windbild,UV*.63+TIME*.14,du*.63,dv*.63).rg-.5;
+        vec3 n=normalize(vec3(.047*rand+ring.x*regen*.21,1.,.045*korn.a+ring.y*regen*.21));
+        vec3 spiegel=reflect(-auge,n);
+        float glanz=smoothstep(.95,.999,dot(spiegel,sonnenlicht));
+        vec3 himmel=mix(vec3(.019,.063,.136),vec3(.20,.41,.62),tageslicht);
+        vec3 reflex=himmel*(.41+.62*(1.-auge.y)) + vec3(1.,.74,.35)*glanz*glanz;
+        vec2 versatz=spiegel.xz/256.;
+        float haus=textureLod(grund,p+versatz*3.1,0.).r;
+        vec4 ufer=textureLod(wege,p+versatz*6.4,0.);
+        float randlicht=max(haus,smoothstep(.04,.40,ufer.b));
+        reflex*=mix(.72+.42*fleck.g,.21,randlicht);
+        ALBEDO*=1.-wasser*.73;
+        EMISSION+=wasser*reflex*(.75-.52*weg.b);
+    }
     ROUGHNESS = 1.;
 }

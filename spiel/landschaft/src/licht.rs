@@ -33,6 +33,11 @@ fn wetter(t: f32, jahr: f32, hoch: f32, morgen: bool) -> (Wetter, f32) {
     // Smooth fronts, also across midnight and on reload.
     let front = |h: f32| stufe(0.53, 0.94, (0.157 * h - 1.).sin() * 0.62 + (0.37 * h + 1.).cos() * 0.31 + (h * 0.888).sin() * 0.22);
     let regen = front(t);
+    // Keep a smooth drying envelope without storing weather in the save.
+    let nass = (1..=16).fold(regen, |film, i| {
+        let vor = i as f32 * 0.25;
+        film.max(front(t - vor) * stufe(4., 0., vor))
+    });
     // The great market still stands under coloured leaves, the first night of winter brings the snow.
     let winter = stufe(0.742, 0.8, jahr) * stufe(1., 0.94, jahr);
     let nebel = if morgen { stufe(-0.4, 0.01, hoch) * stufe(0.56, 0.02, hoch) } else { 0. };
@@ -44,7 +49,7 @@ fn wetter(t: f32, jahr: f32, hoch: f32, morgen: bool) -> (Wetter, f32) {
             schnee: winter,
             nebel: nebel * if t < 24. { 0.2 } else { 0.42 } + regen * 0.22,
             wind: [kraft * x, kraft * z],
-            nass: regen.max(front(t - 1.6) * 0.63) * (1. - winter),
+            nass: nass * (1. - winter),
         },
         regen * winter,
     )
@@ -190,6 +195,14 @@ mod tests {
                 assert!((0.0..=1.0).contains(&x));
             }
         }
+    }
+
+    #[test]
+    fn boden_trocknet_langsam() {
+        let probe = |h: f32| wetter(22. * 24. + h, 0.39, 0.6, false).0;
+        assert!(probe(14.6).regen == 0. && probe(14.6).nass > 0.36);
+        assert!(probe(15.6).nass < probe(14.6).nass);
+        assert!(probe(18.).nass < 0.01);
     }
 
     #[test]
