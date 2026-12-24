@@ -98,7 +98,7 @@ fn main() {
                 if m.haltung == Haltung::Stehen && m.seit > 8. && m.seit < 9. {
                     merke("steht 8 s nur da", format!("{} {:?}", was(m), m.plan.front().map(|t| if let Tun::Tu(_, d, x) = t { format!("{d:.0} {x:?}") } else { format!("{t:?}") })), hier(m));
                 }
-                if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.stau == 30 {
+                if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.stau >= 30 {
                     merke("kommt nicht voran", was(m), hier(m));
                 }
                 for n in &leute[..k] {

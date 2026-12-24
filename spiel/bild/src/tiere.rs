@@ -100,7 +100,9 @@ fn schub(herde: &[Tier]) -> Vec<Option<Ort>> {
                     continue;
                 }
                 let (ln, rn, rangn) = leib(n.sorte);
-                if rang > rangn {
+                // Whoever is under way goes round the one that eats or rests.
+                let (geht, steht) = (t.ziel.is_some(), n.ziel.is_none());
+                if if geht == steht { !geht } else { rang > rangn } {
                     continue;
                 }
                 for (a, b) in [(1., 1.), (1., -1.), (-1., 1.), (-1., -1.)] {
@@ -108,7 +110,7 @@ fn schub(herde: &[Tier]) -> Vec<Option<Ort>> {
                     let q = [n.ort[0] + b * ln * n.blick.sin(), n.ort[1] + b * ln * n.blick.cos()];
                     let (d, soll) = (abstand(p, q).max(0.02), (r + rn) * 0.95);
                     if d < soll {
-                        let k = (soll - d) * if rang == rangn { 1.5 } else { 3. } / d;
+                        let k = (soll - d) * if rang == rangn && geht != steht { 1.5 } else { 3. } / d;
                         aus = [aus[0] + (p[0] - q[0]) * k, aus[1] + (p[1] - q[1]) * k];
                     }
                 }

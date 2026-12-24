@@ -943,8 +943,9 @@ impl Waren {
                 if plaetze.is_empty() {
                     // No shelf of its own: a tidy row beside the door.
                     let m = b.art.plan().mass;
-                    let x = m[0] / 2. - 0.8 - (stelle % 4) as f32 * 1.25;
-                    let mut p = [if b.fertig() { x } else { x + 0.4 }, 0., m[1] / 2. + 0.75 + (stelle / 4) as f32 * 0.9];
+                    let je = if b.reihe() < 0. || b.art == Art::Wohnhaus { 3 } else { 4 };
+                    let x = (m[0] / 2. - 0.8 - (stelle % je) as f32 * 1.25) * b.reihe();
+                    let mut p = [if b.fertig() { x } else { x + 0.4 * b.reihe() }, 0., m[1] / 2. + 0.75 + (stelle / je) as f32 * 0.9];
                     if b.wehr.is_some() {
                         // On the side of the village.
                         p = [x, 0., -m[1] / 2. - 1.5 - (stelle / 4) as f32 * 0.9];
