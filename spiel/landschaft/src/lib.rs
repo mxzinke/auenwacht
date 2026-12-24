@@ -11,6 +11,7 @@ mod luft;
 mod netz;
 mod obst;
 mod pfade;
+pub mod profil;
 mod strasse;
 mod wald;
 pub use licht::Wetter;
@@ -32,6 +33,12 @@ pub struct Flaeche {
     pub dreh: f32,
     pub mass: [f32; 2],
     pub art: Belag,
+}
+impl Flaeche {
+    /// The same plot, whatever has grown on it.
+    fn wo(&self, f: &Self) -> bool {
+        self.ort == f.ort && self.mass == f.mass && self.dreh == f.dreh && std::mem::discriminant(&self.art) == std::mem::discriminant(&f.art)
+    }
 }
 
 pub struct Landschaft {
@@ -60,10 +67,12 @@ impl Landschaft {
         Self { luft: luft::Luft::neu(eltern, welt), licht, boden, wald, kraut, flaechen: vec![], stege: vec![], neu: false, belegung: false }
     }
     pub fn zeige(&mut self, welt: &Welt, kamera: &Gd<Camera3D>, dt: f32) {
+        let p = profil::teil("Land ebnen");
         let ebnen = self.boden.ebnen(&welt.land);
         if let Some(a) = &ebnen {
             self.kraut.ebnen(&welt.land, a);
         }
+        drop(p);
         let auge = kamera.get_global_position();
         self.licht.zeige(welt, auge.y - welt.land.y([auge.x, auge.z]));
         self.luft.zeige(welt, auge, self.licht.niederschlag);
@@ -84,19 +93,23 @@ impl Landschaft {
             self.belegung = false;
         }
         if self.neu {
-            self.kraut.felder(&welt.land, &self.flaechen);
+            self.kraut.felder(&self.flaechen);
             self.neu = false;
         }
+        let p = profil::teil("Land Felder");
+        self.kraut.weiter(&welt.land);
+        drop(p);
+        let p = profil::teil("Land Wald");
         let gerodet = self.wald.zeige(welt, kamera, dt, welt.jahresgang(), &self.licht, ebnen.as_ref());
+        drop(p);
+        let _p = profil::teil("Land Boden");
         self.boden.zeige(welt, gerodet, self.licht.wetter.schnee);
     }
     pub fn flaechen(&mut self, flaechen: &[Flaeche]) {
         if self.flaechen != flaechen {
             self.belegung |=
                 self.flaechen.len() != flaechen.len()
-                    || self.flaechen.iter().zip(flaechen).any(|(a, b)| {
-                        a.ort != b.ort || a.mass != b.mass || a.dreh != b.dreh || std::mem::discriminant(&a.art) != std::mem::discriminant(&b.art)
-                    });
+                    || self.flaechen.iter().zip(flaechen).any(|(a, b)| !a.wo(b));
             self.flaechen.clear();
             self.flaechen.extend_from_slice(flaechen);
             self.neu = true;
@@ -110,6 +123,10 @@ impl Landschaft {
         licht::stelle(name, wert);
         self.licht.schalte(name, wert > 0.);
         self.licht.nochmal();
+    }
+    /// The way to the sun, at night to the moon.
+    pub fn sonne(&self) -> Vector3 {
+        self.licht.richtung
     }
     pub fn wetter(&self) -> Wetter {
         self.licht.wetter

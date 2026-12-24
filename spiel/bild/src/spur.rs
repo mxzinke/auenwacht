@@ -121,7 +121,7 @@ pub fn finde(wurzel: &Gd<Control>, text: &str) -> Option<Vector2> {
     wurzel.find_children_ex("*").type_("BaseButton").owned(false).done().iter_shared().find_map(|n| {
         let k = n.cast::<Control>();
         let wort = n_text(&k).to_lowercase();
-        (k.is_visible_in_tree() && (wort.starts_with(&text) || k.get_tooltip_text().to_string().to_lowercase().starts_with(&text))).then(|| k.get_global_rect().center())
+        (k.is_visible_in_tree() && k.get_global_rect().center().y > -crate::tafel::bogen::FERN / 2. && (wort.starts_with(&text) || k.get_tooltip_text().to_string().to_lowercase().starts_with(&text))).then(|| k.get_global_rect().center())
     })
 }
 fn n_text(k: &Gd<Control>) -> String {
