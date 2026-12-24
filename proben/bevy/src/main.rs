@@ -49,7 +49,19 @@ struct Auftrag {
     warte: u32,
 }
 
+/// A program started by a click has no window for its last words.
+fn fehler_merken() {
+    let sonst = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |p| {
+        if let Ok(heim) = std::env::var("HOME") {
+            let _ = std::fs::write(PathBuf::from(heim).join("Auenwacht-Fehler-Bevy.txt"), p.to_string());
+        }
+        sonst(p);
+    }));
+}
+
 fn main() -> AppExit {
+    fehler_merken();
     let ordner = gut();
     let (w, h) = wert("--groesse")
         .and_then(|g| g.split_once('x').map(|(a, b)| (a.parse::<u32>().unwrap(), b.parse::<u32>().unwrap())))

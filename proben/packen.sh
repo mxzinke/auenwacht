@@ -44,6 +44,6 @@ mkdir -p "$aus/linux/godot"
 for a in Bevy Godot; do
   "$sign" sign "$aus/mac/Probe $a.app"
 done
-cd "$aus/mac" && zip -qry ../Auenwacht-Proben-Mac.zip .
+cd "$aus/mac" && zip -qry ../Auenwacht-Proben-Mac.zip . && zip -qry ../Auenwacht-Probe-Bevy-Mac.zip "Probe Bevy.app"
 cd "$aus/linux" && tar czf ../Auenwacht-Proben-Linux.tar.gz .
 ls -lh "$aus"

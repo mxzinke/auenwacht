@@ -22,7 +22,9 @@ T
 }
 for f in AppKit ApplicationServices Carbon Cocoa ColorSync CoreFoundation CoreGraphics CoreMedia CoreServices CoreText CoreVideo Foundation IOKit Metal QuartzCore Security SystemConfiguration UniformTypeIdentifiers; do
   mkdir -p "$stub/frameworks/$f.framework"
-  tbd $f "/System/Library/Frameworks/$f.framework/Versions/A/$f" "$stub/frameworks/$f.framework/$f.tbd"
+  # Apple calls these two C; with A the program does not start.
+  case $f in AppKit|Foundation) v=C ;; *) v=A ;; esac
+  tbd $f "/System/Library/Frameworks/$f.framework/Versions/$v/$f" "$stub/frameworks/$f.framework/$f.tbd"
 done
 tbd objc /usr/lib/libobjc.A.dylib "$stub/lib/libobjc.tbd"
 tbd iconv /usr/lib/libiconv.2.dylib "$stub/lib/libiconv.tbd"

@@ -1,0 +1,234 @@
+{
+  "abschnitte": [
+    {
+      "aufrufe": 2428,
+      "bild_ms": {
+        "max": 32.62,
+        "p50": 32.07,
+        "p95": 32.29,
+        "p99": 32.45
+      },
+      "bilder": 250,
+      "chip_ms": 31.48,
+      "dreiecke": 1503383,
+      "fps": 31.2,
+      "malen_ms": 2.8,
+      "name": "weit",
+      "regeln_ms": 32.25,
+      "stunde": 10.0,
+      "takt": false
+    },
+    {
+      "aufrufe": 2326,
+      "bild_ms": {
+        "max": 31.33,
+        "p50": 30.99,
+        "p95": 31.18,
+        "p99": 31.26
+      },
+      "bilder": 258,
+      "chip_ms": 30.41,
+      "dreiecke": 2407208,
+      "fps": 32.3,
+      "malen_ms": 2.64,
+      "name": "dorf",
+      "regeln_ms": 31.12,
+      "stunde": 10.0,
+      "takt": false
+    },
+    {
+      "aufrufe": 1837,
+      "bild_ms": {
+        "max": 27.26,
+        "p50": 26.38,
+        "p95": 26.99,
+        "p99": 27.08
+      },
+      "bilder": 303,
+      "chip_ms": 25.78,
+      "dreiecke": 3012987,
+      "fps": 37.9,
+      "malen_ms": 2.19,
+      "name": "gasse",
+      "regeln_ms": 26.59,
+      "stunde": 10.0,
+      "takt": false
+    },
+    {
+      "aufrufe": 1627,
+      "bild_ms": {
+        "max": 24.18,
+        "p50": 23.36,
+        "p95": 23.77,
+        "p99": 23.93
+      },
+      "bilder": 344,
+      "chip_ms": 22.76,
+      "dreiecke": 3131213,
+      "fps": 42.9,
+      "malen_ms": 1.85,
+      "name": "leute",
+      "regeln_ms": 23.52,
+      "stunde": 10.0,
+      "takt": false
+    },
+    {
+      "aufrufe": 2350,
+      "bild_ms": {
+        "max": 63.79,
+        "p50": 63.2,
+        "p95": 63.7,
+        "p99": 63.76
+      },
+      "bilder": 127,
+      "chip_ms": 62.61,
+      "dreiecke": 3228957,
+      "fps": 15.9,
+      "malen_ms": 5.22,
+      "name": "burg",
+      "regeln_ms": 63.39,
+      "stunde": 17.299999237060547,
+      "takt": false
+    },
+    {
+      "aufrufe": 2941,
+      "bild_ms": {
+        "max": 53.16,
+        "p50": 52.59,
+        "p95": 53.03,
+        "p99": 53.09
+      },
+      "bilder": 152,
+      "chip_ms": 51.99,
+      "dreiecke": 3234588,
+      "fps": 19.1,
+      "malen_ms": 5.21,
+      "name": "see",
+      "regeln_ms": 52.59,
+      "stunde": 18.0,
+      "takt": false
+    },
+    {
+      "aufrufe": 2113,
+      "bild_ms": {
+        "max": 56.73,
+        "p50": 55.24,
+        "p95": 55.57,
+        "p99": 55.64
+      },
+      "bilder": 145,
+      "chip_ms": 54.64,
+      "dreiecke": 2783312,
+      "fps": 18.1,
+      "malen_ms": 5.1,
+      "name": "nacht",
+      "regeln_ms": 55.29,
+      "stunde": 23.0,
+      "takt": false
+    },
+    {
+      "aufrufe": 2326,
+      "bild_ms": {
+        "max": 31.61,
+        "p50": 30.86,
+        "p95": 31.17,
+        "p99": 31.28
+      },
+      "bilder": 389,
+      "chip_ms": 30.42,
+      "dreiecke": 2404075,
+      "fps": 32.4,
+      "malen_ms": 2.66,
+      "name": "dorf im Takt",
+      "regeln_ms": 31.16,
+      "stunde": 10.0,
+      "takt": true
+    },
+    {
+      "aufrufe": 1672,
+      "bild_ms": {
+        "max": 27.25,
+        "p50": 26.43,
+        "p95": 27.09,
+        "p99": 27.16
+      },
+      "bilder": 453,
+      "chip_ms": 25.97,
+      "dreiecke": 2744092,
+      "fps": 37.8,
+      "malen_ms": 2.3,
+      "name": "gasse im Takt",
+      "regeln_ms": 26.48,
+      "stunde": 10.0,
+      "takt": true
+    },
+    {
+      "aufrufe": 2074,
+      "bild_ms": {
+        "max": 55.66,
+        "p50": 55.28,
+        "p95": 55.55,
+        "p99": 55.61
+      },
+      "bilder": 217,
+      "chip_ms": 54.85,
+      "dreiecke": 2759189,
+      "fps": 18.1,
+      "malen_ms": 5.17,
+      "name": "nacht im Takt",
+      "regeln_ms": 55.12,
+      "stunde": 23.0,
+      "takt": true
+    },
+    {
+      "aufrufe": 693,
+      "bild_ms": {
+        "max": 24.05,
+        "p50": 23.57,
+        "p95": 23.8,
+        "p99": 23.88
+      },
+      "bilder": 339,
+      "chip_ms": 22.99,
+      "dreiecke": 678891,
+      "fps": 42.4,
+      "malen_ms": 1.66,
+      "name": "dorf ohne Schatten",
+      "regeln_ms": 23.74,
+      "stunde": 10.0,
+      "takt": false
+    },
+    {
+      "aufrufe": 2322,
+      "bild_ms": {
+        "max": 25.69,
+        "p50": 24.16,
+        "p95": 24.35,
+        "p99": 24.46
+      },
+      "bilder": 326,
+      "chip_ms": 23.56,
+      "dreiecke": 2406058,
+      "fps": 41.4,
+      "malen_ms": 2.19,
+      "name": "dorf ohne Glättung",
+      "regeln_ms": 24.23,
+      "stunde": 10.0,
+      "takt": false
+    }
+  ],
+  "art": "kurz",
+  "baeume": 4833,
+  "chip": "Apple M2 (Apple8)",
+  "groesse": [
+    2940.0,
+    1846.0,
+    2.0
+  ],
+  "haeuser": 56,
+  "kerne": 8,
+  "leute": 160,
+  "maschine": "Godot 4.8",
+  "system": "macOS",
+  "treiber": "metal"
+}
