@@ -71,17 +71,20 @@ impl Welt {
     }
     pub(crate) fn nachtleben_arten(&self, h: f32) -> Vec<Sache> {
         let mut v = vec![];
+        // On a day that has nothing more to tell the evening begins early, and the morning takes its time.
+        let still = self.zu_still();
+        let (abends, dunkel, frueh): (f32, f32, f32) = if still { (13.5, 19.6, 6.) } else { (19.6, 22.4, 4.9) };
         let mut wenn = |ja: bool, s: Sache| {
             if ja {
                 v.push(s);
             }
         };
         wenn((19.6..21.2).contains(&h) && self.fest <= 0. && self.bestand(Brennholz) as usize > 4 + self.haushalte.len() * [0, 0, 3, 4][self.jahreszeit() as usize], Sache::Lagerfeuer);
-        wenn((19.6..22.6).contains(&h) && self.dorf().any(|m| m.arbeit.is_some()), Sache::Morgenplan);
+        wenn((abends..22.6).contains(&h) && self.dorf().any(|m| m.arbeit.is_some()), Sache::Morgenplan);
         wenn((20. ..22.8).contains(&h) && self.rang >= Rang::Hofdorf && self.dorf().any(|m| self.ist_wache(m)), Sache::Nachtwache);
-        wenn(!(1.5..22.).contains(&h) || self.fest > 0. && (17.7..19.6).contains(&h), Sache::Zecher);
-        wenn(!(4.2..22.4).contains(&h), Sache::Raschelt);
-        wenn((2.4..4.9).contains(&h), Sache::Fruehauf);
+        wenn(!(1.5..dunkel.min(22.)).contains(&h) || self.fest > 0. && (17.7..19.6).contains(&h), Sache::Zecher);
+        wenn(!(4.2..dunkel).contains(&h), Sache::Raschelt);
+        wenn((2.4..frueh).contains(&h), Sache::Fruehauf);
         wenn((4.2..7.).contains(&h) && self.haushalte.iter().filter(|h| h.haus.is_some()).count() > 1, Sache::Hahn);
         v
     }

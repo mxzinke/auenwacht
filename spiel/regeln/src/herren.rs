@@ -93,17 +93,19 @@ impl Welt {
         // Whoever has not been heard of longest is next.
         let herr = *Herr::ALLE.iter().min_by_key(|h| (self.herren.seit[**h as usize], (**h as u32 + 3 - n % 3) % 3))?;
         let lager = self.land.gebiete.iter().position(|g| !g.eigen && g.lager.is_some());
-        let wachen = self.dorf().filter(|m| self.ist_wache(m)).count();
+        // Not without spears in their hands.
+        let wachen = (self.dorf().filter(|m| self.ist_wache(m)).count() as u32).min(self.bestand(Waffen));
         let burg = self.burg_naechstes();
         let wein = self.bestand(Wein) > 0 || self.bestand(Bier) >= 6;
         let ziel = match (los % 5, lager, burg) {
-            (0, Some(g), _) if wachen >= 4 => Ziel::Lager(g),
-            (1, _, Some(a)) => Ziel::Burg(a),
+            (0, Some(g), _) if wachen >= 6 => Ziel::Lager(g),
+            (1, _, Some(a)) if self.burg_platz().is_some() => Ziel::Burg(a),
             (2, ..) if wein => Ziel::Fest,
             _ => {
                 let kann: Vec<Ware> = [Bretter, Stein, Brot, Fisch, Bier, Salzfisch, Werkzeug, Korn, Brennholz]
                     .into_iter()
-                    .filter(|&w| self.geschichte.gemacht[w as usize] > 12 || self.bestand(w) > 20)
+                    // Only what lies there beyond our own supper: nobody waits six days for a heap that never grows.
+                    .filter(|&w| self.bestand(w) as usize >= self.bleibt(w) + 6)
                     .filter(|&w| self.herren.letzte != Some(w))
                     // Nobody gives away his fire before the winter.
                     .filter(|&w| w != Brennholz || self.jahreszeit() < 2)
@@ -138,7 +140,7 @@ impl Welt {
                 }
             }
         }
-        if (8..14).contains(&h) && self.rang >= Rang::Marktflecken && !self.ohne_vorfaelle && self.herren.auftrag.is_none() && self.vorfall.is_none() && self.banden.is_empty() && self.fest <= 0. {
+        if (8..14).contains(&h) && self.rang >= Rang::Marktflecken && !self.ohne_vorfaelle && self.herren.auftrag.is_none() && self.vorfall.is_none() && self.banden.iter().all(|b| b.lager.is_some()) && self.fest <= 0. {
             if self.herren.naechster == 0 {
                 self.herren.naechster = tag + 1;
             }
@@ -182,7 +184,8 @@ impl Welt {
     /// It is over, well or badly.
     fn auftrag_aus(&mut self, a: Auftrag, wie: i32) {
         self.herren.auftrag = None;
-        self.herren.naechster = self.tag() + 3 + self.zufall.unter(3) as u32;
+        // A good name travels fast, and the next one is soon at the gate. After a failure they talk first.
+        self.herren.naechster = self.tag() + if wie > 0 { 1 } else { 3 } + self.zufall.unter(3) as u32;
         let mehr = if matches!(a.ziel, Ziel::Waren(..)) { 1 } else { 2 };
         self.gunst(a.herr, if wie > 0 { mehr } else { -1 });
         if wie > 0 {
@@ -270,6 +273,10 @@ impl Welt {
         p.push_back([tu(Haltung::Trinken, 7.), tu(Haltung::Lachen, 1.84), tu(Haltung::Reden, 6.), tu(Haltung::Winken, 2.)][self.zufall.unter(4)].clone());
         true
     }
+    /// What we keep of a ware for ourselves, whoever asks for it.
+    fn bleibt(&self, w: Ware) -> usize {
+        self.haushalte.len() * if w == Brennholz { 6 } else { w.essbar() as usize } / 2
+    }
     /// Free hands carry to the heap what was promised. Our own supper and firewood stay.
     pub(crate) fn auftrag_traegt(&mut self, p: &mut VecDeque<Tun>) -> bool {
         let Some(a) = self.herren.auftrag.as_ref() else { return false };
@@ -277,8 +284,7 @@ impl Welt {
         let (id, ort) = (a.id, a.ort);
         let gehen: u16 = self.leute.iter().flat_map(|m| &m.plan).map(|t| if let Tun::Tu(_, _, Wirkung::Uebergabe(i, k)) = t { if *i == id { *k } else { 0 } } else { 0 }).sum();
         let fehlt = n.saturating_sub(a.gebracht + gehen);
-        let bleibt = self.haushalte.len() * if w == Brennholz { 6 } else { w.essbar() as usize } / 2;
-        if fehlt == 0 || self.bestand(w) as usize <= bleibt {
+        if fehlt == 0 || self.bestand(w) as usize <= self.bleibt(w) {
             return false;
         }
         let Some((s, von, da)) = self.quelle(ort, w, 1, None) else { return false };

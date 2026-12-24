@@ -265,6 +265,21 @@ fn essen_her(welt: &Welt) -> Option<Rat> {
         Some(Rat { text: format!("{wer} Für {ganz} Familien reicht das nicht. Bau noch einen!"), ..neubau(a, false) })
     }).or_else(|| abhilfe(welt, Ware::Kohl, 12, 0))
 }
+/// Wood for the winter, while there is still time to split it.
+fn winterholz(welt: &Welt) -> Option<Rat> {
+    use regeln::not::Vorsorge::*;
+    let rat = |text: &str, was: Zeichen, tu: Wunsch| Some(Rat { text: text.into(), warum: warenbild(Ware::Brennholz), was, art: None, tu, eilt: false });
+    match welt.vorsorge()? {
+        Hand(b) => rat("Beim Holzfäller ist noch eine Axt frei. Schick jemanden hin!", ("lage", "keinehand".into()), Wunsch::Wahl(Wahl::Bau(b))),
+        Weiter(b) => rat("Und der Holzfäller hat frei, weil du es gesagt hast. Darf er wieder?", ("lage", "arbeitet".into()), Wunsch::Tu(Befehl::Betrieb(b, Betrieb::Bedarf))),
+        Behalten => rat("Und die Händler fahren unser Brennholz spazieren. Behalten wir es!", warenbild(Ware::Brennholz), Wunsch::Tu(Befehl::Kerbe(Ware::Brennholz, None))),
+        Zuerst(b) => rat("Die neue Hütte besteht noch aus vier Pflöcken. Die bauen wir zuerst!", hausbild(welt.bau(b)?.art), Wunsch::Tu(Befehl::Zuerst(b))),
+        Huette if !hat_platz(welt, Art::Holzfaeller) => {
+            Some(Rat { text: texte::kein_anbau(Art::Holzfaeller, Art::Forsthuette), warum: warenbild(Ware::Brennholz), ..neubau(Art::Forsthuette, false) })
+        }
+        Huette => Some(Rat { text: "Bau noch einen Holzfäller, solange er nicht friert!".into(), ..neubau(Art::Holzfaeller, false) }),
+    }
+}
 pub fn rat(welt: &Welt) -> Rat {
     let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
     let ganz = welt.haushalte.len() as u32;
@@ -277,9 +292,14 @@ pub fn rat(welt: &Welt) -> Rat {
         }
     }
     if welt.haushalte.iter().any(|h| h.kalt > 0.3) && welt.bestand(Ware::Brennholz) < ganz {
-        if let Some(r) = abhilfe(welt, Ware::Brennholz, 0, 0) {
+        if let Some(r) = abhilfe(welt, Ware::Brennholz, 0, 0).or_else(|| winterholz(welt)) {
             return Rat { text: heute(welt, &["Es friert, und zwar drinnen. ", "Mir ist heut Nacht der Bart ans Kissen gefroren. ", "Die Leute hauchen ihre Suppe an, damit sie warm bleibt. "]) + &r.text, warum: ("grund", "kalt".into()), eilt: true, ..r };
         }
+    }
+    // The winter announces itself, unlike the robbers.
+    if let Some(r) = winterholz(welt) {
+        let text = heute(welt, &["Ich hab die Scheite gezählt und dann die Wintertage. Es gibt mehr Wintertage. ", "Mein Knie sagt Schnee voraus. Der Holzstapel sagt: ohne mich. ", "Das Holz reicht bis Mittwinter. Danach verheizen wir meinen Stuhl. "]);
+        return Rat { text: text + &r.text, warum: ("grund", "kalt".into()), eilt: welt.jahreszeit() >= 2, ..r };
     }
     // Before the first robber comes, not after the eleventh.
     let n = spiesse(welt);

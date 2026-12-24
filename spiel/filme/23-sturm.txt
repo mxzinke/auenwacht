@@ -1,0 +1,16 @@
+# At night they come with a ram; the shield calls the guards to the gate
+film
+still
+zeiger 900 640
+blick 54 -11.6 70 18.5 0.38
+lauf 55
+sturm 76 -8 7
+lauf 10.5
+warte 20
+los
+warte 20
+klick 1085 850
+warte 8
+welt 52.6 -12.6
+warte 110
+ende

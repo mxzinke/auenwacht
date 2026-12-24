@@ -36,7 +36,9 @@ pub fn hauptstrasse(w: &Welt) -> Option<Befehl> {
     let stein = w.bestand(Ware::Stein);
     [Decke::Pflaster, Decke::Kies].into_iter().find_map(|decke| {
         let v = w.vorschlag(zuege, decke);
-        let gut = v.laenge > 3. && v.kosten[Ware::Stein] as u32 * 3 / 2 < stein && (decke == Decke::Kies || da(Art::Marktplatz) && w.hauptstrasse_fest() > 0.9);
+        // A full yard is enough to begin with: the rest comes while they lay it.
+        let reicht = v.kosten[Ware::Stein] as u32 * 3 / 2 < stein || stein * 5 > w.ziel(Ware::Stein) * 4;
+        let gut = v.laenge > 3. && reicht && (decke == Decke::Kies || da(Art::Marktplatz) && w.hauptstrasse_fest() > 0.9);
         gut.then(|| Befehl::Strasse { zuege: v.zuege, decke })
     })
 }

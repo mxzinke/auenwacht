@@ -107,15 +107,17 @@ impl Welt {
                 }
             }
             18 => self.dunkle_plaene(),
+            // A band comes early: a gate takes its time, and by daylight they have to be gone.
+            22 if self.vorhaben.as_ref().is_some_and(|v| v.koepfe > 0) => {
+                let Some(v) = self.vorhaben.take() else { return };
+                self.naechste += 1;
+                self.bande(v.start, v.koepfe, None);
+                self.geschichte.letzter_ueberfall = self.tag();
+                self.melde(Was::Raeuber(v.koepfe), v.start);
+            }
             23 => {
                 let Some(v) = self.vorhaben.take() else { return };
                 self.naechste += 1;
-                if v.koepfe > 0 {
-                    self.bande(v.start, v.koepfe, None);
-                    self.geschichte.letzter_ueberfall = self.tag();
-                    self.melde(Was::Raeuber(v.koepfe), v.start);
-                    return;
-                }
                 let id = self.naechste;
                 self.banden.push(Bande { id, start: v.start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false, gestoert: vec![], tor: None, leiter: None });
                 let name = LANGFINGER[self.zufall.unter(LANGFINGER.len())];

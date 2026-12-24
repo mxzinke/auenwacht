@@ -674,13 +674,18 @@ impl Welt {
     /// Opens the masons' yard beside the gate.
     pub(crate) fn burg_ausbauen(&mut self) -> Result<(), Nein> {
         let art = self.burg_naechstes().ok_or(Nein::Gesperrt)?;
-        let b = &self.bauten[0];
-        let (id, dreh) = (b.id, b.dreh);
-        let mut orte = [[-9.5, 14.5], [10., 14.5], [-16.5, 6.], [16.5, 6.], [-16.5, -4.], [16.5, -4.], [0., 22.]].map(|p| b.welt(p)).into_iter();
-        let frei = |o: &Ort| self.land.y(*o) > 0.3 && !self.land.ist_fels(*o) && !self.bauten.iter().any(|h| h.id != id && (h.drin(*o, 3.6) || h.im_garten(*o, 3.)));
-        let ort = orte.find(frei).ok_or(Nein::Belegt)?;
+        let ort = self.burg_platz().ok_or(Nein::Belegt)?;
+        let (id, dreh) = (self.bauten[0].id, self.bauten[0].dreh);
         self.setze(art, ort, dreh, Some(id), false);
         Ok(())
+    }
+    /// Beside the gate, else wherever around the hill the village has left a corner.
+    pub(crate) fn burg_platz(&self) -> Option<Ort> {
+        let b = &self.bauten[0];
+        let nah = [[-9.5, 14.5], [10., 14.5], [-16.5, 6.], [16.5, 6.], [-16.5, -4.], [16.5, -4.], [0., 22.]].into_iter();
+        let weit = (0..96).map(|i| (17. + (i / 16) as f32 * 3., i as f32 * 0.3927)).map(|(r, w)| [r * w.sin(), r * w.cos()]);
+        let frei = |o: &Ort| self.land.y(*o) > 0.3 && !self.land.ist_fels(*o) && !self.bauten.iter().any(|h| h.id != b.id && (h.drin(*o, 3.6) || h.im_garten(*o, 3.)));
+        nah.chain(weit).map(|p| b.welt(p)).find(frei)
     }
     /// A finished house at once, for tests only: nobody in the game can do this.
     #[doc(hidden)]
