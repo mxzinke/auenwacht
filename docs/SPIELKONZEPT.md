@@ -118,7 +118,7 @@ Jede Ware unterscheidet sich in dem, was man für sie tun muss, nicht nur im Nam
 | Mehl | Mühle | Brot | verdirbt draußen nach einem Tag | weißer Sack |
 | Brot | Backstube | Essen | hält zwei Tage, muss täglich fließen | Korb mit Laiben |
 | Kohl | Hausgarten | Essen | im Herbst, hält den Winter | Köpfe im Beet |
-| Fisch | Fischer | Essen | sofort da, hält einen Tag, im Winter Eis | silbern im Korb |
+| Fisch | Fischer | Essen | sofort da, hält einen Tag, im Winter durchs Loch im Eis | silbern im Korb |
 | Salzfisch | Salzerei | Wintervorrat, Ausfuhr | Salz macht Fisch haltbar | Fass mit Flosse |
 | Bier | Braukeller | Geselligkeit | frisst Brotkorn, braucht Karren | Fass mit Schaum |
 | Wolle | Weide | Ausfuhr | nur im Frühling, leicht und wertvoll | weißer Ballen |

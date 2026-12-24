@@ -211,7 +211,7 @@ impl Welt {
         let Some(b) = &self.bahn else { return false };
         let h = self.stunde();
         let (auf, ab) = self.sonne();
-        h > auf + 0.6 && h < ab - 1.2 && !self.alarm() && [b.an, b.aus, b.punkt(LANG, 1.5)].iter().all(|&p| self.eis_haelt(p, 200.))
+        h > auf + 0.6 && h < ab - 2.8 && !self.alarm() && [b.an, b.aus, b.punkt(LANG, 1.5)].iter().all(|&p| self.eis_haelt(p, 200.))
     }
     fn auf_der_bahn(&self) -> usize {
         self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Eis(_, Haltung::Schlittern)))).count()

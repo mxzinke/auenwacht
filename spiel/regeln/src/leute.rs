@@ -298,7 +298,7 @@ pub const TORHAELT: [f32; 2] = [150., 250.];
 /// Seconds one axe needs for a piece of palisade.
 const ZAUNHAELT: f32 = 320.;
 /// So much longer one waits for a bite at the hole in the ice.
-const WINTERGEDULD: f32 = 1.6;
+const WINTERGEDULD: f32 = 1.72;
 
 /// Where the child walks that is held by the left hand.
 fn an_seite(a: &Mensch) -> Ort {

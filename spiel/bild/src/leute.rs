@@ -226,7 +226,7 @@ impl Stufen {
     }
 }
 /// Where in the run the legs stand farthest apart, for whoever slides on it over the ice.
-const GLEITEN: f32 = 0.1;
+const GLEITEN: f32 = 0.93;
 const HUELLE: Aabb = Aabb { position: Vector3::new(-2., -0.9, -2.), size: Vector3::new(4., 3.6, 4.) };
 type Schrank = HashMap<String, (Gd<Mesh>, Gd<Skin>)>;
 pub struct Leute {

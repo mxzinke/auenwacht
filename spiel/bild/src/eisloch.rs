@@ -39,27 +39,31 @@ impl Form {
 }
 fn form(saat: u32, offen: bool, brocken: bool, eis: &Gd<StandardMaterial3D>, wasser: &Gd<StandardMaterial3D>) -> Gd<ArrayMesh> {
     let mut los = regeln::Zufall(saat as u64 * 7919 + 17);
-    const E: usize = 16;
+    const E: usize = 22;
     let gross: Vec<f32> = (0..E).map(|_| 0.25 * los.zwischen(0.86, 1.13)).collect();
+    let roh: Vec<f32> = (0..E).map(|_| los.zahl()).collect();
+    // Trodden, not cut out: no point sticks out far from its neighbours.
+    let weit: Vec<f32> = (0..E).map(|k| (roh[k] * 2. + roh[(k + 1) % E] + roh[(k + E - 1) % E]) / 4.).collect();
     let punkt = |k: usize, r: f32, y: f32| {
         let (s, c) = (k as f32 * std::f32::consts::TAU / E as f32).sin_cos();
         Vector3::new(s * r, y, c * r)
     };
     let f = Color::from_rgb;
     let (mut nass, mut fest) = (Form::default(), Form::default());
-    let tief = if offen { f(0.012, 0.045, 0.06) } else { f(0.17, 0.27, 0.31) };
-    let saum = if offen { f(0.05, 0.16, 0.19) } else { f(0.25, 0.37, 0.41) };
+    let tief = if offen { f(0.004, 0.014, 0.022) } else { f(0.10, 0.17, 0.20) };
+    let saum = if offen { f(0.018, 0.055, 0.075) } else { f(0.17, 0.25, 0.29) };
     for k in 0..E {
         let j = (k + 1) % E;
-        let hoch = |k: usize| 0.028 + 0.016 * ((k * 7 % 5) as f32 / 4.);
+        let aus = |k: usize, r: usize| [0., 0.022 + 0.02 * weit[k], 0.06 + 0.09 * weit[(k + 5) % E], 0.11 + 0.17 * weit[k]][r];
+        let hoch = |k: usize| 0.022 + 0.026 * weit[(k * 7 + 3) % E];
         nass.dreieck([Vector3::UP * 0.016, punkt(j, gross[j], 0.016), punkt(k, gross[k], 0.016)], Some(Vector3::UP), [tief, saum, saum]);
         // The cut edge, light where the pick has bruised it, and the trodden slush outside.
-        let ringe = [(0., 0.016), (0.03, hoch(k)), (0.10, hoch(k) * 0.8), (0.19, 0.006)];
-        let farben = [f(0.13, 0.23, 0.27), f(0.42, 0.50, 0.57), f(0.35, 0.42, 0.49), f(0.22, 0.29, 0.34)];
+        let y = |k: usize, r: usize| [0.016, hoch(k), hoch(k) * 0.7, 0.006][r];
+        let farben = [f(0.05, 0.12, 0.15), f(0.32, 0.39, 0.45), f(0.25, 0.32, 0.38), f(0.15, 0.21, 0.26)];
         // Thin ice is kept open by the line alone, there is no rim yet.
         for r in 0..if brocken { 3 } else { 0 } {
-            let (a, b) = (ringe[r], ringe[r + 1]);
-            let q = [punkt(k, gross[k] + a.0, a.1), punkt(j, gross[j] + a.0, a.1), punkt(j, gross[j] + b.0, b.1), punkt(k, gross[k] + b.0, b.1)];
+            let e = |k: usize, r: usize| punkt(k, gross[k] + aus(k, r), y(k, r));
+            let q = [e(k, r), e(j, r), e(j, r + 1), e(k, r + 1)];
             fest.dreieck([q[0], q[1], q[2]], None, [farben[r], farben[r], farben[r + 1]]);
             fest.dreieck([q[0], q[2], q[3]], None, [farben[r], farben[r + 1], farben[r + 1]]);
         }
@@ -75,7 +79,7 @@ fn form(saat: u32, offen: bool, brocken: bool, eis: &Gd<StandardMaterial3D>, was
             mitte + dreh * Vector3::new(s(1) * mass.x * schmal, s(2) * mass.y, s(4) * mass.z * schmal)
         };
         let hell = los.zwischen(0.85, 1.05);
-        let (oben, unten) = (f(0.40 * hell, 0.49 * hell, 0.56 * hell), f(0.17 * hell, 0.28 * hell, 0.33 * hell));
+        let (oben, unten) = (f(0.33 * hell, 0.41 * hell, 0.48 * hell), f(0.17 * hell, 0.28 * hell, 0.33 * hell));
         for v in [[2, 3, 7, 6], [0, 1, 3, 2], [5, 4, 6, 7], [1, 5, 7, 3], [4, 0, 2, 6]] {
             let mut p = v.map(e);
             let c = v.map(|i: usize| if i & 2 == 0 { unten } else { oben });

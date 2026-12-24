@@ -93,7 +93,10 @@ void fragment() {
 #ifdef EIS
     vec3 stumpf=himmel*(1.-rand)+vec3(.040,.085,.040)*(.35+.65*tageslicht)*rand;
     stumpf=mix(stumpf,mix(vec3(.36,.271,.180),dach,haus.y),haus.x*.8);
-    c=mix(c,eisfarbe(eis,p,c,stumpf,fresnel,abend),eis.decke);
+    vec3 frost=eisfarbe(eis,p,c,stumpf,fresnel,abend);
+    // Under a low sun ice goes blue as well, only the snow on it takes the red.
+    frost*=mix(vec3(1.),vec3(.80,.98,1.36),abend*tageslicht*(1.-fresnel)*(1.-.8*eis.schnee)*.8);
+    c=mix(c,frost,eis.decke);
     n=mix(n,vec3(0.,1.,0.),eis.decke);
     offen-=eis.decke;
 #endif

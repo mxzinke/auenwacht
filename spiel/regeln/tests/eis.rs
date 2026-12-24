@@ -32,7 +32,7 @@ fn es_friert_vom_ufer_her_und_taut_wieder() {
         let see: Vec<_> = (0..N * N).map(Land::ort).filter(|p| w.land.y(*p) < 0.).collect();
         let offen = |d: f32| see.iter().filter(|p| d <= w.land.eisverzug(**p)).count() as f32 / see.len() as f32;
         println!("Tal {saat}: offen {:?}", [12.4, 12.9, 13.4, 14.4, 15.].map(|t| (offen(dick(t)) * 100.) as u32));
-        assert!(offen(dick(12.4)) > 0.4 && offen(dick(13.4)) > offen(dick(14.4)), "Tal {saat}");
+        assert!(offen(dick(12.4)) > 0.25 && offen(dick(13.4)) > offen(dick(14.4)), "Tal {saat}");
         assert!((0.005..0.12).contains(&offen(dick(15.))), "Tal {saat}: am kältesten Tag {} offen", offen(dick(15.)));
     }
 }

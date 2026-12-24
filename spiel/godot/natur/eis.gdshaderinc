@@ -63,6 +63,7 @@ Eis eisdecke(vec2 p,float tief,float tiefe,vec3 sonne) {
     float spur=(1.-smoothstep(.22,.52,length(a-b*l)+.22*(e.wolke.a-.5)))*glatt;
     e.schnee*=1.-spur;
     e.bild.r*=1.-.6*spur;
+    e.wolke.rg*=1.-.45*spur;
     e.nass=smoothstep(.05,.5,tau)*smoothstep(.40,.60,e.wolke.g+.22*(e.fein.a-.5)+.16*tau);
     e.rau=(e.fein.rg-.3)*.05*(1.-e.nass)*(1.-.8*spur);
     return e;
