@@ -12,6 +12,14 @@
 - Ein Dreieck wird sichtbar, sobald der gelieferte Baufortschritt seine `folge` erreicht. Die drei Ecken teilen sich den Wert. Die Regeln entscheiden, wie viel Material vor Ort ist.
 - Die Plätze beschreiben die Auflageflächen für Werkstücke und Waren. Nur die Schau legt dort Beispielbestände aus. Der Spielrenderer belegt die Plätze gemäß Spielstand.
 
+## Dachdecker
+
+`Bau::dachdecker` liefert `Some(Dachdecker)` für Wohnhaus, Gästekammer, Forsthütte, Uferhaus, Taverne, Handwerkerhaus, Bauernhof und Berghütte. Für offene Hallen, Türme, die Burg und sonstige Bauten ohne geeignete Traufe ist der Wert `None`.
+
+- `leiter_fuss` und `leiter_kopf` liegen im Koordinatensystem des Hauses. Die Leiter lehnt mit 72° an der Traufe und ragt 60 cm darüber hinaus. `leiter(laenge)` erwartet den Abstand zwischen beiden Punkten in Metern. Lokales +Y zeigt vom Fuß zum Kopf. Für lokales +X das normierte Kreuzprodukt von Welt-+Y und Leiter-+Y nehmen. Die Leiter ist 60 cm breit, die Sprossen haben einen Abstand von 30 cm. Die Leiter als Ganzes mit Fortschritt 1 darstellen.
+- Die Deckung beginnt bei 0,72 an der Traufe. Ab der zweiten Reihe ist der erste Knieplatz frei. Im Intervall `von..bis` die vier `plaetze` nacheinander nutzen. Der Index ist der ganzzahlige Anteil von `4 * (fortschritt - von) / (bis - von)`. Beim Erreichen von `bis` endet die Arbeit auf der Fläche. Die Firststeine folgen bei 0,918.
+- `Dachplatz::ort` ist der Kontaktpunkt der Knie auf der gedeckten Fläche. `blick` zeigt zum First, `neigung` ist die positive Dachneigung über der Horizontalen. Beide Winkel sind im Bogenmaß angegeben. Zum Abstieg die Plätze in umgekehrter Reihenfolge nutzen.
+
 ## Burg, Markt und Lager
 
 `burg_stufe(stufe, saat)` baut Weiler, Hofdorf, Dorf, Marktflecken und Stadt mit den Nummern 0 bis 4. Höhere Werte ergeben die Stadtburg. `baue(Art::Burg, saat)` entspricht Stufe 2. Die Grundfläche von 26 × 26 m, die Tür bei (0, 13,7) und die Plätze `tor` und `hof` bleiben beim Ausbau erhalten.
@@ -58,12 +66,15 @@ GROESSE=620x480 schau/bild.sh --probe
 GROESSE=620x480 schau/bild.sh --auge Wohnhaus Burg4 Stand2
 schau/bild.sh --fest
 schau/bild.sh --bauplatz
+schau/bild.sh --dach
 schau/bild.sh --lager
 ```
 
 `auflager` rastet die Dreiecksflächen in 7,5 cm großen Zellen ein. Bei jedem neuen `folge`-Wert muss jede zusammenhängende Gruppe den Boden oder bereits verbaute Teile berühren. Die Prüfung umfasst beide Detailstufen mit beweglichen Teilen, alle Gebäude- und Ausstattungsarten, die Burgstufen, Marktstände, Zelte und acht Wohnhausvarianten. Sie findet größere Lücken. Kleine Fugen können innerhalb benachbarter Rasterzellen liegen.
 
 Mit `--auge` steht die Kamera 6 m vor jeder der vier Seiten der Grundfläche auf 1,63 m Augenhöhe. Pro Seite entstehen eine Tag- und eine Nachtaufnahme. Die Optionen `--fest`, `--bauplatz` und `--lager` zeigen die Stücke in zusammenhängenden Szenen.
+
+`--dach` zeigt die Leiter und je eine Kiste pro Knieplatz auf sechs Häusern, fünf Deckungsstände und die Dachfarben bei Sonne, im Schatten und bei Nacht.
 
 Mit `--probe` liefert die Schau drei Blickrichtungen und Baustände bei 30, 60 und 90 Prozent für alle exportierten Modelle. Mit Namen wie `--probe Saat4 Stollen Handkarren` kann man die Auswahl einschränken. Der GLB-Export bettet die beweglichen Teile in Ruhelage ein und weist ihre Dreieckszahl separat aus.
 

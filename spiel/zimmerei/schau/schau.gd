@@ -56,7 +56,7 @@ func laden(art:String):
     for i in teil.mesh.get_surface_count():
       var name_stoff = teil.mesh.surface_get_material(i).resource_name.to_lower()
       teil.set_surface_override_material(i,stoff(name_stoff.rstrip("0123456789")))
-  ausstattung.beladen(art)
+  if not art.ends_with("-leiter"): ausstattung.beladen(art)
   return wurzel
 
 func bild(name:String, richtung:Vector3, stand:=1.0, abend:=false):
@@ -103,15 +103,17 @@ func fest():
   await bild("Festtag",Vector3(0.39,0.76,1.))
   await bild("Festnacht",Vector3(0.39,0.76,1.),1.,true)
 
-func bauplatz():
-  var haus=laden("Saat0")
+func bauschritt(haus:Node3D,stand:float):
   ausstattung.visible=false
   for teil in [haus]+haus.find_children("*","MeshInstance3D",true,false):
     if teil is MeshInstance3D and not ausstattung.is_ancestor_of(teil):
       for i in teil.mesh.get_surface_count():
         var kopie=teil.get_surface_override_material(i).duplicate()
-        kopie.set_shader_parameter("stand",0.518)
+        kopie.set_shader_parameter("stand",stand)
         teil.set_surface_override_material(i,kopie)
+
+func bauplatz():
+  bauschritt(laden("Saat0"),0.518)
   setze("Geruest",Vector3(0.,0.,5.18))
   setze("Kran",Vector3(5.24,0.,0.),PI/2.)
   setze("Kalkgrube",Vector3(-4.2,0.,5.41))
@@ -133,6 +135,52 @@ func lager():
   abstand=11.42
   await bild("Lagerplatz",Vector3(0.43,0.44,1.))
   await bild("Raeubernacht",Vector3(0.43,0.44,1.),1.,true)
+
+func punkt(p:Array):
+  return Vector3(p[0],p[1],p[2])
+
+func dachprobe():
+  for art in ["Saat3","Saat4","Handwerkerhaus","Bauernhof","Taverne","Gaestekammer"]:
+    var daten=JSON.parse_string(FileAccess.get_file_as_string("res://aus/"+art+".json"))
+    var d=daten.dachdecker
+    var fuss=punkt(d.fuss)
+    var hoch=(punkt(d.kopf)-fuss).normalized()
+    var quer=Vector3.UP.cross(hoch).normalized()
+    var aussen=quer.cross(Vector3.UP).normalized()*-1.
+    var richtung=aussen+quer*0.52+Vector3.UP*0.65
+    ort=Vector3.UP*(punkt(d.kopf).y*0.52+1.14)+aussen*0.95
+    abstand=max(daten.mass[0],daten.mass[1])*1.72+3.1
+    if art=="Saat4": abstand+=2.35
+    var haus=laden(art)
+    if art=="Saat3":
+      for schritt in [71,76,81,86,91]:
+        await bild("Reihe"+str(schritt),richtung,schritt/100.)
+    bauschritt(haus,0.895)
+    var teile=[haus]
+    var leiter=setze(art+"-leiter",fuss)
+    leiter.basis=Basis(quer,hoch,quer.cross(hoch))
+    teile.append(leiter)
+    for platz in d.plaetze:
+      var kiste=setze("Kiste",punkt(platz[0]),platz[1])
+      kiste.rotate_object_local(Vector3.RIGHT,-platz[2])
+      kiste.scale=Vector3.ONE*0.49
+      teile.append(kiste)
+    await bild(art+"-decker",richtung)
+    ort=punkt(d.kopf)-aussen*0.448
+    abstand=3.63
+    await bild(art+"-knie",aussen*0.34+Vector3.UP*0.42+quer)
+    for teil in teile: teil.queue_free()
+    await get_tree().process_frame
+  for art in ["Saat3Alt","Saat3","Saat4","Bauernhof"]:
+    if not FileAccess.file_exists("res://aus/"+art+".glb"): continue
+    var haus=laden(art)
+    ort=Vector3.UP*4.85
+    abstand=18. if art=="Bauernhof" else 14.5
+    await bild(art+"-sonne",Vector3(-1.,0.74,0.43))
+    await bild(art+"-schatten",Vector3(1.,0.74,0.43))
+    await bild(art+"-nacht",Vector3(1.,0.74,0.43),1.,true)
+    haus.queue_free()
+    await get_tree().process_frame
 
 func _ready():
   add_child(kamera)
@@ -163,6 +211,10 @@ func _ready():
   grund.position.y=0.007
   add_child(grund)
   var arten=OS.get_cmdline_user_args()
+  if arten.has("--dach"):
+    await dachprobe()
+    get_tree().quit()
+    return
   if arten.has("--lager"):
     await lager()
     get_tree().quit()
@@ -183,7 +235,7 @@ func _ready():
   if nur_fern: arten.remove_at(arten.find("--fern"))
   if arten.is_empty() and (probe or auge):
     for datei in DirAccess.get_files_at("res://aus"):
-      if datei.ends_with(".glb") and not datei.ends_with("-fern.glb"):
+      if datei.ends_with(".glb") and not datei.ends_with("-fern.glb") and not datei.ends_with("-leiter.glb"):
         arten.append(datei.get_basename())
   if arten.is_empty(): arten=["Wohnhaus","Lager","Forsthuette","Holzfaeller","Saege","Uferhaus","Fischer","Burg"]
   for art in arten:

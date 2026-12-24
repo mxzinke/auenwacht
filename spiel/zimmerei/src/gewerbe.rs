@@ -240,9 +240,9 @@ fn backstube(w: &mut Werk, bau: &mut Bau) {
     }
     w.kasten(0.551, Brett, HOLZ, oben + fall * 0.5 + normal * 0.119, X * 2.471, normal * 0.043, fall * 0.5);
     if w.nah {
-        dach::deckung(w, oben + normal * 0.194, fall, X * 2.471, Ziegel, ROT * 1.22);
+        dach::deckung(w, oben + normal * 0.194, fall, X * 2.471, Ziegel, dach::dachton(Ziegel, ROT) * 1.22);
     } else {
-        w.tafel(0.822, Ziegel, ROT, oben + fall * 0.5 + normal * 0.198, fall * 0.5, X * 2.471);
+        w.tafel(0.822, Ziegel, dach::dachton(Ziegel, ROT), oben + fall * 0.5 + normal * 0.198, fall * 0.5, X * 2.471);
     }
     w.kranz(0.146, Bruchstein, STEIN, p, &[(1.944, -0.8), (1.944, 0.936), (0., 0.936)], if w.nah { 24 } else { 8 });
     w.kranz(

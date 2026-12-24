@@ -49,6 +49,7 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
         });
     }
     w.lokal(Y * sockel, X, |w| dach::dach(w, b, t, TRAUFE, k, s, c));
+    dachdecker::plane(w, bau, X, t, k);
     if art != Taverne {
         let n = if art == Berghuette { 7 } else { 3 };
         for j in 1..=n {
@@ -69,10 +70,11 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
                     w.block(0.961, Balken, EICHE, p + Y * j * 0.479 + Z * 0.067, V(1.11, 0.114, 0.081));
                 }
             }
-            for j in 0..5 {
-                let p = V(-b / 2. + 0.123, h + 0.44 + j as f32 * 0.64, 0.);
+            // Thatch spars follow the actual pitch and sit between the work stations.
+            for x in [0.72, 1.88, 3.04, 4.2] {
+                let y = h + (b / 2. - x) * k + 0.136 + 0.212 * (1. + k * k).sqrt();
                 for r in [-1., 1.] {
-                    let q = V(r * (-p.0 - j as f32 * 0.738), p.1, 0.);
+                    let q = V(r * x, y, 0.);
                     w.brett(0.919, HOLZ, q - Z * (z + 0.52), q + Z * (z + 0.52), 0.116);
                 }
             }
@@ -302,7 +304,7 @@ fn muehle(w: &mut Werk, bau: &mut Bau) {
     }
     burg::bogen(w, Z * 3.042 + Y * 0.082, 0.821, 2.019, true);
     w.kranz(0.412, Balken, EICHE, Y * 8.367, &[(0., -0.083), (2.93, -0.083), (2.93, 0.061), (0., 0.061)], 8);
-    w.haube(Y * 8.367, 2.929, 2.854, Ziegel, ROT, n);
+    w.haube(Y * 8.367, 2.929, 2.854, Ziegel, dach::dachton(Ziegel, ROT), n);
     let p = V(0., 7.381, 4.387);
     w.rund(0.691, Balken, EICHE, p - Z * 2.51, p + Z * 0.138, 0.259);
     w.dreh(bau, p, Z, |rad| {

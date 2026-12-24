@@ -1,6 +1,15 @@
 use super::*;
 
+pub const BEGINN: f32 = 0.72;
+pub const ENDE: f32 = 0.91;
+fn zeitpunkt(i: i32, n: i32) -> f32 {
+    BEGINN + (ENDE - BEGINN) * (1. - (i + 1) as f32 / n as f32)
+}
+pub fn dachton(s: Stoff, c: V) -> V {
+    if s == Ziegel { V(c.0 * 1.58, c.1 * 1.71, c.2 * 1.46) } else { c }
+}
 pub fn dach(w: &mut Werk, b: f32, t: f32, h: f32, k: f32, s: Stoff, c: V) {
+    let c = dachton(s, c);
     // Dormers bear on the main roof battens.
     let gaube = t < 1.;
     let zeit = |f: f32| if gaube { 0.551 + (f - 0.44) * 0.141 } else { f };
@@ -54,9 +63,9 @@ pub fn dach(w: &mut Werk, b: f32, t: f32, h: f32, k: f32, s: Stoff, c: V) {
             let anzahl = ((fuss - kopf).lang() / 0.345).round();
             let schritt = (fuss - kopf) * (1. / anzahl);
             for i in 0..anzahl as i32 {
-                let f = 0.72 + 0.19 * (1. - (i + 1) as f32 / anzahl);
-                let a = start + schritt * i as f32;
-                let b = a + schritt + normal * 0.031;
+                let f = zeitpunkt(i, anzahl as i32);
+                let a = start + schritt * i as f32 - normal * 0.017;
+                let b = a + schritt + normal * 0.043;
                 let farbe = c * w.los.zw(0.885, 1.09) * if i + 1 == anzahl as i32 { 0.64 } else { 1. };
                 let d = v * tiefe;
                 w.flaeche(f, s, farbe, &[a - d, b - d, b + d, a + d]);
@@ -99,7 +108,7 @@ pub fn deckung(w: &mut Werk, a: V, fall: V, quer: V, s: Stoff, c: V) {
     let schritt = fall * (1. / n as f32);
     let breite = quer * (2. / m as f32);
     for i in 0..n {
-        let f = 0.72 + 0.19 * (1. - (i + 1) as f32 / n as f32);
+        let f = zeitpunkt(i, n);
         let r = a + schritt * i as f32 - quer;
         let reihe = c
             * w.los.zw(0.92, 1.08)

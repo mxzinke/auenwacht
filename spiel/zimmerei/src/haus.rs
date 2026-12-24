@@ -69,6 +69,7 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     w.ursprung = X * 0.;
     let traufe = TRAUFE + knie + sockel;
     w.lokal(X * 0., achse, |w| dach::dach(w, spannweite, first, traufe, k, s, dachfarbe));
+    dachdecker::plane(w, bau, if quer { -Z } else { -X }, first, k);
     let x = bau.tuer[0];
     let n = if sockel > 0. { 7 } else { 3 };
     for j in 1..=n {
@@ -159,9 +160,9 @@ fn anbau(w: &mut Werk, b: f32, t: f32) {
         let oben = fall.kreuz(X).eins();
         w.kasten(0.56, Brett, EICHE, a + fall * 0.5 + oben * 0.087, X * 1.985, oben * 0.053, fall * 0.5);
         if w.nah {
-            dach::deckung(w, a + oben * 0.163, fall, X * 1.985, Ziegel, ROT);
+            dach::deckung(w, a + oben * 0.163, fall, X * 1.985, Ziegel, dach::dachton(Ziegel, ROT));
         } else {
-            w.tafel(0.848, Ziegel, ROT, a + fall * 0.5 + oben * 0.17, fall * 0.5, X * 1.985);
+            w.tafel(0.848, Ziegel, dach::dachton(Ziegel, ROT), a + fall * 0.5 + oben * 0.17, fall * 0.5, X * 1.985);
         }
     });
 }

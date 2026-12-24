@@ -102,7 +102,19 @@ fn ausgabe(art: &str, mut bau: Bau) -> io::Result<()> {
         }
     }
     let plaetze = bau.plaetze.iter().map(|p| format!(r#"["{}",{:?},{}]"#, p.name, p.ort, p.blick)).collect::<Vec<_>>().join(",");
-    fs::write(format!("schau/aus/{art}.json"), format!(r#"{{"mass":{:?},"plaetze":[{plaetze}],"lichter":{:?}}}"#, bau.mass, bau.lichter))?;
+    let decker = if let Some(d) = bau.dachdecker {
+        let l = d.leiter_kopf.into_iter().zip(d.leiter_fuss).map(|(a, b)| (a - b).powi(2)).sum::<f32>().sqrt();
+        let mut datei = Datei::default();
+        for n in leiter(l).nah {
+            datei.netz(&n);
+        }
+        datei.schreibe(&format!("{art}-leiter"))?;
+        let pl = d.plaetze.iter().map(|p| format!("[{:?},{},{}]", p.ort, p.blick, p.neigung)).collect::<Vec<_>>().join(",");
+        format!(r#"{{"fuss":{:?},"kopf":{:?},"plaetze":[{pl}],"von":{},"bis":{}}}"#, d.leiter_fuss, d.leiter_kopf, d.von, d.bis)
+    } else {
+        "null".to_owned()
+    };
+    fs::write(format!("schau/aus/{art}.json"), format!(r#"{{"mass":{:?},"plaetze":[{plaetze}],"lichter":{:?},"dachdecker":{decker}}}"#, bau.mass, bau.lichter))?;
     let mut werte = vec![];
     for (anhang, netze) in [("", bau.nah), ("-fern", bau.fern)] {
         let mut datei = Datei::default();

@@ -2,6 +2,7 @@
 mod baustelle;
 mod burg;
 mod dach;
+mod dachdecker;
 mod dorf;
 mod fachwerk;
 mod fest;
@@ -16,6 +17,7 @@ mod werk;
 mod zier;
 use Art::*;
 use Stoff::*;
+pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use markt::stand;
 use werk::*;
 pub use zier::{Zier, ziere};
@@ -129,6 +131,7 @@ pub struct Dreh {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Bau {
+    pub dachdecker: Option<Dachdecker>,
     pub dreht: Vec<Dreh>,
     pub nah: Vec<Netz>,
     pub fern: Vec<Netz>,
@@ -199,6 +202,7 @@ pub fn baue(art: Art, saat: u64) -> Bau {
 fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) -> Bau {
     let fertige = |nah| {
         let mut bau = Bau {
+            dachdecker: None,
             dreht: vec![],
             nah: vec![],
             fern: vec![],
