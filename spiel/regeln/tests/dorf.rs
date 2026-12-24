@@ -489,12 +489,19 @@ fn leeres_lager_im_winter() {
         hilfe.befehl(Befehl::Betrieb(id, Betrieb::Bedarf)).unwrap();
         schritte(&mut hilfe, 20., false);
     }
+    // Families pack on the third hungry evening and go; who stays dies two evenings later.
+    let mut vor_dem_tod = 0;
+    let anfangs = w.dorf().count();
     for dorf in [&mut w, &mut hilfe] {
-        while dorf.tag() < 16 {
+        while dorf.tag() < 17 {
             schritte(dorf, 20., false);
             dorf.bilanz().unwrap();
+            if dorf.geschichte.tote == 0 {
+                vor_dem_tod = vor_dem_tod.max(anfangs.saturating_sub(dorf.dorf().count()));
+            }
         }
     }
+    assert!(vor_dem_tod > 0, "niemand ging, bevor der Erste starb");
     assert!(w.geschichte.tote > 0 && w.dorf().any(|m| m.tot.is_none()));
     println!("Tote im Winter ohne Eingriff {}, mit Eingriff {}", w.geschichte.tote, hilfe.geschichte.tote);
     assert_eq!(hilfe.geschichte.tote, 0);

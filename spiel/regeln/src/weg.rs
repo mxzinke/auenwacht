@@ -22,6 +22,21 @@ pub struct Karte {
     /// Share grid routes as long as no cost changes where the search looked. The exact endpoints still vary.
     spuren: HashMap<(usize, usize), (Spur, Kacheln)>,
 }
+/// The map in a save: two hex digits a field.
+pub(crate) mod gemerkt {
+    use super::Karte;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(k: &Karte, s: S) -> Result<S::Ok, S::Error> {
+        let ziffer = |z: u8| char::from_digit(z as u32, 16).unwrap();
+        s.serialize_str(&k.kosten.iter().flat_map(|k| [ziffer(k >> 4), ziffer(k & 15)]).collect::<String>())
+    }
+    pub fn deserialize<'d, D: Deserializer<'d>>(d: D) -> Result<Karte, D::Error> {
+        let t = String::deserialize(d)?;
+        let z = |b: u8| (b as char).to_digit(16).unwrap_or(0) as u8;
+        Ok(Karte { kosten: t.as_bytes().chunks(2).map(|p| z(p[0]) << 4 | p.get(1).map_or(0, |b| z(*b))).collect(), ..Karte::default() })
+    }
+}
 /// A trunk is worth a detour of several fields.
 const BAUM: u8 = 100;
 const BEET: u8 = 60;
@@ -233,6 +248,13 @@ impl Karte {
         let vorher = self.kosten.clone();
         self.kosten_neu(land);
         self.spuren_pruefen(&vorher);
+    }
+    /// Takes over the costs from a save, if the same fields are open.
+    pub(crate) fn erinnern(&mut self, kosten: Vec<u8>) {
+        if kosten.len() == self.kosten.len() && kosten.iter().zip(&self.kosten).all(|(a, b)| (*a == 0) == (*b == 0)) {
+            self.kosten = kosten;
+            self.wagen = None;
+        }
     }
     /// A search that never looked at a changed field would find the same again.
     fn spuren_pruefen(&mut self, vorher: &[u8]) {

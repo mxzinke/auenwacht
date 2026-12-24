@@ -357,6 +357,7 @@ pub fn lage(l: Lage) -> &'static str {
         Lage::Voll => "Alles voll",
         Lage::Genug => "Genug davon da",
         Lage::KeinBaum => "Kein Baum mehr in der Nähe",
+        Lage::Roden => "Erst roden, dann bauen",
         Lage::Waechst => "Wächst von allein",
         Lage::Winterruhe => "Wartet auf die Saatzeit",
         Lage::Ruht | Lage::Bewohnt => "",

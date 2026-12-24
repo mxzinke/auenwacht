@@ -206,6 +206,7 @@ pub fn lagebild(l: Lage) -> Option<&'static str> {
         Lage::Voll => "voll",
         Lage::Genug => "genug",
         Lage::KeinBaum => "keinbaum",
+        Lage::Roden => "bau",
         Lage::Winterruhe => "feierabend",
         Lage::Waechst | Lage::Ruht | Lage::Bewohnt => return None,
     })
