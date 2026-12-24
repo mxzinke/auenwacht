@@ -352,25 +352,34 @@ fn die_letzte_last_kommt_nur_einmal() {
 /// The valley needs both a mine site and a reachable entrance.
 #[test]
 fn die_erste_ader_ist_erreichbar() {
-    for saat in 1..=12 {
-        let mut w = Welt::neu(saat);
-        w.offen = wunsch::REIHE.len() - 1;
-        let a = w.adern[0].ort;
-        assert!(w.land.gebiete[w.land.gebiet(a)].eigen);
-        let (ort, dreh) = (0..4000)
-            .map(|k| (k as f32 * 2.399, 10. + (k as f32).sqrt() * 0.45))
-            .map(|(v, l)| ([a[0] + l * v.sin(), a[1] + l * v.cos()], v))
-            .find(|&(o, d)| w.pruefe(Art::Berghuette, o, d).is_ok())
-            .unwrap();
-        w.stelle_hin(Art::Berghuette, ort, dreh);
-        let (o, d) = w.anbauplaetze(Art::Stollen).into_iter().find(|&(o, _)| w.ader_bei(o) == Some(0)).unwrap();
-        let id = w.stelle_hin(Art::Stollen, o, d);
-        w.schritt();
-        let was = w.adern[0].was;
-        schritte(&mut w, 600., false);
-        assert!(w.bauten.iter().any(|b| b.id != id && b.lager[was] > 0) || w.buch.raus[was as usize] > 0, "Saat {saat}: nichts aus dem Stollen geliefert");
-        w.bilanz().unwrap();
+    for saat in 1..=18 {
+        pruefe_stollen(saat, 0);
     }
+}
+#[test]
+fn im_steingrund_ist_auch_die_zweite_ader_erreichbar() {
+    for saat in (2..=18).step_by(3) {
+        pruefe_stollen(saat, 1);
+    }
+}
+fn pruefe_stollen(saat: u64, nr: usize) {
+    let mut w = Welt::neu(saat);
+    w.offen = wunsch::REIHE.len() - 1;
+    let a = w.adern[nr].ort;
+    assert!(w.land.gebiete[w.land.gebiet(a)].eigen);
+    let (ort, dreh) = (0..4000)
+        .map(|k| (k as f32 * 2.399, 10. + (k as f32).sqrt() * 0.45))
+        .map(|(v, l)| ([a[0] + l * v.sin(), a[1] + l * v.cos()], v))
+        .find(|&(o, d)| w.pruefe(Art::Berghuette, o, d).is_ok())
+        .unwrap();
+    w.stelle_hin(Art::Berghuette, ort, dreh);
+    let (o, d) = w.anbauplaetze(Art::Stollen).into_iter().find(|&(o, _)| w.ader_bei(o) == Some(nr)).unwrap();
+    let id = w.stelle_hin(Art::Stollen, o, d);
+    w.schritt();
+    let was = w.adern[nr].was;
+    schritte(&mut w, 600., false);
+    assert!(w.bauten.iter().any(|b| b.id != id && b.lager[was] > 0) || w.buch.raus[was as usize] > 0, "Saat {saat}: nichts aus dem Stollen geliefert");
+    w.bilanz().unwrap();
 }
 
 /// Same winter, same empty shelves. Only the orders differ.

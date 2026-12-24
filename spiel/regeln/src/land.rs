@@ -100,7 +100,7 @@ pub const TAELER: [Tal; 3] = [
         seen: &[([62., 34.], 36.)],
         klippen: &[[40., -44.]],
         berge: ([74., 126.], 17.),
-        wald: 1.,
+        wald: 1.2,
         nadel: 0.,
         boden: 1.,
         kornkammer: 4,
@@ -152,7 +152,7 @@ pub const TAELER: [Tal; 3] = [
             ("Sonnenleite", [104., 24.], 60, "Weide und Wald"),
             ("Teufelskanzel", [58., -100.], 0, "Silber, sagt man"),
         ],
-        adern: &[([-40., -54.], Eisen, 80), ([48., -26.], Kohle, 80), ([-70., -84.], Eisen, 260), ([-92., -58.], Kohle, 180), ([60., -88.], Eisen, 200), ([34., -104.], Kohle, 160), ([-100., 8.], Kohle, 90)],
+        adern: &[([-40., -54.], Eisen, 80), ([-52., -22.], Kohle, 80), ([-70., -84.], Eisen, 260), ([-92., -58.], Kohle, 180), ([60., -88.], Eisen, 200), ([34., -104.], Kohle, 160), ([-100., 8.], Kohle, 90)],
     },
 ];
 impl Tal {
