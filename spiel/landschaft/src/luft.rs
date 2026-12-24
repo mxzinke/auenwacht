@@ -92,7 +92,7 @@ impl Luft {
         sichtbar(&mut self.pollen, sonne && niederschlag < 0.04 && welt.jahresgang() < 0.33);
         sichtbar(&mut self.funken, sommer && !sonne);
         sichtbar(&mut self.libellen, sommer && sonne);
-        let tau = seenebel(tag - auf);
+        let tau = seenebel(tag - auf) + 0.31 * (1. - (ab - tag - 0.45).abs()).max(0.) * (1. - niederschlag);
         sichtbar(&mut self.schwaden, tau > 0.);
         if tau > 0. {
             let mut m = self.schwaden.get_mesh().unwrap().surface_get_material(0).unwrap().cast::<godot::classes::ShaderMaterial>();

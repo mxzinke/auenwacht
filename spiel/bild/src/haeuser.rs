@@ -448,6 +448,7 @@ impl Haeuser {
         r.set_seed(p[0].to_bits() ^ p[2].to_bits());
         r.set_visibility_aabb(Aabb::new(Vector3::new(-10., -1., -10.), Vector3::new(20., 12., 20.)));
         r.set_lifetime(6.5);
+        r.set_pre_process_time(3.2);
         let mut m = ParticleProcessMaterial::new_gd();
         m.set_direction(Vector3::UP);
         m.set_spread(7.);

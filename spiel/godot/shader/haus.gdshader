@@ -10,6 +10,7 @@ instance uniform vec4 tonung = vec4(1.0, 1.0, 1.0, 0.0);
 global uniform float schnee;
 global uniform float nass;
 global uniform vec2 wind;
+global uniform vec3 sonnenlicht;
 global uniform float tageslicht;
 varying float oben;
 varying float sockel;
@@ -63,6 +64,15 @@ void fragment() {
 		float nacht = (1.-tageslicht)*(1.-weiss)*(1.-tonung.a);
 		float glanz = (.095 + .175*saum + .44*first)*(.44+4.4*farbe.r);
 		EMISSION = vec3(.018,.041,.070)*glanz*nacht;
+	}
+	if (tageslicht>.02 && sonnenlicht.y<.57) {
+		float tief=(1.-smoothstep(.16,.57,sonnenlicht.y))*tageslicht;
+		float gegen=max(dot(sonnenlicht,-INV_VIEW_MATRIX[2].xyz),0.);
+		float lippe=smoothstep(.19,.254,UV2.y-uv.z);
+		float first=smoothstep(.922,.97,oben);
+		float saum=dach*(1.-weiss)*smoothstep(.18,.46,oben)*(.057*lippe+.48*first);
+		float seite=smoothstep(-.76,.45,dot(sonnenlicht,mat3(INV_VIEW_MATRIX)*NORMAL));
+		EMISSION+=vec3(1.52,.62,.086)*tief*saum*(.17+.77*gegen*gegen)*(.24+.76*seite);
 	}
 	if (film>.01) {
 		float glanz=1.-abs(dot(NORMAL,VIEW));

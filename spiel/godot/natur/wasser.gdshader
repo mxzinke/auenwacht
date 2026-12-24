@@ -17,6 +17,8 @@ void fragment() {
     vec4 a=texture(windbild,p*.042-wind*t*.016);
     vec4 b=texture(windbild,p*vec2(.079,.24)+t*vec2(.009,-.027));
     vec2 wellen=texture(windbild,p*vec2(.17,.52)+t*vec2(-.013,.044)).rg-.5;
+    vec2 kamm=texture(windbild,p*vec2(1.24,.375)+t*vec2(-.081,.029)).ga;
+    float kraus=kamm.x+.33*kamm.y-.665;
     float band=-UV.x+.13*(b.r-.5);
     float kalt=band+.26*(b.g-.5)+.52*(a.r-.5)+wellen.x*.11;
     float eis=schnee*(1.-smoothstep(.63,.78,kalt));
@@ -28,7 +30,7 @@ void fragment() {
         float r=fract(t*2.35+k*43.);
         ring=(1.-smoothstep(0.,.068,abs(length(fract(g)-.5)-r*.48)))*(1.-r)*regen;
     }
-    vec3 n=normalize(vec3(falte.x*.136,1.,falte.y*.172+ring*.21));
+    vec3 n=normalize(vec3(falte.x*.136+kraus*.34,1.,falte.y*.172+ring*.21));
     vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
     vec3 spiegel=reflect(-auge,n);
     float licht=max(0.,dot(spiegel,sonnenlicht));
@@ -69,6 +71,15 @@ void fragment() {
         n=mix(n,vec3(0.,1.,0.),eis);
     }
     vec3 reflex=mix(vec3(.30,.46,.66),vec3(1.,.92,.74),tageslicht)*glanz*(1.-eis)*(.25+.75*tageslicht)*(1.-rand)*(1.-regen);
+    // A long reflected path breaks up on the wind-facing wavelets.
+    float streif=(1.-smoothstep(.17,.61,sonnenlicht.y))*tageslicht*(1.-regen)*(1.-eis);
+    float bahn=1.-smoothstep(.016,.265,abs(auge.x*sonnenlicht.z-auge.z*sonnenlicht.x+falte.y*.12));
+    bahn*=smoothstep(.52,.75,-dot(auge.xz,sonnenlicht.xz))*smoothstep(.08,.69,band)*(1.-.55*rand);
+    float bruch=texture(windbild,p*vec2(1.19,1.88)-t*.052).g;
+    float spitz=smoothstep(.14,.28,kraus+.16*falte.x+.28*(bruch-.56));
+    vec3 gold=vec3(1.,.456,.086)*streif;
+    reflex+=gold*bahn*(.045+spitz*spitz*1.74+.31*spitz)*(1.08+.43*a.r);
+    c*=.93+.26*kamm.x+.44*kraus;
     // Vertex lighting preserves local lamps. Correct the sun term for each wave.
     ALBEDO=c;
     EMISSION=reflex+c*strahl*(max(dot(n,sonnenlicht),0.)-sonnenlicht.y);
