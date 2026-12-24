@@ -4,13 +4,21 @@ use super::*;
 use std::f32::consts::{PI, TAU};
 
 /// Warm light rubble, its dressed stones, and the odd reddish one.
-pub const SAND: V = V(1.96, 1.53, 1.04);
-pub const WERKSTEIN: V = V(2.34, 1.86, 1.27);
-pub const ROSTSTEIN: V = V(1.42, 0.79, 0.49);
+pub const SAND: V = V(1.5, 1.14, 0.77);
+pub const WERKSTEIN: V = V(1.86, 1.43, 0.95);
+pub const ROSTSTEIN: V = V(1.16, 0.62, 0.38);
 pub const HONIG: V = V(2.72, 1.9, 1.0);
-pub const DACHROT: V = V(0.9, 0.165, 0.075);
+pub const DACHROT: V = V(0.75, 0.145, 0.06);
 pub const BLAUHOLZ: V = V(0.2, 0.36, 0.6);
 pub const GOLD: V = V(2.3, 1.18, 0.2);
+
+/// Lays the picture of the corners built last by hand.
+fn bild(w: &mut Werk, s: Stoff, uv: &[[f32; 2]]) {
+    // Iron and earth share a mesh, see `gebogen`.
+    let n = w.netze.iter_mut().find(|n| n.stoff == s || matches!((n.stoff, s), (Eisen, Erde) | (Erde, Eisen) | (Tuch, Pflanze) | (Pflanze, Tuch))).unwrap();
+    let ab = n.uv.len() - uv.len();
+    n.uv[ab..].copy_from_slice(uv);
+}
 
 /// A round wall. The courses of stone run on all the way round, `f` grows with the height.
 pub fn mantel(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, m: V, profil: &[(f32, f32)], n: usize) {
@@ -39,7 +47,7 @@ pub fn ringwand(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, m: V, profil: &[(f3
             let uv: [[f32; 2]; 4] = std::array::from_fn(|i| [u[i] * bahn, v[i]]);
             let ab = if r == 0. { 1..4 } else { 0..if t == 0. { 3 } else { 4 } };
             w.gebogen(zeit, s, c, &p[ab.clone()], &normale[ab.clone()], 0.);
-            w.bild(s, &uv[ab]);
+            bild(w, s, &uv[ab]);
         }
     }
 }
@@ -63,14 +71,23 @@ pub fn quader(w: &mut Werk, f: f32, c: V, m: V, b: f32, h: f32, d: f32) {
     }
 }
 
+/// The same as a frame beside an opening: only its front and flanks.
+pub fn rahmenstein(w: &mut Werk, f: f32, c: V, m: V, b: f32, h: f32, d: f32) {
+    let p = |x: f32, y: f32, z: f32| m + V(x * b * 0.5, y * h * 0.5, z);
+    w.flaeche(f, Erde, c, &[p(-1., -1., d), p(1., -1., d), p(1., 1., d), p(-1., 1., d)]);
+    w.flaeche(f, Erde, c * 0.8, &[p(1., -1., d), p(1., -1., -0.05), p(1., 1., -0.05), p(1., 1., d)]);
+    w.flaeche(f, Erde, c * 0.8, &[p(-1., -1., -0.05), p(-1., -1., d), p(-1., 1., d), p(-1., 1., -0.05)]);
+}
+
 /// Which of the warm tones a single stone has.
 pub fn steinton(w: &mut Werk) -> V {
-    let c = [WERKSTEIN, SAND, WERKSTEIN * 0.86, V(1.62, 1.36, 1.05), ROSTSTEIN * 1.18, WERKSTEIN][(w.los.zw(0., 5.99)) as usize];
+    let c = [WERKSTEIN, SAND, WERKSTEIN * 0.86, V(1.26, 1.04, 0.82), ROSTSTEIN * 1.15, WERKSTEIN][(w.los.zw(0., 5.99)) as usize];
     c * w.los.zw(0.86, 1.08)
 }
 
-/// Single stones that stand out of a round wall between two heights.
-pub fn buckel(w: &mut Werk, f: f32, m: V, r: impl Fn(f32) -> f32, von: f32, bis: f32, zahl: usize) {
+/// Single stones that stand out of a round wall between two heights. None within the angle `offen` around the front.
+#[allow(clippy::too_many_arguments)]
+pub fn buckel(w: &mut Werk, f: f32, m: V, r: impl Fn(f32) -> f32, von: f32, bis: f32, zahl: usize, offen: f32) {
     if !w.nah {
         return;
     }
@@ -79,6 +96,9 @@ pub fn buckel(w: &mut Werk, f: f32, m: V, r: impl Fn(f32) -> f32, von: f32, bis:
         let y = von + (bis - von) * ((i as f32 * 0.618).fract() * 0.92 + 0.04);
         let c = steinton(w);
         let (b, h) = (w.los.zw(0.3, 0.54), w.los.zw(0.2, 0.31));
+        if a.rem_euclid(TAU).min(TAU - a.rem_euclid(TAU)) < offen {
+            continue;
+        }
         rundum(w, m, a, r(y), |w| quader(w, f, c, Y * y, b, h, 0.026));
     }
 }
@@ -138,7 +158,7 @@ pub fn haut(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, m: V, kurve: &dyn Fn(f3
     let d = lang / reihen as f32;
     for i in 0..reihen {
         let zeit = f.0 + (f.1 - f.0) * i as f32 / reihen as f32;
-        let (unten, oben) = (stelle(d * i as f32), stelle((d * (i as f32 + 1.03)).min(lang)));
+        let (unten, oben) = (stelle(d * i as f32), stelle((d * (i as f32 + 1.2)).min(lang)));
         let fall = (unten - oben).eins();
         // Out of the slope, in the plane of radius and height.
         let aus = if innen { V(-(oben - unten).1, (oben - unten).0, 0.) } else { V((oben - unten).1, -(oben - unten).0, 0.) }.eins();
@@ -156,24 +176,28 @@ pub fn haut(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, m: V, kurve: &dyn Fn(f3
             let farbe = ton * w.los.zw(0.78, 1.2) * if w.los.zw(0., 1.) < 0.08 { 0.72 } else { 1. };
             let farbe = if s == Schindel { dach::schiefer(farbe, w.los) } else { farbe };
             let mitte = |a: V, b: V, t: f32| a + (b - a) * t;
-            let rand = [mitte(tl, bl, 0.76), mitte(bl, br, 0.2), mitte(bl, br, 0.8), mitte(tr, br, 0.76)];
-            w.flaeche(zeit, s, farbe * 1.1, &[tl, rand[0], rand[1], rand[2], rand[3], tr]);
+            let rand = [mitte(tl, bl, 0.82), mitte(bl, br, 0.2), mitte(bl, br, 0.8), mitte(tr, br, 0.82)];
+            let platte = [tl, rand[0], rand[1], rand[2], rand[3], tr];
+            // At the very tip the upper corners meet.
+            let ecken = if oben.0 < 0.03 { 5 } else { 6 };
+            w.flaeche(zeit, s, farbe * 1.1, &platte[..ecken]);
             // The overlap shades the upper edge.
             let farben = &mut w.netze.iter_mut().find(|n| n.stoff == s).unwrap().farbe;
             let k = farben.len();
-            for x in [k - 6, k - 1] {
+            for x in [k - ecken, k - 1].into_iter().take(ecken - 4) {
                 farben[x][..3].iter_mut().for_each(|x| *x *= 0.6);
             }
             let dick = kreis((u + v) * 0.5) * (aus.0 * 0.062) + Y * (aus.1 * 0.062);
-            for q in rand.windows(2) {
+            // The small roofs only show the lower edge of a tile.
+            for q in rand.windows(2).skip(if mass < 0.42 { 1 } else { 0 }).step_by(if mass < 0.42 { 2 } else { 1 }) {
                 w.flaeche(zeit, s, farbe * 0.42, &[q[0], q[0] - dick, q[1] - dick, q[1]]);
             }
         }
     }
 }
 
-/// A roof like a witch's hat over radius `r`: soffit, rafter ends, tiles, knob. `m` is the middle of the eaves.
-pub fn kegel(w: &mut Werk, m: V, r: f32, h: f32, s: Stoff, c: V) {
+/// Boards under the eaves of a round roof, its ring beam and the rafter ends.
+pub fn traufkranz(w: &mut Werk, m: V, r: f32) {
     let n = if w.nah { ((r * 9.) as usize).clamp(14, 30) } else { 9 };
     w.kranz(0.515, Brett, EICHE * 0.8, m, &[(0., -0.03), (r - 0.05, -0.03)], n);
     w.kranz(0.522, Balken, HOLZ * 0.72, m, &[(r - 0.07, -0.14), (r - 0.02, -0.12), (r - 0.02, 0.03), (0., 0.12)], n);
@@ -183,6 +207,11 @@ pub fn kegel(w: &mut Werk, m: V, r: f32, h: f32, s: Stoff, c: V) {
             rundum(w, m, TAU * i as f32 / k as f32, 0., |w| w.block(0.518, Balken, HOLZ * 0.85, V(0., -0.1, r - 0.24), V(0.1, 0.14, 0.44)));
         }
     }
+}
+
+/// A roof like a witch's hat over radius `r`: soffit, rafter ends, tiles, knob. `m` is the middle of the eaves.
+pub fn kegel(w: &mut Werk, m: V, r: f32, h: f32, s: Stoff, c: V) {
+    traufkranz(w, m, r);
     let mass = if r > 2.4 { 0.46 } else if r > 1.3 { 0.4 } else { 0.32 };
     let glocke = |t: f32| {
         let (a, y) = schwung(t);
@@ -190,6 +219,42 @@ pub fn kegel(w: &mut Werk, m: V, r: f32, h: f32, s: Stoff, c: V) {
     };
     haut(w, (0.725, 0.885), s, c, m, &glocke, 0., TAU, mass);
     knauf(w, m + Y * h, (0.5 + r * 0.16).min(1.1));
+}
+
+/// The same roof cut off below the tip for a little open lantern with a bell. Returns its tip.
+pub fn laterne(w: &mut Werk, m: V, r: f32, h: f32, s: Stoff, c: V) -> f32 {
+    traufkranz(w, m, r);
+    let bis = 0.8;
+    let glocke = |t: f32| {
+        let (a, y) = schwung(t * bis);
+        (r * a, h * y)
+    };
+    haut(w, (0.725, 0.885), s, c, m, &glocke, 0., TAU, 0.46);
+    let (k, y) = (r * schwung(bis).0, h * bis);
+    let p = m + Y * (y - 0.06);
+    w.brett(0.49, EICHE, m, p, 0.16);
+    let n = if w.nah { 12 } else { 6 };
+    w.kranz(0.495, Balken, HOLZ * 0.8, p, &[(0., 0.), (k + 0.1, 0.), (k + 0.16, 0.13), (0., 0.17)], n);
+    for i in 0..6 {
+        let d = kreis(TAU * (i as f32 + 0.5) / 6.) * k;
+        w.brett(0.5, EICHE, p + d + Y * 0.1, p + d + Y * 1.06, 0.1);
+    }
+    w.brett(0.505, EICHE, p + X * -k + Y * 0.98, p + X * k + Y * 0.98, 0.1);
+    bronze(w, 0.93, p + Y * 0.36, 0.27);
+    kegel(w, p + Y * 1.08, k + 0.4, h * 0.36, s, c);
+    p.1 + 1.08 + h * 0.36
+}
+
+/// A bell, `p` in the middle of its rim, hanging about twice its radius high.
+pub fn bronze(w: &mut Werk, f: f32, p: V, r: f32) {
+    let q = |a: f32, y: f32| (a * r, y * r);
+    if w.nah {
+        w.kranz(f, Eisen, GOLD * 0.7, p, &[q(0.8, 0.06), q(1., 0.), q(1., 0.2), q(0.8, 0.45), q(0.62, 1.1), q(0.52, 1.6), q(0.3, 1.82), q(0.12, 1.88), q(0.12, 2.3)], 14);
+        w.kranz(f, Eisen, METALL, p, &[q(0., 0.4), q(0.82, 0.08)], 8);
+        w.rund(f + 0.002, Eisen, METALL, p - Y * r * 0.25, p + Y * r * 0.6, r * 0.16);
+    } else {
+        w.kranz(f, Eisen, GOLD * 0.7, p, &[q(1., 0.), q(0.55, 1.6), q(0.1, 2.3)], 6);
+    }
 }
 
 /// Brass collar, ball and pin on the tip of a roof.
@@ -213,11 +278,11 @@ pub fn konsolen(w: &mut Werk, f: f32, m: V, r: f32, weit: f32, n: usize) {
                 let c = steinton(w);
                 let b = (TAU * r / n as f32 * 0.42).min(0.3);
                 let a = weit - r + 0.02;
-                let seite = |x: f32| [V(x, -tief, 0.), V(x, -tief * 0.72, a * 0.42), V(x, -tief * 0.38, a * 0.62), V(x, -0.02, a), V(x, -0.02, 0.)];
+                let seite = |x: f32| [V(x, -0.02, 0.), V(x, -tief, 0.), V(x, -tief * 0.72, a * 0.42), V(x, -tief * 0.38, a * 0.62), V(x, -0.02, a)];
                 let (l, r) = (seite(-b * 0.5), seite(b * 0.5));
-                w.flaeche(f, Erde, c, &r.map(|p| p).iter().rev().copied().collect::<Vec<_>>());
                 w.flaeche(f, Erde, c, &l);
-                for k in 0..3 {
+                w.flaeche(f, Erde, c, &[r[0], r[4], r[3], r[2], r[1]]);
+                for k in 1..4 {
                     w.flaeche(f, Erde, c, &[l[k], r[k], r[k + 1], l[k + 1]]);
                 }
             });
@@ -277,10 +342,9 @@ pub fn fenster(w: &mut Werk, p: V, b: f32, h: f32, rahmen: V) {
 pub fn stube(w: &mut Werk, m: V, r: f32, h: f32, n: usize, jedes: usize, rahmen: V, putz: V) {
     let b = 2. * r * (PI / n as f32).sin();
     let a = r * (PI / n as f32).cos();
-    let g = if w.nah { n } else { n.min(9) };
-    w.kranz(0.462, Balken, rahmen, m, &[(r - 0.1, -0.02), (r + 0.09, 0.), (r + 0.09, 0.2), (r - 0.1, 0.24)], g.max(9));
+    w.kranz(0.462, Balken, rahmen, m, &[(r - 0.1, -0.02), (r + 0.09, 0.), (r + 0.09, 0.2), (r - 0.1, 0.24)], n);
     if !w.nah {
-        w.kranz(0.61, Putz, putz, m, &[(r - 0.02, 0.18), (r - 0.02, h)], g);
+        w.kranz(0.47, Putz, putz, m, &[(r - 0.02, 0.18), (r - 0.02, h)], n);
     }
     for i in 0..n {
         let mitte = TAU * i as f32 / n as f32;
@@ -309,7 +373,7 @@ pub fn stube(w: &mut Werk, m: V, r: f32, h: f32, n: usize, jedes: usize, rahmen:
         }
     }
     if w.nah {
-        w.kranz(0.475, Balken, rahmen, m, &[(r - 0.1, h - 0.16), (r + 0.07, h - 0.16), (r + 0.07, h), (r - 0.1, h)], g);
+        w.kranz(0.475, Balken, rahmen, m, &[(r - 0.1, h - 0.16), (r + 0.07, h - 0.16), (r + 0.07, h), (r - 0.1, h)], n);
     }
 }
 
@@ -317,7 +381,11 @@ pub fn stube(w: &mut Werk, m: V, r: f32, h: f32, n: usize, jedes: usize, rahmen:
 pub fn erker(w: &mut Werk, m: V, r: f32, y: f32, oben: f32, dach: f32, c: V) {
     let n = if w.nah { 16 } else { 8 };
     w.kranz(0.37, Erde, WERKSTEIN, m, &[(0., y - 1.25), (r * 0.42, y - 1.05), (r * 0.5, y - 0.8), (r * 0.72, y - 0.72), (r * 0.78, y - 0.42), (r + 0.02, y - 0.3), (r + 0.02, y)], n);
-    stube(w, m + Y * (y - 0.03), r, oben - y + 0.03, ((r * 6.2).round() as usize).max(6), 1, BLAUHOLZ, HONIG);
+    let stock = ((oben - y) / 2.1).round().max(1.);
+    for i in 0..stock as i32 {
+        let h = (oben - y) / stock;
+        stube(w, m + Y * (y - 0.03 + h * i as f32), r, h + 0.03, ((r * 6.2).round() as usize).max(6), 1, BLAUHOLZ, HONIG);
+    }
     kegel(w, m + Y * oben, r + 0.42, dach, Ziegel, c);
 }
 
@@ -375,7 +443,7 @@ impl Turm {
         let innen = if w.nah { 0. } else { 0.012 };
         let profil: Vec<_> = hoehen.iter().map(|&y| (self.radius(y) - innen, y)).collect();
         mantel(w, (0.09, 0.36), Bruchstein, SAND, o, &profil, n);
-        buckel(w, 0.37, o, |y| self.radius(y), 0.9, h - 0.5, (h * self.r * 1.25) as usize);
+        buckel(w, 0.37, o, |y| self.radius(y), 0.9, h - 0.5, (h * self.r * 1.25) as usize, 0.);
         let r = self.radius(h);
         let (traufe, weit) = self.traufe();
         match self.kopf {

@@ -114,17 +114,6 @@ impl Werk {
             n.index.extend([start, start + j - 1, start + j]);
         }
     }
-    /// Lays the picture of the corners built last by hand.
-    pub fn bild(&mut self, s: Stoff, uv: &[[f32; 2]]) {
-        let paar = |a: Stoff| match a {
-            Eisen => Erde,
-            Pflanze => Tuch,
-            _ => a,
-        };
-        let n = &mut self.netze.iter_mut().find(|n| paar(n.stoff) == paar(s)).unwrap().uv;
-        let ab = n.len() - uv.len();
-        n[ab..].copy_from_slice(uv);
-    }
     #[allow(clippy::too_many_arguments)]
     pub fn kasten(&mut self, f: f32, s: Stoff, c: V, m: V, x: V, y: V, z: V) {
         for (a, b, d) in [(x, y, z), (x, -z, y), (y, z, x)] {
