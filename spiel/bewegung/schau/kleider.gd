@@ -12,6 +12,20 @@ func reihe() -> void:
     figur.visible = false
   kamera.projection=Camera3D.PROJECTION_PERSPECTIVE
   kamera.fov=38.
+  if OS.get_environment("KOPF")=="1":
+    kamera.fov=17.
+    for ziel in OS.get_cmdline_user_args():
+      var figur=leute.find_child(ziel+"_0",true,false)
+      figur.visible=true
+      var h:=1.57 if ziel.begins_with("mann") else 1.41
+      if ziel.begins_with("kind"): h=1.04
+      kamera.look_at_from_position(Vector3(.29,h+.025,2.),Vector3(0,h,0))
+      await RenderingServer.frame_post_draw
+      var bild:=root.get_texture().get_image()
+      bild.get_region(Rect2i(320,0,640,720)).save_jpg(aus+ziel+"-kopf.jpg",.97)
+      figur.visible=false
+    quit()
+    return
   for gruppe in OS.get_cmdline_user_args():
     var liste := gruppe.split(",")
     for ort in [3.,12.]:

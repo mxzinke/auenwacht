@@ -16,12 +16,58 @@ BERUFE = {
 }
 
 
+# Hair, headwear, outer cloth, portliness, shoulder width, forward lean.
+LEUTE = {
+    "mann": [
+        ("895438","hood","3274a7", .12,.07,.00),
+        ("63331e","coif","468640",-.12,-.07,.01),
+        ("b6803f","straw","388ebd",.00,.05,.00),
+        ("d0c0a3","cap","d99837",-.06,.00,.035),
+        ("948270","hood","305b91",-.16,-.05,.05),
+        ("9d7046","coif","539643",.28,.08,.00),
+        ("af7740","felt","397eae",-.13,-.04,.00),
+        ("e8ddc6","felt","db993c",.20,.04,.025),
+    ],
+    "frau": [
+        ("65402c","veil","c14432",.20,.07,.00),
+        ("844429","kerchief","2f84ae",-.04,.00,.00),
+        ("604631","coif","418346",-.12,-.04,.03),
+        ("d7a354","hair","e8a638",.00,-.05,.00),
+        ("c5ad8a","veil","a4402e",.05,.00,.05),
+        ("66351f","kerchief","3886a2",.21,.06,.00),
+        ("7d4927","coif","609143",.09,.00,.00),
+        ("e6d3af","hair","e2a233",.13,.00,.035),
+    ],
+    "kind": [
+        ("ba7d3b","hair","e8ad3d",.02,.00,.00),
+        ("754024","hood","337698",.08,.04,.00),
+        ("86502e","hair","c27c35",-.06,.01,.00),
+        ("613924","hood","378e92",-.04,.00,.00),
+        ("d27e2d","hair","e59e44",.10,.04,.00),
+        ("6a392a","hood","346887",.03,.00,.00),
+    ],
+}
+
+
 def trachten(art, basis):
-    for tracht in basis:
-        tracht["teile"] = [t for t in tracht["teile"] if t not in ("smock", "apron")]
-        yield tracht
-    if art == "kind":
+    for i, (haar,hut,stoff,*_) in enumerate(LEUTE[art]):
+        teile=["body","shirt","shoes","belt","tunic","skirt",hut]
+        if art=="mann":
+            if i in (0,3,4,7):
+                teile+=["beard"]
+            if hut in ("felt","straw","cap"):
+                teile+=["hair"]
+        if art=="frau" and i in (1,3,5,7):
+            teile+=["braid"]
+        if art=="kind" and i in (0,4):
+            teile=["body","shirt","shoes","belt","wams","thighs",hut]
+        farbton={"coif":"fff4de","veil":"f4e4c4","felt":"744126","cap":"743823","hood":stoff if art=="mann" else "b43223"}.get(hut,"ae342b")
+        yield dict(teile=teile,gesicht=basis[i%min(4,len(basis))]["gesicht"],farben=basis[0]["farben"],person=i,
+                   schnitt=(5 if art=="kind" and i==2 else 0,stoff,("ffc968" if i%2==0 else "fff1d2"),"ffebc4",farbton))
+    if art=="kind":
         return
+    for t in basis[4:]:
+        yield t
     for rolle, (muster, stoff, saum, arm, hut, farbton, kopf) in BERUFE.items():
         teile = ["body", "shirt", "shoes", "belt", "tunic", "skirt"]
         if art == "mann":
@@ -37,19 +83,48 @@ def trachten(art, basis):
             teile += [hut]
         elif art == "frau":
             teile += ["hair", "braid"]
-        yield dict(
-            rolle=rolle,
-            teile=teile,
-            gesicht=basis[kopf]["gesicht"],
-            farben=basis[kopf]["farben"],
-            schnitt=(muster, stoff, saum, arm, farbton),
-        )
+        yield dict(rolle=rolle,teile=teile,gesicht=basis[kopf]["gesicht"],farben=basis[kopf]["farben"],
+                   person=kopf,schnitt=(muster,stoff,saum,arm,farbton))
+
+
+def formen(art,person,ort,teil,daten):
+    x,y,z = ort.T
+    pos=daten["POSITION"]
+    frau=art=="frau"
+    _,_,_,bauch,schulter,neige=LEUTE[art][person]
+    mitte=.91 if frau else 1.005
+    brust=1.23 if frau else 1.38
+    # Change volume without touching joint centres or the soles.
+    taille = np.exp(-((y-mitte-.06)/.18)**2)*np.clip((.285-abs(x))/.09,0,1)
+    pos[:,0]*=1+.64*bauch*taille+schulter*np.exp(-((y-brust)/.136)**2)
+    pos[:,2]+=bauch*(z-.016)*taille
+    pos[:,2]+=neige*np.clip((y-mitte)/.45,0,1)
+    kopf=np.clip((y-(1.31 if frau else 1.48))/.073,0,1)
+    pos[:,0]*=1+kopf*.10
+    pos[:,1]+=kopf*.10*(y-(1.414 if frau else 1.59))
+    pos[:,2]+=kopf*.10*(z-.065)
+    # Keep fingers near the original grip, widen the palm outwards.
+    hand=np.isin(teil,[0,18])&(abs(x)>(.266 if frau else .33))&(y<brust-.15)
+    pos[hand,0]+= .09*(x[hand]-np.sign(x[hand])*(.33 if frau else .39))
+    pos[hand,1]+= .09*(y[hand]-(.90 if frau else .942))
+    pos[hand,2]+= .08*(z[hand]-(.219 if frau else .285))
+    if art=="mann":
+        bart=teil==8
+        pos[bart,1]+= (1.59-y[bart])*[.27,0,0,.14,.42,0,0,-.17][person]
+        if person in (3,7):
+            pos[teil==9,0]*=1.04
+    if art=="kind":
+        rock=teil==23
+        pos[rock,1]+=np.clip((.86-y[rock])*.25,0,.09)*[0,1,0,.65,0,-.45][person]
 
 
 def kleiden(art, tracht, index, ort, teil, ton, **daten):
     rolle = tracht.get("rolle")
     frau = art == "frau"
     x, y, z = ort.T
+    person=tracht.get("person",0)
+    formen(art,person,ort,teil,daten)
+    kopf=person+{"mann":0,"frau":8,"kind":16}[art]
     f = daten["COLOR_0"].copy()
     muster = {"wache": 4, "raeuber": 5, "haendler": 6}.get(rolle, 0)
     if "schnitt" in tracht:
@@ -59,7 +134,7 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
         f[ton == 7] = farbe(arm)
         f[np.isin(teil, [10, 11, 12, 13, 14, 15, 16])] = farbe(hut)
     f[teil == 3] = farbe("b78157")
-    f[ton == 1] = farbe("73503d" if rolle != "mueller" else "dfd1c0")
+    f[ton == 1] = farbe(LEUTE[art][person][0])
     f[teil == 2] = farbe("935631")
     f[teil == 13] = farbe("ffd686")
     f[teil == 21] = farbe("939dac")
@@ -129,6 +204,11 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
         farben[(g == 8) & (teil[ids] == 4) & (ton[ids] == 3)] *= [0.37, 0.35, 0.32]
     if muster == 3:
         farben[(g == 8) & (teil[ids] == 4) & (ton[ids] == 3)] *= [0.66, 0.38, 0.26]
+    # Six expressions per tile, plus unpainted skin samples for the limbs.
+    for ok,n in ((g==12+frau,kopf),(g==16,0)):
+        u[ok]=u[ok].clip(12,500)*170/512+n%3*170
+        v[ok]=v[ok].clip(12,500)/2+n%6//3*256
+        g[ok]=12+n//6
     g = np.choose(np.clip(g - 15, 0, 3), [g, 12, 8, 10])
     uv = (np.column_stack([u, v]).clip(6, 506) + 512 * np.column_stack([g % 4, g // 4])) / 2048.0
     daten.pop("COLOR_0")

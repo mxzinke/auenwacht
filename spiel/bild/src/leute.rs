@@ -275,28 +275,17 @@ impl Leute {
     fn figur(&mut self, m: &Mensch, tracht: &str) -> Option<Figur> {
         let art = sorte(m);
         let k = self.vorlagen.get(art)?.duplicate_node();
-        let mut arten: Vec<String> = vec![];
-        for x in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
-            let n = x.get_name().to_string();
-            if let Some(s) = n.strip_suffix("_0") {
-                arten.push(s.into());
-            }
-        }
-        // Guards, robbers and traders wear their own clothes, nobody else does.
-        const TRACHTEN: [&str; 3] = ["wache", "raeuber", "haendler"];
         let kleid = match tracht {
             "soldat" => "wache",
             "gauner" => "raeuber",
             "laute" | "badertasche" | "pilgerstab" => "haendler",
             _ => tracht,
         };
-        if arten.iter().any(|a| !kleid.is_empty() && a.contains(kleid)) {
-            arten.retain(|a| a.contains(kleid));
+        let meine = if kleid.is_empty() || m.wer == Wer::Kind {
+            format!("{art}{}_", m.gesicht % if m.wer == Wer::Kind { 6 } else { 8 })
         } else {
-            arten.retain(|a| !TRACHTEN.iter().any(|t| a.contains(t)));
-        }
-        arten.sort();
-        let meine = format!("{}_", arten.get(m.gesicht as usize % arten.len().max(1))?);
+            format!("{art}_{kleid}_")
+        };
         for x in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
             let mut x = x.cast::<MeshInstance3D>();
             let Some(l) = x.get_name().to_string().strip_prefix(&meine).and_then(|l| l.parse::<usize>().ok()) else {
@@ -468,8 +457,14 @@ impl Leute {
                         None => "haendler",
                     }
                 }
-                Rolle::Dorf if m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == Art::Wachturm) => "wache",
-                _ => "",
+                Rolle::Dorf => match m.arbeit.and_then(|a| welt.bau(a)).map(|b| b.art) {
+                    Some(Art::Wachturm) if m.wer == Wer::Mann => "wache",
+                    Some(Art::Schmiede) => "schmied",
+                    Some(Art::Backstube) => "baecker",
+                    Some(Art::Muehle) => "mueller",
+                    Some(Art::Holzfaeller) => "holzfaeller",
+                    _ => "",
+                },
             };
             // Whoever becomes a guard changes clothes, out of sight if possible.
             if self.figuren.get(&m.id).is_some_and(|f| f.tracht != tracht) {

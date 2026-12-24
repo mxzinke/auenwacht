@@ -31,47 +31,96 @@ def naht(bild, punkte, gold=False):
 
 
 def gesicht(n, korn):
-    frau, alt, kind = n == 13, n == 14, n == 15
-    bild = np.full((512, 512, 3), [221, 160, 119], dtype="f")
-    bild += korn[:, :, None] * 2.8
-    mischen(bild, fleck(256, 200, 125, 165) * 0.55, [255, 207, 151])
-    mischen(bild, np.clip((Y - 355) / 96, 0, 0.66), [93, 43, 36])
-    for s in (-1, 1):
-        mischen(bild, fleck(256 + s * 83, 263, 49, 37) * 0.43, [204, 76, 52])
-        mischen(bild, fleck(256 + s * 61, 190, 48, 23) * 0.60, [107, 57, 39])
-        mischen(bild, fleck(256 + s * 24, 246, 12, 42) * 0.32, [121, 55, 37])
-    mischen(bild, fleck(256, 267, 26, 19) * 0.6, [201, 88, 59])
-    mischen(bild, fleck(254, 250, 12, 28) * 0.8, [255, 220, 164])
-    bild = Image.fromarray(bild.clip(0, 255).astype("B"))
-    stift = ImageDraw.Draw(bild)
-    for s in (-1, 1):
-        x = 256 + s * 60
+    frau, kind = 8 <= n < 16, n >= 16
+    i = n % 8
+    alt = (i in (2,4,7) if frau else i in (3,4,7)) and not kind
+    # Brow tilt, lid depth, smile, asymmetry, gaze.
+    neig, lid, lach, schief, blick = [
+        (8, 8, 19, 9, -4), (-9, 0, -6, -2, 6), (-4, 7, 27, -8, 0), (1, 8, 10, 4, -2),
+        (-7, 3, -9, 2, 5), (7, 10, 30, 2, 0), (12, 4, 3, -10, -5), (2, 11, 34, 3, 0),
+        (2, 7, 15, 8, 2), (7, 8, 30, -2, -3), (-7, 5, 5, -9, 0), (1, 7, -3, 3, -7),
+        (4, 11, 28, -5, 0), (14, 6, 8, -9, 3), (0, 3, 20, -3, 4), (7, 6, 18, 5, 2),
+        (-1, 5, 26, 6, 3), (-11, 0, 3, -3, -6), (0, 4, 13, -5, 3), (6, 9, 28, -4, 1),
+        (16, 2, -15, 2, -2), (1, 7, 11, 9, 8), (9, 3, 14, 2, -3), (0, 5, -6, -3, 4),
+    ][n]
+    bild = np.full((512,512,3),[218,153,110],dtype="f")
+    bild += korn[:,:,None]*3
+    mischen(bild,fleck(256,210,157,179)*.66,[255,204,147])
+    mischen(bild,np.clip((Y-345)/135,0,.54),[102,51,39])
+    for s in (-1,1):
+        mischen(bild,fleck(256+s*83,252,51,38)*(.64 if kind else .48),[209,72,48])
+        mischen(bild,fleck(256+s*61,184,48,30)*.68,[107,57,39])
+        mischen(bild,fleck(256+s*24,246,12,42)*.34,[121,55,37])
+    mischen(bild,fleck(256,264,31,24)*.73,[186,70,47])
+    mischen(bild,fleck(254,248,14,24)*.8,[255,216,155])
+    bild=Image.fromarray(bild.clip(0,255).astype('B'))
+    stift=ImageDraw.Draw(bild)
+    for s in (-1,1):
+        x=256+s*60
+        def bogen(p,f,d):
+            linien(bild,[(x+s*a,b) for a,b in p],f,d)
+        h=161+s*schief
+        bogen([(-39,h+neig+6),(-25,h+neig),(8,h-5),(28,h+2-neig),(43,h+13-neig)],"#795544" if alt else "#583221",9 if frau or kind else 14)
+        bogen([(-32,h+neig),(4,h-8),(23,h-neig-3)],"#bc8055",3)
+        r=15 if kind else 13
+        stift.ellipse((x-26,202-r,x+26,202+r),"#ffe6bb")
+        stift.ellipse((x+blick-r,201-r,x+blick+r,201+r),"#392620")
+        stift.ellipse((x+blick-9,193,x+blick+9,210),"#21171c")
+        ober=186+lid
+        bogen([(-31,194),(-15,ober-7),(11,ober-7),(28,191)],"#ad6340",13)
+        bogen([(-32,204),(-17,ober+3),(0,ober),(23,ober+3),(35,199)],"#47251e",7)
+        stift.ellipse((x+blick-8,ober+3,x+blick-1,ober+9),"#fff5ce")
+        bogen([(-19,219),(6,218),(29,211)],"#b36c4c",4)
+        if alt or lach>=24:
+            bogen([(28,206),(56,195)],"#96543b",4)
+            bogen([(32,211),(51,218)],"#995738",3)
+            bogen([(-30,277),(-5,300),(2,331)],"#a46043",4)
+        bogen([(-51,275),(-42,270),(-35,274)],"#8d402c",6)
+    if n==22:
+        stift.polygon([(117,172),(236,174),(256,190),(281,172),(394,172),(354,234),(290,236),(256,215),(218,237),(154,229)],"#332322")
+        for x in (196,316):
+            stift.ellipse((x-29,192,x+29,211),"#eed1a1")
+            stift.ellipse((x-10,191,x+10,211),"#25181a")
+    if n==17:
+        stift.ellipse((236,301,276,345),"#6c2f25")
+    else:
+        e=315-lach*.7
+        kontur=[(209,e-schief),(234,316),(256,320),(280,315),(303,e+schief)]
+        linien(bild,kontur,"#a24334",14 if frau else 9)
+        linien(bild,kontur,"#622921",6)
+        if lach>=22:
+            stift.polygon([(210,e-schief),(256,315),(301,e+schief),(281,330),(256,337),(230,327)],"#572925")
+            linien(bild,[(220,e-schief+6),(242,316),(264,318),(287,e+schief+8)],"#ffe2ae",7)
+        else:
+            linien(bild,[(235,326),(258,330),(278,325)],"#eea581",4)
+    if n==23:
+        for x in (196,316):
+            stift.ellipse((x-39,166,x+39,241),outline="#4e311c",width=7)
+        linien(bild,[(235,199),(258,185),(277,199)],"#59331d",5)
+    return bild
 
-        def bogen(p, f, d):
-            linien(bild, [(x + s * a, b) for a, b in p], f, d)
 
-        bogen(
-            [(-39, 177), (-23, 167), (5, 159), (25, 161), (45, 170)],
-            "#8b6653" if alt else "#543224",
-            6 if frau or kind else 8,
-        )
-        bogen([(-35, 173), (0, 162), (25, 163)], "#aa7352", 2)
-        r = 15 if kind else 12
-        stift.ellipse((x - 24, 201 - r, x + 24, 201 + r), "#fff0cb")
-        stift.ellipse((x - r, 199 - r, x + r, 199 + r), "#483223")
-        stift.ellipse((x - 9, 190, x + 9, 209), "#21171c")
-        bogen([(-32, 204), (-23, 192), (1, 187), (23, 190), (35, 198)], "#48271d", 5)
-        stift.ellipse((x - 7, 192, x - 1, 198), "#ffefd2")
-        bogen([(-10, 222), (10, 223), (30, 216)], "#b56d50", 2)
-        if alt:
-            bogen([(28, 206), (56, 198)], "#955a41", 3)
-            bogen([(32, 211), (51, 218)], "#965e46", 2)
-            bogen([(-30, 277), (-5, 302), (2, 336)], "#a1654e", 4)
-        bogen([(-51, 275), (-42, 271), (-35, 274)], "#8d402c", 4)
-    linien(bild, [(213, 318), (247, 315), (265, 315), (300, 312)], "#b95344", 11 if frau else 7)
-    linien(bild, [(214, 314), (237, 320), (260, 321), (283, 317), (301, 309)], "#622c27", 5)
-    linien(bild, [(238, 327), (260, 330), (277, 325)], "#ec9e7b", 4)
-    return np.asarray(bild), korn * 0.04
+def koepfe(n,korn):
+    bild=Image.new("RGB",(512,512))
+    for j in range(6):
+        kopf=gesicht((n-12)*6+j,korn)
+        bild.paste(kopf.resize((170,256),Image.Resampling.LANCZOS),(j%3*170,j//3*256))
+    return np.asarray(bild),korn*.04
+
+
+def falten():
+    # Tension lines radiate from a tucked seam or a bent joint.
+    relief=np.zeros_like(X)
+    for x,dx,breite in [(24,-18,11),(89,24,14),(171,-29,12),(211,-15,8),(286,26,15),(335,38,10),(438,-18,14),(472,21,9)]:
+        t=np.clip((Y-188)/300,0,1)
+        d=(X-x-t*dx-4*sin(5*t+x))/(breite*(.48+t))
+        relief+=(1.2*exp(-((d-1)**2))-2.8*exp(-d*d))*np.clip(t*9,0,1)
+    for s in (-1,1):
+        for x,y,dx,dy in [(83,98,-.84,42),(88,119,-.6,32),(51,170,-.29,53),(79,160,.24,39),(36,192,.39,37)]:
+            u=(X-256)*s-x
+            d=(Y-y-dx*u)/6
+            relief+=(1.9*exp(-((d-1.6)**2))-3.2*exp(-d*d))*exp(-((u/dy)**2))
+    return relief
 
 
 def bahn(n, zufall):
@@ -80,14 +129,13 @@ def bahn(n, zufall):
     strich = gaussian_filter(korn, (5, 1)) * 7
     faden = sin(X * 2.7 + 0.28 * strich) * cos(Y * 2.3) + 0.4 * sin((X + Y) * 1.6)
     if n >= 12:
-        return gesicht(n, korn)
+        return koepfe(n, korn)
     u, v = X - 256, Y - 190
     a = X + 4 * sin(Y * 0.036 + X * 0.067) + 1.6 * wolken
     falte = sin(a * 0.21) + 0.55 * sin(a * 0.41 + 1.6)
     welle = Y + 8 * cos(X * 0.034) + 13 * sin(X * 0.015 + Y * 0.018)
-    relief = 1.4 * falte + 2.5 * sin(a * 0.105)
-    relief += (sin(welle * 0.24) + 0.44 * sin(welle * 0.48)) * exp(-((v / 72) ** 2)) * 3
-    hell = 195 + 8 * relief + 6 * wolken + 4 * strich + 5 * korn + 7 * faden
+    relief = falten()
+    hell = 204 + 13*relief + 4*wolken + 2*strich + 5*korn + 7*faden
     if n < 8:
         hell -= 60 * exp(-((v / 15) ** 2)) + 52 * fleck(256, 24, 64, 34)
         for x in (132, 380):
@@ -96,12 +144,12 @@ def bahn(n, zufall):
             relief = 1.8 * abs(sin((a + welle) * 0.11) * sin((a - welle) * 0.11))
             hell = 134 + 43 * relief + 7 * korn
     if n == 8:
-        relief = 2 * sin(welle * 0.14) + sin(welle * 0.31) + 0.55 * falte
+        relief = (2 * sin(welle * 0.14) + sin(welle * 0.31))*exp(-((Y-325)/52)**2)
         hell = 195 + 6 * relief + 6 * wolken + 6 * faden + 5 * korn
     if n == 9:
-        a = X + 7 * sin(Y * 0.043 + X * 0.02) + 1.2 * wolken + 4 * sin(Y * 0.023)
+        a = X + 7 * sin(Y * 0.043 + X * 0.02) + 2.1 * wolken + 4 * sin(Y * 0.023)
         relief = 2 * sin(a * 0.23) + sin(a * 0.71) + 0.5 * sin(a * 1.72)
-        hell = 171 + 14 * relief + 7 * korn + 6 * strich
+        hell = 169 + 9 * relief + 7 * korn + 6 * strich
     if n == 10:
         relief = 1.6 * sin(Y * 0.07 + sin(X * 0.04)) + 0.3 * wolken
         hell = 179 + 12 * relief + 8 * korn + 13 * wolken
