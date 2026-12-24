@@ -61,7 +61,7 @@ def main(a):
     befehle = []
     for name, stand, b in alle:
         (JETZT / f"{name}.png").unlink(missing_ok=True)
-        befehle += [f"stand {stand}", "tempo 1", b, f"foto {JETZT / name}.png"]
+        befehle += [f"stand {stand}", "tempo 1", b, "raeder", f"foto {JETZT / name}.png"]
     subprocess.run([str(HIER / "live"), ";".join(befehle)], stdout=open(JETZT / "log", "w"), stderr=subprocess.STDOUT)
     fotos = time.time() - ab
     print(f"{'Ansicht':16}{'p2':>5}{'p25':>5}{'p50':>5}{'p75':>5}{'p98':>5}{'Sätt':>5}   gegen den guten Stand")
@@ -82,7 +82,7 @@ def main(a):
             heller = max(range(6), key=lambda i: abs(w[i] - v[i]))
             f = felder(alt, b)
             rot = np.argwhere(f > SCHWELLE)
-            auffaellig = len(rot) > 0.01 * f.size or abs(w[heller] - v[heller]) > 4
+            auffaellig = len(rot) > 0.01 * f.size or abs(w[heller] - v[heller]) > 1
             neu = f"{len(rot):3} von {f.size} Feldern anders, stärkstes {f.max():.0f}, {['p2', 'p25', 'p50', 'p75', 'p98', 'Sättigung'][heller]} {w[heller] - v[heller]:+.1f}"
             if auffaellig:
                 wo = b.copy()
