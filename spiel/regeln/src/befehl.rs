@@ -58,13 +58,21 @@ impl Welt {
             }
             Befehl::Reihe { art, punkte } => {
                 let mut steht = false;
+                let mut luecke = None;
                 for (ort, dreh) in self.reihe(art, &punkte) {
-                    if self.pruefe(art, ort, dreh).is_ok() {
-                        self.setze(art, ort, dreh, None, false);
-                        steht = true;
+                    match self.pruefe(art, ort, dreh) {
+                        Ok(_) => {
+                            self.setze(art, ort, dreh, None, false);
+                            steht = true;
+                        }
+                        Err(n) => luecke = Some(n),
                     }
                 }
-                return if steht { Ok(()) } else { Err(Nein::Belegt) };
+                return match luecke {
+                    Some(_) if steht => Err(Nein::Luecke),
+                    Some(n) => Err(n),
+                    None => Ok(()),
+                };
             }
             Befehl::Burg => return self.burg_ausbauen(),
             Befehl::Abriss(id) => {
@@ -124,11 +132,7 @@ impl Welt {
             }
             Befehl::Kerbe(w, n) => self.kerben[w as usize] = n,
             Befehl::Kaufe { haendler, ware, menge } => {
-                for _ in 0..menge {
-                    if !self.kaufe(haendler, ware) {
-                        return Err(Nein::Voll);
-                    }
-                }
+                return self.kaufe(haendler, ware, menge);
             }
             Befehl::Leihen(id) => {
                 if !self.leihen(id) {
@@ -184,7 +188,8 @@ impl Welt {
         let mut aus = vec![];
         for p in punkte.windows(2) {
             let d = abstand(p[0], p[1]);
-            let n = (d / l).round().max(1.) as usize;
+            // Never a gap: rather one piece more that overlaps.
+            let n = (d / l - 0.02).ceil().max(1.) as usize;
             let dreh = (p[1][0] - p[0][0]).atan2(p[1][1] - p[0][1]) - std::f32::consts::FRAC_PI_2;
             for k in 0..n {
                 let t = (k as f32 + 0.5) / n as f32;

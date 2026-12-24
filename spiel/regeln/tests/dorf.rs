@@ -202,7 +202,7 @@ fn die_burg_waechst() {
 #[test]
 fn korn_auf_pump() {
     let mut w = Welt::neu(5);
-    let markt = w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+    w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
     w.zeit = (14. * TAG + 0.25 * TAG) as f64;
     while !w.haendler.iter().any(|h| w.leiht(h)) {
         // Hungry enough to ask.
@@ -218,7 +218,7 @@ fn korn_auf_pump() {
     let id = w.haendler.iter().find(|h| w.leiht(h)).unwrap().id;
     assert!(w.befehl(Befehl::Leihen(id)).is_ok());
     assert!(w.befehl(Befehl::Leihen(id)).is_err(), "once a winter");
-    assert_eq!(w.bau(markt).unwrap().lager[Ware::Korn], 10);
+    assert_eq!(w.dinge.iter().filter(|d| d.ware == Ware::Korn).map(|d| d.menge).sum::<u16>(), 10, "the sacks lie beside his wagon");
     assert_eq!(w.schuld, 12);
     w.bilanz().unwrap();
     w.bauten[0].lager[Ware::Korn] += 30;
@@ -231,6 +231,71 @@ fn korn_auf_pump() {
     }
     assert_eq!(w.schuld, 0, "he did not get his corn back");
     w.bilanz().unwrap();
+}
+/// A purchase goes through as a whole or not at all, and people carry it.
+#[test]
+fn handel_geht_durch_haende() {
+    let mut w = Welt::neu(7);
+    w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+    w.zeit = (11. * TAG + 0.28 * TAG) as f64;
+    while !w.haendler.iter().any(|h| h.da && h.gast == markt::Gast::Salzfuhrmann) {
+        w.schritt();
+    }
+    let da = |w: &Welt| w.haendler.iter().find(|h| h.gast == markt::Gast::Salzfuhrmann).unwrap().clone();
+    let h = da(&w);
+    // One thaler short of five loads.
+    let summe = w.gesamtpreis(&h, Ware::Eisen, 5);
+    w.taler = summe - 1;
+    assert_eq!(w.befehl(Befehl::Kaufe { haendler: h.id, ware: Ware::Eisen, menge: 5 }), Err(bauen::Nein::Taler));
+    assert_eq!((w.taler, da(&w).wagen[Ware::Eisen]), (summe - 1, h.wagen[Ware::Eisen]), "nothing happened");
+    w.taler = summe;
+    assert!(w.befehl(Befehl::Kaufe { haendler: h.id, ware: Ware::Eisen, menge: 5 }).is_ok());
+    assert_eq!(w.taler, 0);
+    let vorher = w.bestand(Ware::Eisen);
+    assert!(w.dinge.iter().any(|d| d.ware == Ware::Eisen && d.menge == 5 && abstand(d.ort, h.platz) < 4.));
+    // Boards for sale are only paid when somebody has brought them.
+    w.bauten[0].lager[Ware::Bretter] += 20;
+    w.buch.rein[Ware::Bretter as usize] += 20;
+    let _ = w.befehl(Befehl::Kerbe(Ware::Bretter, Some(4)));
+    let (mut getragen, mut alt) = (false, 0);
+    while w.stunde() < 16.5 && w.tag() == 11 {
+        w.schritt();
+        getragen |= w.leute.iter().any(|m| m.traegt.is_some_and(|t| t.0 == Ware::Bretter) && abstand(m.ort, da(&w).platz) < 3.);
+        assert!(w.taler == alt || getragen, "paid before anybody came");
+        alt = w.taler;
+        w.bilanz().unwrap();
+    }
+    assert!(w.taler > 0 && w.bestand(Ware::Eisen) == vorher + 5, "{} Taler, {} Eisen", w.taler, w.bestand(Ware::Eisen));
+}
+/// With a guest chamber the dealers sleep here and trade until noon.
+#[test]
+fn die_gaestekammer_haelt_haendler() {
+    let mut w = Welt::neu(7);
+    w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+    let k = w.stelle_hin(Art::Gaestekammer, [-20., 12.], 0.);
+    w.zeit = (7. * TAG + 0.28 * TAG) as f64;
+    let mut schlief = 0;
+    while w.tag() < 8 || w.stunde() < 9. {
+        w.schritt();
+        schlief = schlief.max(w.leute.iter().filter(|m| matches!(m.rolle, leute::Rolle::Haendler(_)) && m.drin == Some(k)).count());
+    }
+    assert!(schlief >= 2 && w.haendler.iter().filter(|h| h.da).count() == schlief, "{schlief} slept here");
+    while w.stunde() < 18. {
+        w.schritt();
+    }
+    assert!(w.haendler.is_empty());
+}
+/// Whatever length is drawn, the pieces of a wall touch.
+#[test]
+fn eine_mauer_hat_keine_luecken() {
+    let w = Welt::neu(7);
+    for l in 1..400 {
+        let ziel = [l as f32 * 0.13, 0.];
+        let v = w.reihe(Art::Mauer, &[[0., 0.], ziel]);
+        let b = Art::Mauer.plan().mass[0];
+        assert!(v[0].0[0] <= b / 2. && ziel[0] - v.last().unwrap().0[0] <= b / 2., "{l}");
+        assert!(v.windows(2).all(|p| abstand(p[0].0, p[1].0) <= b - 0.07), "{l}");
+    }
 }
 /// The gossip of an evening is true, and it is worth listening.
 #[test]

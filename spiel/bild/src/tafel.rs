@@ -433,6 +433,8 @@ pub struct Tafel {
     ruf: Option<(Gd<PanelContainer>, f32)>,
     /// The scrolled inside of the side panel.
     rolle: Option<(Gd<ScrollContainer>, Gd<Control>)>,
+    /// The same for the sheet in the middle.
+    blattrolle: Option<(Gd<ScrollContainer>, Gd<Control>)>,
 }
 impl Tafel {
     pub fn neu(eltern: &mut Gd<Node3D>, post: Post) -> Self {
@@ -492,6 +494,7 @@ impl Tafel {
             vogt_sagt: None,
             ruf: None,
             rolle: None,
+            blattrolle: None,
         }
     }
     /// Says beside the mouse why something does not go.
@@ -519,9 +522,10 @@ impl Tafel {
         self.takt = 0.;
     }
     fn rolle_anpassen(&mut self) {
-        // The side panel never grows beyond the picture.
-        if let Some((r, i)) = &mut self.rolle {
-            let frei = self.wurzel.get_size().y - 112. - 150. - 74.;
+        // Neither the side panel nor a sheet grows beyond the picture.
+        let hoch = self.wurzel.get_size().y;
+        for (x, frei) in [(&mut self.rolle, hoch - 336.), (&mut self.blattrolle, hoch - 170.)] {
+            let Some((r, i)) = x else { continue };
             let soll = i.get_combined_minimum_size();
             let soll = Vector2::new(soll.x + if soll.y > frei { 12. } else { 0. }, soll.y.min(frei));
             if r.get_custom_minimum_size() != soll {
@@ -569,6 +573,7 @@ impl Tafel {
         self.post(welt, s.blatt.is_some());
         self.eckkarte(welt, s);
         self.mitte(welt, s, gemessen);
+        self.rolle_anpassen();
     }
     fn rang(&mut self, welt: &Welt) {
         let koepfe = welt.dorf().count();
@@ -773,7 +778,7 @@ impl Tafel {
                 }
             }
             if wache {
-                z.add_child(&w.knopf(bild("knopf", "wache"), px, s.modus == Modus::Wache, "Wache schicken", Wunsch::Modus(Modus::Wache)));
+                z.add_child(&w.knopf(bild("knopf", "wache"), px, s.modus == Modus::Wache, "Alle Wachen schicken", Wunsch::Modus(Modus::Wache)));
             }
             if wein {
                 z.add_child(&w.knopf(bild("knopf", "fest"), px, false, "Ein Fass Wein für alle", Wunsch::Tu(Befehl::Fest)));
@@ -1070,7 +1075,9 @@ impl Tafel {
                 _ => {}
             }
         });
+        let rolle = &mut self.blattrolle;
         self.mitte.setze(st | 1, || {
+            *rolle = None;
             let blatt = s.blatt?;
             let (titel, innen): (&str, Gd<Control>) = match blatt {
                 Blatt::Regal => ("Vorräte", w.regal(welt).upcast()),
@@ -1097,7 +1104,16 @@ impl Tafel {
                 z.add_child(&w.knopf(bild("knopf", "schliessen"), 40., false, "", Wunsch::Blatt(None)));
             }
             sp.add_child(&z);
-            sp.add_child(&innen);
+            if matches!(blatt, Blatt::Markt | Blatt::Regal) {
+                let mut l = ScrollContainer::new_alloc();
+                l.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
+                l.add_child(&innen);
+                l.set_custom_minimum_size(innen.get_combined_minimum_size());
+                sp.add_child(&l);
+                *rolle = Some((l, innen));
+            } else {
+                sp.add_child(&innen);
+            }
             r.add_child(&sp);
             Some(r.upcast())
         });
@@ -1150,6 +1166,9 @@ fn welt_passt(welt: &Welt, o: Ort) -> Vec<Art> {
             (!gut as i32 * 2 + da as i32, a)
         })
         .collect();
+    if welt.erlaubt(Art::Weg) && welt.land.trampelpfad(o) {
+        alle.push((-1, Art::Weg));
+    }
     alle.sort_by_key(|a| a.0);
     alle.into_iter().map(|a| a.1).take(8).collect()
 }
@@ -1431,6 +1450,9 @@ impl Werk {
             return Some(t);
         }
         if let Rolle::Haendler(_) = m.rolle {
+            if let Some(h) = welt.haendler.iter().find(|h| m.rolle == Rolle::Haendler(h.id)) {
+                t.add_child(&self.satz(texte::haendler(h.gast, welt.tag()), 17, 290.));
+            }
             t.add_child(&self.wortknopf("Handeln", 260., Wunsch::Blatt(Some(Blatt::Markt))));
             return Some(t);
         }
@@ -1622,13 +1644,13 @@ impl Werk {
                 let mut r = self.rahmen("sprechblase", 8.);
                 let mut v = self.stapel(3);
                 let p = welt.kaufpreis(h, w);
-                v.add_child(&self.angebot(w, n, p));
+                v.add_child(&self.angebot(w, n, p, &welt.preisgruende(h, w, true), true));
                 let mut k = self.zeile(4);
                 k.set_alignment(godot::classes::box_container::AlignmentMode::CENTER);
                 for menge in [1, 5] {
                     let mut b = self.klein(&format!("+{menge}"), Wunsch::Tu(Befehl::Kaufe { haendler: h.id, ware: w, menge }));
-                    b.set_tooltip_text(&format!("{menge} {} kaufen", w.name()));
-                    b.set_disabled(!h.da || n == 0 || welt.taler < p);
+                    b.set_tooltip_text(&format!("{menge} {} für {} Taler", w.name(), welt.gesamtpreis(h, w, menge)));
+                    b.set_disabled(!h.da || n < menge || welt.taler < welt.gesamtpreis(h, w, menge));
                     k.add_child(&b);
                 }
                 v.add_child(&k);
@@ -1659,7 +1681,7 @@ impl Werk {
                 let (kerbe, zahlt, da) = (welt.kerben[w as usize], welt.erloes(h, w), welt.bestand(w) as u16);
                 let mut r = self.rahmen("sprechblase", 8.);
                 let mut v = self.stapel(3);
-                v.add_child(&self.angebot(w, da, zahlt));
+                v.add_child(&self.angebot(w, da, zahlt, &welt.preisgruende(h, w, false), false));
                 let setze = |n: Option<u16>| Wunsch::Tu(Befehl::Kerbe(w, n));
                 let mut k = self.zeile(4);
                 k.set_alignment(godot::classes::box_container::AlignmentMode::CENTER);
@@ -1697,7 +1719,7 @@ impl Werk {
         l
     }
     /// How much there is of a good and what one load costs.
-    fn angebot(&self, w: Ware, n: u16, preis: i32) -> Gd<HBoxContainer> {
+    fn angebot(&self, w: Ware, n: u16, preis: i32, gruende: &[(regeln::markt::Preisgrund, i32)], kauf: bool) -> Gd<HBoxContainer> {
         let mut z = self.posten(w, n, 38., false);
         z.set_custom_minimum_size(Vector2::new(136., 0.));
         let mut luft = Control::new_alloc();
@@ -1705,8 +1727,18 @@ impl Werk {
         luft.set_mouse_filter(MouseFilter::IGNORE);
         z.add_child(&luft);
         if preis > 0 {
-            z.add_child(&self.bild(bild("ware", "taler"), 24., "Preis je Stück"));
-            z.add_child(&self.text(&preis.to_string(), 19, false));
+            // Green is good for us, red is not; the reason stands under the mouse.
+            let warum: Vec<_> = gruende.iter().map(|&(g, n)| texte::preisgrund(g, n)).collect();
+            let warum = if warum.is_empty() { "Preis je Stück".to_string() } else { warum.join("\n") };
+            z.add_child(&self.bild(bild("ware", "taler"), 24., &warum));
+            let mut l = self.text(&preis.to_string(), 19, false);
+            let summe: i32 = gruende.iter().map(|x| x.1).sum::<i32>() * if kauf { -1 } else { 1 };
+            if summe != 0 {
+                l.add_theme_color_override("font_color", if summe > 0 { Color::from_rgb(0.13, 0.42, 0.1) } else { Color::from_rgb(0.68, 0.12, 0.07) });
+            }
+            l.set_tooltip_text(&warum);
+            l.set_mouse_filter(MouseFilter::PASS);
+            z.add_child(&l);
         } else {
             z.add_child(&self.text("hat genug", 15, false));
         }

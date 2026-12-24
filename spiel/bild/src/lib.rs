@@ -87,6 +87,8 @@ struct Spiel {
     gedrueckt: Option<Ort>,
     dreh: Option<f32>,
     linie: Vec<Ort>,
+    /// Where the last order pointed, and when.
+    ziel: Option<(Ort, f32)>,
     plaetze: Vec<(Ort, f32)>,
     plaetze_fuer: (Option<Art>, usize),
     gemeldet: u64,
@@ -225,6 +227,7 @@ impl INode3D for Spiel {
             gedrueckt: None,
             dreh: None,
             linie: vec![],
+            ziel: None,
             plaetze: vec![],
             plaetze_fuer: (None, 0),
             gemeldet: 0,
@@ -633,6 +636,10 @@ impl Spiel {
                         self.wahl = Wahl::Nichts;
                     }
                 }
+                Wunsch::BauHier(a, o) if a.reihe() => {
+                    (self.modus, self.wahl) = (Modus::Reihe(a), Wahl::Nichts);
+                    self.linie = vec![o];
+                }
                 Wunsch::BauHier(a, o) => {
                     let (o, d, gut) = setze_hin(&self.welt, a, o);
                     if gut && self.welt.befehl(Befehl::Bau { art: a, ort: o, dreh: d }).is_ok() {
@@ -1019,12 +1026,49 @@ impl Spiel {
                 let gedrueckt = self.gedrueckt.take();
                 self.los(gedrueckt, ort, zieht);
             }
-            (MouseButton::RIGHT, false) if !zieht => self.zurueck(),
+            (MouseButton::RIGHT, false) if !zieht && !self.befiehl(ort) => self.zurueck(),
             _ => {}
         }
         if let Some(t) = &mut self.teile {
             t.tafel.sofort();
         }
+    }
+    /// Right click with somebody chosen: a guard goes there, everybody else works there.
+    fn befiehl(&mut self, ort: Option<Ort>) -> bool {
+        let (Modus::Schau, Wahl::Mensch(id), Some(o)) = (self.modus, self.wahl, ort) else { return false };
+        let Some(m) = self.welt.wer(id).filter(|m| m.rolle == Rolle::Dorf && m.tauglich()) else { return false };
+        if self.welt.ist_wache(m) {
+            let _ = self.welt.befehl(Befehl::Wache(vec![id], Some(o)));
+            self.klick("command");
+            self.ziel = Some((o, self.uhr));
+            return true;
+        }
+        let Some(t) = self.teile.take() else { return false };
+        let wahl = self.treffer(&t);
+        self.teile = Some(t);
+        let Wahl::Bau(b) = wahl else { return false };
+        if self.welt.bau(b).is_none_or(|b| b.art.plan().haende == 0) {
+            return false;
+        }
+        self.setze_um(id, b);
+        true
+    }
+    fn setze_um(&mut self, mensch: u32, id: u32) -> bool {
+        let Some(b) = self.welt.bau(id) else { return false };
+        let (steht, ort) = (b.fertig(), b.ort);
+        if b.art.plan().haende == 0 {
+            self.rufe("Hier gibt es nichts zu tun");
+            self.klick("clunk");
+            return false;
+        }
+        let gut = self.welt.befehl(Befehl::Umsetzen { mensch, bau: Some(id) });
+        match gut {
+            Err(n) => self.rufe(texte::nein(n)),
+            Ok(()) if !steht => self.rufe("Fängt an, sobald es steht"),
+            Ok(()) => self.ziel = Some((ort, self.uhr)),
+        }
+        self.klick(if gut.is_ok() { "knock" } else { "clunk" });
+        gut.is_ok()
     }
     /// The button came up over the world.
     fn los(&mut self, gedrueckt: Option<Ort>, ort: Option<Ort>, zieht: bool) {
@@ -1047,8 +1091,11 @@ impl Spiel {
                 if n > 0 && abstand(self.linie[n - 1], o) > 1.5 {
                     self.linie.push(o);
                     let p = self.linie[n - 1..].to_vec();
-                    let gut = self.welt.befehl(Befehl::Reihe { art, punkte: p }).is_ok();
-                    self.klick(if gut { "stone" } else { "clunk" });
+                    let gut = self.welt.befehl(Befehl::Reihe { art, punkte: p });
+                    self.klick(if matches!(gut, Ok(()) | Err(regeln::bauen::Nein::Luecke)) { "stone" } else { "clunk" });
+                    if let Err(n) = gut {
+                        self.rufe(texte::nein(n));
+                    }
                     if art == Art::Tor {
                         self.modus = Modus::Schau;
                         self.linie.clear();
@@ -1083,25 +1130,7 @@ impl Spiel {
                         self.klick(if gut { "groan" } else { "clunk" });
                     }
                     (Modus::Versetzen(m), Wahl::Bau(id)) => {
-                        let gut = match self.welt.bau(id) {
-                            Some(b) if b.art.plan().haende == 0 => {
-                                self.rufe("Hier gibt es nichts zu tun");
-                                false
-                            }
-                            Some(b) => {
-                                let steht = b.fertig();
-                                let gut = self.welt.befehl(Befehl::Umsetzen { mensch: m, bau: Some(id) });
-                                match gut {
-                                    Err(n) => self.rufe(texte::nein(n)),
-                                    Ok(()) if !steht => self.rufe("Fängt an, sobald es steht"),
-                                    _ => {}
-                                }
-                                gut.is_ok()
-                            }
-                            _ => false,
-                        };
-                        self.klick(if gut { "knock" } else { "clunk" });
-                        if gut {
+                        if self.setze_um(m, id) {
                             self.modus = Modus::Schau;
                         }
                     }
@@ -1151,6 +1180,9 @@ impl Spiel {
         let hell = |c: Color| Color::from_rgba(c.r, c.g, c.b, c.a * puls);
         let welt = &self.welt;
         let unter = self.unter.map(|u| [u.x, u.z]);
+        if let Some((o, k)) = self.ziel.map(|(o, t)| (o, 1. - (self.uhr - t) / 0.8)).filter(|z| z.1 > 0.) {
+            t.zeichen.ring(welt, o, 0.5 + 1.1 * k, 0.22, Color::from_rgba(1., 0.86, 0.45, k));
+        }
         let art = match self.modus {
             Modus::Bau(a) => Some(a),
             _ => None,

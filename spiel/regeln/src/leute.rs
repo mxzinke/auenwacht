@@ -110,6 +110,8 @@ pub enum Wirkung {
     Fort,
     Zapfen(u32),
     Pfeil(u32),
+    /// Hands the load to this dealer.
+    Verkauf(u32, Ware, u16),
     /// Two buckets on the yoke, or none.
     Eimer(bool),
     /// Cheers with this neighbour, if they are free.
@@ -538,6 +540,13 @@ impl Welt {
                         self.lege_hin(m.ort, w, n);
                         return false;
                     }
+                }
+            }
+            Wirkung::Verkauf(id, _, _) => {
+                let Some((w, n)) = m.traegt.take() else { return false };
+                let rest = n - self.verkaufe(id, w, n);
+                if rest > 0 {
+                    m.traegt = Some((w, rest));
                 }
             }
             Wirkung::Baum(i) => {

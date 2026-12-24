@@ -20,6 +20,9 @@ pub struct Ader {
     pub wissen: Wissen,
     /// The prospector is to go there.
     pub auftrag: bool,
+    /// What really lies there, if the colour of the ground deceives.
+    #[serde(default)]
+    pub wahr: Option<Ware>,
 }
 impl Welt {
     pub(crate) fn adern_verteilen(&mut self) {
@@ -35,7 +38,11 @@ impl Welt {
                 }
             }
             let wissen = if self.zufall.zahl() < 0.4 { Wissen::Wahrscheinlich } else { Wissen::Vielleicht };
-            self.adern.push(Ader { ort: o, was, menge, wissen, auftrag: false });
+            // Settled for good when the valley is made. On our own ground people know better.
+            let irrtum = !self.land.gebiete[self.land.gebiet(o)].eigen && self.zufall.zahl() < if wissen == Wissen::Vielleicht { 0.3 } else { 0.08 };
+            let wahr = irrtum.then_some(if was == Eisen { Kohle } else { Eisen });
+            let menge = (menge as f32 * self.zufall.zwischen(0.7, 1.4)) as u16;
+            self.adern.push(Ader { ort: o, was, menge, wissen, auftrag: false, wahr });
         }
     }
     pub fn ader_bei(&self, ort: Ort) -> Option<usize> {
@@ -49,7 +56,12 @@ impl Welt {
         if b.art == crate::Art::Steinbruch {
             return Some(Stein);
         }
-        let ader = self.ader_bei(b.ort).map(|i| &mut self.adern[i]);
+        let ort = b.ort;
+        // The first basket tells what it is.
+        if let Some(i) = self.ader_bei(ort).filter(|&i| self.adern[i].wissen != Wissen::Sicher) {
+            self.schuerfen(i as u32);
+        }
+        let ader = self.ader_bei(ort).map(|i| &mut self.adern[i]);
         let ware = ader.map(|a| {
             a.menge -= 1;
             (a.was, a.menge)
@@ -87,16 +99,9 @@ impl Welt {
         true
     }
     pub(crate) fn schuerfen(&mut self, i: u32) {
-        // The colour of the ground tells much, not everything.
-        let irrtum = self.zufall.zahl() < if self.adern[i as usize].wissen == Wissen::Vielleicht { 0.3 } else { 0.08 };
-        let reich = self.zufall.zwischen(0.7, 1.4);
         let a = &mut self.adern[i as usize];
-        if a.wissen != Wissen::Sicher {
-            a.menge = (a.menge as f32 * reich) as u16;
-            if irrtum {
-                a.was = if a.was == Eisen { Kohle } else { Eisen };
-            }
-        }
+        let irrtum = a.wahr.is_some();
+        a.was = a.wahr.take().unwrap_or(a.was);
         (a.wissen, a.auftrag) = (Wissen::Sicher, false);
         let (was, ort) = (a.was, a.ort);
         self.melde(Was::Schuerfer(was.name().into(), !irrtum), ort);

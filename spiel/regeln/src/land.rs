@@ -116,7 +116,7 @@ pub const TAELER: [Tal; 3] = [
             ("Rabenstein", [40., -98.], 90, "Fels und Erz"),
             ("Seewinkel", [104., 38.], 70, "Fisch und Lehm"),
             ("Moorwiese", [-30., 92.], 50, "guter Ackerboden"),
-            ("Hohe Wacht", [-60., -100.], 0, "Silber, sagt man"),
+            ("Hohe Wacht", [-60., -100.], 0, "Eisen, sagt man"),
         ],
         adern: &[
             ([-38., -56.], Eisen, 60),
@@ -172,7 +172,7 @@ pub const TAELER: [Tal; 3] = [
             ("Eisenkar", [-66., -92.], 90, "Fels und Erz"),
             ("Kuckucksau", [18., 96.], 80, "guter Ackerboden"),
             ("Sonnenleite", [104., 24.], 60, "Weide und Wald"),
-            ("Teufelskanzel", [58., -100.], 0, "Silber, sagt man"),
+            ("Teufelskanzel", [58., -100.], 0, "Eisen, sagt man"),
         ],
         adern: &[
             ([-40., -54.], Eisen, 80),
@@ -266,6 +266,10 @@ impl Land {
             })
             .collect();
         land
+    }
+    /// People walk here so often that the grass is gone, and nobody has paved it yet.
+    pub fn trampelpfad(&self, p: Ort) -> bool {
+        Self::feld(p).is_some_and(|f| self.pfad[f] > 0.45 && !self.belag[f])
     }
     pub fn feld(p: Ort) -> Option<usize> {
         let (i, j) = ((p[0] + H).floor(), (p[1] + H).floor());

@@ -385,6 +385,10 @@ pub enum Nein {
     ZuWeit,
     Voll,
     Gesperrt,
+    Taler,
+    Ausverkauft,
+    /// Built, but not all of the line.
+    Luecke,
 }
 impl Welt {
     pub fn bau(&self, id: u32) -> Option<&Bau> {

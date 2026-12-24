@@ -98,7 +98,7 @@ impl Welt {
             }
         }
     }
-    pub(crate) fn ist_wache(&self, m: &Mensch) -> bool {
+    pub fn ist_wache(&self, m: &Mensch) -> bool {
         m.tauglich() && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm)
     }
     pub(crate) fn raeuber_plan(&mut self, m: &mut Mensch, id: u32) -> VecDeque<Tun> {

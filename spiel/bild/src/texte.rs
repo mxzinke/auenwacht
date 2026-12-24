@@ -168,7 +168,32 @@ pub fn nein(n: Nein) -> &'static str {
         Nein::ZuWeit => "Zu weit weg",
         Nein::Voll => "Hier ist alles besetzt",
         Nein::Gesperrt => "Das geht noch nicht",
+        Nein::Taler => "Dafür reichen die Taler nicht",
+        Nein::Ausverkauft => "So viel hat er nicht dabei",
+        Nein::Luecke => "Da bleibt eine Lücke",
     }
+}
+pub fn preisgrund(g: regeln::markt::Preisgrund, n: i32) -> &'static str {
+    use regeln::markt::Preisgrund::*;
+    match (g, n > 0) {
+        (Jahreszeit, true) => "Teurer um diese Jahreszeit",
+        (Jahreszeit, false) => "Billiger um diese Jahreszeit",
+        (Handel, true) => "Viel ist nicht mehr da",
+        (Handel, false) => "Davon hat er schon einiges",
+        (Gesucht, _) => "Das braucht er dringend",
+        (Weg, _) => "Schnee auf der langen Straße",
+    }
+}
+/// What a dealer has to say, whether one asks or not.
+pub fn haendler(g: regeln::markt::Gast, tag: u32) -> &'static str {
+    use regeln::markt::Gast::*;
+    let w: [&str; 3] = match g {
+        Kraemer => ["Fast neu! Der Vorbesitzer hat kaum gelitten.", "Bei mir kostet alles immer dasselbe. Außer du guckst so.", "Umtausch? Das Wort kenn ich nicht."],
+        Salzfuhrmann => ["Salz. Mehr sag ich nicht. Doch: teuer.", "Der Ochse kennt den Weg. Ich lauf nur mit.", "Leck mal dran. Siehst du? Salz."],
+        Tuchhaendlerin => ["Blau steht dir. Blau steht jedem. Ich hab nur noch Blau.", "Das ist Seide. Fast. Von weitem.", "Nicht mit den Fingern! Hast du überhaupt Hände gewaschen, dieses Jahr?"],
+        Kornhaendler => ["Schlechte Zeiten. Für mich. Immer.", "Letztes Jahr war das Korn besser. Sag ich jedes Jahr.", "Ich verdien daran nichts. Frag meine drei Häuser."],
+    };
+    w[(tag / 4) as usize % 3]
 }
 pub fn lage(l: Lage) -> &'static str {
     match l {

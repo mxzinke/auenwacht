@@ -100,7 +100,7 @@ impl Kamera {
             match b.get_button_index() {
                 MouseButton::WHEEL_UP | MouseButton::WHEEL_DOWN if self.flug > 0. => self.flug = 0.,
                 MouseButton::WHEEL_UP if b.is_pressed() => self.zoomen((-0.13 * f).exp(), unter),
-                MouseButton::WHEEL_DOWN if b.is_pressed() => self.zoomen((0.13 * f).exp(), None),
+                MouseButton::WHEEL_DOWN if b.is_pressed() => self.zoomen((0.13 * f).exp(), unter),
                 MouseButton::LEFT | MouseButton::RIGHT if b.is_pressed() => {
                     self.gezogen = 0.;
                     self.zieht = false;
