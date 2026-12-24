@@ -42,6 +42,11 @@ impl Kamera {
     pub fn springe(&mut self, x: f32, z: f32) {
         (self.soll.x, self.soll.z) = (x, z);
     }
+    /// Before a door, a little from the side, by the shorter turn.
+    pub fn vor(&mut self, dreh: f32) {
+        use std::f32::consts::{PI, TAU};
+        self.soll.dreh += (dreh + 0.45 - self.soll.dreh + PI).rem_euclid(TAU) - PI;
+    }
     pub fn zoomen(&mut self, f: f32, unter: Option<Vector3>) {
         let alt = self.soll.weit;
         self.soll.weit = (alt * f).clamp(5., 120.);
@@ -54,7 +59,7 @@ impl Kamera {
         // Close to the ground one looks at the people, from afar at the map.
         let t = ((self.soll.weit / 5.).ln() / 24f32.ln()).clamp(0., 1.);
         let ziel = 0.32 + 0.62 * t;
-        self.soll.neig += (ziel - self.soll.neig) * 0.18;
+        self.soll.neig += (ziel - self.soll.neig) * (1. - 0.82f32.powf(f.ln().abs() / 0.13));
     }
     fn schiebe(&mut self, dx: f32, dy: f32) {
         let k = self.soll.weit * 0.0009;

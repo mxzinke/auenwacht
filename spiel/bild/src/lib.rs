@@ -719,8 +719,10 @@ impl Spiel {
         }
     }
     fn zeig_hin(&mut self, w: Wahl) {
+        let nah = self.teile.as_ref().is_some_and(|t| t.kamera.soll.weit < 24.);
         let ort = match w {
-            Wahl::Bau(id) => self.welt.bau(id).map(|b| b.ort),
+            // Close by one wants to see the door and who works there, not the roof.
+            Wahl::Bau(id) => self.welt.bau(id).map(|b| if nah && b.art != Art::Fischer { [(b.tuer()[0] + b.ort[0]) / 2., (b.tuer()[1] + b.ort[1]) / 2.] } else { b.ort }),
             Wahl::Mensch(id) => self.welt.wer(id).map(|m| m.ort),
             Wahl::Gebiet(i) => Some(self.welt.land.gebiete[i].mitte),
             _ => None,
@@ -728,6 +730,11 @@ impl Spiel {
         if let (Some(o), Some(t)) = (ort, &mut self.teile) {
             if abstand(o, [t.kamera.soll.x, t.kamera.soll.z]) > t.kamera.soll.weit * 0.45 {
                 t.kamera.springe(o[0], o[1]);
+                if let (true, Wahl::Bau(id)) = (nah, w)
+                    && let Some(b) = self.welt.bau(id)
+                {
+                    t.kamera.vor(b.dreh);
+                }
             }
         }
     }
@@ -1243,8 +1250,8 @@ impl Spiel {
             }
             "knopf" => spur::finde(&t.tafel.wurzel, &rest),
             "hin" => {
-                let o = self.welt.bauten.iter().find(|b| tafel::schluessel(b.art.name()) == rest).map_or([z(1), z(2)], |b| b.ort);
-                self.post.borrow_mut().push(Wunsch::Hin(o));
+                let b = self.welt.bauten.iter().find(|b| tafel::schluessel(b.art.name()) == rest);
+                self.post.borrow_mut().push(b.map_or(Wunsch::Hin([z(1), z(2)]), |b| Wunsch::Wahl(Wahl::Bau(b.id))));
                 return;
             }
             "bild" => {

@@ -204,8 +204,14 @@ impl Tiere {
                 continue;
             }
             let Some(b) = welt.bau(heim) else { continue };
-            let p = if s == Sorte::Schaf { b.ort } else { b.tuer() };
-            let p = [p[0] + self.z() * 2. - 1., p[1] + self.z() * 2. - 1.];
+            let p = if s == Sorte::Schaf {
+                // Each on its own spot of the pasture.
+                let (m, (sin, cos), r) = (b.art.plan().mass, (n as f32 * 2.399 + 0.6).sin_cos(), ((n % 7) as f32 / 7. + 0.1).sqrt() * 0.42);
+                b.welt([sin * r * (m[0] - 1.5), cos * r * (m[1] - 1.5)])
+            } else {
+                let p = b.tuer();
+                [p[0] + self.z() * 2. - 1., p[1] + self.z() * 2. - 1.]
+            };
             if let Some(t) = self.tier(s, heim, n, p) {
                 self.herde.push(t);
             }
