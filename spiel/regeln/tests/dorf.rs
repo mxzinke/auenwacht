@@ -697,3 +697,40 @@ fn auch_der_letzte_hammerschlag_bekommt_eine_hand() {
     assert!(w.bau(id).unwrap().fertig());
     w.bilanz().unwrap();
 }
+
+#[test]
+fn weite_wege_brauchen_einen_karren() {
+    fn bruch(ort: Ort, karre: bool) -> (u32, u16, u32) {
+        let mut w = Welt::neu(2);
+        w.ohne_vorfaelle = true;
+        let id = w.stelle_hin(Art::Steinbruch, ort, 0.);
+        w.befehl(Befehl::Betrieb(id, bauen::Betrieb::Immer)).unwrap();
+        if karre {
+            w.stelle_hin(Art::Karrenschuppen, [16., -15.], 0.);
+        }
+        let (mut voll, mut last) = (0, 0);
+        while w.tag() < 4 {
+            w.schritt();
+            if (w.zeit * 10.).round() as u64 % 10 == 0 {
+                w.bilanz().unwrap();
+                voll += (w.lage(id) == Lage::Voll) as u32;
+                for m in w.dorf() {
+                    if let Some((Ware::Stein, n)) = m.traegt {
+                        assert!(m.fuhre != leute::Fuhre::Hand || n == 1);
+                        last = last.max(n);
+                    }
+                }
+            }
+        }
+        let da = w.bauten.iter().filter(|b| b.art.lager()).map(|b| b.lager[Ware::Stein] as u32).sum();
+        (voll, last, da)
+    }
+    let fern = [120.972664, 85.50754];
+    assert!((abstand(Welt::neu(2).bauten[1].tuer(), fern) - 150.).abs() < 0.01);
+    let nah = bruch([-22., 12.], false);
+    let hand = bruch(fern, false);
+    let wagen = bruch(fern, true);
+    assert_eq!(nah.0, 0);
+    assert!(hand.0 > 120 && hand.1 == 1 && hand.2 < nah.2);
+    assert!(wagen.0 * 2 < hand.0 && wagen.1 == 4 && wagen.2 > hand.2 * 2, "Hand {hand:?}, Karren {wagen:?}");
+}

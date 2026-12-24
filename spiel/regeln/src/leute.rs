@@ -381,7 +381,16 @@ impl Welt {
         if m.schlaf {
             v = 0.6;
         }
-        Self::haltung(m, if m.schlaf { Haltung::Schlafwandeln } else if rennt { Haltung::Rennen } else { Haltung::Gehen });
+        Self::haltung(
+            m,
+            if m.schlaf {
+                Haltung::Schlafwandeln
+            } else if rennt {
+                Haltung::Rennen
+            } else {
+                Haltung::Gehen
+            },
+        );
         m.tempo = v;
         let d = abstand(m.ort, z);
         let weg = v * dt;
@@ -641,6 +650,9 @@ impl Welt {
                 }
             }
             Wirkung::Brocken(id) => {
+                if self.bau(id).is_some_and(Bau::stapel_voll) {
+                    return false;
+                }
                 let Some(was) = self.brocken(id) else { return false };
                 let b = self.bau_mut(id).unwrap();
                 b.geschirr -= 0.015;
@@ -856,6 +868,9 @@ impl Welt {
         if matches!(b.art.weise(), Weise::Fuhre) {
             return self.fuhrwerk(m, b, p);
         }
+        if b.stapel_voll() {
+            return false;
+        }
         // Full shelves go to the store first.
         let voll = b.art.platz() / 2;
         if let Some((w, n)) = Ware::ALLE
@@ -922,7 +937,7 @@ impl Welt {
                         return true;
                     }
                 }
-                if holz_fehlt && b.lager[Stamm] > 0 && b.frei() >= 4 && (kahl || m.id % 2 == 0 || b.lager[Stamm] > 1 || !stamm_fehlt) {
+                if holz_fehlt && self.uebrig(b, Stamm) > 0 && b.frei() >= 4 && (kahl || m.id % 2 == 0 || b.lager[Stamm] > 1 || !stamm_fehlt) {
                     p.push_back(Tun::Geh(platz([0.3, 0.6])));
                     p.push_back(Tun::Schau(platz([0.3, -0.2])));
                     p.push_back(Tun::Tu(Haltung::Hacken, 42. * zaeh, Wirkung::Spalten(id)));
@@ -933,7 +948,13 @@ impl Welt {
                 if let Some(d) = liegt {
                     let (did, dort) = (d.id, d.ort);
                     let hier = holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) < 3;
-                    let ziel = if hier { Some(id) } else { self.senke(dort, Stamm, 1).map(|s| s.0) };
+                    let ziel = if hier {
+                        Some(id)
+                    } else if let Some(h) = self.holzplatz(dort) {
+                        self.stapel_platz(h).then_some(h.id)
+                    } else {
+                        self.senke(dort, Stamm, 1).map(|s| s.0)
+                    };
                     let Some(ziel) = ziel else { return false };
                     self.hole(p, Stelle::Ding(did), dort, Stamm, 1);
                     self.bringe(p, ziel, Stamm, 1);
@@ -1114,7 +1135,7 @@ impl Welt {
                     continue;
                 }
                 let n = self.uebrig(b, w);
-                if n == 0 || n < w.last() && b.ruhe < 60. && !w.essbar() {
+                if n == 0 || n < w.last() && b.ruhe < 60. && !w.essbar() || !self.handlast(b, w, n) {
                     continue;
                 }
                 let d = abstand(b.ort, m.ort) - n as f32 * 3.;
@@ -1137,7 +1158,9 @@ impl Welt {
     /// From somewhere to the nearest store.
     fn schaffe(&self, _m: &Mensch, s: Stelle, ort: Ort, w: Ware, da: u16, last: Option<u16>, p: &mut Plan) -> bool {
         let n = da.min(last.unwrap_or(w.last()));
-        let Some((id, _)) = self.senke(ort, w, n) else { return false };
+        let platz = if matches!(s, Stelle::Ding(_)) && w == Stamm { self.holzplatz(ort) } else { None };
+        let ziel = if let Some(b) = platz { self.stapel_platz(b).then_some(b.id) } else { self.senke(ort, w, n).map(|s| s.0) };
+        let Some(id) = ziel else { return false };
         self.hole(p, s, ort, w, n);
         self.bringe(p, id, w, n);
         true
@@ -1191,9 +1214,11 @@ impl Welt {
             .flat_map(|s| s.lager.paare().map(move |(w, _)| (s, w)))
             .filter(|(s, w)| self.abgabe(s, *w))
             .map(|(s, w)| (self.uebrig(s, w), s.id, s.tuer(), w))
-            .filter(|x| x.0 >= 2)
-            .max_by_key(|x| x.0);
+            .filter(|x| x.0 >= 2 || x.0 == 1 && matches!(x.3, Stein | Stamm))
+            .max_by_key(|x| (matches!(x.3, Stein | Stamm), x.0));
         let Some((n, id, ort, w)) = gut else { return false };
+        // Reserve the cart's space. Only what has actually arrived by pickup time is loaded.
+        let n = if matches!(w, Stein | Stamm) && self.bau(id).is_some_and(|b| b.lager[w] == n) { last(w) } else { n };
         self.schaffe(m, Stelle::Bau(id), ort, w, n, Some(last(w)), p)
     }
     /// Along to one of the stalls for a look and a word.

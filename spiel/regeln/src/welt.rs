@@ -580,7 +580,8 @@ impl Welt {
     }
     pub fn melde(&mut self, was: Was, ort: Ort) {
         self.gemeldet += 1;
-        if matches!(was, Was::Neu(_) | Was::Bitte(_) | Was::Haendler(_) | Was::Raeuber(_) | Was::Schleicher | Was::Rang(_) | Was::Vorfall(..) | Was::Koffer(_) | Was::Schuerfer(..)) {
+        if matches!(was, Was::Neu(_) | Was::Bitte(_) | Was::Haendler(_) | Was::Raeuber(_) | Was::Schleicher | Was::Rang(_) | Was::Vorfall(..) | Was::Koffer(_) | Was::Schuerfer(..))
+        {
             self.anlass();
         }
         self.meldungen.push_back(Meldung { zeit: self.zeit, was, ort });
@@ -673,7 +674,7 @@ impl Welt {
         match b.art {
             Wachturm if w == Waffen => b.betrieb == crate::bauen::Betrieb::Steht,
             Marktplatz => !self.fuer_den_markt(w),
-            Holzfaeller => w == Brennholz || w == Stamm && b.betrieb == crate::bauen::Betrieb::Steht,
+            Holzfaeller => w == Brennholz || w == Stamm && (b.betrieb == crate::bauen::Betrieb::Steht || b.lager[Stamm] > 1 || self.bestand(Brennholz) >= self.ziel(Brennholz)),
             Schmiede => matches!(w, Werkzeug | Waffen),
             _ => match b.art.weise() {
                 Weise::Werk(_, ein, _) => !ein.iter().any(|p| p.0 == w),

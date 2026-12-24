@@ -136,7 +136,7 @@ struct Ergebnis {
     hunger: usize,
     fisch: i64,
     spaet: u32,
-    geld: [i32;3],
+    geld: [i32; 3],
     erz: u32,
     markt: Option<u32>,
     dorf: Option<u32>,
@@ -257,7 +257,9 @@ fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
                 e.uhr.bis(w.zeit);
                 zuletzt = w.zeit;
                 gekauft += kauf as u32;
-                if einsatz { e.geld[1] -= vorfall::EINSATZ; }
+                if einsatz {
+                    e.geld[1] -= vorfall::EINSATZ;
+                }
             }
         }
     }
@@ -281,7 +283,15 @@ fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
             e.wahl.anfang.ort(),
             e.wahl.ohne_erkunden.ort()
         );
-        eprintln!("{weg:?} {saat}, Hunger {}/{}, Fisch Ø {:.1}, Fang {}, ab Tag 8 {} Geschichten, Taler Fund/Wette/Nachbar {:?}", e.hunger, e.haushalte,e.fisch as f32/e.tage.max(1) as f32,w.geschichte.gemacht[Ware::Fisch as usize], e.spaet,e.geld);
+        eprintln!(
+            "{weg:?} {saat}, Hunger {}/{}, Fisch Ø {:.1}, Fang {}, ab Tag 8 {} Geschichten, Taler Fund/Wette/Nachbar {:?}",
+            e.hunger,
+            e.haushalte,
+            e.fisch as f32 / e.tage.max(1) as f32,
+            w.geschichte.gemacht[Ware::Fisch as usize],
+            e.spaet,
+            e.geld
+        );
         for l in &e.wahl.luecken {
             eprintln!("Lücke {weg:?} {saat} {}", l.ort());
         }
