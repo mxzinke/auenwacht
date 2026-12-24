@@ -171,7 +171,7 @@ fn einrichtung(w: &mut Werk, stufe: u8) {
     // Behind the hall: a shed for hay and harness, washing, and beds along the sunny side.
     an(w, 2.25, 10., &mut |w| {
         land::unterstand(w, 3., 1.9, 2.1, Schindel, GRAUHOLZ * 0.92);
-        dorf::heuhaufen(w, V(-0.6, 0., -0.1), 0.62);
+        dorf::heuhaufen(w, V(-0.6, 0., -0.1), 0.88);
         land::fass(w, V(1.05, 0., -0.45), 0.36, 0.86);
     });
     if stufe < 2 {
