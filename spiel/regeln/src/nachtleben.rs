@@ -76,7 +76,7 @@ impl Welt {
                 v.push(s);
             }
         };
-        wenn((19.6..21.2).contains(&h) && self.fest <= 0. && self.bestand(Brennholz) > 4, Sache::Lagerfeuer);
+        wenn((19.6..21.2).contains(&h) && self.fest <= 0. && self.bestand(Brennholz) as usize > 4 + self.haushalte.len() * [0, 0, 3, 4][self.jahreszeit() as usize], Sache::Lagerfeuer);
         wenn((19.6..22.6).contains(&h) && self.dorf().any(|m| m.arbeit.is_some()), Sache::Morgenplan);
         wenn((20. ..22.8).contains(&h) && self.rang >= Rang::Hofdorf && self.dorf().any(|m| self.ist_wache(m)), Sache::Nachtwache);
         wenn(!(1.5..22.).contains(&h) || self.fest > 0. && (17.7..19.6).contains(&h), Sache::Zecher);

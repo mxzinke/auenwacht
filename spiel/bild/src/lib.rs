@@ -520,7 +520,8 @@ impl INode3D for Spiel {
         }
         // Closing the window is no reason to lose an evening.
         if was == Node3DNotification::WM_CLOSE_REQUEST && self.spielt() {
-            self.speichern(0);
+            let gut = self.speichern(0);
+            godot_print!("Fenster zu, gesichert: {gut}");
         }
     }
     fn exit_tree(&mut self) {
