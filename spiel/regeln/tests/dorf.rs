@@ -548,3 +548,59 @@ fn ein_gepflasterter_weg_und_ein_fest_halten_das_wort() {
     assert_eq!(w.bestand(Ware::Wein), 0);
     w.bilanz().unwrap();
 }
+
+/// The same orders as in the beginner's diary. Allow a missed shift, but not a missed year.
+#[test]
+fn vom_ersten_stamm_zum_ersten_brot() {
+    use Art::*;
+    use welt::Was;
+    use wunsch::Rang;
+    for saat in 0..3 {
+        let mut w = Welt::neu(saat);
+        let start = w.zeit;
+        let mut suche = spieler::Suche::default();
+        let mut zeiten = Vec::new();
+        let mut brot = None;
+        let mut saatzeit = None;
+        let mut ernte = Vec::new();
+        while w.zeit - start < 190. * 60. {
+            let vorher = w.gemeldet;
+            w.schritt();
+            let takt = (w.zeit * 10.) as u64;
+            if takt % 100 == 0 {
+                spieler::regiere(&mut w, &mut suche);
+                w.bilanz().unwrap();
+                if w.bauten.iter().any(|b| b.art == Acker && b.wuchs >= 0.05) {
+                    saatzeit.get_or_insert(w.tag());
+                }
+            }
+            let minute = (w.zeit - start) / 60.;
+            for m in w.meldungen.iter().rev().take((w.gemeldet - vorher) as usize) {
+                match m.was {
+                    Was::Fertig(a) => zeiten.push((a, minute)),
+                    Was::Rang(Rang::Hofdorf) => {
+                        assert!((45. ..=100.).contains(&minute), "Saat {saat}: Hofdorf {minute}");
+                        assert!(w.fest > 0. && w.erlaubt(Berghuette) && w.erlaubt(Steinbruch));
+                    }
+                    Was::Rang(Rang::Dorf) => assert!((120. ..=190.).contains(&minute), "Saat {saat}: Dorf {minute}"),
+                    Was::Ernte(Ware::Korn, _) if w.tag() == 8 => {
+                        ernte = w.bauten.iter().filter(|b| b.art == Acker && b.wuchs >= 0.25).map(|b| b.reif).collect();
+                    }
+                    _ => {}
+                }
+            }
+            if w.geschichte.gemacht[Ware::Brot as usize] > 0 {
+                brot.get_or_insert(minute);
+            }
+        }
+        for (art, spaetestens) in [(Saege, 12.), (Uferhaus, 25.), (Fischer, 33.), (Wohnhaus, 50.), (Bauernhof, 70.), (Acker, 80.), (Steinbruch, 120.), (Weg, 140.), (Muehle, 150.)]
+        {
+            assert!(zeiten.iter().any(|&(a, t)| a == art && t <= spaetestens), "Saat {saat}: {art:?} fehlt nach {spaetestens} min: {zeiten:?}");
+        }
+        assert!(saatzeit.is_some_and(|tag| tag < 5), "Saat {saat}: erst an {saatzeit:?} gesät");
+        assert!(!ernte.is_empty() && ernte.iter().all(|&n| n >= 15), "Saat {saat}: {ernte:?} Garben");
+        assert!(brot.is_some_and(|t| t < 165.), "Saat {saat}: Brot nach {brot:?} min");
+        assert!(w.rang >= Rang::Dorf, "Saat {saat}: noch kein Dorf");
+        w.bilanz().unwrap();
+    }
+}

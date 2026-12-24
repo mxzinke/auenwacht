@@ -132,12 +132,18 @@ impl Welt {
         if h == 0 && self.tag() % 16 == 0 && self.tag() > 0 && !self.geschichte.not_im_winter {
             self.geschichte.winter_ohne_not = true;
         }
-        if (7..19).contains(&h) {
+        if (7..19).contains(&h) || (19..22).contains(&h) && self.rang == Rang::Weiler {
             self.naechstes_gewerk();
         }
         if h == 17 && self.bedingungen().iter().all(|b| b.ist >= b.soll) && self.tag() >= 2 {
             if let Some(r) = self.naechster_rang() {
                 self.rang = r;
+                if r == Rang::Hofdorf && self.offen < Rang::Weiler.reicht() {
+                    // Two new masters come to the feast.
+                    for _ in 0..2 {
+                        self.oeffne();
+                    }
+                }
                 self.feste_feiern(8.);
                 let ort = self.bauten[0].tuer();
                 self.melde(Was::Rang(r), ort);
@@ -173,7 +179,6 @@ impl Welt {
         let lief = match jetzt {
             // The saw makes sense once a trunk has come home.
             Holzfaeller => steht && self.geschichte.gemacht[Stamm as usize] > 0,
-            Saege => steht && self.geschichte.gemacht[Bretter as usize] > 1,
             Weg => true,
             _ => steht,
         };
@@ -181,15 +186,18 @@ impl Welt {
         let geduld = match self.rang {
             _ if !self.gefuehrt => 0.02,
             Rang::Weiler => 2.,
-            Rang::Hofdorf => 0.6,
+            Rang::Hofdorf => 0.25,
             _ => 0.4,
         };
         if lief || self.zeit - self.geschichte.gewerk_seit > geduld * TAG as f64 && self.offen > 3 {
-            self.offen += 1;
-            self.geschichte.gewerk_seit = self.zeit;
-            let ort = self.bauten[0].tuer();
-            self.melde(Was::Neu(REIHE[self.offen]), ort);
+            self.oeffne();
         }
+    }
+    fn oeffne(&mut self) {
+        self.offen += 1;
+        self.geschichte.gewerk_seit = self.zeit;
+        let ort = self.bauten[0].tuer();
+        self.melde(Was::Neu(REIHE[self.offen]), ort);
     }
     /// Everything a household could come to the gate for, and how much it weighs.
     fn klagen(&self, h: &Haushalt, kopf: usize) -> Vec<(f32, Anliegen)> {

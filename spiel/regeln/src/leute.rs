@@ -549,8 +549,9 @@ impl Welt {
                 let (ort, gross) = ([b.ort[0] + s * 1.6, b.ort[1] + c * 1.6], b.wuchs);
                 self.gelaende_neu = true;
                 if gross > 0.5 {
-                    self.mache(Stamm, 1);
-                    self.lege_hin(ort, Stamm, 1);
+                    let n = if gross > 0.85 { 2 } else { 1 };
+                    self.mache(Stamm, n);
+                    self.lege_hin(ort, Stamm, n);
                     self.dinge.last_mut().unwrap().dreh = m.blick;
                 }
             }
@@ -737,6 +738,10 @@ impl Welt {
             if self.arbeitszeit() && self.helfen(m, &mut p) {
                 return p;
             }
+        }
+        // A last load and the last nails before supper, even at dusk.
+        if frei && (17. ..18.9).contains(&h) && !self.arbeitszeit() && self.bauhilfe(m, &mut p) {
+            return p;
         }
         self.musse(m, &mut p);
         p
@@ -962,7 +967,7 @@ impl Welt {
         self.leute.iter().any(|m| m.haltung != Haltung::Tot && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(i)) if *i == baum)))
     }
     /// Idle hands carry, build and clear away.
-    fn helfen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
+    fn bauhilfe(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         // Building sites, the oldest first.
         let zuerst = self.zuerst.and_then(|id| self.bauten.iter().find(|b| b.id == id)).filter(|b| !b.fertig());
         for b in zuerst.into_iter().chain(self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst)) {
@@ -1019,7 +1024,10 @@ impl Welt {
                 return true;
             }
         }
-        if self.schuerfer_plan(m, p) || self.markt_plan(m, p) {
+        false
+    }
+    fn helfen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
+        if self.bauhilfe(m, p) || self.schuerfer_plan(m, p) || self.markt_plan(m, p) {
             return true;
         }
         // Garden work in its season.

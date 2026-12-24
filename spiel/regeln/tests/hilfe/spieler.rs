@@ -27,13 +27,13 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         (Saege, 1 + (leute > 70) as usize),
         (Uferhaus, 1 + (leute > 60) as usize),
         (Fischer, 1 + (leute > 36) as usize + (leute > 80) as usize),
-        (Berghuette, 1),
-        (Steinbruch, 1),
         (Bauernhof, 1 + (leute > 60) as usize),
         (Acker, (leute / 11).min(8)),
+        (Berghuette, 1),
+        (Steinbruch, 1),
         (Muehle, 1),
-        (Handwerkerhaus, 1),
         (Backstube, 1 + (leute > 70) as usize),
+        (Handwerkerhaus, (zahl(Muehle) > 0 && leute >= 40) as usize),
         (Schmiede, 1),
         (Foerster, 1),
         (Marktplatz, 1),
@@ -52,12 +52,33 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
             wunsch.push(art);
         }
     }
-    if w.erlaubt(Wohnhaus) && zahl(Wohnhaus) <= h + 1 {
-        wunsch.insert(wunsch.len().min(1), Wohnhaus);
+    if w.erlaubt(Wohnhaus) && zahl(Wohnhaus) <= h + 2 && (zahl(Wohnhaus) < 5 || zahl(Bauernhof) > 0 || !w.bauten.iter().any(|b| b.art == Wohnhaus && !b.fertig())) {
+        let vorne = zahl(Acker) > 0 && zahl(Muehle) > 0 && zahl(Wohnhaus) < 10 && zahl(Backstube) == 0 && !w.erlaubt(Backstube);
+        wunsch.insert(if vorne { 0 } else { wunsch.len().min(1) }, Wohnhaus);
+    }
+    if zahl(Acker) == 0 && wunsch.contains(&Acker) {
+        wunsch.retain(|&x| x != Acker);
+        wunsch.insert(0, Acker);
     }
     // When the valley is full, new land.
     if w.erlaubt(Vorposten) && w.tag() > 14 && zahl(Vorposten) == 0 {
         wunsch.push(Vorposten);
+    }
+    if w.erlaubt(Weg) && zahl(Steinbruch) > 0 && !w.land.belag.iter().any(|&p| p) && zahl(Weg) == 0 {
+        // Pave a busy approach.
+        let platz = w.bauten.iter().filter(|b| matches!(b.art, Lager | Burg | Wohnhaus)).find_map(|b| {
+            let t = b.tuer();
+            (0..60).find_map(|i| {
+                let dreh = i as f32 * 2.399;
+                let ort = [t[0] + 4. * dreh.sin(), t[1] + 4. * dreh.cos()];
+                Land::feld(ort).filter(|&f| w.land.pfad[f] > 0.3 && w.pruefe(Weg, ort, dreh).is_ok()).map(|_| (ort, dreh))
+            })
+        });
+        if let Some((ort, dreh)) = platz {
+            if w.befehl(Befehl::Bau { art: Weg, ort, dreh }).is_ok() {
+                return;
+            }
+        }
     }
     let runde = (w.zeit / 60.) as usize;
     let stand = (w.bauten.iter().map(|b| (b.id, b.fertig())).collect(), w.land.gebiete.iter().map(|g| g.eigen).collect());
@@ -72,14 +93,19 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         }
         vergebens.push(art);
         if art.anbau() {
-            if let Some(&(ort, dreh)) = w.anbauplaetze(art).first() {
+            let plaetze = w.anbauplaetze(art);
+            let platz = if art == Acker { plaetze.iter().max_by(|a, b| w.boden(a.0).total_cmp(&w.boden(b.0))) } else { plaetze.first() };
+            if let Some(&(ort, dreh)) = platz {
                 if w.befehl(Befehl::Bau { art, ort, dreh }).is_ok() {
                     return;
                 }
             }
         }
         let von = if art.anbau() { w.bauten.iter().find(|b| art.plan().an.contains(&b.art)).map(|b| b.ort) } else { Some([0., -6.]) };
-        let Some(mitte) = von else { continue };
+        let Some(mut mitte) = von else { continue };
+        if art == Berghuette {
+            mitte = land::TAELER[w.land.tal as usize].klippen[0];
+        }
         for r in (runde % 4..1500).step_by(4) {
             let (a, l) = (r as f32 * 2.399, 6. + (r as f32).sqrt() * 1.9);
             let ort = [mitte[0] + l * a.sin(), mitte[1] + l * a.cos()];
@@ -128,8 +154,13 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
             }
         }
     }
-    w.kerben[Ware::Bretter as usize] = Some(24);
-    w.kerben[Ware::Brennholz as usize] = Some(8 * w.haushalte.len() as u16);
-    w.kerben[Ware::Wolle as usize] = Some(0);
-    w.kerben[Ware::Bier as usize] = Some(20);
+    // Before the first market there is no reason to stock a whole wagon for sale.
+    if w.tag() < 4 {
+        return;
+    }
+    for (x, n) in [(Ware::Bretter, 12), (Ware::Brennholz, 2 * w.haushalte.len() as u16), (Ware::Wolle, 0), (Ware::Bier, 20)] {
+        if w.kerben[x as usize] != Some(n) {
+            w.befehl(Befehl::Kerbe(x, Some(n))).unwrap();
+        }
+    }
 }

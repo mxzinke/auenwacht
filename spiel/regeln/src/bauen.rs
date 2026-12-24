@@ -137,7 +137,7 @@ impl Art {
             Taverne => p("Taverne", [10., 12.], &[(Stein, 8), (Stamm, 6), (Bretter, 10)], 620., 1, W::Ausschank, &[], 0.),
             Wachturm => p("Wachturm", [5., 5.], &[(Stein, 12), (Stamm, 4), (Bretter, 4)], 480., 4, W::Wache, &[], 0.),
             Holzfaeller => p("Holzfäller", [4., 4.], &[(Stamm, 2)], 70., 2, W::Wald, &[Forsthuette], 9.),
-            Saege => p("Säge", [4., 5.], &[(Stamm, 3)], 100., 1, W::Werk(46., &[(Stamm, 1)], &[(Bretter, 2)]), &[Forsthuette], 9.),
+            Saege => p("Säge", [4., 5.], &[(Stamm, 3)], 100., 1, W::Werk(46., &[(Stamm, 1)], &[(Bretter, 3)]), &[Forsthuette], 9.),
             Foerster => p("Förster", [4., 4.], &[(Stamm, 1), (Bretter, 2)], 80., 1, W::Pflanzen, &[Forsthuette], 9.),
             Fischer => p("Fischer", [3., 8.], &[(Stamm, 2), (Bretter, 2)], 100., 2, W::Angeln, &[Uferhaus], 12.),
             Salzerei => p("Salzerei", [4., 5.], &[(Stamm, 2), (Bretter, 4)], 140., 1, W::Werk(60., &[(Fisch, 3), (Salz, 1)], &[(Salzfisch, 3)]), &[Uferhaus], 9.),

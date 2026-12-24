@@ -394,7 +394,7 @@ impl Welt {
             let haus = w.bauten.get(k + 2).filter(|b| b.art == Wohnhaus).map(|b| b.id);
             w.familie(n, haus, None);
         }
-        let start = [(Stamm, 12), (Brennholz, 14), (Bretter, 6), (Fisch, 6), (Kohl, 34)];
+        let start = [(Stamm, 20), (Brennholz, 14), (Bretter, 12), (Fisch, 6), (Kohl, 34)];
         for (ware, n) in start {
             w.bau_mut(lager).unwrap().lager[ware] = n;
             w.buch.rein[ware as usize] += n as i64;

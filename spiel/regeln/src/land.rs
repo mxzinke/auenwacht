@@ -223,7 +223,8 @@ impl Land {
                 hoehe.push(if u < 6. { (-3.2 + (land + 3.2) * stufe(-13., 6., u)).min(land) } else { land });
             }
         }
-        let mut land = Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![false; N * N], baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0 };
+        let mut land =
+            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![false; N * N], baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0 };
         for j in 0..N {
             for i in 0..N {
                 let p = [i as f32 - H + 0.5, j as f32 - H + 0.5];
