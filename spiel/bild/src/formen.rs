@@ -255,13 +255,21 @@ pub fn rohschatten(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
 }
 /// The layers of the texture array, in this order.
 const LAGEN: [&str; 9] = ["balken", "brett", "putz", "bruchstein", "ziegel", "schindel", "tuch", "erde", "stroh"];
+#[derive(Clone)]
 pub struct Stoffe {
     schatten: Gd<ShaderMaterial>,
     haus: Gd<ShaderMaterial>,
     glas: Gd<ShaderMaterial>,
     schein: Gd<ShaderMaterial>,
 }
+// Putting the layers together takes seconds. The game that stays open does it once.
+#[cfg(werkzeug)]
+thread_local!(pub static FERTIG: std::cell::RefCell<Option<Stoffe>> = const { std::cell::RefCell::new(None) });
 impl Stoffe {
+    #[cfg(werkzeug)]
+    pub fn gemerkt() -> Self {
+        FERTIG.with(|f| f.borrow_mut().get_or_insert_with(Self::neu).clone())
+    }
     pub fn neu() -> Self {
         let mut haus = ShaderMaterial::new_gd();
         haus.set_shader(&load::<Shader>("res://shader/haus.gdshader"));

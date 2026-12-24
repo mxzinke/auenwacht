@@ -100,7 +100,8 @@ impl Beobachter {
                     _ => None,
                 };
             }
-            if let Some(a) = &e.alt {
+            // Far from the camera the picture follows only now and then, that is no jump.
+            if let Some(a) = e.alt.as_ref().filter(|a| a.nah && g.nah) {
                 let weit = (g.ort - a.ort).length();
                 if weit > 4.2 * dt + 0.1 {
                     self.ruckt.push(format!("Ort {weit:.2} m, {} {} {:.2?}", m.name, g.clip, m.ort));
@@ -163,7 +164,7 @@ impl Beobachter {
         }
         (self.n, self.blatt) = (0, self.blatt + 1);
     }
-    fn bericht(&mut self) {
+    pub fn bericht(&mut self) {
         let mut je: HashMap<&str, Vec<f32>> = HashMap::new();
         for (w, c) in &self.rutscht {
             je.entry(c).or_default().push(*w * 100.);

@@ -1,0 +1,26 @@
+//! All tests of the rules in one program: werkzeug/proben [WORD …], the slow ones only with werkzeug/proben voll.
+mod abbruch;
+mod anfang;
+mod begegnen;
+mod dorf;
+mod gefahr;
+mod herren;
+mod mauer;
+mod meister;
+mod nacht;
+mod plaetze;
+mod strasse;
+mod vorfall;
+mod wochenmarkt;
+
+/// A file nobody names here would never be tried.
+#[test]
+fn keine_datei_fehlt() {
+    let hier = include_str!("alle.rs");
+    for d in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/tests")).unwrap() {
+        let n = d.unwrap().file_name().into_string().unwrap();
+        if let Some(n) = n.strip_suffix(".rs").filter(|n| *n != "alle") {
+            assert!(hier.contains(&format!("mod {n};")), "tests/alle.rs kennt {n} nicht");
+        }
+    }
+}

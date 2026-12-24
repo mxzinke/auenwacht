@@ -115,6 +115,10 @@ impl Landschaft {
             self.neu = true;
         }
     }
+    /// Nothing is being drawn beside the game any more.
+    pub fn ruht(&self) -> bool {
+        !self.neu && !self.belegung && self.boden.ruht() && self.kraut.ruht()
+    }
     pub fn gluehen(&mut self, an: bool) {
         self.licht.gluehen(an);
     }
