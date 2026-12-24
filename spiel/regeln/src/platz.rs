@@ -8,17 +8,32 @@ fn nah(a: Ort, b: Ort, r: f32) -> bool {
 }
 
 impl Welt {
-    pub(crate) fn frei_fuer(&self, wer: u32, o: Ort) -> bool {
-        !self.leute.iter().any(|x| {
+    fn belegt_bei(&self, wer: u32, mut trifft: impl FnMut(Ort) -> bool) -> bool {
+        self.leute.iter().any(|x| {
             x.id != 0
                 && x.id != wer
                 && !x.fort
                 && x.tot.is_none()
-                && (x.drin.is_none() && !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))) && nah(x.ort, o, 0.72)
-                    || x.plan.iter().any(|t| matches!(t,Tun::Geh(z)|Tun::Renn(z) if nah(*z,o,0.72))))
+                && (x.drin.is_none() && !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))) && trifft(x.ort)
+                    || x.plan.iter().any(|t| matches!(t,Tun::Geh(z)|Tun::Renn(z) if trifft(*z))))
         })
     }
+    pub(crate) fn frei_fuer(&self, wer: u32, o: Ort) -> bool {
+        !self.belegt_bei(wer, |z| nah(z, o, 0.72))
+    }
+    // Scan the plans once when trying several positions in the same patch.
+    pub(crate) fn umkreis(&self, wer: u32, o: Ort, radius: f32) -> impl Fn(Ort) -> bool {
+        let mut punkte = Vec::new();
+        self.belegt_bei(wer, |z| {
+            if nah(z, o, radius + 0.73) {
+                punkte.push(z);
+            }
+            false
+        });
+        move |q| !punkte.iter().any(|&z| nah(z, q, 0.72))
+    }
     pub(crate) fn daneben(&self, wer: u32, o: Ort) -> Option<Ort> {
+        let frei = self.umkreis(wer, o, 6. * 0.84);
         (1..=6).find_map(|r| {
             let n = 6 * r;
             (0..n)
@@ -26,7 +41,7 @@ impl Welt {
                     let a = wer as f32 * 2.4 + std::f32::consts::TAU * i as f32 / n as f32;
                     [o[0] + 0.84 * r as f32 * a.sin(), o[1] + 0.84 * r as f32 * a.cos()]
                 })
-                .find(|&q| self.karte.frei(q) && self.frei_fuer(wer, q))
+                .find(|&q| self.karte.frei(q) && frei(q))
         })
     }
     pub(crate) fn reserviere(&self, m: &Mensch, p: &mut VecDeque<Tun>) {

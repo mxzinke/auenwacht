@@ -1355,11 +1355,12 @@ impl Welt {
     fn baue(&self, m: &Mensch, b: &Bau, p: &mut Plan, was: Wirkung) -> bool {
         // Work from the nearest free side, always within reach of the wall.
         let [x, z] = b.art.plan().mass.map(|d| d / 2.);
+        let frei = self.umkreis(m.id, b.ort, x.hypot(z) + 0.55);
         let Some((steht, ziel)) = [-0.62, 0., 0.62]
             .into_iter()
             .flat_map(|q| [([x + 0.55, q * z], [x, q * z]), ([-x - 0.55, q * z], [-x, q * z]), ([q * x, z + 0.55], [q * x, z]), ([q * x, -z - 0.55], [q * x, -z])])
             .map(|(o, z)| (b.welt(o), b.welt(z)))
-            .filter(|&(o, _)| abstand(m.ort, o) > 1. && self.frei_fuer(m.id, o))
+            .filter(|&(o, _)| abstand(m.ort, o) > 1. && frei(o))
             .min_by(|a, b| abstand(m.ort, a.0).total_cmp(&abstand(m.ort, b.0)))
         else {
             return false;
