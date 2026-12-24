@@ -169,7 +169,8 @@ impl Welt {
             }
             Befehl::Gebiet(g) => {
                 if !self.gebiet_kaufen(g) {
-                    return Err(Nein::Gesperrt);
+                    let teuer = self.land.gebiete.get(g).is_some_and(|x| !x.eigen && x.lager.is_none() && x.preis > self.taler);
+                    return Err(if teuer { Nein::Taler } else { Nein::Gesperrt });
                 }
             }
             Befehl::Wache(ids, ort) => self.wache_senden(&ids, ort),

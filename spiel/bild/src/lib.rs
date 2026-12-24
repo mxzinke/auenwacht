@@ -9,6 +9,7 @@ mod hof;
 mod kamera;
 mod leute;
 mod messung;
+mod rat;
 mod spur;
 mod spuren;
 mod tafel;
@@ -17,6 +18,7 @@ mod tiere;
 mod ton;
 mod wirkung;
 mod zeichen;
+mod zettel;
 
 use godot::classes::notify::Node3DNotification;
 use godot::classes::viewport::Msaa;
@@ -101,6 +103,19 @@ struct Spiel {
     los_ms: u64,
     spur: Option<spur::Spur>,
     zeiger: &'static str,
+    /// What Wendelin last spoke up about by himself.
+    gemahnt: String,
+    mahnuhr: f32,
+    /// A save that would be lost: the second click means it.
+    sicher: Option<(u32, f32)>,
+    /// When the last click of a recorded game came in, to tell how long the answer took.
+    klick_um: Option<std::time::Instant>,
+    /// The wood thins out while something is planned: 0 to 1.
+    planung: f32,
+    /// How much of it the panels took.
+    tafel_ms: f32,
+    /// Something slow, for how many pictures more the sign before it is shown.
+    gleich: Option<(Wunsch, u8)>,
     /// The left button went down over the world, not over a panel.
     links: bool,
     rechts: bool,
@@ -124,41 +139,44 @@ fn gibt_es(i: u32) -> bool {
 fn lies_stand(i: u32) -> Option<Welt> {
     gibt_es(i).then(|| Welt::laden(&FileAccess::get_file_as_string(&stand_pfad(i)).to_string()).map_err(|e| godot_warn!("{e}")).ok()).flatten()
 }
-/// Name of a save for the list, nothing if there is none. 0 saves itself.
-fn spielstand_name(i: u32) -> Option<String> {
-    let p = stand_pfad(i);
-    lies_stand(i).map(|w| {
-        let t = FileAccess::get_modified_time(&p) as i64;
-        let d = Time::singleton().get_datetime_dict_from_unix_time(t + Time::singleton().get_time_zone_from_system().get("bias").map_or(0, |b| b.to::<i64>()) * 60);
-        let z = |k: &str| d.get(k).map_or(0, |v| v.to::<i64>());
-        let wo = match i {
-            0 => "Zuletzt".into(),
-            VORIGES => "Voriges Dorf".into(),
-            i => format!("Stand {i}"),
-        };
-        let tal = regeln::land::TAELER[w.land.tal as usize % 3].name;
-        format!("{wo}: {tal}, {} Leute, Jahr {}   ({}.{}. {:02}:{:02})", w.dorf().count(), w.jahr() + 1, z("day"), z("month"), z("hour"), z("minute"))
+fn kurz_pfad(i: u32) -> String {
+    format!("user://dorf-{i}.kurz")
+}
+/// What the list of saves shows, without reading the whole village.
+pub(crate) struct Kurz {
+    pub name: String,
+    pub rang: String,
+    pub leute: usize,
+    pub jahr: u32,
+    pub wann: String,
+}
+fn kurzfassung(w: &Welt) -> String {
+    format!("{}\n{}\n{}\n{}", w.ortsname(), tafel::schluessel(w.rang.name()), w.dorf().count(), w.jahr() + 1)
+}
+pub(crate) fn kurz(i: u32) -> Option<Kurz> {
+    if !gibt_es(i) {
+        return None;
+    }
+    let zeit = FileAccess::get_modified_time(&stand_pfad(i));
+    // A save from before the lists had notes gets its note now.
+    if !FileAccess::file_exists(&kurz_pfad(i)) || FileAccess::get_modified_time(&kurz_pfad(i)) + 5 < zeit {
+        let text = kurzfassung(&lies_stand(i)?);
+        FileAccess::open(&kurz_pfad(i), file_access::ModeFlags::WRITE)?.store_string(&text);
+    }
+    let text = FileAccess::get_file_as_string(&kurz_pfad(i)).to_string();
+    let mut z = text.lines();
+    let d = Time::singleton().get_datetime_dict_from_unix_time(zeit as i64 + Time::singleton().get_time_zone_from_system().get("bias").map_or(0, |b| b.to::<i64>()) * 60);
+    let k = |k: &str| d.get(k).map_or(0, |v| v.to::<i64>());
+    Some(Kurz {
+        name: z.next()?.into(),
+        rang: z.next()?.into(),
+        leute: z.next()?.parse().ok()?,
+        jahr: z.next()?.parse().ok()?,
+        wann: format!("{}.{}. {:02}:{:02}", k("day"), k("month"), k("hour"), k("minute")),
     })
 }
-/// Whether a house needs this good at its bench, and whether it makes it.
-fn kette(b: &regeln::bauen::Bau, w: regeln::Ware) -> (bool, bool) {
-    use regeln::Ware::*;
-    use regeln::bauen::Weise;
-    if let Some((_, ein, aus)) = b.rezept() {
-        let da = |l: &[(regeln::Ware, u16)]| l.iter().any(|x| x.0 == w);
-        return (da(ein), da(aus));
-    }
-    match b.art.weise() {
-        Weise::Wald => (false, matches!(w, Stamm | Brennholz)),
-        Weise::Angeln => (false, w == Fisch),
-        Weise::Acker => (false, w == Korn),
-        Weise::Weide => (false, w == Wolle),
-        Weise::Bruch => (false, w == Stein),
-        Weise::Stollen => (false, b.schatz == Some(w)),
-        Weise::Ausschank => (w == Bier, false),
-        Weise::Wache => (w == Waffen, false),
-        _ => (false, false),
-    }
+pub(crate) fn staende_stempel() -> u64 {
+    (0..=VORIGES).map(|i| FileAccess::get_modified_time(&stand_pfad(i)) as u64 * (i as u64 + 1)).sum()
 }
 /// Turns the door of a new house towards the nearest trodden path, else to the castle.
 fn blickrichtung(welt: &Welt, ort: Ort) -> f32 {
@@ -241,6 +259,13 @@ impl INode3D for Spiel {
             los_ms: 0,
             spur: None,
             zeiger: "",
+            gemahnt: String::new(),
+            mahnuhr: 0.,
+            sicher: None,
+            klick_um: None,
+            tafel_ms: 0.,
+            planung: 0.,
+            gleich: None,
             links: false,
             rechts: false,
             auftrag: None,
@@ -345,7 +370,9 @@ impl INode3D for Spiel {
                 f.set_content_scale_factor(k);
             }
         }
+        let anfang = std::time::Instant::now();
         self.wuensche();
+        self.tafel_ms = anfang.elapsed().as_secs_f32() * 1000.;
         let titel = self.blatt == Some(Blatt::Titel) || self.blatt.is_some_and(Blatt::vorn) && self.tempo < 0.;
         let steht = self.blatt.is_some_and(|b| b == Blatt::Menue || b.vorn()) && !titel;
         let tempo = if titel {
@@ -390,6 +417,13 @@ impl INode3D for Spiel {
         let maus = frei.then_some(self.maus);
         t.kamera.zeige(&self.welt, dt, maus.filter(|_| self.base().get_window().is_some_and(|w| w.has_focus())), |p| t.haeuser.dach(&self.welt, p));
         self.unter = t.kamera.boden(&self.welt, self.maus);
+        let plant = !matches!(self.modus, Modus::Schau | Modus::Abriss | Modus::Versetzen(_));
+        let soll = if plant || self.bodenschau { 1. } else { 0. };
+        self.planung += (soll - self.planung) * (1. - (-9. * dt).exp());
+        if (soll - self.planung).abs() < 0.01 {
+            self.planung = soll;
+        }
+        RenderingServer::singleton().global_shader_parameter_set("planung", &self.planung.to_variant());
         self.flaechen(&mut t);
         t.natur.zeige(&self.welt, &t.kamera.knoten, dt * tempo.max(0.25));
         let (auf, ab) = self.welt.sonne();
@@ -427,10 +461,13 @@ impl INode3D for Spiel {
             blut: t.wirkung.blut,
             schein: self.schein,
             vogt: self.vogt,
+            vollbild: self.base().get_window().is_some_and(|f| f.get_mode() == Mode::FULLSCREEN),
             regen: t.natur.wetter().regen > 0.3,
             saat: self.saat,
         };
+        let anfang = std::time::Instant::now();
         t.tafel.zeige(&self.welt, stand, &self.gemessen, dt);
+        self.tafel_ms += anfang.elapsed().as_secs_f32() * 1000.;
         t.tafel.blick(t.kamera.ist);
         let wo = match self.wahl {
             Wahl::Platz(o) => Some(t.kamera.knoten.unproject_position(Vector3::new(o[0], self.welt.land.y(o), o[1]))),
@@ -438,7 +475,8 @@ impl INode3D for Spiel {
         };
         t.tafel.platzmenue(&self.welt, self.wahl, wo);
         self.schweben(&mut t);
-        self.zeigen(&t);
+        self.mahnen(&mut t, dt);
+        self.zeigen(&mut t);
         if self.bilder.is_none() {
             let w = t.natur.wetter();
             t.ton.zeige(&self.welt, w, &t.kamera, &t.leute.schlaege, tempo, dt);
@@ -463,6 +501,9 @@ impl INode3D for Spiel {
                 }
             }
         }
+        if let Some(k) = self.klick_um.take() {
+            godot_print!("SPUR Klick {:.1} ms, davon Tafel {:.1}", k.elapsed().as_secs_f32() * 1000., self.tafel_ms);
+        }
         self.spielen();
     }
     fn on_notification(&mut self, was: Node3DNotification) {
@@ -474,12 +515,16 @@ impl INode3D for Spiel {
     fn exit_tree(&mut self) {
         self.teile = None;
         haeuser::vergiss();
+        tafel::vergiss();
     }
     fn unhandled_input(&mut self, e: Gd<InputEvent>) {
         self.eingabe(e);
     }
     fn input(&mut self, e: Gd<InputEvent>) {
         self.still = 0.;
+        if self.spur.is_some() && e.clone().try_cast::<InputEventMouseButton>().is_ok() {
+            self.klick_um = Some(std::time::Instant::now());
+        }
         if let Ok(m) = e.clone().try_cast::<InputEventMouse>() {
             self.maus = m.get_position();
         }
@@ -546,12 +591,27 @@ impl Spiel {
         }
     }
     fn raten(&mut self) {
-        let (rat, art) = texte::rat(&self.welt);
-        self.auftrag = art;
+        let r = rat::rat(&self.welt);
+        self.auftrag = r.art;
         if let Some(t) = &mut self.teile {
-            t.tafel.vogt_sagt = Some((rat, 45.));
+            t.tafel.vogt_sagt = Some((r.text, 45.));
             t.tafel.sofort();
         }
+    }
+    /// What cannot wait he says once by himself, not only when asked.
+    fn mahnen(&mut self, t: &mut Teile, dt: f32) {
+        self.mahnuhr -= dt;
+        if self.mahnuhr > 0. || !self.vogt || self.blatt.is_some() || self.bilder.is_some() || t.tafel.vogt_sagt.is_some() {
+            return;
+        }
+        self.mahnuhr = 1.;
+        let r = rat::rat(&self.welt);
+        let anlass = if r.eilt { r.warum.1.clone() } else { String::new() };
+        if r.eilt && anlass != self.gemahnt {
+            t.tafel.vogt_sagt = Some((r.text, 30.));
+            t.ton.klick("knock", 0.4);
+        }
+        self.gemahnt = anlass;
     }
     fn speichern(&mut self, i: u32) -> bool {
         // First beside, then in place: a crash never eats the old save.
@@ -559,7 +619,11 @@ impl Spiel {
         let Some(mut f) = FileAccess::open(&neben, file_access::ModeFlags::WRITE) else { return false };
         let gut = f.store_string(&self.welt.speichern());
         f.close();
-        gut && DirAccess::rename_absolute(&neben, &ziel) == godot::global::Error::OK
+        let gut = gut && DirAccess::rename_absolute(&neben, &ziel) == godot::global::Error::OK;
+        if let Some(mut f) = FileAccess::open(&kurz_pfad(i), file_access::ModeFlags::WRITE).filter(|_| gut) {
+            f.store_string(&kurzfassung(&self.welt));
+        }
+        gut
     }
     fn laden(&mut self, i: u32) {
         if let Some(w) = lies_stand(i) {
@@ -578,6 +642,7 @@ impl Spiel {
         // One where nobody ever built anything is not worth keeping.
         if lies_stand(0).is_some_and(|w| w.tag() > 0 || w.bauten.len() > Welt::neu(w.saat).bauten.len()) {
             DirAccess::rename_absolute(&stand_pfad(0), &stand_pfad(VORIGES));
+            DirAccess::rename_absolute(&kurz_pfad(0), &kurz_pfad(VORIGES));
         }
     }
     /// One step back: a sheet, then the tool, then the choice, then the open row of houses.
@@ -613,7 +678,24 @@ impl Spiel {
         }
     }
     fn wuensche(&mut self) {
-        let alle: Vec<Wunsch> = self.post.borrow_mut().drain(..).collect();
+        let mut alle: Vec<Wunsch> = self.post.borrow_mut().drain(..).collect();
+        if let Some((w, noch)) = self.gleich.take() {
+            if noch > 0 {
+                self.gleich = Some((w, noch - 1));
+                return;
+            }
+            alle = vec![w];
+        } else if let Some(w) = alle.iter().find(|w| matches!(w, Wunsch::Laden(_) | Wunsch::Weiter | Wunsch::Neu(_) | Wunsch::Messen)).cloned() {
+            if let Some(t) = &mut self.teile {
+                t.tafel.moment(match w {
+                    Wunsch::Neu(_) => "Wir packen den Wagen",
+                    Wunsch::Messen => "Messen",
+                    _ => "Wir fegen kurz durch",
+                });
+            }
+            self.gleich = Some((w, 1));
+            return self.klick("leaf");
+        }
         if alle.is_empty() {
             return;
         }
@@ -639,7 +721,7 @@ impl Spiel {
                     self.blatt = None;
                     self.dreh = None;
                     self.linie.clear();
-                    if !matches!(m, Modus::Revier(_) | Modus::Versetzen(_)) {
+                    if !matches!(m, Modus::Revier(_) | Modus::Versetzen(_) | Modus::Posten(_)) {
                         self.wahl = Wahl::Nichts;
                     }
                 }
@@ -692,7 +774,14 @@ impl Spiel {
                     }
                 }
                 Wunsch::Speichern(i) => {
-                    if self.speichern(i) {
+                    // Only the second click writes over another village.
+                    let fremd = kurz(i).filter(|k| k.name != self.welt.ortsname() || k.jahr > self.welt.jahr() + 1);
+                    let gewarnt = self.sicher.take().is_some_and(|s| s.0 == i && self.uhr - s.1 < 5.);
+                    if let Some(k) = fremd.filter(|_| !gewarnt) {
+                        self.sicher = Some((i, self.uhr));
+                        self.rufe(&format!("Da liegt schon {}, Jahr {}. Noch ein Klick, und es ist weg.", k.name, k.jahr));
+                        laut = "clunk";
+                    } else if self.speichern(i) {
                         self.blatt = None;
                         laut = "seal";
                     }
@@ -787,6 +876,33 @@ impl Spiel {
                 Wunsch::Gruppe(g) => self.gruppe = g,
                 Wunsch::Bodenschau => self.bodenschau = !self.bodenschau,
                 Wunsch::Rat => self.raten(),
+                Wunsch::Sag(t) if t.is_empty() => {}
+                Wunsch::Sag(t) => self.rufe(&t),
+                Wunsch::Name(n) => {
+                    let _ = self.welt.befehl(Befehl::Name(n));
+                    continue;
+                }
+                Wunsch::Einstellen(id) => laut = self.einstellen(id),
+                Wunsch::Besiedeln(g) => {
+                    (self.modus, self.wahl, self.blatt) = (Modus::Bau(Art::Vorposten), Wahl::Nichts, None);
+                    if let Some(t) = &mut self.teile {
+                        let m = self.welt.land.gebiete[g].mitte;
+                        // Where a post can really stand, near the middle.
+                        let o = (0..400).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 2.)).map(|(a, l)| [m[0] + l * a.sin(), m[1] + l * a.cos()]).find(|&o| self.welt.pruefe(Art::Vorposten, o, 0.).is_ok()).unwrap_or(m);
+                        t.kamera.springe(o[0], o[1]);
+                    }
+                }
+                Wunsch::Erobern(g) => {
+                    let ids: Vec<u32> = self.welt.dorf().filter(|m| self.welt.ist_wache(m)).map(|m| m.id).collect();
+                    if let Some(o) = self.welt.land.gebiete[g].lager {
+                        let _ = self.welt.befehl(Befehl::Wache(ids, Some(o)));
+                        (self.wahl, self.blatt, self.ziel) = (Wahl::Nichts, None, Some((o, self.uhr)));
+                        if let Some(t) = &mut self.teile {
+                            t.kamera.springe(o[0], o[1]);
+                        }
+                        laut = "command";
+                    }
+                }
                 Wunsch::Gelesen => {
                     if let Some(t) = &mut self.teile {
                         t.tafel.vogt_sagt = None;
@@ -984,7 +1100,7 @@ impl Spiel {
         Wahl::Platz(o)
     }
     /// The mouse says what a click would do.
-    fn zeigen(&mut self, t: &Teile) {
+    fn zeigen(&mut self, t: &mut Teile) {
         let zieht = t.kamera.zieht && Input::singleton().is_mouse_button_pressed(MouseButton::LEFT);
         let (name, x, y) = match self.modus {
             _ if zieht => ("greifen", 16., 16.),
@@ -994,20 +1110,59 @@ impl Spiel {
             },
             Modus::Reihe(_) => ("bauen", 6., 11.),
             Modus::Abriss => ("axt", 5., 6.),
-            Modus::Wache => ("schwert", 3., 3.),
+            Modus::Wache | Modus::Posten(_) => ("schwert", 3., 3.),
             _ => ("hand", 3., 3.),
         };
         self.ueber = match self.treffer(t) {
             Wahl::Bau(b) if name == "hand" && self.blatt.is_none() => Some(b),
             _ => None,
         };
+        // Over a panel the hand holds nothing.
+        let frei = self.blatt.is_none() && self.bilder.is_none() && self.base().get_viewport().is_some_and(|v| v.gui_get_hovered_control().is_none());
+        let hand = match self.modus {
+            _ if !frei || zieht => tafel::Hand::Leer,
+            Modus::Bau(a) => {
+                let ort = self.gedrueckt.or(self.unter.map(|u| [u.x, u.z]));
+                let nein = ort.map(|o| self.hand(a, o)).filter(|h| !h.2).map(|(o, d, _)| {
+                    if a.anbau() && self.plaetze.is_empty() { "Dafür fehlt noch das Haus" } else { self.welt.pruefe(a, o, d).err().map_or("Hier passt es nicht", texte::nein) }
+                });
+                tafel::Hand::Preis(self.preis(a, 1), nein)
+            }
+            Modus::Reihe(a) => {
+                let (mut n, mut nein) = (1, None);
+                if let (Some(&l), Some(u)) = (self.linie.last(), self.unter) {
+                    n = 0;
+                    for p in self.welt.reihe(a, &[l, [u.x, u.z]]) {
+                        match self.welt.pruefe(a, p.0, p.1) {
+                            Ok(_) => n += 1,
+                            Err(e) => nein = Some(texte::nein(e)),
+                        }
+                    }
+                }
+                tafel::Hand::Preis(self.preis(a, n), nein)
+            }
+            Modus::Versetzen(m) => tafel::Hand::Kopf(m),
+            _ => tafel::Hand::Leer,
+        };
+        t.tafel.halte(&self.welt, &hand, self.maus);
         if name == self.zeiger {
             return;
         }
         self.zeiger = name;
         if let Some(b) = formen::lade::<Texture2D>(&format!("res://tafel/zeiger/{name}_32.png")) {
             Input::singleton().set_custom_mouse_cursor_ex(&b).hotspot(Vector2::new(x, y)).done();
+            // Over buttons it stays the same painted hand.
+            if let Some(h) = formen::lade::<Texture2D>("res://tafel/zeiger/hand_32.png") {
+                Input::singleton().set_custom_mouse_cursor_ex(&h).shape(input::CursorShape::POINTING_HAND).hotspot(Vector2::new(3., 3.)).done();
+            }
         }
+    }
+    /// What so many pieces cost, and what of it is not there.
+    fn preis(&self, a: Art, n: u16) -> Vec<(u8, u16, bool)> {
+        if n == 0 {
+            return vec![];
+        }
+        a.plan().preis.iter().map(|&(w, k)| (w as u8, k * n, self.welt.bestand(w) < (k * n) as u32)).collect()
     }
     fn eingabe(&mut self, e: Gd<InputEvent>) {
         // A click belongs to where it went down; letting go over the world does not count.
@@ -1070,6 +1225,13 @@ impl Spiel {
     }
     /// Right click with somebody chosen: a guard goes there, everybody else works there.
     fn befiehl(&mut self, ort: Option<Ort>) -> bool {
+        // A tower in the choice sends its own guards.
+        if let (Modus::Schau, Wahl::Bau(id), Some(o)) = (self.modus, self.wahl, ort) {
+            if self.welt.bau(id).is_some_and(|b| b.art == Art::Wachturm && b.fertig()) && self.welt.haende(id) > 0 {
+                self.stelle_auf(id, o);
+                return true;
+            }
+        }
         let (Modus::Schau, Wahl::Mensch(id), Some(o)) = (self.modus, self.wahl, ort) else { return false };
         let Some(m) = self.welt.wer(id).filter(|m| m.rolle == Rolle::Dorf && m.tauglich()) else { return false };
         if self.welt.ist_wache(m) {
@@ -1087,6 +1249,24 @@ impl Spiel {
         }
         self.setze_um(id, b);
         true
+    }
+    /// The guards of one tower take their stand here.
+    fn stelle_auf(&mut self, turm: u32, o: Ort) {
+        let ids: Vec<u32> = self.welt.leute.iter().filter(|m| m.arbeit == Some(turm)).map(|m| m.id).collect();
+        let _ = self.welt.befehl(Befehl::Wache(ids, Some(o)));
+        self.klick("command");
+        self.ziel = Some((o, self.uhr));
+    }
+    /// The nearest free pair of hands comes to this place.
+    fn einstellen(&mut self, id: u32) -> &'static str {
+        let Some(ort) = self.welt.bau(id).map(|b| b.ort) else { return "clunk" };
+        let frei = self.welt.dorf().filter(|m| m.arbeit.is_none() && m.tauglich() && !m.krank);
+        let Some(m) = frei.min_by(|a, b| abstand(a.ort, ort).total_cmp(&abstand(b.ort, ort))).map(|m| m.id) else {
+            self.rufe("Alle Hände sind vergeben. Nimm jemanden von woanders.");
+            self.post.borrow_mut().push(Wunsch::Blatt(Some(Blatt::Leute)));
+            return "clunk";
+        };
+        if self.setze_um(m, id) { "knock" } else { "clunk" }
     }
     fn setze_um(&mut self, mensch: u32, id: u32) -> bool {
         let Some(b) = self.welt.bau(id) else { return false };
@@ -1113,8 +1293,7 @@ impl Spiel {
                 let (o, d, gut) = self.hand(art, p);
                 self.dreh = None;
                 if !gut || self.welt.befehl(Befehl::Bau { art, ort: o, dreh: d }).is_err() {
-                    let grund = self.welt.pruefe(art, o, d).err().map_or("Hier passt es nicht", texte::nein);
-                    self.rufe(if art.anbau() && self.plaetze.is_empty() { "Dafür fehlt noch das Haus" } else { grund });
+                    // Why not stands beside the mouse already.
                     return self.klick("clunk");
                 }
                 self.klick("logs");
@@ -1128,8 +1307,9 @@ impl Spiel {
                     let p = self.linie[n - 1..].to_vec();
                     let gut = self.welt.befehl(Befehl::Reihe { art, punkte: p });
                     self.klick(if matches!(gut, Ok(()) | Err(regeln::bauen::Nein::Luecke)) { "stone" } else { "clunk" });
-                    if let Err(n) = gut {
-                        self.rufe(texte::nein(n));
+                    // Nothing at all: the reason hangs at the mouse. A gap is worth a word of its own.
+                    if gut == Err(regeln::bauen::Nein::Luecke) {
+                        self.rufe(texte::nein(regeln::bauen::Nein::Luecke));
                     }
                     if art == Art::Tor {
                         self.modus = Modus::Schau;
@@ -1147,6 +1327,12 @@ impl Spiel {
                 }
             }
             _ if zieht => {}
+            Modus::Posten(id) => {
+                if let Some(o) = ort {
+                    self.stelle_auf(id, o);
+                    self.modus = Modus::Schau;
+                }
+            }
             Modus::Wache => {
                 if let Some(o) = ort {
                     let ids: Vec<u32> = self.welt.dorf().filter(|m| m.arbeit.and_then(|a| self.welt.bau(a)).is_some_and(|b| b.art == Art::Wachturm)).map(|m| m.id).collect();
@@ -1263,7 +1449,7 @@ impl Spiel {
                     t.zeichen.ring(welt, o, REVIER, 0.35, hell(GRUEN));
                 }
             }
-            Modus::Wache => {
+            Modus::Wache | Modus::Posten(_) => {
                 if let Some(o) = unter {
                     t.zeichen.ring(welt, o, 2.5, 0.3, hell(GOLD));
                 }
@@ -1287,7 +1473,7 @@ impl Spiel {
         if let Some((w, noch)) = self.kette {
             let matt = noch.min(1.);
             for b in welt.bauten.iter().filter(|b| b.fertig()) {
-                let (braucht, macht) = kette(b, w);
+                let (braucht, macht) = rat::kette(b, w);
                 if braucht || macht {
                     let f = if macht { GOLD } else { Color::from_rgb(0.4, 0.72, 1.) };
                     t.zeichen.platz(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.2), Color { a: matt, ..f });
@@ -1367,14 +1553,31 @@ impl Spiel {
                     setze(p, "lage", n, 44.);
                 }
             }
-            if let Some((w, _)) = self.kette.filter(|k| b.fertig() && kette(b, k.0) != (false, false)) {
+            if let Some((w, _)) = self.kette.filter(|k| b.fertig() && rat::kette(b, k.0) != (false, false)) {
                 setze(p + Vector3::new(0., 0.8, 0.), "ware", &tafel::schluessel(w.name()), 50.);
             }
             if b.art == Art::Taverne && self.welt.getuschel().and_then(|g| self.welt.wer(g.mensch)).is_some_and(|m| m.drin == Some(b.id)) {
                 setze(p, "knopf", "klatsch", 44.);
             }
-            if self.welt.haushalte.iter().any(|x| x.haus == Some(b.id) && x.koffer) {
+            let heim = self.welt.haushalte.iter().find(|x| x.haus == Some(b.id));
+            if heim.is_some_and(|x| x.koffer) {
                 setze(p, "grund", "koffer", 48.);
+            } else if heim.is_some_and(|x| x.trauer > 0.1) {
+                setze(p, "grund", "trauer", if self.ueber == Some(b.id) { 44. } else { 32. });
+            }
+            // Stolen from: the thief, and under the mouse the reasons in a row.
+            if let Some(x) = self.welt.bestohlen(b.id) {
+                let gruende = [(x.warum.voll, "vollesregal"), (x.warum.dunkel, "dunkel"), (x.warum.unbewacht, "unbewacht")];
+                let da: Vec<_> = gruende.into_iter().filter(|g| g.0).map(|g| g.1).collect();
+                let hoch = if zeigt { 2.6 } else { 0.6 };
+                setze(p + Vector3::new(0., hoch, 0.), "knopf", "dieb", 42.);
+                let rechts = k.get_global_basis().col_a();
+                for (i, n) in da.iter().enumerate() {
+                    let q = p + rechts * ((i as f32 - (da.len() as f32 - 1.) / 2.) * 1.7) + Vector3::new(0., hoch + 1.9, 0.);
+                    setze(q, "grund", n, if self.ueber == Some(b.id) || self.wahl == Wahl::Bau(b.id) { 40. } else { 30. });
+                }
+            } else if b.lehre.is_some_and(|l| self.welt.tag() < l.1 + 2) && !zeigt && l != L::Genug && self.ueber != Some(b.id) {
+                setze(p, "grund", "lehrling", 30.);
             }
         }
         let abend = self.welt.stunde() > 18.;
@@ -1396,6 +1599,16 @@ impl Spiel {
                 ("knopf", "markt", 36.)
             } else if gezeigt && self.welt.ist_dieb(m) {
                 ("knopf", "dieb", 44.)
+            } else if self.wahl == Wahl::Mensch(m.id) || self.unter.is_some_and(|u| abstand([u.x, u.z], m.ort) < 1.6) {
+                // Under the mouse one sees what weighs on somebody.
+                let lernt = m.arbeit.and_then(|a| self.welt.bau(a)).and_then(|b| b.lehre).is_some_and(|l| l.0 == m.id && self.welt.tag() < l.1 + 2);
+                if self.welt.haushalt(m.haushalt).is_some_and(|h| h.trauer > 0.1) && m.rolle == Rolle::Dorf {
+                    ("grund", "trauer", 34.)
+                } else if lernt {
+                    ("grund", "lehrling", 34.)
+                } else {
+                    continue;
+                }
             } else {
                 continue;
             };
@@ -1546,6 +1759,20 @@ impl Spiel {
             // Time passes unseen, as if one had waited.
             "fest" => {
                 self.welt.fest = 7.;
+                return;
+            }
+            "bestohlen" => {
+                for _ in 0..80_000 {
+                    if self.welt.taten.last().is_some_and(|x| x.weg) {
+                        break;
+                    }
+                    self.welt.schritt();
+                }
+                let b = self.welt.taten.last().map(|x| (x.bau, x.ware, x.menge, x.warum));
+                godot_print!("SPUR Tat {b:?}");
+                if let Some(b) = b {
+                    self.post.borrow_mut().push(Wunsch::Wahl(Wahl::Bau(b.0)));
+                }
                 return;
             }
             "lauf" => {

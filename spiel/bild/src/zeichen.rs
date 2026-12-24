@@ -11,7 +11,7 @@ pub struct Zeichen {
     ort: Vec<Vector3>,
     farbe: Vec<Color>,
     index: Vec<i32>,
-    grenze: (Vec<bool>, Vec<[Ort; 2]>),
+    grenze: (Vec<bool>, Vec<Vec<Ort>>),
     leer: bool,
 }
 impl Zeichen {
@@ -105,7 +105,7 @@ impl Zeichen {
                     }
                 }
             }
-            self.grenze = (eigen, l);
+            self.grenze = (eigen, linien(l));
         }
         for s in self.grenze.1.clone() {
             self.band(welt, &s, 0.22, farbe, false);
@@ -131,4 +131,44 @@ impl Zeichen {
         self.farbe.clear();
         self.index.clear();
     }
+}
+/// Joins the edges of the fields to long lines and rounds their steps off.
+fn linien(kanten: Vec<[Ort; 2]>) -> Vec<Vec<Ort>> {
+    let k = |p: Ort| (p[0] as i32, p[1] as i32);
+    let mut an: std::collections::HashMap<(i32, i32), Vec<usize>> = Default::default();
+    for (i, s) in kanten.iter().enumerate() {
+        s.iter().for_each(|p| an.entry(k(*p)).or_default().push(i));
+    }
+    let mut frei = vec![true; kanten.len()];
+    let mut alle = vec![];
+    // Open ends first, what is left are circles.
+    let mut anfang: Vec<(Ort, usize)> = kanten.iter().enumerate().flat_map(|(i, s)| s.map(|p| (p, i))).collect();
+    anfang.sort_by_key(|(p, _)| (an[&k(*p)].len() == 2) as u8);
+    for (p, i) in anfang {
+        if !frei[i] {
+            continue;
+        }
+        let (mut l, mut hier, mut naechste) = (vec![p], p, Some(i));
+        while let Some(i) = naechste {
+            frei[i] = false;
+            hier = if k(kanten[i][0]) == k(hier) { kanten[i][1] } else { kanten[i][0] };
+            l.push(hier);
+            naechste = an[&k(hier)].iter().copied().find(|&j| frei[j]).filter(|_| an[&k(hier)].len() == 2);
+        }
+        let n = l.len();
+        let rund = n > 3 && k(l[0]) == k(l[n - 1]);
+        for _ in 0..6 {
+            let alt = l.clone();
+            for j in 0..n {
+                let (a, b) = match j {
+                    _ if (j == 0 || j == n - 1) && rund => (alt[n - 2], alt[1]),
+                    _ if j == 0 || j == n - 1 => continue,
+                    _ => (alt[j - 1], alt[j + 1]),
+                };
+                l[j] = [0, 1].map(|q| alt[j][q] * 0.5 + (a[q] + b[q]) * 0.25);
+            }
+        }
+        alle.push(l);
+    }
+    alle
 }

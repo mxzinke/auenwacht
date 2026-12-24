@@ -5,7 +5,7 @@ use regeln::leute::{Haltung, Mensch, Wer};
 use regeln::nacht::Klatsch;
 use regeln::vorfall::{Fremd, Sache, Vorfall};
 use regeln::welt::{Grund, Tod, Was};
-use regeln::wunsch::{Anliegen, REIHE};
+use regeln::wunsch::Anliegen;
 use regeln::{Art, Ware, Welt};
 
 pub const JAHRESZEIT: [&str; 4] = ["Frühling", "Sommer", "Herbst", "Winter"];
@@ -145,43 +145,20 @@ pub fn grundlage(welt: &Welt, a: Art) -> Art {
         _ => a,
     }
 }
-/// What to do next, and the house it is about.
-pub fn rat(welt: &Welt) -> (String, Option<Art>) {
-    let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
-    let neu = REIHE[welt.offen.min(REIHE.len() - 1)];
-    if !da(neu) && !neu.reihe() {
-        let a = grundlage(welt, neu);
-        return (vogt(a).into(), Some(a));
+/// Nobody here makes it: the dealer brings it on his next day.
+pub fn bestelle(w: Ware, g: regeln::markt::Gast, tage: u32) -> String {
+    let wann = in_tagen(tage);
+    format!("{} kommt {wann} und bringt {}, wenn wir es bestellen. Angeschrieben wird nicht. Ich hab gefragt.", g.name(), w.name())
+}
+pub fn gastbild(g: regeln::markt::Gast) -> &'static str {
+    ["haendler_kraemer", "haendler_salz", "haendler_tuch", "haendler_korn"][g as usize]
+}
+pub fn in_tagen(n: u32) -> String {
+    match n {
+        0 => "heute".into(),
+        1 => "morgen".into(),
+        n => format!("in {n} Tagen"),
     }
-    if let Some(t) = baustelle(welt, None) {
-        return (t, None);
-    }
-    use Art::*;
-    let wichtig = [Holzfaeller, Saege, Uferhaus, Fischer, Berghuette, Steinbruch, Bauernhof, Acker, Muehle, Backstube, Handwerkerhaus, Schmiede, Marktplatz, Taverne];
-    if let Some(a) = wichtig.into_iter().find(|&a| welt.erlaubt(a) && !da(a)) {
-        let a = grundlage(welt, a);
-        return (vogt(a).into(), Some(a));
-    }
-    if welt.haushalte.iter().any(|h| h.haus.is_none()) && welt.erlaubt(Wohnhaus) {
-        return ("In der Halle schlafen immer noch welche. Einer davon redet dabei. Bau ein Haus!".into(), Some(Wohnhaus));
-    }
-    if let Some(b) = welt.bitten.iter().find(|b| b.stand == regeln::wunsch::Stand::Offen) {
-        return (format!("{} steht am Tor und tritt von einem Bein aufs andere. Klick auf die Burg.", b.name), None);
-    }
-    let fehlt = welt.bedingungen().into_iter().find(|b| b.ist < b.soll);
-    let t = match (welt.naechster_rang(), fehlt) {
-        (Some(r), Some(b)) => match b.was {
-            "leute" => format!("Für „{}“ brauchen wir {} Leute. Wir sind {}. Ich hab die Hühner mal nicht mitgezählt.", r.name(), b.soll, b.ist),
-            "winter" => "Wenn alle den Winter satt und warm überstehen, sprechen wir uns wieder. Leg Holz und Fisch zurück.".into(),
-            "froh" => "Die Leute maulen. Klick auf ihre Häuser, dann siehst du, was fehlt.".into(),
-            "satt" => "Einer hat Hunger, ich hör es bis hierher.".into(),
-            "warm" => "In einem Haus ist der Ofen kalt. Brennholz macht der Holzfäller.".into(),
-            _ => "Fast geschafft. Ich hab schon mal gefegt.".into(),
-        },
-        (Some(r), None) => format!("Heute Abend sind wir „{}“. Ich hab mir ein frisches Hemd angezogen.", r.name()),
-        _ => "Alles läuft. Das macht mich nervös.".into(),
-    };
-    (t, None)
 }
 /// How a site gets on, in the words of the steward.
 pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
@@ -255,6 +232,34 @@ pub fn lage(l: Lage) -> &'static str {
         Lage::Ruht | Lage::Bewohnt => "",
     }
 }
+/// The same, and what one can do about it.
+pub fn lage_warum(l: Lage) -> &'static str {
+    match l {
+        Lage::KeineHand => "Niemand arbeitet hier. Klick auf einen leeren Platz holt jemanden.",
+        Lage::Voll => "Das Regal ist voll. Es muss erst jemand etwas wegtragen.",
+        Lage::Genug => "Es ist genug davon da. Weiter geht es, wenn etwas fehlt.",
+        Lage::KeinBaum => "Kein Baum mehr in der Nähe. Such eine andere Stelle im Wald.",
+        Lage::Steht => "Steht still, weil du es so wolltest",
+        Lage::Winterruhe => "Gesät wird im Frühling und im Herbst",
+        l => lage(l),
+    }
+}
+/// What the place has become.
+pub fn rangwort(r: regeln::wunsch::Rang) -> &'static str {
+    use regeln::wunsch::Rang::*;
+    match r {
+        Stadt => "eine Stadt",
+        Marktflecken => "ein Marktflecken",
+        Dorf => "ein Dorf",
+        Hofdorf => "ein Hofdorf",
+        Weiler => "ein Weiler",
+    }
+}
+/// Names for whoever cannot decide.
+pub const ORTE: [&str; 24] = [
+    "Hinterpfütz", "Oberlurch", "Klein Matsch", "Bad Gurgel", "Rübenau", "Krähwinkel", "Dreckenfurt", "Unterholz", "Schnarchbach", "Hühnerwalde", "Moosbüttel", "Kaltfuß", "Bröseln am Bach",
+    "Zankhausen", "Ochsenrülps", "Groß Schweigen", "Pfannenstiel", "Wackelstein", "Ziegenruh", "Humpeln", "Suppengrün", "Birkenknie", "Nasenbach", "Letztes Bier",
+];
 pub fn grund(g: Grund) -> &'static str {
     match g {
         Grund::Satt => "Satt",
@@ -281,6 +286,10 @@ pub fn grund(g: Grund) -> &'static str {
         Grund::Groll => "Nimmt dir etwas übel",
     }
 }
+/// Why just this shelf was robbed, and what helps against it.
+pub const VOLL: &str = "Das Regal platzt, das spricht sich herum. Ein zweites Lager verteilt die Versuchung.";
+pub const DUNKEL: &str = "Hier ist es nachts stockfinster. Ein Wachturm oder ein bewohntes Haus macht Licht.";
+pub const UNBEWACHT: &str = "Keine Wache weit und breit. Nur ein Igel, und der hat geschlafen.";
 pub fn bitte(a: Anliegen) -> &'static str {
     match a {
         Anliegen::Dach => "Will ein Haus",
@@ -391,7 +400,7 @@ pub fn ware(w: Ware) -> String {
     format!("{}\n{t}", w.name())
 }
 /// Picture, words, and whether it is bad news.
-pub fn meldung(w: &Was) -> Option<(&'static str, String, String, bool)> {
+pub fn meldung(w: &Was, ort: &str) -> Option<(&'static str, String, String, bool)> {
     let s = crate::tafel::schluessel;
     let gut = |o, b: &str, t: String| Some((o, b.to_string(), t, false));
     let schlecht = |o, b: &str, t: String| Some((o, b.to_string(), t, true));
@@ -420,16 +429,7 @@ pub fn meldung(w: &Was) -> Option<(&'static str, String, String, bool)> {
         Was::Rang(r) => gut(
             "rang",
             &s(r.name()),
-            format!(
-                "Auenwacht ist jetzt {}!",
-                match *r {
-                    regeln::wunsch::Rang::Stadt => "eine Stadt",
-                    regeln::wunsch::Rang::Marktflecken => "ein Marktflecken",
-                    regeln::wunsch::Rang::Dorf => "ein Dorf",
-                    regeln::wunsch::Rang::Hofdorf => "ein Hofdorf",
-                    regeln::wunsch::Rang::Weiler => "ein Weiler",
-                }
-            ),
+            format!("{ort} ist jetzt {}!", rangwort(*r)),
         ),
         Was::Haendler(n) => gut("knopf", "markt", format!("{n} kommt")),
         Was::HaendlerWeg(_) => None,
@@ -451,6 +451,7 @@ pub fn meldung(w: &Was) -> Option<(&'static str, String, String, bool)> {
         Was::Gegengabe(t) => gut("ware", "taler", format!("Der Nachbar dankt. +{t} Taler")),
         Was::Gesund(n) => gut("grund", "wort", format!("{n} ist wieder gesund")),
         Was::Verdorben(x, n) => schlecht("ware", &s(x.name()), format!("{n} verdorben")),
+        Was::Geliefert(x, n, t) => gut("ware", &s(x.name()), format!("+{n}  −{t} Taler")),
     }
 }
 /// The slip that says somebody has a story.

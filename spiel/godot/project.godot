@@ -63,6 +63,10 @@ blickweite={
 "type": "float",
 "value": 0.0
 }
+planung={
+"type": "float",
+"value": 0.0
+}
 lichtung={
 "type": "float",
 "value": 0.0

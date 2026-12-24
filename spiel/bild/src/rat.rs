@@ -1,0 +1,268 @@
+//! What makes sense next, and why: one picture for the reason, one for the deed, one click to do it.
+use crate::tafel::{Blatt, Modus, Wahl, Wunsch, schluessel};
+use crate::texte;
+use regeln::bauen::{Betrieb, Lage, Weise};
+use regeln::wunsch::{Anliegen, REIHE, Stand};
+use regeln::{Art, Befehl, Ware, Welt};
+
+pub type Zeichen = (&'static str, String);
+pub struct Rat {
+    /// What Wendelin says to it.
+    pub text: String,
+    pub warum: Zeichen,
+    pub was: Zeichen,
+    /// The house it is about, as long as nobody has begun it.
+    pub art: Option<Art>,
+    pub tu: Wunsch,
+    /// Cannot wait: he speaks up by himself.
+    pub eilt: bool,
+}
+pub fn warenbild(w: Ware) -> Zeichen {
+    ("ware", schluessel(w.name()))
+}
+pub fn hausbild(a: Art) -> Zeichen {
+    ("bau", if a.burgteil() { "burg".into() } else { schluessel(a.name()) })
+}
+/// Whether a house needs this good at its bench, and whether it makes it.
+pub fn kette(b: &regeln::bauen::Bau, w: Ware) -> (bool, bool) {
+    use Ware::*;
+    if let Some((_, ein, aus)) = b.rezept() {
+        let da = |l: &[(Ware, u16)]| l.iter().any(|x| x.0 == w);
+        return (da(ein), da(aus));
+    }
+    match b.art.weise() {
+        Weise::Wald => (false, matches!(w, Stamm | Brennholz)),
+        Weise::Angeln => (false, w == Fisch),
+        Weise::Acker => (false, w == Korn),
+        Weise::Weide => (false, w == Wolle),
+        Weise::Bruch => (false, w == Stein),
+        Weise::Stollen => (false, b.schatz == Some(w)),
+        Weise::Ausschank => (w == Bier, false),
+        Weise::Wache => (w == Waffen, false),
+        _ => (false, false),
+    }
+}
+/// Who makes a good, if we could build it.
+fn macher(w: Ware) -> Option<Art> {
+    use Ware::*;
+    Some(match w {
+        Stamm | Brennholz => Art::Holzfaeller,
+        Bretter => Art::Saege,
+        Stein => Art::Steinbruch,
+        Korn => Art::Acker,
+        Mehl => Art::Muehle,
+        Brot => Art::Backstube,
+        Fisch => Art::Fischer,
+        Salzfisch => Art::Salzerei,
+        Bier => Art::Braukeller,
+        Wolle => Art::Weide,
+        Eisen | Kohle => Art::Stollen,
+        Werkzeug | Waffen => Art::Schmiede,
+        Kohl | Salz | Tuch | Wein => return None,
+    })
+}
+/// The good a new house is wanted for.
+pub fn wofuer(a: Art) -> Zeichen {
+    use Art::*;
+    match a {
+        Forsthuette => warenbild(Ware::Stamm),
+        Holzfaeller => ("grund", "warm".into()),
+        Saege => warenbild(Ware::Bretter),
+        Uferhaus | Fischer => warenbild(Ware::Fisch),
+        Wohnhaus => ("grund", "keindach".into()),
+        Berghuette | Steinbruch => warenbild(Ware::Stein),
+        Lager => ("lage", "voll".into()),
+        Weg => ("knopf", "weg".into()),
+        Bauernhof | Acker => warenbild(Ware::Korn),
+        Muehle => warenbild(Ware::Mehl),
+        Backstube => warenbild(Ware::Brot),
+        Handwerkerhaus | Schmiede => warenbild(Ware::Werkzeug),
+        Foerster => ("lage", "keinbaum".into()),
+        Marktplatz | Gaestekammer => ("ware", "taler".into()),
+        Karrenschuppen | Ochsenstall => ("lage", "wartet".into()),
+        Taverne | Braukeller => ("grund", "keinbier".into()),
+        Vorposten => ("knopf", "karte".into()),
+        Wachturm => ("grund", "unbewacht".into()),
+        Mauer | Tor => ("grund", "angst".into()),
+        Salzerei => warenbild(Ware::Salzfisch),
+        Keller => ("grund", "hunger".into()),
+        Weide => warenbild(Ware::Wolle),
+        Stollen => warenbild(Ware::Eisen),
+        _ => ("knopf", "bauen".into()),
+    }
+}
+/// Takes a house into the hand.
+pub fn baue(a: Art) -> Wunsch {
+    Wunsch::Modus(if a.reihe() { Modus::Reihe(a) } else { Modus::Bau(a) })
+}
+fn neubau(a: Art, eilt: bool) -> Rat {
+    Rat { text: texte::vogt(a).into(), warum: wofuer(a), was: hausbild(a), art: Some(a), tu: baue(a), eilt }
+}
+/// The first step out of a shortage: hands, a halted bench, a missing workshop, or the dealer.
+/// Nothing if help is on its way already.
+pub fn abhilfe(welt: &Welt, w: Ware, menge: u16, tief: u8) -> Option<Rat> {
+    let da = |l: Lage| welt.bauten.iter().find(|b| b.fertig() && kette(b, w).1 && std::mem::discriminant(&welt.lage(b.id)) == std::mem::discriminant(&l));
+    let rat = |text: String, was: Zeichen, tu: Wunsch| Some(Rat { text, warum: warenbild(w), was, art: None, tu, eilt: false });
+    if let Some(b) = da(Lage::KeineHand) {
+        let t = format!("{}: Da arbeitet keiner. Ich hab gerufen, es kam nur mein Echo. Klick jemanden hinein.", b.art.name());
+        return rat(t, ("lage", "keinehand".into()), Wunsch::Wahl(Wahl::Bau(b.id)));
+    }
+    if let Some(b) = da(Lage::Steht) {
+        let t = format!("{} steht still. Ich will ja nichts sagen, aber das warst du.", b.art.name());
+        return rat(t, ("lage", "arbeitet".into()), Wunsch::Tu(Befehl::Betrieb(b.id, Betrieb::Bedarf)));
+    }
+    let schafft = da(Lage::Arbeitet).or(da(Lage::Feierabend)).is_some();
+    if welt.bestellt[w as usize] > 0 || schafft {
+        return None;
+    }
+    // A bench that waits: look for what it waits for.
+    let wartet = welt.bauten.iter().filter(|b| b.fertig() && kette(b, w).1).find_map(|b| if let Lage::Fehlt(x) = welt.lage(b.id) { Some(x) } else { None });
+    if let Some(r) = wartet.filter(|&x| tief > 0 && x != w && w != Ware::Waffen).and_then(|x| abhilfe(welt, x, 4, tief - 1)) {
+        return Some(r);
+    }
+    let selbst = macher(w).filter(|&a| welt.erlaubt(a) && !welt.bauten.iter().any(|b| b.art == a)).map(|a| texte::grundlage(welt, a));
+    // Goods for the guard cannot wait until a smithy stands.
+    if let Some(a) = selbst.filter(|&a| welt.erlaubt(a) && w != Ware::Waffen && !welt.bauten.iter().any(|b| b.art == a)) {
+        return Some(Rat { warum: warenbild(w), ..neubau(a, false) });
+    }
+    let (tag, gast) = welt.bringt_wann(w)?;
+    Some(Rat {
+        text: texte::bestelle(w, gast, tag - welt.tag().min(tag)),
+        warum: warenbild(w),
+        was: ("gesicht", texte::gastbild(gast).into()),
+        art: None,
+        tu: Wunsch::Tu(Befehl::Bestelle(w, menge)),
+        eilt: false,
+    })
+}
+/// Spears missing in all towers together, and the empty places counted in.
+pub fn spiesse(welt: &Welt) -> u16 {
+    let tuerme = welt.bauten.iter().filter(|b| b.art == Art::Wachturm && b.fertig());
+    let soll: u16 = tuerme.map(|b| (b.art.plan().haende as u16).saturating_sub(b.lager[Ware::Waffen])).sum();
+    soll.saturating_sub(welt.bauten.iter().filter(|b| b.art != Art::Wachturm).map(|b| b.lager[Ware::Waffen]).sum())
+}
+pub fn rat(welt: &Welt) -> Rat {
+    let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
+    let ganz = welt.haushalte.len() as u32;
+    let essen: u32 = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum();
+    let hungrig = welt.haushalte.iter().filter(|h| h.hunger > 0.).count();
+    if hungrig > 0 && essen < 2 * ganz {
+        let r = [Ware::Fisch, Ware::Brot, Ware::Kohl].into_iter().find_map(|w| abhilfe(welt, w, 12, 2));
+        if let Some(r) = r {
+            let text = if hungrig == 1 { "In einem Haus knurrt es, und es ist kein Hund. ".to_string() } else { format!("In {hungrig} Häusern knurrt es, und wir haben nur zwei Hunde. ") };
+            return Rat { text: text + &r.text, warum: ("grund", "hunger".into()), eilt: true, ..r };
+        }
+    }
+    if welt.haushalte.iter().any(|h| h.kalt > 0.3) && welt.bestand(Ware::Brennholz) < ganz {
+        if let Some(r) = abhilfe(welt, Ware::Brennholz, 0, 0) {
+            return Rat { text: format!("Es friert, und zwar drinnen. {}", r.text), warum: ("grund", "kalt".into()), eilt: true, ..r };
+        }
+    }
+    // Before the first robber comes, not after the eleventh.
+    let n = spiesse(welt);
+    if n > 0 && welt.bauten.iter().any(|b| b.art == Art::Wachturm && welt.unbewaffnet(b) > 0) {
+        if let Some(r) = abhilfe(welt, Ware::Waffen, n, 1) {
+            return Rat { text: format!("Auf dem Turm stehen Leute mit leeren Händen. Einer übt mit dem Besen. {}", r.text), eilt: true, ..r };
+        }
+    }
+    let neu = REIHE[welt.offen.min(REIHE.len() - 1)];
+    if !da(neu) && !neu.reihe() {
+        return neubau(texte::grundlage(welt, neu), false);
+    }
+    // A site that waits for something nobody brings.
+    for b in welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss && !b.art.reihe()) {
+        if let Lage::WartetBau(w) = welt.lage(b.id)
+            && welt.baustoff_fehlt(b)
+            && let Some(r) = abhilfe(welt, w, b.fehlt(w), 2)
+        {
+            return Rat { text: format!("{}: {} ist aus. {}", b.art.name(), w.name(), r.text), ..r };
+        }
+    }
+    if let Some(t) = texte::baustelle(welt, None) {
+        let b = welt.bauten.iter().find(|b| !b.fertig() && !b.abriss && !b.art.reihe());
+        let was = b.map_or(("knopf", "bauen".into()), |b| hausbild(b.art));
+        let warum = match b.map(|b| welt.lage(b.id)) {
+            Some(Lage::WartetBau(w)) => warenbild(w),
+            _ => ("lage", "bau".into()),
+        };
+        return Rat { text: t, warum, was, art: None, tu: b.map_or(Wunsch::Rat, |b| Wunsch::Wahl(Wahl::Bau(b.id))), eilt: false };
+    }
+    if welt.werkzeugnot() > 0 && welt.geschichte.gemacht[Ware::Werkzeug as usize] > 0 {
+        if let Some(r) = abhilfe(welt, Ware::Werkzeug, welt.werkzeugnot().min(6) as u16, 2) {
+            return Rat { text: format!("Die Säge hat noch drei Zähne. Ich auch bald. {}", r.text), ..r };
+        }
+    }
+    use Art::*;
+    let wichtig =
+        [Holzfaeller, Saege, Uferhaus, Fischer, Berghuette, Steinbruch, Bauernhof, Acker, Muehle, Backstube, Handwerkerhaus, Schmiede, Marktplatz, Taverne, Wachturm, Karrenschuppen];
+    if let Some(a) = wichtig.into_iter().find(|&a| welt.erlaubt(a) && !da(a)) {
+        return neubau(texte::grundlage(welt, a), false);
+    }
+    if let Some(b) = welt.bitten.iter().find(|b| b.stand == Stand::Offen) {
+        return Rat {
+            text: format!("{} steht am Tor und tritt von einem Bein aufs andere. Klick auf die Burg.", b.name),
+            warum: crate::tafel::anliegen(b.was),
+            was: ("knopf", "wunsch".into()),
+            art: None,
+            tu: Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)),
+            eilt: false,
+        };
+    }
+    if welt.haushalte.iter().any(|h| h.haus.is_none()) && welt.erlaubt(Wohnhaus) {
+        return Rat { text: "In der Halle schlafen immer noch welche. Einer davon redet dabei. Bau ein Haus!".into(), ..neubau(Wohnhaus, false) };
+    }
+    if let Some(b) = welt.bauten.iter().find(|b| matches!(welt.lage(b.id), Lage::KeineHand)) {
+        return Rat {
+            text: format!("{}: Da arbeitet keiner. Ich hab gerufen, es kam nur mein Echo.", b.art.name()),
+            warum: hausbild(b.art),
+            was: ("lage", "keinehand".into()),
+            art: None,
+            tu: Wunsch::Wahl(Wahl::Bau(b.id)),
+            eilt: false,
+        };
+    }
+    let fehlt = welt.bedingungen().into_iter().find(|b| b.ist < b.soll);
+    let rang = |r: regeln::wunsch::Rang| ("rang", schluessel(r.name()));
+    let leute = Wunsch::Blatt(Some(Blatt::Leute));
+    let (text, warum, was, art, tu) = match (welt.naechster_rang(), fehlt) {
+        (Some(r), Some(b)) => match b.was {
+            "leute" => (
+                format!("Für „{}“ brauchen wir {} Leute. Wir sind {}. Ich hab die Hühner mal nicht mitgezählt.", r.name(), b.soll, b.ist),
+                rang(r),
+                hausbild(Wohnhaus),
+                Some(Wohnhaus),
+                baue(Wohnhaus),
+            ),
+            "winter" => ("Wenn alle den Winter satt und warm überstehen, sprechen wir uns wieder. Leg Holz und Fisch zurück.".into(), rang(r), ("zeit", "winter".into()), None, Wunsch::Blatt(Some(Blatt::Regal))),
+            "froh" => {
+                // Straight to the family that sulks most.
+                let h = welt.haushalte.iter().filter(|h| h.haus.is_some()).min_by(|a, b| a.laune.total_cmp(&b.laune));
+                let tu = h.and_then(|h| h.haus).map_or(leute, |b| Wunsch::Wahl(Wahl::Bau(b)));
+                (h.map_or("Die Leute maulen.".to_string(), |h| format!("Bei {} hängt der Haussegen schief. Er hing noch nie gerade, aber jetzt fällt er.", h.name)), rang(r), ("grund", "groll".into()), None, tu)
+            }
+            _ => ("Fast geschafft. Ich hab schon mal gefegt.".into(), rang(r), ("lage", "wartet".into()), None, leute),
+        },
+        (Some(r), None) => (format!("Heute Abend sind wir „{}“. Ich hab mir ein frisches Hemd angezogen.", r.name()), rang(r), ("grund", "fest".into()), None, Wunsch::Rat),
+        _ => ("Alles läuft. Das macht mich nervös.".into(), ("rang", schluessel(welt.rang.name())), ("lage", "genug".into()), None, Wunsch::Rat),
+    };
+    Rat { text, warum, was, art, tu, eilt: false }
+}
+/// The wish at the gate and the first step towards it.
+pub fn fuer_anliegen(welt: &Welt, a: Anliegen) -> Option<Rat> {
+    let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
+    match a {
+        Anliegen::Dach => welt.erlaubt(Art::Wohnhaus).then(|| neubau(Art::Wohnhaus, false)),
+        Anliegen::Holz => abhilfe(welt, Ware::Brennholz, 0, 0),
+        Anliegen::Essen => [Ware::Fisch, Ware::Brot, Ware::Kohl].into_iter().find_map(|w| abhilfe(welt, w, 12, 1)),
+        Anliegen::Speise(w) => abhilfe(welt, w, 4, 2),
+        Anliegen::Bier => (welt.erlaubt(Art::Taverne) && !da(Art::Taverne)).then(|| neubau(Art::Taverne, false)).or_else(|| abhilfe(welt, Ware::Bier, 0, 2)),
+        Anliegen::Tuch => abhilfe(welt, Ware::Tuch, 2, 0),
+        Anliegen::Werkzeug => abhilfe(welt, Ware::Werkzeug, 2, 2),
+        Anliegen::Wache => (welt.erlaubt(Art::Wachturm) && !da(Art::Wachturm)).then(|| neubau(Art::Wachturm, false)),
+        Anliegen::Weg => welt.erlaubt(Art::Weg).then(|| neubau(Art::Weg, false)),
+        Anliegen::Fest if welt.bestand(Ware::Wein) > 0 => {
+            Some(Rat { text: String::new(), warum: warenbild(Ware::Wein), was: ("knopf", "fest".into()), art: None, tu: Wunsch::Tu(Befehl::Fest), eilt: false })
+        }
+        Anliegen::Fest => abhilfe(welt, Ware::Wein, 1, 0),
+    }
+}
