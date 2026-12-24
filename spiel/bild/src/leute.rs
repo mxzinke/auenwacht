@@ -1484,7 +1484,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
 
 fn nachtlaterne() -> Gd<OmniLight3D> {
     let mut o = OmniLight3D::new_alloc();
-    o.set_color(Color::from_rgb(1., 0.58, 0.19));
+    o.set_color(Color::from_rgb(1., 0.75, 0.43));
     o.set_param(light_3d::Param::RANGE, 7.);
     // Below the glass and with a soft fall, or the hand and the face burn out white.
     o.set_position(Vector3::DOWN * 0.45);
