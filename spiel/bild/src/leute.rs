@@ -108,6 +108,7 @@ pub struct Leute {
     buch: Buch,
     figuren: HashMap<u32, Figur>,
     pub schlaege: Vec<Schlag>,
+    umrissen: Option<(u32, String)>,
 }
 /// One figure each of man, woman and child, with only its own movements.
 fn vorlagen() -> HashMap<&'static str, Gd<Node3D>> {
@@ -258,7 +259,7 @@ impl Leute {
         eltern.add_child(&wurzel);
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
         let buch: Buch = serde_json::from_str(&text).unwrap_or_default();
-        Self { wurzel, vorlagen: vorlagen(), buch, figuren: HashMap::new(), schlaege: vec![] }
+        Self { wurzel, vorlagen: vorlagen(), buch, figuren: HashMap::new(), schlaege: vec![], umrissen: None }
     }
     fn figur(&mut self, m: &Mensch, tracht: &str) -> Option<Figur> {
         let art = sorte(m);
@@ -375,6 +376,24 @@ impl Leute {
                 }
             }
         }
+    }
+    /// Marks the one who is chosen: hidden behind a house one still sees the rim.
+    pub fn umreisse(&mut self, id: Option<u32>) {
+        let tracht = id.and_then(|i| self.figuren.get(&i)).map(|f| f.tracht.clone());
+        let neu = id.zip(tracht);
+        if neu == self.umrissen {
+            return;
+        }
+        let stoff = lade::<Material>("res://shader/umriss.tres");
+        for (id, an) in [(self.umrissen.take().map(|u| u.0), false), (neu.as_ref().map(|n| n.0), true)] {
+            let Some(f) = id.and_then(|i| self.figuren.get(&i)) else { continue };
+            for k in f.knoten.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
+                if let Ok(mut k) = k.try_cast::<MeshInstance3D>() {
+                    k.set_material_overlay(stoff.as_ref().filter(|_| an));
+                }
+            }
+        }
+        self.umrissen = neu;
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, anteil: f32, nacht: f32, tempo: f32, dt: f32, blut: bool) {
         self.schlaege.clear();

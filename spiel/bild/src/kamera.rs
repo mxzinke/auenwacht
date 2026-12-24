@@ -44,6 +44,20 @@ impl Kamera {
     pub fn springe(&mut self, x: f32, z: f32) {
         (self.soll.x, self.soll.z) = (x, z);
     }
+    /// To a person: turns as far as it takes until no roof stands before them.
+    pub fn suche(&mut self, welt: &Welt, o: Ort, dach: impl Fn(Ort) -> f32) {
+        self.springe(o[0], o[1]);
+        let y = welt.land.y(o).max(0.) + 1.1;
+        let frei = |w: f32| {
+            let b = self.soll;
+            let (r, h) = (b.neig.cos(), b.neig.sin());
+            (2..(b.weit * 1.6) as i32).map(|k| k as f32 * 0.6).all(|t| dach([o[0] + w.sin() * r * t, o[1] + w.cos() * r * t]) < y + h * t)
+        };
+        let wege = [0., 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, 3.1];
+        if let Some(d) = wege.into_iter().find(|d| frei(self.soll.dreh + d)) {
+            self.soll.dreh += d;
+        }
+    }
     /// Back to the castle gate, the way the village began.
     pub fn heim(&mut self, tor: Ort) {
         self.springe(tor[0], tor[1] + 24.);

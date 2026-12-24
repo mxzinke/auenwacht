@@ -97,7 +97,24 @@ impl Ton {
                 Some((n, k, 0.))
             })
             .collect();
-        Self { buch, dateien, stimmen, knoepfe, knopf_rest: 0., betten, musik, stueck: "", musikpause: 6., laut: 0.8, musik_laut: 0.5, los: 7, naechster_ruf: 5., stunde: -1, hofklang: 1., raeuber: 0 }
+        Self {
+            buch,
+            dateien,
+            stimmen,
+            knoepfe,
+            knopf_rest: 0.,
+            betten,
+            musik,
+            stueck: "",
+            musikpause: 6.,
+            laut: 0.8,
+            musik_laut: 0.5,
+            los: 7,
+            naechster_ruf: 5.,
+            stunde: -1,
+            hofklang: 1.,
+            raeuber: 0,
+        }
     }
     fn zufall(&mut self) -> f32 {
         self.los = self.los.wrapping_mul(1664525).wrapping_add(1013904223);
@@ -300,7 +317,11 @@ impl Ton {
             }
         }
         // Robbers in the valley: the horn from the tower.
-        let r = welt.leute.iter().filter(|m| matches!(m.rolle, regeln::leute::Rolle::Raeuber(_)) && m.tot.is_none() && !welt.ist_dieb(m) && regeln::abstand(m.ort, regeln::hof::PLATZ) < 70.).count();
+        let r = welt
+            .leute
+            .iter()
+            .filter(|m| matches!(m.rolle, regeln::leute::Rolle::Raeuber(_)) && m.tot.is_none() && !welt.ist_dieb(m) && regeln::abstand(m.ort, regeln::hof::PLATZ) < 70.)
+            .count();
         if r > 0 && self.raeuber == 0 {
             if let Some(t) = welt.bauten.iter().find(|b| b.art == Art::Wachturm && b.fertig()) {
                 self.bei("horn", Vector3::new(t.ort[0], 9., t.ort[1]), 1.);

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://6hft23mb4y8w"
-path="res://.godot/imported/haendlerin.png-8e146c91c747667cca3238982866fc6e.ctex"
+uid="uid://xjbc85rys8mk"
+path="res://.godot/imported/fremd_bote.png-30b5b7e94698c28fe03ae9b1f707196f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tafel/gesicht/haendlerin.png"
-dest_files=["res://.godot/imported/haendlerin.png-8e146c91c747667cca3238982866fc6e.ctex"]
+source_file="res://tafel/gesicht/fremd_bote.png"
+dest_files=["res://.godot/imported/fremd_bote.png-30b5b7e94698c28fe03ae9b1f707196f.ctex"]
 
 [params]
 

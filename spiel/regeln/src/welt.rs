@@ -200,6 +200,9 @@ pub struct Welt {
     /// The first hours come one thing at a time.
     pub gefuehrt: bool,
     pub geschichte: Geschichte,
+    /// Who asks for the newest trade at the gate, and will work there.
+    #[serde(default)]
+    pub meister: Option<crate::wunsch::Meister>,
     /// The site the player wants first.
     pub zuerst: Option<u32>,
     pub(crate) naechste: u32,
@@ -403,6 +406,7 @@ impl Welt {
             buch: Buch::default(),
             gefuehrt: true,
             geschichte: Geschichte::default(),
+            meister: None,
             zuerst: None,
             naechste: 0,
             karte: Karte::default(),
@@ -425,6 +429,7 @@ impl Welt {
             let haus = w.bauten.get(k + 2).filter(|b| b.art == Wohnhaus).map(|b| b.id);
             w.familie(n, haus, None);
         }
+        w.meister = w.meister_fuer(crate::wunsch::REIHE[1]);
         let start = [(Stamm, 20), (Brennholz, 14), (Bretter, 12), (Fisch, 6), (Kohl, 34)];
         for (ware, n) in start {
             w.bau_mut(lager).unwrap().lager[ware] = n;
@@ -582,7 +587,19 @@ impl Welt {
     }
     pub fn melde(&mut self, was: Was, ort: Ort) {
         self.gemeldet += 1;
-        if matches!(was, Was::Neu(_) | Was::Bitte(_) | Was::Haendler(_) | Was::Raeuber(_) | Was::Schleicher | Was::Rang(_) | Was::Vorfall(..) | Was::Ausgang(..) | Was::Koffer(_) | Was::Schuerfer(..)) {
+        if matches!(
+            was,
+            Was::Neu(_)
+                | Was::Bitte(_)
+                | Was::Haendler(_)
+                | Was::Raeuber(_)
+                | Was::Schleicher
+                | Was::Rang(_)
+                | Was::Vorfall(..)
+                | Was::Ausgang(..)
+                | Was::Koffer(_)
+                | Was::Schuerfer(..)
+        ) {
             self.anlass();
         }
         self.meldungen.push_back(Meldung { zeit: self.zeit, was, ort });

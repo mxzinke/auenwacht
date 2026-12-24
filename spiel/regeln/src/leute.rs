@@ -497,7 +497,16 @@ impl Welt {
         if m.schlaf {
             v = 0.6;
         }
-        Self::haltung(m, if m.schlaf { Haltung::Schlafwandeln } else if rennt { Haltung::Rennen } else { Haltung::Gehen });
+        Self::haltung(
+            m,
+            if m.schlaf {
+                Haltung::Schlafwandeln
+            } else if rennt {
+                Haltung::Rennen
+            } else {
+                Haltung::Gehen
+            },
+        );
         m.tempo = v;
         let d = abstand(m.ort, z);
         let schritt = v * dt;
@@ -559,6 +568,7 @@ impl Welt {
                 }
                 if fertig {
                     self.melde(crate::welt::Was::Fertig(art), tuer);
+                    self.meister_einsetzen(id, art);
                     self.hof_geaendert();
                     self.stuempfe_weg();
                     if art.burgteil() {

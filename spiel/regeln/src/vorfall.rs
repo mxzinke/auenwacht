@@ -333,13 +333,15 @@ impl Welt {
                 v.name = self.wer(kind)?.name.clone();
                 v.zweiter = Some(kind);
                 // Far enough to be lost, near enough to be found.
-                let ort = (0..30).find_map(|_| {
+                let ort = (0..160).find_map(|_| {
                     let (w, r) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(34., 62.));
                     let o = [heim[0] + r * w.sin(), heim[1] + r * w.cos()];
-                    let wald = self.land.baeume.iter().filter(|b| b.reif() && abstand(b.ort, o) < 9.).count();
+                    let wald = self.land.baeume.iter().filter(|b| b.reif() && abstand(b.ort, o) < 13.).count();
+                    // A small clearing: one shall see the child once one is there.
+                    let licht = self.land.baeume.iter().all(|b| abstand(b.ort, o) > 2.6);
                     let leer = self.bauten.iter().all(|b| abstand(b.ort, o) > 16.);
                     let innen = o[0].abs() < 105. && o[1].abs() < 105. && self.karte.frei(o) && !self.land.nass(o);
-                    (innen && leer && wald > 2 && self.karte.suche(heim, o).is_some()).then_some(o)
+                    (innen && leer && licht && wald > 2 && self.karte.suche(heim, o).is_some()).then_some(o)
                 })?;
                 v.ort = ort;
                 self.rufe(kind, vec![Tun::Geh(ort)]).then_some(v)
@@ -525,7 +527,13 @@ impl Welt {
                 laeuft(self, 2.);
                 let neben = self.daneben_stehen(v.ort);
                 let wer = self.helfer(v.ort, &[v.mensch]).first().copied();
-                let plan = vec![Tun::Geh(neben), Tun::Schau(v.ort), Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Tat(v.id)), Tun::Tu(Haltung::Lachen, 1.84, Wirkung::Nichts), Tun::Tu(Haltung::Lachen, 1.84, Wirkung::Nichts)];
+                let plan = vec![
+                    Tun::Geh(neben),
+                    Tun::Schau(v.ort),
+                    Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Tat(v.id)),
+                    Tun::Tu(Haltung::Lachen, 1.84, Wirkung::Nichts),
+                    Tun::Tu(Haltung::Lachen, 1.84, Wirkung::Nichts),
+                ];
                 if let Some(id) = wer.filter(|&id| self.rufe(id, plan)) {
                     // Two buckets are better than one.
                     if let Some(m) = self.leute.iter_mut().find(|m| m.id == id) {
@@ -731,6 +739,9 @@ impl Welt {
     /// True if the story decides what this one does next.
     pub(crate) fn vorfall_plan(&mut self, m: &mut Mensch, p: &mut VecDeque<Tun>) -> bool {
         m.schlaf = false;
+        if self.meister_plan(m, p) {
+            return true;
+        }
         let Some(v) = self.vorfall.as_ref().filter(|v| v.mensch == m.id || v.zweiter == Some(m.id)).cloned() else { return false };
         let erster = v.mensch == m.id;
         let tu = |h, t| Tun::Tu(h, t, Wirkung::Nichts);

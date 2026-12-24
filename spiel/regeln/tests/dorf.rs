@@ -418,10 +418,12 @@ fn die_letzte_last_kommt_nur_einmal() {
     w.schritt();
     assert_eq!(w.adern[0].menge, 0);
     assert_eq!(w.bau(id).unwrap().lager[Ware::Eisen], 0);
-    assert_eq!(w.leute.iter().filter(|m|m.traegt==Some((Ware::Eisen,1))).count(),1);
+    assert_eq!(w.leute.iter().filter(|m| m.traegt == Some((Ware::Eisen, 1))).count(), 1);
     for _ in 0..100 {
         w.schritt();
-        if w.bau(id).unwrap().lager[Ware::Eisen]>0 {break}
+        if w.bau(id).unwrap().lager[Ware::Eisen] > 0 {
+            break;
+        }
     }
     assert_eq!(w.bau(id).unwrap().lager[Ware::Eisen], 1);
     assert_eq!(w.bau(id).unwrap().betrieb, bauen::Betrieb::Steht);

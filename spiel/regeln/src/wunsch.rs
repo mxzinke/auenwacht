@@ -92,6 +92,13 @@ pub struct Bitte {
     pub stand: Stand,
     pub bis: f64,
 }
+/// Every new trade comes with somebody who wants it, and gets the work when it stands.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Meister {
+    pub mensch: u32,
+    pub art: Art,
+    pub bis: f64,
+}
 /// What the next rank asks for, and how far the village is: 0..1 each.
 pub struct Bedingung {
     pub was: &'static str,
@@ -197,7 +204,46 @@ impl Welt {
         self.offen += 1;
         self.geschichte.gewerk_seit = self.zeit;
         let ort = self.bauten[0].tuer();
-        self.melde(Was::Neu(REIHE[self.offen]), ort);
+        let art = REIHE[self.offen];
+        self.meister = self.meister_fuer(art);
+        self.melde(Was::Neu(art), ort);
+    }
+    pub(crate) fn meister_fuer(&self, art: Art) -> Option<Meister> {
+        self.dorf()
+            .filter(|m| m.tauglich() && !m.krank && !self.ist_wache(m) && !self.bitten.iter().any(|b| b.mensch == m.id && b.stand == Stand::Offen))
+            .filter(|m| self.vorfall.as_ref().is_none_or(|v| v.mensch != m.id && v.zweiter != Some(m.id)))
+            // Those without a trade have the better reason.
+            .min_by_key(|m| (m.arbeit.is_some(), m.fest, m.id.wrapping_mul(2654435761) ^ self.offen as u32 * 7919))
+            .map(|m| Meister { mensch: m.id, art, bis: self.zeit + 0.6 * TAG as f64 })
+    }
+    /// The one at the gate, as long as nobody has begun to build.
+    pub fn meister_wartet(&self) -> Option<&Meister> {
+        self.meister.as_ref().filter(|x| self.zeit < x.bis && !self.bauten.iter().any(|b| b.art == x.art) && self.wer(x.mensch).is_some_and(|m| m.tauglich()))
+    }
+    pub(crate) fn meister_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
+        if !(6.5..19.).contains(&self.stunde()) || self.meister_wartet().is_none_or(|x| x.mensch != m.id) || m.traegt.is_some() || m.krank {
+            return false;
+        }
+        let b = &self.bauten[0];
+        let l = b.art.plan().mass[1] / 2.;
+        let ort = b.welt([3.6, l + 2.6]);
+        if abstand(m.ort, ort) > 0.6 {
+            p.push_back(Tun::Geh(ort));
+        }
+        p.push_back(Tun::Schau(b.welt([1., l + 9.])));
+        p.push_back(Tun::Tu(if self.zufall.zahl() < 0.35 { Haltung::Winken } else { Haltung::Stehen }, 6., Wirkung::Nichts));
+        true
+    }
+    /// The house stands: whoever asked for it takes the first place in it.
+    pub(crate) fn meister_einsetzen(&mut self, id: u32, art: Art) {
+        let Some(x) = self.meister.take_if(|x| x.art == art) else { return };
+        if art.plan().haende == 0 || self.haende(id) >= art.plan().haende as usize {
+            return;
+        }
+        // Who builds right now is out of the list; the usual round fills the place then.
+        if let Some(m) = self.leute.iter_mut().find(|m| m.id == x.mensch && m.tauglich() && !m.fest) {
+            m.arbeit = Some(id);
+        }
     }
     /// Everything a household could come to the gate for, and how much it weighs.
     fn klagen(&self, h: &Haushalt, kopf: usize) -> Vec<(f32, Anliegen)> {
