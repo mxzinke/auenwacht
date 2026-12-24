@@ -8,6 +8,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
 from anliegen import ABSTAND
+from arbeit import KLOTZ, MEISSEL, NACHLEGEN
 from bau import DACH, HOLM, LEITER, NORMAL
 from folgen import Folge
 from geraete import LOECHER, ausruestung
@@ -382,8 +383,8 @@ def pruefen(pfad, infos, figuren, griff=None):
                     )
                 else:
                     treffer[name] = (ort[k], rot[k, :, 1])
-            if tat in ("fegen", "stoss"):
-                laenge_griff = 0.233 if tat == "fegen" else 0.284
+            if tat in ("fegen", "ruehren", "stoss"):
+                laenge_griff = 0.284 if tat == "stoss" else 0.233
                 delta = p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ziel
                 hand = max(hand, laenge(delta - laenge_griff * rot[:, :, 1]).max())
             if tat == "schmieden":
@@ -403,10 +404,27 @@ def pruefen(pfad, infos, figuren, griff=None):
             if tat == "saegen":
                 druck = p[:, 10] + r[:, 10] @ griff(f, 10)[0]
                 hand = max(hand, laenge(druck - druck[0]).max())
+            if tat == "haemmern":
+                # The mallet meets the head of the chisel, the chisel stays in its hole.
+                eisen = p[:, 10] + r[:, 10] @ griff(f, 10)[0]
+                bahn = ort + rot @ [0, 0.24, 0.0925]
+                assert laenge((eisen - MEISSEL)[:, [0, 2]]).max() < 0.003 and np.ptp(eisen[:, 1]) < 0.025
+                for zeitpunkt in c["treffer"]:
+                    k = np.searchsorted(t, zeitpunkt)
+                    assert laenge(bahn[k] - eisen[k] - [0, 0.098, 0]) < 0.004, name
+            if tat == "hacken":
+                # The left hand has the log from the pile to the block.
+                k = (t > NACHLEGEN[2]) & (t < NACHLEGEN[3])
+                scheit = p[k, 38] + [0.035, 0.232, -0.02]
+                assert laenge(p[k, 10] + r[k, 10] @ griff(f, 10)[0] - scheit).max() < 0.015, name
+                assert laenge(p[t < 1.3, 38] - KLOTZ).max() < 0.002
             if c["geraet"] in ("axt", "spaten", "korb", "brennholz"):
                 delta = p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ort
                 if c["geraet"] in ("axt", "spaten"):
                     achse = rot[:, :, 1]
+                    if tat == "hacken":
+                        k = (t <= NACHLEGEN[0]) | (t >= NACHLEGEN[5])
+                        delta, achse = delta[k], achse[k]
                     abstand = np.sum(achse * delta, axis=1)
                     assert abstand.min() > 0.075 and abstand.max() < 0.65, name
                     delta -= achse * abstand[:, None]

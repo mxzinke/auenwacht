@@ -350,7 +350,7 @@ impl Welt {
             p.push_back(Tun::Tu(was, 9., Wirkung::Nichts));
         } else if crate::abstand(m.ort, platz) < 0.5 {
             self.staende[i].da = true;
-            p.push_back(Tun::Tu(Haltung::Haemmern, 9., Wirkung::Nichts));
+            p.push_back(Tun::Tu(Haltung::Verkaufen, 9., Wirkung::Nichts));
         }
         true
     }
@@ -503,7 +503,7 @@ impl Welt {
             if !self.haendler[i].geschlafen {
                 self.melde(Was::Haendler(m.name.clone()), m.ort);
             }
-            p.push_back(Tun::Tu(Haltung::Haemmern, 9., Wirkung::Nichts));
+            p.push_back(Tun::Tu(Haltung::Verkaufen, 9., Wirkung::Nichts));
             return p;
         }
         let was = [Haltung::Reden, Haltung::Verkaufen, Haltung::Verkaufen, Haltung::Rufen][self.zufall.unter(4)];

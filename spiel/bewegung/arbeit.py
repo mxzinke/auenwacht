@@ -4,7 +4,7 @@ from math import cos, pi, sin, sqrt, tau
 
 import numpy as np
 
-from gelenke import E, griff, kurve, norm, rx, ry, rz, weich
+from gelenke import E, einheit, griff, kurve, norm, rx, ry, rz, weich
 from geraete import X, Y, Z
 
 ARBEIT = {
@@ -12,8 +12,17 @@ ARBEIT = {
     "scheren": (3.47, 0, "schere", "rechts", [0.27, 0.55, 0.83, 1.11, 1.42, 2.0, 2.28, 2.56, 2.84, 3.15]),
     "schoepfen": (3.83, 0, "eimer", "rechts", [1.39, 3.15]),
     "pflastern": (3.6, 0, "hammer", "rechts", [1.15, 1.6, 2.05, 2.6]),
+    "haemmern": (2.2, 0, "kluepfel", "rechts", [0.49, 1.16, 1.98]),
+    "hacken": (4.7, 0, "axt", "rechts", [1.32]),
+    "ruehren": (2.9, 0, "maischholz", "arme"),
+    "salzen": (2.7, 0),
 }
 HAMMER = -0.6
+# The left hand is off the axe: down to the next log, onto the block with it, back to the handle.
+NACHLEGEN = 1.72, 2.12, 2.62, 3.32, 3.56, 4.16
+KLOTZ = np.array([0.0, 0.601, 1.055])
+STAPEL = np.array([0.42, 0.25, 0.7])
+MEISSEL = np.array([0.07, 0.99, 0.62])
 
 
 def kniefuss(f, b, hip):
@@ -79,6 +88,90 @@ def arbeit(f, name, t, u, m, hand):
         )
         f.oeffnen = 0.21 + 0.193 * k
         f.flocke = flocke
+    elif name == "haemmern":
+        # A mortise in the beam on the trestles: the left hand holds the chisel, the mallet comes from above.
+        treffer = ARBEIT[name][4]
+        dt = min(((t - h + 1.1) % 2.2 - 1.1 for h in treffer), key=abs)
+        hoch = 0.86 + 0.14 * cos(a - 0.5)
+        hub = kurve(dt, (-0.3, hoch), (-0.09, 0.8), (0, 0), (0.05, 0.17), (0.1, 0.13), (0.3, hoch))
+        f.stand = (0.158, 0.07)
+        f.becken = (-0.02, 0.872 - 0.012 * (1 - hub), 0.02 + 0.016 * (1 - hub) + 0.55 * (1 - m))
+        f.rumpf = (0.03 * (1 - hub), 0.012 * sin(a), 0.36 + 0.07 * (1 - hub), -0.1 + 0.13 * (1 - hub), 0)
+        f.kopf = (0.04 + 0.03 * sin(a), 0.62 + 0.05 * (1 - hub))
+        tief = sum(weich((t - h) / 0.04) for h in treffer) * 0.007 - 0.021 * weich((t - 2.06) / 0.14)
+        eisen = MEISSEL - tief * Y
+        hand(1, *(eisen / m), rz(0.05 * sin(a)))
+        r = ry(0.5) @ rx(pi / 2 - 1.12 * hub)
+        kopf = eisen + 0.098 * Y + hub * np.array([-0.05, 0.27, -0.09])
+        hand(-1, *((kopf - r @ np.array([0, 0.24, 0.0925])) / m), r)
+    elif name == "hacken":
+        ab, unten, greift, oben, los, an = NACHLEGEN
+        frei = weich((t - ab) / 0.4) * (1 - weich((t - los) / (an - los)))
+        schlag = kurve(
+            t, (0, 0.33), (1.02, 0.03), (1.2, 0.34), (1.32, 1), (1.4, 0.916), (1.46, 0.939), (1.7, 0.72), (ab + 0.5, 0.33), (4.7, 0.33)
+        )
+        bueck = weich((t - ab) / (unten - ab)) * (1 - weich((t - greift) / (oben - greift)))
+        legt = weich((t - greift) / (oben - greift)) * (1 - weich((t - los) / (an - los)))
+        f.frei = frei
+        f.stand = (0.19, 0.12)
+        f.becken = (-0.03 + 0.06 * schlag + 0.05 * bueck, 0.894 - 0.078 * schlag - 0.27 * bueck - 0.06 * legt, 0.09 * schlag - 0.05 + 0.06 * bueck + 0.19 * legt + 1.15 * (1 - m) * (bueck + legt))
+        f.rumpf = (
+            0.07 * (schlag - 0.4),
+            0.03 * bueck,
+            -0.066 + 0.598 * schlag + 1.0 * bueck + 0.86 * legt,
+            -0.18 + 0.19 * schlag + 0.1 * bueck - 0.3 * legt,
+            0,
+        )
+        f.kopf = (-0.1 + 0.42 * bueck, 0.31 + 0.22 * schlag + 0.6 * bueck + 0.62 * legt)
+        r = ry(-0.266 * (1 - schlag)) @ rx(-0.52 + 2.18 * schlag)
+        axt = np.array(
+            [
+                -0.124 + 0.109 * schlag,
+                1.635 * (1 - schlag) + 0.931 / m * schlag,
+                0.277 * (1 - schlag) + 0.395 / m * schlag,
+            ]
+        )
+        stiel = axt + (r @ Y) * (0.192 - 0.027 * schlag)
+        # Meanwhile the axe leans at the right shoulder.
+        ruht = np.array([-0.37, 1.1 - 0.5 * bueck - 0.22 * legt, 0.27 + 0.26 * bueck + 0.31 * legt])
+        dreh, kipp = -0.266 * (1 - schlag), -0.52 + 2.18 * schlag
+        r = ry(dreh + (-0.18 - dreh) * frei) @ rx(kipp + (0.2 + 0.6 * bueck + 0.8 * legt - kipp) * frei) @ rz(0.18 * frei)
+        hand(-1, *(axt * (1 - frei) + ruht * frei + np.array([-0.08, -0.05, 0.13]) * sin(pi * frei)), r)
+        q = weich((t - greift) / (oben - greift))
+        f.scheit = STAPEL * (1 - q) + KLOTZ * q + 0.26 * sin(pi * q) * Y
+        griffort = (f.scheit + np.array([0.035, 0.232, -0.02])) / m
+        if t > los or t < unten:
+            griffort = griffort + 0.09 * Y * weich(abs(t - (los if t > los else unten)) / 0.16)
+        links = stiel * (1 - frei) + griffort * frei
+        links = links + np.array([0.13, 0.05, 0.05]) * sin(pi * frei) * (t < 3)
+        hand(1, *links, r)
+    elif name == "ruehren":
+        # The paddle goes round through the mash, the arms lead it and the back follows.
+        blatt = np.array([0.16 * cos(a), 0.17, 0.75 + 0.15 * sin(a)])
+        oben = np.array([-0.05 + 0.11 * cos(a + 0.35), 1.02, 0.5 + 0.1 * sin(a + 0.35)])
+        achse = einheit(oben - blatt)
+        quer = einheit(np.cross(achse, Z))
+        r = np.column_stack((quer, achse, np.cross(quer, achse)))
+        ort = blatt + 0.88 * achse
+        f.stand = (0.17, 0.1)
+        f.becken = (0.05 * cos(a + 0.2), 0.872 + 0.01 * sin(2 * a), 0.03 + 0.05 * sin(a + 0.2))
+        f.rumpf = (0.05 * cos(a), 0.05 * cos(a), 0.3 + 0.1 * sin(a + 0.2), 0.16 * cos(a + 0.5), 0.02 * cos(a))
+        f.kopf = (0.08 * cos(a), 0.6 + 0.05 * sin(a))
+        hand(-1, *(ort / m), r)
+        hand(1, *((ort + 0.233 * achse) / m), r)
+    elif name == "salzen":
+        # A pinch from the bowl, a throw over the fish, the left hand turns it.
+        holt = kurve(u, (0, 1), (0.1, 1), (0.36, 0), (0.7, 0), (0.92, 1), (1, 1))
+        streut = weich((u - 0.34) / 0.05) * (1 - weich((u - 0.66) / 0.06))
+        dreht = weich((u - 0.72) / 0.12) * (1 - weich((u - 0.9) / 0.09))
+        f.stand = (0.15, 0.05)
+        f.becken = (-0.02 * holt + 0.01 * sin(a), 0.89, 0.03)
+        f.rumpf = (0.02 * sin(a), 0.02 * sin(a), 0.3 + 0.05 * holt, -0.1 * holt + 0.05 * dreht, 0)
+        f.kopf = (-0.14 * holt, 0.62 + 0.04 * sin(2 * a))
+        reibt = 0.012 * sin(14 * a) * streut
+        hand(-1, -0.27 * holt - 0.03 * (1 - holt) + reibt, (0.885 * holt + 1.03 * (1 - holt)) / m, (0.5 * holt + 0.535 * (1 - holt) + reibt) / m)
+        hand(1, 0.17 + 0.02 * dreht, (0.868 + 0.02 * dreht) / m, 0.5 / m)
+        f.dreht = dreht
     elif name == "pflastern":
         # Lay a flagstone with the left hand, knock it flush, reach for the next one.
         f.stand = (0.172, 0.0)
@@ -141,5 +234,9 @@ def anbau(b, clip, f, name, t, u):
         b.r[34] = r @ rz(f.oeffnen)
         b.p[38] = punkt(10) - 0.084 * Y + 0.034 * Z
         b.r[38] = rz(-0.297 * f.flocke)
+    if name == "hacken":
+        b.scheit = f.scheit
+    if name == "salzen":
+        b.dreht = f.dreht
     if name == "pflastern":
         b.p[38], b.r[38], b.groesse[38] = f.stein, f.stein_dreh, f.stein_mass

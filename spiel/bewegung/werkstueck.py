@@ -5,6 +5,7 @@ from math import sin, tau
 import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
+from arbeit import KLOTZ, NACHLEGEN
 from gelenke import E, griff, rx, ry, rz, weich
 from geraete import X, Y
 
@@ -15,6 +16,7 @@ TEILE = {
     "graben": ("erde",),
     "hacken": ("scheit_links", "scheit_rechts"),
     "schmieden": ("glut",),
+    "salzen": ("fisch", "salz"),
 }
 
 
@@ -47,9 +49,10 @@ def werkstueck(f, name, clip, zeiten, bilder):
             elif teil == "garbe":
                 weg = weich((u - 0.478) / 0.188)
                 los = weich((u - 0.735) / 0.17)
-                p = hand(b, 10) + 0.17 * los * X - 0.72 * los * Y
+                p = hand(b, 10) + 0.17 * los * X - 0.62 * los * Y
                 r = rz(0.14 - 0.93 * weg - 0.62 * los) @ rx(-0.17 * weg)
-                mass = 0.002 + weich((u - 0.08) / 0.09) * (1 - weich((u - 0.863) / 0.082))
+                # The stalks are part of the field until the blade is through.
+                mass = 0.002 + weich((u - 0.44) / 0.05) * (1 - weich((u - 0.863) / 0.082))
             elif teil == "kraut":
                 v = (2 * u + 0.092) % 1
                 los = weich((v - 0.52) / 0.31)
@@ -66,19 +69,27 @@ def werkstueck(f, name, clip, zeiten, bilder):
                 mass = 0.002 + weich((u - 0.21) / 0.094) * (1 - weich((u - 0.782) / 0.087))
             elif teil == "glut":
                 p = hand(b, 10) + b.r[10] @ griff(f, 10)[1] @ [0, 0, 0.454]
+            elif teil == "fisch":
+                p = np.array([-0.05 + 0.02 * b.dreht, 0.826 + 0.03 * sin(tau / 2 * b.dreht), 0.535])
+                r = ry(0.12 - 0.1 * b.dreht) @ rx(0.5 * b.dreht)
+            elif teil == "salz":
+                fall = min(0.21, max(0.0, dauer * (u - 0.37)))
+                p = hand(bilder[round(0.37 * (len(bilder) - 1))], 17) - (0.05 + 4.6 * fall * fall) * Y
+                mass = 0.002 + weich((u - 0.37) / 0.02) * (1 - weich((u - 0.44) / 0.03))
             else:
+                # Split, tip over the rim, lie beside the block until the next log is due.
                 s = 1 - 2 * i
-                dt = min(((t - h + 1.9) % 3.8 - 1.9 for h in clip["treffer"]), key=abs)
-                weg = weich(dt / 0.32)
-                los = weich((dt - 0.49) / 0.19)
-                r = rz(-s * (1.46 + i * 0.18) * weg)
-                p = (
-                    np.array([s * 0.143, 0.601, 1.055])
-                    + s * (0.267 * weg * X - r @ (0.143 * X))
-                    + 0.033 * sin(weg * tau / 2) * Y
-                    - 0.38 * los * Y
-                )
-                mass = 0.002 + weich((dt + 0.78) / 0.16) * (1 - weich((dt - 0.54) / 0.15))
+                dt = t - clip["treffer"][0]
+                if dt < 0 or t > NACHLEGEN[1]:
+                    p = KLOTZ if dt < 0 else b.scheit
+                    mass = 1.002 if dt < 0 else 0.002 + weich((t - NACHLEGEN[1] - 0.12) / 0.16)
+                else:
+                    weg = weich(dt / 0.3)
+                    faellt = min(1.0, max(0.0, (dt - 0.2 - 0.03 * i) / 0.3)) ** 2
+                    r = rz(-s * (1.5 * weg + 1.2 * faellt))
+                    p = KLOTZ + s * ((0.105 + 0.16 * weg + 0.3 * faellt) * X - r @ (0.105 * X)) + 0.03 * sin(weg * tau / 2) * Y
+                    p = p - (0.52 - 0.02 * i) * faellt * Y
+                    mass = 1.002 - weich((t - NACHLEGEN[1] + 0.16) / 0.12)
             b.p[k] = p
             b.r[k] = r
             b.groesse[k] = mass

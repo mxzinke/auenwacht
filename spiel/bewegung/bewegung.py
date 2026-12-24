@@ -31,9 +31,7 @@ CLIPS = {
     "gehen": (1.04, 1.30),
     "rennen": (0.74, 2.52),
     "faellen": (3.4, 0, "axt", "rechts", [1.14, 2.96]),
-    "hacken": (3.8, 0, "axt", "rechts", [1.32, 3.32]),
     "saegen": (2.1, 0, "saege", "rechts", [0.48, 1.58]),
-    "haemmern": (2.2, 0, "hammer", "rechts", [0.49, 1.16, 1.98]),
     "graben": (3.2, 0, "spaten", "rechts", [0.88]),
     "angeln": (6, 0, "angel", "rechts"),
     "jaeten": (2.8, 0),
@@ -61,7 +59,7 @@ def anschluss(f, name):
         return
     if name not in KIND and f.art == "kind":
         return
-    if name in ("huepfen", "fangen") and f.art != "kind":
+    if name in ("huepfen", "fangen", "abschlagen") and f.art != "kind":
         return
     dauer, tempo, *last = CLIPS[name]
     if tempo and name not in ("kind_an_hand", "schlafwandeln", "bahre") and name not in LEITER:
@@ -71,7 +69,7 @@ def anschluss(f, name):
     treffer = last[2] if len(last) > 2 else []
     h = 10 if hand == "links" else 17
     ort, basis = griff(f, h)
-    winkel = {"faellen": -0.41, "hacken": -1.22, "graben": 2.22, "haemmern": -0.37, "angeln": -0.97}.get(
+    winkel = {"faellen": -0.41, "hacken": -1.22, "graben": 2.22, "haemmern": -1.75, "angeln": -0.97}.get(
         name, 0.0
     )
     winkel = {
@@ -80,6 +78,7 @@ def anschluss(f, name):
         "sitzen_trinken": -0.51,
         "sicheln": -1.42,
         "fegen": 0.24,
+        "ruehren": 0.24,
         "saeen": 0.55,
         "kaufen": 0.39,
         "schlag": -1.39,
@@ -149,6 +148,12 @@ def anschluss(f, name):
         clip.update(zusatz=teil("pflasterstein", "ladung"))
     if name == "saegen":
         clip.update(zusatz=teil("saegestamm", f.namen[0], [0, 0.866, 0.68]))
+    if name == "haemmern":
+        ort, basis = griff(f, 10)
+        clip.update(
+            zusatz=teil("werkbalken", f.namen[0], [0, 0, 0.62]),
+            dritter=teil("stemmeisen", "hand_l", ort) | dict(drehung=Rotation.from_matrix(basis).as_quat().tolist()),
+        )
     if name in TEILE:
         for i, geraet_teil in enumerate(TEILE[name]):
             feld = "dritter" if i or name == "schmieden" else "zusatz"
@@ -242,14 +247,13 @@ class Pose:
                 beuge, neige, nick = 0.39 + 0.07 * sin(a), 0.105, 0.59 + 0.09 * sin(a)
         if f.art == "kind":
             y -= 0.047
-        if name in ("faellen", "hacken", "haemmern"):
+        if name == "faellen":
             # Time since nearest impact, periodic even for uneven blows.
             dt = min(
                 ((t - h + clip["dauer"] / 2) % clip["dauer"] - clip["dauer"] / 2 for h in clip["treffer"]),
                 key=abs,
             )
-            hammer = name == "haemmern"
-            k = 0.94 if hammer else 0.91
+            k = 0.91
             # A lighter second wind-up, with constant contact at the target.
             variante = 0.5 + 0.5 * cos(a - 0.52)
             schlag = kurve(
@@ -260,30 +264,16 @@ class Pose:
                 (0, 1),
                 (0.083 * k, 0.916),
                 (0.152 * k, 0.939),
-                (0.36 * k, 0.645 if name == "hacken" else 0.842),
+                (0.36 * k, 0.842),
                 (0.74 * k, 0.36),
             )
-            if hammer:
-                schlag = kurve(
-                    dt,
-                    (-0.30, 0.08 * variante),
-                    (-0.09, 0.24),
-                    (0, 1),
-                    (0.05, 0.81),
-                    (0.10, 0.86),
-                    (0.30, 0.08 * variante),
-                )
             breit, versatz = 0.188, 0.119
-            x = -0.035 + 0.067 * schlag
-            if name == "faellen":
-                x -= 0.044 * schlag
+            x = -0.035 + 0.023 * schlag
             y, z = 0.894 - 0.078 * schlag, 0.09 * schlag - 0.05
-            dreh = -0.71 + 0.83 * schlag if name == "faellen" else -0.18 + 0.19 * schlag
+            dreh = -0.71 + 0.83 * schlag
             huefte = dreh * 0.37
-            beuge = 0.125 + 0.24 * schlag if name == "faellen" else -0.066 + 0.598 * schlag
-            if hammer:
-                y, z, beuge = 0.89 - 0.025 * schlag, 0.024 + 0.033 * schlag, 0.15 + 0.083 * schlag
-            blick, nick = -0.14, 0.10 if hammer else 0.31 + 0.22 * schlag
+            beuge = 0.125 + 0.24 * schlag
+            blick, nick = -0.14, 0.31 + 0.22 * schlag
         if name == "saegen":
             hub = -cos(2 * a + 0.13 * sin(a) + 0.105 * sin(2 * a))
             breit, versatz = 0.18, 0.16
@@ -546,26 +536,11 @@ class Pose:
                     stutz = self.p[38] + self.r[38] @ STUETZE + self.los * (0.089 * X + 0.09 * Y)
                     ziel = stutz / m * (1 - frei) + ziel * frei + 0.196 * Z * sin(pi * frei)
                     r = E
-            if name in ("faellen", "hacken"):
-                if name == "faellen":
-                    r = ry(-1.35 + 1.41 * schlag - 0.434 * schlag**3) @ rx(1.27 + 0.405 * schlag) @ ry(1.47)
-                    ziel = np.array([-0.294 + 0.24 * schlag, 1.304 - 0.324 * schlag, 0.275 + 0.12 * schlag])
-                else:
-                    r = ry(-0.266 * (1 - schlag)) @ rx(-0.52 + 2.18 * schlag)
-                    ziel = np.array(
-                        [
-                            -0.124 + 0.109 * schlag,
-                            1.635 * (1 - schlag) + 0.931 / m * schlag,
-                            0.277 * (1 - schlag) + 0.395 / m * schlag,
-                        ]
-                    )
+            if name == "faellen":
+                r = ry(-1.35 + 1.41 * schlag - 0.434 * schlag**3) @ rx(1.27 + 0.405 * schlag) @ ry(1.47)
+                ziel = np.array([-0.294 + 0.24 * schlag, 1.304 - 0.324 * schlag, 0.275 + 0.12 * schlag])
                 if s > 0:
                     ziel += (r @ Y) * (0.192 - 0.027 * schlag)
-            if name == "haemmern" and s > 0:
-                ziel = np.array([0.293 - 0.052 * schlag, 1.165 + 0.051 * schlag, 0.438 + 0.079 * schlag])
-            if name == "haemmern" and s < 0:
-                ziel = np.array([-0.19, 1.271 + 0.022 * schlag, 0.364 + 0.306 * schlag])
-                r = rx(-0.97 + 1.123 * schlag)
             if name == "saegen":
                 ziel = (
                     np.array([0.151, 1.008 / m, 0.606 / m])
@@ -670,6 +645,7 @@ class Pose:
                 ziel = ziel * (1 - anteil) + (self.p[6] + self.r[6] @ (np.array(punkt) * m)) * anteil
                 ziel += np.array([s * 0.128, 0.0, 0.27]) * sin(pi * anteil) * m
             self.hin, self.fest = getattr(folge, "hin", 0.0), getattr(folge, "fest", 0.0)
+            self.frei = getattr(folge, "frei", 0.0)
             if name in ("eimer_ab", "eimer_auf"):
                 self.los = folge.los
             self.arm(b, s, ziel, r, clip)
@@ -733,7 +709,7 @@ class Pose:
                     hand = r @ basis.T
                 elif self.name == "musizieren":
                     hand = r @ rx(0.14) @ basis.T
-                elif self.name in ("fegen", "stoss", "tragen_eimer"):
+                elif self.name in ("fegen", "ruehren", "stoss", "tragen_eimer"):
                     hand = rahmen(ziel - self.p[b], Y) @ basis.T
                 elif self.name == "kneten":
                     hand = rx(0.67) @ basis.T
@@ -787,7 +763,7 @@ class Pose:
                 pol = np.array([1.0, -0.51, -1.0])
             if self.name in DIEB:
                 pol = np.array([-0.65, -0.88, -1.0])
-            if self.name in ("faellen", "fegen") and s > 0:
+            if self.name in ("faellen", "fegen", "ruehren") and s > 0:
                 pol = np.array([1.36 if self.name == "faellen" else 1.13, -1.0, -0.45])
             if (self.name in KAMPF or self.name == "bogen_stehen") and s < 0:
                 pol = np.array([-1.0, -0.64, -1.56])
@@ -851,6 +827,8 @@ class Pose:
         curl = 1.4 if r is not None else 0.49
         if self.name in WECHSEL and r is not None:
             curl -= self.los * 1.173
+        if self.name == "hacken" and s > 0:
+            curl -= self.frei * 0.62
         if self.name == "erwischt":
             curl = 0.156 if s > 0 else 1.4 - 1.244 * weich((self.zeit - 0.251) / 0.221)
         if self.name in ("stehen", "stehen_2", "gehen", "rennen"):

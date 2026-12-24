@@ -551,7 +551,8 @@ impl Haeuser {
                     let hoch = (o - u).normalized();
                     let quer = Vector3::UP.cross(hoch).normalized();
                     let mut m = MeshInstance3D::new_alloc();
-                    m.set_mesh(&netz(&zimmerei::leiter((o - u).length()).nah, &self.stoffe));
+                    // Long enough to hold on to while the feet are at the eaves.
+                    m.set_mesh(&netz(&zimmerei::leiter((o - u).length() + 0.9).nah, &self.stoffe));
                     m.set_transform(Transform3D::new(Basis::from_cols(quer, hoch, quer.cross(hoch)), u));
                     m.set_instance_shader_parameter("fortschritt", &1f32.to_variant());
                     m.set_visible(false);
@@ -1007,7 +1008,7 @@ impl Waren {
                     stelle += 1;
                 }
                 let je = haufenhoehe(w);
-                for (ort, blick) in plaetze.into_iter().cycle().take(8) {
+                for (ort, blick) in plaetze.into_iter().take(8) {
                     if rest == 0 {
                         break;
                     }

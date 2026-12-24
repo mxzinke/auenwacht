@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import shutil
 import struct
 import tempfile
 from pathlib import Path
@@ -118,7 +119,7 @@ class Datei:
             tmp.replace(pfad)
         except AssertionError:
             # Kept for a look at what went wrong.
-            tmp.replace(Path(tempfile.gettempdir()) / name)
+            shutil.move(tmp, Path(tempfile.gettempdir()) / name)
             raise
         finally:
             tmp.unlink(missing_ok=True)
