@@ -152,6 +152,38 @@ impl Welt {
         for id in ids {
             self.haltet_den_dieb(id);
         }
+        // Whoever has no lantern and no spear can still shout and point.
+        let Some(dieb) = self.leute.iter().find(|m| self.ist_dieb(m)).map(|m| m.ort) else { return };
+        if self.gezeigt() || self.zufall.zahl() > 0.04 {
+            return;
+        }
+        let zeuge = |x: &Mensch| {
+            x.rolle == Rolle::Dorf
+                && x.drin.is_none()
+                && x.tot.is_none()
+                && !x.krank
+                && x.traegt.is_none()
+                && x.hand.is_none()
+                && x.fuhre == crate::leute::Fuhre::Hand
+                && matches!(x.haltung, Haltung::Gehen | Haltung::Stehen | Haltung::Reden)
+                && !self.ist_wache(x)
+                && abstand(x.ort, dieb) < 8.
+                && self.sicht(x.ort, dieb)
+        };
+        let Some(i) = self.leute.iter().position(zeuge) else { return };
+        let plan = std::mem::take(&mut self.leute[i].plan);
+        self.merke(&plan, -1);
+        let m = &mut self.leute[i];
+        m.pfad.clear();
+        m.seit = 0.;
+        m.plan.push_back(Tun::Schau(dieb));
+        m.plan.push_back(Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Nichts));
+        m.plan.push_back(Tun::Tu(Haltung::Zeigen, 3.26, Wirkung::Nichts));
+    }
+    /// Somebody points at the thief right now.
+    pub fn gezeigt(&self) -> bool {
+        let Some(d) = self.leute.iter().find(|m| self.ist_dieb(m)) else { return false };
+        self.dorf().any(|m| matches!(m.haltung, Haltung::Zeigen | Haltung::Rufen) && abstand(m.ort, d.ort) < 12.)
     }
     /// Caught in the act: he drops the loot and his purse and runs.
     pub(crate) fn haltet_den_dieb(&mut self, id: u32) -> bool {

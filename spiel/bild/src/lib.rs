@@ -1096,6 +1096,7 @@ impl Spiel {
             }
         }
         let abend = self.welt.stunde() > 18.;
+        let gezeigt = self.welt.gezeigt();
         for m in &self.welt.leute {
             let zeichen = if abend && self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) {
                 ("knopf", "leute", 38.)
@@ -1105,6 +1106,8 @@ impl Spiel {
                 ("grund", "krank", 30.)
             } else if matches!(m.rolle, Rolle::Haendler(_)) {
                 ("knopf", "markt", 36.)
+            } else if gezeigt && self.welt.ist_dieb(m) {
+                ("knopf", "dieb", 44.)
             } else {
                 continue;
             };
