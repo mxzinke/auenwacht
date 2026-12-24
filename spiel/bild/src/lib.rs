@@ -83,6 +83,8 @@ struct Spiel {
     gruppe: Option<usize>,
     maus: Vector2,
     unter: Option<Vector3>,
+    /// The house under the mouse while the hand is empty; it says how it goes.
+    ueber: Option<u32>,
     /// The point of the house in the hand while the button is down.
     gedrueckt: Option<Ort>,
     dreh: Option<f32>,
@@ -224,6 +226,7 @@ impl INode3D for Spiel {
             gruppe: None,
             maus: Vector2::new(-1., -1.),
             unter: None,
+            ueber: None,
             gedrueckt: None,
             dreh: None,
             linie: vec![],
@@ -966,6 +969,10 @@ impl Spiel {
             Modus::Wache => ("schwert", 3., 3.),
             _ => ("hand", 3., 3.),
         };
+        self.ueber = match self.treffer(t) {
+            Wahl::Bau(b) if name == "hand" && self.blatt.is_none() => Some(b),
+            _ => None,
+        };
         if name == self.zeiger {
             return;
         }
@@ -1313,6 +1320,12 @@ impl Spiel {
             let zeigt = matches!(l, L::WartetBau(_) | L::KeineHand | L::Fehlt(_) | L::Voll | L::KeinBaum | L::Steht);
             let h = t.haeuser.alle.get(&b.id).map_or(2., |h| h.plan.bau.hoehe * b.fortschritt.max(0.3));
             let p = Vector3::new(b.ort[0], self.welt.land.y(b.ort) + h + 0.6, b.ort[1]);
+            // Enough in store is good news and shows small; everything else under the mouse only.
+            if l == L::Genug || self.ueber == Some(b.id) && !zeigt {
+                if let Some(n) = tafel::lagebild(l) {
+                    setze(p, "lage", n, if self.ueber == Some(b.id) { 44. } else { 28. });
+                }
+            }
             if zeigt && !b.art.reihe() {
                 if let L::Fehlt(w) | L::WartetBau(w) = l {
                     setze(p, "ware", &tafel::schluessel(w.name()), 44.);

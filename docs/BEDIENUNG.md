@@ -13,7 +13,7 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 | Betrieb steht, arbeitet bei Bedarf oder arbeitet immer | drei Zustände, ein Klick schaltet weiter |
 | Arbeitsort eines Holzfällers mit der Maus versetzen | genauso, am Kreis ziehen |
 | Bauaufträge in einer Reihe, mit der Maus umsortieren | einfacher: Jede Baustelle hat einen Knopf „zuerst“ |
-| Maus über dem Lager zeigt den Bestand | gilt für alles: Darüberfahren zeigt, Klicken öffnet |
+| Maus über dem Lager zeigt den Bestand | gilt für alles: Darüberfahren zeigt, Klicken öffnet. Fährt man über ein Haus, erscheint darüber, wie es ihm geht: arbeitet, wartet, Feierabend, genug auf Lager |
 | Baumenü mit allen Bauten | nur was man schon bauen darf. Am Anfang ist das ein einziges Haus |
 | Klick auf eine Ware zeigt ihre ganze Kette | genauso: Die Kamera fährt dorthin, wo das meiste liegt. Wer die Ware macht, leuchtet golden, wer sie braucht, blau. Der nächste Klick führt zum nächsten Lagerplatz |
 | Tasten für Burg, letzte Meldung und Kamera zurücksetzen | Der Knopf „Zur Burg“ neben der Karte stellt auch die Kamera zurück. Eine Meldung führt mit einem Klick an ihren Ort |
@@ -29,12 +29,13 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 | Eingabe | Wirkung |
 |---|---|
 | Links klicken | wählen, bestätigen |
-| Rechts klicken | abbrechen, schließen; mit gewählter Wache: dorthin |
+| Rechts klicken | abbrechen, schließen; ist jemand gewählt: Wachen gehen dorthin, alle anderen übernehmen die Arbeit am angeklickten Haus |
 | Links ziehen oder Bildschirmrand | verschieben |
 | Rechts ziehen | drehen und neigen |
 | Rad | auf den Mauszeiger zoomen |
 | Trackpad: zwei Finger | verschieben |
-| Trackpad: spreizen, drehen | zoomen, drehen |
+| Trackpad: spreizen | zoomen |
+| Trackpad: mit zwei Fingern drücken und ziehen | drehen und neigen |
 
 Pause und Tempo sind Knöpfe an der Sonnenuhr. „Was liegt hier?“ ist ein Knopf neben der Karte, er färbt das Land nach Ackerboden und zeigt vermutete Adern. Hält man einen Acker in der Hand, leuchtet der Boden von selbst.
 

@@ -49,7 +49,9 @@ impl Spur {
                 let q = Vector2::new(z(2), z(3));
                 self.bewege(q, Vector2::ZERO, MouseButtonMask::default());
                 for _ in 0..z(1).abs() as i32 {
-                    self.taste(q, if z(1) > 0. { MouseButton::WHEEL_UP } else { MouseButton::WHEEL_DOWN }, true);
+                    let rad = if z(1) > 0. { MouseButton::WHEEL_UP } else { MouseButton::WHEEL_DOWN };
+                    self.taste(q, rad, true);
+                    self.taste(q, rad, false);
                 }
             }
             _ => return Some(l),

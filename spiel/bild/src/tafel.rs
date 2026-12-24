@@ -346,6 +346,10 @@ fn leeren(k: &Gd<Control>) {
         c.queue_free();
     }
 }
+/// The same thing laid out again stays where it was read, another one begins at the top.
+fn merke(g: &mut (u64, i32, u8), was: u64) {
+    *g = if g.0 == was { (was, g.1, 4) } else { (was, 0, 0) };
+}
 fn stempel(f: impl FnOnce(&mut std::hash::DefaultHasher)) -> u64 {
     let mut h = std::hash::DefaultHasher::new();
     f(&mut h);
@@ -435,6 +439,8 @@ pub struct Tafel {
     rolle: Option<(Gd<ScrollContainer>, Gd<Control>)>,
     /// The same for the sheet in the middle.
     blattrolle: Option<(Gd<ScrollContainer>, Gd<Control>)>,
+    /// Of the side panel and the sheet: what lies open, how far it was read, for how many pictures to go back there.
+    lesestand: [(u64, i32, u8); 2],
 }
 impl Tafel {
     pub fn neu(eltern: &mut Gd<Node3D>, post: Post) -> Self {
@@ -495,6 +501,7 @@ impl Tafel {
             ruf: None,
             rolle: None,
             blattrolle: None,
+            lesestand: [(0, 0, 0); 2],
         }
     }
     /// Says beside the mouse why something does not go.
@@ -530,6 +537,16 @@ impl Tafel {
             let soll = Vector2::new(soll.x + if soll.y > frei { 12. } else { 0. }, soll.y.min(frei));
             if r.get_custom_minimum_size() != soll {
                 r.set_custom_minimum_size(soll);
+            }
+        }
+        for (x, g) in [&mut self.rolle, &mut self.blattrolle].into_iter().zip(&mut self.lesestand) {
+            let Some((r, _)) = x else { continue };
+            // A new sheet knows its length only after a few pictures.
+            if g.2 > 0 {
+                g.2 -= 1;
+                r.set_v_scroll(g.1);
+            } else {
+                g.1 = r.get_v_scroll();
             }
         }
     }
@@ -822,7 +839,7 @@ impl Tafel {
             Wahl::Gebiet(i) => stempel(|h| (4, i, welt.land.gebiete[i].eigen, welt.taler >= welt.land.gebiete[i].preis).hash(h)),
             _ => 1,
         };
-        let rolle = &mut self.rolle;
+        let (rolle, gelesen, wen) = (&mut self.rolle, &mut self.lesestand[0], format!("{:?}", s.wahl));
         if self.seite.stempel != st {
             *rolle = None;
         }
@@ -858,6 +875,7 @@ impl Tafel {
             l.set_custom_minimum_size(innen.get_combined_minimum_size());
             r.add_child(&l);
             *rolle = Some((l, innen));
+            merke(gelesen, stempel(|h| wen.hash(h)));
             s.add_child(&r);
             Some(s.upcast())
         });
@@ -1075,10 +1093,12 @@ impl Tafel {
                 _ => {}
             }
         });
-        let rolle = &mut self.blattrolle;
+        let (rolle, gelesen) = (&mut self.blattrolle, &mut self.lesestand[1]);
         self.mitte.setze(st | 1, || {
             *rolle = None;
             let blatt = s.blatt?;
+            // The same sheet again stays where it was read, another one begins at the top.
+            merke(gelesen, stempel(|h| format!("{blatt:?}").hash(h)));
             let (titel, innen): (&str, Gd<Control>) = match blatt {
                 Blatt::Regal => ("Vorräte", w.regal(welt).upcast()),
                 Blatt::Markt => ("Markt", w.markt(welt).upcast()),
@@ -1100,11 +1120,18 @@ impl Tafel {
                 t.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
             }
             z.add_child(&t);
+            if matches!(blatt, Blatt::Markt | Blatt::Karte) {
+                // The sheet covers the purse at the top, and here it is needed.
+                z.add_child(&w.bild(bild("ware", "taler"), 34., "Unser Beutel"));
+                let mut l = w.text(&welt.taler.to_string(), 26, false);
+                l.set_custom_minimum_size(Vector2::new(64., 0.));
+                z.add_child(&l);
+            }
             if blatt != Blatt::Titel {
                 z.add_child(&w.knopf(bild("knopf", "schliessen"), 40., false, "", Wunsch::Blatt(None)));
             }
             sp.add_child(&z);
-            if matches!(blatt, Blatt::Markt | Blatt::Regal) {
+            if matches!(blatt, Blatt::Markt | Blatt::Regal | Blatt::Leute) {
                 let mut l = ScrollContainer::new_alloc();
                 l.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
                 l.add_child(&innen);
@@ -1805,12 +1832,9 @@ impl Werk {
         z.add_child(&s);
         z
     }
-    fn leute(&self, welt: &Welt) -> Gd<ScrollContainer> {
-        let mut rolle = ScrollContainer::new_alloc();
-        rolle.set_custom_minimum_size(Vector2::new(860., 520.));
-        rolle.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
+    fn leute(&self, welt: &Welt) -> Gd<VBoxContainer> {
         let mut s = self.stapel(14);
-        s.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        s.set_custom_minimum_size(Vector2::new(848., 0.));
         // Two beside each other: the place, how it goes, and who is there.
         let mut g = self.raster(2, 12);
         for b in welt.bauten.iter().filter(|b| b.fertig() && b.art.plan().haende > 0) {
@@ -1859,8 +1883,7 @@ impl Werk {
         }
         s.add_child(&gruppe("Bauen und tragen", welt.dorf().filter(|m| m.arbeit.is_none() && !m.krank && m.wer != regeln::leute::Wer::Kind).collect()));
         s.add_child(&gruppe("Kinder", welt.dorf().filter(|m| !m.krank && m.wer == regeln::leute::Wer::Kind).collect()));
-        rolle.add_child(&s);
-        rolle
+        s
     }
     fn menue(&self, s: Stand2) -> Gd<VBoxContainer> {
         let mut v = self.stapel(10);
