@@ -117,7 +117,8 @@ impl Welt {
                 h.hunger = (h.hunger - 2.).max(0.);
             } else {
                 h.hunger += 1. - 0.5 * da as f32 / soll as f32;
-                self.geschichte.not_im_winter |= winter;
+                // Whoever comes home from the feast to an empty pot once is not in need yet.
+                self.geschichte.not_im_winter |= winter && h.hunger > 1.;
             }
             h.bier = (h.bier - 0.3).max(-1.);
             h.trauer = (h.trauer - 0.25).max(0.);
