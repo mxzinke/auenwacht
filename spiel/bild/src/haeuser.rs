@@ -536,7 +536,12 @@ impl Waren {
                     // No shelf of its own: a tidy row beside the door.
                     let m = b.art.plan().mass;
                     let x = m[0] / 2. - 0.8 - (stelle % 4) as f32 * 1.25;
-                    plaetze.push(([if b.fertig() { x } else { x + 0.4 }, 0., m[1] / 2. + 0.75 + (stelle / 4) as f32 * 0.9], 0.));
+                    let mut p = [if b.fertig() { x } else { x + 0.4 }, 0., m[1] / 2. + 0.75 + (stelle / 4) as f32 * 0.9];
+                    if b.art == Art::Burg {
+                        // Inside the wall, beside the way from the gate.
+                        p = [3.4 + (stelle % 4) as f32 * 1.25, 0., 8.2 - (stelle / 4) as f32 * 1.1];
+                    }
+                    plaetze.push((p, 0.));
                     stelle += 1;
                 }
                 let je = haufenhoehe(w);
@@ -549,8 +554,14 @@ impl Waren {
                         let dreh = Basis::from_axis_angle(Vector3::UP, blick);
                         let t = Transform3D::new(dreh * q.basis, Vector3::new(ort[0], ort[1], ort[2]) + dreh * q.origin);
                         let mut t = boden * t;
-                        if !b.fertig() || stelle > 0 {
-                            t.origin.y = t.origin.y.max(welt.land.y([t.origin.x, t.origin.z]) + q.origin.y);
+                        // What lies outside lies on the ground, whatever the house stands on.
+                        let m = b.art.plan().mass;
+                        let innen = ort[0].abs() < m[0] / 2. - 0.05 && ort[2].abs() < m[1] / 2. - 0.05;
+                        let y = welt.land.y([t.origin.x, t.origin.z]) + ort[1] + q.origin.y;
+                        if !innen && ort[1] < 0.5 {
+                            t.origin.y = y;
+                        } else if !b.fertig() || stelle > 0 {
+                            t.origin.y = t.origin.y.max(y);
                         }
                         orte[w as usize].push(t);
                     }
