@@ -8,6 +8,8 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from gelenke import E
+from tracht import kleiden, trachten
+from stoff import malen
 
 HIER = Path(__file__).resolve().parent
 VORLAGE = HIER / "vorlage"
@@ -158,7 +160,7 @@ class Figur:
         )
         kinder = [self.start]
         saum = []
-        for nummer, tracht in enumerate(json.loads((VORLAGE / "tracht.json").read_text())[art]):
+        for nummer, tracht in enumerate(trachten(art, json.loads((VORLAGE / "tracht.json").read_text())[art])):
             maske = sum(1 << daten["parts"].index(t) for t in tracht["teile"])
             for stufe, lod in enumerate(daten["lods"]):
                 rolle = tracht.get("rolle")
@@ -187,6 +189,7 @@ class Figur:
                     delta = feld("i1", 4)[:, :3]
                     if i < 4:
                         p += delta * (f * tracht["gesicht"][i] / 127)
+                schnitt = p * 2
                 verdeckt = (feld("<u4") & maske) != 0
                 tiefe = np.select(
                     [teil == 0, teil == 1, (teil == 18) | (teil == 9)],
@@ -270,17 +273,14 @@ class Figur:
                 if rolle == "raeuber":
                     farben[taille[ids]] = [0.26, 0.159, 0.098]
                 farben[teil[ids] == 21] = [0.27, 0.352, 0.422]
-                mesh = datei.netz(
-                    name,
-                    int(quelle == "frau"),
-                    index,
+                index, stoff = kleiden(art, tracht, index, schnitt[ids], teil[ids], farbe[ids],
                     POSITION=pos,
                     NORMAL=normal[ids],
-                    TEXCOORD_0=uv[ids],
                     JOINTS_0=j,
                     WEIGHTS_0=w[ids],
                     COLOR_0=farben,
                 )
+                mesh = datei.netz(name, 0, index, **stoff)
                 kinder.append(datei.knoten(name, mesh=mesh, skin=len(skins) - 1))
                 if not nummer and not stufe:
                     print(art, "Höhe", round(float(np.ptp(pos[:, 1])), 3))
@@ -298,25 +298,13 @@ class Figur:
 
 def leute():
     datei = Datei()
-    for i, art in enumerate(["mann", "frau"]):
-        for zusatz in ("", "_n"):
-            name = art + zusatz + ".png"
-            quelle = (VORLAGE / name).read_bytes()
-            if not (ZIEL / name).exists() or (ZIEL / name).read_bytes() != quelle:
-                (ZIEL / name).write_bytes(quelle)
-            bilder = datei.d.setdefault("images", [])
-            datei.d.setdefault("textures", []).append(dict(source=len(bilder)))
-            bilder.append(dict(uri=name))
-        datei.d["materials"].append(
-            dict(
-                name=art,
-                doubleSided=True,
-                normalTexture=dict(index=i * 2 + 1),
-                pbrMetallicRoughness=dict(
-                    baseColorTexture=dict(index=i * 2), metallicFactor=0, roughnessFactor=0.88
-                ),
-            )
-        )
+    malen(ZIEL)
+    datei.d["images"] = [dict(uri="tracht.png"), dict(uri="tracht_n.png")]
+    datei.d["textures"] = [dict(source=i) for i in range(2)]
+    datei.d["materials"].append(dict(
+        name="Tracht", doubleSided=True, normalTexture=dict(index=1),
+        pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicFactor=0, roughnessFactor=.93),
+    ))
     return datei
 
 

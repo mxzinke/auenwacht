@@ -8,6 +8,7 @@ Nichts stammt aus kommerziellen Spielen, weder Formen noch Bilder oder Daten.
 | Gelände, Bäume, Kraut, Wasser, Licht, Wetter | [landschaft](../spiel/landschaft) | MIT |
 | Bewegungen der Leute und Tiere | gerechnet, ohne Aufnahmen: [bewegung](../spiel/bewegung) | MIT |
 | Körper der Menschen | Grundkörper von [MakeHuman](http://www.makehumancommunity.org) in der Fassung von [MPFB2](https://github.com/makehumancommunity/mpfb2). Gestalt, Gesichter, Kleidung und Bemalung sind eigene Arbeit. | CC0 1.0, eigener Teil MIT |
+| Trachten, Stoffrelief und Gesichtszüge im Dorf | eigene Muster und Schnitte aus [stoff.py](../spiel/bewegung/stoff.py) und [tracht.py](../spiel/bewegung/tracht.py) | MIT |
 | Tiere | vollständig eigene Formen | MIT |
 | Oberflächen von Holz, Putz, Stein, Ziegel | siehe [stoffe/HERKUNFT.md](../spiel/godot/stoffe/HERKUNFT.md) | dort |
 | Tafeln, Knöpfe, Zeichen | siehe [tafel/HERKUNFT.md](../spiel/godot/tafel/HERKUNFT.md) | dort |
