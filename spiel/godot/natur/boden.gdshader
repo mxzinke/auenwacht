@@ -73,7 +73,7 @@ void fragment(){
     float wald=smoothstep(.24,.66,weg.b+rand*.10);
     if (wald>0.) {
         vec3 moos=vec3(.052,.080,.018)*(.55+.55*halme.a);
-        vec3 nadeln=vec3(.150,.088,.040)*(.62+.62*korn.a);
+        vec3 nadeln=vec3(.146,.098,.052)*(.66+.62*korn.a);
         c=mix(c,mix(moos,nadeln,smoothstep(.36,.66,.6*fleck.r+.4*korn.g)),wald*.86);
     }
     // Worn grass turns to dusty earth long before it is a path.
@@ -163,17 +163,17 @@ void fragment(){
                 sohle=textureGrad(streu,tritt*.125+vec2(0.,.5),du*.125,dv*.125).a;
                 sohle*=smoothstep(.38,.94,band)*smoothstep(.10,.52,abs(pfad.z))*smoothstep(.41,.78,dot(spurweite,achse.yx));
             }
-            float weiss=schnee*(1.-gang*(.74-.10*rutte+.20*weg.g+.30*sohle));
+            float weiss=schnee*(1.-gang*(.64-.10*rutte+.20*weg.g+.30*sohle));
             // Tufts and stones look out where the cover is thin.
             float weich=smoothstep(.24,.80,weiss+rand*.10-(halme.a-.4)*.12);
             vec3 flocke=mix(vec3(.46,.53,.66),vec3(.62,.68,.78),weich)*(.90+.20*fleck.g);
             // Feet mix the snow into the sand.
-            c=mix(c,vec3(.235,.205,.180)*(.8+.4*korn.r),schnee*gang*.62);
+            c=mix(c,vec3(.225,.205,.188)*(.8+.4*korn.r),schnee*gang*.62);
             c=mix(c,flocke,weich);
             c*=1.-schnee*(.34*sohle+.10*gang*(1.-rutte));
         }
     }
-    c *= (.93+.14*fleck.r)*(1.-.42*weg.b*(1.-.55*schnee))*wolke;
+    c *= (.93+.14*fleck.r)*(1.-.32*weg.b*(1.-.55*schnee))*wolke;
     // Contact shade under bushes and stones, not in the furrows.
     c *= 1.-.80*hof.a*(1.-hof.g)*(1.-.62*trampel)*(1.-.6*schnee);
     ALBEDO = mond(c);

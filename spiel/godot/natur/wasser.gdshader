@@ -42,21 +42,22 @@ void fragment() {
     vec3 sicht=reflect(-auge,mix(vec3(0.,1.,0.),n,.30));
     // Sample the height and crown maps along the reflected ray.
     for (int i=0;i<5;i++){
-        float weg=1.1+float(i*i)*.96;
+        float weg=(1.1+float(i*i)*.96)*(.86+.28*f.b);
         vec4 h=texture(ufer,(p+sicht.xz*weg+hang*.7)/256.+.5);
         float y=weg*sicht.y-h.r*8.+1.;
         float decke=smoothstep(.028,.24,h.b)*8.6;
         float hit=smoothstep(.03,.20,h.g)*smoothstep(-1.42,.84,h.a*16.-y);
         hit*=1.-smoothstep(.54,.94,rand);
         haus+=vec2(hit,hit*smoothstep(-1.68,.37,y-h.g*16.))*(1.-haus.x);
-        rand=max(rand,max(hit*.62,smoothstep(-2.6,4.2,decke-y)));
+        // Far crowns fade, else the last step draws a hard line on the water.
+        rand=max(rand,max(hit*.62,smoothstep(-2.6,4.2,decke-y)*(1.-.19*float(i))));
     }
     // From high above the shore no longer stands on its head.
     rand*=(1.-smoothstep(.42,.80,sicht.y))*.85;
     float fresnel=.05+.72*pow(1.-clamp(dot(n,auge),0.,1.),3.2);
     float abend=1.-smoothstep(.07,.50,sonnenlicht.y);
     vec3 horizont=mix(vec3(.42,.58,.64),vec3(1.,.56,.27),abend*.9);
-    vec3 oben=mix(vec3(.20,.42,.62),vec3(.52,.42,.42),abend);
+    vec3 oben=mix(vec3(.20,.42,.62),vec3(.60,.40,.40),abend);
     vec3 himmel=mix(horizont,oben,smoothstep(.05,.8,spiegel.y));
     // Clouds drift over the mirror.
     float wolke=smoothstep(.50,.80,texture(feld,(p+spiegel.xz*30.)*.0047-wind*t*.0021).b);
@@ -71,6 +72,8 @@ void fragment() {
     float saum=1.-smoothstep(.0,.055,abs(tiefe-schlag));
     float schleier=(1.-smoothstep(.0,.42,tiefe))*smoothstep(.52,.70,b.b+.25*(f.b-.5));
     c=mix(c,vec3(.80,.86,.82)*(.30+.70*tageslicht),saum*(.30+.35*b.b)+schleier*.18);
+    // Low light would dye the water brown; it keeps its own blue.
+    c*=mix(vec3(1.),vec3(.80,1.,1.42),abend*tageslicht*(1.-fresnel)*.8);
     c+=vec3(.42,.52,.52)*ring*.29*(.2+.8*tageslicht);
     float eis=0.;
     if(schnee>0.) {

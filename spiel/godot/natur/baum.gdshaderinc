@@ -8,7 +8,11 @@ uniform sampler2D borke : source_color, filter_linear_mipmap,repeat_enable;
 uniform sampler2D feld : filter_linear_mipmap,repeat_enable;
 uniform sampler2D streu : repeat_enable,filter_linear_mipmap;
 uniform sampler2D reisig : filter_linear_mipmap,repeat_disable;
+#ifdef SCHATTEN
+const float schnitt=0.;
+#else
 instance uniform float schnitt = 0.;
+#endif
 global uniform float blickweite;
 // One when the focus lies under trees: then the whole wood in front of it opens.
 global uniform float lichtung;
@@ -18,6 +22,8 @@ uniform vec3 streulicht;
 uniform vec3 strahl;
 varying vec3 einfall;
 varying float bluete;
+// Apples: 0 none, 1 small and green, up to 2 ripe.
+varying float apfel;
 varying float durch;
 // Half the width of a card, to give it a belly.
 varying float bauch;
@@ -48,8 +54,8 @@ float weicht(vec3 fuss,vec3 oben,mat4 blick,float m){
     float breit=2.4*length(oben)*m/max(.6,-.5*(a.z+b.z));
     // Distance of its silhouette from the middle of the picture.
     vec2 d=vec2(max(0.,abs(mix(p.x,q.x,.5))-breit),max(0.,max(min(p.y,q.y),-max(p.y,q.y))));
-    float vorn=1.-smoothstep(.84,.99,-a.z/blickweite);
-    float r=.10+.36*lichtung;
+    float vorn=1.-smoothstep(.94,1.03,-a.z/blickweite);
+    float r=.10+.38*lichtung;
     f=max(f,vorn*(1.-smoothstep(r,r+.24,length(d*vec2(.75,1.)))));
     // Whatever would hang right before the lens.
     return max(f,1.-smoothstep(.20,.42,tiefe));
@@ -67,7 +73,7 @@ void vertex() {
     float offen=1.;
     float stamm=1.;
 #ifndef SCHATTEN
-    float f=smoothstep(.12,.80,weicht(fuss,oben,VIEW_MATRIX,PROJECTION_MATRIX[1][1]));
+    float f=smoothstep(.12,.80,weicht(fuss,oben,VIEW_MATRIX,abs(PROJECTION_MATRIX[1][1])));
     f=max(f,planung*.55);
     offen=smoothstep(0.,.34,(1.-f)*1.36-los);
     stamm=1.-.97*smoothstep(.45,.92,f);
@@ -77,12 +83,17 @@ void vertex() {
     if (schnitt<0.) offen*=smoothstep(0.,.3,-2.*schnitt*1.3-los);
     if (art > .72 && art < .9 && dot(oben.xz,oben.xz)>.0001) VERTEX=fuss;
     bluete=0.;
+    apfel=0.;
     durch=0.;
     bauch=0.;
     bool laub=art<.45;
     if (laub) {
         float frueh = 1.-smoothstep(.055,.20,jahr);
         bluete=(1.-smoothstep(.10,.20,jahr))*smoothstep(.50,.72,t);
+        if (art<.25) {
+            bluete=1.-smoothstep(.13,.21,jahr);
+            apfel=smoothstep(.30,.40,jahr)*(1.-smoothstep(.60,.64,jahr))*(1.+smoothstep(.36,.47,jahr));
+        }
         COLOR.rgb*=mix(vec3(1.),vec3(1.20,1.26,.98),frueh);
         COLOR.rgb*=mix(vec3(.66,.86,.98),vec3(1.14,1.04,.84),t);
         float herbst = smoothstep(.485,.62,jahresgang+.05*(t-.5)+.03*los);

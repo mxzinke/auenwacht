@@ -182,8 +182,16 @@ impl Kamera {
         });
         let fehlt = (hoch + 0.9 - ort.y).max(frei.min(self.ist.weit * 1.1)).max(0.);
         self.hebt += (fehlt - self.hebt) * (1. - (-9. * dt).exp());
-        let mitte = [self.ist.x, self.ist.z];
-        let baeume = welt.land.baeume.iter().filter(|b| b.gefaellt.is_none() && regeln::abstand(b.ort, mitte) < 6.).count();
+        // Trees around the spot, and those between it and the eye.
+        let (s, c) = self.ist.dreh.sin_cos();
+        let lang = self.ist.weit * self.ist.neig.cos() * 0.85;
+        let verdeckt = |o: Ort| {
+            let (x, z) = (o[0] - self.ist.x, o[1] - self.ist.z);
+            let vor = (x * s + z * c).clamp(0., lang);
+            // The eye climbs along the line and leaves the crowns below.
+            vor * self.ist.neig.tan() < 9. && (x - s * vor).hypot(z - c * vor) < 6. - 2.5 * vor / lang.max(1.)
+        };
+        let baeume = welt.land.baeume.iter().filter(|b| b.gefaellt.is_none() && verdeckt(b.ort)).count();
         let offen = (baeume as f32 / 2.).min(1.) * ((46. - self.ist.weit) / 14.).clamp(0., 1.);
         self.lichtung += (offen - self.lichtung) * (1. - (-3. * dt).exp());
         RenderingServer::singleton().global_shader_parameter_set("lichtung", &self.lichtung.to_variant());

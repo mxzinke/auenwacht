@@ -107,7 +107,7 @@ fn zweig(n: &mut Netz, w: &Zweig, nummer: f32) {
     let los = Vector2::new(10. + nummer, w.fuss.y);
     let mut i = 0;
     // Hangs under its own weight, the young end looks up again.
-    for (t, h, k, breit) in [(0., 0., 0.40, 0.62), (0.52, w.steigt - 0.16, 0.82, 1.), (1., w.steigt * 1.25 - 0.08, 1.34, 0.8)] {
+    for (t, h, k, breit) in [(0., 0., 0.40, 0.62), (0.52, w.steigt - 0.16, 0.82, 1.), (1., w.steigt * 1.25 - 0.08, 1.18, 0.8)] {
         let p = w.fuss + (w.aus * t + y * h * t.max(0.01)) * w.lang;
         for x in [-0.5, 0.5] {
             let f = (normal + quer * x * 0.7).normalized();
@@ -234,18 +234,23 @@ fn winterkrone(n: &mut Netz, art: usize, stufe: usize, fuss: Vector3, mass: Vect
     }
 }
 
-/// The trees: 0 beech, 1 oak, 2 birch, 3 pine, 4 spruce. Steps 0 to 2 for the distance, 3 throws
+/// The trees: 0 beech, 1 oak, 2 birch, 3 pine, 4 spruce, 5 a fruit tree. Steps 0 to 2 for the distance, 3 throws
 /// the shadow, 4 that of the bare tree, 5 to 7 are the bare trees themselves, 8 stands on the hills.
 pub const FERNE: usize = 8;
+pub const OBST: usize = 5;
+/// Broadleaved trees shed; three variants of each kind.
+pub fn laub(form: usize) -> bool {
+    form < 9 || form >= OBST * 3
+}
 pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     let mut n = Netz::default();
     let winter = (5..8).contains(&stufe);
     let kahl = stufe == 4;
     let nah = [0, 1, 2, 2, 2, 0, 1, 2, 3][stufe];
     let mut z = Zufall(0xb218bc1718be8 + (variante * 1532 + art * 18) as u64);
-    let h = [8.6, 7.9, 9.4, 11.8, 13.0][art] * [1., 0.91, 1.08][variante];
-    let b = [3.0, 3.6, 2.1, 2.5, 2.15][art] * [1., 1.13, 0.94][variante];
-    let r = [0.34, 0.46, 0.19, 0.24, 0.22][art];
+    let h = [8.6, 7.9, 9.4, 11.8, 13.0, 4.7][art] * [1., 0.91, 1.08][variante];
+    let b = [3.0, 3.6, 2.1, 2.5, 2.15, 1.9][art] * [1., 1.13, 0.94][variante];
+    let r = [0.34, 0.46, 0.19, 0.24, 0.22, 0.17][art];
     let holz = match art {
         2 => Color::from_rgb(1.35, 1.30, 1.18),
         3 => Color::from_rgb(0.47, 0.30, 0.20),
@@ -270,7 +275,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         }
     }
     if winter {
-        winterkrone(&mut n, art, stufe - 5, fuss, Vector3::new(b, h, r), &mut z, dunkler(holz, if art == 2 { 0.6 } else { 0.62 }));
+        winterkrone(&mut n, if art == OBST { 1 } else { art }, stufe - 5, fuss, Vector3::new(b, h, r), &mut z, dunkler(holz, if art == 2 { 0.6 } else { 0.62 }));
         return n;
     }
     if kahl {
@@ -323,7 +328,9 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         0 => (feld::LAUB, Color::from_rgba(0.112, 0.176, 0.040, 0.3), 8),
         1 => (feld::LAUB, Color::from_rgba(0.096, 0.152, 0.037, 0.3), 9),
         2 => (feld::BIRKE, Color::from_rgba(0.150, 0.215, 0.050, 0.3), 7),
-        _ => (feld::KIEFER, Color::from_rgba(0.150, 0.232, 0.105, 0.6), 7),
+        // The alpha tells the shader to hang apples into it.
+        OBST => (feld::LAUB, Color::from_rgba(0.128, 0.190, 0.050, 0.2), 6),
+        _ => (feld::KIEFER, Color::from_rgba(0.128, 0.205, 0.088, 0.6), 7),
     };
     let mut ballen = vec![];
     for j in 0..zahl {
@@ -343,6 +350,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
                 (d * weit + y * h * (0.36 + 0.53 * f), Vector3::new(r, r * 1.35, r))
             }
             _ => {
+                let art = art.min(1);
                 let weit = b * [0.60, 0.68][art] * (1. - 0.82 * f * f) * z.zwischen(0.82, 1.12);
                 let r = b * (0.50 - 0.08 * f) * z.zwischen(0.88, 1.12);
                 (d * weit + y * h * ([0.44, 0.47][art] + [0.40, 0.33][art] * f), Vector3::new(r, r * [0.92, 0.80][art], r))
@@ -440,7 +448,7 @@ mod tests {
     use super::*;
     #[test]
     fn baeume_bleiben_schlank() {
-        for art in 0..5 {
+        for art in 0..6 {
             for v in 0..3 {
                 let d: Vec<_> = (0..9).map(|s| baum(art, v, s).dreiecke()).collect();
                 assert!(d[0] < 1900 && d[1] < 900 && d[2] < 420 && d[3] < 420 && d[8] < 180, "{art} {v} {d:?}");

@@ -1,0 +1,114 @@
+//! Fruit trees and birches beside the houses. They belong to the picture alone: nobody fells them, and they give way when something is built.
+use crate::form::OBST;
+use regeln::{Art, Bau, Baum, Ort, TAG, Welt, Zufall, abstand};
+use std::f32::consts::TAU;
+
+/// Days until a freshly planted tree is grown.
+const WACHSEN: f32 = 6.;
+struct Hausbaum {
+    haus: u32,
+    baum: Baum,
+    reif: f32,
+    wuchs: f32,
+}
+#[derive(Default)]
+pub struct Obst {
+    baeume: Vec<Hausbaum>,
+    kennung: Option<u64>,
+    zeit: f64,
+}
+
+fn zahl(b: &Bau) -> usize {
+    match b.art {
+        Art::Bauernhof => 5,
+        Art::Wohnhaus | Art::Uferhaus | Art::Muehle | Art::Taverne => 2,
+        Art::Handwerkerhaus | Art::Forsthuette => 1,
+        _ => 0,
+    }
+}
+fn frei(welt: &Welt, haus: &Bau, o: Ort) -> bool {
+    let land = &welt.land;
+    let (tuer, d) = (haus.tuer(), [o[0] - haus.ort[0], o[1] - haus.ort[1]]);
+    let vorn = [tuer[0] - haus.ort[0], tuer[1] - haus.ort[1]];
+    // Not before the door, and never on the way to it.
+    let weit = vorn[0].hypot(vorn[1]).max(0.1);
+    let (vor, quer) = ((d[0] * vorn[0] + d[1] * vorn[1]) / weit, (d[0] * vorn[1] - d[1] * vorn[0]) / weit);
+    let pfad = |x: f32, z: f32| regeln::Land::feld([o[0] + x, o[1] + z]).is_none_or(|f| land.pfad[f] > 0.22 || land.belag[f]);
+    !(vor > 0. && quer.abs() < 3.2)
+        && land.y(o) > 1.1
+        && land.steil(o) < 0.4
+        && !land.ist_fels(o)
+        && ![(0., 0.), (1.2, 0.), (-1.2, 0.), (0., 1.2), (0., -1.2)].into_iter().any(|(x, z)| pfad(x, z))
+        && !verbaut(welt, o)
+        && land.baeume.iter().all(|b| b.gefaellt.is_some() || abstand(b.ort, o) > 3.2)
+}
+fn verbaut(welt: &Welt, o: Ort) -> bool {
+    welt.bauten.iter().any(|b| b.drin(o, if b.art == Art::Weg { 0.9 } else { 1.7 }))
+}
+
+impl Obst {
+    /// The trees as the wood draws them, after its own.
+    pub fn baeume(&self) -> impl Iterator<Item = &Baum> {
+        self.baeume.iter().map(|b| &b.baum)
+    }
+    pub fn zeige(&mut self, welt: &Welt, dt: f32) {
+        let kennung = welt.bauten.iter().fold(welt.bauten.len() as u64, |k, b| k.wrapping_mul(1099511628211) ^ (b.id as u64 * 2 + b.fertig() as u64));
+        let anfang = self.kennung.is_none();
+        if self.kennung != Some(kennung) {
+            self.kennung = Some(kennung);
+            self.pflanze(welt, anfang);
+        }
+        let tage = if anfang { 0. } else { ((welt.zeit - self.zeit) / TAG as f64).max(0.) as f32 };
+        self.zeit = welt.zeit;
+        for b in &mut self.baeume {
+            if let Some(t) = &mut b.baum.gefaellt {
+                *t += dt;
+            } else if b.baum.wuchs < b.reif {
+                // In steps, so that the wood need not touch them in every picture.
+                b.wuchs += tage * b.reif / WACHSEN;
+                if b.wuchs > b.baum.wuchs + 0.012 {
+                    b.baum.wuchs = b.wuchs.min(b.reif);
+                }
+            }
+        }
+        self.baeume.retain(|b| b.baum.gefaellt.is_none_or(|t| t < 3.));
+    }
+    fn pflanze(&mut self, welt: &Welt, gross: bool) {
+        for b in &mut self.baeume {
+            let haus = welt.bauten.iter().any(|h| h.id == b.haus && !h.abriss);
+            if b.baum.gefaellt.is_none() && (!haus || verbaut(welt, b.baum.ort)) {
+                (b.baum.gefaellt, b.baum.sturz) = (Some(0.), b.baum.dreh);
+            }
+        }
+        for h in welt.bauten.iter().filter(|b| b.fertig()) {
+            let soll = zahl(h);
+            let mut z = Zufall(h.saat ^ 0x0b57);
+            let hat = self.baeume.iter().filter(|b| b.haus == h.id && b.baum.gefaellt.is_none()).count();
+            let m = h.art.plan().mass;
+            let mut fehlt = soll.saturating_sub(hat);
+            // An orchard keeps to one side of the farm.
+            let seite = z.zahl() * TAU;
+            for i in 0..60 {
+                if fehlt == 0 {
+                    break;
+                }
+                let a = if soll > 2 { seite + z.zwischen(-1.1, 1.1) + (i / 15) as f32 * 1.6 } else { z.zahl() * TAU };
+                let aus = z.zwischen(2.2, if soll > 2 { 10. } else { 4.6 });
+                let p = h.welt([a.sin() * (m[0] * 0.62 + aus), a.cos() * (m[1] * 0.62 + aus)]);
+                let (birke, k, dreh) = (soll <= 2 && z.zahl() < 0.4, z.zwischen(0.82, 1.08), z.zahl() * TAU);
+                if self.baeume.iter().any(|b| abstand(b.baum.ort, p) < 3.9) || !frei(welt, h, p) {
+                    continue;
+                }
+                let reif = if birke { 0.66 * k } else { k };
+                let wuchs = if gross { reif } else { 0.05 };
+                self.baeume.push(Hausbaum {
+                    haus: h.id,
+                    baum: Baum { ort: p, form: if birke { 2 } else { OBST as u8 }, dreh, wuchs, gefaellt: None, sturz: 0. },
+                    reif,
+                    wuchs,
+                });
+                fehlt -= 1;
+            }
+        }
+    }
+}

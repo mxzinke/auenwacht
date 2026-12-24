@@ -1,7 +1,8 @@
 use crate::{
     boden::{draussen, wildnis},
-    form::{FERNE, ast, baum, radial},
+    form::{FERNE, ast, baum, laub, radial},
     netz::Netz,
+    obst::Obst,
     stoff,
 };
 use godot::classes::{
@@ -21,6 +22,7 @@ pub struct Wald {
     ferne_kahl: bool,
     gruppen: Vec<Gruppe>,
     stand: Vec<Baum>,
+    obst: Obst,
     stumpf: Gd<MultiMesh>,
     adern: Vec<[f32; 2]>,
 }
@@ -136,11 +138,11 @@ impl Wald {
         let schatten = ShaderMaterial::new_gd();
         let laubschatten = stoff("schatten", &bilder);
         // Conifers have no bare forms.
-        let holz: Vec<Vec<_>> = (0..15)
+        let holz: Vec<Vec<_>> = (0..18)
             .map(|i| {
                 (0..=FERNE)
                     .map(|s| {
-                        let s = if i >= 9 && (4..8).contains(&s) { FERNE } else { s };
+                        let s = if !laub(i) && (4..8).contains(&s) { FERNE } else { s };
                         baum(i / 3, i % 3, s).fertig(match s {
                             3 => &laubschatten,
                             4 => &schatten,
@@ -181,22 +183,27 @@ impl Wald {
             stumpf,
             gruppen: vec![],
             stand: vec![],
+            obst: Obst::default(),
         };
-        s.gruppiere(land);
+        s.obst.zeige(welt, 0.);
+        let obst = std::mem::take(&mut s.obst);
+        s.gruppiere(land, &land.baeume.iter().chain(obst.baeume()).collect::<Vec<_>>());
+        s.obst = obst;
         s
     }
-    fn gruppiere(&mut self, land: &Land) {
+    fn gruppiere(&mut self, land: &Land, alle: &[&Baum]) {
         for mut k in self.grund.get_children().iter_shared() {
             k.queue_free();
         }
         self.gruppen.clear();
         let mut gruppen = BTreeMap::new();
-        for (i, b) in land.baeume.iter().enumerate() {
+        for (i, b) in alle.iter().enumerate() {
             let [x, z] = b.ort.map(|v| (v / 24.).floor() as i32);
             // Birch groves along the low shore of the Auental.
             let birke = land.tal == 0 && b.form < 2 && b.ort[0] > 18. && land.y(b.ort) < 1.76 && i % 4 != 0;
             let art = if birke { 2 } else { b.form as usize };
-            let form = art * 3 + i % 3;
+            // Two of the three variants to a tile: half the draw calls, and turned as they are nobody sees it.
+            let form = art * 3 + ((x + 2 * z).rem_euclid(3) as usize + if i < land.baeume.len() { i % 2 } else { 0 }) % 3;
             gruppen.entry((x, z, form)).or_insert_with(Vec::new).push(i);
         }
         for ((x, z, form), nummern) in gruppen {
@@ -205,14 +212,13 @@ impl Wald {
             let (mut satz_baum, knoten) = pflanzung(&mut self.grund, m, mitte, nummern.len(), false, 260.);
             let mut schatten = satz(&mut self.grund, s, mitte, nummern.len(), true, 92.);
             for (j, &i) in nummern.iter().enumerate() {
-                let b = &land.baeume[i];
-                let t = lage(b, land, mitte, &self.adern);
+                let t = lage(alle[i], land, mitte, &self.adern);
                 satz_baum.set_instance_transform(j as i32, t);
                 schatten.set_instance_transform(j as i32, t);
             }
             self.gruppen.push(Gruppe { knoten, zweite: None, anteil: 0., satz: satz_baum, schatten, mitte, form, stufe: 2, nummern });
         }
-        self.stand.clone_from(&land.baeume);
+        self.stand = alle.iter().map(|&b| b.clone()).collect();
         self.stumpf.set_instance_count(self.stand.len() as i32);
         self.stuempfe(land);
     }
@@ -228,20 +234,24 @@ impl Wald {
     }
     pub fn zeige(
         &mut self,
-        land: &Land,
+        welt: &regeln::Welt,
         kamera: &Gd<Camera3D>,
         dt: f32,
         jahr: f32,
         licht: &crate::licht::Licht,
         ebnen: Option<&crate::boden::Aenderung>,
     ) -> bool {
+        let land = &welt.land;
+        let mut obst = std::mem::take(&mut self.obst);
+        obst.zeige(welt, dt);
+        let alle: Vec<_> = land.baeume.iter().chain(obst.baeume()).collect();
         for stoff in [&mut self.nah, &mut self.reisig] {
             stoff.set_shader_parameter("streulicht", &licht.streulicht.to_variant());
             stoff.set_shader_parameter("strahl", &licht.strahl.to_variant());
         }
-        let neu = self.stand.len() != land.baeume.len() || self.stand.iter().zip(&land.baeume).any(|(a, b)| a.ort != b.ort || a.form != b.form);
+        let neu = self.stand.len() != alle.len() || self.stand.iter().zip(&alle).any(|(a, b)| a.ort != b.ort || a.form != b.form);
         if neu {
-            self.gruppiere(land);
+            self.gruppiere(land, &alle);
         }
         let auge = kamera.get_global_position();
         let kahl = !(0.015..0.74).contains(&jahr);
@@ -256,8 +266,8 @@ impl Wald {
         let mut wuchs = false;
         for g in &mut self.gruppen {
             let wechsel = (g.form * 5 % 9) as f32 / 8.;
-            let kahl = g.form < 9 && !(0.004 + wechsel * 0.022..0.736 + wechsel * 0.012).contains(&jahr);
-            if g.form < 9 && (neu || (g.stufe >= 5) != kahl) {
+            let kahl = laub(g.form) && !(0.004 + wechsel * 0.022..0.736 + wechsel * 0.012).contains(&jahr);
+            if laub(g.form) && (neu || (g.stufe >= 5) != kahl) {
                 g.schatten.set_mesh(&self.holz[g.form][if kahl { 4 } else { 3 }]);
             }
             let d = auge.distance_to(g.mitte);
@@ -287,7 +297,7 @@ impl Wald {
                 g.anteil = anteil;
             }
             for (j, &i) in g.nummern.iter().enumerate() {
-                let b = &land.baeume[i];
+                let b = alle[i];
                 let a = &mut self.stand[i];
                 let alt = a.gefaellt.unwrap_or(-1.);
                 let zeit = b.gefaellt.unwrap_or(-1.);
@@ -323,6 +333,7 @@ impl Wald {
                 }
             }
         }
+        self.obst = obst;
         neu || fall || wuchs
     }
 }

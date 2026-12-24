@@ -9,6 +9,7 @@ mod kraut;
 mod licht;
 mod luft;
 mod netz;
+mod obst;
 mod pfade;
 mod wald;
 pub use licht::Wetter;
@@ -83,7 +84,7 @@ impl Landschaft {
             self.kraut.felder(&welt.land, &self.flaechen);
             self.neu = false;
         }
-        let gerodet = self.wald.zeige(&welt.land, kamera, dt, welt.jahresgang(), &self.licht, ebnen.as_ref());
+        let gerodet = self.wald.zeige(welt, kamera, dt, welt.jahresgang(), &self.licht, ebnen.as_ref());
         self.boden.zeige(welt, gerodet, self.licht.wetter.schnee);
     }
     pub fn flaechen(&mut self, flaechen: &[Flaeche]) {
