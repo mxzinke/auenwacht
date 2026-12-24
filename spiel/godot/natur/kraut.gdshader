@@ -11,6 +11,7 @@ varying vec3 ton;
 varying flat int art;
 varying float reif;
 varying flat float rispe;
+varying flat float kohl;
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     vec2 p=fuss.xz/256.+.5;
@@ -25,6 +26,7 @@ void vertex(){
     bool acker=nr==5. || nr==13.;
     art=nr<4. ? 3 : nr==13. ? 2 : (nr>=8. && nr<=12.) || nr==14. || nr==7. ? 1 : 0;
     rispe=float(nr==9.);
+    kohl=float(nr==15.);
     float h=max(0.,VERTEX.y-fuss.y);
     float wurf=fract(dot(fuss.xz,vec2(.736,.367)));
     vec2 ader=textureLod(erze,p,0.).ga;
@@ -92,6 +94,8 @@ void fragment(){
         // Little light gets down between the stalks.
         c*=mix(.24,1.10,smoothstep(1.,.52,fract(UV.y*4.)));
     }
+    // Cabbage is blue green with pale ribs, not mint.
+    c=mix(c,c*c*vec3(1.5,1.55,1.75)+c*vec3(.20,.26,.22),kohl);
     if (art==3) c=mix(vec3(.31),c,.78)*3.0;
     vec3 laub=COLOR.rgb;
     // The moon has no red to give: autumn leaves turn grey blue at night.

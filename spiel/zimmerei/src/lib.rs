@@ -320,8 +320,8 @@ mod tests {
                     let mut ende = 0f32;
                     for n in lod {
                         for &[x, y, z] in &n.ort {
-                            // Steps that lead on down a slope lie in the ground elsewhere.
-                            let vor = if y < 0. { 3. } else { 2.1 };
+                            // Only steps in the ground may reach further, for a slope before the door.
+                            let vor = if y < 0. { 2.8 } else { 2.1 };
                             assert!(x.abs() <= bau.mass[0] / 2. + 1.0 && z.abs() <= bau.mass[1] / 2. + vor && (-2.02..=bau.hoehe + 0.01).contains(&y), "{art:?} {x} {y} {z}");
                         }
                         let len = n.ort.len();
@@ -340,7 +340,7 @@ mod tests {
                                 assert!(f > 0. && f <= 1.);
                                 assert_eq!(f, n.folge[e[0] as usize]);
                                 if matches!(n.stoff, Ziegel | Schindel | Stroh) {
-                                    assert!(f >= 0.72, "{art:?} {:?} {f}", n.stoff);
+                                    assert!(f >= 0.72, "{art:?} {:?} {f} {a:?}", n.stoff);
                                 }
                                 ende = ende.max(f);
                             }
