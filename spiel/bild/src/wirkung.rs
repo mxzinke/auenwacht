@@ -17,6 +17,7 @@ pub struct Wirkung {
     flecken: Vec<(Gd<Decal>, f32)>,
     fleck: Gd<ImageTexture>,
     wurzel: Gd<Node3D>,
+    pfeile: Vec<Gd<MeshInstance3D>>,
     pub blut: bool,
     los: u32,
 }
@@ -106,7 +107,18 @@ impl Wirkung {
                 Stoss { name: a.name, knoten, naechster: 0 }
             })
             .collect();
-        Self { arten, flecken: vec![], fleck: fleckbild(), wurzel, blut: true, los: 7 }
+        let pfeile = (0..24)
+            .map(|_| {
+                let mut k = MeshInstance3D::new_alloc();
+                if let Some(m) = crate::haeuser::geraet("pfeil") {
+                    k.set_mesh(&m);
+                }
+                k.set_visible(false);
+                wurzel.add_child(&k);
+                k
+            })
+            .collect();
+        Self { arten, pfeile, flecken: vec![], fleck: fleckbild(), wurzel, blut: true, los: 7 }
     }
     fn z(&mut self) -> f32 {
         self.los = self.los.wrapping_mul(1664525).wrapping_add(1013904223);
@@ -121,7 +133,25 @@ impl Wirkung {
         k.restart();
         k.set_emitting(true);
     }
-    pub fn zeige(&mut self, welt: &Welt, schlaege: &[Schlag], tempo: f32, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, schlaege: &[Schlag], anteil: f32, tempo: f32, dt: f32) {
+        // Arrows fly in a flat bow; those that miss stay in the ground.
+        let mut neu = welt.pfeile.iter().rev();
+        for k in &mut self.pfeile {
+            let Some(p) = neu.next().filter(|p| !p.sitzt || p.seit < p.flug) else {
+                k.set_visible(false);
+                continue;
+            };
+            let t = ((p.seit - regeln::SCHRITT * (1. - anteil)) / p.flug.max(0.05)).clamp(0., 1.);
+            let a = Vector3::new(p.von[0], welt.land.y(p.von) + 1.45, p.von[1]);
+            let b = Vector3::new(p.nach[0], welt.land.y(p.nach) + if p.sitzt { 1.15 } else { 0.05 }, p.nach[1]);
+            let hoch = 0.05 * a.distance_to(b);
+            let ort = |t: f32| a.lerp(b, t) + Vector3::UP * (4. * hoch * t * (1. - t));
+            let r = (ort(t + 0.02) - ort(t - 0.02)).normalized();
+            let spitze = ort(t) + r * if t >= 1. { 0.12 } else { 0. };
+            let quer = Vector3::UP.cross(r).normalized();
+            k.set_transform(Transform3D::new(Basis::from_cols(quer, r.cross(quer), r), spitze - r * 0.73));
+            k.set_visible(p.seit > 0.);
+        }
         use std::f32::consts::PI;
         for a in &mut self.arten {
             for k in &mut a.knoten {

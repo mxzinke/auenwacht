@@ -15,6 +15,18 @@ pub struct Bande {
     pub lager: Option<usize>,
     pub flieht: bool,
 }
+/// An arrow on its way, or stuck in the ground for a while.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Pfeil {
+    pub von: Ort,
+    pub nach: Ort,
+    pub ziel: u32,
+    pub seit: f32,
+    pub flug: f32,
+    pub sitzt: bool,
+}
+/// Seconds from drawing the bow until the string is let go.
+pub const LOSLASSEN: f32 = 1.5;
 /// Seconds from the start of a blow until it lands; the picture swings in time.
 pub const TREFFER: f32 = 0.55;
 pub const HIEB: f32 = 1.5;
@@ -139,6 +151,18 @@ impl Welt {
         let feind =
             self.feinde().filter(|f| abstand(f.ort, mitte) < blick || abstand(f.ort, m.ort) < 14.).map(|f| f.ort).min_by(|a, b| abstand(*a, m.ort).total_cmp(&abstand(*b, m.ort)));
         if let Some(f) = feind {
+            if self.schuetze(m) {
+                let gut = |x: &&Mensch| (4.5..19.).contains(&abstand(x.ort, m.ort)) && self.sicht(m.ort, x.ort);
+                let ziel = self.feinde().filter(gut).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort))).map(|x| (x.id, x.ort));
+                if let Some((id, ort)) = ziel {
+                    p.push_back(Tun::Schau(ort));
+                    p.push_back(Tun::Tu(Haltung::Schuss, LOSLASSEN, Wirkung::Pfeil(id)));
+                    p.push_back(Tun::Tu(Haltung::Schuss, 0.85, Wirkung::Nichts));
+                    let pause = self.zufall.zwischen(0.3, 1.1);
+                    p.push_back(Tun::Tu(Haltung::Stehen, pause, Wirkung::Nichts));
+                    return true;
+                }
+            }
             let d = abstand(f, m.ort).max(0.1);
             // Short runs, so that the aim follows the enemy.
             let l = (d - 0.8).clamp(0., 9.) / d;
@@ -173,6 +197,64 @@ impl Welt {
             return true;
         }
         false
+    }
+    /// Every second guard of a tower carries a bow.
+    pub fn schuetze(&self, m: &Mensch) -> bool {
+        self.ist_wache(m) && self.leute.iter().filter(|x| x.arbeit == m.arbeit && x.id < m.id).count() % 2 == 1
+    }
+    /// No house between the two.
+    fn sicht(&self, a: Ort, b: Ort) -> bool {
+        let n = abstand(a, b).ceil().max(1.);
+        (1..n as i32).all(|k| {
+            let t = k as f32 / n;
+            let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            !self.bauten.iter().any(|b| b.fortschritt > 0.3 && !matches!(b.art, Acker | Weide | Weg | Marktplatz) && b.drin(p, 0.))
+        })
+    }
+    pub(crate) fn schiesse(&mut self, m: &Mensch, ziel: u32) {
+        let Some(z) = self.leute.iter().find(|x| x.id == ziel && x.tot.is_none()) else { return };
+        let (d, im_kampf, tempo, blick, ort) = (abstand(z.ort, m.ort), z.gegner.is_some(), z.tempo, z.blick, z.ort);
+        let flug = d / 26.;
+        let sitzt = self.zufall.zahl() < 0.75 - 0.02 * d - if im_kampf { 0.15 } else { 0. };
+        let mut nach = [ort[0] + tempo * flug * blick.sin(), ort[1] + tempo * flug * blick.cos()];
+        if !sitzt {
+            // Past the man and into the ground.
+            let w = self.zufall.zwischen(0., 6.28);
+            nach = [nach[0] + (nach[0] - m.ort[0]) / d * 1.8 + 0.7 * w.sin(), nach[1] + (nach[1] - m.ort[1]) / d * 1.8 + 0.7 * w.cos()];
+        }
+        self.pfeile.push(Pfeil { von: m.ort, nach, ziel, seit: 0., flug, sitzt });
+    }
+    pub(crate) fn pfeile_fliegen(&mut self, dt: f32) {
+        let mut tote = vec![];
+        for i in 0..self.pfeile.len() {
+            let vorher = self.pfeile[i].seit;
+            self.pfeile[i].seit += dt;
+            let p = self.pfeile[i].clone();
+            if !p.sitzt || vorher >= p.flug {
+                continue;
+            }
+            let glueck = self.zufall.zahl();
+            let Some(z) = self.leute.iter_mut().find(|m| m.id == p.ziel && m.tot.is_none()) else {
+                self.pfeile[i].sitzt = false;
+                continue;
+            };
+            self.pfeile[i].nach = z.ort;
+            if p.seit >= p.flug {
+                z.leben -= 0.3 + 0.2 * glueck;
+                if z.leben <= 0. {
+                    tote.push(z.id);
+                } else if z.gegner.is_none() {
+                    // He staggers, then goes on with what he was about.
+                    z.pfad.clear();
+                    z.seit = 0.;
+                    z.plan.push_front(Tun::Tu(Haltung::Getroffen, 0.95, Wirkung::Nichts));
+                }
+            }
+        }
+        for t in tote {
+            self.sterben(t, Tod::Kampf);
+        }
+        self.pfeile.retain(|p| p.seit < if p.sitzt { p.flug + 0.05 } else { p.flug + 40. });
     }
     fn staerke(&self, m: &Mensch) -> f32 {
         if self.ist_wache(m) {
@@ -228,6 +310,7 @@ impl Welt {
         }
     }
     pub(crate) fn kampf_schritt(&mut self, dt: f32) {
+        self.pfeile_fliegen(dt);
         if self.banden.is_empty() {
             return;
         }

@@ -5,6 +5,7 @@ use godot::classes::animation::LoopMode;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::*;
 use godot::prelude::*;
+use regeln::kampf::LOSLASSEN;
 use regeln::leute::{Fuhre, Haltung, Mensch, Rolle, Wer};
 use regeln::{Art, Ware, Welt};
 use serde::Deserialize;
@@ -349,7 +350,12 @@ impl Leute {
             if f.folge.0 != m.haltung {
                 f.folge = (m.haltung, f.folge.1 + 1);
             }
-            let (clip, haelt) = bewegung(m, art, &self.buch, f.folge.1);
+            let wacht = match tracht {
+                "wache" if m.fuhre == Fuhre::Hand && m.traegt.is_none() && welt.schuetze(m) => Wacht::Bogen,
+                "wache" if m.fuhre == Fuhre::Hand && m.traegt.is_none() => Wacht::Spiess,
+                _ => Wacht::Keine,
+            };
+            let (clip, haelt) = bewegung(m, art, &self.buch, f.folge.1, wacht);
             let clip_neu = clip != f.clip;
             if clip_neu {
                 if let Some(c) = self.buch.clips.get(&clip) {
@@ -364,12 +370,17 @@ impl Leute {
                 }
                 f.clip = clip.clone();
                 f.seit = 0.;
+                // An arrow has no windup: the body answers at once.
+                if m.haltung == Haltung::Getroffen && m.gegner.is_none() {
+                    f.seit = 0.5;
+                    f.spieler.seek(0.5);
+                }
             }
             let c = self.buch.clips.get(&clip).cloned().unwrap_or_default();
             // The feet keep pace with the ground.
             let lauf = if c.tempo > 0. && m.tempo > 0. {
                 m.tempo / c.tempo
-            } else if m.gegner.is_some() || matches!(m.haltung, Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen) {
+            } else if m.gegner.is_some() || matches!(m.haltung, Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen | Haltung::Schuss) {
                 // Two bodies meet to the millimetre only in the same time.
                 1.
             } else { 0.94 + 0.12 * (m.id % 7) as f32 / 7. };
@@ -386,7 +397,8 @@ impl Leute {
                 f.ding2.set_visible(c.zusatz.is_some());
                 if let Some(z) = &c.zusatz {
                     f.hand2.set_bone_name(&z.knochen);
-                    if let Some(x) = geraet(&z.geraet) {
+                    let alt = (z.geraet == "schild" && matches!(m.rolle, Rolle::Raeuber(_))).then(|| geraet("schild_alt")).flatten();
+                    if let Some(x) = alt.or_else(|| geraet(&z.geraet)) {
                         f.ding2.set_mesh(&x);
                     }
                     f.ding2.set_transform(griff(z.ort, z.drehung));
@@ -406,6 +418,9 @@ impl Leute {
             }
             if !haelt.is_empty() && !f.ding.is_visible() && (f.seit > 0.24 || c.dauer <= 0.) {
                 f.ding.set_visible(true);
+            }
+            if m.haltung == Haltung::Schuss && f.ding.is_visible() == (f.seit > LOSLASSEN) {
+                f.ding.set_visible(f.seit <= LOSLASSEN);
             }
             if !haelt.is_empty() && !c.knochen.is_empty() {
                 f.ding.set_transform(griff(c.ort, c.drehung));
@@ -432,6 +447,7 @@ fn laut(m: &Mensch) -> &'static str {
         Haltung::Schmieden => "amboss",
         Haltung::Graben => "spaten",
         Haltung::Schlag => "hieb",
+        Haltung::Schuss => "bogen",
         Haltung::Abwehr => "schild",
         Haltung::Getroffen => "wunde",
         Haltung::Schoepfen => "eimer",
@@ -458,7 +474,13 @@ fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
     boden
 }
 /// Which movement belongs to what somebody does, and what is in the hands.
-fn bewegung(m: &Mensch, art: &str, buch: &Buch, folge: u32) -> (String, String) {
+#[derive(Clone, Copy, PartialEq)]
+enum Wacht {
+    Keine,
+    Spiess,
+    Bogen,
+}
+fn bewegung(m: &Mensch, art: &str, buch: &Buch, folge: u32, wacht: Wacht) -> (String, String) {
     use Haltung::*;
     let schwer = m.traegt.is_some_and(|(w, _)| w == Ware::Stamm);
     let last = m.traegt.map(|(w, _)| warenbild(w).to_string()).unwrap_or_default();
@@ -468,6 +490,10 @@ fn bewegung(m: &Mensch, art: &str, buch: &Buch, folge: u32) -> (String, String) 
     let name = match m.haltung {
         Gehen | Rennen if m.fuhre == Fuhre::Karre => "schieben",
         Gehen | Rennen if m.fuhre == Fuhre::Ochse => "fuehren",
+        Gehen if wacht != Wacht::Keine => "wachgang",
+        Stehen if wacht == Wacht::Bogen && !kaempft => "bogen_stehen",
+        Stehen if wacht == Wacht::Spiess && !kaempft => "wache_stehen",
+        Schuss => "schuss",
         Gehen if m.krank => "krank",
         Gehen if schwer => "gehen_schulter",
         Gehen | Rennen if m.traegt.is_some() => "gehen_arme",
@@ -520,7 +546,7 @@ fn bewegung(m: &Mensch, art: &str, buch: &Buch, folge: u32) -> (String, String) 
         "rufen" | "kaufen" => "reden",
         "sturz_2" => "sturz",
         "huepfen" | "fangen" | "tanzen" => "spielen",
-        "schieben" | "fuehren" | "krank" | "gehen_schulter" => "gehen",
+        "schieben" | "fuehren" | "krank" | "gehen_schulter" | "wachgang" => "gehen",
         "schmieden" => "haemmern",
         "kneten" => "jaeten",
         _ => "stehen",

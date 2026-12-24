@@ -299,7 +299,7 @@ impl INode3D for Spiel {
         for m in self.welt.leute.iter().filter(|m| m.tot.is_some_and(|x| (1.2..1.2 + SCHRITT * n as f32).contains(&x)) && m.leben <= 0.) {
             t.wirkung.klecks(m.ort, 1.3, &self.welt);
         }
-        t.wirkung.zeige(&self.welt, &t.leute.schlaege, tempo, dt);
+        t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
         t.hoefe.zeige(&self.welt, &t.haeuser.stoffe, &t.tiere, &t.leute, abend, dt);
         self.zeichne(&mut t);
         let stand =
@@ -983,7 +983,7 @@ impl Spiel {
                 if let Some(b) = self.welt.bauten.iter_mut().find(|b| Some(b.id) == turm) {
                     b.lager[Ware::Waffen] = 4;
                 }
-                self.welt.ueberfall(o, z(3) as u16);
+                self.welt.ueberfall([o[0], o[1] - z(4)], z(3) as u16);
                 let mut k = 0;
                 for m in self.welt.leute.iter_mut().filter(|m| m.wer == regeln::Wer::Mann && m.rolle == Rolle::Dorf).take(z(3) as usize) {
                     k += 1;

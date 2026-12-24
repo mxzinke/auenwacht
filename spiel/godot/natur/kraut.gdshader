@@ -47,6 +47,7 @@ void vertex(){
 }
 void fragment(){
     NORMAL=FRONT_FACING ? NORMAL : -NORMAL;
+    if (UV.x>0. && UV.y>.5) NORMAL=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
     float oben=(mat3(INV_VIEW_MATRIX)*NORMAL).y;
     vec3 c;
     float a=1.;
@@ -55,7 +56,7 @@ void fragment(){
         vec4 m=texture(windbild,p*.14);
         vec3 stein=texture(kies,p*.086).rgb;
         c=mix(stein,vec3(.11,.18,.019)*(.61+m.a),smoothstep(.92,1.22,m.r+.63*oben+.28*m.a))*(.47+.58*oben);
-    c*=COLOR.rgb;
+        c*=COLOR.rgb;
     } else {
         vec4 f=texture(blatt,UV);
         c=f.rgb*COLOR.rgb;

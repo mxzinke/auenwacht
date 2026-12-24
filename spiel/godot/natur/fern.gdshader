@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode world_vertex_coords, unshaded, cull_back;
+render_mode world_vertex_coords, unshaded, cull_disabled;
 #define FERN
 #include "baum.gdshaderinc"
 

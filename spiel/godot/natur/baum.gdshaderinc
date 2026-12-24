@@ -8,11 +8,10 @@ uniform sampler2D borke : source_color, filter_linear_mipmap,repeat_enable;
 uniform sampler2D windbild : filter_linear_mipmap,repeat_enable;
 uniform sampler2D streu : repeat_enable,filter_linear_mipmap;
 instance uniform float schnitt = 0.;
-varying flat float wechsel;
 float maske(vec2 pixel){
-    if (wechsel==0.) return 1.;
+    if (schnitt==0.) return 1.;
     float k=fract(52.982*fract(dot(floor(pixel),vec2(.06711056,.00583715))));
-    return wechsel>0. ? step(wechsel,k) : 1.-step(-wechsel,k);
+    return schnitt>0. ? step(schnitt,k) : 1.-step(-schnitt,k);
 }
 varying float decke;
 varying float bluete;
@@ -30,7 +29,6 @@ varying vec3 einfall;
 varying float reif;
 #endif
 void vertex() {
-    wechsel=schnitt;
     vec3 fuss = MODEL_MATRIX[3].xyz;
     float art = COLOR.a;
     float h = max(0.,VERTEX.y-fuss.y);

@@ -160,6 +160,8 @@ impl Ton {
                 "huhn" => ("hen", 0.35),
                 "hund" => ("dog", 0.6),
                 "hieb" => ("swipe", 0.5),
+                "bogen" => ("arrow", 0.7),
+                "boden" => ("boltHit", 0.3),
                 "schild" => (["shield", "sword"][(self.zufall() * 2.) as usize % 2], 0.85),
                 "wunde" => ("boltHit", 0.8),
                 "baum" => ("thud", 1.),

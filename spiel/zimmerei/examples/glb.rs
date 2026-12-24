@@ -67,6 +67,9 @@ fn main() -> io::Result<()> {
     for art in Art::ALLE {
         ausgabe(&format!("{art:?}"), baue(art, saat))?;
     }
+    for i in 0..5 {
+        ausgabe(&format!("Burg{i}"), burg_stufe(i, saat))?;
+    }
     for art in Zier::ALLE {
         ausgabe(&format!("{art:?}"), ziere(art, saat))?;
     }
@@ -79,6 +82,7 @@ fn main() -> io::Result<()> {
     Ok(())
 }
 fn ausgabe(art: &str, mut bau: Bau) -> io::Result<()> {
+    let flaechen = [bau.nah.len(), bau.fern.len()];
     let bewegt = bau.dreht.iter().flat_map(|d| &d.netz).map(|n| n.index.len() / 3).sum::<usize>();
     for d in bau.dreht {
         for mut n in d.netz {
@@ -92,7 +96,7 @@ fn ausgabe(art: &str, mut bau: Bau) -> io::Result<()> {
         }
     }
     let plaetze = bau.plaetze.iter().map(|p| format!(r#"["{}",{:?}]"#, p.name, p.ort)).collect::<Vec<_>>().join(",");
-    fs::write(format!("schau/aus/{art}.json"), format!(r#"{{"plaetze":[{plaetze}],"lichter":{:?}}}"#, bau.lichter))?;
+    fs::write(format!("schau/aus/{art}.json"), format!(r#"{{"mass":{:?},"plaetze":[{plaetze}],"lichter":{:?}}}"#, bau.mass, bau.lichter))?;
     let mut werte = vec![];
     for (anhang, netze) in [("", bau.nah), ("-fern", bau.fern)] {
         let mut datei = Datei::default();
@@ -104,6 +108,6 @@ fn ausgabe(art: &str, mut bau: Bau) -> io::Result<()> {
         werte.push(zahl - bewegt);
         datei.schreibe(&format!("{art}{anhang}"))?;
     }
-    println!("{art} {werte:?} + {bewegt} beweglich, {:.2} m", bau.hoehe);
+    println!("{art} {werte:?} + {bewegt} beweglich, {:.2} m, Netze {flaechen:?}", bau.hoehe);
     Ok(())
 }

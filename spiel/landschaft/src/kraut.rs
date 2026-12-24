@@ -22,7 +22,7 @@ fn form(art: usize) -> Netz {
     let gruen = Color::from_rgba(0.65, 0.82, 0.51, 0.86);
     let hell = Color::from_rgba(1., 1., 1., 0.86);
     let farbe = match art {
-        2 | 4 => gruen,
+        4 => gruen,
         10 => Color::from_rgba(0.34, 0.61, 0.29, 0.86),
         0 => Color::from_rgba(0.45, 0.64, 0.28, 0.86),
         _ => hell,
@@ -48,6 +48,32 @@ fn form(art: usize) -> Netz {
                 }
             }
         }
+        2 => {
+            // Four tapered, arching blades with an independent curl.
+            for (i, (h, r)) in [(0.23, 0.17), (0.14, 0.21), (0.31, 0.085), (0.19, 0.155)].into_iter().enumerate() {
+                let d = radial(i as f32 * 2.4);
+                let quer = d.cross(y);
+                let start = d * 0.024 - y * 0.035;
+                let knick = d * (r * 0.46) + y * h * 0.71;
+                let ende = d * (r + 0.058) + y * h + quer * 0.034;
+                let farbe = Color::from_rgb(0.94 + i as f32 * 0.061, 1., 0.9);
+                let a = n.punkt(start - quer * 0.015, y, farbe, Vector2::ZERO);
+                n.punkt(start + quer * 0.015, y, farbe, Vector2::ZERO);
+                n.punkt(knick + quer * 0.022, y, farbe, Vector2::new(0.62, 0.));
+                n.punkt(knick - quer * 0.022, y, farbe, Vector2::new(0.62, 0.));
+                n.punkt(ende, y, farbe, Vector2::RIGHT);
+                n.viereck(a, a + 1, a + 2, a + 3);
+                n.dreieck(a + 3, a + 2, a + 4);
+            }
+        }
+        3 | 4 | 9 => {
+            let (h, b) = if art == 4 { (0.57, 0.54) } else { (0.44, 0.43) };
+            for i in 0..3 {
+                let d = radial(i as f32 * 2.094);
+                let richtung = y * h + d * (0.25 + 0.06 * i as f32);
+                karte(&mut n, art, richtung * 0.44, d.cross(y) * b, richtung, y, farbe);
+            }
+        }
         7 => karte(&mut n, 7, y * 0.027, x, z, y, hell),
         8 => {
             karte(&mut n, 8, y * 0.14, x, z, y, gruen);
@@ -58,9 +84,6 @@ fn form(art: usize) -> Netz {
         }
         _ => {
             let (h, b) = match art {
-                2 => (0.31, 0.62),
-                3 | 9 => (0.5, 0.56),
-                4 => (0.66, 0.71),
                 6 => (1.31, 0.97),
                 _ => (1.15, 0.56),
             };
@@ -97,7 +120,9 @@ impl Kraut {
         let land = &welt.land;
         let mut m = stoff("kraut", &["blatt", "windbild", "kies"]);
         boden.binde(&mut m);
-        let buendel: Vec<_> = (0..=10).map(|a| form(a).fertig(&m)).collect();
+        let mut gras = stoff("halm", &["wiese", "windbild"]);
+        boden.binde(&mut gras);
+        let buendel: Vec<_> = (0..=10).map(|a| form(a).fertig(if a == 2 { &gras } else { &m })).collect();
         let feld = Node3D::new_alloc();
         eltern.add_child(&feld);
         let mut z = Zufall(0x82e713fee14177);
@@ -150,7 +175,8 @@ impl Kraut {
                     }
                     match art {
                         0 | 1 => boden.abdunkeln(pos, k * 1.28, 0.86),
-                        2..=4 | 6 | 9 => boden.abdunkeln(pos, k * 0.34, 0.44),
+                        2 => boden.abdunkeln(pos, k * 0.19, 0.14),
+                        3 | 4 | 6 | 9 => boden.abdunkeln(pos, k * 0.28, 0.27),
                         _ => (),
                     }
                     orte[art].push(halm(pos, z.zahl() * std::f32::consts::TAU, k, k * z.zwischen(0.63, 1.29)));

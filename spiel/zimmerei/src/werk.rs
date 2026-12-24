@@ -69,7 +69,13 @@ pub struct Werk {
 }
 impl Werk {
     pub fn flaeche(&mut self, f: f32, s: Stoff, c: V, p: &[V]) {
-        let i = self.netze.iter().position(|n| n.stoff == s).unwrap_or_else(|| {
+        // The game uses identical textures, units and shaders for these pairs.
+        let material = |s| match s {
+            Eisen => Erde,
+            Pflanze => Tuch,
+            _ => s,
+        };
+        let i = self.netze.iter().position(|n| material(n.stoff) == material(s)).unwrap_or_else(|| {
             self.netze.push(Netz { stoff: s, ort: vec![], normale: vec![], uv: vec![], farbe: vec![], folge: vec![], index: vec![] });
             self.netze.len() - 1
         });

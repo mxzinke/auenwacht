@@ -136,6 +136,11 @@ pub struct Bau {
     pub stufen: Vec<(f32, &'static str)>,
 }
 
+/// Stages above four use the city castle.
+pub fn burg_stufe(stufe: u8, saat: u64) -> Bau {
+    modell([26., 26.], Los(saat), |w, bau| burg::burg(w, bau, stufe.min(4)))
+}
+
 pub fn baue(art: Art, saat: u64) -> Bau {
     let mut zufall = Los(saat);
     let (b, t) = match art {
@@ -177,7 +182,7 @@ pub fn baue(art: Art, saat: u64) -> Bau {
         }
         match art {
             Wohnhaus | Forsthuette | Uferhaus | Gaestekammer => haus::haus(w, bau, art, (saat % 8) as u8),
-            Burg => burg::burg(w, bau),
+            Burg => burg::burg(w, bau, 2),
             Lager | Holzfaeller | Saege | Fischer => hof::hof(w, bau, art),
             Wachturm | Foerster | Salzerei | Acker | Weide | Ochsenstall => land::baue(w, bau, art),
             Steinbruch | Stollen | Backstube | Schmiede | Braukeller | Karrenschuppen => gewerbe::baue(w, bau, art),

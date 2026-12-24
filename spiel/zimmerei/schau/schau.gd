@@ -27,14 +27,18 @@ func stoff(name:String):
       stoffe[name]=m
       return m
     m.shader = preload("res://stoff.gdshader")
-    var muster := name not in ["glas","eisen","pflanze"]
+    var schluessel=name
+    if name=="eisen": name="erde"
+    if name=="pflanze": name="tuch"
+    var muster := true
     m.set_shader_parameter("muster",muster)
     if muster:
       m.set_shader_parameter("farbe",textur(name))
       m.set_shader_parameter("relief",textur(name+"_n"))
       m.set_shader_parameter("rau",textur(name+"_r"))
       if name in ["ziegel","schindel"]: m.set_shader_parameter("kachel",1.0)
-    stoffe[name]=m
+    stoffe[schluessel]=m
+    return m
   return stoffe[name]
 
 func laden(art:String):
@@ -51,7 +55,7 @@ func laden(art:String):
   for teil in teile:
     for i in teil.mesh.get_surface_count():
       var name_stoff = teil.mesh.surface_get_material(i).resource_name.to_lower()
-      teil.set_surface_override_material(i,stoff(name_stoff))
+      teil.set_surface_override_material(i,stoff(name_stoff.rstrip("0123456789")))
   ausstattung.beladen(art)
   return wurzel
 
@@ -101,11 +105,13 @@ func _ready():
   grund.position.y=0.007
   add_child(grund)
   var arten=OS.get_cmdline_user_args()
+  var auge=arten.has("--auge")
+  if auge: arten.remove_at(arten.find("--auge"))
   var probe=arten.has("--probe")
   if probe: arten.remove_at(arten.find("--probe"))
   var nur_fern=arten.has("--fern")
   if nur_fern: arten.remove_at(arten.find("--fern"))
-  if arten.is_empty() and probe:
+  if arten.is_empty() and (probe or auge):
     for datei in DirAccess.get_files_at("res://aus"):
       if datei.ends_with(".glb") and not datei.ends_with("-fern.glb"):
         arten.append(datei.get_basename())
@@ -115,6 +121,23 @@ func _ready():
     if not modell:
       get_tree().quit(1)
       return
+    if auge:
+      var daten=JSON.parse_string(FileAccess.get_file_as_string("res://aus/"+art+".json"))
+      var mass=daten.mass
+      kamera.fov=52.
+      for i in 4:
+        var achse=Vector3.BACK.rotated(Vector3.UP,i*PI/2.)
+        var hoehe=clamp(modell.get_aabb().size.y*0.37,0.78,3.2) if modell is MeshInstance3D else 2.4
+        ort=achse*mass[1-i%2]*0.5+Vector3.UP*hoehe
+        var blick=achse*6.+Vector3.UP*(1.63-hoehe)
+        abstand=blick.length()
+        for nacht in [false,true]:
+          await bild(art+("-nacht" if nacht else "-auge")+str(i),blick,1.,nacht)
+      kamera.fov=39.
+      if not probe:
+        modell.queue_free()
+        await get_tree().process_frame
+        continue
     if probe:
       var kasten=AABB()
       for teil in [modell]+modell.find_children("*","MeshInstance3D",true,false):
@@ -161,7 +184,7 @@ func _ready():
     await bild(art+"-wand",Vector3(0.42,0.085,1.))
     modell.queue_free()
     await get_tree().process_frame
-  if not probe and not nur_fern and "Forsthuette" in arten:
+  if not auge and not probe and not nur_fern and "Forsthuette" in arten:
     grund.material_override.albedo_color=Color("baab77")
     var haus=laden("Forsthuette")
     var links=laden("Saege")
@@ -175,7 +198,7 @@ func _ready():
     links.queue_free()
     rechts.queue_free()
     await get_tree().process_frame
-  if not probe and not nur_fern and "Uferhaus" in arten:
+  if not auge and not probe and not nur_fern and "Uferhaus" in arten:
     var haus=laden("Uferhaus")
     haus.rotation.y=PI
     var steg=laden("Fischer")

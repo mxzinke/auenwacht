@@ -20,17 +20,10 @@ pub fn karte(n: &mut Netz, art: usize, mitte: Vector3, quer: Vector3, hoch: Vect
     }
     if art == 1 {
         for j in -4..=0 {
-            let ende = if j == 0 { i - 6 } else { i + j + 1 };
-            n.dreieck(i - 5, i + j, ende);
-            if n.rueckseite {
-                n.dreieck(i - 5, ende, i + j);
-            }
+            n.dreieck(i - 5, i + j, if j == 0 { i - 6 } else { i + j + 1 });
         }
     } else {
         n.viereck(i - 3, i - 2, i - 1, i);
-        if n.rueckseite {
-            n.viereck(i - 3, i, i - 1, i - 2);
-        }
     }
 }
 
@@ -87,7 +80,6 @@ pub fn krone(n: &mut Netz, p: Vector3, r: f32, a: f32, ton: Color, stufe: usize)
 
 pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     let mut n = Netz::default();
-    n.rueckseite = stufe == 1 || stufe == 2;
     let winter = stufe >= 5;
     let stufe = if winter { stufe - 5 } else { stufe };
     let mut z = Zufall(0xb218bc1718be8 + (variante * 1532 + art * 18) as u64);

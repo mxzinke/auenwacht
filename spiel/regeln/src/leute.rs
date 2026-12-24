@@ -59,6 +59,7 @@ pub enum Haltung {
     Klopfen,
     Rufen,
     Kaufen,
+    Schuss,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -88,6 +89,7 @@ pub enum Wirkung {
     Karre(Fuhre),
     Fort,
     Zapfen(u32),
+    Pfeil(u32),
 }
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Tun {
@@ -327,6 +329,14 @@ impl Welt {
                 }
                 false
             }
+            Wirkung::Pfeil(ziel) => {
+                // The bow follows the one it is meant for.
+                if let Some(z) = self.leute.iter().find(|x| x.id == ziel && x.tot.is_none()) {
+                    let w = (z.ort[0] - m.ort[0]).atan2(z.ort[1] - m.ort[1]);
+                    drehen(&mut m.blick, w, dt * 3.);
+                }
+                false
+            }
             Wirkung::Baum(_) | Wirkung::Setzling(_) => {
                 if let Some(b) = m.arbeit.and_then(|id| self.bau_mut(id)) {
                     b.ruhe = 0.;
@@ -340,6 +350,7 @@ impl Welt {
     fn wirke(&mut self, m: &mut Mensch, w: Wirkung) -> bool {
         match w {
             Wirkung::Nichts | Wirkung::Bauen(_) | Wirkung::Abtragen(_) => {}
+            Wirkung::Pfeil(ziel) => self.schiesse(m, ziel),
             Wirkung::Nimm(Stelle::Bau(id), w, n) => {
                 let Some(b) = self.bau_mut(id) else { return false };
                 let n = b.lager.nimm(w, n);
@@ -538,7 +549,9 @@ impl Welt {
             return p;
         }
         let frei = m.arbeit.is_none();
-        if (frei || !self.arbeitszeit()) && self.besorgung(m, &mut p) {
+        // Whoever hungers or freezes looks after the family first.
+        let not = self.haushalt(m.haushalt).is_some_and(|h| h.hunger >= 1. || h.kalt >= 1.);
+        if (frei || not || !self.arbeitszeit()) && self.besorgung(m, &mut p) {
             return p;
         }
         if self.arbeitszeit() || h < 12. && h > morgens && !frei {

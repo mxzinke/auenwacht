@@ -4,10 +4,12 @@ from math import cos, pi, sin, tau
 
 import numpy as np
 
+from alltag import ALLTAG, leben
 from gelenke import E, kurve, rx, ry, rz, weich
 from kampf import KAMPF, gefecht, sturz
 
 NEU = {
+    **ALLTAG,
     "kneten": (2.42, 0, "nudelholz", "arme"),
     "schmieden": (2.8, 0, "schmiedehammer", "rechts", [0.69, 1.58, 2.52]),
     "winken": (2.45, 0),
@@ -42,6 +44,7 @@ NEU = {
 }
 
 AUCH_KIND = {
+    "kind_an_hand", "strecken","hinsetzen","aufstehen",
     "trinken",
     "trauern",
     "jubeln",
@@ -56,7 +59,7 @@ AUCH_KIND = {
     "huepfen",
     "fangen",
 }
-EINMAL = KAMPF - {"kampf_stehen"} | {"heben", "ablegen", "sturz", "sturz_2"}
+EINMAL = KAMPF - {"kampf_stehen"} | {"heben", "ablegen","aufstehen","hinsetzen", "sturz", "sturz_2"}
 
 
 class Folge:
@@ -73,6 +76,8 @@ class Folge:
         def hand(s, x, y, z, r=None):
             self.hand[s] = (np.array([x, y, z]), r)
 
+        if name == "bogen_stehen": return gefecht(self,"schuss",0.,0.,m,hand)
+        if name in ALLTAG: return leben(self,name,t,u,m,hand)
         if name == "kneten":
             hub = 0.5 - 0.5 * cos(2 * a + 0.19 * sin(a))
             y, z, beuge = 0.87 - 0.038 * hub, 0.036 + 0.063 * hub, 0.33 + 0.259 * hub

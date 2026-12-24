@@ -132,6 +132,8 @@ pub struct Welt {
     pub graeber: Vec<Grab>,
     pub haendler: Vec<Haendler>,
     pub banden: Vec<Bande>,
+    #[serde(default)]
+    pub pfeile: Vec<crate::kampf::Pfeil>,
     pub bitten: Vec<Bitte>,
     pub meldungen: VecDeque<Meldung>,
     /// Counts every message ever written, so that the picture finds the new ones.
@@ -316,6 +318,7 @@ impl Welt {
             graeber: vec![],
             haendler: vec![],
             banden: vec![],
+            pfeile: vec![],
             bitten: vec![],
             meldungen: VecDeque::new(),
             gemeldet: 0,

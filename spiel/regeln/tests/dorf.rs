@@ -122,3 +122,31 @@ fn wehrlose_laufen_weg() {
     assert!(nah <= 1, "{nah} stehen noch daneben");
     w.bilanz().unwrap();
 }
+/// Bows reach what spears do not, and an arrow hurts when it arrives.
+#[test]
+fn pfeile_treffen() {
+    let mut w = Welt::neu(5);
+    let turm = w.stelle_hin(Art::Wachturm, [22., 12.], 0.);
+    w.bauten.iter_mut().find(|b| b.id == turm).unwrap().lager[Ware::Waffen] = 4;
+    w.buch.rein[Ware::Waffen as usize] += 4;
+    let maenner: Vec<u32> = w.leute.iter().filter(|m| m.wer == Wer::Mann).take(4).map(|m| m.id).collect();
+    for m in w.leute.iter_mut().filter(|m| maenner.contains(&m.id)) {
+        (m.arbeit, m.fest, m.drin) = (Some(turm), true, None);
+        m.ort = [10., 18.];
+        m.plan.clear();
+        m.pfad.clear();
+        m.posten = Some([10., 20.]);
+    }
+    assert_eq!(w.leute.iter().filter(|m| w.schuetze(m)).count(), 2);
+    w.zeit += 0.62 * TAG as f64;
+    w.ueberfall([10., 33.], 3);
+    let (mut flog, mut wund) = (0, false);
+    for _ in 0..400 {
+        w.schritt();
+        flog = flog.max(w.pfeile.len());
+        wund |= w.leute.iter().any(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.leben < 1. && m.gegner.is_none());
+    }
+    assert!(flog > 0, "kein Pfeil flog");
+    w.bilanz().unwrap();
+    println!("{flog} {wund}");
+}

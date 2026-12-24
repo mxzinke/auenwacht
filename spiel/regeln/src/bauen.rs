@@ -511,12 +511,7 @@ impl Welt {
     #[doc(hidden)]
     pub fn stelle_hin(&mut self, art: Art, ort: Ort, dreh: f32) -> u32 {
         let an = self.pruefe(art, ort, dreh).ok().flatten();
-        let id = self.setze(art, ort, dreh, an, true);
-        // What went into it came from outside.
-        for (w, n) in self.bau(id).unwrap().verbaut.clone().paare() {
-            self.buch.rein[w as usize] += n as i64;
-        }
-        id
+        self.setze(art, ort, dreh, an, true)
     }
     pub(crate) fn setze(&mut self, art: Art, ort: Ort, dreh: f32, an: Option<u32>, fertig: bool) -> u32 {
         self.naechste += 1;

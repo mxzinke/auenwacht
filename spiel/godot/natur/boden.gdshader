@@ -34,7 +34,7 @@ void fragment(){
     float frueh=1.-smoothstep(.04,.20,jahresgang);
     gruen*=mix(vec3(1.),vec3(.86,1.08,1.15),frueh);
     float herbst = smoothstep(.46,.79,jahresgang);
-    gruen *= mix(vec3(.79,.94,.98),vec3(1.6,.81,1.18),herbst);
+    gruen *= mix(vec3(.79,.94,.98),vec3(1.29,.87,1.08),herbst);
     vec2 du=dFdx(UV);
     vec2 dv=dFdy(UV);
     vec3 c=gruen;
@@ -66,10 +66,12 @@ void fragment(){
     }
     c *= 1.-nass*(.25+.26*korn.r)*(.59+.41*tageslicht);
     if (jahresgang>.48) {
-        vec4 streuung=texture(streu,UV*.117);
-        float laub=smoothstep(.47,.63,jahresgang)*smoothstep(.025,.34,weg.b+.16*rand+.21*smoothstep(.52,.79,fleck.g));
-        vec3 blatt=mix(vec3(.38,.063,.008),vec3(.91,.42,.031),streuung.b);
-        c=mix(c,blatt,laub*streuung.g*(1.-hof.r));
+        vec4 streuung=texture(streu,UV*.154);
+        float laub=smoothstep(.495,.63,jahresgang)*smoothstep(.055,.41,weg.b+.11*rand+.03*fleck.g);
+        float ton=streuung.b;
+        vec3 blatt=ton<.33 ? vec3(.51,.058,.015) : ton<.53 ? vec3(.97,.52,.039) :
+            ton<.72 ? vec3(.32,.107,.041) : vec3(.87,.211,.024);
+        c=mix(c,blatt,laub*smoothstep(.27,.78,streuung.g)*(1.-hof.r));
         float gang=max(trampel,.58*hof.r);
         float rutte=smoothstep(.01,.065,abs(weg.r-.70+rand*.12));
         float weiss=schnee*(1.-gang*(.83-.13*rutte+.29*streuung.a));
