@@ -1,11 +1,11 @@
-# Market day in autumn
+# Market day in autumn, between the stalls
 ohne
 still
-uhr 2 12.4 3
-lauf 60
-blick -31 41.8 240 17 0.31
-warte 25
+uhr 2 13.3 3
+lauf 30
+blick -28 42 220 16 0.25
+warte 40
 los
-fahrt 7.5 -31 42 226 13 0.27
-warte 220
+fahrt 8 -27.5 42 200 11 0.21
+warte 240
 ende

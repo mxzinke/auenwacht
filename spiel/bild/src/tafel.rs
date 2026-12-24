@@ -1125,7 +1125,8 @@ impl Tafel {
         // What a click opens comes first. When a new day changes everything at once, the rest follows in the next pictures.
         let anfang = crate::profil::faden();
         for nr in 0..10 {
-            if nr > 2 && crate::profil::faden() - anfang > 3. {
+            // A sheet that is asked for never waits.
+            if (nr > 3 || nr == 3 && s.blatt.is_none()) && (crate::profil::faden() - anfang > 1.5 || crate::profil::genug()) {
                 self.takt = 0.;
                 break;
             }

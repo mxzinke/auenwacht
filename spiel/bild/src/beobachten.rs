@@ -197,7 +197,7 @@ pub fn stoert(welt: &Welt, dach: impl Fn(Ort) -> f32, o: Ort, dreh: f32, weit: f
         }
         // Under an awning one looks from the front or the back.
         wert += welt.staende.iter().filter(|x| x.da && hoch < 3.4 && regeln::abstand(x.platz, p) < 1.7 && (l > 1.8 || regeln::abstand(x.platz, o) > 1.7)).count() as f32 * 12.;
-        wert += welt.land.baeume.iter().filter(|x| x.gefaellt.is_none() && regeln::abstand(x.ort, p) < 1.5).count() as f32;
+        wert += welt.land.baeume.iter().filter(|x| x.gefaellt.is_none() && regeln::abstand(x.ort, p) < if hoch > 1.8 { 2.6 } else { 0.8 }).count() as f32 * 8.;
     }
     wert
 }

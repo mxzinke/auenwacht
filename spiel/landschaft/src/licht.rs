@@ -17,6 +17,8 @@ pub struct Wetter {
 pub struct Licht {
     pub wetter: Wetter,
     pub niederschlag: f32,
+    /// How far the shadows reach.
+    weit: f32,
     pub streulicht: Vector3,
     pub strahl: Vector3,
     pub richtung: Vector3,
@@ -130,7 +132,7 @@ impl Licht {
         bild.set_mesh(&flaeche);
         bild.set_extra_cull_margin(16384.);
         eltern.add_child(&bild);
-        let mut s = Self { ton, getont: 1., himmel: himmelsstoff, kanten, linien: bild, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, richtung: Vector3::UP, niederschlag: 0., wetter: Wetter::default(), licht, gegen, luft };
+        let mut s = Self { ton, getont: 1., himmel: himmelsstoff, kanten, linien: bild, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, richtung: Vector3::UP, niederschlag: 0., weit: 78., wetter: Wetter::default(), licht, gegen, luft };
         s.zeige(welt, 0.);
         s
     }
@@ -156,6 +158,12 @@ impl Licht {
         RenderingServer::singleton().global_shader_parameter_set("gluehen", &f32::from(an).to_variant());
     }
     pub fn zeige(&mut self, welt: &Welt, hoehe: f32) {
+        // From high up everything in sight still throws its shadow, close by they stay sharp.
+        let weit = 78. + ((hoehe - 14.) * probe("sw", 3.4)).clamp(0., 170.);
+        if (weit - self.weit).abs() > 0.5 {
+            self.weit = weit;
+            self.licht.set_param(Param::SHADOW_MAX_DISTANCE, weit);
+        }
         if self.zeit == Some(welt.zeit) {
             return;
         }

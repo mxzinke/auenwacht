@@ -263,6 +263,26 @@ fn bohlen(w: &mut Werk, f: f32, von: f32, bis: f32, y: f32, vorn: f32, stuetzen:
         w.pfahl(f + 0.02, V(x, y - 0.1, RAND + 0.09), 1.12, 0.1);
     }
 }
+/// A heap of hay: loose tufts hanging over each other, some of it on the ground around.
+fn heu(w: &mut Werk, p: V, r: f32, h: f32) {
+    w.kranz(0.95, Stroh, STROH * 0.55, p, &[(r * 0.8, 0.), (r * 0.84, h * 0.3), (r * 0.6, h * 0.62), (r * 0.26, h * 0.84), (0., h * 0.88)], 12);
+    for i in 0..230 {
+        let t = ((i as f32 + 0.5) / 230.).powf(0.8);
+        let d = kreis(i as f32 * 2.4 + w.los.zw(-0.3, 0.3));
+        // Around the heap from the bottom to the top, the way the fork has thrown it.
+        let q = (1. - t.powf(1.7)).sqrt();
+        let m = p + d * (r * (0.1 + 0.78 * q) * w.los.zw(0.92, 1.1)) + Y * (h * (0.06 + 0.9 * t));
+        let quer = Y.kreuz(d);
+        let faellt = (d * w.los.zw(0.25, 0.8) - Y * (0.25 + 0.7 * q) + quer * w.los.zw(-0.9, 0.9)).eins();
+        let (l, b) = (w.los.zw(0.14, 0.3), w.los.zw(0.022, 0.05));
+        let seite = quer * b;
+        let c = STROH * w.los.zw(0.7, 1.35);
+        let e = m + faellt * l;
+        let e = V(e.0, e.1.max(0.015), e.2);
+        w.flaeche(0.955, Stroh, c, &[m - seite, e, m + seite]);
+        w.flaeche(0.955, Stroh, c * 0.8, &[m + seite, e, m - seite]);
+    }
+}
 /// What people leave under the boards.
 fn kram(w: &mut Werk, l: f32, wahl: u64) {
     if !w.nah {
@@ -279,7 +299,7 @@ fn kram(w: &mut Werk, l: f32, wahl: u64) {
         1 => w.lokal(V(x, 0., -1.06), X, |w| zier::kiste(w, 0.9)),
         2 => {
             // Hay for the horses of the guard, who has none.
-            w.kranz(0.95, Stroh, STROH, V(x, 0., -1.02), &[(0.52, 0.), (0.5, 0.3), (0.3, 0.66), (0., 0.82)], 9);
+            heu(w, V(x, 0., -1.04), 0.52, 0.84);
         }
         3 => dorf::bank(w, V(x, 0., -1.12), 1.5),
         4 => {
@@ -708,7 +728,7 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
                 return;
             }
             for i in 0..(l * 4.2) as i32 {
-                let (x, y) = (((i as f32 * 0.618).fract() - 0.5) * (l - 0.9), 0.82 + (i as f32 * 0.381).fract() * 1.42);
+                let (x, y) = (((i as f32 * 0.7549 + 0.3).fract() - 0.5) * (l - 0.9), 0.82 + (i as f32 * 0.5698).fract() * 1.42);
                 if b.pforte && x.abs() < PFORTE + 0.4 {
                     continue;
                 }

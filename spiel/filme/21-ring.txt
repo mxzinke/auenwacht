@@ -1,26 +1,22 @@
-# The wall: corner after corner around the whole village, and closed
+# The wall: Wendelin proposes a ring, the mouse pulls two corners out, and so be it
 film
 still
 uhr 1 10 1
 zeiger 800 640
-blick 0 -21 0 195 0.8
-warte 40
+blick 0 -24 0 150 0.85
+warte 30
 klick 926 850
 los
-warte 10
+warte 8
 klick 1065 758
-warte 14
-welt -40.2 17.9
-welt -57 -6.5
-welt -52.8 -65.2
-welt 2.9 -92.7
-welt 32.8 -71.6
-welt 51.6 -38.4
-welt 57 9.7
-welt 25.8 23.5
-welt -40.2 17.9
-warte 22
+warte 34
+knopf Ring vor
+warte 34
+malt 53.03 -34.99 56 -31 62 -26
+warte 12
+malt -53.6 1.5 -60 -1 -65.5 -3.4
+warte 20
 knopf So bauen
-zeiger 800 640
-warte 25
+zeiger 800 560
+warte 30
 ende
