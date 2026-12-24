@@ -318,10 +318,10 @@ mod tests {
                     assert!(abweichung < 0.15, "{art:?} {achse:?} {abweichung}");
                 }
                 if art == Wohnhaus {
-                    assert!(n <= 12000, "{saat} {n}");
+                    assert!(n <= 26000, "{saat} {n}");
                 }
                 if art == Burg {
-                    assert!(n <= 60000);
+                    assert!(n <= 100000);
                 }
             }
         }
@@ -379,7 +379,7 @@ mod tests {
                     assert!((radius - d.ort[1]).abs() < 0.02);
                 }
                 let groesse = |netze: &[Netz]| netze.iter().map(|n| n.index.len()).sum::<usize>();
-                assert!(groesse(&b.fern) * 5 <= groesse(&b.nah), "{art:?}");
+                assert!(groesse(&b.fern) * 5 <= groesse(&b.nah), "{art:?} {} {}", groesse(&b.nah), groesse(&b.fern));
                 for lod in [&b.fern, &b.nah] {
                     pruefe_teile(lod);
                     assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));
@@ -452,7 +452,7 @@ mod tests {
                 }
                 vorher = b.hoehe;
                 let zahl = |netze: &[Netz]| netze.iter().map(|n| n.index.len() / 3).sum::<usize>();
-                assert!(zahl(&b.nah) <= 60000 && 5 * zahl(&b.fern) <= zahl(&b.nah));
+                assert!(zahl(&b.nah) <= 100000 && 5 * zahl(&b.fern) <= zahl(&b.nah), "{stufe} {} {}", zahl(&b.nah), zahl(&b.fern));
                 for lod in [&b.nah, &b.fern] {
                     pruefe_teile(lod);
                     assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));

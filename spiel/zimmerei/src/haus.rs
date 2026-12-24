@@ -75,8 +75,9 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     w.achse = X;
     w.ursprung = X * 0.;
     let traufe = TRAUFE + knie + sockel;
-    w.lokal(X * 0., achse, |w| dach::dach(w, spannweite, first, traufe, k, s, dachfarbe));
-    dachdecker::plane(w, bau, if quer { -Z } else { -X }, first, k);
+    let form = dach::Dach::neu(spannweite, first, traufe, k).weit(0.72, 0.5);
+    w.lokal(X * 0., achse, |w| form.decke(w, s, dachfarbe));
+    dachdecker::plane(w, bau, if quer { -Z } else { -X }, first, &form);
     let x = bau.tuer[0];
     let n = if sockel > 0. { 7 } else { 3 };
     for j in 1..=n {

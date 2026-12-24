@@ -48,8 +48,9 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
             wand.stelle(w, i % 2 == 0, k, s, c, i == 0);
         });
     }
-    w.lokal(Y * sockel, X, |w| dach::dach(w, b, t, TRAUFE, k, s, c));
-    dachdecker::plane(w, bau, X, t, k);
+    let form = dach::Dach::neu(b, t, TRAUFE, k).weit(0.74, 0.5);
+    w.lokal(Y * sockel, X, |w| form.decke(w, s, c));
+    dachdecker::plane(w, bau, X, t, &form);
     if art != Taverne {
         let n = if art == Berghuette { 7 } else { 3 };
         for j in 1..=n {

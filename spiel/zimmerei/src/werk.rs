@@ -49,9 +49,9 @@ impl V {
 pub const EICHE: V = V(0.49, 0.232, 0.119);
 pub const KALK: V = V(2.65, 2.1, 1.35);
 pub const ROT: V = V(0.279, 0.084, 0.048);
-// Weathered shingle: the picture on it is dark itself, so this is a light silver brown.
-pub const GRAUHOLZ: V = V(0.54, 0.46, 0.375);
-pub const STEIN: V = V(1.26, 1.1, 0.95);
+// Tarred shingle in the sun: a warm brown.
+pub const GRAUHOLZ: V = V(0.8, 0.43, 0.215);
+pub const STEIN: V = V(1.02, 0.84, 0.66);
 pub const BODEN: V = V(0.72, 0.49, 0.31);
 #[derive(Clone, Copy)]
 pub struct Los(pub u64);
@@ -138,6 +138,7 @@ impl Werk {
 pub const BLAU: V = V(0.18, 0.44, 0.77);
 pub const SCHIEFER: V = V(0.169, 0.239, 0.323);
 pub const HOLZ: V = V(1.09, 0.55, 0.24);
+pub const KUPFER: V = V(0.95, 0.42, 0.13);
 pub const METALL: V = V(0.067, 0.046, 0.039);
 pub const FENSTER: V = V(0.036, 0.112, 0.198);
 impl Werk {
@@ -241,13 +242,82 @@ impl Werk {
         }
     }
     // The overlap shades the upper edge even on the sunlit slope.
-    pub fn platte(&mut self, f: f32, s: Stoff, c: V, p: [V; 4]) {
-        self.flaeche(f, s, c * 1.12, &p);
+    pub fn platte(&mut self, f: f32, s: Stoff, c: V, p: impl AsRef<[V]>) {
+        let p = p.as_ref();
+        self.flaeche(f, s, c * 1.12, p);
         let farben = &mut self.netze.iter_mut().find(|n| n.stoff == s).unwrap().farbe;
-        let i = farben.len() - 4;
-        for j in [i, i + 3] {
+        let i = farben.len() - p.len();
+        for j in [i, i + p.len() - 1] {
             for kanal in &mut farben[j][..3] {
                 *kanal *= 0.625;
+            }
+        }
+    }
+
+    /// Replaces the picture coordinates of the face laid last.
+    pub fn bild(&mut self, s: Stoff, uv: &[[f32; 2]]) {
+        let n = self.netze.iter_mut().find(|n| n.stoff == s).unwrap();
+        let i = n.uv.len() - uv.len();
+        // Straw is shown at half scale, count its bundles as whole ones.
+        let k = if s == Stroh { 2. } else { 1. };
+        n.uv[i..].iter_mut().zip(uv).for_each(|(a, b)| *a = b.map(|x| x * k));
+    }
+    /// A beam or board with four edges along a bent line, closed at both ends.
+    pub fn zug(&mut self, f: f32, s: Stoff, c: V, ringe: &[[V; 4]], ohne_oben: bool) {
+        for paar in ringe.windows(2) {
+            let (a, b) = (paar[0], paar[1]);
+            let mitte = a.iter().chain(&b).fold(X * 0., |m, &p| m + p) * 0.125;
+            for i in 0..4 {
+                if ohne_oben && i == 2 {
+                    continue;
+                }
+                let j = (i + 1) % 4;
+                self.aussen(f, s, c, [a[i], b[i], b[j], a[j]], mitte);
+            }
+        }
+        let (a, b) = (ringe[0], ringe[ringe.len() - 1]);
+        self.aussen(f, s, c, a, b[0] * 0.5 + b[2] * 0.5);
+        self.aussen(f, s, c, b, a[0] * 0.5 + a[2] * 0.5);
+    }
+    /// The face is seen from the side away from `mitte`.
+    pub fn aussen(&mut self, f: f32, s: Stoff, c: V, mut p: [V; 4], mitte: V) {
+        let normal = (p[1] - p[0]).kreuz(p[2] - p[0]);
+        if normal.punkt(p[0] - mitte) < 0. {
+            // Keep the first edge, the grain follows it.
+            p = [p[1], p[0], p[3], p[2]];
+        }
+        self.flaeche(f, s, c, &p);
+    }
+    /// A round shell over a bent line, open below. Light runs over it softly.
+    pub fn zug_offen(&mut self, f: f32, s: Stoff, c: V, ringe: &[Vec<V>]) {
+        for paar in ringe.windows(2) {
+            let (a, b) = (&paar[0], &paar[1]);
+            let mitte = |r: &[V]| r.iter().fold(X * 0., |m, &p| m + p) * (1. / r.len() as f32);
+            let m = (mitte(a) + mitte(b)) * 0.5;
+            let flach: Vec<V> = (0..a.len() - 1)
+                .map(|i| {
+                    let n = (b[i] - a[i]).kreuz(b[i + 1] - a[i]).eins();
+                    if n.punkt(a[i] - m) < 0. { -n } else { n }
+                })
+                .collect();
+            let weich = |i: usize, bei: usize| {
+                let n = flach[bei];
+                let nachbar = if i == bei { bei.checked_sub(1) } else { Some(bei + 1).filter(|&j| j < flach.len()) };
+                nachbar.map(|j| flach[j]).filter(|q| q.punkt(n) > 0.3).map_or(n, |q| (q + n).eins())
+            };
+            for i in 0..a.len() - 1 {
+                let mut p = [a[i], b[i], b[i + 1], a[i + 1]];
+                let (u, v) = (weich(i, i), weich(i + 1, i));
+                let mut n = [u, u, v, v];
+                if (p[1] - p[0]).kreuz(p[2] - p[0]).punkt(flach[i]) < 0. {
+                    p = [p[3], p[2], p[1], p[0]];
+                    n = [v, v, u, u];
+                }
+                let t1 = (p[1] - p[0]).kreuz(p[2] - p[0]).eins();
+                let t2 = (p[2] - p[0]).kreuz(p[3] - p[0]).eins();
+                // Tight little bends stay faceted.
+                let rund = n.iter().all(|v| v.punkt(t1) > 0.65 && v.punkt(t2) > 0.65);
+                self.gebogen(f, s, c, &p, if rund { &n } else { &[] }, 0.);
             }
         }
     }
