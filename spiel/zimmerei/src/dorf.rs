@@ -27,7 +27,7 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
             w.lokal(u.kreuz(Y) * (d / 2.), u, |w| {
                 for j in -2..=2 {
                     let p = X * (j as f32 * 1.72);
-                    if j == 0 {
+                    if j == 0 && u.0 > 0. {
                         burg::bogen(w, p + Y * 0.04, 0.816, 1.944, true);
                     } else {
                         burg::bogen(w, p + Y * 1.088, 0.478, 1.145, false);
@@ -90,7 +90,7 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
             bau.platz("eisen", V(-0.35, 0., z + 0.83), 0.);
         }
         Handwerkerhaus => {
-            markise(w, V(-1.42, 3.124, z), 4.675, 1.612, BLAU);
+            markise(w, V(-1.42, 3.124, z), 4.675, 1.612, BLAU, 0.52);
             tisch(w, V(-1.42, 0., z + 0.971), 3.051);
             for (j, name) in ["werkzeug", "eisen", "tuch"].into_iter().enumerate() {
                 bau.platz(name, V(-2.36 + j as f32, 0.935, z + 0.977), 0.);
@@ -172,33 +172,36 @@ pub fn heuhaufen(w: &mut Werk, p: V, f: f32) {
     }
 }
 
-pub fn markise(w: &mut Werk, p: V, b: f32, t: f32, c: V) {
+pub fn markise(w: &mut Werk, p: V, b: f32, t: f32, c: V, rahmen: f32) {
     for r in [-1., 1.] {
         let a = p + X * (r * (b / 2. - 0.118));
         let e = a + Z * t - Y * 0.622;
         w.pfahl(0.294, e - Y * e.1, e.1, 0.121);
-        w.brett(0.52, EICHE, a, e, 0.105);
+        w.brett(rahmen, EICHE, a, e, 0.105);
     }
     let n = if w.nah { 6 } else { 1 };
     for i in 0..9 {
         let x = (i as f32 - 4.) * b / 9.;
         let farbe = if i % 2 == 0 { c } else { LEINEN };
-        let punkt = |j: i32| {
+        let punkt = |j: i32, seite: f32| {
             let u = j as f32 / n as f32;
-            p + V(x, -0.622 * u - 0.151 * (PI * u).sin(), u * t) + Y * 0.064
+            let x = x + seite * b / 18.;
+            let bauch = (1. - (2. * x / b).powi(2) * 1.68).max(0.);
+            p + V(x, 0.081 - 0.622 * u - 0.152 * (PI * u).sin() * bauch, u * t)
         };
         for j in 0..n {
-            let a = punkt(j);
-            let e = punkt(j + 1);
-            w.tafel(0.784, Tuch, farbe, (a + e) * 0.5, (e - a) * 0.5, X * (b / 18.));
-            if w.nah {
-                w.tafel(0.784, Tuch, farbe * 0.789, (a + e) * 0.5 - Y * 0.014, X * (b / 18.), (e - a) * 0.5);
+            let (a, b, d, e) = (punkt(j, -1.), punkt(j + 1, -1.), punkt(j + 1, 1.), punkt(j, 1.));
+            for [p, q, r] in [[a, b, d], [a, d, e]] {
+                w.flaeche(0.784, Tuch, farbe, &[p, q, r]);
+                if w.nah {
+                    w.flaeche(0.784, Tuch, farbe * 0.789, &[r, q, p]);
+                }
             }
         }
         if !w.nah {
             continue;
         }
-        let q = punkt(n);
+        let q = punkt(n, 0.);
         let d = X * (b / 18.);
         w.flaeche(0.817, Tuch, farbe, &[q - d, q - d - Y * 0.188, q - Y * 0.279, q + d - Y * 0.188, q + d]);
     }
@@ -208,7 +211,7 @@ pub fn stand(w: &mut Werk, c: V) {
         w.pfahl(0.274, V(r * 1.395, 0., -0.891), 2.826, 0.137);
     }
     w.block(0.361, Balken, EICHE, V(0., 2.846, -0.891), V(3.135, 0.136, 0.128));
-    markise(w, V(0., 2.837, -0.89), 3.081, 1.865, c);
+    markise(w, V(0., 2.837, -0.89), 3.081, 1.865, c, 0.52);
     w.block(0.622, Brett, HOLZ, V(0., 0.436, 0.501), V(2.843, 0.872, 0.739));
     if w.nah {
         for j in 0..16 {
@@ -260,11 +263,18 @@ pub fn brunnen(w: &mut Werk) {
 fn markt(w: &mut Werk, bau: &mut Bau) {
     w.block(0.051, Bruchstein, STEIN, -Y * 0.378, V(18., 0.844, 18.));
     brunnen(w);
-    for (i, (x, z, a, c)) in [(-5.4, -7.2, 0., OXID), (1., -7.2, 0., BLAU), (7., -1., -FRAC_PI_2, STROH), (5., 7., PI, GRUEN), (-7., 3., FRAC_PI_2, OXID)].into_iter().enumerate() {
-        let p = V(x, 0.044, z);
-        w.lokal(p, kreis(a + FRAC_PI_2), |w| stand(w, c));
-        for j in [-1., 1.] {
-            bau.platz(["brot", "fisch", "tuch", "kohl", "wein"][i], p + Y * 0.93 + kreis(a) * 0.5 + kreis(a + FRAC_PI_2) * j * 0.655, a);
+    for i in 0..6 {
+        let a = i as f32 * TAU / 6. + 0.461;
+        bau.platz("stand", kreis(a) * 6.67 + Y * 0.044, a + PI);
+    }
+    if w.nah {
+        for j in 0..32 {
+            let a = TAU * j as f32 / 32.;
+            let r = kreis(a);
+            let c = if j % 4 == 0 { STEIN * 0.621 } else { KALK * 0.749 };
+            for k in 0..3 {
+                w.tafel(0.083, Bruchstein, c, r * (1.513 + k as f32 * 0.459) + Y * 0.051, Y.kreuz(r) * (0.121 + k as f32 * 0.042), -r * 0.224);
+            }
         }
     }
     lampe(w, bau, V(1.031, 2.252, 0.36));

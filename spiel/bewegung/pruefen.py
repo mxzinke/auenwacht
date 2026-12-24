@@ -54,6 +54,7 @@ def pruefen(pfad, infos, figuren, griff=None):
 
     ergebnis = {}
     treffer = {}
+    paar = {}
     assert set(infos) == {a["name"] for a in d["animations"]}
     for a in d["animations"]:
         name = a["name"]
@@ -112,6 +113,8 @@ def pruefen(pfad, infos, figuren, griff=None):
                     ]
                     fuss = max(fuss, laenge(x).max())
         elif tat in (
+            "aufstehen",
+            "hinsetzen",
             "tanzen",
             "tanzen_2",
             "schlag",
@@ -134,11 +137,41 @@ def pruefen(pfad, infos, figuren, griff=None):
                 fuss = max(fuss, laenge(p[stand, i] - ziel[stand]).max())
         elif tat not in ("liegen", "spielen"):
             fuss = max(laenge(p[:, i] - p[0, i]).max() for i in [23, 27])
+        if tat == "kind_an_hand":
+            j = 17 if art == "kind" else 10
+            paar[art] = p[:, j] + r[:, j] @ griff(f, j)[0]
         if c["geraet"]:
             h = 10 if c["hand"] == "links" else 17
             ort = p[:, h] + r[:, h] @ c["ort"]
             rot = r[:, h] @ Rotation.from_quat(c["drehung"]).as_matrix()
-            hand = laenge(p[:, h] + r[:, h] @ griff(f, h)[0] - ort).max()
+            punkt = p[:, h] + r[:, h] @ griff(f, h)[0]
+            ziel = ort + 0.49 * rot[:, :, 1] if tat in ("wachgang", "wache_stehen") else ort
+            hand = laenge(punkt - ziel).max()
+            if tat == "wache_stehen":
+                assert np.max(np.abs(ort[:, 1] - 0.63 * rot[:, 1, 1])) < 0.001
+            if tat == "decken":
+                for zeitpunkt in c["treffer"]:
+                    k = np.searchsorted(t, zeitpunkt)
+                    ecke = ort[k] + rot[k] @ [0, 0.3485, 0.0655]
+                    assert abs(ecke[1] - 0.05 * f.mass) < 0.001
+            if tat in ("schuss", "bogen_stehen"):
+                bogen = p[:, 10] + r[:, 10] @ c["zusatz"]["ort"]
+                # Nock and shaft stay next to the grip until release.
+                k = t <= 1.51 if tat == "schuss" else slice(None)
+                assert laenge((bogen - ort)[k, :2] - [0.019, -0.05]).max() < 0.002
+            if tat == "anstossen":
+                k = np.searchsorted(t, c["treffer"][0])
+                rand = ort[k] + rot[k] @ [0.098, 0.079, 0.068]
+                assert laenge(rand - [0, 1.362, 0.55]) < 0.001
+            if tat == "jonglieren":
+                hand = 0.0
+                for i, zeit in enumerate(c["treffer"]):
+                    k = np.searchsorted(t, zeit)
+                    j = 17 if i % 2 else 10
+                    hand = max(hand, laenge(p[k, j] + r[k, j] @ griff(f, j)[0] - p[k, 31 + (1 + i) % 3]))
+            if tat in ("musizieren", "tragen_eimer"):
+                v = [0.62, 0, 0] if tat == "tragen_eimer" else [0, 0.151, 0]
+                hand = max(hand, laenge(p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ort - rot @ v).max())
             if tat in ("schlag", "schlag_2", "abwehr", "getroffen", "getroffen_2"):
                 assert c["treffer"] == [0.55]
                 k = np.searchsorted(t, 0.55)
@@ -187,6 +220,11 @@ def pruefen(pfad, infos, figuren, griff=None):
         spruenge = Rotation.from_matrix((r[1:] @ r[:-1].transpose(0, 1, 3, 2)).reshape(-1, 3, 3)).magnitude()
         sprung = degrees(spruenge.max())
         ergebnis[name] = [fuss, hand, luecke, knie, ellen, gelenk, sprung]
+    if paar:
+        for art in ("mann", "frau"):
+            abstand = laenge(paar[art] - paar["kind"] - [0.585, 0, 0]).max()
+            print(art, "an Kinderhand [mm]", round(1000 * abstand, 2))
+            assert abstand < 0.02
     if griff is not None:
         for art in ("mann", "frau"):
             trefferprobe(figuren[art], art, d, lesen, treffer)
@@ -220,9 +258,11 @@ def trefferprobe(figur, art, d, lesen, treffer):
     welt = (gewicht[:, :, None] * (p[gelenke] + (r[gelenke] @ lokal[..., None])[..., 0])).sum(axis=1)
     koerper = welt[index]
     punkt, basis = treffer[art + "_abwehr"]
-    geraet = Werk(None, "schild")
-    ausruestung(geraet)
-    schild = (punkt + np.array(geraet.p) @ basis.T)[np.array(geraet.i).reshape(-1, 3)]
+    schilde = []
+    for name in ("schild", "schild_alt"):
+        geraet = Werk(None, name)
+        ausruestung(geraet)
+        schilde.append((punkt + np.array(geraet.p) @ basis.T)[np.array(geraet.i).reshape(-1, 3)])
 
     def skalar(x, y):
         return np.sum(x * y, axis=1)
@@ -245,6 +285,6 @@ def trefferprobe(figur, art, d, lesen, treffer):
     for n in ("schlag", "schlag_2"):
         griff, richtung = treffer[art + "_" + n]
         rumpf = schnitt(koerper, griff, richtung)
-        rand = schnitt(schild, griff, richtung)
-        print(art, n, "Differenz Klinge zu Rumpf/Schild [mm]", np.round(np.array([rumpf, rand]) * 1000, 2))
-        assert abs(rumpf) < 0.005 and abs(rand) < 0.005
+        abstand = np.array([rumpf, *(schnitt(schild, griff, richtung) for schild in schilde)])
+        print(art, n, "Differenz Klinge zu Rumpf/Schild/Holzschild [mm]", np.round(abstand * 1000, 2))
+        assert np.max(np.abs(abstand)) < 0.005

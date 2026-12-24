@@ -18,4 +18,9 @@ func _post_import(szene: Node) -> Object:
       fuss.name = "Standbein"
       s.add_child(fuss)
       fuss.owner = szene
+    else:
+      var pfote = preload("res://leute/tierboden.gd").new()
+      pfote.name="Pfote"
+      s.add_child(pfote)
+      pfote.owner=szene
   return szene

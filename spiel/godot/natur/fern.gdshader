@@ -13,6 +13,6 @@ void fragment() {
     vec3 c=fruehling(COLOR.rgb*farbe.rgb,UV,bluete);
     float nadel=UV.x>.5 ? (.35+.65*smoothstep(.011,.13,c.g)) : 1.;
     ALBEDO=mond(mix(c,vec3(.78,.87,.94),nadel*reif*(.79+.21*c.g)))*einfall;
-    ALPHA=farbe.a*decke*maske(FRAGCOORD.xy);
+    ALPHA=farbe.a*decke*maske(FRAGCOORD.xy)*freiblick(VERTEX,SCREEN_UV,FRAGCOORD.xy);
     ALPHA_SCISSOR_THRESHOLD=.39;
 }

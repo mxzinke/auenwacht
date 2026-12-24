@@ -60,6 +60,13 @@ pub enum Haltung {
     Rufen,
     Kaufen,
     Schuss,
+    Hinsetzen,
+    Aufstehen,
+    Strecken,
+    Verkaufen,
+    Anstossen,
+    Musizieren,
+    Jonglieren,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -90,6 +97,10 @@ pub enum Wirkung {
     Fort,
     Zapfen(u32),
     Pfeil(u32),
+    /// Two buckets on the yoke, or none.
+    Eimer(bool),
+    /// Cheers with this neighbour, if they are free.
+    Prost(u32),
 }
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Tun {
@@ -132,6 +143,9 @@ pub struct Mensch {
     /// This blow gets through.
     #[serde(default)]
     pub sitzt: bool,
+    /// Carries water home.
+    #[serde(default)]
+    pub eimer: bool,
     /// Where the guard was sent.
     pub posten: Option<Ort>,
     /// Seconds since death.
@@ -157,7 +171,13 @@ impl Welt {
             return;
         }
         if m.plan.is_empty() {
-            let neu = self.plane(m);
+            m.eimer = false;
+            let mut neu = self.plane(m);
+            // Nobody falls onto a bench or jumps up from it.
+            if let Some(i) = neu.iter().position(|t| matches!(t, Tun::Tu(Haltung::Sitzen, ..))) {
+                neu.insert(i + 1, Tun::Tu(Haltung::Aufstehen, 1.6, Wirkung::Nichts));
+                neu.insert(i, Tun::Tu(Haltung::Hinsetzen, 1.85, Wirkung::Nichts));
+            }
             self.merke(&neu, 1);
             m.plan = neu;
             m.pfad.clear();
@@ -351,6 +371,24 @@ impl Welt {
         match w {
             Wirkung::Nichts | Wirkung::Bauen(_) | Wirkung::Abtragen(_) => {}
             Wirkung::Pfeil(ziel) => self.schiesse(m, ziel),
+            Wirkung::Eimer(voll) => m.eimer = voll,
+            Wirkung::Prost(id) => {
+                let Some(i) = self.leute.iter().position(|x| x.id == id) else { return false };
+                let z = &self.leute[i];
+                let d = abstand(z.ort, m.ort);
+                let frei = z.tot.is_none() && z.drin.is_none() && z.gegner.is_none() && z.pfad.is_empty() && z.plan.len() < 3;
+                if !frei || !(0.7..1.8).contains(&d) || z.plan.iter().any(|t| !matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_))) {
+                    return false;
+                }
+                // Face to face, at the length of two arms, in the same moment.
+                let (rx, rz) = ((z.ort[0] - m.ort[0]) / d, (z.ort[1] - m.ort[1]) / d);
+                m.ort = [z.ort[0] - rx * 1.1, z.ort[1] - rz * 1.1];
+                m.blick = rx.atan2(rz);
+                let z = &mut self.leute[i];
+                z.blick = (-rx).atan2(-rz);
+                z.plan = VecDeque::from([Tun::Tu(Haltung::Anstossen, 2.65, Wirkung::Nichts), Tun::Tu(Haltung::Trinken, 7., Wirkung::Nichts)]);
+                (z.haltung, z.seit) = (Haltung::Anstossen, 0.);
+            }
             Wirkung::Nimm(Stelle::Bau(id), w, n) => {
                 let Some(b) = self.bau_mut(id) else { return false };
                 let n = b.lager.nimm(w, n);
@@ -934,7 +972,16 @@ impl Welt {
     }
     fn musse(&mut self, m: &mut Mensch, p: &mut Plan) {
         let abends = self.stunde() > 17.;
-        if self.vor_dem_tor(m, p) || self.feiern(m, p) {
+        // The first breath of the day in front of the own door.
+        if self.stunde() < 9. && m.drin == Some(self.heim(m.haushalt)) && self.zufall.zahl() < 0.6 {
+            let b = self.bau(self.heim(m.haushalt)).unwrap();
+            let (t, o) = (b.tuer(), b.ort);
+            let l = abstand(t, o).max(0.1);
+            p.push_back(Tun::Geh([t[0] + (t[0] - o[0]) / l * 1.1, t[1] + (t[1] - o[1]) / l * 1.1]));
+            p.push_back(Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts));
+            return;
+        }
+        if self.vor_dem_tor(m, p) || self.feiern(m, p) || self.aufspielen(m, p) {
             return;
         }
         let kalt = self.haushalt(m.haushalt).is_some_and(|h| h.kalt >= 1.);
@@ -990,7 +1037,10 @@ impl Welt {
             let w = self.zufall.zwischen(0., 6.28);
             p.push_back(Tun::Geh([c[0] + 1.95 * w.sin(), c[1] + 1.95 * w.cos()]));
             p.push_back(Tun::Schau(c));
-            p.push_back(Tun::Tu(Haltung::Schoepfen, 11.5, Wirkung::Nichts));
+            p.push_back(Tun::Tu(Haltung::Schoepfen, 11.5, Wirkung::Eimer(true)));
+            let t = self.bau(self.heim(m.haushalt)).unwrap().tuer();
+            p.push_back(Tun::Geh(t));
+            p.push_back(Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Eimer(false)));
             return;
         }
         if z < 0.32 && !abends && m.wer == Wer::Frau {
@@ -1006,11 +1056,48 @@ impl Welt {
             k @ 0..=2 => self.bau(ziele[k]).unwrap().tuer(),
             _ => crate::hof::PLATZ,
         };
+        if m.id % 3 != 0 || abends {
+            let platz = self.sitzplatz(m.id, m.ort, 24.);
+            if self.setze_hin(platz, 21., p) {
+                return;
+            }
+        }
         let r = 5.;
         let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(1., r));
         p.push_back(Tun::Geh([mitte[0] + l * w.sin(), mitte[1] + l * w.cos()]));
         let t = self.zufall.zwischen(8., 20.);
-        p.push_back(Tun::Tu(if abends && m.id % 3 != 0 { Haltung::Sitzen } else { Haltung::Stehen }, t, Wirkung::Nichts));
+        p.push_back(Tun::Tu(Haltung::Stehen, t, Wirkung::Nichts));
+    }
+    /// Over to a bench, and down onto it.
+    pub(crate) fn setze_hin(&mut self, platz: Option<(Ort, Ort)>, zeit: f32, p: &mut Plan) -> bool {
+        let Some((o, blick)) = platz else { return false };
+        p.push_back(Tun::Geh(o));
+        p.push_back(Tun::Schau(blick));
+        p.push_back(Tun::Tu(Haltung::Sitzen, zeit * self.zufall.zwischen(0.7, 1.6), Wirkung::Nichts));
+        true
+    }
+    /// The one in the village who plays the flute; the second best juggles.
+    pub fn spielleute(&self) -> [Option<u32>; 2] {
+        let mut v: Vec<(u32, u32)> = self.dorf().filter(|m| m.tauglich() && !self.ist_wache(m)).map(|m| (m.id.wrapping_mul(7919) % 1009, m.id)).collect();
+        v.sort();
+        [v.first().map(|x| x.1), v.get(1).map(|x| x.1)]
+    }
+    /// Music in front of the tavern when the day is done.
+    fn aufspielen(&mut self, m: &Mensch, p: &mut Plan) -> bool {
+        if !(17.5..21.).contains(&self.stunde()) || self.spielleute()[0] != Some(m.id) {
+            return false;
+        }
+        let Some(b) = self.bauten.iter().find(|b| b.art == Taverne && b.fertig()) else { return false };
+        let (t, o) = (b.tuer(), b.ort);
+        let l = abstand(t, o).max(0.1);
+        let v = [(t[0] - o[0]) / l, (t[1] - o[1]) / l];
+        let ort = [t[0] + v[0] * 1.3 + v[1] * 1.6, t[1] + v[1] * 1.3 - v[0] * 1.6];
+        if abstand(m.ort, ort) > 0.5 {
+            p.push_back(Tun::Geh(ort));
+        }
+        p.push_back(Tun::Schau([ort[0] + v[0] * 3., ort[1] + v[1] * 3.]));
+        p.push_back(Tun::Tu(Haltung::Musizieren, 38.4, Wirkung::Nichts));
+        true
     }
     fn kinderplan(&mut self, m: &mut Mensch, p: &mut Plan) {
         let h = self.stunde();
@@ -1018,6 +1105,12 @@ impl Welt {
             self.heimwaerts(m, p);
             p.push_back(Tun::Tu(if h > 20.6 { Haltung::Liegen } else { Haltung::Essen }, 30., Wirkung::Nichts));
             return;
+        }
+        if self.zufall.zahl() < 0.16 {
+            let platz = self.sitzplatz(m.id, m.ort, 18.);
+            if self.setze_hin(platz, 15., p) {
+                return;
+            }
         }
         let heim = self.bau(self.heim(m.haushalt)).map_or(m.ort, |b| b.tuer());
         // Children follow whatever is going on: another child, a site, the stage at the lake.
@@ -1036,7 +1129,7 @@ impl Welt {
         let ziel = [mitte[0] + l * w.sin(), mitte[1] + l * w.cos()];
         p.push_back(if self.zufall.zahl() < 0.5 { Tun::Renn(ziel) } else { Tun::Geh(ziel) });
         let t = self.zufall.zwischen(5., 16.);
-        let was = [Haltung::Spielen, Haltung::Spielen, Haltung::Sitzen, Haltung::Stehen][self.zufall.unter(4)];
+        let was = [Haltung::Spielen, Haltung::Spielen, Haltung::Spielen, Haltung::Stehen][self.zufall.unter(4)];
         p.push_back(Tun::Tu(was, t, Wirkung::Nichts));
     }
     /// Empty posts are filled by whoever is free and lives nearest.

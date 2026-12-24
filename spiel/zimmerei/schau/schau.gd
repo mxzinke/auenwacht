@@ -61,8 +61,7 @@ func laden(art:String):
 
 func bild(name:String, richtung:Vector3, stand:=1.0, abend:=false):
   ausstattung.visible=stand==1.0
-  for lampe in ausstattung.get_children():
-    if lampe is OmniLight3D: lampe.visible=abend
+  for lampe in find_children("*","OmniLight3D",true,false): lampe.visible=abend
   for s in stoffe.values(): s.set_shader_parameter("stand",stand)
   if "glas" in stoffe: stoffe.glas.set_shader_parameter("licht",1.35 if abend else 0.0)
   umgebung.background_color=Color("2b3c58") if abend else Color("accbdc")
@@ -75,6 +74,65 @@ func bild(name:String, richtung:Vector3, stand:=1.0, abend:=false):
   await get_tree().process_frame
   await RenderingServer.frame_post_draw
   get_viewport().get_texture().get_image().save_png("res://aus/"+name+".png")
+
+func setze(art:String, p:Vector3, winkel:=0.):
+  var ding=laden(art)
+  ding.position=p
+  ding.rotation.y=winkel
+  return ding
+
+func fest():
+  laden("Marktplatz")
+  var platz=JSON.parse_string(FileAccess.get_file_as_string("res://aus/Marktplatz.json"))
+  var sorte=0
+  for stelle in platz.plaetze:
+    if stelle[0]=="stand":
+      var p=stelle[1]
+      setze("Stand"+str(sorte),Vector3(p[0],p[1],p[2]),stelle[2])
+      sorte+=1
+  setze("Buehne",Vector3(0.35,0.044,-8.25))
+  setze("Maibaum",Vector3(3.57,0.044,-2.62))
+  setze("Fasstisch",Vector3(-3.78,0.044,-2.93))
+  setze("Fasstisch",Vector3(-2.51,0.044,1.14))
+  setze("Marktglocke",Vector3(-1.51,0.044,6.52))
+  setze("Marktfaehnchen",Vector3(1.09,0.044,6.91))
+  setze("Lichterkette",Vector3(0.,0.044,3.54))
+  setze("Lichterkette",Vector3(0.,0.044,-4.04))
+  ort=Vector3(0.,1.35,0.)
+  abstand=24.
+  await bild("Festtag",Vector3(0.39,0.76,1.))
+  await bild("Festnacht",Vector3(0.39,0.76,1.),1.,true)
+
+func bauplatz():
+  var haus=laden("Saat0")
+  ausstattung.visible=false
+  for teil in [haus]+haus.find_children("*","MeshInstance3D",true,false):
+    if teil is MeshInstance3D and not ausstattung.is_ancestor_of(teil):
+      for i in teil.mesh.get_surface_count():
+        var kopie=teil.get_surface_override_material(i).duplicate()
+        kopie.set_shader_parameter("stand",0.518)
+        teil.set_surface_override_material(i,kopie)
+  setze("Geruest",Vector3(0.,0.,5.18))
+  setze("Kran",Vector3(5.24,0.,0.),PI/2.)
+  setze("Kalkgrube",Vector3(-4.2,0.,5.41))
+  setze("Bretterstapel",Vector3(4.5,0.,5.75))
+  ort=Vector3(0.,2.6,1.7)
+  abstand=21.4
+  await bild("Bauplatz",Vector3(0.63,0.54,1.))
+
+func lager():
+  setze("Zelt0",Vector3(-1.24,0.,-2.94),0.18)
+  setze("Zelt1",Vector3(-3.62,0.,0.39),1.41)
+  setze("Zelt2",Vector3(2.31,0.,-2.25),-0.887)
+  setze("Sitzstamm",Vector3(-1.17,0.,0.61),1.43)
+  setze("Sitzstamm",Vector3(0.083,0.,1.89),0.14)
+  setze("Sitzstamm",Vector3(1.48,0.,0.478),-1.11)
+  setze("Beutehaufen",Vector3(3.21,0.,1.29),-0.79)
+  setze("Lagerfeuer",Vector3(0.19,0.,0.434))
+  ort=Vector3(0.,0.92,-0.507)
+  abstand=10.72
+  await bild("Lagerplatz",Vector3(0.43,0.44,1.))
+  await bild("Raeubernacht",Vector3(0.43,0.44,1.),1.,true)
 
 func _ready():
   add_child(kamera)
@@ -105,6 +163,18 @@ func _ready():
   grund.position.y=0.007
   add_child(grund)
   var arten=OS.get_cmdline_user_args()
+  if arten.has("--lager"):
+    await lager()
+    get_tree().quit()
+    return
+  if arten.has("--fest"):
+    await fest()
+    get_tree().quit()
+    return
+  if arten.has("--bauplatz"):
+    await bauplatz()
+    get_tree().quit()
+    return
   var auge=arten.has("--auge")
   if auge: arten.remove_at(arten.find("--auge"))
   var probe=arten.has("--probe")

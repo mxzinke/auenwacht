@@ -44,6 +44,7 @@ pub enum Blatt {
     Leute,
     Menue,
     Laden,
+    Namen,
     Titel,
 }
 #[derive(Clone, Debug)]
@@ -465,7 +466,7 @@ impl Tafel {
             return;
         }
         self.takt = 0.2;
-        let titel = matches!(s.blatt, Some(Blatt::Titel)) || matches!(s.blatt, Some(Blatt::Laden)) && s.tempo < 0.;
+        let titel = matches!(s.blatt, Some(Blatt::Titel)) || matches!(s.blatt, Some(Blatt::Laden | Blatt::Namen)) && s.tempo < 0.;
         for e in [&mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.leiste, &mut self.seite, &mut self.post, &mut self.karte] {
             e.knoten.set_visible(!titel);
         }
@@ -910,6 +911,7 @@ impl Tafel {
                 }
                 Some(Blatt::Karte) => (welt.taler, welt.bauten.len(), welt.land.gebiete.iter().map(|g| g.eigen).collect::<Vec<_>>(), welt.stunde() as i32).hash(h),
                 Some(Blatt::Leute) => welt.dorf().for_each(|m| (m.id, m.arbeit, m.krank).hash(h)),
+                Some(Blatt::Menue) => s.blut.hash(h),
                 _ => {}
             }
         });
@@ -922,6 +924,7 @@ impl Tafel {
                 Blatt::Leute => ("Leute", w.leute(welt).upcast()),
                 Blatt::Menue => ("Auenwacht", w.menue(s).upcast()),
                 Blatt::Laden => ("Laden", w.staende().upcast()),
+                Blatt::Namen => ("Mitwirkende", w.namen().upcast()),
                 Blatt::Titel => ("Auenwacht", w.titelblatt().upcast()),
             };
             let mut r = w.rahmen("tafel", 28.);
@@ -1470,6 +1473,7 @@ impl Werk {
         }
         v.add_child(&self.wortknopf("Vollbild", 320., Wunsch::Vollbild));
         v.add_child(&self.wortknopf(if s.blut { "Blut: an" } else { "Blut: aus" }, 320., Wunsch::Blut));
+        v.add_child(&self.wortknopf("Mitwirkende", 320., Wunsch::Blatt(Some(Blatt::Namen))));
         v.add_child(&self.wortknopf("Zum Anfang", 320., Wunsch::Blatt(Some(Blatt::Titel))));
         v
     }
@@ -1482,6 +1486,39 @@ impl Werk {
         }
         v
     }
+    /// Who made it, and under which licence.
+    fn namen(&self) -> Gd<ScrollContainer> {
+        let mut rolle = ScrollContainer::new_alloc();
+        rolle.set_custom_minimum_size(Vector2::new(660., 520.));
+        rolle.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
+        let mut v = self.stapel(18);
+        v.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        let godot = Engine::singleton().get_license_text().to_string();
+        let lies = |n: &str| {
+            godot::tools::GFile::open(&format!("res://lizenzen/{n}.txt"), file_access::ModeFlags::READ)
+                .ok()
+                .and_then(|mut f| f.read_as_gstring_entire().ok())
+                .map_or(String::new(), |t| t.to_string())
+        };
+        let kurz = "Spielwerk: Godot, dazu Rust über gdext (MPL 2.0, github.com/godot-rust/gdext)\nKörper der Menschen: nach MakeHuman, CC0\nInstrumente: Versilian Studios, CC0\nRufe: Qwen3-TTS\nSchriften: Alegreya, Source Sans 3".to_string();
+        for (t, text) in [
+            ("Auenwacht", kurz),
+            ("Klänge", lies("Klang")),
+            ("Godot", godot),
+            ("Auenwacht: Lizenz", lies("Auenwacht")),
+            ("Alegreya", lies("Alegreya")),
+            ("Source Sans 3", lies("SourceSans3")),
+            ("Rust", lies("Rust")),
+        ] {
+            v.add_child(&self.titel(t, 26, false));
+            // One label per paragraph block keeps long texts quick.
+            for stueck in text.split("\n\n") {
+                v.add_child(&self.satz(stueck.trim(), 15, 620.));
+            }
+        }
+        rolle.add_child(&v);
+        rolle
+    }
     fn titelblatt(&self) -> Gd<VBoxContainer> {
         let mut v = self.stapel(12);
         if (0..=3).any(|i| crate::spielstand_name(i).is_some()) {
@@ -1489,6 +1526,7 @@ impl Werk {
             v.add_child(&self.wortknopf("Laden", 380., Wunsch::Blatt(Some(Blatt::Laden))));
         }
         v.add_child(&self.wortknopf("Neues Dorf", 380., Wunsch::Neu));
+        v.add_child(&self.wortknopf("Mitwirkende", 380., Wunsch::Blatt(Some(Blatt::Namen))));
         v.add_child(&self.wortknopf("Beenden", 380., Wunsch::Ende));
         v
     }

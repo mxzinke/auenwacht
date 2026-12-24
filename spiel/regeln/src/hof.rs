@@ -140,6 +140,8 @@ impl Welt {
             }
             Taverne => {
                 her(Bank, -w + 1.2, t + 0.5, 0.);
+                her(Bank, -w - 0.6, 0.6, -QUER);
+                her(Bank, -w - 0.6, -1.7, -QUER);
                 her(Fass, w + 0.55, t - 0.6, 0.);
                 her(Fass, w + 0.55, t - 1.6, 0.);
                 her(Laterne, -w - 0.3, t + 0.7, 0.);
@@ -152,6 +154,10 @@ impl Welt {
             Burg => {
                 v.push(Stueck { was: Brunnen, ort: PLATZ, dreh: 0.4 });
                 v.push(Stueck { was: Laterne, ort: [PLATZ[0] + 2.6, PLATZ[1] + 1.6], dreh: 0.9 });
+                for w in [2.35f32, 3.75, 5.3] {
+                    let o = [PLATZ[0] + 3.7 * w.sin(), PLATZ[1] + 3.7 * w.cos()];
+                    v.push(Stueck { was: Bank, ort: o, dreh: w + std::f32::consts::PI });
+                }
                 v.push(Stueck { was: Kapellchen, ort: b.welt([-6.5, -21.5]), dreh: b.dreh - QUER });
                 let o = [-34., 74.];
                 v.push(Stueck { was: Wegweiser, ort: [o[0] + 2.4, o[1] - 1.], dreh: 0.5 });
@@ -165,10 +171,31 @@ impl Welt {
                 && !self.land.ist_fels(s.ort)
                 && Land::feld(s.ort).is_some_and(|f| !self.land.belag[f])
                 && self.bauten.iter().all(|h| {
-                    h.id == b.id || !h.drin(s.ort, m[0].max(m[1]) / 2. + 0.2) && !h.im_garten(s.ort, m[1] / 2. + 0.1) && (h.art == Weg || abstand(h.tuer(), s.ort) > m[0].max(m[1]) / 2. + 0.8)
+                    h.id == b.id
+                        || !h.drin(s.ort, m[0].max(m[1]) / 2. + 0.2)
+                            && !h.im_garten(s.ort, m[1] / 2. + 0.1)
+                            && (h.art == Weg || abstand(h.tuer(), s.ort) > m[0].max(m[1]) / 2. + 0.8)
                 })
         });
         v
+    }
+    /// The nearest free seat on a bench, and the way it faces.
+    pub(crate) fn sitzplatz(&self, wer: u32, um: Ort, weit: f32) -> Option<(Ort, Ort)> {
+        let nah = self.bauten.iter().filter(|b| abstand(b.ort, um) < weit + 12.);
+        let baenke = nah.flat_map(|b| self.hof(b)).filter(|s| s.was == Bank && abstand(s.ort, um) < weit);
+        let plaetze = baenke.flat_map(|s| {
+            let (si, c) = s.dreh.sin_cos();
+            [-0.47f32, 0.47].map(|q| {
+                let o = [s.ort[0] + q * c + 0.15 * si, s.ort[1] - q * si + 0.15 * c];
+                (o, [o[0] + 4. * si, o[1] + 4. * c])
+            })
+        });
+        let frei = |o: Ort| {
+            !self.leute.iter().any(|x| {
+                x.id != wer && x.id != 0 && x.tot.is_none() && (abstand(x.ort, o) < 0.4 || x.plan.iter().any(|t| matches!(t, crate::leute::Tun::Geh(z) if abstand(*z, o) < 0.4)))
+            })
+        };
+        plaetze.filter(|p| frei(p.0)).min_by(|a, b| abstand(a.0, um).total_cmp(&abstand(b.0, um)))
     }
     /// Takes the fields away on which something of a yard stands.
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {
@@ -189,6 +216,6 @@ impl Welt {
     }
     /// Would a new house stand in a garden, on the square or on a yard?
     pub(crate) fn im_weg(&self, art: Art, p: Ort) -> bool {
-        abstand(p, PLATZ) < if art == Weg { 1.4 } else { 3.2 } || self.bauten.iter().any(|b| b.im_garten(p, 0.3))
+        abstand(p, PLATZ) < if art == Weg { 1.4 } else { 4.4 } || self.bauten.iter().any(|b| b.im_garten(p, 0.3))
     }
 }

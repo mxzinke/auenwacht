@@ -104,6 +104,10 @@ class Figur:
         self.namen = [k["name"] for k in knochen]
         self.vater = np.array([self.namen.index(k["parent"]) if i else -1 for i, k in enumerate(knochen)])
         alt = np.array([k["head"] for k in knochen])
+        if art != "kind":
+            self.namen.extend(["ball_rot", "ball_blau", "ball_gelb"])
+            self.vater = np.r_[self.vater, [0, 0, 0]]
+            alt = np.vstack([alt, np.zeros((3, 3))])
         mass = np.full_like(alt, 2.0)
         # Shorter legs, narrower shoulders and proportionally larger cranium.
         if art == "kind":

@@ -91,8 +91,12 @@ impl Werk {
             // Do not rotate plaster or masonry with the tessellation.
             n.uv.push(match s {
                 Putz => [q.0, q.1],
+                // Keep the weave continuous across adjacent cloth triangles.
+                Tuch if p.len() == 3 && normal.0.abs() > 0.72 => [q.2, q.1 * 1.14],
+                Tuch if p.len() == 3 && normal.1.abs() > 0.72 => [q.0, -q.2],
+                Tuch if p.len() == 3 => [q.0, q.1],
                 Bruchstein if normal.1.abs() < 0.01 => [q.punkt(Y.kreuz(normal)), q.1],
-                Erde if normal.1.abs() > 0.99 => [q.0, -q.2],
+                Erde | Brett if normal.1.abs() > 0.99 && (s == Erde || p.len() == 3) => [q.0, -q.2],
                 _ => [q.punkt(u), q.punkt(v)],
             });
             let boden = (0.68 + ort.1 * 0.24).clamp(0.52, 1.);

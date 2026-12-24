@@ -25,7 +25,7 @@ func _initialize() -> void:
       assert(clip.get_track_count()>0 and absf(clip.length-daten[name].dauer)<.001,name)
       for i in clip.get_track_count():
         assert(clip.track_get_path(i).get_name(0)==art,name)
-      for g in [daten[name],daten[name].get("zusatz")]:
+      for g in [daten[name],daten[name].get("zusatz"),daten[name].get("dritter")]:
         if not g or not g.geraet: continue
         assert(geraete.find_child(g.geraet,true,false)!=null,g.geraet)
         var skelett: Skeleton3D = szene.get_node(art).find_children("*","Skeleton3D",true,false)[0]

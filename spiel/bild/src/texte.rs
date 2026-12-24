@@ -224,6 +224,7 @@ pub fn meldung(w: &Was) -> Option<(&'static str, String, String, bool)> {
         Was::Diebstahl(x, n) => schlecht("ware", &s(x.name()), format!("{n} gestohlen")),
         Was::Sieg(_) => gut("knopf", "wache", "Die Räuber sind weg".into()),
         Was::Gebiet(n) => gut("knopf", "karte", format!("{n} gehört dir")),
+        Was::Aufgenommen(f, k) => gut("knopf", "leute", format!("{k} wohnt jetzt bei {f}")),
         Was::Schuerfer(n, true) => gut("knopf", "schuerfer", format!("{n} gefunden")),
         Was::Schuerfer(n, _) => gut("knopf", "schuerfer", format!("Überraschung: {n}")),
         Was::Fest => gut("knopf", "fest", "Heute wird gefeiert".into()),

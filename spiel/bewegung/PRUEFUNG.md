@@ -4,11 +4,11 @@ Geprüft mit Godot 4.8, Vulkan Forward+, Intel HD Graphics P530 und Xvfb. Die [A
 
 Die erste Runde umfasste 49 Clips mit 4.093 Einzelbildern und je zwei Ansichten. Die Erweiterung um 41 Figurenclips und 31 Tierclips ist unten dokumentiert. Ich habe die Bewegungen als Bildstreifen und die Filme über daraus decodierte Bildfolgen gesichtet. Kritische Phasen habe ich in den großen Einzelbildern geprüft. Die Übersichtsstreifen sind verkleinert. Die Hauptprobe verwendet Tracht 0 und Detailstufe 0. Die anderen Trachten und Detailstufen sind nur stichprobenartig geprüft. Die Einsatzorte in der Tabelle bezeichnen die vorgesehene Verwendung. Die Prüfung umfasst die separate Szene. Die dritte Runde ersetzt die älteren Befunde zu Kampf, Händen und Schöpfen. Sie prüft auch die importierten Übergänge im Godot-Spieler. Der Test im laufenden Dorf mit Geländehöhen und Richtungswechseln bleibt offen.
 
-Aktueller Stand mit 120 Figurenclips und 31 Tierclips. Die Prüfung per ffmpeg konnte alle 151 Einzelclipfilme dekodieren. Dazu gehören 11.841 gespeicherte Bildpaare. Acht zusätzliche Kampffilme zeigen beide Figuren zusammen.
+Aktueller Stand mit **150 Figurenclips und 31 Tierclips**. ffmpeg konnte alle 181 Einzelclipfilme mit insgesamt 14.104 gespeicherten Bildpaaren dekodieren. Zwölf weitere Filme zeigen Figurenpaare. Die vierte Runde unten aktualisiert die Befunde zu Tieren, Bogenschießen und Übergängen.
 
 ## Messungen
 
-`bauen.sh` prüft die vorbereitete GLB vor dem Ersetzen der Zieldatei. Aus den lokalen Spuren berechnet das Werkzeug mit linearer Interpolation und Quaternion-Slerp rund 120 Weltposen je Sekunde. Alle 120 Figurenclips bestehen diese Prüfung.
+`bauen.sh` prüft die vorbereitete GLB vor dem Ersetzen der Zieldatei. Aus den lokalen Spuren berechnet das Werkzeug mit linearer Interpolation und Quaternion-Slerp rund 120 Weltposen je Sekunde. Alle 150 Figurenclips bestehen diese Prüfung.
 
 | Messung | Größter Wert | Grenze |
 |---|---:|---:|
@@ -149,3 +149,49 @@ Die Prüfung gilt für den Trefferzeitpunkt, gleich große Gestelle und Stufe 0.
 - Zusätzlich sechs Bildfolgen mit je 19 Bildern. Gehen und Stehen in beiden Richtungen, Gehen zum Fegen, Graben zum Gehen, Bereitschaft zum Schräghieb und Taumeln zum Vorwärtssturz. Beim Fegen erscheint der Besen bereits vor dem zweiten Griff und streift im Übergang den Rock. Die Spielszene kann das Gerät erst gegen Ende der Überblendung einblenden.
 
 Die Messung erfasst weder die komplette Oberfläche von Kleidung, Händen und Geräten noch Drehungen auf unebenem Gelände oder einen weiteren Clipwechsel während der Überblendung. Die Armprobe prüft das Durchqueren des Rumpfkerns. Sie ist kein Nachweis kollisionsfreier Ärmel.
+
+## Vierte Runde · Wache, Markt, Fest und Haus
+
+Die 30 zusätzlichen Namen verteilen sich auf je 13 Clips für Mann und Frau und vier für das Kind. Die Probe enthält Einzelbilder, Kontaktbögen, stumme Filme und vier zusätzliche Paarfilme. Die zehn Geräte auf `ausruestung.jpg` sind neu. Das Joch ist dort verkleinert. Die Figuren tragen die Geräte in Originalgröße.
+
+| Clip | Figuren | Einsatz und Sichtbefund |
+|---|---|---|
+| `wachgang` | M F | Nachtwache. Spieß rechts, Laterne am Ring links. Die Lampe schwingt mit, die Spitze bleibt im Schritt über dem Boden. Bestanden. Das von der Laterne geworfene Licht gehört zur Spielszene. |
+| `wache_stehen` | M F | Wachposten. Der Spieß steht fest, während Becken und Kopf die Richtung wechseln. Unteres Ende weniger als 1 mm über oder unter dem Boden. Bestanden. |
+| `bogen_stehen`, `schuss` | M F | Bogenschütze. Pfeil in Warteposition an der Sehne. Den rechten Ellenbogen aus dem Rumpf herausgenommen, den Beginn des Auszugs verlangsamt. Im Übergang bleiben die Hände am Gerät. Bestanden für Griff und Wechsel. Die Wurfarme bleiben starr. |
+| `verkaufen` | M F | Markt. Apfel vor dem Tisch zeigen, in der Hand wiegen, anbieten und zurückziehen. Das Wiegen ist von der Seite erkennbar. Offen bleibt die Übergabe an einen Käufer. |
+| `anstossen` | M F | Fest. Beide Krüge steigen zum selben Kontakt und federn etwas zurück. In beiden Rollenfolgen als Paar bestanden. Die freie Hand ist noch recht ruhig. |
+| `musizieren` | M F | Fest. Flöte am Gesicht, die Hände bleiben auf der Flöte, Kopf und Instrument bewegen sich zusammen. Offen bleibt die Fingerarbeit an einzelnen Löchern. Keine Tonspur. |
+| `jonglieren` | M F | Markt. Drei Bälle wechseln in einer Kaskade die Hand. Der Blick hebt sich, die fangende Hand gibt nach. Alle sechs Fänge und der Schleifenanschluss bestehen die Prüfung. Das Öffnen einzelner Finger bleibt vereinfacht. |
+| `aufstehen`, `hinsetzen` | M F K | Bank. Füße nacheinander unter den Körper ziehen, nach vorn beugen, aufrichten. Umgekehrter Ablauf beim Setzen. Der lange Rock knickt nahe der Sitzkante noch kantig. |
+| `strecken` | M F K | Morgens vor dem Haus. Arme seitlich aufwärts, Blick folgt, Oberkörper weicht zur Seite aus. Offen bleibt die ähnlich schnelle Rückkehr beider Arme. |
+| `kind_an_hand` | M F K | Familienweg. Paarproben mit beiden Erwachsenen bestanden. Die Kinderhand erreicht die Hand des Erwachsenen auch beim Beinwechsel. Gleichlauf auf gerader Strecke geprüft. Richtungswechsel bleiben Sache der Wegsteuerung. |
+| `tragen_eimer` | M F | Brunnenweg. Die Mitte des Jochs wurde hinter den Nacken gebogen. Die Hände führen es an zwei vorstehenden Griffen. Knie federn im Schritt. Die beiden Eimer sind noch starr mit dem Joch verbunden. |
+| `decken` | M F | Dach. Kniend mit drei unterschiedlich verteilten Schlägen. Zimmerhammer statt Schmiedehammer, Trefferhöhe auf die Schindel abgestimmt. Offen bleiben die Nähe von Rock und Boden sowie die tatsächliche Dachneigung im Spiel. |
+
+### Kontakte und Übergänge
+
+- `bauen.sh` prüft beide Schilde gegen die Klingenspitze. Der Holzschild hat denselben Griff und erreicht mit beiden Hieben höchstens 0,07 mm Abweichung. Grenzen und Abstand wie in der dritten Runde.
+- Bei `anstossen` stehen die Figuren 1,10 m auseinander. Beide Krüge erreichen bei 1,08 s den gemeinsamen Kontakt bis auf weniger als 1 mm. Die Paarprobe verwendet die beiden Körpergrößen.
+- Bei 0,585 m seitlichem Versatz beträgt die größte Abweichung der rekonstruierten Handpunkte beim gemeinsamen Gehen 2,53 mm für Mann und Kind und 2,48 mm für Frau und Kind. Grenze 20 mm. Die Messung berücksichtigt auch die Zwischenbilder.
+- Weitere Griffproben umfassen beide Hände am Joch und an der Flöte sowie den jeweils gefangenen Ball. Grenzwert 20 mm. Der Test für die Pfeilachse bis zum Lösen hat 2 mm Toleranz. Am Dach prüft der Erzeuger bei allen drei Treffern die untere Hammerecke mit 1 mm Höhentoleranz.
+- Der erneute Importtest mit Godot 4.8 prüft 3.668 Figurenwechsel an 64.708 Messpunkten mit 0,28 s Überblendzeit. Darin enthalten sind auch die beiden Richtungen zwischen Bogenhaltung und Schuss, der Wachgang, beide Bankwechsel, das Führen des Kindes und das Wasserjoch. Der größte Weg eines Handgelenks je 60-Hz-Bild im Übergang zum oder vom Schuss sank von 23,76 auf **8,57 mm**. Grenze 20 mm je Bild. Das ist der Weg einschließlich der beabsichtigten Bewegung. Der größte Standfußversatz bleibt bei 8,68 mm und der kleinste Abstand der Armachse zum Rumpfprüfkörper bei 4,03 mm. Beim Aufstehen zieht die Figur den linken Fuß zurück. Deshalb misst der Test den stützenden rechten Fuß während der gesamten Blende.
+
+## Vierte Runde · Tiere aus drei Metern
+
+Alle 31 Tierclips wurden mit `DREI=1` auf der Vulkan-GPU neu aufgenommen. Es gibt je zwei Perspektiven mit einer Kamera drei Meter vor der Figurenebene. Die Bildstreifen zeigen die Bewegungsphasen, die großen Einzelbilder vor allem die kritischen Bein- und Bodenlagen. Die Prüfung der Filme per ffmpeg betrifft die vollständige Dekodierbarkeit. Die Sichtprüfung ist eine Auswahl der Bilder.
+
+| Tier | Ergebnis der Nachprüfung |
+|---|---|
+| Schaf | Vorderbeine treten vor dem Grasen nacheinander auseinander. Hals senkt sich und kommt zum Schleifenende wieder hoch. Übergang zum Stand bestanden. Das Fell verdeckt noch die Schulterbewegung. |
+| Schwein | Beim Wühlen schwenkt der Kopf seitlich. Beim Grasen bleibt er länger unten. Gleichmäßigerer Schritt nach der Korrektur des Vorführens der Füße. Die Schnauze bewegt keine Erde. |
+| Huhn | Hals stößt im Schritt vor, Zehen klappen beim Abheben leicht ein. Die drei Pickbewegungen und das Wiederaufrichten sind gut zu erkennen. Kamm und Flügel bleiben kantig. |
+| Hund | Hinterfuß und Sprunggelenk beim Liegen unter die Hüfte gesetzt. Das zuvor hochstehende Knie liegt jetzt am Körper. Kopf sinkt beim Ausruhen. Der Wechsel vom Laufen ins Liegen bleibt mit 0,30 s kurz. |
+| Katze | Vorderpfoten im Liegen weiter nach vorn gesetzt. Kopf dreht und senkt sich. Die Schwanzspitze läuft zeitversetzt nach. Im Sitzen ist die Haltung noch sehr aufrecht. |
+| Ochse | Kürzerer, schwerer Schritt mit Joch, die Hufe treten beim Senken des Kopfs versetzt vor. Stand und Weidewechsel bestanden. Der Zug am Geschirr lässt sich in der Einzelprobe nicht beurteilen. |
+| Reh | Aufmerken und Senken zum Äsen lesbar, der Schritt setzt weniger abrupt auf. Im Fluchtsprung werden die Hinterbeine noch sehr weit gestreckt. |
+| Krähe | Läufe und Zehen im Flug stärker unter den Körper gezogen. Die beiden Posenanschlüsse beim Start stimmen. Federn und Flügelspitzen sind weiterhin vereinfacht. |
+
+Größter Versatz der Stützpunkte beim Laufen **6,66 mm** bei 20 mm Grenze. Die Schleifenlücke bleibt unter 0,00001. Beim ersten Importtest sackte die vordere Pfote vom Gehen ins Liegen bis 74,38 mm unter den Boden. `tierboden.gd` korrigiert solche Fälle über die beiden vorgelagerten Gelenke. Godot sortiert Teile des Tiergestells beim Import um. Deshalb sucht der Modifikator die Knochen über ihre Namen. Eine erste Fassung mit den Indizes der Quelldatei hob beim Ochsen den Hals an und wurde verworfen.
+
+`schau/tierwechsel.gd` prüft 136 Übergänge an 2.584 Zeitpunkten mit 0,30 s Überblendung im importierten AnimationPlayer. Das tiefste Zehengelenk lag 12,50 mm über der Bodenebene. Kein geprüftes Gelenk lag unter der Ebene. Die Probe prüft die Gelenkhöhe, weder die Felloberfläche noch den horizontalen Schlupf bei einem Richtungswechsel. Zusätzlich als Bildfolge geprüft wurden Hund vom Gehen zum Liegen und vom Liegen zum Sitzen, Katze vom Sitzen zum Liegen, Schaf vom Stand zum Grasen, Ochse vom Grasen zum Stand und Reh vom Gehen zum Äsen.

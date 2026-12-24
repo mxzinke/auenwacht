@@ -79,7 +79,8 @@ fn main() {
     }
     // STAND=file keeps the village for a look in the picture.
     if let Ok(p) = std::env::var("STAND") {
-        while w.stunde() < 10. {
+        let bis = std::env::var("STUNDE").ok().and_then(|s| s.parse().ok()).unwrap_or(10.);
+        while w.stunde() < bis {
             w.schritt();
         }
         std::fs::write(p, w.speichern()).unwrap();

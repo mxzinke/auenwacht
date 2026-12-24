@@ -45,7 +45,8 @@ impl Welt {
         wert as f32 + self.taler as f32 * 1.5
     }
     pub(crate) fn gefahr_stunde(&mut self, h: u32) {
-        let fehlt = self.dorf().filter(|m| self.ist_wache(m)).count() as u32 > self.bestand(Waffen) + self.bauten.iter().filter(|b| b.art == Wachturm).map(|b| b.lager[Waffen] as u32).sum::<u32>();
+        let fehlt = self.dorf().filter(|m| self.ist_wache(m)).count() as u32
+            > self.bestand(Waffen) + self.bauten.iter().filter(|b| b.art == Wachturm).map(|b| b.lager[Waffen] as u32).sum::<u32>();
         let eilig = fehlt && self.bestand(Werkzeug) >= 2;
         for b in self.bauten.iter_mut().filter(|b| b.art == Schmiede) {
             b.eilig = eilig;
@@ -103,7 +104,7 @@ impl Welt {
             p.push_back(Tun::Geh([b.start[0] + 3. * w.sin(), b.start[1] + 3. * w.cos()]));
             p.push_back(Tun::Schau(b.start));
             let t = self.zufall.zwischen(10., 30.);
-            p.push_back(Tun::Tu([Haltung::Sitzen, Haltung::Stehen, Haltung::Reden][self.zufall.unter(3)], t, Wirkung::Nichts));
+            p.push_back(Tun::Tu([Haltung::Frieren, Haltung::Stehen, Haltung::Reden][self.zufall.unter(3)], t, Wirkung::Nichts));
             return p;
         }
         let hell = self.stunde() > 5. && self.stunde() < 20.;

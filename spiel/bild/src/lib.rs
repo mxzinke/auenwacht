@@ -15,6 +15,7 @@ mod ton;
 mod wirkung;
 mod zeichen;
 
+use godot::classes::notify::Node3DNotification;
 use godot::classes::viewport::Msaa;
 use godot::classes::window::Mode;
 use godot::classes::*;
@@ -154,7 +155,7 @@ impl INode3D for Spiel {
             blatt: Some(Blatt::Titel),
             bodenschau: false,
             gruppe: None,
-            maus: Vector2::ZERO,
+            maus: Vector2::new(-1., -1.),
             unter: None,
             gedrueckt: None,
             dreh: None,
@@ -182,6 +183,14 @@ impl INode3D for Spiel {
                 self.welt = w;
             }
         }
+        // Behind the title lies a town that has grown for two years.
+        if nach("--saat").or(nach("--stand")).or(nach("--spur")).or(nach("--bild")).is_none() || args.iter().any(|a| a == "--titel") {
+            let text = FileAccess::get_file_as_string("res://titel.json").to_string();
+            match Welt::laden(&text) {
+                Ok(w) => self.welt = w,
+                Err(e) => godot_warn!("{e}"),
+            }
+        }
         if let Some(t) = zahl("--tag") {
             self.welt.zeit = t as f64 * regeln::TAG as f64 + self.welt.zeit % regeln::TAG as f64;
         }
@@ -201,6 +210,11 @@ impl INode3D for Spiel {
             }
         }
         self.buehne();
+        if self.blatt == Some(Blatt::Titel) {
+            let t = self.teile.as_mut().unwrap();
+            t.kamera.soll = kamera::Blick { x: 0., z: -6., weit: 42., dreh: 3.3, neig: 0.42 };
+            t.kamera.ist = t.kamera.soll;
+        }
         self.los_ms = Time::singleton().get_ticks_msec();
         self.spur = nach("--spur").and_then(|p| spur::Spur::neu(&p));
         if self.spur.is_some() && nach("--stand").is_some() {
@@ -238,6 +252,7 @@ impl INode3D for Spiel {
                     "leute" => Blatt::Leute,
                     "menue" => Blatt::Menue,
                     "titel" => Blatt::Titel,
+                    "namen" => Blatt::Namen,
                     _ => return None,
                 })
             });
@@ -255,8 +270,8 @@ impl INode3D for Spiel {
             }
         }
         self.wuensche();
-        let titel = self.blatt == Some(Blatt::Titel) || self.blatt == Some(Blatt::Laden) && self.tempo < 0.;
-        let steht = matches!(self.blatt, Some(Blatt::Menue | Blatt::Laden)) && !titel;
+        let titel = self.blatt == Some(Blatt::Titel) || matches!(self.blatt, Some(Blatt::Laden | Blatt::Namen)) && self.tempo < 0.;
+        let steht = matches!(self.blatt, Some(Blatt::Menue | Blatt::Laden | Blatt::Namen)) && !titel;
         let tempo = if titel {
             1.
         } else if steht {
@@ -290,7 +305,7 @@ impl INode3D for Spiel {
         let h = self.welt.stunde();
         let abend = ((auf + 0.6 - h).max(h - ab + 0.9) / 0.9).clamp(0., 1.);
         t.haeuser.zeige(&self.welt, abend, tempo, dt);
-        t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), tempo, dt);
+        t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt);
         t.tiere.zeige(&self.welt, t.kamera.knoten.get_position(), tempo, dt, &mut t.leute.schlaege);
         // A tree that has just hit the ground.
         for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.5..1.5 + SCHRITT * n as f32).contains(&g))) {
@@ -302,8 +317,17 @@ impl INode3D for Spiel {
         t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
         t.hoefe.zeige(&self.welt, &t.haeuser.stoffe, &t.tiere, &t.leute, abend, dt);
         self.zeichne(&mut t);
-        let stand =
-            tafel::Stand2 { wahl: self.wahl, modus: self.modus, blatt: self.blatt, tempo: self.tempo, bodenschau: self.bodenschau, gruppe: self.gruppe, ton: t.ton.laut, musik: t.ton.musik_laut, blut: t.wirkung.blut };
+        let stand = tafel::Stand2 {
+            wahl: self.wahl,
+            modus: self.modus,
+            blatt: self.blatt,
+            tempo: self.tempo,
+            bodenschau: self.bodenschau,
+            gruppe: self.gruppe,
+            ton: t.ton.laut,
+            musik: t.ton.musik_laut,
+            blut: t.wirkung.blut,
+        };
         t.tafel.zeige(&self.welt, stand, dt);
         t.tafel.blick(t.kamera.ist);
         let wo = match self.wahl {
@@ -324,6 +348,12 @@ impl INode3D for Spiel {
         }
         self.knipsen();
         self.spielen();
+    }
+    fn on_notification(&mut self, was: Node3DNotification) {
+        // Outside the window the mouse no longer pushes the picture.
+        if was == Node3DNotification::WM_MOUSE_EXIT {
+            self.maus = Vector2::new(-1., -1.);
+        }
     }
     fn exit_tree(&mut self) {
         self.teile = None;
@@ -360,7 +390,18 @@ impl Spiel {
         ton.regeln();
         let mut wirkung = wirkung::Wirkung::neu(&mut b);
         wirkung.blut = einstellung("bild", "blut").unwrap_or(1.) > 0.5;
-        self.teile = Some(Teile { natur, haeuser: haeuser::Haeuser::neu(&mut b), leute: leute::Leute::neu(&mut b), tiere: tiere::Tiere::neu(&mut b), hoefe: hof::Hoefe::neu(&mut b), wirkung, kamera, tafel, ton, zeichen: zeichen::Zeichen::neu(&mut b) });
+        self.teile = Some(Teile {
+            natur,
+            haeuser: haeuser::Haeuser::neu(&mut b),
+            leute: leute::Leute::neu(&mut b),
+            tiere: tiere::Tiere::neu(&mut b),
+            hoefe: hof::Hoefe::neu(&mut b),
+            wirkung,
+            kamera,
+            tafel,
+            ton,
+            zeichen: zeichen::Zeichen::neu(&mut b),
+        });
         self.sicherung = self.welt.tag();
         (self.wahl, self.modus, self.rest) = (Wahl::Nichts, Modus::Schau, 0.);
     }
@@ -957,10 +998,16 @@ impl Spiel {
         let ort = match l[0].as_str() {
             "welt" => Some(t.kamera.knoten.unproject_position(Vector3::new(z(1), self.welt.land.y([z(1), z(2)]), z(2)))),
             "platz" => self.plaetze.first().map(|p| t.kamera.knoten.unproject_position(Vector3::new(p.0[0], self.welt.land.y(p.0), p.0[1]))),
-            "haus" => self.welt.bauten.iter().find(|b| tafel::schluessel(b.art.name()) == rest).map(|b| t.kamera.knoten.unproject_position(Vector3::new(b.ort[0], self.welt.land.y(b.ort) + 1.5, b.ort[1]))),
+            "haus" => self
+                .welt
+                .bauten
+                .iter()
+                .find(|b| tafel::schluessel(b.art.name()) == rest)
+                .map(|b| t.kamera.knoten.unproject_position(Vector3::new(b.ort[0], self.welt.land.y(b.ort) + 1.5, b.ort[1]))),
             "knopf" => spur::finde(&t.tafel.wurzel, &rest),
             "hin" => {
-                self.post.borrow_mut().push(Wunsch::Hin([z(1), z(2)]));
+                let o = self.welt.bauten.iter().find(|b| tafel::schluessel(b.art.name()) == rest).map_or([z(1), z(2)], |b| b.ort);
+                self.post.borrow_mut().push(Wunsch::Hin(o));
                 return;
             }
             "bild" => {
@@ -972,7 +1019,9 @@ impl Spiel {
             // Everybody idle becomes a guard, and robbers come to meet them.
             "raub" => {
                 // The nearest open ground, so that no roof hides it.
-                let frei = |p: &Ort| self.welt.karte_frei(*p) && self.welt.bauten.iter().all(|b| abstand(b.ort, *p) > 8.5) && self.welt.land.baeume.iter().all(|b| abstand(b.ort, *p) > 4.);
+                let frei = |p: &Ort| {
+                    self.welt.karte_frei(*p) && self.welt.bauten.iter().all(|b| abstand(b.ort, *p) > 8.5) && self.welt.land.baeume.iter().all(|b| abstand(b.ort, *p) > 4.)
+                };
                 let o = (0..900).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [z(1) + l * a.sin(), z(2) + l * a.cos()]).find(frei).unwrap_or([z(1), z(2)]);
                 self.post.borrow_mut().push(Wunsch::Hin(o));
                 let turm = self.welt.bauten.iter().find(|b| b.art == Art::Wachturm && b.fertig()).map(|b| b.id);
@@ -989,7 +1038,7 @@ impl Spiel {
                     k += 1;
                     m.arbeit = turm;
                     m.drin = None;
-let f = (k - 1) as f32;
+                    let f = (k - 1) as f32;
                     // Each beside his robber, close enough to begin at once.
                     m.ort = [o[0] + (1. + f * 0.35) * (f * 2.4).sin() + 0.2, o[1] + (1. + f * 0.35) * (f * 2.4).cos() + 1.5];
                     m.plan.clear();

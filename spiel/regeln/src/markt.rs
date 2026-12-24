@@ -155,7 +155,7 @@ impl Welt {
             self.haendler[i].da = true;
         }
         self.kaufen_lassen(i);
-        let was = [Haltung::Reden, Haltung::Stehen, Haltung::Rufen][self.zufall.unter(3)];
+        let was = [Haltung::Reden, Haltung::Verkaufen, Haltung::Verkaufen, Haltung::Rufen][self.zufall.unter(4)];
         p.push_back(Tun::Tu(was, 9., Wirkung::Nichts));
         p
     }

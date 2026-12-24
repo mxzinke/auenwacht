@@ -13,6 +13,8 @@ if grep -E 'ERROR:|SCRIPT ERROR:' "$ziel/import.log"; then exit 1; fi
 timeout 30 "$g" --headless --path "$ziel" --script importtest.gd
 cp schau/blende.gd "$ziel/"
 timeout 45 "$g" --headless --path "$ziel" --script blende.gd
+cp schau/tierwechsel.gd "$ziel/"
+timeout 30 "$g" --headless --path "$ziel" --script tierwechsel.gd
 if [ "$#" -gt 0 ]; then
   cp schau/{wechsel,schau}.gd "$ziel/"
   for name in "$@"; do [[ "$name" =~ ^[a-z_2]+_zu_[a-z_2]+$ ]] || exit 2; done

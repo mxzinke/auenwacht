@@ -218,8 +218,12 @@ impl Tiere {
             self.zaehle(welt);
         }
         let nacht = welt.nacht();
-        let leute: Vec<(Ort, f32, Wer, u32, bool)> =
-            welt.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none()).map(|m| (m.ort, m.tempo, m.wer, m.haushalt, matches!(m.rolle, Rolle::Raeuber(_) | Rolle::Haendler(_)))).collect();
+        let leute: Vec<(Ort, f32, Wer, u32, bool)> = welt
+            .leute
+            .iter()
+            .filter(|m| m.drin.is_none() && m.tot.is_none())
+            .map(|m| (m.ort, m.tempo, m.wer, m.haushalt, matches!(m.rolle, Rolle::Raeuber(_) | Rolle::Haendler(_))))
+            .collect();
         let zeit = dt * tempo;
         let mut herde = std::mem::take(&mut self.herde);
         for t in &mut herde {
@@ -370,7 +374,10 @@ impl Tiere {
                 }
                 // Children of the house are the best company, then whoever lives there.
                 let meine: Vec<u32> = welt.haushalte.iter().filter(|h| h.haus == Some(t.heim)).map(|h| h.id).collect();
-                let freund = leute.iter().filter(|l| meine.contains(&l.3)).min_by(|a, b| ((a.2 != Wer::Kind) as u8 as f32 * 20. + abstand(a.0, t.ort)).total_cmp(&((b.2 != Wer::Kind) as u8 as f32 * 20. + abstand(b.0, t.ort))));
+                let freund = leute
+                    .iter()
+                    .filter(|l| meine.contains(&l.3))
+                    .min_by(|a, b| ((a.2 != Wer::Kind) as u8 as f32 * 20. + abstand(a.0, t.ort)).total_cmp(&((b.2 != Wer::Kind) as u8 as f32 * 20. + abstand(b.0, t.ort))));
                 match freund.filter(|l| abstand(l.0, t.ort) < 45. && self.z() < 0.85) {
                     Some(l) if abstand(l.0, t.ort) > 2.6 => {
                         let seite = if t.nr % 2 == 0 { 1.1 } else { -1.1 };
@@ -444,7 +451,8 @@ impl Tiere {
                 if z < 0.12 && !nacht {
                     // Fields are where the food is.
                     let feld: Vec<Ort> = welt.bauten.iter().filter(|b| b.art == Art::Acker).map(|b| b.ort).collect();
-                    let p = if feld.is_empty() || self.z() < 0.5 { [self.z() * 170. - 85., self.z() * 170. - 85.] } else { feld[(self.z() * feld.len() as f32) as usize % feld.len()] };
+                    let p =
+                        if feld.is_empty() || self.z() < 0.5 { [self.z() * 170. - 85., self.z() * 170. - 85.] } else { feld[(self.z() * feld.len() as f32) as usize % feld.len()] };
                     if !welt.land.nass(p) {
                         t.ziel = Some([p[0] + self.z() * 6. - 3., p[1] + self.z() * 6. - 3.]);
                         t.eilig = true;

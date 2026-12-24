@@ -29,6 +29,9 @@ struct Clip {
     /// What the other hand holds: a shield, tongs.
     #[serde(default)]
     zusatz: Option<Griff>,
+    /// The third ball of the juggler.
+    #[serde(default)]
+    dritter: Option<Griff>,
 }
 #[derive(Deserialize, Clone, Default)]
 struct Griff {
@@ -49,10 +52,14 @@ struct Figur {
     ding: Gd<MeshInstance3D>,
     hand2: Gd<BoneAttachment3D>,
     ding2: Gd<MeshInstance3D>,
+    dritte: Option<(Gd<BoneAttachment3D>, Gd<MeshInstance3D>)>,
+    laterne: Option<Gd<OmniLight3D>>,
     tracht: String,
     clip: String,
     /// Counts the postures, so that a blow keeps its kind until it is over.
     folge: (Haltung, u32),
+    /// Children sit higher than their legs are long.
+    hub: f32,
     haelt: String,
     vorher: Vector3,
     jetzt: Vector3,
@@ -249,7 +256,7 @@ impl Leute {
                 x.free();
                 continue;
             };
-            let (von, bis) = [(0., 11.), (11., 40.), (40., 170.)][l.min(2)];
+            let (von, bis) = [(0., 15.), (15., 46.), (46., 170.)][l.min(2)];
             sicht(&x, von, bis);
             if l == 0 {
                 x.set_cast_shadows_setting(Wurf::OFF);
@@ -268,6 +275,17 @@ impl Leute {
         sicht(&ding2, 0., 60.);
         ding2.set_visible(false);
         hand2.add_child(&ding2);
+        // The watchman's lantern lights his way.
+        let laterne = (tracht == "wache").then(|| {
+            let mut o = OmniLight3D::new_alloc();
+            o.set_color(Color::from_rgb(1., 0.66, 0.34));
+            o.set_param(light_3d::Param::RANGE, 7.);
+            o.set_param(light_3d::Param::ATTENUATION, 1.3);
+            o.set_param(light_3d::Param::ENERGY, 0.);
+            o.set_visible(false);
+            ding2.add_child(&o);
+            o
+        });
         self.wurzel.add_child(&k);
         let p = Vector3::new(m.ort[0], 0., m.ort[1]);
         Some(Figur {
@@ -278,9 +296,12 @@ impl Leute {
             ding,
             hand2,
             ding2,
+            dritte: None,
+            laterne,
             tracht: tracht.into(),
             clip: String::new(),
             folge: (Haltung::Stehen, m.id),
+            hub: 0.,
             haelt: String::new(),
             vorher: p,
             jetzt: p,
@@ -302,7 +323,7 @@ impl Leute {
             }
         }
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, anteil: f32, tempo: f32, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, anteil: f32, nacht: f32, tempo: f32, dt: f32) {
         self.schlaege.clear();
         let da: std::collections::HashSet<u32> = welt.leute.iter().map(|m| m.id).collect();
         self.figuren.retain(|id, f| {
@@ -343,7 +364,12 @@ impl Leute {
             if !sichtbar {
                 continue;
             }
-            let p = f.vorher.lerp(f.jetzt, anteil);
+            let mut p = f.vorher.lerp(f.jetzt, anteil);
+            if m.wer == Wer::Kind {
+                let ziel = if matches!(m.haltung, Haltung::Hinsetzen | Haltung::Sitzen) { 0.18 } else { 0. };
+                f.hub += (ziel - f.hub).clamp(-0.14 * dt * tempo, 0.14 * dt * tempo);
+                p.y += f.hub;
+            }
             let d = (f.blick[1] - f.blick[0] + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
             f.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, f.blick[0] + d * anteil), p));
             let art = sorte(m);
@@ -383,7 +409,9 @@ impl Leute {
             } else if m.gegner.is_some() || matches!(m.haltung, Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen | Haltung::Schuss) {
                 // Two bodies meet to the millimetre only in the same time.
                 1.
-            } else { 0.94 + 0.12 * (m.id % 7) as f32 / 7. };
+            } else {
+                0.94 + 0.12 * (m.id % 7) as f32 / 7.
+            };
             f.spieler.set_speed_scale(lauf * tempo);
             let alt = f.seit;
             f.seit += dt * lauf * tempo;
@@ -395,6 +423,25 @@ impl Leute {
             }
             if clip_neu {
                 f.ding2.set_visible(c.zusatz.is_some());
+                if let Some((h, d)) = &mut f.dritte {
+                    d.set_visible(c.dritter.is_some());
+                    if let Some(z) = &c.dritter {
+                        h.set_bone_name(&z.knochen);
+                    }
+                }
+                if let Some(z) = c.dritter.as_ref().filter(|_| f.dritte.is_none()) {
+                    let mut h = BoneAttachment3D::new_alloc();
+                    f.gestell.add_child(&h);
+                    h.set_bone_name(&z.knochen);
+                    let mut d = MeshInstance3D::new_alloc();
+                    if let Some(x) = geraet(&z.geraet) {
+                        d.set_mesh(&x);
+                    }
+                    d.set_transform(griff(z.ort, z.drehung));
+                    sicht(&d, 0., 60.);
+                    h.add_child(&d);
+                    f.dritte = Some((h, d));
+                }
                 if let Some(z) = &c.zusatz {
                     f.hand2.set_bone_name(&z.knochen);
                     let alt = (z.geraet == "schild" && matches!(m.rolle, Rolle::Raeuber(_))).then(|| geraet("schild_alt")).flatten();
@@ -402,6 +449,15 @@ impl Leute {
                         f.ding2.set_mesh(&x);
                     }
                     f.ding2.set_transform(griff(z.ort, z.drehung));
+                }
+            }
+            if let Some(o) = &mut f.laterne {
+                let an = nacht > 0.02 && c.zusatz.as_ref().is_some_and(|z| z.geraet == "laterne");
+                if an != o.is_visible() {
+                    o.set_visible(an);
+                }
+                if an {
+                    o.set_param(light_3d::Param::ENERGY, 1.5 * nacht);
                 }
             }
             if haelt != f.haelt {
@@ -494,6 +550,14 @@ fn bewegung(m: &Mensch, art: &str, buch: &Buch, folge: u32, wacht: Wacht) -> (St
         Stehen if wacht == Wacht::Bogen && !kaempft => "bogen_stehen",
         Stehen if wacht == Wacht::Spiess && !kaempft => "wache_stehen",
         Schuss => "schuss",
+        Gehen if m.eimer => "tragen_eimer",
+        Hinsetzen => "hinsetzen",
+        Aufstehen => "aufstehen",
+        Strecken => "strecken",
+        Verkaufen => "verkaufen",
+        Anstossen => "anstossen",
+        Musizieren => "musizieren",
+        Jonglieren => "jonglieren",
         Gehen if m.krank => "krank",
         Gehen if schwer => "gehen_schulter",
         Gehen | Rennen if m.traegt.is_some() => "gehen_arme",
@@ -543,10 +607,10 @@ fn bewegung(m: &Mensch, art: &str, buch: &Buch, folge: u32, wacht: Wacht) -> (St
         "getroffen_2" => "getroffen",
         "saeen" | "sicheln" => "jaeten",
         "jubeln" => "winken",
-        "rufen" | "kaufen" => "reden",
+        "rufen" | "kaufen" | "verkaufen" => "reden",
         "sturz_2" => "sturz",
         "huepfen" | "fangen" | "tanzen" => "spielen",
-        "schieben" | "fuehren" | "krank" | "gehen_schulter" | "wachgang" => "gehen",
+        "schieben" | "fuehren" | "krank" | "gehen_schulter" | "wachgang" | "tragen_eimer" => "gehen",
         "schmieden" => "haemmern",
         "kneten" => "jaeten",
         _ => "stehen",

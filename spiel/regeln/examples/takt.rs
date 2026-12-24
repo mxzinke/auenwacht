@@ -13,5 +13,12 @@ fn main() {
         schlimm.push(t);
     }
     schlimm.sort_by(|a, b| b.total_cmp(a));
-    println!("{} Leute, {:.3} ms im Mittel, 1 % {:.2} ms, schlimmster {:.2} ms, ein Tag {:.2} s", w.dorf().count(), summe / n as f32, schlimm[n / 100], schlimm[0], summe / n as f32 * 10.8);
+    println!(
+        "{} Leute, {:.3} ms im Mittel, 1 % {:.2} ms, schlimmster {:.2} ms, ein Tag {:.2} s",
+        w.dorf().count(),
+        summe / n as f32,
+        schlimm[n / 100],
+        schlimm[0],
+        summe / n as f32 * 10.8
+    );
 }

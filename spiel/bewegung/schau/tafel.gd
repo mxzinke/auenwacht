@@ -32,5 +32,24 @@ func reihe() -> void:
     await RenderingServer.frame_post_draw
     root.get_texture().get_image().save_jpg(aus+gruppe[0]+".jpg",.97)
   leute.free()
+  var stand:=Node3D.new()
+  root.add_child(stand)
+  kamera.size=1.41
+  kamera.look_at_from_position(Vector3(0,1.61,4),Vector3(0,.67,0))
+  var auswahl:={
+    "schild_alt":Vector3(-.84,.93,0),"laterne":Vector3(-.37,1.12,0),
+    "koecher":Vector3(0,.89,0),"horn":Vector3(.32,.88,0),"floete":Vector3(.72,.86,0),
+    "apfel":Vector3(-.99,.18,0),"ball_rot":Vector3(-.81,.24,0),
+    "ball_gelb":Vector3(-.66,.24,0),"ball_blau":Vector3(-.51,.24,0),
+    "wasserjoch":Vector3(.26,.555,0)}
+  for name in auswahl:
+    var ding:=werkzeug.find_child(name,true,false).duplicate() as Node3D
+    stand.add_child(ding)
+    ding.position=auswahl[name]
+    ding.rotation.y=-.36 if name!="horn" else 1.24
+    if name=="wasserjoch": ding.scale=Vector3.ONE*.57
+  await RenderingServer.frame_post_draw
+  root.get_texture().get_image().save_jpg(aus+"ausruestung.jpg",.97)
+  stand.free()
   werkzeug.free()
   quit()

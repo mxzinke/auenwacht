@@ -13,7 +13,7 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
             unterstand(w, 4.832, 5.824, 2.894, Ziegel, ROT);
             w.block(0.629, Bruchstein, STEIN, V(0., 1.414, -2.61), V(4.406, 2.782, 0.28));
             for r in [-1., 1.] {
-                w.block(0.633, Brett, HOLZ, V(r * 2.226, 0.987, 0.), V(0.136, 1.942, 5.298));
+                land::schalung(w, X * (r * 2.226), -Z * r, 5.298, 1.942);
                 fass(w, V(r * 1.107, 0.012, -1.161), 0.964, 1.93);
                 fass(w, V(r * 1.738, 0.012, 1.782), 0.405, 0.892);
             }
@@ -25,9 +25,9 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
         }
         Karrenschuppen => {
             unterstand(w, 5.88, 5.846, 3.188, Schindel, GRAUHOLZ);
-            w.block(0.633, Brett, HOLZ, V(0., 1.529, -2.732), V(5.623, 3.034, 0.144));
+            land::schalung(w, -Z * 2.732, -X, 5.623, 3.034);
             for r in [-1., 1.] {
-                w.block(0.647, Brett, HOLZ, V(2.708 * r, 0.821, 0.), V(0.147, 1.617, 5.367));
+                land::schalung(w, X * (r * 2.708), -Z * r, 5.367, 1.617);
                 rad(w, V(r * 2.103, 0.71, 2.941), 0.704);
                 w.lokal(X * (r * 1.374), X, |w| {
                     for j in [-1., 1.] {
@@ -56,22 +56,22 @@ pub fn rad(w: &mut Werk, p: V, r: f32) {
         if !w.nah {
             for f in [-1., 1.] {
                 let (a, b) = if f > 0. { (a, b) } else { (b, a) };
-                w.flaeche(0.964, Balken, EICHE, &[p + a * r * 0.784, p + a * r, p + b * r, p + b * r * 0.784]);
+                w.flaeche(0.963, Balken, EICHE, &[p + a * r * 0.784, p + a * r, p + b * r, p + b * r * 0.784]);
             }
             continue;
         }
         w.balken(0.963, Balken, HOLZ, p + a * (r * 0.92), p + b * (r * 0.92), 0.143 * r, 0.218 * r);
-        w.balken(0.971, Eisen, METALL, p + a * r, p + b * r, 0.037 * r, 0.231 * r);
+        w.balken(0.963, Eisen, METALL, p + a * r, p + b * r, 0.037 * r, 0.231 * r);
         if i % 2 == 0 {
-            w.brett(0.972, HOLZ, p, p + a * r * 0.913, r * 0.091);
+            w.brett(0.963, HOLZ, p, p + a * r * 0.913, r * 0.091);
         }
     }
     if w.nah {
-        w.rund(0.976, Balken, EICHE, p - Z * r * 0.213, p + Z * r * 0.212, r * 0.158);
+        w.rund(0.963, Balken, EICHE, p - Z * r * 0.213, p + Z * r * 0.212, r * 0.158);
     } else {
         for i in 0..3 {
             let d = punkt(i) * r;
-            w.tafel(0.973, Balken, HOLZ, p, d, Z.kreuz(d) * 0.064);
+            w.tafel(0.963, Balken, HOLZ, p, d, Z.kreuz(d) * 0.064);
         }
     }
 }

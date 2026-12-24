@@ -83,9 +83,9 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
         }
         Ochsenstall => {
             unterstand(w, 4.976, 6.854, 3.093, Schindel, STROH);
-            w.block(0.632, Brett, HOLZ, V(0., 1.51, -3.281), V(4.637, 2.979, 0.152));
+            schalung(w, -Z * 3.281, -X, 4.637, 2.979);
             for r in [-1., 1.] {
-                w.block(0.621, Brett, HOLZ, V(r * 2.347, 0.796, 0.), V(0.144, 1.592, 6.413));
+                schalung(w, X * (r * 2.347), -Z * r, 6.413, 1.592);
                 w.lokal(V(r * 1.663, 0., 1.864), Z, |w| trog(w, Y * 0.013));
             }
             dorf::heuhaufen(w, V(-1.082, 0., -1.703), 0.962);
@@ -95,6 +95,32 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
         }
         _ => unreachable!(),
     }
+}
+pub fn schalung(w: &mut Werk, p: V, u: V, b: f32, h: f32) {
+    w.lokal(p, u, |w| {
+        if !w.nah {
+            w.kasten(0.635, Brett, HOLZ, Y * (h / 2.), Y * (h / 2.), -X * (b / 2.), Z * 0.072);
+            return;
+        }
+        for y in [0.18, h - 0.177] {
+            w.block(0.386, Balken, EICHE, V(0., y, -0.086), V(b + 0.121, 0.154, 0.146));
+        }
+        let n = (b / 0.258).round() as i32;
+        for i in 0..n {
+            let x = b * ((i as f32 + 0.5) / n as f32 - 0.5);
+            let d = w.los.zw(0.047, 0.061);
+            let hoch = h + w.los.zw(-0.027, 0.021);
+            let c = HOLZ * w.los.zw(0.68, 1.107);
+            let f = 0.592 + 0.086 * i as f32 / n as f32;
+            w.kasten(f, Brett, c, V(x, hoch * 0.5, 0.021), Y * (hoch * 0.5), -X * (b * 0.5 / n as f32 - 0.004), Z * d);
+            for y in [0.18, h - 0.177] {
+                w.tafel(f, Balken, METALL, V(x, y, d + 0.025), X * 0.019, Y * 0.019);
+            }
+        }
+        if h < 2.1 {
+            w.block(0.694, Balken, EICHE, Y * h, V(b + 0.105, 0.1, 0.197));
+        }
+    });
 }
 pub fn unterstand(w: &mut Werk, b: f32, t: f32, h: f32, s: Stoff, c: V) {
     let k = 0.716;

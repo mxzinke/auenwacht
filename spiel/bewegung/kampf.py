@@ -115,14 +115,18 @@ def gefecht(f, name, t, u, m, hand):
     elif name == "schuss":
         spannen = kurve(u, (0, 0), (0.12, 0.08), (0.415, 1), (0.632, 1), (0.716, 0.83), (1, 0))
         loesen = kurve(u, (0, 0), (0.628, 0), (0.673, 1), (0.765, 0.84), (1, 0))
-        heben = kurve(u, (0, 0), (0.285, 1), (0.639, 1), (0.774, 0.92), (1, 0))
+        heben = kurve(u, (0, 0), (0.124, 0.191), (0.313, 1), (0.639, 1), (0.774, 0.92), (1, 0))
         huefte, dreh = -0.39 - 0.308 * heben, -0.459 - 0.681 * heben
         beuge, nick, blick = 0.074 - 0.079 * heben, 0.204 - 0.214 * heben, -0.098
         x, z = 0.034 * spannen, -0.022 * spannen
-        schwert = np.array(
-            [-0.069 - 0.12 * loesen, 1.025 + 0.473 * heben, 0.397 - 0.277 * spannen - 0.132 * loesen]
+        schild = np.array([-0.049 - 0.018 * heben, 1.039 + 0.40 * heben, 0.525 + 0.127 * spannen])
+        schwert = schild + np.array(
+            [
+                -0.019 / m - 0.12 * loesen,
+                0.05 / m,
+                -0.193 / m - (0.532 - 0.193 / m) * spannen - 0.132 * loesen,
+            ]
         )
-        schild = np.array([0.128 - 0.195 * heben, 1.005 + 0.434 * heben, 0.522 + 0.13 * spannen])
         klinge = deckung = E
     hand(-1, *schwert, klinge)
     hand(1, *schild, deckung)

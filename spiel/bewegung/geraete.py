@@ -266,89 +266,115 @@ ZUSATZ = {
 def ausruestung(w):
     name = w.name
     if name == "schild_alt":
-        w.stab(-.107*Y,.107*Y,.019,RINDE)
-        for s in (-1,1):
-            w.stab(s*.102*Y,s*.102*Y+.072*Z,.017,EISEN)
-        w.stab(.064*Z,.096*Z,.292,(73,48,31),n=32)
-        for i in range(-4,5):
+        w.stab(-0.107 * Y, 0.107 * Y, 0.019, RINDE)
+        for s in (-1, 1):
+            w.stab(s * 0.102 * Y, s * 0.102 * Y + 0.072 * Z, 0.017, EISEN)
+        w.stab(0.064 * Z, 0.096 * Z, 0.292, (73, 48, 31), n=32)
+        for i in range(-4, 5):
             for j in range(4):
-                x=(i-.49+.245*j)*.063
-                a,b=(np.array([v,0,.109]) for v in [x,x+.0155])
-                h,k=(np.sqrt(.287**2-v[0]**2) for v in [a,b])
-                c=[(112,73,43),(149,101,59),(127,84,48)][i%3]
-                w.flaeche([a-h*Y,b-k*Y,b+k*Y,a+h*Y],c)
-        for s in (-1,1):
-            w.brett(.111*Z+s*.14*Y,[.48,.038,.012],RINDE)
-            for x in [-.205,-.102,.067,.202]:
-                p=.115*Z+s*.14*Y+x*X
-                w.stab(p,p+.008*Z,.011,EISEN,n=6)
-        for x,y in [(.158,-.039),(-.088,.207)]:
-            p=x*X+y*Y+.112*Z
-            w.brett(p,[.144,.059,.011],(88,74,57))
-            for s in (-1,1):
-                q=p+s*.052*X
-                w.stab(q,q+.012*Z,.009,RINDE,n=7)
-        w.stab(.103*Z,.158*Z,.077,(76,69,60),.055)
-        w.stab(.158*Z,.173*Z,.055,(102,88,70),.022)
+                x = (i - 0.5 + 0.25 * j) * 0.063
+                a, b = (np.array([v, 0, 0.115]) for v in [x, x + 0.01575])
+                h, k = (np.sqrt(0.287**2 - v[0] ** 2) for v in [a, b])
+                c = [(112, 73, 43), (149, 101, 59), (127, 84, 48)][i % 3]
+                w.flaeche([a - h * Y, b - k * Y, b + k * Y, a + h * Y], c)
+        for s in (-1, 1):
+            w.brett(0.111 * Z + s * 0.14 * Y, [0.48, 0.038, 0.012], RINDE)
+            for x in [-0.205, -0.102, 0.067, 0.202]:
+                p = 0.115 * Z + s * 0.14 * Y + x * X
+                w.stab(p, p + 0.008 * Z, 0.011, EISEN, n=6)
+        for x, y in [(0.158, -0.039), (-0.088, 0.207)]:
+            p = x * X + y * Y + 0.112 * Z
+            w.brett(p, [0.144, 0.059, 0.011], (88, 74, 57))
+            for s in (-1, 1):
+                q = p + s * 0.052 * X
+                w.stab(q, q + 0.012 * Z, 0.009, RINDE, n=7)
+        w.stab(0.103 * Z, 0.158 * Z, 0.077, (76, 69, 60), 0.055)
+        w.stab(0.158 * Z, 0.173 * Z, 0.055, (102, 88, 70), 0.022)
     elif name == "laterne":
         for i in range(20):
+
             def ring(q):
-                return .072*(sin(q)*X+(cos(q)-1)*Y)
-            w.stab(ring(tau*i/20),ring(tau*(i+1)/20),.009,EISEN,n=6)
-        for h in [.18,.391]:
-            w.stab(-h*Y,-(h+.02)*Y,.108,RINDE,n=6)
-        w.stab(-.18*Y,-.135*Y,.112,(93,64,41),.03,6)
-        w.stab(-.186*Y,-.392*Y,.088,(255,199,92),n=6)
+                return 0.072 * (sin(q) * X + (cos(q) - 1) * Y)
+
+            w.stab(ring(tau * i / 20), ring(tau * (i + 1) / 20), 0.009, EISEN, n=6)
+        for h in [0.18, 0.391]:
+            w.stab(-h * Y, -(h + 0.02) * Y, 0.108, RINDE, n=6)
+        w.stab(-0.18 * Y, -0.135 * Y, 0.112, (93, 64, 41), 0.03, 6)
+        w.stab(-0.186 * Y, -0.392 * Y, 0.088, (255, 199, 92), n=6)
         for i in range(6):
-            p=.095*(cos(tau*i/6)*X+sin(tau*i/6)*Z)
-            w.stab(p-.185*Y,p-.395*Y,.011,RINDE,n=6)
-            w.stab(p-.298*Y,p-.281*Y,.014,MESSING,n=6)
+            p = 0.095 * (cos(tau * i / 6) * X + sin(tau * i / 6) * Z)
+            w.stab(p - 0.185 * Y, p - 0.395 * Y, 0.011, RINDE, n=6)
+            w.stab(p - 0.298 * Y, p - 0.281 * Y, 0.014, MESSING, n=6)
     elif name == "koecher":
-        w.stab(-.29*Y,.207*Y,.058,RINDE,.09)
-        for h,r in [(-.27,.064),(.156,.093),(.199,.096)]:
-            w.stab(h*Y,(h+.016)*Y,r,HELL)
+        w.stab(-0.29 * Y, 0.207 * Y, 0.058, RINDE, 0.09)
+        for h, r in [(-0.27, 0.064), (0.156, 0.093), (0.199, 0.096)]:
+            w.stab(h * Y, (h + 0.016) * Y, r, HELL)
         for i in range(7):
-            p=.056*(cos(i*2.39)*X+sin(i*2.39)*Z)
-            q=p*1.54+(.374+.023*cos(i*4))*Y
-            w.stab(p+.19*Y,q,.007,HELL,n=6)
-            for v in [X,-X,Z]:
-                w.flaeche([q-.096*Y,q-.076*Y+.016*v,q-.009*Y+.016*v,q],(163,58,34))
+            p = 0.056 * (cos(i * 2.39) * X + sin(i * 2.39) * Z)
+            q = p * 1.54 + (0.374 + 0.023 * cos(i * 4)) * Y
+            w.stab(p + 0.19 * Y, q, 0.007, HELL, n=6)
+            for v in [X, -X, Z]:
+                w.flaeche(
+                    [q - 0.096 * Y, q - 0.076 * Y + 0.016 * v, q - 0.009 * Y + 0.016 * v, q], (163, 58, 34)
+                )
     elif name == "horn":
         for i in range(16):
+
             def ort(u):
-                return .34*(sin(u)*Y+(1-cos(u))*Z)
-            a=i/16
-            b=(i+1)/16
-            w.stab(ort(1.43*a-.55),ort(1.43*b-.55),.016+.063*a*a,MESSING if i in (0,10,15) else (194,155,99),.016+.063*b*b,n=14)
-        w.stab(ort(.88),ort(.885),.069,(63,38,21))
+                return 0.34 * (sin(u) * Y + (1 - cos(u)) * Z)
+
+            a = i / 16
+            b = (i + 1) / 16
+            w.stab(
+                ort(1.43 * a - 0.55),
+                ort(1.43 * b - 0.55),
+                0.016 + 0.063 * a * a,
+                MESSING if i in (0, 10, 15) else (194, 155, 99),
+                0.016 + 0.063 * b * b,
+                n=14,
+            )
+        w.stab(ort(0.88), ort(0.885), 0.069, (63, 38, 21))
     elif name == "floete":
-        w.stab(-.112*Y,.321*Y,.016,HOLZ,.023)
-        for h in [-.108,.085,.299]:
-            w.stab(h*Y,(h+.016)*Y,.023,MESSING)
+        w.stab(-0.112 * Y, 0.321 * Y, 0.016, HOLZ, 0.023)
+        for h in [-0.108, 0.085, 0.299]:
+            w.stab(h * Y, (h + 0.016) * Y, 0.023, MESSING)
         for i in range(7):
-            p=(-.05+.037*i)*Y
-            w.stab(p,p+.021*Z,.005,(56,36,23),n=7)
-        w.stab(.319*Y,.344*Y,.026,HELL,.009)
+            p = (-0.05 + 0.037 * i) * Y
+            w.stab(p, p + 0.021 * Z, 0.005, (56, 36, 23), n=7)
+        w.stab(0.319 * Y, 0.344 * Y, 0.026, HELL, 0.009)
     elif name == "apfel":
-        w.rund(.051*Y,[.054,.05,.052],(180,51,26))
-        w.stab(.09*Y,.117*Y+.007*X,.004,RINDE)
-        w.flaeche([.1*Y,.126*Y-.017*X,.137*Y-.048*X,.103*Y-.024*X],(73,107,39))
+        w.rund(0.051 * Y, [0.054, 0.05, 0.052], (180, 51, 26))
+        w.stab(0.09 * Y, 0.117 * Y + 0.007 * X, 0.004, RINDE)
+        w.flaeche(
+            [0.1 * Y, 0.126 * Y - 0.017 * X, 0.137 * Y - 0.048 * X, 0.103 * Y - 0.024 * X], (73, 107, 39)
+        )
     elif name.startswith("ball_"):
-        w.rund(np.zeros(3),[.055]*3,{"ball_rot":(189,49,32),"ball_blau":(40,102,148),"ball_gelb":(217,150,39)}[name],10)
-        w.stab(-.006*Y,.006*Y,.055,HELL,n=14)
+        w.rund(
+            np.zeros(3),
+            [0.055] * 3,
+            {"ball_rot": (189, 49, 32), "ball_blau": (40, 102, 148), "ball_gelb": (217, 150, 39)}[name],
+            10,
+        )
+        w.stab(-0.006 * Y, 0.006 * Y, 0.055, HELL, n=14)
     elif name == "wasserjoch":
-        mitte=.31*X-.127*Z
-        w.stab(mitte-.65*X,mitte+.65*X,.033,HOLZ)
-        eimer=Werk(None,"eimer")
+        mitte = 0.31 * X - 0.127 * Z
+        # The middle of the yoke follows the nape, behind the neck.
+        for i in range(-10, 10):
+
+            def bogen(j):
+                return mitte + j * 0.065 * X - 0.239 * max(0, 1 - (j / 4) ** 2) ** 1.5 * Z
+
+            w.stab(bogen(i), bogen(i + 1), 0.033, HOLZ)
+        eimer = Werk(None, "eimer")
         ausruestung(eimer)
-        for s in [-1,1]:
-            p=mitte+s*.63*X
-            w.stab(p,p-.415*Y,.013,SEIL)
-            w.stab(p,p-.064*Y,.023,RINDE)
-            w.stab(p,p-s*.32*X+.127*Z,.023,HOLZ)
-            w.stab(p-s*.32*X+.127*Z,p-s*.32*X,.018,RINDE)
-            w.i.extend(np.array(eimer.i)+len(w.p))
-            w.p.extend(np.array(eimer.p)+p-.415*Y)
+        for s in [-1, 1]:
+            p = mitte + s * 0.63 * X
+            w.stab(p, p - 0.415 * Y, 0.013, SEIL)
+            w.stab(p, p - 0.064 * Y, 0.023, RINDE)
+            w.stab(p, p - s * 0.32 * X + 0.127 * Z, 0.023, HOLZ)
+            w.stab(p - s * 0.32 * X + 0.127 * Z, p - s * 0.32 * X, 0.018, RINDE)
+            w.i.extend(np.array(eimer.i) + len(w.p))
+            w.p.extend(np.array(eimer.p) + p - 0.415 * Y)
             w.c.extend(eimer.c)
             w.n.extend(eimer.n)
     elif name == "bogen":

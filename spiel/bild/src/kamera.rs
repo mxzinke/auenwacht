@@ -130,7 +130,10 @@ impl Kamera {
         self.ist = Blick { x: m(i.x, s.x), z: m(i.z, s.z), weit: m(i.weit, s.weit), dreh: m(i.dreh, s.dreh), neig: m(i.neig, s.neig) };
         // Over the roofs, never through them.
         let ort = self.ort(welt);
-        let hoch = (0..9).map(|k| if k == 0 { ort } else { ort + Vector3::new((k as f32 * 0.785).sin(), 0., (k as f32 * 0.785).cos()) * 2.2 }).map(|p| dach([p.x, p.z])).fold(0., f32::max);
+        let hoch = (0..9)
+            .map(|k| if k == 0 { ort } else { ort + Vector3::new((k as f32 * 0.785).sin(), 0., (k as f32 * 0.785).cos()) * 2.2 })
+            .map(|p| dach([p.x, p.z]))
+            .fold(0., f32::max);
         // And high enough to see the spot one looks at.
         let ziel = self.ziel(welt);
         let frei = (2..15).map(|k| k as f32 / 20.).fold(0f32, |h, t| {
@@ -155,6 +158,7 @@ impl Kamera {
         ort.y = ort.y.max(welt.land.y([ort.x, ort.z]).max(0.) + 1.2) + self.hebt;
         let ziel = self.ziel(welt);
         self.knoten.look_at_from_position(ort, ziel);
+        RenderingServer::singleton().global_shader_parameter_set("blickweite", &ort.distance_to(ziel).to_variant());
     }
     /// Where the mouse touches the ground.
     pub fn boden(&self, welt: &Welt, maus: Vector2) -> Option<Vector3> {

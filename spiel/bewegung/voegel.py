@@ -146,8 +146,12 @@ class Flug(Haltung):
         self.p[0] = (sprung - 0.023 * schluck + 0.006 * sin(2 * a) * (1 - schluck)) * Y
         self.fk(1, rx(0.697 * schluck + 0.088 * sin(2 * a) * tritt + 0.195 * offen))
         self.fk(2, rx(0.891 * schluck + 0.087 * sin(a) * (1 - schluck)) @ ry(0.197 * sin(a) * (1 - schluck)))
+        if tritt:
+            self.p[2, 2] += 0.022 * sin(2 * a - 0.22 * sin(2 * a))
         self.fk(3, rx(-0.573 * schluck - 0.195 * offen) @ ry(0.211 * sin(2 * a + 0.13) * (1 - schluck)))
         self.fk(4, rx(0.099 * sin(a) - 0.24 * schluck))
+        if name == "flattern":
+            schlag = sin(5 * a + 0.28 * sin(2 * a))
         for i, s in [(5, 1), (7, -1)]:
             self.fk(
                 i,
@@ -175,10 +179,10 @@ class Flug(Haltung):
                     z = f.weg(name) * (0.275 - q)
                 else:
                     v = (q - 0.55) / 0.45
-                    z = f.weg(name) * 0.55 * (weich(v) - 0.5)
-                    hub = 0.057 * sin(pi * v)
+                    z = f.weg(name) * (0.275 - q + weich(v))
+                    hub = 0.051 * sin(pi * v) ** 1.4
             ziel = f.ort[i + 2] + hub * Y + z * Z
             if not f.huhn:
-                ziel += max(0, sprung) * Y + offen * (-0.111 * Z + 0.081 * Y)
+                ziel += max(0, sprung) * Y + offen * (-0.147 * Z + 0.145 * Y)
             self.bein(i, ziel, -Z)
-            self.r[i + 2] = rx(0.94 * offen if not f.huhn else 0)
+            self.r[i + 2] = rx(2.71 * offen if not f.huhn else (hub * 6.2 if tritt else 0))

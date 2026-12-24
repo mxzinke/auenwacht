@@ -17,16 +17,22 @@ func reihe() -> void:
       push_error(titel)
       quit(1)
       return
+    var tier:=art not in ["mann","frau","kind"]
+    if tier and not tiere: tiere=einlesen("tiere")
     var varianten: Array=[]
     var aufnahme:=Node3D.new()
     root.add_child(aufnahme)
     kamera.size=2.61 if art!="kind" else 1.65
+    if tier: kamera.size={"hund":1.73,"katze":1.21,"schaf":1.91,"ochse":3.92,"schwein":1.88,"reh":2.52,"huhn":.91,"kraehe":1.69}[art]
+    kamera.position.y=kamera.size*(.30 if tier else .45)+.35
     for seite in [false,true]:
       var achse:=Node3D.new()
       aufnahme.add_child(achse)
       achse.position.x=(.32 if seite else -.44)*kamera.size
       if seite: achse.rotation.y=PI/2
-      var v:=figur(achse,art+"0_0",neu,false)
+      if tier and seite: achse.position.x=.43*kamera.size
+      if not tier: platz(achse,neu,seite,{"mann":1.,"frau":.89,"kind":.665}[art])
+      var v:=figur(achse,art+("_0" if tier else "0_0"),neu,tier)
       var sp: AnimationPlayer=v[0]
       var s: Skeleton3D=v[1]
       s.modifier_callback_mode_process=Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
@@ -40,16 +46,17 @@ func reihe() -> void:
     for i in 19:
       for v in varianten:
         var sp: AnimationPlayer=v[0]
-        if i==1: sp.play(neu,.28)
+        if i==1: sp.play(neu,.30 if tier else .28)
         if i: v[4].translate_object_local(Vector3.BACK*daten[neu].tempo/60.)
         sp.advance(1./60. if i else 0.)
         v[1].advance(1./60.)
         for g in v[2]:
-          g[0].visible=i>0
+          g[0].visible=i>0 or daten[alt].geraet==daten[neu].geraet
           g[0].transform=v[1].get_bone_global_pose(g[1])*g[2]
       await RenderingServer.frame_post_draw
       root.get_texture().get_image().save_jpg(aus+titel+"/%04d.jpg"%i,.96)
     aufnahme.free()
+  if tiere: tiere.free()
   leute.free()
   werkzeug.free()
   quit()

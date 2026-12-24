@@ -13,6 +13,16 @@ float maske(vec2 pixel){
     float k=fract(52.982*fract(dot(floor(pixel),vec2(.06711056,.00583715))));
     return schnitt>0. ? step(schnitt,k) : 1.-step(-schnitt,k);
 }
+// Crowns between the eye and the spot it rests on give way, towards the middle most of all.
+global uniform float blickweite;
+float freiblick(vec3 v,vec2 uv,vec2 pixel){
+    if (blickweite<=0.) return 1.;
+    vec2 m=(uv-.5)*vec2(1.25,1.);
+    float grenze=blickweite*mix(.7,.34,smoothstep(.22,.7,length(m)));
+    float da=smoothstep(grenze*.72,grenze,-v.z);
+    float k=fract(52.982*fract(dot(floor(pixel),vec2(.06711056,.00583715))));
+    return step(k+.002,da);
+}
 varying float decke;
 varying float bluete;
 vec3 fruehling(vec3 c,vec2 uv,float anzahl){

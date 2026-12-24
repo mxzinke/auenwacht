@@ -44,7 +44,10 @@ NEU = {
 }
 
 AUCH_KIND = {
-    "kind_an_hand", "strecken","hinsetzen","aufstehen",
+    "kind_an_hand",
+    "strecken",
+    "hinsetzen",
+    "aufstehen",
     "trinken",
     "trauern",
     "jubeln",
@@ -59,7 +62,7 @@ AUCH_KIND = {
     "huepfen",
     "fangen",
 }
-EINMAL = KAMPF - {"kampf_stehen"} | {"heben", "ablegen","aufstehen","hinsetzen", "sturz", "sturz_2"}
+EINMAL = KAMPF - {"kampf_stehen"} | {"heben", "ablegen", "aufstehen", "hinsetzen", "sturz", "sturz_2"}
 
 
 class Folge:
@@ -76,8 +79,14 @@ class Folge:
         def hand(s, x, y, z, r=None):
             self.hand[s] = (np.array([x, y, z]), r)
 
-        if name == "bogen_stehen": return gefecht(self,"schuss",0.,0.,m,hand)
-        if name in ALLTAG: return leben(self,name,t,u,m,hand)
+        if name == "bogen_stehen":
+            gefecht(self, "schuss", 0.0, 0.0, m, hand)
+            self.kopf = (-0.098 + 0.211 * sin(a), 0.204 + 0.051 * sin(2 * a))
+            for s in (-1, 1):
+                self.hand[s][0][1] += 0.009 * (1 - cos(a))
+            return
+        if name in ALLTAG:
+            return leben(self, name, t, u, m, hand)
         if name == "kneten":
             hub = 0.5 - 0.5 * cos(2 * a + 0.19 * sin(a))
             y, z, beuge = 0.87 - 0.038 * hub, 0.036 + 0.063 * hub, 0.33 + 0.259 * hub

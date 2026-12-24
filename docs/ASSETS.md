@@ -1,53 +1,35 @@
-# Grafik und Ton
+# Woher alles kommt
 
-## Aus der Werkstatt
+Nichts stammt aus kommerziellen Spielen, weder Formen noch Bilder oder Daten.
 
-Alle Gebäude, Burgen, Brücken, Mauern, Bäume, Kornfelder, Handkarren und Ausrüstungsstücke entstehen aus Geometrie im Verzeichnis [src/world](../src/world). Die Wappenzeichnung liegt als [SVG](../public/crest.svg) vor. Die Menschen gehen auf ein frei verfügbares Grundmodell zurück, siehe unten. Nichts stammt aus kommerziellen Spielen, weder Modelle noch Texturen oder Daten.
-
-- [portraits.webp](../src/art/portraits.webp) ist ein Kontaktbogen der 3D-Modelle für das Baumenü. [Das Skript](../scripts/portraits.mjs) rendert ihn mit einer orthografischen Kamera.
-- [aue.webp](../src/art/aue.webp) und [forst.webp](../src/art/forst.webp) sind Vorschaubilder der beiden Spielkarten aus dem [Spielrenderer](../scripts/landscapes.mjs).
-- [surfaces.webp](../src/art/surfaces.webp) und [relief.webp](../src/art/relief.webp) geben Holz, Putz, Fels, Stroh und Stoff ihre Oberfläche. Vorlage sind sieben Scans unter CC0 1.0: *Rough Wood* von Rob Tuytel ([Poly Haven](https://polyhaven.com/a/rough_wood)) sowie Planks039, Plaster007, Bricks102, Rock030, ThatchedRoof001A und Fabric019 von [ambientCG](https://ambientcg.com). [Das Skript](../scripts/surfaces.sh) glättet sie zu gemalten Flächen und bringt sie auf eine gemeinsame Helligkeit. Die übrigen Felder sind [aus Formeln gemalt](../scripts/art/atlas.ts), und [ein zweites Skript](../scripts/atlas.mjs) legt beides zu den fertigen Bögen zusammen.
-- Die Menschen in [public/people](../public/people) beruhen auf dem Grundkörper von [MakeHuman](http://www.makehumancommunity.org) in der Fassung von [MPFB2](https://github.com/makehumancommunity/mpfb2) (Stand 30c159e, die Modelldaten stehen unter CC0 1.0). Gestalt, Gesichter, Kleidung, Haare und Bemalung entstehen mit [eigenen Skripten](../scripts/people) in Blender. Blender ist nur Werkzeug und wird nicht mitgeliefert.
-- Die Tiere in [public/beasts](../public/beasts) sind vollständig selbst gebaut. [Python-Skripte](../scripts/beasts) formen Körper, Skelett und Fell aus Formeln, ohne fremde Modelle oder Fotos. In der Grafikstufe „Schlicht“ und bis zum Ende des Ladens laufen einfachere Tiere aus [animals.ts](../src/world/animals.ts).
-- [boughs.webp](../src/art/boughs.webp) enthält vier eigens gezeichnete Zweige von Eiche, Buche, Birke und Tanne. Sie sitzen auf dreidimensionalen Ästen und werfen auch beim Windstoß feine Schatten.
-- [atlas.webp](../src/art/atlas.webp) enthält 16 für Auenwacht mit OpenAI ImageGen erzeugte Symbole für Waren und Befehle. Die Ressource wird als Ganzes geladen. Die Schaltflächen wählen ihren Ausschnitt per CSS. Der genaue Auftrag folgt unten.
-- Die Brustbilder in [public/portraits](../public/portraits) hat ein Bildmodell von OpenAI nach eigenen Beschreibungen gemalt: die fünf Fehdeherren, die drei Baumeister, den Fasshändler und den Burgvogt. Alle Gesichter sind erfunden.
-- Für den [Burgvogt](../public/portraits/vogt.webp) diente die Reihe der übrigen Brustbilder als Stilvorlage für OpenAI ImageGen. Der alte Vertraute der Herrschaft trägt einen Schlüsselbund und eine tiefblaue Filzkappe mit goldgespitzter Feder. Aus dem freundlich lächelnden Grundbild entstanden drei weitere Fassungen für [Freude](../public/portraits/vogt_froh.webp), [Sorge](../public/portraits/vogt_ernst.webp) und [Trauer](../public/portraits/vogt_still.webp). Alle vier Bilder sind als WebP mit 640 × 800 Pixeln gespeichert.
-- Die [Gerichtslinde](../public/linden) besteht aus zwei Gemälden derselben Linde, einem Zweig und sechs freigestellten Motiven. Die genauen Aufträge stehen [am Ende der Seite](#die-gerichtslinde).
-- Die fünf Tafeln im [Buch des Burgvogts](BUCH.md) sind Aufnahmen aus der laufenden Partie. [Die Bildfolge](../scripts/chronicle.mjs) bedient die tatsächlichen Spielregeln und den freien Blick über das Tal.
-- Musik, Stimmen und Geräusche haben ihre [eigene Seite weiter unten](#klang).
-
-Die ersten drei Befehle im folgenden Block bereiten die Umgebung vor. Mit den restlichen lassen sich Vorschaubilder und App-Symbole neu erzeugen.
-
-```sh
-npm ci
-npm run wasm
-npx playwright install chromium
-node scripts/portraits.mjs
-node scripts/landscapes.mjs
-node scripts/icons.mjs
-node scripts/chronicle.mjs
-```
-
-Die lokalen Schriften Alegreya, Cinzel und Source Sans 3 stehen unter der SIL Open Font License. Siehe die [mitgelieferten Lizenztexte](../public/licenses) für die Schriften, Three.js, QRCodeGenerator, Electron mit Chromium und die Rust-Abhängigkeiten. Der eigene Code steht unter der [MIT-Lizenz](../LICENSE). Die eigenen Grafiken dürfen im selben Umfang verwendet werden, soweit Rechte daran bestehen.
+| Was | Herkunft | Lizenz |
+|---|---|---|
+| Häuser, Burg, Zäune, Wagen, Marktstände | entstehen Balken für Balken im Code: [zimmerei](../spiel/zimmerei) | MIT |
+| Gelände, Bäume, Kraut, Wasser, Licht, Wetter | [landschaft](../spiel/landschaft) | MIT |
+| Bewegungen der Leute und Tiere | gerechnet, ohne Aufnahmen: [bewegung](../spiel/bewegung) | MIT |
+| Körper der Menschen | Grundkörper von [MakeHuman](http://www.makehumancommunity.org) in der Fassung von [MPFB2](https://github.com/makehumancommunity/mpfb2). Gestalt, Gesichter, Kleidung und Bemalung sind eigene Arbeit. | CC0 1.0, eigener Teil MIT |
+| Tiere | vollständig eigene Formen | MIT |
+| Oberflächen von Holz, Putz, Stein, Ziegel | siehe [stoffe/HERKUNFT.md](../spiel/godot/stoffe/HERKUNFT.md) | dort |
+| Tafeln, Knöpfe, Zeichen | siehe [tafel/HERKUNFT.md](../spiel/godot/tafel/HERKUNFT.md) | dort |
+| Bilder des Vogts | gemalt von einem Bildmodell (OpenAI ImageGen) nach eigener Beschreibung. Das Gesicht ist erfunden. | wie das Projekt |
+| Schriften Alegreya und Source Sans 3 | [Lizenztexte](../spiel/godot/lizenzen) | SIL OFL 1.1 |
+| Spielwerk | [Godot 4.8](https://godotengine.org/license) mit [gdext](https://github.com/godot-rust/gdext) | MIT und MPL 2.0 |
 
 ## Klang
 
-Alle Dateien liegen unter [public/voice](../public/voice), [public/music](../public/music) und [public/sound](../public/sound). Das Spiel lädt sie erst, wenn sie gebraucht werden. Bis dahin und ohne Netz springen im Browser erzeugte Klänge aus [soundings.ts](../src/soundings.ts) und [audio.ts](../src/audio.ts) ein. Die Werkzeuge dazu stehen in [scripts/audio](../scripts/audio).
-
-### Stimmen
-
-Der Vogt spricht mit „Callum“, einer eingebauten Stimme von [ElevenLabs](https://elevenlabs.io) (Modell Eleven v4). Seine Aufnahmen `public/voice/steward_*.mp3` entstanden im kostenlosen Tarif und dürfen **nur nicht kommerziell** genutzt werden, die freie Lizenz des Projekts gilt für sie nicht. Wer das Spiel verkauft, nimmt sie neu auf. Text und Regie stehen in [steward.json](../scripts/audio/steward.json), gesprochen und gemischt werden sie mit [steward.py](../scripts/audio/steward.py).
-
-Die Dorfleute sprechen in dieser Ausgabe nur in Sprechblasen, weil ihre Zeilen neu geschrieben sind und die neuen Aufnahmen noch fehlen. Die Kommandos auf dem Übungsplatz und der Jubel beim Fest stammen aus dem Sprachmodell [Qwen3-TTS 1.7B](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache-2.0) und wurden auf dem eigenen Rechner erzeugt. Jede Stimme ist erfunden: [roles.json](../scripts/audio/roles.json) beschreibt sie in Worten, [voices.py](../scripts/audio/voices.py) lässt sie eine Probe sprechen und danach die Zeilen. Als Vorlagen dienen ausschließlich synthetische Stimmen. In [takes.json](../scripts/audio/takes.json) stehen ausgewählte Fassungen, die Satzzeichen für den Vortrag und gegebenenfalls die zweite synthetische Vorlage für den Tonfall eines Ausrufs. [finish.py](../scripts/audio/finish.py) hört jede Zeile mit einer Spracherkennung ab und gleicht Lautstärke und Länge an. Das Marktgemurmel kommt aus Siegburg.
+Die Werkzeuge liegen in [spiel/klangwerk](../spiel/klangwerk), die fertigen Dateien in [klang](../spiel/godot/klang) und [musik](../spiel/godot/musik). Im Spiel stehen die Namen unter *Menü → Mitwirkende*.
 
 ### Musik
 
-Die vierzehn Stücke in [score.py](../scripts/audio/score.py) sind für Auenwacht geschrieben und stehen unter der [MIT-Lizenz](../LICENSE). Sie erklingen auf Instrumenten aus zwei Sammlungen von Versilian Studios, beide unter CC0 1.0: der [Versilian Community Sample Library](https://github.com/sgossner/VCSL) und der [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE). Von dort kommen auch das Horn vom Wachturm, die kurzen Streicherbögen, das tiefe Horn im Lager, die Glocke der Schafherde, die Trommeln der Marschkolonne und des Spielmanns und das Holz unter den Schaltflächen.
+Die vierzehn Stücke in [score.py](../spiel/klangwerk/score.py) sind für Auenwacht geschrieben und stehen unter der [MIT-Lizenz](../LICENSE). Sie erklingen auf Instrumenten aus der [Versilian Community Sample Library](https://github.com/sgossner/VCSL) und der VSCO 2 Community Edition, beide von Versilian Studios unter CC0 1.0.
+
+### Rufe
+
+Kommandos und Jubel stammen aus dem Sprachmodell [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache-2.0). Sie gehören zu keiner wirklichen Person. Die Aufnahmen des Vogts aus Version 0.6 sind hier nicht enthalten, weil sie nicht verkauft werden dürfen.
 
 ### Aufnahmen
 
-[effects.py](../scripts/audio/effects.py) schneidet, reinigt und stimmt die folgenden Aufnahmen ab. Alle sind also bearbeitet. Zum Grillenchor kommen einzelne synthetische Zirplaute hinzu. Den Applaus erzeugt das Skript selbst. Für die Gattersäge treffen Säge und Wasserrad zusammen. Der Webstuhl besteht aus Holzanschlägen und Hobelzügen. Wasser und synthetische Blasen bilden den Braukessel, Fass und Wagen das Rollen. Der Krug klingt mit einer künstlichen Tonresonanz nach. In der Schenke mischt sich das Lachen mit Stimmen vom Markt. Beim Austreiben der Linde raschelt Laub unter der Harfe. Den Zunftbrief besiegeln zwei künstliche Wachstropfen und ein Holzschlag. Bei Hunger bleiben nur vier gedämpfte Stimmen aus der Marktaufnahme über dem Wind. Der Dachbrand kombiniert Schmiede und Lagerfeuer, der Löscheimer Uferwasser und dampfendes Eisen.
+[effects.py](../spiel/klangwerk/effects.py) schneidet, reinigt und stimmt die folgenden Aufnahmen ab. Alle sind also bearbeitet. Zum Grillenchor kommen einzelne synthetische Zirplaute hinzu. Den Applaus erzeugt das Skript selbst. Für die Gattersäge treffen Säge und Wasserrad zusammen. Der Webstuhl besteht aus Holzanschlägen und Hobelzügen. Wasser und synthetische Blasen bilden den Braukessel, Fass und Wagen das Rollen. Der Krug klingt mit einer künstlichen Tonresonanz nach. In der Schenke mischt sich das Lachen mit Stimmen vom Markt. Beim Austreiben der Linde raschelt Laub unter der Harfe. Den Zunftbrief besiegeln zwei künstliche Wachstropfen und ein Holzschlag. Bei Hunger bleiben nur vier gedämpfte Stimmen aus der Marktaufnahme über dem Wind. Der Dachbrand kombiniert Schmiede und Lagerfeuer, der Löscheimer Uferwasser und dampfendes Eisen.
 
 | Klang                             | Aufnahme                                                                                                                                                                     | Urheber                                            | Lizenz               |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | -------------------- |
@@ -116,66 +98,4 @@ Die vierzehn Stücke in [score.py](../scripts/audio/score.py) sind für Auenwach
 | Markt                             | [Siegburg, Deutschland - Rundgang über den mittelalterlichen Weihnachtsmarkt / Stroll through the medieval Christmas market](https://archive.org/details/aporee_26642_30743) | Matthes                                            | gemeinfrei (PDM 1.0) |
 | Grillen                           | [La Coursonnière, 35140 Saint-Ouen-des-Alleux, France - Crickets Chorus near the Couesnon.](https://archive.org/details/aporee_50831_57991)                                  | Guillaume Capsowl Voisin                           | gemeinfrei (PDM 1.0) |
 
-„Work With Sounds“ ist ein Vorhaben europäischer Technikmuseen, die Klänge verschwindender Arbeit bewahren. Der Nachweis für alle Aufnahmen unter [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) und [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) liegt dem Spiel als [Klang.txt](../public/licenses/Klang.txt) bei.
-
-## Auftrag für das Symbolblatt
-
-```text
-Create one square game sprite atlas for a premium original medieval village building strategy game. Sixteen isolated inventory icons arranged as a perfect regular 4-by-4 grid on a completely transparent background. EXACTLY 4 even columns and 4 even rows with centers at 12.5%, 37.5%, 62.5%, 87.5% in both directions. Each object is self-contained with at least 12% empty padding on each side inside its invisible square. No labels, numbers or letters. No slot frames or UI, no floor, no borders, no visible grid. Single readable shapes. The icons will be used at 40px on dark charcoal. Hand-painted stylized semi-realistic, fine painterly strokes, crisp big silhouettes, beautiful dimensional modeling with golden warm sunlight at upper left, saturated colors, cool occlusion, thin dark outlines and glimmering edge highlights. Polished slightly exaggerated medieval illuminated game art. Keep a consistent three-quarter view and weight.
-First row left to right: (1) three rough brown cut lumber logs bundled with one rope, golden ends visible. (2) small stack of angular light silver-gray stone blocks. (3) sheaf of golden wheat tied with a red ribbon. (4) round golden rustic baked bread loaf sliced on top.
-Second row left to right: (1) three shiny cold steel iron ingots. (2) pile of embossed golden coins. (3) portrait bust of a friendly adult peasant man in green medieval cap. (4) a silver medieval infantry helmet with a small crimson plume.
-Third row left to right: (1) large carpenter hammer crossed with a wooden saw. (2) a tiny meandering path of pale big cobblestones curving to a rustic wood direction sign with a little green grass. (3) merchant weighing scales of polished brass with two pans. (4) two sharp longswords crossed behind a blue and gold kite shield.
-Last row left to right: (1) a tiny complete two-towered gray castle with cobalt blue roofs and a crimson flag. (2) an open parchment scroll with a crimson wax seal and white quill. (3) a green leather bound book with a golden leaf on the cover. (4) large stout brown medieval oak supply chest full of goods with iron straps.
-All 16 are floating objects centered on their own grid cell, no spilling, no titles, no painted background. Transparent negatives.
-```
-
-## Die Vorlage für die vier Zweige
-
-Die Malanweisung für das zweite mit OpenAI ImageGen entstandene Blatt lautete wie folgt.
-
-```text
-Create one square transparent 2 by 2 texture atlas of four original realistic yet lovingly painterly individual leafy sprays for a high-quality central European medieval 3D landscape game. Fill the image with four completely isolated cutout branch fans of equal size in an exact invisible grid of four equal SQUARE quadrants. Actual alpha transparency background in all gaps. Each quadrants' single short branch STEM starts at BOTTOM CENTER of its quadrant and spreads UPWARDS into an irregular softly triangular rounded organic fan of many small leaves or needles seen from the flat front at a slightly overhead angle. One spray is one small half-metre branch tip, NEVER an entire tree. Do not rotate. Center each in its own square cell and keep the furthest tips inside with a thin consistent margin of 3-5% of the cell width. TOP LEFT an oak branch fan with 35-45 overlapping little lobed oak leaves, warm mid forest green with light golden green edges, visible branching fine russet twigs slightly exposed near base. TOP RIGHT one slightly airier beech spray of 50-70 small overlapping elliptic medium green beech leaves mixed angular directions, interlacing delicate forked twigs. BOTTOM LEFT one delicate silver birch spray splayed outward resembling lace, 65-85 tiny serrated bright yellow green diamond leaves and fine pale brown twigs. BOTTOM RIGHT one full dark spruce fir bough, tiny rich thin forked sprays of dark blue-green and spring green needles fanning with many lateral branches. Think richly detailed semi-realistic botanical gouache on a completely transparent background, soft ambient diffuse illumination and crisp edges, no cast shadows, gentle 3D shape, high local contrast, light clearly separated from the shaded interior, no black linework. Each fan approx 60-70 percent foliage and 30-40 percent authentic negative space peeking through irregularly. The middle of each fan is fairly dense, edges are very irregular and airy. Generous scale. Absolutely no border, no labels, no trunk, no root, no lines, no squares, no shadows on background, no division, no environmental features. Transparent background.
-```
-
-## Die Gerichtslinde
-
-Für Auenwacht entstanden mit dem integrierten OpenAI ImageGen vier Vorlagen ohne fremdes Bildmaterial. Das Spiel legt die Sommerkrone über den Frühjahrsaustrieb. Mit jedem offenen Blatt zeigt eine weiche Maske am jeweiligen Ast mehr vom Sommerbild. Alle Motive wurden mit ImageMagick verkleinert und als WebP gespeichert. Die freigestellten Motive behalten ihren Alphakanal.
-
-### Sommer
-
-[summer.webp](../public/linden/summer.webp) zeigt die voll belaubte Linde.
-
-```text
-Use case: illustration-story. A single beautiful landscape-format 4:3 full-bleed painting for a late medieval central European village game. An awe-inspiring ancient court linden (Tilia) in its summer glory, standing alone on a grassy knoll. Front view, fairly close, centered. The spreading crown fills the entire width right out past both edges and is cropped across the top. A monumentally thick short gnarled trunk with twisting ridges catching golden side light, heartwood hollows, moss, roots gripping the ground. Roots at 88% down the image. From the trunk fork at 62% down, SIX very clearly legible strong sinuous branches splay out like fingers: three to the left (one low nearly horizontal, one diagonally up, one steeply up), three similarly to the right. Natural asymmetry and tapering, gorgeous visible branch structure leading the eye outwards, each ending in its own mass of lush heart-shaped linden foliage. Broad dark forest-green leafy shadow pools behind the branches, sunlight along the edges of leaf clusters, glints of sunlight breaking through high on the left. The whole top 60 percent is dense rich foliage with deep teal shadows, olive greens, muted gold. Little windows of luminous mist and cool pale blue distant hills under the canopy, tiny red roofs of a medieval half timbered village and a small spire far away on the right, a ribbon of river on the left. Dark green shadowed grass along the bottom with just a few dots of wildflowers, fallen leaves. Evocative, tranquil, timeless, light-filled. Exceptional hand-painted semi-realistic oil and gouache illustration, visible confident brushwork, subtle surface texture, atmospheric depth, crisp selective detail, soft golden late-afternoon light. No people, no furniture, no text, no graphics, no frame, no symbols, no fantasy embellishments, no artificial glow or lens flare.
-```
-
-### Frühjahr
-
-Die unbearbeitete Sommermalerei war die Bildvorlage für [spring.webp](../public/linden/spring.webp).
-
-```text
-Use case: precise-object-edit. Make a registered early spring variant of this exact painting, in the same 4:3 aspect ratio, preserving the composition pixel for pixel. Change ONLY the foliage of the big tree. Remove 85% of the green leaf mass from the top two thirds of the painting so the old linden's large branches are still EXACTLY as in the original but silhouetted against gaps of muted soft blue spring sky and soft light clouds, with many fine tapering bare twigs and a few small clusters of pale fresh green spring leaves on them. It is just barely beginning to leaf out. Keep the warm side light, shadow and light contrast, serene painterly quality. Do not change the trunk, main branches, roots, entire bottom third, grass, village, river, landscape or camera in any way. No new elements, no text.
-```
-
-### Zweig
-
-Unter jeder Gruppe aus fünf Blättern liegt ein [Zweig](../public/linden/twig.webp).
-
-```text
-Use case: stylized-concept. A single cutout of one delicate bare linden twig, in a very wide shallow fan shape, isolated on a fully transparent background. 3:1 wide landscape canvas, fill almost all the width. This is a tiny realistic detail from a medieval landscape painting, a natural thin elegant crooked dark umber twig highlighted with golden brown along the upper left ridges, hand painted in oil and gouache with visible brush strokes. The little woody stem starts at bottom center, where it immediately forks out into five graceful tapering slender twig tips. Two longer arms reach far left and far right, each splits, and a shorter central shoot points up. Exactly five tips, equally spaced, their endpoints trace a shallow arc, like an open fan. The leftmost tip points diagonally up-left at 6% across and 50% down the canvas; the second tip points up-left at 28% across and 23% down; the center tip goes straight up to 50% across and 10% down; the fourth points up-right at 72% across and 23% down; the last tip points diagonally up-right at 94% across and 50% down. Beautifully natural and restrained. Bare slender twig only, NO leaves, no buds, no other features, no roots, no text, no glow, no cast shadows, genuinely transparent background.
-```
-
-### Blätter und Siegel
-
-Das transparente Blatt wurde in sechs gleich große Felder aufgeteilt. Oben stehen [Knospe](../public/linden/bud.webp), [offenes Blatt](../public/linden/open.webp) und [goldenes Blatt](../public/linden/gold.webp). Unten folgen [welkes Blatt](../public/linden/withered.webp), [rotes Wachssiegel](../public/linden/wax.webp) und [goldenes Siegel](../public/linden/sealed.webp).
-
-```text
-Use case: stylized-concept. A single professional transparent sprite atlas for a medieval town game, landscape 3:2, EXACTLY SIX individual cutout painted objects in a strict 3 column by 2 row grid, invisible equal square cells, one object alone centered in each, with generous transparent margins between objects. Nothing overlaps. Each object fills 78% of its cell and is fully visible. All in the same richly hand-painted semi-realistic oil and gouache style. Simple bold silhouettes, strong highlights from upper left and deep shadow at right, visible painterly strokes, exquisite material detail, readable at tiny size.
-Top left: one plump pointed spring leaf BUD not yet open, warm rich chestnut and copper scales parting to reveal a pale cream yellow-green tip, SHORT stem at bottom, points straight up.
-Top middle: one broad beautiful bright fresh chartreuse GREEN heart-shaped linden (Tilia) leaf pointed straight UP, serrated edges, pronounced yellow-green veins catching sunlight, very short petiole pointing DOWN.
-Top right: the same single heart-shaped linden leaf but in radiant richly burnished yellow GOLD leaf metal with delicate raised veins, gold-white sunlit edge, points straight UP.
-Bottom left: one dry wilted curled russet-brown fallen heart-shaped linden leaf with its tip pointing up, torn edges, darker brown center.
-Bottom middle: one round, deep vermilion RED poured beeswax seal, uneven rolled lip, stamped with a single simple embossed heraldic linden leaf, face-on.
-Bottom right: the same round wax seal but in bright metallic GOLD, same embossed leaf, face-on.
-NO borders, no outlines, no grid lines, no background, no cast shadows, no glow, no labels, no writing or letters, no ribbons, no other elements. True transparent background.
-```
+„Work With Sounds“ ist ein Vorhaben europäischer Technikmuseen, die Klänge verschwindender Arbeit bewahren. Der Nachweis für alle Aufnahmen unter [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) und [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) liegt dem Spiel als [Klang.txt](../spiel/godot/lizenzen/Klang.txt) bei.

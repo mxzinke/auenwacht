@@ -70,6 +70,12 @@ fn main() -> io::Result<()> {
     for i in 0..5 {
         ausgabe(&format!("Burg{i}"), burg_stufe(i, saat))?;
     }
+    for i in 0..6 {
+        ausgabe(&format!("Stand{i}"), stand(i, saat))?;
+    }
+    for i in 0..3 {
+        ausgabe(&format!("Zelt{i}"), ziere(Zier::Zelt, i))?;
+    }
     for art in Zier::ALLE {
         ausgabe(&format!("{art:?}"), ziere(art, saat))?;
     }
@@ -95,7 +101,7 @@ fn ausgabe(art: &str, mut bau: Bau) -> io::Result<()> {
             bau.nah.push(n);
         }
     }
-    let plaetze = bau.plaetze.iter().map(|p| format!(r#"["{}",{:?}]"#, p.name, p.ort)).collect::<Vec<_>>().join(",");
+    let plaetze = bau.plaetze.iter().map(|p| format!(r#"["{}",{:?},{}]"#, p.name, p.ort, p.blick)).collect::<Vec<_>>().join(",");
     fs::write(format!("schau/aus/{art}.json"), format!(r#"{{"mass":{:?},"plaetze":[{plaetze}],"lichter":{:?}}}"#, bau.mass, bau.lichter))?;
     let mut werte = vec![];
     for (anhang, netze) in [("", bau.nah), ("-fern", bau.fern)] {

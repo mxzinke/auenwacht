@@ -28,9 +28,23 @@ pub enum Zier {
     Hundehuette,
     Huehnerstall,
     Marktstand,
+    Marktglocke,
+    Marktfaehnchen,
+    Buehne,
+    Maibaum,
+    Lichterkette,
+    Fasstisch,
+    Geruest,
+    Kran,
+    Bretterstapel,
+    Kalkgrube,
+    Zelt,
+    Lagerfeuer,
+    Sitzstamm,
+    Beutehaufen,
 }
 impl Zier {
-    pub const ALLE: [Self; 24] = [
+    pub const ALLE: [Self; 38] = [
         Brunnen,
         Zaun,
         Flechtzaun,
@@ -55,11 +69,40 @@ impl Zier {
         Hundehuette,
         Huehnerstall,
         Marktstand,
+        Marktglocke,
+        Marktfaehnchen,
+        Buehne,
+        Maibaum,
+        Lichterkette,
+        Fasstisch,
+        Geruest,
+        Kran,
+        Bretterstapel,
+        Kalkgrube,
+        Zelt,
+        Lagerfeuer,
+        Sitzstamm,
+        Beutehaufen,
     ];
 }
 
 pub fn ziere(art: Zier, saat: u64) -> Bau {
     let mass = match art {
+        Zelt => [2.6, 3.2],
+        Lagerfeuer => [1.64, 1.64],
+        Sitzstamm => [1.9, 0.56],
+        Beutehaufen => [2.24, 1.56],
+        Marktglocke => [1.767, 0.924],
+        Marktfaehnchen => [1.67, 0.46],
+        Buehne => [4.67, 4.76],
+        Maibaum => [3.82, 3.82],
+        Lichterkette => [8.0, 0.49],
+        Fasstisch => [1.53, 1.53],
+        Geruest => [6.1, 2.54],
+        Kran => [4.88, 2.16],
+        Bretterstapel => [3.42, 1.36],
+        Kalkgrube => [2.34, 1.76],
+
         Brunnen => [2.5, 2.5],
         Zaun | Lattenzaun | Flechtzaun | Gatter => [2., 0.22],
         Fass => [0.87, 0.87],
@@ -85,23 +128,25 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         let o = X * 0.;
         let farbe = [OXID, BLAU, STROH][(saat % 3) as usize];
         match art {
+            Zelt => lager::zelt(w, (saat % 3) as usize),
+            Lagerfeuer => lager::feuer(w, bau),
+            Sitzstamm => lager::stamm(w),
+            Beutehaufen => lager::beute(w),
+            Marktglocke => fest::glocke(w),
+            Marktfaehnchen => fest::fahne(w, farbe),
+            Buehne => fest::buehne(w, bau),
+            Maibaum => fest::maibaum(w),
+            Lichterkette => fest::kette(w, bau),
+            Fasstisch => fest::fasstisch(w),
+            Geruest => baustelle::geruest(w, bau),
+            Kran => baustelle::kran(w, bau),
+            Bretterstapel => baustelle::bretter(w),
+            Kalkgrube => baustelle::kalk(w, bau),
+
             Brunnen => dorf::brunnen(w),
             Zaun | Flechtzaun | Lattenzaun | Gatter => land::zaun(w, 2., art == Flechtzaun || art == Zaun && saat % 2 == 1, art == Gatter),
             Fass => land::fass(w, o, 0.426, 1.04),
-            Kiste => {
-                w.block(0.274, Brett, HOLZ, Y * 0.319, V(0.834, 0.634, 0.627));
-                if w.nah {
-                    for r in [-1., 1.] {
-                        for j in [-1., 1.] {
-                            w.pfahl(0.416, V(r * 0.418, 0., j * 0.312), 0.643, 0.087);
-                            w.block(0.453, Balken, EICHE, V(0., 0.317 + r * 0.264, j * 0.314), V(0.913, 0.091, 0.064));
-                            w.block(0.872, Eisen, METALL, V(r * 0.251, 0.331, j * 0.331), V(0.039, 0.669, 0.024));
-                        }
-                        w.block(0.863, Eisen, METALL, V(r * 0.251, 0.674, 0.), V(0.039, 0.019, 0.692));
-                    }
-                }
-                w.block(0.757, Brett, HOLZ, Y * 0.646, V(0.899, 0.041, 0.667));
-            }
+            Kiste => kiste(w, 0.),
             Heuhaufen => dorf::heuhaufen(w, o, 0.49),
             Holzstoss => {
                 for r in [-1., 1.] {
@@ -182,7 +227,7 @@ fn pfosten(w: &mut Werk, bau: &mut Bau, art: Zier) {
     w.pfahl(0.264, -Y * 0.23, h + 0.23, 0.137);
     if w.nah {
         w.kranz(0.111, Bruchstein, STEIN, X * 0., &[(0.197, -0.233), (0.191, 0.184), (0.136, 0.267), (0., 0.268)], 8);
-        for y in [0.23, h - 0.134] {
+        for y in [0.23, h - 0.138] {
             w.rund(0.526, Eisen, METALL, Y * y, Y * (y + 0.061), 0.112);
         }
     }
@@ -464,4 +509,20 @@ fn huette(w: &mut Werk, bau: &mut Bau, art: Zier) {
             }
         }
     }
+}
+
+pub fn kiste(w: &mut Werk, start: f32) {
+    let zeit = |f: f32| start + (1. - start) * f;
+    w.block(zeit(0.274), Brett, HOLZ, Y * 0.319, V(0.834, 0.634, 0.627));
+    if w.nah {
+        for r in [-1., 1.] {
+            for j in [-1., 1.] {
+                w.pfahl(zeit(0.416), V(r * 0.418, 0., j * 0.312), 0.643, 0.087);
+                w.block(zeit(0.453), Balken, EICHE, V(0., 0.317 + r * 0.264, j * 0.314), V(0.913, 0.091, 0.064));
+                w.block(zeit(0.872), Eisen, METALL, V(r * 0.251, 0.331, j * 0.331), V(0.039, 0.669, 0.024));
+            }
+            w.block(zeit(0.863), Eisen, METALL, V(r * 0.251, 0.674, 0.), V(0.039, 0.019, 0.692));
+        }
+    }
+    w.block(zeit(0.757), Brett, HOLZ, Y * 0.646, V(0.899, 0.041, 0.667));
 }

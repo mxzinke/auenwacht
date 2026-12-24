@@ -15,7 +15,7 @@ In `schau/ausgabe/` entstehen je Clip Einzelbilder, ein JPG-Kontaktbogen mit zeh
 
 ## Anbau im Spiel
 
-Eine Einheit entspricht einem Meter. +Y weist nach oben, +Z in Blickrichtung und +X zur linken Körperseite. Nur ein Netz der gewünschten Figur und Stufe einblenden. Alle Trachten einer Körperform teilen ihr Skelett mit 31 Knochen. Der Clipname beginnt mit `mann_`, `frau_` oder `kind_`.
+Eine Einheit entspricht einem Meter. +Y weist nach oben, +Z in Blickrichtung und +X zur linken Körperseite. Nur ein Netz der gewünschten Figur und Stufe einblenden. Alle Trachten einer Körperform teilen ihr Skelett. Die ersten 31 Knochen sind bei allen gleich benannt. Für die Erwachsenen kommen drei Ballknochen hinzu. Der Clipname beginnt mit `mann_`, `frau_` oder `kind_`.
 
 `clips.json` enthält unter `clips` die Metadaten je Animation. `dauer` und `treffer` sind Sekunden. Treffer beim Überschreiten des Zeitpunkts auslösen und beim Schleifenwechsel beide Teilintervalle prüfen. `schleife` am AnimationPlayer setzen. `heben` und `ablegen` laufen einmal. Die Fortbewegung steckt im Spiel. Pro Sekunde Clipzeit verschiebt das Spiel die Figur um `tempo` Meter nach +Z. Bei vorgegebener Weggeschwindigkeit die Abspielrate mit Weggeschwindigkeit geteilt durch `tempo` skalieren. Ruhende Clips haben Tempo null.
 
@@ -38,7 +38,7 @@ spiel/bewegung/schau.sh ochse_gehen huhn_picken kraehe_auffliegen
 
 Der Importtest kopiert die Dateien in ein separates Godot-Projekt unter `schau/ausgabe/import/`. Er lädt die importierten Szenen und prüft Spuren, Laufzeiten, Anbaupunkte, Netzzahl, Warenursprung und Dreiecksgrenze. Das Spielprojekt bleibt dabei geschlossen. Die GLBs enthalten pro Animation nur Spuren für das zugehörige Gestell. Godot ergänzt beim Import weitere Spuren. Deshalb gehört `spuren.gd` mit der Einstellung `import_script/path` in den beiden Importdateien zu den gelieferten Daten. Der direkte GLTFDocument-Lader der Nahprobe braucht diesen Schritt nicht.
 
-`tafel` zeigt alle 15 Traglasten in `waren.jpg`, die Stammtrachten in `mann0.jpg` und `frau0.jpg` sowie die zusätzlichen Rollen in `mann_wache.jpg`. Die neuen Rollen verwenden `mann_wache`, `mann_raeuber`, `mann_haendler` und `frau_haendler` jeweils mit dem üblichen Stufensuffix. Die Knoten in `waren.glb` haben den Ursprung mittig unter der Last. Die 30 Geräte in `geraete.glb` verwenden den jeweiligen Anbaupunkt.
+`tafel` zeigt alle 15 Traglasten in `waren.jpg`, die Stammtrachten in `mann0.jpg` und `frau0.jpg` sowie die zusätzlichen Rollen in `mann_wache.jpg`. Die neuen Rollen verwenden `mann_wache`, `mann_raeuber`, `mann_haendler` und `frau_haendler` jeweils mit dem üblichen Stufensuffix. Die Knoten in `waren.glb` haben den Ursprung mittig unter der Last. Die 40 Geräte in `geraete.glb` verwenden den jeweiligen Anbaupunkt. `ausruestung.jpg` zeigt die zehn neuen Geräte, das Wasserjoch verkleinert.
 
 Bei `schmieden` und den bewaffneten Kampfszenen beschreibt das optionale Objekt `zusatz` den zweiten Anbau an der linken Hand mit denselben Feldern wie beim Hauptgerät. Die Zange bleibt über dem Amboss, die Hammerbahn trifft bei Y 0,75 und Z 1,00. Der Tisch beim Kneten ist 0,85 m hoch. Die Griffe des Handkarrens liegen bei X ±0,245 m und Y 0,90 m, beim Mann bei Z 0,418 m und bei der Frau bei Z 0,372 m. Der Strick beim Führen gehört zur Spielszene. Die Tanzschritte dauern beide 2,4 Sekunden und sind gespiegelt. Die Ausrichtung im Kreis übernimmt das Spiel. `schlag`, `schlag_2` und `abwehr` laufen je 1,5 Sekunden mit einem Kontakt bei 0,55 Sekunden. `getroffen` und die beiden Stürze laufen ebenfalls einmalig. Beim Sturz lösen sich die Geräte vom Modell. Die Endpose bei 1,1 Sekunden stehen lassen.
 
@@ -62,3 +62,22 @@ Der Importtest misst die Übergänge auch ohne Argumente. Mit den optionalen Nam
 Die Namen der acht Gestelle entsprechen dem Präfix der Clips in `tiere.json`. Je Tier gibt es die Stufen `_0`, `_1`, `_2` ohne Trachtenziffer. Für die Nahprobe kann man die Stufe mit `FIGUR=_1` wählen. Das Joch bei `ochse_gehen` hängt am Halsknochen. Die Tiere nutzen dieselben Ortsachsen und Temporegeln wie die Leute. `kraehe_auffliegen` startet auf der Sitzfläche und endet mit der ersten Pose von `kraehe_fliegen`. Der Höhengewinn von 0,716 m steckt in der Bewegung. Eine zusätzliche Flughöhe setzt die Spielszene.
 
 `vorlage/tiere.npz` enthält die sechs eigenen Vierbeiner aus den Auenwacht-Paketen hof, klein und wild einschließlich der Stufen, Bindeposen und Gewichte. Die Atlanten sind aus den zugehörigen WebP-Dateien übernommen. Der frühere Maskenkanal der Normalbilder ist für Godot auf Blau gesetzt. Das Reh trägt kein Hirschgeweih. Die Bewegungen der Vierbeiner folgen dem früheren Auenwacht-Gestell mit Stützphase, Gelenklösung und Vorwärtskinematik. Huhn und Krähe entstehen aus eigenen geometrischen Formen. Die Neuerzeugung verwendet ausschließlich die Quellen in diesem Verzeichnis und die oben genannten Python-Pakete.
+
+## Nachtwache, Markt und Fest
+
+```bash
+spiel/bewegung/schau.sh mann_wachgang frau_jonglieren mann_decken
+spiel/bewegung/schau.sh mann_anstossen_mit_anstossen frau_kind_an_hand_mit_kind
+spiel/bewegung/importtest.sh frau_bogen_stehen_zu_schuss hund_gehen_zu_liegen
+DREI=1 spiel/bewegung/schau.sh katze_liegen reh_gehen ochse_grasen
+```
+
+Der Zusatz `_mit_anstossen` stellt Mann und Frau im Abstand von 1,10 m gegeneinander. Beide Clips gleichzeitig beginnen. Die Krüge treffen nach 1,08 s zusammen. Bei `kind_an_hand` geht das Kind links neben dem Erwachsenen, lokal bei X +0,585 m, ohne Versatz in Z. Beide starten gleich ausgerichtet mit der gleichen Phase. Für alle drei Körperformen dauert der Schrittzyklus 1,03 s bei 1,02 m/s. An Kurven müssen die beiden Figuren als Paar gedreht werden.
+
+Beim Räuber kann `schild_alt` das Gerät `schild` am selben Griff ersetzen. Die Paarprobe verwendet den geflickten Holzschild. In beiden Laternenclips sitzt der Spieß rechts, die Laterne links. Der Lichtpunkt liegt 0,28 m unter dem Ring. Die Hand greift den Spieß 0,49 m über dem üblichen Stoßgriff. Dieser Versatz steckt im Anbau. `koecher` und `horn` stehen als separate Geräte zur Verfügung. Beim Wechsel von `bogen_stehen` zu `schuss` beide Geräte bis zum Lösen am jeweiligen Handknochen lassen. Die Pfeilachse liegt 19 mm rechts vom Bogengriff und 50 mm darüber.
+
+Die drei Bälle in `jonglieren` verwenden die gewöhnlichen Anbaufelder sowie `zusatz` und `dritter`. Die Knochen heißen etwa `frau_ball_rot`, `frau_ball_blau` und `frau_ball_gelb`. Sie führen die Bälle während der ganzen Kaskade, auch im Flug. Die sechs Einträge in `treffer` bezeichnen die Fänge. Bei `musizieren` bewegen sich beide Hände mit der Flöte. Die Probe ist stumm.
+
+Für `hinsetzen` und `aufstehen` bleibt die Figur an derselben Stelle wie bei `sitzen`. Der Übergang beginnt jeweils am Clipanfang. Die Schindeloberseite für `decken` liegt 50 mm über der lokalen Ebene der Knie, bei der Frau mit Faktor 0,89. Die Probe zeigt die Arbeit in der lokalen Dachebene.
+
+`DREI=1` rendert die beiden Blickrichtungen nacheinander mit perspektivischer Kamera in drei Metern Entfernung zur Figurenebene. Das Bildfeld passt sich dem Tier an. `spuren.gd` hängt beim Import außerdem `tierboden.gd` an die Tiergestelle. Der Modifikator führt Pfoten und Hufe zurück auf den Boden, wenn sie beim Überblenden darunter geraten. Nach einer Änderung am Importskript beide GLBs neu importieren. Der Importtest verwendet eine eigene Kopie der Szenen und baut deren Importdaten neu auf.

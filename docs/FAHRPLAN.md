@@ -49,7 +49,7 @@ Ihr baut ein Dorf unter einer Burg auf und seht ihm beim Leben zu. **Das Aufbaue
 
 ## Etappe 0: Technik entscheiden (erledigt am 24.12.2026)
 
-**Godot 4.8, die Spielregeln in Rust.** Dieselbe Dorfszene lief mit Bevy und mit Godot auf dem MacBook Air. Die Zahlen und Gründe stehen in [ARCHITEKTUR.md](ARCHITEKTUR.md), die Messungen in `proben/messungen/`.
+**Godot 4.8, die Spielregeln in Rust.** Dieselbe Dorfszene lief mit Bevy und mit Godot auf dem MacBook Air. Die Zahlen und Gründe stehen in [ARCHITEKTUR.md](ARCHITEKTUR.md), die Messungen in [messungen](messungen).
 
 Nicht erreicht sind 60 Bilder je Sekunde (gemessen wurden 16 bis 43) und ein kurzer Start. Beides wird später erledigt und bleibt Bedingung für die erste spielbare Version:
 

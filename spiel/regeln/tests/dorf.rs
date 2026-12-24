@@ -77,7 +77,9 @@ fn alles_ist_baubar() {
         let mut w = Welt::neu(saat);
         w.offen = wunsch::REIHE.len() - 1;
         for art in wunsch::REIHE.into_iter().filter(|a| *a != Art::Burg && !a.reihe() && *a != Art::Vorposten) {
-            let suche = |w: &Welt, art: Art, ab: f32| (0..4000).map(|k| (k as f32 * 2.399, ab + (k as f32).sqrt() * 1.6)).map(|(a, l)| ([l * a.sin(), -10. + l * a.cos()], a)).find(|&(o, d)| w.pruefe(art, o, d).is_ok());
+            let suche = |w: &Welt, art: Art, ab: f32| {
+                (0..4000).map(|k| (k as f32 * 2.399, ab + (k as f32).sqrt() * 1.6)).map(|(a, l)| ([l * a.sin(), -10. + l * a.cos()], a)).find(|&(o, d)| w.pruefe(art, o, d).is_ok())
+            };
             let gut = if art.anbau() {
                 w.anbauplaetze(art).first().copied().or_else(|| {
                     // The yard is full: one more main house finds its own ground.
@@ -149,4 +151,20 @@ fn pfeile_treffen() {
     assert!(flog > 0, "kein Pfeil flog");
     w.bilanz().unwrap();
     println!("{flog} {wund}");
+}
+/// Nobody is left alone in an empty house.
+#[test]
+fn waisen_finden_ein_zuhause() {
+    let mut w = Welt::neu(4);
+    let h = w.leute.iter().find(|m| m.wer == Wer::Kind).unwrap().haushalt;
+    for m in w.leute.iter_mut().filter(|m| m.haushalt == h && m.wer != Wer::Kind) {
+        m.fort = true;
+    }
+    let kinder: Vec<u32> = w.leute.iter().filter(|m| m.haushalt == h && m.wer == Wer::Kind).map(|m| m.id).collect();
+    schritte(&mut w, TAG, true);
+    for k in kinder {
+        let k = w.leute.iter().find(|m| m.id == k).unwrap().haushalt;
+        assert!(w.leute.iter().any(|m| m.haushalt == k && m.wer != Wer::Kind));
+    }
+    w.bilanz().unwrap();
 }

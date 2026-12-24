@@ -99,6 +99,8 @@ pub enum Was {
     Fest,
     Neu(Art),
     Verdorben(Ware, u16),
+    /// This family takes in these children.
+    Aufgenommen(String, String),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Tod {

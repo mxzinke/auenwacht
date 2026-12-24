@@ -51,7 +51,42 @@ impl Welt {
     pub fn hat_rauch(&self, haus: u32) -> bool {
         self.haushalte.iter().any(|h| h.haus == Some(haus) && h.glut > 0.)
     }
+    /// Children without parents do not stay alone: the neighbours take them in.
+    fn waisen(&mut self) {
+        let allein: Vec<u32> = self
+            .haushalte
+            .iter()
+            .map(|h| h.id)
+            .filter(|&h| {
+                let mut da = self.leute.iter().filter(|m| m.haushalt == h && m.tot.is_none()).peekable();
+                da.peek().is_some() && da.all(|m| m.wer == Wer::Kind)
+            })
+            .collect();
+        for h in allein {
+            let ort = self.bau(self.heim(h)).map_or([0.; 2], |b| b.ort);
+            let neu = self
+                .haushalte
+                .iter()
+                .filter(|x| x.id != h && !x.koffer && self.leute.iter().any(|m| m.haushalt == x.id && m.tot.is_none() && m.wer != Wer::Kind))
+                .map(|x| (self.kopfzahl(x.id) as f32 * 12. + x.hunger * 20. + abstand(self.bau(self.heim(x.id)).map_or(ort, |b| b.ort), ort), x.id, x.name.clone()))
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            let Some((_, neu, familie)) = neu else { continue };
+            let mut namen = vec![];
+            for i in 0..self.leute.len() {
+                if self.leute[i].haushalt == h && self.leute[i].tot.is_none() {
+                    let plan = std::mem::take(&mut self.leute[i].plan);
+                    self.merke(&plan, -1);
+                    let m = &mut self.leute[i];
+                    (m.haushalt, m.drin) = (neu, None);
+                    m.pfad.clear();
+                    namen.push(m.name.clone());
+                }
+            }
+            self.melde(Was::Aufgenommen(familie, namen.join(" und ")), ort);
+        }
+    }
     pub(crate) fn abendessen(&mut self) {
+        self.waisen();
         for i in 0..self.haushalte.len() {
             let id = self.haushalte[i].id;
             let heim = self.heim(id);

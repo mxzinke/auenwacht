@@ -17,10 +17,10 @@ pub fn burg(w: &mut Werk, bau: &mut Bau, stufe: u8) {
         halle(w, bau, stufe);
         if stufe == 0 {
             w.lokal(ort, X, |w| {
-                land::turm(w, bau, false);
+                wehr::baue(w, bau, Vorposten);
             });
             // The watchtower supplies local anchors.
-            bau.plaetze.clear();
+            bau.plaetze.pop();
             let licht = bau.lichter.last_mut().unwrap();
             licht[0] += ort.0;
             licht[2] += ort.2;
@@ -192,7 +192,7 @@ fn tor(w: &mut Werk, bau: &mut Bau, stufe: u8, farbe: V) {
         for y in [-1., 1.] {
             w.block(0.961, Eisen, METALL, p + Y * y, V(0.21, 0.129, 1.83));
         }
-        dorf::lampe(w, bau, V(s * 1.797, 2.444, 12.216));
+        dorf::lampe(w, bau, V(s * 1.888, 2.444, 12.216));
     }
 }
 

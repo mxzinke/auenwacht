@@ -279,6 +279,36 @@ impl Welt {
             return false;
         }
         let platz = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).map(|b| b.ort).unwrap_or_else(|| self.bauten[0].welt([0., 24.]));
+        // Flute and juggler in the middle, the others around them.
+        if let Some(k) = self.spielleute().iter().position(|x| *x == Some(m.id)) {
+            let ort = [platz[0] + 0.9 - 1.8 * k as f32, platz[1] + 0.4];
+            if abstand(m.ort, ort) > 0.5 {
+                p.push_back(Tun::Geh(ort));
+            }
+            p.push_back(Tun::Schau([ort[0], ort[1] + 5.]));
+            p.push_back(Tun::Tu([Haltung::Musizieren, Haltung::Jonglieren][k], 36., Wirkung::Nichts));
+            return true;
+        }
+        // Somebody near has a mug too.
+        if m.wer != Wer::Kind && self.zufall.zahl() < 0.35 {
+            let wer = self.dorf().filter(|x| {
+                x.id != 0 && x.id != m.id && x.wer != Wer::Kind && x.drin.is_none() && matches!(x.haltung, Haltung::Tanzen | Haltung::Trinken | Haltung::Reden | Haltung::Stehen)
+            });
+            if let Some((d, id, z)) = wer.map(|x| (abstand(x.ort, m.ort), x.id, x.ort)).filter(|x| x.0 < 12. && x.0 > 0.3).min_by(|a, b| a.0.total_cmp(&b.0)) {
+                let k = 1.1 / d;
+                p.push_back(Tun::Geh([z[0] + (m.ort[0] - z[0]) * k, z[1] + (m.ort[1] - z[1]) * k]));
+                p.push_back(Tun::Tu(Haltung::Stehen, 0.1, Wirkung::Prost(id)));
+                p.push_back(Tun::Tu(Haltung::Anstossen, 2.65, Wirkung::Nichts));
+                p.push_back(Tun::Tu(Haltung::Trinken, 7., Wirkung::Nichts));
+                return true;
+            }
+        }
+        if self.zufall.zahl() < 0.15 {
+            let sitz = self.sitzplatz(m.id, platz, 16.);
+            if self.setze_hin(sitz, 22., p) {
+                return true;
+            }
+        }
         let w = m.id as f32 * 2.4 + self.zufall.zahl();
         let r = 2.5 + (m.id % 4) as f32 * 1.3;
         let ort = [platz[0] + r * w.sin(), platz[1] + r * w.cos()];
@@ -286,7 +316,11 @@ impl Welt {
             p.push_back(Tun::Geh(ort));
         }
         p.push_back(Tun::Schau(platz));
-        let was = if m.wer == Wer::Kind { Haltung::Spielen } else { [Haltung::Tanzen, Haltung::Tanzen, Haltung::Tanzen, Haltung::Jubeln, Haltung::Trinken, Haltung::Sitzen][self.zufall.unter(6)] };
+        let was = if m.wer == Wer::Kind {
+            Haltung::Spielen
+        } else {
+            [Haltung::Tanzen, Haltung::Tanzen, Haltung::Tanzen, Haltung::Jubeln, Haltung::Trinken, Haltung::Reden][self.zufall.unter(6)]
+        };
         p.push_back(Tun::Tu(was, 12., Wirkung::Nichts));
         true
     }

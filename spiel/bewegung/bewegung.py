@@ -6,6 +6,7 @@ from math import atan2, cos, pi, sin, sqrt, tau
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+from alltag import ball
 from folgen import AUCH_KIND, EINMAL, KAMPF, NEU, Folge
 from gelenke import E, einheit, griff, kurve, norm, rahmen, rx, ry, rz, weich
 from geraete import ZUSATZ, X, Y, Z, geraete
@@ -49,7 +50,7 @@ def anschluss(f, name):
     if name in ("huepfen", "fangen") and f.art != "kind":
         return
     dauer, tempo, *last = CLIPS[name]
-    if tempo:
+    if tempo and name != "kind_an_hand":
         dauer = round(dauer * {"mann": 1.0, "frau": 0.96, "kind": 0.83}[f.art], 3)
         tempo = round(tempo * {"mann": 1.0, "frau": 0.88, "kind": 0.76}[f.art], 4)
     geraet, hand = last[:2] if last else ("", "")
@@ -73,6 +74,14 @@ def anschluss(f, name):
         "getroffen_2": -1.39,
         "stoss": -0.45,
         "schuss": 0.05,
+        "bogen_stehen": 0.05,
+        "wachgang": -0.68,
+        "wache_stehen": -0.24,
+        "anstossen": -0.16,
+        "verkaufen": 0.24,
+        "musizieren": 0.24,
+        "tragen_eimer": -0.65,
+        "decken": -1.89,
         "abwehr": -1.39,
         "kneten": 0.67,
         "schoepfen": 0.79,
@@ -98,10 +107,24 @@ def anschluss(f, name):
         drehung=Rotation.from_matrix(drehung.T).as_quat().tolist(),
     )
 
-    if name in KAMPF - {"stoss"} or name == "schmieden":
+    if name == "jonglieren":
+
+        def kugel(farbe):
+            return dict(geraet=farbe, knochen=f.art + "_" + farbe, ort=[0, 0, 0], drehung=[0, 0, 0, 1])
+
+        clip.update(kugel("ball_rot"), zusatz=kugel("ball_blau"), dritter=kugel("ball_gelb"))
+    if name in ("wachgang", "wache_stehen"):
+        clip["ort"] = (ort - drehung.T @ Y * 0.49).tolist()
+    if name in KAMPF - {"stoss"} or name in ("schmieden", "wachgang", "wache_stehen", "bogen_stehen"):
         ort, basis = griff(f, 10)
         clip["zusatz"] = dict(
-            geraet="zange" if name == "schmieden" else "bogen" if name == "schuss" else "schild",
+            geraet={
+                "schmieden": "zange",
+                "schuss": "bogen",
+                "bogen_stehen": "bogen",
+                "wachgang": "laterne",
+                "wache_stehen": "laterne",
+            }.get(name, "schild"),
             hand="links",
             knochen=f.art + "_hand_l",
             ort=ort.tolist(),
@@ -250,6 +273,10 @@ class Pose:
                 self.p[0] = np.array([0, y, z]) * m - self.r[0] @ (np.array([0, y, z]) * m)
             elif name == "schieben":
                 beuge, dreh, nick = 0.215 + 0.012 * sin(2 * a), 0.046 * cos(a), 0.21
+            elif name == "tragen_eimer":
+                beuge, dreh, neige = 0.156, 0.048 * cos(a), 0.038 * sin(a)
+            elif name == "wachgang":
+                blick = 0.247 * sin(a - 0.12)
             elif name == "fangen":
                 beuge, dreh, nick = 0.28, 0.18 * cos(a), -0.05 + 0.05 * sin(2 * a)
         self.p[1] = self.p[0] + self.r[0] @ (np.array([x, y, z]) * m)
@@ -426,6 +453,10 @@ class Pose:
                 ziel, r = folge.hand[s]
             ziel = self.p[0] + self.r[0] @ (ziel * m)
             self.arm(b, s, ziel, r, clip)
+        if name == "jonglieren":
+            for i in range(3):
+                self.p[31 + i] = ball(t, i) * m
+                self.r[31 + i] = rx(2 * a + i)
 
     def fk(self, i, r=E):
         v = self.f.vater[i]
@@ -453,7 +484,7 @@ class Pose:
             if s > 0 and clip["hand"] != "links":
                 if "zusatz" in clip:
                     hand = r @ basis.T
-                elif self.name in ("fegen", "stoss"):
+                elif self.name in ("fegen", "stoss", "musizieren", "tragen_eimer"):
                     hand = rahmen(ziel - self.p[b], Y) @ basis.T
                 elif self.name == "kneten":
                     hand = rx(0.67) @ basis.T
@@ -463,13 +494,17 @@ class Pose:
                     hand = rahmen(ziel - self.p[b], Y) @ basis.T
                 else:
                     hand = rx(0.93 if self.name in ("heben", "ablegen") else 0.0) @ basis.T
+            if self.name == "jonglieren":
+                hand = rahmen(ziel - self.p[b], Y) @ basis.T
             if not clip["geraet"]:
                 hand = r @ basis.T
+            if self.name == "kind_an_hand":
+                hand = ry(0.63 * s) @ rx(1.07 if s > 0 else -0.28) @ basis.T
             ende = ziel - hand @ ort
             pol = np.array([s * 0.82, -1.0, -0.45])
             if self.name in ("faellen", "fegen") and s > 0:
                 pol = np.array([1.13, -1.0, -0.45])
-            if self.name in KAMPF and s < 0:
+            if (self.name in KAMPF or self.name == "bogen_stehen") and s < 0:
                 pol = np.array([-1.0, -0.64, -1.56])
             if self.name == "graben":
                 pol = np.array([s * 0.72, -1.0, -0.36])
@@ -495,6 +530,8 @@ class Pose:
         curl = 1.4 if r is not None else 0.49
         if self.name in ("stehen", "stehen_2", "gehen", "rennen"):
             curl = 0.802 if self.name != "rennen" else 1.025
+        if self.name in ("jonglieren", "verkaufen"):
+            curl = 0.56
         if self.name in ("klopfen", "trauern"):
             curl = 1.23
         if self.name in ("winken", "fangen", "tanzen", "tanzen_2", "sturz", "sturz_2"):
@@ -532,7 +569,10 @@ def backen(datei, f, name, clip):
     for t in clip["treffer"]:
         zeiten[np.argmin(abs(zeiten - t))] = t
     bilder = [Pose(f, name, clip, t) for t in zeiten]
-    animation(datei, f, name, zeiten, bilder, [0, 1, 29, 30] if f.art == "frau" else [0, 1])
+    verschieben = [0, 1, 29, 30] if f.art == "frau" else [0, 1]
+    if name == "jonglieren":
+        verschieben.extend([31, 32, 33])
+    animation(datei, f, name, zeiten, bilder, verschieben)
 
 
 def bauen():

@@ -2,7 +2,7 @@ extends SkeletonModifier3D
 
 # During the 280 ms crossfade, transfer support one foot at a time.
 const DAUER := .28
-const BERUFE := ["stehen","stehen_2","faellen","hacken","saegen","haemmern","schmieden","graben","angeln","heben","ablegen","jaeten","kneten","schoepfen","saeen","sicheln","fegen"]
+const BERUFE := ["stehen","stehen_2","faellen","hacken","saegen","haemmern","schmieden","graben","angeln","heben","ablegen","jaeten","kneten","schoepfen","saeen","sicheln","fegen","verkaufen","decken","strecken","anstossen","musizieren","jonglieren"]
 var spieler: AnimationPlayer
 var art: String
 var clip := ""
@@ -28,8 +28,9 @@ func _process_modification_with_delta(delta: float) -> void:
   var name := spieler.current_animation.trim_prefix(art+"_")
   var welt := s.global_transform
   if name!=clip:
-    schritt = name=="gehen"
-    var laufen := (schritt and clip in BERUFE) or (clip=="gehen" and name in BERUFE)
+    schritt = name in ["gehen","wachgang","tragen_eimer","kind_an_hand"]
+    var laufen := (schritt and clip in BERUFE) or (clip in ["gehen","wachgang","tragen_eimer","kind_an_hand"] and name in BERUFE)
+    laufen = laufen or (clip=="wachgang" and name in ["wache_stehen","bogen_stehen"]) or (name=="wachgang" and clip in ["wache_stehen","bogen_stehen"])
     var kampf := (name=="kampf_stehen" and clip in ["abwehr","schlag","schlag_2","getroffen","getroffen_2"]) or (clip.begins_with("getroffen") and name.begins_with("sturz"))
     zeit = DAUER
     if (laufen or kampf) and stand.size()==2 and vorher.origin.distance_to(welt.origin)<.25:
@@ -78,7 +79,7 @@ func pose(s: Skeleton3D,an: Animation,i: int,t: float) -> Transform3D:
     i=s.get_bone_parent(i)
   return lage
 
-func stelle(s: Skeleton3D,i:int,ziel:Transform3D) -> void:
+static func stelle(s: Skeleton3D,i:int,ziel:Transform3D) -> void:
   var oben:=s.get_bone_global_pose(i-2)
   var knie:=s.get_bone_global_pose(i-1)
   var fuss:=s.get_bone_global_pose(i)

@@ -15,6 +15,8 @@ var dt := 1./60.
 var messung := false
 var gesehen := 0
 var start: Vector3
+var handweg := 0.
+var letzte: Array[Vector3]
 var eng := 10.
 var abstand := 10.
 var von: String
@@ -47,7 +49,22 @@ func messen():
         for phase in [0.,.08,.16,.25,.33,.42,.5,.6,.72,.8,.91,.98]:
           test("gehen",ziel,phase,tempo)
           test(ziel,"gehen",phase,tempo)
+    for phase in [0.,.31,.65,.98]:
+      test("sitzen","aufstehen",phase)
+      test("stehen","hinsetzen",phase)
+      test("stehen","kind_an_hand",phase)
+      test("kind_an_hand","stehen",phase)
+      if art!="kind":
+        test("bogen_stehen","schuss",phase)
+        for halt in ["wache_stehen","bogen_stehen"]:
+          test(halt,"wachgang",phase)
+          test("wachgang",halt,phase)
+        test("tragen_eimer","stehen",phase)
+        test("stehen","tragen_eimer",phase)
+    test("aufstehen","stehen",.998)
+    test("hinsetzen","sitzen",.998)
     if art!="kind":
+      test("schuss","bogen_stehen",.998)
       for kampf in ["schlag","schlag_2","abwehr","getroffen","getroffen_2"]:
         test("kampf_stehen",kampf,.31)
         test(kampf,"kampf_stehen",.98)
@@ -56,7 +73,8 @@ func messen():
           test(kampf,"sturz_2",.98)
     m.modification_processed.disconnect(lesen)
   print("Übergänge ",testzahl," Messpunkte ",gesehen," Fuß ",maximum," ",schlimm," Rumpf ",eng," ",tief)
-  quit(1 if gesehen!=erwartet or erwartet==0 or maximum>.02 or eng<0 else 0)
+  print("Bogen, größter Handweg pro Bild ",handweg)
+  quit(1 if handweg>.02 or gesehen!=erwartet or erwartet==0 or maximum>.02 or eng<0 else 0)
 
 func test(a:String,b:String,phase:float,tempo:=1.):
   von=a
@@ -76,6 +94,7 @@ func test(a:String,b:String,phase:float,tempo:=1.):
   sp.advance(0)
   s.advance(dt)
   s.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
+  letzte.assign([s.get_bone_global_pose(10).origin,s.get_bone_global_pose(17).origin])
   vorher.assign([m.stand[0].origin,m.stand[1].origin])
   sp.play(neu,.28)
   if daten[neu].schleife and daten[neu].tempo==0:
@@ -108,12 +127,18 @@ func lesen():
   var m=s.get_node("Standbein")
   var j:int=1-m.zuerst if n<mitte else m.zuerst
   if von=="kampf_stehen": j=0 if nach=="abwehr" else 1
+  if nach=="aufstehen": j=1
   if j>=0:
     var p:Vector3=s.global_transform*s.get_bone_global_pose(m.beine[j]).origin
     if n==0: start=vorher[j]
-    if n==mitte and von!="kampf_stehen": start=p
+    if n==mitte and von!="kampf_stehen" and nach!="aufstehen": start=p
     var d:=p-start
     schritt=maxf(schritt,Vector2(d.x,d.z).length())
+  if von=="schuss" or nach=="schuss":
+    for hand in 2:
+      var punkt:=s.get_bone_global_pose(10+hand*7).origin
+      handweg=maxf(handweg,letzte[hand].distance_to(punkt))
+      letzte[hand]=punkt
   # Sample arm axes from halfway down the upper arm to the wrist.
   var unten:=s.get_bone_global_pose(1).origin
   var oben:Vector3=(s.get_bone_global_pose(8).origin+s.get_bone_global_pose(15).origin)*.5

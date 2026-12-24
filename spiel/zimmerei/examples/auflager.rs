@@ -1,7 +1,7 @@
 //! Sample the surfaces at every construction threshold, including movable parts.
 //! This is a geometric smoke test, not a structural calculation.
 use std::collections::{BTreeMap, HashMap, HashSet};
-use zimmerei::{Art, Bau, Stoff, Zier, baue, ziere};
+use zimmerei::{Art, Bau, Stoff, Zier, baue, burg_stufe, stand, ziere};
 
 type Punkt = [f32; 3];
 type Zelle = [i32; 3];
@@ -88,6 +88,15 @@ fn main() {
             anzahl += 1;
         }
     };
+    for i in 0..5 {
+        teste(format!("Burg{i}"), burg_stufe(i, 42));
+    }
+    for i in 0..6 {
+        teste(format!("Stand{i}"), stand(i, 42));
+    }
+    for i in 0..3 {
+        teste(format!("Zelt{i}"), ziere(Zier::Zelt, i));
+    }
     for art in Zier::ALLE {
         teste(format!("{art:?}"), ziere(art, 42));
     }

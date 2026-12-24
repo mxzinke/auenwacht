@@ -1,23 +1,11 @@
-/target/
-/dist/
-/node_modules/
-/src/wasm/
+target/
 /.local/
 .DS_Store
 *.log
 .env*
-/test-results/
-/playwright-report/
+__pycache__/
 
-# Private keys for signed desktop releases stay outside this repository
+# Private keys for signed releases stay outside this repository
 *.key
 *.pem
 *.p12
-__pycache__/
-
-# Probeszenen: alles hier entsteht aus proben/ausfuhr und bauen.sh
-proben/gut/
-proben/bevy/target/
-proben/godot/.godot/
-proben/godot/bin/
-proben/godot/rust/target/

@@ -89,6 +89,11 @@ func zeigen(titel: String) -> void:
   if "schmieden" in name: groesse=2.58
   if "schuss" in name: groesse=2.54
   if "stoss" in name: groesse=3.21
+  if "wachgang" in name or "wache_stehen" in name: groesse=2.78
+  if "tragen_eimer" in name: groesse=2.24
+  if "anstossen" in name and gegner: groesse=2.41
+  if "strecken" in name: groesse*=1.17
+  if "kind_an_hand" in name and gegner: groesse=2.42
   if "jubeln" in name: groesse*=1.13
   if "winken" in name or "tanzen" in name: groesse*=1.08
   if tier:
@@ -99,6 +104,11 @@ func zeigen(titel: String) -> void:
   if tier:
     kamera.position.y = groesse*(.45 if "flieg" in name else .30)+.35
     if name=="kraehe_fliegen": kamera.position.y = 1.31
+  if OS.get_environment("DREI")=="1":
+    kamera.projection=Camera3D.PROJECTION_PERSPECTIVE
+    kamera.fov=rad_to_deg(2*atan(groesse/6.))
+    kamera.position.z=3.
+    kamera.position.y-=.14
   var varianten: Array = []
   var aufnahme := Node3D.new()
   root.add_child(aufnahme)
@@ -119,16 +129,27 @@ func zeigen(titel: String) -> void:
       achse.position.x = (.44 if seite else -.44)*groesse
       if seite: achse.position.x -= {"katze":-.075,"ochse":.316,"schwein":.112,"schaf":.11,"reh":.181}.get(art,0.)
     else: platz(achse,name,seite,{"mann":1.0,"frau":.89,"kind":.665}[art])
-    if gegner:
+    if gegner=="kind":
+      if seite: achse.rotation.y=1.09
+      for q in [1,-1]:
+        var ort:=Node3D.new()
+        achse.add_child(ort)
+        ort.position.x=-q*.2925
+        varianten.append(figur(ort,ziel if q>0 else "kind0_0",name if q>0 else "kind_kind_an_hand",false))
+    elif gegner:
       achse.rotation.y=PI/2 if seite else -1.02
       achse.position.x=(.44 if seite else -.44)*groesse
       for q in [1,-1]:
         var ort := Node3D.new()
         achse.add_child(ort)
-        ort.position.z=-q*.675
+        ort.position.z=-q*(.55 if gegner=="anstossen" else .675)
         ort.rotation.y=PI if q<0 else 0
         var typname := art+("_wache_0" if q==1 else "_raeuber_0") if art=="mann" else art+"0_0"
-        varianten.append(figur(ort,typname,name if q==1 else art+"_"+gegner,false))
+        if gegner=="anstossen":
+          var gast:=art if q>0 else ("frau" if art=="mann" else "mann")
+          varianten.append(figur(ort,gast+"0_0",gast+"_anstossen",false))
+        else:
+          varianten.append(figur(ort,typname,name if q==1 else art+"_"+gegner,false))
     else:
       varianten.append(figur(achse,ziel,name,tier))
   var bilder := 10 if OS.get_environment("BOGEN")=="1" else roundi(clip.dauer*30)
@@ -145,18 +166,29 @@ func zeigen(titel: String) -> void:
         var pfeil: Node3D=v[2][0][0]
         var bogen: Node3D=v[2][1][0]
         var ende:=bogen.position+Vector3(0,.05,-.193)
-        var los:=smoothstep(1.51,1.569,zeit)
+        var los:=smoothstep(1.51,1.569,zeit) if "schuss" in name else 0.
         var nocke:=pfeil.position.lerp(ende,los)
-        pfeil.position=nocke+Vector3.BACK*maxf(0,zeit-1.569)*15.
-        pfeil.visible=zeit<1.639
+        pfeil.position=nocke+Vector3.BACK*maxf(0,zeit-1.569)*15.*los
+        pfeil.visible=zeit<1.639 or "bogen_stehen" in name
         for j in 2:
           var sehne: MeshInstance3D=v[3][j]
           var punkt:=bogen.position+Vector3(0,.67*(2*j-1),-.193)
           sehne.position=(punkt+nocke)*.5
           sehne.quaternion=Quaternion(Vector3.UP,(punkt-nocke).normalized())
           sehne.scale.y=punkt.distance_to(nocke)
-    await RenderingServer.frame_post_draw
-    root.get_texture().get_image().save_jpg(aus+titel+"/%04d.jpg"%i,.96)
+    var bild: Image
+    if OS.get_environment("DREI")=="1":
+      for j in 2:
+        kamera.position.x=(.44 if j else -.44)*groesse
+        await RenderingServer.frame_post_draw
+        var sicht:=root.get_texture().get_image()
+        var breite:=sicht.get_width()>>1
+        if not bild: bild=Image.create_empty(breite*2,sicht.get_height(),false,sicht.get_format())
+        bild.blit_rect(sicht,Rect2(breite>>1,0,breite,sicht.get_height()),Vector2i(breite*j,0))
+    else:
+      await RenderingServer.frame_post_draw
+      bild=root.get_texture().get_image()
+    bild.save_jpg(aus+titel+"/%04d.jpg"%i,.96)
   aufnahme.free()
   print(titel," ",bilder," Bilder")
 
@@ -177,7 +209,13 @@ func holz(achse: Node3D, ort: Vector3, mass: Vector3, rund=false) -> MeshInstanc
   return teil
 
 func platz(achse: Node3D, name: String, seite: bool, m: float) -> void:
-  if "sitzen" in name or "essen" in name:
+  if "verkaufen" in name and seite:
+    holz(achse,Vector3(0,.816,.553)*m,Vector3(.92,.065,.515)*m)
+    for x in [-.29,.29]:
+      holz(achse,Vector3(x,.41,.553)*m,Vector3(.066,.81,.113)*m)
+  if "decken" in name:
+    for i in 5: holz(achse,Vector3(-.44+.211*i,.024,.72)*m,Vector3(.203,.051,.48)*m)
+  if "sitzen" in name or "essen" in name or "hinsetzen" in name or "aufstehen" in name:
     holz(achse, Vector3(0,.416,-.086)*m,Vector3(.68,.084,.35)*m)
     for x in [-.24,.24]:
       holz(achse,Vector3(x,.19,-.086)*m,Vector3(.08,.38,.28)*m)
@@ -229,9 +267,11 @@ func figur(achse: Node3D,ziel: String,name: String,tier: bool) -> Array:
     spieler.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
     spieler.play(name)
     var geraete := []
-    for teil in [clip,clip.get("zusatz")]:
+    for teil in [clip,clip.get("zusatz"),clip.get("dritter")]:
       if not teil or not teil.geraet: continue
-      var geraet: Node3D = werkzeug.find_child(teil.geraet,true,false).duplicate()
+      var geraetname: String=teil.geraet
+      if geraetname=="schild" and "raeuber" in ziel: geraetname="schild_alt"
+      var geraet: Node3D = werkzeug.find_child(geraetname,true,false).duplicate()
       achse.add_child(geraet)
       var index := skelett.find_bone(teil.knochen)
       var ort: Array = teil.ort

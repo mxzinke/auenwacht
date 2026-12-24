@@ -1,17 +1,22 @@
 //! Buildings in metres. +Y up, +Z faces the street.
+mod baustelle;
 mod burg;
 mod dach;
 mod dorf;
 mod fachwerk;
+mod fest;
 mod gewerbe;
 mod haus;
 mod hof;
+mod lager;
 mod land;
+mod markt;
 mod wehr;
 mod werk;
 mod zier;
 use Art::*;
 use Stoff::*;
+pub use markt::stand;
 use werk::*;
 pub use zier::{Zier, ziere};
 
@@ -409,6 +414,104 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn burg_waechst_am_selben_ort() {
+        for saat in [0, 42, u64::MAX] {
+            let alt = baue(Burg, saat);
+            assert!(burg_stufe(2, saat) == alt);
+            let mut vorher = 0.;
+            for stufe in 0..5 {
+                let b = burg_stufe(stufe, saat);
+                assert_eq!((b.mass, b.tuer, &b.plaetze), (alt.mass, alt.tuer, &alt.plaetze));
+                assert!(b.hoehe > vorher);
+                vorher = b.hoehe;
+                let zahl = |netze: &[Netz]| netze.iter().map(|n| n.index.len() / 3).sum::<usize>();
+                assert!(zahl(&b.nah) <= 60000 && 5 * zahl(&b.fern) <= zahl(&b.nah));
+                for lod in [&b.nah, &b.fern] {
+                    pruefe_teile(lod);
+                    assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));
+                    for n in lod {
+                        for e in n.index.as_chunks::<3>().0 {
+                            let p = e.map(|i| n.ort[i as usize]);
+                            assert!(
+                                p.iter().all(|v| v[0] > 1.45)
+                                    || p.iter().all(|v| v[0] < -1.45)
+                                    || p.iter().all(|v| v[2] < 4.5)
+                                    || p.iter().all(|v| v[1] <= 0.05)
+                                    || p.iter().all(|v| v[1] > 2.89),
+                                "{stufe}: {p:?}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn marktaufbau() {
+        let platz = baue(Marktplatz, 42);
+        assert_eq!(platz.plaetze.iter().filter(|p| p.name == "stand").count(), 6);
+        for i in 0..6 {
+            let b = stand(i, 42);
+            assert_eq!(b.mass, [2.4, 1.8]);
+            assert!(b == stand(i, 42));
+            assert_ne!(b.nah, stand((i + 1) % 6, 42).nah);
+            let anzahl = |netz: &[Netz]| netz.iter().map(|n| n.index.len()).sum::<usize>();
+            assert!(anzahl(&b.fern) * 5 <= anzahl(&b.nah));
+            for lod in [&b.nah, &b.fern] {
+                pruefe_teile(lod);
+                assert!(lod.len() <= 3);
+                let mut schritte = [false; 4];
+                for n in lod {
+                    for (&f, p) in n.folge.iter().zip(&n.ort) {
+                        let j = b.stufen.partition_point(|(start, _)| *start <= f) - 1;
+                        schritte[j] = true;
+                        if j == 0 {
+                            assert_eq!(n.stoff, Balken);
+                        }
+                        if j == 1 {
+                            assert!(p[1] < 1.1);
+                        }
+                        if j == 2 {
+                            assert_eq!(n.stoff, Tuch);
+                        }
+                        if j == 3 {
+                            assert!(p[1] > 0.85);
+                        }
+                    }
+                }
+                assert_eq!(schritte, [true; 4]);
+                assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));
+            }
+        }
+    }
+
+    #[test]
+    fn raeuberlager() {
+        for saat in 0..3 {
+            let zelt = ziere(Zier::Zelt, saat);
+            assert_eq!(zelt.mass, [2.6, 3.2]);
+            assert!(zelt == ziere(Zier::Zelt, saat + 3));
+            assert_ne!(zelt.hoehe, ziere(Zier::Zelt, saat + 1).hoehe);
+            let feuer = ziere(Zier::Lagerfeuer, saat);
+            assert_eq!((feuer.lichter.len(), feuer.rauch.len()), (1, 1));
+            assert!(feuer.rauch[0][1] > feuer.lichter[0][1]);
+            let bank = ziere(Zier::Sitzstamm, saat);
+            assert_eq!(bank.mass[0], 1.9);
+            for lod in [bank.nah, bank.fern] {
+                let hoehe = lod.iter().flat_map(|n| &n.ort).map(|p| p[1]).fold(0., f32::max);
+                assert!((hoehe - 0.51).abs() < 0.0001);
+            }
+            for art in [Zier::Zelt, Zier::Sitzstamm, Zier::Beutehaufen, Zier::Lagerfeuer] {
+                let b = ziere(art, saat);
+                for p in b.nah.iter().chain(&b.fern).flat_map(|n| &n.ort) {
+                    assert!(p[0].abs() <= b.mass[0] * 0.5 + 0.001 && p[2].abs() <= b.mass[1] * 0.5 + 0.001, "{art:?} {p:?}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn gleiche_saat() {
         for art in Art::ALLE {
