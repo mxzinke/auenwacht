@@ -119,7 +119,7 @@ impl Licht {
         let warm = stufe(0.68, 0.09, hoch);
         let morgen = stufe(0.24, 0.75, ost);
         let wolken = w.regen + flocken;
-        let sonnenbahn = Vector3::new(ost, hoch.max(0.145) * 1.17 * (1. - 0.52 * winter), 0.5 + 0.32 * winter).normalized();
+        let sonnenbahn = Vector3::new(ost, hoch.max(0.145) * 1.33 * (1. - 0.52 * winter), 0.46 + 0.36 * winter).normalized();
         let mondbahn = Vector3::new(-0.92 - ost * 0.22, 0.72, -0.38 + ost * 0.37).normalized();
         let wechsel = stufe(-0.79, -0.5, rand);
         let richtung = mondbahn.slerp(sonnenbahn, wechsel);
@@ -141,24 +141,24 @@ impl Licht {
         let farbe = |v: Vector3| Color::from_rgb(v.x, v.y, v.z).linear_to_srgb();
         let v = Vector3::new;
         self.licht.look_at_from_position(richtung * 10., Vector3::ZERO);
-        let gold = v(1., 0.355, 0.073).lerp(v(1., 0.55, 0.238), morgen);
+        let gold = v(1., 0.355, 0.073).lerp(v(1., 0.621, 0.284), morgen);
         let sonne = v(1., 0.91, 0.77).lerp(v(1., 0.724, 0.486), winter).lerp(gold, warm);
         let ton = v(0.26, 0.61, 1.).lerp(sonne, wechsel);
-        let staerke = 2.36 + 1.07 * warm + 0.47 * winter * (1. - warm);
+        let staerke = 2.29 + 1.14 * warm + 0.47 * winter * (1. - warm);
         let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
         self.licht.set_param(Param::SHADOW_BLUR, 1. + 0.32 * mond);
         self.strahl = ton * energie;
         self.licht.set_color(farbe(ton));
         self.licht.set_param(Param::ENERGY, energie);
         // Keep skylight between the two direct light sources.
-        let nacht = v(0.057, 0.126, 0.237) * (1. + 0.20 * nachglut + 0.32 * w.nass + 0.24 * wolken);
-        let blau = v(0.205, 0.324, 0.68).lerp(v(0.32, 0.47, 0.72), morgen) * (0.98 + 0.31 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
-        let mittag = v(0.29, 0.335, 0.42).lerp(v(0.255, 0.34, 0.515), winter) * (1. + 0.36 * wolken);
+        let nacht = v(0.063, 0.135, 0.251) * (1. + 0.20 * nachglut + 0.32 * w.nass + 0.24 * wolken);
+        let blau = v(0.205, 0.324, 0.68).lerp(v(0.267, 0.467, 0.807), morgen) * (0.98 + 0.31 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
+        let mittag = v(0.254, 0.323, 0.485).lerp(v(0.255, 0.34, 0.515), winter) * (1. + 0.36 * wolken);
         let ausklang = stufe(-1.15, -0.21, rand);
         let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.02, 2.02, rand));
         let luft = &mut self.luft;
-        luft.set_adjustment_saturation(1.28 + tag * (-0.22 + 0.14 * warm));
-        luft.set_adjustment_contrast(0.997 + tag * 0.048);
+        luft.set_adjustment_saturation(1.25 + tag * (-0.14 + 0.06 * warm));
+        luft.set_adjustment_contrast(0.997 + tag * 0.056);
         luft.set_ambient_light_color(farbe(licht));
         self.streulicht = licht;
         luft.set_ambient_light_energy(1.);
@@ -169,9 +169,9 @@ impl Licht {
         let dunst = morgen * stufe(-0.65, 0.05, rand) * stufe(2.85, 0., rand);
         // Mist lies in the valley: whoever looks from above sees through it.
         let drueber = hoehe.clamp(0., 90.) * (w.nebel * 1.5 + dunst * 0.5);
-        luft.set_fog_depth_begin(66. - 56. * w.nebel - 19. * dunst + drueber * 0.8);
-        luft.set_fog_depth_end(185. - 90. * w.nebel - 34. * dunst + drueber * 1.7);
-        luft.set_fog_depth_curve(1.53 - w.nebel * 0.52);
+        luft.set_fog_depth_begin(41. - 33. * w.nebel - 12. * dunst + drueber * 0.53);
+        luft.set_fog_depth_end(191. - 90. * w.nebel - 30. * dunst + drueber * 1.6);
+        luft.set_fog_depth_curve(1.43 - w.nebel * 0.60);
         luft.set_fog_density(0.88);
     }
 }

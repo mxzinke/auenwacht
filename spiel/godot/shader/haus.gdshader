@@ -11,11 +11,13 @@ global uniform float schnee;
 global uniform float nass;
 global uniform float tageslicht;
 varying float oben;
+varying float sockel;
 
 void vertex() {
 	if (UV2.x > fortschritt + 0.0005) {
 		VERTEX = vec3(0.0);
 	}
+	sockel = smoothstep(-.06,.62,VERTEX.y);
 	oben = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
 }
 void fragment() {
@@ -36,6 +38,6 @@ void fragment() {
 		float glanz = (.095 + .175*saum + .44*first)*(.44+4.4*farbe.r);
 		EMISSION = vec3(.018,.041,.070)*glanz*nacht;
 	}
-	AO = COLOR.a;
+	AO = COLOR.a * mix(.57,1.,sockel);
 	AO_LIGHT_AFFECT = 0.35;
 }

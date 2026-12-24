@@ -90,7 +90,7 @@ void vertex() {
         float a = TIME*1.61+dot(VERTEX.xz,vec2(.42,.27));
         VERTEX.xz += wind*(sin(a)+.32*sin(a*2.77))*(.023+h*.009)*mix(1.,.36,step(.7,art));
     }
-    COLOR.rgb *= (.61+.51*t)*(1.-.23*smoothstep(.34,.65,textureLod(windbild,fuss.xz*.0041-wind*TIME*.0024,2.).g));
+    COLOR.rgb *= (.61+.51*t)*(1.-.265*smoothstep(.34,.65,textureLod(windbild,fuss.xz*.0062-wind*TIME*.0041,2.).g));
     // Light a spray as a volume. The reverse side shares its sky and sun.
     float steil=max(0.,dot(NORMAL,sonnenlicht));
     if (UV.x>1.) {

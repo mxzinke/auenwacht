@@ -38,7 +38,7 @@ void vertex(){
         pfad=vec3(l-r,u-v,l+r-u-v);
     }
     ader = textureLod(erze,UV/256.+.5,0.).ga;
-    wolke = smoothstep(.34,.65,textureLod(windbild,UV*.0041-wind*TIME*.0024,2.).g);
+    wolke = smoothstep(.34,.65,textureLod(windbild,UV*.0062-wind*TIME*.0041,2.).g);
 }
 void fragment(){
     vec4 fleck = texture(windbild,UV*.038);
@@ -138,8 +138,8 @@ void fragment(){
             c*=1.-schnee*(.54*sohle+.15*gang*(1.-rutte));
         }
     }
-    c *= (.83+.17*fleck.r+.14*korn.g)*(1.-.53*weg.b)*(1.-.23*wolke);
-    c *= 1.-.86*hof.a*(1.-hof.g)*(1.-trampel);
+    c *= (.83+.17*fleck.r+.14*korn.g)*(1.-.53*weg.b)*(1.-.265*wolke);
+    c *= 1.-.95*hof.a*(1.-hof.g)*(1.-.62*trampel);
     ALBEDO = mond(c);
     if (tageslicht < 1.) EMISSION = vec3(1.,.276,.043)*texture(lichtkarte,UV/256.+.5).r*(c+.038)*1.62*(1.-smoothstep(.97,1.,tageslicht));
     ROUGHNESS = 1.;

@@ -13,6 +13,7 @@ varying vec4 farbe;
 varying float seehoehe;
 void vertex() {
     vec3 p=MODEL_MATRIX[3].xyz;
+    float boden=p.y;
     float k=fract(float(INSTANCE_ID)*.61803);
     vec3 rechts=INV_VIEW_MATRIX[0].xyz;
     vec3 hoch=INV_VIEW_MATRIX[1].xyz;
@@ -69,10 +70,13 @@ void vertex() {
         farbe=vec4(.11,.69,.74,.94);
     } else {
         p.xz+=vec2(cos(k*39.+TIME*.10),sin(k*49.+TIME*.13))*1.8;
-        p+=rechts*uv.x*(10.+k*9.)+hoch*uv.y*(2.1+k*1.4);
-        farbe=vec4(.93,.88,.79,.24*tau*(.63+.37*k));
+        float d=distance(CAMERA_POSITION_WORLD,p);
+        float ferne=smoothstep(4.,15.,d)*(1.-smoothstep(68.,100.,d));
+        float sonne=smoothstep(.35,.99,dot(sonnenlicht,-INV_VIEW_MATRIX[2].xyz));
+        p+=rechts*uv.x*(12.+k*12.)+vec3(0.,2.4+k*.74,0.)*uv.y+vec3(0.,.42,0.);
+        farbe=vec4(mix(vec3(.50,.72,.93),vec3(1.,.72,.44),sonne),.38*tau*ferne*(.65+.35*k));
     }
-    seehoehe=p.y;
+    seehoehe=p.y-boden+.34;
     POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(p,1.);
 }
 void fragment(){
@@ -81,7 +85,7 @@ void fragment(){
     float r=length(d);
     ALPHA=farbe.a*(1.-smoothstep(art==1 || art==3 ? .33 : .04,.5,r));
     if(art==7){
-        float schicht=texture(windbild,UV*vec2(.65,.16)-TIME*vec2(.02,.003)).r;
+        float schicht=texture(windbild,UV*vec2(.75,.27)-wind*TIME*.018).r;
         ALPHA*=smoothstep(.0,.68,seehoehe)*(.17+1.12*schicht);
     }
     if(art==5){

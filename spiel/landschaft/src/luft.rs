@@ -47,15 +47,15 @@ impl Luft {
             pollen.set_instance_transform(i, Transform3D::new(Basis::IDENTITY, p));
         }
         let mut ufer = Vec::new();
-        let mut see = Vec::new();
+        let mut tal = Vec::new();
         for i in 0..welt.land.fels.len() {
             let [x, z] = regeln::Land::ort(i);
             let h = welt.land.y([x, z]);
             if (-0.68..0.42).contains(&h) {
                 ufer.push(Vector3::new(x, h.max(0.), z));
             }
-            if h < -0.3 {
-                see.push(Vector3::new(x, 0., z));
+            if h < 3.8 && !welt.land.fels[i] {
+                tal.push(Vector3::new(x, h.max(0.), z));
             }
         }
         let mut schwarm = |art, n, liste: &[Vector3]| {
@@ -69,7 +69,7 @@ impl Luft {
         };
         let funken = schwarm(5, 190, &ufer);
         let libellen = schwarm(6, 42, &ufer);
-        let schwaden = schwarm(7, 76, &see);
+        let schwaden = schwarm(7, 438, &tal);
         Self {
             pollen,
             funken,
@@ -89,7 +89,7 @@ impl Luft {
         let sommer = (0.22..0.53).contains(&welt.jahresgang()) && niederschlag < 0.24;
         let sonne = (auf..ab).contains(&tag);
         let sichtbar = |m: &mut Gd<MultiMesh>, an: bool| m.set_visible_instance_count(if an { -1 } else { 0 });
-        sichtbar(&mut self.pollen, sonne && niederschlag < 0.04 && welt.jahresgang() < 0.72);
+        sichtbar(&mut self.pollen, sonne && niederschlag < 0.04 && welt.jahresgang() < 0.33);
         sichtbar(&mut self.funken, sommer && !sonne);
         sichtbar(&mut self.libellen, sommer && sonne);
         let tau = seenebel(tag - auf);
@@ -140,17 +140,17 @@ impl Luft {
 }
 
 fn seenebel(seit_aufgang: f32) -> f32 {
-    (1. - seit_aufgang * 3.).clamp(0., 1.) * ((seit_aufgang + 0.9) * 2.).clamp(0., 1.)
+    (1. - seit_aufgang / 1.6).clamp(0., 1.) * ((seit_aufgang + 0.9) * 2.).clamp(0., 1.)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn nebel_loest_sich_in_zwanzig_minuten_auf() {
+    fn nebel_weicht_der_morgensonne() {
         assert_eq!(seenebel(0.), 1.);
-        assert!((seenebel(10. / 60.) - 0.5).abs() < 0.001);
-        assert_eq!(seenebel(20. / 60.), 0.);
+        assert!((seenebel(0.8) - 0.5).abs() < 0.001);
+        assert_eq!(seenebel(1.6), 0.);
         assert_eq!(seenebel(-4.), 0.);
     }
 }
