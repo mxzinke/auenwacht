@@ -573,7 +573,7 @@ impl INode3D for Spiel {
         drop(p);
         let p = profil::teil("Aufbau");
         t.aufbau.zeige(&self.welt, &t.haeuser, abend, tempo, dt);
-        t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt);
+        t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt, dt * tempo);
         drop(p);
         let p = profil::teil("Höfe");
         let regen = t.natur.wetter().regen;
@@ -2367,6 +2367,9 @@ impl Spiel {
             let jahr = tag * regeln::JAHRESZEIT as f64 * 4.;
             let ziel = tag * (z(1) as f64 * regeln::JAHRESZEIT as f64 + z(3) as f64 + z(2) as f64 / 24.);
             self.welt.zeit = (self.welt.zeit / jahr).floor() * jahr + jahr + ziel;
+            if let Some(t) = &mut self.teile {
+                t.leute.neu_ankleiden();
+            }
             return;
         }
         // regen: forward to the next hour with heavy rain.

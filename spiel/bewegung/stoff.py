@@ -84,7 +84,7 @@ def gesicht(n, korn):
         bogen([(-38,205),(-20,ober+2),(0,ober-1),(25,ober+2),(39,198)],"#3a1d18",8)
         stift.ellipse((x+blick-11,ober+5,x+blick-2,ober+14),"#ffffff")
         bogen([(-19,219),(6,218),(29,211)],"#b36c4c",4)
-        if alt or lach>=24 and not kind:
+        if alt:
             bogen([(28,206),(56,195)],"#96543b",4)
             bogen([(32,211),(51,218)],"#995738",3)
             bogen([(-27,274),(-6,292),(1,310),(0,330)],"#bd7850",4)
@@ -98,28 +98,19 @@ def gesicht(n, korn):
         stift.ellipse((236,301,276,345),"#6c2f25")
     else:
         # The corners go up or down, the middle stays where the mouth opens when one talks.
-        w,hub=(35 if kind else 43 if frau else 47),lach*.62
+        w,hub=(35 if kind else 43 if frau else 47),min(lach,20)*.55
         t=np.linspace(-1,1,25)
         oben=313+hub*.25-hub*abs(t)**1.7+schief*t*.8
         lippe="#b8483f" if frau else "#a5503d" if kind else "#94472f"
-        if lach>=22:
-            auf=(16 if kind else 21)*(1-t**2)**.7
-            unten=oben+auf
-            linien(bild,list(zip(256+t*w,oben-2)),lippe,7)
-            linien(bild,list(zip(256+t*w*.86,unten+2)),lippe,9)
-            stift.polygon([*zip(256+t*w,oben),*zip(256+t[::-1]*w,unten[::-1])],"#4a1a1c")
-            k=slice(3,-3)
-            stift.polygon([*zip(256+t[k]*w,oben[k]+1),*zip(256+t[k][::-1]*w,(oben+auf*.42)[k][::-1])],"#fdeed4")
-            stift.ellipse((256-w*.4,unten[12]-7,256+w*.4,unten[12]+1),"#c4574c")
-        else:
-            voll=8 if frau else 6 if kind else 4.5
-            rund=np.clip(1-t**2,0,1)**.8
-            bogen=voll*rund*(1-.35*exp(-(t*5)**2))
-            for schicht,farbe in ((1,lippe),(.55,"#d98a72" if frau else "#c67a5c")):
-                unten=oben+voll*1.7*rund
-                x=256+t*w*(.92 if schicht==1 else .45)
-                stift.polygon([*zip(x,oben-bogen*(schicht==1)),*zip(x[::-1],(oben+(unten-oben)*(1 if schicht==1 else .85))[::-1])],farbe)
-            linien(bild,list(zip(256+t*w,oben)),"#5c231d",4)
+        # Lips closed, however merry: teeth bared all day are a grimace. They open when one talks.
+        voll=8 if frau else 6 if kind else 4.5
+        rund=np.clip(1-t**2,0,1)**.8
+        bogen=voll*rund*(1-.35*exp(-(t*5)**2))
+        for schicht,farbe in ((1,lippe),(.55,"#d98a72" if frau else "#c67a5c")):
+            unten=oben+voll*1.7*rund
+            x=256+t*w*(.92 if schicht==1 else .45)
+            stift.polygon([*zip(x,oben-bogen*(schicht==1)),*zip(x[::-1],(oben+(unten-oben)*(1 if schicht==1 else .85))[::-1])],farbe)
+        linien(bild,list(zip(256+t*w,oben)),"#5c231d",4)
         for s in (-1,1):
             # A little dimple at each corner.
             q=0 if s<0 else -1

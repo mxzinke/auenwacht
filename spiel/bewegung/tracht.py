@@ -100,7 +100,7 @@ def grundfarben():
 FREMDE = {
     "mann": {
         "raeuber": (0, 1, "3b2a1c", 1, "hood", "565a3c", 5, "7a6040", "4a4630", "a8987a", .0, ("pouch",)),
-        "raufbold": (5, 2, "1f1814", 1, "", "", 5, "7a3f2e", "3a2a20", "94846a", .16, ()),
+        "raufbold": (5, 2, "4a392d", 1, "", "", 5, "7a3f2e", "3a2a20", "94846a", .16, ()),
         "strolch": (2, 0, "8a5c34", 0, "cap", "46543a", 5, "656a4e", "33302a", "b09a78", -.12, ("pouch",)),
         "blech": (3, 3, "6a5a48", 1, "helm", "8a8478", 5, "57524a", "8a3a2c", "9a8a70", .12, ()),
         "fuchs": (4, 1, "a5522e", 0, "hood", "7a3a2c", 5, "5d5844", "2f2a22", "a08c68", -.05, ("pouch",)),
@@ -108,7 +108,7 @@ FREMDE = {
         "gauner": (6, 1, "3a2a22", 0, "hood", "4a4858", 0, "5a5468", "2e2a36", "9a92a0", -.08, ()),
         "soldat": (4, 3, "a89c8c", 1, "helm", "a7acb4", 5, "8a6a4c", "4c3626", "b8a68c", .06, ()),
         "pilger": (7, 3, "c8b698", 1, "felt", "6a4a34", 6, "9a6c46", "5c3c28", "d8c4a0", .06, ("gown",)),
-        "spielmann": (5, 0, "33221a", 0, "cap", "b23a2c", 6, "e0a63a", "9c2f2a", "f4e6c8", -.06, ()),
+        "spielmann": (5, 0, "44301f", 0, "cap", "b23a2c", 6, "e0a63a", "9c2f2a", "f4e6c8", -.06, ()),
         "bader": (23, 0, "3a2a22", 1, "", "", 2, "d8cdb8", "6a4a34", "eee4d0", .04, ()),
         "bote": (6, 2, "8a5c34", 0, "cap", "b08c60", 6, "3e6c96", "d8b46a", "e6dcc4", -.06, ("pouch",)),
         "salz": (3, 3, "8e8a84", 1, "cap", "6c6862", 6, "7c94ac", "4a5868", "d8d4c8", .02, ("gown", "pouch")),
@@ -120,7 +120,7 @@ FREMDE = {
     },
     "kind": {},
 }
-HAUBEN = {"coif", "hood", "veil", "kerchief"}
+HAUBEN = {"coif", "hood", "veil"}
 
 
 def stuecke(art, basis):

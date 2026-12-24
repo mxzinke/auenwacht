@@ -437,6 +437,12 @@ impl Figur {
     }
 }
 impl Leute {
+    /// After a leap through the year everybody is dressed anew.
+    pub fn neu_ankleiden(&mut self) {
+        for (_, mut f) in self.figuren.drain() {
+            f.knoten.queue_free();
+        }
+    }
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Leute");
@@ -462,8 +468,10 @@ impl Leute {
             leib = format!("{art}{i}");
         }
         let beruf = format!("{art}_hut_{}", t.kleid);
-        let hut = if !kind && !t.kleid.is_empty() && da(&beruf) {
-            Some((beruf, m.wer == Wer::Frau || t.kleid == "baecker"))
+        // Nobody wears straw in the snow, and not all of a trade buy from the same hatter.
+        let berufshut = if t.winter { t.kleid != "bauer" || m.wer == Wer::Frau } else { t.kleid == "wache" || m.id % 3 != 1 };
+        let hut = if !kind && !t.kleid.is_empty() && da(&beruf) && berufshut {
+            Some((beruf, t.kleid == "baecker"))
         } else if t.winter {
             Some((format!("{art}_hut_winter{}", (m.id / 3) % 3), true))
         } else {
@@ -496,9 +504,12 @@ impl Leute {
             let oben = OBEN.get(wuerfel(1) as usize % (OBEN.len() * 3 / 2)).map_or(alt[0], |f| ton(*f));
             [zu(oben, alt[0]), zu(ton(UNTEN[wuerfel(2) as usize % UNTEN.len()]), alt[1])]
         } else {
-            // A touch warmer or cooler.
+            // Fresh from the vat, faded by the sun, dark with work or washed with walnut; the breeches are one's own.
+            let bad = [[1., 1., 1.], [1.28, 1.14, 0.94], [0.62, 0.64, 0.7], [1.05, 0.8, 0.56]][(m.id % 4) as usize];
+            let bad = if t.kleid == "wache" { [1.; 3] } else { bad };
             let w = (wuerfel(1) % 100) as f32 * 0.003 - 0.15;
-            [Vector3::new(1. + w, 1., 1. - w) * hell; 2]
+            let unten = if t.kleid == "wache" || alt[0] == alt[1] { Vector3::from_array(bad) * hell } else { zu(ton(UNTEN[wuerfel(2) as usize % UNTEN.len()]), alt[1]) };
+            [Vector3::new((1. + w) * bad[0], bad[1], (1. - w) * bad[2]) * hell, unten]
         }))
     }
     /// Puts the clothes on, over the same bones, so that no movement starts anew.
@@ -613,10 +624,27 @@ impl Leute {
     /// After each step of the rules: remember where everybody was.
     pub fn schritt(&mut self, welt: &Welt, haeuser: &Haeuser) {
         self.betten(welt);
+        // The rules think in squares of a metre and cut the corners of round things. Nobody's feet end up in the step of a well.
+        let brunnen: Vec<_> = welt
+            .bauten
+            .iter()
+            .filter(|b| b.art == Art::Marktplatz && b.fertig())
+            .map(|b| (b.ort, 1.87))
+            .chain([(regeln::hof::PLATZ, 1.5)])
+            .collect();
         for m in &welt.leute {
             if let Some(f) = self.figuren.get_mut(&m.id) {
                 f.vorher = f.jetzt;
-                f.jetzt = Vector3::new(m.ort[0], hoehe(welt, haeuser, m), m.ort[1]);
+                let mut o = m.ort;
+                if m.tot.is_none() && m.haltung != Haltung::Schoepfen {
+                    for &(b, r) in &brunnen {
+                        let d = regeln::abstand(o, b);
+                        if d < r && d > 0.3 {
+                            o = [0, 1].map(|i| b[i] + (o[i] - b[i]) / d * r);
+                        }
+                    }
+                }
+                f.jetzt = Vector3::new(o[0], hoehe(welt, haeuser, m), o[1]);
                 // In a crowd the way out changes sides from step to step. Shoulders do not follow every twitch.
                 let d = (m.blick - f.blick[1] + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 let traege = m.fuhre == Fuhre::Hand && m.gegner.is_none() && m.bahre.is_none() && m.tot.is_none() && d.abs() < 1.2;
@@ -1055,10 +1083,13 @@ impl Leute {
             let alt = f.seit;
             if let Some(t) = takt {
                 f.seit = t;
+                // The clock of the rules sets the place, but the blend from the last clip runs on its own:
+                // step back and play up to it, or whoever falls unseen stands there for good.
+                f.offen += dt * tempo;
                 if zeigt {
-                    f.spieler.seek_ex(t as f64).update(true).done();
+                    f.offen = f.offen.min(t);
+                    f.spieler.seek_ex((t - f.offen) as f64).update(f.offen <= 0.).done();
                 }
-                f.offen = 0.;
             } else {
                 f.seit += dt * lauf * tempo;
             }
@@ -1137,7 +1168,9 @@ impl Leute {
                 }
             }
             geraetewechsel(f, haelt, c, clip_neu, dt * tempo);
-            f.offen += dt * f.tempo;
+            if takt.is_none() {
+                f.offen += dt * f.tempo;
+            }
             if zeigt && (f.offen > 0. || f.frisch) {
                 f.spieler.advance(f.offen as f64);
                 (f.offen, f.frisch) = (0., false);
