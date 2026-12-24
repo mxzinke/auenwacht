@@ -366,6 +366,7 @@ pub struct Stand2 {
     pub blut: bool,
     pub schein: bool,
     pub vogt: bool,
+    pub regen: bool,
     pub saat: u64,
 }
 struct Ecke {
@@ -1433,7 +1434,7 @@ impl Werk {
             t.add_child(&self.wortknopf("Handeln", 260., Wunsch::Blatt(Some(Blatt::Markt))));
             return Some(t);
         }
-        t.add_child(&self.satz(&texte::denkt(welt, m), 17, 290.));
+        t.add_child(&self.satz(&texte::denkt(welt, m, s.regen), 17, 290.));
         if let Some(h) = welt.haushalt(m.haushalt) {
             let mut z = self.zeile(8);
             z.add_child(&self.text(&h.name, 18, false));

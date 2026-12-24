@@ -397,7 +397,9 @@ impl INode3D for Spiel {
             t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: 0. });
         }
         for m in self.welt.leute.iter().filter(|m| m.tot.is_some_and(|x| (1.2..1.2 + SCHRITT * n as f32).contains(&x)) && m.leben <= 0.) {
-            t.wirkung.klecks(m.ort, 1.3, &self.welt);
+            // Under the chest: one falls on his face, the other on his back.
+            let r = if m.id % 2 == 1 { -1.05 } else { 1.05 };
+            t.wirkung.klecks([m.ort[0] + r * m.blick.sin(), m.ort[1] + r * m.blick.cos()], 1.3, &self.welt);
         }
         t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
         t.aufbau.zeige(&self.welt, &t.haeuser, abend, tempo, dt);
@@ -415,6 +417,7 @@ impl INode3D for Spiel {
             blut: t.wirkung.blut,
             schein: self.schein,
             vogt: self.vogt,
+            regen: t.natur.wetter().regen > 0.3,
             saat: self.saat,
         };
         t.tafel.zeige(&self.welt, stand, &self.gemessen, dt);
