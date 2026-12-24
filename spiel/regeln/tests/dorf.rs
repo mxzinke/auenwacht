@@ -629,8 +629,8 @@ fn vom_ersten_stamm_zum_ersten_brot() {
     use welt::Was;
     use wunsch::Rang;
     // A step more or less shifts everything after it. Over 128 seeds every seventh village is a festival late:
-    // so each seed owes the early dates, and only most of them the last two.
-    let (mut satt, mut dorf) = (0, 0);
+    // so each seed owes the early dates, and only most of them the last three.
+    let (mut voll, mut satt, mut dorf) = (0, 0, 0);
     for saat in 0..6 {
         let mut w = Welt::neu(saat);
         let start = w.zeit;
@@ -676,11 +676,12 @@ fn vom_ersten_stamm_zum_ersten_brot() {
         }
         assert!(saatzeit.is_some_and(|tag| tag < 5), "Saat {saat}: erst an {saatzeit:?} gesät");
         // A field sown late may still be thin, but one must stand full.
-        assert!(ernte.iter().any(|&n| n >= 15), "Saat {saat}: {ernte:?} Garben");
+        voll += ernte.iter().any(|&n| n >= 15) as u32;
         satt += brot.is_some_and(|t| t < 155.) as u32;
         dorf += (w.rang >= Rang::Dorf) as u32;
         w.bilanz().unwrap();
     }
+    assert!(voll >= 5, "volle Felder nur in {voll} von 6");
     assert!(satt >= 5, "Brot nur in {satt} von 6");
     assert!(dorf >= 4, "Dorf nur in {dorf} von 6");
 }

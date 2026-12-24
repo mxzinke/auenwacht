@@ -734,7 +734,8 @@ impl Welt {
             Wirkung::Pfeil(ziel) => self.schiesse(m, ziel),
             Wirkung::Eimer(da) => (m.eimer, m.guss) = (da, m.guss && da),
             Wirkung::Tat(id) => {
-                (m.hand, m.gefasst, m.eimer) = (None, false, false);
+                // The poured bucket is still in his hands.
+                (m.hand, m.gefasst, m.eimer) = (None, false, m.eimer && m.guss);
                 self.tat(id);
             }
             Wirkung::Uebergabe(id, _) => self.uebergabe(m, id),
@@ -763,9 +764,14 @@ impl Welt {
                     return false;
                 }
                 let (hin, her) = (rx.atan2(rz), (-rx).atan2(-rz));
-                let schief = |a: f32, b: f32| (a - b).cos() < 0.95;
+                // The second try is good enough or not at all.
+                let nochmal = matches!(m.plan.front(), Some(Tun::Tu(_, d, _)) if *d > 0.5);
+                let schief = |a: f32, b: f32| (a - b).cos() < if nochmal { 0.8 } else { 0.95 };
                 let (steht, z) = (schief(m.blick, hin), &mut self.leute[i]);
-                if steht || schief(z.blick, her) || abstand(m.ort, ort) > 0.1 {
+                if steht || schief(z.blick, her) || abstand(m.ort, ort) > if nochmal { 0.25 } else { 0.1 } {
+                    if nochmal {
+                        return false;
+                    }
                     // First the last step and a look at each other.
                     z.plan = [Tun::Schau(ort), Tun::Tu(Haltung::Stehen, 4., Wirkung::Nichts)].into();
                     let blick = z.ort;

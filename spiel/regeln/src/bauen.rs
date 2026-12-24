@@ -690,6 +690,28 @@ impl Welt {
         for b in self.bauten.iter().filter(|b| !b.art.offen() && (b.art != Mauer || b.fortschritt >= 1.)) {
             wand(&mut w, b.ort, b.dreh, b.art.plan().mass, 0.15);
         }
+        // On a slope the yard of an open workshop ends in a dry stone wall. The way in at the front stays level.
+        for b in self.bauten.iter().filter(|b| matches!(b.art, Holzfaeller | Saege | Foerster | Steinbruch) && b.fortschritt > 0.07) {
+            let [x, z] = b.art.plan().mass.map(|l| l / 2.);
+            let ecken = [[-x, -z], [x, -z], [-x, z], [x, z], [0., 0.]].map(|p| self.land.y(b.welt(p)));
+            let (tief, hoch) = ecken.iter().fold((f32::MAX, f32::MIN), |(t, h), &y| (t.min(y), h.max(y)));
+            let hof = hoch.min(tief + 0.75).max((tief + hoch) / 2.);
+            let n = ((x + z) * 8.) as i32;
+            for k in 0..n {
+                let t = k as f32 / n as f32 * 4.;
+                let u = t.fract() * 2. - 1.;
+                let p = match t as u32 {
+                    0 => [u * x, -z - 0.1],
+                    1 => [u * x, z + 0.1],
+                    2 => [-x - 0.1, u * z],
+                    _ => [x + 0.1, u * z],
+                };
+                let o = b.welt(p);
+                if (p[1] < z || p[0].abs() > 1.6) && self.land.y(o) < hof - 0.32 && let Some(f) = Land::feld(o) {
+                    w[f] = true;
+                }
+            }
+        }
         // The well in the middle of the square.
         for b in self.bauten.iter().filter(|b| b.art == Marktplatz && b.fertig()) {
             for k in 0..25 {
