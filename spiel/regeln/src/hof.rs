@@ -184,13 +184,6 @@ impl Welt {
         });
         v
     }
-    pub(crate) fn sitz_frei(&self, wer: u32, o: Ort) -> bool {
-        use crate::leute::Tun;
-        !self
-            .leute
-            .iter()
-            .any(|x| x.id != wer && x.id != 0 && x.tot.is_none() && (abstand(x.ort, o) < 0.4 || x.plan.iter().any(|t| matches!(t, Tun::Geh(z) if abstand(*z, o) < 0.4))))
-    }
     /// The nearest free seat on a bench, and the way it faces.
     pub(crate) fn sitzplatz(&mut self, wer: u32, um: Ort, weit: f32) -> Option<(Ort, Ort)> {
         if self.baenke.is_none() {
@@ -214,7 +207,7 @@ impl Welt {
         let mut bis = f32::INFINITY;
         for p in plaetze {
             let d = abstand(p.0, um);
-            if d < bis && self.sitz_frei(wer, p.0) {
+            if d < bis && self.frei_fuer(wer, p.0) {
                 nah = Some(p);
                 bis = d;
             }
@@ -224,8 +217,13 @@ impl Welt {
     /// Takes the fields away on which something of a yard stands.
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {
         for b in &self.bauten {
+            if b.fertig() && matches!(b.art, Acker | Weide) {
+                for (o, winkel, mass) in b.feldzaun() {
+                    crate::bauen::wand(w, o, winkel, mass, 0.45);
+                }
+            }
             for s in self.hof(b) {
-                crate::bauen::wand(w, s.ort, s.dreh, s.was.mass(), 0.36);
+                crate::bauen::wand(w, s.ort, s.dreh, s.was.mass(), if matches!(s.was, Lattenzaun | Flechtzaun) { 0.41 } else { 0.36 });
             }
         }
         debug_assert!(w.len() == N * N);
@@ -233,5 +231,26 @@ impl Welt {
     /// Would a new house stand in a garden, on the square or on a yard?
     pub(crate) fn im_weg(&self, art: Art, p: Ort, nahe: &[&Bau]) -> bool {
         abstand(p, PLATZ) < if art == Weg { 1.4 } else { 4.4 } || nahe.iter().any(|b| b.im_garten(p, 0.3))
+    }
+}
+
+impl Bau {
+    /// The two missing panels in the front fence form the gate.
+    pub(crate) fn feldzaun(&self) -> [(Ort, f32, Ort); 7] {
+        let [w, t] = self.art.plan().mass.map(|x| x * 0.5 - 0.078);
+        let quer = self.dreh + std::f32::consts::FRAC_PI_2;
+        let n = (self.art.plan().mass[0] / 2.) as u32;
+        let feld = 2. * w / n as f32;
+        let versatz = if n % 2 == 0 { 0. } else { feld * 0.5 };
+        let (links, rechts) = (w - feld - versatz, w - feld + versatz);
+        [
+            (self.welt([0., -t]), self.dreh, [2. * w, 0.16]),
+            (self.welt([-w, 0.]), quer, [2. * t, 0.16]),
+            (self.welt([w, 0.]), quer, [2. * t, 0.16]),
+            (self.welt([links * 0.5 - w, t]), self.dreh, [links, 0.16]),
+            (self.welt([w - rechts * 0.5, t]), self.dreh, [rechts, 0.16]),
+            (self.welt([-1.945, t - 0.97]), quer, [1.931, 0.16]),
+            (self.welt([1.945, t - 0.97]), quer, [1.931, 0.16]),
+        ]
     }
 }

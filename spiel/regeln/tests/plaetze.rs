@@ -1,0 +1,314 @@
+#[path = "hilfe/spieler.rs"]
+#[allow(dead_code)]
+mod spieler;
+use regeln::{
+    leute::{Tun, Wirkung},
+    *,
+};
+use std::collections::BTreeMap;
+
+#[test]
+fn ein_jahr_unterwegs() {
+    let mut w = Welt::neu(1);
+    let mut suche = spieler::Suche::default();
+    let mut stand = BTreeMap::new();
+    let (mut nah, mut sehr, mut alle, mut still) = (0u64, 0, 0, 0);
+    for i in 1..=172800 {
+        w.schritt();
+        if (w.zeit * 10.).round() as u64 % 200 == 0 {
+            spieler::regiere(&mut w, &mut suche)
+        }
+        if i % 10 != 0 {
+            continue;
+        }
+        w.bilanz().unwrap();
+        if i % 10800 == 0 {
+            w = Welt::laden(&w.speichern()).unwrap();
+        }
+        let leute: Vec<_> = w.leute.iter().filter(|m| m.tot.is_none() && m.drin.is_none() && !Welt::oben(m) && m.gegner.is_none()).collect();
+        for (k, m) in leute.iter().enumerate() {
+            let eintrag = stand.entry(m.id).or_insert((m.ort, 0));
+            if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && abstand(m.ort, eintrag.0) < 0.02 {
+                eintrag.1 += 1;
+                if eintrag.1 > still && eintrag.1 % 20 == 0 {
+                    eprintln!("Still {} {} {:?} {:?} {:?}", eintrag.1, m.name, m.ort, m.plan, m.pfad)
+                }
+                still = still.max(eintrag.1);
+            } else {
+                *eintrag = (m.ort, 0)
+            }
+            for n in &leute[..k] {
+                if m.hand == Some(n.id)
+                    || matches!(m.haltung, Haltung::Reden | Haltung::Lachen | Haltung::Zeigen | Haltung::Anstossen)
+                        && matches!(n.haltung, Haltung::Reden | Haltung::Lachen | Haltung::Zeigen | Haltung::Anstossen)
+                {
+                    continue;
+                }
+                alle += 1;
+                let d = abstand(n.ort, m.ort);
+                if d < 0.35 {
+                    nah += 1;
+                    if d < 0.2 {
+                        sehr += 1;
+                    }
+                    if nah < 10 || nah % 200 == 0 {
+                        eprintln!("Nah {} {:?} {:?} {:?} {:?}", i, m.ort, m.plan.front(), n.ort, n.plan.front())
+                    }
+                }
+            }
+        }
+    }
+    eprintln!("Unter 35 cm {nah}/{alle}, unter 20 cm {sehr}, Stillstand {still} s");
+    assert!(nah * 10000 <= alle);
+    assert!(still < 10);
+}
+
+#[test]
+fn zwei_am_selben_ziel() {
+    let mut w = Welt::neu(1);
+    w.zeit = 11.2 * 45.;
+    let z = [20., 20.];
+    let (a, b) = (w.leute[0].id, w.leute[1].id);
+    let mut plaene = vec![];
+    for (m, dx) in w.leute[..2].iter_mut().zip([-6., 6.]) {
+        m.plan.clear();
+        m.pfad.clear();
+        m.drin = None;
+        m.ort = [z[0] + dx, z[1]];
+        m.posten = Some(z);
+    }
+    let turm = w.stelle_hin(Art::Wachturm, [24., 12.], 0.);
+    for id in [a, b] {
+        w.befehl(Befehl::Umsetzen { mensch: id, bau: Some(turm) }).unwrap();
+    }
+    for _ in 0..45 {
+        w.schritt();
+    }
+    for m in &w.leute[..2] {
+        if let Some(Tun::Geh(o)) = m.plan.front() {
+            plaene.push(*o)
+        }
+    }
+    assert_eq!(plaene.len(), 2);
+    assert!(abstand(plaene[0], plaene[1]) >= 0.7);
+}
+
+#[test]
+fn entgegenkommende_weichen_rechts_aus() {
+    let mut w = Welt::neu(1);
+    w.leute.truncate(2);
+    for (m, r) in w.leute.iter_mut().zip([1., -1.]) {
+        m.ort = [22., 20. - 4. * r];
+        m.pfad = vec![[22., 20. + 4. * r]];
+        m.plan = [Tun::Geh([22., 20. + 4. * r]), Tun::Tu(Haltung::Stehen, 10., Wirkung::Nichts)].into();
+    }
+    let mut nah = 10f32;
+    for _ in 0..100 {
+        w.schritt();
+        let (a, b) = (w.leute[0].ort, w.leute[1].ort);
+        nah = nah.min(abstand(a, b));
+        if (a[1] - b[1]).abs() < 0.3 {
+            assert!(a[0] < 22. && b[0] > 22., "{a:?} {b:?}")
+        }
+    }
+    assert!(nah > 0.6, "{nah}");
+    assert_eq!(w.leute[0].ort, [22., 24.]);
+    assert_eq!(w.leute[1].ort, [22., 16.]);
+}
+
+#[test]
+fn fang_und_vlies_erst_in_der_hand() {
+    for (art, haltung, ware) in [(Art::Fischer, Haltung::Fang, Ware::Fisch), (Art::Weide, Haltung::Scheren, Ware::Wolle)] {
+        let mut w = Welt::neu(1);
+        let id = w.stelle_hin(art, [25., 22.], 0.42);
+        w.bau_mut(id).unwrap().reif = 1;
+        w.bau_mut(id).unwrap().betrieb = bauen::Betrieb::Immer;
+        w.leute.truncate(1);
+        w.leute[0].arbeit = Some(id);
+        w.leute[0].ort = w.bau(id).unwrap().tuer();
+        let mut zeit = 0.;
+        let mut weg = 0.;
+        let mut ablegen = false;
+        for _ in 0..1800 {
+            let alt = w.leute[0].ort;
+            w.schritt();
+            w.bilanz().unwrap();
+            let m = &w.leute[0];
+            if m.haltung == haltung {
+                zeit += SCHRITT;
+                if art == Art::Weide {
+                    let (o, z) = w.bau(id).unwrap().werk().unwrap();
+                    assert!(abstand(m.ort, o) < 0.01 && (abstand(m.ort, z) - 0.68).abs() < 0.01);
+                }
+            }
+            if m.traegt == Some((ware, 1)) {
+                assert_eq!(w.bau(id).unwrap().lager[ware], 0);
+                weg += abstand(alt, m.ort);
+                ablegen |= m.haltung == Haltung::Ablegen;
+            }
+            if w.bau(id).unwrap().lager[ware] > 0 {
+                break;
+            }
+        }
+        assert_eq!(w.bau(id).unwrap().lager[ware], 1);
+        assert!(ablegen && weg > 0.6 && (zeit - if art == Art::Fischer { 2.5 } else { 14. }).abs() < 0.25, "{art:?} {zeit} {weg}");
+    }
+}
+
+#[test]
+fn ein_tag_im_dorf() {
+    use Haltung::*;
+    let mut w = Welt::neu(1);
+    let mut protokoll = BTreeMap::new();
+    for m in w.dorf().filter(|m| m.tauglich()) {
+        protokoll.insert(m.id, Vec::new());
+    }
+    for _ in 0..10800 {
+        w.schritt();
+        for m in w.dorf().filter(|m| protokoll.contains_key(&m.id)).collect::<Vec<_>>() {
+            let v = protokoll.get_mut(&m.id).unwrap();
+            let station = match (m.haltung, m.plan.front()) {
+                (Strecken, _) => "Aufstehen",
+                (Gehen, _)
+                    if v.contains(&"Mittag")
+                        && m.plan.iter().any(|t| match t {
+                            Tun::Tu(_, _, Wirkung::Abend | Wirkung::Eimer(false)) => true,
+                            Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(id), _, _) | Wirkung::Rein(id)) => *id == w.haushalt(m.haushalt).unwrap().haus.unwrap_or(w.bauten[0].id),
+                            _ => false,
+                        }) =>
+                {
+                    "Heimweg"
+                }
+                (Gehen, _) => "Weg",
+                (Heben | Ablegen | Schoepfen | Fegen | Jaeten, _) => "Arbeit",
+                (Essen, Some(Tun::Tu(_, _, Wirkung::Mittag))) => "Mittag",
+                (Reden | Trinken | Sitzen, _) | (_, Some(Tun::Tu(_, _, Wirkung::Pause))) => "Pause",
+                (Essen, Some(Tun::Tu(_, _, Wirkung::Abend))) if m.drin.is_some() => "Abend",
+                (Liegen, _) if m.drin.is_some() => "Schlaf",
+                _ => continue,
+            };
+            if !v.contains(&station) {
+                v.push(station)
+            }
+        }
+    }
+    for (id, v) in protokoll {
+        eprintln!("{} {v:?}", w.wer(id).unwrap().name);
+        assert_eq!(v.len(), 8, "{id} {v:?}")
+    }
+}
+
+#[test]
+fn am_zaun_erst_durchs_tor() {
+    for art in [Art::Acker, Art::Weide, Art::Mauer, Art::Wohnhaus] {
+        let mut w = Welt::neu(1);
+        let id = w.stelle_hin(art, [25., 22.], 0.27);
+        let turm = w.stelle_hin(Art::Wachturm, [25., 10.], 0.);
+        let b = w.bau(id).unwrap();
+        let k = if matches!(art, Art::Acker | Art::Weide) { -art.plan().mass[1] / 2. } else { 0. };
+        let (a, z) = (b.welt([0., k - 0.98]), b.welt([0., k + 0.98]));
+        w.leute.truncate(1);
+        w.leute[0].arbeit = Some(turm);
+        w.leute[0].ort = a;
+        w.ueberfall(z, 1);
+        w.leute[1].ort = z;
+        w.leute[1].plan.push_back(Tun::Tu(Haltung::Stehen, 80., Wirkung::Nichts));
+        w.schritt();
+        assert_eq!(w.leute[0].gegner, None, "{art:?}");
+        if art == Art::Wohnhaus {
+            continue;
+        }
+        let mut weit = 0f32;
+        for _ in 0..700 {
+            w.schritt();
+            weit = weit.max(abstand(w.leute[0].ort, a));
+            if w.leute[0].gegner.is_some() {
+                break;
+            }
+        }
+        assert!(weit > 2. && w.leute[0].gegner.is_some(), "{art:?} {weit} {:?} {:?}", w.leute[0].ort, w.leute[0].plan);
+    }
+}
+
+#[test]
+fn ein_block_fuer_zwei_und_frei_beim_abriss() {
+    let mut w = Welt::neu(1);
+    let id = w.stelle_hin(Art::Holzfaeller, [21., 21.], 0.3);
+    w.zeit = 9. * 45.;
+    w.befehl(Befehl::Kerbe(Ware::Brennholz, Some(40))).unwrap();
+    w.bau_mut(id).unwrap().lager[Ware::Stamm] = 3;
+    w.buch.rein[Ware::Stamm as usize] += 3;
+    w.leute.truncate(2);
+    for m in &mut w.leute {
+        m.arbeit = Some(id);
+        m.fest = true;
+    }
+    let (ort, _) = w.bau(id).unwrap().werk().unwrap();
+    let hackt = |m: &Mensch| m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Hacken, ..)));
+    for _ in 0..100 {
+        w.schritt();
+        if w.leute.iter().any(hackt) {
+            break;
+        }
+    }
+    let wer = w.leute.iter().find(|m| hackt(m)).unwrap().id;
+    assert_eq!(w.leute.iter().filter(|m| hackt(m)).count(), 1);
+    assert_eq!(w.wer(wer).unwrap().plan.front(), Some(&Tun::Geh(ort)));
+    w.befehl(Befehl::Umsetzen { mensch: wer, bau: None }).unwrap();
+    assert!(!w.leute.iter().any(hackt));
+    w.befehl(Befehl::Umsetzen { mensch: wer, bau: Some(id) }).unwrap();
+    w.schritt();
+    assert!(w.leute.iter().any(hackt));
+    w.befehl(Befehl::Abriss(id)).unwrap();
+    w.schritt();
+    assert!(w.leute.iter().all(|m| !hackt(m) && m.arbeit != Some(id)));
+    w.bilanz().unwrap();
+}
+
+#[test]
+fn mittag_nach_langer_arbeit() {
+    let mut w = Welt::neu(1);
+    w.leute.truncate(1);
+    for _ in 0..50 {
+        w.schritt()
+    }
+    w.zeit = 11.9 * 45.;
+    let m = &mut w.leute[0];
+    m.plan = [Tun::Tu(Haltung::Fegen, 100., Wirkung::Nichts)].into();
+    m.seit = 0.;
+    let mut gegessen = false;
+    for _ in 0..1300 {
+        w.schritt();
+        let m = &w.leute[0];
+        if matches!(m.plan.front(), Some(Tun::Tu(Haltung::Essen, _, Wirkung::Mittag))) {
+            assert!(w.stunde() > 14.);
+            gegessen = true;
+            break;
+        }
+    }
+    assert!(gegessen);
+}
+
+#[test]
+fn drei_wachen_um_einen_raeuber() {
+    let mut w = Welt::neu(1);
+    let turm = w.stelle_hin(Art::Wachturm, [25., 10.], 0.);
+    w.leute.retain(|m| m.tauglich());
+    w.leute.truncate(3);
+    let z = [24., 22.];
+    for (m, dx) in w.leute.iter_mut().zip([-0.8, 0., 0.8]) {
+        m.arbeit = Some(turm);
+        m.ort = [z[0] + dx, z[1] - 3.6];
+    }
+    w.ueberfall(z, 1);
+    w.leute[3].ort = z;
+    w.leute[3].plan.push_back(Tun::Tu(Haltung::Stehen, 20., Wirkung::Nichts));
+    w.schritt();
+    let mut ring = vec![];
+    for m in &w.leute[..3] {
+        let Some(Tun::Renn(o)) = m.plan.front() else { panic!("{:?}", m.plan) };
+        assert!((abstand(z, *o) - 1.35).abs() < 0.01);
+        assert!(ring.iter().all(|&q| abstand(q, *o) >= 0.7));
+        ring.push(*o);
+    }
+}

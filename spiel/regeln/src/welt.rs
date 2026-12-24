@@ -205,6 +205,8 @@ pub struct Welt {
     pub(crate) naechste: u32,
     #[serde(skip)]
     pub(crate) karte: Karte,
+    #[serde(skip, default)]
+    pub(crate) verkehr: crate::platz::Verkehr,
     #[serde(skip)]
     pub(crate) gelaende_neu: bool,
     #[serde(skip, default)]
@@ -404,6 +406,7 @@ impl Welt {
             zuerst: None,
             naechste: 0,
             karte: Karte::default(),
+            verkehr: Default::default(),
             gelaende_neu: true,
             waende_neu: true,
             baenke: None,
@@ -417,6 +420,7 @@ impl Welt {
             w.setze(Wohnhaus, ort, dreh, None, true);
         }
         w.roden_ringsum();
+        w.nach_dem_laden();
         for (k, n) in [4, 4, 5, 4, 3, 4].into_iter().enumerate() {
             let haus = w.bauten.get(k + 2).filter(|b| b.art == Wohnhaus).map(|b| b.id);
             w.familie(n, haus, None);
@@ -431,7 +435,6 @@ impl Welt {
             w.bau_mut(id).unwrap().lager[ware] = n;
             w.buch.rein[ware as usize] += n as i64;
         }
-        w.nach_dem_laden();
         w.austreten();
         w
     }
@@ -529,6 +532,10 @@ impl Welt {
             w.ebne(id, 1.);
         }
         w.nach_dem_laden();
+        if w.leute.iter().any(|m| m.tagwerk.tag == 0) {
+            w.alte_plaetze();
+            w.nach_dem_laden();
+        }
         Ok(w)
     }
     // Time
@@ -762,7 +769,10 @@ impl Welt {
     }
     pub(crate) fn mensch(&mut self, name: &str, wer: Wer, haushalt: u32, rolle: Rolle, ort: Ort, gesicht: u8) -> u32 {
         self.naechste += 1;
-        self.leute.push(Mensch { id: self.naechste, name: name.into(), wer, haushalt, rolle, ort, gesicht, leben: 1., ..Mensch::default() });
+        let ort = if self.frei_fuer(0, ort) { ort } else { self.daneben(self.naechste, ort).unwrap_or(ort) };
+        let mut m = Mensch { id: self.naechste, name: name.into(), wer, haushalt, rolle, ort, gesicht, leben: 1., ..Mensch::default() };
+        m.tagwerk.tag = self.tag() + 1;
+        self.leute.push(m);
         self.naechste
     }
     pub fn wer(&self, id: u32) -> Option<&Mensch> {
@@ -782,12 +792,18 @@ impl Welt {
     pub(crate) fn hof_geaendert(&mut self) {
         self.baenke = None;
         self.waende_neu = true;
+        self.gelaende_neu = true;
     }
     pub(crate) fn karte_pruefen(&mut self) {
         if self.gelaende_neu {
             self.gelaende_neu = false;
             if self.waende_neu {
                 self.waende_neu = false;
+                for i in 0..self.bauten.len() {
+                    if self.bauten[i].abriss {
+                        self.raeume_bau(self.bauten[i].id);
+                    }
+                }
                 let alt = std::mem::take(&mut self.karte);
                 self.karte = Karte::neu(&self.land, &self.waende(), alt);
             } else {
@@ -809,6 +825,7 @@ impl Welt {
             true
         });
         let stunde = self.stunde();
+        self.verkehr.erfasse(&self.leute);
         for i in 0..self.leute.len() {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
             let m = &mut self.leute[i];
@@ -816,8 +833,11 @@ impl Welt {
                 let wartet = match m.plan.front() {
                     Some(t @ (Tun::Geh(_) | Tun::Renn(_))) if !m.pfad.is_empty() && !matches!(m.rolle, Rolle::Raeuber(_)) => {
                         let rennt = matches!(t, Tun::Renn(_));
+                        let (vor, rest) = self.leute.split_at_mut(i);
+                        let (m, nach) = rest.split_first_mut().unwrap();
+                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, vor, nach };
                         m.seit += SCHRITT;
-                        if Self::weitergehen(&mut self.land, m, rennt, SCHRITT, None, false) {
+                        if Self::weitergehen(weg, m, rennt, SCHRITT, None, false) {
                             m.plan.pop_front();
                             m.seit = 0.;
                         }
@@ -906,6 +926,7 @@ impl Welt {
         }
         if !wege.is_empty() {
             self.bauten.retain(|b| b.art != Weg || !b.fertig());
+            self.bitten_pruefen();
             self.gelaende_neu = true;
             self.hof_geaendert();
         }
