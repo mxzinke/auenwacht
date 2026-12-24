@@ -10,14 +10,18 @@ from arbeit import ARBEIT, arbeit
 from bau import DACH, LEITER, bauen
 from dieb import DIEB, dieb
 from gelenke import E, kurve, rx, ry, rz, weich
+from helfen import HELFEN, HELFEN_EINMAL, helfen
 from kampf import KAMPF, aufrappeln, gefecht, sturz
+from ramme import RAMME, rammen
 
 NEU = {
     **ALLTAG,
     **ANLIEGEN,
+    **HELFEN,
     **LEITER,
     **DIEB,
     **DACH,
+    **RAMME,
     "kneten": (2.42, 0, "nudelholz", "arme"),
     "schmieden": (2.8, 0, "schmiedehammer", "rechts", [0.69, 1.58, 2.52]),
     "winken": (2.45, 0),
@@ -27,6 +31,7 @@ NEU = {
     "tanzen_2": (2.4, 0),
     "reden_2": (4.62, 0),
     "stehen_2": (6.7, 0),
+    "warten": (4.6, 0),
     "schieben": (1.25, 0.84),
     "fuehren": (1.18, 1.04, "knoten", "rechts"),
     **ARBEIT,
@@ -76,7 +81,7 @@ AUCH_KIND = {
     "huepfen",
     "fangen",
 }
-EINMAL = KAMPF - {"kampf_stehen"} | {
+EINMAL = KAMPF - {"kampf_stehen"} | HELFEN_EINMAL | {
     "verbeugen",
     "staunen",
     "aufschrecken",
@@ -110,9 +115,13 @@ class Folge:
 
         if name in ANLIEGEN:
             return anliegen(self, name, t, u, m, hand)
+        if name in HELFEN:
+            return helfen(self, name, t, u, m, hand)
         if name in DIEB:
             dieb(self, name, t, u, hand)
             return
+        if name in RAMME:
+            return rammen(self, name, u, m, hand)
         if name in LEITER or name in DACH:
             bauen(self, name, t, u, m, hand)
             return
@@ -171,6 +180,16 @@ class Folge:
             blick, nick = 0.48 * sin(a + 0.41) + 0.14 * sin(2 * a), 0.094 + 0.1 * cos(2 * a)
             dreh = 0.12 * sin(a + 0.12)
 
+        elif name == "warten":
+            # From one leg to the other, kneading the hands, an eye on the door.
+            lehne = np.tanh(3.2 * sin(a))
+            x, roll, huefte = 0.052 * lehne, 0.05 * lehne, -0.06 * lehne
+            y, beuge = 0.909, 0.06
+            blick, nick = 0.42 * sin(a - 0.9), 0.17 + 0.13 * cos(3 * a)
+            for s in (-1, 1):
+                self.fuss[s] = np.array([0, 0.03, 0]) * max(0.0, -s * sin(a) - 0.2)
+                reibt = 0.017 * sin(6 * a + s)
+                hand(s, s * 0.052 + 0.4 * x, 0.965 + reibt, 0.215 + 0.018 * s, None)
         elif name == "reden_2":
             zeig = kurve(u, (0, 0), (0.18, 0.84), (0.33, 0.56), (0.4, 1), (0.73, 0), (1, 0))
             blick, nick = 0.39 * zeig - 0.19, 0.112 + 0.065 * cos(4 * a)
@@ -206,7 +225,7 @@ class Folge:
                 )
         elif name == "schieben":
             for s in (-1, 1):
-                hand(s, s * 0.245 / m, 0.9 / m, 0.418, rx(0.49))
+                hand(s, s * 0.3 / m, 0.85 / m, 0.385 / m, rx(0.49))
         elif name == "fuehren":
             hand(-1, -0.292, 1.058 + 0.034 * cos(a), 0.36 + 0.037 * sin(a), rx(0.19))
         elif name in ARBEIT:

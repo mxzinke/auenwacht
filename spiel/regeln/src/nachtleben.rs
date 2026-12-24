@@ -291,7 +291,7 @@ impl Welt {
                 self.ausgang(v.was, v.name.clone(), 1, v.ort);
             }
             (Sache::Fruehauf, _) => {
-                let bis = (6.6 - self.stunde()).clamp(1., 4.);
+                let bis = (6.6 - self.stunde()).clamp(1., 2.4);
                 laeuft(self, bis);
                 let bau = self.wer(v.mensch).and_then(|m| m.arbeit);
                 let wer: Vec<u32> = self.dorf().filter(|m| m.id == v.mensch || k == 2 && m.arbeit == bau && m.tauglich() && !m.krank).map(|m| m.id).collect();

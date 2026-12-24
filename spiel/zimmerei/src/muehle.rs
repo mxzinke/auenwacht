@@ -90,9 +90,6 @@ fn galerie(w: &mut Werk) {
     }
 }
 
-/// A weather cock, seen from its left.
-const HAHN: [(f32, f32); 9] = [(-0.5, 0.36), (-0.24, 0.16), (0.02, 0.05), (0.26, 0.2), (0.31, 0.42), (0.2, 0.52), (0.1, 0.32), (-0.16, 0.3), (-0.36, 0.56)];
-
 /// The helmet, its gable for the shaft, and the tail pole that turns it into the wind.
 fn kappe(w: &mut Werk) {
     let m = Y * KAPPE;
@@ -120,7 +117,7 @@ fn kappe(w: &mut Werk) {
     // A weather cock of sheet copper looks into the wind.
     let p = spitze + Y * 1.15;
     w.brett(0.953, METALL, spitze + Y * 0.5, p + Y * 0.12, 0.05);
-    w.lokal(p, Z, |w| brunnen::blech(w, X * 0., V(0.02, 0.2, 0.), &HAHN));
+    wetterhahn::wetterhahn(w, p + Y * 0.12, Z, 1.15);
     // The shaft leaves the cap under a little gable.
     let (b, t, z) = (1.36, 0.98, 2.36);
     w.block(0.548, Balken, HOLZ * 0.7, V(0., 6.9, z), V(b, 0.52, t));

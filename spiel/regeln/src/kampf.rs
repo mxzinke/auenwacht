@@ -23,6 +23,11 @@ pub struct Bande {
     /// Workplaces frightened by this raid, even after the band moves on.
     #[serde(default)]
     pub gestoert: Vec<u32>,
+    /// The gate they have picked, and the piece of wall their ladder leans on.
+    #[serde(default)]
+    pub tor: Option<u32>,
+    #[serde(default)]
+    pub leiter: Option<u32>,
 }
 /// Two logs at the fire of a camp: the way they lie from it, and how far.
 pub const STAEMME: [f32; 2] = [0.6, 2.7];
@@ -36,6 +41,9 @@ pub struct Pfeil {
     pub seit: f32,
     pub flug: f32,
     pub sitzt: bool,
+    /// Metres above the ground from which it was shot.
+    #[serde(default)]
+    pub hoch: f32,
 }
 /// Seconds from drawing the bow until the string is let go.
 pub const LOSLASSEN: f32 = 1.5;
@@ -84,7 +92,7 @@ impl Welt {
         }
         let ruhe = self.tag().saturating_sub(self.geschichte.letzter_ueberfall.max(6));
         let v = self.verlockung();
-        let gefahr = (v / 400.).min(0.8) * (ruhe as f32 / 8.).min(1.) / (1. + wachen * 0.15 + 0.2 * self.bauten[0].stufe as f32);
+        let gefahr = self.schutz(false) * (v / 400.).min(0.8) * (ruhe as f32 / 8.).min(1.) / (1. + wachen * 0.15 + 0.2 * self.bauten[0].stufe as f32);
         (ruhe >= 3 && self.zufall.zahl() < gefahr).then(|| (2. + v / 160.).min(3. + 0.75 * wachen + 1.).min(10.) as u16)
             .map(|n| n.saturating_sub(self.beschuetzt()).max(2))
     }
@@ -95,7 +103,7 @@ impl Welt {
     pub(crate) fn bande(&mut self, start: Ort, n: u16, lager: Option<usize>) {
         self.naechste += 1;
         let id = self.naechste;
-        self.banden.push(Bande { id, start, koepfe: n, lager, flieht: false, dieb: false, gehoert: false, gestoert: vec![] });
+        self.banden.push(Bande { id, start, koepfe: n, lager, flieht: false, dieb: false, gehoert: false, gestoert: vec![], tor: None, leiter: None });
         for k in 0..n {
             let w = k as f32 * 2.4;
             let r = 1. + k as f32 * 0.35;
@@ -143,6 +151,9 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort));
             return p;
         }
+        // Only through a hole or a broken gate; the rest is behind the wall.
+        let hin = self.raeuberkarte().map(|k| k.von_hier(m.ort));
+        let kommt = |o: Ort| hin.as_ref().is_none_or(|h| self.karte.nah(o).is_some_and(|f| h[f]));
         // The dearest thing that is easy to carry.
         let beute = self
             .bauten
@@ -151,7 +162,16 @@ impl Welt {
             .flat_map(|x| x.lager.paare().map(move |(w, _)| (x, w)))
             .map(|(x, w)| (self.uebrig(x, w), x.id, x.tuer(), w))
             .filter(|x| x.0 > 0 && x.3 != Stamm && x.3 != Stein)
-            .max_by_key(|x| x.3.wert() * 10 + x.0 as i32);
+            .map(|x| (kommt(x.2), x))
+            .max_by_key(|(da, x)| (*da as i32 * 25 + x.3.wert() * 10 + x.0 as i32, x.1));
+        if beute.is_some_and(|x| !x.0) && b.koepfe > crate::streife::KLEIN && self.belagern(m, &b, &mut p) {
+            return p;
+        }
+        let beute = beute.filter(|x| x.0).map(|x| x.1);
+        if beute.is_none() && hin.is_some() && self.ring.zu {
+            self.vor_verschlossenem_tor(m, &b, &mut p);
+            return p;
+        }
         match beute {
             Some((n, bau, ort, w)) => {
                 p.push_back(Tun::Geh(ort));
@@ -181,8 +201,12 @@ impl Welt {
         }
         let mitte = m.posten.unwrap_or(turm.ort);
         let blick = if m.posten.is_some() { 16. } else { 60. };
+        // Whoever stands before the wall is met from the wall.
+        if self.ring.zu && m.posten.is_none() && self.alarm() && self.wehren(m, p) {
+            return true;
+        }
         let feind =
-            self.feinde().filter(|f| abstand(f.ort, mitte) < blick || abstand(f.ort, m.ort) < 14.).map(|f| f.ort).min_by(|a, b| abstand(*a, m.ort).total_cmp(&abstand(*b, m.ort)));
+            self.feinde().filter(|f| !(self.ring.zu && m.posten.is_none()) || self.drinnen(f.ort)).filter(|f| abstand(f.ort, mitte) < blick || abstand(f.ort, m.ort) < 14.).map(|f| f.ort).min_by(|a, b| abstand(*a, m.ort).total_cmp(&abstand(*b, m.ort)));
         if let Some(f) = feind {
             if self.schuetze(m) {
                 let gut = |x: &&Mensch| (4.5..19.).contains(&abstand(x.ort, m.ort)) && self.sicht(m.ort, x.ort);
@@ -227,11 +251,19 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Stehen, 6., Wirkung::Nichts));
             return true;
         }
+        if self.streife(m, p) {
+            return true;
+        }
         let nachts = self.stunde() > 19.5 || self.stunde() < 5.5;
         if nachts || (14. ..17.).contains(&self.stunde()) {
-            let ziele: Vec<Ort> = self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Lager | Burg | Wohnhaus | Marktplatz | Taverne)).map(|b| b.tuer()).collect();
-            let z = ziele[self.zufall.unter(ziele.len())];
-            p.push_back(Tun::Geh(z));
+            let ziele: Vec<(Ort, Ort)> =
+                self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Lager | Burg | Wohnhaus | Marktplatz | Taverne)).map(|b| (b.ort, b.tuer())).collect();
+            let (haus, z) = ziele[self.zufall.unter(ziele.len())];
+            // Beside the door, the back to the house, and nobody has to squeeze past.
+            let [x, y] = [z[0] - haus[0], z[1] - haus[1]].map(|q| q / abstand(z, haus).max(0.1));
+            let ort = [1.3, -1.3].map(|s| [z[0] - y * s + 0.7 * x, z[1] + x * s + 0.7 * y]).into_iter().find(|&q| self.karte.frei(q)).unwrap_or(z);
+            p.push_back(Tun::Geh(ort));
+            p.push_back(Tun::Schau([ort[0] + 6. * x, ort[1] + 6. * y]));
             p.push_back(Tun::Tu(Haltung::Stehen, 9., Wirkung::Nichts));
             return true;
         }
@@ -271,7 +303,10 @@ impl Welt {
             if b.fertig() && matches!(b.art, Acker | Weide) {
                 return b.feldzaun().into_iter().any(|(o, w, m)| kreuzt(o, w, m));
             }
-            if b.fortschritt > 0.3 && !b.art.offen() && kreuzt(b.ort, b.dreh, b.art.plan().mass) {
+            // Leaves that are shut stop a blade as well.
+            let zu = b.art == Tor && b.haelt() && b.wehr.as_ref().is_some_and(|w| w.offen < 0.5);
+            let steht = b.fortschritt > 0.3 || b.haelt();
+            if (steht && !b.art.offen() && b.wehr.as_ref().is_none_or(|w| !w.bruch) || zu) && kreuzt(b.ort, b.dreh, b.mass()) {
                 return true;
             }
             b.art == Wohnhaus && self.hof(b).into_iter().any(|s| matches!(s.was, Flechtzaun | Lattenzaun) && kreuzt(s.ort, s.dreh, s.was.mass()))
@@ -279,28 +314,37 @@ impl Welt {
     }
     /// No house between the two.
     pub(crate) fn sicht(&self, a: Ort, b: Ort) -> bool {
+        self.sicht_von(a, b, false)
+    }
+    /// From up there one looks over the wall itself.
+    pub(crate) fn sicht_von(&self, a: Ort, b: Ort, hoch: bool) -> bool {
         let n = abstand(a, b).ceil().max(1.);
         (1..n as i32).all(|k| {
             let t = k as f32 / n;
             let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-            !self.bauten.iter().any(|b| b.fortschritt > 0.3 && !matches!(b.art, Acker | Weide | Weg | Marktplatz) && b.drin(p, 0.))
+            !self.bauten.iter().any(|b| {
+                let steht = if b.art.wehr() { !hoch && b.haelt() && !(b.art == Tor && b.wehr.as_ref().is_some_and(|w| w.offen > 0.5)) } else { b.fortschritt > 0.3 };
+                steht && !matches!(b.art, Acker | Weide | Weg | Marktplatz) && b.drin(p, 0.)
+            })
         })
     }
     pub(crate) fn schiesse(&mut self, m: &Mensch, ziel: u32) {
         let Some(z) = self.leute.iter().find(|x| x.id == ziel && x.tot.is_none()) else { return };
         let (d, im_kampf, tempo, blick, ort) = (abstand(z.ort, m.ort), z.gegner.is_some(), z.tempo, z.blick, z.ort);
-        if d < 0.5 || !self.sicht(m.ort, ort) {
+        if d < 0.5 || !self.sicht_von(m.ort, ort, m.hoch > 0.5) {
             return;
         }
         let flug = (d / (26. * crate::SCHRITT)).ceil() * crate::SCHRITT;
-        let sitzt = self.zufall.zahl() < 0.75 - 0.02 * d - if im_kampf { 0.15 } else { 0. };
+        // From above one aims better.
+        let sitzt = self.zufall.zahl() < 0.75 + if m.hoch > 0.5 { 0.1 } else { 0. } - 0.02 * d - if im_kampf { 0.15 } else { 0. };
         let mut nach = [ort[0] + tempo * flug * blick.sin(), ort[1] + tempo * flug * blick.cos()];
         if !sitzt {
             // Past the man and into the ground.
             let w = self.zufall.zwischen(0., 6.28);
             nach = [nach[0] + (nach[0] - m.ort[0]) / d * 1.8 + 0.7 * w.sin(), nach[1] + (nach[1] - m.ort[1]) / d * 1.8 + 0.7 * w.cos()];
         }
-        self.pfeile.push(Pfeil { von: m.ort, nach, ziel, seit: -crate::SCHRITT, flug, sitzt });
+        let hoch = if m.hoch > 0.5 { self.gang_y(m.ort) - self.land.y(m.ort) } else { 0. };
+        self.pfeile.push(Pfeil { von: m.ort, nach, ziel, seit: -crate::SCHRITT, flug, sitzt, hoch });
     }
     pub(crate) fn pfeile_fliegen(&mut self, dt: f32) {
         let mut tote = vec![];
@@ -458,7 +502,7 @@ impl Welt {
                 .iter()
                 .filter(|x| x.2 && !paare.iter().any(|p: &(usize, usize)| p.1 == x.0))
                 .map(|x| (abstand(a, x.1), x.0))
-                .filter(|x| x.0 < 2.2 && self.schlagbahn(a, self.leute[x.1].ort))
+                .filter(|x| x.0 < 2.2 && (self.leute[i].hoch - self.leute[x.1].hoch).abs() < 0.2 && (self.leute[i].hoch > 0.9 || self.schlagbahn(a, self.leute[x.1].ort)))
                 .min_by(|x, y| x.0.total_cmp(&y.0));
             if let Some((_, j)) = g {
                 paare.push((i, j));
@@ -497,7 +541,8 @@ impl Welt {
             let mut schritte = [weit, -weit];
             if weit < 0. {
                 let p = |o: Ort, t: f32| [o[0] + rx * t, o[1] + rz * t];
-                let frei = |x: f32, y: f32| self.schlagbahn(p(a, x), p(b, y));
+                let hoch = self.leute[i].hoch > 0.5;
+                let frei = |x: f32, y: f32| hoch || self.schlagbahn(p(a, x), p(b, y));
                 if !frei(weit, -weit) {
                     if frei(weit * 2., 0.) {
                         schritte = [weit * 2., 0.]
@@ -626,7 +671,7 @@ impl Welt {
         for i in 0..self.leute.len() {
             if ids.contains(&self.leute[i].id) && self.ist_wache(&self.leute[i]) {
                 self.leute[i].posten = ort;
-                if self.leute[i].gegner.is_none() {
+                if self.leute[i].gegner.is_none() && self.leute[i].hoch <= 0. {
                     let plan = std::mem::take(&mut self.leute[i].plan);
                     self.merke(&plan, -1);
                     self.leute[i].pfad.clear();

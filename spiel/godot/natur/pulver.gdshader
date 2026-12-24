@@ -8,6 +8,7 @@ void vertex(){
     UV=VERTEX.xz;
 }
 void fragment(){
+    SPECULAR=0.;
     vec3 k=texture(windbild,UV*.147).rgb;
     ALBEDO=mond(vec3(.62,.68,.78)*(.81+.24*k.g+.12*k.b));
     ROUGHNESS=1.;

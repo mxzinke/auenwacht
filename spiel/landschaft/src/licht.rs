@@ -1,9 +1,9 @@
 use godot::classes::{
-    DirectionalLight3D, Environment, RenderingServer, WorldEnvironment, directional_light_3d::ShadowMode, environment as env, light_3d::Param,
+    DirectionalLight3D, Environment, MeshInstance3D, QuadMesh, RenderingServer, ShaderMaterial, WorldEnvironment, directional_light_3d::{ShadowMode, SkyMode}, environment as env, light_3d::Param,
     rendering_server::GlobalShaderParameterType as Typ,
 };
 use godot::prelude::*;
-use regeln::Welt;
+use regeln::{Welt, wetter};
 use std::f32::consts::PI;
 
 #[derive(Debug, Default, Copy, Clone, PartialEq)]
@@ -21,7 +21,12 @@ pub struct Licht {
     pub strahl: Vector3,
     zeit: Option<f64>,
     licht: Gd<DirectionalLight3D>,
+    /// The bright sky and the ground across from the sun, so that no wall drowns in its own shade.
+    gegen: Gd<DirectionalLight3D>,
     luft: Gd<Environment>,
+    himmel: Gd<ShaderMaterial>,
+    kanten: Gd<ShaderMaterial>,
+    linien: Gd<MeshInstance3D>,
 }
 
 fn stufe(a: f32, b: f32, x: f32) -> f32 {
@@ -30,16 +35,8 @@ fn stufe(a: f32, b: f32, x: f32) -> f32 {
 }
 
 fn wetter(t: f32, jahr: f32, hoch: f32, morgen: bool) -> (Wetter, f32) {
-    // Smooth fronts, also across midnight and on reload.
-    let front = |h: f32| stufe(0.53, 0.94, (0.157 * h - 1.).sin() * 0.62 + (0.37 * h + 1.).cos() * 0.31 + (h * 0.888).sin() * 0.22);
-    let regen = front(t);
-    // Keep a smooth drying envelope without storing weather in the save.
-    let nass = (1..=16).fold(regen, |film, i| {
-        let vor = i as f32 * 0.25;
-        film.max(front(t - vor) * stufe(4., 0., vor))
-    });
-    // The great market still stands under coloured leaves, the first night of winter brings the snow.
-    let winter = stufe(0.742, 0.8, jahr) * stufe(1., 0.94, jahr);
+    // The rules know the weather too: mud slows people down.
+    let (regen, nass, winter) = (wetter::front(t), wetter::feucht(t), wetter::winter(jahr));
     let nebel = if morgen { stufe(-0.4, 0.01, hoch) * stufe(0.56, 0.02, hoch) } else { 0. };
     let kraft = 0.6 + 0.24 * (t * 0.63).sin() + 1.4 * regen;
     let (z, x) = (t * 0.069).sin_cos();
@@ -75,11 +72,14 @@ impl Licht {
         let mut luft = Environment::new_gd();
         let mut kuppel = godot::classes::Sky::new_gd();
         kuppel.set_radiance_size(godot::classes::sky::RadianceSize::SIZE_32);
-        kuppel.set_material(&crate::stoff("himmel", &["windbild", "feld"]));
+        let himmelsstoff = crate::stoff("himmel", &["windbild", "feld"]);
+        kuppel.set_process_mode(godot::classes::sky::ProcessMode::INCREMENTAL);
+        kuppel.set_material(&himmelsstoff);
         luft.set_sky(&kuppel);
         luft.set_background(env::BgMode::SKY);
-        luft.set_ambient_source(env::AmbientSource::COLOR);
-        luft.set_reflection_source(env::ReflectionSource::DISABLED);
+        luft.set_ambient_source(env::AmbientSource::SKY);
+        luft.set_ambient_light_sky_contribution(1.);
+        luft.set_reflection_source(env::ReflectionSource::SKY);
         luft.set_tonemapper(env::ToneMapper::AGX);
         luft.set_adjustment_enabled(true);
         // Contact shade under eaves, bushes and people, a soft bloom around everything the sun hits.
@@ -106,9 +106,42 @@ impl Licht {
         licht.set_param(Param::SHADOW_NORMAL_BIAS, 1.3);
         licht.set_param(Param::SHADOW_SPLIT_1_OFFSET, 0.39);
         eltern.add_child(&licht);
-        let mut s = Self { zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, niederschlag: 0., wetter: Wetter::default(), licht, luft };
+        let mut gegen = DirectionalLight3D::new_alloc();
+        gegen.set_shadow(false);
+        gegen.set_param(Param::SPECULAR, 0.);
+        gegen.set_sky_mode(SkyMode::LIGHT_ONLY);
+        eltern.add_child(&gegen);
+        // Drawn over the finished houses and people, before smoke and glass.
+        let mut flaeche = QuadMesh::new_gd();
+        flaeche.set_size(Vector2::new(2., 2.));
+        let mut kanten = crate::stoff("kanten", &[]);
+        kanten.set_render_priority(-128);
+        flaeche.set_material(&kanten);
+        let mut bild = MeshInstance3D::new_alloc();
+        bild.set_mesh(&flaeche);
+        bild.set_extra_cull_margin(16384.);
+        eltern.add_child(&bild);
+        let mut s = Self { himmel: himmelsstoff, kanten, linien: bild, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, niederschlag: 0., wetter: Wetter::default(), licht, gegen, luft };
         s.zeige(welt, 0.);
         s
+    }
+    /// Switches a part of the light, to see what it is worth and what it costs.
+    pub fn schalte(&mut self, name: &str, an: bool) {
+        match name {
+            "x_ssao" => self.luft.set_ssao_enabled(an),
+            "x_glow" => self.luft.set_glow_enabled(an),
+            "x_schatten" => self.licht.set_shadow(an),
+            "x_gegen" => self.gegen.set_visible(an),
+            "x_kanten" => self.linien.set_visible(an),
+            "x_himmel" => {
+                self.luft.set_ambient_source(if an { env::AmbientSource::SKY } else { env::AmbientSource::COLOR });
+                self.luft.set_reflection_source(if an { env::ReflectionSource::SKY } else { env::ReflectionSource::DISABLED });
+            }
+            _ => (),
+        }
+    }
+    pub fn nochmal(&mut self) {
+        self.zeit = None;
     }
     pub fn gluehen(&mut self, an: bool) {
         RenderingServer::singleton().global_shader_parameter_set("gluehen", &f32::from(an).to_variant());
@@ -160,26 +193,53 @@ impl Licht {
         let v = Vector3::new;
         self.licht.look_at_from_position(richtung * 10., Vector3::ZERO);
         let gold = v(1., 0.45, 0.13).lerp(v(1., 0.68, 0.36), morgen);
-        let sonne = v(1., 0.885, 0.72).lerp(v(1., 0.885, 0.800), winter).lerp(gold, warm);
+        let sonne = v(1., probe("sg", 0.84), probe("sb", 0.56)).lerp(v(1., 0.885, 0.800), winter).lerp(gold, warm);
         let ton = v(0.50, 0.66, 1.).lerp(sonne, wechsel);
-        let staerke = 2.62 + (1.18 + 0.66 * morgen) * warm + 0.10 * winter * (1. - warm);
+        let staerke = probe("se", 3.1) + (1.18 + 0.66 * morgen) * warm + 0.10 * winter * (1. - warm);
         let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
         self.licht.set_param(Param::SHADOW_BLUR, 1. + 0.32 * mond);
         self.strahl = ton * energie;
         self.licht.set_color(farbe(ton));
         self.licht.set_param(Param::ENERGY, energie);
+        let flach = Vector3::new(-richtung.x, 0., -richtung.z).normalized_or_zero();
+        self.gegen.look_at_from_position((flach + Vector3::UP * probe("gh", 0.42)) * 10., Vector3::ZERO);
+        let gt = v(probe("gr", 0.55), probe("gg", 0.7), probe("gb", 1.));
+        self.gegen.set_color(farbe(gt.lerp(v(0.72, 0.50, 0.62), warm * tag)));
+        self.gegen.set_param(Param::ENERGY, (probe("ge", 0.85) * tag + probe("gm", 0.2) * mond) * (1. - 0.4 * wolken));
         // Keep skylight between the two direct light sources.
         let nacht = v(0.092, 0.122, 0.238) * (1. + 0.20 * nachglut + 0.32 * w.nass + 0.24 * wolken);
         let blau = v(0.300, 0.350, 0.500).lerp(v(0.330, 0.440, 0.620), morgen) * (0.98 + 0.31 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
-        let mittag = v(0.392, 0.402, 0.436).lerp(v(0.350, 0.390, 0.490), winter) * (1. + 0.36 * wolken);
+        let mittag = v(probe("ar", 0.30), probe("ag", 0.355), probe("ab", 0.46)).lerp(v(0.350, 0.390, 0.490), winter) * (1. + 0.36 * wolken);
         let ausklang = stufe(-1.15, -0.21, rand);
         let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.02, 2.02, rand));
         let luft = &mut self.luft;
-        luft.set_adjustment_saturation(1.1 - tag * 0.05);
-        luft.set_adjustment_contrast(1.02 + tag * 0.09);
+        luft.set_adjustment_saturation(probe("sat", 0.92).lerp(1.1, 1. - tag));
+        luft.set_adjustment_contrast(probe("kon", 1.04).lerp(1.02, 1. - tag));
         luft.set_ambient_light_color(farbe(licht));
+        // The same amount of light as before, but it comes from somewhere: cool from above, warm back from the ground.
+        let grau = licht.dot(v(0.3, 0.55, 0.15));
+        let erde = v(1.12, 0.95, 0.66).lerp(v(0.95, 1., 1.1), winter).lerp(v(0.7, 0.9, 1.3), 1. - tag) * grau;
+        let strahlt = ton * energie * 0.3 * (1. - 0.55 * wolken);
+        for (name, wert) in [
+            ("oben", licht * probe("ho", 1.8)),
+            ("rand", licht * probe("hr", 1.)),
+            ("unten", erde * probe("hu", 0.36)),
+            ("schein", strahlt * probe("hs", 1.2)),
+        ] {
+            self.himmel.set_shader_parameter(name, &wert.to_variant());
+        }
+        for (name, sonst) in [("licht", 1.), ("fuge", 0.45), ("mondlicht", 1.9)] {
+            self.kanten.set_shader_parameter(name, &probe(name, sonst).to_variant());
+        }
         self.streulicht = licht;
         luft.set_ambient_light_energy(1.);
+        luft.set_tonemap_exposure(probe("bel", 1.05));
+        luft.set_ssao_intensity(probe("ssao", 2.2));
+        luft.set_glow_intensity(probe("gi", 0.5));
+        luft.set_glow_bloom(probe("gl", 0.18));
+        if probe("ton", 0.) > 0. {
+            luft.set_adjustment_color_correction(&tonung());
+        }
         let blau = v(0.034, 0.055, 0.130).lerp(v(0.50, 0.65, 0.78).lerp(v(0.98, 0.52, 0.27), warm * (0.77 - 0.35 * morgen)), tag);
         luft.set_bg_color(farbe(blau));
         let abend = warm * (1. - morgen) * tag * (1. - winter);
@@ -197,11 +257,18 @@ impl Licht {
 }
 
 /// Shadows lean to a warm olive, lights to honey.
+thread_local!(static PROBE: std::cell::RefCell<std::collections::HashMap<String, f32>> = Default::default());
+pub fn stelle(name: &str, wert: f32) {
+    PROBE.with(|p| p.borrow_mut().insert(name.into(), wert));
+}
+fn probe(name: &str, sonst: f32) -> f32 {
+    PROBE.with(|p| p.borrow().get(name).copied().unwrap_or(sonst))
+}
 fn tonung() -> Gd<godot::classes::GradientTexture1D> {
     let mut g = godot::classes::Gradient::new_gd();
     g.set_offsets(&PackedFloat32Array::from([0., 0.2, 0.5, 0.8, 1.]));
     let c = Color::from_rgb;
-    g.set_colors(&PackedColorArray::from([c(0.022, 0.016, 0.022), c(0.212, 0.198, 0.19), c(0.525, 0.503, 0.46), c(0.838, 0.808, 0.738), c(1., 0.985, 0.94)]));
+    g.set_colors(&PackedColorArray::from([c(probe("t0r", 0.03), probe("t0g", 0.034), probe("t0b", 0.052)), c(probe("t1r", 0.208), probe("t1g", 0.208), probe("t1b", 0.222)), c(probe("t2r", 0.525), probe("t2g", 0.505), probe("t2b", 0.472)), c(0.838, 0.808, 0.738), c(1., 0.985, 0.94)]));
     let mut t = godot::classes::GradientTexture1D::new_gd();
     t.set_gradient(&g);
     t.set_width(256);

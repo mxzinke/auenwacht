@@ -11,7 +11,9 @@ ARBEIT = {
     "fang": (2.5, 0, "angel", "rechts", [0.39, 1.52, 2.06]),
     "scheren": (3.47, 0, "schere", "rechts", [0.27, 0.55, 0.83, 1.11, 1.42, 2.0, 2.28, 2.56, 2.84, 3.15]),
     "schoepfen": (3.83, 0, "eimer", "rechts", [1.39, 3.15]),
+    "pflastern": (3.6, 0, "hammer", "rechts", [1.15, 1.6, 2.05, 2.6]),
 }
+HAMMER = -0.6
 
 
 def kniefuss(f, b, hip):
@@ -77,6 +79,32 @@ def arbeit(f, name, t, u, m, hand):
         )
         f.oeffnen = 0.21 + 0.193 * k
         f.flocke = flocke
+    elif name == "pflastern":
+        # Lay a flagstone with the left hand, knock it flush, reach for the next one.
+        f.stand = (0.172, 0.0)
+        f.becken = (0.012 * sin(a), 0.405, -0.07)
+        treffer = ARBEIT[name][4]
+        punkte = [(0, 0.35), (0.22, 0.8)]
+        for vor, h in zip([0.9, *treffer], treffer):
+            punkte += [((vor + 0.62 * (h - vor)) / 3.6, 1.0 if h != 2.6 else 1.25), (h / 3.6, 0)]
+        hub = kurve(u, *punkte, (0.83, 0.42), (1, 0.35))
+        legen = weich((u - 0.02) / 0.2) * (1 - weich((u - 0.8) / 0.18))
+        tief = sum(weich((t - h) / 0.05) for h in treffer) / len(treffer) * (1 - weich((u - 0.9) / 0.09))
+        weg = weich((u - 0.8) / 0.12)
+        f.rumpf = (0, 0.03 * sin(a), 1.36 - 0.07 * hub, 0.3 * (1 - legen) - 0.08 * legen, 0.03 * sin(a))
+        f.kopf = (0.34 * (1 - legen) - 0.05, 1.34)
+        x, z = 0.33 - 0.37 * legen, 0.4 + 0.18 * legen
+        hoch = 0.16 * sin(pi * legen) * (u < 0.5) + 0.1 * sin(pi * legen) * (u >= 0.5)
+        f.stein = np.array([x - 0.02, 0.052 + hoch - (0.034 * tief + 0.09 * weg) * (u < 0.96), z])
+        if 0.5 < u < 0.96:
+            f.stein[[0, 2]] = [-0.06, 0.58]
+        f.stein_dreh = ry(0.7 - 0.7 * legen if u < 0.5 else 0.7 * (u >= 0.96)) @ rz(-0.3 * hoch / 0.16 if u < 0.5 else 0.0)
+        f.stein_mass = 0.002 + weich((u - 0.015) / 0.03) * (1 - weich((u - 0.9) / 0.05))
+        hand(1, (x + 0.09) / m, (0.13 + hoch) / m, (z - 0.12) / m, rx(1.3))
+        r = rx(1.66 - 0.62 * hub)
+        kopf = r @ np.array([0, 0.31, 0.093])
+        ort = np.array([-0.075, 0.062 - 0.034 * tief, 0.585]) + hub * np.array([-0.03, 0.25, -0.05]) - kopf
+        hand(-1, *(ort / m), r)
     else:
         tief = kurve(u, (0, 0), (0.23, 0.82), (0.365, 1), (0.48, 0.98), (0.82, 0), (1, 0))
         f.becken = (-0.032 * sin(a), 0.854 - 0.108 * tief, 0.067 + 0.06 * tief)
@@ -113,3 +141,5 @@ def anbau(b, clip, f, name, t, u):
         b.r[34] = r @ rz(f.oeffnen)
         b.p[38] = punkt(10) - 0.084 * Y + 0.034 * Z
         b.r[38] = rz(-0.297 * f.flocke)
+    if name == "pflastern":
+        b.p[38], b.r[38], b.groesse[38] = f.stein, f.stein_dreh, f.stein_mass

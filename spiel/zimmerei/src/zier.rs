@@ -42,9 +42,13 @@ pub enum Zier {
     Lagerfeuer,
     Sitzstamm,
     Beutehaufen,
+    Blumenzuber,
+    Prellstein,
+    Sandhaufen,
+    Steinstapel,
 }
 impl Zier {
-    pub const ALLE: [Self; 38] = [
+    pub const ALLE: [Self; 42] = [
         Brunnen,
         Zaun,
         Flechtzaun,
@@ -83,6 +87,10 @@ impl Zier {
         Lagerfeuer,
         Sitzstamm,
         Beutehaufen,
+        Blumenzuber,
+        Prellstein,
+        Sandhaufen,
+        Steinstapel,
     ];
 }
 
@@ -92,6 +100,10 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Lagerfeuer => [1.64, 1.64],
         Sitzstamm => [1.9, 0.56],
         Beutehaufen => [2.24, 1.56],
+        Blumenzuber => [0.82, 0.82],
+        Prellstein => [0.4, 0.4],
+        Sandhaufen => [1.7, 1.5],
+        Steinstapel => [1.3, 1.],
         Marktglocke => [1.767, 0.924],
         Marktfaehnchen => [1.67, 0.46],
         Buehne => [4.67, 4.76],
@@ -112,7 +124,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Bank => [1.956, 0.528],
         Waescheleine => [4.64, 0.684],
         Bienenkorb => [0.909, 0.909],
-        Handkarren => [1.32, 2.15],
+        Handkarren => [1.32, 2.2],
         Ochsenkarren | Haendlerwagen => [1.95, 3.5],
         Ruderboot => [1.627, 4.664],
         Grabkreuz => [0.842, 0.392],
@@ -132,6 +144,14 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Lagerfeuer => lager::feuer(w, bau),
             Sitzstamm => lager::stamm(w),
             Beutehaufen => lager::beute(w),
+            Blumenzuber => platz::zuber(w, o),
+            Prellstein => {
+                let n = if w.nah { 9 } else { 5 };
+                let c = STEIN * w.los.zw(0.95, 1.2);
+                w.kranz(0.3, Bruchstein, c, o, &[(0.2, -0.25), (0.175, 0.3), (0.15, 0.52), (0.09, 0.62), (0., 0.65)], n);
+            }
+            Sandhaufen => baustelle::sand(w),
+            Steinstapel => baustelle::steine(w),
             Marktglocke => fest::glocke(w),
             Marktfaehnchen => fest::fahne(w, farbe),
             Buehne => fest::buehne(w, bau),
@@ -368,7 +388,8 @@ pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier) {
             }
         }
         if hand {
-            w.brett(0.431, EICHE, m + V(x * s, 0., t - 0.094), V(x * s, 0.746, 0.818), 0.072);
+            // The shafts close in to the width of the hands.
+            w.brett(0.431, EICHE, m + V(x * s, 0., t - 0.094), V(0.3 * s, 0.746, 0.87), 0.058);
             w.pfahl(0.418, V(x * s, 0., z + t - 0.144), r + 0.117, 0.075);
         }
     }

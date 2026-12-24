@@ -9,7 +9,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from gelenke import E
-from tracht import HAUBEN, kleiden, stuecke
+from tracht import DUTT, HAUBEN, kleiden, stuecke
 from stoff import malen
 
 HIER = Path(__file__).resolve().parent
@@ -75,7 +75,7 @@ class Datei:
             if c.shape[1] == 3:
                 c = np.column_stack([np.clip(c, 0, 1), np.ones(len(c))])
             return self.feld(np.round(c * 65535).astype("H"), True)
-        if name == "TEXCOORD_0" and np.min(werte) >= 0 and np.max(werte) <= 1:
+        if name.startswith("TEXCOORD") and np.min(werte) >= 0 and np.max(werte) <= 1:
             return self.feld(np.round(np.asarray(werte) * 65535).astype("H"), True)
         return self.feld(werte)
 
@@ -215,6 +215,9 @@ class Figur:
                 w = feld("u1", 4).astype(float)
                 w /= np.maximum(1, w.sum(axis=1, keepdims=True))
                 farbe, teil = feld("u1"), feld("u1")
+                # In the base mesh the fingers wear stockings.
+                finger = (np.isin(gelenk, [10, 11, 12, 13, 17, 18, 19, 20]) * w).sum(axis=1) > 0.3
+                farbe = np.where(finger & (farbe == 8), 0, farbe).astype(np.uint8)
                 for i, f in enumerate(lod["morph_scale"]):
                     delta = feld("i1", 4)[:, :3]
                     if i < 4:
@@ -291,6 +294,69 @@ class Figur:
                         p = p + normal * (0.0145 + 0.009 * np.clip((1.45 - schnitt[:, 1]) / 0.3, 0, 1))[:, None]
                         p[unter, 1] = saumhoch / 2
                     auswahl = auswahl[k]
+                if art == "frau" and nur == "leib":
+                    # The base mesh ends at the ankles. A lifted hem shows the stockings.
+                    ecken, n = 10 if stufe == 0 else 6, len(p)
+                    n0 = n
+                    ringe = np.array([(0.044, 0.018, 0.013), (0.07, 0.0155, 0.009), (0.095, 0.014, 0.008), (0.12, 0.011, 0.008)])
+                    k, e = np.meshgrid(np.arange(len(ringe)), np.arange(ecken), indexing="ij")
+                    wk, r = e.ravel() * 2 * np.pi / ecken, ringe[k.ravel()]
+                    richtung = np.column_stack([np.cos(wk), 0 * wk, np.sin(wk)])
+                    for seite, wade in ((1, 22), (-1, 26)):
+                        neu = np.column_stack([seite * (0.0525 + 0 * wk), r[:, 0], r[:, 2]]) + richtung * r[:, 1:2] * [1, 0, 1.15]
+                        i = n + (k[:-1] * ecken + e[:-1]).ravel()
+                        nn = n + (k[:-1] * ecken + (e[:-1] + 1) % ecken).ravel()
+                        auswahl = np.concatenate([auswahl, np.column_stack([i, i + ecken, nn]), np.column_stack([nn, i + ecken, nn + ecken])])
+                        fuss = np.clip((0.075 - r[:, 0]) / 0.04, 0, 1) * 0.8
+                        p, schnitt, normal = np.vstack([p, neu]), np.vstack([schnitt, neu * 2]), np.vstack([normal, richtung])
+                        gj, gw = np.tile(np.array([wade, wade + 1, 0, 0], np.uint8), (len(neu), 1)), np.column_stack([1 - fuss, fuss, 0 * fuss, 0 * fuss])
+                        # Above the hem the stocking swings with the skirt, so it never comes through.
+                        stoff = np.unique(auswahl[auswahl < n0])
+                        stoff = stoff[(p[stoff, 1] < 0.2) & (teil[stoff] == nummer_von("tunic"))]
+                        for ring in range(1, len(ringe)):
+                            nah = stoff[(abs(p[stoff, 1] - ringe[ring, 0]) < 0.02) & (p[stoff, 0] * seite > 0.015)]
+                            anteil = np.zeros(len(alt))
+                            np.add.at(anteil, gelenk[nah], w[nah] / len(nah))
+                            anteil = anteil / anteil.sum() * min(1, 0.6 * ring)
+                            anteil[wade] += 1 - anteil.sum()
+                            vier = np.argsort(-anteil)[:4]
+                            gj[k.ravel() == ring], gw[k.ravel() == ring] = vier, anteil[vier] / anteil[vier].sum()
+                        gelenk, w = np.vstack([gelenk, gj]), np.vstack([w, gw])
+                        farbe, teil = np.append(farbe, np.full(len(neu), 8, np.uint8)), np.append(teil, np.zeros(len(neu), np.uint8))
+                        n += len(neu)
+                if tracht.get("stiefel") and nur == "leib":
+                    # A turned-down cuff ends the boot below the knee.
+                    ecken = 12 if stufe == 0 else 7
+                    profil = np.array([(0.196, 0.004), (0.199, 0.0115), (0.226, 0.0145), (0.231, 0.0105), (0.226, 0.003)])
+                    k, e = np.meshgrid(np.arange(len(profil)), np.arange(ecken + 1), indexing="ij")
+                    wk, hoehe, mehr = e.ravel() * 2 * np.pi / ecken, profil[k.ravel(), 0], profil[k.ravel(), 1]
+                    richtung = np.column_stack([np.sin(wk), 0 * wk, np.cos(wk)])
+                    for seite, wade in ((1, 22), (-1, 26)):
+                        b_ = (teil == 0) & (abs(p[:, 1] - 0.21) < (0.03 if stufe == 0 else 0.07)) & (p[:, 0] * seite > 0.01) & (abs(p[:, 0]) < 0.12)
+                        m = np.array([(p[b_, 0].min() + p[b_, 0].max()) / 2, 0, (p[b_, 2].min() + p[b_, 2].max()) / 2])
+                        r = np.hypot(p[b_, 0] - m[0], p[b_, 2] - m[2]).max()
+                        ring = m + richtung * (r + mehr)[:, None] + np.column_stack([0 * wk, hoehe, 0 * wk])
+                        i = len(p) + (k[:-1, :-1] * (ecken + 1) + e[:-1, :-1]).ravel()
+                        auswahl = np.concatenate([auswahl, np.column_stack([i, i + 1, i + ecken + 1]), np.column_stack([i + 1, i + ecken + 2, i + ecken + 1])])
+                        p, schnitt, normal = np.vstack([p, ring]), np.vstack([schnitt, ring * 2]), np.vstack([normal, richtung])
+                        gelenk = np.vstack([gelenk, np.tile(np.array([wade, 0, 0, 0], np.uint8), (len(wk), 1))])
+                        w = np.vstack([w, np.tile([1.0, 0, 0, 0], (len(wk), 1))])
+                        farbe, teil = np.append(farbe, np.full(len(wk), 6, np.uint8)), np.append(teil, np.full(len(wk), nummer_von("shoes"), np.uint8))
+                if art == "frau" and nur != "leib" and "hair" in tracht["teile"] and "gesicht" in tracht and tracht["person"] in DUTT and not rolle:
+                    # The bun: a small knot of hair at the back of the crown.
+                    haar = p[teil == nummer_von("hair")]
+                    m = np.array([0, haar[:, 1].max() - 0.014, haar[:, 2].min() + 0.012])
+                    reihen, ecken = (6, 10) if stufe == 0 else (4, 7)
+                    k, e = np.meshgrid(np.arange(reihen + 1), np.arange(ecken + 1), indexing="ij")
+                    wk, hk = e.ravel() * 2 * np.pi / ecken, k.ravel() * np.pi / reihen
+                    r = np.column_stack([np.sin(hk) * np.cos(wk), np.cos(hk), np.sin(hk) * np.sin(wk)])
+                    knoten = m + r * [0.027, 0.023, 0.024] * (1 + 0.06 * np.sin(wk * 3 + hk * 4))[:, None]
+                    i = len(p) + (k[:-1, :-1] * (ecken + 1) + e[:-1, :-1]).ravel()
+                    auswahl = np.concatenate([auswahl, np.column_stack([i, i + 1, i + ecken + 1]), np.column_stack([i + 1, i + ecken + 2, i + ecken + 1])])
+                    p, schnitt, normal = np.vstack([p, knoten]), np.vstack([schnitt, knoten * 2]), np.vstack([normal, r])
+                    gelenk = np.vstack([gelenk, np.tile(np.array([6, 0, 0, 0], np.uint8), (len(r), 1))])
+                    w = np.vstack([w, np.tile([1.0, 0, 0, 0], (len(r), 1))])
+                    farbe, teil = np.append(farbe, np.full(len(r), 1, np.uint8)), np.append(teil, np.full(len(r), nummer_von("hair"), np.uint8))
                 ids, index = np.unique(auswahl.ravel(), return_inverse=True)
                 j = gelenk[ids]
                 pos = (w[ids, :, None] * ((p[ids, None] - alt[j]) * mass[j] + self.ort[j])).sum(axis=1)
@@ -320,6 +386,15 @@ class Figur:
                     pos[:, 0] *= 1 + 0.067 * kopf - 0.12 * kinn
                     pos[:, 1] += 0.023 * kinn
                     pos[:, 2] -= 0.16 * np.maximum(z - 0.051, 0) * kopf
+                if tracht.get("weit_hose"):
+                    # The short skirt of a waistcoat rides up with the thigh.
+                    stoff = np.isin(teil[ids], [5, 23]) & (schnitt[ids, 1] < 0.99)
+                    x, y = schnitt[ids[stoff], 0], schnitt[ids[stoff], 1]
+                    anteil = np.clip((0.99 - y) / 0.2, 0, 1) ** 0.7 * 0.92
+                    links = np.clip(0.5 + x / 0.13, 0, 1)
+                    links = links * links * (3 - 2 * links)
+                    j[stoff] = np.column_stack((x * 0 + 1, x * 0 + 21, x * 0 + 25, x * 0)).astype(j.dtype)
+                    w[ids[stoff]] = np.column_stack((1 - anteil, anteil * links, anteil * (1 - links), x * 0))
                 if art == "frau":
                     # The long skirt spans the knees. Transfer most of the thigh
                     # weight to continuous front/back panels near the hem.

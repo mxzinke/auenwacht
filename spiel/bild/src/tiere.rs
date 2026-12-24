@@ -77,7 +77,7 @@ impl Hunger {
 fn am_haus(sorte: Sorte, b: &regeln::Bau, nr: u32, groesse: f32) -> Option<Futter> {
     let vorn = b.art.plan().mass[1] * 0.5;
     let (ding, x, z, weite) = match sorte {
-        Sorte::Schwein => ("futtertrog", 2.96, vorn + 1.26, 0.655),
+        Sorte::Schwein => ("futtertrog", 3.36, vorn + 1.34, 0.655),
         Sorte::Hund => ("napf", if b.art == Art::Bauernhof { -3.34 } else { -1.51 }, vorn + 1.53, 0.367),
         Sorte::Katze => ("fischrest", 1.45, vorn + 1.38, 0.168),
         Sorte::Ochse => return Some(Futter { stand: b.welt([-0.53, -0.21]), blick: b.dreh + std::f32::consts::PI + 0.355, ding: None }),
@@ -177,6 +177,8 @@ pub struct Tiere {
     herde: Vec<Tier>,
     /// Oxen in front of a cart, by who leads them.
     zug: HashMap<u32, Tier>,
+    /// Where the last ox was unhitched.
+    heimkehr: Option<(Ort, f32)>,
     los: u64,
     gezaehlt: usize,
     takt: f32,
@@ -272,7 +274,7 @@ impl Tiere {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Tiere");
         eltern.add_child(&wurzel);
-        Self { wolle: vec![], wurzel, vorlagen: vorlagen(), herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
+        Self { heimkehr: None, wolle: vec![], wurzel, vorlagen: vorlagen(), herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
     }
     fn z(&mut self) -> f32 {
         self.los ^= self.los << 13;
@@ -310,6 +312,29 @@ impl Tiere {
             nr,
         })
     }
+    /// Turns on its feet towards somebody; true as long as that takes.
+    fn wendet(&mut self, t: &mut Tier, ort: Ort, dt: f32) -> bool {
+        let w = (ort[0] - t.ort[0]).atan2(ort[1] - t.ort[1]);
+        let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+        if dreh.abs() < 0.35 {
+            return false;
+        }
+        t.blick += dreh.clamp(-3.2 * dt, 3.2 * dt);
+        t.noch = 0.;
+        self.stelle(t, "stehen");
+        true
+    }
+    /// For recorded games: everybody gets hungry now, and where one of a kind is, best while it eats.
+    pub fn hungrig(&mut self) {
+        for t in &mut self.herde {
+            (t.hunger.wert, t.hunger.pause) = (1., 0.);
+        }
+    }
+    pub fn finde(&self, sorte: &str, nach: Ort) -> Option<(Ort, f32)> {
+        let frisst = |t: &Tier| matches!(t.clip, "fressen" | "picken" | "grasen");
+        let v = self.herde.iter().filter(|t| t.sorte.name() == sorte);
+        v.min_by(|a, b| (abstand(a.ort, nach) + !frisst(a) as u8 as f32 * 500.).total_cmp(&(abstand(b.ort, nach) + !frisst(b) as u8 as f32 * 500.))).map(|t| (t.ort, t.blick))
+    }
     /// Who is missing comes out of the house, who has no house any more goes.
     fn zaehle(&mut self, welt: &Welt) {
         let v = soll(welt);
@@ -336,8 +361,14 @@ impl Tiere {
                 let p = b.tuer();
                 [p[0] + self.z() * 2. - 1., p[1] + self.z() * 2. - 1.]
             };
-            let p = if s == Sorte::Ochse { b.welt([0., 4.8]) } else { p };
+            // The ox unhitched at the stable is the same one that then stands there.
+            let zurueck = self.heimkehr.filter(|h| s == Sorte::Ochse && abstand(h.0, b.ort) < 14.);
+            let p = if s == Sorte::Ochse { zurueck.map_or(b.welt([0., 4.8]), |h| h.0) } else { p };
             if let Some(mut t) = self.tier(s, heim, n, p) {
+                if let Some((_, blick)) = zurueck {
+                    t.blick = blick;
+                    self.heimkehr = None;
+                }
                 if let Some((name, ort)) = am_haus(s, b, n, t.groesse).and_then(|f| f.ding) {
                     if let Some(mesh) = crate::haeuser::geraet(name) {
                         let mut ding = MeshInstance3D::new_alloc();
@@ -649,7 +680,9 @@ impl Tiere {
                         t.ziel = Some([l.0[0] + (t.ort[0] - l.0[0]) * r, l.0[1] + (t.ort[1] - l.0[1]) * r]);
                         t.eilig = true;
                     } else {
-                        t.blick = (l.0[0] - t.ort[0]).atan2(l.0[1] - t.ort[1]);
+                        if self.wendet(t, l.0, dt) {
+                            return;
+                        }
                         self.stelle(t, "bellen");
                         t.noch = 3.7;
                         schlaege.push(Schlag { was: "hund", ort: Vector3::new(t.ort[0], 0.5, t.ort[1]), blick: 0. });
@@ -680,7 +713,9 @@ impl Tiere {
                         t.noch = 0.2;
                     }
                     Some(l) => {
-                        t.blick = (l.0[0] - t.ort[0]).atan2(l.0[1] - t.ort[1]);
+                        if self.wendet(t, l.0, dt) {
+                            return;
+                        }
                         self.stelle(t, if z < 0.5 { "sitzen" } else { "stehen" });
                         t.noch = rast(1., 2.5);
                     }
@@ -790,15 +825,20 @@ impl Tiere {
         self.zug.retain(|id, t| {
             let da = welt.wer(*id).is_some_and(|m| m.fuhre == Fuhre::Ochse);
             if !da {
+                self.heimkehr = Some((t.ort, t.blick));
+                self.takt = 0.;
                 t.knoten.clone().queue_free();
             }
             da
         });
         for m in welt.leute.iter().filter(|m| m.fuhre == Fuhre::Ochse) {
             if !self.zug.contains_key(&m.id) {
-                let ort = [m.ort[0] - 1.6 * m.blick.sin(), m.ort[1] - 1.6 * m.blick.cos()];
+                // Out of the stable comes the one that stood there.
+                let da = self.herde.iter().find(|t| t.sorte == Sorte::Ochse && abstand(t.ort, m.ort) < 8.).map(|t| (t.ort, t.blick));
+                let (ort, blick) = da.unwrap_or(([m.ort[0] - 1.6 * m.blick.sin(), m.ort[1] - 1.6 * m.blick.cos()], m.blick));
                 let Some(mut t) = self.tier(Sorte::Ochse, 0, 0, ort) else { continue };
-                t.blick = m.blick;
+                t.blick = blick;
+                self.takt = 0.;
                 // The yoke lies on the neck and nods with it.
                 if let (Some(k), Some(joch)) = (t.knoten.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next(), crate::haeuser::geraet("joch")) {
                     let mut h = BoneAttachment3D::new_alloc();
@@ -818,8 +858,9 @@ impl Tiere {
             let d = [m.ort[0] - t.ort[0], m.ort[1] - t.ort[1]];
             let l = d[0].hypot(d[1]).max(0.01);
             let vorher = t.ort;
-            if l > 1.75 {
-                let k = (l - 1.75) / l;
+            if l > 1.75 && !m.wagen_steht() {
+                // It catches up at a brisk walk; only out of sight it may be far behind.
+                let k = if l > 9. { l - 1.75 } else { (l - 1.75).min(2.6 * dt * tempo) } / l;
                 t.ort = [t.ort[0] + d[0] * k, t.ort[1] + d[1] * k];
                 let w = d[0].atan2(d[1]);
                 let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;

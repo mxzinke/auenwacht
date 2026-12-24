@@ -12,13 +12,16 @@ mod messung;
 mod rat;
 mod spur;
 mod spuren;
+mod strecke;
 mod tafel;
 mod texte;
 mod tiere;
 mod ton;
+mod wehr;
 mod wirkung;
 mod zeichen;
 mod zettel;
+mod zug;
 
 use godot::classes::notify::Node3DNotification;
 use godot::classes::viewport::{Msaa, ScreenSpaceAa};
@@ -40,6 +43,8 @@ unsafe impl ExtensionLibrary for Erweiterung {}
 
 const GRUEN: Color = Color::from_rgba(0.62, 0.95, 0.42, 0.85);
 const ROT: Color = Color::from_rgba(0.95, 0.32, 0.2, 0.85);
+/// Gold vanishes on sand.
+const BERNSTEIN: Color = Color::from_rgba(1., 0.5, 0.03, 0.95);
 const GOLD: Color = Color::from_rgba(1., 0.8, 0.36, 0.9);
 
 struct Teile {
@@ -50,6 +55,7 @@ struct Teile {
     hoefe: hof::Hoefe,
     aufbau: aufbau::Aufbauten,
     wirkung: wirkung::Wirkung,
+    belagerung: wehr::Belagerung,
     kamera: kamera::Kamera,
     tafel: Tafel,
     ton: ton::Ton,
@@ -80,6 +86,7 @@ struct Spiel {
     messung: Option<messung::Messung>,
     /// What the last flight of measurement found.
     gemessen: String,
+    zaehlt: Option<(String, Vec<f32>)>,
     /// Seconds since the mouse last did anything.
     still: f32,
     hoechstens: i32,
@@ -92,6 +99,14 @@ struct Spiel {
     gedrueckt: Option<Ort>,
     dreh: Option<f32>,
     linie: Vec<Ort>,
+    /// The road one is thinking about, and the line of a hand just drawing.
+    strecke: Option<strecke::Strecke>,
+    pinsel: Vec<Ort>,
+    netz: (u32, regeln::strasse::Wegenetz),
+    /// The way from the first click to the mouse, looked up again only when the mouse has moved.
+    trasse: (Ort, Vec<Ort>),
+    /// The wall that is being drawn.
+    entwurf: zug::Entwurf,
     /// Where the last order pointed, and when.
     ziel: Option<(Ort, f32)>,
     plaetze: Vec<(Ort, f32)>,
@@ -130,6 +145,8 @@ struct Spiel {
     rechts: bool,
     /// What the steward is asking for right now.
     auftrag: Option<Art>,
+    /// Whom the last recorded close-up showed.
+    nah: Option<u32>,
 }
 struct Bild {
     aus: String,
@@ -195,7 +212,7 @@ fn blickrichtung(welt: &Welt, ort: Ort) -> f32 {
         for r in 0..6 {
             let r = 5. + r as f32 * 2.;
             let p = [ort[0] + r * w.sin(), ort[1] + r * w.cos()];
-            if regeln::Land::feld(p).is_some_and(|f| welt.land.pfad[f] > 0.35 || welt.land.belag[f]) && r < gut.1 {
+            if regeln::Land::feld(p).is_some_and(|f| welt.land.pfad[f] > 0.35 || welt.land.belag[f] > 0) && r < gut.1 {
                 gut = (w, r);
             }
         }
@@ -246,6 +263,7 @@ impl INode3D for Spiel {
             kette: None,
             messung: None,
             gemessen: String::new(),
+            zaehlt: None,
             saat: Time::singleton().get_unix_time_from_system() as u64 / 3 * 3,
             still: 0.,
             hoechstens: 0,
@@ -258,6 +276,11 @@ impl INode3D for Spiel {
             gedrueckt: None,
             dreh: None,
             linie: vec![],
+            strecke: None,
+            pinsel: vec![],
+            netz: Default::default(),
+            trasse: Default::default(),
+            entwurf: Default::default(),
             ziel: None,
             plaetze: vec![],
             plaetze_fuer: (None, 0),
@@ -284,6 +307,7 @@ impl INode3D for Spiel {
             links: false,
             rechts: false,
             auftrag: None,
+            nah: None,
         }
     }
     fn ready(&mut self) {
@@ -481,6 +505,7 @@ impl INode3D for Spiel {
         let abend = ((auf + 0.6 - h).max(h - ab + 0.9) / 0.9).clamp(0., 1.);
         t.haeuser.zeige(&self.welt, abend, tempo, dt);
         t.haeuser.daecher(&mut self.welt);
+        t.leute.nass = t.natur.wetter().regen > 0.3;
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut);
         t.leute.umreisse(if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
         t.tiere.zeige(&self.welt, t.kamera.knoten.get_position(), tempo, dt, &mut t.leute.schlaege);
@@ -496,8 +521,15 @@ impl INode3D for Spiel {
         t.wirkung.umfeld(&self.welt, &t.leute, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
         t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
         t.aufbau.zeige(&self.welt, &t.haeuser, abend, tempo, dt);
+        t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger());
         let regen = t.natur.wetter().regen;
         t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, regen, dt);
+        if !matches!(self.wahl, Wahl::Platz(_)) && self.pinsel.is_empty() {
+            self.strecke = None;
+        }
+        if let Some(s) = &mut self.strecke {
+            s.frisch(&self.welt, self.uhr);
+        }
         self.zeichne(&mut t);
         let stand = tafel::Stand2 {
             wahl: self.wahl,
@@ -526,7 +558,7 @@ impl INode3D for Spiel {
             Wahl::Platz(o) => Some(t.kamera.knoten.unproject_position(Vector3::new(o[0], self.welt.land.y(o), o[1]))),
             _ => None,
         };
-        t.tafel.platzmenue(&self.welt, self.wahl, wo);
+        t.tafel.platzmenue(&self.welt, self.wahl, self.strecke.as_ref().map(|s| &s.angebot), wo);
         self.schweben(&mut t);
         self.mahnen(&mut t, dt);
         self.zeigen(&mut t);
@@ -538,6 +570,18 @@ impl INode3D for Spiel {
         if !titel && self.welt.tag() != self.sicherung && self.bilder.is_none() && self.messung.is_none() {
             self.sicherung = self.welt.tag();
             self.speichern(0);
+        }
+        let sicht = self.base().get_viewport().filter(|_| self.zaehlt.is_some());
+        if let (Some((name, v)), Some(sicht)) = (&mut self.zaehlt, sicht) {
+            let (mut rs, rid) = (RenderingServer::singleton(), sicht.get_viewport_rid());
+            rs.viewport_set_measure_render_time(rid, true);
+            v.push(rs.viewport_get_measured_render_time_gpu(rid) as f32);
+            if v.len() >= 30 {
+                let mut w = v.split_off(8);
+                w.sort_by(f32::total_cmp);
+                godot_print!("ZEIT {name}: {:.1} ms", w[w.len() / 2]);
+                self.zaehlt = None;
+            }
         }
         if let Some(start) = start {
             let cpu = start.elapsed().as_secs_f64() * 1000.;
@@ -628,6 +672,7 @@ impl Spiel {
             hoefe: hof::Hoefe::neu(&mut b),
             aufbau: aufbau::Aufbauten::neu(&mut b),
             wirkung,
+            belagerung: wehr::Belagerung::neu(&mut b),
             kamera,
             tafel,
             ton,
@@ -737,9 +782,13 @@ impl Spiel {
                 return;
             }
         }
+        if self.modus == Modus::Zug && self.entwurf.zurueck() {
+            return self.klick("swipe");
+        }
         self.klick("swipe");
         (self.modus, self.wahl) = (Modus::Schau, Wahl::Nichts);
         self.linie.clear();
+        self.pinsel.clear();
         self.dreh = None;
         if let Some(t) = &mut self.teile {
             t.tafel.sofort();
@@ -803,22 +852,66 @@ impl Spiel {
                     self.blatt = None;
                     self.dreh = None;
                     self.linie.clear();
+                    self.entwurf = if m == Modus::Zug { zug::Entwurf::neu(&self.welt) } else { Default::default() };
                     if !matches!(m, Modus::Revier(_) | Modus::Versetzen(_) | Modus::Posten(_)) {
                         self.wahl = Wahl::Nichts;
                     }
                 }
                 // The trail is already there, it only wants stones.
-                Wunsch::BauHier(Art::Weg, o) if self.welt.land.trampelspur(o, 14.).len() > 2 => {
-                    let punkte = self.welt.land.trampelspur(o, 14.);
-                    self.wahl = Wahl::Nichts;
-                    match self.welt.befehl(Befehl::Reihe { art: Art::Weg, punkte }) {
-                        Ok(()) | Err(regeln::bauen::Nein::Luecke) => laut = "logs",
-                        Err(n) => {
-                            self.rufe(texte::nein(n));
-                            laut = "clunk";
-                        }
+                Wunsch::BauHier(Art::Weg, o) => {
+                    self.blatt = None;
+                    let ziele: Vec<Ort> = self.welt.hauptstrasse().iter().flatten().copied().collect();
+                    if self.pfad_bei(o, 6.) {
+                        self.zeig_strecke(o);
+                    } else if let Some(z) = self.welt.trasse(o, &ziele) {
+                        self.strecke = Some(strecke::Strecke::neu(&self.welt, vec![z], false));
+                        self.zeig_strecke(o);
+                    } else {
+                        (self.modus, self.wahl) = (Modus::Reihe(Art::Weg), Wahl::Nichts);
+                        self.linie = vec![o];
                     }
                 }
+                Wunsch::Hauptstrasse => {
+                    self.blatt = None;
+                    let zuege = self.welt.hauptstrasse().to_vec();
+                    let punkte: Vec<Ort> = zuege.iter().flatten().copied().collect();
+                    if !punkte.is_empty() {
+                        let mitte = [0, 1].map(|k| punkte.iter().map(|p| p[k]).sum::<f32>() / punkte.len() as f32);
+                        let o = punkte.iter().copied().min_by(|a, b| abstand(*a, mitte).total_cmp(&abstand(*b, mitte))).unwrap();
+                        self.strecke = Some(strecke::Strecke::neu(&self.welt, zuege, true));
+                        self.zeig_strecke(o);
+                    }
+                }
+                Wunsch::Strasse(d) => laut = self.lege_strasse(Some(d)),
+                Wunsch::Rueckbau => {
+                    let mut gut = false;
+                    for z in self.strecke.take().map_or(vec![], |s| s.zuege) {
+                        gut |= self.welt.befehl(Befehl::Rueckbau(z)).is_ok();
+                    }
+                    self.wahl = Wahl::Nichts;
+                    laut = if gut { "stone" } else { "clunk" };
+                }
+                Wunsch::BauHier(Art::Mauer, o) => {
+                    (self.modus, self.wahl) = (Modus::Zug, Wahl::Nichts);
+                    self.entwurf = zug::Entwurf::neu(&self.welt);
+                    self.entwurf.klick(&self.welt, o);
+                }
+                Wunsch::RingVorschlag => {
+                    if self.entwurf.schlage_vor() {
+                        laut = "leaf";
+                        self.blick_auf_ring();
+                    } else {
+                        laut = "clunk";
+                    }
+                }
+                Wunsch::ZugZurueck => {
+                    laut = "swipe";
+                    if !self.entwurf.zurueck() {
+                        self.modus = Modus::Schau;
+                    }
+                }
+                Wunsch::ZugFertig => laut = self.ziehe_mauer(),
+                Wunsch::MauerWeg => laut = self.mauer_weg(),
                 Wunsch::BauHier(a, o) if a.reihe() => {
                     (self.modus, self.wahl) = (Modus::Reihe(a), Wahl::Nichts);
                     self.linie = vec![o];
@@ -1101,6 +1194,9 @@ impl Spiel {
                 Was::Auftrag(_, 1) => t.ton.klick("cheer", 0.5),
                 Was::Verkauf(..) => t.ton.bei("coins", p, 0.6),
                 Was::Tot(..) => t.ton.klick("bell", 0.6),
+                Was::Ring(_) => t.ton.klick("cheer", 0.6),
+                Was::Bruch(_) => t.ton.bei("baum", p, 1.),
+                Was::Abgezogen(_) => t.ton.klick("hurray", 0.5),
                 Was::Erwischt(..) => t.ton.bei("alarmdog", p, 1.),
                 _ => {}
             }
@@ -1115,7 +1211,7 @@ impl Spiel {
                 Art::Weide if b.fortschritt >= 1. => Belag::Weide,
                 Art::Marktplatz => Belag::Markt,
                 Art::Steinbruch | Art::Stollen => Belag::Bruch,
-                Art::Fischer | Art::Mauer | Art::Weg => continue,
+                Art::Fischer | Art::Tor | Art::Weg | Art::Mauer | Art::Eckturm => continue,
                 _ => Belag::Hof,
             };
             // The castle stands on its own round court.
@@ -1125,6 +1221,14 @@ impl Spiel {
                 let wuchs = [0.35, 0.8, 1., 0.1][self.welt.jahreszeit() as usize];
                 f.push(Flaeche { ort: b.garten([0., 0.]), dreh: b.dreh, mass: [4., 6.4], art: Belag::Beet { wuchs } });
             }
+        }
+        // Along the inside of the wall runs a lane, trodden by the masons and later by the guard.
+        for b in self.welt.bauten.iter() {
+            let Some(w) = &b.wehr else { continue };
+            let (ort, mass) = if b.art == Art::Tor {
+                (b.welt([0., -0.3]), [2.8, 6.4])
+            } else if b.art == Art::Mauer { (b.welt([0., -0.95]), [abstand(w.a, w.b) + 1.2, 2.3]) } else { (b.ort, [3.6, 3.6]) };
+            f.push(Flaeche { ort, dreh: b.dreh, mass, art: Belag::Gasse });
         }
         // Nothing blooms in the well.
         f.push(Flaeche { ort: regeln::hof::PLATZ, dreh: 0.4, mass: [1.7, 1.7], art: Belag::Hof });
@@ -1224,7 +1328,9 @@ impl Spiel {
                 Some(o) if !self.hand(a, o).2 => ("nein", 16., 16.),
                 _ => ("bauen", 6., 11.),
             },
-            Modus::Reihe(_) => ("bauen", 6., 11.),
+            Modus::Zug if self.unter.is_some_and(|u| self.entwurf.greifbar([u.x, u.z])) => ("greifen", 16., 16.),
+            Modus::Reihe(_) | Modus::Zug => ("bauen", 6., 11.),
+            Modus::Schau if self.auf_strecke() => ("bauen", 6., 11.),
             Modus::Abriss => ("axt", 5., 6.),
             Modus::Wache | Modus::Posten(_) => ("schwert", 3., 3.),
             _ => ("hand", 3., 3.),
@@ -1244,6 +1350,12 @@ impl Spiel {
                 });
                 tafel::Hand::Preis(self.preis(a, 1), nein)
             }
+            _ if self.pinsel.len() > 1 => strecke::hand(&self.welt, &self.welt.freihand(&self.pinsel)),
+            Modus::Reihe(Art::Weg) => match self.vorschau() {
+                Some(z) => strecke::hand(&self.welt, &z),
+                None => tafel::Hand::Leer,
+            },
+            Modus::Schau if self.auf_strecke() && self.treffer(t) == Wahl::Platz(self.unter.map_or([0.; 2], |u| [u.x, u.z])) => self.strecke.as_ref().map_or(tafel::Hand::Leer, |s| s.angebot.hand()),
             Modus::Reihe(a) => {
                 let (mut n, mut nein) = (1, None);
                 if let (Some(&l), Some(u)) = (self.linie.last(), self.unter) {
@@ -1257,6 +1369,10 @@ impl Spiel {
                 }
                 tafel::Hand::Preis(self.preis(a, n), nein)
             }
+            Modus::Zug if !self.entwurf.bereit || self.entwurf.greift.is_some() || self.entwurf.zug.as_ref().is_some_and(|z| z.nein.is_some()) => {
+                let s = self.entwurf.stand(&self.welt);
+                if s.meter > 0 { tafel::Hand::Zug(s) } else { tafel::Hand::Leer }
+            }
             Modus::Versetzen(m) => tafel::Hand::Kopf(m),
             Modus::Abriss => match self.treffer(t) {
                 Wahl::Bau(id) if self.welt.bau(id).is_some_and(|b| b.art != Art::Burg) => tafel::Hand::Abriss(id, self.frage.is_some_and(|f| f.0 == id)),
@@ -1265,6 +1381,8 @@ impl Spiel {
             _ => tafel::Hand::Leer,
         };
         t.tafel.halte(&self.welt, &hand, self.maus);
+        let leiste = (self.modus == Modus::Zug && self.blatt.is_none()).then(|| self.entwurf.stand(&self.welt));
+        t.tafel.zugleiste(leiste.as_ref());
         if name == self.zeiger {
             return;
         }
@@ -1282,7 +1400,8 @@ impl Spiel {
         if n == 0 {
             return vec![];
         }
-        a.plan().preis.iter().map(|&(w, k)| (w as u8, k * n, self.welt.bestand(w) < (k * n) as u32)).collect()
+        let preis = regeln::ring::kosten(a, self.welt.neue_stufe()).map_or(a.plan().preis, |k| k.0);
+        preis.iter().map(|&(w, k)| (w as u8, k * n, self.welt.bestand(w) < (k * n) as u32)).collect()
     }
     fn eingabe(&mut self, e: Gd<InputEvent>) {
         // A click belongs to where it went down; letting go over the world does not count.
@@ -1311,7 +1430,7 @@ impl Spiel {
         if self.bilder.is_some() || self.blatt.is_some_and(|b| b == Blatt::Titel || b.vorn()) {
             return;
         }
-        let malt = matches!(self.modus, Modus::Bau(_) | Modus::Reihe(_) | Modus::Revier(_)) && self.gedrueckt.is_some();
+        let malt = matches!(self.modus, Modus::Bau(_) | Modus::Reihe(_) | Modus::Revier(_)) && self.gedrueckt.is_some() || !self.pinsel.is_empty() || self.entwurf.greift.is_some();
         let unter = self.unter;
         let Some(t) = &mut self.teile else { return };
         t.kamera.ereignis(&e, unter, malt);
@@ -1323,6 +1442,11 @@ impl Spiel {
                     self.dreh = Some((u.x - p[0]).atan2(u.z - p[1]));
                 }
             }
+            if let (Some(l), Some(u)) = (self.pinsel.last(), unter) {
+                if abstand(*l, [u.x, u.z]) > 0.8 {
+                    self.pinsel.push([u.x, u.z]);
+                }
+            }
             return;
         }
         let Ok(b) = e.try_cast::<InputEventMouseButton>() else { return };
@@ -1332,7 +1456,14 @@ impl Spiel {
                 if matches!(self.modus, Modus::Bau(_) | Modus::Reihe(_) | Modus::Revier(_)) {
                     self.gedrueckt = ort;
                 }
-                if let (Modus::Reihe(_), Some(o)) = (self.modus, ort) {
+                if let (Modus::Zug, Some(o)) = (self.modus, ort) {
+                    self.entwurf.fasse(o);
+                }
+                let strasse = self.modus == Modus::Reihe(Art::Weg) || self.modus == Modus::Schau && self.auf_strecke();
+                if let Some(o) = ort.filter(|_| strasse) {
+                    self.pinsel = vec![o];
+                }
+                if let (Modus::Reihe(_), Some(o)) = (self.modus, ort.filter(|_| !strasse)) {
                     if self.linie.is_empty() {
                         self.linie.push(o);
                     }
@@ -1413,7 +1544,27 @@ impl Spiel {
     }
     /// The button came up over the world.
     fn los(&mut self, gedrueckt: Option<Ort>, ort: Option<Ort>, zieht: bool) {
+        let gemalt = std::mem::take(&mut self.pinsel);
+        // A line drawn by hand: a new road, or the glowing one goes on.
+        if regeln::strasse::laenge(&gemalt) > 3. {
+            match (&mut self.strecke, self.modus) {
+                (Some(s), Modus::Schau) => s.weiter(&self.welt, &gemalt),
+                _ => self.strecke = Some(strecke::Strecke::neu(&self.welt, vec![self.welt.freihand(&gemalt)], false)),
+            }
+            self.zeig_strecke(gemalt[gemalt.len() - 1]);
+            return self.klick("tap");
+        }
         match self.modus {
+            Modus::Reihe(Art::Weg) => {
+                let Some(o) = ort else { return };
+                if let Some(z) = self.vorschau() {
+                    self.strecke = Some(strecke::Strecke::neu(&self.welt, vec![z], false));
+                    self.zeig_strecke(o);
+                } else {
+                    self.linie = vec![o];
+                }
+                self.klick("tap");
+            }
             Modus::Bau(art) => {
                 let Some(p) = gedrueckt else { return };
                 let (o, d, gut) = self.hand(art, p);
@@ -1453,7 +1604,13 @@ impl Spiel {
                     }
                 }
             }
+            Modus::Zug if self.entwurf.lass_los() => self.klick("stone"),
             _ if zieht => {}
+            Modus::Zug => {
+                let Some(o) = ort else { return };
+                let laut = if self.entwurf.klick(&self.welt, o) { "stone" } else { "clunk" };
+                self.klick(laut);
+            }
             Modus::Posten(id) => {
                 if let Some(o) = ort {
                     self.stelle_auf(id, o);
@@ -1472,6 +1629,20 @@ impl Spiel {
                 let Some(t) = self.teile.take() else { return };
                 let wahl = self.treffer(&t);
                 self.teile = Some(t);
+                if let (Modus::Schau, Wahl::Platz(o)) = (modus, wahl) {
+                    if self.auf_strecke() {
+                        let laut = self.lege_strasse(None);
+                        return self.klick(laut);
+                    }
+                    if self.welt.erlaubt(Art::Weg) && self.pfad_bei(o, 1.7) {
+                        self.zeig_strecke(o);
+                        return self.klick("tap");
+                    }
+                    if self.strecke.take().is_some() {
+                        self.wahl = Wahl::Nichts;
+                        return self.klick("tap");
+                    }
+                }
                 match (modus, wahl) {
                     (Modus::Abriss, Wahl::Bau(id)) => {
                         let laut = self.abreissen(id);
@@ -1512,6 +1683,107 @@ impl Spiel {
             }
         }
     }
+    /// Is the mouse on the road that glows?
+    fn auf_strecke(&self) -> bool {
+        self.strecke.as_ref().zip(self.unter).is_some_and(|(s, u)| s.weit([u.x, u.z]) < 2.)
+    }
+    fn netz(&mut self) -> &regeln::strasse::Wegenetz {
+        if self.netz.0 != self.welt.land.stand + 1 {
+            self.netz = (self.welt.land.stand + 1, self.welt.wegenetz());
+        }
+        &self.netz.1
+    }
+    /// Picks the stretch of trail or road that runs past here.
+    fn pfad_bei(&mut self, o: Ort, weit: f32) -> bool {
+        self.netz();
+        let z = self.welt.wegstueck(&self.netz.1, o).filter(|z| regeln::strasse::naechster(z, o).0 < weit);
+        let da = z.is_some();
+        if let Some(z) = z {
+            self.strecke = Some(strecke::Strecke::neu(&self.welt, vec![z], false));
+        }
+        da
+    }
+    fn zeig_strecke(&mut self, o: Ort) {
+        (self.modus, self.wahl) = (Modus::Schau, Wahl::Platz(o));
+        self.linie.clear();
+        self.zeig_hin(self.wahl);
+    }
+    /// With the road tool in hand: the way from the first click to here, or the trail under the mouse.
+    fn vorschau(&mut self) -> Option<Vec<Ort>> {
+        let u = self.unter.map(|u| [u.x, u.z])?;
+        match self.linie.first() {
+            Some(&l) => {
+                if abstand(self.trasse.0, u) > 0.7 || self.trasse.1.is_empty() {
+                    self.trasse = (u, self.welt.trasse(l, &[u]).unwrap_or_default());
+                }
+                Some(self.trasse.1.clone()).filter(|z| regeln::strasse::laenge(z) > 1.5)
+            }
+            None => {
+                self.trasse.1.clear();
+                self.netz();
+                self.welt.wegstueck(&self.netz.1, u).filter(|z| regeln::strasse::naechster(z, u).0 < 1.7)
+            }
+        }
+    }
+    /// The glowing stretch is staked out. Returns the sound.
+    fn lege_strasse(&mut self, decke: Option<regeln::Decke>) -> &'static str {
+        let Some(s) = self.strecke.take() else { return "clunk" };
+        self.wahl = Wahl::Nichts;
+        let decke = decke.or(s.angebot.erste().map(|p| p.decke)).unwrap_or_default();
+        match self.welt.befehl(Befehl::Strasse { zuege: s.zuege, decke }) {
+            Ok(()) | Err(regeln::bauen::Nein::Luecke) => "logs",
+            Err(n) => {
+                self.rufe(texte::nein(n));
+                "clunk"
+            }
+        }
+    }
+    /// The drawn line becomes a row of sites.
+    fn ziehe_mauer(&mut self) -> &'static str {
+        let e = &mut self.entwurf;
+        if e.punkte.len() < 2 {
+            return "clunk";
+        }
+        match self.welt.befehl(Befehl::Zug { punkte: e.punkte.clone(), zu: e.zu }) {
+            Err(n) if n != regeln::bauen::Nein::Luecke => {
+                self.rufe(texte::nein(n));
+                return "clunk";
+            }
+            Err(n) => self.rufe(texte::nein(n)),
+            Ok(()) => {}
+        }
+        (self.modus, self.entwurf) = (Modus::Schau, Default::default());
+        "logs"
+    }
+    /// All of it comes into the picture, seen from where one stands.
+    fn blick_auf_ring(&mut self) {
+        let p = &self.entwurf.punkte;
+        let n = p.len().max(1) as f32;
+        let m = p.iter().fold([0f32; 2], |s, p| [s[0] + p[0] / n, s[1] + p[1] / n]);
+        let weit = p.iter().map(|p| abstand(*p, m)).fold(0f32, f32::max);
+        if let Some(t) = &mut self.teile {
+            t.kamera.springe(m[0], m[1]);
+            t.kamera.soll.weit = t.kamera.soll.weit.max(weit * 1.7).min(130.);
+            t.kamera.soll.neig = t.kamera.soll.neig.max(0.85);
+        }
+    }
+    /// What is only staked out goes at once; a wall that stands wants a second click.
+    fn mauer_weg(&mut self) -> &'static str {
+        let id = match self.wahl {
+            Wahl::Bau(id) => id,
+            _ => return "clunk",
+        };
+        let gefragt = self.frage.take().is_some_and(|f| f.0 == id);
+        let baut = self.welt.bauten.iter().any(|b| b.wehr.as_ref().is_some_and(|w| w.steht.is_none()) && b.fortschritt < 1. && !b.abriss);
+        if !baut && !gefragt {
+            self.frage = Some((id, self.uhr));
+            self.sagt("Die ganze Mauer? Mitsamt den Türmen? Dann klick noch mal. Ich schau so lang weg.".into(), 9.);
+            return "stone";
+        }
+        let _ = self.welt.befehl(Befehl::MauerWeg);
+        self.wahl = Wahl::Nichts;
+        "groan"
+    }
     /// What is lived in or full wants a second click on the same house. Returns the sound.
     fn abreissen(&mut self, id: u32) -> &'static str {
         let gefragt = self.frage.take().is_some_and(|f| f.0 == id);
@@ -1543,6 +1815,12 @@ impl Spiel {
         if let Some(d) = self.dreh {
             return (o, d, self.welt.pruefe(art, o, d).is_ok());
         }
+        if art == Art::Tor {
+            return match self.welt.tor_moeglich(o) {
+                Some((_, a, b, d, _)) => ([(a[0] + b[0]) / 2., (a[1] + b[1]) / 2.], d, true),
+                None => (o, 0., false),
+            };
+        }
         let nah = self.plaetze.iter().min_by(|a, b| abstand(a.0, o).total_cmp(&abstand(b.0, o)));
         if let Some(&(p, d)) = nah.filter(|p| abstand(p.0, o) < 7.) {
             return (p, d, true);
@@ -1552,7 +1830,19 @@ impl Spiel {
     fn zeichne(&mut self, t: &mut Teile) {
         let puls = 0.75 + 0.25 * (self.uhr * 3.4).sin();
         let hell = |c: Color| Color::from_rgba(c.r, c.g, c.b, c.a * puls);
+        let gemalt = match self.modus {
+            _ if self.pinsel.len() > 1 => Some(self.welt.freihand(&self.pinsel)),
+            Modus::Reihe(Art::Weg) => self.vorschau(),
+            _ => None,
+        };
         let welt = &self.welt;
+        let breit = welt.beste_decke().breite();
+        if let Some(s) = &self.strecke {
+            strecke::leuchte(&mut t.zeichen, welt, &s.zuege, breit, hell(BERNSTEIN), ROT);
+        }
+        if let Some(z) = gemalt {
+            strecke::leuchte(&mut t.zeichen, welt, &[z], breit, GRUEN, ROT);
+        }
         let unter = self.unter.map(|u| [u.x, u.z]);
         if let Some((o, k)) = self.ziel.map(|(o, t)| (o, 1. - (self.uhr - t) / 0.8)).filter(|z| z.1 > 0.) {
             t.zeichen.ring(welt, o, 0.5 + 1.1 * k, 0.22, Color::from_rgba(1., 0.86, 0.45, k));
@@ -1586,7 +1876,7 @@ impl Spiel {
                 }
             }
             Modus::Reihe(a) => {
-                if let Some(o) = unter {
+                if let Some(o) = unter.filter(|_| self.pinsel.len() < 2 && (a != Art::Weg || self.linie.is_empty())) {
                     match self.linie.last() {
                         Some(&l) => {
                             for (p, d) in welt.reihe(a, &[l, o]) {
@@ -1596,6 +1886,15 @@ impl Spiel {
                         None => t.zeichen.ring(welt, o, 0.8, 0.2, GRUEN),
                     }
                 }
+            }
+            Modus::Zug => {
+                let frei = self.base().get_viewport().is_some_and(|v| v.gui_get_hovered_control().is_none());
+                let maus = unter.filter(|_| frei);
+                if let Some(o) = maus {
+                    self.entwurf.ziehe(&self.welt, o);
+                }
+                self.entwurf.rechne(&self.welt, maus);
+                self.entwurf.zeichne(&self.welt, &mut t.zeichen, maus, self.uhr);
             }
             Modus::Revier(_) => {
                 if let Some(o) = unter {
@@ -1623,8 +1922,15 @@ impl Spiel {
             _ => {}
         }
         // A staked road is nothing but stakes: until the stones lie, a quiet line says it is coming.
-        for b in welt.bauten.iter().filter(|b| b.art == Art::Weg && b.fortschritt < 0.2) {
-            t.zeichen.viereck(welt, b.ort, b.dreh, b.art.plan().mass, Color::from_rgba(1., 0.92, 0.7, 0.45));
+        for b in welt.bauten.iter().filter(|b| b.art == Art::Weg && !b.abriss && b.fortschritt < 1.) {
+            let l = regeln::strasse::laenge(&b.zug);
+            let rest = regeln::strasse::teil(&b.zug, (l * b.fortschritt + 5. * (b.fortschritt > 0.) as u8 as f32).min(l), l);
+            let kante = Color::from_rgba(1., 0.92, 0.7, 0.4);
+            if regeln::strasse::laenge(&rest) > 0.5 {
+                for s in [-0.5, 0.5] {
+                    t.zeichen.neben(welt, &rest, b.decke.breite() * s, 0.10, kante);
+                }
+            }
         }
         t.haeuser.halte(welt, halten);
         if let Some((w, noch)) = self.kette {
@@ -1659,7 +1965,7 @@ impl Spiel {
                     }
                 }
             }
-            Wahl::Platz(o) => t.zeichen.ring(welt, o, 0.9, 0.14, hell(GOLD)),
+            Wahl::Platz(o) if self.strecke.is_none() => t.zeichen.ring(welt, o, 0.9, 0.14, hell(GOLD)),
             Wahl::Ader(i) => t.zeichen.ring(welt, welt.adern[i].ort, 3., 0.25, hell(GOLD)),
             _ => {}
         }
@@ -1782,6 +2088,11 @@ impl Spiel {
             p.y += if m.wer == regeln::leute::Wer::Kind { 1.5 } else { 2. };
             setze(p, zeichen.0, zeichen.1, zeichen.2);
         }
+        if self.modus == Modus::Zug {
+            for o in self.entwurf.tore() {
+                setze(Vector3::new(o[0], self.welt.land.y(o) + 6.2, o[1]), "bau", "tor", 46.);
+            }
+        }
         for a in self.welt.adern.iter().filter(|a| a.menge > 0 && (self.bodenschau || a.auftrag)) {
             let p = Vector3::new(a.ort[0], self.welt.land.y(a.ort) + 1.2, a.ort[1]);
             setze(p, "ware", &tafel::schluessel(a.was.name()), 34.);
@@ -1869,10 +2180,153 @@ impl Spiel {
             self.welt.zeit = (self.welt.zeit / jahr).floor() * jahr + jahr + ziel;
             return;
         }
+        // wert NAME X …: other values of the light, see landschaft::licht.
+        if let ("wert", Some(t)) = (l[0].as_str(), &mut self.teile) {
+            for p in l[1..].chunks(2) {
+                t.natur.stelle(&p[0], p[1].parse().unwrap_or(0.));
+            }
+            return;
+        }
+        // zaehle LABEL: the graphics time of the next thirty pictures. msaa N, teil NODE 0|1 to try what costs what.
+        if l[0] == "zaehle" {
+            self.zaehlt = Some((rest, vec![]));
+            return;
+        }
+        if let ("msaa", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
+            v.set_msaa_3d([Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(1) as usize % 3]);
+            return;
+        }
         // ohne: the picture alone.
         if let ("ohne", Some(t)) = (l[0].as_str(), &mut self.teile) {
             t.tafel.wurzel.set_modulate(Color::from_rgba(1., 1., 1., 0.));
             self.wahl = Wahl::Nichts;
+            return;
+        }
+        // tier KIND DISTANCE TURN TILT: the nearest of its kind, best one that eats. hunger: all of them go and eat.
+        if let ("tier" | "hunger", Some(t)) = (l[0].as_str(), &mut self.teile) {
+            if l[0] == "hunger" {
+                t.tiere.hungrig();
+            } else if let Some((o, blick)) = t.tiere.finde(&l[1], [t.kamera.ist.x, t.kamera.ist.z]) {
+                godot_print!("SPUR {} {o:?}", l[1]);
+                t.kamera.soll = kamera::Blick { x: o[0], z: o[1], dreh: blick + z(3).to_radians(), weit: z(2), neig: z(4) };
+                t.kamera.ist = t.kamera.soll;
+            }
+            return;
+        }
+        // nah WER DISTANCE TURN TILT: WER is erzaehler, zweiter, nochmal, a number, a posture, a cart or a trade.
+        // The turn counts from the face of that person: 0 looks into it.
+        if l[0] == "nah" {
+            let v = self.welt.vorfall.as_ref();
+            let id = match l[1].as_str() {
+                "erzaehler" => v.map(|v| v.mensch).or(self.nah),
+                "zweiter" => v.and_then(|v| v.zweiter),
+                "nochmal" => self.nah,
+                n if n.parse::<u32>().is_ok() => n.parse().ok(),
+                n => {
+                    let passt = |m: &&regeln::leute::Mensch| {
+                        let art = m.arbeit.and_then(|a| self.welt.bau(a)).map_or(String::new(), |b| tafel::schluessel(b.art.name()));
+                        m.drin.is_none() && [format!("{:?}", m.haltung), format!("{:?}", m.fuhre), art].iter().any(|x| x.eq_ignore_ascii_case(n))
+                    };
+                    self.welt.leute.iter().find(passt).map(|m| m.id)
+                }
+            };
+            let m = id.and_then(|i| self.welt.wer(i));
+            godot_print!("SPUR nah {:?}", m.map(|m| (m.id, &m.name, m.ort, m.haltung, m.seit, m.drin, m.plan.front())));
+            if let (Some(m), Some(t)) = (m, &mut self.teile) {
+                if l.len() > 2 {
+                    t.kamera.soll = kamera::Blick { x: 0., z: 0., dreh: m.blick + z(3).to_radians(), weit: z(2), neig: z(4) };
+                }
+                // The side with the fewest walls and trees between; only an open shed around the person may be in the way.
+                let (o, b) = (m.ort, t.kamera.soll);
+                let stoert = |d: f32| {
+                    let punkt = |k: i32| (k as f32 * 0.5, [o[0] + d.sin() * b.neig.cos() * k as f32 * 0.5, o[1] + d.cos() * b.neig.cos() * k as f32 * 0.5]);
+                    let mut wert = 0.;
+                    for (weit, p) in (1..=(b.weit * 2.) as i32).map(punkt) {
+                        let hoch = 1. + b.neig.sin() * weit;
+                        let eigen = self.welt.bauten.iter().any(|h| h.drin(p, 0.4) && h.drin(o, 0.));
+                        let mauer = self.welt.bauten.iter().any(|h| h.art.reihe() && h.drin(p, 0.5) && hoch < 3.2);
+                        if mauer || !eigen && t.haeuser.dach(&self.welt, p) > self.welt.land.y(o) + hoch - 0.5 {
+                            wert += 50.;
+                        }
+                        wert += self.welt.land.baeume.iter().filter(|x| x.gefaellt.is_none() && abstand(x.ort, p) < 1.5).count() as f32;
+                    }
+                    wert
+                };
+                let wege = (0..=18).flat_map(|k| [k as f32 * 0.17, k as f32 * -0.17]);
+                let dreh = wege.map(|w| (stoert(b.dreh + w) + w.abs() * 2., w)).min_by(|a, b| a.0.total_cmp(&b.0)).map_or(0., |w| w.1);
+                t.kamera.unterdach = true;
+                t.kamera.springe(o[0], o[1]);
+                t.kamera.soll.dreh += dreh;
+                t.kamera.ist = t.kamera.soll;
+                self.nah = id;
+            }
+            return;
+        }
+        if l[0] == "tafelweg" {
+            if let Some(t) = &mut self.teile {
+                t.tafel.wurzel.set_visible(false);
+            }
+            return;
+        }
+        // bis WER POSTURE|hand [SECONDS]: time runs unseen until somebody does this. WER can be jemand.
+        if l[0] == "bis" {
+            let mut n = 0;
+            let v = self.welt.vorfall.as_ref();
+            let (erster, zweiter) = (v.map(|v| v.mensch), v.and_then(|v| v.zweiter));
+            while (n as f32) * SCHRITT < if z(3) > 0. { z(3) } else { 400. } {
+                let id = match l[1].as_str() {
+                    "erzaehler" => erster,
+                    "zweiter" => zweiter,
+                    "nochmal" => self.nah,
+                    n => n.parse().ok(),
+                };
+                let tut = |m: &regeln::leute::Mensch| match l[2].as_str() {
+                    "hand" => m.gefasst,
+                    h => format!("{:?}", m.haltung).eq_ignore_ascii_case(h) && m.seit < 0.3 && m.drin.is_none(),
+                };
+                // A stretcher in this stage, seen from the one in front.
+                if l[1] == "trage"
+                    && let Some(h) = self.welt.tragen.iter().filter(|t| format!("{:?}", t.stufe).starts_with(&l[2])).find_map(|t| t.helfer.filter(|_| t.seit > 0.1))
+                {
+                    self.nah = Some(h[0]);
+                    break;
+                }
+                if let Some(m) = self.welt.leute.iter().find(|m| (Some(m.id) == id || l[1] == "jemand") && tut(m)) {
+                    self.nah = Some(m.id);
+                    break;
+                }
+                self.welt.schritt();
+                n += 1;
+            }
+            godot_print!("SPUR bis {} nach {:.1} s", l[2], n as f32 * SCHRITT);
+            return;
+        }
+        // tu WER POSTURE SECONDS [X Z FACE]: somebody poses, where one can see it.
+        if l[0] == "tu" {
+            let h = serde_json::from_value::<regeln::leute::Haltung>(serde_json::Value::String(l[2].clone()));
+            let id = if l[1] == "nochmal" { self.nah } else { l[1].parse().ok() };
+            if let (Ok(h), Some(m)) = (h, self.welt.leute.iter_mut().find(|m| Some(m.id) == id)) {
+                m.plan = [regeln::leute::Tun::Tu(h, z(3), regeln::leute::Wirkung::Nichts)].into();
+                m.pfad.clear();
+                m.drin = None;
+                m.traegt = None;
+                if l.len() > 5 {
+                    (m.ort, m.blick) = ([z(4), z(5)], z(6).to_radians());
+                }
+            }
+            return;
+        }
+        // The answer to a story without its panel.
+        if l[0] == "antwort" {
+            godot_print!("SPUR antwort {:?}", self.welt.befehl(Befehl::Entscheide(z(1) as u8)));
+            return;
+        }
+        // Everybody within reach of the camera, for the record.
+        if l[0] == "wer" {
+            let Some(t) = &self.teile else { return };
+            for m in self.welt.leute.iter().filter(|m| m.drin.is_none() && abstand(m.ort, [t.kamera.ist.x, t.kamera.ist.z]) < z(1).max(5.)) {
+                godot_print!("SPUR wer {} {} {:.2?} {:.2} {:?} {:.1} {:?} {:?}", m.id, m.name, m.ort, m.blick, m.haltung, m.seit, m.traegt, m.plan.front());
+            }
             return;
         }
         let Some(t) = &self.teile else { return };
@@ -1995,6 +2449,11 @@ impl Spiel {
                 }
                 return;
             }
+            // sturm X Z N: robbers at this spot, and nobody but the guards there are.
+            "sturm" => {
+                self.welt.ueberfall([z(1), z(2)], z(3) as u16);
+                return;
+            }
             // Everybody idle becomes a guard, and robbers come to meet them.
             "raub" => {
                 // The nearest open ground, so that no roof hides it.
@@ -2104,6 +2563,16 @@ impl Spiel {
                             let p = self.welt.bauten.iter().rev().find(|b| b.fertig()).map_or([0.; 2], |b| b.tuer());
                             let q = self.welt.bauten[0].tuer();
                             tat = format!("zieht {} {:?}", a.name(), self.welt.befehl(Befehl::Reihe { art: a, punkte: vec![p, q] }));
+                        }
+                        Wunsch::Hauptstrasse => {
+                            let decke = self.welt.beste_decke();
+                            let zuege = self.welt.hauptstrasse().to_vec();
+                            tat = format!("Hauptstraße {decke:?} {:?}", self.welt.befehl(Befehl::Strasse { zuege, decke }));
+                        }
+                        Wunsch::Modus(Modus::Zug) if self.welt.ring_fehlt() => {
+                            if let Some(punkte) = self.welt.ring_vorschlag() {
+                                tat = format!("zieht den Ring {:?}", self.welt.befehl(Befehl::Zug { punkte, zu: true }));
+                            }
                         }
                         Wunsch::Tu(b) => tat = format!("{b:?} {:?}", self.welt.befehl(b.clone())),
                         Wunsch::Wahl(Wahl::Bau(id)) if r.was.1 == "keinehand" => {

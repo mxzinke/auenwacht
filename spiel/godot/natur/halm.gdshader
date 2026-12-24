@@ -4,7 +4,7 @@ render_mode world_vertex_coords,cull_disabled,specular_disabled;
 uniform sampler2D wege : repeat_disable,filter_linear;
 uniform sampler2D grund : repeat_disable,filter_linear;
 uniform sampler2D erze : repeat_disable,filter_linear;
-uniform float reicht=34.;
+uniform float reicht=48.;
 
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
@@ -34,6 +34,7 @@ void vertex(){
     COLOR.rgb*=c*(1.-.42*weg.b)*wolkenschatten(fuss.xz)*(1.-.24*nass)*(1.-.5*hof.a*(1.-hof.g));
 }
 void fragment(){
+    SPECULAR=0.;
     NORMAL=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
     ALBEDO=mond(COLOR.rgb);
     ROUGHNESS=1.;

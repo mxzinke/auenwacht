@@ -10,6 +10,7 @@ pub struct Karte {
     pub kosten: Vec<u8>,
     /// Slope and water never change, so they are looked up once: 255 is closed.
     grund: Vec<u8>,
+    fels: Vec<bool>,
     /// One bit per open direction, including the two corners of a diagonal.
     offen: Vec<u8>,
     /// Share grid routes until the next cost update. The exact endpoints still vary.
@@ -31,6 +32,20 @@ struct Tafel {
     nr: u32,
 }
 thread_local!(static TAFEL: std::cell::RefCell<Tafel> = std::cell::RefCell::default());
+fn fluten(frei: &[bool], a: usize) -> Vec<bool> {
+    let mut da = vec![false; N * N];
+    let mut stapel = vec![a];
+    da[a] = true;
+    while let Some(f) = stapel.pop() {
+        for h in [f.wrapping_sub(1), f + 1, f.wrapping_sub(N), f + N] {
+            if h < N * N && (h / N == f / N || h % N == f % N) && frei[h] && !da[h] {
+                da[h] = true;
+                stapel.push(h);
+            }
+        }
+    }
+    da
+}
 impl Karte {
     pub fn neu(land: &Land, wand: &[bool], alt: Karte) -> Self {
         let mut grund = alt.grund;
@@ -92,15 +107,22 @@ impl Karte {
                 kosten[f] = 0;
             }
         }
+        let mut karte = Self { offen: Self::richtungen(&kosten), kosten, fels: land.fels.clone(), grund, spuren: HashMap::new() };
+        karte.auffrischen(land);
+        karte
+    }
+    fn richtungen(kosten: &[u8]) -> Vec<u8> {
+        let kosten = |k: std::ops::Range<usize>| kosten[k].iter().map(|&k| (k > 0) as u8);
+        let fuelle = |z: &mut [u8; N + 2], k: std::ops::Range<usize>| z[1..=N].iter_mut().zip(kosten(k)).for_each(|(z, k)| *z = k);
         let mut offen = vec![0; N * N];
         // A zero border lets the same loop handle the four edges.
         let mut rand = [[0u8; N + 2]; 3];
         for j in 0..N {
             if j == 0 {
-                rand[1][1..=N].copy_from_slice(&kosten[..N]);
+                fuelle(&mut rand[1], 0..N);
             }
             if j + 1 < N {
-                rand[2][1..=N].copy_from_slice(&kosten[(j + 1) * N..(j + 2) * N]);
+                fuelle(&mut rand[2], (j + 1) * N..(j + 2) * N);
             } else {
                 rand[2].fill(0);
             }
@@ -114,9 +136,42 @@ impl Karte {
             }
             rand.rotate_left(1);
         }
-        let mut karte = Self { kosten, grund, offen, spuren: HashMap::new() };
-        karte.auffrischen(land);
-        karte
+        offen
+    }
+    /// The same map with these fields closed as well.
+    pub(crate) fn ohne(&self, zu: &[bool]) -> Self {
+        let mut kosten = self.kosten.clone();
+        kosten.iter_mut().zip(zu).filter(|x| *x.1).for_each(|x| *x.0 = 0);
+        Self { offen: Self::richtungen(&kosten), kosten, fels: self.fels.clone(), grund: self.grund.clone(), spuren: HashMap::new() }
+    }
+    /// All fields one gets to from here if these are walls, and whether that goal is among them.
+    pub(crate) fn erreicht(&self, wand: &[bool], von: Ort, nach: Ort) -> (Vec<bool>, bool) {
+        let geht = |f: usize| !wand[f] && self.grund.get(f).is_some_and(|&g| g != 255) && !self.fels.get(f).is_some_and(|&x| x);
+        let frei: Vec<bool> = (0..N * N).map(geht).collect();
+        let (Some(a), z) = (self.nah_in(&frei, von), self.nah_in(&frei, nach)) else { return (vec![false; N * N], false) };
+        let da = fluten(&frei, a);
+        let gut = z.is_some_and(|z| da[z]);
+        (da, gut)
+    }
+    /// All fields somebody gets to on this map.
+    pub(crate) fn von_hier(&self, von: Ort) -> Vec<bool> {
+        let frei: Vec<bool> = self.kosten.iter().map(|&k| k > 0).collect();
+        self.nah_in(&frei, von).map_or_else(|| vec![false; N * N], |a| fluten(&frei, a))
+    }
+    /// The nearest of these fields.
+    pub(crate) fn nah_in(&self, frei: &[bool], p: Ort) -> Option<usize> {
+        let mut gut: Option<(f32, usize)> = None;
+        for j in -6..=6 {
+            for i in -6..=6 {
+                if let Some(f) = Land::feld([p[0] + i as f32, p[1] + j as f32]).filter(|&f| frei[f]) {
+                    let d = abstand(Land::ort(f), p);
+                    if gut.is_none_or(|g| d < g.0) {
+                        gut = Some((d, f));
+                    }
+                }
+            }
+        }
+        gut.map(|g| g.1)
     }
     /// Paths and trees affect cost, never connectivity.
     pub(crate) fn auffrischen(&mut self, land: &Land) {
@@ -126,7 +181,7 @@ impl Karte {
             if kosten[f] == 0 {
                 continue;
             }
-            kosten[f] = (14. + grund[f] as f32 * 0.1 - 4. * land.pfad[f] - if land.belag[f] { 3. } else { 0. }).max(6.) as u8;
+            kosten[f] = (15. + grund[f] as f32 * 0.1 - 4. * land.pfad[f] - [0., 1.5, 3.][land.belag[f] as usize] + if land.im_bach(Land::ort(f)) && land.belag[f] == 0 { 9. } else { 0. }) as u8;
         }
         for b in &land.baeume {
             if let (Some(f), true) = (Land::feld(b.ort), b.gefaellt.is_none() && b.wuchs > 0.3) {
@@ -212,7 +267,7 @@ impl Karte {
     fn finde(&self, t: &mut Tafel, start: usize, ziel: usize) -> Option<Spur> {
         let schaetze = |f: usize| {
             let (dx, dy) = ((f % N).abs_diff(ziel % N) as u32, (f / N).abs_diff(ziel / N) as u32);
-            dx.max(dy) * 12 + dx.min(dy) * 5
+            dx.max(dy) * 10 + dx.min(dy) * 4
         };
         // The slate is wiped by counting up, not by writing 65,000 fields.
         if t.feld.is_empty() {

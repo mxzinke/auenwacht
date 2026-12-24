@@ -83,6 +83,8 @@ pub enum Grund {
     Zank,
     Dank,
     Groll,
+    Matsch,
+    Strasse,
 }
 /// Something the picture tells the player about.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -119,6 +121,12 @@ pub enum Was {
     Schuerfer(String, bool),
     Fest,
     Neu(Art),
+    /// The ring is closed, for the first time in this stage.
+    Ring(u8),
+    /// A gate or a piece of palisade gives way.
+    Bruch(Art),
+    /// So many stood before the wall and went home.
+    Abgezogen(u16),
     Verdorben(Ware, u16),
     /// A dealer hands over what was ordered, and what it cost.
     Geliefert(Ware, u16, i32),
@@ -146,6 +154,11 @@ pub struct Grab {
     pub ort: Ort,
     pub name: String,
     pub tag: u32,
+    /// Whose it is, and whether they are still on the way.
+    #[serde(default)]
+    pub wer: u32,
+    #[serde(default)]
+    pub offen: bool,
 }
 /// What was stolen from where, and what made it easy.
 #[derive(Clone, Serialize, Deserialize)]
@@ -186,6 +199,8 @@ pub struct Welt {
     pub banden: Vec<Bande>,
     #[serde(default)]
     pub pfeile: Vec<crate::kampf::Pfeil>,
+    #[serde(default)]
+    pub tragen: Vec<crate::trage::Trage>,
     pub bitten: Vec<Bitte>,
     pub meldungen: VecDeque<Meldung>,
     /// Counts every message ever written, so that the picture finds the new ones.
@@ -227,6 +242,9 @@ pub struct Welt {
     pub(crate) gegengabe: Option<(u32, i32)>,
     /// Hours of feast that are left.
     pub fest: f32,
+    /// Since when the stage stands on the square.
+    #[serde(default)]
+    pub(crate) buehne: Option<f64>,
     pub rang: Rang,
     pub buch: Buch,
     /// The first hours come one thing at a time.
@@ -252,6 +270,20 @@ pub struct Welt {
     /// The site the player wants first.
     pub zuerst: Option<u32>,
     pub(crate) naechste: u32,
+    /// The stage the masons take the whole wall to.
+    #[serde(default)]
+    pub wehrziel: u8,
+    /// Walls came early, after the first bad night.
+    #[serde(default)]
+    pub wehr_frei: bool,
+    /// Counts the changes of old saves.
+    #[serde(default)]
+    pub(crate) fassung: u8,
+    #[serde(skip)]
+    pub ring: crate::ring::Ring,
+    /// Where a wall could go, until the next house changes that.
+    #[serde(skip)]
+    pub(crate) grund: std::sync::OnceLock<Vec<crate::ring::Grund>>,
     #[serde(skip)]
     pub(crate) karte: Karte,
     #[serde(skip, default)]
@@ -262,6 +294,17 @@ pub struct Welt {
     pub(crate) baenke: Option<Vec<(Ort, crate::hof::Stueck)>>,
     #[serde(skip, default)]
     waende_neu: bool,
+    /// What stands on the square only now and then: place, turn, size.
+    #[serde(skip)]
+    pub(crate) gestelle: Vec<(Ort, f32, [f32; 2])>,
+    /// How wet the ground is, 0 to 1.
+    #[serde(skip, default)]
+    pub nass: f32,
+    #[serde(skip, default)]
+    pub(crate) bruecken: Vec<crate::strasse::Bruecke>,
+    /// The main street as it should run, and how much of it is firm.
+    #[serde(skip, default)]
+    pub(crate) hauptweg: (Vec<Vec<Ort>>, f32),
     #[serde(skip, default)]
     pub(crate) stuempfe: Vec<usize>,
     #[serde(skip)]
@@ -288,6 +331,9 @@ pub struct Geschichte {
     /// The day the town got its letter, counted from one.
     #[serde(default)]
     pub frei: u32,
+    /// The ring was closed once.
+    #[serde(default)]
+    pub ring: bool,
 }
 pub const NAMEN_M: [&str; 40] = [
     "Konrad",
@@ -449,6 +495,7 @@ impl Welt {
             geruecht: None,
             gesucht: None,
             pfeile: vec![],
+            tragen: vec![],
             bitten: vec![],
             meldungen: VecDeque::new(),
             gemeldet: 0,
@@ -458,6 +505,7 @@ impl Welt {
             taten: vec![],
             offen: 1,
             fest: 0.,
+            buehne: None,
             rang: Rang::Weiler,
             buch: Buch::default(),
             gefuehrt: true,
@@ -471,10 +519,19 @@ impl Welt {
             herren: Default::default(),
             zuerst: None,
             naechste: 0,
+            wehrziel: 0,
+            wehr_frei: false,
+            fassung: 1,
+            ring: Default::default(),
+            grund: Default::default(),
             karte: Karte::default(),
             verkehr: Default::default(),
             gelaende_neu: true,
             waende_neu: true,
+            gestelle: vec![],
+            nass: 0.,
+            bruecken: vec![],
+            hauptweg: Default::default(),
             baenke: None,
             stuempfe: vec![],
             verplant: Default::default(),
@@ -581,7 +638,12 @@ impl Welt {
             let plan = self.leute[i].plan.clone();
             self.merke(&plan, 1);
         }
+        self.land.baeche();
+        self.land.strassen_nachtragen();
         self.karte_pruefen();
+        self.nass = crate::wetter::nass(self.zeit);
+        self.bruecken_neu();
+        self.hauptweg_neu();
     }
     pub fn speichern(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
@@ -593,6 +655,13 @@ impl Welt {
             return Err("Spielstand unvollständig".into());
         }
         w.bauten.sort_by_key(|b| b.id);
+        for b in w.bauten.iter_mut().filter(|b| b.art == Weg && b.zug.is_empty()) {
+            (b.zug, b.decke) = (vec![b.welt([-2., 0.]), b.welt([2., 0.])], crate::Decke::Pflaster);
+        }
+        if w.fassung == 0 {
+            w.fassung = 1;
+            w.alte_mauern();
+        }
         w.stuempfe_weg();
         // Squares from before anybody thought of levelling them.
         for id in w.bauten.iter().filter(|b| b.art == crate::Art::Marktplatz && b.fertig()).map(|b| b.id).collect::<Vec<_>>() {
@@ -649,18 +718,8 @@ impl Welt {
     }
     pub fn melde(&mut self, was: Was, ort: Ort) {
         self.gemeldet += 1;
-        if matches!(
-            was,
-            Was::Neu(_)
-                | Was::Bitte(_)
-                | Was::Haendler(_)
-                | Was::Raeuber(_)
-                | Was::Schleicher
-                | Was::Rang(_)
-                | Was::Vorfall(..)
-                | Was::Koffer(_)
-                | Was::Schuerfer(..)
-        ) {
+        if matches!(was, Was::Neu(_) | Was::Bitte(_) | Was::Haendler(_) | Was::Raeuber(_) | Was::Schleicher | Was::Rang(_) | Was::Vorfall(..) | Was::Koffer(_) | Was::Schuerfer(..))
+        {
             self.anlass();
         }
         self.meldungen.push_back(Meldung { zeit: self.zeit, was, ort });
@@ -751,8 +810,11 @@ impl Welt {
             return false;
         }
         match b.art {
+            // The post for the hole in the gate stays there.
+            Mauer | Tor | Eckturm => b.wehr.as_ref().is_none_or(|w| w.schaden <= 0.),
             Wachturm if w == Waffen => b.betrieb == crate::bauen::Betrieb::Steht,
-            Marktplatz => !self.fuer_den_markt(w),
+            // What lies on a stall is sold there, not cleared back into the store.
+            Marktplatz => !self.fuer_den_markt(w) && !self.staende.iter().any(|s| s.ware == w),
             Holzfaeller => w == Brennholz || w == Stamm && (b.betrieb == crate::bauen::Betrieb::Steht || b.lager[Stamm] > 1 || self.bestand(Brennholz) >= self.ziel(Brennholz)),
             Schmiede => matches!(w, Werkzeug | Waffen),
             _ => match b.art.weise() {
@@ -763,7 +825,8 @@ impl Welt {
     }
     /// The nearest place that has the good and may give it away.
     pub(crate) fn quelle(&self, von: Ort, w: Ware, n: u16, ausser: Option<u32>) -> Option<(Stelle, Ort, u16)> {
-        let bauten = self.bauten.iter().filter(|b| b.lager[w] >= n && Some(b.id) != ausser && self.abgabe(b, w)).map(|b| (Stelle::Bau(b.id), b.tuer(), self.uebrig(b, w)));
+        let bauten =
+            self.bauten.iter().filter(|b| b.lager[w] >= n && Some(b.id) != ausser && self.abgabe(b, w)).map(|b| (Stelle::Bau(b.id), self.griff(b, w).0, self.uebrig(b, w)));
         let dinge = self.dinge.iter().filter(|d| d.ware == w).map(|d| (Stelle::Ding(d.id), d.ort, d.menge.saturating_sub(d.verplant)));
         bauten.chain(dinge).filter(|q| q.2 >= n).min_by(|a, b| abstand(a.1, von).total_cmp(&abstand(b.1, von)))
     }
@@ -869,6 +932,7 @@ impl Welt {
     }
     pub(crate) fn hof_geaendert(&mut self) {
         self.baenke = None;
+        self.grund.take();
         self.waende_neu = true;
         self.gelaende_neu = true;
     }
@@ -884,6 +948,7 @@ impl Welt {
                 }
                 let alt = std::mem::take(&mut self.karte);
                 self.karte = Karte::neu(&self.land, &self.waende(), alt);
+                self.ring_pruefen();
             } else {
                 self.karte.auffrischen(&self.land);
             }
@@ -894,6 +959,7 @@ impl Welt {
         let vorher = (self.tag(), self.stunde());
         self.zeit += SCHRITT as f64;
         self.abbruch_schritt();
+        self.gestelle_pruefen();
         self.karte_pruefen();
         for b in &mut self.bauten {
             b.ruhe += SCHRITT;
@@ -905,6 +971,7 @@ impl Welt {
         });
         let stunde = self.stunde();
         self.verkehr.erfasse(&self.leute);
+        self.tore_schritt(SCHRITT);
         for i in 0..self.leute.len() {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
             let m = &mut self.leute[i];
@@ -914,7 +981,7 @@ impl Welt {
                         let rennt = matches!(t, Tun::Renn(_));
                         let (vor, rest) = self.leute.split_at_mut(i);
                         let (m, nach) = rest.split_first_mut().unwrap();
-                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, vor, nach };
+                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor, nach, nass: self.nass };
                         m.seit += SCHRITT;
                         if Self::weitergehen(weg, m, rennt, SCHRITT, None, false) {
                             m.plan.pop_front();
@@ -922,7 +989,7 @@ impl Welt {
                         }
                         continue;
                     }
-                    Some(Tun::Bis(h, bis)) => *h == m.haltung && (stunde - bis).rem_euclid(24.) >= 1.,
+                    Some(Tun::Bis(h, bis)) => *h == m.haltung && !crate::leute::ausgeschlafen(stunde, *bis),
                     Some(Tun::Tu(h, bis, Wirkung::Nichts)) => *h == m.haltung && m.seit + SCHRITT < *bis,
                     _ => false,
                 };
@@ -937,6 +1004,10 @@ impl Welt {
             self.leute[i] = m;
         }
         self.kampf_schritt(SCHRITT);
+        self.tragen_schritt();
+        if (self.zeit * 10.).round() as u64 % 4 == 0 {
+            self.platz_machen();
+        }
         if self.leute.iter().any(|m| m.fort) {
             for m in self.leute.iter().filter(|m| m.fort).cloned().collect::<Vec<_>>() {
                 self.merke(&m.plan, -1);
@@ -964,12 +1035,14 @@ impl Welt {
         self.ankunft_vorbereiten(takt);
         self.markt_vorbereiten(takt);
         if takt % 10 == 0 {
+            self.nass = crate::wetter::nass(self.zeit);
             self.verteile_arbeit();
             self.fertige_melden();
             self.ausliefern();
             self.vorfall_sekunde();
             self.herren_sekunde();
             self.mehl_im_freien();
+            self.wehr_sekunde();
         }
         if jetzt.1 as u32 != vorher.1 as u32 {
             self.stundenschlag(jetzt.1 as u32);
@@ -986,7 +1059,16 @@ impl Welt {
                 self.verderben();
                 self.felder_wachsen();
             }
-            5 => self.zuzug(),
+            5 => {
+                self.zuzug();
+                self.arbeitspforte();
+            }
+            11 | 17 => self.arbeitspforte(),
+            // Before the ranks are judged.
+            16 => {
+                self.hauptweg_neu();
+                self.bruecken_neu();
+            }
             20 => self.abendessen(),
             _ => {}
         }
@@ -1012,17 +1094,7 @@ impl Welt {
             self.gelaende_neu = true;
             self.hof_geaendert();
         }
-        // A finished piece of way becomes part of the ground.
-        let wege: Vec<Bau> = self.bauten.iter().filter(|b| b.art == Weg && b.fertig()).cloned().collect();
-        for b in &wege {
-            self.land.pflastern(b);
-        }
-        if !wege.is_empty() {
-            self.bauten.retain(|b| b.art != Weg || !b.fertig());
-            self.bitten_pruefen();
-            self.gelaende_neu = true;
-            self.hof_geaendert();
-        }
+        self.strassen_fertig();
         let neu: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Vorposten && b.fertig()).map(|b| b.ort).collect();
         for o in neu {
             self.erwerben(self.land.gebiet(o));
@@ -1032,10 +1104,15 @@ impl Welt {
     /// Somebody dies or leaves: what they carried stays.
     pub(crate) fn sterben(&mut self, id: u32, woran: Tod) {
         let Some(i) = self.leute.iter().position(|m| m.id == id) else { return };
-        let m = self.leute[i].clone();
-        if m.tot.is_some() {
+        if self.leute[i].tot.is_some() {
             return;
         }
+        if self.leute[i].hoch > 0. {
+            let mut m = std::mem::take(&mut self.leute[i]);
+            self.absprung(&mut m);
+            self.leute[i] = m;
+        }
+        let m = self.leute[i].clone();
         self.nachfolge(&m);
         let bahre = self.fall(&m);
         let ort = bahre.grab;
@@ -1055,7 +1132,7 @@ impl Welt {
             self.geschichte.tote += 1;
             self.melde(Was::Tot(m.name.clone(), woran), m.ort);
             let tag = self.tag();
-            self.graeber.push(Grab { ort, name: m.name, tag });
+            self.graeber.push(Grab { ort, name: m.name, tag, wer: id, offen: true });
             if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == m.haushalt) {
                 h.trauer = 1.;
             }

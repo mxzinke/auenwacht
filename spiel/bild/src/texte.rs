@@ -42,13 +42,22 @@ pub fn wozu(a: Art) -> &'static str {
         Keller => "Kühl. Essen hält länger.",
         Gaestekammer => "Händler bleiben über Nacht.",
         Vorposten => "Macht Nachbarland zu deinem.",
-        Mauer => "Hält Räuber auf.",
+        Mauer => "Ein Ring ums Dorf. Erst aus Holz, dann aus Stein.",
+        Eckturm => "Damit die Mauer weiß, wo sie abbiegt.",
         Tor => "Ein Loch in der Mauer, aber mit Absicht.",
-        Weg => "Auf Stein geht es sich schneller.",
+        Weg => "Drück und zieh, wo es langgehen soll. Oder klick auf einen Pfad: Der weiß es schon.",
         Bergfried => "Ein Turm aus Stein. Räuber mögen keine Türme.",
         Palas => "Ein Saal, eine Kapelle und tiefe Keller.",
         Rundtuerme => "Zwei Türme links und rechts vom Tor.",
         Stadtburg => "Damit die Nachbarn etwas zum Reden haben.",
+    }
+}
+/// What stands above the panel of a house.
+pub fn bauname(b: &regeln::bauen::Bau) -> &'static str {
+    match (b.art, b.steht_als()) {
+        (Art::Mauer, 0) => "Palisade",
+        (Art::Mauer, 2) => "Wehrgang",
+        (a, _) => a.name(),
     }
 }
 /// What the steward has to say when a new trade is open.
@@ -67,7 +76,7 @@ pub fn vogt(a: Art) -> &'static str {
         Steinbruch => "Jetzt der Steinbruch, direkt an den Fels. Bitte nicht unter meine Füße.",
         Lager => "Das Lager wird voll. Gestern lag ein Fisch auf meinem Kopfkissen.",
         Bergfried | Palas | Rundtuerme | Stadtburg => "Die Steinmetze fragen, ob die Burg größer werden darf. Ich hab gesagt, ich frag mal.",
-        Weg => "Schau, wo sie laufen, da stirbt das Gras. Leg Steine drauf, dann laufen sie schneller. Einmal drücken und ziehen.",
+        Weg => "Schau, wo sie laufen, da stirbt das Gras. Klick auf so einen Pfad, dann leuchtet er. Noch ein Klick, und wir schütten Kies drauf.",
         Bauernhof => "Ein Bauer steht am Tor. Er riecht nach Arbeit. Gib ihm einen Hof!",
         Acker => "Zum Hof gehört ein Acker. Gesät wird im Frühling und im Herbst, gejammert das ganze Jahr.",
         Muehle => "Korn kann man kauen. Ich hab es versucht. Bau lieber eine Mühle.",
@@ -81,7 +90,8 @@ pub fn vogt(a: Art) -> &'static str {
         Braukeller => "Die Taverne ist trocken. Das ist kein Witz, das ist ein Notstand.",
         Vorposten => "Nebenan liegt Land herum und keiner räumt es auf. Ein Vorposten, und es ist unser.",
         Wachturm => "Volle Lager sprechen sich herum. Auch bei den Falschen. Ein Turm wäre gut.",
-        Mauer => "Eine Mauer sagt höflich: heute nicht.",
+        Mauer => "Die spazieren hier rein wie in eine Taverne. Zieh einen Zaun aus Pfählen ums Dorf! Ich hab dir schon einen Ring aufgemalt, klick nur auf den Kreis.",
+        Eckturm => "Ein Turm an jeder Ecke. Sonst zieht es.",
         Tor => "Ohne Tor kommt auch keiner mehr raus. Ich hab es ausprobiert.",
         Salzerei => "Fisch hält zwei Tage. Mit Salz hält er bis zum Winter, und keiner freut sich.",
         Keller => "Im Keller bleibt alles frisch. Der Weg hinunter ist steil, sagt mein Knie.",
@@ -119,7 +129,7 @@ pub fn meister(a: Art) -> &'static str {
         Braukeller => "Ich trinke nicht, ich probiere. Den ganzen Tag. Gebt mir einen Keller!",
         Vorposten => "Drüben wohnt keiner. Da widerspricht mir auch keiner. Lasst mich hin!",
         Wachturm => "Heut Nacht stand einer vor meinem Fenster. Es war mein Schatten. Aber was, wenn nicht?",
-        Mauer => "Mein Zaun hält nicht mal die Hühner auf. Können wir was aus Stein haben?",
+        Mauer => "Bei mir ist eingebrochen worden. Genommen haben sie nichts, aber sie haben aufgeräumt! Ich will Pfähle ums Dorf. Mit Spitzen.",
         Tor => "Ich steh gern irgendwo und frag, wer da ist. Dafür bräuchte ich ein Tor.",
         Salzerei => "Der Fisch von gestern hat mich heut gegrüßt. Wir sollten ihn einsalzen.",
         Keller => "Meine Milch steht jetzt von allein. Wir brauchen es kühler.",
@@ -169,7 +179,7 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
     let b = welt.bauten.iter().find(|b| !b.fertig() && !b.abriss && !b.art.reihe() && art.is_none_or(|a| a == b.art))?;
     let n = b.art.name();
     let nr = b.id as u64 + welt.tag() as u64;
-    let fehlt = b.art.plan().preis.iter().map(|&(w, _)| (w, b.fehlt(w))).find(|x| x.1 > 0);
+    let fehlt = b.posten().iter().map(|&(w, _)| (w, b.fehlt(w))).find(|x| x.1 > 0);
     let (w, k) = fehlt.unwrap_or((Ware::Stamm, 0));
     let nacht = !welt.arbeitszeit();
     let t = if fehlt.is_some() && welt.bestand(w) == 0 {
@@ -399,8 +409,13 @@ pub fn grund(g: Grund) -> &'static str {
         Grund::Zank => "Streit mit den Nachbarn",
         Grund::Dank => "Du hast geholfen",
         Grund::Groll => "Nimmt dir etwas übel",
+        Grund::Matsch => "Matsch vor der Tür",
+        Grund::Strasse => "Trockene Füße",
     }
 }
+pub const KIES: &str = "Trockene Schuhe für wenig Stein. Knirscht, wenn der Dieb kommt.";
+pub const PFLASTER: &str = "Hier rollt der Karren von allein. Fast. Der Regen läuft ab und der Vogt rutscht aus.";
+pub const HAUPTSTRASSE: &str = "Die Hauptstraße: vom Burgtor über den Markt zu Lager und Hafen";
 /// Why just this shelf was robbed, and what helps against it.
 pub const VOLL: &str = "Das Regal platzt, das spricht sich herum. Ein zweites Lager verteilt die Versuchung.";
 pub const DUNKEL: &str = "Hier ist es nachts stockfinster. Ein Wachturm oder ein bewohntes Haus macht Licht.";
@@ -437,6 +452,7 @@ pub fn bittet(a: Anliegen, nr: u32) -> &'static str {
         Anliegen::Werkzeug => w(&["Mein Hammer ist jetzt ein Stiel.", "Die Säge hat noch einen Zahn. Ich nenne ihn Otto."]),
         Anliegen::Wache => w(&["Die Räuber wissen jetzt, wo mein Bett steht.", "Ein Turm mit jemandem drauf. Und bitte einem, der wach ist."]),
         Anliegen::Weg => w(&[
+            "Schau dir meine Schuhe an. Das Braune ist kein Leder.",
             "Vor unserer Tür steckt seit gestern ein Schuh. Und der gehört mir.",
             "Meine Schwiegermutter ist im Matsch stecken geblieben. Zwei Tage. Schön war es, aber jetzt braucht es einen Weg.",
         ]),
@@ -569,6 +585,12 @@ pub fn meldung(w: &Was, ort: &str) -> Option<(&'static str, String, String, bool
         Was::Auftrag(h, _) => schlecht("grund", "wortbruch", format!("{} ist beleidigt", h.name())),
         Was::Frei => gut("rang", &s(regeln::wunsch::Rang::Stadt.name()), format!("{ort} ist freie Stadt!")),
         Was::Verdorben(x, n) => schlecht("ware", &s(x.name()), format!("{n} verdorben")),
+        Was::Ring(0) => gut("bau", "mauer", "Der Ring ist zu!".into()),
+        Was::Ring(1) => gut("bau", "mauer", "Ringsum Stein!".into()),
+        Was::Ring(_) => gut("bau", "mauer", "Ein Dach für die Wache!".into()),
+        Was::Bruch(Art::Tor) => schlecht("bau", "tor", "Das Tor ist hin!".into()),
+        Was::Bruch(_) => schlecht("bau", "mauer", "Ein Loch in der Mauer!".into()),
+        Was::Abgezogen(n) => gut("knopf", "wache", format!("{n} Räuber geben auf")),
         Was::Geliefert(x, n, t) => gut("ware", &s(x.name()), format!("+{n}  −{t} Taler")),
     }
 }
@@ -909,12 +931,14 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
         }
         Haltung::Haemmern => &["Hält. Glaub ich.", "Krumm? Das ist Absicht.", "Der Daumen war blau, jetzt ist er lila. Es wird.", "Wer hat hier gemessen? Ach so. Ich."],
         Haltung::Decken => &["Von hier oben sieht man, wer nichts tut.", "Bloß nicht runterschauen. Zu spät.", "Unten hieß es, die Leiter hält."],
+        Haltung::Pflastern => &["Der passt. Der auch. Der da passt zu keinem, wie mein Schwager.", "Meine Knie kennen jetzt jeden Stein beim Vornamen.", "Immer schön klopfen. Der Stein muss wissen, wer Chef ist."],
         Haltung::Saegen => &["Hin. Her. Hin. Irgendwann ist es ein Brett.", "Neun Finger reichen.", "Das Sägemehl krieg ich nie wieder aus den Haaren."],
         Haltung::Graben => &["Tiefer, sagt er. Er steht oben.", "Ich hab einen Stein gefunden. Schon wieder.", "Ein Loch ist auch nur ein Haufen, der woanders liegt."],
         Haltung::Schmieden => &["Heiß. Heiß. Heiß. Schön heute.", "Augenbrauen werden überschätzt.", "Hören? Ja, früher."],
         Haltung::Liegen => &["Chrrr.", "Noch fünf Minuten.", "Nein, Herr Vogt, das ist mein Schwein ... chrrr.", "Wer hat die Decke?"],
         Haltung::Fegen => &["Der Dreck kommt wieder. Ich auch.", "Wer fegt eigentlich beim Vogt?", "Ich feg es zum Nachbarn. Er fegt es zurück."],
         Haltung::Schoepfen => &["Unten schwimmt was. Ich frag nicht.", "Der Eimer hat ein Loch. Seit Ostern.", "Hallo? ... Hallo! Der Brunnen gibt wenigstens Antwort."],
+        Haltung::Giessen => &["Der Regen kommt heut von mir.", "Kalt ist es nicht. Eiskalt ist es."],
         Haltung::Trauern => &["Er hat mir noch zwei Eier geschuldet.", "Ich erzähl ihm, was es Neues gibt. Viel ist es nicht.", "So still war es hier noch nie."],
         Haltung::Jaeten => {
             &["Das Unkraut wächst besser als der Kohl. Können wir das essen?", "Eine Schnecke. Zwei Schnecken. Eine Versammlung.", "Raus damit. Oder war das der Kohl?"]

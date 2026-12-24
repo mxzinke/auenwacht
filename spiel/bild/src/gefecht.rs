@@ -2,7 +2,6 @@
 use super::{Buch, Clip, Figur, Haltung, Mensch, Tun, Welt, Wirkung, sorte};
 use godot::classes::*;
 use godot::prelude::*;
-use regeln::abstand;
 
 pub(super) fn zeit(m: &Mensch, c: &Clip, anteil: f32, blut: bool, clip: &str) -> Option<f32> {
     let t = m.seit + anteil * regeln::SCHRITT;
@@ -23,18 +22,85 @@ pub(super) fn zeit(m: &Mensch, c: &Clip, anteil: f32, blut: bool, clip: &str) ->
     Some(u.min((c.dauer - 0.001).max(0.)))
 }
 
-pub(super) fn clip(m: &Mensch, blut: bool, buch: &Buch) -> Option<String> {
+pub(super) fn clip(m: &Mensch, blut: bool, buch: &Buch, welt: &Welt) -> Option<String> {
+    let traegt = blut && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_))));
+    let griff = || welt.tragen.iter().find_map(|t| t.griff(m.id));
     let name = match m.haltung {
         Haltung::Tot if !blut && m.seit >= 2.8 => "krank",
         Haltung::Tot if !blut && m.seit >= 1.1 => "aufrappeln",
         Haltung::Tot if m.bahre.as_ref().is_some_and(|b| b.hub > 0.) => "bahre_liegen",
-        Haltung::Gehen if blut && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_)))) => "bahre",
+        Haltung::Gehen if traegt => "bahre",
+        Haltung::Heben | Haltung::Ablegen if traegt => match griff()? {
+            (_, Some((_, true))) => "umbetten_l",
+            (_, Some((_, false))) => "umbetten_r",
+            _ => "bahre_heben",
+        },
         Haltung::Frieren if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..)))) => "jaeten",
         Haltung::Abwehr if m.stich => "abwehr_stoss",
         _ => return None,
     };
     let clip = format!("{}_{name}", sorte(m));
     buch.clips.contains_key(&clip).then_some(clip)
+}
+/// Where in the clip the hands are that hold the stretcher or the body.
+pub(super) fn griff(m: &Mensch, c: &Clip, anteil: f32, clip: &str, welt: &Welt) -> Option<f32> {
+    if !clip.contains("_bahre_heben") && !clip.contains("_umbetten") {
+        return None;
+    }
+    let vor = anteil * regeln::SCHRITT;
+    let u = match welt.tragen.iter().find_map(|t| t.griff(m.id))? {
+        (_, Some((t, _))) => t + vor,
+        (hub, None) => (hub * c.dauer + if m.haltung == Haltung::Heben { vor } else { -vor }).max(0.),
+    };
+    Some(u.min(c.dauer - 0.001))
+}
+
+/// A stretcher on its way, drawn between two steps of the rules.
+pub(super) struct Bett {
+    knoten: Gd<Node3D>,
+    lage: [(Vector3, f32, f32); 2],
+}
+impl super::Leute {
+    pub(super) fn betten(&mut self, welt: &Welt) {
+        for t in welt.tragen.iter().filter(|t| t.da) {
+            let ist = (Vector3::new(t.ort[0], hoch(welt, t), t.ort[1]), t.blick + if t.um { std::f32::consts::PI } else { 0. }, steil(welt, t));
+            match self.betten.get_mut(&t.id) {
+                Some(b) => b.lage = [b.lage[1], ist],
+                None => {
+                    let knoten = tragbett();
+                    self.wurzel.add_child(&knoten);
+                    self.betten.insert(t.id, Bett { knoten, lage: [ist; 2] });
+                }
+            }
+        }
+    }
+    pub(super) fn betten_zeigen(&mut self, welt: &Welt, anteil: f32, blut: bool) {
+        self.betten.retain(|id, b| {
+            let da = welt.tragen.iter().any(|t| t.id == *id && t.da);
+            if !da {
+                b.knoten.queue_free();
+                return false;
+            }
+            let [a, z] = b.lage;
+            let bogen = (z.1 - a.1 + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            // Turned end for end in one step it looks the same.
+            let bogen = if bogen.abs() > 1.5 { 0. } else { bogen };
+            b.knoten.set_visible(blut);
+            b.knoten.set_transform(Transform3D::new(
+                Basis::from_axis_angle(Vector3::UP, a.1 + bogen * anteil) * Basis::from_axis_angle(Vector3::RIGHT, a.2 + (z.2 - a.2) * anteil),
+                a.0.lerp(z.0, anteil),
+            ));
+            true
+        });
+    }
+}
+/// Between the two bearers, on slopes too.
+fn hoch(welt: &Welt, t: &regeln::trage::Trage) -> f32 {
+    (welt.land.y(t.ende(0)) + welt.land.y(t.ende(1))) * 0.5 + t.hoehe()
+}
+fn steil(welt: &Welt, t: &regeln::trage::Trage) -> f32 {
+    let w = ((welt.land.y(t.ende(1)) - welt.land.y(t.ende(0))) / (2. * regeln::trage::HOLM)).atan();
+    if t.um { -w } else { w }
 }
 
 fn tragbett() -> Gd<Node3D> {
@@ -62,32 +128,17 @@ fn tragbett() -> Gd<Node3D> {
     bett
 }
 
-pub(super) fn lage(f: &mut Figur, m: &Mensch, welt: &Welt, blut: bool, anteil: f32, p: &mut Vector3, blick: &mut f32, buch: &Buch) {
+pub(super) fn lage(f: &Figur, m: &Mensch, welt: &Welt, blut: bool, anteil: f32, p: &mut Vector3, blick: &mut f32) {
     let Some(b) = &m.bahre else { return };
-    let oben = blut && b.hub > 0.;
-    if oben && f.bahre.is_none() {
-        let bett = tragbett();
-        f.knoten.add_child(&bett);
-        f.bahre = Some(bett);
-    }
-    let mitte = regeln::leute::Bahre::MITTE;
-    // The fallen lies with the feet at the mark. On the stretcher the clip is centred, and the shift fades like the clip.
-    let auf = if f.clip.ends_with("bahre_liegen") { (f.seit / 0.28).min(1.) } else { 0. };
-    let versatz = if !blut || m.ort == b.ursprung { 0. } else { mitte * (1. - auf) };
-    if let Some(bett) = &mut f.bahre {
-        bett.set_visible(oben);
-        bett.set_position(Vector3::new(0., 0., -versatz));
-    }
     if blut {
-        let y = p.y;
-        if b.helfer.is_some() && b.hub < 1. && abstand(m.ort, b.mitte()) < 0.1 {
-            // Until the lift nothing about the fallen moves. Then the body turns with the poles.
-            let bogen = (m.blick - b.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
-            let u = b.hub * b.hub * (3. - 2. * b.hub);
-            *blick = b.blick + bogen * u;
-            (p.x, p.z) = (m.ort[0], m.ort[1]);
+        // The fallen lies with the feet at the mark. On the stretcher the clip is centred, and the shift fades like the clip.
+        let auf = if f.clip.ends_with("bahre_liegen") { (f.seit / 0.28).min(1.) } else { 0. };
+        let versatz = if m.ort == b.ursprung { 0. } else { regeln::leute::Bahre::MITTE * (1. - auf) };
+        if let Some(t) = welt.tragen.iter().find(|t| t.wen == Some(m.id) && t.auf && !matches!(t.stufe, regeln::trage::Stufe::Umbetten(_))) {
+            p.y = hoch(welt, t);
+        } else {
+            p.y += regeln::trage::TRAEGT * (f.hoch[0] + (f.hoch[1] - f.hoch[0]) * anteil);
         }
-        p.y = y + 0.8 * b.hub;
         p.x += blick.sin() * versatz;
         p.z += blick.cos() * versatz;
         return;

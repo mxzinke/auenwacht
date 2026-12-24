@@ -9,7 +9,8 @@ pub const M: usize = N * FEIN;
 #[derive(Clone)]
 pub struct Quelle {
     pub pfad: Vec<f32>,
-    pub belag: Vec<bool>,
+    /// 0 sand, 1 gravel, 2 paving.
+    pub belag: Vec<u8>,
     /// Blue: forest, alpha: rock and brooks.
     pub daten: Vec<u8>,
     /// Centre, turn and size of the houses.
@@ -63,7 +64,7 @@ pub fn karten(q: &Quelle) -> Karten {
     let spur = weich(&q.pfad, 0.8);
     let form = weich(&q.pfad, 1.2);
     let umfeld = weich(&q.pfad, 5.);
-    let belag = weich(&q.belag.iter().map(|b| f32::from(*b)).collect::<Vec<_>>(), 0.9);
+    let belag = weich(&q.belag.iter().map(|b| f32::from(*b > 0)).collect::<Vec<_>>(), 0.9);
     // The structure tensor tells which way a trail runs.
     let steigung = |f: fn(f32, f32) -> f32| {
         let mut a = vec![0.; N * N];
@@ -90,7 +91,7 @@ pub fn karten(q: &Quelle) -> Karten {
         p[2] = probe(&wald, x, y) as u8;
         p[3] = probe(&fels, x, y) as u8;
         let rund = probe(&umfeld, x, y);
-        if rund < 0.004 {
+        if rund < 0.004 && probe(&belag, x, y) < 0.004 {
             continue;
         }
         // Average along the trail, so that steps of the grid and gaps between feet close.
@@ -148,7 +149,7 @@ pub fn karten(q: &Quelle) -> Karten {
 mod tests {
     use super::*;
     fn quelle() -> Quelle {
-        Quelle { pfad: vec![0.; N * N], belag: vec![false; N * N], daten: vec![0; N * N * 4], haeuser: vec![], wild: Arc::new(vec![[1., 1.]; N * N]) }
+        Quelle { pfad: vec![0.; N * N], belag: vec![0; N * N], daten: vec![0; N * N * 4], haeuser: vec![], wild: Arc::new(vec![[1., 1.]; N * N]) }
     }
     #[test]
     fn stufen_werden_zum_band() {

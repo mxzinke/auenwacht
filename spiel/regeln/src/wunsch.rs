@@ -115,7 +115,9 @@ pub struct Bedingung {
 }
 impl Welt {
     pub fn erlaubt(&self, art: Art) -> bool {
-        art != Burg && REIHE[..=self.offen.min(REIHE.len() - 1)].contains(&art)
+        // Gates and towers come with the wall.
+        let art = if art.wehr() { Mauer } else { art };
+        art != Burg && (REIHE[..=self.offen.min(REIHE.len() - 1)].contains(&art) || art == Mauer && self.wehr_frei)
     }
     pub fn naechster_rang(&self) -> Option<Rang> {
         Rang::ALLE.get(self.rang as usize + 1).copied()
@@ -131,9 +133,13 @@ impl Welt {
                 b("warm", teil(self.haushalte.iter().filter(|h| h.kalt < 0.3).count()), 1.),
                 b("dach", teil(self.haushalte.iter().filter(|h| h.haus.is_some()).count()), 1.),
             ],
-            Some(Rang::Dorf) => vec![b("leute", leute, 40.), b("froh", self.frohe(), 0.5)],
-            Some(Rang::Marktflecken) => vec![b("leute", leute, 60.), b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.)],
-            Some(Rang::Stadt) => vec![b("leute", leute, 120.), b("froh", self.frohe(), 0.75)],
+            Some(Rang::Dorf) => vec![b("leute", leute, 35.), b("froh", self.frohe(), 0.5)],
+            Some(Rang::Marktflecken) => vec![
+                b("leute", leute, 60.),
+                b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.),
+                b("strasse", self.hauptstrasse_fest(), 0.8),
+            ],
+            Some(Rang::Stadt) => vec![b("leute", leute, 120.), b("froh", self.frohe(), 0.75), b("ring", self.ring.zu as u8 as f32, 1.)],
             None if self.geschichte.frei == 0 => {
                 let eigen = |g: &&crate::land::Gebiet| g.eigen;
                 vec![
@@ -157,6 +163,7 @@ impl Welt {
             self.geschichte.winter_ohne_not = true;
         }
         if (7..19).contains(&h) || (19..22).contains(&h) && self.rang == Rang::Weiler {
+            self.wehr_einfuehren();
             self.naechstes_gewerk();
         }
         if h == 17 && self.bedingungen().iter().all(|b| b.ist >= b.soll) && self.tag() >= 2 {
@@ -223,8 +230,26 @@ impl Welt {
             self.oeffne();
         }
     }
+    /// After the first bad night somebody wants a fence with points on it.
+    fn wehr_einfuehren(&mut self) {
+        let g = &self.geschichte;
+        let nacht = g.letzter_dieb > 0 || g.letzter_ueberfall > 0;
+        if self.erlaubt(Mauer) || !nacht || self.zeit < ERSTE_STUNDE || self.zeit - g.gewerk_seit < ATEM || self.rang < Rang::Hofdorf || self.meister_wartet().next().is_some() {
+            return;
+        }
+        self.wehr_frei = true;
+        self.geschichte.gewerk_seit = self.zeit;
+        let neu = self.meister_fuer(Mauer);
+        self.meister.extend(neu);
+        let ort = self.bauten[0].tuer();
+        self.melde(Was::Neu(Mauer), ort);
+    }
     fn oeffne(&mut self) {
         self.offen += 1;
+        // Whoever has a wall has its gate, and perhaps had both already.
+        while self.offen + 1 < REIHE.len() && (REIHE[self.offen] == Tor || REIHE[self.offen] == Mauer && self.wehr_frei) {
+            self.offen += 1;
+        }
         self.geschichte.gewerk_seit = self.zeit;
         let ort = self.bauten[0].tuer();
         let art = REIHE[self.offen];
@@ -259,9 +284,22 @@ impl Welt {
         if abstand(m.ort, ort) > 0.6 {
             p.push_back(Tun::Geh(ort));
         }
-        p.push_back(Tun::Schau(b.welt([1., l + 9.])));
-        p.push_back(Tun::Tu(if self.zufall.zahl() < 0.35 { Haltung::Winken } else { Haltung::Stehen }, 6., Wirkung::Nichts));
+        self.warten(p, 0.35);
         true
+    }
+    /// An eye on the gate, and now and then a wave to the lord over the village.
+    fn warten(&mut self, p: &mut VecDeque<Tun>, winkt: f32) {
+        let b = &self.bauten[0];
+        let l = b.art.plan().mass[1] / 2.;
+        let (tor, dorf) = (b.welt([0., l]), b.welt([0.5, l + 9.]));
+        let winkt = self.zufall.zahl() < winkt;
+        p.push_back(Tun::Schau(if winkt { dorf } else { tor }));
+        p.push_back(Tun::Tu(if winkt { Haltung::Winken } else { Haltung::Stehen }, 6., Wirkung::Nichts));
+    }
+    pub fn fragt_am_tor(&self, m: &Mensch) -> bool {
+        let b = &self.bauten[0];
+        (self.bitten.iter().any(|b| b.stand == Stand::Offen && b.mensch == m.id) || self.meister.iter().any(|x| x.mensch == m.id && self.fragt_noch(x)))
+            && abstand(m.ort, b.welt([0., b.art.plan().mass[1] / 2. + 2.6])) < 7.5
     }
     /// The house stands: whoever asked for it takes the first place in it.
     pub(crate) fn meister_einsetzen(&mut self, baut: &mut Mensch, id: u32, art: Art) {
@@ -299,26 +337,23 @@ impl Welt {
         }
         let wein = self.bestand(Wein) > 0 || self.bauten.iter().any(|b| b.art == Marktplatz && b.fertig());
         wenn(wein && self.tag().saturating_sub(g.letztes_fest) > 8, 0.9, Anliegen::Fest);
-        wenn(self.erlaubt(Weg) && self.im_matsch(h), 0.8, Anliegen::Weg);
+        // Whoever comes with mud up to the knees is heard first.
+        wenn(self.erlaubt(Weg) && self.im_matsch(h), if self.regentag() { 1.7 } else { 0.8 }, Anliegen::Weg);
         k
     }
     fn werkt_stumpf(&self, m: &Mensch) -> bool {
         m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| self.stumpf(b))
     }
-    /// No paving anywhere near the door.
+    /// It has rained since this morning.
+    pub fn regentag(&self) -> bool {
+        let h = self.stunde();
+        (0..=(h as i32 - 5).max(0)).any(|k| crate::wetter::nass(self.zeit - k as f64 * crate::TAG as f64 / 24.) > 0.4)
+    }
+    /// Neither gravel nor paving anywhere near the door.
     pub fn im_matsch(&self, h: &Haushalt) -> bool {
         let Some(b) = h.haus.and_then(|id| self.bau(id)) else { return false };
         let t = b.tuer();
-        // Finished paving is part of the ground, not a building anymore.
-        for x in -7..=7 {
-            for z in -7..=7 {
-                let p = [t[0] + x as f32, t[1] + z as f32];
-                if crate::Land::feld(p).is_some_and(|f| self.land.belag[f] && abstand(crate::Land::ort(f), t) < 7.) {
-                    return false;
-                }
-            }
-        }
-        true
+        !(-7..=7).any(|x| (-7..=7).any(|z| (x * x + z * z) < 49 && self.land.fest([t[0] + x as f32, t[1] + z as f32]) > 0))
     }
     fn anliegen(&mut self) {
         let kopf = self.dorf().count();
@@ -421,17 +456,42 @@ impl Welt {
         if abstand(m.ort, ort) > 0.6 {
             p.push_back(Tun::Geh(ort));
         }
-        p.push_back(Tun::Schau(b.welt([0., l + 9.])));
-        p.push_back(Tun::Tu(if self.zufall.zahl() < 0.3 { Haltung::Winken } else { Haltung::Stehen }, 6., Wirkung::Nichts));
+        self.warten(p, 0.3);
         true
     }
-    /// The stage on the square while there is a feast, and the way it faces.
+    /// The stage on the square during a feast, and the way it faces.
     pub fn buehne(&self) -> Option<(Ort, f32)> {
+        self.buehne.and(self.buehnenplatz())
+    }
+    fn buehnenplatz(&self) -> Option<(Ort, f32)> {
         let b = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig())?;
-        (self.fest > 0.).then(|| {
-            let o = b.neben_buehne(0., 6.8);
-            (o, (b.ort[0] - o[0]).atan2(b.ort[1] - o[1]))
-        })
+        let o = b.neben_buehne(0., 6.8);
+        Some((o, (b.ort[0] - o[0]).atan2(b.ort[1] - o[1])))
+    }
+    /// Stage, barrels and stalls come and go. Nobody walks through them, and nobody is lifted or dropped by the boards.
+    pub(crate) fn gestelle_pruefen(&mut self) {
+        // It goes up once the ground is clear and down once the last one is off the boards.
+        let frei = |m: &Mensch| m.drin.is_some() || if self.fest > 0. { self.buehnenplatz().is_some_and(|b| abstand(m.ort, b.0) > 2.9) } else { self.bretter(m.ort) <= 0. };
+        if self.buehne.is_none() != (self.fest <= 0.) && self.leute.iter().all(frei) {
+            self.buehne = (self.fest > 0.).then_some(self.zeit);
+        }
+        let mut neu = vec![];
+        let markt = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig());
+        if let (Some(m), Some((o, w))) = (markt, self.buehne()) {
+            // Half a field's diagonal more, so that no free field reaches under the boards.
+            neu.push((o, w, [5.3, 3.6]));
+            neu.push(([o[0] + 1.95 * w.sin(), o[1] + 1.95 * w.cos()], w, [2.3, 1.]));
+            neu.extend([(0.56, 7.2, 0.4), (-0.56, 7.4, 0.9), (2.6, 7.2, 0.9)].map(|(w, r, l)| (m.neben_buehne(w, r), 0., [l, l])));
+        }
+        let staende = self.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.blick));
+        for (p, z) in self.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick)).chain(staende) {
+            let w = (z[0] - p[0]).atan2(z[1] - p[1]);
+            neu.push(([p[0] + 0.82 * w.sin(), p[1] + 0.82 * w.cos()], w, [2.1, 0.7]));
+        }
+        if neu != self.gestelle {
+            self.gestelle = neu;
+            self.hof_geaendert();
+        }
     }
     /// How high the boards of the stage and its steps are at a spot.
     pub fn bretter(&self, p: Ort) -> f32 {
@@ -447,31 +507,55 @@ impl Welt {
             0.
         }
     }
+    /// Onto the stage and down again there is only the way over the steps.
+    pub(crate) fn treppenweg(&mut self, von: Ort, nach: Ort) -> Option<Vec<Ort>> {
+        let (a, b) = (self.bretter(von) > 0., self.bretter(nach) > 0.);
+        if a && b {
+            return Some(vec![von, nach]);
+        }
+        let Some((o, w)) = self.buehne().filter(|_| a || b) else { return self.karte.laufweg(von, nach) };
+        let [oben, unten] = [1.2, 3.1].map(|z| [o[0] + z * w.sin(), o[1] + z * w.cos()]);
+        if a {
+            let mut p = vec![von];
+            p.extend((self.bretter(von) > 0.78).then_some(oben));
+            p.extend(self.karte.laufweg(unten, nach)?);
+            Some(p)
+        } else {
+            let mut p = self.karte.laufweg(von, unten)?;
+            p.extend([oben, nach]);
+            Some(p)
+        }
+    }
     /// Dancing in front of the castle or on the market.
+    pub(crate) fn festplatz(&self) -> Ort {
+        self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).map(|b| b.ort).unwrap_or_else(|| self.bauten[0].welt([0., 24.]))
+    }
+    /// Onto the stage, or to the middle of the square where there is none, facing the village.
+    pub(crate) fn auftritt(&self, m: &Mensch, x: f32, p: &mut VecDeque<Tun>) {
+        let platz = self.festplatz();
+        // The boards want nailing down first.
+        let steht = self.buehne.is_some_and(|t| self.zeit > t + 16.);
+        let (ort, vorn) = match self.buehnenplatz() {
+            Some((o, w)) => {
+                let (s, c) = w.sin_cos();
+                let auf = |z: f32| [o[0] + x * c + z * s, o[1] - x * s + z * c];
+                (auf(if steht { 0.3 } else { 3.8 }), auf(8.))
+            }
+            None => ([platz[0] + x, platz[1] + 0.4], [platz[0] + x, platz[1] + 5.4]),
+        };
+        if abstand(m.ort, ort) > 0.5 {
+            p.push_back(Tun::Geh(ort));
+        }
+        p.push_back(Tun::Schau(vorn));
+    }
     pub(crate) fn feiern(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         if self.fest <= 0. || self.stunde() < 16. {
             return false;
         }
-        let platz = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).map(|b| b.ort).unwrap_or_else(|| self.bauten[0].welt([0., 24.]));
+        let platz = self.festplatz();
         // Flute and juggler in the middle, the others around them.
-        if let Some(k) = self.spielleute().iter().position(|x| *x == Some(m.id)) {
-            let x = 1.1 - 2.2 * k as f32;
-            let (ort, vorn) = match self.buehne() {
-                Some((o, w)) => {
-                    let (s, c) = w.sin_cos();
-                    let auf = |x: f32, z: f32| [o[0] + x * c + z * s, o[1] - x * s + z * c];
-                    if abstand(m.ort, auf(x, 0.3)) > 0.5 {
-                        p.push_back(Tun::Geh(auf(0., 2.7)));
-                        p.push_back(Tun::Geh(auf(0., 1.2)));
-                    }
-                    (auf(x, 0.3), auf(x, 6.))
-                }
-                None => ([platz[0] + x, platz[1] + 0.4], [platz[0] + x, platz[1] + 5.4]),
-            };
-            if abstand(m.ort, ort) > 0.5 {
-                p.push_back(Tun::Geh(ort));
-            }
-            p.push_back(Tun::Schau(vorn));
+        if let Some(k) = self.spielleute_mit(Some(m)).iter().position(|x| *x == Some(m.id)) {
+            self.auftritt(m, 1.1 - 2.2 * k as f32, p);
             p.push_back(Tun::Tu([Haltung::Musizieren, Haltung::Jonglieren][k], 36., Wirkung::Nichts));
             return true;
         }
@@ -498,8 +582,11 @@ impl Welt {
         let r = 2.5 + (m.id % 4) as f32 * 1.3;
         let mut w = m.id as f32 * 2.4 + self.zufall.zahl();
         let mut ort = [platz[0] + r * w.sin(), platz[1] + r * w.cos()];
-        // Nobody dances on the stage or behind it.
-        while self.buehne().is_some_and(|b| abstand(b.0, ort) < 3.4) {
+        // Nobody dances on the stage, behind it or on a counter.
+        for _ in 0..16 {
+            if self.karte.frei(ort) && self.buehnenplatz().is_none_or(|b| abstand(b.0, ort) >= 3.4) {
+                break;
+            }
             w += 0.4;
             ort = [platz[0] + r * w.sin(), platz[1] + r * w.cos()];
         }

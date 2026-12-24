@@ -3,6 +3,7 @@ use crate::{
     netz::Netz,
     pfade::{Karten, M, Quelle, karten},
     stoff,
+    strasse::{Strassen, frisch},
 };
 use std::{sync::Arc, sync::mpsc, time::Instant};
 use godot::classes::{Image, ImageTexture, MeshInstance3D, ShaderMaterial, geometry_instance_3d::ShadowCastingSetting, image::Format};
@@ -77,6 +78,9 @@ pub struct Boden {
     pulver: Gd<ShaderMaterial>,
     neu: bool,
     grund: Gd<ImageTexture>,
+    strassen: Strassen,
+    /// Fields under the stretches that are being laid.
+    frisch: Vec<usize>,
 }
 fn bild(b: usize, daten: &[u8]) -> Gd<Image> {
     Image::create_from_data(b as i32, b as i32, false, Format::RGBA8, &PackedByteArray::from(daten)).unwrap()
@@ -90,7 +94,7 @@ impl Boden {
         let garten = ImageTexture::create_from_image(&bild(N, &daten)).unwrap();
         let ufer = ImageTexture::create_from_image(&bild(N, &daten)).unwrap();
         let grund = ImageTexture::create_from_image(&bild(B, &vec![0; B * B * 4])).unwrap();
-        let mut erde = stoff("boden", &["wiese", "erde", "kies", "pflaster", "feld", "gestein", "wellen", "streu"]);
+        let mut erde = stoff("boden", &["wiese", "erde", "kies", "pflaster", "pflasterlage", "feld", "gestein", "wellen", "streu"]);
         let mut licht = load::<ImageTexture>("res://natur/lichtkarte.tres");
         licht.set_image(&Image::create_empty(B as i32, B as i32, false, Format::R8).unwrap());
         erde.set_shader_parameter("lichtkarte", &licht.to_variant());
@@ -124,9 +128,11 @@ impl Boden {
             faellig: true,
             ufer,
             grund,
+            strassen: Strassen::neu(eltern),
+            frisch: vec![],
         };
         if land.tal == 2 {
-            rinnen(land, &mut s.daten);
+            s.daten.iter_mut().skip(3).step_by(4).zip(&land.bach).for_each(|(d, b)| *d = *b);
         }
         s.zeige(welt, true, 0.);
         s.binde(&mut erde);
@@ -231,6 +237,7 @@ impl Boden {
         m.set_shader_parameter("feld", &load::<godot::classes::Texture2D>("res://natur/feld.png").to_variant());
         m.set_shader_parameter("erze", &self.erze.to_variant());
         m.set_shader_parameter("grund", &self.grund.to_variant());
+        m.set_shader_parameter("strassen", &self.strassen.bild());
     }
     pub fn zeige(&mut self, welt: &Welt, gerodet: bool, schnee: f32) {
         let land = &welt.land;
@@ -263,6 +270,12 @@ impl Boden {
             self.aktualisiere(land, gerodet);
         }
         self.faellig |= bau;
+        self.strassen.zeige(welt, self.gezeichnet.is_none());
+        let neu = frisch(welt);
+        if neu != self.frisch {
+            self.frisch = neu;
+            self.faellig = true;
+        }
         self.zeichne(land);
         if bau || gerodet {
             // Red and blue carry the heights and crowns reflected in the lake.
@@ -343,9 +356,11 @@ impl Boden {
             return;
         }
         self.faellig = false;
+        let mut belag = land.belag.clone();
+        self.frisch.iter().for_each(|&f| belag[f] = belag[f].max(1));
         let q = Quelle {
             pfad: land.pfad.clone(),
-            belag: land.belag.clone(),
+            belag,
             daten: self.daten.clone(),
             haeuser: self.bauten.iter().filter(|b| !matches!(b.1, Art::Mauer | Art::Weide | Art::Acker)).map(|b| (b.2, b.3, b.1.plan().mass)).collect(),
             wild: self.wild.clone(),
@@ -388,7 +403,7 @@ impl Boden {
                     let (dx, dz) = (a.abs() - f.mass[0] * 0.5, (v * c + u * s).abs() - f.mass[1] * 0.5);
                     let abstand = if nr >= liste.len() {
                         dx.max(dz) - 0.25
-                    } else if f.art == Belag::Hof {
+                    } else if matches!(f.art, Belag::Hof | Belag::Gasse) {
                         let ecke = f.mass[0].min(f.mass[1]) * 0.37;
                         let (x, z) = (dx + ecke, dz + ecke);
                         let rand = regeln::land::rauschen(u * 1.17, v * 1.17, 19) - 0.5;
@@ -398,7 +413,8 @@ impl Boden {
                     };
                     let p = &mut d[(j * B + i) * 4..][..4];
                     let decke = ((0.45 - abstand) * 340.) as u8;
-                    if decke <= p[0] {
+                    let q = [i, j].map(|k| (k as f32 + 0.5) / R as f32 - 128.);
+                    if decke <= p[0] || f.art == Belag::Gasse && [[1.3, 0.], [-1.3, 0.], [0., 1.3], [0., -1.3]].iter().any(|d| self.rinne([q[0] + d[0], q[1] + d[1]])) {
                         continue;
                     }
                     let (beet, kies) = match f.art {
@@ -406,11 +422,11 @@ impl Boden {
                         Belag::Bruch => (0, 255),
                         Belag::Weide => (0, 0),
                         Belag::Markt => (0, 75),
-                        Belag::Hof => (0, 0),
+                        Belag::Hof | Belag::Gasse => (0, 0),
                     };
                     let rille = if beet > 0 {
                         ((0.5 + 0.5 * (a * std::f32::consts::TAU / 0.65).cos()) * 255.) as u8
-                    } else if f.art == Belag::Hof {
+                    } else if matches!(f.art, Belag::Hof | Belag::Gasse) {
                         ((1. - abstand.abs() * 1.62) * 168.) as u8
                     } else {
                         0
@@ -483,35 +499,6 @@ fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) {
             k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
             eltern.add_child(&k);
         }
-    }
-}
-
-// Trace runoff downhill to draw shallow streams without changing the simulation.
-fn rinnen(land: &Land, daten: &mut [u8]) {
-    let hoehe: Vec<_> = (0..N * N).map(|i| land.y(Land::ort(i))).collect();
-    let mut ordnung: Vec<_> = (0..N * N).collect();
-    ordnung.sort_unstable_by(|&a, &b| hoehe[b].total_cmp(&hoehe[a]));
-    let mut wasser = vec![0u32; N * N];
-    let mut bett = vec![0f32; N * N];
-    for i in ordnung {
-        if i < N || i >= N * N - N || i % N == 0 || i % N == N - 1 || hoehe[i] < 1.1 {
-            continue;
-        }
-        if hoehe[i] > 9. {
-            wasser[i] += 1;
-        }
-        if wasser[i] == 0 {
-            continue;
-        }
-        let nachbarn = [i - N - 1, i - N, i - N + 1, i - 1, i + 1, i + N - 1, i + N, i + N + 1];
-        let j = nachbarn.into_iter().min_by(|&a, &b| hoehe[a].total_cmp(&hoehe[b])).unwrap();
-        // A spring widens step by step, no brook begins at full breadth.
-        bett[i] = ((wasser[i] as f32 - 34.) * 2.).clamp(0., bett[i] + 13.).min(172.);
-        if hoehe[j] < hoehe[i] {
-            wasser[j] += wasser[i];
-            bett[j] = bett[j].max(bett[i]);
-        }
-        daten[i * 4 + 3] = bett[i] as u8;
     }
 }
 
@@ -625,14 +612,5 @@ mod tests {
         assert!(first(&karte, 128, 128) > first(&karte, 128, 130));
         assert_eq!(first(&karte, 128, 128), first(&karte, 130, 128));
         assert!(karte.chunks_exact(4).all(|p| p[0] == 0 && p[2] == 0 && p[1] <= p[3]));
-    }
-    #[test]
-    fn rinnen_liegen_nur_im_trockenen() {
-        let land = Land::neu(44);
-        let mut daten = vec![0; N * N * 4];
-        rinnen(&land, &mut daten);
-        let bett: Vec<_> = daten.chunks_exact(4).enumerate().filter(|(_, p)| p[3] > 90).collect();
-        assert!(!bett.is_empty());
-        assert!(bett.iter().all(|(i, _)| land.y(Land::ort(*i)) >= 1.1));
     }
 }

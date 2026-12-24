@@ -28,6 +28,10 @@ pub struct Haus {
     weg: Option<Gd<MeshInstance3D>>,
     /// Leans at the eaves while the roof is laid.
     leiter: Option<Gd<MeshInstance3D>>,
+    /// The older stage of a wall, until the new one has grown round it.
+    alt: Vec<Gd<MeshInstance3D>>,
+    /// How far a little door is open.
+    auf: f32,
 }
 impl Haus {
     /// How far along the ray the first wall or roof stands, only what is already built.
@@ -84,6 +88,7 @@ pub struct Haeuser {
     schneestoff: Gd<ShaderMaterial>,
     vorschau: Option<(Art, Gd<MeshInstance3D>, Gd<ShaderMaterial>)>,
     takt: f32,
+    wehr: (u64, HashMap<u32, (zimmerei::Wehrbau, u64)>),
 }
 // Low windows cast their long pools into the same map, including the mullions.
 fn lichtkarte(haeuser: &HashMap<u32, Haus>, bild: &mut Gd<ImageTexture>) {
@@ -154,6 +159,7 @@ fn zart(a: Art) -> Option<zimmerei::Art> {
         Art::Karrenschuppen => Z::Karrenschuppen,
         Art::Mauer => Z::Mauer,
         Art::Tor => Z::Tor,
+        Art::Eckturm => Z::Eckturm,
         Art::Weg | Art::Bergfried | Art::Palas | Art::Rundtuerme | Art::Stadtburg => return None,
     })
 }
@@ -231,6 +237,7 @@ impl Haeuser {
             gestapelt: Default::default(),
             vorschau: None,
             takt: 0.,
+            wehr: Default::default(),
         }
     }
     fn form(&mut self, art: Art, saat: u64) -> Option<std::rc::Rc<Form>> {
@@ -262,6 +269,11 @@ impl Haeuser {
             }
             _ => zimmerei::baue(zart(art)?, saat * 7919 + art as u64),
         };
+        let f = self.fertige(bau, weg);
+        self.formen.insert((art, saat), f.clone());
+        Some(f)
+    }
+    fn fertige(&self, bau: zimmerei::Bau, weg: Option<Gd<ArrayMesh>>) -> std::rc::Rc<Form> {
         let v = |a: [f32; 3]| Vector3::new(a[0], a[1], a[2]);
         let dreht = bau.dreht.iter().map(|d| (netz(&d.netz, &self.stoffe), v(d.ort), v(d.achse).normalized())).collect();
         let scheiben = bau.nah.iter().filter(|n| n.stoff == zimmerei::Stoff::Glas).flat_map(crate::formen::scheiben).filter(|s| s.mitte.y < 3.25).collect();
@@ -274,7 +286,7 @@ impl Haeuser {
             .filter(|(p, n)| p[1] > 1.8 && n[1] > 0.31);
         let tief = dach.clone().map(|(p, _)| p[1]).fold(f32::MAX, f32::min);
         let traufe = dach.filter(|(p, _)| p[1] < tief + 0.12).map(|(p, n)| v(*p) + v(*n) * 0.07).collect();
-        let f = std::rc::Rc::new(Form {
+        std::rc::Rc::new(Form {
             traufe,
             saum: zimmerei::schnee::saum(&bau.fern).map(|saum| {
                 let mut m = netz(&[saum], &self.stoffe);
@@ -288,9 +300,7 @@ impl Haeuser {
             dreht,
             bau,
             weg,
-        });
-        self.formen.insert((art, saat), f.clone());
-        Some(f)
+        })
     }
     pub fn zeige(&mut self, welt: &Welt, abend: f32, tempo: f32, dt: f32) {
         let kamera = self.wurzel.get_viewport().and_then(|v| v.get_camera_3d());
@@ -306,16 +316,33 @@ impl Haeuser {
             bleibt
         });
         let umbau = welt.bauten.iter().any(|b| b.art.burgteil());
+        let stempel = crate::wehr::stempel(welt);
+        if self.wehr.0 != stempel {
+            let karte = welt.bauten.iter().filter(|b| b.wehr.is_some()).map(|b| {
+                let g = crate::wehr::gestalt(welt, b, b.stufe);
+                (b.id, (g, crate::wehr::schluessel(&g, b.wehr.as_ref().and_then(|w| w.steht))))
+            });
+            self.wehr = (stempel, karte.collect());
+        }
         for b in &welt.bauten {
-            let stufe = b.stufe as u64 + if b.art == Art::Burg && umbau { UMBAU } else { 0 };
+            let gestalt = self.wehr.1.get(&b.id).copied();
+            let stufe = gestalt.map_or(b.stufe as u64 + if b.art == Art::Burg && umbau { UMBAU } else { 0 }, |g| g.1);
             if self.alle.get(&b.id).is_some_and(|h| h.stufe != stufe) {
                 self.alle.remove(&b.id).unwrap().knoten.queue_free();
             }
             if !self.alle.contains_key(&b.id) {
-                let Some(f) = self.form(b.art, if b.art == Art::Burg { stufe } else { b.saat }) else { continue };
+                let form = match gestalt {
+                    Some((g, _)) => {
+                        let pfloecke = (b.fortschritt < 0.33 && b.wehr.as_ref().is_some_and(|w| w.steht.is_none())).then(|| netz(&g.absteckung().nah, &self.stoffe));
+                        Some(self.fertige(g.baue(), pfloecke))
+                    }
+                    None => self.form(b.art, if b.art == Art::Burg { stufe } else { b.saat }),
+                };
+                let Some(f) = form else { continue };
+                let vorher = b.wehr.as_ref().and_then(|w| w.steht).map(|s| self.fertige(crate::wehr::gestalt(welt, b, s).baue(), None));
                 // The new walls rise where the castle stands, not in the masons' yard.
                 let wo = if b.art.burgteil() { &welt.bauten[0] } else { b };
-                let l = lage(wo.ort, boden(welt, wo.art, wo.ort, wo.dreh), wo.dreh);
+                let l = lage(wo.ort, if b.wehr.is_some() { crate::wehr::fuss(welt, b) } else { boden(welt, wo.art, wo.ort, wo.dreh) }, wo.dreh);
                 let mut k = Node3D::new_alloc();
                 k.set_transform(l);
                 let mut teile = vec![];
@@ -384,10 +411,32 @@ impl Haeuser {
                     k.add_child(&m);
                     m
                 });
+                let mut alt = vec![];
+                if let Some(v) = vorher {
+                    for (mesh, von, bis, wurf) in [(&v.nah, 0., FERN, Wurf::OFF), (&v.fern, FERN, 0., Wurf::OFF), (&v.schatten, 0., 0., Wurf::SHADOWS_ONLY)] {
+                        let mut m = MeshInstance3D::new_alloc();
+                        m.set_mesh(mesh);
+                        m.set_cast_shadows_setting(wurf);
+                        sicht(&m, von, bis);
+                        k.add_child(&m);
+                        alt.push(m);
+                    }
+                    // The leaves of the old gate do their work to the end.
+                    if b.art == Art::Tor {
+                        for (mesh, ort, _) in &v.dreht {
+                            let mut m = MeshInstance3D::new_alloc();
+                            m.set_mesh(mesh);
+                            m.set_position(*ort);
+                            sicht(&m, 0., 190.);
+                            k.add_child(&m);
+                            alt.push(m);
+                        }
+                    }
+                }
                 self.wurzel.add_child(&k);
                 self.alle.insert(
                     b.id,
-                    Haus { knoten: k, teile, schnee, heizt: false, plan: f, lage: l, fortschritt: -1., licht: -1., bluete: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter },
+                    Haus { knoten: k, teile, schnee, heizt: false, plan: f, lage: l, fortschritt: -1., licht: -1., bluete: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter, alt, auf: 0. },
                 );
             }
             let h = self.alle.get_mut(&b.id).unwrap();
@@ -400,27 +449,35 @@ impl Haeuser {
                     l.set_visible(an);
                 }
             }
-            if h.fortschritt != b.fortschritt {
-                h.fortschritt = b.fortschritt;
+            let steht = if b.wehr.is_some() && b.fertig() { crate::wehr::rest(b) } else { b.fortschritt };
+            if h.fortschritt != steht {
+                h.fortschritt = steht;
+                // Only once the new stage closes in the old one is taken down.
+                let alt = if b.wehr.as_ref().is_some_and(|w| w.schaden > 0.) { crate::wehr::rest(b) } else { ((1. - b.fortschritt) / 0.25).clamp(0.02, 1.) };
+                for t in &mut h.alt {
+                    t.set_instance_shader_parameter("fortschritt", &alt.to_variant());
+                }
                 if let Some(m) = &mut h.weg {
                     let rest = 1. - b.fortschritt * 3.;
                     m.set_visible(rest > 0.);
                     m.set_instance_shader_parameter("fortschritt", &rest.clamp(0.02, 1.).to_variant());
                 }
                 for t in &mut h.teile {
-                    t.set_instance_shader_parameter("fortschritt", &b.fortschritt.to_variant());
+                    t.set_instance_shader_parameter("fortschritt", &steht.to_variant());
                 }
             }
             let bewohnt = match b.art {
                 Art::Wohnhaus => welt.haushalte.iter().any(|x| x.haus == Some(b.id)),
                 Art::Burg | Art::Taverne => true,
+                _ if b.art.wehr() => b.haelt(),
                 _ => welt.haende(b.id) > 0,
             };
             // Lights go out when people sleep; a lantern at the castle stays.
             let stunde = welt.stunde();
             let ruhe = ((stunde - 21.3).max(5.3 - stunde) / 1.6).clamp(0., 1.);
             let wach = match b.art {
-                Art::Burg | Art::Taverne => 1.,
+                Art::Burg | Art::Taverne | Art::Tor => 1.,
+                Art::Mauer | Art::Eckturm => 0.8,
                 Art::Wohnhaus => 0.23 + 0.32 * (b.saat % 5) as f32 / 4.,
                 _ => 0.16,
             };
@@ -445,7 +502,24 @@ impl Haeuser {
                 }
             }
             // Sails and wheels gather way slowly and run down slowly.
-            if !h.raeder.is_empty() {
+            if b.wehr.is_some() {
+                if b.art == Art::Mauer && !h.raeder.is_empty() {
+                    let nah = welt.leute.iter().any(|m| m.drin.is_none() && (m.ort[0] - b.ort[0]).abs() < 1.7 && (m.ort[1] - b.ort[1]).abs() < 1.7);
+                    h.auf += ((nah as u8 as f32) - h.auf).clamp(-dt * tempo, 1.6 * dt * tempo);
+                }
+                let n = h.alt.len();
+                let alte = h.alt.iter_mut().skip(3).enumerate().map(|(k, m)| (k, m));
+                for (k, m) in alte.filter(|_| n > 3) {
+                    let ort = Vector3::new(if k == 0 { -1.35 } else { 1.35 }, m.get_position().y.min(0.6), m.get_position().z);
+                    m.set_transform(crate::wehr::fluegel(b, k, ort, 0.));
+                }
+                for (k, ((m, _), (_, ort, _))) in h.raeder.iter_mut().zip(&h.plan.dreht).enumerate() {
+                    let t = crate::wehr::fluegel(b, k, *ort, h.auf);
+                    if m.get_transform() != t {
+                        m.set_transform(t);
+                    }
+                }
+            } else if !h.raeder.is_empty() {
                 let soll = if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt >= 1.) as u8 as f32 };
                 h.schwung += (soll - h.schwung) * (dt * 0.35).min(1.);
                 for (m, achse) in &mut h.raeder {
@@ -459,7 +533,8 @@ impl Haeuser {
                     _ => b.ruhe < 20.,
                 };
             if let Some(s) = &mut h.schnee {
-                let zeigen = winter && b.fertig();
+                // No eaves, no icicles: a broken gate has lost its roof.
+                let zeigen = winter && b.fertig() && (b.wehr.is_none() || h.fortschritt > 0.9);
                 if s.is_visible() != zeigen {
                     s.set_visible(zeigen);
                 }
@@ -688,6 +763,9 @@ impl Waren {
         // What lies ready for a lord grows before the castle.
         let auftrag = welt.herren.auftrag.as_ref().and_then(|a| if let regeln::herren::Ziel::Waren(w, _) = a.ziel { Some((a.ort, w, a.gebracht as usize)) } else { None });
         auftrag.map(|a| a.2).hash(&mut h);
+        for s in &welt.staende {
+            (s.ware as u8, s.platz[0].to_bits()).hash(&mut h);
+        }
         let neu = h.finish();
         if neu == self.stand {
             return;
@@ -720,11 +798,22 @@ impl Waren {
                 if b.art == Art::Schmiede && b.fertig() && w == Ware::Eisen {
                     plaetze = vec![([1.54, 0.013, 1.24], 0.)];
                 }
+                let boden = match welt.stapel(b, w) {
+                    Some((o, dreh)) => {
+                        plaetze = vec![([0.; 3], 0.)];
+                        lage(o, welt.land.y(o), dreh)
+                    }
+                    None => boden,
+                };
                 if plaetze.is_empty() {
                     // No shelf of its own: a tidy row beside the door.
                     let m = b.art.plan().mass;
                     let x = m[0] / 2. - 0.8 - (stelle % 4) as f32 * 1.25;
                     let mut p = [if b.fertig() { x } else { x + 0.4 }, 0., m[1] / 2. + 0.75 + (stelle / 4) as f32 * 0.9];
+                    if b.wehr.is_some() {
+                        // On the side of the village.
+                        p = [x, 0., -m[1] / 2. - 1.5 - (stelle / 4) as f32 * 0.9];
+                    }
                     if b.art == Art::Burg {
                         // Inside the wall, beside the way from the gate.
                         p = [3.4 + (stelle % 4) as f32 * 1.25, 0., 8.2 - (stelle / 4) as f32 * 1.1];

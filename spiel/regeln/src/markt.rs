@@ -256,12 +256,11 @@ impl Welt {
                 continue;
             }
             let Some((von, ort, n)) = self.quelle(markt.ort, w, 1, Some(markt.id)) else { continue };
-            let (n, platz, blick, id) = (n.min(w.last()), s.platz, s.blick, markt.id);
+            let (n, id, (hier, dort)) = (n.min(w.last()), markt.id, self.griff(markt, w));
             self.hole(p, von, ort, w, n);
-            // Handed over from behind the boards.
-            let l = crate::abstand(platz, blick).max(0.1);
-            p.push_back(Tun::Geh([platz[0] + (platz[0] - blick[0]) / l * 1.1, platz[1] + (platz[1] - blick[1]) / l * 1.1]));
-            p.push_back(Tun::Schau(blick));
+            // Put down on the pile beside the stall.
+            p.push_back(Tun::Geh(hier));
+            p.push_back(Tun::Schau(dort));
             p.push_back(Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Gib(crate::welt::Stelle::Bau(id), w, n)));
             return true;
         }
@@ -298,9 +297,7 @@ impl Welt {
             if let Some((s, q, n)) = quelle {
                 let n = n.min(ware.last());
                 self.hole(p, s, q, ware, n);
-                p.push_back(Tun::Geh(platz));
-                p.push_back(Tun::Schau(blick));
-                p.push_back(Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Gib(crate::welt::Stelle::Bau(markt.id), ware, n)));
+                self.bringe(p, markt.id, ware, n);
                 return true;
             }
         }
@@ -418,6 +415,12 @@ impl Welt {
         }
         if !self.haendler[i].da {
             if crate::abstand(m.ort, self.haendler[i].platz) > 2. {
+                if self.haendler[i].geschlafen {
+                    // Ox and wagon spent the night behind the stall.
+                    let x = &self.haendler[i];
+                    p.extend([Tun::Geh(x.platz), Tun::Schau(x.blick), Tun::Tu(Haltung::Stehen, 1., Wirkung::Karre(crate::leute::Fuhre::Ochse))]);
+                    return p;
+                }
                 return self.anfahrt(m.ort, self.haendler[i].platz, self.haendler[i].blick);
             }
             self.haendler[i].da = true;

@@ -11,6 +11,7 @@ mod luft;
 mod netz;
 mod obst;
 mod pfade;
+mod strasse;
 mod wald;
 pub use licht::Wetter;
 
@@ -22,6 +23,8 @@ pub enum Belag {
     Weide,
     Markt,
     Bruch,
+    /// The lane behind a wall. It leaves a brook its bed.
+    Gasse,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Flaeche {
@@ -101,6 +104,12 @@ impl Landschaft {
     }
     pub fn gluehen(&mut self, an: bool) {
         self.licht.gluehen(an);
+    }
+    /// Tries another value of the light, for tuning it by eye.
+    pub fn stelle(&mut self, name: &str, wert: f32) {
+        licht::stelle(name, wert);
+        self.licht.schalte(name, wert > 0.);
+        self.licht.nochmal();
     }
     pub fn wetter(&self) -> Wetter {
         self.licht.wetter

@@ -2,6 +2,7 @@
 use crate::haeuser::wolke;
 use crate::leute::Schlag;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
+use godot::classes::gpu_particles_3d::TransformAlign;
 use godot::classes::particle_process_material::Parameter as P;
 use godot::classes::*;
 use godot::prelude::*;
@@ -49,25 +50,45 @@ struct Art {
     faellt: f32,
     leuchtet: f32,
     weich: bool,
+    /// Drops: small round quads drawn out along their flight.
+    nass: bool,
 }
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
-    Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false }
+    Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false, nass: false }
 }
-const ARTEN: [Art; 7] = [
+const ARTEN: [Art; 8] = [
     art("span", [0.86, 0.66, 0.4, 1.], 10, 0.9, 0.05, (1.4, 3.2), 38., -9.),
     Art { leuchtet: 5., ..art("funke", [1., 0.62, 0.2, 1.], 22, 0.55, 0.022, (1.6, 4.4), 55., -7.) },
     Art { weich: true, ..art("staub", [0.66, 0.56, 0.42, 0.35], 7, 1.6, 0.5, (0.2, 0.8), 80., 0.1) },
     art("erde", [0.3, 0.2, 0.12, 1.], 9, 0.8, 0.05, (1., 2.2), 35., -9.),
-    art("wasser", [0.72, 0.86, 0.95, 0.8], 12, 0.6, 0.035, (0.8, 1.9), 45., -9.),
+    Art { nass: true, ..art("wasser", [0.62, 0.76, 0.86, 0.75], 16, 0.6, 0.026, (0.8, 1.9), 45., -9.) },
+    // A whole bucket at once.
+    Art { nass: true, ..art("guss", [0.66, 0.79, 0.88, 0.6], 170, 0.62, 0.05, (1.3, 2.5), 9., -9.) },
     art("saat", [0.93, 0.8, 0.42, 1.], 14, 0.8, 0.028, (1.6, 2.8), 24., -8.),
-    art("blut", [0.42, 0.015, 0.012, 1.], 20, 0.75, 0.04, (0.9, 2.9), 34., -9.),
+    Art { nass: true, ..art("blut", [0.42, 0.015, 0.012, 1.], 20, 0.75, 0.034, (0.9, 2.9), 34., -9.) },
 ];
+/// A round drop with a soft rim and a bright side.
+fn tropfen() -> Gd<ImageTexture> {
+    let n = 32;
+    let mut d = PackedByteArray::new();
+    d.resize(n * n * 4);
+    for (i, p) in d.as_mut_slice().chunks_exact_mut(4).enumerate() {
+        let (x, y) = ((i % n) as f32 / 15.5 - 1., (i / n) as f32 / 15.5 - 1.);
+        let hell = 205. + 50. * (1. - 2. * (x + 0.35).hypot(y + 0.35)).clamp(0., 1.);
+        let a = ((1. - x.hypot(y)) * 3.5).clamp(0., 1.);
+        p.copy_from_slice(&[hell as u8, hell as u8, hell as u8, (255. * a) as u8]);
+    }
+    let mut b = Image::create_from_data(n as i32, n as i32, false, godot::classes::image::Format::RGBA8, &d).unwrap();
+    b.generate_mipmaps();
+    ImageTexture::create_from_image(&b).unwrap()
+}
 impl Wirkung {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Wirkung");
         eltern.add_child(&wurzel);
         let puff = wolke();
+        let tropfen = tropfen();
         let mut flug = GpuParticles3D::new_alloc();
         flug.set_amount(512);
         flug.set_lifetime(2.6);
@@ -109,9 +130,13 @@ impl Wirkung {
                 s.set_flag(base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
                 s.set_billboard_mode(base_material_3d::BillboardMode::PARTICLES);
                 s.set_cull_mode(base_material_3d::CullMode::DISABLED);
-                if a.weich {
+                if a.nass {
+                    s.set_billboard_mode(base_material_3d::BillboardMode::DISABLED);
+                    s.set_roughness(0.15);
+                }
+                if a.weich || a.nass {
                     s.set_transparency(base_material_3d::Transparency::ALPHA);
-                    s.set_texture(base_material_3d::TextureParam::ALBEDO, &puff);
+                    s.set_texture(base_material_3d::TextureParam::ALBEDO, if a.nass { &tropfen } else { &puff });
                 } else {
                     s.set_transparency(base_material_3d::Transparency::ALPHA_SCISSOR);
                 }
@@ -120,7 +145,17 @@ impl Wirkung {
                     s.set_albedo(Color::from_rgb(a.leuchtet, a.leuchtet, a.leuchtet));
                 }
                 let mut q = QuadMesh::new_gd();
-                q.set_size(Vector2::new(a.groesse, a.groesse * if a.weich { 1. } else { 0.6 }));
+                q.set_size(Vector2::new(
+                    a.groesse,
+                    a.groesse
+                        * if a.weich {
+                            1.
+                        } else if a.nass {
+                            2.2
+                        } else {
+                            0.6
+                        },
+                ));
                 q.set_material(&s);
                 let knoten = (0..5)
                     .map(|i| {
@@ -133,6 +168,9 @@ impl Wirkung {
                         k.set_explosiveness_ratio(0.94);
                         k.set_process_material(&m);
                         k.set_draw_pass_mesh(0, &q);
+                        if a.nass {
+                            k.set_transform_align(TransformAlign::Z_BILLBOARD_Y_TO_VELOCITY);
+                        }
                         k.set_emitting(false);
                         k.set_cast_shadows_setting(Wurf::OFF);
                         crate::formen::sicht(&k, 0., 60.);
@@ -387,7 +425,12 @@ impl Wirkung {
                 "saege" => self.wirf("staub", vor(0.68, 0.866), s.blick),
                 "amboss" => self.wirf("funke", vor(1., 0.736), s.blick),
                 "spaten" => self.wirf("erde", vor(0.7, 0.1), s.blick),
+                "stein" => self.wirf("staub", vor(0.6, 0.08), s.blick),
                 "eimer" => self.wirf("wasser", vor(1.1, 0.85), s.blick),
+                "guss" => {
+                    self.wirf("guss", vor(0.68, 1.02), s.blick);
+                    self.wirf("wasser", vor(1.1, 0.5), s.blick);
+                }
                 "saat" => self.wirf("saat", vor(0.5, 1.05), s.blick),
                 "besen" => self.wirf("staub", vor(0.8, 0.1), s.blick),
                 "schild" => self.wirf("funke", vor(0.55, 1.25), s.blick),

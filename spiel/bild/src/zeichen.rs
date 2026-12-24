@@ -30,7 +30,7 @@ impl Zeichen {
         eltern.add_child(&knoten);
         Self { knoten, mesh, ort: vec![], farbe: vec![], index: vec![], grenze: (vec![], vec![]), leer: true }
     }
-    fn band(&mut self, welt: &Welt, punkte: &[Ort], breit: f32, farbe: Color, zu: bool) {
+    pub fn band(&mut self, welt: &Welt, punkte: &[Ort], breit: f32, farbe: Color, zu: bool) {
         let n = punkte.len();
         if n < 2 {
             return;
@@ -50,10 +50,50 @@ impl Zeichen {
             self.index.extend([a, a + 1, b, b, a + 1, b + 1]);
         }
     }
+    /// A line beside a line, `seite` metres off.
+    pub fn neben(&mut self, welt: &Welt, z: &[Ort], seite: f32, breit: f32, farbe: Color) {
+        let n = z.len();
+        let rand: Vec<Ort> = (0..n)
+            .map(|i| {
+                let (a, b) = (z[i.saturating_sub(1)], z[(i + 1).min(n - 1)]);
+                let l = (b[0] - a[0]).hypot(b[1] - a[1]).max(0.01);
+                [z[i][0] - (b[1] - a[1]) / l * seite, z[i][1] + (b[0] - a[0]) / l * seite]
+            })
+            .collect();
+        self.band(welt, &rand, breit, farbe, false);
+    }
     pub fn ring(&mut self, welt: &Welt, ort: Ort, r: f32, breit: f32, farbe: Color) {
         let n = (r * 5.).clamp(20., 160.) as usize;
         let p: Vec<Ort> = (0..n).map(|k| k as f32 / n as f32 * std::f32::consts::TAU).map(|w| [ort[0] + r * w.sin(), ort[1] + r * w.cos()]).collect();
         self.band(welt, &p, breit, farbe, true);
+    }
+    /// A veil that stands on the ground from a to b, thinner towards the top.
+    pub fn vorhang(&mut self, welt: &Welt, a: Ort, b: Ort, hoch: f32, farbe: Color) {
+        let n = (regeln::abstand(a, b) / 1.2).ceil().max(1.) as usize;
+        let p: Vec<Ort> = (0..=n).map(|i| i as f32 / n as f32).map(|t| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]).collect();
+        self.schleier(welt, &p, hoch, farbe);
+        self.band(welt, &p, 1.3, Color { a: farbe.a * 0.55, ..farbe }, false);
+    }
+    /// The same round a tower.
+    pub fn trommel(&mut self, welt: &Welt, o: Ort, r: f32, hoch: f32, farbe: Color) {
+        let p: Vec<Ort> = (0..=18).map(|k| k as f32 / 18. * std::f32::consts::TAU).map(|w| [o[0] + r * w.sin(), o[1] + r * w.cos()]).collect();
+        self.schleier(welt, &p, hoch, farbe);
+        self.band(welt, &p, 0.3, farbe, false);
+    }
+    fn schleier(&mut self, welt: &Welt, punkte: &[Ort], hoch: f32, farbe: Color) {
+        // Foot, top and the bright edge above.
+        for (u, o, a, b) in [(0., hoch, 0.75, 0.35), (hoch, hoch + 0.2, 1., 1.)] {
+            let start = self.ort.len() as i32;
+            for p in punkte {
+                let y = welt.land.y(*p).max(0.) + 0.05;
+                self.ort.extend([Vector3::new(p[0], y + u, p[1]), Vector3::new(p[0], y + o, p[1])]);
+                self.farbe.extend([Color { a: farbe.a * a, ..farbe }, Color { a: farbe.a * b, ..farbe }]);
+            }
+            for i in 0..punkte.len() as i32 - 1 {
+                let q = start + 2 * i;
+                self.index.extend([q, q + 1, q + 2, q + 2, q + 1, q + 3]);
+            }
+        }
     }
     pub fn viereck(&mut self, welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2], farbe: Color) {
         self.rahmen(welt, ort, dreh, mass, 0.16, farbe);

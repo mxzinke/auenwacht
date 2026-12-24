@@ -85,6 +85,8 @@ spiel/bewegung/importtest.sh mann_stehen_zu_gehen frau_gehen_zu_fegen mann_getro
 
 Die Paarprobe stellt Wache und Räuber im Abstand von 1,35 m einander gegenüber. Beide Clips bei null starten und gleich schnell abspielen. Die Schwertlänge ab der Griffmitte beträgt 0,59 m. Der schräge Hieb `schlag` und der Querhieb `schlag_2` treffen nach 0,55 s. Die Reaktionen `getroffen` und `getroffen_2` enthalten die Zeit vor dem Kontakt und dauern insgesamt 1,26 s. Beide enden im Rückschritt. Anschließend `kampf_stehen` oder einen Sturz überblenden. Beim Spießstoß gilt ein anderer Abstand.
 
+`rammen` und `rammen_2` tragen den Rammbalken links und rechts (`ramme.py`). Beide dauern 2 s, der Stoß sitzt bei 1,24 s, der Stamm liegt 0,72 m hoch. Der Schwung steht gleichlautend in `bild/src/wehr.rs`.
+
 Bei `schuss` hält die linke Hand den Bogen über `zusatz`, die rechte die Pfeilnocke. Die Sehne verläuft von den Bogenenden bei (0, ±0,67, −0,193) zur Nocke. Nach dem Lösen bei 1,51 s geht sie auf die gerade Verbindung zurück. Die Probe zeigt die Sehne und lässt den Pfeil los. Das Spiel muss den Pfeil zu diesem Zeitpunkt von der Hand lösen und den Flug übernehmen. Für leere Hände bleibt `geraet` leer. Die Einträge in `treffer` markieren bei Gesten den Akzent, etwa den Ruf oder die Übergabe der Münze.
 
 Beim Godot-Import hängt `spuren.gd` den Modifikator `boden.gd` als `Standbein` an die drei Figurengestelle. Nach Änderungen am Importskript die Szene neu importieren. Der Modifikator führt die Füße während der 0,28 s langen Überblendung nacheinander an ihre neuen Ziele. Er verwendet die Bewegung des Figurenknotens in der Welt und die Abspielgeschwindigkeit. Die übrigen Clips behalten ihre gebackenen Schritte.

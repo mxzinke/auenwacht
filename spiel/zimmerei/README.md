@@ -1,6 +1,6 @@
 # Zimmerei
 
-`baue(Art, saat)` liefert zwei Detailstufen desselben Gebäudes. `ziere(Zier, saat)` liefert dieselben Daten für die Ausstattung. In `Art::ALLE` stehen die 31 Gebäudearten, in `Zier::ALLE` die 38 Ausstattungsvarianten. Die Bibliothek hat keine Abhängigkeiten. Alle Maße sind Meter. Die Tür weist entlang +Z, die Höhe entlang +Y. Die Winkel der Plätze sind im Bogenmaß ab +Z in Richtung +X angegeben.
+`baue(Art, saat)` liefert zwei Detailstufen desselben Gebäudes. `ziere(Zier, saat)` liefert dieselben Daten für die Ausstattung. In `Art::ALLE` stehen die 31 Gebäudearten, in `Zier::ALLE` die 42 Ausstattungsvarianten. Die Bibliothek hat keine Abhängigkeiten. Alle Maße sind Meter. Die Tür weist entlang +Z, die Höhe entlang +Y. Die Winkel der Plätze sind im Bogenmaß ab +Z in Richtung +X angegeben.
 
 ## Einbindung
 
@@ -20,6 +20,10 @@
 - Die Deckung beginnt bei 0,72 an der Traufe. Ab der zweiten Reihe ist der erste Knieplatz frei. Im Intervall `von..bis` die vier `plaetze` nacheinander nutzen. Der Index ist der ganzzahlige Anteil von `4 * (fortschritt - von) / (bis - von)`. Beim Erreichen von `bis` endet die Arbeit auf der Fläche. Bei 0,918 folgen die Firststeine oder die Reetkappe, bei 0,921 die gekreuzten Stecken.
 - `Dachplatz::ort` ist der Kontaktpunkt der Knie auf der gedeckten Fläche. `blick` zeigt zum First, `neigung` ist die positive Dachneigung über der Horizontalen. Beide Winkel sind im Bogenmaß angegeben. Zum Abstieg die Plätze in umgekehrter Reihenfolge nutzen.
 
+## Übergänge
+
+`uebergang(Uebergang, lang, breit, gefaelle, saat, bahn)` baut Furt, Steg oder Bogenbrücke entlang +Z um die Mitte. `bahn` nennt die Gehhöhe über der Uferlinie von 0 bis 1.
+
 ## Burg, Markt und Lager
 
 `burg_stufe(stufe, saat)` baut Weiler, Hofdorf, Dorf, Marktflecken und Stadt mit den Nummern 0 bis 4. Höhere Werte ergeben die Stadtburg. `baue(Art::Burg, saat)` entspricht Stufe 2. Die Grundfläche von 26 × 26 m, die Tür bei (0, 13,7) und die Plätze `tor` und `hof` bleiben beim Ausbau erhalten. Das gilt auch für je zwei Vorratsplätze für `stamm`, `bretter`, `stein` und `brennholz`. Die Lagerhölzer liegen neben der 2,90 m breiten freien Torgasse.
@@ -36,13 +40,15 @@ Auf dem Marktplatz sind sechs Positionen mit dem Namen `stand` vorgesehen. Die W
 | `Geruest`, `Kran` | 6,1 × 2,54 und 4,88 × 2,16 | 5,22 und 6,95 m hoch |
 | `Bretterstapel`, `Kalkgrube` | 3,42 × 1,36 und 2,34 × 1,76 | Platz `kalk` |
 | `Zelt`, `Lagerfeuer` | 2,6 × 3,2 und 1,64 × 1,64 | Drei Zelte nach Saat modulo 3, Feuer mit Licht und Rauch |
+| `Blumenzuber`, `Prellstein` | 0,82 × 0,82 und 0,4 × 0,4 | Für den Straßenrand |
+| `Sandhaufen`, `Steinstapel` | 1,7 × 1,5 und 1,3 × 1 | Vorrat der Pflasterer |
 | `Sitzstamm`, `Beutehaufen` | 1,9 × 0,56 und 2,24 × 1,56 | Mittig ausgerichtete Sitzfläche auf 0,51 m |
 
 ## Materialflächen
 
 Der Spielrenderer verwendet für Eisen und Erde dieselbe Textur und denselben Shader, ebenso für Pflanzen und Tuch. Solche Flächen teilen sich jetzt pro Bau ein Netz. UV und Farbe werden weiterhin pro Bauteil berechnet. Der erste verwendete Stoff gibt dem Netz seinen Namen.
 
-Bei Saat 42 entstehen aus je einem Exemplar der 31 Gebäudearten 213 statische Netze in der Nahansicht und 188 in der Ferne. Der Spielrenderer fasst die Stoffe mit einem `Texture2DArray` zusammen. Glas hat einen eigenen Shader. Der zusätzliche Stoff `Stroh` liegt auf Schicht 8 und teilt den Zeichenaufruf der anderen undurchsichtigen Flächen.
+Bei Saat 42 entstehen aus je einem Exemplar der 32 Gebäudearten 213 statische Netze in der Nahansicht und 188 in der Ferne. Der Spielrenderer fasst die Stoffe mit einem `Texture2DArray` zusammen. Glas hat einen eigenen Shader. Der zusätzliche Stoff `Stroh` liegt auf Schicht 8 und teilt den Zeichenaufruf der anderen undurchsichtigen Flächen.
 
 ## Prüfung
 

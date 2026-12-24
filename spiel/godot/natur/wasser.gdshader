@@ -13,6 +13,7 @@ uniform vec3 strahl;
 varying vec3 ort;
 void vertex(){ort=VERTEX;}
 void fragment() {
+    SPECULAR=0.;
     vec2 p=ort.xz;
     float t=TIME;
     // Three trains of waves that never line up. Close to the shore they lie down.

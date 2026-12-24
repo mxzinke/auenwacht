@@ -1,7 +1,7 @@
 //! Wells: a village one, and the well house in the middle of the market.
 use super::*;
 use std::f32::consts::{PI, TAU};
-use turm::{BLAUHOLZ, DACHROT, GOLD, SAND, WERKSTEIN, rundum, steinton};
+use turm::{BLAUHOLZ, DACHROT, SAND, WERKSTEIN, rundum, steinton};
 
 /// A round basin of single stones with a rim of slabs, its water at 0.44.
 fn becken(w: &mut Werk, r: f32, h: f32) {
@@ -127,27 +127,11 @@ pub fn marktbrunnen(w: &mut Werk, bau: &mut Bau) {
     haspel(w, r, 2.02);
     turm::kegel(w, Y * (oben + 0.1), 1.92, 2., Ziegel, DACHROT);
     let p = Y * (oben + 2.1 + 0.72);
-    w.brett(0.953, METALL, p - Y * 0.15, p + Y * 0.12, 0.05);
-    blech(w, p + Y * 0.05, V(0.04, 0.2, 0.), &GANS);
+    w.brett(0.953, METALL, p - Y * 0.15, p + Y * 0.12, 0.035);
+    wetterhahn::wetterhahn(w, p + Y * 0.12, X, 0.86);
     if w.nah {
         eimer(w, 0.97, kreis(2.5) * 1.55 + Y * 0.16, 1.1);
         eimer(w, 0.972, kreis(2.75) * 1.53 + Y * 0.16, 1.);
     }
     dorf::lampe(w, bau, V(1.16, 2.252, 0.52));
-}
-
-/// Outline of a goose on the march, as seen from its left.
-const GANS: [(f32, f32); 13] =
-    [(-0.42, 0.3), (-0.3, 0.12), (-0.05, 0.02), (0.2, 0.08), (0.3, 0.26), (0.34, 0.5), (0.47, 0.53), (0.36, 0.62), (0.26, 0.62), (0.21, 0.5), (0.2, 0.36), (0.04, 0.34), (-0.24, 0.42)];
-
-/// A figure cut from sheet brass, round the point `mitte` from which every corner can be seen.
-pub fn blech(w: &mut Werk, p: V, mitte: V, form: &[(f32, f32)]) {
-    for s in [-1., 1.] {
-        let q = |(x, y): (f32, f32)| p + V(x, y, s * 0.012);
-        for i in 0..form.len() {
-            let (a, b) = (q(form[i]), q(form[(i + 1) % form.len()]));
-            let m = p + mitte + Z * (s * 0.012);
-            w.flaeche(0.96, Eisen, GOLD, &if s > 0. { [m, a, b] } else { [m, b, a] });
-        }
-    }
 }

@@ -85,10 +85,10 @@ fn form(art: usize) -> Netz {
                 let knick = start + d * weit * 0.4 + y * h * 0.66;
                 let ende = start + d * weit * 1.3 + y * h + quer * w.zwischen(-0.05, 0.05);
                 let farbe = Color::from_rgb(w.zwischen(0.90, 1.14), 1., w.zwischen(0.8, 1.1));
-                let a = n.punkt(start - quer * 0.017, y, farbe, Vector2::ZERO);
-                n.punkt(start + quer * 0.017, y, farbe, Vector2::ZERO);
-                n.punkt(knick + quer * 0.015, y, farbe, Vector2::new(0.62, 0.));
-                n.punkt(knick - quer * 0.015, y, farbe, Vector2::new(0.62, 0.));
+                let a = n.punkt(start - quer * 0.024, y, farbe, Vector2::ZERO);
+                n.punkt(start + quer * 0.024, y, farbe, Vector2::ZERO);
+                n.punkt(knick + quer * 0.021, y, farbe, Vector2::new(0.62, 0.));
+                n.punkt(knick - quer * 0.021, y, farbe, Vector2::new(0.62, 0.));
                 n.punkt(ende, y, farbe, Vector2::RIGHT);
                 n.viereck(a, a + 1, a + 2, a + 3);
                 n.dreieck(a + 3, a + 2, a + 4);
@@ -208,11 +208,13 @@ impl Kraut {
                 let v = j as f32 * 16.;
                 let mitte = ort(land, [x + 8., v + 8.]);
                 let mut orte: [Vec<Transform3D>; ARTEN] = Default::default();
-                for _ in 0..1150 {
+                for _ in 0..1500 {
                     let p = [x + z.zahl() * 16., v + z.zahl() * 16.];
+                    // Tussocks stand together, between them the grass is short.
+                    let horst = ((rauschen(p[0] / 2.3, p[1] / 2.3, 9107) - 0.5) * 4.).clamp(0., 1.);
                     let pos = ort(land, p);
                     if pos.y > 0.62 && !land.ist_fels(p) && boden.wald(p) < 0.5 && !(land.tal == 2 && boden.rinne(p)) {
-                        orte[HALM].push(halm(pos, z.zahl() * TAU, z.zwischen(0.85, 1.45), z.zwischen(0.8, 1.35)));
+                        orte[HALM].push(halm(pos, z.zahl() * TAU, z.zwischen(0.95, 1.5) + 0.5 * horst, z.zwischen(0.8, 1.3) + 0.85 * horst));
                     }
                 }
                 for _ in 0..490 {
@@ -286,6 +288,9 @@ impl Kraut {
                         (sorte(p), z.zwischen(0.62, 1.12))
                     } else if wurf < 0.46 * blume + 0.40 * hoch {
                         (if insel > 0.70 { RISPEN } else { GRAS }, z.zwischen(0.60, 1.15))
+                    } else if wurf > 0.965 - 0.05 * insel {
+                        // Daisies and tufts on the green, wherever nobody walks.
+                        (if insel > 0.56 { sorte(p) } else { GRAS }, z.zwischen(0.38, 0.72))
                     } else {
                         continue;
                     };
@@ -342,7 +347,7 @@ impl Kraut {
                         BUSCH => 150.,
                         SCHILF | SEEROSE => 120.,
                         STEIN => 85.,
-                        HALM => 48.,
+                        HALM => 62.,
                         GRAS | RISPEN => 90.,
                         _ => 78.,
                     };
