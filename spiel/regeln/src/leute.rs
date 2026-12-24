@@ -340,7 +340,13 @@ impl Welt {
                             .bauten
                             .iter()
                             .any(|b| matches!(b.art, Fischer | Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle) && b.drin(m.ort, 1.) && b.drin(z, 1.));
-                        match if direkt { Some(vec![m.ort, z]) } else { self.karte.laufweg(m.ort, z) } {
+                        match if direkt {
+                            Some(vec![m.ort, z])
+                        } else if self.ist_dieb(m) && !matches!(tun, Tun::Renn(_)) {
+                            self.schleichweg(m.ort, z)
+                        } else {
+                            self.karte.laufweg(m.ort, z)
+                        } {
                             Some(mut p) => {
                                 p.reverse();
                                 // The last step may lead under a roof or into a bed of cabbage.
