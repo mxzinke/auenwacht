@@ -324,14 +324,7 @@ impl Werk {
     }
     fn medaillon(&self, t: Option<Gd<Texture2D>>, px: f32, an: bool, hinweis: &str, w: Wunsch) -> Gd<Button> {
         let mut b = self.knopf(t, px, an, hinweis, w);
-        for (art, ring) in [("normal", if an { "ring_an" } else { "" }), ("hover", if an { "ring_an" } else { "ring_hell" }), ("pressed", "ring_an"), ("disabled", "")] {
-            let mut k = StyleBoxTexture::new_gd();
-            if let Some(t) = bild("rahmen", ring).filter(|_| !ring.is_empty()) {
-                k.set_texture(&t);
-            }
-            k.set_content_margin_all(3.);
-            b.add_theme_stylebox_override(art, &k);
-        }
+        b.set_theme_type_variation(if an { "MedaillonAn" } else { "Medaillon" });
         b
     }
     /// Something that does not go right now: the click tells why.
@@ -420,28 +413,23 @@ impl Werk {
         let mut b = Button::new_alloc();
         b.set_text(t);
         b.set_custom_minimum_size(Vector2::new(breit, 46.));
-        b.add_theme_font_override("font", &self.schrift);
-        b.add_theme_font_size_override("font_size", 21);
-        for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"] {
-            b.add_theme_color_override(c, CREME);
-        }
         self.verdrahte(&mut b, "knopf", w);
-        for (art, rahmen) in [("normal", "knopf"), ("hover", "knopf_hell"), ("pressed", "knopf_gedrueckt"), ("disabled", "knopf_matt")] {
-            let mut k = kasten(rahmen, 6.);
-            k.set_content_margin(Side::LEFT, 16.);
-            k.set_content_margin(Side::RIGHT, 16.);
-            b.add_theme_stylebox_override(art, &k);
-        }
+        b.set_theme_type_variation("Wortknopf");
         b
     }
     fn verdrahte(&self, b: &mut Gd<Button>, rahmen: &str, w: Wunsch) {
         b.set_focus_mode(control::FocusMode::NONE);
         b.set_action_mode(base_button::ActionMode::PRESS);
         b.set_default_cursor_shape(control::CursorShape::POINTING_HAND);
-        b.add_theme_stylebox_override("normal", &rahmenkasten(rahmen, 6.));
-        b.add_theme_stylebox_override("hover", &rahmenkasten(if rahmen == "knopf_an" { rahmen } else { "knopf_hell" }, 6.));
-        b.add_theme_stylebox_override("pressed", &rahmenkasten("knopf_gedrueckt", 6.));
-        b.add_theme_stylebox_override("disabled", &rahmenkasten("knopf_matt", 6.));
+        match rahmen {
+            "knopf" => b.set_theme_type_variation("Knopf"),
+            "knopf_an" => b.set_theme_type_variation("KnopfAn"),
+            _ => {
+                for (art, r) in [("normal", rahmen), ("hover", "knopf_hell"), ("pressed", "knopf_gedrueckt"), ("disabled", "knopf_matt")] {
+                    b.add_theme_stylebox_override(art, &rahmenkasten(r, 6.));
+                }
+            }
+        }
         let post = self.post.clone();
         b.signals().pressed().connect(move || post.borrow_mut().push(w.clone()));
     }
@@ -708,6 +696,37 @@ impl Tafel {
         thema.set_default_font_size(18);
         thema.set_stylebox("panel", "TooltipPanel", &kasten("sprechblase", 10.));
         thema.set_color("font_color", "TooltipLabel", TINTE);
+        // One look for all buttons of a kind: laid down once, not once for every button.
+        let mut art = |name: &str, k: [Gd<StyleBoxTexture>; 4]| {
+            thema.set_type_variation(name, "Button");
+            for (n, k) in ["normal", "hover", "pressed", "disabled"].into_iter().zip(k) {
+                thema.set_stylebox(n, name, &k);
+            }
+        };
+        let ring = |n: &str| {
+            let mut k = StyleBoxTexture::new_gd();
+            if let Some(t) = Some(n).filter(|n| !n.is_empty()).and_then(|n| bild("rahmen", n)) {
+                k.set_texture(&t);
+            }
+            k.set_content_margin_all(3.);
+            k
+        };
+        let reihe = ["knopf", "knopf_hell", "knopf_gedrueckt", "knopf_matt"];
+        art("Knopf", reihe.map(|r| kasten(r, 6.)));
+        art("KnopfAn", ["knopf_an", "knopf_an", "knopf_gedrueckt", "knopf_matt"].map(|r| kasten(r, 6.)));
+        art("Medaillon", ["", "ring_hell", "ring_an", ""].map(ring));
+        art("MedaillonAn", ["ring_an", "ring_an", "ring_an", ""].map(ring));
+        art("Wortknopf", reihe.map(|r| {
+            let mut k = kasten(r, 6.);
+            k.set_content_margin(Side::LEFT, 16.);
+            k.set_content_margin(Side::RIGHT, 16.);
+            k
+        }));
+        thema.set_font("font", "Wortknopf", &schrift("SourceSans3", 620.));
+        thema.set_font_size("font_size", "Wortknopf", 21);
+        for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"] {
+            thema.set_color(c, "Wortknopf", CREME);
+        }
         // Sliders and scroll bars of wood and brass.
         for (n, r) in [("slider", "balken_leer"), ("grabber_area", "balken_voll"), ("grabber_area_highlight", "balken_voll")] {
             thema.set_stylebox(n, "HSlider", &kasten(r, 7.));
@@ -1243,7 +1262,6 @@ impl Tafel {
             let mut innen = innen;
             innen.set_h_size_flags(SizeFlags::EXPAND_FILL);
             l.add_child(&innen);
-            l.set_custom_minimum_size(innen.get_combined_minimum_size());
             r.add_child(&l);
             *rolle = Some((l, innen));
             merke(gelesen, stempel(|h| wen.hash(h)));
@@ -1543,7 +1561,6 @@ impl Tafel {
                 let mut l = ScrollContainer::new_alloc();
                 l.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
                 l.add_child(&innen);
-                l.set_custom_minimum_size(innen.get_combined_minimum_size());
                 sp.add_child(&l);
                 *rolle = Some((l, innen));
             } else {
