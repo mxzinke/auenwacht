@@ -110,7 +110,12 @@ fn ware(w: Ware) -> Option<Gd<Texture2D>> {
     bild("ware", &schluessel(w.name()))
 }
 fn grund(g: regeln::welt::Grund) -> String {
-    if g == regeln::welt::Grund::Abgewiesen { "wortbruch".into() } else { schluessel(&format!("{g:?}")) }
+    use regeln::welt::Grund as G;
+    match g {
+        G::Abgewiesen | G::Groll => "wortbruch".into(),
+        G::Dank => "wort".into(),
+        _ => schluessel(&format!("{g:?}")),
+    }
 }
 pub fn lagebild(l: Lage) -> Option<&'static str> {
     Some(match l {
@@ -892,6 +897,7 @@ impl Tafel {
             welt.gemeldet - z.0 <= welt.meldungen.len() as u64
                 && match &welt.meldungen[welt.meldungen.len() - (welt.gemeldet - z.0) as usize].was {
                     Was::Bitte(n) => wartet(n),
+                    Was::Vorfall(s, _) => welt.vorfall_offen().is_some_and(|v| v.was == *s),
                     _ => z.1 > 0.,
                 }
         });
@@ -958,6 +964,7 @@ impl Tafel {
                 }
                 let hin = match &m.was {
                     Was::Schleicher => welt.leute.iter().find(|x| welt.ist_dieb(x)).map_or(Wunsch::Hin(m.ort), |x| Wunsch::Wahl(Wahl::Mensch(x.id))),
+                    Was::Vorfall(s, _) => welt.vorfall_offen().filter(|v| v.was == *s).map_or(Wunsch::Hin(m.ort), |v| Wunsch::Wahl(Wahl::Mensch(v.mensch))),
                     Was::Bitte(_) => Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)),
                     Was::Fertig(a) => welt.bauten.iter().find(|b| b.art == *a && regeln::abstand(b.tuer(), m.ort) < 1.).map_or(Wunsch::Hin(m.ort), |b| Wunsch::Wahl(Wahl::Bau(b.id))),
                     _ => Wunsch::Hin(m.ort),
@@ -1468,6 +1475,7 @@ impl Werk {
             (Rolle::Dorf, None) => z.add_child(&self.text("Baut und trägt", 17, false)),
             (Rolle::Haendler(_), _) => z.add_child(&self.text("Händler", 17, false)),
             (Rolle::Raeuber(_), _) => z.add_child(&self.text("Räuber", 17, false)),
+            (Rolle::Fremder, _) => z.add_child(&self.text("Nicht von hier", 17, false)),
         }
         if let Some((w, n)) = m.traegt {
             z.add_child(&self.posten(w, n, 28., false));
@@ -1476,6 +1484,12 @@ impl Werk {
             z.add_child(&self.bild(bild("grund", "krank"), 28., "Krank"));
         }
         t.add_child(&self.kopf(gesicht(m), Some(z.upcast())));
+        if let Some(v) = &welt.vorfall {
+            if let Some(b) = self.geschichte(welt, v, id) {
+                t.add_child(&b);
+                return Some(t);
+            }
+        }
         if let Some(g) = welt.gehoertes().filter(|g| g.mensch == id) {
             t.add_child(&self.klatsch(welt, g));
             return Some(t);
@@ -1505,6 +1519,49 @@ impl Werk {
             t.add_child(&z);
         }
         Some(t)
+    }
+    /// What this one has on their mind, and the answers with what they cost.
+    fn geschichte(&self, welt: &Welt, v: &regeln::vorfall::Vorfall, id: u32) -> Option<Gd<PanelContainer>> {
+        use regeln::vorfall::{Sache, Stand as S};
+        let zweiter = v.zweiter == Some(id);
+        let kind = v.was == Sache::Verlaufen && zweiter && v.stand != S::Heim;
+        if v.mensch != id && !zweiter || !kind && v.stand != S::Offen && (v.was != Sache::Wette || v.stand != S::Laeuft) {
+            return None;
+        }
+        let mut r = self.rahmen("sprechblase", 11.);
+        let mut t = self.stapel(8);
+        t.add_child(&self.satz(&texte::erzaehlt(welt, v, zweiter), 17, 262.));
+        if v.stand == S::Laeuft && !kind {
+            // The bet is on: who is ahead?
+            for (k, m) in [Some(v.mensch), v.zweiter].into_iter().flatten().enumerate() {
+                let mut z = self.zeile(8);
+                let m = welt.wer(m)?;
+                z.add_child(&self.bild(gesicht(m), 38., &m.name));
+                let mut l = self.text(&m.name, 17, false);
+                l.set_custom_minimum_size(Vector2::new(120., 0.));
+                z.add_child(&l);
+                z.add_child(&self.text(&v.punkte[k].to_string(), 24, false));
+                if v.wahl == Some(k as u8) {
+                    z.add_child(&self.bild(bild("ware", "taler"), 28., "Darauf hast du gesetzt"));
+                }
+                t.add_child(&z);
+            }
+            r.add_child(&t);
+            return Some(r);
+        }
+        for (k, wort, preis) in texte::antworten(welt, v, zweiter) {
+            let mut z = self.zeile(8);
+            let mut b = self.wortknopf(&wort, 186., Wunsch::Tu(Befehl::Entscheide(k)));
+            b.set_disabled(!welt.wahl_moeglich(k));
+            z.add_child(&b);
+            if let Some((w, n)) = preis {
+                z.add_child(&self.bild(w.map_or_else(|| bild("ware", "taler"), ware), 30., w.map_or("Taler", |w| w.name())));
+                z.add_child(&self.text(&if n > 0 { format!("+{n}") } else { format!("−{}", -n) }, 19, false));
+            }
+            t.add_child(&z);
+        }
+        r.add_child(&t);
+        Some(r)
     }
     /// What was whispered, and what one can do about it at once.
     fn klatsch(&self, welt: &Welt, g: &regeln::nacht::Geruecht) -> Gd<PanelContainer> {
@@ -2003,6 +2060,9 @@ impl Werk {
     }
 }
 fn klatschstempel(welt: &Welt, h: &mut impl std::hash::Hasher) {
+    if let Some(v) = &welt.vorfall {
+        (v.id, v.stand as u8, v.punkte, (0..3).map(|k| welt.wahl_moeglich(k)).collect::<Vec<_>>()).hash(h);
+    }
     let Some(g) = welt.gehoertes() else { return };
     (g.mensch, g.tag, welt.runde_moeglich()).hash(h);
     match g.was {

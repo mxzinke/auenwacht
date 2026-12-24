@@ -18,6 +18,8 @@ pub enum Rolle {
     Dorf,
     Haendler(u32),
     Raeuber(u32),
+    /// Somebody from elsewhere with a wish of their own.
+    Fremder,
 }
 /// What the body does; the picture has a movement for each.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
@@ -76,6 +78,15 @@ pub enum Haltung {
     /// What makes a chat a chat.
     Lachen,
     Zeigen,
+    /// Small stories.
+    Verbeugen,
+    Suchen,
+    Weinen,
+    Schlafwandeln,
+    Umarmen,
+    Nickerchen,
+    Aufschrecken,
+    Staunen,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -118,6 +129,12 @@ pub enum Wirkung {
     Prost(u32),
     /// Takes this child by the hand until the errand is done.
     AnHand(u32),
+    /// Does what this story needed.
+    Tat(u32),
+    /// Gives so many loads to this story.
+    Uebergabe(u32, u16),
+    Umarme(u32),
+    Heile(u32),
 }
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Tun {
@@ -169,6 +186,9 @@ pub struct Mensch {
     /// The hands have met.
     #[serde(default)]
     pub gefasst: bool,
+    /// Walks in their sleep.
+    #[serde(default)]
+    pub schlaf: bool,
     /// Where the guard was sent.
     pub posten: Option<Ort>,
     /// Seconds since death.
@@ -269,6 +289,9 @@ impl Welt {
                     self.verwerfen(m);
                     return;
                 }
+                if fertig && matches!(wirkung, Wirkung::Baum(_) | Wirkung::Brocken(_) | Wirkung::Fang(_)) {
+                    self.vorfall_zaehlt(m.id);
+                }
             }
             Tun::Bis(h, stunde) => {
                 Self::haltung(m, h);
@@ -355,7 +378,10 @@ impl Welt {
         if let Some(k) = kind {
             v = if abstand(k, m.ort) > 1.3 { 0.3 } else { v.min(1.15) };
         }
-        Self::haltung(m, if rennt { Haltung::Rennen } else { Haltung::Gehen });
+        if m.schlaf {
+            v = 0.6;
+        }
+        Self::haltung(m, if m.schlaf { Haltung::Schlafwandeln } else if rennt { Haltung::Rennen } else { Haltung::Gehen });
         m.tempo = v;
         let d = abstand(m.ort, z);
         let weg = v * dt;
@@ -494,6 +520,13 @@ impl Welt {
             }
             Wirkung::Pfeil(ziel) => self.schiesse(m, ziel),
             Wirkung::Eimer(voll) => m.eimer = voll,
+            Wirkung::Tat(id) => {
+                (m.hand, m.gefasst, m.eimer) = (None, false, false);
+                self.tat(id);
+            }
+            Wirkung::Uebergabe(id, _) => self.uebergabe(m, id),
+            Wirkung::Umarme(id) => self.umarme(m, id),
+            Wirkung::Heile(id) => self.heile(id),
             Wirkung::AnHand(id) => {
                 let Some(i) = self.leute.iter().position(|k| k.id == id && k.hand.is_none() && k.drin.is_none() && abstand(k.ort, m.ort) < 4.) else { return true };
                 let mut k = std::mem::take(&mut self.leute[i]);
@@ -671,6 +704,7 @@ impl Welt {
         match m.rolle {
             Rolle::Haendler(id) => return self.haendler_plan(m, id),
             Rolle::Raeuber(id) => return self.raeuber_plan(m, id),
+            Rolle::Fremder => return self.fremder_plan(m),
             Rolle::Dorf => {}
         }
         if let Some((w, n)) = m.traegt {
@@ -692,6 +726,9 @@ impl Welt {
         if m.krank {
             self.heimwaerts(m, &mut p);
             p.push_back(Tun::Tu(Haltung::Liegen, 60., Wirkung::Nichts));
+            return p;
+        }
+        if self.vorfall_plan(m, &mut p) {
             return p;
         }
         let h = self.stunde();
@@ -1043,7 +1080,7 @@ impl Welt {
         false
     }
     fn helfen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
-        if self.bauhilfe(m, p) || self.schuerfer_plan(m, p) || self.markt_plan(m, p) {
+        if self.vorfall_traegt(p) || self.bauhilfe(m, p) || self.schuerfer_plan(m, p) || self.markt_plan(m, p) {
             return true;
         }
         // Garden work in its season.

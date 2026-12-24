@@ -2,6 +2,7 @@
 use regeln::bauen::Lage;
 use regeln::leute::{Haltung, Mensch, Wer};
 use regeln::nacht::Klatsch;
+use regeln::vorfall::{Fremd, Sache, Vorfall};
 use regeln::welt::{Grund, Tod, Was};
 use regeln::bauen::Nein;
 use regeln::wunsch::{Anliegen, REIHE};
@@ -234,6 +235,8 @@ pub fn grund(g: Grund) -> &'static str {
         Grund::Angst => "Angst vor Räubern",
         Grund::Sicher => "Der Dieb ist gelaufen",
         Grund::Zank => "Streit mit den Nachbarn",
+        Grund::Dank => "Du hast geholfen",
+        Grund::Groll => "Nimmt dir etwas übel",
     }
 }
 pub fn bitte(a: Anliegen) -> &'static str {
@@ -394,7 +397,115 @@ pub fn meldung(w: &Was) -> Option<(&'static str, String, String, bool)> {
         Was::Schuerfer(n, _) => gut("knopf", "schuerfer", format!("Überraschung: {n}")),
         Was::Fest => gut("knopf", "fest", "Heute wird gefeiert".into()),
         Was::Neu(a) => gut("bau", &s(a.name()), format!("Neu: {}", a.name())),
+        Was::Vorfall(s, n) => gut("knopf", "klatsch", anlass(*s, n)),
+        Was::Ausgang(s, n, k) => ausgang(*s, n, *k),
+        Was::Gegengabe(t) => gut("ware", "taler", format!("Der Nachbar dankt. +{t} Taler")),
+        Was::Gesund(n) => gut("grund", "wort", format!("{n} ist wieder gesund")),
         Was::Verdorben(x, n) => schlecht("ware", &s(x.name()), format!("{n} verdorben")),
+    }
+}
+/// The slip that says somebody has a story.
+fn anlass(s: Sache, n: &str) -> String {
+    match s {
+        Sache::Verlaufen => format!("Wo ist {n}?"),
+        Sache::Fremder(_) => "Ein Fremder am Tor".into(),
+        Sache::Nachbar => "Ein Bote am Tor".into(),
+        Sache::Fund => format!("{n} hat etwas ausgegraben"),
+        Sache::Wette => format!("{n} gibt an"),
+        Sache::Hochzeit => format!("{n}!"),
+        Sache::Nickerchen => format!("{n} ist sehr still"),
+        Sache::Schlafwandler => "Da läuft einer im Hemd".into(),
+        Sache::Nachtsuche => "Da geht ein Licht umher".into(),
+    }
+}
+fn ausgang(s: Sache, n: &str, k: i32) -> Option<(&'static str, String, String, bool)> {
+    let taler = |t: String| Some(("ware", "taler".to_string(), t, false));
+    let gut = |t: String| Some(("grund", "wort".to_string(), t, false));
+    let na_ja = |t: String| Some(("grund", "wortbruch".to_string(), t, true));
+    match (s, k) {
+        (Sache::Verlaufen, 1) => gut(format!("{n} ist wieder da")),
+        (Sache::Verlaufen, _) => na_ja(format!("{n} kam allein heim und schmollt")),
+        (Sache::Fremder(Fremd::Gauner), 2) => gut("Der hatte einen sehr leeren Sack".into()),
+        (Sache::Fremder(Fremd::Soldat), 1) => gut("Humpel bleibt für immer".into()),
+        (Sache::Fremder(Fremd::Pilger), 2) => Some(("knopf", "schuerfer".into(), "Der Fels sah wirklich komisch aus".into(), false)),
+        (Sache::Fremder(_), 1) => gut(format!("{n} bleibt über Nacht")),
+        (Sache::Fremder(_), _) => None,
+        (Sache::Nachbar, 1) => gut("Der Nachbar will sich erinnern".into()),
+        (Sache::Nachbar, _) => na_ja("Der Bote geht. Er seufzt sehr laut.".into()),
+        (Sache::Fund, 0) => gut(format!("{n} zählt zum dritten Mal")),
+        (Sache::Fund, t) => taler(format!("+{t} Taler")),
+        (Sache::Wette, _) if n.is_empty() => taler("Unentschieden. Beide sagen, sie waren besser.".into()),
+        (Sache::Wette, 0) => na_ja(format!("{n} gewinnt. Dein Einsatz ist weg.")),
+        (Sache::Wette, t) => taler(format!("{n} gewinnt! +{t} Taler")),
+        (Sache::Hochzeit, _) => gut(format!("{n} sind ein Paar")),
+        (Sache::Nickerchen, _) => gut(format!("{n} ist jetzt wach. Und nass.")),
+        (Sache::Schlafwandler, 1) => gut(format!("{n} liegt wieder im Bett")),
+        (Sache::Schlafwandler, 0) => na_ja(format!("{n} ist im Freien aufgewacht. Mit einem Huhn.")),
+        (Sache::Schlafwandler, t) => taler(format!("{n} ist auf {} Talern aufgewacht", -t)),
+        (Sache::Nachtsuche, 1) => gut("Die Zähne sind wieder da. Sie lagen im Bier.".into()),
+        (Sache::Nachtsuche, 2) => gut("Der Ring war am Finger".into()),
+        (Sache::Nachtsuche, 3) => gut("Die Ziege stand die ganze Zeit dahinter".into()),
+        (Sache::Nachtsuche, _) => na_ja(format!("{n} geht murmelnd ins Bett")),
+    }
+}
+/// What the one with the story says. The second one has words of their own.
+pub fn erzaehlt(welt: &Welt, v: &Vorfall, zweiter: bool) -> String {
+    let nr = v.id as usize;
+    let w = |x: &[&str]| x[nr % x.len()].to_string();
+    let anderer = v.zweiter.and_then(|z| welt.wer(z)).map_or("Der da".to_string(), |m| m.name.clone());
+    match v.was {
+        Sache::Verlaufen if zweiter => w(&["Ich hab mich nicht verlaufen. Das Dorf ist weg.", "Ein Eichhörnchen hat gesagt, hier geht es lang.", "Ich wein gar nicht. Das ist Tau."]),
+        Sache::Verlaufen => {
+            let n = &v.name;
+            [format!("{n} ist weg! Eben hat {n} noch den Hund gewaschen."), format!("Hast du {n} gesehen? So groß, laut und klebrig."), format!("{n} wollte nur kurz einen Bären streicheln. Wir haben doch gar keinen Bären!")][nr % 3].clone()
+        }
+        Sache::Fremder(Fremd::Spielmann) => w(&["Ich spiele für ein Bett. Im letzten Dorf gab es das Bett, damit ich aufhöre.", "Ich kann vierzig Lieder. Dreißig davon sind über meine Füße."]),
+        Sache::Fremder(Fremd::Bader) => w(&["Zähne, Warzen, Fieber! Zwei von drei heile ich. Meist dieselben zwei.", "Wer ist krank? Nicht weglaufen! Ich seh doch, dass du humpelst."]),
+        Sache::Fremder(Fremd::Soldat) => w(&["Zwanzig Jahre Krieg, und keiner hat mir gesagt, worum es ging. Kann ich hier bleiben?", "Ich kann marschieren, graben und schweigen. Das Schweigen fällt mir schwer."]),
+        Sache::Fremder(Fremd::Pilger) => w(&["Ich war in Rom. Es war zu. Dafür hab ich unterwegs einen komischen Fels gesehen.", "Ich lauf seit zwei Jahren. Meine Schuhe sind schon da."]),
+        Sache::Fremder(Fremd::Gauner) => w(&["Ein Bett für die Nacht? Ich heiße ... Moment ... Hans. Wo steht denn das Lager? Nur so.", "Schönes Dorf. Schläft die Wache fest? Ich frag für einen Freund."]),
+        Sache::Nachbar => {
+            let (x, n) = v.ware.unwrap_or((Ware::Brennholz, 6));
+            [format!("Mein Herr hat kein {} mehr. Er sagt, es sei Absicht. Habt ihr {n}?", x.name()), format!("Wir bräuchten {n} {}. Mein Herr weint nicht, das ist der Rauch.", x.name())][nr % 2].clone()
+        }
+        Sache::Fund => w(&["Ich grab nach Rüben, und was kommt raus? Ein Topf voll Münzen. Die Rübe wär mir lieber gewesen.", "Da liegt Geld. In der Erde. Wer pflanzt denn so was?", "Klonk hat es gemacht. Erst dachte ich, das ist mein Knie."]),
+        Sache::Wette if zweiter => "Ich red nicht. Ich gewinne.".into(),
+        Sache::Wette => [format!("{anderer} sagt, ich wär langsam. Dabei verliert {anderer} sogar gegen den eigenen Schatten."), format!("Bis heut Abend schaff ich mehr als {anderer}. Mit einer Hand. Gut, mit zwei.")][nr % 2].clone(),
+        Sache::Hochzeit if zweiter => "Ich hab ja gesagt. Dann hab ich gefragt, wozu.".into(),
+        Sache::Hochzeit => [format!("Wir wollen heiraten! {anderer} weiß es auch schon."), format!("{anderer} hat mir den letzten Fisch gegeben. Das ist Liebe.")][nr % 2].clone(),
+        Sache::Nickerchen => w(&["Chrrr ... fünf Bretter ... chrrr ... sechs Bretter ... das sechste ist der Vogt ...", "Chrrr ... nein, Mutter ... ich steh schon ... chrrr ...", "Ich schlaf nicht. Ich prüf von innen, ob die Augen zu sind. Chrrr."]),
+        Sache::Schlafwandler => w(&["Ich bin ein Huhn. Alle Hühner müssen jetzt baden.", "Wer hat das Schwein auf den Turm gelassen? ... Schönes Schwein.", "Psst. Der Mond ist mir etwas schuldig."]),
+        Sache::Nachtsuche => ["Huuu! Ach, du bist es. Ich such meine Zähne. Vorhin hab ich hier noch gelacht.", "Mein Ring ist weg. Wenn die daheim das merkt, schlaf ich bei den Hühnern.", "Meine Ziege ist fort. Sie heißt Wolf. Rufen ist deshalb schwierig."][v.zahl as usize % 3].into(),
+    }
+}
+/// The answers: the words, and what they cost or bring as picture and number.
+pub fn antworten(welt: &Welt, v: &Vorfall, zweiter: bool) -> Vec<(u8, String, Option<(Option<Ware>, i32)>)> {
+    let a = |k: u8, t: &str| (k, t.to_string(), None);
+    let mit = |k: u8, t: &str, w: Option<Ware>, n: i32| (k, t.to_string(), Some((w, n)));
+    let name = |id: u32| welt.wer(id).map_or(String::new(), |m| m.name.clone());
+    match v.was {
+        Sache::Verlaufen if zweiter => vec![a(2, "Ab nach Hause!")],
+        Sache::Verlaufen => vec![a(0, "Alle suchen!"), a(1, "Kommt schon wieder")],
+        Sache::Fremder(_) => {
+            let w = Ware::ESSEN.into_iter().find(|&w| welt.bestand(w) > 0).unwrap_or(Ware::Brot);
+            vec![mit(0, "Bleib über Nacht", Some(w), -1), a(1, "Gute Reise")]
+        }
+        Sache::Nachbar => {
+            let (w, n) = v.ware.unwrap_or((Ware::Brennholz, 6));
+            vec![mit(0, "Schickt es ihm", Some(w), -(n as i32)), a(1, "Selber knapp")]
+        }
+        Sache::Fund => vec![mit(0, "In die Kasse", None, v.zahl as i32), mit(1, "Halbe-halbe", None, v.zahl as i32 / 2), a(2, "Behalt es")],
+        Sache::Wette => {
+            let e = regeln::vorfall::EINSATZ;
+            vec![mit(0, &format!("Auf {}", name(v.mensch)), None, -e), mit(1, &format!("Auf {}", name(v.zweiter.unwrap_or(0))), None, -e), a(2, "Weiterarbeiten!")]
+        }
+        Sache::Hochzeit => {
+            let (w, n) = v.ware.unwrap_or((Ware::Bier, 3));
+            vec![mit(0, "Dann wird gefeiert!", Some(w), -(n as i32)), a(1, "Aber leise")]
+        }
+        Sache::Nickerchen => vec![a(0, "Wecken"), a(1, "Schlafen lassen"), a(2, "Eimer Wasser")],
+        Sache::Schlafwandler => vec![a(0, "Heimbringen"), a(1, "Laufen lassen")],
+        Sache::Nachtsuche => vec![a(0, "Einer hilft suchen"), a(1, "Geh ins Bett")],
     }
 }
 /// What goes through somebody's head right now.

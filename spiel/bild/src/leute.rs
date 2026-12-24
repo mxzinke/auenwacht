@@ -443,7 +443,7 @@ impl Leute {
         for m in &welt.leute {
             let tracht = match m.rolle {
                 Rolle::Raeuber(_) => "raeuber",
-                Rolle::Haendler(_) => "haendler",
+                Rolle::Haendler(_) | Rolle::Fremder => "haendler",
                 Rolle::Dorf if m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == Art::Wachturm) => "wache",
                 _ => "",
             };
@@ -944,6 +944,15 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Stehen => ["stehen", "stehen_2"][zwei as usize],
         Lachen => "lachen",
         Zeigen => "zeigen",
+        // Until their own movements are there.
+        Verbeugen => "winken",
+        Suchen => "rufen",
+        Weinen => "trauern",
+        Schlafwandeln => "gehen",
+        Umarmen => "reden",
+        Nickerchen => "sitzen",
+        Aufschrecken => "aufstehen",
+        Staunen => "zeigen",
         Reden => ["reden", "reden_2"][zwei as usize],
         Winken => "winken",
         Tanzen => ["tanzen", "tanzen_2"][zwei as usize],

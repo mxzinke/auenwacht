@@ -1348,7 +1348,7 @@ impl Spiel {
         for m in &self.welt.leute {
             let zeichen = if abend && self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) {
                 ("knopf", "leute", 38.)
-            } else if self.welt.getuschel().is_some_and(|g| g.mensch == m.id) {
+            } else if self.welt.vorfall_offen().is_some_and(|v| v.mensch == m.id) || self.welt.getuschel().is_some_and(|g| g.mensch == m.id) {
                 ("knopf", "klatsch", 40.)
             } else if m.krank {
                 ("grund", "krank", 30.)
@@ -1387,6 +1387,44 @@ impl Spiel {
                 .find(|b| tafel::schluessel(b.art.name()) == rest)
                 .map(|b| t.kamera.knoten.unproject_position(Vector3::new(b.ort[0], self.welt.land.y(b.ort) + 1.5, b.ort[1]))),
             // The thief of the night: over to him, or a click on him.
+            // geschichte NAME: lets one of the small stories begin and goes to who tells it.
+            "geschichte" => {
+                use regeln::vorfall::{Fremd as F, Sache as S};
+                let was = match l[1].as_str() {
+                    "kind" => S::Verlaufen,
+                    "fund" => S::Fund,
+                    "wette" => S::Wette,
+                    "nachbar" => S::Nachbar,
+                    "hochzeit" => S::Hochzeit,
+                    "nickerchen" => S::Nickerchen,
+                    "schlafwandler" => S::Schlafwandler,
+                    "nachtsuche" => S::Nachtsuche,
+                    "bader" => S::Fremder(F::Bader),
+                    "soldat" => S::Fremder(F::Soldat),
+                    "pilger" => S::Fremder(F::Pilger),
+                    "gauner" => S::Fremder(F::Gauner),
+                    _ => S::Fremder(F::Spielmann),
+                };
+                let geht = self.welt.beginne(was);
+                godot_print!("SPUR Geschichte {was:?} {geht}");
+                for _ in 0..4000 {
+                    if self.welt.vorfall_offen().is_some() || self.welt.vorfall.is_none() {
+                        break;
+                    }
+                    self.welt.schritt();
+                }
+                return;
+            }
+            "erzaehler" | "zweiter" => {
+                let wer = self.welt.vorfall.as_ref().and_then(|v| if l[0] == "zweiter" { v.zweiter } else { Some(v.mensch) }).and_then(|id| self.welt.wer(id));
+                godot_print!("SPUR Erzähler {:?}", wer.map(|m| (&m.name, m.ort, m.haltung, m.drin)));
+                if let Some(m) = wer {
+                    let mut post = self.post.borrow_mut();
+                    post.push(Wunsch::Hin(m.ort));
+                    post.push(Wunsch::Wahl(Wahl::Mensch(m.id)));
+                }
+                return;
+            }
             "dieb" | "hindieb" => {
                 let d = self.welt.leute.iter().find(|m| self.welt.ist_dieb(m));
                 godot_print!("SPUR Dieb {:?}", d.map(|d| (d.ort, d.haltung, d.traegt)));

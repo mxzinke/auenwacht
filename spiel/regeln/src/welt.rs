@@ -51,6 +51,9 @@ pub struct Haushalt {
     /// Days a quarrel with the neighbours still lasts.
     #[serde(default)]
     pub zank: f32,
+    /// What the last story left behind: thanks or a grudge.
+    #[serde(default)]
+    pub dank: f32,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Grund {
@@ -74,6 +77,8 @@ pub enum Grund {
     Angst,
     Sicher,
     Zank,
+    Dank,
+    Groll,
 }
 /// Something the picture tells the player about.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -113,6 +118,12 @@ pub enum Was {
     Verdorben(Ware, u16),
     /// This family takes in these children.
     Aufgenommen(String, String),
+    Vorfall(crate::vorfall::Sache, String),
+    /// How it ended, and with what number.
+    Ausgang(crate::vorfall::Sache, String, i32),
+    /// The lord next door pays back.
+    Gegengabe(i32),
+    Gesund(String),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Tod {
@@ -171,6 +182,17 @@ pub struct Welt {
     /// What a dealer pays more for on a certain day.
     #[serde(default)]
     pub gesucht: Option<(crate::markt::Gast, Ware, u32)>,
+    /// The story that is going on, and when each last happened.
+    #[serde(default)]
+    pub vorfall: Option<crate::vorfall::Vorfall>,
+    #[serde(default)]
+    pub(crate) vorfaelle: Vec<(u8, u32)>,
+    #[serde(default)]
+    pub(crate) letzter_anlass: f64,
+    #[serde(default)]
+    pub(crate) nachtgast: Option<crate::vorfall::Gastbett>,
+    #[serde(default)]
+    pub(crate) gegengabe: Option<(u32, i32)>,
     /// Hours of feast that are left.
     pub fest: f32,
     pub rang: Rang,
@@ -360,6 +382,11 @@ impl Welt {
             geliehen: None,
             banden: vec![],
             vorhaben: None,
+            vorfall: None,
+            vorfaelle: vec![],
+            letzter_anlass: 0.,
+            nachtgast: None,
+            gegengabe: None,
             geruecht: None,
             gesucht: None,
             pfeile: vec![],
@@ -548,6 +575,9 @@ impl Welt {
     }
     pub fn melde(&mut self, was: Was, ort: Ort) {
         self.gemeldet += 1;
+        if matches!(was, Was::Neu(_) | Was::Bitte(_) | Was::Haendler(_) | Was::Raeuber(_) | Was::Schleicher | Was::Rang(_) | Was::Vorfall(..) | Was::Ausgang(..) | Was::Koffer(_) | Was::Schuerfer(..)) {
+            self.anlass();
+        }
         self.meldungen.push_back(Meldung { zeit: self.zeit, was, ort });
         if self.meldungen.len() > 60 {
             self.meldungen.pop_front();
@@ -703,6 +733,7 @@ impl Welt {
             koffer: false,
             seit: self.tag(),
             zank: 0.,
+            dank: 0.,
         });
         let vor = haus.and_then(|h| self.bau(h)).or(self.bauten.first()).map_or([0.; 2], |b| b.tuer());
         for k in 0..koepfe {
@@ -827,6 +858,7 @@ impl Welt {
         if takt % 10 == 0 {
             self.verteile_arbeit();
             self.fertige_melden();
+            self.vorfall_sekunde();
         }
         if jetzt.1 as u32 != vorher.1 as u32 {
             self.stundenschlag(jetzt.1 as u32);

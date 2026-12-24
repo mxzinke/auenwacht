@@ -1,0 +1,898 @@
+//! Small stories for quiet minutes: somebody wants something, the player decides, the village bears it.
+use crate::bauen::{Art::*, Weise};
+use crate::kampf::Bande;
+use crate::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
+use crate::welt::{Haushalt, Was};
+use crate::wunsch::Rang;
+use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
+use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum Fremd {
+    Spielmann,
+    /// Pulls teeth and drives out fevers.
+    Bader,
+    Soldat,
+    Pilger,
+    /// Asks a little too much about the store.
+    Gauner,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum Sache {
+    /// A child sits in the wood and does not find home.
+    Verlaufen,
+    /// Somebody at the gate asks for a bed.
+    Fremder(Fremd),
+    /// A pot of coins in the ground.
+    Fund,
+    /// Two of the same trade, and each is the faster one.
+    Wette,
+    /// The lord next door has run out of something.
+    Nachbar,
+    Hochzeit,
+    /// Asleep at work.
+    Nickerchen,
+    Schlafwandler,
+    /// A light goes round in the dark: somebody looks for something.
+    Nachtsuche,
+}
+impl Sache {
+    fn nummer(self) -> u8 {
+        match self {
+            Sache::Verlaufen => 0,
+            Sache::Fund => 1,
+            Sache::Wette => 2,
+            Sache::Nachbar => 3,
+            Sache::Hochzeit => 4,
+            Sache::Nickerchen => 5,
+            Sache::Schlafwandler => 6,
+            Sache::Nachtsuche => 7,
+            Sache::Fremder(f) => 10 + f as u8,
+        }
+    }
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum Stand {
+    /// It has begun, but nobody has noticed yet.
+    Kommt,
+    Offen,
+    Laeuft,
+    /// The lost child is on its way into two arms.
+    Heim,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Vorfall {
+    pub id: u32,
+    pub was: Sache,
+    pub stand: Stand,
+    /// Who speaks, and who else it is about.
+    pub mensch: u32,
+    pub zweiter: Option<u32>,
+    pub name: String,
+    pub ort: Ort,
+    pub bis: f64,
+    /// What is asked for, and how much of it has come.
+    pub ware: Option<(Ware, u16)>,
+    pub gebracht: u16,
+    /// Coins in the pot, or which story is told.
+    pub zahl: u16,
+    /// How far each of the two has come.
+    pub punkte: [u16; 2],
+    pub wahl: Option<u8>,
+}
+/// A stranger who may stay the night.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Gastbett {
+    pub mensch: u32,
+    pub wer: Fremd,
+    pub tag: u32,
+}
+/// Real seconds without anything to decide before a story may begin.
+const RUHE: f64 = 140.;
+pub const EINSATZ: i32 = 2;
+/// Between two who hug.
+const NAH: f32 = 0.53;
+const FREMDE: [&str; 5] = ["Fiedel-Frieder", "Bader Beiß", "Hauptmann a. D. Humpel", "Bruder Blasius", "Hans. Einfach Hans"];
+
+impl Welt {
+    /// Nobody is bored: this remembers when there was last something to decide.
+    pub(crate) fn anlass(&mut self) {
+        self.letzter_anlass = self.zeit;
+    }
+    /// Who looks after a story when it has a person in it.
+    pub fn vorfall_offen(&self) -> Option<&Vorfall> {
+        self.vorfall.as_ref().filter(|v| v.stand == Stand::Offen)
+    }
+    fn danke(&mut self, haushalt: u32, wie: f32) {
+        if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == haushalt) {
+            h.dank = (h.dank + wie).clamp(-1., 1.);
+        }
+    }
+    fn danke_mensch(&mut self, id: u32, wie: f32) {
+        if let Some(h) = self.wer(id).map(|m| m.haushalt) {
+            self.danke(h, wie);
+        }
+    }
+    /// Somebody drops what they do and does this. Not with a load, on a ladder or in a fight.
+    fn rufe(&mut self, id: u32, plan: Vec<Tun>) -> bool {
+        let Some(i) = self.leute.iter().position(|m| m.id == id && Self::rufbar(m)) else { return false };
+        let mut m = std::mem::take(&mut self.leute[i]);
+        self.verwerfen(&mut m);
+        (m.eimer, m.schlaf) = (false, false);
+        m.plan = plan.into();
+        self.merke(&m.plan, 1);
+        self.leute[i] = m;
+        true
+    }
+    fn rufbar(m: &Mensch) -> bool {
+        m.tot.is_none() && !m.fort && m.traegt.is_none() && m.gegner.is_none() && m.hand.is_none() && m.fuhre == Fuhre::Hand && !Welt::oben(m)
+    }
+    /// Adults with nothing better to do, the nearest first.
+    fn helfer(&self, ort: Ort, ausser: &[u32]) -> Vec<u32> {
+        let mut v: Vec<(f32, u32)> = self
+            .dorf()
+            .filter(|m| m.tauglich() && Self::rufbar(m) && !self.ist_wache(m) && !ausser.contains(&m.id))
+            .map(|m| (abstand(m.ort, ort) + if m.arbeit.is_some() { 40. } else { 0. }, m.id))
+            .collect();
+        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        v.into_iter().map(|x| x.1).collect()
+    }
+    fn vor_der_tuer(&self, haushalt: u32) -> Ort {
+        let b = self.bau(self.heim(haushalt)).unwrap_or(&self.bauten[0]);
+        let (t, o) = (b.tuer(), b.ort);
+        let l = abstand(t, o).max(0.1);
+        [t[0] + (t[0] - o[0]) / l * 1.4, t[1] + (t[1] - o[1]) / l * 1.4]
+    }
+    fn vor_der_burg(&self, x: f32) -> (Ort, Ort) {
+        let b = &self.bauten[0];
+        let l = b.art.plan().mass[1] / 2.;
+        (b.welt([x, l + 4.4]), b.welt([x, l + 14.]))
+    }
+    /// Every second: does a story begin, go on or end?
+    pub(crate) fn vorfall_sekunde(&mut self) {
+        if let Some((tag, taler)) = self.gegengabe.filter(|g| self.tag() >= g.0 && self.stunde() > 10.) {
+            let _ = tag;
+            self.gegengabe = None;
+            self.taler += taler;
+            let ort = self.bauten[0].tuer();
+            self.melde(Was::Gegengabe(taler), ort);
+        }
+        let Some(v) = self.vorfall.clone() else {
+            self.vielleicht();
+            return;
+        };
+        let da = |id: u32| self.wer(id).is_some_and(|m| m.tot.is_none() && !m.fort && !m.krank);
+        let gefahr = self.banden.iter().any(|b| !b.dieb && b.lager.is_none());
+        if !da(v.mensch) || v.zweiter.is_some_and(|z| !da(z)) || gefahr {
+            self.ende();
+            return;
+        }
+        let vorbei = self.zeit > v.bis;
+        match (v.was, v.stand) {
+            (Sache::Fremder(_) | Sache::Nachbar, Stand::Kommt) => {
+                if self.wer(v.mensch).is_some_and(|m| abstand(m.ort, v.ort) < 1.) {
+                    self.oeffentlich();
+                } else if vorbei {
+                    self.ende();
+                }
+            }
+            (Sache::Verlaufen, Stand::Kommt) => {
+                // First she sits there for a while, then it is noticed.
+                if self.wer(v.zweiter.unwrap_or(0)).is_some_and(|k| k.haltung == Haltung::Weinen && k.seit > 14.) {
+                    self.oeffentlich();
+                } else if vorbei {
+                    self.ende();
+                }
+            }
+            (Sache::Hochzeit, Stand::Kommt) => {
+                if self.wer(v.mensch).is_some_and(|m| abstand(m.ort, v.ort) < 1.5) {
+                    self.oeffentlich();
+                } else if vorbei {
+                    self.ende();
+                }
+            }
+            (_, Stand::Kommt) => self.oeffentlich(),
+            (_, Stand::Offen) if vorbei => {
+                // No answer is an answer too.
+                match v.was {
+                    Sache::Verlaufen => self.kind_heim(false),
+                    Sache::Schlafwandler => self.erwacht(),
+                    _ => self.ende(),
+                }
+            }
+            (Sache::Verlaufen, Stand::Laeuft) if vorbei => self.kind_heim(v.wahl == Some(0)),
+            (Sache::Wette, Stand::Laeuft) if vorbei => self.wette_aus(),
+            (Sache::Schlafwandler, Stand::Laeuft) if vorbei => self.erwacht(),
+            (Sache::Nachbar | Sache::Hochzeit, Stand::Laeuft) => {
+                if v.ware.is_none_or(|(_, n)| v.gebracht >= n) {
+                    self.geliefert();
+                } else if vorbei {
+                    self.ende();
+                }
+            }
+            (_, Stand::Laeuft | Stand::Heim) if vorbei => self.ende(),
+            _ => {}
+        }
+    }
+    fn oeffentlich(&mut self) {
+        let Some(v) = self.vorfall.as_mut() else { return };
+        v.stand = Stand::Offen;
+        let stunden = match v.was {
+            Sache::Verlaufen => 4.,
+            Sache::Nickerchen => 2.5,
+            Sache::Schlafwandler | Sache::Nachtsuche => 2.5,
+            _ => 3.5,
+        };
+        v.bis = self.zeit + stunden / 24. * TAG as f64;
+        let (was, name, ort) = (v.was, v.name.clone(), v.ort);
+        let ort = if was == Sache::Verlaufen { self.wer(self.vorfall.as_ref().unwrap().mensch).map_or(ort, |m| m.ort) } else { ort };
+        self.melde(Was::Vorfall(was, name), ort);
+    }
+    /// The story is over; whoever stood around goes on with the day.
+    fn ende(&mut self) {
+        let Some(v) = self.vorfall.take() else { return };
+        for m in self.leute.iter_mut().filter(|m| m.id == v.mensch || Some(m.id) == v.zweiter) {
+            m.schlaf = false;
+            if m.pfad.is_empty() && m.plan.iter().all(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_))) {
+                m.plan.clear();
+            }
+        }
+        self.launen();
+    }
+    fn ausgang(&mut self, was: Sache, name: String, wie: i32, ort: Ort) {
+        self.ende();
+        self.melde(Was::Ausgang(was, name, wie), ort);
+    }
+    // How a story begins
+
+    fn vielleicht(&mut self) {
+        let tag = self.tag();
+        let ruhig = self.zeit - self.letzter_anlass > RUHE && self.zeit > 0.92 * TAG as f64;
+        if !ruhig || self.fest > 0. || !self.banden.iter().all(|b| b.lager.is_some()) || self.nachtgast.is_some() {
+            return;
+        }
+        // In the first days there is less to do, so there is more to tell.
+        let juengst = |tage: u32| self.vorfaelle.iter().filter(|v| v.1 + tage > tag).count();
+        if juengst(1) >= 2 || tag >= 8 && juengst(2) >= 1 {
+            return;
+        }
+        let h = self.stunde();
+        let mut arten = vec![];
+        let mut wenn = |ja: bool, s: Sache| {
+            if ja && !self.vorfaelle.iter().any(|v| v.0 == s.nummer() && v.1 + 9 > tag) {
+                arten.push(s);
+            }
+        };
+        let arbeit = self.arbeitszeit();
+        wenn((13. ..16.5).contains(&h) && self.jahreszeit() != 3, Sache::Verlaufen);
+        wenn(arbeit && (8. ..15.).contains(&h), Sache::Fund);
+        wenn(arbeit && (7.5..12.5).contains(&h) && self.taler >= EINSATZ, Sache::Wette);
+        wenn(arbeit && (9. ..14.).contains(&h) && self.rang >= Rang::Hofdorf, Sache::Nachbar);
+        wenn((15. ..18.).contains(&h) && self.rang >= Rang::Hofdorf, Sache::Hochzeit);
+        wenn(arbeit && (9.5..16.).contains(&h), Sache::Nickerchen);
+        wenn(!(3. ..22.6).contains(&h), Sache::Schlafwandler);
+        wenn(!(2. ..21.8).contains(&h), Sache::Nachtsuche);
+        // One stranger in three days is plenty.
+        if (13. ..17.5).contains(&h) && !self.vorfaelle.iter().any(|v| v.0 >= 10 && v.1 + 3 > tag) {
+            wenn(true, Sache::Fremder(Fremd::Spielmann));
+            wenn(self.leute.iter().any(|m| m.krank), Sache::Fremder(Fremd::Bader));
+            wenn(self.rang >= Rang::Hofdorf, Sache::Fremder(Fremd::Soldat));
+            wenn(self.adern.iter().any(|a| a.wissen == crate::gebiet::Wissen::Vielleicht && a.menge > 0), Sache::Fremder(Fremd::Pilger));
+            wenn(self.rang >= Rang::Hofdorf && self.verlockung() > 50., Sache::Fremder(Fremd::Gauner));
+        }
+        while !arten.is_empty() {
+            let was = arten.swap_remove(self.zufall.unter(arten.len()));
+            if self.beginne(was) {
+                return;
+            }
+        }
+        // Nothing fits: look again in a while, not every second.
+        self.letzter_anlass += 20.;
+    }
+    /// Lets a story begin at once if there is somebody for it.
+    pub fn beginne(&mut self, was: Sache) -> bool {
+        if self.vorfall.is_some() {
+            return false;
+        }
+        let Some(mut v) = self.besetze(was) else { return false };
+        self.naechste += 1;
+        v.id = self.naechste;
+        self.vorfaelle.push((was.nummer(), self.tag()));
+        if self.vorfaelle.len() > 40 {
+            self.vorfaelle.remove(0);
+        }
+        self.vorfall = Some(v);
+        true
+    }
+    fn besetze(&mut self, was: Sache) -> Option<Vorfall> {
+        let bis = self.zeit + 0.25 * TAG as f64;
+        let los = self.zufall.unter(1000);
+        let leer = |m: &Mensch, ort: Ort| Vorfall {
+            id: 0,
+            was,
+            stand: Stand::Kommt,
+            mensch: m.id,
+            zweiter: None,
+            name: m.name.clone(),
+            ort,
+            bis,
+            ware: None,
+            gebracht: 0,
+            zahl: 0,
+            punkte: [0; 2],
+            wahl: None,
+        };
+        let frei = |m: &&Mensch| m.tauglich() && Self::rufbar(m) && !self.ist_wache(m);
+        match was {
+            Sache::Verlaufen => {
+                let kinder: Vec<_> = self.dorf().filter(|m| m.wer == Wer::Kind && Self::rufbar(m) && m.drin.is_none() && !m.krank).collect();
+                let kind = kinder.get(los % kinder.len().max(1))?;
+                let mutter = self.dorf().find(|m| m.haushalt == kind.haushalt && frei(m))?;
+                let (mut v, kind, heim) = (leer(mutter, kind.ort), kind.id, kind.ort);
+                v.name = self.wer(kind)?.name.clone();
+                v.zweiter = Some(kind);
+                // Far enough to be lost, near enough to be found.
+                let ort = (0..30).find_map(|_| {
+                    let (w, r) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(34., 62.));
+                    let o = [heim[0] + r * w.sin(), heim[1] + r * w.cos()];
+                    let wald = self.land.baeume.iter().filter(|b| b.reif() && abstand(b.ort, o) < 9.).count();
+                    let leer = self.bauten.iter().all(|b| abstand(b.ort, o) > 16.);
+                    let innen = o[0].abs() < 105. && o[1].abs() < 105. && self.karte.frei(o) && !self.land.nass(o);
+                    (innen && leer && wald > 2 && self.karte.suche(heim, o).is_some()).then_some(o)
+                })?;
+                v.ort = ort;
+                self.rufe(kind, vec![Tun::Geh(ort)]).then_some(v)
+            }
+            Sache::Fund => {
+                let grabend: Vec<_> = self
+                    .dorf()
+                    .filter(|m| frei(m) && m.drin.is_none() && m.pfad.is_empty())
+                    .filter(|m| matches!(m.haltung, Haltung::Graben | Haltung::Jaeten | Haltung::Saeen | Haltung::Haemmern) && self.land.gebiete[self.land.gebiet(m.ort)].eigen)
+                    .collect();
+                let m = grabend.get(los % grabend.len().max(1))?;
+                let mut v = leer(m, m.ort);
+                v.zahl = 4 + (los % 5) as u16;
+                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Staunen, 2.5, Wirkung::Nichts)]).then_some(v)
+            }
+            Sache::Wette => {
+                let orte: Vec<_> = self
+                    .bauten
+                    .iter()
+                    .filter(|b| b.fertig() && matches!(b.art.weise(), Weise::Wald | Weise::Bruch | Weise::Angeln) && self.hindernis(b).is_none())
+                    .filter_map(|b| {
+                        let mut w = self.dorf().filter(|m| m.arbeit == Some(b.id) && m.tauglich() && m.drin.is_none());
+                        Some((w.next()?, w.next()?))
+                    })
+                    .collect();
+                let (a, b) = orte.get(los % orte.len().max(1))?;
+                let mut v = leer(a, a.ort);
+                v.zweiter = Some(b.id);
+                Some(v)
+            }
+            Sache::Nickerchen => {
+                let v: Vec<_> = self
+                    .dorf()
+                    .filter(|m| frei(m) && m.drin.is_none() && m.arbeit.is_some() && m.pfad.is_empty())
+                    .filter(|m| matches!(m.haltung, Haltung::Faellen | Haltung::Hacken | Haltung::Angeln | Haltung::Saegen | Haltung::Graben | Haltung::Jaeten | Haltung::Kneten))
+                    .collect();
+                let m = v.get(los % v.len().max(1))?;
+                let v = leer(m, m.ort);
+                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Nickerchen, 12., Wirkung::Nichts)]).then_some(v)
+            }
+            Sache::Hochzeit => {
+                // Grown-up children who live with their parents.
+                let ledig: Vec<_> = self
+                    .dorf()
+                    .filter(|m| m.tauglich() && !self.ist_wache(m) && self.haushalt(m.haushalt).is_some_and(|h| h.trauer <= 0. && !h.koffer && h.hunger <= 0.))
+                    .filter(|m| self.dorf().filter(|x| x.haushalt == m.haushalt && x.tauglich()).count() >= 3)
+                    .collect();
+                let (a, b) = ledig.iter().enumerate().find_map(|(i, a)| ledig[i + 1..].iter().find(|b| b.haushalt != a.haushalt && b.wer != a.wer).map(|b| (*a, *b)))?;
+                let ware = [(Bier, 3), (Wein, 1), (Brot, 4), (Fisch, 4)].into_iter().find(|&(w, n)| self.bestand(w) >= n as u32 + if w.essbar() { 6 } else { 0 })?;
+                let mut v = leer(a, self.vor_der_burg(-0.45).0);
+                v.name = format!("{} und {}", a.name, b.name);
+                (v.zweiter, v.ware) = (Some(b.id), Some(ware));
+                Some(v)
+            }
+            Sache::Nachbar => {
+                let ware = [Brennholz, Bretter, Fisch, Brot, Kohl, Korn].into_iter().max_by_key(|&w| self.bestand(w) as i32 - self.ziel(w) as i32 / 2)?;
+                if self.bestand(ware) < 16 {
+                    return None;
+                }
+                let mut v = self.fremder(was, "Bote von nebenan", 200)?;
+                v.ware = Some((ware, 6));
+                Some(v)
+            }
+            Sache::Fremder(f) => self.fremder(was, FREMDE[f as usize], 40 + f as u8 * 7),
+            Sache::Schlafwandler => {
+                let v: Vec<_> = self.dorf().filter(|m| frei(m) && m.drin.is_some() && m.haltung == Haltung::Liegen).collect();
+                let m = v.get(los % v.len().max(1))?;
+                let ziel = [crate::hof::PLATZ[0] + 2.6, crate::hof::PLATZ[1] + 1.4];
+                Some(leer(m, ziel))
+            }
+            Sache::Nachtsuche => {
+                let v: Vec<_> = self.dorf().filter(|m| frei(m) && m.drin.is_some() && m.haltung == Haltung::Liegen).collect();
+                let m = v.get(los % v.len().max(1))?;
+                let haeuser: Vec<_> = self.bauten.iter().filter(|b| b.fertig() && !b.art.reihe() && !matches!(b.art, Burg | Wohnhaus) && abstand(b.ort, m.ort) < 70.).collect();
+                let b = haeuser.get(los / 7 % haeuser.len().max(1))?;
+                let mut v = leer(m, b.tuer());
+                v.zahl = (los % 3) as u16;
+                Some(v)
+            }
+        }
+    }
+    /// Somebody comes up the road and asks at the castle.
+    fn fremder(&mut self, was: Sache, name: &str, gesicht: u8) -> Option<Vorfall> {
+        let (platz, _) = self.vor_der_burg(0.8);
+        let start = self.eingang();
+        self.karte.suche(start, platz)?;
+        let mensch = self.mensch(name, Wer::Mann, 0, Rolle::Fremder, start, gesicht);
+        let bis = self.zeit + 0.3 * TAG as f64;
+        Some(Vorfall { id: 0, was, stand: Stand::Kommt, mensch, zweiter: None, name: name.into(), ort: platz, bis, ware: None, gebracht: 0, zahl: 0, punkte: [0; 2], wahl: None })
+    }
+    // What the player answers
+
+    /// Whether an answer is possible right now.
+    pub fn wahl_moeglich(&self, k: u8) -> bool {
+        let Some(v) = &self.vorfall else { return false };
+        match (v.was, k) {
+            // The child itself can be sent home as soon as it is found.
+            (Sache::Verlaufen, 2) => v.stand != Stand::Heim,
+            _ if v.stand != Stand::Offen => false,
+            (Sache::Verlaufen | Sache::Schlafwandler | Sache::Nachtsuche, 0) => !self.helfer(v.ort, &[v.mensch, v.zweiter.unwrap_or(0)]).is_empty(),
+            (Sache::Fremder(_), 0) => Ware::ESSEN.iter().any(|&w| self.bestand(w) > 0),
+            (Sache::Wette, 0 | 1) => self.taler >= EINSATZ,
+            (Sache::Nachbar | Sache::Hochzeit, 0) => v.ware.is_some_and(|(w, n)| self.bestand(w) >= n as u32),
+            (Sache::Fund | Sache::Nickerchen | Sache::Wette, 2) => true,
+            (_, 0 | 1) => true,
+            _ => false,
+        }
+    }
+    pub(crate) fn entscheide(&mut self, k: u8) -> bool {
+        if !self.wahl_moeglich(k) {
+            return false;
+        }
+        let v = self.vorfall.clone().unwrap();
+        self.anlass();
+        let laeuft = |w: &mut Welt, stunden: f32| {
+            let bis = w.zeit + (stunden / 24. * TAG) as f64;
+            if let Some(v) = &mut w.vorfall {
+                (v.stand, v.wahl, v.bis) = (Stand::Laeuft, Some(k), bis);
+            }
+        };
+        match (v.was, k) {
+            (Sache::Verlaufen, 0) => {
+                laeuft(self, 5.);
+                let kind = v.zweiter.unwrap_or(0);
+                let tuer = self.vor_der_tuer(self.wer(v.mensch).map_or(0, |m| m.haushalt));
+                for (i, id) in self.helfer(v.ort, &[v.mensch]).into_iter().take(5).enumerate() {
+                    let mut plan = vec![];
+                    for r in [26., 13.] {
+                        let w = self.zufall.zwischen(0., 6.28);
+                        let o = [v.ort[0] + r * w.sin(), v.ort[1] + r * w.cos()];
+                        if let Some(o) = self.karte.nah(o).map(crate::Land::ort) {
+                            plan.extend([Tun::Geh(o), Tun::Tu(Haltung::Suchen, 4.5, Wirkung::Nichts)]);
+                        }
+                    }
+                    if i == 0 {
+                        // The first one finds the child and leads it home by the hand.
+                        plan.extend([Tun::Geh([v.ort[0] + 1.1, v.ort[1] + 0.3]), Tun::Schau(v.ort), Tun::Tu(Haltung::Stehen, 0.8, Wirkung::AnHand(kind))]);
+                        plan.extend([Tun::Geh(tuer), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Tat(v.id))]);
+                    }
+                    self.rufe(id, plan);
+                }
+            }
+            (Sache::Verlaufen, 1) => {
+                laeuft(self, 3.);
+                self.danke_mensch(v.mensch, -0.4);
+            }
+            (Sache::Verlaufen, _) => self.kind_heim(true),
+            (Sache::Fremder(f), 0) => {
+                if let Some((i, w)) = Ware::ESSEN.iter().find_map(|&w| self.bauten.iter().position(|b| b.fertig() && b.art.lager() && self.uebrig(b, w) > 0).map(|i| (i, w))) {
+                    self.bauten[i].lager[w] -= 1;
+                    self.verbrauche(w, 1);
+                }
+                self.aufnehmen(&v, f);
+            }
+            (Sache::Fremder(f), _) => self.ausgang(v.was, v.name, if f == Fremd::Gauner { 2 } else { 0 }, v.ort),
+            (Sache::Fund, _) => {
+                let (taler, dank) = [(v.zahl as i32, -0.5), (v.zahl as i32 / 2, 0.4), (0, 1.)][k as usize];
+                self.taler += taler;
+                self.danke_mensch(v.mensch, dank);
+                self.ausgang(v.was, v.name, taler, v.ort);
+            }
+            (Sache::Wette, 2) => self.ende(),
+            (Sache::Wette, _) => {
+                self.taler -= EINSATZ;
+                laeuft(self, (18.2 - self.stunde()).clamp(1., 5.));
+            }
+            (Sache::Nachbar | Sache::Hochzeit, 0) => laeuft(self, 8.),
+            (Sache::Nachbar, _) => self.ausgang(v.was, v.name, 0, v.ort),
+            (Sache::Hochzeit, _) => {
+                self.trauung(&v);
+                self.ausgang(v.was, v.name, 0, v.ort);
+            }
+            (Sache::Nickerchen, 0) => {
+                self.danke_mensch(v.mensch, -0.2);
+                self.ende();
+                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts)]);
+            }
+            (Sache::Nickerchen, 1) => {
+                laeuft(self, 2.);
+                self.danke_mensch(v.mensch, 0.4);
+            }
+            (Sache::Nickerchen, _) => {
+                laeuft(self, 2.);
+                let neben = self.daneben_stehen(v.ort);
+                let wer = self.helfer(v.ort, &[v.mensch]).first().copied();
+                let plan = vec![Tun::Geh(neben), Tun::Schau(v.ort), Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Tat(v.id)), Tun::Tu(Haltung::Lachen, 1.84, Wirkung::Nichts), Tun::Tu(Haltung::Lachen, 1.84, Wirkung::Nichts)];
+                if let Some(id) = wer.filter(|&id| self.rufe(id, plan)) {
+                    // Two buckets are better than one.
+                    if let Some(m) = self.leute.iter_mut().find(|m| m.id == id) {
+                        m.eimer = true;
+                    }
+                }
+            }
+            (Sache::Schlafwandler | Sache::Nachtsuche, 0) => {
+                laeuft(self, 3.);
+                let Some(ort) = self.wer(v.mensch).map(|m| m.ort) else { return true };
+                if v.was == Sache::Schlafwandler {
+                    // There stands a sleeper, waiting to be fetched.
+                    self.rufe(v.mensch, vec![Tun::Tu(Haltung::Stehen, 200., Wirkung::Nichts)]);
+                    if let Some(m) = self.leute.iter_mut().find(|m| m.id == v.mensch) {
+                        m.schlaf = true;
+                    }
+                }
+                let familie = self.wer(v.mensch).map(|m| m.haushalt);
+                let helfer = self.helfer(ort, &[v.mensch]);
+                let wer = helfer.iter().copied().find(|&id| self.wer(id).map(|m| m.haushalt) == familie).or(helfer.first().copied());
+                let neben = self.daneben_stehen(ort);
+                let mut plan = vec![Tun::Geh(neben)];
+                if v.was == Sache::Nachtsuche {
+                    plan.extend([Tun::Tu(Haltung::Suchen, 9., Wirkung::Nichts), Tun::Tu(Haltung::Staunen, 2.5, Wirkung::Nichts)]);
+                }
+                plan.extend([Tun::Schau(ort), Tun::Tu(Haltung::Winken, 1.6, Wirkung::Tat(v.id))]);
+                if let Some(id) = wer {
+                    self.rufe(id, plan);
+                }
+            }
+            (Sache::Schlafwandler, _) => laeuft(self, 2.),
+            (Sache::Nachtsuche, _) => {
+                self.danke_mensch(v.mensch, -0.25);
+                self.ausgang(v.was, v.name, 0, v.ort);
+            }
+        }
+        true
+    }
+    fn daneben_stehen(&self, ort: Ort) -> Ort {
+        (0..8)
+            .map(|k| [ort[0] + 1.2 * (k as f32 * 0.785).sin(), ort[1] + 1.2 * (k as f32 * 0.785).cos()])
+            .find(|&p| self.karte.frei(p) && self.leute.iter().all(|m| m.drin.is_some() || abstand(m.ort, p) > 0.6))
+            .unwrap_or([ort[0] + 1., ort[1]])
+    }
+    /// A helper has reached the one it is about.
+    pub(crate) fn tat(&mut self, id: u32) {
+        let Some(v) = self.vorfall.clone().filter(|v| v.id == id) else { return };
+        match v.was {
+            Sache::Verlaufen => self.kind_heim(true),
+            Sache::Nickerchen => {
+                self.danke_mensch(v.mensch, -0.45);
+                // The whole village laughs, all but one.
+                for h in self.haushalte.iter().map(|h| h.id).collect::<Vec<_>>() {
+                    self.danke(h, 0.2);
+                }
+                self.ausgang(v.was, v.name, 0, v.ort);
+                self.rufe(v.mensch, vec![Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts), Tun::Tu(Haltung::Frieren, 9., Wirkung::Nichts)]);
+            }
+            Sache::Schlafwandler | Sache::Nachtsuche => {
+                self.danke_mensch(v.mensch, 0.5);
+                let ort = self.wer(v.mensch).map_or(v.ort, |m| m.ort);
+                let wie = if v.was == Sache::Schlafwandler { 1 } else { 1 + v.zahl as i32 };
+                self.ausgang(v.was, v.name, wie, ort);
+                let erst = if v.was == Sache::Schlafwandler { Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts) } else { Tun::Tu(Haltung::Jubeln, 3., Wirkung::Nichts) };
+                self.rufe(v.mensch, vec![erst]);
+            }
+            _ => {}
+        }
+    }
+    fn kind_heim(&mut self, gut: bool) {
+        let Some(v) = self.vorfall.clone() else { return };
+        let (mutter, kind) = (v.mensch, v.zweiter.unwrap_or(0));
+        let haus = self.wer(mutter).map_or(0, |m| m.haushalt);
+        self.danke(haus, if gut { 1. } else { -0.2 });
+        let ort = self.wer(kind).map_or(v.ort, |k| k.ort);
+        self.melde(Was::Ausgang(v.was, v.name, gut as i32), ort);
+        let bis = self.zeit + 0.12 * TAG as f64;
+        if let Some(v) = &mut self.vorfall {
+            (v.stand, v.bis) = (Stand::Heim, bis);
+        }
+        // The hand of the helper lets go first.
+        for m in self.leute.iter_mut().filter(|m| m.id == kind || m.hand == Some(kind)) {
+            (m.hand, m.gefasst) = (None, false);
+        }
+        self.rufe(mutter, vec![]);
+        self.rufe(kind, vec![]);
+    }
+    /// Both arms around the other, in the same moment.
+    pub(crate) fn umarme(&mut self, m: &mut Mensch, id: u32) {
+        let Some(i) = self.leute.iter().position(|x| x.id == id && Self::rufbar(x) && x.drin.is_none() && abstand(x.ort, m.ort) < 3.) else { return };
+        let z = self.leute[i].ort;
+        let d = abstand(z, m.ort).max(0.01);
+        let (rx, rz) = ((z[0] - m.ort[0]) / d, (z[1] - m.ort[1]) / d);
+        m.ort = [z[0] - rx * NAH, z[1] - rz * NAH];
+        m.blick = rx.atan2(rz);
+        m.plan.push_back(Tun::Tu(Haltung::Umarmen, 3., Wirkung::Nichts));
+        let mut x = std::mem::take(&mut self.leute[i]);
+        self.verwerfen(&mut x);
+        x.blick = (-rx).atan2(-rz);
+        x.plan.push_back(Tun::Tu(Haltung::Umarmen, 3., Wirkung::Nichts));
+        self.leute[i] = x;
+        self.vorfall = None;
+    }
+    fn erwacht(&mut self) {
+        let Some(v) = self.vorfall.clone() else { return };
+        let ort = self.wer(v.mensch).map_or(v.ort, |m| m.ort);
+        self.danke_mensch(v.mensch, -0.15);
+        // Now and then somebody lost a coin where nobody walks by day.
+        let taler = if self.zufall.zahl() < 0.4 { 2 } else { 0 };
+        self.taler += taler;
+        self.ausgang(v.was, v.name, -taler, ort);
+        self.rufe(v.mensch, vec![Tun::Tu(Haltung::Aufschrecken, 1.2, Wirkung::Nichts)]);
+    }
+    /// A tree, a stone, a fish: it counts for the bet.
+    pub(crate) fn vorfall_zaehlt(&mut self, id: u32) {
+        if let Some(v) = self.vorfall.as_mut().filter(|v| v.was == Sache::Wette && v.stand == Stand::Laeuft) {
+            if v.mensch == id {
+                v.punkte[0] += 1;
+            } else if v.zweiter == Some(id) {
+                v.punkte[1] += 1;
+            }
+        }
+    }
+    fn wette_aus(&mut self) {
+        let Some(v) = self.vorfall.clone() else { return };
+        let sieger = match v.punkte[0].cmp(&v.punkte[1]) {
+            std::cmp::Ordering::Greater => Some(0),
+            std::cmp::Ordering::Less => Some(1),
+            _ => None,
+        };
+        let id = if sieger == Some(1) { v.zweiter.unwrap_or(v.mensch) } else { v.mensch };
+        let (name, ort) = self.wer(id).map_or((v.name.clone(), v.ort), |m| (m.name.clone(), m.ort));
+        let gewinn = match sieger {
+            None => EINSATZ,
+            Some(s) if v.wahl == Some(s) => EINSATZ * 2,
+            _ => 0,
+        };
+        self.taler += gewinn;
+        if sieger.is_some() {
+            self.danke_mensch(id, 0.4);
+        }
+        self.ausgang(v.was, if sieger.is_some() { name } else { String::new() }, gewinn, ort);
+        self.rufe(id, vec![Tun::Tu(Haltung::Jubeln, 5., Wirkung::Nichts)]);
+    }
+    fn trauung(&mut self, v: &Vorfall) {
+        let Some(z) = v.zweiter else { return };
+        let Some(alt) = self.wer(v.mensch).and_then(|m| self.haushalt(m.haushalt)).cloned() else { return };
+        self.naechste += 1;
+        let id = self.naechste;
+        // Two begin with nothing but a wish for a house.
+        let neu = Haushalt { id, haus: None, seit: self.tag(), zank: 0., versprechen: 0., abgewiesen: 0., koffer: false, trauer: 0., dank: 0.6, tuch: 0., bier: 0., ..alt };
+        self.haushalte.push(neu);
+        for m in self.leute.iter_mut().filter(|m| m.id == v.mensch || m.id == z) {
+            m.haushalt = id;
+        }
+    }
+    fn geliefert(&mut self) {
+        let Some(v) = self.vorfall.clone() else { return };
+        if v.was == Sache::Hochzeit {
+            self.trauung(&v);
+            for id in [Some(v.mensch), v.zweiter].into_iter().flatten() {
+                self.danke_mensch(id, 0.4);
+            }
+            self.ausgang(v.was, v.name, 1, v.ort);
+            self.feste_feiern((24. - self.stunde()).clamp(4., 9.));
+        } else {
+            let (w, n) = v.ware.unwrap_or((Brennholz, 0));
+            // He pays back more than it was worth, but not at once.
+            let taler = (w.wert() * n as i32 * 3 / 2).clamp(8, 24);
+            self.gegengabe = Some((self.tag() + 3, taler));
+            self.ausgang(v.was, v.name, 1, v.ort);
+        }
+    }
+    /// Free hands carry what the story asks for.
+    pub(crate) fn vorfall_traegt(&mut self, p: &mut VecDeque<Tun>) -> bool {
+        let Some(v) = self.vorfall.as_ref().filter(|v| v.stand == Stand::Laeuft) else { return false };
+        let Some((w, n)) = v.ware else { return false };
+        let (id, ort) = (v.id, v.ort);
+        let gehen: u16 = self.leute.iter().flat_map(|m| &m.plan).map(|t| if let Tun::Tu(_, _, Wirkung::Uebergabe(i, k)) = t { if *i == id { *k } else { 0 } } else { 0 }).sum();
+        let fehlt = n.saturating_sub(v.gebracht + gehen);
+        if fehlt == 0 {
+            return false;
+        }
+        let Some((s, von, da)) = self.quelle(ort, w, 1, None) else { return false };
+        let k = da.min(w.last()).min(fehlt);
+        self.hole(p, s, von, w, k);
+        let w = self.zufall.zwischen(0., 6.28);
+        p.push_back(Tun::Geh([ort[0] + 1.3 * w.sin(), ort[1] + 1.3 * w.cos()]));
+        p.push_back(Tun::Schau(ort));
+        p.push_back(Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Uebergabe(id, k)));
+        true
+    }
+    pub(crate) fn uebergabe(&mut self, m: &mut Mensch, id: u32) {
+        let Some((w, n)) = m.traegt else { return };
+        if let Some(v) = self.vorfall.as_mut().filter(|v| v.id == id && v.ware.is_some_and(|x| x.0 == w)) {
+            v.gebracht += n;
+            m.traegt = None;
+            self.verbrauche(w, n);
+        }
+    }
+    // What those in the story do
+
+    /// True if the story decides what this one does next.
+    pub(crate) fn vorfall_plan(&mut self, m: &mut Mensch, p: &mut VecDeque<Tun>) -> bool {
+        m.schlaf = false;
+        let Some(v) = self.vorfall.as_ref().filter(|v| v.mensch == m.id || v.zweiter == Some(m.id)).cloned() else { return false };
+        let erster = v.mensch == m.id;
+        let tu = |h, t| Tun::Tu(h, t, Wirkung::Nichts);
+        match (v.was, v.stand) {
+            (Sache::Verlaufen, Stand::Heim) => {
+                let tuer = self.vor_der_tuer(m.haushalt);
+                let andere = self.wer(if erster { v.zweiter.unwrap_or(0) } else { v.mensch }).map_or(tuer, |x| x.ort);
+                if abstand(m.ort, tuer) > 1.4 {
+                    p.push_back(if erster { Tun::Geh(tuer) } else { Tun::Renn([tuer[0] + NAH, tuer[1]]) });
+                } else if !erster && abstand(m.ort, andere) < 2.5 {
+                    p.push_back(Tun::Tu(Haltung::Stehen, 0.1, Wirkung::Umarme(v.mensch)));
+                } else {
+                    p.extend([Tun::Schau(andere), tu(Haltung::Winken, 1.5)]);
+                }
+            }
+            (Sache::Verlaufen, _) if !erster => {
+                if abstand(m.ort, v.ort) > 1. {
+                    p.push_back(Tun::Geh(v.ort));
+                }
+                p.push_back(tu(Haltung::Weinen, 24.));
+            }
+            (Sache::Verlaufen, Stand::Offen | Stand::Laeuft) => {
+                let tuer = self.vor_der_tuer(m.haushalt);
+                if abstand(m.ort, tuer) > 5. {
+                    p.push_back(Tun::Geh(tuer));
+                } else {
+                    let w = self.zufall.zwischen(0., 6.28);
+                    p.push_back(Tun::Geh([tuer[0] + 2. * w.sin(), tuer[1] + 2. * w.cos()]));
+                }
+                p.push_back(tu(Haltung::Suchen, 8.));
+            }
+            (Sache::Fund, Stand::Kommt | Stand::Offen) => p.extend([tu(Haltung::Staunen, 2.5), tu(Haltung::Stehen, 4.)]),
+            (Sache::Nickerchen, _) => p.push_back(tu(Haltung::Nickerchen, 30.)),
+            (Sache::Wette, Stand::Kommt | Stand::Offen) => {
+                let Some(z) = (if erster { v.zweiter } else { Some(v.mensch) }).and_then(|id| self.wer(id)).map(|x| x.ort) else { return false };
+                // Two who boast stand face to face.
+                if !erster && abstand(m.ort, z) > 1.6 {
+                    let d = abstand(m.ort, z);
+                    p.push_back(Tun::Geh([z[0] + (m.ort[0] - z[0]) / d * 1.15, z[1] + (m.ort[1] - z[1]) / d * 1.15]));
+                }
+                p.push_back(Tun::Schau(z));
+                p.push_back([tu(Haltung::Reden, 5.), tu(Haltung::Zeigen, 3.26), tu(Haltung::Lachen, 1.84)][self.zufall.unter(3)].clone());
+            }
+            (Sache::Hochzeit, _) => {
+                let (ort, hin) = self.vor_der_burg(if erster { -0.45 } else { 0.45 });
+                if abstand(m.ort, ort) > 0.4 {
+                    p.push_back(Tun::Geh(ort));
+                }
+                p.push_back(Tun::Schau(hin));
+                p.push_back([tu(Haltung::Stehen, 6.), tu(Haltung::Lachen, 1.84), tu(Haltung::Winken, 2.)][self.zufall.unter(3)].clone());
+            }
+            (Sache::Schlafwandler, _) => {
+                m.schlaf = true;
+                let w = self.zufall.zwischen(0., 6.28);
+                let mitte = if abstand(m.ort, v.ort) > 6. { v.ort } else { [v.ort[0] + 5. * w.sin(), v.ort[1] + 5. * w.cos()] };
+                p.push_back(Tun::Geh(self.karte.nah(mitte).map_or(mitte, crate::Land::ort)));
+                p.push_back(tu(Haltung::Stehen, 3.));
+            }
+            (Sache::Nachtsuche, _) => {
+                let w = self.zufall.zwischen(0., 6.28);
+                let o = [v.ort[0] + 3. * w.sin(), v.ort[1] + 3. * w.cos()];
+                p.push_back(Tun::Geh(self.karte.nah(o).map_or(o, crate::Land::ort)));
+                p.push_back(tu([Haltung::Suchen, Haltung::Staunen][self.zufall.unter(2)], 4.5));
+            }
+            _ => return false,
+        }
+        true
+    }
+    fn aufnehmen(&mut self, v: &Vorfall, f: Fremd) {
+        let tag = self.tag();
+        let mut wie = 1;
+        match f {
+            Fremd::Soldat => {
+                // He moves in where there is most room at the table.
+                let wo = self.haushalte.iter().filter(|h| !h.koffer).min_by_key(|h| (h.haus.is_none(), self.dorf().filter(|m| m.haushalt == h.id).count())).map(|h| h.id);
+                if let (Some(h), Some(m)) = (wo, self.leute.iter_mut().find(|m| m.id == v.mensch)) {
+                    (m.rolle, m.haushalt, m.name) = (Rolle::Dorf, h, "Humpel".into());
+                }
+            }
+            Fremd::Pilger => {
+                if let Some(a) = self.adern.iter_mut().find(|a| a.wissen == crate::gebiet::Wissen::Vielleicht && a.menge > 0) {
+                    a.wissen = crate::gebiet::Wissen::Wahrscheinlich;
+                    wie = 2;
+                }
+            }
+            _ => {}
+        }
+        if f != Fremd::Soldat {
+            self.nachtgast = Some(Gastbett { mensch: v.mensch, wer: f, tag });
+        }
+        self.ausgang(v.was, v.name.clone(), wie, v.ort);
+        self.rufe(v.mensch, vec![Tun::Tu(Haltung::Verbeugen, 2.4, Wirkung::Nichts)]);
+    }
+    /// Up the road, a bow, a bed perhaps, and on.
+    pub(crate) fn fremder_plan(&mut self, m: &mut Mensch) -> VecDeque<Tun> {
+        let mut p = VecDeque::new();
+        let tu = |h, t| Tun::Tu(h, t, Wirkung::Nichts);
+        if let Some(v) = self.vorfall.as_ref().filter(|v| v.mensch == m.id) {
+            let burg = self.bauten[0].tuer();
+            if abstand(m.ort, v.ort) > 0.8 {
+                p.extend([Tun::Geh(v.ort), Tun::Schau(burg), tu(Haltung::Verbeugen, 2.4)]);
+            } else {
+                p.push_back(tu([Haltung::Stehen, Haltung::Stehen, Haltung::Winken][self.zufall.unter(3)], 6.));
+            }
+            return p;
+        }
+        let fort = |w: &Welt| VecDeque::from([Tun::Geh(w.eingang()), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
+        let Some(g) = self.nachtgast.filter(|g| g.mensch == m.id) else { return fort(self) };
+        let h = self.stunde();
+        let abend = g.tag == self.tag() && h > 6.;
+        if g.wer == Fremd::Bader && abend {
+            // From door to door while somebody lies ill.
+            if let Some(k) = self.leute.iter().find(|k| k.krank && k.tot.is_none()).map(|k| (k.id, k.haushalt)) {
+                let tuer = self.bau(self.heim(k.1)).map_or(m.ort, |b| b.tuer());
+                p.extend([Tun::Geh(tuer), tu(Haltung::Klopfen, 2.5), Tun::Tu(Haltung::Kneten, 14., Wirkung::Heile(k.0))]);
+                return p;
+            }
+        }
+        if abend && h < 22.4 {
+            let platz = self.bauten.iter().find(|b| b.art == Taverne && b.fertig()).map_or(crate::hof::PLATZ, |b| b.tuer());
+            if g.wer == Fremd::Spielmann && h > 18.5 {
+                if self.fest <= 0. {
+                    self.feste_feiern(22.4 - h);
+                }
+                let (ort, hin) = self.vor_der_burg(3.2);
+                if abstand(m.ort, ort) > 0.5 {
+                    p.push_back(Tun::Geh(ort));
+                }
+                p.extend([Tun::Schau(hin), tu(Haltung::Musizieren, 30.)]);
+                return p;
+            }
+            let w = self.zufall.zwischen(0., 6.28);
+            let o = [platz[0] + 3.4 * w.sin(), platz[1] + 3.4 * w.cos()];
+            p.extend([Tun::Geh(self.karte.nah(o).map_or(o, crate::Land::ort)), tu([Haltung::Stehen, Haltung::Reden][self.zufall.unter(2)], 14.)]);
+            return p;
+        }
+        if m.drin.is_none() && (h > 20. || h < 1.) {
+            let b = self.bauten.iter().find(|b| b.fertig() && matches!(b.art, Gaestekammer | Taverne)).unwrap_or(&self.bauten[0]);
+            p.extend([Tun::Geh(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(b.id))]);
+            p.push_back(Tun::Bis(Haltung::Liegen, if g.wer == Fremd::Gauner { 1. } else { 6.4 }));
+            return p;
+        }
+        self.nachtgast = None;
+        if g.wer == Fremd::Gauner && h < 5. {
+            // The bed is still warm, and so are his fingers.
+            self.naechste += 1;
+            let (id, start) = (self.naechste, self.eingang());
+            self.banden.push(Bande { id, start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false });
+            m.rolle = Rolle::Raeuber(id);
+            self.geschichte.letzter_dieb = self.tag();
+            p.push_back(tu(Haltung::Stehen, 0.5));
+            return p;
+        }
+        p.push_back(tu(Haltung::Winken, 2.));
+        p.extend(fort(self));
+        p
+    }
+    pub(crate) fn heile(&mut self, id: u32) {
+        let Some(k) = self.leute.iter_mut().find(|m| m.id == id) else { return };
+        k.krank = false;
+        let (h, name, ort) = (k.haushalt, k.name.clone(), k.ort);
+        self.danke(h, 0.6);
+        self.melde(Was::Gesund(name), ort);
+    }
+}

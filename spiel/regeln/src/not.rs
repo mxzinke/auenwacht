@@ -123,6 +123,7 @@ impl Welt {
             h.trauer = (h.trauer - 0.25).max(0.);
             h.versprechen *= 0.75;
             h.abgewiesen *= 0.6;
+            h.dank *= 0.7;
         }
         self.folgen();
         self.launen();
@@ -208,6 +209,11 @@ impl Welt {
             }
             if h.abgewiesen > 0.3 {
                 g.push((Grund::Abgewiesen, -0.2 * h.abgewiesen));
+            }
+            if h.dank > 0.1 {
+                g.push((Grund::Dank, 0.3 * h.dank));
+            } else if h.dank < -0.1 {
+                g.push((Grund::Groll, 0.35 * h.dank));
             }
             if h.trauer > 0. {
                 g.push((Grund::Trauer, -0.5 * h.trauer));

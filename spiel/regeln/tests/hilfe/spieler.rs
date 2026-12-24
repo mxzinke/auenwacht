@@ -134,6 +134,10 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     if w.burg_naechstes().is_some_and(|a| a.plan().preis.iter().all(|&(x, n)| w.bestand(x) >= n as u32 / 2)) {
         let _ = w.befehl(Befehl::Burg);
     }
+    if w.vorfall_offen().is_some() {
+        let k = [0, 1, 2][w.tag() as usize % 3];
+        let _ = [k, 0, 1].into_iter().any(|k| w.befehl(Befehl::Entscheide(k)).is_ok());
+    }
     // Promises only what is likely to come true.
     for b in w.bitten.clone().iter().filter(|b| b.stand == wunsch::Stand::Offen) {
         use wunsch::Anliegen::*;

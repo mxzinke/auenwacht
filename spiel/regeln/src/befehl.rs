@@ -44,6 +44,8 @@ pub enum Befehl {
     /// Listens to what is whispered at the tavern.
     Zuhoeren,
     Schlichten(crate::nacht::Urteil),
+    /// What the player says to the one with a story.
+    Entscheide(u8),
     /// Stop, thief!
     Haltet(u32),
     /// Brings a site to the front of the row.
@@ -51,6 +53,13 @@ pub enum Befehl {
 }
 impl Welt {
     pub fn befehl(&mut self, b: Befehl) -> Result<(), Nein> {
+        let r = self.ausfuehren(b);
+        if r.is_ok() {
+            self.anlass();
+        }
+        r
+    }
+    fn ausfuehren(&mut self, b: Befehl) -> Result<(), Nein> {
         match b {
             Befehl::Bau { art, ort, dreh } => {
                 let an = self.pruefe(art, ort, dreh)?;
@@ -168,6 +177,11 @@ impl Welt {
             }
             Befehl::Schlichten(u) => {
                 if !self.schlichten(u) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Entscheide(k) => {
+                if !self.entscheide(k) {
                     return Err(Nein::Gesperrt);
                 }
             }
