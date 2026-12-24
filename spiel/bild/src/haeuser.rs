@@ -327,6 +327,7 @@ impl Haeuser {
                     k.add_child(&m);
                     teile.push(m);
                 }
+                crate::formen::eine_mitte(&mut teile[..2]);
                 let schnee = f.saum.as_ref().map(|mesh| {
                     let mut m = MeshInstance3D::new_alloc();
                     m.set_mesh(mesh);

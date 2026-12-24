@@ -223,7 +223,7 @@ fn vorlagen() -> HashMap<Sorte, Gd<Node3D>> {
             let l = x.get_name().to_string().rsplit('_').next().and_then(|l| l.parse::<usize>().ok()).unwrap_or(0);
             let gross = matches!(s, Sorte::Ochse | Sorte::Reh | Sorte::Schaf | Sorte::Schwein);
             let (von, bis) = if gross { [(0., 13.), (13., 40.), (40., 150.)] } else { [(0., 8.), (8., 24.), (24., 75.)] }[l.min(2)];
-            sicht(&x, von, bis);
+            sicht(&x, von, bis + 0.3);
             if l == 0 {
                 x.set_cast_shadows_setting(Wurf::OFF);
             }

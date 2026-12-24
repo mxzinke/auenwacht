@@ -354,7 +354,8 @@ impl Leute {
                 if let Some(s) = &self.stoff {
                     x.set_material_override(s);
                 }
-                sicht(&x, von, bis);
+                // A hand's breadth of both, for each layer has its own middle, and no head goes missing between two.
+                sicht(&x, von, bis + 0.3);
                 gestell.add_child(&x);
                 x.set_skeleton_path("..");
                 if i == 0 && t.arm {

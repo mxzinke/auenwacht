@@ -109,6 +109,7 @@ impl Hoefe {
             k.add_child(&m);
             v.push(m);
         }
+        crate::formen::eine_mitte(&mut v);
         v
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, tiere: &Tiere, leute: &crate::leute::Leute, abend: f32, regen: f32, dt: f32) {

@@ -294,6 +294,7 @@ impl Aufbauten {
             k.add_child(&m);
             teile.push(m);
         }
+        crate::formen::eine_mitte(&mut teile[..2]);
         let v = |p: [f32; 3]| Vector3::new(p[0], p[1], p[2]);
         let raeder = bau
             .dreht
