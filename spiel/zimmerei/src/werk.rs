@@ -73,7 +73,7 @@ impl Werk {
         self.gebogen(f, s, c, p, &[], 0.);
     }
     /// A face of something round: its own normal for each corner, the picture moved by `weg`.
-    fn gebogen(&mut self, f: f32, s: Stoff, c: V, p: &[V], weich: &[V], weg: f32) {
+    pub fn gebogen(&mut self, f: f32, s: Stoff, c: V, p: &[V], weich: &[V], weg: f32) {
         // The game uses identical textures, units and shaders for these pairs.
         let material = |s| match s {
             Eisen => Erde,
@@ -113,6 +113,17 @@ impl Werk {
         for j in 2..p.len() as u32 {
             n.index.extend([start, start + j - 1, start + j]);
         }
+    }
+    /// Lays the picture of the corners built last by hand.
+    pub fn bild(&mut self, s: Stoff, uv: &[[f32; 2]]) {
+        let paar = |a: Stoff| match a {
+            Eisen => Erde,
+            Pflanze => Tuch,
+            _ => a,
+        };
+        let n = &mut self.netze.iter_mut().find(|n| paar(n.stoff) == paar(s)).unwrap().uv;
+        let ab = n.len() - uv.len();
+        n[ab..].copy_from_slice(uv);
     }
     #[allow(clippy::too_many_arguments)]
     pub fn kasten(&mut self, f: f32, s: Stoff, c: V, m: V, x: V, y: V, z: V) {
