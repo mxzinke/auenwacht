@@ -32,7 +32,7 @@ use Stoff::*;
 pub use bruecke::{Uebergang, uebergang};
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use markt::stand;
-pub use mauer::{Wehrbau, ramme, truemmer};
+pub use mauer::{Wehrbau, ramme, torbruch, truemmer};
 pub use spuren::{Spur, spur};
 use werk::*;
 pub use zier::{Zier, ziere};

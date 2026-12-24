@@ -196,9 +196,11 @@ def pruefen(pfad, infos, figuren, griff=None):
             lokal = ort[:, None] - f.ort[j]
             for idx in np.linspace(0, len(t) - 1, 9).astype(int):
                 haut = (w[:, :, None] * (p[idx, j] + (r[idx, j] @ lokal[..., None])[..., 0])).sum(axis=1)
-                ruecken = haut[np.isin(j[:, 0], [1, 2, 3, 4]), 1].min()
-                # The cloth gives way by up to three centimetres under a stout back.
-                assert -0.03 < ruecken < 0.01 and haut[:, 1].min() > -0.03 and abs(haut[:, 2]).max() < 0.962
+                # The stretcher gives way by three centimetres, and the tip of a hood slips under the neck.
+                kopf, leib = haut[-len(lesen(netze[1]["POSITION"])):], haut[: len(lesen(netze[0]["POSITION"]))]
+                ruecken = leib[np.isin(j[: len(leib), 0], [1, 2, 3, 4]), 1].min()
+                wert = (ruecken, leib[:, 1].min(), kopf[:, 1].min(), abs(haut[:, 2]).max())
+                assert -0.03 < ruecken < 0.01 and wert[1] > -0.03 and wert[2] > -0.14 and wert[3] < 0.962, (art, wert)
                 assert haut[np.isin(j[:, 0], [5, 6]), 2].mean() < 0
         if tat == "aufrappeln":
             fest = (t >= 0.44) & (t <= 0.56)

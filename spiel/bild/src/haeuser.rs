@@ -32,6 +32,8 @@ pub struct Haus {
     alt: Vec<Gd<MeshInstance3D>>,
     /// How far a little door is open.
     auf: f32,
+    /// The damage it had, so that a new blow can be seen.
+    wunde: f32,
 }
 impl Haus {
     /// How far along the ray the first wall or roof stands, only what is already built.
@@ -436,7 +438,7 @@ impl Haeuser {
                 self.wurzel.add_child(&k);
                 self.alle.insert(
                     b.id,
-                    Haus { knoten: k, teile, schnee, heizt: false, plan: f, lage: l, fortschritt: -1., licht: -1., bluete: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter, alt, auf: 0. },
+                    Haus { knoten: k, teile, schnee, heizt: false, plan: f, lage: l, fortschritt: -1., licht: -1., bluete: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter, alt, auf: 0., wunde: 0. },
                 );
             }
             let h = self.alle.get_mut(&b.id).unwrap();
@@ -506,6 +508,11 @@ impl Haeuser {
                 if b.art == Art::Mauer && !h.raeder.is_empty() {
                     let nah = welt.leute.iter().any(|m| m.drin.is_none() && (m.ort[0] - b.ort[0]).abs() < 1.7 && (m.ort[1] - b.ort[1]).abs() < 1.7);
                     h.auf += ((nah as u8 as f32) - h.auf).clamp(-dt * tempo, 1.6 * dt * tempo);
+                }
+                if b.art == Art::Tor {
+                    let s = b.wehr.as_ref().map_or(0., |w| w.schaden);
+                    h.auf = if s > h.wunde + 0.001 { 1. } else { (h.auf - 1.7 * dt * tempo).max(0.) };
+                    h.wunde = s;
                 }
                 let n = h.alt.len();
                 let alte = h.alt.iter_mut().skip(3).enumerate().map(|(k, m)| (k, m));

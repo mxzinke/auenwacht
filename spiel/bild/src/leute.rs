@@ -558,7 +558,8 @@ impl Leute {
         for m in &welt.leute {
             let kleid = match m.rolle {
                 Rolle::Raeuber(_) if welt.ist_dieb(m) => "dieb",
-                Rolle::Raeuber(_) => "raeuber",
+                // A band is thrown together from all corners.
+                Rolle::Raeuber(_) => ["raeuber", "raufbold", "strolch", "fuchs", "blech"][m.id as usize % 5],
                 Rolle::Haendler(_) => [("Salz", "salz"), ("Tuch", "tuch"), ("Korn", "korn")].into_iter().find(|n| m.name.starts_with(n.0)).map_or("kraemer", |n| n.1),
                 Rolle::Fremder => match m.gesicht {
                     40..=46 => "spielmann",

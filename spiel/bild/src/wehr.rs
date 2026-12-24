@@ -106,6 +106,10 @@ pub fn schluessel(b: &Wehrbau, steht: Option<u8>) -> u64 {
 /// How much of a finished piece is left after what it has been through.
 pub fn rest(b: &Bau) -> f32 {
     let Some(w) = &b.wehr else { return 1. };
+    // A ram breaks the leaves of a gate and nothing else.
+    if b.art == Art::Tor {
+        return 1.;
+    }
     if w.bruch { 0.34 } else { 1. - 0.5 * (w.schaden * 8.).floor() / 8. }
 }
 /// How the moving parts hang: the leaves left and right, then the portcullis.
@@ -118,9 +122,19 @@ pub fn fluegel(b: &Bau, k: usize, ort: Vector3, auf: f32) -> Transform3D {
     if w.bruch && b.art == Art::Tor {
         // Torn from the hinges, one leaf flat on the ground, the other hanging.
         return match k {
-            0 => Transform3D::new(Basis::from_axis_angle(Vector3::UP, 0.35) * Basis::from_axis_angle(Vector3::RIGHT, -1.5), Vector3::new(ort.x + 0.3, 0.08, -0.6)),
+            0 => Transform3D::new(Basis::from_axis_angle(Vector3::UP, 0.35) * Basis::from_axis_angle(Vector3::RIGHT, -1.5), Vector3::new(ort.x + 0.25, 0.07, 0.35)),
             1 => Transform3D::new(Basis::from_axis_angle(Vector3::UP, -1.15) * Basis::from_axis_angle(Vector3::BACK, 0.12), ort),
-            _ => Transform3D::new(Basis::IDENTITY, ort + Vector3::UP * 2.35),
+            // The grating is jammed crooked in the arch; its lower half lies below.
+            _ => Transform3D::new(Basis::from_axis_angle(Vector3::BACK, 0.07) * Basis::from_axis_angle(Vector3::RIGHT, 0.05), ort + Vector3::UP * 2.12),
+        };
+    }
+    if b.art == Art::Tor && w.offen < 0.02 && (auf > 0. || w.schaden > 0.) {
+        // It gives way a little more with every blow and shakes in the hinges.
+        let gibt = 0.1 * w.schaden + 0.07 * auf * (auf * 14.).cos();
+        return match k {
+            0 => Transform3D::new(Basis::from_axis_angle(Vector3::UP, gibt), ort),
+            1 => Transform3D::new(Basis::from_axis_angle(Vector3::UP, -gibt * 0.8), ort),
+            _ => Transform3D::new(Basis::from_axis_angle(Vector3::RIGHT, gibt * 0.35), ort),
         };
     }
     let w = w.offen;
@@ -153,6 +167,7 @@ impl Belagerung {
             let bau = match form {
                 0..100 => zimmerei::leiter(form as f32 * 0.1),
                 200 => zimmerei::ramme(),
+                n @ 400.. => zimmerei::torbruch(n % 2 == 1, (n / 2) as u64),
                 n => zimmerei::truemmer(n % 2 == 1, (n / 2) as u64),
             };
             netz(&bau.nah, stoffe)
@@ -200,6 +215,20 @@ impl Belagerung {
                 continue;
             }
             let stein = (b.steht_als() > 0) as u32;
+            let w = b.wehr.as_ref().unwrap();
+            if b.art == Art::Tor {
+                // Splinters before it, and once it is through, the wreck behind the arch.
+                let s = if welt.drinnen(b.welt([0., 3.])) { -1. } else { 1. };
+                for (k, z, viel) in [(0, 1.5, 0), (1, -2.3, 1)] {
+                    if viel == 1 && !w.bruch {
+                        continue;
+                    }
+                    let o = b.welt([0.5 - 0.8 * k as f32, s * z]);
+                    let t = lage(o, welt.land.y(o), b.dreh + if s < 0. { PI } else { 0. });
+                    soll.insert(3 << 32 | (b.id as u64) << 4 | k, (400 + viel + 2 * (b.saat % 3) as u32, t, 150.));
+                }
+                continue;
+            }
             for (k, z) in [1.6, -1.8].into_iter().enumerate() {
                 let o = b.welt([0.4 - 0.8 * k as f32, z]);
                 let t = lage(o, welt.land.y(o) - 0.03, b.dreh + k as f32 * 2. + b.saat as f32);
