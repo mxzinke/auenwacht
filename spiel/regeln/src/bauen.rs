@@ -352,8 +352,23 @@ impl Bau {
             _ => [0., m[1] / 2. + 0.9],
         })
     }
+    /// Up the steps, an arm's length from the leaf, and where to look from there.
+    pub(crate) fn klopfplatz(&self) -> [Ort; 2] {
+        let (t, (s, c)) = (self.tuer(), self.dreh.sin_cos());
+        let vor = (t[0] - self.ort[0]) * s + (t[1] - self.ort[1]) * c - self.mass()[1] / 2. - 0.34;
+        // The right fist meets the middle of the door.
+        [vor, vor + 4.].map(|d| [t[0] - d * s - 0.25 * c, t[1] - d * c + 0.25 * s])
+    }
     /// On the square every good has its own spot along two edges, and the way it lies there. It stays free if there is none.
+    /// Before a dwelling each has its own place in the row beside the door, so nothing jumps when something is added.
     fn stapel(&self, w: Ware) -> Option<(Ort, f32)> {
+        if self.art == Wohnhaus && self.fertig() && w != Brennholz {
+            const ZUERST: [Ware; 6] = [Kohl, Fisch, Brot, Salzfisch, Bier, Korn];
+            let k = ZUERST.into_iter().chain(Ware::ALLE.into_iter().filter(|x| !ZUERST.contains(x))).position(|x| x == w)?;
+            let m = self.mass();
+            let p = [(m[0] / 2. - 0.8 - 1.25 * (k % 3) as f32) * self.reihe(), m[1] / 2. + 0.75 + 0.9 * (k / 3) as f32];
+            return Some((self.welt(p), self.dreh + std::f32::consts::PI));
+        }
         if self.art != Marktplatz || !self.fertig() {
             return None;
         }
@@ -471,7 +486,7 @@ impl Welt {
     /// Where a good lies on the square: beside the stall that sells it, or in its own spot.
     pub fn stapel(&self, b: &Bau, w: Ware) -> Option<(Ort, f32)> {
         let platz = b.stapel(w)?;
-        let Some(s) = self.staende.iter().find(|s| s.ware == w) else { return Some(platz) };
+        let Some(s) = self.staende.iter().find(|s| s.ware == w && b.art == Marktplatz) else { return Some(platz) };
         let v = (s.blick[0] - s.platz[0]).atan2(s.blick[1] - s.platz[1]);
         let (x, z) = v.sin_cos();
         Some(([s.platz[0] + 0.7 * x + 1.95 * z, s.platz[1] + 0.7 * z - 1.95 * x], v))

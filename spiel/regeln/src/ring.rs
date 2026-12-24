@@ -2,7 +2,7 @@
 //! Every piece knows its two ends. Neighbours share the point, so nothing gapes.
 use crate::bauen::{Art, Art::*, Bau, Nein, wand};
 use crate::land::{Land, N};
-use crate::leute::{Haltung, Mensch, Rolle};
+use crate::leute::{Fuhre, Haltung, Mensch, Rolle};
 use crate::welt::Was;
 use crate::{Ort, TAG, Vorrat, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
@@ -178,6 +178,11 @@ impl Torzu {
     fn lokal(&self, p: Ort) -> Ort {
         let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
         [d[0] * self.cos - d[1] * self.sin, d[0] * self.sin + d[1] * self.cos]
+    }
+    /// Where a fist reaches the wood: the grating in front, behind it the leaf that stays shut at night.
+    pub fn klopfplatz(&self, p: Ort) -> Ort {
+        let [x, z] = if self.lokal(p)[1] > 0. { [0., 1.06] } else { [0.45, -0.9] };
+        [self.ort[0] + x * self.cos + z * self.sin, self.ort[1] - x * self.sin + z * self.cos]
     }
     /// Would the next step lead against the leaves?
     pub fn haelt_auf(&self, p: Ort, ziel: Ort) -> bool {
@@ -1051,9 +1056,10 @@ impl Welt {
                         continue;
                     }
                     let fremd = matches!(m.rolle, Rolle::Raeuber(_)) && !self.drinnen(m.ort);
-                    let klopft = m.haltung == Haltung::Klopfen && m.seit > if alarm { 0.8 } else { 2.2 } && !fremd;
+                    // With a cart or an ox one cannot get to the wood: the watch sees who waits.
+                    let klopft = (m.haltung == Haltung::Klopfen || m.fuhre != Fuhre::Hand && m.haltung == Haltung::Stehen) && m.seit > if alarm { 0.8 } else { 2.2 } && !fremd;
                     // Nobody gets a leaf in the back.
-                    let mitten = z.abs() < 0.9 && x.abs() < 1.5 && !fremd;
+                    let mitten = ist > 0.02 && z.abs() < 0.9 && x.abs() < 1.5 && !fremd;
                     if klopft || mitten || ist > 0.2 && !fremd && m.tempo > 0. {
                         soll = f32::max(soll, 0.5);
                     }

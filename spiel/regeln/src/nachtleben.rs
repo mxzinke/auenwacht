@@ -382,6 +382,10 @@ impl Welt {
                     Sache::Fruehauf => [Haltung::Strecken, Haltung::Stehen, Haltung::Winken],
                     _ => [Haltung::Stehen, Haltung::Winken, Haltung::Stehen],
                 }[self.zufall.unter(3)];
+                if h == Haltung::Klopfen && let Some(b) = self.wer(v.zweiter.unwrap_or(0)).and_then(|x| self.bau(self.heim(x.haushalt))) {
+                    let [vor, blatt] = b.klopfplatz();
+                    *p = [Tun::Geh(vor), Tun::Schau(blatt)].into();
+                }
                 p.push_back(tu(h, if h == Haltung::Stehen { 6. } else { 3.2 }));
             }
         }

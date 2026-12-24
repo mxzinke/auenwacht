@@ -1096,8 +1096,9 @@ impl Welt {
         if g.wer == Fremd::Bader && abend {
             // From door to door while somebody lies ill.
             if let Some(k) = self.leute.iter().find(|k| k.krank && k.tot.is_none()).map(|k| (k.id, k.haushalt)) {
-                let tuer = self.bau(self.heim(k.1)).map_or(m.ort, |b| b.tuer());
-                p.extend([Tun::Geh(tuer), tu(Haltung::Klopfen, 2.5), Tun::Tu(Haltung::Kneten, 14., Wirkung::Heile(k.0))]);
+                let haus = self.heim(k.1);
+                let [tuer, mitte] = self.bau(haus).map_or([m.ort; 2], |b| b.klopfplatz());
+                p.extend([Tun::Geh(tuer), Tun::Schau(mitte), tu(Haltung::Klopfen, 2.5), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(haus)), Tun::Tu(Haltung::Kneten, 14., Wirkung::Heile(k.0))]);
                 return p;
             }
         }
