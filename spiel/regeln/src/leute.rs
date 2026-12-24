@@ -103,6 +103,12 @@ pub enum Fuhre {
 pub(crate) fn ausgeschlafen(jetzt: f32, bis: f32) -> bool {
     (jetzt - bis).rem_euclid(24.) < 10.
 }
+impl Mensch {
+    /// A trader in bed leaves ox and wagon behind his stall.
+    pub fn wagen_steht(&self) -> bool {
+        matches!(self.rolle, Rolle::Haendler(_)) && (self.drin.is_some() || self.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_) | Wirkung::Karre(_)))))
+    }
+}
 /// What comes of a piece of work when it is done.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Wirkung {
@@ -334,7 +340,9 @@ impl Welt {
                 }
                 _ => {
                     (m.eimer, m.guss) = (false, false);
-                    self.plane(m)
+                    let mut p = self.plane(m);
+                    self.zufahrt(m, &mut p);
+                    p
                 }
             };
             self.reserviere(m, &mut neu);
@@ -942,6 +950,41 @@ impl Welt {
             }
         }
     }
+    fn wagen_heim(&self, m: &Mensch) -> Plan {
+        let art = if m.fuhre == Fuhre::Ochse { Ochsenstall } else { Karrenschuppen };
+        let stall = self.bauten.iter().filter(|b| b.art == art && b.fertig()).min_by_key(|b| (m.arbeit != Some(b.id), abstand(b.ort, m.ort) as i32));
+        let mut p = Plan::new();
+        if let Some(b) = stall {
+            p.extend([Tun::Geh(b.tuer()), Tun::Schau(b.ort)]);
+        }
+        p.push_back(Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Karre(Fuhre::Hand)));
+        p
+    }
+    /// With a cart one comes straight up to a door and stops before the step: the cart fits in between, the ox stands clear of porch and benches.
+    fn zufahrt(&self, m: &Mensch, p: &mut Plan) {
+        if m.fuhre == Fuhre::Hand || m.rolle != Rolle::Dorf {
+            return;
+        }
+        let mut i = 0;
+        while i < p.len() {
+            if let Tun::Geh(x) = p[i]
+                && let Some(b) = self.bauten.iter().find(|b| b.fertig() && !matches!(b.art, Marktplatz | Acker | Weide | Weg) && abstand(b.tuer(), x) < 1.)
+            {
+                let l = abstand(x, b.ort).max(0.1);
+                let vor = |r: f32| [x[0] + (x[0] - b.ort[0]) / l * r, x[1] + (x[1] - b.ort[1]) / l * r];
+                if self.karte.frei(vor(1.6)) {
+                    p[i] = Tun::Geh(vor(1.6));
+                }
+                if m.fuhre == Fuhre::Ochse
+                    && let Some(a) = [7.5, 6., 4.5].map(vor).into_iter().find(|&a| self.karte.frei(a))
+                {
+                    p.insert(i, Tun::Geh(a));
+                    i += 1;
+                }
+            }
+            i += 1;
+        }
+    }
     fn plane(&mut self, m: &mut Mensch) -> Plan {
         let mut p = Plan::new();
         match m.rolle {
@@ -957,6 +1000,10 @@ impl Welt {
                 None => p.push_back(Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Gib(Stelle::Ding(0), w, n))),
             }
             return p;
+        }
+        // Cart and ox go back to their shed before supper, not along to the dance.
+        if m.fuhre != Fuhre::Hand && (!self.arbeitszeit() || m.krank) {
+            return self.wagen_heim(m);
         }
         if self.haushalt(m.haushalt).is_some_and(|h| h.koffer) && self.auszug(m, &mut p) {
             return p;
@@ -1029,16 +1076,12 @@ impl Welt {
             self.kinderplan(m, &mut p);
             return p;
         }
-        if m.fuhre != Fuhre::Hand && !self.arbeitszeit() {
-            p.push_back(Tun::Tu(Haltung::Stehen, 0.5, Wirkung::Karre(Fuhre::Hand)));
-            return p;
-        }
         let frei = m.arbeit.is_none();
         if self.stand_plan(m, &mut p) {
             return p;
         }
         // Everybody has a while off to go to the market.
-        if self.markttag() && (0. ..0.3).contains(&(h - 9.2 - (m.id * 5 % 13) as f32 * 0.4)) && self.marktgang(m, &mut p) {
+        if self.markttag() && m.fuhre == Fuhre::Hand && (0. ..0.3).contains(&(h - 9.2 - (m.id * 5 % 13) as f32 * 0.4)) && self.marktgang(m, &mut p) {
             return p;
         }
         // Whoever hungers or freezes looks after the family first.
@@ -1055,6 +1098,14 @@ impl Welt {
                     self.arbeitspause(m, &b, &mut p);
                     return p;
                 }
+            }
+            // No load far and wide: a breather first, then home with the cart.
+            if m.fuhre != Fuhre::Hand {
+                if self.zufall.zahl() < 0.7 {
+                    p.push_back(Tun::Tu([Haltung::Stehen, Haltung::Trinken][self.zufall.unter(2)], 7., Wirkung::Nichts));
+                    return p;
+                }
+                return self.wagen_heim(m);
             }
             if self.arbeitszeit() && self.helfen(m, &mut p) {
                 return p;
@@ -1460,14 +1511,21 @@ impl Welt {
         true
     }
     /// Cart and ox: many loads of the same good at once.
-    fn fuhrwerk(&mut self, m: &mut Mensch, b: &Bau, p: &mut Plan) -> bool {
+    fn fuhrwerk(&self, m: &Mensch, b: &Bau, p: &mut Plan) -> bool {
         let ochse = b.art == Ochsenstall;
         let soll = if ochse { Fuhre::Ochse } else { Fuhre::Karre };
-        if m.fuhre != soll {
+        if m.fuhre == soll {
+            return self.ladung(m, ochse, p);
+        }
+        // Nobody harnesses an ox to stand about with it.
+        let da = self.ladung(m, ochse, &mut Plan::new());
+        if da {
             p.push_back(Tun::Geh(b.tuer()));
             p.push_back(Tun::Tu(Haltung::Stehen, 2.5, Wirkung::Karre(soll)));
-            return true;
         }
+        da
+    }
+    fn ladung(&self, m: &Mensch, ochse: bool, p: &mut Plan) -> bool {
         let last = |w: Ware| if ochse { if matches!(w, Stamm | Stein | Korn) { 8 } else { 6 } } else { w.last() * 4 };
         // Sites with a big gap, then the fullest workshop.
         for s in self.bauten.iter().filter(|s| !s.fertig() && !s.abriss) {

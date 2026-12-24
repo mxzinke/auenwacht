@@ -1241,7 +1241,7 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
     let zwei = m.id % 2 == 1;
     let name = match m.haltung {
         Gehen | Rennen if m.fuhre == Fuhre::Karre => "schieben",
-        Gehen | Rennen if m.fuhre == Fuhre::Ochse => "fuehren",
+        Gehen | Rennen if m.fuhre == Fuhre::Ochse && !m.wagen_steht() => "fuehren",
         Gehen if wacht != Wacht::Keine => ["wachgang_tag", "wachgang"][licht as usize],
         Stehen if m.schlaf => "schlafhalt",
         Stehen if wacht == Wacht::Bogen && !kaempft => "bogen_stehen",

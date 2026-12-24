@@ -177,6 +177,8 @@ pub struct Tiere {
     herde: Vec<Tier>,
     /// Oxen in front of a cart, by who leads them.
     zug: HashMap<u32, Tier>,
+    /// Where the last ox was unhitched.
+    heimkehr: Option<(Ort, f32)>,
     los: u64,
     gezaehlt: usize,
     takt: f32,
@@ -272,7 +274,7 @@ impl Tiere {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Tiere");
         eltern.add_child(&wurzel);
-        Self { wolle: vec![], wurzel, vorlagen: vorlagen(), herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
+        Self { heimkehr: None, wolle: vec![], wurzel, vorlagen: vorlagen(), herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
     }
     fn z(&mut self) -> f32 {
         self.los ^= self.los << 13;
@@ -359,8 +361,14 @@ impl Tiere {
                 let p = b.tuer();
                 [p[0] + self.z() * 2. - 1., p[1] + self.z() * 2. - 1.]
             };
-            let p = if s == Sorte::Ochse { b.welt([0., 4.8]) } else { p };
+            // The ox unhitched at the stable is the same one that then stands there.
+            let zurueck = self.heimkehr.filter(|h| s == Sorte::Ochse && abstand(h.0, b.ort) < 14.);
+            let p = if s == Sorte::Ochse { zurueck.map_or(b.welt([0., 4.8]), |h| h.0) } else { p };
             if let Some(mut t) = self.tier(s, heim, n, p) {
+                if let Some((_, blick)) = zurueck {
+                    t.blick = blick;
+                    self.heimkehr = None;
+                }
                 if let Some((name, ort)) = am_haus(s, b, n, t.groesse).and_then(|f| f.ding) {
                     if let Some(mesh) = crate::haeuser::geraet(name) {
                         let mut ding = MeshInstance3D::new_alloc();
@@ -817,15 +825,20 @@ impl Tiere {
         self.zug.retain(|id, t| {
             let da = welt.wer(*id).is_some_and(|m| m.fuhre == Fuhre::Ochse);
             if !da {
+                self.heimkehr = Some((t.ort, t.blick));
+                self.takt = 0.;
                 t.knoten.clone().queue_free();
             }
             da
         });
         for m in welt.leute.iter().filter(|m| m.fuhre == Fuhre::Ochse) {
             if !self.zug.contains_key(&m.id) {
-                let ort = [m.ort[0] - 1.6 * m.blick.sin(), m.ort[1] - 1.6 * m.blick.cos()];
+                // Out of the stable comes the one that stood there.
+                let da = self.herde.iter().find(|t| t.sorte == Sorte::Ochse && abstand(t.ort, m.ort) < 8.).map(|t| (t.ort, t.blick));
+                let (ort, blick) = da.unwrap_or(([m.ort[0] - 1.6 * m.blick.sin(), m.ort[1] - 1.6 * m.blick.cos()], m.blick));
                 let Some(mut t) = self.tier(Sorte::Ochse, 0, 0, ort) else { continue };
-                t.blick = m.blick;
+                t.blick = blick;
+                self.takt = 0.;
                 // The yoke lies on the neck and nods with it.
                 if let (Some(k), Some(joch)) = (t.knoten.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next(), crate::haeuser::geraet("joch")) {
                     let mut h = BoneAttachment3D::new_alloc();
@@ -845,8 +858,9 @@ impl Tiere {
             let d = [m.ort[0] - t.ort[0], m.ort[1] - t.ort[1]];
             let l = d[0].hypot(d[1]).max(0.01);
             let vorher = t.ort;
-            if l > 1.75 {
-                let k = (l - 1.75) / l;
+            if l > 1.75 && !m.wagen_steht() {
+                // It catches up at a brisk walk; only out of sight it may be far behind.
+                let k = if l > 9. { l - 1.75 } else { (l - 1.75).min(2.6 * dt * tempo) } / l;
                 t.ort = [t.ort[0] + d[0] * k, t.ort[1] + d[1] * k];
                 let w = d[0].atan2(d[1]);
                 let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;

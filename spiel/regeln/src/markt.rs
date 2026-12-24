@@ -387,6 +387,12 @@ impl Welt {
         }
         if !self.haendler[i].da {
             if crate::abstand(m.ort, self.haendler[i].platz) > 2. {
+                if self.haendler[i].geschlafen {
+                    // Ox and wagon spent the night behind the stall.
+                    let x = &self.haendler[i];
+                    p.extend([Tun::Geh(x.platz), Tun::Schau(x.blick), Tun::Tu(Haltung::Stehen, 1., Wirkung::Karre(crate::leute::Fuhre::Ochse))]);
+                    return p;
+                }
                 return self.anfahrt(m.ort, self.haendler[i].platz, self.haendler[i].blick);
             }
             self.haendler[i].da = true;

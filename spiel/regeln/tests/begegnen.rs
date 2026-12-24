@@ -150,3 +150,22 @@ fn wer_zu_spaet_ins_bett_kommt_verschlaeft_nicht_den_tag() {
     }
     assert!(wer.iter().all(|&id| w.wer(id).unwrap().haltung != Haltung::Liegen));
 }
+
+/// Nobody dances with an ox on the rope, and nobody goes to bed with one.
+#[test]
+fn abends_stehen_karren_und_ochsen_im_stall() {
+    let mut w = Welt::neu(2);
+    w.ohne_vorfaelle = true;
+    w.stelle_hin(Art::Karrenschuppen, [16., -15.], 0.);
+    let bruch = w.stelle_hin(Art::Steinbruch, [42., 12.], 0.);
+    w.befehl(Befehl::Betrieb(bruch, bauen::Betrieb::Immer)).unwrap();
+    let mut gefahren = 0;
+    for _ in 0..(2. * TAG / SCHRITT) as usize {
+        w.schritt();
+        for m in w.dorf().filter(|m| m.fuhre != Fuhre::Hand) {
+            gefahren += 1;
+            assert!(m.drin.is_none() && !matches!(m.haltung, Haltung::Tanzen | Haltung::Sitzen | Haltung::Liegen), "{} {:?} mit {:?}", m.name, m.haltung, m.fuhre);
+        }
+    }
+    assert!(gefahren > 1000, "niemand fährt");
+}
