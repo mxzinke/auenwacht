@@ -117,6 +117,8 @@ struct Spiel {
     plaetze_fuer: (Option<Art>, usize),
     gemeldet: u64,
     sicherung: u32,
+    /// The last page has been shown.
+    vorbei: bool,
     /// The valley with the new wall staked out, once it is there.
     vermesser: Option<std::sync::mpsc::Receiver<(Welt, Result<(), regeln::bauen::Nein>)>>,
     handmerk: std::cell::Cell<Option<Handmerk>>,
@@ -190,8 +192,8 @@ pub(crate) struct Kurz {
 }
 /// Where a house in the hand would stand, and for which question that is the answer.
 type Handmerk = ((u32, Art, Ort, Option<f32>, usize), (Ort, f32, bool));
-fn kurzfassung(w: &Welt) -> String {
-    format!("{}\n{}\n{}\n{}", w.ortsname(), tafel::schluessel(w.rang.name()), w.dorf().count(), w.jahr() + 1)
+fn kurzfassung(w: &Welt, blick: &str) -> String {
+    format!("{}\n{}\n{}\n{}\n{blick}", w.ortsname(), tafel::schluessel(w.rang.name()), w.einwohner(), w.jahr() + 1)
 }
 pub(crate) fn kurz(i: u32) -> Option<Kurz> {
     if !gibt_es(i) {
@@ -200,7 +202,7 @@ pub(crate) fn kurz(i: u32) -> Option<Kurz> {
     let zeit = FileAccess::get_modified_time(&stand_pfad(i));
     // A save from before the lists had notes gets its note now.
     if !FileAccess::file_exists(&kurz_pfad(i)) || FileAccess::get_modified_time(&kurz_pfad(i)) + 5 < zeit {
-        let text = kurzfassung(&lies_stand(i)?);
+        let text = kurzfassung(&lies_stand(i)?, "");
         FileAccess::open(&kurz_pfad(i), file_access::ModeFlags::WRITE)?.store_string(&text);
     }
     let text = FileAccess::get_file_as_string(&kurz_pfad(i)).to_string();
@@ -260,6 +262,30 @@ pub(crate) fn setze_hin(welt: &Welt, art: Art, o: Ort) -> (Ort, f32, bool) {
     }
     (o, d, false)
 }
+/// The first hut of its kind gets shown where it would do well: near the castle, in reach of wood, water or rock, and without a tree to fell first.
+fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
+    if !matches!(a, Art::Forsthuette | Art::Uferhaus | Art::Berghuette) || welt.bauten.iter().any(|b| b.art == a) {
+        return vec![];
+    }
+    let um = welt.bauten[0].tuer();
+    let mut gut: Vec<(Ort, f32)> = vec![];
+    for k in 0..3600 {
+        let (w, l) = (k as f32 * 2.399, (k as f32).sqrt() * 1.15);
+        let p = [um[0] + l * w.sin(), um[1] + l * w.cos()];
+        let nah = |r: f32| welt.land.baeume.iter().filter(|b| b.gefaellt.is_none() && abstand(b.ort, p) < r).count();
+        if gut.iter().any(|g| abstand(g.0, p) < 11.) || nah(4.6) > 0 || a == Art::Forsthuette && nah(15.) < 9 {
+            continue;
+        }
+        let d = blickrichtung(welt, p);
+        if welt.pruefe(a, p, d).is_ok() {
+            gut.push((p, d));
+            if gut.len() == 3 {
+                break;
+            }
+        }
+    }
+    gut
+}
 #[godot_api]
 impl INode3D for Spiel {
     fn init(base: Base<Node3D>) -> Self {
@@ -300,6 +326,7 @@ impl INode3D for Spiel {
             plaetze_fuer: (None, 0),
             gemeldet: 0,
             sicherung: 0,
+            vorbei: false,
             vermesser: None,
             handmerk: Default::default(),
             schreibt: None,
@@ -633,6 +660,11 @@ impl INode3D for Spiel {
         drop(p);
         let p = profil::teil("Sichern");
         self.teile = Some(t);
+        if !titel && !self.vorbei && self.welt.zeit > 60. && self.welt.einwohner() == 0 {
+            self.vorbei = true;
+            (self.blatt, self.wahl, self.modus) = (Some(Blatt::Ende), Wahl::Nichts, Modus::Schau);
+            self.klick("bell");
+        }
         if !titel && self.welt.tag() != self.sicherung && self.bilder.is_none() && self.messung.is_none() {
             self.sicherung = self.welt.tag();
             self.sichere_nebenbei();
@@ -754,6 +786,7 @@ impl Spiel {
             hinweise: Default::default(),
         });
         self.sicherung = self.welt.tag();
+        self.vorbei = false;
         (self.wahl, self.modus, self.rest) = (Wahl::Nichts, Modus::Schau, 0.);
         self.malweise();
     }
@@ -815,11 +848,12 @@ impl Spiel {
         self.warte_auf_sicherung();
         let echt = |p: &str| ProjectSettings::singleton().globalize_path(p).to_string();
         let (ziel, kurz, welt) = (echt(&stand_pfad(0)), echt(&kurz_pfad(0)), self.welt.clone());
+        let blick = self.teile.as_ref().map_or(String::new(), |t| t.kamera.merkzettel());
         self.schreibt = Some(std::thread::spawn(move || {
             let neben = format!("{ziel}.neu");
             let gut = std::fs::write(&neben, welt.speichern()).and_then(|_| std::fs::rename(&neben, &ziel));
             if gut.is_ok() {
-                let _ = std::fs::write(kurz, kurzfassung(&welt));
+                let _ = std::fs::write(kurz, kurzfassung(&welt, &blick));
             }
         }));
     }
@@ -839,7 +873,8 @@ impl Spiel {
         f.close();
         let gut = gut && DirAccess::rename_absolute(&neben, &ziel) == godot::global::Error::OK;
         if let Some(mut f) = FileAccess::open(&kurz_pfad(i), file_access::ModeFlags::WRITE).filter(|_| gut) {
-            f.store_string(&kurzfassung(&self.welt));
+            let blick = self.teile.as_ref().map_or(String::new(), |t| t.kamera.merkzettel());
+            f.store_string(&kurzfassung(&self.welt, &blick));
         }
         gut
     }
@@ -849,7 +884,12 @@ impl Spiel {
             if i > 0 && lies_stand(0).is_some_and(|alt| alt.saat != w.saat) {
                 self.beiseite();
             }
+            let zettel = FileAccess::get_file_as_string(&kurz_pfad(i)).to_string();
             self.beginne(w);
+            if let (Some(t), Some(zeile)) = (&mut self.teile, zettel.lines().nth(4)) {
+                t.kamera.erinnere(zeile);
+                t.kamera.fliege_ein();
+            }
             // Back from the shelf: it is the running village again.
             if self.speichern(0) && i == VORIGES && lies_stand(VORIGES).is_some_and(|w| w.saat == self.welt.saat) {
                 DirAccess::remove_absolute(&stand_pfad(VORIGES));
@@ -1981,7 +2021,7 @@ impl Spiel {
         let fuer = (art, welt.bauten.len());
         if self.plaetze_fuer != fuer {
             self.plaetze_fuer = fuer;
-            self.plaetze = art.filter(|a| a.anbau()).map(|a| welt.anbauplaetze(a)).unwrap_or_default();
+            self.plaetze = art.map(|a| if a.anbau() { welt.anbauplaetze(a) } else { empfohlen(welt, a) }).unwrap_or_default();
         }
         t.zeichen.vermessen(welt);
         if self.modus != Modus::Schau || matches!(self.wahl, Wahl::Gebiet(_)) || self.bodenschau {

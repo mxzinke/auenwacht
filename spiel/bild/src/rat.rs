@@ -235,7 +235,7 @@ fn mauer(welt: &Welt) -> Option<Rat> {
     }
     if welt.ring_fehlt() {
         // Roofs come before points.
-        let kann = welt.erlaubt(Art::Mauer) && alle == 0 && welt.bestand(Ware::Stamm) >= 16 && welt.dorf().count() >= 24;
+        let kann = welt.erlaubt(Art::Mauer) && alle == 0 && welt.bestand(Ware::Stamm) >= 16 && welt.einwohner() >= 24;
         return kann.then(|| Rat { was: ("knopf", "ring".into()), ..neubau(Art::Mauer, false) });
     }
     if steht < alle {
