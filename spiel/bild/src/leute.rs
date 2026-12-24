@@ -419,8 +419,12 @@ impl Leute {
                 v.haltung == Haltung::Verkaufen && v.drin.is_none() && !handel.contains_key(&v.id) && regeln::abstand(k.ort, v.ort) < 1.62 && schaut(k, v) && schaut(v, k)
             }) {
                 let zeit = k.seit.min(v.seit);
-                handel.insert(v.id, zeit);
-                handel.insert(k.id, zeit);
+                let ware = match k.plan.front() {
+                    Some(Tun::Tu(Haltung::Kaufen, _, Wirkung::Nimm(_, w, _))) => Some(*w),
+                    _ => None,
+                };
+                handel.insert(v.id, (zeit, ware));
+                handel.insert(k.id, (zeit, ware));
             }
         }
         let paare = tanzpaare(welt);
@@ -567,7 +571,7 @@ impl Leute {
                         if c.schleife && c.tempo <= 0. {
                             f.seit = if let Some(t) = paarplatz {
                                 t.seit % c.dauer
-                            } else if m.haltung == Haltung::Faellen {
+                            } else if matches!(m.haltung, Haltung::Faellen | Haltung::Scheren) {
                                 m.seit % c.dauer
                             } else {
                                 (m.id * 37 % 100) as f32 / 100. * c.dauer * 0.3
@@ -589,19 +593,24 @@ impl Leute {
                     f.spieler.seek(0.5);
                 }
             }
-            // A pair reaches across the table together. Keep the apple with the buyer afterwards.
-            if let Some(&zeit) = handel.get(&m.id) {
+            // The very same item changes hands at the contact frame.
+            if m.haltung == Haltung::Verkaufen {
+                if let Some(s) = welt.staende.iter().find(|s| s.da && s.wer == Some(m.id)) {
+                    haelt = verkaufsware(s.ware);
+                }
+            }
+            if let Some(&(zeit, ware)) = handel.get(&m.id) {
                 let ziel = zeit.min(c.dauer - 0.01);
                 if (f.seit - ziel).abs() > 0.12 {
                     f.spieler.seek(ziel as f64);
                     f.seit = ziel;
                 }
-                if zeit >= 2.38 {
-                    haelt = if m.haltung == Haltung::Kaufen { "apfel" } else { "" };
+                if m.haltung == Haltung::Verkaufen || zeit >= 2.38 {
+                    haelt = if (m.haltung == Haltung::Kaufen) == (zeit >= 2.38) { ware.map(verkaufsware).unwrap_or("apfel") } else { "" };
                 }
             }
             // The feet keep pace with the ground.
-            let lauf = if let Some(&zeit) = handel.get(&m.id) {
+            let lauf = if let Some(&(zeit, _)) = handel.get(&m.id) {
                 if zeit >= c.dauer - 0.01 { 0. } else { 1. }
             } else if paarplatz.is_some() || matches!(m.haltung, Haltung::Umarmen | Haltung::Verbeugen | Haltung::Aufschrecken | Haltung::Staunen) || oben != Oben::Nein {
                 1.
@@ -612,7 +621,9 @@ impl Leute {
                 }
             } else if c.tempo > 0. && m.tempo > 0. {
                 m.tempo / c.tempo
-            } else if m.gegner.is_some() || matches!(m.haltung, Haltung::Faellen | Haltung::Fang | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen | Haltung::Schuss) {
+            } else if m.gegner.is_some()
+                || matches!(m.haltung, Haltung::Faellen | Haltung::Scheren | Haltung::Fang | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen | Haltung::Schuss)
+            {
                 // Two bodies meet to the millimetre only in the same time.
                 1.
             } else {
@@ -738,6 +749,16 @@ fn tanzpaare(welt: &Welt) -> HashMap<u32, Tanz> {
 
 fn hoehe_tanz(welt: &Welt, m: &Mensch) -> f32 {
     welt.land.y(m.ort) + welt.bretter(m.ort)
+}
+
+fn verkaufsware(w: Ware) -> &'static str {
+    match w {
+        Ware::Bier => "krug",
+        Ware::Brot => "laib",
+        Ware::Fisch | Ware::Salzfisch => "fisch",
+        Ware::Werkzeug => "hammer",
+        _ => warenbild(w),
+    }
 }
 
 fn am_gurt(name: &str) -> bool {
@@ -885,6 +906,22 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, c: &Clip, clip_neu: bool, dt: f32)
         return;
     }
     let mut ziel = griff(c.ort, c.drehung);
+    if haelt == "wolle" && c.knochen.ends_with("_ladung") {
+        ziel.origin += Vector3::new(0.18, -0.103, 0.);
+    }
+    if matches!(c.geraet.as_str(), "apfel" | "muenze") {
+        let mass = match haelt {
+            "tuch" | "kohl" => 0.41,
+            "fisch" => 0.68,
+            "krug" => 0.82,
+            _ => 1.,
+        };
+        // The customer faces the stall. Keep the handle on the same side.
+        if c.geraet == "muenze" && haelt != "muenze" {
+            ziel.basis = ziel.basis * Basis::from_axis_angle(Vector3::UP, std::f32::consts::PI);
+        }
+        ziel.basis *= mass;
+    }
     if haelt == "spiess" && c.geraet == "schwert" {
         ziel.origin -= ziel.basis * Vector3::UP * 0.7435;
     }

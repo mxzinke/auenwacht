@@ -111,5 +111,5 @@ def anbau(b, clip, f, name, t, u):
         r = b.r[17] @ Rotation.from_quat(clip["drehung"]).as_matrix()
         b.p[34] = punkt(17) + 0.094 * r @ Y
         b.r[34] = r @ rz(f.oeffnen)
-        b.p[38] = punkt(10) - 0.059 * Y + 0.024 * Z
+        b.p[38] = punkt(10) - 0.084 * Y + 0.034 * Z
         b.r[38] = rz(-0.297 * f.flocke)

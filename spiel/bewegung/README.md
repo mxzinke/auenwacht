@@ -13,6 +13,17 @@ Die Probe läuft unter Linux mit Bash, Python 3, Godot 4.8, Xvfb und ImageMagick
 
 In `schau/ausgabe/` entstehen je Clip Einzelbilder, ein JPG-Kontaktbogen mit zehn Bildpaaren und bei vorhandenem ffmpeg ein stummes MP4 mit 30 Bildern/s. Je Paar steht links die Vorderansicht und rechts das Profil. Treffer liegen auf dem jeweils nächsten Bild. `BOGEN=1` rendert nur die zehn Bildpaare. `FIGUR=1_0` wählt die zweite Tracht in höchster Detailstufe und schreibt in einen eigenen Unterordner. Die erste Ziffer reicht bei Erwachsenen von 0 bis 3 und bei Kindern von 0 bis 1. Die zweite Ziffer bezeichnet die Detailstufe 0 bis 2. Die [Prüfliste](PRUEFUNG.md) beschreibt den Stand.
 
+## Begegnungen und Arbeit
+
+```bash
+./schau.sh mann_umarmen_mit_kind frau_umarmen_mit_kind kind_weinen frau_suchen mann_verbeugen
+python3 schau/stellen.py /pfad/zu/hand.json umarmung traum nacht fund ruf griff feld beil schur fang bier brot schmiede tanz
+```
+
+Die Umarmung beginnt im Abstand 0,53 m, der Paartanz bei 0,85 m. Beide Personen blicken einander an und starten gleichzeitig. Der Tanz dauert 2,4 Sekunden. Die Spielszene ordnet erwachsene Tanzende im Abstand 0,64 bis 1,07 m auf annähernd ebenem Boden paarweise zu. Solo und im weiteren Kreis bleiben die bisherigen Tanzschritte erhalten. Die Haltungen für Fang, Schafschur und Schlafwandeln kommen aus den Regeln.
+
+Die Spuren für `ladung` und `eimer_r` tragen auch Werkstücke. Ihre Skalierung gehört zur Animation. Saat, Kraut, Garbe, Erdscholle und Scheithälften setzen zwischen zwei sichtbaren Bewegungen in verkleinertem Zustand zurück. Auf dem Amboss berührt die Bahn des Hammers die Oberseite des Eisens bei Y 0,781. Die Zange hält das andere Ende. Beim Handel wechselt die Ware aus dem Auftrag des Käufers bei 2,38 s den Besitzer.
+
 ## Aufnahme im laufenden Dorf
 
 Zuerst das Spiel bauen und das Godot-Projekt importieren. Aus dem Projektstamm lassen sich einzelne Einstellungen oder ganze Gruppen aufnehmen.
@@ -53,9 +64,9 @@ spiel/bewegung/schau.sh ochse_gehen huhn_picken kraehe_auffliegen
 
 Der Importtest kopiert die Dateien in ein separates Godot-Projekt unter `schau/ausgabe/import/`. Er lädt die importierten Szenen und prüft Spuren, Laufzeiten, Anbaupunkte, Netzzahl, Warenursprung und Dreiecksgrenze. Das Spielprojekt bleibt dabei geschlossen. Die GLBs enthalten pro Animation nur Spuren für das zugehörige Gestell. Godot ergänzt beim Import weitere Spuren. Deshalb gehört `spuren.gd` mit der Einstellung `import_script/path` in den beiden Importdateien zu den gelieferten Daten. Der direkte GLTFDocument-Lader der Nahprobe braucht diesen Schritt nicht.
 
-`tafel` zeigt alle 15 Traglasten in `waren.jpg`, die Stammtrachten in `mann0.jpg` und `frau0.jpg` sowie die zusätzlichen Rollen in `mann_wache.jpg`. Die neuen Rollen verwenden `mann_wache`, `mann_raeuber`, `mann_haendler` und `frau_haendler` jeweils mit dem üblichen Stufensuffix. Die Knoten in `waren.glb` haben den Ursprung mittig unter der Last. Die 55 Geräte in `geraete.glb` verwenden den jeweiligen Anbaupunkt. `ausruestung.jpg` zeigt die zehn neuen Geräte, das Wasserjoch verkleinert.
+`tafel` zeigt alle 15 Traglasten in `waren.jpg`, die Stammtrachten in `mann0.jpg` und `frau0.jpg` sowie die zusätzlichen Rollen in `mann_wache.jpg`. Die neuen Rollen verwenden `mann_wache`, `mann_raeuber`, `mann_haendler` und `frau_haendler` jeweils mit dem üblichen Stufensuffix. Die Knoten in `waren.glb` haben den Ursprung mittig unter der Last. Die Geräte in `geraete.glb` verwenden den jeweiligen Anbaupunkt. `ausruestung.jpg` zeigt die zehn neuen Geräte, das Wasserjoch verkleinert.
 
-Bei `schmieden` und den bewaffneten Kampfszenen beschreibt das optionale Objekt `zusatz` den zweiten Anbau an der linken Hand mit denselben Feldern wie beim Hauptgerät. Die Zange bleibt über dem Amboss, die Hammerbahn trifft bei Y 0,75 und Z 1,00. Der Tisch beim Kneten ist 0,85 m hoch. Die Griffe des Handkarrens liegen bei X ±0,245 m und Y 0,90 m, beim Mann bei Z 0,418 m und bei der Frau bei Z 0,372 m. Der Strick beim Führen gehört zur Spielszene. Die Tanzschritte dauern beide 2,4 Sekunden und sind gespiegelt. Die Ausrichtung im Kreis übernimmt das Spiel. `schlag`, `schlag_2` und `abwehr` laufen je 1,5 Sekunden mit einem Kontakt bei 0,55 Sekunden. `getroffen` und die beiden Stürze laufen ebenfalls einmalig. Beim Sturz lösen sich die Geräte vom Modell. Die Endpose bei 1,1 Sekunden stehen lassen.
+Bei `schmieden` und den bewaffneten Kampfszenen beschreibt das optionale Objekt `zusatz` den zweiten Anbau an der linken Hand mit denselben Feldern wie beim Hauptgerät. Die Zange bleibt über dem Amboss, die Hammerbahn trifft bei Y 0,781 und Z 1,00. Der Tisch beim Kneten ist 0,85 m hoch. Die Griffe des Handkarrens liegen bei X ±0,245 m und Y 0,90 m, beim Mann bei Z 0,418 m und bei der Frau bei Z 0,372 m. Der Strick beim Führen gehört zur Spielszene. Die Tanzschritte dauern beide 2,4 Sekunden und sind gespiegelt. Die Ausrichtung im Kreis übernimmt das Spiel. `schlag`, `schlag_2` und `abwehr` laufen je 1,5 Sekunden mit einem Kontakt bei 0,55 Sekunden. `getroffen` und die beiden Stürze laufen ebenfalls einmalig. Beim Sturz lösen sich die Geräte vom Modell. Die Endpose bei 1,1 Sekunden stehen lassen.
 
 ## Paarprobe und Übergänge
 

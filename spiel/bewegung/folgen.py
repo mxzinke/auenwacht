@@ -286,9 +286,15 @@ class Folge:
             reich = kurve(
                 u, (0, 0), (0.199, 0.038), (0.47, 0.956), (0.659, 0.981), (0.706, 1), (0.937, 0.055), (1, 0)
             )
-            z, beuge, dreh = 0.111 * reich, 0.251 * reich, 0.263 * reich
+            z, beuge, dreh = (0.111 + (0.067 if 0.8 < m < 1.0 else 0.0)) * reich, 0.251 * reich, 0.263 * reich
             nick = 0.168 + 0.175 * sin(a)
-            hand(-1, -0.214 + 0.26 * reich, 0.964 + 0.23 * reich, 0.165 + 0.572 * reich, rx(0.3))
+            hand(
+                -1,
+                -0.214 + 0.26 * reich,
+                0.964 + (1.19 / (m if m > 0.8 else 1.0) - 0.964) * reich,
+                0.165 + (0.75 / (m if m > 0.8 else 1.0) - 0.165) * reich,
+                rx(0.3 * (1 - reich) if m > 0.8 else 0.3),
+            )
         elif name == "huepfen":
             sprung = kurve(u, (0, 0), (0.22, 0), (0.42, 1), (0.68, 0), (1, 0))
             knick = kurve(u, (0, 0), (0.14, 1), (0.255, 0), (0.64, 0), (0.752, 0.73), (1, 0))
