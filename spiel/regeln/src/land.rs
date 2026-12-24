@@ -271,6 +271,29 @@ impl Land {
     pub fn trampelpfad(&self, p: Ort) -> bool {
         Self::feld(p).is_some_and(|f| self.pfad[f] > 0.45 && !self.belag[f])
     }
+    /// The trodden trail through this spot, up to `weit` metres to either side.
+    pub fn trampelspur(&self, o: Ort, weit: f32) -> Vec<Ort> {
+        let tritt = |p: Ort| Self::feld(p).filter(|&f| !self.belag[f]).map_or(0., |f| self.pfad[f]);
+        let voraus = |p: Ort, w: f32| [p[0] + 2. * w.sin(), p[1] + 2. * w.cos()];
+        // How much a direction is walked on, looking a little further than the next step.
+        let wert = |p: Ort, w: f32| tritt(voraus(p, w)) + 0.6 * tritt(voraus(voraus(p, w), w));
+        let bester = |p: Ort, w: f32, k: i32| (-k..=k).map(|i| w + i as f32 * 0.2618).max_by(|a, b| wert(p, *a).total_cmp(&wert(p, *b))).unwrap();
+        let geh = |mut w: f32| {
+            let (mut p, mut spur) = (o, vec![]);
+            while spur.len() < (weit / 2.) as usize && tritt(voraus(p, w)) > 0.3 {
+                p = voraus(p, w);
+                spur.push(p);
+                w = bester(p, w, 3);
+            }
+            spur
+        };
+        let hin = bester(o, 0., 12);
+        let mut spur = geh(bester(o, hin + std::f32::consts::PI, 4));
+        spur.reverse();
+        spur.push(o);
+        spur.extend(geh(hin));
+        spur
+    }
     pub fn feld(p: Ort) -> Option<usize> {
         let (i, j) = (p[0] + H, p[1] + H);
         (i >= 0. && j >= 0. && i < N as f32 && j < N as f32).then(|| j as u32 as usize * N + i as u32 as usize)

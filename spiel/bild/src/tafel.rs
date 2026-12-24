@@ -119,11 +119,11 @@ thread_local! {
     static BILDER: RefCell<std::collections::HashMap<String, Option<Gd<Texture2D>>>> = RefCell::default();
     /// The valley from above, as long as nothing on it has changed.
     static KAESTEN: RefCell<std::collections::HashMap<(String, u32), Gd<StyleBoxTexture>>> = RefCell::default();
-    static KARTEN: RefCell<Vec<(u64, Gd<Texture2D>)>> = RefCell::default();
+    static KARTE_HIER: RefCell<Option<(u64, u64, Gd<Texture2D>)>> = RefCell::default();
 }
 pub fn vergiss() {
     BILDER.with(|b| b.borrow_mut().clear());
-    KARTEN.with(|b| b.borrow_mut().clear());
+    KARTE_HIER.with(|b| b.borrow_mut().take());
     KAESTEN.with(|b| b.borrow_mut().clear());
 }
 pub fn bild(ordner: &str, name: &str) -> Option<Gd<Texture2D>> {
@@ -1380,7 +1380,7 @@ impl Tafel {
     }
     /// The valley in the corner with what one looks at, and the buttons for overviews.
     fn eckkarte(&mut self, welt: &Welt, s: Stand2) {
-        let st = stempel(|h| (welt.bauten.len(), welt.stunde() as i32 / 3, s.bodenschau, format!("{:?}", s.blatt), welt.land.gebiete.iter().filter(|g| g.eigen).count()).hash(h));
+        let st = stempel(|h| (kartenstand(), welt.bauten.len(), welt.stunde() as i32 / 3, s.bodenschau, format!("{:?}", s.blatt), welt.land.gebiete.iter().filter(|g| g.eigen).count()).hash(h));
         let w = self.werk.clone();
         let rahmen = &mut self.rahmen;
         self.karte.setze(st, || {
@@ -1490,7 +1490,7 @@ impl Tafel {
                     welt.haendler.iter().for_each(|x| (x.id, x.wagen.0, x.gehandelt, x.taler, x.da, welt.leiht(x), welt.schuld).hash(h));
                     (welt.kerben, welt.bestellt, welt.tag(), Ware::ALLE.map(|x| welt.bestand(x))).hash(h);
                 }
-                Some(Blatt::Karte) => (landstempel(welt), welt.stunde() as i32).hash(h),
+                Some(Blatt::Karte) => (landstempel(welt), kartenstand(), welt.stunde() as i32).hash(h),
                 Some(Blatt::Leute) => {
                     welt.dorf().for_each(|m| (m.id, m.arbeit, m.krank).hash(h));
                     welt.bauten.iter().for_each(|b| (b.id, b.fertig(), lagebild(welt.lage(b.id))).hash(h));
@@ -3048,22 +3048,44 @@ pub fn gesicht(m: &regeln::leute::Mensch) -> Option<Gd<Texture2D>> {
 /// The valley from above, painted from the rules.
 fn landkarte(welt: &Welt) -> Gd<Texture2D> {
     let st = stempel(|h| {
-        (welt.saat, welt.stunde() as i32 / 3, welt.tag()).hash(h);
+        (welt.stunde() as i32 / 3, welt.tag()).hash(h);
         welt.bauten.iter().for_each(|b| b.id.hash(h));
         welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
     });
-    if let Some(t) = KARTEN.with(|k| k.borrow().iter().find(|x| x.0 == st).map(|x| x.1.clone())) {
-        return t;
-    }
-    let t = als_bild(&male_karte(welt));
-    KARTEN.with(|k| {
-        let mut k = k.borrow_mut();
-        if k.len() > 3 {
-            k.remove(0);
+    let haeuser = |w: &Welt| w.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>();
+    // A new sheet is painted beside the game, the old one hangs until it is dry.
+    let mut maler = MALER.lock().unwrap();
+    let neu = maler.0.take().filter(|x| x.0 == welt.saat);
+    KARTE_HIER.with_borrow_mut(|k| {
+        if let Some((saat, st, d)) = neu {
+            *k = Some((saat, st, als_bild(&d)));
         }
-        k.push((st, t.clone()));
-    });
-    t
+        match k {
+            Some(x) if x.0 == welt.saat => {
+                if x.1 != st && !maler.1 {
+                    maler.1 = true;
+                    let (saat, land, haeuser) = (welt.saat, welt.land.clone(), haeuser(welt));
+                    std::thread::spawn(move || {
+                        let d = male_karte(&land, &haeuser);
+                        *MALER.lock().unwrap() = (Some((saat, st, d)), false);
+                        KARTENSTAND.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    });
+                }
+                x.2.clone()
+            }
+            _ => {
+                let t = als_bild(&male_karte(&welt.land, &haeuser(welt)));
+                *k = Some((welt.saat, st, t.clone()));
+                t
+            }
+        }
+    })
+}
+/// The finished sheet with its valley and its state, and whether somebody is painting.
+static MALER: std::sync::Mutex<(Option<(u64, u64, Vec<u8>)>, bool)> = std::sync::Mutex::new((None, false));
+static KARTENSTAND: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+fn kartenstand() -> u32 {
+    KARTENSTAND.load(std::sync::atomic::Ordering::Relaxed)
 }
 /// Side of the painted map in points, three for each field.
 const KARTENSEITE: i32 = regeln::land::N as i32 * 3;
@@ -3081,7 +3103,8 @@ pub fn taeler_malen(saat: u64) -> usize {
         if !f.iter().any(|x| x.0 == s) {
             f.push((s, None));
             std::thread::spawn(move || {
-                let d = male_karte(&Welt::neu(s));
+                let w = Welt::neu(s);
+                let d = male_karte(&w.land, &w.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>());
                 if let Some(x) = FERNE.lock().unwrap().iter_mut().find(|x| x.0 == s) {
                     x.1 = Some(d);
                 }
@@ -3096,10 +3119,9 @@ pub fn taeler_malen(saat: u64) -> usize {
 fn fernes_tal(saat: u64) -> Option<Gd<Texture2D>> {
     FERNE.lock().unwrap().iter().find(|x| x.0 == saat).and_then(|x| x.1.as_deref()).map(als_bild)
 }
-fn male_karte(welt: &Welt) -> Vec<u8> {
+fn male_karte(l: &regeln::Land, haeuser: &[(Ort, Art)]) -> Vec<u8> {
     let n = regeln::land::N;
     let mut d = vec![[0u8; 3]; n * n];
-    let l = &welt.land;
     for (i, p) in d.iter_mut().enumerate() {
         let o = regeln::Land::ort(i);
         let (y, r) = (l.y(o), l.y([o[0] + 1.5, o[1] + 1.5]));
@@ -3161,11 +3183,11 @@ fn male_karte(welt: &Welt) -> Vec<u8> {
     for b in l.baeume.iter().filter(|b| b.reif()) {
         punkt(b.ort, if b.form > 2 { [62., 94., 60.] } else { [98., 128., 62.] }, 4.6);
     }
-    for b in &welt.bauten {
-        let burg = b.art == Art::Burg;
-        let r = if burg { 21. } else if b.art.reihe() { 3. } else { 7.5 };
-        punkt(b.ort, [70., 38., 24.], r + 1.6);
-        punkt(b.ort, if burg { [138., 128., 118.] } else if b.art.reihe() { [150., 140., 128.] } else { [190., 88., 56.] }, r);
+    for &(ort, art) in haeuser {
+        let burg = art == Art::Burg;
+        let r = if burg { 21. } else if art.reihe() { 3. } else { 7.5 };
+        punkt(ort, [70., 38., 24.], r + 1.6);
+        punkt(ort, if burg { [138., 128., 118.] } else if art.reihe() { [150., 140., 128.] } else { [190., 88., 56.] }, r);
     }
     d
 }

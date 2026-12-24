@@ -725,6 +725,18 @@ impl Spiel {
                         self.wahl = Wahl::Nichts;
                     }
                 }
+                // The trail is already there, it only wants stones.
+                Wunsch::BauHier(Art::Weg, o) if self.welt.land.trampelspur(o, 14.).len() > 2 => {
+                    let punkte = self.welt.land.trampelspur(o, 14.);
+                    self.wahl = Wahl::Nichts;
+                    match self.welt.befehl(Befehl::Reihe { art: Art::Weg, punkte }) {
+                        Ok(()) | Err(regeln::bauen::Nein::Luecke) => laut = "logs",
+                        Err(n) => {
+                            self.rufe(texte::nein(n));
+                            laut = "clunk";
+                        }
+                    }
+                }
                 Wunsch::BauHier(a, o) if a.reihe() => {
                     (self.modus, self.wahl) = (Modus::Reihe(a), Wahl::Nichts);
                     self.linie = vec![o];
@@ -901,6 +913,7 @@ impl Spiel {
                     if let Some(o) = self.welt.land.gebiete[g].lager {
                         let _ = self.welt.befehl(Befehl::Wache(ids, Some(o)));
                         (self.wahl, self.blatt, self.ziel) = (Wahl::Nichts, None, Some((o, self.uhr)));
+                        self.rufe("Die Wachen ziehen los. Zu Fuß, das dauert.");
                         if let Some(t) = &mut self.teile {
                             t.kamera.springe(o[0], o[1]);
                         }
@@ -1473,6 +1486,10 @@ impl Spiel {
             }
             _ => {}
         }
+        // A staked road is nothing but stakes: until the stones lie, a quiet line says it is coming.
+        for b in welt.bauten.iter().filter(|b| b.art == Art::Weg && b.fortschritt < 0.2) {
+            t.zeichen.viereck(welt, b.ort, b.dreh, b.art.plan().mass, Color::from_rgba(1., 0.92, 0.7, 0.45));
+        }
         t.haeuser.halte(welt, halten);
         if let Some((w, noch)) = self.kette {
             let matt = noch.min(1.);
@@ -1784,6 +1801,12 @@ impl Spiel {
                         }
                         let bau = wer.map(|w| w.1);
                         bau.map(Wahl::Bau)
+                    }
+                    "pfad" => {
+                        let ort = (0..6000).map(|k| (k as f32 * 2.399, 12. + (k as f32).sqrt() * 0.6)).map(|(w, l)| [l * w.sin(), l * w.cos()]);
+                        let o = ort.into_iter().find(|&o| self.welt.land.trampelpfad(o) && self.welt.bauten.iter().all(|b| abstand(b.ort, o) > 13.));
+                        self.post.borrow_mut().extend(o.map(Wunsch::Hin));
+                        o.map(Wahl::Platz)
                     }
                     "ader" => Some(Wahl::Ader(z(2) as usize)),
                     "baustelle" => self.welt.bauten.iter().rev().find(|b| !b.fertig()).map(|b| Wahl::Bau(b.id)),

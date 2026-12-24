@@ -1,5 +1,5 @@
 //! Plays back mouse work from a file, for tests: one order a line.
-//!   warte N | klick X Y | rechts X Y | zieh X Y X2 Y2 | dreh X Y X2 Y2 | rad N X Y
+//!   warte N | klick X Y | rechts X Y | zeiger X Y | zieh X Y X2 Y2 | dreh X Y X2 Y2 | rad N X Y
 //!   welt X Z (click on a spot of the valley) | haus NAME | knopf TEXT | bild FILE | tempo V | sage | ende
 use godot::classes::*;
 use godot::global::{MouseButton, MouseButtonMask};
@@ -35,6 +35,7 @@ impl Spur {
         let p = Vector2::new(z(1), z(2));
         match l[0].as_str() {
             "warte" => self.warte = z(1) as i32,
+            "zeiger" => self.bewege(p, Vector2::ZERO, MouseButtonMask::default()),
             "klick" => self.klick(p, MouseButton::LEFT),
             "rechts" => self.klick(p, MouseButton::RIGHT),
             "zieh" | "dreh" => {

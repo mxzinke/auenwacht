@@ -783,3 +783,18 @@ fn ein_setzling_haelt_keinen_bau_auf() {
     }
     w.bilanz().unwrap();
 }
+
+/// Where people always walk, one click finds the whole trail, bends included.
+#[test]
+fn die_spur_folgt_den_fuessen() {
+    let mut l = Welt::neu(1).land;
+    l.pfad.iter_mut().for_each(|p| *p = 0.);
+    let bogen = |k: i32| [k as f32 * 0.5, 6. * (k as f32 * 0.06).sin()];
+    for k in -40..=40 {
+        l.pfad[Land::feld(bogen(k)).unwrap()] = 0.9;
+    }
+    let spur = l.trampelspur([0.5, 0.5], 14.);
+    assert!(spur.len() >= 10, "{spur:?}");
+    assert!(spur.iter().all(|p| (-40..=40).any(|k| abstand(bogen(k), *p) < 2.)), "{spur:?}");
+    assert!(abstand(spur[0], *spur.last().unwrap()) > 14., "{spur:?}");
+}
