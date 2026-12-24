@@ -31,7 +31,7 @@ void fragment() {
         float hoch=(COLOR.r-.5)*4.;
         float zu=step(1.15-2.3*lid,hoch);
         vec3 r=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
-        float himmel=smoothstep(.1,.8,r.y)*.10+pow(max(dot(r,sonnenlicht),0.),60.)*.9;
+        float himmel=smoothstep(.1,.8,r.y)*.10+pow(clamp(dot(r,sonnenlicht),0.,1.),60.)*.9;
         c=mix(b.rgb+himmel*mix(vec3(.35,.45,.6),vec3(1.),tageslicht),vec3(.09,.055,.04),zu);
         NORMAL_MAP=vec3(.5,.5,1.);
         EMISSION=b.rgb*.12*(1.-zu)*mix(.25,1.,tageslicht);

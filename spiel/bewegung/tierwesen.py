@@ -131,7 +131,7 @@ class Maler:
     def lidrand(self, f, k, weit=1.45, farbe=None):
         """Dark skin round the eye."""
         m, r, _ = k.leib.auge
-        d = np.linalg.norm(np.abs(k.p) * [1, 1, 1] - m, axis=1) / r
+        d = np.linalg.norm(np.column_stack([abs(k.p[:, 0]), k.p[:, 1:]]) - m, axis=1) / r
         return misch(f, self.lid if farbe is None else farbe, stufe(weit, 1.08, d) * 0.88)
 
 
@@ -617,7 +617,7 @@ def reh_leib(bock=False):
 class Reh(Fell):
     strich = (260, 0.03, 0.0012)
     zotte = dict(d=0.0145, lang=0.038, breit=0.0075)
-    zotte_hoch = 0.0024
+    zotte_hoch = 0.0036
     iris, lid = c(52, 30, 18), c(38, 25, 20)
     pupille = (0.8, 0.6)
     hufe = c(44, 36, 33)

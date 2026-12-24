@@ -91,7 +91,7 @@ fn faerbung(sorte: Sorte, wuchs: Wuchs, los: u32) -> [[f32; 3]; 2] {
         (Sorte::Schaf, _) => &[[[1.; 3], [1.; 3]], [[1., 0.97, 0.90], [0.20, 0.155, 0.13]], [[0.98, 0.93, 0.82], [0.92, 0.80, 0.66]], [[1.; 3], [0.13, 0.11, 0.105]], [[0.46, 0.33, 0.23], [0.26, 0.17, 0.12]]],
         (Sorte::Schwein, _) => &[[[0.27, 0.14, 0.075], [1., 0.9, 0.82]], [[0.10, 0.088, 0.085], [1., 0.88, 0.80]], [[0.52, 0.26, 0.11], [1., 0.92, 0.82]]],
         (Sorte::Ochse, _) => &[[[0.36, 0.115, 0.045], HELL], [[0.12, 0.075, 0.055], HELL], [[0.62, 0.36, 0.15], HELL]],
-        (Sorte::Reh, _) => &[[[0.52, 0.225, 0.085], HELL], [[0.42, 0.20, 0.09], HELL]],
+        (Sorte::Reh, _) => &[[[0.44, 0.215, 0.098], HELL], [[0.36, 0.19, 0.10], HELL]],
         (Sorte::Kraehe, _) => &[[[0.055, 0.058, 0.075], [1.; 3]], [[0.055, 0.058, 0.075], [1.; 3]], [[0.40, 0.41, 0.44], [1.; 3]]],
     };
     v[los as usize % v.len()]
@@ -566,8 +566,9 @@ impl Tiere {
                 let (m, (sin, cos), r) = (b.art.plan().mass, (n as f32 * 2.399 + 0.6).sin_cos(), ((n % 7) as f32 / 7. + 0.1).sqrt() * 0.42);
                 b.welt([sin * r * (m[0] - 1.5), cos * r * (m[1] - 1.5)])
             } else {
-                let p = b.tuer();
-                [p[0] + self.z() * 2. - 1., p[1] + self.z() * 2. - 1.]
+                // Spread over the yard, not in a heap before the door.
+                let vorn = b.art.plan().mass[1] * 0.5;
+                (0..12).map(|_| b.welt([self.z() * 7. - 3.5, vorn + 1.4 + self.z() * 3.2])).find(|&p| welt.karte_frei(p)).unwrap_or(b.tuer())
             };
             // The ox unhitched at the stable is the same one that then stands there.
             let zurueck = self.heimkehr.filter(|h| s == Sorte::Ochse && abstand(h.0, b.ort) < 14.);

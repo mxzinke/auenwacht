@@ -327,8 +327,10 @@ class Leib:
         for m, weit, mal in self.lupe:
             d = p - m
             r = np.linalg.norm(d, axis=1) / weit
-            s = 1 + (mal - 1) * (1 - stufe(0.75, 1.7, r))
-            aus += d * (s - 1)[:, None]
+            # Swells inside and only shoves what lies beyond: nothing is ever squeezed.
+            x = np.linspace(0, 1.7, 200)
+            mehr = np.interp(r, x, np.cumsum(1 - stufe(0.75, 1.7, x)) * x[1]) * (mal - 1)
+            aus += d * (mehr / np.maximum(r, 1e-6))[:, None]
         return aus
 
     def netz(self, zelle, zahl):
