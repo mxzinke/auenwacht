@@ -25,3 +25,7 @@ blickweite={
 "type": "float",
 "value": 0.0
 }
+lichtung={
+"type": "float",
+"value": 0.0
+}

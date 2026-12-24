@@ -84,8 +84,6 @@ struct Figur {
     dach: Option<Dachgang>,
     /// How far the body leans out of the upright, on ladders and roofs.
     neigt: f32,
-    /// Metres to the right of the path.
-    weicht: f32,
     tempo: f32,
     lage: Option<(Vector3, f32, f32)>,
 }
@@ -95,40 +93,6 @@ struct Dachgang {
     /// The place reached last: -2 on the ladder, -1 at the eaves.
     platz: i32,
     blick: f32,
-}
-/// Somebody outdoors, as others see them coming.
-struct Weg {
-    id: u32,
-    ort: regeln::Ort,
-    hin: [f32; 2],
-    geht: bool,
-    breit: f32,
-}
-/// How far to the right one steps for whoever is nearest in the way. Two who meet do half of it each.
-fn weiche(m: &Mensch, wege: &[Weg]) -> f32 {
-    let hin = [m.blick.sin(), m.blick.cos()];
-    let mut aus = 0f32;
-    for w in wege {
-        let r = [w.ort[0] - m.ort[0], w.ort[1] - m.ort[1]];
-        if r[0].abs() > 1.9 || r[1].abs() > 1.9 || w.id == m.id || m.hand == Some(w.id) {
-            continue;
-        }
-        let (vorn, rechts) = (r[0] * hin[0] + r[1] * hin[1], r[1] * hin[0] - r[0] * hin[1]);
-        let entgegen = w.geht && w.hin[0] * hin[0] + w.hin[1] * hin[1] < 0.;
-        // Whoever walks in front does not look back; side by side the younger one makes room.
-        let vorne = if vorn.abs() < 0.5 { m.id < w.id } else { vorn < 0. };
-        if vorn < -0.5 || rechts.abs() >= w.breit || w.geht && !entgegen && vorne {
-            continue;
-        }
-        let platz = if rechts > if entgegen { 0.3 } else { 0. } { rechts - w.breit } else { rechts + w.breit };
-        let s = platz * if entgegen { 0.5 } else { 1. } * ((1.8 - vorn.abs()) / 1.1).clamp(0., 1.);
-        if s.abs() > aus.abs() {
-            aus = s;
-        }
-    }
-    // At the end one stands where one wanted to.
-    let rest = m.pfad.first().map_or(0., |z| regeln::abstand(*z, m.ort));
-    aus.clamp(-0.6, 0.6) * ((rest - 0.3) / 0.9).clamp(0., 1.)
 }
 /// What one does on a bench.
 #[derive(Clone, Copy, PartialEq)]
@@ -410,7 +374,6 @@ impl Leute {
             sichtbar: true,
             dach: None,
             neigt: 0.,
-            weicht: 0.,
             tempo: -1.,
             lage: None,
         })
@@ -449,18 +412,6 @@ impl Leute {
             }
             bleibt
         });
-        let wege: Vec<Weg> = welt
-            .leute
-            .iter()
-            .filter(|m| m.drin.is_none() && m.tot.is_none() && !Welt::oben(m))
-            .map(|m| Weg {
-                id: m.id,
-                ort: m.ort,
-                hin: [m.blick.sin(), m.blick.cos()],
-                geht: m.tempo > 0. && m.fuhre == Fuhre::Hand,
-                breit: if m.fuhre == Fuhre::Hand { 0.72 } else { 1.15 },
-            })
-            .collect();
         let mut handel = HashMap::new();
         for k in welt.leute.iter().filter(|k| k.haltung == Haltung::Kaufen && k.drin.is_none()) {
             let schaut = |a: &Mensch, b: &Mensch| (b.ort[0] - a.ort[0]) * a.blick.sin() + (b.ort[1] - a.ort[1]) * a.blick.cos() > 1.12;
@@ -533,16 +484,6 @@ impl Leute {
                 let ziel = if matches!(m.haltung, Haltung::Hinsetzen | Haltung::Sitzen) { 0.18 } else { 0. };
                 f.hub += (ziel - f.hub).clamp(-0.14 * dt * tempo, 0.14 * dt * tempo);
                 p.y += f.hub;
-            }
-            // One gives way to who comes along, without leaving the path for it.
-            let soll = if m.tempo > 0. && m.fuhre == Fuhre::Hand && !m.gefasst && m.gegner.is_none() { weiche(m, &wege) } else { 0. };
-            f.weicht += (soll - f.weicht).clamp(-0.9 * dt * tempo, 0.9 * dt * tempo);
-            if f.weicht.abs() > 0.004 {
-                let (s, c) = m.blick.sin_cos();
-                let q = [p.x - c * f.weicht, p.z + s * f.weicht];
-                if welt.karte_frei(q) {
-                    (p.x, p.z) = (q[0], q[1]);
-                }
             }
             let d = (f.blick[1] - f.blick[0] + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
             let mut blick = f.blick[0] + d * anteil;
@@ -627,7 +568,7 @@ impl Leute {
                             f.seit = if let Some(t) = paarplatz {
                                 t.seit % c.dauer
                             } else if m.haltung == Haltung::Faellen {
-                                0.
+                                m.seit % c.dauer
                             } else {
                                 (m.id * 37 % 100) as f32 / 100. * c.dauer * 0.3
                             };
@@ -671,7 +612,7 @@ impl Leute {
                 }
             } else if c.tempo > 0. && m.tempo > 0. {
                 m.tempo / c.tempo
-            } else if m.gegner.is_some() || matches!(m.haltung, Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen | Haltung::Schuss) {
+            } else if m.gegner.is_some() || matches!(m.haltung, Haltung::Faellen | Haltung::Fang | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen | Haltung::Schuss) {
                 // Two bodies meet to the millimetre only in the same time.
                 1.
             } else {
@@ -995,13 +936,19 @@ fn laut(m: &Mensch) -> &'static str {
 }
 fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
     let boden = welt.land.y(m.ort) + welt.bretter(m.ort);
-    // Bench, chopping block and anvil are measured from the workshop floor.
-    if let Some(b) = m.arbeit.and_then(|id| welt.bau(id)).filter(|b| matches!(b.art, Art::Holzfaeller | Art::Saege | Art::Schmiede) && b.drin(m.ort, 0.)) {
-        if let Some(h) = haeuser.alle.get(&b.id) {
+    // Feet and tools use the same level foundation, including on slopes; the rim blends into the ground.
+    for b in welt
+        .bauten
+        .iter()
+        .filter(|b| b.fertig() && matches!(b.art, Art::Holzfaeller | Art::Saege | Art::Schmiede | Art::Braukeller | Art::Backstube | Art::Salzerei | Art::Steinbruch))
+    {
+        if b.drin(m.ort, 0.)
+            && let Some(h) = haeuser.alle.get(&b.id)
+        {
             let breite = b.art.plan().mass;
             let lokal = h.lage.affine_inverse() * Vector3::new(m.ort[0], boden, m.ort[1]);
             let rand = (breite[0] * 0.5 - lokal.x.abs()).min(breite[1] * 0.5 - lokal.z.abs());
-            let y = h.lage.origin.y + if b.art == Art::Schmiede { 0. } else { 0.04 };
+            let y = h.lage.origin.y + if matches!(b.art, Art::Holzfaeller | Art::Saege) { 0.04 } else { 0.013 };
             return boden + (y - boden) * (rand / 0.8).clamp(0., 1.);
         }
     }
@@ -1178,6 +1125,8 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Schmieden => "schmieden",
         Graben => "graben",
         Angeln => "angeln",
+        Fang => "fang",
+        Scheren => "scheren",
         Heben => "heben",
         Ablegen => "ablegen",
         Jaeten => "jaeten",
@@ -1210,7 +1159,8 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         "tanzen_2" => "tanzen",
         "schlag_2" | "stoss" => "schlag",
         "getroffen_2" => "getroffen",
-        "saeen" | "sicheln" => "jaeten",
+        "fang" => "angeln",
+        "saeen" | "sicheln" | "scheren" => "jaeten",
         "jubeln" => "winken",
         "rufen" | "kaufen" | "verkaufen" => "reden",
         "sturz_2" => "sturz",

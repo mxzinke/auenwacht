@@ -203,6 +203,9 @@ impl Boden {
     pub fn wald(&self, p: [f32; 2]) -> bool {
         Land::feld(p).is_some_and(|i| self.daten[i * 4 + 2] > 114)
     }
+    pub fn licht(&mut self, licht: &crate::licht::Licht) {
+        self.see.set_shader_parameter("strahl", &licht.strahl.to_variant());
+    }
     pub fn binde(&self, m: &mut Gd<ShaderMaterial>) {
         m.set_shader_parameter("wege", &self.wege.to_variant());
         m.set_shader_parameter("erze", &self.erze.to_variant());

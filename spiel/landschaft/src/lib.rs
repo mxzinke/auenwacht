@@ -62,6 +62,7 @@ impl Landschaft {
         let auge = kamera.get_global_position();
         self.licht.zeige(welt, auge.y - welt.land.y([auge.x, auge.z]));
         self.luft.zeige(welt, auge, self.licht.niederschlag);
+        self.boden.licht(&self.licht);
         let stege = welt.bauten.iter().filter(|b| b.art == regeln::Art::Fischer).map(|b| Flaeche {
             ort: b.ort,
             mass: b.art.plan().mass,

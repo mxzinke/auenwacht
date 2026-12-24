@@ -666,7 +666,7 @@ impl Welt {
     }
     /// The middle of the thickest wood nearby.
     pub(crate) fn waldrand(&self, ort: Ort) -> Option<Ort> {
-        let reif: Vec<Ort> = self.land.baeume.iter().filter(|b| b.reif() && self.land.gebiete[self.land.gebiet(b.ort)].eigen).map(|b| b.ort).collect();
+        let reif: Vec<Ort> = self.land.baeume.iter().filter(|b| b.reif() && self.land.gebiete[self.land.gebiet(b.ort)].eigen && self.faellbar(b.ort)).map(|b| b.ort).collect();
         (0..120)
             .map(|k| {
                 let (r, a) = (6. + (k / 12) as f32 * 8., k as f32 * 0.5236);

@@ -253,6 +253,12 @@ impl Werk {
             b.add_theme_color_override(c, CREME);
         }
         self.verdrahte(&mut b, "knopf", w);
+        for (art, rahmen) in [("normal", "knopf"), ("hover", "knopf_hell"), ("pressed", "knopf_gedrueckt"), ("disabled", "knopf_gedrueckt")] {
+            let mut k = kasten(rahmen, 6.);
+            k.set_content_margin(Side::LEFT, 16.);
+            k.set_content_margin(Side::RIGHT, 16.);
+            b.add_theme_stylebox_override(art, &k);
+        }
         b
     }
     fn verdrahte(&self, b: &mut Gd<Button>, rahmen: &str, w: Wunsch) {
