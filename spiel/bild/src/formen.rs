@@ -96,6 +96,22 @@ fn glasdaten(n: &zimmerei::Netz, uv: &mut PackedVector2Array, folge: &mut Packed
     folge.extend(daten.iter().zip(&n.folge).map(|(d, f)| Vector2::new(*f, d.1)));
 }
 
+// The fractional part leaves the texture layer intact. Mark the lip of each tile.
+fn dachkanten(n: &zimmerei::Netz, schicht: f32, folge: &mut PackedVector2Array) {
+    let mut daten: Vec<_> = n.folge.iter().map(|&f| Vector2::new(f, schicht)).collect();
+    for d in n.index.as_chunks::<3>().0 {
+        let [a, b, c] = d.map(|i| i as usize);
+        let laenge = n.uv[b][0] - n.uv[a][0];
+        if n.normale[a][1] > 0.2 && n.ort[a][1] - n.ort[b][1] > 0.06 && (0.20..0.55).contains(&laenge) {
+            daten[b].y = schicht + 0.25;
+            if n.ort[c][1] < n.ort[a][1] - 0.06 {
+                daten[c].y = schicht + 0.25;
+            }
+        }
+    }
+    folge.extend(daten);
+}
+
 pub fn netz(netze: &[zimmerei::Netz], stoffe: &Stoffe) -> Gd<ArrayMesh> {
     let mut mesh = ArrayMesh::new_gd();
     // Glass needs its own shader. Everything else shares one texture array.
@@ -117,7 +133,11 @@ pub fn netz(netze: &[zimmerei::Netz], stoffe: &Stoffe) -> Gd<ArrayMesh> {
                 glasdaten(n, &mut uv, &mut folge);
             } else {
                 uv.extend(n.uv.iter().map(|u| Vector2::new(u[0], u[1]) * kachel));
-                folge.extend(n.folge.iter().map(|&f| Vector2::new(f, schicht)));
+                if matches!(n.stoff, zimmerei::Stoff::Ziegel | zimmerei::Stoff::Schindel) {
+                    dachkanten(n, schicht, &mut folge);
+                } else {
+                    folge.extend(n.folge.iter().map(|&f| Vector2::new(f, schicht)));
+                }
             }
             farbe.extend(n.farbe.iter().map(|c| Color::from_rgba(c[0] / 3., c[1] / 3., c[2] / 3., c[3])));
             // Godot sees the front where the corners run clockwise.
