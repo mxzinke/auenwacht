@@ -79,6 +79,13 @@ struct Dachgang {
     platz: i32,
     blick: f32,
 }
+/// What one does on a bench.
+#[derive(Clone, Copy, PartialEq)]
+enum Bank {
+    Still,
+    Redet,
+    Trinkt,
+}
 #[derive(Clone, Copy, PartialEq)]
 enum Oben {
     Nein,
@@ -366,6 +373,7 @@ impl Leute {
             }
             bleibt
         });
+        let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
         for m in &welt.leute {
             let tracht = match m.rolle {
                 Rolle::Raeuber(_) => "raeuber",
@@ -426,8 +434,17 @@ impl Leute {
                 "wache" if m.fuhre == Fuhre::Hand && m.traegt.is_none() => Wacht::Spiess,
                 _ => Wacht::Keine,
             };
+            let bank = if m.haltung != Haltung::Sitzen || m.wer == regeln::Wer::Kind {
+                Bank::Still
+            } else if (welt.stunde() / 0.1) as u32 / 2 % 2 == m.id % 2 && sitzen.iter().any(|s| s.0 != m.id && regeln::abstand(s.1, m.ort) < 1.5) {
+                Bank::Redet
+            } else if welt.stunde() > 17. && m.id % 3 != 0 {
+                Bank::Trinkt
+            } else {
+                Bank::Still
+            };
             let paar = m.gefasst || m.hand.and_then(|k| welt.wer(k)).is_some_and(|k| k.gefasst);
-            let (clip, haelt) = bewegung(m, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben);
+            let (clip, haelt) = bewegung(m, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank);
             let clip_neu = clip != f.clip;
             let c = self.buch.clips.get(&clip).unwrap_or(&leer);
             if clip_neu {
@@ -637,7 +654,7 @@ fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) 
     if steht { Oben::Steht } else { Oben::Klettert }
 }
 #[allow(clippy::too_many_arguments)]
-fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht, paar: bool, dieb: bool, oben: Oben) -> (String, &'a str) {
+fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht, paar: bool, dieb: bool, oben: Oben, bank: Bank) -> (String, &'a str) {
     use Haltung::*;
     let schwer = m.traegt.is_some_and(|(w, _)| w == Ware::Stamm);
     let last = m.traegt.map(|(w, _)| warenbild(w)).unwrap_or_default();
@@ -676,6 +693,8 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Stehen if kaempft => "kampf_stehen",
         Stehen if m.traegt.is_some() && m.fuhre == Fuhre::Hand => "halten",
         Stehen => ["stehen", "stehen_2"][zwei as usize],
+        Lachen => "lachen",
+        Zeigen => "zeigen",
         Reden => ["reden", "reden_2"][zwei as usize],
         Winken => "winken",
         Tanzen => ["tanzen", "tanzen_2"][zwei as usize],
@@ -690,6 +709,9 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Ablegen => "ablegen",
         Jaeten => "jaeten",
         Kneten => "kneten",
+        // On the bench one looks, drinks at the end of the day, or tells the neighbour.
+        Sitzen if bank == Bank::Redet => "sitzen_reden",
+        Sitzen if bank == Bank::Trinkt => "sitzen_trinken",
         Sitzen => "sitzen",
         Essen => "essen",
         Liegen => "liegen",

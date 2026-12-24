@@ -432,7 +432,9 @@ impl Welt {
         }
         match art {
             Fischer => {
-                if !self.land.nass(probe.welt([0., t])) || self.land.nass(probe.welt([0., -t])) {
+                // Bank at one end, deep enough water under most of the stage and past its head.
+                let nass = [[-1.2, t], [1.2, t], [0., t + 1.5], [0., t * 0.5], [0., 0.]].iter().all(|p| self.land.nass(probe.welt(*p)));
+                if !nass || self.land.nass(probe.welt([0., -t])) {
                     return Err(Nein::KeinWasser);
                 }
             }

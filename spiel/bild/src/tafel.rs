@@ -1483,7 +1483,7 @@ impl Werk {
         if welt.haendler.is_empty() {
             let rest = (3 + 4 - welt.tag() % 4) % 4;
             s.add_child(&self.text(
-                &if rest == 0 { "Für heute ist Schluss.".to_string() } else { format!("Der nächste Markttag: in {rest} {}", if rest == 1 { "Tag" } else { "Tagen" }) },
+                &match rest { 0 => "Für heute ist Schluss.".to_string(), 1 => "Morgen ist Markttag.".into(), n => format!("Der nächste Markttag: in {n} Tagen") },
                 21,
                 false,
             ));

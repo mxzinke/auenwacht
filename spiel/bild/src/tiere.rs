@@ -53,6 +53,7 @@ struct Tier {
     nr: u32,
 }
 pub struct Tiere {
+    wolle: Vec<(u32, u32, Ort, Ort)>,
     wurzel: Gd<Node3D>,
     vorlagen: HashMap<Sorte, Gd<Node3D>>,
     herde: Vec<Tier>,
@@ -116,6 +117,12 @@ fn vorlagen() -> HashMap<Sorte, Gd<Node3D>> {
     }
     aus
 }
+/// How far a point lies from the way between two others.
+fn neben(p: Ort, a: Ort, b: Ort) -> f32 {
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let k = (((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / (d[0] * d[0] + d[1] * d[1]).max(1e-4)).clamp(0., 1.);
+    abstand(p, [a[0] + d[0] * k, a[1] + d[1] * k])
+}
 /// What lives at a house: the poorer the house, the fewer.
 fn soll(welt: &Welt) -> Vec<(u32, Sorte, u32)> {
     let mut v = vec![];
@@ -147,7 +154,7 @@ impl Tiere {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Tiere");
         eltern.add_child(&wurzel);
-        Self { wurzel, vorlagen: vorlagen(), herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
+        Self { wolle: vec![], wurzel, vorlagen: vorlagen(), herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
     }
     fn z(&mut self) -> f32 {
         self.los ^= self.los << 13;
@@ -232,6 +239,9 @@ impl Tiere {
             .collect();
         let zeit = dt * tempo;
         let mut herde = std::mem::take(&mut self.herde);
+        // Where the flock stands or is heading: wool needs room.
+        self.wolle.clear();
+        self.wolle.extend(herde.iter().filter(|t| t.sorte == Sorte::Schaf).map(|t| (t.heim, t.nr, t.ort, t.ziel.unwrap_or(t.ort))));
         for t in &mut herde {
             let fern = Vector3::new(t.ort[0], 1., t.ort[1]).distance_to(auge);
             // Hens sleep in their house, pigs too.
@@ -425,7 +435,17 @@ impl Tiere {
                 if z < 0.35 && !nacht {
                     if let Some(b) = heim {
                         let m = b.art.plan().mass;
-                        t.ziel = Some(b.welt([(self.z() - 0.5) * (m[0] - 2.2), (self.z() - 0.5) * (m[1] - 2.2)]));
+                        let p = b.welt([(self.z() - 0.5) * (m[0] - 2.2), (self.z() - 0.5) * (m[1] - 2.2)]);
+                        // Nobody lies in the grass that is wanted, nobody crosses the way there.
+                        let eng = self.wolle.iter().filter(|w| w.0 == t.heim && w.1 != t.nr).any(|w| abstand(w.3, p) < 1.9 || neben(w.2, t.ort, p) < 1.3 && abstand(w.2, t.ort) > 1.3);
+                        if eng {
+                            t.noch = 0.6;
+                        } else {
+                            t.ziel = Some(p);
+                            if let Some(w) = self.wolle.iter_mut().find(|w| w.0 == t.heim && w.1 == t.nr) {
+                                w.3 = p;
+                            }
+                        }
                     }
                 } else {
                     self.stelle(t, if nacht || z > 0.88 { "stehen" } else { "grasen" });

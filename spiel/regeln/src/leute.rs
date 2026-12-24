@@ -73,6 +73,9 @@ pub enum Haltung {
     Absteigen,
     /// Startled, both hands up.
     Erwischt,
+    /// What makes a chat a chat.
+    Lachen,
+    Zeigen,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -1157,11 +1160,15 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Frieren, 14., Wirkung::Nichts));
             return;
         }
+        // Without a tavern the news goes round in the yard.
+        if m.wer != Wer::Kind && !self.bauten.iter().any(|b| b.art == Taverne && b.fertig()) {
+            self.tuscheln(m);
+        }
         // Someone nearby with time for a chat.
         if self.zufall.zahl() < 0.55 {
             let wer = self
                 .dorf()
-                .filter(|x| x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot.is_none() && matches!(x.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Sitzen))
+                .filter(|x| x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot.is_none() && matches!(x.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Sitzen | Haltung::Lachen | Haltung::Zeigen))
                 .map(|x| (abstand(x.ort, m.ort), x.ort))
                 .filter(|x| x.0 < 26. && x.0 > 0.4)
                 .min_by(|a, b| a.0.total_cmp(&b.0));
@@ -1169,7 +1176,13 @@ impl Welt {
                 let k = 0.95 / d;
                 p.push_back(Tun::Geh([z[0] + (m.ort[0] - z[0]) * k, z[1] + (m.ort[1] - z[1]) * k]));
                 p.push_back(Tun::Schau(z));
-                let t = self.zufall.zwischen(9., 24.);
+                let t = self.zufall.zwischen(5., 12.);
+                p.push_back(Tun::Tu(Haltung::Reden, t, Wirkung::Nichts));
+                match self.zufall.unter(5) {
+                    0 | 1 => p.push_back(Tun::Tu(Haltung::Lachen, 1.84, Wirkung::Nichts)),
+                    2 => p.push_back(Tun::Tu(Haltung::Zeigen, 3.26, Wirkung::Nichts)),
+                    _ => {}
+                }
                 p.push_back(Tun::Tu(Haltung::Reden, t, Wirkung::Nichts));
                 return;
             }

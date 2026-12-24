@@ -49,7 +49,8 @@ impl V {
 pub const EICHE: V = V(0.49, 0.232, 0.119);
 pub const KALK: V = V(2.65, 2.1, 1.35);
 pub const ROT: V = V(0.279, 0.084, 0.048);
-pub const GRAUHOLZ: V = V(0.212, 0.154, 0.11);
+// Weathered shingle: the picture on it is dark itself, so this is a light silver brown.
+pub const GRAUHOLZ: V = V(0.54, 0.46, 0.375);
 pub const STEIN: V = V(1.26, 1.1, 0.95);
 pub const BODEN: V = V(0.72, 0.49, 0.31);
 #[derive(Clone, Copy)]
