@@ -5,110 +5,109 @@ global uniform float jahresgang;
 global uniform float schnee;
 uniform sampler2D blatt : source_color, filter_linear_mipmap;
 uniform sampler2D borke : source_color, filter_linear_mipmap,repeat_enable;
-uniform sampler2D windbild : filter_linear_mipmap,repeat_enable;
+uniform sampler2D feld : filter_linear_mipmap,repeat_enable;
 uniform sampler2D streu : repeat_enable,filter_linear_mipmap;
-instance uniform float schnitt = 0.;
 uniform sampler2D reisig : filter_linear_mipmap,repeat_disable;
+instance uniform float schnitt = 0.;
 global uniform float blickweite;
 // One when the focus lies under trees: then the whole wood in front of it opens.
 global uniform float lichtung;
 // One while something is being planned: the wood thins out, so that the ground shows what is marked there.
 global uniform float planung;
-varying flat float freistellen;
-// Clear a cone in front of the focus. Widen it only if the lens enters foliage.
-float maske(vec3 v,vec2 uv,vec2 pixel){
-    if (freistellen==0. && schnitt==0. && planung==0.) return 1.;
+uniform vec3 streulicht;
+uniform vec3 strahl;
+varying vec3 einfall;
+varying float bluete;
+varying float durch;
+
+// Two forms share a tree while the distance changes.
+float maske(vec2 pixel){
+    if (schnitt==0.) return 1.;
     float k=texelFetch(reisig,ivec2(pixel)%64,0).a;
-    if (k<planung*.74) return 0.;
-    if (schnitt!=0. && (schnitt>0. ? k<schnitt : k>=-schnitt)) return 0.;
-    if (freistellen==0.) return 1.;
-    vec2 d=(uv-.5)*vec2(1.34,1.);
-    float z=-v.z/blickweite;
-    float rand=smoothstep(.011,.046,dot(d,d)/(1.+lichtung*3.2))*smoothstep(.085,.245,z);
-    float da=max(1.-freistellen,max(rand,smoothstep(.70+lichtung*.2,.84+lichtung*.13,z)));
-    return step(k+.001,da);
+    return (schnitt>0. ? k<schnitt : k>=-schnitt) ? 0. : 1.;
 }
 // The mip levels of fine twigs have low mean coverage but carry their own light.
 vec4 trieb(vec2 uv,vec3 farbe) {
     vec3 daten=texture(reisig,uv-vec2(1.,0.)).rgb;
-    float nadel=step(1.5,uv.x)*step(.5,uv.y);
     vec2 stoff=daten.gb/max(.015,daten.r);
-    float reif=schnee*smoothstep(mix(.25,.39,nadel),.84,stoff.y);
-    vec3 ton=mix(vec3(.68,.76,.82),vec3(.34,.52,.37),nadel);
-    vec3 g=ton*(.31+stoff.x*stoff.x*1.43);
-    g+=nadel*vec3(.54,.18,.01)*smoothstep(.65,.97,stoff.x);
-    return vec4(mix(g*farbe,vec3(.64,.74,.87),reif*.86),daten.r*mix(2.29,1.11,nadel));
+    float reif=schnee*smoothstep(.25,.84,stoff.y);
+    vec3 g=vec3(.74,.75,.78)*(.31+stoff.x*stoff.x*1.43);
+    return vec4(mix(g*farbe,vec3(.70,.77,.87),reif*.86),daten.r*2.29);
 }
-// Use the geometric incidence, independent of the radial lighting normal.
-float laubkante(vec3 v,vec3 blick) {
-    vec3 n=cross(dFdx(v),dFdy(v));
-    float k=dot(n,blick);
-    return smoothstep(.017,.177,k*k/max(1e-20,dot(n,n)));
+// How far a tree stands in the way: 0 not at all, 1 it steps aside.
+float weicht(vec3 fuss,vec3 oben,mat4 blick,float m){
+    float f=planung*.62;
+    if (blickweite<=0.) return f;
+    vec3 a=(blick*vec4(fuss,1.)).xyz;
+    vec3 b=(blick*vec4(fuss+oben*11.,1.)).xyz;
+    float tiefe=-.5*(a.z+b.z)/blickweite;
+    vec2 p=a.xy*m/max(.6,-a.z);
+    vec2 q=b.xy*m/max(.6,-b.z);
+    float breit=2.4*length(oben)*m/max(.6,-.5*(a.z+b.z));
+    // Distance of its silhouette from the middle of the picture.
+    vec2 d=vec2(max(0.,abs(mix(p.x,q.x,.5))-breit),max(0.,max(min(p.y,q.y),-max(p.y,q.y))));
+    float vorn=1.-smoothstep(.84,.99,-a.z/blickweite);
+    float r=.10+.36*lichtung;
+    f=max(f,vorn*(1.-smoothstep(r,r+.24,length(d*vec2(.75,1.)))));
+    // Whatever would hang right before the lens.
+    return max(f,1.-smoothstep(.20,.42,tiefe));
 }
-varying float decke;
-varying float bluete;
-vec3 fruehling(vec3 c,vec2 uv,float anzahl){
-    if(jahresgang<.22 && uv.x>0. && uv.x<1.) {
-        float blume=texture(streu,uv*2.35).r;
-        c=mix(c,vec3(1.,.71,.66)*(.65+.55*blume),anzahl*smoothstep(.04,.51,blume));
-    }
-    return c;
-}
-uniform vec3 streulicht;
-uniform vec3 strahl;
-varying vec3 einfall;
-#ifdef FERN
-varying float reif;
-#endif
 void vertex() {
     vec3 fuss = MODEL_MATRIX[3].xyz;
-    float tiefe=dot(CAMERA_POSITION_WORLD-fuss,INV_VIEW_MATRIX[2].xyz);
-    freistellen= blickweite>0. ? 1.-smoothstep(.76+lichtung*.32,.94+lichtung*.4,tiefe/blickweite) : 0.;
+    vec3 oben = MODEL_MATRIX[1].xyz;
+    float gross=length(oben);
     float art = COLOR.a;
-    float h = max(0.,VERTEX.y-fuss.y);
     float t = fract(dot(fuss.xz,vec2(.361,.713)));
     float jahr = jahresgang + .023*t;
-    if (art > .72 && art < .9 && dot(MODEL_MATRIX[1].xz,MODEL_MATRIX[1].xz)>.0001) {
-        VERTEX=fuss;
-    }
-#ifndef REISIG
-    decke = 1.;
-    bluete=0.;
-    if (art < .45) {
-        float frueh = 1.-smoothstep(.055,.185,jahr);
-        bluete=frueh*smoothstep(.32,.68,t);
-        COLOR.rgb*=mix(vec3(1.),vec3(1.05,1.31,1.15),frueh);
-        float herbst = smoothstep(.48,.655,jahresgang);
-        vec3 rot = mix(vec3(1.65,.133,.035),vec3(1.64,.90,.055),t);
-        COLOR.rgb *= mix(vec3(.77,.96,1.14),vec3(1.23,1.02,.68),t);
-        COLOR.rgb = mix(COLOR.rgb,rot,herbst);
-        float saum=smoothstep(-.43,1.,dot(NORMAL,sonnenlicht));
-        COLOR.rgb*=mix(vec3(.51,.76,1.23),vec3(1.13,1.02,.87),saum);
-        float durch=max(0.,dot(normalize(VERTEX-CAMERA_POSITION_WORLD),sonnenlicht));
-        float gold=1.-smoothstep(.10,.51,sonnenlicht.y);
-        COLOR.rgb*=.79+.33*smoothstep(-.46,.82,NORMAL.y);
-        COLOR.rgb+=mix(vec3(.26,.17,.018),vec3(.62,.226,.018),gold)*durch*durch*tageslicht;
-        decke = smoothstep(-.01,.028,jahr)*(1.-smoothstep(.673,.799,jahr));
-    }
+    // The whole leaf card shares this number, so it opens and closes as one.
+    float los=fract(sin(dot(VERTEX-fuss,vec3(12.99,78.23,37.72)))*4375.85);
+    if (UV2.x>9.) los=fract(UV2.x);
+    float offen=1.;
+    float stamm=1.;
+#ifndef SCHATTEN
+    float f=weicht(fuss,oben,VIEW_MATRIX,PROJECTION_MATRIX[1][1]);
+    offen=smoothstep(0.,.34,(1.-f)*1.36-los);
+    stamm=1.-.97*smoothstep(.45,.92,f);
 #endif
+    if (art > .72 && art < .9 && dot(oben.xz,oben.xz)>.0001) VERTEX=fuss;
+    bluete=0.;
+    durch=0.;
+    bool laub=art<.45;
+    if (laub) {
+        float frueh = 1.-smoothstep(.055,.20,jahr);
+        bluete=(1.-smoothstep(.10,.20,jahr))*smoothstep(.50,.72,t);
+        COLOR.rgb*=mix(vec3(1.),vec3(1.20,1.26,.98),frueh);
+        COLOR.rgb*=mix(vec3(.84,.94,1.02),vec3(1.16,1.05,.84),t);
+        float herbst = smoothstep(.485,.62,jahresgang+.05*(t-.5)+.03*los);
+        vec3 bunt = t<.36 ? vec3(.62,.115,.028) : t<.70 ? vec3(.74,.33,.036) : vec3(.70,.50,.050);
+        float hell=COLOR.g/.23;
+        COLOR.rgb = mix(COLOR.rgb,bunt*hell*(.80+.4*los),herbst*.94);
+        // Leaves unfold in spring and drop one after the other.
+        offen*=smoothstep(.026,.075,jahr-.012*los)*(1.-smoothstep(.665,.755,jahresgang+.022*los));
+    }
+    if (UV2.x>9.) {
+        // A bough draws back to its trunk.
+        vec3 w=fuss+oben*UV2.y;
+        VERTEX=mix(w,VERTEX,offen);
+        durch=.35;
+    } else if (UV2!=vec2(0.)) {
+#ifdef SCHATTEN
+        VERTEX-=sonnenlicht*.9*gross;
+        gross*=.86;
+#endif
+        VERTEX=mix(fuss+oben*dot(VERTEX-fuss,oben)/max(.0001,dot(oben,oben)),VERTEX,.8+.2*offen);
+        VERTEX+=(INV_VIEW_MATRIX[0].xyz*UV2.x+INV_VIEW_MATRIX[1].xyz*UV2.y)*gross*offen;
+        durch=1.;
+    } else {
+        // The trunk follows when the crown is gone.
+        VERTEX=fuss+(VERTEX-fuss)*stamm;
+    }
+    float h = max(0.,VERTEX.y-fuss.y);
     if (art < .72) {
         float a = TIME*1.61+dot(VERTEX.xz,vec2(.42,.27));
-        VERTEX.xz += wind*(sin(a)+.32*sin(a*2.77))*(.023+h*.009)*mix(1.,.36,step(.7,art));
+        VERTEX.xz += wind*(sin(a)+.32*sin(a*2.77))*(.02+h*.0075)*mix(1.,.36,step(.7,art));
+        if (UV2!=vec2(0.) && UV2.x<9.) VERTEX+=INV_VIEW_MATRIX[1].xyz*sin(a*2.3+los*6.)*.018*length(wind);
     }
-    COLOR.rgb *= (.61+.51*t)*(1.-.265*smoothstep(.34,.65,textureLod(windbild,fuss.xz*.0062-wind*TIME*.0041,2.).g));
-    // Light a spray as a volume. The reverse side shares its sky and sun.
-    float steil=max(0.,dot(NORMAL,sonnenlicht));
-    if (UV.x>1.) {
-        float nadel=step(1.5,UV.x)*step(.5,UV.y);
-        float seite=dot(NORMAL.xz,sonnenlicht.xz);
-        float licht=mix(.23,.18+.18*steil+.07*seite,nadel);
-        einfall=streulicht+strahl*licht;
-    }
-#ifdef FERN
-    else {
-        float offen=UV.x>0. ? .49+.51*smoothstep(-.6,.6,NORMAL.y) : .47;
-        einfall=streulicht*(.8+offen*.46)+strahl*(steil*.61*offen);
-    }
-    reif=schnee*smoothstep(.12,.77,NORMAL.y);
-#endif
+    COLOR.rgb *= (.84+.24*t)*(1.-.20*smoothstep(.40,.68,textureLod(feld,fuss.xz*.0043-wind*TIME*.0021,2.).r));
+    einfall=streulicht+strahl*.24;
 }

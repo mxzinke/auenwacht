@@ -9,6 +9,7 @@ mod kraut;
 mod licht;
 mod luft;
 mod netz;
+mod pfade;
 mod wald;
 pub use licht::Wetter;
 

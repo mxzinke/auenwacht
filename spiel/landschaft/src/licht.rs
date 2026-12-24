@@ -75,7 +75,7 @@ impl Licht {
         let mut luft = Environment::new_gd();
         let mut kuppel = godot::classes::Sky::new_gd();
         kuppel.set_radiance_size(godot::classes::sky::RadianceSize::SIZE_32);
-        kuppel.set_material(&crate::stoff("himmel", &["windbild"]));
+        kuppel.set_material(&crate::stoff("himmel", &["windbild", "feld"]));
         luft.set_sky(&kuppel);
         luft.set_background(env::BgMode::SKY);
         luft.set_ambient_source(env::AmbientSource::COLOR);
@@ -159,9 +159,9 @@ impl Licht {
         let farbe = |v: Vector3| Color::from_rgb(v.x, v.y, v.z).linear_to_srgb();
         let v = Vector3::new;
         self.licht.look_at_from_position(richtung * 10., Vector3::ZERO);
-        let gold = v(1., 0.464, 0.125).lerp(v(1., 0.554, 0.179), morgen);
+        let gold = v(1., 0.45, 0.13).lerp(v(1., 0.68, 0.36), morgen);
         let sonne = v(1., 0.86, 0.66).lerp(v(1., 0.724, 0.486), winter).lerp(gold, warm);
-        let ton = v(0.26, 0.61, 1.).lerp(sonne, wechsel);
+        let ton = v(0.50, 0.66, 1.).lerp(sonne, wechsel);
         let staerke = 2.62 + (1.18 + 0.66 * morgen) * warm + 0.47 * winter * (1. - warm);
         let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
         self.licht.set_param(Param::SHADOW_BLUR, 1. + 0.32 * mond);
@@ -169,9 +169,9 @@ impl Licht {
         self.licht.set_color(farbe(ton));
         self.licht.set_param(Param::ENERGY, energie);
         // Keep skylight between the two direct light sources.
-        let nacht = v(0.063, 0.135, 0.251) * (1. + 0.20 * nachglut + 0.32 * w.nass + 0.24 * wolken);
-        let blau = v(0.242, 0.378, 0.545).lerp(v(0.267, 0.467, 0.807), morgen) * (0.98 + 0.31 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
-        let mittag = v(0.392, 0.402, 0.436).lerp(v(0.255, 0.34, 0.515), winter) * (1. + 0.36 * wolken);
+        let nacht = v(0.092, 0.122, 0.238) * (1. + 0.20 * nachglut + 0.32 * w.nass + 0.24 * wolken);
+        let blau = v(0.300, 0.350, 0.500).lerp(v(0.330, 0.440, 0.620), morgen) * (0.98 + 0.31 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
+        let mittag = v(0.392, 0.402, 0.436).lerp(v(0.350, 0.390, 0.490), winter) * (1. + 0.36 * wolken);
         let ausklang = stufe(-1.15, -0.21, rand);
         let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.02, 2.02, rand));
         let luft = &mut self.luft;
@@ -180,7 +180,7 @@ impl Licht {
         luft.set_ambient_light_color(farbe(licht));
         self.streulicht = licht;
         luft.set_ambient_light_energy(1.);
-        let blau = v(0.022, 0.062, 0.147).lerp(v(0.56, 0.66, 0.70).lerp(v(0.98, 0.52, 0.27), warm * (0.77 - 0.35 * morgen)), tag);
+        let blau = v(0.034, 0.055, 0.130).lerp(v(0.56, 0.66, 0.70).lerp(v(0.98, 0.52, 0.27), warm * (0.77 - 0.35 * morgen)), tag);
         luft.set_bg_color(farbe(blau));
         let abend = warm * (1. - morgen) * tag * (1. - winter);
         luft.set_fog_light_color(farbe(blau.lerp(v(0.45, 0.511, 0.55), abend)));

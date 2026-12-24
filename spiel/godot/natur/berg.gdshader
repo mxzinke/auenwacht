@@ -1,23 +1,30 @@
 shader_type spatial;
-render_mode cull_disabled, specular_disabled;
-#include "mond.gdshaderinc"
-global uniform float schnee;
-uniform sampler2D windbild : repeat_enable,filter_linear_mipmap;
+render_mode cull_disabled,specular_disabled,diffuse_lambert;
+#include "wiese.gdshaderinc"
+#include "gestein.gdshaderinc"
 uniform sampler2D wiese : source_color,repeat_enable,filter_linear_mipmap;
+uniform sampler2D wege : repeat_disable,filter_linear;
 uniform float fels;
-varying float steil;
-varying float hoch;
+varying vec3 ort;
+varying vec3 flanke;
+varying vec3 ton;
 void vertex(){
-    steil=1.-NORMAL.y;
-    hoch=VERTEX.y;
+    ort=VERTEX;
+    flanke=NORMAL;
+    ton=wiesenton(UV,textureLod(garten,UV/256.+.5,0.));
 }
 void fragment(){
-    vec4 m=texture(windbild,UV*.019);
-    vec3 gruen=texture(wiese,UV*.131).rgb*vec3(.69,.80,.76);
-    vec3 gestein=vec3(.164,.176,.181)*(.48+.65*m.r+.37*m.b);
-    float klippe=smoothstep(.04,.31,steil+.27*m.g+.14*fels-.17);
-    vec3 c=mix(gruen,gestein,klippe);
-    float eis=max(schnee,smoothstep(42.,60.,hoch+8.*m.r));
-    EMISSION=c*vec3(.14,.20,.27)*tageslicht;
-    ALBEDO=mond(mix(c,vec3(.72,.79,.87),eis*(1.-smoothstep(.19,.62,steil))));
+    vec3 n=normalize(flanke);
+    vec4 k=texture(feld,UV*.047);
+    vec3 halme=texture(wiese,UV*.148).rgb/HALME;
+    vec3 c=ton*mix(vec3(1.),halme,.6);
+    // COLOR carries how thick the wood stands here.
+    float wald=smoothstep(.24,.66,COLOR.r+.25*(k.g-.5));
+    c=mix(c,mix(vec3(.040,.060,.016),vec3(.095,.060,.028),smoothstep(.36,.66,k.r)),wald*.86);
+    float klippe=smoothstep(.20,.36,1.-n.y+.16*(k.g-.5)+.05*fels);
+    c=mix(c,steinfarbe(ort,n,.8),klippe);
+    float eis=max(schnee,smoothstep(44.,60.,ort.y+16.*(k.r-.5)));
+    c=mix(c,vec3(.80,.85,.92),eis*smoothstep(.55,.82,n.y+.1*(k.g-.5)));
+    ALBEDO=mond(c*wolkenschatten(UV)*(.93+.14*k.r));
+    ROUGHNESS=1.;
 }

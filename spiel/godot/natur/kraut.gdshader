@@ -1,51 +1,84 @@
 shader_type spatial;
-render_mode world_vertex_coords,cull_disabled,specular_disabled;
-#include "mond.gdshaderinc"
+render_mode world_vertex_coords,cull_disabled,specular_disabled,diffuse_lambert_wrap;
+#include "wiese.gdshaderinc"
 uniform sampler2D wege : repeat_disable,filter_linear;
 uniform sampler2D grund : repeat_disable,filter_linear;
-uniform sampler2D blatt : source_color,filter_linear_mipmap;
-global uniform vec2 wind;
-global uniform float schnee;
-global uniform float nass;
-global uniform float jahresgang;
 uniform sampler2D erze : repeat_disable, filter_linear;
+uniform sampler2D blatt : source_color,filter_linear_mipmap;
+varying vec3 ton;
+// 0 leaves its own colour, 1 herbs with the tint of the meadow, 2 corn, 3 bushes.
+varying flat int art;
+varying float reif;
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     vec2 p=fuss.xz/256.+.5;
     vec4 weg=textureLod(wege,p,0.);
     vec4 hof=textureLod(grund,p,0.);
-    bool kohl=UV.y>.75 && UV.x>.5 && UV.x<.75;
-    bool aehre=UV.x>.75 && UV.y<.75;
-    bool feld=kohl || aehre;
-    if (aehre) { COLOR.rgb*=vec3(.91,.56,.27); }
+    vec4 g=textureLod(garten,p,0.);
+    vec2 zelle=floor(UV*4.);
+    float nr=zelle.x+4.*zelle.y;
+    bool acker=nr==5. || nr==13.;
+    art=nr<4. ? 3 : nr==13. ? 2 : (nr>=8. && nr<=12.) || nr==14. || nr==7. ? 1 : 0;
     float h=max(0.,VERTEX.y-fuss.y);
-    if (UV.y>.5 && UV.y<.75 && UV.x<.5) {
-        VERTEX.y+=h*(.67*smoothstep(.04,.3,weg.b)+.74*smoothstep(.025,.19,hof.r));
-    }
     float wurf=fract(dot(fuss.xz,vec2(.736,.367)));
     vec2 ader=textureLod(erze,p,0.).ga;
-    float gehalt=max(ader.x,ader.y);
-    if (!feld && gehalt>wurf*.82) VERTEX=fuss;
-    if (!feld && ((hof.b>.02 && UV.y<.5) || hof.r>.22 || weg.r>.21+wurf*.23 || weg.g>.18)) {
-        VERTEX=fuss;
-    } else {
-        float a=TIME*1.72+dot(fuss.xz,vec2(1.17,.82));
-        VERTEX.xz+=wind*(sin(a)+.21*sin(a*3.1))*.113*h;
-        COLOR.rgb*=(.73+.46*wurf)*(.52+.54*smoothstep(.04,.31,h))*(1.-.55*weg.b);
-        if (!feld && UV.y>.5 && UV.y<.75 && UV.x<.75) {
-            VERTEX.y-=schnee*.45;
-            COLOR.rgb*=mix(vec3(1.),vec3(1.27,.72,.69),smoothstep(.48,.69,jahresgang));
+    float k=1.;
+    if (!acker) {
+        float grenze=.04+wurf*.16;
+        k=1.-smoothstep(grenze,grenze+.10,max(weg.r,hof.r*.55));
+        k*=1.-smoothstep(.0,.2,max(ader.x,ader.y)-wurf*.7);
+        if (hof.b>.02) k=0.;
+        if (nr>=8. && nr<=12.) {
+            // Flowers wither, tall grass stays short between the houses.
+            k*=1.-.45*g.g;
+            if (nr>=10.) k*=smoothstep(.0,.10,jahresgang)*(1.-smoothstep(.60,.72,jahresgang));
         }
     }
+    vec3 hoch=vec3(0.,1.,0.);
+    if (UV2!=vec2(0.)) {
+        float gross=length(MODEL_MATRIX[0].xyz)*k;
+        VERTEX+=(INV_VIEW_MATRIX[0].xyz*UV2.x+INV_VIEW_MATRIX[1].xyz*UV2.y)*gross;
+        h=max(0.,VERTEX.y-fuss.y);
+    }
+    VERTEX=mix(fuss,VERTEX,k);
+    float a=TIME*1.72+dot(fuss.xz,vec2(1.17,.82));
+    float wogt=sin(a)+.21*sin(a*3.1);
+    if (art==2) {
+        // Gusts run over the field as broad waves.
+        wogt=1.1*sin(TIME*1.5-dot(fuss.xz,vec2(.42,.30)))+.4*sin(a*1.7);
+        reif=smoothstep(.20,.34,jahresgang)*COLOR.a;
+    }
+    VERTEX.xz+=wind*wogt*(art==3 ? .03 : .10)*h*k;
+    ton=wiesenton(fuss.xz,g);
+    float schatten=wolkenschatten(fuss.xz)*(1.-.30*weg.b);
+    if (art==3) {
+        float herbst=smoothstep(.48,.64,jahresgang);
+        vec3 bunt=mix(vec3(.42,.085,.022),vec3(.50,.27,.035),wurf);
+        COLOR.rgb=mix(COLOR.rgb,bunt*(COLOR.g*7.),herbst*.8);
+    }
+    COLOR.rgb*=(.86+.26*wurf)*schatten*(1.-.22*nass);
+    if (art!=3) VERTEX.y-=schnee*.45*h;
 }
 void fragment(){
-    NORMAL=FRONT_FACING ? NORMAL : -NORMAL;
-    if (UV.x>0. && UV.y>.5) NORMAL=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
-    float oben=(mat3(INV_VIEW_MATRIX)*NORMAL).y;
     vec4 f=texture(blatt,UV);
-    vec3 c=f.rgb*COLOR.rgb;
-    ALBEDO=mond(mix(c*(1.-.27*nass),vec3(.78,.87,.94),schnee*smoothstep(.08,.84,oben)*(.75+.25*c.r)));
+    vec3 c=f.rgb;
+    if (art==1) {
+        // Stems and blades take the colour of the meadow, petals keep theirs.
+        float gruen=smoothstep(-.01,.05,c.g-max(c.b*1.6,c.r*.86));
+        c=mix(c*.92,ton*dot(c,vec3(.8,3.0,.4))*1.35,gruen*.86);
+    } else if (art==2) {
+        float w=dot(c,vec3(.45,.75,.2));
+        vec3 jung=mix(vec3(.16,.27,.045),vec3(.33,.42,.10),smoothstep(.2,.7,w))*w*1.9;
+        c=mix(jung,c*vec3(.92,.80,.62),reif);
+        c*=mix(.42,1.08,smoothstep(1.,.80,fract(UV.y*4.)));
+    }
+    if (art==3) c=mix(vec3(.31),c,.78)*3.0;
+    c*=COLOR.rgb;
+    NORMAL=FRONT_FACING ? NORMAL : -NORMAL;
+    if (art!=3) NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.));
+    float oben=(mat3(INV_VIEW_MATRIX)*NORMAL).y;
+    ALBEDO=mond(mix(c,vec3(.80,.85,.92),schnee*smoothstep(.0,.7,oben)*(.62+.38*smoothstep(.1,.5,f.g))));
     ALPHA=f.a;
-    ALPHA_SCISSOR_THRESHOLD=.36;
-    ROUGHNESS=1.;
+    ALPHA_SCISSOR_THRESHOLD=.38;
+    ROUGHNESS=art==3 ? .55 : 0.;
 }

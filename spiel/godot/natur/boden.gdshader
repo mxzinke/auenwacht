@@ -1,37 +1,35 @@
 shader_type spatial;
 render_mode vertex_lighting,specular_disabled,diffuse_lambert;
-#include "mond.gdshaderinc"
-global uniform float nass;
+#include "wiese.gdshaderinc"
 global uniform float regen;
 global uniform vec3 sonnenlicht;
-global uniform float schnee;
-global uniform float jahresgang;
-global uniform vec2 wind;
+// Red: how far inside a path, green: paved, blue: forest, alpha: rock and brooks.
 uniform sampler2D wege : repeat_disable, filter_linear;
 uniform sampler2D grund : repeat_disable, filter_linear;
-uniform sampler2D wiese : source_color, filter_linear_mipmap,repeat_enable;
-uniform sampler2D erde : source_color, filter_linear_mipmap,repeat_enable;
-uniform sampler2D kies : source_color, filter_linear_mipmap,repeat_enable;
-uniform sampler2D pflaster : source_color, filter_linear_mipmap,repeat_enable;
-uniform sampler2D windbild : repeat_enable,filter_linear_mipmap;
+uniform sampler2D wiese : source_color, filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D erde : source_color, filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D kies : source_color, filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D pflaster : source_color, filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D gestein : repeat_enable,filter_linear_mipmap;
 uniform sampler2D streu : repeat_enable,filter_linear_mipmap;
+uniform sampler2D wellen : repeat_enable,filter_linear_mipmap;
 uniform sampler2D lichtkarte : repeat_disable, filter_linear;
 uniform sampler2D erze : repeat_disable, filter_linear;
 uniform int tal;
 varying vec2 ader;
 varying float hoehe;
 varying float wolke;
-varying vec3 saison;
+varying float steil;
 varying vec3 pfad;
+varying vec3 ton;
+varying vec4 g;
 void vertex(){
-    float frueh=1.-smoothstep(.04,.20,jahresgang);
-    float herbst=smoothstep(.46,.79,jahresgang);
-    saison=mix(vec3(1.),vec3(.86,1.08,1.15),frueh)*mix(vec3(.79,.94,.98),vec3(1.29,.87,1.08),herbst);
     hoehe = VERTEX.y;
+    steil=1.-NORMAL.y;
+    vec2 ort=UV/256.+.5;
     pfad=vec3(0.);
     if (schnee>0.) {
         // The chord along the path stays darker than the one across it.
-        vec2 ort=UV/256.+.5;
         vec2 x=vec2(1.38/256.,0.);
         float l=textureLod(wege,ort-x,0.).r;
         float r=textureLod(wege,ort+x,0.).r;
@@ -39,130 +37,159 @@ void vertex(){
         float v=textureLod(wege,ort+x.yx,0.).r;
         pfad=vec3(l-r,u-v,l+r-u-v);
     }
-    ader = textureLod(erze,UV/256.+.5,0.).ga;
-    wolke = smoothstep(.34,.65,textureLod(windbild,UV*.0062-wind*TIME*.0041,2.).g);
+    ader = textureLod(erze,ort,0.).ga;
+    g=textureLod(garten,ort,0.);
+    ton=wiesenton(UV,g);
+    wolke=wolkenschatten(UV);
 }
 void fragment(){
-    vec4 fleck = texture(windbild,UV*.038);
-    vec4 korn = texture(windbild,UV*.147);
-    float rand = (korn.r-.5)*.49+(korn.a-.5)*.56+(fleck.a-.5)*.37;
-    vec2 p = (UV+(fleck.rg-.5)*.34)/256.+.5;
-    vec4 weg = texture(wege,p);
-    vec4 hof = texture(grund,UV/256.+0.5);
     vec2 du=dFdx(UV);
     vec2 dv=dFdy(UV);
-    vec3 c;
-    vec2 spurweite=vec2(0.);
-    if (schnee>0.) {
-        // Suppress tracks where a crossing flattens or folds the mapping.
-        vec2 dx=dFdx(pfad.xy);
-        vec2 dz=dFdy(pfad.xy);
-        spurweite=abs(vec2(dx.x*dv.y-dz.x*du.y,dz.y*du.x-dx.y*dv.x))/max(.000001,abs(du.x*dv.y-dv.x*du.y));
+    vec4 fleck=texture(feld,UV*.047);
+    vec4 korn=texture(feld,UV*.19);
+    // Ragged at two sizes, about -1 to 1.
+    float rand=(korn.r-.5)*2.1+(korn.a-.5)*.9+(fleck.g-.5)*1.1;
+    vec2 ort=UV/256.+.5;
+    vec4 weg=texture(wege,ort+(fleck.rg-.5)*.0042);
+    vec4 hof=texture(grund,ort);
+    vec4 halme=textureGrad(wiese,UV*.148,du*.148,dv*.148);
+    vec2 quer=mat2(vec2(.81,.59),vec2(-.59,.81))*UV*.053;
+    vec3 gross=texture(wiese,quer).rgb;
+    // The blades keep the tint and only vary its brightness.
+    vec3 gruen=ton*mix(vec3(1.),halme.rgb/HALME,.80)*mix(vec3(1.),gross/HALME,.34);
+    // Carpets of flowers, seen from afar as sprinkles.
+    float bluehen=g.b*(1.-smoothstep(.62,.74,jahresgang))*smoothstep(.02,.10,jahresgang);
+    if (bluehen>.02) {
+        float punkt=textureGrad(streu,UV*.139,du*.139,dv*.139).r;
+        float art=texture(feld,UV*.011+.2).g;
+        vec3 bluete=art>.57 ? vec3(.78,.50,.035) : art<.41 ? vec3(.70,.052,.018) : vec3(.74,.72,.62);
+        gruen=mix(gruen,bluete,punkt*smoothstep(.45,.95,bluehen+rand*.22)*(art<.41 ? .42 : .62));
     }
+    vec3 c=gruen;
     float trampel=0.;
-    // Solid snow hides the underlying materials, except on roads and yards.
-    if (schnee>=.999 && max(weg.r,hof.r)<.008 && rand>-.20) {
-        c=vec3(.76,.84,.93)*(.84+.23*fleck.g);
-    } else {
-        float stellen = smoothstep(.29,.73,.45*fleck.g+.55*korn.g+.09*rand);
-        vec3 gruen = textureGrad(wiese,UV*.148,du*.148,dv*.148).rgb * mix(vec3(.56,.68,.62),vec3(.87,.94,.87),stellen);
-        if(tal==1) gruen*=mix(vec3(1.,.98,.91),vec3(1.34,1.08,.82),stellen);
-        if(tal==2) gruen*=vec3(.78,.89,1.05);
-        gruen*=saison;
-        c=gruen;
-        if (max(weg.r,hof.r)>.008 || weg.b>.295 || weg.a>.001 || hoehe<.89) {
-            vec3 sand=textureGrad(erde,UV*.176,du*.176,dv*.176).rgb*vec3(.91,.97,1.14);
-            float wald = smoothstep(.32,.68,weg.b+rand*.36)*smoothstep(.295,.42,weg.b);
-            gruen = mix(gruen,sand*vec3(.50,.47,.42),wald);
-            float fels = max(weg.a,hof.b*step(.23,hof.b));
-            float ufer = 1.-smoothstep(.28,.62,hoehe+rand*.47);
-            vec3 stein = textureGrad(kies,UV*.207,du*.207,dv*.207).rgb;
-            c = mix(gruen,stein,max(ufer,smoothstep(.15,.7,fels+rand*.69)));
-            if (max(weg.r,hof.r)>.008) {
-                float spur = 1.-smoothstep(.016,.099,abs(weg.r-.71+rand*.19));
-                trampel = smoothstep(.17,.43,weg.r+rand*.86)*smoothstep(.01,.19,weg.r);
-                float platz = smoothstep(.19,.57,hof.r+rand*1.16)*smoothstep(0.,.14,hof.r);
-                vec3 wegfarbe = sand*(1.13-.49*spur+.12*korn.r);
-                float narbe=smoothstep(.86,.99,weg.r+.045*rand)*smoothstep(.39,.66,korn.g+rand*.5);
-                wegfarbe=mix(wegfarbe,gruen,.47*narbe*(1.-hof.r));
-                wegfarbe = mix(wegfarbe,stein,smoothstep(.54,.91,korn.r+rand)*.43);
-                if (weg.g>.01) { wegfarbe = mix(wegfarbe,textureGrad(pflaster,UV*.22,du*.22,dv*.22).rgb,smoothstep(.17,.48,weg.g+rand*.27)); }
-                c = mix(c,wegfarbe,max(trampel,platz*(1.-hof.b)));
-                c = mix(c,sand*vec3(.45,.32,.23)*(.46+hof.a),platz*hof.g);
-            }
+    vec3 sand=textureGrad(erde,UV*.21,du*.21,dv*.21).rgb;
+    vec4 schotter=textureGrad(kies,UV*.23,du*.23,dv*.23);
+    // Forest floor: moss and needles in soft patches.
+    float wald=smoothstep(.24,.66,weg.b+rand*.10);
+    if (wald>0.) {
+        vec3 moos=vec3(.052,.080,.018)*(.55+.55*halme.a);
+        vec3 nadeln=vec3(.150,.088,.040)*(.62+.62*korn.a);
+        c=mix(c,mix(moos,nadeln,smoothstep(.36,.66,.6*fleck.r+.4*korn.g)),wald*.86);
+    }
+    // Worn grass turns to dusty earth long before it is a path.
+    vec3 staub=sand*vec3(.44,.42,.36);
+    c=mix(c,staub,smoothstep(.10,.66,g.r+rand*.13-halme.a*.18)*.62);
+    float fels=weg.a;
+    if (fels>.03) {
+        vec4 platte=texture(gestein,UV*.071);
+        vec3 stein=mix(vec3(.245,.222,.206),vec3(.40,.355,.30),platte.r)*(.72+.5*schotter.a)*(1.-.35*platte.g);
+        stein=mix(stein,schotter.rgb*.95,smoothstep(.42,.62,korn.g)*(1.-smoothstep(.10,.30,steil)));
+        c=mix(c,stein,smoothstep(.34,.60,fels+rand*.13));
+    }
+    float ufer=1.-smoothstep(.34,.86,hoehe+rand*.16);
+    if (ufer>0.) {
+        vec3 strand=mix(sand*vec3(.62,.62,.62),schotter.rgb*.95,smoothstep(.48,.66,korn.g+.3*schotter.a-.12)*.7);
+        c=mix(c,strand,ufer);
+        c*=1.-.44*(1.-smoothstep(.05,.30,hoehe+rand*.05));
+    }
+    float band=weg.r;
+    if (max(band,hof.r)>.008) {
+        float saum=band*1.04+rand*.115-(halme.a-.45)*.16*(1.-band);
+        float platz=smoothstep(.24,.72,hof.r+rand*.24-halme.a*.12)*(1.-hof.g);
+        c=mix(c,staub*1.25,smoothstep(.07,.30,saum)*.80);
+        trampel=smoothstep(.22,.40,saum);
+        // Two ruts run where the wheels go, always as far from the edge.
+        float spur=(1.-smoothstep(.02,.12,abs(band-.64+rand*.05)))*smoothstep(.45,.62,band);
+        vec3 wegfarbe=sand*vec3(.70,.70,.71)*(.90+.20*smoothstep(.3,.9,band)+.10*(fleck.r-.5));
+        wegfarbe*=1.-.24*spur*(.6+.8*korn.a);
+        vec3 lehm=sand*vec3(.60,.57,.52)*(.92+.2*fleck.g);
+        c=mix(c,mix(lehm,c,.16*step(.62,halme.a)),platz*.90);
+        c=mix(c,wegfarbe,trampel);
+        if (weg.g>.02) {
+            vec4 platte=textureGrad(pflaster,UV*.205,du*.205,dv*.205);
+            // The outer stones sink into the grass one after the other.
+            float liegt=smoothstep(.40,.60,weg.g+rand*.07+(platte.a-.62)*.42);
+            float fuge=1.-smoothstep(.28,.62,platte.a);
+            vec3 stein=platte.rgb*vec3(.80,.80,.82)*(.92+.24*(fleck.g-.5));
+            c=mix(c,mix(stein,mix(staub,gruen*.85,smoothstep(.42,.6,korn.g)),fuge*.85),liegt);
+            trampel=max(trampel,liegt);
         }
-        if(tal==2 && COLOR.r>.01) {
-            float bett=COLOR.r*(1.-max(hof.r,trampel));
-            float nassrand=smoothstep(.14,.66,bett+rand*.35);
-            c=mix(c,textureGrad(kies,UV*.47,du*.47,dv*.47).rgb*vec3(.42,.51,.55),nassrand);
-            float bach=smoothstep(.66,.84,bett+rand*.64);
-            vec2 hang=(mat3(INV_VIEW_MATRIX)*NORMAL).xz;
-            // Blend two short descents so the flow follows bends without stretching.
-            float zeit=fract(TIME*.54);
-            float a=textureGrad(windbild,UV*.63-hang*zeit,du*.63,dv*.63).g;
-            float b=textureGrad(windbild,UV*.63-hang*fract(zeit+.5),du*.63,dv*.63).g;
-            float glanz=mix(a,b,abs(2.*zeit-1.));
-            c=mix(c,vec3(.035,.128,.145)*(.63+glanz)+.33*smoothstep(.633,.81,glanz+rand*.38),bach*.83);
-        }
-        float gehalt = max(ader.x,ader.y);
-        if(gehalt>.01){
-            vec3 erz=mix(vec3(.020,.021,.028),vec3(.39,.105,.034),step(ader.y,ader.x));
-            float staub=smoothstep(.15,.66,gehalt+rand*.9)*smoothstep(.0,.32,gehalt);
-            c=mix(c,erz*(.33+1.28*korn.r+.31*fleck.g),staub*.88*(1.-max(hof.r,trampel)));
-        }
-        c *= 1.-nass*(.25+.26*korn.r)*(.59+.41*tageslicht);
-        if (jahresgang>.48 || weg.b>.30) {
-            vec4 streuung=textureGrad(streu,UV*.154,du*.154,dv*.154);
-            float herbstlaub=smoothstep(.495,.63,jahresgang);
-            float laub=herbstlaub*smoothstep(.075,.48,weg.b+.11*rand+.03*fleck.g);
-            float ton=streuung.b;
-            vec3 blatt=ton<.33 ? vec3(.51,.058,.015) : ton<.53 ? vec3(.97,.52,.039) :
-                ton<.72 ? vec3(.32,.107,.041) : vec3(.87,.211,.024);
-            float streuung_wald=smoothstep(.31,.52,weg.b)*(1.-hof.r)*(1.-trampel);
-            c=mix(c,vec3(.28,.136,.045)*(.6+.62*korn.r),streuung_wald*smoothstep(.21,.57,streuung.g)*.79);
-            c=mix(c,blatt,laub*smoothstep(.27,.78,streuung.g)*(1.-hof.r));
-            float gang=max(trampel,.58*hof.r);
-            float rutte=smoothstep(.01,.065,abs(weg.r-.70+rand*.12));
+        c=mix(c,schotter.rgb*.95,platz*hof.b);
+        // Dark crumbly soil in clear furrows.
+        vec3 acker=vec3(.120,.078,.048)*(.50+.86*hof.a)*(.72+.56*korn.a)*(.86+.3*fleck.g);
+        c=mix(c,acker,smoothstep(.30,.62,hof.r+rand*.12)*hof.g);
+    }
+    if (tal==2 && COLOR.r>.01) {
+        float bett=COLOR.r*(1.-max(hof.r,trampel));
+        c=mix(c,schotter.rgb*vec3(.62,.66,.66),smoothstep(.22,.55,bett+rand*.12));
+        float bach=smoothstep(.62,.80,bett+rand*.17);
+        vec2 hang=(mat3(INV_VIEW_MATRIX)*NORMAL).xz;
+        // Blend two short descents so the flow follows bends without stretching.
+        float zeit=fract(TIME*.54);
+        float a=textureGrad(wellen,UV*.33-hang*zeit,du*.33,dv*.33).b;
+        float b=textureGrad(wellen,UV*.33-hang*fract(zeit+.5),du*.33,dv*.33).b;
+        float glanz=mix(a,b,abs(2.*zeit-1.));
+        c=mix(c,vec3(.045,.125,.120)*(.6+glanz)+.40*smoothstep(.62,.80,glanz),bach*.86);
+    }
+    float gehalt = max(ader.x,ader.y);
+    if(gehalt>.01){
+        vec3 erz=mix(vec3(.030,.030,.036),vec3(.36,.120,.045),step(ader.y,ader.x));
+        float staub=smoothstep(.20,.62,gehalt+rand*.22)*smoothstep(.0,.32,gehalt);
+        c=mix(c,erz*(.5+1.1*schotter.a+.31*fleck.g),staub*.86*(1.-max(hof.r,trampel)));
+    }
+    c *= 1.-nass*(.20+.18*korn.r)*(.59+.41*tageslicht);
+    if (jahresgang>.48 || weg.b>.30) {
+        vec4 streuung=textureGrad(streu,UV*.154,du*.154,dv*.154);
+        float herbstlaub=smoothstep(.495,.63,jahresgang);
+        float laub=herbstlaub*smoothstep(.10,.42,weg.b+.10*rand);
+        float ton_laub=streuung.b;
+        vec3 blatt=ton_laub<.33 ? vec3(.40,.062,.016) : ton_laub<.53 ? vec3(.74,.40,.035) :
+            ton_laub<.72 ? vec3(.28,.105,.040) : vec3(.66,.185,.024);
+        c=mix(c,vec3(.20,.105,.042)*(.6+.62*korn.a),wald*smoothstep(.21,.57,streuung.g)*.5*(1.-trampel));
+        c=mix(c,blatt,laub*smoothstep(.27,.78,streuung.g)*(1.-hof.r)*(1.-.75*trampel));
+        if (schnee>0.) {
+            float gang=max(trampel,.52*hof.r);
+            float rutte=1.-(1.-smoothstep(.02,.12,abs(band-.64+rand*.05)))*smoothstep(.45,.62,band);
             float sohle=0.;
-            if (schnee>0. && weg.r>.32) {
+            if (band>.32) {
+                // Suppress tracks where a crossing flattens or folds the mapping.
+                vec2 dx=dFdx(pfad.xy);
+                vec2 dz=dFdy(pfad.xy);
+                vec2 spurweite=abs(vec2(dx.x*dv.y-dz.x*du.y,dz.y*du.x-dx.y*dv.x))/max(.000001,abs(du.x*dv.y-dv.x*du.y));
                 // Centre two lanes across the track. Follow the dominant axis along it.
                 vec2 achse=pfad.z>0. ? vec2(1.,0.) : vec2(0.,1.);
-                float quer=dot(pfad.xy,achse.yx);
-                vec2 tritt=vec2(dot(UV,achse),quer*1.12+(fleck.r-.5)*.24);
+                float seite=dot(pfad.xy,achse.yx);
+                vec2 tritt=vec2(dot(UV,achse),seite*1.12+(fleck.r-.5)*.24);
                 sohle=textureGrad(streu,tritt*.125+vec2(0.,.5),du*.125,dv*.125).a;
-                float breite=dot(spurweite,achse.yx);
-                sohle*=smoothstep(.38,.94,weg.r)*smoothstep(.10,.52,abs(pfad.z))*smoothstep(.41,.78,breite);
+                sohle*=smoothstep(.38,.94,band)*smoothstep(.10,.52,abs(pfad.z))*smoothstep(.41,.78,dot(spurweite,achse.yx));
             }
-            float weiss=schnee*(1.-gang*(.66-.18*rutte+.22*weg.g+.53*sohle));
-            float weich=smoothstep(.18,.85,weiss+rand*.47);
-            vec3 flocke=mix(vec3(.45,.58,.75),vec3(.76,.84,.93),weich);
-            c=mix(c,flocke*(.84+.23*fleck.g),weich);
-            c*=1.-schnee*(.54*sohle+.15*gang*(1.-rutte));
+            float weiss=schnee*(1.-gang*(.62-.16*rutte+.20*weg.g+.45*sohle));
+            // Tufts and stones look out where the cover is thin.
+            float weich=smoothstep(.24,.80,weiss+rand*.10-(halme.a-.4)*.12);
+            vec3 flocke=mix(vec3(.52,.60,.74),vec3(.82,.86,.92),weich)*(.90+.18*fleck.g);
+            c=mix(c,flocke,weich);
+            c*=1.-schnee*(.34*sohle+.10*gang*(1.-rutte));
         }
     }
-    c *= (.83+.17*fleck.r+.14*korn.g)*(1.-.53*weg.b)*(1.-.265*wolke);
-    c *= 1.-.95*hof.a*(1.-hof.g)*(1.-.62*trampel);
+    c *= (.93+.14*fleck.r)*(1.-.42*weg.b*(1.-.55*schnee))*wolke;
+    // Contact shade under bushes and stones, not in the furrows.
+    c *= 1.-.80*hof.a*(1.-hof.g)*(1.-.62*trampel)*(1.-.6*schnee);
     ALBEDO = mond(c);
-    if (tageslicht < 1.) EMISSION = vec3(1.,.276,.043)*texture(lichtkarte,UV/256.+.5).r*(c+.038)*1.62*(1.-smoothstep(.97,1.,tageslicht));
-    // Shallow hollows and paired wheel ruts retain the sky after a shower.
-    if (nass>.08 && weg.r>.27 && hof.g<.2) {
-        float rinne=1.-smoothstep(.028,.12,abs(weg.r-.70+rand*.13));
-        float tiefe=.64*korn.g+.36*fleck.a+.14*rinne+.13*rand;
-        float wasser=smoothstep(.728,.802,tiefe+.105*nass)*smoothstep(.27,.58,weg.r)*smoothstep(.08,.49,nass);
+    if (tageslicht < 1.) EMISSION = vec3(1.,.44,.125)*texture(lichtkarte,ort).r*(c+.030)*1.55*(1.-smoothstep(.97,1.,tageslicht));
+    // Small puddles stay in the ruts after a shower.
+    if (nass>.12 && band>.30 && hof.g<.2) {
+        float rinne=1.-smoothstep(.02,.14,abs(band-.64+rand*.05));
+        float wasser=smoothstep(.70,.80,.62*korn.r+.24*fleck.g+.13*rinne+.09*nass)*smoothstep(.40,.62,band)*smoothstep(.10,.49,nass);
         vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
-        vec2 ring=textureGrad(windbild,UV*.63+TIME*.14,du*.63,dv*.63).rg-.5;
-        vec3 n=normalize(vec3(.047*rand+ring.x*regen*.21,1.,.045*korn.a+ring.y*regen*.21));
+        vec2 ring=textureGrad(wellen,UV*.63+TIME*.14,du*.63,dv*.63).rg-.5;
+        vec3 n=normalize(vec3(ring.x*(.05+regen*.3),1.,ring.y*(.05+regen*.3)));
         vec3 spiegel=reflect(-auge,n);
         float glanz=smoothstep(.95,.999,dot(spiegel,sonnenlicht));
-        vec3 himmel=mix(vec3(.019,.063,.136),vec3(.20,.41,.62),tageslicht);
-        vec3 reflex=himmel*(.41+.62*(1.-auge.y)) + vec3(1.,.74,.35)*glanz*glanz;
-        vec2 versatz=spiegel.xz/256.;
-        float haus=textureLod(grund,p+versatz*3.1,0.).r;
-        vec4 ufer=textureLod(wege,p+versatz*6.4,0.);
-        float randlicht=max(haus,smoothstep(.04,.40,ufer.b));
-        reflex*=mix(.72+.42*fleck.g,.21,randlicht);
-        ALBEDO*=1.-wasser*.73;
-        EMISSION+=wasser*reflex*(.75-.52*weg.b);
+        vec3 himmel=mix(vec3(.030,.055,.125),vec3(.34,.44,.52),tageslicht);
+        vec3 reflex=himmel*(.36+.62*(1.-auge.y)) + vec3(1.,.74,.35)*glanz*glanz;
+        reflex*=mix(1.,.30,texture(grund,ort+spiegel.xz*.012).r);
+        ALBEDO*=1.-wasser*.62;
+        EMISSION+=wasser*reflex*(.62-.42*weg.b);
     }
     ROUGHNESS = 1.;
 }

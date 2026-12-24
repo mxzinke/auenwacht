@@ -1,5 +1,6 @@
-"""Rebuild the brush sheets with Python, Pillow and numpy."""
-from math import sin, cos, pi, tau
+"""Rebuild the brush sheets with Python, Pillow and numpy:  pinsel.py [name …]"""
+import sys
+from math import sin, cos, pi, tau, hypot
 from pathlib import Path
 from random import Random
 
@@ -7,210 +8,475 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 ordner = Path(__file__).resolve().parents[1] / "godot/natur"
-rng = Random(3137)
-r = rng.uniform
-wahl = rng.choice
+wahl_bilder = sys.argv[1:]
+
+
+def soll(name):
+    return not wahl_bilder or name in wahl_bilder
+
+
+# --- Cut-out plants, painted at twice the size -------------------------------------------------
+Z = 512
+G = 2 * Z
 
 
 def ton(c, k):
-    return tuple(min(255, max(0, round(a*k))) for a in c)
+    return tuple(min(255, max(0, round(a * k))) for a in c)
 
 
-def blatt(x,y,a,l,b,c):
-    u,v = cos(a),sin(a)
-    k = (x+l*u,y+l*v)
-    def rand(s):
-        return [(x+u*l*t-v*s*b*d,y+v*l*t+u*s*b*d) for t,d in [(0.23,0.68),(0.52,1),(0.75,0.63)]]
-    stift.polygon([(x,y),*rand(1),k],ton(c,0.76))
-    stift.polygon([(x,y),*rand(-1),k],c)
-    if l>17:
-        stift.line([(x,y),(x+l*u*0.73,y+l*v*0.73)],ton(c,1.22),1)
+class Zelle:
+    """One field of the plant sheet. The ground colour keeps the edges clean when it shrinks."""
+
+    def __init__(self, saat, grund):
+        self.bild = Image.new("RGBA", (G, G), (*grund, 0))
+        self.stift = ImageDraw.Draw(self.bild)
+        self.rng = Random(saat)
+        self.r = self.rng.uniform
+
+    def fertig(self):
+        return self.bild.resize((Z, Z), Image.Resampling.BOX)
+
+    def blatt(self, x, y, a, l, b, c, rippe=True):
+        """A leaf in two tones, the upper half in the light."""
+        u, v = cos(a), sin(a)
+        spitze = (x + l * u, y + l * v)
+
+        def rand(s):
+            return [(x + u * l * t - v * s * b * d, y + v * l * t + u * s * b * d) for t, d in [(.14, .62), (.36, 1), (.60, .84), (.83, .38)]]
+
+        hell = 1 if u > 0 else -1
+        self.stift.polygon([(x, y), *rand(hell), spitze], ton(c, .82))
+        self.stift.polygon([(x, y), *rand(-hell), spitze], c)
+        if rippe and l > 30:
+            self.stift.line([(x, y), (x + l * u * .8, y + l * v * .8)], ton(c, 1.14), 2)
+
+    def halm(self, x, y, dx, dy, b, c, dunkel=.42, hell=1.12, beuge=1.7, n=9):
+        """A blade, dark at the root, light where it bends over."""
+        def p(t):
+            return x + dx * t ** beuge, y + dy * (t - .16 * t ** 3)
+
+        for i in range(n):
+            t, s = i / n, (i + 1) / n
+            (ax, ay), (bx, by) = p(t), p(s)
+            l = hypot(bx - ax, by - ay) + .001
+            nx, ny = -(by - ay) / l, (bx - ax) / l
+            w, q = b * (1 - t ** 1.8) * (.62 + .38 * min(1, t * 4)), b * (1 - s ** 1.8) * (.62 + .38 * min(1, s * 4))
+            k = dunkel + (hell - dunkel) * (t + .5 / n) ** .8
+            self.stift.polygon([(ax + nx * w, ay + ny * w), (bx + nx * q, by + ny * q), (bx, by), (ax, ay)], ton(c, k * 1.07))
+            self.stift.polygon([(ax - nx * w, ay - ny * w), (bx - nx * q, by - ny * q), (bx, by), (ax, ay)], ton(c, k * .9))
+        return p
 
 
-def zweig():
-    # Dense centre and sprays of separate leaves near the outline.
-    stift.ellipse((87,87,425,425),(109,157,72))
-    for i in range(135):
-        a=i*2.4
-        d=(1-i/135)**0.5
-        x=256+cos(a)*d*179
-        y=256+sin(a)*d*179
-        k=r(.76,1.13)*(1.08-.19*d)
-        for j in range(42):
-            t=r(0,tau)
-            s=r(2,51)
-            c=ton((209,232,144),k*r(.58,1.18)*(.72+.38*j/41))
-            blatt(x+s*cos(t),y+s*sin(t)*.84,t+r(-.71,.71),r(15,29),r(5,11),c)
+LAUB = (236, 234, 204)
 
 
-def blattzweig():
-    # Skip the former fir brush so existing flowers and grasses stay identical.
-    for _ in range(36930):
-        rng.random()
-    r=Random(17017).uniform
-    for i in range(8):
-        a=-pi/2+(i-3.5)*.33+r(-.06,.06)
-        x,y=256+r(-25,25),365+r(-21,21)
-        l=r(161,226)+73*max(0.,-sin(a)-.49)
-        dx,dy=cos(a)*l,sin(a)*l
-        stift.line((x,y,x+dx,y+dy),(95,93,43),4)
-        for j in range(12):
-            f=(j+1)/12
-            b=a+(-1)**j*r(.44,1.22)
-            u,v=x+dx*f,y+dy*f
-            k=r(.76,1.05)*(.55+.55*f)
-            for _ in range(6):
-                t=b+r(-.81,.81)
-                d=r(0,39)
-                blatt(u+cos(t)*d,v+sin(t)*d,t+r(-.75,.75),r(15,31),r(6,12),
-                      ton((209,232,144),k*r(.73,1.17)))
+def laubwolke(saat, gross, breit, n, lappen):
+    """A tuft of foliage: shaded leaves below, lit ones on top, single leaves along the outline."""
+    z = Zelle(saat, ton(LAUB, .7))
+    r = z.r
+    phasen = [r(0, tau) for _ in range(4)]
+
+    def umriss(a):
+        return 1 + lappen * (.55 * sin(3 * a + phasen[0]) + .38 * sin(5 * a + phasen[1]) + .25 * sin(8 * a + phasen[2]))
+
+    for j in range(n):
+        f = j / n
+        a = r(0, tau)
+        d = (r(0, 1) ** .5) * (1.02 - .30 * f) * umriss(a) * G * .385
+        x, y = G / 2 + d * cos(a), G / 2 + d * sin(a) * .92 - 26 * f
+        oben = (G / 2 - y) / (G * .42)
+        k = (.40 + .52 * f + .20 * oben) * r(.86, 1.12)
+        c = ton(LAUB, k)
+        c = (c[0], c[1], round(c[2] * (1.12 - .28 * k)))
+        l = gross * r(.72, 1.18)
+        # Leaves hang outwards and a little down.
+        w = a + r(-.95, .95) + .35 * cos(a)
+        z.blatt(x - cos(w) * l * .4, y - sin(w) * l * .4, w, l, l * breit, c)
+    return z.fertig()
 
 
-def gras(n):
-    weizen=n==3
-    for _ in range([85,39,0,42,38,0,0,32][n]):
-        x=r(81,175) if not weizen else r(26,230)
-        y=r(220,252)
-        h=r(56,213) if n==0 else r(90,212)
-        a=(x-128)*r(.63,1.2)+r(-58,58)
-        k=r(.49,1.14)
-        c=(246,204,97) if weizen else (188,211,85)
-        if weizen: a*=.24
-        for i in range(8):
-            f=i/8
-            def punkt(t):
-                return (x+t**1.65*a,y-h*t)
-            stift.line([punkt(f),punkt(f+.125)],ton(c,k*(.36+.72*f)),max(1,int((1-f)*7)) if not weizen else 3)
-        if weizen:
-            x,y=punkt(1)
-            for j in range(10):
-                blatt(x,y-j*2.9,-pi/2+(-1)**j*.51,12,4,ton((255,211,98),r(.7,1.3)))
-        if n==4 and rng.random()<.29:
-            x,y=punkt(1)
-            stift.line([(x,y),(x-a*.09,y-39)],(105,52,22),8)
-    if n in (1,7):
-        for _ in range(15):
-            x,y=r(28,224),r(22,147)
-            stift.line([(124,242),(x,y)],(105,128,40),2)
-            c=wahl([(255,252,238),(255,241,129)]) if n==1 else wahl([(232,57,27),(181,150,255)])
-            for j in range(7):
-                blatt(x,y,j*tau/7,13,5,c)
-            stift.ellipse((x-5,y-5,x+5,y+5),(255,159,18))
-    if n==2:
-        for i in range(9):
-            a=r(-2.51,-.47)
-            l=r(105,214)
-            for j in range(20):
-                f=j/20
-                x=128+cos(a)*l*f
-                y=247+sin(a)*l*f
-                stift.line([(128,247),(x,y)],(154,182,68),2)
-                for s in [-1,1]:
-                    blatt(x,y,a+s*.93,32*(1-f**3),5,ton((156,207,80),r(.5,1.2)))
-    if n in (5,6):
-        for i in range(26):
-            a=i*2.4
-            blatt(128,128,a,119-i*3.1,45-i*.96,ton((135,191,91),r(.53,1.16)*(.69+i*.02)))
-        if n==5:
-            for i in range(16):
-                blatt(128,128,i*2.4,49-i*2,15,(255,239,232))
-            stift.ellipse((121,121,135,135),(249,181,31))
+def nadelzweig(saat, paare, schlank, haengen):
+    """A bough of a spruce, root at the lower middle. Twigs in pairs, each with its own needles."""
+    z = Zelle(saat, (150, 160, 120))
+    r = z.r
+
+    def trieb(x, y, a, l, b, hell):
+        n = max(5, int(l / 5.2))
+        for i in range(n):
+            t = i / n
+            w = a + haengen * t * (1 if cos(a) > 0 else -1) * .5
+            px, py = x + cos(w) * l * t, y + sin(w) * l * t
+            k = hell * (.50 + .62 * t) * r(.84, 1.14)
+            for s in (-1, 1):
+                q = w + s * r(.52, .92)
+                m = b * r(.7, 1.2) * (1 - .55 * t ** 2)
+                c = ton((206, 222, 158), k)
+                z.stift.line((px, py, px + cos(q) * m, py + sin(q) * m), c, 5)
+        z.stift.line((x, y, x + cos(a) * l * .8, y + sin(a) * l * .8), ton((150, 128, 84), hell * .6), 4)
+
+    for j in range(paare):
+        t = (j + r(-.2, .2)) / paare
+        for s in (-1, 1):
+            l = G * schlank * (1 - t) ** .72 * r(.78, 1.12) + 40
+            a = -pi / 2 + s * r(.72, 1.0) * (1 - .25 * t)
+            trieb(G / 2 + 8 * sin(t * 5), G - 20 - (G - 150) * t, a, l, 40 * (1 - .3 * t), .52 + .46 * t + r(-.05, .05))
+    for j in range(5):
+        trieb(G / 2, G - 14 - j * (G - 160) / 5, -pi / 2, (G - 150) / 4.4, 40 - 3 * j, .5 + .13 * j)
+    return z.fertig()
 
 
-atlas=Image.new("RGBA",(1024,1024))
-for i in range(10):
-    b=512 if i<2 else 256
-    teil=Image.new("RGBA",(b,b))
-    stift=ImageDraw.Draw(teil)
-    if i==0: zweig()
-    elif i==1: blattzweig()
-    else: gras(i-2)
-    atlas.paste(teil,(i*512,0) if i<2 else ((i-2)%4*256,512+(i-2)//4*256))
-atlas.save(ordner/"blatt.png")
+def kiefernbusch(saat):
+    """Long needles in brushes: the open crown of a pine."""
+    z = Zelle(saat, (150, 165, 120))
+    r = z.r
+    for j in range(46):
+        f = j / 46
+        a, d = r(0, tau), (r(0, 1) ** .5) * (1.05 - .28 * f) * G * .33
+        x, y = G / 2 + d * cos(a), G / 2 + d * sin(a) * .74 + 26 - 60 * f
+        for i in range(34):
+            w = -pi / 2 + r(-2.0, 2.0) + .4 * cos(a)
+            l = r(52, 104)
+            k = (.36 + .50 * f + .20 * (G / 2 - y) / (G * .4)) * r(.78, 1.2)
+            z.stift.line((x, y, x + cos(w) * l, y + sin(w) * l), ton((214, 226, 166), k), 4)
+    return z.fertig()
 
-# All fields are periodic. Paint across the seam with a second brush.
-N=1024
-zufall=np.random.default_rng(433231)
-y,x=np.indices((N,N),dtype=np.float32)
+
+def farn(saat):
+    z = Zelle(saat, (120, 150, 60))
+    r = z.r
+    for i in range(11):
+        a = -pi / 2 + (i - 5) * .25 + r(-.08, .08)
+        l = r(660, 900) * (1 - .088 * abs(i - 5))
+        k = r(.62, 1.05)
+        for j in range(30):
+            f = j / 30
+            beuge = (i - 5) * .055 * f * f
+            x, y = G / 2 + sin(a + pi / 2 + beuge) * l * f, G - 12 - cos(a + pi / 2 + beuge) * l * f * (1 - .16 * f * abs(i - 5) / 5)
+            for s in (-1, 1):
+                z.blatt(x, y, a + beuge + s * (1.12 - .3 * f), 128 * (1 - f) ** .8 * min(1, .35 + f * 3) + 10, 12, ton((170, 206, 92), k * (.55 + .55 * f)), False)
+    return z.fertig()
 
 
-def wolke(n,m=None):
-    m=m or n
-    a=zufall.uniform(-1,1,(m,n)).astype(np.float32)
-    u,v=x*n/N,y*m/N
-    i,j=u.astype(int),v.astype(int)
-    u,v=u-i,v-j
-    u,v=u*u*(3-2*u),v*v*(3-2*v)
-    return (a[j,i]*(1-u)+a[j,(i+1)%n]*u)*(1-v)+(a[(j+1)%m,i]*(1-u)+a[(j+1)%m,(i+1)%n]*u)*v
+def kohlblatt(saat):
+    z = Zelle(saat, (126, 164, 92))
+    n = 64
+    rand = [(G / 2 + (390 + 26 * sin(i * 1.9) + 18 * sin(i * .77)) * sin(tau * i / n) * (.93), G * .5 - (436 + 18 * sin(i * 2.3)) * cos(tau * i / n)) for i in range(n)]
+    z.stift.polygon(rand, (118, 160, 86))
+    for s in range(9):
+        t = s / 9
+        z.stift.polygon([(G / 2 + (x - G / 2) * (1 - t * .82), G * .60 + (y - G * .60) * (1 - t * .82)) for x, y in rand], ton((126, 170, 94), 1.12 - .30 * t))
+    z.stift.line((G / 2, G - 80, G / 2, 130), (208, 226, 172), 20)
+    for i in range(7):
+        for s in (-1, 1):
+            y = G - 190 - i * 104
+            z.stift.line((G / 2, y, G / 2 + s * 180, y - 120, G / 2 + s * (330 - 16 * i), y - 160), (186, 212, 150), 9)
+    return z.fertig()
+
+
+def hohes_gras(saat, rispen):
+    z = Zelle(saat, (130, 150, 60))
+    r = z.r
+    for j in range(120):
+        f = j / 120
+        x = G / 2 + r(-1, 1) * G * .17
+        a = (x - G / 2) * r(.4, 1.2) + r(-90, 90)
+        c = z.rng.choice([(176, 192, 92), (160, 184, 84), (196, 198, 108), (146, 172, 74)])
+        z.halm(x, G - 4, a, -r(330, 860) * (1 - .25 * f), r(6, 11), ton(c, .72 + .4 * f), .34, 1.12)
+    for j in range(rispen):
+        x = G / 2 + r(-1, 1) * G * .14
+        a, h = (x - G / 2) * r(.6, 1.5) + r(-70, 70), r(700, 940)
+        p = z.halm(x, G - 4, a, -h, 4, (190, 190, 110), .5, 1.1)
+        hell = r(.86, 1.08)
+        for i in range(70):
+            t = .60 + .40 * i / 70
+            px, py = p(t)
+            s = (-1) ** i
+            w = -pi / 2 + s * r(.2, .75) + a / G
+            l = r(22, 46) * (1 - (t - .6) * 1.7) + 8
+            z.stift.line((px, py, px + cos(w) * l, py + sin(w) * l), ton((246, 238, 214), hell * r(.78, 1.06)), 5)
+    return z.fertig()
+
+
+def blumen(saat, arten, stiele, gross):
+    z = Zelle(saat, (120, 140, 60))
+    r = z.r
+    for j in range(52):
+        x = G / 2 + r(-1, 1) * G * .22
+        z.halm(x, G - 4, (x - G / 2) * r(.2, .9) + r(-60, 60), -r(180, 470), r(6, 11), ton((150, 176, 76), r(.7, 1.05)), .36, 1.05)
+    for j in range(stiele):
+        x = G / 2 + r(-1, 1) * G * .20
+        a, h = (x - G / 2) * r(.3, .95) + r(-60, 60), r(330, 860) * (.8 + .2 * j / stiele)
+        p = z.halm(x, G - 4, a, -h, 5, (140, 166, 74), .45, 1.)
+        px, py = p(1)
+        blatt, mitte, n, lang = z.rng.choice(arten)
+        k, s = r(.86, 1.06), gross * r(.72, 1.12)
+        flach = r(.52, .9)
+        dreh = r(0, tau)
+        for i in range(n):
+            w = dreh + tau * i / n
+            q = [(px + s * lang * (cos(w) * t - sin(w) * d), py + flach * s * lang * (sin(w) * t + cos(w) * d)) for t, d in [(0, 0), (.45, .30), (.86, .30), (1, 0), (.86, -.30), (.45, -.30)]]
+            z.stift.polygon(q, ton(blatt, k * (1.04 if sin(w) < .3 else .84)))
+        z.stift.ellipse((px - s * .30, py - s * .30 * flach, px + s * .30, py + s * .28 * flach), mitte)
+    return z.fertig()
+
+
+WEISS = ((250, 247, 236), (240, 186, 52), 11, 1.)
+GELB = ((250, 206, 48), (214, 142, 26), 6, .82)
+MOHN = ((226, 52, 30), (46, 24, 30), 5, 1.12)
+KORNBLUME = ((92, 122, 226), (60, 60, 150), 9, .8)
+LILA = ((176, 132, 214), (240, 210, 120), 7, .7)
+
+
+def aehren(saat):
+    z = Zelle(saat, (214, 178, 92))
+    r = z.r
+    for j in range(46):
+        x = r(150, G - 150)
+        h, a = r(560, 830), r(-60, 60)
+        k = (.66 + .42 * j / 46)
+        p = z.halm(x, G - 4, a, -h, 5, ton((226, 190, 104), k), .55, 1.)
+        if j % 2 == 0:
+            z.halm(x, G - 4 - h * .3, r(-120, 120), -h * .42, 7, ton((214, 184, 100), k), .7, .95)
+        px, py = p(1)
+        neigt = .30 + r(-.2, .35)
+        s = 1 if a > 0 else -1
+        for i in range(13):
+            t = i / 13
+            w = -pi / 2 + s * neigt * 1.7 * t
+            px += cos(w) * 13
+            py += sin(w) * 13
+            for q in (-1, 1):
+                z.blatt(px, py, w + q * .52, 34 * (1 - .4 * t), 8, ton((250, 212, 118), k * r(.8, 1.12)), False)
+                z.stift.line((px, py, px + cos(w + q * .30) * 74, py + sin(w + q * .30) * 74), ton((250, 222, 146), k), 2)
+    return z.fertig()
+
+
+def schilf(saat):
+    z = Zelle(saat, (130, 146, 64))
+    r = z.r
+    for j in range(44):
+        x = G / 2 + r(-1, 1) * G * .22
+        z.halm(x, G - 4, (x - G / 2) * r(.2, .7) + r(-110, 110), -r(480, 960), r(8, 14), ton(z.rng.choice([(160, 178, 84), (138, 166, 78), (188, 184, 104)]), r(.68, 1.05)), .32, 1.1, 2.1)
+    for j in range(9):
+        x = G / 2 + r(-1, 1) * G * .19
+        p = z.halm(x, G - 4, (x - G / 2) * r(.1, .5), -r(640, 930), 5, (160, 156, 88), .5, 1.)
+        (ax, ay), (bx, by) = p(.80), p(.95)
+        z.stift.line((ax, ay, bx, by), (104, 62, 32), 26)
+        z.stift.line((ax - 5, ay, bx - 5, by), (146, 92, 50), 9)
+    return z.fertig()
+
+
+def seerose(saat):
+    z = Zelle(saat, (96, 128, 62))
+    r = z.r
+    for x, y, g in [(300, 330, 190), (690, 300, 150), (560, 680, 230), (230, 720, 130), (860, 610, 120)]:
+        a = r(0, tau)
+        rand = [(x + g * cos(a + t), y + g * sin(a + t)) for t in np.linspace(.18, tau - .18, 40)]
+        z.stift.polygon([(x, y), *rand], (84, 120, 58))
+        z.stift.polygon([(x, y), *[(x + (p - x) * .94 - 4, y + (q - y) * .94 - 5) for p, q in rand]], (118, 152, 76))
+        for t in np.linspace(.5, tau - .5, 9):
+            z.stift.line((x, y, x + g * .84 * cos(a + t), y + g * .84 * sin(a + t)), (146, 176, 100), 4)
+    for x, y in [(700, 290), (520, 640)]:
+        for k in (1., .66):
+            for i in range(9):
+                z.blatt(x, y, i * tau / 9 + k, 86 * k, 24 * k, ton((255, 246, 240), 1.05 - .2 * k), False)
+        z.stift.ellipse((x - 16, y - 16, x + 16, y + 16), (250, 190, 50))
+    return z.fertig()
+
+
+if soll("blatt"):
+    felder = [
+        laubwolke(11, 92, .30, 330, .20), laubwolke(12, 84, .36, 330, .24), laubwolke(13, 62, .34, 380, .30), laubwolke(14, 54, .40, 430, .16),
+        nadelzweig(21, 17, .36, .55), kohlblatt(22), kiefernbusch(23), farn(24),
+        hohes_gras(31, 0), hohes_gras(32, 15), blumen(33, [WEISS], 30, 46), blumen(34, [GELB, GELB, WEISS], 34, 38),
+        blumen(35, [MOHN, MOHN, KORNBLUME], 22, 60), aehren(36), schilf(37), seerose(38),
+    ]
+    atlas = Image.new("RGBA", (4 * Z, 4 * Z))
+    for i, f in enumerate(felder):
+        atlas.paste(f, (i % 4 * Z, i // 4 * Z))
+    atlas.save(ordner / "blatt.png")
+
+# --- Fields of noise. All of them repeat ---------------------------------------------------------
+N = 1024
+y, x = np.indices((N, N), dtype=np.float32)
 
 
 def bild(wert):
-    return Image.fromarray(np.uint8(np.clip(wert,0,255)))
+    return Image.fromarray(np.uint8(np.clip(wert, 0, 255)))
 
 
-def rgb(c,k):
-    return bild(np.array(c)*k[:,:,None])
+def windbild():
+    zufall = np.random.default_rng(433231)
+
+    def wolke(n, m=None):
+        m = m or n
+        a = zufall.uniform(-1, 1, (m, n)).astype(np.float32)
+        u, v = x * n / N, y * m / N
+        i, j = u.astype(int), v.astype(int)
+        u, v = u - i, v - j
+        u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v)
+        return (a[j, i] * (1 - u) + a[j, (i + 1) % n] * u) * (1 - v) + (a[(j + 1) % m, i] * (1 - u) + a[(j + 1) % m, (i + 1) % n] * u) * v
+
+    fein = wolke(192) * .074 + wolke(466) * .056 + wolke(1024) * .06
+    wolke(8), wolke(27), wolke(63)
+    h = wolke(11) * .5 + wolke(26) * .23 + wolke(65) * .16 + wolke(177) * .09
+    bild(np.dstack([.51 + h, .5 + .46 * wolke(8) + .17 * wolke(26), .5 + .23 * wolke(24, 62) + .22 * wolke(45, 99) + .18 * wolke(82, 181), .5 + .32 * wolke(95) + fein * 1.6]) * 255).save(ordner / "windbild.png")
 
 
-def pinsel(d,p,c):
-    a,b=p[0]
-    for i in [0,-N if a>N/2 else N]:
-        for j in [0,-N if b>N/2 else N]:
-            if (i and abs(a+i)>40) or (j and abs(b+j)>40): continue
-            d.polygon([(x+i,y+j) for x,y in p],c)
+zufall = np.random.default_rng(80317)
+fy, fx = np.meshgrid(np.fft.fftfreq(N) * N, np.fft.fftfreq(N) * N, indexing="ij")
+frq = np.hypot(fx, fy)
 
 
-fein=wolke(192)*.074+wolke(466)*.056+wolke(1024)*.06
-fleck=wolke(8)*.066+wolke(27)*.077+wolke(63)*.095
-h=wolke(11)*.5+wolke(26)*.23+wolke(65)*.16+wolke(177)*.09
-bild(np.dstack([.51+h,.5+.46*wolke(8)+.17*wolke(26),.5+.23*wolke(24,62)+.22*wolke(45,99)+.18*wolke(82,181),.5+.32*wolke(95)+fein*1.6])*255).save(ordner/"windbild.png")
-for art,c,anz in [("wiese",(112,143,51),58500),("erde",(206,158,99),8500),("kies",(153,139,112),28600)]:
-    k=1+fleck+fein
-    b=rgb(c,k)
-    stift=ImageDraw.Draw(b)
-    for i in range(anz):
-        u,v=r(0,N),r(0,N)
-        f=k[int(v),int(u)]
-        if art=="wiese":
-            l=r(3,14)
-            s=r(-11,11)
-            farbe=wahl([(174,184,64),(153,180,69),(90,117,43),(83,108,43),(212,201,87)])
-            pinsel(stift,[(u,v),(u+3,v+1),(u+s,v-l)],ton(farbe,f*r(.74,1.15)))
-        else:
-            l=1+9*r(0,1)**4
-            s=l*r(.38,.93)
-            c1=ton(wahl([(183,156,121),(206,185,158),(155,133,109),(159,143,131)]),f*r(.77,1.19))
-            p=[(u-l,v),(u-l*.5,v-s*.7),(u+.38*l,v-s),(u+l,v),(u+.22*l,v+s*.48)]
-            pinsel(stift,[(x,y+2) for x,y in p],ton(c1,.48))
-            pinsel(stift,p,c1)
-            pinsel(stift,p[:3],ton(c1,1.34))
-    if art=="wiese":
-        for _ in range(215):
-            xx,yy=r(0,N),r(0,N)
-            for _ in range(9):
-                a=r(0,tau)
-                u=(xx+cos(a)*r(1,28))%N
-                v=(yy+sin(a)*r(1,26))%N
-                for j in range(3):
-                    t=a+j*tau/3
-                    q=u+cos(t)*4
-                    h=v+sin(t)*4
-                    pinsel(stift,[(u,v),(q+sin(t)*2,h-cos(t)*2),(q+cos(t),h+sin(t)),(q-sin(t)*2,h+cos(t)*2)],ton((122,173,66),r(.63,1.2)))
-    b.save(ordner/(art+".png"))
+def feld(von, bis, steil=1.6, form=None):
+    """Smooth noise without a grid: `von` to `bis` waves on the sheet, as deviations of about one."""
+    w = np.fft.fft2(zufall.standard_normal((N, N)))
+    f = np.where((frq >= von * .5) & (frq <= bis * 2), np.maximum(frq, 1) ** -steil, 0) * np.exp(-(frq / bis) ** 2) * (1 - np.exp(-(frq / von) ** 4))
+    if form is not None:
+        f = f * form
+    a = np.fft.ifft2(w * f).real
+    return (a / a.std()).astype(np.float32)
 
-u=x+5*wolke(21)+1.4*wolke(65)
-v=y+5*wolke(17)+1.4*wolke(72)
-j=np.floor(v/32).astype(int)
-u+=32*(j%2)
-i=np.floor(u/64).astype(int)
-a,b=abs(u%64-32)/32,abs(v%32-16)/16
-f=(a**5+b**5)**.2
-k=zufall.uniform(.81,1.14,(32,16))[j%32,i%16]+fein+fleck*.54
-k*=np.where(f>.957,.43,np.where(f>.82,np.where(v%32<16,1.19,.74),1))
-rgb((181,166,145),k).save(ordner/"pflaster.png")
-f=wolke(49,6)*.36+wolke(119,11)*.21+wolke(204,19)*.13+fein
-f+=np.where(f<-.21,-.18,.0)+np.where((f>-.21)&(f<-.15),.19,.0)
-rgb((179,154,127),1+f).save(ordner/"borke.png")
+
+def stufe(a, b, v):
+    t = np.clip((v - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def relief(h, k):
+    """Light from the upper left on a height field."""
+    return 1 + k * ((h - np.roll(h, (3, 3), (0, 1))) + .5 * (h - np.roll(h, (1, 1), (0, 1))))
+
+
+def steine(n, unruhe, saat):
+    """Cells of a wandering grid: distance to the nearest joint in cells, and the number of the stone."""
+    z = np.random.default_rng(saat)
+    p = z.uniform(-unruhe, unruhe, (n, n, 2)) + .5
+    p[1::2, :, 0] += .5
+    u, v = x * n / N, y * n / N
+    u, v = u + .09 * feld(4, 24), v + .09 * feld(4, 24)
+    i, j = np.floor(u).astype(int), np.floor(v).astype(int)
+    a, b, wer = np.full((N, N), 9.), np.full((N, N), 9.), np.zeros((N, N), int)
+    for dj in range(-2, 3):
+        for di in range(-2, 3):
+            q, s = (i + di) % n, (j + dj) % n
+            du, dv = abs(i + di + p[s, q, 0] - u), abs(j + dj + p[s, q, 1] - v)
+            d = (du ** 2.6 + dv ** 2.6) ** (1 / 2.6)
+            neu = d < a
+            b = np.where(neu, a, np.minimum(b, d))
+            wer = np.where(neu, s * n + q, wer)
+            a = np.where(neu, d, a)
+    return b - a, wer
+
+
+def boden_wiese():
+    r = Random(4711).uniform
+    b = Image.new("RGB", (N, N), (92, 110, 44))
+    h = Image.new("L", (N, N), 40)
+    st, sh = ImageDraw.Draw(b), ImageDraw.Draw(h)
+    dichte = feld(6, 40)
+    farben = [(100, 122, 48), (110, 130, 52), (92, 114, 44), (124, 138, 58), (104, 128, 54), (130, 140, 66)]
+    n = 30000
+    for i in range(n):
+        f = i / n
+        u, v = r(0, N), r(0, N)
+        d = float(dichte[int(v) % N, int(u) % N])
+        l = r(16, 34) * (1 + .22 * d)
+        s, c = r(-.75, .75) * l, farben[i % 6]
+        k = (.74 + .30 * f + .05 * d) * r(.93, 1.07)
+        for a in (0, -N if u > N / 2 else N):
+            for q in (0, -N if v > N / 2 else N):
+                if (a and abs(u + a - N / 2) > N / 2 + 60) or (q and abs(v + q - N / 2) > N / 2 + 60):
+                    continue
+                p = [(u + a - 2.6, v + q), (u + a + 2.6, v + q), (u + a + s * .5 + 2, v + q - l * .62), (u + a + s, v + q - l), (u + a + s * .5 - 1.2, v + q - l * .6)]
+                st.polygon(p, ton(c, k))
+                sh.polygon(p, int(70 + 165 * f * r(.7, 1)))
+    a = np.asarray(b, dtype=np.float32)
+    a = a * (1 + .035 * feld(5, 30))[..., None]
+    Image.merge("RGBA", (*bild(a).split(), h)).save(ordner / "wiese.png")
+
+
+def boden_erde():
+    grob, fein = feld(3, 26), feld(40, 260, .7)
+    h = .25 * grob * .4 + .10 * fein
+    d, wer = steine(56, .42, 5)
+    z = np.random.default_rng(9)
+    da = z.random(56 * 56)[wer] < .10
+    kiesel = np.where(da, stufe(.12, .55, d), 0)
+    h2 = h + kiesel * .9
+    farbe = np.array((214, 178, 124))[None, None] * (1 + .055 * grob + .035 * fein)[..., None]
+    tonung = z.uniform(.82, 1.12, 56 * 56)[wer][..., None] * np.array((206, 186, 154))
+    farbe = farbe + (tonung - farbe) * (np.minimum(1, kiesel * 2.2) * .8)[..., None]
+    farbe *= relief(h2, .55)[..., None]
+    bild(np.dstack([farbe, 255 * np.clip(.35 + .12 * grob + .5 * kiesel, 0, 1)])).save(ordner / "erde.png")
+
+
+def boden_kies():
+    d, wer = steine(30, .44, 21)
+    e, klein = steine(74, .44, 22)
+    z = np.random.default_rng(23)
+    gross = z.random(30 * 30)[wer] < .42
+    h = np.where(gross, stufe(.03, .34, d) * .9 + .25, stufe(.05, .5, e) * .42)
+    k = np.where(gross, z.uniform(.86, 1.14, 900)[wer], z.uniform(.72, 1.02, 74 * 74)[klein])
+    warm = np.where(gross, z.random(900)[wer], z.random(74 * 74)[klein])[..., None]
+    farbe = (np.array((148, 142, 146)) * (1 - warm) + np.array((176, 160, 138)) * warm) * k[..., None]
+    farbe *= (.52 + .48 * np.minimum(1, h * 2.2))[..., None] * relief(h, .62)[..., None] * (1 + .03 * feld(30, 200, .8))[..., None]
+    bild(np.dstack([farbe, 255 * np.clip(h, 0, 1)])).save(ordner / "kies.png")
+
+
+def boden_pflaster():
+    n = 8
+    d, wer = steine(n, .20, 31)
+    z = np.random.default_rng(32)
+    fuge = stufe(.045, .16, d + .012 * feld(30, 160))
+    kuppe = stufe(.05, .62, d)
+    h = fuge * .75 + kuppe * .25 + .012 * feld(16, 90)
+    farben = np.array([(206, 180, 136), (196, 172, 134), (218, 194, 150), (188, 168, 140), (202, 184, 154), (212, 182, 132)])[z.integers(0, 6, n * n)]
+    k = z.uniform(.90, 1.08, n * n)
+    farbe = farben[wer] * k[wer][..., None] * (1 + .045 * feld(8, 60) + .02 * feld(60, 300, .5))[..., None]
+    farbe *= (.80 + .24 * kuppe)[..., None] * relief(h, .85)[..., None]
+    farbe = np.array((118, 98, 66)) * (1 - fuge[..., None]) + farbe * fuge[..., None]
+    bild(np.dstack([farbe, 255 * np.clip(h, 0, 1)])).save(ordner / "pflaster.png")
+
+
+def rinde():
+
+    laengs = feld(8, 80, 1.1, np.exp(-(fy / 9.) ** 2))
+    quer = feld(20, 160, 1., np.exp(-(fy / 26.) ** 2))
+    h = .5 + .20 * laengs + .10 * quer
+    riss = stufe(.52, .28, h)
+    farbe = np.array((186, 160, 130))[None, None] * (.72 + .42 * np.clip(h, 0, 1.2))[..., None] * relief(h, .9)[..., None]
+    farbe *= (1 - .45 * riss)[..., None]
+    bild(farbe).save(ordner / "borke.png")
+
+
+def gestein():
+    """Red: broad planes, green: cracks, blue: grain, alpha: lichen."""
+    schicht = feld(4, 40, 1.5, np.exp(-(fx / 14.) ** 2))
+    grob, fein = feld(3, 30, 1.7), feld(40, 240, .8)
+    linie = abs(feld(4, 22, 1.5))
+    riss = (1 - stufe(.015, .10, linie)) * stufe(-.1, .8, feld(3, 12))
+    h = .16 * schicht + .14 * grob
+    flaeche = .5 * relief(h, 1.6) + .06 * grob
+    bild(np.dstack([flaeche, riss, .5 + .16 * fein, .5 + .2 * feld(5, 60, 1.2)]) * 255).save(ordner / "gestein.png")
+
+
+def grosse_felder():
+    """Red and green: soft drifts for tints, blue: billows for clouds, alpha: fine grain."""
+    a, b = feld(2, 26, 1.9), feld(3, 40, 1.7)
+    ballen = sum(abs(feld(f, f * 2.5, 1.2)) * k for f, k in [(3, .5), (7, .27), (15, .15), (32, .08)])
+    ballen = 1 - ballen / ballen.max() * 1.25
+    bild(np.dstack([.5 + .19 * a, .5 + .19 * b, ballen, .5 + .19 * feld(60, 400, .4)]) * 255).save(ordner / "feld.png")
+
+
+def wellen():
+    """Red and green: slope of the water, blue: height, alpha: finer ripples."""
+    richtung = .35 + .65 * (fx / np.maximum(frq, 1)) ** 2
+    hoch = feld(9, 60, 1.9, richtung)
+    sx, sy = (np.roll(hoch, -1, i) - np.roll(hoch, 1, i) for i in (1, 0))
+    k = 1 / sx.std()
+    bild(np.dstack([.5 + .16 * sx * k, .5 + .16 * sy * k, .5 + .17 * hoch, .5 + .17 * feld(50, 220, 1.)]) * 255).save(ordner / "wellen.png")
+
 
 # Four independent masks for blossoms, leaf litter and tracks.
 def streu():
@@ -253,4 +519,9 @@ def streu():
                 spur.polygon([(p+u*l*cos(t)-v*w*sin(t),q+v*l*cos(t)+u*w*sin(t)) for t in (tau*j/12 for j in range(12))],druck)
     Image.merge("RGBA",flaechen).save(ordner/"streu.png")
 
-streu()
+for name, mach in [
+    ("windbild", windbild), ("wiese", boden_wiese), ("erde", boden_erde), ("kies", boden_kies), ("pflaster", boden_pflaster),
+    ("borke", rinde), ("gestein", gestein), ("feld", grosse_felder), ("wellen", wellen), ("streu", streu),
+]:
+    if soll(name):
+        mach()

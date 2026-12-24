@@ -1,0 +1,30 @@
+// The colours of the open country. Ground, blades and the hills beyond the map share them.
+#include "mond.gdshaderinc"
+global uniform float jahresgang;
+global uniform vec2 wind;
+global uniform float schnee;
+global uniform float nass;
+uniform sampler2D feld : repeat_enable,filter_linear_mipmap;
+// Red: worn grass, green: near houses, blue: flowers, alpha: tall grass.
+uniform sampler2D garten : repeat_disable,filter_linear;
+const vec3 HALME=vec3(.144,.200,.034);
+
+// Large soft clouds of colour instead of speckles.
+vec3 wiesenton(vec2 p,vec4 g){
+    vec2 a=textureLod(feld,p*.0052,1.).rg;
+    vec2 b=textureLod(feld,p*.021+.37,1.).gr;
+    float hell=smoothstep(.30,.74,.62*a.r+.38*b.x);
+    float herb=smoothstep(.50,.80,.60*a.g+.40*b.y);
+    vec3 c=mix(vec3(.034,.082,.014),vec3(.074,.128,.022),hell);
+    c=mix(c,vec3(.112,.122,.036),herb*.60);
+    c=mix(c,vec3(.098,.128,.036),g.a*.34);
+    c=mix(c,vec3(.052,.104,.016),g.g*.42);
+    float frueh=1.-smoothstep(.05,.21,jahresgang);
+    float herbst=smoothstep(.47,.70,jahresgang);
+    c*=mix(vec3(1.),vec3(.88,1.10,1.02),frueh);
+    vec3 falb=mix(vec3(.118,.100,.022),vec3(.190,.108,.028),smoothstep(.35,.7,.5*a.g+.5*b.x));
+    return mix(c,falb,herbst*(.62-.22*g.g));
+}
+float wolkenschatten(vec2 p){
+    return 1.-.20*smoothstep(.40,.68,textureLod(feld,p*.0043-wind*TIME*.0021,2.).r);
+}

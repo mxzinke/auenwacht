@@ -10,14 +10,20 @@ pub struct Netz {
     normalen: Vec<Vector3>,
     farben: Vec<Color>,
     uv: Vec<Vector2>,
+    /// Corner of a card that turns to the eye, in metres. A bough keeps its number and its root here.
+    ecken: Vec<Vector2>,
     kanten: Vec<i32>,
 }
 impl Netz {
     pub fn punkt(&mut self, p: Vector3, n: Vector3, c: Color, uv: Vector2) -> i32 {
+        self.ecke(p, n, c, uv, Vector2::ZERO)
+    }
+    pub fn ecke(&mut self, p: Vector3, n: Vector3, c: Color, uv: Vector2, ecke: Vector2) -> i32 {
         self.orte.push(p);
         self.normalen.push(n);
         self.farben.push(c);
         self.uv.push(uv);
+        self.ecken.push(ecke);
         self.orte.len() as i32 - 1
     }
     pub fn dreieck(&mut self, a: i32, b: i32, c: i32) {
@@ -25,6 +31,10 @@ impl Netz {
     }
     pub fn viereck(&mut self, a: i32, b: i32, c: i32, d: i32) {
         self.kanten.extend([a, b, c, a, c, d]);
+    }
+    #[cfg(test)]
+    pub fn dreiecke(&self) -> usize {
+        self.kanten.len() / 3
     }
     pub fn fertig(self, stoff: &Gd<ShaderMaterial>) -> Gd<ArrayMesh> {
         let mut daten = VarArray::new();
@@ -37,6 +47,9 @@ impl Netz {
             (A::INDEX, PackedInt32Array::from(self.kanten.as_slice()).to_variant()),
         ] {
             daten.set(art.ord() as usize, &werte);
+        }
+        if self.ecken.iter().any(|e| *e != Vector2::ZERO) {
+            daten.set(A::TEX_UV2.ord() as usize, &PackedVector2Array::from(self.ecken.as_slice()).to_variant());
         }
         let mut m = ArrayMesh::new_gd();
         m.add_surface_from_arrays(PrimitiveType::TRIANGLES, &daten);

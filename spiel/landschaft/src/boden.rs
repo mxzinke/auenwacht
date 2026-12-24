@@ -1,4 +1,10 @@
-use crate::{Belag, Flaeche, netz::Netz, stoff};
+use crate::{
+    Belag, Flaeche,
+    netz::Netz,
+    pfade::{Karten, M, Quelle, karten},
+    stoff,
+};
+use std::{sync::Arc, sync::mpsc, time::Instant};
 use godot::classes::{Image, ImageTexture, MeshInstance3D, ShaderMaterial, geometry_instance_3d::ShadowCastingSetting, image::Format};
 use godot::prelude::*;
 use regeln::{Art, Land, N, Ware, Welt, land::rauschen};
@@ -58,6 +64,12 @@ pub struct Boden {
     schatten: Vec<u8>,
     daten: Vec<u8>,
     wege: Gd<ImageTexture>,
+    garten: Gd<ImageTexture>,
+    wild: Arc<Vec<[f32; 2]>>,
+    /// The next map of the ways, drawn beside the game.
+    zeichner: Option<mpsc::Receiver<Karten>>,
+    gezeichnet: Option<Instant>,
+    faellig: bool,
     ufer: Gd<ImageTexture>,
     erze: Gd<ImageTexture>,
     bauten: Vec<(u32, Art, [f32; 2], f32)>,
@@ -74,15 +86,16 @@ impl Boden {
     pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt) -> Self {
         let land = &welt.land;
         let daten = vec![0; N * N * 4];
-        let wege = ImageTexture::create_from_image(&bild(N, &daten)).unwrap();
+        let wege = ImageTexture::create_from_image(&bild(M, &vec![0; M * M * 4])).unwrap();
+        let garten = ImageTexture::create_from_image(&bild(N, &daten)).unwrap();
         let ufer = ImageTexture::create_from_image(&bild(N, &daten)).unwrap();
         let grund = ImageTexture::create_from_image(&bild(B, &vec![0; B * B * 4])).unwrap();
-        let mut erde = stoff("boden", &["wiese", "erde", "kies", "pflaster", "windbild", "streu"]);
+        let mut erde = stoff("boden", &["wiese", "erde", "kies", "pflaster", "feld", "gestein", "wellen", "streu"]);
         let mut licht = load::<ImageTexture>("res://natur/lichtkarte.tres");
         licht.set_image(&Image::create_empty(B as i32, B as i32, false, Format::R8).unwrap());
         erde.set_shader_parameter("lichtkarte", &licht.to_variant());
         erde.set_shader_parameter("tal", &(land.tal as i32).to_variant());
-        let mut see = stoff("wasser", &["windbild", "kies"]);
+        let mut see = stoff("wasser", &["wellen", "feld", "kies"]);
         see.set_shader_parameter("ufer", &ufer.to_variant());
         let mut wehen = MeshInstance3D::new_alloc();
         wehen.set_cast_shadows_setting(ShadowCastingSetting::OFF);
@@ -104,6 +117,11 @@ impl Boden {
             schatten: vec![0; B * B * 4],
             daten,
             wege,
+            garten,
+            wild: Arc::new((0..N * N).map(|i| wild(land, Land::ort(i))).collect()),
+            zeichner: None,
+            gezeichnet: None,
+            faellig: true,
             ufer,
             grund,
         };
@@ -122,7 +140,7 @@ impl Boden {
             s.stuecke.push(Stueck { grund: k(), fluss: k() });
             s.baue(land, i);
         }
-        berge(eltern, land);
+        berge(eltern, land, &s);
         s
     }
     fn baue(&mut self, land: &Land, nr: usize) {
@@ -200,14 +218,17 @@ impl Boden {
     pub fn rinne(&self, p: [f32; 2]) -> bool {
         Land::feld(p).is_some_and(|i| (90..190).contains(&self.daten[i * 4 + 3]))
     }
-    pub fn wald(&self, p: [f32; 2]) -> bool {
-        Land::feld(p).is_some_and(|i| self.daten[i * 4 + 2] > 114)
+    /// How dark it is under the trees, 0 to 1.
+    pub fn wald(&self, p: [f32; 2]) -> f32 {
+        Land::feld(p).map_or(0., |i| f32::from(self.daten[i * 4 + 2]) / 255.)
     }
     pub fn licht(&mut self, licht: &crate::licht::Licht) {
         self.see.set_shader_parameter("strahl", &licht.strahl.to_variant());
     }
     pub fn binde(&self, m: &mut Gd<ShaderMaterial>) {
         m.set_shader_parameter("wege", &self.wege.to_variant());
+        m.set_shader_parameter("garten", &self.garten.to_variant());
+        m.set_shader_parameter("feld", &load::<godot::classes::Texture2D>("res://natur/feld.png").to_variant());
         m.set_shader_parameter("erze", &self.erze.to_variant());
         m.set_shader_parameter("grund", &self.grund.to_variant());
     }
@@ -241,6 +262,8 @@ impl Boden {
         if schurf || gerodet || self.stand != land.stand {
             self.aktualisiere(land, gerodet);
         }
+        self.faellig |= bau;
+        self.zeichne(land);
         if bau || gerodet {
             // Red and blue carry the heights and crowns reflected in the lake.
             let mut ufer = self.daten.clone();
@@ -283,14 +306,8 @@ impl Boden {
     }
     fn aktualisiere(&mut self, land: &Land, gerodet: bool) {
         self.stand = land.stand;
+        self.faellig = true;
         for (i, p) in self.daten.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-            // A softer transverse profile leaves room for the two wheel ruts.
-            let mut tritt = land.pfad[i];
-            if i >= N && i + N < N * N && i % N > 0 && i % N < N - 1 {
-                tritt = tritt * 0.52 + (land.pfad[i - 1] + land.pfad[i + 1] + land.pfad[i - N] + land.pfad[i + N]) * 0.12;
-            }
-            p[0] = (255. * tritt) as u8;
-            p[1] = if land.belag[i] { 255 } else { 0 };
             if gerodet {
                 p[2] = 0;
                 if land.fels[i] {
@@ -315,7 +332,35 @@ impl Boden {
                 }
             }
         }
-        self.wege.update(&bild(N, &self.daten));
+    }
+    // Smoothing takes some milliseconds: the first time one waits for it, later it runs beside the game.
+    fn zeichne(&mut self, land: &Land) {
+        if let Some(neu) = self.zeichner.as_ref().and_then(|z| z.try_recv().ok()) {
+            self.zeichner = None;
+            self.lege(&neu);
+        }
+        if !self.faellig || self.zeichner.is_some() || self.gezeichnet.is_some_and(|t| t.elapsed().as_secs_f32() < 1.5) {
+            return;
+        }
+        self.faellig = false;
+        let q = Quelle {
+            pfad: land.pfad.clone(),
+            belag: land.belag.clone(),
+            daten: self.daten.clone(),
+            haeuser: self.bauten.iter().filter(|b| !matches!(b.1, Art::Mauer | Art::Weide | Art::Acker)).map(|b| (b.2, b.3, b.1.plan().mass)).collect(),
+            wild: self.wild.clone(),
+        };
+        if self.gezeichnet.replace(Instant::now()).is_none() {
+            self.lege(&karten(&q));
+            return;
+        }
+        let (hin, her) = mpsc::channel();
+        self.zeichner = Some(her);
+        std::thread::spawn(move || hin.send(karten(&q)));
+    }
+    fn lege(&mut self, k: &Karten) {
+        self.wege.update(&bild(M, &k.wege));
+        self.garten.update(&bild(N, &k.garten));
     }
     // The alpha channel holds contact shade outside the cultivated beds.
     pub fn abdunkeln(&mut self, ort: Vector3, radius: f32, kraft: f32) {
@@ -382,19 +427,39 @@ impl Boden {
     }
 }
 
-// The first ring shares every boundary vertex with the playable terrain.
-fn berge(eltern: &mut Gd<Node3D>, land: &Land) {
-    let stein = if land.tal == 2 { 1. } else { 0. };
-    let mut m = stoff("berg", &["windbild", "wiese"]);
-    m.set_shader_parameter("fels", &stein.to_variant());
-    let punkt = |x: f32, z: f32| {
-        let d = (x.abs().max(z.abs()) - 128.).max(0.);
-        let nah = land.y([x, z]);
-        let kamm = rauschen(x / 32., z / 32., 511) + 0.4 * rauschen(x / 12., z / 12., 739);
-        let h = 8. + (29. + stein * 15.) * kamm + 0.07 * d;
-        let f = (d / 28.).min(1.);
-        Vector3::new(x, nah + (h - nah) * f * f * (3. - 2. * f), z)
+/// Carpets of flowers and tall grass, 0 to 1 each, before anybody treads on them.
+pub fn wild(land: &Land, p: [f32; 2]) -> [f32; 2] {
+    let stufe = |a: f32, b: f32, x: f32| {
+        let t = ((x - a) / (b - a)).clamp(0., 1.);
+        t * t * (3. - 2. * t)
     };
+    let trocken = stufe(0.7, 1.2, land.y(p)) * if land.ist_fels(p) { 0. } else { 1. };
+    let blume = 0.6 * rauschen(p[0] / 11., p[1] / 11., 9101) + 0.4 * rauschen(p[0] / 4.3, p[1] / 4.3, 9102);
+    let hoch = 0.65 * rauschen(p[0] / 17., p[1] / 17., 9103) + 0.35 * rauschen(p[0] / 5., p[1] / 5., 9104);
+    [stufe(0.53, 0.70, blume) * trocken, stufe(0.44, 0.68, hoch) * trocken]
+}
+
+/// The hills beyond the map. The first ring shares every boundary vertex with the playable terrain.
+pub fn draussen(land: &Land, x: f32, z: f32) -> f32 {
+    let stein = if land.tal == 2 { 1. } else { 0. };
+    let d = (x.abs().max(z.abs()) - 128.).max(0.);
+    let nah = land.y([x, z]);
+    let kamm = rauschen(x / 34., z / 34., 511) + 0.36 * rauschen(x / 13., z / 13., 739);
+    // Broad shoulders and then a wall of rock.
+    let h = 7. + (25. + stein * 13.) * kamm + 0.05 * d + 26. * ((d - 40.) / 90.).clamp(0., 1.).powi(2) * (0.4 + kamm);
+    let f = (d / 32.).min(1.);
+    nah + (h - nah) * f * f * (3. - 2. * f)
+}
+/// How thick the wood stands out there.
+pub fn wildnis(x: f32, z: f32) -> f32 {
+    let w = 0.7 * rauschen(x / 29., z / 29., 4711) + 0.3 * rauschen(x / 9., z / 9., 4712);
+    ((w - 0.22) * 3.4).clamp(0., 1.)
+}
+fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) {
+    let stein = if land.tal == 2 { 1. } else { 0. };
+    let mut m = stoff("berg", &["gestein", "wiese"]);
+    m.set_shader_parameter("fels", &stein.to_variant());
+    boden.binde(&mut m);
     for achse in [Vector3::RIGHT, Vector3::BACK, Vector3::LEFT, Vector3::FORWARD] {
         let seite = achse.cross(Vector3::UP);
         for k in -4..4 {
@@ -404,9 +469,10 @@ fn berge(eltern: &mut Gd<Node3D>, land: &Land) {
             {
                 for i in 0..=32 {
                     let p = (achse + seite * ((k * 32 + i) as f32 / 128.)) * (128. + d);
-                    let h = |u: f32, v: f32| punkt(p.x + u, p.z + v).y;
+                    let h = |u: f32, v: f32| draussen(land, p.x + u, p.z + v);
                     let normale = Vector3::new(h(-1., 0.) - h(1., 0.), 2., h(0., -1.) - h(0., 1.)).normalized();
-                    let a = n.punkt(punkt(p.x, p.z), normale, Color::WHITE, Vector2::new(p.x, p.z));
+                    let wald = wildnis(p.x, p.z) * (d / 5.).min(1.);
+                    let a = n.punkt(Vector3::new(p.x, h(0., 0.), p.z), normale, Color::from_rgb(wald, 0., 0.), Vector2::new(p.x, p.z));
                     if j > 0 && i > 0 {
                         n.viereck(a - 34, a - 33, a, a - 1);
                     }

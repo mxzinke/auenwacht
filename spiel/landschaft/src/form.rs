@@ -7,31 +7,116 @@ pub fn radial(a: f32) -> Vector3 {
     Vector3::new(a.sin(), 0., a.cos())
 }
 
+/// Where a plant sits on the sheet of sixteen.
+pub mod feld {
+    pub const LAUB: usize = 0;
+    pub const BIRKE: usize = 2;
+    pub const BUSCH: usize = 3;
+    pub const FICHTE: usize = 4;
+    pub const KOHL: usize = 5;
+    pub const KIEFER: usize = 6;
+    pub const FARN: usize = 7;
+    pub const GRAS: usize = 8;
+    pub const RISPEN: usize = 9;
+    pub const WEISS: usize = 10;
+    pub const GELB: usize = 11;
+    pub const MOHN: usize = 12;
+    pub const AEHREN: usize = 13;
+    pub const SCHILF: usize = 14;
+    pub const SEEROSE: usize = 15;
+}
+// x and y run from -0.5 to 0.5 with y upwards.
+fn uv(feld: usize, x: f32, y: f32) -> Vector2 {
+    Vector2::new(((feld % 4) as f32 + 0.5 + x * 0.99) * 0.25, ((feld / 4) as f32 + 0.5 - y * 0.99) * 0.25)
+}
+
+/// A flat card. The normal decides how it is lit, not where it faces.
 pub fn karte(n: &mut Netz, art: usize, mitte: Vector3, quer: Vector3, hoch: Vector3, normal: Vector3, ton: Color) {
-    let (u, v, b) = if art < 2 { (art as f32 * 0.5, 0., 0.5) } else { (((art - 2) % 4) as f32 * 0.25, 0.5 + ((art - 2) / 4) as f32 * 0.25, 0.25) };
     let mut i = 0;
-    let laub = art < 2;
-    let richtung = normal.normalized();
-    let radius = quer.length().max(hoch.length());
     for (x, y) in [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)] {
-        let versatz = quer * x + hoch * y;
-        let (p, f) = if laub {
-            // Shorten the corners along the crown radius and light them radially.
-            let seite = versatz - richtung * versatz.dot(richtung) * 0.94;
-            let f = (richtung * radius * 0.68 + seite).normalized();
-            (mitte + seite - richtung * (0.37 * seite.length()), f)
-        } else {
-            (mitte + versatz, (normal + quer.normalized() * x * 0.68 + hoch.normalized() * y * 0.42).normalized())
-        };
-        i = n.punkt(p, f, ton, Vector2::new(u + b * (0.5 + x * 0.985), v + b * (0.5 - y * 0.985)));
+        let f = normal + quer.normalized() * x * 0.5;
+        i = n.punkt(mitte + quer * x + hoch * y, f.normalized(), ton, uv(art, x, y));
     }
-    if laub {
-        let k = n.punkt(mitte + richtung * radius * 0.046, richtung, ton, Vector2::new(u + 0.25, 0.25));
-        for j in 0..4 {
-            n.dreieck(i - 3 + j, i - 3 + (j + 1) % 4, k);
+    n.viereck(i - 3, i - 2, i - 1, i);
+}
+
+/// A tuft of foliage that turns to the eye. It is lit as a piece of the round crown it sits on.
+pub fn busch(n: &mut Netz, art: usize, mitte: Vector3, normal: Vector3, gross: f32, roll: f32, ton: Color) {
+    let (s, c) = roll.sin_cos();
+    let mut i = 0;
+    for (x, y) in [(-0.5, 0.5), (0.5, 0.5), (0.5, -0.5), (-0.5, -0.5)] {
+        let ecke = Vector2::new(x * c - y * s, x * s + y * c) * gross;
+        i = n.ecke(mitte, normal, ton, uv(art, x, y), ecke);
+    }
+    n.viereck(i - 3, i - 2, i - 1, i);
+}
+
+fn dunkler(c: Color, k: f32) -> Color {
+    Color::from_rgba(c.r * k, c.g * k, c.b * k, c.a)
+}
+
+/// A crown of round clouds, each a shell of tufts around a dark heart.
+pub fn krone(n: &mut Netz, art: usize, ballen: &[(Vector3, Vector3)], anzahl: usize, gross: f32, ton: Color, z: &mut Zufall) {
+    let mitte = ballen.iter().fold(Vector3::ZERO, |a, b| a + b.0) / ballen.len() as f32;
+    let weit = ballen.iter().map(|(p, r)| (*p - mitte).length() + r.x).fold(0.1, f32::max);
+    let hoch = ballen.iter().map(|(p, r)| p.y + r.y).fold(f32::MIN, f32::max);
+    let tief = ballen.iter().map(|(p, r)| p.y - r.y).fold(f32::MAX, f32::min);
+    for (i, (p, r)) in ballen.iter().enumerate() {
+        for k in 0..if anzahl > 150 { 2 } else { 1 } {
+            let o = Vector3::new(z.zwischen(-0.3, 0.3), -0.1 + 0.2 * k as f32, z.zwischen(-0.3, 0.3)) * *r;
+            busch(n, art + i % 2 * usize::from(art == feld::LAUB), *p + o, Vector3::UP, r.x * 2.1, z.zwischen(-0.6, 0.6), dunkler(ton, 0.34));
         }
-    } else {
-        n.viereck(i - 3, i - 2, i - 1, i);
+    }
+    let mut k = 0;
+    let mut wurf = 0;
+    while k < anzahl && wurf < anzahl * 6 {
+        wurf += 1;
+        let (p, r) = ballen[wurf % ballen.len()];
+        let y = z.zwischen(-0.72, 1.);
+        let d = radial(z.zahl() * TAU) * (1. - y * y).sqrt() + Vector3::UP * y;
+        let q = p + d * r * z.zwischen(0.72, 0.98);
+        // What lies inside a neighbour is not seen.
+        if ballen.iter().any(|(o, s)| (o.distance_to(p) > 0.01) && ((q - *o) / (*s * 0.74)).length() < 1.) {
+            continue;
+        }
+        k += 1;
+        let aussen = (q - mitte) / weit;
+        let hoehe = (q.y - tief) / (hoch - tief);
+        let normal = (d * 0.62 + aussen * 0.55 + Vector3::UP * 0.12).normalized();
+        let hell = (0.50 + 0.34 * hoehe + 0.24 * aussen.length().min(1.)) * (0.90 + 0.16 * d.y) * z.zwischen(0.88, 1.12);
+        let f = Color::from_rgba(ton.r * hell * z.zwischen(0.94, 1.10), ton.g * hell, ton.b * hell, ton.a);
+        let feld = if art == feld::LAUB { wurf / 7 % 2 } else { art };
+        busch(n, feld, q, normal, gross * z.zwischen(0.78, 1.22), z.zwischen(-0.55, 0.55) + d.x * 0.3, f);
+    }
+}
+
+/// A bough: root, bend and tip. UV2 lets it draw back to the trunk as one piece.
+struct Zweig {
+    fuss: Vector3,
+    aus: Vector3,
+    lang: f32,
+    breit: f32,
+    steigt: f32,
+    kippt: f32,
+    ton: Color,
+}
+fn zweig(n: &mut Netz, w: &Zweig, nummer: f32) {
+    let y = Vector3::UP;
+    let quer = (w.aus.cross(y) * w.kippt.cos() + y * w.kippt.sin()).normalized();
+    let normal = (y * 0.85 + w.aus * 0.55).normalized();
+    let los = Vector2::new(10. + nummer, w.fuss.y);
+    let mut i = 0;
+    // Hangs under its own weight, the young end looks up again.
+    for (t, h, k, breit) in [(0., 0., 0.40, 0.62), (0.52, w.steigt - 0.16, 0.82, 1.), (1., w.steigt * 1.25 - 0.08, 1.34, 0.8)] {
+        let p = w.fuss + (w.aus * t + y * h * t.max(0.01)) * w.lang;
+        for x in [-0.5, 0.5] {
+            let f = (normal + quer * x * 0.7).normalized();
+            let c = Color::from_rgba(w.ton.r * k * (0.9 + 0.22 * t), w.ton.g * k, w.ton.b * k * (1.1 - 0.35 * t), w.ton.a);
+            i = n.ecke(p + quer * x * w.breit * breit, f, c, uv(feld::FICHTE, x * breit, t - 0.5), los);
+        }
+        if t > 0. {
+            n.viereck(i - 3, i - 2, i, i - 1);
+        }
     }
 }
 
@@ -48,47 +133,6 @@ pub fn ast(n: &mut Netz, von: Vector3, bis: Vector3, r: f32, s: f32, e: usize, c
         if j > 0 {
             n.viereck(i - 3, i - 1, i, i - 2);
         }
-    }
-}
-
-// Stagger the ridges and leave gaps between sprays on each bough.
-pub fn krone(n: &mut Netz, p: Vector3, r: f32, a: f32, ton: Color, stufe: usize) {
-    let y = Vector3::UP;
-    let seite = radial(a);
-    let oben = (y + seite * 0.39).normalized();
-    let x = seite.cross(y);
-    let z = x.cross(oben);
-    let rand = [7, 5, 4][stufe];
-    let farbe = |k: f32| Color::from_rgba(ton.r * k, ton.g * k, ton.b * (k * 0.51 + 0.49), ton.a);
-    let mitte = Vector2::splat(0.25);
-    let neigung = (a * 3.17).cos();
-    let spitze = n.punkt(p + (oben * 0.38 + x * 0.27 * neigung) * r, oben, farbe(0.89), mitte);
-    let basis = n.punkt(p - (oben * 0.34 + seite * 0.22) * r, -y, farbe(0.28), mitte);
-    for i in 0..rand {
-        let w = TAU * i as f32 / rand as f32;
-        let (u, v) = w.sin_cos();
-        let d = x * u * 0.87 + z * v * 1.15;
-        let h = 0.17 * (a * 3.1 + w * 2.).sin() + 0.08 * (a + w * 3.).cos();
-        let kamm = 0.57 + 0.11 * (3. * w + a).sin() + 0.08 * u * neigung;
-        let uv = Vector2::new(u, v);
-        let q = p + (d * kamm + oben * h) * r;
-        let k = n.punkt(q, (d + oben * 0.05).normalized(), farbe(0.46 + h), mitte + uv * 0.234);
-        let l = n.punkt(p + (d * kamm * 0.71 + oben * (0.28 + h)) * r, (d * 0.77 + oben).normalized(), farbe(0.73 + h), mitte + uv * 0.145);
-        let j = if i == 0 { basis + rand * 2 - 1 } else { k - 2 };
-        n.dreieck(spitze, l, j + 1);
-        n.viereck(j, j + 1, l, k);
-        n.dreieck(basis, j, k);
-    }
-    for i in 0..[9, 6, 3][stufe] {
-        let w = radial(a + i as f32 * 2.4);
-        let h = -0.28 + 1.08 * ((i * 3 % 5) as f32 * 0.25);
-        let richtung = (w + y * h).normalized();
-        let laenge = 0.63 + 0.15 * (i as f32 * 4.7 + a).sin();
-        let q = p + (richtung - y * richtung.y * 0.45 + seite * w.dot(seite) * 0.23) * r * laenge;
-        let spitze = (y * (1. - h * 0.52) - w * (h * 1.45 - 0.28)).normalized();
-        let k = r * [0.94, 1.05, 1.24][stufe] * (1. + 0.21 * (a * 2. + i as f32).cos());
-        let blatt = (richtung + y * (0.32 + 0.17 * (a + i as f32).sin())).normalized();
-        karte(n, 1, q, w.cross(y) * k * 1.14, spitze * k * 0.81, blatt, farbe(0.94 + h * 0.4));
     }
 }
 
@@ -190,46 +234,46 @@ fn winterkrone(n: &mut Netz, art: usize, stufe: usize, fuss: Vector3, mass: Vect
     }
 }
 
+/// The trees: 0 beech, 1 oak, 2 birch, 3 pine, 4 spruce. Steps 0 to 2 for the distance, 3 throws
+/// the shadow, 4 that of the bare tree, 5 to 7 are the bare trees themselves, 8 stands on the hills.
+pub const FERNE: usize = 8;
 pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     let mut n = Netz::default();
-    let winter = stufe >= 5;
-    let stufe = if winter { stufe - 5 } else { stufe };
+    let winter = (5..8).contains(&stufe);
+    let kahl = stufe == 4;
+    let nah = [0, 1, 2, 2, 2, 0, 1, 2, 3][stufe];
     let mut z = Zufall(0xb218bc1718be8 + (variante * 1532 + art * 18) as u64);
-    let nadel = art >= 3;
-    let h = [8.6, 7.9, 9.4, 11.4, 13.2][art] * [1., 0.91, 1.08][variante];
-    let b = [3.05, 3.8, 2.18, 2.61, 2.22][art] * [1., 1.16, 0.95][variante];
-    let r = [0.35, 0.47, 0.21, 0.29, 0.25][art];
-    let holz = if art == 2 { Color::from_rgb(0.75, 0.68, 0.52) } else { Color::from_rgb(0.149, 0.095, 0.060) };
+    let h = [8.6, 7.9, 9.4, 11.8, 13.0][art] * [1., 0.91, 1.08][variante];
+    let b = [3.0, 3.6, 2.1, 2.5, 2.15][art] * [1., 1.13, 0.94][variante];
+    let r = [0.34, 0.46, 0.19, 0.24, 0.22][art];
+    let holz = match art {
+        2 => Color::from_rgb(1.35, 1.30, 1.18),
+        3 => Color::from_rgb(0.62, 0.36, 0.21),
+        _ => Color::from_rgb(0.34, 0.24, 0.165),
+    };
     let y = Vector3::UP;
-    let e = [11, 6, 4][stufe.min(2)];
-    let fuss = radial(z.zahl() * TAU) * if nadel { 0.04 } else { r * 1.12 };
-    let mut wurzel = holz;
+    let e = [9, 6, 4, 3][nah];
+    let fuss = radial(z.zahl() * TAU) * if art == 4 { 0.03 } else { r * 1.12 };
+    let mut wurzel = dunkler(holz, if art == 2 { 0.4 } else { 0.86 });
     wurzel.a = 0.8;
-    if stufe >= 3 {
-        ast(&mut n, -y * 0.24, y * h * 0.26 + fuss, r * 1.35, r * 0.82, 4, holz);
-        astspitze(&mut n, y * h * 0.25 + fuss, y * h * 0.94, r * 0.88, holz);
+    if nah >= 2 {
+        ast(&mut n, -y * 0.24, y * h * 0.30 + fuss, r * 1.3, r * 0.8, e, holz);
+        astspitze(&mut n, y * h * 0.29 + fuss, y * h * 0.92, r * 0.86, holz);
     } else {
-        ast(&mut n, -y * 0.24, y * 0.43, r * 1.44, r * 1.21, e, wurzel);
-        ast(&mut n, y * 0.42, y * h * 0.26 + fuss, r * 1.21, r * 0.82, e, holz);
-        ast(&mut n, y * h * 0.25 + fuss, y * h * 0.94, r * 0.8, 0.021, e, holz);
+        ast(&mut n, -y * 0.24, y * 0.43, r * 1.5, r * 1.18, e, wurzel);
+        ast(&mut n, y * 0.42, y * h * 0.30 + fuss, r * 1.18, r * 0.8, e, holz);
+        ast(&mut n, y * h * 0.295 + fuss, y * h * 0.93, r * 0.8, 0.025, e, holz);
     }
-    if stufe == 0 {
+    if stufe == 0 || stufe == 5 {
         for j in 0..6 {
-            ast(&mut n, y * r * 1.75, radial(j as f32 * 1.05) * r * 3.1 - y * 0.1, r * 0.65, 0.042, 5, wurzel);
+            ast(&mut n, y * r * 1.6, radial(j as f32 * 1.05 + z.zwischen(-0.3, 0.3)) * r * z.zwischen(2.3, 3.4) - y * 0.12, r * 0.6, 0.04, 5, wurzel);
         }
     }
     if winter {
-        winterkrone(&mut n, art, stufe, fuss, Vector3::new(b, h, r), &mut z, holz);
+        winterkrone(&mut n, art, stufe - 5, fuss, Vector3::new(b, h, r), &mut z, dunkler(holz, if art == 2 { 0.6 } else { 0.62 }));
         return n;
     }
-    let laub = match art {
-        0 => Color::from_rgba(0.49, 0.65, 0.23, 0.3),
-        1 => Color::from_rgba(0.4, 0.56, 0.20, 0.3),
-        2 => Color::from_rgba(0.68, 0.82, 0.38, 0.3),
-        3 => Color::from_rgba(0.147, 0.349, 0.166, 0.6),
-        _ => Color::from_rgba(0.095, 0.28, 0.200, 0.6),
-    };
-    if stufe == 4 {
+    if kahl {
         for j in 0..10 {
             let f = j as f32 * 0.1;
             let mitte = fuss * (1. - f) + y * h * (0.26 + f * 0.48);
@@ -237,114 +281,171 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         }
         return n;
     }
-    if stufe == 3 && nadel {
-        // Overlapping jagged skirts interrupt the side of the shadow.
-        for j in 0..4 {
-            let f = j as f32 * 0.19;
-            let spitze = n.punkt(y * h * (0.62 + f * 0.66), y, laub, Vector2::ZERO);
-            for i in 0..=10 {
-                let d = radial(((i % 10) as f32) * TAU / 10. + f * 4.);
-                let p = y * h * (0.15 + f + if i % 2 == 0 { 0. } else { 0.1 }) + d * b * (1. - f) * (if i % 2 == 0 { 1.05 } else { 0.68 });
-                let a = n.punkt(p, d, laub, Vector2::ZERO);
-                if i > 0 {
-                    n.dreieck(spitze, a, a - 1);
+    if art == 4 {
+        // Whorls of drooping boughs. Unequal lengths keep the outline ragged.
+        let ton = Color::from_rgba(0.225, 0.345, 0.125, 0.6);
+        let (reihen, um) = [(21, 8), (16, 7), (11, 5), (6, 4)][nah];
+        let mut nummer = 0;
+        for i in 0..reihen {
+            let f = i as f32 / (reihen as f32 - 0.4);
+            let zahl = if f > 0.86 { 3 } else { um };
+            for j in 0..zahl {
+                let a = (j as f32 + z.zwischen(-0.24, 0.24)) * TAU / zahl as f32 + i as f32 * 1.1;
+                let lang = b * (1. - f).powf(0.82) * z.zwischen(0.74, 1.18) + 0.32;
+                let aus = radial(a);
+                let fuss = y * h * (0.095 + 0.86 * f + z.zwischen(-0.012, 0.012));
+                let mut w = Zweig {
+                    fuss,
+                    aus,
+                    lang,
+                    breit: lang * [0.62, 0.74, 1.05, 1.7][nah] + 0.22,
+                    steigt: -0.30 + 0.62 * f + z.zwischen(-0.08, 0.08),
+                    kippt: z.zwischen(-0.25, 0.25),
+                    ton: dunkler(ton, z.zwischen(0.84, 1.14) * (0.72 + 0.34 * f)),
+                };
+                nummer += 1;
+                let los = (nummer as f32 * 0.618).fract();
+                zweig(&mut n, &w, los);
+                if nah < 2 {
+                    // The twigs that hang from it close the tree to the side.
+                    w.kippt += if j % 2 == 0 { 1.15 } else { -1.15 };
+                    w.ton = dunkler(w.ton, 0.74);
+                    w.breit *= 0.8;
+                    zweig(&mut n, &w, los);
                 }
             }
         }
+        // The leading shoot.
+        busch(&mut n, feld::FICHTE, y * h * 0.965, y, h * 0.085, 0., dunkler(ton, 1.1));
         return n;
     }
-    if stufe == 3 {
-        // A single projected canopy. UVs distinguish it from the trunk.
-        let mut i = 0;
-        for (u, v) in [(0., 0.), (1., 0.), (1., 1.), (0., 1.)] {
-            let p = Vector3::new((2. * u - 1.) * b * 1.24, h * 0.638, (2. * v - 1.) * b * 1.24);
-            i = n.punkt(p, y, laub, Vector2::new(u, v));
-        }
-        n.viereck(i - 3, i - 2, i - 1, i);
-        return n;
-    }
-    let anzahl = if nadel { [63, 40, 24][stufe] } else { [16, 11, 7][stufe] };
-    for j in 0..anzahl {
-        let f = if nadel {
-            let astzahl = [7, 5, 3][stufe];
-            (j / astzahl) as f32 / ((anzahl / astzahl) as f32 - 0.31) + z.zwischen(-0.02, 0.02)
-        } else {
-            j as f32 / (anzahl - 1) as f32
-        };
-        let a = j as f32 * 2.4 + z.zwischen(-0.25, 0.25);
+    let (tuch, ton, zahl) = match art {
+        0 => (feld::LAUB, Color::from_rgba(0.112, 0.176, 0.040, 0.3), 8),
+        1 => (feld::LAUB, Color::from_rgba(0.096, 0.152, 0.037, 0.3), 9),
+        2 => (feld::BIRKE, Color::from_rgba(0.150, 0.215, 0.050, 0.3), 7),
+        _ => (feld::KIEFER, Color::from_rgba(0.150, 0.232, 0.105, 0.6), 7),
+    };
+    let mut ballen = vec![];
+    for j in 0..zahl {
+        let f = j as f32 / (zahl - 1) as f32;
+        let a = j as f32 * 2.4 + z.zwischen(-0.35, 0.35);
         let d = radial(a);
-        let q = d.cross(y);
-        let tint = |k: f32| Color::from_rgba(laub.r * k, laub.g * k, laub.b * k, laub.a);
-        let k = z.zwischen(0.75, 1.14) * (0.48 + 0.64 * f);
-        if nadel {
-            let breite = b * (1. - f * 0.85) * z.zwischen(0.95, 1.22);
-            let start = y * h * (0.267 + 0.732 * f);
-            let laenge = breite * 0.84 + 1.04;
-            let lang = d * (breite + 0.36) - y * (breite * (0.53 + 0.12 * (a * 1.71).sin()) + 0.19);
-            let quer = q + y * (a * 2.7).sin() * 0.43;
-            let faktor = [0.79, 1.14, 1.45][stufe];
-            reis(&mut n, 3, start, lang, quer * laenge * faktor, d * 0.62 + y, tint(k));
-            if stufe == 0 {
-                ast(&mut n, start, start + lang * 0.46 - y * 0.10, 0.035, 0.005, 3, Color::from_rgb(0.13, 0.081, 0.055));
-                for s in [-1., 1.] {
-                    let aus = start + lang * (0.29 + 0.14 * (a * 3.1 + s).sin());
-                    let seite = q * s;
-                    reis(
-                        &mut n,
-                        3,
-                        aus,
-                        (d * 0.35 + seite * 0.27 - y * 0.42) * laenge,
-                        (seite * 0.44 + y * 0.15) * laenge,
-                        d + seite * 0.45 + y * 0.34,
-                        tint(k * 0.83),
-                    );
-                }
+        let (p, r) = match art {
+            // A pine bares its trunk and carries flat clouds on a few arms.
+            3 => {
+                let weit = b * (0.72 - 0.62 * f * f) * z.zwischen(0.7, 1.1);
+                let r = b * (0.50 - 0.14 * f) * z.zwischen(0.85, 1.12);
+                (d * weit + y * h * (0.50 + 0.43 * f), Vector3::new(r, r * 0.56, r))
             }
-        } else {
-            let breite = b * (0.54 + 0.15 * (f * 4.).sin() - 0.36 * f.powi(4)) * z.zwischen(0.66, 1.15);
-            let start = fuss * (1. - f) + y * h * (0.26 + f * 0.48);
-            let ziel = d * breite + y * h * (0.46 + 0.46 * f + z.zwischen(-0.055, 0.055));
-            let knick = start.lerp(ziel, 0.52) + d * 0.33 + q * z.zwischen(-0.36, 0.36);
-            if stufe == 0 {
-                ast(&mut n, start, knick, r * 0.45 * (1. - f * 0.6), r * 0.19, 4, holz);
-                ast(&mut n, knick, ziel, r * 0.22, 0.021, 3, holz);
-                for s in [-1., 1.] {
-                    let gabel = ziel + q * s * b * 0.32 - y * 0.36;
-                    ast(&mut n, knick, gabel, r * 0.15, 0.012, 3, holz);
-                    let g = knick.lerp(gabel, 0.76);
-                    ast(&mut n, g, gabel + y * 0.52 - d * 0.2, r * 0.09, 0.006, 3, holz);
-                    ast(&mut n, g, gabel - d * 0.42 + q * s * 0.61, r * 0.08, 0.007, 3, holz);
-                }
-            } else {
-                ast(&mut n, start, ziel, r * 0.35, 0.01, 3, holz);
+            2 => {
+                let weit = b * (0.52 - 0.40 * f) * z.zwischen(0.7, 1.15);
+                let r = b * (0.56 - 0.20 * f) * z.zwischen(0.9, 1.1);
+                (d * weit + y * h * (0.36 + 0.53 * f), Vector3::new(r, r * 1.35, r))
             }
-            let radius = b * [0.43, 0.47, 0.52][stufe] * z.zwischen(0.62, 1.23);
-            let farbe = tint(k * 1.04);
-            if stufe > 0 && j % 3 == 1 {
-                // Outlying twigs break up the skyline between the larger boughs.
-                karte(&mut n, 0, ziel, q * radius * 2.12, (y - d * 0.56) * radius * 1.67, (d + y).normalized(), farbe);
-                karte(&mut n, 0, ziel, d * radius * 1.69, (q + y * 0.33) * radius * 1.81, y, farbe);
-            } else {
-                krone(&mut n, ziel, radius, a, farbe, stufe);
+            _ => {
+                let weit = b * [0.60, 0.68][art] * (1. - 0.82 * f * f) * z.zwischen(0.82, 1.12);
+                let r = b * (0.50 - 0.08 * f) * z.zwischen(0.88, 1.12);
+                (d * weit + y * h * ([0.44, 0.47][art] + [0.40, 0.33][art] * f), Vector3::new(r, r * [0.92, 0.80][art], r))
             }
-            for s in [-1., 1.] {
-                let ausleger = (s * a).sin() > 0.23 && stufe < 2;
-                let laenge = if ausleger { 1.11 } else { 0.72 };
-                let p = ziel + (q * s + d * 0.46 + y * z.zwischen(-0.43, 0.37)) * radius * laenge;
-                let reiser = (p - ziel).normalized();
-                let r = radius * z.zwischen(0.59, 1.01);
-                let quer = reiser.cross(y).normalized();
-                if ausleger {
-                    ast(&mut n, ziel, p, 0.033, 0.009, 3, holz);
-                    let spitze = p + (d + y * 0.42) * r * 0.53;
-                    if stufe == 0 {
-                        ast(&mut n, p, spitze, 0.014, 0.003, 3, holz);
-                    }
-                    karte(&mut n, 0, spitze, q * r * 0.67, (y - d) * r * 0.39, d + y, farbe);
+        };
+        if nah < 2 {
+            let start = fuss * (1. - f) + p * Vector3::new(0.06, 0.70, 0.06);
+            let knick = start.lerp(p, 0.55) - y * 0.12;
+            ast(&mut n, start, knick, r_ast(b, f), r_ast(b, f) * 0.6, 4, holz);
+            ast(&mut n, knick, p + (p - knick) * 0.35, r_ast(b, f) * 0.6, 0.02, 3, holz);
+        }
+        ballen.push((p, r));
+    }
+    let gross = b * [0.50, 0.66, 0.98, 1.35][nah] * if art == 3 { 0.9 } else { 1. };
+    krone(&mut n, tuch, &ballen, [250, 130, 54, 24][nah], gross, ton, &mut z);
+    n
+}
+fn r_ast(b: f32, f: f32) -> f32 {
+    b * (0.042 - 0.02 * f)
+}
+
+/// A boulder: a ball with planes cut off. `fein` splits its faces, so that the edges are rounded.
+pub fn brocken(saat: u64, fein: usize, schnitte: usize) -> Netz {
+    let t = (1. + 5f32.sqrt()) / 2.;
+    let mut orte: Vec<Vector3> = [
+        (-1., t, 0.), (1., t, 0.), (-1., -t, 0.), (1., -t, 0.), (0., -1., t), (0., 1., t),
+        (0., -1., -t), (0., 1., -t), (t, 0., -1.), (t, 0., 1.), (-t, 0., -1.), (-t, 0., 1.),
+    ]
+    .map(|(x, y, z)| Vector3::new(x, y, z).normalized())
+    .to_vec();
+    let mut ecken: Vec<[usize; 3]> = vec![
+        [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+        [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+    ];
+    for _ in 0..fein {
+        let mut mitten = std::collections::BTreeMap::new();
+        let mut neu = vec![];
+        for [a, b, c] in ecken {
+            let mut m = |i: usize, j: usize| {
+                *mitten.entry((i.min(j), i.max(j))).or_insert_with(|| {
+                    orte.push(((orte[i] + orte[j]) * 0.5).normalized());
+                    orte.len() - 1
+                })
+            };
+            let (d, e, f) = (m(a, b), m(b, c), m(c, a));
+            neu.extend([[a, d, f], [b, e, d], [c, f, e], [d, e, f]]);
+        }
+        ecken = neu;
+    }
+    let mut z = Zufall(saat);
+    let ebenen: Vec<_> = (0..schnitte)
+        .map(|i| {
+            let y = z.zwischen(-0.35, 1.);
+            let d = radial(i as f32 * 2.4 + z.zwischen(-0.5, 0.5)) * (1f32 - y * y).max(0.).sqrt() + Vector3::UP * y;
+            (d.normalized(), z.zwischen(0.60, 0.88))
+        })
+        .collect();
+    let dehnung = Vector3::new(z.zwischen(0.95, 1.2), z.zwischen(0.72, 0.95), z.zwischen(0.78, 1.0));
+    for p in &mut orte {
+        for _ in 0..3 {
+            for (e, w) in &ebenen {
+                let ueber = p.dot(*e) - w;
+                if ueber > 0. {
+                    *p -= *e * ueber;
                 }
-                karte(&mut n, 1, p, quer * r * 1.19, quer.cross(reiser) * r * 0.82, reiser, tint(k * 1.12));
             }
         }
+        *p = *p * dehnung + Vector3::UP * 0.16;
+    }
+    let flach = |[a, b, c]: [usize; 3]| (orte[b] - orte[a]).cross(orte[c] - orte[a]);
+    let mut weich = vec![Vector3::ZERO; orte.len()];
+    for e in &ecken {
+        for i in *e {
+            weich[i] += flach(*e);
+        }
+    }
+    let mut n = Netz::default();
+    for e in &ecken {
+        let f = flach(*e).normalized();
+        for i in e.iter().rev() {
+            let w = weich[*i].normalized();
+            // Within a plane the light runs on, over an edge it breaks.
+            let normal = f.lerp(w, 0.62).normalized();
+            let ton = (0.62 + orte[*i].y * 0.52).clamp(0.42, 1.);
+            n.punkt(orte[*i], normal, Color::from_rgb(ton, ton, ton), Vector2::ZERO);
+        }
+        let k = n.punkt(Vector3::ZERO, f, Color::WHITE, Vector2::ZERO);
+        n.dreieck(k - 3, k - 2, k - 1);
     }
     n
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn baeume_bleiben_schlank() {
+        for art in 0..5 {
+            for v in 0..3 {
+                let d: Vec<_> = (0..9).map(|s| baum(art, v, s).dreiecke()).collect();
+                assert!(d[0] < 1900 && d[1] < 900 && d[2] < 420 && d[3] < 420 && d[8] < 180, "{art} {v} {d:?}");
+                assert!(d[0] > d[1] && d[1] > d[2] && d[2] > d[8]);
+            }
+        }
+    }
 }
