@@ -542,7 +542,7 @@ impl Welt {
             raub: Default::default(),
             waende_neu: true,
             gestelle: vec![],
-            nass: 0.,
+            nass: -1.,
             bruecken: vec![],
             hauptweg: Default::default(),
             baenke: None,
@@ -613,7 +613,7 @@ impl Welt {
     }
     /// No stump and no tree in a finished house or on the square, and none so close to it that stalls and wagons stand under the firs.
     pub(crate) fn stuempfe_weg(&mut self) {
-        let weg: Vec<bool> = self.land.baeume.iter().map(|b| self.bauten.iter().any(|h| h.fertig() && !h.art.burgteil() && h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }))).collect();
+        let weg: Vec<bool> = self.land.baeume.iter().map(|b| self.bauten.iter().any(|h| h.fertig() && !h.art.burgteil() && (h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) || h.art == Tor && h.im_weg_steht(b.ort)))).collect();
         if !weg.contains(&true) {
             return;
         }
@@ -682,6 +682,7 @@ impl Welt {
             w.alte_mauern();
         }
         w.stuempfe_weg();
+        w.alte_stege();
         // Squares from before anybody thought of levelling them.
         for id in w.bauten.iter().filter(|b| b.art == crate::Art::Marktplatz && b.fertig()).map(|b| b.id).collect::<Vec<_>>() {
             w.ebne(id, 1.);
@@ -692,6 +693,31 @@ impl Welt {
             w.nach_dem_laden();
         }
         Ok(w)
+    }
+    /// Stages from before anybody asked for water under them: each moves out along its own line, with whoever stands on it.
+    fn alte_stege(&mut self) {
+        for i in 0..self.bauten.len() {
+            let alt = self.bauten[i].clone();
+            if alt.art != crate::Art::Fischer || self.land.nass(alt.ort) {
+                continue;
+            }
+            let Some(ort) = (1..24).map(|k| alt.welt([0., k as f32 * 0.25])).find(|p| self.land.nass(*p)) else { continue };
+            self.bauten[i].ort = ort;
+            let mit = |p: &mut Ort| {
+                if alt.drin(*p, 0.1) {
+                    *p = [p[0] + ort[0] - alt.ort[0], p[1] + ort[1] - alt.ort[1]];
+                }
+            };
+            for m in &mut self.leute {
+                mit(&mut m.ort);
+                m.pfad.clear();
+                for t in &mut m.plan {
+                    if let Tun::Geh(p) | Tun::Renn(p) | Tun::Schau(p) = t {
+                        mit(p);
+                    }
+                }
+            }
+        }
     }
     // Time
     pub fn tag(&self) -> u32 {
@@ -734,6 +760,10 @@ impl Welt {
     }
     pub fn dorf(&self) -> impl Iterator<Item = &Mensch> {
         self.leute.iter().filter(|m| m.rolle == Rolle::Dorf)
+    }
+    /// Who lives here. Whoever still waits for a grave is mourned, not counted.
+    pub fn einwohner(&self) -> usize {
+        self.dorf().filter(|m| m.tot.is_none()).count()
     }
     pub fn melde(&mut self, was: Was, ort: Ort) {
         self.gemeldet += 1;
@@ -1003,6 +1033,7 @@ impl Welt {
         let stunde = self.stunde();
         self.verkehr.erfasse(&self.leute);
         self.tore_schritt(SCHRITT);
+        let buehne = self.buehne();
         for i in 0..self.leute.len() {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
             let m = &mut self.leute[i];
@@ -1012,7 +1043,7 @@ impl Welt {
                         let rennt = matches!(t, Tun::Renn(_));
                         let (vor, rest) = self.leute.split_at_mut(i);
                         let (m, nach) = rest.split_first_mut().unwrap();
-                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor, nach, nass: self.nass };
+                        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor, nach, nass: self.nass, buehne };
                         m.seit += SCHRITT;
                         if Self::weitergehen(weg, m, rennt, SCHRITT, None, false) {
                             m.plan.pop_front();

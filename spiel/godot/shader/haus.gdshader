@@ -55,16 +55,26 @@ void vertex() {
 }
 void fragment() {
 	vec3 uv = vec3(UV, floor(UV2.y + .5));
-	float ton = 1.;
+	vec3 ton = vec3(1.);
 	if (UV.x>=400. && (uv.z==4. || uv.z==5. || uv.z==8.)) {
-		// Whole courses from afar: joints and single tiles are drawn here.
-		float s=UV.x-500.+.5*mod(floor(UV.y),2.);
-		float los=fract(sin(floor(s)*12.9898+floor(UV.y)*78.233)*43758.547);
-		float fein=1.-smoothstep(.3,.95,fwidth(UV.x));
+		// Whole courses from afar. The tiles drawn here match the real ones: same corners, same kiln.
+		float reihe=floor(UV.y), breit=fwidth(UV.x);
+		float s=UV.x-500.+.5*mod(reihe,2.);
 		vec2 q=vec2(fract(UV.y),fract(s));
-		float fuge=mix(.42,1.,smoothstep(0.,.11,min(q.y,1.-q.y)))*mix(.62,1.,smoothstep(.02,.34,q.x));
-		ton=mix(.93,(.76+.5*los)*fuge,fein);
-		uv.xy=vec2(q.x+floor(UV.y)*.37,UV.x-500.)*.35;
+		float fein=1.-smoothstep(.45,1.3,breit);
+		vec2 eck=uv.z==4. ? vec2(.236,.275) : uv.z==5. ? vec2(.088,.124) : vec2(.08,.2);
+		float rest=(1.-q.x)/eck.x+min(q.y,1.-q.y)/eck.y;
+		float loch=1.-smoothstep(1.-breit*2.5,1.+breit*2.5,rest);
+		// Behind a clipped corner lies the next course.
+		if (rest<1.) { reihe+=1.; s+=mod(reihe,2.)-.5; q=vec2(0.,fract(s)); }
+		vec2 los=fract(sin(vec2(floor(s)*12.9898+reihe*78.233,floor(s)*39.346+reihe*11.135))*vec2(43758.547,24634.63));
+		vec3 brand=vec3(1.);
+		if (uv.z==4. && COLOR.b<COLOR.r) brand=los.y<.16 ? vec3(1.12,1.55,1.25) : los.y<.32 ? vec3(.72,.62,.8) : los.y<.42 ? vec3(.86,1.08,1.25) : vec3(1.);
+		else if (uv.z==5. && COLOR.b<COLOR.r) brand=los.y<.2 ? vec3(1.2,1.25,1.3) : los.y<.36 ? vec3(.74,.68,.66) : vec3(1.);
+		else if (uv.z!=8.) brand=los.y<.12 ? vec3(1.7,1.25,.95) : los.y<.3 ? vec3(.8) : vec3(1.);
+		float fuge=mix(.60,1.,smoothstep(0.,.05+breit,min(q.y,1.-q.y)))*mix(.52,1.,smoothstep(.0,.30,q.x));
+		ton=mix(vec3(.98),brand*(.86+.44*los.x)*fuge*(1.-.35*loch*(1.-smoothstep(.4,1.,rest))),fein);
+		uv.xy=vec2(q.x+reihe*.37,UV.x-500.)*.35;
 	}
 	vec3 farbe = texture(bild, uv).rgb * COLOR.rgb * 3.0 * ton;
 	if (uv.z==6. && UV.x>=32. && UV.x<300.) farbe=texture(bild,uv).rgb*wappen(UV-vec2(32.,0.));
@@ -81,7 +91,7 @@ void fragment() {
 		weiss*=clamp(.83+.12*naht+.15*drift,.79,1.);
 	}
 	farbe *= mix(1.0, 0.72, feucht * (1.0 - weiss));
-	ALBEDO = mix(mix(farbe, vec3(0.82, 0.87, 0.93), weiss), tonung.rgb, tonung.a);
+	ALBEDO = mix(mix(farbe, vec3(.60,.665,.77)*(.90+.22*texture(bild,vec3(ort.xz*.07,2.)).r)*mix(vec3(1.),vec3(.70,.73,.80),tageslicht), weiss), tonung.rgb, tonung.a);
 	NORMAL_MAP = texture(bild_n, uv).rgb;
 	NORMAL_MAP_DEPTH = tiefe * (1.0 - weiss * 0.7);
 	ROUGHNESS = mix(texture(bild_r, uv).g, 0.45, feucht * 0.6 * (1.0 - weiss));
@@ -89,8 +99,9 @@ void fragment() {
 	// Dry clay does not gleam against the light.
 	ROUGHNESS=mix(ROUGHNESS,max(ROUGHNESS,.96),dach);
 	float film=feucht*(1.-weiss)*dach*smoothstep(.18,.78,oben);
-	ROUGHNESS=mix(ROUGHNESS,.22,film);
-	SPECULAR=mix(.3,.14,dach)+.5*film;
+	// Rough enough that no single tile flashes like a mirror.
+	ROUGHNESS=mix(ROUGHNESS,.46,film);
+	SPECULAR=mix(.3,.14,dach)+.22*film;
 	// Only the raised lips and ridge tiles catch the cool skylight.
 	if (tageslicht < 1. && uv.z >= 4. && uv.z <= 5. && oben > .19) {
 		float saum = smoothstep(.172,.25,UV2.y-uv.z);

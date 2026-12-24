@@ -1,0 +1,8 @@
+#!/bin/bash
+# Sucht Fehler, während das Dorf lebt:  fehler [STAND] [SEKUNDEN]
+# Erst ein ganzer Tag nur mit den Regeln (Leib in Leib, Wand, Zaun, Wagen; springt, steckt fest, Ware ohne Ort),
+# dann SEKUNDEN mit Bild (Füße rutschen, Hände reißen, schwebt, versinkt, Tier in der Wand) auf dem Dorfplatz.
+hier=$(cd "$(dirname "$0")" && pwd)
+"$hier/live" "stand ${1:-hand}; suche 1080 regeln" | sed 's/^SPUR //; /^LIVE/d'
+echo "--- mit Bild"
+"$hier/live" "stand ${1:-hand}; warte 5; sicht ${ORT:-0 0} 200 ${WEIT:-30} .6; suche ${2:-30}" | sed 's/^SPUR //; /^LIVE/d'

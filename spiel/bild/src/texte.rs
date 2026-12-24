@@ -60,12 +60,16 @@ pub fn bauname(b: &regeln::bauen::Bau) -> &'static str {
         (a, _) => a.name(),
     }
 }
+/// Wendelin's last entry.
+pub fn ende(welt: &regeln::Welt) -> String {
+    format!("Hier wohnt keiner mehr. Ich hab zweimal gerufen, dann hat mein eigenes Echo gekündigt. Das Essen, das Holz, der Winter: eins davon war zu spät dran. {} war ein gutes Dorf. Das nächste wird besser, wir wissen ja jetzt, wo die Fehler wohnen.", welt.ortsname())
+}
 /// What the steward has to say when a new trade is open.
 pub fn vogt(a: Art) -> &'static str {
     use Art::*;
     match a {
         Forsthuette => {
-            "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Wir haben vier Häuser, einen Wald und ein Loch im Dach. Klick in den Wald, dort soll die Forsthütte hin."
+            "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Wir haben vier Häuser, einen Wald und ein Loch im Dach. Klick auf die Forsthütte hier unten. Wo sie gut steht, leuchtet der Boden."
         }
         Holzfaeller => "Die Hütte steht. Jetzt noch jemand mit Axt. Klick auf die Hütte, dann auf den Holzfäller. Wo er hinpasst, leuchtet es.",
         Saege => "Stämme haben wir. Bretter wären mir lieber, auf Stämmen schläft es sich krumm.",

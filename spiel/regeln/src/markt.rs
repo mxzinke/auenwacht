@@ -1,7 +1,7 @@
 //! Every fourth day somebody comes with a wagon.
 use crate::bauen::{Art::*, Nein};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
-use crate::welt::Was;
+use crate::welt::{Stelle, Was};
 use crate::{Ort, Vorrat, WAREN, Ware, Ware::*, Welt};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -211,13 +211,42 @@ impl Welt {
             if self.anreise.is_empty() && self.haendler.iter().all(|h| h.geschlafen) {
                 self.anreise = self.gaeste(self.tag()).into_iter().map(|g| (g, self.zeit)).collect();
             }
-            self.staende_vergeben();
         }
-        if h == 18 {
-            self.staende.clear();
+        if h == 7 && self.markttag() || h == 18 {
+            let vorher = self.griffe();
+            if h == 18 { self.staende.clear() } else { self.staende_vergeben() }
+            self.umlenken(vorher);
         }
         if h == 16 && self.jahrmarkt() && self.haendler.len() > 1 {
             self.feste_feiern(7.);
+        }
+    }
+    /// Where one stands and looks to handle each good on the square.
+    fn griffe(&self) -> Vec<(Ware, (Ort, Ort))> {
+        let markt = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig());
+        markt.map_or(vec![], |b| Ware::ALLE.into_iter().map(|w| (w, self.griff(b, w))).collect())
+    }
+    /// The goods have a new place: whoever is on the way with some goes there.
+    fn umlenken(&mut self, vorher: Vec<(Ware, (Ort, Ort))>) {
+        let Some(markt) = self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).map(|b| b.id) else { return };
+        for ((w, (hier, dort)), (_, (neu, blick))) in vorher.into_iter().zip(self.griffe()).filter(|(a, b)| a.1 != b.1) {
+            for m in &mut self.leute {
+                let meint = |t: &Tun| matches!(t, Tun::Tu(Haltung::Ablegen | Haltung::Heben, _, Wirkung::Gib(Stelle::Bau(b), x, _) | Wirkung::Nimm(Stelle::Bau(b), x, _)) if *b == markt && *x == w);
+                let Some(i) = m.plan.iter().position(meint) else { continue };
+                let mut geht = false;
+                for t in m.plan.iter_mut().take(i) {
+                    match t {
+                        Tun::Geh(o) if *o == hier => (*o, geht) = (neu, true),
+                        Tun::Schau(o) if *o == dort => *o = blick,
+                        _ => {}
+                    }
+                }
+                if !geht {
+                    m.plan.insert(i, Tun::Schau(blick));
+                    m.plan.insert(i, Tun::Geh(neu));
+                }
+                m.pfad.clear();
+            }
         }
     }
     /// What we have plenty of is sold by our own people.

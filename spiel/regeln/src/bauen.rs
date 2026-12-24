@@ -340,6 +340,15 @@ impl Bau {
             Marktplatz => [0., 2.8],
             Acker | Weide | Weg => [0., 0.],
             Fischer => [0., -m[1] / 2. - 0.6],
+            // Where the carpenters have hung the door, and at the foot of its steps.
+            Wohnhaus => match (self.saat % 8 * 7919 + self.art as u64) % 8 {
+                1 => [-1.25, m[1] / 2. + 1.7],
+                2 => [1.25, m[1] / 2. + 0.9],
+                _ => [-1.25, m[1] / 2. + 0.9],
+            },
+            Handwerkerhaus => [1.93, m[1] / 2. + 1.1],
+            Bauernhof => [2.49, m[1] / 2. + 1.1],
+            Berghuette => [1.68, m[1] / 2. + 2.2],
             _ => [0., m[1] / 2. + 0.9],
         })
     }
@@ -368,6 +377,17 @@ impl Bau {
         let (s, c) = self.dreh.sin_cos();
         let m = self.mass();
         (d[0] * c - d[1] * s).abs() <= m[0] / 2. + rand && (d[0] * s + d[1] * c).abs() <= m[1] / 2. + rand
+    }
+    /// What grows here has to go for the house, and before a gate for the road as well.
+    pub fn im_weg_steht(&self, p: Ort) -> bool {
+        if self.art == Tor {
+            let (s, c) = self.dreh.sin_cos();
+            let (x, z) = (p[0] - self.ort[0], p[1] - self.ort[1]);
+            if (x * c - z * s).abs() < 2.8 && (x * s + z * c).abs() < 9. {
+                return true;
+            }
+        }
+        self.drin(p, if self.art == Weg { 0.2 } else { 1.2 })
     }
     /// A piece of wall is as long as it was drawn.
     pub fn mass(&self) -> [f32; 2] {
@@ -835,6 +855,10 @@ impl Welt {
     pub fn bestand(&self, w: Ware) -> u32 {
         self.bauten.iter().filter(|b| b.fertig() && !matches!(b.art, Wohnhaus | Marktplatz)).map(|b| b.lager[w] as u32).sum()
     }
+    /// What the families have carried home already.
+    pub fn daheim(&self, w: Ware) -> u32 {
+        self.bauten.iter().filter(|b| b.fertig() && b.art == Wohnhaus).map(|b| b.lager[w] as u32).sum()
+    }
     /// How much of a good the village wants to have in store.
     pub fn ziel(&self, w: Ware) -> u32 {
         let h = self.haushalte.len() as u32;
@@ -860,8 +884,7 @@ impl Welt {
     }
     /// Trees that still stand on this plot.
     pub(crate) fn zu_roden(&self, b: &Bau) -> impl Iterator<Item = usize> {
-        let rand = if b.art == Weg { 0.2 } else { 1.2 };
-        self.land.baeume.iter().enumerate().filter(move |(_, t)| t.gefaellt.is_none() && b.drin(t.ort, rand)).map(|x| x.0)
+        self.land.baeume.iter().enumerate().filter(|(_, t)| t.gefaellt.is_none() && b.im_weg_steht(t.ort)).map(|x| x.0)
     }
     /// No load is on its way, on the ground or available in a store.
     pub fn baustoff_fehlt(&self, b: &Bau) -> bool {

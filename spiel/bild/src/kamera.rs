@@ -67,6 +67,17 @@ impl Kamera {
             self.soll.dreh += d;
         }
     }
+    /// Where one stood when the village was left, as a line in the notes of a save.
+    pub fn merkzettel(&self) -> String {
+        let b = self.soll;
+        [b.x, b.z, b.weit, b.dreh, b.neig].map(|x| format!("{x:.3}")).join(" ")
+    }
+    pub fn erinnere(&mut self, zeile: &str) {
+        let z: Vec<f32> = zeile.split(' ').filter_map(|x| x.parse().ok()).filter(|x: &f32| x.is_finite()).collect();
+        if let [x, y, weit, dreh, neig] = z[..] {
+            self.soll = Blick { x: x.clamp(-112., 112.), z: y.clamp(-112., 112.), weit: weit.clamp(5., 120.), dreh, neig: neig.clamp(0.2, 1.35) };
+        }
+    }
     /// Back to the castle gate, the way the village began.
     pub fn heim(&mut self, tor: Ort) {
         self.springe(tor[0], tor[1] + 24.);

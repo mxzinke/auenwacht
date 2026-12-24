@@ -641,7 +641,8 @@ impl Welt {
     fn gehe(&mut self, m: &mut Mensch, rennt: bool, dt: f32) -> bool {
         let kind = m.hand.and_then(|k| self.wer(k)).map(|k| k.ort);
         let dieb = self.ist_dieb(m);
-        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor: &self.leute, nach: &[], nass: self.nass };
+        let buehne = self.buehne();
+        let weg = crate::platz::Weg { land: &mut self.land, karte: &self.karte, verkehr: &self.verkehr, tore: &self.ring.tore, vor: &self.leute, nach: &[], nass: self.nass, buehne };
         let fertig = Self::weitergehen(weg, m, rennt, dt, kind, dieb);
         if let Some(k) = m.hand {
             let (z, blick) = (an_seite(m), m.blick);
@@ -742,11 +743,16 @@ impl Welt {
                 m.stau = m.stau.saturating_add(1)
             }
             let p = weg.ausweichen(m, z, d, schritt, dt);
-            m.ort = if kind.is_none() && d > 0.3 { weg.schreite(m, p, schritt, dt) } else { p };
+            let p = if kind.is_none() && d > 0.3 { weg.schreite(m, p, schritt, dt) } else { p };
+            m.ort = weg.an_den_brettern(m.ort, p);
             // No corner is cut on the steps of the stage.
             if m.pfad.len() > 1 && weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 || m.stau > 25) {
                 m.pfad.pop();
                 m.rest = f32::MAX;
+            } else if m.pfad.len() > 1 && m.stau > 60 {
+                // A wagon now stands on the way, or a stall: nobody circles round a corner that is gone.
+                m.pfad.clear();
+                return false;
             }
         }
         let soll = schritt;

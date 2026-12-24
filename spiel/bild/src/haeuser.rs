@@ -8,10 +8,12 @@ use regeln::{Art, Ware, Welt};
 use std::collections::HashMap;
 
 /// From this distance the coarse shape is enough.
-const FERN: f32 = 52.;
+const FERN: f32 = 88.;
 
 pub struct Haus {
-    knoten: Gd<Node3D>,
+    pub knoten: Gd<Node3D>,
+    /// Made when somebody first goes through it.
+    pub tuer: Option<crate::tuer::Tuer>,
     teile: Vec<Gd<MeshInstance3D>>,
     schnee: Option<Gd<MeshInstance3D>>,
     /// The snow of the eaves is still to come.
@@ -287,6 +289,9 @@ impl Haeuser {
             b.dach = Some(regeln::bauen::Dach { fuss: [u.x, u.z], blick: [o.x, o.z], hoch: u.distance_to(o), wege, von: d.von, bis: d.bis });
         }
     }
+    pub fn tueren(&mut self, offen: &std::collections::HashSet<u32>, dt: f32) {
+        crate::tuer::zeige(&mut self.alle, offen, &self.stoffe, dt);
+    }
     /// Height of the roof over a place, 0 where the sky is free.
     pub fn dach(&self, welt: &Welt, p: regeln::Ort) -> f32 {
         welt.bauten
@@ -308,6 +313,9 @@ impl Haeuser {
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
             wurzel,
+            #[cfg(werkzeug)]
+            stoffe: Stoffe::gemerkt(),
+            #[cfg(not(werkzeug))]
             stoffe: Stoffe::neu(),
             formen: HashMap::new(),
             werkstatt: HashMap::new(),
@@ -552,7 +560,7 @@ impl Haeuser {
                 self.wurzel.add_child(&k);
                 self.alle.insert(
                     b.id,
-                    Haus { knoten: k, teile, schnee: None, heizt: false, plan: f, lage: l, saum_offen: true, fortschritt: -1., licht: -1., bluete: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter, alt, auf: 0., wunde: 0. },
+                    Haus { knoten: k, tuer: None, teile, schnee: None, heizt: false, plan: f, lage: l, saum_offen: true, fortschritt: -1., licht: -1., bluete: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter, alt, auf: 0., wunde: 0. },
                 );
             }
             if let Some(saum) = self.alle.get(&b.id).filter(|h| h.saum_offen).and_then(|h| self.saum(&h.plan)) {
@@ -714,6 +722,11 @@ impl Haeuser {
             let _p = landschaft::profil::teil("Haus Waren");
             self.waren.zeige(welt, &self.alle, &self.gestapelt);
         }
+    }
+    /// Nothing is being built beside the game any more.
+    #[cfg(werkzeug)]
+    pub fn ruht(&self, schnee: bool) -> bool {
+        self.werkstatt.is_empty() && self.halb.is_empty() && self.maler.0.is_none() && !self.maler.1 && (!schnee || self.alle.values().all(|h| matches!(&*h.plan.saum.borrow(), Saum::Da(_))))
     }
     pub fn schornstein(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
         let mut r = GpuParticles3D::new_alloc();
@@ -955,8 +968,9 @@ impl Waren {
                 if plaetze.is_empty() {
                     // No shelf of its own: a tidy row beside the door.
                     let m = b.art.plan().mass;
-                    let x = m[0] / 2. - 0.8 - (stelle % 4) as f32 * 1.25;
-                    let mut p = [if b.fertig() { x } else { x + 0.4 }, 0., m[1] / 2. + 0.75 + (stelle / 4) as f32 * 0.9];
+                    let je = if b.reihe() < 0. || b.art == Art::Wohnhaus { 3 } else { 4 };
+                    let x = (m[0] / 2. - 0.8 - (stelle % je) as f32 * 1.25) * b.reihe();
+                    let mut p = [if b.fertig() { x } else { x + 0.4 * b.reihe() }, 0., m[1] / 2. + 0.75 + (stelle / je) as f32 * 0.9];
                     if b.wehr.is_some() {
                         // On the side of the village.
                         p = [x, 0., -m[1] / 2. - 1.5 - (stelle / 4) as f32 * 0.9];

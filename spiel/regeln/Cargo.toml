@@ -4,6 +4,12 @@ version = "0.7.0"
 edition = "2024"
 license = "MIT"
 publish = false
+# One program for all tests: thirteen of them took longer to bind than to run. New files are named in tests/alle.rs.
+autotests = false
+
+[[test]]
+name = "alle"
+path = "tests/alle.rs"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

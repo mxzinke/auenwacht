@@ -372,6 +372,9 @@ impl Boden {
             }
         }
     }
+    pub fn ruht(&self) -> bool {
+        !self.faellig && self.zeichner.is_none() && self.grundriss.is_none() && self.grundmaler.is_none() && self.strassen.ruht()
+    }
     // Smoothing takes some milliseconds: the first time one waits for it, later it runs beside the game.
     fn zeichne(&mut self, land: &Land) {
         if let Some(neu) = self.zeichner.as_ref().and_then(|z| z.try_recv().ok()) {

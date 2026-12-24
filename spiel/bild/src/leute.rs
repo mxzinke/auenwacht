@@ -6,6 +6,7 @@ mod blick;
 use crate::standfuss::Standfuss;
 use crate::formen::{lade, sicht};
 use crate::blickfeld::Blickfeld;
+use crate::tuer::Gang;
 use crate::haeuser::{Haeuser, geraet, warenbild};
 use godot::classes::animation::LoopMode;
 use godot::classes::animation_mixer::AnimationCallbackModeProcess;
@@ -108,6 +109,9 @@ struct Figur {
     offen: f32,
     frisch: bool,
     fuesse: Gd<Standfuss>,
+    /// Where the rules last had this person indoors, and the way through the door.
+    drin: Option<u32>,
+    gang: Option<Gang>,
 }
 /// Somebody between the foot of a ladder and the ridge.
 struct Dachgang {
@@ -410,6 +414,28 @@ impl INode3D for Gesichter {
         }
     }
 }
+impl Figur {
+    /// Between street and hall somebody only walks, whatever the rules already have them do.
+    fn schwelle(&mut self, m: &Mensch, haeuser: &Haeuser, anteil: f32, dt: f32, feld: &Blickfeld) -> Option<Mensch> {
+        let jetzt = self.vorher.lerp(self.jetzt, anteil);
+        if self.drin != m.drin {
+            let war = std::mem::replace(&mut self.drin, m.drin);
+            let geht = m.tot.is_none() && m.bahre.is_none() && m.gegner.is_none() && m.fuhre == Fuhre::Hand && feld.sieht(jetzt, 3., 70.);
+            self.gang = match (war, m.drin, self.lage) {
+                (_, Some(id), Some((p, blick, _))) if geht && self.sichtbar => haeuser.alle.get(&id).and_then(|h| Gang::hinein(id, h, p, blick)),
+                (Some(id), None, _) if geht => haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, jetzt)),
+                _ => None,
+            };
+        }
+        let g = self.gang.as_mut()?;
+        if m.gegner.is_some() || m.tot.is_some() || !g.weiter(jetzt, m.tempo, dt) {
+            self.gang = None;
+            return None;
+        }
+        let (tempo, buendel) = (g.tempo, self.tracht.buendel > 0);
+        Some(Mensch { drin: None, haltung: Haltung::Gehen, tempo, buendel, hand: None, gefasst: false, plan: Default::default(), ..m.clone() })
+    }
+}
 impl Leute {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
         let mut wurzel = Node3D::new_alloc();
@@ -580,6 +606,8 @@ impl Leute {
             offen: 0.,
             frisch: true,
             fuesse,
+            drin: m.drin,
+            gang: None,
         })
     }
     /// After each step of the rules: remember where everybody was.
@@ -618,6 +646,10 @@ impl Leute {
             }
         }
         self.umrissen = neu;
+    }
+    /// Houses whose door is open just now.
+    pub fn tueren(&self) -> std::collections::HashSet<u32> {
+        crate::tuer::offene(self.figuren.values().filter_map(|f| f.gang.as_ref()))
     }
     /// Turns the heads of those near enough to be seen doing it.
     pub fn schauen(&mut self, welt: &Welt, auge: Vector3, dt: f32) {
@@ -671,6 +703,8 @@ impl Leute {
         let mut umgezogen = false;
         let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
         for m in &welt.leute {
+            let ersatz = self.figuren.get_mut(&m.id).and_then(|f| f.schwelle(m, haeuser, anteil, dt * tempo, feld));
+            let m = ersatz.as_ref().unwrap_or(m);
             let kleid = match m.rolle {
                 Rolle::Raeuber(_) if welt.ist_dieb(m) => "dieb",
                 // A band is thrown together from all corners.
@@ -786,6 +820,9 @@ impl Leute {
                 continue;
             }
             let mut p = f.vorher.lerp(f.jetzt, anteil);
+            if let Some(g) = &f.gang {
+                p = g.ort;
+            }
             if m.wer == Wer::Kind {
                 let ziel = if matches!(m.haltung, Haltung::Hinsetzen | Haltung::Sitzen) { 0.18 } else { 0. };
                 f.hub += (ziel - f.hub).clamp(-0.14 * dt * tempo, 0.14 * dt * tempo);
@@ -793,7 +830,10 @@ impl Leute {
             }
             let d = (f.blick[1] - f.blick[0] + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
             let mut blick = f.blick[0] + d * anteil;
-            let paarplatz = paare.get(&m.id);
+            if let Some(g) = &f.gang {
+                blick = g.blick;
+            }
+            let paarplatz = paare.get(&m.id).filter(|_| f.gang.is_none());
             if paarplatz.is_some() || f.tanz != Vector3::ZERO || f.dreh != 0. {
                 let (versatz, winkel) = paarplatz.map_or((Vector3::ZERO, 0.), |t| (t.ort, t.blick - blick));
                 let schritt = dt * tempo;

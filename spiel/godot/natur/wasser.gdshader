@@ -34,7 +34,7 @@ void fragment() {
     vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
     vec3 spiegel=reflect(-auge,n);
     // From warm shallows over green to a deep blue.
-    vec3 grund=texture(kies,(p+hang*.8)*.23).rgb*vec3(.80,.72,.52)+vec3(.05,.045,.02);
+    vec3 grund=texture(kies,(p+hang*.8)*.23).rgb*vec3(.52,.52,.38)+vec3(.02,.03,.015);
     vec3 c=mix(vec3(.105,.215,.160),vec3(.028,.108,.142),smoothstep(.25,2.6,tiefe));
     c=mix(grund,c,smoothstep(.0,.72,tiefe));
     c*=.94+.16*(b.b-.5)+.12*(a.b-.5);
@@ -55,7 +55,7 @@ void fragment() {
     }
     // From high above the shore no longer stands on its head.
     rand*=(1.-smoothstep(.42,.80,sicht.y))*.85;
-    float fresnel=.05+.72*pow(1.-clamp(dot(n,auge),0.,1.),3.2);
+    float fresnel=.05+.70*pow(1.-clamp(dot(n,auge),0.,1.),3.8);
     float abend=1.-smoothstep(.07,.50,sonnenlicht.y);
     vec3 horizont=mix(vec3(.42,.58,.64),vec3(1.,.56,.27),abend*.9);
     vec3 oben=mix(vec3(.20,.42,.62),vec3(.60,.40,.40),abend);
@@ -63,16 +63,19 @@ void fragment() {
     // Clouds drift over the mirror.
     float wolke=smoothstep(.50,.80,texture(feld,(p+spiegel.xz*30.)*.0047-wind*t*.0021).b);
     himmel=mix(himmel,vec3(.86,.83,.78),wolke*.45);
+    // The mirror is lit once more like any other surface, so at noon it starts out darker.
+    himmel*=mix(vec3(.46,.56,.64),vec3(1.05,1.,.95),abend);
     himmel=mix(vec3(.040,.066,.116),himmel,tageslicht);
     vec3 bild=mix(himmel,vec3(.040,.085,.040)*(.35+.65*tageslicht),rand);
-    c=mix(c,bild,fresnel+.14*rand*ruhe);
+    // A low sun lays the whole sky on the lake, seen from any height.
+    c=mix(c,bild,min(1.,fresnel+.14*rand*ruhe+.34*abend*tageslicht*(1.-fresnel)));
     vec3 dach=mix(vec3(.20,.055,.030),vec3(.48,.53,.58),schnee);
     c=mix(c,mix(vec3(.36,.271,.180),dach,haus.y),haus.x*smoothstep(.02,.45,tiefe)*(.16+.55*fresnel));
     // The water laps at the shore: a bright hem that comes and goes.
     float schlag=.075+.050*sin(t*.85+a.b*9.+p.x*.21);
     float saum=1.-smoothstep(.0,.055,abs(tiefe-schlag));
     float schleier=(1.-smoothstep(.0,.42,tiefe))*smoothstep(.52,.70,b.b+.25*(f.b-.5));
-    c=mix(c,vec3(.80,.86,.82)*(.30+.70*tageslicht),saum*(.30+.35*b.b)+schleier*.18);
+    c=mix(c,vec3(.80,.86,.82)*(.30+.70*tageslicht),saum*(.24+.32*b.b)+schleier*.10);
     // Low light would dye the water brown; it keeps its own blue.
     c*=mix(vec3(1.),vec3(.80,1.,1.42),abend*tageslicht*(1.-fresnel)*.8);
     c+=vec3(.42,.52,.52)*ring*.29*(.2+.8*tageslicht);

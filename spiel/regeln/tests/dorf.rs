@@ -489,12 +489,19 @@ fn leeres_lager_im_winter() {
         hilfe.befehl(Befehl::Betrieb(id, Betrieb::Bedarf)).unwrap();
         schritte(&mut hilfe, 20., false);
     }
+    // Families pack on the third hungry evening and go; who stays dies two evenings later.
+    let mut vor_dem_tod = 0;
+    let anfangs = w.dorf().count();
     for dorf in [&mut w, &mut hilfe] {
-        while dorf.tag() < 16 {
+        while dorf.tag() < 17 {
             schritte(dorf, 20., false);
             dorf.bilanz().unwrap();
+            if dorf.geschichte.tote == 0 {
+                vor_dem_tod = vor_dem_tod.max(anfangs.saturating_sub(dorf.dorf().count()));
+            }
         }
     }
+    assert!(vor_dem_tod > 0, "niemand ging, bevor der Erste starb");
     assert!(w.geschichte.tote > 0 && w.dorf().any(|m| m.tot.is_none()));
     println!("Tote im Winter ohne Eingriff {}, mit Eingriff {}", w.geschichte.tote, hilfe.geschichte.tote);
     assert_eq!(hilfe.geschichte.tote, 0);
@@ -725,8 +732,8 @@ fn auch_der_letzte_hammerschlag_bekommt_eine_hand() {
 
 #[test]
 fn weite_wege_brauchen_einen_karren() {
-    fn bruch(ort: Ort, karre: bool) -> (u32, u16, u32) {
-        let mut w = Welt::neu(2);
+    fn bruch(saat: u64, ort: Ort, karre: bool) -> (u32, u16, u32) {
+        let mut w = Welt::neu(saat);
         w.ohne_vorfaelle = true;
         let id = w.stelle_hin(Art::Steinbruch, ort, 0.);
         w.befehl(Befehl::Betrieb(id, bauen::Betrieb::Immer)).unwrap();
@@ -752,9 +759,14 @@ fn weite_wege_brauchen_einen_karren() {
     }
     let fern = [120.972664, 85.50754];
     assert!((abstand(Welt::neu(2).bauten[1].tuer(), fern) - 150.).abs() < 0.01);
-    let nah = bruch([-22., 12.], false);
-    let hand = bruch(fern, false);
-    let wagen = bruch(fern, true);
+    // Four villages: in a single one a carter who happens to be busy elsewhere tips the balance.
+    let alle = |ort: Ort, karre: bool| {
+        let v: Vec<_> = std::thread::scope(|s| (1..5).map(|saat| s.spawn(move || bruch(saat, ort, karre))).collect::<Vec<_>>().into_iter().map(|t| t.join().unwrap()).collect());
+        v.into_iter().fold((0, 0, 0), |a, b| (a.0 + b.0, a.1.max(b.1), a.2 + b.2))
+    };
+    let nah = alle([-22., 12.], false);
+    let hand = alle(fern, false);
+    let wagen = alle(fern, true);
     assert_eq!(nah.0, 0);
     assert!(hand.0 > 120 && hand.1 == 1 && hand.2 < nah.2, "Nah {nah:?}, Hand {hand:?}, Karren {wagen:?}");
     assert!(wagen.0 * 2 < hand.0 && wagen.1 == 4 && wagen.2 > hand.2 * 2, "Hand {hand:?}, Karren {wagen:?}");

@@ -61,6 +61,29 @@ impl Stueck {
         (d[0] * c - d[1] * s).abs() <= m[0] / 2. + rand && (d[0] * s + d[1] * c).abs() <= m[1] / 2. + rand
     }
 }
+impl Bau {
+    /// On which side of the door goods without a shelf stand in a row.
+    pub fn reihe(&self) -> f32 {
+        let (t, (s, c)) = (self.tuer(), self.dreh.sin_cos());
+        if self.wehr.is_none() && (t[0] - self.ort[0]) * c - (t[1] - self.ort[1]) * s > 0.5 { -1. } else { 1. }
+    }
+}
+impl crate::Art {
+    /// What stands before the front: tables with their benches, the heap of hay, dressed stones, the first goods of the row.
+    /// Middle and size, seen from the side of the goods.
+    fn vorbau(self) -> &'static [(f32, f32, [f32; 2])] {
+        match self {
+            Taverne => &[(-3.13, 6.92, [2.25, 1.9]), (3.13, 6.92, [2.25, 1.9])],
+            // Their doors are on the right, so the goods lie on the left.
+            Handwerkerhaus => &[(1.42, 5.97, [3.05, 0.85])],
+            Bauernhof => &[(0.74, 7.41, [1.5, 1.5])],
+            Berghuette => &[(1.92, 4.45, [1.9, 0.7])],
+            Lager => &[(2.58, 5.25, [2.2, 0.7])],
+            Wohnhaus => &[(2.08, 5.2, [2.2, 0.6])],
+            _ => &[],
+        }
+    }
+}
 /// Half the garden of a house, along the wall and away from it.
 pub const BEET: [f32; 2] = [2.1, 3.3];
 /// The square where everybody passes.
@@ -154,7 +177,6 @@ impl Welt {
                 her(Fass, w + 0.6, 0.2, 0.);
             }
             Taverne => {
-                her(Bank, -w + 1.2, t + 0.5, 0.);
                 her(Bank, -w - 0.6, 0.6, -QUER);
                 her(Bank, -w - 0.6, -1.7, -QUER);
                 her(Fass, w + 0.55, t - 0.6, 0.);
@@ -211,7 +233,12 @@ impl Welt {
                 self.bauten
                     .iter()
                     .filter(|b| matches!(b.art, Burg | Taverne | Handwerkerhaus | Berghuette | Uferhaus))
-                    .flat_map(|b| self.hof(b).into_iter().filter(|s| s.was == Bank).map(move |s| (b.ort, s)))
+                    .flat_map(|b| {
+                        // The outer benches at the tables of the tavern belong to its walls.
+                        let tische = [-3.13, 3.13].map(|x| Stueck { was: Bank, ort: b.welt([x, 7.72]), dreh: b.dreh + std::f32::consts::PI });
+                        let tische = tische.into_iter().filter(|_| b.art == Taverne && b.fertig());
+                        self.hof(b).into_iter().filter(|s| s.was == Bank).chain(tische).map(move |s| (b.ort, s))
+                    })
                     .collect(),
             );
         }
@@ -241,6 +268,9 @@ impl Welt {
                 for (o, winkel, mass) in b.feldzaun() {
                     crate::bauen::wand(w, o, winkel, mass, 0.45);
                 }
+            }
+            for &(x, z, mass) in b.fertig().then(|| b.art.vorbau()).unwrap_or_default() {
+                crate::bauen::wand(w, b.welt([x * b.reihe(), z]), b.dreh, mass, 0.36);
             }
             for s in self.hof(b) {
                 crate::bauen::wand(w, s.ort, s.dreh, s.was.mass(), if matches!(s.was, Lattenzaun | Flechtzaun) { 0.41 } else { 0.36 });

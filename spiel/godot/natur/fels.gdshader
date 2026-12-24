@@ -20,6 +20,15 @@ void vertex(){
     vec2 ader=textureLod(erze,p,0.).ga;
     float wurf=fract(dot(fuss.xz,vec2(.736,.367)));
     float k=1.-smoothstep(.10+wurf*.2,.22+wurf*.2,max(weg.r,weg.g));
+    // A boulder keeps its whole width away from walls and fences.
+    float dick=length(MODEL_MATRIX[0].xyz);
+    float eng=0.;
+    if (dick>.6) for (int i=0;i<8;i++) {
+        float a=float(i)*.785;
+        vec4 h=textureLod(grund,p+vec2(sin(a),cos(a))*dick*1.05/256.,0.);
+        eng=max(eng,max(h.r,h.b*4.));
+    }
+    if(eng>.5) k=0.;
     if(hof.b>.02 || hof.r>.22 || strasse>-.9 || bau.a>.1) k=0.;
     ueber=VERTEX.y-fuss.y;
     VERTEX=mix(fuss-vec3(0.,.2,0.),VERTEX,k);
@@ -36,6 +45,6 @@ void fragment(){
     // Grass and moss climb a hand's breadth.
     stein*=.62+.38*smoothstep(-.05,.45,ueber);
     NORMAL=mat3(VIEW_MATRIX)*n;
-    ALBEDO=mond(mix(stein*(1.-nass*.26),vec3(.63,.69,.79),schnee*smoothstep(.30,.72,n.y+.12*rauh(ort))));
+    ALBEDO=mond(mix(stein*(1.-nass*.26),schneeton(),schnee*smoothstep(.30,.72,n.y+.12*rauh(ort))));
     ROUGHNESS=.97;
 }

@@ -156,41 +156,78 @@ fn bruch(w: &mut Werk, bau: &mut Bau) {
     }
     w.block(1., Eisen, METALL, kopf - Y * 4.379, V(0.119, 0.282, 0.127));
 }
-fn stollen(w: &mut Werk, bau: &mut Bau) {
-    // Tilted rock faces frame a recessed timber portal.
-    for (x, z, b, t, h) in [
-        (-1.84, -2.61, 1.58, 1.29, 3.98),
-        (0.31, -2.271, 1.925, 1.42, 4.417),
-        (1.852, -2.344, 1.536, 1.557, 3.492),
-        (-2.409, -0.673, 1.044, 1.56, 3.231),
-        (2.368, -0.829, 1.051, 1.396, 2.658),
-        (-2.811, 0.661, 0.663, 0.931, 1.832),
-        (-0.647, -1.132, 1.814, 0.501, 3.616),
-    ] {
-        let p = V(x, 0., z);
-        let punkt = |j: i32, k: i32| {
-            let a = (j % 7) as f32 * TAU / 7. + x;
-            let r = [1., 0.872, 0.649][k as usize] * (0.942 + 0.053 * (a * 3. + z).sin());
-            p + V(b * r * a.sin() + k as f32 * 0.088, [-0.38, h * 0.68, h][k as usize] + 0.237 * (3. * a + z).cos(), t * r * a.cos() - k as f32 * 0.084)
-        };
-        for j in 0..7 {
-            let c = V(0.697, 0.668, 0.637) * (0.941 + 0.187 * (x + j as f32 * 2.1).cos());
-            for k in 0..2 {
-                let a = punkt(j, k);
-                let b = punkt(j + 1, k);
-                let d = punkt(j, k + 1);
-                let e = punkt(j + 1, k + 1);
-                w.flaeche(0.063, Putz, c, &[a, b, d]);
-                w.flaeche(0.063, Putz, c * 1.058, &[b, e, d]);
+const FELS: V = V(0.84, 0.75, 0.66);
+/// A block of rock: broken in level beds, every face its own, moss where rain can sit.
+fn brocken(w: &mut Werk, p: V, m: V) {
+    let (n, k) = if w.nah { (13, 7) } else { (7, 3) };
+    let mut los = Los(p.0.to_bits() as u64 * 31 + p.2.to_bits() as u64 * 7 + p.1.to_bits() as u64);
+    let phase = [los.zw(0., TAU), los.zw(0., TAU), los.zw(0., TAU)];
+    let punkte: Vec<Vec<V>> = (0..=k)
+        .map(|j| {
+            let u = j as f32 / k as f32;
+            // Beds: steep faces, narrow ledges.
+            let bank = (u * 3.4 + phase[0]).fract();
+            let zug = (1. - u.powi(3) * 0.62) * (1.05 - 0.13 * bank);
+            (0..n)
+                .map(|i| {
+                    let a = TAU * (i as f32 + 0.35 * (j % 2) as f32) / n as f32;
+                    let ecke = 1. + 0.13 * (3. * a + phase[1]).sin() + 0.08 * (7. * a + phase[2] + u * 2.).sin() + los.zw(-0.045, 0.045);
+                    let y = m.1 * u - if j == 0 { 0.4 } else { 0. } + if j > 0 { m.1 * (0.07 * (2. * a + phase[2]).sin() * u + los.zw(-0.02, 0.02)) } else { 0. };
+                    p + V(m.0 * ecke * zug * a.sin() + 0.10 * m.0 * u * phase[0].sin(), y, m.2 * ecke * zug * a.cos() - 0.12 * m.2 * u)
+                })
+                .collect()
+        })
+        .collect();
+    let mitte = p + V(0.10 * m.0 * phase[0].sin(), m.1 * 1.04, -0.12 * m.2);
+    let mut seite = |w: &mut Werk, e: [V; 3], hoch: f32| {
+        let normal = (e[1] - e[0]).kreuz(e[2] - e[0]).eins();
+        let moos = ((normal.1 - 0.62) * 3.2).clamp(0., 1.) * los.zw(0.35, 0.95);
+        let stein = FELS * (los.zw(0.78, 1.14) * (0.72 + 0.28 * hoch));
+        let gruen = V(0.42, 0.50, 0.16) * los.zw(0.8, 1.15);
+        w.flaeche(0.063, Erde, stein * (1. - moos) + gruen * moos, &e);
+    };
+    for j in 0..k {
+        for i in 0..n {
+            let l = (i + 1) % n;
+            let (a, b, c, d) = (punkte[j][i], punkte[j][l], punkte[j + 1][l], punkte[j + 1][i]);
+            let hoch = (j as f32 + 0.5) / k as f32;
+            if (i + j) % 2 == 0 {
+                seite(w, [a, b, c], hoch);
+                seite(w, [a, c, d], hoch);
+            } else {
+                seite(w, [a, b, d], hoch);
+                seite(w, [b, c, d], hoch);
             }
-            w.flaeche(0.063, Putz, c * 1.134, &[punkt(j, 2), punkt(j + 1, 2), p + Y * h]);
         }
     }
+    for i in 0..n {
+        seite(w, [punkte[k][i], punkte[k][(i + 1) % n], mitte], 1.);
+    }
+}
+fn stollen(w: &mut Werk, bau: &mut Bau) {
+    // A crag of many broken blocks leans over the recessed timber portal.
+    for (x, y, z, b, h, t) in [
+        (-1.95, 0., -2.7, 2.0, 3.5, 1.7),
+        (0.2, 0., -2.9, 2.3, 4.7, 1.9),
+        (2.0, 0., -2.6, 1.9, 3.9, 1.8),
+        (-2.75, 0., -0.9, 0.95, 2.7, 1.5),
+        (2.75, 0., -0.8, 0.95, 2.4, 1.5),
+        (-2.95, 0., 0.7, 0.75, 1.5, 0.95),
+        (2.95, 0., 0.9, 0.7, 1.15, 0.9),
+        (-0.8, 3.1, -1.5, 1.25, 1.15, 0.95),
+        (1.1, 3.05, -1.4, 1.15, 0.95, 0.9),
+        (-2.3, 2.2, -1.6, 0.95, 1.2, 0.95),
+        (2.35, 2.0, -1.5, 0.85, 1.25, 0.9),
+    ] {
+        brocken(w, V(x, y, z), V(b, h, t));
+    }
     if w.nah {
-        for j in 0..42 {
-            let p = V(w.los.zw(2.258, 3.179) * if j % 2 == 0 { 1. } else { -1. }, 0., w.los.zw(0.667, 3.672));
-            let r = w.los.zw(0.079, 0.332);
-            w.kranz(0.073, Putz, STEIN * 0.56, p, &[(r, -0.043), (r * 0.718, r * 0.68), (0., r)], 5);
+        // What broke off lies at the foot.
+        for j in 0..34 {
+            let p = V(w.los.zw(2.35, 3.4) * if j % 2 == 0 { 1. } else { -1. }, 0., w.los.zw(0.5, 3.6));
+            let r = w.los.zw(0.09, 0.36);
+            let c = FELS * w.los.zw(0.72, 1.1);
+            w.kranz(0.073, Erde, c, p, &[(r, -0.043), (r * 0.85, r * 0.42), (r * 0.4, r * 0.72), (0., r * 0.78)], 6);
         }
     }
     w.block(0.102, Erde, BODEN * 0.6, V(0., 1.537, -1.343), V(4.294, 3.074, 1.336));

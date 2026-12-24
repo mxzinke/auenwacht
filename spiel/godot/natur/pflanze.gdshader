@@ -45,7 +45,7 @@ void fragment() {
         float gegen=max(0.,dot(-VIEW,mat3(VIEW_MATRIX)*sonnenlicht));
         EMISSION=c*durch*(vec3(.62,.50,.12)*gegen*gegen+vec3(.045,.050,.035))*tageslicht*(1.-.5*schnee);
         float oben=(INV_VIEW_MATRIX*vec4(n,0.)).y;
-        c=mix(c*(1.-.2*nass),vec3(.63,.69,.79),schnee*smoothstep(.05,.75,oben)*smoothstep(.10,.42,w)*.95);
+        c=mix(c*(1.-.2*nass),schneeton(),schnee*smoothstep(.05,.75,oben)*smoothstep(.10,.42,w)*.95);
         ROUGHNESS=.55;
     } else if (UV.x < -3.) {
         float r=length(UV+vec2(4.,0.));
@@ -58,7 +58,7 @@ void fragment() {
             c=mix(c*.52,vec3(.05,.045,.04),ring)*(.72+.8*rinde.g);
         } else c*=mix(vec3(dot(rinde,vec3(.33))),mix(vec3(.22),rinde,.72),.7)*1.9;
         float oben=(INV_VIEW_MATRIX*vec4(n,0.)).y;
-        c=mix(c,vec3(.63,.69,.79),schnee*smoothstep(.35,.8,oben));
+        c=mix(c,schneeton(),schnee*smoothstep(.35,.8,oben));
     }
     NORMAL=n;
     ALBEDO=mond(c);

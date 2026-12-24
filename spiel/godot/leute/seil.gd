@@ -16,7 +16,7 @@ func _ready() -> void:
     links=skelett.find_bone(art+"_eimer_l")
   top_level=true
   teile.append(self)
-  var anzahl:=4 if gruppe=="brunnen" else 2 if str(gruppe).begins_with("strick_") else 1
+  var anzahl:=4 if gruppe=="brunnen" else 3 if str(gruppe).begins_with("strick_") else 1
   for i in range(1,anzahl):
     var teil:=MeshInstance3D.new()
     teil.mesh=mesh
@@ -60,7 +60,19 @@ func spannen()->void:
       hide()
       return
     var anfang:=wurzel.to_global(Vector3(-.34,.005,.02))
-    var ende:=hand.global_position
+    var griff:=hand.global_position
+    var ende:=griff
+    # A hand held before the body leads the rope round the hip, not through it.
+    var k:=hand.get_parent().get_parent() as Skeleton3D
+    if k:
+      var leib:=k.to_global(k.get_bone_global_pose(k.find_bone(k.get_bone_name(0).get_slice("_",0)+"_pelvis")).origin)
+      var vor:=k.global_basis.z.normalized()
+      var quer:=k.global_basis.x.normalized()
+      var ab:=griff-leib
+      if ab.dot(vor)>-.05 and (anfang-leib).dot(vor)<0.:
+        ende=leib+quer*(signf(ab.dot(quer))*maxf(.235,absf(ab.dot(quer))))-vor*.03
+        ende.y=lerpf(griff.y,leib.y,.35)
     var mitte:=(anfang+ende)*.5-Vector3.UP*clampf(.27-.14*anfang.distance_to(ende),.041,.175)
     stueck(0,anfang,mitte,1.)
     stueck(1,mitte,ende,1.)
+    stueck(2,ende,griff,1.)
