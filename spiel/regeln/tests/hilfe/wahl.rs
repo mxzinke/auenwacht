@@ -1,0 +1,143 @@
+//! Sample actual choices. A lasting offer counts as open, not as a fresh event.
+use regeln::{
+    Art::*,
+    Ware::*,
+    wunsch::{REIHE, Stand},
+    *,
+};
+
+#[derive(Default, Debug, Clone)]
+pub struct Luecke {
+    pub ab: f64,
+    pub dauer: f64,
+    pub warum: String,
+}
+
+#[derive(Default)]
+pub struct Wahl {
+    pub anfang: Luecke,
+    pub ganz: Luecke,
+    pub ohne_erkunden: Luecke,
+    seit: Option<f64>,
+    start: f64,
+    ab: Option<f64>,
+    warum: String,
+    stand: (usize, usize, u32, usize),
+    plaetze: Vec<(Art, bool)>,
+}
+impl Wahl {
+    pub fn neu(w: &Welt) -> Self {
+        Self { start: w.zeit, ..Self::default() }
+    }
+    fn platz(&mut self, w: &Welt, art: Art) -> bool {
+        let stand = (w.bauten.len(), w.bauten.iter().filter(|b| b.fertig()).count(), w.land.gestalt, w.land.gebiete.iter().filter(|g| g.eigen).count());
+        if self.stand != stand {
+            self.stand = stand;
+            self.plaetze.clear();
+        }
+        if let Some((_, ja)) = self.plaetze.iter().find(|p| p.0 == art) {
+            return *ja;
+        }
+        let ja = if art.anbau() {
+            !w.anbauplaetze(art).is_empty()
+        } else {
+            (0..1800).any(|i| {
+                let (s, c) = (i as f32 * 2.399).sin_cos();
+                let r = 6. + (i as f32).sqrt() * 1.9;
+                w.pruefe(art, [r * s, r * c - 6.], (-s).atan2(-c)).is_ok()
+            })
+        };
+        self.plaetze.push((art, ja));
+        ja
+    }
+    fn offen(&mut self, w: &Welt) -> bool {
+        if w.bitten.iter().any(|b| b.stand == Stand::Offen) || w.getuschel().is_some() || w.banden.iter().any(|b| b.dieb && !b.flieht) {
+            return true;
+        }
+        if w.land.gebiete.iter().any(|g| !g.eigen && g.lager.is_none() && g.preis > 0 && w.taler >= g.preis) {
+            return true;
+        }
+        // Two sites compete for the next load even when the stores are bare.
+        if w.bauten.iter().filter(|b| !b.fertig() && !b.abriss).take(2).count() == 2 {
+            return true;
+        }
+        if w.haendler.iter().any(|h| h.da && (w.leiht(h) || w.bau(w.marktort()).unwrap().frei() > 0 && h.wagen.paare().any(|(x, _)| w.taler >= w.kaufpreis(h, x)))) {
+            return true;
+        }
+        if w.bauten.iter().any(|b| b.fertig() && w.lage(b.id) == Lage::KeineHand)
+            && w.dorf().any(|m| m.tauglich() && m.arbeit.is_none_or(|id| matches!(w.lage(id), Lage::Genug | Lage::Voll | Lage::Fehlt(_) | Lage::Winterruhe)))
+        {
+            return true;
+        }
+        // Deduct outstanding construction costs before offering a second site.
+        let frei = |x: Ware| w.bestand(x).saturating_sub(w.bauten.iter().filter(|b| !b.fertig()).map(|b| b.fehlt(x) as u32).sum());
+        let kann = |a: Art| a.plan().preis.iter().all(|&(x, n)| frei(x) >= n as u32);
+        if w.burg_naechstes().is_some_and(kann) {
+            return true;
+        }
+        for &a in &REIHE[1..=w.offen] {
+            let n = w.bauten.iter().filter(|b| b.art == a).count();
+            // The first shop, shelter for arriving families, or more capacity for a shortage.
+            let fehlt = match a {
+                Wohnhaus => n < w.haushalte.len() + 2,
+                Holzfaeller => n < 2 && frei(Stamm) < w.ziel(Stamm),
+                Acker => n < 3 && frei(Korn) < w.ziel(Korn),
+                Fischer => n < 2 && frei(Fisch) < w.ziel(Fisch),
+                Weg | Mauer | Tor | Vorposten => false,
+                _ => n == 0,
+            };
+            if fehlt && kann(a) && self.platz(w, a) {
+                return true;
+            }
+        }
+        false
+    }
+    pub fn schau(&mut self, w: &Welt) {
+        let grenze = w.zeit.min(self.start + 7200.);
+        if let Some(ab) = self.seit {
+            self.ohne_erkunden.merke(ab, grenze, &self.warum);
+        }
+        if let Some(ab) = self.ab {
+            self.anfang.merke(ab, grenze, &self.warum);
+            self.ganz.merke(ab, w.zeit, &self.warum);
+        }
+        if self.offen(w) {
+            self.ab = None;
+            self.seit = None;
+            return;
+        }
+        if self.seit.is_none() {
+            self.seit = Some(w.zeit);
+            let baut: Vec<_> = w.bauten.iter().filter(|b| !b.fertig()).map(|b| (b.art, w.lage(b.id))).collect();
+            let wartet = if w.offen + 1 == REIHE.len() {
+                "alle Gewerke"
+            } else if w.offen + 1 >= w.rang.reicht() {
+                "Rang"
+            } else {
+                "Meister"
+            };
+            self.warum = format!("{:?} bis {:?}, {}. Baustellen {:?}, {} Stämme, {} Bretter", w.rang, REIHE[w.offen], wartet, baut, w.bestand(Stamm), w.bestand(Bretter));
+        }
+
+        // A prospector can cross the border, even before the first mine.
+        if w.adern.iter().any(|a| !a.auftrag && a.wissen != gebiet::Wissen::Sicher) && w.dorf().any(|m| m.tauglich() && m.arbeit.is_none()) {
+            self.ab = None;
+            return;
+        }
+        self.ab.get_or_insert(w.zeit);
+    }
+}
+impl Luecke {
+    fn merke(&mut self, ab: f64, bis: f64, warum: &str) {
+        if bis - ab > self.dauer {
+            *self = Self { ab, dauer: bis - ab, warum: warum.to_owned() };
+        }
+    }
+    pub fn ort(&self) -> String {
+        if self.dauer == 0. {
+            return "durchgehend eine Wahl".into();
+        }
+        let minute = (self.ab * 1440. / TAG as f64).round() as u32;
+        format!("{:.1} min ab Tag {} {:02}:{:02}, {}", self.dauer / 60., minute / 1440 + 1, minute / 60 % 24, minute % 60, self.warum)
+    }
+}

@@ -1,5 +1,7 @@
 //! cargo run --release --example wege -- [seeds] [days]
 //! EINZELN=1 prints each village. Both gap measures include nights and both ends.
+#[path = "../tests/hilfe/wahl.rs"]
+mod wahl;
 #[path = "../tests/hilfe/wege.rs"]
 mod wege;
 use regeln::{
@@ -132,12 +134,15 @@ struct Ergebnis {
     korn: u32,
     erz: u32,
     markt: Option<u32>,
+    dorf: Option<u32>,
+    wahl: wahl::Wahl,
 }
 
 fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
     let mut rat = Rat::neu(weg);
     let mut w = Welt::neu(saat);
     let mut e = Ergebnis::default();
+    e.wahl = wahl::Wahl::neu(&w);
     e.uhr.start = w.zeit;
     e.uhr.letzte = w.zeit;
     let mut zuletzt = w.zeit;
@@ -152,6 +157,7 @@ fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
             match m.was {
                 Was::Bitte(_) => e.uhr.neu(&w, Anlass::Bitte, nr),
                 Was::Haendler(_) => e.uhr.neu(&w, Anlass::Markt, nr),
+                Was::Rang(wunsch::Rang::Dorf) => e.dorf = Some(w.tag()),
                 Was::Rang(wunsch::Rang::Marktflecken) => e.markt = Some(w.tag()),
                 Was::Fertig(a) if a.plan().haende > 0 => e.uhr.neu(&w, Anlass::Betrieb, nr),
                 Was::Zuzug(..) => e.uhr.neu(&w, Anlass::Zuzug, nr),
@@ -179,6 +185,7 @@ fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
             continue;
         }
         e.uhr.schau(&w);
+        e.wahl.schau(&w);
         // Sample each household once a day in the second half of the run.
         if takt % 10800 == 0 && w.tag() > tage / 2 {
             e.tage += 1;
@@ -250,6 +257,13 @@ fn spiele(saat: u64, weg: Weg, tage: u32) -> Ergebnis {
     e.erz = w.geschichte.gemacht[Ware::Eisen as usize] + w.geschichte.gemacht[Ware::Kohle as usize];
     e.taler = w.taler;
     if std::env::var_os("EINZELN").is_some() {
+        eprintln!(
+            "{weg:?} {saat}, Dorf {:?}, ohne Wahl über {tage} Tage {}, erste 2 h {}, ohne Schürfen {}",
+            e.dorf,
+            e.wahl.ganz.ort(),
+            e.wahl.anfang.ort(),
+            e.wahl.ohne_erkunden.ort()
+        );
         for x in e.schlecht.values_mut() {
             *x = (*x * 1000. / e.haushalte.max(1) as f32).round() / 1000.;
         }
@@ -291,6 +305,7 @@ fn main() {
     println!("Ø spät zeigt die Stimmung in der zweiten Hälfte. Die Pausen gelten für Befehle, alle neuen Anlässe und diese in den ersten zwei Stunden.");
     println!("Tal         Weg      lebt   Leute W/H/D/M/S    froh  Ø spät  Taler  Hunger/Kälte/Kampf  müßig  Befehl Anlass erste 2h   Korn Erz+Kohle");
     let mut anlaesse = Vec::new();
+    let mut entscheidungen = Vec::new();
     let laeufe = [Weg::Bauern, Weg::Bergbau, Weg::Handel]
         .map(|weg| {
             std::thread::spawn(move || {
@@ -315,6 +330,22 @@ fn main() {
             let rang = (0..5).map(|i| d.iter().filter(|e| e.rang == i).count().to_string()).collect::<Vec<_>>().join("/");
             let tote = [0, 1, 2].map(|i| d.iter().map(|e| e.tote[i]).sum::<u32>().to_string()).join("/");
             let weg = format!("{weg:?}");
+            let schnitt = |f: fn(&Ergebnis) -> Option<u32>| {
+                let t: Vec<_> = d.iter().filter_map(f).collect();
+                if t.is_empty() {
+                    return "-".to_owned();
+                }
+                format!("{:3.0} ({}/{})", t.iter().map(|&tag| tag as f32 * 18. + (17. - 7.4) * 0.75).sum::<f32>() / t.len() as f32, t.len(), n)
+            };
+            entscheidungen.push(format!(
+                "{:11} {weg:8} {:>12} {:>12} {:9.1} {:9.1} {:9.1}",
+                tal.name,
+                schnitt(|e| e.dorf),
+                schnitt(|e| e.markt),
+                max(|e| e.wahl.ganz.dauer),
+                max(|e| e.wahl.anfang.dauer),
+                max(|e| e.wahl.ohne_erkunden.dauer)
+            ));
             let zahlen = (0..ANZAHL).map(|i| format!("{:8.1}", d.iter().map(|e| e.uhr.zahl[i]).sum::<u32>() as f32 / n as f32)).collect::<String>();
             anlaesse.push(format!("{:11} {weg:8}{zahlen}", tal.name));
             println!(
@@ -333,6 +364,11 @@ fn main() {
                 zahl(|e| e.erz as f32)
             );
         }
+    }
+    println!("\nRang nach Ø Minuten (erreicht), längste Zeit ohne offene Wahl in Minuten (Stichprobe alle 5 s).");
+    println!("Tal         Weg             Dorf  Marktflecken    gesamt  erste 2h  2h ohne Schürfen");
+    for zeile in entscheidungen {
+        println!("{zeile}");
     }
     println!("\nNeue Anlässe je Dorf im Mittel");
     let spalten = ["Bitte", "Markt", "Klatsch", "Dieb", "Schürf.", "Burg", "Weg", "Land", "Gewerk", "Fund", "Angriff", "Betrieb", "Zuzug"];
@@ -355,4 +391,30 @@ fn derselbe_anlass_verkuerzt_die_pause_nicht() {
     assert_eq!(u.zahl[Anlass::Weg as usize], 1);
     assert_eq!(u.pause, 7200.);
     assert_eq!(u.anfang, 7140.);
+}
+
+#[test]
+fn ein_offener_schuerfauftrag_ist_keine_zweite_wahl() {
+    let mut w = Welt::neu(1);
+    // Keep only the survey. No materials, no market, no land for sale within reach.
+    for b in &mut w.bauten {
+        let n = b.lager[Ware::Stamm];
+        b.lager[Ware::Stamm] = 0;
+        w.buch.raus[Ware::Stamm as usize] += n as i64;
+    }
+    w.taler = 0;
+    let mut wahl = wahl::Wahl::neu(&w);
+    wahl.schau(&w);
+    w.zeit += 240.;
+    wahl.schau(&w);
+    assert_eq!(wahl.anfang.dauer, 0.);
+    assert_eq!(wahl.ohne_erkunden.dauer, 240.);
+    for i in 0..w.adern.len() {
+        w.befehl(Befehl::Schuerfen(i as u32)).unwrap();
+    }
+    wahl.schau(&w);
+    w.zeit += 60.;
+    wahl.schau(&w);
+    assert_eq!(wahl.anfang.dauer, 60.);
+    w.bilanz().unwrap();
 }
