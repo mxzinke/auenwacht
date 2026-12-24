@@ -35,8 +35,9 @@ void vertex() {
         p.xz+=wind*t*2.+vec2(sin(9.*t+k),cos(12.*t-k))*.41;
         float a=t*13.+k*8.;
         vec2 q=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)))*uv;
-        p+=rechts*q.x*.17+hoch*q.y*.083;
-        farbe=vec4(.76,.19+.35*k,.019,smoothstep(.51,.6,jahresgang)*(1.-smoothstep(.69,.75,jahresgang)));
+        float fern=smoothstep(2.85,6.45,distance(CAMERA_POSITION_WORLD,p));
+        p+=rechts*q.x*.143+hoch*q.y*.089*(.26+.74*abs(sin(a*1.35)));
+        farbe=vec4(.76,.19+.35*k,.019,fern*smoothstep(.51,.6,jahresgang)*(1.-smoothstep(.69,.75,jahresgang)));
     } else if (art==2) {
         float t=clamp((MODEL_MATRIX[0].x-k*.38)*.86,0.,1.);
         p.y+=t*(.86+k);
@@ -49,8 +50,9 @@ void vertex() {
         p+=richtung*t*(1.+k)+vec3(0.,.14+4.*t*(1.-t)*(.56+k),0.);
         float a=k*45.+t*9.;
         vec2 q=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)))*uv;
-        p+=rechts*q.x*.17+hoch*q.y*.082;
-        farbe=vec4(mix(vec3(.39,.55,.13),vec3(.85,.29,.037),smoothstep(.48,.66,jahresgang)),sin(3.14159*t));
+        float fern=smoothstep(2.85,6.45,distance(CAMERA_POSITION_WORLD,p));
+        p+=rechts*q.x*.143+hoch*q.y*.089*(.26+.74*abs(sin(a*1.35)));
+        farbe=vec4(mix(vec3(.39,.55,.13),vec3(.85,.29,.037),smoothstep(.48,.66,jahresgang)),fern*sin(3.14159*t));
     } else if(art==4){
         vec3 aug=CAMERA_POSITION_WORLD-INV_VIEW_MATRIX[2].xyz*8.;
         p=mod(p+vec3(wind.x*.33,-.08,wind.y*.33)*TIME-aug,19.)+aug-9.5;
@@ -83,7 +85,15 @@ void fragment(){
     ALBEDO=farbe.rgb*mix(vec3(.079,.21,.4),vec3(1.),tageslicht);
     vec2 d=abs(UV-.5);
     float r=length(d);
-    ALPHA=farbe.a*(1.-smoothstep(art==1 || art==3 ? .33 : .04,.5,r));
+    ALPHA=farbe.a*(1.-smoothstep(.04,.5,r));
+    if(art==1 || art==3){
+        float x=clamp((UV.x-.13)*1.15,0.,1.);
+        float ader=abs(UV.y-.5-.077*sin(3.14*x));
+        float blatt=4.*x*(1.-x)*(.41+.05*sin(37.*x));
+        float stiel=.026*(1.-smoothstep(.13,.21,UV.x));
+        ALPHA=farbe.a*(1.-smoothstep(0.,.062,ader-max(blatt,stiel)));
+        ALBEDO*=.61+.39*smoothstep(.013,.052,ader);
+    }
     if(art==7){
         float schicht=texture(windbild,UV*vec2(.75,.27)-wind*TIME*.018).r;
         ALPHA*=smoothstep(.0,.68,seehoehe)*(.17+1.12*schicht);
