@@ -46,7 +46,7 @@ impl V {
         [self.0, self.1, self.2]
     }
 }
-pub const EICHE: V = V(0.33, 0.150, 0.075);
+pub const EICHE: V = V(0.39, 0.178, 0.089);
 pub const KALK: V = V(2.65, 2.1, 1.35);
 pub const ROT: V = V(0.279, 0.084, 0.048);
 // Tarred shingle in the sun: a warm brown.
