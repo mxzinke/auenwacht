@@ -10,6 +10,8 @@ uniform sampler2D streu : repeat_enable,filter_linear_mipmap;
 instance uniform float schnitt = 0.;
 uniform sampler2D reisig : filter_linear_mipmap,repeat_disable;
 global uniform float blickweite;
+// One when the focus lies under trees: then the whole wood in front of it opens.
+global uniform float lichtung;
 varying flat float freistellen;
 // Clear a cone in front of the focus. Widen it only if the lens enters foliage.
 float maske(vec3 v,vec2 uv,vec2 pixel){
@@ -19,8 +21,8 @@ float maske(vec3 v,vec2 uv,vec2 pixel){
     if (freistellen==0.) return 1.;
     vec2 d=(uv-.5)*vec2(1.34,1.);
     float z=-v.z/blickweite;
-    float rand=smoothstep(.011,.046,dot(d,d))*smoothstep(.085,.245,z);
-    float da=max(1.-freistellen,max(rand,smoothstep(.70,.84,z)));
+    float rand=smoothstep(.011,.046,dot(d,d)/(1.+lichtung*3.2))*smoothstep(.085,.245,z);
+    float da=max(1.-freistellen,max(rand,smoothstep(.70+lichtung*.2,.84+lichtung*.13,z)));
     return step(k+.001,da);
 }
 // The mip levels of fine twigs have low mean coverage but carry their own light.
@@ -58,7 +60,7 @@ varying float reif;
 void vertex() {
     vec3 fuss = MODEL_MATRIX[3].xyz;
     float tiefe=dot(CAMERA_POSITION_WORLD-fuss,INV_VIEW_MATRIX[2].xyz);
-    freistellen= blickweite>0. ? 1.-smoothstep(.76,.94,tiefe/blickweite) : 0.;
+    freistellen= blickweite>0. ? 1.-smoothstep(.76+lichtung*.32,.94+lichtung*.4,tiefe/blickweite) : 0.;
     float art = COLOR.a;
     float h = max(0.,VERTEX.y-fuss.y);
     float t = fract(dot(fuss.xz,vec2(.361,.713)));

@@ -20,6 +20,8 @@ pub struct Kamera {
     gezogen: f32,
     pub zieht: bool,
     hebt: f32,
+    /// How far the wood opens before a spot under trees, 0 to 1.
+    lichtung: f32,
     /// Seconds left of the flight into the valley.
     pub flug: f32,
 }
@@ -32,7 +34,7 @@ impl Kamera {
         eltern.add_child(&k);
         k.make_current();
         let b = Blick { x: 0., z: -17., weit: 60., dreh: 0.35, neig: 0.6 };
-        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., flug: 0. }
+        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., lichtung: 0., flug: 0. }
     }
     /// A village begins: from above the valley down to the people.
     pub fn fliege_ein(&mut self) {
@@ -154,6 +156,11 @@ impl Kamera {
         });
         let fehlt = (hoch + 0.9 - ort.y).max(frei.min(self.ist.weit * 1.1)).max(0.);
         self.hebt += (fehlt - self.hebt) * (1. - (-9. * dt).exp());
+        let mitte = [self.ist.x, self.ist.z];
+        let baeume = welt.land.baeume.iter().filter(|b| b.gefaellt.is_none() && regeln::abstand(b.ort, mitte) < 6.).count();
+        let offen = (baeume as f32 / 2.).min(1.) * ((46. - self.ist.weit) / 14.).clamp(0., 1.);
+        self.lichtung += (offen - self.lichtung) * (1. - (-3. * dt).exp());
+        RenderingServer::singleton().global_shader_parameter_set("lichtung", &self.lichtung.to_variant());
         self.stelle(welt);
     }
     fn ort(&self, welt: &Welt) -> Vector3 {
