@@ -6,7 +6,10 @@ use regeln::vorfall::{Sache, Stand};
 use regeln::*;
 
 fn dorf(tage: f32) -> Welt {
-    let mut w = Welt::neu(4);
+    tal(4, tage)
+}
+fn tal(saat: u64, tage: f32) -> Welt {
+    let mut w = Welt::neu(saat);
     let mut s = spieler::Suche::default();
     for k in 0..(tage * TAG / SCHRITT) as usize {
         w.schritt();
@@ -210,32 +213,38 @@ fn niemand_vertreibt_sich_die_zeit_vor_einer_wand() {
 }
 #[test]
 fn am_markt_liegt_die_ware_wo_man_sie_ablegt() {
-    let mut w = dorf(9.);
-    w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
     let mut n = 0;
-    for tag in 0..12 {
-        // The village may finish one of its own meanwhile, and the first one is the one in use.
-        let markt = w.bauten.iter().find(|b| b.art == Art::Marktplatz && b.fertig()).unwrap().id;
-        w.bau_mut(markt).unwrap().lager[Ware::Bier] = 0;
-        let lager = w.bauten.iter().find(|b| b.art == Art::Lager && b.fertig()).unwrap().id;
-        w.bau_mut(lager).unwrap().lager[Ware::Bier] = 24;
-        let mut lag = None;
-        for _ in 0..(TAG / SCHRITT) as usize {
-            w.schritt();
-            let b = w.bau(markt).unwrap();
-            // A stall that goes up in this very moment takes the pile with it.
-            let liegt = w.stapel(b, Ware::Bier);
-            if std::mem::replace(&mut lag, liegt) != liegt {
-                continue;
-            }
-            for m in &w.leute {
-                let Some(Tun::Tu(Haltung::Ablegen, _, Wirkung::Gib(regeln::welt::Stelle::Bau(x), ware, _))) = m.plan.front() else { continue };
-                if *x == markt && *ware == Ware::Bier && m.seit > 0.05 && m.seit < 0.2 {
-                    let (dort, _) = w.stapel(b, *ware).unwrap();
-                    assert!(abstand(m.ort, dort) < 1.9, "Tag {tag}: {ware:?} liegt {:.1} m weit weg", abstand(m.ort, dort));
-                    n += 1;
+    // Over 40 valleys nobody carries beer to the market in every second one: go on until somebody does.
+    for saat in 4..12 {
+        let mut w = tal(saat, 9.);
+        w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+        for tag in 0..12 {
+            // The village may finish one of its own meanwhile, and the first one is the one in use.
+            let markt = w.bauten.iter().find(|b| b.art == Art::Marktplatz && b.fertig()).unwrap().id;
+            w.bau_mut(markt).unwrap().lager[Ware::Bier] = 0;
+            let lager = w.bauten.iter().find(|b| b.art == Art::Lager && b.fertig()).unwrap().id;
+            w.bau_mut(lager).unwrap().lager[Ware::Bier] = 24;
+            let mut lag = None;
+            for _ in 0..(TAG / SCHRITT) as usize {
+                w.schritt();
+                let b = w.bau(markt).unwrap();
+                // A stall that goes up in this very moment takes the pile with it.
+                let liegt = w.stapel(b, Ware::Bier);
+                if std::mem::replace(&mut lag, liegt) != liegt {
+                    continue;
+                }
+                for m in &w.leute {
+                    let Some(Tun::Tu(Haltung::Ablegen, _, Wirkung::Gib(regeln::welt::Stelle::Bau(x), ware, _))) = m.plan.front() else { continue };
+                    if *x == markt && *ware == Ware::Bier && m.seit > 0.05 && m.seit < 0.2 {
+                        let (dort, _) = w.stapel(b, *ware).unwrap();
+                        assert!(abstand(m.ort, dort) < 1.9, "Tag {tag}: {ware:?} liegt {:.1} m weit weg", abstand(m.ort, dort));
+                        n += 1;
+                    }
                 }
             }
+        }
+        if n > 0 {
+            break;
         }
     }
     assert!(n > 0, "niemand bringt etwas");

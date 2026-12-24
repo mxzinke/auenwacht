@@ -640,7 +640,7 @@ fn vom_ersten_stamm_zum_ersten_brot() {
     use wunsch::Rang;
     // A step more or less shifts everything after it. Over 128 seeds every seventh village is a festival late:
     // so each seed owes the early dates, and only most of them the late ones.
-    let (mut voll, mut satt, mut dorf, mut frueh, mut spaet) = (0, 0, 0, 0, 0);
+    let (mut voll, mut satt, mut dorf, mut frueh, mut spaet, mut fisch) = (0, 0, 0, 0, 0, 0);
     for saat in 0..6 {
         let mut w = Welt::neu(saat);
         let start = w.zeit;
@@ -682,9 +682,11 @@ fn vom_ersten_stamm_zum_ersten_brot() {
             }
         }
         let bis = |art, frist: f64| zeiten.iter().any(|&(a, t)| a == art && t <= frist);
-        for (art, frist) in [(Saege, 12.), (Uferhaus, 28.), (Fischer, 45.), (Wohnhaus, 50.), (Bauernhof, 92.), (Acker, 102.)] {
+        for (art, frist) in [(Saege, 12.), (Uferhaus, 28.), (Fischer, 60.), (Wohnhaus, 50.), (Bauernhof, 92.), (Acker, 102.)] {
             assert!(bis(art, frist), "Saat {saat}: {art:?} fehlt nach {frist} min: {zeiten:?}");
         }
+        // One in eighty is late, by twelve minutes.
+        fisch += !bis(Fischer, 45.) as u32;
         // Over 160 seeds each of these is late in three to four of a hundred.
         spaet += [(Steinbruch, 140.), (Weg, 155.), (Muehle, 170.)].iter().any(|&(art, frist)| !bis(art, frist)) as u32;
         assert!(saatzeit.is_some_and(|tag| tag < 6), "Saat {saat}: erst an {saatzeit:?} gesät");
@@ -695,6 +697,7 @@ fn vom_ersten_stamm_zum_ersten_brot() {
         w.bilanz().unwrap();
     }
     assert!(voll >= 5, "volle Felder nur in {voll} von 6");
+    assert!(fisch <= 1, "Fischer in {fisch} von 6 zu spät");
     assert!(spaet <= 1, "Steinbruch, Weg oder Mühle in {spaet} von 6 zu spät");
     assert!(satt >= 5, "Brot nur in {satt} von 6");
     // Big families can fill a village by the first feasts, but one in a hundred does.
