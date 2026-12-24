@@ -14,7 +14,7 @@ void fragment() {
         float r=length(UV+vec2(4.,0.));
         c*=mix(1.-.33*smoothstep(.57,.98,sin(r*156.)),.24,smoothstep(.276,.31,r));
     } else {
-        c*=texture(borke,UV).rgb*vec3(1.62,2.1,2.75);
+        c*=texture(borke,UV).rgb*vec3(1.38,1.94,2.45);
     }
     NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
     float oben=(INV_VIEW_MATRIX * vec4(NORMAL,0.)).y;
