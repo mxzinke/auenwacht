@@ -189,6 +189,16 @@ impl Aufbauten {
         let mut feuer: Vec<_> = bau.rauch.iter().map(|p| haeuser.schornstein(&mut k, *p)).collect();
         if brennt {
             feuer.push(flammen(&self.flamme, &mut k));
+            if let Some(mut s) = crate::formen::lade::<AudioStreamMp3>("res://klang/bonfire.mp3") {
+                s.set_loop(true);
+                let mut t = AudioStreamPlayer3D::new_alloc();
+                t.set_bus("Klang");
+                t.set_stream(&s);
+                t.set_unit_size(4.);
+                t.set_max_distance(45.);
+                t.set_autoplay(true);
+                k.add_child(&t);
+            }
         }
         self.wurzel.add_child(&k);
         Stueck { knoten: k, teile, raeder, lampen, feuer, brennt, steht: if sofort { 1. } else { 0. }, ziel: 0., zeit: s.zeit, licht: -1. }

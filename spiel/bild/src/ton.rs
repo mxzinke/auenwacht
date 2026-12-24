@@ -38,6 +38,8 @@ pub struct Ton {
     los: u32,
     naechster_ruf: f32,
     stunde: i32,
+    hofklang: f32,
+    raeuber: usize,
 }
 const BETTEN: [&str; 9] = ["wind", "gale", "leaves", "dawn", "birds", "crickets", "rain", "lake", "murmur"];
 fn db(x: f32) -> f32 {
@@ -95,7 +97,7 @@ impl Ton {
                 Some((n, k, 0.))
             })
             .collect();
-        Self { buch, dateien, stimmen, knoepfe, knopf_rest: 0., betten, musik, stueck: "", musikpause: 6., laut: 0.8, musik_laut: 0.5, los: 7, naechster_ruf: 5., stunde: -1 }
+        Self { buch, dateien, stimmen, knoepfe, knopf_rest: 0., betten, musik, stueck: "", musikpause: 6., laut: 0.8, musik_laut: 0.5, los: 7, naechster_ruf: 5., stunde: -1, hofklang: 1., raeuber: 0 }
     }
     fn zufall(&mut self) -> f32 {
         self.los = self.los.wrapping_mul(1664525).wrapping_add(1013904223);
@@ -132,6 +134,45 @@ impl Ton {
         k.knoten.set_volume_db(db(laut));
         k.knoten.set_pitch_scale(0.95 + 0.1 * z);
         k.knoten.play_ex().from_position(von).done();
+    }
+    /// What a workplace sounds like while somebody is at it.
+    fn hoefe(&mut self, welt: &Welt, mitte: regeln::Ort, h: f32, dt: f32) {
+        self.hofklang -= dt;
+        if self.hofklang > 0. {
+            return;
+        }
+        self.hofklang = 0.7 + 1.3 * self.zufall();
+        let mut quellen: Vec<(&str, regeln::Ort, f32)> = vec![];
+        for b in welt.bauten.iter().filter(|b| b.fertig() && regeln::abstand(b.ort, mitte) < 42.) {
+            let laeuft = b.ruhe < 8.;
+            let was: &[(&str, f32)] = match b.art {
+                Art::Muehle if laeuft => &[("grind", 0.35), ("creak", 0.3)],
+                Art::Schmiede if laeuft => &[("bellows", 0.4), ("quench", 0.25)],
+                Art::Backstube if laeuft => &[("dough", 0.3), ("oven", 0.35)],
+                Art::Braukeller if laeuft => &[("mash", 0.35), ("roll", 0.25)],
+                Art::Saege if laeuft => &[("frameSaw", 0.4)],
+                Art::Steinbruch if laeuft => &[("stoneCut", 0.5)],
+                Art::Stollen if laeuft => &[("ore", 0.35)],
+                Art::Weide => &[("sheep", 0.3), ("flockBell", 0.25)],
+                Art::Ochsenstall => &[("cow", 0.25)],
+                Art::Taverne if (17. ..23.2).contains(&h) => &[("taproom", 0.5), ("mugs", 0.45), ("babble", 0.4)],
+                _ => continue,
+            };
+            let k = (self.zufall() * was.len() as f32) as usize % was.len();
+            quellen.push((was[k].0, b.ort, was[k].1));
+        }
+        for m in welt.leute.iter().filter(|m| m.fuhre == regeln::leute::Fuhre::Ochse && m.tempo > 0. && regeln::abstand(m.ort, mitte) < 30.) {
+            quellen.push(("hoof", m.ort, 0.3));
+        }
+        if quellen.is_empty() {
+            return;
+        }
+        let (was, ort, laut) = quellen[(self.zufall() * quellen.len() as f32) as usize % quellen.len()];
+        // The animals sleep at night.
+        if (h < 5.5 || h > 21.) && matches!(was, "sheep" | "flockBell" | "cow") {
+            return;
+        }
+        self.bei(was, Vector3::new(ort[0], welt.land.y(ort) + 1.5, ort[1]), laut);
     }
     pub fn zeige(&mut self, welt: &Welt, wetter: landschaft::Wetter, kamera: &Kamera, schlaege: &[Schlag], tempo: f32, dt: f32) {
         for s in &mut self.stimmen {
@@ -243,15 +284,29 @@ impl Ton {
             };
             self.bei(ruf, ort, 0.35);
         }
+        self.hoefe(welt, [b.x, b.z], h, dt * still);
         // The bell of the castle at noon and in the evening.
         if h as i32 != self.stunde {
             self.stunde = h as i32;
+            // The market is opened and closed by its own bell.
+            if let Some(m) = welt.bauten.iter().find(|m| m.art == Art::Marktplatz && m.fertig() && welt.markttag() && matches!(self.stunde, 8 | 17)) {
+                let o = m.welt([7.8, -7.6]);
+                self.bei("bell", Vector3::new(o[0], 3., o[1]), 0.7);
+            }
             if self.stunde == 12 || self.stunde == 18 {
                 if let Some(b) = welt.bauten.iter().find(|b| b.art == Art::Burg) {
                     self.bei("bellSmall", Vector3::new(b.ort[0], 14., b.ort[1]), 0.8);
                 }
             }
         }
+        // Robbers in the valley: the horn from the tower.
+        let r = welt.leute.iter().filter(|m| matches!(m.rolle, regeln::leute::Rolle::Raeuber(_)) && m.tot.is_none() && regeln::abstand(m.ort, regeln::hof::PLATZ) < 70.).count();
+        if r > 0 && self.raeuber == 0 {
+            if let Some(t) = welt.bauten.iter().find(|b| b.art == Art::Wachturm && b.fertig()) {
+                self.bei("horn", Vector3::new(t.ort[0], 9., t.ort[1]), 1.);
+            }
+        }
+        self.raeuber = r;
         // Music comes and goes; between the pieces belongs the valley.
         let kampf = !welt.banden.is_empty() && welt.leute.iter().any(|m| m.gegner.is_some());
         let soll = if kampf {
