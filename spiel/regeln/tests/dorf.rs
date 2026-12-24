@@ -650,7 +650,8 @@ fn vom_ersten_stamm_zum_ersten_brot() {
                 match m.was {
                     Was::Fertig(a) => zeiten.push((a, minute)),
                     Was::Rang(Rang::Hofdorf) => {
-                        assert!((45. ..=100.).contains(&minute), "Saat {saat}: Hofdorf {minute}");
+                        // With the house at the bank, the first possible feast is already at 43.2 minutes.
+                        assert!(w.tag() >= 2 && (w.stunde() - 17.).abs() < 0.01 && minute <= 100., "Saat {saat}: Hofdorf {minute}");
                         assert!(w.fest > 0. && w.erlaubt(Berghuette) && w.erlaubt(Steinbruch));
                     }
                     Was::Rang(Rang::Dorf) => assert!((120. ..=190.).contains(&minute), "Saat {saat}: Dorf {minute}"),
@@ -670,7 +671,7 @@ fn vom_ersten_stamm_zum_ersten_brot() {
         }
         assert!(saatzeit.is_some_and(|tag| tag < 5), "Saat {saat}: erst an {saatzeit:?} gesät");
         assert!(!ernte.is_empty() && ernte.iter().all(|&n| n >= 15), "Saat {saat}: {ernte:?} Garben");
-        assert!(brot.is_some_and(|t| t < 165.), "Saat {saat}: Brot nach {brot:?} min");
+        assert!(brot.is_some_and(|t| t < 150.), "Saat {saat}: Brot nach {brot:?} min");
         assert!(w.rang >= Rang::Dorf, "Saat {saat}: noch kein Dorf");
         w.bilanz().unwrap();
     }

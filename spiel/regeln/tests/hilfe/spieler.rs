@@ -12,8 +12,8 @@ pub struct Suche {
 /// A player without much cleverness, to see whether the numbers hold.
 fn spiele(w: &mut Welt, suche: &mut Suche) {
     let offen = w.bauten.iter().filter(|b| !b.fertig()).count();
-    // Looks for a place once a minute; that takes long.
-    if offen >= 2 || (w.zeit / 20.).round() as u64 % 3 != 0 {
+    // Looks for a place once every half minute; that takes long.
+    if offen >= 2 || (w.zeit / 10.).round() as u64 % 3 != 0 {
         return;
     }
     let zahl = |a: Art| w.bauten.iter().filter(|b| b.art == a).count();
@@ -111,6 +111,16 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         }
         let von = if art.anbau() { w.bauten.iter().find(|b| art.plan().an.contains(&b.art)).map(|b| b.ort) } else { Some([0., -6.]) };
         let Some(mut mitte) = von else { continue };
+        if art == Wohnhaus && !w.bauten.iter().any(|b| b.art == Fischer) {
+            if let Some(b) = w.bauten.iter().find(|b| b.art == Uferhaus) {
+                mitte = b.tuer();
+            }
+        }
+        if art == Muehle {
+            if let Some(b) = w.bauten.iter().find(|b| b.art == Acker) {
+                mitte = b.ausgabe(Ware::Korn).unwrap().0;
+            }
+        }
         if art == Berghuette {
             mitte = land::TAELER[w.land.tal as usize].klippen[0];
         }
@@ -131,7 +141,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     } else {
         spiele(w, suche);
     }
-    if w.burg_naechstes().is_some_and(|a| a.plan().preis.iter().all(|&(x, n)| w.bestand(x) >= n as u32 / 2)) {
+    if w.bauten.iter().any(|b| b.art == Art::Backstube && b.fertig()) && w.burg_naechstes().is_some_and(|a| a.plan().preis.iter().all(|&(x, n)| w.bestand(x) >= n as u32 / 2)) {
         let _ = w.befehl(Befehl::Burg);
     }
     if w.vorfall_offen().is_some() {
