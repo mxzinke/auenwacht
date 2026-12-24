@@ -971,7 +971,7 @@ impl Tafel {
                     Was::Schleicher => welt.leute.iter().find(|x| welt.ist_dieb(x)).map_or(Wunsch::Hin(m.ort), |x| Wunsch::Wahl(Wahl::Mensch(x.id))),
                     Was::Vorfall(s, _) => welt.vorfall_offen().filter(|v| v.was == *s).map_or(Wunsch::Hin(m.ort), |v| Wunsch::Wahl(Wahl::Mensch(v.mensch))),
                     Was::Bitte(_) => Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)),
-                    Was::Neu(a) => welt.meister_wartet().filter(|x| x.art == *a).map_or(Wunsch::Hin(m.ort), |x| Wunsch::Wahl(Wahl::Mensch(x.mensch))),
+                    Was::Neu(a) => welt.meister_wartet().find(|x| x.art == *a).map_or(Wunsch::Hin(m.ort), |x| Wunsch::Wahl(Wahl::Mensch(x.mensch))),
                     Was::Fertig(a) => {
                         welt.bauten.iter().find(|b| b.art == *a && regeln::abstand(b.tuer(), m.ort) < 1.).map_or(Wunsch::Hin(m.ort), |b| Wunsch::Wahl(Wahl::Bau(b.id)))
                     }
@@ -1501,7 +1501,7 @@ impl Werk {
                 return Some(t);
             }
         }
-        if let Some(x) = welt.meister_wartet().filter(|x| x.mensch == id) {
+        if let Some(x) = welt.meister_wartet().find(|x| x.mensch == id) {
             let mut r = self.rahmen("sprechblase", 11.);
             let mut s = self.stapel(8);
             s.add_child(&self.satz(texte::meister(x.art), 17, 262.));
@@ -2091,7 +2091,7 @@ fn klatschstempel(welt: &Welt, h: &mut impl std::hash::Hasher) {
     if let Some(v) = &welt.vorfall {
         (v.id, v.stand as u8, v.punkte, (0..3).map(|k| welt.wahl_moeglich(k)).collect::<Vec<_>>()).hash(h);
     }
-    welt.meister_wartet().map(|x| (x.mensch, x.art as u8)).hash(h);
+    welt.meister_wartet().for_each(|x| (x.mensch, x.art as u8).hash(h));
     let Some(g) = welt.gehoertes() else { return };
     (g.mensch, g.tag, welt.runde_moeglich()).hash(h);
     match g.was {

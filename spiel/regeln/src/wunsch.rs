@@ -205,28 +205,34 @@ impl Welt {
         self.geschichte.gewerk_seit = self.zeit;
         let ort = self.bauten[0].tuer();
         let art = REIHE[self.offen];
-        self.meister = self.meister_fuer(art);
+        let neu = self.meister_fuer(art);
+        self.meister.extend(neu);
         self.melde(Was::Neu(art), ort);
     }
     pub(crate) fn meister_fuer(&self, art: Art) -> Option<Meister> {
         self.dorf()
             .filter(|m| m.tauglich() && !m.krank && !self.ist_wache(m) && !self.bitten.iter().any(|b| b.mensch == m.id && b.stand == Stand::Offen))
+            .filter(|m| !self.meister.iter().any(|x| x.mensch == m.id))
             .filter(|m| self.vorfall.as_ref().is_none_or(|v| v.mensch != m.id && v.zweiter != Some(m.id)))
             // Those without a trade have the better reason.
             .min_by_key(|m| (m.arbeit.is_some(), m.fest, m.id.wrapping_mul(2654435761) ^ self.offen as u32 * 7919))
             .map(|m| Meister { mensch: m.id, art, bis: self.zeit + 0.6 * TAG as f64 })
     }
-    /// The one at the gate, as long as nobody has begun to build.
-    pub fn meister_wartet(&self) -> Option<&Meister> {
-        self.meister.as_ref().filter(|x| self.zeit < x.bis && !self.bauten.iter().any(|b| b.art == x.art) && self.wer(x.mensch).is_some_and(|m| m.tauglich()))
+    /// Those at the gate, as long as nobody has begun to build for them.
+    pub fn meister_wartet(&self) -> impl Iterator<Item = &Meister> {
+        self.meister.iter().filter(|x| self.fragt_noch(x) && self.wer(x.mensch).is_some_and(|m| m.tauglich()))
+    }
+    fn fragt_noch(&self, x: &Meister) -> bool {
+        self.zeit < x.bis && !self.bauten.iter().any(|b| b.art == x.art)
     }
     pub(crate) fn meister_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
-        if !(6.5..19.).contains(&self.stunde()) || self.meister_wartet().is_none_or(|x| x.mensch != m.id) || m.traegt.is_some() || m.krank {
+        if !(6.5..19.).contains(&self.stunde()) || m.traegt.is_some() || m.krank {
             return false;
         }
+        let Some(k) = self.meister.iter().filter(|x| self.fragt_noch(x)).position(|x| x.mensch == m.id) else { return false };
         let b = &self.bauten[0];
         let l = b.art.plan().mass[1] / 2.;
-        let ort = b.welt([3.6, l + 2.6]);
+        let ort = b.welt([3.6 + 1.5 * k as f32, l + 2.6]);
         if abstand(m.ort, ort) > 0.6 {
             p.push_back(Tun::Geh(ort));
         }
@@ -235,13 +241,15 @@ impl Welt {
         true
     }
     /// The house stands: whoever asked for it takes the first place in it.
-    pub(crate) fn meister_einsetzen(&mut self, id: u32, art: Art) {
-        let Some(x) = self.meister.take_if(|x| x.art == art) else { return };
+    pub(crate) fn meister_einsetzen(&mut self, baut: &mut Mensch, id: u32, art: Art) {
+        let Some(k) = self.meister.iter().position(|x| x.art == art) else { return };
+        let x = self.meister.remove(k);
         if art.plan().haende == 0 || self.haende(id) >= art.plan().haende as usize {
             return;
         }
-        // Who builds right now is out of the list; the usual round fills the place then.
-        if let Some(m) = self.leute.iter_mut().find(|m| m.id == x.mensch && m.tauglich() && !m.fest) {
+        // Whoever drives the last nail is out of the list right now.
+        let wer = if baut.id == x.mensch { Some(baut) } else { self.leute.iter_mut().find(|m| m.id == x.mensch) };
+        if let Some(m) = wer.filter(|m| m.tauglich() && !m.fest) {
             m.arbeit = Some(id);
         }
     }

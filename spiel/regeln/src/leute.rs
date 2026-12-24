@@ -568,7 +568,7 @@ impl Welt {
                 }
                 if fertig {
                     self.melde(crate::welt::Was::Fertig(art), tuer);
-                    self.meister_einsetzen(id, art);
+                    self.meister_einsetzen(m, id, art);
                     self.hof_geaendert();
                     self.stuempfe_weg();
                     if art.burgteil() {

@@ -1359,7 +1359,7 @@ impl Spiel {
         let abend = self.welt.stunde() > 18.;
         let gezeigt = self.welt.gezeigt();
         for m in &self.welt.leute {
-            let meister = self.welt.meister_wartet().filter(|x| x.mensch == m.id);
+            let meister = self.welt.meister_wartet().find(|x| x.mensch == m.id);
             let gewerk = meister.map(|x| tafel::schluessel(x.art.name()));
             let zeichen = if let Some(g) = &gewerk {
                 ("bau", g.as_str(), 46.)
@@ -1441,7 +1441,7 @@ impl Spiel {
                     .vorfall
                     .as_ref()
                     .and_then(|v| if l[0] == "zweiter" { v.zweiter } else { Some(v.mensch) })
-                    .or(self.welt.meister_wartet().map(|x| x.mensch))
+                    .or(self.welt.meister_wartet().next().map(|x| x.mensch))
                     .and_then(|id| self.welt.wer(id));
                 godot_print!("SPUR Erzähler {:?}", wer.map(|m| (&m.name, m.ort, m.haltung, m.drin)));
                 if let Some(m) = wer {

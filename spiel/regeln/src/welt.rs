@@ -202,7 +202,7 @@ pub struct Welt {
     pub geschichte: Geschichte,
     /// Who asks for the newest trade at the gate, and will work there.
     #[serde(default)]
-    pub meister: Option<crate::wunsch::Meister>,
+    pub meister: Vec<crate::wunsch::Meister>,
     /// The site the player wants first.
     pub zuerst: Option<u32>,
     pub(crate) naechste: u32,
@@ -406,7 +406,7 @@ impl Welt {
             buch: Buch::default(),
             gefuehrt: true,
             geschichte: Geschichte::default(),
-            meister: None,
+            meister: vec![],
             zuerst: None,
             naechste: 0,
             karte: Karte::default(),
@@ -429,7 +429,7 @@ impl Welt {
             let haus = w.bauten.get(k + 2).filter(|b| b.art == Wohnhaus).map(|b| b.id);
             w.familie(n, haus, None);
         }
-        w.meister = w.meister_fuer(crate::wunsch::REIHE[1]);
+        w.meister = w.meister_fuer(crate::wunsch::REIHE[1]).into_iter().collect();
         let start = [(Stamm, 20), (Brennholz, 14), (Bretter, 12), (Fisch, 6), (Kohl, 34)];
         for (ware, n) in start {
             w.bau_mut(lager).unwrap().lager[ware] = n;
