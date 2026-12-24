@@ -96,9 +96,14 @@ pub fn steinton(w: &mut Werk) -> V {
     c * w.los.zw(0.86, 1.08)
 }
 
-/// Single stones that stand out of a round wall between two heights. None within the angle `offen` around the front.
+/// Single stones that stand out of a round wall between two heights.
+pub fn buckel(w: &mut Werk, f: f32, m: V, r: impl Fn(f32) -> f32, von: f32, bis: f32, zahl: usize) {
+    buckel_offen(w, f, m, r, von, bis, zahl, 0.);
+}
+
+/// The same with none of them within the angle `offen` around the front.
 #[allow(clippy::too_many_arguments)]
-pub fn buckel(w: &mut Werk, f: f32, m: V, r: impl Fn(f32) -> f32, von: f32, bis: f32, zahl: usize, offen: f32) {
+pub fn buckel_offen(w: &mut Werk, f: f32, m: V, r: impl Fn(f32) -> f32, von: f32, bis: f32, zahl: usize, offen: f32) {
     if !w.nah {
         return;
     }
@@ -474,7 +479,7 @@ impl Turm {
         let innen = if w.nah { 0. } else { 0.012 };
         let profil: Vec<_> = hoehen.iter().map(|&y| (self.radius(y) - innen, y)).collect();
         schaft(w, (0.09, 0.36), Bruchstein, SAND, &profil, n);
-        buckel(w, 0.37, o, |y| self.radius(y), 0.9, h - 0.5, (h * self.r * 1.25) as usize, 0.);
+        buckel(w, 0.37, o, |y| self.radius(y), 0.9, h - 0.5, (h * self.r * 1.25) as usize);
         let r = self.radius(h);
         let (traufe, weit) = self.traufe();
         match self.kopf {

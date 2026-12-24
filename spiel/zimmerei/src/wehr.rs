@@ -247,7 +247,7 @@ fn tor(w: &mut Werk, bau: &mut Bau) {
             let hoehen = if w.nah { vec![-0.8, 0.12, 0.4, 0.8, 2.6, 4.4, h] } else { vec![-0.8, 0.8, h] };
             let profil: Vec<_> = hoehen.iter().map(|&y| (r(y), y)).collect();
             turm::schaft(w, (0.1, 0.36), Bruchstein, SAND, &profil, n);
-            turm::buckel(w, 0.37, X * 0., r, 0.6, 5.6, 15, 0.);
+            turm::buckel(w, 0.37, X * 0., r, 0.6, 5.6, 15);
             w.kranz(0.39, Erde, WERKSTEIN, X * 0., &[(r(h) - 0.02, h - 0.34), (r(h) + 0.1, h - 0.26), (r(h) + 0.13, h - 0.06), (r(h) - 0.1, h)], n);
             w.kranz(0.505, Balken, EICHE, X * 0., &[(r(h) + 0.05, h - 0.05), (r(h) + 0.05, h)], n);
             for y in [2., 4.75] {

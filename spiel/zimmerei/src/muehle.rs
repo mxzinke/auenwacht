@@ -18,10 +18,10 @@ pub fn muehle(w: &mut Werk, bau: &mut Bau) {
     let n = if w.nah { 32 } else { 12 };
     let profil = |h: &[f32]| h.iter().map(|&y| (wand(y), y)).collect::<Vec<_>>();
     turm::schaft(w, (0.09, 0.2), Bruchstein, SAND, &profil(if w.nah { &[-0.8, 0.12, 0.55, 1.1, 2.6, 4.1] } else { &[-0.8, 1.1, 4.1] }), n);
-    turm::buckel(w, 0.21, o, wand, 0.4, 3.3, 34, 0.45);
+    turm::buckel_offen(w, 0.21, o, wand, 0.4, 3.3, 34, 0.45);
     turm::schaft(w, (0.42, 0.42), Putz, HONIG, &profil(&[4.05, 5.3, KAPPE]), n);
     // Where the plaster has come off, the wall shows.
-    turm::buckel(w, 0.43, o, wand, 4.7, 6.2, 9, 0.3);
+    turm::buckel_offen(w, 0.43, o, wand, 4.7, 6.2, 9, 0.3);
     // The door stands in a straight doorcase.
     w.block(0.2, Bruchstein, SAND, V(0., 1.06, 2.8), V(2.12, 3.72, 0.7));
     w.balken(0.22, Erde, WERKSTEIN, V(0., 3.04, 2.6), V(0., 2.93, 3.3), 0.13, 2.3);

@@ -171,7 +171,7 @@ fn ring(w: &mut Werk, stufe: u8) {
     profil.push((aussen, h));
     mauer(w, (0.08, 0.15), Bruchstein, SAND, &profil, n);
     mauer(w, (0.15, 0.15), Bruchstein, SAND * 0.95, &[(innen, h), (innen, -0.3)], n);
-    turm::buckel(w, 0.152, X * 0., |y| if y < 0.6 { aussen + 0.05 } else { aussen }, 0.2, h - 0.3, (h * 44.) as usize, OFFEN + 0.03);
+    turm::buckel_offen(w, 0.152, X * 0., |y| if y < 0.6 { aussen + 0.05 } else { aussen }, 0.2, h - 0.3, (h * 44.) as usize, OFFEN + 0.03);
     // The ends beside the gate.
     for s in [-1., 1.] {
         let d = radial(s * OFFEN);
