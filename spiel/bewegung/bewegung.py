@@ -7,7 +7,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from alltag import ball
-from arbeit import ARBEIT, anbau, kniefuss
+from arbeit import ARBEIT, HAMMER, anbau, kniefuss
 from bau import DACH, LEITER, knien, schuh
 from dieb import DIEB, FLUG, beute
 from folgen import AUCH_KIND, EINMAL, KAMPF, NEU, Folge
@@ -97,6 +97,7 @@ def anschluss(f, name):
         "schoepfen": 0.53,
         "fang": -0.864,
         "scheren": -0.89,
+        "pflastern": HAMMER,
     }.get(name, winkel)
     drehung = rx(winkel) @ basis.T
     if name == "essen":
@@ -135,6 +136,8 @@ def anschluss(f, name):
         clip.update(teil("eimer", "ladung"))
     if name == "scheren":
         clip.update(zusatz=teil("scherenblatt", "eimer_r"), dritter=teil("vlies", "ladung"))
+    if name == "pflastern":
+        clip.update(zusatz=teil("pflasterstein", "ladung"))
     if name == "saegen":
         clip.update(zusatz=teil("saegestamm", f.namen[0], [0, 0.866, 0.68]))
     if name in TEILE:
@@ -432,7 +435,7 @@ class Pose:
             if name in LEITER:
                 ziel, r = schuh(name, u, s, f)
                 pol = np.array([s * 1.12, -0.16, 1.0])
-            if name == "scheren":
+            if name in ("scheren", "pflastern"):
                 ziel, r, pol = kniefuss(f, b, self.p[b])
             if name in DACH:
                 ziel, r, pol = knien(f, b, self.p[b])

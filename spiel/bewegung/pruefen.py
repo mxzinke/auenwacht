@@ -283,6 +283,12 @@ def pruefen(pfad, infos, figuren, griff=None):
                 assert laenge(ort + 0.094 * rot[:, :, 1] - p[:, 34]).max() < 0.002
                 for i in [22, 26]:
                     assert np.ptp(p[:, i, 1]) < 0.001 and p[0, i, 1] < 0.084
+            if tat == "pflastern":
+                kopf = ort + (rot @ [0, 0.31, 0.093])
+                for zeitpunkt in c["treffer"]:
+                    k = np.searchsorted(t, zeitpunkt)
+                    assert abs(kopf[k, 1] - p[k, 38, 1]) < 0.07 and laenge(kopf[k, [0, 2]] - p[k, 38, [0, 2]]) < 0.06
+                assert kopf[:, 1].min() > 0.0
             if tat == "wache_stehen":
                 assert np.max(np.abs(ort[:, 1] - 0.63 * rot[:, 1, 1])) < 0.001
             if tat == "musizieren":

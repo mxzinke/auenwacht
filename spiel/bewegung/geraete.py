@@ -434,6 +434,7 @@ ZUSATZ = {
     "schere": "+Y Schneide, Gelenk bei +94 mm",
     "scherenblatt": "+Y bewegliche Schneide",
     "vlies": "Wolle in der Hand",
+    "pflasterstein": "Mitte der Oberseite, +Y oben",
     "kinderkrug": "+X kleines Gefäß, +Y Öffnung",
     "tragbrett": "+Z längs, Oberseite am Griff",
     "tragbretter": "+Z längs, zwei Bretter unter dem Griff",
@@ -824,6 +825,8 @@ def ausruestung(w):
     elif name == "vlies":
         for i in range(11):
             w.rund([0.072 * sin(i * 1.52), 0.048 * cos(i * 2.7), 0.051 * cos(i * 1.13)], [0.068, 0.05, 0.05], (222, 214, 184) if i % 2 else (232, 225, 198), 9, "vlies", beule=0.17)
+    elif name == "pflasterstein":
+        w.kissen(-0.036 * Y, [0.35, 0.074, 0.29], (206, 178, 136), "stein", 6, 5.0, beule=0.1)
     elif name == "kinderkrug":
         kern = Werk(None, "krug")
         ausruestung(kern)
