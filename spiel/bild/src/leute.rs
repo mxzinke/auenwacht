@@ -45,6 +45,13 @@ struct Griff {
 struct Buch {
     clips: HashMap<String, Clip>,
 }
+struct Ablegen {
+    ding: Gd<MeshInstance3D>,
+    start: Transform3D,
+    guertel: bool,
+    zeit: f32,
+}
+
 struct Figur {
     knoten: Gd<Node3D>,
     spieler: Gd<AnimationPlayer>,
@@ -53,7 +60,11 @@ struct Figur {
     ding: Gd<MeshInstance3D>,
     hand2: Gd<BoneAttachment3D>,
     ding2: Gd<MeshInstance3D>,
-    ablegen: Option<(Gd<MeshInstance3D>, Transform3D)>,
+    ablegen: Vec<Ablegen>,
+    nebenzeit: f32,
+    kerbe: Option<Gd<Decal>>,
+    tanz: Vector3,
+    dreh: f32,
     wechselzeit: f32,
     blende: f32,
     dritte: Option<(Gd<BoneAttachment3D>, Gd<MeshInstance3D>)>,
@@ -378,7 +389,11 @@ impl Leute {
             ding,
             hand2,
             ding2,
-            ablegen: None,
+            ablegen: vec![],
+            nebenzeit: 1.,
+            kerbe: None,
+            tanz: Vector3::ZERO,
+            dreh: 0.,
             wechselzeit: 1.,
             blende: 0.,
             dritte: None,
@@ -457,6 +472,7 @@ impl Leute {
                 handel.insert(k.id, zeit);
             }
         }
+        let paare = tanzpaare(welt);
         let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
         for m in &welt.leute {
             let tracht = match m.rolle {
@@ -530,6 +546,19 @@ impl Leute {
             }
             let d = (f.blick[1] - f.blick[0] + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
             let mut blick = f.blick[0] + d * anteil;
+            let paarplatz = paare.get(&m.id);
+            if paarplatz.is_some() || f.tanz != Vector3::ZERO || f.dreh != 0. {
+                let (versatz, winkel) = paarplatz.map_or((Vector3::ZERO, 0.), |t| (t.ort, t.blick - blick));
+                let schritt = dt * tempo;
+                f.tanz = f.tanz.move_toward(versatz, schritt * 0.37);
+                let bogen = |a: f32| (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+                f.dreh = bogen(f.dreh + bogen(winkel - f.dreh).clamp(-5.3 * schritt, 5.3 * schritt));
+                if f.dreh.abs() < 0.0001 {
+                    f.dreh = 0.;
+                }
+                p += f.tanz;
+                blick += f.dreh;
+            }
             let oben = if Welt::oben(m) { klettern(f, m, welt, haeuser, dt * tempo) } else { Oben::Nein };
             if let (Some(g), true) = (&f.dach, oben != Oben::Nein) {
                 (p, blick) = (g.ort, g.blick);
@@ -562,6 +591,9 @@ impl Leute {
             };
             let paar = m.gefasst || m.hand.and_then(|k| welt.wer(k)).is_some_and(|k| k.gefasst);
             let (mut clip, mut haelt) = bewegung(m, art, &self.buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank);
+            if let Some(t) = paarplatz {
+                clip = format!("{art}_{}", t.clip);
+            }
             // The plan releases the goods one tick before the next action.
             if m.haltung == Haltung::Ablegen && m.traegt.is_none() && f.clip.contains("_ablegen_") {
                 clip.clone_from(&f.clip);
@@ -570,6 +602,21 @@ impl Leute {
             let clip_neu = clip != f.clip;
             let c = self.buch.clips.get(&clip).unwrap_or(&leer);
             if clip_neu {
+                let alt = self.buch.clips.get(&f.clip).unwrap_or(&leer);
+                if alt.zusatz.as_ref().map(|z| &z.geraet) != c.zusatz.as_ref().map(|z| &z.geraet)
+                    || alt.dritter.as_ref().map(|z| &z.geraet) != c.dritter.as_ref().map(|z| &z.geraet)
+                {
+                    if let Some(z) = &alt.zusatz {
+                        verstauen(&mut f.knoten, &mut f.ablegen, &f.ding2, am_gurt(&z.geraet));
+                    }
+                    if let Some((_, d)) = &f.dritte {
+                        verstauen(&mut f.knoten, &mut f.ablegen, d, false);
+                    }
+                    f.nebenzeit = if f.clip.is_empty() { 1. } else { 0. };
+                }
+                if let Some(mut k) = f.kerbe.take() {
+                    k.queue_free();
+                }
                 if let Some(c) = self.buch.clips.get(&clip) {
                     if let Some(mut a) = f.spieler.get_animation(&clip) {
                         a.set_loop_mode(if c.schleife { LoopMode::LINEAR } else { LoopMode::NONE });
@@ -577,7 +624,13 @@ impl Leute {
                         f.spieler.play_ex().name(&clip).custom_blend(weich).done();
                         f.seit = 0.;
                         if c.schleife && c.tempo <= 0. {
-                            f.seit = (m.id * 37 % 100) as f32 / 100. * c.dauer * 0.3;
+                            f.seit = if let Some(t) = paarplatz {
+                                t.seit % c.dauer
+                            } else if m.haltung == Haltung::Faellen {
+                                0.
+                            } else {
+                                (m.id * 37 % 100) as f32 / 100. * c.dauer * 0.3
+                            };
                             f.spieler.seek(f.seit as f64);
                         }
                     }
@@ -609,7 +662,7 @@ impl Leute {
             // The feet keep pace with the ground.
             let lauf = if let Some(&zeit) = handel.get(&m.id) {
                 if zeit >= c.dauer - 0.01 { 0. } else { 1. }
-            } else if matches!(m.haltung, Haltung::Umarmen | Haltung::Verbeugen | Haltung::Aufschrecken | Haltung::Staunen) || oben != Oben::Nein {
+            } else if paarplatz.is_some() || matches!(m.haltung, Haltung::Umarmen | Haltung::Verbeugen | Haltung::Aufschrecken | Haltung::Staunen) || oben != Oben::Nein {
                 1.
             } else if matches!(m.haltung, Haltung::Heben | Haltung::Ablegen) {
                 match m.plan.front() {
@@ -633,7 +686,21 @@ impl Leute {
             for t in c.treffer.iter().filter(|_| c.dauer > 0.) {
                 let (a, b) = ((alt - t) / c.dauer, (f.seit - t) / c.dauer);
                 if b.floor() > a.floor() && f.seit > *t && (c.schleife || b < 1.) {
-                    self.schlaege.push(Schlag { was: laut(m), ort: p, blick: m.blick });
+                    let mut ort = p;
+                    let vor = Vector3::new(blick.sin(), 0., blick.cos());
+                    match m.haltung {
+                        Haltung::Faellen => {
+                            let k = f.kerbe.get_or_insert_with(|| kerbe(&mut f.knoten));
+                            let tiefe = (m.seit / 24.).clamp(0., 1.);
+                            k.set_size(Vector3::new(0.132 + 0.32 * tiefe, 0.64, 0.076 + 0.172 * tiefe));
+                            ort += Vector3::UP * 0.154 - vor * 0.31;
+                        }
+                        Haltung::Hacken => ort += Vector3::UP * 0.214 + vor * 0.255,
+                        Haltung::Saegen => ort += Vector3::UP * 0.358,
+                        Haltung::Schmieden => ort += vor * 0.25 - Vector3::UP * 0.119,
+                        _ => {}
+                    }
+                    self.schlaege.push(Schlag { was: laut(m), ort, blick });
                 }
             }
             if clip_neu {
@@ -692,31 +759,126 @@ impl Leute {
         self.figuren.get(&id).filter(|f| f.sichtbar).and_then(|f| f.lage.map(|l| l.0))
     }
 }
+struct Tanz {
+    ort: Vector3,
+    blick: f32,
+    clip: &'static str,
+    seit: f32,
+}
+
+fn tanzpaare(welt: &Welt) -> HashMap<u32, Tanz> {
+    let mut paare = HashMap::new();
+    let mut leute: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Tanzen && m.drin.is_none() && m.wer != Wer::Kind && m.tot.is_none()).collect();
+    // Existing couples have priority over new arrivals.
+    leute.sort_by(|a, b| b.seit.total_cmp(&a.seit).then(a.id.cmp(&b.id)));
+    for (i, &a) in leute.iter().enumerate() {
+        if paare.contains_key(&a.id) {
+            continue;
+        }
+        for &b in &leute[i + 1..] {
+            let d = regeln::abstand(a.ort, b.ort);
+            if !(0.64..=1.07).contains(&d) || paare.contains_key(&b.id) {
+                continue;
+            }
+            let delta = Vector3::new(b.ort[0] - a.ort[0], 0., b.ort[1] - a.ort[1]) / d;
+            let y = hoehe_tanz(welt, a) - hoehe_tanz(welt, b);
+            if y.abs() > 0.038 {
+                continue;
+            }
+            let ort = delta * ((d - 0.85) * 0.5) - Vector3::UP * (y * 0.5);
+            let seit = a.seit.min(b.seit);
+            paare.insert(a.id, Tanz { ort, blick: delta.x.atan2(delta.z), clip: "paartanz", seit });
+            paare.insert(b.id, Tanz { ort: -ort, blick: (-delta.x).atan2(-delta.z), clip: "paartanz_2", seit });
+            break;
+        }
+    }
+    paare
+}
+
+fn hoehe_tanz(welt: &Welt, m: &Mensch) -> f32 {
+    welt.land.y(m.ort) + welt.bretter(m.ort)
+}
+
+fn am_gurt(name: &str) -> bool {
+    matches!(
+        name,
+        "axt"
+            | "hammer"
+            | "saege"
+            | "schmiedehammer"
+            | "schere"
+            | "sichel"
+            | "schwert"
+            | "keule"
+            | "spiess"
+            | "angel"
+            | "spaten"
+            | "hacke"
+            | "besen"
+            | "nudelholz"
+            | "floete"
+            | "zange"
+            | "schild"
+            | "bogen"
+            | "laterne"
+    )
+}
+
+fn verstauen(k: &mut Gd<Node3D>, aus: &mut Vec<Ablegen>, ding: &Gd<MeshInstance3D>, guertel: bool) {
+    if !ding.is_visible() {
+        return;
+    }
+    let Some(mesh) = ding.get_mesh() else { return };
+    let mut alt = MeshInstance3D::new_alloc();
+    alt.set_mesh(&mesh);
+    sicht(&alt, 0., 65.);
+    let start = k.get_global_transform().affine_inverse() * ding.get_global_transform();
+    alt.set_transform(start);
+    k.add_child(&alt);
+    aus.push(Ablegen { ding: alt, start, guertel, zeit: 0. });
+}
+
+// Project the split grain onto the bark, whatever the trunk radius.
+fn kerbe(knoten: &mut Gd<Node3D>) -> Gd<Decal> {
+    let mut d = PackedByteArray::new();
+    d.resize(128 * 64 * 4);
+    for (i, p) in d.as_mut_slice().chunks_exact_mut(4).enumerate() {
+        let x = (i % 128) as f32 / 63.5 - 1.;
+        let y = (i / 128) as f32 / 31.5 - 1. - 0.059 * (x * 9.).sin();
+        let k = 1. - x * x - 0.08 * (x * 53.).cos();
+        if y.abs() > k {
+            continue;
+        }
+        let farbe = if y.abs() < k * 0.158 {
+            [71, 36, 17, 255]
+        } else if y < 0. {
+            [167, 96, 39, 255]
+        } else {
+            [231, 176, 99, 255]
+        };
+        p.copy_from_slice(&farbe);
+    }
+    let mut bild = Image::create_from_data(128, 64, false, image::Format::RGBA8, &d).unwrap();
+    bild.generate_mipmaps();
+    let mut k = Decal::new_alloc();
+    k.set_texture(decal::DecalTexture::ALBEDO, &ImageTexture::create_from_image(&bild).unwrap());
+    k.set_position(Vector3::new(-0.109, 0.91, 0.683));
+    k.set_rotation(Vector3::new(-std::f32::consts::FRAC_PI_2, 0., 0.086));
+    k.set_normal_fade(0.61);
+    knoten.add_child(&k);
+    k
+}
+
 fn geraetewechsel(f: &mut Figur, haelt: &str, c: &Clip, clip_neu: bool, dt: f32) {
     let wechsel = haelt != f.haelt;
-    if f.wechselzeit >= 0.28 && !clip_neu && !wechsel {
+    if f.wechselzeit >= 0.28 && f.nebenzeit >= 0.28 && f.ablegen.is_empty() && !clip_neu && !wechsel {
         return;
     }
     let geruest = f.knoten.get_global_transform();
     let guertel = Transform3D::new(Basis::from_axis_angle(Vector3::FORWARD, 0.44), Vector3::new(-0.219, 0.043, -0.149));
-    let werkzeug = |name: &str| {
-        matches!(
-            name,
-            "axt" | "hammer" | "saege" | "schmiedehammer" | "schere" | "sichel" | "schwert" | "keule" | "spiess" | "angel" | "spaten" | "hacke" | "besen" | "nudelholz" | "floete"
-        )
-    };
     if wechsel {
-        if let Some((mut alt, _)) = f.ablegen.take() {
-            alt.queue_free();
-        }
-        if f.ding.is_visible() && werkzeug(&f.haelt) {
-            if let Some(mesh) = f.ding.get_mesh() {
-                let mut alt = MeshInstance3D::new_alloc();
-                alt.set_mesh(&mesh);
-                sicht(&alt, 0., 65.);
-                f.knoten.add_child(&alt);
-                f.ablegen = Some((alt, geruest.affine_inverse() * f.ding.get_global_transform()));
-            }
+        if am_gurt(&f.haelt) {
+            verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, true);
         }
         f.wechselzeit = 0.;
         haelt.clone_into(&mut f.haelt);
@@ -750,13 +912,32 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, c: &Clip, clip_neu: bool, dt: f32)
     let u = f.wechselzeit / 0.28;
     let q = u * u * (3. - 2. * u);
     let gurt = Transform3D::new(guertel.basis, f.gestell.get_bone_global_pose(1).origin + guertel.origin);
-    if let Some((alt, start)) = &mut f.ablegen {
-        alt.set_transform(start.interpolate_with(&gurt, q));
-        alt.set_transparency(((u - 0.64) / 0.36).clamp(0., 1.));
-    }
-    if u >= 1. {
-        if let Some((mut alt, _)) = f.ablegen.take() {
-            alt.queue_free();
+    f.ablegen.retain_mut(|a| {
+        a.zeit += dt;
+        let v = (a.zeit / 0.28).min(1.);
+        if a.guertel {
+            a.ding.set_transform(a.start.interpolate_with(&gurt, v * v * (3. - 2. * v)));
+        }
+        let blende = if a.guertel { ((v - 0.64) / 0.36).clamp(0., 1.) } else { v };
+        a.ding.set_transparency(blende.max(f.blende));
+        if v >= 1. {
+            a.ding.queue_free();
+        }
+        v < 1.
+    });
+    if f.nebenzeit < 0.28 || clip_neu {
+        f.nebenzeit = (f.nebenzeit + dt).min(0.28);
+        let v = f.nebenzeit / 0.28;
+        if let Some(z) = &c.zusatz {
+            f.ding2.set_transparency((1. - v * 2.).max(f.blende));
+            if am_gurt(&z.geraet) {
+                let ziel = griff(z.ort, z.drehung);
+                let start = f.hand2.get_global_transform().affine_inverse() * geruest * gurt;
+                f.ding2.set_transform(start.interpolate_with(&ziel, v * v * (3. - 2. * v)));
+            }
+        }
+        if let Some((_, d)) = &mut f.dritte {
+            d.set_transparency((1. - v * 2.).max(f.blende));
         }
     }
     if haelt.is_empty() {
@@ -766,13 +947,13 @@ fn geraetewechsel(f: &mut Figur, haelt: &str, c: &Clip, clip_neu: bool, dt: f32)
     if haelt == "spiess" && c.geraet == "schwert" {
         ziel.origin -= ziel.basis * Vector3::UP * 0.7435;
     }
-    if werkzeug(haelt) && u < 1. {
+    if am_gurt(haelt) && u < 1. {
         let start = f.hand.get_global_transform().affine_inverse() * geruest * gurt;
         f.ding.set_transform(start.interpolate_with(&ziel, q));
         f.ding.set_transparency((1. - u * 3.).max(0.));
     } else {
         f.ding.set_transform(ziel);
-        f.ding.set_transparency(0.);
+        f.ding.set_transparency(f.blende);
     }
 }
 pub fn seil(halter: &mut Gd<MeshInstance3D>, aufgabe: &str) {

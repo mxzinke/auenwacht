@@ -21,6 +21,8 @@ NEU = {
     "kneten": (2.42, 0, "nudelholz", "arme"),
     "schmieden": (2.8, 0, "schmiedehammer", "rechts", [0.69, 1.58, 2.52]),
     "winken": (2.45, 0),
+    "paartanz": (2.4, 0),
+    "paartanz_2": (2.4, 0),
     "tanzen": (2.4, 0),
     "tanzen_2": (2.4, 0),
     "reden_2": (4.62, 0),
@@ -144,7 +146,7 @@ class Folge:
             hand(
                 -1,
                 -0.161 + 0.077 * schlag,
-                1.485 * (1 - schlag) + 0.885 / m * schlag,
+                1.485 * (1 - schlag) + 0.885 / m * schlag + 0.031 / m * schlag**8,
                 0.474 * (1 - schlag) + 0.58 / m * schlag,
                 rx(-0.46 + 2.031 * schlag),
             )
@@ -172,8 +174,8 @@ class Folge:
             dreh = 0.18 * sin(a)
             hand(1, 0.232 + 0.149 * zeig, 0.908 + 0.371 * zeig, 0.161 + 0.232 * zeig)
             hand(-1, -0.166 - 0.047 * sin(2 * a), 1.003 + 0.138 * cos(a + 0.3), 0.271 + 0.057 * sin(2 * a))
-        elif name.startswith("tanzen"):
-            spiegel = 1 if name == "tanzen" else -1
+        elif name.startswith(("tanzen", "paartanz")):
+            spiegel = -1 if name.endswith("_2") else 1
             x = spiegel * 0.105 * sin(a)
             y = 0.837 + 0.052 * sin(2 * a - 0.47)
             huefte, roll, dreh, neige = (
@@ -187,6 +189,15 @@ class Folge:
                 q = s * spiegel
                 schritt = max(0, -q * sin(a))
                 self.fuss[s] = np.array([-s * 0.077 * schritt, 0.109 * schritt**2, 0.137 * schritt])
+                if name.startswith("paartanz"):
+                    hand(
+                        s,
+                        (s * 0.263 + spiegel * 0.077 * sin(a)) / m,
+                        (1.163 + 0.095 * q * cos(a)) / m,
+                        0.425 / m,
+                        E,
+                    )
+                    continue
                 hand(
                     s, s * (0.342 + 0.051 * cos(2 * a)), 1.18 + 0.184 * q * cos(a), 0.345 + 0.044 * q * sin(a)
                 )

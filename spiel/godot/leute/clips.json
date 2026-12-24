@@ -5,7 +5,13 @@
     "badertasche": "Am Becken, auf der linken Hüfte",
     "pilgerstab": "Am Brustbein, diagonal auf dem Rücken",
     "saegestamm": "+X quer auf den Böcken",
-    "scheit": "+Y stehend auf dem Klotz",
+    "scheit_links": "+Y stehend, Schnitt bei X=0",
+    "scheit_rechts": "+Y stehend, Schnitt bei X=0",
+    "garbe": "+Y Ähren, Ursprung in der Faust",
+    "kraut": "-Y Wurzeln, Ursprung am Stängel",
+    "erde": "+Y längs auf Spatenblatt",
+    "saat": "Streuung in X und Z",
+    "glut": "-X ab Backen der Zange",
     "knoten": "Griff am Führstrick",
     "strick": "+Y ein Meter vom Anfang zum Ende",
     "schere": "+Y Schneide, Gelenk bei +94 mm",
@@ -147,12 +153,27 @@
         0.5644273015652379
       ],
       "zusatz": {
-        "geraet": "scheit",
-        "knochen": "mann_root",
+        "geraet": "scheit_links",
+        "knochen": "mann_ladung",
         "ort": [
           0,
-          0.601,
-          1.055
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "scheit_rechts",
+        "knochen": "mann_eimer_r",
+        "ort": [
+          0,
+          0,
+          0
         ],
         "drehung": [
           0,
@@ -244,7 +265,22 @@
         -0.009587351311960899,
         -0.1067524248568497,
         0.7254986696319611
-      ]
+      ],
+      "zusatz": {
+        "geraet": "erde",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
     },
     "mann_angeln": {
       "dauer": 6,
@@ -284,7 +320,22 @@
         0.0,
         0.0,
         1.0
-      ]
+      ],
+      "zusatz": {
+        "geraet": "kraut",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
     },
     "mann_sitzen": {
       "dauer": 4,
@@ -1307,11 +1358,26 @@
         0.08400726702769339
       ],
       "drehung": [
-        0.7215460093881331,
-        -0.10680620266980712,
-        0.008968421781584076,
-        0.6840199988436478
+        0.7770127063250055,
+        -0.10565919928534359,
+        0.01800364197534366,
+        0.6202928797684966
       ],
+      "dritter": {
+        "geraet": "glut",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
       "zusatz": {
         "geraet": "zange",
         "hand": "links",
@@ -1331,6 +1397,46 @@
     },
     "mann_winken": {
       "dauer": 2.45,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_paartanz": {
+      "dauer": 2.4,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_paartanz_2": {
+      "dauer": 2.4,
       "schleife": true,
       "tempo": 0,
       "treffer": [],
@@ -1635,7 +1741,37 @@
         0.08557001640124282,
         0.06454277504947663,
         0.9908913177492933
-      ]
+      ],
+      "zusatz": {
+        "geraet": "saat",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "saat",
+        "knochen": "mann_eimer_r",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
     },
     "mann_sicheln": {
       "dauer": 2.53,
@@ -1657,7 +1793,22 @@
         -0.10109019885834634,
         0.03561978681542455,
         0.4798943784113255
-      ]
+      ],
+      "zusatz": {
+        "geraet": "garbe",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
     },
     "mann_fegen": {
       "dauer": 2.86,
@@ -2448,12 +2599,27 @@
         0.5350565710315639
       ],
       "zusatz": {
-        "geraet": "scheit",
-        "knochen": "frau_root",
+        "geraet": "scheit_links",
+        "knochen": "frau_ladung",
         "ort": [
           0,
-          0.601,
-          1.055
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "scheit_rechts",
+        "knochen": "frau_eimer_r",
+        "ort": [
+          0,
+          0,
+          0
         ],
         "drehung": [
           0,
@@ -2545,7 +2711,22 @@
         -0.012517463821942092,
         -0.09921109594578037,
         0.7500205326449195
-      ]
+      ],
+      "zusatz": {
+        "geraet": "erde",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
     },
     "frau_angeln": {
       "dauer": 6,
@@ -2585,7 +2766,22 @@
         0.0,
         0.0,
         1.0
-      ]
+      ],
+      "zusatz": {
+        "geraet": "kraut",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
     },
     "frau_sitzen": {
       "dauer": 4,
@@ -3546,11 +3742,26 @@
         0.06315029554326532
       ],
       "drehung": [
-        0.746218248550379,
-        -0.09928198423747271,
-        0.011942196831684182,
-        0.6581480054449064
+        0.7993993983840858,
+        -0.09790967911973662,
+        0.020327892019751517,
+        0.5924196767527774
       ],
+      "dritter": {
+        "geraet": "glut",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
       "zusatz": {
         "geraet": "zange",
         "hand": "links",
@@ -3570,6 +3781,46 @@
     },
     "frau_winken": {
       "dauer": 2.45,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_paartanz": {
+      "dauer": 2.4,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_paartanz_2": {
+      "dauer": 2.4,
       "schleife": true,
       "tempo": 0,
       "treffer": [],
@@ -3874,7 +4125,37 @@
         0.08194628171005912,
         0.05730912120415125,
         0.9880653376557664
-      ]
+      ],
+      "zusatz": {
+        "geraet": "saat",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "saat",
+        "knochen": "frau_eimer_r",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
     },
     "frau_sicheln": {
       "dauer": 2.53,
@@ -3896,7 +4177,22 @@
         -0.0930591677499337,
         0.03659945022792237,
         0.4486355409636605
-      ]
+      ],
+      "zusatz": {
+        "geraet": "garbe",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
     },
     "frau_fegen": {
       "dauer": 2.86,

@@ -230,6 +230,15 @@ def geraete():
         w = Werk(d, name)
         ausruestung(w)
         w.fertig()
+        if name == "glut":
+            d.d["materials"].append(
+                dict(
+                    name="Glut",
+                    emissiveFactor=[0.93, 0.178, 0.018],
+                    pbrMetallicRoughness=dict(metallicFactor=0.15, roughnessFactor=0.63),
+                )
+            )
+            d.d["meshes"][-1]["primitives"][0]["material"] = 1
     d.schreiben("geraete.glb")
 
 
@@ -239,7 +248,13 @@ ZUSATZ = {
     "badertasche": "Am Becken, auf der linken Hüfte",
     "pilgerstab": "Am Brustbein, diagonal auf dem Rücken",
     "saegestamm": "+X quer auf den Böcken",
-    "scheit": "+Y stehend auf dem Klotz",
+    "scheit_links": "+Y stehend, Schnitt bei X=0",
+    "scheit_rechts": "+Y stehend, Schnitt bei X=0",
+    "garbe": "+Y Ähren, Ursprung in der Faust",
+    "kraut": "-Y Wurzeln, Ursprung am Stängel",
+    "erde": "+Y längs auf Spatenblatt",
+    "saat": "Streuung in X und Z",
+    "glut": "-X ab Backen der Zange",
     "knoten": "Griff am Führstrick",
     "strick": "+Y ein Meter vom Anfang zum Ende",
     "schere": "+Y Schneide, Gelenk bei +94 mm",
@@ -417,9 +432,55 @@ def ausruestung(w):
         for i in range(24):
             p = 0.117 * (sin(i * tau / 24) * Y + cos(i * tau / 24) * Z)
             w.stab(p - 1.218 * X, p + 1.218 * X, 0.008, HOLZ if i % 3 == 0 else RINDE, n=5)
-    elif name == "scheit":
-        w.stab(Y * 0, Y * 0.127, 0.143, RINDE, 0.139, 15, HELL)
-        w.brett([0, 0.126, 0], [0.008, 0.005, 0.258], HOLZ)
+    elif name.startswith("scheit_"):
+        s = 1 if name == "scheit_links" else -1
+        rand = np.array([0.143 * (s * sin(i * tau / 20) * X + cos(i * tau / 20) * Z) for i in range(11)])[::s]
+        w.flaeche(rand[::-1], HELL)
+        w.flaeche(rand + 0.127 * Y, HELL)
+        for i, v in enumerate(rand):
+            u = rand[i - 1]
+            w.flaeche([u, v, v + 0.127 * Y, u + 0.127 * Y], RINDE if i else HELL, 1 + 0.17 * sin(5 * i))
+        for i in range(4):
+            w.brett(
+                s * 0.001 * X + 0.061 * Y + Z * (0.045 * i - 0.072), [0.003, 0.121, 0.005], (182, 116, 48)
+            )
+    elif name == "glut":
+        w.brett(-0.112 * X, [0.27, 0.031, 0.056], (252, 103, 23))
+        w.brett(-0.207 * X, [0.045, 0.032, 0.046], (255, 217, 116))
+    elif name == "erde":
+        for i in range(9):
+            w.rund(
+                X * 0.045 * sin(i * 2) + Y * 0.065 * cos(i * 2) + Z * 0.009 * sin(i * 3),
+                [0.044, 0.051, 0.035],
+                (88 + i * 4, 52 + i * 3, 26),
+                6,
+            )
+    elif name == "saat":
+        for i in range(17):
+            ort = 0.198 * sin(i * 2.7) * X + 0.095 * cos(i * 3.4) * Y + 0.224 * sin(i * 1.3) * Z
+            w.stab(ort, ort + 0.026 * (X * cos(i) + Z * sin(i)), 0.011, (253, 213, 101), 0.006, 5)
+    elif name == "kraut":
+        w.stab(-0.079 * Y, 0.108 * Y, 0.009, (103, 131, 39), 0.006, 6)
+        for i in range(8):
+            v = cos(i * 2.4) * X + sin(i * 2.4) * Z
+            spitze = (0.122 + 0.043 * sin(i * 1.8)) * Y + 0.095 * v
+            mitte = 0.102 * Y + 0.04 * v
+            quer = np.cross(Y, v) * 0.031
+            for s in [-1, 1]:
+                w.flaeche(
+                    [0.038 * Y, mitte + quer * s - 0.013 * Y, spitze, mitte], (89 + i * 7, 145 + i * 7, 33)
+                )
+            w.stab(-0.051 * Y, -0.106 * Y + 0.028 * v, 0.004, HELL, 0.001, 4)
+        w.rund(-0.066 * Y, [0.025, 0.021, 0.027], (80, 48, 22), 6)
+    elif name == "garbe":
+        for i in range(24):
+            v = cos(i * 2.4) * X + sin(i * 2.4) * Z
+            a = 0.036 * v
+            b = 0.109 * v + (0.342 + 0.062 * sin(i * 1.918)) * Y
+            c = (219 + int(21 * sin(i)), 156 + int(19 * sin(i)), 54)
+            w.stab(0.072 * v - 0.39 * Y, a, 0.005, c, n=4)
+            w.stab(a, b, 0.005, c, n=4)
+            w.stab(b, b + 0.084 * Y + 0.017 * v, 0.014, (246, 192, 87), 0.006, 6)
     elif name == "knoten":
         w.stab(-0.058 * Y, 0.069 * Y, 0.012, SEIL)
         w.stab(0.051 * Y, 0.078 * Y, 0.023, SEIL, n=8)
@@ -685,7 +746,7 @@ def ausruestung(w):
         for s in [-1, 1]:
             w.stab(0.032 * s * X - 0.094 * Z, -s * 0.014 * X + 0.286 * Z, 0.013, EISEN)
             w.stab(-s * 0.014 * X + 0.272 * Z, -s * 0.042 * X + 0.359 * Z, 0.014, EISEN)
-            w.stab(-s * 0.042 * X + 0.359 * Z, -s * 0.019 * X + 0.447 * Z, 0.014, STAHL)
+            w.stab(-s * 0.042 * X + 0.359 * Z, -s * 0.019 * X + 0.459 * Z, 0.014, STAHL)
         w.stab(-0.023 * Y + 0.176 * Z, 0.023 * Y + 0.176 * Z, 0.026, MESSING)
     elif name == "nudelholz":
         w.stab(-0.044 * X, 0.44 * X, 0.016, HOLZ)

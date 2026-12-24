@@ -59,6 +59,7 @@ def pruefen(pfad, infos, figuren, griff=None):
     treffer = {}
     paar = {}
     umarmung = {}
+    tanz = {}
     dieb = {}
     assert set(infos) == {a["name"] for a in d["animations"]}
     for a in d["animations"]:
@@ -79,7 +80,11 @@ def pruefen(pfad, infos, figuren, griff=None):
             sampler = a["samplers"][kanal["sampler"]]
             zeit = lesen(sampler["input"])[:, 0]
             daten = lesen(sampler["output"])
-            if kanal["target"]["path"] == "translation":
+            if kanal["target"]["path"] == "scale":
+                assert np.isfinite(daten).all() and (daten > 0).all()
+                if c["schleife"]:
+                    assert np.allclose(daten[-1], daten[0])
+            elif kanal["target"]["path"] == "translation":
                 p[:, i] = np.column_stack([np.interp(t, zeit, spalte) for spalte in daten.T])
             else:
                 drehen = Slerp(zeit, Rotation.from_quat(daten))
@@ -146,6 +151,8 @@ def pruefen(pfad, infos, figuren, griff=None):
             "aufschrecken",
             "aufstehen",
             "hinsetzen",
+            "paartanz",
+            "paartanz_2",
             "tanzen",
             "tanzen_2",
             "schlag",
@@ -181,6 +188,8 @@ def pruefen(pfad, infos, figuren, griff=None):
                 ) * [-1, 1, -1] + [0, 0, ABSTAND]
             else:
                 umarmung[art] = np.array([p[fest, j] + r[fest, j] @ griff(f, j)[0] for j in (17, 10)])
+        if tat.startswith("paartanz"):
+            tanz[art, tat] = np.array([p[:, h] + r[:, h] @ griff(f, h)[0] for h in [10, 17]])
         if tat == "kind_an_hand":
             j = 17 if art == "kind" else 10
             paar[art] = p[:, j] + r[:, j] @ griff(f, j)[0]
@@ -325,7 +334,13 @@ def pruefen(pfad, infos, figuren, griff=None):
             if tat == "schmieden":
                 bahn = ort + 0.42 * rot[:, :, 1] + 0.135 * rot[:, :, 2]
                 for zeitpunkt in c["treffer"]:
-                    assert laenge(bahn[np.searchsorted(t, zeitpunkt), 1:] - [0.75, 1.0]) < 0.003
+                    k = np.searchsorted(t, zeitpunkt)
+                    assert laenge(bahn[k, 1:] - [0.781, 1.0]) < 0.003
+                    assert (
+                        abs(bahn[k, 1] - p[k, 38, 1] - 0.0155) < 0.004
+                        and abs(bahn[k, 2] - p[k, 38, 2]) < 0.027
+                    )
+                    assert -0.245 < bahn[k, 0] - p[k, 38, 0] < 0.012
             if tat == "kneten":
                 hand = max(
                     hand, laenge(p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ort - 0.396 * rot[:, :, 0]).max()
@@ -360,6 +375,13 @@ def pruefen(pfad, infos, figuren, griff=None):
             if ziel in dieb:
                 for a, vergleich in zip(dieb["erwischt"], dieb[ziel]):
                     assert np.allclose(a[index, :31], vergleich[0, :31], atol=1e-5)
+    for (a, erste), haende in tanz.items():
+        for (partner, zweite), andere in tanz.items():
+            if erste == "paartanz" and zweite == "paartanz_2":
+                diff = haende - andere[::-1] * [-1, 1, -1] - [0, 0, 0.85]
+                fehler = np.linalg.norm(diff, axis=2).max()
+                print(a, partner, "Paartanz [mm]", round(fehler * 1000, 2))
+                assert fehler < 0.02
     if umarmung:
         for art in ("mann", "frau"):
             abstand = laenge(umarmung[art] - umarmung["kind"]).max()
