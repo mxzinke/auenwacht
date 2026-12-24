@@ -477,12 +477,12 @@ fn tor(w: &mut Werk, bau: &mut Bau, stufe: u8) {
             if stufe == 0 {
                 w.block(0.161, Balken, holz, V(r * 2.504, 0.633, 11.967), V(1.395, 2.866, 0.412));
             } else {
-                w.block(0.161, Bruchstein, SAND, V(r * 2.52, 0.733, 11.9), V(1.3, 3.066, 0.62));
+                w.block(0.161, Bruchstein, SAND, V(r * 2.66, 0.733, 12.06), V(1.3, 3.066, 1.1));
                 if w.nah {
-                    w.block(0.165, Erde, WERKSTEIN, V(r * 2.52, 2.32, 11.9), V(1.42, 0.13, 0.74));
+                    w.block(0.165, Erde, WERKSTEIN, V(r * 2.66, 2.32, 12.06), V(1.38, 0.13, 1.2));
                     for i in 0..6 {
                         let (c, l) = (steinton(w), if i % 2 == 0 { 0.44 } else { 0.3 });
-                        quader(w, 0.163, c, V(r * (3.17 - l * 0.5 + 0.02), 0.2 + i as f32 * 0.36, 12.21), l, 0.35, 0.04);
+                        quader(w, 0.163, c, V(r * (3.31 - l * 0.5 + 0.02), 0.2 + i as f32 * 0.36, 12.61), l, 0.35, 0.04);
                     }
                 }
             }
@@ -542,7 +542,7 @@ fn tor(w: &mut Werk, bau: &mut Bau, stufe: u8) {
         for y in [-1., 1.] {
             w.block(0.961, Eisen, METALL, p + Y * y, V(0.21, 0.129, 1.48));
         }
-        dorf::lampe(w, bau, if stufe < 2 { V(s * 1.888, 2.444, 12.456) } else { V(s * 1.93, 2.62, 12.51) });
+        dorf::lampe(w, bau, if stufe < 2 { V(s * 1.888, 2.444 + 0.2 * stufe as f32, 12.456) } else { V(s * 1.93, 2.62, 12.51) });
     }
 }
 
