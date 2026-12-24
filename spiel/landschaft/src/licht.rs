@@ -170,9 +170,9 @@ impl Licht {
         let v = Vector3::new;
         self.licht.look_at_from_position(richtung * 10., Vector3::ZERO);
         let gold = v(1., 0.45, 0.13).lerp(v(1., 0.68, 0.36), morgen);
-        let sonne = v(1., probe("sg", 0.885), probe("sb", 0.72)).lerp(v(1., 0.885, 0.800), winter).lerp(gold, warm);
+        let sonne = v(1., probe("sg", 0.84), probe("sb", 0.56)).lerp(v(1., 0.885, 0.800), winter).lerp(gold, warm);
         let ton = v(0.50, 0.66, 1.).lerp(sonne, wechsel);
-        let staerke = probe("se", 2.62) + (1.18 + 0.66 * morgen) * warm + 0.10 * winter * (1. - warm);
+        let staerke = probe("se", 3.1) + (1.18 + 0.66 * morgen) * warm + 0.10 * winter * (1. - warm);
         let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm) * wolken);
         self.licht.set_param(Param::SHADOW_BLUR, 1. + 0.32 * mond);
         self.strahl = ton * energie;
@@ -180,25 +180,25 @@ impl Licht {
         self.licht.set_param(Param::ENERGY, energie);
         let flach = Vector3::new(-richtung.x, 0., -richtung.z).normalized_or_zero();
         self.gegen.look_at_from_position((flach + Vector3::UP * probe("gh", 0.42)) * 10., Vector3::ZERO);
-        let gt = v(probe("gr", 0.62), probe("gg", 0.74), probe("gb", 1.));
+        let gt = v(probe("gr", 0.55), probe("gg", 0.7), probe("gb", 1.));
         self.gegen.set_color(farbe(gt.lerp(v(0.72, 0.50, 0.62), warm * tag)));
-        self.gegen.set_param(Param::ENERGY, (probe("ge", 0.55) * tag + 0.12 * mond) * (1. - 0.4 * wolken));
+        self.gegen.set_param(Param::ENERGY, (probe("ge", 0.85) * tag + 0.12 * mond) * (1. - 0.4 * wolken));
         // Keep skylight between the two direct light sources.
         let nacht = v(0.092, 0.122, 0.238) * (1. + 0.20 * nachglut + 0.32 * w.nass + 0.24 * wolken);
         let blau = v(0.300, 0.350, 0.500).lerp(v(0.330, 0.440, 0.620), morgen) * (0.98 + 0.31 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
-        let mittag = v(probe("ar", 0.392), probe("ag", 0.402), probe("ab", 0.436)).lerp(v(0.350, 0.390, 0.490), winter) * (1. + 0.36 * wolken);
+        let mittag = v(probe("ar", 0.30), probe("ag", 0.355), probe("ab", 0.46)).lerp(v(0.350, 0.390, 0.490), winter) * (1. + 0.36 * wolken);
         let ausklang = stufe(-1.15, -0.21, rand);
         let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.02, 2.02, rand));
         let luft = &mut self.luft;
-        luft.set_adjustment_saturation(probe("sat", 1.05).lerp(1.1, 1. - tag));
-        luft.set_adjustment_contrast(probe("kon", 1.11).lerp(1.02, 1. - tag));
+        luft.set_adjustment_saturation(probe("sat", 0.92).lerp(1.1, 1. - tag));
+        luft.set_adjustment_contrast(probe("kon", 1.04).lerp(1.02, 1. - tag));
         luft.set_ambient_light_color(farbe(licht));
         self.streulicht = licht;
         luft.set_ambient_light_energy(1.);
-        luft.set_tonemap_exposure(probe("bel", 1.));
-        luft.set_ssao_intensity(probe("ssao", 2.4));
-        luft.set_glow_intensity(probe("gi", 0.42));
-        luft.set_glow_bloom(probe("gl", 0.16));
+        luft.set_tonemap_exposure(probe("bel", 1.05));
+        luft.set_ssao_intensity(probe("ssao", 2.2));
+        luft.set_glow_intensity(probe("gi", 0.5));
+        luft.set_glow_bloom(probe("gl", 0.18));
         if probe("ton", 0.) > 0. {
             luft.set_adjustment_color_correction(&tonung());
         }
@@ -230,7 +230,7 @@ fn tonung() -> Gd<godot::classes::GradientTexture1D> {
     let mut g = godot::classes::Gradient::new_gd();
     g.set_offsets(&PackedFloat32Array::from([0., 0.2, 0.5, 0.8, 1.]));
     let c = Color::from_rgb;
-    g.set_colors(&PackedColorArray::from([c(probe("t0r", 0.022), probe("t0g", 0.016), probe("t0b", 0.022)), c(probe("t1r", 0.212), probe("t1g", 0.198), probe("t1b", 0.19)), c(probe("t2r", 0.525), probe("t2g", 0.503), probe("t2b", 0.46)), c(0.838, 0.808, 0.738), c(1., 0.985, 0.94)]));
+    g.set_colors(&PackedColorArray::from([c(probe("t0r", 0.03), probe("t0g", 0.034), probe("t0b", 0.052)), c(probe("t1r", 0.208), probe("t1g", 0.208), probe("t1b", 0.222)), c(probe("t2r", 0.525), probe("t2g", 0.505), probe("t2b", 0.472)), c(0.838, 0.808, 0.738), c(1., 0.985, 0.94)]));
     let mut t = godot::classes::GradientTexture1D::new_gd();
     t.set_gradient(&g);
     t.set_width(256);
