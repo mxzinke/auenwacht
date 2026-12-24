@@ -77,7 +77,7 @@ pub struct Tal {
     /// Middle and radius of the lakes.
     seen: &'static [(Ort, f32)],
     /// The outcrops every village can quarry.
-    klippen: &'static [Ort],
+    pub klippen: &'static [Ort],
     /// Where the mountains begin and how high they rise.
     berge: ([f32; 2], f32),
     /// How dense the woods are, and how many of them are firs.
@@ -85,6 +85,8 @@ pub struct Tal {
     nadel: f32,
     /// How good the soil is.
     pub boden: f32,
+    /// Whose soil is far better than the rest.
+    pub kornkammer: usize,
     /// Name, middle, price and what one hopes to find; the last one is held by robbers.
     gebiete: [(&'static str, Ort, i32, &'static str); 6],
     /// The veins within reach first, then those behind the border.
@@ -101,6 +103,7 @@ pub const TAELER: [Tal; 3] = [
         wald: 1.,
         nadel: 0.,
         boden: 1.,
+        kornkammer: 4,
         gebiete: [
             ("Auental", [0., -8.], 0, "Dorf"),
             ("Königsforst", [-92., -20.], 60, "alter Wald"),
@@ -119,7 +122,8 @@ pub const TAELER: [Tal; 3] = [
         berge: ([88., 130.], 12.),
         wald: 0.62,
         nadel: -0.16,
-        boden: 1.3,
+        boden: 1.2,
+        kornkammer: 4,
         gebiete: [
             ("Weiherfeld", [0., -6.], 0, "Dorf"),
             ("Eichgrund", [96., -30.], 50, "alter Wald"),
@@ -139,6 +143,7 @@ pub const TAELER: [Tal; 3] = [
         wald: 1.2,
         nadel: 0.3,
         boden: 0.72,
+        kornkammer: 3,
         gebiete: [
             ("Steingrund", [0., -8.], 0, "Dorf"),
             ("Tannicht", [-94., 26.], 55, "alter Wald"),

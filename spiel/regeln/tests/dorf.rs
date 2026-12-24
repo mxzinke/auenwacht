@@ -85,9 +85,9 @@ fn alles_ist_baubar() {
                 w.anbauplaetze(art).first().copied().or_else(|| {
                     // The yard is full: one more main house finds its own ground.
                     let haupt = art.plan().an[0];
-                    // A mine wants its hut near the vein.
-                    let (o, d) = if art == Art::Stollen {
-                        let a = w.adern[0].ort;
+                    // A mine wants its hut near the vein, a quarry near the outcrop.
+                    let (o, d) = if matches!(art, Art::Stollen | Art::Steinbruch) {
+                        let a = if art == Art::Stollen { w.adern[0].ort } else { land::TAELER[w.land.tal as usize].klippen[0] };
                         let mut k = (0..4000).map(|k| (k as f32 * 2.399, 10. + (k as f32).sqrt() * 0.45)).map(|(v, l)| ([a[0] + l * v.sin(), a[1] + l * v.cos()], v));
                         k.find(|&(o, d)| w.pruefe(haupt, o, d).is_ok())?
                     } else {

@@ -45,7 +45,15 @@ pub enum Blatt {
     Menue,
     Laden,
     Namen,
+    /// Three valleys to choose from before a new village.
+    Tal,
     Titel,
+}
+impl Blatt {
+    /// Sheets that open from the title as well.
+    pub fn vorn(self) -> bool {
+        matches!(self, Blatt::Laden | Blatt::Namen | Blatt::Tal)
+    }
 }
 #[derive(Clone, Debug)]
 pub enum Wunsch {
@@ -59,7 +67,10 @@ pub enum Wunsch {
     Schwenk(Ort),
     Speichern(u32),
     Laden(u32),
-    Neu,
+    /// A new village; the number tells the valley.
+    Neu(u64),
+    /// Shuffles the three valleys on offer.
+    Wuerfeln,
     Weiter,
     Ton(f32),
     Musik(f32),
@@ -329,6 +340,7 @@ pub struct Stand2 {
     pub musik: f32,
     pub blut: bool,
     pub schein: bool,
+    pub saat: u64,
 }
 struct Ecke {
     knoten: Gd<Control>,
@@ -511,7 +523,7 @@ impl Tafel {
             return;
         }
         self.takt = 0.2;
-        let titel = matches!(s.blatt, Some(Blatt::Titel)) || matches!(s.blatt, Some(Blatt::Laden | Blatt::Namen)) && s.tempo < 0.;
+        let titel = matches!(s.blatt, Some(Blatt::Titel)) || s.blatt.is_some_and(Blatt::vorn) && s.tempo < 0.;
         for e in [&mut self.rang, &mut self.vorrat, &mut self.uhr, &mut self.leiste, &mut self.seite, &mut self.post, &mut self.karte] {
             e.knoten.set_visible(!titel);
         }
@@ -972,6 +984,7 @@ impl Tafel {
                 Some(Blatt::Karte) => (welt.taler, welt.bauten.len(), welt.land.gebiete.iter().map(|g| g.eigen).collect::<Vec<_>>(), welt.stunde() as i32).hash(h),
                 Some(Blatt::Leute) => welt.dorf().for_each(|m| (m.id, m.arbeit, m.krank).hash(h)),
                 Some(Blatt::Menue) => (s.blut, s.schein).hash(h),
+                Some(Blatt::Tal) => s.saat.hash(h),
                 _ => {}
             }
         });
@@ -984,6 +997,7 @@ impl Tafel {
                 Blatt::Leute => ("Leute", w.leute(welt).upcast()),
                 Blatt::Menue => ("Auenwacht", w.menue(s).upcast()),
                 Blatt::Laden => ("Laden", w.staende().upcast()),
+                Blatt::Tal => ("Wohin?", w.taeler(s.saat).upcast()),
                 Blatt::Namen => ("Mitwirkende", w.namen().upcast()),
                 Blatt::Titel => ("Auenwacht", w.titelblatt().upcast()),
             };
@@ -1231,6 +1245,11 @@ impl Werk {
             z.add_child(&self.balken(b.wuchs, 200., 15., Color::from_rgb(1.2, 1., 0.5)));
             if b.reif > 0 {
                 z.add_child(&self.text(&b.reif.to_string(), 20, false));
+            } else if b.art == Art::Acker {
+                let mut n = self.text(&format!("bis {:.0}", welt.garben(b.ort)), 18, false);
+                n.set_mouse_filter(MouseFilter::PASS);
+                n.set_tooltip_text("So viel trägt der Boden hier im Jahr");
+                z.add_child(&n);
             }
             t.add_child(&z);
         }
@@ -1696,11 +1715,42 @@ impl Werk {
     }
     fn staende(&self) -> Gd<VBoxContainer> {
         let mut v = self.stapel(10);
-        for i in 0..=3 {
+        for i in [0, 1, 2, 3, crate::VORIGES] {
             if let Some(t) = crate::spielstand_name(i) {
-                v.add_child(&self.wortknopf(&t, 380., Wunsch::Laden(i)));
+                v.add_child(&self.wortknopf(&t, 560., Wunsch::Laden(i)));
             }
         }
+        v
+    }
+    /// Three valleys side by side: a look from above, and what is plenty there or scarce.
+    fn taeler(&self, saat: u64) -> Gd<VBoxContainer> {
+        let mut v = self.stapel(16);
+        let mut z = self.zeile(18);
+        for i in 0..3 {
+            let welt = Welt::neu(saat + i);
+            let tal = &regeln::land::TAELER[i as usize];
+            let mut r = self.rahmen("sprechblase", 12.);
+            let mut s = self.stapel(10);
+            let mut k = self.knopf(Some(landkarte(&welt)), 290., false, "", Wunsch::Neu(saat + i));
+            k.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+            s.add_child(&k);
+            s.add_child(&self.wortknopf(tal.name, 290., Wunsch::Neu(saat + i)));
+            let mut g = self.raster(2, 14);
+            for (w, n) in texte::talgaben(i as usize) {
+                let mut p = self.zeile(8);
+                p.add_child(&self.bild(ware(w), 34., w.name()));
+                p.add_child(&self.balken(n, 90., 12., Color::from_rgb(1.15, 1., 0.55)));
+                g.add_child(&p);
+            }
+            s.add_child(&g);
+            s.add_child(&self.satz(texte::talspruch(i as usize), 17, 290.));
+            r.add_child(&s);
+            z.add_child(&r);
+        }
+        v.add_child(&z);
+        let mut k = self.wortknopf("Andere Täler zeigen", 300., Wunsch::Wuerfeln);
+        k.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+        v.add_child(&k);
         v
     }
     /// Who made it, and under which licence.
@@ -1738,11 +1788,11 @@ impl Werk {
     }
     fn titelblatt(&self) -> Gd<VBoxContainer> {
         let mut v = self.stapel(12);
-        if (0..=3).any(|i| crate::spielstand_name(i).is_some()) {
+        if (0..=crate::VORIGES).any(crate::gibt_es) {
             v.add_child(&self.wortknopf("Weiterspielen", 380., Wunsch::Weiter));
             v.add_child(&self.wortknopf("Laden", 380., Wunsch::Blatt(Some(Blatt::Laden))));
         }
-        v.add_child(&self.wortknopf("Neues Dorf", 380., Wunsch::Neu));
+        v.add_child(&self.wortknopf("Neues Dorf", 380., Wunsch::Blatt(Some(Blatt::Tal))));
         v.add_child(&self.wortknopf("Mitwirkende", 380., Wunsch::Blatt(Some(Blatt::Namen))));
         v.add_child(&self.wortknopf("Beenden", 380., Wunsch::Ende));
         v

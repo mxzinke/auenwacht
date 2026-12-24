@@ -62,12 +62,14 @@ impl Welt {
         b.schatz = Some(was);
         Some(was)
     }
-    /// How good the ground is for a purpose, 0..1, for the coloured map.
+    /// How good the earth is: 0.8 is common, beyond 1 is a blessing.
     pub fn boden(&self, p: Ort) -> f32 {
         if self.land.nass(p) || self.land.ist_fels(p) {
             return 0.;
         }
-        crate::land::TAELER[self.land.tal as usize].boden * (1.1 - self.land.steil(p) * 3.) * (0.45 + 0.55 * rauschen(p[0] / 28., p[1] / 28., self.saat as u32 + 41))
+        let tal = &crate::land::TAELER[self.land.tal as usize];
+        let gut = if self.land.gebiet(p) == tal.kornkammer { tal.boden.max(1.) * 1.3 } else { tal.boden };
+        gut * (1.1 - self.land.steil(p) * 3.) * (0.45 + 0.55 * rauschen(p[0] / 28., p[1] / 28., self.saat as u32 + 41))
     }
     pub(crate) fn schuerfer_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(i) = self.adern.iter().position(|a| a.auftrag) else { return false };

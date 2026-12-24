@@ -398,3 +398,16 @@ pub fn denkt(welt: &Welt, m: &Mensch) -> String {
         _ => w(&["Morgen fang ich an.", "Schönes Wetter. Das macht mich misstrauisch.", "Irgendwas hab ich vergessen. War es der Ofen?", "Früher war mehr Schatten."]),
     }
 }
+
+/// How plenty bread, wood, ore and fish are in a valley, 0..1.
+pub fn talgaben(tal: usize) -> [(Ware, f32); 4] {
+    let [korn, holz, erz, fisch] = [[0.6, 0.65, 0.45, 0.9], [1., 0.35, 0.3, 0.6], [0.25, 0.95, 1., 0.35]][tal];
+    [(Ware::Korn, korn), (Ware::Stamm, holz), (Ware::Eisen, erz), (Ware::Fisch, fisch)]
+}
+pub fn talspruch(tal: usize) -> &'static str {
+    [
+        "Von allem etwas. Wer noch nie ein Dorf hatte, fängt hier an.",
+        "Brot, so weit man schaut. Nur woraus baut man die Scheune?",
+        "Erz vor der Haustür. Satt wird davon allerdings keiner.",
+    ][tal]
+}

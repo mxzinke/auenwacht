@@ -66,6 +66,8 @@ struct Spiel {
     modus: Modus,
     blatt: Option<Blatt>,
     bodenschau: bool,
+    /// The first of the three valleys on offer, always divisible by three.
+    saat: u64,
     schein: bool,
     /// Seconds since the mouse last did anything.
     still: f32,
@@ -101,14 +103,28 @@ struct Bild {
 fn stand_pfad(i: u32) -> String {
     format!("user://dorf-{i}.json")
 }
+/// Where the running village goes when another one begins.
+const VORIGES: u32 = 4;
+fn gibt_es(i: u32) -> bool {
+    FileAccess::file_exists(&stand_pfad(i))
+}
+fn lies_stand(i: u32) -> Option<Welt> {
+    gibt_es(i).then(|| Welt::laden(&FileAccess::get_file_as_string(&stand_pfad(i)).to_string()).map_err(|e| godot_warn!("{e}")).ok()).flatten()
+}
 /// Name of a save for the list, nothing if there is none. 0 saves itself.
 fn spielstand_name(i: u32) -> Option<String> {
     let p = stand_pfad(i);
-    FileAccess::file_exists(&p).then(|| {
+    lies_stand(i).map(|w| {
         let t = FileAccess::get_modified_time(&p) as i64;
         let d = Time::singleton().get_datetime_dict_from_unix_time(t + Time::singleton().get_time_zone_from_system().get("bias").map_or(0, |b| b.to::<i64>()) * 60);
         let z = |k: &str| d.get(k).map_or(0, |v| v.to::<i64>());
-        format!("{}: {}.{}. {:02}:{:02}", if i == 0 { "Automatisch".into() } else { format!("Stand {i}") }, z("day"), z("month"), z("hour"), z("minute"))
+        let wo = match i {
+            0 => "Zuletzt".into(),
+            VORIGES => "Voriges Dorf".into(),
+            i => format!("Stand {i}"),
+        };
+        let tal = regeln::land::TAELER[w.land.tal as usize % 3].name;
+        format!("{wo}: {tal}, {} Leute, Jahr {}   ({}.{}. {:02}:{:02})", w.dorf().count(), w.jahr() + 1, z("day"), z("month"), z("hour"), z("minute"))
     })
 }
 /// Turns the door of a new house towards the nearest trodden path, else to the castle.
@@ -167,6 +183,7 @@ impl INode3D for Spiel {
             modus: Modus::Schau,
             blatt: Some(Blatt::Titel),
             bodenschau: false,
+            saat: Time::singleton().get_unix_time_from_system() as u64 / 3 * 3,
             still: 0.,
             hoechstens: 0,
             schein: einstellung("bild", "schein").unwrap_or(1.) > 0.5,
@@ -290,8 +307,8 @@ impl INode3D for Spiel {
             }
         }
         self.wuensche();
-        let titel = self.blatt == Some(Blatt::Titel) || matches!(self.blatt, Some(Blatt::Laden | Blatt::Namen)) && self.tempo < 0.;
-        let steht = matches!(self.blatt, Some(Blatt::Menue | Blatt::Laden | Blatt::Namen)) && !titel;
+        let titel = self.blatt == Some(Blatt::Titel) || self.blatt.is_some_and(Blatt::vorn) && self.tempo < 0.;
+        let steht = self.blatt.is_some_and(|b| b == Blatt::Menue || b.vorn()) && !titel;
         let tempo = if titel {
             1.
         } else if steht {
@@ -364,6 +381,7 @@ impl INode3D for Spiel {
             musik: t.ton.musik_laut,
             blut: t.wirkung.blut,
             schein: self.schein,
+            saat: self.saat,
         };
         t.tafel.zeige(&self.welt, stand, dt);
         t.tafel.blick(t.kamera.ist);
@@ -483,10 +501,19 @@ impl Spiel {
         gut && DirAccess::rename_absolute(&neben, &ziel) == godot::global::Error::OK
     }
     fn laden(&mut self, i: u32) {
-        let text = FileAccess::get_file_as_string(&stand_pfad(i)).to_string();
-        match Welt::laden(&text) {
-            Ok(w) => self.beginne(w),
-            Err(e) => godot_warn!("{e}"),
+        if let Some(w) = lies_stand(i) {
+            if i > 0 && lies_stand(0).is_some_and(|alt| alt.saat != w.saat) {
+                self.beiseite();
+            }
+            self.beginne(w);
+            self.speichern(0);
+        }
+    }
+    /// The running village steps aside for another one, nothing is lost.
+    fn beiseite(&self) {
+        // One where nobody ever built anything is not worth keeping.
+        if lies_stand(0).is_some_and(|w| w.tag() > 0 || w.bauten.len() > Welt::neu(w.saat).bauten.len()) {
+            DirAccess::rename_absolute(&stand_pfad(0), &stand_pfad(VORIGES));
         }
     }
     /// One step back: a sheet, then the tool, then the choice, then the open row of houses.
@@ -601,12 +628,20 @@ impl Spiel {
                 }
                 Wunsch::Laden(i) => self.laden(i),
                 Wunsch::Weiter => {
-                    let neu = (0..=3).filter(|&i| FileAccess::file_exists(&stand_pfad(i))).max_by_key(|&i| FileAccess::get_modified_time(&stand_pfad(i)));
+                    let neu = (0..=VORIGES).filter(|&i| gibt_es(i)).max_by_key(|&i| FileAccess::get_modified_time(&stand_pfad(i)));
                     if let Some(i) = neu {
                         self.laden(i);
                     }
                 }
-                Wunsch::Neu => self.beginne(Welt::neu(Time::singleton().get_unix_time_from_system() as u64)),
+                Wunsch::Neu(saat) => {
+                    self.beiseite();
+                    self.beginne(Welt::neu(saat));
+                }
+                Wunsch::Wuerfeln => {
+                    // Seven steps on, still divisible by three: the valleys keep their order.
+                    self.saat = (self.saat + 21) % 3_000_000_000;
+                    laut = "leaf";
+                }
                 Wunsch::Ton(v) | Wunsch::Musik(v) => {
                     if let Some(t) = &mut self.teile {
                         if matches!(w, Wunsch::Ton(_)) {
@@ -1073,7 +1108,7 @@ impl Spiel {
             Wahl::Ader(i) => t.zeichen.ring(welt, welt.adern[i].ort, 3., 0.25, hell(GOLD)),
             _ => {}
         }
-        if self.bodenschau {
+        if self.bodenschau || self.modus == Modus::Bau(Art::Acker) {
             // Good earth green, poor earth brown, around where one looks.
             let (x, z) = ((t.kamera.ist.x / 6.).round() * 6., (t.kamera.ist.z / 6.).round() * 6.);
             for j in -7..=7 {

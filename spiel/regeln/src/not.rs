@@ -249,6 +249,10 @@ impl Welt {
         }
     }
     // Field, garden, pasture
+    /// The sheaves a well kept field bears here in a year.
+    pub fn garben(&self, ort: Ort) -> f32 {
+        GARBEN * (0.45 + 0.7 * self.boden(ort))
+    }
     pub(crate) fn felder_wachsen(&mut self) {
         let j = self.jahreszeit();
         for b in &mut self.bauten {
@@ -263,9 +267,10 @@ impl Welt {
         }
         // The first morning of autumn everything is ripe.
         if j == 2 && self.tag() % 4 == 0 {
-            for b in &mut self.bauten {
+            let garben: Vec<f32> = self.bauten.iter().map(|b| if b.art == Acker { self.garben(b.ort) } else { 0. }).collect();
+            for (b, garben) in self.bauten.iter_mut().zip(garben) {
                 match b.art {
-                    Acker => b.reif = (GARBEN * b.wuchs + 0.3) as u16,
+                    Acker => b.reif = (garben * b.wuchs + 0.3) as u16,
                     Wohnhaus => b.reif = (10. * b.wuchs + 0.3) as u16,
                     _ => {}
                 }

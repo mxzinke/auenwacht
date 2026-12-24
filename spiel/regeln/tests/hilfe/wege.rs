@@ -216,7 +216,7 @@ impl Rat {
             }
             let mitte = match art {
                 Berghuette if zahl(art) > 0 => w.adern[0].ort,
-                Berghuette => land::KLIPPE,
+                Berghuette => land::TAELER[w.land.tal as usize].klippen[0],
                 Uferhaus => [20., 13.],
                 Bauernhof => [-32., 20.],
                 Marktplatz => [-22., 24.],
