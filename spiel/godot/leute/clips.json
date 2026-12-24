@@ -1372,6 +1372,50 @@
         ]
       }
     },
+    "mann_rammen": {
+      "dauer": 2.0,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.24
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_rammen_2": {
+      "dauer": 2.0,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.24
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
     "mann_kneten": {
       "dauer": 2.42,
       "schleife": true,

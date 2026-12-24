@@ -11,6 +11,7 @@ from bau import DACH, LEITER, bauen
 from dieb import DIEB, dieb
 from gelenke import E, kurve, rx, ry, rz, weich
 from kampf import KAMPF, aufrappeln, gefecht, sturz
+from ramme import RAMME, rammen
 
 NEU = {
     **ALLTAG,
@@ -18,6 +19,7 @@ NEU = {
     **LEITER,
     **DIEB,
     **DACH,
+    **RAMME,
     "kneten": (2.42, 0, "nudelholz", "arme"),
     "schmieden": (2.8, 0, "schmiedehammer", "rechts", [0.69, 1.58, 2.52]),
     "winken": (2.45, 0),
@@ -113,6 +115,8 @@ class Folge:
         if name in DIEB:
             dieb(self, name, t, u, hand)
             return
+        if name in RAMME:
+            return rammen(self, name, u, m, hand)
         if name in LEITER or name in DACH:
             bauen(self, name, t, u, m, hand)
             return
