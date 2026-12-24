@@ -84,6 +84,8 @@ struct Figur {
     laterne: Option<Gd<OmniLight3D>>,
     tracht: Tracht,
     umziehen: f32,
+    /// The next clothes, half put on.
+    neu: Option<Umkleide>,
     clip: String,
     /// Counts the postures, so that a blow keeps its kind until it is over.
     folge: (Haltung, u32),
@@ -142,6 +144,61 @@ struct Tracht {
     arm: bool,
     /// What is tied to the back: 0 nothing, otherwise a choice of bedding and sack.
     buendel: u8,
+}
+/// Clothes that are being put on, a layer in every picture, and the old ones that are still to be seen until then.
+struct Umkleide {
+    tracht: Tracht,
+    stufen: Stufen,
+    lage: usize,
+    alt: Vec<Gd<Node>>,
+}
+/// Everything that belongs to the clothes on these bones.
+fn getragen(gestell: &Gd<Skeleton3D>) -> Vec<Gd<Node>> {
+    gestell.get_children().iter_shared().filter(|x| x.is_in_group("kleid")).collect()
+}
+/// What somebody has tied to the back or the belt.
+fn guerte(m: &Mensch, t: &Tracht, gestell: &mut Gd<Skeleton3D>) {
+    if t.buendel > 0 {
+        // A sack with the household in it, the bedding rolled across the top.
+        let brust = format!("{}_chest", if m.wer == Wer::Kind { "kind" } else { sorte(m) });
+        let knochen = gestell.find_bone(&brust);
+        if knochen >= 0 {
+            let mut an = BoneAttachment3D::new_alloc();
+            gestell.add_child(&an);
+            an.add_to_group("kleid");
+            an.set_bone_name(&brust);
+            let ruhe = gestell.get_bone_global_rest(knochen);
+            let gross = if m.wer == Wer::Kind { 0.62 } else { 1. };
+            let mitte = Vector3::new(0., ruhe.origin.y, ruhe.origin.z);
+            let quer = Basis::from_axis_angle(Vector3::RIGHT, -0.12);
+            let rolle = ["tuchrolle_rot", "tuchrolle_blau", "tuchrolle_gold"][t.buendel as usize - 1];
+            for (name, ort, mass) in [("mehl", Vector3::new(0., -0.27, -0.25), Vector3::new(1.02, 0.92, 0.72)), (rolle, Vector3::new(0., 0.11, -0.25), Vector3::new(1.12, 1.05, 1.05))] {
+                let Some(mesh) = geraet(name) else { continue };
+                let mut stueck = MeshInstance3D::new_alloc();
+                stueck.set_mesh(&mesh);
+                let lage = Transform3D::new(quer * Basis::from_scale(mass * gross), mitte + ort * gross);
+                stueck.set_transform(ruhe.affine_inverse() * lage);
+                sicht(&stueck, 0., 90.);
+                an.add_child(&stueck);
+            }
+        }
+    }
+    let gurt = match t.kleid {
+        "spielmann" => ("laute", "mann_chest"),
+        "bader" => ("badertasche", "mann_pelvis"),
+        "pilger" => ("pilgerstab", "mann_chest"),
+        _ => return,
+    };
+    if let Some(mesh) = geraet(gurt.0) {
+        let mut an = BoneAttachment3D::new_alloc();
+        gestell.add_child(&an);
+        an.add_to_group("kleid");
+        an.set_bone_name(gurt.1);
+        let mut stueck = MeshInstance3D::new_alloc();
+        stueck.set_mesh(&mesh);
+        sicht(&stueck, 0., 60.);
+        an.add_child(&stueck);
+    }
 }
 /// The clothes for near, middle and far, and the plainer shadow of those nearby. Only what the distance asks for
 /// is there for Godot: every piece that moves along costs, seen or not.
@@ -421,87 +478,46 @@ impl Leute {
     /// Puts the clothes on, over the same bones, so that no movement starts anew.
     fn anziehen(&self, m: &Mensch, t: &Tracht, gestell: &mut Gd<Skeleton3D>) -> Stufen {
         let mut stufen = Stufen::default();
-        for x in gestell.get_children().iter_shared() {
-            if x.is_in_group("kleid") {
-                x.free();
-            }
-        }
-        let faerbung = self.faerbung(m, t);
-        for (i, name) in self.stuecke(m, t).into_iter().enumerate() {
-            for (l, wurf) in [Wurf::OFF, Wurf::ON, Wurf::ON, Wurf::SHADOWS_ONLY].into_iter().enumerate() {
-                let (von, bis) = WEITEN[l];
-                let Some((mesh, haut)) = self.schrank.get(&format!("{name}_{}", if l == 3 { 1 } else { l })) else { continue };
-                let mut x = MeshInstance3D::new_alloc();
-                x.set_mesh(mesh);
-                x.set_skin(haut);
-                x.add_to_group("kleid");
-                x.set_cast_shadows_setting(wurf);
-                // Room for every posture. Else Godot measures each piece on the bones, in every picture.
-                x.set_custom_aabb(HUELLE);
-                if let Some(s) = &self.stoff {
-                    x.set_material_override(s);
-                }
-                // A hand's breadth of both, for each layer has its own middle, and no head goes missing between two.
-                sicht(&x, von, bis + 0.3);
-                x.set_visible(false);
-                gestell.add_child(&x);
-                x.set_skeleton_path("..");
-                x.set_instance_shader_parameter("person", &((m.id % 97) as f32).to_variant());
-                if name.contains("_k") || name.contains("_b") || name.contains("_h") || name.contains("_o") {
-                    x.add_to_group("kopf");
-                }
-                stufen.netze[l].push(x.clone());
-                if i == 0 && t.arm {
-                    x.set_instance_shader_parameter("blass", &0.55f32.to_variant());
-                }
-                if let Some((_, [oben, unten])) = faerbung.as_ref().filter(|f| f.0 == name) {
-                    x.set_instance_shader_parameter("farbe_oben", &oben.to_variant());
-                    x.set_instance_shader_parameter("farbe_unten", &unten.to_variant());
-                }
-            }
-        }
-        if t.buendel > 0 {
-            // A sack with the household in it, the bedding rolled across the top.
-            let brust = format!("{}_chest", if m.wer == Wer::Kind { "kind" } else { sorte(m) });
-            let knochen = gestell.find_bone(&brust);
-            if knochen >= 0 {
-                let mut an = BoneAttachment3D::new_alloc();
-                gestell.add_child(&an);
-                an.add_to_group("kleid");
-                an.set_bone_name(&brust);
-                let ruhe = gestell.get_bone_global_rest(knochen);
-                let gross = if m.wer == Wer::Kind { 0.62 } else { 1. };
-                let mitte = Vector3::new(0., ruhe.origin.y, ruhe.origin.z);
-                let quer = Basis::from_axis_angle(Vector3::RIGHT, -0.12);
-                let rolle = ["tuchrolle_rot", "tuchrolle_blau", "tuchrolle_gold"][t.buendel as usize - 1];
-                for (name, ort, mass) in [("mehl", Vector3::new(0., -0.27, -0.25), Vector3::new(1.02, 0.92, 0.72)), (rolle, Vector3::new(0., 0.11, -0.25), Vector3::new(1.12, 1.05, 1.05))] {
-                    let Some(mesh) = geraet(name) else { continue };
-                    let mut stueck = MeshInstance3D::new_alloc();
-                    stueck.set_mesh(&mesh);
-                    let lage = Transform3D::new(quer * Basis::from_scale(mass * gross), mitte + ort * gross);
-                    stueck.set_transform(ruhe.affine_inverse() * lage);
-                    sicht(&stueck, 0., 90.);
-                    an.add_child(&stueck);
-                }
-            }
-        }
-        let gurt = match t.kleid {
-            "spielmann" => ("laute", "mann_chest"),
-            "bader" => ("badertasche", "mann_pelvis"),
-            "pilger" => ("pilgerstab", "mann_chest"),
-            _ => return stufen,
-        };
-        if let Some(mesh) = geraet(gurt.0) {
-            let mut an = BoneAttachment3D::new_alloc();
-            gestell.add_child(&an);
-            an.add_to_group("kleid");
-            an.set_bone_name(gurt.1);
-            let mut stueck = MeshInstance3D::new_alloc();
-            stueck.set_mesh(&mesh);
-            sicht(&stueck, 0., 60.);
-            an.add_child(&stueck);
-        }
+        getragen(gestell).into_iter().for_each(|x| x.free());
+        (0..WEITEN.len()).for_each(|l| self.lage_an(m, t, gestell, l, &mut stufen));
+        guerte(m, t, gestell);
         stufen
+    }
+    /// All pieces for one distance, not to be seen yet.
+    fn lage_an(&self, m: &Mensch, t: &Tracht, gestell: &mut Gd<Skeleton3D>, l: usize, stufen: &mut Stufen) {
+        let faerbung = self.faerbung(m, t);
+        let wurf = [Wurf::OFF, Wurf::ON, Wurf::ON, Wurf::SHADOWS_ONLY][l];
+        let (von, bis) = WEITEN[l];
+        for (i, name) in self.stuecke(m, t).into_iter().enumerate() {
+            let Some((mesh, haut)) = self.schrank.get(&format!("{name}_{}", if l == 3 { 1 } else { l })) else { continue };
+            let mut x = MeshInstance3D::new_alloc();
+            x.set_mesh(mesh);
+            x.set_skin(haut);
+            x.add_to_group("kleid");
+            x.set_cast_shadows_setting(wurf);
+            // Room for every posture. Else Godot measures each piece on the bones, in every picture.
+            x.set_custom_aabb(HUELLE);
+            if let Some(s) = &self.stoff {
+                x.set_material_override(s);
+            }
+            // A hand's breadth of both, for each layer has its own middle, and no head goes missing between two.
+            sicht(&x, von, bis + 0.3);
+            x.set_visible(false);
+            gestell.add_child(&x);
+            x.set_skeleton_path("..");
+            x.set_instance_shader_parameter("person", &((m.id % 97) as f32).to_variant());
+            if name.contains("_k") || name.contains("_b") || name.contains("_h") || name.contains("_o") {
+                x.add_to_group("kopf");
+            }
+            stufen.netze[l].push(x.clone());
+            if i == 0 && t.arm {
+                x.set_instance_shader_parameter("blass", &0.55f32.to_variant());
+            }
+            if let Some((_, [oben, unten])) = faerbung.as_ref().filter(|f| f.0 == name) {
+                x.set_instance_shader_parameter("farbe_oben", &oben.to_variant());
+                x.set_instance_shader_parameter("farbe_unten", &unten.to_variant());
+            }
+        }
     }
     fn figur(&mut self, m: &Mensch, tracht: &Tracht) -> Option<Figur> {
         let art = sorte(m);
@@ -546,6 +562,7 @@ impl Leute {
             laterne: None,
             tracht: tracht.clone(),
             umziehen: 0.,
+            neu: None,
             clip: String::new(),
             folge: (Haltung::Stehen, m.id),
             hub: 0.,
@@ -604,6 +621,7 @@ impl Leute {
     }
     /// Turns the heads of those near enough to be seen doing it.
     pub fn schauen(&mut self, welt: &Welt, auge: Vector3, dt: f32) {
+        let _p = landschaft::profil::teil("Blicke");
         self.blicke.zeige(welt, &self.figuren, auge, dt);
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, anteil: f32, nacht: f32, tempo: f32, dt: f32, blut: bool, feld: &Blickfeld) {
@@ -696,17 +714,46 @@ impl Leute {
             if let Some(f) = self.figuren.get_mut(&m.id).filter(|f| f.tracht != tracht) {
                 f.umziehen += dt;
                 let feind = matches!(m.rolle, Rolle::Raeuber(_));
-                if (m.drin.is_some() || f.umziehen > 150.) && !umgezogen || feind || m.buendel && f.tracht.buendel == 0 {
+                // Bandits come as they are, and nobody arrives without his bundle.
+                let sofort = feind || m.buendel && f.tracht.buendel == 0;
+                let mitten = f.neu.is_some();
+                if (m.drin.is_some() || f.umziehen > 150. || mitten) && !umgezogen && !landschaft::profil::genug() || sofort {
                     umgezogen = true;
-                    f.umziehen = 0.;
                     // The lantern belongs to the figure itself.
                     if (f.tracht.kleid == "wache") != (kleid == "wache") {
                         self.figuren.remove(&m.id).unwrap().knoten.queue_free();
                     } else {
-                        f.tracht = tracht.clone();
                         let mut gestell = f.gestell.clone();
-                        let stufen = self.anziehen(m, &tracht, &mut gestell);
-                        self.figuren.get_mut(&m.id).unwrap().stufen = stufen;
+                        let neu = f.neu.take();
+                        // One distance in every picture beside the old clothes, and with the last one they are changed.
+                        let mut neu = match neu.filter(|n| n.tracht == tracht) {
+                            Some(n) => n,
+                            None => {
+                                let alt: Vec<_> = f.stufen.netze.iter().flatten().map(|x| x.instance_id()).collect();
+                                let guertel = |x: &Gd<Node>| x.is_class("BoneAttachment3D");
+                                let (alt, halb): (Vec<_>, Vec<_>) = getragen(&gestell).into_iter().partition(|x| guertel(x) || alt.contains(&x.instance_id()));
+                                halb.into_iter().for_each(|x| x.free());
+                                Umkleide { tracht: tracht.clone(), stufen: Stufen::default(), lage: 0, alt }
+                            }
+                        };
+                        loop {
+                            let _p = landschaft::profil::teil("Leute Umkleide");
+                            self.lage_an(m, &tracht, &mut gestell, neu.lage, &mut neu.stufen);
+                            neu.lage += 1;
+                            if !sofort || neu.lage == WEITEN.len() {
+                                break;
+                            }
+                        }
+                        let f = self.figuren.get_mut(&m.id).unwrap();
+                        if neu.lage < WEITEN.len() {
+                            f.neu = Some(neu);
+                        } else {
+                            neu.alt.into_iter().for_each(|x| x.free());
+                            guerte(m, &tracht, &mut gestell);
+                            f.umziehen = 0.;
+                            f.tracht = tracht.clone();
+                            f.stufen = neu.stufen;
+                        }
                     }
                 }
             }

@@ -38,6 +38,7 @@ pub struct Standfuss {
 #[godot_api]
 impl ISkeletonModifier3D for Standfuss {
     fn process_modification(&mut self) {
+        let _p = landschaft::profil::teil("Füße");
         let Some(mut g) = self.base().get_skeleton() else { return };
         let dt = std::mem::take(&mut self.dt);
         let welt = g.get_global_transform();
