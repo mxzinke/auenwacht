@@ -1,10 +1,10 @@
 use super::*;
 use fachwerk::{TRAUFE, Wand};
-use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::f32::consts::{PI, TAU};
 pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
     match art {
         Marktplatz => markt(w, bau),
-        Muehle => muehle(w, bau),
+        Muehle => muehle::muehle(w, bau),
         Bauernhof | Berghuette | Handwerkerhaus | Taverne => langhaus(w, bau, art),
         _ => unreachable!(),
     }
@@ -280,52 +280,4 @@ fn markt(w: &mut Werk, bau: &mut Bau) {
     }
     lampe(w, bau, V(1.031, 2.252, 0.36));
     platz::markt(w);
-}
-fn muehle(w: &mut Werk, bau: &mut Bau) {
-    let n = 8;
-    w.kranz(0.118, Bruchstein, STEIN, X * 0., &[(3.42, -0.8), (3.42, 0.57), (3.205, 0.57), (2.81, 4.216), (0., 4.216)], n);
-    w.kranz(0.598, Putz, KALK, Y * 4.216, &[(2.814, 0.), (2.283, 4.175), (0., 4.175)], n);
-    w.kranz(0.362, Brett, HOLZ, Y * 4.122, &[(0., 0.), (3.951, 0.), (3.951, 0.211), (0., 0.211)], n);
-    for j in 0..n {
-        let r = kreis(TAU * (j as f32 - 0.5) / n as f32);
-        let s = kreis(TAU * (j as f32 + 0.5) / n as f32);
-        w.brett(0.264, EICHE, r * 2.787 + Y * 4.186, r * 2.276 + Y * 8.393, 0.171);
-        if w.nah {
-            w.brett(0.37, EICHE, r * 2.851 + Y * 2.982, r * 3.857 + Y * 4.176, 0.173);
-        }
-        w.brett(0.932, EICHE, r * 3.876 + Y * 5.214, s * 3.876 + Y * 5.214, 0.108);
-        for k in 0..if w.nah { 5 } else { 1 } {
-            w.pfahl(0.93, (r + (s - r) * (k as f32 / 5.)) * 3.876 + Y * 4.319, 0.899, 0.074);
-        }
-        if j % 2 == 0 && j != 0 {
-            let mitte = (r + s).eins();
-            w.lokal(mitte * 2.464, Y.kreuz(mitte), |w| burg::bogen(w, Y * 5.36, 0.317, 0.81, false));
-        }
-    }
-    burg::bogen(w, Z * 3.042 + Y * 0.082, 0.821, 2.019, true);
-    w.kranz(0.412, Balken, EICHE, Y * 8.367, &[(0., -0.083), (2.93, -0.083), (2.93, 0.061), (0., 0.061)], 8);
-    w.haube(Y * 8.367, 2.929, 2.854, Ziegel, dach::dachton(Ziegel, ROT), n);
-    let p = V(0., 7.381, 4.387);
-    w.rund(0.691, Balken, EICHE, p - Z * 2.51, p + Z * 0.138, 0.259);
-    w.dreh(bau, p, Z, |rad| {
-        rad.rund(0.936, Balken, HOLZ, -Z * 0.156, Z * 0.222, 0.381);
-        for i in 0..4 {
-            let a = kreis(PI * 0.25 + i as f32 * FRAC_PI_2);
-            let u = V(a.0, a.2, 0.);
-            let v = Z.kreuz(u);
-            rad.brett(0.942, EICHE, u * 0.26, u * 6.488, 0.154);
-            rad.brett(0.956, HOLZ, u * 1.594 + v * 1.271, u * 6.463 + v * 1.271, 0.09);
-            for j in 0..=10 {
-                let q = u * (1.59 + j as f32 * 0.487);
-                rad.brett(0.955, HOLZ, q, q + v * 1.346, 0.073);
-                if j < 10 {
-                    rad.tafel(0.977, Tuch, LEINEN, q + u * 0.244 + v * 0.648 - Z * 0.052, v * 0.614, u * 0.244);
-                    rad.tafel(0.977, Tuch, LEINEN, q + u * 0.244 + v * 0.648 - Z * 0.051, u * 0.244, v * 0.614);
-                }
-            }
-        }
-    });
-    bau.platz("korn", V(-1.565, 0., 2.981), 0.);
-    bau.platz("mehl", V(1.565, 0., 2.981), 0.);
-    lampe(w, bau, V(1.036, 2.277, 3.179));
 }

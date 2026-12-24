@@ -13,6 +13,7 @@ mod innenhof;
 mod lager;
 mod land;
 mod markt;
+mod muehle;
 mod platz;
 mod reet;
 pub mod schnee;
