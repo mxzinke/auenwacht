@@ -47,6 +47,8 @@ Vor jedem neuen Dorf wählt man eines von drei Tälern. Eine Karte zeigt es von 
 
 Der Boden entscheidet über die Ernte: Ein gewöhnlicher Acker trägt rund 28 Garben, auf schlechtem Grund etwa 20, in der Kornkammer eines Tals bis zu 40. Die Kornkammer liegt immer im Nachbarland.
 
+Gesät wird zweimal im Jahr. Was im Frühling bis zum zweiten Sommertag in der Erde ist, wird am ersten Herbstmorgen geschnitten. Wintersaat kommt im Herbst in den Boden, schläft unter dem Schnee und ist mitten im Sommer reif. Ein Acker trägt also einmal im Jahr, und wer den Frühling verpasst, verliert kein ganzes Jahr. Die Tafel am Acker sagt, wie viele Garben in wie vielen Tagen zu erwarten sind.
+
 ## Wer was entscheidet
 
 - **Arbeit:** Eine freie Stelle besetzt das Dorf selbst, mit dem, der am nächsten wohnt und frei ist. Mit zwei Klicks setzt man jemanden um oder schließt einen Betrieb.
@@ -66,7 +68,7 @@ Der Boden entscheidet über die Ernte: Ein gewöhnlicher Acker trägt rund 28 Ga
 
 | Nachts | Was man sieht | Was man tun kann |
 |---|---|---|
-| Dämmerung | Heimweg, Lichter gehen an, bis zu drei Bewohner stehen am Burgtor | einem etwas für morgen versprechen |
+| Dämmerung | Heimweg, Lichter gehen an, bis zu drei Bewohner stehen am Burgtor | einem etwas für morgen versprechen, Antwort bis zum nächsten Abend |
 | Abend | Taverne, Gespräche, Musik | zuhören: Hier erfährt man, was fehlt und wer streitet |
 | Tiefe Nacht | Nachtwächter mit Laterne, Diebe an dunklen Wegen, Meiler und Ofen glühen | den Wächter schicken, Bauplätze für morgen abstecken, Aufträge ordnen |
 | Vor Sonnenaufgang | Der Bäcker heizt an, der Fischer rudert hinaus | sehen, ob beide genug Holz und Netze haben |
@@ -206,7 +208,7 @@ Im Spiel schaltet der Rang des Ortes frei, und auch innerhalb eines Rangs kommt 
 
 Eine Spielwoche hat vier Tage, der vierte ist Markttag. Das passt zum Mittelalter: Laut dem [Historischen Lexikon der Schweiz](https://hls-dhs-dss.ch/de/articles/013739/) gab es Wochenmärkte an ein bis drei festen Tagen und dazu Jahrmärkte, die einen bis mehrere Tage dauerten. Gehandelt werden durfte nur auf dem Marktplatz und nur in der Zeit, die Glocke und Fähnchen anzeigten. Das übernehmen wir: Die Glocke eröffnet, das Fähnchen hängt, solange gehandelt wird.
 
-1. **Kerbe:** Am Regal zieht man je Ware eine Marke, „so viel bleibt hier“. Alles darüber geht von selbst an den Stand.
+1. **Kerbe:** Am Marktstand oder am Regal setzt man je Ware eine Marke, „so viel bleibt hier“. Alles darüber geht von selbst an den Stand.
 2. **Preis:** Je vier Lasten sinkt der Verkaufspreis um einen Taler, der Kaufpreis steigt um einen. Beim nächsten Markt gilt wieder der Grundwert.
 3. **Jahreszeit:** Knappes kostet einen Taler mehr, Überfluss einen weniger.
 4. **Der Wagen ist das Preisschild:** voll heißt billig, fast leer heißt teuer.
