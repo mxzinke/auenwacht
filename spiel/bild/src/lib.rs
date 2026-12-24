@@ -497,6 +497,7 @@ impl INode3D for Spiel {
         t.haeuser.daecher(&mut self.welt);
         t.leute.nass = t.natur.wetter().regen > 0.3;
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut);
+        t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
         t.leute.umreisse(if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
         t.tiere.zeige(&self.welt, t.kamera.knoten.get_position(), tempo, dt, &mut t.leute.schlaege);
         // A tree that has just hit the ground.
@@ -511,7 +512,7 @@ impl INode3D for Spiel {
         t.wirkung.umfeld(&self.welt, &t.leute, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
         t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
         t.aufbau.zeige(&self.welt, &t.haeuser, abend, tempo, dt);
-        t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger());
+        t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt);
         let regen = t.natur.wetter().regen;
         t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, regen, dt);
         if !matches!(self.wahl, Wahl::Platz(_)) && self.pinsel.is_empty() {
@@ -2096,6 +2097,9 @@ impl Spiel {
         let mass = self.base().get_window().map_or(1., |f| f.get_content_scale_factor());
         if let Some(s) = &mut self.spur {
             s.mass = mass;
+            if s.bis.as_ref().is_some_and(|b| self.welt.leute.iter().any(|m| m.drin.is_none() && format!("{:?}", m.haltung).eq_ignore_ascii_case(b))) {
+                s.warte = 0;
+            }
         }
         let Some(l) = self.spur.as_mut().and_then(|s| s.naechste()) else { return };
         let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);

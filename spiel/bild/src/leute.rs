@@ -1,6 +1,8 @@
 //! The figures: they follow the rules a tenth of a second behind, smoothly.
 #[path = "gefecht.rs"]
 mod gefecht;
+#[path = "blick.rs"]
+mod blick;
 use crate::formen::{lade, sicht};
 use crate::haeuser::{Haeuser, geraet, warenbild};
 use godot::classes::animation::LoopMode;
@@ -145,6 +147,9 @@ pub struct Leute {
     umrissen: Option<(u32, Tracht)>,
     /// Nobody sits down in wet grass.
     pub nass: bool,
+    /// Four at the trunk swing as one.
+    pub rammtakt: f32,
+    blicke: blick::Blicke,
 }
 /// One figure each of man, woman and child, with only its own movements.
 fn vorlagen() -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<Gd<ShaderMaterial>>) {
@@ -314,7 +319,7 @@ impl Leute {
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
         let buch: Buch = serde_json::from_str(&text).unwrap_or_default();
         let (vorlagen, schrank, stoff) = vorlagen();
-        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), schlaege: vec![], traegt: [None; 2], nass: false, umrissen: None }
+        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), schlaege: vec![], traegt: [None; 2], nass: false, umrissen: None, rammtakt: 0., blicke: Default::default() }
     }
     /// The parts for one person: body, head and, if the trade or the frost asks for it, hat and cape.
     fn stuecke(&self, m: &Mensch, t: &Tracht) -> Vec<String> {
@@ -514,8 +519,13 @@ impl Leute {
         }
         self.umrissen = neu;
     }
+    /// Turns the heads of those near enough to be seen doing it.
+    pub fn schauen(&mut self, welt: &Welt, auge: Vector3, dt: f32) {
+        self.blicke.zeige(welt, &self.figuren, auge, dt);
+    }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, anteil: f32, nacht: f32, tempo: f32, dt: f32, blut: bool) {
         self.schlaege.clear();
+        self.rammtakt = if welt.leute.iter().any(|m| m.haltung == Haltung::Ramme) { (self.rammtakt + dt * tempo) % crate::wehr::TAKT } else { 0. };
         self.betten_zeigen(welt, anteil, blut);
         let leer = Clip::default();
         // Two who hold hands step in time.
@@ -851,6 +861,13 @@ impl Leute {
             if f.tempo != lauf * tempo {
                 f.tempo = lauf * tempo;
                 f.spieler.set_speed_scale(f.tempo);
+            }
+            if m.haltung == Haltung::Ramme && f.clip.contains("_rammen") {
+                let fern = (f.seit - self.rammtakt).abs();
+                if fern.min(c.dauer - fern) > 0.06 {
+                    f.seit = self.rammtakt;
+                    f.spieler.seek(f.seit as f64);
+                }
             }
             let alt = f.seit;
             if let Some(t) = takt {

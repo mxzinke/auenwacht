@@ -94,6 +94,14 @@ impl Bau {
     pub fn steht_als(&self) -> u8 {
         self.wehr.as_ref().and_then(|w| w.steht).unwrap_or(self.stufe)
     }
+    /// What stands taller than the walk: middle and radius of its round towers.
+    pub(crate) fn turmrund(&self) -> [Option<(Ort, f32)>; 2] {
+        match self.art {
+            Eckturm if self.haelt() => [Some((self.ort, 1.55)), None],
+            Tor if self.steht_als() > 0 => [Some((self.welt([-2.3, 0.33]), 0.95)), Some((self.welt([2.3, 0.33]), 0.95))],
+            _ => [None; 2],
+        }
+    }
     /// One can walk on top of it from end to end.
     pub fn gangbar(&self) -> bool {
         self.fortschritt >= 1. && self.haelt()

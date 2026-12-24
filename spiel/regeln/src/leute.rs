@@ -820,6 +820,8 @@ impl Welt {
                 }
                 fertig
             }
+            // Nobody swings a trunk alone.
+            Wirkung::Ramme(_) if m.seit > 1.2 && !self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.haltung == Haltung::Ramme) => true,
             Wirkung::Ramme(id) => self.beschaedigen(id, dt / (4. * TORHAELT[self.bau(id).map_or(0, |b| b.steht_als().min(1)) as usize])),
             Wirkung::Hauen(id) => self.beschaedigen(id, dt / 95.),
             Wirkung::Flicken(id) => {

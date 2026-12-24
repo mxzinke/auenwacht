@@ -1,5 +1,6 @@
 //! Plays back mouse work from a file, for tests: one order a line.
 //!   warte N | klick X Y | rechts X Y | zeiger X Y | zieh X Y X2 Y2 | dreh X Y X2 Y2 | rad N X Y
+//!   bis POSTURE N: waits until somebody does that, N pictures at most
 //!   welt X Z (click on a spot of the valley) | haus NAME | knopf TEXT | bild FILE | tempo V | sage | ende
 use godot::classes::*;
 use godot::global::{MouseButton, MouseButtonMask};
@@ -15,12 +16,14 @@ pub struct Spur {
     /// For films the mouse glides and can be seen.
     pub film: bool,
     pub maus: Vector2,
+    /// Waits for this posture.
+    pub bis: Option<String>,
 }
 impl Spur {
     pub fn neu(pfad: &str) -> Option<Self> {
         let t = std::fs::read_to_string(pfad).ok()?;
         let zeilen = t.lines().map(|l| l.split_whitespace().map(String::from).collect::<Vec<_>>()).filter(|l| !l.is_empty() && !l[0].starts_with('#')).collect();
-        Some(Self { zeilen, warte: 20, mass: 1., ereignisse: VecDeque::new(), film: false, maus: Vector2::new(900., 520.) })
+        Some(Self { zeilen, warte: 20, mass: 1., ereignisse: VecDeque::new(), film: false, maus: Vector2::new(900., 520.), bis: None })
     }
     /// The next order, once the last one has had its effect.
     pub fn naechste(&mut self) -> Option<Vec<String>> {
@@ -36,11 +39,16 @@ impl Spur {
             return None;
         }
         self.warte = 4;
+        self.bis = None;
         let l = self.zeilen.pop_front()?;
         let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
         let p = Vector2::new(z(1), z(2));
         match l[0].as_str() {
             "warte" => self.warte = z(1) as i32,
+            "bis" => {
+                self.bis = l.get(1).cloned();
+                self.warte = z(2) as i32;
+            }
             "zeiger" if self.film => {
                 let von = self.maus;
                 for k in 1..=24 {

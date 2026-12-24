@@ -327,7 +327,8 @@ mod tests {
                 for achse in [X, -X, Y, -Y, Z, -Z] {
                     let rand = |lod: &[Netz]| lod.iter().flat_map(|netz| &netz.ort).map(|&p| punkt(p).punkt(achse)).fold(f32::MIN, f32::max);
                     let abweichung = (rand(&bau.nah) - rand(&bau.fern)).abs();
-                    assert!(abweichung < 0.15, "{art:?} {saat} {achse:?} {abweichung}");
+                    // A single flower may stick out a little further.
+                    assert!(abweichung < 0.2, "{art:?} {saat} {achse:?} {abweichung}");
                 }
                 if art == Wohnhaus {
                     assert!(n <= 28000, "{saat} {n}");

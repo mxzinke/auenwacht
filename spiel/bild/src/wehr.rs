@@ -184,7 +184,7 @@ impl Belagerung {
     pub fn schwung(&self) -> f32 {
         self.schwung
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, traeger: [Option<Transform3D>; 2]) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, traeger: [Option<Transform3D>; 2], rammtakt: f32) {
         let mut soll: HashMap<u64, (u32, Transform3D, f32)> = HashMap::new();
         let mut lehne = |id: u64, u: Vector3, o: Vector3| {
             let hoch = (o - u).normalized();
@@ -262,9 +262,8 @@ impl Belagerung {
             return;
         };
         let s = if welt.drinnen(tor.welt([0., 3.])) { -1. } else { 1. };
-        let stoesst: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Ramme).collect();
-        let t = if let Some(m) = stoesst.first() {
-            self.schwung = schwung(m.seit);
+        let t = if welt.leute.iter().filter(|m| m.haltung == Haltung::Ramme).count() > 1 {
+            self.schwung = schwung(rammtakt);
             let o = tor.welt([0., s * (2.75 - 0.42 * self.schwung)]);
             lage(o, welt.land.y(o) + 0.72 + 0.05 * self.schwung.abs(), tor.dreh + if s > 0. { PI } else { 0. })
         } else if let Some(t) = traeger[0] {

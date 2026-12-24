@@ -611,17 +611,28 @@ fn satteldach(w: &mut Werk, von: f32, bis: f32, traufe: f32, vorn: f32, hinten: 
 }
 /// Leaves climbing up a wall, thick at the foot and thin at the top. The frame lies on the wall.
 pub(crate) fn bewuchs(w: &mut Werk, x: f32, breit: f32, hoch: f32) {
-    let n = if w.nah { (breit * hoch * 34.) as usize } else { 5 };
+    let n = if w.nah { (breit * hoch * 68.) as usize } else { 5 };
     for i in 0..n {
         let t = ((i as f32 + 0.5) / n as f32).powf(1.25);
         let u = w.los.zw(-1., 1.);
         let q = x + breit * 0.5 * u * (1. - 0.62 * t) + 0.24 * (t * 5. + x).sin();
         let m = V(q, 0.05 + hoch * t * (1. - 0.25 * u * u), w.los.zw(0.03, 0.12));
-        let r = if w.nah { w.los.zw(0.09, 0.16) } else { breit * 0.32 };
+        let r = if w.nah { w.los.zw(0.055, 0.105) } else { breit * 0.32 };
         let farbe = V(0.2, 0.43, 0.055) * w.los.zw(0.5, 1.35);
         let (a, k) = (w.los.zw(-0.6, 0.6), w.los.zw(-0.05, 0.05));
         let (s, c) = a.sin_cos();
         let d = |u: f32, v: f32, z: f32| m + V(u * c - v * s, u * s + v * c, z) * r;
+        if w.nah {
+            // Three lobes, the tip mostly downwards, every leaf held a little differently to the light.
+            let kipp = w.los.zw(-0.35, 0.45);
+            let l = |u: f32, v: f32, z: f32| d(u, -v, z + v * kipp);
+            let mut blatt = [l(0., -0.7, 0.1), l(-0.95, -0.4, k * 4.), l(-0.42, 0.08, 0.12), l(0., 1.1, 0.), l(0.42, 0.08, 0.12), l(0.95, -0.4, k * -4.)];
+            if (blatt[2] - blatt[0]).kreuz(blatt[3] - blatt[0]).2 < 0. {
+                blatt.reverse();
+            }
+            w.flaeche(0.97 + 0.02 * t, Pflanze, farbe, &blatt);
+            continue;
+        }
         w.flaeche(0.97 + 0.02 * t, Pflanze, farbe, &[d(0., -1.1, 0.3), d(0.8, 0., k), d(0., 0.95, -0.2), d(-0.8, 0., -k)]);
     }
 }
@@ -1128,7 +1139,7 @@ mod tests {
             }
             let zahl = |n: &[Netz]| n.iter().map(|n| n.index.len() / 3).sum::<usize>();
             let (nah, fern) = (zahl(&m.nah), zahl(&m.fern));
-            assert!(fern * 4 <= nah && nah < 9000, "{b:?} nah {nah} fern {fern}");
+            assert!(fern * 4 <= nah && nah < 9600, "{b:?} nah {nah} fern {fern}");
         }
     }
     /// Two neighbours with a bend and a slope between them end in the same line.

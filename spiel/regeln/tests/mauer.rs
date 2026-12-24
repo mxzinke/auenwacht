@@ -232,6 +232,9 @@ struct Ausgang {
     raeuber: u32,
     bruch: u32,
     abgezogen: u32,
+    /// Arrows shot from the wall, and hits among them.
+    oben: u32,
+    treffer: u32,
 }
 fn angriff(saat: u64, stufe: Option<u8>, wachen: usize, koepfe: u16) -> Ausgang {
     let mut w = Welt::neu(saat);
@@ -265,9 +268,14 @@ fn angriff(saat: u64, stufe: Option<u8>, wachen: usize, koepfe: u16) -> Ausgang 
     w.ueberfall(e, koepfe);
     let tote = w.geschichte.tote;
     let vorher = w.gemeldet;
-    schritte(&mut w, 420.);
+    let mut a = Ausgang::default();
+    for _ in 0..4200 {
+        w.schritt();
+        let neu = w.pfeile.iter().filter(|p| p.hoch > 0. && p.seit <= 0.05);
+        (a.oben, a.treffer) = neu.fold((a.oben, a.treffer), |x, p| (x.0 + 1, x.1 + p.sitzt as u32));
+    }
     w.bilanz().unwrap();
-    let mut a = Ausgang { tote: w.geschichte.tote - tote, ..Default::default() };
+    a.tote = w.geschichte.tote - tote;
     for m in w.meldungen.iter().rev().take((w.gemeldet - vorher) as usize) {
         match &m.was {
             welt::Was::Diebstahl(_, n) => a.beute += *n as u32,
@@ -289,6 +297,8 @@ fn eine_mauer_lohnt_sich() {
             raeuber: a.raeuber + b.raeuber,
             bruch: a.bruch + b.bruch,
             abgezogen: a.abgezogen + b.abgezogen,
+            oben: a.oben + b.oben,
+            treffer: a.treffer + b.treffer,
         })
     };
     let klein = (summe(None, 0, 3), summe(Some(0), 0, 3));
@@ -304,6 +314,8 @@ fn eine_mauer_lohnt_sich() {
     println!("sechs Räuber, vier Wachen:\n  ohne {ohne:?}\n  Palisade {holz:?}\n  Stein {stein:?}");
     assert!(holz.beute <= ohne.beute && stein.beute <= holz.beute);
     assert!(stein.tote <= ohne.tote);
+    // Whoever stands up there has a clear shot at the gate.
+    assert!(stein.oben >= 5 && holz.oben >= 5);
 }
 #[test]
 fn alte_mauern_bleiben_aus_stein() {
