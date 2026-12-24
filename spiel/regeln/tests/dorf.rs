@@ -473,3 +473,21 @@ fn auch_bei_leeren_faessern_gibt_es_klatsch() {
     assert!(w.gehoertes().is_some());
     w.bilanz().unwrap();
 }
+
+/// Sample the dusk decision in wealthy villages, leaving lone thieves alone.
+#[test]
+fn im_auental_bleibt_der_erste_winter_ruhig() {
+    for saat in 1..=3 {
+        let mut w = Welt::neu(saat);
+        w.rang = wunsch::Rang::Dorf;
+        w.taler = 500;
+        let mut bande = |tag: u32| {
+            w.zeit = (tag as f64 + 0.75) * TAG as f64 - 0.05;
+            w.schritt();
+            w.vorhaben.take().is_some_and(|v| v.koepfe > 0)
+        };
+        assert_eq!((12..28).any(&mut bande), saat != 3);
+        assert!((28..44).any(&mut bande));
+        w.bilanz().unwrap();
+    }
+}

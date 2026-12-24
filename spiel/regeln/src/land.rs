@@ -83,6 +83,8 @@ pub struct Tal {
     /// How dense the woods are, and how many of them are firs.
     wald: f32,
     nadel: f32,
+    /// First winter in which raiders can arrive.
+    pub(crate) raeuber_ab_winter: u32,
     /// How good the soil is.
     pub boden: f32,
     /// Whose soil is far better than the rest.
@@ -97,6 +99,7 @@ pub const TAELER: [Tal; 3] = [
     // Lake and forest, a little of everything.
     Tal {
         name: "Auental",
+        raeuber_ab_winter: 2,
         seen: &[([62., 34.], 36.)],
         klippen: &[[40., -44.]],
         berge: ([74., 126.], 17.),
@@ -124,6 +127,7 @@ pub const TAELER: [Tal; 3] = [
     // Wide fields between two ponds. Bread is easy, wood and iron are not.
     Tal {
         name: "Weiherfeld",
+        raeuber_ab_winter: 1,
         seen: &[([-58., 26.], 20.), ([56., 46.], 17.)],
         klippen: &[[-46., -48.]],
         berge: ([88., 130.], 12.),
@@ -151,6 +155,7 @@ pub const TAELER: [Tal; 3] = [
     // A narrow valley under the rock. Ore everywhere, and hardly a field that deserves the name.
     Tal {
         name: "Steingrund",
+        raeuber_ab_winter: 1,
         seen: &[([46., 30.], 18.)],
         klippen: &[[38., -40.], [-52., -22.]],
         berge: ([62., 108.], 25.),

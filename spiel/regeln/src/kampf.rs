@@ -67,7 +67,8 @@ impl Welt {
     }
     /// Whether a band sets out tonight, and how many.
     pub(crate) fn ueberfall_heute(&mut self, wachen: f32) -> Option<u16> {
-        if self.tag() < 12 || self.rang < crate::wunsch::Rang::Dorf {
+        let winter = crate::land::TAELER[self.land.tal as usize].raeuber_ab_winter;
+        if self.tag() < (4 * winter - 1) * crate::JAHRESZEIT || self.rang < crate::wunsch::Rang::Dorf {
             return None;
         }
         let ruhe = self.tag().saturating_sub(self.geschichte.letzter_ueberfall.max(6));
