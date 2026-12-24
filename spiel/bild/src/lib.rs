@@ -67,6 +67,9 @@ struct Spiel {
     blatt: Option<Blatt>,
     bodenschau: bool,
     schein: bool,
+    /// Seconds since the mouse last did anything.
+    still: f32,
+    hoechstens: i32,
     gruppe: Option<usize>,
     maus: Vector2,
     unter: Option<Vector3>,
@@ -164,6 +167,8 @@ impl INode3D for Spiel {
             modus: Modus::Schau,
             blatt: Some(Blatt::Titel),
             bodenschau: false,
+            still: 0.,
+            hoechstens: 0,
             schein: einstellung("bild", "schein").unwrap_or(1.) > 0.5,
             gruppe: None,
             maus: Vector2::new(-1., -1.),
@@ -294,6 +299,20 @@ impl INode3D for Spiel {
         } else {
             self.tempo.max(0.)
         };
+        // Where nothing moves the machine may rest; the first touch of the mouse wakes it.
+        self.still += dt;
+        let da = self.base().get_window().is_none_or(|w| w.has_focus());
+        let hoechstens = if self.spur.is_some() || self.bilder.is_some() {
+            0
+        } else if !da || tempo == 0. && self.still > 1.5 {
+            20
+        } else {
+            0
+        };
+        if hoechstens != self.hoechstens {
+            self.hoechstens = hoechstens;
+            Engine::singleton().set_max_fps(hoechstens);
+        }
         let Some(mut t) = self.teile.take() else { return };
         self.rest += dt * tempo / SCHRITT;
         let mut n = 0;
@@ -364,6 +383,7 @@ impl INode3D for Spiel {
             self.sicherung = self.welt.tag();
             self.speichern(0);
         }
+        self.still = 0.;
         if let Some(start) = start {
             self.knipsen(start.elapsed().as_secs_f64() * 1000.);
         }
@@ -1264,7 +1284,7 @@ impl Spiel {
 const EINSTELLUNGEN: &str = "user://einstellungen.cfg";
 fn einstellung(teil: &str, name: &str) -> Option<f32> {
     let mut c = ConfigFile::new_gd();
-    if c.load(EINSTELLUNGEN) != godot::global::Error::OK {
+    if c.load(EINSTELLUNGEN) != godot::global::Error::OK || !c.has_section_key(teil, name) {
         return None;
     }
     c.get_value(teil, name).try_to::<f32>().ok()

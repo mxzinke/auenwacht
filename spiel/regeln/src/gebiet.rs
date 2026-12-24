@@ -23,10 +23,8 @@ pub struct Ader {
 }
 impl Welt {
     pub(crate) fn adern_verteilen(&mut self) {
-        // One vein everybody can reach, the others behind the border.
-        let feste = [([-38., -56.], if self.saat % 2 == 0 { Eisen } else { Kohle }, 60)];
-        let weite = [([52., -92.], Eisen, 160), ([30., -104.], Kohle, 200), ([64., -76.], Kohle, 120), ([-74., -96.], Eisen, 140), ([-98., -40.], Kohle, 90)];
-        for (p, was, menge) in feste.into_iter().chain(weite) {
+        // The first veins lie within reach, the others behind the border.
+        for &(p, was, menge) in crate::land::TAELER[self.land.tal as usize].adern {
             let mut o = p;
             for r in 0..60 {
                 let w = r as f32 * 2.4;
@@ -60,7 +58,7 @@ impl Welt {
         if self.land.nass(p) || self.land.ist_fels(p) {
             return 0.;
         }
-        (1.1 - self.land.steil(p) * 3.) * (0.45 + 0.55 * rauschen(p[0] / 28., p[1] / 28., self.saat as u32 + 41))
+        crate::land::TAELER[self.land.tal as usize].boden * (1.1 - self.land.steil(p) * 3.) * (0.45 + 0.55 * rauschen(p[0] / 28., p[1] / 28., self.saat as u32 + 41))
     }
     pub(crate) fn schuerfer_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(i) = self.adern.iter().position(|a| a.auftrag) else { return false };
