@@ -1,10 +1,10 @@
 //! All words of the game. Few, and with a wink where a person speaks.
 use regeln::bauen::Lage;
+use regeln::bauen::Nein;
 use regeln::leute::{Haltung, Mensch, Wer};
 use regeln::nacht::Klatsch;
 use regeln::vorfall::{Fremd, Sache, Vorfall};
 use regeln::welt::{Grund, Tod, Was};
-use regeln::bauen::Nein;
 use regeln::wunsch::{Anliegen, REIHE};
 use regeln::{Art, Ware, Welt};
 
@@ -90,6 +90,44 @@ pub fn vogt(a: Art) -> &'static str {
         Gaestekammer => "Händler mit Bett bleiben länger. Händler mit Wein auch.",
         Stollen => "Unter dem Berg liegt Erz. Einer muss runter. Ich hab Rücken.",
         Burg => "",
+    }
+}
+/// What the one at the gate says who wants to work there.
+pub fn meister(a: Art) -> &'static str {
+    use Art::*;
+    match a {
+        Forsthuette => "Ich hab eine Säge, eine Axt und keine Tür. Eine Hütte im Wald, mehr will ich gar nicht.",
+        Holzfaeller => "Der Baum da drüben schaut mich seit Tagen blöd an. Lasst mich ran!",
+        Saege => "Mein Vater hat gesägt, mein Großvater hat gesägt. Ich hab noch alle Finger. Einer muss es ja schaffen.",
+        Uferhaus => "Ich will ans Wasser. Hier oben riecht es nach meinem Schwager.",
+        Fischer => "Ich red nicht viel. Fische mögen das. Mein Hund auch.",
+        Wohnhaus => "Wir schlafen zu fünft in einem Bett. Drei davon treten.",
+        Berghuette => "Steine kann man stapeln, werfen und verkaufen. Zeigt mir einen Kohlkopf, der das kann!",
+        Steinbruch => "Gebt mir einen Hammer. Ich bin eh grad wütend.",
+        Lager => "Ich hab gestern vier Stunden einen Käse gesucht. Er war unter mir. Wir brauchen ein Lager!",
+        Weg => "Mein linker Schuh steckt noch vor dem Haus. Der rechte dahinter. Können wir da Steine hinlegen?",
+        Bauernhof => "Ich kann säen, ernten und auf das Wetter schimpfen. Das Schimpfen mach ich schon. Fehlt der Hof.",
+        Acker => "Ich hab die Taschen voll Korn. Wenn ich nicht bald säe, wächst es mir aus der Hose.",
+        Muehle => "Zwei runde Steine, mehr braucht es nicht. Und jemand, der sie dreht. Das bin dann wohl ich.",
+        Handwerkerhaus => "Ich hämmere daheim. Meine Schwiegermutter wohnt auch daheim. Einer von uns muss raus.",
+        Backstube => "Riecht mal! Nichts. Seht ihr, genau das ist das Problem.",
+        Schmiede => "Ich mach alles aus Eisen. Einmal hab ich einen Löffel gemacht. Es war ein Hufeisen, aber die Suppe hat gehalten.",
+        Foerster => "Ich hab dem Ahorn versprochen, dass er Enkel kriegt.",
+        Marktplatz => "Ich kann feilschen! Neulich hab ich meine Kuh verkauft und zurückgekauft. Fast ohne Verlust.",
+        Karrenschuppen => "Mein Rücken macht Geräusche. Er will einen Karren, sagt er.",
+        Taverne => "Ich kann acht Krüge auf einmal tragen. Vier davon kommen an.",
+        Braukeller => "Ich trinke nicht, ich probiere. Den ganzen Tag. Gebt mir einen Keller!",
+        Vorposten => "Drüben wohnt keiner. Da widerspricht mir auch keiner. Lasst mich hin!",
+        Wachturm => "Heut Nacht stand einer vor meinem Fenster. Es war mein Schatten. Aber was, wenn nicht?",
+        Mauer => "Mein Zaun hält nicht mal die Hühner auf. Können wir was aus Stein haben?",
+        Tor => "Ich steh gern irgendwo und frag, wer da ist. Dafür bräuchte ich ein Tor.",
+        Salzerei => "Der Fisch von gestern hat mich heut gegrüßt. Wir sollten ihn einsalzen.",
+        Keller => "Meine Milch steht jetzt von allein. Wir brauchen es kühler.",
+        Weide => "Ich hatte schon einen Namen für jedes Schaf. Jetzt fehlen nur die Schafe.",
+        Ochsenstall => "Er heißt Gustav, wiegt so viel wie die Kapelle und sucht Arbeit.",
+        Gaestekammer => "Der Händler hat letztes Mal bei mir geschlafen. In mir auch fast, so eng war es.",
+        Stollen => "Ich bin klein, ich seh gut im Dunkeln und keiner vermisst mich zum Essen. Wo ist der Berg?",
+        _ => "Ich hätte da eine Idee. Sie ist groß und aus Stein.",
     }
 }
 /// What this trade needs before it: the first missing piece of its chain.
@@ -191,7 +229,11 @@ pub fn haendler(g: regeln::markt::Gast, tag: u32) -> &'static str {
     let w: [&str; 3] = match g {
         Kraemer => ["Fast neu! Der Vorbesitzer hat kaum gelitten.", "Bei mir kostet alles immer dasselbe. Außer du guckst so.", "Umtausch? Das Wort kenn ich nicht."],
         Salzfuhrmann => ["Salz. Mehr sag ich nicht. Doch: teuer.", "Der Ochse kennt den Weg. Ich lauf nur mit.", "Leck mal dran. Siehst du? Salz."],
-        Tuchhaendlerin => ["Blau steht dir. Blau steht jedem. Ich hab nur noch Blau.", "Das ist Seide. Fast. Von weitem.", "Nicht mit den Fingern! Hast du überhaupt Hände gewaschen, dieses Jahr?"],
+        Tuchhaendlerin => [
+            "Blau steht dir. Blau steht jedem. Ich hab nur noch Blau.",
+            "Das ist Seide. Fast. Von weitem.",
+            "Nicht mit den Fingern! Hast du überhaupt Hände gewaschen, dieses Jahr?",
+        ],
         Kornhaendler => ["Schlechte Zeiten. Für mich. Immer.", "Letztes Jahr war das Korn besser. Sag ich jedes Jahr.", "Ich verdien daran nichts. Frag meine drei Häuser."],
     };
     w[(tag / 4) as usize % 3]
@@ -270,7 +312,10 @@ pub fn bittet(a: Anliegen, nr: u32) -> &'static str {
         Anliegen::Tuch => w(&["Mein Rock besteht aus Löchern mit etwas Rand.", "Der Pfarrer schaut weg, wenn ich komme. Es liegt am Rock."]),
         Anliegen::Werkzeug => w(&["Mein Hammer ist jetzt ein Stiel.", "Die Säge hat noch einen Zahn. Ich nenne ihn Otto."]),
         Anliegen::Wache => w(&["Die Räuber wissen jetzt, wo mein Bett steht.", "Ein Turm mit jemandem drauf. Und bitte einem, der wach ist."]),
-        Anliegen::Weg => w(&["Vor unserer Tür steckt seit gestern ein Schuh. Und der gehört mir.", "Meine Schwiegermutter ist im Matsch stecken geblieben. Zwei Tage. Schön war es, aber jetzt braucht es einen Weg."]),
+        Anliegen::Weg => w(&[
+            "Vor unserer Tür steckt seit gestern ein Schuh. Und der gehört mir.",
+            "Meine Schwiegermutter ist im Matsch stecken geblieben. Zwei Tage. Schön war es, aber jetzt braucht es einen Weg.",
+        ]),
         Anliegen::Fest => w(&["Wann haben wir zuletzt getanzt? Mein Knie weiß es nicht mehr.", "Ein Fass Wein und eine Fiedel. Mehr verlange ich nicht. Gut, zwei Fass."]),
     }
 }
@@ -296,14 +341,18 @@ pub fn klatsch(welt: &Welt, k: &Klatsch) -> String {
                 n => format!("in {n} Tagen"),
             };
             let w = w.name();
-            [
-                format!("{} kommt {wann} und sucht {w}. Der hat schon geweint deswegen.", g.name()),
-                format!("{w}! {} träumt davon, sagt sein Ochse. Er kommt {wann}.", g.name()),
-            ][nr % 2]
+            [format!("{} kommt {wann} und sucht {w}. Der hat schon geweint deswegen.", g.name()), format!("{w}! {} träumt davon, sagt sein Ochse. Er kommt {wann}.", g.name())]
+                [nr % 2]
                 .clone()
         }
-        Klatsch::Raeuber(..) => ["Im Wald brennt Licht. Und es riecht nach Füßen. Nach vielen Füßen.", "Einer hat mich nach dem Weg gefragt. Er hatte einen leeren Sack und ein volles Messer."][nr % 2].into(),
-        Klatsch::Dieb => ["Einer hat heut zwei Stunden unser Lager angeschaut. So schön ist es nicht.", "Heute Nacht schleicht wer. Wer ihn sieht, schreit. Ich nicht, ich bin heiser."][nr % 2].into(),
+        Klatsch::Raeuber(..) => {
+            ["Im Wald brennt Licht. Und es riecht nach Füßen. Nach vielen Füßen.", "Einer hat mich nach dem Weg gefragt. Er hatte einen leeren Sack und ein volles Messer."][nr % 2]
+                .into()
+        }
+        Klatsch::Dieb => {
+            ["Einer hat heut zwei Stunden unser Lager angeschaut. So schön ist es nicht.", "Heute Nacht schleicht wer. Wer ihn sieht, schreit. Ich nicht, ich bin heiser."][nr % 2]
+                .into()
+        }
         Klatsch::Zank(a, b, was) => {
             let (a, b) = (familie(*a), familie(*b));
             match was {
@@ -397,7 +446,7 @@ pub fn meldung(w: &Was) -> Option<(&'static str, String, String, bool)> {
         Was::Schuerfer(n, _) => gut("knopf", "schuerfer", format!("Überraschung: {n}")),
         Was::Fest => gut("knopf", "fest", "Heute wird gefeiert".into()),
         Was::Neu(a) => gut("bau", &s(a.name()), format!("Neu: {}", a.name())),
-        Was::Vorfall(s, n) => gut("knopf", "klatsch", anlass(*s, n)),
+        Was::Vorfall(s, n) => gut("knopf", if matches!(s, Sache::Verlaufen | Sache::Nachtsuche) { "suche" } else { "anliegen" }, anlass(*s, n)),
         Was::Ausgang(s, n, k) => ausgang(*s, n, *k),
         Was::Gegengabe(t) => gut("ware", "taler", format!("Der Nachbar dankt. +{t} Taler")),
         Was::Gesund(n) => gut("grund", "wort", format!("{n} ist wieder gesund")),
@@ -454,28 +503,69 @@ pub fn erzaehlt(welt: &Welt, v: &Vorfall, zweiter: bool) -> String {
     let w = |x: &[&str]| x[nr % x.len()].to_string();
     let anderer = v.zweiter.and_then(|z| welt.wer(z)).map_or("Der da".to_string(), |m| m.name.clone());
     match v.was {
-        Sache::Verlaufen if zweiter => w(&["Ich hab mich nicht verlaufen. Das Dorf ist weg.", "Ein Eichhörnchen hat gesagt, hier geht es lang.", "Ich wein gar nicht. Das ist Tau."]),
+        Sache::Verlaufen if zweiter => {
+            w(&["Ich hab mich nicht verlaufen. Das Dorf ist weg.", "Ein Eichhörnchen hat gesagt, hier geht es lang.", "Ich wein gar nicht. Das ist Tau."])
+        }
         Sache::Verlaufen => {
             let n = &v.name;
-            [format!("{n} ist weg! Eben hat {n} noch den Hund gewaschen."), format!("Hast du {n} gesehen? So groß, laut und klebrig."), format!("{n} wollte nur kurz einen Bären streicheln. Wir haben doch gar keinen Bären!")][nr % 3].clone()
+            [
+                format!("{n} ist weg! Eben hat {n} noch den Hund gewaschen."),
+                format!("Hast du {n} gesehen? So groß, laut und klebrig."),
+                format!("{n} wollte nur kurz einen Bären streicheln. Wir haben doch gar keinen Bären!"),
+            ][nr % 3]
+                .clone()
         }
-        Sache::Fremder(Fremd::Spielmann) => w(&["Ich spiele für ein Bett. Im letzten Dorf gab es das Bett, damit ich aufhöre.", "Ich kann vierzig Lieder. Dreißig davon sind über meine Füße."]),
-        Sache::Fremder(Fremd::Bader) => w(&["Zähne, Warzen, Fieber! Zwei von drei heile ich. Meist dieselben zwei.", "Wer ist krank? Nicht weglaufen! Ich seh doch, dass du humpelst."]),
-        Sache::Fremder(Fremd::Soldat) => w(&["Zwanzig Jahre Krieg, und keiner hat mir gesagt, worum es ging. Kann ich hier bleiben?", "Ich kann marschieren, graben und schweigen. Das Schweigen fällt mir schwer."]),
-        Sache::Fremder(Fremd::Pilger) => w(&["Ich war in Rom. Es war zu. Dafür hab ich unterwegs einen komischen Fels gesehen.", "Ich lauf seit zwei Jahren. Meine Schuhe sind schon da."]),
-        Sache::Fremder(Fremd::Gauner) => w(&["Ein Bett für die Nacht? Ich heiße ... Moment ... Hans. Wo steht denn das Lager? Nur so.", "Schönes Dorf. Schläft die Wache fest? Ich frag für einen Freund."]),
+        Sache::Fremder(Fremd::Spielmann) => {
+            w(&["Ich spiele für ein Bett. Im letzten Dorf gab es das Bett, damit ich aufhöre.", "Ich kann vierzig Lieder. Dreißig davon sind über meine Füße."])
+        }
+        Sache::Fremder(Fremd::Bader) => {
+            w(&["Zähne, Warzen, Fieber! Zwei von drei heile ich. Meist dieselben zwei.", "Wer ist krank? Nicht weglaufen! Ich seh doch, dass du humpelst."])
+        }
+        Sache::Fremder(Fremd::Soldat) => w(&[
+            "Zwanzig Jahre Krieg, und keiner hat mir gesagt, worum es ging. Kann ich hier bleiben?",
+            "Ich kann marschieren, graben und schweigen. Das Schweigen fällt mir schwer.",
+        ]),
+        Sache::Fremder(Fremd::Pilger) => {
+            w(&["Ich war in Rom. Es war zu. Dafür hab ich unterwegs einen komischen Fels gesehen.", "Ich lauf seit zwei Jahren. Meine Schuhe sind schon da."])
+        }
+        Sache::Fremder(Fremd::Gauner) => {
+            w(&["Ein Bett für die Nacht? Ich heiße ... Moment ... Hans. Wo steht denn das Lager? Nur so.", "Schönes Dorf. Schläft die Wache fest? Ich frag für einen Freund."])
+        }
         Sache::Nachbar => {
             let (x, n) = v.ware.unwrap_or((Ware::Brennholz, 6));
-            [format!("Mein Herr hat kein {} mehr. Er sagt, es sei Absicht. Habt ihr {n}?", x.name()), format!("Wir bräuchten {n} {}. Mein Herr weint nicht, das ist der Rauch.", x.name())][nr % 2].clone()
+            [
+                format!("Mein Herr hat kein {} mehr. Er sagt, es sei Absicht. Habt ihr {n}?", x.name()),
+                format!("Wir bräuchten {n} {}. Mein Herr weint nicht, das ist der Rauch.", x.name()),
+            ][nr % 2]
+                .clone()
         }
-        Sache::Fund => w(&["Ich grab nach Rüben, und was kommt raus? Ein Topf voll Münzen. Die Rübe wär mir lieber gewesen.", "Da liegt Geld. In der Erde. Wer pflanzt denn so was?", "Klonk hat es gemacht. Erst dachte ich, das ist mein Knie."]),
+        Sache::Fund => w(&[
+            "Ich grab nach Rüben, und was kommt raus? Ein Topf voll Münzen. Die Rübe wär mir lieber gewesen.",
+            "Da liegt Geld. In der Erde. Wer pflanzt denn so was?",
+            "Klonk hat es gemacht. Erst dachte ich, das ist mein Knie.",
+        ]),
         Sache::Wette if zweiter => "Ich red nicht. Ich gewinne.".into(),
-        Sache::Wette => [format!("{anderer} sagt, ich wär langsam. Dabei verliert {anderer} sogar gegen den eigenen Schatten."), format!("Bis heut Abend schaff ich mehr als {anderer}. Mit einer Hand. Gut, mit zwei.")][nr % 2].clone(),
+        Sache::Wette => [
+            format!("{anderer} sagt, ich wär langsam. Dabei verliert {anderer} sogar gegen den eigenen Schatten."),
+            format!("Bis heut Abend schaff ich mehr als {anderer}. Mit einer Hand. Gut, mit zwei."),
+        ][nr % 2]
+            .clone(),
         Sache::Hochzeit if zweiter => "Ich hab ja gesagt. Dann hab ich gefragt, wozu.".into(),
         Sache::Hochzeit => [format!("Wir wollen heiraten! {anderer} weiß es auch schon."), format!("{anderer} hat mir den letzten Fisch gegeben. Das ist Liebe.")][nr % 2].clone(),
-        Sache::Nickerchen => w(&["Chrrr ... fünf Bretter ... chrrr ... sechs Bretter ... das sechste ist der Vogt ...", "Chrrr ... nein, Mutter ... ich steh schon ... chrrr ...", "Ich schlaf nicht. Ich prüf von innen, ob die Augen zu sind. Chrrr."]),
-        Sache::Schlafwandler => w(&["Ich bin ein Huhn. Alle Hühner müssen jetzt baden.", "Wer hat das Schwein auf den Turm gelassen? ... Schönes Schwein.", "Psst. Der Mond ist mir etwas schuldig."]),
-        Sache::Nachtsuche => ["Huuu! Ach, du bist es. Ich such meine Zähne. Vorhin hab ich hier noch gelacht.", "Mein Ring ist weg. Wenn die daheim das merkt, schlaf ich bei den Hühnern.", "Meine Ziege ist fort. Sie heißt Wolf. Rufen ist deshalb schwierig."][v.zahl as usize % 3].into(),
+        Sache::Nickerchen => w(&[
+            "Chrrr ... fünf Bretter ... chrrr ... sechs Bretter ... das sechste ist der Vogt ...",
+            "Chrrr ... nein, Mutter ... ich steh schon ... chrrr ...",
+            "Ich schlaf nicht. Ich prüf von innen, ob die Augen zu sind. Chrrr.",
+        ]),
+        Sache::Schlafwandler => {
+            w(&["Ich bin ein Huhn. Alle Hühner müssen jetzt baden.", "Wer hat das Schwein auf den Turm gelassen? ... Schönes Schwein.", "Psst. Der Mond ist mir etwas schuldig."])
+        }
+        Sache::Nachtsuche => [
+            "Huuu! Ach, du bist es. Ich such meine Zähne. Vorhin hab ich hier noch gelacht.",
+            "Mein Ring ist weg. Wenn die daheim das merkt, schlaf ich bei den Hühnern.",
+            "Meine Ziege ist fort. Sie heißt Wolf. Rufen ist deshalb schwierig.",
+        ][v.zahl as usize % 3]
+            .into(),
     }
 }
 /// The answers: the words, and what they cost or bring as picture and number.
@@ -517,12 +607,22 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     if let regeln::leute::Rolle::Raeuber(b) = m.rolle {
         return match welt.banden.iter().any(|x| x.id == b && x.dieb) {
             true => aus(&["Ich bin gar nicht hier.", "Das ist mein Sack. Der war schon immer so voll.", "Bloß nicht auf den Hund treten."]),
-            _ => aus(&["Taler her! Bitte. Nein, ohne bitte.", "Wer hat gesagt, hier wäre keine Wache?", "Mutter wollte, dass ich Müller werde.", "Meine Schicht geht noch bis Sonnenaufgang."]),
+            _ => aus(&[
+                "Taler her! Bitte. Nein, ohne bitte.",
+                "Wer hat gesagt, hier wäre keine Wache?",
+                "Mutter wollte, dass ich Müller werde.",
+                "Meine Schicht geht noch bis Sonnenaufgang.",
+            ]),
         };
     }
     let h = welt.haushalt(m.haushalt);
     if m.krank {
-        return aus(&["Lass mich. Ich sterbe. Oder ich nies nur.", "Alles dreht sich. Das Dorf auch?", "Oma sagt Zwiebel aufs Ohr. Ich hab Bauchweh.", "Nicht näher kommen. Außer mit Suppe."]);
+        return aus(&[
+            "Lass mich. Ich sterbe. Oder ich nies nur.",
+            "Alles dreht sich. Das Dorf auch?",
+            "Oma sagt Zwiebel aufs Ohr. Ich hab Bauchweh.",
+            "Nicht näher kommen. Außer mit Suppe.",
+        ]);
     }
     if h.is_some_and(|h| h.hunger > 0.) {
         return aus(&[
@@ -533,7 +633,12 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
         ]);
     }
     if h.is_some_and(|h| h.kalt > 0.3) {
-        return aus(&["Ich spür meine Zehen nicht. Alle neun.", "Der Hund wärmt. Leider will er nicht mehr.", "Drinnen ist es wie draußen, nur mit Tür.", "Den Tisch haben wir noch. Bis heut Abend."]);
+        return aus(&[
+            "Ich spür meine Zehen nicht. Alle neun.",
+            "Der Hund wärmt. Leider will er nicht mehr.",
+            "Drinnen ist es wie draußen, nur mit Tür.",
+            "Den Tisch haben wir noch. Bis heut Abend.",
+        ]);
     }
     if m.wer == Wer::Kind {
         return aus(&[
@@ -547,9 +652,16 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
         ]);
     }
     let tut: &[&'static str] = match m.haltung {
-        Haltung::Faellen => &["Erst ruf ich, dann fällt er. Meistens.", "Der Baum ist älter als ich. Noch.", "Er neigt sich nach links. Oder ich.", "Noch drei Schläge. Das sag ich seit zwanzig Schlägen."],
+        Haltung::Faellen => &[
+            "Erst ruf ich, dann fällt er. Meistens.",
+            "Der Baum ist älter als ich. Noch.",
+            "Er neigt sich nach links. Oder ich.",
+            "Noch drei Schläge. Das sag ich seit zwanzig Schlägen.",
+        ],
         Haltung::Hacken => &["Holz wärmt zweimal. Einmal beim Hacken, einmal, wenn einer anderes es verheizt.", "Den Knorren da lass ich dem Neuen.", "Zack. Fast der Fuß."],
-        Haltung::Angeln => &["Pst.", "Der Große war so lang. Ungelogen. Fast.", "Er guckt mich an. Ich guck zurück. So geht das seit Stunden.", "Daheim glauben sie, das hier ist Arbeit."],
+        Haltung::Angeln => {
+            &["Pst.", "Der Große war so lang. Ungelogen. Fast.", "Er guckt mich an. Ich guck zurück. So geht das seit Stunden.", "Daheim glauben sie, das hier ist Arbeit."]
+        }
         Haltung::Haemmern => &["Hält. Glaub ich.", "Krumm? Das ist Absicht.", "Der Daumen war blau, jetzt ist er lila. Es wird.", "Wer hat hier gemessen? Ach so. Ich."],
         Haltung::Decken => &["Von hier oben sieht man, wer nichts tut.", "Bloß nicht runterschauen. Zu spät.", "Unten hieß es, die Leiter hält."],
         Haltung::Saegen => &["Hin. Her. Hin. Irgendwann ist es ein Brett.", "Neun Finger reichen.", "Das Sägemehl krieg ich nie wieder aus den Haaren."],
@@ -559,7 +671,9 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
         Haltung::Fegen => &["Der Dreck kommt wieder. Ich auch.", "Wer fegt eigentlich beim Vogt?", "Ich feg es zum Nachbarn. Er fegt es zurück."],
         Haltung::Schoepfen => &["Unten schwimmt was. Ich frag nicht.", "Der Eimer hat ein Loch. Seit Ostern.", "Hallo? ... Hallo! Der Brunnen gibt wenigstens Antwort."],
         Haltung::Trauern => &["Er hat mir noch zwei Eier geschuldet.", "Ich erzähl ihm, was es Neues gibt. Viel ist es nicht.", "So still war es hier noch nie."],
-        Haltung::Jaeten => &["Das Unkraut wächst besser als der Kohl. Können wir das essen?", "Eine Schnecke. Zwei Schnecken. Eine Versammlung.", "Raus damit. Oder war das der Kohl?"],
+        Haltung::Jaeten => {
+            &["Das Unkraut wächst besser als der Kohl. Können wir das essen?", "Eine Schnecke. Zwei Schnecken. Eine Versammlung.", "Raus damit. Oder war das der Kohl?"]
+        }
         Haltung::Saeen => &["Eins für mich, eins für die Krähe.", "Die Krähe zählt mit.", "Jetzt noch warten. Das kann ich gut."],
         Haltung::Sicheln => &["Mein Rücken zählt mit.", "Das Korn ist reif. Ich bin es schon länger.", "Eine Maus. Und noch eine. Alles eine Familie."],
         Haltung::Kaufen => &["Was kostet das? Nein, was kostet es wirklich?", "Letzte Woche war es billiger. Und größer.", "Ich schau nur. Das hab ich daheim versprochen."],
@@ -582,7 +696,12 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
         return aus(tut);
     }
     if m.traegt.is_some() {
-        return aus(&["Schwer? Nein. Ich atme immer so.", "Wer hat das so weit weg gestellt?", "Mein Kreuz knackt im Takt.", "Hinlegen darf ich es nicht. Dann bleib ich auch liegen."]);
+        return aus(&[
+            "Schwer? Nein. Ich atme immer so.",
+            "Wer hat das so weit weg gestellt?",
+            "Mein Kreuz knackt im Takt.",
+            "Hinlegen darf ich es nicht. Dann bleib ich auch liegen.",
+        ]);
     }
     // Nothing special in hand: the trade, the weather or the hour comes to mind.
     use Art::*;
@@ -610,12 +729,14 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     if regen && zeit != 3 {
         kopf.extend(["Schönes Wetter. Für Enten.", "Meine Schuhe schmatzen.", "Das hört gleich auf. Hat mein Vater auch gesagt, eine Woche lang."]);
     } else {
-        kopf.extend([
-            ["Die Vögel sind wieder da. Um halb fünf.", "Alles blüht. Meine Nase auch."],
-            ["Schatten! Wer hat den ganzen Schatten?", "Zu heiß zum Arbeiten. Sag das bitte dem Vogt."],
-            ["Blätter fegen, während sie fallen. Mein Leben.", "Es riecht nach Regen. Oder nach Ottmar."],
-            ["Mein Atem war vor mir da.", "Früher lag mehr Schnee. Und wir auch, drunter."],
-        ][zeit as usize % 4]);
+        kopf.extend(
+            [
+                ["Die Vögel sind wieder da. Um halb fünf.", "Alles blüht. Meine Nase auch."],
+                ["Schatten! Wer hat den ganzen Schatten?", "Zu heiß zum Arbeiten. Sag das bitte dem Vogt."],
+                ["Blätter fegen, während sie fallen. Mein Leben.", "Es riecht nach Regen. Oder nach Ottmar."],
+                ["Mein Atem war vor mir da.", "Früher lag mehr Schnee. Und wir auch, drunter."],
+            ][zeit as usize % 4],
+        );
     }
     if !(5.5..20.5).contains(&stunde) {
         kopf.extend(["Pst. Alles schläft. Fast alles.", "Was hat da geraschelt? Hoffentlich ich."]);

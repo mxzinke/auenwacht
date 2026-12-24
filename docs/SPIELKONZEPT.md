@@ -33,6 +33,8 @@ Diese Regel geht allen anderen vor.
 | Tag 3 | Der Vorrat an Essen wird knapp | Uferhaus mit Fischer |
 | Tag 4 | Ein Krämer kommt, mit ihm eine Familie ohne Dach | Wohnhaus, erster Tausch, Zuzug |
 
+**Wer etwas will, kommt selbst.** Vor jedem neuen Gewerk steht jemand aus dem Dorf am Burgtor und sagt, warum er es braucht. Ein Klick auf ihn zeigt den Wunsch und das Gebäude, der nächste setzt es. Steht das Haus, bekommt er dort die erste Stelle.
+
 Mehr kommt in der ersten Stunde nicht. Wendelin hilft mit einem Satz und einem Fingerzeig ins Dorf. Wer sich auskennt, schickt ihn mit einem Klick weg.
 
 ## Drei Täler
@@ -60,7 +62,7 @@ Gesät wird zweimal im Jahr. Was im Frühling bis zum zweiten Sommertag in der E
 | | Dauer | Was man tut |
 |---|---|---|
 | Tag | 18 min, davon 6 bis 10 Nacht | ein bis zwei Bauten, ein Engpass, abends ein Versprechen |
-| Jahreszeit | 4 Tage, 72 min | ein Markttag, ein neuer Wunsch, ein Vorfall |
+| Jahreszeit | 4 Tage, 72 min | ein Markttag, neue Wünsche, dazwischen kleine Geschichten |
 | Jahr | 16 Tage, 288 min | Saat, Ernte, Jahrmarkt, Winter |
 
 - Tag und Nacht laufen immer von allein weiter, niemand überspringt sie. Man kann die Zeit nur **ein wenig beschleunigen**: normal, anderthalbfach, doppelt. Dazu gibt es eine Pause.
@@ -84,6 +86,21 @@ Ein Schornstein ohne Rauch heißt kalt, ein dunkles Fenster heißt leer.
 | Licht im Wald | Heute Nacht kommen Räuber |
 | Einer schaut das Lager zu lange an | Heute Nacht kommt ein Dieb |
 | Zwei Familien streiten | Man schlichtet mit einer Runde Bier oder gibt einer recht. Sonst sinkt bei beiden drei Tage die Laune |
+
+**Kleine Geschichten.** Vergehen zweieinhalb Minuten, ohne dass etwas zu entscheiden war, passiert im Dorf etwas. Eine Person mit einem Ausrufezeichen hat es zu erzählen, zwei oder drei Antworten kosten oder bringen etwas. Wer nicht antwortet, bekommt auch einen Ausgang.
+
+| Geschichte | Worum es geht |
+|---|---|
+| Ein Kind ist weg | Alle suchen lassen, warten oder es selbst im Wald finden |
+| Ein Fremder am Tor | Spielmann, Bader, alter Soldat, Pilger oder ein Gauner. Wer einen Schlafplatz bekommt, dankt es auf seine Art |
+| Fund beim Graben | In die Kasse, halbe-halbe oder dem Finder lassen |
+| Wette | Zwei Holzfäller hacken um die Wette, man kann auf einen setzen |
+| Der Nachbar braucht etwas | Wer schickt, bekommt später etwas zurück |
+| Hochzeit | Mit Bier für alle oder leise |
+| Nickerchen | Wecken, schlafen lassen oder ein Eimer Wasser |
+| Schlafwandler, Suche in der Nacht | Jemanden schicken oder es laufen lassen |
+
+Dank und Groll merkt sich der Haushalt, sie stehen bei den Gründen für seine Laune.
 
 **Diebe** schleichen nach 23 Uhr dorthin, wo viel liegt und kein Wächter geht. Wer sie sieht, ruft und zeigt. Ein Wächter mit Laterne stellt sie, oder man klickt sie selbst an. Dann fällt die Beute, und ihr Beutel bleibt im Dorf.
 
@@ -221,6 +238,8 @@ Der Herbstmarkt ist der **Jahrmarkt zu Martini**: Alle Händler kommen, Preise �
 - **Salzfuhrmann:** bringt Salz und Eisen, will Bretter und Bier. Misstraut jedem, der lächelt.
 - **Tuchhändlerin:** bringt Tuch und Wein, will Wolle und Salzfisch. Bemitleidet laut die Kleidung im Dorf.
 - **Kornhändler:** kauft und verkauft Korn, nimmt auch Werkzeug. Jammert über jeden Preis, auch über seinen eigenen.
+
+**Handel geht durch Hände.** Gekauftes liegt beim Händler, bis jemand aus dem Dorf es holt, Verkauftes trägt jemand zu ihm hin. Mit einer **Gästekammer** bleiben die Händler nach dem Markt über Nacht und handeln am nächsten Vormittag weiter.
 
 Solange es keinen Marktplatz gibt, kommt am vierten Tag ein **Krämer** mit festen Tauschpreisen ans Burgtor.
 

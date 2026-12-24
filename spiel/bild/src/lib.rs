@@ -397,6 +397,7 @@ impl INode3D for Spiel {
         t.haeuser.zeige(&self.welt, abend, tempo, dt);
         t.haeuser.daecher(&mut self.welt);
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut);
+        t.leute.umreisse(if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
         t.tiere.zeige(&self.welt, t.kamera.knoten.get_position(), tempo, dt, &mut t.leute.schlaege);
         // A tree that has just hit the ground.
         for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.5..1.5 + SCHRITT * n as f32).contains(&g))) {
@@ -805,6 +806,10 @@ impl Spiel {
             Wahl::Gebiet(i) => Some(self.welt.land.gebiete[i].mitte),
             _ => None,
         };
+        if let (Wahl::Mensch(_), Some(o), Some(t)) = (w, ort, &mut self.teile) {
+            t.kamera.suche(&self.welt, o, |p| t.haeuser.dach(&self.welt, p));
+            return;
+        }
         if let (Some(o), Some(t)) = (ort, &mut self.teile) {
             if abstand(o, [t.kamera.soll.x, t.kamera.soll.z]) > t.kamera.soll.weit * 0.45 {
                 t.kamera.springe(o[0], o[1]);
@@ -1244,7 +1249,13 @@ impl Spiel {
             Modus::Versetzen(_) => {
                 for b in welt.bauten.iter().filter(|b| b.art.plan().haende > 0) {
                     let frei = welt.haende(b.id) < b.art.plan().haende as usize;
-                    let farbe = if !frei { ROT } else if b.fertig() { hell(GOLD) } else { Color::from_rgba(1., 1., 1., 0.4) };
+                    let farbe = if !frei {
+                        ROT
+                    } else if b.fertig() {
+                        hell(GOLD)
+                    } else {
+                        Color::from_rgba(1., 1., 1., 0.4)
+                    };
                     t.zeichen.viereck(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.), farbe);
                 }
             }
@@ -1347,9 +1358,15 @@ impl Spiel {
         let abend = self.welt.stunde() > 18.;
         let gezeigt = self.welt.gezeigt();
         for m in &self.welt.leute {
-            let zeichen = if abend && self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) {
+            let meister = self.welt.meister_wartet().filter(|x| x.mensch == m.id);
+            let gewerk = meister.map(|x| tafel::schluessel(x.art.name()));
+            let zeichen = if let Some(g) = &gewerk {
+                ("bau", g.as_str(), 46.)
+            } else if abend && self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) {
                 ("knopf", "leute", 38.)
-            } else if self.welt.vorfall_offen().is_some_and(|v| v.mensch == m.id) || self.welt.getuschel().is_some_and(|g| g.mensch == m.id) {
+            } else if let Some(v) = self.welt.vorfall_offen().filter(|v| v.mensch == m.id) {
+                ("knopf", if matches!(v.was, regeln::vorfall::Sache::Verlaufen | regeln::vorfall::Sache::Nachtsuche) { "suche" } else { "anliegen" }, 44.)
+            } else if self.welt.getuschel().is_some_and(|g| g.mensch == m.id) {
                 ("knopf", "klatsch", 40.)
             } else if m.krank {
                 ("grund", "krank", 30.)
@@ -1418,7 +1435,13 @@ impl Spiel {
                 return;
             }
             "erzaehler" | "zweiter" => {
-                let wer = self.welt.vorfall.as_ref().and_then(|v| if l[0] == "zweiter" { v.zweiter } else { Some(v.mensch) }).and_then(|id| self.welt.wer(id));
+                let wer = self
+                    .welt
+                    .vorfall
+                    .as_ref()
+                    .and_then(|v| if l[0] == "zweiter" { v.zweiter } else { Some(v.mensch) })
+                    .or(self.welt.meister_wartet().map(|x| x.mensch))
+                    .and_then(|id| self.welt.wer(id));
                 godot_print!("SPUR Erzähler {:?}", wer.map(|m| (&m.name, m.ort, m.haltung, m.drin)));
                 if let Some(m) = wer {
                     let mut post = self.post.borrow_mut();

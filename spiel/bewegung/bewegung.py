@@ -19,6 +19,7 @@ from tiere import tiere
 from tragen import ARME, LANG, STUETZE, TRAGEN, WECHSEL
 from tragen import last as ladung
 from waren import waren
+from werkstueck import TEILE, werkstueck
 
 # Duration, speed, prop, mounting point, contacts in seconds.
 CLIPS = {
@@ -65,7 +66,7 @@ def anschluss(f, name):
         name, 0.0
     )
     winkel = {
-        "schmieden": -0.91,
+        "schmieden": -1.08,
         "trinken": -0.51,
         "sitzen_trinken": -0.51,
         "sicheln": -1.42,
@@ -133,8 +134,10 @@ def anschluss(f, name):
         clip.update(zusatz=teil("scherenblatt", "eimer_r"), dritter=teil("vlies", "ladung"))
     if name == "saegen":
         clip.update(zusatz=teil("saegestamm", f.namen[0], [0, 0.866, 0.68]))
-    if name == "hacken":
-        clip.update(zusatz=teil("scheit", f.namen[0], [0, 0.601, 1.055]))
+    if name in TEILE:
+        for i, geraet_teil in enumerate(TEILE[name]):
+            feld = "dritter" if i or name == "schmieden" else "zusatz"
+            clip[feld] = teil(geraet_teil, ("ladung", "eimer_r")[i])
     if name == "steigen_last":
         clip.update(teil("schindelbund", "chest", [-0.148 * m, 0.219 * m, -0.146 * m]))
     if name == "decken_2":
@@ -173,6 +176,7 @@ def anschluss(f, name):
 class Pose:
     def __init__(self, f, name, clip, t):
         self.f = f
+        self.groesse = {}
         self.p = f.ort.copy()
         self.r = np.tile(E, (len(self.p), 1, 1))
         self.name = name
@@ -536,7 +540,13 @@ class Pose:
                     ziel += [0.141 - 0.027 * zug, 0.083 * sin(7 * a) * zug, 0.062 + 0.09 * cos(7 * a) * zug]
                     r = None
             if name == "jaeten":
-                ziel = np.array([s * 0.17, 0.103 + 0.107 * (1 + sin(2 * a + s)), 0.486 + 0.035 * cos(a)])
+                ziel = np.array(
+                    [
+                        s * (0.17 + 0.065 * max(0.0, sin(2 * a + s)) ** 2),
+                        0.103 + 0.149 * (1 + sin(2 * a + s)),
+                        0.486 + 0.035 * cos(a),
+                    ]
+                )
             if sitzen:
                 ziel = np.array(
                     [
@@ -643,7 +653,14 @@ class Pose:
         if r is not None:
             hand = r @ Rotation.from_quat(clip["drehung"]).as_matrix().T
             if s > 0 and clip["hand"] != "links":
-                if "zusatz" in clip and self.name not in ("hacken", "saegen"):
+                if "zusatz" in clip and self.name not in (
+                    "hacken",
+                    "saegen",
+                    "graben",
+                    "sicheln",
+                    "saeen",
+                    "jaeten",
+                ):
                     hand = r @ basis.T
                 elif self.name == "musizieren":
                     hand = r @ rx(0.14) @ basis.T
@@ -661,7 +678,12 @@ class Pose:
                 hand = rahmen(ziel - self.p[b], Y) @ basis.T
             if not clip["geraet"]:
                 hand = r @ basis.T
-            if self.name == "schoepfen" or self.name in ("fang", "scheren") and s > 0:
+            if (
+                self.name.startswith("paartanz")
+                or self.name == "schoepfen"
+                or self.name in ("fang", "scheren")
+                and s > 0
+            ):
                 self.ik(b, ziel, np.array([s * 0.82, -1.0, -0.45]))
                 hand = rahmen(ziel - self.p[b + 1], Y) @ basis.T
             if self.name in ARME:
@@ -732,10 +754,17 @@ class Pose:
             curl = 0.156 if s > 0 else 1.4 - 1.244 * weich((self.zeit - 0.251) / 0.221)
         if self.name in ("stehen", "stehen_2", "gehen", "rennen"):
             curl = 0.802 if self.name != "rennen" else 1.025
+        if self.name.startswith("paartanz"):
+            curl = 0.82
         if self.name in ("jonglieren", "verkaufen"):
             curl = 0.56
         if self.name == "musizieren":
             curl += 0.026 * (1 + sin((9 + s) * tau * self.zeit / clip["dauer"]))
+        if self.name == "sicheln" and s > 0:
+            curl = 0.32 + weich((self.zeit - 0.34) / 0.29) * weich((2.02 - self.zeit) / 0.21)
+        if self.name == "saeen" and s < 0:
+            curl = 0.22 + 0.93 * weich((1.015 - self.zeit) / 0.2)
+            curl += 0.93 * weich((self.zeit - 1.7) / 0.37)
         if self.name == "jaeten":
             curl = 0.62 + 0.54 * cos(2 * tau * self.zeit / clip["dauer"] + s)
         if self.name in ("klopfen", "trauern"):
@@ -812,6 +841,9 @@ def backen(datei, f, name, clip):
         verschieben.extend([34, 35])
     if name == "decken_2":
         verschieben.append(36)
+    if name in TEILE:
+        werkstueck(f, name, clip, zeiten, bilder)
+        verschieben.extend(bilder[0].groesse)
     animation(datei, f, name, zeiten, bilder, verschieben)
 
 

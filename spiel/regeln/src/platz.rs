@@ -1,0 +1,228 @@
+//! A destination belongs to the plan. Dropping the plan releases it.
+use crate::leute::{Fuhre, Haltung::*, Mensch, Tun, Wirkung};
+use crate::{Ort, Ware, Welt, abstand};
+use std::collections::VecDeque;
+
+fn nah(a: Ort, b: Ort, r: f32) -> bool {
+    (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) < r * r
+}
+
+impl Welt {
+    pub(crate) fn frei_fuer(&self, wer: u32, o: Ort) -> bool {
+        !self.leute.iter().any(|x| {
+            x.id != 0
+                && x.id != wer
+                && !x.fort
+                && x.tot.is_none()
+                && (x.drin.is_none() && !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))) && nah(x.ort, o, 0.72)
+                    || x.plan.iter().any(|t| matches!(t,Tun::Geh(z)|Tun::Renn(z) if nah(*z,o,0.72))))
+        })
+    }
+    pub(crate) fn daneben(&self, wer: u32, o: Ort) -> Option<Ort> {
+        (1..=6).find_map(|r| {
+            let n = 6 * r;
+            (0..n)
+                .map(|i| {
+                    let a = wer as f32 * 2.4 + std::f32::consts::TAU * i as f32 / n as f32;
+                    [o[0] + 0.84 * r as f32 * a.sin(), o[1] + 0.84 * r as f32 * a.cos()]
+                })
+                .find(|&q| self.karte.frei(q) && self.frei_fuer(wer, q))
+        })
+    }
+    pub(crate) fn reserviere(&self, m: &Mensch, p: &mut VecDeque<Tun>) {
+        if m.drin.is_none()
+            && !matches!(p.front(), Some(Tun::Geh(_) | Tun::Renn(_)))
+            && !self.frei_fuer(m.id, m.ort)
+            && let Some(o) = self.daneben(m.id, m.ort)
+        {
+            p.push_front(Tun::Geh(o));
+        }
+        for i in 0..p.len() {
+            let (Tun::Geh(o) | Tun::Renn(o)) = p[i] else { continue };
+            if self.frei_fuer(m.id, o) {
+                continue;
+            }
+            // A bench, tool or ladder cannot move with the worker.
+            let fest = p
+                .iter()
+                .skip(i + 1)
+                .find(|t| !matches!(t, Tun::Schau(_)))
+                .is_some_and(|t| matches!(t, Tun::Tu(Hacken | Saegen | Schmieden | Kneten | Faellen | Angeln | Sitzen | Steigen | Schoepfen | Scheren, ..)));
+            let q = self.daneben(m.id, o);
+            if fest || q.is_none() {
+                p.truncate(i);
+                if let Some(q) = q {
+                    p.push_back(Tun::Geh(q))
+                }
+                p.push_back(Tun::Tu(Stehen, 3., Wirkung::Nichts));
+                break;
+            }
+            if let Tun::Geh(z) | Tun::Renn(z) = &mut p[i] {
+                *z = q.unwrap()
+            }
+        }
+    }
+}
+
+// Intrusive lists in four-metre cells. Only the occupied cells need clearing.
+const N: usize = 66;
+#[derive(Clone, Default)]
+pub(crate) struct Verkehr {
+    kopf: Vec<usize>,
+    weiter: Vec<usize>,
+    voll: Vec<usize>,
+}
+fn feld(o: Ort) -> usize {
+    let k = |x: f32| ((x * 0.25 + 33.) as usize).clamp(1, N - 2);
+    k(o[0]) + N * k(o[1])
+}
+impl Verkehr {
+    pub fn erfasse(&mut self, leute: &[Mensch]) {
+        self.kopf.resize(N * N, usize::MAX);
+        for f in self.voll.drain(..) {
+            self.kopf[f] = usize::MAX
+        }
+        self.weiter.resize(leute.len(), usize::MAX);
+        for (i, m) in leute.iter().enumerate() {
+            if m.drin.is_some() || m.tot.is_some() || Welt::oben(m) {
+                continue;
+            }
+            let f = feld(m.ort);
+            if self.kopf[f] == usize::MAX {
+                self.voll.push(f)
+            }
+            self.weiter[i] = self.kopf[f];
+            self.kopf[f] = i;
+        }
+    }
+    #[inline]
+    fn nachbarn(&self, o: Ort, mut f: impl FnMut(usize)) {
+        let k = feld(o);
+        for zeile in [k - N, k, k + N] {
+            for mut i in self.kopf[zeile - 1..=zeile + 1].iter().copied() {
+                while i != usize::MAX {
+                    f(i);
+                    i = self.weiter[i]
+                }
+            }
+        }
+    }
+}
+fn breite(m: &Mensch) -> f32 {
+    if m.fuhre != Fuhre::Hand {
+        0.85
+    } else if m.eimer || matches!(m.traegt, Some((Ware::Stamm | Ware::Bretter, _))) {
+        0.62
+    } else {
+        0.36
+    }
+}
+
+/// The walker is borrowed separately. A slow step can also move a child or take a load.
+pub(crate) struct Weg<'a> {
+    pub land: &'a mut crate::Land,
+    pub karte: &'a crate::weg::Karte,
+    pub verkehr: &'a Verkehr,
+    pub vor: &'a [Mensch],
+    pub nach: &'a [Mensch],
+}
+impl Weg<'_> {
+    #[inline]
+    fn nachbarn(&self, o: Ort, mut f: impl FnMut(&Mensch)) {
+        self.verkehr.nachbarn(o, |i| {
+            if i < self.vor.len() {
+                f(&self.vor[i])
+            } else if i > self.vor.len() {
+                f(&self.nach[i - self.vor.len() - 1])
+            }
+        });
+    }
+    /// Steer early, then slide along the neighbour on the last tight step.
+    pub(crate) fn ausweichen(&self, m: &mut Mensch, z: Ort, d: f32, weg: f32, dt: f32) -> Ort {
+        let (x, y) = ((z[0] - m.ort[0]) / d, (z[1] - m.ort[1]) / d);
+        let mut soll = 0f32;
+        let mut eng = false;
+        let breit = breite(m);
+        let vorbei = |n: &Mensch| n.id == 0 || n.id == m.id || m.hand == Some(n.id) || n.drin.is_some() || n.tot.is_some();
+        self.nachbarn(m.ort, |n| {
+            if vorbei(n) || !nah(m.ort, n.ort, 3.2) {
+                return;
+            }
+            let (a, b) = (n.ort[0] - m.ort[0], n.ort[1] - m.ort[1]);
+            let (vor, quer) = (a * x + b * y, b * x - a * y);
+            let platz = breit + breite(n);
+            eng |= vor.abs() < platz + weg && quer.abs() < platz + weg;
+            if vor < 0. || vor > d + 0.05 || vor > 1.3 + platz || quer.abs() > platz {
+                return;
+            }
+            let gleich = if n.tempo > 0. {
+                let (s, c) = n.blick.sin_cos();
+                x * s + y * c
+            } else {
+                0.
+            };
+            if n.tempo > 0. && gleich > 0.8 && vor > platz && m.tempo <= n.tempo {
+                return;
+            }
+            let rechts = if gleich < -0.5 && n.tempo > 0. { quer < 0.24 } else { quer <= 0.02 };
+            let aus = if rechts { platz + quer } else { quer - platz };
+            let stoss = aus * 1.6 / (vor + 0.45);
+            if stoss.abs() > soll.abs() {
+                soll = stoss
+            }
+        });
+        let ende = m.pfad.len() == 1;
+        if ende {
+            soll *= ((d - 0.18) / 0.6).clamp(0., 1.)
+        }
+        m.weicht += (soll.clamp(-1.6, 1.6) - m.weicht).clamp(-dt * 4., dt * 4.);
+        // In a crowd, look beyond the nearest body for a gap.
+        if m.stau >= 9 && eng {
+            let mut bester = (-f32::INFINITY, m.ort);
+            for k in 0..16 {
+                let (s, c) = (k as f32 * std::f32::consts::TAU / 16.).sin_cos();
+                let (a, b) = (x * c - y * s, y * c + x * s);
+                let schritt = [m.ort[0] + a * weg, m.ort[1] + b * weg];
+                if !self.karte.frei(schritt) && self.karte.frei(m.ort) {
+                    continue;
+                }
+                let mut luft = 0.76f32;
+                self.nachbarn(m.ort, |n| {
+                    if !vorbei(n) {
+                        luft = luft.min(abstand([m.ort[0] + a * 0.5, m.ort[1] + b * 0.5], n.ort));
+                    }
+                });
+                let wert = c + 0.35 * s + 4. * luft;
+                if wert > bester.0 {
+                    bester = (wert, schritt)
+                }
+            }
+            return bester.1;
+        }
+        let q = m.weicht;
+        if q == 0. && !eng {
+            return [m.ort[0] + x * weg, m.ort[1] + y * weg];
+        }
+        let l = weg / (1. + q * q).sqrt();
+        let mut p = [m.ort[0] + (x - y * q) * l, m.ort[1] + (y + x * q) * l];
+        let gerade = [m.ort[0] + x * weg, m.ort[1] + y * weg];
+        if eng {
+            self.nachbarn(m.ort, |n| {
+                if vorbei(n) || !nah(p, n.ort, 1.5) {
+                    return;
+                }
+                let r = ((breit + breite(n)) * 0.86).min(if ende { abstand(n.ort, z).max(0.42) } else { 1.4 });
+                if !nah(p, n.ort, r) {
+                    return;
+                }
+                let l = abstand(p, n.ort);
+                let schub = (r - l).min(weg * 1.2);
+                if l > 0.001 {
+                    p[0] += (p[0] - n.ort[0]) * schub / l;
+                    p[1] += (p[1] - n.ort[1]) * schub / l;
+                }
+            });
+        }
+        if !self.karte.frei(p) && self.karte.frei(gerade) { gerade } else { p }
+    }
+}

@@ -199,7 +199,7 @@ impl Haeuser {
     pub fn dach(&self, welt: &Welt, p: regeln::Ort) -> f32 {
         welt.bauten
             .iter()
-            .filter(|b| b.art != Art::Burg && !b.art.burgteil() && b.fortschritt > 0.5 && b.drin(p, 0.4))
+            .filter(|b| !matches!(b.art, Art::Burg | Art::Weg | Art::Weide | Art::Acker | Art::Marktplatz) && !b.art.burgteil() && b.fortschritt > 0.5 && b.drin(p, 0.4))
             .filter_map(|b| self.alle.get(&b.id).map(|h| h.lage.origin.y + h.plan.bau.hoehe))
             .fold(0., f32::max)
     }
@@ -639,8 +639,20 @@ impl Waren {
                 let mut plaetze: Vec<([f32; 3], f32)> = haeuser
                     .get(&b.id)
                     .filter(|_| b.fertig())
-                    .map(|x| x.plan.bau.plaetze.iter().filter(|p| passt(p.name, w)).map(|p| (p.ort, p.blick)).collect())
+                    .map(|x| {
+                        x.plan
+                            .bau
+                            .plaetze
+                            .iter()
+                            .filter(|p| passt(p.name, w) || b.art == Art::Schmiede && w == Ware::Waffen && p.name == "werkzeug")
+                            .map(|p| (p.ort, p.blick))
+                            .collect()
+                    })
                     .unwrap_or_default();
+                // Keep the anvil clear for the tongs and hammer.
+                if b.art == Art::Schmiede && b.fertig() && w == Ware::Eisen {
+                    plaetze = vec![([1.54, 0.013, 1.24], 0.)];
+                }
                 if plaetze.is_empty() {
                     // No shelf of its own: a tidy row beside the door.
                     let m = b.art.plan().mass;

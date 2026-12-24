@@ -97,7 +97,9 @@ fn jede_geschichte_geht_zu_ende() {
                         (Sache::Verlaufen, 0 | 2) => assert!(gemeinsam, "{k}: niemand nimmt das Kind in den Arm"),
                         (Sache::Fund, 0) => assert!(w.taler >= taler + 4),
                         (Sache::Fremder(Fremd::Soldat), 0) => assert!(w.dorf().count() > koepfe),
-                        (Sache::Fremder(Fremd::Gauner), 0) => assert!(w.meldungen.iter().any(|m| matches!(m.was, welt::Was::Schleicher | welt::Was::Diebstahl(..) | welt::Was::Erwischt(..)))),
+                        (Sache::Fremder(Fremd::Gauner), 0) => {
+                            assert!(w.meldungen.iter().any(|m| matches!(m.was, welt::Was::Schleicher | welt::Was::Diebstahl(..) | welt::Was::Erwischt(..))))
+                        }
                         (Sache::Hochzeit, 0) => assert!(w.geschichte.feste > basis.geschichte.feste),
                         _ => {}
                     }

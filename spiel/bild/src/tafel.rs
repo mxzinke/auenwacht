@@ -112,8 +112,7 @@ fn ware(w: Ware) -> Option<Gd<Texture2D>> {
 fn grund(g: regeln::welt::Grund) -> String {
     use regeln::welt::Grund as G;
     match g {
-        G::Abgewiesen | G::Groll => "wortbruch".into(),
-        G::Dank => "wort".into(),
+        G::Abgewiesen => "wortbruch".into(),
         _ => schluessel(&format!("{g:?}")),
     }
 }
@@ -253,6 +252,12 @@ impl Werk {
             b.add_theme_color_override(c, CREME);
         }
         self.verdrahte(&mut b, "knopf", w);
+        for (art, rahmen) in [("normal", "knopf"), ("hover", "knopf_hell"), ("pressed", "knopf_gedrueckt"), ("disabled", "knopf_gedrueckt")] {
+            let mut k = kasten(rahmen, 6.);
+            k.set_content_margin(Side::LEFT, 16.);
+            k.set_content_margin(Side::RIGHT, 16.);
+            b.add_theme_stylebox_override(art, &k);
+        }
         b
     }
     fn verdrahte(&self, b: &mut Gd<Button>, rahmen: &str, w: Wunsch) {
@@ -966,7 +971,10 @@ impl Tafel {
                     Was::Schleicher => welt.leute.iter().find(|x| welt.ist_dieb(x)).map_or(Wunsch::Hin(m.ort), |x| Wunsch::Wahl(Wahl::Mensch(x.id))),
                     Was::Vorfall(s, _) => welt.vorfall_offen().filter(|v| v.was == *s).map_or(Wunsch::Hin(m.ort), |v| Wunsch::Wahl(Wahl::Mensch(v.mensch))),
                     Was::Bitte(_) => Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)),
-                    Was::Fertig(a) => welt.bauten.iter().find(|b| b.art == *a && regeln::abstand(b.tuer(), m.ort) < 1.).map_or(Wunsch::Hin(m.ort), |b| Wunsch::Wahl(Wahl::Bau(b.id))),
+                    Was::Neu(a) => welt.meister_wartet().filter(|x| x.art == *a).map_or(Wunsch::Hin(m.ort), |x| Wunsch::Wahl(Wahl::Mensch(x.mensch))),
+                    Was::Fertig(a) => {
+                        welt.bauten.iter().find(|b| b.art == *a && regeln::abstand(b.tuer(), m.ort) < 1.).map_or(Wunsch::Hin(m.ort), |b| Wunsch::Wahl(Wahl::Bau(b.id)))
+                    }
                     _ => Wunsch::Hin(m.ort),
                 };
                 w.verdrahte(&mut b, "sprechblase", hin);
@@ -1394,7 +1402,10 @@ impl Werk {
             } else if b.art == Art::Acker {
                 let (wort, mehr) = match welt.saat_in() {
                     n if b.wuchs < 0.05 && n > 0 => (format!("Saat in {n} {}", if n == 1 { "Tag" } else { "Tagen" }), "Gesät wird im Frühling und im Herbst"),
-                    _ if b.wuchs >= 0.05 => (format!("{} in {} {}", (welt.garben(b.ort)) as i32, welt.ernte_in(), if welt.ernte_in() == 1 { "Tag" } else { "Tagen" }), "Die nächste Ernte, wenn der Acker gut gepflegt wird"),
+                    _ if b.wuchs >= 0.05 => (
+                        format!("{} in {} {}", (welt.garben(b.ort)) as i32, welt.ernte_in(), if welt.ernte_in() == 1 { "Tag" } else { "Tagen" }),
+                        "Die nächste Ernte, wenn der Acker gut gepflegt wird",
+                    ),
                     _ => (format!("bis {:.0}", welt.garben(b.ort)), "So viel trägt der Boden hier im Jahr"),
                 };
                 let mut n = self.text(&wort, 18, false);
@@ -1489,6 +1500,19 @@ impl Werk {
                 t.add_child(&b);
                 return Some(t);
             }
+        }
+        if let Some(x) = welt.meister_wartet().filter(|x| x.mensch == id) {
+            let mut r = self.rahmen("sprechblase", 11.);
+            let mut s = self.stapel(8);
+            s.add_child(&self.satz(texte::meister(x.art), 17, 262.));
+            let a = texte::grundlage(welt, x.art);
+            let mut z = self.zeile(10);
+            z.add_child(&self.knopf(baubild(a), 66., false, &bauzettel(welt, a), Wunsch::Modus(if a.reihe() { Modus::Reihe(a) } else { Modus::Bau(a) })));
+            z.add_child(&self.text(a.name(), 20, false));
+            s.add_child(&z);
+            r.add_child(&s);
+            t.add_child(&r);
+            return Some(t);
         }
         if let Some(g) = welt.gehoertes().filter(|g| g.mensch == id) {
             t.add_child(&self.klatsch(welt, g));
@@ -1709,7 +1733,11 @@ impl Werk {
         if welt.haendler.is_empty() {
             let rest = (3 + 4 - welt.tag() % 4) % 4;
             s.add_child(&self.text(
-                &match rest { 0 => "Für heute ist Schluss.".to_string(), 1 => "Morgen ist Markttag.".into(), n => format!("Der nächste Markttag: in {n} Tagen") },
+                &match rest {
+                    0 => "Für heute ist Schluss.".to_string(),
+                    1 => "Morgen ist Markttag.".into(),
+                    n => format!("Der nächste Markttag: in {n} Tagen"),
+                },
                 21,
                 false,
             ));
@@ -2063,6 +2091,7 @@ fn klatschstempel(welt: &Welt, h: &mut impl std::hash::Hasher) {
     if let Some(v) = &welt.vorfall {
         (v.id, v.stand as u8, v.punkte, (0..3).map(|k| welt.wahl_moeglich(k)).collect::<Vec<_>>()).hash(h);
     }
+    welt.meister_wartet().map(|x| (x.mensch, x.art as u8)).hash(h);
     let Some(g) = welt.gehoertes() else { return };
     (g.mensch, g.tag, welt.runde_moeglich()).hash(h);
     match g.was {
@@ -2079,12 +2108,19 @@ pub fn gesicht(m: &regeln::leute::Mensch) -> Option<Gd<Texture2D>> {
         regeln::leute::Wer::Kind => "kind",
     };
     match (m.rolle, art) {
-        (Rolle::Raeuber(_), _) => return bild("gesicht", "raeuber"),
-        (Rolle::Haendler(_), "frau") => return bild("gesicht", "haendlerin"),
-        (Rolle::Haendler(_), _) => return bild("gesicht", "haendler"),
+        // A thief has a name, a robber only a grudge.
+        (Rolle::Raeuber(_), _) => return bild("gesicht", if m.name == "Räuber" { "raeuber" } else { "dieb" }),
+        (Rolle::Haendler(_), _) => {
+            let n = [("Krämer", "kraemer"), ("Salz", "salz"), ("Tuch", "tuch"), ("Korn", "korn")].into_iter().find(|n| m.name.starts_with(n.0));
+            return bild("gesicht", &format!("haendler_{}", n.map_or("kraemer", |n| n.1)));
+        }
+        (Rolle::Fremder, _) => {
+            let n = ["spielmann", "bader", "soldat", "pilger", "gauner"].get((m.gesicht.max(40) as usize - 40) / 7);
+            return bild("gesicht", &format!("fremd_{}", n.unwrap_or(&"bote")));
+        }
         _ => {}
     }
-    let n = if art == "kind" { 2 } else { 4 };
+    let n = if art == "kind" { 6 } else { 8 };
     bild("gesicht", &format!("{art}{}", m.gesicht % n)).or_else(|| bild("knopf", "leute"))
 }
 /// The valley from above, painted from the rules.

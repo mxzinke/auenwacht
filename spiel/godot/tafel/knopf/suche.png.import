@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dm5yulsrnc5bi"
-path="res://.godot/imported/haendler.png-6655861a42a9ca5ffb9370b37b623b78.ctex"
+uid="uid://di50xd1g06yi0"
+path="res://.godot/imported/suche.png-3babd96f8d31279ac51ca80d91f8d857.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tafel/gesicht/haendler.png"
-dest_files=["res://.godot/imported/haendler.png-6655861a42a9ca5ffb9370b37b623b78.ctex"]
+source_file="res://tafel/knopf/suche.png"
+dest_files=["res://.godot/imported/suche.png-3babd96f8d31279ac51ca80d91f8d857.ctex"]
 
 [params]
 
