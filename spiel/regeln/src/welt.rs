@@ -609,7 +609,7 @@ impl Welt {
     pub fn markttag(&self) -> bool {
         self.ist_markttag(self.tag())
     }
-    pub(crate) fn ist_markttag(&self, tag: u32) -> bool {
+    pub fn ist_markttag(&self, tag: u32) -> bool {
         tag % 4 == 3
     }
     pub fn dorf(&self) -> impl Iterator<Item = &Mensch> {

@@ -1761,6 +1761,12 @@ impl Spiel {
                 self.welt.fest = 7.;
                 return;
             }
+            "schreib" => {
+                if let Some(mut f) = FileAccess::open(&rest, file_access::ModeFlags::WRITE) {
+                    f.store_string(&self.welt.speichern());
+                }
+                return;
+            }
             // folge DAYS: does nothing but what Wendelin points at, to see how far that leads.
             "folge" => {
                 let bis = self.welt.tag() + z(1) as u32;
