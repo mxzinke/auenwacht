@@ -275,6 +275,13 @@ impl Haus {
     }
 }
 impl Haeuser {
+    /// Sails and wheels where they began, so that two pictures can be compared.
+    #[cfg(werkzeug)]
+    pub fn raeder_zurueck(&mut self) {
+        for (m, _) in self.alle.values_mut().filter(|h| h.schwung > 0.).flat_map(|h| &mut h.raeder) {
+            m.set_rotation(Vector3::ZERO);
+        }
+    }
     /// What the rules must know about ladders and roofs of houses that grow.
     pub fn daecher(&self, welt: &mut Welt) {
         for b in welt.bauten.iter_mut().filter(|b| b.dach.is_none() && b.fortschritt < 0.7) {

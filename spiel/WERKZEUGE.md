@@ -1,0 +1,87 @@
+# Werkzeuge für schnelle Prüfrunden
+
+Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst hinten an (`dran`).
+
+| Befehl | Was er tut |
+|---|---|
+| `live an [STAND]` | Öffnet ein Spiel ohne Bildschirm, das offen bleibt, je Zweig eines |
+| `live 'stand ring; sicht 0 -10 210 90 .6; foto a.png'` | Führt Spurbefehle sofort aus, Bild und Antworten kommen gleich |
+| `live DATEI.txt [STAND]` | Spielt eine vorhandene Spur im offenen Spiel |
+| `live bau` | Baut Rust, startet neu und macht bei gleichem Stand und gleicher Kamera weiter |
+| `live bilder` | Liest geänderte Bilder und glb ein und baut das Bild neu auf, ohne Neustart |
+| `runde [WORT …]`, `runde gut` | Feste Ansichten als Bogen, verglichen mit dem letzten guten Stand |
+| `fehler [STAND] [SEKUNDEN]` | Sucht Durchdringung, Sprünge, Schwebendes, rutschende Füße, Ware ohne Ort |
+| `bau`, `bau check` | Baut oder prüft das Spiel |
+| `proben`, `proben voll`, `proben WORT` | Regeltests: die schnellen, alle, oder nach Namen |
+| `figuren` | Wie `bewegung/bauen.sh`, rechnet aber nur, was eine Änderung trifft |
+| `dran wer` | Wer baut, prüft und spielt gerade, wer wartet |
+| `dran bau\|probe\|figur\|spiel BEFEHL …` | Stellt irgendeinen schweren Befehl hinten an |
+
+## Im offenen Spiel
+
+- Geänderte Shader (`godot/shader`, `godot/natur`) gelten beim nächsten Befehl von selbst. Fehler im Shader stehen in der Ausgabe.
+- Zwischen zwei Aufrufen steht die Welt still und kostet keine Rechenzeit. Zeit vergeht nur durch `warte`, `lauf`, `bis`, `suche`.
+- `foto` wartet, bis Häuser, Wege, Beete und Schnee fertig sind, hält die Welt dafür an und schreibt dann. Kein `warte 70` mehr davor.
+- `sicht X Z DREH WEIT NEIG` ist `blick`, nur kommt die Kamera sofort zur Ruhe.
+- Nach einem Sprung der Uhr oder einem neuen Stand kurz `warte 12`, damit die Leute ihre Haltung einnehmen.
+- Fragen: `mensch WER` und `bau NAME|NUMMER` (alles, was die Regeln wissen, als JSON), `wer METER`, `lager`, `zeit`. WER wie bei `nah`: Nummer, Haltung, Beruf, `erzaehler`.
+- `BREIT=5000 live 'mensch 177'` kürzt lange Antworten nicht.
+- Alle Befehle: Kopf von `bild/src/live.rs` und `bild/src/spur.rs`.
+- Der Anschluss ist eine Datei des Benutzers (Unix-Socket), kein Netzwerk. Der Code steckt nur im Profil `schnell`, nie in `packen.sh`.
+
+## Fotorunde
+
+Ansichten stehen in `werkzeug/ansichten.txt`, eine je Zeile. Der gute Stand ist für alle Zweige derselbe und liegt mit den Bögen in `~/.cache/auenwacht-ablage/runde/`. Ein Stern heißt: über 1,5 % der Felder anders oder ein Helligkeitswert um mehr als 1 verschoben (p2 und p98 um mehr als 3). Dann zeigt `NAME-anders.jpg` gut, jetzt und wo. Ohne Änderung blieben es höchstens acht von 792 Feldern, meist Leute und Tiere. `runde gut` erst rufen, wenn man die Bilder angesehen hat.
+
+## Fehlersuche
+
+`fehler` nennt je Art die Zahl, die häufigsten Fälle und je einen Ort mit Uhrzeit, den `live 'sicht X Z 200 12 .4; foto a.png'` zeigt. Zahlen immer mit dem Lauf vor der eigenen Änderung vergleichen, nicht mit null. Diese Arten sind auch ohne Fehler laut:
+
+- `steht im Verbauten`: Musiker auf der Bühne, Angler auf dem Steg, Händler am Stand.
+- `in der Hauswand`: Arbeitsplätze unter einem Vordach, etwa Kneten am Braukeller.
+- `im Baum`: das Räuberlager.
+- `steht 8 s nur da`: Feldarbeit und Räuber.
+
+Sprünge und rutschende Füße zählt es nur nah an der Kamera, `ORT="X Z" WEIT=20 fehler` stellt sie woanders hin.
+
+## Regeltests
+
+Alle Tests sind ein Programm. Eine neue Datei in `regeln/tests` muss in `tests/alle.rs` stehen, sonst wird `keine_datei_fehlt` rot. Einzeln: `proben strasse::` oder `proben am_markttag`. Was `proben` weglässt, steht in `werkzeug/langsam.txt`. Vor dem Zusammenführen `proben voll`.
+
+## Figuren
+
+`figuren` merkt sich je Clip, Gerät und Textur, welche Zeilen, Tabellenfächer und Dateien gebraucht wurden, und rechnet nur neu, was davon anders ist. Das Lager liegt in `~/.cache/auenwacht-werk/figuren`, `figuren ganz` leert es. Der erste Lauf rechnet alles und ist langsamer als `bauen.sh`.
+
+## Warteschlange
+
+Zwei Bauten, ein Probelauf, ein Figurenbau und zwei Spiele zugleich, der Reihe nach über alle Zweige. Wer stirbt, gibt seinen Platz frei. Ein offenes Spiel ohne Auftrag hält keinen Platz. Die Schlange hilft nur, wenn alle sie benutzen: eigene schwere Befehle mit `dran bau …` starten.
+
+## Vorher und nachher
+
+Gemessen am 24.12.2026 auf dem gemeinsamen Rechner, Last in Klammern.
+
+| Was | Vorher | Jetzt |
+|---|---|---|
+| Andere Ansicht, Bild | 34 s, jedes Mal neuer Start (31) | 5 s (35) |
+| Anderer Stand, Bild | 34 s (31) | 15 bis 18 s (25) |
+| Shader geändert, Bild | 34 s (31) | 6 s (35) |
+| Bild oder glb geändert, Bild | 32 s Einlesen + 34 s Start (31) | 27 s, dann 8 s (29) |
+| Rust in `bild` geändert, bis das Spiel wieder steht | 2 bis 5 min laut Auftrag | 80 s (20) |
+| Rust in `regeln` geändert, nur Bau | nicht gemessen | 77 s (41) |
+| Neuer Zweig, erster Bau | über 500 s, abgebrochen (32–47) | 107 s (37) |
+| Sechzehn Ansichten mit Vergleich | sechs Bilder 3 bis 10 min laut Auftrag | 3 min (38), 4,5 min neben drei fremden Spielen (38) |
+| Regeltests nach einer Änderung, schnell (95 von 106) | gab es nicht | 42 bis 47 s (21) |
+| Regeltests nach einer Änderung, alle | über 30 min, davon 26:36 Bauen; beim letzten Test vom Zeitlimit beendet (17–55) | 3:13 min (22) |
+| Figuren ohne Änderung | 5:33 min, 126 s Rechenzeit (38) | 9 s, 2 s Rechenzeit (45) |
+| Figuren, eine Textur geändert | 5:24 min, 124 s Rechenzeit (43–28) | 46 s, 12 s Rechenzeit (43) |
+| Figuren, eine Bewegung geändert | 4:24 min, 117 s Rechenzeit (28–19) | 92 s, 32 s Rechenzeit (28) |
+| Fehlersuche über einen Spieltag | eigenes Beispiel bauen und laufen lassen | 4 s, dazu 20 s mit Bild (22) |
+
+Der alte Testlauf baute zusätzlich 22 Beispiele und lief zum Teil neben eigenen Bauten. Die Rechenzeiten bei den Figuren hängen kaum von der Last ab. Beide Figurenproben waren byteweise gleich mit dem vollen Bau.
+
+## Was nicht geht
+
+- Rust im laufenden Spiel nachladen: Godot sperrt das außerhalb des Editors („GDExtension reloading is disabled"). `live bau` baut und startet neu, Stand und Kamera bleiben.
+- Bildrate messen: Das offene Spiel rechnet mit festem Takt und zeichnet nur für Fotos. Dafür weiter `messen.sh`.
+- Ton prüfen: Das offene Spiel ist stumm.
+- `live bilder` tauscht Bilder und glb aus. Für neue Clips, die Rust noch nicht kennt, braucht es `live bau`.

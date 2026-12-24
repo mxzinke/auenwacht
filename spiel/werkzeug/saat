@@ -4,10 +4,10 @@
 ziel=$CARGO_TARGET_DIR/$1; [ -n "$CARGO_TARGET_DIR" ] || exit 2
 fremd() { grep -vE '^(lib)?(bild|regeln|landschaft|zimmerei|alle)-'; }
 # Schon da? Dann ist nichts zu tun.
-ls "$ziel"/deps/libserde_core-*.rlib >/dev/null 2>&1 && { [ "$1" != schnell ] || ls "$ziel"/deps/libgodot_core-*.rlib >/dev/null 2>&1; } && exit 0
+ls "$ziel"/deps/libserde_core-*.rlib >/dev/null 2>&1 && { [ "$1" = proben ] || ls "$ziel"/deps/libgodot_core-*.rlib >/dev/null 2>&1; } && exit 0
 for q in $(ls -dt "$(dirname "$CARGO_TARGET_DIR")"/*/"$1"); do
   [ "$q" = "$ziel" ] && continue
-  [ "$1" != schnell ] || ls "$q"/deps/libgodot-*.rlib >/dev/null 2>&1 || continue
+  [ "$1" = proben ] || ls "$q"/deps/libgodot-*.rlib >/dev/null 2>&1 || continue
   ls "$q"/deps/libserde_core-*.rlib >/dev/null 2>&1 || continue
   mkdir -p "$ziel"/{deps,build,.fingerprint}
   (cd "$q" && { ls .fingerprint | fremd | sed 's,^,.fingerprint/,'; ls build | fremd | sed 's,^,build/,'; ls deps | grep -vE '\.o$|^rmeta' | fremd | sed 's,^,deps/,'; } | tar cf - -T -) | tar xf - -C "$ziel"
