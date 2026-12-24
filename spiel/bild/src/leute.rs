@@ -851,7 +851,7 @@ impl Leute {
                     o.set_visible(an);
                 }
                 if an {
-                    o.set_param(light_3d::Param::ENERGY, 5.2 * nacht);
+                    o.set_param(light_3d::Param::ENERGY, 3.6 * nacht);
                 }
             }
             geraetewechsel(f, haelt, c, clip_neu, dt * tempo);
@@ -1265,7 +1265,8 @@ fn bewegung<'a>(m: &Mensch, art: &str, buch: &'a Buch, folge: u32, wacht: Wacht,
         Stehen if m.guss && m.eimer => "giessen",
         Stehen if m.eimer => "eimer_ab",
         Gehen if licht => "gehen_laterne",
-        Suchen if licht => "leuchten",
+        // The lantern stays in the hand from the door to the find.
+        Suchen | Staunen | Stehen | Winken if licht && !kaempft && !m.schlaf => "leuchten",
         Hinsetzen => "hinsetzen",
         Aufstehen => "aufstehen",
         Strecken => "strecken",
@@ -1399,8 +1400,27 @@ fn nachtlaterne() -> Gd<OmniLight3D> {
     let mut o = OmniLight3D::new_alloc();
     o.set_color(Color::from_rgb(1., 0.58, 0.19));
     o.set_param(light_3d::Param::RANGE, 7.);
-    o.set_param(light_3d::Param::ATTENUATION, 1.3);
+    // Below the glass and with a soft fall, or the hand and the face burn out white.
+    o.set_position(Vector3::DOWN * 0.45);
+    o.set_param(light_3d::Param::ATTENUATION, 0.85);
     o.set_param(light_3d::Param::ENERGY, 0.);
     o.set_visible(false);
+    // The glass glows from within, only as long as the light is on.
+    let mut glas = CylinderMesh::new_gd();
+    glas.set_top_radius(0.0905);
+    glas.set_bottom_radius(0.0905);
+    glas.set_height(0.2);
+    glas.set_radial_segments(6);
+    glas.set_rings(1);
+    let mut glut = StandardMaterial3D::new_gd();
+    glut.set_shading_mode(base_material_3d::ShadingMode::UNSHADED);
+    glut.set_albedo(Color::from_rgb(1.9, 1.02, 0.34));
+    glas.set_material(&glut);
+    let mut netz = MeshInstance3D::new_alloc();
+    netz.set_mesh(&glas);
+    netz.set_position(Vector3::UP * 0.161);
+    netz.set_rotation(Vector3::UP * std::f32::consts::FRAC_PI_6);
+    netz.set_cast_shadows_setting(Wurf::OFF);
+    o.add_child(&netz);
     o
 }
