@@ -14,3 +14,10 @@ lto = false
 codegen-units = 16
 incremental = true
 strip = false
+# For the tests of the rules: as quick as release, but without the long way through the linker. See werkzeug/proben.
+[profile.proben]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+strip = false

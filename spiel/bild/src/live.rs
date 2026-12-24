@@ -1,7 +1,7 @@
 //! A game that stays open for whoever builds it. Only in the quick build (cfg werkzeug), only with --live SOCKET.
 //! The socket is a file of this user, no port. One connection brings one batch of orders, a line each: those of
 //! spur.rs and lib.rs, and these:
-//!   stand FILE         another village, without a new start
+//!   stand FILE         another village, without a new start; the same one again is there at once
 //!   foto FILE          waits until nothing is built or drawn beside the game any more, then the picture
 //!   ruhe [PICTURES]    the same without the picture
 //!   sicht X Z TURN DISTANCE TILT   like blick, but the camera has come to rest at once
@@ -10,7 +10,8 @@
 //!   nachladen PATH     a changed picture or shape, takes effect with neu
 //!   frisch             changed shaders (happens before every batch as well)
 //!   neu                builds the picture anew, with changed pictures and shapes
-//!   suche SECONDS      looks for faults while time passes: bodies in walls, carts and fences, jumps, sliding feet
+//!   suche SECONDS      looks for faults while time passes: bodies in walls, carts and fences, jumps, sliding feet;
+//!                      suche SECONDS regeln: without the picture, a day in seconds
 //! Between two batches the world stands still and costs nothing. Whatever is not looked at is not drawn.
 use crate::*;
 #[path = "../../regeln/pruefer.rs"]
@@ -31,6 +32,8 @@ pub struct Live {
     seit: Instant,
     foto: Option<Foto>,
     halt: Vec<Gd<Resource>>,
+    /// The file the village came from.
+    stand: String,
     suche: Option<Suche>,
 }
 /// Two pairs of eyes, one for the rules and one for feet and hands in the picture.
@@ -54,7 +57,9 @@ impl Live {
         let _ = std::fs::remove_file(wo);
         let ohr = UnixListener::bind(wo).map_err(|e| godot_error!("live: {e}")).ok()?;
         ohr.set_nonblocking(true).ok()?;
-        Some(Self { ohr, wer: None, gelesen: SystemTime::now(), seit: Instant::now(), foto: None, halt: vec![], suche: None })
+        // Large things stay in memory, or every other village would read them from the disk again.
+        let halt = ["leute/leute.glb", "leute/tiere.glb", "leute/geraete.glb", "leute/waren.glb"].iter().filter_map(|p| formen::lade::<Resource>(&format!("res://{p}"))).collect();
+        Some(Self { ohr, wer: None, gelesen: SystemTime::now(), seit: Instant::now(), foto: None, halt, stand: String::new(), suche: None })
     }
     /// Waits for the next batch. The whole game sleeps meanwhile.
     fn hoere(&mut self) -> Option<String> {
@@ -153,13 +158,26 @@ impl Spiel {
             "stand" => match std::fs::read_to_string(&rest).map_err(|e| e.to_string()).and_then(|t| Welt::laden(&t)) {
                 Ok(w) => {
                     self.welt = w;
-                    self.buehne();
+                    // The same village once more: every house and tree is there already, only people and goods go back.
+                    let gleich = self.live.as_ref().is_some_and(|l| l.stand == rest);
+                    if let Some(t) = self.teile.as_mut().filter(|_| gleich) {
+                        t.tafel.vergiss(&self.welt);
+                        t.tafel.vogt_sagt = None;
+                        t.tafel.wurzel.set_modulate(Color::WHITE);
+                        t.kamera.unterdach = false;
+                        (self.gemeldet, self.sicherung, self.gemahnt) = (self.welt.gemeldet, self.welt.tag(), String::new());
+                        (self.wahl, self.modus, self.rest, self.gruppe) = (Wahl::Nichts, Modus::Schau, 0., None);
+                    } else {
+                        self.buehne();
+                    }
+                    self.live.iter_mut().for_each(|l| l.stand = rest.clone());
                     (self.blatt, self.tempo, self.begleitet, self.nah) = (None, 1., None, None);
                 }
                 Err(e) => godot_print!("SPUR ERROR stand {rest}: {e}"),
             },
             "neu" => {
                 let blick = self.teile.as_ref().map(|t| t.kamera.soll);
+                formen::FERTIG.with(|f| f.borrow_mut().take());
                 self.buehne();
                 if let (Some(t), Some(b)) = (&mut self.teile, blick) {
                     t.kamera.soll = b;
@@ -196,10 +214,25 @@ impl Spiel {
                 }
                 self.tempo = 0.;
             }
+            // With the rules alone a whole day takes seconds.
+            "suche" if z.get(2).is_some_and(|w| w == "regeln") => {
+                let mut p = pruefer::Pruefer::default();
+                for _ in 0..(zahl(1) / SCHRITT) as usize {
+                    self.welt.schritt();
+                    p.schritt(&self.welt);
+                }
+                p.bericht().lines().for_each(|z| godot_print!("SPUR {z}"));
+                godot_print!("SPUR {} Personensekunden draußen", p.sekunden);
+            }
             "suche" => {
                 if let Some(l) = &mut self.live {
                     l.suche = Some(Suche { regeln: Default::default(), bild: Default::default(), noch: zahl(1).max(1.), zeit: self.welt.zeit, sekunde: 0. });
                 }
+            }
+            // Only an experiment: does Godot take in a new library while the game runs?
+            "bibliothek" => {
+                let mut g = godot::classes::GDExtensionManager::singleton();
+                g.call_deferred("reload_extension", &["res://auenwacht.gdextension".to_variant()]);
             }
             "zeichne" => zeichnen(zahl(1) > 0.),
             "mensch" => json(self.wen(&z[1]).and_then(|i| self.welt.wer(i)).map_or(Ok(serde_json::json!("niemand")), serde_json::to_value)),

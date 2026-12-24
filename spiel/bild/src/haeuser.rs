@@ -306,6 +306,9 @@ impl Haeuser {
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
             wurzel,
+            #[cfg(werkzeug)]
+            stoffe: Stoffe::gemerkt(),
+            #[cfg(not(werkzeug))]
             stoffe: Stoffe::neu(),
             formen: HashMap::new(),
             werkstatt: HashMap::new(),

@@ -1,0 +1,23 @@
+#!/bin/bash
+# Regeltests:  proben           die schnellen (langsam.txt bleibt weg)
+#              proben voll      alle
+#              proben WORT …    nur Tests, deren Name eines der Wörter enthält (auch dorf:: für eine ganze Datei)
+#              proben zeiten    alle, danach die Dauer je Test, längste zuerst
+hier=$(cd "$(dirname "$0")" && pwd); cd "$hier/.." || exit 1
+export PATH=$HOME/.cargo/bin:$PATH
+export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$HOME/.cache/auenwacht-ziel/$(basename "$(git rev-parse --show-toplevel)")}
+seit=$(date +%s); T=$(mktemp); trap 'rm -f "$T"' EXIT
+"$hier/saat" proben
+"$hier/dran" bau cargo test -j"${KERNE:-4}" --profile proben -p regeln --lib --test alle --no-run --message-format short > "$T" 2>&1 || { grep -E "error|panicked" "$T" | head -40; exit 1; }
+gebaut=$(($(date +%s) - seit))
+wahl=(); case $1 in
+  "") while read -r w _; do [ -n "$w" ] && [ "${w:0:1}" != "#" ] && wahl+=(--skip "$w"); done < "$hier/langsam.txt";;
+  voll|zeiten) ;;
+  *) wahl=("$@");;
+esac
+# Die Dauer je Test zeigt das Testprogramm nur auf diesen Wunsch.
+RUSTC_BOOTSTRAP=1 "$hier/dran" probe cargo test --profile proben -p regeln --lib --test alle -- -Z unstable-options --report-time --test-threads="${KERNE:-4}" "${wahl[@]}" > "$T" 2>&1; gut=$?
+grep -E "FAILED|panicked|^test result|^error" -A1 "$T" | grep -v "^--\|^$\|RUST_BACKTRACE"
+[ "$1" = zeiten ] && grep -oE "^test .* <[0-9.]+s>" "$T" | sed -E 's/^test (.*) \.\.\. .*<([0-9.]+)s>/\2 \1/' | sort -rn
+echo "gebaut nach $gebaut s, fertig nach $(($(date +%s) - seit)) s"
+exit $gut

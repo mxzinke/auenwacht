@@ -703,6 +703,8 @@ impl INode3D for Spiel {
         formen::speicher_lassen();
         haeuser::vergiss();
         tafel::vergiss();
+        #[cfg(werkzeug)]
+        formen::FERTIG.with(|f| f.borrow_mut().take());
     }
     fn unhandled_input(&mut self, e: Gd<InputEvent>) {
         self.eingabe(e);
