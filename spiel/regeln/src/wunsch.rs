@@ -245,9 +245,22 @@ impl Welt {
         if abstand(m.ort, ort) > 0.6 {
             p.push_back(Tun::Geh(ort));
         }
-        p.push_back(Tun::Schau(b.welt([1., l + 9.])));
-        p.push_back(Tun::Tu(if self.zufall.zahl() < 0.35 { Haltung::Winken } else { Haltung::Stehen }, 6., Wirkung::Nichts));
+        self.warten(p, 0.35);
         true
+    }
+    /// An eye on the gate, and now and then a wave to the lord over the village.
+    fn warten(&mut self, p: &mut VecDeque<Tun>, winkt: f32) {
+        let b = &self.bauten[0];
+        let l = b.art.plan().mass[1] / 2.;
+        let (tor, dorf) = (b.welt([0., l]), b.welt([0.5, l + 9.]));
+        let winkt = self.zufall.zahl() < winkt;
+        p.push_back(Tun::Schau(if winkt { dorf } else { tor }));
+        p.push_back(Tun::Tu(if winkt { Haltung::Winken } else { Haltung::Stehen }, 6., Wirkung::Nichts));
+    }
+    pub fn fragt_am_tor(&self, m: &Mensch) -> bool {
+        let b = &self.bauten[0];
+        (self.bitten.iter().any(|b| b.stand == Stand::Offen && b.mensch == m.id) || self.meister.iter().any(|x| x.mensch == m.id && self.fragt_noch(x)))
+            && abstand(m.ort, b.welt([0., b.art.plan().mass[1] / 2. + 2.6])) < 7.5
     }
     /// The house stands: whoever asked for it takes the first place in it.
     pub(crate) fn meister_einsetzen(&mut self, baut: &mut Mensch, id: u32, art: Art) {
@@ -407,8 +420,7 @@ impl Welt {
         if abstand(m.ort, ort) > 0.6 {
             p.push_back(Tun::Geh(ort));
         }
-        p.push_back(Tun::Schau(b.welt([0., l + 9.])));
-        p.push_back(Tun::Tu(if self.zufall.zahl() < 0.3 { Haltung::Winken } else { Haltung::Stehen }, 6., Wirkung::Nichts));
+        self.warten(p, 0.3);
         true
     }
     /// The stage on the square while there is a feast, and the way it faces.

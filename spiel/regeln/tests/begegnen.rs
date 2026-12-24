@@ -133,3 +133,20 @@ fn die_fuesse_gehen_wohin_der_koerper_schaut() {
     }
     assert!(weg > 1000. && quer / weg < 0.02 / 0.7 / 4., "{:.1} cm je Schritt", 70. * quer / weg);
 }
+
+/// Seven in the morning is past, the newcomer reaches the bed at eight: that must not cost the whole day.
+#[test]
+fn wer_zu_spaet_ins_bett_kommt_verschlaeft_nicht_den_tag() {
+    let mut w = Welt::neu(3);
+    while !(8.0..8.1).contains(&w.stunde()) {
+        w.schritt();
+    }
+    let wer: Vec<u32> = w.dorf().map(|m| m.id).collect();
+    for m in &mut w.leute {
+        m.plan = [Tun::Bis(Haltung::Liegen, 6.5)].into();
+    }
+    for _ in 0..50 {
+        w.schritt();
+    }
+    assert!(wer.iter().all(|&id| w.wer(id).unwrap().haltung != Haltung::Liegen));
+}

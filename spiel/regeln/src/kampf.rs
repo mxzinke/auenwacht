@@ -228,9 +228,13 @@ impl Welt {
         }
         let nachts = self.stunde() > 19.5 || self.stunde() < 5.5;
         if nachts || (14. ..17.).contains(&self.stunde()) {
-            let ziele: Vec<Ort> = self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Lager | Burg | Wohnhaus | Marktplatz | Taverne)).map(|b| b.tuer()).collect();
-            let z = ziele[self.zufall.unter(ziele.len())];
-            p.push_back(Tun::Geh(z));
+            let ziele: Vec<(Ort, Ort)> = self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Lager | Burg | Wohnhaus | Marktplatz | Taverne)).map(|b| (b.ort, b.tuer())).collect();
+            let (haus, z) = ziele[self.zufall.unter(ziele.len())];
+            // Beside the door, the back to the house, and nobody has to squeeze past.
+            let [x, y] = [z[0] - haus[0], z[1] - haus[1]].map(|q| q / abstand(z, haus).max(0.1));
+            let ort = [1.3, -1.3].map(|s| [z[0] - y * s, z[1] + x * s]).into_iter().find(|&q| self.karte.frei(q)).unwrap_or(z);
+            p.push_back(Tun::Geh(ort));
+            p.push_back(Tun::Schau([ort[0] + 6. * x, ort[1] + 6. * y]));
             p.push_back(Tun::Tu(Haltung::Stehen, 9., Wirkung::Nichts));
             return true;
         }

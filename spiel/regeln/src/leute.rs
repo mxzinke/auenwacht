@@ -99,6 +99,10 @@ pub enum Fuhre {
     Karre,
     Ochse,
 }
+/// Whoever comes to bed after the hour of waking gets up again, instead of sleeping through to the next morning.
+pub(crate) fn ausgeschlafen(jetzt: f32, bis: f32) -> bool {
+    (jetzt - bis).rem_euclid(24.) < 10.
+}
 /// What comes of a piece of work when it is done.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Wirkung {
@@ -462,8 +466,7 @@ impl Welt {
             }
             Tun::Bis(h, stunde) => {
                 Self::haltung(m, h);
-                let jetzt = self.stunde();
-                fertig = (jetzt - stunde).rem_euclid(24.) < 1.;
+                fertig = ausgeschlafen(self.stunde(), stunde);
             }
         }
         if fertig {

@@ -29,6 +29,7 @@ NEU = {
     "tanzen_2": (2.4, 0),
     "reden_2": (4.62, 0),
     "stehen_2": (6.7, 0),
+    "warten": (4.6, 0),
     "schieben": (1.25, 0.84),
     "fuehren": (1.18, 1.04, "knoten", "rechts"),
     **ARBEIT,
@@ -175,6 +176,16 @@ class Folge:
             blick, nick = 0.48 * sin(a + 0.41) + 0.14 * sin(2 * a), 0.094 + 0.1 * cos(2 * a)
             dreh = 0.12 * sin(a + 0.12)
 
+        elif name == "warten":
+            # From one leg to the other, kneading the hands, an eye on the door.
+            lehne = np.tanh(3.2 * sin(a))
+            x, roll, huefte = 0.052 * lehne, 0.05 * lehne, -0.06 * lehne
+            y, beuge = 0.909, 0.06
+            blick, nick = 0.42 * sin(a - 0.9), 0.17 + 0.13 * cos(3 * a)
+            for s in (-1, 1):
+                self.fuss[s] = np.array([0, 0.03, 0]) * max(0.0, -s * sin(a) - 0.2)
+                reibt = 0.017 * sin(6 * a + s)
+                hand(s, s * 0.052 + 0.4 * x, 0.965 + reibt, 0.215 + 0.018 * s, None)
         elif name == "reden_2":
             zeig = kurve(u, (0, 0), (0.18, 0.84), (0.33, 0.56), (0.4, 1), (0.73, 0), (1, 0))
             blick, nick = 0.39 * zeig - 0.19, 0.112 + 0.065 * cos(4 * a)

@@ -158,6 +158,7 @@ def pruefen(pfad, infos, figuren, griff=None):
             "paartanz",
             "paartanz_2",
             "tanzen",
+            "warten",
             "tanzen_2",
             "schlag",
             "schlag_2",

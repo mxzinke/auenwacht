@@ -297,7 +297,8 @@ class Figur:
                 if art == "frau" and nur == "leib":
                     # The base mesh ends at the ankles. A lifted hem shows the stockings.
                     ecken, n = 10 if stufe == 0 else 6, len(p)
-                    ringe = np.array([(0.044, 0.018, 0.013), (0.075, 0.0165, 0.009), (0.105, 0.0175, 0.006), (0.14, 0.02, 0.003)])
+                    n0 = n
+                    ringe = np.array([(0.044, 0.018, 0.013), (0.07, 0.0155, 0.009), (0.095, 0.014, 0.008), (0.12, 0.011, 0.008)])
                     k, e = np.meshgrid(np.arange(len(ringe)), np.arange(ecken), indexing="ij")
                     wk, r = e.ravel() * 2 * np.pi / ecken, ringe[k.ravel()]
                     richtung = np.column_stack([np.cos(wk), 0 * wk, np.sin(wk)])
@@ -308,8 +309,19 @@ class Figur:
                         auswahl = np.concatenate([auswahl, np.column_stack([i, i + ecken, nn]), np.column_stack([nn, i + ecken, nn + ecken])])
                         fuss = np.clip((0.075 - r[:, 0]) / 0.04, 0, 1) * 0.8
                         p, schnitt, normal = np.vstack([p, neu]), np.vstack([schnitt, neu * 2]), np.vstack([normal, richtung])
-                        gelenk = np.vstack([gelenk, np.tile(np.array([wade, wade + 1, 0, 0], np.uint8), (len(neu), 1))])
-                        w = np.vstack([w, np.column_stack([1 - fuss, fuss, 0 * fuss, 0 * fuss])])
+                        gj, gw = np.tile(np.array([wade, wade + 1, 0, 0], np.uint8), (len(neu), 1)), np.column_stack([1 - fuss, fuss, 0 * fuss, 0 * fuss])
+                        # Above the hem the stocking swings with the skirt, so it never comes through.
+                        stoff = np.unique(auswahl[auswahl < n0])
+                        stoff = stoff[(p[stoff, 1] < 0.2) & (teil[stoff] == nummer_von("tunic"))]
+                        for ring in range(1, len(ringe)):
+                            nah = stoff[(abs(p[stoff, 1] - ringe[ring, 0]) < 0.02) & (p[stoff, 0] * seite > 0.015)]
+                            anteil = np.zeros(len(alt))
+                            np.add.at(anteil, gelenk[nah], w[nah] / len(nah))
+                            anteil = anteil / anteil.sum() * min(1, 0.6 * ring)
+                            anteil[wade] += 1 - anteil.sum()
+                            vier = np.argsort(-anteil)[:4]
+                            gj[k.ravel() == ring], gw[k.ravel() == ring] = vier, anteil[vier] / anteil[vier].sum()
+                        gelenk, w = np.vstack([gelenk, gj]), np.vstack([w, gw])
                         farbe, teil = np.append(farbe, np.full(len(neu), 8, np.uint8)), np.append(teil, np.zeros(len(neu), np.uint8))
                         n += len(neu)
                 ids, index = np.unique(auswahl.ravel(), return_inverse=True)

@@ -2034,6 +2034,26 @@
         1.0
       ]
     },
+    "mann_warten": {
+      "dauer": 4.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
     "mann_schieben": {
       "dauer": 1.25,
       "schleife": true,
@@ -4982,6 +5002,26 @@
     },
     "frau_stehen_2": {
       "dauer": 6.7,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_warten": {
+      "dauer": 4.6,
       "schleife": true,
       "tempo": 0,
       "treffer": [],

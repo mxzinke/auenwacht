@@ -659,6 +659,9 @@ impl Leute {
                 let sitzt = m.fuhre == Fuhre::Hand && welt.jahreszeit() != 3 && m.id % 4 != 0 && !self.nass;
                 clip = format!("{art}_essen_{}", if sitzt { "boden" } else { "stehen" });
             }
+            if m.haltung == Haltung::Stehen && ["stehen", "stehen_2"].iter().any(|n| clip == format!("{art}_{n}")) && welt.fragt_am_tor(m) {
+                clip = format!("{art}_warten");
+            }
             if let Some(name) = gefecht::clip(m, blut, &self.buch, welt) {
                 clip = name;
                 if m.haltung != Haltung::Abwehr {

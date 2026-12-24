@@ -872,7 +872,7 @@ impl Welt {
                         }
                         continue;
                     }
-                    Some(Tun::Bis(h, bis)) => *h == m.haltung && (stunde - bis).rem_euclid(24.) >= 1.,
+                    Some(Tun::Bis(h, bis)) => *h == m.haltung && !crate::leute::ausgeschlafen(stunde, *bis),
                     Some(Tun::Tu(h, bis, Wirkung::Nichts)) => *h == m.haltung && m.seit + SCHRITT < *bis,
                     _ => false,
                 };
