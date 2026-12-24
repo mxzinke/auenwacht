@@ -54,7 +54,7 @@ impl Luft {
             if (-0.68..0.42).contains(&h) {
                 ufer.push(Vector3::new(x, h.max(0.), z));
             }
-            if h < 3.8 && !welt.land.fels[i] {
+            if h < 0.35 && !welt.land.fels[i] {
                 tal.push(Vector3::new(x, h.max(0.), z));
             }
         }
@@ -69,7 +69,7 @@ impl Luft {
         };
         let funken = schwarm(5, 190, &ufer);
         let libellen = schwarm(6, 42, &ufer);
-        let schwaden = schwarm(7, 438, &tal);
+        let schwaden = schwarm(7, 260, &tal);
         Self {
             pollen,
             funken,

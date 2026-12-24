@@ -20,7 +20,7 @@ void vertex(){
     ueber=VERTEX.y-fuss.y;
     VERTEX=mix(fuss-vec3(0.,.2,0.),VERTEX,k);
     COLOR.rgb*=mix(vec3(.90,.93,1.),vec3(1.06,1.,.92),fract(wurf*7.3))*wolkenschatten(fuss.xz);
-    COLOR.rgb*=mix(vec3(1.),mix(vec3(.16,.17,.20),vec3(1.30,.56,.28),step(ader.y,ader.x)),smoothstep(.06,.39,max(ader.x,ader.y)));
+    COLOR.rgb*=mix(vec3(1.),mix(vec3(.16,.17,.20),vec3(1.10,.60,.40),step(ader.y,ader.x)),smoothstep(.06,.39,max(ader.x,ader.y)));
     ort=VERTEX;
     flanke=NORMAL;
 }
@@ -31,6 +31,6 @@ void fragment(){
     // Grass and moss climb a hand's breadth.
     stein*=.62+.38*smoothstep(-.05,.45,ueber);
     NORMAL=mat3(VIEW_MATRIX)*n;
-    ALBEDO=mond(mix(stein*(1.-nass*.26),vec3(.80,.85,.92),schnee*smoothstep(.30,.72,n.y+.12*rauh(ort))));
+    ALBEDO=mond(mix(stein*(1.-nass*.26),vec3(.63,.69,.79),schnee*smoothstep(.30,.72,n.y+.12*rauh(ort))));
     ROUGHNESS=1.;
 }

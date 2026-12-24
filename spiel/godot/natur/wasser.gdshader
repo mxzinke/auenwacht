@@ -49,17 +49,19 @@ void fragment() {
         float hit=smoothstep(.03,.20,h.g)*smoothstep(-1.42,.84,h.a*16.-y);
         hit*=1.-smoothstep(.54,.94,rand);
         haus+=vec2(hit,hit*smoothstep(-1.68,.37,y-h.g*16.))*(1.-haus.x);
-        rand=max(rand,max(hit*.62,smoothstep(-1.26,2.07,decke-y)));
+        rand=max(rand,max(hit*.62,smoothstep(-2.6,4.2,decke-y)));
     }
-    float fresnel=.05+.80*pow(1.-clamp(dot(n,auge),0.,1.),3.2);
+    // From high above the shore no longer stands on its head.
+    rand*=(1.-smoothstep(.42,.80,sicht.y))*.85;
+    float fresnel=.05+.72*pow(1.-clamp(dot(n,auge),0.,1.),3.2);
     float abend=1.-smoothstep(.07,.50,sonnenlicht.y);
-    vec3 horizont=mix(vec3(.58,.70,.74),vec3(.95,.56,.30),abend*.75);
-    vec3 oben=mix(vec3(.20,.42,.62),vec3(.32,.36,.50),abend);
+    vec3 horizont=mix(vec3(.42,.58,.64),vec3(1.,.56,.27),abend*.9);
+    vec3 oben=mix(vec3(.20,.42,.62),vec3(.52,.42,.42),abend);
     vec3 himmel=mix(horizont,oben,smoothstep(.05,.8,spiegel.y));
     // Clouds drift over the mirror.
     float wolke=smoothstep(.50,.80,texture(feld,(p+spiegel.xz*30.)*.0047-wind*t*.0021).b);
     himmel=mix(himmel,vec3(.86,.83,.78),wolke*.45);
-    himmel=mix(vec3(.045,.070,.150),himmel,tageslicht);
+    himmel=mix(vec3(.040,.066,.116),himmel,tageslicht);
     vec3 bild=mix(himmel,vec3(.040,.085,.040)*(.35+.65*tageslicht),rand);
     c=mix(c,bild,fresnel+.14*rand*ruhe);
     vec3 dach=mix(vec3(.20,.055,.030),vec3(.48,.53,.58),schnee);

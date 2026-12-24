@@ -320,15 +320,19 @@ impl Land {
     pub fn ist_fels(&self, p: Ort) -> bool {
         Self::feld(p).is_none_or(|f| self.fels[f])
     }
-    /// Which territory a place belongs to. The borders waver a little.
-    pub fn gebiet(&self, p: Ort) -> usize {
+    /// How far each territory is from here. The borders waver a little.
+    fn weiten(&self, p: Ort) -> impl Iterator<Item = f32> + '_ {
         let q = [p[0] + 16. * (rauschen(p[0] / 18., p[1] / 18., 77) - 0.5), p[1] + 16. * (rauschen(p[0] / 18., p[1] / 18., 78) - 0.5)];
-        (0..self.gebiete.len())
-            .min_by(|&a, &b| {
-                let d = |i: usize| abstand(q, self.gebiete[i].mitte) - if i == 0 { 26. } else { 0. };
-                d(a).total_cmp(&d(b))
-            })
-            .unwrap_or(0)
+        self.gebiete.iter().enumerate().map(move |(i, g)| abstand(q, g.mitte) - if i == 0 { 26. } else { 0. })
+    }
+    /// Which territory a place belongs to.
+    pub fn gebiet(&self, p: Ort) -> usize {
+        self.weiten(p).enumerate().min_by(|a, b| a.1.total_cmp(&b.1)).map_or(0, |g| g.0)
+    }
+    /// Above zero on our own dry land, zero right on the border.
+    pub fn eigenes(&self, p: Ort) -> f32 {
+        let naechstes = |eigen: bool| self.weiten(p).zip(&self.gebiete).filter(|(_, g)| g.eigen == eigen).map(|(d, _)| d).fold(500., f32::min);
+        (naechstes(false) - naechstes(true)).min((self.y(p) - 0.15) * 6.)
     }
     /// Feet wear the grass down.
     pub fn tritt(&mut self, p: Ort, wie: f32) {

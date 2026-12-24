@@ -46,7 +46,7 @@ void vertex(){
     if (art==2) {
         // Gusts run over the field as broad waves.
         wogt=1.1*sin(TIME*1.5-dot(fuss.xz,vec2(.42,.30)))+.4*sin(a*1.7);
-        reif=smoothstep(.20,.34,jahresgang)*COLOR.a;
+        reif=smoothstep(.22,.37,jahresgang)*mix(.50,1.,COLOR.a);
     }
     VERTEX.xz+=wind*wogt*(art==3 ? .03 : .10)*h*k;
     ton=wiesenton(fuss.xz,g);
@@ -55,6 +55,7 @@ void vertex(){
         float herbst=smoothstep(.48,.64,jahresgang);
         vec3 bunt=mix(vec3(.42,.085,.022),vec3(.50,.27,.035),wurf);
         COLOR.rgb=mix(COLOR.rgb,bunt*(COLOR.g*7.),herbst*.8);
+        COLOR.rgb=mix(COLOR.rgb,vec3(.115,.088,.070),schnee*.8);
     }
     COLOR.rgb*=(.86+.26*wurf)*schatten*(1.-.22*nass);
     if (art!=3) VERTEX.y-=schnee*.45*h;
@@ -68,8 +69,8 @@ void fragment(){
         c=mix(c*.92,ton*dot(c,vec3(.8,3.0,.4))*1.35,gruen*.86);
     } else if (art==2) {
         float w=dot(c,vec3(.45,.75,.2));
-        vec3 jung=mix(vec3(.16,.27,.045),vec3(.33,.42,.10),smoothstep(.2,.7,w))*w*1.9;
-        c=mix(jung,c*vec3(.92,.80,.62),reif);
+        vec3 jung=mix(vec3(.115,.225,.034),vec3(.215,.315,.066),smoothstep(.2,.7,w))*w*1.9;
+        c=mix(jung,c*vec3(.86,.70,.46),reif);
         c*=mix(.42,1.08,smoothstep(1.,.80,fract(UV.y*4.)));
     }
     if (art==3) c=mix(vec3(.31),c,.78)*3.0;
@@ -77,7 +78,7 @@ void fragment(){
     NORMAL=FRONT_FACING ? NORMAL : -NORMAL;
     if (art!=3) NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.));
     float oben=(mat3(INV_VIEW_MATRIX)*NORMAL).y;
-    ALBEDO=mond(mix(c,vec3(.80,.85,.92),schnee*smoothstep(.0,.7,oben)*(.62+.38*smoothstep(.1,.5,f.g))));
+    ALBEDO=mond(mix(c,vec3(.63,.69,.79),schnee*smoothstep(.0,.7,oben)*(.62+.38*smoothstep(.1,.5,f.g))));
     ALPHA=f.a;
     ALPHA_SCISSOR_THRESHOLD=.38;
     ROUGHNESS=art==3 ? .55 : 0.;

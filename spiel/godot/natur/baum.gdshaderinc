@@ -19,8 +19,10 @@ uniform vec3 strahl;
 varying vec3 einfall;
 varying float bluete;
 varying float durch;
+// Half the width of a card, to give it a belly.
+varying float bauch;
 
-// Two forms share a tree while the distance changes.
+// Two forms share a tree while the distance changes. Leaves open and close one by one, see vertex().
 float maske(vec2 pixel){
     if (schnitt==0.) return 1.;
     float k=texelFetch(reisig,ivec2(pixel)%64,0).a;
@@ -36,7 +38,7 @@ vec4 trieb(vec2 uv,vec3 farbe) {
 }
 // How far a tree stands in the way: 0 not at all, 1 it steps aside.
 float weicht(vec3 fuss,vec3 oben,mat4 blick,float m){
-    float f=planung*.62;
+    float f=0.;
     if (blickweite<=0.) return f;
     vec3 a=(blick*vec4(fuss,1.)).xyz;
     vec3 b=(blick*vec4(fuss+oben*11.,1.)).xyz;
@@ -65,19 +67,24 @@ void vertex() {
     float offen=1.;
     float stamm=1.;
 #ifndef SCHATTEN
-    float f=weicht(fuss,oben,VIEW_MATRIX,PROJECTION_MATRIX[1][1]);
+    float f=smoothstep(.12,.80,weicht(fuss,oben,VIEW_MATRIX,PROJECTION_MATRIX[1][1]));
+    f=max(f,planung*.55);
     offen=smoothstep(0.,.34,(1.-f)*1.36-los);
     stamm=1.-.97*smoothstep(.45,.92,f);
 #endif
+    // First the new leaves unfold, then the old ones close.
+    if (schnitt>0.) offen*=smoothstep(0.,.3,(2.-2.*schnitt)*1.3-los);
+    if (schnitt<0.) offen*=smoothstep(0.,.3,-2.*schnitt*1.3-los);
     if (art > .72 && art < .9 && dot(oben.xz,oben.xz)>.0001) VERTEX=fuss;
     bluete=0.;
     durch=0.;
+    bauch=0.;
     bool laub=art<.45;
     if (laub) {
         float frueh = 1.-smoothstep(.055,.20,jahr);
         bluete=(1.-smoothstep(.10,.20,jahr))*smoothstep(.50,.72,t);
         COLOR.rgb*=mix(vec3(1.),vec3(1.20,1.26,.98),frueh);
-        COLOR.rgb*=mix(vec3(.84,.94,1.02),vec3(1.16,1.05,.84),t);
+        COLOR.rgb*=mix(vec3(.66,.86,.98),vec3(1.14,1.04,.84),t);
         float herbst = smoothstep(.485,.62,jahresgang+.05*(t-.5)+.03*los);
         vec3 bunt = t<.36 ? vec3(.62,.115,.028) : t<.70 ? vec3(.74,.33,.036) : vec3(.70,.50,.050);
         float hell=COLOR.g/.23;
@@ -98,6 +105,7 @@ void vertex() {
         VERTEX=mix(fuss+oben*dot(VERTEX-fuss,oben)/max(.0001,dot(oben,oben)),VERTEX,.8+.2*offen);
         VERTEX+=(INV_VIEW_MATRIX[0].xyz*UV2.x+INV_VIEW_MATRIX[1].xyz*UV2.y)*gross*offen;
         durch=1.;
+        bauch=length(UV2)*.7*gross;
     } else {
         // The trunk follows when the crown is gone.
         VERTEX=fuss+(VERTEX-fuss)*stamm;

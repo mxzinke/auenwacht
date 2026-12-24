@@ -66,9 +66,9 @@ fn form(art: usize) -> Netz {
                 .map(|(x, h, z, r)| (Vector3::new(x, h, z), Vector3::new(r, r * 0.86, r)));
             krone(&mut n, feld::BUSCH, &ballen, 38, 0.60, Color::from_rgba(0.100, 0.160, 0.034, 1.), &mut Zufall(77));
         }
-        STEIN => return brocken(311, 1, 7),
-        FELS => return brocken(90217, 2, 11),
-        BLOCK => return brocken(4471, 2, 9),
+        STEIN => return brocken(311, 1, 9),
+        FELS => return brocken(90217, 2, 16),
+        BLOCK => return brocken(4471, 2, 13),
         HOLZ => {
             let braun = Color::from_rgb(0.30, 0.21, 0.135);
             ast(&mut n, x * (-1.56) + y * 0.14, x * 1.28 + y * 0.09, 0.184, 0.126, 7, braun);
@@ -285,7 +285,7 @@ impl Kraut {
                     } else if wurf < 0.46 * blume {
                         (sorte(p), z.zwischen(0.62, 1.12))
                     } else if wurf < 0.46 * blume + 0.40 * hoch {
-                        (if insel > 0.60 { RISPEN } else { GRAS }, z.zwischen(0.60, 1.15))
+                        (if insel > 0.70 { RISPEN } else { GRAS }, z.zwischen(0.60, 1.15))
                     } else {
                         continue;
                     };
@@ -443,11 +443,13 @@ impl Kraut {
                 pflanze(&mut self.gruppen, &mut self.feld, &self.buendel[art], ort(land, f.ort), &orte, 114.);
                 continue;
             }
-            let reihen = (x / 0.65).floor() as i32;
+            // Beds keep clear rows, corn closes to one field.
+            let weit = if art == KOHL { 0.65 } else { 0.47 };
+            let reihen = (x / weit).floor() as i32;
             for i in -reihen..=reihen {
                 let mut b = -v;
                 while b < v {
-                    let a = i as f32 * 0.65 + z.zwischen(-0.04, 0.04);
+                    let a = i as f32 * weit + if art == KOHL { z.zwischen(-0.04, 0.04) } else { z.zwischen(-0.12, 0.12) };
                     let p = ort(land, [f.ort[0] + a * c + b * s, f.ort[1] + b * c - a * s]);
                     let k = z.zwischen(0.8, 1.19) * (0.12 + wuchs * 0.88);
                     orte.push(halm(p, z.zahl() * std::f32::consts::TAU, if art == KOHL { k } else { 1. }, k));

@@ -23,11 +23,14 @@ void fragment() {
             c=mix(c,vec3(.80,.60,.58)*(.55+.9*w),bluete*blume*.85);
         }
         a=f.a;
+        // Shadows fall on a leafy dome, not on the flat card.
+        vec2 e=(fract(UV*4.)-.5)*2.;
+        LIGHT_VERTEX=VERTEX+vec3(0.,0.,bauch*(.75*(1.-dot(e,e))+1.6*(w-.35)));
         // Sun behind the leaves lights them up.
         float gegen=max(0.,dot(-VIEW,mat3(VIEW_MATRIX)*sonnenlicht));
         EMISSION=c*durch*(vec3(.62,.50,.12)*gegen*gegen+vec3(.045,.050,.035))*tageslicht*(1.-.5*schnee);
         float oben=(INV_VIEW_MATRIX*vec4(n,0.)).y;
-        c=mix(c*(1.-.2*nass),vec3(.80,.85,.92),schnee*smoothstep(.05,.75,oben)*smoothstep(.10,.42,w)*.95);
+        c=mix(c*(1.-.2*nass),vec3(.63,.69,.79),schnee*smoothstep(.05,.75,oben)*smoothstep(.10,.42,w)*.95);
         ROUGHNESS=.55;
     } else if (UV.x < -3.) {
         float r=length(UV+vec2(4.,0.));
@@ -40,10 +43,10 @@ void fragment() {
             c=mix(c*.52,vec3(.05,.045,.04),ring)*(.72+.8*rinde.g);
         } else c*=rinde*1.9;
         float oben=(INV_VIEW_MATRIX*vec4(n,0.)).y;
-        c=mix(c,vec3(.80,.85,.92),schnee*smoothstep(.35,.8,oben));
+        c=mix(c,vec3(.63,.69,.79),schnee*smoothstep(.35,.8,oben));
     }
     NORMAL=n;
     ALBEDO=mond(c);
-    ALPHA=a*maske(FRAGCOORD.xy);
+    ALPHA=UV.x>1. ? a*maske(FRAGCOORD.xy) : a;
     ALPHA_SCISSOR_THRESHOLD=.39;
 }

@@ -248,7 +248,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     let r = [0.34, 0.46, 0.19, 0.24, 0.22][art];
     let holz = match art {
         2 => Color::from_rgb(1.35, 1.30, 1.18),
-        3 => Color::from_rgb(0.62, 0.36, 0.21),
+        3 => Color::from_rgb(0.47, 0.30, 0.20),
         _ => Color::from_rgb(0.34, 0.24, 0.165),
     };
     let y = Vector3::UP;
@@ -316,7 +316,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
             }
         }
         // The leading shoot.
-        busch(&mut n, feld::FICHTE, y * h * 0.965, y, h * 0.085, 0., dunkler(ton, 1.1));
+        busch(&mut n, feld::FICHTE, y * h * 0.95, y, h * 0.05, 0., ton);
         return n;
     }
     let (tuch, ton, zahl) = match art {
@@ -334,7 +334,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
             // A pine bares its trunk and carries flat clouds on a few arms.
             3 => {
                 let weit = b * (0.72 - 0.62 * f * f) * z.zwischen(0.7, 1.1);
-                let r = b * (0.50 - 0.14 * f) * z.zwischen(0.85, 1.12);
+                let r = b * (0.56 - 0.14 * f) * z.zwischen(0.88, 1.15);
                 (d * weit + y * h * (0.50 + 0.43 * f), Vector3::new(r, r * 0.56, r))
             }
             2 => {
@@ -352,7 +352,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
             let start = fuss * (1. - f) + p * Vector3::new(0.06, 0.70, 0.06);
             let knick = start.lerp(p, 0.55) - y * 0.12;
             ast(&mut n, start, knick, r_ast(b, f), r_ast(b, f) * 0.6, 4, holz);
-            ast(&mut n, knick, p + (p - knick) * 0.35, r_ast(b, f) * 0.6, 0.02, 3, holz);
+            ast(&mut n, knick, p + (p - knick) * 0.1, r_ast(b, f) * 0.6, 0.02, 3, holz);
         }
         ballen.push((p, r));
     }
@@ -397,7 +397,7 @@ pub fn brocken(saat: u64, fein: usize, schnitte: usize) -> Netz {
         .map(|i| {
             let y = z.zwischen(-0.35, 1.);
             let d = radial(i as f32 * 2.4 + z.zwischen(-0.5, 0.5)) * (1f32 - y * y).max(0.).sqrt() + Vector3::UP * y;
-            (d.normalized(), z.zwischen(0.60, 0.88))
+            (d.normalized(), z.zwischen(0.55, 0.84))
         })
         .collect();
     let dehnung = Vector3::new(z.zwischen(0.95, 1.2), z.zwischen(0.72, 0.95), z.zwischen(0.78, 1.0));
@@ -425,8 +425,8 @@ pub fn brocken(saat: u64, fein: usize, schnitte: usize) -> Netz {
         for i in e.iter().rev() {
             let w = weich[*i].normalized();
             // Within a plane the light runs on, over an edge it breaks.
-            let normal = f.lerp(w, 0.62).normalized();
-            let ton = (0.62 + orte[*i].y * 0.52).clamp(0.42, 1.);
+            let normal = f.lerp(w, 0.34).normalized();
+            let ton = (0.78 + orte[*i].y * 0.36).clamp(0.64, 1.);
             n.punkt(orte[*i], normal, Color::from_rgb(ton, ton, ton), Vector2::ZERO);
         }
         let k = n.punkt(Vector3::ZERO, f, Color::WHITE, Vector2::ZERO);

@@ -75,11 +75,11 @@ void vertex() {
         float d=distance(CAMERA_POSITION_WORLD,p);
         float ferne=smoothstep(4.,15.,d)*(1.-smoothstep(68.,100.,d));
         float sonne=smoothstep(.35,.99,dot(sonnenlicht,-INV_VIEW_MATRIX[2].xyz));
-        p+=rechts*uv.x*(12.+k*12.)+vec3(0.,2.4+k*.74,0.)*uv.y+vec3(0.,.42,0.);
+        p+=rechts*uv.x*(15.+k*12.)+hoch*uv.y*(7.+k*4.)+vec3(0.,1.6,0.);
         float mulde=1.-.52*smoothstep(1.38,4.,boden);
         float abend=smoothstep(.01,.49,-sonnenlicht.x);
         vec3 streu=mix(vec3(.50,.72,.93),vec3(1.,.72,.44),sonne);
-        farbe=vec4(mix(streu,vec3(1.08,.64,.27),abend),.38*tau*ferne*mulde*(.65+.35*k));
+        farbe=vec4(mix(streu,vec3(1.08,.64,.27),abend),.17*tau*ferne*mulde*(.65+.35*k));
     }
     seehoehe=p.y-boden+.34;
     POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(p,1.);
@@ -98,8 +98,8 @@ void fragment(){
         ALBEDO*=.61+.39*smoothstep(.013,.052,ader);
     }
     if(art==7){
-        float schicht=texture(windbild,UV*vec2(.75,.27)-wind*TIME*.018).r;
-        ALPHA*=smoothstep(.0,.68,seehoehe)*(.17+1.12*schicht);
+        float schicht=texture(windbild,UV*vec2(.13,.08)-wind*TIME*.006).r;
+        ALPHA*=smoothstep(.0,1.5,seehoehe)*(.17+1.12*schicht);
     }
     if(art==5){
         ALBEDO=farbe.rgb;

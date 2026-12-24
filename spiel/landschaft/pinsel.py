@@ -95,33 +95,34 @@ def laubwolke(saat, gross, breit, n, lappen):
     return z.fertig()
 
 
-def nadelzweig(saat, paare, schlank, haengen):
-    """A bough of a spruce, root at the lower middle. Twigs in pairs, each with its own needles."""
-    z = Zelle(saat, (150, 160, 120))
+def nadelzweig(saat, paare, schlank):
+    """A bough of a spruce, root at the lower middle: many thin twigs, dark within and pale at the young ends."""
+    z = Zelle(saat, (130, 146, 104))
     r = z.r
 
     def trieb(x, y, a, l, b, hell):
-        n = max(5, int(l / 5.2))
+        n = max(5, int(l / 4.4))
+        biegt = r(-.18, .18) + (.24 if cos(a) > 0 else -.24)
         for i in range(n):
             t = i / n
-            w = a + haengen * t * (1 if cos(a) > 0 else -1) * .5
-            px, py = x + cos(w) * l * t, y + sin(w) * l * t
-            k = hell * (.50 + .62 * t) * r(.84, 1.14)
+            w = a + biegt * t
+            x, y = x + cos(w) * l / n, y + sin(w) * l / n
+            k = hell * (.44 + .74 * t ** 1.4) * r(.80, 1.16)
             for s in (-1, 1):
-                q = w + s * r(.52, .92)
-                m = b * r(.7, 1.2) * (1 - .55 * t ** 2)
-                c = ton((206, 222, 158), k)
-                z.stift.line((px, py, px + cos(q) * m, py + sin(q) * m), c, 5)
-        z.stift.line((x, y, x + cos(a) * l * .8, y + sin(a) * l * .8), ton((150, 128, 84), hell * .6), 4)
+                q = w + s * r(.42, .86)
+                m = b * r(.7, 1.2) * (1 - .5 * t ** 2)
+                z.stift.line((x, y, x + cos(q) * m, y + sin(q) * m), ton((206, 222, 158), k), 4)
 
     for j in range(paare):
-        t = (j + r(-.2, .2)) / paare
+        t = (j + r(-.45, .45)) / paare
         for s in (-1, 1):
-            l = G * schlank * (1 - t) ** .72 * r(.78, 1.12) + 40
-            a = -pi / 2 + s * r(.72, 1.0) * (1 - .25 * t)
-            trieb(G / 2 + 8 * sin(t * 5), G - 20 - (G - 150) * t, a, l, 40 * (1 - .3 * t), .52 + .46 * t + r(-.05, .05))
-    for j in range(5):
-        trieb(G / 2, G - 14 - j * (G - 160) / 5, -pi / 2, (G - 150) / 4.4, 40 - 3 * j, .5 + .13 * j)
+            if r(0, 1) < .10:
+                continue
+            l = (G * schlank * (1 - t) ** .66 + 44) * r(.55, 1.12)
+            a = -pi / 2 + s * r(.50, .92) * (1 - .2 * t)
+            trieb(G / 2 + 8 * sin(t * 5), G - 20 - (G - 130) * t, a, l, 25 * (1 - .25 * t), .48 + .50 * t + r(-.10, .08))
+    for j in range(8):
+        trieb(G / 2 + 6 * sin(j), G - 14 - j * (G - 130) / 8, -pi / 2, (G - 130) / 6, 27, .5 + .08 * j)
     return z.fertig()
 
 
@@ -193,7 +194,7 @@ def hohes_gras(saat, rispen):
             s = (-1) ** i
             w = -pi / 2 + s * r(.2, .75) + a / G
             l = r(22, 46) * (1 - (t - .6) * 1.7) + 8
-            z.stift.line((px, py, px + cos(w) * l, py + sin(w) * l), ton((246, 238, 214), hell * r(.78, 1.06)), 5)
+            z.stift.line((px, py, px + cos(w) * l, py + sin(w) * l), ton((232, 220, 186), hell * r(.74, 1.04)), 5)
     return z.fertig()
 
 
@@ -287,7 +288,7 @@ def seerose(saat):
 if soll("blatt"):
     felder = [
         laubwolke(11, 92, .30, 330, .20), laubwolke(12, 84, .36, 330, .24), laubwolke(13, 62, .34, 380, .30), laubwolke(14, 54, .40, 430, .16),
-        nadelzweig(21, 17, .36, .55), kohlblatt(22), kiefernbusch(23), farn(24),
+        nadelzweig(21, 30, .38), kohlblatt(22), kiefernbusch(23), farn(24),
         hohes_gras(31, 0), hohes_gras(32, 15), blumen(33, [WEISS], 30, 46), blumen(34, [GELB, GELB, WEISS], 34, 38),
         blumen(35, [MOHN, MOHN, KORNBLUME], 22, 60), aehren(36), schilf(37), seerose(38),
     ]

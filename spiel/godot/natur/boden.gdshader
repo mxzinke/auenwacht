@@ -62,7 +62,7 @@ void fragment(){
     if (bluehen>.02) {
         float punkt=textureGrad(streu,UV*.139,du*.139,dv*.139).r;
         float art=texture(feld,UV*.011+.2).g;
-        vec3 bluete=art>.57 ? vec3(.78,.50,.035) : art<.41 ? vec3(.70,.052,.018) : vec3(.74,.72,.62);
+        vec3 bluete=art>.57 ? vec3(.62,.42,.045) : art<.41 ? vec3(.52,.022,.020) : vec3(.74,.72,.62);
         gruen=mix(gruen,bluete,punkt*smoothstep(.45,.95,bluehen+rand*.22)*(art<.41 ? .42 : .62));
     }
     vec3 c=gruen;
@@ -77,12 +77,12 @@ void fragment(){
         c=mix(c,mix(moos,nadeln,smoothstep(.36,.66,.6*fleck.r+.4*korn.g)),wald*.86);
     }
     // Worn grass turns to dusty earth long before it is a path.
-    vec3 staub=sand*vec3(.44,.42,.36);
+    vec3 staub=sand*vec3(.40,.39,.38);
     c=mix(c,staub,smoothstep(.10,.66,g.r+rand*.13-halme.a*.18)*.62);
     float fels=weg.a;
     if (fels>.03) {
         vec4 platte=texture(gestein,UV*.071);
-        vec3 stein=mix(vec3(.245,.222,.206),vec3(.40,.355,.30),platte.r)*(.72+.5*schotter.a)*(1.-.35*platte.g);
+        vec3 stein=mix(vec3(.190,.175,.168),vec3(.335,.300,.262),platte.r)*(.72+.5*schotter.a)*(1.-.35*platte.g);
         stein=mix(stein,schotter.rgb*.95,smoothstep(.42,.62,korn.g)*(1.-smoothstep(.10,.30,steil)));
         c=mix(c,stein,smoothstep(.34,.60,fels+rand*.13));
     }
@@ -133,7 +133,7 @@ void fragment(){
     }
     float gehalt = max(ader.x,ader.y);
     if(gehalt>.01){
-        vec3 erz=mix(vec3(.030,.030,.036),vec3(.36,.120,.045),step(ader.y,ader.x));
+        vec3 erz=mix(vec3(.030,.030,.036),vec3(.235,.098,.052),step(ader.y,ader.x));
         float staub=smoothstep(.20,.62,gehalt+rand*.22)*smoothstep(.0,.32,gehalt);
         c=mix(c,erz*(.5+1.1*schotter.a+.31*fleck.g),staub*.86*(1.-max(hof.r,trampel)));
     }
@@ -148,7 +148,7 @@ void fragment(){
         c=mix(c,vec3(.20,.105,.042)*(.6+.62*korn.a),wald*smoothstep(.21,.57,streuung.g)*.5*(1.-trampel));
         c=mix(c,blatt,laub*smoothstep(.27,.78,streuung.g)*(1.-hof.r)*(1.-.75*trampel));
         if (schnee>0.) {
-            float gang=max(trampel,.52*hof.r);
+            float gang=max(trampel,.50*hof.r*(1.-hof.g));
             float rutte=1.-(1.-smoothstep(.02,.12,abs(band-.64+rand*.05)))*smoothstep(.45,.62,band);
             float sohle=0.;
             if (band>.32) {
@@ -163,10 +163,12 @@ void fragment(){
                 sohle=textureGrad(streu,tritt*.125+vec2(0.,.5),du*.125,dv*.125).a;
                 sohle*=smoothstep(.38,.94,band)*smoothstep(.10,.52,abs(pfad.z))*smoothstep(.41,.78,dot(spurweite,achse.yx));
             }
-            float weiss=schnee*(1.-gang*(.62-.16*rutte+.20*weg.g+.45*sohle));
+            float weiss=schnee*(1.-gang*(.74-.10*rutte+.20*weg.g+.30*sohle));
             // Tufts and stones look out where the cover is thin.
             float weich=smoothstep(.24,.80,weiss+rand*.10-(halme.a-.4)*.12);
-            vec3 flocke=mix(vec3(.52,.60,.74),vec3(.82,.86,.92),weich)*(.90+.18*fleck.g);
+            vec3 flocke=mix(vec3(.46,.53,.66),vec3(.62,.68,.78),weich)*(.90+.20*fleck.g);
+            // Feet mix the snow into the sand.
+            c=mix(c,vec3(.235,.205,.180)*(.8+.4*korn.r),schnee*gang*.62);
             c=mix(c,flocke,weich);
             c*=1.-schnee*(.34*sohle+.10*gang*(1.-rutte));
         }

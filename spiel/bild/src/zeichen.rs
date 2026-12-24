@@ -88,28 +88,74 @@ impl Zeichen {
     pub fn grenze(&mut self, welt: &Welt, farbe: Color) {
         let eigen: Vec<bool> = welt.land.gebiete.iter().map(|g| g.eigen).collect();
         if self.grenze.0 != eigen {
+            // Where the border crosses the sides of a square it is drawn straight through.
             let mut l = vec![];
-            let mein = |x: i32, z: i32| {
-                let o = [x as f32 * 2. + 1., z as f32 * 2. + 1.];
-                eigen[welt.land.gebiet(o)] && !welt.land.nass(o)
-            };
+            let hoch = |x: i32, z: i32| welt.land.eigenes([x as f32 * 2., z as f32 * 2.]);
+            let mut reihe: Vec<f32> = (-63..=63).map(|x| hoch(x, -63)).collect();
             for z in -63..63 {
+                let naechste: Vec<f32> = (-63..=63).map(|x| hoch(x, z + 1)).collect();
                 for x in -63..63 {
-                    let m = mein(x, z);
-                    let (a, b) = (x as f32 * 2. + 2., z as f32 * 2. + 2.);
-                    if m != mein(x + 1, z) {
-                        l.push([[a, b - 2.], [a, b]]);
+                    let i = (x + 63) as usize;
+                    let ecken = [(x, z, reihe[i]), (x + 1, z, reihe[i + 1]), (x + 1, z + 1, naechste[i + 1]), (x, z + 1, naechste[i])];
+                    let mut punkte = vec![];
+                    for k in 0..4 {
+                        // The same end first from both squares, so that the ends meet.
+                        let (mut a, mut b) = (ecken[k], ecken[(k + 1) % 4]);
+                        if (a.2 > 0.) == (b.2 > 0.) {
+                            continue;
+                        }
+                        if (b.0, b.1) < (a.0, a.1) {
+                            std::mem::swap(&mut a, &mut b);
+                        }
+                        let t = a.2 / (a.2 - b.2);
+                        punkte.push([a.0 as f32 * 2. + (b.0 - a.0) as f32 * 2. * t, a.1 as f32 * 2. + (b.1 - a.1) as f32 * 2. * t]);
                     }
-                    if m != mein(x, z + 1) {
-                        l.push([[a - 2., b], [a, b]]);
-                    }
+                    l.extend(punkte.chunks_exact(2).map(|p| [p[0], p[1]]));
                 }
+                reihe = naechste;
             }
             self.grenze = (eigen, linien(l));
         }
         for s in self.grenze.1.clone() {
-            self.band(welt, &s, 0.22, farbe, false);
+            let hauch = Color::from_rgba(farbe.r, farbe.g, farbe.b, farbe.a * 0.28);
+            self.band(welt, &s, 1.1, hauch, false);
+            self.band(welt, &s, 0.18, farbe, false);
+            // Border stones, about every ten metres.
+            let mut weg = 5.;
+            for p in s.windows(2) {
+                weg += regeln::abstand(p[0], p[1]);
+                if weg > 10. && welt.land.y(p[1]) > 0.3 {
+                    weg = 0.;
+                    self.grenzstein(welt, p[1], (p[1][0] - p[0][0]).atan2(p[1][1] - p[0][1]));
+                }
+            }
         }
+    }
+    fn grenzstein(&mut self, welt: &Welt, o: Ort, dreh: f32) {
+        let hell = welt.land.y(o);
+        let (s, c) = dreh.sin_cos();
+        let tag = 0.35 + 0.65 * (((welt.stunde() - 12.).abs() - 9.) / -3.).clamp(0., 1.);
+        // Foot, shoulder and cap, wide to narrow.
+        let ringe = [(0.20, -0.1), (0.17, 0.52), (0.10, 0.66)];
+        for (nr, w) in ringe.windows(2).enumerate() {
+            for k in 0..4 {
+                let start = self.ort.len() as i32;
+                let ecke = |k: usize, r: f32, h: f32| {
+                    let (a, b) = [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)][k % 4];
+                    Vector3::new(o[0] + (a * c + b * s) * r, hell + h, o[1] + (b * c - a * s) * r)
+                };
+                self.ort.extend([ecke(k, w[0].0, w[0].1), ecke(k + 1, w[0].0, w[0].1), ecke(k + 1, w[1].0, w[1].1), ecke(k, w[1].0, w[1].1)]);
+                let ton = ([0.62, 0.78, 0.92, 0.72][k] + 0.12 * nr as f32) * tag;
+                self.farbe.extend([Color::from_rgb(0.86 * ton, 0.81 * ton, 0.72 * ton); 4]);
+                self.index.extend([0, 1, 2, 0, 2, 3].map(|i| start + i));
+            }
+        }
+        let start = self.ort.len() as i32;
+        for (a, b) in [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)] {
+            self.ort.push(Vector3::new(o[0] + (a * c + b * s) * 0.10, hell + 0.66, o[1] + (b * c - a * s) * 0.10));
+            self.farbe.push(Color::from_rgb(0.95 * tag, 0.90 * tag, 0.80 * tag));
+        }
+        self.index.extend([0, 1, 2, 0, 2, 3].map(|i| start + i));
     }
     /// Uploads what was drawn since the last picture.
     pub fn fertig(&mut self) {
@@ -134,7 +180,7 @@ impl Zeichen {
 }
 /// Joins the edges of the fields to long lines and rounds their steps off.
 fn linien(kanten: Vec<[Ort; 2]>) -> Vec<Vec<Ort>> {
-    let k = |p: Ort| (p[0] as i32, p[1] as i32);
+    let k = |p: Ort| ((p[0] * 64.).round() as i32, (p[1] * 64.).round() as i32);
     let mut an: std::collections::HashMap<(i32, i32), Vec<usize>> = Default::default();
     for (i, s) in kanten.iter().enumerate() {
         s.iter().for_each(|p| an.entry(k(*p)).or_default().push(i));
