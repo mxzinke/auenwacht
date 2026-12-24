@@ -142,7 +142,7 @@ impl Spiel {
         if let Some(t) = &mut self.teile {
             (t.kamera.ist, t.kamera.flug) = (t.kamera.soll, 0.);
             for _ in 0..40 {
-                t.kamera.zeige(&self.welt, 0.1, None, |p| t.haeuser.dach(&self.welt, p));
+                t.kamera.zeige(&self.welt, 0.1, None, |p| t.haeuser.dach(&self.welt, p), |p| t.haeuser.hindernis(&self.welt, p));
             }
         }
     }
