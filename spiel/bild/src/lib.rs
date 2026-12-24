@@ -3,6 +3,7 @@
 //! godot --path godot                                 the game
 //! godot --path godot -- --bild OUT [--ort x,z] ...   one picture, for checking
 mod aufbau;
+mod blickfeld;
 mod beobachten;
 mod formen;
 mod haeuser;
@@ -32,6 +33,7 @@ use godot::classes::*;
 use godot::global::{MouseButton, MouseButtonMask};
 use godot::prelude::*;
 use landschaft::{Belag, Flaeche, Landschaft};
+use landschaft::profil;
 use regeln::bauen::REVIER;
 use regeln::leute::Rolle;
 use regeln::welt::Was;
@@ -115,12 +117,20 @@ struct Spiel {
     plaetze_fuer: (Option<Art>, usize),
     gemeldet: u64,
     sicherung: u32,
+    /// The valley with the new wall staked out, once it is there.
+    vermesser: Option<std::sync::mpsc::Receiver<(Welt, Result<(), regeln::bauen::Nein>)>>,
+    handmerk: std::cell::Cell<Option<Handmerk>>,
+    /// The save that is being written right now.
+    schreibt: Option<std::thread::JoinHandle<()>>,
     bilder: Option<Bild>,
     uhr: f32,
+    bildzahl: u32,
     los_ms: u64,
     spur: Option<spur::Spur>,
     /// A slow move of the camera for a film: from, to, how far, how long.
-    fahrt: Option<(kamera::Blick, kamera::Blick, f32, f32)>,
+    fahrt: Option<spur::Flug>,
+    /// Whom the camera of a film goes along with, and where it is by now.
+    begleitet: Option<(u32, Option<Vector2>)>,
     filmzeiger: Option<Gd<Sprite2D>>,
     /// Who is being followed for the sheets.
     beobachter: Option<beobachten::Beobachter>,
@@ -135,7 +145,7 @@ struct Spiel {
     /// A save that would be lost: the second click means it.
     sicher: Option<(u32, f32)>,
     /// When the last click of a recorded game came in, to tell how long the answer took.
-    klick_um: Option<std::time::Instant>,
+    klick_um: Option<(std::time::Instant, f64)>,
     /// The wood thins out while something is planned: 0 to 1.
     planung: f32,
     /// How much of it the panels took.
@@ -178,6 +188,8 @@ pub(crate) struct Kurz {
     pub jahr: u32,
     pub wann: String,
 }
+/// Where a house in the hand would stand, and for which question that is the answer.
+type Handmerk = ((u32, Art, Ort, Option<f32>, usize), (Ort, f32, bool));
 fn kurzfassung(w: &Welt) -> String {
     format!("{}\n{}\n{}\n{}", w.ortsname(), tafel::schluessel(w.rang.name()), w.dorf().count(), w.jahr() + 1)
 }
@@ -288,12 +300,17 @@ impl INode3D for Spiel {
             plaetze_fuer: (None, 0),
             gemeldet: 0,
             sicherung: 0,
+            vermesser: None,
+            handmerk: Default::default(),
+            schreibt: None,
             bilder: None,
             uhr: 0.,
+            bildzahl: 0,
             los_ms: 0,
             spur: None,
             fahrt: None,
             beobachter: None,
+            begleitet: None,
             filmzeiger: None,
             zeiger: "",
             gemahnt: String::new(),
@@ -318,6 +335,8 @@ impl INode3D for Spiel {
         let zahl = |k: &str| nach(k).and_then(|v| v.parse::<f32>().ok());
         if let Some(s) = zahl("--saat") {
             self.welt = Welt::neu(s as u64);
+            // The three valleys to choose from are then the same every time as well.
+            self.saat = s as u64 / 3 * 3;
         }
         if let Some(p) = nach("--stand") {
             if let Ok(w) = std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| Welt::laden(&t)) {
@@ -398,6 +417,8 @@ impl INode3D for Spiel {
         }
     }
     fn process(&mut self, dt: f64) {
+        profil::bild();
+        let ganz = profil::teil("Eigenes");
         let start = (self.bilder.is_some() || self.messung.is_some()).then(std::time::Instant::now);
         let dt = (dt as f32).min(0.1);
         self.uhr += dt;
@@ -409,7 +430,9 @@ impl INode3D for Spiel {
             }
         }
         let anfang = std::time::Instant::now();
+        let p = profil::teil("Wünsche");
         self.wuensche();
+        drop(p);
         self.tafel_ms = anfang.elapsed().as_secs_f32() * 1000.;
         let titel = self.blatt == Some(Blatt::Titel) || self.blatt.is_some_and(Blatt::vorn) && self.tempo < 0.;
         let steht = self.blatt.is_some_and(|b| b == Blatt::Menue || b.vorn()) && !titel;
@@ -441,34 +464,43 @@ impl INode3D for Spiel {
         }
         self.rest += dt * tempo / SCHRITT;
         let mut n = 0;
-        while self.rest >= 1. {
+        while self.rest >= 1. && self.vermesser.is_none() {
             self.rest -= 1.;
             n += 1;
             if n <= 4 {
+                let p = profil::teil("Regeln");
                 self.welt.schritt();
+                drop(p);
+                let _p = profil::teil("Leute Schritt");
                 t.leute.schritt(&self.welt, &t.haeuser);
             }
         }
+        let p = profil::teil("Kamera");
         self.neuigkeiten(&mut t);
         if titel {
             t.kamera.soll.dreh += dt * 0.025;
             t.kamera.soll.weit = 42.;
         }
-        if let Some((a, b, um, dauer)) = &mut self.fahrt {
-            *um += dt / *dauer;
-            let k = um.min(1.);
-            let k = k * k * (3. - 2. * k);
-            let m = |x: f32, y: f32| x + (y - x) * k;
-            t.kamera.soll = kamera::Blick { x: m(a.x, b.x), z: m(a.z, b.z), dreh: m(a.dreh, b.dreh), weit: m(a.weit, b.weit), neig: m(a.neig, b.neig) };
+        if let Some(f) = &mut self.fahrt {
+            t.kamera.soll = f.weiter(dt);
             t.kamera.ist = t.kamera.soll;
-            if *um >= 1. {
+            if f.um >= 1. {
                 self.fahrt = None;
             }
         }
+        if let Some((id, da)) = &mut self.begleitet {
+            if let Some(p) = t.leute.ort(*id) {
+                let p = Vector2::new(p.x, p.z);
+                let o = da.map_or(p, |d| d.lerp(p, 1. - (-3. * dt).exp()));
+                *da = Some(o);
+                t.kamera.springe(o.x, o.y);
+                (t.kamera.ist.x, t.kamera.ist.z) = (o.x, o.y);
+            }
+        }
         if let Some(s) = self.spur.as_ref().filter(|s| s.film) {
-            let ort = s.maus * s.mass;
             let bild = formen::lade::<Texture2D>(&format!("res://tafel/zeiger/{}_64.png", if self.zeiger.is_empty() { "hand" } else { self.zeiger }));
-            if self.filmzeiger.is_none() {
+            // A new village builds its sheets anew, and the hand goes with the old ones.
+            if !self.filmzeiger.as_ref().is_some_and(|z| z.is_instance_valid()) {
                 let mut schicht = CanvasLayer::new_alloc();
                 schicht.set_layer(100);
                 let mut z = Sprite2D::new_alloc();
@@ -479,7 +511,7 @@ impl INode3D for Spiel {
                 self.filmzeiger = Some(z);
             }
             if let Some(z) = &mut self.filmzeiger {
-                z.set_position(ort);
+                z.set_position(s.maus);
                 if let Some(b) = bild {
                     z.set_texture(&b);
                 }
@@ -496,17 +528,35 @@ impl INode3D for Spiel {
             self.planung = soll;
         }
         RenderingServer::singleton().global_shader_parameter_set("planung", &self.planung.to_variant());
+        drop(p);
+        let p = profil::teil("Landschaft Flächen");
         self.flaechen(&mut t);
+        drop(p);
+        let p = profil::teil("Landschaft");
         t.natur.zeige(&self.welt, &t.kamera.knoten, dt * tempo.max(0.25));
+        drop(p);
+        let p = profil::teil("Häuser");
         let (auf, ab) = self.welt.sonne();
         let h = self.welt.stunde();
         let abend = ((auf + 0.6 - h).max(h - ab + 0.9) / 0.9).clamp(0., 1.);
         t.haeuser.zeige(&self.welt, abend, tempo, dt);
         t.haeuser.daecher(&mut self.welt);
+        drop(p);
+        let p = profil::teil("Leute");
+        self.bildzahl = self.bildzahl.wrapping_add(1);
+        if self.bildzahl == 5 {
+            formen::speicher_holen();
+        }
+        let feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl);
         t.leute.nass = t.natur.wetter().regen > 0.3;
-        t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut);
+        t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
+        t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
         t.leute.umreisse(if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
-        t.tiere.zeige(&self.welt, t.kamera.knoten.get_position(), tempo, dt, &mut t.leute.schlaege);
+        drop(p);
+        let p = profil::teil("Tiere");
+        t.tiere.zeige(&self.welt, &feld, tempo, dt, &mut t.leute.schlaege);
+        drop(p);
+        let p = profil::teil("Wirkung");
         // A tree that has just hit the ground.
         for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.5..1.5 + SCHRITT * n as f32).contains(&g))) {
             t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: 0. });
@@ -518,10 +568,16 @@ impl INode3D for Spiel {
         }
         t.wirkung.umfeld(&self.welt, &t.leute, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
         t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
+        drop(p);
+        let p = profil::teil("Aufbau");
         t.aufbau.zeige(&self.welt, &t.haeuser, abend, tempo, dt);
-        t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger());
+        t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt);
+        drop(p);
+        let p = profil::teil("Höfe");
         let regen = t.natur.wetter().regen;
         t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, regen, dt);
+        drop(p);
+        let p = profil::teil("Zeichen");
         if !matches!(self.wahl, Wahl::Platz(_)) && self.pinsel.is_empty() {
             self.strecke = None;
         }
@@ -548,6 +604,8 @@ impl INode3D for Spiel {
             schrift: self.schrift,
             grafik: self.grafik,
         };
+        drop(p);
+        let p = profil::teil("Tafel");
         let anfang = std::time::Instant::now();
         t.tafel.zeige(&self.welt, stand, &self.gemessen, dt);
         self.tafel_ms += anfang.elapsed().as_secs_f32() * 1000.;
@@ -557,18 +615,30 @@ impl INode3D for Spiel {
             _ => None,
         };
         t.tafel.platzmenue(&self.welt, self.wahl, self.strecke.as_ref().map(|s| &s.angebot), wo);
+        drop(p);
+        let p = profil::teil("Schweben");
         self.schweben(&mut t);
+        drop(p);
+        let p = profil::teil("Mahnen");
         self.mahnen(&mut t, dt);
+        drop(p);
+        let p = profil::teil("Zeigen");
         self.zeigen(&mut t);
+        drop(p);
+        let p = profil::teil("Ton");
         if self.bilder.is_none() {
             let w = t.natur.wetter();
             t.ton.zeige(&self.welt, w, &t.kamera, &t.leute.schlaege, tempo, dt);
         }
+        drop(p);
+        let p = profil::teil("Sichern");
         self.teile = Some(t);
         if !titel && self.welt.tag() != self.sicherung && self.bilder.is_none() && self.messung.is_none() {
             self.sicherung = self.welt.tag();
-            self.speichern(0);
+            self.sichere_nebenbei();
         }
+        drop(p);
+        drop(ganz);
         let sicht = self.base().get_viewport().filter(|_| self.zaehlt.is_some());
         if let (Some((name, v)), Some(sicht)) = (&mut self.zaehlt, sicht) {
             let (mut rs, rid) = (RenderingServer::singleton(), sicht.get_viewport_rid());
@@ -597,10 +667,12 @@ impl INode3D for Spiel {
             }
         }
         if let Some(k) = self.klick_um.take() {
-            godot_print!("SPUR Klick {:.1} ms, davon Tafel {:.1}", k.elapsed().as_secs_f32() * 1000., self.tafel_ms);
+            let faden = profil::faden() - k.1;
+            godot_print!("SPUR Klick {:.1} ms, Prozessor {faden:.1}, davon Tafel {:.1}", k.0.elapsed().as_secs_f32() * 1000., self.tafel_ms);
         }
         self.begleiten(dt * tempo);
-        self.spielen();
+        self.spielen(dt);
+        profil::weiter();
     }
     fn on_notification(&mut self, was: Node3DNotification) {
         // Outside the window the mouse no longer pushes the picture.
@@ -614,7 +686,9 @@ impl INode3D for Spiel {
         }
     }
     fn exit_tree(&mut self) {
+        self.warte_auf_sicherung();
         self.teile = None;
+        formen::speicher_lassen();
         haeuser::vergiss();
         tafel::vergiss();
     }
@@ -624,7 +698,7 @@ impl INode3D for Spiel {
     fn input(&mut self, e: Gd<InputEvent>) {
         self.still = 0.;
         if self.spur.is_some() && e.clone().try_cast::<InputEventMouseButton>().is_ok() {
-            self.klick_um = Some(std::time::Instant::now());
+            self.klick_um = Some((std::time::Instant::now(), profil::faden()));
         }
         if let Ok(m) = e.clone().try_cast::<InputEventMouse>() {
             self.maus = m.get_position();
@@ -643,6 +717,7 @@ impl Spiel {
     /// Builds the whole picture anew, for a new or loaded village.
     fn buehne(&mut self) {
         self.teile = None;
+        self.bildzahl = 0;
         haeuser::vergiss();
         for mut k in self.base().get_children().iter_shared() {
             k.queue_free();
@@ -735,7 +810,28 @@ impl Spiel {
         }
         self.gemahnt = anlass;
     }
+    /// The save of every new day is written beside the game, so that midnight does not jerk.
+    fn sichere_nebenbei(&mut self) {
+        self.warte_auf_sicherung();
+        let echt = |p: &str| ProjectSettings::singleton().globalize_path(p).to_string();
+        let (ziel, kurz, welt) = (echt(&stand_pfad(0)), echt(&kurz_pfad(0)), self.welt.clone());
+        self.schreibt = Some(std::thread::spawn(move || {
+            let neben = format!("{ziel}.neu");
+            let gut = std::fs::write(&neben, welt.speichern()).and_then(|_| std::fs::rename(&neben, &ziel));
+            if gut.is_ok() {
+                let _ = std::fs::write(kurz, kurzfassung(&welt));
+            }
+        }));
+    }
+    /// Nobody touches the saves while one is being written.
+    fn warte_auf_sicherung(&mut self) {
+        if let Some(s) = self.schreibt.take() {
+            let _ = s.join();
+        }
+    }
     fn speichern(&mut self, i: u32) -> bool {
+        self.vermessen(true);
+        self.warte_auf_sicherung();
         // First beside, then in place: a crash never eats the old save.
         let (ziel, neben) = (stand_pfad(i), format!("{}.neu", stand_pfad(i)));
         let Some(mut f) = FileAccess::open(&neben, file_access::ModeFlags::WRITE) else { return false };
@@ -748,6 +844,7 @@ impl Spiel {
         gut
     }
     fn laden(&mut self, i: u32) {
+        self.warte_auf_sicherung();
         if let Some(w) = lies_stand(i) {
             if i > 0 && lies_stand(0).is_some_and(|alt| alt.saat != w.saat) {
                 self.beiseite();
@@ -760,7 +857,8 @@ impl Spiel {
         }
     }
     /// The running village steps aside for another one, nothing is lost.
-    fn beiseite(&self) {
+    fn beiseite(&mut self) {
+        self.warte_auf_sicherung();
         // One where nobody ever built anything is not worth keeping.
         if lies_stand(0).is_some_and(|w| w.tag() > 0 || w.bauten.len() > Welt::neu(w.saat).bauten.len()) {
             DirAccess::rename_absolute(&stand_pfad(0), &stand_pfad(VORIGES));
@@ -805,6 +903,10 @@ impl Spiel {
         }
     }
     fn wuensche(&mut self) {
+        self.vermessen(false);
+        if self.vermesser.is_some() {
+            return;
+        }
         // Whoever thinks that long has thought better of it.
         self.frage.take_if(|f| self.uhr - f.1 > 7.);
         let mut alle: Vec<Wunsch> = self.post.borrow_mut().drain(..).collect();
@@ -1334,8 +1436,8 @@ impl Spiel {
             Modus::Wache | Modus::Posten(_) => ("schwert", 3., 3.),
             _ => ("hand", 3., 3.),
         };
-        self.ueber = match self.treffer(t) {
-            Wahl::Bau(b) if name == "hand" && self.blatt.is_none() => Some(b),
+        self.ueber = match (name == "hand" && self.blatt.is_none()).then(|| self.treffer(t)) {
+            Some(Wahl::Bau(b)) => Some(b),
             _ => None,
         };
         // Over a panel the hand holds nothing.
@@ -1405,6 +1507,7 @@ impl Spiel {
     fn eingabe(&mut self, e: Gd<InputEvent>) {
         // A click belongs to where it went down; letting go over the world does not count.
         if let Ok(b) = e.clone().try_cast::<InputEventMouseButton>() {
+            self.vermessen(true);
             // Beside an open sheet the click closes it and counts, only the title stays in front.
             let vorn = self.blatt.is_some_and(|b| b == Blatt::Titel || b.vorn());
             if self.blatt.is_some() && !vorn && self.bilder.is_none() && b.is_pressed() && matches!(b.get_button_index(), MouseButton::LEFT | MouseButton::RIGHT) {
@@ -1738,21 +1841,36 @@ impl Spiel {
         }
     }
     /// The drawn line becomes a row of sites.
+    /// Staking out a whole ring takes the rules several pictures: they do it on a copy, and time stands still meanwhile.
     fn ziehe_mauer(&mut self) -> &'static str {
-        let e = &mut self.entwurf;
+        let e = &self.entwurf;
         if e.punkte.len() < 2 {
             return "clunk";
         }
-        match self.welt.befehl(Befehl::Zug { punkte: e.punkte.clone(), zu: e.zu }) {
-            Err(n) if n != regeln::bauen::Nein::Luecke => {
-                self.rufe(texte::nein(n));
-                return "clunk";
-            }
-            Err(n) => self.rufe(texte::nein(n)),
-            Ok(()) => {}
-        }
-        (self.modus, self.entwurf) = (Modus::Schau, Default::default());
+        let befehl = Befehl::Zug { punkte: e.punkte.clone(), zu: e.zu };
+        let mut welt = self.welt.clone();
+        let (hin, her) = std::sync::mpsc::channel();
+        self.vermesser = Some(her);
+        std::thread::spawn(move || {
+            let wie = welt.befehl(befehl);
+            hin.send((welt, wie))
+        });
         "logs"
+    }
+    /// Takes over what the rules have worked out beside the game.
+    fn vermessen(&mut self, warten: bool) {
+        let Some(her) = &self.vermesser else { return };
+        let Some((welt, wie)) = (if warten { her.recv().ok() } else { her.try_recv().ok() }) else { return };
+        self.vermesser = None;
+        if let Err(n) = wie {
+            self.rufe(texte::nein(n));
+            if n != regeln::bauen::Nein::Luecke {
+                return self.klick("clunk");
+            }
+        }
+        let alt = std::mem::replace(&mut self.welt, welt);
+        std::thread::spawn(move || drop(alt));
+        (self.modus, self.entwurf) = (Modus::Schau, Default::default());
     }
     /// All of it comes into the picture, seen from where one stands.
     fn blick_auf_ring(&mut self) {
@@ -1811,6 +1929,16 @@ impl Spiel {
     }
     /// Where the house in the hand would stand.
     fn hand(&self, art: Art, o: Ort) -> (Ort, f32, bool) {
+        // Ground, pointer and price all ask in the same picture.
+        let frage = (self.bildzahl, art, o, self.dreh, self.welt.bauten.len());
+        if let Some(m) = self.handmerk.get().filter(|m| m.0 == frage) {
+            return m.1;
+        }
+        let h = self.hand_neu(art, o);
+        self.handmerk.set(Some((frage, h)));
+        h
+    }
+    fn hand_neu(&self, art: Art, o: Ort) -> (Ort, f32, bool) {
         if let Some(d) = self.dreh {
             return (o, d, self.welt.pruefe(art, o, d).is_ok());
         }
@@ -1855,7 +1983,9 @@ impl Spiel {
             self.plaetze_fuer = fuer;
             self.plaetze = art.filter(|a| a.anbau()).map(|a| welt.anbauplaetze(a)).unwrap_or_default();
         }
+        t.zeichen.vermessen(welt);
         if self.modus != Modus::Schau || matches!(self.wahl, Wahl::Gebiet(_)) || self.bodenschau {
+            let _p = profil::teil("Zeichen Grenze");
             t.zeichen.grenze(welt, Color::from_rgba(1., 0.86, 0.5, 0.55));
         }
         let mut halten = None;
@@ -1866,7 +1996,9 @@ impl Spiel {
                     t.zeichen.platz(welt, *o, *d, mass, hell(GOLD));
                 }
                 if let Some(o) = self.gedrueckt.or(unter) {
+                    let p = profil::teil("Zeichen Hand");
                     let (o, d, gut) = self.hand(a, o);
+                    drop(p);
                     t.zeichen.viereck(welt, o, d, mass, if gut { GRUEN } else { ROT });
                     if matches!(a, Art::Holzfaeller | Art::Foerster) {
                         t.zeichen.ring(welt, o, REVIER, 0.25, Color::from_rgba(0.8, 0.95, 0.5, 0.35));
@@ -1892,7 +2024,9 @@ impl Spiel {
                 if let Some(o) = maus {
                     self.entwurf.ziehe(&self.welt, o);
                 }
+                let p = profil::teil("Zug rechnen");
                 self.entwurf.rechne(&self.welt, maus);
+                drop(p);
                 self.entwurf.zeichne(&self.welt, &mut t.zeichen, maus, self.uhr);
             }
             Modus::Revier(_) => {
@@ -1931,7 +2065,9 @@ impl Spiel {
                 }
             }
         }
+        let p = profil::teil("Zeichen Halten");
         t.haeuser.halte(welt, halten);
+        drop(p);
         if let Some((w, noch)) = self.kette {
             let matt = noch.min(1.);
             for b in welt.bauten.iter().filter(|b| b.fertig()) {
@@ -1982,6 +2118,7 @@ impl Spiel {
                 }
             }
         }
+        let _p = profil::teil("Zeichen Netz");
         t.zeichen.fertig();
     }
     /// Signs over houses that need something, wishes at the gate, veins of ore.
@@ -2149,7 +2286,7 @@ impl Spiel {
         self.beobachter = Some(b);
     }
     /// The next order of a recorded game.
-    fn spielen(&mut self) {
+    fn spielen(&mut self, dt: f32) {
         if self.beobachter.is_some() {
             return;
         }
@@ -2157,7 +2294,9 @@ impl Spiel {
         if let Some(s) = &mut self.spur {
             s.mass = mass;
         }
-        let Some(l) = self.spur.as_mut().and_then(|s| s.naechste()) else { return };
+        // A film counts in pictures of a thirtieth, also when a trial run shows only every third.
+        let takt = if Os::singleton().has_feature("movie") { (dt * 30.).round().clamp(1., 6.) as i32 } else { 1 };
+        let Some(l) = self.spur.as_mut().and_then(|s| (0..takt).find_map(|_| s.naechste())) else { return };
         let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
         let rest = l[1..].join(" ");
         if let ("blick", Some(t)) = (l[0].as_str(), &mut self.teile) {
@@ -2165,9 +2304,59 @@ impl Spiel {
             t.kamera.ist = t.kamera.soll;
             return;
         }
-        // fahrt X Z TURN DISTANCE TILT SECONDS: glides there from where the camera is.
+        // fahrt SECONDS X Z TURN DISTANCE TILT …: glides from where the camera is through these views.
         if let ("fahrt", Some(t)) = (l[0].as_str(), &self.teile) {
-            self.fahrt = Some((t.kamera.ist, kamera::Blick { x: z(1), z: z(2), dreh: z(3).to_radians(), weit: z(4), neig: z(5) }, 0., z(6).max(0.1)));
+            let mut punkte = vec![t.kamera.ist];
+            punkte.extend((2..l.len()).step_by(5).map(|i| kamera::Blick { x: z(i), z: z(i + 1), dreh: z(i + 2).to_radians(), weit: z(i + 3), neig: z(i + 4) }));
+            self.fahrt = (punkte.len() > 1).then(|| spur::Flug { punkte, um: 0., dauer: z(1).max(0.1) });
+            return;
+        }
+        if l[0] == "tempo" {
+            self.tempo = z(1);
+            return;
+        }
+        // bis WORD [@ X Z RADIUS]: time passes unseen until somebody out of doors does or carries this there.
+        // vor SECONDS WORD [@ X Z RADIUS]: the same, but stops that long before it happens.
+        if l[0] == "vor" || l[0] == "bis" && (l.len() == 2 || l.contains(&"@".to_string())) {
+            let frueher = if l[0] == "vor" { z(1) as f64 } else { 0. };
+            let was = if l[0] == "vor" { l[2..].join(" ") } else { rest.clone() };
+            let (wort, wo) = was.split_once(" @ ").unwrap_or((&was, ""));
+            let v: Vec<f32> = wo.split(' ').filter_map(|x| x.parse().ok()).collect();
+            let da = |w: &Welt| w.leute.iter().any(|m| m.drin.is_none() && tat(w, m).contains(wort) && (v.len() < 3 || abstand(m.ort, [v[0], v[1]]) < v[2]));
+            let von = self.welt.zeit;
+            let ende = von + 2. * regeln::TAG as f64;
+            if frueher > 0. {
+                let mut w = self.welt.clone();
+                while !da(&w) && w.zeit < ende {
+                    w.schritt();
+                }
+                while self.welt.zeit < w.zeit - frueher {
+                    self.welt.schritt();
+                }
+            } else {
+                while !da(&self.welt) && self.welt.zeit < ende {
+                    self.welt.schritt();
+                }
+            }
+            godot_print!("SPUR {rest} nach {:.0} s um {:.1}", self.welt.zeit - von, self.welt.stunde());
+            return;
+        }
+        // los: the film begins here, whatever came before is cut off.
+        if l[0] == "los" {
+            godot_print!("SPUR los {:.3}", self.uhr);
+            return;
+        }
+        // still: no music, a film gets its own.
+        if let ("still", Some(t)) = (l[0].as_str(), &mut self.teile) {
+            t.ton.musik_laut = 0.;
+            t.ton.regeln();
+            return;
+        }
+        // begleite WORD N: stays with the nth one out of doors who does or carries this. Without a word it lets go.
+        if l[0] == "begleite" {
+            let wer = l.get(1).map(|w| w.replace('_', " ")).and_then(|w| self.welt.leute.iter().filter(|m| m.drin.is_none() && tat(&self.welt, m).contains(&w)).nth(z(2) as usize));
+            godot_print!("SPUR begleitet {:?}", wer.map(|m| (&m.name, tat(&self.welt, m), m.ort)));
+            self.begleitet = wer.map(|m| (m.id, None));
             return;
         }
         // uhr SEASON(0-3) HOUR [DAY 0-3]: forward to that moment without living through it.
@@ -2176,6 +2365,64 @@ impl Spiel {
             let jahr = tag * regeln::JAHRESZEIT as f64 * 4.;
             let ziel = tag * (z(1) as f64 * regeln::JAHRESZEIT as f64 + z(3) as f64 + z(2) as f64 / 24.);
             self.welt.zeit = (self.welt.zeit / jahr).floor() * jahr + jahr + ziel;
+            return;
+        }
+        // regen: forward to the next hour with heavy rain.
+        if l[0] == "regen" {
+            let h = regeln::TAG as f64 / 24.;
+            let jahr = regeln::TAG as f64 * regeln::JAHRESZEIT as f64 * 4.;
+            let k = (1..4000).map(|k| self.welt.zeit + k as f64 * h * 0.5).find(|z| {
+                let stunde = (z / h) % 24.;
+                regeln::wetter::front((z / h) as f32) > 0.9 && regeln::wetter::winter((z / jahr).fract() as f32) == 0. && (9. ..16.).contains(&stunde)
+            });
+            self.welt.zeit = k.unwrap_or(self.welt.zeit);
+            godot_print!("SPUR Regen {k:?}");
+            return;
+        }
+        // hand KIND [NAME]: this house hangs at the mouse, over the nearest spot where it may stand. drueck: click where the mouse is.
+        // mauer: the wall tool, ring: its proposal lies there. ecke DX DZ: pull its nearest corner this far. fertig: it gets built.
+        // strich X Z X2 Z2: draw on the ground with the road tool.
+        if let ("hand" | "nimm" | "drueck" | "mauer" | "ring" | "ecke" | "fertig" | "strich", Some(t)) = (l[0].as_str(), &self.teile) {
+            let k = &t.kamera.knoten;
+            let auf = |o: Ort| k.unproject_position(Vector3::new(o[0], self.welt.land.y(o), o[1])) / self.spur.as_ref().map_or(1., |s| s.mass);
+            let mitte = [t.kamera.ist.x, t.kamera.ist.z];
+            let mut post = self.post.borrow_mut();
+            match l[0].as_str() {
+                "hand" => {
+                    let Some(a) = Art::ALLE.into_iter().find(|a| tafel::schluessel(a.name()) == l[1]) else { return };
+                    let orte = (0..3000).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.2)).map(|(w, l)| [mitte[0] + l * w.sin(), mitte[1] + l * w.cos()]);
+                    let o = orte.map(|o| setze_hin(&self.welt, a, o)).find(|h| h.2);
+                    godot_print!("SPUR Hand {rest} {o:?}");
+                    let p = o.map_or(self.maus, |o| auf(o.0));
+                    let s = &mut self.spur.as_mut().unwrap().zeilen;
+                    s.push_front(vec!["zeiger".into(), p.x.to_string(), p.y.to_string()]);
+                    s.push_front(vec!["nimm".into(), l[1].clone()]);
+                    l.get(2).iter().for_each(|n| s.push_front(vec!["profil".into(), n.to_string()]));
+                }
+                "nimm" => {
+                    let a = Art::ALLE.into_iter().find(|a| tafel::schluessel(a.name()) == rest);
+                    a.iter().for_each(|a| post.push(Wunsch::Modus(Modus::Bau(*a))));
+                }
+                "drueck" => {
+                    let p = self.spur.as_ref().unwrap().maus;
+                    self.spur.as_mut().unwrap().klick(p, MouseButton::LEFT);
+                }
+                "mauer" => post.push(Wunsch::Modus(Modus::Zug)),
+                "ring" => post.push(Wunsch::RingVorschlag),
+                "fertig" => post.push(Wunsch::ZugFertig),
+                "ecke" | "strich" => {
+                    let (a, b) = if l[0] == "ecke" {
+                        let Some(a) = self.entwurf.punkte.iter().copied().min_by(|a, b| abstand(*a, mitte).total_cmp(&abstand(*b, mitte))) else { return };
+                        (a, [a[0] + z(1), a[1] + z(2)])
+                    } else {
+                        post.push(Wunsch::Modus(Modus::Reihe(Art::Weg)));
+                        ([z(1), z(2)], [z(3), z(4)])
+                    };
+                    let (a, b) = (auf(a), auf(b));
+                    self.spur.as_mut().unwrap().zeilen.push_front(["zieh".into()].into_iter().chain([a.x, a.y, b.x, b.y].map(|x| x.to_string())).collect());
+                }
+                _ => {}
+            }
             return;
         }
         // wert NAME X …: other values of the light, see landschaft::licht.
@@ -2190,6 +2437,25 @@ impl Spiel {
             self.zaehlt = Some((rest, vec![]));
             return;
         }
+        // profil NAME [PICTURES]: what they cost on the processor. klein SCALE: fewer points, only to measure faster.
+        if l[0] == "profil" {
+            profil::beginne(&l[1], z(2).max(30.) as usize);
+            return;
+        }
+        // teil NODE 0|1: a part of the picture away or back, to see what it costs. halt NODE 0|1: only its movement.
+        if let ("teil" | "halt", Some(n)) = (l[0].as_str(), l.get(1).and_then(|n| self.base().find_child_ex(n).owned(false).done())) {
+            let mut n = n.cast::<Node3D>();
+            if l[0] == "teil" {
+                n.set_visible(z(2) > 0.);
+            } else {
+                n.set_process_mode(if z(2) > 0. { node::ProcessMode::INHERIT } else { node::ProcessMode::DISABLED });
+            }
+            return;
+        }
+        if let ("klein", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
+            v.set_scaling_3d_scale(z(1));
+            return;
+        }
         if let ("msaa", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
             v.set_msaa_3d([Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(1) as usize % 3]);
             return;
@@ -2197,6 +2463,7 @@ impl Spiel {
         // ohne: the picture alone.
         if let ("ohne", Some(t)) = (l[0].as_str(), &mut self.teile) {
             t.tafel.wurzel.set_modulate(Color::from_rgba(1., 1., 1., 0.));
+            self.wahl = Wahl::Nichts;
             return;
         }
         // tier KIND DISTANCE TURN TILT: the nearest of its kind, best one that eats. hunger: all of them go and eat.
@@ -2316,6 +2583,11 @@ impl Spiel {
             return;
         }
         let Some(t) = &self.teile else { return };
+        if l[0] == "malt" {
+            let punkte: Vec<Vector2> = (0..l.len() / 2).map(|i| [z(2 * i + 1), z(2 * i + 2)]).map(|o| t.kamera.knoten.unproject_position(Vector3::new(o[0], self.welt.land.y(o), o[1]))).collect();
+            self.spur.as_mut().unwrap().male(&punkte);
+            return;
+        }
         let ort = match l[0].as_str() {
             "welt" => Some(t.kamera.knoten.unproject_position(Vector3::new(z(1), self.welt.land.y([z(1), z(2)]), z(2)))),
             "platz" => self.plaetze.first().map(|p| t.kamera.knoten.unproject_position(Vector3::new(p.0[0], self.welt.land.y(p.0), p.0[1]))),
@@ -2396,6 +2668,11 @@ impl Spiel {
                     return;
                 }
                 d.and_then(|d| t.leute.ort(d.id)).map(|p| t.kamera.knoten.unproject_position(p + Vector3::new(0., 0.9, 0.)))
+            }
+            // anreden: a click on who has a story to tell, without moving the camera.
+            "anreden" => {
+                let wer = self.welt.vorfall.as_ref().map(|v| v.mensch);
+                wer.and_then(|id| t.leute.ort(id)).map(|p| t.kamera.knoten.unproject_position(p + Vector3::new(0., 0.9, 0.)))
             }
             // Over to the nth cart on its way.
             "hinkarre" => {
@@ -2645,6 +2922,10 @@ impl Spiel {
         godot_print!("{} GPU {:.1} ms, {zeichnungen} Aufrufe, {ecken} Dreiecke", b.aus, z[z.len() / 2]);
         self.base().get_tree().quit();
     }
+}
+/// What somebody is, does and carries, as words to look for.
+fn tat(w: &Welt, m: &regeln::Mensch) -> String {
+    format!("{:?} {:?} {:?} {:?} {}", m.haltung, m.traegt, m.fuhre, m.rolle, if w.ist_wache(m) { "Wache" } else { "" })
 }
 const EINSTELLUNGEN: &str = "user://einstellungen.cfg";
 fn einstellung(teil: &str, name: &str) -> Option<f32> {

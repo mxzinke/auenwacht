@@ -3,6 +3,7 @@
 import hashlib
 import json
 import struct
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -115,6 +116,10 @@ class Datei:
             if test:
                 test(tmp)
             tmp.replace(pfad)
+        except AssertionError:
+            # Kept for a look at what went wrong.
+            tmp.replace(Path(tempfile.gettempdir()) / name)
+            raise
         finally:
             tmp.unlink(missing_ok=True)
 
@@ -249,7 +254,7 @@ class Figur:
                     taille = (teil == 0) & ~arm & (abs(p[:, 1] - p[teil == 3, 1].mean()) < 0.043)
                     p[taille, 2] *= 0.84
                     p[taille, 0] *= 0.88
-                if rolle in ("raeuber", "dieb"):
+                if rolle in RAEUBER:
                     # Tuck the shirt under the belt when the hips fold.
                     taille = (teil == 1) & (p[:, 1] < 0.505) & (abs(p[:, 0]) < 0.092)
                     p[taille, 0] *= 0.82
@@ -412,7 +417,7 @@ class Figur:
                     saum.append((pos[rand], j[rand], w[ids[rand]]))
                 farben = np.minimum(1, np.array(tracht["farben"])[farbe[ids]])
                 farben[teil[ids] == 21] = [0.27, 0.352, 0.422]
-                index, stoff = kleiden(art, tracht, index, schnitt[ids], teil[ids], farbe[ids],
+                index, stoff = kleiden(art, {**tracht, "gugel": nummer_von("hood")}, index, schnitt[ids], teil[ids], farbe[ids],
                     POSITION=pos,
                     NORMAL=normal[ids],
                     JOINTS_0=j,
@@ -433,6 +438,9 @@ class Figur:
             self.saum = (p[k, None] - self.ort[j[k]], j[k], w[k])
         datei.knoten(art, True, children=kinder)
 
+
+# They all wear the torn tunic of the woods.
+RAEUBER = ("raeuber", "raufbold", "strolch", "blech", "fuchs", "dieb")
 
 def leute():
     datei = Datei()

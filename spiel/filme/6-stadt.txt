@@ -1,0 +1,11 @@
+# The grown town in summer: over the roofs and down to the well
+ohne
+still
+uhr 1 10 1
+lauf 60
+blick -10 -22 0 98 0.52
+warte 30
+los
+fahrt 11 -4 -18 22 68 0.5 0 -5 34 36 0.7 0 -2 34 20 0.62 0 -1 30 13 0.34
+warte 330
+ende

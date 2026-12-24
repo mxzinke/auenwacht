@@ -65,6 +65,9 @@ pub struct Land {
     /// Counts up when spades have moved earth.
     #[serde(skip)]
     pub gestalt: u32,
+    /// Counts up when gravel or paving is laid or lifted.
+    #[serde(skip)]
+    pub(crate) belegt: u32,
 }
 fn wuerfel(x: i32, y: i32, s: u32) -> f32 {
     let n = (x as u32).wrapping_mul(374761393).wrapping_add((y as u32).wrapping_mul(668265263)).wrapping_add(s.wrapping_mul(2147483647));
@@ -233,7 +236,7 @@ impl Land {
             }
         }
         let mut land =
-            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], bachlauf: 1, baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0 };
+            Land { hoehe, fels: vec![false; N * N], pfad: vec![0.; N * N], belag: vec![0; N * N], strassen: vec![], bach: vec![], bachlauf: 1, baeume: vec![], gebiete: vec![], tal: nr as u8, stand: 0, gestalt: 0, belegt: 0 };
         land.baeche();
         for j in 0..N {
             for i in 0..N {

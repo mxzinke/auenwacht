@@ -168,6 +168,18 @@ pub enum Wirkung {
     Abzug,
     Flicken(u32),
 }
+impl Wirkung {
+    /// For what only shows once the time is up: the workplace that is in use meanwhile.
+    pub(crate) fn dauert(&self, arbeit: Option<u32>) -> Option<Option<u32>> {
+        use Wirkung::*;
+        match *self {
+            Bahre(_) | Ducken(..) | Bauen(_) | Decken(_) | Abtragen(_) | Ramme(_) | Hauen(_) | Flicken(_) | Pfeil(_) => None,
+            Rezept(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),
+            Baum(_) | Setzling(_) => Some(arbeit),
+            _ => Some(None),
+        }
+    }
+}
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Tun {
     Geh(Ort),
@@ -739,7 +751,7 @@ impl Welt {
         if schritt > 0.002 {
             // The trunk follows the feet, not every single step; whoever is held up keeps looking where he wants to go.
             let ziel = if schritt > soll * 0.3 { (m.ort[0] - vorher[0]).atan2(m.ort[1] - vorher[1]) } else { (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]) };
-            let bogen = (ziel - m.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            let bogen = crate::rest(ziel - m.blick + std::f32::consts::PI, std::f32::consts::TAU) - std::f32::consts::PI;
             drehen(&mut m.blick, ziel, dt * if kind.is_some() { 1.6 } else { 7f32.min(bogen.abs() * 7.) });
         }
         m.tempo = schritt / dt;
@@ -835,6 +847,8 @@ impl Welt {
                 }
                 fertig
             }
+            // Nobody swings a trunk alone.
+            Wirkung::Ramme(_) if m.seit > 1.2 && !self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.haltung == Haltung::Ramme) => true,
             Wirkung::Ramme(id) => self.beschaedigen(id, dt / (4. * TORHAELT[self.bau(id).map_or(0, |b| b.steht_als().min(1)) as usize])),
             Wirkung::Hauen(id) => self.beschaedigen(id, dt / 95.),
             Wirkung::Flicken(id) => {
@@ -2268,7 +2282,7 @@ impl Mensch {
 }
 pub(crate) fn drehen(blick: &mut f32, ziel: f32, weit: f32) -> bool {
     use std::f32::consts::{PI, TAU};
-    let d = (ziel - *blick + PI).rem_euclid(TAU) - PI;
+    let d = crate::rest(ziel - *blick + PI, TAU) - PI;
     if d.abs() <= weit {
         *blick = ziel;
         return true;

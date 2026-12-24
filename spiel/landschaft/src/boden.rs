@@ -62,7 +62,7 @@ pub struct Boden {
     spiegel: Vec<u8>,
     stand: u32,
     vorrat: Vec<u16>,
-    schatten: Vec<u8>,
+    schatten: Arc<Vec<u8>>,
     daten: Vec<u8>,
     wege: Gd<ImageTexture>,
     garten: Gd<ImageTexture>,
@@ -77,7 +77,12 @@ pub struct Boden {
     wehen: Gd<MeshInstance3D>,
     pulver: Gd<ShaderMaterial>,
     neu: bool,
+    /// Pictures so far, as long as it matters.
+    gezeigt: u8,
     grund: Gd<ImageTexture>,
+    /// The next map of the yards and beds, and what it shall show after that.
+    grundmaler: Option<mpsc::Receiver<Vec<u8>>>,
+    grundriss: Option<[Vec<Flaeche>; 2]>,
     strassen: Strassen,
     /// Fields under the stretches that are being laid.
     frisch: Vec<usize>,
@@ -109,6 +114,7 @@ impl Boden {
             wehen,
             pulver: stoff("pulver", &["windbild"]),
             neu: true,
+            gezeigt: 0,
             erze: ImageTexture::create_from_image(&bild(N, &daten)).unwrap(),
             gestalt: land.gestalt,
             hoehe: land.hoehe.clone(),
@@ -118,7 +124,7 @@ impl Boden {
             spiegel: vec![],
             stand: 0,
             vorrat: vec![],
-            schatten: vec![0; B * B * 4],
+            schatten: Arc::new(vec![0; B * B * 4]),
             daten,
             wege,
             garten,
@@ -128,6 +134,8 @@ impl Boden {
             faellig: true,
             ufer,
             grund,
+            grundmaler: None,
+            grundriss: None,
             strassen: Strassen::neu(eltern),
             frisch: vec![],
         };
@@ -222,7 +230,7 @@ impl Boden {
         Some(a)
     }
     pub fn rinne(&self, p: [f32; 2]) -> bool {
-        Land::feld(p).is_some_and(|i| (90..190).contains(&self.daten[i * 4 + 3]))
+        rinne(&self.daten, p)
     }
     /// How dark it is under the trees, 0 to 1.
     pub fn wald(&self, p: [f32; 2]) -> f32 {
@@ -241,6 +249,8 @@ impl Boden {
     }
     pub fn zeige(&mut self, welt: &Welt, gerodet: bool, schnee: f32) {
         let land = &welt.land;
+        self.gezeigt = (self.gezeigt + 1).min(3);
+        self.grundmalen();
         let bau = !self.bauten.iter().copied().eq(haeuser(welt));
         if bau {
             self.bauten.clear();
@@ -382,65 +392,90 @@ impl Boden {
         let x = (ort.x + 128.) * R as f32 - 0.5;
         let z = (ort.z + 128.) * R as f32 - 0.5;
         let r = radius * R as f32;
+        let schatten = Arc::make_mut(&mut self.schatten);
         for j in (z - r) as usize..=((z + r) as usize).min(B - 1) {
             for i in (x - r) as usize..=((x + r) as usize).min(B - 1) {
                 let t = 1. - ((x - i as f32).powi(2) + (z - j as f32).powi(2)) / (r * r);
-                let a = &mut self.schatten[(j * B + i) * 4 + 3];
+                let a = &mut schatten[(j * B + i) * 4 + 3];
                 *a = (*a).max((t * kraft * 255.) as u8);
             }
         }
     }
+    /// Painting takes long: only before the first picture one waits for it.
     pub fn flaechen(&mut self, liste: &[Flaeche], stege: &[Flaeche]) {
-        let mut d = self.schatten.clone();
-        for (nr, f) in liste.iter().chain(stege).enumerate() {
-            let (s, c) = f.dreh.sin_cos();
-            let [x, z] = f.ort.map(|v| (v + 128.) * R as f32 - 0.5);
-            let r = (f.mass[0].hypot(f.mass[1]) * 0.5 + 1.) * R as f32;
-            for j in (z - r) as usize..=((z + r) as usize).min(B - 1) {
-                for i in (x - r) as usize..=((x + r) as usize).min(B - 1) {
-                    let (u, v) = ((i as f32 - x) / R as f32, (j as f32 - z) / R as f32);
-                    let a = u * c - v * s;
-                    let (dx, dz) = (a.abs() - f.mass[0] * 0.5, (v * c + u * s).abs() - f.mass[1] * 0.5);
-                    let abstand = if nr >= liste.len() {
-                        dx.max(dz) - 0.25
-                    } else if matches!(f.art, Belag::Hof | Belag::Gasse) {
-                        let ecke = f.mass[0].min(f.mass[1]) * 0.37;
-                        let (x, z) = (dx + ecke, dz + ecke);
-                        let rand = regeln::land::rauschen(u * 1.17, v * 1.17, 19) - 0.5;
-                        x.max(z).min(0.) + x.max(0.).hypot(z.max(0.)) - ecke + rand * 0.71
-                    } else {
-                        dx.max(dz)
-                    };
-                    let p = &mut d[(j * B + i) * 4..][..4];
-                    let decke = ((0.45 - abstand) * 340.) as u8;
-                    let q = [i, j].map(|k| (k as f32 + 0.5) / R as f32 - 128.);
-                    if decke <= p[0] || f.art == Belag::Gasse && [[1.3, 0.], [-1.3, 0.], [0., 1.3], [0., -1.3]].iter().any(|d| self.rinne([q[0] + d[0], q[1] + d[1]])) {
-                        continue;
-                    }
-                    let (beet, kies) = match f.art {
-                        Belag::Acker { .. } | Belag::Beet { .. } => (255, 0),
-                        Belag::Bruch => (0, 255),
-                        Belag::Weide => (0, 0),
-                        Belag::Markt => (0, 75),
-                        Belag::Hof | Belag::Gasse => (0, 0),
-                    };
-                    let rille = if beet > 0 {
-                        ((0.5 + 0.5 * (a * std::f32::consts::TAU / 0.65).cos()) * 255.) as u8
-                    } else if matches!(f.art, Belag::Hof | Belag::Gasse) {
-                        ((1. - abstand.abs() * 1.62) * 168.) as u8
-                    } else {
-                        0
-                    };
-                    if f.art == Belag::Weide {
-                        p[2] = decke.min(40);
-                    } else {
-                        p.copy_from_slice(&[decke, beet, kies, rille]);
-                    }
+        if self.gezeigt < 2 {
+            self.grund.update(&bild(B, &grundriss(self.schatten.to_vec(), &self.daten, liste, stege)));
+        } else {
+            self.grundriss = Some([liste.to_vec(), stege.to_vec()]);
+        }
+    }
+    fn grundmalen(&mut self) {
+        if let Some(neu) = self.grundmaler.as_ref().and_then(|z| z.try_recv().ok()) {
+            self.grundmaler = None;
+            self.grund.update(&bild(B, &neu));
+        }
+        if self.grundmaler.is_some() {
+            return;
+        }
+        let Some([liste, stege]) = self.grundriss.take() else { return };
+        let (schatten, daten) = (self.schatten.clone(), self.daten.clone());
+        let (hin, her) = mpsc::channel();
+        self.grundmaler = Some(her);
+        std::thread::spawn(move || hin.send(grundriss(schatten.to_vec(), &daten, &liste, &stege)));
+    }
+}
+fn rinne(daten: &[u8], p: [f32; 2]) -> bool {
+    Land::feld(p).is_some_and(|i| (90..190).contains(&daten[i * 4 + 3]))
+}
+fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche]) -> Vec<u8> {
+    for (nr, f) in liste.iter().chain(stege).enumerate() {
+        let (s, c) = f.dreh.sin_cos();
+        let [x, z] = f.ort.map(|v| (v + 128.) * R as f32 - 0.5);
+        let r = (f.mass[0].hypot(f.mass[1]) * 0.5 + 1.) * R as f32;
+        for j in (z - r) as usize..=((z + r) as usize).min(B - 1) {
+            for i in (x - r) as usize..=((x + r) as usize).min(B - 1) {
+                let (u, v) = ((i as f32 - x) / R as f32, (j as f32 - z) / R as f32);
+                let a = u * c - v * s;
+                let (dx, dz) = (a.abs() - f.mass[0] * 0.5, (v * c + u * s).abs() - f.mass[1] * 0.5);
+                let abstand = if nr >= liste.len() {
+                    dx.max(dz) - 0.25
+                } else if matches!(f.art, Belag::Hof | Belag::Gasse) {
+                    let ecke = f.mass[0].min(f.mass[1]) * 0.37;
+                    let (x, z) = (dx + ecke, dz + ecke);
+                    let rand = regeln::land::rauschen(u * 1.17, v * 1.17, 19) - 0.5;
+                    x.max(z).min(0.) + x.max(0.).hypot(z.max(0.)) - ecke + rand * 0.71
+                } else {
+                    dx.max(dz)
+                };
+                let p = &mut d[(j * B + i) * 4..][..4];
+                let decke = ((0.45 - abstand) * 340.) as u8;
+                let q = [i, j].map(|k| (k as f32 + 0.5) / R as f32 - 128.);
+                if decke <= p[0] || f.art == Belag::Gasse && [[1.3, 0.], [-1.3, 0.], [0., 1.3], [0., -1.3]].iter().any(|d| rinne(daten, [q[0] + d[0], q[1] + d[1]])) {
+                    continue;
+                }
+                let (beet, kies) = match f.art {
+                    Belag::Acker { .. } | Belag::Beet { .. } => (255, 0),
+                    Belag::Bruch => (0, 255),
+                    Belag::Weide => (0, 0),
+                    Belag::Markt => (0, 75),
+                    Belag::Hof | Belag::Gasse => (0, 0),
+                };
+                let rille = if beet > 0 {
+                    ((0.5 + 0.5 * (a * std::f32::consts::TAU / 0.65).cos()) * 255.) as u8
+                } else if matches!(f.art, Belag::Hof | Belag::Gasse) {
+                    ((1. - abstand.abs() * 1.62) * 168.) as u8
+                } else {
+                    0
+                };
+                if f.art == Belag::Weide {
+                    p[2] = decke.min(40);
+                } else {
+                    p.copy_from_slice(&[decke, beet, kies, rille]);
                 }
             }
         }
-        self.grund.update(&bild(B, &d));
     }
+    d
 }
 
 /// Carpets of flowers and tall grass, 0 to 1 each, before anybody treads on them.

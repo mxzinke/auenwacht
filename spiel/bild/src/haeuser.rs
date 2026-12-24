@@ -1,5 +1,5 @@
 //! Houses as they grow, and every good that lies in or before them.
-use crate::formen::{Stoffe, lade, lage, netz, schatten, sicht};
+use crate::formen::{Rohflaeche, Stoffe, einsetzen, lade, lage, netz, rohnetz, rohschatten, sicht};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::*;
@@ -14,6 +14,8 @@ pub struct Haus {
     knoten: Gd<Node3D>,
     teile: Vec<Gd<MeshInstance3D>>,
     schnee: Option<Gd<MeshInstance3D>>,
+    /// The snow of the eaves is still to come.
+    saum_offen: bool,
     heizt: bool,
     pub plan: std::rc::Rc<Form>,
     pub lage: Transform3D,
@@ -32,6 +34,8 @@ pub struct Haus {
     alt: Vec<Gd<MeshInstance3D>>,
     /// How far a little door is open.
     auf: f32,
+    /// The damage it had, so that a new blow can be seen.
+    wunde: f32,
 }
 impl Haus {
     /// How far along the ray the first wall or roof stands, only what is already built.
@@ -64,22 +68,99 @@ impl Haus {
         (nah < f32::MAX).then_some(nah)
     }
 }
+/// The snow along the eaves. Finding the open edges takes long, so it is done beside the game.
+enum Saum {
+    Kommt(std::sync::mpsc::Receiver<Option<zimmerei::Netz>>),
+    Da(Option<Gd<ArrayMesh>>),
+}
+/// One after the other, in a thread of its own.
+fn saum_nebenher(netze: Vec<zimmerei::Netz>) -> std::sync::mpsc::Receiver<Option<zimmerei::Netz>> {
+    type Auftrag = (Vec<zimmerei::Netz>, std::sync::mpsc::Sender<Option<zimmerei::Netz>>);
+    static WERKSTATT: std::sync::OnceLock<std::sync::mpsc::Sender<Auftrag>> = std::sync::OnceLock::new();
+    let (hin, her) = std::sync::mpsc::channel();
+    let werkstatt = WERKSTATT.get_or_init(|| {
+        let (hin, her) = std::sync::mpsc::channel::<Auftrag>();
+        std::thread::spawn(move || her.iter().for_each(|(n, zurueck)| drop(zurueck.send(zimmerei::schnee::saum(&n)))));
+        hin
+    });
+    let _ = werkstatt.send((netze, hin));
+    her
+}
 pub struct Form {
     scheiben: Vec<crate::formen::Scheibe>,
     pub bau: zimmerei::Bau,
     pub traufe: Vec<Vector3>,
-    saum: Option<Gd<ArrayMesh>>,
+    saum: std::cell::RefCell<Saum>,
     nah: Gd<ArrayMesh>,
     fern: Gd<ArrayMesh>,
     schatten: Gd<ArrayMesh>,
     dreht: Vec<(Gd<ArrayMesh>, Vector3, Vector3)>,
     weg: Option<Gd<ArrayMesh>>,
 }
+/// All of a shape that can be worked out without Godot.
+struct Rohform {
+    scheiben: Vec<crate::formen::Scheibe>,
+    traufe: Vec<Vector3>,
+    nah: Vec<Rohflaeche>,
+    fern: Vec<Rohflaeche>,
+    schatten: Vec<Rohflaeche>,
+    dreht: Vec<(Vec<Rohflaeche>, Vector3, Vector3)>,
+    weg: Option<Vec<Rohflaeche>>,
+    bau: zimmerei::Bau,
+}
+impl Rohform {
+    fn neu(art: Art, saat: u64) -> Self {
+        let mut weg = None;
+        let bau = match art {
+            // While the masons are at work only what the next stage keeps.
+            Art::Burg if saat >= UMBAU => {
+                let (mut alt, neu) = (zimmerei::burg_stufe((saat - UMBAU) as u8, 0), zimmerei::burg_stufe((saat - UMBAU) as u8 + 1, 0));
+                alt.nah = schnitt(&neu.nah, alt.nah, true);
+                alt.fern = schnitt(&neu.fern, alt.fern, true);
+                let bleibt = |v: &[[f32; 3]], p: &[f32; 3]| v.iter().any(|q| (0..3).all(|k| (p[k] - q[k]).abs() < 0.05));
+                alt.rauch.retain(|p| bleibt(&neu.rauch, p));
+                alt.lichter.retain(|p| bleibt(&neu.lichter, p));
+                alt
+            }
+            Art::Burg => zimmerei::burg_stufe(saat as u8, 0),
+            // What the next stage has and this one has not.
+            _ if art.burgteil() => {
+                let stufe = Art::BURG.iter().position(|a| *a == art).unwrap_or(0) as u8;
+                let (alt, mut neu) = (zimmerei::burg_stufe(stufe, 0), zimmerei::burg_stufe(stufe + 1, 0));
+                weg = Some(schnitt(&neu.nah, alt.nah.clone(), false));
+                (neu.nah, neu.fern) = (schnitt(&alt.nah, neu.nah, false), schnitt(&alt.fern, neu.fern, false));
+                (neu.lichter, neu.rauch, neu.dreht) = (vec![], vec![], vec![]);
+                neu
+            }
+            _ => zimmerei::baue(zart(art).unwrap(), saat * 7919 + art as u64),
+        };
+        Self::aus(bau, weg)
+    }
+    fn aus(bau: zimmerei::Bau, weg: Option<Vec<zimmerei::Netz>>) -> Self {
+        let v = |a: [f32; 3]| Vector3::from_array(a);
+        let dreht = bau.dreht.iter().map(|d| (rohnetz(&d.netz), v(d.ort), v(d.achse).normalized())).collect();
+        let scheiben = bau.nah.iter().filter(|n| n.stoff == zimmerei::Stoff::Glas).flat_map(crate::formen::scheiben).filter(|s| s.mitte.y < 3.25).collect();
+        // Find the lowest exposed roof lip once per model.
+        let dach = bau
+            .fern
+            .iter()
+            .filter(|n| matches!(n.stoff, zimmerei::Stoff::Schindel | zimmerei::Stoff::Ziegel | zimmerei::Stoff::Stroh))
+            .flat_map(|n| n.ort.iter().zip(&n.normale))
+            .filter(|(p, n)| p[1] > 1.8 && n[1] > 0.31);
+        let tief = dach.clone().map(|(p, _)| p[1]).fold(f32::MAX, f32::min);
+        let traufe = dach.filter(|(p, _)| p[1] < tief + 0.12).map(|(p, n)| v(*p) + v(*n) * 0.07).collect();
+        Self { scheiben, traufe, nah: rohnetz(&bau.nah), fern: rohnetz(&bau.fern), schatten: rohschatten(&bau.fern), dreht, weg: weg.map(|w| rohnetz(&w)), bau }
+    }
+}
 pub struct Haeuser {
     karte: Gd<ImageTexture>,
     wurzel: Gd<Node3D>,
     pub stoffe: Stoffe,
     formen: HashMap<(Art, u64), std::rc::Rc<Form>>,
+    /// Shapes on their way from the workshop.
+    werkstatt: HashMap<(Art, u64), std::sync::mpsc::Receiver<Rohform>>,
+    /// Those that have arrived and are handed to Godot, one mesh in each picture.
+    halb: HashMap<(Art, u64), (Rohform, Vec<Gd<ArrayMesh>>)>,
     pub alle: HashMap<u32, Haus>,
     /// Homes whose firewood stands in a rack beside the wall.
     pub gestapelt: std::collections::HashSet<u32>,
@@ -88,41 +169,37 @@ pub struct Haeuser {
     schneestoff: Gd<ShaderMaterial>,
     vorschau: Option<(Art, Gd<MeshInstance3D>, Gd<ShaderMaterial>)>,
     takt: f32,
+    /// The next map of the light on the ground, and whether it is out of date again.
+    maler: (Option<std::sync::mpsc::Receiver<Vec<u8>>>, bool),
     wehr: (u64, HashMap<u32, (zimmerei::Wehrbau, u64)>),
 }
 // Low windows cast their long pools into the same map, including the mullions.
-fn lichtkarte(haeuser: &HashMap<u32, Haus>, bild: &mut Gd<ImageTexture>) {
-    let n = bild.get_width() as usize;
+fn lichtkarte(fenster: &[(Vector3, Vector3, f32)], n: usize) -> Vec<u8> {
     let r = n as f32 / regeln::N as f32;
     let rand = 4.75 * r;
     let mut karte = vec![0u8; n * n];
-    for haus in haeuser.values().filter(|h| h.licht > 0.) {
-        for s in &haus.plan.scheiben {
-            let p = haus.lage * s.mitte;
-            let d = haus.lage.basis * s.aussen;
-            let x = p.x * r + 0.5 * n as f32 - 0.5;
-            let y = p.z * r + 0.5 * n as f32 - 0.5;
-            for j in (y - rand) as usize..=((y + rand) as usize).min(n - 1) {
-                for i in (x - rand) as usize..=((x + rand) as usize).min(n - 1) {
-                    let u = (i as f32 - x) / r;
-                    let v = (j as f32 - y) / r;
-                    let z = d.x * u + d.z * v;
-                    if !(0. ..4.6).contains(&z) {
-                        continue;
-                    }
-                    let q = (d.z * u - d.x * v + 0.11 * z).abs() / (0.48 + 0.18 * z);
-                    let kern = (1. - (z - 1.96).powi(2) * 0.20).max(0.);
-                    let licht = (1. - q * q * 0.38).max(0.) * kern;
-                    let quer = ((z - 1.83).abs() * 4.8).min(1.);
-                    let kreuz = 0.45 + 0.55 * quer * (q * 5.).min(1.);
-                    let a = &mut karte[j * n + i];
-                    *a = a.saturating_add((licht * licht * kreuz * haus.licht * 196.) as u8);
+    for &(p, d, hell) in fenster {
+        let x = p.x * r + 0.5 * n as f32 - 0.5;
+        let y = p.z * r + 0.5 * n as f32 - 0.5;
+        for j in (y - rand) as usize..=((y + rand) as usize).min(n - 1) {
+            for i in (x - rand) as usize..=((x + rand) as usize).min(n - 1) {
+                let u = (i as f32 - x) / r;
+                let v = (j as f32 - y) / r;
+                let z = d.x * u + d.z * v;
+                if !(0. ..4.6).contains(&z) {
+                    continue;
                 }
+                let q = (d.z * u - d.x * v + 0.11 * z).abs() / (0.48 + 0.18 * z);
+                let kern = (1. - (z - 1.96).powi(2) * 0.20).max(0.);
+                let licht = (1. - q * q * 0.38).max(0.) * kern;
+                let quer = ((z - 1.83).abs() * 4.8).min(1.);
+                let kreuz = 0.45 + 0.55 * quer * (q * 5.).min(1.);
+                let a = &mut karte[j * n + i];
+                *a = a.saturating_add((licht * licht * kreuz * hell * 196.) as u8);
             }
         }
     }
-    let maske = Image::create_from_data(n as i32, n as i32, false, image::Format::R8, &PackedByteArray::from(karte.as_slice())).unwrap();
-    bild.update(&maske);
+    karte
 }
 
 fn zart(a: Art) -> Option<zimmerei::Art> {
@@ -231,75 +308,94 @@ impl Haeuser {
             wurzel,
             stoffe: Stoffe::neu(),
             formen: HashMap::new(),
+            werkstatt: HashMap::new(),
+            halb: HashMap::new(),
             alle: HashMap::new(),
             rauchstoff: r,
             schneestoff,
             gestapelt: Default::default(),
             vorschau: None,
             takt: 0.,
+            maler: (None, false),
             wehr: Default::default(),
         }
     }
-    fn form(&mut self, art: Art, saat: u64) -> Option<std::rc::Rc<Form>> {
+    /// The shape of a house. The first of its kind is worked out beside the game: until then nothing, unless one waits.
+    fn form(&mut self, art: Art, saat: u64, warten: bool) -> Option<std::rc::Rc<Form>> {
         let saat = if art == Art::Burg { saat } else { saat % 8 };
-        if let Some(f) = self.formen.get(&(art, saat)) {
+        let k = (art, saat);
+        if let Some(f) = self.formen.get(&k) {
             return Some(f.clone());
         }
-        let mut weg = None;
-        let bau = match art {
-            // While the masons are at work only what the next stage keeps.
-            Art::Burg if saat >= UMBAU => {
-                let (mut alt, neu) = (zimmerei::burg_stufe((saat - UMBAU) as u8, 0), zimmerei::burg_stufe((saat - UMBAU) as u8 + 1, 0));
-                alt.nah = schnitt(&neu.nah, alt.nah, true);
-                alt.fern = schnitt(&neu.fern, alt.fern, true);
-                let bleibt = |v: &[[f32; 3]], p: &[f32; 3]| v.iter().any(|q| (0..3).all(|k| (p[k] - q[k]).abs() < 0.05));
-                alt.rauch.retain(|p| bleibt(&neu.rauch, p));
-                alt.lichter.retain(|p| bleibt(&neu.lichter, p));
-                alt
-            }
-            Art::Burg => zimmerei::burg_stufe(saat as u8, 0),
-            // What the next stage has and this one has not.
-            _ if art.burgteil() => {
-                let stufe = Art::BURG.iter().position(|a| *a == art).unwrap_or(0) as u8;
-                let (alt, mut neu) = (zimmerei::burg_stufe(stufe, 0), zimmerei::burg_stufe(stufe + 1, 0));
-                weg = Some(netz(&schnitt(&neu.nah, alt.nah.clone(), false), &self.stoffe));
-                (neu.nah, neu.fern) = (schnitt(&alt.nah, neu.nah, false), schnitt(&alt.fern, neu.fern, false));
-                (neu.lichter, neu.rauch, neu.dreht) = (vec![], vec![], vec![]);
-                neu
-            }
-            _ => zimmerei::baue(zart(art)?, saat * 7919 + art as u64),
-        };
-        let f = self.fertige(bau, weg);
-        self.formen.insert((art, saat), f.clone());
+        if !art.burgteil() {
+            zart(art)?;
+        }
+        if warten {
+            let f = self.fertige(Rohform::neu(art, saat));
+            self.formen.insert(k, f.clone());
+            return Some(f);
+        }
+        if !self.halb.contains_key(&k) {
+            let her = self.werkstatt.entry(k).or_insert_with(|| {
+                let (hin, her) = std::sync::mpsc::channel();
+                std::thread::spawn(move || hin.send(Rohform::neu(art, saat)));
+                her
+            });
+            let roh = her.try_recv().ok()?;
+            self.werkstatt.remove(&k);
+            self.halb.insert(k, (roh, vec![]));
+        }
+        let (roh, netze) = self.halb.get_mut(&k).unwrap();
+        netze.push(einsetzen([&roh.nah, &roh.fern, &roh.schatten][netze.len()], &self.stoffe));
+        if netze.len() < 3 {
+            return None;
+        }
+        let (roh, netze) = self.halb.remove(&k).unwrap();
+        let f = self.zusammen(roh, netze);
+        self.formen.insert(k, f.clone());
         Some(f)
     }
-    fn fertige(&self, bau: zimmerei::Bau, weg: Option<Gd<ArrayMesh>>) -> std::rc::Rc<Form> {
-        let v = |a: [f32; 3]| Vector3::new(a[0], a[1], a[2]);
-        let dreht = bau.dreht.iter().map(|d| (netz(&d.netz, &self.stoffe), v(d.ort), v(d.achse).normalized())).collect();
-        let scheiben = bau.nah.iter().filter(|n| n.stoff == zimmerei::Stoff::Glas).flat_map(crate::formen::scheiben).filter(|s| s.mitte.y < 3.25).collect();
-        // Find the lowest exposed roof lip once per model.
-        let dach = bau
-            .fern
-            .iter()
-            .filter(|n| matches!(n.stoff, zimmerei::Stoff::Schindel | zimmerei::Stoff::Ziegel | zimmerei::Stoff::Stroh))
-            .flat_map(|n| n.ort.iter().zip(&n.normale))
-            .filter(|(p, n)| p[1] > 1.8 && n[1] > 0.31);
-        let tief = dach.clone().map(|(p, _)| p[1]).fold(f32::MAX, f32::min);
-        let traufe = dach.filter(|(p, _)| p[1] < tief + 0.12).map(|(p, n)| v(*p) + v(*n) * 0.07).collect();
+    fn saumnetz(&self, saum: zimmerei::Netz) -> Gd<ArrayMesh> {
+        let mut m = netz(&[saum], &self.stoffe);
+        m.surface_set_material(0, &self.schneestoff);
+        m
+    }
+    /// The snow for this shape as soon as it is there. Nothing: ask again.
+    fn saum(&self, f: &Form) -> Option<Option<Gd<ArrayMesh>>> {
+        let mut s = f.saum.borrow_mut();
+        if let Saum::Kommt(her) = &*s {
+            let neu = match her.try_recv() {
+                Ok(n) => n,
+                Err(std::sync::mpsc::TryRecvError::Empty) => return None,
+                Err(_) => None,
+            };
+            *s = Saum::Da(neu.map(|n| self.saumnetz(n)));
+        }
+        let Saum::Da(m) = &*s else { return None };
+        Some(m.clone())
+    }
+    fn fertige(&self, r: Rohform) -> std::rc::Rc<Form> {
+        let _p = landschaft::profil::teil("Haus Netze");
+        let netze = [&r.nah, &r.fern, &r.schatten].map(|f| einsetzen(f, &self.stoffe));
+        self.zusammen(r, netze.to_vec())
+    }
+    fn zusammen(&self, r: Rohform, netze: Vec<Gd<ArrayMesh>>) -> std::rc::Rc<Form> {
+        let m = |f: &[Rohflaeche]| einsetzen(f, &self.stoffe);
+        let [nah, fern, schatten] = netze.try_into().unwrap();
         std::rc::Rc::new(Form {
-            traufe,
-            saum: zimmerei::schnee::saum(&bau.fern).map(|saum| {
-                let mut m = netz(&[saum], &self.stoffe);
-                m.surface_set_material(0, &self.schneestoff);
-                m
-            }),
-            scheiben,
-            nah: netz(&bau.nah, &self.stoffe),
-            fern: netz(&bau.fern, &self.stoffe),
-            schatten: schatten(&bau.fern, &self.stoffe),
-            dreht,
-            bau,
-            weg,
+            traufe: r.traufe,
+            saum: {
+                // Only roofs have eaves.
+                let dach = |n: &&zimmerei::Netz| matches!(n.stoff, zimmerei::Stoff::Schindel | zimmerei::Stoff::Ziegel | zimmerei::Stoff::Stroh);
+                std::cell::RefCell::new(Saum::Kommt(saum_nebenher(r.bau.fern.iter().filter(dach).cloned().collect())))
+            },
+            scheiben: r.scheiben,
+            nah,
+            fern,
+            schatten,
+            dreht: r.dreht.iter().map(|d| (m(&d.0), d.1, d.2)).collect(),
+            bau: r.bau,
+            weg: r.weg.map(|w| m(&w)),
         })
     }
     pub fn zeige(&mut self, welt: &Welt, abend: f32, tempo: f32, dt: f32) {
@@ -310,7 +406,7 @@ impl Haeuser {
         self.alle.retain(|id, h| {
             let bleibt = da.contains(id);
             if !bleibt {
-                neu = true;
+                neu |= h.licht > 0.;
                 h.knoten.queue_free();
             }
             bleibt
@@ -318,28 +414,39 @@ impl Haeuser {
         let umbau = welt.bauten.iter().any(|b| b.art.burgteil());
         let stempel = crate::wehr::stempel(welt);
         if self.wehr.0 != stempel {
+            let _p = landschaft::profil::teil("Haus Gestalt");
             let karte = welt.bauten.iter().filter(|b| b.wehr.is_some()).map(|b| {
                 let g = crate::wehr::gestalt(welt, b, b.stufe);
                 (b.id, (g, crate::wehr::schluessel(&g, b.wehr.as_ref().and_then(|w| w.steht))))
             });
             self.wehr = (stempel, karte.collect());
         }
+        // A whole ring of sites comes one by one. What an old wall turns into is put up first, then the old one goes.
+        let (alles, anfang) = (self.alle.is_empty(), landschaft::profil::faden());
         for b in &welt.bauten {
             let gestalt = self.wehr.1.get(&b.id).copied();
             let stufe = gestalt.map_or(b.stufe as u64 + if b.art == Art::Burg && umbau { UMBAU } else { 0 }, |g| g.1);
-            if self.alle.get(&b.id).is_some_and(|h| h.stufe != stufe) {
-                self.alle.remove(&b.id).unwrap().knoten.queue_free();
+            let passt = self.alle.get(&b.id).is_some_and(|h| h.stufe == stufe);
+            if !passt && !alles && landschaft::profil::faden() - anfang > 2.5 {
+                continue;
             }
-            if !self.alle.contains_key(&b.id) {
+            if !passt {
                 let form = match gestalt {
                     Some((g, _)) => {
-                        let pfloecke = (b.fortschritt < 0.33 && b.wehr.as_ref().is_some_and(|w| w.steht.is_none())).then(|| netz(&g.absteckung().nah, &self.stoffe));
-                        Some(self.fertige(g.baue(), pfloecke))
+                        let pfloecke = (b.fortschritt < 0.33 && b.wehr.as_ref().is_some_and(|w| w.steht.is_none())).then(|| g.absteckung().nah);
+                        let p = landschaft::profil::teil("Haus formen");
+                        let bau = g.baue();
+                        drop(p);
+                        Some(self.fertige(Rohform::aus(bau, pfloecke)))
                     }
-                    None => self.form(b.art, if b.art == Art::Burg { stufe } else { b.saat }),
+                    None => self.form(b.art, if b.art == Art::Burg { stufe } else { b.saat }, alles),
                 };
                 let Some(f) = form else { continue };
-                let vorher = b.wehr.as_ref().and_then(|w| w.steht).map(|s| self.fertige(crate::wehr::gestalt(welt, b, s).baue(), None));
+                let _p = landschaft::profil::teil("Haus aufstellen");
+                if let Some(mut h) = self.alle.remove(&b.id) {
+                    h.knoten.queue_free();
+                }
+                let vorher = b.wehr.as_ref().and_then(|w| w.steht).map(|s| self.fertige(Rohform::aus(crate::wehr::gestalt(welt, b, s).baue(), None)));
                 // The new walls rise where the castle stands, not in the masons' yard.
                 let wo = if b.art.burgteil() { &welt.bauten[0] } else { b };
                 let l = lage(wo.ort, if b.wehr.is_some() { crate::wehr::fuss(welt, b) } else { boden(welt, wo.art, wo.ort, wo.dreh) }, wo.dreh);
@@ -355,14 +462,6 @@ impl Haeuser {
                     teile.push(m);
                 }
                 crate::formen::eine_mitte(&mut teile[..2]);
-                let schnee = f.saum.as_ref().map(|mesh| {
-                    let mut m = MeshInstance3D::new_alloc();
-                    m.set_mesh(mesh);
-                    m.set_cast_shadows_setting(Wurf::OFF);
-                    sicht(&m, 0., 87.);
-                    k.add_child(&m);
-                    m
-                });
                 let raeder: Vec<_> = f
                     .dreht
                     .iter()
@@ -436,8 +535,21 @@ impl Haeuser {
                 self.wurzel.add_child(&k);
                 self.alle.insert(
                     b.id,
-                    Haus { knoten: k, teile, schnee, heizt: false, plan: f, lage: l, fortschritt: -1., licht: -1., bluete: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter, alt, auf: 0. },
+                    Haus { knoten: k, teile, schnee: None, heizt: false, plan: f, lage: l, saum_offen: true, fortschritt: -1., licht: -1., bluete: -1., lampen, rauch, raeder, schwung: 0., stufe, weg, leiter, alt, auf: 0., wunde: 0. },
                 );
+            }
+            if let Some(saum) = self.alle.get(&b.id).filter(|h| h.saum_offen).and_then(|h| self.saum(&h.plan)) {
+                let h = self.alle.get_mut(&b.id).unwrap();
+                h.saum_offen = false;
+                h.schnee = saum.map(|mesh| {
+                    let mut m = MeshInstance3D::new_alloc();
+                    m.set_mesh(&mesh);
+                    m.set_cast_shadows_setting(Wurf::OFF);
+                    m.set_visible(false);
+                    sicht(&m, 0., 87.);
+                    h.knoten.add_child(&m);
+                    m
+                });
             }
             let h = self.alle.get_mut(&b.id).unwrap();
             if let Some(l) = &mut h.leiter {
@@ -483,7 +595,7 @@ impl Haeuser {
             };
             let licht = if bewohnt && b.fertig() { abend * (1. - ruhe * (1. - wach)) } else { 0. };
             if (licht - h.licht).abs() > 0.02 || (licht == 0. && h.licht != 0.) {
-                neu = true;
+                neu |= licht > 0. || h.licht > 0.;
                 h.licht = licht;
                 for t in &mut h.teile {
                     t.set_instance_shader_parameter("licht", &licht.to_variant());
@@ -506,6 +618,11 @@ impl Haeuser {
                 if b.art == Art::Mauer && !h.raeder.is_empty() {
                     let nah = welt.leute.iter().any(|m| m.drin.is_none() && (m.ort[0] - b.ort[0]).abs() < 1.7 && (m.ort[1] - b.ort[1]).abs() < 1.7);
                     h.auf += ((nah as u8 as f32) - h.auf).clamp(-dt * tempo, 1.6 * dt * tempo);
+                }
+                if b.art == Art::Tor {
+                    let s = b.wehr.as_ref().map_or(0., |w| w.schaden);
+                    h.auf = if s > h.wunde + 0.001 { 1. } else { (h.auf - 1.7 * dt * tempo).max(0.) };
+                    h.wunde = s;
                 }
                 let n = h.alt.len();
                 let alte = h.alt.iter_mut().skip(3).enumerate().map(|(k, m)| (k, m));
@@ -559,12 +676,25 @@ impl Haeuser {
                 }
             }
         }
-        if neu {
-            lichtkarte(&self.alle, &mut self.karte);
+        self.maler.1 |= neu;
+        if let Some(karte) = self.maler.0.as_ref().and_then(|m| m.try_recv().ok()) {
+            self.maler.0 = None;
+            let n = self.karte.get_width();
+            self.karte.update(&Image::create_from_data(n, n, false, image::Format::R8, &PackedByteArray::from(&karte[..])).unwrap());
+        }
+        if self.maler.1 && self.maler.0.is_none() {
+            // Painted beside the game: at dusk it changes from picture to picture.
+            self.maler.1 = false;
+            let fenster: Vec<_> = self.alle.values().filter(|h| h.licht > 0.).flat_map(|h| h.plan.scheiben.iter().map(|s| (h.lage * s.mitte, h.lage.basis * s.aussen, h.licht))).collect();
+            let n = self.karte.get_width() as usize;
+            let (hin, her) = std::sync::mpsc::channel();
+            self.maler.0 = Some(her);
+            std::thread::spawn(move || hin.send(lichtkarte(&fenster, n)));
         }
         self.takt -= dt;
         if self.takt <= 0. {
             self.takt = 0.2;
+            let _p = landschaft::profil::teil("Haus Waren");
             self.waren.zeige(welt, &self.alle, &self.gestapelt);
         }
     }
@@ -622,7 +752,7 @@ impl Haeuser {
         };
         if self.vorschau.as_ref().is_none_or(|v| v.0 != art) {
             self.halte(welt, None);
-            let Some(f) = self.form(art, 1) else { return };
+            let Some(f) = self.form(art, 1, false) else { return };
             let mut m = ShaderMaterial::new_gd();
             m.set_shader(&load::<Shader>("res://shader/vorschau.gdshader"));
             let mut k = MeshInstance3D::new_alloc();

@@ -1,0 +1,19 @@
+# The hut stands, a woodcutter gets his place beside it
+film
+still
+zeiger 700 620
+lauf 88
+blick -39.5 -41.5 68 27.5 0.38
+lauf 156
+warte 30
+los
+warte 30
+klick 805 293
+warte 14
+knopf holzf
+warte 8
+zeiger 700 600
+warte 6
+platz
+warte 60
+ende

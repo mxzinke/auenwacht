@@ -343,7 +343,7 @@ impl Weg<'_> {
         if l < 0.002 {
             return p;
         }
-        let bogen = ((p[0] - m.ort[0]).atan2(p[1] - m.ort[1]) - m.blick + PI).rem_euclid(TAU) - PI;
+        let bogen = crate::rest((p[0] - m.ort[0]).atan2(p[1] - m.ort[1]) - m.blick + PI, TAU) - PI;
         // A nudge of a few millimetres is no way to look at.
         let dreh = (bogen * 0.4).clamp(-6. * dt, 6. * dt) * (l / weg).min(1.);
         m.blick += dreh;
@@ -364,12 +364,6 @@ impl Weg<'_> {
             if !nah(m.ort, n.ort, reich(n)) || vorbei(n) {
                 return;
             }
-            let gleich = if n.tempo > 0. {
-                let (s, c) = n.blick.sin_cos();
-                x * s + y * c
-            } else {
-                0.
-            };
             for (o, r) in umriss(n) {
                 let (a, b) = (o[0] - m.ort[0], o[1] - m.ort[1]);
                 let (vor, quer) = (a * x + b * y, b * x - a * y);
@@ -378,6 +372,12 @@ impl Weg<'_> {
                 if vor < 0. || vor > d + 0.05 || vor > 1.6 + platz || quer.abs() > platz {
                     continue;
                 }
+                let gleich = if n.tempo > 0. {
+                    let (s, c) = n.blick.sin_cos();
+                    x * s + y * c
+                } else {
+                    0.
+                };
                 if n.tempo > 0. && gleich > 0.8 && vor > platz && m.tempo <= n.tempo + 0.2 {
                     continue;
                 }

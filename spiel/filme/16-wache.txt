@@ -1,0 +1,12 @@
+# At the tavern, late
+ohne
+still
+uhr 2 23 2
+lauf 64
+bis Gehen None Hand Dorf Wache
+blick -38.6 -4 56 9.9 0.29
+warte 25
+los
+fahrt 7 -38.9 -4.3 60 9 0.27
+warte 200
+ende
