@@ -15,8 +15,12 @@ vec3 wiesenton(vec2 p,vec4 g){
     vec2 b=textureLod(feld,p*.021+.37,1.).gr;
     float hell=smoothstep(.30,.74,.62*a.r+.38*b.x);
     float herb=smoothstep(.50,.80,.60*a.g+.40*b.y);
-    vec3 c=mix(vec3(.034,.082,.014),vec3(.074,.128,.022),hell);
-    c=mix(c,vec3(.112,.122,.036),herb*.60);
+    vec2 d=textureLod(feld,p*.061+.71,1.).rg;
+    vec3 c=mix(vec3(.038,.078,.015),vec3(.090,.130,.024),hell);
+    c=mix(c,vec3(.138,.130,.042),herb*.66);
+    // Within a few steps: clover, moss and dry places.
+    c=mix(c,vec3(.034,.082,.024),smoothstep(.54,.70,d.x)*.62);
+    c=mix(c,vec3(.150,.134,.050),smoothstep(.56,.74,d.y)*(.62-.3*g.a));
     c=mix(c,vec3(.098,.128,.036),g.a*.34);
     c=mix(c,vec3(.052,.104,.016),g.g*.42);
     float frueh=1.-smoothstep(.05,.21,jahresgang);

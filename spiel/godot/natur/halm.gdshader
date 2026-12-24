@@ -4,7 +4,7 @@ render_mode world_vertex_coords,cull_disabled,specular_disabled;
 uniform sampler2D wege : repeat_disable,filter_linear;
 uniform sampler2D grund : repeat_disable,filter_linear;
 uniform sampler2D erze : repeat_disable,filter_linear;
-uniform float reicht=34.;
+uniform float reicht=48.;
 
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;

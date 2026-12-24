@@ -28,6 +28,15 @@ void vertex(){
         k=1.-smoothstep(grenze,grenze+.10,max(weg.r,hof.r*.55));
         k*=1.-smoothstep(.0,.2,max(ader.x,ader.y)-wurf*.7);
         if (hof.b>.02) k=0.;
+        if (art==3) {
+            // No bush grows into a wall or before a door.
+            float eng=0.;
+            for (int i=0;i<4;i++) {
+                vec2 d=vec2(float(i%2*2-1),float(i/2*2-1))*1.35/256.;
+                eng=max(eng,max(textureLod(grund,p+d,0.).r,textureLod(wege,p+d*.55,0.).r*.6));
+            }
+            k*=1.-smoothstep(.25,.45,eng);
+        }
         if (nr>=8. && nr<=12.) {
             // Flowers wither, tall grass stays short between the houses.
             k*=1.-.45*g.g;
