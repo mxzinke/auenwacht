@@ -42,6 +42,9 @@ pub struct Haushalt {
     pub bier: f32,
     pub tuch: f32,
     pub versprechen: f32,
+    /// Sent home from the gate with a no; fades with the days.
+    #[serde(default)]
+    pub abgewiesen: f32,
     pub trauer: f32,
     pub koffer: bool,
     pub seit: u32,
@@ -65,6 +68,7 @@ pub enum Grund {
     KeinTuch,
     Wort,
     Wortbruch,
+    Abgewiesen,
     Fest,
     Trauer,
     Angst,
@@ -97,6 +101,8 @@ pub enum Was {
     Ernte(Ware, u16),
     Raeuber(u16),
     Diebstahl(Ware, u16),
+    /// Somebody sneaks between the houses.
+    Schleicher,
     /// A thief was seen, ran, and left his purse.
     Erwischt(String, i32),
     Sieg(u16),
@@ -491,6 +497,10 @@ impl Welt {
         }
         w.bauten.sort_by_key(|b| b.id);
         w.stuempfe_weg();
+        // Squares from before anybody thought of levelling them.
+        for id in w.bauten.iter().filter(|b| b.art == crate::Art::Marktplatz && b.fertig()).map(|b| b.id).collect::<Vec<_>>() {
+            w.ebne(id, 1.);
+        }
         w.nach_dem_laden();
         Ok(w)
     }
@@ -688,6 +698,7 @@ impl Welt {
             bier: 0.,
             tuch: 0.,
             versprechen: 0.,
+            abgewiesen: 0.,
             trauer: 0.,
             koffer: false,
             seit: self.tag(),

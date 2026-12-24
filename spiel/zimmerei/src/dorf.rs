@@ -13,7 +13,7 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
 fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
     let [b, t] = bau.mass;
     let (s, c, k, sockel) = match art {
-        Bauernhof => (Schindel, STROH, 0.835, 0.),
+        Bauernhof => (Stroh, reet::REET, 0.835, 0.),
         Berghuette => (Schindel, GRAUHOLZ, 0.659, 0.862),
         Taverne => (Ziegel, ROT, 0.922, 2.794),
         _ => (Schindel, SCHIEFER, 0.746, 0.),
@@ -68,14 +68,6 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
                 w.block(0.69, Brett, HOLZ, p, V(1.104, 1.346, 0.095));
                 for j in [-1., 1.] {
                     w.block(0.961, Balken, EICHE, p + Y * j * 0.479 + Z * 0.067, V(1.11, 0.114, 0.081));
-                }
-            }
-            // Thatch spars follow the actual pitch and sit between the work stations.
-            for x in [0.72, 1.88, 3.04, 4.2] {
-                let y = h + (b / 2. - x) * k + 0.136 + 0.212 * (1. + k * k).sqrt();
-                for r in [-1., 1.] {
-                    let q = V(r * x, y, 0.);
-                    w.brett(0.919, HOLZ, q - Z * (z + 0.52), q + Z * (z + 0.52), 0.116);
                 }
             }
             heuhaufen(w, V(-0.74, 0., z + 0.91), 0.971);
@@ -164,7 +156,7 @@ pub fn bank(w: &mut Werk, p: V, b: f32) {
     w.block(0.956, Brett, HOLZ, p + Y * 0.471, V(b, 0.085, 0.467));
 }
 pub fn heuhaufen(w: &mut Werk, p: V, f: f32) {
-    w.kranz(f, Schindel, STROH, p, &[(0.786, 0.), (0.848, 0.34), (0.75, 0.551), (0.76, 0.611), (0.52, 1.168), (0.34, 1.406), (0., 1.63)], if w.nah { 16 } else { 8 });
+    w.kranz(f, Stroh, reet::REET, p, &[(0.786, 0.), (0.848, 0.34), (0.75, 0.551), (0.76, 0.611), (0.52, 1.168), (0.34, 1.406), (0., 1.63)], if w.nah { 16 } else { 8 });
     if w.nah {
         for j in 0..45 {
             let r = kreis(j as f32 * 2.4);
@@ -235,6 +227,7 @@ pub fn stand(w: &mut Werk, c: V) {
 pub fn brunnen(w: &mut Werk) {
     let n = if w.nah { 18 } else { 6 };
     w.kranz(0.137, Bruchstein, STEIN, X * 0., &[(1.18, -0.8), (1.18, 0.83), (0.836, 0.83), (0.836, 0.12), (0., 0.12)], n);
+    w.kranz(0.181, Erde, V(0.11, 0.269, 0.323), X * 0., &[(0.85, 0.44), (0., 0.44)], n);
     w.kranz(0.179, Bruchstein, KALK * 0.658, X * 0., &[(1.242, 0.802), (1.242, 0.998), (0.814, 0.998), (0.814, 0.802)], n);
     for r in [-1., 1.] {
         w.pfahl(0.275, X * (r * 1.049) + Y * 0.974, 1.743, 0.156);
@@ -266,8 +259,8 @@ fn markt(w: &mut Werk, bau: &mut Bau) {
     w.block(0.051, Bruchstein, STEIN, -Y * 0.378, V(18., 0.844, 18.));
     brunnen(w);
     for i in 0..6 {
-        let a = i as f32 * TAU / 6. + 0.461;
-        bau.platz("stand", kreis(a) * 6.67 + Y * 0.044, a + PI);
+        let a = i as f32 * 1.047 + 0.6;
+        bau.platz("stand", kreis(a) * (5.8 - 0.372) + Y * 0.044, a + PI);
     }
     if w.nah {
         for j in 0..32 {
@@ -280,6 +273,7 @@ fn markt(w: &mut Werk, bau: &mut Bau) {
         }
     }
     lampe(w, bau, V(1.031, 2.252, 0.36));
+    platz::markt(w);
 }
 fn muehle(w: &mut Werk, bau: &mut Bau) {
     let n = 8;

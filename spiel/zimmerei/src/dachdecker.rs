@@ -53,13 +53,13 @@ pub fn plane(w: &Werk, bau: &mut Bau, aussen: V, first: f32, k: f32) {
     let blick = (-aussen.0).atan2(-aussen.2);
     // Keep the first course clear for the ladder rails.
     let bis = dach::ENDE;
-    let von = w.netze.iter().filter(|n| matches!(n.stoff, Ziegel | Schindel)).flat_map(|n| &n.folge).copied().filter(|&f| f > dach::BEGINN).fold(bis, f32::min);
+    let von = w.netze.iter().filter(|n| matches!(n.stoff, Ziegel | Schindel | Stroh)).flat_map(|n| &n.folge).copied().filter(|&f| f > dach::BEGINN).fold(bis, f32::min);
     let winkel = 72_f32.to_radians();
     let normal = aussen * winkel.sin() + Y * winkel.cos();
     let mut anschlag = 0_f32;
     let mut traufe = 0.;
     let mut ziele = [(f32::INFINITY, X); 4];
-    for n in w.netze.iter().filter(|n| matches!(n.stoff, Ziegel | Schindel)) {
+    for n in w.netze.iter().filter(|n| matches!(n.stoff, Ziegel | Schindel | Stroh)) {
         for &[a, _, b] in n.index.as_chunks::<3>().0 {
             let i = a as usize;
             let f = n.folge[i];
@@ -77,8 +77,9 @@ pub fn plane(w: &Werk, bau: &mut Bau, aussen: V, first: f32, k: f32) {
             // Check the eave across the full width of the ladder.
             let halb = (q - p).punkt(quer).abs() * 0.5;
             let mitte = (m.punkt(quer) - achse).abs();
-            if mitte <= halb + VERSATZ + HOLM && q.punkt(normal) > anschlag {
-                anschlag = q.punkt(normal);
+            let rand = if n.stoff == Stroh { q + aussen * 0.027 } else { q };
+            if mitte <= halb + VERSATZ + HOLM && rand.punkt(normal) > anschlag {
+                anschlag = rand.punkt(normal);
                 traufe = q.1;
             }
             if f < von {
@@ -179,7 +180,10 @@ mod tests {
                         let p = punkt(platz.ort);
                         let (h, s, f) = oberflaeche(lod, p);
                         let zeit = d.von + (d.bis - d.von) * i as f32 / d.plaetze.len() as f32;
-                        assert!((p.1 - h).abs() < fehler && matches!(s, Ziegel | Schindel | Pflanze | Tuch) && f <= zeit + 0.0001, "{art:?} {saat} {i} {p:?} {h} {s:?} {f} {zeit}");
+                        assert!(
+                            (p.1 - h).abs() < fehler && matches!(s, Ziegel | Schindel | Stroh | Pflanze | Tuch) && f <= zeit + 0.0001,
+                            "{art:?} {saat} {i} {p:?} {h} {s:?} {f} {zeit}"
+                        );
                         assert!(p.1 > y && (0.5..0.9).contains(&platz.neigung) && kreis(platz.blick).punkt(hoch) > 0.30);
                         y = p.1;
                     }

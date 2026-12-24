@@ -62,13 +62,13 @@ pub fn vogt(a: Art) -> &'static str {
         Uferhaus => "Schon wieder Kohl. Bitte, Herrschaft. Am Wasser gäbe es Fisch.",
         Fischer => "Ein Steg fehlt noch. Der Fischer sagt, vom Ufer aus lachen die Fische ihn aus.",
         Wohnhaus => "Meine Base will herziehen, mit Mann und Kindern. In meine Kammer kommen sie nicht. Bau ihnen ein Haus!",
-        Berghuette => "Im Osten steht Fels. Mit einer Berghütte kämen wir an Steine. Sie laufen immerhin nicht weg.",
+        Berghuette => "Am Waldrand steht Fels. Mit einer Berghütte kämen wir an Steine. Sie laufen immerhin nicht weg.",
         Steinbruch => "Jetzt der Steinbruch, direkt an den Fels. Bitte nicht unter meine Füße.",
         Lager => "Das Lager wird voll. Gestern lag ein Fisch auf meinem Kopfkissen.",
         Bergfried | Palas | Rundtuerme | Stadtburg => "Die Steinmetze fragen, ob die Burg größer werden darf. Ich hab gesagt, ich frag mal.",
         Weg => "Schau, wo sie laufen, da stirbt das Gras. Leg Steine drauf, dann laufen sie schneller. Einmal drücken und ziehen.",
         Bauernhof => "Ein Bauer steht am Tor. Er riecht nach Arbeit. Gib ihm einen Hof!",
-        Acker => "Zum Hof gehört ein Acker. Gesät wird im Frühling, gejammert das ganze Jahr.",
+        Acker => "Zum Hof gehört ein Acker. Gesät wird im Frühling und im Herbst, gejammert das ganze Jahr.",
         Muehle => "Korn kann man kauen. Ich hab es versucht. Bau lieber eine Mühle.",
         Handwerkerhaus => "Handwerker wollen ein Haus für sich. Sie sagen, wir andern stehen im Weg.",
         Backstube => "Mehl, Feuer, fertig. Der Bäcker fängt um vier an. Ich nicht.",
@@ -182,6 +182,8 @@ pub fn lage(l: Lage) -> &'static str {
         Lage::Voll => "Alles voll",
         Lage::Genug => "Genug davon da",
         Lage::KeinBaum => "Kein Baum mehr in der Nähe",
+        Lage::Waechst => "Wächst von allein",
+        Lage::Winterruhe => "Wartet auf die Saatzeit",
         Lage::Ruht | Lage::Bewohnt => "",
     }
 }
@@ -201,6 +203,7 @@ pub fn grund(g: Grund) -> &'static str {
         Grund::KeinTuch => "Löcher im Rock",
         Grund::Wort => "Du hast Wort gehalten",
         Grund::Wortbruch => "Du hast dein Wort gebrochen",
+        Grund::Abgewiesen => "Am Burgtor weggeschickt",
         Grund::Fest => "Es wurde gefeiert",
         Grund::Trauer => "Trauert",
         Grund::Angst => "Angst vor Räubern",
@@ -218,6 +221,8 @@ pub fn bitte(a: Anliegen) -> &'static str {
         Anliegen::Tuch => "Will Tuch",
         Anliegen::Werkzeug => "Braucht Werkzeug",
         Anliegen::Wache => "Will eine Wache",
+        Anliegen::Weg => "Will einen Weg vor der Tür",
+        Anliegen::Fest => "Will ein Fest",
     }
 }
 pub fn bittet(a: Anliegen, nr: u32) -> &'static str {
@@ -231,11 +236,14 @@ pub fn bittet(a: Anliegen, nr: u32) -> &'static str {
         Anliegen::Holz => w(&["Bei uns friert die Suppe im Topf.", "Gestern haben wir den Schemel verheizt. Er war noch gut."]),
         Anliegen::Essen => w(&["Der Hund guckt mich schon so an.", "Wir hatten heute Wasser. Mit nichts.", "Mein Magen redet lauter als meine Schwiegermutter."]),
         Anliegen::Speise(Ware::Brot) => w(&["Kohl. Kohl. Kohl. Einmal Brot, bitte!", "Ein Stück Brot, und ich sage nie wieder Kohlkopf zu dir."]),
-        Anliegen::Speise(_) => w(&["Fisch wär schön. Der Kohl spricht nachts mit mir.", "Immer dasselbe. Sogar die Schweine haben sich beschwert."]),
+        Anliegen::Speise(Ware::Fisch) => w(&["Fisch wär schön. Der Kohl spricht nachts mit mir.", "Drüben am Wasser springen sie. Bei uns springt nur der Kohl vom Tisch."]),
+        Anliegen::Speise(_) => w(&["Immer dasselbe. Sogar die Schweine haben sich beschwert.", "Was die anderen da kochen, riecht bis zu uns. Das ist Folter."]),
         Anliegen::Bier => w(&["Nüchtern sieht das Dorf ganz anders aus.", "Ich singe auch nicht. Versprochen. Nur ein Bier!"]),
         Anliegen::Tuch => w(&["Mein Rock besteht aus Löchern mit etwas Rand.", "Der Pfarrer schaut weg, wenn ich komme. Es liegt am Rock."]),
-        Anliegen::Werkzeug => "Mein Hammer ist jetzt ein Stiel.",
+        Anliegen::Werkzeug => w(&["Mein Hammer ist jetzt ein Stiel.", "Die Säge hat noch einen Zahn. Ich nenne ihn Otto."]),
         Anliegen::Wache => w(&["Die Räuber wissen jetzt, wo mein Bett steht.", "Ein Turm mit jemandem drauf. Und bitte einem, der wach ist."]),
+        Anliegen::Weg => w(&["Vor unserer Tür steckt seit gestern ein Schuh. Und der gehört mir.", "Meine Schwiegermutter ist im Matsch stecken geblieben. Zwei Tage. Schön war es, aber jetzt braucht es einen Weg."]),
+        Anliegen::Fest => w(&["Wann haben wir zuletzt getanzt? Mein Knie weiß es nicht mehr.", "Ein Fass Wein und eine Fiedel. Mehr verlange ich nicht. Gut, zwei Fass."]),
     }
 }
 /// What a guest whispers over the mug.
@@ -351,6 +359,7 @@ pub fn meldung(w: &Was) -> Option<(&'static str, String, String, bool)> {
         Was::Verkauf(x, n, t) => gut("ware", &s(x.name()), format!("−{n}  +{t} Taler")),
         Was::Ernte(x, n) => gut("ware", &s(x.name()), format!("Ernte +{n}")),
         Was::Raeuber(n) => schlecht("knopf", "wache", format!("{n} Räuber!")),
+        Was::Schleicher => schlecht("knopf", "dieb", "Der Hund knurrt. Da schleicht einer!".into()),
         Was::Diebstahl(x, n) => schlecht("ware", &s(x.name()), format!("{n} gestohlen")),
         Was::Erwischt(n, t) => gut("knopf", "dieb", format!("{n} rennt! +{t} Taler")),
         Was::Sieg(_) => gut("knopf", "wache", "Die Räuber sind weg".into()),

@@ -108,6 +108,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
             Tuch => w.bestand(Ware::Tuch) > 0,
             Werkzeug => true,
             Wache => w.bauten.iter().any(|b| b.art == Art::Wachturm),
+            Weg | Fest => false,
         };
         let _ = w.befehl(if kann { Befehl::Versprich(b.id) } else { Befehl::Ablehnen(b.id) });
     }

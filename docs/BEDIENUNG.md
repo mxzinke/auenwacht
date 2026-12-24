@@ -12,11 +12,11 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 | Straße: klicken, ziehen, klicken, weiterziehen, Rechtsklick beendet | genauso. Der Weg findet selbst um Hindernisse herum |
 | Betrieb steht, arbeitet bei Bedarf oder arbeitet immer | drei Zustände, ein Klick schaltet weiter |
 | Arbeitsort eines Holzfällers mit der Maus versetzen | genauso, am Kreis ziehen |
-| Bauaufträge in einer Reihe, mit der Maus umsortieren | genauso |
+| Bauaufträge in einer Reihe, mit der Maus umsortieren | einfacher: Jede Baustelle hat einen Knopf „zuerst“ |
 | Maus über dem Lager zeigt den Bestand | gilt für alles: Darüberfahren zeigt, Klicken öffnet |
 | Baumenü mit allen Bauten | nur was man schon bauen darf. Am Anfang ist das ein einziges Haus |
-| Klick auf eine Ware zeigt ihre ganze Kette | genauso, im Dorf leuchten die beteiligten Betriebe auf |
-| Tasten für Burg, letzte Meldung und Kamera zurücksetzen | drei kleine Knöpfe neben der Karte |
+| Klick auf eine Ware zeigt ihre ganze Kette | genauso: Die Kamera fährt dorthin, wo das meiste liegt. Wer die Ware macht, leuchtet golden, wer sie braucht, blau. Der nächste Klick führt zum nächsten Lagerplatz |
+| Tasten für Burg, letzte Meldung und Kamera zurücksetzen | Der Knopf „Zur Burg“ neben der Karte stellt auch die Kamera zurück. Eine Meldung führt mit einem Klick an ihren Ort |
 
 ## Was wir anders machen
 
@@ -36,7 +36,9 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 | Trackpad: zwei Finger | verschieben |
 | Trackpad: spreizen, drehen | zoomen, drehen |
 
-Pause und Tempo sind Knöpfe an der Sonnenuhr. „Was liegt hier?“ ist ein Knopf neben der Karte und färbt das Land nach Bodenschätzen, Ackerboden, Fisch und Wild.
+Pause und Tempo sind Knöpfe an der Sonnenuhr. „Was liegt hier?“ ist ein Knopf neben der Karte, er färbt das Land nach Ackerboden und zeigt vermutete Adern. Hält man einen Acker in der Hand, leuchtet der Boden von selbst.
+
+Wer Wendelin nicht braucht, stellt ihn im Menü auf „nur auf Zuruf“. Er antwortet dann nur noch, wenn man sein Bild anklickt.
 
 ## Wie schnell ein Klick wirkt
 

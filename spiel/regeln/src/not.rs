@@ -122,6 +122,7 @@ impl Welt {
             h.bier = (h.bier - 0.3).max(-1.);
             h.trauer = (h.trauer - 0.25).max(0.);
             h.versprechen *= 0.75;
+            h.abgewiesen *= 0.6;
         }
         self.folgen();
         self.launen();
@@ -204,6 +205,9 @@ impl Welt {
             } else if h.versprechen < -0.15 {
                 g.push((Grund::Wortbruch, 0.45 * h.versprechen));
             }
+            if h.abgewiesen > 0.3 {
+                g.push((Grund::Abgewiesen, -0.2 * h.abgewiesen));
+            }
             if h.trauer > 0. {
                 g.push((Grund::Trauer, -0.5 * h.trauer));
             }
@@ -253,25 +257,42 @@ impl Welt {
     pub fn garben(&self, ort: Ort) -> f32 {
         GARBEN * (0.45 + 0.7 * self.boden(ort))
     }
+    /// Days until a fresh field can be sown; 0 while there is still time.
+    pub fn saat_in(&self) -> u32 {
+        match self.tag() % 16 {
+            t @ 6..8 => 8 - t,
+            t @ 12.. => 16 - t,
+            _ => 0,
+        }
+    }
+    /// Days until what is sown now can be cut.
+    pub fn ernte_in(&self) -> u32 {
+        match self.tag() % 16 {
+            t @ ..8 => 8 - t,
+            t => 16 + 6 - t,
+        }
+    }
     pub(crate) fn felder_wachsen(&mut self) {
         let j = self.jahreszeit();
         for b in &mut self.bauten {
             match b.art {
-                Acker if j < 3 && b.wuchs >= 0.05 && b.wuchs < 1. && b.reif == 0 => b.wuchs = (b.wuchs + 0.12 * (b.wuchs / 0.3).min(1.)).min(1.),
-                Acker if j == 3 => (b.wuchs, b.reif) = (0., 0),
+                Acker if j < 2 && b.wuchs >= 0.05 && b.wuchs < 1. && b.reif == 0 => b.wuchs = (b.wuchs + 0.12 * (b.wuchs / 0.3).min(1.)).min(1.),
+                // Winter corn sleeps under the snow, what was left standing is lost.
+                Acker if j == 3 => (b.wuchs, b.reif) = (b.wuchs.min(0.35), 0),
                 Wohnhaus if j < 2 && b.fortschritt >= 1. => b.wuchs = (b.wuchs + 0.13).min(1.),
                 Wohnhaus if j == 3 => (b.wuchs, b.reif) = (0., 0),
                 Weide => b.wuchs = if j == 0 { 1. } else { (b.wuchs + 0.08).min(0.95) },
                 _ => {}
             }
         }
-        // The first morning of autumn everything is ripe.
-        if j == 2 && self.tag() % 4 == 0 {
+        // Winter corn stands ripe in the middle of summer, all the rest on the first morning of autumn.
+        let (sommer, herbst) = (self.tag() % 16 == 6, self.tag() % 16 == 8);
+        if sommer || herbst {
             let garben: Vec<f32> = self.bauten.iter().map(|b| if b.art == Acker { self.garben(b.ort) } else { 0. }).collect();
             for (b, garben) in self.bauten.iter_mut().zip(garben) {
                 match b.art {
-                    Acker => b.reif = (garben * b.wuchs + 0.3) as u16,
-                    Wohnhaus => b.reif = (10. * b.wuchs + 0.3) as u16,
+                    Acker if b.reif == 0 && (herbst || b.wuchs > 0.95) => b.reif = (garben * b.wuchs + 0.3) as u16,
+                    Wohnhaus if herbst => b.reif = (10. * b.wuchs + 0.3) as u16,
                     _ => {}
                 }
             }
@@ -295,19 +316,29 @@ impl Welt {
             };
             b.lager[w] += 1;
             if b.art == Acker {
-                b.wuchs = (b.wuchs - 1. / (GARBEN + 2.)).max(0.02);
+                b.wuchs = if b.reif == 0 { 0.02 } else { (b.wuchs - 1. / (GARBEN + 2.)).max(0.02) };
             }
             self.mache(w, 1);
         } else if b.art == Acker && j < 2 {
             b.wuchs = (b.wuchs + if b.wuchs < 0.25 { 0.05 } else { 0.015 }).min(1.);
+        } else if b.art == Acker {
+            b.wuchs = (b.wuchs + 0.05).min(0.3);
         } else {
             b.wuchs = (b.wuchs + 0.03).min(1.);
         }
     }
-    pub(crate) fn feldtag(&mut self, m: &Mensch, b: &Bau, p: &mut VecDeque<Tun>) -> bool {
+    /// Whether there is anything to dig, sow, weed or cut.
+    pub(crate) fn acker_ruft(&self, b: &Bau) -> bool {
         let j = self.jahreszeit();
+        b.reif > 0
+            || match b.wuchs {
+                w if w < 0.25 => self.saat_in() == 0,
+                w => j < 2 && w < 1.,
+            }
+    }
+    pub(crate) fn feldtag(&mut self, m: &Mensch, b: &Bau, p: &mut VecDeque<Tun>) -> bool {
         let zu_tun = match b.art {
-            Acker => b.reif > 0 || j == 0 || j == 1 && (b.wuchs < 0.25 && self.tag() % 4 < 2 || b.wuchs < 1. && m.id % 2 == self.tag() % 2),
+            Acker => self.acker_ruft(b) && (b.wuchs < 0.25 || b.reif > 0 || self.jahreszeit() == 0 || m.id % 2 == self.tag() % 2),
             _ => true,
         };
         if !zu_tun || b.frei() == 0 {

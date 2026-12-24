@@ -227,6 +227,10 @@ pub enum Lage {
     Voll,
     Genug,
     KeinBaum,
+    /// Corn grows by itself.
+    Waechst,
+    /// Nothing to sow at this time.
+    Winterruhe,
     Ruht,
     Bewohnt,
 }
@@ -612,6 +616,7 @@ impl Welt {
             b.fortschritt = 1.;
             b.verbaut = b.preis();
         }
+        let eben = fertig && art == Marktplatz;
         if matches!(art, Holzfaeller | Foerster) {
             b.revier = self.waldrand(ort).unwrap_or(ort);
         }
@@ -619,9 +624,41 @@ impl Welt {
             b.saat ^= 1;
         }
         self.bauten.push(b);
+        if eben {
+            self.ebne(id, 1.);
+        }
         self.gelaende_neu = true;
         self.hof_geaendert();
         id
+    }
+    /// Spades level the ground of a square: what is too high goes where it is too low.
+    pub(crate) fn ebne(&mut self, id: u32, teil: f32) {
+        use crate::land::N;
+        let Some(b) = self.bau(id) else { return };
+        let halb = N as f32 / 2.;
+        let ecke = |k: usize| [(k % (N + 1)) as f32 - halb, (k / (N + 1)) as f32 - halb];
+        let platz: Vec<usize> = (0..self.land.hoehe.len()).filter(|&k| b.drin(ecke(k), 0.6)).collect();
+        let h = platz.iter().map(|&k| self.land.hoehe[k]);
+        let (tief, hoch, summe) = h.fold((f32::MAX, f32::MIN, 0.), |(t, o, s), y| (t.min(y), o.max(y), s + y));
+        if platz.is_empty() || hoch - tief < 0.05 {
+            return;
+        }
+        let soll = (summe / platz.len() as f32).max(0.6);
+        // A bank of four metres around it, but never under a neighbour's house.
+        let rand: Vec<(usize, f32)> = (0..self.land.hoehe.len())
+            .filter(|&k| b.drin(ecke(k), 4.6) && !b.drin(ecke(k), 0.6))
+            .filter(|&k| !self.bauten.iter().any(|x| x.id != id && !matches!(x.art, Acker | Weide | Weg) && x.drin(ecke(k), 0.8)))
+            .map(|k| {
+                let weg = (0..5).position(|i| b.drin(ecke(k), 0.6 + (i + 1) as f32 * 0.8)).unwrap_or(5) as f32;
+                (k, 1. - (weg + 0.5) / 5.5)
+            })
+            .collect();
+        for (k, g) in platz.into_iter().map(|k| (k, 1.)).chain(rand) {
+            let y = &mut self.land.hoehe[k];
+            *y += (soll - *y) * g * teil;
+        }
+        self.land.gestalt += 1;
+        self.gelaende_neu = true;
     }
     /// The middle of the thickest wood nearby.
     pub(crate) fn waldrand(&self, ort: Ort) -> Option<Ort> {
@@ -733,6 +770,7 @@ impl Welt {
             Weise::Wald if !genug(Brennholz) && (b.lager[Stamm] > 0 || self.quelle(b.ort, Stamm, 1, Some(b.id)).is_some()) => None,
             Weise::Wald => self.naechster_baum(b.revier, b.ort).is_none().then_some(Lage::KeinBaum),
             Weise::Angeln if genug(Fisch) => Some(Lage::Genug),
+            Weise::Acker if !self.acker_ruft(b) => Some(if b.wuchs < 0.05 { Lage::Winterruhe } else { Lage::Waechst }),
             Weise::Bruch if genug(Stein) => Some(Lage::Genug),
             Weise::Stollen if genug(b.schatz.unwrap_or(Kohle)) => Some(Lage::Genug),
             _ => None,

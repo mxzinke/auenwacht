@@ -76,13 +76,14 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                 w.kranz(1., Tuch, HOLZ, p, &[(0.412, 2.184), (0.416, 2.265), (0.231, 2.265), (0.154, 2.463), (0., 2.463)], 8);
                 bau.platz("korn", Z * (t / 2. - 0.93), 0.);
             } else {
-                w.lokal(V(-3.514, 0., -4.044), X, |w| unterstand(w, 4.836, 3.317, 2.47, Schindel, STROH));
+                w.lokal(V(-3.514, 0., -4.044), X, |w| unterstand(w, 4.836, 3.317, 2.47, Stroh, reet::REET));
                 trog(w, V(3.756, 0., 3.583));
+                platz::weide(w);
                 bau.platz("wolle", V(-3.74, 0., -1.778), 0.);
             }
         }
         Ochsenstall => {
-            unterstand(w, 4.976, 6.854, 3.093, Schindel, STROH);
+            unterstand(w, 4.976, 6.854, 3.093, Stroh, reet::REET);
             schalung(w, -Z * 3.281, -X, 4.637, 2.979);
             for r in [-1., 1.] {
                 schalung(w, X * (r * 2.347), -Z * r, 6.413, 1.592);
@@ -219,7 +220,7 @@ pub fn turm(w: &mut Werk, bau: &mut Bau, stein: bool) {
         w.kranz(0.153, Bruchstein, STEIN, X * 0., &[(2.26, -0.8), (2.26, 0.643), (1.964, 0.643), (1.854, 5.973), (0., 5.973)], 12);
         burg::bogen(w, Z * 2.011 + Y * 0.593, 0.612, 1.964, true);
         for i in 0..3 {
-            w.block(0.177, Bruchstein, STEIN, V(0., 0.098 * (i + 1) as f32, 2.88 - 0.265 * i as f32), V(1.776, 0.196 * (i + 1) as f32, 0.268));
+            w.block(0.177, Bruchstein, STEIN, V(0., 0.098 * (i + 1) as f32 - 0.4, 2.88 - 0.265 * i as f32), V(1.776, 0.196 * (i + 1) as f32 + 0.8, 0.268));
         }
     }
     for r in [-1., 1.] {

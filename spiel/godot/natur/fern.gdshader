@@ -8,7 +8,7 @@ void fragment() {
     if (UV.x>0.) {
         farbe=texture(blatt,UV);
     } else {
-        farbe=vec4(texture(borke,UV).rgb*vec3(1.62,2.1,2.75),1.);
+        farbe=vec4(texture(borke,UV).rgb*vec3(1.38,1.94,2.45),1.);
     }
     vec3 c=fruehling(COLOR.rgb*farbe.rgb,UV,bluete);
     float nadel=UV.x>.5 ? (.35+.65*smoothstep(.011,.13,c.g)) : 1.;

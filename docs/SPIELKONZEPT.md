@@ -35,6 +35,18 @@ Diese Regel geht allen anderen vor.
 
 Mehr kommt in der ersten Stunde nicht. Wendelin hilft mit einem Satz und einem Fingerzeig ins Dorf. Wer sich auskennt, schickt ihn mit einem Klick weg.
 
+## Drei Täler
+
+Vor jedem neuen Dorf wählt man eines von drei Tälern. Eine Karte zeigt es von oben, vier Balken zeigen Korn, Holz, Erz und Fisch. „Andere Täler zeigen“ würfelt neue Karten derselben drei Arten. Das vorige Dorf bleibt unter „Laden“ erhalten.
+
+| Tal | Reichlich | Knapp | Spielt sich |
+|---|---|---|---|
+| Auental | Fisch, Wald | nichts ganz | ruhig, für den Anfang |
+| Weiherfeld | guter Boden, Platz | Holz, Erz nur hinter der Grenze | als Bauerndorf mit Handel |
+| Steingrund | Erz, Fels, Tannen | Ackerboden, Fisch | als Bergdorf, Korn kommt vom Markt |
+
+Der Boden entscheidet über die Ernte: Ein gewöhnlicher Acker trägt rund 28 Garben, auf schlechtem Grund etwa 20, in der Kornkammer eines Tals bis zu 40. Die Kornkammer liegt immer im Nachbarland.
+
 ## Wer was entscheidet
 
 - **Arbeit:** Eine freie Stelle besetzt das Dorf selbst, mit dem, der am nächsten wohnt und frei ist. Mit zwei Klicks setzt man jemanden um oder schließt einen Betrieb.

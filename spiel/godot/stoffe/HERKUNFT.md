@@ -26,3 +26,6 @@ Alle Bilder sind eigene Entwürfe unter MIT. [Das Skript](../../zimmerei/stoffe.
 - [erde.png](erde.png) – Erde, Farbe in sRGB. Eigene prozedurale Zeichnung mit `stoffe.py`.
 - [erde_n.png](erde_n.png) – Erde, Normalen aus dem Höhenfeld, OpenGL +Y. Eigene prozedurale Zeichnung mit `stoffe.py`.
 - [erde_r.png](erde_r.png) – Erde, Rauheit in Graustufen. Eigene prozedurale Zeichnung mit `stoffe.py`.
+- [stroh.png](stroh.png) – Stroh, Farbe in sRGB. Eigene prozedurale Zeichnung mit `stoffe.py`.
+- [stroh_n.png](stroh_n.png) – Stroh, Normalen aus dem Höhenfeld, OpenGL +Y. Eigene prozedurale Zeichnung mit `stoffe.py`.
+- [stroh_r.png](stroh_r.png) – Stroh, Rauheit in Graustufen. Eigene prozedurale Zeichnung mit `stoffe.py`.

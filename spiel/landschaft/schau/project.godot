@@ -19,3 +19,9 @@ lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
 textures/vram_compression/import_s3tc_bptc=true
 textures/vram_compression/import_etc2_astc=true
 limits/cluster_builder/max_clustered_elements=512
+
+[shader_globals]
+blickweite={
+"type": "float",
+"value": 0.0
+}

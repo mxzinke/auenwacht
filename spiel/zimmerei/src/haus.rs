@@ -22,11 +22,13 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
             1 => (Schindel, V(0.209, 0.251, 0.279), V(2.53, 1.377, 0.547)),
             2 => (Ziegel, V(0.336, 0.103, 0.057), V(1.562, 2.032, 2.016)),
             3 => (Ziegel, V(0.214, 0.054, 0.034), KALK),
-            4 => (Schindel, V(0.112, 0.217, 0.361), V(2.386, 1.726, 1.183)),
+            4 => (Schindel, SCHIEFER * 0.91, V(2.386, 1.726, 1.183)),
             5 => (Schindel, V(0.382, 0.285, 0.162), V(2.414, 1.297, 0.793)),
             6 => (Ziegel, V(0.258, 0.071, 0.045), V(2.699, 2.348, 1.873)),
             _ => (Ziegel, V(0.367, 0.123, 0.068), V(1.384, 1.962, 1.358)),
         }
+    } else if art == Uferhaus {
+        (Stroh, reet::REET * 0.84, KALK)
     } else if art == Gaestekammer {
         (Schindel, SCHIEFER, KALK)
     } else {
@@ -180,7 +182,7 @@ pub fn vordach(w: &mut Werk, x: f32, z: f32, geweih: bool) {
     if w.nah {
         dach::deckung(w, a + oben * 2.34, fall, X * 1.24, Schindel, GRAUHOLZ);
     } else {
-        w.kasten(0.844, Schindel, HOLZ, a + fall * 0.5 + oben * 2.34, X * 1.24, oben * 0.47, fall * 0.5);
+        w.kasten(0.844, Schindel, GRAUHOLZ, a + fall * 0.5 + oben * 2.34, X * 1.24, oben * 0.47, fall * 0.5);
     }
     let p = V(x, 2.77, z + 1.768);
     w.block(0.855, Balken, EICHE, p - Z * 0.147, V(2.48, 0.243, 0.158));

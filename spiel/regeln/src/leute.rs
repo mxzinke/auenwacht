@@ -378,7 +378,14 @@ impl Welt {
                     return true;
                 }
                 let deckel = b.dach.as_ref().filter(|d| b.fortschritt < d.von).map_or(1., |d| d.von).min(b.deckel());
-                b.fortschritt = (b.fortschritt + dt / b.art.plan().muehe.max(1.)).min(deckel);
+                let alt = b.fortschritt;
+                b.fortschritt = (alt + dt / b.art.plan().muehe.max(1.)).min(deckel);
+                // The square is dug level in a few goes, before the first stone lies.
+                if b.art == Marktplatz && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt * 40.) as u32 {
+                    let teil = if b.fortschritt >= 0.125 { 1. } else { 0.35 };
+                    self.ebne(id, teil);
+                }
+                let Some(b) = self.bau_mut(id) else { return true };
                 b.ruhe = 0.;
                 let weg = b.verbauen();
                 let voll = b.fortschritt >= deckel;

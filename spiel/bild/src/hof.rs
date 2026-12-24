@@ -227,7 +227,7 @@ impl Hoefe {
                 sicht(&mk, 0., 110.);
                 k.add_child(&mk);
                 self.wurzel.add_child(&k);
-                let start = ochse.map_or(([m.ort[0] - 2.3 * m.blick.sin(), m.ort[1] - 2.3 * m.blick.cos()], m.blick), |(o, b)| ([o[0] - 3.4 * b.sin(), o[1] - 3.4 * b.cos()], b));
+                let start = ochse.map_or(([m.ort[0] - 2.3 * m.blick.sin(), m.ort[1] - 2.3 * m.blick.cos()], m.blick), |(o, b)| ([o[0] - 2.3 * b.sin(), o[1] - 2.3 * b.cos()], b));
                 self.karren.insert(m.id, Karren { knoten: k, ladung: mm, raeder, geladen: None, ort: start.0, blick: start.1, zier: art });
             }
             let k = self.karren.get_mut(&m.id).unwrap();
@@ -241,11 +241,11 @@ impl Hoefe {
                     let l = d[0].hypot(d[1]).max(0.01);
                     let w = d[0].atan2(d[1]);
                     k.blick = w;
-                    k.ort = [joch[0] - d[0] / l * 2.37, joch[1] - d[1] / l * 2.37];
+                    k.ort = [joch[0] - d[0] / l * 1.474, joch[1] - d[1] / l * 1.474];
                     let (s, c) = k.blick.sin_cos();
-                    let (v, h) = (grund([k.ort[0] + 1.2 * s, k.ort[1] + 1.2 * c]), grund([k.ort[0] - 2. * s, k.ort[1] - 2. * c]));
-                    let mut t = lage(k.ort, (v + h) / 2., k.blick);
-                    t.basis = t.basis * Basis::from_axis_angle(Vector3::RIGHT, -((v - h) / 3.2).atan());
+                    let (v, h) = (grund([k.ort[0] - 0.27 * s, k.ort[1] - 0.27 * c]), grund([k.ort[0] - 1.44 * s, k.ort[1] - 1.44 * c]));
+                    let mut t = lage(k.ort, v + (v - h) * 0.23, k.blick);
+                    t.basis = t.basis * Basis::from_axis_angle(Vector3::RIGHT, -((v - h) / 1.17).atan());
                     t
                 }
                 _ => {
@@ -253,13 +253,13 @@ impl Hoefe {
                     let b = leute.blick(m.id).unwrap_or(m.blick);
                     // The grips are at the hands, the load in front.
                     let (s, c) = b.sin_cos();
-                    k.ort = [p.x + 1.9 * s, p.z + 1.9 * c];
+                    k.ort = [p.x + 1.229 * s, p.z + 1.229 * c];
                     k.blick = b;
                     let (v, h) = (grund([k.ort[0] + 0.72 * s, k.ort[1] + 0.72 * c]), p.y);
                     let mut t = lage(k.ort, 0., b + std::f32::consts::PI);
                     // Standing, it rests on its legs; rolling, the grips are lifted.
                     let hebt = if m.tempo > 0.05 { 0.07 } else { 0.02 };
-                    let hang = ((v - h) / 2.6).atan();
+                    let hang = ((v - h) / 1.95).atan();
                     t.basis = t.basis * Basis::from_axis_angle(Vector3::RIGHT, hang - hebt);
                     t.origin.y = v - (t.basis * Vector3::new(0., 0., -0.725)).y;
                     t

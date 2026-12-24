@@ -72,7 +72,7 @@ impl Welt {
                     return;
                 }
                 let id = self.naechste;
-                self.banden.push(Bande { id, start: v.start, koepfe: 1, lager: None, flieht: false, dieb: true });
+                self.banden.push(Bande { id, start: v.start, koepfe: 1, lager: None, flieht: false, dieb: true, gehoert: false });
                 let name = LANGFINGER[self.zufall.unter(LANGFINGER.len())];
                 let gesicht = 100 + self.zufall.unter(16) as u8;
                 self.mensch(name, Wer::Mann, 0, Rolle::Raeuber(id), v.start, gesicht);
@@ -141,13 +141,21 @@ impl Welt {
     }
     /// Guards see him in the light of their lantern.
     pub(crate) fn diebe_sehen(&mut self) {
+        if !self.banden.iter().any(|b| b.dieb && !b.flieht) {
+            return;
+        }
+        // The dogs hear him while he still has empty hands.
+        let nah = self.leute.iter().find(|m| self.ist_dieb(m) && self.bauten.iter().any(|b| !b.art.reihe() && abstand(b.ort, m.ort) < 24.)).map(|m| (m.rolle, m.ort));
+        if let Some((Rolle::Raeuber(id), ort)) = nah
+            && let Some(b) = self.banden.iter_mut().find(|b| b.id == id && !b.gehoert)
+        {
+            b.gehoert = true;
+            self.melde(Was::Schleicher, ort);
+        }
         let gesehen = |m: &&Mensch| {
             let nah = |x: &Mensch| x.drin.is_none() && self.ist_wache(x) && abstand(x.ort, m.ort) < LATERNE && self.sicht(x.ort, m.ort);
             self.ist_dieb(m) && self.dorf().any(nah)
         };
-        if !self.banden.iter().any(|b| b.dieb && !b.flieht) {
-            return;
-        }
         let ids: Vec<u32> = self.leute.iter().filter(gesehen).map(|m| m.id).collect();
         for id in ids {
             self.haltet_den_dieb(id);

@@ -51,6 +51,7 @@ impl Rat {
                 Anliegen::Tuch => w.bestand(Tuch) > 0,
                 Anliegen::Werkzeug => w.bestand(Werkzeug) > 0,
                 Anliegen::Wache => w.bauten.iter().any(|b| b.art == Wachturm),
+                Anliegen::Weg | Anliegen::Fest => false,
             };
             return Some(if ja { Befehl::Versprich(b.id) } else { Befehl::Ablehnen(b.id) });
         }

@@ -91,7 +91,15 @@ fn alles_ist_baubar() {
                         let mut k = (0..4000).map(|k| (k as f32 * 2.399, 10. + (k as f32).sqrt() * 0.45)).map(|(v, l)| ([a[0] + l * v.sin(), a[1] + l * v.cos()], v));
                         k.find(|&(o, d)| w.pruefe(haupt, o, d).is_ok())?
                     } else {
-                        suche(&w, haupt, 20.)?
+                        // Not every ground leaves room beside the house.
+                        return (2..9).find_map(|k| {
+                            let (o, d) = suche(&w, haupt, k as f32 * 10.)?;
+                            let mut v = w.clone();
+                            v.stelle_hin(haupt, o, d);
+                            let platz = v.anbauplaetze(art).first().copied()?;
+                            w = v;
+                            Some(platz)
+                        });
                     };
                     w.stelle_hin(haupt, o, d);
                     w.anbauplaetze(art).first().copied()

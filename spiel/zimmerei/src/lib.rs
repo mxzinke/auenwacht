@@ -9,9 +9,12 @@ mod fest;
 mod gewerbe;
 mod haus;
 mod hof;
+mod innenhof;
 mod lager;
 mod land;
 mod markt;
+mod platz;
+mod reet;
 mod wehr;
 mod werk;
 mod zier;
@@ -30,6 +33,7 @@ pub enum Stoff {
     Bruchstein,
     Ziegel,
     Schindel,
+    Stroh,
     Glas,
     Eisen,
     Tuch,
@@ -185,7 +189,10 @@ pub fn baue(art: Art, saat: u64) -> Bau {
         Burg => (26., 26.),
     };
     modell([b, t], zufall, |w, bau| {
-        if !matches!(art, Burg | Fischer | Marktplatz | Acker | Weide | Tor | Keller | Stollen) {
+        if matches!(art, Muehle | Steinbruch | Saege | Holzfaeller | Schmiede | Wachturm | Vorposten | Braukeller | Salzerei | Karrenschuppen | Backstube | Ochsenstall | Foerster)
+        {
+            platz::sockel(w, art, b, t);
+        } else if !matches!(art, Burg | Fischer | Marktplatz | Acker | Weide | Tor | Keller | Stollen) {
             w.block(0.02, Erde, BODEN, V(0., -0.395, 0.), V(b - 0.06, 0.81, t - 0.06));
         }
         match art {
@@ -279,7 +286,7 @@ mod tests {
                                 let f = n.folge[j];
                                 assert!(f > 0. && f <= 1.);
                                 assert_eq!(f, n.folge[e[0] as usize]);
-                                if matches!(n.stoff, Ziegel | Schindel) {
+                                if matches!(n.stoff, Ziegel | Schindel | Stroh) {
                                     assert!(f >= 0.72);
                                 }
                                 ende = ende.max(f);
@@ -318,7 +325,7 @@ mod tests {
         for art in Art::ALLE {
             let bau = baue(art, 42);
             for lod in [&bau.nah, &bau.fern] {
-                let deckung = lod.iter().filter(|n| matches!(n.stoff, Ziegel | Schindel)).flat_map(|n| n.folge.iter().copied()).reduce(f32::min);
+                let deckung = lod.iter().filter(|n| matches!(n.stoff, Ziegel | Schindel | Stroh)).flat_map(|n| n.folge.iter().copied()).reduce(f32::min);
                 if deckung.is_none() {
                     assert!(matches!(art, Fischer | Marktplatz | Acker | Steinbruch | Stollen | Keller | Mauer));
                     continue;
@@ -428,6 +435,15 @@ mod tests {
                 let b = burg_stufe(stufe, saat);
                 assert_eq!((b.mass, b.tuer, &b.plaetze), (alt.mass, alt.tuer, &alt.plaetze));
                 assert!(b.hoehe > vorher);
+                for name in ["bretter", "stein", "brennholz", "stamm"] {
+                    let stellen: Vec<_> = b.plaetze.iter().filter(|p| p.name == name).collect();
+                    assert_eq!(stellen.len(), 2);
+                    for p in stellen {
+                        let [x, _, z] = p.ort;
+                        let breit = if matches!(name, "stamm" | "bretter") { 1.56 } else { 0.58 };
+                        assert!(x.abs() - breit > 1.45 && (x.abs() + breit).hypot(z + 0.52) < 11.88);
+                    }
+                }
                 vorher = b.hoehe;
                 let zahl = |netze: &[Netz]| netze.iter().map(|n| n.index.len() / 3).sum::<usize>();
                 assert!(zahl(&b.nah) <= 60000 && 5 * zahl(&b.fern) <= zahl(&b.nah));
@@ -453,9 +469,47 @@ mod tests {
     }
 
     #[test]
+    fn wagen_mit_deichsel_und_raedern() {
+        for art in [Zier::Handkarren, Zier::Ochsenkarren, Zier::Haendlerwagen] {
+            let bau = ziere(art, 42);
+            let rand = |achse: V| {
+                let statisch = bau.nah.iter().flat_map(|n| &n.ort).map(|&p| punkt(p).punkt(achse));
+                let rollend = bau.dreht.iter().flat_map(|d| {
+                    d.netz.iter().flat_map(|n| &n.ort).map(move |&p| {
+                        let v = punkt(p);
+                        // Include the tyre even when a spoke is horizontal.
+                        punkt(d.ort).punkt(achse) + v.0 * achse.0 + achse.2.abs() * v.1.hypot(v.2)
+                    })
+                });
+                statisch.chain(rollend).fold(f32::MIN, f32::max)
+            };
+            let (b, t) = (rand(X) + rand(-X), rand(Z) + rand(-Z));
+            println!("{art:?} {b:.4} × {t:.4} m");
+            assert!(t <= bau.mass[1] && b <= bau.mass[0] && t >= 1.8, "{art:?} {b} {t}");
+            if art == Zier::Handkarren {
+                assert!(t <= 2.2);
+            } else {
+                assert!(t <= 3.5);
+            }
+        }
+    }
+
+    #[test]
     fn marktaufbau() {
         let platz = baue(Marktplatz, 42);
         assert_eq!(platz.plaetze.iter().filter(|p| p.name == "stand").count(), 6);
+        for p in &platz.plaetze {
+            let z = kreis(p.blick);
+            let x = Y.kreuz(z);
+            for &q in platz.nah.iter().flat_map(|n| &n.ort).filter(|q| q[1] > 0.36) {
+                let v = punkt(q) - punkt(p.ort);
+                let seite = v.punkt(x).abs();
+                let tief = v.punkt(z);
+                assert!(seite > 1.2 || tief.abs() > 0.9, "stand {q:?}");
+                // The stage centre is 6.8 m from the well, the front has steps.
+                assert!(seite > 2.34 || !(-2.87..=1.44).contains(&tief), "buehne {q:?}");
+            }
+        }
         for i in 0..6 {
             let b = stand(i, 42);
             assert_eq!(b.mass, [2.4, 1.8]);

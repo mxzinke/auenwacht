@@ -1,15 +1,26 @@
 use crate::{
     Belag, Flaeche,
     boden::Boden,
-    form::{karte, krone, radial},
+    form::{ast, karte, krone, radial},
     netz::Netz,
     stoff,
     wald::{ort, satz},
 };
-use godot::{classes::ArrayMesh, prelude::*};
+use godot::{
+    classes::{ArrayMesh, MultiMesh},
+    prelude::*,
+};
 use regeln::{Land, Welt, Zufall, land::rauschen};
 
+struct Gruppe {
+    kacheln: u64,
+    mitte: Vector3,
+    anzeigen: Gd<MultiMesh>,
+    daten: PackedFloat32Array,
+}
 pub struct Kraut {
+    gruppen: Vec<Gruppe>,
+    feldbeginn: usize,
     feld: Gd<Node3D>,
     buendel: Vec<Gd<ArrayMesh>>,
 }
@@ -34,19 +45,38 @@ fn form(art: usize) -> Netz {
             }
         }
         1 => {
-            let mut z = Zufall(457281);
-            let e = 9;
-            for (j, (h, r)) in [(-0.41, 0.87), (0.14, 1.), (0.57, 0.81), (0.81, 0.39), (0.9, 0.01)].into_iter().enumerate() {
-                for i in 0..=e {
-                    let d = radial(i as f32 * std::f32::consts::TAU / e as f32);
-                    let p = d * r * z.zwischen(0.83, 1.14) + y * (h + z.zwischen(-0.09, 0.09));
-                    let nor = (d * r + y * (h - 0.09) * 1.8).normalized();
-                    let k = n.punkt(p, nor, hell, Vector2::new(-1., 0.));
-                    if j > 0 && i > 0 {
-                        n.viereck(k - e - 2, k - e - 1, k, k - 1);
+            // Unequal shoulders and broad planar facets, with narrow bevels.
+            let umriss = [(-0.88, -0.53), (-0.30, -0.94), (0.52, -0.80), (1., -0.31), (0.89, 0.43), (0.39, 0.84), (-0.65, 0.74), (-1.04, 0.29)];
+            let ring = |i: usize, h: f32, r: f32| {
+                let (u, v) = umriss[i % umriss.len()];
+                Vector3::new(u * r + h * 0.17, h + r * (u * 0.18 - v * 0.094), v * r)
+            };
+            for i in 0..umriss.len() {
+                let mut a = ring(i, -0.56, 0.84);
+                let mut b = ring(i + 1, -0.56, 0.84);
+                for (h, r) in [(0.075, 1.), (0.58, 0.82), (0.76, 0.56), (0.82, 0.)] {
+                    let c = ring(i + 1, h, r);
+                    let d = ring(i, h, r);
+                    let normal = (d - a).cross(b - a).normalized();
+                    let mut k = 0;
+                    for p in [a, b, c, d] {
+                        let e = (p - y * 0.2).normalized();
+                        let ton = (0.73 + p.y * 0.29).clamp(0.36, 1.);
+                        k = n.punkt(p, normal.lerp(e, 0.48).normalized(), Color::from_rgb(ton, ton, ton), Vector2::ZERO);
                     }
+                    n.dreieck(k - 3, k - 2, k - 1);
+                    if r > 0. {
+                        n.dreieck(k - 3, k - 1, k);
+                    }
+                    (a, b) = (d, c);
                 }
             }
+        }
+        11 => {
+            let braun = Color::from_rgb(0.13, 0.085, 0.048);
+            ast(&mut n, x * (-1.56) + y * 0.14, x * 1.28 + y * 0.09, 0.184, 0.126, 7, braun);
+            ast(&mut n, y * 0.13, x * (-0.19) + y * 0.44 + z * 0.19, 0.082, 0.034, 5, braun);
+            ast(&mut n, x * 0.81 + y * 0.11, x * 1.05 + y * 0.20 - z * 0.37, 0.053, 0.018, 5, braun);
         }
         2 => {
             // Four tapered, arching blades with an independent curl.
@@ -96,7 +126,7 @@ fn form(art: usize) -> Netz {
     n
 }
 
-fn pflanze(eltern: &mut Gd<Node3D>, netz: &Gd<ArrayMesh>, mitte: Vector3, orte: &[Transform3D], bis: f32) {
+fn pflanze(gruppen: &mut Vec<Gruppe>, eltern: &mut Gd<Node3D>, netz: &Gd<ArrayMesh>, mitte: Vector3, orte: &[Transform3D], bis: f32) {
     if orte.is_empty() {
         return;
     }
@@ -108,7 +138,10 @@ fn pflanze(eltern: &mut Gd<Node3D>, netz: &Gd<ArrayMesh>, mitte: Vector3, orte: 
             daten.push((o.origin - mitte).to_array()[j]);
         }
     }
-    m.set_buffer(&PackedFloat32Array::from(daten.as_slice()));
+    let daten = PackedFloat32Array::from(daten.as_slice());
+    m.set_buffer(&daten);
+    let kacheln = orte.iter().fold(0, |bits, t| bits | crate::boden::Aenderung::kachel([t.origin.x, t.origin.z]));
+    gruppen.push(Gruppe { kacheln, mitte, anzeigen: m, daten });
 }
 
 fn halm(ort: Vector3, a: f32, k: f32, h: f32) -> Transform3D {
@@ -118,20 +151,34 @@ fn halm(ort: Vector3, a: f32, k: f32, h: f32) -> Transform3D {
 impl Kraut {
     pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt, boden: &mut Boden) -> Self {
         let land = &welt.land;
-        let mut m = stoff("kraut", &["blatt", "windbild", "kies"]);
+        let mut m = stoff("kraut", &["blatt"]);
         boden.binde(&mut m);
+        let mut fels = stoff("fels", &["windbild", "kies"]);
+        boden.binde(&mut fels);
         let mut gras = stoff("halm", &["wiese", "windbild"]);
         boden.binde(&mut gras);
-        let buendel: Vec<_> = (0..=10).map(|a| form(a).fertig(if a == 2 { &gras } else { &m })).collect();
+        let mut holz = stoff("bruchholz", &["borke"]);
+        boden.binde(&mut holz);
+        let buendel: Vec<_> = (0..=11)
+            .map(|a| {
+                form(a).fertig(match a {
+                    1 => &fels,
+                    2 => &gras,
+                    11 => &holz,
+                    _ => &m,
+                })
+            })
+            .collect();
         let feld = Node3D::new_alloc();
         eltern.add_child(&feld);
+        let mut gruppen = vec![];
         let mut z = Zufall(0x82e713fee14177);
         for i in -8..8 {
             for j in -8..8 {
                 let x = i as f32 * 16.;
                 let v = j as f32 * 16.;
                 let mitte = ort(land, [x + 8., v + 8.]);
-                let mut orte: [Vec<Transform3D>; 10] = Default::default();
+                let mut orte: [Vec<Transform3D>; 12] = Default::default();
                 for _ in 0..490 {
                     let u = x + z.zahl() * 16.;
                     let w = v + z.zahl() * 16.;
@@ -140,6 +187,7 @@ impl Kraut {
                     let y = pos.y;
                     let insel = rauschen(u * 0.28, w * 0.28, 417);
                     let wurf = z.zahl();
+                    let wald = boden.wald(p);
                     let (art, k) = if y < -0.22 {
                         if y < -1.17 || insel < 0.56 || wurf > 0.49 {
                             continue;
@@ -147,13 +195,25 @@ impl Kraut {
                         pos.y = 0.;
                         (7, z.zwischen(0.26, 0.57))
                     } else if land.ist_fels(p) || y < 0.55 {
-                        if y < 0.31 && insel > 0.33 && wurf < 0.67 {
+                        if y < 0.31 && insel > if land.tal == 0 { 0.25 } else { 0.42 } && wurf < 0.73 {
                             (6, z.zwischen(0.72, 1.55))
-                        } else if wurf < 0.38 {
-                            (1, z.zwischen(0.11, if y > 0.53 { 1.95 } else { 0.78 }))
+                        } else if wurf < 0.26 {
+                            (1, if y > 0.53 && wurf < 0.112 { z.zwischen(0.84, 2.38) } else { z.zwischen(0.11, 0.53) })
+                        } else if y > 0.21 && wurf < 0.55 {
+                            (if wurf < 0.31 { 4 } else { 2 }, z.zwischen(0.45, 1.14))
                         } else {
                             continue;
                         }
+                    } else if land.tal == 2 && boden.rinne(p) {
+                        if wurf < 0.44 { (1, z.zwischen(0.081, 0.27)) } else { continue }
+                    } else if wald && wurf < 0.003 && land.steil(p) < 0.19 {
+                        (11, z.zwischen(0.62, 1.31))
+                    } else if wald && wurf < 0.11 {
+                        (4, z.zwischen(0.66, 1.68))
+                    } else if land.tal == 2 && y > 4. && wurf < 0.06 && insel > 0.37 {
+                        (1, z.zwischen(0.10, 0.67))
+                    } else if land.tal == 1 && insel > 0.53 && wurf < 0.36 {
+                        (if insel > 0.64 { 3 } else { 9 }, z.zwischen(0.54, 1.28))
                     } else if wurf < 0.0038 && insel > 0.67 {
                         (0, z.zwischen(0.69, 1.38))
                     } else if wurf < 0.009 && insel > 0.67 {
@@ -167,6 +227,16 @@ impl Kraut {
                     } else {
                         continue;
                     };
+                    if art == 1 && k > 1.0 {
+                        for i in 0..4 {
+                            let q = pos + radial(z.zahl() * 6.28) * k * z.zwischen(0.84, 1.34);
+                            let q = ort(land, [q.x, q.z]);
+                            let r = z.zwischen(0.12, 0.40);
+                            if q.y > 0.21 {
+                                orte[if i < 2 { 1 } else { 2 }].push(halm(q, z.zahl() * 6.28, r, r * 1.53));
+                            }
+                        }
+                    }
                     if art == 0 {
                         let q = pos + radial(z.zahl() * std::f32::consts::TAU) * k * 1.1;
                         let p = ort(land, [q.x, q.z]);
@@ -179,11 +249,35 @@ impl Kraut {
                         3 | 4 | 6 | 9 => boden.abdunkeln(pos, k * 0.28, 0.27),
                         _ => (),
                     }
-                    orte[art].push(halm(pos, z.zahl() * std::f32::consts::TAU, k, k * z.zwischen(0.63, 1.29)));
+                    let h = if art == 1 && land.tal == 2 && y > 5. && k > 0.9 { z.zwischen(1.06, 1.94) } else { z.zwischen(0.58, 1.24) };
+                    let mut t = halm(pos, z.zahl() * std::f32::consts::TAU, k, k * h);
+                    if art == 1 {
+                        t.basis = t.basis * Basis::from_scale(Vector3::new(0.82 + 0.55 * insel, 1., 1.21 - 0.60 * insel));
+                    }
+                    orte[art].push(t);
+                }
+                // Broken field boundaries follow the contours between the ponds.
+                if land.tal == 1 {
+                    for l in 0..19 {
+                        let u = x + l as f32 * (16. / 19.);
+                        let w = v + 8. + (u * 0.093 + v).sin() * 2.2 + v.sin() * 2.35 + z.zwischen(-0.33, 0.33);
+                        let q = ort(land, [u, w]);
+                        if q.y < 0.8 || q.y > 4.7 || land.ist_fels([u, w]) || rauschen(u * 0.083, v, 336) < 0.54 {
+                            continue;
+                        }
+                        let k = z.zwischen(0.72, 1.36);
+                        orte[0].push(halm(q, z.zahl() * 6.28, k, k * 1.29));
+                        boden.abdunkeln(q, k, 0.57);
+                        for _ in 0..3 {
+                            let p = ort(land, [u + z.zahl(), w + z.zwischen(-1.1, 1.1)]);
+                            orte[9].push(halm(p, z.zahl() * 6.28, k, k));
+                        }
+                    }
                 }
                 for (a, liste) in orte.iter().enumerate() {
-                    let bis = [73., 100., 25., 59., 37., 0., 77., 60., 0., 58.][a];
-                    pflanze(eltern, &buendel[a], mitte, liste, bis);
+                    let hecke = if land.tal == 1 { 126. } else { 73. };
+                    let bis = [hecke, 100., 25., 59., 37., 0., 77., 60., 0., 58., 0., 48.][a];
+                    pflanze(&mut gruppen, eltern, &buendel[a], mitte, liste, bis);
                 }
             }
         }
@@ -201,12 +295,35 @@ impl Kraut {
                     brocken.push(halm(pos, a, k, k * z.zwischen(0.65, 1.43)));
                 }
             }
-            pflanze(eltern, &buendel[1], mitte, &brocken, 105.);
+            pflanze(&mut gruppen, eltern, &buendel[1], mitte, &brocken, 105.);
         }
         boden.flaechen(&[], &[]);
-        Self { feld, buendel }
+        Self { feld, buendel, feldbeginn: gruppen.len(), gruppen }
+    }
+    pub fn ebnen(&mut self, land: &Land, a: &crate::boden::Aenderung) {
+        for g in &mut self.gruppen {
+            if a.kacheln & g.kacheln == 0 {
+                continue;
+            }
+            let mut neu = false;
+            for t in g.daten.as_mut_slice().chunks_exact_mut(12) {
+                let p = [g.mitte.x + t[3], g.mitte.z + t[11]];
+                if a.hier(p) {
+                    let h = land.y(p);
+                    if h < 0. && (g.mitte.y + t[7]).abs() < 0.0001 {
+                        continue;
+                    }
+                    t[7] = h - g.mitte.y;
+                    neu = true;
+                }
+            }
+            if neu {
+                g.anzeigen.set_buffer(&g.daten);
+            }
+        }
     }
     pub fn felder(&mut self, land: &Land, liste: &[Flaeche]) {
+        self.gruppen.truncate(self.feldbeginn);
         for mut k in self.feld.get_children().iter_shared() {
             k.queue_free();
         }
@@ -232,7 +349,7 @@ impl Kraut {
                     }
                 }
                 for (j, a) in [2, 3, 9].into_iter().enumerate() {
-                    pflanze(&mut self.feld, &self.buendel[a], ort(land, f.ort), &rand[j], 46.);
+                    pflanze(&mut self.gruppen, &mut self.feld, &self.buendel[a], ort(land, f.ort), &rand[j], 46.);
                 }
             }
             let (art, wuchs, schritt) = match f.art {
@@ -247,6 +364,16 @@ impl Kraut {
             let mut orte = vec![];
             let mut z = Zufall(0xfeba30143172);
             let [x, v] = f.mass.map(|m| m * 0.5 - 0.25);
+            if matches!(f.art, Belag::Weide) {
+                for _ in 0..(x * v * 5.) as usize {
+                    let (a, b) = (z.zwischen(-x, x), z.zwischen(-v, v));
+                    let p = ort(land, [f.ort[0] + a * c + b * s, f.ort[1] + b * c - a * s]);
+                    let k = z.zwischen(0.45, 0.98);
+                    orte.push(halm(p, z.zahl() * 6.28, k, k));
+                }
+                pflanze(&mut self.gruppen, &mut self.feld, &self.buendel[art], ort(land, f.ort), &orte, 114.);
+                continue;
+            }
             let reihen = (x / 0.65).floor() as i32;
             for i in -reihen..=reihen {
                 let mut b = -v;
@@ -258,7 +385,7 @@ impl Kraut {
                     b += schritt;
                 }
             }
-            pflanze(&mut self.feld, &self.buendel[art], ort(land, f.ort), &orte, 114.);
+            pflanze(&mut self.gruppen, &mut self.feld, &self.buendel[art], ort(land, f.ort), &orte, 114.);
         }
     }
 }

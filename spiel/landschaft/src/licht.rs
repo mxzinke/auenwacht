@@ -90,13 +90,13 @@ impl Licht {
         licht.set_param(Param::SHADOW_SPLIT_1_OFFSET, 0.39);
         eltern.add_child(&licht);
         let mut s = Self { zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, niederschlag: 0., wetter: Wetter::default(), licht, luft };
-        s.zeige(welt);
+        s.zeige(welt, 0.);
         s
     }
     pub fn gluehen(&mut self, an: bool) {
         RenderingServer::singleton().global_shader_parameter_set("gluehen", &f32::from(an).to_variant());
     }
-    pub fn zeige(&mut self, welt: &Welt) {
+    pub fn zeige(&mut self, welt: &Welt, hoehe: f32) {
         if self.zeit == Some(welt.zeit) {
             return;
         }
@@ -166,8 +166,10 @@ impl Licht {
         luft.set_fog_light_color(farbe(blau));
         luft.set_fog_sun_scatter(0.13 * tag);
         let dunst = morgen * stufe(-0.65, 0.05, rand) * stufe(2.85, 0., rand);
-        luft.set_fog_depth_begin(66. - 56. * w.nebel - 19. * dunst);
-        luft.set_fog_depth_end(185. - 90. * w.nebel - 34. * dunst);
+        // Mist lies in the valley: whoever looks from above sees through it.
+        let drueber = hoehe.clamp(0., 90.) * (w.nebel * 1.5 + dunst * 0.5);
+        luft.set_fog_depth_begin(66. - 56. * w.nebel - 19. * dunst + drueber * 0.8);
+        luft.set_fog_depth_end(185. - 90. * w.nebel - 34. * dunst + drueber * 1.7);
         luft.set_fog_depth_curve(1.53 - w.nebel * 0.52);
         luft.set_fog_density(0.88);
     }
