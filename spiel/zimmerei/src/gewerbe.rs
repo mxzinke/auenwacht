@@ -343,8 +343,11 @@ fn schmiede(w: &mut Werk, bau: &mut Bau) {
     dorf::kopf(w, esse, 1.36);
     bau.rauch.push((esse + Y * 0.62).ort());
     w.block(0.955, Erde, METALL, p + Y * 0.936, V(1.848, 0.166, 1.124));
-    for j in -2..=2 {
-        w.kranz(0.978, Erde, if j % 2 == 0 { V(2.98, 1.1, 0.07) } else { V(2.98, 0.49, 0.03) }, p + V(j as f32 * 0.284, 1., 0.62), &[(0.185, 0.), (0.091, 0.157), (0., if j % 2 == 0 { 0.472 } else { 0.297 })], 5);
+    // A bed of embers, brightest where the bellows blow.
+    for j in 0..if w.nah { 15 } else { 5 } {
+        let d = kreis(j as f32 * 2.4) * (0.03 + 0.035 * j as f32);
+        let glut = if j % 3 == 0 { V(2.98, 1.05, 0.08) } else if j % 3 == 1 { V(2.7, 0.42, 0.03) } else { V(0.5, 0.09, 0.04) };
+        w.kranz(0.978, Erde, glut, p + V(d.0 * 1.45, 1.01, d.2 * 0.75 + 0.05), &[(0.12, 0.), (0.09, 0.08), (0., 0.12)], 5);
     }
     let q = V(0., 0., 0.2);
     w.rund(0.935, Balken, EICHE, q, q + Y * 0.233, 0.422);

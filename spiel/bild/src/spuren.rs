@@ -56,7 +56,7 @@ pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Tran
             let innen = x - x.signum() * 1.13;
             her(if um.jahreszeit == 3 { Spur::Schneeschippe } else { Spur::Besen }, aussen.clamp(-w + 0.35, w - 0.35), t, 0.);
             if nr % 3 == 1 {
-                her(Spur::Hausbank, innen, t + 0.36, 0.);
+                her(Spur::Hausbank, innen - x.signum() * 0.5, t + 0.36, 0.);
             }
             if froh {
                 match um.jahreszeit {
