@@ -895,7 +895,8 @@ impl Welt {
             neu = true;
         }
         if neu {
-            let alt = std::mem::take(&mut self.karte);
+            let mut alt = std::mem::take(&mut self.karte);
+            alt.beet = self.beete();
             self.karte = crate::weg::Karte::neu(&self.land, &self.waende(), alt);
         }
     }

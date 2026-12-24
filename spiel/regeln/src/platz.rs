@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 
 /// Passing the time, which can be done one step further just as well.
 fn weilt(t: &Tun) -> bool {
-    matches!(t, Tun::Tu(Stehen | Reden | Lachen | Zeigen | Winken | Rufen | Trinken | Essen | Staunen | Suchen | Trauern | Frieren | Verbeugen, _, Wirkung::Nichts | Wirkung::Mittag))
+    matches!(t, Tun::Tu(Stehen | Strecken | Reden | Lachen | Zeigen | Winken | Rufen | Trinken | Essen | Staunen | Suchen | Trauern | Frieren | Verbeugen, _, Wirkung::Nichts | Wirkung::Mittag))
 }
 fn nah(a: Ort, b: Ort, r: f32) -> bool {
     (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) < r * r
@@ -47,7 +47,7 @@ impl Welt {
                     let a = wer as f32 * 2.4 + std::f32::consts::TAU * i as f32 / n as f32;
                     [o[0] + 0.84 * r as f32 * a.sin(), o[1] + 0.84 * r as f32 * a.cos()]
                 })
-                .find(|&q| self.karte.frei(q) && frei(q))
+                .find(|&q| self.karte.gut(q) && frei(q))
         })
     }
     pub(crate) fn reserviere(&self, m: &Mensch, p: &mut VecDeque<Tun>) {
@@ -71,8 +71,8 @@ impl Welt {
             // Nobody plans to stand about inside a wall. Whoever has work there knows why.
             let steht = danach.is_none_or(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_)))
                 && p.get(i + 1).is_some_and(|t| matches!(t, Tun::Schau(_)) || weilt(t))
-                && !self.karte.frei(o);
-            let steht = steht || matches!(danach, Some(Tun::Tu(Spielen | Tanzen | Jubeln, _, Wirkung::Nichts))) && !self.karte.frei(o);
+                && !self.karte.gut(o);
+            let steht = steht || matches!(danach, Some(Tun::Tu(Spielen | Tanzen | Jubeln, _, Wirkung::Nichts))) && !self.karte.gut(o);
             if !steht && self.frei_fuer(m.id, o) {
                 continue;
             }

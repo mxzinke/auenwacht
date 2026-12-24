@@ -192,9 +192,11 @@ pub fn stoert(welt: &Welt, dach: impl Fn(Ort) -> f32, o: Ort, dreh: f32, weit: f
         let hoch = 1. + neig.sin() * l;
         let eigen = welt.bauten.iter().any(|h| h.drin(p, 0.4) && h.drin(o, 0.));
         let mauer = welt.bauten.iter().any(|h| h.art.reihe() && h.drin(p, 0.5) && hoch < 3.2);
-        if mauer || !eigen && dach(p) > welt.land.y(o) + hoch - 0.5 {
-            wert += 50.;
+        if mauer || dach(p) > welt.land.y(o) + hoch - 0.5 {
+            wert += if eigen && !mauer { 20. } else { 50. };
         }
+        // Under an awning one looks from the front or the back.
+        wert += welt.staende.iter().filter(|x| x.da && hoch < 3.4 && regeln::abstand(x.platz, p) < 1.7 && (l > 1.8 || regeln::abstand(x.platz, o) > 1.7)).count() as f32 * 12.;
         wert += welt.land.baeume.iter().filter(|x| x.gefaellt.is_none() && regeln::abstand(x.ort, p) < 1.5).count() as f32;
     }
     wert

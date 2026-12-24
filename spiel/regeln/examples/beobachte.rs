@@ -89,6 +89,9 @@ fn main() {
                 if let Some(b) = w.bauten.iter().find(|b| b.fertig() && !b.art.offen() && b.drin(m.ort, -0.15)) {
                     merke("in der Hauswand", format!("{} {}", was(m), b.art.name()), hier(m));
                 }
+                if !arbeitet && w.bauten.iter().any(|b| b.fertig() && b.im_garten(m.ort, -0.2)) {
+                    merke("im Beet", was(m), hier(m));
+                }
                 if w.land.baeume.iter().any(|b| b.gefaellt.is_none() && b.wuchs > 0.5 && abstand(b.ort, m.ort) < 0.4) {
                     merke("im Baum", was(m), hier(m));
                 }

@@ -950,7 +950,8 @@ impl Welt {
                         self.raeume_bau(self.bauten[i].id);
                     }
                 }
-                let alt = std::mem::take(&mut self.karte);
+                let mut alt = std::mem::take(&mut self.karte);
+                alt.beet = self.beete();
                 self.karte = Karte::neu(&self.land, &self.waende(), alt);
                 self.ring_pruefen();
             } else {
