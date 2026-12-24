@@ -289,7 +289,13 @@ pub fn sicht<T: Inherits<GeometryInstance3D>>(k: &Gd<T>, von: f32, bis: f32) {
     k.set_visibility_range_begin(von);
     k.set_visibility_range_end(bis);
 }
-
+/// Near and far picture share one middle: the distance counts from there, and otherwise neither shows for a moment.
+pub fn eine_mitte(v: &mut [Gd<MeshInstance3D>]) {
+    let netze: Vec<_> = v.iter().filter_map(|m| m.get_mesh()).filter(|n| n.get_surface_count() > 0).map(|n| n.get_aabb()).collect();
+    if let Some(um) = netze.into_iter().reduce(|a, b| a.merge(b)) {
+        v.iter_mut().for_each(|m| m.set_custom_aabb(um));
+    }
+}
 pub fn lampe(k: &mut Gd<Node3D>, p: Vector3, reichweite: f32, feuer: bool) -> Gd<OmniLight3D> {
     let mut o = OmniLight3D::new_alloc();
     o.set_color(Color::from_rgb(1., if feuer { 0.47 } else { 0.59 }, 0.19));
