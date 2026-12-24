@@ -3,6 +3,7 @@ use godot::classes::{Image, ImageTexture, MeshInstance3D, ShaderMaterial, geomet
 use godot::prelude::*;
 use regeln::{Land, N, Ware, Welt, land::rauschen};
 
+const KACHEL: usize = 32;
 const R: usize = 4;
 const B: usize = N * R;
 pub struct Boden {
@@ -31,23 +32,28 @@ impl Boden {
         s.binde(&mut erde);
         let mut see = stoff("wasser", &["windbild", "kies"]);
         see.set_shader_parameter("ufer", &s.ufer.to_variant());
-        for j in (0..N).step_by(16) {
-            for i in (0..N).step_by(16) {
+        for j in (0..N).step_by(KACHEL) {
+            for i in (0..N).step_by(KACHEL) {
                 let mut boden = Netz::default();
                 let mut wasser = Netz::default();
                 let mut ufer = false;
-                for z in j..=j + 16 {
-                    for x in i..=i + 16 {
+                for z in j..=j + KACHEL {
+                    for x in i..=i + KACHEL {
                         let (u, v) = (x as f32 - 128., z as f32 - 128.);
                         let h = land.hoehe[z * (N + 1) + x];
                         let n = Vector3::new(land.y([u - 1., v]) - land.y([u + 1., v]), 2., land.y([u, v - 1.]) - land.y([u, v + 1.])).normalized();
                         let uv = Vector2::new(u, v);
                         let a = boden.punkt(Vector3::new(u, h, v), n, Color::WHITE, uv);
                         wasser.punkt(Vector3::new(u, 0., v), Vector3::UP, Color::WHITE, Vector2::new(h, 0.));
-                        ufer |= h < 0.;
                         if x > i && z > j {
-                            boden.viereck(a - 18, a - 17, a, a - 1);
-                            wasser.viereck(a - 18, a - 17, a, a - 1);
+                            let oben = a - (KACHEL + 1) as i32;
+                            boden.viereck(oben - 1, oben, a, a - 1);
+                            // The water plane can only show where a corner meets it.
+                            let k = z * (N + 1) + x;
+                            if [k, k - 1, k - N - 1, k - N - 2].iter().any(|&i| land.hoehe[i] <= 0.) {
+                                wasser.viereck(oben - 1, oben, a, a - 1);
+                                ufer = true;
+                            }
                         }
                     }
                 }
