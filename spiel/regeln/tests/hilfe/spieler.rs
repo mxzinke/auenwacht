@@ -1,5 +1,6 @@
 //! A stand-in for the player, for tests and long runs.
 mod bitte;
+mod tuechtig;
 mod wehrbau;
 use regeln::*;
 
@@ -8,19 +9,24 @@ use regeln::*;
 pub struct Suche {
     /// 0 leaves the village open, 1 stops at the palisade.
     pub mauern: u8,
+    /// Builds where hands are free and food is short, looks for places further out and deals with the neighbours.
+    pub tuechtig: bool,
+    /// No more woodcutters than this by himself, and he listens to Wendelin's warning or does not.
+    pub hacker: Option<(usize, bool)>,
     stand: (Vec<(u32, bool)>, Vec<bool>),
     vergebens: [Vec<Art>; 4],
 }
 impl Default for Suche {
     fn default() -> Self {
-        Self { mauern: 2, stand: Default::default(), vergebens: Default::default() }
+        Self { mauern: 2, tuechtig: false, hacker: None, stand: Default::default(), vergebens: Default::default() }
     }
 }
 /// A player without much cleverness, to see whether the numbers hold.
 fn spiele(w: &mut Welt, suche: &mut Suche) {
     let offen = w.bauten.iter().filter(|b| !b.fertig() && b.art != Art::Weg && !b.art.wehr()).count();
     // Looks for a place once every half minute; that takes long.
-    if offen >= 2 || (w.zeit / 10.).round() as u64 % 3 != 0 {
+    let dringend = suche.hacker.is_some_and(|h| h.1) && w.vorsorge() == Some(not::Vorsorge::Huette);
+    if offen >= 2 && !dringend || (w.zeit / 10.).round() as u64 % 3 != 0 {
         return;
     }
     let zahl = |a: Art| w.bauten.iter().filter(|b| b.art == a).count();
@@ -28,29 +34,38 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
     use Art::*;
     let mut wunsch: Vec<Art> = vec![];
     let h = w.haushalte.len();
+    let essen: usize = w.bauten.iter().map(|b| b.lager.essen() as usize).sum();
+    let frei = w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
+    // Idle hands and thin stores: another boat, field, oven.
+    let mehr = (suche.tuechtig && leute > 40 && frei >= 6 && essen < h * 6) as usize;
+    let gross = |ab: usize| (suche.tuechtig && leute > ab) as usize;
+    let mut holz = 1 + (w.tag() > 1) as usize + (leute > 45) as usize + (leute > 90) as usize + gross(130);
+    if let Some((n, _)) = suche.hacker {
+        holz = if dringend { zahl(Holzfaeller) + 1 } else { holz.min(n) };
+    }
     for (art, soll) in [
         (Forsthuette, 1 + (leute > 70) as usize),
-        (Holzfaeller, 1 + (w.tag() > 1) as usize + (leute > 45) as usize + (leute > 90) as usize),
+        (Holzfaeller, holz),
         (Saege, 1 + (leute > 70) as usize),
-        (Uferhaus, 1 + (leute > 60) as usize),
-        (Fischer, 1 + (leute > 36) as usize + (leute > 80) as usize),
-        (Bauernhof, 1 + (leute > 60) as usize),
-        (Acker, (leute / 11).min(8)),
+        (Uferhaus, 1 + (leute > 60) as usize + gross(110)),
+        (Fischer, 1 + (leute > 36) as usize + (leute > 80) as usize + mehr + gross(120)),
+        (Bauernhof, 1 + (leute > 60) as usize + gross(90) + gross(130)),
+        (Acker, (leute / 11 + mehr).min(if suche.tuechtig { 14 } else { 8 })),
         (Berghuette, 1),
-        (Steinbruch, 1),
-        (Muehle, 1),
-        (Backstube, 1 + (leute > 70) as usize),
+        (Steinbruch, 1 + gross(35) + gross(90)),
+        (Muehle, 1 + gross(110)),
+        (Backstube, 1 + (leute > 70) as usize + gross(110)),
         (Handwerkerhaus, (zahl(Muehle) > 0 && leute >= 40) as usize),
-        (Schmiede, 1),
+        (Schmiede, 1 + gross(120)),
         (Foerster, 1),
         (Marktplatz, 1),
         (Lager, 1 + leute / 45),
         (Taverne, 1),
         (Karrenschuppen, 1),
         (Braukeller, 1),
-        (Wachturm, 1),
+        (Wachturm, 1 + gross(75)),
         (Salzerei, 1),
-        (Keller, 1),
+        (Keller, 1 + gross(80)),
         (Weide, 1),
         (Ochsenstall, 1),
         (Stollen, 1),
@@ -59,13 +74,26 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
             wunsch.push(art);
         }
     }
+    // What Wendelin calls urgent comes first.
+    if dringend {
+        wunsch = vec![if w.anbauplaetze(Holzfaeller).is_empty() { Forsthuette } else { Holzfaeller }];
+    }
+    // What the rank has just opened comes before one more of the same: a market finds no room later.
+    if suche.tuechtig {
+        wunsch.sort_by_key(|&a| zahl(a) > 0);
+    } else {
+        wunsch.sort_by_key(|&a| a != Marktplatz);
+    }
     // With enough families for the market, keep a season in store before inviting more.
+    let holz = if suche.tuechtig && w.jahreszeit() < 2 { 3 } else { 2 * JAHRESZEIT as usize };
     let winter = w.bauten.iter().map(|b| b.lager.essen() as usize).sum::<usize>() >= h * JAHRESZEIT as usize
-        && w.bauten.iter().map(|b| b.lager.waerme() as usize).sum::<usize>() >= h * 2 * JAHRESZEIT as usize;
-    let zuzug = leute < 60 || winter && w.haushalte.iter().all(|h| h.kalt < 0.3 && h.hunger == 0.);
+        && w.bauten.iter().map(|b| b.lager.waerme() as usize).sum::<usize>() >= h * holz;
+    let not = w.haushalte.iter().filter(|h| h.kalt >= 0.3 || h.hunger > 0.).count();
+    let zuzug = leute < 60 || winter && not <= if suche.tuechtig { h / 12 } else { 0 };
     if w.erlaubt(Wohnhaus)
         && (zuzug || zahl(Wohnhaus) < h)
-        && zahl(Wohnhaus) <= h + 2
+        // Many families come by now. One empty house is enough until there is a mill.
+        && zahl(Wohnhaus) <= h + if leute > 35 && zahl(Muehle) == 0 && w.erlaubt(Berghuette) { 0 } else { 2 }
         && (zahl(Wohnhaus) < 5 || zahl(Bauernhof) > 0 || !w.bauten.iter().any(|b| b.art == Wohnhaus && !b.fertig()))
     {
         let vorne = zahl(Acker) > 0 && zahl(Muehle) > 0 && zahl(Wohnhaus) < 10 && zahl(Backstube) == 0 && !w.erlaubt(Backstube);
@@ -77,7 +105,8 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
     }
     // When the valley is full, new land.
     let eng = [Wohnhaus, Holzfaeller, Acker].iter().any(|a| suche.vergebens.iter().all(|v| v.contains(a))) && w.bauten.iter().all(|b| b.art != Vorposten || b.fertig());
-    if w.erlaubt(Vorposten) && w.tag() > 14 && (zahl(Vorposten) == 0 || eng) {
+    let land = suche.tuechtig && leute > 50 && w.bauten.iter().all(|b| b.art != Vorposten || b.fertig());
+    if w.erlaubt(Vorposten) && w.tag() > 14 && (zahl(Vorposten) == 0 || eng || land) {
         wunsch.push(Vorposten);
     }
     if let Some(b) = bitte::hauptstrasse(w) {
@@ -121,11 +150,13 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         if art == Berghuette {
             mitte = land::TAELER[w.land.tal as usize].klippen[0];
         }
-        for r in (runde % 4..1500).step_by(4) {
+        for r in (runde % 4..if suche.tuechtig { 5500 } else { 1500 }).step_by(4) {
             let (a, l) = (r as f32 * 2.399, 6. + (r as f32).sqrt() * 1.9);
             let ort = [mitte[0] + l * a.sin(), mitte[1] + l * a.cos()];
             let dreh = if art == Fischer { continue } else { (-ort[0]).atan2(-6. - ort[1]) };
-            if w.befehl(Befehl::Bau { art, ort, dreh }).is_ok() {
+            // The square is large: whoever turns it in the hand finds room for it.
+            let drehungen = if art == Marktplatz { 4 } else { 1 };
+            if (0..drehungen).any(|k| w.befehl(Befehl::Bau { art, ort, dreh: dreh + k as f32 * 0.3927 }).is_ok()) {
                 return;
             }
         }
@@ -133,18 +164,22 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
 }
 /// Everything a player does besides building.
 pub fn regiere(w: &mut Welt, suche: &mut Suche) {
+    // Stone goes into the street first, then into walls and castle.
+    let strasse = suche.tuechtig && w.rang < wunsch::Rang::Marktflecken && w.hauptstrasse_fest() < 0.8;
     if let Some(b) = bitte::einloesen(w) {
         let _ = w.befehl(b);
-    } else if let Some(b) = wehrbau::naechster(w, suche.mauern) {
+    } else if let Some(b) = wehrbau::naechster(w, suche.mauern).filter(|b| !matches!(b, Befehl::Ausbau) || !strasse) {
+        let _ = w.befehl(b);
+    } else if let Some(b) = tuechtig::naechster(w).filter(|_| suche.tuechtig) {
         let _ = w.befehl(b);
     } else {
         spiele(w, suche);
     }
-    if w.bauten.iter().any(|b| b.art == Art::Backstube && b.fertig()) && w.burg_naechstes().is_some_and(|a| a.plan().preis.iter().all(|&(x, n)| w.bestand(x) >= n as u32 / 2)) {
+    if !strasse && w.bauten.iter().any(|b| b.art == Art::Backstube && b.fertig()) && w.burg_naechstes().is_some_and(|a| a.plan().preis.iter().all(|&(x, n)| w.bestand(x) >= n as u32 / 2)) {
         let _ = w.befehl(Befehl::Burg);
     }
     if w.vorfall_offen().is_some() {
-        let k = [0, 1, 2][w.tag() as usize % 3];
+        let k = if suche.tuechtig && tuechtig::herold(w) { 0 } else { [0, 1, 2][w.tag() as usize % 3] };
         let _ = [k, 0, 1].into_iter().any(|k| w.befehl(Befehl::Entscheide(k)).is_ok());
     }
     // Promises only what is likely to come true.
@@ -182,8 +217,22 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     if w.bestand(Ware::Stamm) > 2 * w.ziel(Ware::Stamm) && w.kerben[Ware::Stamm as usize].is_none() {
         w.befehl(Befehl::Kerbe(Ware::Stamm, Some(w.ziel(Ware::Stamm) as u16))).unwrap();
     }
+    // The hut he has warned about goes to the front of the row.
+    if let Some(not::Vorsorge::Zuerst(b)) = w.vorsorge().filter(|_| suche.hacker.is_some_and(|h| h.1)) {
+        w.befehl(Befehl::Zuerst(b)).unwrap();
+    }
+    let warnt = suche.hacker.is_some_and(|h| h.1) && w.jahresgang() > 0.375;
+    if warnt && w.vorsorge() == Some(not::Vorsorge::Behalten) {
+        w.befehl(Befehl::Kerbe(Ware::Brennholz, None)).unwrap();
+    }
+    if let Some(not::Vorsorge::Hand(b)) = w.vorsorge().filter(|_| warnt) {
+        let frei = w.dorf().find(|m| m.tauglich() && m.arbeit.is_none()).or_else(|| w.dorf().find(|m| m.tauglich() && w.bauten.iter().any(|b| Some(b.id) == m.arbeit && b.art == Art::Saege)));
+        if let Some(m) = frei.map(|m| m.id) {
+            let _ = w.befehl(Befehl::Umsetzen { mensch: m, bau: Some(b) });
+        }
+    }
     for (x, n) in [(Ware::Bretter, 12), (Ware::Brennholz, 2 * w.haushalte.len() as u16), (Ware::Wolle, 0), (Ware::Bier, 20)] {
-        if w.kerben[x as usize] != Some(n) {
+        if !(warnt && x == Ware::Brennholz) && w.kerben[x as usize] != Some(n) {
             w.befehl(Befehl::Kerbe(x, Some(n))).unwrap();
         }
     }

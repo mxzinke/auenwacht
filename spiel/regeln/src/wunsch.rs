@@ -100,6 +100,8 @@ const ERSTE: usize = 6;
 const ERSTE_STUNDE: f64 = 3600. + BEGINN;
 /// Time to look at one new thing before the next.
 const ATEM: f64 = 80.;
+/// So long nothing has happened that a new trade may come early.
+const RUHIG: f64 = 30.;
 /// Every new trade comes with somebody who wants it, and gets the work when it stands.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Meister {
@@ -178,13 +180,13 @@ impl Welt {
             self.freie_stadt();
         }
         if h == 19 {
-            self.anliegen();
+            self.anliegen(3);
         }
         self.bitten_pruefen();
-        // Until the next evening there is time for an answer.
+        // Until the next evening there is time for an answer, also for who came at noon.
         if h == 18 {
             for b in &mut self.bitten {
-                if b.stand == Stand::Offen {
+                if b.stand == Stand::Offen && self.zeit - b.bis > 0.5 * TAG as f64 {
                     b.stand = Stand::Vorbei;
                 }
             }
@@ -214,6 +216,11 @@ impl Welt {
         if self.gefuehrt && !an.is_empty() && !an.iter().any(|&a| a == Burg || steht(a)) && wartet < TAG as f64 {
             return;
         }
+        // Nor for one of stone before there is a quarry.
+        let stein = dann.plan().preis.iter().any(|x| x.0 == Stein) && self.bestand(Stein) == 0;
+        if self.gefuehrt && stein && !steht(Steinbruch) && wartet < TAG as f64 {
+            return;
+        }
         // Houses stand from the first day on, so that lesson just takes its time.
         let lief = jetzt == Weg || steht(jetzt) && (jetzt != Wohnhaus || !self.gefuehrt || wartet > 0.2 * TAG as f64);
         let geduld = match self.rang {
@@ -222,8 +229,8 @@ impl Welt {
             Rang::Dorf | Rang::Marktflecken | Rang::Stadt => 0.4,
             _ => 0.25,
         };
-        // When nothing else is going on, the next one comes sooner.
-        let still = self.offen >= ERSTE && self.zeit - self.letzter_anlass > ATEM && self.vorfall.is_none();
+        // When nothing else is going on, the next one comes sooner, and before anybody comes with a story.
+        let still = self.offen >= ERSTE && self.zeit - self.letzter_anlass > RUHIG && self.vorfall.is_none();
         // Neither does a site that waits for its trunks hold up the second lesson.
         let begonnen = self.offen <= 3 && self.bauten.iter().any(|b| b.art == jetzt);
         if lief || still || begonnen || wartet > geduld * TAG as f64 && self.offen > 3 {
@@ -355,14 +362,21 @@ impl Welt {
         let t = b.tuer();
         !(-7..=7).any(|x| (-7..=7).any(|z| (x * x + z * z) < 49 && self.land.fest([t[0] + x as f32, t[1] + z as f32]) > 0))
     }
-    fn anliegen(&mut self) {
+    /// In the young village somebody comes by day too, when nobody else has a story to tell.
+    pub(crate) fn anliegen_bei_tag(&mut self) {
+        let still = self.zeit - self.letzter_anlass > 110. && !self.ohne_vorfaelle && self.zeit > crate::welt::BEGINN + 300.;
+        if self.tag() < 8 && still && (6.3..18.).contains(&self.stunde()) && self.vorfall_offen().is_none() && !self.bitten.iter().any(|b| b.stand == Stand::Offen) {
+            self.anliegen(1);
+        }
+    }
+    fn anliegen(&mut self, hoechstens: usize) {
         let kopf = self.dorf().count();
         let mut neu: Vec<(f32, u32, Anliegen)> = vec![];
         for h in self.haushalte.iter().filter(|h| !self.bitten.iter().any(|b| b.haushalt == h.id && matches!(b.stand, Stand::Offen | Stand::Versprochen))) {
             for (w, a) in self.klagen(h, kopf) {
                 // Hunger may come back the day after next, a fancy only when it is new again.
                 let eilt = w >= 2.5;
-                let ruhe = if eilt { 1.5 } else { 4.5 } * TAG as f64;
+                let ruhe = if eilt { 1.5 } else if hoechstens == 1 { 2.5 } else { 4.5 } * TAG as f64;
                 if !self.bitten.iter().any(|b| b.was == a && (b.haushalt == h.id || !eilt) && self.zeit - b.bis < ruhe) {
                     neu.push((w - h.laune, h.id, a));
                 }
@@ -370,11 +384,12 @@ impl Welt {
         }
         neu.sort_by(|a, b| b.0.total_cmp(&a.0));
         // Never three times the same.
-        let mut n = self.bitten.iter().filter(|b| b.stand == Stand::Versprochen).count();
+        let mut n = self.bitten.iter().filter(|b| matches!(b.stand, Stand::Offen | Stand::Versprochen)).count();
+        let bis = (n + hoechstens).min(3);
         let mut arten: Vec<Anliegen> = vec![];
         let mut gefragt: Vec<u32> = vec![];
         for (_, haushalt, was) in neu {
-            if n >= 3 {
+            if n >= bis {
                 break;
             }
             if arten.contains(&was) || gefragt.contains(&haushalt) {

@@ -2,23 +2,77 @@
 use crate::bauen::{Art::*, Bau, Betrieb};
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::welt::{Grund, Tod, Was};
-use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
+use crate::{JAHRESZEIT, Ort, TAG, Ware, Ware::*, Welt, abstand};
 use std::collections::VecDeque;
 
 /// Loads of grain on a field that was tended well.
 const GARBEN: f32 = 28.;
+
+/// Loads of firewood one woodcutter surely brings home in a day, trunks for roofs and walls aside,
+/// and what a household should have left in spring: no two of them burn alike.
+const KLAFTER: f32 = 3.;
+const REST: f32 = 1.5;
+/// What helps against the next winter while there is still time.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Vorsorge {
+    /// A woodcutter's hut with an empty place.
+    Hand(u32),
+    /// One that was told to stop.
+    Weiter(u32),
+    /// The dealers carry off what we shall burn.
+    Behalten,
+    /// One more woodcutter, or a second forester's lodge if there is no room left beside the first.
+    Huette,
+    /// It is staked out, but everybody works at something else.
+    Zuerst(u32),
+}
 
 /// Then the last guests go home.
 pub(crate) const SPERRSTUNDE: f32 = 23.2;
 impl Welt {
     /// Loads of firewood a household burns in a day right now.
     pub fn heizbedarf(&self) -> f32 {
-        let t = self.jahresgang() * 4.;
+        self.heizbedarf_am(self.jahresgang())
+    }
+    fn heizbedarf_am(&self, gang: f32) -> f32 {
+        let t = gang * 4.;
         // Middle of spring, summer, autumn, winter.
         let m = [0.55, 0.2, 0.6, 2.];
         let u = (t - 0.5).rem_euclid(4.);
         let (i, f) = (u as usize % 4, u.fract());
         m[i] + (m[(i + 1) % 4] - m[i]) * f
+    }
+    /// Loads of firewood that will be missing before spring if everybody goes on as today.
+    pub fn holz_fehlt(&self) -> i32 {
+        let ende = 4. * JAHRESZEIT as f32;
+        let tage = ende * (1. - self.jahresgang());
+        // The fires of a household from now to the first day of spring, a tenth of a day at a time.
+        let n = (tage * 10.).ceil().max(1.);
+        let braucht: f32 = (0..n as usize).map(|i| self.heizbedarf_am(1. - (i as f32 + 0.5) / n * tage / ende)).sum::<f32>() * tage / n;
+        let da = self.alles();
+        let hacken: usize = self.bauten.iter().filter(|b| b.art == Holzfaeller && b.fertig() && b.betrieb != Betrieb::Steht).map(|b| self.haende(b.id)).sum();
+        ((braucht + REST) * self.haushalte.len() as f32 - (da[Brennholz as usize] + 3 * da[Kohle as usize]) as f32 - KLAFTER * hacken as f32 * tage) as i32
+    }
+    /// The next step against a cold winter. From the height of summer on, as long as it still helps.
+    pub fn vorsorge(&self) -> Option<Vorsorge> {
+        if self.jahresgang() < 0.375 || self.holz_fehlt() <= 0 {
+            return None;
+        }
+        let huetten = || self.bauten.iter().filter(|b| b.art == Holzfaeller && !b.abriss);
+        if let Some(b) = huetten().find(|b| b.fertig() && b.betrieb == Betrieb::Steht) {
+            return Some(Vorsorge::Weiter(b.id));
+        }
+        if self.kerben[Brennholz as usize].is_some() {
+            return Some(Vorsorge::Behalten);
+        }
+        if let Some(b) = huetten().find(|b| b.fertig() && self.haende(b.id) < b.art.plan().haende as usize) {
+            return Some(Vorsorge::Hand(b.id));
+        }
+        // One at a time, and none that would only be ready for the thaw.
+        match self.bauten.iter().find(|b| matches!(b.art, Holzfaeller | Forsthuette) && !b.fertig() && !b.abriss) {
+            Some(b) => (self.zuerst != Some(b.id)).then_some(Vorsorge::Zuerst(b.id)),
+            None => (self.jahresgang() < 0.94).then_some(Vorsorge::Huette),
+        }
     }
     fn kopfzahl(&self, h: u32) -> usize {
         self.leute.iter().filter(|m| m.haushalt == h && m.tot.is_none()).count()
@@ -521,9 +575,12 @@ impl Welt {
     /// What strangers have heard about us, and why they stay away.
     pub fn zuzug_scheut(&self) -> Option<Grund> {
         let essen: u32 = self.bauten.iter().map(|b| b.lager.essen() as u32).sum();
+        // Before the cold everybody looks into the larder. In summer they only ask whether we all had supper:
+        // fresh fish does not keep, so nobody has four days of it lying about.
+        let vorrat = if matches!(self.jahreszeit(), 2 | 3) { 8 } else { 3 };
         if self.haushalte.iter().any(|h| h.haus.is_none()) {
             Some(Grund::KeinDach)
-        } else if (essen as usize) < self.haushalte.len() * 4 {
+        } else if (essen as usize) < self.haushalte.len() * vorrat / 2 || self.haushalte.iter().any(|h| h.hunger > 0.) {
             Some(Grund::Hunger)
         } else if self.haushalte.iter().map(|h| h.laune).sum::<f32>() < 0. {
             Some(Grund::Groll)

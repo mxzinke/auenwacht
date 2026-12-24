@@ -951,8 +951,12 @@ impl Welt {
                     }
                 }
                 let alt = std::mem::take(&mut self.karte);
-                self.karte = Karte::neu(&self.land, &self.waende(), alt);
-                self.ring_pruefen();
+                let mut wand = vec![false; crate::land::N * crate::land::N];
+                self.waende_haeuser(&mut wand);
+                let haeuser = wand.clone();
+                self.wehr_waende(&mut wand);
+                self.karte = Karte::neu(&self.land, &wand, alt);
+                self.ring_pruefen(&haeuser);
             } else {
                 self.karte.auffrischen(&self.land);
             }
