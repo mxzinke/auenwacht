@@ -8,7 +8,7 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, art: Art) {
     let [b, t] = bau.mass;
     let gross = art == Lager;
     let h = if gross { 3.75 } else { 2.8 };
-    let k = w.los.zw(0.61, 0.735);
+    let k = w.los.zw(0.86, 0.95);
     let a = b / 2. - 0.16;
     let e = t / 2. - 0.16;
     let farbe = GRAUHOLZ * w.los.zw(0.78, 1.08);
@@ -52,7 +52,22 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, art: Art) {
             }
         }
     }
-    dach::dach(w, b, t, h, k, if gross { Ziegel } else { Schindel }, if gross { ROT } else { farbe });
+    if art == Saege {
+        // Long timber comes in from above: the front bay has rafters but no tiles.
+        let offen = t * 0.4;
+        w.lokal(-Z * (offen * 0.5), X, |w| dach::Dach::neu(b, t - offen, h, k).weit(0.5, 0.3).decke(w, Schindel, farbe));
+        for (i, z) in [e - 0.05, e - 0.85].into_iter().enumerate() {
+            for r in [-1., 1.] {
+                w.brett(0.505 + i as f32 * 0.01, EICHE, V(r * (b / 2. + 0.36), h - 0.36 * k + 0.12, z), V(0., h + b * 0.5 * k + 0.12, z), 0.15);
+            }
+        }
+        w.brett(0.495, EICHE, V(0., h + b * 0.5 * k + 0.02, 0.3), V(0., h + b * 0.5 * k + 0.02, t / 2. + 0.35), 0.17);
+    } else {
+        for u in [X, -X] {
+            w.lokal(u.kreuz(Y) * (e - 0.02) + Y * (h - fachwerk::TRAUFE), u, |w| fachwerk::brettergiebel(w, b / 2. - 0.14, k, 0., false, &[]));
+        }
+        dach::Dach::neu(b, t, h, k).weit(0.55, 0.46).decke(w, if gross { Ziegel } else { Schindel }, if gross { ROT } else { farbe });
+    }
     match art {
         Lager => lager(w, bau),
         Saege => saege(w, bau),

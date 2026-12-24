@@ -69,12 +69,7 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                 w.lokal(V(r * 1.945, 0., t / 2. - 1.048), Z, |w| zaun(w, 1.931, false, true));
             }
             if art == Acker {
-                let p = V(3.347, 0., 2.473);
-                w.pfahl(0.273, p, 2.274, 0.094);
-                w.block(0.384, Balken, HOLZ, p + Y * 1.704, V(2.122, 0.081, 0.075));
-                w.kranz(0.644, Tuch, BLAU, p, &[(0.483, 0.842), (0.294, 1.477), (0.436, 1.746), (0., 1.88)], 8);
-                w.kranz(0.719, Tuch, STROH, p, &[(0.107, 1.827), (0.223, 2.109), (0.144, 2.293)], 8);
-                w.kranz(1., Tuch, HOLZ, p, &[(0.412, 2.184), (0.416, 2.265), (0.231, 2.265), (0.154, 2.463), (0., 2.463)], 8);
+                scheuche(w, V(3.347, 0., 2.473));
                 bau.platz("korn", Z * (t / 2. - 0.93), 0.);
             } else {
                 w.lokal(V(-3.514, 0., -4.044), X, |w| unterstand(w, 4.836, 3.317, 2.47, Stroh, reet::REET));
@@ -97,6 +92,51 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
         }
         _ => unreachable!(),
     }
+}
+/// An old coat on a cross, stuffed with straw. It has seen better days, and so has the hat.
+fn scheuche(w: &mut Werk, p: V) {
+    let n = if w.nah { 10 } else { 5 };
+    let (rock, hose) = (V(0.62, 0.2, 0.09), V(0.34, 0.2, 0.11));
+    w.brett(0.273, EICHE, p - Y * 0.3, p + V(0.04, 2.1, 0.), 0.09);
+    let h = p + Y * 1.52;
+    w.brett(0.384, HOLZ, h + V(-0.86, 0.1, 0.), h + V(0.86, -0.06, 0.), 0.07);
+    // Trouser legs hang loose, straw comes out below.
+    for r in [-1., 1.] {
+        let m = p + X * (r * 0.11);
+        w.kranz(0.5, Tuch, hose, m, &[(0.105, 0.42), (0.125, 0.7), (0.15, 1.), (0., 1.02)], n);
+        w.kranz(0.49, Tuch, STROH, m, &[(0.03, 0.28), (0.085, 0.45)], n);
+        // Sleeves along the bar, the hands are bundles of straw.
+        let a = h + V(r * 0.17, 0.05 - r * 0.02, 0.);
+        let e = h + V(r * 0.68, 0.02 - r * 0.07, 0.);
+        w.rund(0.64, Tuch, rock, a, e, 0.115);
+        w.rund(0.63, Tuch, STROH, e, e + V(r * 0.2, -0.03, 0.), 0.06);
+        if w.nah {
+            w.rund(0.65, Tuch, rock * 0.62, e - X * (r * 0.05), e + X * (r * 0.015), 0.128);
+            for _ in 0..6 {
+                let q = e + V(r * 0.17, -0.03, 0.);
+                let d = V(r * w.los.zw(0.08, 0.17), w.los.zw(-0.15, 0.05), w.los.zw(-0.08, 0.08));
+                w.brett(0.66, STROH * 1.2, q, q + d, 0.018);
+            }
+        }
+    }
+    w.kranz(0.644, Tuch, rock, p, &[(0.27, 0.86), (0.22, 1.1), (0.24, 1.42), (0.21, 1.62), (0.07, 1.7)], n);
+    if w.nah {
+        w.kranz(0.66, Tuch, STROH, p, &[(0.225, 1.08), (0.245, 1.1), (0.245, 1.15), (0.225, 1.17)], n);
+        w.block(0.67, Tuch, V(1.6, 0.62, 0.1), p + V(0.09, 1.38, 0.21), V(0.15, 0.17, 0.06));
+        w.kranz(0.67, Tuch, V(1.3, 0.2, 0.08), p, &[(0.1, 1.62), (0.14, 1.67), (0.1, 1.74)], n);
+    }
+    let k = p + V(0.03, 1.72, 0.);
+    w.kranz(0.719, Tuch, V(1.5, 1.05, 0.56), k, &[(0.05, -0.04), (0.14, 0.06), (0.155, 0.17), (0.11, 0.29), (0., 0.32)], n);
+    if w.nah {
+        for r in [-1., 1.] {
+            w.block(0.72, Eisen, METALL * 0.4, k + V(r * 0.055, 0.19, 0.145), V(0.034, 0.038, 0.02));
+        }
+        w.brett(0.72, METALL * 0.5, k + V(-0.07, 0.09, 0.14), k + V(0.08, 0.11, 0.135), 0.016);
+        w.kranz(0.721, Eisen, V(1.8, 0.5, 0.1), k + V(0., 0.13, 0.14), &[(0.03, -0.03), (0.02, 0.02), (0., 0.03)], 5);
+    }
+    // The hat has slipped a little.
+    let o = k + V(0.025, 0.25, -0.01);
+    w.kranz(1., Tuch, V(0.36, 0.17, 0.075), o, &[(0.12, -0.02), (0.31, -0.035), (0.32, 0.), (0.15, 0.035), (0.11, 0.2), (0.03, 0.34), (0., 0.35)], n);
 }
 pub fn schalung(w: &mut Werk, p: V, u: V, b: f32, h: f32) {
     w.lokal(p, u, |w| {
@@ -125,7 +165,7 @@ pub fn schalung(w: &mut Werk, p: V, u: V, b: f32, h: f32) {
     });
 }
 pub fn unterstand(w: &mut Werk, b: f32, t: f32, h: f32, s: Stoff, c: V) {
-    let k = 0.716;
+    let k = 0.94;
     for r in [-1., 1.] {
         let x = r * (b / 2. - 0.139);
         let z = r * (t / 2. - 0.139);
@@ -144,7 +184,10 @@ pub fn unterstand(w: &mut Werk, b: f32, t: f32, h: f32, s: Stoff, c: V) {
             w.pfahl(0.261, fuss - Y * 0.8, h + 0.651, 0.188);
         }
     }
-    dach::dach(w, b, t, h, k, s, c);
+    for u in [X, -X] {
+        w.lokal(u.kreuz(Y) * (t / 2. - 0.11) + Y * (h - fachwerk::TRAUFE), u, |w| fachwerk::brettergiebel(w, b / 2. - 0.14, k, 0., false, &[]));
+    }
+    dach::Dach::neu(b, t, h, k).weit(0.5, 0.42).decke(w, s, c);
 }
 pub fn fass(w: &mut Werk, p: V, r: f32, h: f32) {
     let n = if w.nah { 14 } else { 6 };

@@ -1,6 +1,7 @@
 use super::*;
 use dorf::{kamin, lampe, tisch};
 use land::{fass, unterstand};
+use fachwerk::GIEBEL as GIEBELTON;
 use std::f32::consts::TAU;
 
 pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
@@ -10,15 +11,16 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
         Backstube => backstube(w, bau),
         Schmiede => schmiede(w, bau),
         Braukeller => {
-            unterstand(w, 4.832, 5.824, 2.894, Ziegel, ROT);
+            unterstand(w, 4.832, 5.824, 2.894, Ziegel, V(ROT.0 * 0.8, ROT.1 * 0.7, ROT.2 * 0.8));
             w.block(0.629, Bruchstein, STEIN, V(0., 1.414, -2.61), V(4.406, 2.782, 0.28));
             for r in [-1., 1.] {
                 land::schalung(w, X * (r * 2.226), -Z * r, 5.298, 1.942);
                 fass(w, V(r * 1.107, 0.012, -1.161), 0.964, 1.93);
                 fass(w, V(r * 1.738, 0.012, 1.782), 0.405, 0.892);
             }
-            w.kranz(0.729, Eisen, V(0.826, 0.282, 0.059), V(-1.107, 1.934, -1.161), &[(0.869, 0.), (0.669, 0.387), (0.239, 0.673), (0.239, 3.376)], 14);
-            bau.rauch.push([-1.107, 5.36, -1.161]);
+            w.kranz(0.729, Eisen, V(0.826, 0.282, 0.059), V(-1.107, 1.934, -1.161), &[(0.869, 0.), (0.669, 0.387), (0.239, 0.673), (0.239, 4.4)], 14);
+            bau.rauch.push([-1.107, 6.4, -1.161]);
+            hopfen(w, 4.832, 5.824, 2.894);
             bau.platz("korn", V(-1.26, 0., 0.746), 0.);
             bau.platz("bier", V(1.256, 0., 0.693), 0.);
             lampe(w, bau, V(-2.218, 2.393, 2.886));
@@ -38,11 +40,45 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                     }
                 });
             }
+            // The wheelwright's old masterpiece hangs in the gable.
+            wagenrad(w, V(0., 4.02, 2.98), 0.62, 0.95);
             bau.platz("karren", V(0., 0., 1.886), 0.);
             lampe(w, bau, V(2.698, 2.536, 2.923));
         }
         _ => unreachable!(),
     }
+}
+/// Hops climb the posts and hang along the beams, and steam leaves through a louvre on the ridge.
+fn hopfen(w: &mut Werk, b: f32, t: f32, h: f32) {
+    let first = h + 0.94 * b / 2.;
+    let m = V(0., first, 0.75);
+    for r in [-1., 1.] {
+        for z in [-1., 1.] {
+            w.pfahl(0.922, m + V(r * 0.42, -0.35, z * 0.42), 1.62, 0.13);
+        }
+    }
+    for i in 0..if w.nah { 4 } else { 1 } {
+        let hoch = if w.nah { 0.07 } else { 0.5 };
+        w.block(0.93, Brett, GIEBELTON, m + Y * (if w.nah { 0.52 + i as f32 * 0.19 } else { 0.8 }), V(0.92, hoch, 0.92));
+    }
+    w.block(0.935, Balken, EICHE, m + Y * 1.27, V(1.06, 0.12, 1.06));
+    w.kranz(0.94, Eisen, KUPFER, m + Y * 1.3, &[(0.78, 0.), (0.5, 0.26), (0.3, 0.66), (0.1, 1.1), (0.11, 1.2), (0., 1.42)], if w.nah { 16 } else { 7 });
+    let mut ranke = |a: V, e: V, n: i32| {
+        for i in 0..if w.nah { n } else { n / 4 } {
+            let t = (i as f32 + w.los.zw(0.2, 0.8)) / if w.nah { n } else { n / 4 } as f32;
+            let p = a + (e - a) * t + V(w.los.zw(-0.12, 0.12), w.los.zw(-0.24, 0.06), w.los.zw(0.05, 0.17));
+            let gruen = V(0.26, 0.46, 0.06) * w.los.zw(0.6, 1.4);
+            let r = if w.nah { 0.13 } else { 0.24 };
+            w.laub(p - Y * r * 0.9, p + Y * r * 0.7, gruen, r);
+            if w.nah && i % 2 == 0 {
+                w.laub(p + V(0.05, -0.26, 0.05), p + V(0.05, -0.08, 0.05), V(0.95, 1.15, 0.26), 0.055);
+            }
+        }
+    };
+    let (x, z) = (b / 2. - 0.14, t / 2. - 0.05);
+    ranke(V(-x, h - 0.1, z), V(x, h - 0.1, z), 34);
+    ranke(V(-x, 0.2, z), V(-x, h, z), 22);
+    ranke(V(x, 0.2, z), V(x, h, z), 22);
 }
 pub fn rad(w: &mut Werk, p: V, r: f32) {
     wagenrad(w, p, r, 0.963);
@@ -217,42 +253,33 @@ fn stollen(w: &mut Werk, bau: &mut Bau) {
 }
 fn backstube(w: &mut Werk, bau: &mut Bau) {
     let p = V(0., 0., -0.472);
-    let oben = V(0., 3.061, 0.325);
-    let unten = V(0., 2.474, 2.824);
-    let fall = unten - oben;
-    let normal = fall.kreuz(X).eins();
-    for r in [-1., 1.] {
-        let x = X * (r * 2.114);
-        for t in [0.072, 0.788] {
-            let a = oben + x + fall * t;
-            let fuss = V(a.0, 0., a.2);
+    // The oven stands in the open, only the baker has a roof.
+    let (tief, h) = (2.2, 3.15);
+    for x in [-1., 1.] {
+        for z in [0.72, 2.68] {
+            let fuss = V(x * 2.12, 0., z);
             w.block(0.13, Bruchstein, STEIN, fuss - Y * 0.252, V(0.368, 1.096, 0.368));
-            w.pfahl(0.248, fuss + Y * 0.296, a.1 - 0.372, 0.186);
-            if w.nah {
-                w.brett(0.392, EICHE, a - Y * 0.852, a - Y * 0.194 - X * (r * 0.678), 0.122);
+            w.pfahl(0.248, fuss + Y * 0.296, h - 0.3, 0.19);
+            if w.nah && z > 1. {
+                w.brett(0.392, EICHE, fuss + Y * (h - 0.9), fuss + V(-x * 0.72, h - 0.1, 0.), 0.13);
             }
         }
-        let m = oben + fall * if r < 0. { 0.072 } else { 0.788 } - Y * 0.179;
-        w.block(0.364, Balken, EICHE, m, V(4.625, 0.22, 0.173));
+        w.brett(0.366, EICHE, V(x * 2.12, h - 0.08, 0.5), V(x * 2.12, h - 0.08, 2.9), 0.18);
     }
-    for i in -3..=3 {
-        if i == 0 || !w.nah && i32::abs(i) != 3 {
-            continue;
+    for z in [0.72, 2.68] {
+        w.block(0.364, Balken, EICHE, V(0., h - 0.09, z), V(4.6, 0.2, 0.18));
+    }
+    w.lokal(Z * 1.7, -Z, |w| {
+        for u in [1., -1.] {
+            w.lokal(Z * (2.12 * u) + Y * (h - fachwerk::TRAUFE), X * u, |w| fachwerk::brettergiebel(w, tief / 2. - 0.14, 0.86, 0., false, &[]));
         }
-        let x = X * (i as f32 * 0.707);
-        w.brett(0.463, EICHE, oben + x, unten + x, 0.169);
-    }
-    w.kasten(0.551, Brett, HOLZ, oben + fall * 0.5 + normal * 0.119, X * 2.471, normal * 0.043, fall * 0.5);
-    if w.nah {
-        dach::deckung(w, oben + normal * 0.194, fall, X * 2.471, Ziegel, dach::dachton(Ziegel, ROT) * 1.22);
-    } else {
-        w.tafel(0.822, Ziegel, dach::dachton(Ziegel, ROT), oben + fall * 0.5 + normal * 0.198, fall * 0.5, X * 2.471);
-    }
+        dach::Dach::neu(tief, 4.44, h, 0.86).weit(0.32, 0.36).mit(1).decke(w, Ziegel, V(ROT.0 * 1.12, ROT.1 * 1.6, ROT.2 * 1.1));
+    });
     w.kranz(0.146, Bruchstein, STEIN, p, &[(1.944, -0.8), (1.944, 0.936), (0., 0.936)], if w.nah { 24 } else { 8 });
     w.kranz(
         0.364,
         Bruchstein,
-        KALK * 0.766,
+        V(1.55, 0.72, 0.36),
         p,
         &[(1.892, 0.93), (1.885, 1.628), (1.743, 2.136), (1.542, 2.529), (1.074, 2.924), (0.65, 3.088), (0., 3.143)],
         if w.nah { 32 } else { 8 },
@@ -287,7 +314,7 @@ fn backstube(w: &mut Werk, bau: &mut Bau) {
             w.rund(0.96, Brett, HOLZ, p + V(0., 1.053, -0.263), p + V(0., 1.053, -0.214), 0.239);
         }
     }
-    kamin(w, bau, V(0.456, 4.259, -1.137), 0.641);
+    kamin(w, bau, V(0.3, 5.05, -1.3), 1.02);
     tisch(w, V(-0.982, 0., 2.317), 2.257);
     if w.nah {
         for j in -1..=1 {
@@ -307,10 +334,20 @@ fn schmiede(w: &mut Werk, bau: &mut Bau) {
     w.block(0.128, Bruchstein, STEIN, p + Y * 0.44, V(2.338, 0.876, 1.861));
     w.block(0.428, Bruchstein, STEIN, p + V(0., 1.623, -0.827), V(2.113, 1.514, 0.283));
     w.kranz(0.553, Bruchstein, STEIN, p, &[(1.42, 2.165), (1.012, 2.527), (0.636, 3.223), (0.452, 3.25)], 8);
-    kamin(w, bau, p + Y * 5.914, 0.861);
+    // A stack as broad as the smith.
+    let esse = p + V(0., 6.7, -0.1);
+    w.block(0.558, Bruchstein, STEIN * 1.05, V(esse.0, (esse.1 + 2.9) * 0.5, esse.2), V(1.36, esse.1 - 2.9, 1.36));
+    if w.nah {
+        dorf::eckziegel(w, esse, 1.36);
+    }
+    dorf::kopf(w, esse, 1.36);
+    bau.rauch.push((esse + Y * 0.62).ort());
     w.block(0.955, Erde, METALL, p + Y * 0.936, V(1.848, 0.166, 1.124));
-    for j in -2..=2 {
-        w.kranz(0.978, Glas, OXID, p + V(j as f32 * 0.284, 1., 0.), &[(0.185, 0.), (0.091, 0.157), (0., if j % 2 == 0 { 0.472 } else { 0.297 })], 5);
+    // A bed of embers, brightest where the bellows blow.
+    for j in 0..if w.nah { 15 } else { 5 } {
+        let d = kreis(j as f32 * 2.4) * (0.03 + 0.035 * j as f32);
+        let glut = if j % 3 == 0 { V(2.98, 1.05, 0.08) } else if j % 3 == 1 { V(2.7, 0.42, 0.03) } else { V(0.5, 0.09, 0.04) };
+        w.kranz(0.978, Erde, glut, p + V(d.0 * 1.45, 1.01, d.2 * 0.75 + 0.05), &[(0.12, 0.), (0.09, 0.08), (0., 0.12)], 5);
     }
     let q = V(0., 0., 0.2);
     w.rund(0.935, Balken, EICHE, q, q + Y * 0.233, 0.422);

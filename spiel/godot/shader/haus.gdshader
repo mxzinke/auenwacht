@@ -55,7 +55,18 @@ void vertex() {
 }
 void fragment() {
 	vec3 uv = vec3(UV, floor(UV2.y + .5));
-	vec3 farbe = texture(bild, uv).rgb * COLOR.rgb * 3.0;
+	float ton = 1.;
+	if (UV.x>=400. && (uv.z==4. || uv.z==5. || uv.z==8.)) {
+		// Whole courses from afar: joints and single tiles are drawn here.
+		float s=UV.x-500.+.5*mod(floor(UV.y),2.);
+		float los=fract(sin(floor(s)*12.9898+floor(UV.y)*78.233)*43758.547);
+		float fein=1.-smoothstep(.3,.95,fwidth(UV.x));
+		vec2 q=vec2(fract(UV.y),fract(s));
+		float fuge=mix(.42,1.,smoothstep(0.,.11,min(q.y,1.-q.y)))*mix(.62,1.,smoothstep(.02,.34,q.x));
+		ton=mix(.93,(.76+.5*los)*fuge,fein);
+		uv.xy=vec2(q.x+floor(UV.y)*.37,UV.x-500.)*.35;
+	}
+	vec3 farbe = texture(bild, uv).rgb * COLOR.rgb * 3.0 * ton;
 	if (uv.z==6. && UV.x>=32. && UV.x<300.) farbe=texture(bild,uv).rgb*wappen(UV-vec2(32.,0.));
 	float frei = step(schirm, ort.y), feucht = nass * frei;
 	float weiss = schnee * frei * smoothstep(0.35, 0.6, oben);
@@ -65,8 +76,8 @@ void fragment() {
 		// Melt darkens the lower course first. Each tile lip holds a ridge of powder.
 		float naht=smoothstep(.15,.256,UV2.y-uv.z);
 		float drift=texture(bild,vec3(ort.xz*.19,2.)).r;
-		float dist=length(ort.xz-kamin.xz)+.27*(drift-.55)+.18*naht;
-		weiss*=1.-kamin.y*(1.-smoothstep(.43,1.08,dist));
+		float dist=length(ort.xz-kamin.xz)+.12*(drift-.55);
+		weiss*=1.-.8*kamin.y*(1.-smoothstep(.34,.8,dist));
 		weiss*=clamp(.83+.12*naht+.15*drift,.79,1.);
 	}
 	farbe *= mix(1.0, 0.72, feucht * (1.0 - weiss));
@@ -75,9 +86,11 @@ void fragment() {
 	NORMAL_MAP_DEPTH = tiefe * (1.0 - weiss * 0.7);
 	ROUGHNESS = mix(texture(bild_r, uv).g, 0.45, feucht * 0.6 * (1.0 - weiss));
 	float dach=(uv.z==4. || uv.z==5. || uv.z==8.) ? 1. : 0.;
+	// Dry clay does not gleam against the light.
+	ROUGHNESS=mix(ROUGHNESS,max(ROUGHNESS,.96),dach);
 	float film=feucht*(1.-weiss)*dach*smoothstep(.18,.78,oben);
 	ROUGHNESS=mix(ROUGHNESS,.22,film);
-	SPECULAR=.3+.44*film;
+	SPECULAR=mix(.3,.14,dach)+.5*film;
 	// Only the raised lips and ridge tiles catch the cool skylight.
 	if (tageslicht < 1. && uv.z >= 4. && uv.z <= 5. && oben > .19) {
 		float saum = smoothstep(.172,.25,UV2.y-uv.z);

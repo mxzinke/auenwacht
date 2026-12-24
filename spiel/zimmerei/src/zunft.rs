@@ -11,9 +11,9 @@ const GRUEN: V = V(0.026, 0.257, 0.158);
 pub fn anbringen(w: &mut Werk, art: Art) {
     // Bolt to the street post, clear of the door, loading area and mill sails.
     let (anker, farbe, breit, hoch) = match art {
-        Backstube => (V(-2.114,2.38,2.29),ROT,0.82,0.586),
+        Backstube => (V(-2.12,2.5,2.76),ROT,0.82,0.586),
         Schmiede => (V(-2.32,2.937,2.81),BLAU,0.714,0.72),
-        Taverne => (V(1.953,3.713,5.92),GRUEN,0.74,0.796),
+        Taverne => (V(1.953,3.85,6.17),GRUEN,0.74,0.796),
         Braukeller => (V(2.275,2.594,2.772),V(0.415,0.094,0.036),0.66,0.683),
         Fischer => {
             w.pfahl(0.912,V(-1.308,0.294,1.405),2.767,0.126);
