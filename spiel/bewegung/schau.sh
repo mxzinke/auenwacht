@@ -5,6 +5,7 @@ cd "$(dirname "$0")/schau"
 mkdir -p ausgabe
 mkdir -p ausgabe/daten
 cp -u ../../godot/leute/*.{png,glb,json} ausgabe/daten/
+cp -u ../../godot/leute/seil.gd ausgabe/daten/
 if [ -n "${FIGUR:-}" ]; then
   [[ "$FIGUR" =~ ^([0-3]?|_wache|_haendler|_raeuber)_[0-2]$ ]] || exit 2
   mkdir -p "ausgabe/$FIGUR"

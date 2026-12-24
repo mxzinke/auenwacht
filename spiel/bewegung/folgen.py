@@ -5,6 +5,7 @@ from math import cos, pi, sin, tau
 import numpy as np
 
 from alltag import ALLTAG, leben
+from arbeit import ARBEIT, arbeit
 from bau import DACH, LEITER, bauen
 from dieb import DIEB, dieb
 from gelenke import E, kurve, rx, ry, rz, weich
@@ -23,8 +24,8 @@ NEU = {
     "reden_2": (4.62, 0),
     "stehen_2": (6.7, 0),
     "schieben": (1.25, 0.84),
-    "fuehren": (1.18, 1.04),
-    "schoepfen": (3.83, 0, "eimer", "rechts", [1.39, 3.15]),
+    "fuehren": (1.18, 1.04, "knoten", "rechts"),
+    **ARBEIT,
     "trinken": (3.21, 0, "krug", "rechts", [1.34, 1.81]),
     "saeen": (2.07, 0, "saattuch", "links", [1.01]),
     "sicheln": (2.53, 0, "sichel", "rechts", [1.22]),
@@ -33,7 +34,7 @@ NEU = {
     "jubeln": (2.39, 0, "", "", [0.745, 1.46]),
     "klopfen": (2.02, 0, "", "", [0.49, 0.81, 1.24]),
     "rufen": (2.64, 0, "", "", [1.15, 1.66]),
-    "kaufen": (2.79, 0, "muenze", "rechts", [1.53]),
+    "kaufen": (3.37, 0, "muenze", "rechts", [2.38]),
     "huepfen": (1.22, 0),
     "fangen": (0.81, 2.23),
     "kampf_stehen": (2.65, 0, "schwert", "rechts"),
@@ -68,6 +69,7 @@ AUCH_KIND = {
     "fangen",
 }
 EINMAL = KAMPF - {"kampf_stehen"} | {
+    "fang",
     "erwischt",
     "lachen",
     "heben",
@@ -164,7 +166,12 @@ class Folge:
             spiegel = 1 if name == "tanzen" else -1
             x = spiegel * 0.105 * sin(a)
             y = 0.837 + 0.052 * sin(2 * a - 0.47)
-            huefte, roll, dreh, neige = 0.188 * cos(a), 0.06 * sin(a), -0.205 * cos(a), 0.046 * cos(2 * a)
+            huefte, roll, dreh, neige = (
+                0.225 * cos(a),
+                0.076 * sin(a),
+                -0.354 * cos(a - 0.214),
+                0.113 * spiegel * sin(a - 0.33),
+            )
             blick, nick = 0.083 * sin(a), 0.065 + 0.066 * sin(2 * a)
             for s in (-1, 1):
                 q = s * spiegel
@@ -178,13 +185,9 @@ class Folge:
                 hand(s, s * 0.245 / m, 0.9 / m, 0.418, rx(0.49))
         elif name == "fuehren":
             hand(-1, -0.292, 1.058 + 0.034 * cos(a), 0.36 + 0.037 * sin(a), rx(0.19))
-        elif name == "schoepfen":
-            tief = kurve(u, (0, 0), (0.23, 0.82), (0.36, 1), (0.48, 0.98), (0.82, 0), (1, 0))
-            x, y, z = -0.061 - 0.031 * tief, 0.892 - 0.243 * tief, 0.037 + 0.121 * tief
-            beuge, dreh, nick = 0.08 + 0.815 * tief, -0.16 - 0.122 * tief, 0.51 + 0.50 * tief
-            schwung = 0.108 * sin(2 * a) * sin(0.5 * a) ** 2
-            hand(-1, -0.263, 1.049 - 0.414 * tief, 0.378 + 0.291 * tief, rx(schwung))
-            hand(1, 0.132, 0.934, 0.472)
+        elif name in ARBEIT:
+            arbeit(self, name, t, u, m, hand)
+            return
         elif name == "trinken":
             hebe = kurve(u, (0, 0), (0.106, 0.04), (0.404, 1), (0.591, 1), (0.849, 0.09), (1, 0))
             zug = sin(5 * a) * hebe**4
@@ -239,7 +242,7 @@ class Folge:
                 hand(
                     s,
                     s * (0.291 + 0.157 * sin(pi * hebe)),
-                    0.93 + 0.901 * hebe + 0.048 * s * sin(a),
+                    0.93 + 0.847 * hebe + 0.157 * s * sin(a - 0.3) + 0.076 * s * sin(2 * a),
                     0.136 + 0.156 * sin(pi * hebe),
                 )
         elif name == "klopfen":
@@ -260,11 +263,11 @@ class Folge:
                 )
         elif name == "kaufen":
             reich = kurve(
-                u, (0, 0), (0.199, 0.038), (0.47, 0.956), (0.548, 1), (0.693, 0.948), (0.937, 0.055), (1, 0)
+                u, (0, 0), (0.199, 0.038), (0.47, 0.956), (0.659, 0.981), (0.706, 1), (0.937, 0.055), (1, 0)
             )
-            z, beuge, dreh = 0.069 * reich, 0.144 * reich, 0.263 * reich
+            z, beuge, dreh = 0.111 * reich, 0.251 * reich, 0.263 * reich
             nick = 0.168 + 0.175 * sin(a)
-            hand(-1, -0.214 + 0.129 * reich, 0.964 + 0.172 * reich, 0.165 + 0.408 * reich, rx(0.3))
+            hand(-1, -0.214 + 0.26 * reich, 0.964 + 0.23 * reich, 0.165 + 0.572 * reich, rx(0.3))
         elif name == "huepfen":
             sprung = kurve(u, (0, 0), (0.22, 0), (0.42, 1), (0.68, 0), (1, 0))
             knick = kurve(u, (0, 0), (0.14, 1), (0.255, 0), (0.64, 0), (0.752, 0.73), (1, 0))
@@ -280,7 +283,12 @@ class Folge:
                 )
         elif name == "fangen":
             for s in (-1, 1):
-                hand(s, s * (0.165 + 0.044 * sin(a)), 1.14 + 0.09 * s * cos(a), 0.487 + 0.043 * s * sin(a))
+                hand(
+                    s,
+                    s * (0.165 + 0.044 * sin(a)),
+                    1.116 + 0.208 * s * cos(a) + 0.082 * sin(2 * a),
+                    0.354 + 0.152 * s * sin(a),
+                )
         elif name in KAMPF:
             return gefecht(self, name, t, u, m, hand)
         elif name.startswith("sturz"):

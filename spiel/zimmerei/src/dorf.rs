@@ -250,10 +250,8 @@ pub fn brunnen(w: &mut Werk) {
         }
     }
     w.rund(0.401, Balken, HOLZ, V(-1.164, 1.942, 0.), V(1.264, 1.942, 0.), 0.103);
-    w.brett(0.429, EICHE, V(1.213, 1.942, 0.), V(1.213, 1.587, 0.), 0.085);
+    w.brett(1., EICHE, V(1.213, 1.942, 0.), V(1.213, 1.587, 0.), 0.085);
     dach::dach(w, 2.344, 1.64, 2.733, 0.693, Ziegel, ROT);
-    w.brett(0.977, HOLZ, Y * 0.924, Y * 1.9, 0.028);
-    w.rund(1., Brett, HOLZ, Y * 0.617, Y * 0.975, 0.224);
 }
 fn markt(w: &mut Werk, bau: &mut Bau) {
     w.block(0.051, Bruchstein, STEIN, -Y * 0.378, V(18., 0.844, 18.));

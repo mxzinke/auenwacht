@@ -20,6 +20,12 @@ def gefecht(f, name, t, u, m, hand):
     schild = np.array([0.25, 1.157 + 0.017 * cos(a), 0.474])
     klinge = ry(0.27) @ rx(0.48)
     deckung = ry(0.16)
+    if name == "kampf_stehen":
+        schutz = sin(a - 0.37)
+        schild += [0.042 * schutz, 0.061 * cos(a), 0.048 * schutz]
+        deckung = ry(0.16 + 0.152 * schutz) @ rx(0.116 * cos(a))
+        klinge = ry(0.27 - 0.081 * schutz) @ rx(0.48 + 0.047 * sin(a))
+        z += 0.032 * schutz
     if name in ("schlag", "schlag_2", "stoss"):
         hoch = name == "schlag"
         stoss = name == "stoss"
@@ -55,19 +61,19 @@ def gefecht(f, name, t, u, m, hand):
             deckung = klinge
         else:
             holen = kurve(t, (0, 0), (0.337, 1), (0.48, 0.58), (0.55, 0), (1.5, 0))
-            schwert += np.array([-0.062, 0.513, -0.415] if hoch else [-0.279, -0.121, -0.375]) * holen
+            schwert += np.array([-0.253, 0.191, -0.272] if hoch else [-0.279, -0.121, -0.375]) * holen
             schwert += np.array([0.187, 0.19, 0.238] if hoch else [0.079, -0.04, 0.235]) * schlag
             schwert[2] += ((0.873 if hoch else 0.979) * (1 / m - 1) - (0.051 if hoch else 0.034)) * schlag
             schwert += np.array([0.304, -0.375, 0.011] if hoch else [0.427, 0.037, 0.04]) * nach
             # The blade passes through the marked contact position at 550 ms.
             yaw = (
-                0.27 - (0.88 if hoch else 1.69) * holen - (0.045 if hoch else -0.119) * schlag + 0.532 * nach
+                0.27 - (1.544 if hoch else 1.69) * holen - (0.045 if hoch else -0.119) * schlag + 0.738 * nach
             )
             pitch = (
                 0.48
-                + (-1.07 if hoch else 0.82) * holen
+                + (0.943 if hoch else 0.82) * holen
                 + (1.271 if hoch else 0.939) * schlag
-                + (0.324 if hoch else -0.034) * nach
+                + (-0.045 if hoch else -0.034) * nach
             )
             klinge = ry(yaw) @ rx(pitch)
     elif name == "abwehr":
@@ -88,7 +94,9 @@ def gefecht(f, name, t, u, m, hand):
         schwert += [-0.092 * hoch, 0.032 * hoch, -0.31 * hoch]
     elif name.startswith("getroffen"):
         stark = name.endswith("_2")
-        stoss = kurve(t, (0, 0), (0.55, 0), (0.666, 1), (0.813, 0.68), (0.996, 0.86), (1.26, 0.23))
+        stoss = kurve(
+            t, (0, 0), (0.55, 0), (0.666, 1), (0.813, 0.68), (0.961, 0.78), (1.14, 0.425), (1.26, 0.392)
+        )
         zurueck = weich((t - 0.615) / 0.356)
         wanken = weich((t - 0.881) / 0.334) if stark else 0
         offen = kurve(t, (0, 0), (0.492, 1), (0.74, 1), (1.26, 0.68))
@@ -165,7 +173,7 @@ def sturz(f, name, t, hand):
         q = weich((t - 0.244 - 0.054 * seite) / 0.55)
         hand(
             seite,
-            seite * (0.293 + 0.148 * falte + 0.227 * q),
+            seite * (0.293 + 0.148 * falte + (0.169 + 0.103 * seite) * q),
             y + 0.251 + 0.264 * q + 0.197 * seite * q,
             z + 0.317 * (1 - q) + s * 0.087 * q + 0.161 * falte,
         )

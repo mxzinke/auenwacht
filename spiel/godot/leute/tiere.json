@@ -241,6 +241,26 @@
         1
       ]
     },
+    "schaf_geschoren_werden": {
+      "dauer": 3.47,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
     "ochse_stehen": {
       "dauer": 5.1,
       "schleife": true,

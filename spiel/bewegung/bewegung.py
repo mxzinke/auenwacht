@@ -7,6 +7,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from alltag import ball
+from arbeit import ARBEIT, anbau, kniefuss
 from bau import DACH, LEITER, knien, schuh
 from dieb import DIEB, FLUG, beute
 from folgen import AUCH_KIND, EINMAL, KAMPF, NEU, Folge
@@ -15,13 +16,13 @@ from geraete import ZUSATZ, X, Y, Z, geraete
 from glb import ZIEL, Figur, animation, leute
 from pruefen import pruefen
 from tiere import tiere
+from tragen import ARME, LANG, TRAGEN, WECHSEL
+from tragen import last as ladung
 from waren import waren
 
 # Duration, speed, prop, mounting point, contacts in seconds.
 CLIPS = {
     "gehen": (1.04, 1.30),
-    "gehen_schulter": (1.28, 0.80, "stamm", "schulter"),
-    "gehen_arme": (1.16, 1.02, "korb", "arme"),
     "rennen": (0.74, 2.52),
     "faellen": (3.4, 0, "axt", "rechts", [1.14, 2.96]),
     "hacken": (3.8, 0, "axt", "rechts", [1.32, 3.32]),
@@ -29,8 +30,6 @@ CLIPS = {
     "haemmern": (2.2, 0, "hammer", "rechts", [0.49, 1.16, 1.98]),
     "graben": (3.2, 0, "spaten", "rechts", [0.88]),
     "angeln": (6, 0, "angel", "rechts"),
-    "heben": (1.62, 0, "brennholz", "arme"),
-    "ablegen": (1.46, 0, "brennholz", "arme"),
     "jaeten": (2.8, 0),
     "sitzen": (4, 0),
     "essen": (3.6, 0, "schuessel", "links"),
@@ -43,6 +42,7 @@ CLIPS = {
 }
 KIND = {"gehen", "rennen", "stehen", "sitzen", "liegen", "essen", "spielen"}
 CLIPS.update(NEU)
+CLIPS.update(TRAGEN)
 KIND.update(AUCH_KIND)
 
 
@@ -74,7 +74,7 @@ def anschluss(f, name):
         "kaufen": 0.39,
         "schlag": -1.39,
         "schlag_2": -1.39,
-        "kampf_stehen": -1.39,
+        "kampf_stehen": -1.26,
         "getroffen": -1.39,
         "getroffen_2": -1.39,
         "stoss": -0.45,
@@ -90,20 +90,18 @@ def anschluss(f, name):
         "decken_2": 0.48,
         "abwehr": -1.39,
         "kneten": 0.67,
-        "schoepfen": 0.79,
+        "schoepfen": 0.53,
+        "fang": -0.864,
+        "scheren": -0.89,
     }.get(name, winkel)
     drehung = rx(winkel) @ basis.T
-    if name == "gehen_schulter":
-        drehung = rx(-1.32) @ ry(1.12) @ basis.T
     if name == "essen":
         drehung = ry(pi) @ ry(-0.37) @ basis.T
-    if name in ("heben", "ablegen"):
-        drehung = rx(0.93) @ basis.T
     if not geraet:
         ort, drehung = np.zeros(3), E
     clip = dict(
         dauer=dauer,
-        schleife=name not in EINMAL,
+        schleife=name not in EINMAL and name not in WECHSEL,
         tempo=tempo,
         treffer=treffer,
         geraet=geraet,
@@ -118,8 +116,25 @@ def anschluss(f, name):
     def teil(name, knochen, ort=(0, 0, 0)):
         return dict(geraet=name, knochen=f.art + "_" + knochen, ort=list(ort), drehung=[0, 0, 0, 1])
 
+    if name == "stoss":
+        # Slide the rear grip up the shaft to the opponent at 1.35 m.
+        clip["ort"] = (ort - drehung.T @ Y * (0.7435 if f.art == "mann" else 0.6757)).tolist()
+    if geraet == "krug" and f.art == "kind":
+        clip["geraet"] = "kinderkrug"
+    if name in TRAGEN:
+        clip.update(teil(geraet, "ladung"))
     if geraet == "sack":
         clip.update(teil("sack", "beute"))
+    if name == "fang":
+        clip.update(zusatz=teil("fisch", "ladung"))
+    if name == "schoepfen":
+        clip.update(teil("eimer", "ladung"))
+    if name == "scheren":
+        clip.update(zusatz=teil("scherenblatt", "eimer_r"), dritter=teil("vlies", "ladung"))
+    if name == "saegen":
+        clip.update(zusatz=teil("saegestamm", f.namen[0], [0, 0.866, 0.68]))
+    if name == "hacken":
+        clip.update(zusatz=teil("scheit", f.namen[0], [0, 0.601, 1.055]))
     if name == "steigen_last":
         clip.update(teil("schindelbund", "chest", [-0.148 * m, 0.219 * m, -0.146 * m]))
     if name == "decken_2":
@@ -178,9 +193,9 @@ class Pose:
         breit, versatz = 0.139, 0.048
         schritt = 0 if name in LEITER else clip["tempo"] * clip["dauer"]
         sitzen = name in ("essen", "sitzen", "sitzen_trinken", "sitzen_reden")
-        last = name in ("gehen_arme", "heben", "ablegen")
+        last = name in ARME
         laufen = name in ("rennen", "fangen")
-        schwer = name == "gehen_schulter"
+        schwer = name in LANG
         krank = name == "krank"
         if schritt:
             x = (0.019 if laufen else 0.043) * sin(a - 0.2)
@@ -193,9 +208,9 @@ class Pose:
                 y = 0.846 - 0.053 * cos(2 * a - 1.7)
                 beuge, dreh = 0.24, 0.24 * cos(a - 0.24)
             if schwer:
-                x -= 0.018
+                x += 0.025
                 y += 0.012
-                neige, beuge, dreh = -0.077, 0.16 + 0.026 * cos(2 * a - 0.64), dreh * 0.45
+                neige, beuge, dreh = -0.122 + 0.019 * sin(a), 0.14 + 0.021 * cos(2 * a - 0.64), dreh * 0.33
                 blick, nick = 0.15 + 0.06 * sin(a), 0.17 + 0.045 * cos(2 * a)
             if last:
                 y += 0.008
@@ -222,7 +237,8 @@ class Pose:
                 (-0.13 * k, 0.34),
                 (0, 1),
                 (0.083 * k, 0.916),
-                (0.18 * k, 0.947),
+                (0.152 * k, 0.939),
+                (0.36 * k, 0.645 if name == "hacken" else 0.842),
                 (0.74 * k, 0.36),
             )
             if hammer:
@@ -237,29 +253,54 @@ class Pose:
                 )
             breit, versatz = 0.188, 0.119
             x = -0.035 + 0.067 * schlag
+            if name == "faellen":
+                x -= 0.044 * schlag
             y, z = 0.894 - 0.078 * schlag, 0.09 * schlag - 0.05
             dreh = -0.71 + 0.83 * schlag if name == "faellen" else -0.18 + 0.19 * schlag
             huefte = dreh * 0.37
             beuge = 0.125 + 0.24 * schlag if name == "faellen" else -0.066 + 0.598 * schlag
             if hammer:
-                y, z, beuge = 0.891, 0.024 + 0.033 * schlag, 0.15 + 0.083 * schlag
+                y, z, beuge = 0.89 - 0.025 * schlag, 0.024 + 0.033 * schlag, 0.15 + 0.083 * schlag
             blick, nick = -0.14, 0.10 if hammer else 0.31 + 0.22 * schlag
         if name == "saegen":
-            hub = -cos(2 * a + 0.13 * sin(a))
+            hub = -cos(2 * a + 0.13 * sin(a) + 0.105 * sin(2 * a))
             breit, versatz = 0.18, 0.16
-            x, y, z = 0.03, 0.84 - 0.017 * hub, 0.07 * hub
+            x, y, z = 0.03 + 0.032 * hub, 0.84 - 0.017 * hub, 0.07 * hub
             beuge, dreh, huefte = 0.62 + 0.075 * hub, 0.23 * hub, 0.08 * hub
             blick, nick = -0.115, 0.77 + 0.045 * hub
-        if name in ("heben", "ablegen"):
-            heben = weich((u if name == "heben" else 1 - u) * 1.24 - 0.1)
+        if name.startswith("halten"):
+            y = 0.892 + 0.007 * cos(a)
+            if schwer:
+                neige, beuge = -0.121 + 0.012 * sin(a), 0.136 + 0.018 * cos(a)
+                x += 0.023
+            else:
+                beuge = -0.036
+        if name in WECHSEL:
+            q = u if name.startswith("heben") else 1 - u
+            heben = weich((q - 0.26) / 0.696)
             breit, versatz = 0.217, 0.017
             x, y, z = 0.012 * sin(a), 0.384 + 0.514 * heben, -0.129 * (1 - heben)
             beuge, nick = 1.31 * (1 - heben) + 0.02, 1.22 - 0.92 * heben
+            if schwer:
+                x = -0.091 + 0.115 * heben
+                neige = -0.113 * heben
+                beuge += 0.11 * heben
+                blick = -0.34 * (1 - heben)
+            if name.startswith("ablegen"):
+                los = weich((u - 0.861) / 0.139)
+                y += 0.072 * los
+                beuge -= 0.194 * los
         if name == "graben":
             stich = kurve(u, (0, 0), (0.275, 1), (0.45, 0.87), (0.72, 0.15), (1, 0))
             breit, versatz = 0.17, 0.205
             y, z, beuge, nick = 0.864 - 0.126 * stich, 0.093 * stich, 0.27 + 0.58 * stich, 0.62 + 0.41 * stich
-            dreh = -0.47 * sin(a) * (0.5 + 0.5 * cos(a))
+            wurf = kurve(u, (0, 0), (0.408, 0), (0.69, 1), (0.812, 0.74), (1, 0))
+            x = -0.067 * stich + 0.068 * wurf
+            y -= 0.053 * stich * (1 - stich)
+            z -= 0.097 * wurf
+            dreh = -0.47 * sin(a) * (0.5 + 0.5 * cos(a)) + 0.255 * wurf
+            huefte = 0.36 * dreh
+            blick = 0.52 * dreh
         if name == "angeln":
             zug = kurve(u, (0, 0), (0.61, 0), (0.71, 1), (0.82, 0.56), (1, 0))
             beuge, nick = 0.119 - 0.213 * zug, 0.31 - 0.23 * zug
@@ -344,12 +385,14 @@ class Pose:
                         sin(folge.fall)
                     )
                 if name == "liegen":
-                    ziel = self.p[0] + self.r[0] @ (ort * X * m + Y * 0.077 * m - Z * 0.077 * m)
+                    ziel = self.p[0] + self.r[0] @ (ort * X * m + Y * (0.132 + 0.058 * s) * m - Z * 0.077 * m)
                     r = self.r[0] @ rz(-s * 0.37) @ rx(0.44)
             pol = self.r[0] @ np.array([s * (0.55 if breit > 0.2 else 0.13), 0.0, 1.0])
             if name in LEITER:
                 ziel, r = schuh(name, u, s, f)
                 pol = np.array([s * 1.12, -0.16, 1.0])
+            if name == "scheren":
+                ziel, r, pol = kniefuss(f, b, self.p[b])
             if name in DACH:
                 ziel, r, pol = knien(f, b, self.p[b])
             self.ik(b, ziel, pol, True)
@@ -373,7 +416,7 @@ class Pose:
         if f.art == "frau":
             vorn = min(1.04, 0.28 * vorn + 0.72 * max(0, *saum) + 0.046)
             hinten = min(hinten, min(saum) - 0.021)
-            if name in ("heben", "ablegen", "jaeten"):
+            if name in WECHSEL or name == "jaeten":
                 vorn *= 0.73
             elif sitzen:
                 vorn = 0.84
@@ -391,7 +434,7 @@ class Pose:
             if name not in DACH and name not in LEITER:
                 self.p[29:31, 1] += max(0.0, (0.006 - hoehe.min()) / 0.77)
         for s, b in [(1, 8), (-1, 15)]:
-            self.fk(b - 1, rz(s * (0.055 if schwer and s < 0 else -0.074)))
+            self.fk(b - 1, rz(s * (0.043 + 0.045 * sin(2 * a - 0.75) if schwer and s < 0 else -0.074)))
             self.fk(b)
         for s, b in [(-1, 15), (1, 8)]:
             arm = s * cos(a - 0.24)
@@ -411,56 +454,85 @@ class Pose:
                 ziel = np.array([s * 0.239 + x * 0.75, y - 0.064 + 0.047 * arm**2, 0.033 - 0.216 * arm])
             elif name == "rennen":
                 ziel = np.array([s * 0.231, y + 0.166 - 0.086 * arm, 0.159 - 0.266 * arm])
-            if schwer and s < 0:
-                ziel = np.array([-0.24 + x, y + 0.738 + 0.025 * (1 / m - 1), 0.266])
-                r = rx(-0.043 + 0.032 * cos(2 * a - 0.4)) @ ry(dreh * 0.65)
-            if last:
-                ziel = np.array([s * 0.18 / m + x * 0.47, y + 0.087, 0.371])
-                if not schritt:
-                    ziel[1:] = [0.104 / m + (0.985 - 0.104 / m) * heben**0.79, 0.482 - 0.111 * heben]
-                r = E
+            if name in TRAGEN and s < 0:
+                ziel, r = ladung(self, name, u, a, bool(schritt))
+                self.p[38], self.r[38] = self.ladung
+                ziel = ziel / m
+            if last and s > 0:
+                ziel, r = (self.p[38] + 0.36 * X + self.los * (0.148 * Y + 0.069 * X)) / m, E
+            if schwer and s > 0 and name in WECHSEL:
+                ziel = np.array([0.329, 0.396 + 0.411 * heben, 0.424 - 0.246 * heben])
             if name in ("faellen", "hacken"):
                 if name == "faellen":
-                    r = ry(-1.35 + 1.41 * schlag) @ rx(1.27 + 0.405 * schlag) @ ry(1.47)
-                    ziel = np.array([-0.294 + 0.24 * schlag, 1.304 - 0.324 * schlag, 0.246 + 0.149 * schlag])
+                    r = ry(-1.35 + 1.41 * schlag - 0.434 * schlag**3) @ rx(1.27 + 0.405 * schlag) @ ry(1.47)
+                    ziel = np.array([-0.294 + 0.24 * schlag, 1.304 - 0.324 * schlag, 0.275 + 0.12 * schlag])
                 else:
                     r = ry(-0.266 * (1 - schlag)) @ rx(-0.52 + 2.18 * schlag)
-                    ziel = np.array([-0.124 + 0.109 * schlag, 1.635 - 0.753 * schlag, 0.277 + 0.156 * schlag])
+                    ziel = np.array(
+                        [
+                            -0.124 + 0.109 * schlag,
+                            1.635 * (1 - schlag) + 0.931 / m * schlag,
+                            0.277 * (1 - schlag) + 0.395 / m * schlag,
+                        ]
+                    )
                 if s > 0:
-                    ziel += (r @ Y) * (0.153 - 0.035 * schlag)
+                    ziel += (r @ Y) * (0.192 - 0.027 * schlag)
+            if name == "haemmern" and s > 0:
+                ziel = np.array([0.293 - 0.052 * schlag, 1.165 + 0.051 * schlag, 0.438 + 0.079 * schlag])
             if name == "haemmern" and s < 0:
                 ziel = np.array([-0.19, 1.271 + 0.022 * schlag, 0.364 + 0.306 * schlag])
                 r = rx(-0.97 + 1.123 * schlag)
             if name == "saegen":
                 ziel = (
-                    np.array([0.151, 1.007, 0.542]) if s > 0 else np.array([-0.17, 1.03, 0.403 + 0.21 * hub])
+                    np.array([0.151, 1.008 / m, 0.606 / m])
+                    if s > 0
+                    else np.array([-0.17, 1.025 / m, 0.371 + 0.198 * hub])
                 )
                 r = E
             if name == "graben":
-                r = ry(dreh) @ rx(2.62 + 0.31 * stich)
-                ziel = np.array([-0.145, 1.376 - 0.151 * stich, 0.369 + 0.181 * stich])
+                r = ry(dreh) @ rx(2.62 + 0.31 * stich - 0.39 * wurf)
+                ziel = np.array(
+                    [
+                        -0.145 + 0.167 * wurf,
+                        1.376 - 0.151 * stich - 0.067 * wurf,
+                        0.369 + 0.181 * stich - 0.094 * wurf,
+                    ]
+                )
                 if s > 0:
                     ziel += (r @ Y) * (0.236 * m)
             if name == "angeln":
                 r = rx(1.16 - 0.91 * zug + 0.036 * sin(2 * a))
                 ziel = np.array([-0.063, 1.073 + 0.231 * zug, 0.438 - 0.077 * zug])
                 if s > 0:
-                    ziel += [0.138, 0.047 * sin(5 * a) * zug, 0.062]
+                    ziel += [0.141 - 0.027 * zug, 0.083 * sin(7 * a) * zug, 0.062 + 0.09 * cos(7 * a) * zug]
                     r = None
             if name == "jaeten":
-                ziel = np.array([s * 0.17, 0.157 + 0.083 * (1 + sin(2 * a + s)), 0.486 + 0.035 * cos(a)])
+                ziel = np.array([s * 0.17, 0.103 + 0.107 * (1 + sin(2 * a + s)), 0.486 + 0.035 * cos(a)])
             if sitzen:
-                ziel = np.array([s * 0.177, 0.704, 0.287])
+                ziel = np.array(
+                    [
+                        s * (0.158 + 0.027 * sin(a + s)),
+                        0.667 + 0.024 * cos(a + s),
+                        0.267 + 0.039 * s + 0.022 * sin(a + s),
+                    ]
+                )
             if name == "essen":
                 bissen = kurve(u, (0, 0), (0.14, 0), (0.39, 1), (0.53, 0.97), (0.81, 0), (1, 0))
                 ziel = (
                     np.array([0.082, 0.877 + 0.032 * sin(a), 0.39])
                     if s > 0
-                    else np.array([-0.119, 0.875 + 0.208 * bissen, 0.327 - 0.129 * bissen])
+                    else np.array(
+                        [
+                            -0.088 + 0.036 * bissen,
+                            0.92 + 0.28 * bissen + 0.028 * sin(a),
+                            0.354 - 0.129 * bissen,
+                        ]
+                    )
                 )
                 if s > 0:
                     r = ry(pi)
             if name == "frieren":
+                a = tau * u + 0.088 * sin(3 * tau * u)
                 ziel = np.array(
                     [
                         -s * (0.041 + 0.036 * cos(8 * a)),
@@ -471,19 +543,27 @@ class Pose:
             if name == "reden":
                 ziel = np.array(
                     [
-                        s * (0.223 + 0.084 * cos(2 * a + s)),
-                        1.065 + 0.153 * sin(2 * a + s),
+                        s * (0.223 + 0.084 * cos(2 * a + s) + 0.049 * sin(a)),
+                        1.006 + 0.184 * sin((2 if s < 0 else 1) * a + s) + 0.055 * cos(3 * a),
                         0.373 + 0.055 * sin(3 * a),
                     ]
                 )
             if name == "spielen":
-                ziel = np.array([s * 0.421, y + 0.28 + 0.43 * sprung, 0.162])
+                ziel = np.array(
+                    [
+                        s * (0.33 + 0.112 * sprung),
+                        y + 0.23 + (0.39 + s * 0.14) * sprung + 0.077 * s * sin(a),
+                        0.162 + 0.093 * s * sin(a),
+                    ]
+                )
             if name == "liegen":
-                ziel = np.array([s * 0.254, 0.868, -0.063])
+                ziel = np.array([s * (0.295 + 0.091 * s), 1.059 + 0.232 * s, -0.017 + 0.064 * s])
             if folge and s in folge.hand:
                 ziel, r = folge.hand[s]
             ziel = self.p[0] + self.r[0] @ (ziel * m)
             self.arm(b, s, ziel, r, clip)
+        if name in ARBEIT:
+            anbau(self, clip, folge, name, t, u)
         if name == "tragen_eimer":
             ort = self.p[17] + self.r[17] @ clip["ort"]
             r = self.r[17] @ Rotation.from_quat(clip["drehung"]).as_matrix()
@@ -530,7 +610,7 @@ class Pose:
         if r is not None:
             hand = r @ Rotation.from_quat(clip["drehung"]).as_matrix().T
             if s > 0 and clip["hand"] != "links":
-                if "zusatz" in clip:
+                if "zusatz" in clip and self.name not in ("hacken", "saegen"):
                     hand = r @ basis.T
                 elif self.name == "musizieren":
                     hand = r @ rx(0.14) @ basis.T
@@ -548,6 +628,18 @@ class Pose:
                 hand = rahmen(ziel - self.p[b], Y) @ basis.T
             if not clip["geraet"]:
                 hand = r @ basis.T
+            if self.name == "schoepfen" or self.name in ("fang", "scheren") and s > 0:
+                self.ik(b, ziel, np.array([s * 0.82, -1.0, -0.45]))
+                hand = rahmen(ziel - self.p[b + 1], Y) @ basis.T
+            if self.name in ARME:
+                hand = rx(0.93 if self.name in WECHSEL else 0.0) @ basis.T
+            if self.name in LANG:
+                self.ik(b, ziel, np.array([-1.0, -0.66 + 0.48 * self.hoch, -0.14]))
+                oben = weich((self.hoch - 0.69) / 0.298)
+                achse = einheit(ziel - self.p[b + 1]) * (1 - oben) + oben * (
+                    r @ np.array([0.574, 0.78, 0.316])
+                )
+                hand = rahmen(achse, (1 - oben) * X - oben * Z) @ basis.T
             if self.name in LEITER:
                 hand = rahmen(np.array([0.0, 0.61 * (ziel[1] - self.p[b, 1]), 0.41]), s * X) @ basis.T
             if self.name in DIEB:
@@ -565,13 +657,13 @@ class Pose:
             if self.name in DIEB:
                 pol = np.array([-0.65, -0.88, -1.0])
             if self.name in ("faellen", "fegen") and s > 0:
-                pol = np.array([1.13, -1.0, -0.45])
+                pol = np.array([1.36 if self.name == "faellen" else 1.13, -1.0, -0.45])
             if (self.name in KAMPF or self.name == "bogen_stehen") and s < 0:
                 pol = np.array([-1.0, -0.64, -1.56])
             if self.name == "graben":
                 pol = np.array([s * 0.72, -1.0, -0.36])
-            if self.name == "gehen_schulter":
-                pol = np.array([-1.0, -0.86, 0.26])
+            if self.name in LANG:
+                pol = np.array([-1.0, -0.66 + 0.48 * self.hoch, -0.14])
         else:
             ende = ziel
             pol = self.r[0] @ np.array([s * 0.37, -0.49, -1.0])
@@ -584,18 +676,26 @@ class Pose:
         self.ik(b, ende, pol)
         if r is None:
             hand = self.r[h - 1]
+            if self.name == "winken" and s < 0:
+                hand = rz(0.429 * sin(3 * 6.283185 * self.zeit / clip["dauer"] - 1.071)) @ hand
         elif norm(self.p[h] + hand @ ort - ziel) > 0.02:
             raise ValueError(
                 f"{self.f.art}_{self.name} {s}: Griffziel außerhalb der Reichweite {norm(self.p[h] + hand @ ort - ziel):.4f}"
             )
         self.r[h] = hand
         curl = 1.4 if r is not None else 0.49
+        if self.name in WECHSEL and r is not None:
+            curl -= self.los * 1.173
         if self.name == "erwischt":
             curl = 0.156 if s > 0 else 1.4 - 1.244 * weich((self.zeit - 0.251) / 0.221)
         if self.name in ("stehen", "stehen_2", "gehen", "rennen"):
             curl = 0.802 if self.name != "rennen" else 1.025
         if self.name in ("jonglieren", "verkaufen"):
             curl = 0.56
+        if self.name == "musizieren":
+            curl += 0.026 * (1 + sin((9 + s) * tau * self.zeit / clip["dauer"]))
+        if self.name == "jaeten":
+            curl = 0.62 + 0.54 * cos(2 * tau * self.zeit / clip["dauer"] + s)
         if self.name in ("klopfen", "trauern"):
             curl = 1.23
         if self.name in ("winken", "fangen", "tanzen", "tanzen_2", "sturz", "sturz_2"):
@@ -642,6 +742,10 @@ def backen(datei, f, name, clip):
         zeiten = np.sort(np.r_[zeiten, 0.35 + FLUG])
     bilder = [Pose(f, name, clip, t) for t in zeiten]
     verschieben = [0, 1, 29, 30] if f.art == "frau" else [0, 1]
+    if name in TRAGEN:
+        verschieben.append(38)
+    if name in ARBEIT:
+        verschieben.extend([34, 35, 38])
     if name == "jonglieren":
         verschieben.extend([31, 32, 33])
     if clip["geraet"] == "sack":

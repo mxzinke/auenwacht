@@ -311,11 +311,11 @@ fn schmiede(w: &mut Werk, bau: &mut Bau) {
     for j in -2..=2 {
         w.kranz(0.978, Glas, OXID, p + V(j as f32 * 0.284, 1., 0.), &[(0.185, 0.), (0.091, 0.157), (0., if j % 2 == 0 { 0.472 } else { 0.297 })], 5);
     }
-    let q = V(0.712, 0., 1.523);
-    w.rund(0.935, Balken, EICHE, q, q + Y * 0.613, 0.422);
-    w.block(0.941, Eisen, METALL, q + Y * 0.792, V(0.36, 0.392, 0.273));
-    w.block(0.948, Eisen, METALL, q + Y * 1.043, V(0.852, 0.173, 0.387));
-    w.balken(0.956, Eisen, METALL, q + V(-0.389, 1.041, 0.), q + V(-0.772, 1.093, 0.), 0.113, 0.146);
+    let q = V(0., 0., 0.2);
+    w.rund(0.935, Balken, EICHE, q, q + Y * 0.233, 0.422);
+    w.block(0.941, Eisen, METALL, q + Y * 0.412, V(0.36, 0.392, 0.273));
+    w.block(0.948, Eisen, METALL, q + Y * 0.663, V(0.852, 0.173, 0.387));
+    w.balken(1., Eisen, METALL, q + V(-0.389, 0.661, 0.), q + V(-0.772, 0.713, 0.), 0.113, 0.146);
     for r in [-1., 1.] {
         w.pfahl(0.427, V(1.547, 0., -1.25 + r * 0.39), 1.361, 0.117);
     }
@@ -324,8 +324,7 @@ fn schmiede(w: &mut Werk, bau: &mut Bau) {
         w.block(0.698, Brett, if j % 2 == 0 { HOLZ } else { EICHE }, m, V(1.364 - j as f32 * 0.055, 0.068, 0.785));
     }
     bau.lichter.push((p + Y * 1.531).ort());
-    bau.platz("eisen", q + Y * 1.129, 0.);
+    bau.platz("eisen", q + Y * 0.749, 0.);
     bau.platz("kohle", V(1.622, 0., 0.177), 0.);
     bau.platz("werkzeug", V(-1.34, 0., 1.942), 0.);
-    w.brett(1., HOLZ, q + Y * 1.179, q + V(0.44, 1.179, 0.17), 0.066);
 }

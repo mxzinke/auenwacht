@@ -67,13 +67,19 @@ func messen():
         for halt in ["wache_stehen","bogen_stehen"]:
           test(halt,"wachgang",phase)
           test("wachgang",halt,phase)
+        for last in ["bretter","schulter","arme"]:
+          var endung:String="" if last=="arme" else "_"+last
+          for ziel in ["halten","ablegen"]:
+            test("gehen_"+last,ziel+endung,phase)
+          test("halten"+endung,"gehen_"+last,phase)
+          test("heben"+endung,"gehen_"+last,.998)
         test("tragen_eimer","stehen",phase)
         test("stehen","tragen_eimer",phase)
     test("aufstehen","stehen",.998)
     test("hinsetzen","sitzen",.998)
     if art!="kind":
       test("schuss","bogen_stehen",.998)
-      for kampf in ["schlag","schlag_2","abwehr","getroffen","getroffen_2"]:
+      for kampf in ["schlag","schlag_2","stoss","abwehr","getroffen","getroffen_2"]:
         test("kampf_stehen",kampf,.31)
         test(kampf,"kampf_stehen",.98)
         if kampf.begins_with("getroffen"):

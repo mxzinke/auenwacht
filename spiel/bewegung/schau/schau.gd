@@ -74,7 +74,7 @@ func zeigen(titel: String) -> void:
   var art := name.get_slice("_",0)
   var typ := OS.get_environment("FIGUR")
   var tier := art not in ["mann","frau","kind"]
-  if tier and not tiere: tiere=einlesen("tiere")
+  if (tier or "scheren" in name) and not tiere: tiere=einlesen("tiere")
   if typ.is_empty(): typ = "_0" if tier else "0_0"
   var ziel := art + typ
   var groesse := 2.04
@@ -83,7 +83,9 @@ func zeigen(titel: String) -> void:
   if "hacken" in name: groesse=2.91
   if "schulter" in name: groesse=2.91
   if "faellen" in name: groesse=2.54
-  if "angeln" in name: groesse=3.75
+  if clip.geraet=="angel": groesse=3.75
+  if "schoepfen" in name: groesse=2.62
+  if "scheren" in name: groesse=2.12
   if "liegen" in name: groesse=2.33
   if "saegen" in name: groesse=2.23
   if "sturz" in name: groesse=2.53
@@ -126,7 +128,8 @@ func zeigen(titel: String) -> void:
     achse.position.x = (.44 if seite else -.44)*groesse
     if seite:
       achse.rotation.y=PI/2
-      if "angeln" in name: achse.position.x -= .98
+      if clip.geraet=="angel": achse.position.x -= .98
+      elif "schoepfen" in name: achse.position.x -= .67
       elif "erwischt" in name: achse.position.x+=.174
       elif "sturz" in name: achse.position.x += .64 if name.ends_with("_2") else -.64
       elif clip.geraet=="schwert" or "schmieden" in name: achse.position.x -= .49
@@ -162,6 +165,15 @@ func zeigen(titel: String) -> void:
           varianten.append(figur(ort,typname,name if q==1 else art+"_"+gegner,false))
     else:
       varianten.append(figur(achse,ziel,name,tier))
+      if "scheren" in name:
+        var weide:=Node3D.new()
+        achse.add_child(weide)
+        weide.position.z=.68
+        weide.rotation.y=PI/2
+        varianten.append(figur(weide,"schaf_0","schaf_geschoren_werden",true))
+      if "schoepfen" in name:
+        holz(achse,Vector3(0,.499,.322),Vector3(1.34,.998,.34))
+        holz(achse,Vector3(0,1.942,1.53),Vector3(1.46,.126,.126))
   var bilder := 10 if OS.get_environment("BOGEN")=="1" else roundi(clip.dauer*30)
   DirAccess.make_dir_recursive_absolute(aus + titel)
   for i in bilder:
@@ -245,18 +257,14 @@ func platz(achse: Node3D, name: String, seite: bool, m: float) -> void:
     for x in [-.24,.24]:
       holz(achse,Vector3(x,.19,-.086)*m,Vector3(.08,.38,.28)*m)
   if "saegen" in name:
-    holz(achse,Vector3(.12,.83,.69)*m,Vector3(.125,1.08,0)*m,true).rotation.z=PI/2
-    for x in [.005,.44]:
-      for s in [-1,1]:
-        holz(achse,Vector3(x,.411,.69+.094*s)*m,Vector3(.071,.91,.071)*m).rotation.x=-s*.39
+    for x in [-.93,.93]:
+      for se in [-1,1]:
+        holz(achse,Vector3(x,.49,.68+.094*se),Vector3(.071,1.14,.071)).rotation.x=-se*.58
   if "hacken" in name:
-    var h := .882*m-.224
-    var z := .433*m+.66
-    holz(achse,Vector3(0,h*.32,z),Vector3(.235,h*.64,0),true)
-    holz(achse,Vector3(0,h*.82,z),Vector3(.103,h*.36,0),true)
+    holz(achse,Vector3(0,.3005,1.055),Vector3(.39,.601,0),true)
   if "faellen" in name:
     if not seite: achse.rotation.y=.39
-    holz(achse,Vector3(.345,1.2,.395*m+.665),Vector3(.174,2.4,0),true)
+    holz(achse,Vector3(0,1.2,.95),Vector3(.174,2.4,0),true)
   if "haemmern" in name and seite:
     holz(achse,Vector3(-.19*m,.91,.663*m+.18),Vector3(.24,1.82,.082))
   if "liegen" in name:
@@ -303,6 +311,13 @@ func figur(achse: Node3D,ziel: String,name: String,tier: bool) -> Array:
       var q: Array = teil.drehung
       var lage := Transform3D(Basis(Quaternion(q[0],q[1],q[2],q[3])),Vector3(ort[0],ort[1],ort[2]))
       geraete.append([geraet,index,lage])
+      if geraetname=="angel" or geraetname=="eimer" and "schoepfen" in name:
+        var seil:=MeshInstance3D.new()
+        seil.mesh=werkzeug.find_child("strick",true,false).mesh
+        seil.set_script(load(pfad+"seil.gd"))
+        seil.set("skelett",skelett)
+        seil.set("gruppe",&"brunnen" if geraetname=="eimer" else &"fang" if name.ends_with("_fang") else &"angel")
+        geraet.add_child(seil)
     var sehne: Array=[]
     if clip.geraet=="pfeil":
       for j in 2:

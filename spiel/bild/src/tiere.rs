@@ -6,7 +6,7 @@ use godot::classes::animation::LoopMode;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::*;
 use godot::prelude::*;
-use regeln::leute::{Fuhre, Haltung, Rolle, Wer};
+use regeln::leute::{Fuhre, Rolle, Wer};
 use regeln::{Art, Ort, Welt, abstand};
 use std::collections::HashMap;
 
@@ -28,7 +28,7 @@ impl Sorte {
     }
     /// Metres a second of the two ways to move, as the feet are drawn.
     fn tempo(self) -> (f32, f32) {
-        [(0.49, 1.7), (0.75, 3.26), (0.38, 1.6), (0.76, 1.5), (0.64, 1.4), (0.94, 0.94), (1.29, 6.14), (0.72, 4.42)][self as usize]
+        [(0.49452, 1.7), (0.75257, 3.26424), (0.37596, 1.6), (0.76192, 1.5), (0.63977, 1.4), (0.93719, 0.93719), (1.28578, 6.14), (0.72174, 4.42105)][self as usize]
     }
 }
 struct Tier {
@@ -258,6 +258,7 @@ impl Tiere {
                 t.knoten.set_visible(da);
                 if da && !t.clip.is_empty() { t.spieler.play() } else { t.spieler.pause() }
             }
+            let von = t.ort;
             self.lebe(t, welt, &leute, nacht, zeit, schlaege);
             if !t.sichtbar {
                 continue;
@@ -268,13 +269,27 @@ impl Tiere {
                 t.lage = Some((p, t.blick));
                 t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick).scaled(Vector3::ONE * t.groesse), p));
             }
-            if t.tempo != tempo {
-                t.tempo = tempo;
-                t.spieler.set_speed_scale(tempo * (0.92 + 0.03 * (t.nr % 5) as f32) / t.groesse.sqrt());
+            // Match measured ground speed, including size and slowing into a turn.
+            let schritt = match t.clip {
+                "gehen" => t.sorte.tempo().0,
+                "rennen" => 3.26424,
+                "fliehen" => 4.55907,
+                _ => 0.,
+            };
+            let takt = if schritt > 0. && dt > 0. {
+                abstand(von, t.ort) / (dt * t.groesse * schritt)
+            } else if t.sorte == Sorte::Kraehe {
+                tempo
+            } else {
+                tempo * (0.92 + 0.03 * (t.nr % 5) as f32) / t.groesse.sqrt()
+            };
+            if (t.tempo - takt).abs() > 0.0001 {
+                t.tempo = takt;
+                t.spieler.set_speed_scale(takt);
             }
         }
         self.herde = herde;
-        self.gespanne(welt, tempo);
+        self.gespanne(welt, tempo, dt);
     }
     fn lebe(&mut self, t: &mut Tier, welt: &Welt, leute: &[(Ort, f32, Wer, u32, bool)], nacht: bool, dt: f32, schlaege: &mut Vec<Schlag>) {
         if dt <= 0. {
@@ -315,10 +330,17 @@ impl Tiere {
             let d = [z[0] - t.ort[0], z[1] - t.ort[1]];
             let l = d[0].hypot(d[1]);
             let (geh, renn) = t.sorte.tempo();
-            let v = if t.eilig { renn } else { geh };
+            let start = t.sorte == Sorte::Kraehe && t.clip != "fliegen" && (t.clip != "auffliegen" || t.spieler.get_current_animation_position() < 1.14);
+            let v = if start {
+                geh
+            } else if t.eilig || t.sorte == Sorte::Kraehe {
+                renn
+            } else {
+                geh
+            };
             // Crows take to the air and come down again.
-            if t.sorte == Sorte::Kraehe {
-                let soll = if l > 7. { 6.5 } else { l * 0.8 };
+            if t.sorte == Sorte::Kraehe && !start {
+                let soll = (l * 0.47 - 0.716 * t.groesse).min(5.8);
                 t.hoch += (soll - t.hoch).clamp(-2.2 * dt, 3.4 * dt);
             }
             if l < v * dt + 0.08 {
@@ -342,6 +364,7 @@ impl Tiere {
                 Sorte::Hund if t.eilig => "rennen",
                 Sorte::Huhn if t.eilig => "flattern",
                 Sorte::Reh if t.eilig => "fliehen",
+                Sorte::Kraehe if start => "auffliegen",
                 Sorte::Kraehe => "fliegen",
                 _ => "gehen",
             };
@@ -443,7 +466,8 @@ impl Tiere {
                         let m = b.art.plan().mass;
                         let p = b.welt([(self.z() - 0.5) * (m[0] - 2.2), (self.z() - 0.5) * (m[1] - 2.2)]);
                         // Nobody lies in the grass that is wanted, nobody crosses the way there.
-                        let eng = self.wolle.iter().filter(|w| w.0 == t.heim && w.1 != t.nr).any(|w| abstand(w.3, p) < 1.9 || neben(w.2, t.ort, p) < 1.3 && abstand(w.2, t.ort) > 1.3);
+                        let eng =
+                            self.wolle.iter().filter(|w| w.0 == t.heim && w.1 != t.nr).any(|w| abstand(w.3, p) < 1.9 || neben(w.2, t.ort, p) < 1.3 && abstand(w.2, t.ort) > 1.3);
                         if eng {
                             t.noch = 0.6;
                         } else {
@@ -512,7 +536,7 @@ impl Tiere {
         }
         if t.spieler.has_animation(clip) {
             t.spieler.play_ex().name(clip).custom_blend(if t.clip.is_empty() { 0. } else { 0.3 }).done();
-            if !matches!(clip, "fliehen" | "rennen" | "flattern") {
+            if !matches!(clip, "fliegen" | "auffliegen" | "fliehen" | "rennen" | "flattern") {
                 let l = t.spieler.get_current_animation_length();
                 t.spieler.seek(self.z() as f64 * l * 0.9);
             }
@@ -523,7 +547,7 @@ impl Tiere {
         t.clip = clip;
     }
     /// The ox walks behind the one who leads it.
-    fn gespanne(&mut self, welt: &Welt, tempo: f32) {
+    fn gespanne(&mut self, welt: &Welt, tempo: f32, dt: f32) {
         self.zug.retain(|id, t| {
             let da = welt.wer(*id).is_some_and(|m| m.fuhre == Fuhre::Ochse);
             if !da {
@@ -546,6 +570,7 @@ impl Tiere {
                     j.set_position(Vector3::new(0., 0.234, 0.019));
                     sicht(&j, 0., 110.);
                     h.add_child(&j);
+                    crate::leute::seil(&mut j, &format!("strick_{}", m.id));
                 }
                 self.zug.insert(m.id, t);
             }
@@ -553,7 +578,7 @@ impl Tiere {
             // Drawn along on a rope: it turns towards the hand that leads it.
             let d = [m.ort[0] - t.ort[0], m.ort[1] - t.ort[1]];
             let l = d[0].hypot(d[1]).max(0.01);
-            let geht = matches!(m.haltung, Haltung::Gehen | Haltung::Rennen);
+            let vorher = t.ort;
             if l > 1.75 {
                 let k = (l - 1.75) / l;
                 t.ort = [t.ort[0] + d[0] * k, t.ort[1] + d[1] * k];
@@ -561,8 +586,10 @@ impl Tiere {
                 let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 t.blick += dreh * 0.12;
             }
+            let weg = abstand(vorher, t.ort);
+            let geht = weg > 0.00001;
             self.stelle(&mut t, if geht { "gehen" } else { "stehen" });
-            t.spieler.set_speed_scale(tempo * if geht { m.tempo / 0.94 } else { 1. });
+            t.spieler.set_speed_scale(if geht { weg / (0.93719 * dt.max(0.001)) } else { tempo });
             t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick), Vector3::new(t.ort[0], welt.land.y(t.ort), t.ort[1])));
             self.zug.insert(m.id, t);
         }
