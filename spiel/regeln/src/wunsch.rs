@@ -177,8 +177,8 @@ impl Welt {
         let jetzt = REIHE[self.offen];
         let steht = self.bauten.iter().any(|b| b.art == jetzt && b.fertig());
         let lief = match jetzt {
-            // The saw makes sense once a trunk has come home.
-            Holzfaeller => steht && self.geschichte.gemacht[Stamm as usize] > 0,
+            // A stocked yard can build both workshops. The fisher needn't delay housing.
+            Holzfaeller | Fischer => self.bauten.iter().any(|b| b.art == jetzt && !b.abriss),
             Weg => true,
             _ => steht,
         };
@@ -191,6 +191,9 @@ impl Welt {
         };
         if lief || self.zeit - self.geschichte.gewerk_seit > geduld * TAG as f64 && self.offen > 3 {
             self.oeffne();
+            if jetzt == Forsthuette && steht {
+                self.oeffne();
+            }
         }
     }
     fn oeffne(&mut self) {
