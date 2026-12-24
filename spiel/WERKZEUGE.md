@@ -31,7 +31,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 
 ## Fotorunde
 
-Ansichten stehen in `werkzeug/ansichten.txt`, eine je Zeile. Der gute Stand ist für alle Zweige derselbe und liegt mit den Bögen in `~/.cache/auenwacht-ablage/runde/`. Ein Stern heißt: über 1 % der Felder anders oder ein Helligkeitswert um mehr als 1 verschoben (p2 und p98 um mehr als 3). Dann zeigt `NAME-anders.jpg` gut, jetzt und wo. Ohne Änderung blieben es höchstens drei Felder, meist Leute und Tiere. `runde gut` erst rufen, wenn man die Bilder angesehen hat.
+Ansichten stehen in `werkzeug/ansichten.txt`, eine je Zeile. Der gute Stand ist für alle Zweige derselbe und liegt mit den Bögen in `~/.cache/auenwacht-ablage/runde/`. Ein Stern heißt: über 1,5 % der Felder anders oder ein Helligkeitswert um mehr als 1 verschoben (p2 und p98 um mehr als 3). Dann zeigt `NAME-anders.jpg` gut, jetzt und wo. Ohne Änderung blieben es höchstens acht von 792 Feldern, meist Leute und Tiere. `runde gut` erst rufen, wenn man die Bilder angesehen hat.
 
 ## Fehlersuche
 
@@ -71,10 +71,10 @@ Gemessen am 24.12.2026 auf dem gemeinsamen Rechner, Last in Klammern.
 | Neuer Zweig, erster Bau | über 500 s, abgebrochen (32–47) | 107 s (37) |
 | Sechzehn Ansichten mit Vergleich | sechs Bilder 3 bis 10 min laut Auftrag | 3 min (38), 4,5 min neben drei fremden Spielen (38) |
 | Regeltests nach einer Änderung, schnell (95 von 106) | gab es nicht | 42 bis 47 s (21) |
-| Regeltests nach einer Änderung, alle | 28 min, davon 26:36 Bauen (17–55) | 3:13 min (22) |
+| Regeltests nach einer Änderung, alle | über 30 min, davon 26:36 Bauen; beim letzten Test vom Zeitlimit beendet (17–55) | 3:13 min (22) |
 | Figuren ohne Änderung | 5:33 min, 126 s Rechenzeit (38) | 9 s, 2 s Rechenzeit (45) |
-| Figuren, eine Textur geändert | 5:24 min, 124 s Rechenzeit (43) | 46 s, 12 s Rechenzeit (43) |
-| Figuren, eine Bewegung geändert | 4:24 min, 117 s Rechenzeit (28) | 92 s, 32 s Rechenzeit (28) |
+| Figuren, eine Textur geändert | 5:24 min, 124 s Rechenzeit (43–28) | 46 s, 12 s Rechenzeit (43) |
+| Figuren, eine Bewegung geändert | 4:24 min, 117 s Rechenzeit (28–19) | 92 s, 32 s Rechenzeit (28) |
 | Fehlersuche über einen Spieltag | eigenes Beispiel bauen und laufen lassen | 4 s, dazu 20 s mit Bild (22) |
 
 Der alte Testlauf baute zusätzlich 22 Beispiele und lief zum Teil neben eigenen Bauten. Die Rechenzeiten bei den Figuren hängen kaum von der Last ab. Beide Figurenproben waren byteweise gleich mit dem vollen Bau.
