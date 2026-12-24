@@ -77,7 +77,7 @@ impl Hunger {
 fn am_haus(sorte: Sorte, b: &regeln::Bau, nr: u32, groesse: f32) -> Option<Futter> {
     let vorn = b.art.plan().mass[1] * 0.5;
     let (ding, x, z, weite) = match sorte {
-        Sorte::Schwein => ("futtertrog", 2.96, vorn + 1.26, 0.655),
+        Sorte::Schwein => ("futtertrog", 3.36, vorn + 1.34, 0.655),
         Sorte::Hund => ("napf", if b.art == Art::Bauernhof { -3.34 } else { -1.51 }, vorn + 1.53, 0.367),
         Sorte::Katze => ("fischrest", 1.45, vorn + 1.38, 0.168),
         Sorte::Ochse => return Some(Futter { stand: b.welt([-0.53, -0.21]), blick: b.dreh + std::f32::consts::PI + 0.355, ding: None }),
@@ -309,6 +309,29 @@ impl Tiere {
             lage: None,
             nr,
         })
+    }
+    /// Turns on its feet towards somebody; true as long as that takes.
+    fn wendet(&mut self, t: &mut Tier, ort: Ort, dt: f32) -> bool {
+        let w = (ort[0] - t.ort[0]).atan2(ort[1] - t.ort[1]);
+        let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+        if dreh.abs() < 0.35 {
+            return false;
+        }
+        t.blick += dreh.clamp(-3.2 * dt, 3.2 * dt);
+        t.noch = 0.;
+        self.stelle(t, "stehen");
+        true
+    }
+    /// For recorded games: everybody gets hungry now, and where one of a kind is, best while it eats.
+    pub fn hungrig(&mut self) {
+        for t in &mut self.herde {
+            (t.hunger.wert, t.hunger.pause) = (1., 0.);
+        }
+    }
+    pub fn finde(&self, sorte: &str, nach: Ort) -> Option<(Ort, f32)> {
+        let frisst = |t: &Tier| matches!(t.clip, "fressen" | "picken" | "grasen");
+        let v = self.herde.iter().filter(|t| t.sorte.name() == sorte);
+        v.min_by(|a, b| (abstand(a.ort, nach) + !frisst(a) as u8 as f32 * 500.).total_cmp(&(abstand(b.ort, nach) + !frisst(b) as u8 as f32 * 500.))).map(|t| (t.ort, t.blick))
     }
     /// Who is missing comes out of the house, who has no house any more goes.
     fn zaehle(&mut self, welt: &Welt) {
@@ -649,7 +672,9 @@ impl Tiere {
                         t.ziel = Some([l.0[0] + (t.ort[0] - l.0[0]) * r, l.0[1] + (t.ort[1] - l.0[1]) * r]);
                         t.eilig = true;
                     } else {
-                        t.blick = (l.0[0] - t.ort[0]).atan2(l.0[1] - t.ort[1]);
+                        if self.wendet(t, l.0, dt) {
+                            return;
+                        }
                         self.stelle(t, "bellen");
                         t.noch = 3.7;
                         schlaege.push(Schlag { was: "hund", ort: Vector3::new(t.ort[0], 0.5, t.ort[1]), blick: 0. });
@@ -680,7 +705,9 @@ impl Tiere {
                         t.noch = 0.2;
                     }
                     Some(l) => {
-                        t.blick = (l.0[0] - t.ort[0]).atan2(l.0[1] - t.ort[1]);
+                        if self.wendet(t, l.0, dt) {
+                            return;
+                        }
                         self.stelle(t, if z < 0.5 { "sitzen" } else { "stehen" });
                         t.noch = rast(1., 2.5);
                     }

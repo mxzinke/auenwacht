@@ -1425,6 +1425,17 @@ impl Spiel {
             t.kamera.ist = t.kamera.soll;
             return;
         }
+        // tier KIND DISTANCE TURN TILT: the nearest of its kind, best one that eats. hunger: all of them go and eat.
+        if let ("tier" | "hunger", Some(t)) = (l[0].as_str(), &mut self.teile) {
+            if l[0] == "hunger" {
+                t.tiere.hungrig();
+            } else if let Some((o, blick)) = t.tiere.finde(&l[1], [t.kamera.ist.x, t.kamera.ist.z]) {
+                godot_print!("SPUR {} {o:?}", l[1]);
+                t.kamera.soll = kamera::Blick { x: o[0], z: o[1], dreh: blick + z(3).to_radians(), weit: z(2), neig: z(4) };
+                t.kamera.ist = t.kamera.soll;
+            }
+            return;
+        }
         // nah WER DISTANCE TURN TILT: WER is erzaehler, zweiter, nochmal, a number, a posture, a cart or a trade.
         // The turn counts from the face of that person: 0 looks into it.
         if l[0] == "nah" {
