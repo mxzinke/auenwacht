@@ -1,7 +1,7 @@
 """Paint in flat pattern space, then derive the tangent-space relief."""
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 from scipy.ndimage import gaussian_filter
 
 Y, X = np.mgrid[:512, :512].astype("f")
@@ -106,6 +106,10 @@ def gesicht(n, korn):
         voll=8 if frau else 6 if kind else 4.5
         rund=np.clip(1-t**2,0,1)**.8
         bogen=voll*rund*(1-.35*exp(-(t*5)**2))
+        # The model bulges below the painted lips. Lit from the side that ridge would read as a row of teeth.
+        maske=Image.new("L",bild.size)
+        ImageDraw.Draw(maske).ellipse((256-w*.95,321,256+w*.95,346),200)
+        bild.paste(bild.point(lambda v:int(v*.62)),mask=maske.filter(ImageFilter.GaussianBlur(5)))
         for schicht,farbe in ((1,lippe),(.55,"#d98a72" if frau else "#c67a5c")):
             unten=oben+voll*1.7*rund
             x=256+t*w*(.92 if schicht==1 else .45)

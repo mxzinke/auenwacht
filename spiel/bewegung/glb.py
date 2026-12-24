@@ -248,11 +248,15 @@ class Figur:
                     unter = np.clip((p[haar, 1] - krempe) / 0.012, 0, 1)
                     p[haar, 1] -= np.clip((p[haar, 1] - alt[6, 1] - 0.029) * 0.41, 0, 0.026) * unter
                     p[haar, 0] *= 1 - 0.045 * unter
-                    # The flat cap leaves no room for the crown of the skull.
-                    muetze = p[teil == nummer_von("cap"), 1]
-                    deckel = muetze.max() - 0.03 if len(muetze) else 9
-                    schaedel = (teil == 0) & (p[:, 1] > deckel)
-                    p[schaedel, 1] = deckel
+                    # The flat cap sits aslant: skull and hair stay below its cloth, wherever that is.
+                    muetze = np.flatnonzero((teil == nummer_von("cap")) & (normal[:, 1] > 0.3))
+                    if "cap" in tracht["teile"] and len(muetze):
+                        drunter = np.flatnonzero(((teil == 0) | haar) & (p[:, 1] > krempe - 0.004))
+                        weit = np.linalg.norm(p[drunter][:, None, ::2] - p[muetze][None, :, ::2], axis=2)
+                        nah = np.argsort(weit, axis=1)[:, :4]
+                        g = 1 / (np.take_along_axis(weit, nah, 1) + 1e-4)
+                        dach = (p[muetze][nah, 1] * g).sum(axis=1) / g.sum(axis=1)
+                        p[drunter, 1] = np.minimum(p[drunter, 1], dach - 0.009)
                 tuch = teil == nummer_von("kerchief")
                 if "kerchief" in tracht["teile"] and tuch.any():
                     # Tied at the nape: from the temples down the cloth runs behind the ears, and hair shows in front of it.
