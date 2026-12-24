@@ -34,9 +34,21 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, stufe: u8) {
             }
         }
     }
-    // The sill of the gate and a slab before it reach down to the road.
+    // The sill of the gate, and a paved ramp for the carts that meets the road wherever it lies.
     w.block(0.117, Bruchstein, turm::SAND * 0.95, V(0., -0.38, 12.02), V(2.86, 0.84, 1.7));
-    w.block(0.118, Erde, turm::WERKSTEIN, V(0., -0.41, 13.02), V(2.5, 0.78, 0.62));
+    let n = if w.nah { 7 } else { 1 };
+    let rampe = |i: usize, x: f32| {
+        let t = i as f32 / n as f32;
+        V(x * (1.43 + 0.22 * t), 0.04 - 0.76 * t * (0.72 + 0.28 * t), 12.84 + 2.1 * t)
+    };
+    for i in 0..n {
+        let c = turm::SAND * if n == 1 { 0.86 } else { w.los.zw(0.78, 0.98) };
+        let (l, r) = ([rampe(i, -1.), rampe(i + 1, -1.)], [rampe(i, 1.), rampe(i + 1, 1.)]);
+        w.flaeche(0.118, Bruchstein, c, &[l[1], r[1], r[0], l[0]]);
+        for (o, u) in [(l[0], l[1]), (r[1], r[0])] {
+            w.flaeche(0.118, Bruchstein, turm::SAND * 0.7, &[V(o.0, -0.79, o.2), V(u.0, -0.79, u.2), u, o]);
+        }
+    }
     if stufe >= 2 {
         // A second approach leads around the well to the chapel steps.
         for j in 0..12 {

@@ -330,12 +330,25 @@ fn hurdendach(w: &mut Werk, h: f32, innen: f32, vor: f32, von: f32, bis: f32) {
     band(w, 0.62, Brett, HOLZ * 0.86, &[(vor + 0.03, h + 0.4), (vor + 0.03, traufe)]);
     band(w, 0.62, Brett, HOLZ * 0.6, &[(vor - 0.06, traufe), (vor - 0.06, h + 0.3)]);
     let rand = innen - 1.102;
+    // The roof from its eaves at radius `r` up to the ridge.
+    let kurve = |r: f32, t: f32| {
+        let (o, u) = turm::schwung(t);
+        (12.1 + (r - 12.1) * o, traufe - 0.1 + (first + 0.18 - traufe) * u)
+    };
     for i in 0..=n {
         let d = radial(von + (bis - von) * i as f32 / n as f32);
         w.brett(0.46, EICHE, d * rand + Y * (h - 0.6), d * rand + Y * traufe, 0.13);
         w.brett(0.465, EICHE, d * (vor + 0.05) + Y * (h + 0.3), d * (vor + 0.05) + Y * traufe, 0.13);
-        w.brett(0.5, EICHE, d * (rand - 0.3) + Y * (traufe - 0.05), d * 12.1 + Y * (first - 0.06), 0.12);
-        w.brett(0.5, EICHE, d * (vor + 0.42) + Y * (traufe - 0.05), d * 12.1 + Y * (first - 0.06), 0.12);
+        // Bent like the tiles on them.
+        for r in [rand - 0.42, vor + 0.52] {
+            let p = |t: f32| {
+                let (r, y) = kurve(r, t);
+                d * r + Y * (y - 0.13)
+            };
+            for k in 0..3 {
+                w.brett(0.5, EICHE, p(0.06 + 0.3 * k as f32), p(0.36 + 0.3 * k as f32), 0.1);
+            }
+        }
         w.brett(0.49, EICHE, d * rand + Y * (traufe - 0.05), d * vor + Y * (traufe - 0.05), 0.12);
         if i < n && w.nah {
             // A shutter in every bay.
@@ -352,19 +365,15 @@ fn hurdendach(w: &mut Werk, h: f32, innen: f32, vor: f32, von: f32, bis: f32) {
             w.brett(if r == 12.1 { 0.505 } else { 0.482 }, EICHE, d(i), d(i + 1), 0.13);
         }
     }
-    let ab = |r0: f32, r1: f32| {
-        move |t: f32| {
-            let (o, u) = turm::schwung(t);
-            (r1 + (r0 - r1) * o, traufe - 0.1 + (first + 0.08 - traufe + 0.1) * u)
-        }
-    };
     let ueber = 0.03;
     for r in [vor + 0.52, rand - 0.42] {
-        turm::haut(w, (0.73, 0.88), Ziegel, DACHROT, X * 0., &ab(r, 12.1), von - ueber, bis + ueber, 0.4);
+        turm::haut(w, (0.73, 0.88), Ziegel, DACHROT, X * 0., &|t| kurve(r, t), von - ueber, bis + ueber, 0.4);
         // The underside, seen from the yard.
-        let p = [(12.1, first - 0.02), (r, traufe - 0.14)];
-        let q = [p[1], p[0]];
-        ringwand(w, (0.527, 0.527), Brett, EICHE, X * 0., if r > 12. { &p } else { &q }, von - ueber, bis + ueber, n);
+        let mut p: Vec<_> = [1., 0.6, 0.3, 0.].iter().map(|&t| kurve(r, t)).map(|(r, y)| (r, y - 0.05)).collect();
+        if r < 12. {
+            p.reverse();
+        }
+        ringwand(w, (0.527, 0.527), Brett, EICHE, X * 0., &p, von - ueber, bis + ueber, n);
     }
     let k = if w.nah { 15 } else { 4 };
     for i in 0..k {
@@ -373,11 +382,21 @@ fn hurdendach(w: &mut Werk, h: f32, innen: f32, vor: f32, von: f32, bis: f32) {
         w.rund(0.9, Ziegel, c, d(i), d(i + 1) + Y * 0.02, 0.16);
     }
     for (a, s) in [(von - ueber, 1.), (bis + ueber, -1.)] {
-        let d = radial(a);
-        let mut p = vec![d * (rand - 0.3) + Y * (traufe - 0.05), d * (vor + 0.42) + Y * (traufe - 0.05), d * 12.1 + Y * first];
-        w.flaeche(0.64, Brett, HOLZ, &if s < 0. { p.clone() } else { p.iter().rev().copied().collect::<Vec<_>>() });
-        p.reverse();
-        w.flaeche(0.64, Brett, HOLZ * 0.8, &if s < 0. { p.clone() } else { p.iter().rev().copied().collect::<Vec<_>>() });
+        // The gable follows the bend, a fan from the middle of its foot.
+        let ecke = |r: f32, t: f32| {
+            let (r, y) = kurve(r, t);
+            radial(a) * r + Y * (y - 0.03)
+        };
+        let mut p = vec![radial(a) * 12.1 + Y * (traufe - 0.1)];
+        p.extend([0., 0.3, 0.6, 1.].map(|t| ecke(rand - 0.42, t)));
+        p.extend([0.6, 0.3, 0.].map(|t| ecke(vor + 0.52, t)));
+        for (seite, c) in [(s, HOLZ), (-s, HOLZ * 0.8)] {
+            let mut p = p.clone();
+            if seite < 0. {
+                p[1..].reverse();
+            }
+            w.flaeche(0.64, Brett, c, &p);
+        }
     }
 }
 
